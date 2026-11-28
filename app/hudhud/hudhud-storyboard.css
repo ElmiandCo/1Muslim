@@ -1,0 +1,64 @@
+/* HudHud 2.1 storyboard — one accessible scene, one audio owner.
+   Never obscure authenticated navigation, source links or the composer. */
+.hudFocusContent .hudStoryScene{
+ display:flex;flex-direction:column;gap:clamp(14px,3.5vh,26px);align-items:center;
+ justify-content:center;width:100%;max-height:100%;min-width:0;text-align:center;
+ animation:hudStorySceneEnter .42s cubic-bezier(.2,.75,.2,1) both;
+}
+@keyframes hudStorySceneEnter{
+ from{opacity:0;transform:translate3d(0,14px,0);filter:blur(3px)}
+ to{opacity:1;transform:none;filter:none}
+}
+.hudFocusContent .hudStorySceneanswer{min-height:min(38dvh,250px);justify-content:center}
+.hudFocusContent .hudStoryTakeaway{
+ font-size:clamp(28px,5.8vw,40px)!important;line-height:1.32!important;
+ max-width:740px;margin:auto;font-weight:550;letter-spacing:-.025em;text-wrap:pretty;
+ text-align:center;color:inherit;
+}
+.hudFocusContent .hudStoryNarration{
+ font-size:clamp(15px,2.5vw,20px)!important;line-height:1.6!important;
+ color:var(--hud-story-caption,#4e685a);max-width:600px;
+ margin:auto;text-align:center;overflow-wrap:anywhere;
+}
+.hudStoryTranscript span{transition:color .14s,background-color .14s;border-radius:4px}
+.hudStoryTranscript .hudStoryWordActive{
+ color:var(--hud-story-active,#126744)!important;
+ background:var(--hud-story-highlight,rgba(56,170,102,.17))!important;
+ box-decoration-break:clone;-webkit-box-decoration-break:clone;
+}
+.hudStoryImage{width:min(620px,100%);padding:0;border:0;background:transparent;cursor:pointer;text-align:center;color:inherit}
+.hudStoryImage>img{display:block;margin:auto;max-width:100%;width:auto;max-height:min(51dvh,470px);height:auto;object-fit:contain;border-radius:14px}
+.hudStoryImage>span{display:block;font-size:clamp(13px,2vw,17px);margin:10px 0 0;font-weight:650;overflow-wrap:anywhere}
+.hudStoryImage small{display:block;color:#718477;font-weight:450;font-size:11px;margin-top:4px}
+.hudStoryHadith{display:grid;gap:14px;max-width:620px;justify-items:center;text-align:center}
+.hudStoryEyebrow{font-size:10px;letter-spacing:.14em;color:#647c6c;font-weight:700}
+.hudFocusContent .hudStoryHadith blockquote{font-size:clamp(19px,3.4vw,28px);line-height:1.55;margin:0}
+.hudStoryHadith a{font-size:12px;font-weight:680;color:#226449;overflow-wrap:anywhere}
+.hudStoryResults{display:flex;gap:12px;flex-wrap:wrap;width:100%;justify-content:center}
+.hudStoryResults a{display:flex;flex-direction:column;gap:5px;padding:13px;border-radius:15px;background:rgba(51,90,63,.06);
+ width:min(225px,100%);text-decoration:none;color:inherit;overflow-wrap:anywhere;text-align:start}
+.hudStoryResults a span{font-size:10px;color:#477760}
+.hudStoryResults a strong{font-size:14px;line-height:1.5}
+.hudStoryControls{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 2px 0;flex-wrap:wrap}
+.hudStoryControls>span{display:flex;gap:5px}
+.hudStoryControls i{width:5px;height:5px;border-radius:50%;background:#bccbc1;transition:background .3s,transform .3s}
+.hudStoryControls i.isCurrent{background:#287a55;transform:scale(1.45)}
+.hudStoryControls small{font-size:10px;color:#788b7c}
+.hudStoryControls button{font-size:11px;background:transparent;border:0;padding:4px 7px;color:#206647;text-decoration:underline;cursor:pointer}
+.hudStoryControls button:focus-visible,.hudStoryImage:focus-visible,.hudStoryHadith a:focus-visible{
+ outline:2px solid #22694b;outline-offset:4px;
+}
+@media(max-width:580px){
+ .hudFocusContent .hudStoryTakeaway{font-size:clamp(25px,7vw,40px)!important}
+ .hudFocusContent .hudStoryScene{gap:14px}
+ .hudStoryImage>img{max-height:43dvh}
+ .hudFocusContent .hudStorySceneverse .hudVerseHero{padding:0!important}
+}
+@media(prefers-color-scheme:dark){
+ .hudPage:not(.hudDay) .hudStoryNarration{color:#b8d0c0}
+ .hudPage:not(.hudDay) .hudStoryControls small{color:#acc3b4}
+}
+@media(prefers-reduced-motion:reduce){
+ .hudFocusContent .hudStoryScene{animation:none!important;transform:none!important;filter:none!important}
+ .hudStoryTranscript span,.hudStoryControls i{transition:none!important}
+}
