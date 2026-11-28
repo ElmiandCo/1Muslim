@@ -22,8 +22,8 @@
 }
 .hudStoryTranscript span{transition:color .14s,background-color .14s;border-radius:4px}
 .hudStoryTranscript .hudStoryWordActive{
- color:var(--hud-story-active,#126744)!important;
- background:var(--hud-story-highlight,rgba(56,170,102,.17))!important;
+ color:var(--theme-accent,var(--hud-story-active,#126744))!important;
+ background:color-mix(in srgb,var(--theme-accent,var(--hud-story-active,#126744)) 16%,transparent)!important;
  box-decoration-break:clone;-webkit-box-decoration-break:clone;
 }
 .hudStoryImage{width:min(620px,100%);padding:0;border:0;background:transparent;cursor:pointer;text-align:center;color:inherit}
