@@ -1,0 +1,72 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import test from "node:test";
+import {buildHudHudStoryboard,shortStoryAnswer,storyExcerpt,storySceneHoldMs,approximateStoryWordChar}
+ from "../app/lib/hudhud-storyboard.ts";
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+const image={title:"A playful brown dog",imageUrl:"https://commons.wikimedia.org/dog.jpg",thumbnailUrl:"https://commons.wikimedia.org/dog-small.jpg",pageUrl:"https://commons.wikimedia.org/wiki/Dog",source:"Wikimedia Commons"};
+const verse={key:"2:255",arabic:"اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ",english:"Allah - there is no deity except Him, the Ever-Living, the Sustainer of existence.",translation:"Sahih International"};
+const hadith={verified:true,collection:"Sahih Muslim",number:"104",excerpt:"A sample source-linked narration for test purposes only.",sourceUrl:"https://sunnah.com/muslim:104"};
+test("single HudHud answer sequences independently sourced image, Quran, cited hadith, then large takeaway",()=>{
+ const line={role:"assistant",content:"Start with kindness. Faith encourages care for others.",
+  presentation:{kind:"image",query:"a dog"},images:[image],verses:[verse],verifiedHadith:hadith};
+ const story=buildHudHudStoryboard(line);
+ assert.deepEqual(story.map(s=>s.kind),["image","verse","hadith","answer"]);
+ assert.equal(story[0].image.imageUrl,image.imageUrl);
+ assert.equal(story[1].verse.arabic,verse.arabic);
+ assert.equal(story[2].hadith.sourceUrl,hadith.sourceUrl);
+ assert.equal(story[3].text,"Faith encourages care for others.");
+ assert.ok(story.every(s=>s.narration.length>0));
+});
+test("generic AI-produced hadith claims never become a verified citation scene",()=>{
+ const fake={role:"assistant",content:"The model says this hadith is authentic.",verifiedHadith:{
+  verified:true,collection:"Sahih Bukhari",number:"123",excerpt:"Invented content",sourceUrl:"https://example.org/hadith"}};
+ assert.deepEqual(buildHudHudStoryboard(fake).map(s=>s.kind),["answer"]);
+ assert.equal(buildHudHudStoryboard({...fake,verifiedHadith:{...hadith,verified:false}}).length,1);
+ assert.deepEqual(buildHudHudStoryboard({role:"user",content:"What is hadith?"}),[]);
+});
+test("untrusted image URLs and malformed Quran citation are excluded",()=>{
+ const line={role:"assistant",content:"The original text stays readable.",
+  images:[{...image,imageUrl:"javascript:alert(1)"}],
+  verses:[{...verse,key:"999:999"}]};
+ assert.deepEqual(buildHudHudStoryboard(line).map(s=>s.kind),["answer"]);
+ assert.ok(!JSON.stringify(buildHudHudStoryboard(line)).includes("javascript:"));
+});
+test("brief narration never fabricates scripture or discards the original answer",()=>{
+ const text="The first sentence explains an important subject. The ending provides a useful summary.";
+ assert.equal(storyExcerpt(text,30),"The first sentence explains an important subject.");
+ assert.equal(shortStoryAnswer(text),"The ending provides a useful summary.");
+ assert.ok(storyExcerpt("word ".repeat(90),20).endsWith("…"));
+});
+test("silent scene holds are bounded, and audio progress locates just one active word",()=>{
+ const story=buildHudHudStoryboard({role:"assistant",content:"Here is a short answer."});
+ assert.ok(storySceneHoldMs(story[0])>=2400);
+ assert.ok(storySceneHoldMs({...story[0],text:"a ".repeat(300)})<=7500);
+ const sample="In the beginning";
+ assert.equal(approximateStoryWordChar(sample,0,2400),0);
+ assert.equal(approximateStoryWordChar(sample,1000,2400),3);
+ assert.equal(approximateStoryWordChar(sample,2300,2400),7);
+ assert.equal(approximateStoryWordChar("",1000),-1);
+});
+test("storyboard uses one live visual stage and audio-owned scene completion, not arbitrary fades",()=>{
+ const focus=read("app/hudhud/HudHudFocusStage.tsx");
+ const page=read("app/hudhud/page.tsx");
+ const player=read("app/lib/hudhud-ai-voice-player.ts");
+ const css=read("app/hudhud/hudhud-storyboard.css");
+ assert.match(focus,/currentScene\s*\?\s*<>/);
+ assert.match(focus,/HudHudStorySceneView/);
+ assert.match(focus,/onStoryboardInterrupt/);
+ assert.match(focus,/hudStoryWordActive/);
+ assert.match(page,/playHudHudStoryboard/);
+ assert.match(page,/const played=await player\.play\(scene\.narration/);
+ assert.match(page,/if\(!audible\)\{/);
+ assert.match(page,/await waitForStory\(storySceneHoldMs\(scene\)\)/);
+ assert.match(page,/if\(storyRun\.current!==run\)return/);
+ assert.match(page,/onStoryboardInterrupt=\{\(\)=>cancelStoryboard\(true\)\}/);
+ assert.match(page,/if\(document\.hidden\)\{stopVoice\(true\);cancelStoryboard\(\);\}/);
+ assert.match(player,/utterance\.onboundary/);
+ assert.match(player,/onProgress/);
+ assert.match(player,/player\.currentTime\*1000/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
+ assert.match(css,/hudStorySceneEnter/);
+});
