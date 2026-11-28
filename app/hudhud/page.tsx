@@ -282,6 +282,8 @@ export default function HudHudPage(){
    const scene=scenes[index];
    setStoryboard({...target,sceneIndex:index,activeChar:-1,playing:true});
    if(audible){
+    // Hold the mic gate between scenes while the next clip is generated.
+    setSpeechPending(true);
     const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
     let sawNativeBoundary=false;
     let started=false;
