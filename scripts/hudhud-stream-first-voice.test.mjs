@@ -45,7 +45,8 @@ test("HudHud full page and floating chat expose manual replay after autoplay fai
  assert.match(chat,/player\.prime\(\)/);
 });
 test("Voice fallback remains on browser when streaming is blocked, never loops duplicate speech",()=>{
- assert.match(player,/nativeSpeak\(text,turn,onStart\)/);
+ assert.match(player,/nativeSpeak\(text,turn,onStart,events\)/);
+ assert.match(player,/utterance\.onboundary/);
  assert.match(player,/player\.play\(\)\.catch/);
  assert.match(player,/if\(result.started\|\|epoch!==turn\)return false/);
  assert.match(player,/request\?\.abort\(\)/);

@@ -42,7 +42,8 @@ test("speaker icon lives on top-left Search, status only once when muted",()=>{
 test("HudHud can recover from iOS autoplay-blocked AI speech without microphone access",()=>{
  assert.match(player,/\/api\/hudhud\/speech/);
  assert.match(player,/SpeechSynthesisUtterance/);
- assert.match(player,/nativeSpeak\(text,turn,onStart\)/);
+ assert.match(player,/nativeSpeak\(text,turn,onStart,events\)/);
+ assert.match(player,/utterance\.onboundary/);
  assert.match(player,/signal.signal.aborted/);
  assert.match(player,/window.speechSynthesis.cancel\(\)/);
  assert.match(chat,/latest.role==="hudhud"&&voiceAllowed/);

@@ -7,6 +7,11 @@
  * Prime WebAudio during a real tap, stream 24 kHz PCM once the answer exists,
  * and only fall back to HTMLAudio / system speech when necessary.
  * Silent hardware or browser-autoplay restrictions cannot be overridden. */
+export type HudHudVoiceTiming={
+ onProgress?:(elapsedMs:number,durationMs:number|null)=>void;
+ /** Exact word start from native speech onboundary where supported. */
+ onBoundary?:(charIndex:number)=>void;
+};
 export function createHudHudAiVoicePlayer(){
  let epoch=0;
  let request:AbortController|null=null;
@@ -51,7 +56,7 @@ export function createHudHudAiVoicePlayer(){
  }
 
  // Uses the browser's local voice only when cloud voice couldn't play.
- function nativeSpeak(text:string,turn:number,onStart?:()=>void):Promise<boolean>{
+ function nativeSpeak(text:string,turn:number,onStart?:()=>void,events?:HudHudVoiceTiming):Promise<boolean>{
   if(typeof window==="undefined"||!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window)||epoch!==turn)return Promise.resolve(false);
   return new Promise<boolean>(resolve=>{
    const synth=window.speechSynthesis;
@@ -62,6 +67,7 @@ export function createHudHudAiVoicePlayer(){
    const finish=(ok:boolean)=>{if(done)return;done=true;window.clearTimeout(timer);if(fallback===utterance)fallback=null;settle=null;resolve(ok)};
    settle=finish;
    utterance.onstart=()=>{if(epoch===turn)onStart?.()};
+   utterance.onboundary=event=>{if(epoch===turn&&Number.isFinite(event.charIndex))events?.onBoundary?.(event.charIndex)};
    utterance.onend=()=>finish(true);utterance.onerror=()=>finish(false);
    try{synth.speak(utterance);synth.resume()}catch{finish(false)}
   });
@@ -75,10 +81,12 @@ export function createHudHudAiVoicePlayer(){
 
  // Chunked PCM can become audible before the entire reply has been synthesized.
  // Keep small sample buffers scheduled back-to-back to prevent Safari gaps.
- async function playStream(text:string,turn:number,onStart?:()=>void):Promise<{played:boolean;started:boolean}>{
+ async function playStream(text:string,turn:number,onStart?:()=>void,events?:HudHudVoiceTiming):Promise<{played:boolean;started:boolean}>{
   const ctx=context;
   if(!ctx||ctx.state!=="running"||epoch!==turn)return {played:false,started:false};
   let started=false;
+  let clock:ReturnType<typeof setInterval>|null=null;
+  let firstAt:number|null=null;
   const signal=new AbortController();request=signal;
   try{
    const response=await postVoice(text,signal.signal,true);
@@ -95,7 +103,13 @@ export function createHudHudAiVoicePlayer(){
     sources.add(source);source.onended=()=>{sources.delete(source);try{source.disconnect()}catch{}};
     nextAt=Math.max(nextAt,ctx.currentTime+0.025);
     source.start(nextAt);nextAt+=buffer.duration;last=source;
-    if(!started){started=true;onStart?.()}
+    if(!started){
+     started=true;firstAt=nextAt-buffer.duration;onStart?.();
+     if(events?.onProgress)clock=setInterval(()=>{
+      if(epoch!==turn||firstAt===null)return;
+      events.onProgress?.(Math.max(0,(ctx.currentTime-firstAt)*1000),null);
+     },180);
+    }
    };
    while(epoch===turn){
     const {value,done}=await reader.read();
@@ -118,34 +132,42 @@ export function createHudHudAiVoicePlayer(){
    });
    return {played,started};
   }catch{return {played:false,started}}
-  finally{if(request===signal)request=null}
+  finally{if(clock)clearInterval(clock);if(request===signal)request=null}
  }
 
- async function playMp3(text:string,turn:number,onStart?:()=>void):Promise<boolean>{
+ async function playMp3(text:string,turn:number,onStart?:()=>void,events?:HudHudVoiceTiming):Promise<boolean>{
   const signal=new AbortController();request=signal;
+  let clock:ReturnType<typeof setInterval>|null=null;
   try{
    const res=await postVoice(text,signal.signal,false);
-   if(!res.ok||!res.headers.get("content-type")?.startsWith("audio/"))return await nativeSpeak(text,turn,onStart);
+   if(!res.ok||!res.headers.get("content-type")?.startsWith("audio/"))return await nativeSpeak(text,turn,onStart,events);
    const bytes=await res.blob();
    if(signal.signal.aborted||epoch!==turn)return false;
-   if(bytes.size===0)return await nativeSpeak(text,turn,onStart);
+   if(bytes.size===0)return await nativeSpeak(text,turn,onStart,events);
    objectUrl=URL.createObjectURL(bytes);
    const player=new Audio(objectUrl);
    player.preload="auto";player.setAttribute("playsinline","");audio=player;
    const played=await new Promise<boolean>(resolve=>{
     settle=resolve;
-    player.onplaying=()=>{if(epoch===turn)onStart?.()};
+    player.onplaying=()=>{
+     if(epoch!==turn)return;
+     onStart?.();
+     if(events?.onProgress&&!clock)clock=setInterval(()=>{
+      if(epoch!==turn)return;
+      events.onProgress?.(player.currentTime*1000,Number.isFinite(player.duration)?player.duration*1000:null);
+     },180);
+    };
     player.onended=()=>resolve(true);player.onerror=()=>resolve(false);
     void player.play().catch(()=>resolve(false));
    });
    settle=null;
-   if(!played&&epoch===turn&&!signal.signal.aborted)return await nativeSpeak(text,turn,onStart);
+   if(!played&&epoch===turn&&!signal.signal.aborted)return await nativeSpeak(text,turn,onStart,events);
    return played;
-  }catch{return epoch===turn&&!signal.signal.aborted?await nativeSpeak(text,turn,onStart):false}
-  finally{if(request===signal)request=null}
+  }catch{return epoch===turn&&!signal.signal.aborted?await nativeSpeak(text,turn,onStart,events):false}
+  finally{if(clock)clearInterval(clock);if(request===signal)request=null}
  }
 
- async function play(text:string,onStart?:()=>void):Promise<boolean>{
+ async function play(text:string,onStart?:()=>void,events?:HudHudVoiceTiming):Promise<boolean>{
   stop();
   const turn=epoch;
   if(!text.trim())return false;
@@ -156,12 +178,12 @@ export function createHudHudAiVoicePlayer(){
      await Promise.race([context.resume().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,250))]);
     }
     if(context.state==="running"){
-     const result=await playStream(text,turn,onStart);
+     const result=await playStream(text,turn,onStart,events);
      if(result.played)return true;
      if(result.started||epoch!==turn)return false; // Do not repeat partial speech.
     }
    }
-   return epoch===turn?await playMp3(text,turn,onStart):false;
+   return epoch===turn?await playMp3(text,turn,onStart,events):false;
   }catch{return false}
   finally{if(epoch===turn)stop()}
  }

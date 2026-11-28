@@ -1,7 +1,8 @@
 "use client";
 import "./hudhud.css";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
-import HudHudFocusStage,{type HudHudLine} from "./HudHudFocusStage";
+import HudHudFocusStage,{type HudHudLine,type HudHudStoryboardPlayback} from "./HudHudFocusStage";
+import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar,requestedIllustratedVerseKey} from "../lib/hudhud-storyboard";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
@@ -100,6 +101,9 @@ export default function HudHudPage(){
  const [speaking,setSpeaking]=useState(false);
  const [speakingAt,setSpeakingAt]=useState<{sessionId:string;index:number}|null>(null);
  const [speechChar,setSpeechChar]=useState(0);
+ const [storyboard,setStoryboard]=useState<HudHudStoryboardPlayback|null>(null);
+ const storyRun=useRef(0);
+ const finishStoryWait=useRef<(()=>void)|null>(null);
  const [voiceBeat,setVoiceBeat]=useState(false);
  const voiceBeatTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const [exiting,setExiting]=useState(false);
@@ -244,6 +248,88 @@ export default function HudHudPage(){
   if(rec){rec.onend=null;rec.onerror=null;rec.onresult=null;try{if(abort)rec.abort();else rec.stop()}catch{}}
   setListening(false);
  },[]);
+ const cancelStoryboard=(resumeMic=false)=>{
+  storyRun.current++;
+  finishStoryWait.current?.();finishStoryWait.current=null;
+  voiceEpoch.current++;voicePlayer.current?.stop();
+  setSpeaking(false);setSpeakingAt(null);setSpeechPending(false);setVoiceBeat(false);
+  setStoryboard(current=>current?{...current,activeChar:-1,playing:false}:current);
+  if(resumeMic){
+   setMicPaused(false);setAudioCooldown(true);
+   if(audioCooldownTimer.current)clearTimeout(audioCooldownTimer.current);
+   audioCooldownTimer.current=setTimeout(()=>setAudioCooldown(false),1400);
+  }
+ };
+ const waitForStory=(ms:number)=>new Promise<void>(resolve=>{
+  let finished=false;
+  const finish=()=>{if(finished)return;finished=true;clearTimeout(timer);finishStoryWait.current=null;resolve()};
+  const timer=setTimeout(finish,ms);
+  finishStoryWait.current=finish;
+ });
+ /** One scene per spoken clip. The next scene appears only after the current
+  * audio really ends; muted/blocked playback uses deliberate reading holds. */
+ const playHudHudStoryboard=async(line:Line,target:{sessionId:string;index:number},voiceOn:boolean)=>{
+  cancelStoryboard();
+  const scenes=buildHudHudStoryboard(line);
+  if(!scenes.length)return;
+  const run=++storyRun.current;
+  setStoryboard({...target,sceneIndex:0,activeChar:-1,playing:true});
+  setVoiceNeedsTap(false);
+  let audible=voiceOn&&hudHudVoiceEnabled();
+  if(audible){stopVoice(true);setSpeechPending(true);setSpeaking(false)}
+  for(let index=0;index<scenes.length;index++){
+   if(storyRun.current!==run||document.hidden)return;
+   const scene=scenes[index];
+   setStoryboard({...target,sceneIndex:index,activeChar:-1,playing:true});
+   if(audible){
+    // Hold the mic gate between scenes while the next clip is generated.
+    setSpeechPending(true);
+    const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
+    let sawNativeBoundary=false;
+    let started=false;
+    const played=await player.play(scene.narration,()=>{
+     if(storyRun.current!==run)return;
+     started=true;setSpeechPending(false);setSpeaking(true);setSpeakingAt(target);
+    },{
+     onBoundary:char=>{
+      if(storyRun.current!==run)return;
+      sawNativeBoundary=true;
+      setStoryboard({...target,sceneIndex:index,activeChar:char,playing:true});
+     },
+     onProgress:(elapsed,duration)=>{
+      if(storyRun.current!==run||sawNativeBoundary)return;
+      setStoryboard({...target,sceneIndex:index,
+       activeChar:approximateStoryWordChar(scene.narration,elapsed,duration),playing:true});
+     }
+    });
+    if(storyRun.current!==run)return;
+    setSpeaking(false);setSpeakingAt(null);
+    if(!played){
+     audible=false;
+     setSpeechPending(false);
+     if(hudHudVoiceEnabled()){
+      setVoiceNeedsTap(true);
+      setError(started?"Audio was interrupted. Tap to replay HudHud.":"Tap to hear HudHud. Check iPhone media volume.");
+     }
+    }
+   }
+   // Each visual scene remains readable with sound off, unavailable,
+   // interrupted or without word-boundary events (notably iOS).
+   if(!audible){
+    setSpeechPending(false);setSpeaking(false);
+    await waitForStory(storySceneHoldMs(scene));
+   }
+  }
+  if(storyRun.current!==run)return;
+  finishStoryWait.current=null;
+  setStoryboard({...target,sceneIndex:scenes.length-1,activeChar:-1,playing:false});
+  setSpeaking(false);setSpeakingAt(null);setSpeechPending(false);setVoiceBeat(false);
+  if(voiceOn){
+   setAudioCooldown(true);
+   if(audioCooldownTimer.current)clearTimeout(audioCooldownTimer.current);
+   audioCooldownTimer.current=setTimeout(()=>setAudioCooldown(false),1400);
+  }
+ };
  useEffect(()=>{
   const controller=new AbortController();
   const params=new URLSearchParams(window.location.search);
@@ -273,7 +359,7 @@ export default function HudHudPage(){
  useEffect(()=>{
   const onHidden=()=>{
    setPageVisible(!document.hidden);
-   if(document.hidden){stopVoice(true);voiceEpoch.current++;voicePlayer.current?.stop();setSpeaking(false);setSpeakingAt(null);setSpeechPending(false)}
+   if(document.hidden){stopVoice(true);cancelStoryboard();}
   };
   const onKey=(event:KeyboardEvent)=>{if(event.key==="Escape"){setMenuOpen(false);setSettingsOpen(false);setActionsOpen(false);stopVoice(true)}};
   document.addEventListener("visibilitychange",onHidden);window.addEventListener("keydown",onKey);
@@ -282,7 +368,7 @@ export default function HudHudPage(){
 
  const newChat=()=>{
   if(busy)return;
-  stopVoice(true);voiceEpoch.current++;voicePlayer.current?.stop();setSpeaking(false);setSpeakingAt(null);setSpeechPending(false);
+  stopVoice(true);cancelStoryboard();
   const id="chat-"+Date.now();
   setSessions(old=>[{id,title:"New chat",lines:[]},...old].slice(0,20));
   setActiveId(id);setDraft("");setError("");setMenuOpen(false);setActionsOpen(false);
@@ -306,11 +392,25 @@ export default function HudHudPage(){
    window.location.assign(selected);
    return;
   }
-  stopVoice(true);voiceEpoch.current++;voicePlayer.current?.stop();setSpeaking(false);setSpeakingAt(null);setSpeechPending(false);
+  stopVoice(true);cancelStoryboard();
   const conversationId=activeId;
   const history=lines.slice(-6).map(x=>({role:x.role,content:x.content}));
   setSessions(old=>old.map(s=>s.id===conversationId?{...s,title:s.lines.length?s.title:message.slice(0,40),lines:[...s.lines,{role:"user",content:message}]}:s));
   setDraft("");setError("");setBusy(true);setActionsOpen(false);
+  // Explicit combined image/Qur'an questions fetch a second verified source
+  // concurrently with the assistant, never a guessed thematic verse.
+  const illustratedKey=requestedIllustratedVerseKey(message);
+  const illustratedVerse=illustratedKey?fetch("/api/hudhud/verse?key="+encodeURIComponent(illustratedKey),{
+   cache:"no-store",signal:AbortSignal.timeout(5500)
+  }).then(async result=>{
+   if(!result.ok)return null;
+   const data=await result.json() as Record<string,unknown>;
+   if(data.key!==illustratedKey||typeof data.arabic!=="string"||!data.arabic.trim()
+     ||typeof data.english!=="string"||!data.english.trim()
+     ||typeof data.translation!=="string"||!data.translation.trim())return null;
+   return {key:illustratedKey,arabic:data.arabic,english:data.english,translation:data.translation,
+    source:typeof data.source==="string"?data.source:"Verified Qur'an source"};
+  }).catch(()=>null):Promise.resolve(null);
   try{
    const response=await fetch("/api/discover/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:queryContext,message,history})});
    const data=await response.json();
@@ -319,7 +419,14 @@ export default function HudHudPage(){
    if(!response.ok)throw Error(data.error||"HudHud could not reply.");
    const reply=String(data.reply||"").trim();
    if(!reply)throw Error("HudHud sent an empty reply.");
-   const assistantLine:Line={role:"assistant",content:reply,matches:Array.isArray(data.matches)?data.matches:[],presentation:data.presentation,verses:Array.isArray(data.verses)?data.verses:[],images:Array.isArray(data.images)?data.images.slice(0,1):[]};
+   const verifiedIllustrationVerse=await illustratedVerse;
+   const assistantLine:Line={role:"assistant",content:reply,matches:Array.isArray(data.matches)?data.matches:[],
+    presentation:data.presentation,verses:Array.isArray(data.verses)?data.verses:[],
+    images:Array.isArray(data.images)?data.images.slice(0,1):[]};
+   if(data.presentation?.kind==="image"&&assistantLine.images?.length
+     &&!assistantLine.verses?.length&&verifiedIllustrationVerse){
+    assistantLine.verses=[verifiedIllustrationVerse];
+   }
    const savedSession:Session={id:conversationId,title:current.lines.length?current.title:message.slice(0,40),lines:[...lines,({role:"user",content:message} satisfies Line),assistantLine].slice(-40)};
    setSessions(old=>old.map(s=>s.id===conversationId?savedSession:s));
    if(memoryEnabled&&memorySignedIn)void memorySave(savedSession).catch(()=>setMemoryNotice("Could not save this reply. Try again later."));
@@ -337,27 +444,11 @@ export default function HudHudPage(){
       }));
     }).catch(()=>{});
    }
-   if(readAloud){
-    // Suspend recognition BEFORE audio generation; release only after playback
-    // and a 1.4s acoustic tail, so HudHud cannot answer its own voice.
-    stopVoice(true);
-    const epoch=++voiceEpoch.current;
-    const target={sessionId:conversationId,index:lines.length+1};
-    lastVoiceReply.current={text:reply,...target};setVoiceNeedsTap(false);
-    setSpeechPending(true);setSpeaking(false);setSpeakingAt(null);
-    const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
-    void player.play(reply,()=>{
-     if(epoch!==voiceEpoch.current)return;
-     setSpeechPending(false);setSpeaking(true);setSpeakingAt(target);setSpeechChar(0);
-    }).then(played=>{
-     if(epoch!==voiceEpoch.current)return;
-     setSpeechPending(false);setSpeaking(false);setSpeakingAt(null);setVoiceBeat(false);
-     setAudioCooldown(true);
-     if(audioCooldownTimer.current)clearTimeout(audioCooldownTimer.current);
-     audioCooldownTimer.current=setTimeout(()=>setAudioCooldown(false),1400);
-     if(!played){setVoiceNeedsTap(true);setError("HudHud audio needs a tap. Please check volume and Silent Mode.");}
-    });
-   }
+   const target={sessionId:conversationId,index:lines.length+1};
+   lastVoiceReply.current={text:reply,...target};
+   // The storyboard handles both audible clips and timed muted fallbacks.
+   void playHudHudStoryboard(assistantLine,target,readAloud);
+
   }catch(caught){
    setSpeechPending(false);
    setSessions(old=>old.map(s=>s.id===conversationId?{...s,lines:s.lines.slice(0,-1)}:s));
@@ -368,15 +459,11 @@ export default function HudHudPage(){
  const retryLastVoice=()=>{
   if(!readAloud||!lastVoiceReply.current)return;
   const saved=lastVoiceReply.current;
-  stopVoice(true);
-  const epoch=++voiceEpoch.current;
+  const line=sessions.find(session=>session.id===saved.sessionId)?.lines[saved.index];
+  if(!line||line.role!=="assistant")return;
   const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());player.prime();
-  setVoiceNeedsTap(false);setError("");setSpeechPending(true);setSpeaking(false);
-  void player.play(saved.text,()=>{if(epoch!==voiceEpoch.current)return;setSpeechPending(false);setSpeaking(true);setSpeakingAt({sessionId:saved.sessionId,index:saved.index})}).then(played=>{
-   if(epoch!==voiceEpoch.current)return;
-   setSpeechPending(false);setSpeaking(false);setSpeakingAt(null);
-   if(!played){setVoiceNeedsTap(true);setError("Tap to hear HudHud. Check iPhone media volume.");}
-  });
+  setVoiceNeedsTap(false);setError("");
+  void playHudHudStoryboard(line,{sessionId:saved.sessionId,index:saved.index},true);
  };
  askRef.current=(message:string)=>{void ask(undefined,message)};
  const startVoice=useCallback((mode:"auto"|"manual"="manual")=>{
@@ -456,7 +543,7 @@ export default function HudHudPage(){
     exhausted,focused,exiting,menuOpen,settingsOpen,draft,startVoice]);
  const close=()=>{
   saveTabNow();
-  setMicPaused(true);stopVoice(true);voiceEpoch.current++;voicePlayer.current?.stop();setSpeaking(false);setSpeakingAt(null);setSpeechPending(false);setExiting(true);
+  setMicPaused(true);stopVoice(true);cancelStoryboard();setExiting(true);
   window.setTimeout(()=>router.push(safeReturn(originRef.current)),180);
  };
 
@@ -481,7 +568,11 @@ export default function HudHudPage(){
   </header>
 
   <section className={"hudMain"+(lines.length?" hudHasChat":"")} aria-label="Conversation">
-   <HudHudFocusStage lines={lines} sessionId={activeId} busy={busy} speakingAt={speakingAt} speechChar={speechChar}/>
+   <HudHudFocusStage lines={lines} sessionId={activeId} busy={busy} speakingAt={speakingAt} speechChar={speechChar}
+     storyboard={storyboard} onStoryboardInterrupt={()=>cancelStoryboard(true)}
+     onStoryboardReplay={()=>{const last=[...lines].reverse().find(line=>line.role==="assistant");
+      if(last){const index=lines.lastIndexOf(last);void playHudHudStoryboard(last,{sessionId:activeId,index},readAloud)}
+     }}/>
   </section>
 
   {voiceNeedsTap&&readAloud&&<button type="button" className="hudVoiceReplay" onClick={retryLastVoice}>▶ Tap to hear HudHud</button>}
@@ -493,7 +584,7 @@ export default function HudHudPage(){
    <form className="hudComposer" onSubmit={ask}>
     <div className="hudInputPill">
      <button className="hudPlus" type="button" aria-label="More HudHud actions" aria-expanded={actionsOpen} onClick={()=>setActionsOpen(!actionsOpen)}><Glyph name="plus"/></button>
-     <input ref={input} type="text" inputMode="text" value={draft} maxLength={900} autoComplete="off" aria-label="Ask HudHud" placeholder={exhausted?"Explore search instead":"Ask HudHud"} onFocus={()=>{setFocused(true);stopVoice(true)}} onBlur={()=>setFocused(false)} onChange={event=>setDraft(event.target.value)} disabled={busy||exhausted}/>
+     <input ref={input} type="text" inputMode="text" value={draft} maxLength={900} autoComplete="off" aria-label="Ask HudHud" placeholder={exhausted?"Explore search instead":"Ask HudHud"} onFocus={()=>{setFocused(true);stopVoice(true);if(storyboard?.playing)cancelStoryboard()}} onBlur={()=>setFocused(false)} onChange={event=>setDraft(event.target.value)} disabled={busy||exhausted}/>
     </div>
     {draft.trim()&&!exhausted?<button className="hudMic hudSend" aria-label="Send question" type="submit" disabled={busy}><Glyph name="send"/></button>:<button className={"hudMic"+(listening?" isActive":"")} type="button" aria-label={listening?"Pause HudHud listening":micPaused?"Resume HudHud listening":"Start listening"} aria-pressed={listening} onClick={()=>startVoice("manual")} disabled={busy||exhausted}><Glyph name="mic"/></button>}
     <button className="hudEnd" type="button" aria-label="Close HudHud" onClick={close}><Glyph name="close"/></button>

@@ -3,13 +3,18 @@ import {useEffect,useRef,useState,type TouchEvent} from "react";
 import Link from "next/link";
 import HudHudVerseCard from "../components/HudHudVerseCard";
 import type {HudHudPresentation} from "../lib/hudhud-presentation";
+import {buildHudHudStoryboard,type HudHudStoryScene} from "../lib/hudhud-storyboard";
+import "./hudhud-storyboard.css";
 import "./hudhud-focus.css";
 
 export type HudHudImage={title:string;imageUrl:string;thumbnailUrl:string;pageUrl:string;source:string;width?:number;height?:number};
 export type HudHudMatch={id:string;kind:string;title:string;href:string;image?:string;description?:string};
 export type HudHudWebResult={title:string;url:string;source:string;description?:string;thumbnailUrl?:string};
-export type HudHudLine={role:"user"|"assistant";content:string;matches?:HudHudMatch[];presentation?:HudHudPresentation;verses?:{key:string;arabic:string;english:string;translation:string;source?:string}[];images?:HudHudImage[];webResult?:HudHudWebResult};
-type Props={lines:HudHudLine[];sessionId:string;busy:boolean;speakingAt:{sessionId:string;index:number}|null;speechChar:number;persist?:boolean;idleAfterMs?:number};
+export type HudHudLine={role:"user"|"assistant";content:string;matches?:HudHudMatch[];presentation?:HudHudPresentation;verses?:{key:string;arabic:string;english:string;translation:string;source?:string}[];images?:HudHudImage[];webResult?:HudHudWebResult;verifiedHadith?:{verified:true;collection:string;number:string;excerpt:string;sourceUrl:string}};
+export type HudHudStoryboardPlayback={sessionId:string;index:number;sceneIndex:number;activeChar:number;playing:boolean};
+type Props={lines:HudHudLine[];sessionId:string;busy:boolean;speakingAt:{sessionId:string;index:number}|null;speechChar:number;
+ storyboard?:HudHudStoryboardPlayback|null;onStoryboardInterrupt?:()=>void;onStoryboardReplay?:()=>void;
+ persist?:boolean;idleAfterMs?:number};
 
 function Narration({text,spokenChars}:{text:string;spokenChars?:number}){
  const clean=text.trim();
@@ -46,10 +51,45 @@ function Answer({line,index,sessionId,speakingAt,speechChar,onImageOpen}:{line:H
  </>;
 }
 
+function HudHudStoryCaption({text,activeChar}:{text:string;activeChar:number}){
+ let cursor=0;
+ return <span className="hudStoryTranscript">{text.split(/(\s+)/).map((word,i)=>{
+  const start=cursor;cursor+=word.length;
+  const speaking=activeChar>=start&&activeChar<cursor&&!/^\s+$/.test(word);
+  return <span key={i} className={speaking?"hudStoryWordActive":undefined}>{word}</span>;
+ })}</span>;
+}
+function HudHudStorySceneView({scene,activeChar,onImageOpen}:{scene:HudHudStoryScene;activeChar:number;onImageOpen:()=>void}){
+ return <div className={"hudStoryScene hudStoryScene"+scene.kind} aria-label={"HudHud "+scene.kind+" scene"}>
+  {scene.kind==="image"&&<button type="button" className="hudStoryImage" onClick={onImageOpen} aria-label={"View image source for "+scene.image.title}>
+   <img src={scene.image.imageUrl} alt={scene.image.title} loading="eager" referrerPolicy="no-referrer"
+    onError={e=>{if(e.currentTarget.src!==scene.image.thumbnailUrl)e.currentTarget.src=scene.image.thumbnailUrl}}/>
+   <span>{scene.image.title}<small>{scene.image.source}</small></span>
+  </button>}
+  {scene.kind==="verse"&&<div className="hudVersePresentation"><HudHudVerseCard featured verseKey={scene.verse.key}
+   verseData={scene.verse} href={"/quran-library?verse="+encodeURIComponent(scene.verse.key)}/></div>}
+  {scene.kind==="hadith"&&<div className="hudStoryHadith">
+   <span className="hudStoryEyebrow">HADITH · CITED SOURCE</span>
+   <blockquote>{scene.hadith.excerpt}</blockquote>
+   <a href={scene.hadith.sourceUrl} target="_blank" rel="noopener noreferrer">
+    {scene.hadith.collection} {scene.hadith.number} · Check original ↗
+   </a></div>}
+  {scene.kind==="results"&&<div className="hudStoryResults">{scene.matches.map(m=><Link href={m.href} key={m.href}>
+   <span>{m.kind}</span><strong>{m.title}</strong></Link>)}</div>}
+  {scene.kind==="answer"
+   ?<p className="hudStoryTakeaway"><HudHudStoryCaption text={scene.text} activeChar={activeChar}/></p>
+   :<p className="hudStoryNarration"><HudHudStoryCaption text={scene.narration} activeChar={activeChar}/></p>}
+ </div>;
+}
+
 /** One visual response at a time; keep the complete chat in pull-down history. */
-export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speechChar,persist=false,idleAfterMs=20_000}:Props){
+export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speechChar,storyboard,onStoryboardInterrupt,onStoryboardReplay,persist=false,idleAfterMs=20_000}:Props){
  const latestIndex=lines.reduce((last,line,index)=>line.role==="assistant"?index:last,-1);
  const latest=latestIndex>=0?lines[latestIndex]:null;
+ const scenes=latest?buildHudHudStoryboard(latest):[];
+ const storyboardActive=Boolean(storyboard&&storyboard.sessionId===sessionId&&storyboard.index===latestIndex&&scenes.length);
+ const sceneIndex=storyboardActive?Math.max(0,Math.min(storyboard!.sceneIndex,scenes.length-1)):0;
+ const currentScene=storyboardActive?scenes[sceneIndex]:null;
  const answerKey=sessionId+":"+(latestIndex<0?"none":latestIndex+":"+latest?.content.slice(0,80));
  const observed=useRef<string|null>(null);
  const asked=useRef(false);
@@ -76,10 +116,10 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
   if(!busy)asked.current=false;
  },[answerKey,busy,latest]);
  useEffect(()=>{
-  if(persist||!visible||idle||historyOpen||busy||speakingAt?.sessionId===sessionId&&speakingAt?.index===latestIndex)return;
+  if(persist||!visible||idle||historyOpen||busy||storyboardActive&&storyboard?.playing||speakingAt?.sessionId===sessionId&&speakingAt?.index===latestIndex)return;
   const timer=window.setTimeout(()=>setIdle(true),idleAfterMs);
   return()=>window.clearTimeout(timer);
- },[persist,visible,idle,historyOpen,busy,sessionId,latestIndex,answerKey,speakingAt,activity,idleAfterMs]);
+ },[persist,visible,idle,historyOpen,busy,sessionId,latestIndex,answerKey,speakingAt,activity,idleAfterMs,storyboardActive,storyboard?.playing]);
  useEffect(()=>{
   const open=()=>{if(lines.length)setHistoryOpen(true)};
   window.addEventListener("1muslim:hudhud-show-history",open);
@@ -106,10 +146,22 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
   if(dy>0&&!historyOpen&&start.scrollTop<3&&lines.length){setHistoryOpen(true);setImageInfoOpen(false)}
   if(dy<0&&historyOpen&&(event.target as HTMLElement).closest(".hudHistoryTop"))setHistoryOpen(false);
  };
- const image=latest?.presentation?.kind==="image"?latest.images?.[0]:undefined;
+ const image=(currentScene?.kind==="image"?currentScene.image:undefined)
+  ||(latest?.presentation?.kind==="image"?latest.images?.[0]:undefined);
  return <div className={"hudFocusSurface"+(historyOpen?" hudHistoryIsOpen":"")} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}onClick={event=>{markActivity();if((idle||!visible)&&!busy&&event.target===event.currentTarget)reveal()}} aria-label="HudHud current answer. Swipe down to view previous answers.">
   {latest&&visible&&<div key={answerKey+":"+revealCount} ref={cardRef} onScroll={markActivity} className={"hudFocusCard"+(busy?" hudFocusLeaving":"")+(idle?" hudFocusIdle":"")+(revealCount%2?" hudFrameFromCenter":" hudFrameFromLeft")} onClick={()=>{if(idle)reveal()}} aria-live="polite">
-   <div className="hudFocusContent"><Answer line={latest} index={latestIndex} sessionId={sessionId} speakingAt={speakingAt} speechChar={speechChar} onImageOpen={()=>{setImageInfoOpen(true);setIdle(false)}}/></div>
+   <div className="hudFocusContent" onClickCapture={event=>{
+     if(storyboardActive&&storyboard?.playing&&(event.target as HTMLElement).closest(".hudStoryScene"))onStoryboardInterrupt?.();
+    }}>{currentScene
+     ?<><HudHudStorySceneView key={answerKey+":"+sceneIndex} scene={currentScene} activeChar={storyboard?.activeChar??-1}
+       onImageOpen={()=>{setImageInfoOpen(true);setIdle(false)}}/>
+      <div className="hudStoryControls" aria-label="Narration progress">
+       <span aria-hidden="true">{scenes.map((_,index)=><i key={index} className={index===sceneIndex?"isCurrent":""}/>)}</span>
+       <small>Scene {sceneIndex+1} of {scenes.length}</small>
+       {storyboard?.playing&&onStoryboardInterrupt&&<button type="button" onClick={onStoryboardInterrupt}>Stop narration</button>}
+       {!storyboard?.playing&&onStoryboardReplay&&<button type="button" onClick={onStoryboardReplay}>Replay ↻</button>}
+      </div></>
+     :<Answer line={latest} index={latestIndex} sessionId={sessionId} speakingAt={speakingAt} speechChar={speechChar} onImageOpen={()=>{setImageInfoOpen(true);setIdle(false)}}/>}</div>
   </div>}
   {latest&&idle&&!busy&&!historyOpen&&<button type="button" className="hudFocusRestore" aria-label="Show the last HudHud answer again" onClick={reveal}/>}
   {busy&&<div className="hudFocusWorking" role="status"><span className="hudFocusLoadingLine"/><span className="hudSrOnly">HudHud is preparing the next answer.</span></div>}
