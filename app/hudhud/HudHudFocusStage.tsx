@@ -158,6 +158,7 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
       <div className="hudStoryControls" aria-label="Narration progress">
        <span aria-hidden="true">{scenes.map((_,index)=><i key={index} className={index===sceneIndex?"isCurrent":""}/>)}</span>
        <small>Scene {sceneIndex+1} of {scenes.length}</small>
+       {storyboard?.playing&&onStoryboardInterrupt&&<button type="button" onClick={onStoryboardInterrupt}>Stop narration</button>}
        {!storyboard?.playing&&onStoryboardReplay&&<button type="button" onClick={onStoryboardReplay}>Replay ↻</button>}
       </div></>
      :<Answer line={latest} index={latestIndex} sessionId={sessionId} speakingAt={speakingAt} speechChar={speechChar} onImageOpen={()=>{setImageInfoOpen(true);setIdle(false)}}/>}</div>
