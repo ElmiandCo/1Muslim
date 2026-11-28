@@ -17,6 +17,20 @@ const https=(value:unknown):value is string=>{
  try{const u=new URL(value);return u.protocol==="https:"&&!u.username&&!u.password}catch{return false}
 };
 const wordList=(value:string)=>value.trim().match(/\S+/g)||[];
+
+/** Only a user-explicit picture plus exact Qur'an reference authorizes a
+ * second first-party, independently verified verse lookup. Never guess a verse
+ * for a topic, generate revelation, or silently run general web searches. */
+export function requestedIllustratedVerseKey(message:string):string|null{
+ if(!/\b(?:images?|pictures?|photos?|illustrations?)\b/i.test(message)
+   ||!/\b(?:qur['’]?an|quran|surah|sura|verses?|ayah|ayat)\b/i.test(message))return null;
+ const explicit=/(?:^|\D)(\d{1,3})\s*:\s*(\d{1,3})(?!\d)/.exec(message)
+  ||/\b(?:surah|sura|chapter)\s+(\d{1,3})\s+(?:verse|ayah|ayat)\s+(\d{1,3})\b/i.exec(message);
+ if(!explicit)return null;
+ const chapter=Number(explicit[1]),ayah=Number(explicit[2]);
+ return chapter>=1&&chapter<=114&&ayah>=1&&ayah<=286?chapter+":"+ayah:null;
+}
+
 export function storyExcerpt(text:string,limit=25):string{
  const safe=text.replace(/\s+/g," ").trim().slice(0,2400);
  if(!safe)return "";
