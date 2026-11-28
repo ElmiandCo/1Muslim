@@ -53,9 +53,9 @@ function Answer({line,index,sessionId,speakingAt,speechChar,onImageOpen}:{line:H
 
 function HudHudStoryCaption({text,activeChar}:{text:string;activeChar:number}){
  let cursor=0;
- return <span className="hudStoryTranscript">{text.split(/(\\s+)/).map((word,i)=>{
+ return <span className="hudStoryTranscript">{text.split(/(\s+)/).map((word,i)=>{
   const start=cursor;cursor+=word.length;
-  const speaking=activeChar>=start&&activeChar<cursor&&!/^\\s+$/.test(word);
+  const speaking=activeChar>=start&&activeChar<cursor&&!/^\s+$/.test(word);
   return <span key={i} className={speaking?"hudStoryWordActive":undefined}>{word}</span>;
  })}</span>;
 }
