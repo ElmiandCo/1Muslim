@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { createClient } from "../../../../utils/supabase/server";
 import { adminDb } from "../../../../lib/stripe-unlocked";
 import { searchDirectory } from "../../../lib/discover-search";
@@ -11,49 +11,26 @@ import {loadHudHudMemberSnapshot,hudHudPersonalPrompt,isHudHudIdentityQuestion,h
 import {randomUUID as newNoteId} from "node:crypto";
 
 export const runtime = "nodejs";
-const COOKIE = "1muslim_discover_hudhud";
-const FREE_TURNS = 50;
-const PROMO = "You've completed your current HudHud exploration. You can still browse and search 1Muslim freely.";
+// All visitors and members can continue conversations without a user turn cap.
+// Keep the separate server-controlled capacity fuse to protect API spending.
 const headers = { "Cache-Control": "private, no-store" };
-
-function guestKey(req: NextRequest) {
-  const secret = process.env.HUDHUD_SESSION_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!secret) throw new Error("Usage tracking is unavailable");
-  const incoming = req.cookies.get(COOKIE)?.value || "";
-  const [candidate, signature] = incoming.split(".");
-  const valid = Boolean(candidate && /^[0-9a-f-]{36}$/.test(candidate) && /^[a-f0-9]{64}$/.test(signature || ""));
-  const expected = valid ? createHmac("sha256", secret).update(candidate).digest("hex") : "";
-  const accepted = valid && timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
-  const tokenId = accepted ? candidate : randomUUID();
-  const token = tokenId + "." + createHmac("sha256", secret).update(tokenId).digest("hex");
-  return { key: "guest:" + createHash("sha256").update(tokenId).digest("hex"), token };
+function asResponse(body: unknown, code: number) {
+ return NextResponse.json(body, { status: code, headers });
 }
-function asResponse(body: unknown, code: number, token?: string) {
-  const response = NextResponse.json(body, { status: code, headers });
-  if (token) response.cookies.set(COOKIE, token, { path: "/", httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: 60*60*24*180 });
-  return response;
+async function account() {
+ const db=await createClient();
+ const {data:{user}}=await db.auth.getUser();
+ return {db,signedIn:Boolean(user),userId:user?.id||null};
 }
-async function account(req: NextRequest) {
-  const db = await createClient();
-  const { data: { user } } = await db.auth.getUser();
-  const premium = Boolean(user && (await db.rpc("has_1muslim_unlocked")).data === true);
-  const guest = user ? null : guestKey(req);
-  return { db, premium, usageKey: user ? "user:" + user.id : guest!.key, cookie: guest?.token, signedIn: Boolean(user), userId: user?.id||null };
-}
-export async function GET(req: NextRequest) {
-  try {
-    const auth = await account(req);
-    const { data, error } = await adminDb().from("discover_hudhud_usage").select("turns_used").eq("usage_key",auth.usageKey).maybeSingle();
-    if (error) throw error;
-    return asResponse({ remaining: Math.max(0, FREE_TURNS-(data?.turns_used || 0)), unlocked: auth.premium, signedIn: auth.signedIn }, 200, auth.cookie);
-  } catch {
-    return asResponse({ error: "HudHud is unavailable. Try again shortly." }, 503);
-  }
+export async function GET() {
+ try {
+  const auth=await account();
+  return asResponse({remaining:null,unlocked:true,signedIn:auth.signedIn},200);
+ }catch{
+  return asResponse({error:"HudHud is unavailable. Try again shortly."},503);
+ }
 }
 export async function POST(req: NextRequest) {
-  let usageKey = "", reserved = false;
-  let dbAdmin: ReturnType<typeof adminDb> | null = null;
-  let guestToken: string | undefined;
   const requestId = randomUUID().slice(0,12);
   let phase="request";
   try {
@@ -67,10 +44,8 @@ export async function POST(req: NextRequest) {
           const x=item as Record<string,unknown>;
           return (x.role==="user"||x.role==="assistant") && typeof x.content==="string" && x.content.length<1100;
         }).map((x:{role:"user"|"assistant";content:string})=>({role:x.role,content:x.content.slice(0,900)})) : [];
-    const auth = await account(req);
-    guestToken = auth.cookie;
-    usageKey = auth.usageKey;
-    dbAdmin = adminDb();
+    const auth = await account();
+    const dbAdmin=adminDb();
     // The server-side daily budget fuse keeps the pilot affordable even if
     // someone rotates browser cookies. The client cannot choose this ceiling.
     phase="daily-quota";
@@ -79,12 +54,7 @@ export async function POST(req: NextRequest) {
     const {data:withinDailyBudget,error:budgetError}=await dbAdmin.rpc("claim_search_api_quota",{
       p_key:"hudhud-v2-ai-total:"+isoDay,p_max:dailyCeiling,p_window_seconds:86400
     });
-    if(budgetError||!withinDailyBudget)return asResponse({error:"HudHud is taking a short pause. Please try later."},503,guestToken);
-    phase="reserve-turn";
-    const { data, error } = await dbAdmin.rpc("reserve_hudhud_v2_turn", { p_key: usageKey });
-    if (error) throw error;
-    if (!data) return asResponse({ limitReached: true, remaining: 0, error: PROMO }, 429, guestToken);
-    reserved = true;
+    if(budgetError||!withinDailyBudget)return asResponse({error:"HudHud is taking a short pause. Please try later."},503);
     // An exact verse is delivered from independently verified text, not AI-made
     // Arabic, unrelated matches or user-generated content.
     phase="answer";
@@ -92,11 +62,8 @@ export async function POST(req: NextRequest) {
     // server for this authenticated session. Never accept client-supplied
     // "profile", userId or remembered facts as trusted identity.
     const memberContext=await loadHudHudMemberSnapshot(auth.db,auth.userId);
-    const personalReply=async(reply:string)=>{const {data:usage}=await dbAdmin!.from("discover_hudhud_usage")
-     .select("turns_used").eq("usage_key",usageKey).maybeSingle();
-     const remaining=Math.max(0,FREE_TURNS-(usage?.turns_used||FREE_TURNS));
-     return asResponse({reply,presentation:{kind:"text"},matches:[],remaining,limitReached:remaining===0,unlocked:auth.premium},200,guestToken);
-    };
+    const personalReply=async(reply:string)=>
+     asResponse({reply,presentation:{kind:"text"},matches:[],remaining:null,limitReached:false,unlocked:true},200);
     const rememberText=parseHudHudRememberRequest(message);
     if(rememberText!==null){
      if(!auth.userId)return await personalReply("I can help you now, but to remember something between visits you'll need to sign in.");
@@ -120,10 +87,8 @@ export async function POST(req: NextRequest) {
     const presentation=selectHudHudPresentation(message);
     if(presentation.kind==="verse"){
       const verse=await loadVerifiedHudHudVerse(presentation.verseKey);
-      const {data:usage}=await dbAdmin.from("discover_hudhud_usage").select("turns_used").eq("usage_key",usageKey).maybeSingle();
-      const remaining=Math.max(0,FREE_TURNS-(usage?.turns_used||FREE_TURNS));
       const reply="In the Qur'an, Allah says, in an English translation: "+verse.english+" Surah "+verse.key.replace(":",", verse ")+". The Arabic text is on screen.";
-      return asResponse({reply,verses:[verse],presentation,matches:[],remaining,limitReached:remaining===0,unlocked:auth.premium},200,guestToken);
+      return asResponse({reply,verses:[verse],presentation,matches:[],remaining:null,limitReached:false,unlocked:true},200);
     }
     if(presentation.kind==="image"){
       // Search only for an explicitly requested subject. The image provider
@@ -136,12 +101,10 @@ export async function POST(req: NextRequest) {
         ||found.results.find(item=>!/istockphoto|shutterstock|stock\.adobe|depositphotos|gettyimages|dreamstime|alamy|vecteezy|freepik/i.test(item.source))
         ||found.results[0];
       if(!selected)throw new Error("No verified image results");
-      const {data:usage}=await dbAdmin.from("discover_hudhud_usage").select("turns_used").eq("usage_key",usageKey).maybeSingle();
-      const remaining=Math.max(0,FREE_TURNS-(usage?.turns_used||FREE_TURNS));
       return asResponse({
         reply:"Here is an image of "+presentation.query+". Tap it for details.",
-        presentation,images:[selected],matches:[],remaining,limitReached:remaining===0,unlocked:auth.premium
-      },200,guestToken);
+        presentation,images:[selected],matches:[],remaining:null,limitReached:false,unlocked:true
+      },200);
     }
     const apiKey = process.env.OPENAI_API_KEY;
     if (!apiKey) throw new Error("AI configuration unavailable");
@@ -219,26 +182,13 @@ export async function POST(req: NextRequest) {
       }
     }
     if(!answer)throw new Error("No valid response from AI provider");
-    const {data:current}=await dbAdmin.from("discover_hudhud_usage").select("turns_used").eq("usage_key",usageKey).maybeSingle();
-    const remaining=Math.max(0,FREE_TURNS-(current?.turns_used||FREE_TURNS));
-    return asResponse({reply:answer,presentation,matches:presentation.kind==="results"?matches.slice(0,6):[],remaining,limitReached:remaining===0,unlocked:auth.premium,modelUsed},200,guestToken);
+    return asResponse({reply:answer,presentation,matches:presentation.kind==="results"?matches.slice(0,6):[],remaining:null,limitReached:false,unlocked:true,modelUsed},200);
   } catch (caught) {
     const errorCode=caught&&typeof caught==="object"&&"code" in caught
       ?String((caught as {code:unknown}).code).slice(0,20):undefined;
     console.error("[HudHud] Answer request failed",{
       requestId,phase,errorCode,type:caught instanceof Error?caught.name:"provider-or-database"
     });
-    let restored=!reserved;
-    if(reserved&&dbAdmin&&usageKey){
-      try{
-        const {error:refundError}=await dbAdmin.rpc("refund_discover_hudhud_turn",{p_key:usageKey});
-        if(refundError)throw refundError;
-        restored=true;
-      }catch{console.error("[HudHud] Turn refund failed",{requestId})}
-    }
-    const error=restored
-      ?"HudHud couldn't complete that answer. Please try again. No turn was used."
-      :"HudHud couldn't complete that answer. Please retry; your turn restoration could not be confirmed.";
-    return asResponse({error,code:"HUDHUD_REPLY_UNAVAILABLE",requestId},503,guestToken);
+    return asResponse({error:"HudHud couldn't complete that answer. Please try again.",code:"HUDHUD_REPLY_UNAVAILABLE",requestId},503);
   }
 }
