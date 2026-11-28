@@ -59,6 +59,7 @@ test("storyboard uses one live visual stage and audio-owned scene completion, no
  assert.match(focus,/hudStoryWordActive/);
  assert.match(page,/playHudHudStoryboard/);
  assert.match(page,/const played=await player\.play\(scene\.narration/);
+ assert.match(page,/if\(audible\)\{\s*\/\/ Hold the mic gate between scenes[\s\S]*setSpeechPending\(true\)/);
  assert.match(page,/if\(!audible\)\{/);
  assert.match(page,/await waitForStory\(storySceneHoldMs\(scene\)\)/);
  assert.match(page,/if\(storyRun\.current!==run\)return/);
