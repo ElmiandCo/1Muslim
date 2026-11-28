@@ -2,7 +2,7 @@
 import "./hudhud.css";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import HudHudFocusStage,{type HudHudLine,type HudHudStoryboardPlayback} from "./HudHudFocusStage";
-import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar} from "../lib/hudhud-storyboard";
+import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar,requestedIllustratedVerseKey} from "../lib/hudhud-storyboard";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
@@ -397,6 +397,20 @@ export default function HudHudPage(){
   const history=lines.slice(-6).map(x=>({role:x.role,content:x.content}));
   setSessions(old=>old.map(s=>s.id===conversationId?{...s,title:s.lines.length?s.title:message.slice(0,40),lines:[...s.lines,{role:"user",content:message}]}:s));
   setDraft("");setError("");setBusy(true);setActionsOpen(false);
+  // Explicit combined image/Qur'an questions fetch a second verified source
+  // concurrently with the assistant, never a guessed thematic verse.
+  const illustratedKey=requestedIllustratedVerseKey(message);
+  const illustratedVerse=illustratedKey?fetch("/api/hudhud/verse?key="+encodeURIComponent(illustratedKey),{
+   cache:"no-store",signal:AbortSignal.timeout(5500)
+  }).then(async result=>{
+   if(!result.ok)return null;
+   const data=await result.json() as Record<string,unknown>;
+   if(data.key!==illustratedKey||typeof data.arabic!=="string"||!data.arabic.trim()
+     ||typeof data.english!=="string"||!data.english.trim()
+     ||typeof data.translation!=="string"||!data.translation.trim())return null;
+   return {key:illustratedKey,arabic:data.arabic,english:data.english,translation:data.translation,
+    source:typeof data.source==="string"?data.source:"Verified Qur'an source"};
+  }).catch(()=>null):Promise.resolve(null);
   try{
    const response=await fetch("/api/discover/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:queryContext,message,history})});
    const data=await response.json();
@@ -405,7 +419,14 @@ export default function HudHudPage(){
    if(!response.ok)throw Error(data.error||"HudHud could not reply.");
    const reply=String(data.reply||"").trim();
    if(!reply)throw Error("HudHud sent an empty reply.");
-   const assistantLine:Line={role:"assistant",content:reply,matches:Array.isArray(data.matches)?data.matches:[],presentation:data.presentation,verses:Array.isArray(data.verses)?data.verses:[],images:Array.isArray(data.images)?data.images.slice(0,1):[]};
+   const verifiedIllustrationVerse=await illustratedVerse;
+   const assistantLine:Line={role:"assistant",content:reply,matches:Array.isArray(data.matches)?data.matches:[],
+    presentation:data.presentation,verses:Array.isArray(data.verses)?data.verses:[],
+    images:Array.isArray(data.images)?data.images.slice(0,1):[]};
+   if(data.presentation?.kind==="image"&&assistantLine.images?.length
+     &&!assistantLine.verses?.length&&verifiedIllustrationVerse){
+    assistantLine.verses=[verifiedIllustrationVerse];
+   }
    const savedSession:Session={id:conversationId,title:current.lines.length?current.title:message.slice(0,40),lines:[...lines,({role:"user",content:message} satisfies Line),assistantLine].slice(-40)};
    setSessions(old=>old.map(s=>s.id===conversationId?savedSession:s));
    if(memoryEnabled&&memorySignedIn)void memorySave(savedSession).catch(()=>setMemoryNotice("Could not save this reply. Try again later."));
