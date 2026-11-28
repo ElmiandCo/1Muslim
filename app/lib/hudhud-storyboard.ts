@@ -42,7 +42,8 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
   scenes.push({kind:"image",image,narration:"Here is the image. "+storyExcerpt(image.title,12)});
  }
  const verse=line.verses?.[0];
- if(verse&&/^\d{1,3}:\d{1,3}$/.test(verse.key)&&verse.arabic?.trim()
+ if(verse&&/^\d{1,3}:\d{1,3}$/.test(verse.key)&&Number(verse.key.split(":")[0])>=1&&Number(verse.key.split(":")[0])<=114
+   &&Number(verse.key.split(":")[1])>=1&&Number(verse.key.split(":")[1])<=286&&verse.arabic?.trim()
    &&verse.english?.trim()&&verse.translation?.trim()){
   scenes.push({kind:"verse",verse,narration:
    "Here is the verified Qur'an verse. The Arabic and its English meaning are on screen."});
