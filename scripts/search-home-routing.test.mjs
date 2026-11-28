@@ -340,8 +340,8 @@ test("HudHud pilot keeps one reasoning tier and the 50-action server cap",()=>{
  const page=read("app/hudhud/page.tsx");
  const styles=read("app/hudhud/hudhud.css");
  const sql=read("supabase/migrations/20261126200000_hudhud_v2_fifty_premium_turns.sql");
- assert.match(api,/FREE_TURNS = 50/);
- assert.match(api,/reserve_hudhud_v2_turn/);
+ assert.doesNotMatch(api,/FREE_TURNS/);
+ assert.doesNotMatch(api,/reserve_hudhud_v2_turn/);
  assert.match(api,/HUDHUD_REASONING_MODEL/);
  assert.match(api,/HUDHUD_DAILY_AI_LIMIT/);
  assert.doesNotMatch(api,/gpt-4o-mini/);

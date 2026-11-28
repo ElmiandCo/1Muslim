@@ -50,8 +50,6 @@ export default function HudHudPage(){
   const timer=window.setTimeout(()=>setError(""),2000);
   return()=>window.clearTimeout(timer);
  },[error]);
- const [remaining,setRemaining]=useState<number|null>(null);
- const [unlocked,setUnlocked]=useState(false);
  const [listening,setListening]=useState(false);
  // Listening starts after microphone permission, as in the Shahada flow.
  // It can be paused at any time; mic audio is never stored by this page.
@@ -116,7 +114,6 @@ export default function HudHudPage(){
  const safeReturn=(s:string)=>s.startsWith("/")&&!s.startsWith("//")&&!s.startsWith("/\\")&&!s.includes("://")&&!s.startsWith("/hudhud")&&!s.startsWith("/auth")?s:"/search";
  const current=sessions.find(x=>x.id===activeId)||sessions[0];
  const lines=current.lines;
- const exhausted=remaining===0;
  const [tabHistoryReady,setTabHistoryReady]=useState(false);
  const tabOwnerRef=useRef("");
  // Per-tab return history is separate from opt-in, server-backed account memory.
@@ -259,7 +256,6 @@ export default function HudHudPage(){
   originRef.current=safeReturn(source);
   void fetch("/api/discover/ask",{cache:"no-store",signal:controller.signal})
    .then(async res=>{const data=await res.json();if(!res.ok)throw Error(data.error||"HudHud is unavailable");return data})
-   .then(data=>{if(!controller.signal.aborted){setRemaining(typeof data.remaining==="number"?data.remaining:null);setUnlocked(Boolean(data.unlocked))}})
    .catch(()=>{if(!controller.signal.aborted)setError("Could not check HudHud availability. You can try again.")});
   return()=>controller.abort();
  },[]);
@@ -290,7 +286,7 @@ export default function HudHudPage(){
  };
  const ask=async(event?:FormEvent,spokenMessage?:string)=>{
   event?.preventDefault();
-  const message=(spokenMessage||draft).trim();if(!message||busy||exhausted)return;
+  const message=(spokenMessage||draft).trim();if(!message||busy)return;
   // A follow-up voice or typed command can open only the most recent real
   // provider result, never a URL proposed by an AI response or old chat.
   if(isHudHudOpenSelectedWebsiteCommand(message)){
@@ -314,8 +310,6 @@ export default function HudHudPage(){
   try{
    const response=await fetch("/api/discover/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:queryContext,message,history})});
    const data=await response.json();
-   if(typeof data.remaining==="number")setRemaining(data.remaining);
-   if(data.unlocked)setUnlocked(true);
    if(!response.ok)throw Error(data.error||"HudHud could not reply.");
    const reply=String(data.reply||"").trim();
    if(!reply)throw Error("HudHud sent an empty reply.");
@@ -384,7 +378,7 @@ export default function HudHudPage(){
   // with permission, while the page is visible and no voice reply is active.
   if(recognizer.current){if(mode==="manual"){setMicPaused(true);stopVoice(true)}return}
   if(mode==="manual")setMicPaused(false);
-  if(busy||exhausted||focused||speaking||speechPending||audioCooldown||document.hidden)return;
+  if(busy||focused||speaking||speechPending||audioCooldown||document.hidden)return;
   const host=window as RecognitionWindow;
   const Voice=host.SpeechRecognition||host.webkitSpeechRecognition;
   if(!Voice){
@@ -445,15 +439,15 @@ export default function HudHudPage(){
    setMicPaused(true);setMicAccess("needs-tap");
    setError("Tap the microphone to enable speech recognition, or type your question.");
   }
- },[busy,exhausted,focused,speaking,speechPending,audioCooldown,draft,stopVoice]);
+ },[busy,focused,speaking,speechPending,audioCooldown,draft,stopVoice]);
  useEffect(()=>{
   if(!autoListening||micPaused||micAccess!=="granted"||audioCooldown||!pageVisible||
-     listening||busy||speaking||speechPending||exhausted||focused||exiting||
+     listening||busy||speaking||speechPending||focused||exiting||
      menuOpen||settingsOpen||draft.trim()||recognizer.current)return;
   const timer=setTimeout(()=>startVoice("auto"),350);
   return()=>clearTimeout(timer);
  },[autoListening,micPaused,micAccess,audioCooldown,pageVisible,listening,busy,speaking,speechPending,
-    exhausted,focused,exiting,menuOpen,settingsOpen,draft,startVoice]);
+    focused,exiting,menuOpen,settingsOpen,draft,startVoice]);
  const close=()=>{
   saveTabNow();
   setMicPaused(true);stopVoice(true);voiceEpoch.current++;voicePlayer.current?.stop();setSpeaking(false);setSpeakingAt(null);setSpeechPending(false);setExiting(true);
@@ -486,16 +480,15 @@ export default function HudHudPage(){
 
   {voiceNeedsTap&&readAloud&&<button type="button" className="hudVoiceReplay" onClick={retryLastVoice}>▶ Tap to hear HudHud</button>}
   {error&&!voiceNeedsTap&&<p className={"hudError"+(!error.startsWith("HudHud voice muted.")?" hudErrorNeutral":"")} role="status">{error}</p>}
-  {exhausted&&<aside className="hudUpgrade"><strong>Your HudHud exploration is complete for now.</strong><Link href="/search">Explore 1Muslim Search ↗</Link></aside>}
   <div className="hudComposerArea">
    {listening&&<span className="hudListeningStatus" role="status"><i aria-hidden="true"/>Listening…</span>}
    {queryContext&&<span className="hudContext">Searching for: {queryContext}</span>}
    <form className="hudComposer" onSubmit={ask}>
     <div className="hudInputPill">
      <button className="hudPlus" type="button" aria-label="More HudHud actions" aria-expanded={actionsOpen} onClick={()=>setActionsOpen(!actionsOpen)}><Glyph name="plus"/></button>
-     <input ref={input} type="text" inputMode="text" value={draft} maxLength={900} autoComplete="off" aria-label="Ask HudHud" placeholder={exhausted?"Explore search instead":"Ask HudHud"} onFocus={()=>{setFocused(true);stopVoice(true)}} onBlur={()=>setFocused(false)} onChange={event=>setDraft(event.target.value)} disabled={busy||exhausted}/>
+     <input ref={input} type="text" inputMode="text" value={draft} maxLength={900} autoComplete="off" aria-label="Ask HudHud" placeholder="Ask HudHud" onFocus={()=>{setFocused(true);stopVoice(true)}} onBlur={()=>setFocused(false)} onChange={event=>setDraft(event.target.value)} disabled={busy}/>
     </div>
-    {draft.trim()&&!exhausted?<button className="hudMic hudSend" aria-label="Send question" type="submit" disabled={busy}><Glyph name="send"/></button>:<button className={"hudMic"+(listening?" isActive":"")} type="button" aria-label={listening?"Pause HudHud listening":micPaused?"Resume HudHud listening":"Start listening"} aria-pressed={listening} onClick={()=>startVoice("manual")} disabled={busy||exhausted}><Glyph name="mic"/></button>}
+    {draft.trim()?<button className="hudMic hudSend" aria-label="Send question" type="submit" disabled={busy}><Glyph name="send"/></button>:<button className={"hudMic"+(listening?" isActive":"")} type="button" aria-label={listening?"Pause HudHud listening":micPaused?"Resume HudHud listening":"Start listening"} aria-pressed={listening} onClick={()=>startVoice("manual")} disabled={busy}><Glyph name="mic"/></button>}
     <button className="hudEnd" type="button" aria-label="Close HudHud" onClick={close}><Glyph name="close"/></button>
    </form>
    {(micAccess==="denied"||micAccess==="needs-tap"||micAccess==="unavailable")&&<div className="hudMicAccessHint" role="status">

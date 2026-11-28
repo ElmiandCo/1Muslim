@@ -105,14 +105,10 @@ test("HudHud automatically starts after permission, pauses while speaking, and r
  assert.doesNotMatch(page,/Allowed · only listens after you tap the mic/);
 });
 
-test("HudHud fourth turn does not violate legacy three-turn database constraint",()=>{
- const sql=readFileSync(new URL("../supabase/migrations/20261127112000_fix_hudhud_v2_turn_limit.sql",import.meta.url),"utf8");
+test("HudHud allows free follow-up conversation without per-account reply gates",()=>{
  const api=readFileSync(new URL("../app/api/discover/ask/route.ts",import.meta.url),"utf8");
- assert.match(sql,/drop constraint if exists discover_hudhud_usage_turns_used_check/);
- assert.match(sql,/turns_used >= 0 and turns_used <= 50/);
- assert.match(api,/const FREE_TURNS = 50;/);
- assert.match(api,/reserve_hudhud_v2_turn/);
- assert.match(api,/refund_discover_hudhud_turn/);
- assert.match(api,/HUDHUD_FALLBACK_MODEL\|\|"gpt-4o"/);
- assert.match(api,/phase="reserve-turn"/);
+ assert.doesNotMatch(api,/FREE_TURNS|reserve_hudhud_v2_turn|discover_hudhud_usage/);
+ assert.match(api,/remaining:null,limitReached:false,unlocked:true/);
+ assert.match(api,/claim_search_api_quota/);
+ assert.ok(api.includes('HUDHUD_FALLBACK_MODEL||"gpt-4o"'));
 });

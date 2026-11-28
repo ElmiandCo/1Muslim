@@ -135,7 +135,7 @@ export default function HudHudChatLauncher(){
  useEffect(()=>{if(pathname==="/profile"){setDismissed(false);try{sessionStorage.removeItem("1muslim-hudhud-offscreen")}catch{}}},[pathname]);
  useEffect(()=>{if(pathname!=="/")return;const onSlide=(e:Event)=>{const d=(e as CustomEvent<{page?:string;slide?:string;name?:string}>).detail;if([d?.page,d?.slide,d?.name].some(v=>typeof v==="string"&&/profile/i.test(v))){setDismissed(false);try{sessionStorage.removeItem("1muslim-hudhud-offscreen")}catch{}}};window.addEventListener("1muslim:workspace-slide",onSlide);return()=>window.removeEventListener("1muslim:workspace-slide",onSlide)},[pathname]);
  const [messages,setMessages]=useState<Message[]>([welcome]),[draft,setDraft]=useState(""),[pending,setPending]=useState<{url:string;name:string}|null>(null),[notice,setNotice]=useState("");
- const [hudhudSending,setHudhudSending]=useState(false),[hudhudRemaining,setHudhudRemaining]=useState<number|null>(null),[hudhudUnlocked,setHudhudUnlocked]=useState(false);
+ const [hudhudSending,setHudhudSending]=useState(false);
  useEffect(()=>{
    const onQuranCompanion=(event:Event)=>{
      const detail=(event as CustomEvent<{verse?:string;chapter?:string;word?:string}>).detail;
@@ -157,7 +157,6 @@ export default function HudHudChatLauncher(){
    if(!open)return;
    let alive=true;
    fetch("/api/discover/ask",{cache:"no-store"}).then(async r=>{if(!r.ok)throw Error("HudHud connection unavailable");return r.json();})
-    .then(data=>{if(alive){setHudhudRemaining(typeof data.remaining==="number"?data.remaining:null);setHudhudUnlocked(data.unlocked===true);}})
     .catch(()=>{if(alive)setNotice("HudHud's live conversation may be temporarily unavailable.");});
    return()=>{alive=false};
  },[open]);
@@ -236,7 +235,6 @@ export default function HudHudChatLauncher(){
   e.preventDefault();if((!draft.trim()&&!pending)||hudhudSending)return;
   const text=draft.trim(),image=pending?.url;
   const generation=chatGeneration.current;
-  if(hudhudRemaining===0){setMessages(prev=>[...prev,{id:nextId.current++,role:"hudhud",text:"Your current HudHud exploration is complete. You can continue using 1Muslim Search.",links:[{title:"Search One Muslim",href:"/search"}]}]);return;}
   const history=messages.filter(m=>m.id!==0).slice(-6).map(m=>({role:m.role==="hudhud"?"assistant":"user",content:m.text}));
   setMessages(prev=>[...prev,{id:nextId.current++,role:"user",text,image}]);
   setDraft("");setPending(null);setHudhudSending(true);setNotice("");
@@ -251,13 +249,9 @@ export default function HudHudChatLauncher(){
       body:JSON.stringify({query:text,message:text,history})});
     const data=await response.json();
     if(generation!==chatGeneration.current)return;
-    if(data.limitReached||data.remaining===0)setHudhudRemaining(0);
     if(!response.ok){
-      if(data.limitReached){setMessages(prev=>[...prev,{id:nextId.current++,role:"hudhud",text:data.error||"HudHud exploration complete for now.",links:[{title:"Continue searching",href:"/search"}]}]);return;}
       throw Error(data.error||"HudHud could not respond.");
     }
-    if(typeof data.remaining==="number")setHudhudRemaining(data.remaining);
-    if(data.unlocked)setHudhudUnlocked(true);
     const links=(Array.isArray(data.matches)?data.matches:[]).filter((m:{href?:string})=>typeof m.href==="string"&&m.href.startsWith("/")&&!m.href.startsWith("//")).slice(0,3)
       .map((m:{title:string;href:string})=>({title:m.title,href:m.href}));
     setMessages(prev=>[...prev,{id:nextId.current++,role:"hudhud",text:String(data.reply||""),links}]);
@@ -298,7 +292,7 @@ export default function HudHudChatLauncher(){
  {false&&open&&<HudHudChatWindow
   messages={messages} draft={draft} onDraftChange={setDraft} onSubmit={e=>void send(e)}
   pending={pending} onAttach={attach} onRemoveAttachment={()=>setPending(null)}
-  sending={hudhudSending} notice={notice} remaining={hudhudRemaining} unlocked={hudhudUnlocked}
+  sending={hudhudSending} notice={notice}
   signedIn={Boolean(uid)} admin={admin} onOpenLab={()=>{setOpen(false);setLabOpen(true)}}
   onClose={()=>{setOpen(false);setSettingsOpen(false)}} onNewChat={()=>{chatGeneration.current++;chatRequest.current?.abort();chatRequest.current=null;setHudhudSending(false);setMessages([welcome]);setDraft("");setPending(null);setNotice("");nextId.current=1;}}
   settingsOpen={settingsOpen} onSettingsChange={setSettingsOpen}

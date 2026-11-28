@@ -27,7 +27,7 @@ type Props = {
  onSubmit:(event:FormEvent<HTMLFormElement>)=>void;
  pending:PendingImage; onAttach:(event:ChangeEvent<HTMLInputElement>)=>void;
  onRemoveAttachment:()=>void; sending:boolean; notice:string;
- remaining:number|null; unlocked:boolean; signedIn:boolean; admin:boolean;
+ signedIn:boolean; admin:boolean;
  onOpenLab:()=>void; onClose:()=>void; onNewChat:()=>void;
  settingsOpen:boolean; onSettingsChange:(value:boolean)=>void;
  settings:ReactNode;
@@ -44,7 +44,7 @@ const quickLinks=[{title:"DeepWatch",href:"/deepwatch"},{title:"Go Live",href:"/
 
 export default function HudHudChatWindow({
  messages,draft,onDraftChange,onSubmit,pending,onAttach,onRemoveAttachment,sending,notice,
- remaining,unlocked,signedIn,admin,onOpenLab,onClose,onNewChat,
+ signedIn,admin,onOpenLab,onClose,onNewChat,
  settingsOpen,onSettingsChange,settings
 }:Props){
  const file=useRef<HTMLInputElement>(null);
@@ -228,12 +228,11 @@ export default function HudHudChatWindow({
          <button type="button" title="Attach image preview" aria-label="Attach image preview" onClick={()=>file.current?.click()}>＋</button>
          <button type="button" className={listening?styles.recording:""} title="Dictate a message" aria-label={listening?"Stop voice typing":"Start voice typing"} aria-pressed={listening} onClick={toggleDictation}>🎙</button>
         </div>
-        <button type="submit" className={styles.sendButton} disabled={sending||(!draft.trim()&&!pending)||(remaining===0)} aria-label="Send message">{sending?"···":"↑"}</button>
+        <button type="submit" className={styles.sendButton} disabled={sending||(!draft.trim()&&!pending)} aria-label="Send message">{sending?"···":"↑"}</button>
        </div>
       </form>
       <div className={styles.footerText}>
        <span>HudHud · 1Muslim voice and search</span>
-       {remaining===0&&<Link href="/search" onClick={onClose}>Return to Search ↗</Link>}
       </div>
       {voiceNeedsTap&&voiceAllowed&&<button type="button" className={styles.voiceReplay} onClick={()=>{const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());player.prime();readAloud(lastFailedVoice.current)}}>▶ Tap to hear HudHud</button>}
       {(notice||voiceError&&!voiceNeedsTap)&&<div className={styles.notice} role="status">{voiceError||notice}</div>}

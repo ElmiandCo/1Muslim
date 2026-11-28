@@ -11,7 +11,7 @@ test("HudHud offers a native-feel emerald conversational screen instead of the o
  assert.match(page,/aria-label="HudHud chat"/);
  assert.match(page,/className="hudOrb"/);
  assert.match(page,/className="hudInputPill"/);
- assert.match(page,/placeholder=\{exhausted\?"Free replies completed":"Ask HudHud"\}/);
+ assert.match(page,/placeholder="Ask HudHud"/);
  assert.match(css,/\.hudOrbCloud/);
  assert.match(css,/radial-gradient/);
  assert.match(css,/\.hudTyping \.hudOrbGlow/);
@@ -19,14 +19,16 @@ test("HudHud offers a native-feel emerald conversational screen instead of the o
  assert.match(search,/router\.push\("\/hudhud"/);
  assert.doesNotMatch(search,/dsChatOverlay/);
 });
-test("HudHud preserves the existing server-owned quota and per-turn chat history",()=>{
+test("HudHud keeps server budget protection and per-turn chat history without account limits",()=>{
  const page=read("app/hudhud/page.tsx");
  assert.match(page,/fetch\("\/api\/discover\/ask"/);
  assert.match(page,/method:"POST"/);
  assert.match(page,/query:queryContext,message,history/);
  assert.match(page,/history=lines\.slice\(-6\)/);
- assert.match(page,/!unlocked&&remaining===0/);
- assert.match(page,/href="\/unlocked"/);
+ const api=read("app/api/discover/ask/route.ts");
+ assert.match(api,/claim_search_api_quota/);
+ assert.doesNotMatch(api,/reserve_hudhud_v2_turn/);
+ assert.doesNotMatch(page,/exhausted|hudUpgrade/);
  assert.doesNotMatch(page,/localStorage|sessionStorage/);
 });
 test("HudHud microphone is permission-gated with real stop and unsupported-browser fallback",()=>{
