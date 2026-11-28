@@ -20,7 +20,7 @@ function asResponse(body: unknown, code: number) {
 async function account() {
  const db=await createClient();
  const {data:{user}}=await db.auth.getUser();
- return {db,signedIn:Boolean(user),userId:user?.id||null};
+ return {db,signedIn:Boolean(user),userId: user?.id||null};
 }
 export async function GET() {
  try {
