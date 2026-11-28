@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import test from "node:test";
-import {buildHudHudStoryboard,shortStoryAnswer,storyExcerpt,storySceneHoldMs,approximateStoryWordChar}
+import {buildHudHudStoryboard,shortStoryAnswer,storyExcerpt,storySceneHoldMs,approximateStoryWordChar,requestedIllustratedVerseKey}
  from "../app/lib/hudhud-storyboard.ts";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const image={title:"A playful brown dog",imageUrl:"https://commons.wikimedia.org/dog.jpg",thumbnailUrl:"https://commons.wikimedia.org/dog-small.jpg",pageUrl:"https://commons.wikimedia.org/wiki/Dog",source:"Wikimedia Commons"};
@@ -70,4 +70,18 @@ test("storyboard uses one live visual stage and audio-owned scene completion, no
  assert.match(player,/player\.currentTime\*1000/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
  assert.match(css,/hudStorySceneEnter/);
+});
+
+test("explicit illustrated Qur'an references can join a provider image without inventing evidence",()=>{
+ assert.equal(requestedIllustratedVerseKey("Show me an image of a dog and Qur'an 18:18"),"18:18");
+ assert.equal(requestedIllustratedVerseKey("Show a photo alongside Surah 2 verse 255"),"2:255");
+ assert.equal(requestedIllustratedVerseKey("Show me an image of a dog and Qur'an 999:777"),null);
+ assert.equal(requestedIllustratedVerseKey("Tell me about dogs in Islam"),null);
+ assert.equal(requestedIllustratedVerseKey("Show me an image of a dog"),null);
+ const page=read("app/hudhud/page.tsx");
+ assert.match(page,/requestedIllustratedVerseKey\(message\)/);
+ assert.match(page,/\/api\/hudhud\/verse\?key=/);
+ assert.match(page,/data\.key!==illustratedKey/);
+ assert.match(page,/verifiedIllustrationVerse/);
+ assert.match(page,/assistantLine\.verses=\[verifiedIllustrationVerse\]/);
 });
