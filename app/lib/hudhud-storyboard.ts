@@ -7,6 +7,7 @@ export type HudHudVerifiedHadith={
 };
 export type HudHudStoryScene=
  | {kind:"image";image:HudHudImage;narration:string}
+ | {kind:"image-expanded";image:HudHudImage;narration:string}
  | {kind:"gallery";images:HudHudImage[];narration:string}
  | {kind:"verse";verse:NonNullable<HudHudLine["verses"]>[number];narration:string}
  | {kind:"hadith";hadith:HudHudVerifiedHadith;narration:string}
@@ -83,9 +84,17 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
   Boolean(image&&https(image.imageUrl)&&https(image.thumbnailUrl)&&https(image.pageUrl)
    &&typeof image.title==="string"&&typeof image.source==="string"));
  if(verifiedImages.length){
-  scenes.push({kind:"image",image:verifiedImages[0],narration:"Here is a photo. "+storyExcerpt(verifiedImages[0].title,12)});
+  // Prefer actual source-backed photos in a visual-first, three-beat sequence.
+  // Announce the subject rather than reading "Here is an image" boilerplate.
+  const subject=line.presentation?.kind==="image"?line.presentation.query.trim():"";
+  const spokenSubject=storyExcerpt(subject||verifiedImages[0].title,13).replace(/[.!?]+$/,"");
+  scenes.push({kind:"image",image:verifiedImages[0],
+   narration:"Here is "+spokenSubject+"."});
+  scenes.push({kind:"image-expanded",image:verifiedImages[0],
+   narration:"Take a closer look."});
   if(verifiedImages.length>1)
-   scenes.push({kind:"gallery",images:verifiedImages,narration:"Here are more photos. Tap a photo for details."});
+   scenes.push({kind:"gallery",images:verifiedImages.slice(1),
+    narration:"Here are more photographs to explore."});
  }
  const verse=line.verses?.[0];
  if(verse&&/^\d{1,3}:\d{1,3}$/.test(verse.key)&&Number(verse.key.split(":")[0])>=1&&Number(verse.key.split(":")[0])<=114
