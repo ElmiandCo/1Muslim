@@ -195,3 +195,91 @@ html[data-one-chrome="night"] .smhExplore .dsFeatureCopy strong{color:#e6ece8}
 .smhVoiceReplay:hover,.smhVoiceReplay:focus-visible{background:#d8efe3;outline-offset:2px}
 .smhPage.smhNight .smhVoiceReplay{background:#1e3430;color:#d4efe1}
 @media(prefers-reduced-motion:reduce){.smhVoiceReplay{transition:none!important}}
+
+
+/* HudHud home arrival: keep the live green listening dot and pause target.
+   Six seconds centered -> 2 second glide to the start of the Search field ->
+   1 second hold -> 650ms label collapse. Reconnecting speech doesn't replay. */
+.smhVoiceLineListening{position:relative;display:block;min-height:40px;width:100%;padding-top:0;overflow:visible}
+.smhVoiceLineListening .smhListeningControls{
+ position:absolute;top:0;left:50%;display:flex;align-items:center;
+ transform:translateX(-50%);will-change:left,transform;
+ transition:left 2000ms cubic-bezier(.2,.78,.18,1),transform 2000ms cubic-bezier(.2,.78,.18,1);
+}
+.smhVoiceLineListening.smhListenPhasegliding .smhListeningControls,
+.smhVoiceLineListening.smhListenPhaseleft .smhListeningControls,
+.smhVoiceLineListening.smhListenPhasecompact .smhListeningControls{
+ left:max(9px,calc((100% - 800px)/2 + 9px));transform:translateX(0);
+}
+.smhVoiceLine .smhListeningLabel{
+ display:inline-block;max-width:104px;overflow:hidden;white-space:nowrap;
+ opacity:1;transform:scaleX(1);transform-origin:left center;
+ transition:max-width 650ms cubic-bezier(.3,.7,.2,1),opacity 650ms ease,
+  transform 650ms cubic-bezier(.3,.7,.2,1);
+}
+.smhVoiceLine .smhListenControl{transition:gap 650ms ease,padding 650ms ease}
+.smhVoiceLineListening.smhListenPhasecompact .smhListeningLabel{
+ max-width:0;opacity:0;transform:scaleX(.1);pointer-events:none;
+}
+.smhVoiceLineListening.smhListenPhasecompact .smhListenControl{
+ gap:0;min-width:40px;justify-content:flex-start;padding-inline:13px;
+}
+.smhVoiceLineListening.smhListenPhasecompact .smhListeningControls{
+ min-height:38px;
+}
+/* The FIRST signed-in visit: move a copy of the header speaker down first,
+   then across, easing past center before gently settling (four seconds).
+   This is a real user gesture prompt, not a simulated browser permission. */
+.smhPage.smhVoiceIntroActive .smhHeaderSpeaker{opacity:0;pointer-events:none}
+.smhAudioIntroOverlay{position:fixed;inset:0;z-index:950;pointer-events:none}
+.smhAudioIntroSpeaker{
+ position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);
+ width:62px;height:62px;border-radius:50%;border:1px solid #d5e9dc;
+ background:#fff;color:#245d48;box-shadow:0 14px 52px #14382730,0 1px 7px #112c2416;
+ display:grid;place-items:center;cursor:pointer;pointer-events:auto;
+}
+.smhAudioIntroSpeaker svg{width:27px;height:27px}
+.smhAudioIntroSpeaker:disabled{opacity:1;cursor:default}
+.smhAudioIntroTravel .smhAudioIntroSpeaker{
+ pointer-events:none;
+ animation:smhSpeakerJourney 4000ms cubic-bezier(.17,.72,.2,1) both;
+}
+@keyframes smhSpeakerJourney{
+ 0%{transform:translate(calc(-50% + var(--smh-audio-from-x)),calc(-50% + var(--smh-audio-from-y))) scale(.78);
+  box-shadow:0 3px 13px #14382715}
+ 27%{transform:translate(calc(-50% + var(--smh-audio-down-x)),calc(-50% + var(--smh-audio-down-y))) scale(.93)}
+ 69%{transform:translate(calc(-50% + var(--smh-audio-near-x)),calc(-50% + var(--smh-audio-near-y))) scale(1.08)}
+ 86%{transform:translate(calc(-50% + var(--smh-audio-over-x)),calc(-50% + var(--smh-audio-over-y))) scale(.99)}
+ 100%{transform:translate(-50%,-50%) scale(1)}
+}
+.smhAudioIntroPrompt{
+ position:absolute;left:50%;top:calc(44% + 45px);transform:translateX(-50%);
+ width:min(315px,calc(100vw - 40px));padding:20px 18px 15px;border:1px solid #e4eae4;
+ border-radius:22px;text-align:center;background:#fff;color:#293b34;
+ box-shadow:0 16px 54px #17322725;pointer-events:auto;
+ display:flex;flex-wrap:wrap;justify-content:center;gap:10px;
+ animation:smhAudioPromptReveal .4s cubic-bezier(.2,.7,.2,1) both;
+}
+.smhAudioIntroPrompt strong{display:block;width:100%;font-size:16px;line-height:1.3}
+.smhAudioIntroPrompt p{width:100%;margin:0 0 2px;font-size:12px;line-height:1.55;color:#62766b}
+.smhAudioIntroPrompt button{border:0;min-height:42px;border-radius:999px;padding:9px 15px;font-size:12px;font-weight:700;cursor:pointer}
+.smhAudioIntroPrompt .smhAudioIntroEnable{background:#276b4f;color:white}
+.smhAudioIntroPrompt .smhAudioIntroLater{background:#eaf2ed;color:#2b5c47}
+.smhAudioIntroSpeaker:focus-visible,.smhAudioIntroPrompt button:focus-visible{
+ outline:3px solid #42a779;outline-offset:3px;
+}
+@keyframes smhAudioPromptReveal{from{opacity:0;transform:translate(-50%,-9px) scale(.96)}
+ to{opacity:1;transform:translate(-50%,0) scale(1)}}
+.smhPage.smhNight .smhAudioIntroSpeaker,.smhPage.smhNight .smhAudioIntroPrompt,
+html[data-one-chrome="night"] .smhAudioIntroSpeaker,html[data-one-chrome="night"] .smhAudioIntroPrompt{
+ background:#1d2c2a;border-color:#3b534a;color:#e4f5eb;
+}
+.smhPage.smhNight .smhAudioIntroPrompt p,html[data-one-chrome="night"] .smhAudioIntroPrompt p{color:#bed0c5}
+@media(max-width:650px){
+ .smhAudioIntroSpeaker{width:56px;height:56px}
+ .smhAudioIntroPrompt{top:calc(44% + 41px)}
+}
+@media(prefers-reduced-motion:reduce){
+ .smhVoiceLineListening .smhListeningControls,.smhVoiceLine .smhListeningLabel,
+ .smhAudioIntroSpeaker,.smhAudioIntroPrompt{animation:none!important;transition:none!important}
+}
