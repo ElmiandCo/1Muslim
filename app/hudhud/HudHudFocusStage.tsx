@@ -28,18 +28,39 @@ function Narration({text,spokenChars}:{text:string;spokenChars?:number}){
   return <span key={index} className={heard+(index===0?" hudNarratedLead":"")}>{part}</span>;
  })}</p>;
 }
+/** One swipe advances exactly one three-photo group. Odd groups flip the
+ * tall image to the right; the same source-backed photos remain tappable. */
+function HudHudPhotoCarousel({photos,onImageOpen}:{photos:HudHudImage[];onImageOpen:(photoIndex:number)=>void}){
+ const groups:{offset:number;items:HudHudImage[]}[]=[];
+ for(let offset=0;offset<Math.min(15,photos.length);offset+=3)
+  groups.push({offset,items:photos.slice(offset,offset+3)});
+ return <div className="hudStoryPhotoCarousel" role="region" aria-roledescription="carousel"
+  aria-label="Real HudHud photos, swipe left or right to see more" tabIndex={0}
+  onKeyDown={event=>{
+   if(event.key!=="ArrowRight"&&event.key!=="ArrowLeft")return;
+   event.preventDefault();
+   event.currentTarget.scrollBy({left:event.currentTarget.clientWidth*(event.key==="ArrowRight"?1:-1),behavior:"smooth"});
+  }}>
+  {groups.map(({offset,items},pageIndex)=><div key={offset}
+   className={"hudStoryPhotoPage"+(pageIndex%2?" hudStoryTallRight":" hudStoryTallLeft")+
+    (items.length===1?" hudStorySingle":items.length===2?" hudStoryPair":"")}
+   role="group" aria-label={"Photos "+(offset+1)+" through "+(offset+items.length)}>
+   {items.map((photo,localIndex)=><button type="button" className="hudStoryGalleryPhoto"
+    key={photo.pageUrl+"|"+(offset+localIndex)} onClick={()=>onImageOpen(offset+localIndex)}
+    aria-label={"Open photo "+(offset+localIndex+1)+": "+photo.title}>
+    <img src={photo.imageUrl} alt={photo.title} loading={offset===0?"eager":"lazy"} referrerPolicy="no-referrer"
+     onError={event=>{const el=event.currentTarget;if(el.src!==photo.thumbnailUrl)el.src=photo.thumbnailUrl}}/>
+    <span>{photo.title}<small>{photo.source}</small></span>
+   </button>)}
+  </div>)}
+ </div>;
+}
+
 function Answer({line,index,sessionId,speakingAt,speechChar,onImageOpen}:{line:HudHudLine;index:number;sessionId:string;speakingAt:Props["speakingAt"];speechChar:number;onImageOpen:(photoIndex:number)=>void}){
  const spoken=speakingAt?.sessionId===sessionId&&speakingAt.index===index?speechChar:undefined;
- const photos=line.presentation?.kind==="image"?(line.images||[]).slice(0,3):[];
- if(photos.length)return <div className="hudFocusImageGallery" role="region" aria-label="Real photo search results">
-  <div className="hudFocusImageStrip">{photos.map((photo,photoIndex)=><button key={photo.pageUrl+"|"+photoIndex}
-   className="hudFocusImageButton" type="button" onClick={()=>onImageOpen(photoIndex)}
-   aria-label={"View photo "+(photoIndex+1)+" of "+photos.length+": "+photo.title}>
-   <img src={photo.imageUrl} alt={photo.title||"Photo search result"} loading={photoIndex===0?"eager":"lazy"} referrerPolicy="no-referrer"
-    onError={event=>{const target=event.currentTarget;if(target.src!==photo.thumbnailUrl)target.src=photo.thumbnailUrl}}/>
-   <span>{photo.title}<small>Tap for details · {photo.source}</small></span>
-  </button>)}</div>
-  {photos.length>1&&<div className="hudFocusImageHint">Swipe for more photos · {photos.length} results</div>}
+ const photos=line.presentation?.kind==="image"?(line.images||[]).slice(0,15):[];
+ if(photos.length)return <div className="hudFocusImageGallery">
+  <HudHudPhotoCarousel photos={photos} onImageOpen={onImageOpen}/>
  </div>;
  if(line.presentation?.kind==="verse"&&line.verses?.[0]){
   const verse=line.verses[0];
@@ -116,15 +137,7 @@ function HudHudStorySceneView({scene,activeChar,onImageOpen}:{scene:HudHudStoryS
     onError={e=>{if(e.currentTarget.src!==scene.image.thumbnailUrl)e.currentTarget.src=scene.image.thumbnailUrl}}/>
    <span>{scene.image.title}<small>{scene.image.source}</small></span>
   </button>}
-  {scene.kind==="gallery"&&<div className="hudStoryPhotoGallery" role="region" aria-label="More real photos">
-   {scene.images.map((photo,photoIndex)=><button type="button" key={photo.pageUrl+"|"+photoIndex}
-    className="hudStoryGalleryPhoto" onClick={()=>onImageOpen(photoIndex)}
-    aria-label={"View photo "+(photoIndex+1)+": "+photo.title}>
-    <img src={photo.imageUrl} alt={photo.title} loading={photoIndex===0?"eager":"lazy"} referrerPolicy="no-referrer"
-     onError={e=>{if(e.currentTarget.src!==photo.thumbnailUrl)e.currentTarget.src=photo.thumbnailUrl}}/>
-    <span>{photo.title}<small>{photo.source}</small></span>
-   </button>)}
-  </div>}
+  {scene.kind==="gallery"&&<HudHudPhotoCarousel photos={scene.images} onImageOpen={index=>onImageOpen(index)}/>}
   {scene.kind==="verse"&&<div className="hudVersePresentation"><HudHudVerseCard featured verseKey={scene.verse.key}
    verseData={scene.verse} href={"/quran-library?verse="+encodeURIComponent(scene.verse.key)}/></div>}
   {scene.kind==="hadith"&&<div className="hudStoryHadith">
