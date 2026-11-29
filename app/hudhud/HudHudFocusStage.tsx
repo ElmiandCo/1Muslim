@@ -111,7 +111,7 @@ function HudHudStoryPassage({scene,activeChar}:{
 
 function HudHudStorySceneView({scene,activeChar,onImageOpen}:{scene:HudHudStoryScene;activeChar:number;onImageOpen:(photoIndex?:number)=>void}){
  return <div className={"hudStoryScene hudStoryScene"+scene.kind} aria-label={"HudHud "+scene.kind+" scene"}>
-  {scene.kind==="image"&&<button type="button" className="hudStoryImage" onClick={onImageOpen} aria-label={"View image source for "+scene.image.title}>
+  {scene.kind==="image"&&<button type="button" className="hudStoryImage" onClick={()=>onImageOpen()} aria-label={"View image source for "+scene.image.title}>
    <img src={scene.image.imageUrl} alt={scene.image.title} loading="eager" referrerPolicy="no-referrer"
     onError={e=>{if(e.currentTarget.src!==scene.image.thumbnailUrl)e.currentTarget.src=scene.image.thumbnailUrl}}/>
    <span>{scene.image.title}<small>{scene.image.source}</small></span>
