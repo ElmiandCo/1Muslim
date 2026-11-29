@@ -58,3 +58,10 @@ body:has(.hudPage) .hudAgentDock{bottom:calc(118px + env(safe-area-inset-bottom,
  .hudAgentOrb,.hudAgentOrbCloud,.hudAgentHighlight{animation:none!important;transition:none!important}
  .hudAgentHighlight{border:3px solid #c72d36;opacity:1;box-shadow:none}
 }
+/* Commands remain available when iOS pauses or denies microphone permission. */
+.hudAgentCommandForm{display:flex;gap:6px;align-items:center;margin-top:7px;pointer-events:auto;width:100%}
+.hudAgentCommandForm input{min-width:0;flex:1;height:38px;border:1px solid #cadbd0;border-radius:10px;background:#fff;color:#172d22;padding:7px 9px;font-size:12px;font-family:inherit}
+.hudAgentCommandForm input:focus-visible{outline:2px solid #219c69;outline-offset:2px}
+.hudAgentCommandForm button{flex:0 0 auto;height:38px;min-width:42px;border:0;border-radius:10px;background:#18754e;color:#fff;font-weight:800;cursor:pointer}
+.hudAgentCommandForm button:disabled{opacity:.45;cursor:default}
+@media(max-width:600px){.hudAgentCommandForm input{font-size:16px}.hudAgentFeedback{max-width:min(226px,calc(100vw - 121px))}.hudAgentCommandForm{gap:4px}}
