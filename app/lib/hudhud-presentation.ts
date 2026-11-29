@@ -19,9 +19,25 @@ function verseReference(text:string):string|null{
 }
 /** Return only explicit image requests; don't treat any mention of a photo as a search. */
 export function imageQueryFromHudHud(text:string):string|null{
- const request=/(?:can (?:i|we) (?:see|view)|show (?:me|us)|find|display|pull up|look up|search for|i (?:want|would like) to see)\s+(?:an?\s+|some\s+)?(?:images?|pictures?|photos?|photographs?)\s+(?:of|showing|for|about)\s+(.+?)(?:[?.!]+)?$/i.exec(text.trim());
- const subject=request?.[1]?.replace(/[?.!]+$/,"").trim().replace(/^(?:an?|the)\s+/i,"").slice(0,110);
- return subject&&subject.length>=2?subject:null;
+ // Spoken instructions vary: "show a pictures of cats" is still a picture
+ // request, not a reason for the language model to refuse image display.
+ const clean=text.trim().replace(/[?.!]+$/,"").replace(/\s+/g," ");
+ if(!clean||/^(?:please\s+)?(?:do not|don't|never|stop|avoid)\s+(?:show|display|find|send|share)\b/i.test(clean))return null;
+ const normalized=clean.replace(/^(?:(?:hey|okay|ok|hudhud|hud hud)[,:]?\s+)*(?:please\s+)?/i,"");
+ const intent=/^(?:(?:(?:can|could|would|will)\s+you|(?:can|could|may)\s+(?:i|we))\s+|i\s+(?:want|would\s+like)\s+to\s+|let\s+me\s+)?(?:please\s+)?(?:show|find|display|pull\s+up|look\s+up|search\s+for|bring\s+up|fetch|get|give|send|see|view|look\s+at)\b/i;
+ const requested=/\b(?:images?|pictures?|photos?|photographs?|pics?)\s+(?:of|showing|for|about)\s+(.+)$/i.exec(normalized);
+ let subject:string|null=null;
+ // Accept natural photo commands and a direct "photos of ..." query. Do not
+ // turn a mere mention (e.g. "how can I upload photos?") into image search.
+ if(requested&&(requested.index===0||intent.test(normalized.slice(0,requested.index))))subject=requested[1];
+ if(!subject){
+  // Speech recognition often transcribes "show me cat pictures" this way.
+  const trailing=/^(.+?)\s+(?:images?|pictures?|photos?|photographs?|pics?)$/i.exec(normalized);
+  if(trailing&&intent.test(trailing[1]))
+   subject=trailing[1].replace(intent,"").trim().replace(/^(?:me|us)\s+/i,"");
+ }
+ const value=subject?.trim().replace(/^(?:an?|the)\s+/i,"").replace(/[?.!]+$/,"").slice(0,110);
+ return value&&value.length>=2?value:null;
 }
 
 export function selectHudHudPresentation(message:string):HudHudPresentation{
