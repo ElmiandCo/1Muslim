@@ -3,8 +3,9 @@
 import {useEffect,useRef,useState} from "react";
 import HudHudFocusStage,{type HudHudLine,type HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import {getHudHudTopWebResult} from "../lib/hudhud-top-web";
+import {loadHudHudOwnAvatar} from "../lib/hudhud-own-avatar-client";
 
-export type ProfileSearchRequest={token:number;query:string;mode:"search"|"hudhud"};
+export type ProfileSearchRequest={token:number;query:string;mode:"search"|"hudhud"|"profile-avatar"};
 type HudHudPayload={reply?:string;presentation?:HudHudLine["presentation"];verses?:HudHudLine["verses"];images?:HudHudLine["images"];matches?:HudHudLine["matches"];error?:string};
 
 /** The profile Home and full HudHud screen render the SAME response stage. */
@@ -22,6 +23,24 @@ export default function ProfileImmersiveStage({request,onReply,onSettled,persist
   const previous=historyRef.current.slice(-6).map(line=>({role:line.role,content:line.content}));
   setBusy(true);setError("");
   void (async()=>{
+   if(request.mode==="profile-avatar"){
+    try{
+     const profileAvatar=await loadHudHudOwnAvatar();
+     if(controller.signal.aborted)return;
+     if(!profileAvatar){setError("Sign in to see your own profile photo.");return}
+     const assistant:HudHudLine={role:"assistant",content:"This is your profile photo. Tap it to edit your avatar.",
+      profileAvatar};
+     const next=[...historyRef.current,{role:"user",content:q} as HudHudLine,assistant].slice(-36);
+     historyRef.current=next;
+     onReplyRef.current?.(assistant.content,assistant,next.length-1);
+     setLines(next);
+    }catch{
+     if(!controller.signal.aborted)setError("Could not load your profile photo. Please try again.");
+    }finally{
+     if(!controller.signal.aborted){setBusy(false);onSettledRef.current?.()}
+    }
+    return;
+   }
    const isPhoto=/\b(photo|photos|picture|pictures|image|images)\b/i.test(q);
    // The web provider remains independent. No first-party or religious-domain boost.
    const webPromise=isPhoto?Promise.resolve(undefined):getHudHudTopWebResult(q,controller.signal).catch(()=>undefined);
