@@ -390,7 +390,42 @@ export default function MessagesPage(){
  }catch(e){setError(e instanceof Error?e.message:"Microphone unavailable")}
  }
  async function react(messageId:string,emoji:string){if(!uid)return;const existing=reactions.some(r=>r.message_id===messageId&&r.user_id===uid&&r.emoji===emoji);const query=client.from("dm_reactions");const {error}=existing?await query.delete().eq("message_id",messageId).eq("user_id",uid).eq("emoji",emoji):await query.insert({message_id:messageId,user_id:uid,emoji});if(error)setError(error.message);else {setReactions(prev=>existing?prev.filter(r=>!(r.message_id===messageId&&r.user_id===uid&&r.emoji===emoji)):[...prev,{message_id:messageId,user_id:uid,emoji}]);if(!existing)celebrate(emoji,"react")}}
- async function send(e:React.FormEvent){e.preventDefault();if(!selected||!uid||!draft.trim()||busy)return;setBusy(true);setError("");const body=draft.trim();const {error}=await client.from("dm_messages").insert({conversation_id:selected,sender_id:uid,body,reply_to_id:replyTo?.id??null});if(error)setError(error.message);else{forceScrollAfterSend.current=true;playExpressionSound(replyTo?"reply":"send");celebrate(replyTo?"💬":"✨",replyTo?"reply":"send");setDraft("");setReplyTo(null);if(uid&&typingChannel)void typingChannel.send({type:"broadcast",event:"typing",payload:{user_id:uid,typing:false}});const {data}=await client.from("dm_messages").select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_type,reply_to_id").eq("conversation_id",selected).order("created_at",{ascending:true}).limit(200);setMessages(data??[]);if(data?.length)setNewMessageId(data[data.length-1].id)}setBusy(false)}
+
+ async function queueDraft(){
+  if(!selected||!uid||!draft.trim()||busy)return;
+  setBusy(true);setError("");
+  const body=draft.trim();
+  const {data,error:sendError}=await client.rpc("dm_queue_delayed_message",{
+   p_conversation_id:selected,p_body:body,p_reply_to_id:replyTo?.id??null
+  });
+  const record=Array.isArray(data)?data[0]:data;
+  if(sendError||!record?.id||!record?.send_at){
+   setError(sendError?.message||"Could not queue this message. Nothing was sent.");
+  }else{
+   const pending:QueuedDm={id:String(record.id),conversation_id:selected,sender_id:uid,body,
+    send_at:String(record.send_at),status:"pending"};
+   setQueuedDm(old=>[...old.filter(q=>q.id!==pending.id),pending]);
+   forceScrollAfterSend.current=true;shouldStickToBottom.current=true;
+   setDraft("");setReplyTo(null);
+   setNotice("Pending · Tap the bubble to cancel and edit before delivery.");
+   if(typingChannel)void typingChannel.send({type:"broadcast",event:"typing",payload:{user_id:uid,typing:false}});
+   window.requestAnimationFrame(()=>{
+    const feed=messageFeedRef.current;
+    if(feed)feed.scrollTo({top:feed.scrollHeight,behavior:"smooth"});
+   });
+  }
+  setBusy(false);
+ }
+ async function cancelQueuedMessage(item:QueuedDm){
+  const {data,error:cancelError}=await client.rpc("dm_cancel_delayed_message",{p_id:item.id});
+  if(cancelError){setError("Couldn't cancel the message. Please check whether it has already sent.");return}
+  if(!data){setNotice("This message was already delivered.");return}
+  setQueuedDm(old=>old.filter(q=>q.id!==item.id));
+  setDraft(old=>old.trim()?old:item.body);
+  setNotice("Pending send canceled. Edit the restored message or delete it.");
+ }
+ async function send(e:React.FormEvent){e.preventDefault();await queueDraft()}
+
  useEffect(()=>{if(!selected||!uid||!peerId||!(status?.request_status==="accepted"||status?.request_status==="pending")||blocked.includes(peerId))return;window.dispatchEvent(new CustomEvent("1muslim:call-context",{detail:{conversationId:selected,userId:uid,peerName:names[peerId]||"User",peerAvatar:avatars[peerId]||null}}));},[selected,uid,peerId,status?.request_status,blocked,names,avatars]);
  if(loadingAuth)return <main style={{padding:32}}>Loading messages…</main>;
  if(!uid)return <MessengerDesignDemo/>;
