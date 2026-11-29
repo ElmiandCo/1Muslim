@@ -432,7 +432,7 @@ export default function HudHudPage(){
    const verifiedIllustrationVerse=await illustratedVerse;
    const assistantLine:Line={role:"assistant",content:reply,matches:Array.isArray(data.matches)?data.matches:[],
     presentation:data.presentation,verses:Array.isArray(data.verses)?data.verses:[],
-    images:Array.isArray(data.images)?data.images.slice(0,3):[]};
+    images:Array.isArray(data.images)?data.images.slice(0,15):[]};
    if(data.presentation?.kind==="image"&&assistantLine.images?.length
      &&!assistantLine.verses?.length&&verifiedIllustrationVerse){
     assistantLine.verses=[verifiedIllustrationVerse];
