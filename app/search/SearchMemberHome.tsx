@@ -9,6 +9,7 @@ import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import SearchFeatureRails from "./SearchFeatureRails";
 import SearchDraggableDisplayName from "./SearchDraggableDisplayName";
 import ProfileImmersiveStage,{type ProfileSearchRequest} from "../profile/ProfileImmersiveStage";
+import {prefetchMemberResults} from "../lib/member-search-handoff";
 import "./search-member-home.css";
 
 type Member={
@@ -39,7 +40,7 @@ const nameOf=(member:Member|null)=>member?.display_name?.trim()||
  [member?.first_name,member?.last_name].filter(Boolean).join(" ").trim()||
  (member?.username&&!member.hide_1muslim_id?member.username:"Member");
 
-export default function SearchMemberHome({onSignOut}:{onSignOut:()=>Promise<void>}){
+export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()=>Promise<void>;onOpenResults:(query:string)=>void}){
  const [member,setMember]=useState<Member|null>(null);
  const [night,setNight]=useState(false);
  const [search,setSearch]=useState("");
@@ -250,6 +251,9 @@ export default function SearchMemberHome({onSignOut}:{onSignOut:()=>Promise<void
   stopRecognition();stopAudio();
   userInput.current?.blur();setFocused(false);setSearch("");
   setVoiceError("");setThinking(true);
+  // Fetch the independent web results while HudHud presents the Home answer.
+  // They are reused if the member opens the full search results view.
+  void prefetchMemberResults(question);
   setRequest({query:question,mode,token:++requestSequence.current});
  };
  const retryLastVoice=()=>{
@@ -376,7 +380,15 @@ export default function SearchMemberHome({onSignOut}:{onSignOut:()=>Promise<void
   </section>
   <div className="smhResponseSpace">
    <ProfileImmersiveStage request={request} onReply={onReply} onSettled={onSettled} persist={false} showEmpty={false} speaking={speaking} spokenChars={spokenChars}/>
-   {request&&<Link className="smhAllResults" href={"/search?q="+encodeURIComponent(request.query)}>All search results ↗</Link>}
+   {request&&<Link className="smhAllResults" href={"/search?q="+encodeURIComponent(request.query)}
+    onClick={event=>{
+     if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+     // The Home and results screens share /search. Next's client navigation
+     // alone won't remount SearchHub, so explicitly commit the selected query.
+     event.preventDefault();
+     stopRecognition();stopAudio();
+     onOpenResults(request.query);
+    }}>All search results ↗</Link>}
   </div>
   <div className="smhExplore"><SearchFeatureRails/></div>
   {nameEditor&&<div className="smhDialogBackdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setNameEditor(false)}}>
