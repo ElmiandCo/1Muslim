@@ -177,6 +177,16 @@ export default function SearchHub() {
     if(initial){setQuery(initial.slice(0,90));setSubmitted(initial.slice(0,90));}
   },[]);
   useEffect(()=>{
+    // Restore the Home/results state when the browser Back or Forward action
+    // changes only the search query on this shared /search route.
+    const syncFromHistory=()=>{
+      const current=(new URLSearchParams(window.location.search).get("q")||"").trim().slice(0,90);
+      setQuery(current);setSubmitted(current);setTab("All");
+    };
+    window.addEventListener("popstate",syncFromHistory);
+    return()=>window.removeEventListener("popstate",syncFromHistory);
+  },[]);
+  useEffect(()=>{
     const onScroll=()=>setCompactHeader(window.scrollY>140);
     window.addEventListener("scroll",onScroll,{passive:true});
     return()=>window.removeEventListener("scroll",onScroll);
@@ -201,11 +211,16 @@ export default function SearchHub() {
     return()=>{controller.abort();window.clearTimeout(timer);};
   },[query]);
 
-  const commit=(value:string)=>{
+  const commit=(value:string,historyAction:"replace"|"push"="replace")=>{
     const clean=value.trim().slice(0,90);if(!clean)return;
     setQuery(clean);setSubmitted(clean);setTab("All");
     const next=[clean,...recent.filter(x=>x.toLowerCase()!==clean.toLowerCase())].slice(0,10);
-    setRecent(next);try{localStorage.setItem(historyKey,JSON.stringify(next));window.history.replaceState({}, "", "/search?q="+encodeURIComponent(clean));}catch{}
+    setRecent(next);try{
+      localStorage.setItem(historyKey,JSON.stringify(next));
+      const url="/search?q="+encodeURIComponent(clean);
+      if(historyAction==="push")window.history.pushState({},"",url);
+      else window.history.replaceState({},"",url);
+    }catch{}
     searchField.current?.blur();
   };
   const clear=()=>{setQuery("");setSubmitted("");setTab("All");try{window.history.replaceState({}, "", "/search");}catch{};searchField.current?.focus();};
@@ -259,7 +274,7 @@ export default function SearchHub() {
   const showAuth=authMode!==null;
   // Sign-in keeps users on the actual Search Home, not a second Profile page.
   // Full directory results remain available on explicit /search?q= deep links.
-  if(account==="member"&&!showAuth&&!submitted.trim())return <SearchMemberHome onSignOut={signOut}/>;
+  if(account==="member"&&!showAuth&&!submitted.trim())return <SearchMemberHome onSignOut={signOut} onOpenResults={term=>commit(term,"push")}/>;
   return <main ref={magneticRoot} className={"dsPage "+(homeMode?"dsHomeMode dsIntro"+(introStage==="pending"?"Pending":introStage==="playing"?"Playing":"Done"):"dsResultsMode "+(resultsNight?"dsResultsNight":"dsResultsDay"))+(showAuth?" dsInlineAuthOpen":"")+(authLeaving?" dsInlineAuthLeaving":"")}>
     <nav className="dsHomeUtilities" aria-label="Account shortcuts">
       <button type="button" className="dsUtilityButton dsGuestVoice" aria-label={guestVoice?"Mute HudHud voice":"Enable HudHud voice"} title={guestVoice?"HudHud voice on":"HudHud voice off"} aria-pressed={guestVoice} onClick={switchGuestVoice}>
