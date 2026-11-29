@@ -179,7 +179,7 @@ function HudHudStorySceneView({scene,activeChar,onImageOpen}:{scene:HudHudStoryS
    <span>{m.kind}</span><strong>{m.title}</strong></Link>)}</div>}
   {scene.kind==="answer"
    ?<p className="hudStoryTakeaway"><HudHudStoryCaption text={scene.text} activeChar={activeChar}/></p>
-   :scene.kind!=="passage"&&scene.kind!=="gallery"&&scene.kind!=="image-expanded"&&scene.kind!=="profile-avatar"&&<p className="hudStoryNarration"><HudHudStoryCaption text={scene.narration} activeChar={activeChar}/></p>}
+   :scene.kind!=="passage"&&scene.kind!=="gallery"&&scene.kind!=="image"&&scene.kind!=="image-expanded"&&scene.kind!=="profile-avatar"&&<p className="hudStoryNarration"><HudHudStoryCaption text={scene.narration} activeChar={activeChar}/></p>}
  </div>;
 }
 
@@ -346,7 +346,7 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
         setImageInfoOpen(true);setIdle(false);
        }}/>
       {storyboard?.playing&&onStoryboardInterrupt&&<div className="hudStoryControls" aria-label="Narration control">
-       <button type="button" onClick={onStoryboardInterrupt}>Stop narration</button>
+       <button type="button" onClick={onStoryboardInterrupt} aria-label="Stop HudHud narration" title="Stop narration"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="3"/></svg></button>
       </div>}</>
      :<Answer line={latest} index={latestIndex} sessionId={sessionId} speakingAt={speakingAt} speechChar={speechChar} onImageOpen={photoIndex=>{setActiveImageIndex(photoIndex);setImageInfoOpen(true);setIdle(false)}}/>}</div>
   </div>}
