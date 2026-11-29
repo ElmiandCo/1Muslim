@@ -384,7 +384,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  } as CSSProperties:undefined;
  const toggleVoice=()=>{
   const next=!voiceOnRef.current;
-  if(next){const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());player.prime()}
+  if(next){
+   const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());player.prime();
+   soundIntroGate.current=false;setAudioIntroPhase("hidden");
+   if(member?.id){try{localStorage.setItem(memberAudioGestureKey(member.id),"1")}catch{}}
+   window.dispatchEvent(new CustomEvent("1muslim:media-audio-gesture",{detail:{source:"hudhud-member-speaker"}}));
+  }
   voiceOnRef.current=next;setHudHudVoiceEnabled(next);setVoiceOn(next);
   if(!next){stopAudio();setVoiceNeedsTap(false);setVoiceError(firstHudHudMuteNotice()?"HudHud voice is off. Tap the speaker to enable.":"");}
   else {setVoiceError("");if(lastSpokenText.current)window.setTimeout(()=>say(lastSpokenText.current),0)}
