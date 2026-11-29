@@ -121,7 +121,7 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
  // Suppress only the image API's short boilerplate instruction. Long,
  // substantive mixed-media explanations must still retain narrated passages.
  const imageOnlyInstruction=line.presentation?.kind==="image"&&verifiedImages.length>0
-  &&reply.length<=200&&/^Here (?:are real photos|is a photo)(?: of\b|\.)/i.test(reply)
+  &&reply.length<=200&&/^(?:Here (?:are real photos|is a photo)(?: of\b|\.)|Let['’]s explore\b)/i.test(reply)
   &&!scenes.some(scene=>scene.kind==="verse"||scene.kind==="hadith"||scene.kind==="results");
  if(reply&&!imageOnlyInstruction){
   const passages=planHudHudSpokenPassages(reply);
