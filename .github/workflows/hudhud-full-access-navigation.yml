@@ -1,5 +1,7 @@
 name: HudHud Full Access Navigation Contract
 on:
+  push:
+    branches: ['feat/hudhud-full-access-voice-20261126']
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
