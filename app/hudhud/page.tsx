@@ -411,7 +411,7 @@ export default function HudHudPage(){
     const target={sessionId:activeId,index:lines.length+1};
     setSessions(old=>old.map(session=>session.id===activeId?{
      ...session,title:session.lines.length?session.title:message.slice(0,40),
-     lines:[...session.lines,{role:"user",content:message},assistantLine].slice(-40)
+     lines:[...session.lines,({role:"user",content:message} satisfies Line),assistantLine].slice(-40)
     }:session));
     lastVoiceReply.current={text:assistantLine.content,...target};
     // Render the real account avatar instantly; no web search, no AI turns.
