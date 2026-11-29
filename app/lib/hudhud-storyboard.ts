@@ -49,11 +49,13 @@ export function shortStoryAnswer(text:string):string{
 export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
  if(line.role!=="assistant")return [];
  const scenes:HudHudStoryScene[]=[];
- const image=line.images?.[0];
- // Only the provider-backed image result, never an untrusted markdown image.
- if(image&&https(image.imageUrl)&&https(image.thumbnailUrl)&&https(image.pageUrl)
-   &&typeof image.title==="string"&&typeof image.source==="string"){
-  scenes.push({kind:"image",image,narration:"Here is the image. "+storyExcerpt(image.title,12)});
+ // Only provider-backed photos, never untrusted markdown image URLs. The
+ // slideshow and the homepage photo strip use the same images in the same order.
+ for(const image of (line.images||[]).slice(0,3)){
+  if(image&&https(image.imageUrl)&&https(image.thumbnailUrl)&&https(image.pageUrl)
+    &&typeof image.title==="string"&&typeof image.source==="string"){
+   scenes.push({kind:"image",image,narration:"Here is a photo. "+storyExcerpt(image.title,12)});
+  }
  }
  const verse=line.verses?.[0];
  if(verse&&/^\d{1,3}:\d{1,3}$/.test(verse.key)&&Number(verse.key.split(":")[0])>=1&&Number(verse.key.split(":")[0])<=114
