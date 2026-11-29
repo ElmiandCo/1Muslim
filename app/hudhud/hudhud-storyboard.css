@@ -253,3 +253,76 @@
 .hudStoryAvatarPreview:focus-visible{outline:3px solid var(--theme-accent,#247b56);outline-offset:4px;border-radius:16px}
 @media(hover:hover){.hudStoryAvatarPreview:hover .hudStoryAvatarCircle{box-shadow:0 19px 55px #091f2b30,0 0 0 3px #3b9b7669}}
 @media(prefers-reduced-motion:reduce){.hudStoryAvatarPreview,.hudStoryAvatarCircle{animation:none!important;transition:none!important}}
+
+
+/* HudHud Motion Type 2.2 — presentation-aware, voice-paced ink.
+   The current onBoundary/onProgress word class drives motion, never a
+   fabricated timing signal. No DOM replacement, no change to Quran text. */
+.hudFocusContent .hudStorySceneanswer{--hudTypeAccent:var(--theme-accent,#487cbb)}
+.hudFocusContent .hudStoryScenepassage{--hudTypeAccent:var(--theme-accent,#26877f)}
+.hudFocusContent .hudStoryScenehadith{--hudTypeAccent:var(--theme-accent,#8b69a9)}
+.hudFocusContent .hudStorySceneresults{--hudTypeAccent:var(--theme-accent,#bd7d45)}
+.hudFocusContent .hudStorySceneimage{--hudTypeAccent:var(--theme-accent,#358472)}
+/* Gentle levitation applies only to short summaries, not long text,
+   Qur'an, hadith, images, player controls, or navigation. */
+.hudFocusContent .hudStoryTakeaway{
+ animation:hudTypeDrift 8s ease-in-out 1s infinite alternate;
+ will-change:auto;
+}
+@keyframes hudTypeDrift{
+ from{transform:translate3d(0,0,0)}
+ to{transform:translate3d(0,-3px,0)}
+}
+/* The inactive words recede while speech is *actually* in progress.
+   Everything remains in the document and regains full opacity at rest.
+   Short answers have stronger emphasis; long passages stay readable. */
+.hudFocusContent .hudStoryTranscript>span{
+ transition:opacity .38s ease,color .27s ease,filter .38s ease;
+}
+@supports selector(:has(*)){
+ .hudFocusContent .hudStorySceneanswer .hudStoryTranscript:has(>.hudStoryWordActive)>span:not(.hudStoryWordActive){
+  opacity:.58;
+ }
+ .hudFocusContent .hudStoryScenepassage .hudStoryTranscript:has(>.hudStoryWordActive)>span:not(.hudStoryWordActive){
+  opacity:.86;
+ }
+ .hudStoryArticleScroll:has(.hudStoryWordActive) .hudStoryArticleSentence:not(.hudStoryArticleSpoken){
+  opacity:.82;
+ }
+}
+.hudFocusContent .hudStoryTranscript .hudStoryWordActive{
+ color:var(--hudTypeAccent,var(--theme-accent,#377e91))!important;
+ background:color-mix(in srgb,var(--hudTypeAccent,var(--theme-accent,#377e91)) 12%,transparent)!important;
+ box-shadow:0 1px 0 color-mix(in srgb,var(--hudTypeAccent,var(--theme-accent,#377e91)) 45%,transparent);
+ text-shadow:0 0 7px color-mix(in srgb,var(--hudTypeAccent,var(--theme-accent,#377e91)) 12%,transparent);
+ animation:hudTypeWordInk .46s cubic-bezier(.2,.8,.3,1) both;
+}
+/* One soft entrance, never a flashing/blinking strobe. */
+@keyframes hudTypeWordInk{
+ 0%{opacity:.62;filter:blur(1.4px);text-shadow:0 0 12px currentColor}
+ 100%{opacity:1;filter:blur(0);text-shadow:0 0 0 transparent}
+}
+.hudFocusContent .hudStoryArticleSentence{
+ transition:opacity .42s ease,transform .48s cubic-bezier(.2,.75,.24,1),
+  background-color .54s cubic-bezier(.2,.76,.2,1),color .54s ease;
+}
+.hudStoryArticleSentence.hudStoryArticleSpoken{transform:translate3d(0,-2px,0)}
+/* Preserve the user's chosen day/night palette, legibility and color
+   contrast; fall back to native instant transitions on limited devices. */
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .hudFocusContent .hudStoryTakeaway,.hudFocusContent .hudStoryTranscript .hudStoryWordActive{
+  animation:none!important;transform:none!important;filter:none!important;text-shadow:none!important;
+ }
+ .hudFocusContent .hudStoryTranscript>span,.hudFocusContent .hudStoryArticleSentence{
+  opacity:1!important;transition:none!important;transform:none!important;filter:none!important;
+ }
+}
+@media(forced-colors:active){
+ .hudFocusContent .hudStoryTranscript>span,.hudFocusContent .hudStoryArticleSentence{
+  opacity:1!important;filter:none!important;
+ }
+ .hudFocusContent .hudStoryTranscript .hudStoryWordActive{
+  color:Highlight!important;background:transparent!important;box-shadow:none!important;
+  text-decoration:underline;text-decoration-thickness:2px;
+ }
+}
