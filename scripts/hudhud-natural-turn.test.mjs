@@ -38,3 +38,47 @@ test("interface is bounded, responsive and voice ack is canceled before narratio
  assert.match(css,/\.hudInputPill textarea/);
  assert.match(css,/@media\s*\(prefers-reduced-motion:reduce\)/);
 });
+
+test("native keyboard lifts only the floating composer; the slide stage remains fixed",()=>{
+ const page=readFileSync(new URL("../app/hudhud/page.tsx",import.meta.url),"utf8");
+ const css=readFileSync(new URL("../app/hudhud/hudhud.css",import.meta.url),"utf8");
+ assert.match(page,/const visual=window\.visualViewport/);
+ assert.match(page,/setViewport\(\{height:layoutHeight,keyboardLift:editing&&occluded>=110\?occluded:0\}\)/);
+ assert.match(page,/--hudKeyboardLift/);
+ assert.doesNotMatch(page,/height:visual\.height,top:visual\.offsetTop/);
+ assert.match(css,/\.hudPage \.hudComposerArea\{\s*position:absolute/);
+ assert.match(css,/bottom:var\(--hudKeyboardLift,0px\)/);
+ assert.match(css,/\.hudPage \.hudMain\{padding-bottom/);
+ assert.match(page,/document\.addEventListener\("focusin",focusChange\)/);
+ assert.match(page,/document\.addEventListener\("focusout",focusChange\)/);
+ assert.match(page,/orientationchange/);
+});
+test("spoken or typed text grows smoothly with bounded inner scroll, not a bouncing page",()=>{
+ const page=readFileSync(new URL("../app/hudhud/page.tsx",import.meta.url),"utf8");
+ const css=readFileSync(new URL("../app/hudhud/hudhud.css",import.meta.url),"utf8");
+ assert.match(page,/const height=Math\.min\(158,Math\.max\(44,node\.scrollHeight\)\)/);
+ assert.match(page,/setComposerExpanded\(height>52\)/);
+ assert.match(page,/if\(height>=158\)node\.scrollTop=node\.scrollHeight/);
+ assert.match(page,/setDraft\(normalized\)/);
+ assert.match(page,/className=\{"hudInputPill"\+\(composerExpanded/);
+ assert.match(css,/\.hudPage \.hudInputPill textarea\{/);
+ assert.match(css,/max-height:158px/);
+ assert.match(css,/backdrop-filter:blur\(20px\)/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+ assert.match(css,/forced-colors:active/);
+ assert.match(page,/className="hudComposerContextSr"/);
+});
+test("photo remains the source-backed hero with compact but accessible narration controls",()=>{
+ const stage=readFileSync(new URL("../app/hudhud/HudHudFocusStage.tsx",import.meta.url),"utf8");
+ const css=readFileSync(new URL("../app/hudhud/hudhud-storyboard.css",import.meta.url),"utf8");
+ const page=readFileSync(new URL("../app/hudhud/page.tsx",import.meta.url),"utf8");
+ assert.match(stage,/scene\.kind!=="gallery"&&scene\.kind!=="image"/);
+ assert.match(stage,/aria-label="Stop HudHud narration"/);
+ assert.doesNotMatch(stage,/>Stop narration<\/button>/);
+ assert.match(css,/\.hudStoryHeroDescription\{/);
+ assert.match(css,/\.hudStoryControls button\{/);
+ assert.match(page,/aria-label="Hear HudHud's reply"/);
+ assert.match(page,/parseHudHudLocalAction\(message\)/);
+ assert.match(page,/HUDHUD_VOICE_INPUT_EVENT/);
+ assert.match(stage,/Image source: \{image\.source\}/);
+});

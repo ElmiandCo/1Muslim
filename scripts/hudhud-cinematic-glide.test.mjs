@@ -42,7 +42,7 @@ test("mixed sourced imagery and long explanation remain ONE answer with distinct
  const scenes=buildHudHudStoryboard({role:"assistant",content:full,
   images:[image],presentation:{kind:"image",query:"landscape"}});
  assert.equal(scenes[0].kind,"image");
- assert.deepEqual(scenes.slice(1).map(s=>s.kind),["passage","passage","passage"]);
+ assert.deepEqual(scenes.slice(1).map(s=>s.kind),["image-expanded","passage","passage","passage"]);
  assert.ok(scenes.length<=8);
 });
 
@@ -53,7 +53,7 @@ test("animated green marker persists between narrated passages and scrolls insid
  assert.match(stage,/data-hud-current-passage/);
  assert.match(stage,/hudStoryGlideBar/);
  assert.match(stage,/scrollTo\(\{top:next,behavior:reduce\?"instant":"smooth"\}\)/);
- assert.match(stage,/currentScene\.kind==="passage"\?"passage":sceneIndex/);
+ assert.match(stage,/currentScene\.kind==="passage"\?"passage":currentScene\.kind==="image"/);
  assert.match(stage,/HudHudStoryCaption text=\{part\.text\} activeChar=\{activeChar\}/);
  assert.match(stage,/aria-live="off"/);
  assert.match(css,/hudStoryArticleSentence\.hudStoryArticleSpoken/);

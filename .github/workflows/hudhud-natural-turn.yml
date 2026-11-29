@@ -9,6 +9,8 @@ on:
     paths:
       - 'app/hudhud/page.tsx'
       - 'app/hudhud/hudhud.css'
+      - 'app/hudhud/HudHudFocusStage.tsx'
+      - 'app/hudhud/hudhud-storyboard.css'
       - 'app/lib/hudhud-conversation-flow.ts'
       - 'app/api/discover/ask/route.ts'
       - 'scripts/hudhud-natural-turn.test.mjs'

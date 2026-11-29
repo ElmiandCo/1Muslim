@@ -46,12 +46,14 @@ function validLine(value:unknown):HudHudLine|null{
  }else if(presentation?.kind==="image"&&typeof presentation.query==="string"&&presentation.query.length<=110){
   line.presentation={kind:"image",query:presentation.query};
   if(Array.isArray(source.images)){
-   const img=source.images[0] as Record<string,unknown>|undefined;
-   if(img&&isSafeHudHudWebsiteUrl(img.imageUrl)&&isSafeHudHudWebsiteUrl(img.thumbnailUrl)
-      &&isSafeHudHudWebsiteUrl(img.pageUrl)&&typeof img.title==="string"&&typeof img.source==="string"){
-    line.images=[{imageUrl:img.imageUrl,thumbnailUrl:img.thumbnailUrl,pageUrl:img.pageUrl,
+   line.images=source.images.slice(0,15).flatMap((raw:unknown)=>{
+    if(!raw||typeof raw!=="object")return [];
+    const img=raw as Record<string,unknown>;
+    if(!isSafeHudHudWebsiteUrl(img.imageUrl)||!isSafeHudHudWebsiteUrl(img.thumbnailUrl)
+      ||!isSafeHudHudWebsiteUrl(img.pageUrl)||typeof img.title!=="string"||typeof img.source!=="string")return [];
+    return [{imageUrl:img.imageUrl,thumbnailUrl:img.thumbnailUrl,pageUrl:img.pageUrl,
       title:img.title.slice(0,160),source:img.source.slice(0,120)}];
-   }
+   });
   }
  }else if(presentation?.kind==="results")line.presentation={kind:"results"};
  else if(presentation?.kind==="text")line.presentation={kind:"text"};
