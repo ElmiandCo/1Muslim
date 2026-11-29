@@ -79,7 +79,7 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
  // provider are displayed. One featured photo opens the response; the final
  // gallery stays on screen instead of a large, redundant "Swipe to see more"
  // text scene. No invented or AI-generated replacement images.
- const verifiedImages=(line.images||[]).slice(0,3).filter((image):image is HudHudImage=>
+ const verifiedImages=(line.images||[]).slice(0,15).filter((image):image is HudHudImage=>
   Boolean(image&&https(image.imageUrl)&&https(image.thumbnailUrl)&&https(image.pageUrl)
    &&typeof image.title==="string"&&typeof image.source==="string"));
  if(verifiedImages.length){
