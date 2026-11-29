@@ -30,6 +30,41 @@
 .hudStoryImage>img{display:block;margin:auto;max-width:100%;width:auto;max-height:min(51dvh,470px);height:auto;object-fit:contain;border-radius:14px}
 .hudStoryImage>span{display:block;font-size:clamp(13px,2vw,17px);margin:10px 0 0;font-weight:650;overflow-wrap:anywhere}
 .hudStoryImage small{display:block;color:#718477;font-weight:450;font-size:11px;margin-top:4px}
+/* Image-only replies finish on a real multi-photo gallery — no
+   blank spoken-instruction slide, scene counter, or replay prompt. */
+.hudFocusContent .hudStoryScenegallery{width:100%;justify-content:center}
+.hudStoryPhotoGallery{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+ grid-auto-rows:minmax(125px,23dvh);gap:clamp(8px,2vw,13px);
+ width:min(680px,100%);margin-inline:auto;max-height:min(53dvh,510px);
+}
+.hudStoryGalleryPhoto{
+ position:relative;min-width:0;min-height:0;overflow:hidden;
+ border:0;border-radius:16px;padding:0;background:#eef2f1;
+ text-align:left;color:white;cursor:pointer;isolation:isolate;
+ box-shadow:0 3px 16px rgba(25,42,34,.1);
+}
+.hudStoryGalleryPhoto:first-child:nth-last-child(3){grid-row:span 2}
+.hudStoryGalleryPhoto>img{
+ display:block;width:100%;height:100%;object-fit:cover;
+ transition:transform .26s cubic-bezier(.2,.7,.2,1);
+}
+.hudStoryGalleryPhoto>span{
+ position:absolute;bottom:0;left:0;right:0;padding:32px 10px 10px;
+ background:linear-gradient(to bottom,transparent,rgba(11,22,20,.77));
+ font:650 clamp(11px,2.4vw,14px)/1.35 system-ui,sans-serif;
+ display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;
+ overflow:hidden;text-shadow:0 1px 3px #0009;
+}
+.hudStoryGalleryPhoto small{display:block;font-size:10px;opacity:.86;font-weight:450}
+.hudStoryGalleryPhoto:focus-visible{outline:3px solid #287a55;outline-offset:3px}
+@media(hover:hover){.hudStoryGalleryPhoto:hover>img{transform:scale(1.04)}}
+@media(max-width:580px){
+ .hudStoryPhotoGallery{grid-auto-rows:minmax(115px,21dvh);max-height:min(50dvh,460px);gap:9px}
+ .hudStoryGalleryPhoto{border-radius:13px}
+ .hudStoryGalleryPhoto>span{padding:27px 9px 8px}
+}
+@media(prefers-reduced-motion:reduce){.hudStoryGalleryPhoto>img{transition:none}}
 .hudStoryHadith{display:grid;gap:14px;max-width:620px;justify-items:center;text-align:center}
 .hudStoryEyebrow{font-size:10px;letter-spacing:.14em;color:#647c6c;font-weight:700}
 .hudFocusContent .hudStoryHadith blockquote{font-size:clamp(19px,3.4vw,28px);line-height:1.55;margin:0}

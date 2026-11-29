@@ -7,6 +7,7 @@ export type HudHudVerifiedHadith={
 };
 export type HudHudStoryScene=
  | {kind:"image";image:HudHudImage;narration:string}
+ | {kind:"gallery";images:HudHudImage[];narration:string}
  | {kind:"verse";verse:NonNullable<HudHudLine["verses"]>[number];narration:string}
  | {kind:"hadith";hadith:HudHudVerifiedHadith;narration:string}
  | {kind:"results";matches:HudHudMatch[];narration:string}
@@ -74,13 +75,17 @@ export function planHudHudSpokenPassages(fullText:string):HudHudSelectedPassage[
 export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
  if(line.role!=="assistant")return [];
  const scenes:HudHudStoryScene[]=[];
- // Only provider-backed photos, never untrusted markdown image URLs. The
- // slideshow and the homepage photo strip use the same images in the same order.
- for(const image of (line.images||[]).slice(0,3)){
-  if(image&&https(image.imageUrl)&&https(image.thumbnailUrl)&&https(image.pageUrl)
-    &&typeof image.title==="string"&&typeof image.source==="string"){
-   scenes.push({kind:"image",image,narration:"Here is a photo. "+storyExcerpt(image.title,12)});
-  }
+ // Only independently sourced HTTPS photos returned by the shared image
+ // provider are displayed. One featured photo opens the response; the final
+ // gallery stays on screen instead of a large, redundant "Swipe to see more"
+ // text scene. No invented or AI-generated replacement images.
+ const verifiedImages=(line.images||[]).slice(0,3).filter((image):image is HudHudImage=>
+  Boolean(image&&https(image.imageUrl)&&https(image.thumbnailUrl)&&https(image.pageUrl)
+   &&typeof image.title==="string"&&typeof image.source==="string"));
+ if(verifiedImages.length){
+  scenes.push({kind:"image",image:verifiedImages[0],narration:"Here is a photo. "+storyExcerpt(verifiedImages[0].title,12)});
+  if(verifiedImages.length>1)
+   scenes.push({kind:"gallery",images:verifiedImages,narration:"Here are more photos. Tap a photo for details."});
  }
  const verse=line.verses?.[0];
  if(verse&&/^\d{1,3}:\d{1,3}$/.test(verse.key)&&Number(verse.key.split(":")[0])>=1&&Number(verse.key.split(":")[0])<=114
@@ -104,7 +109,12 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
   if(matches.length)scenes.push({kind:"results",matches,narration:"Here are the verified results for you."});
  }
  const reply=line.content?.trim()||"";
- if(reply){
+ // Suppress only the image API's short boilerplate instruction. Long,
+ // substantive mixed-media explanations must still retain narrated passages.
+ const imageOnlyInstruction=line.presentation?.kind==="image"&&verifiedImages.length>0
+  &&reply.length<=200&&/^Here (?:are real photos|is a photo)(?: of\b|\.)/i.test(reply)
+  &&!scenes.some(scene=>scene.kind==="verse"||scene.kind==="hadith"||scene.kind==="results");
+ if(reply&&!imageOnlyInstruction){
   const passages=planHudHudSpokenPassages(reply);
   if(passages.length){
    // Keep the entire response visible while spoken anchors jump across it.

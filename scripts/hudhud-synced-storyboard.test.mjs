@@ -22,8 +22,13 @@ test("image requests display a swipeable provider-backed photo set on Home and H
  const photos=[image,{...image,title:"Another photo",imageUrl:"https://commons.wikimedia.org/cat2.jpg",pageUrl:"https://commons.wikimedia.org/wiki/Cat2"},
   {...image,title:"Third photo",imageUrl:"https://commons.wikimedia.org/cat3.jpg",pageUrl:"https://commons.wikimedia.org/wiki/Cat3"}];
  const story=buildHudHudStoryboard({role:"assistant",content:"Here are real photos of cats.",presentation:{kind:"image",query:"cats"},images:photos});
- assert.deepEqual(story.map(s=>s.kind),["image","image","image","answer"]);
- assert.deepEqual(story.slice(0,3).map(s=>s.image.imageUrl),photos.map(p=>p.imageUrl));
+ assert.deepEqual(story.map(s=>s.kind),["image","gallery"]);
+ assert.equal(story[0].image.imageUrl,photos[0].imageUrl);
+ assert.deepEqual(story[1].images.map(p=>p.imageUrl),photos.map(p=>p.imageUrl));
+ assert.equal(story.at(-1).kind,"gallery","The last scene keeps real photos visible, not a text-only instruction");
+ assert.deepEqual(buildHudHudStoryboard({role:"assistant",content:"Here is a photo. Tap it for details.",
+  presentation:{kind:"image",query:"a cat"},images:[image]}).map(s=>s.kind),["image"],
+  "When only one verified photo exists, do not present an empty final text slide");
  const route=read("app/api/discover/ask/route.ts");
  const home=read("app/profile/ProfileImmersiveStage.tsx");
  const stage=read("app/hudhud/HudHudFocusStage.tsx");
@@ -31,6 +36,15 @@ test("image requests display a swipeable provider-backed photo set on Home and H
  assert.match(route,/const images=ranked\.filter/);
  assert.match(route,/presentation,images,matches:/);
  assert.match(home,/fetch\("\/api\/discover\/ask"/);
+ assert.match(stage,/hudStoryPhotoGallery/);
+ assert.match(stage,/scene\.kind==="gallery"/);
+ assert.match(stage,/onImageOpen\(photoIndex\)/);
+ assert.doesNotMatch(stage,/Scene \{sceneIndex\+1\} of \{scenes\.length\}/);
+ assert.doesNotMatch(stage,/>Replay ↻<\/button>/);
+ const fullChat=read("app/hudhud/page.tsx");
+ const tabHistory=read("app/lib/hudhud-tab-history.ts");
+ assert.match(fullChat,/images:Array\.isArray\(data\.images\)\?data\.images\.slice\(0,3\)/);
+ assert.match(tabHistory,/source\.images\.slice\(0,3\)/);
  assert.match(stage,/hudFocusImageStrip/);
  assert.match(stage,/onImageOpen\(photoIndex\)/);
  assert.match(css,/scroll-snap-type:x mandatory/);
