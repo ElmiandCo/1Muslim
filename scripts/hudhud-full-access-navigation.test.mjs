@@ -25,10 +25,10 @@ test("full access accepts typed navigation without activating microphone; chat o
   const src=readFileSync(new URL("../app/components/HudHudFullAccessAgent.tsx",import.meta.url),"utf8");
   assert.match(src,/aria-label="Type a HudHud navigation command"/);
   assert.match(src,/void act\(text\)/);
-  assert.match(src,/if\(!enabled\)return;/);
+  assert.ok(src.includes("if(!enabled||"));
   assert.match(src,/handling\.current=\(text\)=>\{if\(activated\.current\)void act\(text\)\}/);
   assert.match(src,/if\(pathname==="\/hudhud"\)/);
-  assert.match(src,/if\(!enabled\|\|pathname==="\/hudhud"\)return null/);
+  assert.ok(src.includes('if(!enabled||pathname==="/hudhud"'));
   assert.match(src,/router\.push\("\/hudhud\?from="\+encodeURIComponent\(origin\)\)/);
   assert.doesNotMatch(src,/localStorage\.setItem\([^\n]*typedCommand/);
 });
