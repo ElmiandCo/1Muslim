@@ -36,6 +36,7 @@ jobs:
           scripts/navigation-shell.test.mjs
           scripts/remove-crescent-star-regression.test.mjs
           scripts/search-home-routing.test.mjs
+          scripts/member-search-handoff.test.mjs
           scripts/web-search-experiences.test.mjs
           scripts/remove-symbol-appwide.test.mjs
           scripts/hudhud-voice-authorization.test.mjs
