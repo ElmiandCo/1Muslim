@@ -2,6 +2,8 @@
 import Link from "next/link";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {createClient} from "../../utils/supabase/client";
+import {useRouter} from "next/navigation";
+import {hudHudMessageRecipient} from "../lib/hudhud-messenger-intent";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
@@ -41,6 +43,7 @@ const nameOf=(member:Member|null)=>member?.display_name?.trim()||
  (member?.username&&!member.hide_1muslim_id?member.username:"Member");
 
 export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()=>Promise<void>;onOpenResults:(query:string)=>void}){
+ const router=useRouter();
  const [member,setMember]=useState<Member|null>(null);
  const [night,setNight]=useState(false);
  const [search,setSearch]=useState("");
@@ -250,6 +253,34 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(!question)return;
   stopRecognition();stopAudio();
   userInput.current?.blur();setFocused(false);setSearch("");
+  const recipient=hudHudMessageRecipient(question);
+  if(recipient){
+   setThinking(true);setVoiceError("");
+   // Never guess recipients: exact unique matches open directly; other
+   // names go to the Messenger member picker for explicit selection.
+   void (async()=>{
+    const picker="/messages/new?q="+encodeURIComponent(recipient)+"&hudhud=1";
+    try{
+     const db=createClient();
+     const {data:{user}}=await db.auth.getUser();
+     if(!user){router.push("/search?auth=signin");return}
+     const safe=recipient.replace(/[%_,().]/g," ").replace(/\s+/g," ").trim().slice(0,80);
+     if(safe.length<2){router.push(picker);return}
+     const {data}=await db.from("profiles").select("id,display_name,username,hide_1muslim_id")
+      .neq("id",user.id)
+      .or("display_name.ilike.%"+safe+"%,username.ilike.%"+safe+"%").limit(30);
+     const normalized=recipient.trim().toLocaleLowerCase();
+     const exact=(data||[]).filter(person=>
+      person.display_name?.trim().toLocaleLowerCase()===normalized||
+      (!person.hide_1muslim_id&&person.username?.trim().toLocaleLowerCase()===normalized));
+     if(exact.length!==1){router.push(picker);return}
+     const {data:conversation,error}=await db.rpc("dm_start_conversation",{other_user:exact[0].id});
+     router.push(error||!conversation?picker:"/messages?conversation="+encodeURIComponent(String(conversation))+"&hudhud=1");
+    }catch{router.push(picker)}
+    finally{setThinking(false)}
+   })();
+   return;
+  }
   setVoiceError("");setThinking(true);
   // Fetch the independent web results while HudHud presents the Home answer.
   // They are reused if the member opens the full search results view.
