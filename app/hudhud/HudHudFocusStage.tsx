@@ -109,13 +109,22 @@ function HudHudStoryPassage({scene,activeChar}:{
  </div>;
 }
 
-function HudHudStorySceneView({scene,activeChar,onImageOpen}:{scene:HudHudStoryScene;activeChar:number;onImageOpen:()=>void}){
+function HudHudStorySceneView({scene,activeChar,onImageOpen}:{scene:HudHudStoryScene;activeChar:number;onImageOpen:(photoIndex?:number)=>void}){
  return <div className={"hudStoryScene hudStoryScene"+scene.kind} aria-label={"HudHud "+scene.kind+" scene"}>
   {scene.kind==="image"&&<button type="button" className="hudStoryImage" onClick={onImageOpen} aria-label={"View image source for "+scene.image.title}>
    <img src={scene.image.imageUrl} alt={scene.image.title} loading="eager" referrerPolicy="no-referrer"
     onError={e=>{if(e.currentTarget.src!==scene.image.thumbnailUrl)e.currentTarget.src=scene.image.thumbnailUrl}}/>
    <span>{scene.image.title}<small>{scene.image.source}</small></span>
   </button>}
+  {scene.kind==="gallery"&&<div className="hudStoryPhotoGallery" role="region" aria-label="More real photos">
+   {scene.images.map((photo,photoIndex)=><button type="button" key={photo.pageUrl+"|"+photoIndex}
+    className="hudStoryGalleryPhoto" onClick={()=>onImageOpen(photoIndex)}
+    aria-label={"View photo "+(photoIndex+1)+": "+photo.title}>
+    <img src={photo.imageUrl} alt={photo.title} loading={photoIndex===0?"eager":"lazy"} referrerPolicy="no-referrer"
+     onError={e=>{if(e.currentTarget.src!==photo.thumbnailUrl)e.currentTarget.src=photo.thumbnailUrl}}/>
+    <span>{photo.title}<small>{photo.source}</small></span>
+   </button>)}
+  </div>}
   {scene.kind==="verse"&&<div className="hudVersePresentation"><HudHudVerseCard featured verseKey={scene.verse.key}
    verseData={scene.verse} href={"/quran-library?verse="+encodeURIComponent(scene.verse.key)}/></div>}
   {scene.kind==="hadith"&&<div className="hudStoryHadith">
@@ -129,7 +138,7 @@ function HudHudStorySceneView({scene,activeChar,onImageOpen}:{scene:HudHudStoryS
    <span>{m.kind}</span><strong>{m.title}</strong></Link>)}</div>}
   {scene.kind==="answer"
    ?<p className="hudStoryTakeaway"><HudHudStoryCaption text={scene.text} activeChar={activeChar}/></p>
-   :scene.kind!=="passage"&&<p className="hudStoryNarration"><HudHudStoryCaption text={scene.narration} activeChar={activeChar}/></p>}
+   :scene.kind!=="passage"&&scene.kind!=="gallery"&&<p className="hudStoryNarration"><HudHudStoryCaption text={scene.narration} activeChar={activeChar}/></p>}
  </div>;
 }
 
@@ -206,13 +215,15 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
      if(storyboardActive&&storyboard?.playing&&(event.target as HTMLElement).closest(".hudStoryScene"))onStoryboardInterrupt?.();
     }}>{currentScene
      ?<><HudHudStorySceneView key={answerKey+":"+(currentScene.kind==="passage"?"passage":sceneIndex)} scene={currentScene} activeChar={storyboard?.activeChar??-1}
-       onImageOpen={()=>{if(currentScene?.kind==="image")setActiveImageIndex(Math.max(0,latest?.images?.findIndex(photo=>photo.pageUrl===currentScene.image.pageUrl)??0));setImageInfoOpen(true);setIdle(false)}}/>
-      <div className="hudStoryControls" aria-label="Narration progress">
-       <span aria-hidden="true">{scenes.map((_,index)=><i key={index} className={index===sceneIndex?"isCurrent":""}/>)}</span>
-       <small>Scene {sceneIndex+1} of {scenes.length}</small>
-       {storyboard?.playing&&onStoryboardInterrupt&&<button type="button" onClick={onStoryboardInterrupt}>Stop narration</button>}
-       {!storyboard?.playing&&onStoryboardReplay&&<button type="button" onClick={onStoryboardReplay}>Replay ↻</button>}
-      </div></>
+       onImageOpen={photoIndex=>{
+        if(currentScene?.kind==="image")
+         setActiveImageIndex(Math.max(0,latest?.images?.findIndex(photo=>photo.pageUrl===currentScene.image.pageUrl)??0));
+        else if(currentScene?.kind==="gallery")setActiveImageIndex(photoIndex??0);
+        setImageInfoOpen(true);setIdle(false);
+       }}/>
+      {storyboard?.playing&&onStoryboardInterrupt&&<div className="hudStoryControls" aria-label="Narration control">
+       <button type="button" onClick={onStoryboardInterrupt}>Stop narration</button>
+      </div>}</>
      :<Answer line={latest} index={latestIndex} sessionId={sessionId} speakingAt={speakingAt} speechChar={speechChar} onImageOpen={photoIndex=>{setActiveImageIndex(photoIndex);setImageInfoOpen(true);setIdle(false)}}/>}</div>
   </div>}
   {latest&&idle&&!busy&&!historyOpen&&<button type="button" className="hudFocusRestore" aria-label="Show the last HudHud answer again" onClick={reveal}/>}
