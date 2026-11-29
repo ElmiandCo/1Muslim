@@ -15,7 +15,7 @@ export function parseHudHudDictation(utterance:string):{text:string;sendRequeste
  return {text,sendRequested};
 }
 export function hudHudVoiceAffirmation(text:string):"yes"|"no"|null{
- const value=text.trim().toLowerCase().replace(/[.!?]+$/,"");
+ const value=text.trim().toLowerCase().replace(/[,.!?]+/g,"").replace(/\s+/g," ").trim();
  if(/^(?:yes|yes send|yes send it|send it|confirm|confirm send|go ahead|go ahead and send)(?: please)?$/.test(value))return "yes";
  if(/^(?:no|don't|do not|cancel|stop|keep editing|edit it)(?: please)?$/.test(value))return "no";
  return null;
