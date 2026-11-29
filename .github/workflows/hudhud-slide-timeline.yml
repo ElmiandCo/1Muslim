@@ -1,0 +1,23 @@
+name: HudHud Slide Timeline Contract
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'app/lib/hudhud-slide-timeline.ts'
+      - 'scripts/hudhud-slide-timeline.test.mjs'
+      - '.github/workflows/hudhud-slide-timeline.yml'
+permissions:
+  contents: read
+jobs:
+  timeline-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Pagination, visual interludes and provenance checks
+        run: node --experimental-strip-types --test scripts/hudhud-slide-timeline.test.mjs
