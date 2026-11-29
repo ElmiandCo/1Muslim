@@ -46,7 +46,7 @@ function validLine(value:unknown):HudHudLine|null{
  }else if(presentation?.kind==="image"&&typeof presentation.query==="string"&&presentation.query.length<=110){
   line.presentation={kind:"image",query:presentation.query};
   if(Array.isArray(source.images)){
-   line.images=source.images.slice(0,3).flatMap((raw:unknown)=>{
+   line.images=source.images.slice(0,15).flatMap((raw:unknown)=>{
     if(!raw||typeof raw!=="object")return [];
     const img=raw as Record<string,unknown>;
     if(!isSafeHudHudWebsiteUrl(img.imageUrl)||!isSafeHudHudWebsiteUrl(img.thumbnailUrl)
