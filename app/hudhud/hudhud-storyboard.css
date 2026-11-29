@@ -255,6 +255,57 @@
 @media(prefers-reduced-motion:reduce){.hudStoryAvatarPreview,.hudStoryAvatarCircle{animation:none!important;transition:none!important}}
 
 
+/* Cinematic photo first: the real source-backed image is the entire slide.
+   The original title lives ON the photograph; provenance stays available in
+   its accessible image-information dialog, never invented by the UI. */
+.hudFocusContent .hudStorySceneimage .hudStoryHero{
+ position:relative;isolation:isolate;overflow:hidden;border-radius:19px;
+ box-shadow:0 19px 48px rgba(30,50,59,.17);
+}
+.hudFocusContent .hudStorySceneimage .hudStoryHero>img{display:block;border-radius:19px;box-shadow:none}
+.hudFocusContent .hudStorySceneimage .hudStoryHeroDescription{
+ position:absolute;z-index:2;bottom:0;left:0;right:0;width:100%;max-width:none;
+ box-sizing:border-box;max-height:none;margin:0;padding:24px 16px 13px;
+ align-items:flex-start;gap:0;text-align:left;
+ border-radius:0 0 19px 19px;
+ color:#fff;background:linear-gradient(180deg,transparent,rgba(12,30,37,.72));
+ text-shadow:0 1px 6px rgba(0,0,0,.42);
+}
+.hudFocusContent .hudStorySceneimage .hudStoryHeroDescription strong{
+ font-size:clamp(13px,2.4vw,18px);line-height:1.3;font-weight:590
+}
+.hudFocusContent .hudStorySceneimage .hudStoryHeroDescription small{
+ position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
+ white-space:nowrap;margin:-1px;padding:0;border:0
+}
+/* Narration stays stoppable with one quiet 44px control, rather than a large
+   underlined text button pushing photo/text content off the screen. */
+.hudFocusContent .hudStoryControls{
+ position:absolute;z-index:5;bottom:0;right:2px;
+ justify-content:flex-end;padding:0;margin:0;gap:0
+}
+.hudFocusContent .hudStoryControls button{
+ display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;
+ border-radius:50%;border:1px solid rgba(142,171,182,.4);
+ color:#315866;text-decoration:none;font-size:0;
+ background:rgba(249,253,253,.8);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+ box-shadow:0 5px 17px rgba(12,34,39,.11);
+ transition:background-color .2s ease,transform .22s ease
+}
+.hudFocusContent .hudStoryControls button:active{transform:scale(.95)}
+.hudFocusContent .hudStoryControls button svg{display:block;width:18px;height:18px}
+@media(prefers-color-scheme:dark){
+ .hudPage:not(.hudDay) .hudFocusContent .hudStoryControls button{
+  background:rgba(29,47,52,.82);color:#d4e7ea
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ .hudFocusContent .hudStoryControls button{transition:none!important;transform:none!important}
+}
+@media(forced-colors:active){
+ .hudFocusContent .hudStoryControls button{background:Canvas;border:1px solid ButtonText;color:CanvasText}
+}
+
 /* HudHud Motion Type 2.2 — presentation-aware, voice-paced ink.
    The current onBoundary/onProgress word class drives motion, never a
    fabricated timing signal. No DOM replacement, no change to Quran text. */
@@ -328,53 +379,3 @@
 }
 
 
-/* Cinematic photo first: the real source-backed image is the entire slide.
-   The original title lives ON the photograph; provenance stays available in
-   its accessible image-information dialog, never invented by the UI. */
-.hudFocusContent .hudStorySceneimage .hudStoryHero{
- position:relative;isolation:isolate;overflow:hidden;border-radius:19px;
- box-shadow:0 19px 48px rgba(30,50,59,.17);
-}
-.hudFocusContent .hudStorySceneimage .hudStoryHero>img{display:block;border-radius:19px;box-shadow:none}
-.hudFocusContent .hudStorySceneimage .hudStoryHeroDescription{
- position:absolute;z-index:2;bottom:0;left:0;right:0;width:100%;max-width:none;
- box-sizing:border-box;max-height:none;margin:0;padding:24px 16px 13px;
- align-items:flex-start;gap:0;text-align:left;
- border-radius:0 0 19px 19px;
- color:#fff;background:linear-gradient(180deg,transparent,rgba(12,30,37,.72));
- text-shadow:0 1px 6px rgba(0,0,0,.42);
-}
-.hudFocusContent .hudStorySceneimage .hudStoryHeroDescription strong{
- font-size:clamp(13px,2.4vw,18px);line-height:1.3;font-weight:590
-}
-.hudFocusContent .hudStorySceneimage .hudStoryHeroDescription small{
- position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
- white-space:nowrap;margin:-1px;padding:0;border:0
-}
-/* Narration stays stoppable with one quiet 44px control, rather than a large
-   underlined text button pushing photo/text content off the screen. */
-.hudFocusContent .hudStoryControls{
- position:absolute;z-index:5;bottom:0;right:2px;
- justify-content:flex-end;padding:0;margin:0;gap:0
-}
-.hudFocusContent .hudStoryControls button{
- display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;
- border-radius:50%;border:1px solid rgba(142,171,182,.4);
- color:#315866;text-decoration:none;font-size:0;
- background:rgba(249,253,253,.8);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
- box-shadow:0 5px 17px rgba(12,34,39,.11);
- transition:background-color .2s ease,transform .22s ease
-}
-.hudFocusContent .hudStoryControls button:active{transform:scale(.95)}
-.hudFocusContent .hudStoryControls button svg{display:block;width:18px;height:18px}
-@media(prefers-color-scheme:dark){
- .hudPage:not(.hudDay) .hudFocusContent .hudStoryControls button{
-  background:rgba(29,47,52,.82);color:#d4e7ea
- }
-}
-@media(prefers-reduced-motion:reduce){
- .hudFocusContent .hudStoryControls button{transition:none!important;transform:none!important}
-}
-@media(forced-colors:active){
- .hudFocusContent .hudStoryControls button{background:Canvas;border:1px solid ButtonText;color:CanvasText}
-}
