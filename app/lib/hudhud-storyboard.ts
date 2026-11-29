@@ -109,8 +109,12 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
   if(matches.length)scenes.push({kind:"results",matches,narration:"Here are the verified results for you."});
  }
  const reply=line.content?.trim()||"";
- if(reply&&!(line.presentation?.kind==="image"&&verifiedImages.length>0
-  &&!scenes.some(scene=>scene.kind==="verse"||scene.kind==="hadith"||scene.kind==="results"))){
+ // Suppress only the image API's short boilerplate instruction. Long,
+ // substantive mixed-media explanations must still retain narrated passages.
+ const imageOnlyInstruction=line.presentation?.kind==="image"&&verifiedImages.length>0
+  &&reply.length<=200&&/^Here (?:are real photos|is a photo)(?: of\b|\.)/i.test(reply)
+  &&!scenes.some(scene=>scene.kind==="verse"||scene.kind==="hadith"||scene.kind==="results");
+ if(reply&&!imageOnlyInstruction){
   const passages=planHudHudSpokenPassages(reply);
   if(passages.length){
    // Keep the entire response visible while spoken anchors jump across it.
