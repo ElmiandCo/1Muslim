@@ -541,7 +541,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     {voiceError&&!voiceNeedsTap&&<button type="button" className={"smhError smhErrorAction"+(voiceOn?" smhErrorNeutral":"")} role="status" onClick={()=>{setVoiceError("");if(!voiceOnRef.current)toggleVoice();else toggleMic()}}>{voiceError}</button>}
   </section>
   <div className="smhResponseSpace">
-   <ProfileImmersiveStage request={request} onReply={onReply} onSettled={onSettled} persist={false} showEmpty={false} speaking={speaking} spokenChars={spokenChars}
+   <ProfileImmersiveStage request={request} onReply={onReply} onSettled={onSettled} persist={Boolean(homeStoryboard)} showEmpty={false} speaking={speaking} spokenChars={spokenChars}
      storyboard={homeStoryboard} onStoryboardInterrupt={stopAudio}
      onStoryboardReplay={()=>{if(homeImageReply.current)playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index)}}/>
    {request&&<Link className="smhAllResults" href={"/search?q="+encodeURIComponent(request.query)}
