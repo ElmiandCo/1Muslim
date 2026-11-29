@@ -29,7 +29,10 @@ export function imageQueryFromHudHud(text:string):string|null{
  let subject:string|null=null;
  // Accept natural photo commands and a direct "photos of ..." query. Do not
  // turn a mere mention (e.g. "how can I upload photos?") into image search.
- if(requested&&(requested.index===0||intent.test(normalized.slice(0,requested.index))))subject=requested[1];
+ const imagePreface=requested?normalized.slice(0,requested.index):"";
+ const wantsToSee=/\b(?:want(?:ed)?|would like|see|show|find|view|look\s+for)\b/i.test(imagePreface)
+  &&!/\b(?:don't|do not|never|avoid|not|refuse)\b/i.test(imagePreface);
+ if(requested&&(requested.index===0||intent.test(imagePreface)||wantsToSee))subject=requested[1];
  if(!subject){
   // Speech recognition often transcribes "show me cat pictures" this way.
   const trailing=/^(.+?)\s+(?:images?|pictures?|photos?|photographs?|pics?)$/i.exec(normalized);
