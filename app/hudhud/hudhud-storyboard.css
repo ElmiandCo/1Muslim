@@ -62,3 +62,49 @@
  .hudFocusContent .hudStoryScene{animation:none!important;transform:none!important;filter:none!important}
  .hudStoryTranscript span,.hudStoryControls i{transition:none!important}
 }
+
+/* Cinematic 2.2: the full written answer remains visible. A slim green rail
+   glides to just the passage actually being narrated, across skipped text. */
+.hudFocusContent .hudStoryScenepassage{width:100%;align-items:stretch;gap:0}
+.hudStoryArticle{width:min(760px,100%);margin-inline:auto;min-width:0;display:flex;flex-direction:column;gap:9px}
+.hudStoryArticleLabel{font-size:10px;letter-spacing:.15em;font-weight:760;text-align:start;color:var(--theme-accent,#267650)}
+.hudStoryArticleScroll{
+ position:relative;min-height:155px;max-height:min(54dvh,580px);overflow:auto;overscroll-behavior:contain;
+ padding:10px clamp(16px,3.8vw,30px) 14px 17px;scroll-padding:23px;
+ scrollbar-color:rgba(90,137,112,.25) transparent;
+ border-radius:8px;outline-offset:3px;
+}
+.hudStoryArticleScroll:focus-visible{outline:2px solid var(--theme-accent,#267650)}
+.hudFocusContent .hudStoryArticleSentence{
+ position:relative;z-index:1;text-align:start;
+ font-size:clamp(16px,2.6vw,21px);line-height:1.68;
+ max-width:75ch;margin:0 0 16px;padding:6px 10px;border-radius:9px;
+ background:transparent;color:inherit;
+ transition:background-color .54s cubic-bezier(.2,.76,.2,1),color .54s ease;
+ overflow-wrap:anywhere;
+}
+.hudStoryArticleSentence.hudStoryArticleSpoken{
+ background:color-mix(in srgb,var(--theme-accent,#24875b) 11%,transparent);
+ color:var(--theme-accent,#207448);
+}
+.hudStoryArticle .hudStoryWordActive{
+ color:var(--theme-accent,#116a40)!important;
+ background:color-mix(in srgb,var(--theme-accent,#238455) 24%,transparent)!important;
+ box-shadow:0 1px 0 var(--theme-accent,#238455);
+}
+.hudStoryGlideBar{
+ position:absolute;z-index:2;pointer-events:none;top:0;left:2px;width:3px;min-height:21px;
+ border-radius:10px;background:var(--theme-accent,#24875b);
+ box-shadow:0 0 16px color-mix(in srgb,var(--theme-accent,#24875b) 35%,transparent);
+ transform:translate3d(0,0,0);
+ transition:transform .64s cubic-bezier(.2,.8,.18,1),height .44s ease;
+}
+.hudStoryArticleHint{font-size:11px;line-height:1.45;text-align:start;color:#778b7e}
+@media(max-width:520px){
+ .hudStoryArticleScroll{max-height:49dvh;padding-right:8px;padding-left:12px}
+ .hudFocusContent .hudStoryArticleSentence{padding:6px 8px;font-size:clamp(16px,4.3vw,19px)}
+}
+@media(prefers-reduced-motion:reduce){
+ .hudStoryArticleSentence,.hudStoryGlideBar{transition:none!important;animation:none!important}
+ .hudStoryArticleScroll{scroll-behavior:auto!important}
+}
