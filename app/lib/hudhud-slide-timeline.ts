@@ -99,3 +99,21 @@ export function interleaveHudHudMediaIntoText(
  }
  return [...slides.slice(0,index),beginning,media,continuation,...slides.slice(index+1)];
 }
+
+
+/** Choose exact, already-written sentences for an extended narrated response.
+ * The existing UI displays the ENTIRE answer while voice-highlight glides
+ * between these original text ranges. No generated/uncited text is added. */
+export function selectHudHudNarrationBeats<T extends {start:number;end:number;text:string}>(
+ sentences:readonly T[],sourceLength:number
+):T[]{
+ if(!Number.isSafeInteger(sourceLength)||sourceLength<0)throw Error("Invalid source length");
+ if(sentences.length===0)return [];
+ if(sourceLength<1000||sentences.length<8)return [...sentences].slice(0,3);
+ // The content length, not an eight-scene constant, sets the density.
+ // A per-answer voice-cost budget prevents runaway TTS work.
+ const target=Math.min(22,Math.max(9,Math.ceil(sourceLength/280)),sentences.length);
+ const indices=new Set<number>([0,sentences.length-1]);
+ for(let i=1;i<target-1;i++)indices.add(Math.round(i*(sentences.length-1)/(target-1)));
+ return [...indices].sort((a,b)=>a-b).map(index=>sentences[index]);
+}
