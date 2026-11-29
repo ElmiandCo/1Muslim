@@ -6,12 +6,14 @@ import HomeMessagesChooser from "../components/HomeMessagesChooser";
 import MessengerDesignDemo from "../messenger-design/MessengerDesignClient";
 import ExpressiveText from "../components/ExpressiveText";
 import { ExpressionCelebration, playExpressionSound } from "../components/ExpressionEffects";
+import HudHudMessengerAssistant from "./HudHudMessengerAssistant";
 
 import { createClient } from "../../utils/supabase/client";
 import "./native-conversation.css";
 type Thread = { conversation_id:string; user_id:string };
 type Message = {id:string;conversation_id:string;sender_id:string;body:string;created_at:string;attachment_path:string|null;attachment_type:string|null;reply_to_id:string|null};
 type Reaction={message_id:string;user_id:string;emoji:string};
+type QueuedDm={id:string;conversation_id:string;sender_id:string;body:string;send_at:string;status:"pending"|"failed"};
 const muslimPhraseTranslations:Record<string,string>={
  "السلام عليكم":"As-salamu alaykum",
  "وعليكم السلام":"Wa alaykum as-salam",
@@ -116,6 +118,56 @@ export default function MessagesPage(){
  useEffect(()=>{document.body.classList.toggle("omFullDmOpen",Boolean(selected));return()=>document.body.classList.remove("omFullDmOpen")},[selected]);
  const [messages,setMessages]=useState<Message[]>([]);
  const [draft,setDraft]=useState("");
+ const [queuedDm,setQueuedDm]=useState<QueuedDm[]>([]);
+ const [nowTick,setNowTick]=useState(Date.now());
+ const [arrivedWithHudHud,setArrivedWithHudHud]=useState(false);
+ useEffect(()=>{
+  setArrivedWithHudHud(new URLSearchParams(window.location.search).get("hudhud")==="1");
+ },[]);
+ // Only the conversation tracks iPhone Safari's visual viewport; the
+ // document itself never scrolls to the input when the keyboard opens.
+ useEffect(()=>{
+  if(!selected)return;
+  const viewport=window.visualViewport;
+  let frame=0;
+  const sync=()=>{
+   if(frame)cancelAnimationFrame(frame);
+   frame=requestAnimationFrame(()=>{
+    const height=Math.max(320,Math.round(viewport?.height||window.innerHeight));
+    const top=Math.max(0,Math.round(viewport?.offsetTop||0));
+    document.documentElement.style.setProperty("--om-messenger-vv-height",height+"px");
+    document.documentElement.style.setProperty("--om-messenger-vv-top",top+"px");
+    if(shouldStickToBottom.current){
+     const feed=messageFeedRef.current;
+     if(feed)feed.scrollTop=feed.scrollHeight;
+    }
+   });
+  };
+  sync();viewport?.addEventListener("resize",sync);viewport?.addEventListener("scroll",sync);
+  window.addEventListener("resize",sync);
+  return()=>{
+   if(frame)cancelAnimationFrame(frame);
+   viewport?.removeEventListener("resize",sync);viewport?.removeEventListener("scroll",sync);
+   window.removeEventListener("resize",sync);
+   document.documentElement.style.removeProperty("--om-messenger-vv-height");
+   document.documentElement.style.removeProperty("--om-messenger-vv-top");
+  };
+ },[selected]);
+ useEffect(()=>{if(!selected)return;const timer=window.setInterval(()=>setNowTick(Date.now()),250);return()=>window.clearInterval(timer)},[selected]);
+ useEffect(()=>{
+  if(!selected||!uid){setQueuedDm([]);return}
+  let active=true;
+  const refresh=async()=>{
+   const {data}=await client.from("dm_delayed_outbox")
+    .select("id,conversation_id,sender_id,body,send_at,status")
+    .eq("conversation_id",selected).eq("sender_id",uid)
+    .in("status",["pending","failed"]).order("queued_at",{ascending:true}).limit(20);
+   if(active&&data)setQueuedDm(data as QueuedDm[]);
+  };
+  void refresh();const timer=window.setInterval(()=>void refresh(),1600);
+  return()=>{active=false;window.clearInterval(timer)};
+ },[client,selected,uid]);
+
  const [showComposerTools,setShowComposerTools]=useState(false);
  const [showReactionTools,setShowReactionTools]=useState(false);
  const [messengerTheme,setMessengerTheme]=useState<"night"|"day">("day");
