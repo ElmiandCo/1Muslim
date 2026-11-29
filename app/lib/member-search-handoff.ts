@@ -36,6 +36,7 @@ export function prefetchMemberResults(query:string):Promise<MemberWebSearchResul
  const existing=getPrefetchedMemberResults(normalized);
  if(existing)return existing;
  const key=keyFor(normalized);
+ const entry:WarmResult={expires:Date.now()+MAX_AGE,promise:Promise.resolve(null)};
  const promise=fetch("/api/web-search?q="+encodeURIComponent(normalized)+"&type=all",{cache:"no-store"})
   .then(async response=>{
    if(!response.ok)return null;
@@ -47,10 +48,11 @@ export function prefetchMemberResults(query:string):Promise<MemberWebSearchResul
   .then(result=>{
    // Only successful results remain reusable. Errors retry using the regular
    // WebSearchPanel path rather than leaving an empty cached page.
-   if(!result&&warm.get(key)?.promise===promise)warm.delete(key);
+   if(!result&&warm.get(key)===entry)warm.delete(key);
    return result;
   });
- warm.set(key,{expires:Date.now()+MAX_AGE,promise});
+ entry.promise=promise;
+ warm.set(key,entry);
  if(warm.size>4)warm.delete(warm.keys().next().value!);
  return promise;
 }
