@@ -124,3 +124,14 @@
  .omNativeConversation .omHudMessengerOrb.isListening,.omNativeConversation .omPendingCountdown{animation:none!important}
  .omNativeConversation .omMessagesFeed{scroll-behavior:auto!important}
 }
+
+/* Sender-only menu, shown by tapping or holding a delivered bubble. */
+.omNativeConversation .omUnsendOwnMessage{
+ display:inline-flex;align-items:center;justify-content:center;margin:0 5px 5px;
+ padding:5px 11px;border:1px solid #dcddea!important;border-radius:18px;
+ background:#fff!important;color:#5e5581!important;font-size:11px;
+ font-weight:650;box-shadow:0 2px 8px #25284615;cursor:pointer;
+}
+.omNativeConversation.omMessengerNight .omUnsendOwnMessage{
+ background:#202b34!important;color:#f6edff!important;border-color:#596071!important
+}
