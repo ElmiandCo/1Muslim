@@ -274,7 +274,15 @@ export default function PublicPostsSocial(){
   const first=filtered[0];
   router.push("/posts/story/"+encodeURIComponent(first.id)+"?play=1");
  };
- const stories=useMemo(()=>{const seen=new Set<string>();return posts.filter(p=>{const key=p.author_handle||p.author_name;if(seen.has(key))return false;seen.add(key);return true}).slice(0,12)},[posts]);
+ // The former member Story carousel is now the five route shortcuts from
+ // the old bottom navigation. Text-only circles never load profile photos.
+ const ummahNavigation=[
+  {label:"Profile",initials:"PR",href:"/search"},
+  {label:"Muslims",initials:"MU",href:"/profile?section=muslimeen"},
+  {label:"Ummah Posts",initials:"UP",href:"/posts"},
+  {label:"Messages",initials:"MS",href:"/messages"},
+  {label:"Notifications",initials:"NO",href:"/notifications"},
+ ] as const;
  return <main className={styles.page+" "+styles.feedPage+" "+styles.discoverPage+" "+styles.igUmmah+(night?" "+styles.igNight:"")}>
  <header className={styles.igTop} aria-label="Ummah Posts navigation">
   <div className={styles.igTopRow}>
@@ -289,7 +297,15 @@ export default function PublicPostsSocial(){
  {view==="feed"?<>
  {/* Verified public Lives appear first, above member stories and post filters. */}
  <UmmahLiveForYou/>
- <section className={styles.discoverPeople} aria-label="Discover community members"><div className={styles.feedStoryRail}><Link href="/create" className={styles.feedStoryPerson}><span className={styles.feedStoryRing}><span>＋</span></span><small>Your Story</small></Link>{stories.map(p=><Link href={`/profile?section=muslimeen&member=${encodeURIComponent(p.author_id)}`} className={styles.feedStoryPerson} key={p.id}><span className={styles.feedStoryRing}><span>{p.author_avatar_url?<img className={styles.authorAvatarImage} src={p.author_avatar_url} alt="" loading="lazy" referrerPolicy="no-referrer"/>:(p.author_name||"M").slice(0,1).toUpperCase()}</span></span><small>{p.author_handle||p.author_name}</small></Link>)}</div></section>
+ <nav className={styles.discoverPeople} aria-label="1Muslim navigation">
+  <div className={styles.feedStoryRail}>
+   {ummahNavigation.map(item=><Link href={item.href} className={styles.feedStoryPerson}
+    key={item.href} aria-label={item.label} aria-current={item.href==="/posts"?"page":undefined}>
+    <span className={styles.feedStoryRing} aria-hidden="true"><span className={styles.feedShortcutInitial}>{item.initials}</span></span>
+    <small>{item.label}</small>
+   </Link>)}
+  </div>
+ </nav>
  <div className={styles.discoverFilters}><div className={styles.feedTabs} role="group" aria-label="Choose Discover feed">
  <button type="button" className={filter==="forYou"?styles.active:""} aria-pressed={filter==="forYou"} onClick={()=>setFilter("forYou")}>✧ For You</button>
  <button type="button" className={filter==="lastWatched"?styles.active:""} aria-pressed={filter==="lastWatched"} onClick={()=>setFilter("lastWatched")}>◷ Last Watched</button>
