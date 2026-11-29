@@ -28,13 +28,19 @@ function Narration({text,spokenChars}:{text:string;spokenChars?:number}){
   return <span key={index} className={heard+(index===0?" hudNarratedLead":"")}>{part}</span>;
  })}</p>;
 }
-function Answer({line,index,sessionId,speakingAt,speechChar,onImageOpen}:{line:HudHudLine;index:number;sessionId:string;speakingAt:Props["speakingAt"];speechChar:number;onImageOpen:()=>void}){
+function Answer({line,index,sessionId,speakingAt,speechChar,onImageOpen}:{line:HudHudLine;index:number;sessionId:string;speakingAt:Props["speakingAt"];speechChar:number;onImageOpen:(photoIndex:number)=>void}){
  const spoken=speakingAt?.sessionId===sessionId&&speakingAt.index===index?speechChar:undefined;
- const image=line.presentation?.kind==="image"?line.images?.[0]:undefined;
- if(image)return <button className="hudFocusImageButton" type="button" onClick={onImageOpen} aria-label={"More information about "+image.title}>
-  <img src={image.imageUrl} alt={image.title||"Image search result"} loading="eager" onError={event=>{const target=event.currentTarget;if(target.src!==image.thumbnailUrl)target.src=image.thumbnailUrl}}/>
-  <span>{image.title}<small>Tap for details · {image.source}</small></span>
- </button>;
+ const photos=line.presentation?.kind==="image"?(line.images||[]).slice(0,3):[];
+ if(photos.length)return <div className="hudFocusImageGallery" role="region" aria-label="Real photo search results">
+  <div className="hudFocusImageStrip">{photos.map((photo,photoIndex)=><button key={photo.pageUrl+"|"+photoIndex}
+   className="hudFocusImageButton" type="button" onClick={()=>onImageOpen(photoIndex)}
+   aria-label={"View photo "+(photoIndex+1)+" of "+photos.length+": "+photo.title}>
+   <img src={photo.imageUrl} alt={photo.title||"Photo search result"} loading={photoIndex===0?"eager":"lazy"} referrerPolicy="no-referrer"
+    onError={event=>{const target=event.currentTarget;if(target.src!==photo.thumbnailUrl)target.src=photo.thumbnailUrl}}/>
+   <span>{photo.title}<small>Tap for details · {photo.source}</small></span>
+  </button>)}</div>
+  {photos.length>1&&<div className="hudFocusImageHint">Swipe for more photos · {photos.length} results</div>}
+ </div>;
  if(line.presentation?.kind==="verse"&&line.verses?.[0]){
   const verse=line.verses[0];
   return <div className="hudVersePresentation"><HudHudVerseCard featured verseKey={verse.key} verseData={verse} href={"/quran-library?verse="+encodeURIComponent(verse.key)} spokenChars={spoken===undefined?undefined:Math.max(0,spoken-line.content.indexOf(verse.english))}/></div>;
@@ -100,10 +106,11 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
  const [idle,setIdle]=useState(false);
  const [historyOpen,setHistoryOpen]=useState(false);
  const [imageInfoOpen,setImageInfoOpen]=useState(false);
+ const [activeImageIndex,setActiveImageIndex]=useState(0);
  const [revealCount,setRevealCount]=useState(0);
  const [activity,setActivity]=useState(0);
  const markActivity=()=>{const now=Date.now();if(now-lastActivity.current>550){lastActivity.current=now;setActivity(n=>n+1)}};
- useEffect(()=>{if(busy){asked.current=true;setImageInfoOpen(false);setHistoryOpen(false)}},[busy]);
+ useEffect(()=>{if(busy){asked.current=true;setImageInfoOpen(false);setActiveImageIndex(0);setHistoryOpen(false)}},[busy]);
  useEffect(()=>{
   if(observed.current===null){observed.current=answerKey;if(latest)setVisible(true);return}
   const changed=observed.current!==answerKey;
@@ -147,21 +154,21 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
   if(dy<0&&historyOpen&&(event.target as HTMLElement).closest(".hudHistoryTop"))setHistoryOpen(false);
  };
  const image=(currentScene?.kind==="image"?currentScene.image:undefined)
-  ||(latest?.presentation?.kind==="image"?latest.images?.[0]:undefined);
+  ||(latest?.presentation?.kind==="image"?latest.images?.[activeImageIndex]:undefined);
  return <div className={"hudFocusSurface"+(historyOpen?" hudHistoryIsOpen":"")} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}onClick={event=>{markActivity();if((idle||!visible)&&!busy&&event.target===event.currentTarget)reveal()}} aria-label="HudHud current answer. Swipe down to view previous answers.">
   {latest&&visible&&<div key={answerKey+":"+revealCount} ref={cardRef} onScroll={markActivity} className={"hudFocusCard"+(busy?" hudFocusLeaving":"")+(idle?" hudFocusIdle":"")+(revealCount%2?" hudFrameFromCenter":" hudFrameFromLeft")} onClick={()=>{if(idle)reveal()}} aria-live="polite">
    <div className="hudFocusContent" onClickCapture={event=>{
      if(storyboardActive&&storyboard?.playing&&(event.target as HTMLElement).closest(".hudStoryScene"))onStoryboardInterrupt?.();
     }}>{currentScene
      ?<><HudHudStorySceneView key={answerKey+":"+sceneIndex} scene={currentScene} activeChar={storyboard?.activeChar??-1}
-       onImageOpen={()=>{setImageInfoOpen(true);setIdle(false)}}/>
+       onImageOpen={()=>{if(currentScene?.kind==="image")setActiveImageIndex(Math.max(0,latest?.images?.findIndex(photo=>photo.pageUrl===currentScene.image.pageUrl)??0));setImageInfoOpen(true);setIdle(false)}}/>
       <div className="hudStoryControls" aria-label="Narration progress">
        <span aria-hidden="true">{scenes.map((_,index)=><i key={index} className={index===sceneIndex?"isCurrent":""}/>)}</span>
        <small>Scene {sceneIndex+1} of {scenes.length}</small>
        {storyboard?.playing&&onStoryboardInterrupt&&<button type="button" onClick={onStoryboardInterrupt}>Stop narration</button>}
        {!storyboard?.playing&&onStoryboardReplay&&<button type="button" onClick={onStoryboardReplay}>Replay ↻</button>}
       </div></>
-     :<Answer line={latest} index={latestIndex} sessionId={sessionId} speakingAt={speakingAt} speechChar={speechChar} onImageOpen={()=>{setImageInfoOpen(true);setIdle(false)}}/>}</div>
+     :<Answer line={latest} index={latestIndex} sessionId={sessionId} speakingAt={speakingAt} speechChar={speechChar} onImageOpen={photoIndex=>{setActiveImageIndex(photoIndex);setImageInfoOpen(true);setIdle(false)}}/>}</div>
   </div>}
   {latest&&idle&&!busy&&!historyOpen&&<button type="button" className="hudFocusRestore" aria-label="Show the last HudHud answer again" onClick={reveal}/>}
   {busy&&<div className="hudFocusWorking" role="status"><span className="hudFocusLoadingLine"/><span className="hudSrOnly">HudHud is preparing the next answer.</span></div>}
