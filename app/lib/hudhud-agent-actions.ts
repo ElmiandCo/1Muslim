@@ -27,7 +27,7 @@ const destinations: Array<{label:string;path:string;terms:RegExp}> = [
  {label:"Qibla",path:"/qibla",terms:/^(?:(?:go|navigate|take me|switch) to |open |show )?(?:qibla|direction of prayer)$/},
  {label:"Notifications",path:"/notifications",terms:/^(?:(?:go|navigate|take me|switch) to |open |show )?(?:my )?notifications$/},
  {label:"Settings",path:"/settings",terms:/^(?:(?:go|navigate|take me|switch) to |open |show )?settings$/},
- {label:"HudHud Gallery",path:"/hudhud/gallery",terms:/^(?:(?:go|navigate|take me|switch) to |open |show )?(?:hudhud (?:art )?gallery|qur.an (?:concept )?gallery|daily art(?:work)?|today.s art)$/},
+ {label:"HudHud Gallery",path:"/hudhud/gallery",terms:/^(?:(?:go|navigate|take me|switch) to |open |show )?(?:hudhud (?:art )?gallery|qur.?an (?:concept )?gallery|daily art(?:work)?|today.s art)$/},
  {label:"HudHud",path:"/hudhud",terms:/^(?:(?:go|navigate|take me|switch) to |open |show )?hudhud(?: chat)?$/}
 ];
 export function parseHudHudCommand(raw:string): HudHudAction {
