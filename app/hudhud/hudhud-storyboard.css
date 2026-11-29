@@ -30,13 +30,50 @@
 .hudStoryImage>img{display:block;margin:auto;max-width:100%;width:auto;max-height:min(51dvh,470px);height:auto;object-fit:contain;border-radius:14px}
 .hudStoryImage>span{display:block;font-size:clamp(13px,2vw,17px);margin:10px 0 0;font-weight:650;overflow-wrap:anywhere}
 .hudStoryImage small{display:block;color:#718477;font-weight:450;font-size:11px;margin-top:4px}
-/* Image-only replies finish on a real multi-photo gallery — no
-   blank spoken-instruction slide, scene counter, or replay prompt. */
-.hudFocusContent .hudStoryScenegallery{width:100%;justify-content:center}
-.hudStoryPhotoGallery{
+/* Image-only replies finish on real photo mosaics. Native horizontal
+   scroll snapping advances one complete group of three at a time, not a
+   single image. Tall photo alternates left/right on successive groups. */
+.hudFocusContent .hudStoryScenegallery{width:100%;justify-content:center;min-width:0}
+.hudStoryPhotoCarousel{
+ display:flex;align-items:stretch;gap:0;
+ width:min(680px,100%);max-width:100%;margin-inline:auto;
+ overflow-x:auto;overflow-y:hidden;
+ overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;
+ scroll-snap-type:x mandatory;scrollbar-width:none;
+ touch-action:pan-x pan-y;border-radius:16px;
+}
+.hudStoryPhotoCarousel::-webkit-scrollbar{display:none}
+.hudStoryPhotoCarousel:focus-visible{outline:3px solid #287a55;outline-offset:3px}
+.hudStoryPhotoPage{
+ flex:0 0 100%;min-width:0;width:100%;
  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
- grid-auto-rows:minmax(125px,23dvh);gap:clamp(8px,2vw,13px);
- width:min(680px,100%);margin-inline:auto;max-height:min(53dvh,510px);
+ grid-template-rows:repeat(2,minmax(0,1fr));
+ gap:clamp(8px,2vw,13px);height:min(53dvh,510px);
+ scroll-snap-align:start;scroll-snap-stop:always;
+}
+.hudStoryPhotoPage.hudStoryTallLeft>.hudStoryGalleryPhoto:first-child{
+ grid-column:1;grid-row:1 / span 2;
+}
+.hudStoryPhotoPage.hudStoryTallRight>.hudStoryGalleryPhoto:first-child{
+ grid-column:2;grid-row:1 / span 2;
+}
+.hudStoryPhotoPage.hudStoryTallRight>.hudStoryGalleryPhoto:nth-child(2){
+ grid-column:1;grid-row:1;
+}
+.hudStoryPhotoPage.hudStoryTallRight>.hudStoryGalleryPhoto:nth-child(3){
+ grid-column:1;grid-row:2;
+}
+.hudStoryPhotoPage.hudStoryPair>.hudStoryGalleryPhoto{
+ grid-row:1 / span 2;
+}
+.hudStoryPhotoPage.hudStoryPair.hudStoryTallLeft>.hudStoryGalleryPhoto:nth-child(2){
+ grid-column:2;
+}
+.hudStoryPhotoPage.hudStoryPair.hudStoryTallRight>.hudStoryGalleryPhoto:nth-child(2){
+ grid-column:1;
+}
+.hudStoryPhotoPage.hudStorySingle>.hudStoryGalleryPhoto:first-child{
+ grid-column:1 / span 2;grid-row:1 / span 2;
 }
 .hudStoryGalleryPhoto{
  position:relative;min-width:0;min-height:0;overflow:hidden;
@@ -44,7 +81,6 @@
  text-align:left;color:white;cursor:pointer;isolation:isolate;
  box-shadow:0 3px 16px rgba(25,42,34,.1);
 }
-.hudStoryGalleryPhoto:first-child:nth-last-child(3){grid-row:span 2}
 .hudStoryGalleryPhoto>img{
  display:block;width:100%;height:100%;object-fit:cover;
  transition:transform .26s cubic-bezier(.2,.7,.2,1);
@@ -57,14 +93,19 @@
  overflow:hidden;text-shadow:0 1px 3px #0009;
 }
 .hudStoryGalleryPhoto small{display:block;font-size:10px;opacity:.86;font-weight:450}
-.hudStoryGalleryPhoto:focus-visible{outline:3px solid #287a55;outline-offset:3px}
+.hudStoryGalleryPhoto:focus-visible{outline:3px solid #287a55;outline-offset:-3px}
 @media(hover:hover){.hudStoryGalleryPhoto:hover>img{transform:scale(1.04)}}
 @media(max-width:580px){
- .hudStoryPhotoGallery{grid-auto-rows:minmax(115px,21dvh);max-height:min(50dvh,460px);gap:9px}
+ .hudStoryPhotoPage{height:min(50dvh,460px);gap:9px}
+ .hudStoryPhotoCarousel{border-radius:13px}
  .hudStoryGalleryPhoto{border-radius:13px}
  .hudStoryGalleryPhoto>span{padding:27px 9px 8px}
 }
-@media(prefers-reduced-motion:reduce){.hudStoryGalleryPhoto>img{transition:none}}
+@media(prefers-reduced-motion:reduce){
+ .hudStoryGalleryPhoto>img{transition:none}
+ .hudStoryPhotoCarousel{scroll-behavior:auto}
+}
+
 .hudStoryHadith{display:grid;gap:14px;max-width:620px;justify-items:center;text-align:center}
 .hudStoryEyebrow{font-size:10px;letter-spacing:.14em;color:#647c6c;font-weight:700}
 .hudFocusContent .hudStoryHadith blockquote{font-size:clamp(19px,3.4vw,28px);line-height:1.55;margin:0}
