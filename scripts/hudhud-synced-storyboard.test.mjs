@@ -18,6 +18,24 @@ test("single HudHud answer sequences independently sourced image, Quran, cited h
  assert.equal(story[3].text,"Faith encourages care for others.");
  assert.ok(story.every(s=>s.narration.length>0));
 });
+test("image requests display a swipeable provider-backed photo set on Home and HudHud",()=>{
+ const photos=[image,{...image,title:"Another photo",imageUrl:"https://commons.wikimedia.org/cat2.jpg",pageUrl:"https://commons.wikimedia.org/wiki/Cat2"},
+  {...image,title:"Third photo",imageUrl:"https://commons.wikimedia.org/cat3.jpg",pageUrl:"https://commons.wikimedia.org/wiki/Cat3"}];
+ const story=buildHudHudStoryboard({role:"assistant",content:"Here are real photos of cats.",presentation:{kind:"image",query:"cats"},images:photos});
+ assert.deepEqual(story.map(s=>s.kind),["image","image","image","answer"]);
+ assert.deepEqual(story.slice(0,3).map(s=>s.image.imageUrl),photos.map(p=>p.imageUrl));
+ const route=read("app/api/discover/ask/route.ts");
+ const home=read("app/profile/ProfileImmersiveStage.tsx");
+ const stage=read("app/hudhud/HudHudFocusStage.tsx");
+ const css=read("app/hudhud/hudhud-focus.css");
+ assert.match(route,/const images=ranked\.filter/);
+ assert.match(route,/presentation,images,matches:/);
+ assert.match(home,/fetch\("\/api\/discover\/ask"/);
+ assert.match(stage,/hudFocusImageStrip/);
+ assert.match(stage,/onImageOpen\(photoIndex\)/);
+ assert.match(css,/scroll-snap-type:x mandatory/);
+});
+
 test("generic AI-produced hadith claims never become a verified citation scene",()=>{
  const fake={role:"assistant",content:"The model says this hadith is authentic.",verifiedHadith:{
   verified:true,collection:"Sahih Bukhari",number:"123",excerpt:"Invented content",sourceUrl:"https://example.org/hadith"}};
