@@ -145,7 +145,7 @@ export async function POST(req: NextRequest) {
         const key=item.pageUrl+"|"+item.imageUrl;
         if(seen.has(key))return false;
         seen.add(key);return true;
-      }).slice(0,3);
+      }).slice(0,15);
       if(!images.length)throw new Error("No verified image results");
       const {data:usage}=await dbAdmin.from("discover_hudhud_usage").select("turns_used").eq("usage_key",usageKey).maybeSingle();
       const remaining=Math.max(0,FREE_TURNS-(usage?.turns_used||FREE_TURNS));
