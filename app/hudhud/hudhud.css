@@ -422,3 +422,29 @@
 .hudPage .hudVoiceReplay{align-self:center;display:block;margin:7px auto;max-width:calc(100% - 32px);border:0;border-radius:99px;padding:10px 18px;min-height:42px;background:#e8f5ec;color:#174c3c;font:inherit;font-size:13px;font-weight:750;cursor:pointer}
 .hudPage .hudVoiceReplay:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .hudPage:not(.hudDay) .hudVoiceReplay{background:#18392f;color:#e3f9e8}
+
+/* HudHud Intelligence Lab: live ASR text grows from its safe-area dock.
+   Voice and illustrations are separate from this expanding conversation field. */
+.hudComposer{align-items:flex-end}
+.hudInputPill{align-items:flex-end;min-width:0;transition:border-radius .22s ease,min-height .22s ease}
+.hudInputPill textarea{
+ flex:1;min-width:0;width:100%;height:42px;min-height:42px;max-height:200px;resize:none;
+ font:inherit;font-size:16px!important;font-weight:400;letter-spacing:-.012em;
+ color:#293d31!important;line-height:1.43;
+ padding:9px 2px 8px;border:0!important;outline:0!important;box-shadow:none!important;
+ background:transparent!important;overflow-y:auto;overscroll-behavior:contain;
+ border-radius:0;-webkit-appearance:none;transition:height .19s ease;
+}
+.hudInputPill textarea::placeholder{color:#929f96;opacity:1}
+.hudInputPill textarea:focus-visible{outline:0!important}
+.hudInputPill.hudInputExpanded{border-radius:27px!important}
+.hudListeningStatus{align-self:flex-start;width:9px;height:13px;padding:3px 0 0 0;margin:0 0 5px 14px}
+.hudThinkingAck{display:block;max-width:calc(100% - 20px);margin:0 0 8px 12px;color:#426a56;font-size:12px;font-weight:590;line-height:1.4}
+.hudInputWordCount{display:block;margin:5px 10px 0;text-align:right;color:#667e71;font-size:11px;line-height:1.5}
+@media(max-width:600px){.hudInputPill textarea{font-size:16px!important}.hudComposerArea{min-width:0}}
+@media(prefers-color-scheme:dark){
+ .hudThinkingAck{color:#9ec9af}.hudInputWordCount{color:#b3c6b9}
+}
+@media(prefers-reduced-motion:reduce){
+ .hudInputPill,.hudInputPill textarea{transition:none!important}
+}
