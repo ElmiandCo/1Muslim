@@ -27,11 +27,14 @@ const destinations: Array<{label:string;path:string;terms:RegExp}> = [
  {label:"Qibla",path:"/qibla",terms:/^(?:(?:go|navigate|take me|switch) to |open |show )?(?:qibla|direction of prayer)$/},
  {label:"Notifications",path:"/notifications",terms:/^(?:(?:go|navigate|take me|switch) to |open |show )?(?:my )?notifications$/},
  {label:"Settings",path:"/settings",terms:/^(?:(?:go|navigate|take me|switch) to |open |show )?settings$/},
+ {label:"HudHud Gallery",path:"/hudhud/gallery",terms:/^(?:(?:go|navigate|take me|switch) to |open |show )?(?:hudhud (?:art )?gallery|qur.an (?:concept )?gallery|daily art(?:work)?|today.s art)$/},
  {label:"HudHud",path:"/hudhud",terms:/^(?:(?:go|navigate|take me|switch) to |open |show )?hudhud(?: chat)?$/}
 ];
 export function parseHudHudCommand(raw:string): HudHudAction {
  let words=raw.trim().toLowerCase().replace(/[.?!]+$/,"").replace(/^\s*(?:(?:hey|okay|ok)\s+)?hud\s?hud[,\s:]+/,"").trim();
  if(!words)return {kind:"unknown"};
+ if(/^(?:(?:go|take me|bring me) back to|return to) (?:my )?hud\s?hud(?: chat)?$/.test(words))
+  return {kind:"navigate",path:"/hudhud",label:"HudHud"};
  if(/^(?:turn off|disable|switch off|exit) (?:full access|hudhud full access|voice control)$/.test(words))return {kind:"disable"};
  if(/^(?:stop listening|pause listening|pause hudhud|be quiet|mute microphone)$/.test(words))return {kind:"pause"};
  if(/^(?:where am i|what page am i on|describe (?:this|the) (?:page|screen)|what is on (?:this|the) (?:page|screen))$/.test(words))return {kind:"describe"};
