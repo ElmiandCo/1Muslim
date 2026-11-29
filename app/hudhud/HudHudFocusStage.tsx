@@ -187,6 +187,7 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
  const [photoFading,setPhotoFading]=useState(false);
  const [photoEngagement,setPhotoEngagement]=useState(0);
  const photoFadingRef=useRef(false);
+ const photoWasDismissed=useRef(false);
  const photoPointerActive=useRef(false);
  const lastPhotoReset=useRef(0);
  const markActivity=()=>{const now=Date.now();if(now-lastActivity.current>550){lastActivity.current=now;setActivity(n=>n+1)}};
@@ -209,7 +210,7 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
   const changed=observed.current!==answerKey;
   if(changed){
    photoFadingRef.current=false;setPhotoFading(false);
-   photoPointerActive.current=false;
+   photoWasDismissed.current=false;photoPointerActive.current=false;
    observed.current=answerKey;
    if(latest){setVisible(true);setIdle(false);setRevealCount(n=>n+1)}
    else{setVisible(false);setIdle(false)}
@@ -237,8 +238,9 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
   if(!photoFading)return;
   const timer=window.setTimeout(()=>{
    photoFadingRef.current=false;
+   photoWasDismissed.current=true;
    setPhotoFading(false);setVisible(false);
-  },HUDHUD_PHOTO_FADE_MS);
+  },window.matchMedia("(prefers-reduced-motion: reduce)").matches?0:HUDHUD_PHOTO_FADE_MS);
   return()=>window.clearTimeout(timer);
  },[photoFading,answerKey]);
 
@@ -308,7 +310,7 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
  };
  const image=(currentScene?.kind==="image"||currentScene?.kind==="image-expanded"?currentScene.image:undefined)
   ||(latest?.presentation?.kind==="image"?latest.images?.[activeImageIndex]:undefined);
- return <div className={"hudFocusSurface"+(historyOpen?" hudHistoryIsOpen":"")} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}onClick={event=>{markActivity();if((idle||!visible)&&!busy&&event.target===event.currentTarget)reveal()}} aria-label="HudHud current answer. Swipe down to view previous answers.">
+ return <div className={"hudFocusSurface"+(historyOpen?" hudHistoryIsOpen":"")} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}onClick={event=>{markActivity();if((idle||!visible)&&!busy&&!(photoOnScreen&&photoWasDismissed.current)&&event.target===event.currentTarget)reveal()}} aria-label="HudHud current answer. Swipe down to view previous answers.">
   {latest&&visible&&!busy&&<div key={answerKey+":"+revealCount} ref={cardRef} onScroll={markActivity} className={"hudFocusCard"+(busy?" hudFocusLeaving":"")+(idle?" hudFocusIdle":"")+(photoFading?" hudImageDismissing":"")+(revealCount%2?" hudFrameFromCenter":" hudFrameFromLeft")} onClick={()=>{if(idle)reveal()}} aria-live="polite">
    <div className="hudFocusContent" onClickCapture={event=>{
      if(!photoOnScreen&&storyboardActive&&storyboard?.playing&&(event.target as HTMLElement).closest(".hudStoryScene"))onStoryboardInterrupt?.();
