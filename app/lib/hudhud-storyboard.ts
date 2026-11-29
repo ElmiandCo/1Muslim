@@ -6,6 +6,7 @@ export type HudHudVerifiedHadith={
  collection:string;number:string;excerpt:string;sourceUrl:string;verified:true;
 };
 export type HudHudStoryScene=
+ | {kind:"profile-avatar";avatar:NonNullable<HudHudLine["profileAvatar"]>;narration:string}
  | {kind:"image";image:HudHudImage;narration:string}
  | {kind:"image-expanded";image:HudHudImage;narration:string}
  | {kind:"gallery";images:HudHudImage[];narration:string}
@@ -75,6 +76,12 @@ export function planHudHudSpokenPassages(fullText:string):HudHudSelectedPassage[
 }
 export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
  if(line.role!=="assistant")return [];
+ // Own-profile preview is privileged first-party data fetched by auth-bound
+ // client code; never mix it with a generic provider image/gallery.
+ if(line.profileAvatar){
+  return [{kind:"profile-avatar",avatar:line.profileAvatar,
+   narration:"This is your profile photo. Tap it to edit your avatar."}];
+ }
  const scenes:HudHudStoryScene[]=[];
  // Only independently sourced HTTPS photos returned by the shared image
  // provider are displayed. One featured photo opens the response; the final

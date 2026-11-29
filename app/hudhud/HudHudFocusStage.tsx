@@ -5,13 +5,14 @@ import HudHudVerseCard from "../components/HudHudVerseCard";
 import type {HudHudPresentation} from "../lib/hudhud-presentation";
 import {buildHudHudStoryboard,type HudHudStoryScene} from "../lib/hudhud-storyboard";
 import {HUDHUD_PHOTO_IDLE_MS,HUDHUD_PHOTO_FADE_MS,HUDHUD_VOICE_INPUT_EVENT,isHudHudPhotoTarget} from "../lib/hudhud-photo-dismiss";
+import type {HudHudOwnAvatar} from "../lib/hudhud-member-actions";
 import "./hudhud-storyboard.css";
 import "./hudhud-focus.css";
 
 export type HudHudImage={title:string;imageUrl:string;thumbnailUrl:string;pageUrl:string;source:string;width?:number;height?:number};
 export type HudHudMatch={id:string;kind:string;title:string;href:string;image?:string;description?:string};
 export type HudHudWebResult={title:string;url:string;source:string;description?:string;thumbnailUrl?:string};
-export type HudHudLine={role:"user"|"assistant";content:string;matches?:HudHudMatch[];presentation?:HudHudPresentation;verses?:{key:string;arabic:string;english:string;translation:string;source?:string}[];images?:HudHudImage[];webResult?:HudHudWebResult;verifiedHadith?:{verified:true;collection:string;number:string;excerpt:string;sourceUrl:string}};
+export type HudHudLine={role:"user"|"assistant";content:string;matches?:HudHudMatch[];presentation?:HudHudPresentation;verses?:{key:string;arabic:string;english:string;translation:string;source?:string}[];images?:HudHudImage[];profileAvatar?:HudHudOwnAvatar;webResult?:HudHudWebResult;verifiedHadith?:{verified:true;collection:string;number:string;excerpt:string;sourceUrl:string}};
 export type HudHudStoryboardPlayback={sessionId:string;index:number;sceneIndex:number;activeChar:number;playing:boolean};
 type Props={lines:HudHudLine[];sessionId:string;busy:boolean;speakingAt:{sessionId:string;index:number}|null;speechChar:number;
  storyboard?:HudHudStoryboardPlayback|null;onStoryboardInterrupt?:()=>void;onStoryboardReplay?:()=>void;
@@ -57,8 +58,28 @@ function HudHudPhotoCarousel({photos,onImageOpen}:{photos:HudHudImage[];onImageO
  </div>;
 }
 
+/** Avatar is read from the authenticated member record, never from a
+ * web search. The global settings canvas opens directly on its Avatars tab. */
+function HudHudAvatarPreview({avatar}:{avatar:HudHudOwnAvatar}){
+ return <div className="hudStoryMemberAvatar" aria-label="Your verified account profile avatar">
+  <span className="hudStoryMemberEyebrow">YOUR PROFILE</span>
+  <button type="button" className="hudStoryAvatarPreview"
+   aria-label="Edit your profile avatar in Settings"
+   onClick={()=>window.dispatchEvent(new CustomEvent("1muslim:open-settings",{detail:{section:"avatar"}}))}>
+   <span className="hudStoryAvatarCircle">
+    {avatar.src?<img src={avatar.src} alt={"Profile photo of "+avatar.displayName} loading="eager"
+      onError={event=>{event.currentTarget.style.display="none";event.currentTarget.nextElementSibling?.removeAttribute("hidden")}}/>
+     :null}
+    <span className="hudStoryAvatarInitials" hidden={Boolean(avatar.src)} aria-hidden="true">{avatar.initials}</span>
+   </span>
+   <strong>{avatar.displayName}</strong>
+   <small>Tap to edit your photo · Avatar settings ↗</small>
+  </button>
+ </div>;
+}
 function Answer({line,index,sessionId,speakingAt,speechChar,onImageOpen}:{line:HudHudLine;index:number;sessionId:string;speakingAt:Props["speakingAt"];speechChar:number;onImageOpen:(photoIndex:number)=>void}){
  const spoken=speakingAt?.sessionId===sessionId&&speakingAt.index===index?speechChar:undefined;
+ if(line.profileAvatar)return <HudHudAvatarPreview avatar={line.profileAvatar}/>;
  const photos=line.presentation?.kind==="image"?(line.images||[]).slice(0,15):[];
  if(photos.length)return <div className="hudFocusImageGallery">
   <HudHudPhotoCarousel photos={photos} onImageOpen={onImageOpen}/>
@@ -143,6 +164,8 @@ function HudHudStorySceneView({scene,activeChar,onImageOpen}:{scene:HudHudStoryS
    </span>
   </button>}
   {scene.kind==="gallery"&&<HudHudPhotoCarousel photos={scene.images} onImageOpen={index=>onImageOpen(index)}/>}
+  {scene.kind==="profile-avatar"&&<HudHudAvatarPreview avatar={scene.avatar}/>}
+
   {scene.kind==="verse"&&<div className="hudVersePresentation"><HudHudVerseCard featured verseKey={scene.verse.key}
    verseData={scene.verse} href={"/quran-library?verse="+encodeURIComponent(scene.verse.key)}/></div>}
   {scene.kind==="hadith"&&<div className="hudStoryHadith">
@@ -156,7 +179,7 @@ function HudHudStorySceneView({scene,activeChar,onImageOpen}:{scene:HudHudStoryS
    <span>{m.kind}</span><strong>{m.title}</strong></Link>)}</div>}
   {scene.kind==="answer"
    ?<p className="hudStoryTakeaway"><HudHudStoryCaption text={scene.text} activeChar={activeChar}/></p>
-   :scene.kind!=="passage"&&scene.kind!=="gallery"&&scene.kind!=="image-expanded"&&<p className="hudStoryNarration"><HudHudStoryCaption text={scene.narration} activeChar={activeChar}/></p>}
+   :scene.kind!=="passage"&&scene.kind!=="gallery"&&scene.kind!=="image-expanded"&&scene.kind!=="profile-avatar"&&<p className="hudStoryNarration"><HudHudStoryCaption text={scene.narration} activeChar={activeChar}/></p>}
  </div>;
 }
 
@@ -313,7 +336,7 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
  return <div className={"hudFocusSurface"+(historyOpen?" hudHistoryIsOpen":"")} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}onClick={event=>{markActivity();if((idle||!visible)&&!busy&&!(photoOnScreen&&photoWasDismissed.current)&&event.target===event.currentTarget)reveal()}} aria-label="HudHud current answer. Swipe down to view previous answers.">
   {latest&&visible&&!busy&&<div key={answerKey+":"+revealCount} ref={cardRef} onScroll={markActivity} className={"hudFocusCard"+(busy?" hudFocusLeaving":"")+(idle?" hudFocusIdle":"")+(photoFading?" hudImageDismissing":"")+(revealCount%2?" hudFrameFromCenter":" hudFrameFromLeft")} onClick={()=>{if(idle)reveal()}} aria-live="polite">
    <div className="hudFocusContent" onClickCapture={event=>{
-     if(!photoOnScreen&&storyboardActive&&storyboard?.playing&&(event.target as HTMLElement).closest(".hudStoryScene"))onStoryboardInterrupt?.();
+     if(!photoOnScreen&&storyboardActive&&storyboard?.playing&&(event.target as HTMLElement).closest(".hudStoryScene")&&!(event.target as HTMLElement).closest(".hudStoryAvatarPreview"))onStoryboardInterrupt?.();
     }}>{currentScene
      ?<><HudHudStorySceneView key={answerKey+":"+(currentScene.kind==="passage"?"passage":currentScene.kind==="image"||currentScene.kind==="image-expanded"?"hero":sceneIndex)} scene={currentScene} activeChar={storyboard?.activeChar??-1}
        onImageOpen={photoIndex=>{

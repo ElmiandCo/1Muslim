@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
 import {useEffect,useRef,useState,type FormEvent,type CSSProperties} from "react";
 import {createClient} from "../../utils/supabase/client";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
@@ -12,6 +13,7 @@ import ProfileImmersiveStage,{type ProfileSearchRequest} from "../profile/Profil
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar} from "../lib/hudhud-storyboard";
 import {HUDHUD_VOICE_INPUT_EVENT} from "../lib/hudhud-photo-dismiss";
+import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
 import {prefetchMemberResults} from "../lib/member-search-handoff";
 import {SEARCH_HOME_LISTEN_MOTION,SEARCH_HOME_AUDIO_MOTION,
  audioTravelFromSpeaker,shouldShowAudioIntro,memberAudioGestureKey,memberAudioLaterKey,
@@ -48,6 +50,7 @@ const nameOf=(member:Member|null)=>member?.display_name?.trim()||
  (member?.username&&!member.hide_1muslim_id?member.username:"Member");
 
 export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()=>Promise<void>;onOpenResults:(query:string)=>void}){
+ const router=useRouter();
  const [member,setMember]=useState<Member|null>(null);
  const [night,setNight]=useState(false);
  const [search,setSearch]=useState("");
@@ -303,11 +306,24 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const runQuestion=(text:string,mode:"search"|"hudhud")=>{
   const question=text.trim().slice(0,900);
   if(!question)return;
+  const action=parseHudHudLocalAction(question);
+  if(action?.kind==="navigate"){
+   stopRecognition();stopAudio();setHomeStoryboard(null);homeImageReply.current=null;
+   userInput.current?.blur();setFocused(false);setSearch("");setVoiceError("");
+   try{sessionStorage.setItem("1muslim:hudhud:return","/search")}catch{}
+   router.push(action.href);return;
+  }
   stopRecognition();stopAudio();setHomeStoryboard(null);homeImageReply.current=null;
   userInput.current?.blur();setFocused(false);setSearch("");
   setVoiceError("");setThinking(true);
   // Fetch the independent web results while HudHud presents the Home answer.
   // They are reused if the member opens the full search results view.
+  if(action?.kind==="my-avatar"){
+   // Answer from the signed-in user's profile, never from generic photos or
+   // a paid AI request. The shared stage can open Avatars directly on tap.
+   setRequest({query:question,mode:"profile-avatar",token:++requestSequence.current});
+   return;
+  }
   void prefetchMemberResults(question);
   setRequest({query:question,mode,token:++requestSequence.current});
  };
@@ -316,7 +332,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   * Without audible playback, display readable timed photos instead. */
  const playHomeImageStory=(line:HudHudLine,index:number)=>{
   const scenes=buildHudHudStoryboard(line);
-  if(!scenes.some(scene=>scene.kind==="image"))return;
+  if(!scenes.some(scene=>scene.kind==="image"||scene.kind==="profile-avatar"))return;
   homeImageReply.current={line,index};
   lastSpokenText.current=scenes[0]?.narration||"";
   stopRecognition();stopAudio();
@@ -384,7 +400,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  };
  const onReply=(answer:string,line:HudHudLine,index:number)=>{
   setThinking(false);
-  if(line.images?.length&&line.presentation?.kind==="image"){
+  if((line.images?.length&&line.presentation?.kind==="image")||line.profileAvatar){
    playHomeImageStory(line,index);
   }else{
    homeImageReply.current=null;setHomeStoryboard(null);
