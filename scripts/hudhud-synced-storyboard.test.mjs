@@ -18,13 +18,19 @@ test("single HudHud answer sequences independently sourced image, Quran, cited h
  assert.equal(story[3].text,"Faith encourages care for others.");
  assert.ok(story.every(s=>s.narration.length>0));
 });
-test("image requests display a swipeable provider-backed photo set on Home and HudHud",()=>{
- const photos=[image,{...image,title:"Another photo",imageUrl:"https://commons.wikimedia.org/cat2.jpg",pageUrl:"https://commons.wikimedia.org/wiki/Cat2"},
-  {...image,title:"Third photo",imageUrl:"https://commons.wikimedia.org/cat3.jpg",pageUrl:"https://commons.wikimedia.org/wiki/Cat3"}];
+test("image requests deliver up to fifteen provider-backed photos in swipeable three-image grids",()=>{
+ const photos=Array.from({length:15},(_,i)=>({...image,title:"Photo "+(i+1),
+  imageUrl:"https://commons.wikimedia.org/img-"+i+".jpg",
+  pageUrl:"https://commons.wikimedia.org/wiki/Photo_"+i}));
  const story=buildHudHudStoryboard({role:"assistant",content:"Here are real photos of cats.",presentation:{kind:"image",query:"cats"},images:photos});
  assert.deepEqual(story.map(s=>s.kind),["image","gallery"]);
  assert.equal(story[0].image.imageUrl,photos[0].imageUrl);
  assert.deepEqual(story[1].images.map(p=>p.imageUrl),photos.map(p=>p.imageUrl));
+ const capped=buildHudHudStoryboard({role:"assistant",content:"Here are real photos of cats.",
+  presentation:{kind:"image",query:"cats"},images:[...photos,{...image,title:"Sixteenth photo"}]});
+ assert.equal(capped[1].images.length,15);
+ assert.equal(capped[1].images[14].imageUrl,photos[14].imageUrl);
+ assert.equal(capped[1].images.some(p=>p.title==="Sixteenth photo"),false);
  assert.equal(story.at(-1).kind,"gallery","The last scene keeps real photos visible, not a text-only instruction");
  assert.deepEqual(buildHudHudStoryboard({role:"assistant",content:"Here is a photo. Tap it for details.",
   presentation:{kind:"image",query:"a cat"},images:[image]}).map(s=>s.kind),["image"],
@@ -36,18 +42,29 @@ test("image requests display a swipeable provider-backed photo set on Home and H
  assert.match(route,/const images=ranked\.filter/);
  assert.match(route,/presentation,images,matches:/);
  assert.match(home,/fetch\("\/api\/discover\/ask"/);
- assert.match(stage,/hudStoryPhotoGallery/);
+ assert.match(stage,/hudStoryPhotoCarousel/);
+ assert.match(stage,/hudStoryPhotoPage/);
+ assert.match(stage,/hudStoryTallRight/);
+ assert.match(stage,/hudStoryTallLeft/);
+ assert.match(stage,/offset\+=3/);
+ assert.match(stage,/onImageOpen\(offset\+localIndex\)/);
  assert.match(stage,/scene\.kind==="gallery"/);
- assert.match(stage,/onImageOpen\(photoIndex\)/);
  assert.doesNotMatch(stage,/Scene \{sceneIndex\+1\} of \{scenes\.length\}/);
  assert.doesNotMatch(stage,/>Replay ↻<\/button>/);
  const fullChat=read("app/hudhud/page.tsx");
  const tabHistory=read("app/lib/hudhud-tab-history.ts");
- assert.match(fullChat,/images:Array\.isArray\(data\.images\)\?data\.images\.slice\(0,3\)/);
- assert.match(tabHistory,/source\.images\.slice\(0,3\)/);
- assert.match(stage,/hudFocusImageStrip/);
- assert.match(stage,/onImageOpen\(photoIndex\)/);
- assert.match(css,/scroll-snap-type:x mandatory/);
+ assert.match(route,/\}\)\.slice\(0,15\)/);
+ assert.match(fullChat,/images:Array\.isArray\(data\.images\)\?data\.images\.slice\(0,15\)/);
+ assert.match(tabHistory,/source\.images\.slice\(0,15\)/);
+ assert.match(stage,/onImageOpen\(offset\+localIndex\)/);
+ const mosaicCss=read("app/hudhud/hudhud-storyboard.css");
+ assert.match(mosaicCss,/\.hudStoryPhotoCarousel/);
+ assert.match(mosaicCss,/scroll-snap-type:x mandatory/);
+ assert.match(mosaicCss,/scroll-snap-stop:always/);
+ assert.match(mosaicCss,/\.hudStoryTallRight>\.hudStoryGalleryPhoto:first-child/);
+ assert.match(mosaicCss,/\.hudStoryTallLeft>\.hudStoryGalleryPhoto:first-child/);
+ assert.doesNotMatch(stage,/Scene \{sceneIndex\+1\} of/);
+ assert.doesNotMatch(stage,/>Replay ↻<\/button>/);
 });
 
 test("generic AI-produced hadith claims never become a verified citation scene",()=>{
