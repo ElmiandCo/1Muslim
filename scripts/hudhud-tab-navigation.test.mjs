@@ -32,6 +32,23 @@ test("HudHud tab history restores only in the same tab and account context",()=>
  assert.equal(readHudHudTabHistory(storage,"guest",500_300),null);
 });
 
+test("HudHud tab history keeps all 15 real photo results without unsafe extras",()=>{
+ const storage=makeStore();
+ const images=Array.from({length:16},(_,i)=>({
+  imageUrl:"https://example.org/photos/"+i+".jpg",
+  thumbnailUrl:"https://example.org/photos/thumb-"+i+".jpg",
+  pageUrl:"https://example.org/source/"+i,
+  title:"Photo "+i,source:"example.org"
+ }));
+ const history={activeId:"photos",sessions:[{id:"photos",title:"Photo search",lines:[
+  {role:"assistant",content:"Here are real photos of dogs.",presentation:{kind:"image",query:"dogs"},images}
+ ]}]};
+ assert.equal(writeHudHudTabHistory(storage,"guest",history,500_000),true);
+ const restored=readHudHudTabHistory(storage,"guest",500_001);
+ assert.equal(restored?.sessions[0].lines[0].images?.length,15);
+ assert.equal(restored?.sessions[0].lines[0].images?.[14].pageUrl,images[14].pageUrl);
+});
+
 test("HudHud tabs expire and reject untrusted or overlong URL data",()=>{
  const storage=makeStore();
  assert.equal(writeHudHudTabHistory(storage,"guest",sample,500_000),true);
