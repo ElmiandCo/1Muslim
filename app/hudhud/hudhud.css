@@ -448,3 +448,131 @@
 @media(prefers-reduced-motion:reduce){
  .hudInputPill,.hudInputPill textarea{transition:none!important}
 }
+
+
+/* HudHud glass composer — based on owner's approved floating iPhone mockup.
+   This is an overlay. The native keyboard is not a new layout row: only this
+   input moves, while the response/stage keep their original coordinates. */
+.hudPage .hudMain{padding-bottom:clamp(84px,12vh,112px)}
+.hudPage .hudComposerArea{
+ position:absolute;z-index:28;left:50%;bottom:var(--hudKeyboardLift,0px);
+ transform:translateX(-50%);width:min(930px,100%);
+ margin:0;padding:0 clamp(13px,3vw,26px) calc(13px + env(safe-area-inset-bottom,0px));
+ pointer-events:none;transition:bottom .12s linear;
+}
+.hudPage .hudComposerArea>*{pointer-events:auto}
+.hudPage .hudComposer{align-items:flex-end;gap:8px;position:relative}
+.hudPage .hudInputPill{
+ flex:1;min-width:0;min-height:57px;display:flex;align-items:flex-end;gap:7px;
+ padding:6px 12px 6px 7px;border-radius:32px!important;
+ background:rgba(248,251,252,.83)!important;
+ border:1px solid rgba(175,195,207,.4)!important;
+ box-shadow:0 10px 30px rgba(29,52,61,.1),inset 0 1px 0 rgba(255,255,255,.8)!important;
+ -webkit-backdrop-filter:blur(20px) saturate(145%);
+ backdrop-filter:blur(20px) saturate(145%);
+ transition:border-color .24s ease,box-shadow .3s ease,border-radius .28s ease,
+   background-color .25s ease;
+}
+.hudPage .hudInputPill:focus-within{
+ border-color:rgba(99,144,165,.65)!important;
+ box-shadow:0 12px 32px rgba(27,53,65,.13),inset 0 1px 0 rgba(255,255,255,.8)!important;
+}
+.hudPage .hudInputPill.hudInputExpanded{border-radius:26px!important;padding-top:8px;padding-bottom:8px}
+.hudPage .hudInputPill textarea{
+ display:block;flex:1;min-width:0;width:100%;min-height:44px;max-height:158px;
+ padding:10px 3px 7px;line-height:1.42;font-size:16px!important;
+ font-weight:430;color:#233f3e!important;caret-color:#256576;
+ overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+ scrollbar-width:thin;resize:none;border:0!important;
+ background:transparent!important;outline:0!important;box-shadow:none!important;
+}
+.hudPage .hudInputPill textarea::placeholder{color:#82959d!important}
+.hudPage .hudPlus{
+ flex:0 0 44px!important;width:44px;height:44px;
+ display:grid;place-items:center;margin:0 0 1px;padding:0;
+ border-radius:50%;color:#43667a!important;
+ background:rgba(255,255,255,.58)!important;
+ transition:transform .25s ease,background-color .25s ease;
+}
+.hudPage .hudMic,.hudPage .hudEnd{
+ flex:0 0 46px!important;width:46px;height:46px;min-width:46px;
+ border:1px solid rgba(182,198,205,.42)!important;
+ border-radius:50%;color:#426673!important;
+ background:rgba(248,252,252,.82)!important;
+ -webkit-backdrop-filter:blur(17px);backdrop-filter:blur(17px);
+ box-shadow:0 6px 20px rgba(17,50,56,.08),inset 0 1px 0 #ffffffb8!important;
+ transition:transform .24s ease,background-color .22s ease,box-shadow .24s ease;
+}
+.hudPage .hudMic svg,.hudPage .hudEnd svg{width:21px;height:21px}
+.hudPage .hudMic.isActive,.hudPage .hudSend{
+ color:#fff!important;background:#246b76!important;border-color:#246b76!important;
+ box-shadow:0 7px 19px rgba(21,86,94,.19)!important;
+}
+.hudPage .hudComposer :is(.hudMic,.hudEnd,.hudPlus):active{
+ transform:translateY(1px) scale(.95)
+}
+.hudPage:not(.hudTyping):not(.hudKeyboardOpen) .hudInputPill{
+ animation:hudGlassDrift 7s ease-in-out infinite alternate
+}
+.hudPage:not(.hudKeyboardOpen) .hudMic{
+ animation:hudBubbleDrift 6.8s ease-in-out -2s infinite alternate
+}
+.hudPage:not(.hudKeyboardOpen) .hudEnd{
+ animation:hudBubbleDrift 8.2s ease-in-out -4s infinite alternate
+}
+@keyframes hudGlassDrift{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,-2px,0)}}
+@keyframes hudBubbleDrift{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,-1.5px,0)}}
+.hudPage .hudComposerContextSr{
+ position:absolute;width:1px;height:1px;overflow:hidden;padding:0;margin:-1px;
+ border:0;clip-path:inset(50%);white-space:nowrap
+}
+/* Audio retry stays operable after iOS autoplay blocks a reply, but it is now
+   a small optional accessible bubble instead of a large instructional banner. */
+.hudPage .hudVoiceReplay{
+ position:absolute;right:clamp(18px,5vw,42px);
+ bottom:calc(var(--hudKeyboardLift,0px) + 100px + env(safe-area-inset-bottom,0px));
+ z-index:30;display:grid;place-items:center;width:44px;height:44px;min-height:44px;
+ padding:0;margin:0;border:1px solid rgba(177,195,196,.6);
+ border-radius:50%;background:rgba(249,252,250,.9)!important;
+ color:#285f64!important;font-size:16px!important;font-weight:650;
+ box-shadow:0 7px 20px rgba(28,57,64,.1)!important;
+ -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)
+}
+.hudPage .hudVoiceReplay span{display:block;margin-left:2px}
+/* The search context still exists for assistive technology, without a
+   duplicated label floating over the input/photo. */
+.hudPage .hudListeningStatus{max-height:12px;max-width:14px;overflow:hidden;font-size:0;opacity:.72}
+@media(max-width:600px){
+ .hudPage .hudComposerArea{padding:0 13px calc(12px + env(safe-area-inset-bottom,0px))}
+ .hudPage .hudComposer{gap:7px}
+ .hudPage .hudInputPill{min-height:54px;padding:5px 7px 5px 4px}
+ .hudPage .hudMic,.hudPage .hudEnd{flex-basis:44px!important;width:44px;height:44px;min-width:44px}
+ .hudPage .hudComposerArea .hudInputPill textarea{font-size:16px!important}
+}
+@media(max-width:360px){
+ .hudPage .hudComposer{gap:5px}
+ .hudPage .hudComposerArea{padding-left:9px;padding-right:9px}
+ .hudPage .hudInputPill{gap:3px}
+ .hudPage .hudPlus{flex-basis:42px!important;width:42px}
+}
+@media(prefers-color-scheme:dark){
+ .hudPage:not(.hudDay) .hudInputPill{
+  background:rgba(29,43,46,.8)!important;border-color:#77939a4d!important;
+  box-shadow:0 10px 30px #0002,inset 0 1px 0 #ffffff17!important
+ }
+ .hudPage:not(.hudDay) .hudInputPill textarea{color:#f2f8f7!important}
+ .hudPage:not(.hudDay) .hudInputPill textarea::placeholder{color:#a2b3b6!important}
+ .hudPage:not(.hudDay) .hudMic,.hudPage:not(.hudDay) .hudEnd,
+ .hudPage:not(.hudDay) .hudVoiceReplay{background:rgba(38,52,55,.85)!important;color:#d5e8ea!important}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .hudPage .hudInputPill,.hudPage .hudComposerArea,.hudPage .hudInputPill textarea,
+ .hudPage .hudMic,.hudPage .hudEnd,.hudPage .hudPlus{
+  animation:none!important;transition:none!important;transform:none!important
+ }
+}
+@media(forced-colors:active){
+ .hudPage .hudInputPill,.hudPage .hudMic,.hudPage .hudEnd,.hudPage .hudVoiceReplay{
+  border:1px solid ButtonText!important;background:Canvas!important;color:CanvasText!important
+ }
+}
