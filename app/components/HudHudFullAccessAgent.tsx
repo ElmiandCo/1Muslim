@@ -139,6 +139,8 @@ export default function HudHudFullAccessAgent(){
   // /hudhud is a separate assistant screen; retain the exact in-app return
   // origin without ever persisting chat text or a private form value.
   if(path==="/hudhud"&&pathRef.current!=="/hudhud"){
+   // Avoid voice/microphone overlap with the live HudHud assistant.
+   activated.current=false;clearRecognition();window.speechSynthesis?.cancel();
    const origin=pathRef.current;
    const safe=/^\/(?!\/|\\|auth(?:\/|$)|admin(?:\/|$)|onboarding(?:\/|$))[a-z0-9/\-_]*$/i.test(origin);
    if(safe){try{sessionStorage.setItem("1muslim:hudhud:return",origin)}catch{}
@@ -146,7 +148,7 @@ export default function HudHudFullAccessAgent(){
    }else router.push("/hudhud");
   }else router.push(path);
   // Provide a short location cue, without narrating every action.
-  if(speechChoice.current.readAloud&&path!==pathRef.current)
+  if(speechChoice.current.readAloud&&path!=="/hudhud"&&path!==pathRef.current)
    window.setTimeout(()=>speak("Opened "+label+"."),650);
  };
  const announce=(msg:string,verbal=false)=>{setStatus(msg);if(verbal)speak(msg)};
@@ -170,7 +172,7 @@ export default function HudHudFullAccessAgent(){
   }catch(e){announce(e instanceof Error?e.message:"Deletion failed.",true)}finally{setWorking(false)}
  };
  const act=async(phrase:string)=>{
-  if(!enabled)return;
+  if(!enabled||/^\/(auth|login|onboarding|unlocked|admin)(?:\/|$)/.test(pathRef.current))return;
   const command=phrase.trim().replace(/^((?:hey|okay)\s+)?hud\s?hud[,\s]*/i,"");
   if(pending.current&&/^(?:yes )?confirm delete(?: this post)?$/i.test(command)){
    const target=pending.current;void deletePost(target);return;
@@ -350,7 +352,7 @@ export default function HudHudFullAccessAgent(){
   }else setStatus(old=>listening||!paused?"Listening on "+hudhudScreenLabel(pathname):old);
  },[pathname,enabled,listening,paused,clearRecognition]);
 
- if(!enabled||pathname==="/hudhud")return null;
+ if(!enabled||pathname==="/hudhud"||/^\/(auth|login|onboarding|unlocked|admin)(?:\/|$)/.test(pathname))return null;
  return <aside className={"hudAgent"+(listening?" hudAgentListening":"")+(speakerActive?" hudAgentSpeaking":"")} aria-label="HudHud Full Access voice control">
   {highlight&&<div key={highlight.id} className="hudAgentHighlight" aria-hidden="true" style={{left:highlight.left,top:highlight.top,width:highlight.width,height:highlight.height}}/>}
   {confirmDelete&&<div className="hudAgentConfirm" role="dialog" aria-modal="false" aria-label="Confirm post deletion">
