@@ -9,6 +9,8 @@ import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
 import {getHudHudTopWebResult} from "../lib/hudhud-top-web";
 import {createClient} from "../../utils/supabase/client";
+import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
+import {loadHudHudOwnAvatar} from "../lib/hudhud-own-avatar-client";
 import {readHudHudTabHistory,writeHudHudTabHistory,clearHudHudTabHistory,isHudHudOpenSelectedWebsiteCommand,isSafeHudHudWebsiteUrl} from "../lib/hudhud-tab-history";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
@@ -387,7 +389,38 @@ export default function HudHudPage(){
  };
  const ask=async(event?:FormEvent,spokenMessage?:string)=>{
   event?.preventDefault();
-  const message=(spokenMessage||draft).trim();if(!message||busy||exhausted)return;
+  const message=(spokenMessage||draft).trim();if(!message||busy)return;
+  const action=parseHudHudLocalAction(message);
+  // Navigation is a deterministic first-party action, not a model response
+  // and never an invented URL. Next's router avoids a full browser reload.
+  if(action?.kind==="navigate"){
+   stopVoice(true);cancelStoryboard();setMicPaused(true);
+   saveTabNow();setDraft("");setError("");setActionsOpen(false);
+   router.push(action.href);
+   return;
+  }
+  if(action?.kind==="my-avatar"){
+   stopVoice(true);cancelStoryboard();
+   setDraft("");setError("");setBusy(true);
+   try{
+    const avatar=await loadHudHudOwnAvatar();
+    if(!avatar){setError("Sign in to see your own profile photo.");return}
+    const assistantLine:Line={role:"assistant",
+     content:"This is your profile photo. Tap it to edit your avatar.",
+     profileAvatar:avatar};
+    const target={sessionId:activeId,index:lines.length+1};
+    setSessions(old=>old.map(session=>session.id===activeId?{
+     ...session,title:session.lines.length?session.title:message.slice(0,40),
+     lines:[...session.lines,{role:"user",content:message},assistantLine].slice(-40)
+    }:session));
+    lastVoiceReply.current={text:assistantLine.content,...target};
+    // Render the real account avatar instantly; no web search, no AI turns.
+    void playHudHudStoryboard(assistantLine,target,readAloud);
+   }catch{setError("Could not retrieve your avatar right now. Please try again.")}
+   finally{setBusy(false)}
+   return;
+  }
+  if(exhausted)return;
   // A follow-up voice or typed command can open only the most recent real
   // provider result, never a URL proposed by an AI response or old chat.
   if(isHudHudOpenSelectedWebsiteCommand(message)){
