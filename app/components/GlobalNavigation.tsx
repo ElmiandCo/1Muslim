@@ -170,7 +170,7 @@ export default function GlobalNavigation(){
  // Keep the global bottom dock off both destinations (including reader/studio aliases).
  if(pathname?.startsWith("/deepwatch")||pathname?.startsWith("/quran")||pathname?.startsWith("/elm-tent/quran"))return null;
  // Signed-in Search Home has its own small account controls and immersive search surface.
- if(pathname==="/"||pathname?.startsWith("/search")||pathname?.startsWith("/hudhud")||pathname?.startsWith("/onboarding")||pathname?.startsWith("/streaming/go-live")||pathname?.startsWith("/auth")||pathname?.startsWith("/login")||pathname?.startsWith("/posts/story/")||pathname==="/create")return null;
+ if(pathname==="/"||pathname==="/posts"||pathname?.startsWith("/search")||pathname?.startsWith("/hudhud")||pathname?.startsWith("/onboarding")||pathname?.startsWith("/streaming/go-live")||pathname?.startsWith("/auth")||pathname?.startsWith("/login")||pathname?.startsWith("/posts/story/")||pathname==="/create")return null;
  async function perform(item:Entry){
   if(item.id==="signout"){setBusy(true);try{
    const {error}=await createClient().auth.signOut();
