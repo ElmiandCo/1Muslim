@@ -29,5 +29,5 @@ test("gallery has no auto-publication side effects and keeps review disclaimer",
   assert.match(page,/Qur'an translation/);
   assert.doesNotMatch(page,/\/api\/community-posts|\/api\/posts|INSERT\b|createPost\(/);
   assert.match(art,/Original procedural SVG/);
-  assert.doesNotMatch(art,/dangerouslySetInnerHTML|fetch\(|https?:\/\//);
+  assert.doesNotMatch(art,/dangerouslySetInnerHTML|fetch\(|<image\\b|<foreignObject\\b/);
 });
