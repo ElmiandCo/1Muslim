@@ -12,7 +12,7 @@ import {createClient} from "../../utils/supabase/client";
 import {readHudHudTabHistory,writeHudHudTabHistory,clearHudHudTabHistory,isHudHudOpenSelectedWebsiteCommand,isSafeHudHudWebsiteUrl} from "../lib/hudhud-tab-history";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
-import {useCallback,useEffect,useLayoutEffect,useRef,useState,type FormEvent} from "react";
+import {useCallback,useEffect,useLayoutEffect,useRef,useState,type CSSProperties,type FormEvent} from "react";
 
 type Line=HudHudLine;
 type Session={id:string;title:string;lines:Line[]};
@@ -146,15 +146,20 @@ export default function HudHudPage(){
  const [touchStart,setTouchStart]=useState<{x:number;y:number}|null>(null);
  const [focused,setFocused]=useState(false);
  const [queryContext,setQueryContext]=useState("");
- const [viewport,setViewport]=useState<{height:number;top:number}|null>(null);
+ const [viewport,setViewport]=useState<{height:number;keyboardLift:number}|null>(null);
  const recognizer=useRef<Recognition|null>(null);
  const micPermissionRequest=useRef(0);
  const input=useRef<HTMLTextAreaElement>(null);
+ const [composerExpanded,setComposerExpanded]=useState(false);
+ // Show interim recognition continuously; grow upward to five lines,
+ // then scroll inside the composer without moving the presentation.
  useLayoutEffect(()=>{
   const node=input.current;if(!node)return;
   node.style.height="auto";
-  const height=Math.min(200,Math.max(42,node.scrollHeight));
+  const height=Math.min(158,Math.max(44,node.scrollHeight));
   node.style.height=height+"px";
+  setComposerExpanded(height>52);
+  if(height>=158)node.scrollTop=node.scrollHeight;
  },[draft]);
  const voiceTranscript=useRef("");
  const askRef=useRef<(message:string)=>void>(()=>{});
@@ -402,11 +407,37 @@ export default function HudHudPage(){
   return()=>controller.abort();
  },[]);
  useEffect(()=>{
+  // On iPhone Safari the keyboard shrinks visualViewport. Preserve the
+  // full presentation layout and lift only the composer above the keyboard.
   const visual=window.visualViewport;
-  if(!visual)return;
-  const sync=()=>setViewport({height:visual.height,top:visual.offsetTop});
-  sync();visual.addEventListener("resize",sync);visual.addEventListener("scroll",sync);
-  return()=>{visual.removeEventListener("resize",sync);visual.removeEventListener("scroll",sync)};
+  let layoutHeight=window.innerHeight;
+  let orientationTimer:number|null=null;
+  const sync=()=>{
+   const editing=document.activeElement===input.current;
+   const occluded=visual?Math.max(0,Math.round(layoutHeight-visual.offsetTop-visual.height)):0;
+   setViewport({height:layoutHeight,keyboardLift:editing&&occluded>=110?occluded:0});
+  };
+  const orient=()=>{
+   if(orientationTimer!==null)window.clearTimeout(orientationTimer);
+   orientationTimer=window.setTimeout(()=>{layoutHeight=window.innerHeight;sync()},260);
+  };
+  const focusChange=()=>window.requestAnimationFrame(sync);
+  sync();
+  visual?.addEventListener("resize",sync);
+  visual?.addEventListener("scroll",sync);
+  window.addEventListener("resize",sync);
+  window.addEventListener("orientationchange",orient);
+  document.addEventListener("focusin",focusChange);
+  document.addEventListener("focusout",focusChange);
+  return()=>{
+   if(orientationTimer!==null)window.clearTimeout(orientationTimer);
+   visual?.removeEventListener("resize",sync);
+   visual?.removeEventListener("scroll",sync);
+   window.removeEventListener("resize",sync);
+   window.removeEventListener("orientationchange",orient);
+   document.removeEventListener("focusin",focusChange);
+   document.removeEventListener("focusout",focusChange);
+  };
  },[]);
  useEffect(()=>{
   const onHidden=()=>{
@@ -604,14 +635,14 @@ export default function HudHudPage(){
 
  return <main onTouchStart={event=>{
     const t=event.target as HTMLElement;
-    if(t.closest("input,.hudFocusSurface,.hudHistoryOverlay,.hudMatches,.hudDrawer,.hudActionPop"))return;
+    if(t.closest("input,textarea,button,.hudFocusSurface,.hudHistoryOverlay,.hudMatches,.hudDrawer,.hudActionPop"))return;
     setTouchStart({x:event.touches[0]?.clientX||0,y:event.touches[0]?.clientY||0});
    }} onTouchEnd={event=>{
     if(!touchStart)return;
     const dx=(event.changedTouches[0]?.clientX||0)-touchStart.x;
     const dy=(event.changedTouches[0]?.clientY||0)-touchStart.y;
     setTouchStart(null);if(dx< -100&&Math.abs(dy)<65)close();
-   }} className={"hudPage"+(exiting?" hudExiting":"")+(speaking?" hudSpeaking":"")+(voiceBeat?" hudVoiceBeat":"")+(focused?" hudTyping":"")+(listening?" hudListening":"")+(busy?" hudThinking":"")} style={viewport?{height:viewport.height,top:viewport.top}:undefined} aria-label="HudHud chat">
+   }} className={"hudPage"+(exiting?" hudExiting":"")+(speaking?" hudSpeaking":"")+(voiceBeat?" hudVoiceBeat":"")+(focused?" hudTyping":"")+(listening?" hudListening":"")+(busy?" hudThinking":"")+(viewport?.keyboardLift?" hudKeyboardOpen":"")} style={viewport?{height:viewport.height,top:0,"--hudKeyboardLift":viewport.keyboardLift+"px"} as CSSProperties:undefined} aria-label="HudHud chat">
   <header className="hudHeader">
    <div className="hudBrandSlot">
     <button className="hudBackBrand" type="button" aria-label="Return to previous page" onClick={close}><AnimatedMuslimBrand/><span className="hudBrandSuffix">.Live</span></button>
@@ -630,15 +661,15 @@ export default function HudHudPage(){
      }}/>
   </section>
 
-  {voiceNeedsTap&&readAloud&&<button type="button" className="hudVoiceReplay" onClick={retryLastVoice}>▶ Tap to hear HudHud</button>}
+  {voiceNeedsTap&&readAloud&&<button type="button" className="hudVoiceReplay" aria-label="Hear HudHud's reply" title="Hear HudHud's reply" onClick={retryLastVoice}><span aria-hidden="true">▶</span></button>}
   {error&&!voiceNeedsTap&&<p className={"hudError"+(!error.startsWith("HudHud voice muted.")?" hudErrorNeutral":"")} role="status">{error}</p>}
   {exhausted&&<aside className="hudUpgrade"><strong>Your HudHud exploration is complete for now.</strong><Link href="/search">Explore 1Muslim Search ↗</Link></aside>}
   <div className="hudComposerArea">
    {listening&&<span className="hudListeningStatus" role="status" aria-label="Microphone listening"><i aria-hidden="true"/></span>}
    {busy&&thinkingText&&<span className="hudThinkingAck" role="status" aria-live="polite">{thinkingText}</span>}
-   {queryContext&&<span className="hudContext">Searching for: {queryContext}</span>}
+   {queryContext&&<span className="hudComposerContextSr">Searching for: {queryContext}</span>}
    <form className="hudComposer" onSubmit={ask}>
-    <div className={"hudInputPill"+(draft.length>60?" hudInputExpanded":"")}>
+    <div className={"hudInputPill"+(composerExpanded?" hudInputExpanded":"")}>
      <button className="hudPlus" type="button" aria-label="More HudHud actions" aria-expanded={actionsOpen} onClick={()=>setActionsOpen(!actionsOpen)}><Glyph name="plus"/></button>
      <textarea ref={input} rows={1} inputMode="text" value={draft} maxLength={HUDHUD_MAX_INPUT_CHARS} autoComplete="off" aria-label="Ask HudHud" placeholder={exhausted?"Explore search instead":"Ask HudHud"} onFocus={()=>{setFocused(true);stopVoice(true);if(storyboard?.playing)cancelStoryboard()}} onBlur={()=>setFocused(false)} onChange={event=>setDraft(limitHudHudInput(event.target.value))}
       onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();void ask()}}}
