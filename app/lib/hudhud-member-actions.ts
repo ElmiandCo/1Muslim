@@ -9,10 +9,10 @@ export function parseHudHudLocalAction(input:string):HudHudLocalAction|null{
  const trimmed=input.trim().replace(/[.!?]+$/g,"").replace(/\s+/g," ");
  if(!trimmed||trimmed.length>180)return null;
  const line=trimmed
-  .replace(/^(?:(?:hey|hi|okay|ok)\s+)?(?:hud[\s-]?hud)[,:\s]*/i,"")
+  .replace(/^(?:(?:hey|hi|okay|ok)[,\s]+)?(?:hud[\s-]?hud)[,:\s]*/i,"")
   .replace(/^(?:please\s+)?(?:can|could|would|will)\s+you\s+/i,"")
   .replace(/^(?:please\s+)?/i,"").trim().toLowerCase();
- if(/^(?:show(?:\s+me)?|display|pull\s+up|let\s+me\s+see|i\s+want\s+to\s+see)\s+(?:a\s+)?(?:picture|photo|avatar)\s+of\s+me$/.test(line)
+ if(/^(?:show(?:\s+me)?|display|pull\s+up|let\s+me\s+see|i\s+want\s+to\s+see)\s+(?:a\s+)?(?:picture|photo|avatar)\s+of\s+(?:me|my\s+profile|my\s+account)$/.test(line)
   ||/^(?:show(?:\s+me)?|display|pull\s+up|let\s+me\s+see|i\s+want\s+to\s+see|see)\s+(?:my|the\s+photo\s+on\s+my)\s+(?:(?:profile|account)\s+)?(?:photo|picture|avatar)(?:\s+(?:please|now))?$/.test(line)
   ||/^(?:show(?:\s+me)?|display|pull\s+up|let\s+me\s+see|i\s+want\s+to\s+see)\s+my\s+(?:profile|account)\s+(?:photo|picture|avatar)(?:\s+(?:please|now))?$/.test(line)){
   return {kind:"my-avatar"};
