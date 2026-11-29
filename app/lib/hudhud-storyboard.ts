@@ -1,4 +1,5 @@
 import type {HudHudLine,HudHudImage,HudHudMatch} from "../hudhud/HudHudFocusStage";
+import {hudHudSlideWindow,selectHudHudNarrationBeats} from "./hudhud-slide-timeline";
 
 /** Visual scenes may only present evidence already returned by trusted HudHud
  * endpoints. A language-model citation is NOT a verified hadith. */
@@ -72,6 +73,10 @@ export function planHudHudSpokenPassages(fullText:string):HudHudSelectedPassage[
   return {part,index,score:(relevant?12:0)+(words>=6&&words<=35?4:0)
    -Math.abs(index-(parts.length-2)/2)*.25};
  }).sort((a,b)=>b.score-a.score)[0]?.part;
+ // Longer explanations receive more source-exact spoken beats, while
+ // shorter answers preserve the current three-beat cinematic narration.
+ if(source.length>=1000&&parts.length>=8)
+  return selectHudHudNarrationBeats(parts,source.length);
  return [first,...(middle?[middle]:[]),last].sort((a,b)=>a.start-b.start).slice(0,3);
 }
 export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
@@ -134,16 +139,28 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
   const passages=planHudHudSpokenPassages(reply);
   if(passages.length){
    // Keep the entire response visible while spoken anchors jump across it.
-   for(const passage of passages){
-    scenes.push({kind:"passage",fullText:reply,range:{start:passage.start,end:passage.end},
-     narration:passage.text});
+   // Convert narration into bounded windows. The current first-party player
+   // already advances scene by scene in sync with audio; no new permissions,
+   // media sources, player, or stored audio are introduced here.
+   const slides=passages.map((passage,index)=>({id:"spoken-"+index,kind:"text" as const,text:passage.text}));
+   for(let offset=0;offset<slides.length;){
+    const window=hudHudSlideWindow(slides,offset,6);
+    for(let index=0;index<window.slides.length;index++){
+     const passage=passages[offset+index];
+     scenes.push({kind:"passage",fullText:reply,range:{start:passage.start,end:passage.end},
+      narration:passage.text});
+    }
+    if(window.nextOffset===null)break;
+    offset=window.nextOffset;
    }
   }else{
    const summary=scenes.length?shortStoryAnswer(reply):storyExcerpt(reply,32);
    if(summary)scenes.push({kind:"answer",text:summary,narration:summary});
   }
  }
- return scenes.slice(0,8);
+ // A long answer may have multiple six-scene windows; do not discard
+ // verified Qur’an, hadith, images or concluding passages at scene eight.
+ return scenes;
 }
 /** Timed fallbacks respect a sensible minimum for reading when muted or
  * speech events are not reported by iOS. No elapsed timer runs off-screen. */
