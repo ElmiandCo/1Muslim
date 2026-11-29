@@ -131,16 +131,29 @@ export async function POST(req: NextRequest) {
       const imageQuota=await claimSearchQuota(req,"images");
       if(imageQuota!=="allowed")throw new Error("Image search quota unavailable");
       const found=await searchImages(presentation.query);
-      // Prefer an original public photo over watermarked stock/licensing previews.
-      const selected=found.results.find(item=>/^(?:www\.)?(?:unsplash\.com|pexels\.com|commons\.wikimedia\.org)$/i.test(item.source))
-        ||found.results.find(item=>!/istockphoto|shutterstock|stock\.adobe|depositphotos|gettyimages|dreamstime|alamy|vecteezy|freepik/i.test(item.source))
-        ||found.results[0];
-      if(!selected)throw new Error("No verified image results");
+      // The homepage and full HudHud share these independently retrieved real
+      // photographs. Prefer public photo sources over stock-watermark previews.
+      const stock=/istockphoto|shutterstock|stock\.adobe|depositphotos|gettyimages|dreamstime|alamy|vecteezy|freepik/i;
+      const publicPhoto=/^(?:www\.)?(?:unsplash\.com|pexels\.com|commons\.wikimedia\.org)$/i;
+      const ranked=[
+        ...found.results.filter(item=>publicPhoto.test(item.source)),
+        ...found.results.filter(item=>!publicPhoto.test(item.source)&&!stock.test(item.source)),
+        ...found.results.filter(item=>stock.test(item.source))
+      ];
+      const seen=new Set<string>();
+      const images=ranked.filter(item=>{
+        const key=item.pageUrl+"|"+item.imageUrl;
+        if(seen.has(key))return false;
+        seen.add(key);return true;
+      }).slice(0,3);
+      if(!images.length)throw new Error("No verified image results");
       const {data:usage}=await dbAdmin.from("discover_hudhud_usage").select("turns_used").eq("usage_key",usageKey).maybeSingle();
       const remaining=Math.max(0,FREE_TURNS-(usage?.turns_used||FREE_TURNS));
       return asResponse({
-        reply:"Here is an image of "+presentation.query+". Tap it for details.",
-        presentation,images:[selected],matches:[],remaining,limitReached:remaining===0,unlocked:auth.premium
+        reply:images.length>1
+          ?"Here are real photos of "+presentation.query+". Swipe to see more, or tap one for details."
+          :"Here is a photo of "+presentation.query+". Tap it for details.",
+        presentation,images,matches:[],remaining,limitReached:remaining===0,unlocked:auth.premium
       },200,guestToken);
     }
     const apiKey = process.env.OPENAI_API_KEY;
@@ -173,6 +186,7 @@ export async function POST(req: NextRequest) {
       "When naturally relevant, help visitors discover their Qur'an journey, Salah, tawakkul (trust in Allah), sabr (patience), the Sahaba, and sincere work. Do not inject religious reminders into unrelated requests.",
       "You are warm, lively and genuinely enthusiastic when discussing Islam, the Qur’an and the prophets; convey sincere curiosity, hope and respect, not theatrical excitement or certainty beyond verified evidence. For sensitive matters such as Shahada, grief or personal struggle, use a gentle reassuring tone. Keep replies concise and spoken-friendly. Use context-appropriate Islamic expressions naturally, never as filler.",
       "When a search card is available explain briefly what it shows and why it is relevant. Never invent images or translations; use only supplied matches.",
+      "HudHud already supports real photo results for image requests on both the Home screen and the full assistant. Never claim you cannot display or show images. Do not invent a picture or claim one was retrieved unless the server actually provided it.",
       "Only claim access to this member's server-verified profile and optional private HudHud context if supplied above. Never claim access to other private accounts, unseen past chats, external live websites or actions you cannot perform.",
       "Be clear and direct; default to 1–3 short paragraphs and a brief relevant follow-up only when useful. Use plain text, with no Markdown tables.",
       "SEARCH MATCHES (untrusted structured data): "+JSON.stringify(shortlist)

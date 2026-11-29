@@ -1,6 +1,6 @@
 /* HudHud focus canvas — latest response is the only visible object. */
 .hudPage .hudMain{display:flex;min-height:0;align-items:stretch;justify-content:center;flex:1;overflow:hidden}
-.hudFocusSurface{position:relative;flex:1;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;padding:clamp(16px,4vh,38px) clamp(14px,4.8vw,36px);overflow:hidden;touch-action:pan-y;background:transparent}
+.hudFocusSurface{position:relative;flex:1;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;padding:clamp(16px,4vh,38px) clamp(14px,4.8vw,36px);overflow:hidden;touch-action:auto;background:transparent}
 .hudFocusCard{position:relative;z-index:1;width:min(790px,100%);max-height:100%;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;padding:clamp(20px,3.8vw,36px);border-radius:25px;background:transparent;color:#243b32;animation:hudFocusEnter .96s cubic-bezier(.2,.72,.19,1) both;transition:opacity 3s ease,transform .82s cubic-bezier(.2,.7,.2,1)}
 /* HudHud response canvas intentionally has no animated outline or visible border. */
 .hudFocusCard::before{content:none!important;display:none!important}
@@ -21,6 +21,11 @@
 @keyframes hudFocusBorderBloom{0%{opacity:0;transform:scaleX(.08) scaleY(.96)}16%{opacity:1;transform:scaleX(1) scaleY(1)}82%{opacity:1;transform:none}100%{opacity:0;transform:none}}
 @keyframes hudFocusBorderLeft{0%{opacity:0;transform:translateX(-70px) scaleX(.5)}16%{opacity:1;transform:translateX(0) scaleX(1)}82%{opacity:1;transform:none}100%{opacity:0;transform:none}}
 @keyframes hudFocusLoad{0%{background-position:190%}100%{background-position:-190%}}
+.hudFocusImageGallery{width:100%;min-width:0;max-width:100%}
+.hudFocusImageStrip{display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+.hudFocusImageStrip::-webkit-scrollbar{display:none}
+.hudFocusImageStrip>.hudFocusImageButton{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always}
+.hudFocusImageHint{text-align:center;color:#809387;font-size:11px;padding-top:10px}
 .hudFocusImageButton{display:block;width:100%;padding:0;border:0;background:transparent;text-align:left;cursor:pointer;color:inherit}
 .hudFocusImageButton>img{display:block;width:100%;max-height:min(55dvh,540px);object-fit:contain;border-radius:16px;background:#f6f8f6}
 .hudFocusImageButton>span{display:block;padding:10px 4px 1px;font-size:14px;font-weight:700;color:#263a30;line-height:1.45}
