@@ -43,6 +43,16 @@ test("HudHud recognizes explicit cat images without converting unrelated questio
  assert.deepEqual(selectHudHudPresentation("Can I see an image of a cat?"),{kind:"image",query:"cat"});
  assert.deepEqual(selectHudHudPresentation("Show me a picture of a fluffy cat"),{kind:"image",query:"fluffy cat"});
  assert.deepEqual(selectHudHudPresentation("Find photos of sunsets"),{kind:"image",query:"sunsets"});
+ assert.deepEqual(selectHudHudPresentation("Show pictures of cats"),{kind:"image",query:"cats"});
+ assert.deepEqual(selectHudHudPresentation("show a pictures of cats"),{kind:"image",query:"cats"});
+ assert.deepEqual(selectHudHudPresentation("Can you show me photos of cats?"),{kind:"image",query:"cats"});
+ assert.deepEqual(selectHudHudPresentation("HudHud, please show photos of the Green Dome"),{kind:"image",query:"Green Dome"});
+ assert.deepEqual(selectHudHudPresentation("I want to see photos of a mosque"),{kind:"image",query:"mosque"});
+ assert.deepEqual(selectHudHudPresentation("Show me cat pictures"),{kind:"image",query:"cat"});
+ assert.deepEqual(selectHudHudPresentation("Picture of a cat"),{kind:"image",query:"cat"});
+ assert.deepEqual(selectHudHudPresentation("How do I upload photos of cats?"),{kind:"text"});
+ assert.deepEqual(selectHudHudPresentation("Why can't you show pictures of cats?"),{kind:"text"});
+ assert.deepEqual(selectHudHudPresentation("Don't show me pictures of cats"),{kind:"text"});
  assert.deepEqual(selectHudHudPresentation("Does Allah mention cats?"),{kind:"text"});
 });
 
