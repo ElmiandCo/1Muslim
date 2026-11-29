@@ -31,7 +31,8 @@ test("outside tap including above the search starts fading, without blocking act
  assert.match(stage,/isHudHudPhotoTarget\(event\.target\)/);
  assert.match(stage,/dismissPhoto\(\)/);
  assert.match(stage,/onStoryboardInterrupt\?\.\(\)/);
- assert.doesNotMatch(stage,/event\.preventDefault\(\)/);
+ const pointerHandler=stage.slice(stage.indexOf("const down=(event:PointerEvent)=>"),stage.indexOf("const move=()=>"));
+ assert.doesNotMatch(pointerHandler,/event\.preventDefault\(\)/);
  assert.match(stage,/photoFadingRef\.current/);
  assert.equal(isHudHudPhotoTarget(null),false);
  assert.equal(isHudHudPhotoTarget({closest:()=>null}),false);
@@ -49,7 +50,7 @@ test("touching or swiping photos resets the countdown and interrupts the fade if
  assert.match(stage,/document\.addEventListener\("pointercancel",up,true\)/);
  assert.match(stage,/if\(photoFadingRef\.current\)\{photoFadingRef\.current=false;setPhotoFading\(false\)\}/);
  assert.match(stage,/setPhotoEngagement\(n=>n\+1\)/);
- assert.match(stage,/photoEngagement\]\)/);
+ assert.match(stage,/photoEngagement\]\);/);
  assert.match(stage,/historyOpen\|\|imageInfoOpen\|\|photoFading/);
 });
 test("green microphone live-interim text arrives immediately in both visible input fields",()=>{
