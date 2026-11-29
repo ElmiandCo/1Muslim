@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
 import styles from "./WebSearchPanel.module.css";
+import {getPrefetchedMemberResults} from "../lib/member-search-handoff";
 
 export type GlobalSearchMode="All"|"Web"|"Images"|"Videos"|"News"|"AI Overview";
 type Kind="web"|"news"|"video";
@@ -39,8 +40,17 @@ export default function WebSearchPanel({query,mode="All"}:{query:string;mode?:Gl
     if(query.trim().length<2||isImages){setData(null);return;}
     const controller=new AbortController();
     setBusy(true);setError("");setData(null);
-    void fetch("/api/web-search?q="+encodeURIComponent(query)+"&type="+vertical,{cache:"no-store",signal:controller.signal})
-      .then(async response=>{const json=await response.json();if(!response.ok)throw Error(json?.error||"Web search is unavailable.");return json as SearchData;})
+    const preloaded=vertical==="all"?getPrefetchedMemberResults(query):null;
+    void (async()=>{
+      // A member may have already loaded these sources while viewing HudHud's
+      // answer on Home. Reuse that exact completed or in-flight result.
+      const warm=preloaded?await preloaded:null;
+      if(warm)return warm as SearchData;
+      const response=await fetch("/api/web-search?q="+encodeURIComponent(query)+"&type="+vertical,{cache:"no-store",signal:controller.signal});
+      const json=await response.json();
+      if(!response.ok)throw Error(json?.error||"Web search is unavailable.");
+      return json as SearchData;
+    })()
       .then(json=>{if(!controller.signal.aborted)setData(json);})
       .catch(reason=>{if(!controller.signal.aborted)setError(reason instanceof Error?reason.message:"Unable to search");})
       .finally(()=>{if(!controller.signal.aborted)setBusy(false);});
