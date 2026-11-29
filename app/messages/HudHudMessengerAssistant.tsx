@@ -28,6 +28,7 @@ export default function HudHudMessengerAssistant({
  const confirmingRef=useRef(confirming);confirmingRef.current=confirming;
  const alive=useRef(true);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;try{recognition.current?.abort()}catch{}}},[]);
+ useEffect(()=>{if(arrivedWithHudHud)setNotice("What would you like to say? Tap HudHud to dictate.")},[arrivedWithHudHud]);
  const announce=(spoken:string)=>{
   if(!hudHudVoiceEnabled())return;
   try{
@@ -89,6 +90,11 @@ export default function HudHudMessengerAssistant({
      else if(answer==="no"){setConfirming(false);setNotice("Not sent. You can keep editing.");}
      else{setNotice("Say 'yes, send it' or 'cancel', or use the confirmation buttons.");}
      return;
+    }
+    // HudHud can also switch conversations by voice from within Messenger.
+    // Do not paste "message Ahmed" into the current recipient's draft.
+    if(!initial.trim()&&hudHudMessageRecipient(heard)){
+     onChange(initial);navigate(heard);return;
     }
     const parsed=parseHudHudDictation(heard);
     if(parsed.sendRequested){
