@@ -11,6 +11,7 @@ import SearchDraggableDisplayName from "./SearchDraggableDisplayName";
 import ProfileImmersiveStage,{type ProfileSearchRequest} from "../profile/ProfileImmersiveStage";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar} from "../lib/hudhud-storyboard";
+import {HUDHUD_VOICE_INPUT_EVENT} from "../lib/hudhud-photo-dismiss";
 import {prefetchMemberResults} from "../lib/member-search-handoff";
 import {SEARCH_HOME_LISTEN_MOTION,SEARCH_HOME_AUDIO_MOTION,
  audioTravelFromSpeaker,shouldShowAudioIntro,memberAudioGestureKey,memberAudioLaterKey,
@@ -405,7 +406,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      phrase+=(event.results[i][0]?.transcript||"")+" ";
      if(event.results[i].isFinal)final=true;
     }
-    spoken=normalizeSpokenHudHudQuestion(phrase.trim());setSearch(spoken);
+    spoken=normalizeSpokenHudHudQuestion(phrase.trim());
+    // Interim speech appears in the search field before the user finishes.
+    setSearch(spoken);
+    if(spoken)window.dispatchEvent(new CustomEvent(HUDHUD_VOICE_INPUT_EVENT,{detail:{text:spoken,source:"member-home"}}));
     if(final&&!completed&&spoken.length>2){completed=true;try{rec.stop()}catch{}}
    };
    rec.onerror=event=>{
