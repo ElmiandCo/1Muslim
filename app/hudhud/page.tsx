@@ -3,6 +3,7 @@ import "./hudhud.css";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import HudHudFocusStage,{type HudHudLine,type HudHudStoryboardPlayback} from "./HudHudFocusStage";
 import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar,requestedIllustratedVerseKey} from "../lib/hudhud-storyboard";
+import {HUDHUD_VOICE_INPUT_EVENT} from "../lib/hudhud-photo-dismiss";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
@@ -504,6 +505,9 @@ export default function HudHudPage(){
     const normalized=normalizeSpokenHudHudQuestion((prefix?prefix+" ":"")+transcript.trim());
     voiceTranscript.current=normalized;
     setDraft(normalized);
+    // First recognized interim words dismiss the photo while preserving the
+    // transcript in the visible composer until recognition finishes.
+    if(transcript.trim())window.dispatchEvent(new CustomEvent(HUDHUD_VOICE_INPUT_EVENT,{detail:{text:normalized,source:"full-hudhud"}}));
     // A complete utterance should send once, without requiring the user to tap.
     if(hasFinal&&!completed&&normalized.length>2){
      completed=true;

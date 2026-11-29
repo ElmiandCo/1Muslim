@@ -4,6 +4,7 @@ import Link from "next/link";
 import HudHudVerseCard from "../components/HudHudVerseCard";
 import type {HudHudPresentation} from "../lib/hudhud-presentation";
 import {buildHudHudStoryboard,type HudHudStoryScene} from "../lib/hudhud-storyboard";
+import {HUDHUD_PHOTO_IDLE_MS,HUDHUD_PHOTO_FADE_MS,HUDHUD_VOICE_INPUT_EVENT,isHudHudPhotoTarget} from "../lib/hudhud-photo-dismiss";
 import "./hudhud-storyboard.css";
 import "./hudhud-focus.css";
 
@@ -167,6 +168,9 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
  const storyboardActive=Boolean(storyboard&&storyboard.sessionId===sessionId&&storyboard.index===latestIndex&&scenes.length);
  const sceneIndex=storyboardActive?Math.max(0,Math.min(storyboard!.sceneIndex,scenes.length-1)):0;
  const currentScene=storyboardActive?scenes[sceneIndex]:null;
+ const photoOnScreen=Boolean(latest?.images?.length&&(
+  currentScene?currentScene.kind==="image"||currentScene.kind==="image-expanded"||currentScene.kind==="gallery"
+   :latest.presentation?.kind==="image"));
  const answerKey=sessionId+":"+(latestIndex<0?"none":latestIndex+":"+latest?.content.slice(0,80));
  const observed=useRef<string|null>(null);
  const asked=useRef(false);
@@ -180,12 +184,33 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
  const [activeImageIndex,setActiveImageIndex]=useState(0);
  const [revealCount,setRevealCount]=useState(0);
  const [activity,setActivity]=useState(0);
+ const [photoFading,setPhotoFading]=useState(false);
+ const [photoEngagement,setPhotoEngagement]=useState(0);
+ const photoFadingRef=useRef(false);
+ const photoWasDismissed=useRef(false);
+ const photoPointerActive=useRef(false);
+ const lastPhotoReset=useRef(0);
  const markActivity=()=>{const now=Date.now();if(now-lastActivity.current>550){lastActivity.current=now;setActivity(n=>n+1)}};
+ // Photo interaction restarts the completed answer's idle timer.
+ // A touch during the fade rescues the image and cancels dismissal.
+ const resetPhotoTimer=()=>{
+  if(!photoOnScreen||!visible||busy)return;
+  if(photoFadingRef.current){photoFadingRef.current=false;setPhotoFading(false)}
+  const now=Date.now();
+  if(now-lastPhotoReset.current>180){lastPhotoReset.current=now;setPhotoEngagement(n=>n+1)}
+ };
+ const dismissPhoto=()=>{
+  if(!photoOnScreen||!visible||busy||historyOpen||imageInfoOpen||photoFadingRef.current)return;
+  photoFadingRef.current=true;setPhotoFading(true);
+  if(storyboardActive&&storyboard?.playing)onStoryboardInterrupt?.();
+ };
  useEffect(()=>{if(busy){asked.current=true;setImageInfoOpen(false);setActiveImageIndex(0);setHistoryOpen(false)}},[busy]);
  useEffect(()=>{
   if(observed.current===null){observed.current=answerKey;if(latest)setVisible(true);return}
   const changed=observed.current!==answerKey;
   if(changed){
+   photoFadingRef.current=false;setPhotoFading(false);
+   photoWasDismissed.current=false;photoPointerActive.current=false;
    observed.current=answerKey;
    if(latest){setVisible(true);setIdle(false);setRevealCount(n=>n+1)}
    else{setVisible(false);setIdle(false)}
@@ -194,10 +219,69 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
   if(!busy)asked.current=false;
  },[answerKey,busy,latest]);
  useEffect(()=>{
-  if(persist||!visible||idle||historyOpen||busy||storyboardActive&&storyboard?.playing||speakingAt?.sessionId===sessionId&&speakingAt?.index===latestIndex)return;
+  if(persist||photoOnScreen||!visible||idle||historyOpen||busy||storyboardActive&&storyboard?.playing||speakingAt?.sessionId===sessionId&&speakingAt?.index===latestIndex)return;
   const timer=window.setTimeout(()=>setIdle(true),idleAfterMs);
   return()=>window.clearTimeout(timer);
  },[persist,visible,idle,historyOpen,busy,sessionId,latestIndex,answerKey,speakingAt,activity,idleAfterMs,storyboardActive,storyboard?.playing]);
+ // Count eight idle seconds after the LAST scene has finished. Browsing
+ // pauses/restarts the clock. The countdown never runs during narration.
+ useEffect(()=>{
+  if(!photoOnScreen||!visible||busy||idle||historyOpen||imageInfoOpen||photoFading
+   ||(storyboardActive&&storyboard?.playing)
+   ||(speakingAt?.sessionId===sessionId&&speakingAt.index===latestIndex))return;
+  const timer=window.setTimeout(dismissPhoto,HUDHUD_PHOTO_IDLE_MS);
+  return()=>window.clearTimeout(timer);
+ },[photoOnScreen,visible,busy,idle,historyOpen,imageInfoOpen,photoFading,
+    storyboardActive,storyboard?.playing,speakingAt,sessionId,latestIndex,answerKey,photoEngagement]);
+ // Keep images mounted for the entire two-second fade, then remove from view.
+ useEffect(()=>{
+  if(!photoFading)return;
+  const timer=window.setTimeout(()=>{
+   photoFadingRef.current=false;
+   photoWasDismissed.current=true;
+   setPhotoFading(false);setVisible(false);
+  },window.matchMedia("(prefers-reduced-motion: reduce)").matches?0:HUDHUD_PHOTO_FADE_MS);
+  return()=>window.clearTimeout(timer);
+ },[photoFading,answerKey]);
+
+ useEffect(()=>{
+  if(!photoOnScreen||!visible||busy||historyOpen)return;
+  const down=(event:PointerEvent)=>{
+   if(isHudHudPhotoTarget(event.target)){
+    photoPointerActive.current=true;resetPhotoTimer();
+   }else{
+    photoPointerActive.current=false;
+    // Document capture also covers taps ABOVE the Search Home search bar.
+    // Never preventDefault: the underlying button/input still works.
+    dismissPhoto();
+   }
+  };
+  const move=()=>{if(photoPointerActive.current)resetPhotoTimer()};
+  const up=()=>{if(photoPointerActive.current){resetPhotoTimer();photoPointerActive.current=false}};
+  document.addEventListener("pointerdown",down,true);
+  document.addEventListener("pointermove",move,true);
+  document.addEventListener("pointerup",up,true);
+  document.addEventListener("pointercancel",up,true);
+  return()=>{
+   document.removeEventListener("pointerdown",down,true);
+   document.removeEventListener("pointermove",move,true);
+   document.removeEventListener("pointerup",up,true);
+   document.removeEventListener("pointercancel",up,true);
+  };
+ },[photoOnScreen,visible,busy,historyOpen,imageInfoOpen,photoFading,storyboardActive,storyboard?.playing,answerKey]);
+
+ // Both recognition flows emit on their first NONFINAL transcript, after
+ // updating the text input. This skips waiting for pause/final recognition.
+ useEffect(()=>{
+  if(!photoOnScreen||!visible||busy)return;
+  const onVoice=(event:Event)=>{
+   const detail=(event as CustomEvent<{text?:string}>).detail;
+   if(detail?.text?.trim())dismissPhoto();
+  };
+  window.addEventListener(HUDHUD_VOICE_INPUT_EVENT,onVoice);
+  return()=>window.removeEventListener(HUDHUD_VOICE_INPUT_EVENT,onVoice);
+ },[photoOnScreen,visible,busy,photoFading,storyboardActive,storyboard?.playing,answerKey]);
+
  useEffect(()=>{
   const open=()=>{if(lines.length)setHistoryOpen(true)};
   window.addEventListener("1muslim:hudhud-show-history",open);
@@ -226,10 +310,10 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
  };
  const image=(currentScene?.kind==="image"||currentScene?.kind==="image-expanded"?currentScene.image:undefined)
   ||(latest?.presentation?.kind==="image"?latest.images?.[activeImageIndex]:undefined);
- return <div className={"hudFocusSurface"+(historyOpen?" hudHistoryIsOpen":"")} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}onClick={event=>{markActivity();if((idle||!visible)&&!busy&&event.target===event.currentTarget)reveal()}} aria-label="HudHud current answer. Swipe down to view previous answers.">
-  {latest&&visible&&!busy&&<div key={answerKey+":"+revealCount} ref={cardRef} onScroll={markActivity} className={"hudFocusCard"+(busy?" hudFocusLeaving":"")+(idle?" hudFocusIdle":"")+(revealCount%2?" hudFrameFromCenter":" hudFrameFromLeft")} onClick={()=>{if(idle)reveal()}} aria-live="polite">
+ return <div className={"hudFocusSurface"+(historyOpen?" hudHistoryIsOpen":"")} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}onClick={event=>{markActivity();if((idle||!visible)&&!busy&&!(photoOnScreen&&photoWasDismissed.current)&&event.target===event.currentTarget)reveal()}} aria-label="HudHud current answer. Swipe down to view previous answers.">
+  {latest&&visible&&!busy&&<div key={answerKey+":"+revealCount} ref={cardRef} onScroll={markActivity} className={"hudFocusCard"+(busy?" hudFocusLeaving":"")+(idle?" hudFocusIdle":"")+(photoFading?" hudImageDismissing":"")+(revealCount%2?" hudFrameFromCenter":" hudFrameFromLeft")} onClick={()=>{if(idle)reveal()}} aria-live="polite">
    <div className="hudFocusContent" onClickCapture={event=>{
-     if(storyboardActive&&storyboard?.playing&&(event.target as HTMLElement).closest(".hudStoryScene"))onStoryboardInterrupt?.();
+     if(!photoOnScreen&&storyboardActive&&storyboard?.playing&&(event.target as HTMLElement).closest(".hudStoryScene"))onStoryboardInterrupt?.();
     }}>{currentScene
      ?<><HudHudStorySceneView key={answerKey+":"+(currentScene.kind==="passage"?"passage":currentScene.kind==="image"||currentScene.kind==="image-expanded"?"hero":sceneIndex)} scene={currentScene} activeChar={storyboard?.activeChar??-1}
        onImageOpen={photoIndex=>{
