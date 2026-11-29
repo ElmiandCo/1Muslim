@@ -74,7 +74,7 @@ export default function HudHudPage(){
  const [actionsOpen,setActionsOpen]=useState(false);
  const [readAloud,setReadAloud]=useState(true);
  const voicePlayer=useRef<ReturnType<typeof createHudHudAiVoicePlayer>|null>(null);
- const thinkingTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+ const thinkingTimer=useRef<number|null>(null);
  const thinkingRun=useRef(0);
  const thinkingSpeech=useRef(false);
  const thinkingTurn=useRef(0);
