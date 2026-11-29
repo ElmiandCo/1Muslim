@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {hudHudSlideWindow,isHudHudSlide,insertHudHudMediaInterlude,interleaveHudHudMediaIntoText} from "../app/lib/hudhud-slide-timeline.ts";
+import {readFileSync} from "node:fs";
+import {hudHudSlideWindow,isHudHudSlide,insertHudHudMediaInterlude,interleaveHudHudMediaIntoText,selectHudHudNarrationBeats} from "../app/lib/hudhud-slide-timeline.ts";
 
 const text=(id,n=1)=>({id,kind:"text",text:"A meaningful sentence. ".repeat(n)});
 const photo={id:"photo1",kind:"image",imageUrl:"https://images.example.org/dog.jpg",alt:"A dog",sourceUrl:"https://example.org/dog",provenance:{kind:"retrieved",provider:"Approved image search"},narration:"Look at this photo."};
@@ -48,4 +49,35 @@ test("Arabic and other Unicode content are never generated or lost",()=>{
  const slides=interleaveHudHudMediaIntoText([{id:"verse-summary",kind:"text",text:content}],"verse-summary",28,photo);
  assert.equal(slides[0].text+slides[2].text,content);
  assert.equal(slides.length,3);
+});
+
+
+test("narrates more than eight source-exact passages without losing the ending",()=>{
+ const lines=Array.from({length:35},(_,i)=>
+  "Sentence "+(i+1)+" carries original information and supporting context. ");
+ let cursor=0;
+ const passages=lines.map(line=>{
+  const part={start:cursor,end:cursor+line.trimEnd().length,text:line.trimEnd()};
+  cursor+=line.length;
+  return part;
+ });
+ const chosen=selectHudHudNarrationBeats(passages,lines.join("").length);
+ assert.ok(chosen.length>8,"A long explanation should extend beyond the old eight-scene cap");
+ assert.ok(chosen.length<=22,"Narration must remain bounded for latency and cost");
+ assert.deepEqual(chosen[0],passages[0]);
+ assert.deepEqual(chosen.at(-1),passages.at(-1));
+ assert.deepEqual(chosen.map(s=>s.start),[...chosen.map(s=>s.start)].sort((a,b)=>a-b));
+ for(const part of chosen)assert.equal(lines.join("").slice(part.start,part.end),part.text);
+ const source=passages.map(p=>p.text);
+ assert.deepEqual(selectHudHudNarrationBeats(passages,150).map(x=>x.text),source.slice(0,3));
+});
+
+test("production storyboard consumes timeline windows rather than truncating at scene eight",()=>{
+ const source=readFileSync(new URL("../app/lib/hudhud-storyboard.ts",import.meta.url),"utf8");
+ const player=readFileSync(new URL("../app/hudhud/page.tsx",import.meta.url),"utf8");
+ assert.match(source,/hudHudSlideWindow\(slides,offset,6\)/);
+ assert.match(source,/selectHudHudNarrationBeats\(parts,source.length\)/);
+ assert.doesNotMatch(source,/return scenes\.slice\(0,8\)/);
+ assert.match(player,/const scenes=buildHudHudStoryboard\(line\)/);
+ assert.match(player,/for\(let index=0;index<scenes.length;index\+\+\)/);
 });
