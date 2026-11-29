@@ -5,6 +5,7 @@ import "./messenger-clean-inbox.css";
 import "./messenger-clean-responsive.css";
 import "./messenger-reference-polish.css";
 import "./messenger-rebuild.css";
+import "./hudhud-messenger-upgrade.css";
 
 export default function MessengerLayout({children}:{children:React.ReactNode}){
  return <div className="muslimMessengerFrame">
