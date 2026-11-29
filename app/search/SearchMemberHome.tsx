@@ -74,7 +74,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const [voiceError,setVoiceError]=useState("");
  const [listeningIntroPhase,setListeningIntroPhase]=useState<SearchHomeListeningPhase>("center");
  const listenIntroStarted=useRef(false);
- const listenIntroTimers=useRef<Array<ReturnType<typeof setTimeout>>>([]);
+ const listenIntroTimers=useRef<number[]>([]);
  const [audioIntroPhase,setAudioIntroPhase]=useState<SearchHomeAudioIntroPhase>("hidden");
  const [audioIntroTravel,setAudioIntroTravel]=useState<SearchHomeAudioTravel|null>(null);
  const audioIntroOwner=useRef<string|null>(null);
