@@ -184,3 +184,51 @@
  .hudStoryArticleSentence,.hudStoryGlideBar{transition:none!important;animation:none!important}
  .hudStoryArticleScroll{scroll-behavior:auto!important}
 }
+
+/* Cinematic photo sequence: the image DOM remains mounted from slide one
+   to slide two. Its size animates while the caption glides offscreen; gallery
+   arrives from the right as a new scene. Original photos are never cropped. */
+.hudFocusContent .hudStorySceneimage,.hudFocusContent .hudStorySceneimage-expanded{
+ width:100%;max-width:100%;justify-content:center;overflow:visible;
+}
+.hudStoryHero{
+ display:flex;flex-direction:column;align-items:center;gap:12px;
+ width:min(660px,91%);min-width:0;max-width:100%;padding:0;margin:auto;
+ text-align:center;background:transparent;border:0;color:inherit;cursor:pointer;
+ transition:width .78s cubic-bezier(.17,.74,.22,1),transform .78s cubic-bezier(.17,.74,.22,1);
+}
+.hudStoryHero>img{
+ width:100%;height:min(42dvh,430px);min-height:180px;object-fit:contain;
+ border-radius:18px;background:#f2f6f4;
+ box-shadow:0 17px 45px #1f383317;
+ transition:height .78s cubic-bezier(.17,.74,.22,1),border-radius .78s cubic-bezier(.17,.74,.22,1),
+  box-shadow .78s cubic-bezier(.17,.74,.22,1);
+}
+.hudStoryHeroDescription{display:flex;flex-direction:column;gap:5px;max-height:120px;overflow:hidden;
+ font-size:clamp(13px,2vw,18px);line-height:1.4;
+ opacity:1;transform:translateY(0);transition:opacity .5s ease,max-height .6s ease,transform .67s cubic-bezier(.2,.8,.2,1);
+}
+.hudStoryHeroDescription strong{font-weight:650}
+.hudStoryHeroDescription small{font-size:11px;color:#819088;font-weight:450}
+.hudStoryHeroExpanded{width:min(100%,1050px)}
+.hudStoryHeroExpanded>img{
+ height:min(67dvh,740px);border-radius:12px;box-shadow:0 20px 55px #1f38331c;
+}
+.hudStoryHeroExpanded .hudStoryHeroDescription{
+ opacity:0;max-height:0;transform:translateY(50px);pointer-events:none;margin:0;
+}
+.hudStoryHero:focus-visible{outline:3px solid #21865b;outline-offset:6px;border-radius:15px}
+.hudFocusContent .hudStoryScenegallery{animation:hudStoryGalleryEnter .63s cubic-bezier(.18,.78,.2,1) both}
+@keyframes hudStoryGalleryEnter{
+ from{opacity:0;transform:translate3d(34px,0,0)}
+ to{opacity:1;transform:translate3d(0,0,0)}
+}
+@media(max-width:650px){
+ .hudStoryHero{width:min(100%,460px);gap:10px}
+ .hudStoryHero>img{height:min(42dvh,415px);min-height:135px;border-radius:14px}
+ .hudStoryHeroExpanded>img{height:min(66dvh,645px);border-radius:9px}
+}
+@media(prefers-reduced-motion:reduce){
+ .hudStoryHero,.hudStoryHero>img,.hudStoryHeroDescription{transition:none!important}
+ .hudFocusContent .hudStoryScenegallery{animation:none!important}
+}

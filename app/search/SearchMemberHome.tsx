@@ -9,6 +9,8 @@ import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import SearchFeatureRails from "./SearchFeatureRails";
 import SearchDraggableDisplayName from "./SearchDraggableDisplayName";
 import ProfileImmersiveStage,{type ProfileSearchRequest} from "../profile/ProfileImmersiveStage";
+import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
+import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar} from "../lib/hudhud-storyboard";
 import {prefetchMemberResults} from "../lib/member-search-handoff";
 import {SEARCH_HOME_LISTEN_MOTION,SEARCH_HOME_AUDIO_MOTION,
  audioTravelFromSpeaker,shouldShowAudioIntro,memberAudioGestureKey,memberAudioLaterKey,
@@ -72,6 +74,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const [spokenChars,setSpokenChars]=useState(0);
  const [voiceOn,setVoiceOn]=useState(true);
  const [voiceError,setVoiceError]=useState("");
+ const [homeStoryboard,setHomeStoryboard]=useState<HudHudStoryboardPlayback|null>(null);
+ const homeImageReply=useRef<{line:HudHudLine;index:number}|null>(null);
+ const homeSceneWait=useRef<(()=>void)|null>(null);
  const [listeningIntroPhase,setListeningIntroPhase]=useState<SearchHomeListeningPhase>("center");
  const listenIntroStarted=useRef(false);
  const listenIntroTimers=useRef<number[]>([]);
@@ -231,6 +236,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   setListening(false);
  };
  const stopAudio=()=>{
+  homeSceneWait.current?.();homeSceneWait.current=null;
+  setHomeStoryboard(current=>current?.playing?{...current,playing:false,activeChar:-1}:current);
   audioEpoch.current++;
   voicePlayer.current?.stop();
   if(resumeTimer.current){window.clearTimeout(resumeTimer.current);resumeTimer.current=null}
@@ -295,7 +302,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const runQuestion=(text:string,mode:"search"|"hudhud")=>{
   const question=text.trim().slice(0,900);
   if(!question)return;
-  stopRecognition();stopAudio();
+  stopRecognition();stopAudio();setHomeStoryboard(null);homeImageReply.current=null;
   userInput.current?.blur();setFocused(false);setSearch("");
   setVoiceError("");setThinking(true);
   // Fetch the independent web results while HudHud presents the Home answer.
@@ -303,14 +310,85 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   void prefetchMemberResults(question);
   setRequest({query:question,mode,token:++requestSequence.current});
  };
+ /** Image-forward Search Home uses the exact same sourced slides as
+  * fullscreen HudHud. Every slide changes after its own voice finishes.
+  * Without audible playback, display readable timed photos instead. */
+ const playHomeImageStory=(line:HudHudLine,index:number)=>{
+  const scenes=buildHudHudStoryboard(line);
+  if(!scenes.some(scene=>scene.kind==="image"))return;
+  homeImageReply.current={line,index};
+  lastSpokenText.current=scenes[0]?.narration||"";
+  stopRecognition();stopAudio();
+  const epoch=++audioEpoch.current;
+  const target={sessionId:"profile-search",index};
+  setHomeStoryboard({...target,sceneIndex:0,activeChar:-1,playing:true});
+  setVoiceNeedsTap(false);
+  speechActive.current=true;
+  let audible=voiceOnRef.current&&!soundIntroGate.current;
+  if(audible)setSpeechPending(true);
+  const wait=(ms:number)=>new Promise<void>(resolve=>{
+   let completed=false;
+   const finish=()=>{if(completed)return;completed=true;clearTimeout(timer);homeSceneWait.current=null;resolve()};
+   const timer=window.setTimeout(finish,ms);
+   homeSceneWait.current=finish;
+  });
+  void (async()=>{
+   for(let sceneIndex=0;sceneIndex<scenes.length;sceneIndex++){
+    if(epoch!==audioEpoch.current||document.hidden)return;
+    const scene=scenes[sceneIndex];
+    setHomeStoryboard({...target,sceneIndex,activeChar:-1,playing:true});
+    if(audible){
+     setSpeechPending(true);
+     const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
+     if(sceneIndex>0&&!reduced())await player.playTransitionWhoosh();
+     if(epoch!==audioEpoch.current||document.hidden)return;
+     let nativeBoundary=false;
+     const played=await player.play(scene.narration,()=>{
+      if(epoch!==audioEpoch.current)return;
+      setSpeechPending(false);setSpeaking(true);
+     },{
+      onBoundary:char=>{
+       if(epoch!==audioEpoch.current)return;
+       nativeBoundary=true;setHomeStoryboard({...target,sceneIndex,activeChar:char,playing:true});
+      },
+      onProgress:(elapsed,duration)=>{
+       if(epoch!==audioEpoch.current||nativeBoundary)return;
+       setHomeStoryboard({...target,sceneIndex,activeChar:approximateStoryWordChar(scene.narration,elapsed,duration),playing:true});
+      }
+     });
+     if(epoch!==audioEpoch.current)return;
+     setSpeaking(false);
+     if(!played){audible=false;setSpeechPending(false);
+      if(voiceOnRef.current&&!soundIntroGate.current){setVoiceNeedsTap(true);setVoiceError("Tap to hear HudHud. Check your device volume.");}
+     }
+    }
+    if(!audible){
+     setSpeechPending(false);
+     await wait(storySceneHoldMs(scene));
+    }
+   }
+   if(epoch!==audioEpoch.current)return;
+   setHomeStoryboard({...target,sceneIndex:scenes.length-1,activeChar:-1,playing:false});
+   speechActive.current=false;setSpeaking(false);setSpeechPending(false);
+   setMicCooldown(true);
+   resumeTimer.current=setTimeout(()=>setMicCooldown(false),1400);
+  })();
+ };
  const retryLastVoice=()=>{
   if(!voiceOnRef.current||!lastSpokenText.current)return;
   const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());player.prime();
-  say(lastSpokenText.current);
+  if(homeImageReply.current){
+   playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index);
+  }else say(lastSpokenText.current);
  };
- const onReply=(answer:string)=>{
+ const onReply=(answer:string,line:HudHudLine,index:number)=>{
   setThinking(false);
-  if(voiceOnRef.current)say(answer);
+  if(line.images?.length&&line.presentation?.kind==="image"){
+   playHomeImageStory(line,index);
+  }else{
+   homeImageReply.current=null;setHomeStoryboard(null);
+   if(voiceOnRef.current)say(answer);
+  }
  };
  const onSettled=()=>setThinking(false);
  const startRecognition=()=>{
@@ -362,7 +440,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   setAudioIntroPhase("hidden");setVoiceNeedsTap(false);setVoiceError("");
   if(member?.id){try{localStorage.setItem(memberAudioGestureKey(member.id),"1")}catch{}}
   window.dispatchEvent(new CustomEvent("1muslim:media-audio-gesture",{detail:{source:"hudhud-member-home"}}));
-  if(lastSpokenText.current)say(lastSpokenText.current);
+  if(homeImageReply.current)playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index);
+  else if(lastSpokenText.current)say(lastSpokenText.current);
  };
  const deferFirstVisitSound=()=>{
   soundIntroGate.current=false;
@@ -462,7 +541,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     {voiceError&&!voiceNeedsTap&&<button type="button" className={"smhError smhErrorAction"+(voiceOn?" smhErrorNeutral":"")} role="status" onClick={()=>{setVoiceError("");if(!voiceOnRef.current)toggleVoice();else toggleMic()}}>{voiceError}</button>}
   </section>
   <div className="smhResponseSpace">
-   <ProfileImmersiveStage request={request} onReply={onReply} onSettled={onSettled} persist={false} showEmpty={false} speaking={speaking} spokenChars={spokenChars}/>
+   <ProfileImmersiveStage request={request} onReply={onReply} onSettled={onSettled} persist={Boolean(homeStoryboard)} showEmpty={false} speaking={speaking} spokenChars={spokenChars}
+     storyboard={homeStoryboard} onStoryboardInterrupt={stopAudio}
+     onStoryboardReplay={()=>{if(homeImageReply.current)playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index)}}/>
    {request&&<Link className="smhAllResults" href={"/search?q="+encodeURIComponent(request.query)}
     onClick={event=>{
      if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;

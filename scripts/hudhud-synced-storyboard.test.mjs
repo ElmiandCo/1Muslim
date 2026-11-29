@@ -11,11 +11,11 @@ test("single HudHud answer sequences independently sourced image, Quran, cited h
  const line={role:"assistant",content:"Start with kindness. Faith encourages care for others.",
   presentation:{kind:"image",query:"a dog"},images:[image],verses:[verse],verifiedHadith:hadith};
  const story=buildHudHudStoryboard(line);
- assert.deepEqual(story.map(s=>s.kind),["image","verse","hadith","answer"]);
+ assert.deepEqual(story.map(s=>s.kind),["image","image-expanded","verse","hadith","answer"]);
  assert.equal(story[0].image.imageUrl,image.imageUrl);
- assert.equal(story[1].verse.arabic,verse.arabic);
- assert.equal(story[2].hadith.sourceUrl,hadith.sourceUrl);
- assert.equal(story[3].text,"Faith encourages care for others.");
+ assert.equal(story[2].verse.arabic,verse.arabic);
+ assert.equal(story[3].hadith.sourceUrl,hadith.sourceUrl);
+ assert.equal(story[4].text,"Faith encourages care for others.");
  assert.ok(story.every(s=>s.narration.length>0));
 });
 test("image requests deliver up to fifteen provider-backed photos in swipeable three-image grids",()=>{
@@ -23,17 +23,17 @@ test("image requests deliver up to fifteen provider-backed photos in swipeable t
   imageUrl:"https://commons.wikimedia.org/img-"+i+".jpg",
   pageUrl:"https://commons.wikimedia.org/wiki/Photo_"+i}));
  const story=buildHudHudStoryboard({role:"assistant",content:"Here are real photos of cats.",presentation:{kind:"image",query:"cats"},images:photos});
- assert.deepEqual(story.map(s=>s.kind),["image","gallery"]);
+ assert.deepEqual(story.map(s=>s.kind),["image","image-expanded","gallery"]);
  assert.equal(story[0].image.imageUrl,photos[0].imageUrl);
- assert.deepEqual(story[1].images.map(p=>p.imageUrl),photos.map(p=>p.imageUrl));
+ assert.deepEqual(story[2].images.map(p=>p.imageUrl),photos.slice(1).map(p=>p.imageUrl));
  const capped=buildHudHudStoryboard({role:"assistant",content:"Here are real photos of cats.",
   presentation:{kind:"image",query:"cats"},images:[...photos,{...image,title:"Sixteenth photo"}]});
- assert.equal(capped[1].images.length,15);
- assert.equal(capped[1].images[14].imageUrl,photos[14].imageUrl);
- assert.equal(capped[1].images.some(p=>p.title==="Sixteenth photo"),false);
+ assert.equal(capped[2].images.length,14);
+ assert.equal(capped[2].images[13].imageUrl,photos[14].imageUrl);
+ assert.equal(capped[2].images.some(p=>p.title==="Sixteenth photo"),false);
  assert.equal(story.at(-1).kind,"gallery","The last scene keeps real photos visible, not a text-only instruction");
  assert.deepEqual(buildHudHudStoryboard({role:"assistant",content:"Here is a photo. Tap it for details.",
-  presentation:{kind:"image",query:"a cat"},images:[image]}).map(s=>s.kind),["image"],
+  presentation:{kind:"image",query:"a cat"},images:[image]}).map(s=>s.kind),["image","image-expanded"],
   "When only one verified photo exists, do not present an empty final text slide");
  const route=read("app/api/discover/ask/route.ts");
  const home=read("app/profile/ProfileImmersiveStage.tsx");

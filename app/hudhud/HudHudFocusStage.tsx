@@ -132,10 +132,14 @@ function HudHudStoryPassage({scene,activeChar}:{
 
 function HudHudStorySceneView({scene,activeChar,onImageOpen}:{scene:HudHudStoryScene;activeChar:number;onImageOpen:(photoIndex?:number)=>void}){
  return <div className={"hudStoryScene hudStoryScene"+scene.kind} aria-label={"HudHud "+scene.kind+" scene"}>
-  {scene.kind==="image"&&<button type="button" className="hudStoryImage" onClick={()=>onImageOpen()} aria-label={"View image source for "+scene.image.title}>
+  {(scene.kind==="image"||scene.kind==="image-expanded")&&<button type="button"
+   className={"hudStoryHero"+(scene.kind==="image-expanded"?" hudStoryHeroExpanded":"")}
+   onClick={()=>onImageOpen()} aria-label={"Expand photo and view its original source: "+scene.image.title}>
    <img src={scene.image.imageUrl} alt={scene.image.title} loading="eager" referrerPolicy="no-referrer"
     onError={e=>{if(e.currentTarget.src!==scene.image.thumbnailUrl)e.currentTarget.src=scene.image.thumbnailUrl}}/>
-   <span>{scene.image.title}<small>{scene.image.source}</small></span>
+   <span className="hudStoryHeroDescription">
+    <strong>{scene.image.title}</strong><small>{scene.image.source} · Verified external photo</small>
+   </span>
   </button>}
   {scene.kind==="gallery"&&<HudHudPhotoCarousel photos={scene.images} onImageOpen={index=>onImageOpen(index)}/>}
   {scene.kind==="verse"&&<div className="hudVersePresentation"><HudHudVerseCard featured verseKey={scene.verse.key}
@@ -151,7 +155,7 @@ function HudHudStorySceneView({scene,activeChar,onImageOpen}:{scene:HudHudStoryS
    <span>{m.kind}</span><strong>{m.title}</strong></Link>)}</div>}
   {scene.kind==="answer"
    ?<p className="hudStoryTakeaway"><HudHudStoryCaption text={scene.text} activeChar={activeChar}/></p>
-   :scene.kind!=="passage"&&scene.kind!=="gallery"&&<p className="hudStoryNarration"><HudHudStoryCaption text={scene.narration} activeChar={activeChar}/></p>}
+   :scene.kind!=="passage"&&scene.kind!=="gallery"&&scene.kind!=="image-expanded"&&<p className="hudStoryNarration"><HudHudStoryCaption text={scene.narration} activeChar={activeChar}/></p>}
  </div>;
 }
 
@@ -220,16 +224,16 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
   if(dy>0&&!historyOpen&&start.scrollTop<3&&lines.length){setHistoryOpen(true);setImageInfoOpen(false)}
   if(dy<0&&historyOpen&&(event.target as HTMLElement).closest(".hudHistoryTop"))setHistoryOpen(false);
  };
- const image=(currentScene?.kind==="image"?currentScene.image:undefined)
+ const image=(currentScene?.kind==="image"||currentScene?.kind==="image-expanded"?currentScene.image:undefined)
   ||(latest?.presentation?.kind==="image"?latest.images?.[activeImageIndex]:undefined);
  return <div className={"hudFocusSurface"+(historyOpen?" hudHistoryIsOpen":"")} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}onClick={event=>{markActivity();if((idle||!visible)&&!busy&&event.target===event.currentTarget)reveal()}} aria-label="HudHud current answer. Swipe down to view previous answers.">
-  {latest&&visible&&<div key={answerKey+":"+revealCount} ref={cardRef} onScroll={markActivity} className={"hudFocusCard"+(busy?" hudFocusLeaving":"")+(idle?" hudFocusIdle":"")+(revealCount%2?" hudFrameFromCenter":" hudFrameFromLeft")} onClick={()=>{if(idle)reveal()}} aria-live="polite">
+  {latest&&visible&&!busy&&<div key={answerKey+":"+revealCount} ref={cardRef} onScroll={markActivity} className={"hudFocusCard"+(busy?" hudFocusLeaving":"")+(idle?" hudFocusIdle":"")+(revealCount%2?" hudFrameFromCenter":" hudFrameFromLeft")} onClick={()=>{if(idle)reveal()}} aria-live="polite">
    <div className="hudFocusContent" onClickCapture={event=>{
      if(storyboardActive&&storyboard?.playing&&(event.target as HTMLElement).closest(".hudStoryScene"))onStoryboardInterrupt?.();
     }}>{currentScene
-     ?<><HudHudStorySceneView key={answerKey+":"+(currentScene.kind==="passage"?"passage":sceneIndex)} scene={currentScene} activeChar={storyboard?.activeChar??-1}
+     ?<><HudHudStorySceneView key={answerKey+":"+(currentScene.kind==="passage"?"passage":currentScene.kind==="image"||currentScene.kind==="image-expanded"?"hero":sceneIndex)} scene={currentScene} activeChar={storyboard?.activeChar??-1}
        onImageOpen={photoIndex=>{
-        if(currentScene?.kind==="image")
+        if(currentScene?.kind==="image"||currentScene?.kind==="image-expanded")
          setActiveImageIndex(Math.max(0,latest?.images?.findIndex(photo=>photo.pageUrl===currentScene.image.pageUrl)??0));
         else if(currentScene?.kind==="gallery")setActiveImageIndex(photoIndex??0);
         setImageInfoOpen(true);setIdle(false);
