@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import {useEffect,useRef,useState,type FormEvent} from "react";
+import {useEffect,useRef,useState,type FormEvent,type CSSProperties} from "react";
 import {createClient} from "../../utils/supabase/client";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
@@ -10,6 +10,10 @@ import SearchFeatureRails from "./SearchFeatureRails";
 import SearchDraggableDisplayName from "./SearchDraggableDisplayName";
 import ProfileImmersiveStage,{type ProfileSearchRequest} from "../profile/ProfileImmersiveStage";
 import {prefetchMemberResults} from "../lib/member-search-handoff";
+import {SEARCH_HOME_LISTEN_MOTION,SEARCH_HOME_AUDIO_MOTION,
+ audioTravelFromSpeaker,shouldShowAudioIntro,memberAudioGestureKey,memberAudioLaterKey,
+ type SearchHomeListeningPhase,type SearchHomeAudioIntroPhase,type SearchHomeAudioTravel
+} from "./search-home-intro";
 import "./search-member-home.css";
 
 type Member={
@@ -68,6 +72,14 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const [spokenChars,setSpokenChars]=useState(0);
  const [voiceOn,setVoiceOn]=useState(true);
  const [voiceError,setVoiceError]=useState("");
+ const [listeningIntroPhase,setListeningIntroPhase]=useState<SearchHomeListeningPhase>("center");
+ const listenIntroStarted=useRef(false);
+ const listenIntroTimers=useRef<Array<ReturnType<typeof setTimeout>>>([]);
+ const [audioIntroPhase,setAudioIntroPhase]=useState<SearchHomeAudioIntroPhase>("hidden");
+ const [audioIntroTravel,setAudioIntroTravel]=useState<SearchHomeAudioTravel|null>(null);
+ const audioIntroOwner=useRef<string|null>(null);
+ const soundIntroGate=useRef(false);
+ const headerSpeaker=useRef<HTMLButtonElement>(null);
  const recognition=useRef<Recognition|null>(null);
  const requestSequence=useRef(0);
  const userInput=useRef<HTMLInputElement>(null);
@@ -131,6 +143,40 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   }).catch(()=>{});
   return()=>{live=false};
  },[]);
+
+ // Run the listening status's six-second centered hold, two-second glide
+ // and one-second-after-arrival collapse just ONCE per signed-in visit.
+ // Recognition can restart frequently on Safari, so never restart the
+ // animation merely because the recognition session reconnects.
+ useEffect(()=>{
+  if(!listening||!member?.id||listenIntroStarted.current)return;
+  listenIntroStarted.current=true;
+  if(reduced()){setListeningIntroPhase("compact");return}
+  const {centeredMs,slideMs,collapseDelayMs}=SEARCH_HOME_LISTEN_MOTION;
+  listenIntroTimers.current=[
+   window.setTimeout(()=>setListeningIntroPhase("gliding"),centeredMs),
+   window.setTimeout(()=>setListeningIntroPhase("left"),centeredMs+slideMs),
+   window.setTimeout(()=>setListeningIntroPhase("compact"),centeredMs+slideMs+collapseDelayMs),
+  ];
+ },[listening,member?.id]);
+ useEffect(()=>()=>{for(const timer of listenIntroTimers.current)clearTimeout(timer)},[]);
+
+ // iOS WebKit needs an actual touch/key gesture to start audible WebAudio.
+ // The first-visit flying speaker is a gesture target, not a fake native
+ // browser permission dialog. Keep existing voice preference off/on honest.
+ useEffect(()=>{
+  if(!member?.id||audioIntroOwner.current===member.id)return;
+  audioIntroOwner.current=member.id;
+  if(!shouldShowAudioIntro(member.id,localStorage,sessionStorage))return;
+  const origin=headerSpeaker.current?.getBoundingClientRect();
+  if(!origin)return;
+  setAudioIntroTravel(audioTravelFromSpeaker(origin,{width:window.innerWidth,height:window.innerHeight}));
+  soundIntroGate.current=true;
+  setAudioIntroPhase(reduced()?"ready":"travel");
+  if(reduced())return;
+  const timer=window.setTimeout(()=>setAudioIntroPhase("ready"),SEARCH_HOME_AUDIO_MOTION.travelMs);
+  return()=>window.clearTimeout(timer);
+ },[member?.id]);
 
  // The typing is presentation only: never place the simulated text in the actual search input.
  useEffect(()=>{
@@ -217,6 +263,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const say=(text:string,onEnd?:()=>void)=>{
   if(!voiceOnRef.current){onEnd?.();return}
   lastSpokenText.current=text;
+  if(soundIntroGate.current){onEnd?.();return}
   // Half duplex: the same microphone must NEVER recognize HudHud's own output.
   stopRecognition();stopAudio();
   const epoch=++audioEpoch.current;
@@ -305,8 +352,39 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   const timer=setTimeout(startRecognition,550);
   return()=>clearTimeout(timer);
  },[autoMicEnabled,member?.id,paused,nameEditor,pageVisible,micPermission,listening,thinking,speaking,micCooldown,focused,search]);
+ const enableFirstVisitSound=()=>{
+  // Must run synchronously in the click handler: awaiting promises first
+  // loses transient user activation on iPhone Safari.
+  const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
+  player.prime();
+  soundIntroGate.current=false;
+  voiceOnRef.current=true;setHudHudVoiceEnabled(true);setVoiceOn(true);
+  setAudioIntroPhase("hidden");setVoiceNeedsTap(false);setVoiceError("");
+  if(member?.id){try{localStorage.setItem(memberAudioGestureKey(member.id),"1")}catch{}}
+  window.dispatchEvent(new CustomEvent("1muslim:media-audio-gesture",{detail:{source:"hudhud-member-home"}}));
+  if(lastSpokenText.current)say(lastSpokenText.current);
+ };
+ const deferFirstVisitSound=()=>{
+  soundIntroGate.current=false;
+  setAudioIntroPhase("hidden");
+  // "Not now" means the page stays muted, not that permission was granted.
+  voiceOnRef.current=false;setHudHudVoiceEnabled(false);setVoiceOn(false);
+  stopAudio();setVoiceNeedsTap(false);
+  if(member?.id){try{sessionStorage.setItem(memberAudioLaterKey(member.id),"1")}catch{}}
+ };
+ const audioIntroStyle=audioIntroTravel?{
+  "--smh-audio-from-x":audioIntroTravel.fromX+"px",
+  "--smh-audio-from-y":audioIntroTravel.fromY+"px",
+  "--smh-audio-down-x":audioIntroTravel.downX+"px",
+  "--smh-audio-down-y":audioIntroTravel.downY+"px",
+  "--smh-audio-near-x":audioIntroTravel.nearX+"px",
+  "--smh-audio-near-y":audioIntroTravel.nearY+"px",
+  "--smh-audio-over-x":audioIntroTravel.overshootX+"px",
+  "--smh-audio-over-y":audioIntroTravel.overshootY+"px",
+ } as CSSProperties:undefined;
  const toggleVoice=()=>{
   const next=!voiceOnRef.current;
+  if(next){const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());player.prime()}
   voiceOnRef.current=next;setHudHudVoiceEnabled(next);setVoiceOn(next);
   if(!next){stopAudio();setVoiceNeedsTap(false);setVoiceError(firstHudHudMuteNotice()?"HudHud voice is off. Tap the speaker to enable.":"");}
   else {setVoiceError("");if(lastSpokenText.current)window.setTimeout(()=>say(lastSpokenText.current),0)}
@@ -331,9 +409,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   setNameSaving(false);
  };
  const displayName=nameOf(member);
- return <main className={"smhPage dsPage dsHomeMode"+(night?" smhNight":"")+(arriving?" smhArriving":"")} aria-label="Your One Muslim Search Home">
+ return <main className={"smhPage dsPage dsHomeMode"+(night?" smhNight":"")+(arriving?" smhArriving":"")+(audioIntroPhase!=="hidden"?" smhVoiceIntroActive":"")} aria-label="Your One Muslim Search Home">
   <header className="smhHeader">
-   <div className="smhHeaderLeft"><button type="button" className="smhHeaderSpeaker" aria-label={voiceOn?"Mute HudHud voice":"Enable HudHud voice"} title={voiceOn?"HudHud voice on":"HudHud voice off"} aria-pressed={voiceOn} onClick={toggleVoice}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4"/>{voiceOn?<><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>:<path d="m17 9 5 6m0-6-5 6"/>}</svg></button><Link className="smhLogo" href="/search" aria-label="One Muslim.Live home"><AnimatedMuslimBrand/><span className="smhLogoLive">.Live</span></Link></div>
+   <div className="smhHeaderLeft"><button type="button" ref={headerSpeaker} className="smhHeaderSpeaker" aria-label={voiceOn?"Mute HudHud voice":"Enable HudHud voice"} title={voiceOn?"HudHud voice on":"HudHud voice off"} aria-pressed={voiceOn} onClick={toggleVoice}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4"/>{voiceOn?<><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>:<path d="m17 9 5 6m0-6-5 6"/>}</svg></button><Link className="smhLogo" href="/search" aria-label="One Muslim.Live home"><AnimatedMuslimBrand/><span className="smhLogoLive">.Live</span></Link></div>
    <nav aria-label="Account shortcuts" className="smhUtilities">
     <Link className="smhOrb smhPlus" href="/create" aria-label="Open Creator Studio to add a post" title="Create">+</Link>
     <button className="smhOrb" aria-label="Settings" title="Settings" type="button" onClick={()=>window.dispatchEvent(new CustomEvent("1muslim:open-settings",{detail:{section:"home"}}))}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M10 2h4l.6 2.4 1.6.9 2.4-.7 2 3.5-1.8 1.7v1.9l1.8 1.7-2 3.5-2.4-.7-1.6.9L14 20h-4l-.6-2.4-1.6-.9-2.4.7-2-3.5 1.8-1.7v-1.9L3.4 8.6l2-3.5 2.4.7 1.6-.9L10 2Z"/></svg></button>
@@ -358,11 +436,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       <button className="smhSubmit" type="submit" disabled={!search.trim()||thinking} aria-label="Ask HudHud">↗</button>
     </form>
     {(listening||speaking||speechPending||thinking||paused||!autoMicEnabled||micPermission==="denied"||micPermission==="needs-tap"||micPermission==="unsupported")&&
-     <div className="smhVoiceLine" aria-live="polite">
+     <div className={"smhVoiceLine"+(listening?" smhVoiceLineListening smhListenPhase"+listeningIntroPhase:"")} aria-live="polite">
       {listening?<div className="smhListeningControls">
         <button className="smhListening smhListenControl" type="button" onClick={toggleMic}
          aria-label="Pause HudHud microphone listening" title="Tap to pause listening">
-         <i aria-hidden="true"/>Listening…
+         <i aria-hidden="true"/><span className="smhListeningLabel">Listening…</span>
         </button>
 
        </div>:
@@ -398,6 +476,25 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     {nameError&&<p role="alert">{nameError}</p>}
     <div><button type="button" onClick={()=>setNameEditor(false)} disabled={nameSaving}>Cancel</button><button type="submit" disabled={nameSaving}>{nameSaving?"Saving…":"Save"}</button></div>
    </form>
+  </div>}
+  {audioIntroPhase!=="hidden"&&audioIntroTravel&&<div
+   className={"smhAudioIntroOverlay"+(audioIntroPhase==="travel"?" smhAudioIntroTravel":" smhAudioIntroReady")}
+   style={audioIntroStyle} role="group" aria-label="Enable HudHud sound on this device">
+   <button type="button" className="smhAudioIntroSpeaker" onClick={enableFirstVisitSound}
+    disabled={audioIntroPhase==="travel"} aria-label="Enable HudHud voice audio" title="Enable HudHud sound">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+     <path d="M4 9v6h4l5 4V5L8 9H4"/>
+     <path d="M16 9a4 4 0 0 1 0 6"/>
+     <path d="M19 6a8 8 0 0 1 0 12"/>
+    </svg>
+   </button>
+   {audioIntroPhase==="ready"&&<div className="smhAudioIntroPrompt" role="status">
+    <strong>Enable HudHud sound</strong>
+    <p>Tap the speaker to enable audio playback on this device.</p>
+    <button type="button" className="smhAudioIntroEnable" onClick={enableFirstVisitSound}>Enable sound</button>
+    <button type="button" className="smhAudioIntroLater" onClick={deferFirstVisitSound}>Not now</button>
+   </div>}
   </div>}
  </main>;
 }
