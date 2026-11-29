@@ -1,0 +1,25 @@
+name: HudHud Full Access Navigation Contract
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'app/components/HudHudFullAccessAgent.tsx'
+      - 'app/components/HudHudFullAccessAgent.css'
+      - 'app/lib/hudhud-agent-actions.ts'
+      - 'scripts/hudhud-full-access-navigation.test.mjs'
+      - '.github/workflows/hudhud-full-access-navigation.yml'
+permissions:
+  contents: read
+jobs:
+  navigation-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check typed and voice routing safety
+        run: node --experimental-strip-types --test scripts/hudhud-full-access-navigation.test.mjs
