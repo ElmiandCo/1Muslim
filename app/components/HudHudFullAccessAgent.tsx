@@ -46,6 +46,7 @@ export default function HudHudFullAccessAgent(){
  const [paused,setPaused]=useState(true);
  const [status,setStatus]=useState("Microphone paused · tap the orb to listen");
  const [partial,setPartial]=useState("");
+ const [typedCommand,setTypedCommand]=useState("");
  const [highlight,setHighlight]=useState<Highlight|null>(null);
  const [confirmDelete,setConfirmDelete]=useState<{kind:"legacy"|"ummah";id:string}|null>(null);
  const [working,setWorking]=useState(false);
@@ -135,7 +136,15 @@ export default function HudHudFullAccessAgent(){
  const navigate=(path:string,label:string)=>{
   setStatus("Opening "+label+"…");saveVisit(path);
   setConfirmDelete(null);pending.current=null;
-  router.push(path);
+  // /hudhud is a separate assistant screen; retain the exact in-app return
+  // origin without ever persisting chat text or a private form value.
+  if(path==="/hudhud"&&pathRef.current!=="/hudhud"){
+   const origin=pathRef.current;
+   const safe=/^\/(?!\/|\\|auth(?:\/|$)|admin(?:\/|$)|onboarding(?:\/|$))[a-z0-9/\-_]*$/i.test(origin);
+   if(safe){try{sessionStorage.setItem("1muslim:hudhud:return",origin)}catch{}
+    router.push("/hudhud?from="+encodeURIComponent(origin));
+   }else router.push("/hudhud");
+  }else router.push(path);
   // Provide a short location cue, without narrating every action.
   if(speechChoice.current.readAloud&&path!==pathRef.current)
    window.setTimeout(()=>speak("Opened "+label+"."),650);
@@ -161,7 +170,7 @@ export default function HudHudFullAccessAgent(){
   }catch(e){announce(e instanceof Error?e.message:"Deletion failed.",true)}finally{setWorking(false)}
  };
  const act=async(phrase:string)=>{
-  if(!activated.current)return;
+  if(!enabled)return;
   const command=phrase.trim().replace(/^((?:hey|okay)\s+)?hud\s?hud[,\s]*/i,"");
   if(pending.current&&/^(?:yes )?confirm delete(?: this post)?$/i.test(command)){
    const target=pending.current;void deletePost(target);return;
@@ -250,9 +259,14 @@ export default function HudHudFullAccessAgent(){
    case "unknown":announce("Try “open Qur’an”, “scroll down”, “find comments”, or “what page am I on?”");break;
   }
  };
- handling.current=(text)=>{void act(text)};
+ handling.current=(text)=>{if(activated.current)void act(text)};
  const startVoice=useCallback(()=>{
   if(document.hidden||speaking.current)return;
+  if(pathRef.current==="/hudhud"){
+   activated.current=false;clearRecognition();setPaused(true);
+   setStatus("HudHud conversation owns the microphone on this screen.");
+   return;
+  }
   if(/^\/(auth|login|onboarding|unlocked|admin)(?:\/|$)/.test(pathRef.current)){
    activated.current=false;clearRecognition();setPaused(true);
    setStatus("Microphone paused on this sensitive page. Voice capture is disabled here.");
@@ -327,13 +341,16 @@ export default function HudHudFullAccessAgent(){
  },[pathname]);
  useEffect(()=>{
   if(!enabled)return;
-  if(/^\/(auth|login|onboarding|unlocked|admin)(?:\/|$)/.test(pathname)){
+  if(pathname==="/hudhud"){
+   activated.current=false;clearRecognition();setPaused(true);
+   setStatus("HudHud conversation owns the microphone on this screen.");
+  }else if(/^\/(auth|login|onboarding|unlocked|admin)(?:\/|$)/.test(pathname)){
    activated.current=false;clearRecognition();setPaused(true);
    setStatus("Microphone paused on this sensitive page. Voice capture is disabled here.");
   }else setStatus(old=>listening||!paused?"Listening on "+hudhudScreenLabel(pathname):old);
  },[pathname,enabled,listening,paused,clearRecognition]);
 
- if(!enabled)return null;
+ if(!enabled||pathname==="/hudhud")return null;
  return <aside className={"hudAgent"+(listening?" hudAgentListening":"")+(speakerActive?" hudAgentSpeaking":"")} aria-label="HudHud Full Access voice control">
   {highlight&&<div key={highlight.id} className="hudAgentHighlight" aria-hidden="true" style={{left:highlight.left,top:highlight.top,width:highlight.width,height:highlight.height}}/>}
   {confirmDelete&&<div className="hudAgentConfirm" role="dialog" aria-modal="false" aria-label="Confirm post deletion">
@@ -347,6 +364,19 @@ export default function HudHudFullAccessAgent(){
    <div className="hudAgentFeedback" role="status" aria-live="polite">
     <strong>HudHud · Full Access <i aria-hidden="true"/></strong>
     <span>{partial||status}</span>
+    <form className="hudAgentCommandForm" onSubmit={event=>{
+      event.preventDefault();
+      const text=typedCommand.trim();
+      if(!text||working)return;
+      setTypedCommand("");
+      void act(text);
+    }}>
+      <input type="text" aria-label="Type a HudHud navigation command"
+        placeholder="Open Qur’an, scroll, return to HudHud…"
+        autoComplete="off" maxLength={280} value={typedCommand}
+        onChange={event=>setTypedCommand(event.target.value)}/>
+      <button type="submit" disabled={!typedCommand.trim()||working} aria-label="Run typed HudHud command">Go</button>
+    </form>
    </div>
    <div className="hudAgentControls">
     <button className="hudAgentOrb" type="button" aria-label={listening?"Pause HudHud microphone":"Resume HudHud microphone"}
