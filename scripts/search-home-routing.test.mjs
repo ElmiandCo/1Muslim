@@ -521,3 +521,30 @@ test("Shahada uses HudHud animated guidance instead of green orb, keeping all re
  assert.match(css,/\.hudV2GuideTypewriter/);
  assert.doesNotMatch(css,/\.hudV2OrbZone|\.hudV2LockButton/);
 });
+
+test("Ummah Posts uses five white-initial story circles as navigation and removes its bottom dock",()=>{
+ const page=read("app/posts/page.tsx");
+ const css=read("app/posts/posts-magazine.module.css");
+ const nav=read("app/components/GlobalNavigation.tsx");
+ const shortcuts=page.slice(page.indexOf("const ummahNavigation=["),page.indexOf("] as const;",page.indexOf("const ummahNavigation=[")));
+ assert.ok(shortcuts.includes('label:"Profile",initials:"PR",href:"/search"'));
+ assert.ok(shortcuts.includes('label:"Muslims",initials:"MU",href:"/profile?section=muslimeen"'));
+ assert.ok(shortcuts.includes('label:"Ummah Posts",initials:"UP",href:"/posts"'));
+ assert.ok(shortcuts.includes('label:"Messages",initials:"MS",href:"/messages"'));
+ assert.ok(shortcuts.includes('label:"Notifications",initials:"NO",href:"/notifications"'));
+ const start=page.indexOf('<nav className={styles.discoverPeople}');
+ const end=page.indexOf('<div className={styles.discoverFilters}>',start);
+ assert.ok(start>0&&end>start,"Navigation rail is mounted where Stories used to render");
+ const rail=page.slice(start,end);
+ assert.match(rail,/ummahNavigation\.map\(item=>/);
+ assert.match(rail,/styles\.feedStoryRing/);
+ assert.match(rail,/styles\.feedShortcutInitial/);
+ assert.match(rail,/aria-current=\{item\.href==="\/posts"\?"page":undefined\}/);
+ assert.doesNotMatch(rail,/<img|stories\.map|author_avatar_url|Your Story/);
+ assert.match(css,/\.feedStoryRing>\.feedShortcutInitial/);
+ assert.match(css,/color:#fff!important/);
+ assert.match(nav,/pathname==="\/posts"\|\|pathname\?\.startsWith\("\/search"\)/);
+ assert.match(page,/UmmahLiveForYou/);
+ assert.match(page,/discoverFilters/);
+ assert.match(page,/feedPostEngagement/);
+});
