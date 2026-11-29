@@ -232,3 +232,24 @@
  .hudStoryHero,.hudStoryHero>img,.hudStoryHeroDescription{transition:none!important}
  .hudFocusContent .hudStoryScenegallery{animation:none!important}
 }
+
+
+/* First-party profile photo: actual selected member image, not web artwork.
+   On absent/failed photo, present white initials on an elegant neutral tile. */
+.hudStoryMemberAvatar{display:flex;flex-direction:column;align-items:center;gap:13px;width:min(580px,100%);margin:auto}
+.hudStoryMemberEyebrow{font:700 11px/1.5 system-ui,sans-serif;letter-spacing:.17em;color:#4f7f68}
+.hudStoryAvatarPreview{display:flex;flex-direction:column;align-items:center;gap:16px;
+ width:100%;padding:20px clamp(10px,3vw,28px);background:transparent;border:0;color:inherit;cursor:pointer}
+.hudStoryAvatarCircle{width:clamp(165px,43vw,300px);height:clamp(165px,43vw,300px);
+ display:grid;place-items:center;overflow:hidden;border-radius:50%;
+ background:linear-gradient(125deg,#243746,#314e5f);
+ box-shadow:0 12px 48px #091f2b22,0 0 0 1px #c9dcd5}
+.hudStoryAvatarCircle img{width:100%;height:100%;object-fit:cover}
+.hudStoryAvatarInitials{display:grid;place-items:center;width:100%;height:100%;
+ font:650 clamp(65px,14vw,120px)/1 system-ui,sans-serif;letter-spacing:.02em;color:#fff}
+.hudStoryAvatarInitials[hidden]{display:none!important}
+.hudStoryAvatarPreview strong{font-size:clamp(20px,4vw,29px);line-height:1.3;text-align:center}
+.hudStoryAvatarPreview small{font-size:13px;font-weight:550;color:var(--theme-accent,#247b56);text-align:center}
+.hudStoryAvatarPreview:focus-visible{outline:3px solid var(--theme-accent,#247b56);outline-offset:4px;border-radius:16px}
+@media(hover:hover){.hudStoryAvatarPreview:hover .hudStoryAvatarCircle{box-shadow:0 19px 55px #091f2b30,0 0 0 3px #3b9b7669}}
+@media(prefers-reduced-motion:reduce){.hudStoryAvatarPreview,.hudStoryAvatarCircle{animation:none!important;transition:none!important}}
