@@ -187,10 +187,43 @@ export function createHudHudAiVoicePlayer(){
   }catch{return false}
   finally{if(epoch===turn)stop()}
  }
+ /** A barely audible, ~250 ms airy transition made with the existing
+  * primed AudioContext. No audio asset, extra request or new AudioContext.
+  * Stops immediately with narration and cannot run when voice is muted. */
+ async function playTransitionWhoosh():Promise<boolean>{
+  const ctx=context;
+  if(!ctx||ctx.state!=="running")return false;
+  const turn=epoch;
+  try{
+   const seconds=.25;
+   const size=Math.max(1,Math.floor(ctx.sampleRate*seconds));
+   const buffer=ctx.createBuffer(1,size,ctx.sampleRate);
+   const data=buffer.getChannelData(0);
+   for(let i=0;i<size;i++)data[i]=Math.random()*2-1;
+   const source=ctx.createBufferSource();source.buffer=buffer;
+   const filter=ctx.createBiquadFilter();filter.type="bandpass";filter.frequency.value=850;filter.Q.value=.48;
+   const gain=ctx.createGain();
+   const start=ctx.currentTime+.007;
+   gain.gain.setValueAtTime(.0001,start);
+   gain.gain.linearRampToValueAtTime(.043,start+.075);
+   gain.gain.exponentialRampToValueAtTime(.0001,start+seconds);
+   source.connect(filter);filter.connect(gain);gain.connect(ctx.destination);
+   sources.add(source);
+   return await new Promise<boolean>(resolve=>{
+    let settled=false;
+    const finish=()=>{if(settled)return;settled=true;sources.delete(source);
+     try{source.disconnect();filter.disconnect();gain.disconnect()}catch{}
+     resolve(epoch===turn);
+    };
+    source.onended=finish;
+    try{source.start(start);source.stop(start+seconds)}catch{finish()}
+   });
+  }catch{return false}
+ }
  function dispose(){
   stop();
   const ctx=context;context=null;
   if(ctx)void ctx.close().catch(()=>{});
  }
- return {play,stop,prime,dispose};
+ return {play,stop,prime,playTransitionWhoosh,dispose};
 }

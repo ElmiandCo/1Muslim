@@ -10,7 +10,8 @@ export type HudHudStoryScene=
  | {kind:"verse";verse:NonNullable<HudHudLine["verses"]>[number];narration:string}
  | {kind:"hadith";hadith:HudHudVerifiedHadith;narration:string}
  | {kind:"results";matches:HudHudMatch[];narration:string}
- | {kind:"answer";text:string;narration:string};
+ | {kind:"answer";text:string;narration:string}
+ | {kind:"passage";fullText:string;range:{start:number;end:number};narration:string};
 
 const https=(value:unknown):value is string=>{
  if(typeof value!=="string"||value.length>2048)return false;
@@ -46,6 +47,30 @@ export function shortStoryAnswer(text:string):string{
    ||sentences[0]||clean;
  return storyExcerpt(candidate,18);
 }
+export type HudHudSelectedPassage={start:number;end:number;text:string};
+/** Select opening, explanatory middle, and closing passages from the
+ * original written response. Exact source offsets prevent arbitrary
+ * voice paraphrases from highlighting words they did not say. */
+export function planHudHudSpokenPassages(fullText:string):HudHudSelectedPassage[]{
+ const source=fullText.trim();
+ if(!source)return [];
+ const parts=[...source.matchAll(/[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$/g)].flatMap(match=>{
+  const raw=match[0];if(!raw.trim())return [];
+  const leading=raw.length-raw.trimStart().length;
+  const start=(match.index??0)+leading;
+  const text=raw.trim();
+  return [{start,end:start+text.length,text}];
+ }).filter(part=>part.text.length>=3);
+ if(parts.length<3||source.length<190)return [];
+ const first=parts[0],last=parts[parts.length-1];
+ const middle=parts.slice(1,-1).map((part,index)=>{
+  const relevant=/\b(?:if you mean|if you meant|for example|specifically|because|however|revelation|central|important|in other words|this means|in islam|therefore)\b/i.test(part.text);
+  const words=wordList(part.text).length;
+  return {part,index,score:(relevant?12:0)+(words>=6&&words<=35?4:0)
+   -Math.abs(index-(parts.length-2)/2)*.25};
+ }).sort((a,b)=>b.score-a.score)[0]?.part;
+ return [first,...(middle?[middle]:[]),last].sort((a,b)=>a.start-b.start).slice(0,3);
+}
 export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
  if(line.role!=="assistant")return [];
  const scenes:HudHudStoryScene[]=[];
@@ -80,24 +105,19 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
  }
  const reply=line.content?.trim()||"";
  if(reply){
-  if(scenes.length===0&&wordList(reply).length>62){
-   const pieces=reply.match(/[^.!?]+[.!?]*(?:\s|$)/g)?.map(x=>x.trim()).filter(Boolean)||[];
-   if(pieces.length>=3){
-    let piece="";
-    for(const item of pieces){
-     if((piece+" "+item).length>250&&piece){
-      const preview=storyExcerpt(piece,35);
-      if(preview)scenes.push({kind:"answer",text:preview,narration:preview});
-      piece=item;
-     }else piece=(piece+" "+item).trim();
-     if(scenes.length>=2)break;
-    }
+  const passages=planHudHudSpokenPassages(reply);
+  if(passages.length){
+   // Keep the entire response visible while spoken anchors jump across it.
+   for(const passage of passages){
+    scenes.push({kind:"passage",fullText:reply,range:{start:passage.start,end:passage.end},
+     narration:passage.text});
    }
+  }else{
+   const summary=scenes.length?shortStoryAnswer(reply):storyExcerpt(reply,32);
+   if(summary)scenes.push({kind:"answer",text:summary,narration:summary});
   }
-  const summary=scenes.length?shortStoryAnswer(reply):storyExcerpt(reply,32);
-  if(summary)scenes.push({kind:"answer",text:summary,narration:summary});
  }
- return scenes.slice(0,5);
+ return scenes.slice(0,8);
 }
 /** Timed fallbacks respect a sensible minimum for reading when muted or
  * speech events are not reported by iOS. No elapsed timer runs off-screen. */

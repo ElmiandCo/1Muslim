@@ -280,7 +280,17 @@ export default function HudHudPage(){
   for(let index=0;index<scenes.length;index++){
    if(storyRun.current!==run||document.hidden)return;
    const scene=scenes[index];
+   // Visuals glide in while a short, professional airy whoosh plays. This
+   // uses the already-primed audio context (no media fetch) and is disabled
+   // when HudHud is muted or reduced motion is requested.
+   if(audible)setSpeechPending(true);
    setStoryboard({...target,sceneIndex:index,activeChar:-1,playing:true});
+   if(index>0&&audible&&hudHudVoiceEnabled()
+     &&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+    const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
+    await player.playTransitionWhoosh();
+    if(storyRun.current!==run||document.hidden)return;
+   }
    if(audible){
     // Hold the mic gate between scenes while the next clip is generated.
     setSpeechPending(true);

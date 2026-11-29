@@ -65,6 +65,50 @@ function HudHudStoryCaption({text,activeChar}:{text:string;activeChar:number}){
   return <span key={i} className={speaking?"hudStoryWordActive":undefined}>{word}</span>;
  })}</span>;
 }
+/** The complete answer stays in place while a narrow green cursor glides
+ * to the next spoken sentence. We scroll *inside* the response, not the page.
+ * The exact source passage gets a corresponding word highlight; intervening
+ * text stays visible and intentionally unspoken. */
+function HudHudStoryPassage({scene,activeChar}:{
+ scene:Extract<HudHudStoryScene,{kind:"passage"}>;activeChar:number
+}){
+ const scroller=useRef<HTMLDivElement>(null);
+ useEffect(()=>{
+  const root=scroller.current;
+  const target=root?.querySelector<HTMLElement>('[data-hud-current-passage="true"]');
+  const bar=root?.querySelector<HTMLElement>(".hudStoryGlideBar");
+  if(!root||!target||!bar)return;
+  const reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  bar.style.height=Math.max(20,target.offsetHeight)+"px";
+  bar.style.transform="translate3d(0,"+target.offsetTop+"px,0)";
+  const next=Math.max(0,target.offsetTop-root.clientHeight*.32);
+  root.scrollTo({top:next,behavior:reduce?"instant":"smooth"});
+ },[scene.range.start,scene.range.end]);
+ const sentences=[...scene.fullText.matchAll(/[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$/g)]
+  .flatMap(match=>{
+   const raw=match[0];if(!raw.trim())return [];
+   const leading=raw.length-raw.trimStart().length;
+   const start=(match.index??0)+leading;
+   const text=raw.trim();
+   return [{start,end:start+text.length,text}];
+  });
+ return <div className="hudStoryArticle" role="region" aria-label="Written answer with highlighted spoken passages">
+  <small className="hudStoryArticleLabel">HUDHUD · KEY PASSAGES</small>
+  <div className="hudStoryArticleScroll" ref={scroller} tabIndex={0}
+   aria-label="Complete written response; scroll to read paragraphs HudHud skips" aria-live="off">
+   <span className="hudStoryGlideBar" aria-hidden="true"/>
+   {sentences.map((part,index)=>{
+    const selected=part.start===scene.range.start&&part.end===scene.range.end;
+    return <p key={part.start+":"+index} data-hud-current-passage={selected?"true":undefined}
+      className={"hudStoryArticleSentence"+(selected?" hudStoryArticleSpoken":"")}>
+     {selected?<HudHudStoryCaption text={part.text} activeChar={activeChar}/>:part.text}
+    </p>;
+   })}
+  </div>
+  <small className="hudStoryArticleHint">Highlighted passages are narrated. Other text is available to read.</small>
+ </div>;
+}
+
 function HudHudStorySceneView({scene,activeChar,onImageOpen}:{scene:HudHudStoryScene;activeChar:number;onImageOpen:()=>void}){
  return <div className={"hudStoryScene hudStoryScene"+scene.kind} aria-label={"HudHud "+scene.kind+" scene"}>
   {scene.kind==="image"&&<button type="button" className="hudStoryImage" onClick={onImageOpen} aria-label={"View image source for "+scene.image.title}>
@@ -80,11 +124,12 @@ function HudHudStorySceneView({scene,activeChar,onImageOpen}:{scene:HudHudStoryS
    <a href={scene.hadith.sourceUrl} target="_blank" rel="noopener noreferrer">
     {scene.hadith.collection} {scene.hadith.number} · Check original ↗
    </a></div>}
+  {scene.kind==="passage"&&<HudHudStoryPassage scene={scene} activeChar={activeChar}/>}
   {scene.kind==="results"&&<div className="hudStoryResults">{scene.matches.map(m=><Link href={m.href} key={m.href}>
    <span>{m.kind}</span><strong>{m.title}</strong></Link>)}</div>}
   {scene.kind==="answer"
    ?<p className="hudStoryTakeaway"><HudHudStoryCaption text={scene.text} activeChar={activeChar}/></p>
-   :<p className="hudStoryNarration"><HudHudStoryCaption text={scene.narration} activeChar={activeChar}/></p>}
+   :scene.kind!=="passage"&&<p className="hudStoryNarration"><HudHudStoryCaption text={scene.narration} activeChar={activeChar}/></p>}
  </div>;
 }
 
@@ -160,7 +205,7 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
    <div className="hudFocusContent" onClickCapture={event=>{
      if(storyboardActive&&storyboard?.playing&&(event.target as HTMLElement).closest(".hudStoryScene"))onStoryboardInterrupt?.();
     }}>{currentScene
-     ?<><HudHudStorySceneView key={answerKey+":"+sceneIndex} scene={currentScene} activeChar={storyboard?.activeChar??-1}
+     ?<><HudHudStorySceneView key={answerKey+":"+(currentScene.kind==="passage"?"passage":sceneIndex)} scene={currentScene} activeChar={storyboard?.activeChar??-1}
        onImageOpen={()=>{if(currentScene?.kind==="image")setActiveImageIndex(Math.max(0,latest?.images?.findIndex(photo=>photo.pageUrl===currentScene.image.pageUrl)??0));setImageInfoOpen(true);setIdle(false)}}/>
       <div className="hudStoryControls" aria-label="Narration progress">
        <span aria-hidden="true">{scenes.map((_,index)=><i key={index} className={index===sceneIndex?"isCurrent":""}/>)}</span>
