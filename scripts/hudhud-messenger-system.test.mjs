@@ -63,3 +63,14 @@ test("White iPhone DM keeps the search bar and composer fixed within visualViewp
  assert.match(style,/font-size:16px!important/);
  assert.match(layout,/hudhud-messenger-upgrade\.css/);
 });
+
+test("Sender can unsend a delivered message without touching someone else's posts",()=>{
+ const db=read("supabase/migrations/20261129052000_dm_message_unsend.sql");
+ const page=read("app/messages/page.tsx");
+ assert.match(db,/sender_id=auth\.uid\(\)/);
+ assert.match(db,/deleted_at=clock_timestamp\(\)/);
+ assert.match(db,/grant execute on function public\.dm_unsend_own_message\(uuid\) to authenticated/);
+ assert.match(page,/dm_unsend_own_message/);
+ assert.match(page,/m\.sender_id===uid&&unsendTarget===m\.id/);
+ assert.match(page,/event:"\*",schema:"public",table:"dm_messages"/);
+});
