@@ -96,7 +96,7 @@ test("tapping displayed avatar opens existing global settings directly on Avatar
  assert.match(stage,/new CustomEvent\("1muslim:open-settings",\{detail:\{section:"avatar"\}\}\)/);
  assert.match(stage,/hudStoryAvatarInitials/);
  assert.match(stage,/onError=\{event=>\{event\.currentTarget\.style\.display="none"/);
- assert.match(settings,/panel==="avatar"/); // a panel target in the Settings union/overlay
+ assert.match(settings,/type Panel="home"\|"hudhud"\|"profile"\|"avatar"/); // avatar is a real first-party Settings panel
  assert.match(settings,/setPanel\(target as Panel\)/);
  assert.match(settings,/SettingsEmbedContext\.Provider value=\{panel as ProfileTab\}/);
  assert.match(css,/\.hudStoryAvatarInitials/);
