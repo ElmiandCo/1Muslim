@@ -1,0 +1,53 @@
+import type {ImageSearchResult} from "./one-muslim-image-search";
+
+/** Ranking of actual provider-backed images, never generated approximations.
+ * Query-caption agreement wins over stock origin, pixel count or provider order.
+ * If a model/year/place is explicit, show no photo rather than a wrong one. */
+const STOP=new Set(["a","an","the","of","in","on","with","and","for","to","at","from","me","some","picture","photo","image","please","real","nice","beautiful","best","quality","high","resolution","view","show","see","one"]);
+const stock=/istockphoto|shutterstock|stock\.adobe|depositphotos|gettyimages|dreamstime|alamy|vecteezy|freepik/i;
+const publicPhoto=/^(?:www\.)?(?:unsplash\.com|pexels\.com|commons\.wikimedia\.org)$/i;
+const normalize=(value:string)=>value.toLowerCase().normalize("NFKD")
+ .replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+function tokens(query:string):string[]{
+ return [...new Set(normalize(query).split(/\s+/).filter(x=>x.length>1&&!STOP.has(x)))].slice(0,13);
+}
+const synonyms:Record<string,string[]>={
+ dog:["retriever","poodle","terrier","spaniel","shepherd","bulldog","husky","canine","puppy"],
+ car:["automobile","sedan","coupe","suv","vehicle","mercedes","range rover","bmw","porsche","ferrari"],
+ jerusalem:["al quds","alquds","dome of the rock","old city of jerusalem","western wall"],
+};
+function matchingTerm(term:string,haystack:string):boolean{
+ const padded=" "+haystack+" ";
+ if(padded.includes(" "+term+" "))return true;
+ return (synonyms[term]||[]).some(alias=>padded.includes(" "+alias+" "));
+}
+export function rankHudHudImageResults(items:ImageSearchResult[],query:string):ImageSearchResult[]{
+ const terms=tokens(query);
+ if(!terms.length)return items.slice(0,15);
+ const specific=terms.some(t=>/^\d{4}$/.test(t))||terms.length>=3;
+ const candidates=items.map((item,index)=>{
+  const text=normalize([item.title,new URL(item.pageUrl).pathname].join(" "));
+  const title=normalize(item.title);
+  const overlap=terms.filter(t=>matchingTerm(t,text)).length;
+  const titleOverlap=terms.filter(t=>matchingTerm(t,title)).length;
+  const hardYear=terms.filter(t=>/^\d{4}$/.test(t));
+  const yearMatch=hardYear.every(t=>matchingTerm(t,text));
+  const source=item.source.replace(/^www\./,"").toLowerCase();
+  const area=(item.width||0)*(item.height||0);
+  // Relevance is mandatory; for precise subjects require multiple matching
+  // tokens so a yellow Mercedes is never offered as a white Range Rover.
+  const relevant=overlap>0&&yearMatch
+   &&(!specific||overlap>=Math.min(2,terms.length))
+   &&(terms.length<3||overlap>=Math.ceil(terms.length*.5));
+  const score=titleOverlap*65+overlap*40+(overlap===terms.length?85:0)
+   +(area>=2_000_000?28:area>=900_000?20:area>=400_000?9:0)
+   +(publicPhoto.test(source)?18:0)-(stock.test(source)?110:0)-index*.015;
+  return {item,score,relevant};
+ }).filter(x=>x.relevant&&!stock.test(x.item.source))
+  .sort((a,b)=>b.score-a.score);
+ const seen=new Set<string>();
+ return candidates.map(x=>x.item).filter(item=>{
+  const id=item.imageUrl.split("?")[0].toLowerCase();
+  if(seen.has(id))return false;seen.add(id);return true;
+ }).slice(0,15);
+}
