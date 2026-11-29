@@ -6,6 +6,7 @@ import { searchDirectory } from "../../../lib/discover-search";
 import { selectHudHudPresentation } from "../../../lib/hudhud-presentation";
 import { loadVerifiedHudHudVerse } from "../../../lib/hudhud-verified-verse";
 import { searchImages } from "../../../../lib/server/one-muslim-image-search";
+import {rankHudHudImageResults} from "../../../../lib/server/hudhud-image-rank";
 import { claimSearchQuota } from "../../../../lib/server/search-api-quota";
 import {loadHudHudMemberSnapshot,hudHudPersonalPrompt,isHudHudIdentityQuestion,hudHudIdentityAnswer,parseHudHudRememberRequest,cleanHudHudPersonalText} from "../../../lib/hudhud-member-context";
 import {randomUUID as newNoteId} from "node:crypto";
@@ -131,15 +132,9 @@ export async function POST(req: NextRequest) {
       const imageQuota=await claimSearchQuota(req,"images");
       if(imageQuota!=="allowed")throw new Error("Image search quota unavailable");
       const found=await searchImages(presentation.query);
-      // The homepage and full HudHud share these independently retrieved real
-      // photographs. Prefer public photo sources over stock-watermark previews.
-      const stock=/istockphoto|shutterstock|stock\.adobe|depositphotos|gettyimages|dreamstime|alamy|vecteezy|freepik/i;
-      const publicPhoto=/^(?:www\.)?(?:unsplash\.com|pexels\.com|commons\.wikimedia\.org)$/i;
-      const ranked=[
-        ...found.results.filter(item=>publicPhoto.test(item.source)),
-        ...found.results.filter(item=>!publicPhoto.test(item.source)&&!stock.test(item.source)),
-        ...found.results.filter(item=>stock.test(item.source))
-      ];
+      // Rank source-backed results by literal subject agreement first,
+      // then original resolution. Never show a different car or location.
+      const ranked=rankHudHudImageResults(found.results,presentation.query);
       const seen=new Set<string>();
       const images=ranked.filter(item=>{
         const key=item.pageUrl+"|"+item.imageUrl;
@@ -150,9 +145,7 @@ export async function POST(req: NextRequest) {
       const {data:usage}=await dbAdmin.from("discover_hudhud_usage").select("turns_used").eq("usage_key",usageKey).maybeSingle();
       const remaining=Math.max(0,FREE_TURNS-(usage?.turns_used||FREE_TURNS));
       return asResponse({
-        reply:images.length>1
-          ?"Here are real photos of "+presentation.query+". Swipe to see more, or tap one for details."
-          :"Here is a photo of "+presentation.query+". Tap it for details.",
+        reply:"Let's explore "+presentation.query+".",
         presentation,images,matches:[],remaining,limitReached:remaining===0,unlocked:auth.premium
       },200,guestToken);
     }
