@@ -18,7 +18,7 @@ const synonyms:Record<string,string[]>={
 };
 function matchingTerm(term:string,haystack:string):boolean{
  const padded=" "+haystack+" ";
- if(padded.includes(" "+term+" "))return true;
+ if(padded.includes(" "+term+" ")||(term.endsWith("s")&&padded.includes(" "+term.slice(0,-1)+" ")))return true;
  return (synonyms[term]||[]).some(alias=>padded.includes(" "+alias+" "));
 }
 export function rankHudHudImageResults(items:ImageSearchResult[],query:string):ImageSearchResult[]{
@@ -30,13 +30,15 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
   const title=normalize(item.title);
   const overlap=terms.filter(t=>matchingTerm(t,text)).length;
   const titleOverlap=terms.filter(t=>matchingTerm(t,title)).length;
+  const colors=["white","black","yellow","red","blue","green","silver","gray","grey","brown"].filter(color=>terms.includes(color));
+  const accurateColor=colors.every(color=>matchingTerm(color,text));
   const hardYear=terms.filter(t=>/^\d{4}$/.test(t));
   const yearMatch=hardYear.every(t=>matchingTerm(t,text));
   const source=item.source.replace(/^www\./,"").toLowerCase();
   const area=(item.width||0)*(item.height||0);
   // Relevance is mandatory; for precise subjects require multiple matching
   // tokens so a yellow Mercedes is never offered as a white Range Rover.
-  const relevant=overlap>0&&yearMatch
+  const relevant=overlap>0&&yearMatch&&accurateColor
    &&(!specific||overlap>=Math.min(2,terms.length))
    &&(terms.length<3||overlap>=Math.ceil(terms.length*.5));
   const score=titleOverlap*65+overlap*40+(overlap===terms.length?85:0)
