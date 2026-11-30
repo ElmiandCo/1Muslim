@@ -14,7 +14,7 @@ test("signed-in and signed-out first arrivals both reach the same warning sequen
  assert.ok(home.indexOf("return <HudHudShutdownScene")<home.indexOf('if(account==="member"&&!showAuth&&!submitted.trim())'));
  assert.match(home,/const \[entryIntro,setEntryIntro\]=useState<"checking"\|"open"\|"done">\("checking"\)/);
  assert.match(home,/params\.get\("q"\).*params\.get\("auth"\)/);
- assert.match(home,/params\.get\("intro"\)!=="0"/);
+ assert.match(home,/params\.get\("intro"\)==="0"/);
  assert.match(home,/const dismissEntryIntro=\(\)=>\{rememberIntroCompletion\(\);setEntryIntro\("done"\)\}/);
  assert.doesNotMatch(home,/1muslim:hudhud-entry:v3/);
  assert.match(home,/entryIntro==="checking"&&!showAuth/);
