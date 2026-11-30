@@ -46,7 +46,7 @@ const EXTRAS=[1,5,10,25,100,1000,10000,1000000] as const;
 const SHADE:Record<Phase,string>={intro:"quiet",warning:"urgent",offer:"offer",reason:"reason",unlocked:"open"};
 const centsToMoney=(cents:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(cents/100);
 
-export default function HudHudShutdownScene(){
+export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
  const [phase,setPhase]=useState<Phase>("intro");
  const [round,setRound]=useState(0);
  const [noThanks,setNoThanks]=useState(0);
@@ -58,6 +58,8 @@ export default function HudHudShutdownScene(){
  const [holdSpeech,setHoldSpeech]=useState(false);
  const voiceRef=useRef<SpeechSynthesisUtterance|null>(null);
  const root=useRef<HTMLDivElement>(null);
+ const onExitRef=useRef(onExit);
+ useEffect(()=>{onExitRef.current=onExit},[onExit]);
  const initialFocus=useRef<HTMLButtonElement>(null);
  const reduced=useRef(false);
  useEffect(()=>{
@@ -71,7 +73,8 @@ export default function HudHudShutdownScene(){
   const keydown=(event:KeyboardEvent)=>{
    if(event.key==="Escape"){
     event.preventDefault();
-    window.location.assign("/search");
+    if(onExitRef.current)onExitRef.current();
+    else window.location.assign("/search");
     return;
    }
    if(event.key!=="Tab")return;
@@ -155,7 +158,7 @@ export default function HudHudShutdownScene(){
    <div className="hsPreviewFlag"><span className="hsPreviewDot"/> CONCEPT PREVIEW <span className="hsFlagSeparate">/ NO CHARGE</span></div>
    <div className="hsHeadButtons">
     <button type="button" ref={initialFocus} className="hsSmallButton" onClick={reset} aria-label="Replay entrance animation">↺ <span>Replay</span></button>
-    <Link className="hsSmallButton" href="/search" aria-label="Exit the preview and return to home">✕ <span>Exit</span></Link>
+    <Link className="hsSmallButton" href="/search" onClick={event=>{if(onExit){event.preventDefault();onExit()}}} aria-label="Exit the preview and return to home">✕ <span>Exit</span></Link>
    </div>
   </div>
 
@@ -216,7 +219,7 @@ export default function HudHudShutdownScene(){
       <div className="hsUnlockedTick" aria-hidden="true">✓</div>
       <strong>Welcome. No charge was made.</strong>
       <p>Experience the real site, or explore the family-friendly catalog together.</p>
-      <div><Link className="hsGreen" href="/search">Open Search Home →</Link><Link className="hsDecline" href="/deepwatch">Explore DeepWatch →</Link></div>
+      <div><Link className="hsGreen" href="/search" onClick={event=>{if(onExit){event.preventDefault();onExit()}}}>Open Search Home →</Link><Link className="hsDecline" href="/deepwatch">Explore DeepWatch →</Link></div>
       <p className="hsDisclaimer">No age, faith or payment status was guessed from browsing behavior.</p>
      </div>}
    </div>
