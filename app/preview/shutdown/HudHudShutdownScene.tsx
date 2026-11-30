@@ -125,7 +125,10 @@ const PRO_ANNUAL_DOLLARS=100;
 type OptionalPlan="none"|"unlocked"|"pro";
 const price=(dollars:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",minimumFractionDigits:2}).format(dollars);
 
-export default function HudHudShutdownScene({onExit,memberStatus="guest"}:{onExit?:()=>void;memberStatus?:"checking"|"guest"|"member"}){
+export default function HudHudShutdownScene({onExit,onWelcomeReached,memberStatus="guest",weeklyReminder=false}:{
+ onExit?:()=>void;onWelcomeReached?:()=>void;
+ memberStatus?:"checking"|"guest"|"member";weeklyReminder?:boolean;
+}){
  const [phase,setPhase]=useState<Phase>("intro");
  const [introVibe,setIntroVibe]=useState<IntroVibe>("original");
  // Rotate per arrival, not per render. A URL override supports QA without
@@ -180,7 +183,18 @@ export default function HudHudShutdownScene({onExit,memberStatus="guest"}:{onExi
  const [chosenTier,setChosenTier]=useState<"security"|"unlocked"|"pro">("security");
  const root=useRef<HTMLDivElement>(null);
  const onExitRef=useRef(onExit);
+ const onWelcomeRef=useRef(onWelcomeReached);
+ const welcomeRecorded=useRef(false);
  useEffect(()=>{onExitRef.current=onExit},[onExit]);
+ useEffect(()=>{onWelcomeRef.current=onWelcomeReached},[onWelcomeReached]);
+ useEffect(()=>{
+  if(phase==="unlocked"&&!welcomeRecorded.current){
+   welcomeRecorded.current=true;
+   // This marks a week's dismissal even if the visitor uses browser Back,
+   // Explore DeepWatch, or another link instead of Open Search Home.
+   onWelcomeRef.current?.();
+  }
+ },[phase]);
  const initialFocus=useRef<HTMLButtonElement>(null);
  const reduced=useRef(false);
  useEffect(()=>{
@@ -443,6 +457,9 @@ export default function HudHudShutdownScene({onExit,memberStatus="guest"}:{onExi
   <div className="hsHead">
    <div className="hsBrand" aria-label="One Muslim"><span className="hsBrandMark">1</span><span>Muslim<span className="hsLive">.Live</span></span></div>
    <div className="hsPreviewFlag"><span className="hsPreviewDot"/> HUDHUD <span className="hsFlagSeparate">/ WELCOME</span></div>
+   {weeklyReminder&&phase==="intro"&&<span className="hsWeeklyNotice" role="status">
+    Friday check-in · No payment needed to continue
+   </span>}
    <div className="hsHeadButtons">
     <button type="button" className="hsSmallButton" onClick={reset} aria-label="Replay entrance animation">↺ <span>Replay</span></button>
     <Link className="hsSmallButton" href="/search" onClick={event=>{if(onExit){event.preventDefault();onExit()}}} aria-label="Exit introduction and return to home">✕ <span>Exit</span></Link>
