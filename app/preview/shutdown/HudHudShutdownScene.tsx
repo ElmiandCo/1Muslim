@@ -195,6 +195,17 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
   setPhase("intro");
   setRound(n=>n+1);
  };
+ // When the visitor chooses free entry, bring both Qur'an reflections into view.
+ // The Search Home pill remains sticky above them, including on small phones.
+ useEffect(()=>{
+  if(noThanks===0||(phase!=="reason"&&phase!=="unlocked"))return;
+  const timer=window.setTimeout(()=>{
+   root.current?.querySelector<HTMLElement>(".hsStagePerspectiveVerses")?.scrollIntoView({
+    behavior:reduced.current?"auto":"smooth",block:"start"
+   });
+  },160);
+  return()=>window.clearTimeout(timer);
+ },[phase,noThanks]);
  const decline=()=>{
   const n=Math.min(3,noThanks+1);
   setNoThanks(n);
