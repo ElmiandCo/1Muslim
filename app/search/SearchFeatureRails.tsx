@@ -1,4 +1,9 @@
 import Link from "next/link";
+"use client";
+import {useEffect,useMemo,useRef,useState} from "react";
+import {createClient} from "../../utils/supabase/client";
+import {HOME_GALLERY_SEARCH_KEY,buildHomeGalleryPhotos,galleryPhotosFromSource,type GalleryPhoto} from "./search-home-gallery-data";
+
 
 type Destination = {
   label: string;
@@ -26,16 +31,131 @@ function FeatureIcon({icon}:{icon:Destination["icon"]}) {
   return <svg {...common}><circle cx="12" cy="12" r="8.5"/><path d="m10 10 6-3-3 7-6 3 3-7z" fill="currentColor" fillOpacity=".13"/><path d="m11 11 3-2-2 4-3 2z"/></svg>;
 }
 
-export default function SearchFeatureRails() {
+
+type Episode={video_id:string;title:string|null;canonical_title:string|null;episode_title:string|null;cover_url:string|null;episode_number:number|null};
+/** A single rail for guests and members: images first; real app shortcuts
+ * return on the left after this tab's first explicitly submitted search.
+ * HudHud-supplied photos take priority; never persist photo data or publish art.
+ */
+export default function SearchFeatureRails({query="",images}:{query?:string;images?:unknown}){
+  const rail=useRef<HTMLElement>(null);
+  const [lastQuery,setLastQuery]=useState("");
+  const [searchedPhotos,setSearchedPhotos]=useState<GalleryPhoto[]>([]);
+  const [episode,setEpisode]=useState<{id:string;title:string}|null>(null);
+  const [videoCentered,setVideoCentered]=useState(false);
+
+  useEffect(()=>{
+    try{const previous=sessionStorage.getItem(HOME_GALLERY_SEARCH_KEY)||"";if(previous)setLastQuery(previous.slice(0,90));}catch{}
+  },[]);
+  useEffect(()=>{
+    const clean=query.trim().slice(0,90);
+    if(!clean)return;
+    setLastQuery(clean);
+    try{sessionStorage.setItem(HOME_GALLERY_SEARCH_KEY,clean);}catch{}
+  },[query]);
+  useEffect(()=>{
+    const sync=(event:Event)=>{
+      const detail=(event as CustomEvent<{query?:string}>).detail;
+      const clean=typeof detail?.query==="string"?detail.query.trim().slice(0,90):"";
+      if(!clean)return;
+      setLastQuery(clean);
+      try{sessionStorage.setItem(HOME_GALLERY_SEARCH_KEY,clean);}catch{}
+    };
+    window.addEventListener("1muslim:explore-search-submitted",sync);
+    return()=>window.removeEventListener("1muslim:explore-search-submitted",sync);
+  },[]);
+  useEffect(()=>{
+    const sourced=galleryPhotosFromSource(images);
+    if(sourced.length){setSearchedPhotos(sourced);return}
+    if(!lastQuery){setSearchedPhotos([]);return}
+    // Uses the existing quota-guarded, strict-SafeSearch Brave endpoint.
+    // One explicit search query, never background queries per gallery tile.
+    const controller=new AbortController();
+    setSearchedPhotos([]);
+    void fetch("/api/web-search/images?q="+encodeURIComponent(lastQuery),{signal:controller.signal,cache:"no-store"})
+      .then(async response=>response.ok?await response.json():null)
+      .then(data=>{if(!controller.signal.aborted)setSearchedPhotos(galleryPhotosFromSource(data?.results))})
+      .catch(()=>{if(!controller.signal.aborted)setSearchedPhotos([])});
+    return()=>controller.abort();
+  },[lastQuery,images]);
+  useEffect(()=>{
+    let alive=true;
+    // Only display/preview the real, approved episode 11 when catalog data
+    // positively identifies it as a Prophet's Life / seerah episode.
+    void createClient().from("islamic_video_registry")
+      .select("video_id,title,canonical_title,episode_title,cover_url,episode_number")
+      .eq("status","approved").eq("episode_number",11).limit(50)
+      .then(({data,error})=>{
+        if(!alive||error||!Array.isArray(data))return;
+        const found=(data as Episode[]).find(item=>
+          /^[a-zA-Z0-9_-]{11}$/.test(item.video_id||"") &&
+          /prophet|seerah|s[iy]rah/i.test([item.title,item.canonical_title,item.episode_title].join(" ")));
+        if(found)setEpisode({id:found.video_id,title:found.title||found.episode_title||"The Prophet's Life · Episode 11"});
+      }).catch(()=>{});
+    return()=>{alive=false};
+  },[]);
+  useEffect(()=>{
+    const element=rail.current;
+    if(!element||!episode)return;
+    let frame=0;
+    const refresh=()=>{
+      cancelAnimationFrame(frame);
+      frame=requestAnimationFrame(()=>{
+        const tile=element.querySelector<HTMLElement>("[data-deepwatch-preview]");
+        if(!tile)return;
+        const a=element.getBoundingClientRect(),b=tile.getBoundingClientRect();
+        const distance=Math.abs((a.left+a.right-b.left-b.right)/2);
+        const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        setVideoCentered(!document.hidden&&!reduced&&distance<b.width*0.32);
+      });
+    };
+    refresh();
+    element.addEventListener("scroll",refresh,{passive:true});
+    window.addEventListener("resize",refresh);
+    document.addEventListener("visibilitychange",refresh);
+    return()=>{
+      cancelAnimationFrame(frame);element.removeEventListener("scroll",refresh);
+      window.removeEventListener("resize",refresh);document.removeEventListener("visibilitychange",refresh);
+    };
+  },[episode,lastQuery,searchedPhotos]);
+
+  const photos=useMemo(()=>buildHomeGalleryPhotos(searchedPhotos),[searchedPhotos]);
+  const showShortcuts=Boolean(lastQuery);
+  const picture=(photo:GalleryPhoto,index:number)=><a
+    key={photo.imageUrl+"|"+index} className="dsGalleryCard" href={photo.pageUrl}
+    target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
+    aria-label={photo.title+" — view photograph source, "+photo.source}>
+    <img src={photo.imageUrl} alt={photo.title} loading={index<3?"eager":"lazy"}
+      referrerPolicy="no-referrer" onError={event=>{event.currentTarget.style.opacity="0"}}/>
+    <span className="dsGalleryCaption"><strong>{photo.topic==="Search result"?photo.title:photo.topic}</strong>
+      <small>{photo.source}</small></span>
+  </a>;
+  const deepWatchCard=<Link key="deepwatch-video" href="/deepwatch" className="dsGalleryCard dsGalleryVideo"
+    data-deepwatch-preview aria-label={episode?"Open "+episode.title+" in DeepWatch":"Explore DeepWatch"}>
+    {episode&&videoCentered?
+      <iframe title={episode.title+" silent preview"} tabIndex={-1} aria-hidden="true"
+        src={"https://www.youtube-nocookie.com/embed/"+episode.id+
+          "?autoplay=1&mute=1&controls=0&playsinline=1&loop=1&playlist="+episode.id+"&rel=0"}
+        allow="autoplay; encrypted-media" referrerPolicy="strict-origin-when-cross-origin"/>:
+      <img src={episode?"https://i.ytimg.com/vi/"+episode.id+"/hqdefault.jpg":"/assets/deepwatch-icon.PNG"}
+        alt="" loading="lazy" referrerPolicy="no-referrer"/>}
+    <span className="dsGalleryPlay" aria-hidden="true">▶</span>
+    <span className="dsGalleryCaption"><strong>DeepWatch</strong><small>{episode?"Prophet's Life · Ep 11":"Watch films and shows"}</small></span>
+  </Link>;
   return <section className="dsExploreFeatureSection" aria-labelledby="dsExploreFeatureTitle">
     <div className="dsSectionHead"><h2 id="dsExploreFeatureTitle">Explore 1Muslim</h2></div>
-    <nav className="dsFeatureRail" aria-label="Explore 1Muslim. Swipe horizontally to access all six destinations." tabIndex={0}>
-      {destinations.map(item=><Link className="dsFeatureCard" href={item.href} key={item.href}
-          aria-label={`${item.label}: ${item.detail}`}>
+    <nav ref={rail} className="dsFeatureRail dsImageExploreRail" aria-label={showShortcuts?
+      "Explore 1Muslim apps on the left, followed by related photographs":
+      "Explore 1Muslim photos and a DeepWatch preview. Swipe for more."} tabIndex={0}>
+      {showShortcuts&&destinations.map(item=><Link className="dsFeatureCard" href={item.href} key={item.href}
+        aria-label={item.label+": "+item.detail}>
         <span className="dsFeatureIcon"><FeatureIcon icon={item.icon}/></span>
         <span className="dsFeatureCopy"><strong>{item.label}</strong><small>{item.detail}</small></span>
         {item.icon==="posts"&&<span className="dsFeaturePostPulse" aria-hidden="true"/>}
       </Link>)}
+      {photos.slice(0,3).map((photo,index)=>picture(photo,index))}
+      {deepWatchCard}
+      {photos.slice(3).map((photo,index)=>picture(photo,index+3))}
     </nav>
   </section>;
 }
