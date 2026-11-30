@@ -46,6 +46,7 @@ jobs:
           scripts/hudhud-verse-display.test.mjs
           scripts/hudhud-synced-storyboard.test.mjs
           scripts/hudhud-cinematic-glide.test.mjs
+          scripts/hudhud-premium-ambient-motion.test.mjs
           scripts/hudhud-search-home-motion.test.mjs
           scripts/hudhud-image-first-home.test.mjs
           scripts/hudhud-photo-dismiss.test.mjs
