@@ -4,6 +4,7 @@ import {videoRegistry} from "../../../components/videoRegistry";
 import {parseHudHudDeepWatchIntent,episodeFromTitle,rankDeepWatchCandidates,type DeepWatchCandidate}
  from "../../../lib/hudhud-deepwatch-intent";
 import {approvedHudHudVideoClip} from "../../../lib/hudhud-video-scene";
+import {suggestedDeepWatchCaptionMoment} from "../../../lib/hudhud-deepwatch-captions";
 
 export const dynamic="force-dynamic";
 const noCache={"Cache-Control":"private, no-store"};
@@ -90,6 +91,33 @@ export async function POST(request:NextRequest){
   return NextResponse.json({status:"clip",clip,candidates:items,
    reply:"I found the DeepWatch episode and will play the exact time you chose. Was that the scene you meant?"},
    {headers:noCache});
+ }
+ // Optional caption-search hints use ONLY timestamps of words already
+ // stored against this approved DeepWatch video. Captions alone cannot
+ // establish which historical event a picture depicts: display uncertainty.
+ if(target&&timestamp===null&&intent.moment){
+  const {data:words,error:captionError}=await db.from("video_word_captions")
+   .select("word,start_seconds,end_seconds").eq("video_id",target.videoId)
+   .order("word_index",{ascending:true}).limit(5000);
+  if(!captionError&&Array.isArray(words)&&words.length>0){
+   const suggested=suggestedDeepWatchCaptionMoment(intent.moment,words);
+   const max=target.durationSeconds??43200;
+   if(suggested&&suggested.startSeconds+3<max){
+    const end=Math.min(suggested.endSeconds,max);
+    const clip=approvedHudHudVideoClip({
+     videoId:target.videoId,title:target.title,
+     sourceUrl:"https://www.youtube.com/watch?v="+encodeURIComponent(target.videoId),
+     startSeconds:suggested.startSeconds,endSeconds:end,
+     editorialReviewed:false,captionMatched:true,
+     caption:"Possible match based on source captions. The depicted event has not been independently checked."
+    });
+    if(clip){
+     return NextResponse.json({status:"clip",clip,candidates:items,
+      reply:"These approved DeepWatch captions suggest a possible moment. I will play a short excerpt, then ask you to confirm whether it was the right scene."},
+      {headers:noCache});
+    }
+   }
+  }
  }
  let reply:string;
  if(intent.episode!==null&&!exact.length){
