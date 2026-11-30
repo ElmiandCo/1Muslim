@@ -51,3 +51,33 @@ test("presentation has distinct image/text planes, a waveform only during speech
  assert.match(style,/pointer-events:none/);
  assert.doesNotMatch(style,/(?:url\(|@import|position:fixed|z-index:1000)/);
 });
+
+
+test("three current membership options render in the real Search Home paired-card area",()=>{
+ for(const text of ["Security Access","$1","for life","Unlocked","$15.99",
+  "per month","Pro","$100","per year","Extra HudHud requests and submissions"]){
+  assert.ok(card.includes(text),"missing approved tier: "+text);
+ }
+ assert.doesNotMatch(card,/\$(?:3\.99|9\.99)|CONCEPT PREVIEW|Preview only|TEST MODE/);
+ assert.match(card,/useState\(0\)/);
+ assert.match(card,/MEMBERSHIPS\.map\(\(tier,index\)=>/);
+ assert.match(card,/aria-pressed=\{index===selectedPlan\}/);
+ assert.match(card,/setSelectedPlan\(index\)/);
+ assert.match(card,/!\s*hasReply&&<nav className="shcTierChooser"/);
+ assert.match(card,/data-membership=\{hasReply\?"none":plan\.id\}/);
+ assert.ok(style.includes(".shcTierChooser{"));
+ assert.ok(style.includes(".shcMemberRate{"));
+ assert.ok(style.includes(".shcAtmosphere{"));
+ assert.match(style,/@media\(max-width:650px\)/);
+ assert.match(style,/\.shcTierButton:focus-visible/);
+});
+test("tier presentation is not a fake checkout, speech engine or scripture source",()=>{
+ assert.match(card,/HOME_GALLERY_PHOTOS/);
+ assert.match(card,/sourcePhoto|currentPhoto/);
+ assert.match(card,/scene\?\.kind==="image"/);
+ assert.match(card,/chooseHudHudAmbientVisual\(hasReply\?narration:plan\.atmosphere\)/);
+ assert.doesNotMatch(card,/stripe|checkout.sessions|paymentIntent|fetch\(|new Audio\(|setInterval\(/i);
+ assert.doesNotMatch(card,/scripture from|new SpeechSynthesisUtterance|fake verse/i);
+ assert.match(style,/shcStack\[data-has-reply="false"\]/);
+ assert.match(style,/prefers-reduced-motion:reduce/);
+});
