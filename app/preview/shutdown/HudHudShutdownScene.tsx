@@ -13,10 +13,10 @@ const SCRIPTS:Record<Phase,{eyebrow:string;headline:string;body:string;spoken:st
   spoken:"Whoa. Assalamu alaikum wa rahmatullahi wa barakatuhu."
  },
  warning:{
-  eyebrow:"HUDHUD // SHUTDOWN SCENE",
-  headline:"Access interrupted.",
-  body:"A cinematic preview of a proposed entrance. The real One Muslim remains open to everyone.",
-  spoken:"Whoa. There is an important notice. But don't worry. This is a preview. Nobody is being shut out."
+  eyebrow:"IMPORTANT INFO · FOR GROWN-UPS",
+  headline:"This part isn’t for kids.",
+  body:"Hey kid, if you can read this, don’t worry. HudHud will help you find your show. Just wait a moment while HudHud talks to the grown-ups, okay?",
+  spoken:"Hey, kid. If you can read this, don’t worry. HudHud will help you get to your show. Just wait a moment while I talk with the grown-ups, okay? Grown-ups, I have some important information for you.",
  },
  offer:{
   eyebrow:"ONE MUSLIM · SECURITY ACCESS",
@@ -33,7 +33,7 @@ const SCRIPTS:Record<Phase,{eyebrow:string;headline:string;body:string;spoken:st
  unlocked:{
   eyebrow:"THE DOOR IS OPEN",
   headline:"Welcome to One Muslim.",
-  body:"This was a presentation preview. No payments, membership records or religious classifications were created.",
+  body:"Your journey with HudHud starts here. Explore Search, the Qur’an, and DeepWatch at your own pace.",
   spoken:"Alhamdulillah. Welcome to One Muslim. What would you like to explore first? DeepWatch, the Qur'an, or Search?"
  }
 };
@@ -221,16 +221,16 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
  const sponsorCount=12;
  const changeSponsors=(delta:number)=>setExtra(current=>Math.max(0,Math.min(1_000_000,current+delta)));
  const submitSceneSearch=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();const value=sceneSearch.trim().slice(0,900);if(!value)return;window.speechSynthesis?.cancel();window.location.assign("/search?q="+encodeURIComponent(value))};
- return <div className={"hsDemo hs-"+SHADE[phase]+(paused?" hsVisualPaused":"")} ref={root} role="dialog" aria-modal="true" aria-label="HudHud One Muslim welcome home scene preview">
+ return <div className={"hsDemo hs-"+SHADE[phase]+(paused?" hsVisualPaused":"")} ref={root} role="dialog" aria-modal="true" aria-label="HudHud welcome and membership information">
   <div className="hsBackdrop" aria-hidden="true"><span/><span/><span/><i/></div>
   <div className="hsBackdropCinematic" aria-hidden="true"><img key={visibleFrame.asset} src={visibleFrame.asset} alt="" decoding="async" loading="eager"/><i/></div>
   <div className="hsEmergency" aria-hidden="true"/>
   <div className="hsHead">
    <div className="hsBrand" aria-label="One Muslim"><span className="hsBrandMark">1</span><span>Muslim<span className="hsLive">.Live</span></span></div>
-   <div className="hsPreviewFlag"><span className="hsPreviewDot"/> CONCEPT PREVIEW <span className="hsFlagSeparate">/ NO CHARGE</span></div>
+   <div className="hsPreviewFlag"><span className="hsPreviewDot"/> HUDHUD AI <span className="hsFlagSeparate">/ MEMBER INFORMATION</span></div>
    <div className="hsHeadButtons">
     <button type="button" ref={initialFocus} className="hsSmallButton" onClick={reset} aria-label="Replay entrance animation">↺ <span>Replay</span></button>
-    <Link className="hsSmallButton" href="/search" onClick={event=>{if(onExit){event.preventDefault();onExit()}}} aria-label="Exit the preview and return to home">✕ <span>Exit</span></Link>
+    <Link className="hsSmallButton" href="/search" onClick={event=>{if(onExit){event.preventDefault();onExit()}}} aria-label="Exit introduction and return to home">✕ <span>Exit</span></Link>
    </div>
   </div>
 
@@ -299,8 +299,8 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
     </div>
    </div>
    <div className="hsBottom">
-    {phase==="intro"||phase==="warning"?<div className="hsLoading"><div><span/></div><p>Preparing your welcome scene…</p><button type="button" onClick={()=>setPhase("offer")}>Skip introduction →</button></div>:null}
-    {phase==="offer"&&<div className="hsOffer" role="group" aria-label="1Muslim Lifetime, Unlocked, and Business pricing demonstration">
+    {phase==="intro"||phase==="warning"?<div className="hsLoading"><div><span/></div><p>Getting everything ready…</p><button type="button" onClick={()=>setPhase("offer")}>Skip introduction →</button></div>:null}
+    {phase==="offer"&&<div className="hsOffer" role="group" aria-label="1Muslim Lifetime, Unlocked, and Business membership options">
      <div className="hsSponsorFocus" aria-label="Lifetime sponsorship selector">
       <span className="hsSponsorGlow hsSponsorGlowOne" aria-hidden="true"/>
       <span className="hsSponsorGlow hsSponsorGlowTwo" aria-hidden="true"/>
@@ -356,30 +356,30 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
       <span>{extra?"You + "+extra.toLocaleString("en-US")+" sponsored":"Just you"} · lifetime</span>
       <strong>{price(lifetimeTotal)}</strong>
       <small>{optionalPlan==="unlocked"?"Plus "+price(UNLOCKED_MONTHLY_DOLLARS)+"/month for Unlocked":optionalPlan==="pro"?"Plus "+price(PRO_ANNUAL_DOLLARS)+"/year for 1Muslim Business":"Optional plans billed separately"}</small>
-      <small>Illustrative only · no charge</small>
+      <small>No payment is collected on this screen</small>
      </div>
      <div className="hsOfferActions">
-      <button className="hsGreen" type="button" onClick={enter}><span className="hsCircle">↗</span> Enter · Preview only</button>
+      <button className="hsGreen" type="button" onClick={enter}><span className="hsCircle">↗</span> Continue to 1Muslim</button>
       <button className="hsDecline" type="button" onClick={decline}>No thanks <small>{noThanks}/3</small></button>
      </div>
-     {noThanks>0&&<p className="hsDeclineNote" role="status">{noThanks<3?"No thanks recorded in this demo. You can choose again or enter without paying.":""}</p>}
-     <p className="hsDisclaimer">No checkout. No payment. No forced access restrictions. The real 1Muslim site remains available.</p>
+     {noThanks>0&&<p className="hsDeclineNote" role="status">{noThanks<3?"You can continue without paying. Your choice is respected.":""}</p>}
+     <p className="hsDisclaimer">Membership plans are optional. Selecting a card does not make a purchase.</p>
     </div>}
     {phase==="reason"&&<div className="hsReason">
      <label htmlFor="hsFeedback">Would you like to share why? <span>(optional)</span></label>
      <textarea id="hsFeedback" value={feedback} maxLength={240} onChange={e=>setFeedback(e.target.value)} placeholder="You can tell us, or continue without answering…" rows={2}/>
-     <p>{feedback.trim().length?feedback.trim().length+" / 10 suggested characters":"Nothing entered"} · This preview does not save your response or attach it to your profile or Shahada.</p>
+     <p>{feedback.trim().length?feedback.trim().length+" / 10 suggested characters":"Nothing entered"} · Your response is not submitted, saved, or attached to your profile.</p>
      <div><button type="button" className="hsGreen" onClick={enter}>Continue to One Muslim →</button><button type="button" className="hsDecline" onClick={enter}>Skip question</button></div>
     </div>}
     {unlocked&&<div className="hsUnlocked">
       <div className="hsUnlockedTick" aria-hidden="true">✓</div>
-      <strong>Welcome. No charge was made.</strong>
-      <p>Experience the real site, or explore the family-friendly catalog together.</p>
+      <strong>Welcome to 1Muslim.Live.</strong>
+      <p>Explore HudHud AI Search, Qur’an learning, or DeepWatch.</p>
       <div><Link className="hsGreen" href="/search" onClick={event=>{if(onExit){event.preventDefault();onExit()}}}>Open Search Home →</Link><Link className="hsDecline" href="/deepwatch">Explore DeepWatch →</Link></div>
-      <p className="hsDisclaimer">No age, faith or payment status was guessed from browsing behavior.</p>
+      <p className="hsDisclaimer">Take your time. Your choice to continue is yours.</p>
      </div>}
    </div>
   </div>
-  <div className="hsFooter"><span>1MUSLIM · CONCEPT EXPERIENCE</span><div><button type="button" onClick={()=>setPaused(v=>!v)} aria-pressed={paused}>{paused?"Resume background visuals":"Pause background visuals"}</button><span>NO PAYMENT • NO FEEDBACK STORED</span></div></div>
+  <div className="hsFooter"><span>1MUSLIM.LIVE · POWERED BY HUDHUD AI</span><div><button type="button" onClick={()=>setPaused(v=>!v)} aria-pressed={paused}>{paused?"Resume background visuals":"Pause background visuals"}</button><span>NO PAYMENT COLLECTED HERE</span></div></div>
  </div>;
 }
