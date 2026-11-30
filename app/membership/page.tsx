@@ -23,7 +23,7 @@ export default function MembershipPage(){
   <div className="membershipStatus" role="status">
    <strong>Secure checkout is being updated.</strong>
    <p>These membership prices are not yet available through verified live checkout. We will not collect payment at an outdated price or claim that selecting a card activates access.</p>
-   <p>To continue without paying, return to 1Muslim and select <b>Not now</b> three times. Existing verified Unlocked members are recognized automatically.</p>
+   <p>You can return to 1Muslim at any time without purchasing a membership. Existing verified Unlocked members are recognized automatically.</p>
   </div>
   <div className="membershipActions"><Link href="/search">Return to 1Muslim →</Link></div>
   <style>{`
