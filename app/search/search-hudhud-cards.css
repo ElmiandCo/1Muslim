@@ -1,0 +1,149 @@
+/* HudHud Home 2.1 · two independently floating cards under Search.
+ * No checkout, shutdown, account lockout or scheduled announcement styles.
+ * The REAL HudHud stage remains below for scripture, citations and media.
+ */
+.shcStack{
+ position:relative;isolation:isolate;flex:0 0 auto;
+ width:min(920px,100%);height:clamp(225px,32dvh,325px);
+ max-width:100%;margin:clamp(3px,1.1vh,10px) auto clamp(4px,1vh,12px);
+ pointer-events:none;overflow:visible;
+ color:#203039;
+}
+.shcPhotoEntrance{
+ position:absolute;z-index:1;top:1%;right:2%;width:77%;height:79%;
+ border-radius:27px;
+ animation:shcPhotoEnter 1.25s cubic-bezier(.16,.8,.22,1) both;
+}
+.shcPhotoFloat{
+ position:relative;width:100%;height:100%;border-radius:inherit;overflow:hidden;
+ box-shadow:0 16px 42px rgba(20,46,63,.16),0 1px 2px rgba(16,38,48,.08);
+ background:linear-gradient(135deg,#6b90aa,#9bb1aa 48%,#d2c6a9);
+ animation:shcPhotoBreath 18s ease-in-out 1.1s infinite alternate;
+}
+.shcPhotoFloat::after{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(165deg,rgba(255,255,255,.11),transparent 42%,rgba(7,17,31,.27));
+}
+.shcPhotoFloat img{
+ display:block;width:100%;height:100%;object-fit:cover;object-position:center;
+ filter:saturate(1.05) contrast(1.015);
+}
+.shcImageCredit{
+ position:absolute;right:12px;top:11px;z-index:2;max-width:65%;
+ overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+ font-size:9px;font-weight:550;letter-spacing:.025em;
+ text-shadow:0 1px 8px #001d29a6;color:rgba(255,255,255,.87);
+}
+.shcVoiceEntrance{
+ position:absolute;z-index:2;left:2%;bottom:3%;width:66%;min-height:57%;max-height:86%;
+ border-radius:24px;
+ animation:shcVoiceEnter 1.12s cubic-bezier(.18,.81,.24,1) .16s both;
+}
+.shcVoiceFloat{
+ display:flex;flex-direction:column;position:relative;min-height:100%;
+ padding:clamp(13px,1.65vw,23px) clamp(15px,2.2vw,27px);
+ border-radius:inherit;
+ background:rgba(249,251,251,.94);border:1px solid rgba(238,243,242,.9);
+ box-shadow:0 14px 40px rgba(18,34,45,.10),0 1px 6px #0b1c2c10;
+ -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+ animation:shcVoiceBreath 15s ease-in-out 1.3s infinite alternate;
+}
+.shcVoiceHeading{
+ display:flex;align-items:center;gap:9px;min-height:15px;
+ font-size:clamp(10px,1.1vw,12px);font-weight:760;
+ letter-spacing:.014em;color:#567e98;
+}
+.shcBars{
+ display:flex;align-items:center;justify-content:center;gap:2.5px;
+ width:23px;height:17px;flex:0 0 23px;
+}
+.shcBars i{
+ display:block;width:2px;height:8px;border-radius:3px;background:#7aa3b5;
+ opacity:.7;transform-origin:center;
+}
+.shcStack[data-speaking="true"] .shcBars i{
+ background:#4d98c7;opacity:1;
+ animation:shcAudioBar .85s ease-in-out infinite alternate;
+}
+.shcStack[data-speaking="true"] .shcBars i:nth-child(2){animation-duration:.65s;animation-delay:-.25s}
+.shcStack[data-speaking="true"] .shcBars i:nth-child(3){animation-duration:1.05s;animation-delay:-.55s}
+.shcStack[data-speaking="true"] .shcBars i:nth-child(4){animation-duration:.78s;animation-delay:-.36s}
+.shcStack[data-speaking="true"] .shcBars i:nth-child(5){animation-duration:.92s;animation-delay:-.62s}
+.shcVoiceCopy{
+ margin:clamp(9px,1.2vh,13px) 0 10px;
+ max-height:clamp(64px,12dvh,132px);
+ overflow:hidden;
+}
+.shcVoiceCopy p{
+ margin:0;font-size:clamp(14px,1.85vw,23px);font-weight:550;
+ line-height:1.43;letter-spacing:-.025em;overflow-wrap:anywhere;
+ display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;
+}
+.shcVoiceCopy mark{color:inherit;background:rgba(161,206,219,.23);border-radius:3px}
+.shcVoiceHint{
+ display:block;margin-top:auto;
+ font-size:clamp(9px,.82vw,10px);font-weight:540;
+ line-height:1.35;color:#83949b;
+}
+.shcStack[data-preparing="true"] .shcVoiceFloat{opacity:.82}
+.shcStack[data-night="true"] .shcVoiceFloat{
+ background:rgba(24,35,43,.92);border-color:rgba(168,196,209,.15);
+ color:#f4f7f7;box-shadow:0 17px 50px #040d1430;
+}
+.shcStack[data-night="true"] .shcVoiceHeading{color:#91bed6}
+.shcStack[data-night="true"] .shcVoiceHint{color:#acbdc3}
+.shcStack[data-night="true"] .shcVoiceCopy mark{background:rgba(104,168,192,.23)}
+/* Idle card rest is deliberately absent while HudHud is narrating. */
+.shcStack[data-has-reply="false"][data-speaking="false"]{
+ animation:shcIdleRest 30s ease-in-out 4s infinite;
+}
+@keyframes shcPhotoEnter{
+ 0%{opacity:0;transform:translate3d(70px,-4px,0) rotate(2deg) scale(.985)}
+ 100%{opacity:1;transform:translate3d(0,0,0) rotate(0) scale(1)}
+}
+@keyframes shcVoiceEnter{
+ 0%{opacity:0;transform:translate3d(-64px,16px,0) rotate(-2deg) scale(.98)}
+ 100%{opacity:1;transform:translate3d(0,0,0) rotate(0) scale(1)}
+}
+@keyframes shcPhotoBreath{
+ 0%{transform:translate3d(0,1px,0) rotate(-.35deg)}
+ 50%{transform:translate3d(4px,-8px,0) rotate(.25deg)}
+ 100%{transform:translate3d(-2px,-3px,0) rotate(-.15deg)}
+}
+@keyframes shcVoiceBreath{
+ 0%{transform:translate3d(0,0,0) rotate(.2deg)}
+ 50%{transform:translate3d(1px,8px,0) rotate(-.15deg)}
+ 100%{transform:translate3d(-1px,3px,0) rotate(.1deg)}
+}
+@keyframes shcAudioBar{
+ 0%{transform:scaleY(.48)}
+ 100%{transform:scaleY(1.8)}
+}
+@keyframes shcIdleRest{
+ 0%,57%,90%,100%{opacity:1}
+ 69%,76%{opacity:0}
+}
+@media(max-width:650px){
+ .shcStack{height:clamp(205px,30dvh,260px);margin:5px auto 7px}
+ .shcPhotoEntrance{right:1.5%;width:84%;height:77%;border-radius:20px}
+ .shcVoiceEntrance{left:1.5%;bottom:1%;width:74%;min-height:50%;max-height:88%;border-radius:19px}
+ .shcVoiceFloat{padding:12px 13px 11px;border-radius:19px}
+ .shcVoiceHeading{font-size:10px;gap:6px}
+ .shcVoiceCopy{margin:8px 0 7px;max-height:102px}
+ .shcVoiceCopy p{font-size:clamp(12px,3.65vw,16px);line-height:1.35;-webkit-line-clamp:5}
+ .shcVoiceHint{font-size:9px}
+ .shcImageCredit{font-size:8px;right:9px;top:8px}
+}
+@media(max-width:360px){
+ .shcVoiceEntrance{width:78%}
+ .shcVoiceCopy{max-height:90px}
+ .shcVoiceHint{display:none}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .shcStack,.shcPhotoEntrance,.shcPhotoFloat,.shcVoiceEntrance,
+ .shcVoiceFloat,.shcBars i{animation:none!important;transition:none!important}
+}
+@media(forced-colors:active){
+ .shcPhotoFloat::after{display:none}
+ .shcVoiceFloat{background:Canvas;color:CanvasText;border:1px solid CanvasText;backdrop-filter:none}
+}
