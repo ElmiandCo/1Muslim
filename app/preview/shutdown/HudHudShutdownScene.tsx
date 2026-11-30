@@ -13,10 +13,10 @@ const SCRIPTS:Record<Phase,{eyebrow:string;headline:string;body:string;spoken:st
   spoken:"Whoa. Assalamu alaikum wa rahmatullahi wa barakatuhu."
  },
  warning:{
-  eyebrow:"ONE MUSLIM • IMPORTANT NOTICE",
-  headline:"The entrance is changing.",
-  body:"An extraordinary welcome. A simple idea. A community built on helping one another.",
-  spoken:"Something is changing at One Muslim. But don't worry. This is a preview. Nobody is being shut out."
+  eyebrow:"HUDHUD // SHUTDOWN SCENE",
+  headline:"Access interrupted.",
+  body:"A cinematic preview of a proposed entrance. The real One Muslim remains open to everyone.",
+  spoken:"Whoa. There is an important notice. But don't worry. This is a preview. Nobody is being shut out."
  },
  offer:{
   eyebrow:"ONE TIME • LIFETIME",
@@ -55,6 +55,7 @@ export default function HudHudShutdownScene(){
  const [extra,setExtra]=useState(0);
  const [feedback,setFeedback]=useState("");
  const [voiceStatus,setVoiceStatus]=useState<"off"|"speaking"|"ready"|"unavailable">("off");
+ const [holdSpeech,setHoldSpeech]=useState(false);
  const voiceRef=useRef<SpeechSynthesisUtterance|null>(null);
  const root=useRef<HTMLDivElement>(null);
  const initialFocus=useRef<HTMLButtonElement>(null);
@@ -72,11 +73,18 @@ export default function HudHudShutdownScene(){
  },[]);
  useEffect(()=>{
   if(reduced.current){setPhase("offer");return}
-  setPhase("intro");
-  const first=window.setTimeout(()=>setPhase("warning"),1900);
-  const second=window.setTimeout(()=>setPhase("offer"),4750);
-  return()=>{clearTimeout(first);clearTimeout(second)};
- },[round]);
+  // Hold the next transition while a visitor listens to this entire thought.
+  // Avoid cancelling the opening greeting mid-syllable when the slide changes.
+  if(holdSpeech)return;
+  if(phase==="intro"){
+   const first=window.setTimeout(()=>setPhase("warning"),1900);
+   return()=>clearTimeout(first);
+  }
+  if(phase==="warning"){
+   const next=window.setTimeout(()=>setPhase("offer"),2850);
+   return()=>clearTimeout(next);
+  }
+ },[round,phase,holdSpeech]);
  useEffect(()=>{
   if(paused||reduced.current||phase==="unlocked")return;
   const id=window.setInterval(()=>setFrame(n=>(n+1)%FRAMES.length),4100);
@@ -85,6 +93,7 @@ export default function HudHudShutdownScene(){
  useEffect(()=>{
   window.speechSynthesis?.cancel();
   voiceRef.current=null;
+  setHoldSpeech(false);
   setVoiceStatus(current=>current==="speaking"?"off":current);
  },[phase]);
  const speak=()=>{
@@ -92,23 +101,25 @@ export default function HudHudShutdownScene(){
    setVoiceStatus("unavailable");return;
   }
   const synth=window.speechSynthesis;
-  if(voiceStatus==="speaking"){synth.cancel();setVoiceStatus("off");return}
+  if(voiceStatus==="speaking"){synth.cancel();setHoldSpeech(false);setVoiceStatus("off");return}
   // User gesture unlocks browser voice on iOS. One complete utterance per
   // thought, with no overlapping clips or forced voices: avoid cutting the
   // first phoneme or piling up speech while visuals change independently.
   synth.cancel();
   const utterance=new SpeechSynthesisUtterance(SCRIPTS[phase].spoken);
   utterance.rate=.92;utterance.pitch=1.03;utterance.volume=.9;
+  setHoldSpeech(true);
   utterance.onstart=()=>setVoiceStatus("speaking");
-  utterance.onend=()=>setVoiceStatus("ready");
-  utterance.onerror=()=>setVoiceStatus("unavailable");
+  utterance.onend=()=>{setHoldSpeech(false);setVoiceStatus("ready")};
+  utterance.onerror=()=>{setHoldSpeech(false);setVoiceStatus("unavailable")};
   voiceRef.current=utterance;
   synth.speak(utterance);
  };
  const reset=()=>{
   window.speechSynthesis?.cancel();
   setNoThanks(0);setExtra(0);setFeedback("");
-  setFrame(0);setPaused(false);setVoiceStatus("off");
+  setFrame(0);setPaused(false);setVoiceStatus("off");setHoldSpeech(false);
+  setPhase("intro");
   setRound(n=>n+1);
  };
  const decline=()=>{
@@ -193,6 +204,6 @@ export default function HudHudShutdownScene(){
      </div>}
    </div>
   </div>
-  <div className="hsFooter"><span>1MUSLIM · CONCEPT EXPERIENCE</span><div><button type="button" onClick={()=>setPaused(v=>!v)} aria-pressed={paused}>{paused?"Resume background visuals":"Pause background visuals"}</button><span>NO DATA COLLECTED</span></div></div>
+  <div className="hsFooter"><span>1MUSLIM · CONCEPT EXPERIENCE</span><div><button type="button" onClick={()=>setPaused(v=>!v)} aria-pressed={paused}>{paused?"Resume background visuals":"Pause background visuals"}</button><span>NO PAYMENT • NO FEEDBACK STORED</span></div></div>
  </div>;
 }
