@@ -12,11 +12,13 @@ test("preview only, with a static home backdrop and no live auth, payment or Sha
  assert.match(route,/inert className="hsHomeBackdrop"/);
  assert.match(route,/<HudHudShutdownScene\/>/);
  assert.doesNotMatch(route,/SearchHub\s+from|createClient|fetch\(|getUser|AuthStateChange/);
- assert.match(scene,/CONCEPT PREVIEW/);
- assert.match(scene,/NO CHARGE/);
- assert.match(scene,/No checkout\. No payment\. No forced access restrictions/);
+ assert.match(scene,/HUDHUD AI <span className="hsFlagSeparate">\/ MEMBER INFORMATION/);
+ assert.match(scene,/NO PAYMENT COLLECTED HERE/);
+ assert.match(scene,/Membership plans are optional\. Selecting a card does not make a purchase/);
  assert.match(scene,/href="\/search"/);
  assert.doesNotMatch(scene,/stripe|checkout\.sessions|paymentIntent|\/api\/stripe|supabase|createClient|localStorage|sessionStorage|fetch\(/i);
+ assert.doesNotMatch(scene,/CONCEPT PREVIEW|Enter · Preview only|This was a presentation preview|No thanks recorded in this demo/);
+ assert.match(scene,/headline:"This part isn’t for kids."/);
 });
 
 test("No thanks requires three deliberate taps, and feedback is private and optional",()=>{
@@ -27,7 +29,7 @@ test("No thanks requires three deliberate taps, and feedback is private and opti
  assert.match(scene,/Sharing why is entirely optional/);
  assert.match(scene,/Sharing why is entirely optional|Would you like to share why\?/);
  assert.match(scene,/type="button" className="hsDecline" onClick=\{enter\}>Skip question/);
- assert.match(scene,/does not save your response or attach it to your profile or Shahada/);
+ assert.match(scene,/Your response is not submitted, saved, or attached to your profile/);
  assert.doesNotMatch(scene,/minLength=\{10\}|minLength="10"|required=\{true\}|required minLength/);
 });
 
@@ -45,7 +47,11 @@ test("licensed stock photography shows hijabi fashion first then fast cars, whil
  assert.ok(css.includes(".hs-offer .hsBackdropCinematic"));
  assert.ok(css.includes("@keyframes hsPhotographicEntrance"));
  assert.ok(scene.includes("window.speechSynthesis?.cancel()"));
- assert.ok(scene.includes("Nobody is being shut out"));
+ assert.ok(scene.includes("This part isn’t for kids."));
+ assert.ok(scene.includes("HudHud will help you find your show"));
+ assert.ok(scene.includes("while HudHud talks to the grown-ups"));
+ assert.ok(scene.includes("Grown-ups, I have some important information for you"));
+ assert.doesNotMatch(scene,/A cinematic preview of a proposed entrance|Access interrupted\.|Nobody is being shut out/);
  assert.doesNotMatch(scene,/getUserMedia|SpeechRecognition|\.requestPermission/);
 });
 
@@ -79,9 +85,9 @@ test("three owner-defined price tiers are explicit and not silently converted to
  assert.ok(scene.includes("const EXTRAS=[1,5,10,25,100,1000,10000,1000000]"));
  assert.ok(scene.includes("setExtra(n)"));
  assert.ok(scene.includes("Just me"));
- assert.ok(scene.includes("Illustrative only · no charge"));
- assert.ok(scene.includes("Enter · Preview only"));
- assert.ok(scene.includes("No charge was made"));
+ assert.ok(scene.includes("No payment is collected on this screen"));
+ assert.ok(scene.includes("Continue to 1Muslim"));
+ assert.ok(scene.includes("Welcome to 1Muslim.Live."));
  assert.ok(scene.includes('className="hsRateCards"'));
  assert.ok(scene.includes('className="hsRateCard hsRateLifetime"'));
  assert.ok(css.includes(".hs-offer .hsRateCards"));
@@ -99,9 +105,9 @@ test("accurate Quran source, accessible urgent scene, reduced-motion override an
  assert.match(scene,/THE QUR’AN • 25:30/);
  assert.match(scene,/Sahih International translation/);
  assert.match(scene,/aria-modal="true"/);
- assert.match(scene,/aria-label="HudHud One Muslim welcome home scene preview"/);
+ assert.match(scene,/aria-label="HudHud welcome and membership information"/);
  assert.match(scene,/Replay entrance animation/);
- assert.match(scene,/Exit the preview and return to home/);
+ assert.match(scene,/Exit introduction and return to home/);
  assert.match(scene,/window.location.assign\("\/search"\)/);
  assert.match(scene,/document.addEventListener\("keydown",keydown\)/);
  assert.match(scene,/hsVisualPaused/);
@@ -112,7 +118,7 @@ test("accurate Quran source, accessible urgent scene, reduced-motion override an
  assert.match(css,/hsHeadlineFromWhite/);
  assert.match(css,/hsQuranMaterialize/);
  assert.match(css,/hsDemo \:where\(button,a\):focus-visible|hsDemo button:focus-visible/);
- assert.match(scene,/No age, faith or payment status was guessed from browsing behavior/);
+ assert.match(scene,/Take your time\. Your choice to continue is yours/);
 });
 
 test("guest and member Search Home automatically launch the scene once on preview domains only",()=>{
