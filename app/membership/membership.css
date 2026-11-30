@@ -1,0 +1,77 @@
+/* White-first HudHud membership presentation — no browser lockout or hidden charges. */
+.memPage{min-height:100dvh;background:linear-gradient(145deg,#f9fbfc,#f0f7f4 60%,#fff);color:#143d37;font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;position:relative;isolation:isolate;overflow-x:clip}
+.memPage::before{content:"";pointer-events:none;position:absolute;z-index:-1;inset:0;background:radial-gradient(circle at 85% 12%,#b2f6e54c,transparent 32%),radial-gradient(circle at 10% 40%,#e0e7fc8c,transparent 34%)}
+.memHeader{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:24px max(22px,calc((100vw - 1230px)/2));position:relative;z-index:4}
+.memBrand{display:flex;align-items:center;font-weight:840;font-size:clamp(20px,2.8vw,30px);letter-spacing:-.06em;color:#173936;text-decoration:none}
+.memMark{display:inline-grid;place-items:center;width:41px;height:41px;border:2px solid #214c49;border-radius:50%;margin-right:7px;font-size:23px;font-weight:730}
+.memBrand>span:last-child{color:#839e97;font-size:.7em}
+.memHeader>div{display:flex;align-items:center;gap:10px}
+.memHome,.memSpeaker{border:1px solid #c8dbd4;border-radius:999px;background:#fffffff0;padding:11px 17px;text-decoration:none;color:#2d6257;font-size:13px;font-weight:720;white-space:nowrap;cursor:pointer}
+.memSpeaker:disabled{opacity:.5;cursor:default}
+.memContent{max-width:1170px;padding:40px 22px 70px;margin:0 auto;text-align:center}
+.memEyebrow{color:#347b72;font-size:11px;font-weight:840;letter-spacing:.23em}
+.memContent h1{font-size:clamp(36px,6.4vw,80px);letter-spacing:-.08em;line-height:1.06;margin:16px 0 16px;color:#0a302c}
+.memContent h1 em{font-style:normal;color:#208d77}
+.memSub{font-size:clamp(14px,1.4vw,18px);line-height:1.6;max-width:620px;margin:0 auto 26px;color:#64807d}
+.memHudHud{display:flex;text-align:left;align-items:center;gap:15px;max-width:640px;margin:0 auto 39px;padding:15px 21px;background:#fffdf5;border:1px solid #d6e7de;border-radius:22px;box-shadow:0 20px 49px #105b5022}
+.memHudHud img{width:65px;height:65px;object-fit:contain;flex-shrink:0;filter:drop-shadow(0 5px 12px #12877b23)}
+.memHudHud strong{display:block;font-size:10px;color:#3d8172;letter-spacing:.22em}
+.memHudHud p{font-size:13px;color:#426a62;line-height:1.5;margin:6px 0 0}
+.memCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px;max-width:1090px;margin:0 auto;perspective:1300px}
+.memCard{position:relative;isolation:isolate;overflow:hidden;display:flex;min-width:0;min-height:clamp(330px,34vw,460px);border-radius:25px;border:2px solid #ffffffab;color:#fff;text-align:left;padding:23px;cursor:pointer;transform:translateY(10px) rotateY(-3deg);transition:transform .42s cubic-bezier(.2,.8,.2,1),box-shadow .42s ease,border-color .42s ease;box-shadow:0 18px 35px #092c2333;background:#173e3a}
+.memCard1{transform:translateY(-12px) scale(1.022);z-index:2}
+.memCard2{transform:translateY(10px) rotateY(3deg)}
+.memCard.memSelected,.memCard:hover{transform:translateY(-19px) scale(1.035);border-color:#bdfde2;box-shadow:0 34px 55px #0f75654f,0 0 0 2px #86f5cc7e}
+.memCard img,.memDarken{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.memDarken{z-index:-1;background:linear-gradient(180deg,#07332a9c 0%,transparent 38%,#062f2ce8 100%)}
+.memCardHead{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;font-size:11px;font-weight:780;letter-spacing:.14em}
+.memCardHead>span:last-child{border:1px solid #ffffffa8;border-radius:999px;width:26px;height:26px;display:grid;place-items:center;background:#ffffff29;font-size:17px}
+.memCardCopy{display:flex;flex-direction:column;align-items:flex-start;gap:11px;line-height:1.4;margin-top:auto}
+.memCardCopy>strong{font-size:clamp(15px,1.5vw,20px);font-weight:790}
+.memPrice{font-size:clamp(35px,4vw,58px);font-weight:820;letter-spacing:-.065em;line-height:1}
+.memPrice>small{display:block;margin-top:8px;font-size:11px;letter-spacing:.12em;font-weight:820}
+.memCardCopy>span:last-child{font-size:13px;min-height:56px;color:#ecfff8}
+.memDots{display:flex;align-items:center;justify-content:center;gap:6px;margin:30px 0}
+.memDots i{width:8px;height:8px;border-radius:999px;background:#bbd9cf;transition:all .24s}
+.memDots i.active{width:23px;background:#1a856e}
+.memSummary{border:1px solid #d6e9df;border-radius:23px;background:#fff;padding:22px 26px;max-width:820px;margin:0 auto 24px;display:flex;justify-content:space-between;gap:18px;align-items:center;text-align:left;box-shadow:0 8px 32px #16685112}
+.memSummary>div{display:flex;flex-direction:column;gap:7px}
+.memSummary>div:last-child{text-align:right}
+.memSummary span{font-size:10px;font-weight:810;letter-spacing:.19em;color:#67958a}
+.memSummary strong{font-size:20px;font-weight:800}
+.memSummary>div:last-child strong{font-size:31px;color:#14735b;letter-spacing:-.06em}
+.memSummary small{font-size:12px;color:#6d8e85;line-height:1.35}
+.memActions{max-width:820px;display:flex;align-items:stretch;gap:14px;margin:0 auto 26px}
+.memPrimary,.memSecondary{display:flex;align-items:center;justify-content:center;flex:1;min-height:57px;border:1px solid #c9ddd3;border-radius:17px;font-size:14px;font-weight:810;cursor:pointer;text-decoration:none;padding:12px 18px;line-height:1.3}
+.memPrimary{background:linear-gradient(125deg,#0a9673,#027354);color:#fff;box-shadow:0 15px 26px #11866731;border-color:#058266}
+.memSecondary{background:#fff;color:#396958}
+.memPrimary:disabled{opacity:.6;cursor:wait}
+.memNext{margin:0 auto 24px;padding:20px;max-width:820px;background:#fffffff2;border:1px solid #cde3d8;border-radius:24px;box-shadow:0 20px 45px #105b4913}
+.memNext h2{font-size:25px;letter-spacing:-.04em;margin:6px 0}
+.memNext p{font-size:14px;line-height:1.6;max-width:550px;margin:12px auto 20px;color:#537269}
+.memNext .memActions{margin-bottom:4px}
+.memTextBtn{border:0;background:none;color:#1a856e;padding:12px;cursor:pointer;text-decoration:underline}
+.memError,.memSuccess,.memNotice{max-width:820px;margin:0 auto 17px;padding:13px;border-radius:12px;font-size:13px;line-height:1.5}
+.memError{background:#fff4f0;color:#89383e;border:1px solid #e4b4ad}
+.memNotice{background:#f7fbfa;color:#466f68}
+.memSuccess{background:#edfcf4;color:#176849}
+.memSuccess button{border:0;background:none;color:inherit;text-decoration:underline;font:inherit;cursor:pointer}
+.memFooter{max-width:920px;margin:45px auto 0;border-top:1px solid #d1e0db;padding:22px 12px;display:flex;gap:20px;justify-content:space-between;align-items:center;text-align:left;color:#728a83;font-size:12px}
+.memFooter>div{display:flex;gap:14px}
+.memFooter button{cursor:pointer;background:transparent;border:0;color:#256d5c;font:inherit;text-decoration:underline;text-underline-offset:3px}
+.memPage button:focus-visible,.memPage a:focus-visible{outline:3px solid #0b8e67;outline-offset:4px}
+@media(max-width:700px){
+ .memHeader{padding:14px 16px}.memMark{width:32px;height:32px;font-size:19px}.memBrand{font-size:20px}
+ .memHeader>div{gap:6px}.memHome,.memSpeaker{padding:9px 12px;font-size:11px}
+ .memContent{padding:25px 15px 65px}.memHudHud{padding:12px 13px;margin-bottom:30px;gap:11px}
+ .memHudHud img{width:44px;height:44px}.memHudHud p{font-size:11px}
+ .memCards{gap:8px}.memCard{border-radius:19px;padding:12px 10px;min-height:285px}
+ .memCardHead{font-size:9px;letter-spacing:0}.memCardHead>span:last-child{width:20px;height:20px}
+ .memCardCopy{gap:9px}.memCardCopy>strong{font-size:12px}.memPrice{font-size:clamp(24px,6.6vw,35px)}
+ .memPrice>small{font-size:9px;letter-spacing:.03em}.memCardCopy>span:last-child{font-size:10px;line-height:1.3;min-height:53px}
+ .memSummary{padding:16px}.memSummary strong{font-size:15px}.memSummary>div:last-child strong{font-size:26px}
+ .memActions{flex-direction:column;gap:9px}.memPrimary,.memSecondary{min-height:53px}
+ .memFooter{flex-direction:column;text-align:center}
+}
+@media(max-width:370px){.memContent{padding-inline:9px}.memCards{gap:6px}.memCard{padding:10px 7px;min-height:257px}.memCardHead{font-size:8px}.memCardCopy>strong{font-size:11px}.memPrice{font-size:23px}.memPrice>small{font-size:8px}}
+@media(prefers-reduced-motion:reduce){.memCard,.memDots i{transition:none!important;transform:none!important}}
