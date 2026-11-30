@@ -26,6 +26,7 @@ export default function MembershipClient(){
  const premium=useHudHudPremiumVoice();
  const [narrationExpanded,setNarrationExpanded]=useState(false);
  const touchStart=useRef<number|null>(null);
+ const swipedAt=useRef(0);
  const nextStepRef=useRef<HTMLElement|null>(null);
  const current=PLANS[plan];
  const refresh=useCallback(async()=>{
@@ -71,7 +72,7 @@ export default function MembershipClient(){
   if(touchStart.current===null)return;
   const distance=(event.changedTouches[0]?.clientX??touchStart.current)-touchStart.current;
   touchStart.current=null;
-  if(Math.abs(distance)>46)go(distance<0?1:-1);
+  if(Math.abs(distance)>46){swipedAt.current=Date.now();go(distance<0?1:-1)}
  };
  const positionOf=(index:number)=>{
   const offset=(index-ORDER.indexOf(plan)+ORDER.length)%ORDER.length;
@@ -132,7 +133,7 @@ export default function MembershipClient(){
     <div className="memCinema" aria-label="Swipe or select a membership plan">
      <div className="memDeck" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       {ORDER.map((key,i)=>{const item=PLANS[key],position=positionOf(i);
-       return <button key={key} type="button" className={"memSlide memSlide-"+position} onClick={()=>changePlan(key)}
+       return <button key={key} type="button" className={"memSlide memSlide-"+position} onClick={()=>{if(Date.now()-swipedAt.current>420)changePlan(key)}}
         aria-pressed={key===plan} aria-label={item.name+" "+item.price+" "+item.period+" — select membership"} tabIndex={position==="active"?0:-1}>
         <span className="memSlideImage"><img src={item.image} alt="" loading={position==="active"?"eager":"lazy"}/><span className="memImageVeil" aria-hidden="true"/></span>
         <span className="memSlideCategory">{key==="lifetime"?"01 / LIFETIME ACCESS":key==="unlocked"?"02 / HUDHUD UNLIMITED":"03 / BUSINESS"}</span>
