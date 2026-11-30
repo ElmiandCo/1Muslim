@@ -10,6 +10,9 @@ const legacy=read("app/api/stripe/checkout/route.ts");
 const member=read("app/membership/page.tsx");
 const auth=read("app/components/SearchAuthFlow.tsx");
 const proxy=read("utils/supabase/proxy.ts");
+const premium=read("app/lib/use-hudhud-premium-voice.ts");
+const membershipCss=read("app/membership/membership.css");
+const navigation=read("app/components/GlobalNavigation.tsx");
 
 test("owner-approved live prices are exact and checked on Stripe server, never browser supplied",()=>{
  assert.match(prices,/cents:100,interval:null,tax:"inclusive"/);
@@ -48,13 +51,35 @@ test("white photo membership cards keep HudHud, secure account steps and free pa
  assert.match(client,/\$9\.99/);
  assert.match(client,/\$100\.00/);
  assert.match(client,/images\.unsplash\.com/);
- assert.match(client,/memCards/);
- assert.match(client,/HudHud says|HUDHUD SAYS/);
+ assert.match(client,/memDeck/);
+ assert.match(client,/memSlideInfo/);
+ assert.match(client,/memSlide-?/);
+ assert.match(client,/onTouchStart=\{onTouchStart\}/);
+ assert.match(client,/onTouchEnd=\{onTouchEnd\}/);
+ assert.match(membershipCss,/\.memSlide-active/);
+ assert.match(membershipCss,/\.memSlide-previous/);
+ assert.match(membershipCss,/\.memSlide-next/);
+ assert.match(membershipCss,/\.memActionDock/);
+ assert.match(membershipCss,/safe-area-inset-bottom/);
+ assert.match(navigation,/pathname==="\/membership"/);
+ assert.match(client,/HUDHUD \{premium.state===/);
  assert.match(client,/Hear HudHud/);
  assert.match(client,/\/api\/stripe\/membership-checkout/);
  assert.match(client,/\/auth\?mode=signup/);
- assert.match(client,/Not now · Explore free/);
+ assert.match(client,/memDockSkip/);
  assert.match(client,/checkout\.stripe\.com/);
  assert.match(auth,/membershipArrival=returnTo\.startsWith\("\/membership"\)/);
- assert.match(auth,/playMembershipGuide/);
+ assert.match(auth,/hudHudPremium\.play\(membershipGuidance\)/);
+});
+
+test("HudHud speaks with the premium server API only; device TTS cannot silently replace its voice",()=>{
+ assert.match(premium,/fetch\("\/api\/hudhud\/speech"/);
+ assert.match(premium,/new Audio\(url\)/);
+ assert.match(premium,/needs-tap/);
+ assert.match(premium,/hudHudVoiceEnabled\(\)/);
+ assert.match(client,/useHudHudPremiumVoice/);
+ assert.match(auth,/useHudHudPremiumVoice/);
+ assert.doesNotMatch(client,/speechSynthesis|SpeechSynthesisUtterance/);
+ assert.doesNotMatch(auth,/speechSynthesis|SpeechSynthesisUtterance/);
+ assert.doesNotMatch(premium,/window\.speechSynthesis|new SpeechSynthesisUtterance/);
 });
