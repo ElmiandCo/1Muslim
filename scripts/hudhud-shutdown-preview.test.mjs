@@ -31,17 +31,21 @@ test("No thanks requires three deliberate taps, and feedback is private and opti
  assert.doesNotMatch(scene,/minLength=\{10\}|minLength="10"|required=\{true\}|required minLength/);
 });
 
-test("locally hosted, decorative image cards rotate separately from voice",()=>{
- assert.match(scene,/\/assets\/decorations\/background-mosque-day\.PNG/);
- assert.match(scene,/\/assets\/decorations\/background-nature-day\.PNG/);
- assert.match(scene,/\/assets\/decorations\/background-valley-day\.PNG/);
- assert.match(scene,/setInterval\(\(\)=>setFrame/);
- assert.match(scene,/SpeechSynthesisUtterance/);
- assert.match(scene,/synth\.speak\(utterance\)/);
- assert.match(scene,/const speak=\(\)=>\{/);
- assert.match(scene,/voiceStatus==="speaking"\?"■ Stop audio":voiceStatus==="needs-tap"\?"Enable audio":"▶ Hear HudHud"/);
- assert.match(scene,/window\.speechSynthesis\?\.cancel\(\)/);
- assert.match(scene,/Nobody is being shut out/);
+test("licensed stock photography shows hijabi fashion first then fast cars, while voice remains independent",()=>{
+ assert.ok(scene.includes("https://images.pexels.com/photos/8070602/pexels-photo-8070602.jpeg"));
+ assert.ok(scene.includes("https://images.unsplash.com/photo-1494976388531-d1058494cdd8"));
+ assert.ok(scene.includes("https://images.unsplash.com/photo-1503376780353-7e6692767b70"));
+ assert.ok(scene.includes('const visibleFrame=phase==="intro"?FRAMES[0]'));
+ assert.ok(scene.includes('phase==="warning"?FRAMES[frame===0?1:frame]'));
+ assert.ok(scene.includes('className="hsBackdropCinematic"'));
+ assert.ok(scene.includes('key={visibleFrame.asset}'));
+ assert.ok(scene.includes("phase!==\"warning\""));
+ assert.ok(css.includes(".hs-quiet .hsBackdropCinematic"));
+ assert.ok(css.includes(".hs-urgent .hsBackdropCinematic"));
+ assert.ok(css.includes(".hs-offer .hsBackdropCinematic"));
+ assert.ok(css.includes("@keyframes hsPhotographicEntrance"));
+ assert.ok(scene.includes("window.speechSynthesis?.cancel()"));
+ assert.ok(scene.includes("Nobody is being shut out"));
  assert.doesNotMatch(scene,/getUserMedia|SpeechRecognition|\.requestPermission/);
 });
 
@@ -120,7 +124,7 @@ test("guest and member Search Home automatically launch the scene once on previe
 });
 
 
-test("third slide is image-free 3D CSS/SVG with actual Search Home-style working search",()=>{
+test("third slide is person-free 3D CSS/SVG with actual HudHud bird icon with actual Search Home-style working search",()=>{
  assert.ok(scene.includes('phase==="offer"?<div className="hsPriceTheater"'));
  assert.ok(scene.includes('hsTheaterTokenShield'));
  assert.ok(scene.includes('hsTheaterTokenAI'));
@@ -137,6 +141,12 @@ test("third slide is image-free 3D CSS/SVG with actual Search Home-style working
  assert.ok(css.includes(".hsOriginalSearch"));
  assert.ok(css.includes(".hs-offer .hsOffer"));
  assert.ok(scene.includes('className="hsOriginalSearch"'));
+ assert.equal(scene.match(/className="hsOriginalSearch"/g)?.length,1);
+ assert.ok(scene.indexOf('className="hsOriginalSearch"')<scene.indexOf('hsPriceTheater'));
+ assert.ok(scene.includes('className="hsSearchHudDock"'));
+ assert.ok(scene.includes('window.location.assign("/hudhud")'));
+ assert.ok(css.includes(".hsOriginalSearch{order:-1;position:sticky;"));
+ assert.ok(css.includes(".hsTheaterAIGlyph img"));
  assert.ok(scene.includes('role="search" aria-label="Original Search Home search bar"'));
  assert.ok(scene.includes('placeholder="Search 1Muslim with HudHud"'));
  assert.ok(scene.includes('onSubmit={submitSceneSearch}'));
