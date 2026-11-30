@@ -569,7 +569,7 @@ test("global HudHud cinema greets guests across app routes and honors three Not 
  assert.match(scene,/Math\.min\(3,noThanks\+1\)/);
  assert.match(scene,/if\(n===3\)\{/);
  assert.match(scene,/window\.setTimeout\(\(\)=>onExitRef\.current\(\),850\)/);
- assert.match(scene,/No thanks <small>\{noThanks\}\/3<\/small>/);
+ assert.match(scene,/Not now <small>\{noThanks\}\/3<\/small>/);
  assert.match(scene,/onClick=\{\(\)=>declineRef\.current\(\)\}/);
  assert.match(scene,/onClick=\{\(\)=>onViewPlansRef\.current\(\)\}/);
  assert.match(scene,/CONTINUE FREE AFTER THREE NOT-NOW TAPS/);
