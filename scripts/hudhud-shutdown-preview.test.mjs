@@ -152,7 +152,10 @@ test("third slide is person-free 3D CSS/SVG with actual HudHud bird icon with ac
  assert.ok(css.includes(".hsOriginalSearch{order:-1;position:sticky;"));
  assert.ok(css.includes(".hsTheaterAIGlyph img"));
  assert.ok(scene.includes('role="search" aria-label="Original Search Home search bar"'));
- assert.ok(scene.includes('placeholder="Search 1Muslim with HudHud"'));
+ assert.ok(scene.includes('placeholder={searchHint}'));
+ assert.ok(scene.includes('"Search 1Muslim with HudHud","Search the Qur’an"'));
+ assert.ok(scene.includes('phase==="offer"||phase==="reason"||phase==="unlocked"'));
+ assert.ok(scene.includes('window.matchMedia("(prefers-reduced-motion: reduce)")'));
  assert.ok(scene.includes('onSubmit={submitSceneSearch}'));
  assert.ok(scene.includes('window.location.assign("/search?q="+encodeURIComponent(value))'));
  assert.ok(scene.includes('const [sceneSearch,setSceneSearch]=useState("")'));
@@ -205,4 +208,18 @@ test("premium sponsorship panel is general, visually animated, and $1 each, with
  assert.ok(css.includes('@media(max-width:680px)'));
  assert.doesNotMatch(scene,/sponsor (your )?(child|kid|family|adult|husband|wife)|choose (a )?(boy|girl)/i);
  assert.doesNotMatch(scene,/recipient_id|beneficiary_id|beneficiaryProfile|sponsor_payment_id/i);
+});
+
+test("declined visitors can view both accurately sourced Qur'an verses without payment pressure",()=>{
+ assert.match(scene,/showRefusalVerses=noThanks>0&&\(phase==="reason"\|\|phase==="unlocked"\)/);
+ assert.match(scene,/THE QUR’AN • 25:30/);
+ assert.match(scene,/THE QUR’AN • 94:5–6/);
+ assert.match(scene,/وَقَالَ الرَّسُولُ يَا رَبِّ/);
+ assert.match(scene,/فَإِنَّ مَعَ الْعُسْرِ يُسْرًا/);
+ assert.match(scene,/with hardship \[will be\] ease/);
+ assert.match(scene,/Choosing not to pay is not abandoning the Qur’an/);
+ assert.ok(css.includes(".hsRefusalVerses"));
+ assert.ok(css.includes(".hsStagePerspectiveVerses"));
+ assert.ok(css.includes("@media(max-width:680px)"));
+ assert.doesNotMatch(scene,/payment (means|is) abandoning|pay or (sin|disbelieve)|faith.*payment/i);
 });
