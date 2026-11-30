@@ -114,7 +114,7 @@ test("DeepWatch homepage assembles an interactive real-media cinema over five se
 test("DeepWatch preserves working YouTube player, timed comments and save controls",()=>{
  const page=source("app/deepwatch/page.tsx");
  const css=source("app/deepwatch/deepwatch-cinematic.css");
- assert.match(page,/className="deepwatchScreen dwRedesigned dwHomeInspiredPlayer"/);
+ assert.match(page,/className=\{"deepwatchScreen dwRedesigned dwHomeInspiredPlayer"/);
  assert.match(page,/youtube-nocookie\.com\/embed/);
  assert.match(page,/enablejsapi=1&autoplay=1&playsinline=1&controls=0/);
  assert.match(page,/<CinemaControls playing=\{playing\}/);
@@ -126,4 +126,25 @@ test("DeepWatch preserves working YouTube player, timed comments and save contro
  assert.match(page,/onClick=\{\(\)=>toggleSaved\(selected\.videoId\)\}/);
  assert.match(css,/\.dwHomeInspiredPlayer \.dwDiscussionTabs/);
  assert.match(css,/\.dwHomeInspiredPlayer \.dwTheater:not\(\.dwTheaterExpanded\)/);
+});
+
+test("DeepWatch cinema auto-hides obstructive chrome but keeps video playing",()=>{
+ const page=source("app/deepwatch/page.tsx");
+ const css=source("app/deepwatch/deepwatch-cinematic.css");
+ assert.match(page,/const \[playerChromeVisible,setPlayerChromeVisible\]=useState\(true\)/);
+ assert.match(page,/const \[playerChromeActivity,setPlayerChromeActivity\]=useState\(0\)/);
+ assert.match(page,/setPlayerChromeVisible\(false\)/);
+ assert.match(page,/\},3800\)/);
+ assert.match(page,/!playerChromeVisible&&playing\?" dwChromeHidden":""/);
+ assert.match(page,/playing&&!playerChromeVisible&&<button type="button" className="dwTheaterWake"/);
+ assert.match(page,/aria-label="Show player controls"/);
+ assert.match(page,/onClick=\{revealPlayerChrome\}/);
+ assert.match(page,/aria-label="Exit full view" title="Exit full view">✕<\/button>/);
+ assert.doesNotMatch(page,/<span>Exit full view<\/span>/);
+ assert.match(page,/youtube-nocookie\.com\/embed/);
+ assert.match(page,/<DeepWatchTimedComments videoId=\{selected\.videoId\}/);
+ assert.match(css,/\.dwHomeInspiredPlayer\.dwChromeHidden \.dwTheaterExit/);
+ assert.match(css,/\.dwHomeInspiredPlayer\.dwChromeHidden \.dwDiscussionRegion/);
+ assert.match(css,/\.dwHomeInspiredPlayer \.dwTheaterWake/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
 });
