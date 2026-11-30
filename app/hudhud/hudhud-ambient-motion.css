@@ -1,0 +1,122 @@
+/* HudHud 2.1 · continuous, quiet depth. CSS-only, no timers, canvas, video,
+   new images, network requests or animation listeners. One compositor layer per
+   depth plane; foreground Qur'an/media/text and all controls stay untouched. */
+.hudPage .hudPresentationAtmosphere{
+ isolation:isolate;
+ transform:translateZ(0);
+}
+
+/* Distant light moves very slowly behind the existing blue/mint halo. */
+.hudPage .hudPresentationAtmosphere::before{
+ content:"";position:absolute;inset:4% -10% 14%;z-index:0;
+ pointer-events:none;
+ background:
+  radial-gradient(ellipse 34% 28% at 22% 33%,rgba(135,203,244,.11),transparent 75%),
+  radial-gradient(ellipse 39% 27% at 82% 69%,rgba(132,215,189,.09),transparent 78%);
+ animation:hudAmbientLightDrift 32s ease-in-out infinite alternate;
+}
+.hudPage .hudPresentationAura{
+ z-index:0;
+ animation:hudAmbientHaloBreathe 26s ease-in-out infinite alternate;
+}
+.hudPage .hudPresentationOrbit{
+ z-index:1;
+ animation:hudAmbientOrbitGlide 36s ease-in-out infinite alternate;
+}
+
+/* Two independent translucent wave planes; almost still at a glance.
+   Only translate/rotate/scale and opacity animate, not dimensions or blur. */
+.hudPage .hudPresentationWaveFar{
+ z-index:1;
+ animation:hudAmbientDistantWave 30s ease-in-out infinite alternate;
+}
+.hudPage .hudPresentationWaveNear{
+ z-index:2;
+ animation:hudAmbientNearWave 25s ease-in-out infinite alternate;
+}
+
+/* Particle depth: far soft pinpoints, original 16 mid-distance dots, and
+   a sparse near layer. No confetti, glitter storm, or random re-layout. */
+.hudPage .hudPresentationParticles{z-index:3;isolation:isolate}
+.hudPage .hudPresentationParticles::before,
+.hudPage .hudPresentationParticles::after{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background-repeat:no-repeat;
+}
+.hudPage .hudPresentationParticles::before{
+ z-index:0;opacity:.53;
+ background:
+  radial-gradient(circle,rgba(127,190,223,.48) 0 1px,transparent 2px) 15% 26% / 56px 56px,
+  radial-gradient(circle,rgba(121,202,171,.43) 0 1px,transparent 2px) 77% 23% / 43px 43px,
+  radial-gradient(circle,rgba(147,208,234,.42) 0 1.4px,transparent 2.8px) 61% 75% / 52px 52px,
+  radial-gradient(circle,rgba(171,213,235,.49) 0 1px,transparent 2px) 25% 82% / 48px 48px;
+ animation:hudAmbientFarDust 29s ease-in-out infinite alternate;
+}
+.hudPage .hudPresentationParticles>i{
+ z-index:1;
+ animation-name:hudAmbientFloatingParticle;
+ animation-timing-function:ease-in-out;
+ animation-direction:alternate;
+}
+.hudPage .hudPresentationParticles::after{
+ z-index:2;opacity:.35;
+ background:
+  radial-gradient(circle,rgba(246,253,255,.95) 0 1px,rgba(178,222,239,.3) 2px,transparent 5px) 84% 55% / 56px 56px,
+  radial-gradient(circle,rgba(225,250,245,.87) 0 1px,rgba(159,224,211,.23) 2px,transparent 5px) 19% 61% / 52px 52px,
+  radial-gradient(circle,rgba(243,252,255,.81) 0 1px,rgba(176,218,238,.22) 2px,transparent 5px) 53% 16% / 48px 48px;
+ animation:hudAmbientNearDust 24s ease-in-out infinite alternate;
+}
+@keyframes hudAmbientLightDrift{
+ 0%{opacity:.55;transform:translate3d(-1%,1%,0) scale(.98)}
+ 100%{opacity:.84;transform:translate3d(2%,-1%,0) scale(1.035)}
+}
+@keyframes hudAmbientHaloBreathe{
+ 0%{opacity:.76;transform:translate3d(-50%,-50%,0) scale(.97)}
+ 100%{opacity:.98;transform:translate3d(-50%,-50%,0) scale(1.045)}
+}
+@keyframes hudAmbientOrbitGlide{
+ 0%{opacity:.4;transform:translate3d(-50%,-50%,0) rotate(-11deg) scale(.99)}
+ 100%{opacity:.78;transform:translate3d(-50%,-50%,0) rotate(-5deg) scale(1.025)}
+}
+@keyframes hudAmbientDistantWave{
+ 0%{opacity:.7;transform:translate3d(-.8%,1.5%,0) rotate(-7deg) scaleY(.97)}
+ 100%{opacity:.97;transform:translate3d(.8%,-1.5%,0) rotate(-5.8deg) scaleY(1.04)}
+}
+@keyframes hudAmbientNearWave{
+ 0%{opacity:.79;transform:translate3d(.6%,-1%,0) rotate(5deg) scaleY(1.015)}
+ 100%{opacity:1;transform:translate3d(-.8%,1.25%,0) rotate(3.9deg) scaleY(.98)}
+}
+@keyframes hudAmbientFarDust{
+ 0%{opacity:.29;transform:translate3d(-5px,8px,0)}
+ 100%{opacity:.65;transform:translate3d(6px,-11px,0)}
+}
+@keyframes hudAmbientFloatingParticle{
+ 0%{opacity:.17;transform:translate3d(-3px,7px,0) scale(.78)}
+ 50%{opacity:.69;transform:translate3d(3px,-5px,0) scale(1.07)}
+ 100%{opacity:.34;transform:translate3d(-4px,-12px,0) scale(.9)}
+}
+@keyframes hudAmbientNearDust{
+ 0%{opacity:.22;transform:translate3d(5px,-6px,0)}
+ 100%{opacity:.47;transform:translate3d(-5px,9px,0)}
+}
+
+/* Keep foreground reading / HudHud voice scenes the visual priority. */
+.hudPage .hudMain.hudHasChat .hudPresentationAtmosphere{opacity:.79}
+.hudPage.hudKeyboardOpen .hudPresentationAtmosphere{opacity:.68}
+
+/* Never animate against the user's OS motion or contrast requirements. */
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .hudPage .hudPresentationAtmosphere::before,
+ .hudPage .hudPresentationAura,.hudPage .hudPresentationOrbit,
+ .hudPage .hudPresentationWaveFar,.hudPage .hudPresentationWaveNear,
+ .hudPage .hudPresentationParticles::before,
+ .hudPage .hudPresentationParticles::after,
+ .hudPage .hudPresentationParticles>i{
+  animation:none!important;will-change:auto!important;
+ }
+}
+@media(forced-colors:active){
+ .hudPage .hudPresentationAtmosphere::before,
+ .hudPage .hudPresentationParticles::before,
+ .hudPage .hudPresentationParticles::after{display:none!important}
+}
