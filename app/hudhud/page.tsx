@@ -390,8 +390,9 @@ export default function HudHudPage(){
     // iOS autoplay is allowed; a user tap can enable the original video audio.
     // The video player resolves this wait at its exact in/out point. If the
     // provider blocks playback, bounded fallback advances the story safely.
-    setSpeechPending(false);setSpeaking(false);setSpeakingAt(null);
+    setSpeechPending(true);setSpeaking(false);setSpeakingAt(null);
     await waitForStory((scene.clip.endSeconds-scene.clip.startSeconds)*1000+12000);
+    setSpeechPending(false);
     if(storyRun.current!==run||document.hidden)return;
     continue;
    }
