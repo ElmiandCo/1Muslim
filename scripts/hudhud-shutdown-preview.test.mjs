@@ -74,3 +74,22 @@ test("accurate Quran source, accessible urgent scene, reduced-motion override an
  assert.match(css,/hsDemo \:where\(button,a\):focus-visible|hsDemo button:focus-visible/);
  assert.match(scene,/No age, faith or payment status was guessed from browsing behavior/);
 });
+
+test("guest and member Search Home automatically launch the scene once on preview domains only",()=>{
+ const home=read("app/search/page.tsx");
+ assert.match(home,/const \[showShutdownScene,setShowShutdownScene\]=useState\(false\)/);
+ assert.match(home,/HudHudShutdownScene=dynamic\(/);
+ assert.match(home,/if\(account==="checking"\|\|authMode!==null\|\|!homeMode\|\|submitted\.trim\(\)\)return/);
+ assert.match(home,/hostname\.endsWith\("\.vercel\.app"\)/);
+ assert.match(home,/if\(!isPreview\)return/);
+ assert.match(home,/params\.has\("q"\)\|\|params\.has\("auth"\)\|\|params\.get\("shutdown"\)==="off"/);
+ assert.match(home,/window\.sessionStorage\.getItem\(key\)==="seen"/);
+ assert.match(home,/window\.sessionStorage\.setItem\(key,"seen"\)/);
+ assert.match(home,/if\(account==="member"&&!showAuth&&!submitted\.trim\(\)\)/);
+ assert.match(home,/return showShutdownScene\?<HudHudShutdownScene onExit=\{\(\)=>setShowShutdownScene\(false\)\}/);
+ assert.match(home,/showShutdownScene&&account==="guest"&&!showAuth&&homeMode&&!submitted\.trim\(\)/);
+ assert.match(scene,/export default function HudHudShutdownScene\(\{onExit\}:\{onExit\?:\(\)=>void\}\)/);
+ assert.match(scene,/if\(onExitRef\.current\)onExitRef\.current\(\)/);
+ assert.match(scene,/event\.preventDefault\(\);onExit\(\)/);
+ assert.doesNotMatch(home,/createClient\(\)\.from\("profile_payment/);
+});
