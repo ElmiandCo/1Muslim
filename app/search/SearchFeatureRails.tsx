@@ -147,7 +147,7 @@ export default function SearchFeatureRails({query="",images,onSearchQuery}:{quer
       <img src={photo.imageUrl} alt={photo.title} loading={index<3?"eager":"lazy"}
         referrerPolicy="no-referrer" onError={event=>{event.currentTarget.style.opacity="0"}}/>
       <span className="dsGalleryCaption"><strong>{photo.topic==="Search result"?photo.title:photo.topic}</strong>
-        <small>{photo.source}</small></span>
+        <small>Search on 1Muslim</small></span>
     </Link>;
   };
   const appCard=(item:GalleryAppSpotlight)=><Link
