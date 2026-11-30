@@ -37,10 +37,13 @@ const SCRIPTS:Record<Phase,{eyebrow:string;headline:string;body:string;spoken:st
   spoken:"Alhamdulillah. Welcome to One Muslim. What would you like to explore first? DeepWatch, the Qur'an, or Search?"
  }
 };
+/** Stock imagery for the preview: free Pexels image for women in hijab,
+ * and existing Home's Unsplash sports-car imagery. Not the store screenshot.
+ */
 const FRAMES=[
- {asset:"/assets/decorations/background-mosque-day.PNG",tag:"OUR COMMUNITY",name:"A place to belong",detail:"Decorative imagery • not a historical photograph"},
- {asset:"/assets/decorations/background-nature-day.PNG",tag:"THE WORLD AROUND US",name:"A world worth caring for",detail:"Locally hosted nature artwork"},
- {asset:"/assets/decorations/background-valley-day.PNG",tag:"KEEP LEARNING",name:"Every journey begins somewhere",detail:"Locally hosted landscape artwork"}
+ {asset:"https://images.pexels.com/photos/8070602/pexels-photo-8070602.jpeg?auto=compress&cs=tinysrgb&w=1280",tag:"WELCOME TO ONE MUSLIM",name:"One community, many stories",detail:"Photo: Edmond Dantès · Pexels"},
+ {asset:"https://images.unsplash.com/photo-1494976388531-d1058494cdd8?auto=format&fit=crop&w=1280&q=80",tag:"THE FUTURE IS MOVING",name:"See what comes next",detail:"Sports car photo · Unsplash"},
+ {asset:"https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1280&q=80",tag:"THERE IS MORE AHEAD",name:"Discover the journey",detail:"Automotive photo · Unsplash"}
 ] as const;
 const EXTRAS=[1,5,10,25,100,1000,10000,1000000] as const;
 const SHADE:Record<Phase,string>={intro:"quiet",warning:"urgent",offer:"offer",reason:"reason",unlocked:"open"};
@@ -116,8 +119,8 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
   }
  },[round,phase,holdSpeech]);
  useEffect(()=>{
-  if(paused||reduced.current||phase==="unlocked")return;
-  const id=window.setInterval(()=>setFrame(n=>(n+1)%FRAMES.length),4100);
+  if(paused||reduced.current||phase!=="warning")return;
+  const id=window.setInterval(()=>setFrame(n=>n===1?2:1),2400);
   return()=>clearInterval(id);
  },[paused,phase]);
  const stopSpeech=()=>{
@@ -185,10 +188,12 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
  const enter=()=>{stopSpeech();setPhase("unlocked");setVoiceStatus("off")};
  const scene=SCRIPTS[phase];
  const unlocked=phase==="unlocked";
+ const visibleFrame=phase==="intro"?FRAMES[0]:phase==="warning"?FRAMES[frame===0?1:frame]:FRAMES[1];
  const lifetimeTotal=ONE_MUSLIM_LIFETIME_DOLLARS*(extra+1);
  const submitSceneSearch=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();const value=sceneSearch.trim().slice(0,900);if(!value)return;window.speechSynthesis?.cancel();window.location.assign("/search?q="+encodeURIComponent(value))};
  return <div className={"hsDemo hs-"+SHADE[phase]+(paused?" hsVisualPaused":"")} ref={root} role="dialog" aria-modal="true" aria-label="HudHud One Muslim welcome home scene preview">
   <div className="hsBackdrop" aria-hidden="true"><span/><span/><span/><i/></div>
+  <div className="hsBackdropCinematic" aria-hidden="true"><img key={visibleFrame.asset} src={visibleFrame.asset} alt="" decoding="async" loading="eager"/><i/></div>
   <div className="hsEmergency" aria-hidden="true"/>
   <div className="hsHead">
    <div className="hsBrand" aria-label="One Muslim"><span className="hsBrandMark">1</span><span>Muslim<span className="hsLive">.Live</span></span></div>
@@ -217,14 +222,14 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
        <svg viewBox="0 0 100 110" fill="none" focusable="false"><path d="M50 6 91 22v33c0 25-17 42-41 50C26 97 9 80 9 55V22L50 6Z" fill="url(#hsShieldGrad)" stroke="#8acfae" strokeWidth="2"/><path d="M35 47v-8a15 15 0 0 1 30 0v8" stroke="#d7fbe4" strokeWidth="6" strokeLinecap="round"/><rect x="29" y="46" width="42" height="33" rx="8" fill="#e1fff0"/><circle cx="50" cy="60" r="5" fill="#12654a"/><path d="M50 63v6" stroke="#12654a" strokeWidth="4" strokeLinecap="round"/><defs><linearGradient id="hsShieldGrad" x1="10" y1="7" x2="88" y2="110"><stop stopColor="#a1eec6"/><stop offset="1" stopColor="#136448"/></linearGradient></defs></svg>
        <span>SECURITY</span>
       </div>
-      <div className="hsTheaterToken hsTheaterTokenAI" aria-hidden="true"><div className="hsTheaterAIGlyph"><span>H</span><i/><i/><i/></div><span>HUDHUD</span></div>
+      <div className="hsTheaterToken hsTheaterTokenAI" aria-hidden="true"><div className="hsTheaterAIGlyph"><img src="/assets/hudhud-logo.PNG" alt="" aria-hidden="true"/><span className="hsTheaterLock" aria-hidden="true">🔒</span></div><span>HUDHUD</span></div>
       <div className="hsTheaterToken hsTheaterTokenPro" aria-hidden="true"><svg viewBox="0 0 100 100" fill="none" focusable="false"><path d="m50 5 10.5 29.5L91 36 67 55l8 31L50 69 25 86l8-31L9 36l30.5-1.5L50 5Z" fill="#e8c372" stroke="#fff7cf" strokeWidth="3"/><path d="m50 17 8 23 25 1-19 16 6 23-20-13-20 13 6-23-19-16 25-1 8-23Z" fill="#fff4bd"/></svg><span>PRO</span></div>
       <span className="hsTheaterBase" aria-hidden="true"/>
       <span className="hsTheaterBadge">1MUSLIM / HUDHUD</span>
      </div>:<div className="hsStagePerspective">
      <div className="hsStageShadow" aria-hidden="true"/>
-     <div className="hsPhoto" key={FRAMES[frame].asset} style={{"--hsImage":"url('"+FRAMES[frame].asset+"')"} as CSSProperties} aria-label={FRAMES[frame].name}>
-      <div className="hsPhotoGlass"><span>{FRAMES[frame].tag}</span><strong>{FRAMES[frame].name}</strong><small>{FRAMES[frame].detail}</small></div>
+     <div className="hsPhoto" key={visibleFrame.asset} style={{"--hsImage":"url('"+visibleFrame.asset+"')"} as CSSProperties} aria-label={visibleFrame.name}>
+      <div className="hsPhotoGlass"><span>{visibleFrame.tag}</span><strong>{visibleFrame.name}</strong><small>{visibleFrame.detail}</small></div>
      </div>
      <div className="hsQuran" aria-label="Qur'an verse 25:30">
       <span className="hsQuranKicker">THE QUR’AN • 25:30</span>
