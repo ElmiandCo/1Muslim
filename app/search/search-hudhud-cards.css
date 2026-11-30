@@ -287,3 +287,117 @@
  .shcTierButton{background:Canvas;color:CanvasText;border:1px solid CanvasText}
  .shcTierButton.shcTierActive{outline:3px solid Highlight}
 }
+
+
+/* Post-lockdown presentation scenes — replace the legacy single-pane
+ * Search Home answer with image + floating spoken/source card. The original
+ * complete cited answer remains inside a user-opened reading disclosure.
+ * Background atmosphere is a different image, masked behind both. */
+.shcStack[data-has-reply="true"]{
+ height:clamp(335px,44dvh,530px);
+ margin-top:clamp(8px,1.4vh,16px);
+ margin-bottom:clamp(6px,1vh,14px);
+}
+.shcStack[data-has-reply="true"] .shcPhotoEntrance{
+ top:2%;right:1.5%;width:85%;height:73%;
+}
+.shcStack[data-has-reply="true"] .shcVoiceEntrance{
+ left:1.5%;bottom:4%;width:73%;height:62%;
+ min-height:0;max-height:none;
+}
+.shcStack[data-has-reply="true"] .shcVoiceFloat{
+ height:100%;min-height:0;max-height:100%;overflow:hidden;
+}
+.shcStack[data-has-reply="true"] .shcVoiceCopy{
+ flex:1;min-height:0;max-height:none;margin:9px 0 6px;
+ overflow-x:hidden;overflow-y:auto;
+ overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+ scrollbar-width:thin;
+}
+.shcStack[data-has-reply="true"] .shcVoiceCopy>p{
+ display:block;overflow:visible;-webkit-line-clamp:unset;
+ font-size:clamp(15px,2.1vw,21px);line-height:1.48;
+}
+.shcStack[data-has-reply="true"] .shcVoiceHint{
+ flex:0 0 auto;font-size:10px;padding-top:5px;
+}
+.shcCitedScene{display:flex;flex-direction:column;gap:7px}
+.shcCitedHeading{font-size:10px;letter-spacing:.1em;font-weight:730;color:#527c85}
+.shcCitedScene .shcVerseArabic{
+ display:block;font-family:serif;font-size:clamp(22px,3.1vw,35px);
+ font-weight:550;line-height:1.85;text-align:center;overflow-wrap:anywhere;
+}
+.shcCitedScene p,.shcStack[data-has-reply="true"] .shcCitedScene p{
+ display:block;overflow:visible;font-size:clamp(13px,1.8vw,18px);
+ font-weight:480;line-height:1.55;white-space:normal;
+ -webkit-line-clamp:unset;
+}
+.shcCitedScene small{font-size:10px;line-height:1.45;opacity:.78}
+.shcCitedScene>a{font-size:11px;color:#256e92;pointer-events:auto;
+ text-decoration:underline;text-underline-offset:3px}
+.shcCitedScene>a:focus-visible{outline:3px solid #288ac1;outline-offset:3px}
+.smhPage.dsPage.dsHomeMode .smhResponseSpace[data-has-request="true"] .profileHudFocusRegion{
+ min-height:0!important;height:auto!important;max-height:none;
+}
+.smhResponseSpace .smhSourceDisclosure{
+ width:min(900px,100%);flex:0 0 auto;margin:0 auto;
+ padding:0 clamp(4px,1vw,12px);color:#4a6775;
+}
+.smhResponseSpace[data-has-request="false"] .smhSourceDisclosure{display:none}
+.smhSourceDisclosure>summary{
+ display:flex;align-items:center;justify-content:space-between;
+ gap:10px;width:100%;min-height:45px;
+ list-style:none;cursor:pointer;border-radius:14px;
+ padding:11px 14px;border:1px solid #dce9ee;
+ background:linear-gradient(110deg,#f9fcff,#eef7fa);
+ color:#3b5e73;font-size:12px;font-weight:690;
+}
+.smhSourceDisclosure>summary::-webkit-details-marker{display:none}
+.smhSourceDisclosure>summary span{font-size:15px}
+.smhSourceDisclosure[open]>summary{border-radius:14px 14px 0 0}
+.smhSourceDisclosure>summary:focus-visible{outline:3px solid #3597c2;outline-offset:3px}
+.smhSourceDisclosure .profileHudFocusRegion{
+ overflow:visible;min-height:0!important;height:auto!important;
+ margin:0!important;background:#fff;
+ border:1px solid #dce9ee;border-top:0;
+ border-radius:0 0 18px 18px;padding:0!important;
+}
+.smhSourceDisclosure .profileHudFocusRegion .hudFocusSurface{
+ min-height:0!important;height:auto!important;
+ max-height:70dvh;overflow-y:auto;padding:12px!important;
+}
+.smhSourceDisclosure .profileHudFocusRegion .hudFocusCard{
+ min-height:0!important;max-height:none!important;
+ background:transparent!important;box-shadow:none!important;
+ font-size:clamp(14px,2vw,19px);
+}
+.smhSourceDisclosure .hudStoryArticleScroll{max-height:62dvh}
+.smhSourceDisclosure .hudFocusCard>.hudAmbientVisual{opacity:.14}
+.smhPage .smhSourceDisclosure .hudFocusSurface,
+.smhPage .smhSourceDisclosure .hudFocusContent{color:#234044}
+@media(max-width:650px){
+ .shcStack[data-has-reply="true"]{height:clamp(355px,47dvh,445px);margin:9px auto}
+ .shcStack[data-has-reply="true"] .shcPhotoEntrance{
+  top:2%;right:1%;width:88%;height:71%;
+ }
+ .shcStack[data-has-reply="true"] .shcVoiceEntrance{
+  left:1%;bottom:3%;width:81%;height:60%;
+ }
+ .shcStack[data-has-reply="true"] .shcVoiceFloat{padding:14px}
+ .shcStack[data-has-reply="true"] .shcVoiceCopy{margin:8px 0 4px}
+ .shcStack[data-has-reply="true"] .shcVoiceCopy>p{font-size:16px}
+ .shcCitedScene .shcVerseArabic{font-size:24px;line-height:1.75}
+ .shcCitedScene p,.shcStack[data-has-reply="true"] .shcCitedScene p{font-size:14px}
+ .smhSourceDisclosure .hudStoryArticleScroll{max-height:54dvh}
+}
+@media(max-width:360px){
+ .shcStack[data-has-reply="true"] .shcVoiceEntrance{width:86%}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .shcStack[data-has-reply="true"] .shcPhotoEntrance,
+ .shcStack[data-has-reply="true"] .shcVoiceEntrance{animation:none!important}
+}
+@media(forced-colors:active){
+ .smhSourceDisclosure>summary{background:Canvas;color:CanvasText;border:1px solid CanvasText}
+ .smhSourceDisclosure .profileHudFocusRegion{border:1px solid CanvasText}
+}
