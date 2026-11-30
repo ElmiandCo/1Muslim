@@ -77,8 +77,9 @@ test("Search Home routes to exact first-party apps via SPA and uses local accoun
  assert.match(home,/const action=parseHudHudLocalAction\(question\)/);
  assert.match(home,/router\.push\(action\.href\)/);
  assert.match(home,/mode:"profile-avatar"/);
- assert.match(home,/line\.profileAvatar/);
- assert.match(home,/scene\.kind==="image"\|\|scene\.kind==="profile-avatar"/);
+ assert.match(home,/if\(action\?\.kind==="my-avatar"\)/);
+ assert.match(home,/if\(buildHudHudStoryboard\(line\)\.length\)playHomeImageStory\(line,index\)/);
+ assert.match(home,/parseHudHudPointCommand\(question\)/);
  assert.match(stage,/if\(request\.mode==="profile-avatar"\)/);
  assert.match(stage,/const profileAvatar=await loadHudHudOwnAvatar\(\)/);
  assert.match(stage,/onReplyRef\.current\?\.\(assistant\.content,assistant,next\.length-1\)/);
