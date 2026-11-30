@@ -82,16 +82,18 @@ export default function SearchFeatureRails({query="",images}:{query?:string;imag
     let alive=true;
     // Only display/preview the real, approved episode 11 when catalog data
     // positively identifies it as a Prophet's Life / seerah episode.
-    void createClient().from("islamic_video_registry")
-      .select("video_id,title,canonical_title,episode_title,cover_url,episode_number")
-      .eq("status","approved").eq("episode_number",11).limit(50)
-      .then(({data,error})=>{
+    void (async()=>{
+      try{
+        const {data,error}=await createClient().from("islamic_video_registry")
+          .select("video_id,title,canonical_title,episode_title,cover_url,episode_number")
+          .eq("status","approved").eq("episode_number",11).limit(50);
         if(!alive||error||!Array.isArray(data))return;
         const found=(data as Episode[]).find(item=>
           /^[a-zA-Z0-9_-]{11}$/.test(item.video_id||"") &&
           /prophet|seerah|s[iy]rah/i.test([item.title,item.canonical_title,item.episode_title].join(" ")));
         if(found)setEpisode({id:found.video_id,title:found.title||found.episode_title||"The Prophet's Life · Episode 11"});
-      }).catch(()=>{});
+      }catch{/* Offline or restricted catalog: show link without video. */}
+    })();
     return()=>{alive=false};
   },[]);
   useEffect(()=>{
