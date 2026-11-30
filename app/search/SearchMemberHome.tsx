@@ -1,13 +1,14 @@
 "use client";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
-import {useEffect,useRef,useState,type FormEvent,type CSSProperties} from "react";
+import {useEffect,useLayoutEffect,useRef,useState,type FormEvent,type CSSProperties} from "react";
 import {createClient} from "../../utils/supabase/client";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import SearchFeatureRails from "./SearchFeatureRails";
+import {homeSearchComposerHeight,homeSearchEnterSubmits,homeSearchLift} from "./home-search-composer";
 import SearchDraggableDisplayName from "./SearchDraggableDisplayName";
 import ProfileImmersiveStage,{type ProfileSearchRequest} from "../profile/ProfileImmersiveStage";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
@@ -54,6 +55,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const [member,setMember]=useState<Member|null>(null);
  const [night,setNight]=useState(false);
  const [search,setSearch]=useState("");
+ const [composerHeight,setComposerHeight]=useState(40);
  const [focused,setFocused]=useState(false);
  const [request,setRequest]=useState<ProfileSearchRequest|null>(null);
  const [thinking,setThinking]=useState(false);
@@ -92,7 +94,26 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const headerSpeaker=useRef<HTMLButtonElement>(null);
  const recognition=useRef<Recognition|null>(null);
  const requestSequence=useRef(0);
- const userInput=useRef<HTMLInputElement>(null);
+ const userInput=useRef<HTMLTextAreaElement>(null);
+ /** Resize before paint on typing, pasting, voice transcription and clear.
+  * No global keyboard handlers, polling or microphone changes. */
+ useLayoutEffect(()=>{
+  const node=userInput.current;if(!node)return;
+  const resize=()=>{
+   node.style.height="auto";
+   const height=homeSearchComposerHeight(node.scrollHeight,window.visualViewport?.height||window.innerHeight);
+   node.style.height=height+"px";
+   node.style.overflowY=node.scrollHeight>height+1?"auto":"hidden";
+   setComposerHeight(old=>old===height?old:height);
+  };
+  resize();
+  window.visualViewport?.addEventListener("resize",resize);
+  window.addEventListener("resize",resize);
+  return()=>{
+   window.visualViewport?.removeEventListener("resize",resize);
+   window.removeEventListener("resize",resize);
+  };
+ },[search]);
  const pendingGreeting=useRef(false);
  const resumeTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const audioEpoch=useRef(0);
@@ -533,11 +554,17 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      showHudLabel={showHudLabel}
      onEdit={()=>{stopRecognition();setNameDraft(displayName);setNameEditor(true);setNameError("")}}
     />
-    <form className="smhSearchForm" onSubmit={submit} role="search" aria-label="Search with HudHud">
+    <form className={"smhSearchForm"+(composerHeight>58?" smhSearchExpanded":"")} style={{"--smh-search-lift":homeSearchLift(composerHeight)+"px"} as CSSProperties} onSubmit={submit} role="search" aria-label="Search with HudHud">
       <span className="smhAvatar" aria-label="Your profile avatar"><img src={avatar(member)} alt=""/></span>
       <div className="smhInputWrap">
-       <input ref={userInput} aria-label="Search 1Muslim with HudHud" value={search} onChange={e=>setSearch(e.target.value)}
-        onFocus={()=>{setFocused(true);stopRecognition()}} onBlur={()=>setFocused(false)} type="search" autoComplete="off" maxLength={900}/>
+       <textarea ref={userInput} aria-label="Search 1Muslim with HudHud" value={search} rows={1}
+        onChange={e=>setSearch(e.target.value)} onKeyDown={e=>{
+         if(homeSearchEnterSubmits(e.key,e.shiftKey,e.nativeEvent.isComposing,window.matchMedia("(pointer:fine)").matches)){
+          e.preventDefault();if(search.trim()&&!thinking)runQuestion(search,"search");
+         }
+        }}
+        onFocus={()=>{setFocused(true);stopRecognition()}} onBlur={()=>setFocused(false)}
+        autoComplete="off" spellCheck maxLength={900}/>
        {!search&&!focused&&<span aria-hidden="true" className="smhTypewriter"><span>{cursor.text.slice(0,cursor.caret)}</span><i className={cursor.visible?"":"smhCaretOff"}/><span>{cursor.text.slice(cursor.caret)}</span></span>}
       </div>
       <button className="smhSubmit" type="submit" disabled={!search.trim()||thinking} aria-label="Ask HudHud">↗</button>
