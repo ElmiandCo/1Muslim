@@ -45,17 +45,33 @@ test("locally hosted, decorative image cards rotate separately from voice",()=>{
  assert.doesNotMatch(scene,/getUserMedia|SpeechRecognition|\.requestPermission/);
 });
 
-test("one-cent plus sponsorship is bounded, preview-only and never a charge",()=>{
- assert.match(scene,/const EXTRAS=\[1,5,10,25,100,1000,10000,1000000\]/);
- assert.match(scene,/centsToMoney\(extra\+1\)/);
- assert.match(scene,/setExtra\(n\)/);
+test("One Muslim $1 lifetime and optional Unlocked HudHud $100 lifetime with 50 presentations per month",()=>{
+ assert.match(scene,/ONE_MUSLIM_LIFETIME_DOLLARS=1/);
+ assert.match(scene,/HUDHUD_LIFETIME_DOLLARS=100/);
+ assert.match(scene,/HUDHUD_MONTHLY_PRESENTATIONS=50/);
+ assert.match(scene,/headline:"\\$1\\.00\\. For life\\."/);
+ assert.match(scene,/price\\(ONE_MUSLIM_LIFETIME_DOLLARS\\)/);
+ assert.match(scene,/price\\(HUDHUD_LIFETIME_DOLLARS\\)/);
+ assert.match(scene,/presentations <span>every month<\\/span>/);
+ assert.match(scene,/const \\[addHudHud,setAddHudHud\\]=useState\\(false\\)/);
+ assert.match(scene,/setAddHudHud\\(v=>!v\\)/);
+ assert.match(scene,/aria-pressed=\\{addHudHud\\}/);
+ assert.match(scene,/ONE_MUSLIM_LIFETIME_DOLLARS\\*\\(extra\\+1\\)\\+\\(addHudHud\\?HUDHUD_LIFETIME_DOLLARS:0\\)/);
+ assert.match(scene,/No subscription/);
+ assert.match(scene,/Optional lifetime upgrade/);
+ assert.match(scene,/setAddHudHud\\(false\\)/);
+ assert.match(scene,/price\\(total\\)/);
+ assert.match(scene,/const EXTRAS=\\[1,5,10,25,100,1000,10000,1000000\\]/);
+ assert.match(scene,/setExtra\\(n\\)/);
  assert.match(scene,/Just me/);
- assert.match(scene,/illustrative total only/);
+ assert.match(scene,/Illustrative one-time total · no charge/);
  assert.match(scene,/Enter · Preview only/);
  assert.match(scene,/No charge was made/);
- assert.doesNotMatch(scene,/user_id|billingId|payment_method|charge\.create/);
+ assert.match(css,/\\.hsHudHudPlan/);
+ assert.match(css,/\\.hsPriceSummary/);
+ assert.doesNotMatch(scene,/centsToMoney\\(extra\\+1\\)|One cent for life/);
+ assert.doesNotMatch(scene,/user_id|billingId|payment_method|charge\\.create/);
 });
-
 test("accurate Quran source, accessible urgent scene, reduced-motion override and escape to real home",()=>{
  assert.match(scene,/THE QUR’AN • 25:30/);
  assert.match(scene,/Sahih International translation/);
