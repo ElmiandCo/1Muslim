@@ -47,6 +47,9 @@ export async function POST(req:Request){
   if(plan!=="lifetime"&&(legacy&&positive(legacy.status)||memberships?.some(record=>
       (record.plan==="unlocked"||record.plan==="business")&&positive(record.status))))
    return NextResponse.json({error:"You already have a premium subscription. Manage it before purchasing another."},{status:409});
+  // Never collect real money until the signed Stripe webhook can record entitlements.
+  if(!process.env.STRIPE_WEBHOOK_SECRET)
+   return NextResponse.json({error:"Secure membership activation is not configured. No charge was made."},{status:503});
   const s=stripe();
   const price=await verifiedPrice(s,plan);
   if(!price)return NextResponse.json({error:"This membership is not ready for checkout at the advertised price. No charge has been made."},{status:503});
