@@ -32,5 +32,5 @@ export function approvedHudHudVideoClip(value:unknown):HudHudVideoClip|null{
  }catch{return null}
  if(clip.caption!==undefined&&(typeof clip.caption!=="string"||clip.caption.length>220))return null;
  return {videoId:clip.videoId,title:clip.title.trim(),sourceUrl:clip.sourceUrl,
-  startSeconds:start,endSeconds:end,editorialReviewed:true,caption:clip.caption};
+  startSeconds:start,endSeconds:end,editorialReviewed:true,...(clip.caption!==undefined?{caption:clip.caption}:{})};
 }
