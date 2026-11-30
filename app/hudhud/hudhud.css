@@ -590,14 +590,6 @@
  text-align:center;isolation:isolate;
  animation:hudWelcomeAppear .65s ease-out both;
 }
-.hudPage .hudWelcomeBird{
- width:clamp(175px,40vw,270px);height:auto;aspect-ratio:340 / 245;
- margin-bottom:clamp(6px,1.4vh,16px);
- display:grid;place-items:center;
- filter:drop-shadow(0 12px 20px rgba(97,150,117,.13));
- animation:hudWelcomeFloat 6s ease-in-out infinite alternate;
-}
-.hudPage .hudWelcomeBird svg{display:block;width:100%;height:100%;overflow:visible}
 .hudPage .hudWelcome h1{
  margin:0;color:#153e30;font-size:clamp(45px,9vw,82px);
  font-weight:760;line-height:1;letter-spacing:-.07em;
@@ -627,9 +619,6 @@
  background:linear-gradient(155deg,rgba(200,229,211,.22),rgba(241,250,244,.72),transparent);
  border-radius:48% 52% 51% 49% / 57% 49% 51% 43%;
  transform:rotate(7deg);
-}
-@keyframes hudWelcomeFloat{
- from{transform:translateY(0)}to{transform:translateY(-6px)}
 }
 @keyframes hudWelcomeBreath{
  50%{opacity:.48;transform:scaleX(.84)}
@@ -681,7 +670,6 @@
  display:none!important;
 }
 @media(max-width:430px){
- .hudPage .hudWelcomeBird{width:clamp(170px,50vw,230px)}
  .hudPage .hudWelcome h1{font-size:clamp(43px,12vw,58px)}
  .hudPage .hudWelcome p{font-size:10px;letter-spacing:.21em}
  .hudPage .hudMicAccessHint{padding:8px 9px;gap:7px;min-height:53px}
@@ -690,7 +678,7 @@
  .hudPage .hudMicAccessHint .hudMicAccessCopy{font-size:11px}
 }
 @media(prefers-reduced-motion:reduce){
- .hudPage .hudWelcome,.hudPage .hudWelcomeBird,.hudPage .hudWelcomePulse,
+ .hudPage .hudWelcome,.hudPage .hudWelcomePulse,
  .hudPage .hudMicAccessHint{animation:none!important}
 }
 @media(forced-colors:active){
@@ -798,9 +786,6 @@
 }
 .hudPage.hudKeyboardOpen .hudWelcome{
  transform:translateY(-3%);
-}
-.hudPage .hudWelcomeBird{
- filter:drop-shadow(0 15px 22px rgba(107,161,199,.15));
 }
 .hudPage .hudWelcomePulse{
  background:linear-gradient(90deg,#80cee4,#4aa9d0,#9cdac5);

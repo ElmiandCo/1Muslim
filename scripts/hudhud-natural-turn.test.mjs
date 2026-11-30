@@ -102,7 +102,9 @@ test("HudHud layered presentation persists while typing and overlays real photos
  assert.match(page,/function HudHudWelcome\(\)/);
  assert.match(page,/<h1>HudHud<\/h1>/);
  assert.match(page,/>YOUR INTELLIGENT ASSISTANT<\/p>/);
- assert.match(page,/hudWelcomeBird/);
+ assert.doesNotMatch(page,/hudWelcomeBird|hudDoveBody|hudDoveWing/);
+ assert.doesNotMatch(css,/hudWelcomeBird|hudWelcomeFloat/);
+ assert.match(page,/<h1>HudHud<\/h1>/);
  assert.match(page,/<HudHudPresentationAtmosphere\/>/);
  assert.match(page,/<HudHudWelcome\/>/);
  assert.doesNotMatch(page,/!lines\.some\(line=>line\.role==="assistant"\)&&!busy&&!focused&&!draft\.trim\(\)/);

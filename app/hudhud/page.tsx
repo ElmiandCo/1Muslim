@@ -54,31 +54,10 @@ function HudHudPresentationAtmosphere(){
  </div>;
 }
 
-/** The welcome occupies a foreground illustration plane; real answer
- * images and text draw above it when HudHud has responded. */
+/** The welcome presents typography only. Ambient particles and waves live
+ * in a separate background plane; real answers draw above them. */
 function HudHudWelcome(){
  return <div className="hudWelcome" aria-label="HudHud — your intelligent assistant">
-  <div className="hudWelcomeBird" aria-hidden="true">
-   <svg viewBox="0 0 340 245" role="presentation" focusable="false">
-    <defs>
-     <linearGradient id="hudDoveBody" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stopColor="#ffffff"/><stop offset=".55" stopColor="#edf6ee"/>
-      <stop offset="1" stopColor="#b9d4c3"/>
-     </linearGradient>
-     <linearGradient id="hudDoveWing" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stopColor="#d7e8dd"/><stop offset=".46" stopColor="#fff"/>
-      <stop offset="1" stopColor="#a2cbb4"/>
-     </linearGradient>
-    </defs>
-    <path d="M176 146C145 154 122 179 78 204c43-5 68-11 99-29 22-13 36-20 47-31Z" fill="url(#hudDoveWing)" stroke="#c2daca" strokeWidth="1.2"/>
-    <path d="M174 150C150 126 132 100 126 40c-8 27-6 63 9 90-27-19-42-41-57-69 4 36 21 65 52 88-24-12-41-29-55-46 13 37 49 60 92 65Z" fill="url(#hudDoveWing)" stroke="#c0dacb" strokeWidth="1.6" strokeLinejoin="round"/>
-    <path d="M132 134C110 112 98 93 92 71M147 143C127 111 124 88 124 54M116 148C98 136 87 121 77 104" fill="none" stroke="#b6d4c0" strokeWidth="2" strokeLinecap="round" opacity=".78"/>
-    <path d="M159 150c22-21 43-30 67-27 15-17 24-21 39-16-8 5-12 10-12 14 8 2 16 4 26 3l-17 9c-5 18-18 28-42 30-25 20-54 30-87 23 13-13 22-23 26-36Z" fill="url(#hudDoveBody)" stroke="#b9d5c4" strokeWidth="1.7" strokeLinejoin="round"/>
-    <path d="M169 154c18-6 36-7 53-11M147 179c26 3 52-3 76-18" fill="none" stroke="#c5dfcc" strokeWidth="1.5" strokeLinecap="round"/>
-    <circle cx="258" cy="115" r="2.4" fill="#4e7562"/>
-    <path d="m275 123 13 1-13 5" fill="#d6c1a0" stroke="#c3b294" strokeWidth=".8"/>
-   </svg>
-  </div>
   <h1>HudHud</h1>
   <p>YOUR INTELLIGENT ASSISTANT</p>
   <span className="hudWelcomePulse" aria-hidden="true"/>
