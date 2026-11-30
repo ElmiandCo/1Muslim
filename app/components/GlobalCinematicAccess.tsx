@@ -91,8 +91,12 @@ export default function GlobalCinematicAccess({children}:{children:ReactNode}){
   // Safari/iOS browser Back may leave this route: remember the exit so
   // returning from history never reopens the presentation.
   const onBack=()=>finish();
+  // Cross-document iPhone Safari Back uses pagehide rather than popstate.
+  // The choice is kept even if the visitor navigates away during this scene.
+  const onLeave=()=>rememberDismissal();
   window.addEventListener("popstate",onBack);
-  return()=>window.removeEventListener("popstate",onBack);
+  window.addEventListener("pagehide",onLeave);
+  return()=>{window.removeEventListener("popstate",onBack);window.removeEventListener("pagehide",onLeave)};
  },[status,exempt,finish]);
  if(exempt||status==="ready")return <>{children}</>;
  if(status==="checking")return <div className="accessChecking" role="status" aria-label="Preparing 1Muslim" style={{minHeight:"100dvh",display:"grid",placeItems:"center",background:"linear-gradient(140deg,#f7fbfa,#dcebe9)",color:"#163d36",fontFamily:"system-ui,sans-serif"}}><span style={{fontWeight:850,fontSize:"clamp(28px,7vw,42px)",letterSpacing:"-.075em"}}>1Muslim<span style={{fontSize:".55em",color:"#b28b4a"}}>.Live</span></span></div>;
