@@ -63,6 +63,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
  const [optionalPlan,setOptionalPlan]=useState<OptionalPlan>("none");
  const [feedback,setFeedback]=useState("");
  const [sceneSearch,setSceneSearch]=useState("");
+ const [searchHint,setSearchHint]=useState("Search 1Muslim with HudHud");
  const [voiceStatus,setVoiceStatus]=useState<"off"|"speaking"|"ready"|"needs-tap"|"unavailable">("off");
  const [holdSpeech,setHoldSpeech]=useState(false);
  const voiceRef=useRef<SpeechSynthesisUtterance|null>(null);
@@ -123,6 +124,20 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
   const id=window.setInterval(()=>setFrame(n=>n===1?2:1),2400);
   return()=>clearInterval(id);
  },[paused,phase]);
+ // Animates the familiar Search Home placeholder without creating a second AI request or microphone.
+ useEffect(()=>{
+  if(!["offer","reason","unlocked"].includes(phase))return;
+  if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){setSearchHint("Search 1Muslim with HudHud");return}
+  const hints=["Search 1Muslim with HudHud","Search the Qur’an","Explore DeepWatch and Ummah","Ask HudHud anything"];
+  let word=0,letters=0,erasing=false,hold=0;
+  const timer=window.setInterval(()=>{
+   if(hold>0){hold--;return}
+   const target=hints[word];
+   if(!erasing){letters=Math.min(target.length,letters+1);setSearchHint(target.slice(0,letters));if(letters===target.length){erasing=true;hold=15}}
+   else{letters=Math.max(0,letters-1);setSearchHint(target.slice(0,letters));if(letters===0){erasing=false;word=(word+1)%hints.length;hold=3}}
+  },100);
+  return()=>window.clearInterval(timer);
+ },[phase]);
  const stopSpeech=()=>{
   audioTicket.current+=1;
   if(speechWatch.current!==null){window.clearTimeout(speechWatch.current);speechWatch.current=null}
@@ -188,6 +203,8 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
  const enter=()=>{stopSpeech();setPhase("unlocked");setVoiceStatus("off")};
  const scene=SCRIPTS[phase];
  const unlocked=phase==="unlocked";
+ // The two requested verses appear after declining, not as a payment ultimatum.
+ const showRefusalVerses=noThanks>0&&(phase==="reason"||phase==="unlocked");
  const visibleFrame=phase==="intro"?FRAMES[0]:phase==="warning"?FRAMES[frame===0?1:frame]:FRAMES[1];
  const lifetimeTotal=ONE_MUSLIM_LIFETIME_DOLLARS*(extra+1);
  const sponsorCount=12;
@@ -208,9 +225,9 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
 
   <div className="hsCore">
    {/* Same working search query and HudHud icon as the actual Home, shown ABOVE Slide 3. */}
-   {phase==="offer"&&<form className="hsOriginalSearch" onSubmit={submitSceneSearch} role="search" aria-label="Original Search Home search bar">
+   {(phase==="offer"||phase==="reason"||phase==="unlocked")&&<form className="hsOriginalSearch" onSubmit={submitSceneSearch} role="search" aria-label="Original Search Home search bar">
       <span className="hsSearchMagnifier" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><circle cx="10.8" cy="10.8" r="6.2"/><path d="m15.5 15.5 5 5"/></svg></span>
-      <input type="search" aria-label="Search 1Muslim with HudHud" autoComplete="off" placeholder="Search 1Muslim with HudHud" value={sceneSearch} onChange={e=>setSceneSearch(e.target.value)} maxLength={900}/>
+      <input type="search" aria-label="Search 1Muslim with HudHud" autoComplete="off" placeholder={searchHint} value={sceneSearch} onChange={e=>setSceneSearch(e.target.value)} maxLength={900}/>
       {sceneSearch&&<button className="hsSearchClear" type="button" aria-label="Clear search" onClick={()=>setSceneSearch("")}>×</button>}
       <button className="hsSearchHudDock" type="button" aria-label="Open HudHud assistant" title="Open HudHud" onClick={()=>{stopSpeech();window.location.assign("/hudhud")}}><img src="/assets/hudhud-logo.PNG" alt="" aria-hidden="true"/></button>
       <button type="submit" disabled={!sceneSearch.trim()} aria-label="Search with HudHud">Search <span aria-hidden="true">↗</span></button>
@@ -236,17 +253,31 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
       <div className="hsTheaterToken hsTheaterTokenPro" aria-hidden="true"><svg viewBox="0 0 100 100" fill="none" focusable="false"><path d="m50 5 10.5 29.5L91 36 67 55l8 31L50 69 25 86l8-31L9 36l30.5-1.5L50 5Z" fill="#e8c372" stroke="#fff7cf" strokeWidth="3"/><path d="m50 17 8 23 25 1-19 16 6 23-20-13-20 13 6-23-19-16 25-1 8-23Z" fill="#fff4bd"/></svg><span>BUSINESS</span></div>
       <span className="hsTheaterBase" aria-hidden="true"/>
       <span className="hsTheaterBadge">1MUSLIM / HUDHUD</span>
-     </div>:<div className="hsStagePerspective">
+     </div>:<div className={"hsStagePerspective"+(showRefusalVerses?" hsStagePerspectiveVerses":"")}>
      <div className="hsStageShadow" aria-hidden="true"/>
      <div className="hsPhoto" key={visibleFrame.asset} style={{"--hsImage":"url('"+visibleFrame.asset+"')"} as CSSProperties} aria-label={visibleFrame.name}>
       <div className="hsPhotoGlass"><span>{visibleFrame.tag}</span><strong>{visibleFrame.name}</strong><small>{visibleFrame.detail}</small></div>
      </div>
-     <div className="hsQuran" aria-label="Qur'an verse 25:30">
+     {showRefusalVerses?<div className="hsRefusalVerses" aria-label="Two Qur’an verses for reflection after declining the optional payment">
+      <article className="hsRefusalVerse" aria-label="Surah Al-Furqan 25:30">
+       <span className="hsQuranKicker">THE QUR’AN • 25:30</span>
+       <div className="hsQuranArabic" lang="ar" dir="rtl">وَقَالَ الرَّسُولُ يَا رَبِّ إِنَّ قَوْمِي اتَّخَذُوا هَٰذَا الْقُرْآنَ مَهْجُورًا</div>
+       <p>“O my Lord, indeed my people have taken this Qur’an as [a thing] abandoned.”</p>
+       <small>Sahih International · Al-Furqan 25:30</small>
+      </article>
+      <article className="hsRefusalVerse hsRefusalVerseEase" aria-label="Surah Ash-Sharh 94:5 to 6">
+       <span className="hsQuranKicker">THE QUR’AN • 94:5–6</span>
+       <div className="hsQuranArabic" lang="ar" dir="rtl">فَإِنَّ مَعَ الْعُسْرِ يُسْرًا ۝ إِنَّ مَعَ الْعُسْرِ يُسْرًا</div>
+       <p>“For indeed, with hardship [will be] ease. Indeed, with hardship [will be] ease.”</p>
+       <small>Sahih International · Ash-Sharh 94:5–6</small>
+      </article>
+      <p className="hsRefusalClarifier">Shared for reflection, not as a judgment about payment. Choosing not to pay is not abandoning the Qur’an.</p>
+     </div>:<div className="hsQuran" aria-label="Qur'an verse 25:30">
       <span className="hsQuranKicker">THE QUR’AN • 25:30</span>
       <div className="hsQuranArabic" lang="ar" dir="rtl">وَقَالَ الرَّسُولُ يَا رَبِّ إِنَّ قَوْمِي اتَّخَذُوا هَٰذَا الْقُرْآنَ مَهْجُورًا</div>
       <p>“O my Lord, indeed my people have taken this Qur’an as [a thing] abandoned.”</p>
       <small>Excerpt of Sahih International translation · Al-Furqan 25:30</small>
-     </div>
+     </div>}
     </div>}
 
     <div className="hsScript">
