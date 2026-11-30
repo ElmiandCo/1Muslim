@@ -894,3 +894,36 @@
  .hsInterruptionCard,.hsMembershipGuidance{background:Canvas;color:CanvasText;border:1px solid CanvasText}
  .hsVoiceRail .hsIntroMic,.hsMemberSignIn{background:ButtonFace;color:ButtonText;border:1px solid ButtonText}
 }
+
+
+/* Three editorial moods share the SAME DOM, stage count, and scene timings.
+ * No other site surface inherits these scene-only tints. */
+.hsDemo[data-intro-vibe="apology"] .hsEmergency{
+ background:#c39e68;box-shadow:0 0 22px #c1a47b35;
+}
+.hsDemo[data-intro-vibe="apology"] .hsHeadlineKicker,
+.hsDemo[data-intro-vibe="apology"] .hsPreviewFlag{
+ color:#82694e;
+}
+.hsDemo[data-intro-vibe="apology"] .hsHeadlineKicker i{
+ background:#bc9368;box-shadow:0 0 0 7px #d4ac7930;
+}
+.hsDemo[data-intro-vibe="apology"].hs-urgent{
+ background:linear-gradient(155deg,#fffefd,#f5f0eb);
+}
+.hsDemo[data-intro-vibe="security"] .hsEmergency{
+ background:#35698d;box-shadow:0 0 25px #35698d35;
+}
+.hsDemo[data-intro-vibe="security"] .hsHeadlineKicker,
+.hsDemo[data-intro-vibe="security"] .hsPreviewFlag{
+ color:#426885;
+}
+.hsDemo[data-intro-vibe="security"] .hsHeadlineKicker i{
+ background:#427d9d;box-shadow:0 0 0 7px #4d8fb02b;
+}
+.hsDemo[data-intro-vibe="security"].hs-urgent{
+ background:linear-gradient(155deg,#f8fbfd,#e9f0f5);
+}
+@media(forced-colors:active){
+ .hsDemo[data-intro-vibe] .hsEmergency{box-shadow:none}
+}
