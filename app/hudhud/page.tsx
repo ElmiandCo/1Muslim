@@ -5,7 +5,7 @@ import HudHudFocusStage,{type HudHudLine,type HudHudStoryboardPlayback} from "./
 import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar,requestedIllustratedVerseKey} from "../lib/hudhud-storyboard";
 import {HUDHUD_VOICE_INPUT_EVENT} from "../lib/hudhud-photo-dismiss";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
-import {HUDHUD_MAX_INPUT_CHARS,HUDHUD_MAX_INPUT_WORDS,HUDHUD_ACK_DELAY_MS,hudHudWordCount,limitHudHudInput,chooseHudHudThinkingAck} from "../lib/hudhud-conversation-flow";
+import {HUDHUD_MAX_INPUT_CHARS,HUDHUD_MAX_INPUT_WORDS,HUDHUD_ACK_DELAY_MS,hudHudWordCount,limitHudHudInput,chooseHudHudThinkingAck,hudHudComposerHeight} from "../lib/hudhud-conversation-flow";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
 import {getHudHudTopWebResult} from "../lib/hudhud-top-web";
@@ -154,16 +154,22 @@ export default function HudHudPage(){
  const micPermissionRequest=useRef(0);
  const input=useRef<HTMLTextAreaElement>(null);
  const [composerExpanded,setComposerExpanded]=useState(false);
- // Show interim recognition continuously; grow upward to five lines,
- // then scroll inside the composer without moving the presentation.
+ // Expand typed, pasted and live speech transcripts smoothly upward. Measure
+ // after text changes, and again when the iPhone keyboard changes the usable
+ // viewport. When the soft cap is reached, scroll inside the text field only.
  useLayoutEffect(()=>{
   const node=input.current;if(!node)return;
   node.style.height="auto";
-  const height=Math.min(158,Math.max(44,node.scrollHeight));
+  const contentHeight=node.scrollHeight;
+  const height=hudHudComposerHeight(contentHeight,
+   window.visualViewport?.height||window.innerHeight);
   node.style.height=height+"px";
-  setComposerExpanded(height>52);
-  if(height>=158)node.scrollTop=node.scrollHeight;
- },[draft]);
+  node.style.overflowY=contentHeight>height?"auto":"hidden";
+  setComposerExpanded(height>62);
+  // Preserve editing earlier paragraphs; auto-follow only while appending.
+  if(contentHeight>height&&node.selectionStart===node.value.length)
+   node.scrollTop=node.scrollHeight;
+ },[draft,viewport?.keyboardLift,viewport?.height]);
  const voiceTranscript=useRef("");
  const askRef=useRef<(message:string)=>void>(()=>{});
  const originRef=useRef("/search");
@@ -709,7 +715,7 @@ export default function HudHudPage(){
     <div className={"hudInputPill"+(composerExpanded?" hudInputExpanded":"")}>
      <button className="hudPlus" type="button" aria-label="More HudHud actions" aria-expanded={actionsOpen} onClick={()=>setActionsOpen(!actionsOpen)}><Glyph name="plus"/></button>
      <textarea ref={input} rows={1} inputMode="text" value={draft} maxLength={HUDHUD_MAX_INPUT_CHARS} autoComplete="off" aria-label="Ask HudHud" placeholder={exhausted?"Explore search instead":"Ask HudHud"} onFocus={()=>{setFocused(true);stopVoice(true);if(storyboard?.playing)cancelStoryboard()}} onBlur={()=>setFocused(false)} onChange={event=>setDraft(limitHudHudInput(event.target.value))}
-      onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();void ask()}}}
+      onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing&&window.matchMedia("(hover: hover) and (pointer: fine)").matches){event.preventDefault();void ask()}}}
       disabled={busy||exhausted}/>
     </div>
     {draft.trim()&&!exhausted?<button className="hudMic hudSend" aria-label="Send question" type="submit" disabled={busy}><Glyph name="send"/></button>:<button className={"hudMic"+(listening?" isActive":"")} type="button" aria-label={listening?"Pause HudHud listening":micPaused?"Resume HudHud listening":"Start listening"} aria-pressed={listening} onClick={()=>startVoice("manual")} disabled={busy||exhausted}><Glyph name="mic"/></button>}
