@@ -20,7 +20,7 @@ test("first Stop right there card is visible while a word or tap initiates its n
  assert.match(scene,/onClick=\{\(\)=>beginPresentation\(\)\}/);
  assert.match(scene,/ref=\{initialFocus\}/);
  assert.match(scene,/if\(!activated\)\{beginPresentation\(\);return\}/);
- assert.match(scene,/setActivated\(false\);setEntryWords\("")/);
+ assert.ok(scene.includes('setActivated(false);setEntryWords("");'));
 });
 test("dictation or a consented first speech result triggers at one word and exposes maximum three words",()=>{
  assert.match(scene,/const initialThreeWords=\(text:string\)=>text\.trim\(\)\.split/);
@@ -36,7 +36,7 @@ test("dictation or a consented first speech result triggers at one word and expo
  assert.match(scene,/onChange=\{event=>/);
  assert.match(scene,/if\(hasSpokenWord\(words\)\)beginPresentation\(words\)/);
  assert.match(scene,/aria-label="First recognized words"/);
- assert.match(scene,/window\.setTimeout\(\(\)=>setEntryWords\(" "\),3500\)|window\.setTimeout\(\(\)=>setEntryWords\(""\),3500\)/);
+ assert.ok(scene.includes('window.setTimeout(()=>setEntryWords(""),3500)'));
  assert.match(scene,/rec\.onresult=null;rec\.onerror=null;rec\.onend=null;rec\.abort\(\)/);
  assert.match(css,/\.hsEntryIntake\{/);
  assert.match(css,/\.hsEntryDictation input:focus-visible/);
