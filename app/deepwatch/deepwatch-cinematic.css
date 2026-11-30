@@ -285,3 +285,8 @@
  .dwOpening .dwHomeCategoryCard,.dwOpening .dwPlatformFeed{animation:none!important}
  .dwHomeArtworkPlay,.dwHomeVideoCard,.dwHomeCategoryCard,.dwHomeTransport button{transition:none}
 }
+
+.dwCinematicRebuild .dwTopSettings{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;width:min(100%,960px);margin:-2px auto 3px;padding:8px;border-radius:16px;background:var(--dw-glass);border:1px solid var(--dw-glass-edge);box-shadow:0 6px 20px #00000012}
+.dwCinematicRebuild .dwTopSettings button{min-height:38px;padding:8px 13px;border:1px solid var(--dw-glass-edge);border-radius:999px;background:var(--dw-player-surface);color:var(--dw-fg);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.dwCinematicRebuild button:focus-visible,.dwHomeInspiredPlayer button:focus-visible,.dwHomeInspiredPlayer input:focus-visible{outline:2px solid var(--dw-gold);outline-offset:3px}
+@media(prefers-reduced-transparency:reduce){.dwCinematicRebuild .dwPlatformHeader,.dwCinematicRebuild .dwPlatformSearch,.dwCinematicRebuild .dwTopSettings,.deepwatch .dwHomeInspiredPlayer .deepwatchScreenTop,.deepwatch .dwHomeInspiredPlayer .dwDiscussionPane{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--dw-player-surface)}}
