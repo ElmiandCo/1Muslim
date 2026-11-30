@@ -11,7 +11,7 @@ test("first Stop right there card is visible while a word or tap initiates its n
  assert.match(scene,/headline:"Stop right there\."/);
  assert.match(scene,/useState\(false\);/);
  assert.match(scene,/const \[activated,setActivated\]=useState\(false\)/);
- assert.match(scene,/if\(!activated\|\|holdSpeech\)return/);
+ assert.match(scene,/if\(!activated\|\|holdSpeech\|\|voiceStatus==="needs-tap"/);
  assert.match(scene,/if\(!activated\|\|\(phase==="intro"&&narratedFirst\.current\)\)return/);
  assert.match(scene,/const beginPresentation=\(firstWords=""\)=>/);
  assert.match(scene,/narratedFirst\.current=true/);
@@ -30,8 +30,10 @@ test("dictation or a consented first speech result triggers at one word and expo
  assert.match(scene,/webkitSpeechRecognition\?:new\(\)=>IntroRecognizer/);
  assert.match(scene,/rec\.interimResults=true/);
  assert.match(scene,/onresult=event=>/);
- assert.match(scene,/if\(hasSpokenWord\(transcript\)\)beginPresentation\(transcript\)/);
- assert.match(scene,/onClick=\{startIntake\}/);
+ assert.match(scene,/if\(!hasSpokenWord\(transcript\)\)return/);
+ assert.match(scene,/interruptPresentation\(transcript\)/);
+ assert.match(scene,/else beginPresentation\(transcript\)/);
+ assert.match(scene,/onClick=\{\(\)=>startIntake\(\)\}/);
  assert.match(scene,/aria-pressed=\{entryListening==="listening"\}/);
  assert.match(scene,/onChange=\{event=>/);
  assert.match(scene,/if\(hasSpokenWord\(words\)\)beginPresentation\(words\)/);
@@ -58,4 +60,40 @@ test("ID recovery uses established secure reset process; Shahada is not identity
  assert.match(auth,/If this account exists, a password reset link/);
  assert.doesNotMatch(scene,/MediaRecorder|audio\/(?:webm|wav)|navigator\.mediaDevices\.getUserMedia|upload\(/);
  assert.match(css,/\.hsAccountHelp\{/);
+});
+
+
+test("Tap to hear replays real HudHud AI voice and tapping during speech stops it",()=>{
+ assert.match(scene,/createHudHudAiVoicePlayer/);
+ assert.match(scene,/voicePlayer\(\)\.play\(voiceLine/);
+ assert.match(scene,/voicePlayer\(\)\.prime\(\)/);
+ assert.match(scene,/setHudHudVoiceEnabled\(true\)/);
+ assert.match(scene,/Tap to hear/);
+ assert.match(scene,/Stop audio/);
+ assert.match(scene,/voiceStatus==="speaking"\)\{stopSpeech\(\)/);
+ assert.doesNotMatch(scene,/new SpeechSynthesisUtterance/);
+ assert.match(scene,/setVoiceStatus\(played\?"ready":"needs-tap"\)/);
+});
+test("after an opt-in human interruption HudHud shows a card and restarts full rate stage, not children",()=>{
+ assert.match(scene,/const interruptPresentation=\(text:string\)=>/);
+ assert.match(scene,/interruptionPending\.current=true/);
+ assert.match(scene,/setInterruptedWords\(initialThreeWords\(text\)\)/);
+ assert.match(scene,/setPhase\("offer"\);setRound\(n=>n\+1\)/);
+ assert.match(scene,/Okay, but let me finish\. I have to explain our membership rates/);
+ assert.match(scene,/className="hsInterruptionCard"/);
+ assert.match(scene,/if\(micOptedIn\.current&&activatedRef\.current/);
+ assert.match(scene,/const own=activeNarration\.current\.toLowerCase\(\)/);
+ assert.match(css,/\.hsInterruptionCard\{/);
+ assert.match(scene,/aria-label=\{entryListening==="listening"\?"Stop listening/);
+});
+test("price cards offer a safe signed-in path and do not claim checkout",()=>{
+ assert.match(scene,/chosenTier==="security"/);
+ assert.match(scene,/setChosenTier\("unlocked"\)/);
+ assert.match(scene,/setChosenTier\("pro"\)/);
+ assert.match(scene,/memberStatus==="member"/);
+ assert.match(scene,/Already paid\? Sign in/);
+ assert.match(scene,/If you have already paid, no worries/);
+ assert.match(scene,/Secure checkout for the new rates is not connected here yet/);
+ assert.match(scene,/href="\/search\?auth=signin"/);
+ assert.match(css,/\.hsMembershipGuidance\{/);
 });
