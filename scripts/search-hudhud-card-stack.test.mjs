@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {readFileSync} from "node:fs";
+import {chooseHudHudAmbientVisual} from "../app/lib/hudhud-presenter-plan.ts";
+
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+const card=read("app/search/SearchHudHudCardStack.tsx");
+const style=read("app/search/search-hudhud-cards.css");
+const member=read("app/search/SearchMemberHome.tsx");
+const guest=read("app/search/page.tsx");
+
+test("guest and member Home both get floating cards immediately under existing search",()=>{
+ assert.match(guest,/import SearchHudHudCardStack from "\.\/SearchHudHudCardStack";/);
+ assert.match(guest,/homeMode&&<div className="dsHomeIntro">\s*<SearchHudHudCardStack/);
+ assert.match(guest,/import "\.\/search-hudhud-cards\.css";/);
+ assert.match(member,/import SearchHudHudCardStack from "\.\/SearchHudHudCardStack";/);
+ assert.match(member,/<div className="smhResponseSpace" data-has-request=/);
+ assert.match(member,/<SearchHudHudCardStack line=\{cardReply\} storyboard=\{homeStoryboard\} speaking=\{speaking\}/);
+ assert.ok(member.indexOf("<SearchHudHudCardStack line=")<member.indexOf("<ProfileImmersiveStage request="));
+ assert.match(member,/setCardReply\(line\)/);
+ assert.match(member,/setCardReply\(null\)/);
+ assert.match(member,/<ProfileImmersiveStage request=\{request\}/);
+});
+test("the cards quote actual HudHud reply and scene text, never create a fake narration",()=>{
+ assert.match(card,/line\?\.content\?\.trim\(\)/);
+ assert.match(card,/scene\?\.narration\?\.trim\(\)/);
+ assert.match(card,/buildHudHudStoryboard\(line\)/);
+ assert.match(card,/provided=line\?\.images\?\.\[0\]/);
+ assert.match(card,/safeGalleryUrl\(provided\?\.thumbnailUrl\)/);
+ assert.match(card,/chooseHudHudAmbientVisual\(narration\)/);
+ assert.match(card,/const status=preparing\?"HudHud preparing":speaking\?"HudHud presenting"/);
+ assert.match(card,/data-speaking=\{speaking\?"true":"false"\}/);
+ assert.doesNotMatch(card,/fetch\(|new Audio|\.play\(|dangerouslySetInnerHTML|setInterval\(/);
+ assert.doesNotMatch(card,/\bShahada lock|lockout|paywall|BeltBoyz\b/i);
+ assert.equal(chooseHudHudAmbientVisual("Quran").role,"decorative");
+});
+test("presentation has distinct image/text planes, a waveform only during speech and an idle exit",()=>{
+ for(const selector of [".shcPhotoEntrance",".shcPhotoFloat",".shcVoiceEntrance",
+   ".shcVoiceFloat",".shcVoiceHeading",".shcBars",".shcVoiceCopy"]){
+  assert.ok(style.includes(selector),selector);
+ }
+ for(const name of ["shcPhotoEnter","shcVoiceEnter","shcPhotoBreath","shcVoiceBreath",
+  "shcAudioBar","shcIdleRest","shcIdleBackExit","shcIdleFrontExit"]){
+  assert.ok(style.includes("@keyframes "+name),name);
+ }
+ assert.match(style,/\.shcStack\[data-speaking="true"\] \.shcBars i/);
+ assert.match(style,/\.shcStack\[data-has-reply="false"\]\[data-speaking="false"\]/);
+ assert.match(style,/\.smhResponseSpace\[data-has-request="false"\] \.profileHudFocusRegion/);
+ assert.match(style,/@media\(prefers-reduced-motion:reduce\),\(update:slow\)/);
+ assert.match(style,/animation:none!important/);
+ assert.match(style,/pointer-events:none/);
+ assert.doesNotMatch(style,/(?:url\(|@import|position:fixed|z-index:1000)/);
+});
