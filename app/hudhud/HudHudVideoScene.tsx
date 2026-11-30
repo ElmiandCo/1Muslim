@@ -17,7 +17,7 @@ type VideoApi={Player:new(target:HTMLIFrameElement,opts:{
  * HudHud's TTS is suspended while this scene owns the media channel.
  */
 export default function HudHudVideoScene({clip,onComplete,active=true}:{
- clip:HudHudVideoClip;onComplete:()=>void;active?:boolean
+ clip:HudHudVideoClip;onComplete:(completed:boolean)=>void;active?:boolean
 }){
  const mount=useRef<HTMLDivElement>(null);
  const player=useRef<Player|null>(null);
@@ -37,11 +37,11 @@ export default function HudHudVideoScene({clip,onComplete,active=true}:{
   let timeout:ReturnType<typeof setTimeout>|null=null;
   let startup:ReturnType<typeof setTimeout>|null=null;
   const root=mount.current;if(!root)return;
-  const complete=()=>{
+  const complete=(completed:boolean)=>{
    if(!live||finished)return;
    finished=true;
    try{player.current?.pauseVideo()}catch{}
-   done.current();
+   done.current(completed);
   };
   const frame=document.createElement("iframe");
   frame.title=clip.title+" · short HudHud storyline video";
@@ -74,7 +74,11 @@ export default function HudHudVideoScene({clip,onComplete,active=true}:{
      if(!live||finished)return;
      if(!activeRef.current){try{player.current?.pauseVideo()}catch{}return}
      setPlaying(data===1);
-     if(data===0)complete();
+     if(data===0){
+      let nearEnd=false;
+      try{nearEnd=Boolean(player.current&&player.current.getCurrentTime()>=clip.endSeconds-.5)}catch{}
+      complete(nearEnd);
+     }
     }
    }})}catch{setNeedsTap(true)}
   };
@@ -101,13 +105,13 @@ export default function HudHudVideoScene({clip,onComplete,active=true}:{
     const current=p.getCurrentTime();
     if(Number.isFinite(current)){
      setSeconds(Math.max(clip.startSeconds,Math.min(current,clip.endSeconds)));
-     if(current>=clip.endSeconds-.12)complete();
+     if(current>=clip.endSeconds-.12)complete(true);
     }
    }catch{}
   },120);
   // A failed/unavailable embed must not stall the entire spoken storyline.
   startup=setTimeout(()=>{if(live&&!ready){setNeedsTap(true)}},7000);
-  timeout=setTimeout(complete,(clip.endSeconds-clip.startSeconds)*1000+12000);
+  timeout=setTimeout(()=>complete(false),(clip.endSeconds-clip.startSeconds)*1000+12000);
   return()=>{
    live=false;
    document.removeEventListener("visibilitychange",onVisibility);
