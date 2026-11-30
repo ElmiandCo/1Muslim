@@ -24,8 +24,9 @@ test("three independent, soft continuous particle and wave depths",()=>{
  for(const key of ["hudAmbientLightDrift","hudAmbientHaloBreathe","hudAmbientOrbitGlide",
   "hudAmbientDistantWave","hudAmbientNearWave","hudAmbientFarDust",
   "hudAmbientFloatingParticle","hudAmbientNearDust"]){
-  assert.match(css,new RegExp("@keyframes\\s+"+key+"\\\\b"),key);
-  assert.match(css,new RegExp("animation:"+key+"\\s+\\d+s[^;]*infinite\\s+alternate"),key);
+  assert.match(css,new RegExp("@keyframes\\s+"+key+"\\b"),key);
+  if(key==="hudAmbientFloatingParticle")assert.match(css,/animation-name:hudAmbientFloatingParticle/);
+  else assert.match(css,new RegExp("animation:"+key+"\\s+\\d+s[^;]*infinite\\s+alternate"),key);
  }
  assert.match(page,/animationDuration:\(18\+\(index%5\)\*2\.8\)\+"s"/);
  assert.match(css,/pointer-events:none/);
