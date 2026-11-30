@@ -57,12 +57,12 @@ test("licensed stock photography shows hijabi fashion first then fast cars, whil
 
 test("three owner-defined price tiers are explicit and not silently converted to lifetime HudHud",()=>{
  assert.ok(scene.includes("ONE_MUSLIM_LIFETIME_DOLLARS=1"));
- assert.ok(scene.includes("UNLOCKED_MONTHLY_DOLLARS=9.99"));
+ assert.ok(scene.includes("UNLOCKED_MONTHLY_DOLLARS=15.99"));
  assert.ok(scene.includes("PRO_ANNUAL_DOLLARS=100"));
- assert.ok(scene.includes("1MUSLIM BUSINESS"));
+ assert.ok(scene.includes("1MUSLIM PRO"));
  assert.ok(scene.includes("1MUSLIM UNLOCKED"));
- assert.ok(scene.includes("nine dollars and ninety-nine cents per month"));
- assert.doesNotMatch(scene,/\$15\.99|fifteen dollars and ninety-nine cents/i);
+ assert.ok(scene.includes("fifteen dollars and ninety-nine cents per month"));
+ assert.doesNotMatch(scene,/\$9\.99|nine dollars and ninety-nine cents|1Muslim Business/i);
  assert.ok(scene.includes('headline:"$1.00. For life."'));
  assert.ok(scene.includes("SECURITY ACCESS"));
  assert.ok(scene.includes("Lifetime basic access"));
@@ -81,7 +81,7 @@ test("three owner-defined price tiers are explicit and not silently converted to
  assert.ok(scene.includes("ONE_MUSLIM_LIFETIME_DOLLARS*(extra+1)"));
  assert.ok(scene.includes('price(lifetimeTotal)'));
  assert.ok(scene.includes('price(UNLOCKED_MONTHLY_DOLLARS)+"/month for Unlocked"'));
- assert.ok(scene.includes('price(PRO_ANNUAL_DOLLARS)+"/year for 1Muslim Business"'));
+ assert.ok(scene.includes('price(PRO_ANNUAL_DOLLARS)+"/year for 1Muslim Pro"'));
  assert.ok(scene.includes("const EXTRAS=[1,5,10,25,100,1000,10000,1000000]"));
  assert.ok(scene.includes("setExtra(n)"));
  assert.ok(scene.includes("Just me"));
@@ -240,4 +240,16 @@ test("declined visitors can view both accurately sourced Qur'an verses without p
  assert.ok(css.includes("scroll-margin-top:86px"));
  assert.ok(css.includes("@media(max-width:680px)"));
  assert.doesNotMatch(scene,/payment (means|is) abandoning|pay or (sin|disbelieve)/i);
+});
+
+
+test("spoken introduction and displayed rates agree: $1 lifetime, $15.99 monthly, $100 annual",()=>{
+ assert.match(scene,/UNLOCKED_MONTHLY_DOLLARS=15\.99/);
+ assert.match(scene,/PRO_ANNUAL_DOLLARS=100/);
+ assert.match(scene,/ONE_MUSLIM_LIFETIME_DOLLARS=1/);
+ assert.match(scene,/fifteen dollars and ninety-nine cents per month/);
+ assert.match(scene,/1Muslim Pro is one hundred dollars per year/);
+ assert.match(scene,/Select optional 1Muslim Unlocked for \$15\.99 per month/);
+ assert.match(scene,/Select optional 1Muslim Pro for \$100 per year/);
+ assert.doesNotMatch(scene,/9\.99|\$10\.00|1MUSLIM BUSINESS|one hundred dollars for life/i);
 });
