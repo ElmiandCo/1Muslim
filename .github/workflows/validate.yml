@@ -52,6 +52,7 @@ jobs:
           scripts/hudhud-universal-entrance.test.mjs
           scripts/hudhud-intro-word-trigger.test.mjs
           scripts/hudhud-intro-vibes.test.mjs
+          scripts/hudhud-intro-friday-cadence.test.mjs
           scripts/hudhud-premium-entry-voice.test.mjs
           scripts/hudhud-photo-dismiss.test.mjs
           scripts/hudhud-member-voice-actions.test.mjs
