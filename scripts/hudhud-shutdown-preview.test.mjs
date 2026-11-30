@@ -172,3 +172,33 @@ test("every cinematic slide attempts narration; Safari's audio lock shows an exp
  assert.ok(scene.includes('const speak=()=>'));
  assert.ok(scene.includes('narrate(false)'));
 });
+
+
+test("premium sponsorship panel is general, visually animated, and $1 each, with no demographic or beneficiary profiling",()=>{
+ assert.ok(scene.includes('className="hsSponsorFocus"'));
+ assert.ok(scene.includes('How many Muslims would you like to sponsor'));
+ assert.ok(scene.includes('SHARE THE ACCESS'));
+ assert.ok(scene.includes('$1 / PERSON · FOR LIFE'));
+ assert.ok(scene.includes('className="hsCommunityVisual"'));
+ assert.ok(scene.includes('className={"hsCommunityPerson"+(index<extra?" hsCommunityPersonActive":"")}'));
+ assert.ok(scene.includes('Array.from({length:sponsorCount}'));
+ assert.ok(scene.includes('key={extra}'));
+ assert.ok(scene.includes('const changeSponsors=(delta:number)=>setExtra(current=>Math.max(0,Math.min(1_000_000,current+delta)))'));
+ assert.ok(scene.includes('onClick={()=>changeSponsors(-1)}'));
+ assert.ok(scene.includes('onClick={()=>changeSponsors(1)}'));
+ assert.ok(scene.includes('onClick={()=>changeSponsors(5)}'));
+ assert.ok(scene.includes('onClick={()=>changeSponsors(10)}'));
+ assert.ok(scene.includes('role="group" aria-label="Adjust Muslims sponsored"'));
+ assert.ok(scene.includes('aria-live="polite" aria-atomic="true"'));
+ assert.ok(scene.includes('details className="hsSponsorMore"'));
+ assert.ok(scene.includes('onClick={()=>setExtra(n)}'));
+ assert.ok(scene.includes('className="hsPlanDisclosure"'));
+ assert.ok(scene.includes('No complicated choices.'));
+ assert.ok(css.includes('.hsSponsorFocus{'));
+ assert.ok(css.includes('.hsCommunityPersonActive{'));
+ assert.ok(css.includes('@keyframes hsCommunityAppear'));
+ assert.ok(css.includes('.hs-offer .hsPlanDisclosure'));
+ assert.ok(css.includes('@media(max-width:680px)'));
+ assert.doesNotMatch(scene,/sponsor (your )?(child|kid|family|adult|husband|wife)|choose (a )?(boy|girl)/i);
+ assert.doesNotMatch(scene,/recipient_id|beneficiary_id|beneficiaryProfile|sponsor_payment_id/i);
+});
