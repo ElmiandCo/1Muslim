@@ -1,0 +1,23 @@
+name: HudHud Shutdown Scene Preview Safety
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'app/preview/shutdown/**'
+      - 'scripts/hudhud-shutdown-preview.test.mjs'
+      - '.github/workflows/hudhud-shutdown-preview.yml'
+permissions:
+  contents: read
+jobs:
+  preview-regressions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Cinematic scene, free entry and no real payment/privacy contract
+        run: node --test scripts/hudhud-shutdown-preview.test.mjs
