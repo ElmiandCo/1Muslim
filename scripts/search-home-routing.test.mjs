@@ -550,7 +550,7 @@ test("Ummah Posts uses five white-initial story circles as navigation and remove
 });
 
 
-test("global HudHud cinema greets guests across app routes and honors three Not now taps",()=>{
+test("HudHud welcome respects a persistent, invisible exit choice and never re-locks navigation",()=>{
  const layout=read("app/layout.tsx");
  const gate=read("app/components/GlobalCinematicAccess.tsx");
  const scene=read("app/components/HudHudAccessPresentation.tsx");
@@ -558,21 +558,36 @@ test("global HudHud cinema greets guests across app routes and honors three Not 
  assert.match(layout,/import GlobalCinematicAccess/);
  assert.match(layout,/<GlobalCinematicAccess><HudHudMotionShell><GlobalNavigation \/>\{children\}<\/HudHudMotionShell><\/GlobalCinematicAccess>/);
  assert.match(gate,/usePathname\(\)/);
+ // A previous session's three skips must be migrated to a persistent browser choice.
  assert.match(gate,/SESSION_KEY="1muslim:welcome-cinema:declined-three:v1"/);
+ assert.match(gate,/PERSISTENT_KEY="1muslim:welcome-cinema:dismissed:v2"/);
+ assert.match(gate,/localStorage\.getItem\(PERSISTENT_KEY\)==="dismissed"/);
  assert.match(gate,/sessionStorage\.getItem\(SESSION_KEY\)==="dismissed"/);
+ assert.match(gate,/localStorage\.setItem\(PERSISTENT_KEY,"dismissed"\)/);
  assert.match(gate,/sessionStorage\.setItem\(SESSION_KEY,"dismissed"\)/);
+ assert.match(gate,/if\(hasDismissedWelcome\(\)\)\{setStatus\("ready"\);return\}/);
+ assert.match(gate,/setStatus\(paid\|\|hasDismissedWelcome\(\)\?"ready":"show"\)/);
+ assert.match(gate,/window\.addEventListener\("popstate",onBack\)/);
+ assert.match(gate,/window\.addEventListener\("pagehide",onLeave\)/);
+ assert.match(gate,/window\.addEventListener\("pageshow",onPageShow\)/);
+ assert.match(gate,/window\.addEventListener\("storage",onStorage\)/);
+ assert.match(gate,/const seePlans=useCallback\(\(\)=>\{finish\(\);router\.push\("\/membership"\)\}/);
  assert.match(gate,/fetch\("\/api\/stripe\/status"/);
  assert.match(gate,/data\.unlocked===true/);
- assert.match(gate,/return data\.unlocked===true/);
- assert.match(gate,/setStatus\(paid\?"ready":"show"\)/);
  assert.match(gate,/<HudHudAccessPresentation onExit=\{finish\} onViewPlans=\{seePlans\}\/>/);
+ // One-tap close/Back and direct Search/HudHud links always work.
+ assert.match(scene,/aria-label="Close welcome presentation and enter 1Muslim"/);
+ assert.match(scene,/if\(event\.key==="Escape"\)\{/);
+ assert.doesNotMatch(scene,/declineRef\.current/);
+ assert.match(scene,/onClick=\{\(\)=>onExitRef\.current\(\)\}/);
+ assert.match(scene,/placeholder=\{searchHint\}/);
+ assert.doesNotMatch(scene,/disabled=\{noThanks<3\}/);
+ assert.doesNotMatch(scene,/if\(noThanks<3\)return/);
  assert.match(scene,/Math\.min\(3,noThanks\+1\)/);
  assert.match(scene,/if\(n===3\)\{/);
  assert.match(scene,/window\.setTimeout\(\(\)=>onExitRef\.current\(\),850\)/);
- assert.match(scene,/Not now <small>\{noThanks\}\/3<\/small>/);
- assert.match(scene,/onClick=\{\(\)=>declineRef\.current\(\)\}/);
- assert.match(scene,/onClick=\{\(\)=>onViewPlansRef\.current\(\)\}/);
- assert.match(scene,/CONTINUE FREE AFTER THREE NOT-NOW TAPS/);
+ assert.doesNotMatch(scene,/noThanks\}\/3|CONTINUE FREE AFTER THREE NOT-NOW TAPS|Search available after continuing/);
+ assert.match(scene,/EXPLORE AT YOUR OWN PACE/);
  assert.doesNotMatch(scene,/checkout\.sessions\.create|paymentIntents\.create|supabase\.from\(/);
  assert.match(css,/\.hsSponsorFocus/);
  assert.match(css,/\.hsPriceTheater/);

@@ -26,7 +26,7 @@ const SCRIPTS:Record<Phase,{eyebrow:string;headline:string;body:string;spoken:st
  reason:{
   eyebrow:"YOUR CHOICE MATTERS",
   headline:"No thanks? You're still welcome.",
-  body:"You've selected No thanks three times. Sharing why is entirely optional. We won't save what you type here.",
+  body:"You can continue without paying. Any feedback is entirely optional and is never saved.",
   spoken:"No payment? That's all right. You are still welcome. You can share feedback, or skip this question."
  },
  unlocked:{
@@ -71,7 +71,6 @@ export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()
  const root=useRef<HTMLDivElement>(null);
  const onExitRef=useRef(onExit);
  const onViewPlansRef=useRef(onViewPlans);
- const declineRef=useRef<()=>void>(()=>{});
  useEffect(()=>{onExitRef.current=onExit},[onExit]);
  useEffect(()=>{onViewPlansRef.current=onViewPlans},[onViewPlans]);
  const initialFocus=useRef<HTMLButtonElement>(null);
@@ -87,7 +86,7 @@ export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()
   const keydown=(event:KeyboardEvent)=>{
    if(event.key==="Escape"){
     event.preventDefault();
-    declineRef.current();
+    onExitRef.current();
     return;
    }
    if(event.key!=="Tab")return;
@@ -218,7 +217,6 @@ export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()
    window.setTimeout(()=>onExitRef.current(),850);
   }
  };
- declineRef.current=decline;
  const enter=()=>{if(noThanks>=3){onExitRef.current()}else onViewPlansRef.current()};
  const scene=SCRIPTS[phase];
  const unlocked=phase==="unlocked";
@@ -228,7 +226,7 @@ export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()
  const lifetimeTotal=ONE_MUSLIM_LIFETIME_DOLLARS*(extra+1);
  const sponsorCount=12;
  const changeSponsors=(delta:number)=>setExtra(current=>Math.max(0,Math.min(1_000_000,current+delta)));
- const submitSceneSearch=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();if(noThanks<3)return;const value=sceneSearch.trim().slice(0,900);if(!value)return;window.speechSynthesis?.cancel();onExitRef.current();window.location.assign("/search?q="+encodeURIComponent(value))};
+ const submitSceneSearch=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();const value=sceneSearch.trim().slice(0,900);if(!value)return;window.speechSynthesis?.cancel();onExitRef.current();window.location.assign("/search?q="+encodeURIComponent(value))};
  return <div className={"hsDemo hs-"+SHADE[phase]+(paused?" hsVisualPaused":"")} ref={root} role="dialog" aria-modal="true" aria-label="HudHud welcome and membership information">
   <div className="hsBackdrop" aria-hidden="true"><span/><span/><span/><i/></div>
   <div className="hsBackdropCinematic" aria-hidden="true"><img key={visibleFrame.asset} src={visibleFrame.asset} alt="" decoding="async" loading="eager"/><i/></div>
@@ -238,7 +236,7 @@ export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()
    <div className="hsPreviewFlag"><span className="hsPreviewDot"/> HUDHUD AI <span className="hsFlagSeparate">/ WELCOME PRESENTATION</span></div>
    <div className="hsHeadButtons">
     <button type="button" ref={initialFocus} className="hsSmallButton" onClick={reset} aria-label="Replay entrance animation">↺ <span>Replay</span></button>
-    <button type="button" className="hsSmallButton" onClick={()=>declineRef.current()} aria-label="Choose not now and continue to 1Muslim after three choices">× <span>Not now</span></button>
+    <button type="button" className="hsSmallButton" onClick={()=>onExitRef.current()} aria-label="Close welcome presentation and enter 1Muslim">× <span>Not now</span></button>
    </div>
   </div>
 
@@ -246,10 +244,10 @@ export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()
    {/* Same working search query and HudHud icon as the actual Home, shown ABOVE Slide 3. */}
    {(phase==="offer"||phase==="reason"||phase==="unlocked")&&<form className="hsOriginalSearch" onSubmit={submitSceneSearch} role="search" aria-label="Original Search Home search bar">
       <span className="hsSearchMagnifier" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><circle cx="10.8" cy="10.8" r="6.2"/><path d="m15.5 15.5 5 5"/></svg></span>
-      <input type="search" aria-label="Search 1Muslim with HudHud after choosing to continue" autoComplete="off" placeholder={noThanks>=3?searchHint:"Search available after continuing"} value={sceneSearch} onChange={e=>setSceneSearch(e.target.value)} maxLength={900} disabled={noThanks<3}/>
+      <input type="search" aria-label="Search 1Muslim with HudHud" autoComplete="off" placeholder={searchHint} value={sceneSearch} onChange={e=>setSceneSearch(e.target.value)} maxLength={900}/>
       {sceneSearch&&<button className="hsSearchClear" type="button" aria-label="Clear search" onClick={()=>setSceneSearch("")}>×</button>}
-      <button className="hsSearchHudDock" type="button" aria-label="Open HudHud assistant after continuing" title="Open HudHud" disabled={noThanks<3} onClick={()=>{if(noThanks<3)return;stopSpeech();onExitRef.current();window.location.assign("/hudhud")}}><img src="/assets/hudhud-logo.PNG" alt="" aria-hidden="true"/></button>
-      <button type="submit" disabled={noThanks<3||!sceneSearch.trim()} aria-label="Search with HudHud">Search <span aria-hidden="true">↗</span></button>
+      <button className="hsSearchHudDock" type="button" aria-label="Open HudHud assistant" title="Open HudHud" onClick={()=>{stopSpeech();onExitRef.current();window.location.assign("/hudhud")}}><img src="/assets/hudhud-logo.PNG" alt="" aria-hidden="true"/></button>
+      <button type="submit" disabled={!sceneSearch.trim()} aria-label="Search with HudHud">Search <span aria-hidden="true">↗</span></button>
      </form>}
    <div className={"hsVoiceRail"+(voiceStatus==="speaking"?" hsVoiceRailSpeaking":"")}>
     <div className="hsWave" aria-hidden="true"><i/><i/><i/><i/><i/><i/></div>
@@ -368,7 +366,7 @@ export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()
      </div>
      <div className="hsOfferActions">
       <button className="hsGreen" type="button" onClick={()=>onViewPlansRef.current()}><span className="hsCircle">↗</span> Explore membership options</button>
-      <button className="hsDecline" type="button" onClick={decline}>Not now <small>{noThanks}/3</small></button>
+      <button className="hsDecline" type="button" onClick={decline}>{noThanks===0?"Not now":noThanks===1?"Continue":"Open 1Muslim"}</button>
      </div>
      {noThanks>0&&<p className="hsDeclineNote" role="status">{noThanks<3?"You can continue without paying. Your choice is respected.":""}</p>}
      <p className="hsDisclaimer">Membership plans are optional. Selecting a card does not make a purchase.</p>
@@ -388,6 +386,6 @@ export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()
      </div>}
    </div>
   </div>
-  <div className="hsFooter"><span>1MUSLIM.LIVE · POWERED BY HUDHUD AI</span><div><button type="button" onClick={()=>setPaused(v=>!v)} aria-pressed={paused}>{paused?"Resume background visuals":"Pause background visuals"}</button><span>CONTINUE FREE AFTER THREE NOT-NOW TAPS</span></div></div>
+  <div className="hsFooter"><span>1MUSLIM.LIVE · POWERED BY HUDHUD AI</span><div><button type="button" onClick={()=>setPaused(v=>!v)} aria-pressed={paused}>{paused?"Resume background visuals":"Pause background visuals"}</button><span>EXPLORE AT YOUR OWN PACE</span></div></div>
  </div>;
 }
