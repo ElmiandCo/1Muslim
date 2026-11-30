@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import {useEffect,useRef,useState,type CSSProperties} from "react";
+import {useEffect,useRef,useState,type CSSProperties,type FormEvent} from "react";
 import "./shutdown-scene.css";
 
 type Phase="intro"|"warning"|"offer"|"reason"|"unlocked";
@@ -21,7 +21,7 @@ const SCRIPTS:Record<Phase,{eyebrow:string;headline:string;body:string;spoken:st
  offer:{
   eyebrow:"ONE MUSLIM · SECURITY ACCESS",
   headline:"$1.00. For life.",
-  body:"Security Access is $1 for lifetime basic access. Unlocked is $15.99 monthly for additional HudHud requests and submissions. Pro is $100 yearly for annual premium membership.",
+  body:"Three ways to join. Choose lifetime Security Access, Unlocked HudHud, or Pro.",
   spoken:"Assalamu alaikum. Security Access is only one dollar for life, with lifetime basic access. Unlocked is fifteen dollars and ninety-nine cents per month for additional HudHud requests and submissions. Pro is one hundred dollars per year for annual premium membership. Explore HudHud and DeepWatch, and you may sponsor other Muslims too. Masha Allah."
  },
  reason:{
@@ -59,6 +59,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
  const [extra,setExtra]=useState(0);
  const [optionalPlan,setOptionalPlan]=useState<OptionalPlan>("none");
  const [feedback,setFeedback]=useState("");
+ const [sceneSearch,setSceneSearch]=useState("");
  const [voiceStatus,setVoiceStatus]=useState<"off"|"speaking"|"ready"|"unavailable">("off");
  const [holdSpeech,setHoldSpeech]=useState(false);
  const voiceRef=useRef<SpeechSynthesisUtterance|null>(null);
@@ -142,7 +143,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
  };
  const reset=()=>{
   window.speechSynthesis?.cancel();
-  setNoThanks(0);setExtra(0);setOptionalPlan("none");setFeedback("");
+  setNoThanks(0);setExtra(0);setOptionalPlan("none");setFeedback("");setSceneSearch("");
   setFrame(0);setPaused(false);setVoiceStatus("off");setHoldSpeech(false);
   setPhase("intro");
   setRound(n=>n+1);
@@ -156,6 +157,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
  const scene=SCRIPTS[phase];
  const unlocked=phase==="unlocked";
  const lifetimeTotal=ONE_MUSLIM_LIFETIME_DOLLARS*(extra+1);
+ const submitSceneSearch=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();const value=sceneSearch.trim().slice(0,900);if(!value)return;window.speechSynthesis?.cancel();window.location.assign("/search?q="+encodeURIComponent(value))};
  return <div className={"hsDemo hs-"+SHADE[phase]+(paused?" hsVisualPaused":"")} ref={root} role="dialog" aria-modal="true" aria-label="HudHud One Muslim welcome home scene preview">
   <div className="hsBackdrop" aria-hidden="true"><span/><span/><span/><i/></div>
   <div className="hsEmergency" aria-hidden="true"/>
@@ -177,8 +179,20 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
     </button>
    </div>
 
-   <div className="hsStage" aria-live="off">
-    <div className="hsStagePerspective">
+   <div className={"hsStage"+(phase==="offer"?" hsStageThree":"")} aria-live="off">
+    {phase==="offer"?<div className="hsPriceTheater" role="img" aria-label="Floating three dimensional symbols for Security Access, Unlocked HudHud, and Pro. No person is shown.">
+      <div className="hsTheaterHalo" aria-hidden="true"/>
+      <div className="hsTheaterRing hsTheaterRingOuter" aria-hidden="true"/>
+      <div className="hsTheaterRing hsTheaterRingInner" aria-hidden="true"/>
+      <div className="hsTheaterToken hsTheaterTokenShield" aria-hidden="true">
+       <svg viewBox="0 0 100 110" fill="none" focusable="false"><path d="M50 6 91 22v33c0 25-17 42-41 50C26 97 9 80 9 55V22L50 6Z" fill="url(#hsShieldGrad)" stroke="#8acfae" strokeWidth="2"/><path d="M35 47v-8a15 15 0 0 1 30 0v8" stroke="#d7fbe4" strokeWidth="6" strokeLinecap="round"/><rect x="29" y="46" width="42" height="33" rx="8" fill="#e1fff0"/><circle cx="50" cy="60" r="5" fill="#12654a"/><path d="M50 63v6" stroke="#12654a" strokeWidth="4" strokeLinecap="round"/><defs><linearGradient id="hsShieldGrad" x1="10" y1="7" x2="88" y2="110"><stop stopColor="#a1eec6"/><stop offset="1" stopColor="#136448"/></linearGradient></defs></svg>
+       <span>SECURITY</span>
+      </div>
+      <div className="hsTheaterToken hsTheaterTokenAI" aria-hidden="true"><div className="hsTheaterAIGlyph"><span>H</span><i/><i/><i/></div><span>HUDHUD</span></div>
+      <div className="hsTheaterToken hsTheaterTokenPro" aria-hidden="true"><svg viewBox="0 0 100 100" fill="none" focusable="false"><path d="m50 5 10.5 29.5L91 36 67 55l8 31L50 69 25 86l8-31L9 36l30.5-1.5L50 5Z" fill="#e8c372" stroke="#fff7cf" strokeWidth="3"/><path d="m50 17 8 23 25 1-19 16 6 23-20-13-20 13 6-23-19-16 25-1 8-23Z" fill="#fff4bd"/></svg><span>PRO</span></div>
+      <span className="hsTheaterBase" aria-hidden="true"/>
+      <span className="hsTheaterBadge">1MUSLIM / HUDHUD</span>
+     </div>:<div className="hsStagePerspective">
      <div className="hsStageShadow" aria-hidden="true"/>
      <div className="hsPhoto" key={FRAMES[frame].asset} style={{"--hsImage":"url('"+FRAMES[frame].asset+"')"} as CSSProperties} aria-label={FRAMES[frame].name}>
       <div className="hsPhotoGlass"><span>{FRAMES[frame].tag}</span><strong>{FRAMES[frame].name}</strong><small>{FRAMES[frame].detail}</small></div>
@@ -189,7 +203,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
       <p>“O my Lord, indeed my people have taken this Qur’an as [a thing] abandoned.”</p>
       <small>Excerpt of Sahih International translation · Al-Furqan 25:30</small>
      </div>
-    </div>
+    </div>}
 
     <div className="hsScript">
      <div className="hsHeadlineKicker"><i/>{scene.eyebrow}</div>
@@ -198,23 +212,29 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
      <div className="hsSaid" aria-live="polite"><span>HUDHUD SAYS</span><p key={phase+"spoken"}>{scene.spoken}</p></div>
     </div>
    </div>
+   {phase==="offer"&&<form className="hsOriginalSearch" onSubmit={submitSceneSearch} role="search" aria-label="Original Search Home search bar">
+      <span className="hsSearchMagnifier" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><circle cx="10.8" cy="10.8" r="6.2"/><path d="m15.5 15.5 5 5"/></svg></span>
+      <input type="search" aria-label="Search 1Muslim with HudHud" autoComplete="off" placeholder="Search 1Muslim with HudHud" value={sceneSearch} onChange={e=>setSceneSearch(e.target.value)} maxLength={900}/>
+      <button type="submit" disabled={!sceneSearch.trim()} aria-label="Search with HudHud">Search <span aria-hidden="true">↗</span></button>
+     </form>}
    <div className="hsBottom">
     {phase==="intro"||phase==="warning"?<div className="hsLoading"><div><span/></div><p>Preparing your welcome scene…</p><button type="button" onClick={()=>setPhase("offer")}>Skip introduction →</button></div>:null}
     {phase==="offer"&&<div className="hsOffer" role="group" aria-label="Security Access, Unlocked and Pro pricing demonstration">
      <div className="hsOfferText">
       <span>SECURITY ACCESS</span>
+      <div className="hsAccessEmblem" aria-hidden="true"><svg viewBox="0 0 56 62" fill="none" focusable="false"><path d="M28 3 52 12v20c0 15-10 23-24 28C14 55 4 47 4 32V12L28 3Z" fill="#a7ead0" stroke="#2f916e" strokeWidth="2"/><path d="M19 29v-5a9 9 0 0 1 18 0v5" stroke="#125d43" strokeWidth="3.5" strokeLinecap="round"/><rect x="15" y="27" width="26" height="19" rx="5" fill="#fff"/><circle cx="28" cy="36" r="3" fill="#207353"/></svg></div>
       <strong>{price(ONE_MUSLIM_LIFETIME_DOLLARS)}</strong>
       <small>FOR LIFE · Lifetime basic access</small>
      </div>
      <div className="hsPlanOptions" role="group" aria-label="Optional membership plans">
       <button type="button" className={"hsHudHudPlan"+(optionalPlan==="unlocked"?" hsHudHudPlanSelected":"")} onClick={()=>setOptionalPlan(v=>v==="unlocked"?"none":"unlocked")} aria-pressed={optionalPlan==="unlocked"} aria-label="Select Unlocked monthly membership: $15.99 per month">
-       <span className="hsHudHudPlanHeading"><span className="hsHudHudPlanGlyph" aria-hidden="true">🔓</span><span className="hsHudHudPlanName">UNLOCKED</span><span className="hsHudHudPlanCheck" aria-hidden="true">{optionalPlan==="unlocked"?"✓":"+"}</span></span>
+       <span className="hsHudHudPlanHeading"><span className="hsHudHudPlanGlyph hsHudHudPlanGlyphAI" aria-hidden="true">H</span><span className="hsHudHudPlanName">UNLOCKED</span><span className="hsHudHudPlanCheck" aria-hidden="true">{optionalPlan==="unlocked"?"✓":"+"}</span></span>
        <span className="hsHudHudPlanPrice">{price(UNLOCKED_MONTHLY_DOLLARS)} <small>/MONTH</small></span>
        <span className="hsHudHudPlanAllowance">Additional HudHud requests and submissions</span>
        <span className="hsHudHudPlanNote">HudHud · DeepWatch</span>
       </button>
       <button type="button" className={"hsHudHudPlan hsProPlan"+(optionalPlan==="pro"?" hsHudHudPlanSelected":"")} onClick={()=>setOptionalPlan(v=>v==="pro"?"none":"pro")} aria-pressed={optionalPlan==="pro"} aria-label="Select Pro annual premium membership: $100 per year">
-       <span className="hsHudHudPlanHeading"><span className="hsHudHudPlanGlyph" aria-hidden="true">⭐</span><span className="hsHudHudPlanName">PRO</span><span className="hsHudHudPlanCheck" aria-hidden="true">{optionalPlan==="pro"?"✓":"+"}</span></span>
+       <span className="hsHudHudPlanHeading"><span className="hsHudHudPlanGlyph hsHudHudPlanGlyphPro" aria-hidden="true">✦</span><span className="hsHudHudPlanName">PRO</span><span className="hsHudHudPlanCheck" aria-hidden="true">{optionalPlan==="pro"?"✓":"+"}</span></span>
        <span className="hsHudHudPlanPrice">{price(PRO_ANNUAL_DOLLARS)} <small>/YEAR</small></span>
        <span className="hsHudHudPlanAllowance">Annual premium membership</span>
        <span className="hsHudHudPlanNote">Optional yearly plan</span>
