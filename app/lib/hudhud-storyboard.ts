@@ -1,5 +1,6 @@
 import type {HudHudLine,HudHudImage,HudHudMatch} from "../hudhud/HudHudFocusStage";
 import {hudHudSlideWindow,selectHudHudNarrationBeats} from "./hudhud-slide-timeline.ts";
+import {approvedHudHudVideoClip,type HudHudVideoClip} from "./hudhud-video-scene";
 
 /** Visual scenes may only present evidence already returned by trusted HudHud
  * endpoints. A language-model citation is NOT a verified hadith. */
@@ -10,6 +11,7 @@ export type HudHudStoryScene=
  | {kind:"profile-avatar";avatar:NonNullable<HudHudLine["profileAvatar"]>;narration:string}
  | {kind:"image";image:HudHudImage;narration:string}
  | {kind:"image-expanded";image:HudHudImage;narration:string}
+ | {kind:"video";clip:HudHudVideoClip;narration:string}
  | {kind:"gallery";images:HudHudImage[];narration:string}
  | {kind:"verse";verse:NonNullable<HudHudLine["verses"]>[number];narration:string}
  | {kind:"hadith";hadith:HudHudVerifiedHadith;narration:string}
@@ -109,6 +111,13 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
    scenes.push({kind:"gallery",images:verifiedImages.slice(1),
     narration:"Here are more photographs to explore."});
  }
+ // Video may only enter from separately editorial-reviewed first-party data.
+ // Do not infer video IDs, clip windows or claims from AI-generated text.
+ // Keep moments short and deterministic so a video cannot stall narration.
+ const reviewedVideos=(line.videoClips||[]).slice(0,2)
+  .map(approvedHudHudVideoClip).filter((clip):clip is HudHudVideoClip=>clip!==null);
+ for(const clip of reviewedVideos)
+  scenes.push({kind:"video",clip,narration:""});
  const verse=line.verses?.[0];
  if(verse&&/^\d{1,3}:\d{1,3}$/.test(verse.key)&&Number(verse.key.split(":")[0])>=1&&Number(verse.key.split(":")[0])<=114
    &&Number(verse.key.split(":")[1])>=1&&Number(verse.key.split(":")[1])<=286&&verse.arabic?.trim()
@@ -166,7 +175,8 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
 /** Timed fallbacks respect a sensible minimum for reading when muted or
  * speech events are not reported by iOS. No elapsed timer runs off-screen. */
 export function storySceneHoldMs(scene:HudHudStoryScene):number{
- const reading=scene.kind==="verse"?wordList(scene.verse.english).length:
+ const reading=scene.kind==="video"?Math.max(2,scene.clip.endSeconds-scene.clip.startSeconds)*4:
+  scene.kind==="verse"?wordList(scene.verse.english).length:
   scene.kind==="hadith"?wordList(scene.hadith.excerpt).length:
   scene.kind==="answer"?wordList(scene.text).length:wordList(scene.narration).length;
  return Math.min(7500,Math.max(2400,reading*290+800));
