@@ -20,6 +20,7 @@ test("owner-approved live prices are exact and checked on Stripe server, never b
  assert.match(prices,/client_reference_id:user\.id/);
  assert.match(prices,/authenticatedUser\(\)/);
  assert.match(prices,/signInRequired:true/);
+ assert.match(prices,/if\(!process\.env\.STRIPE_WEBHOOK_SECRET\)/);
  assert.match(prices,/status:503/);
  assert.doesNotMatch(prices,/trial_period_days|allow_promotion_codes:true/);
  assert.doesNotMatch(legacy,/unit_amount===399|stripe\(\)\.checkout/);
