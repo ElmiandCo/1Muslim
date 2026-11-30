@@ -555,7 +555,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      showHudLabel={showHudLabel}
      onEdit={()=>{stopRecognition();setNameDraft(displayName);setNameEditor(true);setNameError("")}}
     />
-    <form className="smhSearchForm" data-expanded={composerHeight>58?"true":"false"} style={{"--smh-search-lift":homeSearchLift(composerHeight)+"px"} as CSSProperties} onSubmit={submit} role="search" aria-label="Search with HudHud">
+    <form className="smhSearchForm" data-expanded={composerHeight>58?"true":"false"} style={{transform:"translateY(-"+homeSearchLift(composerHeight)+"px)"}} onSubmit={submit} role="search" aria-label="Search with HudHud">
       <span className="smhAvatar" aria-label="Your profile avatar"><img src={avatar(member)} alt=""/></span>
       <div className="smhInputWrap">
        <textarea ref={userInput} aria-label="Search 1Muslim with HudHud" value={search} rows={1}
