@@ -9,9 +9,10 @@ type Recognition={
  start:()=>void;stop:()=>void;abort:()=>void;
 };
 type SpeechHost=Window&{webkitSpeechRecognition?:new()=>Recognition;SpeechRecognition?:new()=>Recognition};
-type Props={secondsUsed:number;onResume:()=>void;onExit:()=>void;onViewPlans:()=>void};
+type Props={secondsUsed:number;onResume:()=>void;onExit:()=>void};
 const prompt="You've enjoyed thirty minutes of DeepWatch. You can continue for free, or look at optional membership plans. No proof of faith or payment is required to continue this preview.";
-export default function DeepWatchAccessPreview({secondsUsed,onResume,onExit,onViewPlans}:Props){
+export default function DeepWatchAccessPreview({secondsUsed,onResume,onExit}:Props){
+ const [plansOpen,setPlansOpen]=useState(false);
  const [step,setStep]=useState(0);
  const [freeEntry,setFreeEntry]=useState(false);
  const [reason,setReason]=useState("");
@@ -56,7 +57,13 @@ export default function DeepWatchAccessPreview({secondsUsed,onResume,onExit,onVi
      aria-describedby="dwAccessDescription" data-step={step} data-free={freeEntry}>
     <div className="dwAccessGlow" aria-hidden="true"/>
     <div className="dwAccessTop"><span>HudHud · DeepWatch</span><span className="dwAccessPreviewLabel">DEMO · NOT LIVE BILLING</span></div>
-    {!freeEntry?<>
+    {plansOpen?<>
+      <h2 id="dwAccessTitle">Membership options · planned</h2>
+      <p id="dwAccessDescription">This is a preview of proposed benefits, not a checkout page. Current live Stripe billing has not yet been updated to these amounts.</p>
+      <div className="dwAccessPlans"><article><strong>Basic</strong><span>$1 once · planned</span><small>Movies, Shows and Kids with breaks</small></article><article><strong>Unlocked</strong><span>$15.99/month · planned</span><small>All DeepWatch categories without timed breaks</small></article><article><strong>Pro</strong><span>$100/year · planned</span><small>Full premium access</small></article></div>
+      <button className="dwAccessPrimary" onClick={()=>{setPlansOpen(false);setFreeEntry(true)}}>Enter for free instead</button>
+      <button className="dwAccessSecondary" onClick={()=>setPlansOpen(false)}>Back to DeepWatch options</button>
+    </>:!freeEntry?<>
      <div className="dwAccessVisual" aria-hidden="true">
       <span className="dwAccessRing"><span>{Math.floor(secondsUsed/60)}<small>min</small></span></span>
       <span className="dwAccessPip"/><span className="dwAccessPip"/><span className="dwAccessPip"/>
@@ -64,7 +71,7 @@ export default function DeepWatchAccessPreview({secondsUsed,onResume,onExit,onVi
      <h2 id="dwAccessTitle">A little pause. Then more to explore.</h2>
      <p id="dwAccessDescription">You have reached the {BASIC_WATCH_SECONDS/60}-minute preview break. You can continue watching for free, or explore optional membership options.</p>
      <div className="dwAccessActions">
-       <button type="button" className="dwAccessPrimary" onClick={onViewPlans}>See membership options</button>
+       <button type="button" className="dwAccessPrimary" onClick={()=>setPlansOpen(true)}>See membership options</button>
        <button type="button" className="dwAccessSecondary" onClick={next}>
          {step===0?"Not right now":step===1?"Still not right now":step===2?"Continue without paying":"Enter for free"}
        </button>
