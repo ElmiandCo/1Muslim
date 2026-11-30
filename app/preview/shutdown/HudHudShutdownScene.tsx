@@ -55,6 +55,60 @@ const SCRIPTS:Record<Phase,{eyebrow:string;headline:string;body:string;spoken:st
   spoken:"Alhamdulillah. Welcome to One Muslim. What would you like to explore first? DeepWatch, the Qur'an, or Search?"
  }
 };
+/** Three editorial directions, same four mandatory arrival beats and timeline.
+ * The original approved copy remains the default on first session arrival.
+ * Other variants change *only* the spoken/visible messaging, never pricing,
+ * security entitlements, religious evidence, authentication, or navigation. */
+const INTRO_VIBES=["original","apology","security"] as const;
+type IntroVibe=(typeof INTRO_VIBES)[number];
+type VibeBeat="interrupted"|"warning"|"offer";
+type SceneCopy=(typeof SCRIPTS)[Phase];
+const ALTERNATE_VIBES:Record<Exclude<IntroVibe,"original">,Record<VibeBeat,SceneCopy>>={
+ apology:{
+  interrupted:{
+   eyebrow:"A NOTE FROM HUDHUD · WE'RE SORRY",
+   headline:"Sorry to interrupt.",
+   body:"We know this interruption isn't ideal. We want One Muslim to be safer, and accessible to people who need help.",
+   spoken:"I'm sorry for stopping you. We made a change to support a safer One Muslim community."
+  },
+  warning:{
+   eyebrow:"A WORD FOR KIDS AND GROWN-UPS",
+   headline:"Kids, this isn't your problem.",
+   body:"Sorry, little ones. Please give HudHud a moment to explain our support options to your grown-ups.",
+   spoken:"Hey kids, you're welcome here. I'm sorry for interrupting your fun. Let me speak to the adults for a moment. Grown-ups, we know nobody enjoys another step. Thank you for hearing us out with patience today."
+  },
+  offer:{
+   eyebrow:"ONE UMMAH · EVERY DOLLAR HELPS",
+   headline:"We're asking for just $1.",
+   body:"There's still a free way to explore. If you can, a one-dollar lifetime contribution helps support safer access and optional sponsorship.",
+   spoken:"We are sorry for the interruption. Our one dollar lifetime Security Access supports safer accounts and community access. Yes, you can continue exploring without paying today. We invite every member who can to contribute one dollar. It's One Muslim, one Ummah, and your support can help others through sponsorship. Unlocked is fifteen dollars and ninety-nine cents per month for extra HudHud requests and submissions. Pro is one hundred dollars per year. Both are optional upgrades. Already paid? Just sign in and stay signed in. You do not need to pay twice. Thank you for being here."
+  }
+ },
+ security:{
+  interrupted:{
+   eyebrow:"HUDHUD · COMMUNITY SAFETY NOTICE",
+   headline:"Safety comes first.",
+   body:"A moment for community safety. We want to protect people here from harassment, abuse, and account impersonation.",
+   spoken:"Important security message. We are taking steps to keep Muslims safer from online abuse and impersonation."
+  },
+  warning:{
+   eyebrow:"A SAFETY MESSAGE · FOR GROWN-UPS",
+   headline:"Protecting our community.",
+   body:"Kids, you're welcome here. Grown-ups, we need to talk about online harassment and protecting each other's accounts.",
+   spoken:"Hey kids, you're welcome here. This message is for adults. We want One Muslim to remain open to everyone while guarding against harassment, impersonation and threats. We judge harmful behavior, not someone's beliefs, background, or faith."
+  },
+  offer:{
+   eyebrow:"SAFER ACCESS · ONE UMMAH",
+   headline:"A safer place to belong.",
+   body:"The $1 lifetime option is intended to help fund safer access and sponsorship—not to judge anyone's beliefs or guarantee safety.",
+   spoken:"We protect our community from harassment, impersonation, and behavior targeting Muslims and Islam. Our one dollar lifetime Security Access supports a safer community and lets members sponsor others. A dollar does not prove anyone's faith, and payment alone cannot guarantee safety. You may continue exploring without paying today. Unlocked costs fifteen dollars and ninety-nine cents per month for extra HudHud requests and submissions. Pro costs one hundred dollars per year. Both are optional. Already paid? Sign in and stay signed in so we can verify your membership before another purchase. One Ummah, committed to your safety."
+  }
+ }
+};
+const INTRO_STAGE_MS={intro:2400,interrupted:2300,warning:3600} as const;
+const isIntroVibe=(candidate:string|null):candidate is IntroVibe=>
+ candidate!==null&&INTRO_VIBES.some(value=>value===candidate);
+
 /** Stock imagery for the preview: free Pexels image for women in hijab,
  * and existing Home's Unsplash sports-car imagery. Not the store screenshot.
  */
@@ -73,6 +127,25 @@ const price=(dollars:number)=>new Intl.NumberFormat("en-US",{style:"currency",cu
 
 export default function HudHudShutdownScene({onExit,memberStatus="guest"}:{onExit?:()=>void;memberStatus?:"checking"|"guest"|"member"}){
  const [phase,setPhase]=useState<Phase>("intro");
+ const [introVibe,setIntroVibe]=useState<IntroVibe>("original");
+ // Rotate per arrival, not per render. A URL override supports QA without
+ // storing a user's utterance, religious identity, audio, or personal data.
+ useEffect(()=>{
+  const requested=new URLSearchParams(window.location.search).get("introVibe");
+  if(isIntroVibe(requested)){setIntroVibe(requested);return}
+  try{
+   const key="1muslim:intro-vibe-cycle:v1";
+   const previous=Number.parseInt(window.sessionStorage.getItem(key)||"0",10);
+   const index=Number.isSafeInteger(previous)&&previous>=0?previous:0;
+   setIntroVibe(INTRO_VIBES[index%INTRO_VIBES.length]);
+   window.sessionStorage.setItem(key,String(index+1));
+  }catch{setIntroVibe("original")}
+ },[]);
+ const getSceneCopy=(target:Phase):SceneCopy=>{
+  if(introVibe!=="original"&&(target==="interrupted"||target==="warning"||target==="offer"))
+   return ALTERNATE_VIBES[introVibe][target];
+  return SCRIPTS[target];
+ };
  const phaseRef=useRef<Phase>("intro");
  useEffect(()=>{phaseRef.current=phase},[phase]);
  const [activated,setActivated]=useState(false);
@@ -151,15 +224,15 @@ export default function HudHudShutdownScene({onExit,memberStatus="guest"}:{onExi
   // Avoid cancelling the opening greeting mid-syllable when the slide changes.
   if(!activated||holdSpeech||voiceStatus==="needs-tap"||interruptionPending.current)return;
   if(phase==="intro"){
-   const first=window.setTimeout(()=>setPhase("interrupted"),2400);
+   const first=window.setTimeout(()=>setPhase("interrupted"),INTRO_STAGE_MS.intro);
    return()=>clearTimeout(first);
   }
   if(phase==="interrupted"){
-   const next=window.setTimeout(()=>setPhase("warning"),2300);
+   const next=window.setTimeout(()=>setPhase("warning"),INTRO_STAGE_MS.interrupted);
    return()=>clearTimeout(next);
   }
   if(phase==="warning"){
-   const next=window.setTimeout(()=>setPhase("offer"),3600);
+   const next=window.setTimeout(()=>setPhase("offer"),INTRO_STAGE_MS.warning);
    return()=>clearTimeout(next);
   }
  },[round,phase,holdSpeech,activated,voiceStatus]);
@@ -195,8 +268,8 @@ export default function HudHudShutdownScene({onExit,memberStatus="guest"}:{onExi
   stopSpeech();
   const ticket=audioTicket.current;
   const own=scenePhase==="intro"&&accountHelpIntent.current
-   ? SCRIPTS.intro.spoken+" To help find your 1Muslim account, I need your 1Muslim ID or registered email. I can guide you through secure recovery."
-   : SCRIPTS[scenePhase].spoken;
+   ? getSceneCopy("intro").spoken+" To help find your 1Muslim account, I need your 1Muslim ID or registered email. I can guide you through secure recovery."
+   : getSceneCopy(scenePhase).spoken;
   const voiceLine=overrideText||(scenePhase==="offer"&&resumedForRates.current
    ? "Okay, but let me finish. I have to explain our membership rates. "+own
    : own);
@@ -351,7 +424,7 @@ export default function HudHudShutdownScene({onExit,memberStatus="guest"}:{onExi
   if(n===3){setPhase("reason")}
  };
  const enter=()=>{stopSpeech();setPhase("unlocked");setVoiceStatus("ready")};
- const scene=SCRIPTS[phase];
+ const scene=getSceneCopy(phase);
  const unlocked=phase==="unlocked";
  // The two requested verses appear after declining, not as a payment ultimatum.
  const showRefusalVerses=noThanks>0&&(phase==="reason"||phase==="unlocked");
