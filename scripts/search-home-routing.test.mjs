@@ -577,6 +577,8 @@ test("HudHud welcome respects a persistent, invisible exit choice and never re-l
  assert.match(gate,/<HudHudAccessPresentation onExit=\{finish\} onViewPlans=\{seePlans\}\/>/);
  // One-tap close/Back and direct Search/HudHud links always work.
  assert.match(scene,/aria-label="Close welcome presentation and enter 1Muslim"/);
+ assert.match(scene,/if\(event\.key==="Escape"\)\{/);
+ assert.doesNotMatch(scene,/declineRef\.current/);
  assert.match(scene,/onClick=\{\(\)=>onExitRef\.current\(\)\}/);
  assert.match(scene,/placeholder=\{searchHint\}/);
  assert.doesNotMatch(scene,/disabled=\{noThanks<3\}/);
