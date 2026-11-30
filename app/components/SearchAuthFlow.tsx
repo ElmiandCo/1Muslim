@@ -3,7 +3,7 @@ import {useEffect,useRef,useState,type FormEvent} from "react";
 import {createClient} from "../../utils/supabase/client";
 import "./search-auth-flow.css";
 import {passwordWarning} from "../lib/auth-password-policy";
-import {hudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
+import {useHudHudPremiumVoice} from "../lib/use-hudhud-premium-voice";
 
 export type SearchAuthMode="signin"|"signup"|"recover"|"verify"|"shahada";
 type Props={mode:SearchAuthMode;setMode:(next:SearchAuthMode)=>void;onClose:()=>void;onSignedIn:()=>void;returnTo:string};
@@ -21,29 +21,17 @@ function GoogleMark(){
 export default function SearchAuthFlow({mode,setMode,onClose,onSignedIn,returnTo}:Props){
  const [step,setStep]=useState<"identity"|"security">("identity");
  const membershipArrival=returnTo.startsWith("/membership");
- const [membershipSpeaking,setMembershipSpeaking]=useState(false);
+ const hudHudPremium=useHudHudPremiumVoice();
  const membershipGuidance=mode==="signup"
-  ?(step==="identity"?"I'm HudHud. Enter your name and choose your 1Muslim ID. Take your time. We'll review the membership before payment.":"Now enter your email and a strong password. Your payment details will only be collected on Stripe.")
+  ?(step==="identity"
+    ?"I'm HudHud. Enter your name and choose your 1Muslim ID. Take your time. We'll review the membership before payment."
+    :"Now enter your email and a strong password. Your payment details will only be collected on Stripe.")
   :"I'm HudHud. Sign into your 1Muslim account so we can continue with your membership. You will review the price before paying.";
- const playMembershipGuide=()=>{
-  if(!membershipArrival||!hudHudVoiceEnabled()||!window.speechSynthesis)return;
-  window.speechSynthesis.cancel();
-  const line=new SpeechSynthesisUtterance(membershipGuidance);
-  line.rate=.96;line.pitch=1;line.onstart=()=>setMembershipSpeaking(true);
-  line.onend=()=>setMembershipSpeaking(false);line.onerror=()=>setMembershipSpeaking(false);
-  window.speechSynthesis.speak(line);
- };
  useEffect(()=>{
   if(!membershipArrival)return;
-  const id=window.setTimeout(()=>{
-   if(!hudHudVoiceEnabled()||!window.speechSynthesis)return;
-   const line=new SpeechSynthesisUtterance(membershipGuidance);
-   line.rate=.96;line.onstart=()=>setMembershipSpeaking(true);
-   line.onend=()=>setMembershipSpeaking(false);line.onerror=()=>setMembershipSpeaking(false);
-   window.speechSynthesis.speak(line);
-  },180);
-  return()=>{clearTimeout(id);window.speechSynthesis?.cancel();setMembershipSpeaking(false)};
- },[membershipArrival,mode,step,membershipGuidance]);
+  const id=window.setTimeout(()=>{void hudHudPremium.play(membershipGuidance)},220);
+  return()=>clearTimeout(id);
+ },[membershipArrival,mode,step,membershipGuidance,hudHudPremium.play]);
 
  const [identity,setIdentity]=useState(""),[email,setEmail]=useState(""),[fullName,setFullName]=useState("");
  const [handle,setHandle]=useState(""),[editedHandle,setEditedHandle]=useState(false);
@@ -170,7 +158,7 @@ export default function SearchAuthFlow({mode,setMode,onClose,onSignedIn,returnTo
    <button type="button" className="dsInlineAuthClose" aria-label="Close account form and return to search" onClick={onClose}>✕</button>
   </div>
   {membershipArrival&&<div className="dsInlineMembershipGuide" aria-live="polite"><img src="/assets/hudhud-logo.PNG" alt="" aria-hidden="true"/><p><strong>HudHud is here with you</strong>{membershipGuidance}</p>
-   <button type="button" aria-label={membershipSpeaking?"Stop HudHud narration":"Hear HudHud guidance"} onClick={()=>{if(membershipSpeaking){window.speechSynthesis.cancel();setMembershipSpeaking(false)}else playMembershipGuide()}}>{membershipSpeaking?"■ Stop":"▶ Hear"}</button>
+   <button type="button" aria-label={hudHudPremium.state==="speaking"?"Stop HudHud premium narration":"Hear HudHud premium narration"} onClick={()=>hudHudPremium.toggle(membershipGuidance)}>{hudHudPremium.state==="speaking"?"■ Stop":hudHudPremium.state==="loading"?"Preparing…":hudHudPremium.state==="unavailable"?"↻ Retry":"▶ Tap to Hear"}</button>
   </div>}
   {mode==="verify"?<div className="dsInlineAuthMessage">
     <strong>Check your email</strong><p>We've sent a confirmation link to {email}. After confirming, HudHud will guide your Shahada on this same Search Home.</p>
