@@ -76,7 +76,7 @@ test("full HudHud reuses one image DOM while caption slides away and next galler
 test("signed-in Search Home gets the exact same sourced slideshow, per-scene audio and swipe gallery",()=>{
  const home=read("app/search/SearchMemberHome.tsx");
  const provider=read("app/profile/ProfileImmersiveStage.tsx");
- assert.match(home,/playHomeImageStory=\(line:HudHudLine,index:number\)/);
+ assert.match(home,/playHomeImageStory=\(line:HudHudLine,index:number,startAt=0\)/);
  assert.match(home,/const scenes=buildHudHudStoryboard\(line\)/);
  assert.match(home,/const played=await player\.play\(scene\.narration/);
  assert.match(home,/await player\.playTransitionWhoosh\(\)/);
