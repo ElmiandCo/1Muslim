@@ -183,6 +183,12 @@
  .hsOfferActions{flex-direction:column}
  .hsOfferActions>*{width:100%}
 }
+/* The visitor can stop decorative motion without stopping voice or text. */
+.hsVisualPaused .hsPhoto,.hsVisualPaused .hsQuran,
+.hsVisualPaused .hsBackdrop>span,.hsVisualPaused .hsWave i,
+.hsVisualPaused .hsHeadline,.hsVisualPaused .hsLoading>div>span{
+ animation-play-state:paused!important
+}
 @media(prefers-reduced-motion:reduce){
  .hsDemo *, .hsDemo *::before,.hsDemo *::after{
   animation:none!important;transition:none!important;
