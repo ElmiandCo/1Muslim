@@ -294,7 +294,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
       <span>YOUR LIFETIME SECURITY ACCESS</span>
       <div className="hsAccessEmblem" aria-hidden="true"><svg viewBox="0 0 56 62" fill="none" focusable="false"><path d="M28 3 52 12v20c0 15-10 23-24 28C14 55 4 47 4 32V12L28 3Z" fill="#a7ead0" stroke="#2f916e" strokeWidth="2"/><path d="M19 29v-5a9 9 0 0 1 18 0v5" stroke="#125d43" strokeWidth="3.5" strokeLinecap="round"/><rect x="15" y="27" width="26" height="19" rx="5" fill="#fff"/><circle cx="28" cy="36" r="3" fill="#207353"/></svg></div>
       <strong>{price(ONE_MUSLIM_LIFETIME_DOLLARS)}</strong>
-      <small>One-time · For life</small>
+      <small>Lifetime basic access · one-time</small>
      </div>
      <details className="hsPlanDisclosure">
       <summary>Explore additional HudHud plans <span>Unlocked from $15.99/mo · Pro $100/year</span></summary>
