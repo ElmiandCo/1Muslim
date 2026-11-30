@@ -554,7 +554,7 @@ export default function HudHudPage(){
   // first-party catalog. Never ask the conversational model to fabricate
   // episode, timestamp, YouTube ID or what happened at a moment.
   const videoIntent=parseHudHudDeepWatchIntent(message);
-  const previousScene=[...lines].reverse().find(line=>line.role==="assistant"&&line.videoClips?.length)?.videoClips?.[0];
+  const previousScene=[...lines].reverse().find(line=>line.role==="assistant")?.videoClips?.[0];
   const confirmation=previousScene&&/^(?:yes|yes that(?:'s| is) it|that's it|that is it|correct|exactly|no|nope|not that one|wrong scene)[.!? ]*$/i.test(message);
   if(videoIntent||confirmation){
    stopVoice(true);cancelStoryboard();setDraft("");setError("");setBusy(true);setActionsOpen(false);
