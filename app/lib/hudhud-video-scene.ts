@@ -17,7 +17,10 @@ export type HudHudVideoClip={
 export function approvedHudHudVideoClip(value:unknown):HudHudVideoClip|null{
  if(!value||typeof value!=="object")return null;
  const clip=value as Partial<HudHudVideoClip>;
- if(!(clip.editorialReviewed===true||clip.editorialReviewed===false&&(clip.viewerTimestamp===true||clip.captionMatched===true))||typeof clip.videoId!=="string"
+ const reviewed=clip.editorialReviewed===true&&clip.viewerTimestamp!==true&&clip.captionMatched!==true;
+ const viewer=clip.editorialReviewed===false&&clip.viewerTimestamp===true&&clip.captionMatched!==true;
+ const caption=clip.editorialReviewed===false&&clip.captionMatched===true&&clip.viewerTimestamp!==true;
+ if(!(reviewed||viewer||caption)||typeof clip.videoId!=="string"
   ||!/^[A-Za-z0-9_-]{11}$/.test(clip.videoId))return null;
  if(typeof clip.title!=="string"||!clip.title.trim()||clip.title.length>150
   ||typeof clip.sourceUrl!=="string"||clip.sourceUrl.length>512)return null;
