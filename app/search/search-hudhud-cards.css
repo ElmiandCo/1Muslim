@@ -197,3 +197,93 @@
   animation:none!important;
  }
 }
+
+
+/* Three current membership presentations fill the previously blank area of
+ * guest/member Search Home. The front plan card floats above a distinct
+ * sourced image; a separately hosted soft ambient scene stays behind both. */
+.shcAtmosphere{
+ position:absolute;z-index:0;inset:-9% -6% 7%;border-radius:36%;
+ background-position:center;background-size:cover;opacity:.54;
+ filter:blur(12px);pointer-events:none;
+ -webkit-mask-image:radial-gradient(ellipse,#000 29%,transparent 73%);
+ mask-image:radial-gradient(ellipse,#000 29%,transparent 73%);
+}
+.shcStack[data-night="true"] .shcAtmosphere{opacity:.34;filter:blur(15px) brightness(.66)}
+.shcStack[data-has-reply="false"]{
+ height:clamp(325px,43dvh,430px);
+ margin-top:clamp(4px,1vh,10px);
+ margin-bottom:clamp(10px,2vh,24px);
+ animation:none!important;
+}
+.shcStack[data-has-reply="false"] .shcPhotoEntrance{
+ top:3%;right:2%;width:80%;height:62%;
+ animation:shcPhotoEnter 1s cubic-bezier(.16,.8,.22,1) both!important;
+}
+.shcStack[data-has-reply="false"] .shcVoiceEntrance{
+ left:2%;bottom:23%;width:68%;min-height:43%;max-height:62%;
+ animation:shcVoiceEnter 1s cubic-bezier(.18,.81,.24,1) .14s both!important;
+}
+.shcMemberCopy{overflow:visible!important;max-height:none!important;display:flex;flex-direction:column;gap:4px;margin:8px 0!important}
+.shcMemberTitle{display:block;font-size:clamp(15px,1.8vw,23px);font-weight:730;line-height:1.13;letter-spacing:-.03em}
+.shcMemberRate{font-size:clamp(23px,3.8vw,34px)!important;line-height:1.16!important;font-weight:770!important;letter-spacing:-.04em}
+.shcMemberRate small{font-size:clamp(11px,1.25vw,15px);letter-spacing:0;font-weight:530;white-space:nowrap}
+.shcMemberSummary{font-size:clamp(11px,1.35vw,16px)!important;line-height:1.34!important;font-weight:450!important;display:block!important}
+.shcTierChooser{
+ position:absolute;z-index:4;bottom:0;left:0;right:0;
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:clamp(5px,1vw,11px);width:100%;pointer-events:auto;
+}
+.shcTierButton{
+ display:flex;flex-direction:column;justify-content:center;gap:4px;
+ min-width:0;min-height:58px;padding:9px 10px;
+ background:rgba(250,252,253,.92);color:#324950;border:1px solid #dce8eb;
+ border-radius:16px;box-shadow:0 4px 16px #253a4b0c;
+ font-family:inherit;text-align:center;cursor:pointer;
+ -webkit-tap-highlight-color:transparent;
+}
+.shcTierButton span{font-size:clamp(10px,1.45vw,13px);font-weight:680;white-space:nowrap}
+.shcTierButton strong{font-size:clamp(13px,1.7vw,18px);line-height:1.2}
+.shcTierButton strong small{font-size:10px;font-weight:460;color:#637b84;white-space:normal}
+.shcTierButton.shcTierActive{
+ background:rgba(230,242,250,.98);border-color:#88b7d5;
+ color:#134b71;box-shadow:0 6px 17px #1457811f;
+}
+.shcTierButton:focus-visible{outline:3px solid #2d7ead;outline-offset:3px}
+.shcStack[data-night="true"] .shcTierButton{
+ background:#253640;color:#f6fbfd;border-color:#506a76
+}
+.shcStack[data-night="true"] .shcTierButton strong small{color:#bed1da}
+.shcStack[data-night="true"] .shcTierButton.shcTierActive{
+ background:#274e68;border-color:#a0d2f0
+}
+@media(max-width:650px){
+ .shcStack[data-has-reply="false"]{height:clamp(302px,42dvh,366px)}
+ .shcStack[data-has-reply="false"] .shcPhotoEntrance{right:1%;top:2%;width:83%;height:61%}
+ .shcStack[data-has-reply="false"] .shcVoiceEntrance{left:1%;bottom:24%;width:75%;min-height:45%;max-height:65%}
+ .shcTierButton{min-height:61px;padding:8px 4px;border-radius:13px}
+ .shcTierButton span{font-size:10px}
+ .shcTierButton strong{font-size:14px}
+ .shcTierButton strong small{font-size:9px}
+ .shcMemberTitle{font-size:16px}
+ .shcMemberRate{font-size:25px!important}
+ .shcMemberSummary{font-size:12px!important}
+ .shcMemberCopy{margin:5px 0!important}
+}
+@media(max-width:350px){
+ .shcStack[data-has-reply="false"]{height:330px}
+ .shcStack[data-has-reply="false"] .shcVoiceEntrance{width:81%}
+ .shcTierButton span{font-size:9px}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .shcStack[data-has-reply="false"] .shcPhotoEntrance,
+ .shcStack[data-has-reply="false"] .shcVoiceEntrance{
+ animation:none!important;transform:none!important
+ }
+ .shcAtmosphere{filter:none!important}
+}
+@media(forced-colors:active){
+ .shcAtmosphere{display:none}
+ .shcTierButton{background:Canvas;color:CanvasText;border:1px solid CanvasText}
+ .shcTierButton.shcTierActive{outline:3px solid Highlight}
+}
