@@ -21,6 +21,7 @@ import {SEARCH_HOME_LISTEN_MOTION,SEARCH_HOME_AUDIO_MOTION,
  type SearchHomeListeningPhase,type SearchHomeAudioIntroPhase,type SearchHomeAudioTravel
 } from "./search-home-intro";
 import "./search-member-home.css";
+import "./search-home-autogrow.css";
 
 type Member={
  id:string;display_name:string|null;first_name:string|null;last_name:string|null;
