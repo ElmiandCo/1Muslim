@@ -1,0 +1,56 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const read=(p)=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+const prices=read("app/api/stripe/membership-checkout/route.ts");
+const webhook=read("app/api/stripe/webhook/route.ts");
+const migration=read("supabase/migrations/20261130225500_membership_entitlements.sql");
+const client=read("app/membership/MembershipClient.tsx");
+const legacy=read("app/api/stripe/checkout/route.ts");
+const member=read("app/membership/page.tsx");
+const auth=read("app/components/SearchAuthFlow.tsx");
+
+test("owner-approved live prices are exact and checked on Stripe server, never browser supplied",()=>{
+ assert.match(prices,/cents:100,interval:null,tax:"inclusive"/);
+ assert.match(prices,/cents:999,interval:"month",tax:"inclusive"/);
+ assert.match(prices,/cents:10000,interval:"year",tax:"exclusive"/);
+ assert.match(prices,/s\.prices\.list\(\{product:spec\.product,active:true,limit:100\}\)/);
+ assert.match(prices,/price\.unit_amount===spec\.cents/);
+ assert.match(prices,/price\.tax_behavior===spec\.tax/);
+ assert.match(prices,/client_reference_id:user\.id/);
+ assert.match(prices,/authenticatedUser\(\)/);
+ assert.match(prices,/signInRequired:true/);
+ assert.match(prices,/status:503/);
+ assert.doesNotMatch(prices,/trial_period_days|allow_promotion_codes:true/);
+ assert.doesNotMatch(legacy,/399|\$3\.99|stripe\(\)\.checkout/);
+ assert.match(legacy,/status:410/);
+});
+test("real member status is authorized; paid lifetime and subscriptions granted by verified webhook only",()=>{
+ assert.match(migration,/create table if not exists public\.membership_entitlements/);
+ assert.match(migration,/alter table public\.membership_entitlements enable row level security/);
+ assert.match(migration,/user_id=auth\.uid\(\)/);
+ assert.match(migration,/from public\.unlocked_subscriptions/);
+ assert.match(migration,/from public\.membership_entitlements/);
+ assert.match(webhook,/constructEvent\(await req\.text\(\),signature,secret\)/);
+ assert.match(webhook,/session\.payment_status==="paid"/);
+ assert.match(webhook,/listLineItems\(session\.id/);
+ assert.match(webhook,/membership_entitlements/);
+ assert.match(webhook,/syncMembershipSubscription/);
+ assert.match(webhook,/syncLifetimeCheckout/);
+});
+test("white photo membership cards keep HudHud, secure account steps and free path",()=>{
+ assert.match(member,/MembershipClient/);
+ assert.match(client,/\$1\.00/);
+ assert.match(client,/\$9\.99/);
+ assert.match(client,/\$100\.00/);
+ assert.match(client,/images\.unsplash\.com/);
+ assert.match(client,/memCards/);
+ assert.match(client,/HudHud says|HUDHUD SAYS/);
+ assert.match(client,/Hear HudHud/);
+ assert.match(client,/\/api\/stripe\/membership-checkout/);
+ assert.match(client,/\/auth\?mode=signup/);
+ assert.match(client,/Not now · Explore free/);
+ assert.match(client,/checkout\.stripe\.com/);
+ assert.match(auth,/membershipArrival=returnTo\.startsWith\("\/membership"\)/);
+ assert.match(auth,/playMembershipGuide/);
+});
