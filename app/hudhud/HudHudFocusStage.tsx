@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useRef,useState,type TouchEvent} from "react";
+import {useEffect,useRef,useState,type CSSProperties,type TouchEvent} from "react";
 import Link from "next/link";
 import HudHudVerseCard from "../components/HudHudVerseCard";
 import type {HudHudPresentation} from "../lib/hudhud-presentation";
@@ -341,10 +341,9 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
   ||(latest?.presentation?.kind==="image"?latest.images?.[activeImageIndex]:undefined);
  return <div className={"hudFocusSurface"+(historyOpen?" hudHistoryIsOpen":"")} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}onClick={event=>{markActivity();if((idle||!visible)&&!busy&&!(photoOnScreen&&photoWasDismissed.current)&&event.target===event.currentTarget)reveal()}} aria-label="HudHud current answer. Swipe down to view previous answers.">
   {latest&&visible&&!busy&&<div key={answerKey+":"+revealCount} ref={cardRef} onScroll={markActivity} className={"hudFocusCard"+(busy?" hudFocusLeaving":"")+(idle?" hudFocusIdle":"")+(photoFading?" hudImageDismissing":"")+(revealCount%2?" hudFrameFromCenter":" hudFrameFromLeft")} onClick={()=>{if(idle)reveal()}} aria-live="polite">
-   {ambient&&<div className="hudAmbientVisual" aria-hidden="true">
-     <img className="hudAmbientDay" src={ambient.day} alt="" loading="lazy"/>
-     <img className="hudAmbientNight" src={ambient.night} alt="" loading="lazy"/>
-    </div>}
+   {ambient&&<div className="hudAmbientVisual" aria-hidden="true"
+     style={{"--hudAmbientDay":'url("'+ambient.day+'")',"--hudAmbientNight":'url("'+ambient.night+'")'} as CSSProperties}/>}
+
    <div className="hudFocusContent" onClickCapture={event=>{
      if(!photoOnScreen&&storyboardActive&&storyboard?.playing&&(event.target as HTMLElement).closest(".hudStoryScene")&&!(event.target as HTMLElement).closest(".hudStoryAvatarPreview"))onStoryboardInterrupt?.();
     }}>{currentScene
