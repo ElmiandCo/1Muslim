@@ -66,7 +66,7 @@ test("three owner-defined price tiers are explicit and not silently converted to
  assert.ok(scene.includes('headline:"$1.00. For life."'));
  assert.ok(scene.includes("SECURITY ACCESS"));
  assert.ok(scene.includes("Lifetime basic access"));
- assert.ok(scene.includes("HudHud Unlimited · More presentations and DeepWatch"));
+ assert.ok(scene.includes("Extra HudHud requests and submissions"));
  assert.ok(scene.includes("Annual premium membership"));
  assert.ok(scene.includes("Optional monthly subscription"));
  assert.ok(scene.includes("PER<br/>MONTH"));
