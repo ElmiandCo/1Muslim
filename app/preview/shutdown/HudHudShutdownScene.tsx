@@ -433,7 +433,7 @@ export default function HudHudShutdownScene({onExit,memberStatus="guest"}:{onExi
  const sponsorCount=12;
  const changeSponsors=(delta:number)=>setExtra(current=>Math.max(0,Math.min(1_000_000,current+delta)));
  const submitSceneSearch=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();const value=sceneSearch.trim().slice(0,900);if(!value)return;stopSpeech();window.location.assign("/search?q="+encodeURIComponent(value))};
- return <div className={"hsDemo hs-"+SHADE[phase]+(paused?" hsVisualPaused":"")} ref={root} role="dialog" aria-modal="true" aria-label="HudHud welcome and membership information">
+ return <div className={"hsDemo hs-"+SHADE[phase]+(paused?" hsVisualPaused":"")} data-intro-vibe={introVibe} ref={root} role="dialog" aria-modal="true" aria-label="HudHud welcome and membership information">
   <div className="hsBackdrop" aria-hidden="true"><span/><span/><span/><i/></div>
   <div className="hsBackdropCinematic" aria-hidden="true"><img key={visibleFrame.asset} src={visibleFrame.asset} alt="" decoding="async" loading="eager"/><i/></div>
   <div className="hsEmergency" aria-hidden="true"/>
