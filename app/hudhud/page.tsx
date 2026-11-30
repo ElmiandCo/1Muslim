@@ -5,6 +5,7 @@ import HudHudFocusStage,{type HudHudLine,type HudHudStoryboardPlayback} from "./
 import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar,requestedIllustratedVerseKey} from "../lib/hudhud-storyboard";
 import {HUDHUD_VOICE_INPUT_EVENT} from "../lib/hudhud-photo-dismiss";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
+import {HUDHUD_MAX_INPUT_CHARS,HUDHUD_MAX_INPUT_WORDS,HUDHUD_ACK_DELAY_MS,hudHudWordCount,limitHudHudInput,chooseHudHudThinkingAck} from "../lib/hudhud-conversation-flow";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
 import {getHudHudTopWebResult} from "../lib/hudhud-top-web";
@@ -14,7 +15,7 @@ import {loadHudHudOwnAvatar} from "../lib/hudhud-own-avatar-client";
 import {readHudHudTabHistory,writeHudHudTabHistory,clearHudHudTabHistory,isHudHudOpenSelectedWebsiteCommand,isSafeHudHudWebsiteUrl} from "../lib/hudhud-tab-history";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
-import {useCallback,useEffect,useRef,useState,type FormEvent} from "react";
+import {useCallback,useEffect,useLayoutEffect,useRef,useState,type CSSProperties,type FormEvent} from "react";
 
 type Line=HudHudLine;
 type Session={id:string;title:string;lines:Line[]};
@@ -47,6 +48,7 @@ export default function HudHudPage(){
  const [sessions,setSessions]=useState<Session[]>([{id:"first",title:"New chat",lines:[]}]);
  const [activeId,setActiveId]=useState("first");
  const [draft,setDraft]=useState("");
+ const [thinkingText,setThinkingText]=useState("");
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
  useEffect(()=>{
@@ -75,6 +77,40 @@ export default function HudHudPage(){
  const [actionsOpen,setActionsOpen]=useState(false);
  const [readAloud,setReadAloud]=useState(true);
  const voicePlayer=useRef<ReturnType<typeof createHudHudAiVoicePlayer>|null>(null);
+ const thinkingTimer=useRef<number|null>(null);
+ const thinkingRun=useRef(0);
+ const thinkingSpeech=useRef(false);
+ const thinkingTurn=useRef(0);
+ const clearThinkingAck=()=>{
+  thinkingRun.current++;
+  if(thinkingTimer.current!==null){window.clearTimeout(thinkingTimer.current);thinkingTimer.current=null}
+  if(thinkingSpeech.current){voicePlayer.current?.stop();thinkingSpeech.current=false}
+  setThinkingText("");
+ };
+ const beginThinkingAck=(message:string)=>{
+  clearThinkingAck();
+  const run=++thinkingRun.current;
+  const text=chooseHudHudThinkingAck(message,thinkingTurn.current++);
+  thinkingTimer.current=window.setTimeout(()=>{
+   thinkingTimer.current=null;
+   if(run!==thinkingRun.current||document.hidden)return;
+   setThinkingText(text);
+   // A fast response always wins. Muted users see a quiet thinking cue only.
+   if(!readAloud||!hudHudVoiceEnabled())return;
+   const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
+   thinkingSpeech.current=true;
+   void player.play(text).finally(()=>{
+    if(thinkingRun.current===run)thinkingSpeech.current=false;
+   });
+  },HUDHUD_ACK_DELAY_MS);
+ };
+ useEffect(()=>{
+  const onHidden=()=>{if(document.hidden)clearThinkingAck()};
+  document.addEventListener("visibilitychange",onHidden);
+  return()=>{document.removeEventListener("visibilitychange",onHidden);clearThinkingAck()};
+ // The callbacks only read refs and state setters, not captured chat messages.
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[]);
  const lastVoiceReply=useRef<{text:string;sessionId:string;index:number}|null>(null);
  const [voiceNeedsTap,setVoiceNeedsTap]=useState(false);
  useEffect(()=>{
@@ -95,7 +131,7 @@ export default function HudHudPage(){
   setHudHudVoiceEnabled(next);
   if(!next&&firstHudHudMuteNotice())setError("HudHud voice muted. Tap the speaker to enable.");
   if(next)setError("");
-  if(!next){voiceEpoch.current++;voicePlayer.current?.stop();setSpeaking(false);setSpeakingAt(null);setSpeechPending(false);setVoiceNeedsTap(false)}
+  if(!next){clearThinkingAck();voiceEpoch.current++;voicePlayer.current?.stop();setSpeaking(false);setSpeakingAt(null);setSpeechPending(false);setVoiceNeedsTap(false)}
  };
  const [memoryEnabled,setMemoryEnabled]=useState(false);
  const [memorySignedIn,setMemorySignedIn]=useState(false);
@@ -113,10 +149,21 @@ export default function HudHudPage(){
  const [touchStart,setTouchStart]=useState<{x:number;y:number}|null>(null);
  const [focused,setFocused]=useState(false);
  const [queryContext,setQueryContext]=useState("");
- const [viewport,setViewport]=useState<{height:number;top:number}|null>(null);
+ const [viewport,setViewport]=useState<{height:number;keyboardLift:number}|null>(null);
  const recognizer=useRef<Recognition|null>(null);
  const micPermissionRequest=useRef(0);
- const input=useRef<HTMLInputElement>(null);
+ const input=useRef<HTMLTextAreaElement>(null);
+ const [composerExpanded,setComposerExpanded]=useState(false);
+ // Show interim recognition continuously; grow upward to five lines,
+ // then scroll inside the composer without moving the presentation.
+ useLayoutEffect(()=>{
+  const node=input.current;if(!node)return;
+  node.style.height="auto";
+  const height=Math.min(158,Math.max(44,node.scrollHeight));
+  node.style.height=height+"px";
+  setComposerExpanded(height>52);
+  if(height>=158)node.scrollTop=node.scrollHeight;
+ },[draft]);
  const voiceTranscript=useRef("");
  const askRef=useRef<(message:string)=>void>(()=>{});
  const originRef=useRef("/search");
@@ -346,7 +393,7 @@ export default function HudHudPage(){
  useEffect(()=>{
   const controller=new AbortController();
   const params=new URLSearchParams(window.location.search);
-  const incomingQuestion=(params.get("q")||"").trim().slice(0,900);
+  const incomingQuestion=limitHudHudInput((params.get("q")||"").trim());
   setQueryContext(incomingQuestion.slice(0,90));
   if(incomingQuestion)setDraft(incomingQuestion);
   if(params.get("settings")==="1")setSettingsOpen(true);
@@ -363,11 +410,37 @@ export default function HudHudPage(){
   return()=>controller.abort();
  },[]);
  useEffect(()=>{
+  // On iPhone Safari the keyboard shrinks visualViewport. Preserve the
+  // full presentation layout and lift only the composer above the keyboard.
   const visual=window.visualViewport;
-  if(!visual)return;
-  const sync=()=>setViewport({height:visual.height,top:visual.offsetTop});
-  sync();visual.addEventListener("resize",sync);visual.addEventListener("scroll",sync);
-  return()=>{visual.removeEventListener("resize",sync);visual.removeEventListener("scroll",sync)};
+  let layoutHeight=window.innerHeight;
+  let orientationTimer:number|null=null;
+  const sync=()=>{
+   const editing=document.activeElement===input.current;
+   const occluded=visual?Math.max(0,Math.round(layoutHeight-visual.offsetTop-visual.height)):0;
+   setViewport({height:layoutHeight,keyboardLift:editing&&occluded>=110?occluded:0});
+  };
+  const orient=()=>{
+   if(orientationTimer!==null)window.clearTimeout(orientationTimer);
+   orientationTimer=window.setTimeout(()=>{layoutHeight=window.innerHeight;sync()},260);
+  };
+  const focusChange=()=>window.requestAnimationFrame(sync);
+  sync();
+  visual?.addEventListener("resize",sync);
+  visual?.addEventListener("scroll",sync);
+  window.addEventListener("resize",sync);
+  window.addEventListener("orientationchange",orient);
+  document.addEventListener("focusin",focusChange);
+  document.addEventListener("focusout",focusChange);
+  return()=>{
+   if(orientationTimer!==null)window.clearTimeout(orientationTimer);
+   visual?.removeEventListener("resize",sync);
+   visual?.removeEventListener("scroll",sync);
+   window.removeEventListener("resize",sync);
+   window.removeEventListener("orientationchange",orient);
+   document.removeEventListener("focusin",focusChange);
+   document.removeEventListener("focusout",focusChange);
+  };
  },[]);
  useEffect(()=>{
   const onHidden=()=>{
@@ -381,7 +454,7 @@ export default function HudHudPage(){
 
  const newChat=()=>{
   if(busy)return;
-  stopVoice(true);cancelStoryboard();
+  stopVoice(true);clearThinkingAck();cancelStoryboard();
   const id="chat-"+Date.now();
   setSessions(old=>[{id,title:"New chat",lines:[]},...old].slice(0,20));
   setActiveId(id);setDraft("");setError("");setMenuOpen(false);setActionsOpen(false);
@@ -389,7 +462,7 @@ export default function HudHudPage(){
  };
  const ask=async(event?:FormEvent,spokenMessage?:string)=>{
   event?.preventDefault();
-  const message=(spokenMessage||draft).trim();if(!message||busy)return;
+  const message=limitHudHudInput((spokenMessage||draft).trim());if(!message||busy)return;
   const action=parseHudHudLocalAction(message);
   // Navigation is a deterministic first-party action, not a model response
   // and never an invented URL. Next's router avoids a full browser reload.
@@ -441,6 +514,7 @@ export default function HudHudPage(){
   const history=lines.slice(-6).map(x=>({role:x.role,content:x.content}));
   setSessions(old=>old.map(s=>s.id===conversationId?{...s,title:s.lines.length?s.title:message.slice(0,40),lines:[...s.lines,{role:"user",content:message}]}:s));
   setDraft("");setError("");setBusy(true);setActionsOpen(false);
+  beginThinkingAck(message);
   // Explicit combined image/Qur'an questions fetch a second verified source
   // concurrently with the assistant, never a guessed thematic verse.
   const illustratedKey=requestedIllustratedVerseKey(message);
@@ -490,6 +564,8 @@ export default function HudHudPage(){
    }
    const target={sessionId:conversationId,index:lines.length+1};
    lastVoiceReply.current={text:reply,...target};
+   // End the brief thinking voice before the sourced answer takes the audio channel.
+   clearThinkingAck();
    // The storyboard handles both audible clips and timed muted fallbacks.
    void playHudHudStoryboard(assistantLine,target,readAloud);
 
@@ -498,7 +574,7 @@ export default function HudHudPage(){
    setSessions(old=>old.map(s=>s.id===conversationId?{...s,lines:s.lines.slice(0,-1)}:s));
    setDraft(message);
    setError(caught instanceof Error?caught.message:"HudHud is unavailable. Please try again.");
-  }finally{setBusy(false)}
+  }finally{clearThinkingAck();setBusy(false)}
  };
  const retryLastVoice=()=>{
   if(!readAloud||!lastVoiceReply.current)return;
@@ -535,14 +611,14 @@ export default function HudHudPage(){
      transcript+=(event.results[i][0]?.transcript||"")+" ";
      if(event.results[i].isFinal)hasFinal=true;
     }
-    const normalized=normalizeSpokenHudHudQuestion((prefix?prefix+" ":"")+transcript.trim());
+    const normalized=limitHudHudInput(normalizeSpokenHudHudQuestion((prefix?prefix+" ":"")+transcript.trim()));
     voiceTranscript.current=normalized;
     setDraft(normalized);
     // First recognized interim words dismiss the photo while preserving the
     // transcript in the visible composer until recognition finishes.
     if(transcript.trim())window.dispatchEvent(new CustomEvent(HUDHUD_VOICE_INPUT_EVENT,{detail:{text:normalized,source:"full-hudhud"}}));
     // A complete utterance should send once, without requiring the user to tap.
-    if(hasFinal&&!completed&&normalized.length>2){
+    if((hasFinal||hudHudWordCount(normalized)>=HUDHUD_MAX_INPUT_WORDS)&&!completed&&normalized.length>2){
      completed=true;
      try{rec.stop()}catch{}
     }
@@ -590,20 +666,20 @@ export default function HudHudPage(){
     exhausted,focused,exiting,menuOpen,settingsOpen,draft,startVoice]);
  const close=()=>{
   saveTabNow();
-  setMicPaused(true);stopVoice(true);cancelStoryboard();setExiting(true);
+  setMicPaused(true);stopVoice(true);clearThinkingAck();cancelStoryboard();setExiting(true);
   window.setTimeout(()=>router.push(safeReturn(originRef.current)),180);
  };
 
  return <main onTouchStart={event=>{
     const t=event.target as HTMLElement;
-    if(t.closest("input,.hudFocusSurface,.hudHistoryOverlay,.hudMatches,.hudDrawer,.hudActionPop"))return;
+    if(t.closest("input,textarea,button,.hudFocusSurface,.hudHistoryOverlay,.hudMatches,.hudDrawer,.hudActionPop"))return;
     setTouchStart({x:event.touches[0]?.clientX||0,y:event.touches[0]?.clientY||0});
    }} onTouchEnd={event=>{
     if(!touchStart)return;
     const dx=(event.changedTouches[0]?.clientX||0)-touchStart.x;
     const dy=(event.changedTouches[0]?.clientY||0)-touchStart.y;
     setTouchStart(null);if(dx< -100&&Math.abs(dy)<65)close();
-   }} className={"hudPage"+(exiting?" hudExiting":"")+(speaking?" hudSpeaking":"")+(voiceBeat?" hudVoiceBeat":"")+(focused?" hudTyping":"")+(listening?" hudListening":"")+(busy?" hudThinking":"")} style={viewport?{height:viewport.height,top:viewport.top}:undefined} aria-label="HudHud chat">
+   }} className={"hudPage"+(exiting?" hudExiting":"")+(speaking?" hudSpeaking":"")+(voiceBeat?" hudVoiceBeat":"")+(focused?" hudTyping":"")+(listening?" hudListening":"")+(busy?" hudThinking":"")+(viewport?.keyboardLift?" hudKeyboardOpen":"")} style={viewport?{height:viewport.height,top:0,"--hudKeyboardLift":viewport.keyboardLift+"px"} as CSSProperties:undefined} aria-label="HudHud chat">
   <header className="hudHeader">
    <div className="hudBrandSlot">
     <button className="hudBackBrand" type="button" aria-label="Return to previous page" onClick={close}><AnimatedMuslimBrand/><span className="hudBrandSuffix">.Live</span></button>
@@ -622,20 +698,24 @@ export default function HudHudPage(){
      }}/>
   </section>
 
-  {voiceNeedsTap&&readAloud&&<button type="button" className="hudVoiceReplay" onClick={retryLastVoice}>▶ Tap to hear HudHud</button>}
+  {voiceNeedsTap&&readAloud&&<button type="button" className="hudVoiceReplay" aria-label="Hear HudHud's reply" title="Hear HudHud's reply" onClick={retryLastVoice}><span aria-hidden="true">▶</span></button>}
   {error&&!voiceNeedsTap&&<p className={"hudError"+(!error.startsWith("HudHud voice muted.")?" hudErrorNeutral":"")} role="status">{error}</p>}
   {exhausted&&<aside className="hudUpgrade"><strong>Your HudHud exploration is complete for now.</strong><Link href="/search">Explore 1Muslim Search ↗</Link></aside>}
   <div className="hudComposerArea">
-   {listening&&<span className="hudListeningStatus" role="status"><i aria-hidden="true"/>Listening…</span>}
-   {queryContext&&<span className="hudContext">Searching for: {queryContext}</span>}
+   {listening&&<span className="hudListeningStatus" role="status" aria-label="Microphone listening"><i aria-hidden="true"/></span>}
+   {busy&&thinkingText&&<span className="hudThinkingAck" role="status" aria-live="polite">{thinkingText}</span>}
+   {queryContext&&<span className="hudComposerContextSr">Searching for: {queryContext}</span>}
    <form className="hudComposer" onSubmit={ask}>
-    <div className="hudInputPill">
+    <div className={"hudInputPill"+(composerExpanded?" hudInputExpanded":"")}>
      <button className="hudPlus" type="button" aria-label="More HudHud actions" aria-expanded={actionsOpen} onClick={()=>setActionsOpen(!actionsOpen)}><Glyph name="plus"/></button>
-     <input ref={input} type="text" inputMode="text" value={draft} maxLength={900} autoComplete="off" aria-label="Ask HudHud" placeholder={exhausted?"Explore search instead":"Ask HudHud"} onFocus={()=>{setFocused(true);stopVoice(true);if(storyboard?.playing)cancelStoryboard()}} onBlur={()=>setFocused(false)} onChange={event=>setDraft(event.target.value)} disabled={busy||exhausted}/>
+     <textarea ref={input} rows={1} inputMode="text" value={draft} maxLength={HUDHUD_MAX_INPUT_CHARS} autoComplete="off" aria-label="Ask HudHud" placeholder={exhausted?"Explore search instead":"Ask HudHud"} onFocus={()=>{setFocused(true);stopVoice(true);if(storyboard?.playing)cancelStoryboard()}} onBlur={()=>setFocused(false)} onChange={event=>setDraft(limitHudHudInput(event.target.value))}
+      onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();void ask()}}}
+      disabled={busy||exhausted}/>
     </div>
     {draft.trim()&&!exhausted?<button className="hudMic hudSend" aria-label="Send question" type="submit" disabled={busy}><Glyph name="send"/></button>:<button className={"hudMic"+(listening?" isActive":"")} type="button" aria-label={listening?"Pause HudHud listening":micPaused?"Resume HudHud listening":"Start listening"} aria-pressed={listening} onClick={()=>startVoice("manual")} disabled={busy||exhausted}><Glyph name="mic"/></button>}
     <button className="hudEnd" type="button" aria-label="Close HudHud" onClick={close}><Glyph name="close"/></button>
    </form>
+   {hudHudWordCount(draft)>=175&&<span className="hudInputWordCount" role="status" aria-live="polite">{hudHudWordCount(draft)}/{HUDHUD_MAX_INPUT_WORDS} words</span>}
    {(micAccess==="denied"||micAccess==="needs-tap"||micAccess==="unavailable")&&<div className="hudMicAccessHint" role="status">
     <span>{micAccess==="unavailable"?"Microphone access is unavailable here. You can still type.":micAccess==="denied"?"Microphone access is blocked. Allow it in your browser settings, or type instead.":"Tap to allow microphone access. You can still type."}</span>
     {micAccess!=="unavailable"&&<button type="button" onClick={()=>void requestMicrophonePermission()}>Enable mic</button>}

@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(()=>null);
     const message = typeof body?.message==="string" ? body.message.trim() : "";
     const query = typeof body?.query==="string" ? body.query.trim().slice(0,90) : "";
-    if (message.length<1 || message.length>900) return asResponse({ error: "Enter a question under 900 characters." }, 400);
+    if (message.length<1 || message.length>1600 || (message.match(/\S+/gu)?.length||0)>200) return asResponse({ error: "Enter a question of at most 200 words and 1600 characters." }, 400);
     const history: Array<{role:"user"|"assistant";content:string}> = Array.isArray(body?.history)
       ? body.history.slice(-6).filter((item:unknown):item is {role:"user"|"assistant";content:string}=>{
           if(!item||typeof item!=="object")return false;
