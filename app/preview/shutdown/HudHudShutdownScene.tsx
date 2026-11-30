@@ -21,7 +21,7 @@ const SCRIPTS:Record<Phase,{eyebrow:string;headline:string;body:string;spoken:st
  offer:{
   eyebrow:"ONE MUSLIM · SECURITY ACCESS",
   headline:"$1.00. For life.",
-  body:"Three ways to join. Choose lifetime Security Access, Unlocked HudHud, or Pro.",
+  body:"One dollar, one lifetime. How many Muslims would you like to sponsor?",
   spoken:"Assalamu alaikum. Security Access is only one dollar for life, with lifetime basic access. Unlocked is fifteen dollars and ninety-nine cents per month for additional HudHud requests and submissions. Pro is one hundred dollars per year for annual premium membership. Explore HudHud and DeepWatch, and you may sponsor other Muslims too. Masha Allah."
  },
  reason:{
@@ -190,6 +190,8 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
  const unlocked=phase==="unlocked";
  const visibleFrame=phase==="intro"?FRAMES[0]:phase==="warning"?FRAMES[frame===0?1:frame]:FRAMES[1];
  const lifetimeTotal=ONE_MUSLIM_LIFETIME_DOLLARS*(extra+1);
+ const sponsorCount=12;
+ const changeSponsors=(delta:number)=>setExtra(current=>Math.max(0,Math.min(1_000_000,current+delta)));
  const submitSceneSearch=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();const value=sceneSearch.trim().slice(0,900);if(!value)return;window.speechSynthesis?.cancel();window.location.assign("/search?q="+encodeURIComponent(value))};
  return <div className={"hsDemo hs-"+SHADE[phase]+(paused?" hsVisualPaused":"")} ref={root} role="dialog" aria-modal="true" aria-label="HudHud One Muslim welcome home scene preview">
   <div className="hsBackdrop" aria-hidden="true"><span/><span/><span/><i/></div>
@@ -257,34 +259,62 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
    <div className="hsBottom">
     {phase==="intro"||phase==="warning"?<div className="hsLoading"><div><span/></div><p>Preparing your welcome scene…</p><button type="button" onClick={()=>setPhase("offer")}>Skip introduction →</button></div>:null}
     {phase==="offer"&&<div className="hsOffer" role="group" aria-label="Security Access, Unlocked and Pro pricing demonstration">
-     <div className="hsOfferText">
-      <span>SECURITY ACCESS</span>
-      <div className="hsAccessEmblem" aria-hidden="true"><svg viewBox="0 0 56 62" fill="none" focusable="false"><path d="M28 3 52 12v20c0 15-10 23-24 28C14 55 4 47 4 32V12L28 3Z" fill="#a7ead0" stroke="#2f916e" strokeWidth="2"/><path d="M19 29v-5a9 9 0 0 1 18 0v5" stroke="#125d43" strokeWidth="3.5" strokeLinecap="round"/><rect x="15" y="27" width="26" height="19" rx="5" fill="#fff"/><circle cx="28" cy="36" r="3" fill="#207353"/></svg></div>
-      <strong>{price(ONE_MUSLIM_LIFETIME_DOLLARS)}</strong>
-      <small>FOR LIFE · Lifetime basic access</small>
-     </div>
-     <div className="hsPlanOptions" role="group" aria-label="Optional membership plans">
-      <button type="button" className={"hsHudHudPlan"+(optionalPlan==="unlocked"?" hsHudHudPlanSelected":"")} onClick={()=>setOptionalPlan(v=>v==="unlocked"?"none":"unlocked")} aria-pressed={optionalPlan==="unlocked"} aria-label="Select Unlocked monthly membership: $15.99 per month">
-       <span className="hsHudHudPlanHeading"><span className="hsHudHudPlanGlyph hsHudHudPlanGlyphAI" aria-hidden="true">H</span><span className="hsHudHudPlanName">UNLOCKED</span><span className="hsHudHudPlanCheck" aria-hidden="true">{optionalPlan==="unlocked"?"✓":"+"}</span></span>
-       <span className="hsHudHudPlanPrice">{price(UNLOCKED_MONTHLY_DOLLARS)} <small>/MONTH</small></span>
-       <span className="hsHudHudPlanAllowance">Additional HudHud requests and submissions</span>
-       <span className="hsHudHudPlanNote">HudHud · DeepWatch</span>
-      </button>
-      <button type="button" className={"hsHudHudPlan hsProPlan"+(optionalPlan==="pro"?" hsHudHudPlanSelected":"")} onClick={()=>setOptionalPlan(v=>v==="pro"?"none":"pro")} aria-pressed={optionalPlan==="pro"} aria-label="Select Pro annual premium membership: $100 per year">
-       <span className="hsHudHudPlanHeading"><span className="hsHudHudPlanGlyph hsHudHudPlanGlyphPro" aria-hidden="true">✦</span><span className="hsHudHudPlanName">PRO</span><span className="hsHudHudPlanCheck" aria-hidden="true">{optionalPlan==="pro"?"✓":"+"}</span></span>
-       <span className="hsHudHudPlanPrice">{price(PRO_ANNUAL_DOLLARS)} <small>/YEAR</small></span>
-       <span className="hsHudHudPlanAllowance">Annual premium membership</span>
-       <span className="hsHudHudPlanNote">Optional yearly plan</span>
-      </button>
-     </div>
-     <div className="hsSponsorPicker"><label>Sponsor other Muslims <span>— optional · $1.00 each</span></label>
-      <div className="hsSponsorChoices" aria-label="Additional people to sponsor">
-       <button type="button" className={extra===0?"hsSelected":""} onClick={()=>setExtra(0)} aria-pressed={extra===0}>Just me</button>
-       {EXTRAS.map(n=><button type="button" key={n} className={extra===n?"hsSelected":""} onClick={()=>setExtra(n)} aria-pressed={extra===n}>+{n.toLocaleString("en-US")}</button>)}
+     <div className="hsSponsorFocus" aria-label="Lifetime sponsorship selector">
+      <span className="hsSponsorGlow hsSponsorGlowOne" aria-hidden="true"/>
+      <span className="hsSponsorGlow hsSponsorGlowTwo" aria-hidden="true"/>
+      <div className="hsSponsorHeroHead">
+       <span className="hsSponsorEyebrow"><i/> SHARE THE ACCESS</span>
+       <span className="hsSponsorRate">$1 / PERSON · FOR LIFE</span>
+      </div>
+      <h2>How many Muslims would you like to sponsor <em>for life?</em></h2>
+      <p>One dollar per person. One time. No complicated choices.</p>
+      <div className="hsSponsorScene" aria-hidden="true">
+       <div className="hsCommunityVisual">
+        {Array.from({length:sponsorCount},(_,index)=><span key={index} className={"hsCommunityPerson"+(index<extra?" hsCommunityPersonActive":"")} style={{"--person-index":index} as CSSProperties}><i/><b/></span>)}
+       </div>
+       {extra>12&&<span className="hsCommunityOverflow">+{(extra-12).toLocaleString("en-US")} more</span>}
+       {extra===0&&<span className="hsCommunityHint">One community. Every person counts.</span>}
+      </div>
+      <div className="hsSponsorControls">
+       <div className="hsSponsorCounter" aria-live="polite" aria-atomic="true"><strong key={extra}>{extra.toLocaleString("en-US")}</strong><span>Muslims sponsored</span></div>
+       <div className="hsSponsorActions" role="group" aria-label="Adjust Muslims sponsored">
+        <button type="button" className="hsSponsorMinus" onClick={()=>changeSponsors(-1)} disabled={extra===0} aria-label="Sponsor one fewer person">−</button>
+        <button type="button" className="hsSponsorAdd" onClick={()=>changeSponsors(1)} aria-label="Sponsor one more Muslim">+1</button>
+        <button type="button" className="hsSponsorAdd" onClick={()=>changeSponsors(5)} aria-label="Sponsor five more Muslims">+5</button>
+        <button type="button" className="hsSponsorAdd" onClick={()=>changeSponsors(10)} aria-label="Sponsor ten more Muslims">+10</button>
+       </div>
+      </div>
+      <div className="hsSponsorBottom">
+       <span><b>{price(extra)}</b> sponsorship · one-time</span>
+       <button type="button" onClick={()=>setExtra(0)} disabled={extra===0}>Just me</button>
+       <details className="hsSponsorMore"><summary>More amounts</summary><div>{EXTRAS.map(n=><button type="button" key={n} onClick={()=>setExtra(n)} aria-label={"Sponsor "+n.toLocaleString("en-US")+" Muslims"}>+{n.toLocaleString("en-US")}</button>)}</div></details>
       </div>
      </div>
+     <div className="hsOfferText">
+      <span>YOUR LIFETIME SECURITY ACCESS</span>
+      <div className="hsAccessEmblem" aria-hidden="true"><svg viewBox="0 0 56 62" fill="none" focusable="false"><path d="M28 3 52 12v20c0 15-10 23-24 28C14 55 4 47 4 32V12L28 3Z" fill="#a7ead0" stroke="#2f916e" strokeWidth="2"/><path d="M19 29v-5a9 9 0 0 1 18 0v5" stroke="#125d43" strokeWidth="3.5" strokeLinecap="round"/><rect x="15" y="27" width="26" height="19" rx="5" fill="#fff"/><circle cx="28" cy="36" r="3" fill="#207353"/></svg></div>
+      <strong>{price(ONE_MUSLIM_LIFETIME_DOLLARS)}</strong>
+      <small>One-time · For life</small>
+     </div>
+     <details className="hsPlanDisclosure">
+      <summary>Explore additional HudHud plans <span>Unlocked from $15.99/mo · Pro $100/year</span></summary>
+      <div className="hsPlanOptions" role="group" aria-label="Optional membership plans">
+       <button type="button" className={"hsHudHudPlan"+(optionalPlan==="unlocked"?" hsHudHudPlanSelected":"")} onClick={()=>setOptionalPlan(v=>v==="unlocked"?"none":"unlocked")} aria-pressed={optionalPlan==="unlocked"} aria-label="Select Unlocked monthly membership: $15.99 per month">
+        <span className="hsHudHudPlanHeading"><span className="hsHudHudPlanGlyph hsHudHudPlanGlyphAI" aria-hidden="true">H</span><span className="hsHudHudPlanName">UNLOCKED</span><span className="hsHudHudPlanCheck" aria-hidden="true">{optionalPlan==="unlocked"?"✓":"+"}</span></span>
+        <span className="hsHudHudPlanPrice">{price(UNLOCKED_MONTHLY_DOLLARS)} <small>/MONTH</small></span>
+        <span className="hsHudHudPlanAllowance">Additional HudHud requests and submissions</span>
+        <span className="hsHudHudPlanNote">HudHud · DeepWatch</span>
+       </button>
+       <button type="button" className={"hsHudHudPlan hsProPlan"+(optionalPlan==="pro"?" hsHudHudPlanSelected":"")} onClick={()=>setOptionalPlan(v=>v==="pro"?"none":"pro")} aria-pressed={optionalPlan==="pro"} aria-label="Select Pro annual premium membership: $100 per year">
+        <span className="hsHudHudPlanHeading"><span className="hsHudHudPlanGlyph hsHudHudPlanGlyphPro" aria-hidden="true">✦</span><span className="hsHudHudPlanName">PRO</span><span className="hsHudHudPlanCheck" aria-hidden="true">{optionalPlan==="pro"?"✓":"+"}</span></span>
+        <span className="hsHudHudPlanPrice">{price(PRO_ANNUAL_DOLLARS)} <small>/YEAR</small></span>
+        <span className="hsHudHudPlanAllowance">Annual premium membership</span>
+        <span className="hsHudHudPlanNote">Optional yearly plan</span>
+       </button>
+      </div>
+     </details>
      <div className="hsPriceSummary" aria-live="polite">
-      <span>{extra?"You + "+extra.toLocaleString("en-US")+" people":"One lifetime access"} · one-time</span>
+      <span>{extra?"You + "+extra.toLocaleString("en-US")+" sponsored":"Just you"} · lifetime</span>
       <strong>{price(lifetimeTotal)}</strong>
       <small>{optionalPlan==="unlocked"?"Plus "+price(UNLOCKED_MONTHLY_DOLLARS)+"/month for Unlocked":optionalPlan==="pro"?"Plus "+price(PRO_ANNUAL_DOLLARS)+"/year for Pro":"Optional plans billed separately"}</small>
       <small>Illustrative only · no charge</small>
