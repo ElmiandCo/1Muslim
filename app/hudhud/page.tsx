@@ -758,6 +758,11 @@ export default function HudHudPage(){
     <svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" fill="none" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4"/>{readAloud?<path d="M16 8q4 4 0 8M18 5q7 7 0 14"/>:<path d="m16 9 5 6m0-6-5 6"/>}</svg>
    </button><button className="hudCircle" type="button" aria-label="HudHud menu" aria-expanded={menuOpen} onClick={()=>{setMenuOpen(true);setSettingsOpen(false)}}><Glyph name="menu"/></button><button className="hudCircle" type="button" aria-label="HudHud settings" aria-expanded={settingsOpen} onClick={()=>{setSettingsOpen(!settingsOpen);setMenuOpen(false)}}><Glyph name="settings"/></button></div>
   </header>
+  <a className="hudAlwaysExit" href={HUDHUD_EXIT_HOME}
+    onClick={()=>rememberHudHudExit(Date.now(),tabOwnerRef.current)}
+    aria-label="Leave HudHud and return to Search Home without another introduction">
+    Exit to Search ↗
+  </a>
 
   <section className={"hudMain"+(lines.length?" hudHasChat":"")} aria-label="Conversation">
    <HudHudPresentationAtmosphere/>
