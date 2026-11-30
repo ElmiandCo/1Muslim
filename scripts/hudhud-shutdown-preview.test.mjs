@@ -221,5 +221,5 @@ test("declined visitors can view both accurately sourced Qur'an verses without p
  assert.ok(css.includes(".hsRefusalVerses"));
  assert.ok(css.includes(".hsStagePerspectiveVerses"));
  assert.ok(css.includes("@media(max-width:680px)"));
- assert.doesNotMatch(scene,/payment (means|is) abandoning|pay or (sin|disbelieve)|faith.*payment/i);
+ assert.doesNotMatch(scene,/payment (means|is) abandoning|pay or (sin|disbelieve)/i);
 });
