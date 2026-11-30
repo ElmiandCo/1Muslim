@@ -107,7 +107,12 @@ test("signed-in Search Home is the actual personalized experience, not the old P
  const stage=read("app/profile/ProfileImmersiveStage.tsx");
  const focus=read("app/hudhud/HudHudFocusStage.tsx");
  const auth=read("app/components/SearchAuthFlow.tsx");
- assert.match(page,/if\(account==="member"&&!showAuth&&!submitted\.trim\(\)\)return <SearchMemberHome/);
+  // Member Home remains authentic; the optional preview entrance holds
+  // it only on its first preview-only visit, avoiding an active mic behind.
+  assert.match(page,/if\(account==="member"&&!showAuth&&!submitted\.trim\(\)\)/);
+  assert.match(page,/return showShutdownScene\?<HudHudShutdownScene onExit=/);
+  assert.match(page,/:<SearchMemberHome onSignOut=\{signOut\}/);
+  assert.match(page,/if\(!isPreview\)return/);
  assert.match(auth,/1muslim:member-home-arrival/);
  assert.match(member,/ProfileImmersiveStage request=\{request\}/);
  assert.match(member,/showEmpty=\{false\}/);
