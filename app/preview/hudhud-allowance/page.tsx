@@ -37,11 +37,11 @@ export default function HudHudAllowancePreview(){
    <span className="hudAllowanceEyebrow">HUDHUD · YOUR LEARNING JOURNEY</span>
    <h1>100 presentations.<br/><em>Our welcome gift.</em></h1>
    <p>50 free presentations + 50 bonus presentations. This simulator shows exactly when HudHud would mention the allowance — not a live account counter or payment requirement.</p>
-   <div className="hudAllowanceChart" aria-label={remaining+" of 100 presentations remaining"}>
+   {show&&notice&&<div className="hudAllowanceChart" aria-label={remaining+" of 100 presentations remaining"}>
      <div className="hudAllowanceChartNumbers"><span>Free presentations</span><strong>{remaining}<small> / 100 remaining</small></strong></div>
      <div className="hudAllowanceTrack"><span style={{width:remaining+"%"}}/></div>
      <div className="hudAllowanceMarks"><span>0 remaining</span><span>50</span><span>100 remaining</span></div>
-   </div>
+   </div>}
    {show&&notice?<article className="hudAllowanceCard" role="status" aria-live="polite">
       <div className="hudAllowanceVoice"><span aria-hidden="true">≋</span> HudHud presenting</div>
       <h2>{copy[notice].title}</h2><p>{copy[notice].message}</p>
