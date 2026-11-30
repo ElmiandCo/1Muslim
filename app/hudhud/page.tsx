@@ -817,7 +817,15 @@ export default function HudHudPage(){
    <HudHudWelcome/>
    <HudHudFocusStage lines={lines} sessionId={activeId} busy={busy} speakingAt={speakingAt} speechChar={speechChar}
      storyboard={storyboard} onStoryboardInterrupt={()=>cancelStoryboard(true)}
-     onVideoSceneComplete={index=>{if(storyboard?.playing&&storyboard.sceneIndex===index)finishStoryWait.current?.()}}
+     onVideoSceneComplete={(index,completed)=>{
+      if(!storyboard?.playing||storyboard.sceneIndex!==index)return;
+      if(!completed){
+       cancelStoryboard(true);
+       setError("That DeepWatch video couldn't finish playing. Open its original source or try another timestamp.");
+       return;
+      }
+      finishStoryWait.current?.();
+     }}
      onStoryboardReplay={()=>{const last=[...lines].reverse().find(line=>line.role==="assistant");
       if(last){const index=lines.lastIndexOf(last);void playHudHudStoryboard(last,{sessionId:activeId,index},readAloud)}
      }}/>
