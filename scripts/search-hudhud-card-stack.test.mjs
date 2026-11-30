@@ -27,7 +27,7 @@ test("the cards quote actual HudHud reply and scene text, never create a fake na
  assert.match(card,/buildHudHudStoryboard\(line\)/);
  assert.match(card,/provided=line\?\.images\?\.\[0\]/);
  assert.match(card,/safeGalleryUrl\(currentPhoto\?\.thumbnailUrl\)/);
- assert.match(card,/chooseHudHudAmbientVisual\(hasReply\?narration:plan\.atmosphere\)/);
+ assert.match(card,/chooseHudHudAmbientVisual\(hasReply\?\(line\?\.content\|\|narration\):plan\.atmosphere\)/);
  assert.match(card,/const status=preparing\?"HudHud preparing":speaking\?"HudHud presenting"/);
  assert.match(card,/data-speaking=\{speaking\?"true":"false"\}/);
  assert.doesNotMatch(card,/fetch\(|new Audio|\.play\(|dangerouslySetInnerHTML|setInterval\(/);
@@ -75,9 +75,32 @@ test("tier presentation is not a fake checkout, speech engine or scripture sourc
  assert.match(card,/HOME_GALLERY_PHOTOS/);
  assert.match(card,/sourcePhoto|currentPhoto/);
  assert.match(card,/scene\?\.kind==="image"/);
- assert.match(card,/chooseHudHudAmbientVisual\(hasReply\?narration:plan\.atmosphere\)/);
+ assert.match(card,/chooseHudHudAmbientVisual\(hasReply\?\(line\?\.content\|\|narration\):plan\.atmosphere\)/);
  assert.doesNotMatch(card,/checkout\.sessions|paymentIntent|fetch\(|new Audio\(|setInterval\(/i);
  assert.doesNotMatch(card,/scripture from|new SpeechSynthesisUtterance|fake verse/i);
  assert.match(style,/shcStack\[data-has-reply="false"\]/);
  assert.match(style,/prefers-reduced-motion:reduce/);
+});
+
+
+test("Home replaces the old giant passage pane with the speaking two-card scene",()=>{
+ assert.match(member,/<details className="smhSourceDisclosure">/);
+ assert.match(member,/<summary>Read full answer &amp; verified sources/);
+ assert.match(member,/<ProfileImmersiveStage request=\{request\}/);
+ assert.match(style,/\.smhResponseSpace\[data-has-request="false"\] \.smhSourceDisclosure\{display:none\}/);
+ assert.match(style,/\.smhSourceDisclosure>summary:focus-visible/);
+ assert.match(style,/\.smhSourceDisclosure \.profileHudFocusRegion/);
+ assert.match(style,/\.shcStack\[data-has-reply="true"\]/);
+ assert.match(style,/\.shcStack\[data-has-reply="true"\] \.shcVoiceEntrance/);
+ assert.match(style,/\.shcCitedScene/);
+ assert.match(card,/key=\{hasReply\?"scene-media-"/);
+ assert.match(card,/key=\{hasReply\?"scene-copy-"/);
+ assert.match(card,/scene\?\.kind==="verse"/);
+ assert.match(card,/scene\?\.kind==="hadith"/);
+ assert.match(card,/<strong lang="ar" dir="rtl" className="shcVerseArabic">/);
+ assert.match(card,/<p className="shcVerseEnglish">\{scene\.verse\.english\}<\/p>/);
+ assert.match(card,/scene\.verse\.translation/);
+ assert.match(card,/scene\.hadith\.sourceUrl/);
+ assert.match(card,/rel="noopener noreferrer"/);
+ assert.doesNotMatch(card,/\bslide\s*\{index\}|slide counter|slide \d+ of \d+/i);
 });
