@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import MembershipIntroCinema from "../../components/MembershipIntroCinema";
 import {hudHudVoiceEnabled} from "../../lib/hudhud-voice-preference";
 import {useEffect,useRef,useState,type CSSProperties,type FormEvent} from "react";
 import "./shutdown-scene.css";
@@ -263,19 +264,10 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
    </div>
 
    <div className={"hsStage"+(phase==="offer"?" hsStageThree":"")} aria-live="off">
-    {phase==="offer"?<div className="hsPriceTheater" role="img" aria-label="Floating three dimensional symbols for 1Muslim Lifetime, Unlocked HudHud, and 1Muslim Business. No person is shown.">
-      <div className="hsTheaterHalo" aria-hidden="true"/>
-      <div className="hsTheaterRing hsTheaterRingOuter" aria-hidden="true"/>
-      <div className="hsTheaterRing hsTheaterRingInner" aria-hidden="true"/>
-      <div className="hsTheaterToken hsTheaterTokenShield" aria-hidden="true">
-       <svg viewBox="0 0 100 110" fill="none" focusable="false"><path d="M50 6 91 22v33c0 25-17 42-41 50C26 97 9 80 9 55V22L50 6Z" fill="url(#hsShieldGrad)" stroke="#8acfae" strokeWidth="2"/><path d="M35 47v-8a15 15 0 0 1 30 0v8" stroke="#d7fbe4" strokeWidth="6" strokeLinecap="round"/><rect x="29" y="46" width="42" height="33" rx="8" fill="#e1fff0"/><circle cx="50" cy="60" r="5" fill="#12654a"/><path d="M50 63v6" stroke="#12654a" strokeWidth="4" strokeLinecap="round"/><defs><linearGradient id="hsShieldGrad" x1="10" y1="7" x2="88" y2="110"><stop stopColor="#a1eec6"/><stop offset="1" stopColor="#136448"/></linearGradient></defs></svg>
-       <span>SECURITY</span>
-      </div>
-      <div className="hsTheaterToken hsTheaterTokenAI" aria-hidden="true"><div className="hsTheaterAIGlyph"><img src="/assets/hudhud-logo.PNG" alt="" aria-hidden="true"/><span className="hsTheaterLock" aria-hidden="true">🔒</span></div><span>HUDHUD</span></div>
-      <div className="hsTheaterToken hsTheaterTokenPro" aria-hidden="true"><svg viewBox="0 0 100 100" fill="none" focusable="false"><path d="m50 5 10.5 29.5L91 36 67 55l8 31L50 69 25 86l8-31L9 36l30.5-1.5L50 5Z" fill="#e8c372" stroke="#fff7cf" strokeWidth="3"/><path d="m50 17 8 23 25 1-19 16 6 23-20-13-20 13 6-23-19-16 25-1 8-23Z" fill="#fff4bd"/></svg><span>BUSINESS</span></div>
-      <span className="hsTheaterBase" aria-hidden="true"/>
-      <span className="hsTheaterBadge">1MUSLIM / HUDHUD</span>
-     </div>:<div className={"hsStagePerspective"+(showRefusalVerses?" hsStagePerspectiveVerses":"")}>
+    {phase==="offer"?<MembershipIntroCinema
+      selected={optionalPlan==="pro"?"business":optionalPlan==="unlocked"?"unlocked":"lifetime"}
+      onSelect={plan=>setOptionalPlan(plan==="business"?"pro":plan==="unlocked"?"unlocked":"none")}
+     />:<div className={"hsStagePerspective"+(showRefusalVerses?" hsStagePerspectiveVerses":"")}>
      <div className="hsStageShadow" aria-hidden="true"/>
      <div className="hsPhoto" key={visibleFrame.asset} style={{"--hsImage":"url('"+visibleFrame.asset+"')"} as CSSProperties} aria-label={visibleFrame.name}>
       <div className="hsPhotoGlass"><span>{visibleFrame.tag}</span><strong>{visibleFrame.name}</strong><small>{visibleFrame.detail}</small></div>
@@ -343,31 +335,11 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
        <details className="hsSponsorMore"><summary>More amounts</summary><div>{EXTRAS.map(n=><button type="button" key={n} onClick={()=>setExtra(n)} aria-label={"Sponsor "+n.toLocaleString("en-US")+" Muslims"}>+{n.toLocaleString("en-US")}</button>)}</div></details>
       </div>
      </div>
-     <div className="hsRateCards" role="group" aria-label="Three 1Muslim membership price cards">
-      <div className="hsRateCard hsRateLifetime" aria-label="1Muslim Lifetime: one dollar once, for life">
-       <div className="hsRateHeading"><span className="hsRateGlyph hsRateGlyphLifetime" aria-hidden="true">♢</span><strong>1MUSLIM LIFETIME</strong><span className="hsRateBadge">BASE</span></div>
-       <div className="hsRateAmount"><strong>{price(ONE_MUSLIM_LIFETIME_DOLLARS)}</strong><span>ONE TIME<br/>FOR LIFE</span></div>
-       <p>Lifetime basic access</p>
-       <small>Your membership · Optional sponsorship above</small>
-      </div>
-      <button type="button" className={"hsRateCard hsHudHudPlan hsRateUnlocked"+(optionalPlan==="unlocked"?" hsHudHudPlanSelected":"")} onClick={()=>setOptionalPlan(v=>v==="unlocked"?"none":"unlocked")} aria-pressed={optionalPlan==="unlocked"} aria-label="Select optional 1Muslim Unlocked powered by HudHud Unlimited for $9.99 per month">
-       <span className="hsRateHeading"><span className="hsRateGlyph hsHudHudPlanGlyphAI" aria-hidden="true">H</span><strong>1MUSLIM UNLOCKED</strong><span className="hsRateBadge hsRateCheck" aria-hidden="true">{optionalPlan==="unlocked"?"✓":"+"}</span></span>
-       <span className="hsRateAmount"><strong>{price(UNLOCKED_MONTHLY_DOLLARS)}</strong><span>PER<br/>MONTH</span></span>
-       <span className="hsRateDescription">HudHud Unlimited · More presentations and DeepWatch</span>
-       <small>Optional monthly subscription</small>
-      </button>
-      <button type="button" className={"hsRateCard hsHudHudPlan hsProPlan hsRateBusiness"+(optionalPlan==="pro"?" hsHudHudPlanSelected":"")} onClick={()=>setOptionalPlan(v=>v==="pro"?"none":"pro")} aria-pressed={optionalPlan==="pro"} aria-label="Select optional 1Muslim Business for $100 per year">
-       <span className="hsRateHeading"><span className="hsRateGlyph hsHudHudPlanGlyphPro" aria-hidden="true">✦</span><strong>1MUSLIM BUSINESS</strong><span className="hsRateBadge hsRateCheck" aria-hidden="true">{optionalPlan==="pro"?"✓":"+"}</span></span>
-       <span className="hsRateAmount"><strong>{price(PRO_ANNUAL_DOLLARS)}</strong><span>PER<br/>YEAR</span></span>
-       <span className="hsRateDescription">Annual premium membership</span>
-       <small>Optional yearly subscription</small>
-      </button>
-     </div>
      <div className="hsPriceSummary" aria-live="polite">
-      <span>{extra?"You + "+extra.toLocaleString("en-US")+" sponsored":"Just you"} · lifetime</span>
-      <strong>{price(lifetimeTotal)}</strong>
-      <small>{optionalPlan==="unlocked"?"Plus "+price(UNLOCKED_MONTHLY_DOLLARS)+"/month for Unlocked":optionalPlan==="pro"?"Plus "+price(PRO_ANNUAL_DOLLARS)+"/year for 1Muslim Business":"Optional plans billed separately"}</small>
-      <small>No payment is collected on this screen</small>
+      <span>SELECTED MEMBERSHIP</span>
+      <strong>{optionalPlan==="unlocked"?price(UNLOCKED_MONTHLY_DOLLARS):optionalPlan==="pro"?price(PRO_ANNUAL_DOLLARS):price(ONE_MUSLIM_LIFETIME_DOLLARS)}</strong>
+      <small>{optionalPlan==="unlocked"?"1Muslim Unlocked · monthly subscription":optionalPlan==="pro"?"1Muslim Business · yearly subscription":"1Muslim Lifetime · one time"}</small>
+      <small>No payment on this screen. Optional sponsorships are separate.</small>
      </div>
      <div className="hsMembershipCheckoutNotice">
        <Link href={"/membership?plan="+(optionalPlan==="pro"?"business":optionalPlan==="unlocked"?"unlocked":"lifetime")} className="hsMembershipCheckoutLink" onClick={()=>stopSpeech()}>
@@ -376,7 +348,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
        {extra>0&&<p>Additional sponsorships are not included in the checkout amount yet. You will only be charged for the membership you review and confirm on Stripe.</p>}
       </div>
       <div className="hsOfferActions">
-      <button className="hsGreen" type="button" onClick={enter}><span className="hsCircle">↗</span> Continue to 1Muslim</button>
+      <Link className="hsGreen" href={"/membership?plan="+(optionalPlan==="pro"?"business":optionalPlan==="unlocked"?"unlocked":"lifetime")} onClick={()=>stopSpeech()}><span className="hsCircle">↗</span> Review membership &amp; checkout</Link>
       <button className="hsDecline" type="button" onClick={decline}>No thanks <small>{noThanks}/3</small></button>
      </div>
      {noThanks>0&&<p className="hsDeclineNote" role="status">{noThanks<3?"You can continue without paying. Your choice is respected.":""}</p>}
