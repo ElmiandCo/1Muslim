@@ -368,7 +368,7 @@ export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()
      </div>
      <div className="hsOfferActions">
       <button className="hsGreen" type="button" onClick={()=>onViewPlansRef.current()}><span className="hsCircle">↗</span> Explore membership options</button>
-      <button className="hsDecline" type="button" onClick={decline}>No thanks <small>{noThanks}/3</small></button>
+      <button className="hsDecline" type="button" onClick={decline}>Not now <small>{noThanks}/3</small></button>
      </div>
      {noThanks>0&&<p className="hsDeclineNote" role="status">{noThanks<3?"You can continue without paying. Your choice is respected.":""}</p>}
      <p className="hsDisclaimer">Membership plans are optional. Selecting a card does not make a purchase.</p>
