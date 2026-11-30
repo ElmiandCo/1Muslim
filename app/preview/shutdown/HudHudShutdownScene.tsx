@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import {hudHudVoiceEnabled} from "../../lib/hudhud-voice-preference";
+import {createHudHudAiVoicePlayer} from "../../lib/hudhud-ai-voice-player";
 import {useEffect,useRef,useState,type CSSProperties,type FormEvent} from "react";
 import "./shutdown-scene.css";
 
@@ -89,11 +90,19 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
  const [feedback,setFeedback]=useState("");
  const [sceneSearch,setSceneSearch]=useState("");
  const [searchHint,setSearchHint]=useState("Search 1Muslim with HudHud");
- const [voiceStatus,setVoiceStatus]=useState<"off"|"speaking"|"ready"|"needs-tap"|"unavailable">("off");
+ const [voiceStatus,setVoiceStatus]=useState<"off"|"speaking"|"ready"|"needs-tap"|"unavailable">("ready");
  const [holdSpeech,setHoldSpeech]=useState(false);
- const voiceRef=useRef<SpeechSynthesisUtterance|null>(null);
+ const playerRef=useRef<ReturnType<typeof createHudHudAiVoicePlayer>|null>(null);
  const audioTicket=useRef(0);
- const speechWatch=useRef<number|null>(null);
+ const activeNarration=useRef("");
+ const activatedRef=useRef(false);
+ const micOptedIn=useRef(false);
+ const interruptionPending=useRef(false);
+ const resumedForRates=useRef(false);
+ const intakeRestart=useRef<number|null>(null);
+ const interruptDelay=useRef<number|null>(null);
+ const [interruptedWords,setInterruptedWords]=useState("");
+ const [chosenTier,setChosenTier]=useState<"security"|"unlocked"|"pro">("security");
  const root=useRef<HTMLDivElement>(null);
  const onExitRef=useRef(onExit);
  useEffect(()=>{onExitRef.current=onExit},[onExit]);
@@ -125,7 +134,9 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
   return()=>{
    document.removeEventListener("keydown",keydown);
    document.body.style.overflow=before;
-   window.speechSynthesis?.cancel();
+   playerRef.current?.dispose();playerRef.current=null;
+   if(intakeRestart.current!==null)window.clearTimeout(intakeRestart.current);
+   if(interruptDelay.current!==null)window.clearTimeout(interruptDelay.current);
    const rec=intakeRef.current;
    intakeRef.current=null;
    if(rec){rec.onresult=null;rec.onerror=null;rec.onend=null;rec.abort()}
@@ -136,7 +147,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
   // Only their animations are suppressed by CSS; no one misses the warning.
   // Hold the next transition while a visitor listens to this entire thought.
   // Avoid cancelling the opening greeting mid-syllable when the slide changes.
-  if(!activated||holdSpeech)return;
+  if(!activated||holdSpeech||voiceStatus==="needs-tap"||interruptionPending.current)return;
   if(phase==="intro"){
    const first=window.setTimeout(()=>setPhase("interrupted"),2400);
    return()=>clearTimeout(first);
@@ -149,7 +160,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
    const next=window.setTimeout(()=>setPhase("offer"),3600);
    return()=>clearTimeout(next);
   }
- },[round,phase,holdSpeech]);
+ },[round,phase,holdSpeech,activated,voiceStatus]);
  useEffect(()=>{
   if(paused||reduced.current||(phase!=="interrupted"&&phase!=="warning"))return;
   const id=window.setInterval(()=>setFrame(n=>n===1?2:1),2400);
@@ -169,47 +180,36 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
   },100);
   return()=>window.clearInterval(timer);
  },[phase]);
+ // Share HudHud's actual low-latency streamed AI voice, not a separate intro voice.
+ const voicePlayer=()=>playerRef.current||(playerRef.current=createHudHudAiVoicePlayer());
  const stopSpeech=()=>{
   audioTicket.current+=1;
-  if(speechWatch.current!==null){window.clearTimeout(speechWatch.current);speechWatch.current=null}
-  window.speechSynthesis?.cancel();
-  voiceRef.current=null;setHoldSpeech(false);
+  playerRef.current?.stop();activeNarration.current="";
+  setHoldSpeech(false);
  };
- const narrate=(automatic:boolean)=>{
-  if(!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window)){
-   setVoiceStatus("unavailable");return;
-  }
-  if(automatic&&!hudHudVoiceEnabled()){setVoiceStatus("off");return}
+ const narrate=(automatic:boolean,overridePhase?:Phase)=>{
+  const scenePhase=overridePhase||phase;
+  if(automatic&&!hudHudVoiceEnabled()){setHoldSpeech(false);setVoiceStatus("off");return}
   stopSpeech();
   const ticket=audioTicket.current;
-  const synth=window.speechSynthesis;
-  const voiceLine=phase==="intro"&&accountHelpIntent.current
+  const own=scenePhase==="intro"&&accountHelpIntent.current
    ? SCRIPTS.intro.spoken+" To help find your 1Muslim account, I need your 1Muslim ID or registered email. I can guide you through secure recovery."
-   : SCRIPTS[phase].spoken;
-  const utterance=new SpeechSynthesisUtterance(voiceLine);
-  utterance.rate=.94;utterance.pitch=1.02;utterance.volume=1;
-  let started=false;
-  // Some iPhone browsers block autoplay without an interaction; do not
-  // stall the timeline when onstart never arrives.
-  speechWatch.current=window.setTimeout(()=>{
-   if(audioTicket.current!==ticket||started)return;
-   synth.cancel();voiceRef.current=null;setHoldSpeech(false);
-   setVoiceStatus(automatic?"needs-tap":"unavailable");
-  },automatic?1200:3500);
-  utterance.onstart=()=>{
+   : SCRIPTS[scenePhase].spoken;
+  const voiceLine=scenePhase==="offer"&&resumedForRates.current
+   ? "Okay, but let me finish. I have to explain our membership rates. "+own
+   : own;
+  activeNarration.current=voiceLine;
+  setHoldSpeech(true);setVoiceStatus("ready");
+  void voicePlayer().play(voiceLine,()=>{
    if(audioTicket.current!==ticket)return;
-   started=true;
-   if(speechWatch.current!==null){window.clearTimeout(speechWatch.current);speechWatch.current=null}
-   setHoldSpeech(true);setVoiceStatus("speaking");
-  };
-  utterance.onend=()=>{if(audioTicket.current!==ticket)return;setHoldSpeech(false);setVoiceStatus("ready")};
-  utterance.onerror=()=>{
+   setVoiceStatus("speaking");
+  }).then(played=>{
    if(audioTicket.current!==ticket)return;
-   if(speechWatch.current!==null){window.clearTimeout(speechWatch.current);speechWatch.current=null}
+   setHoldSpeech(false);setVoiceStatus(played?"ready":"needs-tap");
+  }).catch(()=>{
+   if(audioTicket.current!==ticket)return;
    setHoldSpeech(false);setVoiceStatus("needs-tap");
-  };
-  voiceRef.current=utterance;setVoiceStatus("off");
-  try{synth.speak(utterance)}catch{setHoldSpeech(false);setVoiceStatus("needs-tap")}
+  });
  };
  // Each slide attempts narration automatically. Browser audio restrictions
  // leave a visible, user-activated fallback instead of silently failing.
