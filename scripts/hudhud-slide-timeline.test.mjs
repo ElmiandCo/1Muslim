@@ -79,5 +79,5 @@ test("production storyboard consumes timeline windows rather than truncating at 
  assert.match(source,/selectHudHudNarrationBeats\(parts,source.length\)/);
  assert.doesNotMatch(source,/return scenes\.slice\(0,8\)/);
  assert.match(player,/const scenes=buildHudHudStoryboard\(line\)/);
- assert.match(player,/for\(let index=0;index<scenes.length;index\+\+\)/);
+ assert.match(player,/for\(let index=first;index<scenes.length;index\+\+\)/);
 });
