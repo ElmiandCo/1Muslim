@@ -66,7 +66,24 @@ export default function HudHudShutdownScene(){
   const before=document.body.style.overflow;
   document.body.style.overflow="hidden";
   initialFocus.current?.focus();
+  // A real modal requires keyboard containment. Escape exits the isolated
+  // preview without saving anything or touching a member's session.
+  const keydown=(event:KeyboardEvent)=>{
+   if(event.key==="Escape"){
+    event.preventDefault();
+    window.location.assign("/search");
+    return;
+   }
+   if(event.key!=="Tab")return;
+   const focusables=Array.from(root.current?.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),textarea:not([disabled])')||[]);
+   if(!focusables.length)return;
+   const first=focusables[0],last=focusables[focusables.length-1];
+   if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus()}
+   if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus()}
+  };
+  document.addEventListener("keydown",keydown);
   return()=>{
+   document.removeEventListener("keydown",keydown);
    document.body.style.overflow=before;
    window.speechSynthesis?.cancel();
   };
@@ -130,7 +147,7 @@ export default function HudHudShutdownScene(){
  const enter=()=>{window.speechSynthesis?.cancel();setPhase("unlocked");setVoiceStatus("off")};
  const scene=SCRIPTS[phase];
  const unlocked=phase==="unlocked";
- return <div className={"hsDemo hs-"+SHADE[phase]} ref={root} role="dialog" aria-modal="true" aria-label="HudHud One Muslim welcome home scene preview">
+ return <div className={"hsDemo hs-"+SHADE[phase]+(paused?" hsVisualPaused":"")} ref={root} role="dialog" aria-modal="true" aria-label="HudHud One Muslim welcome home scene preview">
   <div className="hsBackdrop" aria-hidden="true"><span/><span/><span/><i/></div>
   <div className="hsEmergency" aria-hidden="true"/>
   <div className="hsHead">
