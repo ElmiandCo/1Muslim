@@ -1,5 +1,5 @@
-import Link from "next/link";
 "use client";
+import Link from "next/link";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {createClient} from "../../utils/supabase/client";
 import {HOME_GALLERY_SEARCH_KEY,buildHomeGalleryPhotos,galleryPhotosFromSource,type GalleryPhoto} from "./search-home-gallery-data";
