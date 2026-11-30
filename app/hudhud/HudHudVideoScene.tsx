@@ -142,7 +142,7 @@ export default function HudHudVideoScene({clip,onComplete,active=true}:{
   <div className="hudStoryVideoMeta">
    <strong>{clip.title}</strong>
    {clip.caption&&<p>{clip.caption}</p>}
-   <small>Editorially reviewed clip · plays this moment only</small>
+   <small>{clip.editorialReviewed?"Editorially reviewed clip":"Approved DeepWatch episode · viewer-selected timestamp"} · plays this moment only</small>
   </div>
   <div className="hudStoryVideoTimeline" aria-label={"Video "+fmt(seconds)+" of "+fmt(clip.endSeconds)}>
    <span style={{width:(elapsed/duration*100)+"%"}}/>
