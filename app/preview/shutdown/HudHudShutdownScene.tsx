@@ -1,0 +1,198 @@
+"use client";
+
+import Link from "next/link";
+import {useEffect,useRef,useState,type CSSProperties} from "react";
+import "./shutdown-scene.css";
+
+type Phase="intro"|"warning"|"offer"|"reason"|"unlocked";
+const SCRIPTS:Record<Phase,{eyebrow:string;headline:string;body:string;spoken:string}>={
+ intro:{
+  eyebrow:"A MESSAGE FROM HUDHUD",
+  headline:"Stop right there.",
+  body:"Before we begin, there's something you should see.",
+  spoken:"Whoa. Assalamu alaikum wa rahmatullahi wa barakatuhu."
+ },
+ warning:{
+  eyebrow:"ONE MUSLIM • IMPORTANT NOTICE",
+  headline:"The entrance is changing.",
+  body:"An extraordinary welcome. A simple idea. A community built on helping one another.",
+  spoken:"Something is changing at One Muslim. But don't worry. This is a preview. Nobody is being shut out."
+ },
+ offer:{
+  eyebrow:"ONE TIME • LIFETIME",
+  headline:"One cent. For life.",
+  body:"A concept for lifetime access, with the option to sponsor someone else. No real payment is taken in this preview.",
+  spoken:"One cent for life. That's the idea. And if you want to help another person, you can choose to sponsor them. Masha Allah."
+ },
+ reason:{
+  eyebrow:"YOUR CHOICE MATTERS",
+  headline:"No thanks? You're still welcome.",
+  body:"You've selected No thanks three times. Sharing why is entirely optional. We won't save what you type here.",
+  spoken:"No payment? That's all right. You are still welcome. You can share feedback, or skip this question."
+ },
+ unlocked:{
+  eyebrow:"THE DOOR IS OPEN",
+  headline:"Welcome to One Muslim.",
+  body:"This was a presentation preview. No payments, membership records or religious classifications were created.",
+  spoken:"Alhamdulillah. Welcome to One Muslim. What would you like to explore first? DeepWatch, the Qur'an, or Search?"
+ }
+};
+const FRAMES=[
+ {asset:"/assets/decorations/background-mosque-day.PNG",tag:"OUR COMMUNITY",name:"A place to belong",detail:"Decorative imagery • not a historical photograph"},
+ {asset:"/assets/decorations/background-nature-day.PNG",tag:"THE WORLD AROUND US",name:"A world worth caring for",detail:"Locally hosted nature artwork"},
+ {asset:"/assets/decorations/background-valley-day.PNG",tag:"KEEP LEARNING",name:"Every journey begins somewhere",detail:"Locally hosted landscape artwork"}
+] as const;
+const EXTRAS=[1,5,10,25,100,1000,10000,1000000] as const;
+const SHADE:Record<Phase,string>={intro:"quiet",warning:"urgent",offer:"offer",reason:"reason",unlocked:"open"};
+const centsToMoney=(cents:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(cents/100);
+
+export default function HudHudShutdownScene(){
+ const [phase,setPhase]=useState<Phase>("intro");
+ const [round,setRound]=useState(0);
+ const [noThanks,setNoThanks]=useState(0);
+ const [frame,setFrame]=useState(0);
+ const [paused,setPaused]=useState(false);
+ const [extra,setExtra]=useState(0);
+ const [feedback,setFeedback]=useState("");
+ const [voiceStatus,setVoiceStatus]=useState<"off"|"speaking"|"ready"|"unavailable">("off");
+ const voiceRef=useRef<SpeechSynthesisUtterance|null>(null);
+ const root=useRef<HTMLDivElement>(null);
+ const initialFocus=useRef<HTMLButtonElement>(null);
+ const reduced=useRef(false);
+ useEffect(()=>{
+  const media=window.matchMedia("(prefers-reduced-motion: reduce)");
+  reduced.current=media.matches;
+  const before=document.body.style.overflow;
+  document.body.style.overflow="hidden";
+  initialFocus.current?.focus();
+  return()=>{
+   document.body.style.overflow=before;
+   window.speechSynthesis?.cancel();
+  };
+ },[]);
+ useEffect(()=>{
+  if(reduced.current){setPhase("offer");return}
+  setPhase("intro");
+  const first=window.setTimeout(()=>setPhase("warning"),1900);
+  const second=window.setTimeout(()=>setPhase("offer"),4750);
+  return()=>{clearTimeout(first);clearTimeout(second)};
+ },[round]);
+ useEffect(()=>{
+  if(paused||reduced.current||phase==="unlocked")return;
+  const id=window.setInterval(()=>setFrame(n=>(n+1)%FRAMES.length),4100);
+  return()=>clearInterval(id);
+ },[paused,phase]);
+ useEffect(()=>{
+  window.speechSynthesis?.cancel();
+  voiceRef.current=null;
+  setVoiceStatus(current=>current==="speaking"?"off":current);
+ },[phase]);
+ const speak=()=>{
+  if(typeof window==="undefined"||!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window)){
+   setVoiceStatus("unavailable");return;
+  }
+  const synth=window.speechSynthesis;
+  if(voiceStatus==="speaking"){synth.cancel();setVoiceStatus("off");return}
+  // User gesture unlocks browser voice on iOS. One complete utterance per
+  // thought, with no overlapping clips or forced voices: avoid cutting the
+  // first phoneme or piling up speech while visuals change independently.
+  synth.cancel();
+  const utterance=new SpeechSynthesisUtterance(SCRIPTS[phase].spoken);
+  utterance.rate=.92;utterance.pitch=1.03;utterance.volume=.9;
+  utterance.onstart=()=>setVoiceStatus("speaking");
+  utterance.onend=()=>setVoiceStatus("ready");
+  utterance.onerror=()=>setVoiceStatus("unavailable");
+  voiceRef.current=utterance;
+  synth.speak(utterance);
+ };
+ const reset=()=>{
+  window.speechSynthesis?.cancel();
+  setNoThanks(0);setExtra(0);setFeedback("");
+  setFrame(0);setPaused(false);setVoiceStatus("off");
+  setRound(n=>n+1);
+ };
+ const decline=()=>{
+  const n=Math.min(3,noThanks+1);
+  setNoThanks(n);
+  if(n===3){setPhase("reason")}
+ };
+ const enter=()=>{window.speechSynthesis?.cancel();setPhase("unlocked");setVoiceStatus("off")};
+ const scene=SCRIPTS[phase];
+ const unlocked=phase==="unlocked";
+ return <div className={"hsDemo hs-"+SHADE[phase]} ref={root} role="dialog" aria-modal="true" aria-label="HudHud One Muslim welcome home scene preview">
+  <div className="hsBackdrop" aria-hidden="true"><span/><span/><span/><i/></div>
+  <div className="hsEmergency" aria-hidden="true"/>
+  <div className="hsHead">
+   <div className="hsBrand" aria-label="One Muslim"><span className="hsBrandMark">1</span><span>Muslim<span className="hsLive">.Live</span></span></div>
+   <div className="hsPreviewFlag"><span className="hsPreviewDot"/> CONCEPT PREVIEW <span className="hsFlagSeparate">/ NO CHARGE</span></div>
+   <div className="hsHeadButtons">
+    <button type="button" ref={initialFocus} className="hsSmallButton" onClick={reset} aria-label="Replay entrance animation">↺ <span>Replay</span></button>
+    <Link className="hsSmallButton" href="/search" aria-label="Exit the preview and return to home">✕ <span>Exit</span></Link>
+   </div>
+  </div>
+
+  <div className="hsCore">
+   <div className="hsVoiceRail">
+    <div className="hsWave" aria-hidden="true"><i/><i/><i/><i/><i/><i/></div>
+    <span>HUDHUD <span className="hsVoiceState">{voiceStatus==="speaking"?"SPEAKING":voiceStatus==="unavailable"?"TEXT MODE":"PRESENTING"}</span></span>
+    <button type="button" className="hsSpeak" onClick={speak} aria-label={voiceStatus==="speaking"?"Stop voice sample":"Play current HudHud narration as browser voice sample"}>
+     {voiceStatus==="speaking"?"Stop voice":"▶ Hear sample"}
+    </button>
+   </div>
+
+   <div className="hsStage" aria-live="off">
+    <div className="hsStagePerspective">
+     <div className="hsStageShadow" aria-hidden="true"/>
+     <div className="hsPhoto" key={FRAMES[frame].asset} style={{"--hsImage":"url('"+FRAMES[frame].asset+"')"} as CSSProperties} aria-label={FRAMES[frame].name}>
+      <div className="hsPhotoGlass"><span>{FRAMES[frame].tag}</span><strong>{FRAMES[frame].name}</strong><small>{FRAMES[frame].detail}</small></div>
+     </div>
+     <div className="hsQuran" aria-label="Qur'an verse 25:30">
+      <span className="hsQuranKicker">THE QUR’AN • 25:30</span>
+      <div className="hsQuranArabic" lang="ar" dir="rtl">وَقَالَ الرَّسُولُ يَا رَبِّ إِنَّ قَوْمِي اتَّخَذُوا هَٰذَا الْقُرْآنَ مَهْجُورًا</div>
+      <p>“O my Lord, indeed my people have taken this Qur’an as [a thing] abandoned.”</p>
+      <small>Excerpt of Sahih International translation · Al-Furqan 25:30</small>
+     </div>
+    </div>
+
+    <div className="hsScript">
+     <div className="hsHeadlineKicker"><i/>{scene.eyebrow}</div>
+     <h1 key={phase+"headline"} className="hsHeadline">{scene.headline}</h1>
+     <p key={phase+"body"} className="hsScriptBody">{scene.body}</p>
+     <div className="hsSaid" aria-live="polite"><span>HUDHUD SAYS</span><p key={phase+"spoken"}>{scene.spoken}</p></div>
+    </div>
+   </div>
+   <div className="hsBottom">
+    {phase==="intro"||phase==="warning"?<div className="hsLoading"><div><span/></div><p>Preparing your welcome scene…</p><button type="button" onClick={()=>setPhase("offer")}>Skip introduction →</button></div>:null}
+    {phase==="offer"&&<div className="hsOffer" role="group" aria-label="One-cent sponsorship demonstration">
+     <div className="hsOfferText"><span>ONE-TIME LIFETIME IDEA</span><strong>{centsToMoney(extra+1)}</strong><small>1 for you{extra?" + "+extra.toLocaleString("en-US")+" sponsored":""} · illustrative total only</small></div>
+     <div className="hsSponsorPicker"><label>Plus other people <span>— optional</span></label>
+      <div className="hsSponsorChoices" aria-label="Additional people to sponsor">
+       <button type="button" className={extra===0?"hsSelected":""} onClick={()=>setExtra(0)} aria-pressed={extra===0}>Just me</button>
+       {EXTRAS.map(n=><button type="button" key={n} className={extra===n?"hsSelected":""} aria-pressed={extra===n} onClick={()=>setExtra(n)}>+{n.toLocaleString("en-US")}</button>)}
+      </div>
+     </div>
+     <div className="hsOfferActions">
+      <button className="hsGreen" type="button" onClick={enter}><span className="hsCircle">↗</span> Enter · Preview only</button>
+      <button className="hsDecline" type="button" onClick={decline}>No thanks <small>{noThanks}/3</small></button>
+     </div>
+     {noThanks>0&&<p className="hsDeclineNote" role="status">{noThanks<3?"No thanks recorded in this demo. You can choose again or enter without paying.":""}</p>}
+     <p className="hsDisclaimer">No checkout. No payment. No forced access restrictions. The real 1Muslim site remains available.</p>
+    </div>}
+    {phase==="reason"&&<div className="hsReason">
+     <label htmlFor="hsFeedback">Would you like to share why? <span>(optional)</span></label>
+     <textarea id="hsFeedback" value={feedback} maxLength={240} onChange={e=>setFeedback(e.target.value)} placeholder="You can tell us, or continue without answering…" rows={2}/>
+     <p>{feedback.trim().length?feedback.trim().length+" / 10 suggested characters":"Nothing entered"} · This preview does not save your response or attach it to your profile or Shahada.</p>
+     <div><button type="button" className="hsGreen" onClick={enter}>Continue to One Muslim →</button><button type="button" className="hsDecline" onClick={enter}>Skip question</button></div>
+    </div>}
+    {unlocked&&<div className="hsUnlocked">
+      <div className="hsUnlockedTick" aria-hidden="true">✓</div>
+      <strong>Welcome. No charge was made.</strong>
+      <p>Experience the real site, or explore the family-friendly catalog together.</p>
+      <div><Link className="hsGreen" href="/search">Open Search Home →</Link><Link className="hsDecline" href="/deepwatch">Explore DeepWatch →</Link></div>
+      <p className="hsDisclaimer">No age, faith or payment status was guessed from browsing behavior.</p>
+     </div>}
+   </div>
+  </div>
+  <div className="hsFooter"><span>1MUSLIM · CONCEPT EXPERIENCE</span><div><button type="button" onClick={()=>setPaused(v=>!v)} aria-pressed={paused}>{paused?"Resume background visuals":"Pause background visuals"}</button><span>NO DATA COLLECTED</span></div></div>
+ </div>;
+}
