@@ -1,0 +1,32 @@
+.hudAllowanceDemo{min-height:100dvh;background:radial-gradient(ellipse at 60% 5%,#1e3c54,#071320 63%,#06111c);color:#f4f8fb;font-family:system-ui,-apple-system,sans-serif;padding:20px clamp(15px,5vw,60px) 100px}
+.hudAllowanceDemo *{box-sizing:border-box}
+.hudAllowanceDemoTop{display:flex;justify-content:space-between;gap:15px;align-items:center;max-width:1200px;margin:0 auto;font-size:10px;letter-spacing:.13em;color:#a4bfd1}
+.hudAllowanceDemoTop a{color:#c7e1ec;text-decoration:none;letter-spacing:0;font-size:14px}
+.hudAllowanceHero{width:min(660px,100%);margin:clamp(35px,7vh,86px) auto 0;text-align:left}
+.hudAllowanceEyebrow{font-size:11px;letter-spacing:.21em;font-weight:750;color:#93bad2}
+.hudAllowanceHero h1{font-size:clamp(34px,6vw,68px);line-height:1.07;letter-spacing:-.06em;margin:16px 0 18px}
+.hudAllowanceHero h1 em{font-style:normal;background:linear-gradient(110deg,#83dacf,#b4d5ef);color:transparent;background-clip:text}
+.hudAllowanceHero>p{line-height:1.63;color:#b0c4d2;font-size:14px}
+.hudAllowanceChart{padding:23px;border-radius:23px;margin:24px 0 20px;background:#ffffff0e;border:1px solid #99cee62a;box-shadow:0 14px 45px #0002}
+.hudAllowanceChartNumbers{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:12px;color:#bdd3e3}
+.hudAllowanceChartNumbers strong{font-size:29px;color:#f1fafc}
+.hudAllowanceChartNumbers small{font-size:10px;color:#a8c4d1;font-weight:550}
+.hudAllowanceTrack{height:11px;border-radius:99px;overflow:hidden;background:#3b566667;margin:17px 0 8px}
+.hudAllowanceTrack span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#4aa6b2,#a4dccf,#e7e8a3);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.hudAllowanceMarks{display:flex;justify-content:space-between;font-size:10px;color:#91afbc}
+.hudAllowanceCard{position:relative;overflow:hidden;border-radius:24px;padding:24px 26px;margin:20px 0;background:linear-gradient(140deg,rgba(215,240,246,.95),rgba(185,226,226,.86));color:#203e49;box-shadow:0 17px 55px #0004;animation:hudAllowanceAppear .6s cubic-bezier(.17,.76,.23,1) both}
+.hudAllowanceVoice{display:flex;align-items:center;gap:7px;color:#416e88;font-weight:740;font-size:11px}
+.hudAllowanceVoice>span{font-size:22px;line-height:0}
+.hudAllowanceCard h2{font-size:clamp(22px,4vw,32px);line-height:1.13;margin:15px 0 10px;letter-spacing:-.045em}
+.hudAllowanceCard p{font-size:14px;line-height:1.58;margin:0;color:#3d5c68}
+.hudAllowanceQuiet{min-height:50px;font-size:12px!important;color:#8daab8!important}
+.hudAllowanceDemoLabel{display:block;margin:25px 0 12px;font-size:13px;font-weight:670;color:#c4d7e2}
+.hudAllowanceHero input[type=range]{accent-color:#b1dddb;width:100%;height:34px;cursor:pointer}
+.hudAllowanceDemoSteps{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 24px}
+.hudAllowanceDemoSteps button{border:1px solid #83a2b85f;background:#e7f7fa12;color:#e2eff4;font-size:12px;font-weight:740;padding:10px 14px;border-radius:999px;cursor:pointer}
+.hudAllowanceDemoSteps button:hover{background:#f9ffff2b}
+.hudAllowanceDemoSteps button:focus-visible,.hudAllowanceHero input:focus-visible{outline:2px solid #d0fae5;outline-offset:3px}
+.hudAllowanceDemoFoot{font-size:11px!important;color:#9ab6c4!important}
+@keyframes hudAllowanceAppear{from{opacity:0;transform:translateY(15px) scale(.985)}to{opacity:1;transform:none}}
+@media(max-width:450px){.hudAllowanceChart{padding:17px}.hudAllowanceCard{padding:20px}.hudAllowanceChartNumbers strong{font-size:25px}}
+@media(prefers-reduced-motion:reduce){.hudAllowanceCard{animation:none}.hudAllowanceTrack span{transition:none}}
