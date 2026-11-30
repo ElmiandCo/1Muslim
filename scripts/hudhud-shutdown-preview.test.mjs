@@ -92,6 +92,7 @@ test("accurate Quran source, accessible urgent scene, reduced-motion override an
  assert.match(scene,/hsVisualPaused/);
  assert.match(css,/animation-play-state:paused!important/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
+ assert.ok(scene.includes('if(reduced.current){if(phase==="intro"||phase==="warning")setPhase("offer");return}'));
  assert.match(css,/@media\(forced-colors:active\)/);
  assert.match(css,/hsHeadlineFromWhite/);
  assert.match(css,/hsQuranMaterialize/);
