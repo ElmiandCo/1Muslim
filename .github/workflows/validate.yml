@@ -29,6 +29,7 @@ jobs:
         run: >-
           node --experimental-strip-types --test
           scripts/deepwatch-hero-preview.test.mjs
+          scripts/deepwatch-free-entry-preview.test.mjs
           scripts/location-onboarding.test.mjs
           scripts/profile-avatar-position.test.mjs
           scripts/member-region-privacy.test.mjs
