@@ -369,7 +369,7 @@ export default function SearchHub() {
           <p>Try a creator name, phrase, film title, surah, or subject. HudHud can help you search the right part of 1Muslim.</p>
           <button type="button" onClick={()=>void openHudHud()}>Ask HudHud →</button></section>}
       </>}
-      {homeMode&&<SearchFeatureRails/>}
+      {homeMode&&<SearchFeatureRails onSearchQuery={term=>commit(term,"push")}/>}
     </div>}
 
 
