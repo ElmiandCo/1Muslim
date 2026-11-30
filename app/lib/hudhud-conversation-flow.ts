@@ -6,6 +6,18 @@
 export const HUDHUD_MAX_INPUT_WORDS=200;
 export const HUDHUD_MAX_INPUT_CHARS=1600;
 export const HUDHUD_ACK_DELAY_MS=800;
+export const HUDHUD_COMPOSER_MIN_HEIGHT=44;
+export const HUDHUD_COMPOSER_MAX_HEIGHT=320;
+
+/** Grow naturally with typed, pasted, and dictated text. The iPhone keyboard
+ * reduces visualViewport.height: never cover the whole readable screen. */
+export function hudHudComposerHeight(contentHeight:number,visibleHeight:number):number{
+ const viewport=Number.isFinite(visibleHeight)&&visibleHeight>0?visibleHeight:600;
+ const limit=Math.min(HUDHUD_COMPOSER_MAX_HEIGHT,Math.max(132,Math.floor(viewport*.60)));
+ const content=Number.isFinite(contentHeight)?contentHeight:HUDHUD_COMPOSER_MIN_HEIGHT;
+ return Math.min(limit,Math.max(HUDHUD_COMPOSER_MIN_HEIGHT,Math.ceil(content)));
+}
+
 
 export function hudHudWordCount(text:string):number {
  return text.match(/\S+/gu)?.length||0;

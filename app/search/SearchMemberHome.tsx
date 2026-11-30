@@ -81,6 +81,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const [voiceError,setVoiceError]=useState("");
  const [homeStoryboard,setHomeStoryboard]=useState<HudHudStoryboardPlayback|null>(null);
  const homeImageReply=useRef<{line:HudHudLine;index:number}|null>(null);
+ const [galleryReplyImages,setGalleryReplyImages]=useState<HudHudLine["images"]>([]);
  const homeSceneWait=useRef<(()=>void)|null>(null);
  const [listeningIntroPhase,setListeningIntroPhase]=useState<SearchHomeListeningPhase>("center");
  const listenIntroStarted=useRef(false);
@@ -307,6 +308,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const runQuestion=(text:string,mode:"search"|"hudhud")=>{
   const question=text.trim().slice(0,900);
   if(!question)return;
+  setGalleryReplyImages([]);
   const action=parseHudHudLocalAction(question);
   if(action?.kind==="navigate"){
    stopRecognition();stopAudio();setHomeStoryboard(null);homeImageReply.current=null;
@@ -413,6 +415,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  };
  const onReply=(answer:string,line:HudHudLine,index:number)=>{
   setThinking(false);
+  setGalleryReplyImages(Array.isArray(line.images)?line.images:[]);
   // A single TTS/storyboard controls both the image and spoken words.
   if(buildHudHudStoryboard(line).length)playHomeImageStory(line,index);
   else{
@@ -587,7 +590,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      onOpenResults(request.query);
     }}>All search results ↗</Link>}
   </div>
-  <div className="smhExplore"><SearchFeatureRails/></div>
+  <div className="smhExplore"><SearchFeatureRails query={request?.query||""} images={galleryReplyImages}/></div>
   {nameEditor&&<div className="smhDialogBackdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setNameEditor(false)}}>
    <form className="smhNameDialog" onSubmit={saveName} role="dialog" aria-modal="true" aria-label="Edit display name">
     <label htmlFor="smhNameInput">Your name</label>

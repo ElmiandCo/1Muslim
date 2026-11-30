@@ -6,7 +6,7 @@ import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar,requeste
 import {parseHudHudPointCommand,hudHudReviewSceneIndex} from "../lib/hudhud-presenter-plan";
 import {HUDHUD_VOICE_INPUT_EVENT} from "../lib/hudhud-photo-dismiss";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
-import {HUDHUD_MAX_INPUT_CHARS,HUDHUD_MAX_INPUT_WORDS,HUDHUD_ACK_DELAY_MS,hudHudWordCount,limitHudHudInput,chooseHudHudThinkingAck} from "../lib/hudhud-conversation-flow";
+import {HUDHUD_MAX_INPUT_CHARS,HUDHUD_MAX_INPUT_WORDS,HUDHUD_ACK_DELAY_MS,hudHudWordCount,limitHudHudInput,chooseHudHudThinkingAck,hudHudComposerHeight} from "../lib/hudhud-conversation-flow";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
 import {getHudHudTopWebResult} from "../lib/hudhud-top-web";
@@ -29,6 +29,42 @@ const destinations=[
  {href:"/widget-tools/prayer",label:"Prayer",symbol:"◷"},
  {href:"/profile",label:"My Profile",symbol:"◉"}
 ];
+
+/** Three independent compositing planes: ambient CSS particles and light
+ * behind the response, actual source-backed images in HudHudFocusStage, and
+ * readable narration/controls on top. There is no network/RAF dependency. */
+const HUDHUD_PARTICLE_POINTS=[
+ [9,18,2,0],[25,36,3,1],[76,19,2,2],[91,42,4,3],
+ [17,67,2,4],[81,70,3,5],[42,12,2,6],[60,31,3,7],
+ [35,75,2,8],[69,83,2,9],[52,55,4,10],[12,88,2,11],
+ [88,12,3,12],[29,53,2,13],[73,51,3,14],[50,90,2,15],
+] as const;
+function HudHudPresentationAtmosphere(){
+ return <div className="hudPresentationAtmosphere" aria-hidden="true">
+  <span className="hudPresentationAura"/>
+  <span className="hudPresentationOrbit"/>
+  <span className="hudPresentationWave hudPresentationWaveFar"/>
+  <span className="hudPresentationWave hudPresentationWaveNear"/>
+  <span className="hudPresentationParticles">
+   {HUDHUD_PARTICLE_POINTS.map(([left,top,size,index])=><i key={index} style={{
+    left:left+"%",top:top+"%",width:size+"px",height:size+"px",
+    animationDelay:"-"+(index*1.4)+"s",
+    animationDuration:(7+index%5)+"s",
+   }} />)}
+  </span>
+ </div>;
+}
+
+/** The welcome presents typography only. Ambient particles and waves live
+ * in a separate background plane; real answers draw above them. */
+function HudHudWelcome(){
+ return <div className="hudWelcome" aria-label="HudHud — your intelligent assistant">
+  <h1>HudHud</h1>
+  <p>YOUR INTELLIGENT ASSISTANT</p>
+  <span className="hudWelcomePulse" aria-hidden="true"/>
+
+ </div>;
+}
 
 function Glyph({name}:{name:"menu"|"settings"|"mic"|"plus"|"close"|"send"|"new"|"back"}){
  const paths={
@@ -155,16 +191,22 @@ export default function HudHudPage(){
  const micPermissionRequest=useRef(0);
  const input=useRef<HTMLTextAreaElement>(null);
  const [composerExpanded,setComposerExpanded]=useState(false);
- // Show interim recognition continuously; grow upward to five lines,
- // then scroll inside the composer without moving the presentation.
+ // Expand typed, pasted and live speech transcripts smoothly upward. Measure
+ // after text changes, and again when the iPhone keyboard changes the usable
+ // viewport. When the soft cap is reached, scroll inside the text field only.
  useLayoutEffect(()=>{
   const node=input.current;if(!node)return;
   node.style.height="auto";
-  const height=Math.min(158,Math.max(44,node.scrollHeight));
+  const contentHeight=node.scrollHeight;
+  const height=hudHudComposerHeight(contentHeight,
+   window.visualViewport?.height||window.innerHeight);
   node.style.height=height+"px";
-  setComposerExpanded(height>52);
-  if(height>=158)node.scrollTop=node.scrollHeight;
- },[draft]);
+  node.style.overflowY=contentHeight>height?"auto":"hidden";
+  setComposerExpanded(height>62);
+  // Preserve editing earlier paragraphs; auto-follow only while appending.
+  if(contentHeight>height&&node.selectionStart===node.value.length)
+   node.scrollTop=node.scrollHeight;
+ },[draft,viewport?.keyboardLift,viewport?.height]);
  const voiceTranscript=useRef("");
  const askRef=useRef<(message:string)=>void>(()=>{});
  const originRef=useRef("/search");
@@ -709,6 +751,8 @@ export default function HudHudPage(){
   </header>
 
   <section className={"hudMain"+(lines.length?" hudHasChat":"")} aria-label="Conversation">
+   <HudHudPresentationAtmosphere/>
+   <HudHudWelcome/>
    <HudHudFocusStage lines={lines} sessionId={activeId} busy={busy} speakingAt={speakingAt} speechChar={speechChar}
      storyboard={storyboard} onStoryboardInterrupt={()=>cancelStoryboard(true)}
      onStoryboardReplay={()=>{const last=[...lines].reverse().find(line=>line.role==="assistant");
@@ -717,7 +761,7 @@ export default function HudHudPage(){
   </section>
 
   {voiceNeedsTap&&readAloud&&<button type="button" className="hudVoiceReplay" aria-label="Hear HudHud's reply" title="Hear HudHud's reply" onClick={retryLastVoice}><span aria-hidden="true">▶</span></button>}
-  {error&&!voiceNeedsTap&&<p className={"hudError"+(!error.startsWith("HudHud voice muted.")?" hudErrorNeutral":"")} role="status">{error}</p>}
+  {error&&!voiceNeedsTap&&!((micAccess==="denied"||micAccess==="needs-tap"||micAccess==="unavailable")&&/microphone|speech recognition|voice recognition/i.test(error))&&<p className={"hudError"+(!error.startsWith("HudHud voice muted.")?" hudErrorNeutral":"")} role="status">{error}</p>}
   {exhausted&&<aside className="hudUpgrade"><strong>Your HudHud exploration is complete for now.</strong><Link href="/search">Explore 1Muslim Search ↗</Link></aside>}
   <div className="hudComposerArea">
    {listening&&<span className="hudListeningStatus" role="status" aria-label="Microphone listening"><i aria-hidden="true"/></span>}
@@ -727,7 +771,7 @@ export default function HudHudPage(){
     <div className={"hudInputPill"+(composerExpanded?" hudInputExpanded":"")}>
      <button className="hudPlus" type="button" aria-label="More HudHud actions" aria-expanded={actionsOpen} onClick={()=>setActionsOpen(!actionsOpen)}><Glyph name="plus"/></button>
      <textarea ref={input} rows={1} inputMode="text" value={draft} maxLength={HUDHUD_MAX_INPUT_CHARS} autoComplete="off" aria-label="Ask HudHud" placeholder={exhausted?"Explore search instead":"Ask HudHud"} onFocus={()=>{setFocused(true);stopVoice(true);if(storyboard?.playing)cancelStoryboard()}} onBlur={()=>setFocused(false)} onChange={event=>setDraft(limitHudHudInput(event.target.value))}
-      onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();void ask()}}}
+      onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing&&window.matchMedia("(hover: hover) and (pointer: fine)").matches){event.preventDefault();void ask()}}}
       disabled={busy||exhausted}/>
     </div>
     {draft.trim()&&!exhausted?<button className="hudMic hudSend" aria-label="Send question" type="submit" disabled={busy}><Glyph name="send"/></button>:<button className={"hudMic"+(listening?" isActive":"")} type="button" aria-label={listening?"Pause HudHud listening":micPaused?"Resume HudHud listening":"Start listening"} aria-pressed={listening} onClick={()=>startVoice("manual")} disabled={busy||exhausted}><Glyph name="mic"/></button>}
@@ -735,7 +779,8 @@ export default function HudHudPage(){
    </form>
    {hudHudWordCount(draft)>=175&&<span className="hudInputWordCount" role="status" aria-live="polite">{hudHudWordCount(draft)}/{HUDHUD_MAX_INPUT_WORDS} words</span>}
    {(micAccess==="denied"||micAccess==="needs-tap"||micAccess==="unavailable")&&<div className="hudMicAccessHint" role="status">
-    <span>{micAccess==="unavailable"?"Microphone access is unavailable here. You can still type.":micAccess==="denied"?"Microphone access is blocked. Allow it in your browser settings, or type instead.":"Tap to allow microphone access. You can still type."}</span>
+    <span className="hudMicAccessGlyph" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></svg></span>
+    <span className="hudMicAccessCopy">{micAccess==="unavailable"?"Microphone unavailable. You can still type.":"Microphone access is off. You can still type."}</span>
     {micAccess!=="unavailable"&&<button type="button" onClick={()=>void requestMicrophonePermission()}>Enable mic</button>}
    </div>}
   </div>

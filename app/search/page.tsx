@@ -4,6 +4,7 @@ import "./search-results.css";
 import "./search-magnetic.css";
 import "./search-feature-rails.css";
 import SearchFeatureRails from "./SearchFeatureRails";
+import {HOME_GALLERY_SEARCH_KEY} from "./search-home-gallery-data";
 import SearchMemberHome from "./SearchMemberHome";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
@@ -214,6 +215,8 @@ export default function SearchHub() {
   const commit=(value:string,historyAction:"replace"|"push"="replace")=>{
     const clean=value.trim().slice(0,90);if(!clean)return;
     setQuery(clean);setSubmitted(clean);setTab("All");
+    try{sessionStorage.setItem(HOME_GALLERY_SEARCH_KEY,clean);}catch{}
+    window.dispatchEvent(new CustomEvent("1muslim:explore-search-submitted",{detail:{query:clean}}));
     const next=[clean,...recent.filter(x=>x.toLowerCase()!==clean.toLowerCase())].slice(0,10);
     setRecent(next);try{
       localStorage.setItem(historyKey,JSON.stringify(next));

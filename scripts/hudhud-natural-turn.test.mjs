@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {HUDHUD_MAX_INPUT_WORDS,HUDHUD_MAX_INPUT_CHARS,HUDHUD_ACK_DELAY_MS,hudHudWordCount,limitHudHudInput,chooseHudHudThinkingAck} from "../app/lib/hudhud-conversation-flow.ts";
+import {HUDHUD_MAX_INPUT_WORDS,HUDHUD_MAX_INPUT_CHARS,HUDHUD_ACK_DELAY_MS,hudHudWordCount,limitHudHudInput,chooseHudHudThinkingAck,hudHudComposerHeight} from "../app/lib/hudhud-conversation-flow.ts";
 
 test("200 words accepted; 201st clipped for typed and recognized speech",()=>{
  const text=Array.from({length:200},(_,i)=>"word"+i).join(" ");
@@ -53,21 +53,34 @@ test("native keyboard lifts only the floating composer; the slide stage remains 
  assert.match(page,/document\.addEventListener\("focusout",focusChange\)/);
  assert.match(page,/orientationchange/);
 });
-test("spoken or typed text grows smoothly with bounded inner scroll, not a bouncing page",()=>{
+test("typed, pasted and dictated drafts grow smoothly to viewport-safe height",()=>{
  const page=readFileSync(new URL("../app/hudhud/page.tsx",import.meta.url),"utf8");
  const css=readFileSync(new URL("../app/hudhud/hudhud.css",import.meta.url),"utf8");
- assert.match(page,/const height=Math\.min\(158,Math\.max\(44,node\.scrollHeight\)\)/);
- assert.match(page,/setComposerExpanded\(height>52\)/);
- assert.match(page,/if\(height>=158\)node\.scrollTop=node\.scrollHeight/);
+ assert.equal(hudHudComposerHeight(25,700),44,"short question is a single line");
+ assert.equal(hudHudComposerHeight(110,700),110,"two to four wrapped lines grow naturally");
+ assert.equal(hudHudComposerHeight(220,700),220,"longer draft shows more lines");
+ assert.equal(hudHudComposerHeight(999,700),320,"bound tall composer");
+ assert.equal(hudHudComposerHeight(999,360),216,"iPhone keyboard reduces safe available height");
+ assert.equal(hudHudComposerHeight(999,0),320,"invalid viewport uses safe fallback");
+ assert.match(page,/node\.style\.height="auto"/);
+ assert.match(page,/hudHudComposerHeight\(contentHeight,/);
+ assert.match(page,/window\.visualViewport\?\.height\|\|window\.innerHeight/);
+ assert.match(page,/node\.style\.overflowY=contentHeight>height\?"auto":"hidden"/);
+ assert.match(page,/setComposerExpanded\(height>62\)/);
+ assert.match(page,/node\.selectionStart===node\.value\.length/);
  assert.match(page,/setDraft\(normalized\)/);
  assert.match(page,/className=\{"hudInputPill"\+\(composerExpanded/);
  assert.match(css,/\.hudPage \.hudInputPill textarea\{/);
- assert.match(css,/max-height:158px/);
+ assert.match(css,/max-height:320px/);
+ assert.match(css,/transition:height \.2s cubic-bezier/);
  assert.match(css,/backdrop-filter:blur\(20px\)/);
  assert.match(css,/prefers-reduced-motion:reduce/);
  assert.match(css,/forced-colors:active/);
  assert.match(page,/className="hudComposerContextSr"/);
+ assert.match(page,/window\.matchMedia\("\(hover: hover\) and \(pointer: fine\)"\)/,
+  "touch keyboard Enter should type a newline, while desktop Enter sends");
 });
+
 test("photo remains the source-backed hero with compact but accessible narration controls",()=>{
  const stage=readFileSync(new URL("../app/hudhud/HudHudFocusStage.tsx",import.meta.url),"utf8");
  const css=readFileSync(new URL("../app/hudhud/hudhud-storyboard.css",import.meta.url),"utf8");
@@ -81,4 +94,42 @@ test("photo remains the source-backed hero with compact but accessible narration
  assert.match(page,/parseHudHudLocalAction\(message\)/);
  assert.match(page,/HUDHUD_VOICE_INPUT_EVENT/);
  assert.match(stage,/Image source: \{image\.source\}/);
+});
+
+test("HudHud layered presentation persists while typing and overlays real photos with readable text",()=>{
+ const page=readFileSync(new URL("../app/hudhud/page.tsx",import.meta.url),"utf8");
+ const css=readFileSync(new URL("../app/hudhud/hudhud.css",import.meta.url),"utf8");
+ assert.match(page,/function HudHudWelcome\(\)/);
+ assert.match(page,/<h1>HudHud<\/h1>/);
+ assert.match(page,/>YOUR INTELLIGENT ASSISTANT<\/p>/);
+ assert.doesNotMatch(page,/hudWelcomeBird|hudDoveBody|hudDoveWing/);
+ assert.doesNotMatch(css,/hudWelcomeBird|hudWelcomeFloat/);
+ assert.match(page,/<h1>HudHud<\/h1>/);
+ assert.match(page,/<HudHudPresentationAtmosphere\/>/);
+ assert.match(page,/<HudHudWelcome\/>/);
+ assert.doesNotMatch(page,/!lines\.some\(line=>line\.role==="assistant"\)&&!busy&&!focused&&!draft\.trim\(\)/);
+ assert.match(page,/HUDHUD_PARTICLE_POINTS/);
+ assert.match(page,/className="hudPresentationParticles"/);
+ assert.match(css,/\.hudPage \.hudPresentationAtmosphere/);
+ assert.match(css,/\.hudPage \.hudPresentationParticles>i/);
+ assert.match(css,/\.hudPage \.hudPresentationOrbit/);
+ assert.match(css,/\.hudPage \.hudPresentationWaveFar/);
+ assert.match(css,/\.hudPage \.hudMain:has\(\.hudFocusCard:not\(\.hudFocusIdle\)/);
+ assert.match(css,/\.hudPage \.hudFocusContent \.hudStorySceneimage \.hudStoryHero>img/);
+ assert.match(css,/object-fit:contain/);
+ assert.match(css,/\.hudPage \.hudFocusContent \.hudStorySceneimage \.hudStoryHeroDescription strong/);
+ assert.match(css,/\.hudPage \.hudFocusContent \.hudStorySceneimage \.hudStoryHeroDescription small/);
+ assert.match(page,/className="hudMicAccessHint" role="status"/);
+ assert.match(page,/className="hudMicAccessGlyph"/);
+ assert.match(page,/className="hudMicAccessCopy"/);
+ assert.match(page,/Microphone access is off\. You can still type\./);
+ assert.match(page,/onClick=\{\(\)=>void requestMicrophonePermission\(\)\}/);
+ assert.match(page,/microphone\|speech recognition\|voice recognition/i);
+ assert.match(css,/\.hudPage \.hudMicAccessHint\{/);
+ assert.match(css,/\.hudPage \.hudMicAccessHint \.hudMicAccessCopy/);
+ assert.match(css,/\.hudPage \.hudMicAccessHint button\{/);
+ assert.match(css,/\.hudPage\.hudKeyboardOpen \.hudMicAccessHint/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
+ assert.match(css,/@media\(forced-colors:active\)/);
+ assert.doesNotMatch(page,/Microphone access is blocked\. Allow it in your browser settings, or type instead\./);
 });
