@@ -66,8 +66,8 @@ test("three owner-defined price tiers are explicit and not silently converted to
  assert.ok(scene.includes('aria-pressed={optionalPlan==="pro"}'));
  assert.ok(scene.includes("ONE_MUSLIM_LIFETIME_DOLLARS*(extra+1)"));
  assert.ok(scene.includes('price(lifetimeTotal)'));
- assert.ok(scene.includes('price(UNLOCKED_MONTHLY_DOLLARS)+"/month"'));
- assert.ok(scene.includes('price(PRO_ANNUAL_DOLLARS)+"/year"'));
+ assert.ok(scene.includes('price(UNLOCKED_MONTHLY_DOLLARS)+"/month for Unlocked"'));
+ assert.ok(scene.includes('price(PRO_ANNUAL_DOLLARS)+"/year for Pro"'));
  assert.ok(scene.includes("const EXTRAS=[1,5,10,25,100,1000,10000,1000000]"));
  assert.ok(scene.includes("setExtra(n)"));
  assert.ok(scene.includes("Just me"));
