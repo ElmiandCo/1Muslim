@@ -156,7 +156,7 @@ function HudHudStoryPassage({scene,activeChar}:{
  </div>;
 }
 
-function HudHudStorySceneView({scene,sceneIndex,activeChar,onImageOpen,onVideoSceneComplete}:{scene:HudHudStoryScene;sceneIndex:number;activeChar:number;onImageOpen:(photoIndex?:number)=>void;onVideoSceneComplete?:(sceneIndex:number)=>void}){
+function HudHudStorySceneView({scene,sceneIndex,activeChar,playing,onImageOpen,onVideoSceneComplete}:{scene:HudHudStoryScene;sceneIndex:number;activeChar:number;playing:boolean;onImageOpen:(photoIndex?:number)=>void;onVideoSceneComplete?:(sceneIndex:number)=>void}){
  return <div className={"hudStoryScene hudStoryScene"+scene.kind} aria-label={"HudHud "+scene.kind+" scene"}>
   {(scene.kind==="image"||scene.kind==="image-expanded")&&<button type="button"
    className={"hudStoryHero"+(scene.kind==="image-expanded"?" hudStoryHeroExpanded":"")}
@@ -168,7 +168,7 @@ function HudHudStorySceneView({scene,sceneIndex,activeChar,onImageOpen,onVideoSc
    </span>
   </button>}
   {scene.kind==="gallery"&&<HudHudPhotoCarousel photos={scene.images} onImageOpen={index=>onImageOpen(index)}/>}
-  {scene.kind==="video"&&<HudHudVideoScene clip={scene.clip} onComplete={()=>onVideoSceneComplete?.(sceneIndex)}/>}
+  {scene.kind==="video"&&<HudHudVideoScene clip={scene.clip} active={playing} onComplete={()=>onVideoSceneComplete?.(sceneIndex)}/>}
   {scene.kind==="profile-avatar"&&<HudHudAvatarPreview avatar={scene.avatar}/>}
 
   {scene.kind==="verse"&&<div className="hudVersePresentation"><HudHudVerseCard featured verseKey={scene.verse.key}
@@ -351,7 +351,7 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
    <div className="hudFocusContent" onClickCapture={event=>{
      if(!photoOnScreen&&storyboardActive&&storyboard?.playing&&(event.target as HTMLElement).closest(".hudStoryScene")&&!(event.target as HTMLElement).closest(".hudStoryAvatarPreview")&&!(event.target as HTMLElement).closest(".hudStoryVideoPlayer"))onStoryboardInterrupt?.();
     }}>{currentScene
-     ?<><HudHudStorySceneView key={answerKey+":"+(currentScene.kind==="passage"?"passage":currentScene.kind==="image"||currentScene.kind==="image-expanded"?"hero":sceneIndex)} scene={currentScene} sceneIndex={sceneIndex} activeChar={storyboard?.activeChar??-1} onVideoSceneComplete={onVideoSceneComplete}
+     ?<><HudHudStorySceneView key={answerKey+":"+(currentScene.kind==="passage"?"passage":currentScene.kind==="image"||currentScene.kind==="image-expanded"?"hero":sceneIndex)} scene={currentScene} sceneIndex={sceneIndex} activeChar={storyboard?.activeChar??-1} playing={Boolean(storyboard?.playing)} onVideoSceneComplete={onVideoSceneComplete}
        onImageOpen={photoIndex=>{
         if(currentScene?.kind==="image"||currentScene?.kind==="image-expanded")
          setActiveImageIndex(Math.max(0,latest?.images?.findIndex(photo=>photo.pageUrl===currentScene.image.pageUrl)??0));
