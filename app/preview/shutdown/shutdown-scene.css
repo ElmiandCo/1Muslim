@@ -1,3 +1,15 @@
+/* Inert home behind cinematic white takeover. None of its controls or
+   account state actually run while the preview is visible. */
+.hsHomeBackdrop{min-height:100dvh;background:#fff;color:#1b3437;font-family:system-ui,-apple-system,sans-serif}
+.hsFakeHeader{padding:20px 5%;display:flex;justify-content:space-between;align-items:center;font-size:18px;font-weight:700}
+.hsFakeHeaderRight{border-radius:25px;border:1px solid #dfe7e4;color:#48726a;font-size:12px;font-weight:600;padding:8px 16px}
+.hsFakeHome{max-width:940px;margin:14vh auto;padding:0 24px;text-align:center}
+.hsFakeHome>p{font-size:12px;color:#6e8383;letter-spacing:.15em}
+.hsFakeSearch{height:67px;border:1px solid #d7e5e4;border-radius:99px;display:flex;align-items:center;gap:17px;padding:0 25px;color:#91a6a6;box-shadow:0 9px 27px #2437370d}
+.hsFakeSearch>span:first-child{font-size:34px;color:#345e65}
+.hsFakeResults{display:flex;gap:16px;margin-top:24vh}
+.hsFakeResults i{height:118px;flex:1;border-radius:16px;background:#e9eeed}
+
 /* HudHud Cinema Entrance — isolated /preview/shutdown only.
    No site-wide overlays, hard locks, payments, profiling or data writes. */
 .hsDemo{--hs-ink:#09191d;--hs-muted:#52646b;--hs-mint:#126f56;position:fixed;inset:0;z-index:2147482000;min-height:100dvh;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;isolation:isolate;background:linear-gradient(152deg,#fff 12%,#f7fafb 74%,#f2f5f5 100%);color:var(--hs-ink);font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.4;-webkit-font-smoothing:antialiased}
