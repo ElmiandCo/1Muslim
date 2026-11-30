@@ -7,7 +7,7 @@
  transition:transform .26s cubic-bezier(.2,.7,.24,1),border-radius .26s cubic-bezier(.2,.7,.24,1),
   box-shadow .2s ease,border-color .2s ease;
 }
-.smhPage .smhSearchForm.smhSearchExpanded{border-radius:26px}
+.smhPage .smhSearchForm[data-expanded="true"]{border-radius:26px}
 .smhPage .smhInputWrap{
  min-height:40px;align-items:flex-end;
 }
@@ -26,16 +26,16 @@
 }
 .smhPage .smhInputWrap textarea::placeholder{color:#949da1}
 .smhPage .smhInputWrap textarea:focus{outline:none!important;box-shadow:none!important}
-.smhPage .smhSearchExpanded .smhAvatar{
+.smhPage .smhSearchForm[data-expanded="true"] .smhAvatar{
  top:auto;bottom:8px;transform:none;
 }
-.smhPage .smhSearchExpanded .smhSubmit{margin-bottom:3px}
+.smhPage .smhSearchForm[data-expanded="true"] .smhSubmit{margin-bottom:3px}
 .smhPage.smhNight .smhInputWrap textarea,
 html[data-one-chrome="night"] .smhPage .smhInputWrap textarea{color:#fff}
 @media(max-width:650px){
  .smhPage .smhInputWrap textarea{font-size:16px;line-height:22px;padding:8px 2px}
- .smhPage .smhSearchExpanded .smhAvatar{bottom:7px}
- .smhPage .smhSearchExpanded .smhSubmit{margin-bottom:2px}
+ .smhPage .smhSearchForm[data-expanded="true"] .smhAvatar{bottom:7px}
+ .smhPage .smhSearchForm[data-expanded="true"] .smhSubmit{margin-bottom:2px}
 }
 @media(prefers-reduced-motion:reduce){
  .smhPage .smhSearchForm,.smhPage .smhInputWrap textarea{transition:none!important}
