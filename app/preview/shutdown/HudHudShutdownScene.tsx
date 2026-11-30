@@ -6,6 +6,16 @@ import {useEffect,useRef,useState,type CSSProperties,type FormEvent} from "react
 import "./shutdown-scene.css";
 
 type Phase="intro"|"interrupted"|"warning"|"offer"|"reason"|"unlocked";
+type IntroWordEvent={results:ArrayLike<ArrayLike<{transcript:string}>>};
+type IntroRecognizer={
+ lang:string;continuous:boolean;interimResults:boolean;
+ onresult:((event:IntroWordEvent)=>void)|null;
+ onerror:(()=>void)|null;onend:(()=>void)|null;
+ start:()=>void;stop:()=>void;abort:()=>void;
+};
+const initialThreeWords=(text:string)=>text.trim().split(/\s+/u).filter(Boolean).slice(0,3).join(" ").slice(0,96);
+const hasSpokenWord=(text:string)=>/[\p{L}\p{N}]{2,}/u.test(text);
+const wantsAccountHelp=(text:string)=>/\b(?:find|forgot|recover|lost)\b.{0,32}\b(?:account|id|username|profile)\b|\b(?:where|what)(?:'s| is) my (?:account|id)\b/i.test(text);
 const SCRIPTS:Record<Phase,{eyebrow:string;headline:string;body:string;spoken:string}>={
  intro:{
   eyebrow:"A MESSAGE FROM HUDHUD",
@@ -62,6 +72,13 @@ const price=(dollars:number)=>new Intl.NumberFormat("en-US",{style:"currency",cu
 
 export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
  const [phase,setPhase]=useState<Phase>("intro");
+ const [activated,setActivated]=useState(false);
+ const [entryWords,setEntryWords]=useState("");
+ const [entryInput,setEntryInput]=useState("");
+ const [entryListening,setEntryListening]=useState<"idle"|"listening"|"blocked"|"unsupported">("idle");
+ const [accountHelp,setAccountHelp]=useState(false);
+ const intakeRef=useRef<IntroRecognizer|null>(null);
+ const narratedFirst=useRef(false);
  const [round,setRound]=useState(0);
  const [noThanks,setNoThanks]=useState(0);
  const [frame,setFrame]=useState(0);
@@ -108,6 +125,9 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
    document.removeEventListener("keydown",keydown);
    document.body.style.overflow=before;
    window.speechSynthesis?.cancel();
+   const rec=intakeRef.current;
+   intakeRef.current=null;
+   if(rec){rec.onresult=null;rec.onerror=null;rec.onend=null;rec.abort()}
   };
  },[]);
  useEffect(()=>{
@@ -115,7 +135,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
   // Only their animations are suppressed by CSS; no one misses the warning.
   // Hold the next transition while a visitor listens to this entire thought.
   // Avoid cancelling the opening greeting mid-syllable when the slide changes.
-  if(holdSpeech)return;
+  if(!activated||holdSpeech)return;
   if(phase==="intro"){
    const first=window.setTimeout(()=>setPhase("interrupted"),2400);
    return()=>clearTimeout(first);
@@ -190,17 +210,65 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
  // Each slide attempts narration automatically. Browser audio restrictions
  // leave a visible, user-activated fallback instead of silently failing.
  useEffect(()=>{
+  if(!activated||(phase==="intro"&&narratedFirst.current))return;
   const timer=window.setTimeout(()=>narrate(true),150);
   return()=>{window.clearTimeout(timer);stopSpeech()};
  // Scene snapshot is intentional: the new slide owns its utterance.
  // eslint-disable-next-line react-hooks/exhaustive-deps
- },[phase,round]);
+ },[phase,round,activated]);
+ const stopIntake=()=>{
+  const rec=intakeRef.current;intakeRef.current=null;
+  if(rec){rec.onresult=null;rec.onerror=null;rec.onend=null;rec.abort()}
+  setEntryListening("idle");
+ };
+ const beginPresentation=(firstWords="")=>{
+  if(activated)return;
+  stopIntake();
+  if(firstWords.trim()){
+   setEntryWords(initialThreeWords(firstWords));
+   if(wantsAccountHelp(firstWords))setAccountHelp(true);
+  }
+  narratedFirst.current=true;
+  setActivated(true);
+  narrate(false);
+ };
+ const startIntake=()=>{
+  if(activated)return;
+  if(intakeRef.current){stopIntake();return}
+  const browser=window as unknown as {
+   SpeechRecognition?:new()=>IntroRecognizer;
+   webkitSpeechRecognition?:new()=>IntroRecognizer;
+  };
+  const Recognizer=browser.SpeechRecognition||browser.webkitSpeechRecognition;
+  if(!Recognizer){setEntryListening("unsupported");return}
+  try{
+   const rec=new Recognizer();
+   rec.lang="en-US";rec.continuous=false;rec.interimResults=true;
+   rec.onresult=event=>{
+    const transcript=Array.from(event.results)
+      .map(result=>result[0]?.transcript||"").join(" ").trim();
+    if(hasSpokenWord(transcript))beginPresentation(transcript);
+   };
+   rec.onerror=()=>{intakeRef.current=null;setEntryListening("blocked")};
+   rec.onend=()=>{intakeRef.current=null;setEntryListening(v=>v==="listening"?"idle":v)};
+   intakeRef.current=rec;
+   setEntryListening("listening");
+   rec.start();
+  }catch{intakeRef.current=null;setEntryListening("blocked")}
+ };
+ useEffect(()=>{
+  if(!activated||!entryWords)return;
+  const timer=window.setTimeout(()=>setEntryWords(""),3500);
+  return()=>window.clearTimeout(timer);
+ },[activated,entryWords]);
  const speak=()=>{
+  if(!activated){beginPresentation();return}
   if(voiceStatus==="speaking"){stopSpeech();setVoiceStatus("off");return}
   narrate(false);
  };
  const reset=()=>{
-  stopSpeech();
+  stopIntake();stopSpeech();
+  narratedFirst.current=false;setActivated(false);setEntryWords("");setEntryInput("");setAccountHelp(false);
   setNoThanks(0);setExtra(0);setOptionalPlan("none");setFeedback("");setSceneSearch("");
   setFrame(0);setPaused(false);setVoiceStatus("off");setHoldSpeech(false);
   setPhase("intro");
@@ -240,7 +308,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
    <div className="hsBrand" aria-label="One Muslim"><span className="hsBrandMark">1</span><span>Muslim<span className="hsLive">.Live</span></span></div>
    <div className="hsPreviewFlag"><span className="hsPreviewDot"/> HUDHUD <span className="hsFlagSeparate">/ WELCOME</span></div>
    <div className="hsHeadButtons">
-    <button type="button" ref={initialFocus} className="hsSmallButton" onClick={reset} aria-label="Replay entrance animation">↺ <span>Replay</span></button>
+    <button type="button" className="hsSmallButton" onClick={reset} aria-label="Replay entrance animation">↺ <span>Replay</span></button>
     <Link className="hsSmallButton" href="/search" onClick={event=>{if(onExit){event.preventDefault();onExit()}}} aria-label="Exit introduction and return to home">✕ <span>Exit</span></Link>
    </div>
   </div>
@@ -254,14 +322,54 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
       <button className="hsSearchHudDock" type="button" aria-label="Open HudHud assistant" title="Open HudHud" onClick={()=>{stopSpeech();window.location.assign("/hudhud")}}><img src="/assets/hudhud-logo.PNG" alt="" aria-hidden="true"/></button>
       <button type="submit" disabled={!sceneSearch.trim()} aria-label="Search with HudHud">Search <span aria-hidden="true">↗</span></button>
      </form>}
+   {!activated&&<div className="hsEntryIntake" aria-label="Start your HudHud introduction">
+    <p>HudHud is ready. Tap to begin, or say a word after tapping Listen. Keyboard dictation works here, too.</p>
+    <div className="hsEntryControls">
+     <button type="button" className="hsEntryBegin" ref={initialFocus} onClick={()=>beginPresentation()}>
+      ▶ Begin with HudHud
+     </button>
+     <button type="button" className="hsEntryListen" aria-pressed={entryListening==="listening"}
+      onClick={startIntake}>{entryListening==="listening"?"■ Stop listening":"🎙 Listen"}</button>
+    </div>
+    <label className="hsEntryDictation">
+     <span>Type or dictate your first words</span>
+     <input autoComplete="off" value={entryInput} maxLength={96}
+      placeholder="Hey, are you listening?"
+      aria-label="Type or dictate a word to start HudHud"
+      onChange={event=>{
+       const words=event.currentTarget.value;
+       setEntryInput(words);
+       if(hasSpokenWord(words))beginPresentation(words);
+      }}/>
+    </label>
+    {entryListening==="listening"&&<small role="status">Listening with your permission. Nothing is saved by 1Muslim.</small>}
+    {entryListening==="blocked"&&<small role="status">Microphone unavailable or blocked. Tap Begin or type instead.</small>}
+    {entryListening==="unsupported"&&<small role="status">Voice recognition is unavailable here. Use keyboard dictation or tap Begin.</small>}
+   </div>}
+   {activated&&entryWords&&<div className="hsEntryWordEcho" role="status" aria-label="First recognized words">{entryWords}</div>}
    <div className={"hsVoiceRail"+(voiceStatus==="speaking"?" hsVoiceRailSpeaking":"")}>
     <div className="hsWave" aria-hidden="true"><i/><i/><i/><i/><i/><i/></div>
     <span>HUDHUD <span className="hsVoiceState">{voiceStatus==="speaking"?"SPEAKING":voiceStatus==="needs-tap"?"TAP FOR AUDIO":voiceStatus==="unavailable"?"AUDIO UNAVAILABLE":"NARRATION"}</span></span>
     <button type="button" className="hsSpeak" onClick={speak} aria-label={voiceStatus==="speaking"?"Stop HudHud narration":"Start HudHud presentation narration"} aria-live="polite">
-     {voiceStatus==="speaking"?"■ Stop audio":voiceStatus==="needs-tap"?"Enable audio":"▶ Hear HudHud"}
+     {!activated?"▶ Start HudHud":voiceStatus==="speaking"?"■ Stop audio":voiceStatus==="needs-tap"?"Enable audio":"▶ Hear HudHud"}
     </button>
    </div>
 
+   <div className="hsAccountHelpTrigger">
+    <button type="button" onClick={()=>setAccountHelp(value=>!value)}
+     aria-expanded={accountHelp} aria-controls="hsAccountHelp">
+     Can't find your 1Muslim ID?
+    </button>
+   </div>
+   {accountHelp&&<section id="hsAccountHelp" className="hsAccountHelp" aria-label="Recover your 1Muslim account">
+    <strong>Let me help you find your account.</strong>
+    <p>To recover access, I'll need your 1Muslim ID or registered email. I cannot identify you from a voice sample or Shahada alone.</p>
+    <div>
+     <Link href="/search?auth=recover">Recover using my 1Muslim ID or email →</Link>
+     <Link href="/support">Message the help team (sign-in required) →</Link>
+    </div>
+    <small>If you want to retake your Shahada, you can do that after signing in. Your declaration does not replace secure account verification. No account lookup or support message has been sent yet.</small>
+   </section>}
    <div className={"hsStage"+(phase==="offer"?" hsStageThree":"")} aria-live="off">
     {phase==="offer"?<div className="hsPriceTheater" role="img" aria-label="Floating three dimensional symbols for 1Muslim Lifetime, Unlocked HudHud, and 1Muslim Pro. No person is shown.">
       <div className="hsTheaterHalo" aria-hidden="true"/>
