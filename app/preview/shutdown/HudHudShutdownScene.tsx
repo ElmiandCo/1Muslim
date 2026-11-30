@@ -1,16 +1,23 @@
 "use client";
 
 import Link from "next/link";
+import {hudHudVoiceEnabled} from "../../lib/hudhud-voice-preference";
 import {useEffect,useRef,useState,type CSSProperties,type FormEvent} from "react";
 import "./shutdown-scene.css";
 
-type Phase="intro"|"warning"|"offer"|"reason"|"unlocked";
+type Phase="intro"|"interrupted"|"warning"|"offer"|"reason"|"unlocked";
 const SCRIPTS:Record<Phase,{eyebrow:string;headline:string;body:string;spoken:string}>={
  intro:{
   eyebrow:"A MESSAGE FROM HUDHUD",
   headline:"Stop right there.",
   body:"Before we begin, there's something you should see.",
   spoken:"Whoa. Assalamu alaikum wa rahmatullahi wa barakatuhu."
+ },
+ interrupted:{
+  eyebrow:"HUDHUD · AN IMPORTANT MESSAGE",
+  headline:"Access interrupted.",
+  body:"One moment. HudHud has a message for everyone before we continue.",
+  spoken:"Whoa. One moment. Before we continue, there is something important I want to share with everyone.",
  },
  warning:{
   eyebrow:"IMPORTANT INFO · FOR GROWN-UPS",
@@ -26,9 +33,9 @@ const SCRIPTS:Record<Phase,{eyebrow:string;headline:string;body:string;spoken:st
  },
  reason:{
   eyebrow:"YOUR CHOICE MATTERS",
-  headline:"No thanks? You're still welcome.",
-  body:"You've selected No thanks three times. Sharing why is entirely optional. We won't save what you type here.",
-  spoken:"No payment? That's all right. You are still welcome. You can share feedback, or skip this question."
+  headline:"Kids, you're welcome here.",
+  body:"Sorry for the interruption. Parents, guardians, and Muslim businesses may choose to support access for more children in our Ummah. Sharing why is optional.",
+  spoken:"I'm sorry for the interruption, kids. Grown-ups and businesses may help sponsor access for other children. We're one Ummah. You can still continue."
  },
  unlocked:{
   eyebrow:"THE DOOR IS OPEN",
@@ -46,7 +53,7 @@ const FRAMES=[
  {asset:"https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1280&q=80",tag:"THERE IS MORE AHEAD",name:"Discover the journey",detail:"Automotive photo · Unsplash"}
 ] as const;
 const EXTRAS=[1,5,10,25,100,1000,10000,1000000] as const;
-const SHADE:Record<Phase,string>={intro:"quiet",warning:"urgent",offer:"offer",reason:"reason",unlocked:"open"};
+const SHADE:Record<Phase,string>={intro:"quiet",interrupted:"urgent",warning:"urgent",offer:"offer",reason:"reason",unlocked:"open"};
 const ONE_MUSLIM_LIFETIME_DOLLARS=1;
 const UNLOCKED_MONTHLY_DOLLARS=15.99;
 const PRO_ANNUAL_DOLLARS=100;
@@ -106,21 +113,25 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
  useEffect(()=>{
   // Reduced-motion visitors skip only the animated intro; they can still
   // progress through the offer, No thanks and unlocked panels normally.
-  if(reduced.current){if(phase==="intro"||phase==="warning")setPhase("offer");return}
+  if(reduced.current){if(phase==="intro"||phase==="interrupted"||phase==="warning")setPhase("offer");return}
   // Hold the next transition while a visitor listens to this entire thought.
   // Avoid cancelling the opening greeting mid-syllable when the slide changes.
   if(holdSpeech)return;
   if(phase==="intro"){
-   const first=window.setTimeout(()=>setPhase("warning"),1900);
+   const first=window.setTimeout(()=>setPhase("interrupted"),2400);
    return()=>clearTimeout(first);
   }
+  if(phase==="interrupted"){
+   const next=window.setTimeout(()=>setPhase("warning"),2300);
+   return()=>clearTimeout(next);
+  }
   if(phase==="warning"){
-   const next=window.setTimeout(()=>setPhase("offer"),2850);
+   const next=window.setTimeout(()=>setPhase("offer"),3600);
    return()=>clearTimeout(next);
   }
  },[round,phase,holdSpeech]);
  useEffect(()=>{
-  if(paused||reduced.current||phase!=="warning")return;
+  if(paused||reduced.current||(phase!=="interrupted"&&phase!=="warning"))return;
   const id=window.setInterval(()=>setFrame(n=>n===1?2:1),2400);
   return()=>clearInterval(id);
  },[paused,phase]);
@@ -148,6 +159,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
   if(!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window)){
    setVoiceStatus("unavailable");return;
   }
+  if(automatic&&!hudHudVoiceEnabled()){setVoiceStatus("off");return}
   stopSpeech();
   const ticket=audioTicket.current;
   const synth=window.speechSynthesis;
@@ -216,7 +228,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
  const unlocked=phase==="unlocked";
  // The two requested verses appear after declining, not as a payment ultimatum.
  const showRefusalVerses=noThanks>0&&(phase==="reason"||phase==="unlocked");
- const visibleFrame=phase==="intro"?FRAMES[0]:phase==="warning"?FRAMES[frame===0?1:frame]:FRAMES[1];
+ const visibleFrame=phase==="intro"?FRAMES[0]:(phase==="interrupted"||phase==="warning")?FRAMES[frame===0?1:frame]:FRAMES[1];
  const lifetimeTotal=ONE_MUSLIM_LIFETIME_DOLLARS*(extra+1);
  const sponsorCount=12;
  const changeSponsors=(delta:number)=>setExtra(current=>Math.max(0,Math.min(1_000_000,current+delta)));
@@ -227,7 +239,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
   <div className="hsEmergency" aria-hidden="true"/>
   <div className="hsHead">
    <div className="hsBrand" aria-label="One Muslim"><span className="hsBrandMark">1</span><span>Muslim<span className="hsLive">.Live</span></span></div>
-   <div className="hsPreviewFlag"><span className="hsPreviewDot"/> HUDHUD AI <span className="hsFlagSeparate">/ MEMBER INFORMATION</span></div>
+   <div className="hsPreviewFlag"><span className="hsPreviewDot"/> HUDHUD <span className="hsFlagSeparate">/ WELCOME</span></div>
    <div className="hsHeadButtons">
     <button type="button" ref={initialFocus} className="hsSmallButton" onClick={reset} aria-label="Replay entrance animation">↺ <span>Replay</span></button>
     <Link className="hsSmallButton" href="/search" onClick={event=>{if(onExit){event.preventDefault();onExit()}}} aria-label="Exit introduction and return to home">✕ <span>Exit</span></Link>
@@ -299,7 +311,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
     </div>
    </div>
    <div className="hsBottom">
-    {phase==="intro"||phase==="warning"?<div className="hsLoading"><div><span/></div><p>Getting everything ready…</p><button type="button" onClick={()=>setPhase("offer")}>Skip introduction →</button></div>:null}
+    {phase==="intro"||phase==="interrupted"||phase==="warning"?<div className="hsLoading"><div><span/></div><p>Getting everything ready…</p><button type="button" onClick={()=>setPhase("offer")}>Skip introduction →</button></div>:null}
     {phase==="offer"&&<div className="hsOffer" role="group" aria-label="1Muslim Lifetime, Unlocked, and Pro membership options">
      <div className="hsSponsorFocus" aria-label="Lifetime sponsorship selector">
       <span className="hsSponsorGlow hsSponsorGlowOne" aria-hidden="true"/>
