@@ -60,9 +60,11 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
  const [optionalPlan,setOptionalPlan]=useState<OptionalPlan>("none");
  const [feedback,setFeedback]=useState("");
  const [sceneSearch,setSceneSearch]=useState("");
- const [voiceStatus,setVoiceStatus]=useState<"off"|"speaking"|"ready"|"unavailable">("off");
+ const [voiceStatus,setVoiceStatus]=useState<"off"|"speaking"|"ready"|"needs-tap"|"unavailable">("off");
  const [holdSpeech,setHoldSpeech]=useState(false);
  const voiceRef=useRef<SpeechSynthesisUtterance|null>(null);
+ const audioTicket=useRef(0);
+ const speechWatch=useRef<number|null>(null);
  const root=useRef<HTMLDivElement>(null);
  const onExitRef=useRef(onExit);
  useEffect(()=>{onExitRef.current=onExit},[onExit]);
@@ -116,33 +118,58 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
   const id=window.setInterval(()=>setFrame(n=>(n+1)%FRAMES.length),4100);
   return()=>clearInterval(id);
  },[paused,phase]);
- useEffect(()=>{
+ const stopSpeech=()=>{
+  audioTicket.current+=1;
+  if(speechWatch.current!==null){window.clearTimeout(speechWatch.current);speechWatch.current=null}
   window.speechSynthesis?.cancel();
-  voiceRef.current=null;
-  setHoldSpeech(false);
-  setVoiceStatus(current=>current==="speaking"?"off":current);
- },[phase]);
- const speak=()=>{
-  if(typeof window==="undefined"||!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window)){
+  voiceRef.current=null;setHoldSpeech(false);
+ };
+ const narrate=(automatic:boolean)=>{
+  if(!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window)){
    setVoiceStatus("unavailable");return;
   }
+  stopSpeech();
+  const ticket=audioTicket.current;
   const synth=window.speechSynthesis;
-  if(voiceStatus==="speaking"){synth.cancel();setHoldSpeech(false);setVoiceStatus("off");return}
-  // User gesture unlocks browser voice on iOS. One complete utterance per
-  // thought, with no overlapping clips or forced voices: avoid cutting the
-  // first phoneme or piling up speech while visuals change independently.
-  synth.cancel();
   const utterance=new SpeechSynthesisUtterance(SCRIPTS[phase].spoken);
-  utterance.rate=.92;utterance.pitch=1.03;utterance.volume=.9;
-  setHoldSpeech(true);
-  utterance.onstart=()=>setVoiceStatus("speaking");
-  utterance.onend=()=>{setHoldSpeech(false);setVoiceStatus("ready")};
-  utterance.onerror=()=>{setHoldSpeech(false);setVoiceStatus("unavailable")};
-  voiceRef.current=utterance;
-  synth.speak(utterance);
+  utterance.rate=.94;utterance.pitch=1.02;utterance.volume=1;
+  let started=false;
+  // Some iPhone browsers block autoplay without an interaction; do not
+  // stall the timeline when onstart never arrives.
+  speechWatch.current=window.setTimeout(()=>{
+   if(audioTicket.current!==ticket||started)return;
+   synth.cancel();voiceRef.current=null;setHoldSpeech(false);
+   setVoiceStatus(automatic?"needs-tap":"unavailable");
+  },automatic?1200:3500);
+  utterance.onstart=()=>{
+   if(audioTicket.current!==ticket)return;
+   started=true;
+   if(speechWatch.current!==null){window.clearTimeout(speechWatch.current);speechWatch.current=null}
+   setHoldSpeech(true);setVoiceStatus("speaking");
+  };
+  utterance.onend=()=>{if(audioTicket.current!==ticket)return;setHoldSpeech(false);setVoiceStatus("ready")};
+  utterance.onerror=()=>{
+   if(audioTicket.current!==ticket)return;
+   if(speechWatch.current!==null){window.clearTimeout(speechWatch.current);speechWatch.current=null}
+   setHoldSpeech(false);setVoiceStatus("needs-tap");
+  };
+  voiceRef.current=utterance;setVoiceStatus("off");
+  try{synth.speak(utterance)}catch{setHoldSpeech(false);setVoiceStatus("needs-tap")}
+ };
+ // Each slide attempts narration automatically. Browser audio restrictions
+ // leave a visible, user-activated fallback instead of silently failing.
+ useEffect(()=>{
+  const timer=window.setTimeout(()=>narrate(true),150);
+  return()=>{window.clearTimeout(timer);stopSpeech()};
+ // Scene snapshot is intentional: the new slide owns its utterance.
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[phase,round]);
+ const speak=()=>{
+  if(voiceStatus==="speaking"){stopSpeech();setVoiceStatus("off");return}
+  narrate(false);
  };
  const reset=()=>{
-  window.speechSynthesis?.cancel();
+  stopSpeech();
   setNoThanks(0);setExtra(0);setOptionalPlan("none");setFeedback("");setSceneSearch("");
   setFrame(0);setPaused(false);setVoiceStatus("off");setHoldSpeech(false);
   setPhase("intro");
@@ -153,7 +180,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
   setNoThanks(n);
   if(n===3){setPhase("reason")}
  };
- const enter=()=>{window.speechSynthesis?.cancel();setPhase("unlocked");setVoiceStatus("off")};
+ const enter=()=>{stopSpeech();setPhase("unlocked");setVoiceStatus("off")};
  const scene=SCRIPTS[phase];
  const unlocked=phase==="unlocked";
  const lifetimeTotal=ONE_MUSLIM_LIFETIME_DOLLARS*(extra+1);
@@ -171,11 +198,11 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
   </div>
 
   <div className="hsCore">
-   <div className="hsVoiceRail">
+   <div className={"hsVoiceRail"+(voiceStatus==="speaking"?" hsVoiceRailSpeaking":"")}>
     <div className="hsWave" aria-hidden="true"><i/><i/><i/><i/><i/><i/></div>
-    <span>HUDHUD <span className="hsVoiceState">{voiceStatus==="speaking"?"SPEAKING":voiceStatus==="unavailable"?"TEXT MODE":"PRESENTING"}</span></span>
-    <button type="button" className="hsSpeak" onClick={speak} aria-label={voiceStatus==="speaking"?"Stop voice sample":"Play current HudHud narration as browser voice sample"}>
-     {voiceStatus==="speaking"?"Stop voice":"▶ Hear sample"}
+    <span>HUDHUD <span className="hsVoiceState">{voiceStatus==="speaking"?"SPEAKING":voiceStatus==="needs-tap"?"TAP FOR AUDIO":voiceStatus==="unavailable"?"AUDIO UNAVAILABLE":"NARRATION"}</span></span>
+    <button type="button" className="hsSpeak" onClick={speak} aria-label={voiceStatus==="speaking"?"Stop HudHud narration":"Start HudHud presentation narration"} aria-live="polite">
+     {voiceStatus==="speaking"?"■ Stop audio":voiceStatus==="needs-tap"?"Enable audio":"▶ Hear HudHud"}
     </button>
    </div>
 
