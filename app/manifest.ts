@@ -1,9 +1,9 @@
 import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
  return {
-  "name": "1Muslim",
+  "name": "1Muslim.Live — HudHud AI App",
   "short_name": "1Muslim",
-  "description": "Learn · Connect · Reflect · Return",
+  "description": "AI-powered Muslim app with HudHud AI search, Qur’an learning, DeepWatch videos, prayer tools and Ummah community",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
