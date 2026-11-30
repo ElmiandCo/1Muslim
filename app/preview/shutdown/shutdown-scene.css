@@ -386,3 +386,62 @@
  .hs-offer .hsHudHudPlanPrice{font-size:21px}
  .hsStageThree .hsHeadline{font-size:33px}
 }
+
+
+/* Preview Home opening: independently licensed modest-fashion photograph
+   resolves first, then actual sports-car photographs as the urgent scene
+   begins. This is a background plane; not the third-party store screenshot. */
+.hsDemo{isolation:isolate}
+.hsBackdropCinematic{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;opacity:.56;transition:opacity .9s ease,filter .9s ease}
+.hsBackdropCinematic img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 28%;animation:hsPhotographicEntrance .85s ease-out both}
+.hsBackdropCinematic>i{position:absolute;inset:0;display:block;background:linear-gradient(90deg,#fffefaf0 0%,#fffffff5 25%,#ffffffab 54%,#ffffff93 100%),linear-gradient(0deg,#fffffff9 1%,transparent 43%,#ffffff8f 94%)}
+.hs-quiet .hsBackdropCinematic{opacity:.80}
+.hs-quiet .hsBackdropCinematic img{object-position:58% 28%}
+.hs-quiet .hsBackdropCinematic>i{background:linear-gradient(90deg,#ffffffc9,#ffffff81 49%,#ffffffe0),linear-gradient(0deg,#fff 1%,#ffffff57 45%,#ffffff78)}
+.hs-urgent .hsBackdropCinematic{opacity:.62;filter:saturate(1.3)}
+.hs-urgent .hsBackdropCinematic img{object-position:50% 62%}
+.hs-urgent .hsBackdropCinematic>i{background:linear-gradient(90deg,#ffffffba,#ffffffe0 48%,#ffffffb0),linear-gradient(0deg,#fff 1%,#ffffff3f 47%,#ffffff68)}
+.hs-offer .hsBackdropCinematic,.hs-reason .hsBackdropCinematic{opacity:.12;filter:blur(16px) saturate(.8)}
+.hs-open .hsBackdropCinematic{opacity:.09;filter:blur(19px)}
+.hsDemo .hsCore{z-index:2}
+.hsDemo .hsFooter{z-index:2}
+.hs-quiet .hsPhoto{background-position:center 36%}
+.hs-urgent .hsPhoto{background-position:center 61%}
+.hs-quiet .hsQuran{opacity:.9}
+/* The round original HudHud bird image is back on the $1 for-life scene.
+   A separate lock marker demonstrates the prototype's proposed locked state. */
+.hsTheaterAIGlyph{overflow:visible;background:linear-gradient(130deg,#d5fff0,#0e694b)}
+.hsTheaterAIGlyph img{display:block;width:81%;aspect-ratio:1;object-fit:cover;border:3px solid #e5ffee;border-radius:50%;box-shadow:0 0 27px #59ffa477,0 9px 20px #044b365c;filter:saturate(1.18)}
+.hsTheaterAIGlyph .hsTheaterLock{position:absolute;z-index:3;right:-10px;top:-13px;display:grid;place-items:center;width:37px;height:37px;border:2px solid #fff;border-radius:50%;background:#063a32;color:#fff;font-size:18px;box-shadow:0 8px 16px #063a3259}
+.hsTheaterTokenAI .hsTheaterAIGlyph{overflow:visible}
+.hsOriginalSearch{order:-1;position:sticky;top:7px;z-index:8;width:min(980px,100%);min-height:69px;margin:0 auto 16px;background:#f8fafa;box-shadow:0 12px 40px #123c361a,0 1px 0 #fff inset}
+.hsOriginalSearch .hsSearchHudDock{flex:0 0 51px;display:grid;place-items:center;width:51px;height:51px;padding:3px;background:#f3f5f5;border:1px solid #ccd9d6;border-radius:50%;box-shadow:0 7px 15px #173b3e15}
+.hsOriginalSearch .hsSearchHudDock img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%;box-shadow:0 0 0 1px #176f5299}
+.hsOriginalSearch .hsSearchHudDock:hover{background:#d8f0e6}
+.hsOriginalSearch .hsSearchClear{padding:0;border:0;background:transparent;color:#6c8381;min-height:38px;font-size:28px;line-height:1}
+.hsOriginalSearch .hsSearchClear:hover{color:#0c4637}
+.hsOriginalSearch .hsSearchHudDock:focus-visible,.hsOriginalSearch .hsSearchClear:focus-visible{outline:3px solid #168766;outline-offset:3px}
+@keyframes hsPhotographicEntrance{from{opacity:0;transform:scale(1.07);filter:blur(17px)}to{opacity:1;transform:scale(1);filter:blur(0)}}
+@media(max-width:680px){
+ .hsBackdropCinematic>i{background:linear-gradient(0deg,#fff 0%,#ffffffb0 44%,#ffffffd8),linear-gradient(90deg,#ffffff8e,#ffffffa1)}
+ .hs-quiet .hsBackdropCinematic{opacity:.65}
+ .hs-quiet .hsBackdropCinematic img{object-position:50% 25%}
+ .hs-urgent .hsBackdropCinematic{opacity:.55}
+ .hsOriginalSearch{position:sticky;top:4px;z-index:8;min-height:57px;order:-1;margin:1px auto 11px;padding:4px 5px 4px 12px;background:#fff}
+ .hsOriginalSearch .hsSearchHudDock{flex-basis:40px;width:40px;height:40px}
+ .hsOriginalSearch button[type="submit"]{min-height:42px;padding:4px 11px}
+ .hsOriginalSearch input{font-size:14px}
+ .hsTheaterAIGlyph .hsTheaterLock{width:26px;height:26px;right:-8px;top:-9px;font-size:14px}
+ .hsTheaterAIGlyph img{border-width:2px}
+}
+@media(max-width:370px){
+ .hsOriginalSearch button[type="submit"]{padding:4px 8px;font-size:11px}
+ .hsOriginalSearch .hsSearchHudDock{flex-basis:35px;width:35px;height:35px}
+ .hsOriginalSearch input{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){
+ .hsBackdropCinematic,.hsBackdropCinematic img{animation:none!important;transition:none!important}
+}
+@media(forced-colors:active){
+ .hsBackdropCinematic{display:none}
+}
