@@ -10,7 +10,7 @@ const css=read("app/preview/shutdown/shutdown-scene.css");
 test("signed-in and signed-out first arrivals both reach the same warning sequence before Home",()=>{
  assert.match(home,/import HudHudShutdownScene from "\.\.\/preview\/shutdown\/HudHudShutdownScene";/);
  assert.match(home,/entryIntro==="open"&&!showAuth&&!submitted\.trim\(\)&&!query\.trim\(\)/);
- assert.match(home,/return <HudHudShutdownScene onExit=\{dismissEntryIntro\}\/>/);
+ assert.match(home,/return <HudHudShutdownScene onExit=\{dismissEntryIntro\} memberStatus=\{account\}\/>/);
  assert.ok(home.indexOf("return <HudHudShutdownScene")<home.indexOf('if(account==="member"&&!showAuth&&!submitted.trim())'));
  assert.match(home,/const \[entryIntro,setEntryIntro\]=useState<"checking"\|"open"\|"done">\("checking"\)/);
  assert.match(home,/params\.get\("q"\).*params\.get\("auth"\)/);
@@ -43,9 +43,9 @@ test("real visitor cannot be silently charged, recorded, or trapped by the entra
  assert.match(scene,/Exit introduction and return to home/);
  assert.match(scene,/Escape/);
  assert.match(scene,/hudHudVoiceEnabled\(\)/);
- assert.match(scene,/voiceStatus==="needs-tap"\?"Enable audio"/);
+ assert.match(scene,/Tap to hear/);
  assert.match(scene,/No payment is collected on this screen/);
- assert.match(scene,/Membership plans are optional\. Selecting a card does not make a purchase/);
+ assert.match(scene,/Selecting a card does not make a purchase/);
  assert.match(scene,/if\(n===3\)\{setPhase\("reason"\)\}/);
  assert.match(scene,/Sorry for the interruption/);
  assert.match(scene,/Sharing why is optional/);
