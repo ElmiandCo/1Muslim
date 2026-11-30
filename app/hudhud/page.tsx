@@ -787,7 +787,7 @@ export default function HudHudPage(){
      <button className="hudPlus" type="button" aria-label="More HudHud actions" aria-expanded={actionsOpen} onClick={()=>setActionsOpen(!actionsOpen)}><Glyph name="plus"/></button>
      <textarea ref={input} rows={1} inputMode="text" value={draft} maxLength={HUDHUD_MAX_INPUT_CHARS} autoComplete="off" aria-label="Ask HudHud" placeholder={exhausted?"Type a navigation command or exit":"Ask HudHud"} onFocus={()=>{setFocused(true);stopVoice(true);if(storyboard?.playing)cancelStoryboard()}} onBlur={()=>setFocused(false)} onChange={event=>setDraft(limitHudHudInput(event.target.value))}
       onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing&&window.matchMedia("(hover: hover) and (pointer: fine)").matches){event.preventDefault();void ask()}}}
-      disabled={busy}/>
+      aria-busy={busy}/>
     </div>
     {draft.trim()?<button className="hudMic hudSend" aria-label={exhausted?"Submit typed navigation command":"Send question"} type="submit" disabled={busy}><Glyph name="send"/></button>:<button className={"hudMic"+(listening?" isActive":"")} type="button" aria-label={listening?"Pause HudHud listening":micPaused?"Resume HudHud listening":"Start listening"} aria-pressed={listening} onClick={()=>startVoice("manual")} disabled={busy||exhausted}><Glyph name="mic"/></button>}
     <button className="hudEnd" type="button" aria-label="Exit HudHud to Search Home without reopening introduction" title="Exit HudHud" onClick={close}><Glyph name="close"/></button>
