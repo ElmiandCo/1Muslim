@@ -49,7 +49,7 @@ export default function GlobalCinematicAccess({children}:{children:ReactNode}){
   try{sessionStorage.setItem(SESSION_KEY,"dismissed")}catch{}
   setStatus("ready");
  },[]);
- const seePlans=useCallback(()=>{router.push("/membership")},[router]);
+ const seePlans=useCallback((plan:"lifetime"|"unlocked"|"business")=>{router.push("/membership?plan="+plan)},[router]);
  if(exempt||status==="ready")return <>{children}</>;
  if(status==="checking")return <div className="accessChecking" role="status" aria-label="Preparing 1Muslim" style={{minHeight:"100dvh",display:"grid",placeItems:"center",background:"linear-gradient(140deg,#f7fbfa,#dcebe9)",color:"#163d36",fontFamily:"system-ui,sans-serif"}}><span style={{fontWeight:850,fontSize:"clamp(28px,7vw,42px)",letterSpacing:"-.075em"}}>1Muslim<span style={{fontSize:".55em",color:"#b28b4a"}}>.Live</span></span></div>;
  return <HudHudAccessPresentation onExit={finish} onViewPlans={seePlans}/>;
