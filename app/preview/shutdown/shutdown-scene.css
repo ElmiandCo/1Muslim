@@ -834,3 +834,63 @@
 }
 .hsAccountHelp .hsHelpVoice:focus-visible{outline:3px solid #56acc7;outline-offset:3px}
 @media(forced-colors:active){.hsAccountHelp .hsHelpVoice{background:ButtonFace;color:ButtonText;border:1px solid ButtonText}}
+
+/* HudHud's shared AI voice: one clear replay/stop control.
+ * A visitor can additionally enable listening to interrupt the intro. */
+.hsVoiceRail .hsIntroMic{
+ min-height:42px;padding:8px 13px;border-radius:99px;
+ border:1px solid #b5d4db;background:#f6fcff;color:#245a70;
+ font-weight:720;font-size:11px;white-space:nowrap;
+}
+.hsVoiceRail .hsIntroMic[aria-pressed="true"]{
+ border-color:#57a693;background:#e4f7f0;color:#12624a;
+ box-shadow:inset 0 1px #fff9;
+}
+.hsVoiceRail .hsSpeak{min-height:44px;font-size:12px!important}
+.hsInterruptionCard{
+ position:relative;z-index:8;margin:8px auto;padding:clamp(14px,3vw,22px);
+ width:min(520px,100%);border-radius:24px;
+ background:linear-gradient(130deg,#fffffffa,#eaf6fcee);
+ border:1px solid #aacdda;box-shadow:0 13px 40px #1239522b;
+ color:#173e4b;display:flex;flex-direction:column;gap:8px;
+ animation:hsTextFromWhite .32s ease-out both;
+}
+.hsInterruptionKicker{font-size:10px;font-weight:800;letter-spacing:.17em;color:#25818a}
+.hsInterruptionCard small{font-size:12px;color:#53717a}
+.hsInterruptionCard strong{font-size:clamp(20px,4.6vw,28px);line-height:1.14;letter-spacing:-.04em}
+.hsInterruptionCard p{margin:0;color:#496774;font-size:13px;line-height:1.5}
+.hsMembershipGuidance{
+ display:flex;flex-direction:column;align-items:center;gap:7px;
+ padding:13px 16px;margin:8px auto;border-radius:17px;
+ width:min(680px,100%);border:1px solid #c7e3e6;
+ background:#f6fcfdec;color:#234954;text-align:center;
+}
+.hsMembershipGuidance strong{font-size:15px;font-weight:770}
+.hsMembershipGuidance p{margin:0;font-size:12px;line-height:1.5}
+.hsMembershipGuidance small{font-size:10px;line-height:1.4;color:#607a83}
+.hsMemberSignIn{
+ display:inline-flex;align-items:center;justify-content:center;
+ min-height:41px;padding:9px 16px;border:1px solid #b5d6dd;
+ border-radius:999px;background:#e8f7fb;color:#175a70!important;
+ font-size:12px;font-weight:730;text-decoration:none;
+}
+.hsMemberSignIn:focus-visible,.hsIntroMic:focus-visible{
+ outline:3px solid #3e97b9;outline-offset:3px;
+}
+.hsRateLifetime:is(button){cursor:pointer;font:inherit;color:inherit}
+.hsRateLifetime[aria-pressed="true"]{
+ border-color:#69c9bb;box-shadow:0 8px 24px #20786935;
+}
+@media(max-width:680px){
+ .hsVoiceRail .hsIntroMic{flex-shrink:0;min-height:39px;padding:7px 10px;font-size:11px}
+ .hsInterruptionCard{margin:6px 0;border-radius:19px;padding:12px}
+ .hsMembershipGuidance{padding:11px 10px}
+ .hsMembershipGuidance p{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){
+ .hsInterruptionCard{animation:none!important;transition:none!important}
+}
+@media(forced-colors:active){
+ .hsInterruptionCard,.hsMembershipGuidance{background:Canvas;color:CanvasText;border:1px solid CanvasText}
+ .hsVoiceRail .hsIntroMic,.hsMemberSignIn{background:ButtonFace;color:ButtonText;border:1px solid ButtonText}
+}
