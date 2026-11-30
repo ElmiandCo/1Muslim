@@ -142,7 +142,11 @@ export default function SearchHub() {
   useEffect(()=>{
     const params=new URLSearchParams(window.location.search);
     const isDirect=Boolean(params.get("q")?.trim()||params.get("auth")||params.get("next"));
-    setEntryIntro(!isDirect&&params.get("intro")!=="0"?"open":"done");
+    // A visitor coming BACK from HudHud must never be redirected into a
+    // new fullscreen welcome/lock scene, including iPhone swipe-back.
+    let returnedFromHudHud=false;
+    try{returnedFromHudHud=window.sessionStorage.getItem("1muslim:hudhud:exit-bypass")==="1"}catch{}
+    setEntryIntro(!isDirect&&!returnedFromHudHud&&params.get("intro")!=="0"?"open":"done");
   },[]);
   const dismissEntryIntro=()=>setEntryIntro("done");
   const [account,setAccount]=useState<"checking"|"guest"|"member">("checking");
