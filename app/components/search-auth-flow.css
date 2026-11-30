@@ -45,3 +45,11 @@
 
 .dsInlineAuthRecoveryCue{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 16px;border:1px solid #e7eee8;background:#f6faf7;border-radius:999px;color:#5b7263;font-size:11px;animation:dsAuthSlide .3s ease-out both}
 .dsInlineAuthRecoveryCue button{border:0;background:transparent;color:#286b4f;font-weight:750;font-size:11px;white-space:nowrap;text-decoration:underline;text-underline-offset:4px}
+
+/* HudHud stays present through the secure membership account-details stage. */
+.dsInlineMembershipGuide{display:flex;align-items:center;gap:10px;border:1px solid #cce5da;background:linear-gradient(130deg,#fdfefd,#e8f6f0);padding:13px;border-radius:17px;margin:10px 0 18px;box-shadow:0 10px 22px #126d5a14}
+.dsInlineMembershipGuide img{width:47px;height:47px;flex:0 0 47px;object-fit:contain}
+.dsInlineMembershipGuide p{font-size:12px;line-height:1.5;color:#35665c;margin:0;flex:1;text-align:left}
+.dsInlineMembershipGuide p strong{display:block;font-size:11px;font-weight:800;color:#166852;margin-bottom:4px}
+.dsInlineMembershipGuide button{border:1px solid #a4d2c0;border-radius:999px;padding:8px 11px;background:#fff;color:#235b4e;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap}
+@media(max-width:380px){.dsInlineMembershipGuide{gap:7px;padding:10px}.dsInlineMembershipGuide img{width:35px;height:35px;flex-basis:35px}.dsInlineMembershipGuide p{font-size:11px}.dsInlineMembershipGuide button{padding:7px}}
