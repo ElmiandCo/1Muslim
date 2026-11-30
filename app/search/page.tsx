@@ -11,6 +11,8 @@ import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import SearchAuthFlow,{type SearchAuthMode} from "../components/SearchAuthFlow";
 import dynamic from "next/dynamic";
 const HudHudShahadaV2=dynamic(()=>import("../components/HudHudShahadaV2"),{ssr:false,loading:()=>null});
+// Preview-only cinematic entrance. It must never trigger on the live domain.
+const HudHudShutdownScene=dynamic(()=>import("../preview/shutdown/HudHudShutdownScene"),{ssr:false,loading:()=>null});
 import Link from "next/link";
 import WebSearchPanel,{type GlobalSearchMode} from "../components/WebSearchPanel";
 import { useSearchMagneticMotion } from "./useSearchMagneticMotion";
@@ -131,6 +133,7 @@ export default function SearchHub() {
   },[]);
   // The same Search Home renders for visitors and members; only account actions differ.
   const [account,setAccount]=useState<"checking"|"guest"|"member">("checking");
+  const [showShutdownScene,setShowShutdownScene]=useState(false);
   useEffect(()=>{
     let active=true;
     const db=createClient();
@@ -268,6 +271,23 @@ export default function SearchHub() {
   };
   const homeMode=!query.trim();
   useEffect(()=>{
+    // Auto-play the cinematic SCENE for guest visitors too (and members)
+    // on *preview domains only*. Do not interfere with signed-in identity,
+    // searches, auth/Shahada, or the real 1muslim.live production entrance.
+    if(account==="checking"||authMode!==null||!homeMode||submitted.trim())return;
+    const {hostname,search:locationSearch}=window.location;
+    const isPreview=(hostname==="localhost"||hostname==="127.0.0.1"||hostname.endsWith(".vercel.app"));
+    if(!isPreview)return;
+    const params=new URLSearchParams(locationSearch);
+    if(params.has("q")||params.has("auth")||params.get("shutdown")==="off")return;
+    const key="1muslim:hudhud-shutdown-home-scene:auto:v1";
+    try{
+      if(window.sessionStorage.getItem(key)==="seen")return;
+      window.sessionStorage.setItem(key,"seen");
+    }catch{/* Keep demo available even when storage is disabled. */}
+    setShowShutdownScene(true);
+  },[account,authMode,homeMode,submitted]);
+  useEffect(()=>{
     // Keep the browser safe-area/toolbar color consistent with the visible
     // white Search Home or explicitly selected Results day/night appearance.
     window.dispatchEvent(new CustomEvent("1muslim:route-appearance",{
@@ -277,7 +297,9 @@ export default function SearchHub() {
   const showAuth=authMode!==null;
   // Sign-in keeps users on the actual Search Home, not a second Profile page.
   // Full directory results remain available on explicit /search?q= deep links.
-  if(account==="member"&&!showAuth&&!submitted.trim())return <SearchMemberHome onSignOut={signOut} onOpenResults={term=>commit(term,"push")}/>;
+  if(account==="member"&&!showAuth&&!submitted.trim())
+    return showShutdownScene?<HudHudShutdownScene onExit={()=>setShowShutdownScene(false)}/>
+      :<SearchMemberHome onSignOut={signOut} onOpenResults={term=>commit(term,"push")}/>;
   return <main ref={magneticRoot} className={"dsPage "+(homeMode?"dsHomeMode dsIntro"+(introStage==="pending"?"Pending":introStage==="playing"?"Playing":"Done"):"dsResultsMode "+(resultsNight?"dsResultsNight":"dsResultsDay"))+(showAuth?" dsInlineAuthOpen":"")+(authLeaving?" dsInlineAuthLeaving":"")}>
     <nav className="dsHomeUtilities" aria-label="Account shortcuts">
       <button type="button" className="dsUtilityButton dsGuestVoice" aria-label={guestVoice?"Mute HudHud voice":"Enable HudHud voice"} title={guestVoice?"HudHud voice on":"HudHud voice off"} aria-pressed={guestVoice} onClick={switchGuestVoice}>
@@ -373,6 +395,8 @@ export default function SearchHub() {
     </div>}
 
 
+    {showShutdownScene&&account==="guest"&&!showAuth&&homeMode&&!submitted.trim()&&
+      <HudHudShutdownScene onExit={()=>setShowShutdownScene(false)}/>}
     {account==="member"&&signoutConfirm&&<div className="dsSignoutBackdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setSignoutConfirm(false)}}>
       <div className="dsSignoutDialog" role="dialog" aria-modal="true" aria-labelledby="dsSignoutTitle">
         <h2 id="dsSignoutTitle">Sign out of 1Muslim?</h2>

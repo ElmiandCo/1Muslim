@@ -1,0 +1,255 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import test from "node:test";
+
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+const route=read("app/preview/shutdown/page.tsx");
+const scene=read("app/preview/shutdown/HudHudShutdownScene.tsx");
+const css=read("app/preview/shutdown/shutdown-scene.css");
+
+test("preview only, with a static home backdrop and no live auth, payment or Shahada gating",()=>{
+ assert.match(route,/ShutdownHomePreviewPage/);
+ assert.match(route,/inert className="hsHomeBackdrop"/);
+ assert.match(route,/<HudHudShutdownScene\/>/);
+ assert.doesNotMatch(route,/SearchHub\s+from|createClient|fetch\(|getUser|AuthStateChange/);
+ assert.match(scene,/HUDHUD AI <span className="hsFlagSeparate">\/ MEMBER INFORMATION/);
+ assert.match(scene,/NO PAYMENT COLLECTED HERE/);
+ assert.match(scene,/Membership plans are optional\. Selecting a card does not make a purchase/);
+ assert.match(scene,/href="\/search"/);
+ assert.doesNotMatch(scene,/stripe|checkout\.sessions|paymentIntent|\/api\/stripe|supabase|createClient|localStorage|sessionStorage|fetch\(/i);
+ assert.doesNotMatch(scene,/CONCEPT PREVIEW|Enter · Preview only|This was a presentation preview|No thanks recorded in this demo/);
+ assert.match(scene,/headline:"This part isn’t for kids."/);
+});
+
+test("No thanks requires three deliberate taps, and feedback is private and optional",()=>{
+ assert.match(scene,/const \[noThanks,setNoThanks\]=useState\(0\)/);
+ assert.match(scene,/Math\.min\(3,noThanks\+1\)/);
+ assert.match(scene,/if\(n===3\)\{setPhase\("reason"\)\}/);
+ assert.match(scene,/>No thanks <small>\{noThanks\}\/3<\/small>/);
+ assert.match(scene,/Sharing why is entirely optional/);
+ assert.match(scene,/Sharing why is entirely optional|Would you like to share why\?/);
+ assert.match(scene,/type="button" className="hsDecline" onClick=\{enter\}>Skip question/);
+ assert.match(scene,/Your response is not submitted, saved, or attached to your profile/);
+ assert.doesNotMatch(scene,/minLength=\{10\}|minLength="10"|required=\{true\}|required minLength/);
+});
+
+test("licensed stock photography shows hijabi fashion first then fast cars, while voice remains independent",()=>{
+ assert.ok(scene.includes("https://images.pexels.com/photos/8070602/pexels-photo-8070602.jpeg"));
+ assert.ok(scene.includes("https://images.unsplash.com/photo-1494976388531-d1058494cdd8"));
+ assert.ok(scene.includes("https://images.unsplash.com/photo-1503376780353-7e6692767b70"));
+ assert.ok(scene.includes('const visibleFrame=phase==="intro"?FRAMES[0]'));
+ assert.ok(scene.includes('phase==="warning"?FRAMES[frame===0?1:frame]'));
+ assert.ok(scene.includes('className="hsBackdropCinematic"'));
+ assert.ok(scene.includes('key={visibleFrame.asset}'));
+ assert.ok(scene.includes("phase!==\"warning\""));
+ assert.ok(css.includes(".hs-quiet .hsBackdropCinematic"));
+ assert.ok(css.includes(".hs-urgent .hsBackdropCinematic"));
+ assert.ok(css.includes(".hs-offer .hsBackdropCinematic"));
+ assert.ok(css.includes("@keyframes hsPhotographicEntrance"));
+ assert.ok(scene.includes("window.speechSynthesis?.cancel()"));
+ assert.ok(scene.includes("This part isn’t for kids."));
+ assert.ok(scene.includes("HudHud will help you find your show"));
+ assert.ok(scene.includes("while HudHud talks to the grown-ups"));
+ assert.ok(scene.includes("Grown-ups, I have some important information for you"));
+ assert.doesNotMatch(scene,/A cinematic preview of a proposed entrance|Access interrupted\.|Nobody is being shut out/);
+ assert.doesNotMatch(scene,/getUserMedia|SpeechRecognition|\.requestPermission/);
+});
+
+test("three owner-defined price tiers are explicit and not silently converted to lifetime HudHud",()=>{
+ assert.ok(scene.includes("ONE_MUSLIM_LIFETIME_DOLLARS=1"));
+ assert.ok(scene.includes("UNLOCKED_MONTHLY_DOLLARS=15.99"));
+ assert.ok(scene.includes("PRO_ANNUAL_DOLLARS=100"));
+ assert.ok(scene.includes("1MUSLIM PRO"));
+ assert.ok(scene.includes("1MUSLIM UNLOCKED"));
+ assert.ok(scene.includes("fifteen dollars and ninety-nine cents per month"));
+ assert.doesNotMatch(scene,/\$9\.99|nine dollars and ninety-nine cents|1Muslim Business/i);
+ assert.ok(scene.includes('headline:"$1.00. For life."'));
+ assert.ok(scene.includes("SECURITY ACCESS"));
+ assert.ok(scene.includes("Lifetime basic access"));
+ assert.ok(scene.includes("Extra HudHud requests and submissions"));
+ assert.ok(scene.includes("Annual premium membership"));
+ assert.ok(scene.includes("Optional monthly subscription"));
+ assert.ok(scene.includes("PER<br/>MONTH"));
+ assert.ok(scene.includes("PER<br/>YEAR"));
+ assert.ok(scene.includes('type OptionalPlan="none"|"unlocked"|"pro"'));
+ assert.ok(scene.includes('useState<OptionalPlan>("none")'));
+ assert.ok(scene.includes('setOptionalPlan("none")'));
+ assert.ok(scene.includes('setOptionalPlan(v=>v==="unlocked"?"none":"unlocked")'));
+ assert.ok(scene.includes('setOptionalPlan(v=>v==="pro"?"none":"pro")'));
+ assert.ok(scene.includes('aria-pressed={optionalPlan==="unlocked"}'));
+ assert.ok(scene.includes('aria-pressed={optionalPlan==="pro"}'));
+ assert.ok(scene.includes("ONE_MUSLIM_LIFETIME_DOLLARS*(extra+1)"));
+ assert.ok(scene.includes('price(lifetimeTotal)'));
+ assert.ok(scene.includes('price(UNLOCKED_MONTHLY_DOLLARS)+"/month for Unlocked"'));
+ assert.ok(scene.includes('price(PRO_ANNUAL_DOLLARS)+"/year for 1Muslim Pro"'));
+ assert.ok(scene.includes("const EXTRAS=[1,5,10,25,100,1000,10000,1000000]"));
+ assert.ok(scene.includes("setExtra(n)"));
+ assert.ok(scene.includes("Just me"));
+ assert.ok(scene.includes("No payment is collected on this screen"));
+ assert.ok(scene.includes("Continue to 1Muslim"));
+ assert.ok(scene.includes("Welcome to 1Muslim.Live."));
+ assert.ok(scene.includes('className="hsRateCards"'));
+ assert.ok(scene.includes('className="hsRateCard hsRateLifetime"'));
+ assert.ok(css.includes(".hs-offer .hsRateCards"));
+ assert.ok(css.includes(".hs-offer .hsRateCards .hsRateCard"));
+ assert.ok(css.includes(".hsPriceSummary"));
+ assert.ok(scene.includes('className="hsRateCards" role="group" aria-label="Three 1Muslim membership price cards"'));
+ assert.equal((scene.match(/className="hsRateCard hsRateLifetime"/g)||[]).length,1);
+ assert.equal((scene.match(/aria-pressed=\{optionalPlan===/g)||[]).length,2);
+ assert.ok(css.includes("grid-template-columns:repeat(3,minmax(0,1fr))"));
+ assert.ok(css.includes("grid-template-columns:repeat(2,minmax(0,1fr))"));
+ assert.doesNotMatch(scene,/HUDHUD_LIFETIME_DOLLARS|HUDHUD_MONTHLY_PRESENTATIONS|centsToMoney|One cent for life/);
+ assert.doesNotMatch(scene,/user_id|billingId|payment_method|charge\.create/);
+});
+test("accurate Quran source, accessible urgent scene, reduced-motion override and escape to real home",()=>{
+ assert.match(scene,/THE QUR’AN • 25:30/);
+ assert.match(scene,/Sahih International translation/);
+ assert.match(scene,/aria-modal="true"/);
+ assert.match(scene,/aria-label="HudHud welcome and membership information"/);
+ assert.match(scene,/Replay entrance animation/);
+ assert.match(scene,/Exit introduction and return to home/);
+ assert.match(scene,/window.location.assign\("\/search"\)/);
+ assert.match(scene,/document.addEventListener\("keydown",keydown\)/);
+ assert.match(scene,/hsVisualPaused/);
+ assert.match(css,/animation-play-state:paused!important/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
+ assert.ok(scene.includes('if(reduced.current){if(phase==="intro"||phase==="warning")setPhase("offer");return}'));
+ assert.match(css,/@media\(forced-colors:active\)/);
+ assert.match(css,/hsHeadlineFromWhite/);
+ assert.match(css,/hsQuranMaterialize/);
+ assert.match(css,/hsDemo \:where\(button,a\):focus-visible|hsDemo button:focus-visible/);
+ assert.match(scene,/Take your time\. Your choice to continue is yours/);
+});
+
+test("guest and member Search Home automatically launch the scene once on preview domains only",()=>{
+ const home=read("app/search/page.tsx");
+ assert.match(home,/const \[showShutdownScene,setShowShutdownScene\]=useState\(false\)/);
+ assert.match(home,/HudHudShutdownScene=dynamic\(/);
+ assert.match(home,/if\(account==="checking"\|\|authMode!==null\|\|!homeMode\|\|submitted\.trim\(\)\)return/);
+ assert.match(home,/hostname\.endsWith\("\.vercel\.app"\)/);
+ assert.match(home,/if\(!isPreview\)return/);
+ assert.match(home,/params\.has\("q"\)\|\|params\.has\("auth"\)\|\|params\.get\("shutdown"\)==="off"/);
+ assert.match(home,/window\.sessionStorage\.getItem\(key\)==="seen"/);
+ assert.match(home,/window\.sessionStorage\.setItem\(key,"seen"\)/);
+ assert.match(home,/if\(account==="member"&&!showAuth&&!submitted\.trim\(\)\)/);
+ assert.match(home,/return showShutdownScene\?<HudHudShutdownScene onExit=\{\(\)=>setShowShutdownScene\(false\)\}/);
+ assert.match(home,/showShutdownScene&&account==="guest"&&!showAuth&&homeMode&&!submitted\.trim\(\)/);
+ assert.match(scene,/export default function HudHudShutdownScene\(\{onExit\}:\{onExit\?:\(\)=>void\}\)/);
+ assert.match(scene,/if\(onExitRef\.current\)onExitRef\.current\(\)/);
+ assert.match(scene,/event\.preventDefault\(\);onExit\(\)/);
+ assert.doesNotMatch(home,/createClient\(\)\.from\("profile_payment/);
+});
+
+
+test("third slide is person-free 3D CSS/SVG with actual HudHud bird icon with actual Search Home-style working search",()=>{
+ assert.ok(scene.includes('phase==="offer"?<div className="hsPriceTheater"'));
+ assert.ok(scene.includes('hsTheaterTokenShield'));
+ assert.ok(scene.includes('hsTheaterTokenAI'));
+ assert.ok(scene.includes('hsTheaterTokenPro'));
+ assert.ok(scene.includes('hsTheaterRingOuter'));
+ assert.ok(scene.includes('hsRateGlyphLifetime'));
+ assert.ok(scene.includes('hsHudHudPlanGlyphAI'));
+ assert.ok(scene.includes('hsHudHudPlanGlyphPro'));
+ assert.ok(!scene.includes("man.jpg"));
+ assert.ok(!scene.includes("portrait"));
+ assert.ok(css.includes(".hsStageThree"));
+ assert.ok(css.includes(".hsTheaterToken"));
+ assert.ok(css.includes("@keyframes hsTokenArrival"));
+ assert.ok(css.includes(".hsOriginalSearch"));
+ assert.ok(css.includes(".hs-offer .hsOffer"));
+ assert.ok(scene.includes('className="hsOriginalSearch"'));
+ assert.equal(scene.match(/className="hsOriginalSearch"/g)?.length,1);
+ assert.ok(scene.indexOf('className="hsOriginalSearch"')<scene.indexOf('hsPriceTheater'));
+ assert.ok(scene.includes('className="hsSearchHudDock"'));
+ assert.ok(scene.includes('window.location.assign("/hudhud")'));
+ assert.ok(css.includes(".hsOriginalSearch{order:-1;position:sticky;"));
+ assert.ok(css.includes(".hsTheaterAIGlyph img"));
+ assert.ok(scene.includes('role="search" aria-label="Original Search Home search bar"'));
+ assert.ok(scene.includes('placeholder={searchHint}'));
+ assert.ok(scene.includes('"Search 1Muslim with HudHud","Search the Qur’an"'));
+ assert.ok(scene.includes('phase==="offer"||phase==="reason"||phase==="unlocked"'));
+ assert.ok(scene.includes('window.matchMedia("(prefers-reduced-motion: reduce)")'));
+ assert.ok(scene.includes('onSubmit={submitSceneSearch}'));
+ assert.ok(scene.includes('window.location.assign("/search?q="+encodeURIComponent(value))'));
+ assert.ok(scene.includes('const [sceneSearch,setSceneSearch]=useState("")'));
+ assert.ok(scene.includes("setSceneSearch(\"\")"));
+});
+test("every cinematic slide attempts narration; Safari's audio lock shows an explicit one-tap fallback",()=>{
+ assert.ok(scene.includes('const [voiceStatus,setVoiceStatus]=useState<"off"|"speaking"|"ready"|"needs-tap"|"unavailable">("off")'));
+ assert.ok(scene.includes('const narrate=(automatic:boolean)=>'));
+ assert.ok(scene.includes('new SpeechSynthesisUtterance(SCRIPTS[phase].spoken)'));
+ assert.ok(scene.includes('try{synth.speak(utterance)}'));
+ assert.ok(scene.includes('const timer=window.setTimeout(()=>narrate(true),150)'));
+ assert.ok(scene.includes('},[phase,round])'));
+ assert.ok(scene.includes('onstart=()=>'));
+ assert.ok(scene.includes('onend=()=>'));
+ assert.ok(scene.includes('setHoldSpeech(true)'));
+ assert.ok(scene.includes('setHoldSpeech(false)'));
+ assert.ok(scene.includes('automatic?"needs-tap":"unavailable"'));
+ assert.ok(scene.includes('voiceStatus==="needs-tap"?"Enable audio"'));
+ assert.ok(scene.includes('const ticket=audioTicket.current'));
+ assert.ok(scene.includes('if(audioTicket.current!==ticket)return'));
+ assert.ok(scene.includes('const speak=()=>'));
+ assert.ok(scene.includes('narrate(false)'));
+});
+
+
+test("premium sponsorship panel is general, visually animated, and $1 each, with no demographic or beneficiary profiling",()=>{
+ assert.ok(scene.includes('className="hsSponsorFocus"'));
+ assert.ok(scene.includes('How many Muslims would you like to sponsor'));
+ assert.ok(scene.includes('SHARE THE ACCESS'));
+ assert.ok(scene.includes('$1 / PERSON · FOR LIFE'));
+ assert.ok(scene.includes('className="hsCommunityVisual"'));
+ assert.ok(scene.includes('className={"hsCommunityPerson"+(index<extra?" hsCommunityPersonActive":"")}'));
+ assert.ok(scene.includes('Array.from({length:sponsorCount}'));
+ assert.ok(scene.includes('key={extra}'));
+ assert.ok(scene.includes('const changeSponsors=(delta:number)=>setExtra(current=>Math.max(0,Math.min(1_000_000,current+delta)))'));
+ assert.ok(scene.includes('onClick={()=>changeSponsors(-1)}'));
+ assert.ok(scene.includes('onClick={()=>changeSponsors(1)}'));
+ assert.ok(scene.includes('onClick={()=>changeSponsors(5)}'));
+ assert.ok(scene.includes('onClick={()=>changeSponsors(10)}'));
+ assert.ok(scene.includes('role="group" aria-label="Adjust Muslims sponsored"'));
+ assert.ok(scene.includes('aria-live="polite" aria-atomic="true"'));
+ assert.ok(scene.includes('details className="hsSponsorMore"'));
+ assert.ok(scene.includes('onClick={()=>setExtra(n)}'));
+ assert.ok(scene.includes('className="hsRateCards"'));
+ assert.doesNotMatch(scene, /<details className="hsPlanDisclosure"/);
+ assert.ok(scene.includes('hsRateUnlocked'));
+ assert.ok(scene.includes('hsRateBusiness'));
+ assert.ok(scene.includes('No complicated choices.'));
+ assert.ok(css.includes('.hsSponsorFocus{'));
+ assert.ok(css.includes('.hsCommunityPersonActive{'));
+ assert.ok(css.includes('@keyframes hsCommunityAppear'));
+ assert.ok(css.includes('.hs-offer .hsRateCards'));
+ assert.ok(css.includes('@media(max-width:680px)'));
+ assert.doesNotMatch(scene,/sponsor (your )?(child|kid|family|adult|husband|wife)|choose (a )?(boy|girl)/i);
+ assert.doesNotMatch(scene,/recipient_id|beneficiary_id|beneficiaryProfile|sponsor_payment_id/i);
+});
+
+test("declined visitors can view both accurately sourced Qur'an verses without payment pressure",()=>{
+ assert.match(scene,/showRefusalVerses=noThanks>0&&\(phase==="reason"\|\|phase==="unlocked"\)/);
+ assert.match(scene,/THE QUR’AN • 25:30/);
+ assert.match(scene,/THE QUR’AN • 94:5–6/);
+ assert.match(scene,/وَقَالَ الرَّسُولُ يَا رَبِّ/);
+ assert.match(scene,/فَإِنَّ مَعَ الْعُسْرِ يُسْرًا/);
+ assert.match(scene,/with hardship \[will be\] ease/);
+ assert.match(scene,/Choosing not to pay is not abandoning the Qur’an/);
+ assert.ok(css.includes(".hsRefusalVerses"));
+ assert.ok(css.includes(".hsStagePerspectiveVerses"));
+ assert.ok(scene.includes('querySelector<HTMLElement>(".hsStagePerspectiveVerses")?.scrollIntoView({'));
+ assert.ok(css.includes("scroll-margin-top:86px"));
+ assert.ok(css.includes("@media(max-width:680px)"));
+ assert.doesNotMatch(scene,/payment (means|is) abandoning|pay or (sin|disbelieve)/i);
+});
+
+
+test("spoken introduction and displayed rates agree: $1 lifetime, $15.99 monthly, $100 annual",()=>{
+ assert.match(scene,/UNLOCKED_MONTHLY_DOLLARS=15\.99/);
+ assert.match(scene,/PRO_ANNUAL_DOLLARS=100/);
+ assert.match(scene,/ONE_MUSLIM_LIFETIME_DOLLARS=1/);
+ assert.match(scene,/fifteen dollars and ninety-nine cents per month/);
+ assert.match(scene,/1Muslim Pro is one hundred dollars per year/);
+ assert.match(scene,/Select optional 1Muslim Unlocked for \$15\.99 per month/);
+ assert.match(scene,/Select optional 1Muslim Pro for \$100 per year/);
+ assert.doesNotMatch(scene,/9\.99|\$10\.00|1MUSLIM BUSINESS|one hundred dollars for life/i);
+});
