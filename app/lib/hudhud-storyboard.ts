@@ -1,6 +1,6 @@
 import type {HudHudLine,HudHudImage,HudHudMatch} from "../hudhud/HudHudFocusStage";
 import {hudHudSlideWindow,selectHudHudNarrationBeats} from "./hudhud-slide-timeline.ts";
-import {approvedHudHudVideoClip,type HudHudVideoClip} from "./hudhud-video-scene";
+import {approvedHudHudVideoClip,type HudHudVideoClip} from "./hudhud-video-scene.ts";
 
 /** Visual scenes may only present evidence already returned by trusted HudHud
  * endpoints. A language-model citation is NOT a verified hadith. */
