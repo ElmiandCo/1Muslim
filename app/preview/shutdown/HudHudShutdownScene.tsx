@@ -389,7 +389,7 @@ export default function HudHudShutdownScene({onExit,memberStatus="guest"}:{onExi
       ▶ Begin with HudHud
      </button>
      <button type="button" className="hsEntryListen" aria-pressed={entryListening==="listening"}
-      onClick={startIntake}>{entryListening==="listening"?"■ Stop listening":"🎙 Listen"}</button>
+      onClick={()=>startIntake()}>{entryListening==="listening"?"■ Stop listening":"🎙 Listen"}</button>
     </div>
     <label className="hsEntryDictation">
      <span>Type or dictate your first words</span>
