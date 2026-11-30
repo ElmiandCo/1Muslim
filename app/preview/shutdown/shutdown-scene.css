@@ -239,3 +239,150 @@
  .hsHudHudPlan,.hsGreen,.hsDecline,.hsSmallButton,.hsSponsorChoices button,.hsSpeak{border:2px solid ButtonText!important;color:ButtonText!important;background:Canvas!important}
  .hsQuran,.hsOffer,.hsReason,.hsUnlocked{border:1px solid CanvasText;background:Canvas}
 }
+
+
+/* Release preview · slide 3 — dimensional UI, not a photograph of anyone.
+   Symbols are first-party inline SVG/CSS so the assets render immediately. */
+.hsStageThree{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);min-height:clamp(245px,31vh,355px);gap:clamp(15px,3vw,45px)}
+.hsPriceTheater{position:relative;isolation:isolate;min-height:300px;width:100%;max-width:550px;margin-inline:auto;perspective:960px;transform-style:preserve-3d;overflow:visible}
+.hsTheaterHalo{position:absolute;z-index:-1;inset:-6% 0 1%;border-radius:50%;background:radial-gradient(ellipse at 50% 45%,#bbebd89e 0,#d8f4ec81 25%,#edf9f400 72%);filter:blur(11px);animation:hsHaloBreath 6s ease-in-out infinite alternate}
+.hsTheaterRing{position:absolute;inset:17% -5% 0;border:2px solid #38bd8269;border-radius:50%;transform:rotateX(68deg) rotateZ(-22deg);box-shadow:0 0 22px #42c38c52,inset 0 0 20px #1b956733}
+.hsTheaterRingInner{inset:31% 9% 14%;border:1px solid #c9a75a81;transform:rotateX(63deg) rotateZ(19deg)}
+.hsTheaterBase{position:absolute;left:14%;right:14%;height:24px;bottom:10px;border-radius:50%;background:#5c9c8494;filter:blur(19px)}
+.hsTheaterToken{position:absolute;z-index:1;top:18%;width:30%;height:65%;min-height:140px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;isolation:isolate;border:1px solid #f9fffdc9;border-radius:25px;background:linear-gradient(152deg,#fdfefdef,#b7f0daba 52%,#80d4b4a6);color:#155b48;box-shadow:0 32px 52px #074d3b40,0 1px 0 #fff inset,0 0 34px #83e5be68;transform:rotateY(-12deg) rotateX(7deg);animation:hsTokenArrival .95s cubic-bezier(.12,.8,.17,1) both,hsTokenFloat 4.7s ease-in-out infinite alternate}
+.hsTheaterToken::before{content:"";position:absolute;z-index:-1;inset:7px;border:1px solid #ffffff8a;border-radius:19px;background:linear-gradient(135deg,#fff9,transparent 50%,#209e6840)}
+.hsTheaterToken svg{width:67%;height:auto;max-height:115px;filter:drop-shadow(0 11px 11px #044d4655)}
+.hsTheaterToken>span{font-size:clamp(8px,1vw,12px);font-weight:820;letter-spacing:.17em;text-shadow:0 1px #fff8}
+.hsTheaterTokenShield{left:3%;animation-delay:.06s,.98s;transform:rotateY(16deg) rotateZ(-9deg)}
+.hsTheaterTokenAI{z-index:3;top:8%;left:35%;height:72%;width:33%;background:linear-gradient(143deg,#dbfff3,#37ad83 58%,#11694e);color:#fff;border-color:#e7fff3;box-shadow:0 40px 56px #095b495a,0 0 37px #74f2bb9e;animation-delay:.16s,1.18s}
+.hsTheaterTokenPro{left:71%;z-index:2;top:22%;width:27%;height:61%;border-color:#fff2c6;background:linear-gradient(137deg,#fffcec,#e6cb84 55%,#a98638);color:#56380e;box-shadow:0 35px 55px #8c703246,0 0 36px #e2c77674;animation-delay:.27s,1.33s}
+.hsTheaterTokenPro>span{color:#604417}
+.hsTheaterTokenAI::before{background:linear-gradient(135deg,#fff5,#ffffff14 51%,#004c3c55)}
+.hsTheaterAIGlyph{position:relative;display:grid;place-items:center;width:72%;aspect-ratio:1.2/1;border:1px solid #e5fff4b9;border-radius:19px;background:radial-gradient(circle at 30% 15%,#c0f9e6b7,#28a17599 58%,#07553e);box-shadow:0 14px 25px #0037284d}
+.hsTheaterAIGlyph>span{font-size:clamp(44px,5vw,71px);font-weight:790;letter-spacing:-.07em;line-height:1;color:#eafff5;text-shadow:0 9px 23px #014f3a}
+.hsTheaterAIGlyph i{position:absolute;display:block;width:7px;height:7px;border-radius:50%;bottom:8px;background:#d8fff1;box-shadow:0 0 9px #fff}
+.hsTheaterAIGlyph i:nth-of-type(1){left:35%}
+.hsTheaterAIGlyph i:nth-of-type(2){left:51%}
+.hsTheaterAIGlyph i:nth-of-type(3){left:67%}
+.hsTheaterBadge{position:absolute;bottom:0;left:50%;transform:translateX(-50%);color:#346f5f;font-size:10px;font-weight:830;letter-spacing:.2em;white-space:nowrap}
+.hsStageThree .hsHeadline{font-size:clamp(43px,5vw,69px);margin:12px 0 11px}
+.hsStageThree .hsScriptBody{max-width:450px;font-size:15px}
+.hs-offer .hsSaid{margin-top:13px;padding-top:11px}
+.hs-offer .hsSaid p{display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:560px}
+/* Same input placement, rounded pill, magnifier and Search action as the
+   original Search Home. This is an interactive preview composer rather
+   than an inert decorative search pill. */
+.hsOriginalSearch{display:flex;align-items:center;gap:13px;min-height:61px;width:min(860px,100%);max-width:100%;margin:5px auto 11px;border:1px solid #c6d9d7;border-radius:999px;background:linear-gradient(110deg,#fbfdfde8,#f5faf9f2);box-shadow:0 18px 49px #1d5e4d1a,inset 0 1px #fff;padding:7px 9px 7px 19px;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+.hsOriginalSearch:focus-within{background:#fff;border-color:#2c9c78;box-shadow:0 0 0 3px #bce6d75e,0 18px 47px #10573b26}
+.hsSearchMagnifier{display:grid;place-items:center;flex:0 0 27px;color:#355c5a}
+.hsSearchMagnifier svg{width:25px;height:25px}
+.hsOriginalSearch input{flex:1;width:0;min-width:0;min-height:42px;border:0;background:transparent;outline:none;font:500 15px/1.4 ui-sans-serif,-apple-system,system-ui,sans-serif;color:#183638}
+.hsOriginalSearch input::placeholder{color:#718588}
+.hsOriginalSearch button{flex-shrink:0;display:flex;align-items:center;justify-content:center;gap:12px;min-height:45px;padding:6px 21px;border:0;border-radius:99px;background:#0f694f;color:#fff;font-size:13px;font-weight:760;transition:background .2s}
+.hsOriginalSearch button:not(:disabled):hover{background:#064a36}
+.hsOriginalSearch button:disabled{opacity:.5;cursor:default;background:#6b9a8d}
+.hsOriginalSearch button span{font-size:17px}
+.hsDemo .hsOriginalSearch input:focus-visible{outline:0}
+.hsDemo .hsOriginalSearch:has(input:focus-visible){outline:3px solid #2c9c78;outline-offset:3px}
+/* Three equal cinematic plan surfaces in one row, rather than a long form. */
+.hs-offer .hsOffer{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:15px;border-color:#c8dbd3;background:linear-gradient(145deg,#ffffffdb,#f9fdf9e6);border-radius:24px}
+.hs-offer .hsOfferText,.hs-offer .hsPlanOptions>.hsHudHudPlan{min-height:205px}
+.hs-offer .hsOfferText{grid-column:1;display:flex;align-items:center;text-align:center;justify-content:space-around;gap:5px;border:1px solid #b7d6c9;border-radius:18px;background:linear-gradient(155deg,#fcfefd,#eaf8f1 68%,#d6efe1);padding:14px 11px;box-shadow:inset 0 1px #fff,0 14px 22px #226b4b12}
+.hs-offer .hsOfferText>span{font-size:11px;font-weight:820;letter-spacing:.075em;color:#18513f}
+.hs-offer .hsOfferText>strong{font-size:clamp(28px,3.6vw,49px)}
+.hs-offer .hsOfferText>small{font-size:11px;line-height:1.3;color:#446457}
+.hsAccessEmblem{width:79px;height:79px;display:grid;place-items:center;filter:drop-shadow(0 11px 8px #1b725744)}
+.hsAccessEmblem svg{width:100%;height:100%}
+.hs-offer .hsPlanOptions{grid-column:2/span 2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;gap:12px}
+.hs-offer .hsHudHudPlan{align-items:center;text-align:center;justify-content:space-around;padding:13px 10px;gap:9px;border-radius:18px;box-shadow:inset 0 1px #fff,0 14px 22px #226b4b12}
+.hs-offer .hsHudHudPlanHeading{justify-content:center;gap:5px;letter-spacing:.09em}
+.hs-offer .hsHudHudPlanName{flex:1;text-align:left;font-size:12px}
+.hs-offer .hsHudHudPlanGlyph{flex:0 0 39px;width:39px;height:39px;display:grid;place-items:center;border-radius:13px;font-size:26px;text-shadow:0 2px 8px #fff;background:linear-gradient(145deg,#ccffeb,#40b584);box-shadow:0 8px 13px #12674928}
+.hs-offer .hsHudHudPlanGlyphPro{background:linear-gradient(145deg,#fff2c6,#d6ac55);color:#735316}
+.hs-offer .hsHudHudPlanCheck{flex:0 0 25px}
+.hs-offer .hsHudHudPlanPrice{font-size:clamp(26px,3.15vw,41px)}
+.hs-offer .hsHudHudPlanPrice>small{font-size:10px}
+.hs-offer .hsHudHudPlanAllowance{font-size:12px;line-height:1.4;font-weight:580}
+.hs-offer .hsHudHudPlanNote{font-size:11px;color:#5b8174}
+.hs-offer .hsSponsorPicker{grid-column:1/span 2}
+.hs-offer .hsPriceSummary{grid-column:3}
+.hs-offer .hsOfferActions,.hs-offer .hsDisclaimer,.hs-offer .hsDeclineNote{grid-column:1/-1}
+.hs-offer .hsOfferActions{justify-content:center}
+.hs-offer .hsOfferActions .hsGreen{flex:1}
+.hs-offer .hsOfferActions .hsDecline{flex:0 1 31%}
+.hsVoiceRail:not(.hsVoiceRailSpeaking) .hsWave i{height:6px;animation:none;opacity:.5}
+@keyframes hsHaloBreath{from{opacity:.66;transform:scale(.93)}to{opacity:1;transform:scale(1.08)}}
+@keyframes hsTokenArrival{from{opacity:0;filter:blur(18px);translate:0 90px;scale:.7}to{opacity:1;filter:blur(0);translate:0 0;scale:1}}
+@keyframes hsTokenFloat{from{translate:0 0;rotate:-2deg}to{translate:0 -16px;rotate:2deg}}
+@media(max-width:960px){
+ .hsStageThree{grid-template-columns:1fr 1.04fr;min-height:245px}
+ .hsPriceTheater{min-height:245px}
+ .hsTheaterToken{min-height:112px;border-radius:17px}
+ .hsTheaterTokenAI{height:70%}
+ .hsTheaterToken>span{font-size:8px}
+ .hs-offer .hsOfferText,.hs-offer .hsPlanOptions>.hsHudHudPlan{min-height:185px}
+}
+@media(max-width:680px){
+ .hsStageThree{display:flex;flex-direction:column;gap:0;min-height:0}
+ .hsStageThree .hsPriceTheater{min-height:178px;height:178px;max-width:360px}
+ .hsTheaterRing{inset:4% 7% -3%;border-width:1px}
+ .hsTheaterRingInner{inset:11% 23% 8%}
+ .hsTheaterToken{top:14%;height:69%;min-height:0;width:25%;border-radius:14px;gap:3px}
+ .hsTheaterToken::before{inset:4px;border-radius:11px}
+ .hsTheaterTokenShield{left:13%}
+ .hsTheaterTokenAI{left:36%;width:29%;top:5%;height:80%}
+ .hsTheaterTokenPro{left:65%;width:24%;top:18%;height:65%}
+ .hsTheaterToken svg{max-height:74px}
+ .hsTheaterToken>span{font-size:8px;letter-spacing:.12em}
+ .hsTheaterAIGlyph{border-radius:9px}
+ .hsTheaterAIGlyph>span{font-size:37px}
+ .hsTheaterAIGlyph i{width:4px;height:4px;bottom:4px}
+ .hsTheaterBadge{font-size:8px;letter-spacing:.13em}
+ .hsTheaterBase{bottom:3px;height:16px}
+ .hsStageThree .hsScript{padding-top:4px}
+ .hsStageThree .hsHeadline{font-size:38px;margin:7px 0 6px}
+ .hsStageThree .hsScriptBody{font-size:12px;line-height:1.35}
+ .hs-offer .hsSaid{margin-top:8px;padding-top:7px;gap:2px}
+ .hs-offer .hsSaid p{font-size:11px;line-height:1.3;-webkit-line-clamp:2;line-clamp:2}
+ .hsOriginalSearch{min-height:52px;padding:5px 5px 5px 13px;gap:8px;margin:8px auto}
+ .hsSearchMagnifier{flex-basis:23px}
+ .hsSearchMagnifier svg{width:21px}
+ .hsOriginalSearch input{min-height:41px;font-size:13px}
+ .hsOriginalSearch button{min-height:42px;padding:4px 13px;font-size:12px;gap:5px}
+ .hs-offer .hsOffer{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:10px 8px;border-radius:18px}
+ .hs-offer .hsOfferText{grid-column:1;gap:5px;padding:11px 4px;border-radius:13px}
+ .hs-offer .hsOfferText,.hs-offer .hsPlanOptions>.hsHudHudPlan{min-height:160px}
+ .hs-offer .hsOfferText>span{font-size:9px;letter-spacing:0}
+ .hs-offer .hsOfferText>strong{font-size:26px}
+ .hs-offer .hsOfferText>small{font-size:9px}
+ .hsAccessEmblem{width:51px;height:51px}
+ .hs-offer .hsPlanOptions{grid-column:2/span 2;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .hs-offer .hsHudHudPlan{padding:8px 3px;min-height:160px;gap:4px;border-radius:13px}
+ .hs-offer .hsHudHudPlanHeading{gap:3px;flex-wrap:wrap;justify-content:center}
+ .hs-offer .hsHudHudPlanName{flex:0 1 auto;text-align:center;font-size:9px;letter-spacing:0}
+ .hs-offer .hsHudHudPlanGlyph{width:32px;height:32px;flex-basis:32px;border-radius:10px;font-size:22px}
+ .hs-offer .hsHudHudPlanCheck{width:19px;height:19px;flex-basis:19px;font-size:14px}
+ .hs-offer .hsHudHudPlanPrice{font-size:24px}
+ .hs-offer .hsHudHudPlanPrice>small{display:block;font-size:8px;letter-spacing:0}
+ .hs-offer .hsHudHudPlanAllowance{font-size:9px;line-height:1.25}
+ .hs-offer .hsHudHudPlanNote{font-size:8px}
+ .hs-offer .hsSponsorPicker{grid-column:1/-1}
+ .hs-offer .hsSponsorPicker>label{font-size:11px;margin-bottom:4px}
+ .hs-offer .hsSponsorChoices{max-height:44px;overflow:hidden;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+ .hs-offer .hsSponsorChoices button{flex:0 0 auto;min-height:31px;padding:5px 9px;font-size:10px}
+ .hs-offer .hsPriceSummary{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;border-left:0;border-top:1px solid #d4e4e0;padding:9px 0 0;text-align:left}
+ .hs-offer .hsPriceSummary>span{font-size:9px;max-width:27%}
+ .hs-offer .hsPriceSummary>strong{font-size:26px}
+ .hs-offer .hsPriceSummary>small{font-size:8px;max-width:29%}
+ .hs-offer .hsPriceSummary>small:last-child{display:none}
+ .hs-offer .hsOfferActions{grid-column:1/-1;display:flex;flex-direction:row;gap:9px}
+ .hs-offer .hsOfferActions>*{width:auto}
+ .hs-offer .hsOfferActions .hsGreen{min-height:46px;font-size:12px!important}
+ .hs-offer .hsOfferActions .hsDecline{min-height:46px;flex:0 1 38%;padding:4px 9px;font-size:12px!important}
+ .hs-offer .hsDisclaimer{font-size:9px}
+}
+@media(max-width:370px){
+ .hs-offer .hsOfferText>strong{font-size:23px}
+ .hs-offer .hsHudHudPlanPrice{font-size:21px}
+ .hsStageThree .hsHeadline{font-size:33px}
+}
