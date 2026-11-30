@@ -205,6 +205,14 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
   </div>
 
   <div className="hsCore">
+   {/* Same working search query and HudHud icon as the actual Home, shown ABOVE Slide 3. */}
+   {phase==="offer"&&<form className="hsOriginalSearch" onSubmit={submitSceneSearch} role="search" aria-label="Original Search Home search bar">
+      <span className="hsSearchMagnifier" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><circle cx="10.8" cy="10.8" r="6.2"/><path d="m15.5 15.5 5 5"/></svg></span>
+      <input type="search" aria-label="Search 1Muslim with HudHud" autoComplete="off" placeholder="Search 1Muslim with HudHud" value={sceneSearch} onChange={e=>setSceneSearch(e.target.value)} maxLength={900}/>
+      {sceneSearch&&<button className="hsSearchClear" type="button" aria-label="Clear search" onClick={()=>setSceneSearch("")}>×</button>}
+      <button className="hsSearchHudDock" type="button" aria-label="Open HudHud assistant" title="Open HudHud" onClick={()=>{stopSpeech();window.location.assign("/hudhud")}}><img src="/assets/hudhud-logo.PNG" alt="" aria-hidden="true"/></button>
+      <button type="submit" disabled={!sceneSearch.trim()} aria-label="Search with HudHud">Search <span aria-hidden="true">↗</span></button>
+     </form>}
    <div className={"hsVoiceRail"+(voiceStatus==="speaking"?" hsVoiceRailSpeaking":"")}>
     <div className="hsWave" aria-hidden="true"><i/><i/><i/><i/><i/><i/></div>
     <span>HUDHUD <span className="hsVoiceState">{voiceStatus==="speaking"?"SPEAKING":voiceStatus==="needs-tap"?"TAP FOR AUDIO":voiceStatus==="unavailable"?"AUDIO UNAVAILABLE":"NARRATION"}</span></span>
@@ -246,11 +254,6 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
      <div className="hsSaid" aria-live="polite"><span>HUDHUD SAYS</span><p key={phase+"spoken"}>{scene.spoken}</p></div>
     </div>
    </div>
-   {phase==="offer"&&<form className="hsOriginalSearch" onSubmit={submitSceneSearch} role="search" aria-label="Original Search Home search bar">
-      <span className="hsSearchMagnifier" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><circle cx="10.8" cy="10.8" r="6.2"/><path d="m15.5 15.5 5 5"/></svg></span>
-      <input type="search" aria-label="Search 1Muslim with HudHud" autoComplete="off" placeholder="Search 1Muslim with HudHud" value={sceneSearch} onChange={e=>setSceneSearch(e.target.value)} maxLength={900}/>
-      <button type="submit" disabled={!sceneSearch.trim()} aria-label="Search with HudHud">Search <span aria-hidden="true">↗</span></button>
-     </form>}
    <div className="hsBottom">
     {phase==="intro"||phase==="warning"?<div className="hsLoading"><div><span/></div><p>Preparing your welcome scene…</p><button type="button" onClick={()=>setPhase("offer")}>Skip introduction →</button></div>:null}
     {phase==="offer"&&<div className="hsOffer" role="group" aria-label="Security Access, Unlocked and Pro pricing demonstration">
