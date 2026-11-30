@@ -147,3 +147,53 @@
  .shcPhotoFloat::after{display:none}
  .shcVoiceFloat{background:Canvas;color:CanvasText;border:1px solid CanvasText;backdrop-filter:none}
 }
+
+
+/* The guest Search Home displays the deck directly below the search header. */
+.dsPage.dsHomeMode .dsHomeIntro{min-height:0}
+.dsPage.dsHomeMode .dsHomeIntro .shcStack{order:-1}
+.dsPage.dsHomeMode .dsHomeFeatureBreathingSpace{
+ min-height:clamp(14px,3vh,55px);
+}
+/* Moving the member search field slightly up leaves room for the front card.
+   The original grounded verses, articles, links and media remain below. */
+.smhPage.dsPage.dsHomeMode .smhWelcome{
+ margin-top:clamp(11px,2.5vh,36px);
+}
+.smhPage.dsPage.dsHomeMode .smhResponseSpace{
+ flex:1 1 auto;min-height:0;padding-top:2px;gap:0;
+}
+.smhPage.dsPage.dsHomeMode .smhResponseSpace[data-has-request="false"] .profileHudFocusRegion{
+ height:0!important;min-height:0!important;max-height:0;flex:0 0 0;
+ margin:0;overflow:hidden;padding:0;
+}
+.smhPage.dsPage.dsHomeMode .smhResponseSpace[data-has-request="true"] .profileHudFocusRegion{
+ min-height:clamp(210px,30dvh,460px);
+}
+.smhPage .shcStack{width:min(880px,100%)}
+/* In idle breaks, opposite-side exits are occasional; actual narrated
+   content never leaves the view mid-speech. */
+.shcStack[data-has-reply="false"][data-speaking="false"] .shcPhotoEntrance{
+ animation:shcPhotoEnter 1.25s cubic-bezier(.16,.8,.22,1) both,
+   shcIdleBackExit 44s ease-in-out 12s infinite;
+}
+.shcStack[data-has-reply="false"][data-speaking="false"] .shcVoiceEntrance{
+ animation:shcVoiceEnter 1.12s cubic-bezier(.18,.81,.24,1) .16s both,
+   shcIdleFrontExit 44s ease-in-out 12s infinite;
+}
+@keyframes shcIdleBackExit{
+ 0%,56%,84%,100%{transform:translate3d(0,0,0);opacity:1}
+ 67%{transform:translate3d(20px,-5px,0);opacity:0}
+ 74%{transform:translate3d(18px,-5px,0);opacity:0}
+}
+@keyframes shcIdleFrontExit{
+ 0%,56%,84%,100%{transform:translate3d(0,0,0);opacity:1}
+ 67%{transform:translate3d(-24px,6px,0);opacity:0}
+ 74%{transform:translate3d(-20px,5px,0);opacity:0}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .shcStack[data-has-reply="false"][data-speaking="false"] .shcPhotoEntrance,
+ .shcStack[data-has-reply="false"][data-speaking="false"] .shcVoiceEntrance{
+  animation:none!important;
+ }
+}
