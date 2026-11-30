@@ -698,3 +698,187 @@
  .hudPage .hudMicAccessHint .hudMicAccessGlyph,
  .hudPage .hudMicAccessHint button{border:1px solid ButtonText;background:ButtonFace;color:ButtonText}
 }
+
+/* HudHud presentation engine: three real stacking contexts, not a
+   screenshot or a one-time intro. 0: luminous background/particles;
+   1: accessible dove/identity; 2: live source-backed images and
+   readable text. The background persists during typing/after fade. */
+.hudPage .hudMain{
+ position:relative;isolation:isolate;
+ background:transparent!important;
+}
+.hudPage .hudPresentationAtmosphere{
+ position:absolute;z-index:0;inset:0;
+ overflow:hidden;pointer-events:none;
+ contain:paint;
+ background:radial-gradient(ellipse 75% 55% at 50% 47%,
+  rgba(210,235,251,.37),rgba(241,248,254,.15) 45%,transparent 88%);
+}
+.hudPage .hudPresentationAura{
+ position:absolute;width:min(112vw,850px);aspect-ratio:1;
+ left:50%;top:45%;transform:translate(-50%,-50%);
+ border-radius:50%;
+ background:radial-gradient(circle at 50% 48%,
+  rgba(249,253,255,.9) 0%,rgba(206,234,255,.37) 41%,
+  rgba(220,241,249,.17) 53%,transparent 72%);
+ filter:blur(1px);
+}
+.hudPage .hudPresentationOrbit{
+ position:absolute;left:50%;top:47%;width:min(105vw,760px);
+ aspect-ratio:1.55;
+ border-radius:50%;transform:translate(-50%,-50%) rotate(-9deg);
+ border-top:1px solid rgba(135,201,235,.45);
+ border-left:1px solid rgba(160,215,240,.11);
+ box-shadow:0 -9px 34px -20px rgba(95,181,224,.65);
+}
+.hudPage .hudPresentationWave{
+ position:absolute;left:-18%;width:136%;height:29%;
+ border-radius:49% 51% 0 0 / 52% 58% 0 0;
+ transform-origin:50% 60%;
+}
+.hudPage .hudPresentationWaveFar{
+ top:67%;background:linear-gradient(170deg,
+  rgba(205,230,246,.37) 0%,rgba(223,239,243,.42) 34%,
+  rgba(246,253,250,.03) 90%);
+ transform:rotate(-7deg);
+}
+.hudPage .hudPresentationWaveNear{
+ top:74%;background:linear-gradient(173deg,
+  rgba(230,244,250,.29) 0%,rgba(219,240,239,.48) 42%,
+  rgba(255,255,255,0) 92%);
+ transform:rotate(5deg);
+}
+.hudPage .hudPresentationParticles{
+ position:absolute;inset:0;opacity:.78;
+}
+.hudPage .hudPresentationParticles>i{
+ position:absolute;display:block;border-radius:50%;
+ background:rgba(95,180,213,.82);
+ box-shadow:0 0 9px 3px rgba(146,212,236,.26);
+ animation:hudParticleHover 9s ease-in-out infinite alternate;
+ will-change:transform,opacity;
+}
+.hudPage .hudPresentationParticles>i:nth-child(3n){
+ background:rgba(82,179,135,.75);
+ box-shadow:0 0 8px 2px rgba(106,201,172,.18);
+}
+.hudPage .hudPresentationParticles>i:nth-child(4n){
+ background:rgba(245,255,255,.95);
+ box-shadow:0 0 14px 4px rgba(113,190,223,.3);
+}
+@keyframes hudParticleHover{
+ 0%{opacity:.13;transform:translate3d(-2px,9px,0) scale(.75)}
+ 48%{opacity:.95;transform:translate3d(3px,-6px,0) scale(1.12)}
+ 100%{opacity:.28;transform:translate3d(-4px,-16px,0) scale(.84)}
+}
+/* The intro is independent of textarea focus/draft state. It is faded
+   only when an actual answer scene is visible, not on every keystroke. */
+.hudPage .hudWelcome{
+ position:absolute;z-index:1;opacity:1;
+ transition:opacity .38s ease;
+}
+.hudPage .hudWelcomeWaves{display:none!important}
+.hudPage .hudFocusSurface{
+ position:relative;z-index:2;isolation:isolate;
+}
+.hudPage .hudFocusContent{
+ position:relative;z-index:3;
+}
+.hudPage .hudMain.hudHasChat .hudWelcome{
+ opacity:.12;
+}
+@supports selector(:has(*)){
+ .hudPage .hudMain:has(.hudFocusCard:not(.hudFocusIdle):not(.hudImageDismissing)) .hudWelcome{
+  opacity:0;animation:none!important;
+ }
+ .hudPage .hudMain:not(:has(.hudFocusCard:not(.hudFocusIdle):not(.hudImageDismissing))) .hudWelcome{
+  opacity:1;
+ }
+ .hudPage.hudThinking .hudMain .hudWelcome{opacity:.18!important}
+}
+.hudPage.hudKeyboardOpen .hudWelcome{
+ transform:translateY(-3%);
+}
+.hudPage .hudWelcomeBird{
+ filter:drop-shadow(0 15px 22px rgba(107,161,199,.15));
+}
+.hudPage .hudWelcomePulse{
+ background:linear-gradient(90deg,#80cee4,#4aa9d0,#9cdac5);
+ box-shadow:0 0 16px rgba(68,175,216,.38);
+}
+/* Every real HudHud photo uses the foreground plane. Titles and source
+   labels sit above the photograph in a distinct, high-contrast text layer.
+   There are no fabricated photos or remote decorative image loads. */
+.hudPage .hudFocusContent .hudStorySceneimage .hudStoryHero{
+ z-index:2;width:min(760px,100%);
+ border:1px solid rgba(245,252,255,.78);
+ box-shadow:0 18px 55px rgba(35,70,91,.18),
+  0 0 0 3px rgba(170,223,249,.13);
+}
+.hudPage .hudFocusContent .hudStorySceneimage .hudStoryHero>img{
+ height:min(49dvh,520px);max-height:520px;
+ object-fit:contain;
+ background:linear-gradient(145deg,#dceef0,#e6eff6);
+}
+.hudPage .hudFocusContent .hudStorySceneimage .hudStoryHeroDescription{
+ z-index:4;padding:50px clamp(14px,3vw,23px) 20px;
+ background:linear-gradient(to bottom,
+  rgba(13,35,48,0) 0%,rgba(15,37,54,.16) 25%,rgba(6,24,34,.87) 100%);
+}
+.hudPage .hudFocusContent .hudStorySceneimage .hudStoryHeroDescription strong{
+ color:#fff;font-size:clamp(16px,3.5vw,22px);
+ font-weight:650;line-height:1.36;letter-spacing:-.02em;
+}
+.hudPage .hudFocusContent .hudStorySceneimage .hudStoryHeroDescription small{
+ position:static!important;width:auto!important;height:auto!important;
+ overflow:visible!important;clip-path:none!important;
+ display:block!important;margin:4px 0 0!important;
+ color:rgba(235,250,250,.83);font-size:11px;
+ letter-spacing:.01em;white-space:normal!important;
+}
+.hudPage .hudStoryGalleryPhoto{
+ border:1px solid rgba(247,252,255,.65);
+ box-shadow:0 8px 28px rgba(29,60,81,.13);
+}
+.hudPage .hudStoryGalleryPhoto>span{
+ z-index:2;padding-top:35px!important;
+ background:linear-gradient(to bottom,transparent,rgba(11,27,37,.88));
+ font-weight:640;letter-spacing:-.014em;
+}
+.hudPage .hudStoryGalleryPhoto small{
+ color:rgba(244,253,255,.8);
+}
+/* The narrated answer remains the uppermost readable text plane. */
+.hudPage .hudFocusContent :is(.hudStoryTakeaway,.hudStoryArticle,.hudNarratedReply){
+ position:relative;z-index:3;
+}
+@media(max-width:600px){
+ .hudPage .hudPresentationAtmosphere{
+  background:radial-gradient(ellipse 85% 47% at 50% 43%,
+   rgba(200,232,255,.38),rgba(246,252,255,.11) 61%,transparent 89%);
+ }
+ .hudPage .hudPresentationWaveFar{top:67%;height:25%}
+ .hudPage .hudPresentationWaveNear{top:74%;height:24%}
+ .hudPage .hudPresentationOrbit{top:40%;width:109vw}
+ .hudPage .hudFocusContent .hudStorySceneimage .hudStoryHero>img{
+  height:min(45dvh,460px);
+ }
+ .hudPage .hudFocusContent .hudStorySceneimage .hudStoryHeroDescription{
+  padding:38px 14px 14px;
+ }
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .hudPage .hudPresentationParticles>i{
+  animation:none!important;will-change:auto;
+  opacity:.4;transform:none!important;
+ }
+ .hudPage .hudWelcome{transition:none!important}
+}
+@media(forced-colors:active){
+ .hudPage .hudPresentationAtmosphere{background:Canvas}
+ .hudPage .hudPresentationParticles,.hudPage .hudPresentationWave,
+ .hudPage .hudPresentationOrbit,.hudPage .hudPresentationAura{display:none!important}
+ .hudPage .hudFocusContent .hudStorySceneimage .hudStoryHero{
+  border:1px solid CanvasText;
+ }
+}
