@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {HOME_GALLERY_PHOTOS,HOME_GALLERY_SEARCH_KEY,safeGalleryUrl,galleryPhotosFromSource,buildHomeGalleryPhotos}
+import {readFileSync} from "node:fs";
+import {HOME_GALLERY_PHOTOS,HOME_GALLERY_SEARCH_KEY,HOME_GALLERY_APP_SPOTLIGHTS,safeGalleryUrl,galleryPhotosFromSource,buildHomeGalleryPhotos,gallerySearchTerm,gallerySearchHref}
  from "../app/search/search-home-gallery-data.ts";
 
 test("first visit has fifteen varied, source-linked real photos and no fabricated scripture",()=>{
@@ -40,4 +41,36 @@ test("missing image results never fabricate sources, and curated photos are the 
  assert.deepEqual(galleryPhotosFromSource({error:"quota limit"}),[]);
  assert.equal(buildHomeGalleryPhotos([]).length,15);
  assert.deepEqual(buildHomeGalleryPhotos([]),HOME_GALLERY_PHOTOS);
+});
+
+test("image previews always open first-party search instead of Unsplash or promoted merchant pages",()=>{
+ const sports=HOME_GALLERY_PHOTOS.find(photo=>photo.topic==="Sports");
+ assert.ok(sports);
+ assert.equal(gallerySearchHref(sports),"/search?q=Sports");
+ assert.equal(gallerySearchHref(HOME_GALLERY_PHOTOS.find(photo=>photo.topic==="Qibla")),"/search?q=Qibla");
+ const sourced=galleryPhotosFromSource([{title:"<em>Promoted Shop</em>",thumbnailUrl:"https://images.example/a.jpg",pageUrl:"https://merchant.example/shop",source:"Merchant"}])[0];
+ assert.ok(sourced);
+ assert.equal(gallerySearchHref(sourced,"laptop computers"),"/search?q=laptop%20computers");
+ assert.equal(gallerySearchTerm(sourced,""),"Promoted Shop");
+ assert.equal(gallerySearchTerm(sourced,"cats\n and dogs"),"cats  and dogs");
+ assert.equal(gallerySearchHref(sourced).startsWith("/search?q="),true);
+});
+test("app spotlights route to actual 1Muslim pages and use image covers",()=>{
+ assert.deepEqual(HOME_GALLERY_APP_SPOTLIGHTS.map(item=>item.href),[
+  "/posts","/messages","/profile?section=muslimeen"
+ ]);
+ assert.ok(HOME_GALLERY_APP_SPOTLIGHTS.every(item=>item.href.startsWith("/")&&!item.href.startsWith("//")&&safeGalleryUrl(item.imageUrl)));
+ const rail=readFileSync(new URL("../app/search/SearchFeatureRails.tsx",import.meta.url),"utf8");
+ const guest=readFileSync(new URL("../app/search/page.tsx",import.meta.url),"utf8");
+ const member=readFileSync(new URL("../app/search/SearchMemberHome.tsx",import.meta.url),"utf8");
+ assert.match(rail,/const picture=.*=>\{[\s\S]*?<Link[\s\S]*?href=\{gallerySearchHref\(photo,lastQuery\)\}/);
+ assert.doesNotMatch(rail,/href=\{photo\.pageUrl\}/);
+ assert.doesNotMatch(rail,/target="_blank"/);
+ assert.match(rail,/useAutoCarousel<HTMLElement>/);
+ assert.match(rail,/!showShortcuts&&HOME_GALLERY_APP_SPOTLIGHTS\.map\(appCard\)/);
+ assert.match(rail,/href="\/deepwatch"/);
+ assert.match(rail,/href:"\/messages"/);
+ assert.match(rail,/href:"\/profile\?section=muslimeen"/);
+ assert.match(guest,/homeMode&&<SearchFeatureRails onSearchQuery=\{term=>commit\(term,"push"\)\}/);
+ assert.match(member,/onSearchQuery=\{term=>\{stopRecognition\(\);stopAudio\(\);onOpenResults\(term\)\}\}/);
 });
