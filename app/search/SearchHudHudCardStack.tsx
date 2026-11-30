@@ -65,7 +65,7 @@ export default function SearchHudHudCardStack({
  return <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
    data-has-reply={hasReply?"true":"false"} data-speaking={speaking?"true":"false"}
    data-preparing={preparing?"true":"false"} data-night={night?"true":"false"}
-   data-membership={hasReply?"none":plan.id}>
+   data-membership={hasReply?"none":plan.id} data-scene={scene?.kind||"none"}>
    <div className="shcAtmosphere" aria-hidden="true"
     style={{backgroundImage:'linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.86)),url("'+(night?ambient.night:ambient.day)+'")'}}/>
    <div className="shcPhotoEntrance" aria-hidden="true">
@@ -80,8 +80,21 @@ export default function SearchHudHudCardStack({
        <span className="shcBars" aria-hidden="true"><i/><i/><i/><i/><i/></span>
        <span>{status}</span>
      </div>
-     {hasReply?<div className="shcVoiceCopy">
+     {hasReply?<div className="shcVoiceCopy shcSceneCopy">
        {preparing?<p>Finding a thoughtful answer for you…</p>:
+        scene?.kind==="verse"?<div className="shcCitedScene">
+         <span className="shcCitedHeading">THE QUR’AN · {scene.verse.key}</span>
+         <strong lang="ar" dir="rtl" className="shcVerseArabic">{scene.verse.arabic}</strong>
+         <p className="shcVerseEnglish">{scene.verse.english}</p>
+         <small>English translation: {scene.verse.translation}</small>
+        </div>:
+        scene?.kind==="hadith"?<div className="shcCitedScene">
+         <span className="shcCitedHeading">HADITH · VERIFIED SOURCE</span>
+         <p>{scene.hadith.excerpt}</p>
+         <a href={scene.hadith.sourceUrl} target="_blank" rel="noopener noreferrer">
+          {scene.hadith.collection} {scene.hadith.number} · Read source ↗
+         </a>
+        </div>:
         <p>{activeChar>0?<><mark>{narration.slice(0,activeChar)}</mark>{narration.slice(activeChar)}</>:narration}</p>}
      </div>
      :<div className="shcVoiceCopy shcMemberCopy">
