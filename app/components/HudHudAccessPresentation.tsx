@@ -71,7 +71,6 @@ export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()
  const root=useRef<HTMLDivElement>(null);
  const onExitRef=useRef(onExit);
  const onViewPlansRef=useRef(onViewPlans);
- const declineRef=useRef<()=>void>(()=>{});
  useEffect(()=>{onExitRef.current=onExit},[onExit]);
  useEffect(()=>{onViewPlansRef.current=onViewPlans},[onViewPlans]);
  const initialFocus=useRef<HTMLButtonElement>(null);
@@ -87,7 +86,7 @@ export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()
   const keydown=(event:KeyboardEvent)=>{
    if(event.key==="Escape"){
     event.preventDefault();
-    declineRef.current();
+    onExitRef.current();
     return;
    }
    if(event.key!=="Tab")return;
@@ -218,7 +217,6 @@ export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()
    window.setTimeout(()=>onExitRef.current(),850);
   }
  };
- declineRef.current=decline;
  const enter=()=>{if(noThanks>=3){onExitRef.current()}else onViewPlansRef.current()};
  const scene=SCRIPTS[phase];
  const unlocked=phase==="unlocked";
