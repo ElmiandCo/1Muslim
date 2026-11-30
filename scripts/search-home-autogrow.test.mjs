@@ -39,11 +39,11 @@ test("personalized homepage search uses a multiline composer and resizes on spee
  assert.match(member,/node\.style\.overflowY=node\.scrollHeight>height\+1\?"auto":"hidden"/);
  assert.match(member,/setComposerHeight\(old=>old===height\?old:height\)/);
  assert.match(member,/className="smhSubmit"/);
- assert.match(member,/smhSearchExpanded/);
+ assert.match(member,/data-expanded=\{composerHeight>58\?"true":"false"\}/);
  assert.doesNotMatch(member,/<input ref=\{userInput\}/);
 });
 test("smooth lift, multiline wrap, scroll cap, dark mode and reduced-motion are scoped",()=>{
- assert.match(css,/\.smhPage \.smhSearchForm\.smhSearchExpanded/);
+ assert.match(css,/\.smhPage \.smhSearchForm\[data-expanded="true"\]/);
  assert.match(css,/transform:translateY/);
  assert.match(css,/transition:height/);
  assert.match(css,/overflow-wrap:anywhere;white-space:pre-wrap/);
