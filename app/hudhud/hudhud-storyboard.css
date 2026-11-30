@@ -379,3 +379,32 @@
 }
 
 
+
+
+/* HudHud timed-video scene: provider embeds are bounded and muted by default.
+   Users can opt in to source audio with a real tap; all copy remains legible. */
+.hudStoryVideoPlayer{display:grid;width:min(710px,100%);gap:11px;min-width:0;margin-inline:auto;text-align:left}
+.hudStoryVideoFrame{position:relative;aspect-ratio:16/9;min-height:130px;background:#0b1616;
+ border-radius:20px;overflow:hidden;isolation:isolate;box-shadow:0 14px 38px #0a201b24}
+.hudStoryVideoMount{position:absolute;inset:0;overflow:hidden}
+.hudStoryVideoMount iframe{display:block;position:absolute;inset:0;width:100%;height:100%;border:0}
+.hudStoryVideoBadge{position:absolute;z-index:2;top:11px;left:11px;pointer-events:none;
+ border-radius:20px;padding:6px 10px;background:#061b17bc;color:#f8fffc;
+ font-size:10px;font-weight:700;letter-spacing:.07em;backdrop-filter:blur(10px)}
+.hudStoryVideoMeta{display:grid;gap:5px;color:inherit;line-height:1.35}
+.hudStoryVideoMeta strong{font-size:clamp(18px,3vw,27px);font-weight:680}
+.hudStoryVideoMeta p{font-size:clamp(14px,2.3vw,17px);margin:0;line-height:1.42}
+.hudStoryVideoMeta small,.hudStoryVideoHint{font-size:12px;color:var(--hud-story-caption,#60736c)}
+.hudStoryVideoTimeline{height:5px;border-radius:20px;background:#c8d3cd;overflow:hidden}
+.hudStoryVideoTimeline>span{display:block;height:100%;border-radius:inherit;background:#247a55;
+ transition:width .12s linear}
+.hudStoryVideoActions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hudStoryVideoActions button{min-height:44px;border:1px solid #becdc4;background:#f5f8f6;
+ border-radius:24px;padding:9px 16px;color:#204936;font:inherit;font-size:14px;font-weight:680;cursor:pointer}
+.hudStoryVideoActions .hudStoryVideoHear{background:#185c44;color:white;border-color:#185c44;
+ flex:1;min-width:120px}
+.hudStoryVideoActions a{font-size:12px;color:inherit;text-underline-offset:3px}
+.hudStoryVideoHint{display:block;text-align:center}
+@media(max-width:420px){.hudStoryVideoFrame{border-radius:14px}.hudStoryVideoActions{gap:7px}
+ .hudStoryVideoActions button{padding:8px 12px}}
+@media(prefers-reduced-motion:reduce){.hudStoryVideoTimeline>span{transition:none}}
