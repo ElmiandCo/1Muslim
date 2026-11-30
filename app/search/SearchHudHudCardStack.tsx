@@ -18,11 +18,11 @@ type Props={
 /** The three intended tiers are informational until verified Stripe checkout
  * and entitlements are ready. These cards never initiate a charge. */
 const MEMBERSHIPS=[
- {id:"security",name:"Security Access",rate:"$1",period:"for life",
+ {id:"security",name:"1Muslim Lifetime",rate:"$1",period:"for life",
   summary:"One-time admission. Lifetime basic access.",photo:"Qibla",atmosphere:"Prayer and community"},
- {id:"unlocked",name:"Unlocked",rate:"$15.99",period:"per month",
-  summary:"Extra HudHud requests and submissions.",photo:"Technology",atmosphere:"Modern technology and science"},
- {id:"pro",name:"Pro",rate:"$100",period:"per year",
+ {id:"unlocked",name:"1Muslim Unlocked",rate:"$9.99",period:"per month",
+  summary:"HudHud Unlimited, presentations and DeepWatch.",photo:"Technology",atmosphere:"Modern technology and science"},
+ {id:"business",name:"1Muslim Business",rate:"$100",period:"per year",
   summary:"Annual premium membership.",photo:"Cities",atmosphere:"Nature and journeys"}
 ] as const;
 function sceneIllustration(text:string){
