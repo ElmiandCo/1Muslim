@@ -44,7 +44,9 @@ test("dictation or a consented first speech result triggers at one word and expo
 test("ID recovery uses established secure reset process; Shahada is not identity proof",()=>{
  assert.match(scene,/Can't find your 1Muslim ID\?/);
  assert.match(scene,/const wantsAccountHelp=/);
- assert.match(scene,/if\(wantsAccountHelp\(firstWords\)\)setAccountHelp\(true\)/);
+ assert.ok(scene.includes('if(wantsAccountHelp(firstWords)){accountHelpIntent.current=true;setAccountHelp(true)}'));
+ assert.match(scene,/I need your 1Muslim ID or registered email/);
+ assert.match(scene,/Hear account recovery help/);
  assert.match(scene,/href="\/search\?auth=recover"/);
  assert.match(scene,/href="\/support"/);
  assert.match(scene,/sign-in required/);
