@@ -225,8 +225,29 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
   if(rec){rec.onresult=null;rec.onerror=null;rec.onend=null;rec.abort()}
   setEntryListening("idle");
  };
+ const interruptPresentation=(text:string)=>{
+  if(interruptionPending.current)return;
+  if(phase==="reason"||phase==="unlocked")return;
+  interruptionPending.current=true;
+  micOptedIn.current=false;stopIntake();stopSpeech();
+  resumedForRates.current=true;
+  setInterruptedWords(initialThreeWords(text));
+  setEntryWords(initialThreeWords(text));
+  setHoldSpeech(true);
+  // An acknowledgement is a real foreground presentation card, followed
+  // by the complete price scene. Never bypass or abbreviate the rates.
+  interruptDelay.current=window.setTimeout(()=>{
+   interruptDelay.current=null;
+   interruptionPending.current=false;
+   setInterruptedWords("");
+   setHoldSpeech(false);
+   setPhase("offer");setRound(n=>n+1);
+  },1650);
+ };
  const beginPresentation=(firstWords="")=>{
-  if(activated)return;
+  if(activatedRef.current)return;
+  activatedRef.current=true;
+  const shouldContinueListening=micOptedIn.current;
   stopIntake();
   if(firstWords.trim()){
    setEntryWords(initialThreeWords(firstWords));
@@ -234,11 +255,26 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
   }
   narratedFirst.current=true;
   setActivated(true);
+  // Prime during the explicit tap, when iOS grants WebAudio activation.
+  voicePlayer().prime();
   narrate(false);
+  // Only a visitor who explicitly enabled Listen has interruption listening.
+  // Re-arm after the originating phrase has finished, not during its interim
+  // transcription, to avoid treating "Hey, are you..." as multiple turns.
+  if(shouldContinueListening){
+   intakeRestart.current=window.setTimeout(()=>{
+    intakeRestart.current=null;
+    if(micOptedIn.current&&activatedRef.current&&!interruptionPending.current)startIntake(true);
+   },2100);
+  }
  };
- const startIntake=()=>{
-  if(activated)return;
-  if(intakeRef.current){stopIntake();return}
+ const startIntake=(automatic=false)=>{
+  if(intakeRef.current){
+   if(!automatic){micOptedIn.current=false;stopIntake()}
+   return;
+  }
+  if(!automatic)micOptedIn.current=true;
+  if(automatic&&!micOptedIn.current)return;
   const browser=window as unknown as {
    SpeechRecognition?:new()=>IntroRecognizer;
    webkitSpeechRecognition?:new()=>IntroRecognizer;
@@ -251,7 +287,15 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
    rec.onresult=event=>{
     const transcript=Array.from(event.results)
       .map(result=>result[0]?.transcript||"").join(" ").trim();
-    if(hasSpokenWord(transcript))beginPresentation(transcript);
+    if(!hasSpokenWord(transcript))return;
+    if(activatedRef.current){
+     // Exclude the recognizable words from our own audible TTS; this is
+     // a low-cost echo guard, not an assumption about the person's identity.
+     const normalized=transcript.toLowerCase().replace(/[^a-z0-9 ]/g,"").trim();
+     const own=activeNarration.current.toLowerCase().replace(/[^a-z0-9 ]/g,"");
+     if(normalized.length>=3&&own.includes(normalized))return;
+     interruptPresentation(transcript);
+    }else beginPresentation(transcript);
    };
    rec.onerror=()=>{intakeRef.current=null;setEntryListening("blocked")};
    rec.onend=()=>{intakeRef.current=null;setEntryListening(v=>v==="listening"?"idle":v)};
@@ -266,15 +310,24 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
   return()=>window.clearTimeout(timer);
  },[activated,entryWords]);
  const speak=()=>{
+  // iPhone Safari requires a gesture for audio. This button primes the real
+  // HudHud AI voice, starts the scene from its beginning, or stops it.
+  if(voiceStatus==="speaking"){stopSpeech();setVoiceStatus("ready");return}
+  voicePlayer().prime();
   if(!activated){beginPresentation();return}
-  if(voiceStatus==="speaking"){stopSpeech();setVoiceStatus("off");return}
+  if(interruptionPending.current)return;
   narrate(false);
  };
  const reset=()=>{
+  micOptedIn.current=false;
+  if(intakeRestart.current!==null){clearTimeout(intakeRestart.current);intakeRestart.current=null}
+  if(interruptDelay.current!==null){clearTimeout(interruptDelay.current);interruptDelay.current=null}
+  interruptionPending.current=false;resumedForRates.current=false;setInterruptedWords("");
   stopIntake();stopSpeech();
+  activatedRef.current=false;
   narratedFirst.current=false;accountHelpIntent.current=false;setActivated(false);setEntryWords("");setEntryInput("");setAccountHelp(false);
   setNoThanks(0);setExtra(0);setOptionalPlan("none");setFeedback("");setSceneSearch("");
-  setFrame(0);setPaused(false);setVoiceStatus("off");setHoldSpeech(false);
+  setFrame(0);setPaused(false);setVoiceStatus("ready");setHoldSpeech(false);
   setPhase("intro");
   setRound(n=>n+1);
  };
@@ -354,9 +407,16 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
    <div className={"hsVoiceRail"+(voiceStatus==="speaking"?" hsVoiceRailSpeaking":"")}>
     <div className="hsWave" aria-hidden="true"><i/><i/><i/><i/><i/><i/></div>
     <span>HUDHUD <span className="hsVoiceState">{voiceStatus==="speaking"?"SPEAKING":voiceStatus==="needs-tap"?"TAP FOR AUDIO":voiceStatus==="unavailable"?"AUDIO UNAVAILABLE":"NARRATION"}</span></span>
-    <button type="button" className="hsSpeak" onClick={speak} aria-label={voiceStatus==="speaking"?"Stop HudHud narration":"Start HudHud presentation narration"} aria-live="polite">
-     {!activated?"▶ Start HudHud":voiceStatus==="speaking"?"■ Stop audio":voiceStatus==="needs-tap"?"Enable audio":"▶ Hear HudHud"}
+    <button type="button" className="hsSpeak" onClick={speak}
+     aria-label={voiceStatus==="speaking"?"Stop HudHud narration":"Tap to hear HudHud from the beginning of this slide"}
+     aria-pressed={voiceStatus==="speaking"}>
+     {voiceStatus==="speaking"?"■ Stop audio":"▶ Tap to hear"}
     </button>
+    {activated&&<button type="button" className="hsIntroMic" onClick={()=>startIntake()}
+      aria-pressed={entryListening==="listening"}
+      aria-label={entryListening==="listening"?"Stop listening for interruptions":"Listen for a question or interruption"}>
+      {entryListening==="listening"?"■ Listening":"🎙 Listen"}
+    </button>}
    </div>
 
    <div className="hsAccountHelpTrigger">
@@ -379,6 +439,12 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
     </div>
     <small>If you want to retake your Shahada, you can do that after signing in. Your declaration does not replace secure account verification. No account lookup or support message has been sent yet.</small>
    </section>}
+   {interruptedWords&&<aside className="hsInterruptionCard" role="status" aria-live="polite">
+    <span className="hsInterruptionKicker">HUDHUD IS LISTENING</span>
+    <small>You said: “{interruptedWords}”</small>
+    <strong>I hear you. Okay, but let me finish.</strong>
+    <p>I have to explain the membership rates first. Then we can talk.</p>
+   </aside>}
    <div className={"hsStage"+(phase==="offer"?" hsStageThree":"")} aria-live="off">
     {phase==="offer"?<div className="hsPriceTheater" role="img" aria-label="Floating three dimensional symbols for 1Muslim Lifetime, Unlocked HudHud, and 1Muslim Pro. No person is shown.">
       <div className="hsTheaterHalo" aria-hidden="true"/>
