@@ -6,6 +6,7 @@ import "./search-feature-rails.css";
 import "./search-hudhud-cards.css";
 import SearchFeatureRails from "./SearchFeatureRails";
 import SearchHudHudCardStack from "./SearchHudHudCardStack";
+import HudHudShutdownScene from "../preview/shutdown/HudHudShutdownScene";
 import {HOME_GALLERY_SEARCH_KEY} from "./search-home-gallery-data";
 import SearchMemberHome from "./SearchMemberHome";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
@@ -132,6 +133,24 @@ export default function SearchHub() {
     return()=>window.clearTimeout(timer);
   },[]);
   // The same Search Home renders for visitors and members; only account actions differ.
+  // Every new guest or member browser session starts at the same cinematic
+  // HudHud entrance. Existing authenticated users keep their session; the
+  // actual Search Home is not mounted until this dialog is dismissed, so
+  // microphone/voice sessions cannot run behind it. Deep links and auth
+  // workflows bypass the entrance to avoid trapping visitors.
+  const [entryIntro,setEntryIntro]=useState<"checking"|"open"|"done">("checking");
+  useEffect(()=>{
+    const params=new URLSearchParams(window.location.search);
+    const isDirect=Boolean(params.get("q")?.trim()||params.get("auth")||params.get("next"));
+    let seen=false;
+    try{seen=sessionStorage.getItem("1muslim:hudhud-entry:v3")==="seen"}catch{}
+    const force=params.get("intro")==="1";
+    setEntryIntro(!isDirect&&(!seen||force)?"open":"done");
+  },[]);
+  const dismissEntryIntro=()=>{
+    try{sessionStorage.setItem("1muslim:hudhud-entry:v3","seen")}catch{}
+    setEntryIntro("done");
+  };
   const [account,setAccount]=useState<"checking"|"guest"|"member">("checking");
   useEffect(()=>{
     let active=true;
@@ -279,6 +298,10 @@ export default function SearchHub() {
   const showAuth=authMode!==null;
   // Sign-in keeps users on the actual Search Home, not a second Profile page.
   // Full directory results remain available on explicit /search?q= deep links.
+  if(entryIntro==="checking"&&!showAuth&&!submitted.trim())
+    return <div className="dsPage dsHomeMode" aria-busy="true" aria-label="Preparing 1Muslim introduction"/>;
+  if(entryIntro==="open"&&!showAuth&&!submitted.trim()&&!query.trim())
+    return <HudHudShutdownScene onExit={dismissEntryIntro}/>;
   if(account==="member"&&!showAuth&&!submitted.trim())return <SearchMemberHome onSignOut={signOut} onOpenResults={term=>commit(term,"push")}/>;
   return <main ref={magneticRoot} className={"dsPage "+(homeMode?"dsHomeMode dsIntro"+(introStage==="pending"?"Pending":introStage==="playing"?"Playing":"Done"):"dsResultsMode "+(resultsNight?"dsResultsNight":"dsResultsDay"))+(showAuth?" dsInlineAuthOpen":"")+(authLeaving?" dsInlineAuthLeaving":"")}>
     <nav className="dsHomeUtilities" aria-label="Account shortcuts">
