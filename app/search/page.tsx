@@ -295,7 +295,7 @@ export default function SearchHub() {
   if(entryIntro==="checking"&&!showAuth&&!submitted.trim())
     return <div className="dsPage dsHomeMode" aria-busy="true" aria-label="Preparing 1Muslim introduction"/>;
   if(entryIntro==="open"&&!showAuth&&!submitted.trim()&&!query.trim())
-    return <HudHudShutdownScene onExit={dismissEntryIntro}/>;
+    return <HudHudShutdownScene onExit={dismissEntryIntro} memberStatus={account}/>
   if(account==="member"&&!showAuth&&!submitted.trim())return <SearchMemberHome onSignOut={signOut} onOpenResults={term=>commit(term,"push")}/>;
   return <main ref={magneticRoot} className={"dsPage "+(homeMode?"dsHomeMode dsIntro"+(introStage==="pending"?"Pending":introStage==="playing"?"Playing":"Done"):"dsResultsMode "+(resultsNight?"dsResultsNight":"dsResultsDay"))+(showAuth?" dsInlineAuthOpen":"")+(authLeaving?" dsInlineAuthLeaving":"")}>
     <nav className="dsHomeUtilities" aria-label="Account shortcuts">
