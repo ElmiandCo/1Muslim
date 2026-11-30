@@ -927,3 +927,25 @@
 @media(forced-colors:active){
  .hsDemo[data-intro-vibe] .hsEmergency{box-shadow:none}
 }
+
+
+/* Friday check-in is an in-app notice, never an OS push notification or
+ * paywall. The final welcome card stays bright white without night effects. */
+.hsDemo.hs-open{background:#fff!important;color:#0b1b20}
+.hsDemo.hs-open .hsBackdrop,
+.hsDemo.hs-open .hsBackdropCinematic{opacity:0!important;visibility:hidden}
+.hsDemo.hs-open .hsFooter{background:#fff}
+.hsWeeklyNotice{
+ display:inline-flex;align-items:center;justify-content:center;
+ max-width:220px;min-height:34px;padding:6px 10px;
+ border:1px solid #dce9ec;border-radius:999px;
+ background:#f7fbfd;color:#4d6770;
+ font-size:10px;font-weight:680;letter-spacing:0;text-align:center;line-height:1.25;
+}
+@media(max-width:680px){
+ .hsWeeklyNotice{flex-basis:100%;max-width:100%;order:3;min-height:28px}
+ .hsDemo .hsHead:has(.hsWeeklyNotice){flex-wrap:wrap}
+}
+@media(forced-colors:active){
+ .hsWeeklyNotice{background:Canvas;color:CanvasText;border-color:CanvasText}
+}
