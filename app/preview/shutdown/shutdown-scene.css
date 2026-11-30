@@ -748,3 +748,80 @@
 .hs-open .hsBackdropCinematic>i{
  background:linear-gradient(180deg,#ffffffa8 0%,#fffffff0 69%,#fff 100%);
 }
+
+
+/* Voice-word entry only after a visitor deliberately taps Listen.
+ * The original Stop right there headline is visible beneath this compact
+ * intake and starts narrating on the first dictated/recognized word. */
+.hsEntryIntake{
+ position:relative;z-index:5;margin:6px 0 9px;
+ padding:clamp(10px,2.2vw,16px);border:1px solid #bcd5df;
+ border-radius:19px;box-shadow:0 7px 24px #365b7021;
+ background:linear-gradient(125deg,#ffffffed,#edf8fbf0);
+ color:#183c4c;display:grid;gap:8px;
+}
+.hsEntryIntake>p{margin:0;font-size:clamp(11px,1.5vw,14px);line-height:1.4}
+.hsEntryControls{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.hsEntryControls button{
+ padding:9px 15px;min-height:42px;border-radius:99px;font-weight:700;
+ border:1px solid #95bbc7;color:#25566c;background:#f7fdff;
+}
+.hsEntryControls .hsEntryBegin{
+ background:linear-gradient(110deg,#2f899b,#116b62);color:#fff;border-color:#2f899b;
+}
+.hsEntryControls .hsEntryListen[aria-pressed="true"]{
+ background:#e2f6ed;border-color:#41a785;color:#15624b;
+}
+.hsEntryDictation{display:grid;gap:5px;min-width:0}
+.hsEntryDictation span{font-size:10px;font-weight:720;letter-spacing:.07em;color:#506e7b}
+.hsEntryDictation input{
+ width:100%;min-width:0;min-height:40px;padding:8px 11px;
+ border:1px solid #b8d4dc;border-radius:11px;background:#fff;color:#123f50;
+ font-size:15px;font-family:inherit;
+}
+.hsEntryDictation input:focus-visible{outline:3px solid #4b9cc6;outline-offset:2px}
+.hsEntryIntake>small{font-size:11px;line-height:1.4;color:#526f7d}
+.hsEntryWordEcho{
+ position:relative;z-index:6;max-width:max-content;
+ padding:7px 13px;margin:4px auto 8px;border-radius:17px;
+ background:#e9f7fb;border:1px solid #b7d5e1;
+ color:#2d647b;font-size:12px;letter-spacing:.02em;
+}
+.hsAccountHelpTrigger{position:relative;z-index:4;display:flex;justify-content:flex-end;margin:4px 0}
+.hsAccountHelpTrigger button{
+ min-height:35px;padding:6px 10px;
+ border:none;border-bottom:1px solid #9fc4c8;color:#266a76;
+ background:transparent;font-size:11px;font-weight:670;
+}
+.hsAccountHelp{
+ position:relative;z-index:5;padding:13px 16px;margin:5px 0;
+ border:1px solid #b2d5e0;border-radius:17px;
+ background:#fffffff0;box-shadow:0 12px 30px #143b421c;
+ color:#1d4049;display:grid;gap:8px;
+}
+.hsAccountHelp strong{font-size:17px;line-height:1.35}
+.hsAccountHelp p{font-size:13px;line-height:1.5;margin:0}
+.hsAccountHelp>div{display:flex;gap:10px;flex-wrap:wrap}
+.hsAccountHelp a{
+ display:inline-flex;align-items:center;min-height:40px;padding:7px 11px;
+ font-size:12px;font-weight:750;border-radius:11px;
+ background:#eaf7fc;border:1px solid #b5d6e2;color:#145775;
+}
+.hsAccountHelp a:focus-visible{outline:3px solid #3d96ba;outline-offset:3px}
+.hsAccountHelp small{font-size:10px;line-height:1.5;color:#58707a}
+@media(max-width:680px){
+ .hsEntryIntake{padding:10px 12px;gap:7px;margin:3px 0 7px}
+ .hsEntryIntake>p{font-size:11px}
+ .hsEntryControls button{flex:1;min-width:130px;min-height:40px;padding:7px 10px;font-size:12px}
+ .hsEntryDictation input{min-height:38px}
+ .hsAccountHelpTrigger{margin:1px 0}
+ .hsAccountHelp{padding:11px 12px}
+ .hsAccountHelp>div{display:grid}
+}
+@media(prefers-reduced-motion:reduce){
+ .hsEntryIntake,.hsEntryWordEcho,.hsAccountHelp{animation:none!important;transition:none!important}
+}
+@media(forced-colors:active){
+ .hsEntryIntake,.hsAccountHelp{background:Canvas;color:CanvasText;border:1px solid CanvasText}
+ .hsEntryControls button,.hsAccountHelp a{background:ButtonFace;color:ButtonText;border:1px solid ButtonText}
+}
