@@ -84,6 +84,29 @@
 .hsOfferText>span{font-size:9px;font-weight:790;color:#568176;letter-spacing:.18em}
 .hsOfferText>strong{font-size:clamp(35px,3.7vw,49px);font-weight:740;letter-spacing:-.07em;color:#0b2524;line-height:1.14}
 .hsOfferText>small{color:#607776;font-size:12px}
+
+/* One Muslim $1 lifetime and optional HudHud $100 lifetime — preview-only
+   commercial terms. A separate plan card prevents the $100 upgrade from
+   appearing mandatory to enter or from mixing into sponsored memberships. */
+.hsHudHudPlan{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:5px;min-width:0;min-height:147px;padding:17px 19px;color:#173338;border:1px solid #b7d0cd;border-radius:18px;background:linear-gradient(142deg,#f9fdfc 0%,#edf7f5 72%,#e3eeea 100%);box-shadow:inset 0 1px #ffffffc9;transition:background .2s ease,border-color .2s ease,transform .2s ease}
+.hsHudHudPlan:hover{transform:translateY(-2px);border-color:#4b9a87}
+.hsHudHudPlan.hsHudHudPlanSelected{background:linear-gradient(142deg,#e7faf0,#d5f0e4);border-color:#168361;box-shadow:inset 0 0 0 1px #168361}
+.hsHudHudPlanHeading{display:flex;align-items:center;gap:9px;width:100%;font-size:10px;font-weight:830;letter-spacing:.14em}
+.hsHudHudPlanGlyph{color:#14765e;font-size:19px}
+.hsHudHudPlanName{flex:1}
+.hsHudHudPlanCheck{display:grid;place-items:center;width:25px;height:25px;border-radius:50%;border:1px solid #8bb4a5;color:#0b7852;background:#ffffffa3;font-size:18px;line-height:1;font-weight:740}
+.hsHudHudPlanSelected .hsHudHudPlanCheck{background:#167c57;color:#fff;border-color:#167c57}
+.hsHudHudPlanPrice{font-size:clamp(29px,3vw,36px);line-height:1.11;letter-spacing:-.07em;font-weight:780}
+.hsHudHudPlanPrice>small{font-size:11px;letter-spacing:.09em;font-weight:730;color:#4b7e6c}
+.hsHudHudPlanAllowance{display:block;font-size:13px;color:#285a4f;font-weight:620}
+.hsHudHudPlanAllowance b{font-weight:830}
+.hsHudHudPlanAllowance>span{color:#607c73}
+.hsHudHudPlanNote{font-size:10px;color:#608476}
+.hsPriceSummary{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;min-width:0;border-left:1px solid #d5e3e0;padding:6px 0 6px 21px}
+.hsPriceSummary>span{color:#556f6f;font-size:11px;line-height:1.35}
+.hsPriceSummary>strong{font-size:clamp(25px,3vw,33px);color:#0a302b;font-weight:770;letter-spacing:-.06em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.hsPriceSummary>small{color:#758d88;font-size:10px}
+
 .hsSponsorPicker{min-width:0}
 .hsSponsorPicker>label{display:block;color:#223d42;font-size:12px;font-weight:740;margin-bottom:8px}
 .hsSponsorPicker>label>span{color:#91a09c;font-weight:450}
@@ -163,6 +186,10 @@
  .hsOffer,.hsReason,.hsUnlocked{grid-template-columns:1fr;gap:12px;padding:15px 15px}
  .hsOfferText{align-items:center}
  .hsOfferText strong{font-size:39px}
+ .hsHudHudPlan{min-height:0;width:100%;padding:13px 16px}
+ .hsHudHudPlanPrice{font-size:32px}
+ .hsPriceSummary{border-left:none;border-top:1px solid #d4e4e0;padding:12px 0 0;align-items:center;text-align:center}
+ .hsPriceSummary>strong{font-size:30px}
  .hsOfferActions{grid-column:auto;flex-wrap:wrap;justify-content:stretch}
  .hsOfferActions>*{flex:1}
  .hsSponsorChoices{max-height:86px}
@@ -198,6 +225,6 @@
 @media(forced-colors:active){
  .hsDemo{background:Canvas;color:CanvasText}
  .hsBackdrop,.hsPhoto,.hsEmergency{display:none}
- .hsGreen,.hsDecline,.hsSmallButton,.hsSponsorChoices button,.hsSpeak{border:2px solid ButtonText!important;color:ButtonText!important;background:Canvas!important}
+ .hsHudHudPlan,.hsGreen,.hsDecline,.hsSmallButton,.hsSponsorChoices button,.hsSpeak{border:2px solid ButtonText!important;color:ButtonText!important;background:Canvas!important}
  .hsQuran,.hsOffer,.hsReason,.hsUnlocked{border:1px solid CanvasText;background:Canvas}
 }
