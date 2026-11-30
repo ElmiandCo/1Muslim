@@ -70,6 +70,7 @@ export function useHudHudPremiumVoice(){
   }
  },[stop]);
  const toggle=useCallback((text:string)=>{
+  if(state==="loading")return;
   if(state==="speaking"){stop();return}
   void play(text,state==="unavailable"||state==="idle");
  },[state,stop,play]);
