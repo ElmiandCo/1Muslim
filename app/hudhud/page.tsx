@@ -83,6 +83,9 @@ function Glyph({name}:{name:"menu"|"settings"|"mic"|"plus"|"close"|"send"|"new"|
 
 export default function HudHudPage(){
  const router=useRouter();
+ // Even Safari's native Back gesture should return to a usable Search Home,
+ // not re-trigger the mandatory intro that sent the visitor here.
+ useEffect(()=>{try{sessionStorage.setItem("1muslim:hudhud:exit-bypass","1")}catch{}},[]);
  const [sessions,setSessions]=useState<Session[]>([{id:"first",title:"New chat",lines:[]}]);
  const [activeId,setActiveId]=useState("first");
  const [draft,setDraft]=useState("");
