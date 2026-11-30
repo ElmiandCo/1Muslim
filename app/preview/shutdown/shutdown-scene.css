@@ -598,3 +598,25 @@
  .hsCommunityPerson{border:1px solid CanvasText}
  .hsSponsorActions button,.hsSponsorBottom button{border:1px solid ButtonText;color:ButtonText;background:Canvas}
 }
+
+/* Neutral Qur'an reflections after choosing the free-entry path. Both verses
+   remain legible and do not imply that declining payment is abandoning Islam. */
+.hsStagePerspectiveVerses{min-height:0;transform-style:flat;perspective:none;padding:14px 4px}
+.hsStagePerspectiveVerses .hsPhoto{left:2%;top:0;width:96%;height:100%;opacity:.15;filter:blur(3px);animation:none;transform:none;pointer-events:none}
+.hsRefusalVerses{position:relative;z-index:3;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch}
+.hsRefusalVerse{min-width:0;border:1px solid #d9e7e3;border-radius:19px;padding:20px 18px 16px;background:linear-gradient(142deg,#fffefc,#f7faf9);box-shadow:0 15px 36px #213e3f20;color:#203b39;animation:hsTextFromWhite .6s ease-out both}
+.hsRefusalVerseEase{background:linear-gradient(144deg,#f4fbf7,#fffdf5);animation-delay:.16s}
+.hsRefusalVerse .hsQuranArabic{margin:12px 0 10px;font-size:clamp(17px,1.7vw,24px);line-height:1.8}
+.hsRefusalVerse p{font:400 13px/1.55 Georgia,serif;margin:0;color:#31514e}
+.hsRefusalVerse small{display:block;margin-top:11px;font-size:10px;line-height:1.5;color:#65807b}
+.hsRefusalClarifier{grid-column:1/-1;border-radius:10px;background:#ffffffd9;padding:11px 14px;margin:0;font-size:12px;line-height:1.5;text-align:center;color:#315c51}
+@media(max-width:680px){
+ .hsStagePerspectiveVerses{height:auto;min-height:0;padding:9px 3px}
+ .hsRefusalVerses{grid-template-columns:1fr;gap:10px}
+ .hsRefusalVerse{padding:14px 16px}
+ .hsRefusalVerse .hsQuranArabic{font-size:19px;line-height:1.6;margin:7px 0}
+ .hsRefusalVerse p{font-size:12px}
+ .hsRefusalClarifier{font-size:11px;padding:10px}
+}
+@media(prefers-reduced-motion:reduce){.hsRefusalVerse{animation:none}}
+@media(forced-colors:active){.hsRefusalVerse,.hsRefusalClarifier{background:Canvas;color:CanvasText;border:1px solid CanvasText}}
