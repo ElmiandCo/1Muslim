@@ -735,3 +735,16 @@
 .hs-urgent .hsScriptBody{max-width:520px;color:#3c6264}
 .hs-urgent .hsHeadline{letter-spacing:-.057em;font-size:clamp(37px,4.75vw,71px)}
 @media(max-width:680px){.hs-urgent .hsHeadline{font-size:clamp(31px,8vw,46px);line-height:1.08}.hs-urgent .hsScriptBody{max-width:380px;line-height:1.48}}
+
+
+/* The cinematic introduction finishes on a clean white page, including the
+   lower website edge and iOS safe-area. This controls web content only; Safari
+   independently paints its own browser toolbar and may choose dark chrome. */
+.hsDemo{background-color:#fff;background-image:none}
+.hsBottom{background:transparent}
+.hsFooter{position:relative;z-index:2;background:#fff;padding-bottom:max(22px,env(safe-area-inset-bottom,0px))}
+.hs-quiet .hsBackdropCinematic>i,.hs-urgent .hsBackdropCinematic>i,
+.hs-offer .hsBackdropCinematic>i,.hs-reason .hsBackdropCinematic>i,
+.hs-open .hsBackdropCinematic>i{
+ background:linear-gradient(180deg,#ffffffa8 0%,#fffffff0 69%,#fff 100%);
+}
