@@ -58,7 +58,7 @@ test("three current membership options render in the real Search Home paired-car
   "per month","1Muslim Business","$100","per year","HudHud Unlimited, presentations and DeepWatch"]){
   assert.ok(card.includes(text),"missing approved tier: "+text);
  }
- assert.doesNotMatch(card,/\$(?:3\.99|9\.99)|CONCEPT PREVIEW|Preview only|TEST MODE/);
+ assert.doesNotMatch(card,/\$(?:3\.99|15\.99)|CONCEPT PREVIEW|Preview only|TEST MODE/);
  assert.match(card,/useState\(0\)/);
  assert.match(card,/MEMBERSHIPS\.map\(\(tier,index\)=>/);
  assert.match(card,/aria-pressed=\{index===selectedPlan\}/);
