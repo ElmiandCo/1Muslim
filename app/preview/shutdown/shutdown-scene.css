@@ -88,6 +88,13 @@
 /* One Muslim $1 lifetime and optional HudHud $100 lifetime — preview-only
    commercial terms. A separate plan card prevents the $100 upgrade from
    appearing mandatory to enter or from mixing into sponsored memberships. */
+.hsOfferText{grid-column:1/-1}
+.hsPlanOptions{grid-column:1/-1;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.hsPlanOptions>.hsHudHudPlan{width:100%;min-width:0;height:100%}
+.hsProPlan{background:linear-gradient(145deg,#fffdf7,#fbf5e9 64%,#f5ecdc);border-color:#e3d6b7}
+.hsProPlan .hsHudHudPlanGlyph{color:#97742c}
+.hsProPlan .hsHudHudPlanPrice>small{color:#88713e}
+.hsProPlan.hsHudHudPlanSelected{background:linear-gradient(145deg,#fcf5df,#f2e4c4);border-color:#a5813c;box-shadow:inset 0 0 0 1px #a5813c}
 .hsHudHudPlan{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:5px;min-width:0;min-height:147px;padding:17px 19px;color:#173338;border:1px solid #b7d0cd;border-radius:18px;background:linear-gradient(142deg,#f9fdfc 0%,#edf7f5 72%,#e3eeea 100%);box-shadow:inset 0 1px #ffffffc9;transition:background .2s ease,border-color .2s ease,transform .2s ease}
 .hsHudHudPlan:hover{transform:translateY(-2px);border-color:#4b9a87}
 .hsHudHudPlan.hsHudHudPlanSelected{background:linear-gradient(142deg,#e7faf0,#d5f0e4);border-color:#168361;box-shadow:inset 0 0 0 1px #168361}
@@ -185,6 +192,8 @@
  .hsBottom{min-height:0;margin:18px 0}
  .hsOffer,.hsReason,.hsUnlocked{grid-template-columns:1fr;gap:12px;padding:15px 15px}
  .hsOfferText{align-items:center}
+ .hsOfferText{grid-column:auto}
+ .hsPlanOptions{grid-column:auto;grid-template-columns:1fr;gap:9px}
  .hsOfferText strong{font-size:39px}
  .hsHudHudPlan{min-height:0;width:100%;padding:13px 16px}
  .hsHudHudPlanPrice{font-size:32px}
@@ -201,6 +210,8 @@
  .hsFooter>div{gap:6px;align-items:flex-end;flex-direction:column}
 }
 @media(max-width:380px){
+ .hsPlanOptions{grid-template-columns:1fr}
+ .hsHudHudPlan{padding:11px 13px}
  .hsStagePerspective{height:221px;min-height:221px}
  .hsHeadline{font-size:40px}
  .hsQuran{width:65%}
