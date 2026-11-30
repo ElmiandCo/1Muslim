@@ -601,7 +601,7 @@
 
 /* Neutral Qur'an reflections after choosing the free-entry path. Both verses
    remain legible and do not imply that declining payment is abandoning Islam. */
-.hsStagePerspectiveVerses{min-height:0;transform-style:flat;perspective:none;padding:14px 4px}
+.hsStagePerspectiveVerses{min-height:0;transform-style:flat;perspective:none;padding:14px 4px;scroll-margin-top:86px}
 .hsStagePerspectiveVerses .hsPhoto{left:2%;top:0;width:96%;height:100%;opacity:.15;filter:blur(3px);animation:none;transform:none;pointer-events:none}
 .hsRefusalVerses{position:relative;z-index:3;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch}
 .hsRefusalVerse{min-width:0;border:1px solid #d9e7e3;border-radius:19px;padding:20px 18px 16px;background:linear-gradient(142deg,#fffefc,#f7faf9);box-shadow:0 15px 36px #213e3f20;color:#203b39;animation:hsTextFromWhite .6s ease-out both}
