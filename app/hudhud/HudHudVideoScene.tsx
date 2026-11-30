@@ -16,8 +16,8 @@ type VideoApi={Player:new(target:HTMLIFrameElement,opts:{
  * Silent autoplay is a browser requirement on iOS. A real tap may unmute.
  * HudHud's TTS is suspended while this scene owns the media channel.
  */
-export default function HudHudVideoScene({clip,onComplete}:{
- clip:HudHudVideoClip;onComplete:()=>void
+export default function HudHudVideoScene({clip,onComplete,active=true}:{
+ clip:HudHudVideoClip;onComplete:()=>void;active?:boolean
 }){
  const mount=useRef<HTMLDivElement>(null);
  const player=useRef<Player|null>(null);
@@ -26,6 +26,7 @@ export default function HudHudVideoScene({clip,onComplete}:{
  const [muted,setMuted]=useState(true);
  const [seconds,setSeconds]=useState(clip.startSeconds);
  const [needsTap,setNeedsTap]=useState(false);
+ useEffect(()=>{if(!active){try{player.current?.pauseVideo()}catch{}setPlaying(false)}},[active]);
  useEffect(()=>{
   let live=true,finished=false,ready=false;
   let ticker:ReturnType<typeof setInterval>|null=null;
