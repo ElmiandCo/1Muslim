@@ -29,6 +29,38 @@ const destinations=[
  {href:"/profile",label:"My Profile",symbol:"◉"}
 ];
 
+/** Decorative idle welcome only; live answers always take priority.
+ * Inlined SVG keeps the artwork fast, accessible, and independent of image APIs. */
+function HudHudWelcome(){
+ return <div className="hudWelcome" aria-label="HudHud — your intelligent assistant">
+  <div className="hudWelcomeBird" aria-hidden="true">
+   <svg viewBox="0 0 340 245" role="presentation" focusable="false">
+    <defs>
+     <linearGradient id="hudDoveBody" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stopColor="#ffffff"/><stop offset=".55" stopColor="#edf6ee"/>
+      <stop offset="1" stopColor="#b9d4c3"/>
+     </linearGradient>
+     <linearGradient id="hudDoveWing" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stopColor="#d7e8dd"/><stop offset=".46" stopColor="#fff"/>
+      <stop offset="1" stopColor="#a2cbb4"/>
+     </linearGradient>
+    </defs>
+    <path d="M176 146C145 154 122 179 78 204c43-5 68-11 99-29 22-13 36-20 47-31Z" fill="url(#hudDoveWing)" stroke="#c2daca" strokeWidth="1.2"/>
+    <path d="M174 150C150 126 132 100 126 40c-8 27-6 63 9 90-27-19-42-41-57-69 4 36 21 65 52 88-24-12-41-29-55-46 13 37 49 60 92 65Z" fill="url(#hudDoveWing)" stroke="#c0dacb" strokeWidth="1.6" strokeLinejoin="round"/>
+    <path d="M132 134C110 112 98 93 92 71M147 143C127 111 124 88 124 54M116 148C98 136 87 121 77 104" fill="none" stroke="#b6d4c0" strokeWidth="2" strokeLinecap="round" opacity=".78"/>
+    <path d="M159 150c22-21 43-30 67-27 15-17 24-21 39-16-8 5-12 10-12 14 8 2 16 4 26 3l-17 9c-5 18-18 28-42 30-25 20-54 30-87 23 13-13 22-23 26-36Z" fill="url(#hudDoveBody)" stroke="#b9d5c4" strokeWidth="1.7" strokeLinejoin="round"/>
+    <path d="M169 154c18-6 36-7 53-11M147 179c26 3 52-3 76-18" fill="none" stroke="#c5dfcc" strokeWidth="1.5" strokeLinecap="round"/>
+    <circle cx="258" cy="115" r="2.4" fill="#4e7562"/>
+    <path d="m275 123 13 1-13 5" fill="#d6c1a0" stroke="#c3b294" strokeWidth=".8"/>
+   </svg>
+  </div>
+  <h1>HudHud</h1>
+  <p>YOUR INTELLIGENT ASSISTANT</p>
+  <span className="hudWelcomePulse" aria-hidden="true"/>
+  <span className="hudWelcomeWaves" aria-hidden="true"/>
+ </div>;
+}
+
 function Glyph({name}:{name:"menu"|"settings"|"mic"|"plus"|"close"|"send"|"new"|"back"}){
  const paths={
   menu:<><path d="M5 7h14M5 15h9"/></>,
@@ -697,6 +729,7 @@ export default function HudHudPage(){
   </header>
 
   <section className={"hudMain"+(lines.length?" hudHasChat":"")} aria-label="Conversation">
+   {!lines.some(line=>line.role==="assistant")&&!busy&&!focused&&!draft.trim()&&<HudHudWelcome/>}
    <HudHudFocusStage lines={lines} sessionId={activeId} busy={busy} speakingAt={speakingAt} speechChar={speechChar}
      storyboard={storyboard} onStoryboardInterrupt={()=>cancelStoryboard(true)}
      onStoryboardReplay={()=>{const last=[...lines].reverse().find(line=>line.role==="assistant");
@@ -705,7 +738,7 @@ export default function HudHudPage(){
   </section>
 
   {voiceNeedsTap&&readAloud&&<button type="button" className="hudVoiceReplay" aria-label="Hear HudHud's reply" title="Hear HudHud's reply" onClick={retryLastVoice}><span aria-hidden="true">▶</span></button>}
-  {error&&!voiceNeedsTap&&<p className={"hudError"+(!error.startsWith("HudHud voice muted.")?" hudErrorNeutral":"")} role="status">{error}</p>}
+  {error&&!voiceNeedsTap&&!((micAccess==="denied"||micAccess==="needs-tap"||micAccess==="unavailable")&&/microphone|speech recognition|voice recognition/i.test(error))&&<p className={"hudError"+(!error.startsWith("HudHud voice muted.")?" hudErrorNeutral":"")} role="status">{error}</p>}
   {exhausted&&<aside className="hudUpgrade"><strong>Your HudHud exploration is complete for now.</strong><Link href="/search">Explore 1Muslim Search ↗</Link></aside>}
   <div className="hudComposerArea">
    {listening&&<span className="hudListeningStatus" role="status" aria-label="Microphone listening"><i aria-hidden="true"/></span>}
@@ -723,7 +756,8 @@ export default function HudHudPage(){
    </form>
    {hudHudWordCount(draft)>=175&&<span className="hudInputWordCount" role="status" aria-live="polite">{hudHudWordCount(draft)}/{HUDHUD_MAX_INPUT_WORDS} words</span>}
    {(micAccess==="denied"||micAccess==="needs-tap"||micAccess==="unavailable")&&<div className="hudMicAccessHint" role="status">
-    <span>{micAccess==="unavailable"?"Microphone access is unavailable here. You can still type.":micAccess==="denied"?"Microphone access is blocked. Allow it in your browser settings, or type instead.":"Tap to allow microphone access. You can still type."}</span>
+    <span className="hudMicAccessGlyph" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></svg></span>
+    <span className="hudMicAccessCopy">{micAccess==="unavailable"?"Microphone unavailable. You can still type.":"Microphone access is off. You can still type."}</span>
     {micAccess!=="unavailable"&&<button type="button" onClick={()=>void requestMicrophonePermission()}>Enable mic</button>}
    </div>}
   </div>
