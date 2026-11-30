@@ -31,7 +31,7 @@ test("iOS back gesture, X button and explicit search link cannot loop into the i
 test("HudHud does not disable keyboard entry when remaining turns reaches zero",()=>{
  const page=read("app/hudhud/page.tsx");
  assert.match(page,/placeholder=\{exhausted\?"Type a navigation command or exit":"Ask HudHud"\}/);
- assert.match(page,/disabled=\{busy\}\/>/);
+ assert.match(page,/aria-busy=\{busy\}\/\>/);
  assert.doesNotMatch(page,/disabled=\{busy\|\|exhausted\}\/\>/);
  assert.match(page,/if\(exhausted\)\{setError\("HudHud requests are unavailable for now/);
  assert.match(page,/\{draft\.trim\(\)\?<button className="hudMic hudSend"/);
