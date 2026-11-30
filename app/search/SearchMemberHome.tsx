@@ -8,6 +8,7 @@ import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import SearchFeatureRails from "./SearchFeatureRails";
+import SearchHudHudCardStack from "./SearchHudHudCardStack";
 import SearchDraggableDisplayName from "./SearchDraggableDisplayName";
 import ProfileImmersiveStage,{type ProfileSearchRequest} from "../profile/ProfileImmersiveStage";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
@@ -82,6 +83,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const [homeStoryboard,setHomeStoryboard]=useState<HudHudStoryboardPlayback|null>(null);
  const homeImageReply=useRef<{line:HudHudLine;index:number}|null>(null);
  const [galleryReplyImages,setGalleryReplyImages]=useState<HudHudLine["images"]>([]);
+ const [cardReply,setCardReply]=useState<HudHudLine|null>(null);
  const homeSceneWait=useRef<(()=>void)|null>(null);
  const [listeningIntroPhase,setListeningIntroPhase]=useState<SearchHomeListeningPhase>("center");
  const listenIntroStarted=useRef(false);
@@ -330,7 +332,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   }
   stopRecognition();stopAudio();setHomeStoryboard(null);homeImageReply.current=null;
   userInput.current?.blur();setFocused(false);setSearch("");
-  setVoiceError("");setThinking(true);
+  setVoiceError("");setThinking(true);setCardReply(null);
   // Fetch the independent web results while HudHud presents the Home answer.
   // They are reused if the member opens the full search results view.
   if(action?.kind==="my-avatar"){
@@ -414,7 +416,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   }else say(lastSpokenText.current);
  };
  const onReply=(answer:string,line:HudHudLine,index:number)=>{
-  setThinking(false);
+  setThinking(false);setCardReply(line);
   setGalleryReplyImages(Array.isArray(line.images)?line.images:[]);
   // A single TTS/storyboard controls both the image and spoken words.
   if(buildHudHudStoryboard(line).length)playHomeImageStory(line,index);
@@ -576,7 +578,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     {voiceNeedsTap&&voiceOn&&<button type="button" className="smhVoiceReplay" onClick={retryLastVoice} aria-label="Tap to hear HudHud reply">▶ Tap to hear HudHud</button>}
     {voiceError&&!voiceNeedsTap&&<button type="button" className={"smhError smhErrorAction"+(voiceOn?" smhErrorNeutral":"")} role="status" onClick={()=>{setVoiceError("");if(!voiceOnRef.current)toggleVoice();else toggleMic()}}>{voiceError}</button>}
   </section>
-  <div className="smhResponseSpace">
+  <div className="smhResponseSpace" data-has-request={request?"true":"false"}>
+   <SearchHudHudCardStack line={cardReply} storyboard={homeStoryboard} speaking={speaking}
+     preparing={thinking} night={night}
+     introText="As-salamu alaykum. I'm HudHud. Welcome back. What can I help you explore today?"/>
    <ProfileImmersiveStage request={request} onReply={onReply} onSettled={onSettled} persist={Boolean(homeStoryboard)} showEmpty={false} speaking={speaking} spokenChars={spokenChars}
      storyboard={homeStoryboard} onStoryboardInterrupt={stopAudio}
      onStoryboardReplay={()=>{if(homeImageReply.current)playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index)}}/>
