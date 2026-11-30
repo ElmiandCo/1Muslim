@@ -95,3 +95,27 @@ test("photo remains the source-backed hero with compact but accessible narration
  assert.match(page,/HUDHUD_VOICE_INPUT_EVENT/);
  assert.match(stage,/Image source: \{image\.source\}/);
 });
+
+test("approved HudHud welcome only appears while idle; microphone prompt becomes a compact single card",()=>{
+ const page=readFileSync(new URL("../app/hudhud/page.tsx",import.meta.url),"utf8");
+ const css=readFileSync(new URL("../app/hudhud/hudhud.css",import.meta.url),"utf8");
+ assert.match(page,/function HudHudWelcome\(\)/);
+ assert.match(page,/<h1>HudHud<\/h1>/);
+ assert.match(page,/>YOUR INTELLIGENT ASSISTANT<\/p>/);
+ assert.match(page,/hudWelcomeBird/);
+ assert.match(page,/hudWelcomeWaves/);
+ assert.match(page,/!lines\.some\(line=>line\.role==="assistant"\)&&!busy&&!focused&&!draft\.trim\(\)&&<HudHudWelcome\/>/);
+ assert.match(page,/className="hudMicAccessHint" role="status"/);
+ assert.match(page,/className="hudMicAccessGlyph"/);
+ assert.match(page,/className="hudMicAccessCopy"/);
+ assert.match(page,/Microphone access is off\. You can still type\./);
+ assert.match(page,/onClick=\{\(\)=>void requestMicrophonePermission\(\)\}/);
+ assert.match(page,/microphone\|speech recognition\|voice recognition/i);
+ assert.match(css,/\.hudPage \.hudMicAccessHint\{/);
+ assert.match(css,/\.hudPage \.hudMicAccessHint \.hudMicAccessCopy/);
+ assert.match(css,/\.hudPage \.hudMicAccessHint button\{/);
+ assert.match(css,/\.hudPage\.hudKeyboardOpen \.hudMicAccessHint/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
+ assert.match(css,/@media\(forced-colors:active\)/);
+ assert.doesNotMatch(page,/Microphone access is blocked\. Allow it in your browser settings, or type instead\./);
+});
