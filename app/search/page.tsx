@@ -133,24 +133,18 @@ export default function SearchHub() {
     return()=>window.clearTimeout(timer);
   },[]);
   // The same Search Home renders for visitors and members; only account actions differ.
-  // Every new guest or member browser session starts at the same cinematic
-  // HudHud entrance. Existing authenticated users keep their session; the
-  // actual Search Home is not mounted until this dialog is dismissed, so
-  // microphone/voice sessions cannot run behind it. Deep links and auth
-  // workflows bypass the entrance to avoid trapping visitors.
+  // Every arrival at Search Home starts with the same original HudHud
+  // warning for both signed-in and signed-out visitors. Direct query/auth
+  // deep links are preserved, as is an explicit recovery bypass ?intro=0.
+  // Search Home itself is not mounted behind the intro, preventing a second
+  // microphone or speech session from running at the same time.
   const [entryIntro,setEntryIntro]=useState<"checking"|"open"|"done">("checking");
   useEffect(()=>{
     const params=new URLSearchParams(window.location.search);
     const isDirect=Boolean(params.get("q")?.trim()||params.get("auth")||params.get("next"));
-    let seen=false;
-    try{seen=sessionStorage.getItem("1muslim:hudhud-entry:v3")==="seen"}catch{}
-    const force=params.get("intro")==="1";
-    setEntryIntro(!isDirect&&(!seen||force)?"open":"done");
+    setEntryIntro(!isDirect&&params.get("intro")!=="0"?"open":"done");
   },[]);
-  const dismissEntryIntro=()=>{
-    try{sessionStorage.setItem("1muslim:hudhud-entry:v3","seen")}catch{}
-    setEntryIntro("done");
-  };
+  const dismissEntryIntro=()=>setEntryIntro("done");
   const [account,setAccount]=useState<"checking"|"guest"|"member">("checking");
   useEffect(()=>{
     let active=true;
