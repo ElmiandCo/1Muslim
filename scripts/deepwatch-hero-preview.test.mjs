@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import {readFileSync} from "node:fs";
 import { watchHeroPreview } from "../app/deepwatch/hero-preview.ts";
 
 function fixture(options = {}) {
@@ -88,4 +89,41 @@ test("toggling save-data or reduced motion unloads a visible embed immediately",
   dispose();
   assert.equal(f.timers.size, 0);
   assert.equal(f.listeners.size, 0);
+});
+
+const source=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+test("DeepWatch homepage assembles an interactive real-media cinema over five seconds",()=>{
+ const page=source("app/deepwatch/page.tsx");
+ const cinema=source("app/deepwatch/DeepWatchCinematicHome.tsx");
+ const css=source("app/deepwatch/deepwatch-cinematic.css");
+ assert.match(page,/window\.setTimeout\(\(\)=>\{setIntroActive\(false\);[\s\S]*?\},5000\)/);
+ assert.match(page,/prefers-reduced-motion: reduce/);
+ assert.match(page,/connection\?\.saveData/);
+ assert.match(page,/sessionStorage\.getItem\(key\)==="seen"/);
+ assert.match(page,/<DeepWatchCinematicHome/);
+ assert.match(page,/featured=\{homeSpotlight\}/);
+ assert.match(page,/recent=\{homeRecent\}/);
+ assert.match(cinema,/onClick=\{\(\)=>onPlay\(featured\)\}/);
+ assert.match(cinema,/onClick=\{\(\)=>onPlay\(video\)\}/);
+ assert.match(cinema,/onClick=\{\(\)=>onSave\(featured\.videoId\)\}/);
+ assert.match(cinema,/onClick=\{\(\)=>onBrowse\(category\.route\)\}/);
+ assert.match(css,/@keyframes dwAssembleCinema/);
+ assert.match(css,/\.dwOpening \.dwHomeCategoryCard/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
+});
+test("DeepWatch preserves working YouTube player, timed comments and save controls",()=>{
+ const page=source("app/deepwatch/page.tsx");
+ const css=source("app/deepwatch/deepwatch-cinematic.css");
+ assert.match(page,/className="deepwatchScreen dwRedesigned dwHomeInspiredPlayer"/);
+ assert.match(page,/youtube-nocookie\.com\/embed/);
+ assert.match(page,/enablejsapi=1&autoplay=1&playsinline=1&controls=0/);
+ assert.match(page,/<CinemaControls playing=\{playing\}/);
+ assert.match(page,/<DeepWatchTimedComments videoId=\{selected\.videoId\} seconds=\{seconds\}/);
+ assert.match(page,/<DeepWatchReviews videoId=\{selected\.videoId\} compose\/>/);
+ assert.match(page,/className="dwPlayerSearch"/);
+ assert.match(page,/className="dwPlatformSearch dwEntranceSearch"/);
+ assert.match(page,/setDeepWatchThemeMode\(deepWatchNight\?"day":"night"\)/);
+ assert.match(page,/onClick=\{\(\)=>toggleSaved\(selected\.videoId\)\}/);
+ assert.match(css,/\.dwHomeInspiredPlayer \.dwDiscussionTabs/);
+ assert.match(css,/\.dwHomeInspiredPlayer \.dwTheater:not\(\.dwTheaterExpanded\)/);
 });
