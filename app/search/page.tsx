@@ -133,6 +133,7 @@ export default function SearchHub() {
     const timer=window.setTimeout(()=>setIntroStage("done"),1000);
     return()=>window.clearTimeout(timer);
   },[]);
+  // The same Search Home renders for visitors and members; only weekly reminder eligibility differs.
   // A gentle Friday return reminder for unpaid visitors, not a paywall.
   // Reaching the final welcome card (or Exit) records a local dismissal and
   // never interrupts the visitor again before the next local Friday.
