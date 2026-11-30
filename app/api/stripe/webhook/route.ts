@@ -53,13 +53,18 @@ const membershipPlans=["unlocked","business"] as const;
 async function syncMembershipSubscription(sub:Stripe.Subscription,userId:string,customerId:string,db:BillingDb,sessionId?:string){
  const plan=sub.metadata?.membership_plan;
  if(!plan||!membershipPlans.includes(plan as typeof membershipPlans[number]))return;
- const item=sub.items.data.find(item=>item.price.active&&item.price.product===
+ const item=sub.items.data.find(item=>item.price.product===
   (plan==="unlocked"?"prod_Viz7UmFNXYvTwi":"prod_VizBGSVCtQKfZj"));
  if(!item)return;
  const expected=plan==="unlocked"?999:10000;
  if(item.price.unit_amount!==expected||item.price.currency!=="usd"||
     item.price.recurring?.interval!==(plan==="unlocked"?"month":"year"))return;
  // A renewal or cancellation changes status, never claims entitlement from a browser.
+ const {data:previous,error:lookupError}=await db.from("membership_entitlements")
+  .select("stripe_subscription_id").eq("user_id",userId).eq("plan",plan).maybeSingle();
+ if(lookupError)throw lookupError;
+ // An out-of-order event for a replaced subscription cannot overwrite a newer purchase.
+ if(previous?.stripe_subscription_id&&previous.stripe_subscription_id!==sub.id&&!sessionId)return;
  const values={user_id:userId,plan,status:sub.status,
   stripe_customer_id:customerId,stripe_subscription_id:sub.id,stripe_price_id:item.price.id,
   ...(sessionId?{stripe_checkout_session_id:sessionId}:{}),updated_at:new Date().toISOString()};
