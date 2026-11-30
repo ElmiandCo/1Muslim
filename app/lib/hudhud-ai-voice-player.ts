@@ -5,14 +5,20 @@
  *
  * On an iPhone a TTS HTTP response can outlive the tap that requested it.
  * Prime WebAudio during a real tap, stream 24 kHz PCM once the answer exists,
- * and only fall back to HTMLAudio / system speech when necessary.
+ * and only fall back to HTMLAudio / system speech when allowed.
  * Silent hardware or browser-autoplay restrictions cannot be overridden. */
 export type HudHudVoiceTiming={
  onProgress?:(elapsedMs:number,durationMs:number|null)=>void;
  /** Exact word start from native speech onboundary where supported. */
  onBoundary?:(charIndex:number)=>void;
 };
-export function createHudHudAiVoicePlayer(){
+/** The logged-in and guest surfaces share the exact same OpenAI voice.
+ * Security/entrance flows can opt out of device TTS entirely: if cloud TTS
+ * fails, show Tap to hear rather than unexpectedly switching voices.
+ * Existing caller behavior remains unchanged by default. */
+export type HudHudAiVoicePlayerOptions={allowNativeFallback?:boolean};
+export function createHudHudAiVoicePlayer(options:HudHudAiVoicePlayerOptions={}){
+ const allowNativeFallback=options.allowNativeFallback!==false;
  let epoch=0;
  let request:AbortController|null=null;
  let audio:HTMLAudioElement|null=null;
@@ -57,7 +63,7 @@ export function createHudHudAiVoicePlayer(){
 
  // Uses the browser's local voice only when cloud voice couldn't play.
  function nativeSpeak(text:string,turn:number,onStart?:()=>void,events?:HudHudVoiceTiming):Promise<boolean>{
-  if(typeof window==="undefined"||!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window)||epoch!==turn)return Promise.resolve(false);
+  if(!allowNativeFallback||typeof window==="undefined"||!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window)||epoch!==turn)return Promise.resolve(false);
   return new Promise<boolean>(resolve=>{
    const synth=window.speechSynthesis;
    const utterance=new SpeechSynthesisUtterance(text);fallback=utterance;

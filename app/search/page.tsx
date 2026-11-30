@@ -7,6 +7,7 @@ import "./search-hudhud-cards.css";
 import SearchFeatureRails from "./SearchFeatureRails";
 import SearchHudHudCardStack from "./SearchHudHudCardStack";
 import HudHudShutdownScene from "../preview/shutdown/HudHudShutdownScene";
+import {hudHudReminderKey,isHudHudReminderDue,markHudHudReminderDismissed,readHudHudReminderDismissal} from "../lib/hudhud-intro-cadence";
 import {HOME_GALLERY_SEARCH_KEY} from "./search-home-gallery-data";
 import SearchMemberHome from "./SearchMemberHome";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
@@ -132,33 +133,58 @@ export default function SearchHub() {
     const timer=window.setTimeout(()=>setIntroStage("done"),1000);
     return()=>window.clearTimeout(timer);
   },[]);
-  // The same Search Home renders for visitors and members; only account actions differ.
-  // Every arrival at Search Home starts with the same original HudHud
-  // warning for both signed-in and signed-out visitors. Direct query/auth
-  // deep links are preserved, as is an explicit recovery bypass ?intro=0.
-  // Search Home itself is not mounted behind the intro, preventing a second
-  // microphone or speech session from running at the same time.
+  // The same Search Home renders for visitors and members; only weekly reminder eligibility differs.
+  // A gentle Friday return reminder for unpaid visitors, not a paywall.
+  // Reaching the final welcome card (or Exit) records a local dismissal and
+  // never interrupts the visitor again before the next local Friday.
+  // Already-subscribed members bypass the reminder after a verified check.
   const [entryIntro,setEntryIntro]=useState<"checking"|"open"|"done">("checking");
-  useEffect(()=>{
-    const params=new URLSearchParams(window.location.search);
-    const isDirect=Boolean(params.get("q")?.trim()||params.get("auth")||params.get("next"));
-    setEntryIntro(!isDirect&&params.get("intro")!=="0"?"open":"done");
-  },[]);
-  const dismissEntryIntro=()=>setEntryIntro("done");
+  const [weeklyReminder,setWeeklyReminder]=useState(false);
   const [account,setAccount]=useState<"checking"|"guest"|"member">("checking");
+  const [accountUserId,setAccountUserId]=useState<string|null>(null);
+  const introReminderKey=hudHudReminderKey(account==="member"?accountUserId:null);
+  const rememberIntroCompletion=()=>markHudHudReminderDismissed(introReminderKey);
+  const dismissEntryIntro=()=>{rememberIntroCompletion();setEntryIntro("done")};
   useEffect(()=>{
     let active=true;
     const db=createClient();
     void db.auth.getUser().then(({data:{user}})=>{
-      if(active)setAccount(user?"member":"guest");
-    }).catch(()=>{if(active)setAccount("guest")});
+      if(active){setAccountUserId(user?.id??null);setAccount(user?"member":"guest")}
+    }).catch(()=>{if(active){setAccountUserId(null);setAccount("guest")}});
     const {data:{subscription}}=db.auth.onAuthStateChange((event,session)=>{
       if(!active)return;
-      if(event==="SIGNED_OUT")setAccount("guest");
-      if(event==="SIGNED_IN"&&session?.user)setAccount("member");
+      if(event==="SIGNED_OUT"){setAccountUserId(null);setAccount("guest")}
+      if(event==="SIGNED_IN"&&session?.user){setAccountUserId(session.user.id);setAccount("member")}
     });
     return()=>{active=false;subscription.unsubscribe()};
   },[]);
+  useEffect(()=>{
+    if(account==="checking"||(account==="member"&&!accountUserId))return;
+    const params=new URLSearchParams(window.location.search);
+    const isDirect=Boolean(params.get("q")?.trim()||params.get("auth")||params.get("next"));
+    if(isDirect||params.get("intro")==="0"){setEntryIntro("done");return}
+    const now=new Date();
+    const key=hudHudReminderKey(account==="member"?accountUserId:null);
+    const force=params.get("intro")==="1";
+    const last=readHudHudReminderDismissal(key);
+    if(!force&&!isHudHudReminderDue(now,last)){setEntryIntro("done");return}
+    // This is an in-app reminder on the next visit, NOT a push alert.
+    setWeeklyReminder(now.getDay()===5);
+    if(account==="guest"){setEntryIntro("open");return}
+    let active=true;
+    // The existing server endpoint checks authenticated Stripe Unlocked
+    // entitlements; it cannot prove the planned $1 lifetime/Pro plans.
+    // On a billing-status outage fail OPEN, never nag a possibly paid member.
+    void fetch("/api/stripe/status",{cache:"no-store",credentials:"same-origin"})
+      .then(async r=>{
+       if(r.status===401)return {unlocked:false};
+       if(!r.ok)return {unlocked:true};
+       return await r.json() as {unlocked?:boolean};
+      })
+      .then(status=>{if(active)setEntryIntro(status.unlocked===true?"done":"open")})
+      .catch(()=>{if(active)setEntryIntro("done")});
+    return()=>{active=false};
+  },[account,accountUserId]);
   useEffect(()=>{
     if(account!=="member"||authMode!=="signin")return;
     let active=true;
@@ -295,7 +321,7 @@ export default function SearchHub() {
   if(entryIntro==="checking"&&!showAuth&&!submitted.trim())
     return <div className="dsPage dsHomeMode" aria-busy="true" aria-label="Preparing 1Muslim introduction"/>;
   if(entryIntro==="open"&&!showAuth&&!submitted.trim()&&!query.trim())
-    return <HudHudShutdownScene onExit={dismissEntryIntro}/>;
+    return <HudHudShutdownScene onExit={dismissEntryIntro} onWelcomeReached={rememberIntroCompletion} memberStatus={account} weeklyReminder={weeklyReminder}/>
   if(account==="member"&&!showAuth&&!submitted.trim())return <SearchMemberHome onSignOut={signOut} onOpenResults={term=>commit(term,"push")}/>;
   return <main ref={magneticRoot} className={"dsPage "+(homeMode?"dsHomeMode dsIntro"+(introStage==="pending"?"Pending":introStage==="playing"?"Playing":"Done"):"dsResultsMode "+(resultsNight?"dsResultsNight":"dsResultsDay"))+(showAuth?" dsInlineAuthOpen":"")+(authLeaving?" dsInlineAuthLeaving":"")}>
     <nav className="dsHomeUtilities" aria-label="Account shortcuts">
