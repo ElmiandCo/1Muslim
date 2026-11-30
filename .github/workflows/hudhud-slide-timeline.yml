@@ -1,0 +1,31 @@
+name: HudHud Slide Timeline Contract
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'app/lib/hudhud-slide-timeline.ts'
+      - 'app/lib/hudhud-storyboard.ts'
+      - 'app/lib/hudhud-presenter-plan.ts'
+      - 'app/hudhud/HudHudFocusStage.tsx'
+      - 'app/hudhud/hudhud-focus.css'
+      - 'app/search/SearchMemberHome.tsx'
+      - 'app/api/discover/ask/route.ts'
+      - 'scripts/hudhud-presenter-journey.test.mjs'
+      - 'app/hudhud/page.tsx'
+      - 'scripts/hudhud-slide-timeline.test.mjs'
+      - '.github/workflows/hudhud-slide-timeline.yml'
+permissions:
+  contents: read
+jobs:
+  timeline-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Pagination, spoken-overflow integration and media provenance checks
+        run: node --experimental-strip-types --test scripts/hudhud-slide-timeline.test.mjs scripts/hudhud-presenter-journey.test.mjs

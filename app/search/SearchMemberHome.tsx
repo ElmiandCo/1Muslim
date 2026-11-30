@@ -12,6 +12,7 @@ import SearchDraggableDisplayName from "./SearchDraggableDisplayName";
 import ProfileImmersiveStage,{type ProfileSearchRequest} from "../profile/ProfileImmersiveStage";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar} from "../lib/hudhud-storyboard";
+import {parseHudHudPointCommand,hudHudReviewSceneIndex} from "../lib/hudhud-presenter-plan";
 import {HUDHUD_VOICE_INPUT_EVENT} from "../lib/hudhud-photo-dismiss";
 import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
 import {prefetchMemberResults} from "../lib/member-search-handoff";
@@ -315,6 +316,18 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    try{sessionStorage.setItem("1muslim:hudhud:return","/search")}catch{}
    router.push(action.href);return;
   }
+  // Review an already-spoken point locally without creating a new paid AI
+  // turn; spoken commands use the same runQuestion handler as typed input.
+  const pointCommand=parseHudHudPointCommand(question);
+  const previous=homeImageReply.current;
+  if(pointCommand&&previous){
+   const scenes=buildHudHudStoryboard(previous.line);
+   const at=hudHudReviewSceneIndex(scenes,homeStoryboard?.sceneIndex??0,pointCommand);
+   if(at!==null){
+    stopRecognition();stopAudio();userInput.current?.blur();setFocused(false);setSearch("");
+    playHomeImageStory(previous.line,previous.index,at);return;
+   }
+  }
   stopRecognition();stopAudio();setHomeStoryboard(null);homeImageReply.current=null;
   userInput.current?.blur();setFocused(false);setSearch("");
   setVoiceError("");setThinking(true);
@@ -329,18 +342,18 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   void prefetchMemberResults(question);
   setRequest({query:question,mode,token:++requestSequence.current});
  };
- /** Image-forward Search Home uses the exact same sourced slides as
-  * fullscreen HudHud. Every slide changes after its own voice finishes.
-  * Without audible playback, display readable timed photos instead. */
- const playHomeImageStory=(line:HudHudLine,index:number)=>{
+ /** The current Home and fullscreen assistant use identical source-grounded
+  * narrated scenes. Sound-off mode keeps each scene readable. */
+ const playHomeImageStory=(line:HudHudLine,index:number,startAt=0)=>{
   const scenes=buildHudHudStoryboard(line);
-  if(!scenes.some(scene=>scene.kind==="image"||scene.kind==="profile-avatar"))return;
+  if(!scenes.length)return;
+  const first=Math.max(0,Math.min(scenes.length-1,startAt));
   homeImageReply.current={line,index};
-  lastSpokenText.current=scenes[0]?.narration||"";
+  lastSpokenText.current=scenes[first]?.narration||"";
   stopRecognition();stopAudio();
   const epoch=++audioEpoch.current;
   const target={sessionId:"profile-search",index};
-  setHomeStoryboard({...target,sceneIndex:0,activeChar:-1,playing:true});
+  setHomeStoryboard({...target,sceneIndex:first,activeChar:-1,playing:true});
   setVoiceNeedsTap(false);
   speechActive.current=true;
   let audible=voiceOnRef.current&&!soundIntroGate.current;
@@ -352,7 +365,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    homeSceneWait.current=finish;
   });
   void (async()=>{
-   for(let sceneIndex=0;sceneIndex<scenes.length;sceneIndex++){
+   for(let sceneIndex=first;sceneIndex<scenes.length;sceneIndex++){
     if(epoch!==audioEpoch.current||document.hidden)return;
     const scene=scenes[sceneIndex];
     setHomeStoryboard({...target,sceneIndex,activeChar:-1,playing:true});
@@ -403,9 +416,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const onReply=(answer:string,line:HudHudLine,index:number)=>{
   setThinking(false);
   setGalleryReplyImages(Array.isArray(line.images)?line.images:[]);
-  if((line.images?.length&&line.presentation?.kind==="image")||line.profileAvatar){
-   playHomeImageStory(line,index);
-  }else{
+  // A single TTS/storyboard controls both the image and spoken words.
+  if(buildHudHudStoryboard(line).length)playHomeImageStory(line,index);
+  else{
    homeImageReply.current=null;setHomeStoryboard(null);
    if(voiceOnRef.current)say(answer);
   }

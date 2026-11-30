@@ -12,22 +12,22 @@ const full=[
  "Could you clarify whether you mean the first revelation, or a different moment in his life?"
 ].join(" ");
 
-test("selective narration skips intervening written detail and highlights exact first, key middle and final spans",()=>{
+test("narrated explanation preserves causal middle points in original source order",()=>{
  const parts=planHudHudSpokenPassages(full);
- assert.equal(parts.length,3);
+ assert.ok(parts.length>=5&&parts.length<=22);
  assert.equal(parts[0].text,"Assalamu alaikum, it sounds like you are asking about a major moment in the Prophet's life.");
- assert.match(parts[1].text,/If you mean the first revelation/);
- assert.match(parts[2].text,/Could you clarify/);
- assert.ok(parts[1].start>parts[0].end+40,"middle can skip a paragraph's worth of text");
- assert.ok(parts[2].start>parts[1].end+40,"closing question comes after skipped text");
+ assert.ok(parts.some(p=>/If you mean the first revelation/.test(p.text)));
+ assert.match(parts.at(-1).text,/Could you clarify/);
+ assert.ok(parts.some(p=>/historical setting/.test(p.text)),"context must not vanish");
+ assert.deepEqual(parts.map(p=>p.start),[...parts.map(p=>p.start)].sort((a,b)=>a-b));
  for(const part of parts)assert.equal(full.slice(part.start,part.end),part.text);
  const scenes=buildHudHudStoryboard({role:"assistant",content:full});
- assert.deepEqual(scenes.map(s=>s.kind),["passage","passage","passage"]);
+ assert.equal(scenes.filter(scene=>scene.kind==="passage").length,parts.length);
  for(const scene of scenes){
   assert.equal(scene.fullText,full);
   assert.equal(scene.narration,full.slice(scene.range.start,scene.range.end));
  }
- assert.ok(!scenes.some(s=>s.narration.includes("additional background")));
+ assert.ok(scenes.some(scene=>scene.narration.includes("additional background")),"spoken overview retains connecting details");
 });
 
 test("brief answers remain their existing large concise single-slide replies",()=>{
@@ -42,8 +42,9 @@ test("mixed sourced imagery and long explanation remain ONE answer with distinct
  const scenes=buildHudHudStoryboard({role:"assistant",content:full,
   images:[image],presentation:{kind:"image",query:"landscape"}});
  assert.equal(scenes[0].kind,"image");
- assert.deepEqual(scenes.slice(1).map(s=>s.kind),["image-expanded","passage","passage","passage"]);
- assert.ok(scenes.length<=8);
+ assert.equal(scenes[1].kind,"image-expanded");
+ assert.equal(scenes.filter(scene=>scene.kind==="passage").length,planHudHudSpokenPassages(full).length);
+ assert.ok(scenes.length<=24,"longer answers are bounded without clipping at eight scenes");
 });
 
 test("animated green marker persists between narrated passages and scrolls inside the response only",()=>{

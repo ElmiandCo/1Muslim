@@ -3,6 +3,7 @@ import "./hudhud.css";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import HudHudFocusStage,{type HudHudLine,type HudHudStoryboardPlayback} from "./HudHudFocusStage";
 import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar,requestedIllustratedVerseKey} from "../lib/hudhud-storyboard";
+import {parseHudHudPointCommand,hudHudReviewSceneIndex} from "../lib/hudhud-presenter-plan";
 import {HUDHUD_VOICE_INPUT_EVENT} from "../lib/hudhud-photo-dismiss";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
 import {HUDHUD_MAX_INPUT_CHARS,HUDHUD_MAX_INPUT_WORDS,HUDHUD_ACK_DELAY_MS,hudHudWordCount,limitHudHudInput,chooseHudHudThinkingAck,hudHudComposerHeight} from "../lib/hudhud-conversation-flow";
@@ -360,16 +361,17 @@ export default function HudHudPage(){
  });
  /** One scene per spoken clip. The next scene appears only after the current
   * audio really ends; muted/blocked playback uses deliberate reading holds. */
- const playHudHudStoryboard=async(line:Line,target:{sessionId:string;index:number},voiceOn:boolean)=>{
+ const playHudHudStoryboard=async(line:Line,target:{sessionId:string;index:number},voiceOn:boolean,startAt=0)=>{
   cancelStoryboard();
   const scenes=buildHudHudStoryboard(line);
   if(!scenes.length)return;
+  const first=Math.max(0,Math.min(scenes.length-1,startAt));
   const run=++storyRun.current;
-  setStoryboard({...target,sceneIndex:0,activeChar:-1,playing:true});
+  setStoryboard({...target,sceneIndex:first,activeChar:-1,playing:true});
   setVoiceNeedsTap(false);
   let audible=voiceOn&&hudHudVoiceEnabled();
   if(audible){stopVoice(true);setSpeechPending(true);setSpeaking(false)}
-  for(let index=0;index<scenes.length;index++){
+  for(let index=first;index<scenes.length;index++){
    if(storyRun.current!==run||document.hidden)return;
    const scene=scenes[index];
    // Visuals glide in while a short, professional airy whoosh plays. This
@@ -534,6 +536,22 @@ export default function HudHudPage(){
    }catch{setError("Could not retrieve your avatar right now. Please try again.")}
    finally{setBusy(false)}
    return;
+  }
+  // Revisit a prior spoken point using the original sourced text, without
+  // spending another AI turn. The existing typed and microphone input agree.
+  const pointCommand=parseHudHudPointCommand(message);
+  if(pointCommand){
+   const priorIndex=lines.reduce((last,line,index)=>line.role==="assistant"?index:last,-1);
+   const prior=priorIndex>=0?lines[priorIndex]:null;
+   if(prior){
+    const scenes=buildHudHudStoryboard(prior);
+    const index=hudHudReviewSceneIndex(scenes,storyboard?.sceneIndex??0,pointCommand);
+    if(index!==null){
+     clearThinkingAck();stopVoice(true);setDraft("");setError("");
+     void playHudHudStoryboard(prior,{sessionId:activeId,index:priorIndex},readAloud,index);
+     return;
+    }
+   }
   }
   if(exhausted)return;
   // A follow-up voice or typed command can open only the most recent real

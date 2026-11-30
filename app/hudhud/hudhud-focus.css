@@ -96,3 +96,37 @@
   transition:none!important;transform:none!important;filter:none!important;
  }
 }
+
+
+/* Always-present, locally hosted thematic image; shared by Search Home and
+   /hudhud through HudHudFocusStage. These are decorative, not cited evidence.
+   Keep Arabic, source links and voice-highlight text fully readable. */
+.hudFocusCard>.hudAmbientVisual{
+ position:absolute;inset:0;overflow:hidden;z-index:0;border-radius:inherit;
+ pointer-events:none;isolation:isolate;
+ background-image:var(--hudAmbientDay);background-size:cover;background-position:center;
+ opacity:.4;
+ -webkit-mask-image:linear-gradient(180deg,#000 0%,#000 58%,transparent 100%);
+ mask-image:linear-gradient(180deg,#000 0%,#000 58%,transparent 100%);
+}
+.hudFocusCard>.hudAmbientVisual:after{
+ content:"";position:absolute;inset:0;
+ background:linear-gradient(180deg,rgba(255,255,255,.45),rgba(255,255,255,.78) 70%,#fff);
+}
+.hudFocusCard>.hudFocusContent{position:relative;z-index:1}
+@media(prefers-color-scheme:dark){
+ .hudPage:not(.hudDay) .hudFocusCard>.hudAmbientVisual{background-image:var(--hudAmbientNight)}
+ .hudPage:not(.hudDay) .hudFocusCard>.hudAmbientVisual:after{
+  background:linear-gradient(180deg,rgba(12,25,29,.6),rgba(12,25,29,.8) 72%,#101c1d)
+ }
+}
+.smhNight .hudFocusCard>.hudAmbientVisual{background-image:var(--hudAmbientNight)}
+.smhNight .hudFocusCard>.hudAmbientVisual:after{
+ background:linear-gradient(180deg,rgba(12,25,29,.6),rgba(12,25,29,.8) 72%,#101c1d)
+}
+@media(prefers-reduced-motion:reduce){
+ .hudFocusCard>.hudAmbientVisual{animation:none!important;transition:none!important}
+}
+@media(forced-colors:active){
+ .hudFocusCard>.hudAmbientVisual{display:none}
+}

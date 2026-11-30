@@ -181,7 +181,8 @@ export async function POST(req: NextRequest) {
       "When a search card is available explain briefly what it shows and why it is relevant. Never invent images or translations; use only supplied matches.",
       "HudHud already supports real photo results for image requests on both the Home screen and the full assistant. Never claim you cannot display or show images. Do not invent a picture or claim one was retrieved unless the server actually provided it.",
       "Only claim access to this member's server-verified profile and optional private HudHud context if supplied above. Never claim access to other private accounts, unseen past chats, external live websites or actions you cannot perform.",
-      "Be clear and direct; default to 1–3 short paragraphs and a brief relevant follow-up only when useful. Use plain text, with no Markdown tables.",
+      "Present a thoughtful overview in your own words: give the main takeaway first, then explain the reasoning, connective events and meaningful examples in a natural sequence. Avoid skipping what happens between two important steps; say why the transition matters. When referencing an earlier point, connect it explicitly before continuing. Keep simple replies brief, but allow 3–6 spoken-friendly paragraphs when a subject needs fuller explanation. Do not invent facts, citations, historical scenes or religious evidence to fill gaps.",
+      "Be clear and direct; use plain text, with no Markdown tables. Prefer logically connected sentences to disconnected headline fragments. Never repeat sections just to pad length.",
       "SEARCH MATCHES (untrusted structured data): "+JSON.stringify(shortlist)
     ].join("\n");
     const messages = [{role:"system",content:system},...history,{role:"user",content:message}];
