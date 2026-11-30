@@ -39,7 +39,7 @@ test("locally hosted, decorative image cards rotate separately from voice",()=>{
  assert.match(scene,/SpeechSynthesisUtterance/);
  assert.match(scene,/synth\.speak\(utterance\)/);
  assert.match(scene,/const speak=\(\)=>\{/);
- assert.match(scene,/voiceStatus==="speaking"\?"Stop voice":"▶ Hear sample"/);
+ assert.match(scene,/voiceStatus==="speaking"\?"■ Stop audio":voiceStatus==="needs-tap"\?"Enable audio":"▶ Hear HudHud"/);
  assert.match(scene,/window\.speechSynthesis\?\.cancel\(\)/);
  assert.match(scene,/Nobody is being shut out/);
  assert.doesNotMatch(scene,/getUserMedia|SpeechRecognition|\.requestPermission/);
@@ -116,4 +116,48 @@ test("guest and member Search Home automatically launch the scene once on previe
  assert.match(scene,/if\(onExitRef\.current\)onExitRef\.current\(\)/);
  assert.match(scene,/event\.preventDefault\(\);onExit\(\)/);
  assert.doesNotMatch(home,/createClient\(\)\.from\("profile_payment/);
+});
+
+
+test("third slide is image-free 3D CSS/SVG with actual Search Home-style working search",()=>{
+ assert.ok(scene.includes('phase==="offer"?<div className="hsPriceTheater"'));
+ assert.ok(scene.includes('hsTheaterTokenShield'));
+ assert.ok(scene.includes('hsTheaterTokenAI'));
+ assert.ok(scene.includes('hsTheaterTokenPro'));
+ assert.ok(scene.includes('hsTheaterRingOuter'));
+ assert.ok(scene.includes('hsAccessEmblem'));
+ assert.ok(scene.includes('hsHudHudPlanGlyphAI'));
+ assert.ok(scene.includes('hsHudHudPlanGlyphPro'));
+ assert.ok(!scene.includes("man.jpg"));
+ assert.ok(!scene.includes("portrait"));
+ assert.ok(css.includes(".hsStageThree"));
+ assert.ok(css.includes(".hsTheaterToken"));
+ assert.ok(css.includes("@keyframes hsTokenArrival"));
+ assert.ok(css.includes(".hsOriginalSearch"));
+ assert.ok(css.includes(".hs-offer .hsOffer"));
+ assert.ok(scene.includes('className="hsOriginalSearch"'));
+ assert.ok(scene.includes('role="search" aria-label="Original Search Home search bar"'));
+ assert.ok(scene.includes('placeholder="Search 1Muslim with HudHud"'));
+ assert.ok(scene.includes('onSubmit={submitSceneSearch}'));
+ assert.ok(scene.includes('window.location.assign("/search?q="+encodeURIComponent(value))'));
+ assert.ok(scene.includes('const [sceneSearch,setSceneSearch]=useState("")'));
+ assert.ok(scene.includes("setSceneSearch(\"\")"));
+});
+test("every cinematic slide attempts narration; Safari's audio lock shows an explicit one-tap fallback",()=>{
+ assert.ok(scene.includes('const [voiceStatus,setVoiceStatus]=useState<"off"|"speaking"|"ready"|"needs-tap"|"unavailable">("off")'));
+ assert.ok(scene.includes('const narrate=(automatic:boolean)=>'));
+ assert.ok(scene.includes('new SpeechSynthesisUtterance(SCRIPTS[phase].spoken)'));
+ assert.ok(scene.includes('try{synth.speak(utterance)}'));
+ assert.ok(scene.includes('const timer=window.setTimeout(()=>narrate(true),150)'));
+ assert.ok(scene.includes('},[phase,round])'));
+ assert.ok(scene.includes('onstart=()=>'));
+ assert.ok(scene.includes('onend=()=>'));
+ assert.ok(scene.includes('setHoldSpeech(true)'));
+ assert.ok(scene.includes('setHoldSpeech(false)'));
+ assert.ok(scene.includes('automatic?"needs-tap":"unavailable"'));
+ assert.ok(scene.includes('voiceStatus==="needs-tap"?"Enable audio"'));
+ assert.ok(scene.includes('const ticket=audioTicket.current'));
+ assert.ok(scene.includes('if(audioTicket.current!==ticket)return'));
+ assert.ok(scene.includes('const speak=()=>'));
+ assert.ok(scene.includes('narrate(false)'));
 });
