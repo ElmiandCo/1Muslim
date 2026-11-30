@@ -578,16 +578,18 @@ test("global HudHud cinema greets guests across app routes and honors three Not 
  assert.match(css,/\.hsPriceTheater/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
 });
-test("payment checkout is not misrepresented and critical account and core tools stay available",()=>{
+test("membership offers secure checkout with no automatic charge or loss of core tools",()=>{
  const gate=read("app/components/GlobalCinematicAccess.tsx");
  const page=read("app/membership/page.tsx");
- assert.match(gate,/"\/auth","\/membership","\/unlocked","\/preview","\/api","\/terms"/);
- assert.match(gate,/"\/privacy","\/data-policy"/);
- assert.match(gate,/"\/quran","\/qur-an","\/prayer","\/salah","\/qibla"/);
- assert.match(page,/\$1\.00/);
- assert.match(page,/\$15\.99/);
- assert.match(page,/\$100\.00/);
- assert.match(page,/Secure checkout is being updated/);
- assert.match(page,/not yet available through verified live checkout/);
- assert.doesNotMatch(page,/stripe\/checkout|paymentIntent|Start subscription|charge/);
+ const ui=read("app/membership/MembershipClient.tsx");
+ const checkout=read("app/api/stripe/membership-checkout/route.ts");
+ assert.match(gate,/"\\/auth","\\/membership","\\/unlocked","\\/preview","\\/api","\\/terms"/);
+ assert.match(gate,/"\\/privacy","\\/data-policy"/);
+ assert.match(gate,/"\\/quran","\\/qur-an","\\/prayer","\\/salah","\\/qibla"/);
+ assert.match(page,/MembershipClient/);
+ assert.match(ui,/\\$1\\.00/);assert.match(ui,/\\$9\\.99/);assert.match(ui,/\\$100\\.00/);
+ assert.match(ui,/Not now · Explore free/);
+ assert.match(checkout,/authenticatedUser\\(\\)/);
+ assert.match(checkout,/status:503/);
+ assert.doesNotMatch(ui,/\\$15\\.99|stripe\\(\\)\\.charges/);
 });
