@@ -4,6 +4,7 @@ import Link from "next/link";
 import HudHudVerseCard from "../components/HudHudVerseCard";
 import type {HudHudPresentation} from "../lib/hudhud-presentation";
 import {buildHudHudStoryboard,type HudHudStoryScene} from "../lib/hudhud-storyboard";
+import {chooseHudHudAmbientVisual} from "../lib/hudhud-presenter-plan";
 import {HUDHUD_PHOTO_IDLE_MS,HUDHUD_PHOTO_FADE_MS,HUDHUD_VOICE_INPUT_EVENT,isHudHudPhotoTarget} from "../lib/hudhud-photo-dismiss";
 import type {HudHudOwnAvatar} from "../lib/hudhud-member-actions";
 import "./hudhud-storyboard.css";
@@ -187,6 +188,11 @@ function HudHudStorySceneView({scene,activeChar,onImageOpen}:{scene:HudHudStoryS
 export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speechChar,storyboard,onStoryboardInterrupt,onStoryboardReplay,persist=false,idleAfterMs=20_000}:Props){
  const latestIndex=lines.reduce((last,line,index)=>line.role==="assistant"?index:last,-1);
  const latest=latestIndex>=0?lines[latestIndex]:null;
+ // This artwork is local and decorative. Never present it as a historical
+ // photograph, a Qur'an image, or a sourced fact. The same HudHud stage serves
+ // the signed-in Search Home and the full assistant screen.
+ const ambient=latest&&!latest.profileAvatar&&!latest.images?.length
+  ?chooseHudHudAmbientVisual(latest.content):null;
  const scenes=latest?buildHudHudStoryboard(latest):[];
  const storyboardActive=Boolean(storyboard&&storyboard.sessionId===sessionId&&storyboard.index===latestIndex&&scenes.length);
  const sceneIndex=storyboardActive?Math.max(0,Math.min(storyboard!.sceneIndex,scenes.length-1)):0;
@@ -335,6 +341,10 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
   ||(latest?.presentation?.kind==="image"?latest.images?.[activeImageIndex]:undefined);
  return <div className={"hudFocusSurface"+(historyOpen?" hudHistoryIsOpen":"")} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}onClick={event=>{markActivity();if((idle||!visible)&&!busy&&!(photoOnScreen&&photoWasDismissed.current)&&event.target===event.currentTarget)reveal()}} aria-label="HudHud current answer. Swipe down to view previous answers.">
   {latest&&visible&&!busy&&<div key={answerKey+":"+revealCount} ref={cardRef} onScroll={markActivity} className={"hudFocusCard"+(busy?" hudFocusLeaving":"")+(idle?" hudFocusIdle":"")+(photoFading?" hudImageDismissing":"")+(revealCount%2?" hudFrameFromCenter":" hudFrameFromLeft")} onClick={()=>{if(idle)reveal()}} aria-live="polite">
+   {ambient&&<div className="hudAmbientVisual" aria-hidden="true">
+     <img className="hudAmbientDay" src={ambient.day} alt="" loading="lazy"/>
+     <img className="hudAmbientNight" src={ambient.night} alt="" loading="lazy"/>
+    </div>}
    <div className="hudFocusContent" onClickCapture={event=>{
      if(!photoOnScreen&&storyboardActive&&storyboard?.playing&&(event.target as HTMLElement).closest(".hudStoryScene")&&!(event.target as HTMLElement).closest(".hudStoryAvatarPreview"))onStoryboardInterrupt?.();
     }}>{currentScene
