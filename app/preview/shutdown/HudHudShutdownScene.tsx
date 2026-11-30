@@ -79,6 +79,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
  const [accountHelp,setAccountHelp]=useState(false);
  const intakeRef=useRef<IntroRecognizer|null>(null);
  const narratedFirst=useRef(false);
+ const accountHelpIntent=useRef(false);
  const [round,setRound]=useState(0);
  const [noThanks,setNoThanks]=useState(0);
  const [frame,setFrame]=useState(0);
@@ -182,7 +183,10 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
   stopSpeech();
   const ticket=audioTicket.current;
   const synth=window.speechSynthesis;
-  const utterance=new SpeechSynthesisUtterance(SCRIPTS[phase].spoken);
+  const voiceLine=phase==="intro"&&accountHelpIntent.current
+   ? SCRIPTS.intro.spoken+" To help find your 1Muslim account, I need your 1Muslim ID or registered email. I can guide you through secure recovery."
+   : SCRIPTS[phase].spoken;
+  const utterance=new SpeechSynthesisUtterance(voiceLine);
   utterance.rate=.94;utterance.pitch=1.02;utterance.volume=1;
   let started=false;
   // Some iPhone browsers block autoplay without an interaction; do not
@@ -226,7 +230,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
   stopIntake();
   if(firstWords.trim()){
    setEntryWords(initialThreeWords(firstWords));
-   if(wantsAccountHelp(firstWords))setAccountHelp(true);
+   if(wantsAccountHelp(firstWords)){accountHelpIntent.current=true;setAccountHelp(true)}
   }
   narratedFirst.current=true;
   setActivated(true);
@@ -268,7 +272,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
  };
  const reset=()=>{
   stopIntake();stopSpeech();
-  narratedFirst.current=false;setActivated(false);setEntryWords("");setEntryInput("");setAccountHelp(false);
+  narratedFirst.current=false;accountHelpIntent.current=false;setActivated(false);setEntryWords("");setEntryInput("");setAccountHelp(false);
   setNoThanks(0);setExtra(0);setOptionalPlan("none");setFeedback("");setSceneSearch("");
   setFrame(0);setPaused(false);setVoiceStatus("off");setHoldSpeech(false);
   setPhase("intro");
@@ -364,6 +368,11 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
    {accountHelp&&<section id="hsAccountHelp" className="hsAccountHelp" aria-label="Recover your 1Muslim account">
     <strong>Let me help you find your account.</strong>
     <p>To recover access, I'll need your 1Muslim ID or registered email. I cannot identify you from a voice sample or Shahada alone.</p>
+    <button type="button" className="hsHelpVoice" onClick={()=>{
+     accountHelpIntent.current=true;
+     if(!activated)beginPresentation();
+     else narrate(false);
+    }}>▶ Hear account recovery help</button>
     <div>
      <Link href="/search?auth=recover">Recover using my 1Muslim ID or email →</Link>
      <Link href="/support">Message the help team (sign-in required) →</Link>
