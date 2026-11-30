@@ -224,7 +224,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
    </div>
 
    <div className={"hsStage"+(phase==="offer"?" hsStageThree":"")} aria-live="off">
-    {phase==="offer"?<div className="hsPriceTheater" role="img" aria-label="Floating three dimensional symbols for Security Access, Unlocked HudHud, and Pro. No person is shown.">
+    {phase==="offer"?<div className="hsPriceTheater" role="img" aria-label="Floating three dimensional symbols for 1Muslim Lifetime, Unlocked HudHud, and 1Muslim Business. No person is shown.">
       <div className="hsTheaterHalo" aria-hidden="true"/>
       <div className="hsTheaterRing hsTheaterRingOuter" aria-hidden="true"/>
       <div className="hsTheaterRing hsTheaterRingInner" aria-hidden="true"/>
@@ -258,7 +258,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
    </div>
    <div className="hsBottom">
     {phase==="intro"||phase==="warning"?<div className="hsLoading"><div><span/></div><p>Preparing your welcome scene…</p><button type="button" onClick={()=>setPhase("offer")}>Skip introduction →</button></div>:null}
-    {phase==="offer"&&<div className="hsOffer" role="group" aria-label="Security Access, Unlocked and Pro pricing demonstration">
+    {phase==="offer"&&<div className="hsOffer" role="group" aria-label="1Muslim Lifetime, Unlocked, and Business pricing demonstration">
      <div className="hsSponsorFocus" aria-label="Lifetime sponsorship selector">
       <span className="hsSponsorGlow hsSponsorGlowOne" aria-hidden="true"/>
       <span className="hsSponsorGlow hsSponsorGlowTwo" aria-hidden="true"/>
