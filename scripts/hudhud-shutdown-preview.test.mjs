@@ -51,12 +51,16 @@ test("licensed stock photography shows hijabi fashion first then fast cars, whil
 
 test("three owner-defined price tiers are explicit and not silently converted to lifetime HudHud",()=>{
  assert.ok(scene.includes("ONE_MUSLIM_LIFETIME_DOLLARS=1"));
- assert.ok(scene.includes("UNLOCKED_MONTHLY_DOLLARS=15.99"));
+ assert.ok(scene.includes("UNLOCKED_MONTHLY_DOLLARS=9.99"));
  assert.ok(scene.includes("PRO_ANNUAL_DOLLARS=100"));
+ assert.ok(scene.includes("1MUSLIM BUSINESS"));
+ assert.ok(scene.includes("1MUSLIM UNLOCKED"));
+ assert.ok(scene.includes("nine dollars and ninety-nine cents per month"));
+ assert.doesNotMatch(scene,/\$15\.99|fifteen dollars and ninety-nine cents/i);
  assert.ok(scene.includes('headline:"$1.00. For life."'));
  assert.ok(scene.includes("SECURITY ACCESS"));
  assert.ok(scene.includes("Lifetime basic access"));
- assert.ok(scene.includes("Additional HudHud requests and submissions"));
+ assert.ok(scene.includes("HudHud Unlimited · more presentations and DeepWatch"));
  assert.ok(scene.includes("Annual premium membership"));
  assert.ok(scene.includes("HudHud · DeepWatch"));
  assert.ok(scene.includes("/MONTH"));
@@ -71,7 +75,7 @@ test("three owner-defined price tiers are explicit and not silently converted to
  assert.ok(scene.includes("ONE_MUSLIM_LIFETIME_DOLLARS*(extra+1)"));
  assert.ok(scene.includes('price(lifetimeTotal)'));
  assert.ok(scene.includes('price(UNLOCKED_MONTHLY_DOLLARS)+"/month for Unlocked"'));
- assert.ok(scene.includes('price(PRO_ANNUAL_DOLLARS)+"/year for Pro"'));
+ assert.ok(scene.includes('price(PRO_ANNUAL_DOLLARS)+"/year for 1Muslim Business"'));
  assert.ok(scene.includes("const EXTRAS=[1,5,10,25,100,1000,10000,1000000]"));
  assert.ok(scene.includes("setExtra(n)"));
  assert.ok(scene.includes("Just me"));
