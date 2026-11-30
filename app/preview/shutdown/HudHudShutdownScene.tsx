@@ -22,7 +22,7 @@ const SCRIPTS:Record<Phase,{eyebrow:string;headline:string;body:string;spoken:st
   eyebrow:"ONE MUSLIM · SECURITY ACCESS",
   headline:"$1.00. For life.",
   body:"One dollar, one lifetime. How many Muslims would you like to sponsor?",
-  spoken:"Assalamu alaikum. Security Access is only one dollar for life, with lifetime basic access. Unlocked is fifteen dollars and ninety-nine cents per month for additional HudHud requests and submissions. Pro is one hundred dollars per year for annual premium membership. Explore HudHud and DeepWatch, and you may sponsor other Muslims too. Masha Allah."
+  spoken:"Assalamu alaikum. Security Access is only one dollar for life, with lifetime basic access. 1Muslim Unlocked, powered by HudHud Unlimited, is nine dollars and ninety-nine cents per month for additional presentations, DeepWatch categories, and more. 1Muslim Business is one hundred dollars per year for annual premium membership. These are optional upgrades separate from the one dollar lifetime access. Explore HudHud and DeepWatch, and you may sponsor other Muslims too. Masha Allah."
  },
  reason:{
   eyebrow:"YOUR CHOICE MATTERS",
@@ -48,7 +48,7 @@ const FRAMES=[
 const EXTRAS=[1,5,10,25,100,1000,10000,1000000] as const;
 const SHADE:Record<Phase,string>={intro:"quiet",warning:"urgent",offer:"offer",reason:"reason",unlocked:"open"};
 const ONE_MUSLIM_LIFETIME_DOLLARS=1;
-const UNLOCKED_MONTHLY_DOLLARS=15.99;
+const UNLOCKED_MONTHLY_DOLLARS=9.99;
 const PRO_ANNUAL_DOLLARS=100;
 type OptionalPlan="none"|"unlocked"|"pro";
 const price=(dollars:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",minimumFractionDigits:2}).format(dollars);
@@ -233,7 +233,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
        <span>SECURITY</span>
       </div>
       <div className="hsTheaterToken hsTheaterTokenAI" aria-hidden="true"><div className="hsTheaterAIGlyph"><img src="/assets/hudhud-logo.PNG" alt="" aria-hidden="true"/><span className="hsTheaterLock" aria-hidden="true">🔒</span></div><span>HUDHUD</span></div>
-      <div className="hsTheaterToken hsTheaterTokenPro" aria-hidden="true"><svg viewBox="0 0 100 100" fill="none" focusable="false"><path d="m50 5 10.5 29.5L91 36 67 55l8 31L50 69 25 86l8-31L9 36l30.5-1.5L50 5Z" fill="#e8c372" stroke="#fff7cf" strokeWidth="3"/><path d="m50 17 8 23 25 1-19 16 6 23-20-13-20 13 6-23-19-16 25-1 8-23Z" fill="#fff4bd"/></svg><span>PRO</span></div>
+      <div className="hsTheaterToken hsTheaterTokenPro" aria-hidden="true"><svg viewBox="0 0 100 100" fill="none" focusable="false"><path d="m50 5 10.5 29.5L91 36 67 55l8 31L50 69 25 86l8-31L9 36l30.5-1.5L50 5Z" fill="#e8c372" stroke="#fff7cf" strokeWidth="3"/><path d="m50 17 8 23 25 1-19 16 6 23-20-13-20 13 6-23-19-16 25-1 8-23Z" fill="#fff4bd"/></svg><span>BUSINESS</span></div>
       <span className="hsTheaterBase" aria-hidden="true"/>
       <span className="hsTheaterBadge">1MUSLIM / HUDHUD</span>
      </div>:<div className="hsStagePerspective">
@@ -297,16 +297,16 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
       <small>Lifetime basic access · one-time</small>
      </div>
      <details className="hsPlanDisclosure">
-      <summary>Explore additional HudHud plans <span>Unlocked from $15.99/mo · Pro $100/year</span></summary>
+      <summary>Explore additional HudHud plans <span>Unlocked $9.99/month · Business $100/year</span></summary>
       <div className="hsPlanOptions" role="group" aria-label="Optional membership plans">
-       <button type="button" className={"hsHudHudPlan"+(optionalPlan==="unlocked"?" hsHudHudPlanSelected":"")} onClick={()=>setOptionalPlan(v=>v==="unlocked"?"none":"unlocked")} aria-pressed={optionalPlan==="unlocked"} aria-label="Select Unlocked monthly membership: $15.99 per month">
-        <span className="hsHudHudPlanHeading"><span className="hsHudHudPlanGlyph hsHudHudPlanGlyphAI" aria-hidden="true">H</span><span className="hsHudHudPlanName">UNLOCKED</span><span className="hsHudHudPlanCheck" aria-hidden="true">{optionalPlan==="unlocked"?"✓":"+"}</span></span>
+       <button type="button" className={"hsHudHudPlan"+(optionalPlan==="unlocked"?" hsHudHudPlanSelected":"")} onClick={()=>setOptionalPlan(v=>v==="unlocked"?"none":"unlocked")} aria-pressed={optionalPlan==="unlocked"} aria-label="Select 1Muslim Unlocked powered by HudHud Unlimited: $9.99 per month">
+        <span className="hsHudHudPlanHeading"><span className="hsHudHudPlanGlyph hsHudHudPlanGlyphAI" aria-hidden="true">H</span><span className="hsHudHudPlanName">1MUSLIM UNLOCKED</span><span className="hsHudHudPlanCheck" aria-hidden="true">{optionalPlan==="unlocked"?"✓":"+"}</span></span>
         <span className="hsHudHudPlanPrice">{price(UNLOCKED_MONTHLY_DOLLARS)} <small>/MONTH</small></span>
-        <span className="hsHudHudPlanAllowance">Additional HudHud requests and submissions</span>
+        <span className="hsHudHudPlanAllowance">HudHud Unlimited · more presentations and DeepWatch</span>
         <span className="hsHudHudPlanNote">HudHud · DeepWatch</span>
        </button>
-       <button type="button" className={"hsHudHudPlan hsProPlan"+(optionalPlan==="pro"?" hsHudHudPlanSelected":"")} onClick={()=>setOptionalPlan(v=>v==="pro"?"none":"pro")} aria-pressed={optionalPlan==="pro"} aria-label="Select Pro annual premium membership: $100 per year">
-        <span className="hsHudHudPlanHeading"><span className="hsHudHudPlanGlyph hsHudHudPlanGlyphPro" aria-hidden="true">✦</span><span className="hsHudHudPlanName">PRO</span><span className="hsHudHudPlanCheck" aria-hidden="true">{optionalPlan==="pro"?"✓":"+"}</span></span>
+       <button type="button" className={"hsHudHudPlan hsProPlan"+(optionalPlan==="pro"?" hsHudHudPlanSelected":"")} onClick={()=>setOptionalPlan(v=>v==="pro"?"none":"pro")} aria-pressed={optionalPlan==="pro"} aria-label="Select 1Muslim Business annual premium membership: $100 per year">
+        <span className="hsHudHudPlanHeading"><span className="hsHudHudPlanGlyph hsHudHudPlanGlyphPro" aria-hidden="true">✦</span><span className="hsHudHudPlanName">1MUSLIM BUSINESS</span><span className="hsHudHudPlanCheck" aria-hidden="true">{optionalPlan==="pro"?"✓":"+"}</span></span>
         <span className="hsHudHudPlanPrice">{price(PRO_ANNUAL_DOLLARS)} <small>/YEAR</small></span>
         <span className="hsHudHudPlanAllowance">Annual premium membership</span>
         <span className="hsHudHudPlanNote">Optional yearly plan</span>
@@ -316,7 +316,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
      <div className="hsPriceSummary" aria-live="polite">
       <span>{extra?"You + "+extra.toLocaleString("en-US")+" sponsored":"Just you"} · lifetime</span>
       <strong>{price(lifetimeTotal)}</strong>
-      <small>{optionalPlan==="unlocked"?"Plus "+price(UNLOCKED_MONTHLY_DOLLARS)+"/month for Unlocked":optionalPlan==="pro"?"Plus "+price(PRO_ANNUAL_DOLLARS)+"/year for Pro":"Optional plans billed separately"}</small>
+      <small>{optionalPlan==="unlocked"?"Plus "+price(UNLOCKED_MONTHLY_DOLLARS)+"/month for Unlocked":optionalPlan==="pro"?"Plus "+price(PRO_ANNUAL_DOLLARS)+"/year for 1Muslim Business":"Optional plans billed separately"}</small>
       <small>Illustrative only · no charge</small>
      </div>
      <div className="hsOfferActions">
