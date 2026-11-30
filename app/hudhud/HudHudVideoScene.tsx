@@ -22,11 +22,15 @@ export default function HudHudVideoScene({clip,onComplete,active=true}:{
  const mount=useRef<HTMLDivElement>(null);
  const player=useRef<Player|null>(null);
  const done=useRef(onComplete);done.current=onComplete;
+ const activeRef=useRef(active);activeRef.current=active;
  const [playing,setPlaying]=useState(false);
  const [muted,setMuted]=useState(true);
  const [seconds,setSeconds]=useState(clip.startSeconds);
  const [needsTap,setNeedsTap]=useState(false);
- useEffect(()=>{if(!active){try{player.current?.pauseVideo()}catch{}setPlaying(false)}},[active]);
+ useEffect(()=>{
+  try{if(!active){player.current?.pauseVideo();setPlaying(false)}
+   else{player.current?.playVideo();setPlaying(true)}}catch{}
+ },[active]);
  useEffect(()=>{
   let live=true,finished=false,ready=false;
   let ticker:ReturnType<typeof setInterval>|null=null;
@@ -62,10 +66,13 @@ export default function HudHudVideoScene({clip,onComplete,active=true}:{
    try{player.current=new api.Player(frame,{events:{
     onReady:({target})=>{
      if(!live)return;ready=true;
-     try{target.mute();target.seekTo(clip.startSeconds,true);target.playVideo()}catch{setNeedsTap(true)}
+     try{target.mute();target.seekTo(clip.startSeconds,true);
+      if(activeRef.current)target.playVideo();else target.pauseVideo()
+     }catch{setNeedsTap(true)}
     },
     onStateChange:({data})=>{
      if(!live||finished)return;
+     if(!activeRef.current){try{player.current?.pauseVideo()}catch{}return}
      setPlaying(data===1);
      if(data===0)complete();
     }
@@ -87,7 +94,7 @@ export default function HudHudVideoScene({clip,onComplete,active=true}:{
    }
   }
   ticker=setInterval(()=>{
-   if(!live||finished||document.hidden)return;
+   if(!live||finished||document.hidden||!activeRef.current)return;
    const p=player.current;
    if(!p)return;
    try{
