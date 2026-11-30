@@ -12,6 +12,8 @@ import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "..
 import {getHudHudTopWebResult} from "../lib/hudhud-top-web";
 import {createClient} from "../../utils/supabase/client";
 import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
+import {parseHudHudDeepWatchIntent} from "../lib/hudhud-deepwatch-intent";
+import {approvedHudHudVideoClip} from "../lib/hudhud-video-scene";
 import {loadHudHudOwnAvatar} from "../lib/hudhud-own-avatar-client";
 import {readHudHudTabHistory,writeHudHudTabHistory,clearHudHudTabHistory,isHudHudOpenSelectedWebsiteCommand,isSafeHudHudWebsiteUrl} from "../lib/hudhud-tab-history";
 import Link from "next/link";
@@ -545,6 +547,55 @@ export default function HudHudPage(){
     // Render the real account avatar instantly; no web search, no AI turns.
     void playHudHudStoryboard(assistantLine,target,readAloud);
    }catch{setError("Could not retrieve your avatar right now. Please try again.")}
+   finally{setBusy(false)}
+   return;
+  }
+  // DeepWatch commands are resolved against an independently approved
+  // first-party catalog. Never ask the conversational model to fabricate
+  // episode, timestamp, YouTube ID or what happened at a moment.
+  const videoIntent=parseHudHudDeepWatchIntent(message);
+  const previousScene=[...lines].reverse().find(line=>line.role==="assistant"&&line.videoClips?.length)?.videoClips?.[0];
+  const confirmation=previousScene&&/^(?:yes|yes that(?:'s| is) it|that's it|that is it|correct|exactly|no|nope|not that one|wrong scene)[.!? ]*$/i.test(message);
+  if(videoIntent||confirmation){
+   stopVoice(true);cancelStoryboard();setDraft("");setError("");setBusy(true);setActionsOpen(false);
+   const conversationId=activeId;
+   let assistantLine:Line;
+   try{
+    if(confirmation){
+     const yes=/^(?:yes|that's it|that is it|correct|exactly)/i.test(message);
+     assistantLine={role:"assistant",content:yes?
+      "Great, I’m glad that was the part you wanted. Would you like to see another scene?":
+      "Thanks for correcting me. Tell me a different timestamp, or describe the moment and I’ll look for a reviewed scene rather than guess."};
+    }else{
+     const response=await fetch("/api/hudhud/deepwatch-scene",{method:"POST",
+      headers:{"Content-Type":"application/json"},cache:"no-store",
+      body:JSON.stringify({message}),signal:AbortSignal.timeout(7500)});
+     const data=await response.json() as Record<string,unknown>;
+     if(!response.ok)throw Error(typeof data.error==="string"?data.error:"DeepWatch is temporarily unavailable.");
+     const clips=data.status==="clip"?[approvedHudHudVideoClip(data.clip)].filter(
+      (clip):clip is NonNullable<typeof clip>=>clip!==null):[];
+     const choices=Array.isArray(data.candidates)?data.candidates.slice(0,4).filter((entry):entry is {
+      title:string;href:string;videoId:string
+     }=>Boolean(entry&&typeof entry==="object"&&typeof entry.title==="string"
+      &&typeof entry.href==="string"&&/^\/deepwatch\?video=[\w-]{11}$/.test(entry.href)
+      &&typeof entry.videoId==="string"&&/^[\w-]{11}$/.test(entry.videoId))):[];
+     assistantLine={role:"assistant",content:typeof data.reply==="string"?data.reply.slice(0,700):
+      "I couldn't verify that episode.",
+      ...(clips.length?{videoClips:clips}:{}),
+      ...(!clips.length&&choices.length?{presentation:{kind:"results" as const},
+       matches:choices.map(entry=>({id:entry.videoId,kind:"DeepWatch",title:entry.title,href:entry.href}))}:{}),
+     };
+    }
+    const target={sessionId:conversationId,index:lines.length+1};
+    const savedSession:Session={id:conversationId,
+     title:current.lines.length?current.title:message.slice(0,40),
+     lines:[...lines,{role:"user",content:message} satisfies Line,assistantLine].slice(-40)};
+    setSessions(old=>old.map(item=>item.id===conversationId?savedSession:item));
+    lastVoiceReply.current={text:assistantLine.content,...target};
+    clearThinkingAck();
+    void playHudHudStoryboard(assistantLine,target,readAloud);
+    if(memoryEnabled&&memorySignedIn)void memorySave(savedSession).catch(()=>{});
+   }catch(e){setError(e instanceof Error?e.message:"DeepWatch could not find that scene.");setDraft(message)}
    finally{setBusy(false)}
    return;
   }
