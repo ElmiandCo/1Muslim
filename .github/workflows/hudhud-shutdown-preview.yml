@@ -5,6 +5,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'app/preview/shutdown/**'
+      - 'app/search/page.tsx'
       - 'scripts/hudhud-shutdown-preview.test.mjs'
       - '.github/workflows/hudhud-shutdown-preview.yml'
 permissions:
