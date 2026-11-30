@@ -90,7 +90,7 @@ export default function SearchFeatureRails({query="",images}:{query?:string;imag
         if(!alive||error||!Array.isArray(data))return;
         const found=(data as Episode[]).find(item=>
           /^[a-zA-Z0-9_-]{11}$/.test(item.video_id||"") &&
-          /prophet|seerah|s[iy]rah/i.test([item.title,item.canonical_title,item.episode_title].join(" ")));
+          /prophet[’\x27]s?\\s+life|(?:life|biography)\\s+of\\s+(?:the\\s+)?prophet|seerah|s[iy]rah/i.test([item.title,item.canonical_title,item.episode_title].join(" ")));
         if(found)setEpisode({id:found.video_id,title:found.title||found.episode_title||"The Prophet's Life · Episode 11"});
       }catch{/* Offline or restricted catalog: show link without video. */}
     })();
