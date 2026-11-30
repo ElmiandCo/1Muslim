@@ -10,13 +10,14 @@ export type HudHudVideoClip={
  videoId:string;title:string;sourceUrl:string;startSeconds:number;endSeconds:number;
  caption?:string;
 } & ({editorialReviewed:true;viewerTimestamp?:never}
- | {editorialReviewed:false;viewerTimestamp:true});
+ | {editorialReviewed:false;viewerTimestamp:true;captionMatched?:never}
+ | {editorialReviewed:false;captionMatched:true;viewerTimestamp?:never});
 
 
 export function approvedHudHudVideoClip(value:unknown):HudHudVideoClip|null{
  if(!value||typeof value!=="object")return null;
  const clip=value as Partial<HudHudVideoClip>;
- if(!(clip.editorialReviewed===true||clip.editorialReviewed===false&&clip.viewerTimestamp===true)||typeof clip.videoId!=="string"
+ if(!(clip.editorialReviewed===true||clip.editorialReviewed===false&&(clip.viewerTimestamp===true||clip.captionMatched===true))||typeof clip.videoId!=="string"
   ||!/^[A-Za-z0-9_-]{11}$/.test(clip.videoId))return null;
  if(typeof clip.title!=="string"||!clip.title.trim()||clip.title.length>150
   ||typeof clip.sourceUrl!=="string"||clip.sourceUrl.length>512)return null;
@@ -37,6 +38,6 @@ export function approvedHudHudVideoClip(value:unknown):HudHudVideoClip|null{
  }catch{return null}
  if(clip.caption!==undefined&&(typeof clip.caption!=="string"||clip.caption.length>220))return null;
  return {videoId:clip.videoId,title:clip.title.trim(),sourceUrl:clip.sourceUrl,
-  startSeconds:start,endSeconds:end,...(clip.editorialReviewed===true?{editorialReviewed:true as const}:{editorialReviewed:false as const,viewerTimestamp:true as const}),
+  startSeconds:start,endSeconds:end,...(clip.editorialReviewed===true?{editorialReviewed:true as const}:{editorialReviewed:false as const,...(clip.viewerTimestamp===true?{viewerTimestamp:true as const}:{captionMatched:true as const})}),
   ...(clip.caption!==undefined?{caption:clip.caption}:{})};
 }
