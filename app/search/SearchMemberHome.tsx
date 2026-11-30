@@ -590,7 +590,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      onOpenResults(request.query);
     }}>All search results ↗</Link>}
   </div>
-  <div className="smhExplore"><SearchFeatureRails query={request?.query||""} images={galleryReplyImages}/></div>
+  <div className="smhExplore"><SearchFeatureRails query={request?.query||""} images={galleryReplyImages} onSearchQuery={term=>{stopRecognition();stopAudio();onOpenResults(term)}}/></div>
   {nameEditor&&<div className="smhDialogBackdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setNameEditor(false)}}>
    <form className="smhNameDialog" onSubmit={saveName} role="dialog" aria-modal="true" aria-label="Edit display name">
     <label htmlFor="smhNameInput">Your name</label>

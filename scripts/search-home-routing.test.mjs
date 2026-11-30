@@ -167,7 +167,7 @@ test("Search Home places every Explore destination in one bottom-anchored swipab
   assert.match(page,/const homeMode=!query\.trim\(\)/);
   assert.match(page,/<h1 className="dsHomeBrand" aria-hidden=\{!homeMode\}/);
   assert.match(page,/className="dsSearchForm" role="search"/);
-  assert.match(page,/<SearchFeatureRails\/>/);
+  assert.match(page,/homeMode&&<SearchFeatureRails onSearchQuery=/);
   assert.match(page,/dsHomeFeatureBreathingSpace/);
   assert.doesNotMatch(page,/Discover your Ummah|People to explore|dsExploreGrid|\/api\/discover\/creators/);
   assert.match(page,/\/api\/discover\/search/);
