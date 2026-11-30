@@ -54,11 +54,11 @@ test("presentation has distinct image/text planes, a waveform only during speech
 
 
 test("three current membership options render in the real Search Home paired-card area",()=>{
- for(const text of ["Security Access","$1","for life","Unlocked","$15.99",
-  "per month","Pro","$100","per year","Extra HudHud requests and submissions"]){
+ for(const text of ["1Muslim Lifetime","$1","for life","1Muslim Unlocked","$9.99",
+  "per month","1Muslim Business","$100","per year","HudHud Unlimited, presentations and DeepWatch"]){
   assert.ok(card.includes(text),"missing approved tier: "+text);
  }
- assert.doesNotMatch(card,/\$(?:3\.99|9\.99)|CONCEPT PREVIEW|Preview only|TEST MODE/);
+ assert.doesNotMatch(card,/\$(?:3\.99|15\.99)|CONCEPT PREVIEW|Preview only|TEST MODE/);
  assert.match(card,/useState\(0\)/);
  assert.match(card,/MEMBERSHIPS\.map\(\(tier,index\)=>/);
  assert.match(card,/aria-pressed=\{index===selectedPlan\}/);

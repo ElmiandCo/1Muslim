@@ -46,7 +46,7 @@ export async function updateSession(request: NextRequest) {
   // Only editorial/marketing pages are public. Keep member content, profiles,
   // conversations, and application tools behind the existing auth boundary.
   // This also allows search and AI crawlers to read genuine product information.
-  const publicInformationPage = pathname === "/about" ||
+  const publicInformationPage = pathname === "/membership" || pathname === "/about" ||
     pathname === "/platform" || pathname === "/features" ||
     pathname.startsWith("/features/") || pathname === "/growth" ||
     pathname === "/data-policy" || pathname === "/llms.txt";

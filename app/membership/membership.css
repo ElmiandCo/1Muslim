@@ -1,0 +1,118 @@
+/* 1Muslim · HudHud Membership Cinema. One legible card per screen. */
+.memPage{min-height:100dvh;background:radial-gradient(ellipse at 80% 22%,#d7f4ec 0%,transparent 36%),radial-gradient(ellipse at 12% 60%,#eff3fa 0%,transparent 42%),linear-gradient(145deg,#fff 0%,#f7fbfa 66%,#fff 100%);color:#173d37;font-family:system-ui,-apple-system,Segoe UI,sans-serif;position:relative;isolation:isolate;overflow-x:clip}
+.memPage *{box-sizing:border-box}
+.memHeader{max-width:1200px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:24px 22px;margin:0 auto;position:relative;z-index:3}
+.memBrand{display:inline-flex;align-items:center;white-space:nowrap;font-size:clamp(18px,2.4vw,28px);font-weight:830;letter-spacing:-.065em;color:#163c36;text-decoration:none}
+.memMark{display:inline-grid;place-items:center;width:39px;height:39px;border:2px solid #285e53;border-radius:50%;font-size:23px;letter-spacing:0;margin-right:8px}
+.memBrand>span:last-child{font-size:.7em;color:#879f99}
+.memHeaderActions{display:flex;align-items:center;gap:9px}
+.memHome,.memSpeaker{border:1px solid #cbded6;background:#fffefa;border-radius:999px;padding:11px 15px;text-decoration:none;color:#235b4b;font-size:12px;font-weight:740;white-space:nowrap;cursor:pointer}
+.memSpeaker:disabled{opacity:.62;cursor:wait}
+.memPage button:focus-visible,.memPage a:focus-visible{outline:3px solid #138665;outline-offset:4px}
+.memContent{max-width:1100px;margin:0 auto;padding:35px 18px 64px;text-align:center}
+.memEyebrow{color:#3b8575;font-size:11px;letter-spacing:.23em;font-weight:820}
+.memContent h1{margin:15px auto 12px;color:#153e36;font-size:clamp(33px,5.2vw,61px);letter-spacing:-.07em;line-height:1.12;font-weight:820}
+.memContent h1 em{font-style:normal;color:#178569}
+.memSub{font-size:clamp(13px,1.3vw,16px);line-height:1.48;color:#77918c;max-width:540px;margin:0 auto 22px}
+.memHudHud{display:flex;align-items:center;gap:11px;max-width:650px;min-height:72px;margin:0 auto 22px;padding:10px 13px;background:#ffffffd9;border:1px solid #d7e6de;border-radius:21px;box-shadow:0 12px 35px #184e4116;text-align:left}
+.memHudHud>img{width:49px;height:49px;flex:0 0 49px;object-fit:contain;filter:drop-shadow(0 5px 10px #079e863d)}
+.memHudHudCopy{min-width:0;flex:1}
+.memHudHudCopy strong{display:flex;align-items:center;gap:8px;color:#438b79;font-size:9px;letter-spacing:.19em;font-weight:810}
+.memHudHudCopy p{font-size:12px;color:#5c7b72;line-height:1.43;margin:4px 0 0}
+.memWave{display:inline-flex;align-items:center;font-size:18px;line-height:10px;opacity:.6;letter-spacing:0}
+.memWave.isSpeaking{opacity:1;animation:memVoiceBreath .85s ease-in-out infinite alternate}
+@keyframes memVoiceBreath{from{transform:scaleY(.65)}to{transform:scaleY(1.2)}}
+.memExpandNarration{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border-radius:50%;background:#eef7f3;border:1px solid #d4e7dc;color:#236a55;font-size:20px;cursor:pointer}
+.memCinema{position:relative;max-width:1000px;margin:0 auto}
+.memDeck{height:clamp(365px,44vw,500px);position:relative;isolation:isolate;perspective:1200px;touch-action:pan-y;user-select:none}
+.memSlide{position:absolute;left:50%;top:8px;display:flex;flex-direction:column;align-items:stretch;width:min(64vw,580px);height:calc(100% - 12px);border:0;border-radius:26px;padding:0;text-align:left;background:transparent;cursor:pointer;box-shadow:0 22px 50px #153d3044;transform-style:preserve-3d;transition:transform .56s cubic-bezier(.18,.82,.2,1),opacity .46s ease,filter .46s ease;will-change:transform}
+.memSlide-active{z-index:3;opacity:1;filter:none;transform:translateX(-50%) translateY(0) scale(1)}
+.memSlide-previous{z-index:1;opacity:.76;filter:saturate(.78);transform:translateX(calc(-50% - 86%)) translateY(19px) rotateY(9deg) scale(.87)}
+.memSlide-next{z-index:1;opacity:.76;filter:saturate(.78);transform:translateX(calc(-50% + 86%)) translateY(19px) rotateY(-9deg) scale(.87)}
+.memSlide:focus-visible{z-index:5}
+.memSlideImage{position:absolute;inset:0 0 24% 0;border-radius:26px;overflow:hidden;background:#1f5550}
+.memSlideImage img{width:100%;height:100%;object-fit:cover;display:block;transform:scale(1.01);transition:transform 7s ease-out}
+.memSlide-active .memSlideImage img{transform:scale(1.09)}
+.memImageVeil{position:absolute;inset:0;background:linear-gradient(180deg,#082e2c49 0%,transparent 32%,#0e353a33 100%)}
+.memSlideCategory{position:absolute;top:21px;left:22px;z-index:2;color:#fff;font-size:10px;letter-spacing:.16em;font-weight:810;text-shadow:0 1px 6px #19392b}
+.memSlideInfo{display:flex;flex-direction:column;gap:7px;position:absolute;z-index:2;bottom:12px;left:14px;right:14px;min-height:170px;padding:16px 21px 17px;border-radius:21px;border:1px solid #ffffffe8;background:linear-gradient(130deg,#fffffff5,#f7fcf9ed);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:#173f36;box-shadow:0 15px 30px #163e3745}
+.memInfoTop{display:flex;align-items:center;justify-content:space-between;color:#6f9b8b;font-size:9px;letter-spacing:.18em;font-weight:790}
+.memSelectedCheck{display:grid;place-items:center;border-radius:100%;width:23px;height:23px;border:1px solid #b9dcd1;background:#e5f9ef;color:#117956;font-size:15px}
+.memSlideInfo>strong{font-size:clamp(18px,2.1vw,27px);line-height:1.2;font-weight:810;letter-spacing:-.045em}
+.memSlidePrice{display:flex;align-items:baseline;gap:10px;font-size:clamp(32px,4.2vw,52px);font-weight:850;line-height:1;letter-spacing:-.06em;color:#0d4b3b}
+.memSlidePrice small{font-size:10px;line-height:1.25;font-weight:820;letter-spacing:.08em;color:#518d7c}
+.memSlideDescription{font-size:12px;line-height:1.35;color:#5d7e73}
+.memSliderControls{display:flex;align-items:center;justify-content:center;gap:13px;margin:14px auto 25px;color:#3b7164}
+.memSliderControls>button{border:1px solid #d2e4d9;border-radius:50%;background:#fff;width:37px;height:37px;display:grid;place-items:center;color:#246351;font-size:25px;line-height:1;cursor:pointer}
+.memStepNumber{font-size:11px;font-weight:810;letter-spacing:.1em}
+.memDots{display:flex;gap:6px;align-items:center}
+.memDots i{display:block;background:#c8ded3;border-radius:100px;width:7px;height:7px;transition:width .25s}
+.memDots i.active{background:#168568;width:24px}
+.memSummary{max-width:670px;margin:0 auto 16px;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:18px;text-align:left;border-radius:18px;border:1px solid #dce9e2;background:#fffdfa;box-shadow:0 8px 29px #1a6c5112}
+.memSummary>div{display:flex;flex-direction:column;gap:5px}
+.memSummary>div:last-child{text-align:right}
+.memSummary span{font-size:9px;font-weight:810;letter-spacing:.16em;color:#699b8c}
+.memSummary strong{font-size:18px;line-height:1.15;font-weight:820}
+.memSummary>div:last-child strong{font-size:27px;letter-spacing:-.055em;color:#17664f}
+.memSummary small{font-size:11px;line-height:1.4;color:#739389}
+.memFlow{max-width:720px;margin:0 auto}
+.memNext{padding:24px;margin:14px auto 20px;background:#ffffffed;border:1px solid #d3e6dc;border-radius:24px;box-shadow:0 24px 50px #16574619;animation:memStepRise .5s cubic-bezier(.18,.8,.2,1)}
+@keyframes memStepRise{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.memStageTag{display:block;font-size:10px;color:#2e8971;letter-spacing:.19em;font-weight:830;margin-bottom:10px}
+.memNext h2{font-size:clamp(24px,3.2vw,33px);letter-spacing:-.06em;margin:0 0 10px}
+.memNext p{max-width:520px;margin:0 auto 20px;color:#577c6e;font-size:13px;line-height:1.56}
+.memActions{display:flex;justify-content:stretch;gap:12px}
+.memPrimary,.memSecondary{border:1px solid #c6e0d3;min-height:51px;display:flex;align-items:center;justify-content:center;flex:1;border-radius:15px;padding:10px 17px;font-size:13px;text-decoration:none;font-weight:780;cursor:pointer}
+.memPrimary{background:linear-gradient(115deg,#169e79,#087352);color:#fff;border-color:#159a74;box-shadow:0 12px 20px #0e865e21}
+.memSecondary{background:#fff;color:#386858}
+.memPrimary:disabled{opacity:.7;cursor:wait}
+.memTextBtn{display:inline-flex;padding:10px;background:none;border:0;color:#168166;text-decoration:underline;cursor:pointer}
+.memActionDock{position:sticky;bottom:0;left:0;z-index:20;display:flex;align-items:center;justify-content:center;gap:13px;padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,#ffffff10,#fffffff4 30%,#fff);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid #dcebe4}
+.memDockContinue{max-width:470px;flex:1;box-shadow:0 10px 25px #08735334}
+.memDockContinue span{margin-left:14px}
+.memDockSkip{padding:12px 10px;white-space:nowrap;font-weight:760;color:#4e796a;font-size:12px;text-decoration:none}
+.memNotice,.memSuccess,.memError{max-width:720px;margin:8px auto 16px;border-radius:12px;padding:12px;font-size:12px;line-height:1.5}
+.memNotice{background:#f6faf8;color:#5e806f}.memSuccess{background:#ebf9f0;color:#1b7256}.memError{background:#fff2f0;color:#973c37;border:1px solid #f0c4c0}
+.memSuccess button{font:inherit;text-decoration:underline;background:none;border:0;color:inherit;cursor:pointer}
+.memFooter{display:flex;align-items:center;justify-content:space-between;gap:16px;max-width:760px;margin:20px auto 0;padding:20px 10px;border-top:1px solid #dbe8e0;color:#769186;font-size:11px;text-align:left}
+.memFooter>div{display:flex;gap:12px}.memFooter button{border:0;background:none;color:#26765e;text-decoration:underline;cursor:pointer;font:inherit;white-space:nowrap}
+.memPage[data-step="account"] .memDeck,.memPage[data-step="review"] .memDeck{filter:saturate(.92)}
+.memPage[data-step="account"] .memContent,.memPage[data-step="review"] .memContent{padding-bottom:45px}
+@media(max-width:700px){
+ .memHeader{padding:15px 15px 8px}.memMark{width:32px;height:32px;font-size:20px}
+ .memBrand{font-size:20px}.memHeaderActions{gap:6px}
+ .memHome,.memSpeaker{font-size:10px;padding:9px 10px}
+ .memContent{padding:21px 14px 18px}
+ .memEyebrow{font-size:9px;letter-spacing:.15em}
+ .memContent h1{font-size:clamp(31px,8vw,43px);margin:10px auto 7px}
+ .memSub{font-size:12px;max-width:330px;margin-bottom:15px}
+ .memHudHud{padding:9px 10px;gap:9px;max-width:520px;margin-bottom:15px;min-height:62px;border-radius:16px}
+ .memHudHud>img{width:42px;height:42px;flex-basis:42px}
+ .memHudHudCopy strong{font-size:9px}.memHudHudCopy p{font-size:11px}
+ .memDeck{height:370px}
+ .memSlide{width:min(82vw,385px);height:calc(100% - 10px);border-radius:21px}
+ .memSlide-previous{transform:translateX(calc(-50% - 91%)) translateY(15px) rotateY(9deg) scale(.92)}
+ .memSlide-next{transform:translateX(calc(-50% + 91%)) translateY(15px) rotateY(-9deg) scale(.92)}
+ .memSlideImage{inset:0 0 30% 0;border-radius:21px}
+ .memSlideCategory{top:14px;left:16px;font-size:9px}
+ .memSlideInfo{bottom:7px;left:9px;right:9px;padding:13px 15px;min-height:158px;border-radius:17px}
+ .memSlideInfo>strong{font-size:19px}.memSlidePrice{font-size:37px}.memSlidePrice small{font-size:9px}
+ .memSlideDescription{font-size:11px}.memSliderControls{margin:8px auto 13px}
+ .memSummary{padding:12px 14px;border-radius:16px;margin-bottom:7px}
+ .memSummary strong{font-size:14px}.memSummary>div:last-child strong{font-size:23px}
+ .memSummary small{font-size:10px}
+ .memFooter{margin-top:18px;flex-direction:column;gap:12px;text-align:center}
+ .memActions{flex-direction:column;gap:8px}.memNext{padding:18px 14px}
+ .memActionDock{padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px))}
+}
+@media(max-width:375px){
+ .memHome{display:none}.memSlide{width:82vw}.memDeck{height:343px}
+ .memSlideInfo{min-height:147px;padding:11px 13px}
+ .memSlidePrice{font-size:33px}.memSlideDescription{font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){
+ .memSlide,.memSlideImage img,.memDots i{transition:none!important;transform:none!important}
+ .memSlide-active{transform:translateX(-50%)!important}.memSlide-previous{transform:translateX(calc(-50% - 91%)) scale(.9)!important}
+ .memSlide-next{transform:translateX(calc(-50% + 91%)) scale(.9)!important}
+ .memWave{animation:none!important}.memNext{animation:none!important}
+}

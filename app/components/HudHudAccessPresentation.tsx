@@ -2,6 +2,8 @@
 
 import {useEffect,useRef,useState,type CSSProperties,type FormEvent} from "react";
 import "./hudhud-access-presentation.css";
+import {useHudHudPremiumVoice} from "../lib/use-hudhud-premium-voice";
+import MembershipIntroCinema,{type IntroMembershipPlan} from "./MembershipIntroCinema";
 
 type Phase="intro"|"warning"|"offer"|"reason"|"unlocked";
 const SCRIPTS:Record<Phase,{eyebrow:string;headline:string;body:string;spoken:string}>={
@@ -21,7 +23,7 @@ const SCRIPTS:Record<Phase,{eyebrow:string;headline:string;body:string;spoken:st
   eyebrow:"ONE MUSLIM · SECURITY ACCESS",
   headline:"$1.00. For life.",
   body:"One dollar, one lifetime. How many Muslims would you like to sponsor?",
-  spoken:"Assalamu alaikum. Security Access is only one dollar for life, with lifetime basic access. 1Muslim Unlocked, powered by HudHud Unlimited, is fifteen dollars and ninety-nine cents per month for additional presentations, DeepWatch categories, and more. 1Muslim Pro is one hundred dollars per year for annual premium membership. These are optional upgrades separate from the one dollar lifetime access. Explore HudHud and DeepWatch, and you may sponsor other Muslims too. Masha Allah."
+  spoken:"Assalamu alaikum. Security Access is only one dollar for life, with lifetime basic access. 1Muslim Unlocked, powered by HudHud Unlimited, is nine dollars and ninety-nine cents per month for additional presentations, DeepWatch categories, and more. 1Muslim Business is one hundred dollars per year for annual premium membership. These are optional upgrades separate from the one dollar lifetime access. Explore HudHud and DeepWatch, and you may sponsor other Muslims too. Masha Allah."
  },
  reason:{
   eyebrow:"YOUR CHOICE MATTERS",
@@ -47,12 +49,12 @@ const FRAMES=[
 const EXTRAS=[1,5,10,25,100,1000,10000,1000000] as const;
 const SHADE:Record<Phase,string>={intro:"quiet",warning:"urgent",offer:"offer",reason:"reason",unlocked:"open"};
 const ONE_MUSLIM_LIFETIME_DOLLARS=1;
-const UNLOCKED_MONTHLY_DOLLARS=15.99;
+const UNLOCKED_MONTHLY_DOLLARS=9.99;
 const PRO_ANNUAL_DOLLARS=100;
 type OptionalPlan="none"|"unlocked"|"pro";
 const price=(dollars:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",minimumFractionDigits:2}).format(dollars);
 
-export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()=>void;onViewPlans:()=>void}){
+export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()=>void;onViewPlans:(plan:IntroMembershipPlan)=>void}){
  const [phase,setPhase]=useState<Phase>("intro");
  const [round,setRound]=useState(0);
  const [noThanks,setNoThanks]=useState(0);
@@ -63,11 +65,10 @@ export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()
  const [feedback,setFeedback]=useState("");
  const [sceneSearch,setSceneSearch]=useState("");
  const [searchHint,setSearchHint]=useState("Search 1Muslim with HudHud");
- const [voiceStatus,setVoiceStatus]=useState<"off"|"speaking"|"ready"|"needs-tap"|"unavailable">("off");
- const [holdSpeech,setHoldSpeech]=useState(false);
- const voiceRef=useRef<SpeechSynthesisUtterance|null>(null);
- const audioTicket=useRef(0);
- const speechWatch=useRef<number|null>(null);
+ const premium=useHudHudPremiumVoice();
+ const voiceStatus=premium.state==="speaking"?"speaking":
+  premium.state==="needs-tap"?"needs-tap":premium.state==="unavailable"?"unavailable":"ready";
+ const holdSpeech=premium.state==="speaking"||premium.state==="loading";
  const root=useRef<HTMLDivElement>(null);
  const onExitRef=useRef(onExit);
  const onViewPlansRef=useRef(onViewPlans);
@@ -101,7 +102,7 @@ export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()
   return()=>{
    document.removeEventListener("keydown",keydown);
    document.body.style.overflow=before;
-   window.speechSynthesis?.cancel();
+   
   };
  },[]);
  useEffect(()=>{
@@ -139,60 +140,17 @@ export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()
   },100);
   return()=>window.clearInterval(timer);
  },[phase]);
- const stopSpeech=()=>{
-  audioTicket.current+=1;
-  if(speechWatch.current!==null){window.clearTimeout(speechWatch.current);speechWatch.current=null}
-  window.speechSynthesis?.cancel();
-  voiceRef.current=null;setHoldSpeech(false);
- };
- const narrate=(automatic:boolean)=>{
-  if(!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window)){
-   setVoiceStatus("unavailable");return;
-  }
-  stopSpeech();
-  const ticket=audioTicket.current;
-  const synth=window.speechSynthesis;
-  const utterance=new SpeechSynthesisUtterance(SCRIPTS[phase].spoken);
-  utterance.rate=.94;utterance.pitch=1.02;utterance.volume=1;
-  let started=false;
-  // Some iPhone browsers block autoplay without an interaction; do not
-  // stall the timeline when onstart never arrives.
-  speechWatch.current=window.setTimeout(()=>{
-   if(audioTicket.current!==ticket||started)return;
-   synth.cancel();voiceRef.current=null;setHoldSpeech(false);
-   setVoiceStatus(automatic?"needs-tap":"unavailable");
-  },automatic?1200:3500);
-  utterance.onstart=()=>{
-   if(audioTicket.current!==ticket)return;
-   started=true;
-   if(speechWatch.current!==null){window.clearTimeout(speechWatch.current);speechWatch.current=null}
-   setHoldSpeech(true);setVoiceStatus("speaking");
-  };
-  utterance.onend=()=>{if(audioTicket.current!==ticket)return;setHoldSpeech(false);setVoiceStatus("ready")};
-  utterance.onerror=()=>{
-   if(audioTicket.current!==ticket)return;
-   if(speechWatch.current!==null){window.clearTimeout(speechWatch.current);speechWatch.current=null}
-   setHoldSpeech(false);setVoiceStatus("needs-tap");
-  };
-  voiceRef.current=utterance;setVoiceStatus("off");
-  try{synth.speak(utterance)}catch{setHoldSpeech(false);setVoiceStatus("needs-tap")}
- };
- // Each slide attempts narration automatically. Browser audio restrictions
- // leave a visible, user-activated fallback instead of silently failing.
+ const stopSpeech=()=>premium.stop();
+ // Always use server-generated HudHud premium voice. Never use device TTS.
  useEffect(()=>{
-  const timer=window.setTimeout(()=>narrate(true),150);
-  return()=>{window.clearTimeout(timer);stopSpeech()};
- // Scene snapshot is intentional: the new slide owns its utterance.
- // eslint-disable-next-line react-hooks/exhaustive-deps
- },[phase,round]);
- const speak=()=>{
-  if(voiceStatus==="speaking"){stopSpeech();setVoiceStatus("off");return}
-  narrate(false);
- };
+  const timer=window.setTimeout(()=>{void premium.play(SCRIPTS[phase].spoken)},150);
+  return()=>{window.clearTimeout(timer);premium.stop()};
+ },[phase,round,premium.play,premium.stop]);
+ const speak=()=>premium.toggle(SCRIPTS[phase].spoken);
  const reset=()=>{
   stopSpeech();
   setNoThanks(0);setExtra(0);setOptionalPlan("none");setFeedback("");setSceneSearch("");
-  setFrame(0);setPaused(false);setVoiceStatus("off");setHoldSpeech(false);
+  setFrame(0);setPaused(false);
   setPhase("intro");
   setRound(n=>n+1);
  };
@@ -228,7 +186,7 @@ export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()
  const lifetimeTotal=ONE_MUSLIM_LIFETIME_DOLLARS*(extra+1);
  const sponsorCount=12;
  const changeSponsors=(delta:number)=>setExtra(current=>Math.max(0,Math.min(1_000_000,current+delta)));
- const submitSceneSearch=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();if(noThanks<3)return;const value=sceneSearch.trim().slice(0,900);if(!value)return;window.speechSynthesis?.cancel();onExitRef.current();window.location.assign("/search?q="+encodeURIComponent(value))};
+ const submitSceneSearch=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();if(noThanks<3)return;const value=sceneSearch.trim().slice(0,900);if(!value)return;stopSpeech();onExitRef.current();window.location.assign("/search?q="+encodeURIComponent(value))};
  return <div className={"hsDemo hs-"+SHADE[phase]+(paused?" hsVisualPaused":"")} ref={root} role="dialog" aria-modal="true" aria-label="HudHud welcome and membership information">
   <div className="hsBackdrop" aria-hidden="true"><span/><span/><span/><i/></div>
   <div className="hsBackdropCinematic" aria-hidden="true"><img key={visibleFrame.asset} src={visibleFrame.asset} alt="" decoding="async" loading="eager"/><i/></div>
@@ -255,24 +213,15 @@ export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()
     <div className="hsWave" aria-hidden="true"><i/><i/><i/><i/><i/><i/></div>
     <span>HUDHUD <span className="hsVoiceState">{voiceStatus==="speaking"?"SPEAKING":voiceStatus==="needs-tap"?"TAP FOR AUDIO":voiceStatus==="unavailable"?"AUDIO UNAVAILABLE":"NARRATION"}</span></span>
     <button type="button" className="hsSpeak" onClick={speak} aria-label={voiceStatus==="speaking"?"Stop HudHud narration":"Start HudHud presentation narration"} aria-live="polite">
-     {voiceStatus==="speaking"?"■ Stop audio":voiceStatus==="needs-tap"?"Enable audio":"▶ Hear HudHud"}
+     {voiceStatus==="speaking"?"■ Stop audio":voiceStatus==="needs-tap"?"▶ Tap to Hear":voiceStatus==="unavailable"?"↻ Retry HudHud":"▶ Hear HudHud"}
     </button>
    </div>
 
    <div className={"hsStage"+(phase==="offer"?" hsStageThree":"")} aria-live="off">
-    {phase==="offer"?<div className="hsPriceTheater" role="img" aria-label="Floating three dimensional symbols for 1Muslim Lifetime, Unlocked HudHud, and 1Muslim Pro. No person is shown.">
-      <div className="hsTheaterHalo" aria-hidden="true"/>
-      <div className="hsTheaterRing hsTheaterRingOuter" aria-hidden="true"/>
-      <div className="hsTheaterRing hsTheaterRingInner" aria-hidden="true"/>
-      <div className="hsTheaterToken hsTheaterTokenShield" aria-hidden="true">
-       <svg viewBox="0 0 100 110" fill="none" focusable="false"><path d="M50 6 91 22v33c0 25-17 42-41 50C26 97 9 80 9 55V22L50 6Z" fill="url(#hsShieldGrad)" stroke="#8acfae" strokeWidth="2"/><path d="M35 47v-8a15 15 0 0 1 30 0v8" stroke="#d7fbe4" strokeWidth="6" strokeLinecap="round"/><rect x="29" y="46" width="42" height="33" rx="8" fill="#e1fff0"/><circle cx="50" cy="60" r="5" fill="#12654a"/><path d="M50 63v6" stroke="#12654a" strokeWidth="4" strokeLinecap="round"/><defs><linearGradient id="hsShieldGrad" x1="10" y1="7" x2="88" y2="110"><stop stopColor="#a1eec6"/><stop offset="1" stopColor="#136448"/></linearGradient></defs></svg>
-       <span>SECURITY</span>
-      </div>
-      <div className="hsTheaterToken hsTheaterTokenAI" aria-hidden="true"><div className="hsTheaterAIGlyph"><img src="/assets/hudhud-logo.PNG" alt="" aria-hidden="true"/><span className="hsTheaterLock" aria-hidden="true">🔒</span></div><span>HUDHUD</span></div>
-      <div className="hsTheaterToken hsTheaterTokenPro" aria-hidden="true"><svg viewBox="0 0 100 100" fill="none" focusable="false"><path d="m50 5 10.5 29.5L91 36 67 55l8 31L50 69 25 86l8-31L9 36l30.5-1.5L50 5Z" fill="#e8c372" stroke="#fff7cf" strokeWidth="3"/><path d="m50 17 8 23 25 1-19 16 6 23-20-13-20 13 6-23-19-16 25-1 8-23Z" fill="#fff4bd"/></svg><span>PRO</span></div>
-      <span className="hsTheaterBase" aria-hidden="true"/>
-      <span className="hsTheaterBadge">1MUSLIM / HUDHUD</span>
-     </div>:<div className={"hsStagePerspective"+(showRefusalVerses?" hsStagePerspectiveVerses":"")}>
+    {phase==="offer"?<MembershipIntroCinema
+       selected={optionalPlan==="pro"?"business":optionalPlan==="unlocked"?"unlocked":"lifetime"}
+       onSelect={plan=>setOptionalPlan(plan==="business"?"pro":plan==="unlocked"?"unlocked":"none")}
+      />:<div className={"hsStagePerspective"+(showRefusalVerses?" hsStagePerspectiveVerses":"")}>
      <div className="hsStageShadow" aria-hidden="true"/>
      <div className="hsPhoto" key={visibleFrame.asset} style={{"--hsImage":"url('"+visibleFrame.asset+"')"} as CSSProperties} aria-label={visibleFrame.name}>
       <div className="hsPhotoGlass"><span>{visibleFrame.tag}</span><strong>{visibleFrame.name}</strong><small>{visibleFrame.detail}</small></div>
@@ -308,7 +257,7 @@ export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()
    </div>
    <div className="hsBottom">
     {phase==="intro"||phase==="warning"?<div className="hsLoading"><div><span/></div><p>Getting everything ready…</p><button type="button" onClick={()=>setPhase("offer")}>Skip introduction →</button></div>:null}
-    {phase==="offer"&&<div className="hsOffer" role="group" aria-label="1Muslim Lifetime, Unlocked, and Pro membership options">
+    {phase==="offer"&&<div className="hsOffer" role="group" aria-label="1Muslim Lifetime, Unlocked, and Business membership options">
      <div className="hsSponsorFocus" aria-label="Lifetime sponsorship selector">
       <span className="hsSponsorGlow hsSponsorGlowOne" aria-hidden="true"/>
       <span className="hsSponsorGlow hsSponsorGlowTwo" aria-hidden="true"/>
@@ -340,34 +289,14 @@ export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()
        <details className="hsSponsorMore"><summary>More amounts</summary><div>{EXTRAS.map(n=><button type="button" key={n} onClick={()=>setExtra(n)} aria-label={"Sponsor "+n.toLocaleString("en-US")+" Muslims"}>+{n.toLocaleString("en-US")}</button>)}</div></details>
       </div>
      </div>
-     <div className="hsRateCards" role="group" aria-label="Three 1Muslim membership price cards">
-      <div className="hsRateCard hsRateLifetime" aria-label="1Muslim Lifetime: one dollar once, for life">
-       <div className="hsRateHeading"><span className="hsRateGlyph hsRateGlyphLifetime" aria-hidden="true">♢</span><strong>1MUSLIM LIFETIME</strong><span className="hsRateBadge">BASE</span></div>
-       <div className="hsRateAmount"><strong>{price(ONE_MUSLIM_LIFETIME_DOLLARS)}</strong><span>ONE TIME<br/>FOR LIFE</span></div>
-       <p>Lifetime basic access</p>
-       <small>Your membership · Optional sponsorship above</small>
-      </div>
-      <button type="button" className={"hsRateCard hsHudHudPlan hsRateUnlocked"+(optionalPlan==="unlocked"?" hsHudHudPlanSelected":"")} onClick={()=>setOptionalPlan(v=>v==="unlocked"?"none":"unlocked")} aria-pressed={optionalPlan==="unlocked"} aria-label="Select optional 1Muslim Unlocked for $15.99 per month">
-       <span className="hsRateHeading"><span className="hsRateGlyph hsHudHudPlanGlyphAI" aria-hidden="true">H</span><strong>1MUSLIM UNLOCKED</strong><span className="hsRateBadge hsRateCheck" aria-hidden="true">{optionalPlan==="unlocked"?"✓":"+"}</span></span>
-       <span className="hsRateAmount"><strong>{price(UNLOCKED_MONTHLY_DOLLARS)}</strong><span>PER<br/>MONTH</span></span>
-       <span className="hsRateDescription">Extra HudHud requests and submissions</span>
-       <small>Optional monthly subscription</small>
-      </button>
-      <button type="button" className={"hsRateCard hsHudHudPlan hsProPlan hsRateBusiness"+(optionalPlan==="pro"?" hsHudHudPlanSelected":"")} onClick={()=>setOptionalPlan(v=>v==="pro"?"none":"pro")} aria-pressed={optionalPlan==="pro"} aria-label="Select optional 1Muslim Pro for $100 per year">
-       <span className="hsRateHeading"><span className="hsRateGlyph hsHudHudPlanGlyphPro" aria-hidden="true">✦</span><strong>1MUSLIM PRO</strong><span className="hsRateBadge hsRateCheck" aria-hidden="true">{optionalPlan==="pro"?"✓":"+"}</span></span>
-       <span className="hsRateAmount"><strong>{price(PRO_ANNUAL_DOLLARS)}</strong><span>PER<br/>YEAR</span></span>
-       <span className="hsRateDescription">Annual premium membership</span>
-       <small>Optional yearly subscription</small>
-      </button>
-     </div>
      <div className="hsPriceSummary" aria-live="polite">
-      <span>{extra?"You + "+extra.toLocaleString("en-US")+" sponsored":"Just you"} · lifetime</span>
-      <strong>{price(lifetimeTotal)}</strong>
-      <small>{optionalPlan==="unlocked"?"Plus "+price(UNLOCKED_MONTHLY_DOLLARS)+"/month for Unlocked":optionalPlan==="pro"?"Plus "+price(PRO_ANNUAL_DOLLARS)+"/year for 1Muslim Pro":"Optional plans billed separately"}</small>
-      <small>No payment is collected on this screen</small>
+      <span>SELECTED MEMBERSHIP</span>
+      <strong>{optionalPlan==="unlocked"?price(UNLOCKED_MONTHLY_DOLLARS):optionalPlan==="pro"?price(PRO_ANNUAL_DOLLARS):price(ONE_MUSLIM_LIFETIME_DOLLARS)}</strong>
+      <small>{optionalPlan==="unlocked"?"1Muslim Unlocked · monthly subscription":optionalPlan==="pro"?"1Muslim Business · yearly subscription":"1Muslim Lifetime · one time"}</small>
+      <small>Select Continue to review the price securely before any payment.</small>
      </div>
      <div className="hsOfferActions">
-      <button className="hsGreen" type="button" onClick={()=>onViewPlansRef.current()}><span className="hsCircle">↗</span> Explore membership options</button>
+      <button className="hsGreen" type="button" onClick={()=>{stopSpeech();onViewPlansRef.current(optionalPlan==="pro"?"business":optionalPlan==="unlocked"?"unlocked":"lifetime")}}><span className="hsCircle">↗</span> Continue to secure checkout</button>
       <button className="hsDecline" type="button" onClick={decline}>Not now <small>{noThanks}/3</small></button>
      </div>
      {noThanks>0&&<p className="hsDeclineNote" role="status">{noThanks<3?"You can continue without paying. Your choice is respected.":""}</p>}
