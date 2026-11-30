@@ -16,7 +16,11 @@ export type HudHudVideoClip={
 
 export function approvedHudHudVideoClip(value:unknown):HudHudVideoClip|null{
  if(!value||typeof value!=="object")return null;
- const clip=value as Partial<HudHudVideoClip>;
+ // Validate untrusted API JSON against a flat candidate shape *before*
+ // returning the mutually exclusive discriminated union.
+ const clip=value as {videoId?:string;title?:string;sourceUrl?:string;
+  startSeconds?:number;endSeconds?:number;editorialReviewed?:boolean;
+  viewerTimestamp?:boolean;captionMatched?:boolean;caption?:string};
  const reviewed=clip.editorialReviewed===true&&clip.viewerTimestamp!==true&&clip.captionMatched!==true;
  const viewer=clip.editorialReviewed===false&&clip.viewerTimestamp===true&&clip.captionMatched!==true;
  const caption=clip.editorialReviewed===false&&clip.captionMatched===true&&clip.viewerTimestamp!==true;
