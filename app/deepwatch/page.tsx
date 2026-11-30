@@ -239,6 +239,7 @@ export default function DeepWatch(){
  return()=>{active=false};
  },[]);
  const [playing,setPlaying]=useState(true);
+ const [playbackConfirmed,setPlaybackConfirmed]=useState(false);
  const [discussionHidden,setDiscussionHidden]=useState(false);
  const [controlsVisible,setControlsVisible]=useState(true);
  const [seconds,setSeconds]=useState(0);
@@ -466,13 +467,13 @@ export default function DeepWatch(){
   ].filter(rail=>rail.items.length>0);
  },[fullCatalog,excludedIds,debouncedSearch,forYou,editorial,catalogMetadata,dbEpisodes]);
  const send=(func:string,args?:unknown[])=>{player.current?.contentWindow?.postMessage(JSON.stringify({event:"command",func,args:args||[]}),"*")};
- const open=(v:RegisteredVideo)=>{if(accessBasic&&!isBasicWatchCategory(classify(v)))return;markWatched(v.videoId);setSeriesInfo(null);setInfo(null);selectedRef.current=v;setSelected(v);setSeconds(v.startSeconds||0);setPlaying(true);setDiscussionHidden(false);setSettings(false)};
+ const open=(v:RegisteredVideo)=>{if(accessBasic&&!isBasicWatchCategory(classify(v)))return;setPlaybackConfirmed(false);markWatched(v.videoId);setSeriesInfo(null);setInfo(null);selectedRef.current=v;setSelected(v);setSeconds(v.startSeconds||0);setPlaying(true);setDiscussionHidden(false);setSettings(false)};
  useEffect(()=>{if(!deepLinkVideo||handledDeepLink.current===deepLinkVideo)return;if(!/^[a-zA-Z0-9_-]{11}$/.test(deepLinkVideo))return;const match=fullCatalog.find(v=>v.videoId===deepLinkVideo)||dbEpisodes.find(v=>v.video_id===deepLinkVideo);if(!match)return;handledDeepLink.current=deepLinkVideo;const v:RegisteredVideo="videoId" in match?match:{videoId:match.video_id,title:match.title,category:"Series",categories:match.categories||[],startSeconds:0,endSeconds:null,format:"desktop"};setInfo(v);},[deepLinkVideo,dbEpisodes]);
- const close=()=>{if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{});setFullView(false);setSelected(null);selectedRef.current=null;setSettings(false)};
+ const close=()=>{setPlaybackConfirmed(false);if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{});setFullView(false);setSelected(null);selectedRef.current=null;setSettings(false)};
  // This demo clock is intentionally client-side and is NOT a valid entitlement
  // or fraud control. Only visible, actually-playing video accrues time.
  useEffect(()=>{
-  if(!accessBasic||!selected||!playing||accessBreakOpen)return;
+  if(!accessBasic||!selected||!playing||!playbackConfirmed||accessBreakOpen)return;
   let last=performance.now();
   const tick=()=>{
    const now=performance.now(),elapsed=now-last;last=now;
@@ -487,7 +488,7 @@ export default function DeepWatch(){
   document.addEventListener("visibilitychange",reset);
   const timer=window.setInterval(tick,1000);
   return()=>{clearInterval(timer);document.removeEventListener("visibilitychange",reset)};
- },[accessBasic,selected?.videoId,playing,accessBreakOpen]);
+ },[accessBasic,selected?.videoId,playing,playbackConfirmed,accessBreakOpen]);
  useEffect(()=>{
   if(!accessBasic||accessBreakOpen||!shouldPauseForWatchBreak(watchSecondsUsed,previewTier))return;
   // Unmount embedded playback before any modal appears; prevent background sound.
@@ -502,7 +503,7 @@ export default function DeepWatch(){
  const navigate=(direction:number)=>{const current=selectedRef.current;if(!current)return;const queue=episodeQueue(current);const i=queue.findIndex(v=>v.videoId===current.videoId);const target=queue[i+direction];if(target)open(target)};
  const next=()=>navigate(1);
  useEffect(()=>{if(!selected)return;setControlsVisible(true);const timer=setTimeout(()=>setControlsVisible(false),2000);return()=>clearTimeout(timer)},[selected?.videoId,seconds,playing]);
- useEffect(()=>{if(!selected)return;const onMessage=(event:MessageEvent)=>{if(!event.origin.includes("youtube.com")&&!event.origin.includes("youtube-nocookie.com"))return;try{const d=typeof event.data==="string"?JSON.parse(event.data):event.data;if(typeof d?.info?.currentTime==="number")setSeconds(Math.floor(d.info.currentTime));if(typeof d?.info?.playerState==="number")setPlaying(d.info.playerState===1);if(d?.event==="onStateChange"&&typeof d.info==="number")setPlaying(d.info===1)}catch{}};window.addEventListener("message",onMessage);const timer=setInterval(()=>{send("getCurrentTime");window.dispatchEvent(new CustomEvent("elmi-home-video-time",{detail:{videoKey:selected.videoId,seconds,format:"desktop"}}))},900);return()=>{clearInterval(timer);window.removeEventListener("message",onMessage);window.dispatchEvent(new CustomEvent("elmi-home-video-time",{detail:{videoKey:"",seconds:0,format:"desktop"}}))}},[selected,seconds]);
+ useEffect(()=>{if(!selected)return;const onMessage=(event:MessageEvent)=>{if(event.source!==player.current?.contentWindow||!["https://www.youtube.com","https://www.youtube-nocookie.com","https://youtube.com","https://youtube-nocookie.com"].includes(event.origin))return;try{const d=typeof event.data==="string"?JSON.parse(event.data):event.data;if(typeof d?.info?.currentTime==="number")setSeconds(Math.floor(d.info.currentTime));if(typeof d?.info?.playerState==="number"){setPlaying(d.info.playerState===1);setPlaybackConfirmed(d.info.playerState===1)}if(d?.event==="onStateChange"&&typeof d.info==="number"){setPlaying(d.info===1);setPlaybackConfirmed(d.info===1)}}catch{}};window.addEventListener("message",onMessage);const timer=setInterval(()=>{send("getCurrentTime");window.dispatchEvent(new CustomEvent("elmi-home-video-time",{detail:{videoKey:selected.videoId,seconds,format:"desktop"}}))},900);return()=>{clearInterval(timer);window.removeEventListener("message",onMessage);window.dispatchEvent(new CustomEvent("elmi-home-video-time",{detail:{videoKey:"",seconds:0,format:"desktop"}}))}},[selected,seconds]);
  const toggleSaved=(id:string)=>setSaved(prev=>{const value=prev.includes(id)?prev.filter(x=>x!==id):[...prev,id];try{localStorage.setItem("1muslim:deepwatch-list",JSON.stringify(value))}catch{}return value});
    const platformFeed=tab==="Home"||tab==="For You"
    ?Array.from(new Map([...forYou,...filtered].filter(v=>!excludedIds.includes(v.videoId)&&(!debouncedSearch||[v.title,v.category,...(v.categories||[])].join(" ").toLowerCase().includes(debouncedSearch))).map(v=>[v.videoId,v] as const)).values())
@@ -528,7 +529,7 @@ export default function DeepWatch(){
     </div>
     <nav className="dwPlatformCategories" aria-label="Browse DeepWatch">
      {(allowedPreviewTabs||(["Home","For You","Shorts","Movies","Series","Live","Documentaries","Kids","The Prophets","Qur’an","International","Somali","All Videos","My List","Classics"] as Tab[])).map(item=>
-      <button key={item} type="button" aria-current={tab===item?"page":undefined} onClick={()=>setTab(item)}>{item==="Home"?"All":item==="Series"&&accessBasic?"Shows":item}</button>)}
+      <button key={item} type="button" aria-current={tab===item?"page":undefined} onClick={()=>{if(!accessBasic||basicWatchTab(item))setTab(item)}}>{item==="Home"?"All":item==="Series"&&accessBasic?"Shows":item}</button>)}
     </nav>
    </header>
    {accessPreview&&<div className="dwAccessPreviewRibbon" role="status">ACCESS DEMO · {previewTier==="basic"?"30-minute sessions · Movies / Shows / Kids":"Unlocked · all categories"} · billing unchanged</div>}
