@@ -588,7 +588,8 @@ test("membership offers secure checkout with no automatic charge or loss of core
  assert.match(gate,/"\/quran","\/qur-an","\/prayer","\/salah","\/qibla"/);
  assert.match(page,/MembershipClient/);
  assert.match(ui,/\$1\.00/);assert.match(ui,/\$9\.99/);assert.match(ui,/\$100\.00/);
- assert.match(ui,/Not now · Explore free/);
+ assert.match(ui,/className="memDockSkip"/);
+ assert.match(ui,/href="\/search">Not now/);
  assert.match(checkout,/authenticatedUser\(\)/);
  assert.match(checkout,/status:503/);
  assert.doesNotMatch(ui,/\$15\.99|stripe\(\)\.charges/);
