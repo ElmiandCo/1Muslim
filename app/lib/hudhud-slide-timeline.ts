@@ -108,12 +108,28 @@ export function selectHudHudNarrationBeats<T extends {start:number;end:number;te
  sentences:readonly T[],sourceLength:number
 ):T[]{
  if(!Number.isSafeInteger(sourceLength)||sourceLength<0)throw Error("Invalid source length");
- if(sentences.length===0)return [];
- if(sourceLength<1000||sentences.length<8)return [...sentences].slice(0,3);
- // The content length, not an eight-scene constant, sets the density.
- // A per-answer voice-cost budget prevents runaway TTS work.
- const target=Math.min(22,Math.max(9,Math.ceil(sourceLength/280)),sentences.length);
- const indices=new Set<number>([0,sentences.length-1]);
- for(let i=1;i<target-1;i++)indices.add(Math.round(i*(sentences.length-1)/(target-1)));
- return [...indices].sort((a,b)=>a-b).map(index=>sentences[index]);
+ if(!sentences.length)return [];
+ if(sourceLength<190||sentences.length<=3)return [...sentences].slice(0,3);
+ // Small answers are coherent enough to tell completely. Long explanations
+ // retain a concise overview while giving connective examples real airtime.
+ const target=Math.min(22,sentences.length,
+  sentences.length<=6?sentences.length:
+   Math.max(5,Math.ceil(sentences.length*.58),Math.ceil(sourceLength/280)));
+ const selected=new Set<number>([0,sentences.length-1]);
+ // Preserve causal and contrasting transitions; these are what would be lost
+ // if the narrator only jumped from the opening to the conclusion.
+ const scored=sentences.map((part,index)=>{
+  const text=part.text.trim();
+  const bridge=/\\b(?:because|however|but|therefore|for example|for instance|in other words|that means|this means|the reason|instead|although|meanwhile|as a result|specifically|to understand|so that|in between|finally)\\b/i.test(text);
+  const words=text.match(/\\S+/g)?.length||0;
+  const segment=Math.abs(index/(sentences.length-1)-.5);
+  return {index,score:(bridge?20:0)+(words>=6&&words<=42?5:0)-segment*3};
+ }).filter(item=>item.index>0&&item.index<sentences.length-1)
+  .sort((a,b)=>b.score-a.score||a.index-b.index);
+ // Leave at least one midsection passage even if no transition keyword occurs.
+ for(const item of scored){
+  if(selected.size>=target)break;
+  selected.add(item.index);
+ }
+ return [...selected].sort((a,b)=>a-b).map(index=>sentences[index]);
 }
