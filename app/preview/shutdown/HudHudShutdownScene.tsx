@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import {hudHudVoiceEnabled} from "../../lib/hudhud-voice-preference";
+import {hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../../lib/hudhud-voice-preference";
 import {createHudHudAiVoicePlayer} from "../../lib/hudhud-ai-voice-player";
 import {useEffect,useRef,useState,type CSSProperties,type FormEvent} from "react";
 import "./shutdown-scene.css";
@@ -73,6 +73,8 @@ const price=(dollars:number)=>new Intl.NumberFormat("en-US",{style:"currency",cu
 
 export default function HudHudShutdownScene({onExit,memberStatus="guest"}:{onExit?:()=>void;memberStatus?:"checking"|"guest"|"member"}){
  const [phase,setPhase]=useState<Phase>("intro");
+ const phaseRef=useRef<Phase>("intro");
+ useEffect(()=>{phaseRef.current=phase},[phase]);
  const [activated,setActivated]=useState(false);
  const [entryWords,setEntryWords]=useState("");
  const [entryInput,setEntryInput]=useState("");
@@ -124,7 +126,7 @@ export default function HudHudShutdownScene({onExit,memberStatus="guest"}:{onExi
     return;
    }
    if(event.key!=="Tab")return;
-   const focusables=Array.from(root.current?.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),textarea:not([disabled])')||[]);
+   const focusables=Array.from(root.current?.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input:not([disabled]),textarea:not([disabled])')||[]);
    if(!focusables.length)return;
    const first=focusables[0],last=focusables[focusables.length-1];
    if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus()}
@@ -187,7 +189,7 @@ export default function HudHudShutdownScene({onExit,memberStatus="guest"}:{onExi
   playerRef.current?.stop();activeNarration.current="";
   setHoldSpeech(false);
  };
- const narrate=(automatic:boolean,overridePhase?:Phase)=>{
+ const narrate=(automatic:boolean,overridePhase?:Phase,overrideText?:string)=>{
   const scenePhase=overridePhase||phase;
   if(automatic&&!hudHudVoiceEnabled()){setHoldSpeech(false);setVoiceStatus("off");return}
   stopSpeech();
@@ -195,9 +197,9 @@ export default function HudHudShutdownScene({onExit,memberStatus="guest"}:{onExi
   const own=scenePhase==="intro"&&accountHelpIntent.current
    ? SCRIPTS.intro.spoken+" To help find your 1Muslim account, I need your 1Muslim ID or registered email. I can guide you through secure recovery."
    : SCRIPTS[scenePhase].spoken;
-  const voiceLine=scenePhase==="offer"&&resumedForRates.current
+  const voiceLine=overrideText||(scenePhase==="offer"&&resumedForRates.current
    ? "Okay, but let me finish. I have to explain our membership rates. "+own
-   : own;
+   : own);
   activeNarration.current=voiceLine;
   setHoldSpeech(true);setVoiceStatus("ready");
   void voicePlayer().play(voiceLine,()=>{
@@ -206,6 +208,7 @@ export default function HudHudShutdownScene({onExit,memberStatus="guest"}:{onExi
   }).then(played=>{
    if(audioTicket.current!==ticket)return;
    setHoldSpeech(false);setVoiceStatus(played?"ready":"needs-tap");
+   if(overrideText&&scenePhase==="offer"&&played){resumedForRates.current=true;setRound(n=>n+1)}
   }).catch(()=>{
    if(audioTicket.current!==ticket)return;
    setHoldSpeech(false);setVoiceStatus("needs-tap");
@@ -227,7 +230,7 @@ export default function HudHudShutdownScene({onExit,memberStatus="guest"}:{onExi
  };
  const interruptPresentation=(text:string)=>{
   if(interruptionPending.current)return;
-  if(phase==="reason"||phase==="unlocked")return;
+  if(phaseRef.current==="reason"||phaseRef.current==="unlocked")return;
   interruptionPending.current=true;
   micOptedIn.current=false;stopIntake();stopSpeech();
   resumedForRates.current=true;
@@ -313,7 +316,7 @@ export default function HudHudShutdownScene({onExit,memberStatus="guest"}:{onExi
   // iPhone Safari requires a gesture for audio. This button primes the real
   // HudHud AI voice, starts the scene from its beginning, or stops it.
   if(voiceStatus==="speaking"){stopSpeech();setVoiceStatus("ready");return}
-  voicePlayer().prime();
+  voicePlayer().prime();setHudHudVoiceEnabled(true);
   if(!activated){beginPresentation();return}
   if(interruptionPending.current)return;
   narrate(false);
@@ -356,7 +359,7 @@ export default function HudHudShutdownScene({onExit,memberStatus="guest"}:{onExi
  const lifetimeTotal=ONE_MUSLIM_LIFETIME_DOLLARS*(extra+1);
  const sponsorCount=12;
  const changeSponsors=(delta:number)=>setExtra(current=>Math.max(0,Math.min(1_000_000,current+delta)));
- const submitSceneSearch=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();const value=sceneSearch.trim().slice(0,900);if(!value)return;window.speechSynthesis?.cancel();window.location.assign("/search?q="+encodeURIComponent(value))};
+ const submitSceneSearch=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();const value=sceneSearch.trim().slice(0,900);if(!value)return;stopSpeech();window.location.assign("/search?q="+encodeURIComponent(value))};
  return <div className={"hsDemo hs-"+SHADE[phase]+(paused?" hsVisualPaused":"")} ref={root} role="dialog" aria-modal="true" aria-label="HudHud welcome and membership information">
   <div className="hsBackdrop" aria-hidden="true"><span/><span/><span/><i/></div>
   <div className="hsBackdropCinematic" aria-hidden="true"><img key={visibleFrame.asset} src={visibleFrame.asset} alt="" decoding="async" loading="eager"/><i/></div>
@@ -431,7 +434,7 @@ export default function HudHudShutdownScene({onExit,memberStatus="guest"}:{onExi
     <button type="button" className="hsHelpVoice" onClick={()=>{
      accountHelpIntent.current=true;
      if(!activated)beginPresentation();
-     else narrate(false);
+     else{voicePlayer().prime();narrate(false,undefined,"I can help you recover your 1Muslim account. I need your 1Muslim ID or registered email. Please use secure recovery. Your Shahada is not a substitute for account ownership verification.")}
     }}>▶ Hear account recovery help</button>
     <div>
      <Link href="/search?auth=recover">Recover using my 1Muslim ID or email →</Link>
