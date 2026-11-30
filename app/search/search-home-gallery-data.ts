@@ -1,0 +1,63 @@
+/** Search Home photo rail: source-backed, HTTPS-only image metadata.
+ * Curated Unsplash photographs are the graceful first-visit baseline; personal
+ * searches can replace them with source-linked Brave/HudHud image results.
+ * Do not generate or invent Qur'an text, hadith quotes, or article headlines.
+ */
+export type GalleryPhoto={title:string;imageUrl:string;pageUrl:string;source:string;topic:string};
+export const HOME_GALLERY_SEARCH_KEY="1muslim:home-explore:last-search:v1";
+const unsplash=(id:string)=>"https://images.unsplash.com/"+id+"?auto=format&fit=crop&w=550&q=76";
+
+export const HOME_GALLERY_PHOTOS:GalleryPhoto[]=[
+ {topic:"Cars",title:"Cars and road trips",imageUrl:unsplash("photo-1494976388531-d1058494cdd8"),pageUrl:"https://unsplash.com/s/photos/sports-car",source:"Unsplash"},
+ {topic:"Wildlife",title:"Wildlife and animals",imageUrl:unsplash("photo-1549366021-9f761d450615"),pageUrl:"https://unsplash.com/s/photos/wildlife",source:"Unsplash"},
+ {topic:"Nature",title:"Mountain landscapes",imageUrl:unsplash("photo-1464822759023-fed622ff2c3b"),pageUrl:"https://unsplash.com/s/photos/mountains",source:"Unsplash"},
+ {topic:"Technology",title:"Technology and innovation",imageUrl:unsplash("photo-1518770660439-4636190af475"),pageUrl:"https://unsplash.com/s/photos/technology",source:"Unsplash"},
+ {topic:"Qibla",title:"Architecture and Qibla stories",imageUrl:unsplash("photo-1519817650390-64a93db51149"),pageUrl:"https://unsplash.com/s/photos/mosque",source:"Unsplash"},
+ {topic:"Sports",title:"Sports and movement",imageUrl:unsplash("photo-1461896836934-ffe607ba8211"),pageUrl:"https://unsplash.com/s/photos/sports",source:"Unsplash"},
+ {topic:"Qur’an",title:"Reflecting on creation",imageUrl:unsplash("photo-1470770841072-f978cf4d019e"),pageUrl:"https://unsplash.com/s/photos/lake",source:"Unsplash"},
+ {topic:"Animals",title:"Animals and companionship",imageUrl:unsplash("photo-1543466835-00a7907e9de1"),pageUrl:"https://unsplash.com/s/photos/dog",source:"Unsplash"},
+ {topic:"Cities",title:"Cities and discovery",imageUrl:unsplash("photo-1480714378408-67cf0d13bc1b"),pageUrl:"https://unsplash.com/s/photos/city",source:"Unsplash"},
+ {topic:"Nature",title:"Ocean and coastline",imageUrl:unsplash("photo-1507525428034-b723cf961d3e"),pageUrl:"https://unsplash.com/s/photos/beach",source:"Unsplash"},
+ {topic:"Cars",title:"Automotive design",imageUrl:unsplash("photo-1503376780353-7e6692767b70"),pageUrl:"https://unsplash.com/s/photos/car",source:"Unsplash"},
+ {topic:"Technology",title:"Creative technology",imageUrl:unsplash("photo-1531297484001-80022131f5a1"),pageUrl:"https://unsplash.com/s/photos/laptop",source:"Unsplash"},
+ {topic:"Astronomy",title:"Space and astronomy",imageUrl:unsplash("photo-1446776811953-b23d57bd21aa"),pageUrl:"https://unsplash.com/s/photos/space",source:"Unsplash"},
+ {topic:"Nature",title:"Flowers and gardens",imageUrl:unsplash("photo-1490750967868-88aa4486c946"),pageUrl:"https://unsplash.com/s/photos/flowers",source:"Unsplash"},
+ {topic:"Sports",title:"Outdoor adventures",imageUrl:unsplash("photo-1500534314209-a25ddb2bd429"),pageUrl:"https://unsplash.com/s/photos/adventure",source:"Unsplash"}
+];
+
+export function safeGalleryUrl(value:unknown):string|null{
+ if(typeof value!=="string")return null;
+ try{
+  const url=new URL(value);
+  if(url.protocol!=="https:"||url.username||url.password||url.hostname==="localhost"||
+    /(?:^|\.)(?:local|internal)$/.test(url.hostname)||/^(?:127|10|192\.168)\./.test(url.hostname)||
+    /^172\.(?:1[6-9]|2\d|3[01])\./.test(url.hostname))return null;
+  return url.href;
+ }catch{return null;}
+}
+export function galleryPhotosFromSource(value:unknown):GalleryPhoto[]{
+ if(!Array.isArray(value))return [];
+ const result:GalleryPhoto[]=[];
+ const seen=new Set<string>();
+ for(const record of value.slice(0,60)){
+  if(!record||typeof record!=="object")continue;
+  const entry=record as Record<string,unknown>;
+  const imageUrl=safeGalleryUrl(entry.thumbnailUrl)||safeGalleryUrl(entry.imageUrl);
+  const pageUrl=safeGalleryUrl(entry.pageUrl);
+  if(!imageUrl||!pageUrl||seen.has(imageUrl))continue;
+  seen.add(imageUrl);
+  result.push({imageUrl,pageUrl,title:typeof entry.title==="string"?entry.title.replace(/<[^>]+>/g,"").slice(0,90):"Explore this image",
+   source:typeof entry.source==="string"?entry.source.slice(0,45):"Image source",topic:"Search result"});
+  if(result.length===15)break;
+ }
+ return result;
+}
+export function buildHomeGalleryPhotos(sourced:GalleryPhoto[],count=15):GalleryPhoto[]{
+ const result:GalleryPhoto[]=[];const seen=new Set<string>();
+ for(const image of [...sourced,...HOME_GALLERY_PHOTOS]){
+  if(!safeGalleryUrl(image.imageUrl)||!safeGalleryUrl(image.pageUrl)||seen.has(image.imageUrl))continue;
+  seen.add(image.imageUrl);result.push(image);
+  if(result.length>=count)break;
+ }
+ return result;
+}
