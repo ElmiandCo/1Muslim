@@ -428,12 +428,12 @@
 .hudComposer{align-items:flex-end}
 .hudInputPill{align-items:flex-end;min-width:0;transition:border-radius .22s ease,min-height .22s ease}
 .hudInputPill textarea{
- flex:1;min-width:0;width:100%;height:42px;min-height:42px;max-height:200px;resize:none;
+ flex:1;min-width:0;width:100%;height:44px;min-height:44px;max-height:320px;resize:none;
  font:inherit;font-size:16px!important;font-weight:400;letter-spacing:-.012em;
  color:#293d31!important;line-height:1.43;
  padding:9px 2px 8px;border:0!important;outline:0!important;box-shadow:none!important;
  background:transparent!important;overflow-y:auto;overscroll-behavior:contain;
- border-radius:0;-webkit-appearance:none;transition:height .19s ease;
+ border-radius:0;-webkit-appearance:none;transition:height .2s cubic-bezier(.2,.75,.2,1);
 }
 .hudInputPill textarea::placeholder{color:#929f96;opacity:1}
 .hudInputPill textarea:focus-visible{outline:0!important}
@@ -477,9 +477,12 @@
  border-color:rgba(99,144,165,.65)!important;
  box-shadow:0 12px 32px rgba(27,53,65,.13),inset 0 1px 0 rgba(255,255,255,.8)!important;
 }
-.hudPage .hudInputPill.hudInputExpanded{border-radius:26px!important;padding-top:8px;padding-bottom:8px}
+.hudPage .hudInputPill.hudInputExpanded{
+ border-radius:25px!important;padding-top:10px;padding-bottom:9px;
+ align-items:flex-end;
+}
 .hudPage .hudInputPill textarea{
- display:block;flex:1;min-width:0;width:100%;min-height:44px;max-height:158px;
+ display:block;flex:1;min-width:0;width:100%;min-height:44px;max-height:320px;
  padding:10px 3px 7px;line-height:1.42;font-size:16px!important;
  font-weight:430;color:#233f3e!important;caret-color:#256576;
  overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
