@@ -56,7 +56,7 @@ export default function SearchHudHudCardStack({
  const photoUrl=safeGalleryUrl(currentPhoto?.thumbnailUrl)||safeGalleryUrl(currentPhoto?.imageUrl);
  const illustration=hasReply?sceneIllustration(narration):
   HOME_GALLERY_PHOTOS.find(photo=>photo.topic===plan.photo)??HOME_GALLERY_PHOTOS[0];
- const ambient=chooseHudHudAmbientVisual(hasReply?narration:plan.atmosphere);
+ const ambient=chooseHudHudAmbientVisual(hasReply?(line?.content||narration):plan.atmosphere);
  const imageUrl=hasReply?(photoUrl||illustration.imageUrl):illustration.imageUrl;
  const imageLabel=photoUrl?"HudHud source image · "+(currentPhoto?.source||"Web image"):
   "Illustrative · "+illustration.source;
@@ -68,13 +68,13 @@ export default function SearchHudHudCardStack({
    data-membership={hasReply?"none":plan.id} data-scene={scene?.kind||"none"}>
    <div className="shcAtmosphere" aria-hidden="true"
     style={{backgroundImage:'linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.86)),url("'+(night?ambient.night:ambient.day)+'")'}}/>
-   <div className="shcPhotoEntrance" aria-hidden="true">
+   <div key={hasReply?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media-"+selectedPlan} className="shcPhotoEntrance" aria-hidden="true">
     <div className="shcPhotoFloat">
      <img src={imageUrl} alt="" loading="eager" referrerPolicy="no-referrer"/>
      <span className="shcImageCredit">{imageLabel}</span>
     </div>
    </div>
-   <div className="shcVoiceEntrance">
+   <div key={hasReply?"scene-copy-"+(storyboard?.sceneIndex??"answer"):"tier-copy-"+selectedPlan} className="shcVoiceEntrance">
     <div className="shcVoiceFloat">
      <div className="shcVoiceHeading">
        <span className="shcBars" aria-hidden="true"><i/><i/><i/><i/><i/></span>
