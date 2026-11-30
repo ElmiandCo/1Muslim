@@ -620,3 +620,113 @@
 }
 @media(prefers-reduced-motion:reduce){.hsRefusalVerse{animation:none}}
 @media(forced-colors:active){.hsRefusalVerse,.hsRefusalClarifier{background:Canvas;color:CanvasText;border:1px solid CanvasText}}
+
+/* Prices are always visible as equal-status cards; no collapsed plan selector.
+   These are display-only previews, not checkout controls. */
+.hs-offer .hsRateCards{
+ grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:12px;min-width:0;width:100%;
+}
+.hs-offer .hsRateCards .hsRateCard{
+ min-width:0;min-height:186px;display:flex;flex-direction:column;
+ align-items:flex-start;justify-content:flex-start;gap:10px;
+ padding:18px 19px;border:1px solid #bddbd0;border-radius:19px;
+ color:#143e33;text-align:left;background:linear-gradient(142deg,#f9fefb,#e8f7ef);
+ box-shadow:inset 0 1px #fff,0 12px 29px #12473411;
+ transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease;
+}
+.hs-offer .hsRateCards .hsRateLifetime{
+ background:linear-gradient(142deg,#f9fefc,#e3f4eb);
+ border-color:#b5d8c8;
+}
+.hs-offer .hsRateCards .hsRateUnlocked{
+ background:linear-gradient(140deg,#f5fdf9,#e8f7f3);
+ border-color:#b4dbce;
+}
+.hs-offer .hsRateCards .hsRateBusiness{
+ background:linear-gradient(140deg,#fffdf8,#f7efdd);
+ border-color:#e2d3b5;color:#523f20;
+}
+.hs-offer .hsRateCards button.hsRateCard:hover{
+ transform:translateY(-3px);border-color:#278a6d;
+ box-shadow:0 19px 38px #1247341f;
+}
+.hs-offer .hsRateCards button.hsRateCard:focus-visible{outline:3px solid #189b72;outline-offset:3px}
+.hs-offer .hsRateCards button.hsHudHudPlanSelected{
+ border-color:#13835d;box-shadow:inset 0 0 0 1px #13835d,0 13px 29px #188e5d24;
+}
+.hs-offer .hsRateCards .hsRateBusiness.hsHudHudPlanSelected{
+ border-color:#9b793c;box-shadow:inset 0 0 0 1px #9b793c,0 13px 29px #9b793c23;
+}
+.hs-offer .hsRateHeading{
+ display:flex;align-items:center;gap:8px;width:100%;min-width:0;
+ font-size:11px;letter-spacing:.055em;
+}
+.hs-offer .hsRateHeading strong{flex:1;min-width:0;font-weight:790;font-size:clamp(10px,1.06vw,13px);line-height:1.25}
+.hs-offer .hsRateGlyph{
+ flex:0 0 37px;width:37px;height:37px;display:grid;place-items:center;
+ border-radius:12px;background:linear-gradient(145deg,#caffdf,#44b68a);
+ color:#095840;font-size:22px;font-weight:800;
+ box-shadow:0 7px 16px #186e5330;
+}
+.hs-offer .hsRateBusiness .hsRateGlyph{background:linear-gradient(145deg,#fff4cb,#dbb969);color:#775516}
+.hs-offer .hsRateBadge{
+ flex-shrink:0;padding:5px 8px;border:1px solid #acccb9;border-radius:999px;
+ background:#ffffffa8;font-size:9px;font-weight:820;letter-spacing:.03em;color:#236e53;
+}
+.hs-offer .hsRateCheck{
+ display:grid;place-items:center;min-width:25px;height:25px;padding:0;
+ font-size:18px;font-weight:780;
+}
+.hs-offer .hsRateCard.hsHudHudPlanSelected .hsRateCheck{background:#14845e;color:#fff;border-color:#14845e}
+.hs-offer .hsRateAmount{display:flex;align-items:baseline;gap:9px;min-width:0;width:100%}
+.hs-offer .hsRateAmount strong{
+ font-size:clamp(32px,3.35vw,47px);line-height:1.05;letter-spacing:-.065em;
+ font-weight:790;font-variant-numeric:tabular-nums;
+}
+.hs-offer .hsRateAmount>span{
+ font-size:10px;line-height:1.2;font-weight:820;letter-spacing:.095em;color:#44796b;
+}
+.hs-offer .hsRateBusiness .hsRateAmount>span{color:#9b7e47}
+.hs-offer .hsRateCards .hsRateCard p,.hs-offer .hsRateCards .hsRateDescription{
+ font-size:13px;line-height:1.4;font-weight:670;margin:0;color:inherit;
+}
+.hs-offer .hsRateCards .hsRateCard>small{
+ margin-top:auto;display:block;font-size:10px;line-height:1.4;color:#667e73;text-align:left;
+}
+.hs-offer .hsRateCards .hsRateBusiness>small{color:#897b61}
+@media(max-width:680px){
+ .hs-offer .hsRateCards{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .hs-offer .hsRateCards .hsRateCard{min-height:166px;padding:12px 11px;gap:8px;border-radius:15px}
+ .hs-offer .hsRateCards .hsRateLifetime{
+  grid-column:1/-1;min-height:103px;display:grid;
+  grid-template-columns:minmax(0,1fr) auto;align-items:center;
+  column-gap:10px;row-gap:1px;padding:13px 15px;
+ }
+ .hs-offer .hsRateLifetime .hsRateHeading{grid-column:1;grid-row:1}
+ .hs-offer .hsRateLifetime .hsRateAmount{grid-column:2;grid-row:1/span 2;width:auto}
+ .hs-offer .hsRateLifetime p{grid-column:1;grid-row:2}
+ .hs-offer .hsRateLifetime>small{grid-column:1/-1;grid-row:3}
+ .hs-offer .hsRateHeading{gap:5px}
+ .hs-offer .hsRateHeading strong{font-size:10px;line-height:1.22;letter-spacing:0}
+ .hs-offer .hsRateGlyph{flex-basis:29px;width:29px;height:29px;border-radius:9px;font-size:18px}
+ .hs-offer .hsRateBadge{font-size:9px;padding:4px 6px}
+ .hs-offer .hsRateCheck{min-width:22px;width:22px;height:22px;font-size:16px;padding:0}
+ .hs-offer .hsRateAmount{gap:5px}
+ .hs-offer .hsRateAmount strong{font-size:clamp(27px,7vw,35px)}
+ .hs-offer .hsRateAmount>span{font-size:8px;letter-spacing:0}
+ .hs-offer .hsRateCards .hsRateCard p,.hs-offer .hsRateCards .hsRateDescription{font-size:10px;line-height:1.32}
+ .hs-offer .hsRateCards .hsRateCard>small{font-size:9px}
+}
+@media(max-width:370px){
+ .hs-offer .hsRateCards{gap:7px}
+ .hs-offer .hsRateCards .hsRateCard{padding:11px 9px}
+ .hs-offer .hsRateHeading strong{font-size:9px}
+ .hs-offer .hsRateGlyph{flex-basis:26px;width:26px;height:26px}
+ .hs-offer .hsRateAmount strong{font-size:26px}
+}
+@media(prefers-reduced-motion:reduce){.hs-offer .hsRateCards button.hsRateCard{transition:none;transform:none!important}}
+@media(forced-colors:active){
+ .hs-offer .hsRateCards .hsRateCard{background:Canvas;color:CanvasText;border:2px solid CanvasText}
+ .hs-offer .hsRateGlyph,.hs-offer .hsRateBadge{background:Canvas;color:CanvasText;border:1px solid CanvasText}
+}
