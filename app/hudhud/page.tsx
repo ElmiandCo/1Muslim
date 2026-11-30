@@ -29,10 +29,36 @@ const destinations=[
  {href:"/profile",label:"My Profile",symbol:"◉"}
 ];
 
-/** Decorative idle welcome only; live answers always take priority.
- * Inlined SVG keeps the artwork fast, accessible, and independent of image APIs. */
-function HudHudWelcome(){
- return <div className="hudWelcome" aria-label="HudHud — your intelligent assistant">
+/** Three independent compositing planes: ambient CSS particles and light
+ * behind the response, actual source-backed images in HudHudFocusStage, and
+ * readable narration/controls on top. There is no network/RAF dependency. */
+const HUDHUD_PARTICLE_POINTS=[
+ [9,18,2,0],[25,36,3,1],[76,19,2,2],[91,42,4,3],
+ [17,67,2,4],[81,70,3,5],[42,12,2,6],[60,31,3,7],
+ [35,75,2,8],[69,83,2,9],[52,55,4,10],[12,88,2,11],
+ [88,12,3,12],[29,53,2,13],[73,51,3,14],[50,90,2,15],
+] as const;
+function HudHudPresentationAtmosphere(){
+ return <div className="hudPresentationAtmosphere" aria-hidden="true">
+  <span className="hudPresentationAura"/>
+  <span className="hudPresentationOrbit"/>
+  <span className="hudPresentationWave hudPresentationWaveFar"/>
+  <span className="hudPresentationWave hudPresentationWaveNear"/>
+  <span className="hudPresentationParticles">
+   {HUDHUD_PARTICLE_POINTS.map(([left,top,size,index])=><i key={index} style={{
+    left:left+"%",top:top+"%",width:size+"px",height:size+"px",
+    animationDelay:"-"+(index*1.4)+"s",
+    animationDuration:(7+index%5)+"s",
+   }} />)}
+  </span>
+ </div>;
+}
+
+/** The welcome occupies a foreground illustration plane; real answer
+ * images and text draw above it when HudHud has responded. */
+function HudHudWelcome({subdued=false}:{subdued?:boolean}){
+
+ return <div className={"hudWelcome"+(subdued?" hudWelcomeSubdued":"")} aria-hidden={subdued} aria-label={subdued?undefined:"HudHud — your intelligent assistant"}>
   <div className="hudWelcomeBird" aria-hidden="true">
    <svg viewBox="0 0 340 245" role="presentation" focusable="false">
     <defs>
@@ -57,7 +83,7 @@ function HudHudWelcome(){
   <h1>HudHud</h1>
   <p>YOUR INTELLIGENT ASSISTANT</p>
   <span className="hudWelcomePulse" aria-hidden="true"/>
-  <span className="hudWelcomeWaves" aria-hidden="true"/>
+
  </div>;
 }
 
@@ -729,7 +755,8 @@ export default function HudHudPage(){
   </header>
 
   <section className={"hudMain"+(lines.length?" hudHasChat":"")} aria-label="Conversation">
-   {!lines.some(line=>line.role==="assistant")&&!busy&&!focused&&!draft.trim()&&<HudHudWelcome/>}
+   <HudHudPresentationAtmosphere/>
+   <HudHudWelcome subdued={lines.some(line=>line.role==="assistant")||busy}/>
    <HudHudFocusStage lines={lines} sessionId={activeId} busy={busy} speakingAt={speakingAt} speechChar={speechChar}
      storyboard={storyboard} onStoryboardInterrupt={()=>cancelStoryboard(true)}
      onStoryboardReplay={()=>{const last=[...lines].reverse().find(line=>line.role==="assistant");
