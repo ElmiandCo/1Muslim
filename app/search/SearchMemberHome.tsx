@@ -582,9 +582,16 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    <SearchHudHudCardStack line={cardReply} storyboard={homeStoryboard} speaking={speaking}
      preparing={thinking} night={night}
      introText="As-salamu alaykum. I'm HudHud. Welcome back. What can I help you explore today?"/>
-   <ProfileImmersiveStage request={request} onReply={onReply} onSettled={onSettled} persist={Boolean(homeStoryboard)} showEmpty={false} speaking={speaking} spokenChars={spokenChars}
+   {/* The overlapping two-card presenter is the default answer experience.
+       Keep the authoritative complete answer, evidence and media mounted for
+       voice synchronization and screen readers; expose it on request instead
+       of showing the retired giant passage panel under every new scene. */}
+   <details className="smhSourceDisclosure">
+    <summary>Read full answer &amp; verified sources <span aria-hidden="true">↗</span></summary>
+    <ProfileImmersiveStage request={request} onReply={onReply} onSettled={onSettled} persist={Boolean(homeStoryboard)} showEmpty={false} speaking={speaking} spokenChars={spokenChars}
      storyboard={homeStoryboard} onStoryboardInterrupt={stopAudio}
      onStoryboardReplay={()=>{if(homeImageReply.current)playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index)}}/>
+   </details>
    {request&&<Link className="smhAllResults" href={"/search?q="+encodeURIComponent(request.query)}
     onClick={event=>{
      if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
