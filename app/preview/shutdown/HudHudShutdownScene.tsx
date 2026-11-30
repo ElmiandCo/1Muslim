@@ -100,7 +100,9 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
   };
  },[]);
  useEffect(()=>{
-  if(reduced.current){setPhase("offer");return}
+  // Reduced-motion visitors skip only the animated intro; they can still
+  // progress through the offer, No thanks and unlocked panels normally.
+  if(reduced.current){if(phase==="intro"||phase==="warning")setPhase("offer");return}
   // Hold the next transition while a visitor listens to this entire thought.
   // Avoid cancelling the opening greeting mid-syllable when the slide changes.
   if(holdSpeech)return;
