@@ -24,6 +24,9 @@ test("iOS back gesture, X button and explicit search link cannot loop into the i
  assert.match(page,/rememberHudHudExit\(Date\.now\(\),tabOwnerRef\.current\)/);
  assert.match(page,/sessionStorage\.setItem\("1muslim:hudhud:exit-bypass","1"\)/);
  assert.match(page,/href=\{HUDHUD_EXIT_HOME\}/);
+ assert.match(page,/className="hudAlwaysExit" href=\{HUDHUD_EXIT_HOME\}/);
+ assert.match(page,/Leave HudHud and return to Search Home without another introduction/);
+ assert.match(read("app/hudhud/hudhud.css"),/\.hudPage \.hudAlwaysExit\{/);
  assert.match(page,/aria-label="Exit HudHud to Search Home without reopening introduction"/);
  assert.match(home,/sessionStorage\.getItem\("1muslim:hudhud:exit-bypass"\)==="1"/);
  assert.match(home,/!returnedFromHudHud&&params\.get\("intro"\)!=="0"/);
