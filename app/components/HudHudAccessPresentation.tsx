@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import {useEffect,useRef,useState,type CSSProperties,type FormEvent} from "react";
 import "./hudhud-access-presentation.css";
 
@@ -209,10 +208,10 @@ export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()
   return()=>window.clearTimeout(timer);
  },[phase,noThanks]);
  const decline=()=>{
-  if(phase==="intro"||phase==="warning"){stopSpeech();setPhase("offer");return}
   if(phase==="reason"||phase==="unlocked"){onExitRef.current();return}
   const n=Math.min(3,noThanks+1);
   setNoThanks(n);
+  if(phase==="intro"||phase==="warning"){stopSpeech();setPhase("offer");return}
   if(n===3){
    stopSpeech();
    setPhase("unlocked");
