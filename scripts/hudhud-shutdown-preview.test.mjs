@@ -63,6 +63,10 @@ test("accurate Quran source, accessible urgent scene, reduced-motion override an
  assert.match(scene,/aria-label="HudHud One Muslim welcome home scene preview"/);
  assert.match(scene,/Replay entrance animation/);
  assert.match(scene,/Exit the preview and return to home/);
+ assert.match(scene,/window.location.assign\("\/search"\)/);
+ assert.match(scene,/document.addEventListener\("keydown",keydown\)/);
+ assert.match(scene,/hsVisualPaused/);
+ assert.match(css,/animation-play-state:paused!important/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
  assert.match(css,/@media\(forced-colors:active\)/);
  assert.match(css,/hsHeadlineFromWhite/);
