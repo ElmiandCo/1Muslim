@@ -114,7 +114,7 @@ test("DeepWatch homepage assembles an interactive real-media cinema over five se
 test("DeepWatch preserves working YouTube player, timed comments and save controls",()=>{
  const page=source("app/deepwatch/page.tsx");
  const css=source("app/deepwatch/deepwatch-cinematic.css");
- assert.match(page,/className="deepwatchScreen dwRedesigned dwHomeInspiredPlayer"/);
+ assert.match(page,/className=\{"deepwatchScreen dwRedesigned dwHomeInspiredPlayer"/);
  assert.match(page,/youtube-nocookie\.com\/embed/);
  assert.match(page,/enablejsapi=1&autoplay=1&playsinline=1&controls=0/);
  assert.match(page,/<CinemaControls playing=\{playing\}/);
