@@ -867,3 +867,28 @@
   border:1px solid CanvasText;
  }
 }
+
+
+/* Native always-visible escape remains tappable even if HudHud's AI request,
+ * microphone permission, or client-side router becomes unresponsive. */
+.hudPage .hudAlwaysExit{
+ position:fixed;right:clamp(13px,3vw,30px);
+ top:calc(82px + env(safe-area-inset-top,0px));
+ z-index:100;display:inline-flex;align-items:center;justify-content:center;
+ min-height:39px;padding:8px 14px;border-radius:999px;
+ border:1px solid #cbdcdb;background:#fffffff4;
+ color:#245d64!important;box-shadow:0 5px 22px #163b4b12;
+ font-weight:720;font-size:12px;line-height:1.2;text-decoration:none;
+ backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+ pointer-events:auto;
+}
+.hudPage .hudAlwaysExit:focus-visible{outline:3px solid #26839d;outline-offset:3px}
+@media(max-width:600px){
+ .hudPage .hudAlwaysExit{
+  top:calc(77px + env(safe-area-inset-top,0px));
+  right:12px;min-height:39px;padding:8px 12px;font-size:11px;
+ }
+}
+@media(forced-colors:active){
+ .hudPage .hudAlwaysExit{border-color:CanvasText;background:Canvas;color:CanvasText!important;box-shadow:none}
+}

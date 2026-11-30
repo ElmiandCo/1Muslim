@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import test from "node:test";
+import "./hudhud-escape-route.test.mjs";
 import {parseHudHudLocalAction,hudHudOwnAvatar}
  from "../app/lib/hudhud-member-actions.ts";
 import {buildHudHudStoryboard} from "../app/lib/hudhud-storyboard.ts";
@@ -60,7 +61,7 @@ test("profile scene is exclusive: no AI images, forged quotation, or unrelated w
 test("full HudHud intercepts app navigation/photo before usage quotas or remote search",()=>{
  const page=read("app/hudhud/page.tsx");
  const i=page.indexOf("const action=parseHudHudLocalAction(message)");
- const exhausted=page.indexOf("if(exhausted)return;",i);
+ const exhausted=page.indexOf("if(exhausted){setError(",i);
  const web=page.indexOf("if(isHudHudOpenSelectedWebsiteCommand(message))",i);
  const ask=page.indexOf('fetch("/api/discover/ask"',i);
  assert.ok(i>=0&&i<exhausted&&exhausted<web&&web<ask);
