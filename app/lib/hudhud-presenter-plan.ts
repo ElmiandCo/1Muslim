@@ -30,7 +30,7 @@ export function parseHudHudPointCommand(input:string):HudHudPointCommand|null{
  const text=input.trim().replace(/^(?:hey[, ]+)?hud\s?hud[, :]+/i,"").replace(/[?.!,\s]+$/g,"").toLowerCase();
  if(text.length>94)return null;
  if(/^(?:repeat|replay|say) (?:that|this|the) (?:part|point|explanation|bit)(?: again)?$|^(?:explain|show) that (?:part|point|bit) again$|^say that again$|^one more time$/.test(text))return {kind:"again"};
- if(/^(?:go back|back|previous|go to the previous)(?: (?:to )?(?:the |that |last |previous )?(?:point|part|bit|section))?$/.test(text))return {kind:"previous"};
+ if(/^(?:go back|back|previous|go to the previous)(?: (?:to )?(?:the )?(?:that |last |previous )?(?:point|part|bit|section))?$/.test(text))return {kind:"previous"};
  if(/^(?:continue to |go to |show |move to )?(?:the )?next (?:point|part|section)$/.test(text))return {kind:"next"};
  const match=/^(?:go back to |return to |show |repeat |replay |go to )?(?:the )?(first|second|third|fourth|fifth|[1-5](?:st|nd|rd|th)?)(?: (?:point|part|section))$/.exec(text);
  if(match){
