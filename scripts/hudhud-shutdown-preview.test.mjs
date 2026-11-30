@@ -220,6 +220,8 @@ test("declined visitors can view both accurately sourced Qur'an verses without p
  assert.match(scene,/Choosing not to pay is not abandoning the Qur’an/);
  assert.ok(css.includes(".hsRefusalVerses"));
  assert.ok(css.includes(".hsStagePerspectiveVerses"));
+ assert.ok(scene.includes('querySelector<HTMLElement>(".hsStagePerspectiveVerses")?.scrollIntoView({'));
+ assert.ok(css.includes("scroll-margin-top:86px"));
  assert.ok(css.includes("@media(max-width:680px)"));
  assert.doesNotMatch(scene,/payment (means|is) abandoning|pay or (sin|disbelieve)/i);
 });
