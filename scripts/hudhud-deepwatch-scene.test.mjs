@@ -52,5 +52,9 @@ test("DeepWatch route verifies approved catalog and exclusions; HudHud confirms 
  assert.match(page,/parseHudHudDeepWatchIntent\(message\)/);
  assert.match(route,/Was that the scene you meant/);
  assert.match(page,/if\(videoIntent\|\|confirmation\)/);
- assert.match(player,/viewer-selected timestamp/);
+ assert.match(player,/time selected by you/);
+ assert.match(player,/complete\(false\)/);
+ assert.match(player,/complete\(true\)/);
+ assert.match(page,/if\(!completed\)/);
+ assert.match(page,/couldn't finish playing/);
 });
