@@ -25,6 +25,7 @@ test("each conversational topic gets an existing locally hosted decorative pictu
 
 test("recognizes precise voice/typed point navigation and refuses unrelated app commands",()=>{
  assert.deepEqual(parseHudHudPointCommand("HudHud, explain that part again!"),{kind:"again"});
+ assert.deepEqual(parseHudHudPointCommand("Wait, explain that part again"),{kind:"again"});
  assert.deepEqual(parseHudHudPointCommand("Go back to the previous point"),{kind:"previous"});
  assert.deepEqual(parseHudHudPointCommand("Next point"),{kind:"next"});
  assert.deepEqual(parseHudHudPointCommand("Repeat the second point"),{kind:"ordinal",ordinal:2});
