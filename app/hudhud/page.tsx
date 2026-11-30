@@ -16,6 +16,7 @@ import {loadHudHudOwnAvatar} from "../lib/hudhud-own-avatar-client";
 import {readHudHudTabHistory,writeHudHudTabHistory,clearHudHudTabHistory,isHudHudOpenSelectedWebsiteCommand,isSafeHudHudWebsiteUrl} from "../lib/hudhud-tab-history";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
+import {hudHudSafeExitHref,rememberHudHudExit,HUDHUD_EXIT_HOME} from "../lib/hudhud-safe-exit";
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,type CSSProperties,type FormEvent} from "react";
 
 type Line=HudHudLine;
@@ -210,7 +211,7 @@ export default function HudHudPage(){
  const voiceTranscript=useRef("");
  const askRef=useRef<(message:string)=>void>(()=>{});
  const originRef=useRef("/search");
- const safeReturn=(s:string)=>s.startsWith("/")&&!s.startsWith("//")&&!s.startsWith("/\\")&&!s.includes("://")&&!s.startsWith("/hudhud")&&!s.startsWith("/auth")?s:"/search";
+ const safeReturn=hudHudSafeExitHref;
  const current=sessions.find(x=>x.id===activeId)||sessions[0];
  const lines=current.lines;
  const exhausted=remaining===0;
@@ -553,7 +554,7 @@ export default function HudHudPage(){
     }
    }
   }
-  if(exhausted)return;
+  if(exhausted){setError("HudHud requests are unavailable for now. You can still type navigation commands or leave HudHud for Search Home.");return;}
   // A follow-up voice or typed command can open only the most recent real
   // provider result, never a URL proposed by an AI response or old chat.
   if(isHudHudOpenSelectedWebsiteCommand(message)){
@@ -725,9 +726,14 @@ export default function HudHudPage(){
  },[autoListening,micPaused,micAccess,audioCooldown,pageVisible,listening,busy,speaking,speechPending,
     exhausted,focused,exiting,menuOpen,settingsOpen,draft,startVoice]);
  const close=()=>{
-  saveTabNow();
-  setMicPaused(true);stopVoice(true);clearThinkingAck();cancelStoryboard();setExiting(true);
-  window.setTimeout(()=>router.push(safeReturn(originRef.current)),180);
+  if(exiting)return;
+  // A hard replacement on iPhone avoids getting stuck inside a fixed
+  // fullscreen HudHud scene and removes this page from browser Back.
+  saveTabNow();setMicPaused(true);micPermissionRequest.current+=1;
+  stopVoice(true);clearThinkingAck();cancelStoryboard();setExiting(true);
+  rememberHudHudExit(Date.now(),tabOwnerRef.current);
+  const next=safeReturn(originRef.current);
+  window.location.replace(next);
  };
 
  return <main onTouchStart={event=>{
@@ -762,7 +768,13 @@ export default function HudHudPage(){
 
   {voiceNeedsTap&&readAloud&&<button type="button" className="hudVoiceReplay" aria-label="Hear HudHud's reply" title="Hear HudHud's reply" onClick={retryLastVoice}><span aria-hidden="true">▶</span></button>}
   {error&&!voiceNeedsTap&&!((micAccess==="denied"||micAccess==="needs-tap"||micAccess==="unavailable")&&/microphone|speech recognition|voice recognition/i.test(error))&&<p className={"hudError"+(!error.startsWith("HudHud voice muted.")?" hudErrorNeutral":"")} role="status">{error}</p>}
-  {exhausted&&<aside className="hudUpgrade"><strong>Your HudHud exploration is complete for now.</strong><Link href="/search">Explore 1Muslim Search ↗</Link></aside>}
+  {exhausted&&<aside className="hudUpgrade" role="status">
+    <strong>HudHud's request allowance is currently reached.</strong>
+    <span>You can still type navigation commands, or leave this screen at any time.</span>
+    <a href={HUDHUD_EXIT_HOME} onClick={()=>rememberHudHudExit(Date.now(),tabOwnerRef.current)}>
+     Leave HudHud · Open Search Home ↗
+    </a>
+   </aside>}
   <div className="hudComposerArea">
    {listening&&<span className="hudListeningStatus" role="status" aria-label="Microphone listening"><i aria-hidden="true"/></span>}
    {busy&&thinkingText&&<span className="hudThinkingAck" role="status" aria-live="polite">{thinkingText}</span>}
@@ -770,12 +782,12 @@ export default function HudHudPage(){
    <form className="hudComposer" onSubmit={ask}>
     <div className={"hudInputPill"+(composerExpanded?" hudInputExpanded":"")}>
      <button className="hudPlus" type="button" aria-label="More HudHud actions" aria-expanded={actionsOpen} onClick={()=>setActionsOpen(!actionsOpen)}><Glyph name="plus"/></button>
-     <textarea ref={input} rows={1} inputMode="text" value={draft} maxLength={HUDHUD_MAX_INPUT_CHARS} autoComplete="off" aria-label="Ask HudHud" placeholder={exhausted?"Explore search instead":"Ask HudHud"} onFocus={()=>{setFocused(true);stopVoice(true);if(storyboard?.playing)cancelStoryboard()}} onBlur={()=>setFocused(false)} onChange={event=>setDraft(limitHudHudInput(event.target.value))}
+     <textarea ref={input} rows={1} inputMode="text" value={draft} maxLength={HUDHUD_MAX_INPUT_CHARS} autoComplete="off" aria-label="Ask HudHud" placeholder={exhausted?"Type a navigation command or exit":"Ask HudHud"} onFocus={()=>{setFocused(true);stopVoice(true);if(storyboard?.playing)cancelStoryboard()}} onBlur={()=>setFocused(false)} onChange={event=>setDraft(limitHudHudInput(event.target.value))}
       onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing&&window.matchMedia("(hover: hover) and (pointer: fine)").matches){event.preventDefault();void ask()}}}
-      disabled={busy||exhausted}/>
+      disabled={busy}/>
     </div>
     {draft.trim()&&!exhausted?<button className="hudMic hudSend" aria-label="Send question" type="submit" disabled={busy}><Glyph name="send"/></button>:<button className={"hudMic"+(listening?" isActive":"")} type="button" aria-label={listening?"Pause HudHud listening":micPaused?"Resume HudHud listening":"Start listening"} aria-pressed={listening} onClick={()=>startVoice("manual")} disabled={busy||exhausted}><Glyph name="mic"/></button>}
-    <button className="hudEnd" type="button" aria-label="Close HudHud" onClick={close}><Glyph name="close"/></button>
+    <button className="hudEnd" type="button" aria-label="Exit HudHud to Search Home without reopening introduction" title="Exit HudHud" onClick={close}><Glyph name="close"/></button>
    </form>
    {hudHudWordCount(draft)>=175&&<span className="hudInputWordCount" role="status" aria-live="polite">{hudHudWordCount(draft)}/{HUDHUD_MAX_INPUT_WORDS} words</span>}
    {(micAccess==="denied"||micAccess==="needs-tap"||micAccess==="unavailable")&&<div className="hudMicAccessHint" role="status">
