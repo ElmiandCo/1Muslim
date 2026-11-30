@@ -9,6 +9,7 @@ const client=read("app/membership/MembershipClient.tsx");
 const legacy=read("app/api/stripe/checkout/route.ts");
 const member=read("app/membership/page.tsx");
 const auth=read("app/components/SearchAuthFlow.tsx");
+const proxy=read("utils/supabase/proxy.ts");
 
 test("owner-approved live prices are exact and checked on Stripe server, never browser supplied",()=>{
  assert.match(prices,/cents:100,interval:null,tax:"inclusive"/);
@@ -41,6 +42,8 @@ test("real member status is authorized; paid lifetime and subscriptions granted 
 });
 test("white photo membership cards keep HudHud, secure account steps and free path",()=>{
  assert.match(member,/MembershipClient/);
+ assert.match(proxy,/pathname === "\/membership"/);
+ assert.match(proxy,/if \(!guestAllowed\)/);
  assert.match(client,/\$1\.00/);
  assert.match(client,/\$9\.99/);
  assert.match(client,/\$100\.00/);
