@@ -1,0 +1,106 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {readFileSync} from "node:fs";
+import {chooseHudHudAmbientVisual} from "../app/lib/hudhud-presenter-plan.ts";
+
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+const card=read("app/search/SearchHudHudCardStack.tsx");
+const style=read("app/search/search-hudhud-cards.css");
+const member=read("app/search/SearchMemberHome.tsx");
+const guest=read("app/search/page.tsx");
+
+test("guest and member Home both get floating cards immediately under existing search",()=>{
+ assert.match(guest,/import SearchHudHudCardStack from "\.\/SearchHudHudCardStack";/);
+ assert.match(guest,/homeMode&&<div className="dsHomeIntro">\s*<SearchHudHudCardStack/);
+ assert.match(guest,/import "\.\/search-hudhud-cards\.css";/);
+ assert.match(member,/import SearchHudHudCardStack from "\.\/SearchHudHudCardStack";/);
+ assert.match(member,/<div className="smhResponseSpace" data-has-request=/);
+ assert.match(member,/<SearchHudHudCardStack line=\{cardReply\} storyboard=\{homeStoryboard\} speaking=\{speaking\}/);
+ assert.ok(member.indexOf("<SearchHudHudCardStack line=")<member.indexOf("<ProfileImmersiveStage request="));
+ assert.match(member,/setCardReply\(line\)/);
+ assert.match(member,/setCardReply\(null\)/);
+ assert.match(member,/<ProfileImmersiveStage request=\{request\}/);
+});
+test("the cards quote actual HudHud reply and scene text, never create a fake narration",()=>{
+ assert.match(card,/line\?\.content\?\.trim\(\)/);
+ assert.match(card,/scene\?\.narration\?\.trim\(\)/);
+ assert.match(card,/buildHudHudStoryboard\(line\)/);
+ assert.match(card,/provided=line\?\.images\?\.\[0\]/);
+ assert.match(card,/safeGalleryUrl\(currentPhoto\?\.thumbnailUrl\)/);
+ assert.match(card,/chooseHudHudAmbientVisual\(hasReply\?\(line\?\.content\|\|narration\):plan\.atmosphere\)/);
+ assert.match(card,/const status=preparing\?"HudHud preparing":speaking\?"HudHud presenting"/);
+ assert.match(card,/data-speaking=\{speaking\?"true":"false"\}/);
+ assert.doesNotMatch(card,/fetch\(|new Audio|\.play\(|dangerouslySetInnerHTML|setInterval\(/);
+ assert.doesNotMatch(card,/\bShahada lock|lockout|paywall|BeltBoyz\b/i);
+ assert.equal(chooseHudHudAmbientVisual("Quran").role,"decorative");
+});
+test("presentation has distinct image/text planes, a waveform only during speech and an idle exit",()=>{
+ for(const selector of [".shcPhotoEntrance",".shcPhotoFloat",".shcVoiceEntrance",
+   ".shcVoiceFloat",".shcVoiceHeading",".shcBars",".shcVoiceCopy"]){
+  assert.ok(style.includes(selector),selector);
+ }
+ for(const name of ["shcPhotoEnter","shcVoiceEnter","shcPhotoBreath","shcVoiceBreath",
+  "shcAudioBar","shcIdleRest","shcIdleBackExit","shcIdleFrontExit"]){
+  assert.ok(style.includes("@keyframes "+name),name);
+ }
+ assert.match(style,/\.shcStack\[data-speaking="true"\] \.shcBars i/);
+ assert.match(style,/\.shcStack\[data-has-reply="false"\]\[data-speaking="false"\]/);
+ assert.match(style,/\.smhResponseSpace\[data-has-request="false"\] \.profileHudFocusRegion/);
+ assert.match(style,/@media\(prefers-reduced-motion:reduce\),\(update:slow\)/);
+ assert.match(style,/animation:none!important/);
+ assert.match(style,/pointer-events:none/);
+ assert.doesNotMatch(style,/(?:url\(|@import|position:fixed|z-index:1000)/);
+});
+
+
+test("three current membership options render in the real Search Home paired-card area",()=>{
+ for(const text of ["Security Access","$1","for life","Unlocked","$15.99",
+  "per month","Pro","$100","per year","Extra HudHud requests and submissions"]){
+  assert.ok(card.includes(text),"missing approved tier: "+text);
+ }
+ assert.doesNotMatch(card,/\$(?:3\.99|9\.99)|CONCEPT PREVIEW|Preview only|TEST MODE/);
+ assert.match(card,/useState\(0\)/);
+ assert.match(card,/MEMBERSHIPS\.map\(\(tier,index\)=>/);
+ assert.match(card,/aria-pressed=\{index===selectedPlan\}/);
+ assert.match(card,/setSelectedPlan\(index\)/);
+ assert.match(card,/!\s*hasReply&&<nav className="shcTierChooser"/);
+ assert.match(card,/data-membership=\{hasReply\?"none":plan\.id\}/);
+ assert.ok(style.includes(".shcTierChooser{"));
+ assert.ok(style.includes(".shcMemberRate{"));
+ assert.ok(style.includes(".shcAtmosphere{"));
+ assert.match(style,/@media\(max-width:650px\)/);
+ assert.match(style,/\.shcTierButton:focus-visible/);
+});
+test("tier presentation is not a fake checkout, speech engine or scripture source",()=>{
+ assert.match(card,/HOME_GALLERY_PHOTOS/);
+ assert.match(card,/sourcePhoto|currentPhoto/);
+ assert.match(card,/scene\?\.kind==="image"/);
+ assert.match(card,/chooseHudHudAmbientVisual\(hasReply\?\(line\?\.content\|\|narration\):plan\.atmosphere\)/);
+ assert.doesNotMatch(card,/checkout\.sessions|paymentIntent|fetch\(|new Audio\(|setInterval\(/i);
+ assert.doesNotMatch(card,/scripture from|new SpeechSynthesisUtterance|fake verse/i);
+ assert.match(style,/shcStack\[data-has-reply="false"\]/);
+ assert.match(style,/prefers-reduced-motion:reduce/);
+});
+
+
+test("Home replaces the old giant passage pane with the speaking two-card scene",()=>{
+ assert.match(member,/<details className="smhSourceDisclosure">/);
+ assert.match(member,/<summary>Read full answer &amp; verified sources/);
+ assert.match(member,/<ProfileImmersiveStage request=\{request\}/);
+ assert.match(style,/\.smhResponseSpace\[data-has-request="false"\] \.smhSourceDisclosure\{display:none\}/);
+ assert.match(style,/\.smhSourceDisclosure>summary:focus-visible/);
+ assert.match(style,/\.smhSourceDisclosure \.profileHudFocusRegion/);
+ assert.match(style,/\.shcStack\[data-has-reply="true"\]/);
+ assert.match(style,/\.shcStack\[data-has-reply="true"\] \.shcVoiceEntrance/);
+ assert.match(style,/\.shcCitedScene/);
+ assert.match(card,/key=\{hasReply\?"scene-media-"/);
+ assert.match(card,/key=\{hasReply\?"scene-copy-"/);
+ assert.match(card,/scene\?\.kind==="verse"/);
+ assert.match(card,/scene\?\.kind==="hadith"/);
+ assert.match(card,/<strong lang="ar" dir="rtl" className="shcVerseArabic">/);
+ assert.match(card,/<p className="shcVerseEnglish">\{scene\.verse\.english\}<\/p>/);
+ assert.match(card,/scene\.verse\.translation/);
+ assert.match(card,/scene\.hadith\.sourceUrl/);
+ assert.match(card,/rel="noopener noreferrer"/);
+ assert.doesNotMatch(card,/\bslide\s*\{index\}|slide counter|slide \d+ of \d+/i);
+});

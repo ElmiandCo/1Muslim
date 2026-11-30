@@ -3,7 +3,9 @@ import "./search.css";
 import "./search-results.css";
 import "./search-magnetic.css";
 import "./search-feature-rails.css";
+import "./search-hudhud-cards.css";
 import SearchFeatureRails from "./SearchFeatureRails";
+import SearchHudHudCardStack from "./SearchHudHudCardStack";
 import {HOME_GALLERY_SEARCH_KEY} from "./search-home-gallery-data";
 import SearchMemberHome from "./SearchMemberHome";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
@@ -345,6 +347,7 @@ export default function SearchHub() {
     {!showAuth&&<div className="dsContent">
       {!homeMode&&submitted.trim().length>=2&&showGlobal&&<WebSearchPanel query={submitted} mode={tab as GlobalSearchMode}/>}
       {homeMode&&<div className="dsHomeIntro">
+        <SearchHudHudCardStack introText="As-salamu alaykum. I'm HudHud. Ask me what you would like to explore today."/>
         {recent.length>0&&<section className="dsRecent" aria-labelledby="dsRecentTitle">
           <div className="dsSectionHead"><div><h2 id="dsRecentTitle">Recent searches</h2></div>
             {recent.length>0&&<button type="button" className="dsQuietButton" onClick={()=>{setRecent([]);try{localStorage.removeItem(historyKey)}catch{}}}>Clear all</button>}</div>
