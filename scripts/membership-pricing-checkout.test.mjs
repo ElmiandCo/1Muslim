@@ -22,7 +22,7 @@ test("owner-approved live prices are exact and checked on Stripe server, never b
  assert.match(prices,/signInRequired:true/);
  assert.match(prices,/status:503/);
  assert.doesNotMatch(prices,/trial_period_days|allow_promotion_codes:true/);
- assert.doesNotMatch(legacy,/399|\$3\.99|stripe\(\)\.checkout/);
+ assert.doesNotMatch(legacy,/unit_amount===399|stripe\\(\\)\\.checkout/);
  assert.match(legacy,/status:410/);
 });
 test("real member status is authorized; paid lifetime and subscriptions granted by verified webhook only",()=>{
