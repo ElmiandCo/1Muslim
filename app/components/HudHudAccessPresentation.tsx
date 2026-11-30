@@ -2,6 +2,7 @@
 
 import {useEffect,useRef,useState,type CSSProperties,type FormEvent} from "react";
 import "./hudhud-access-presentation.css";
+import {useHudHudPremiumVoice} from "../lib/use-hudhud-premium-voice";
 
 type Phase="intro"|"warning"|"offer"|"reason"|"unlocked";
 const SCRIPTS:Record<Phase,{eyebrow:string;headline:string;body:string;spoken:string}>={
@@ -63,11 +64,10 @@ export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()
  const [feedback,setFeedback]=useState("");
  const [sceneSearch,setSceneSearch]=useState("");
  const [searchHint,setSearchHint]=useState("Search 1Muslim with HudHud");
- const [voiceStatus,setVoiceStatus]=useState<"off"|"speaking"|"ready"|"needs-tap"|"unavailable">("off");
- const [holdSpeech,setHoldSpeech]=useState(false);
- const voiceRef=useRef<SpeechSynthesisUtterance|null>(null);
- const audioTicket=useRef(0);
- const speechWatch=useRef<number|null>(null);
+ const premium=useHudHudPremiumVoice();
+ const voiceStatus=premium.state==="speaking"?"speaking":
+  premium.state==="needs-tap"?"needs-tap":premium.state==="unavailable"?"unavailable":"ready";
+ const holdSpeech=premium.state==="speaking"||premium.state==="loading";
  const root=useRef<HTMLDivElement>(null);
  const onExitRef=useRef(onExit);
  const onViewPlansRef=useRef(onViewPlans);
@@ -101,7 +101,7 @@ export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()
   return()=>{
    document.removeEventListener("keydown",keydown);
    document.body.style.overflow=before;
-   window.speechSynthesis?.cancel();
+   
   };
  },[]);
  useEffect(()=>{
@@ -139,60 +139,17 @@ export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()
   },100);
   return()=>window.clearInterval(timer);
  },[phase]);
- const stopSpeech=()=>{
-  audioTicket.current+=1;
-  if(speechWatch.current!==null){window.clearTimeout(speechWatch.current);speechWatch.current=null}
-  window.speechSynthesis?.cancel();
-  voiceRef.current=null;setHoldSpeech(false);
- };
- const narrate=(automatic:boolean)=>{
-  if(!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window)){
-   setVoiceStatus("unavailable");return;
-  }
-  stopSpeech();
-  const ticket=audioTicket.current;
-  const synth=window.speechSynthesis;
-  const utterance=new SpeechSynthesisUtterance(SCRIPTS[phase].spoken);
-  utterance.rate=.94;utterance.pitch=1.02;utterance.volume=1;
-  let started=false;
-  // Some iPhone browsers block autoplay without an interaction; do not
-  // stall the timeline when onstart never arrives.
-  speechWatch.current=window.setTimeout(()=>{
-   if(audioTicket.current!==ticket||started)return;
-   synth.cancel();voiceRef.current=null;setHoldSpeech(false);
-   setVoiceStatus(automatic?"needs-tap":"unavailable");
-  },automatic?1200:3500);
-  utterance.onstart=()=>{
-   if(audioTicket.current!==ticket)return;
-   started=true;
-   if(speechWatch.current!==null){window.clearTimeout(speechWatch.current);speechWatch.current=null}
-   setHoldSpeech(true);setVoiceStatus("speaking");
-  };
-  utterance.onend=()=>{if(audioTicket.current!==ticket)return;setHoldSpeech(false);setVoiceStatus("ready")};
-  utterance.onerror=()=>{
-   if(audioTicket.current!==ticket)return;
-   if(speechWatch.current!==null){window.clearTimeout(speechWatch.current);speechWatch.current=null}
-   setHoldSpeech(false);setVoiceStatus("needs-tap");
-  };
-  voiceRef.current=utterance;setVoiceStatus("off");
-  try{synth.speak(utterance)}catch{setHoldSpeech(false);setVoiceStatus("needs-tap")}
- };
- // Each slide attempts narration automatically. Browser audio restrictions
- // leave a visible, user-activated fallback instead of silently failing.
+ const stopSpeech=()=>premium.stop();
+ // Always use server-generated HudHud premium voice. Never use device TTS.
  useEffect(()=>{
-  const timer=window.setTimeout(()=>narrate(true),150);
-  return()=>{window.clearTimeout(timer);stopSpeech()};
- // Scene snapshot is intentional: the new slide owns its utterance.
- // eslint-disable-next-line react-hooks/exhaustive-deps
- },[phase,round]);
- const speak=()=>{
-  if(voiceStatus==="speaking"){stopSpeech();setVoiceStatus("off");return}
-  narrate(false);
- };
+  const timer=window.setTimeout(()=>{void premium.play(SCRIPTS[phase].spoken)},150);
+  return()=>{window.clearTimeout(timer);premium.stop()};
+ },[phase,round,premium.play,premium.stop]);
+ const speak=()=>premium.toggle(SCRIPTS[phase].spoken);
  const reset=()=>{
   stopSpeech();
   setNoThanks(0);setExtra(0);setOptionalPlan("none");setFeedback("");setSceneSearch("");
-  setFrame(0);setPaused(false);setVoiceStatus("off");setHoldSpeech(false);
+  setFrame(0);setPaused(false);
   setPhase("intro");
   setRound(n=>n+1);
  };
@@ -228,7 +185,7 @@ export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()
  const lifetimeTotal=ONE_MUSLIM_LIFETIME_DOLLARS*(extra+1);
  const sponsorCount=12;
  const changeSponsors=(delta:number)=>setExtra(current=>Math.max(0,Math.min(1_000_000,current+delta)));
- const submitSceneSearch=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();if(noThanks<3)return;const value=sceneSearch.trim().slice(0,900);if(!value)return;window.speechSynthesis?.cancel();onExitRef.current();window.location.assign("/search?q="+encodeURIComponent(value))};
+ const submitSceneSearch=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();if(noThanks<3)return;const value=sceneSearch.trim().slice(0,900);if(!value)return;onExitRef.current();window.location.assign("/search?q="+encodeURIComponent(value))};
  return <div className={"hsDemo hs-"+SHADE[phase]+(paused?" hsVisualPaused":"")} ref={root} role="dialog" aria-modal="true" aria-label="HudHud welcome and membership information">
   <div className="hsBackdrop" aria-hidden="true"><span/><span/><span/><i/></div>
   <div className="hsBackdropCinematic" aria-hidden="true"><img key={visibleFrame.asset} src={visibleFrame.asset} alt="" decoding="async" loading="eager"/><i/></div>
@@ -255,7 +212,7 @@ export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()
     <div className="hsWave" aria-hidden="true"><i/><i/><i/><i/><i/><i/></div>
     <span>HUDHUD <span className="hsVoiceState">{voiceStatus==="speaking"?"SPEAKING":voiceStatus==="needs-tap"?"TAP FOR AUDIO":voiceStatus==="unavailable"?"AUDIO UNAVAILABLE":"NARRATION"}</span></span>
     <button type="button" className="hsSpeak" onClick={speak} aria-label={voiceStatus==="speaking"?"Stop HudHud narration":"Start HudHud presentation narration"} aria-live="polite">
-     {voiceStatus==="speaking"?"■ Stop audio":voiceStatus==="needs-tap"?"Enable audio":"▶ Hear HudHud"}
+     {voiceStatus==="speaking"?"■ Stop audio":voiceStatus==="needs-tap"?"▶ Tap to Hear":voiceStatus==="unavailable"?"↻ Retry HudHud":"▶ Hear HudHud"}
     </button>
    </div>
 
