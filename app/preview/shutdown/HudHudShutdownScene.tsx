@@ -20,9 +20,9 @@ const SCRIPTS:Record<Phase,{eyebrow:string;headline:string;body:string;spoken:st
  },
  offer:{
   eyebrow:"ONE TIME • LIFETIME",
-  headline:"One cent. For life.",
-  body:"A concept for lifetime access, with the option to sponsor someone else. No real payment is taken in this preview.",
-  spoken:"One cent for life. That's the idea. And if you want to help another person, you can choose to sponsor them. Masha Allah."
+  headline:"$1.00. For life.",
+  body:"One Muslim for one dollar, once. Unlocked HudHud: one hundred dollars for life, with 50 presentations each month. This is a pricing preview, not a checkout.",
+  spoken:"One Muslim. One dollar for life. Unlocked HudHud is a separate one hundred dollar lifetime option, with fifty presentations each month. And you may sponsor other people. Masha Allah."
  },
  reason:{
   eyebrow:"YOUR CHOICE MATTERS",
@@ -44,7 +44,10 @@ const FRAMES=[
 ] as const;
 const EXTRAS=[1,5,10,25,100,1000,10000,1000000] as const;
 const SHADE:Record<Phase,string>={intro:"quiet",warning:"urgent",offer:"offer",reason:"reason",unlocked:"open"};
-const centsToMoney=(cents:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(cents/100);
+const ONE_MUSLIM_LIFETIME_DOLLARS=1;
+const HUDHUD_LIFETIME_DOLLARS=100;
+const HUDHUD_MONTHLY_PRESENTATIONS=50;
+const price=(dollars:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",minimumFractionDigits:2}).format(dollars);
 
 export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
  const [phase,setPhase]=useState<Phase>("intro");
@@ -53,6 +56,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
  const [frame,setFrame]=useState(0);
  const [paused,setPaused]=useState(false);
  const [extra,setExtra]=useState(0);
+ const [addHudHud,setAddHudHud]=useState(false);
  const [feedback,setFeedback]=useState("");
  const [voiceStatus,setVoiceStatus]=useState<"off"|"speaking"|"ready"|"unavailable">("off");
  const [holdSpeech,setHoldSpeech]=useState(false);
@@ -137,7 +141,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
  };
  const reset=()=>{
   window.speechSynthesis?.cancel();
-  setNoThanks(0);setExtra(0);setFeedback("");
+  setNoThanks(0);setExtra(0);setAddHudHud(false);setFeedback("");
   setFrame(0);setPaused(false);setVoiceStatus("off");setHoldSpeech(false);
   setPhase("intro");
   setRound(n=>n+1);
@@ -150,6 +154,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
  const enter=()=>{window.speechSynthesis?.cancel();setPhase("unlocked");setVoiceStatus("off")};
  const scene=SCRIPTS[phase];
  const unlocked=phase==="unlocked";
+ const total=ONE_MUSLIM_LIFETIME_DOLLARS*(extra+1)+(addHudHud?HUDHUD_LIFETIME_DOLLARS:0);
  return <div className={"hsDemo hs-"+SHADE[phase]+(paused?" hsVisualPaused":"")} ref={root} role="dialog" aria-modal="true" aria-label="HudHud One Muslim welcome home scene preview">
   <div className="hsBackdrop" aria-hidden="true"><span/><span/><span/><i/></div>
   <div className="hsEmergency" aria-hidden="true"/>
@@ -194,14 +199,25 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
    </div>
    <div className="hsBottom">
     {phase==="intro"||phase==="warning"?<div className="hsLoading"><div><span/></div><p>Preparing your welcome scene…</p><button type="button" onClick={()=>setPhase("offer")}>Skip introduction →</button></div>:null}
-    {phase==="offer"&&<div className="hsOffer" role="group" aria-label="One-cent sponsorship demonstration">
-     <div className="hsOfferText"><span>ONE-TIME LIFETIME IDEA</span><strong>{centsToMoney(extra+1)}</strong><small>1 for you{extra?" + "+extra.toLocaleString("en-US")+" sponsored":""} · illustrative total only</small></div>
-     <div className="hsSponsorPicker"><label>Plus other people <span>— optional</span></label>
+    {phase==="offer"&&<div className="hsOffer" role="group" aria-label="Lifetime membership and HudHud pricing demonstration">
+     <div className="hsOfferText">
+      <span>ONE MUSLIM · LIFETIME ACCESS</span>
+      <strong>{price(ONE_MUSLIM_LIFETIME_DOLLARS)}</strong>
+      <small>For life · One-time · No subscription</small>
+     </div>
+     <button type="button" className={"hsHudHudPlan"+(addHudHud?" hsHudHudPlanSelected":"")} onClick={()=>setAddHudHud(v=>!v)} aria-pressed={addHudHud} aria-label={addHudHud?"Remove Unlocked HudHud lifetime option":"Add Unlocked HudHud lifetime option"}>
+      <span className="hsHudHudPlanHeading"><span className="hsHudHudPlanGlyph" aria-hidden="true">✦</span><span className="hsHudHudPlanName">UNLOCKED HUDHUD</span><span className="hsHudHudPlanCheck" aria-hidden="true">{addHudHud?"✓":"+"}</span></span>
+      <span className="hsHudHudPlanPrice">{price(HUDHUD_LIFETIME_DOLLARS)} <small>FOR LIFE</small></span>
+      <span className="hsHudHudPlanAllowance"><b>{HUDHUD_MONTHLY_PRESENTATIONS}</b> presentations <span>every month</span></span>
+      <span className="hsHudHudPlanNote">{addHudHud?"Selected — included in preview total":"Optional lifetime upgrade · tap to add"}</span>
+     </button>
+     <div className="hsSponsorPicker"><label>Sponsor other Muslims <span>— optional · $1.00 each</span></label>
       <div className="hsSponsorChoices" aria-label="Additional people to sponsor">
        <button type="button" className={extra===0?"hsSelected":""} onClick={()=>setExtra(0)} aria-pressed={extra===0}>Just me</button>
        {EXTRAS.map(n=><button type="button" key={n} className={extra===n?"hsSelected":""} aria-pressed={extra===n} onClick={()=>setExtra(n)}>+{n.toLocaleString("en-US")}</button>)}
       </div>
      </div>
+     <div className="hsPriceSummary" aria-live="polite"><span>{extra?"You + "+extra.toLocaleString("en-US")+" people":"One lifetime access"}{addHudHud?" · Unlocked HudHud included":""}</span><strong>{price(total)}</strong><small>Illustrative one-time total · no charge</small></div>
      <div className="hsOfferActions">
       <button className="hsGreen" type="button" onClick={enter}><span className="hsCircle">↗</span> Enter · Preview only</button>
       <button className="hsDecline" type="button" onClick={decline}>No thanks <small>{noThanks}/3</small></button>
