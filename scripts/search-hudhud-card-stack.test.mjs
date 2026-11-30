@@ -26,7 +26,7 @@ test("the cards quote actual HudHud reply and scene text, never create a fake na
  assert.match(card,/scene\?\.narration\?\.trim\(\)/);
  assert.match(card,/buildHudHudStoryboard\(line\)/);
  assert.match(card,/provided=line\?\.images\?\.\[0\]/);
- assert.match(card,/safeGalleryUrl\(provided\?\.thumbnailUrl\)/);
+ assert.match(card,/safeGalleryUrl\(currentPhoto\?\.thumbnailUrl\)/);
  assert.match(card,/chooseHudHudAmbientVisual\(hasReply\?narration:plan\.atmosphere\)/);
  assert.match(card,/const status=preparing\?"HudHud preparing":speaking\?"HudHud presenting"/);
  assert.match(card,/data-speaking=\{speaking\?"true":"false"\}/);
