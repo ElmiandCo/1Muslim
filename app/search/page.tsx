@@ -6,6 +6,7 @@ import "./search-feature-rails.css";
 import "./search-hudhud-cards.css";
 import SearchFeatureRails from "./SearchFeatureRails";
 import SearchHudHudCardStack from "./SearchHudHudCardStack";
+import HudHudShutdownScene from "../preview/shutdown/HudHudShutdownScene";
 import {HOME_GALLERY_SEARCH_KEY} from "./search-home-gallery-data";
 import SearchMemberHome from "./SearchMemberHome";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
@@ -132,6 +133,18 @@ export default function SearchHub() {
     return()=>window.clearTimeout(timer);
   },[]);
   // The same Search Home renders for visitors and members; only account actions differ.
+  // Every arrival at Search Home starts with the same original HudHud
+  // warning for both signed-in and signed-out visitors. Direct query/auth
+  // deep links are preserved, as is an explicit recovery bypass ?intro=0.
+  // Search Home itself is not mounted behind the intro, preventing a second
+  // microphone or speech session from running at the same time.
+  const [entryIntro,setEntryIntro]=useState<"checking"|"open"|"done">("checking");
+  useEffect(()=>{
+    const params=new URLSearchParams(window.location.search);
+    const isDirect=Boolean(params.get("q")?.trim()||params.get("auth")||params.get("next"));
+    setEntryIntro(!isDirect&&params.get("intro")!=="0"?"open":"done");
+  },[]);
+  const dismissEntryIntro=()=>setEntryIntro("done");
   const [account,setAccount]=useState<"checking"|"guest"|"member">("checking");
   useEffect(()=>{
     let active=true;
@@ -279,6 +292,10 @@ export default function SearchHub() {
   const showAuth=authMode!==null;
   // Sign-in keeps users on the actual Search Home, not a second Profile page.
   // Full directory results remain available on explicit /search?q= deep links.
+  if(entryIntro==="checking"&&!showAuth&&!submitted.trim())
+    return <div className="dsPage dsHomeMode" aria-busy="true" aria-label="Preparing 1Muslim introduction"/>;
+  if(entryIntro==="open"&&!showAuth&&!submitted.trim()&&!query.trim())
+    return <HudHudShutdownScene onExit={dismissEntryIntro}/>;
   if(account==="member"&&!showAuth&&!submitted.trim())return <SearchMemberHome onSignOut={signOut} onOpenResults={term=>commit(term,"push")}/>;
   return <main ref={magneticRoot} className={"dsPage "+(homeMode?"dsHomeMode dsIntro"+(introStage==="pending"?"Pending":introStage==="playing"?"Playing":"Done"):"dsResultsMode "+(resultsNight?"dsResultsNight":"dsResultsDay"))+(showAuth?" dsInlineAuthOpen":"")+(authLeaving?" dsInlineAuthLeaving":"")}>
     <nav className="dsHomeUtilities" aria-label="Account shortcuts">
