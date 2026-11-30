@@ -825,3 +825,12 @@
  .hsEntryIntake,.hsAccountHelp{background:Canvas;color:CanvasText;border:1px solid CanvasText}
  .hsEntryControls button,.hsAccountHelp a{background:ButtonFace;color:ButtonText;border:1px solid ButtonText}
 }
+
+.hsAccountHelp .hsHelpVoice{
+ display:inline-flex;align-items:center;justify-content:center;
+ max-width:max-content;min-height:40px;padding:8px 13px;border-radius:99px;
+ background:#1b6d79;color:#fff;border:1px solid #1b6d79;
+ font-size:12px;font-weight:730;
+}
+.hsAccountHelp .hsHelpVoice:focus-visible{outline:3px solid #56acc7;outline-offset:3px}
+@media(forced-colors:active){.hsAccountHelp .hsHelpVoice{background:ButtonFace;color:ButtonText;border:1px solid ButtonText}}
