@@ -120,8 +120,8 @@ export function selectHudHudNarrationBeats<T extends {start:number;end:number;te
  // if the narrator only jumped from the opening to the conclusion.
  const scored=sentences.map((part,index)=>{
   const text=part.text.trim();
-  const bridge=/\\b(?:because|however|but|therefore|for example|for instance|in other words|that means|this means|the reason|instead|although|meanwhile|as a result|specifically|to understand|so that|in between|finally)\\b/i.test(text);
-  const words=text.match(/\\S+/g)?.length||0;
+  const bridge=/\b(?:because|however|but|therefore|for example|for instance|in other words|that means|this means|the reason|instead|although|meanwhile|as a result|specifically|to understand|so that|in between|finally)\b/i.test(text);
+  const words=text.match(/\S+/g)?.length||0;
   const segment=Math.abs(index/(sentences.length-1)-.5);
   return {index,score:(bridge?20:0)+(words>=6&&words<=42?5:0)-segment*3};
  }).filter(item=>item.index>0&&item.index<sentences.length-1)
