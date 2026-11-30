@@ -96,15 +96,27 @@ test("photo remains the source-backed hero with compact but accessible narration
  assert.match(stage,/Image source: \{image\.source\}/);
 });
 
-test("approved HudHud welcome only appears while idle; microphone prompt becomes a compact single card",()=>{
+test("HudHud layered presentation persists while typing and overlays real photos with readable text",()=>{
  const page=readFileSync(new URL("../app/hudhud/page.tsx",import.meta.url),"utf8");
  const css=readFileSync(new URL("../app/hudhud/hudhud.css",import.meta.url),"utf8");
  assert.match(page,/function HudHudWelcome\(\)/);
  assert.match(page,/<h1>HudHud<\/h1>/);
  assert.match(page,/>YOUR INTELLIGENT ASSISTANT<\/p>/);
  assert.match(page,/hudWelcomeBird/);
- assert.match(page,/hudWelcomeWaves/);
- assert.match(page,/!lines\.some\(line=>line\.role==="assistant"\)&&!busy&&!focused&&!draft\.trim\(\)&&<HudHudWelcome\/>/);
+ assert.match(page,/<HudHudPresentationAtmosphere\/>/);
+ assert.match(page,/<HudHudWelcome\/>/);
+ assert.doesNotMatch(page,/!lines\.some\(line=>line\.role==="assistant"\)&&!busy&&!focused&&!draft\.trim\(\)/);
+ assert.match(page,/HUDHUD_PARTICLE_POINTS/);
+ assert.match(page,/className="hudPresentationParticles"/);
+ assert.match(css,/\.hudPage \.hudPresentationAtmosphere/);
+ assert.match(css,/\.hudPage \.hudPresentationParticles>i/);
+ assert.match(css,/\.hudPage \.hudPresentationOrbit/);
+ assert.match(css,/\.hudPage \.hudPresentationWaveFar/);
+ assert.match(css,/\.hudPage \.hudMain:has\(\.hudFocusCard:not\(\.hudFocusIdle\)/);
+ assert.match(css,/\.hudPage \.hudFocusContent \.hudStorySceneimage \.hudStoryHero>img/);
+ assert.match(css,/object-fit:contain/);
+ assert.match(css,/\.hudPage \.hudFocusContent \.hudStorySceneimage \.hudStoryHeroDescription strong/);
+ assert.match(css,/\.hudPage \.hudFocusContent \.hudStorySceneimage \.hudStoryHeroDescription small/);
  assert.match(page,/className="hudMicAccessHint" role="status"/);
  assert.match(page,/className="hudMicAccessGlyph"/);
  assert.match(page,/className="hudMicAccessCopy"/);
