@@ -56,9 +56,8 @@ function HudHudPresentationAtmosphere(){
 
 /** The welcome occupies a foreground illustration plane; real answer
  * images and text draw above it when HudHud has responded. */
-function HudHudWelcome({subdued=false}:{subdued?:boolean}){
-
- return <div className={"hudWelcome"+(subdued?" hudWelcomeSubdued":"")} aria-hidden={subdued} aria-label={subdued?undefined:"HudHud — your intelligent assistant"}>
+function HudHudWelcome(){
+ return <div className="hudWelcome" aria-label="HudHud — your intelligent assistant">
   <div className="hudWelcomeBird" aria-hidden="true">
    <svg viewBox="0 0 340 245" role="presentation" focusable="false">
     <defs>
@@ -756,7 +755,7 @@ export default function HudHudPage(){
 
   <section className={"hudMain"+(lines.length?" hudHasChat":"")} aria-label="Conversation">
    <HudHudPresentationAtmosphere/>
-   <HudHudWelcome subdued={lines.some(line=>line.role==="assistant")||busy}/>
+   <HudHudWelcome/>
    <HudHudFocusStage lines={lines} sessionId={activeId} busy={busy} speakingAt={speakingAt} speechChar={speechChar}
      storyboard={storyboard} onStoryboardInterrupt={()=>cancelStoryboard(true)}
      onStoryboardReplay={()=>{const last=[...lines].reverse().find(line=>line.role==="assistant");
