@@ -19,7 +19,7 @@ export type HudHudLine={role:"user"|"assistant";content:string;matches?:HudHudMa
 export type HudHudStoryboardPlayback={sessionId:string;index:number;sceneIndex:number;activeChar:number;playing:boolean};
 type Props={lines:HudHudLine[];sessionId:string;busy:boolean;speakingAt:{sessionId:string;index:number}|null;speechChar:number;
  storyboard?:HudHudStoryboardPlayback|null;onStoryboardInterrupt?:()=>void;onStoryboardReplay?:()=>void;
- onVideoSceneComplete?:(sceneIndex:number)=>void;
+ onVideoSceneComplete?:(sceneIndex:number,completed:boolean)=>void;
  persist?:boolean;idleAfterMs?:number};
 
 function Narration({text,spokenChars}:{text:string;spokenChars?:number}){
@@ -156,7 +156,7 @@ function HudHudStoryPassage({scene,activeChar}:{
  </div>;
 }
 
-function HudHudStorySceneView({scene,sceneIndex,activeChar,playing,onImageOpen,onVideoSceneComplete}:{scene:HudHudStoryScene;sceneIndex:number;activeChar:number;playing:boolean;onImageOpen:(photoIndex?:number)=>void;onVideoSceneComplete?:(sceneIndex:number)=>void}){
+function HudHudStorySceneView({scene,sceneIndex,activeChar,playing,onImageOpen,onVideoSceneComplete}:{scene:HudHudStoryScene;sceneIndex:number;activeChar:number;playing:boolean;onImageOpen:(photoIndex?:number)=>void;onVideoSceneComplete?:(sceneIndex:number,completed:boolean)=>void}){
  return <div className={"hudStoryScene hudStoryScene"+scene.kind} aria-label={"HudHud "+scene.kind+" scene"}>
   {(scene.kind==="image"||scene.kind==="image-expanded")&&<button type="button"
    className={"hudStoryHero"+(scene.kind==="image-expanded"?" hudStoryHeroExpanded":"")}
@@ -168,7 +168,7 @@ function HudHudStorySceneView({scene,sceneIndex,activeChar,playing,onImageOpen,o
    </span>
   </button>}
   {scene.kind==="gallery"&&<HudHudPhotoCarousel photos={scene.images} onImageOpen={index=>onImageOpen(index)}/>}
-  {scene.kind==="video"&&<HudHudVideoScene clip={scene.clip} active={playing} onComplete={()=>onVideoSceneComplete?.(sceneIndex)}/>}
+  {scene.kind==="video"&&<HudHudVideoScene clip={scene.clip} active={playing} onComplete={completed=>onVideoSceneComplete?.(sceneIndex,completed)}/>}
   {scene.kind==="profile-avatar"&&<HudHudAvatarPreview avatar={scene.avatar}/>}
 
   {scene.kind==="verse"&&<div className="hudVersePresentation"><HudHudVerseCard featured verseKey={scene.verse.key}
