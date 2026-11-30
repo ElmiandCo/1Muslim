@@ -256,7 +256,10 @@ export default function HudHudShutdownScene({onExit,memberStatus="guest"}:{onExi
   return()=>window.clearInterval(timer);
  },[phase]);
  // Share HudHud's actual low-latency streamed AI voice, not a separate intro voice.
- const voicePlayer=()=>playerRef.current||(playerRef.current=createHudHudAiVoicePlayer());
+ // Never downgrade the welcome voice to iOS/browser's generic TTS.
+ // If the same AI voice used when signed in cannot play, show Tap to hear
+ // for another attempt rather than speaking with a different voice.
+ const voicePlayer=()=>playerRef.current||(playerRef.current=createHudHudAiVoicePlayer({allowNativeFallback:false}));
  const stopSpeech=()=>{
   audioTicket.current+=1;
   playerRef.current?.stop();activeNarration.current="";
