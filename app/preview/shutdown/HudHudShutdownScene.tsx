@@ -259,8 +259,8 @@ export default function HudHudShutdownScene({onExit,memberStatus="guest"}:{onExi
   narratedFirst.current=true;
   setActivated(true);
   // Prime during the explicit tap, when iOS grants WebAudio activation.
-  voicePlayer().prime();
-  narrate(false);
+  if(hudHudVoiceEnabled()){voicePlayer().prime();narrate(false)}
+  else setVoiceStatus("off");
   // Only a visitor who explicitly enabled Listen has interruption listening.
   // Re-arm after the originating phrase has finished, not during its interim
   // transcription, to avoid treating "Hey, are you..." as multiple turns.
@@ -315,7 +315,7 @@ export default function HudHudShutdownScene({onExit,memberStatus="guest"}:{onExi
  const speak=()=>{
   // iPhone Safari requires a gesture for audio. This button primes the real
   // HudHud AI voice, starts the scene from its beginning, or stops it.
-  if(voiceStatus==="speaking"){stopSpeech();setVoiceStatus("ready");return}
+  if(voiceStatus==="speaking"){stopSpeech();setHudHudVoiceEnabled(false);setVoiceStatus("off");return}
   voicePlayer().prime();setHudHudVoiceEnabled(true);
   if(!activated){beginPresentation();return}
   if(interruptionPending.current)return;
@@ -591,6 +591,6 @@ export default function HudHudShutdownScene({onExit,memberStatus="guest"}:{onExi
      </div>}
    </div>
   </div>
-  <div className="hsFooter"><span>1MUSLIM.LIVE · POWERED BY HUDHUD AI</span><div><button type="button" onClick={()=>setPaused(v=>!v)} aria-pressed={paused}>{paused?"Resume background visuals":"Pause background visuals"}</button><span>NO PAYMENT COLLECTED HERE</span></div></div>
+  <div className="hsFooter"><span>1MUSLIM.LIVE · POWERED BY HUDHUD AI</span><div><button type="button" onClick={()=>setPaused(v=>!v)} aria-pressed={paused}>{paused?"Play background visuals":"Pause background visuals"}</button><span>NO PAYMENT COLLECTED HERE</span></div></div>
  </div>;
 }
