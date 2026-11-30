@@ -568,6 +568,7 @@ test("HudHud welcome respects a persistent, invisible exit choice and never re-l
  assert.match(gate,/if\(hasDismissedWelcome\(\)\)\{setStatus\("ready"\);return\}/);
  assert.match(gate,/setStatus\(paid\|\|hasDismissedWelcome\(\)\?"ready":"show"\)/);
  assert.match(gate,/window\.addEventListener\("popstate",onBack\)/);
+ assert.match(gate,/window\.addEventListener\("pagehide",onLeave\)/);
  assert.match(gate,/window\.addEventListener\("pageshow",onPageShow\)/);
  assert.match(gate,/window\.addEventListener\("storage",onStorage\)/);
  assert.match(gate,/const seePlans=useCallback\(\(\)=>\{finish\(\);router\.push\("\/membership"\)\}/);
