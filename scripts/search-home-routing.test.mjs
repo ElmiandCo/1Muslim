@@ -548,3 +548,46 @@ test("Ummah Posts uses five white-initial story circles as navigation and remove
  assert.match(page,/discoverFilters/);
  assert.match(page,/feedPostEngagement/);
 });
+
+
+test("global HudHud cinema greets guests across app routes and honors three Not now taps",()=>{
+ const layout=read("app/layout.tsx");
+ const gate=read("app/components/GlobalCinematicAccess.tsx");
+ const scene=read("app/components/HudHudAccessPresentation.tsx");
+ const css=read("app/components/hudhud-access-presentation.css");
+ assert.match(layout,/import GlobalCinematicAccess/);
+ assert.match(layout,/<GlobalCinematicAccess><HudHudMotionShell><GlobalNavigation \/>\{children\}<\/HudHudMotionShell><\/GlobalCinematicAccess>/);
+ assert.match(gate,/usePathname\(\)/);
+ assert.match(gate,/SESSION_KEY="1muslim:welcome-cinema:declined-three:v1"/);
+ assert.match(gate,/sessionStorage\.getItem\(SESSION_KEY\)==="dismissed"/);
+ assert.match(gate,/sessionStorage\.setItem\(SESSION_KEY,"dismissed"\)/);
+ assert.match(gate,/fetch\("\/api\/stripe\/status"/);
+ assert.match(gate,/data\.unlocked===true/);
+ assert.match(gate,/return data\.unlocked===true/);
+ assert.match(gate,/setStatus\(paid\?"ready":"show"\)/);
+ assert.match(gate,/<HudHudAccessPresentation onExit=\{finish\} onViewPlans=\{seePlans\}\/>/);
+ assert.match(scene,/Math\.min\(3,noThanks\+1\)/);
+ assert.match(scene,/if\(n===3\)\{/);
+ assert.match(scene,/window\.setTimeout\(\(\)=>onExitRef\.current\(\),850\)/);
+ assert.match(scene,/No thanks <small>\{noThanks\}\/3<\/small>/);
+ assert.match(scene,/onClick=\{\(\)=>declineRef\.current\(\)\}/);
+ assert.match(scene,/onClick=\{\(\)=>onViewPlansRef\.current\(\)\}/);
+ assert.match(scene,/CONTINUE FREE AFTER THREE NOT-NOW TAPS/);
+ assert.doesNotMatch(scene,/checkout\.sessions\.create|paymentIntents\.create|supabase\.from\(/);
+ assert.match(css,/\.hsSponsorFocus/);
+ assert.match(css,/\.hsPriceTheater/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
+});
+test("payment checkout is not misrepresented and critical account and core tools stay available",()=>{
+ const gate=read("app/components/GlobalCinematicAccess.tsx");
+ const page=read("app/membership/page.tsx");
+ assert.match(gate,/"\/auth","\/membership","\/unlocked","\/preview","\/api","\/terms"/);
+ assert.match(gate,/"\/privacy","\/data-policy"/);
+ assert.match(gate,/"\/quran","\/qur-an","\/prayer","\/salah","\/qibla"/);
+ assert.match(page,/\$1\.00/);
+ assert.match(page,/\$15\.99/);
+ assert.match(page,/\$100\.00/);
+ assert.match(page,/Secure checkout is being updated/);
+ assert.match(page,/not yet available through verified live checkout/);
+ assert.doesNotMatch(page,/stripe\/checkout|paymentIntent|Start subscription|charge/);
+});
