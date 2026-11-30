@@ -83,6 +83,7 @@ export default function MembershipClient(){
   :premium.state==="needs-tap"?"▶ Tap to Hear"
   :premium.state==="unavailable"?"↻ Retry HudHud"
   :premium.state==="muted"?"Voice off":"▶ Hear HudHud";
+ const changePlan=(selected:Plan)=>{setPlan(selected);setStep("choose");setMessage("")};
  const advance=()=>{if(owned.includes(plan)){setMessage("You already have this membership. Open Manage billing to view it.");return}
   if(auth==="yes")setStep("review");else setStep("account");};
  const startCheckout=async()=>{
