@@ -61,3 +61,29 @@ export function buildHomeGalleryPhotos(sourced:GalleryPhoto[],count=15):GalleryP
  }
  return result;
 }
+
+
+/** Search previews are entry points to our own engine, never the source site.
+ * The original photo source is retained for attribution only.
+ */
+export function gallerySearchTerm(photo:GalleryPhoto,activeQuery=""):string{
+ const fallback=photo.topic==="Search result"?(activeQuery.trim()||photo.title):photo.topic;
+ return fallback.replace(/[\r\n\t]+/g," ").trim().slice(0,90)||"Explore";
+}
+export function gallerySearchHref(photo:GalleryPhoto,activeQuery=""):string{
+ return "/search?q="+encodeURIComponent(gallerySearchTerm(photo,activeQuery));
+}
+
+/** Real-image links to working 1Muslim features.
+ * Keep photos as full-bleed covers, not source-site advertisements.
+ * No member-specific avatars or private photos are exposed to guests.
+ */
+export type GalleryAppSpotlight={label:string;detail:string;href:string;imageUrl:string};
+export const HOME_GALLERY_APP_SPOTLIGHTS:GalleryAppSpotlight[]=[
+ {label:"Ummah Posts",detail:"Community stories",href:"/posts",
+  imageUrl:unsplash("photo-1516321318423-f06f85e504b3")},
+ {label:"Messenger",detail:"Private conversations",href:"/messages",
+  imageUrl:unsplash("photo-1522202176988-66273c2fd55f")},
+ {label:"Muslimeen",detail:"Discover Muslims",href:"/profile?section=muslimeen",
+  imageUrl:unsplash("photo-1529156069898-49953e39b3ac")}
+];
