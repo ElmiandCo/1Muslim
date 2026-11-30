@@ -385,6 +385,16 @@ export default function HudHudPage(){
     await player.playTransitionWhoosh();
     if(storyRun.current!==run||document.hidden)return;
    }
+   if(scene.kind==="video"){
+    // The approved clip owns media playback, never compete with TTS. Muted
+    // iOS autoplay is allowed; a user tap can enable the original video audio.
+    // The video player resolves this wait at its exact in/out point. If the
+    // provider blocks playback, bounded fallback advances the story safely.
+    setSpeechPending(false);setSpeaking(false);setSpeakingAt(null);
+    await waitForStory((scene.clip.endSeconds-scene.clip.startSeconds)*1000+12000);
+    if(storyRun.current!==run||document.hidden)return;
+    continue;
+   }
    if(audible){
     // Hold the mic gate between scenes while the next clip is generated.
     setSpeechPending(true);
@@ -755,6 +765,7 @@ export default function HudHudPage(){
    <HudHudWelcome/>
    <HudHudFocusStage lines={lines} sessionId={activeId} busy={busy} speakingAt={speakingAt} speechChar={speechChar}
      storyboard={storyboard} onStoryboardInterrupt={()=>cancelStoryboard(true)}
+     onVideoSceneComplete={index=>{if(storyboard?.playing&&storyboard.sceneIndex===index)finishStoryWait.current?.()}}
      onStoryboardReplay={()=>{const last=[...lines].reverse().find(line=>line.role==="assistant");
       if(last){const index=lines.lastIndexOf(last);void playHudHudStoryboard(last,{sessionId:activeId,index},readAloud)}
      }}/>
