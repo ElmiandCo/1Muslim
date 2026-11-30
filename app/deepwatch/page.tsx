@@ -10,6 +10,8 @@ import DeepWatchReviews from "../components/DeepWatchReviews";
 import {videoRegistry,isKidsVideo,type RegisteredVideo} from "../components/videoRegistry";
 import "./deepwatch.css";
 import "./deepwatch-platform.css";
+import DeepWatchAccessPreview from "./DeepWatchAccessPreview";
+import {BASIC_WATCH_SECONDS,canRunDeepWatchAccessPreview,deepWatchPreviewTier,basicWatchTab,isBasicWatchCategory,watchSecondsAfterTick,shouldPauseForWatchBreak,type PreviewTier} from "./deepwatch-access-policy";
 import DeepWatchVideoFeed,{isDeepWatchShort} from "./DeepWatchVideoFeed";
 import {useDeepWatchSolarTheme,setDeepWatchThemeMode} from "./useDeepWatchSolarTheme";
 import {prepareMedia} from "../../lib/smart-media";
@@ -155,6 +157,26 @@ export default function DeepWatch(){
  useEffect(()=>{setDeepLinkVideo(new URLSearchParams(window.location.search).get("video"))},[]);
  const handledDeepLink=useRef<string|null>(null);
  const [tab,setTab]=useState<Tab>("Home");
+ const [accessPreview,setAccessPreview]=useState(false);
+ const [previewTier,setPreviewTier]=useState<PreviewTier>("basic");
+ const [watchSecondsUsed,setWatchSecondsUsed]=useState(0);
+ const [accessBreakOpen,setAccessBreakOpen]=useState(false);
+ const accessBasic=accessPreview&&previewTier==="basic";
+ useEffect(()=>{
+  const active=canRunDeepWatchAccessPreview(location.hostname,location.search);
+  setAccessPreview(active);
+  if(!active)return;
+  const tier=deepWatchPreviewTier(location.search);setPreviewTier(tier);
+  try{
+   const value=Number(sessionStorage.getItem("1muslim:dw-access-demo-watched")||"0");
+   if(Number.isFinite(value)&&value>=0&&value<=BASIC_WATCH_SECONDS)setWatchSecondsUsed(value);
+  }catch{}
+  // Dedicated manual QA shortcut on PREVIEW hostnames only. Never production.
+  if(new URLSearchParams(location.search).get("watchTest")==="1"){
+   const t=setTimeout(()=>setWatchSecondsUsed(BASIC_WATCH_SECONDS),1200);
+   return()=>clearTimeout(t);
+  }
+ },[]);
  const [isGalleryAdmin,setIsGalleryAdmin]=useState(false);
  useEffect(()=>{let alive=true;const db=createClient();void db.auth.getUser().then(({data:{user}})=>{if(alive)setIsGalleryAdmin(user?.email?.toLowerCase()==="hudhudbyelmi@gmail.com")}).catch(()=>{});return()=>{alive=false}},[]);
  const [editorial,setEditorial]=useState<Record<string,{display_title:string;categories:string[];genres:string[]}>>({});
@@ -345,18 +367,19 @@ export default function DeepWatch(){
  const selectedCatalogSeries=seriesCatalog.find(x=>x.key===catalogSeries);
  const filtered=useMemo(()=>fullCatalog.filter(v=>{
   if(excludedIds.includes(v.videoId))return false;
+  if(accessBasic&&!isBasicWatchCategory(classify(v)))return false;
   const tags=[v.title,v.category,...(v.categories||[])].join(" ").toLowerCase();
   const matches=tab==="Home"||tab==="For You"||tab==="All Videos"||(tab==="Shorts"?isDeepWatchShort(v):(tab==="My List"?saved.includes(v.videoId):tab==="Series"?classify(v).Series||seriesCatalog.some(g=>g.items.some(e=>e.videoId===v.videoId)):classify(v)[tab]===true));
   return matches&&(tab!=="Somali"||matchesSomaliSection(v,somaliSection))&&(tab!=="International"||matchesInternational(v))&&(!debouncedSearch||tags.includes(debouncedSearch));
- }),[fullCatalog,tab,somaliSection,internationalGroup,internationalShow,internationalGenre,catalogMetadata,dbEpisodes,debouncedSearch,saved,excludedIds,seriesCatalog]);
+ }),[fullCatalog,tab,somaliSection,internationalGroup,internationalShow,internationalGenre,catalogMetadata,dbEpisodes,debouncedSearch,saved,excludedIds,seriesCatalog,accessBasic]);
  const visibleTabs=useMemo(()=>tabs.filter(t=>t==="Home"||t==="All Videos"||t==="My List"||t==="Somali"||fullCatalog.some(v=>!excludedIds.includes(v.videoId)&&classify(v)[t])),[fullCatalog,excludedIds]);
  const forYou=useMemo(()=>{
-  const candidates=fullCatalog.filter(v=>!excludedIds.includes(v.videoId));
+  const candidates=fullCatalog.filter(v=>!excludedIds.includes(v.videoId)&&(!accessBasic||isBasicWatchCategory(classify(v))));
   const favorites=candidates.filter(v=>saved.includes(v.videoId));
   if(!favorites.length)return prioritize(candidates).slice(0,12);
   const favoriteTags=new Set(favorites.flatMap(v=>[v.category,...(v.categories||[])].map(t=>t.toLowerCase())));
   return candidates.filter(v=>!saved.includes(v.videoId)).map(v=>({v,score:[v.category,...(v.categories||[])].filter(t=>favoriteTags.has(t.toLowerCase())).length})).sort((a,b)=>b.score-a.score).slice(0,12).map(x=>x.v);
- },[fullCatalog,saved,excludedIds,watchHistory]);
+ },[fullCatalog,saved,excludedIds,watchHistory,accessBasic]);
  const heroSlides=useMemo(()=>{
   const categories:Tab[]=tab==="Home"?["Classics","Movies","Series","Kids","Live","Comedy","Scary","Animation","Qur’an","History","Documentaries"]:tab==="My List"?["My List"]: [tab];
   const used=new Set<string>();
@@ -443,9 +466,38 @@ export default function DeepWatch(){
   ].filter(rail=>rail.items.length>0);
  },[fullCatalog,excludedIds,debouncedSearch,forYou,editorial,catalogMetadata,dbEpisodes]);
  const send=(func:string,args?:unknown[])=>{player.current?.contentWindow?.postMessage(JSON.stringify({event:"command",func,args:args||[]}),"*")};
- const open=(v:RegisteredVideo)=>{markWatched(v.videoId);setSeriesInfo(null);setInfo(null);selectedRef.current=v;setSelected(v);setSeconds(v.startSeconds||0);setPlaying(true);setDiscussionHidden(false);setSettings(false)};
+ const open=(v:RegisteredVideo)=>{if(accessBasic&&!isBasicWatchCategory(classify(v)))return;markWatched(v.videoId);setSeriesInfo(null);setInfo(null);selectedRef.current=v;setSelected(v);setSeconds(v.startSeconds||0);setPlaying(true);setDiscussionHidden(false);setSettings(false)};
  useEffect(()=>{if(!deepLinkVideo||handledDeepLink.current===deepLinkVideo)return;if(!/^[a-zA-Z0-9_-]{11}$/.test(deepLinkVideo))return;const match=fullCatalog.find(v=>v.videoId===deepLinkVideo)||dbEpisodes.find(v=>v.video_id===deepLinkVideo);if(!match)return;handledDeepLink.current=deepLinkVideo;const v:RegisteredVideo="videoId" in match?match:{videoId:match.video_id,title:match.title,category:"Series",categories:match.categories||[],startSeconds:0,endSeconds:null,format:"desktop"};setInfo(v);},[deepLinkVideo,dbEpisodes]);
  const close=()=>{if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{});setFullView(false);setSelected(null);selectedRef.current=null;setSettings(false)};
+ // This demo clock is intentionally client-side and is NOT a valid entitlement
+ // or fraud control. Only visible, actually-playing video accrues time.
+ useEffect(()=>{
+  if(!accessBasic||!selected||!playing||accessBreakOpen)return;
+  let last=performance.now();
+  const tick=()=>{
+   const now=performance.now(),elapsed=now-last;last=now;
+   if(document.hidden)return;
+   setWatchSecondsUsed(previous=>{
+    const next=watchSecondsAfterTick(previous,elapsed,true);
+    try{sessionStorage.setItem("1muslim:dw-access-demo-watched",String(next))}catch{}
+    return next;
+   });
+  };
+  const reset=()=>{last=performance.now()};
+  document.addEventListener("visibilitychange",reset);
+  const timer=window.setInterval(tick,1000);
+  return()=>{clearInterval(timer);document.removeEventListener("visibilitychange",reset)};
+ },[accessBasic,selected?.videoId,playing,accessBreakOpen]);
+ useEffect(()=>{
+  if(!accessBasic||accessBreakOpen||!shouldPauseForWatchBreak(watchSecondsUsed,previewTier))return;
+  // Unmount embedded playback before any modal appears; prevent background sound.
+  close();setPlaying(false);setTab("Home");setAccessBreakOpen(true);
+ },[accessBasic,accessBreakOpen,watchSecondsUsed,previewTier]);
+ const continueAccessDemo=()=>{
+  setWatchSecondsUsed(0);setAccessBreakOpen(false);setTab("Home");
+  try{sessionStorage.removeItem("1muslim:dw-access-demo-watched")}catch{}
+ };
+ const allowedPreviewTabs=accessBasic?(["Home","Movies","Series","Kids"] as Tab[]):null;
  const episodeQueue=(v:RegisteredVideo)=>{const db=dbEpisodes.find(e=>e.video_id===v.videoId);return db?dbEpisodes.filter(e=>e.series_id===db.series_id).sort((a,b)=>(a.season_number||1)-(b.season_number||1)||(a.episode_number||999)-(b.episode_number||999)).map(e=>({...v,videoId:e.video_id,title:e.title})):orderedShowEpisodes(v)};
  const navigate=(direction:number)=>{const current=selectedRef.current;if(!current)return;const queue=episodeQueue(current);const i=queue.findIndex(v=>v.videoId===current.videoId);const target=queue[i+direction];if(target)open(target)};
  const next=()=>navigate(1);
@@ -455,6 +507,7 @@ export default function DeepWatch(){
    const platformFeed=tab==="Home"||tab==="For You"
    ?Array.from(new Map([...forYou,...filtered].filter(v=>!excludedIds.includes(v.videoId)&&(!debouncedSearch||[v.title,v.category,...(v.categories||[])].join(" ").toLowerCase().includes(debouncedSearch))).map(v=>[v.videoId,v] as const)).values())
    :filtered;
+ const basicPlatformFeed=accessBasic?platformFeed.filter(v=>isBasicWatchCategory(classify(v))):platformFeed;
  return <main className={"deepwatch dwPlatform "+(deepWatchNight?"dwPlatformNight":"dwPlatformDay")+(tab==="Kids"?" dwKidsMode":"")}><style>{`.deepwatchInlinePlayIcon{display:inline-block;width:1.25em;height:1.25em;vertical-align:-.27em;flex-shrink:0;margin-right:2px}`}</style>
   <header className="dwPlatformHeader">
     <div className="dwPlatformTop">
@@ -474,11 +527,12 @@ export default function DeepWatch(){
      </Link>
     </div>
     <nav className="dwPlatformCategories" aria-label="Browse DeepWatch">
-     {(["Home","For You","Shorts","Movies","Series","Live","Documentaries","Kids","The Prophets","Qur’an","International","Somali","All Videos","My List","Classics"] as Tab[]).map(item=>
-      <button key={item} type="button" aria-current={tab===item?"page":undefined} onClick={()=>setTab(item)}>{item==="Home"?"All":item}</button>)}
+     {(allowedPreviewTabs||(["Home","For You","Shorts","Movies","Series","Live","Documentaries","Kids","The Prophets","Qur’an","International","Somali","All Videos","My List","Classics"] as Tab[])).map(item=>
+      <button key={item} type="button" aria-current={tab===item?"page":undefined} onClick={()=>setTab(item)}>{item==="Home"?"All":item==="Series"&&accessBasic?"Shows":item}</button>)}
     </nav>
    </header>
-   {tab!=="Qur’an"&&<DeepWatchVideoFeed videos={platformFeed} saved={saved} loading={libraryLoading}
+   {accessPreview&&<div className="dwAccessPreviewRibbon" role="status">ACCESS DEMO · {previewTier==="basic"?"30-minute sessions · Movies / Shows / Kids":"Unlocked · all categories"} · billing unchanged</div>}
+   {tab!=="Qur’an"&&<DeepWatchVideoFeed videos={basicPlatformFeed} saved={saved} loading={libraryLoading}
     heading={tab==="Home"?"For You":tab==="For You"?"Recommended for You":tab==="Shorts"?"Shorts":tab==="All Videos"?"All Videos":tab==="My List"?"Your List":tab}
     description={tab==="Home"?"Watch films, episodes, creators and more — from the approved 1Muslim library.":tab==="Shorts"?"Verified short-form videos in the 1Muslim library.":undefined}
     shortsOnly={tab==="Shorts"} onPlay={open} onDetails={setInfo} onSave={toggleSaved}/>}
@@ -539,6 +593,9 @@ export default function DeepWatch(){
   {editingVideo&&<div className="deepwatchInfoBackdrop" onClick={()=>!editBusy&&setEditingVideo(null)}><section className="deepwatchInfoSheet" role="dialog" aria-modal="true" aria-label="Edit video metadata" onClick={e=>e.stopPropagation()} style={{padding:24,maxWidth:520,margin:"auto",color:"#fff"}}><h2>Edit DeepWatch Video</h2><p style={{opacity:.65,fontSize:12}}>Original: {editingVideo.title}</p><label style={{display:"block",marginTop:18}}>Display Title<input value={editTitle} maxLength={110} onChange={e=>setEditTitle(e.target.value)} style={{display:"block",width:"100%",padding:12,marginTop:6,color:"#111"}}/></label><label style={{display:"block",marginTop:18}}>Categories (comma separated)<input value={editCategories} onChange={e=>setEditCategories(e.target.value)} style={{display:"block",width:"100%",padding:12,marginTop:6,color:"#111"}}/></label><label style={{display:"block",marginTop:18}}>Genres (comma separated)<input value={editGenres} onChange={e=>setEditGenres(e.target.value)} style={{display:"block",width:"100%",padding:12,marginTop:6,color:"#111"}}/></label>{editError&&<p role="alert" style={{color:"#ffaaaa"}}>{editError}</p>}<div style={{display:"flex",gap:12,marginTop:20}}><button type="button" disabled={editBusy} onClick={()=>setEditingVideo(null)}>Cancel</button><button type="button" disabled={editBusy||!editTitle.trim()} onClick={()=>void saveEditing()}>{editBusy?"Saving…":"Save Changes"}</button></div></section></div>}
   {info&&<div className="deepwatchInfoBackdrop" onClick={()=>setInfo(null)}><section className="deepwatchInfoSheet" role="dialog" aria-modal="true" aria-label={info.title} onClick={e=>e.stopPropagation()}><div className="deepwatchInfoHandle" aria-hidden="true"/><button type="button" className="deepwatchInfoClose" onClick={()=>setInfo(null)} aria-label="Close details">×</button><div className="deepwatchInfoArtwork"><img src={image(info.videoId)} alt="" /><div className="deepwatchInfoArtworkShade"/></div><div className="deepwatchInfoContent"><p className="deepwatchInfoEyebrow">DEEPWATCH · {group(info).toUpperCase()}</p><h2>{info.title}</h2><p className="deepwatchInfoMeta">{(info.categories||[]).join(" · ")}</p><div className="deepwatchInfoActions"><button type="button" className="deepwatchInfoPlay" onClick={()=>open(info)}><PlayIcon className="deepwatchInlinePlayIcon"/> Play</button><button type="button" onClick={()=>toggleSaved(info.videoId)}>{saved.includes(info.videoId)?"✓ In My List":"+ My List"}</button>{isGalleryAdmin&&<button type="button" disabled={hidingVideo} onClick={()=>void hideSubscriptionVideo(info)} aria-label="Hide video, reason subscription required">{hidingVideo?"Hiding…":"Hide Video · Subscription Required"}</button>}</div>{hideError&&<p role="alert">{hideError}</p>}<h3>Ratings &amp; Reviews</h3><DeepWatchReviews videoId={info.videoId}/><h3>{seriesKey(info.title)?"Episodes · In Order":"Selected Video"}</h3><div className="deepwatchInfoEpisodes">{orderedShowEpisodes(info).filter(v=>!excludedIds.includes(v.videoId)).slice(0,50).map((v,i)=><button type="button" key={v.videoId} className="deepwatchInfoEpisode" onClick={()=>open(v)}><img src={image(v.videoId)} alt="" loading="lazy"/><span><strong>{v.title}</strong><small>{seriesKey(info.title)?`Episode ${episodeOrder(v.title)===999?"Final":episodeOrder(v.title)}`:"Selected title"}</small></span><PlayIcon className="deepwatchInlinePlayIcon"/></button>)}</div></div></section></div>}
   {selected&&<div className="deepwatchScreen dwRedesigned" role="dialog" aria-modal="true" aria-label={selected.title} onPointerMove={()=>setControlsVisible(true)} onClick={()=>setControlsVisible(true)}><div className="deepwatchScreenInner"><header className="deepwatchScreenTop dwCleanPlayerHeader"><button type="button" onClick={close} aria-label="Back">←</button><div className="dwCleanPlayerTitle" title={selected.title}>{selected.title}</div><button type="button" onClick={()=>toggleSaved(selected.videoId)} aria-label="My List">{saved.includes(selected.videoId)?"✓":"＋"}</button><button type="button" onClick={()=>setSettings(v=>!v)} aria-label="Settings">◈</button>{isGalleryAdmin&&<button type="button" className="dwAdminRemove" disabled={hidingVideo} onClick={()=>void (async()=>{const id=selected.videoId;await hideSubscriptionVideo(selected);if(id===selected.videoId)setSelected(null)})()} aria-label="Remove from DeepWatch">Remove</button>}</header><div className="deepwatchWatchCanvas"><div ref={theaterRef} className={"dwTheater"+(fullView?" dwTheaterExpanded":"")}><div className="deepwatchPlayer"><iframe key={selected.videoId} ref={player} title={selected.title} src={`https://www.youtube-nocookie.com/embed/${selected.videoId}?enablejsapi=1&autoplay=1&playsinline=1&controls=0&rel=0&start=${selected.startSeconds||0}`} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen/></div><button type="button" className="dwTheaterExit" onClick={toggleFullView} aria-label="Exit full view" title="Exit full view">✕ <span>Exit full view</span></button></div><CinemaControls playing={playing} expanded={fullView} visible={controlsVisible} onPrevious={()=>navigate(-1)} onRewind={()=>send("seekTo",[Math.max(0,seconds-10),true])} onTogglePlay={()=>{send(playing?"pauseVideo":"playVideo");setPlaying(!playing)}} onForward={()=>send("seekTo",[seconds+10,true])} onNext={next} onFullscreen={toggleFullView}/>{settings&&<div className="deepwatchSettings"><button type="button" onClick={()=>{setCaptions(!captions);send(captions?"unloadModule":"loadModule",["captions"])}}>Captions {captions?"On":"Off"}</button><button type="button" onClick={()=>send("setPlaybackRate",[1])}>Speed 1×</button></div>}<div className={"dwDiscussionRegion"+(discussionHidden&&playing?" dwDiscussionCollapsed":"")}><div className="dwDiscussionVisibility"><button type="button" onClick={()=>setDiscussionHidden(v=>!v)} aria-pressed={!discussionHidden}>{discussionHidden&&playing?"Show discussion":"◉ Visible"}</button></div><div className="dwDiscussionTabs" role="tablist" aria-label="Video discussion"><button type="button" role="tab" aria-selected={discussionTab==="timed"} onClick={()=>setDiscussionTab("timed")}>◉ Timed Comments</button><button type="button" role="tab" aria-selected={discussionTab==="review"} onClick={()=>setDiscussionTab("review")}>☆ Write a Review</button></div><div className="dwDiscussionPane" key={discussionTab}>{discussionTab==="timed"?<DeepWatchTimedComments videoId={selected.videoId} seconds={seconds}/>:<DeepWatchReviews videoId={selected.videoId} compose/>}</div></div><div className="dwLandscapeWatermark" aria-hidden="true">1Muslim</div></div></div></div>}
+ {accessPreview&&accessBreakOpen&&
+  <DeepWatchAccessPreview secondsUsed={watchSecondsUsed}
+   onResume={continueAccessDemo} onExit={()=>window.location.assign("/search")}/>}
  </main>;
 }
 
