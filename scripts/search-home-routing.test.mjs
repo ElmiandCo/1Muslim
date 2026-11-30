@@ -571,11 +571,19 @@ test("global HudHud cinema greets guests across app routes and honors three Not 
  assert.match(scene,/window\.setTimeout\(\(\)=>onExitRef\.current\(\),850\)/);
  assert.match(scene,/Not now <small>\{noThanks\}\/3<\/small>/);
  assert.match(scene,/onClick=\{\(\)=>declineRef\.current\(\)\}/);
- assert.match(scene,/onClick=\{\(\)=>onViewPlansRef\.current\(\)\}/);
+ assert.match(scene,/onViewPlansRef\.current\(optionalPlan===/);
+ assert.match(scene,/MembershipIntroCinema/);
+ assert.doesNotMatch(scene,/className="hsPriceTheater"|className="hsRateCards"/);
+ const carousel=read("app/components/MembershipIntroCinema.tsx");
+ assert.match(carousel,/hsMemberSlide-active/);
+ assert.match(carousel,/aria-label="Slide three: Choose your 1Muslim membership"/);
+ assert.match(carousel,/\$1\.00/);
+ assert.match(carousel,/\$9\.99/);
+ assert.match(carousel,/\$100\.00/);
  assert.match(scene,/CONTINUE FREE AFTER THREE NOT-NOW TAPS/);
  assert.doesNotMatch(scene,/checkout\.sessions\.create|paymentIntents\.create|supabase\.from\(/);
  assert.match(css,/\.hsSponsorFocus/);
- assert.match(css,/\.hsPriceTheater/);
+ assert.match(css,/\.hsSponsorFocus/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
 });
 test("membership offers secure checkout with no automatic charge or loss of core tools",()=>{
