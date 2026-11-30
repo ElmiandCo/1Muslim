@@ -73,9 +73,10 @@ export function planHudHudSpokenPassages(fullText:string):HudHudSelectedPassage[
   return {part,index,score:(relevant?12:0)+(words>=6&&words<=35?4:0)
    -Math.abs(index-(parts.length-2)/2)*.25};
  }).sort((a,b)=>b.score-a.score)[0]?.part;
- // Longer explanations receive more source-exact spoken beats, while
- // shorter answers preserve the current three-beat cinematic narration.
- if(source.length>=1000&&parts.length>=8)
+ // Keep key explanatory middle points, especially causal transitions. The
+ // planner chooses source-exact text ranges, never model-invented citations.
+ // This still produces a concise overview for truly long responses.
+ if(parts.length>=4)
   return selectHudHudNarrationBeats(parts,source.length);
  return [first,...(middle?[middle]:[]),last].sort((a,b)=>a.start-b.start).slice(0,3);
 }
