@@ -93,7 +93,7 @@ test("Home replaces the old giant passage pane with the speaking two-card scene"
  assert.match(style,/\.shcStack\[data-has-reply="true"\]/);
  assert.match(style,/\.shcStack\[data-has-reply="true"\] \.shcVoiceEntrance/);
  assert.match(style,/\.shcCitedScene/);
- assert.match(card,/key=\{hasReply\?"scene-media-"/);
+ assert.match(card,/key=\{isAnswerMode\?"scene-media-"/);
  assert.match(card,/key=\{hasReply\?"scene-copy-"/);
  assert.match(card,/scene\?\.kind==="verse"/);
  assert.match(card,/scene\?\.kind==="hadith"/);
