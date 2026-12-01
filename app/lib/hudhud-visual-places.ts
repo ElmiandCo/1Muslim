@@ -21,7 +21,9 @@ export function hudHudVerifiedPlaceSubject(question:string,answer:string):string
 }
 
 export function hudHudTitleMatchesHiraSite(title:string):boolean{
- return /\b(?:hira|hiraa|heera|heera|hiraa|hirae)\b|\bjabal\s+(?:al|an)[- ]?(?:noor|nour|nur)\b/i.test(title);
+ // The first name "Hira" can also belong to a person or business.
+ // Require the geographic landmark/cave and never accept a name alone.
+ return /\b(?:cave|mountain|grotto|cavern|ghar|ghaar)\s+(?:of\s+)?(?:hira|hiraa|heera)\b|\b(?:hira|hiraa|heera)\s+(?:cave|mountain|grotto|cavern)\b|\bjabal\s+(?:al|an)[- ]?(?:noor|nour|nur)\b/i.test(title);
 }
 
 /** Three actual, credited photographs of the location, not illustrations of
