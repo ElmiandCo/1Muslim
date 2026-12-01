@@ -110,13 +110,12 @@ export default function HudHudLayeredPresentation({
  // a Prophet’s story, a video about political news must never be substituted.
  const video=useMemo(()=>mediaPlan.videoSubject?null:line.matches?.find(match=>/\b(?:video|deepwatch|movie|episode)\b/i.test(match.kind)),[line.matches,mediaPlan.videoSubject]);
  const qibla=compassRequested(question);
- const slidePhoto=scene?.kind==="image"||scene?.kind==="image-expanded"?scene.image:
-  scene?.kind==="gallery"?scene.images[0]:undefined;
  // Assign each slide a distinct, credited image where possible. Do not
  // repeatedly reuse the first mosque image across the narrated storyline.
  const perScenePhotos=useMemo(()=>{
   const used=new Set<string>();
   return scenes.map((part,index)=>{
+   if(part.kind==="verse")return null; // Scripture has its own typography.
    const first=part.kind==="image"||part.kind==="image-expanded"?part.image:
     part.kind==="gallery"?part.images[0]:null;
    const matching=selectHudHudScenePhoto(mediaPhotos,part.narration,question);
@@ -154,6 +153,27 @@ export default function HudHudLayeredPresentation({
   Boolean(mediaPlan.videoSubject&&chosen===videoBeat));
  const quoteKey=scene?.kind==="verse"?scene.verse.key:citedVerseKey(scene?.narration||"");
  const [verifiedQuote,setVerifiedQuote]=useState<VerifiedVerse|null>(null);
+ // Warm at most two exact, already-cited verses at the start of the answer.
+ // Citation slides should not be replaced by an image while a lookup starts.
+ const quotedKeys=useMemo(()=>[...new Set(scenes.map(s=>citedVerseKey(s.narration)).filter(
+  (key):key is string=>Boolean(key)))].slice(0,2),[scenes]);
+ const quotedKeysId=quotedKeys.join("|");
+ useEffect(()=>{
+  if(!quotedKeysId)return;
+  const controller=new AbortController();
+  for(const key of quotedKeys){
+   if(verifiedQuoteCache.has(key))continue;
+   void fetch("/api/hudhud/verse?key="+encodeURIComponent(key),{signal:controller.signal})
+    .then(async response=>response.ok?await response.json() as VerifiedVerse:null)
+    .then(data=>{
+     if(controller.signal.aborted||!data||data.key!==key||!data.arabic?.trim()||!data.english?.trim())return;
+     verifiedQuoteCache.set(key,data);
+     if(key===quoteKey)setVerifiedQuote(data);
+    }).catch(()=>{});
+  }
+  return()=>controller.abort();
+ },[quotedKeysId]);
+
  useEffect(()=>{
   if(!quoteKey||scene?.kind==="verse"){setVerifiedQuote(null);return}
   const cached=verifiedQuoteCache.get(quoteKey);
