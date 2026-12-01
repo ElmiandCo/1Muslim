@@ -775,15 +775,9 @@ export default function HudHudPage(){
   </section>
 
   {voiceNeedsTap&&readAloud&&<button type="button" className="hudVoiceReplay" aria-label="Hear HudHud's reply" title="Hear HudHud's reply" onClick={retryLastVoice}><span aria-hidden="true">▶</span></button>}
-  {error&&!voiceNeedsTap&&!((micAccess==="denied"||micAccess==="needs-tap"||micAccess==="unavailable")&&/microphone|speech recognition|voice recognition/i.test(error))&&<p className={"hudError"+(!error.startsWith("HudHud voice muted.")?" hudErrorNeutral":"")} role="status">{error}</p>}
-  {exhausted&&<aside className="hudUpgrade" role="status">
-    <strong>HudHud's request allowance is currently reached.</strong>
-    <span>You can still type navigation commands, or leave this screen at any time.</span>
-    <a href={HUDHUD_EXIT_HOME} onClick={()=>rememberHudHudExit(Date.now(),tabOwnerRef.current)}>
-     Leave HudHud · Open Search Home ↗
-    </a>
-   </aside>}
+  {error&&!exhausted&&!voiceNeedsTap&&!((micAccess==="denied"||micAccess==="needs-tap"||micAccess==="unavailable")&&/microphone|speech recognition|voice recognition/i.test(error))&&<p className={"hudError"+(!error.startsWith("HudHud voice muted.")?" hudErrorNeutral":"")} role="status">{error}</p>}
   <div className="hudComposerArea">
+   {exhausted&&<div className="hudRequestNotice" role="status">HudHud replies are currently unavailable. Navigation still works.</div>}
    {listening&&<span className="hudListeningStatus" role="status" aria-label="Microphone listening"><i aria-hidden="true"/></span>}
    {busy&&thinkingText&&<span className="hudThinkingAck" role="status" aria-live="polite">{thinkingText}</span>}
    {queryContext&&<span className="hudComposerContextSr">Searching for: {queryContext}</span>}

@@ -42,5 +42,7 @@ test("HudHud does not disable keyboard entry when remaining turns reaches zero",
  assert.match(page,/\{draft\.trim\(\)\?<button className="hudMic hudSend"/);
  assert.match(page,/const action=parseHudHudLocalAction\(message\)/);
  assert.ok(page.indexOf("const action=parseHudHudLocalAction(message)")<page.indexOf("if(exhausted){setError"));
- assert.match(page,/Leave HudHud · Open Search Home/);
+ assert.match(page,/Exit to Search ↗/);
+ assert.match(page,/hudRequestNotice/);
+ assert.doesNotMatch(page,/<aside className="hudUpgrade"/);
 });
