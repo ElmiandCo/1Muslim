@@ -10,6 +10,7 @@ import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import SearchFeatureRails from "./SearchFeatureRails";
 import FridayOwnershipCelebration from "./FridayOwnershipCelebration";
 import SearchHudHudCardStack from "./SearchHudHudCardStack";
+import SearchHudHudIdleHint from "./SearchHudHudIdleHint";
 import SearchDraggableDisplayName from "./SearchDraggableDisplayName";
 import ProfileImmersiveStage,{type ProfileSearchRequest} from "../profile/ProfileImmersiveStage";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
@@ -107,6 +108,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const soundIntroGate=useRef(false);
  const headerSpeaker=useRef<HTMLButtonElement>(null);
  const recognition=useRef<Recognition|null>(null);
+ const speechTranscribing=useRef(false);
  const requestSequence=useRef(0);
  const userInput=useRef<HTMLInputElement>(null);
  const pendingGreeting=useRef(false);
@@ -294,6 +296,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  },[member?.id]);
 
  const stopRecognition=()=>{
+  speechTranscribing.current=false;
   const rec=recognition.current;recognition.current=null;
   if(rec){rec.onend=null;rec.onerror=null;rec.onresult=null;try{rec.abort()}catch{}}
   setListening(false);
@@ -495,7 +498,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  };
  const onSettled=()=>setThinking(false);
  const startRecognition=()=>{
-  if(recognition.current||thinking||speaking||speechActive.current||micCooldown||focused||paused||document.hidden)return;
+  if(recognition.current||!autoMicEnabled||thinking||speaking||speechActive.current||micCooldown||paused||document.hidden)return;
   const host=window as SpeechWindow;
   const Voice=host.SpeechRecognition||host.webkitSpeechRecognition;
   if(!Voice){setMicPermission("unsupported");setVoiceError("Voice recognition is unavailable here. You can type.");return}
@@ -509,6 +512,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      if(event.results[i].isFinal)final=true;
     }
     spoken=normalizeSpokenHudHudQuestion(phrase.trim());
+    speechTranscribing.current=Boolean(spoken);
     // Interim speech appears in the search field before the user finishes.
     setSearch(spoken);
     if(spoken)window.dispatchEvent(new CustomEvent(HUDHUD_VOICE_INPUT_EVENT,{detail:{text:spoken,source:"member-home"}}));
@@ -516,7 +520,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    };
    rec.onerror=event=>{
     if(recognition.current!==rec)return;
-    recognition.current=null;setListening(false);
+    recognition.current=null;setListening(false);speechTranscribing.current=false;
     if(event.error==="aborted"||event.error==="no-speech")return;
     setPaused(true);
     if(event.error==="not-allowed"||event.error==="service-not-allowed"){setMicPermission("needs-tap");setVoiceError("Tap the mic to allow listening.");}
@@ -524,7 +528,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    };
    rec.onend=()=>{
     if(recognition.current!==rec)return;
-    recognition.current=null;setListening(false);
+    recognition.current=null;setListening(false);speechTranscribing.current=false;
     const question=normalizeSpokenHudHudQuestion(spoken.trim());
     if(question.length>2)window.setTimeout(()=>runQuestion(question,"hudhud"),100);
    };
@@ -532,7 +536,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   }catch{setPaused(true);setMicPermission("needs-tap");setVoiceError("Tap the microphone to start listening.");}
  };
  useEffect(()=>{
-  if(!autoMicEnabled||!member||paused||nameEditor||!pageVisible||micPermission!=="granted"||listening||thinking||speaking||speechActive.current||micCooldown||focused||search.trim()||document.hidden)return;
+  if(!autoMicEnabled||!member||paused||nameEditor||!pageVisible||micPermission!=="granted"||listening||thinking||speaking||speechActive.current||micCooldown||search.trim()||document.hidden)return;
   const timer=setTimeout(startRecognition,550);
   return()=>clearTimeout(timer);
  },[autoMicEnabled,member?.id,paused,nameEditor,pageVisible,micPermission,listening,thinking,speaking,micCooldown,focused,search]);
@@ -622,10 +626,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       <span className="smhAvatar" aria-label="Your profile avatar"><img src={avatar(member)} alt=""/></span>
       <div className="smhInputWrap">
        <input ref={userInput} aria-label="Search 1Muslim with HudHud" value={search} onChange={e=>setSearch(e.target.value)}
-        onFocus={()=>{setFocused(true);stopRecognition()}} onBlur={()=>setFocused(false)} type="search" autoComplete="off" maxLength={900}/>
+        onFocus={()=>{setFocused(true);if(autoMicEnabled&&!paused&&micPermission==="granted")window.setTimeout(startRecognition,0)}} onBlur={()=>setFocused(false)} type="search" autoComplete="off" maxLength={900}/>
        {!search&&!focused&&<span aria-hidden="true" className="smhTypewriter"><span>{cursor.text.slice(0,cursor.caret)}</span><i className={cursor.visible?"":"smhCaretOff"}/><span>{cursor.text.slice(cursor.caret)}</span></span>}
       </div>
       <button className="smhSubmit" type="submit" disabled={!search.trim()||thinking} aria-label="Ask HudHud">↗</button>
+      <SearchHudHudIdleHint active={!search.trim()&&!focused&&!thinking&&!speaking&&!speechPending&&!nameEditor&&!speechTranscribing.current}
+       message={listening?"with HudHud · I’m listening":"with HudHud · tap mic to speak"}/>
     </form>
     {(listening||speaking||speechPending||thinking||paused||!autoMicEnabled||micPermission==="denied"||micPermission==="needs-tap"||micPermission==="unsupported")&&
      <div className={"smhVoiceLine"+(listening?" smhVoiceLineListening smhListenPhase"+listeningIntroPhase:"")} aria-live="polite">
@@ -649,7 +655,16 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     {voiceError&&!voiceNeedsTap&&<button type="button" className={"smhError smhErrorAction"+(voiceOn?" smhErrorNeutral":"")} role="status" onClick={()=>{setVoiceError("");if(!voiceOnRef.current)toggleVoice();else toggleMic()}}>{voiceError}</button>}
   </section>
   <FridayOwnershipCelebration/>
-  <div className="smhResponseSpace" data-has-request={request?"true":"false"}>
+  <div className="smhResponseSpace" data-has-request={request?"true":"false"}
+   onPointerDown={event=>{
+    // Only a deliberate presentation-canvas tap resets live speech dictation.
+    // Other taps, tier buttons, and search focus never clear the query.
+    if(!speechTranscribing.current||!listening)return;
+    if(event.target instanceof Element&&event.target.closest("button,a,input,textarea,select,summary,[role=button]"))return;
+    stopRecognition();setSearch("");
+    // Abort suppresses the old session onend so it cannot submit stale words.
+    if(autoMicEnabled&&!paused&&micPermission==="granted")window.setTimeout(startRecognition,180);
+   }}>
    <SearchHudHudCardStack line={cardReply} storyboard={homeStoryboard} speaking={speaking} listening={listening}
      preparing={thinking} night={night} question={request?.query||""}
      onPause={stopAudio} onDescribeMedia={description=>say(description)} onPlayFrom={sceneIndex=>{
