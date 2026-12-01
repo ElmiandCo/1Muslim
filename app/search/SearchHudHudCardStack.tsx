@@ -20,6 +20,7 @@ type Props={
   question?:string;
   onPause?:()=>void;
   onPlayFrom?:(index:number)=>void;
+  onDescribeMedia?:(description:string)=>void;
 };
 
 /** The three intended tiers are informational until verified Stripe checkout
@@ -47,14 +48,14 @@ function sceneIllustration(text:string){
  */
 export default function SearchHudHudCardStack({
  line=null,storyboard=null,speaking=false,preparing=false,
- introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",onPause,onPlayFrom
+ introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",onPause,onPlayFrom,onDescribeMedia
 }:Props){
  const [selectedPlan,setSelectedPlan]=useState(0);
  const [galleryPage,setGalleryPage]=useState(0);
  const touchStart=useRef<number|null>(null);
  const hasReply=Boolean(line?.content.trim());
  const isAnswerMode=hasReply||preparing||Boolean(question.trim());
- const topicImages=useHudHudTopicImages(question,line?.content||"",Boolean(line?.images?.length));
+ const topicImages=useHudHudTopicImages(question,hasReply?"":line?.content||"",Boolean(line?.images?.length));
  useEffect(()=>setGalleryPage(0),[question,line]);
  const plan=MEMBERSHIPS[selectedPlan]??MEMBERSHIPS[0];
  const scenes=useMemo(()=>line?buildHudHudStoryboard(line):[],[line]);
@@ -91,7 +92,7 @@ export default function SearchHudHudCardStack({
  if(hasReply&&line)return <section className="shcStack shcLayeredActive" aria-label="HudHud layered presentation">
   <HudHudLayeredPresentation line={line} question={question} storyboard={storyboard} speaking={speaking}
    fallbackPhoto={imageUrl?{src:imageUrl,title:currentPhoto?.title||"Related photograph",source:currentPhoto?.source}:null}
-   onPause={onPause} onPlayFrom={onPlayFrom}/>
+   onPause={onPause} onPlayFrom={onPlayFrom} onDescribeMedia={onDescribeMedia}/>
  </section>;
 
  return <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
