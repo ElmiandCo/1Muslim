@@ -62,7 +62,7 @@ export default function HudHudLayeredPresentation({
  const mapLink=map?safeDestination(map.href):null;
  const videoLink=video?safeDestination(video.href):null;
  const videoSource=videoLink?directVideo(videoLink):null;
- const mediaKind=qibla?"qibla":map?"map":video?"video":photo?"photo":"none";
+ const mediaKind=line.profileAvatar?"avatar":qibla?"qibla":map?"map":video?"video":photo?"photo":"none";
  const activeText=scene?.kind==="verse"?scene.verse.english:scene?.kind==="hadith"?scene.hadith.excerpt:
   scene?.kind==="passage"?scene.narration:scene?.kind==="answer"?scene.text:scene?.narration||line.content;
  const displayText=plain(activeText);
@@ -97,7 +97,12 @@ export default function HudHudLayeredPresentation({
    onKeyDown={keyNav}>
   <div className="hldMedia" tabIndex={0} role="group" aria-label={mediaKind==="qibla"?"Live Qibla compass":mediaKind==="map"?"Map card":"HudHud media card"}
     onPointerDownCapture={()=>bringForward("media")} onFocus={()=>bringForward("media")}>
-   {mediaKind==="qibla"?<div className="hldCompass"><ProfileQiblaCompass/></div>:
+   {mediaKind==="avatar"?<button type="button" className="hldAvatar" aria-label="Edit your profile avatar in Settings" onClick={()=>window.dispatchEvent(new CustomEvent("1muslim:open-settings",{detail:{section:"avatar"}}))}>
+     {line.profileAvatar?.src?<img src={line.profileAvatar.src} alt={"Profile picture of "+line.profileAvatar.displayName}/>:
+      <span>{line.profileAvatar?.initials||"1M"}</span>}
+     <strong>{line.profileAvatar?.displayName}</strong><small>Tap to edit your photo</small>
+    </button>:
+    mediaKind==="qibla"?<div className="hldCompass"><ProfileQiblaCompass/></div>:
     mediaKind==="map"?<div className="hldMap">
        <img src={safeGalleryUrl(map?.image)||"/maps/ummah-world-light.svg"} alt={map?.title||"1Muslim map"} loading="lazy"/>
        {mapLink&&<a href={mapLink} target={mapLink.startsWith("/")?undefined:"_blank"} rel="noopener noreferrer">Explore this map ↗</a>}
