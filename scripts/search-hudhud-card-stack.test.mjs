@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
 import {chooseHudHudAmbientVisual} from "../app/lib/hudhud-presenter-plan.ts";
-import {hudHudImageSubject} from "../app/lib/hudhud-image-subject.ts";
+import {hudHudImageSubject,hudHudImageTopics} from "../app/lib/hudhud-image-subject.ts";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const card=read("app/search/SearchHudHudCardStack.tsx");
@@ -132,4 +132,30 @@ test("visual subjects are grounded in the user question and exclude private cont
  assert.equal(hudHudImageSubject("What do you know about my profile?","I can help."),null);
  assert.equal(hudHudImageSubject("Who plays the role in this film?","Tom Holland."),null);
  assert.equal(hudHudImageSubject("What is a fair business contract?","Consider the terms."),null);
+});
+
+test("California explanations automatically request topical photographs across spoken scenes",()=>{
+ const hook=read("app/search/useHudHudTopicImages.ts");
+ const scenes=read("app/lib/hudhud-scene-photo.ts");
+ const answer="California is on the west coast of the United States. Major cities are Los Angeles, San Francisco and Sacramento. Hollywood is known for movies. Silicon Valley is known for technology.";
+ assert.equal(hudHudImageSubject("What is California famous for?",answer),"California");
+ assert.deepEqual(hudHudImageTopics("What is California famous for?",answer),[
+  "California","Hollywood California","Silicon Valley California"
+ ]);
+ assert.equal(hudHudImageSubject("Tell me about Minnesota","Minnesota borders Canada"),"Minnesota");
+ assert.equal(hudHudImageSubject("Who played Spider-Man?","Tom Holland plays Spider-Man"),"Spider-Man Tom Holland");
+ assert.equal(hudHudImageSubject("How are my bank payments?",""),null);
+ assert.match(hook,/hudHudImageTopics\(question,answer\)/);
+ assert.match(hook,/fetch\("\/api\/web-search\/images\?q="/);
+ assert.match(hook,/rankHudHudImageResults\(payload\.results,subject\)/);
+ assert.match(hook,/combined\.length===15/);
+ assert.match(scenes,/selectHudHudScenePhoto/);
+ assert.match(card,/selectHudHudScenePhoto\(sourceImages,scene\?\.narration\|\|line\?\.content\|\|""/);
+});
+test("HudHud never reserves a full-height blank visual panel for a reply",()=>{
+ assert.match(card,/data-has-photo=\{imageUrl\?"true":"false"\}/);
+ assert.match(card,/\(!isAnswerMode\|\|Boolean\(imageUrl\)\)\&\&<div key=/);
+ assert.match(style,/shcStack\[data-has-reply="true"\]\[data-has-photo="false"\]/);
+ assert.match(style,/min-height:128px/);
+ assert.match(card,/displayNarration=narration\.replace/);
 });
