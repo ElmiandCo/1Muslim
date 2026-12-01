@@ -12,7 +12,7 @@ export type HudHudVoiceTiming={
  /** Exact word start from native speech onboundary where supported. */
  onBoundary?:(charIndex:number)=>void;
 };
-export function createHudHudAiVoicePlayer(){
+export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean}){
  let epoch=0;
  let request:AbortController|null=null;
  let audio:HTMLAudioElement|null=null;
@@ -57,6 +57,7 @@ export function createHudHudAiVoicePlayer(){
 
  // Uses the browser's local voice only when cloud voice couldn't play.
  function nativeSpeak(text:string,turn:number,onStart?:()=>void,events?:HudHudVoiceTiming):Promise<boolean>{
+  if(options?.allowNativeFallback===false)return Promise.resolve(false);
   if(typeof window==="undefined"||!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window)||epoch!==turn)return Promise.resolve(false);
   return new Promise<boolean>(resolve=>{
    const synth=window.speechSynthesis;
