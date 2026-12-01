@@ -237,5 +237,5 @@ test("the HudHud picture stage does not overlap a missing image card or cancel p
  assert.match(stage,/slideVisuals\.filter/);
  assert.match(stage,/\.slice\(0,4\)/);
  assert.match(stage,/answerKey,welcomeStyleCards/);
- assert.match(css,/\.hudCardStack\.hudNoVisualCard>\\.hudFocusContent/);
+ assert.match(css,/\.hudCardStack\.hudNoVisualCard>\.hudFocusContent/);
 });
