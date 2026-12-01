@@ -53,9 +53,24 @@ export default function SearchHudHudCardStack({
 }:Props){
  const [selectedPlan,setSelectedPlan]=useState(0);
  const [galleryPage,setGalleryPage]=useState(0);
+ // Rotate the *existing* Explore photographs only on the idle membership deck.
+ // Answer/storyboard media and tier-card placement remain untouched.
+ const [galleryCycle,setGalleryCycle]=useState({current:-1,previous:-1});
  const touchStart=useRef<number|null>(null);
  const hasReply=Boolean(line?.content.trim());
  const isAnswerMode=hasReply||preparing||Boolean(question.trim());
+ useEffect(()=>{
+  if(isAnswerMode)return;
+  const interval=window.setInterval(()=>setGalleryCycle(old=>({
+   previous:old.current,current:(old.current+1)%HOME_GALLERY_PHOTOS.length
+  })),3000);
+  return()=>window.clearInterval(interval);
+ },[isAnswerMode]);
+ useEffect(()=>{
+  if(isAnswerMode)return;
+  // Warm the next photo, avoiding a blank frame on slow mobile connections.
+  const next=new Image();next.src=HOME_GALLERY_PHOTOS[(galleryCycle.current+1)%HOME_GALLERY_PHOTOS.length].imageUrl;
+ },[galleryCycle.current,isAnswerMode]);
  const topicImages=useHudHudTopicImages(question,hasReply?"":line?.content||"",Boolean(line?.images?.length));
  useEffect(()=>setGalleryPage(0),[question,line]);
  const plan=MEMBERSHIPS[selectedPlan]??MEMBERSHIPS[0];
@@ -74,9 +89,12 @@ export default function SearchHudHudCardStack({
  const illustration=HOME_GALLERY_PHOTOS.find(photo=>photo.topic===plan.photo)??HOME_GALLERY_PHOTOS[0];
  const ambient=chooseHudHudAmbientVisual(hasReply?(line?.content||narration):plan.atmosphere);
  // No unrelated landscape is substituted for a missing topic photograph.
- const imageUrl=isAnswerMode?photoUrl:illustration.imageUrl;
+ const galleryPhoto=galleryCycle.current<0?illustration:HOME_GALLERY_PHOTOS[galleryCycle.current]||illustration;
+ const previousGalleryUrl=galleryCycle.current<0?null:(galleryCycle.previous<0?illustration.imageUrl:
+  HOME_GALLERY_PHOTOS[galleryCycle.previous]?.imageUrl||illustration.imageUrl);
+ const imageUrl=isAnswerMode?photoUrl:galleryPhoto.imageUrl;
  const imageLabel=photoUrl?"HudHud source image · "+(currentPhoto?.source||"Web image"):
-  isAnswerMode?"":"Illustrative · "+illustration.source;
+  isAnswerMode?"":"Illustrative · "+galleryPhoto.source;
  const pageCount=sourceImages.length>1?1+Math.ceil((sourceImages.length-1)/3):1;
  const selectedGallery=galleryPage>0?sourceImages.slice(1+(galleryPage-1)*3,1+galleryPage*3):[];
  const goGallery=(direction:number)=>setGalleryPage(old=>Math.min(pageCount-1,Math.max(0,old+direction)));
@@ -114,7 +132,9 @@ export default function SearchHudHudCardStack({
         alt={photo.title||"Relevant source photograph"} loading="lazy" referrerPolicy="no-referrer"
         className={index===0?"shcGalleryTall":""}/>)}
       </div>:
-      imageUrl?<img src={imageUrl} alt={currentPhoto?.title||""} loading="eager" referrerPolicy="no-referrer"/>:
+      imageUrl?<>{previousGalleryUrl&&!isAnswerMode&&<img className="shcCyclePrevious" src={previousGalleryUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
+       <img key={imageUrl} className={previousGalleryUrl&&!isAnswerMode?"shcCycleCurrent":""} src={imageUrl}
+        alt={isAnswerMode?currentPhoto?.title||"":galleryPhoto.title} loading="eager" referrerPolicy="no-referrer"/></>:
       <div className="shcPhotoFallback" aria-label="HudHud is ready with your answer"><span>HudHud</span></div>}
      {galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
      {isAnswerMode&&pageCount>1&&<div className="shcGalleryControls">
