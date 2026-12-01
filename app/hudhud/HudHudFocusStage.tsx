@@ -439,7 +439,7 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
        <button type="button" onClick={onStoryboardInterrupt} aria-label="Stop HudHud narration" title="Stop narration"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="3"/></svg></button>
       </div>}</>
      :<Answer line={latest} index={latestIndex} sessionId={sessionId} speakingAt={speakingAt} speechChar={speechChar} onImageOpen={photoIndex=>{setActiveImageIndex(photoIndex);setImageInfoOpen(true);setIdle(false)}}/>}</div>
-  </div></>}
+  </div>}</>}
   {latest&&idle&&!busy&&!historyOpen&&<button type="button" className="hudFocusRestore" aria-label="Show the last HudHud answer again" onClick={reveal}/>}
   {busy&&<div className="hudFocusWorking" role="status"><span className="hudFocusLoadingLine"/><span className="hudSrOnly">HudHud is preparing the next answer.</span></div>}
   {historyOpen&&<div className="hudHistoryOverlay" role="dialog" aria-modal="true" aria-label="Earlier HudHud conversation">
