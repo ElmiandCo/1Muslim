@@ -161,6 +161,11 @@
 }
 .hudPage .hudWelcomeDeckLayout .hudDeckPhotoCard>img{
  display:block;width:100%;height:100%;object-fit:cover;object-position:center;
+ animation:hudDeckSlideImageSwap .65s cubic-bezier(.19,.76,.2,1) both;
+}
+@keyframes hudDeckSlideImageSwap{
+ from{opacity:.3;filter:blur(9px);transform:scale(1.035)}
+ to{opacity:1;filter:blur(0);transform:scale(1)}
 }
 .hudPage .hudWelcomeDeckLayout .hudDeckPhotoLabel,
 .hudPage .hudWelcomeDeckLayout .hudDeckPhotoCredit{
@@ -267,5 +272,13 @@
  }
  .hudPage .hudWelcomeDeckLayout .hudCardStack .hudStoryArticleSentence.hudStoryArticleSpoken{
   background:Highlight!important;color:HighlightText!important;
+ }
+}
+
+/* Narration and imagery advance together, but user scroll / keyboard / media
+   controls never animate. The illustration can update without moving cards. */
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .hudPage .hudWelcomeDeckLayout .hudDeckPhotoCard>img{
+  animation:none!important;filter:none!important;transform:none!important;
  }
 }
