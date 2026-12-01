@@ -27,7 +27,7 @@ export function HudHudCreatedImageCard({image,onRefine}:{image:HudHudCreatedImag
 }
 
 export default function HudHudImageStudio({request,onClose,onCreated}:Props){
- const [stage,setStage]=useState<"checking"|"signin"|"warning"|"sign"|"working"|"ready">("checking");
+ const [stage,setStage]=useState<"checking"|"signin"|"warning"|"sign"|"working"|"ready"|"failed">("checking");
  const [name,setName]=useState("");
  const [checked,setChecked]=useState(false);
  const [error,setError]=useState("");
@@ -40,7 +40,6 @@ export default function HudHudImageStudio({request,onClose,onCreated}:Props){
  const player=useRef<ReturnType<typeof createHudHudAiVoicePlayer>|null>(null);
  const ctrl=useRef<AbortController|null>(null);
  const alive=useRef(true);
- const once=useRef(false);
  const onCreatedRef=useRef(onCreated);onCreatedRef.current=onCreated;
  const initialPrompt=useRef(request);
 
@@ -71,12 +70,11 @@ export default function HudHudImageStudio({request,onClose,onCreated}:Props){
   }catch(err){
    if(!alive.current||controller.signal.aborted)return;
    setError(err instanceof Error?err.message:"The image is unavailable.");
-   setStage("sign");
+   setStage("failed");
   }
  };
  useEffect(()=>{
   alive.current=true;
-  if(once.current)return;once.current=true;
   const controller=new AbortController();
   void fetch("/api/hudhud/image-consent",{cache:"no-store",signal:controller.signal})
    .then(async response=>{
@@ -129,6 +127,7 @@ export default function HudHudImageStudio({request,onClose,onCreated}:Props){
     <div className="hgiAdvisoryActions"><button type="button" onClick={()=>speak(1)}>▶ Hear</button><button type="submit" className="hgiPrimary" disabled={!checked||saving||name.trim().length<2}>{saving?"Saving…":"Agree & create →"}</button></div>
     {error&&<p className="hgiError" role="alert">{error}</p>}
    </form>}
+   {stage==="failed"&&<div className="hgiContent"><span className="hgiEyebrow">IMAGE STUDIO</span><h2>Let’s try that again.</h2><p id="hgiDescription">{error||"Image generation is temporarily unavailable."}</p><form onSubmit={retry} className="hgiRefine"><label htmlFor="hgiRetryPrompt">Your image request</label><textarea id="hgiRetryPrompt" value={prompt} rows={2} maxLength={600} onChange={event=>setPrompt(event.target.value)}/><label className="hgiCheck"><input type="checkbox" checked={transparent} onChange={event=>setTransparent(event.target.checked)}/><span>Transparent PNG background</span></label><button type="submit">Try again ↗</button></form></div>}
    {stage==="working"&&<div className="hgiContent"><span className="hgiEyebrow">HUDHUD IS CREATING</span><h2>Making your image…</h2><p id="hgiDescription">Your request is being illustrated. You can close this whenever you like.</p><div className="hgiLoader" aria-hidden="true"/><button type="button" className="hgiQuiet" onClick={close}>Cancel</button></div>}
    {stage==="ready"&&result&&<div className="hgiContent hgiPreview"><span className="hgiEyebrow">YOUR PNG IS READY</span><div className="hgiPreviewImage"><img src={result.src} alt={"AI-created "+result.title}/></div><div className="hgiAdvisoryActions"><a className="hgiPrimary" href={result.src} download="hudhud-design.png">↓ Download PNG</a><button type="button" onClick={close}>Done</button></div><form onSubmit={retry} className="hgiRefine"><label htmlFor="hgiRefinement">Make another version</label><textarea id="hgiRefinement" value={prompt} rows={2} maxLength={600} onChange={event=>setPrompt(event.target.value)}/><label className="hgiCheck"><input type="checkbox" checked={transparent} onChange={event=>setTransparent(event.target.checked)}/><span>Transparent PNG background</span></label><button type="submit">Refine ↗</button></form></div>}
   </section>
