@@ -269,7 +269,7 @@ export default function HudHudLayeredPresentation({
     mediaKind==="verse"&&verseData?<div className="hldQuranArt hudVersePresentation">
        <span className="hldQuranKicker">القرآن الكريم</span>
        <HudHudVerseCard verseKey={verseData.key} verseData={verseData} href="/quran-library" featured
-        spokenChars={scene?.kind==="verse"&&(storyboard?.playing||playbackPaused)?Math.max(0,storyboard.activeChar):undefined}/>
+        spokenChars={scene?.kind==="verse"&&(storyboard?.playing||playbackPaused)?Math.max(0,storyboard?.activeChar??0):undefined}/>
       </div>:
     mediaKind==="map"?<div className="hldMap">
        <img src={safeGalleryUrl(map?.image)||"/maps/ummah-world-light.svg"} alt={map?.title||"1Muslim map"} loading="lazy"/>
