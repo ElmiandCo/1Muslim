@@ -47,3 +47,15 @@ test("verified paid members bypass the gate, and status errors never lock the ap
  assert.match(home,/accessChoice==="checking"/);
  assert.doesNotMatch(home,/window\.location\.reload\(\)/);
 });
+
+test("direct HudHud entry asks the same question before microphone / narration can mount",()=>{
+ const direct=read("app/hudhud/page.tsx");
+ assert.match(direct,/function HudHudPageInner\(\)\{/);
+ assert.match(direct,/export default function HudHudPage\(\)\{/);
+ assert.match(direct,/if\(choice==="show"\)return <HomeHudHudAccessGate/);
+ assert.match(direct,/return <HudHudPageInner\/>/);
+ assert.match(direct,/if\(choice==="checking"\)return <main className="hgeChecking"/);
+ assert.match(direct,/sessionStorage\.getItem\(key\)==="answered"/);
+ assert.match(direct,/if\(pay\)\{router\.push\("\/membership\?plan=security"\);return\}/);
+ assert.match(direct,/data\.unlocked===true/);
+});
