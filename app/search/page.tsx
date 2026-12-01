@@ -157,7 +157,7 @@ export default function SearchHub() {
     void (async()=>{
       // Explicit searches, authentication and previews must never be hijacked.
       const params=new URLSearchParams(window.location.search);
-      if(params.get("q")?.trim()||params.get("auth")||params.get("intro")==="1"){
+      if(params.get("q")?.trim()||params.get("auth")||authMode||params.get("intro")==="1"){
         if(active)setAccessChoice("done");return;
       }
       let identity="guest";
@@ -185,7 +185,7 @@ export default function SearchHub() {
       if(active)setAccessChoice("show");
     })().finally(()=>window.clearTimeout(timeout));
     return()=>{active=false;controller.abort();window.clearTimeout(timeout)};
-  },[account]);
+  },[account,authMode]);
   const chooseHomeAccess=(pay:boolean)=>{
     try{if(accessChoiceKey)sessionStorage.setItem(accessChoiceKey,"answered")}catch{}
     if(pay){router.push("/membership?plan=security");return}
