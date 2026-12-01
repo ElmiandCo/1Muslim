@@ -53,11 +53,19 @@ export default function HudHudLayeredPresentation({
  const scenes=useMemo(()=>buildHudHudStoryboard(line),[line]);
  const visuals=useMemo(()=>buildHudHudSceneVisuals(scenes),[scenes]);
  const mediaPlan=useMemo(()=>planHudHudMedia(question,line.content),[question,line.content]);
- const searchedPhotos=useHudHudTopicImages(question,line.content,Boolean(line.images?.length));
+ // Even when HudHud returns one image, supplement it with verified topical
+ // photographs instead of showing just that one throughout the presentation.
+ const searchedPhotos=useHudHudTopicImages(question,line.content,false);
  const approvedVideos=useHudHudApprovedVideos(mediaPlan);
- const mediaPhotos=useMemo(()=>(line.images?.length?line.images:searchedPhotos)
-  .filter(photo=>Boolean(safeGalleryUrl(photo.thumbnailUrl)||safeGalleryUrl(photo.imageUrl)))
-  .slice(0,mediaPlan.photoTarget||15),[line.images,searchedPhotos,mediaPlan.photoTarget]);
+ const mediaPhotos=useMemo(()=>{
+  const seen=new Set<string>();
+  return [...(line.images||[]),...searchedPhotos]
+   .filter(photo=>{
+    const src=safeGalleryUrl(photo.thumbnailUrl)||safeGalleryUrl(photo.imageUrl);
+    if(!src||seen.has(photo.imageUrl))return false;
+    seen.add(photo.imageUrl);return true;
+   }).slice(0,Math.max(mediaPlan.photoTarget||3,Math.min(15,line.images?.length||0)));
+ },[line.images,searchedPhotos,mediaPlan.photoTarget]);
  const [photoPage,setPhotoPage]=useState(0);
  const [showMediaInfo,setShowMediaInfo]=useState(false);
  const [showVideo,setShowVideo]=useState(false);
@@ -66,12 +74,22 @@ export default function HudHudLayeredPresentation({
  const [viewIndex,setViewIndex]=useState(0);
  const [front,setFront]=useState<"text"|"media">("text");
  const [browsing,setBrowsing]=useState(false);
+ const [interactionKey,setInteractionKey]=useState(0);
  const touchStart=useRef<{x:number;y:number}|null>(null);
  const presentationKey=line.content+"|"+(line.images?.[0]?.imageUrl||"");
  const liveIndex=Math.max(0,Math.min(scenes.length-1,storyboard?.sceneIndex??0));
  useEffect(()=>{setViewIndex(0);setFront("text");setBrowsing(false);
   setPhotoPage(0);setShowMediaInfo(false);setShowVideo(false);setVideoPlaying(false);setVideoIndex(0)},[presentationKey]);
  useEffect(()=>{if(!browsing)setViewIndex(liveIndex)},[liveIndex,browsing]);
+ // After a user reviews earlier slides, quietly catch up with the real-time
+ // narration. Never steal focus during an actively playing video.
+ useEffect(()=>{
+  if(!browsing||videoPlaying||showMediaInfo)return;
+  const timer=window.setTimeout(()=>{
+   setBrowsing(false);setViewIndex(liveIndex);setPhotoPage(0);setFront("text");
+  },7000);
+  return()=>window.clearTimeout(timer);
+ },[browsing,interactionKey,liveIndex,videoPlaying,showMediaInfo]);
  const chosen=Math.min(Math.max(0,viewIndex),Math.max(0,scenes.length-1));
  const scene=scenes[chosen];
  const map=useMemo(()=>line.matches?.find(match=>/\b(?:map|location|regions?)\b/i.test(match.kind)),[line.matches]);
@@ -97,9 +115,13 @@ export default function HudHudLayeredPresentation({
  const hasVideo=Boolean(video||approvedVideos.length);
  const videoMode=hasVideo&&(showVideo||mediaPlan.videoRequested);
  const mediaKind=line.profileAvatar?"avatar":qibla?"qibla":map?"map":videoMode?"video":photo?"photo":"none";
- const groupCount=mediaPhotos.length>1?1+Math.ceil((mediaPhotos.length-1)/3):1;
- const galleryPhotos=photoPage>0?mediaPhotos.slice(1+(photoPage-1)*3,1+photoPage*3):[];
- const nextPhotoPage=(direction:number)=>setPhotoPage(old=>Math.max(0,Math.min(groupCount-1,old+direction)));
+ const groupCount=Math.max(1,Math.ceil(mediaPhotos.length/3));
+ const galleryPhotos=mediaPhotos.length>=3&&(photoPage>0||chosen%2===0)
+  ?mediaPhotos.slice(photoPage*3,photoPage*3+3):[];
+ const nextPhotoPage=(direction:number)=>{
+  setBrowsing(true);setInteractionKey(key=>key+1);
+  setPhotoPage(old=>Math.max(0,Math.min(groupCount-1,old+direction)));
+ };
  const mediaSummary=describeHudHudMedia(mediaPlan.subject,mediaPhotos,
   approvedVideos.length?approvedVideos:video?[{title:video.title}]:[]);
  const activeText=scene?.kind==="verse"?scene.verse.english:scene?.kind==="hadith"?scene.hadith.excerpt:
@@ -108,8 +130,12 @@ export default function HudHudLayeredPresentation({
  const activeChar=storyboard?.playing&&chosen===liveIndex?Math.min(Math.max(storyboard.activeChar,0),activeText.length):0;
  const spokenChars=activeChar?plain(activeText.slice(0,activeChar)).length:0;
  const go=(direction:number)=>{
-   if(scenes.length<2)return;
-   setBrowsing(true);setViewIndex(old=>Math.max(0,Math.min(scenes.length-1,old+direction)));
+   setBrowsing(true);setInteractionKey(key=>key+1);
+   if(scenes.length<2){
+    if(mediaPhotos.length>1)nextPhotoPage(direction);
+    return;
+   }
+   setViewIndex(old=>Math.max(0,Math.min(scenes.length-1,old+direction)));
  };
  const keyNav=(event:KeyboardEvent<HTMLElement>)=>{
    if(event.key==="ArrowLeft"||event.key==="ArrowRight"){
@@ -129,13 +155,12 @@ export default function HudHudLayeredPresentation({
    const dy=event.changedTouches[0].clientY-from.y;
    if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.3){
     if((event.target as HTMLElement).closest(".hldMedia")&&mediaPhotos.length>1&&!videoMode){
-     nextPhotoPage(dx<0?1:-1);return
+     nextPhotoPage(dx<0?1:-1);return;
     }
     go(dx<0?1:-1);
    }
  };
  const bringForward=(layer:"text"|"media")=>setFront(layer);
- const replay=()=>{setBrowsing(false);onPlayFrom?.(chosen)};
  return <section className="hldDeck" data-front={front} data-media={mediaKind} aria-label="HudHud interactive image and narration cards"
    onTouchStart={touchBegin} onTouchEnd={touchFinish} onTouchCancel={()=>{touchStart.current=null}}
    onKeyDown={keyNav}>
@@ -159,7 +184,8 @@ export default function HudHudLayeredPresentation({
         referrerPolicy="strict-origin-when-cross-origin"/>:
        videoPlaying&&videoSource?
         <video src={videoSource} controls playsInline autoPlay muted preload="metadata" aria-label={video?.title||"Video"}/>:
-       <><img src={videoPoster||"/assets/hudhud-logo.PNG"} alt={videoCandidate?.title||video?.title||"Video"} loading="lazy"/>
+       <>{videoPoster?<img src={videoPoster} alt={videoCandidate?.title||video?.title||"Video"} loading="lazy"/>:
+          <div className="hldVideoPosterPlaceholder"><strong>{videoCandidate?.title||video?.title||"Video"}</strong></div>}
          <button type="button" className="hldPlayVideo" onClick={()=>setVideoPlaying(true)}
           aria-label={"Play "+(videoCandidate?.title||video?.title||"video")+" in HudHud"}>▶ Play source video</button></>}
       {videoLink&&<a href={videoLink} target="_blank" rel="noopener noreferrer">Original source ↗</a>}
@@ -171,27 +197,20 @@ export default function HudHudLayeredPresentation({
      </div>:
     photo?<><img className="hldPhoto" key={photo.src} src={photo.src} alt={photo.title||"Relevant source photo"} loading="eager" referrerPolicy="no-referrer"/>
       {photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
-    <div className="hldMediaEmpty" aria-label="No verified photograph available">
-      <img src="/assets/hudhud-logo.PNG" alt="" loading="lazy"/>
-      <small>HudHud · exploring</small>
-    </div>}
-   <div className="hldMediaBadge" aria-label="Verified presentation media count">
-    {mediaPhotos.length} {mediaPhotos.length===1?"photo":"photos"}{approvedVideos.length?" · "+approvedVideos.length+" "+(approvedVideos.length===1?"video":"videos"):""}
-   </div>
-   {(mediaPhotos.length>1||hasVideo)&&<nav className="hldMediaNavigation" aria-label="Visual media controls">
-    {mediaPhotos.length>1&&!videoMode&&<>
-      <button type="button" onClick={()=>nextPhotoPage(-1)} disabled={photoPage===0} aria-label="Previous photo group">‹</button>
-      <span>{photoPage===0?"Hero image":photoPage===groupCount-1?"Final photo group":"3-photo gallery"}</span>
-      <button type="button" onClick={()=>nextPhotoPage(1)} disabled={photoPage>=groupCount-1} aria-label="Next photo group">›</button>
-    </>}
-    {hasVideo&&<button type="button" onClick={()=>{
-      setShowVideo(old=>!old);setVideoPlaying(false)
-    }}>{videoMode?"Show photos":"Watch video"}</button>}
-    {videoMode&&approvedVideos.length>1&&<button type="button" onClick={()=>{
-      setVideoIndex(old=>(old+1)%approvedVideos.length);setVideoPlaying(false)
-    }}>Next video ↗</button>}
-   </nav>}
+    <div className="hldMediaEmpty" aria-hidden="true"/>}
   </div>
+  <button type="button" className="hldCornerBird"
+    aria-label={"HudHud media sources and presentation details"}
+    title="HudHud · presentation sources"
+    onClick={()=>setShowMediaInfo(value=>!value)}>
+   <img src="/assets/hudhud-logo.PNG" alt="" loading="lazy"/>
+  </button>
+  {hasVideo&&!videoMode&&<button type="button" className="hldVideoChip"
+   onClick={()=>{setShowVideo(true);setVideoPlaying(false)}}>
+   ▶ Video
+  </button>}
+  {videoMode&&mediaPhotos.length>0&&<button type="button" className="hldVideoChip"
+   onClick={()=>{setShowVideo(false);setVideoPlaying(false)}}>← Photos</button>}
   {showMediaInfo&&<aside className="hldMediaInfo" aria-label="HudHud media descriptions">
     <button type="button" className="hldMediaClose" onClick={()=>setShowMediaInfo(false)} aria-label="Close media descriptions">×</button>
     <strong>HudHud's media report</strong>
@@ -224,13 +243,7 @@ export default function HudHudLayeredPresentation({
     {scene?.kind==="hadith"&&<a href={scene.hadith.sourceUrl} target="_blank" rel="noopener noreferrer">Verify hadith ↗</a>}
    </div>
   </article>
-  <footer className="hldTransport" aria-label="HudHud presentation and audio controls">
-    {scenes.length>1&&<button type="button" onClick={()=>go(-1)} disabled={chosen===0} aria-label="Previous presentation slide">‹</button>}
-    {storyboard?.playing?<button type="button" onClick={onPause} aria-label="Pause HudHud narration">Ⅱ <span>Pause</span></button>:
-     <button type="button" onClick={replay} aria-label="Play HudHud narration from this slide">▶ <span>Resume</span></button>}
-    {scenes.length>1&&<button type="button" onClick={()=>go(1)} disabled={chosen===scenes.length-1} aria-label="Next presentation slide">›</button>}
-    <button type="button" onClick={()=>setShowMediaInfo(old=>!old)} aria-label="Describe photos and videos">ⓘ <span>Media</span></button>
-  </footer>
+  <span className="hldSrOnly">Swipe left or right to explore previous or upcoming presentation slides. HudHud automatically returns to the live slide after a short pause.</span>
   <span className="hldSrOnly" aria-live="polite">{browsing?"Selected presentation slide "+(chosen+1):speaking?"HudHud is speaking":""}</span>
  </section>;
 }

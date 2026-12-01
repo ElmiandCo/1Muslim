@@ -29,6 +29,10 @@ export function hudHudImageSubject(question:string,answer=""):string|null{
   const match=q.match(regex);
   if(match)return match[1]||match[0];
  }
+ // UI topics need genuine UI imagery, not photos of paper folders or Nature.
+ if(/\b(?:folders?|directories|file manager|file explorer|folder icons?)\b/i.test(q))return "folder icon";
+ if(/\b(?:app icons?|menu icons?|tabs?|navigation bar|tab bar)\b/i.test(q))return "mobile app interface icons";
+ if(/\b(?:spreadsheets?|excel|worksheets?)\b/i.test(q))return "spreadsheet application screen";
  if(/\b(?:qur['’]?an|quranic|surah|ayah)\b/i.test(q))return "Quran manuscript calligraphy";
  if(/\b(?:salah|prayer in islam|qibla)\b/i.test(q))return "mosque prayer architecture";
  if(/\b(?:islam|muslim|muslims|shahada|tawheed|tauhid|monotheism|prophet muhammad)\b/i.test(q))

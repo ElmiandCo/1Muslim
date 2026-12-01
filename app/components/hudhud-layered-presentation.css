@@ -196,3 +196,111 @@
 .hldMediaCatalog li{font:510 11px/1.45 system-ui,sans-serif;color:#36574d;overflow-wrap:anywhere}
 .hldMediaCatalog a{display:inline-block;margin-left:7px;color:#1c7c70;text-decoration:underline;text-underline-offset:2px;font-weight:700}
 .hldMediaInfo{max-height:74%;scrollbar-width:thin}
+
+/* HudHud Alive: the avatar is a small ambient companion in the upper-right.
+ * No number badge, no center bird and no floating Pause/Media tab. */
+.hldDeck .hldCornerBird{
+ position:absolute;z-index:9;top:9px;right:9px;width:52px;height:52px;
+ display:grid;place-items:center;overflow:hidden;border:1px solid #ffffffd9;
+ border-radius:50%;padding:5px;background:rgba(255,255,255,.82);
+ box-shadow:0 6px 24px #123b4d34;cursor:pointer;
+ -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+ transition:transform .26s ease,box-shadow .26s ease;
+}
+.hldDeck .hldCornerBird img{
+ display:block;width:100%;height:100%;object-fit:contain;
+ border-radius:50%;pointer-events:none;
+}
+.hldDeck .hldCornerBird:hover{transform:scale(1.06);box-shadow:0 8px 24px #143e4c46}
+.hldDeck .hldCornerBird:focus-visible{outline:3px solid #24937d;outline-offset:3px}
+/* Let a real photo or native visual own the canvas. Narration hugs the bottom
+ * without sitting across the subject's face. */
+.hldDeck[data-media="photo"] .hldMedia,
+.hldDeck[data-media="video"] .hldMedia,
+.hldDeck[data-media="map"] .hldMedia,
+.hldDeck[data-media="qibla"] .hldMedia,
+.hldDeck[data-media="avatar"] .hldMedia{
+ top:0;left:0;right:auto;width:100%;height:77%;border-radius:24px;
+ transform:none!important;opacity:1!important;
+}
+.hldDeck[data-media]:not([data-media="none"]) .hldText{
+ z-index:4;bottom:2%;left:2%;top:auto;width:96%;height:29%;
+ min-height:108px;max-height:none;transform:none!important;
+ border-radius:21px;padding:12px 15px;
+ box-shadow:0 9px 30px #163d3433;
+ opacity:1!important;
+}
+.hldDeck[data-media]:not([data-media="none"]) .hldTextScroll{
+ margin-top:6px;overscroll-behavior:contain;
+}
+.hldDeck[data-media]:not([data-media="none"]) .hldTextScroll p{
+ font-size:clamp(15px,2.7vw,20px)!important;line-height:1.38!important;
+}
+.hldDeck[data-media]:not([data-media="none"]) .hldText header{
+ font-size:10px;letter-spacing:.1em;
+}
+.hldDeck[data-media]:not([data-media="none"]) .hldCornerBird{
+ top:9px;right:9px;
+}
+/* When no image passes relevance checks, don't waste half the phone screen
+ * displaying a huge brand mark or falsely claiming a photograph exists. */
+.hldDeck[data-media="none"]{
+ height:auto!important;min-height:125px!important;padding:15px 0 0;
+}
+.hldDeck[data-media="none"] .hldMedia{display:none}
+.hldDeck[data-media="none"] .hldText{
+ position:relative;inset:auto!important;width:100%;height:auto;
+ min-height:122px;max-height:265px;transform:none!important;
+ border-radius:23px;padding:17px 68px 16px 19px;opacity:1!important;
+}
+.hldDeck[data-media="none"] .hldTextScroll{min-height:48px;max-height:195px}
+.hldDeck[data-media="none"] .hldTextScroll p{
+ font-size:clamp(16px,2.8vw,22px)!important;line-height:1.4!important;
+}
+.hldDeck[data-media="none"] .hldCornerBird{
+ top:13px;right:12px;width:45px;height:45px;
+}
+.shcStack.shcLayeredActive:has(>.hldDeck[data-media="none"]){
+ height:auto!important;min-height:125px!important;margin-bottom:15px!important;
+}
+.hudFocusCard.hudDualLayeredStage:has(>.hldDeck[data-media="none"]){
+ min-height:0!important;height:auto!important;max-height:none!important;
+}
+.hudDualLayeredStage>.hldDeck[data-media="none"]{height:auto!important;min-height:125px!important}
+/* A small edge action for videos only—not a swipe tab or floating toolbar. */
+.hldDeck .hldVideoChip{
+ position:absolute;z-index:8;top:11px;left:11px;
+ min-height:32px;padding:7px 12px;border:1px solid #ffffffab;
+ border-radius:999px;background:#fffffff0;color:#245f55;cursor:pointer;
+ font:720 12px/1.2 system-ui,sans-serif;box-shadow:0 4px 14px #142d3032;
+}
+.hldDeck .hldVideoChip:focus-visible{outline:3px solid #217b70;outline-offset:2px}
+.hldDeck .hldMediaInfo{z-index:12;top:66px;right:10px;max-height:65%}
+@media(max-width:650px){
+ .hldDeck .hldCornerBird{width:48px;height:48px;right:8px;top:8px}
+ .hldDeck[data-media]:not([data-media="none"]) .hldMedia{
+  height:76%;border-radius:22px
+ }
+ .hldDeck[data-media]:not([data-media="none"]) .hldText{
+  bottom:3%;height:31%;min-height:110px;
+  padding:11px 14px;border-radius:19px
+ }
+ .hldDeck[data-media]:not([data-media="none"]) .hldTextScroll p{
+  font-size:clamp(15px,3.8vw,18px)!important
+ }
+ .hldDeck[data-media="none"] .hldText{
+  width:100%;min-height:112px;padding:14px 66px 15px 15px
+ }
+ .hldDeck[data-media="none"] .hldCornerBird{
+  width:43px;height:43px;right:11px;top:12px
+ }
+ .hldDeck .hldMediaInfo{top:61px;right:7px;max-height:71%}
+}
+@media(prefers-reduced-motion:reduce){
+ .hldDeck .hldCornerBird{transition:none!important}
+}
+
+.hldVideoPosterPlaceholder{position:absolute;inset:0;display:grid;place-items:center;padding:36px;
+ background:linear-gradient(145deg,#133b47,#236976 55%,#153d54);color:#e7ffff;text-align:center}
+.hldVideoPosterPlaceholder strong{font:730 clamp(16px,2.8vw,25px)/1.3 system-ui,sans-serif;
+ max-width:90%;text-shadow:0 3px 12px #071f36}

@@ -17,7 +17,7 @@ const {planHudHudMedia,describeHudHudMedia}=mediaModule.exports;
 test("HudHud decides how many real images are useful per subject and answer",()=>{
  const one=planHudHudMedia("Why do cats purr?","Cats purr for many reasons.");
  assert.equal(one.subject,"cats");
- assert.equal(one.photoTarget,3);
+ assert.equal(one.photoTarget,6);
  const complex=planHudHudMedia("What is California famous for?",("Hollywood, Silicon Valley and Yosemite are important. ").repeat(25));
  assert.ok(complex.photoTarget>=9);
  assert.equal(complex.videoTarget,1);
@@ -54,12 +54,12 @@ test("Shared HudHud screen has source counts, three-photo gallery, media descrip
  assert.match(component,/useHudHudApprovedVideos\(mediaPlan\)/);
  assert.match(component,/describeHudHudMedia\(mediaPlan\.subject/);
  assert.match(component,/hldTripleGallery/);
- assert.match(component,/aria-label="Visual media controls"/);
- assert.match(component,/aria-label="Describe photos and videos"/);
+ assert.match(component,/className="hldCornerBird"/);
+ assert.match(component,/aria-label=\{"HudHud media sources and presentation details"\}/);
  assert.match(component,/onDescribeMedia\(mediaSummary\)/);
  assert.match(component,/youtube-nocookie\.com\/embed/);
  assert.match(component,/setVideoPlaying\(true\)/);
- assert.match(style,/\.hldMediaNavigation/);
+ assert.match(style,/\.hldCornerBird/);
  assert.match(style,/\.hldTripleGallery/);
  assert.match(style,/\.hldMediaInfo/);
  assert.match(imageHook,/imageLimit=decision\.photoTarget/);
@@ -68,4 +68,25 @@ test("Shared HudHud screen has source counts, three-photo gallery, media descrip
  assert.match(route,/safesearch","strict"/);
  assert.match(route,/Brave Video Search/);
  assert.doesNotMatch(route,/API_KEY\s*\+|console\.log\(.*process\.env/);
+});
+
+test("small corner HudHud replaces obstructive center controls and zero-photo badge",()=>{
+ const component=read("app/components/HudHudLayeredPresentation.tsx");
+ const style=read("app/components/hudhud-layered-presentation.css");
+ const subject=read("app/lib/hudhud-image-subject.ts");
+ assert.match(component,/className="hldCornerBird"/);
+ assert.match(component,/setPhotoPage\(0\)/);
+ assert.match(component,/setViewIndex\(liveIndex\)/);
+ assert.match(component,/7000/);
+ assert.match(component,/const nextPhotoPage=/);
+ assert.match(component,/\.slice\(photoPage\*3,photoPage\*3\+3\)/);
+ assert.match(component,/\.\.\.\(line\.images\|\|\[\]\),\.\.\.searchedPhotos/);
+ assert.doesNotMatch(component,/className="hldTransport"/);
+ assert.doesNotMatch(component,/className="hldMediaBadge"/);
+ assert.doesNotMatch(component,/className="hldMediaNavigation"/);
+ assert.doesNotMatch(component,/HudHud · exploring/);
+ assert.match(style,/\.hldDeck\[data-media="none"\] \.hldMedia\{display:none\}/);
+ assert.match(style,/\.shcStack\.shcLayeredActive:has\(>\.hldDeck\[data-media="none"\]\)/);
+ assert.match(style,/\.hldDeck \.hldCornerBird/);
+ assert.equal(hudHudImageTopics("What do folders look like on an app?","On apps, folders hold files.")[0],"folder icon");
 });
