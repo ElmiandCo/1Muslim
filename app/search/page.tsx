@@ -165,7 +165,7 @@ export default function SearchHub() {
         try{
           const {data:{user},error}=await createClient().auth.getUser();
           if(error||!user){if(active)setAccessChoice("done");return}
-          identity="member:"+user.id;
+          identity="member:"+user.id+":"+(user.last_sign_in_at||"session");
         }catch{if(active)setAccessChoice("done");return}
       }
       const key="1muslim:home-access-choice:v1:"+identity;
