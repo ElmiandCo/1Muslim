@@ -7,17 +7,15 @@ const home=read("app/search/page.tsx");
 const scene=read("app/preview/shutdown/HudHudShutdownScene.tsx");
 const css=read("app/preview/shutdown/shutdown-scene.css");
 
-test("signed-in and signed-out first arrivals both reach the same warning sequence before Home",()=>{
- assert.match(home,/import HudHudShutdownScene from "\.\.\/preview\/shutdown\/HudHudShutdownScene";/);
- assert.match(home,/entryIntro==="open"&&!showAuth&&!submitted\.trim\(\)&&!query\.trim\(\)/);
+test("everyone enters Search Home with sign-in ready; the cinematic scene is opt-in only",()=>{
+ assert.match(home,/import HudHudShutdownScene from/);
+ assert.match(home,/useState<"open"\|"done">\("done"\)/);
+ assert.match(home,/params\.get\("intro"\)==="1"/);
  assert.match(home,/return <HudHudShutdownScene onExit=\{dismissEntryIntro\}\/>/);
- assert.ok(home.indexOf("return <HudHudShutdownScene")<home.indexOf('if(account==="member"&&!showAuth&&!submitted.trim())'));
- assert.match(home,/const \[entryIntro,setEntryIntro\]=useState<"checking"\|"open"\|"done">\("checking"\)/);
- assert.match(home,/params\.get\("q"\).*params\.get\("auth"\)/);
- assert.match(home,/params\.get\("intro"\)!=="0"/);
  assert.match(home,/const dismissEntryIntro=\(\)=>setEntryIntro\("done"\)/);
- assert.doesNotMatch(home,/1muslim:hudhud-entry:v3/);
- assert.match(home,/entryIntro==="checking"&&!showAuth/);
+ assert.doesNotMatch(home,/entryIntro==="checking"|Preparing 1Muslim introduction/);
+ assert.doesNotMatch(home,/params\.get\("intro"\)!=="0"/);
+ assert.match(scene,/href="\/auth\?next=%2Fsearch&login=1"/);
 });
 
 test("original first prompt and interruption precede kid-friendly message and membership pricing",()=>{
