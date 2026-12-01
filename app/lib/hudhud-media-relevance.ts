@@ -58,6 +58,9 @@ export function hudHudPhotoIsRelevant(title:string,question:string,passage:strin
  // override the user’s actual topic.
  const focus=hudHudPresentationSubject(question);
  if(focus)return hudHudSourceMatchesSubject(title,question);
+ // A specific fact on this slide outranks broad country/context images.
+ const sceneFocus=hudHudPresentationSubject(passage);
+ if(sceneFocus)return hudHudSourceMatchesSubject(title,passage);
  return hudHudSourceMatchesSubject(title,question)||
   (passage.length>20&&hudHudSourceMatchesSubject(title,passage));
 }
