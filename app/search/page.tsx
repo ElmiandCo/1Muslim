@@ -6,6 +6,7 @@ import "./search-feature-rails.css";
 import "./search-hudhud-cards.css";
 import SearchFeatureRails from "./SearchFeatureRails";
 import SearchHudHudCardStack from "./SearchHudHudCardStack";
+import SearchHudHudIdleHint from "./SearchHudHudIdleHint";
 import FridayOwnershipCelebration from "./FridayOwnershipCelebration";
 import HomeHudHudAccessGate from "./HomeHudHudAccessGate";
 import HudHudShutdownScene from "../preview/shutdown/HudHudShutdownScene";
@@ -387,6 +388,7 @@ export default function SearchHub() {
           <button type="button" className={"dsHudDock"+(hudhudDocked?" isDocked":"")} aria-label={hudhudDocked?"Ask HudHud AI search assistant":"HudHud is getting ready"} title="Ask HudHud" aria-hidden={!homeMode} tabIndex={homeMode?0:-1} disabled={!homeMode||!hudhudDocked} onClick={()=>void openHudHud()}>
             <img src="/assets/hudhud-logo.PNG" alt="" aria-hidden="true"/>
           </button>
+          {homeMode&&!showAuth&&<SearchHudHudIdleHint active={!query.trim()} message="with HudHud · tap the bird to speak"/>}
         </form>
         <button className="dsSearchSubmit" type="button" onClick={()=>commit(query)}>Search</button>
         {showAuth&&authMode!=="shahada"&&<SearchAuthFlow mode={authMode!} setMode={next=>{setAuthMode(next);try{window.history.replaceState({}, "", "/search?auth="+next)}catch{}}} onClose={closeAuth} onSignedIn={()=>setAccount("member")} returnTo={authReturn}/>}
