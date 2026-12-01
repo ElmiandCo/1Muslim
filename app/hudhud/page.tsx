@@ -557,7 +557,7 @@ export default function HudHudPage(){
     }
    }
   }
-  if(exhausted){setError("");return;}
+  if(exhausted){setError("HudHud requests are unavailable for now. You can still type navigation commands or leave HudHud for Search Home.");return;}
   // A follow-up voice or typed command can open only the most recent real
   // provider result, never a URL proposed by an AI response or old chat.
   if(isHudHudOpenSelectedWebsiteCommand(message)){
