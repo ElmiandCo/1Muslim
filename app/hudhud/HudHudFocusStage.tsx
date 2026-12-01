@@ -413,7 +413,7 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
      fallbackPhoto={displayPhoto?{src:displayPhoto.src,title:displayPhoto.label,source:displayPhoto.credit}:null}
      onPause={onStoryboardInterrupt} onPlayFrom={onStoryboardPlayFrom||(()=>onStoryboardReplay?.())}/>
    </div>}
-  {latest&&visible&&!busy&&!welcomeStyleCards&&<div key={answerKey+":"+revealCount} ref={cardRef} onScroll={markActivity} className={"hudFocusCard"+(busy?" hudFocusLeaving":"")+(idle?" hudFocusIdle":"")+(photoFading?" hudImageDismissing":"")+(revealCount%2?" hudFrameFromCenter":" hudFrameFromLeft")+(welcomeStyleCards?" hudCardStack":"")+(welcomeStyleCards&&!displayPhoto?" hudNoVisualCard":"")+(currentScene&&(currentScene.kind==="image"||currentScene.kind==="image-expanded"||currentScene.kind==="gallery")?" hudCardMediaScene":"")} onClick={()=>{if(idle)reveal()}} aria-live="polite">
+  {!welcomeStyleCards&&<>{latest&&visible&&!busy&&<div key={answerKey+":"+revealCount} ref={cardRef} onScroll={markActivity} className={"hudFocusCard"+(busy?" hudFocusLeaving":"")+(idle?" hudFocusIdle":"")+(photoFading?" hudImageDismissing":"")+(revealCount%2?" hudFrameFromCenter":" hudFrameFromLeft")+(welcomeStyleCards?" hudCardStack":"")+(welcomeStyleCards&&!displayPhoto?" hudNoVisualCard":"")+(currentScene&&(currentScene.kind==="image"||currentScene.kind==="image-expanded"||currentScene.kind==="gallery")?" hudCardMediaScene":"")} onClick={()=>{if(idle)reveal()}} aria-live="polite">
    {welcomeStyleCards&&displayPhoto&&<div className="hudDeckPhotoCard" aria-hidden="true">
     <img key={answerKey+":"+selectedSlide+":"+displayPhoto.src}
      src={displayPhoto.src} alt="" loading="eager" referrerPolicy="no-referrer"
@@ -439,7 +439,7 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
        <button type="button" onClick={onStoryboardInterrupt} aria-label="Stop HudHud narration" title="Stop narration"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="3"/></svg></button>
       </div>}</>
      :<Answer line={latest} index={latestIndex} sessionId={sessionId} speakingAt={speakingAt} speechChar={speechChar} onImageOpen={photoIndex=>{setActiveImageIndex(photoIndex);setImageInfoOpen(true);setIdle(false)}}/>}</div>
-  </div>}
+  </div></>}
   {latest&&idle&&!busy&&!historyOpen&&<button type="button" className="hudFocusRestore" aria-label="Show the last HudHud answer again" onClick={reveal}/>}
   {busy&&<div className="hudFocusWorking" role="status"><span className="hudFocusLoadingLine"/><span className="hudSrOnly">HudHud is preparing the next answer.</span></div>}
   {historyOpen&&<div className="hudHistoryOverlay" role="dialog" aria-modal="true" aria-label="Earlier HudHud conversation">
