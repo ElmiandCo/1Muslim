@@ -123,7 +123,9 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
   const spokenSubject=storyExcerpt(subject||verifiedImages[0].title,13).replace(/[.!?]+$/,"");
   scenes.push({kind:"image",image:verifiedImages[0],
    narration:"Here is "+spokenSubject+"."});
-  const imageOnly=line.presentation?.kind==="image"&&line.content.trim().length<=200
+  const briefReply=line.content.trim();
+  const imageOnly=line.presentation?.kind==="image"&&briefReply.length<=200
+   &&(!briefReply||/^(?:Here (?:are real photos|is a photo)(?: of\b|\.)|Let['’]s explore\b)/i.test(briefReply))
    &&!line.verses?.length&&!line.verifiedHadith&&!line.matches?.length;
   const followUp=imageOnly?hudHudImageClarifyingQuestion(verifiedImages[0].title+" "+subject):null;
   // Keep the gallery final for swipe navigation. On multiple photos HudHud
