@@ -145,7 +145,7 @@ test("California explanations automatically request topical photographs across s
  assert.equal(hudHudImageSubject("Tell me about Minnesota","Minnesota borders Canada"),"Minnesota");
  assert.equal(hudHudImageSubject("Who played Spider-Man?","Tom Holland plays Spider-Man"),"Spider-Man Tom Holland");
  assert.equal(hudHudImageSubject("How are my bank payments?",""),null);
- assert.match(hook,/hudHudImageTopics\(question,answer\)/);
+ assert.match(hook,/planHudHudMedia\(question,answer\)/);
  assert.match(hook,/fetch\("\/api\/web-search\/images\?q="/);
  assert.match(hook,/rankHudHudImageResults\(payload\.results,subject\)/);
  assert.match(hook,/combined\.length===imageLimit/);
