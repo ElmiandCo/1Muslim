@@ -2,7 +2,7 @@
 
 import {useEffect,useMemo,useState} from "react";
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
-import {hudHudImageTopics} from "../lib/hudhud-image-subject";
+import {planHudHudMedia} from "../lib/hudhud-media-director";
 import {rankHudHudImageResults} from "../../lib/server/hudhud-image-rank";
 import type {ImageSearchResponse} from "../../lib/server/one-muslim-image-search";
 
@@ -15,8 +15,10 @@ const TTL=180_000;
  * start speaking immediately; photographs hydrate in as they are found.
  */
 export function useHudHudTopicImages(question:string,answer:string,hasVerifiedImages:boolean):HudHudImage[]{
- const subjects=useMemo(()=>hasVerifiedImages||!answer.trim()?[]:hudHudImageTopics(question,answer),[question,answer,hasVerifiedImages]);
- const key=subjects.join("|");
+ const decision=useMemo(()=>planHudHudMedia(question,answer),[question,answer]);
+ const subjects=hasVerifiedImages||!answer.trim()?[]:decision.topics;
+ const imageLimit=decision.photoTarget;
+ const key=subjects.join("|")+"|"+imageLimit;
  const [data,setData]=useState<{key:string;images:HudHudImage[]}>({key:"",images:[]});
  useEffect(()=>{
   if(!subjects.length){setData({key:"",images:[]});return}
@@ -28,14 +30,14 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
    const combined:HudHudImage[]=[];
    // Interleave base images and scene-topic images so each narrative beat has
    // a chance to find a directly relevant image rather than 15 similar ones.
-   for(let index=0;index<15;index++){
+   for(let index=0;index<imageLimit;index++){
     for(const group of results){
      const photo=group[index];
      if(!photo||seen.has(photo.imageUrl))continue;
      seen.add(photo.imageUrl);combined.push(photo);
-     if(combined.length===15)break;
+     if(combined.length===imageLimit)break;
     }
-    if(combined.length===15)break;
+    if(combined.length===imageLimit)break;
    }
    setData({key,images:combined});
   };
@@ -47,7 +49,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
     .then(payload=>{
      if(controller.signal.aborted)return;
      let images=payload?.results&&Array.isArray(payload.results)
-      ?rankHudHudImageResults(payload.results,subject).slice(0,15):[];
+      ?rankHudHudImageResults(payload.results,subject).slice(0,imageLimit):[];
      // Secondary searches must actually match the passage-specific named place,
      // not merely the wider state/country context.
      if(index>0){
@@ -61,7 +63,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
     .catch(()=>{if(!controller.signal.aborted){results[index]=[];publish()}});
   });
   return()=>controller.abort();
- // Stable content key prevents restarting photo searches for unrelated renders.
+ // Only a change to actual subject or the media budget triggers new searches.
  },[key]);
  return key&&data.key===key?data.images:[];
 }
