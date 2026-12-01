@@ -364,3 +364,7 @@
 .hldTopicCaption{font:520 clamp(11px,1.8vw,14px)/1.4 system-ui,sans-serif;letter-spacing:.01em;color:#d0e2df}
 @keyframes hldTopicDrift{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.hldTopicCanvas::before{animation:none}}
+
+/* Keep Resume/Pause clear of the HudHud corner bird on text-only cards. */
+.hldDeck[data-media="none"] .hldNarrationToggle{margin-right:clamp(18px,6vw,51px)}
+@media(max-width:420px){.hldDeck[data-media="none"] .hldNarrationToggle{margin-right:35px}}
