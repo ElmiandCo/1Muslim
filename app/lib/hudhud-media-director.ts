@@ -1,4 +1,5 @@
 import {hudHudImageTopics} from "./hudhud-image-subject";
+import {hudHudVerifiedPlaceSubject,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
 
 export type HudHudMediaPlan={
  subject:string|null;topics:string[];photoTarget:number;videoTarget:number;
@@ -54,7 +55,13 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
  const namedProphet=prophetContext?explicitName||
   (/\b(?:hijrah|hijra|rasulullah)\b/i.test(question)?"prophet muhammad":null):
   explicitName&&!ambiguousNames.has(explicitName)?explicitName:null;
- const videoSubject=namedProphet?(namedProphet+(/\b(?:hijrah|hijra|migration|abu bakr|cave)\b/i.test(narrative)?" hijrah":"")):null;
+ // A first-revelation answer concerns the Cave of Hira, not the Cave of
+ // Thawr during Hijrah. Don't auto-play a generic Prophet/hijrah video over
+ // the verified location photo. Explicit Hira video requests remain possible.
+ const namedPlace=hudHudVerifiedPlaceSubject(question,answer);
+ const hijrahStory=/\b(?:hijrah|hijra|migration|abu bakr|cave of thawr|ghar thawr)\b/i.test(narrative);
+ const videoSubject=namedPlace===HIRA_VISUAL_SUBJECT?null:
+  namedProphet?(namedProphet+(hijrahStory?" hijrah":"")):null;
  const imageRequested=/\b(?:images?|pictures?|photos?|photographs?|let me see|look at|gallery)\b/i.test(question);
  const videoRequested=/\b(?:videos?|clips?|watch|play|footage|documentary|film|episode|movie)\b/i.test(question);
  const complex=wordCount>150||topics.length>1;

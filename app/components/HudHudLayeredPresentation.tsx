@@ -68,6 +68,10 @@ export default function HudHudLayeredPresentation({
  const scenes=useMemo(()=>buildHudHudStoryboard(line),[line]);
  const visuals=useMemo(()=>buildHudHudSceneVisuals(scenes),[scenes]);
  const mediaPlan=useMemo(()=>planHudHudMedia(question,line.content),[question,line.content]);
+ // A short question may omit the place that HudHud identifies in its answer.
+ // Keep the named source-verified site as the media anchor for EVERY scene,
+ // including later voice beats that say "there" instead of "Cave of Hira".
+ const visualQuestion=mediaPlan.subject||question;
  // Even when HudHud returns one image, supplement it with verified topical
  // photographs instead of showing just that one throughout the presentation.
  const searchedPhotos=useHudHudTopicImages(question,line.content,false);
@@ -79,10 +83,10 @@ export default function HudHudLayeredPresentation({
   return [...(line.images||[]),...searchedPhotos]
    .filter(photo=>{
     const src=safeGalleryUrl(photo.thumbnailUrl)||safeGalleryUrl(photo.imageUrl);
-    if(!src||seen.has(photo.imageUrl)||!hudHudPhotoIsRelevant(photo.title,question,line.content))return false;
+    if(!src||seen.has(photo.imageUrl)||!hudHudPhotoIsRelevant(photo.title,visualQuestion,line.content))return false;
     seen.add(photo.imageUrl);return true;
    }).slice(0,Math.max(mediaPlan.photoTarget||3,Math.min(15,line.images?.length||0)));
- },[line.images,searchedPhotos,mediaPlan.photoTarget,question,line.content]);
+ },[line.images,searchedPhotos,mediaPlan.photoTarget,visualQuestion,line.content]);
  const [photoPage,setPhotoPage]=useState(0);
  const [showMediaInfo,setShowMediaInfo]=useState(false);
  const [showVideo,setShowVideo]=useState(false);
@@ -126,11 +130,11 @@ export default function HudHudLayeredPresentation({
    if(part.kind==="verse")return null; // Scripture has its own typography.
    const first=part.kind==="image"||part.kind==="image-expanded"?part.image:
     part.kind==="gallery"?part.images[0]:null;
-   const matching=selectHudHudScenePhoto(mediaPhotos,part.narration,question);
+   const matching=selectHudHudScenePhoto(mediaPhotos,part.narration,visualQuestion);
    const rotated=mediaPhotos.length?
     [...mediaPhotos.slice(index%mediaPhotos.length),...mediaPhotos.slice(0,index%mediaPhotos.length)]:[];
    const candidates=[first,matching,...rotated,visuals[index]?.photo].filter(item=>
-    Boolean(item&&hudHudPhotoIsRelevant(item.title,question,part.narration)));
+    Boolean(item&&hudHudPhotoIsRelevant(item.title,visualQuestion,part.narration)));
    const fresh=[...candidates].filter(item=>{
     if(!item)return false;
     const src=safeGalleryUrl("thumbnailUrl" in item?item.thumbnailUrl:null)||safeGalleryUrl(item.imageUrl);
@@ -145,7 +149,7 @@ export default function HudHudLayeredPresentation({
    }
    return null; // No source match is better than repeating an unrelated photo.
   });
- },[scenes,mediaPhotos,visuals,question]);
+ },[scenes,mediaPhotos,visuals,visualQuestion]);
  useEffect(()=>{
   for(const photo of perScenePhotos){
    if(!photo?.src)continue;
@@ -156,7 +160,7 @@ export default function HudHudLayeredPresentation({
   if(recentPresentedPhotos.length>32)recentPresentedPhotos.splice(0,recentPresentedPhotos.length-32);
  },[presentationKey,perScenePhotos]);
  const photo=perScenePhotos[chosen]||
-  (chosen===liveIndex&&fallbackPhoto?.src&&hudHudPhotoIsRelevant(fallbackPhoto.title||"",question,scene?.narration||"")&&
+  (chosen===liveIndex&&fallbackPhoto?.src&&hudHudPhotoIsRelevant(fallbackPhoto.title||"",visualQuestion,scene?.narration||"")&&
    !perScenePhotos.slice(0,chosen).some(item=>item?.src===fallbackPhoto.src)?
     fallbackPhoto:null);
  const mapLink=map?safeDestination(map.href):null;

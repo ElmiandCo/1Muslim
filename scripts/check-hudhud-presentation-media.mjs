@@ -60,4 +60,38 @@ assert.equal(director.planHudHudMedia("Tell me the story of Prophet Lut","A prop
 assert.equal(director.planHudHudMedia("I have a lot of work at my job","A lot to do").videoSubject,null);
 assert.equal(relevance.hudHudVideoIsRelevant("Prophet Lut and Sodom and Gomorrah","Cheetah speed",null),false);
 assert.equal(relevance.hudHudVideoIsRelevant("Cheetah sprinting documentary","Cheetah speed",null),true);
+// First revelation at the Cave of Hira: the answer names a public location
+// even when the question asks only "where?" Neither mountains nor portraits
+// of the Prophet are an acceptable replacement.
+const firstRevelationQuestion="Where did Prophet Muhammad receive his first revelation?";
+const firstRevelationAnswer="The Prophet Muhammad received the first revelation in the Cave of Hira on Jabal al-Nour outside Makkah.";
+const place=load(resolve(root,"app/lib/hudhud-visual-places"));
+assert.equal(image.hudHudImageSubject(firstRevelationQuestion,firstRevelationAnswer),"Cave of Hira");
+assert.deepEqual(image.hudHudImageTopics(firstRevelationQuestion,firstRevelationAnswer),[
+ "Cave of Hira","Jabal al Nour Hira cave"
+]);
+assert.equal(place.hudHudVerifiedPlaceSubject(firstRevelationQuestion,firstRevelationAnswer),"Cave of Hira");
+assert.equal(place.hudHudVerifiedPlaceSubject("Where is my private account?","The Cave of Hira"),null);
+const hiraPhotos=place.hudHudCuratedPlacePhotos(firstRevelationQuestion,firstRevelationAnswer);
+assert.equal(hiraPhotos.length,3);
+for(const photo of hiraPhotos){
+ assert.match(photo.imageUrl,/^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\//);
+ assert.match(photo.pageUrl,/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
+ assert.match(photo.source,/CC BY-SA 4\.0/);
+ assert.equal(relevance.hudHudPhotoIsRelevant(photo.title,"Cave of Hira","The first revelation"),true);
+}
+check(false,"Himalayan mountain landscape",firstRevelationQuestion,firstRevelationAnswer);
+check(false,"Masjid al Haram mosque courtyard in Makkah",firstRevelationQuestion,firstRevelationAnswer);
+check(false,"Portrait of Prophet Muhammad",firstRevelationQuestion,firstRevelationAnswer);
+check(false,"Hira the business owner headshot",firstRevelationQuestion,firstRevelationAnswer);
+check(true,"Jabal al-Nour with Cave of Hira",firstRevelationQuestion,firstRevelationAnswer);
+assert.equal(chooser.selectHudHudScenePhoto(hiraPhotos,firstRevelationAnswer,"Cave of Hira")?.title,
+ "Cave of Hira entrance, Jabal al-Nour, Makkah");
+const hiraPlan=director.planHudHudMedia(firstRevelationQuestion,firstRevelationAnswer);
+assert.equal(hiraPlan.subject,"Cave of Hira");
+assert.ok(hiraPlan.photoTarget>=3);
+assert.equal(hiraPlan.videoTarget,0); // do not confuse Hijrah with the first revelation.
+assert.equal(hiraPlan.videoSubject,null);
+assert.equal(director.planHudHudMedia("Play a Cave of Hira video",firstRevelationAnswer).videoRequested,true);
+
 console.log("HudHud media editorial regression checks passed.");

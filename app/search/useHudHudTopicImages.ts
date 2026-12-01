@@ -3,6 +3,7 @@
 import {useEffect,useMemo,useState} from "react";
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import {planHudHudMedia} from "../lib/hudhud-media-director";
+import {hudHudCuratedPlacePhotos} from "../lib/hudhud-visual-places";
 import {rankHudHudImageResults} from "../../lib/server/hudhud-image-rank";
 import {hudHudSourceMatchesSubject} from "../lib/hudhud-media-relevance";
 import type {ImageSearchResponse} from "../../lib/server/one-muslim-image-search";
@@ -17,6 +18,10 @@ const TTL=180_000;
  */
 export function useHudHudTopicImages(question:string,answer:string,hasVerifiedImages:boolean):HudHudImage[]{
  const decision=useMemo(()=>planHudHudMedia(question,answer),[question,answer]);
+ // Source-credited real photos of named public places are available on the
+ // very first render, regardless of Brave API availability or network delay.
+ const curated=useMemo(()=>hasVerifiedImages?[]:hudHudCuratedPlacePhotos(question,answer),
+  [question,answer,hasVerifiedImages]);
  const subjects=hasVerifiedImages||!answer.trim()?[]:decision.topics;
  const imageLimit=decision.photoTarget;
  const key=subjects.join("|")+"|"+imageLimit;
@@ -68,5 +73,11 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
   return()=>controller.abort();
  // Only a change to actual subject or the media budget triggers new searches.
  },[key]);
- return key&&data.key===key?data.images:[];
+ const searched=key&&data.key===key?data.images:[];
+ const combined=[...curated,...searched];
+ const seen=new Set<string>();
+ return combined.filter(photo=>{
+  if(seen.has(photo.imageUrl))return false;
+  seen.add(photo.imageUrl);return true;
+ }).slice(0,Math.max(1,imageLimit));
 }

@@ -1,3 +1,5 @@
+import {hudHudVerifiedPlaceSubject,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
+
 /** Public, photo-search-safe subjects for HudHud responses.
  * Only short category/place/entity names reach the image provider.
  * Never forward user messages, answers, history, or private data to image search.
@@ -16,6 +18,10 @@ const GENERIC=/\b(artificial intelligence|machine learning|smartphones?|computer
 export function hudHudImageSubject(question:string,answer=""):string|null{
  const q=question.trim().slice(0,320);
  if(!q||PRIVATE.test(q)||BLOCKED.test(q)||/\b\d{6,}\b|@/.test(q))return null;
+ // Site-specific location named in the *verified answer* outranks generic
+ // geography and the word "Prophet"; no portraits or random mosque images.
+ const identifiedPlace=hudHudVerifiedPlaceSubject(q,answer);
+ if(identifiedPlace)return identifiedPlace;
  // A named subject outranks a generic word like "animal", "people" or "history".
  if(/\b(?:cheetahs?|fastest land animal)\b/i.test(q))return "cheetah";
  if(/\b(?:constitution|constitutional convention|we the people|founding document)\b/i.test(q)){
@@ -61,6 +67,13 @@ export function hudHudImageTopics(question:string,answer:string):string[]{
    /\b(?:1787|1789|united states|american|u\.?s\.?)\b/i.test(question+" "+answer)?"US Constitution":null);
  if(!primary)return [];
  const topics=[primary];
+ // The Cave of Hira answer often has no location in the user's question.
+ // Ask the provider for the precise cave and its mountain, never just "Islam"
+ // or a generic picture of Mecca. The curated Commons photos work offline.
+ if(primary===HIRA_VISUAL_SUBJECT)return [
+  HIRA_VISUAL_SUBJECT,
+  "Jabal al Nour Hira cave"
+ ];
  // A response that explains the U.S. founding may introduce the Constitution
  // on a later slide even when the question only mentions the country/date.
  if(primary!=="US Constitution"&&/\bconstitution\b/i.test(answer)&&
