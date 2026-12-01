@@ -19,7 +19,7 @@ export function hudHudImageSubject(question:string,answer=""):string|null{
  // A named subject outranks a generic word like "animal", "people" or "history".
  if(/\b(?:cheetahs?|fastest land animal)\b/i.test(q))return "cheetah";
  if(/\b(?:constitution|constitutional convention|we the people|founding document)\b/i.test(q)){
-  if((/\b(?:american|america|united states|usa|1787|1789)\b/i.test(q)||/\bUS\b|\bU\\.S\\./.test(q))&&
+  if((/\b(?:american|america|united states|usa|1787|1789)\b/i.test(q)||/\bUS\b|\bU\.S\./.test(q))&&
    !/\b(?:french|indian|russian|japanese|canadian|british|pakistani|turkish)\b/i.test(q))return "US Constitution";
   return "constitution historical document";
  }
