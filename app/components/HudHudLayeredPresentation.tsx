@@ -150,7 +150,7 @@ export default function HudHudLayeredPresentation({
         <video src={videoSource} controls playsInline autoPlay muted preload="metadata" aria-label={video?.title||"Video"}/>:
        <><img src={videoPoster||"/assets/hudhud-logo.PNG"} alt={videoCandidate?.title||video?.title||"Video"} loading="lazy"/>
          <button type="button" className="hldPlayVideo" onClick={()=>setVideoPlaying(true)}
-          aria-label={"Play "+(videoCandidate?.title||video?.title||"video")+" in HudHud"}>▶ Play verified video</button></>}
+          aria-label={"Play "+(videoCandidate?.title||video?.title||"video")+" in HudHud"}>▶ Play source video</button></>}
       {videoLink&&<a href={videoLink} target="_blank" rel="noopener noreferrer">Original source ↗</a>}
      </div>:
     galleryPhotos.length>0?<div className={"hldTripleGallery"+(photoPage%2===0?" tallRight":"")}>
@@ -165,7 +165,7 @@ export default function HudHudLayeredPresentation({
       <small>HudHud · exploring</small>
     </div>}
    <div className="hldMediaBadge" aria-label="Verified presentation media count">
-    {mediaPhotos.length} {mediaPhotos.length===1?"photo":"photos"}{approvedVideos.length?" · "+approvedVideos.length+" approved "+(approvedVideos.length===1?"video":"videos"):""}
+    {mediaPhotos.length} {mediaPhotos.length===1?"photo":"photos"}{approvedVideos.length?" · "+approvedVideos.length+" "+(approvedVideos.length===1?"video":"videos"):""}
    </div>
    {(mediaPhotos.length>1||hasVideo)&&<nav className="hldMediaNavigation" aria-label="Visual media controls">
     {mediaPhotos.length>1&&!videoMode&&<>
