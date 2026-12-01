@@ -892,3 +892,25 @@
 @media(forced-colors:active){
  .hudPage .hudAlwaysExit{border-color:CanvasText;background:Canvas;color:CanvasText!important;box-shadow:none}
 }
+
+/* One small request-status chip, never two stacked notices behind the composer.
+   Reserve normal flow space above the input and keep typing unobstructed. */
+.hudPage .hudComposerArea .hudRequestNotice{
+ display:table;max-width:100%;margin:0 auto 10px;padding:7px 13px;
+ border:1px solid rgba(179,208,204,.6);border-radius:999px;
+ background:rgba(249,253,253,.94);color:#4b686a;
+ font-size:12px;font-weight:550;line-height:1.4;text-align:center;
+ box-shadow:0 4px 16px rgba(17,56,62,.045);
+ -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+}
+.hudPage.hudKeyboardOpen .hudComposerArea .hudRequestNotice{display:none}
+@media(max-width:430px){
+ .hudPage .hudComposerArea .hudRequestNotice{
+  font-size:11px;padding:7px 10px;margin-bottom:8px;
+ }
+}
+@media(forced-colors:active){
+ .hudPage .hudComposerArea .hudRequestNotice{
+  border-color:CanvasText;background:Canvas;color:CanvasText;box-shadow:none;
+ }
+}
