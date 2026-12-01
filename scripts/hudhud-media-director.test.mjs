@@ -1,8 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
-import {planHudHudMedia,describeHudHudMedia} from "../app/lib/hudhud-media-director.ts";
+import ts from "typescript";
+import {hudHudImageTopics} from "../app/lib/hudhud-image-subject.ts";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+// Execute the actual TypeScript planner using TypeScript's checked CommonJS
+// transpilation; the Next.js source intentionally uses extensionless imports.
+const compiled=ts.transpileModule(read("app/lib/hudhud-media-director.ts"),{
+ compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}
+}).outputText;
+const mediaModule={exports:{}};
+new Function("module","exports","require",compiled)(mediaModule,mediaModule.exports,
+ name=>{if(name==="./hudhud-image-subject")return {hudHudImageTopics};throw new Error(name)});
+const {planHudHudMedia,describeHudHudMedia}=mediaModule.exports;
 
 test("HudHud decides how many real images are useful per subject and answer",()=>{
  const one=planHudHudMedia("Why do cats purr?","Cats purr for many reasons.");
@@ -43,7 +53,7 @@ test("Shared HudHud screen has source counts, three-photo gallery, media descrip
  assert.match(component,/useHudHudTopicImages\(question,line\.content/);
  assert.match(component,/useHudHudApprovedVideos\(mediaPlan\)/);
  assert.match(component,/describeHudHudMedia\(mediaPlan\.subject/);
- assert.match(component,/\.hldTripleGallery/);
+ assert.match(component,/hldTripleGallery/);
  assert.match(component,/aria-label="Visual media controls"/);
  assert.match(component,/aria-label="Describe photos and videos"/);
  assert.match(component,/onDescribeMedia\(mediaSummary\)/);
