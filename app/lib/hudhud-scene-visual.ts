@@ -32,7 +32,9 @@ function topicFor(scene:HudHudVisualScene):Topic{
  if(kind)return TOPICS.find(t=>t.id===kind)!;
  const narration=scene.narration.slice(0,800);
  // Select from the passage being narrated, not from the full response.
- const direct=TOPICS.find(topic=>topic.pattern.test(narration));
+ const message=TOPICS.find(topic=>topic.id==="message")!;
+ const direct=message.pattern.test(narration)?message:
+  TOPICS.find(topic=>topic.pattern.test(narration));
  if(direct)return direct;
  // A sentence like "This led to a remarkable exchange" needs its
  // immediately preceding context, not the response's first paragraph.
