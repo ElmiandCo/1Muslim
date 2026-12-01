@@ -1,14 +1,75 @@
 import {NextRequest,NextResponse} from "next/server";
 import {adminDb} from "../../../../lib/stripe-unlocked";
+import {videoRegistry} from "../../../components/videoRegistry";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 type ApprovedVideo={videoId:string;title:string;source:"Approved DeepWatch"|"Brave Video Search";url:string;thumbnail:string};
 const cache=new Map<string,{time:number;videos:ApprovedVideo[]}>();
+/** Prophet-specific editorial matching: only approved registry entries or the
+ * first-party curated DeepWatch registry can appear. A mention of Medina in an
+ * unrelated political video is NOT a match for the Hijrah. */
+const PROPHETS:Record<string,string[]>={
+ muhammad:["muhammad","mohammed","messenger","seerah","sirah"],
+ musa:["musa","moses"],ibrahim:["ibrahim","abraham"],
+ yusuf:["yusuf","joseph"],nooh:["nooh","nuh","noah"],
+ isa:["isa","jesus"],adam:["adam"],yunus:["yunus","jonah"],
+ sulayman:["sulayman","solomon"],idris:["idris","idrees"]
+};
+type VideoRow={video_id:string|null;title:string|null;channel_title?:string|null;description?:string|null;
+ categories?:string[]|null;thumbnail_url?:string|null};
+const unwanted=/greater israel|destruction of medina|politics|geopolitic|israel palestine|war news/i;
+const prophetLookup=async(q:string):Promise<ApprovedVideo[]|null>=>{
+ const label=/^prophet (muhammad|musa|ibrahim|yusuf|nooh|isa|adam|yunus|sulayman|idris)\b/.exec(q);
+ if(!label)return null;
+ const name=label[1],aliases=PROPHETS[name],hijrah=/\bhijrah\b/.test(q);
+ const registryTitle=name==="muhammad"?
+  "title.ilike.%messenger%,title.ilike.%muhammad%,title.ilike.%prophet%,channel_title.ilike.%eternity%":
+  aliases.map(alias=>"title.ilike.%"+alias+"%").join(",");
+ let approved:VideoRow[]=[];
+ try{
+  const res=await adminDb().from("islamic_video_registry")
+   .select("video_id,title,channel_title,description,categories,thumbnail_url")
+   .eq("status","approved").or(registryTitle).limit(160);
+  if(!res.error)approved=res.data||[];
+ }catch{/* The independent first-party curated DeepWatch seed remains available. */}
+ const curated=videoRegistry.filter(v=>v.format==="desktop").map(v=>({
+  video_id:v.videoId,title:v.title,channel_title:"DeepWatch curated",
+  description:"",categories:v.categories||[v.category],thumbnail_url:null
+ }));
+ const seen=new Set<string>();
+ const ranked=[...approved,...curated].flatMap(row=>{
+  const title=String(row.title||"").trim(),id=String(row.video_id||"");
+  if(!/^[A-Za-z0-9_-]{11}$/.test(id)||!title||unwanted.test(title))return [];
+  const low=title.toLowerCase(),desc=String(row.description||"").toLowerCase().slice(0,1800);
+  const topicMatch=name==="muhammad"?
+   /\bo messenger\b|\bprophet muhammad\b|\blife of (?:the )?prophet\b|\bseerah\b|\bsirah\b/.test(low):
+   aliases.some(alias=>new RegExp("\\b"+alias+"\\b","i").test(title));
+  if(!topicMatch||seen.has(id))return [];
+  seen.add(id);
+  const episode=/\b(?:ep\.?|episode|part)\s*\d+/i.test(title)?7:0;
+  const specificity=aliases.some(alias=>low.includes(alias))?15:0;
+  const channel=/beyond eternity|towards eternity/i.test(String(row.channel_title||""))?18:0;
+  const stage=hijrah&&/hijrah|hijra|migration|abu bakr|cave|madinah|medina/i.test(title+" "+desc)?30:0;
+  const curatedScore=row.channel_title==="DeepWatch curated"?3:10;
+  const score=30+episode+specificity+channel+stage+curatedScore;
+  return [{id,title,score,thumbnail:row.thumbnail_url}];
+ }).sort((a,b)=>b.score-a.score||a.title.localeCompare(b.title)).slice(0,5);
+ // No unrelated Brave fallback for sacred biographies or named Prophets.
+ return ranked.map(v=>({
+  videoId:v.id,title:v.title,source:"Approved DeepWatch" as const,
+  url:"https://www.youtube.com/watch?v="+v.id,
+  thumbnail:typeof v.thumbnail==="string"&&/^https:\/\//.test(v.thumbnail)?
+   v.thumbnail:"https://i.ytimg.com/vi/"+v.id+"/hqdefault.jpg"
+ }));
+};
+
 const STOP=new Set(["video","videos","about","show","watch","footage","documentary","scene","film","clips","episode","please","from","the","and","that"]);
 const clean=(s:string)=>s.toLowerCase().replace(/[^a-z0-9 -]/g," ").trim().slice(0,64);
 export async function GET(request:NextRequest){
  const q=clean(request.nextUrl.searchParams.get("q")||"");
+ const prophetVideos=await prophetLookup(q);
+ if(prophetVideos)return NextResponse.json({videos:prophetVideos},{headers:{"Cache-Control":"public, max-age=0, s-maxage=60"}});
  const terms=q.split(/\s+/).filter(t=>t.length>=3&&!STOP.has(t)).slice(0,5);
  if(!terms.length)return NextResponse.json({videos:[]});
  const key=terms.sort((a,b)=>b.length-a.length)[0];
