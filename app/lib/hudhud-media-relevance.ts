@@ -74,6 +74,7 @@ export function hudHudPhotoRespectsUserSpecifications(title:string,question:stri
 }
 
 export function hudHudPhotoIsRelevant(title:string,question:string,passage:string):boolean{
+ if(!hudHudPhotoRespectsUserSpecifications(title,question))return false;
  // A named historical site must match *that actual place*; an unrelated
  // mountain, mosque, or portrait cannot stand in for the Cave of Hira.
  if(hudHudVerifiedPlaceSubject(question,passage)===HIRA_VISUAL_SUBJECT)
