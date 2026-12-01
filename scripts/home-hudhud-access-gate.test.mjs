@@ -1,0 +1,49 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import test from "node:test";
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+const gate=read("app/search/HomeHudHudAccessGate.tsx");
+const css=read("app/search/home-hudhud-access-gate.css");
+const home=read("app/search/page.tsx");
+
+test("Search Home starts with the new layered HudHud welcome design before questions",()=>{
+ assert.match(home,/import HomeHudHudAccessGate/);
+ assert.match(home,/accessChoice==="show"/);
+ assert.match(home,/<HomeHudHudAccessGate onYes=/);
+ assert.ok(home.indexOf('accessChoice==="show"')<home.indexOf('if(account==="member"&&!showAuth&&!submitted.trim())'));
+ assert.match(gate,/className="hgePhotoCard"/);
+ assert.match(gate,/className="hgeQuranCard"/);
+ assert.match(gate,/className="hgeDecision"/);
+ assert.match(gate,/id="hgeQuestion"/);
+ assert.match(gate,/Are you going to pay or not\?/);
+ assert.match(gate,/HUDHUD SAYS/);
+ assert.match(css,/\.hgePhotoCard/);
+ assert.match(css,/\.hgeQuranCard/);
+ assert.match(css,/@media\(max-width:560px\)/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
+});
+
+test("unpaid visitors must choose exactly Yes or No, and No enters free Home",()=>{
+ assert.match(gate,/Yes — Pay now/);
+ assert.match(gate,/No — Not now/);
+ assert.match(gate,/onClick=\{\(\)=>choose\(true\)\}/);
+ assert.match(gate,/onClick=\{\(\)=>choose\(false\)\}/);
+ assert.match(home,/if\(pay\)\{router\.push\("\/membership\?plan=security"\);return\}/);
+ assert.match(home,/setAccessChoice\("done"\)/);
+ assert.match(home,/sessionStorage\.setItem\(accessChoiceKey,"answered"\)/);
+ assert.match(home,/sessionStorage\.getItem\(key\)==="answered"/);
+ assert.match(gate,/No opens Search and your available free HudHud responses/);
+ assert.doesNotMatch(gate,/onClick=\{\(\)=>.*(?:fetch\("\/api\/stripe\/checkout|checkout\.sessions\.create)/);
+ assert.doesNotMatch(gate,/fetch\("\/api\/discover\/ask"/);
+});
+
+test("verified paid members bypass the gate, and status errors never lock the app",()=>{
+ assert.match(home,/fetch\("\/api\/stripe\/status",\{cache:"no-store",signal:controller\.signal\}\)/);
+ assert.match(home,/if\(status\.unlocked===true\)\{if\(active\)setAccessChoice\("done"\);return\}/);
+ assert.match(home,/if\(!response\.ok\)\{if\(active\)setAccessChoice\("done"\);return\}/);
+ assert.match(home,/catch\{if\(active\)setAccessChoice\("done"\);return\}/);
+ assert.match(home,/identity="member:"\+user\.id\+":"\+\(user\.last_sign_in_at\|\|"session"\)/);
+ assert.match(home,/params\.get\("q"\)\?\.trim\(\)\|\|params\.get\("auth"\)/);
+ assert.match(home,/accessChoice==="checking"/);
+ assert.doesNotMatch(home,/window\.location\.reload\(\)/);
+});
