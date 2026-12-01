@@ -41,6 +41,7 @@ const directVideo=(value:string)=>{
 const plain=(value:string)=>value.replace(/\*\*|__/g,"").trim();
 type VerifiedVerse={key:string;arabic:string;english:string;translation:string;source?:string};
 const verifiedQuoteCache=new Map<string,VerifiedVerse>();
+const recentPresentedPhotos:string[]=[]; // transient tab-local rotation, no personal data
 /** Only explicit, verse-numbered Qur’an citations qualify for first-party verified art. */
 const citedVerseKey=(text:string)=>{
  if(!/qur[’\x27]?an|quran|surah|sura|ayah|verse|al-anfal/i.test(text))return null;
@@ -114,6 +115,7 @@ export default function HudHudLayeredPresentation({
  // repeatedly reuse the first mosque image across the narrated storyline.
  const perScenePhotos=useMemo(()=>{
   const used=new Set<string>();
+  const recentlyShown=new Set(recentPresentedPhotos);
   return scenes.map((part,index)=>{
    if(part.kind==="verse")return null; // Scripture has its own typography.
    const first=part.kind==="image"||part.kind==="image-expanded"?part.image:
@@ -122,7 +124,12 @@ export default function HudHudLayeredPresentation({
    const rotated=mediaPhotos.length?
     [...mediaPhotos.slice(index%mediaPhotos.length),...mediaPhotos.slice(0,index%mediaPhotos.length)]:[];
    const candidates=[first,matching,...rotated,visuals[index]?.photo];
-   for(const item of candidates){
+   const fresh=[...candidates].filter(item=>{
+    if(!item)return false;
+    const src=safeGalleryUrl("thumbnailUrl" in item?item.thumbnailUrl:null)||safeGalleryUrl(item.imageUrl);
+    return Boolean(src&&!recentlyShown.has(src));
+   });
+   for(const item of [...fresh,...candidates]){
     if(!item)continue;
     const src=safeGalleryUrl("thumbnailUrl" in item?item.thumbnailUrl:null)||safeGalleryUrl(item.imageUrl);
     if(!src||used.has(src))continue;
@@ -132,6 +139,15 @@ export default function HudHudLayeredPresentation({
    return null; // No source match is better than repeating an unrelated photo.
   });
  },[scenes,mediaPhotos,visuals,question]);
+ useEffect(()=>{
+  for(const photo of perScenePhotos){
+   if(!photo?.src)continue;
+   const at=recentPresentedPhotos.indexOf(photo.src);
+   if(at>=0)recentPresentedPhotos.splice(at,1);
+   recentPresentedPhotos.push(photo.src);
+  }
+  if(recentPresentedPhotos.length>32)recentPresentedPhotos.splice(0,recentPresentedPhotos.length-32);
+ },[presentationKey,perScenePhotos]);
  const photo=perScenePhotos[chosen]||
   (chosen===liveIndex&&fallbackPhoto?.src&&!perScenePhotos.slice(0,chosen).some(item=>item?.src===fallbackPhoto.src)?
     fallbackPhoto:null);
