@@ -1086,11 +1086,11 @@ const [avatarPage,setAvatarPage]=useState(0);
       }}>
     {!embeddedEditorTab&&<ProfileOrbitStudio profile={profile} onEdit={()=>setEditing(false)} ashab={ashab} editing editorTab={tab}/>}
     
-    <div className="profileEditorToolbar">
-      <button type="button" className="ghost profileEditorClose" onClick={()=>{if(embeddedEditorTab)window.dispatchEvent(new Event("1muslim:close-settings"));else setEditing(false)}} aria-label="Close profile editor"><span aria-hidden="true">×</span>Close</button>
-      <strong>Edit Profile</strong>
+    {(!embeddedEditorTab||tab==="profile")&&<div className="profileEditorToolbar">
+      {!embeddedEditorTab&&<button type="button" className="ghost profileEditorClose" onClick={()=>setEditing(false)} aria-label="Close profile editor"><span aria-hidden="true">×</span>Close</button>}
+      <strong>{embeddedEditorTab?"Your details":"Edit Profile"}</strong>
       <button type="button" className="primary profileEditorSave" onClick={save} disabled={saving||colorSaving} aria-label="Save profile changes"><span className="profileEditorSaveIcon" aria-hidden="true">✓</span><span>{saving||colorSaving?"Saving…":<>Save<span className="profileEditorSaveExtended"> changes</span></>}</span></button>
-    </div>
+    </div>}
     <nav className="profileEditorNav" aria-label="Profile editor sections"><div className="profileTabs" ref={editorRailRef}>
       {PROFILE_EDITOR_SECTIONS.map(section=><button type="button" key={section.id} className={tab===section.id?"active":""} aria-pressed={tab===section.id} onClick={()=>setTab(section.id)}><span className="profileEditorTabGlyph" aria-hidden="true">{section.glyph}</span><span>{section.label}</span></button>)}
     </div><span className="profileEditorNavCue" aria-hidden="true">›</span></nav>{tab==="analytics"&&<section className="profileEditor" aria-label="Quran and profile analytics"><ProfileAnalytics inline userId={profile.id}/></section>}
@@ -1179,7 +1179,6 @@ const [avatarPage,setAvatarPage]=useState(0);
   </div>
  </section>}
     {tab==="header"&&<ProfileSpotlightEditor userId={profile.id}/>}
-    <ProfileContentSections userId={profile.id}/>
   </div>}<style>{`body:has(.profilePage){overflow-y:auto!important}.profilePage .muslimMobileDock,body:has(.profilePage) .muslimMobileDock{display:none!important}.profilePage{min-height:100dvh;overflow-x:hidden;overflow-y:visible!important}.profileShell{max-width:1100px;margin:0 auto;padding-bottom:110px!important;overflow:visible!important}.profileTabs{display:flex!important;gap:8px!important;overflow-x:auto!important;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:8px 4px 15px!important}.profileTabs::-webkit-scrollbar{display:none}.profileTabs button{flex:0 0 auto!important;scroll-snap-align:start;min-height:43px!important;border-radius:999px!important;padding:10px 16px!important;font-size:13px!important;letter-spacing:.01em!important;white-space:nowrap!important;transition:background .2s ease,border-color .2s ease!important}.profileTabs button.active{box-shadow:0 3px 16px rgba(19,110,79,.2)}.profileEditor textarea{min-height:70px!important;resize:vertical}.profileHero{padding-top:160px!important}.profileOverviewBody{padding-top:150px!important}.avatarPreview{min-height:100px!important;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:45px 20px 16px!important;overflow:visible!important}.avatarTransitionStage{overflow:visible!important}@media(max-width:640px){.profileShell{padding-left:12px!important;padding-right:12px!important}.profileTabs{position:sticky;top:0;z-index:20;backdrop-filter:blur(18px);background:rgba(9,33,29,.9);border-radius:16px}}`}</style><style>{`
 .profileCommandPage{background:#f3f7fc!important;color:#213954}
 .profileCoverBanner{height:clamp(155px,27vw,270px);background:linear-gradient(120deg,#c7d9ed,#eef5fc 55%,#8baed0);background-position:center;background-size:cover;border-radius:22px 22px 0 0;position:relative;overflow:hidden}
