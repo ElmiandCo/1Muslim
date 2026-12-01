@@ -389,6 +389,13 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     if(epoch!==audioEpoch.current||document.hidden)return;
     const scene=scenes[sceneIndex];
     setHomeStoryboard({...target,sceneIndex,activeChar:-1,playing:true});
+    // A photo can expand silently. Never send empty text to TTS and never
+    // play a whoosh over a deliberately quiet listening handoff.
+    if(!scene.narration.trim()){
+     setSpeechPending(false);
+     await wait(storySceneHoldMs(scene));
+     continue;
+    }
     if(audible){
      setSpeechPending(true);
      const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
@@ -599,7 +606,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     {voiceError&&!voiceNeedsTap&&<button type="button" className={"smhError smhErrorAction"+(voiceOn?" smhErrorNeutral":"")} role="status" onClick={()=>{setVoiceError("");if(!voiceOnRef.current)toggleVoice();else toggleMic()}}>{voiceError}</button>}
   </section>
   <div className="smhResponseSpace" data-has-request={request?"true":"false"}>
-   <SearchHudHudCardStack line={cardReply} storyboard={homeStoryboard} speaking={speaking}
+   <SearchHudHudCardStack line={cardReply} storyboard={homeStoryboard} speaking={speaking} listening={listening}
      preparing={thinking} night={night} question={request?.query||""}
      onPause={stopAudio} onDescribeMedia={description=>say(description)} onPlayFrom={sceneIndex=>{
        if(!homeImageReply.current)return;

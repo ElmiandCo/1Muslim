@@ -43,6 +43,26 @@ export function storyExcerpt(text:string,limit=25):string{
  const words=wordList(sentence);
  return words.length>limit?words.slice(0,limit).join(" ")+"…":sentence.slice(0,300);
 }
+/** A short, opt-in follow-up only when the visible image subject suggests a
+ * useful choice. Unknown topics deliberately yield to the existing mic flow
+ * instead of padding narration with generic instructions. */
+export function hudHudImageClarifyingQuestion(subject:string):string|null{
+ const topic=subject.toLowerCase();
+ if(/\b(?:cars?|vehicles?|sedans?|suvs?|trucks?|coupe|nissan|bmw|mercedes|ferrari|porsche|tesla|toyota|honda|ford|audi|chevrolet|hyundai|kia|mazda)\b/.test(topic))
+  return "Would you like to know this car's model details, performance, or price?";
+ if(/\b(?:cats?|kittens?|felines?)\b/.test(topic))
+  return "Are you curious about this cat's breed, behavior, or care?";
+ if(/\b(?:dogs?|puppies?|canines?)\b/.test(topic))
+  return "Would you like to know the breed, behavior, or care of this dog?";
+ if(/\b(?:birds?|parrots?|eagles?|owls?)\b/.test(topic))
+  return "Would you like to know what kind of bird this is or how it behaves?";
+ if(/\b(?:phones?|laptops?|computers?|devices?|gadgets?|robots?|cameras?)\b/.test(topic))
+  return "Would you like to know how it works, its features, or the price?";
+ if(/\b(?:food|dishes|recipes?|meals?|cuisine)\b/.test(topic))
+  return "Would you like the ingredients, a recipe, or more about this dish?";
+ return null;
+}
+
 export function shortStoryAnswer(text:string):string{
  const clean=text.replace(/\s+/g," ").trim();
  const sentences=clean.match(/[^.!?]+[.!?]+(?:\s|$)/g)?.map(s=>s.trim()).filter(Boolean)||[];
@@ -97,17 +117,24 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
   Boolean(image&&https(image.imageUrl)&&https(image.thumbnailUrl)&&https(image.pageUrl)
    &&typeof image.title==="string"&&typeof image.source==="string"));
  if(verifiedImages.length){
-  // Prefer actual source-backed photos in a visual-first, three-beat sequence.
-  // Announce the subject rather than reading "Here is an image" boilerplate.
+  // The opening photo stays factual; follow-ups are short and relevant, not
+  // stock narration. A quiet or unknown subject never needs an extra slide.
   const subject=line.presentation?.kind==="image"?line.presentation.query.trim():"";
   const spokenSubject=storyExcerpt(subject||verifiedImages[0].title,13).replace(/[.!?]+$/,"");
   scenes.push({kind:"image",image:verifiedImages[0],
    narration:"Here is "+spokenSubject+"."});
+  const briefReply=line.content.trim();
+  const imageOnly=line.presentation?.kind==="image"&&briefReply.length<=200
+   &&(!briefReply||/^(?:Here (?:are real photos|is a photo)(?: of\b|\.)|Let['’]s explore\b)/i.test(briefReply))
+   &&!line.verses?.length&&!line.verifiedHadith&&!line.matches?.length;
+  const followUp=imageOnly?hudHudImageClarifyingQuestion(verifiedImages[0].title+" "+subject):null;
+  // Preserve the cinematic image expansion without requiring filler
+  // speech. When a useful question exists, ask it just once here; the
+  // following gallery is a quiet beat before the existing mic resumes.
   scenes.push({kind:"image-expanded",image:verifiedImages[0],
-   narration:"Take a closer look."});
+   narration:followUp||""});
   if(verifiedImages.length>1)
-   scenes.push({kind:"gallery",images:verifiedImages.slice(1),
-    narration:"Here are more photographs to explore."});
+   scenes.push({kind:"gallery",images:verifiedImages.slice(1),narration:""});
  }
  const verse=line.verses?.[0];
  if(verse&&/^\d{1,3}:\d{1,3}$/.test(verse.key)&&Number(verse.key.split(":")[0])>=1&&Number(verse.key.split(":")[0])<=114
@@ -166,6 +193,7 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
 /** Timed fallbacks respect a sensible minimum for reading when muted or
  * speech events are not reported by iOS. No elapsed timer runs off-screen. */
 export function storySceneHoldMs(scene:HudHudStoryScene):number{
+ if(!scene.narration.trim())return 700; // Quiet visual beat; no fake speech or microphone state.
  const reading=scene.kind==="verse"?wordList(scene.verse.english).length:
   scene.kind==="hadith"?wordList(scene.hadith.excerpt).length:
   scene.kind==="answer"?wordList(scene.text).length:wordList(scene.narration).length;

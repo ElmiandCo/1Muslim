@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import test from "node:test";
-import {buildHudHudStoryboard,shortStoryAnswer,storyExcerpt,storySceneHoldMs,approximateStoryWordChar,requestedIllustratedVerseKey}
+import {buildHudHudStoryboard,hudHudImageClarifyingQuestion,shortStoryAnswer,storyExcerpt,storySceneHoldMs,approximateStoryWordChar,requestedIllustratedVerseKey}
  from "../app/lib/hudhud-storyboard.ts";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const image={title:"A playful brown dog",imageUrl:"https://commons.wikimedia.org/dog.jpg",thumbnailUrl:"https://commons.wikimedia.org/dog-small.jpg",pageUrl:"https://commons.wikimedia.org/wiki/Dog",source:"Wikimedia Commons"};
@@ -16,7 +16,8 @@ test("single HudHud answer sequences independently sourced image, Quran, cited h
  assert.equal(story[2].verse.arabic,verse.arabic);
  assert.equal(story[3].hadith.sourceUrl,hadith.sourceUrl);
  assert.equal(story[4].text,"Faith encourages care for others.");
- assert.ok(story.every(s=>s.narration.length>0));
+ assert.ok(story.filter(s=>s.kind!=="image-expanded").every(s=>s.narration.length>0));
+ assert.equal(story[1].narration,"","substantive answers get a silent expanded photo");
 });
 test("image requests deliver up to fifteen provider-backed photos in swipeable three-image grids",()=>{
  const photos=Array.from({length:15},(_,i)=>({...image,title:"Photo "+(i+1),
@@ -67,6 +68,35 @@ test("image requests deliver up to fifteen provider-backed photos in swipeable t
  assert.doesNotMatch(stage,/>Replay ↻<\/button>/);
 });
 
+test("image follow-ups ask one useful question and then yield to the existing listening flow",()=>{
+ const car={...image,title:"Dark green Nissan Z sports car"};
+ const cars=buildHudHudStoryboard({role:"assistant",content:"Here are real photos of this car.",
+  presentation:{kind:"image",query:"Nissan sports car"},images:[car]});
+ assert.deepEqual(cars.map(s=>s.kind),["image","image-expanded"]);
+ assert.match(cars.at(-1).narration,/model details, performance, or price/);
+ assert.ok(cars.every(s=>!s.narration.includes("Take a closer look")));
+ const gallery=buildHudHudStoryboard({role:"assistant",content:"Here are real photos of cats.",
+  presentation:{kind:"image",query:"cats"},images:[image,{...image,imageUrl:"https://commons.wikimedia.org/other.jpg"}]});
+ assert.deepEqual(gallery.map(s=>s.kind),["image","gallery"]);
+ assert.match(gallery[1].narration,/cat's breed, behavior, or care/);
+ assert.equal(gallery[2].narration,"","gallery is quiet before hands-free listening resumes");
+ const unknown=buildHudHudStoryboard({role:"assistant",content:"Here is a photo.",
+  presentation:{kind:"image",query:"a unique sculpture"},images:[{...image,title:"Unidentified sculpture"}]});
+ assert.deepEqual(unknown.map(s=>s.kind),["image","image-expanded"],"preserve image expansion");
+ assert.equal(unknown.at(-1).narration,"","unknown photos do not trigger filler speech");
+ assert.equal(storySceneHoldMs(unknown.at(-1)),700,"quiet visual beat is short");
+ const explanation=buildHudHudStoryboard({role:"assistant",
+  content:"This Nissan Z has a rich history and specific specifications that we should explain.",
+  presentation:{kind:"results",query:"Nissan Z"},images:[car]});
+ assert.equal(explanation[1].kind,"image-expanded");
+ assert.equal(explanation[1].narration,"","avoid speaking over substantive answers");
+ const detailedPhoto=buildHudHudStoryboard({role:"assistant",
+  content:"The Nissan Z uses a twin-turbo V6. Its performance and pricing depend on the model year.",
+  presentation:{kind:"image",query:"Nissan Z"},images:[car]});
+ assert.deepEqual(detailedPhoto.map(s=>s.kind),["image","image-expanded","answer"]);
+ assert.equal(detailedPhoto[1].narration,"","substantive photo explanations get no question");
+ assert.equal(hudHudImageClarifyingQuestion("Unspecified photograph"),null);
+});
 test("generic AI-produced hadith claims never become a verified citation scene",()=>{
  const fake={role:"assistant",content:"The model says this hadith is authentic.",verifiedHadith:{
   verified:true,collection:"Sahih Bukhari",number:"123",excerpt:"Invented content",sourceUrl:"https://example.org/hadith"}};

@@ -18,6 +18,7 @@ type Props={
   question?:string;
   storyboard?:HudHudStoryboardPlayback|null;
   speaking?:boolean;
+  listening?:boolean;
   fallbackPhoto?:Photo|null;
   onPause?:()=>void;
   onPlayFrom?:(index:number)=>void;
@@ -48,7 +49,7 @@ const youtubeId=(value:string|null):string|null=>{
 };
 
 export default function HudHudLayeredPresentation({
- line,question="",storyboard=null,speaking=false,fallbackPhoto=null,onPause,onPlayFrom,onDescribeMedia
+ line,question="",storyboard=null,speaking=false,listening=false,fallbackPhoto=null,onPause,onPlayFrom,onDescribeMedia
 }:Props){
  const scenes=useMemo(()=>buildHudHudStoryboard(line),[line]);
  const visuals=useMemo(()=>buildHudHudSceneVisuals(scenes),[scenes]);
@@ -125,7 +126,7 @@ export default function HudHudLayeredPresentation({
  const mediaSummary=describeHudHudMedia(mediaPlan.subject,mediaPhotos,
   approvedVideos.length?approvedVideos:video?[{title:video.title}]:[]);
  const activeText=scene?.kind==="verse"?scene.verse.english:scene?.kind==="hadith"?scene.hadith.excerpt:
-  scene?.kind==="passage"?scene.narration:scene?.kind==="answer"?scene.text:scene?.narration||line.content;
+  scene?.kind==="passage"?scene.narration:scene?.kind==="answer"?scene.text:scene?scene.narration:line.content;
  const displayText=plain(activeText);
  const activeChar=storyboard?.playing&&chosen===liveIndex?Math.min(Math.max(storyboard.activeChar,0),activeText.length):0;
  const spokenChars=activeChar?plain(activeText.slice(0,activeChar)).length:0;
@@ -231,7 +232,7 @@ export default function HudHudLayeredPresentation({
    </aside>}
   <article className="hldText" tabIndex={0} aria-label="Bring HudHud's spoken explanation to the front"
     onPointerDownCapture={()=>bringForward("text")} onFocus={()=>bringForward("text")}>
-   <header><span className="hldWave" aria-hidden="true">▥</span><strong>{scene?.kind==="verse"?"THE QUR’AN":scene?.kind==="hadith"?"HADITH":"HUDHUD PRESENTING"}</strong></header>
+   <header><span className="hldWave" aria-hidden="true">▥</span><strong>{scene?.kind==="verse"?"THE QUR’AN":scene?.kind==="hadith"?"HADITH":listening?"HUDHUD LISTENING":scene&&!scene.narration.trim()?"HUDHUD · PHOTO":"HUDHUD PRESENTING"}</strong></header>
    <div className="hldTextScroll">
     {scene?.kind==="verse"&&<div className="hldVerse">
        <small>{scene.verse.key}</small>
@@ -239,7 +240,7 @@ export default function HudHudLayeredPresentation({
        <small>English translation · {scene.verse.translation}</small>
      </div>}
     {scene?.kind==="hadith"&&<small className="hldSource">{scene.hadith.collection} {scene.hadith.number}</small>}
-    <p>{spokenChars>0?<><mark>{displayText.slice(0,spokenChars)}</mark>{displayText.slice(spokenChars)}</>:displayText}</p>
+    {displayText&&<p>{spokenChars>0?<><mark>{displayText.slice(0,spokenChars)}</mark>{displayText.slice(spokenChars)}</>:displayText}</p>}
     {scene?.kind==="hadith"&&<a href={scene.hadith.sourceUrl} target="_blank" rel="noopener noreferrer">Verify hadith ↗</a>}
    </div>
   </article>
