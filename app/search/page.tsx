@@ -6,6 +6,7 @@ import "./search-feature-rails.css";
 import "./search-hudhud-cards.css";
 import SearchFeatureRails from "./SearchFeatureRails";
 import SearchHudHudCardStack from "./SearchHudHudCardStack";
+import HomeHudHudAccessGate from "./HomeHudHudAccessGate";
 import HudHudShutdownScene from "../preview/shutdown/HudHudShutdownScene";
 import {HOME_GALLERY_SEARCH_KEY} from "./search-home-gallery-data";
 import SearchMemberHome from "./SearchMemberHome";
@@ -144,6 +145,52 @@ export default function SearchHub() {
   },[]);
   const dismissEntryIntro=()=>setEntryIntro("done");
   const [account,setAccount]=useState<"checking"|"guest"|"member">("checking");
+  // Unpaid first-time Home visitors choose Yes or No before interactive
+  // HudHud is mounted. No means continue with normal free conversations.
+  const [accessChoice,setAccessChoice]=useState<"checking"|"show"|"done">("checking");
+  const [accessChoiceKey,setAccessChoiceKey]=useState("");
+  useEffect(()=>{
+    if(account==="checking"){setAccessChoice("checking");return}
+    let active=true;
+    const controller=new AbortController();
+    const timeout=window.setTimeout(()=>controller.abort(),6000);
+    void (async()=>{
+      // Explicit searches, authentication and previews must never be hijacked.
+      const params=new URLSearchParams(window.location.search);
+      if(params.get("q")?.trim()||params.get("auth")||params.get("intro")==="1"){
+        if(active)setAccessChoice("done");return;
+      }
+      let identity="guest";
+      if(account==="member"){
+        try{
+          const {data:{user},error}=await createClient().auth.getUser();
+          if(error||!user){if(active)setAccessChoice("done");return}
+          identity="member:"+user.id;
+        }catch{if(active)setAccessChoice("done");return}
+      }
+      const key="1muslim:home-access-choice:v1:"+identity;
+      if(!active)return;
+      setAccessChoiceKey(key);
+      try{if(sessionStorage.getItem(key)==="answered"){setAccessChoice("done");return}}catch{}
+      if(account==="member"){
+        // Verified paid subscriptions bypass the prompt. Status failure
+        // fails open to Search; never pressure a possibly paid user to repay.
+        try{
+          const response=await fetch("/api/stripe/status",{cache:"no-store",signal:controller.signal});
+          if(!response.ok){if(active)setAccessChoice("done");return}
+          const status=await response.json() as {unlocked?:boolean};
+          if(status.unlocked===true){if(active)setAccessChoice("done");return}
+        }catch{if(active)setAccessChoice("done");return}
+      }
+      if(active)setAccessChoice("show");
+    })().finally(()=>window.clearTimeout(timeout));
+    return()=>{active=false;controller.abort();window.clearTimeout(timeout)};
+  },[account]);
+  const chooseHomeAccess=(pay:boolean)=>{
+    try{if(accessChoiceKey)sessionStorage.setItem(accessChoiceKey,"answered")}catch{}
+    if(pay){router.push("/membership?plan=security");return}
+    setAccessChoice("done");
+  };
   useEffect(()=>{
     let active=true;
     const db=createClient();
@@ -292,6 +339,10 @@ export default function SearchHub() {
   // Full directory results remain available on explicit /search?q= deep links.
   if(entryIntro==="open"&&!showAuth&&!submitted.trim()&&!query.trim())
     return <HudHudShutdownScene onExit={dismissEntryIntro}/>;
+  if(!showAuth&&!submitted.trim()&&!query.trim()&&accessChoice==="checking")
+    return <main className="hgeChecking" role="status" aria-label="Checking HudHud access"><span>1Muslim<small>.Live</small></span><p>Preparing your welcome…</p></main>;
+  if(!showAuth&&!submitted.trim()&&!query.trim()&&accessChoice==="show")
+    return <HomeHudHudAccessGate onYes={()=>chooseHomeAccess(true)} onNo={()=>chooseHomeAccess(false)}/>;
   if(account==="member"&&!showAuth&&!submitted.trim())return <SearchMemberHome onSignOut={signOut} onOpenResults={term=>commit(term,"push")}/>;
   return <main ref={magneticRoot} className={"dsPage "+(homeMode?"dsHomeMode dsIntro"+(introStage==="pending"?"Pending":introStage==="playing"?"Playing":"Done"):"dsResultsMode "+(resultsNight?"dsResultsNight":"dsResultsDay"))+(showAuth?" dsInlineAuthOpen":"")+(authLeaving?" dsInlineAuthLeaving":"")}>
     <nav className="dsHomeUtilities" aria-label="Account shortcuts">
