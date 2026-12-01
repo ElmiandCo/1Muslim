@@ -127,3 +127,76 @@
 .gscNight .gscHudPanel .scAiSection{border-color:#263132!important}
 .gscNight .gscInlineProfile .scEmbeddedProfile :is(.profileEditor,.avatarEditor,.headerEditor,.profileEditorToolbar,.avatarSettingsCard,.headerSettingsCard){background:transparent!important}
 @media(prefers-reduced-motion:reduce){.gscSheet{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
+
+
+/* Embedded identity cleanup — Dec 2026.
+   Only the Settings sheet is affected; public profile posts remain in Profile. */
+.gscInlineProfile .scEmbeddedProfile .profileEditorToolbar{
+ display:flex!important;align-items:center!important;justify-content:space-between!important;
+ min-height:48px!important;padding:4px 0 10px!important;gap:10px!important;
+ margin:0 0 10px!important;background:transparent!important;box-shadow:none!important;
+}
+.gscInlineProfile .scEmbeddedProfile .profileEditorToolbar strong{
+ font-size:13px!important;line-height:1.35!important;letter-spacing:0!important;
+}
+.gscInlineProfile .scEmbeddedProfile .profileEditorToolbar .profileEditorSave{
+ min-width:118px!important;min-height:44px!important;padding:10px 15px!important;
+ font-size:13px!important;flex-shrink:0!important;
+}
+.gscInlineProfile .scEmbeddedProfile .profileEditorNav{
+ margin:0 0 16px!important;box-shadow:none!important;
+}
+.gscInlineProfile .scEmbeddedProfile .profileEditorNav .profileTabs{
+ background:transparent!important;backdrop-filter:none!important;
+ padding:5px 0 9px!important;gap:8px!important;
+}
+.gscInlineProfile .scEmbeddedProfile .profileShell>.profileEditor{
+ padding:8px 1px 18px!important;
+}
+.gscNight .gscInlineProfile .scEmbeddedProfile :is(.profileEditor,.avatarEditor,.headerEditor) :is(h2,h3,label,p),
+.gscNight .gscInlineProfile .scEmbeddedProfile .profileEditorToolbar strong{
+ color:#edf5f0!important;
+}
+.gscNight .gscInlineProfile .scEmbeddedProfile :is(.profileEditor,.avatarEditor,.headerEditor) :is(.fieldNote,.muted,small,.eyebrow),
+.gscNight .gscInlineProfile .scEmbeddedProfile .profileEditor .editorIntro{
+ color:#b8cec4!important;
+}
+.gscNight .gscInlineProfile .scEmbeddedProfile .profileEditorNav{
+ border-color:#365149!important;background:#121e1e!important;
+}
+.gscNight .gscInlineProfile .scEmbeddedProfile .profileEditorNav .profileTabs button{
+ color:#d6e6df!important;background:#182726!important;
+ border-color:#3a554c!important;
+}
+.gscNight .gscInlineProfile .scEmbeddedProfile .profileEditorNav .profileTabs button.active{
+ color:#eafbf3!important;background:#284b3e!important;
+ border-color:#75b199!important;
+}
+.gscNight .gscInlineProfile .scEmbeddedProfile :is(.profileEditor,.avatarEditor,.headerEditor) :is(input,textarea,select){
+ color:#213b55!important;background:#f7fafc!important;
+ border:1px solid #d0dce5!important;
+}
+.gscNight .gscInlineProfile .scEmbeddedProfile :is(.profileEditor,.avatarEditor,.headerEditor) :is(input,textarea,select):disabled{
+ color:#314658!important;background:#d8dee2!important;opacity:1!important;
+}
+@media(max-width:700px){
+ .gscInlineProfile .scEmbeddedProfile .profileEditor .formGrid{
+  grid-template-columns:minmax(0,1fr)!important;gap:12px!important;
+ }
+ .gscInlineProfile .scEmbeddedProfile .profileEditor .formGrid label{
+  min-width:0!important;width:100%!important;
+ }
+ .gscInlineProfile .scEmbeddedProfile .profileEditor .formGrid :is(input,textarea,select){
+  min-width:0!important;width:100%!important;
+ }
+ .gscInlineProfile .scEmbeddedProfile .avatarChoiceGrid .avatarChoice,
+ .gscInlineProfile .scEmbeddedProfile .avatarChoiceGrid .avatarUploadTile{
+  flex:0 0 clamp(132px,40vw,169px)!important;min-width:0!important;
+ }
+ .gscInlineProfile .scEmbeddedProfile .profileEditorToolbar{margin-bottom:5px!important}
+}
+@media(prefers-reduced-motion:reduce){
+ .gscInlineProfile .scEmbeddedProfile .profileEditorNav .profileTabs button{
+  transition:none!important;transform:none!important;
+ }
+}
