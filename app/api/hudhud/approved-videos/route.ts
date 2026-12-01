@@ -74,8 +74,13 @@ const STOP=new Set(["video","videos","about","show","watch","footage","documenta
 const clean=(s:string)=>s.toLowerCase().replace(/[^a-z0-9 -]/g," ").trim().slice(0,64);
 export async function GET(request:NextRequest){
  const q=clean(request.nextUrl.searchParams.get("q")||"");
+ const recent=cache.get(q);
+ if(recent&&Date.now()-recent.time<120000)return NextResponse.json({videos:recent.videos});
  const prophetVideos=await prophetLookup(q);
- if(prophetVideos)return NextResponse.json({videos:prophetVideos},{headers:{"Cache-Control":"public, max-age=0, s-maxage=60"}});
+ if(prophetVideos){
+  cache.set(q,{time:Date.now(),videos:prophetVideos});
+  return NextResponse.json({videos:prophetVideos},{headers:{"Cache-Control":"public, max-age=0, s-maxage=60"}});
+ }
  const terms=q.split(/\s+/).filter(t=>t.length>=3&&!STOP.has(t)).slice(0,5);
  if(!terms.length)return NextResponse.json({videos:[]});
  const key=terms.sort((a,b)=>b.length-a.length)[0];
