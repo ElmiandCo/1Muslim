@@ -39,6 +39,10 @@ check(false,"Wildlife and animals","Which is the fastest land animal?");
 check(true,"United States Constitution We the People manuscript","When was the US Constitution adopted?");
 check(false,"Indian Constitution document","When was the US Constitution adopted?");
 check(false,"White House garden","When was the US Constitution adopted?");
+check(false,"Washington Monument in America","When was the United States founded?",
+ "The Constitution was adopted in 1787 and took effect in 1789.");
+check(true,"United States Constitution We the People","When was the United States founded?",
+ "The Constitution was adopted in 1787 and took effect in 1789.");
 assert.equal(chooser.selectHudHudScenePhoto([
  {title:"Beagle puppy portrait",imageUrl:"https://example.com/dog",pageUrl:"https://example.com/dog"},
  {title:"Cheetah sprinting",imageUrl:"https://example.com/cheetah",pageUrl:"https://example.com/cheetah"}
