@@ -5,7 +5,7 @@
 const PRIVATE=/\b(?:my|mine|our|ours|private|password|passcode|account|profile|address|email|phone|medical|diagnosis|bank|credit|ssn|social security|secret|confidential|relationship|therapy|symptoms)\b/i;
 const BLOCKED=/\b(?:log\s*in|sign\s*in|reset\s*password|checkout|subscribe|membership|payment|billing)\b/i;
 const HERO=/\b(spider[ -]?man|peter parker|batman|superman|wonder woman|iron man|captain america|black panther|deadpool|the avengers|hulk|thor|wolverine)\b/i;
-const ANIMAL=/\b(cats?|kittens?|dogs?|puppies?|moose|deer|horses?|birds?|eagles?|elephants?|lions?|tigers?|pandas?|rabbits?|wolves?|dolphins?|whales?|penguins?|giraffes?|bears?)\b/i;
+const ANIMAL=/\b(cheetahs?|leopards?|jaguars?|cats?|kittens?|dogs?|puppies?|moose|deer|horses?|birds?|eagles?|elephants?|lions?|tigers?|pandas?|rabbits?|wolves?|dolphins?|whales?|penguins?|giraffes?|bears?)\b/i;
 const PRODUCT=/\b(iPhone(?:\s+\d{1,2})?|iPad|MacBook|Tesla|Cybertruck|Lamborghini|Ferrari|Porsche|Mercedes(?:-Benz)?|Toyota|BMW|Ford Mustang|Range Rover|PlayStation|Xbox|Nintendo Switch|robotics|satellites?|rocket launch|solar panels?)\b/i;
 const LANDMARK=/\b(Eiffel Tower|Statue of Liberty|Grand Canyon|Mount Everest|Niagara Falls|Golden Gate Bridge|Hollywood|Silicon Valley|Yosemite National Park|Lake Tahoe|Death Valley|Tokyo|Paris|London|New York City|Los Angeles|San Francisco|San Diego|Sacramento|Mecca|Makkah|Medina|Madinah|Kaaba|Burj Khalifa|Great Wall of China|pyramids of Giza|Mars|Jupiter|Saturn|Moon|Sun)\b/i;
 const US_STATES=/(?:Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming)/;
@@ -16,6 +16,10 @@ const GENERIC=/\b(artificial intelligence|machine learning|smartphones?|computer
 export function hudHudImageSubject(question:string,answer=""):string|null{
  const q=question.trim().slice(0,320);
  if(!q||PRIVATE.test(q)||BLOCKED.test(q)||/\b\d{6,}\b|@/.test(q))return null;
+ // A named subject outranks a generic word like "animal", "people" or "history".
+ if(/\b(?:cheetahs?|fastest land animal)\b/i.test(q))return "cheetah";
+ if(/\b(?:constitution|constitutional convention|we the people|founding document|us founding)\b/i.test(q)&&
+  /\b(?:u\.?s\.?|american|america|united states|constitution|1787|1789|founding)\b/i.test(q))return "US Constitution";
  const hero=q.match(HERO);
  if(hero){
   let name=hero[1].replace(/spider[ -]?man/i,"Spider-Man").replace(/peter parker/i,"Spider-Man");
@@ -49,7 +53,9 @@ export function hudHudImageSubject(question:string,answer=""):string|null{
  * Never sends the spoken answer; extracts at most two named public places.
  */
 export function hudHudImageTopics(question:string,answer:string):string[]{
- const primary=hudHudImageSubject(question,answer);
+ const primary=hudHudImageSubject(question,answer)||
+  (/\b(?:constitution|constitutional convention)\b/i.test(question+" "+answer)&&
+   /\b(?:1787|1789|united states|american|u\.?s\.?)\b/i.test(question+" "+answer)?"US Constitution":null);
  if(!primary)return [];
  const topics=[primary];
  const publicPlace=primary.match(STATE)||primary.match(COUNTRIES);
