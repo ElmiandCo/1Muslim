@@ -748,3 +748,49 @@
 .hs-open .hsBackdropCinematic>i{
  background:linear-gradient(180deg,#ffffffa8 0%,#fffffff0 69%,#fff 100%);
 }
+
+
+/* One-day HudHud Friday ownership celebration. Scoped to the existing
+   closable entrance scene. This is not an entitlement or payment gate. */
+.hs-celebration{background:linear-gradient(155deg,#fff 5%,#f4f8ff 48%,#fff2fd 100%);}
+.hs-celebration .hsEmergency{opacity:1;background:linear-gradient(90deg,#804dff,#e929d9,#00cce9);box-shadow:0 0 24px #d535e855}
+.hs-celebration .hsBackdropCinematic{opacity:.08;filter:blur(12px) saturate(.8)}
+.hs-celebration .hsStagePerspective{display:flex;align-items:center;justify-content:center;min-height:370px}
+.hsFridayBird{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;width:min(340px,100%);padding:13px;border:1px solid #eddbff;border-radius:28px;background:linear-gradient(160deg,#ffffffed,#fcf5ffec);box-shadow:0 22px 65px #663fc62b;animation:hsFridayRise .8s ease both}
+.hsFridayBirdHalo{position:absolute;inset:13% 8% 24%;border-radius:50%;background:conic-gradient(from 10deg,#fe45d6,#6341fa,#17e3f1,#fe45d6);filter:blur(36px);opacity:.45;pointer-events:none}
+.hsFridayBird img{position:relative;z-index:1;display:block;width:min(218px,75%);aspect-ratio:1;object-fit:contain;border-radius:25px;filter:drop-shadow(0 9px 19px #7a43bc66)}
+.hsFridayBird strong{z-index:1;margin-top:4px;color:#33286f;font-size:19px;letter-spacing:.27em;font-weight:850}
+.hsFridayBird small{z-index:1;color:#685f84;font-size:11px;font-weight:650;text-align:center}
+.hsFridayAnnouncement{position:absolute;z-index:4;right:-1%;bottom:3%;max-width:68%;padding:15px 19px;border:1px solid #ffffffeb;border-radius:21px;background:#ffffffed;box-shadow:0 22px 42px #33456e29;transform:rotate(3deg);animation:hsFridayRise .95s .18s ease both}
+.hsFridayAnnouncement span{display:block;color:#6d3a9f;font-weight:860;font-size:10px;letter-spacing:.13em}
+.hsFridayAnnouncement strong{display:block;font-size:clamp(19px,2.6vw,29px);color:#242f4d;line-height:1.15;margin:6px 0}
+.hsFridayAnnouncement p{font-size:12px;line-height:1.4;color:#43536c;margin:0 0 7px}
+.hsFridayAnnouncement small{color:#6c7182;font-size:10px}
+.hs-celebration .hsHeadline{color:#2d285d}
+.hs-celebration .hsHeadlineKicker{color:#8b3ac8}
+.hs-celebration .hsScriptBody{max-width:510px}
+.hs-celebration .hsSaid{border-color:#cbd5fb}
+.hsFridayActions{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;width:min(700px,100%);padding:15px;text-align:center;border:1px solid #ece5f6;border-radius:23px;background:#ffffffdd;box-shadow:0 12px 36px #394a7b11}
+.hsFridayActions>.hsGreen,.hsFridayActions>.hsDecline{display:inline-flex;align-items:center;justify-content:center;flex:1 1 210px;min-height:50px;border-radius:14px;text-align:center}
+.hsFridayActions>p{flex-basis:100%;margin:4px 0 0;color:#34416d;font-size:12px;font-weight:720}
+.hsFridayActions>small{flex-basis:100%;color:#657082;font-size:11px}
+@keyframes hsFridayRise{from{opacity:0;transform:translateY(24px) scale(.95)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:680px){
+ .hs-celebration .hsStagePerspective{height:245px;min-height:245px}
+ .hsFridayBird{max-width:78%;height:222px;padding:8px}
+ .hsFridayBird img{width:132px}
+ .hsFridayBird strong{font-size:14px;margin:0}
+ .hsFridayBird small{font-size:9px}
+ .hsFridayAnnouncement{max-width:61%;right:0;bottom:-10px;padding:10px 11px;border-radius:16px}
+ .hsFridayAnnouncement span{font-size:8px;letter-spacing:.07em}
+ .hsFridayAnnouncement strong{font-size:16px;margin:3px 0}
+ .hsFridayAnnouncement p{font-size:10px}
+ .hsFridayAnnouncement small{font-size:8px}
+ .hs-celebration .hsStage{gap:8px}
+ .hs-celebration .hsScript{padding-top:20px}
+ .hs-celebration .hsHeadline{font-size:clamp(30px,9vw,42px)}
+ .hsFridayActions{gap:8px;padding:12px;margin-top:0}
+ .hsFridayActions>.hsGreen,.hsFridayActions>.hsDecline{flex-basis:100%;min-height:44px}
+ .hsFridayActions>p{font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){.hsFridayBird,.hsFridayAnnouncement{animation:none}}
