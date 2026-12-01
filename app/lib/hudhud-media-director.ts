@@ -18,7 +18,7 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
  const complex=wordCount>150||topics.length>1;
  const explicitCount=question.match(/\b(\d{1,2})\s*(?:images?|photos?|pictures?)\b/i);
  const requested=explicitCount?Number(explicitCount[1]):null;
- const base=wordCount<=35?3:wordCount<=90?6:wordCount<=160?9:12;
+ const base=wordCount<=35?6:wordCount<=90?9:wordCount<=160?12:15;
  const photoTarget=subject?Math.min(15,Math.max(1,
   requested!==null?requested:imageRequested?Math.max(base,9):complex?Math.max(base,9):base)):0;
  const videoTarget=subject&&(videoRequested||wordCount>110)?
