@@ -581,6 +581,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   <div className="smhResponseSpace" data-has-request={request?"true":"false"}>
    <SearchHudHudCardStack line={cardReply} storyboard={homeStoryboard} speaking={speaking}
      preparing={thinking} night={night} question={request?.query||""}
+     onPause={stopAudio} onPlayFrom={sceneIndex=>{
+       if(!homeImageReply.current)return;
+       voiceOnRef.current=true;setHudHudVoiceEnabled(true);setVoiceOn(true);soundIntroGate.current=false;
+       const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());player.prime();
+       playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index,sceneIndex);
+     }}
      introText="As-salamu alaykum. I'm HudHud. Welcome back. What can I help you explore today?"/>
    {/* The overlapping two-card presenter is the default answer experience.
        Keep the authoritative complete answer, evidence and media mounted for
