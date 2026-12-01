@@ -17,7 +17,7 @@ export type HudHudLine={role:"user"|"assistant";content:string;matches?:HudHudMa
 export type HudHudStoryboardPlayback={sessionId:string;index:number;sceneIndex:number;activeChar:number;playing:boolean};
 type Props={lines:HudHudLine[];sessionId:string;busy:boolean;speakingAt:{sessionId:string;index:number}|null;speechChar:number;
  storyboard?:HudHudStoryboardPlayback|null;onStoryboardInterrupt?:()=>void;onStoryboardReplay?:()=>void;
- persist?:boolean;idleAfterMs?:number};
+ persist?:boolean;idleAfterMs?:number;welcomeStyleCards?:boolean};
 
 function Narration({text,spokenChars}:{text:string;spokenChars?:number}){
  const clean=text.trim();
@@ -185,7 +185,7 @@ function HudHudStorySceneView({scene,activeChar,onImageOpen}:{scene:HudHudStoryS
 }
 
 /** One visual response at a time; keep the complete chat in pull-down history. */
-export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speechChar,storyboard,onStoryboardInterrupt,onStoryboardReplay,persist=false,idleAfterMs=20_000}:Props){
+export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speechChar,storyboard,onStoryboardInterrupt,onStoryboardReplay,persist=false,idleAfterMs=20_000,welcomeStyleCards=false}:Props){
  const latestIndex=lines.reduce((last,line,index)=>line.role==="assistant"?index:last,-1);
  const latest=latestIndex>=0?lines[latestIndex]:null;
  // This artwork is local and decorative. Never present it as a historical
@@ -193,6 +193,10 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
  // the signed-in Search Home and the full assistant screen.
  const ambient=latest&&!latest.profileAvatar&&!latest.images?.length
   ?chooseHudHudAmbientVisual(latest.content):null;
+ // Keep this design restricted to full HudHud, never shared Search/Profile stages.
+ const cardArtwork=welcomeStyleCards&&latest&&!latest.profileAvatar
+  ?chooseHudHudAmbientVisual(latest.content):null;
+ const cardPhoto=welcomeStyleCards&&latest?.images?.[0]&&!latest.profileAvatar?latest.images[0]:null;
  const scenes=latest?buildHudHudStoryboard(latest):[];
  const storyboardActive=Boolean(storyboard&&storyboard.sessionId===sessionId&&storyboard.index===latestIndex&&scenes.length);
  const sceneIndex=storyboardActive?Math.max(0,Math.min(storyboard!.sceneIndex,scenes.length-1)):0;
@@ -339,10 +343,19 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
  };
  const image=(currentScene?.kind==="image"||currentScene?.kind==="image-expanded"?currentScene.image:undefined)
   ||(latest?.presentation?.kind==="image"?latest.images?.[activeImageIndex]:undefined);
- return <div className={"hudFocusSurface"+(historyOpen?" hudHistoryIsOpen":"")} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}onClick={event=>{markActivity();if((idle||!visible)&&!busy&&!(photoOnScreen&&photoWasDismissed.current)&&event.target===event.currentTarget)reveal()}} aria-label="HudHud current answer. Swipe down to view previous answers.">
-  {latest&&visible&&!busy&&<div key={answerKey+":"+revealCount} ref={cardRef} onScroll={markActivity} className={"hudFocusCard"+(busy?" hudFocusLeaving":"")+(idle?" hudFocusIdle":"")+(photoFading?" hudImageDismissing":"")+(revealCount%2?" hudFrameFromCenter":" hudFrameFromLeft")} onClick={()=>{if(idle)reveal()}} aria-live="polite">
-   {ambient&&<div className="hudAmbientVisual" aria-hidden="true"
+ return <div className={"hudFocusSurface"+(historyOpen?" hudHistoryIsOpen":"")+(welcomeStyleCards?" hudWelcomeDeckLayout":"")} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}onClick={event=>{markActivity();if((idle||!visible)&&!busy&&!(photoOnScreen&&photoWasDismissed.current)&&event.target===event.currentTarget)reveal()}} aria-label="HudHud current answer. Swipe down to view previous answers.">
+  {latest&&visible&&!busy&&<div key={answerKey+":"+revealCount} ref={cardRef} onScroll={markActivity} className={"hudFocusCard"+(busy?" hudFocusLeaving":"")+(idle?" hudFocusIdle":"")+(photoFading?" hudImageDismissing":"")+(revealCount%2?" hudFrameFromCenter":" hudFrameFromLeft")+(welcomeStyleCards?" hudCardStack":"")+(currentScene&&(currentScene.kind==="image"||currentScene.kind==="image-expanded"||currentScene.kind==="gallery")?" hudCardMediaScene":"")} onClick={()=>{if(idle)reveal()}} aria-live="polite">
+   {welcomeStyleCards&&cardArtwork&&<div className="hudDeckPhotoCard" aria-hidden="true">
+    <img src={cardPhoto?.imageUrl||cardArtwork.day} alt="" loading="eager" referrerPolicy="no-referrer"
+     onError={event=>{const photo=event.currentTarget;const fallback=cardArtwork.day;
+      if(photo.src!==new URL(fallback,window.location.origin).href)photo.src=fallback;
+     }}/>
+    <span className="hudDeckPhotoLabel">HUDHUD · VISUAL STORY</span>
+    {cardPhoto&&<small className="hudDeckPhotoCredit">{cardPhoto.source}</small>}
+   </div>}
+   {!welcomeStyleCards&&ambient&&<div className="hudAmbientVisual" aria-hidden="true"
      style={{"--hudAmbientDay":'url("'+ambient.day+'")',"--hudAmbientNight":'url("'+ambient.night+'")'} as CSSProperties}/>}
+
 
    <div className="hudFocusContent" onClickCapture={event=>{
      if(!photoOnScreen&&storyboardActive&&storyboard?.playing&&(event.target as HTMLElement).closest(".hudStoryScene")&&!(event.target as HTMLElement).closest(".hudStoryAvatarPreview"))onStoryboardInterrupt?.();
