@@ -489,11 +489,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       setSpeechPending(false);setSpeaking(true);
      },{
       onBoundary:char=>{
-       if(epoch!==audioEpoch.current)return;
+       if(epoch!==audioEpoch.current||storyPausedRef.current)return;
        nativeBoundary=true;setHomeStoryboard({...target,sceneIndex,activeChar:char,playing:true});
       },
       onProgress:(elapsed,duration)=>{
-       if(epoch!==audioEpoch.current||nativeBoundary)return;
+       if(epoch!==audioEpoch.current||nativeBoundary||storyPausedRef.current)return;
        setHomeStoryboard({...target,sceneIndex,activeChar:approximateStoryWordChar(scene.narration,elapsed,duration),playing:true});
       }
      });
