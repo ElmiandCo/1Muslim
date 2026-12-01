@@ -748,3 +748,41 @@
 .hs-open .hsBackdropCinematic>i{
  background:linear-gradient(180deg,#ffffffa8 0%,#fffffff0 69%,#fff 100%);
 }
+
+
+/* Optional 24-hour Friday ownership celebration. This only styles the
+   explicitly opened demo; it never adds a site-wide modal or purchase gate. */
+.hs-celebration.hsDemo{background:radial-gradient(ellipse at 88% 12%,#f4deff 0%,transparent 45%),radial-gradient(ellipse at 10% 73%,#dffbff 0%,transparent 55%),#fff}
+.hs-celebration .hsPreviewDot{background:#9747db;box-shadow:0 0 0 4px #eecffd}
+.hs-celebration .hsBackdropCinematic{opacity:.15;filter:saturate(1.65) blur(20px)}
+.hs-celebration .hsBackdropCinematic img{object-fit:contain;object-position:95% 30%;transform:scale(.82)}
+.hs-celebration .hsBackdropCinematic>i{background:linear-gradient(90deg,#fffdfed9,#fff9ff99,#f4ffffdb)}
+.hs-celebration .hsPhoto{background-image:linear-gradient(0deg,#041e4966 0%,transparent 58%),var(--hsImage);background-color:#f8f6ff;background-size:cover,contain;background-repeat:no-repeat;background-position:center;box-shadow:0 19px 54px #4728a333,0 0 30px #13dfff20}
+.hs-celebration .hsPhotoGlass{background:linear-gradient(0deg,#110e387b,transparent)}
+.hsFridayBirdCard{position:absolute;z-index:4;top:23%;right:0;width:70%;min-height:184px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:8px;padding:20px 22px;border:1px solid #ffffffec;border-radius:25px;background:linear-gradient(147deg,#fffffff0,#ecfaffed 56%,#fff1ffec);box-shadow:0 28px 59px #422c8140,0 1px #fff inset;backdrop-filter:blur(17px);transform:rotate(4deg) translateZ(60px);animation:hsFridayShimmer 4s ease-in-out infinite alternate}
+.hsFridayBirdCard img{width:58px;height:58px;object-fit:cover;border-radius:50%;border:2px solid #fff;box-shadow:0 0 20px #b13ef36b}
+.hsFridayBirdCard>div{display:flex;flex-direction:column;gap:4px}
+.hsFridayBirdCard span{font-size:10px;letter-spacing:.14em;font-weight:810;color:#7454b7}
+.hsFridayBirdCard strong{font-size:clamp(16px,2vw,25px);line-height:1.13;color:#28374c}
+.hsFridayBirdCard p{margin:0;font-size:12px;line-height:1.4;color:#4e6572}
+.hsFridayBirdCard small{font-size:10px;font-weight:740;color:#29786f}
+.hs-celebration .hsHeadlineKicker{color:#7446a1}
+.hs-celebration .hsHeadline{color:#23344b}
+.hs-celebration .hsScriptBody{font-weight:740;color:#59447b}
+.hsFridayEnter{margin-top:20px;min-height:46px;padding:10px 22px;background:linear-gradient(120deg,#1d4e72,#773abb);color:#fff;border:0;border-radius:999px;font-size:14px;font-weight:760;box-shadow:0 9px 23px #3d39803d}
+.hsFridayEnter:hover{filter:brightness(1.08)}
+.hsFridayEnter:focus-visible{outline:3px solid #5c3fde;outline-offset:3px}
+@keyframes hsFridayShimmer{from{box-shadow:0 24px 55px #422c8138,0 1px #fff inset;translate:0 0}to{box-shadow:0 28px 70px #8d30ce46,0 0 28px #35e5ff33;translate:0 -6px}}
+@media(max-width:680px){
+ .hs-celebration .hsStagePerspective{height:285px;min-height:285px}
+ .hs-celebration .hsPhoto{left:3%;top:2%;width:73%;height:79%;background-position:center}
+ .hsFridayBirdCard{top:37%;right:1%;width:80%;min-height:0;gap:5px;padding:12px 14px;border-radius:19px;transform:rotate(3deg) translateZ(32px)}
+ .hsFridayBirdCard img{width:39px;height:39px}
+ .hsFridayBirdCard span{font-size:8px}
+ .hsFridayBirdCard strong{font-size:16px}
+ .hsFridayBirdCard p{font-size:10px}
+ .hsFridayBirdCard small{font-size:9px}
+ .hs-celebration .hsScriptBody{font-size:16px}
+ .hsFridayEnter{width:100%;min-height:43px;margin-top:13px}
+}
+@media(prefers-reduced-motion:reduce){.hsFridayBirdCard{animation:none!important}}
