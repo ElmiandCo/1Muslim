@@ -172,14 +172,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   return()=>{live=false};
  },[]);
 
- // Let the new docked positions become the stable layout; no delayed
- // post-animation shift or interference with pinch, drag, speech, or cards.
- useEffect(()=>{
-  if(!arriving)return;
-  const timer=window.setTimeout(()=>setArriving(false),2150);
-  return()=>window.clearTimeout(timer);
- },[arriving]);
-
+ // The arrival class intentionally remains after its animations finish so
+ // their final transforms stay applied. Returning to Home replays the class.
  // A browser tab return may preserve this mounted page. In that case,
  // replay only the visual docking, not HudHud's greeting or name typing.
  const hiddenSince=useRef<number|null>(null);
