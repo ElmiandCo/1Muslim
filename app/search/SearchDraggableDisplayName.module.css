@@ -3,11 +3,11 @@
 .zone{
  position:relative;left:50%;transform:translateX(-50%);
  width:calc(100vw - 24px);max-width:none;
- height:clamp(116px,16dvh,166px);
- margin:0 0 clamp(12px,2.2vh,22px);
+ height:clamp(88px,12.8dvh,128px);
+ margin:0 0 clamp(6px,1.2vh,13px);
  overflow:hidden;
  isolation:isolate;
- touch-action:pan-y;
+ touch-action:none;
  contain:layout paint;
 }
 .nameButton{
@@ -40,8 +40,8 @@
 :global(.smhNight) .hudLabel,
 :global(html[data-one-chrome="night"]) .hudLabel{color:#a99a80}
 @media(max-width:650px){
- .zone{width:calc(100vw - 24px);height:clamp(114px,15dvh,152px);margin-bottom:clamp(13px,2vh,19px)}
+ .zone{width:calc(100vw - 24px);height:clamp(91px,12dvh,112px);margin-bottom:clamp(6px,1.2vh,11px)}
  .nameButton{min-height:44px;padding:6px 7px}
 }
-@media(max-height:650px){.zone{height:112px;margin-bottom:12px}}
+@media(max-height:650px){.zone{height:82px;margin-bottom:6px}}
 @media(prefers-reduced-motion:reduce){.hudLabel{transition:none}}

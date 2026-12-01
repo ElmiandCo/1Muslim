@@ -17,7 +17,7 @@ type Props={
 };
 
 const MIN_SIZE=16;
-const MAX_SIZE=40;
+const MAX_SIZE=54;
 const initial:Layout={x:.5,y:.5,size:30};
 const clamp=(value:number,min:number,max:number)=>Math.min(max,Math.max(min,value));
 
@@ -78,9 +78,12 @@ export default function SearchDraggableDisplayName({
  },[memberId,visibleName,layout.size]);
 
  const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y);
- const start=(event:PointerEvent<HTMLButtonElement>)=>{
+ const start=(event:PointerEvent<HTMLDivElement>)=>{
   if(event.pointerType==="mouse"&&event.button!==0)return;
-  event.currentTarget.setPointerCapture(event.pointerId);
+  // The *whole* highlighted name zone accepts gestures, not just the letters.
+  // Capture on the tapped button when applicable so a simple tap still edits.
+  const source=event.target instanceof Node&&name.current?.contains(event.target)?name.current:event.currentTarget;
+  source.setPointerCapture(event.pointerId);
   touches.current.set(event.pointerId,{x:event.clientX,y:event.clientY});
   if(touches.current.size===1){
    moved.current=false;
@@ -91,7 +94,7 @@ export default function SearchDraggableDisplayName({
    gesture.current={kind:"pinch",distance:Math.max(distance(a,b),10),size:layoutRef.current.size};
   }
  };
- const move=(event:PointerEvent<HTMLButtonElement>)=>{
+ const move=(event:PointerEvent<HTMLDivElement>)=>{
   if(!touches.current.has(event.pointerId))return;
   touches.current.set(event.pointerId,{x:event.clientX,y:event.clientY});
   const current=gesture.current;
@@ -116,10 +119,11 @@ export default function SearchDraggableDisplayName({
   if(!box||!box.width||!box.height)return;
   paint(bounds({...layoutRef.current,x:current.layout.x+dx/box.width,y:current.layout.y+dy/box.height}));
  };
- const end=(event:PointerEvent<HTMLButtonElement>)=>{
+ const end=(event:PointerEvent<HTMLDivElement>)=>{
   if(!touches.current.has(event.pointerId))return;
   touches.current.delete(event.pointerId);
-  try{if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId)}catch{}
+  const source=event.target instanceof Node&&name.current?.contains(event.target)?name.current:event.currentTarget;
+  try{if(source.hasPointerCapture(event.pointerId))source.releasePointerCapture(event.pointerId)}catch{}
   if(touches.current.size===1){
    const [pointerId,point]=[...touches.current.entries()][0];
    gesture.current={kind:"drag",pointerId,origin:point,layout:layoutRef.current};
@@ -148,16 +152,16 @@ export default function SearchDraggableDisplayName({
   }
   event.preventDefault();paint(bounds(next));save();
  };
- return <div ref={zone} className={styles.zone} aria-label="Draggable display name area">
+ return <div ref={zone} className={styles.zone} aria-label="Pinch or drag anywhere in this display name area to resize and move your name"
+  onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
+  onLostPointerCapture={end}>
   <button
    ref={name}
    type="button"
    className={styles.nameButton}
    style={{left:(layout.x*100)+"%",top:(layout.y*100)+"%",fontSize:layout.size+"px",fontWeight:740,lineHeight:1.08}}
-   aria-label={"Edit "+displayName+". Drag to move, pinch to resize between 16 and 40 pixels."}
+   aria-label={"Edit "+displayName+". Drag anywhere in the name area or pinch to resize between 16 and 54 pixels."}
    title="Drag to position · pinch to resize · tap to edit"
-   onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
-   onLostPointerCapture={end}
    onKeyDown={key}
    onClick={event=>{if(moved.current||loadedFor!==memberId){event.preventDefault();return;}onEdit()}}
   >

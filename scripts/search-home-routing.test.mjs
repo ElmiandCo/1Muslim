@@ -456,7 +456,9 @@ test("Search Home display name stays inside the upper safe band with bounded poi
  assert.match(member,/onEdit=\{\(\)=>\{stopRecognition\(\)/);
  assert.match(member,/<SearchDraggableDisplayName[\s\S]+?<form className="smhSearchForm"/);
  assert.match(movable,/const MIN_SIZE=16/);
- assert.match(movable,/const MAX_SIZE=40/);
+ assert.match(movable,/const MAX_SIZE=54/);
+ assert.match(movable,/onPointerDown=\{start\} onPointerMove=\{move\} onPointerUp=\{end\}/);
+ assert.match(movable,/onLostPointerCapture=\{end\}/);
  assert.match(movable,/setPointerCapture\(event\.pointerId\)/);
  assert.match(movable,/current\.size\*distance\(a,b\)\/current\.distance/);
  assert.match(movable,/event\.clientX-current\.origin\.x/);
