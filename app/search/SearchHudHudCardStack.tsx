@@ -85,10 +85,11 @@ export default function SearchHudHudCardStack({
  return <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
    data-has-reply={isAnswerMode?"true":"false"} data-speaking={speaking?"true":"false"}
    data-preparing={preparing?"true":"false"} data-night={night?"true":"false"}
-   data-membership={isAnswerMode?"none":plan.id} data-scene={scene?.kind||"none"}>
+   data-membership={isAnswerMode?"none":plan.id} data-scene={scene?.kind||"none"}
+   data-has-photo={imageUrl?"true":"false"}>
    <div className="shcAtmosphere" aria-hidden="true"
     style={{backgroundImage:isAnswerMode?"none":'linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.86)),url("'+(night?ambient.night:ambient.day)+'")'}}/>
-   <div key={isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media-"+selectedPlan}
+   {(!isAnswerMode||Boolean(imageUrl))&&<div key={isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media-"+selectedPlan}
     className="shcPhotoEntrance" aria-label={isAnswerMode?"Swipe through images for this answer":"Membership illustration"}
     onTouchStart={event=>{touchStart.current=event.touches[0]?.clientX??null}}
     onTouchEnd={event=>onTouchEnd(event.changedTouches[0]?.clientX??0)}
@@ -112,14 +113,14 @@ export default function SearchHudHudCardStack({
        </div>
       </div>}
     </div>
-   </div>
+   </div>}
    <div key={hasReply?"scene-copy-"+(storyboard?.sceneIndex??"answer"):"tier-copy-"+selectedPlan} className="shcVoiceEntrance">
     <div className="shcVoiceFloat">
      <div className="shcVoiceHeading">
        <span className="shcBars" aria-hidden="true"><i/><i/><i/><i/><i/></span>
        <span>{status}</span>
      </div>
-     {hasReply?<div className="shcVoiceCopy shcSceneCopy">
+     {(hasReply||preparing)?<div className="shcVoiceCopy shcSceneCopy">
        {preparing?<p>Finding a thoughtful answer for you…</p>:
         scene?.kind==="verse"?<div className="shcCitedScene">
          <span className="shcCitedHeading">THE QUR’AN · {scene.verse.key}</span>
@@ -138,7 +139,7 @@ export default function SearchHudHudCardStack({
      </div>
      :<div className="shcVoiceCopy shcMemberCopy">
        <strong className="shcMemberTitle">{plan.name}</strong>
-       <p className="shcMemberRate"><Link href="/membership" className="shcPriceLink" aria-label={"View payment options for "+plan.name}>{plan.rate}<small> {plan.period}</small> ↗</Link></p>
+       <p className="shcMemberRate"><Link href={"/membership/checkout/"+plan.id} className="shcPriceLink" aria-label={"Review checkout for "+plan.name}>{plan.rate}<small> {plan.period}</small> ↗</Link></p>
        <p className="shcMemberSummary">{plan.summary}</p>
       </div>}
      <span className="shcVoiceHint">{hasReply?"HudHud's full response and sources appear below" : "Explore our membership options"}</span>
