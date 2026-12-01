@@ -606,7 +606,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     {voiceError&&!voiceNeedsTap&&<button type="button" className={"smhError smhErrorAction"+(voiceOn?" smhErrorNeutral":"")} role="status" onClick={()=>{setVoiceError("");if(!voiceOnRef.current)toggleVoice();else toggleMic()}}>{voiceError}</button>}
   </section>
   <div className="smhResponseSpace" data-has-request={request?"true":"false"}>
-   <SearchHudHudCardStack line={cardReply} storyboard={homeStoryboard} speaking={speaking}
+   <SearchHudHudCardStack line={cardReply} storyboard={homeStoryboard} speaking={speaking} listening={listening}
      preparing={thinking} night={night} question={request?.query||""}
      onPause={stopAudio} onDescribeMedia={description=>say(description)} onPlayFrom={sceneIndex=>{
        if(!homeImageReply.current)return;
