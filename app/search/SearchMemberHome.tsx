@@ -99,6 +99,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const [galleryReplyImages,setGalleryReplyImages]=useState<HudHudLine["images"]>([]);
  const [cardReply,setCardReply]=useState<HudHudLine|null>(null);
  const homeSceneWait=useRef<(()=>void)|null>(null);
+ const [storyPaused,setStoryPaused]=useState(false);
+ const storyPausedRef=useRef(false);
+ const storyResumeGate=useRef<(()=>void)|null>(null);
  const [listeningIntroPhase,setListeningIntroPhase]=useState<SearchHomeListeningPhase>("center");
  const listenIntroStarted=useRef(false);
  const listenIntroTimers=useRef<number[]>([]);
@@ -302,6 +305,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   setListening(false);
  };
  const stopAudio=()=>{
+  storyPausedRef.current=false;setStoryPaused(false);
+  storyResumeGate.current?.();storyResumeGate.current=null;
   homeSceneWait.current?.();homeSceneWait.current=null;
   setHomeStoryboard(current=>current?.playing?{...current,playing:false,activeChar:-1}:current);
   audioEpoch.current++;
@@ -408,6 +413,27 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   void prefetchMemberResults(question);
   setRequest({query:question,mode,token:++requestSequence.current});
  };
+ /** Pause/resume the real audio engine at its current sample or media time;
+  * never restart the narration from the beginning for a normal card tap. */
+ const toggleHomeStory=()=>{
+  if(!homeImageReply.current||!homeStoryboard)return;
+  if(storyPausedRef.current){
+   storyPausedRef.current=false;setStoryPaused(false);
+   const wake=storyResumeGate.current;storyResumeGate.current=null;wake?.();
+   void voicePlayer.current?.resume();
+   setHomeStoryboard(current=>current?{...current,playing:true}:current);
+   setSpeaking(true);return;
+  }
+  if(homeStoryboard.playing){
+   storyPausedRef.current=true;setStoryPaused(true);
+   voicePlayer.current?.pause();setSpeaking(false);
+   setHomeStoryboard(current=>current?{...current,playing:false}:current);
+   return;
+  }
+  // A completed slideshow begins at the selected slide when tapped again.
+  const last=homeImageReply.current;
+  playHomeImageStory(last.line,last.index,homeStoryboard.sceneIndex);
+ };
  /** The current Home and fullscreen assistant use identical source-grounded
   * narrated scenes. Sound-off mode keeps each scene readable. */
  const playHomeImageStory=(line:HudHudLine,index:number,startAt=0)=>{
@@ -424,14 +450,23 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   speechActive.current=true;
   let audible=voiceOnRef.current&&!soundIntroGate.current;
   if(audible)setSpeechPending(true);
-  const wait=(ms:number)=>new Promise<void>(resolve=>{
-   let completed=false;
-   const finish=()=>{if(completed)return;completed=true;clearTimeout(timer);homeSceneWait.current=null;resolve()};
-   const timer=window.setTimeout(finish,ms);
-   homeSceneWait.current=finish;
-  });
+  const awaitUnpaused=()=>storyPausedRef.current?new Promise<void>(resolve=>{storyResumeGate.current=resolve}):Promise.resolve();
+  const wait=async(ms:number)=>{
+   let left=ms;
+   while(left>0&&epoch===audioEpoch.current){
+    await awaitUnpaused();
+    if(epoch!==audioEpoch.current)return;
+    const slice=Math.min(left,160),start=performance.now();
+    await new Promise<void>(resolve=>{
+     const timer=window.setTimeout(()=>{homeSceneWait.current=null;resolve()},slice);
+     homeSceneWait.current=()=>{clearTimeout(timer);homeSceneWait.current=null;resolve()};
+    });
+    left-=Math.max(0,performance.now()-start);
+   }
+  };
   void (async()=>{
    for(let sceneIndex=first;sceneIndex<scenes.length;sceneIndex++){
+    await awaitUnpaused();
     if(epoch!==audioEpoch.current||document.hidden)return;
     const scene=scenes[sceneIndex];
     setHomeStoryboard({...target,sceneIndex,activeChar:-1,playing:true});
@@ -446,6 +481,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      setSpeechPending(true);
      const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
      if(sceneIndex>0&&!reduced())await player.playTransitionWhoosh();
+     await awaitUnpaused();
      if(epoch!==audioEpoch.current||document.hidden)return;
      let nativeBoundary=false;
      const played=await player.play(scene.narration,()=>{
@@ -462,6 +498,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       }
      });
      if(epoch!==audioEpoch.current)return;
+     await awaitUnpaused();
+     if(epoch!==audioEpoch.current)return;
+     // The final word remains highlighted before the next slide replaces it.
+     if(played)setHomeStoryboard({...target,sceneIndex,activeChar:scene.narration.length,playing:true});
      setSpeaking(false);
      if(!played){audible=false;setSpeechPending(false);
       if(voiceOnRef.current&&!soundIntroGate.current){setVoiceNeedsTap(true);setVoiceError("Tap to hear HudHud. Check your device volume.");}
@@ -667,7 +707,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    }}>
    <SearchHudHudCardStack line={cardReply} storyboard={homeStoryboard} speaking={speaking} listening={listening}
      preparing={thinking} night={night} question={request?.query||""}
-     onPause={stopAudio} onDescribeMedia={description=>say(description)} onPlayFrom={sceneIndex=>{
+     onPause={toggleHomeStory} playbackPaused={storyPaused} onDescribeMedia={description=>say(description)} onPlayFrom={sceneIndex=>{
        if(!homeImageReply.current)return;
        voiceOnRef.current=true;setHudHudVoiceEnabled(true);setVoiceOn(true);soundIntroGate.current=false;
        const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());player.prime();
