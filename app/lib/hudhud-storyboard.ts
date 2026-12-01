@@ -43,6 +43,26 @@ export function storyExcerpt(text:string,limit=25):string{
  const words=wordList(sentence);
  return words.length>limit?words.slice(0,limit).join(" ")+"…":sentence.slice(0,300);
 }
+/** A short, opt-in follow-up only when the visible image subject suggests a
+ * useful choice. Unknown topics deliberately yield to the existing mic flow
+ * instead of padding narration with generic instructions. */
+export function hudHudImageClarifyingQuestion(subject:string):string|null{
+ const topic=subject.toLowerCase();
+ if(/\b(?:cars?|vehicles?|sedans?|suvs?|trucks?|coupe|nissan|bmw|mercedes|ferrari|porsche|tesla|toyota|honda|ford|audi|chevrolet|hyundai|kia|mazda)\b/.test(topic))
+  return "Would you like to know this car's model details, performance, or price?";
+ if(/\b(?:cats?|kittens?|felines?)\b/.test(topic))
+  return "Are you curious about this cat's breed, behavior, or care?";
+ if(/\b(?:dogs?|puppies?|canines?)\b/.test(topic))
+  return "Would you like to know the breed, behavior, or care of this dog?";
+ if(/\b(?:birds?|parrots?|eagles?|owls?)\b/.test(topic))
+  return "Would you like to know what kind of bird this is or how it behaves?";
+ if(/\b(?:phones?|laptops?|computers?|devices?|gadgets?|robots?|cameras?)\b/.test(topic))
+  return "Would you like to know how it works, its features, or the price?";
+ if(/\b(?:food|dishes|recipes?|meals?|cuisine)\b/.test(topic))
+  return "Would you like the ingredients, a recipe, or more about this dish?";
+ return null;
+}
+
 export function shortStoryAnswer(text:string):string{
  const clean=text.replace(/\s+/g," ").trim();
  const sentences=clean.match(/[^.!?]+[.!?]+(?:\s|$)/g)?.map(s=>s.trim()).filter(Boolean)||[];
@@ -97,17 +117,22 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
   Boolean(image&&https(image.imageUrl)&&https(image.thumbnailUrl)&&https(image.pageUrl)
    &&typeof image.title==="string"&&typeof image.source==="string"));
  if(verifiedImages.length){
-  // Prefer actual source-backed photos in a visual-first, three-beat sequence.
-  // Announce the subject rather than reading "Here is an image" boilerplate.
+  // The opening photo stays factual; follow-ups are short and relevant, not
+  // stock narration. A quiet or unknown subject never needs an extra slide.
   const subject=line.presentation?.kind==="image"?line.presentation.query.trim():"";
   const spokenSubject=storyExcerpt(subject||verifiedImages[0].title,13).replace(/[.!?]+$/,"");
   scenes.push({kind:"image",image:verifiedImages[0],
    narration:"Here is "+spokenSubject+"."});
-  scenes.push({kind:"image-expanded",image:verifiedImages[0],
-   narration:"Take a closer look."});
+  const imageOnly=line.presentation?.kind==="image"&&line.content.trim().length<=200
+   &&!line.verses?.length&&!line.verifiedHadith&&!line.matches?.length;
+  const followUp=imageOnly?hudHudImageClarifyingQuestion(verifiedImages[0].title+" "+subject):null;
+  // Keep the gallery final for swipe navigation. On multiple photos HudHud
+  // asks only once, on the gallery; on one photo it asks on the expanded image.
   if(verifiedImages.length>1)
    scenes.push({kind:"gallery",images:verifiedImages.slice(1),
-    narration:"Here are more photographs to explore."});
+    narration:followUp||"Here are more photographs to explore."});
+  else if(followUp)
+   scenes.push({kind:"image-expanded",image:verifiedImages[0],narration:followUp});
  }
  const verse=line.verses?.[0];
  if(verse&&/^\d{1,3}:\d{1,3}$/.test(verse.key)&&Number(verse.key.split(":")[0])>=1&&Number(verse.key.split(":")[0])<=114
