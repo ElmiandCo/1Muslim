@@ -128,13 +128,13 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
    &&(!briefReply||/^(?:Here (?:are real photos|is a photo)(?: of\b|\.)|Let['’]s explore\b)/i.test(briefReply))
    &&!line.verses?.length&&!line.verifiedHadith&&!line.matches?.length;
   const followUp=imageOnly?hudHudImageClarifyingQuestion(verifiedImages[0].title+" "+subject):null;
-  // Keep the gallery final for swipe navigation. On multiple photos HudHud
-  // asks only once, on the gallery; on one photo it asks on the expanded image.
+  // Preserve the cinematic image expansion without requiring filler
+  // speech. When a useful question exists, ask it just once here; the
+  // following gallery is a quiet beat before the existing mic resumes.
+  scenes.push({kind:"image-expanded",image:verifiedImages[0],
+   narration:followUp||""});
   if(verifiedImages.length>1)
-   scenes.push({kind:"gallery",images:verifiedImages.slice(1),
-    narration:followUp||"Here are more photographs to explore."});
-  else if(followUp)
-   scenes.push({kind:"image-expanded",image:verifiedImages[0],narration:followUp});
+   scenes.push({kind:"gallery",images:verifiedImages.slice(1),narration:""});
  }
  const verse=line.verses?.[0];
  if(verse&&/^\d{1,3}:\d{1,3}$/.test(verse.key)&&Number(verse.key.split(":")[0])>=1&&Number(verse.key.split(":")[0])<=114
@@ -193,6 +193,7 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
 /** Timed fallbacks respect a sensible minimum for reading when muted or
  * speech events are not reported by iOS. No elapsed timer runs off-screen. */
 export function storySceneHoldMs(scene:HudHudStoryScene):number{
+ if(!scene.narration.trim())return 700; // Quiet visual beat; no fake speech or microphone state.
  const reading=scene.kind==="verse"?wordList(scene.verse.english).length:
   scene.kind==="hadith"?wordList(scene.hadith.excerpt).length:
   scene.kind==="answer"?wordList(scene.text).length:wordList(scene.narration).length;
