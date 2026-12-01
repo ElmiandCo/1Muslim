@@ -446,7 +446,11 @@ function HudHudPageInner(){
     if(storyRun.current!==run)return;
     await untilResumed();
     if(storyRun.current!==run)return;
-    if(played)setStoryboard({...target,sceneIndex:index,activeChar:scene.narration.length,playing:true});
+    if(played){
+     setStoryboard({...target,sceneIndex:index,activeChar:scene.narration.length,playing:true});
+     await waitForStory(220);
+     if(storyRun.current!==run)return;
+    }
     setSpeaking(false);setSpeakingAt(null);
     if(!played){
      audible=false;
