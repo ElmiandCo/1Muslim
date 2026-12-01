@@ -13,7 +13,7 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
  const topics=hudHudImageTopics(question,answer);
  const subject=topics[0]||null;
  const wordCount=answer.trim().split(/\s+/).filter(Boolean).length;
- const imageRequested=/\b(?:images?|pictures?|photos?|photographs?|show me|let me see|look at|gallery)\b/i.test(question);
+ const imageRequested=/\b(?:images?|pictures?|photos?|photographs?|let me see|look at|gallery)\b/i.test(question);
  const videoRequested=/\b(?:videos?|clips?|watch|play|footage|documentary|film|episode|movie)\b/i.test(question);
  const complex=wordCount>150||topics.length>1;
  const explicitCount=question.match(/\b(\d{1,2})\s*(?:images?|photos?|pictures?)\b/i);
