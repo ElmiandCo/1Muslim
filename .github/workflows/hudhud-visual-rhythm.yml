@@ -1,0 +1,25 @@
+name: HudHud Home Visual Rhythm
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'app/lib/hudhud-visual-rhythm.ts'
+      - 'app/search/SearchHudHudCardStack.tsx'
+      - 'app/search/search-hudhud-visual-rhythm.css'
+      - 'scripts/hudhud-visual-rhythm.test.mjs'
+      - '.github/workflows/hudhud-visual-rhythm.yml'
+permissions:
+  contents: read
+jobs:
+  verify-storyboard-layout:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify variation, relevance, iOS source and accessibility guards
+        run: node --experimental-strip-types --test scripts/hudhud-visual-rhythm.test.mjs

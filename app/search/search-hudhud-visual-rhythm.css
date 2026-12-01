@@ -1,0 +1,131 @@
+/* Search Home only: live storytelling varies its visual composition by scene.
+ * The same credited media and verified text remain mounted; this changes
+ * geometry, not the speech owner, sources, media permissions or slide order.
+ * No random photo filler is inserted when a topic cannot be verified. */
+.shcStack.shcLayeredActive[data-rhythm="compact"]:has(>.hldDeck[data-media="photo"]){
+ height:clamp(240px,32dvh,350px)!important;
+ transition:height .55s cubic-bezier(.2,.8,.2,1);
+}
+.shcStack.shcLayeredActive[data-rhythm="split"]:has(>.hldDeck[data-media="photo"]){
+ height:clamp(290px,44dvh,470px)!important;
+ transition:height .55s cubic-bezier(.2,.8,.2,1);
+}
+.shcStack.shcLayeredActive[data-rhythm="reader"]:has(>.hldDeck[data-media="photo"]){
+ height:clamp(190px,30dvh,325px)!important;
+ transition:height .55s cubic-bezier(.2,.8,.2,1);
+}
+.shcStack.shcLayeredActive[data-rhythm]:has(>.hldDeck[data-media="photo"])>.hldDeck{
+ height:100%!important;min-height:0!important;
+}
+/* Compact: a modest photo alongside the narration instead of a permanent
+ * full-width banner covering the entire response viewport. */
+.shcStack.shcLayeredActive[data-rhythm="compact"]>.hldDeck[data-media="photo"] .hldMedia{
+ top:7%!important;left:auto!important;right:0!important;
+ width:39%!important;height:84%!important;
+ border-radius:19px!important;transform:none!important;opacity:1!important;
+}
+.shcStack.shcLayeredActive[data-rhythm="compact"]>.hldDeck[data-media="photo"] .hldText{
+ top:8%!important;left:0!important;right:auto!important;bottom:auto!important;
+ width:70%!important;height:84%!important;min-height:0!important;
+ padding:clamp(12px,2.8vw,21px)!important;border-radius:20px!important;
+ transform:none!important;
+}
+/* Split: editorial photo to the left and a substantial readable paper card
+ * to the right. Both cards stay tap-to-front and keyboard accessible. */
+.shcStack.shcLayeredActive[data-rhythm="split"]>.hldDeck[data-media="photo"] .hldMedia{
+ top:4%!important;left:0!important;right:auto!important;
+ width:57%!important;height:89%!important;border-radius:21px!important;
+ transform:none!important;opacity:1!important;
+}
+.shcStack.shcLayeredActive[data-rhythm="split"]>.hldDeck[data-media="photo"] .hldText{
+ top:10%!important;left:45%!important;right:auto!important;bottom:auto!important;
+ width:55%!important;height:80%!important;min-height:0!important;
+ padding:clamp(13px,2.5vw,21px)!important;border-radius:21px!important;
+ transform:none!important;
+}
+/* Reader: shorter text-forward scene with a small optional thumbnail.
+ * The verse is never squeezed into a narrow text column. */
+.shcStack.shcLayeredActive[data-rhythm="reader"]>.hldDeck[data-media="photo"] .hldMedia{
+ top:30%!important;left:auto!important;right:1%!important;
+ width:28%!important;height:59%!important;border-radius:17px!important;
+ transform:none!important;opacity:1!important;
+}
+.shcStack.shcLayeredActive[data-rhythm="reader"]>.hldDeck[data-media="photo"] .hldText{
+ top:6%!important;left:0!important;right:auto!important;bottom:auto!important;
+ width:77%!important;height:88%!important;min-height:0!important;
+ padding:clamp(13px,2.5vw,22px)!important;border-radius:20px!important;
+ transform:none!important;
+}
+.shcStack.shcLayeredActive[data-rhythm="reader"]>.hldDeck[data-media="photo"]:has(.hldVerse) .hldMedia{
+ display:none!important;
+}
+.shcStack.shcLayeredActive[data-rhythm="reader"]>.hldDeck[data-media="photo"]:has(.hldVerse) .hldText{
+ width:100%!important;padding-right:24px!important;
+}
+.shcStack.shcLayeredActive[data-rhythm="compact"] .hldCredit,
+.shcStack.shcLayeredActive[data-rhythm="reader"] .hldCredit{
+ top:auto;right:5px;bottom:7px;max-width:96%;
+ font-size:9px;white-space:normal;text-align:right;
+}
+/* The small HudHud companion stays above content in every arrangement. */
+.shcStack.shcLayeredActive[data-rhythm] .hldCornerBird{z-index:9}
+@media(max-width:600px){
+ .shcStack.shcLayeredActive[data-rhythm="compact"]:has(>.hldDeck[data-media="photo"]){
+  height:clamp(235px,34dvh,340px)!important;
+ }
+ .shcStack.shcLayeredActive[data-rhythm="compact"]>.hldDeck[data-media="photo"] .hldMedia{
+  width:40%!important;height:80%!important;top:10%!important;
+ }
+ .shcStack.shcLayeredActive[data-rhythm="compact"]>.hldDeck[data-media="photo"] .hldText{
+  width:74%!important;height:86%!important;top:7%!important;padding:12px 14px!important;
+ }
+ .shcStack.shcLayeredActive[data-rhythm="split"]:has(>.hldDeck[data-media="photo"]){
+  height:clamp(270px,40dvh,410px)!important;
+ }
+ .shcStack.shcLayeredActive[data-rhythm="split"]>.hldDeck[data-media="photo"] .hldMedia{
+  top:0!important;left:0!important;width:100%!important;height:43%!important;
+ }
+ .shcStack.shcLayeredActive[data-rhythm="split"]>.hldDeck[data-media="photo"] .hldText{
+  top:29%!important;left:2%!important;width:96%!important;height:67%!important;
+  padding:12px 15px!important;
+ }
+ .shcStack.shcLayeredActive[data-rhythm="reader"]:has(>.hldDeck[data-media="photo"]){
+  height:clamp(210px,29dvh,310px)!important;
+ }
+ .shcStack.shcLayeredActive[data-rhythm="reader"]>.hldDeck[data-media="photo"] .hldMedia{
+  width:30%!important;right:0!important;top:34%!important;height:52%!important;
+ }
+ .shcStack.shcLayeredActive[data-rhythm="reader"]>.hldDeck[data-media="photo"] .hldText{
+  width:77%!important;height:92%!important;top:4%!important;padding:12px 13px!important;
+ }
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .shcStack.shcLayeredActive[data-rhythm]{
+  transition:none!important;
+ }
+ .shcStack.shcLayeredActive[data-rhythm] :is(.hldMedia,.hldText){
+  transition:none!important;animation:none!important;
+ }
+}
+
+/* Browsing manually must never squeeze a previously selected verse or
+ * multi-photo gallery just because narration has advanced to another scene. */
+.shcStack.shcLayeredActive[data-rhythm]:has(>.hldDeck:has(.hldTripleGallery)){
+ height:clamp(365px,53dvh,590px)!important;
+}
+.shcStack.shcLayeredActive[data-rhythm]>.hldDeck:has(.hldTripleGallery) .hldMedia{
+ top:0!important;left:0!important;right:auto!important;
+ width:100%!important;height:77%!important;
+}
+.shcStack.shcLayeredActive[data-rhythm]>.hldDeck:has(.hldTripleGallery) .hldText{
+ top:auto!important;bottom:2%!important;left:2%!important;
+ width:96%!important;height:29%!important;
+}
+.shcStack.shcLayeredActive[data-rhythm]>.hldDeck:has(.hldVerse) .hldMedia{
+ display:none!important;
+}
+.shcStack.shcLayeredActive[data-rhythm]>.hldDeck:has(.hldVerse) .hldText{
+ top:2%!important;left:1%!important;bottom:auto!important;
+ width:98%!important;height:95%!important;
+ padding:15px 18px!important;min-height:0!important;
+}
