@@ -4,7 +4,6 @@
  * This runs locally; private queries are never forwarded to a provider. */
 const clean=(text:string)=>text.toLowerCase().normalize("NFKD")
  .replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
-const has=(text:string,expression:RegExp)=>expression.test(clean(text));
 const animals:Record<string,RegExp>={
  cheetah:/\bcheetahs?\b/i,
  leopard:/\bleopards?\b/i,
@@ -19,14 +18,14 @@ const animals:Record<string,RegExp>={
  wolf:/\b(?:wolves|wolf)\b/i,
 };
 const animalOrder=["cheetah","leopard","jaguar","lion","tiger","elephant","giraffe","horse","wolf","dog","cat"] as const;
-const constitution=/\b(?:constitution|constitutional convention|we the people|1787|founding document)\b/i;
+const constitution=/\b(?:constitution|constitutional convention|we the people|founding document)\b/i;
 const usConstitution=/\b(?:constitution|constitutional convention|we the people)\b/i;
 const stopWords=new Set(["the","and","with","from","what","which","about","this","that","your","photo","image","picture","show","please","some","modern","real","a","an","of","for","to","on","in","video","watch"]);
 export function hudHudPresentationSubject(question:string):string|null{
  const q=clean(question);
  if(!q)return null;
  for(const animal of animalOrder)if(animals[animal].test(q))return animal;
- if(constitution.test(q)&&( /\b(?:american|united states|u s|usa|1787|1789|constitution)\b/i.test(q)))return "us-constitution";
+ if(constitution.test(q)&&/\b(?:american|united states|u s|usa|1787|1789)\b/i.test(q))return "us-constitution";
  return null;
 }
 /** Does source metadata actually describe the named object? E.g. dog ≠ cheetah.
@@ -36,6 +35,7 @@ export function hudHudSourceMatchesSubject(title:string,question:string):boolean
  const name=clean(title);
  if(!name.trim())return false;
  if(subject==="us-constitution")return usConstitution.test(name)&&
+  /\b(?:united states|american|u s|usa|1787|we the people)\b/i.test(name)&&
   !/\b(?:russian|french|indian|japanese|british|south african|canadian|pakistani|turkish)\b/i.test(name);
  if(subject&&animals[subject]){
   if(!animals[subject].test(name))return false;
