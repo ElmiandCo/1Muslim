@@ -8,6 +8,7 @@ import SearchFeatureRails from "./SearchFeatureRails";
 import SearchHudHudCardStack from "./SearchHudHudCardStack";
 import HomeHudHudAccessGate from "./HomeHudHudAccessGate";
 import HudHudShutdownScene from "../preview/shutdown/HudHudShutdownScene";
+import {fridayHudHudShouldShow,markFridayHudHudClicked} from "../lib/hudhud-friday-ownership-demo";
 import {HOME_GALLERY_SEARCH_KEY} from "./search-home-gallery-data";
 import SearchMemberHome from "./SearchMemberHome";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
@@ -138,13 +139,27 @@ export default function SearchHub() {
   // cinematic scene is only shown when a visitor explicitly requests ?intro=1.
   // Never re-open it automatically after sign-in, refresh or browser Back.
   const [entryIntro,setEntryIntro]=useState<"open"|"done">("done");
+  const [fridayCelebration,setFridayCelebration]=useState(false);
   useEffect(()=>{
     const params=new URLSearchParams(window.location.search);
+    // Preview is explicit on any day; normal weekly promotions run only
+    // Friday in Chicago and only before the visitor dismisses or clicks.
+    if(params.get("fridayDemo")==="1"&&!params.get("auth")&&!params.get("q")){
+      setFridayCelebration(true);setEntryIntro("open");return;
+    }
     if(params.get("intro")==="1"&&!params.get("auth")&&!params.get("q")){
-      setEntryIntro("open");
+      setEntryIntro("open");return;
+    }
+    if(params.has("intro")||params.has("fridayDemo")||params.get("auth")||params.get("q"))return;
+    if(fridayHudHudShouldShow(window.localStorage)){
+      setFridayCelebration(true);setEntryIntro("open");
     }
   },[]);
   const dismissEntryIntro=()=>setEntryIntro("done");
+  const dismissFridayIntro=()=>{
+    markFridayHudHudClicked(window.localStorage);
+    setEntryIntro("done");
+  };
   const [account,setAccount]=useState<"checking"|"guest"|"member">("checking");
   // Unpaid first-time Home visitors choose Yes or No before interactive
   // HudHud is mounted. No means continue with normal free conversations.
@@ -161,7 +176,7 @@ export default function SearchHub() {
     void (async()=>{
       // Explicit searches, authentication and previews must never be hijacked.
       const params=new URLSearchParams(window.location.search);
-      if(params.get("q")?.trim()||params.get("auth")||authMode||params.get("intro")==="1"){
+      if(params.get("q")?.trim()||params.get("auth")||authMode||params.get("intro")==="1"||params.get("fridayDemo")==="1"){
         if(active)setAccessChoice("done");return;
       }
       let identity="guest";
@@ -341,8 +356,10 @@ export default function SearchHub() {
   const showAuth=authMode!==null;
   // Sign-in keeps users on the actual Search Home, not a second Profile page.
   // Full directory results remain available on explicit /search?q= deep links.
-  if(entryIntro==="open"&&!showAuth&&!submitted.trim()&&!query.trim())
+  if(entryIntro==="open"&&!showAuth&&!submitted.trim()&&!query.trim()){
+    if(fridayCelebration)return <HudHudShutdownScene fridayCelebration onExit={dismissFridayIntro}/>;
     return <HudHudShutdownScene onExit={dismissEntryIntro}/>;
+  }
   if(!showAuth&&!submitted.trim()&&!query.trim()&&(accessChoice==="checking"||choiceForAccount!==account))
     return <main className="hgeChecking" role="status" aria-label="Checking HudHud access"><span>1Muslim<small>.Live</small></span><p>Preparing your welcome…</p></main>;
   if(!showAuth&&!submitted.trim()&&!query.trim()&&accessChoice==="show")
