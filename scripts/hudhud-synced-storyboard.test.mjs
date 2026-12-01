@@ -85,6 +85,11 @@ test("image follow-ups ask one useful question and then yield to the existing li
   content:"This Nissan Z has a rich history and specific specifications that we should explain.",
   presentation:{kind:"results",query:"Nissan Z"},images:[car]});
  assert.ok(explanation.every(s=>s.kind!=="image-expanded"),"do not interrupt substantive answers");
+ const detailedPhoto=buildHudHudStoryboard({role:"assistant",
+  content:"The Nissan Z uses a twin-turbo V6. Its performance and pricing depend on the model year.",
+  presentation:{kind:"image",query:"Nissan Z"},images:[car]});
+ assert.deepEqual(detailedPhoto.map(s=>s.kind),["image","answer"],
+  "even short, substantive photo explanations should not be interrupted by a redundant prompt");
  assert.equal(hudHudImageClarifyingQuestion("Unspecified photograph"),null);
 });
 test("generic AI-produced hadith claims never become a verified citation scene",()=>{
