@@ -1,0 +1,35 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {HUDHUD_SHAHADA_QUESTION_LIMIT,hudHudShahadaQuickAnswer} from "../app/lib/hudhud-shahada-quick-guidance.ts";
+
+test("explicit Shahada questions receive bounded, relevant, non-generative quick guidance",()=>{
+ assert.match(hudHudShahadaQuickAnswer("What does Shahada mean?"),/Allah.*Muhammad/);
+ assert.match(hudHudShahadaQuickAnswer("Can I say it in English?"),/Arabic and English/);
+ assert.match(hudHudShahadaQuickAnswer("What happens to my recording?"),/private Shahada vault/);
+ assert.match(hudHudShahadaQuickAnswer("I need more time"),/restart the 60-second attempt/);
+ assert.match(hudHudShahadaQuickAnswer("Safari microphone isn't working"),/written affirmation/);
+ assert.equal(hudHudShahadaQuickAnswer("   "),"");
+ assert.ok(HUDHUD_SHAHADA_QUESTION_LIMIT<=200);
+ assert.match(hudHudShahadaQuickAnswer("What if my car is blue?"),/won't guess at religious rulings/);
+});
+test("questions remain local and never become verification or surveillance inputs",()=>{
+ const lib=readFileSync(new URL("../app/lib/hudhud-shahada-quick-guidance.ts",import.meta.url),"utf8");
+ const component=readFileSync(new URL("../app/components/HudHudShahadaV2.tsx",import.meta.url),"utf8");
+ assert.doesNotMatch(lib,/fetch\(|localStorage|sessionStorage|speechRecognition|MediaRecorder|hasShahada\(|api\/discover\/ask/);
+ assert.match(component,/const openHelp=\(\)=>\{[\s\S]*?stop\(false\);stopGuidance\(\);setState\("help"\)/);
+ assert.match(component,/hudHudShahadaQuickAnswer\(helpQuestion\)/);
+ assert.match(component,/maxLength=\{HUDHUD_SHAHADA_QUESTION_LIMIT\}/);
+ assert.match(component,/Questions are answered on your device and are not sent to a server/);
+ assert.match(component,/aria-live="polite"/);
+ assert.match(component,/type="submit" disabled=\{!helpQuestion.trim\(\)\}/);
+ assert.match(component,/method==="speech-recognition-semantic-match"/,"the existing verification method stays isolated");
+});
+test("on-demand guidance is accessible and iPhone keyboard-safe",()=>{
+ const css=readFileSync(new URL("../app/components/hudhud-shahada-v2.css",import.meta.url),"utf8");
+ assert.match(css,/\.hudV2AskRow input\{[^}]*font-size:16px/);
+ assert.match(css,/\.hudV2AskRow input\{[^}]*min-height:44px/);
+ assert.match(css,/\.hudV2AskGuide :is\(button,input\):focus-visible/);
+ assert.match(css,/@media\(forced-colors:active\)/);
+ assert.match(css, /@media\(prefers-reduced-motion:reduce\)/);
+});
