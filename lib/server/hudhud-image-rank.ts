@@ -1,4 +1,5 @@
 import type {ImageSearchResult} from "./one-muslim-image-search";
+import {hudHudPhotoRespectsUserSpecifications} from "../../app/lib/hudhud-media-relevance";
 
 /** Ranking of actual provider-backed images, never generated approximations.
  * Query-caption agreement wins over stock origin, pixel count or provider order.
