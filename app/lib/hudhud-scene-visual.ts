@@ -105,6 +105,10 @@ function topicFor(scene:HudHudVisualScene,previous:Topic|null,financeContext:boo
  const override=SCENE_OVERRIDES[scene.kind];
  if(override)return BY_ID.get(override)!;
  const narration=scene.narration.slice(0,950);
+ // A concrete letter/message is more illustrative than a generic mention
+ // of a queen or country in the same sentence.
+ const messageTopic=BY_ID.get("message")!;
+ if(messageTopic.pattern.test(narration)&&!FINANCE_SIGNAL.test(narration))return messageTopic;
  const direct=TOPICS.find(topic=>topic.pattern.test(narration)&&
   (!topic.financeOnly||financeContext||FINANCE_SIGNAL.test(narration)));
  if(direct&&!direct.weak)return direct;
