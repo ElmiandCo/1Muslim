@@ -31,6 +31,8 @@ export function hudHudImageSubject(question:string,answer=""):string|null{
  }
  if(/\b(?:qur['’]?an|quranic|surah|ayah)\b/i.test(q))return "Quran manuscript calligraphy";
  if(/\b(?:salah|prayer in islam|qibla)\b/i.test(q))return "mosque prayer architecture";
+ if(/\b(?:islam|muslim|muslims|shahada|tawheed|tauhid|monotheism|prophet muhammad)\b/i.test(q))
+  return "Masjid al Haram Mecca architecture";
  // Bounded public proper noun named in a question, not arbitrary prose.
  const named=q.match(/\b(?:about|of|in|is|does|from|visit|show|see|find|explain)\s+([A-Z][a-zA-Z-]+(?:\s+[A-Z][a-zA-Z-]+){0,2})\b/);
  if(named&&!/^(?:I|We|My|Our|You|Who|What|Why|How|Where|When|It|The|This|That|Your|His|Her|A|An)$/.test(named[1]))return named[1].slice(0,55);
