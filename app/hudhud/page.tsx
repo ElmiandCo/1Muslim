@@ -528,6 +528,19 @@ function HudHudPageInner(){
    stopVoice(true);cancelStoryboard();setDraft("");
    router.push("/admin/hudhud-director?draft="+encodeURIComponent(globalDirective));return;
   }
+  // Local presentation commands control the actual displayed image, without
+  // a network call or spending an AI turn; they also work with dictation.
+  const photoCommand=/^(?:hudhud[, ]+)?(?:show\s+)?(?:next|another)\s+(?:image|photo|picture)\b/i.test(message)?"next":
+   /^(?:hudhud[, ]+)?(?:previous|last|back)\s+(?:image|photo|picture)\b/i.test(message)?"previous":
+   /^(?:hudhud[, ]+)?(?:hide|remove|skip)\s+(?:this\s+|the\s+)?(?:image|photo|picture)\b/i.test(message)?"hide":
+   /^(?:hudhud[, ]+)?(?:hold|pin|keep)\s+(?:this\s+|the\s+)?(?:image|photo|picture)\b/i.test(message)?"hold":
+   /^(?:hudhud[, ]+)?(?:release|unpin|resume)\s+(?:the\s+|this\s+)?(?:image|photo|picture)\b/i.test(message)?"release":
+   /^(?:hudhud[, ]+)?(?:enlarge|focus|zoom)\s+(?:this\s+|the\s+)?(?:image|photo|picture)\b/i.test(message)?"focus":
+   /^(?:hudhud[, ]+)?(?:restore|show\s+all)\s+(?:hidden\s+)?(?:images|photos|pictures)\b/i.test(message)?"restore":null;
+  if(photoCommand){
+   window.dispatchEvent(new CustomEvent("1muslim:hudhud-media-control",{detail:{action:photoCommand}}));
+   setDraft("");setError("");return;
+  }
   const action=parseHudHudLocalAction(message);
   // Navigation is a deterministic first-party action, not a model response
   // and never an invented URL. Next's router avoids a full browser reload.
