@@ -484,3 +484,36 @@
  .shcStack[data-has-reply="true"] .shcPhotoFloat,
  .shcStack[data-has-reply="true"] .shcVoiceFloat{animation:none!important}
 }
+
+/* When no source-matched image exists, the spoken card becomes the presentation.
+   Never reserve a giant blank photo plane for a generic "HudHud" placeholder. */
+.shcStack[data-has-reply="true"][data-has-photo="false"]{
+ height:auto;min-height:0;max-height:none;
+ margin:8px auto 16px;padding:0;
+}
+.shcStack[data-has-reply="true"][data-has-photo="false"] .shcVoiceEntrance{
+ position:relative;inset:auto;width:100%;height:auto;min-height:106px;
+ max-height:none;left:auto;right:auto;top:auto;bottom:auto;
+ animation:none;pointer-events:auto;
+}
+.shcStack[data-has-reply="true"][data-has-photo="false"] .shcVoiceFloat{
+ display:flex;min-height:106px;height:auto;max-height:none;
+ padding:16px 19px;animation:none;
+}
+.shcStack[data-has-reply="true"][data-has-photo="false"] .shcVoiceCopy{
+ flex:0 1 auto;max-height:160px;overflow:auto;margin:8px 0;
+}
+.shcStack[data-has-reply="true"][data-has-photo="false"] .shcVoiceCopy>p{
+ font-size:clamp(17px,2.5vw,24px);line-height:1.35;font-weight:650;
+}
+.shcStack[data-has-reply="true"][data-has-photo="false"] .shcVoiceHint{
+ margin-top:6px;padding:0;
+}
+.shcStack[data-has-reply="true"][data-has-photo="false"] .shcAtmosphere{display:none}
+@media(max-width:650px){
+ .shcStack[data-has-reply="true"][data-has-photo="false"]{height:auto;margin:7px auto 14px}
+ .shcStack[data-has-reply="true"][data-has-photo="false"] .shcVoiceEntrance{
+  position:relative;inset:auto;width:100%;height:auto;min-height:105px
+ }
+ .shcStack[data-has-reply="true"][data-has-photo="false"] .shcVoiceCopy>p{font-size:19px}
+}
