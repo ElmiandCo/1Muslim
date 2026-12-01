@@ -2,6 +2,8 @@
 import "./hudhud.css";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import HudHudFocusStage,{type HudHudLine,type HudHudStoryboardPlayback} from "./HudHudFocusStage";
+import HudHudImageStudio,{HudHudCreatedImageCard,type HudHudCreatedImage} from "../components/HudHudImageStudio";
+import {hudHudExplicitImageRequest} from "../lib/hudhud-image-creation";
 import HomeHudHudAccessGate from "../search/HomeHudHudAccessGate";
 import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar,requestedIllustratedVerseKey} from "../lib/hudhud-storyboard";
 import {parseHudHudPointCommand,hudHudReviewSceneIndex} from "../lib/hudhud-presenter-plan";
@@ -93,6 +95,9 @@ function HudHudPageInner(){
  const [draft,setDraft]=useState("");
  const [thinkingText,setThinkingText]=useState("");
  const [busy,setBusy]=useState(false);
+ const [imageStudioPrompt,setImageStudioPrompt]=useState<string|null>(null);
+ const [createdImage,setCreatedImage]=useState<HudHudCreatedImage|null>(null);
+ const studioMicPausedBefore=useRef(false);
  const [hudhudAuthority,setHudhudAuthority]=useState<{mode:string|null;isOwner:boolean}>({mode:null,isOwner:false});
  useEffect(()=>{
   let live=true;
@@ -578,6 +583,15 @@ function HudHudPageInner(){
    stopVoice(true);cancelStoryboard();setDraft("");
    router.push("/admin/hudhud-director?draft="+encodeURIComponent(globalDirective));return;
   }
+  const imageRequest=hudHudExplicitImageRequest(message);
+  if(imageRequest){
+   studioMicPausedBefore.current=micPaused;
+   setMicPaused(true);clearThinkingAck();stopVoice(true);cancelStoryboard();
+   setDraft("");setError("");setActionsOpen(false);setCreatedImage(null);
+   setImageStudioPrompt(imageRequest.prompt);
+   return;
+  }
+  setCreatedImage(null);
   const action=parseHudHudLocalAction(message);
   // Navigation is a deterministic first-party action, not a model response
   // and never an invented URL. Next's router avoids a full browser reload.
@@ -855,8 +869,11 @@ function HudHudPageInner(){
 
   <section className={"hudMain"+(lines.length?" hudHasChat":"")} aria-label="Conversation">
    <HudHudPresentationAtmosphere/>
-   <HudHudWelcome/>
-   <HudHudFocusStage lines={lines} welcomeStyleCards sessionId={activeId} busy={busy} speakingAt={speakingAt} speechChar={speechChar}
+   {!createdImage&&<HudHudWelcome/>}
+   {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{
+    studioMicPausedBefore.current=micPaused;setMicPaused(true);setImageStudioPrompt(createdImage.prompt);
+   }}/>}
+   {!createdImage&&<HudHudFocusStage lines={lines} welcomeStyleCards sessionId={activeId} busy={busy} speakingAt={speakingAt} speechChar={speechChar}
      storyboard={storyboard} playbackPaused={narrationPaused} onStoryboardToggle={toggleNarration} onStoryboardInterrupt={()=>cancelStoryboard(true)}
      onDescribeMedia={description=>{
       cancelStoryboard(true);
@@ -872,8 +889,12 @@ function HudHudPageInner(){
      }}
      onStoryboardReplay={()=>{const last=[...lines].reverse().find(line=>line.role==="assistant");
       if(last){const index=lines.lastIndexOf(last);void playHudHudStoryboard(last,{sessionId:activeId,index},readAloud)}
-     }}/>
+     }}/>}
   </section>
+
+  {imageStudioPrompt&&<HudHudImageStudio key={imageStudioPrompt} request={imageStudioPrompt}
+   onClose={()=>{setImageStudioPrompt(null);setMicPaused(studioMicPausedBefore.current)}}
+   onCreated={item=>{setCreatedImage(item);setBusy(false);}}/>}
 
   {voiceNeedsTap&&readAloud&&<button type="button" className="hudVoiceReplay" aria-label="Hear HudHud's reply" title="Hear HudHud's reply" onClick={retryLastVoice}><span aria-hidden="true">▶</span></button>}
   {error&&!exhausted&&!voiceNeedsTap&&!((micAccess==="denied"||micAccess==="needs-tap"||micAccess==="unavailable")&&/microphone|speech recognition|voice recognition/i.test(error))&&<p className={"hudError"+(!error.startsWith("HudHud voice muted.")?" hudErrorNeutral":"")} role="status">{error}</p>}
