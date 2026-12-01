@@ -1,0 +1,80 @@
+/** Presentation media editorial gate.
+ * A false visual is worse than a text-only slide. Require evidence from
+ * source titles rather than treating every returned image/video as relevant.
+ * This runs locally; private queries are never forwarded to a provider. */
+const clean=(text:string)=>text.toLowerCase().normalize("NFKD")
+ .replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+const animals:Record<string,RegExp>={
+ cheetah:/\bcheetahs?\b/i,
+ leopard:/\bleopards?\b/i,
+ jaguar:/\bjaguars?\b/i,
+ lion:/\blions?\b/i,
+ tiger:/\btigers?\b/i,
+ dog:/\b(?:dogs?|pupp(?:y|ies)|beagles?|retrievers?|canines?|spaniels?|husk(?:y|ies))\b/i,
+ cat:/\b(?:cats?|kittens?|felines?|tabby|tabbies)\b/i,
+ elephant:/\belephants?\b/i,
+ giraffe:/\bgiraffes?\b/i,
+ horse:/\bhorses?\b/i,
+ wolf:/\b(?:wolves|wolf)\b/i,
+};
+const animalOrder=["cheetah","leopard","jaguar","lion","tiger","elephant","giraffe","horse","wolf","dog","cat"] as const;
+const constitution=/\b(?:constitution|constitutional convention|we the people|founding document)\b/i;
+const usConstitution=/\b(?:constitution|constitutional convention|we the people)\b/i;
+const stopWords=new Set(["the","and","with","from","what","which","about","this","that","your","photo","image","picture","show","please","some","modern","real","a","an","of","for","to","on","in","video","watch"]);
+export function hudHudPresentationSubject(question:string):string|null{
+ const q=clean(question);
+ if(!q)return null;
+ if(/\bfastest land animal\b/i.test(q))return "cheetah";
+ for(const animal of animalOrder)if(animals[animal].test(q))return animal;
+ if(constitution.test(q)&&(/\b(?:american|united states|usa|1787|1789)\b/i.test(question)||/\bUS\b|\bU\.S\./.test(question)))return "us-constitution";
+ return null;
+}
+/** Does source metadata actually describe the named object? E.g. dog ≠ cheetah.
+ * Do not accept a generic wildlife/gallery caption as proof. */
+export function hudHudSourceMatchesSubject(title:string,question:string):boolean{
+ const subject=hudHudPresentationSubject(question);
+ const name=clean(title);
+ if(!name.trim())return false;
+ if(subject==="us-constitution")return usConstitution.test(name)&&
+  /\b(?:united states|american|u s|usa|1787|we the people)\b/i.test(name)&&
+  !/\b(?:russian|french|indian|japanese|british|south african|canadian|pakistani|turkish)\b/i.test(name);
+ if(subject&&animals[subject]){
+  if(!animals[subject].test(name))return false;
+  const competing=Object.entries(animals).filter(([label,re])=>label!==subject&&re.test(name));
+  // A juxtaposition is not a standalone photograph of the requested animal.
+  if(competing.length&&!/\b(?:cheetah|dog|cat) portrait\b/i.test(name))return false;
+  return true;
+ }
+ // For a general public subject, require a descriptive content token rather
+ // than accepting a completely unrelated result or default lifestyle photo.
+ const words=clean(question).split(" ").filter(w=>w.length>=4&&!stopWords.has(w)).slice(0,8);
+ if(!words.length)return false;
+ const hits=words.filter(w=>name.split(" ").some(t=>t===w||
+  t===w+"s"||w===t+"s"));
+ return hits.length>0;
+}
+export function hudHudPhotoIsRelevant(title:string,question:string,passage:string):boolean{
+ // Question is the anchor; a stray incidental word in narration must not
+ // override the user’s actual topic.
+ const focus=hudHudPresentationSubject(question);
+ if(focus)return hudHudSourceMatchesSubject(title,question);
+ // A specific fact on this slide outranks broad country/context images.
+ const sceneFocus=hudHudPresentationSubject(passage);
+ if(sceneFocus)return hudHudSourceMatchesSubject(title,passage);
+ return hudHudSourceMatchesSubject(title,question)||
+  (passage.length>20&&hudHudSourceMatchesSubject(title,passage));
+}
+export function hudHudVideoIsRelevant(title:string,question:string,videoSubject:string|null|undefined):boolean{
+ const name=clean(title);
+ if(!name||/\b(?:sodom|gomorrah|prophet|messenger)\b/.test(name)&&hudHudPresentationSubject(question))return false;
+ if(videoSubject){
+  const subject=videoSubject.replace(/^prophet\s+/,"").replace(/\s+hijrah$/,"");
+  const aliases:Record<string,RegExp>={
+   muhammad:/\b(?:muhammad|mohammed|seerah|sirah|o messenger|life of the prophet)\b/i,
+   nooh:/\b(?:nooh|noah|nuh)\b/i,lut:/\b(?:lut|lot)\b/i,
+  };
+  const matches=aliases[subject]||new RegExp("\\b"+subject.replace(/[^a-z]/g,"")+"\\b","i");
+  return matches.test(name);
+ }
+ return hudHudSourceMatchesSubject(title,question);
+}

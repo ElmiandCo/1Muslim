@@ -4,6 +4,7 @@ import {useEffect,useMemo,useState} from "react";
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import {planHudHudMedia} from "../lib/hudhud-media-director";
 import {rankHudHudImageResults} from "../../lib/server/hudhud-image-rank";
+import {hudHudSourceMatchesSubject} from "../lib/hudhud-media-relevance";
 import type {ImageSearchResponse} from "../../lib/server/one-muslim-image-search";
 
 const cache=new Map<string,{time:number;images:HudHudImage[]}>();
@@ -54,7 +55,9 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
      // not merely the wider state/country context.
      if(index>0){
       const sceneName=subject.replace(new RegExp("\\s+"+subjects[0]+"$","i"),"").toLowerCase();
-      images=images.filter(photo=>(photo.title+" "+photo.pageUrl).toLowerCase().includes(sceneName));
+      images=images.filter(photo=>subject==="US Constitution"?
+       hudHudSourceMatchesSubject(photo.title,subject):
+       (photo.title+" "+photo.pageUrl).toLowerCase().includes(sceneName));
      }
      if(payload)cache.set(subject.toLowerCase(),{time:Date.now(),images});
      if(cache.size>24)cache.delete(cache.keys().next().value!);

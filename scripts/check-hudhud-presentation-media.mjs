@@ -1,0 +1,63 @@
+/** Regression checks for the exact cheetah/dog, Constitution and Prophet
+ * thumbnail mix-ups. Executed before production builds as well as locally.
+ * Imports the same pure TypeScript decision functions used by HudHud. */
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {resolve,dirname,extname} from "node:path";
+import ts from "typescript";
+const modules=new Map();
+function load(path){
+ const absolute=resolve(path.endsWith(".ts")?path:path+".ts");
+ if(modules.has(absolute))return modules.get(absolute).exports;
+ const source=readFileSync(absolute,"utf8");
+ const code=ts.transpileModule(source,{fileName:absolute,compilerOptions:{
+  module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true
+ }}).outputText;
+ const module={exports:{}};modules.set(absolute,module);
+ const requireLocal=(name)=>{
+  if(!name.startsWith("."))throw new Error("Unexpected external import: "+name);
+  return load(resolve(dirname(absolute),name.replace(/\.tsx?$/,"")));
+ };
+ new Function("module","exports","require",code)(module,module.exports,requireLocal);
+ return module.exports;
+}
+const root=process.cwd();
+const image=load(resolve(root,"app/lib/hudhud-image-subject"));
+const relevance=load(resolve(root,"app/lib/hudhud-media-relevance"));
+const director=load(resolve(root,"app/lib/hudhud-media-director"));
+const chooser=load(resolve(root,"app/lib/hudhud-scene-photo"));
+const check=(want,title,question,context="")=>
+ assert.equal(relevance.hudHudPhotoIsRelevant(title,question,context),want,
+  title+" should "+(want?"match":"not match")+" "+question);
+assert.equal(image.hudHudImageSubject("Which is the fastest land animal?"),"cheetah");
+assert.equal(image.hudHudImageSubject("Show me a cheetah"),"cheetah");
+assert.equal(image.hudHudImageSubject("When was the U.S. Constitution adopted in 1787?"),"US Constitution");
+check(false,"Beagle puppy portrait","How fast can a cheetah run?");
+check(false,"African leopard resting","How fast can a cheetah run?");
+check(true,"Running cheetah in the savannah","How fast can a cheetah run?");
+check(false,"Wildlife and animals","Which is the fastest land animal?");
+check(true,"United States Constitution We the People manuscript","When was the US Constitution adopted?");
+check(false,"Indian Constitution document","When was the US Constitution adopted?");
+check(false,"White House garden","When was the US Constitution adopted?");
+check(false,"Washington Monument in America","When was the United States founded?",
+ "The Constitution was adopted in 1787 and took effect in 1789.");
+check(true,"United States Constitution We the People","When was the United States founded?",
+ "The Constitution was adopted in 1787 and took effect in 1789.");
+assert.equal(chooser.selectHudHudScenePhoto([
+ {title:"Beagle puppy portrait",imageUrl:"https://example.com/dog",pageUrl:"https://example.com/dog"},
+ {title:"Cheetah sprinting",imageUrl:"https://example.com/cheetah",pageUrl:"https://example.com/cheetah"}
+],"Cheetahs accelerate quickly.","How fast do cheetahs run?").title,"Cheetah sprinting");
+assert.equal(chooser.selectHudHudScenePhoto([
+ {title:"Beagle puppy portrait",imageUrl:"https://example.com/dog",pageUrl:"https://example.com/dog"}
+],"Cheetah sprinting.","How fast do cheetahs run?"),null);
+const animalPlan=director.planHudHudMedia("How fast can a cheetah run?",
+ "A cheetah is a fast animal. They move fast for a few seconds. ".repeat(8)+"There were a lot of attempts.");
+assert.equal(animalPlan.subject,"cheetah");
+assert.equal(animalPlan.videoTarget,0);
+assert.equal(animalPlan.videoSubject,null);
+assert.equal(director.planHudHudMedia("Can you show a cheetah video?","Cheetah runs fast").videoRequested,true);
+assert.equal(director.planHudHudMedia("Tell me the story of Prophet Lut","A prophet").videoSubject,"prophet lut");
+assert.equal(director.planHudHudMedia("I have a lot of work at my job","A lot to do").videoSubject,null);
+assert.equal(relevance.hudHudVideoIsRelevant("Prophet Lut and Sodom and Gomorrah","Cheetah speed",null),false);
+assert.equal(relevance.hudHudVideoIsRelevant("Cheetah sprinting documentary","Cheetah speed",null),true);
+console.log("HudHud media editorial regression checks passed.");

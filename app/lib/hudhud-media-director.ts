@@ -46,9 +46,14 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
   [/\b(?:hud)\b/i,"prophet hud"],
   [/\b(?:salih|saleh)\b/i,"prophet salih"]
  ];
- const namedProphet=prophetHints.find(([regex])=>regex.test(question))?.[1]||
-  (/(?:prophet|messenger|rasul|peace be upon him|\bas\b)/i.test(narrative)?
-   prophetHints.find(([regex])=>regex.test(narrative))?.[1]:undefined);
+ // Never infer a Prophet from an incidental word in a long answer.
+ // In particular "a lot", "my job", and "HudHud" are NOT Lut/Ayyub/Hud.
+ const prophetContext=/\b(?:prophet|messenger(?: of allah)?|seerah|sirah|rasulullah|hijrah|hijra|peace be upon him|ﷺ)\b/i.test(question);
+ const explicitName=prophetHints.find(([regex])=>regex.test(question))?.[1]||null;
+ const ambiguousNames=new Set(["prophet lut","prophet ayyub","prophet hud","prophet adam"]);
+ const namedProphet=prophetContext?explicitName||
+  (/\b(?:hijrah|hijra|rasulullah)\b/i.test(question)?"prophet muhammad":null):
+  explicitName&&!ambiguousNames.has(explicitName)?explicitName:null;
  const videoSubject=namedProphet?(namedProphet+(/\b(?:hijrah|hijra|migration|abu bakr|cave)\b/i.test(narrative)?" hijrah":"")):null;
  const imageRequested=/\b(?:images?|pictures?|photos?|photographs?|let me see|look at|gallery)\b/i.test(question);
  const videoRequested=/\b(?:videos?|clips?|watch|play|footage|documentary|film|episode|movie)\b/i.test(question);
@@ -58,8 +63,10 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
  const base=wordCount<=35?6:wordCount<=90?9:wordCount<=160?12:15;
  const photoTarget=subject?Math.min(15,Math.max(1,
   requested!==null?requested:imageRequested?Math.max(base,9):complex?Math.max(base,9):base)):0;
- const videoTarget=videoSubject?2:subject&&(videoRequested||wordCount>110)?
-  videoRequested&&/\b(?:videos|clips|episodes|documentaries)\b/i.test(question)?3:1:0;
+ // Long answers no longer cause unrelated autoplay-looking video thumbnails.
+ // A video must be requested explicitly or grounded in a named Prophet story.
+ const videoTarget=videoSubject?2:subject&&videoRequested?
+  /\b(?:videos|clips|episodes|documentaries)\b/i.test(question)?3:1:0;
  return {subject,topics,photoTarget,videoTarget,videoRequested,showGallery:photoTarget>3,videoSubject};
 }
 
