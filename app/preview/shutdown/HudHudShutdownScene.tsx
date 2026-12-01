@@ -5,13 +5,19 @@ import {hudHudVoiceEnabled} from "../../lib/hudhud-voice-preference";
 import {useEffect,useRef,useState,type CSSProperties,type FormEvent} from "react";
 import "./shutdown-scene.css";
 
-type Phase="intro"|"interrupted"|"warning"|"offer"|"reason"|"unlocked";
+type Phase="intro"|"celebration"|"interrupted"|"warning"|"offer"|"reason"|"unlocked";
 const SCRIPTS:Record<Phase,{eyebrow:string;headline:string;body:string;spoken:string}>={
  intro:{
   eyebrow:"A MESSAGE FROM HUDHUD",
   headline:"Stop right there.",
   body:"Before we begin, there's something you should see.",
   spoken:"Whoa. Assalamu alaikum wa rahmatullahi wa barakatuhu."
+ },
+ celebration:{
+  eyebrow:"HUDHUD · A FRIDAY CELEBRATION",
+  headline:"Under New Ownership.",
+  body:"We're celebrating 🎉 A fresh chapter for 1Muslim.Live. Explore HudHud and our community in today's one-day Friday demo.",
+  spoken:"Assalamu alaikum! We're celebrating a new chapter for One Muslim. HudHud, created by Elmi Inc. Consulting, welcomes you to our Friday demo. Tap Explore HudHud whenever you're ready."
  },
  interrupted:{
   eyebrow:"HUDHUD · AN IMPORTANT MESSAGE",
@@ -53,14 +59,14 @@ const FRAMES=[
  {asset:"https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1280&q=80",tag:"THERE IS MORE AHEAD",name:"Discover the journey",detail:"Automotive photo · Unsplash"}
 ] as const;
 const EXTRAS=[1,5,10,25,100,1000,10000,1000000] as const;
-const SHADE:Record<Phase,string>={intro:"quiet",interrupted:"urgent",warning:"urgent",offer:"offer",reason:"reason",unlocked:"open"};
+const SHADE:Record<Phase,string>={intro:"quiet",celebration:"celebration",interrupted:"urgent",warning:"urgent",offer:"offer",reason:"reason",unlocked:"open"};
 const ONE_MUSLIM_LIFETIME_DOLLARS=1;
 const UNLOCKED_MONTHLY_DOLLARS=15.99;
 const PRO_ANNUAL_DOLLARS=100;
 type OptionalPlan="none"|"unlocked"|"pro";
 const price=(dollars:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",minimumFractionDigits:2}).format(dollars);
 
-export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
+export default function HudHudShutdownScene({onExit,fridayCelebration=false}:{onExit?:()=>void;fridayCelebration?:boolean}){
  const [phase,setPhase]=useState<Phase>("intro");
  const [round,setRound]=useState(0);
  const [noThanks,setNoThanks]=useState(0);
@@ -117,7 +123,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
   // Avoid cancelling the opening greeting mid-syllable when the slide changes.
   if(holdSpeech)return;
   if(phase==="intro"){
-   const first=window.setTimeout(()=>setPhase("interrupted"),2400);
+   const first=window.setTimeout(()=>setPhase(fridayCelebration?"celebration":"interrupted"),2400);
    return()=>clearTimeout(first);
   }
   if(phase==="interrupted"){
@@ -128,7 +134,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
    const next=window.setTimeout(()=>setPhase("offer"),3600);
    return()=>clearTimeout(next);
   }
- },[round,phase,holdSpeech]);
+ },[round,phase,holdSpeech,fridayCelebration]);
  useEffect(()=>{
   if(paused||reduced.current||(phase!=="interrupted"&&phase!=="warning"))return;
   const id=window.setInterval(()=>setFrame(n=>n===1?2:1),2400);
@@ -227,7 +233,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
  const unlocked=phase==="unlocked";
  // The two requested verses appear after declining, not as a payment ultimatum.
  const showRefusalVerses=noThanks>0&&(phase==="reason"||phase==="unlocked");
- const visibleFrame=phase==="intro"?FRAMES[0]:(phase==="interrupted"||phase==="warning")?FRAMES[frame===0?1:frame]:FRAMES[1];
+ const visibleFrame=phase==="intro"||phase==="celebration"?FRAMES[0]:(phase==="interrupted"||phase==="warning")?FRAMES[frame===0?1:frame]:FRAMES[1];
  const lifetimeTotal=ONE_MUSLIM_LIFETIME_DOLLARS*(extra+1);
  const sponsorCount=12;
  const changeSponsors=(delta:number)=>setExtra(current=>Math.max(0,Math.min(1_000_000,current+delta)));
@@ -278,10 +284,14 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
       <span className="hsTheaterBadge">1MUSLIM / HUDHUD</span>
      </div>:<div className={"hsStagePerspective"+(showRefusalVerses?" hsStagePerspectiveVerses":"")}>
      <div className="hsStageShadow" aria-hidden="true"/>
-     <div className="hsPhoto" key={visibleFrame.asset} style={{"--hsImage":"url('"+visibleFrame.asset+"')"} as CSSProperties} aria-label={visibleFrame.name}>
+     {phase==="celebration"?<div className="hsFridayBird" aria-label="HudHud celebration bird artwork">
+       <div className="hsFridayBirdHalo" aria-hidden="true"/>
+       <img src="/assets/hudhud-logo.PNG" alt="HudHud bird · Elmi Inc. Consulting" loading="eager"/>
+       <strong>HUDHUD</strong><small>Created by Elmi Inc. Consulting</small>
+      </div>:<div className="hsPhoto" key={visibleFrame.asset} style={{"--hsImage":"url('"+visibleFrame.asset+"')"} as CSSProperties} aria-label={visibleFrame.name}>
       <div className="hsPhotoGlass"><span>{visibleFrame.tag}</span><strong>{visibleFrame.name}</strong><small>{visibleFrame.detail}</small></div>
-     </div>
-     {showRefusalVerses?<div className="hsRefusalVerses" aria-label="Two Qur’an verses for reflection after declining the optional payment">
+     </div>}
+     {phase==="celebration"?<div className="hsFridayAnnouncement"><span>🎉 FRIDAY ONLY · ONE-DAY DEMO</span><strong>We’re Celebrating!</strong><p>Meet the technology, discover the community, and see what HudHud can do.</p><small>No purchase required for this presentation.</small></div>:showRefusalVerses?<div className="hsRefusalVerses" aria-label="Two Qur’an verses for reflection after declining the optional payment">
       <article className="hsRefusalVerse" aria-label="Surah Al-Furqan 25:30">
        <span className="hsQuranKicker">THE QUR’AN • 25:30</span>
        <div className="hsQuranArabic" lang="ar" dir="rtl">وَقَالَ الرَّسُولُ يَا رَبِّ إِنَّ قَوْمِي اتَّخَذُوا هَٰذَا الْقُرْآنَ مَهْجُورًا</div>
@@ -311,7 +321,13 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
     </div>
    </div>
    <div className="hsBottom">
-    {phase==="intro"||phase==="interrupted"||phase==="warning"?<div className="hsLoading"><div><span/></div><p>Getting everything ready…</p><button type="button" onClick={()=>setPhase("offer")}>Skip introduction →</button></div>:null}
+    {phase==="celebration"&&<div className="hsFridayActions" aria-label="One-day HudHud Friday celebration demo">
+       <Link className="hsGreen" href="/hudhud" onClick={()=>onExitRef.current?.()}>Explore HudHud →</Link>
+       <button className="hsDecline" type="button" onClick={()=>{if(onExitRef.current)onExitRef.current();else window.location.assign("/search")}}>Continue to Search</button>
+       <p>Under New Ownership · Celebrating the next chapter of 1Muslim.Live · HudHud created by Elmi Inc. Consulting.</p>
+       <small>Demo presentation only. No account privileges, charges, or subscriptions are changed.</small>
+     </div>}
+     {phase==="intro"||phase==="interrupted"||phase==="warning"?<div className="hsLoading"><div><span/></div><p>Getting everything ready…</p><button type="button" onClick={()=>setPhase("offer")}>Skip introduction →</button></div>:null}
     {phase==="offer"&&<div className="hsOffer" role="group" aria-label="1Muslim Lifetime, Unlocked, and Pro membership options">
      <div className="hsSponsorFocus" aria-label="Lifetime sponsorship selector">
       <span className="hsSponsorGlow hsSponsorGlowOne" aria-hidden="true"/>
