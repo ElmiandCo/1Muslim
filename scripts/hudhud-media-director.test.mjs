@@ -40,7 +40,7 @@ test("Media reports describe only actual available sources and counts",()=>{
  assert.match(report,/2 relevant images and 1 video/);
  assert.match(report,/Image 1: California Golden Gate Bridge/);
  assert.match(report,/Video 1: California documentary/);
- assert.match(report,/source[s'] titles/);
+ assert.match(report,/sources' titles/);
  assert.match(describeHudHudMedia("California",[],[]),/couldn't verify/);
 });
 
