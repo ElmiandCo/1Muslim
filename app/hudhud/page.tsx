@@ -869,7 +869,7 @@ function HudHudPageInner(){
 
   <section className={"hudMain"+(lines.length?" hudHasChat":"")} aria-label="Conversation">
    <HudHudPresentationAtmosphere/>
-   <HudHudWelcome/>
+   {!createdImage&&<HudHudWelcome/>}
    {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{
     studioMicPausedBefore.current=micPaused;setMicPaused(true);setImageStudioPrompt(createdImage.prompt);
    }}/>}
