@@ -308,7 +308,7 @@
 
 /* Qur'an slide uses the existing verified HudHud verse typography, never a
  * generic mosque/AI-generated historical photo. Arabic precedes translation. */
-.hldQuranArt{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;
+.hldQuranArt{position:relative;isolation:isolate;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;
  justify-content:flex-start;gap:5px;padding:clamp(13px,3vw,23px) clamp(15px,4vw,34px);
  background:radial-gradient(ellipse at 50% 12%,#fffef6 0%,#fbf5e5 50%,#e8ddc8 100%);
  border:1px solid #b8a27070;overflow:auto;overscroll-behavior:contain;color:#28463d;
