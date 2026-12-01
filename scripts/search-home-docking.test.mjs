@@ -15,6 +15,8 @@ test("member Home replays dock on every route entry without replaying first-visi
  assert.match(home,/setArriving\(true\)/);
  assert.match(home,/if\(elapsed<500\|\|reduced\(\)\)return/);
  assert.match(home,/document\.addEventListener\("visibilitychange",onVisibility\)/);
+ assert.match(home,/window\.addEventListener\("pageshow",onPageShow\)/);
+ assert.match(home,/if\(!event\.persisted\|\|reduced\(\)\)return/);
 });
 
 test("name, search, and green listening status move together first",()=>{
