@@ -56,6 +56,23 @@ export function hudHudSourceMatchesSubject(title:string,question:string):boolean
   t===w+"s"||w===t+"s"));
  return hits.length>0;
 }
+/** A photo may resemble the category and still contradict explicit product
+ * details. Never show a wrong model-year/color as the item the user requested.
+ * Named places also have the stricter independently reviewed source catalog.
+ */
+export function hudHudPhotoRespectsUserSpecifications(title:string,question:string):boolean{
+ const vehicle=/\b(?:car|vehicle|truck|sedan|suv|coupe|range rover|mustang|ferrari|lamborghini|porsche|mercedes|bmw|tesla|toyota|ford|honda|audi)\b/i;
+ if(!vehicle.test(question))return true;
+ const q=clean(question),caption=clean(title);
+ const years=[...q.matchAll(/\b(?:19[5-9]\d|20\d{2})\b/g)].map(m=>m[0]);
+ if(years.length===1&&!caption.split(" ").includes(years[0]))return false;
+ const colors=[...q.matchAll(/\b(?:white|black|red|blue|yellow|silver|gray|grey|green|brown)\b/g)].map(m=>m[0]);
+ if(colors.length===1&&!caption.split(" ").includes(colors[0]))return false;
+ const makes=[...q.matchAll(/\b(?:range rover|mustang|ferrari|lamborghini|porsche|mercedes|bmw|tesla|toyota|ford|honda|audi)\b/g)].map(m=>m[0]);
+ if(makes.length===1&&!caption.includes(makes[0]))return false;
+ return true;
+}
+
 export function hudHudPhotoIsRelevant(title:string,question:string,passage:string):boolean{
  // A named historical site must match *that actual place*; an unrelated
  // mountain, mosque, or portrait cannot stand in for the Cave of Hira.
