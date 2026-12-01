@@ -215,6 +215,7 @@
 .hldDeck .hldCornerBird:focus-visible{outline:3px solid #24937d;outline-offset:3px}
 /* Let a real photo or native visual own the canvas. Narration hugs the bottom
  * without sitting across the subject's face. */
+.hldDeck[data-media="topic"] .hldMedia,
 .hldDeck[data-media="verse"] .hldMedia,
 .hldDeck[data-media="photo"] .hldMedia,
 .hldDeck[data-media="video"] .hldMedia,
@@ -342,3 +343,24 @@
  .hldQuranArt .hudVerseEnglish{font-size:clamp(12px,3vw,15px)}
 }
 @media(prefers-reduced-motion:reduce){.hldQuranArt .hudWordSpoken{transition:none}}
+
+/* Source-safe editorial fallback: never fill a cheetah/constitution story with
+ * a dog or an unrelated Prophet video to maintain a photograph quota. */
+.hldTopicCanvas{position:relative;isolation:isolate;display:flex;flex-direction:column;
+ align-items:center;justify-content:center;gap:clamp(12px,2.5vw,23px);overflow:hidden;
+ height:100%;width:100%;padding:24px;text-align:center;color:#e6f8ef;
+ background:radial-gradient(circle at 20% 17%,#406b6b 0%,transparent 38%),
+  radial-gradient(circle at 81% 78%,#345e86 0%,transparent 43%),
+  linear-gradient(130deg,#112b36,#193d42 57%,#1a2d40)}
+.hldTopicCanvas::before{content:"";position:absolute;inset:-36%;pointer-events:none;
+ background:repeating-radial-gradient(circle at 50% 50%,transparent 0,transparent 37px,#ffffff0a 38px,#ffffff0a 39px);
+ animation:hldTopicDrift 22s linear infinite}
+.hldTopicCanvas::after{content:"";position:absolute;inset:16px;border:1px solid #e0f0e22c;
+ border-radius:14px;pointer-events:none}
+.hldTopicCanvas>*{position:relative;z-index:1}
+.hldTopicKicker{font:750 clamp(9px,1.6vw,12px)/1.4 system-ui,sans-serif;letter-spacing:.24em;color:#c6d9cc}
+.hldTopicCanvas strong{font:650 clamp(31px,7vw,62px)/1.07 Georgia,serif;max-width:95%;
+ text-transform:capitalize;letter-spacing:-.025em;text-wrap:balance}
+.hldTopicCaption{font:520 clamp(11px,1.8vw,14px)/1.4 system-ui,sans-serif;letter-spacing:.01em;color:#d0e2df}
+@keyframes hldTopicDrift{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.hldTopicCanvas::before{animation:none}}
