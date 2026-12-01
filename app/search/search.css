@@ -696,3 +696,6 @@
 .dsGuestVoiceNotice{position:absolute;top:calc(63px + env(safe-area-inset-top,0px));left:16px;z-index:105;max-width:min(330px,88vw);border:0;border-radius:11px;background:#6a2329;color:#fff;padding:10px 12px;font-size:11px;box-shadow:0 8px 30px #0003;animation:dsVoiceFirstMute 2s ease-in-out both;cursor:pointer}
 @keyframes dsVoiceFirstMute{0%{opacity:0}12%,76%{opacity:1}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.dsGuestVoiceNotice{animation:none!important}}
+
+/* Keep the Search field at its original scale when iPhone users tap/type. */
+@media(max-width:767px){.dsSearchForm input{font-size:16px!important}}
