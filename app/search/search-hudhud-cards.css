@@ -484,3 +484,32 @@
  .shcStack[data-has-reply="true"] .shcPhotoFloat,
  .shcStack[data-has-reply="true"] .shcVoiceFloat{animation:none!important}
 }
+
+/* Public-answer image search hydrates asynchronously. Until a verified photo
+ * arrives, render narration as a compact card instead of a giant empty panel. */
+.shcStack[data-has-reply="true"][data-has-photo="false"]{
+ height:auto;min-height:0;max-height:none;margin:8px auto 16px;padding:0;
+}
+.shcStack[data-has-reply="true"][data-has-photo="false"] .shcAtmosphere{display:none}
+.shcStack[data-has-reply="true"][data-has-photo="false"] .shcVoiceEntrance{
+ position:relative;inset:auto;top:auto;bottom:auto;right:auto;left:auto;
+ width:100%;height:auto;min-height:128px;max-height:none;
+ animation:none;pointer-events:auto;
+}
+.shcStack[data-has-reply="true"][data-has-photo="false"] .shcVoiceFloat{
+ height:auto;max-height:none;min-height:128px;padding:17px 20px;animation:none;
+}
+.shcStack[data-has-reply="true"][data-has-photo="false"] .shcVoiceCopy{
+ flex:0 1 auto;max-height:180px;margin:9px 0 12px;overflow-y:auto;
+}
+.shcStack[data-has-reply="true"][data-has-photo="false"] .shcVoiceCopy>p{
+ font-size:clamp(17px,2.5vw,23px);line-height:1.4;font-weight:620;
+}
+.shcStack[data-has-reply="true"][data-has-photo="false"] .shcVoiceHint{padding-top:5px}
+@media(max-width:650px){
+ .shcStack[data-has-reply="true"][data-has-photo="false"]{height:auto;margin:7px auto 14px}
+ .shcStack[data-has-reply="true"][data-has-photo="false"] .shcVoiceEntrance{
+  position:relative;inset:auto;top:auto;left:auto;width:100%;height:auto;min-height:116px
+ }
+ .shcStack[data-has-reply="true"][data-has-photo="false"] .shcVoiceCopy>p{font-size:18px}
+}
