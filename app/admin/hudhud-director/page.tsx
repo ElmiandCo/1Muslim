@@ -79,10 +79,10 @@ export default function HudHudDirector(){
    <div className="hdpGrid">
     <section className="hdpPanel"><h2>🐦 Personal companion</h2>
      <p>This relationship is just yours. Its profile, memories, conversations and preferences stay account-scoped. It cannot change global behavior.</p>
-     <div className="hdpCurrent">Assigned: <b>{status.accounts?.find(a=>a.mode==="companion")?.email||"Not assigned"}</b></div>
+     <div className="hdpCurrent">Assigned: <b>{status.accounts?.find(a=>a.mode==="companion")?.email||(status.mode==="companion"?"This signed-in account":"Not assigned")}</b></div>
      <h2>🛠️ Developer / Director</h2>
      <p>This separate account can propose and publish global conversational and visual guidance after password verification and explicit approval.</p>
-     <div className="hdpCurrent">Assigned: <b>{status.accounts?.find(a=>a.mode==="director")?.email||"Not assigned"}</b></div>
+     <div className="hdpCurrent">Assigned: <b>{status.accounts?.find(a=>a.mode==="director")?.email||(status.mode==="director"?"This signed-in account":"Not assigned")}</b></div>
      {status.isOwner&&<div className="hdpAssignment">
       <h3>Choose your accounts</h3>
       <label>Relationship<select value={role} onChange={e=>setRole(e.target.value as Mode)}>
