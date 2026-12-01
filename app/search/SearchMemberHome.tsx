@@ -76,6 +76,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const [request,setRequest]=useState<ProfileSearchRequest|null>(null);
  const [imageStudioPrompt,setImageStudioPrompt]=useState<string|null>(null);
  const [createdImage,setCreatedImage]=useState<HudHudCreatedImage|null>(null);
+ const studioMicPausedBefore=useRef(false);
  const [thinking,setThinking]=useState(false);
  const [nameDraft,setNameDraft]=useState("");
  const [nameEditor,setNameEditor]=useState(false);
@@ -385,6 +386,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   }
   const imageRequest=hudHudExplicitImageRequest(question);
   if(imageRequest){
+   studioMicPausedBefore.current=paused;setPaused(true);
    stopRecognition();stopAudio();setHomeStoryboard(null);homeImageReply.current=null;
    setCardReply(null);setRequest(null);setGalleryReplyImages([]);
    userInput.current?.blur();setFocused(false);setSearch("");
@@ -722,7 +724,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     // Abort suppresses the old session onend so it cannot submit stale words.
     if(autoMicEnabled&&!paused&&micPermission==="granted")window.setTimeout(startRecognition,180);
    }}>
-   {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>setImageStudioPrompt(createdImage.prompt)}/>}
+   {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
    {!createdImage&&<SearchHudHudCardStack line={cardReply} storyboard={homeStoryboard} speaking={speaking} listening={listening}
      preparing={thinking} night={night} question={request?.query||""}
      onPause={toggleHomeStory} playbackPaused={storyPaused} onDescribeMedia={description=>say(description)} onPlayFrom={sceneIndex=>{
@@ -754,7 +756,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   </div>
   <div className="smhExplore"><SearchFeatureRails query={request?.query||""} images={galleryReplyImages} onPhotoQuery={question=>runQuestion(question,"hudhud")}/></div>
   {imageStudioPrompt&&<HudHudImageStudio key={imageStudioPrompt} request={imageStudioPrompt}
-   onClose={()=>setImageStudioPrompt(null)}
+   onClose={()=>{setImageStudioPrompt(null);setPaused(studioMicPausedBefore.current)}}
    onCreated={item=>{setCreatedImage(item);setRequest(null);setCardReply(null);setThinking(false);}}/>}
   {nameEditor&&<div className="smhDialogBackdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setNameEditor(false)}}>
    <form className="smhNameDialog" onSubmit={saveName} role="dialog" aria-modal="true" aria-label="Edit display name">
