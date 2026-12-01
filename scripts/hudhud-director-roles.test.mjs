@@ -25,7 +25,7 @@ test("root owner assigns roles only on verified server; companion cannot publish
  assert.match(api,/expectedRevision/);
  assert.match(api,/\.eq\("revision",expected\)/);
  assert.match(api,/admin\.listUsers/);
- assert.match(api,/status:403/);
+ assert.match(api,/Only the separate HudHud Director account may publish/);
  assert.match(security,/getHudHudAccountAuthority/);
  assert.match(security,/path:"\/",maxAge:600/);
  assert.match(auth,/admin_users/);
