@@ -106,6 +106,7 @@ export default function SearchHub() {
     try{window.history.replaceState({}, "", "/search?auth="+mode);}catch{}
   };
   const closeAuth=(toMemberHome=false)=>{
+    if(toMemberHome)setAccessChoice("checking");
     setAuthLeaving(true);
     window.setTimeout(()=>{
       setAuthMode(null);setAuthLeaving(false);
@@ -148,9 +149,12 @@ export default function SearchHub() {
   // Unpaid first-time Home visitors choose Yes or No before interactive
   // HudHud is mounted. No means continue with normal free conversations.
   const [accessChoice,setAccessChoice]=useState<"checking"|"show"|"done">("checking");
+  const [choiceForAccount,setChoiceForAccount]=useState<"guest"|"member"|null>(null);
   const [accessChoiceKey,setAccessChoiceKey]=useState("");
   useEffect(()=>{
-    if(account==="checking"){setAccessChoice("checking");return}
+    if(account==="checking"){setAccessChoice("checking");setChoiceForAccount(null);return}
+    setChoiceForAccount(account);
+    setAccessChoice("checking");
     let active=true;
     const controller=new AbortController();
     const timeout=window.setTimeout(()=>controller.abort(),6000);
@@ -339,7 +343,7 @@ export default function SearchHub() {
   // Full directory results remain available on explicit /search?q= deep links.
   if(entryIntro==="open"&&!showAuth&&!submitted.trim()&&!query.trim())
     return <HudHudShutdownScene onExit={dismissEntryIntro}/>;
-  if(!showAuth&&!submitted.trim()&&!query.trim()&&accessChoice==="checking")
+  if(!showAuth&&!submitted.trim()&&!query.trim()&&(accessChoice==="checking"||choiceForAccount!==account))
     return <main className="hgeChecking" role="status" aria-label="Checking HudHud access"><span>1Muslim<small>.Live</small></span><p>Preparing your welcome…</p></main>;
   if(!showAuth&&!submitted.trim()&&!query.trim()&&accessChoice==="show")
     return <HomeHudHudAccessGate onYes={()=>chooseHomeAccess(true)} onNo={()=>chooseHomeAccess(false)}/>;
