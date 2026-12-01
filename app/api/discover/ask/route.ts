@@ -13,7 +13,7 @@ import {randomUUID as newNoteId} from "node:crypto";
 
 export const runtime = "nodejs";
 const COOKIE = "1muslim_discover_hudhud";
-const FREE_TURNS = 50;
+const FREE_TURNS = 100;
 const PROMO = "You've completed your current HudHud exploration. You can still browse and search 1Muslim freely.";
 const headers = { "Cache-Control": "private, no-store" };
 
