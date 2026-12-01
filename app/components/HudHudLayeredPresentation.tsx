@@ -184,7 +184,8 @@ export default function HudHudLayeredPresentation({
         referrerPolicy="strict-origin-when-cross-origin"/>:
        videoPlaying&&videoSource?
         <video src={videoSource} controls playsInline autoPlay muted preload="metadata" aria-label={video?.title||"Video"}/>:
-       <><img src={videoPoster||"/assets/hudhud-logo.PNG"} alt={videoCandidate?.title||video?.title||"Video"} loading="lazy"/>
+       <>{videoPoster?<img src={videoPoster} alt={videoCandidate?.title||video?.title||"Video"} loading="lazy"/>:
+          <div className="hldVideoPosterPlaceholder"><strong>{videoCandidate?.title||video?.title||"Video"}</strong></div>}
          <button type="button" className="hldPlayVideo" onClick={()=>setVideoPlaying(true)}
           aria-label={"Play "+(videoCandidate?.title||video?.title||"video")+" in HudHud"}>▶ Play source video</button></>}
       {videoLink&&<a href={videoLink} target="_blank" rel="noopener noreferrer">Original source ↗</a>}
