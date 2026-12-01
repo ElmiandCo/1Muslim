@@ -17,6 +17,7 @@ const ART={
  * has no source-backed result. Never invent a scene or upload Qur'an art. */
 export function chooseHudHudAmbientVisual(answer:string):HudHudAmbientVisual{
  const text=answer.slice(0,7000).toLowerCase();
+ if(/\b(?:business|startup|company|entrepreneur|llc|revenue|marketing|sales|profit|invest|finance|budget|pricing|customer|clients?|branding|logo|accounting|small enterprise)\b/u.test(text))return ART.business;
  if(/\b(?:qur['’]?an|quran|allah|salah|mosque|prayer|hadith|prophet|surah|sunnah|islam)\b/u.test(text))return ART.mosque;
  if(/\b(?:code|software|powerapps|technology|computer|ai|artificial intelligence|robot|digital|internet|science)\b/u.test(text))return ART.technology;
  if(/\b(?:car|road|travel|mountain|journey|adventure|drive|driving|city)\b/u.test(text))return ART.valley;
