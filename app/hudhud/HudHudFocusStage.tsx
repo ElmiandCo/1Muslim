@@ -207,59 +207,58 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
  const selectedSlide=storyboardActive?sceneIndex:0;
  const sceneVisual=slideVisuals[selectedSlide];
  const [researchedPhotos,setResearchedPhotos]=useState<Record<string,ScenePhoto[]>>({});
- const sceneSearches=useRef(new Set<string>());
- const sceneAnswerRef=useRef("");
  const photoOnScreen=Boolean(latest?.images?.length&&(
   currentScene?currentScene.kind==="image"||currentScene.kind==="image-expanded"||currentScene.kind==="gallery"
    :latest.presentation?.kind==="image"));
  const answerKey=sessionId+":"+(latestIndex<0?"none":latestIndex+":"+latest?.content.slice(0,80));
- // Never send an actual answer or member identity to a third-party photo
- // search. Only three fixed public topic searches at most per answer;
- // immediately show source-credited curated images when a provider is slow.
+ // Prefetch a bounded set of the answer's *fixed public topic labels*.
+ // Do not send the original user question or entire narration to image search.
+ // Keep these requests alive as the storyteller advances to subsequent slides.
  useEffect(()=>{
-  if(sceneAnswerRef.current!==answerKey){
-   sceneAnswerRef.current=answerKey;
-   sceneSearches.current.clear();
-  }
-  if(!welcomeStyleCards||!latest||!sceneVisual||!currentScene||
-   sceneVisual.topic==="general"||sceneSearches.current.has(sceneVisual.query)||
-   scenePhotoCache.has(sceneVisual.query)||sceneSearches.current.size>=3)return;
-  const query=sceneVisual.query;
-  sceneSearches.current.add(query);
+  if(!welcomeStyleCards||!latest||!scenes.length)return;
+  const queries=[...new Set(slideVisuals.filter(visual=>
+   visual.query&&visual.topic!=="unmatched"
+  ).map(visual=>visual.query))].slice(0,4);
   let active=true;
-  const controller=new AbortController();
-  const timeout=setTimeout(()=>controller.abort(),6500);
-  void fetch("/api/web-search/images?q="+encodeURIComponent(query),{
-   signal:controller.signal,cache:"force-cache"
-  }).then(async response=>{
-   if(!response.ok)return [];
-   const data=await response.json() as {results?:unknown[]};
-   return (Array.isArray(data.results)?data.results:[])
-    .map(item=>safeHudHudSceneImage(item,query))
-    .filter((photo):photo is ScenePhoto=>photo!==null).slice(0,5);
-  }).then(images=>{
-   if(!active)return;
-   scenePhotoCache.set(query,images);
-   if(scenePhotoCache.size>32)scenePhotoCache.clear();
-   setResearchedPhotos(old=>({...old,[query]:images}));
-  }).catch(()=>{}).finally(()=>clearTimeout(timeout));
-  return()=>{active=false;controller.abort();clearTimeout(timeout)};
- },[answerKey,welcomeStyleCards,sceneVisual?.query,sceneVisual?.topic,Boolean(currentScene)]);
- // Rotate the image on every distinct slide, even when two consecutive
- // passages share the same topic or the provider returned only one photo.
+  const controllers:AbortController[]=[];
+  for(const query of queries){
+   if(scenePhotoCache.has(query))continue;
+   const controller=new AbortController();
+   controllers.push(controller);
+   const timeout=window.setTimeout(()=>controller.abort(),6500);
+   void fetch("/api/web-search/images?q="+encodeURIComponent(query),{
+    signal:controller.signal,cache:"force-cache"
+   }).then(async response=>{
+    if(!response.ok)return [];
+    const data=await response.json() as {results?:unknown[]};
+    return (Array.isArray(data.results)?data.results:[])
+     .map(item=>safeHudHudSceneImage(item,query))
+     .filter((photo):photo is ScenePhoto=>photo!==null).slice(0,5);
+   }).then(images=>{
+    if(!active)return;
+    scenePhotoCache.set(query,images);
+    if(scenePhotoCache.size>32)scenePhotoCache.clear();
+    setResearchedPhotos(old=>({...old,[query]:images}));
+   }).catch(()=>{}).finally(()=>window.clearTimeout(timeout));
+  }
+  return()=>{active=false;controllers.forEach(controller=>controller.abort())};
+ // answerKey changes on new replies; slide index deliberately is not a dependency.
+ },[answerKey,welcomeStyleCards]);
+ // The current slide chooses the photograph. A weak or unmatched topic has
+ // NO fallback: showing no image is better than false historical/finance art.
  const previousSlide=selectedSlide>0?slideVisuals[selectedSlide-1]:null;
  const photoOptions=sceneVisual?(researchedPhotos[sceneVisual.query]||
    scenePhotoCache.get(sceneVisual.query)||[]):[];
  const preferredPhoto=photoOptions.length>0?photoOptions[selectedSlide%photoOptions.length]:null;
  const duplicateFromPrevious=Boolean(preferredPhoto&&previousSlide&&
    previousSlide.query===sceneVisual?.query&&photoOptions.length<2);
- const displayPhoto=!duplicateFromPrevious&&preferredPhoto?{
-   src:preferredPhoto.imageUrl,credit:preferredPhoto.source,
-   label:sceneVisual?.caption||"Related image"
-  } :sceneVisual?{
-   src:sceneVisual.photo.imageUrl,credit:sceneVisual.photo.source,
-   label:sceneVisual.caption
-  }:null;
+ const photoUrl=!duplicateFromPrevious&&preferredPhoto?.imageUrl||
+  sceneVisual?.photo?.imageUrl||null;
+ const displayPhoto=photoUrl?{
+  src:photoUrl,
+  credit:!duplicateFromPrevious&&preferredPhoto?preferredPhoto.source:sceneVisual?.photo?.source||"",
+  label:sceneVisual?.caption||"Related image"
+ }:null;
  const observed=useRef<string|null>(null);
  const asked=useRef(false);
  const touch=useRef<{x:number;y:number;scrollTop:number}|null>(null);
@@ -399,12 +398,12 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
  const image=(currentScene?.kind==="image"||currentScene?.kind==="image-expanded"?currentScene.image:undefined)
   ||(latest?.presentation?.kind==="image"?latest.images?.[activeImageIndex]:undefined);
  return <div className={"hudFocusSurface"+(historyOpen?" hudHistoryIsOpen":"")+(welcomeStyleCards?" hudWelcomeDeckLayout":"")} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}onClick={event=>{markActivity();if((idle||!visible)&&!busy&&!(photoOnScreen&&photoWasDismissed.current)&&event.target===event.currentTarget)reveal()}} aria-label="HudHud current answer. Swipe down to view previous answers.">
-  {latest&&visible&&!busy&&<div key={answerKey+":"+revealCount} ref={cardRef} onScroll={markActivity} className={"hudFocusCard"+(busy?" hudFocusLeaving":"")+(idle?" hudFocusIdle":"")+(photoFading?" hudImageDismissing":"")+(revealCount%2?" hudFrameFromCenter":" hudFrameFromLeft")+(welcomeStyleCards?" hudCardStack":"")+(currentScene&&(currentScene.kind==="image"||currentScene.kind==="image-expanded"||currentScene.kind==="gallery")?" hudCardMediaScene":"")} onClick={()=>{if(idle)reveal()}} aria-live="polite">
+  {latest&&visible&&!busy&&<div key={answerKey+":"+revealCount} ref={cardRef} onScroll={markActivity} className={"hudFocusCard"+(busy?" hudFocusLeaving":"")+(idle?" hudFocusIdle":"")+(photoFading?" hudImageDismissing":"")+(revealCount%2?" hudFrameFromCenter":" hudFrameFromLeft")+(welcomeStyleCards?" hudCardStack":"")+(welcomeStyleCards&&!displayPhoto?" hudNoVisualCard":"")+(currentScene&&(currentScene.kind==="image"||currentScene.kind==="image-expanded"||currentScene.kind==="gallery")?" hudCardMediaScene":"")} onClick={()=>{if(idle)reveal()}} aria-live="polite">
    {welcomeStyleCards&&displayPhoto&&<div className="hudDeckPhotoCard" aria-hidden="true">
     <img key={answerKey+":"+selectedSlide+":"+displayPhoto.src}
      src={displayPhoto.src} alt="" loading="eager" referrerPolicy="no-referrer"
      onError={event=>{const photo=event.currentTarget;
-      const fallback=sceneVisual?.photo.imageUrl;
+      const fallback=sceneVisual?.photo?.imageUrl;
       if(fallback&&photo.src!==new URL(fallback,window.location.origin).href)photo.src=fallback;
      }}/>
     <span className="hudDeckPhotoLabel">HUDHUD · {displayPhoto.label.toUpperCase()}</span>

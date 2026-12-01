@@ -282,3 +282,16 @@
   animation:none!important;filter:none!important;transform:none!important;
  }
 }
+
+/* When the narration has no trustworthy topic-matched picture, display the
+   content as a clean standalone card. Never leave a negative overlapping
+   margin intended for a missing photograph. */
+.hudPage .hudWelcomeDeckLayout .hudCardStack.hudNoVisualCard>.hudFocusContent{
+ margin-top:0!important;
+ width:100%;
+}
+@media(prefers-reduced-motion:reduce){
+ .hudPage .hudWelcomeDeckLayout .hudCardStack.hudNoVisualCard>.hudFocusContent{
+  animation:none!important;
+ }
+}
