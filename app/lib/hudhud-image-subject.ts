@@ -1,29 +1,60 @@
-/** A public, visual subject must be present in the user's question.
- * Do not forward private conversations, profile details or entire AI answers
- * to an external image search provider just to decorate a response.
- * A missing subject means NO stock/Nature fallback on the answer card.
+/** Public, photo-search-safe subjects for HudHud responses.
+ * Only short category/place/entity names reach the image provider.
+ * Never forward user messages, answers, history, or private data to image search.
  */
+const PRIVATE=/\b(?:my|mine|our|ours|private|password|passcode|account|profile|address|email|phone|medical|diagnosis|bank|credit|ssn|social security|secret|confidential|relationship|therapy|symptoms)\b/i;
+const BLOCKED=/\b(?:log\s*in|sign\s*in|reset\s*password|checkout|subscribe|membership|payment|billing)\b/i;
+const HERO=/\b(spider[ -]?man|peter parker|batman|superman|wonder woman|iron man|captain america|black panther|deadpool|the avengers|hulk|thor|wolverine)\b/i;
+const ANIMAL=/\b(cats?|kittens?|dogs?|puppies?|moose|deer|horses?|birds?|eagles?|elephants?|lions?|tigers?|pandas?|rabbits?|wolves?|dolphins?|whales?|penguins?|giraffes?|bears?)\b/i;
+const PRODUCT=/\b(iPhone(?:\s+\d{1,2})?|iPad|MacBook|Tesla|Cybertruck|Lamborghini|Ferrari|Porsche|Mercedes(?:-Benz)?|Toyota|BMW|Ford Mustang|Range Rover|PlayStation|Xbox|Nintendo Switch|robotics|satellites?|rocket launch|solar panels?)\b/i;
+const LANDMARK=/\b(Eiffel Tower|Statue of Liberty|Grand Canyon|Mount Everest|Niagara Falls|Golden Gate Bridge|Hollywood|Silicon Valley|Yosemite National Park|Lake Tahoe|Death Valley|Tokyo|Paris|London|New York City|Los Angeles|San Francisco|San Diego|Sacramento|Mecca|Makkah|Medina|Madinah|Kaaba|Burj Khalifa|Great Wall of China|pyramids of Giza|Mars|Jupiter|Saturn|Moon|Sun)\b/i;
+const US_STATES=/(?:Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming)/;
+const STATE=new RegExp("\\b("+US_STATES.source+")\\b","i");
+const COUNTRIES=/\b(Canada|Mexico|Somalia|Kenya|Ethiopia|Egypt|Saudi Arabia|Morocco|Turkey|Türkiye|Japan|China|India|Indonesia|Pakistan|France|Germany|Italy|Spain|Brazil|Australia|Nigeria|South Africa|United Kingdom|United States|Palestine|Jordan|Lebanon|Syria|Iraq|Iran|Afghanistan)\b/i;
+const GENERIC=/\b(artificial intelligence|machine learning|smartphones?|computers?|electric cars?|electric vehicles?|technology|astronomy|galaxies|wildlife|rainforests?|dinosaurs?|volcanoes|earthquakes|oceans?|mountains?|architecture|mosques?|solar system|planets?|space exploration|basketball|football|soccer|baseball|astronauts?|rockets?)\b/i;
+
 export function hudHudImageSubject(question:string,answer=""):string|null{
  const q=question.trim().slice(0,320);
- if(!q||/\b(?:my|mine|our|ours|private|password|account|profile|address|email|phone)\b/i.test(q))return null;
- const hero=q.match(/\b(spider[ -]?man|peter parker|batman|superman|wonder woman|iron man|captain america|black panther|deadpool|the avengers|hulk|thor|wolverine)\b/i);
+ if(!q||PRIVATE.test(q)||BLOCKED.test(q)||/\b\d{6,}\b|@/.test(q))return null;
+ const hero=q.match(HERO);
  if(hero){
-  let name=hero[1].replace(/spider[ -]?man/i,"Spider-Man");
-  // Name the actual actor when the assistant explicitly names one.
-  if(/spider[ -]?man|peter parker/i.test(name)){
+  let name=hero[1].replace(/spider[ -]?man/i,"Spider-Man").replace(/peter parker/i,"Spider-Man");
+  if(/Spider-Man/i.test(name)){
    const actor=(q+" "+answer).match(/\b(?:Tom Holland|Tobey Maguire|Andrew Garfield)\b/i);
    if(actor)name+=" "+actor[0];
   }
   return name;
  }
- const pet=q.match(/\b(cats?|kittens?|dogs?|puppies?|moose|deer|horses?|birds?|eagles?|elephants?|lions?|tigers?|pandas?|rabbits?|wolves?|dolphins?|whales?|penguins?|giraffes?|bears?)\b/i);
- if(pet)return pet[1];
- const tech=q.match(/\b(iPhone(?:\s+\d{1,2})?|iPad|MacBook|Tesla|Cybertruck|Lamborghini|Ferrari|Porsche|Mercedes(?:-Benz)?|Toyota|BMW|Ford Mustang|Range Rover|PlayStation|Xbox|Nintendo Switch|robotics|satellites?|rocket launch|solar panels?)\b/i);
- if(tech)return tech[1];
- const publicSubjects=q.match(/\b(Eiffel Tower|Statue of Liberty|Grand Canyon|Mount Everest|Niagara Falls|Tokyo|Paris|London|New York City|Mecca|Makkah|Medina|Madinah|Kaaba|Burj Khalifa|Great Wall of China|pyramids of Giza|Mars|Jupiter|Saturn|Moon|Sun)\b/i);
- if(publicSubjects)return publicSubjects[1];
- // Exact titles in quotation marks are a user's explicit subject.
+ for(const regex of [ANIMAL,PRODUCT,LANDMARK,STATE,COUNTRIES,GENERIC]){
+  const match=q.match(regex);
+  if(match)return match[1]||match[0];
+ }
+ if(/\b(?:qur['’]?an|quranic|surah|ayah)\b/i.test(q))return "Quran manuscript calligraphy";
+ if(/\b(?:salah|prayer in islam|qibla)\b/i.test(q))return "mosque prayer architecture";
+ // Bounded public proper noun named in a question, not arbitrary prose.
+ const named=q.match(/\b(?:about|of|in|is|does|from|visit|show|see|find|explain)\s+([A-Z][a-zA-Z-]+(?:\s+[A-Z][a-zA-Z-]+){0,2})\b/);
+ if(named&&!/^(?:I|We|My|Our|You|Who|What|Why|How|Where|When|It|The|This|That|Your|His|Her|A|An)$/.test(named[1]))return named[1].slice(0,55);
  const title=q.match(/[“"]([^”"]{3,55})[”"]/);
- if(title&&!/\b(?:my|our|password|secret|account)\b/i.test(title[1]))return title[1];
+ if(title&&!PRIVATE.test(title[1]))return title[1];
  return null;
+}
+
+/** Optional scene-specific destinations for an explanatory answer.
+ * Never sends the spoken answer; extracts at most two named public places.
+ */
+export function hudHudImageTopics(question:string,answer:string):string[]{
+ const primary=hudHudImageSubject(question,answer);
+ if(!primary)return [];
+ const topics=[primary];
+ const publicPlace=primary.match(STATE)||primary.match(COUNTRIES);
+ if(publicPlace){
+  const names=[...answer.matchAll(new RegExp(LANDMARK.source,"gi"))]
+   .map(match=>match[0]).filter(name=>name.toLowerCase()!==primary.toLowerCase());
+  const unique=[...new Set(names.map(name=>name.toLowerCase()))];
+  for(const name of unique.slice(0,2)){
+   const exact=names.find(candidate=>candidate.toLowerCase()===name)!;
+   topics.push(exact+" "+primary);
+  }
+ }
+ return topics.slice(0,3);
 }
