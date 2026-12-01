@@ -27,7 +27,7 @@ test("Media reports describe only actual available sources and counts",()=>{
  const photos=[{title:"California Golden Gate Bridge",source:"Wikimedia"},{title:"Hollywood hills sign",source:"Local archive"}];
  const videos=[{title:"California documentary",source:"Brave Video Search"}];
  const report=describeHudHudMedia("California",photos,videos);
- assert.match(report,/2 relevant images and 1 approved video/);
+ assert.match(report,/2 relevant images and 1 video/);
  assert.match(report,/Image 1: California Golden Gate Bridge/);
  assert.match(report,/Video 1: California documentary/);
  assert.match(report,/source[s'] titles/);
