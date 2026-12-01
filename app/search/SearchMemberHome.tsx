@@ -12,6 +12,8 @@ import FridayOwnershipCelebration from "./FridayOwnershipCelebration";
 import SearchHudHudCardStack from "./SearchHudHudCardStack";
 import SearchHudHudIdleHint from "./SearchHudHudIdleHint";
 import SearchDraggableDisplayName from "./SearchDraggableDisplayName";
+import HudHudImageStudio,{HudHudCreatedImageCard,type HudHudCreatedImage} from "../components/HudHudImageStudio";
+import {hudHudExplicitImageRequest} from "../lib/hudhud-image-creation";
 import ProfileImmersiveStage,{type ProfileSearchRequest} from "../profile/ProfileImmersiveStage";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar} from "../lib/hudhud-storyboard";
@@ -72,6 +74,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const [search,setSearch]=useState("");
  const [focused,setFocused]=useState(false);
  const [request,setRequest]=useState<ProfileSearchRequest|null>(null);
+ const [imageStudioPrompt,setImageStudioPrompt]=useState<string|null>(null);
+ const [createdImage,setCreatedImage]=useState<HudHudCreatedImage|null>(null);
  const [thinking,setThinking]=useState(false);
  const [nameDraft,setNameDraft]=useState("");
  const [nameEditor,setNameEditor]=useState(false);
@@ -379,6 +383,15 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    router.push("/admin/hudhud-director?draft="+encodeURIComponent(globalDirective));
    return;
   }
+  const imageRequest=hudHudExplicitImageRequest(question);
+  if(imageRequest){
+   stopRecognition();stopAudio();setHomeStoryboard(null);homeImageReply.current=null;
+   setCardReply(null);setRequest(null);setGalleryReplyImages([]);
+   userInput.current?.blur();setFocused(false);setSearch("");
+   setImageStudioPrompt(imageRequest.prompt);
+   return;
+  }
+  setCreatedImage(null);
   setGalleryReplyImages([]);
   const action=parseHudHudLocalAction(question);
   if(action?.kind==="navigate"){
@@ -699,7 +712,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     {voiceError&&!voiceNeedsTap&&<button type="button" className={"smhError smhErrorAction"+(voiceOn?" smhErrorNeutral":"")} role="status" onClick={()=>{setVoiceError("");if(!voiceOnRef.current)toggleVoice();else toggleMic()}}>{voiceError}</button>}
   </section>
   <FridayOwnershipCelebration/>
-  <div className="smhResponseSpace" data-has-request={request?"true":"false"}
+  <div className="smhResponseSpace" data-has-request={request||createdImage?"true":"false"}
    onPointerDown={event=>{
     // Only a deliberate presentation-canvas tap resets live speech dictation.
     // Other taps, tier buttons, and search focus never clear the query.
@@ -709,7 +722,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     // Abort suppresses the old session onend so it cannot submit stale words.
     if(autoMicEnabled&&!paused&&micPermission==="granted")window.setTimeout(startRecognition,180);
    }}>
-   <SearchHudHudCardStack line={cardReply} storyboard={homeStoryboard} speaking={speaking} listening={listening}
+   {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>setImageStudioPrompt(createdImage.prompt)}/>}
+   {!createdImage&&<SearchHudHudCardStack line={cardReply} storyboard={homeStoryboard} speaking={speaking} listening={listening}
      preparing={thinking} night={night} question={request?.query||""}
      onPause={toggleHomeStory} playbackPaused={storyPaused} onDescribeMedia={description=>say(description)} onPlayFrom={sceneIndex=>{
        if(!homeImageReply.current)return;
@@ -717,18 +731,18 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
        const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());player.prime();
        playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index,sceneIndex);
      }}
-     introText="As-salamu alaykum. I'm HudHud. Welcome back. What can I help you explore today?"/>
+     introText="As-salamu alaykum. I'm HudHud. Welcome back. What can I help you explore today?"/>}
    {/* The overlapping two-card presenter is the default answer experience.
        Keep the authoritative complete answer, evidence and media mounted for
        voice synchronization and screen readers; expose it on request instead
        of showing the retired giant passage panel under every new scene. */}
-   <details className="smhSourceDisclosure">
+   {!createdImage&&<details className="smhSourceDisclosure">
     <summary>Read full answer &amp; verified sources <span aria-hidden="true">↗</span></summary>
     <ProfileImmersiveStage request={request} onReply={onReply} onSettled={onSettled} persist={Boolean(homeStoryboard)} showEmpty={false} speaking={speaking} spokenChars={spokenChars}
      storyboard={homeStoryboard} onStoryboardInterrupt={stopAudio}
      onStoryboardReplay={()=>{if(homeImageReply.current)playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index)}}/>
-   </details>
-   {request&&<Link className="smhAllResults" href={"/search?q="+encodeURIComponent(request.query)}
+   </details>}
+   {request&&!createdImage&&<Link className="smhAllResults" href={"/search?q="+encodeURIComponent(request.query)}
     onClick={event=>{
      if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
      // The Home and results screens share /search. Next's client navigation
@@ -739,6 +753,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     }}>All search results ↗</Link>}
   </div>
   <div className="smhExplore"><SearchFeatureRails query={request?.query||""} images={galleryReplyImages} onPhotoQuery={question=>runQuestion(question,"hudhud")}/></div>
+  {imageStudioPrompt&&<HudHudImageStudio key={imageStudioPrompt} request={imageStudioPrompt}
+   onClose={()=>setImageStudioPrompt(null)}
+   onCreated={item=>{setCreatedImage(item);setRequest(null);setCardReply(null);setThinking(false);}}/>}
   {nameEditor&&<div className="smhDialogBackdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setNameEditor(false)}}>
    <form className="smhNameDialog" onSubmit={saveName} role="dialog" aria-modal="true" aria-label="Edit display name">
     <label htmlFor="smhNameInput">Your name</label>
