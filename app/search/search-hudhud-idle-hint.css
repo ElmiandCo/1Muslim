@@ -12,3 +12,6 @@
 @keyframes dsHudHudIdleType{to{clip-path:inset(0 0 0 0)}}
 @media(prefers-reduced-motion:reduce){.dsHudHudIdleHint{transition:none!important}
  .dsHudHudIdleTyping{animation:none!important;clip-path:none!important}}
+
+/* Guest Home also styles direct Search-form spans; keep this tiny nudge legible. */
+.dsPage.dsHomeMode .dsSearchForm>.dsHudHudIdleHint{font:600 11px/1.3 system-ui,-apple-system,sans-serif;color:#687f86}
