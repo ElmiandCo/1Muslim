@@ -16,6 +16,7 @@ type Props={
   speaking?:boolean;
   listening?:boolean;
   preparing?:boolean;
+  playbackPaused?:boolean;
   introText?:string;
   night?:boolean;
   question?:string;
@@ -48,7 +49,7 @@ function sceneIllustration(text:string){
  * starts voice, or issues AI requests. Both guest and member Home use it.
  */
 export default function SearchHudHudCardStack({
- line=null,storyboard=null,speaking=false,listening=false,preparing=false,
+ line=null,storyboard=null,speaking=false,listening=false,preparing=false,playbackPaused=false,
  introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",onPause,onPlayFrom,onDescribeMedia
 }:Props){
  const [selectedPlan,setSelectedPlan]=useState(0);
@@ -109,7 +110,7 @@ export default function SearchHudHudCardStack({
  const displayActiveChar=activeChar>0?narration.slice(0,activeChar).replace(/\*\*|__/g,"").replace(/^\s*[-•]\s*/,"").length:0;
 
  if(hasReply&&line)return <section className="shcStack shcLayeredActive" aria-label="HudHud layered presentation">
-  <HudHudLayeredPresentation line={line} question={question} storyboard={storyboard} speaking={speaking} listening={listening}
+  <HudHudLayeredPresentation line={line} question={question} storyboard={storyboard} speaking={speaking} listening={listening} playbackPaused={playbackPaused}
    fallbackPhoto={imageUrl?{src:imageUrl,title:currentPhoto?.title||"Related photograph",source:currentPhoto?.source}:null}
    onPause={onPause} onPlayFrom={onPlayFrom} onDescribeMedia={onDescribeMedia}/>
  </section>;

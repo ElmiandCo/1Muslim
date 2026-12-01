@@ -131,17 +131,18 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
   // Preserve the cinematic image expansion without requiring filler
   // speech. When a useful question exists, ask it just once here; the
   // following gallery is a quiet beat before the existing mic resumes.
-  scenes.push({kind:"image-expanded",image:verifiedImages[0],
+  scenes.push({kind:"image-expanded",image:verifiedImages[1]||verifiedImages[0],
    narration:followUp||""});
   if(verifiedImages.length>1)
-   scenes.push({kind:"gallery",images:verifiedImages.slice(1),narration:""});
+   scenes.push({kind:"gallery",images:verifiedImages.slice(verifiedImages.length>2?2:1),narration:""});
  }
  const verse=line.verses?.[0];
  if(verse&&/^\d{1,3}:\d{1,3}$/.test(verse.key)&&Number(verse.key.split(":")[0])>=1&&Number(verse.key.split(":")[0])<=114
    &&Number(verse.key.split(":")[1])>=1&&Number(verse.key.split(":")[1])<=286&&verse.arabic?.trim()
    &&verse.english?.trim()&&verse.translation?.trim()){
-  scenes.push({kind:"verse",verse,narration:
-   "Here is the verified Qur'an verse. The Arabic and its English meaning are on screen."});
+  // Narrate exactly the English words displayed beside Arabic calligraphy,
+  // so TTS word positions correspond to visible highlights.
+  scenes.push({kind:"verse",verse,narration:verse.english});
  }
  // Hadith require an independently verified, explicit citation. Never
  // construct a narration or authentic grading from a generic search result.
@@ -149,8 +150,7 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
  if(hadith?.verified===true&&/^\d+(?::\d+)?$/.test(hadith.number)
    &&hadith.collection?.trim()&&hadith.excerpt?.trim()&&https(hadith.sourceUrl)
    &&new URL(hadith.sourceUrl).hostname==="sunnah.com"){
-  scenes.push({kind:"hadith",hadith,narration:
-   "This cited hadith is available to review at its original source."});
+  scenes.push({kind:"hadith",hadith,narration:hadith.excerpt});
  }
  if(line.presentation?.kind==="results"&&line.matches?.length){
   const matches=line.matches.filter(m=>m.title&&m.href&&

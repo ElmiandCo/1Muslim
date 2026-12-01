@@ -22,6 +22,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
  let context:AudioContext|null=null;
  const sources=new Set<AudioBufferSourceNode>();
  let primed=false;
+ let playbackPaused=false;
 
  function prime(){
   if(typeof window==="undefined")return;
@@ -42,6 +43,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
  }
 
  function stop(){
+  playbackPaused=false;
   epoch++;
   request?.abort();request=null;
   for(const source of sources){try{source.stop()}catch{}try{source.disconnect()}catch{}}
@@ -53,6 +55,26 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
   if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null}
   if(fallback&&typeof window!=="undefined"&&"speechSynthesis" in window){window.speechSynthesis.cancel();fallback=null}
   const done=settle;settle=null;done?.(false);
+ }
+
+ /** Pause the actual audio transport, not merely its visual highlighter.
+  * A suspended WebAudio clock preserves the exact PCM sample position. */
+ function pause(){
+  if(playbackPaused)return;
+  playbackPaused=true;
+  if(audio&&!audio.paused)audio.pause();
+  if(context?.state==="running")void context.suspend().catch(()=>{});
+  if(fallback&&typeof window!=="undefined"&&"speechSynthesis" in window)window.speechSynthesis.pause();
+ }
+ async function resume(){
+  if(!playbackPaused)return;
+  playbackPaused=false;
+  // Called directly from the user tap: preserve Safari user activation.
+  const resumeContext=context?.state==="suspended"?context.resume().catch(()=>{}):null;
+  const resumeAudio=audio?.paused?audio.play().catch(()=>{}):null;
+  if(fallback&&typeof window!=="undefined"&&"speechSynthesis" in window)window.speechSynthesis.resume();
+  if(resumeContext)await resumeContext;
+  if(resumeAudio)await resumeAudio;
  }
 
  // Uses the browser's local voice only when cloud voice couldn't play.
@@ -86,6 +108,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
   const ctx=context;
   if(!ctx||ctx.state!=="running"||epoch!==turn)return {played:false,started:false};
   let started=false;
+  let streamComplete=false;
   let clock:ReturnType<typeof setInterval>|null=null;
   let firstAt:number|null=null;
   const signal=new AbortController();request=signal;
@@ -108,7 +131,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
      started=true;firstAt=nextAt-buffer.duration;onStart?.();
      if(events?.onProgress)clock=setInterval(()=>{
       if(epoch!==turn||firstAt===null)return;
-      events.onProgress?.(Math.max(0,(ctx.currentTime-firstAt)*1000),null);
+      events.onProgress?.(Math.max(0,(ctx.currentTime-firstAt)*1000),streamComplete?Math.max(0,(nextAt-firstAt)*1000):null);
      },180);
     }
    };
@@ -122,6 +145,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    }
    if(epoch!==turn)return {played:false,started};
    if(queued.length>=2)schedule(queued.slice(0,queued.length-queued.length%2));
+   streamComplete=true;
    if(!last)return {played:false,started};
    const finalSource:AudioBufferSourceNode=last;
    const played=await new Promise<boolean>(resolve=>{
@@ -131,6 +155,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
     settle=finish;
     finalSource.addEventListener("ended",()=>finish(epoch===turn),{once:true});
    });
+   if(played&&firstAt!==null)events?.onProgress?.((nextAt-firstAt)*1000,(nextAt-firstAt)*1000);
    return {played,started};
   }catch{return {played:false,started}}
   finally{if(clock)clearInterval(clock);if(request===signal)request=null}
@@ -226,5 +251,5 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
   const ctx=context;context=null;
   if(ctx)void ctx.close().catch(()=>{});
  }
- return {play,stop,prime,playTransitionWhoosh,dispose};
+ return {play,stop,pause,resume,prime,playTransitionWhoosh,dispose};
 }

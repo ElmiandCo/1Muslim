@@ -11,7 +11,7 @@ const cache=new Map<string,{time:number;videos:HudHudApprovedVideo[]}>();
  * Video is never guessed from a photo or the text of a reply.
  */
 export function useHudHudApprovedVideos(plan:HudHudMediaPlan):HudHudApprovedVideo[]{
- const subject=plan.videoTarget>0?plan.subject:null;
+ const subject=plan.videoTarget>0?(plan.videoSubject||plan.subject):null;
  const [state,setState]=useState<{subject:string;videos:HudHudApprovedVideo[]}>({subject:"",videos:[]});
  useEffect(()=>{
   if(!subject){setState({subject:"",videos:[]});return}

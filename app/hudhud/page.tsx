@@ -196,6 +196,9 @@ function HudHudPageInner(){
  const [storyboard,setStoryboard]=useState<HudHudStoryboardPlayback|null>(null);
  const storyRun=useRef(0);
  const finishStoryWait=useRef<(()=>void)|null>(null);
+ const [narrationPaused,setNarrationPaused]=useState(false);
+ const narrationPausedRef=useRef(false);
+ const narrationResumeGate=useRef<(()=>void)|null>(null);
  const [voiceBeat,setVoiceBeat]=useState(false);
  const voiceBeatTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const [exiting,setExiting]=useState(false);
@@ -359,6 +362,8 @@ function HudHudPageInner(){
  },[]);
  const cancelStoryboard=(resumeMic=false)=>{
   storyRun.current++;
+  narrationPausedRef.current=false;setNarrationPaused(false);
+  narrationResumeGate.current?.();narrationResumeGate.current=null;
   finishStoryWait.current?.();finishStoryWait.current=null;
   voiceEpoch.current++;voicePlayer.current?.stop();
   setSpeaking(false);setSpeakingAt(null);setSpeechPending(false);setVoiceBeat(false);
@@ -369,12 +374,19 @@ function HudHudPageInner(){
    audioCooldownTimer.current=setTimeout(()=>setAudioCooldown(false),1400);
   }
  };
- const waitForStory=(ms:number)=>new Promise<void>(resolve=>{
-  let finished=false;
-  const finish=()=>{if(finished)return;finished=true;clearTimeout(timer);finishStoryWait.current=null;resolve()};
-  const timer=setTimeout(finish,ms);
-  finishStoryWait.current=finish;
- });
+ const untilResumed=()=>narrationPausedRef.current?new Promise<void>(resolve=>{narrationResumeGate.current=resolve}):Promise.resolve();
+ const waitForStory=async(ms:number)=>{
+  let remaining=ms;
+  while(remaining>0){
+   await untilResumed();
+   const start=performance.now(),slice=Math.min(remaining,160);
+   await new Promise<void>(resolve=>{
+    const timer=window.setTimeout(()=>{finishStoryWait.current=null;resolve()},slice);
+    finishStoryWait.current=()=>{clearTimeout(timer);finishStoryWait.current=null;resolve()};
+   });
+   remaining-=Math.max(0,performance.now()-start);
+  }
+ };
  /** One scene per spoken clip. The next scene appears only after the current
   * audio really ends; muted/blocked playback uses deliberate reading holds. */
  const playHudHudStoryboard=async(line:Line,target:{sessionId:string;index:number},voiceOn:boolean,startAt=0)=>{
@@ -388,6 +400,7 @@ function HudHudPageInner(){
   let audible=voiceOn&&hudHudVoiceEnabled();
   if(audible){stopVoice(true);setSpeechPending(true);setSpeaking(false)}
   for(let index=first;index<scenes.length;index++){
+   await untilResumed();
    if(storyRun.current!==run||document.hidden)return;
    const scene=scenes[index];
    // Visuals glide in while a short, professional airy whoosh plays. This
@@ -406,6 +419,7 @@ function HudHudPageInner(){
      &&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
     const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
     await player.playTransitionWhoosh();
+    await untilResumed();
     if(storyRun.current!==run||document.hidden)return;
    }
    if(audible){
@@ -419,17 +433,24 @@ function HudHudPageInner(){
      started=true;setSpeechPending(false);setSpeaking(true);setSpeakingAt(target);
     },{
      onBoundary:char=>{
-      if(storyRun.current!==run)return;
+      if(storyRun.current!==run||narrationPausedRef.current)return;
       sawNativeBoundary=true;
       setStoryboard({...target,sceneIndex:index,activeChar:char,playing:true});
      },
      onProgress:(elapsed,duration)=>{
-      if(storyRun.current!==run||sawNativeBoundary)return;
+      if(storyRun.current!==run||sawNativeBoundary||narrationPausedRef.current)return;
       setStoryboard({...target,sceneIndex:index,
        activeChar:approximateStoryWordChar(scene.narration,elapsed,duration),playing:true});
      }
     });
     if(storyRun.current!==run)return;
+    await untilResumed();
+    if(storyRun.current!==run)return;
+    if(played){
+     setStoryboard({...target,sceneIndex:index,activeChar:scene.narration.length,playing:true});
+     await waitForStory(220);
+     if(storyRun.current!==run)return;
+    }
     setSpeaking(false);setSpeakingAt(null);
     if(!played){
      audible=false;
@@ -448,6 +469,8 @@ function HudHudPageInner(){
    }
   }
   if(storyRun.current!==run)return;
+  await untilResumed();
+  if(storyRun.current!==run)return;
   finishStoryWait.current=null;
   setStoryboard({...target,sceneIndex:scenes.length-1,activeChar:-1,playing:false});
   setSpeaking(false);setSpeakingAt(null);setSpeechPending(false);setVoiceBeat(false);
@@ -456,6 +479,26 @@ function HudHudPageInner(){
    if(audioCooldownTimer.current)clearTimeout(audioCooldownTimer.current);
    audioCooldownTimer.current=setTimeout(()=>setAudioCooldown(false),1400);
   }
+ };
+ const toggleNarration=()=>{
+  if(!storyboard)return;
+  if(narrationPausedRef.current){
+   narrationPausedRef.current=false;setNarrationPaused(false);
+   const wake=narrationResumeGate.current;narrationResumeGate.current=null;wake?.();
+   void voicePlayer.current?.resume();
+   setStoryboard(current=>current?{...current,playing:true}:current);
+   setSpeaking(true);setSpeakingAt({sessionId:storyboard.sessionId,index:storyboard.index});
+   return;
+  }
+  if(storyboard.playing){
+   narrationPausedRef.current=true;setNarrationPaused(true);
+   voicePlayer.current?.pause();
+   setSpeaking(false);setSpeakingAt(null);
+   setStoryboard(current=>current?{...current,playing:false}:current);
+   return;
+  }
+  const line=lines[storyboard.index];
+  if(line?.role==="assistant")void playHudHudStoryboard(line,{sessionId:storyboard.sessionId,index:storyboard.index},readAloud,storyboard.sceneIndex);
  };
  useEffect(()=>{
   const controller=new AbortController();
@@ -814,7 +857,7 @@ function HudHudPageInner(){
    <HudHudPresentationAtmosphere/>
    <HudHudWelcome/>
    <HudHudFocusStage lines={lines} welcomeStyleCards sessionId={activeId} busy={busy} speakingAt={speakingAt} speechChar={speechChar}
-     storyboard={storyboard} onStoryboardInterrupt={()=>cancelStoryboard(true)}
+     storyboard={storyboard} playbackPaused={narrationPaused} onStoryboardToggle={toggleNarration} onStoryboardInterrupt={()=>cancelStoryboard(true)}
      onDescribeMedia={description=>{
       cancelStoryboard(true);
       const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());

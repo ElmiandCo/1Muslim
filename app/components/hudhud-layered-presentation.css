@@ -215,6 +215,7 @@
 .hldDeck .hldCornerBird:focus-visible{outline:3px solid #24937d;outline-offset:3px}
 /* Let a real photo or native visual own the canvas. Narration hugs the bottom
  * without sitting across the subject's face. */
+.hldDeck[data-media="verse"] .hldMedia,
 .hldDeck[data-media="photo"] .hldMedia,
 .hldDeck[data-media="video"] .hldMedia,
 .hldDeck[data-media="map"] .hldMedia,
@@ -304,3 +305,40 @@
  background:linear-gradient(145deg,#133b47,#236976 55%,#153d54);color:#e7ffff;text-align:center}
 .hldVideoPosterPlaceholder strong{font:730 clamp(16px,2.8vw,25px)/1.3 system-ui,sans-serif;
  max-width:90%;text-shadow:0 3px 12px #071f36}
+
+/* Qur'an slide uses the existing verified HudHud verse typography, never a
+ * generic mosque/AI-generated historical photo. Arabic precedes translation. */
+.hldQuranArt{position:relative;isolation:isolate;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;
+ justify-content:flex-start;gap:5px;padding:clamp(13px,3vw,23px) clamp(15px,4vw,34px);
+ background:radial-gradient(ellipse at 50% 12%,#fffef6 0%,#fbf5e5 50%,#e8ddc8 100%);
+ border:1px solid #b8a27070;overflow:auto;overscroll-behavior:contain;color:#28463d;
+ scrollbar-width:thin;text-align:center}
+.hldQuranArt::before{content:"";position:absolute;inset:9px;pointer-events:none;
+ border:1px solid #b49c6947;border-radius:12px}
+.hldQuranKicker{position:relative;z-index:1;font-family:serif;font-size:clamp(16px,2.8vw,23px);
+ line-height:1.5;color:#81714d;letter-spacing:.035em;flex:0 0 auto}
+.hldQuranArt .hudVerseCard{position:relative;z-index:1;display:flex;flex-direction:column;
+ align-items:center;justify-content:flex-start;width:100%;max-width:690px;min-height:0;
+ padding:4px 8px 18px;gap:6px;color:inherit;text-decoration:none;background:transparent;
+ box-shadow:none;border:0;overflow:visible}
+.hldQuranArt .hudVerseAccessLabel{font-size:10px;color:#847554;font-weight:750;letter-spacing:.12em}
+.hldQuranArt .hudVerseArabic{font-family:"Amiri","Noto Naskh Arabic","Traditional Arabic",Georgia,serif;
+ font-size:clamp(23px,4.2vw,36px);font-weight:600;line-height:1.85;
+ display:block;direction:rtl;text-align:center;width:100%;white-space:normal;
+ unicode-bidi:plaintext;color:#1d614b;text-wrap:pretty}
+.hldQuranArt .hudVerseEnglish{font:450 clamp(12px,1.95vw,17px)/1.5 Georgia,serif;
+ font-style:italic;color:#344c43;margin:0 auto;max-width:660px;text-align:center}
+.hldQuranArt .hudVerseTranslationCredit{font-size:10px;color:#7f725e}
+.hldQuranArt .hudVerseCard em{font:650 10px/1.4 system-ui,sans-serif;
+ font-style:normal;color:#5a856f}
+.hldQuranArt .hudWordSpoken{background:rgba(134,196,164,.36);border-radius:3px}
+.hldText{cursor:pointer}
+.hldText .hldNarrationToggle{margin-left:auto;white-space:nowrap;color:#668c7b;
+ font:700 10px/1.25 system-ui,sans-serif;letter-spacing:0}
+.hldDeck .hldText:focus-visible{outline:2px solid #20856b;outline-offset:3px}
+@media(max-width:650px){
+ .hldQuranArt{padding:12px 12px 18px}
+ .hldQuranArt .hudVerseArabic{font-size:clamp(21px,5.3vw,30px);line-height:1.7}
+ .hldQuranArt .hudVerseEnglish{font-size:clamp(12px,3vw,15px)}
+}
+@media(prefers-reduced-motion:reduce){.hldQuranArt .hudWordSpoken{transition:none}}

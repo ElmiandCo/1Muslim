@@ -20,7 +20,7 @@ export type HudHudStoryboardPlayback={sessionId:string;index:number;sceneIndex:n
 type ScenePhoto={imageUrl:string;source:string;title:string};
 const scenePhotoCache=new Map<string,ScenePhoto[]>();
 type Props={lines:HudHudLine[];sessionId:string;busy:boolean;speakingAt:{sessionId:string;index:number}|null;speechChar:number;
- storyboard?:HudHudStoryboardPlayback|null;onStoryboardInterrupt?:()=>void;onStoryboardReplay?:()=>void;onStoryboardPlayFrom?:(sceneIndex:number)=>void;onDescribeMedia?:(description:string)=>void;
+ storyboard?:HudHudStoryboardPlayback|null;playbackPaused?:boolean;onStoryboardToggle?:()=>void;onStoryboardInterrupt?:()=>void;onStoryboardReplay?:()=>void;onStoryboardPlayFrom?:(sceneIndex:number)=>void;onDescribeMedia?:(description:string)=>void;
  persist?:boolean;idleAfterMs?:number;welcomeStyleCards?:boolean};
 
 function Narration({text,spokenChars}:{text:string;spokenChars?:number}){
@@ -189,7 +189,7 @@ function HudHudStorySceneView({scene,activeChar,onImageOpen}:{scene:HudHudStoryS
 }
 
 /** One visual response at a time; keep the complete chat in pull-down history. */
-export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speechChar,storyboard,onStoryboardInterrupt,onStoryboardReplay,onStoryboardPlayFrom,onDescribeMedia,persist=false,idleAfterMs=20_000,welcomeStyleCards=false}:Props){
+export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speechChar,storyboard,playbackPaused=false,onStoryboardToggle,onStoryboardInterrupt,onStoryboardReplay,onStoryboardPlayFrom,onDescribeMedia,persist=false,idleAfterMs=20_000,welcomeStyleCards=false}:Props){
  const latestIndex=lines.reduce((last,line,index)=>line.role==="assistant"?index:last,-1);
  const latest=latestIndex>=0?lines[latestIndex]:null;
  // This artwork is local and decorative. Never present it as a historical
@@ -409,9 +409,9 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
  return <div className={"hudFocusSurface"+(historyOpen?" hudHistoryIsOpen":"")+(welcomeStyleCards?" hudWelcomeDeckLayout":"")} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}onClick={event=>{markActivity();if((idle||!visible)&&!busy&&!(photoOnScreen&&photoWasDismissed.current)&&event.target===event.currentTarget)reveal()}} aria-label="HudHud current answer. Swipe down to view previous answers.">
   {latest&&visible&&!busy&&welcomeStyleCards&&<div key={answerKey+":"+revealCount} className="hudFocusCard hudDualLayeredStage" aria-live="polite">
     <HudHudLayeredPresentation line={latest} question={latestQuestion} storyboard={storyboardActive?storyboard:null}
-     speaking={Boolean(speakingAt?.sessionId===sessionId&&speakingAt?.index===latestIndex)}
+     speaking={Boolean(speakingAt?.sessionId===sessionId&&speakingAt?.index===latestIndex)} playbackPaused={playbackPaused}
      fallbackPhoto={displayPhoto?{src:displayPhoto.src,title:displayPhoto.label,source:displayPhoto.credit}:null}
-     onPause={onStoryboardInterrupt} onPlayFrom={onStoryboardPlayFrom||(()=>onStoryboardReplay?.())}
+     onPause={onStoryboardToggle||onStoryboardInterrupt} onPlayFrom={onStoryboardPlayFrom||(()=>onStoryboardReplay?.())}
      onDescribeMedia={onDescribeMedia}/>
    </div>}
   {!welcomeStyleCards&&<>{latest&&visible&&!busy&&<div key={answerKey+":"+revealCount} ref={cardRef} onScroll={markActivity} className={"hudFocusCard"+(busy?" hudFocusLeaving":"")+(idle?" hudFocusIdle":"")+(photoFading?" hudImageDismissing":"")+(revealCount%2?" hudFrameFromCenter":" hudFrameFromLeft")+(welcomeStyleCards?" hudCardStack":"")+(welcomeStyleCards&&!displayPhoto?" hudNoVisualCard":"")+(currentScene&&(currentScene.kind==="image"||currentScene.kind==="image-expanded"||currentScene.kind==="gallery")?" hudCardMediaScene":"")} onClick={()=>{if(idle)reveal()}} aria-live="polite">
