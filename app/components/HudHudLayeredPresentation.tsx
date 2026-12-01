@@ -67,6 +67,10 @@ export default function HudHudLayeredPresentation({
    }).slice(0,Math.max(mediaPlan.photoTarget||3,Math.min(15,line.images?.length||0)));
  },[line.images,searchedPhotos,mediaPlan.photoTarget]);
  const [photoPage,setPhotoPage]=useState(0);
+ const [manualImage,setManualImage]=useState<number|null>(null);
+ const [hiddenImages,setHiddenImages]=useState<string[]>([]);
+ const [heldImage,setHeldImage]=useState<string|null>(null);
+ const [imageExpanded,setImageExpanded]=useState(false);
  const [showMediaInfo,setShowMediaInfo]=useState(false);
  const [showVideo,setShowVideo]=useState(false);
  const [videoPlaying,setVideoPlaying]=useState(false);
@@ -79,7 +83,8 @@ export default function HudHudLayeredPresentation({
  const presentationKey=line.content+"|"+(line.images?.[0]?.imageUrl||"");
  const liveIndex=Math.max(0,Math.min(scenes.length-1,storyboard?.sceneIndex??0));
  useEffect(()=>{setViewIndex(0);setFront("text");setBrowsing(false);
-  setPhotoPage(0);setShowMediaInfo(false);setShowVideo(false);setVideoPlaying(false);setVideoIndex(0)},[presentationKey]);
+  setPhotoPage(0);setManualImage(null);setHiddenImages([]);setHeldImage(null);setImageExpanded(false);
+  setShowMediaInfo(false);setShowVideo(false);setVideoPlaying(false);setVideoIndex(0)},[presentationKey]);
  useEffect(()=>{if(!browsing)setViewIndex(liveIndex)},[liveIndex,browsing]);
  // After a user reviews earlier slides, quietly catch up with the real-time
  // narration. Never steal focus during an actively playing video.
@@ -97,13 +102,18 @@ export default function HudHudLayeredPresentation({
  const qibla=compassRequested(question);
  const slidePhoto=scene?.kind==="image"||scene?.kind==="image-expanded"?scene.image:
   scene?.kind==="gallery"?scene.images[0]:undefined;
- const matchingPhoto=selectHudHudScenePhoto(mediaPhotos,scene?.narration||line.content,question);
- const rotatingPhoto=mediaPhotos.length?mediaPhotos[chosen%mediaPhotos.length]:null;
- const sourcedPhoto=slidePhoto||(matchingPhoto&&matchingPhoto!==mediaPhotos[0]?matchingPhoto:rotatingPhoto);
+ const availablePhotos=mediaPhotos.filter(item=>!hiddenImages.includes(item.imageUrl));
+ const matchingPhoto=selectHudHudScenePhoto(availablePhotos,scene?.narration||line.content,question);
+ const rotatingPhoto=availablePhotos.length?availablePhotos[chosen%availablePhotos.length]:null;
+ const manualPhoto=manualImage===null?null:availablePhotos[Math.min(manualImage,Math.max(0,availablePhotos.length-1))]||null;
+ const retained=heldImage?availablePhotos.find(item=>item.imageUrl===heldImage):null;
+ const validSlidePhoto=slidePhoto&&!hiddenImages.includes(slidePhoto.imageUrl)?slidePhoto:null;
+ const sourcedPhoto=retained||manualPhoto||validSlidePhoto||(matchingPhoto&&matchingPhoto!==availablePhotos[0]?matchingPhoto:rotatingPhoto);
  const matchedSrc=safeGalleryUrl(sourcedPhoto?.thumbnailUrl)||safeGalleryUrl(sourcedPhoto?.imageUrl);
  const scenePhoto=visuals[chosen]?.photo;
  const themedSrc=safeGalleryUrl(scenePhoto?.imageUrl);
- const photo=matchedSrc?{src:matchedSrc,title:sourcedPhoto?.title||"Relevant source photograph",source:sourcedPhoto?.source}:
+ const allHidden=mediaPhotos.length>0&&availablePhotos.length===0;
+ const photo=allHidden?null:matchedSrc?{src:matchedSrc,title:sourcedPhoto?.title||"Relevant source photograph",source:sourcedPhoto?.source}:
   chosen===liveIndex&&fallbackPhoto?.src?fallbackPhoto:
   !mediaPlan.subject&&themedSrc?{src:themedSrc,title:"Illustrative artwork",source:"Illustration"}:null;
  const mapLink=map?safeDestination(map.href):null;
@@ -115,13 +125,44 @@ export default function HudHudLayeredPresentation({
  const hasVideo=Boolean(video||approvedVideos.length);
  const videoMode=hasVideo&&(showVideo||mediaPlan.videoRequested);
  const mediaKind=line.profileAvatar?"avatar":qibla?"qibla":map?"map":videoMode?"video":photo?"photo":"none";
- const groupCount=Math.max(1,Math.ceil(mediaPhotos.length/3));
- const galleryPhotos=mediaPhotos.length>=3&&(photoPage>0||chosen%2===0)
-  ?mediaPhotos.slice(photoPage*3,photoPage*3+3):[];
+ const groupCount=Math.max(1,Math.ceil(availablePhotos.length/3));
+ const galleryPhotos=!imageExpanded&&manualImage===null&&!heldImage&&availablePhotos.length>=3&&(photoPage>0||chosen%2===0)
+  ?availablePhotos.slice(photoPage*3,photoPage*3+3):[];
  const nextPhotoPage=(direction:number)=>{
   setBrowsing(true);setInteractionKey(key=>key+1);
   setPhotoPage(old=>Math.max(0,Math.min(groupCount-1,old+direction)));
  };
+ const advanceImage=(direction:number)=>{
+  if(!availablePhotos.length)return;
+  setManualImage(previous=>(Math.max(0,previous??chosen%availablePhotos.length)+direction+availablePhotos.length)%availablePhotos.length);
+  setFront("media");setBrowsing(true);setInteractionKey(value=>value+1);
+ };
+ const currentlyVisible=manualPhoto||retained||sourcedPhoto;
+ const hideCurrentImage=()=>{
+  if(!currentlyVisible||!availablePhotos.some(item=>item.imageUrl===currentlyVisible.imageUrl))return;
+  setHiddenImages(previous=>previous.includes(currentlyVisible.imageUrl)?previous:[...previous,currentlyVisible.imageUrl]);
+  setManualImage(null);setHeldImage(null);setImageExpanded(false);
+ };
+ useEffect(()=>{
+  const onCommand=(event:Event)=>{
+   const action=(event as CustomEvent<{action?:string}>).detail?.action;
+   if(action==="next")advanceImage(1);
+   else if(action==="previous")advanceImage(-1);
+   else if(action==="hide")hideCurrentImage();
+   else if(action==="hold"&&currentlyVisible?.imageUrl)setHeldImage(currentlyVisible.imageUrl);
+   else if(action==="release"){setHeldImage(null);setManualImage(null)}
+   else if(action==="focus"&&photo){setImageExpanded(true);setFront("media")}
+   else if(action==="restore"){setHiddenImages([]);setManualImage(null)}
+  };
+  window.addEventListener("1muslim:hudhud-media-control",onCommand);
+  return()=>window.removeEventListener("1muslim:hudhud-media-control",onCommand);
+ },[availablePhotos,currentlyVisible,chosen,photo]);
+ useEffect(()=>{
+  if(!imageExpanded)return;
+  const onKey=(event:globalThis.KeyboardEvent)=>{if(event.key==="Escape")setImageExpanded(false)};
+  window.addEventListener("keydown",onKey);
+  return()=>window.removeEventListener("keydown",onKey);
+ },[imageExpanded]);
  const mediaSummary=describeHudHudMedia(mediaPlan.subject,mediaPhotos,
   approvedVideos.length?approvedVideos:video?[{title:video.title}]:[]);
  const activeText=scene?.kind==="verse"?scene.verse.english:scene?.kind==="hadith"?scene.hadith.excerpt:
@@ -191,14 +232,35 @@ export default function HudHudLayeredPresentation({
       {videoLink&&<a href={videoLink} target="_blank" rel="noopener noreferrer">Original source ↗</a>}
      </div>:
     galleryPhotos.length>0?<div className={"hldTripleGallery"+(photoPage%2===0?" tallRight":"")}>
-      {galleryPhotos.map((item,index)=><img key={item.imageUrl+index}
-       src={safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||""}
-       alt={item.title} loading="lazy" referrerPolicy="no-referrer"/>)}
+      {galleryPhotos.map((item,index)=><button type="button" className="hldIndividualPhoto" key={item.imageUrl+index}
+       aria-label={"Focus photo: "+item.title} onClick={()=>{
+        setManualImage(availablePhotos.findIndex(photo=>photo.imageUrl===item.imageUrl));
+        setImageExpanded(true);setFront("media");
+       }}><img src={safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||""}
+       alt={item.title} loading="lazy" referrerPolicy="no-referrer"/></button>)}
      </div>:
     photo?<><img className="hldPhoto" key={photo.src} src={photo.src} alt={photo.title||"Relevant source photo"} loading="eager" referrerPolicy="no-referrer"/>
       {photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
     <div className="hldMediaEmpty" aria-hidden="true"/>}
+   {(mediaKind==="photo"||galleryPhotos.length>0)&&availablePhotos.length>0&&<div className="hldImageControls" role="group" aria-label="Control individual HudHud images">
+     <button type="button" title="Previous photo" aria-label="Previous photo" onClick={()=>advanceImage(-1)}>‹</button>
+     <button type="button" title="Next photo" aria-label="Next photo" onClick={()=>advanceImage(1)}>›</button>
+     <button type="button" title="Enlarge this photo" aria-label="Enlarge this photo" onClick={()=>setImageExpanded(true)}>⤢</button>
+     <button type="button" title={heldImage?"Release held photo":"Hold this photo through slides"} aria-label={heldImage?"Release held photo":"Hold this photo through slides"} aria-pressed={Boolean(heldImage)}
+      onClick={()=>setHeldImage(heldImage?null:currentlyVisible?.imageUrl||null)}>{heldImage?"◆":"◇"}</button>
+     <button type="button" title="Hide this photo" aria-label="Hide this photo" onClick={hideCurrentImage}>×</button>
+   </div>}
   </div>
+  {hiddenImages.length>0&&<button type="button" className="hldRestoreImages" onClick={()=>{setHiddenImages([]);setManualImage(null)}}>Restore hidden photos</button>}
+  {imageExpanded&&photo&&<div className="hldImageLightbox" role="dialog" aria-modal="true" aria-label="Selected HudHud photo" onClick={()=>setImageExpanded(false)}>
+    <button type="button" className="hldImageLightboxClose" aria-label="Close enlarged image" onClick={()=>setImageExpanded(false)}>×</button>
+    <img src={photo.src} alt={photo.title||"HudHud photo"} onClick={event=>event.stopPropagation()}/>
+    <div className="hldImageLightboxActions" onClick={event=>event.stopPropagation()}>
+      <button type="button" onClick={()=>advanceImage(-1)} aria-label="Previous enlarged photo">‹</button>
+      <span>{photo.title||"Relevant photograph"}</span>
+      <button type="button" onClick={()=>advanceImage(1)} aria-label="Next enlarged photo">›</button>
+    </div>
+  </div>}
   <button type="button" className="hldCornerBird"
     aria-label={"HudHud media sources and presentation details"}
     title="HudHud · presentation sources"

@@ -1,0 +1,22 @@
+.hllScreen{min-height:100dvh;overflow-x:hidden;display:flex;flex-direction:column;align-items:center;padding:calc(18px + env(safe-area-inset-top)) 18px calc(22px + env(safe-area-inset-bottom));font-family:system-ui,-apple-system,sans-serif;color:#203b3b;background:radial-gradient(circle at 52% 22%,#edf7f2 0,transparent 56%),#fafbf9}
+.hllHeader{width:min(940px,100%);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.hllHeader>a{font-size:19px;font-weight:850;letter-spacing:-.08em;color:#163e3e;text-decoration:none}
+.hllHeader>a span{color:#b28b4a}
+.hllHeader>span{font-size:9px;font-weight:800;letter-spacing:.16em;color:#658076}
+.hllCard{width:min(440px,100%);margin:auto 0;padding:26px 25px 25px;text-align:center;border-radius:31px;border:1px solid #e4ebe6;background:#fff;box-shadow:0 26px 80px #16433912,0 2px 12px #1643390b;animation:hllEnter .65s ease both}
+.hllArt{width:80px;height:80px;display:grid;place-items:center;margin:0 auto 20px;background:#eff8f3;border-radius:26px}
+.hllArt img{max-width:71px;max-height:71px;object-fit:contain}
+.hllEyebrow{display:block;font-weight:800;font-size:10px;letter-spacing:.15em;color:#47816b}
+.hllCard h1{font-weight:850;font-size:clamp(29px,7vw,38px);letter-spacing:-.06em;margin:11px 0}
+.hllReason{font-size:14px;line-height:1.68;color:#5b6e67;margin:0 auto 22px;max-width:365px}
+.hllPrice{display:flex;justify-content:center;align-items:center;gap:12px;margin-bottom:20px}
+.hllPrice strong{font-size:58px;font-weight:850;line-height:1;letter-spacing:-.09em}
+.hllPrice span{font-size:12px;text-align:left;line-height:1.5;color:#6b8178}
+.hllBuy{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:55px;background:#1b5345;color:#fff;border:0;border-radius:17px;padding:13px 18px;font:750 14px system-ui;cursor:pointer;transition:background .2s,transform .2s}
+.hllBuy:hover{background:#28725b;transform:translateY(-1px)}.hllBuy:disabled{opacity:.6;cursor:wait}
+.hllSecure{font-size:11px;line-height:1.7;color:#789086;margin:13px 4px}
+.hllPending{font-size:12px;color:#3d7762}.hllMessage{font-size:12px;color:#91532f;line-height:1.5}
+.hllCheck{border:0;background:transparent;color:#255d50;text-decoration:underline;text-underline-offset:3px;font:700 12px system-ui;padding:12px;cursor:pointer}
+.hllBack{font:700 12px system-ui;color:#54796a;padding:20px;text-decoration:none}
+@keyframes hllEnter{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.hllCard{animation:none}.hllBuy{transition:none}}
