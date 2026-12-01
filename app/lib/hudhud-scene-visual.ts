@@ -47,12 +47,9 @@ function topicFor(scene:HudHudVisualScene):Topic{
 function photoFor(topic:Topic,position:number,previous?:string):GalleryPhoto{
  const choices=topic.photos.map(index=>HOME_GALLERY_PHOTOS[index]).filter(Boolean);
  const first=(position*3+position%5)%choices.length;
- const selected=choices.find((candidate,offset)=>
-   (offset+choices.length-first)%choices.length>=0&&candidate.imageUrl!==previous
- )||choices[first];
- // Preserve deterministic variety and always avoid a duplicate adjacent card.
+ // Preserve deterministic variety and never duplicate the previous slide.
  const rotated=choices.slice(first).concat(choices.slice(0,first));
- return rotated.find(photo=>photo.imageUrl!==previous)??selected;
+ return rotated.find(photo=>photo.imageUrl!==previous)??rotated[0];
 }
 export function buildHudHudSceneVisuals(scenes:readonly HudHudVisualScene[]):HudHudSceneVisual[]{
  const visuals:HudHudSceneVisual[]=[];
