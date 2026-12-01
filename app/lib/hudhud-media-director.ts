@@ -32,7 +32,7 @@ export function describeHudHudMedia(subject:string|null,photos:readonly HudHudMe
  const photoCount=photos.length,videoCount=videos.length;
  if(!photoCount&&!videoCount)return "I couldn't verify a relevant photo or approved video for "+topic+" yet.";
  const start="For "+topic+", I found "+photoCount+" relevant "+(photoCount===1?"image":"images")+
-  (videoCount?" and "+videoCount+" approved "+(videoCount===1?"video":"videos"):"")+".";
+  (videoCount?" and "+videoCount+" "+(videoCount===1?"video":"videos"):"")+".";
  const imageTitles=photos.slice(0,4).map((p,i)=>"Image "+(i+1)+": "+p.title.slice(0,90)).join(". ");
  const videoTitles=videos.slice(0,2).map((v,i)=>"Video "+(i+1)+": "+v.title.slice(0,90)).join(". ");
  return [start,imageTitles,videoTitles,"These descriptions come from the sources' titles, not independent visual verification."]
