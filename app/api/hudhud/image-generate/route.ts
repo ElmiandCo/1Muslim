@@ -53,27 +53,37 @@ export async function POST(req:NextRequest){
   ].join("\n");
 
   let b64="";
-  let errorStatus=502;
-  for(const model of ["gpt-image-1-mini","gpt-image-1"]){
+  const deadline=Date.now()+108000;
+  for(const model of ["gpt-image-2.5-flare","gpt-image-2.5-sunburst","gpt-image-1.5"]){
+   const remaining=deadline-Date.now();
+   if(remaining<1000)return json({error:"Image generation timed out. Please retry."},503);
    const upstream=await fetch("https://api.openai.com/v1/images/generations",{
     method:"POST",
     headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json"},
     body:JSON.stringify({model,prompt:instruction,size:"1024x1024",quality:"medium",
      output_format:"png",background:transparent?"transparent":"auto",n:1}),
-    signal:AbortSignal.timeout(112000)
+    signal:AbortSignal.timeout(remaining)
    });
    if(!upstream.ok){
-    errorStatus=upstream.status;
-    // Only switch model if the requested model is not available. Never retry
-    // blocked content with a different model.
-    if(upstream.status===404&&model==="gpt-image-1-mini")continue;
-    break;
+    const failure=await upstream.json().catch(()=>null) as {error?:{code?:string;type?:string}}|null;
+    const code=failure?.error?.code||"unknown";
+    const safeCode=/^[a-zA-Z0-9_]{1,80}$/.test(code)?code:"unknown";
+    console.warn("[HudHud] Image provider rejected request",{model,status:upstream.status,code:safeCode});
+    if(code==="content_policy_violation"||code==="moderation_blocked"||code==="safety_violations")
+     return json({error:"This request could not pass image safety checks. Try a different design."},422);
+    if(code==="model_not_found"||code==="model_not_available"||upstream.status===404)continue;
+    if(code==="insufficient_quota"||code==="billing_hard_limit_reached")
+     return json({error:"Image service billing or quota needs attention. Please contact support."},503);
+    if(upstream.status===401||upstream.status===403)
+     return json({error:"Image service access is not configured or verified. Please contact support."},503);
+    if(upstream.status===429)return json({error:"Image generator is busy. Please retry later."},429);
+    return json({error:"Image provider could not process this request. Please retry later."},502);
    }
    const payload=await upstream.json() as {data?:Array<{b64_json?:string}>};
    b64=payload.data?.[0]?.b64_json||"";
    break;
   }
-  if(!b64)return json({error:errorStatus===429?"Image generator is busy. Try again later.":"Couldn't generate this image. Try a different description."},errorStatus===429?429:502);
+  if(!b64||!b64.startsWith("iVBORw0KGgo"))return json({error:"No valid PNG was returned. Image model access may need attention."},502);
   return json({ok:true,image:"data:image/png;base64,"+b64,mime:"image/png",
    title:prompt.slice(0,100),transparent});
  }catch(error){
