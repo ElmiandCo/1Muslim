@@ -51,6 +51,10 @@ export function hudHudImageTopics(question:string,answer:string):string[]{
   const names=[...answer.matchAll(new RegExp(LANDMARK.source,"gi"))]
    .map(match=>match[0]).filter(name=>name.toLowerCase()!==primary.toLowerCase());
   const unique=[...new Set(names.map(name=>name.toLowerCase()))];
+  // Distinctive topics make stronger slide images than another generic city
+  // photograph: Hollywood and Silicon Valley outrank LA / SF city mentions.
+  const highlights=/hollywood|silicon valley|golden gate bridge|yosemite national park|lake tahoe|death valley|grand canyon|eiffel tower|burj khalifa|niagara falls/i;
+  unique.sort((a,b)=>Number(highlights.test(b))-Number(highlights.test(a)));
   for(const name of unique.slice(0,2)){
    const exact=names.find(candidate=>candidate.toLowerCase()===name)!;
    topics.push(exact+" "+primary);
