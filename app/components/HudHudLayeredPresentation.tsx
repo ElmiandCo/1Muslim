@@ -206,7 +206,7 @@ export default function HudHudLayeredPresentation({
   return()=>{active=false;controller.abort()};
  },[quoteKey,scene?.kind]);
  const verseData=scene?.kind==="verse"?scene.verse:verifiedQuote?.key===quoteKey?verifiedQuote:null;
- const mediaKind=line.profileAvatar?"avatar":qibla?"qibla":map?"map":verseData?"verse":videoMode?"video":photo?"photo":"none";
+ const mediaKind=line.profileAvatar?"avatar":verseData?"verse":qibla?"qibla":map?"map":videoMode?"video":photo?"photo":"none";
  const groupCount=Math.max(1,Math.ceil(mediaPhotos.length/3));
  const galleryPhotos=mediaPhotos.length>=3&&(photoPage>0||chosen%2===0)
   ?mediaPhotos.slice(photoPage*3,photoPage*3+3):[];
