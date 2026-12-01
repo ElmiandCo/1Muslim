@@ -26,7 +26,7 @@ export async function GET(request:NextRequest){
   const videos:ApprovedVideo[]=data.filter(row=>
    /^[A-Za-z0-9_-]{11}$/.test(row.video_id||"")&&typeof row.title==="string")
    .map(row=>{
-    const title=clean(row.title);
+    const title=clean(row.title||"");
     const score=terms.reduce((total,t)=>total+(title.includes(t)?1:0),0);
     return {row,score};
    }).filter(item=>item.score>0)
