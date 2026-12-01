@@ -3,6 +3,8 @@ import {hudHudImageTopics} from "./hudhud-image-subject";
 export type HudHudMediaPlan={
  subject:string|null;topics:string[];photoTarget:number;videoTarget:number;
  videoRequested:boolean;showGallery:boolean;
+ /** Optional public-prophet lookup kept separate from photo search keywords. */
+ videoSubject?:string|null;
 };
 
 /** HudHud makes an editorial media decision per answer, not a fixed image count.
@@ -13,6 +15,26 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
  const topics=hudHudImageTopics(question,answer);
  const subject=topics[0]||null;
  const wordCount=answer.trim().split(/\s+/).filter(Boolean).length;
+ const narrative=(question+" "+answer).slice(0,1800);
+ // Never search for or portray a Prophet from an ambiguous generic photograph.
+ // Prefer the curated DeepWatch biographical/prophet episodes, which are
+ // separate from architecture photos and only returned when approved.
+ const prophetHints:[RegExp,string][]=[
+  [/\b(?:muhammad|rasulullah|messenger of allah|hijrah|hijra|abu bakr)\b/i,"prophet muhammad"],
+  [/\b(?:musa|moses)\b/i,"prophet musa"],
+  [/\b(?:ibrahim|abraham)\b/i,"prophet ibrahim"],
+  [/\b(?:yusuf|joseph)\b/i,"prophet yusuf"],
+  [/\b(?:nooh|nuh|noah)\b/i,"prophet nooh"],
+  [/\b(?:isa|jesus)\b/i,"prophet isa"],
+  [/\b(?:adam)\b/i,"prophet adam"],
+  [/\b(?:yunus|jonah)\b/i,"prophet yunus"],
+  [/\b(?:sulayman|solomon)\b/i,"prophet sulayman"],
+  [/\b(?:idris)\b/i,"prophet idris"]
+ ];
+ const namedProphet=prophetHints.find(([regex])=>regex.test(question))?.[1]||
+  (/(?:prophet|messenger|rasul|peace be upon him|\bas\b)/i.test(narrative)?
+   prophetHints.find(([regex])=>regex.test(narrative))?.[1]:undefined);
+ const videoSubject=namedProphet?(namedProphet+(/\b(?:hijrah|hijra|migration|abu bakr|cave)\b/i.test(narrative)?" hijrah":"")):null;
  const imageRequested=/\b(?:images?|pictures?|photos?|photographs?|let me see|look at|gallery)\b/i.test(question);
  const videoRequested=/\b(?:videos?|clips?|watch|play|footage|documentary|film|episode|movie)\b/i.test(question);
  const complex=wordCount>150||topics.length>1;
@@ -21,9 +43,9 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
  const base=wordCount<=35?6:wordCount<=90?9:wordCount<=160?12:15;
  const photoTarget=subject?Math.min(15,Math.max(1,
   requested!==null?requested:imageRequested?Math.max(base,9):complex?Math.max(base,9):base)):0;
- const videoTarget=subject&&(videoRequested||wordCount>110)?
+ const videoTarget=videoSubject?2:subject&&(videoRequested||wordCount>110)?
   videoRequested&&/\b(?:videos|clips|episodes|documentaries)\b/i.test(question)?3:1:0;
- return {subject,topics,photoTarget,videoTarget,videoRequested,showGallery:photoTarget>3};
+ return {subject,topics,photoTarget,videoTarget,videoRequested,showGallery:photoTarget>3,videoSubject};
 }
 
 export type HudHudMediaDescription={title:string;source?:string};
