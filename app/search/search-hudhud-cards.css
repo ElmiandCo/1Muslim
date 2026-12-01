@@ -513,3 +513,14 @@
  }
  .shcStack[data-has-reply="true"][data-has-photo="false"] .shcVoiceCopy>p{font-size:18px}
 }
+
+/* Explore photo rotation: a quiet 3s crossfade behind the unchanged price card. */
+.shcPhotoFloat img.shcCyclePrevious,.shcPhotoFloat img.shcCycleCurrent{
+ position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;
+}
+.shcPhotoFloat img.shcCyclePrevious{z-index:0}
+.shcPhotoFloat img.shcCycleCurrent{z-index:1;animation:shcExplorePhotoFade .85s ease-out both}
+@keyframes shcExplorePhotoFade{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .shcPhotoFloat img.shcCycleCurrent{animation:none!important}
+}
