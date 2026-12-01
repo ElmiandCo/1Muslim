@@ -17,7 +17,7 @@ export default function HomeHudHudAccessGate({onYes,onNo}:{onYes:()=>void;onNo:(
  const isLive=useRef(true);
  const play=()=>{
   if(!hudHudVoiceEnabled()){setVoiceState("muted");return}
-  const player=voice.current||(voice.current=createHudHudAiVoicePlayer());
+  const player=voice.current||(voice.current=createHudHudAiVoicePlayer({allowNativeFallback:false}));
   // Mobile browsers often require a tap before audio may start.
   player.prime();
   setVoiceState("starting");
