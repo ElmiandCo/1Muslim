@@ -29,7 +29,22 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
   [/\b(?:adam)\b/i,"prophet adam"],
   [/\b(?:yunus|jonah)\b/i,"prophet yunus"],
   [/\b(?:sulayman|solomon)\b/i,"prophet sulayman"],
-  [/\b(?:idris)\b/i,"prophet idris"]
+  [/\b(?:idris|idrees)\b/i,"prophet idris"],
+  [/\b(?:harun|aaron)\b/i,"prophet harun"],
+  [/\b(?:dawud|david)\b/i,"prophet dawud"],
+  [/\b(?:ayyub|ayub|job)\b/i,"prophet ayyub"],
+  [/\b(?:lut|lot)\b/i,"prophet lut"],
+  [/\b(?:shuaib|shuayb|shuaib)\b/i,"prophet shuayb"],
+  [/\b(?:ismail|ishmael)\b/i,"prophet ismail"],
+  [/\b(?:ishaq|isaac)\b/i,"prophet ishaq"],
+  [/\b(?:yaqub|jacob)\b/i,"prophet yaqub"],
+  [/\b(?:zakariya|zakaria|zechariah)\b/i,"prophet zakariya"],
+  [/\b(?:yahya|john the baptist)\b/i,"prophet yahya"],
+  [/\b(?:ilyas|elijah)\b/i,"prophet ilyas"],
+  [/\b(?:al[- ]?yasa|elisha)\b/i,"prophet alyasa"],
+  [/\b(?:dhul[- ]?kifl|zul[- ]?kifl|ezekiel)\b/i,"prophet dhulkifl"],
+  [/\b(?:hud)\b/i,"prophet hud"],
+  [/\b(?:salih|saleh)\b/i,"prophet salih"]
  ];
  const namedProphet=prophetHints.find(([regex])=>regex.test(question))?.[1]||
   (/(?:prophet|messenger|rasul|peace be upon him|\bas\b)/i.test(narrative)?
