@@ -650,6 +650,25 @@ export default function HudHudPage(){
   void playHudHudStoryboard(line,{sessionId:saved.sessionId,index:saved.index},true);
  };
  askRef.current=(message:string)=>{void ask(undefined,message)};
+ // An Explore photo is a deliberate one-tap quick question. Unlike a normal
+ // ?q= deep link (which only fills the composer), ?submit=1 sends it exactly
+ // once after this tab's account/history identity has initialized. Preserve
+ // all ordinary HudHud rate limits, access rules, and user exit controls.
+ const quickPhotoSent=useRef(false);
+ useEffect(()=>{
+  if(!tabHistoryReady||quickPhotoSent.current)return;
+  const params=new URLSearchParams(window.location.search);
+  if(params.get("submit")!=="1")return;
+  const question=limitHudHudInput((params.get("q")||"").trim());
+  if(!question)return;
+  quickPhotoSent.current=true;
+  try{
+   const url=new URL(window.location.href);
+   url.searchParams.delete("submit");
+   window.history.replaceState(window.history.state,"",url.pathname+url.search+url.hash);
+  }catch{}
+  askRef.current(question);
+ },[tabHistoryReady]);
  const startVoice=useCallback((mode:"auto"|"manual"="manual")=>{
   // Manual mic button toggles a real pause. Automatic listening only starts
   // with permission, while the page is visible and no voice reply is active.

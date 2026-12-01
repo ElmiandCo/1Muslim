@@ -2,7 +2,7 @@
 import Link from "next/link";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {createClient} from "../../utils/supabase/client";
-import {HOME_GALLERY_SEARCH_KEY,buildHomeGalleryPhotos,galleryPhotosFromSource,type GalleryPhoto} from "./search-home-gallery-data";
+import {HOME_GALLERY_SEARCH_KEY,buildHomeGalleryPhotos,galleryPhotosFromSource,photoQuickHudHudQuery,type GalleryPhoto} from "./search-home-gallery-data";
 
 
 type Destination = {
@@ -37,7 +37,7 @@ type Episode={video_id:string;title:string|null;canonical_title:string|null;epis
  * return on the left after this tab's first explicitly submitted search.
  * HudHud-supplied photos take priority; never persist photo data or publish art.
  */
-export default function SearchFeatureRails({query="",images}:{query?:string;images?:unknown}){
+export default function SearchFeatureRails({query="",images,onPhotoQuery}:{query?:string;images?:unknown;onPhotoQuery:(question:string)=>void}){
   const rail=useRef<HTMLElement>(null);
   const [lastQuery,setLastQuery]=useState("");
   const [searchedPhotos,setSearchedPhotos]=useState<GalleryPhoto[]>([]);
@@ -123,15 +123,19 @@ export default function SearchFeatureRails({query="",images}:{query?:string;imag
 
   const photos=useMemo(()=>buildHomeGalleryPhotos(searchedPhotos),[searchedPhotos]);
   const showShortcuts=Boolean(lastQuery);
-  const picture=(photo:GalleryPhoto,index:number)=><a
-    key={photo.imageUrl+"|"+index} className="dsGalleryCard" href={photo.pageUrl}
-    target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
-    aria-label={photo.title+" — view photograph source, "+photo.source}>
-    <img src={photo.imageUrl} alt={photo.title} loading={index<3?"eager":"lazy"}
-      referrerPolicy="no-referrer" onError={event=>{event.currentTarget.style.opacity="0"}}/>
-    <span className="dsGalleryCaption"><strong>{photo.topic==="Search result"?photo.title:photo.topic}</strong>
-      <small>{photo.source}</small></span>
-  </a>;
+  const picture=(photo:GalleryPhoto,index:number)=><div
+    key={photo.imageUrl+"|"+index} className="dsGalleryCard dsGalleryQuickCard">
+    <button className="dsGalleryAsk" type="button"
+      aria-label={"Ask HudHud about "+(photo.topic==="Search result"?photo.title:photo.topic)}
+      onClick={()=>onPhotoQuery(photoQuickHudHudQuery(photo))}>
+      <img src={photo.imageUrl} alt={photo.title} loading={index<3?"eager":"lazy"}
+        referrerPolicy="no-referrer" onError={event=>{event.currentTarget.style.opacity="0"}}/>
+      <span className="dsGalleryCaption"><strong>{photo.topic==="Search result"?photo.title:photo.topic}</strong>
+        <small>{photo.source}</small></span>
+    </button>
+    <a className="dsGallerySource" href={photo.pageUrl} target="_blank" rel="noopener noreferrer"
+      referrerPolicy="no-referrer" aria-label={"View original photo source for "+photo.title}>↗</a>
+  </div>;
   const deepWatchCard=<Link key="deepwatch-video" href="/deepwatch" className="dsGalleryCard dsGalleryVideo"
     data-deepwatch-preview aria-label={episode?"Open "+episode.title+" in DeepWatch":"Explore DeepWatch"}>
     {episode&&videoCentered?

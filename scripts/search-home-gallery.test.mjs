@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {HOME_GALLERY_PHOTOS,HOME_GALLERY_SEARCH_KEY,safeGalleryUrl,galleryPhotosFromSource,buildHomeGalleryPhotos}
+import {readFileSync} from "node:fs";
+import {HOME_GALLERY_PHOTOS,HOME_GALLERY_SEARCH_KEY,safeGalleryUrl,galleryPhotosFromSource,buildHomeGalleryPhotos,photoQuickHudHudQuery}
  from "../app/search/search-home-gallery-data.ts";
 
 test("first visit has fifteen varied, source-linked real photos and no fabricated scripture",()=>{
@@ -40,4 +41,40 @@ test("missing image results never fabricate sources, and curated photos are the 
  assert.deepEqual(galleryPhotosFromSource({error:"quota limit"}),[]);
  assert.equal(buildHomeGalleryPhotos([]).length,15);
  assert.deepEqual(buildHomeGalleryPhotos([]),HOME_GALLERY_PHOTOS);
+});
+
+test("tapping first-visit Cars and Wildlife tiles creates concise topic-specific image questions",()=>{
+ const cars=HOME_GALLERY_PHOTOS.find(p=>p.topic==="Cars");
+ const animals=HOME_GALLERY_PHOTOS.find(p=>p.topic==="Wildlife");
+ const nature=HOME_GALLERY_PHOTOS.find(p=>p.topic==="Nature");
+ assert.equal(photoQuickHudHudQuery(cars),"Show me photos of sports cars");
+ assert.equal(photoQuickHudHudQuery(animals),"Show me photos of wildlife animals");
+ assert.equal(photoQuickHudHudQuery(nature),"Show me photos of mountain landscapes");
+ assert.ok(!photoQuickHudHudQuery(cars).includes("unsplash.com"));
+});
+test("sourced image tiles ask about their caption, never submit URLs or raw markup",()=>{
+ const photo={...HOME_GALLERY_PHOTOS[0],topic:"Search result",
+   title:"<Tesla Model S> at the auto show",pageUrl:"https://example.org/private-photo"};
+ assert.equal(photoQuickHudHudQuery(photo),"Show me photos of Tesla Model S at the auto show");
+ assert.ok(!photoQuickHudHudQuery(photo).includes("example.org"));
+});
+test("all three Explore surfaces submit photo taps into HudHud; source remains accessible",()=>{
+ const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+ const rail=read("app/search/SearchFeatureRails.tsx");
+ const member=read("app/search/SearchMemberHome.tsx");
+ const guest=read("app/search/page.tsx");
+ const profile=read("app/profile/ProfileSearchHome.tsx");
+ const hud=read("app/hudhud/page.tsx");
+ const css=read("app/search/search-feature-rails.css");
+ assert.match(rail,/onClick=\{\(\)=>onPhotoQuery\(photoQuickHudHudQuery\(photo\)\)\}/);
+ assert.match(rail,/className="dsGallerySource"/);
+ assert.match(rail,/type="button"/);
+ assert.match(member,/onPhotoQuery=\{question=>runQuestion\(question,"hudhud"\)\}/);
+ assert.match(profile,/onPhotoQuery=\{question=>runStage\("hudhud",question\)\}/);
+ assert.match(guest,/onPhotoQuery=\{question=>router\.push\("\/hudhud\?q="\+encodeURIComponent\(question\)\+"&submit=1"\)\}/);
+ assert.match(hud,/params\.get\("submit"\)!=="1"/);
+ assert.match(hud,/tabHistoryReady/);
+ assert.match(hud,/askRef\.current\(question\)/);
+ assert.match(hud,/url\.searchParams\.delete\("submit"\)/);
+ assert.match(css,/\.dsGalleryQuickCard \.dsGalleryAsk/);
 });
