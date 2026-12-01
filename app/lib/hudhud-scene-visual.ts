@@ -1,4 +1,4 @@
-import {HOME_GALLERY_PHOTOS,safeGalleryUrl,type GalleryPhoto} from "../search/search-home-gallery-data";
+import {HOME_GALLERY_PHOTOS,safeGalleryUrl,type GalleryPhoto} from "../search/search-home-gallery-data.ts";
 
 /** The caption is a related editorial visual, never evidence that an event
  * or an historical person was photographed. The search query is a fixed,
