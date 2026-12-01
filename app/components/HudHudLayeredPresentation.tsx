@@ -90,6 +90,7 @@ export default function HudHudLayeredPresentation({
  const [browsing,setBrowsing]=useState(false);
  const [interactionKey,setInteractionKey]=useState(0);
  const touchStart=useRef<{x:number;y:number}|null>(null);
+ const ignoreSwipeTap=useRef(false);
  const presentationKey=line.content+"|"+(line.images?.[0]?.imageUrl||"");
  const liveIndex=Math.max(0,Math.min(scenes.length-1,storyboard?.sceneIndex??0));
  useEffect(()=>{setViewIndex(0);setFront("text");setBrowsing(false);
@@ -245,6 +246,8 @@ export default function HudHudLayeredPresentation({
    const dx=event.changedTouches[0].clientX-from.x;
    const dy=event.changedTouches[0].clientY-from.y;
    if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.3){
+    ignoreSwipeTap.current=true;
+    window.setTimeout(()=>{ignoreSwipeTap.current=false},450);
     if((event.target as HTMLElement).closest(".hldMedia")&&mediaPhotos.length>1&&!videoMode){
      nextPhotoPage(dx<0?1:-1);return;
     }
@@ -329,7 +332,8 @@ export default function HudHudLayeredPresentation({
     aria-label={playbackPaused?"Resume HudHud narration":storyboard?.playing?"Pause HudHud narration":"Play HudHud narration from this slide"}
     aria-pressed={Boolean(playbackPaused)}
     onPointerDownCapture={()=>bringForward("text")} onFocus={()=>bringForward("text")}
-    onClick={event=>{if((event.target as HTMLElement).closest("a,button,input,textarea"))return;
+    onClick={event=>{if(ignoreSwipeTap.current)return;
+     if((event.target as HTMLElement).closest("a,button,input,textarea"))return;
      if(storyboard?.playing||playbackPaused)onPause?.();else onPlayFrom?.(chosen)}}
     onKeyDown={event=>{if(event.target!==event.currentTarget||!["Enter"," "].includes(event.key))return;
      event.preventDefault();event.stopPropagation();
