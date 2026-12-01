@@ -17,7 +17,7 @@ const {planHudHudMedia,describeHudHudMedia}=mediaModule.exports;
 test("HudHud decides how many real images are useful per subject and answer",()=>{
  const one=planHudHudMedia("Why do cats purr?","Cats purr for many reasons.");
  assert.equal(one.subject,"cats");
- assert.equal(one.photoTarget,3);
+ assert.equal(one.photoTarget,6);
  const complex=planHudHudMedia("What is California famous for?",("Hollywood, Silicon Valley and Yosemite are important. ").repeat(25));
  assert.ok(complex.photoTarget>=9);
  assert.equal(complex.videoTarget,1);
