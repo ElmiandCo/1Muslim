@@ -13,6 +13,7 @@ import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "..
 import {getHudHudTopWebResult} from "../lib/hudhud-top-web";
 import {createClient} from "../../utils/supabase/client";
 import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
+import {parseHudHudDirectorDirective} from "../lib/hudhud-director-commands";
 import {loadHudHudOwnAvatar} from "../lib/hudhud-own-avatar-client";
 import {readHudHudTabHistory,writeHudHudTabHistory,clearHudHudTabHistory,isHudHudOpenSelectedWebsiteCommand,isSafeHudHudWebsiteUrl} from "../lib/hudhud-tab-history";
 import Link from "next/link";
@@ -92,6 +93,16 @@ function HudHudPageInner(){
  const [draft,setDraft]=useState("");
  const [thinkingText,setThinkingText]=useState("");
  const [busy,setBusy]=useState(false);
+ const [hudhudAuthority,setHudhudAuthority]=useState<{mode:string|null;isOwner:boolean}>({mode:null,isOwner:false});
+ useEffect(()=>{
+  let live=true;
+  const controller=new AbortController();
+  void fetch("/api/admin/hudhud-director",{cache:"no-store",signal:controller.signal})
+   .then(async response=>response.ok?await response.json() as {mode:string|null;isOwner:boolean}:null)
+   .then(data=>{if(live&&data)setHudhudAuthority({mode:data.mode,isOwner:data.isOwner})})
+   .catch(()=>{});
+  return()=>{live=false;controller.abort()}
+ },[]);
  const [error,setError]=useState("");
  useEffect(()=>{
   if(!error.startsWith("HudHud voice muted.")&&!error.startsWith("Microphone interrupted.")&&!error.startsWith("HudHud audio unavailable."))return;
@@ -512,6 +523,11 @@ function HudHudPageInner(){
  const ask=async(event?:FormEvent,spokenMessage?:string)=>{
   event?.preventDefault();
   const message=limitHudHudInput((spokenMessage||draft).trim());if(!message||busy)return;
+  const globalDirective=hudhudAuthority.mode==="director"?parseHudHudDirectorDirective(message):null;
+  if(globalDirective){
+   stopVoice(true);cancelStoryboard();setDraft("");
+   router.push("/admin/hudhud-director?draft="+encodeURIComponent(globalDirective));return;
+  }
   const action=parseHudHudLocalAction(message);
   // Navigation is a deterministic first-party action, not a model response
   // and never an invented URL. Next's router avoids a full browser reload.
@@ -774,7 +790,10 @@ function HudHudPageInner(){
     <button className="hudBackBrand" type="button" aria-label="Return to previous page" onClick={close}><AnimatedMuslimBrand/><span className="hudBrandSuffix">.Live</span></button>
    </div>
    <div className="hudTitle" aria-label="HudHud — 1Muslim voice assistant">HudHud</div>
-   <div className="hudHeaderActions"><button className="hudCircle" type="button" aria-label={readAloud?"Mute HudHud voice":"Enable HudHud voice"} aria-pressed={readAloud} onClick={()=>saveVoice(!readAloud)}>
+   <div className="hudHeaderActions">
+    {(hudhudAuthority.mode==="director"||hudhudAuthority.isOwner)&&
+     <Link className="hudCircle" href="/admin/hudhud-director" title="HudHud Director" aria-label="Open HudHud Director">D</Link>}
+    <button className="hudCircle" type="button" aria-label={readAloud?"Mute HudHud voice":"Enable HudHud voice"} aria-pressed={readAloud} onClick={()=>saveVoice(!readAloud)}>
     <svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" fill="none" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4"/>{readAloud?<path d="M16 8q4 4 0 8M18 5q7 7 0 14"/>:<path d="m16 9 5 6m0-6-5 6"/>}</svg>
    </button><button className="hudCircle" type="button" aria-label="HudHud menu" aria-expanded={menuOpen} onClick={()=>{setMenuOpen(true);setSettingsOpen(false)}}><Glyph name="menu"/></button><button className="hudCircle" type="button" aria-label="HudHud settings" aria-expanded={settingsOpen} onClick={()=>{setSettingsOpen(!settingsOpen);setMenuOpen(false)}}><Glyph name="settings"/></button></div>
   </header>
