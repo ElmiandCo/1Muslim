@@ -133,3 +133,22 @@ test("HudHud layered presentation persists while typing and overlays real photos
  assert.match(css,/@media\(forced-colors:active\)/);
  assert.doesNotMatch(page,/Microphone access is blocked\. Allow it in your browser settings, or type instead\./);
 });
+
+test("full HudHud response floats on a readable card over a separate photo like welcome",()=>{
+ const page=readFileSync(new URL("../app/hudhud/page.tsx",import.meta.url),"utf8");
+ const stage=readFileSync(new URL("../app/hudhud/HudHudFocusStage.tsx",import.meta.url),"utf8");
+ const css=readFileSync(new URL("../app/hudhud/hudhud-focus.css",import.meta.url),"utf8");
+ assert.match(page,/<HudHudFocusStage welcomeStyleCards/);
+ assert.match(stage,/welcomeStyleCards\?:boolean/);
+ assert.match(stage,/className="hudDeckPhotoCard"/);
+ assert.match(stage,/hudWelcomeDeckLayout/);
+ assert.match(stage,/hudCardMediaScene/);
+ assert.match(stage,/cardPhoto\?\.imageUrl\|\|cardArtwork\.day/);
+ assert.match(css,/\.hudPage \.hudWelcomeDeckLayout \.hudDeckPhotoCard\{/);
+ assert.match(css,/\.hudPage \.hudWelcomeDeckLayout \.hudCardStack>\.hudFocusContent\{/);
+ assert.match(css,/background:rgba\(255,255,255,\.985\)!important/);
+ assert.match(css,/\.hudCardMediaScene>\.hudDeckPhotoCard/);
+ assert.match(css,/\.hudStoryArticleScroll\{/);
+ assert.match(css,/@media\(max-width:600px\)/);
+ assert.match(css,/@media\(forced-colors:active\)/);
+});
