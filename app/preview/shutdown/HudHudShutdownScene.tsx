@@ -123,7 +123,7 @@ export default function HudHudShutdownScene({onExit,fridayCelebration=false}:{on
   // Avoid cancelling the opening greeting mid-syllable when the slide changes.
   if(holdSpeech)return;
   if(phase==="intro"){
-   const first=window.setTimeout(()=>setPhase(fridayCelebration?"celebration":"interrupted"),2400);
+   const first=window.setTimeout(()=>{if(fridayCelebration)setPhase("celebration");else setPhase("interrupted")},2400);
    return()=>clearTimeout(first);
   }
   if(phase==="interrupted"){
