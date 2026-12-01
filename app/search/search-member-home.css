@@ -283,3 +283,67 @@ html[data-one-chrome="night"] .smhAudioIntroSpeaker,html[data-one-chrome="night"
  .smhVoiceLineListening .smhListeningControls,.smhVoiceLine .smhListeningLabel,
  .smhAudioIntroSpeaker,.smhAudioIntroPrompt{animation:none!important;transition:none!important}
 }
+
+
+/* Home docking choreography v2. The final resting layout is the actual CSS
+   layout, not a translated overlay. Search, the green listening status and
+   name travel as one group; cards follow at +500ms, one at a time. */
+.smhPage.dsPage.dsHomeMode .smhWelcome{
+ margin-top:clamp(5px,1.1vh,15px);
+}
+.smhPage.dsPage.dsHomeMode .smhResponseSpace{
+ padding-top:0;min-height:0;flex:1 1 auto;
+}
+.smhPage.dsPage.dsHomeMode .smhExplore{
+ margin-top:auto;flex:0 0 auto;position:relative;
+}
+/* Preserve space for the Explore rail, without using a fixed overlay that
+   would block presentation, keyboard, or messaging navigation. */
+.smhPage.dsPage.dsHomeMode .smhResponseSpace[data-has-request="false"]{
+ padding-bottom:0;
+}
+.smhPage.dsPage.dsHomeMode.smhArriving .smhWelcome{
+ animation:smhUnifiedDock 1150ms cubic-bezier(.19,.76,.2,1) both;
+}
+@keyframes smhUnifiedDock{
+ 0%{opacity:.96;transform:translate3d(0,24px,0)}
+ 32%{opacity:1;transform:translate3d(0,20px,0)}
+ 100%{opacity:1;transform:translate3d(0,0,0)}
+}
+/* The back photo lifts first, then the front narration card. Their existing
+   inner breathing effects, plan changes and HudHud audio remain independent. */
+.smhPage.dsPage.dsHomeMode.smhArriving .shcStack[data-has-reply="false"] .shcPhotoEntrance{
+ animation:smhPhotoDock 940ms cubic-bezier(.16,.8,.2,1) 500ms both,
+  shcIdleBackExit 44s ease-in-out 12s infinite!important;
+}
+.smhPage.dsPage.dsHomeMode.smhArriving .shcStack[data-has-reply="false"] .shcVoiceEntrance{
+ animation:smhNarrationDock 940ms cubic-bezier(.16,.8,.2,1) 720ms both,
+  shcIdleFrontExit 44s ease-in-out 12s infinite!important;
+}
+@keyframes smhPhotoDock{
+ 0%{opacity:0;transform:translate3d(9px,48px,0) rotate(2deg) scale(.975)}
+ 62%{opacity:1;transform:translate3d(0,-5px,0) rotate(-.35deg) scale(1.006)}
+ 100%{opacity:1;transform:translate3d(0,0,0) rotate(0) scale(1)}
+}
+@keyframes smhNarrationDock{
+ 0%{opacity:0;transform:translate3d(-7px,52px,0) rotate(-1.5deg) scale(.975)}
+ 64%{opacity:1;transform:translate3d(0,-4px,0) rotate(.25deg) scale(1.005)}
+ 100%{opacity:1;transform:translate3d(0,0,0) rotate(0) scale(1)}
+}
+@media(max-width:650px){
+ .smhPage.dsPage.dsHomeMode .smhWelcome{
+  margin-top:clamp(4px,.9vh,10px);
+  padding-inline:13px;
+ }
+ .smhPage.dsPage.dsHomeMode .smhVoiceLine{min-height:29px}
+ .smhPage.dsPage.dsHomeMode .smhExplore{
+  padding-bottom:calc(8px + env(safe-area-inset-bottom,0px));
+ }
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.dsPage.dsHomeMode.smhArriving .smhWelcome,
+ .smhPage.dsPage.dsHomeMode.smhArriving .shcStack[data-has-reply="false"] .shcPhotoEntrance,
+ .smhPage.dsPage.dsHomeMode.smhArriving .shcStack[data-has-reply="false"] .shcVoiceEntrance{
+  animation:none!important;transform:none!important;opacity:1!important;
+ }
+}
