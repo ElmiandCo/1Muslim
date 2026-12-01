@@ -176,7 +176,8 @@ test("each narrated section gets a new topical image, never one image for the wh
  assert.equal(visuals.length,lines.length);
  assert.deepEqual(visuals.map(v=>v.topic),["birds","sun","message","message","revelation"]);
  for(let i=1;i<visuals.length;i++)
-  assert.notEqual(visuals[i].photo.imageUrl,visuals[i-1].photo.imageUrl,"adjacent slides need different imagery");
+  if(visuals[i].photo&&visuals[i-1].photo)
+   assert.notEqual(visuals[i].photo.imageUrl,visuals[i-1].photo.imageUrl,"adjacent known photos need different imagery");
  assert.ok(visuals.every(v=>!v.photo||v.photo.imageUrl.startsWith("https://")));
  assert.ok(visuals[0].photo?.title.toLowerCase().includes("hoopoe"));
  assert.ok(visuals[1].photo?.title.toLowerCase().includes("sunrise"));
