@@ -1,0 +1,24 @@
+name: Profile Settings Identity Presentation
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'app/profile/page.tsx'
+      - 'app/components/global-settings-canvas.css'
+      - 'scripts/profile-settings-identity-cleanup.test.mjs'
+      - '.github/workflows/profile-settings-identity-cleanup.yml'
+permissions:
+  contents: read
+jobs:
+  verify-profile-settings:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify embedded editor, public library and mobile contrast
+        run: node --test scripts/profile-settings-identity-cleanup.test.mjs
