@@ -110,7 +110,7 @@ test("topic visual results match question and never substitute unrelated Nature 
  const hook=read("app/search/useHudHudTopicImages.ts");
  const extractor=read("app/lib/hudhud-image-subject.ts");
  assert.match(member,/question=\{request\?\.query\|\|""\}/);
- assert.match(card,/useHudHudTopicImages\(question,line\?\.content\|\|""/);
+ assert.match(card,/useHudHudTopicImages\(question,hasReply\?"":line\?\.content\|\|""/);
  assert.match(card,/const imageUrl=isAnswerMode\?photoUrl:illustration\.imageUrl/);
  assert.match(card,/style=\{\{backgroundImage:isAnswerMode\?"none"/);
  assert.match(card,/shcPhotoFallback/);
@@ -148,7 +148,7 @@ test("California explanations automatically request topical photographs across s
  assert.match(hook,/hudHudImageTopics\(question,answer\)/);
  assert.match(hook,/fetch\("\/api\/web-search\/images\?q="/);
  assert.match(hook,/rankHudHudImageResults\(payload\.results,subject\)/);
- assert.match(hook,/combined\.length===15/);
+ assert.match(hook,/combined\.length===imageLimit/);
  assert.match(scenes,/selectHudHudScenePhoto/);
  assert.match(card,/selectHudHudScenePhoto\(sourceImages,scene\?\.narration\|\|line\?\.content\|\|""/);
 });
