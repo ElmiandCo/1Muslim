@@ -18,8 +18,11 @@ export function hudHudImageSubject(question:string,answer=""):string|null{
  if(!q||PRIVATE.test(q)||BLOCKED.test(q)||/\b\d{6,}\b|@/.test(q))return null;
  // A named subject outranks a generic word like "animal", "people" or "history".
  if(/\b(?:cheetahs?|fastest land animal)\b/i.test(q))return "cheetah";
- if(/\b(?:constitution|constitutional convention|we the people|founding document|us founding)\b/i.test(q)&&
-  /\b(?:u\.?s\.?|american|america|united states|constitution|1787|1789|founding)\b/i.test(q))return "US Constitution";
+ if(/\b(?:constitution|constitutional convention|we the people|founding document)\b/i.test(q)){
+  if(/\b(?:american|america|united states|u\.?s\.?|1787|1789)\b/i.test(q)&&
+   !/\b(?:french|indian|russian|japanese|canadian|british|pakistani|turkish)\b/i.test(q))return "US Constitution";
+  return "constitution historical document";
+ }
  const hero=q.match(HERO);
  if(hero){
   let name=hero[1].replace(/spider[ -]?man/i,"Spider-Man").replace(/peter parker/i,"Spider-Man");
