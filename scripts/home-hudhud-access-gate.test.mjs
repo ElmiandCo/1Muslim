@@ -17,6 +17,8 @@ test("Search Home starts with the new layered HudHud welcome design before quest
  assert.match(gate,/id="hgeQuestion"/);
  assert.match(gate,/Are you going to pay or not\?/);
  assert.match(gate,/HUDHUD SAYS/);
+ assert.match(gate,/allowNativeFallback:false/);
+ assert.match(read("app/lib/hudhud-ai-voice-player.ts"),/if\(options\?\.allowNativeFallback===false\)return Promise\.resolve\(false\)/);
  assert.match(css,/\.hgePhotoCard/);
  assert.match(css,/\.hgeQuranCard/);
  assert.match(css,/@media\(max-width:560px\)/);
