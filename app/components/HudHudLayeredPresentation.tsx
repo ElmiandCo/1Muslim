@@ -219,7 +219,7 @@ export default function HudHudLayeredPresentation({
  const activeText=scene?.kind==="verse"?scene.verse.english:scene?.kind==="hadith"?scene.hadith.excerpt:
   scene?.kind==="passage"?scene.narration:scene?.kind==="answer"?scene.text:scene?scene.narration:line.content;
  const displayText=plain(activeText);
- const activeChar=storyboard?.playing&&chosen===liveIndex?Math.min(Math.max(storyboard.activeChar,0),activeText.length):0;
+ const activeChar=(storyboard?.playing||playbackPaused)&&chosen===liveIndex?Math.min(Math.max(storyboard.activeChar,0),activeText.length):0;
  const spokenChars=activeChar?plain(activeText.slice(0,activeChar)).length:0;
  const go=(direction:number)=>{
    setBrowsing(true);setInteractionKey(key=>key+1);
@@ -269,7 +269,7 @@ export default function HudHudLayeredPresentation({
     mediaKind==="verse"&&verseData?<div className="hldQuranArt hudVersePresentation">
        <span className="hldQuranKicker">القرآن الكريم</span>
        <HudHudVerseCard verseKey={verseData.key} verseData={verseData} href="/quran-library" featured
-        spokenChars={scene?.kind==="verse"&&storyboard?.playing?Math.max(0,storyboard.activeChar):undefined}/>
+        spokenChars={scene?.kind==="verse"&&(storyboard?.playing||playbackPaused)?Math.max(0,storyboard.activeChar):undefined}/>
       </div>:
     mediaKind==="map"?<div className="hldMap">
        <img src={safeGalleryUrl(map?.image)||"/maps/ummah-world-light.svg"} alt={map?.title||"1Muslim map"} loading="lazy"/>
