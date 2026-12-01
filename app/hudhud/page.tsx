@@ -767,7 +767,7 @@ export default function HudHudPage(){
   <section className={"hudMain"+(lines.length?" hudHasChat":"")} aria-label="Conversation">
    <HudHudPresentationAtmosphere/>
    <HudHudWelcome/>
-   <HudHudFocusStage welcomeStyleCards lines={lines} sessionId={activeId} busy={busy} speakingAt={speakingAt} speechChar={speechChar}
+   <HudHudFocusStage lines={lines} welcomeStyleCards sessionId={activeId} busy={busy} speakingAt={speakingAt} speechChar={speechChar}
      storyboard={storyboard} onStoryboardInterrupt={()=>cancelStoryboard(true)}
      onStoryboardReplay={()=>{const last=[...lines].reverse().find(line=>line.role==="assistant");
       if(last){const index=lines.lastIndexOf(last);void playHudHudStoryboard(last,{sessionId:activeId,index},readAloud)}
