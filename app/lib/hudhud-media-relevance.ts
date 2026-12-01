@@ -1,3 +1,5 @@
+import {hudHudVerifiedPlaceSubject,hudHudTitleMatchesHiraSite,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
+
 /** Presentation media editorial gate.
  * A false visual is worse than a text-only slide. Require evidence from
  * source titles rather than treating every returned image/video as relevant.
@@ -32,6 +34,7 @@ export function hudHudPresentationSubject(question:string):string|null{
 /** Does source metadata actually describe the named object? E.g. dog ≠ cheetah.
  * Do not accept a generic wildlife/gallery caption as proof. */
 export function hudHudSourceMatchesSubject(title:string,question:string):boolean{
+ if(hudHudVerifiedPlaceSubject(question,"")===HIRA_VISUAL_SUBJECT)return hudHudTitleMatchesHiraSite(title);
  const subject=hudHudPresentationSubject(question);
  const name=clean(title);
  if(!name.trim())return false;
@@ -54,6 +57,10 @@ export function hudHudSourceMatchesSubject(title:string,question:string):boolean
  return hits.length>0;
 }
 export function hudHudPhotoIsRelevant(title:string,question:string,passage:string):boolean{
+ // A named historical site must match *that actual place*; an unrelated
+ // mountain, mosque, or portrait cannot stand in for the Cave of Hira.
+ if(hudHudVerifiedPlaceSubject(question,passage)===HIRA_VISUAL_SUBJECT)
+  return hudHudTitleMatchesHiraSite(title);
  // Question is the anchor; a stray incidental word in narration must not
  // override the user’s actual topic.
  const focus=hudHudPresentationSubject(question);
