@@ -26,7 +26,7 @@ export function hudHudPresentationSubject(question:string):string|null{
  if(!q)return null;
  if(/\bfastest land animal\b/i.test(q))return "cheetah";
  for(const animal of animalOrder)if(animals[animal].test(q))return animal;
- if(constitution.test(q)&&/\b(?:american|united states|u s|usa|1787|1789)\b/i.test(q))return "us-constitution";
+ if(constitution.test(q)&&(/\b(?:american|united states|usa|1787|1789)\b/i.test(question)||\bUS\b/.test(question)||/\bU\\.S\\.\b/.test(question)))return "us-constitution";
  return null;
 }
 /** Does source metadata actually describe the named object? E.g. dog ≠ cheetah.
