@@ -4,13 +4,20 @@ import {createClient as createPublicClient} from "@supabase/supabase-js";
 import {createClient as createSessionClient} from "../../../../utils/supabase/server";
 import {adminDb} from "../../../../lib/stripe-unlocked";
 import {ADMIN_GATE_COOKIE,signAdminGate} from "../../../../lib/admin-security-gate";
+import {getHudHudAccountAuthority} from "../../../../lib/server/hudhud-director-auth";
 export const runtime="nodejs";
 export async function POST(request:NextRequest){
  const origin=request.headers.get("origin");
  if(origin&&origin!==request.nextUrl.origin)return NextResponse.json({error:"Invalid origin"},{status:403});
  const db=await createSessionClient(),{data:{user}}=await db.auth.getUser();
- if(!user||(user.app_metadata?.role!=="admin"&&user.app_metadata?.is_admin!==true))
-  return NextResponse.json({error:"Administrator access required"},{status:403});
+ if(!user)return NextResponse.json({error:"Sign in required"},{status:401});
+ let verified=false;
+ try{
+  const {isOwner,mode}=await getHudHudAccountAuthority(user.id);
+  verified=isOwner||mode==="director"||
+   user.app_metadata?.role==="admin"||user.app_metadata?.is_admin===true;
+ }catch{return NextResponse.json({error:"Role verification temporarily unavailable"},{status:503})}
+ if(!verified)return NextResponse.json({error:"Administrator or HudHud Director access required"},{status:403});
  const body=await request.json().catch(()=>null);
  const password=typeof body?.password==="string"?body.password:"";
  if(password.length<1||password.length>256)return NextResponse.json({error:"Enter your account password"},{status:400});
@@ -30,7 +37,7 @@ export async function POST(request:NextRequest){
   if(error||verified.user?.id!==user.id)return NextResponse.json({error:"Password could not be verified."},{status:401});
   const response=NextResponse.json({verified:true},{headers:{"Cache-Control":"private, no-store"}});
   response.cookies.set(ADMIN_GATE_COOKIE,signAdminGate(user.id),{
-   httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"strict",path:"/admin",maxAge:600
+   httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"strict",path:"/",maxAge:600
   });
   return response;
  }catch{return NextResponse.json({error:"Admin verification temporarily unavailable."},{status:503})}
