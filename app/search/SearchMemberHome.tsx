@@ -580,7 +580,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   </section>
   <div className="smhResponseSpace" data-has-request={request?"true":"false"}>
    <SearchHudHudCardStack line={cardReply} storyboard={homeStoryboard} speaking={speaking}
-     preparing={thinking} night={night}
+     preparing={thinking} night={night} question={request?.query||""}
      introText="As-salamu alaykum. I'm HudHud. Welcome back. What can I help you explore today?"/>
    {/* The overlapping two-card presenter is the default answer experience.
        Keep the authoritative complete answer, evidence and media mounted for
