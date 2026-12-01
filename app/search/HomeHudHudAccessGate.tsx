@@ -10,7 +10,6 @@ const WELCOME_VOICE="As-salamu alaykum. Welcome to One Muslim. Before we continu
 
 export default function HomeHudHudAccessGate({onYes,onNo}:{onYes:()=>void;onNo:()=>void}){
  const voice=useRef<ReturnType<typeof createHudHudAiVoicePlayer>|null>(null);
- const heading=useRef<HTMLHeadingElement>(null);
  const [voiceState,setVoiceState]=useState<"starting"|"speaking"|"ready"|"needs-tap"|"muted">("starting");
  const [imageReady,setImageReady]=useState(true);
  const [voiceAllowed,setVoiceAllowed]=useState(true);
@@ -27,7 +26,6 @@ export default function HomeHudHudAccessGate({onYes,onNo}:{onYes:()=>void;onNo:(
  };
  useEffect(()=>{
   isLive.current=true;
-  heading.current?.focus();
   const enabled=hudHudVoiceEnabled();setVoiceAllowed(enabled);
   if(enabled)play();else setVoiceState("muted");
   const onPreference=()=>{
@@ -71,7 +69,7 @@ export default function HomeHudHudAccessGate({onYes,onNo}:{onYes:()=>void;onNo:(
    </div>
    <section className="hgeDecision">
     <span className="hgeEyebrow"><i aria-hidden="true"/> A MESSAGE FROM HUDHUD</span>
-    <h1 id="hgeQuestion" tabIndex={-1} ref={heading}>Are you going to pay or not?</h1>
+    <h1 id="hgeQuestion">Are you going to pay or not?</h1>
     <p id="hgeExplainer">Security Access is <strong>$1 once for life.</strong> Choose whether you want to explore payment options now or continue using 1Muslim.</p>
     <div className="hgeSpeech"><span>HUDHUD SAYS</span><p>“Before I answer anything else, choose yes or no. You're welcome here either way.”</p></div>
     <div className="hgeDecisions" role="group" aria-label="Choose whether to explore payment">
