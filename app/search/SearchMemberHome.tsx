@@ -501,7 +501,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      await awaitUnpaused();
      if(epoch!==audioEpoch.current)return;
      // The final word remains highlighted before the next slide replaces it.
-     if(played)setHomeStoryboard({...target,sceneIndex,activeChar:scene.narration.length,playing:true});
+     if(played){
+      setHomeStoryboard({...target,sceneIndex,activeChar:scene.narration.length,playing:true});
+      await wait(220); // Let the last highlighted word settle before the transition.
+      if(epoch!==audioEpoch.current)return;
+     }
      setSpeaking(false);
      if(!played){audible=false;setSpeechPending(false);
       if(voiceOnRef.current&&!soundIntroGate.current){setVoiceNeedsTap(true);setVoiceError("Tap to hear HudHud. Check your device volume.");}
