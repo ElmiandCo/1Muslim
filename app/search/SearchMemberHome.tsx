@@ -165,10 +165,46 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     if(new URLSearchParams(location.search).has("arrival"))history.replaceState(null,"","/search");
    }catch{}
    pendingGreeting.current=fresh;
-   setArriving(fresh&&!reduced());
+   // The first greeting stays one-time; the docking choreography now replays
+   // whenever the signed-in Home is entered again.
+   setArriving(!reduced());
   }).catch(()=>{});
   return()=>{live=false};
  },[]);
+
+ // Let the new docked positions become the stable layout; no delayed
+ // post-animation shift or interference with pinch, drag, speech, or cards.
+ useEffect(()=>{
+  if(!arriving)return;
+  const timer=window.setTimeout(()=>setArriving(false),2150);
+  return()=>window.clearTimeout(timer);
+ },[arriving]);
+
+ // A browser tab return may preserve this mounted page. In that case,
+ // replay only the visual docking, not HudHud's greeting or name typing.
+ const hiddenSince=useRef<number|null>(null);
+ const dockReplayFrame=useRef<number|null>(null);
+ useEffect(()=>{
+  if(!member?.id)return;
+  const onVisibility=()=>{
+   if(document.hidden){hiddenSince.current=Date.now();return}
+   if(hiddenSince.current===null)return;
+   const elapsed=Date.now()-hiddenSince.current;
+   hiddenSince.current=null;
+   if(elapsed<500||reduced())return;
+   setArriving(false);
+   if(dockReplayFrame.current!==null)cancelAnimationFrame(dockReplayFrame.current);
+   dockReplayFrame.current=requestAnimationFrame(()=>{
+    dockReplayFrame.current=null;
+    setArriving(true);
+   });
+  };
+  document.addEventListener("visibilitychange",onVisibility);
+  return()=>{
+   document.removeEventListener("visibilitychange",onVisibility);
+   if(dockReplayFrame.current!==null)cancelAnimationFrame(dockReplayFrame.current);
+  };
+ },[member?.id]);
 
  // Run the listening status's six-second centered hold, two-second glide
  // and one-second-after-arrival collapse just ONCE per signed-in visit.
