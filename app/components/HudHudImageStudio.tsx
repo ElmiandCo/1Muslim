@@ -10,7 +10,7 @@ export type HudHudCreatedImage={src:string;title:string;prompt:string;transparen
 type Props={request:string;onClose:()=>void;onCreated:(image:HudHudCreatedImage)=>void};
 
 const narration=[
- "Before we create images, I want to share an Islamic reminder. Authentic hadith warn about making images of living beings. Scholars differ in how they apply these narrations to digital artwork. HudHud prefers abstract designs, back-facing figures and obscured eyes.",
+ "Before we create, a reminder from the Prophet, peace be upon him: Sahih al-Bukhari 5950 records that image makers are among those facing the severest punishment on the Day of Resurrection. Scholars differ over digital artwork. HudHud prefers abstract designs, back-facing figures and obscured eyes.",
  "If you still wish to continue, please enter your name and acknowledge responsibility for your instructions and your use of the image. One Muslim continues to follow its own safety rules. This is a one-time acknowledgement."
 ];
 
@@ -115,7 +115,7 @@ export default function HudHudImageStudio({request,onClose,onCreated}:Props){
    <header className="hgiHeader"><span>HUDHUD <i>CREATIVE STUDIO</i></span><button type="button" onClick={close} aria-label="Close image studio">×</button></header>
    {stage==="checking"&&<p className="hgiWait" role="status">Checking your image advisory… {error}</p>}
    {stage==="signin"&&<div className="hgiContent"><span className="hgiEyebrow">ONE MUSLIM · IMAGE CREATION</span><h2>Make something beautiful.</h2><p id="hgiDescription">Sign in to create, refine and download PNG images using HudHud.</p><Link className="hgiPrimary" href="/auth?next=%2Fhudhud&login=1">Sign in →</Link></div>}
-   {stage==="warning"&&<div className="hgiContent"><span className="hgiEyebrow">1 / 2 · A GENTLE REMINDER</span><h2>Before we create…</h2><p id="hgiDescription">The Prophet ﷺ gave serious warnings about making images of living beings. <a href="https://sunnah.com/bukhari:5950" target="_blank" rel="noreferrer">Sahih al-Bukhari 5950 ↗</a></p>
+   {stage==="warning"&&<div className="hgiContent"><span className="hgiEyebrow">1 / 2 · A GENTLE REMINDER</span><h2>Before we create…</h2><p id="hgiDescription">The Prophet ﷺ warned that those receiving the severest punishment on the Day of Resurrection include image-makers. <a href="https://sunnah.com/bukhari:5950" target="_blank" rel="noreferrer">Sahih al-Bukhari 5950 ↗</a></p>
     <p>Scholars differ on digital imagery. HudHud prefers abstract logos, landscapes, back-facing characters or obscured eyes. We do not depict Allah or the prophets.</p>
     <div className="hgiAdvisoryActions"><button type="button" onClick={()=>speak(0)}>{isSpeaking?"↻ Replay reminder":"▶ Hear HudHud"}</button><button className="hgiPrimary" type="button" onClick={()=>{player.current?.stop();setStage("sign");setSlide(1);speak(1)}}>Continue →</button><button type="button" className="hgiQuiet" onClick={()=>{player.current?.stop();setStage("sign");setSlide(1)}}>Skip explanation</button></div>
    </div>}
