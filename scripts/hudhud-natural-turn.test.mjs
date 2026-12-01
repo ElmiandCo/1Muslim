@@ -1,3 +1,4 @@
+import {buildHudHudSceneVisuals,safeHudHudSceneImage} from "../app/lib/hudhud-scene-visual.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -143,7 +144,10 @@ test("full HudHud response floats on a readable card over a separate photo like 
  assert.match(stage,/className="hudDeckPhotoCard"/);
  assert.match(stage,/hudWelcomeDeckLayout/);
  assert.match(stage,/hudCardMediaScene/);
- assert.match(stage,/cardPhoto\?\.imageUrl\|\|cardArtwork\.day/);
+ assert.match(stage,/buildHudHudSceneVisuals\(scenes\)/);
+ assert.match(stage,/key=\{answerKey\+"\:"\+selectedSlide\+"\:"\+displayPhoto\.src\}/);
+ assert.match(stage,/scenePhotoCache/);
+ assert.match(stage,/sceneSearches\.current\.size>=3/);
  assert.match(css,/\.hudPage \.hudWelcomeDeckLayout \.hudDeckPhotoCard\{/);
  assert.match(css,/\.hudPage \.hudWelcomeDeckLayout \.hudCardStack>\.hudFocusContent\{/);
  assert.match(css,/background:rgba\(255,255,255,\.985\)!important/);
@@ -151,4 +155,36 @@ test("full HudHud response floats on a readable card over a separate photo like 
  assert.match(css,/\.hudStoryArticleScroll\{/);
  assert.match(css,/@media\(max-width:600px\)/);
  assert.match(css,/@media\(forced-colors:active\)/);
+});
+
+test("each narrated section gets a new topical image, never one image for the whole story",()=>{
+ const text=[
+  "The hoopoe bird brought news to Prophet Sulayman.",
+  "The people of Sheba worshipped the sun.",
+  "A letter was sent to the queen.",
+  "They considered the message and guidance.",
+  "The Qur'an records the exchange."
+ ].join(" ");
+ const lines=[
+  {kind:"passage",narration:"The hoopoe bird brought news to Prophet Sulayman.",fullText:text,range:{start:0,end:58}},
+  {kind:"passage",narration:"The people of Sheba worshipped the sun.",fullText:text,range:{start:59,end:99}},
+  {kind:"passage",narration:"A letter was sent to the queen.",fullText:text,range:{start:100,end:131}},
+  {kind:"passage",narration:"They considered the message and guidance.",fullText:text,range:{start:132,end:174}},
+  {kind:"verse",narration:"The Qur'an records the exchange."}
+ ];
+ const visuals=buildHudHudSceneVisuals(lines);
+ assert.equal(visuals.length,lines.length);
+ assert.deepEqual(visuals.map(v=>v.topic),["birds","sun","message","message","revelation"]);
+ for(let i=1;i<visuals.length;i++)
+  assert.notEqual(visuals[i].photo.imageUrl,visuals[i-1].photo.imageUrl,"adjacent slides need different imagery");
+ assert.ok(visuals.every(v=>v.photo.imageUrl.startsWith("https://")));
+ assert.ok(visuals.every(v=>v.illustrative===true));
+ assert.ok(visuals.every(v=>!v.query.includes("Sulayman")));
+});
+test("related external photos must be HTTPS with relevant source titles",()=>{
+ const item={title:"Hoopoe bird in the wild",thumbnailUrl:"https://example.org/bird.jpg",
+  pageUrl:"https://example.org/bird-info",source:"example.org"};
+ assert.equal(safeHudHudSceneImage(item,"hoopoe bird wildlife photo")?.title,item.title);
+ assert.equal(safeHudHudSceneImage({...item,title:"unrelated automobile"},"hoopoe bird wildlife photo"),null);
+ assert.equal(safeHudHudSceneImage({...item,pageUrl:"http://invalid.example.org"},"hoopoe bird wildlife photo"),null);
 });
