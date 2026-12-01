@@ -23,9 +23,11 @@ test("Friday banner is optional, clearable and open to every Search Home visitor
  const banner=read("app/search/FridayOwnershipCelebration.tsx");
  const guest=read("app/search/page.tsx");
  const member=read("app/search/SearchMemberHome.tsx");
+ const gate=read("app/search/HomeHudHudAccessGate.tsx");
  const intro=read("app/preview/shutdown/HudHudShutdownScene.tsx");
  assert.match(guest,/<FridayOwnershipCelebration\/>/);
  assert.match(member,/<FridayOwnershipCelebration\/>/);
+ assert.match(gate,/<FridayOwnershipCelebration\/>/);
  assert.match(banner,/setClosed\(true\)/);
  assert.match(banner,/fridayLocalDate\(new Date\(\)\)/);
  assert.match(banner,/localStorage\.setItem\(FRIDAY_CELEBRATION_CLICK_KEY,today\)/);
