@@ -368,3 +368,14 @@
 /* Keep Resume/Pause clear of the HudHud corner bird on text-only cards. */
 .hldDeck[data-media="none"] .hldNarrationToggle{margin-right:clamp(18px,6vw,51px)}
 @media(max-width:420px){.hldDeck[data-media="none"] .hldNarrationToggle{margin-right:35px}}
+
+/* A quiet accuracy correction beside the image's actual source. It never
+   overlays the photograph or the narration. */
+.hldMediaCatalog .hldMediaReject{
+ display:inline-block;margin-left:8px;border:1px solid #d7e4de;border-radius:999px;
+ background:#fff;color:#63776f;font:650 10px/1.3 system-ui,sans-serif;
+ padding:5px 9px;cursor:pointer;white-space:nowrap;
+}
+.hldMediaCatalog .hldMediaReject:hover,.hldMediaCatalog .hldMediaReject:focus-visible{
+ border-color:#38695b;color:#254f41;outline-offset:2px;
+}
