@@ -299,3 +299,8 @@
 @media(prefers-reduced-motion:reduce){
  .hldDeck .hldCornerBird{transition:none!important}
 }
+
+.hldVideoPosterPlaceholder{position:absolute;inset:0;display:grid;place-items:center;padding:36px;
+ background:linear-gradient(145deg,#133b47,#236976 55%,#153d54);color:#e7ffff;text-align:center}
+.hldVideoPosterPlaceholder strong{font:730 clamp(16px,2.8vw,25px)/1.3 system-ui,sans-serif;
+ max-width:90%;text-shadow:0 3px 12px #071f36}
