@@ -789,6 +789,11 @@ function HudHudPageInner(){
    <HudHudWelcome/>
    <HudHudFocusStage lines={lines} welcomeStyleCards sessionId={activeId} busy={busy} speakingAt={speakingAt} speechChar={speechChar}
      storyboard={storyboard} onStoryboardInterrupt={()=>cancelStoryboard(true)}
+     onDescribeMedia={description=>{
+      cancelStoryboard(true);
+      const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
+      player.prime();void player.play(description.slice(0,700));
+     }}
      onStoryboardPlayFrom={sceneIndex=>{
       const last=[...lines].reverse().find(line=>line.role==="assistant");
       if(!last)return;
