@@ -16,6 +16,7 @@ import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar} from ".
 import {parseHudHudPointCommand,hudHudReviewSceneIndex} from "../lib/hudhud-presenter-plan";
 import {HUDHUD_VOICE_INPUT_EVENT} from "../lib/hudhud-photo-dismiss";
 import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
+import {parseHudHudDirectorDirective} from "../lib/hudhud-director-commands";
 import {prefetchMemberResults} from "../lib/member-search-handoff";
 import {SEARCH_HOME_LISTEN_MOTION,SEARCH_HOME_AUDIO_MOTION,
  audioTravelFromSpeaker,shouldShowAudioIntro,memberAudioGestureKey,memberAudioLaterKey,
@@ -54,6 +55,17 @@ const nameOf=(member:Member|null)=>member?.display_name?.trim()||
 export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()=>Promise<void>;onOpenResults:(query:string)=>void}){
  const router=useRouter();
  const [member,setMember]=useState<Member|null>(null);
+ const [hudhudAuthority,setHudhudAuthority]=useState<{mode:string|null;isOwner:boolean}>({mode:null,isOwner:false});
+ useEffect(()=>{
+  if(!member?.id){setHudhudAuthority({mode:null,isOwner:false});return}
+  let live=true;
+  const controller=new AbortController();
+  void fetch("/api/admin/hudhud-director",{cache:"no-store",signal:controller.signal})
+   .then(async response=>response.ok?await response.json() as {mode:string|null;isOwner:boolean}:null)
+   .then(data=>{if(live&&data)setHudhudAuthority({mode:data.mode,isOwner:data.isOwner})})
+   .catch(()=>{});
+  return()=>{live=false;controller.abort()}
+ },[member?.id]);
  const [night,setNight]=useState(false);
  const [search,setSearch]=useState("");
  const [focused,setFocused]=useState(false);
@@ -310,6 +322,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const runQuestion=(text:string,mode:"search"|"hudhud")=>{
   const question=text.trim().slice(0,900);
   if(!question)return;
+  const globalDirective=hudhudAuthority.mode==="director"?parseHudHudDirectorDirective(question):null;
+  if(globalDirective){
+   stopRecognition();stopAudio();setSearch("");userInput.current?.blur();
+   router.push("/admin/hudhud-director?draft="+encodeURIComponent(globalDirective));
+   return;
+  }
   setGalleryReplyImages([]);
   const action=parseHudHudLocalAction(question);
   if(action?.kind==="navigate"){
@@ -535,6 +553,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   <header className="smhHeader">
    <div className="smhHeaderLeft"><button type="button" ref={headerSpeaker} className="smhHeaderSpeaker" aria-label={voiceOn?"Mute HudHud voice":"Enable HudHud voice"} title={voiceOn?"HudHud voice on":"HudHud voice off"} aria-pressed={voiceOn} onClick={toggleVoice}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4"/>{voiceOn?<><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>:<path d="m17 9 5 6m0-6-5 6"/>}</svg></button><Link className="smhLogo" href="/search" aria-label="One Muslim.Live home"><AnimatedMuslimBrand/><span className="smhLogoLive">.Live</span></Link></div>
    <nav aria-label="Account shortcuts" className="smhUtilities">
+    {(hudhudAuthority.mode==="director"||hudhudAuthority.isOwner)&&
+     <Link className="smhOrb" href="/admin/hudhud-director" aria-label="HudHud Director and account relationships" title="HudHud Director">D</Link>}
     <Link className="smhOrb smhPlus" href="/create" aria-label="Open Creator Studio to add a post" title="Create">+</Link>
     <button className="smhOrb" aria-label="Settings" title="Settings" type="button" onClick={()=>window.dispatchEvent(new CustomEvent("1muslim:open-settings",{detail:{section:"home"}}))}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M10 2h4l.6 2.4 1.6.9 2.4-.7 2 3.5-1.8 1.7v1.9l1.8 1.7-2 3.5-2.4-.7-1.6.9L14 20h-4l-.6-2.4-1.6-.9-2.4.7-2-3.5 1.8-1.7v-1.9L3.4 8.6l2-3.5 2.4.7 1.6-.9L10 2Z"/></svg></button>
     <button className="smhOrb" type="button" onClick={()=>{if(window.confirm("Sign out of 1Muslim?"))void onSignOut()}} aria-label="Sign out" title="Sign out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5"/><path d="M14 8l4 4-4 4M18 12H8"/></svg></button>

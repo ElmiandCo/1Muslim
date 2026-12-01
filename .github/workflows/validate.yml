@@ -50,6 +50,7 @@ jobs:
           scripts/hudhud-image-first-home.test.mjs
           scripts/search-hudhud-card-stack.test.mjs
           scripts/hudhud-media-director.test.mjs
+          scripts/hudhud-director-roles.test.mjs
           scripts/hudhud-universal-entrance.test.mjs
           scripts/hudhud-photo-dismiss.test.mjs
           scripts/hudhud-member-voice-actions.test.mjs
