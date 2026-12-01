@@ -77,7 +77,8 @@ assert.equal(hiraPhotos.length,3);
 for(const photo of hiraPhotos){
  assert.match(photo.imageUrl,/^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\//);
  assert.match(photo.pageUrl,/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
- assert.match(photo.source,/CC BY-SA 4\.0/);
+  assert.match(photo.source,/CC BY-SA (?:3|4)\.0/);
+  assert.equal(place.hudHudApprovedPlaceVisual(photo.imageUrl,"Cave of Hira",firstRevelationAnswer,photo.pageUrl),true);
  assert.equal(relevance.hudHudPhotoIsRelevant(photo.title,"Cave of Hira","The first revelation"),true);
 }
 check(false,"Himalayan mountain landscape",firstRevelationQuestion,firstRevelationAnswer);
@@ -86,7 +87,20 @@ check(false,"Portrait of Prophet Muhammad",firstRevelationQuestion,firstRevelati
 check(false,"Hira the business owner headshot",firstRevelationQuestion,firstRevelationAnswer);
 check(true,"Jabal al-Nour with Cave of Hira",firstRevelationQuestion,firstRevelationAnswer);
 assert.equal(chooser.selectHudHudScenePhoto(hiraPhotos,firstRevelationAnswer,"Cave of Hira")?.title,
- "Cave of Hira entrance, Jabal al-Nour, Makkah");
+ "Modern visitors at the entrance to the Cave of Hira, Makkah");
+// A Brave photo with a convincing title is still not visual verification.
+assert.equal(place.hudHudApprovedPlaceVisual(
+ "https://example.com/not-the-cave.jpg","Cave of Hira",firstRevelationAnswer),false);
+assert.equal(place.hudHudApprovedPlaceVisual(
+ hiraPhotos[0].imageUrl,"Cave of Hira",firstRevelationAnswer,"https://example.com/false-source"),false);
+assert.equal(place.hudHudApprovedPlaceVisual(
+ "https://example.com/cheetah.jpg","Show me a cheetah","Cheetahs run fast"),true);
+assert.equal(image.hudHudImageSubject("Show photos of a 2017 white Range Rover"),
+ "2017 white Range Rover");
+check(false,"2017 black Range Rover Sport","2017 white Range Rover Sport");
+check(false,"2015 white Range Rover Sport","2017 white Range Rover Sport");
+check(false,"2017 white BMW SUV","2017 white Range Rover Sport");
+check(true,"2017 white Range Rover Sport front view","2017 white Range Rover Sport");
 const hiraPlan=director.planHudHudMedia(firstRevelationQuestion,firstRevelationAnswer);
 assert.equal(hiraPlan.subject,"Cave of Hira");
 assert.ok(hiraPlan.photoTarget>=3);
