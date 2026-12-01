@@ -389,6 +389,13 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     if(epoch!==audioEpoch.current||document.hidden)return;
     const scene=scenes[sceneIndex];
     setHomeStoryboard({...target,sceneIndex,activeChar:-1,playing:true});
+    // A photo can expand silently. Never send empty text to TTS and never
+    // play a whoosh over a deliberately quiet listening handoff.
+    if(!scene.narration.trim()){
+     setSpeechPending(false);
+     await wait(storySceneHoldMs(scene));
+     continue;
+    }
     if(audible){
      setSpeechPending(true);
      const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
