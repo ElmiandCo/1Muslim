@@ -395,6 +395,13 @@ function HudHudPageInner(){
    // when HudHud is muted or reduced motion is requested.
    if(audible)setSpeechPending(true);
    setStoryboard({...target,sceneIndex:index,activeChar:-1,playing:true});
+   // Photo expansion can be intentionally quiet, without an empty TTS
+   // request, failure warning, or unnecessary transition sound.
+   if(!scene.narration.trim()){
+    setSpeechPending(false);
+    await waitForStory(storySceneHoldMs(scene));
+    continue;
+   }
    if(index>0&&audible&&hudHudVoiceEnabled()
      &&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
     const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
