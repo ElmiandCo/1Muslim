@@ -24,6 +24,7 @@ const stopWords=new Set(["the","and","with","from","what","which","about","this"
 export function hudHudPresentationSubject(question:string):string|null{
  const q=clean(question);
  if(!q)return null;
+ if(/\bfastest land animal\b/i.test(q))return "cheetah";
  for(const animal of animalOrder)if(animals[animal].test(q))return animal;
  if(constitution.test(q)&&/\b(?:american|united states|u s|usa|1787|1789)\b/i.test(q))return "us-constitution";
  return null;
