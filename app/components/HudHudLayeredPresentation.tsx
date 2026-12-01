@@ -10,6 +10,7 @@ import {useHudHudTopicImages} from "../search/useHudHudTopicImages";
 import {useHudHudApprovedVideos} from "../search/useHudHudApprovedVideos";
 import {planHudHudMedia,describeHudHudMedia} from "../lib/hudhud-media-director";
 import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
+import {hudHudPhotoIsRelevant,hudHudVideoIsRelevant} from "../lib/hudhud-media-relevance";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import "./hudhud-layered-presentation.css";
 
@@ -71,15 +72,17 @@ export default function HudHudLayeredPresentation({
  // photographs instead of showing just that one throughout the presentation.
  const searchedPhotos=useHudHudTopicImages(question,line.content,false);
  const approvedVideos=useHudHudApprovedVideos(mediaPlan);
+ const relevantVideos=useMemo(()=>approvedVideos.filter(clip=>
+  hudHudVideoIsRelevant(clip.title,question,mediaPlan.videoSubject)),[approvedVideos,question,mediaPlan.videoSubject]);
  const mediaPhotos=useMemo(()=>{
   const seen=new Set<string>();
   return [...(line.images||[]),...searchedPhotos]
    .filter(photo=>{
     const src=safeGalleryUrl(photo.thumbnailUrl)||safeGalleryUrl(photo.imageUrl);
-    if(!src||seen.has(photo.imageUrl))return false;
+    if(!src||seen.has(photo.imageUrl)||!hudHudPhotoIsRelevant(photo.title,question,line.content))return false;
     seen.add(photo.imageUrl);return true;
    }).slice(0,Math.max(mediaPlan.photoTarget||3,Math.min(15,line.images?.length||0)));
- },[line.images,searchedPhotos,mediaPlan.photoTarget]);
+ },[line.images,searchedPhotos,mediaPlan.photoTarget,question,line.content]);
  const [photoPage,setPhotoPage]=useState(0);
  const [showMediaInfo,setShowMediaInfo]=useState(false);
  const [showVideo,setShowVideo]=useState(false);
@@ -110,7 +113,9 @@ export default function HudHudLayeredPresentation({
  const map=useMemo(()=>line.matches?.find(match=>/\b(?:map|location|regions?)\b/i.test(match.kind)),[line.matches]);
  // Prefer the verified DeepWatch biography over generic web/video links. In
  // a Prophet’s story, a video about political news must never be substituted.
- const video=useMemo(()=>mediaPlan.videoSubject?null:line.matches?.find(match=>/\b(?:video|deepwatch|movie|episode)\b/i.test(match.kind)),[line.matches,mediaPlan.videoSubject]);
+ const video=useMemo(()=>!mediaPlan.videoRequested||mediaPlan.videoSubject?null:
+  line.matches?.find(match=>/\b(?:video|deepwatch|movie|episode)\b/i.test(match.kind)&&
+   hudHudVideoIsRelevant(match.title,question,null)),[line.matches,mediaPlan.videoRequested,mediaPlan.videoSubject,question]);
  const qibla=compassRequested(question);
  // Assign each slide a distinct, credited image where possible. Do not
  // repeatedly reuse the first mosque image across the narrated storyline.
@@ -124,7 +129,8 @@ export default function HudHudLayeredPresentation({
    const matching=selectHudHudScenePhoto(mediaPhotos,part.narration,question);
    const rotated=mediaPhotos.length?
     [...mediaPhotos.slice(index%mediaPhotos.length),...mediaPhotos.slice(0,index%mediaPhotos.length)]:[];
-   const candidates=[first,matching,...rotated,visuals[index]?.photo];
+   const candidates=[first,matching,...rotated,visuals[index]?.photo].filter(item=>
+    Boolean(item&&hudHudPhotoIsRelevant(item.title,question,part.narration)));
    const fresh=[...candidates].filter(item=>{
     if(!item)return false;
     const src=safeGalleryUrl("thumbnailUrl" in item?item.thumbnailUrl:null)||safeGalleryUrl(item.imageUrl);
@@ -150,10 +156,11 @@ export default function HudHudLayeredPresentation({
   if(recentPresentedPhotos.length>32)recentPresentedPhotos.splice(0,recentPresentedPhotos.length-32);
  },[presentationKey,perScenePhotos]);
  const photo=perScenePhotos[chosen]||
-  (chosen===liveIndex&&fallbackPhoto?.src&&!perScenePhotos.slice(0,chosen).some(item=>item?.src===fallbackPhoto.src)?
+  (chosen===liveIndex&&fallbackPhoto?.src&&hudHudPhotoIsRelevant(fallbackPhoto.title||"",question,scene?.narration||"")&&
+   !perScenePhotos.slice(0,chosen).some(item=>item?.src===fallbackPhoto.src)?
     fallbackPhoto:null);
  const mapLink=map?safeDestination(map.href):null;
- const videoCandidate=approvedVideos[videoIndex]||null;
+ const videoCandidate=relevantVideos[videoIndex]||null;
  const videoLink=videoCandidate?.url||(video?safeDestination(video.href):null);
  const videoSource=videoLink?directVideo(videoLink):null;
  const embeddedId=videoCandidate?.videoId||youtubeId(videoLink);
@@ -206,7 +213,8 @@ export default function HudHudLayeredPresentation({
   return()=>{active=false;controller.abort()};
  },[quoteKey,scene?.kind]);
  const verseData=scene?.kind==="verse"?scene.verse:verifiedQuote?.key===quoteKey?verifiedQuote:null;
- const mediaKind=line.profileAvatar?"avatar":verseData?"verse":qibla?"qibla":map?"map":videoMode?"video":photo?"photo":"none";
+ const hasTopicCanvas=Boolean(mediaPlan.subject)&&(scene?.kind==="passage"||scene?.kind==="answer");
+ const mediaKind=line.profileAvatar?"avatar":verseData?"verse":qibla?"qibla":map?"map":videoMode?"video":photo?"photo":hasTopicCanvas?"topic":"none";
  const groupCount=Math.max(1,Math.ceil(mediaPhotos.length/3));
  const galleryPhotos=mediaPhotos.length>=3&&(photoPage>0||chosen%2===0)
   ?mediaPhotos.slice(photoPage*3,photoPage*3+3):[];
@@ -215,7 +223,7 @@ export default function HudHudLayeredPresentation({
   setPhotoPage(old=>Math.max(0,Math.min(groupCount-1,old+direction)));
  };
  const mediaSummary=describeHudHudMedia(mediaPlan.subject,mediaPhotos,
-  approvedVideos.length?approvedVideos:video?[{title:video.title}]:[]);
+  relevantVideos.length?relevantVideos:video?[{title:video.title}]:[]);
  const activeText=scene?.kind==="verse"?scene.verse.english:scene?.kind==="hadith"?scene.hadith.excerpt:
   scene?.kind==="passage"?scene.narration:scene?.kind==="answer"?scene.text:scene?scene.narration:line.content;
  const displayText=plain(activeText);
@@ -294,6 +302,11 @@ export default function HudHudLayeredPresentation({
        src={safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||""}
        alt={item.title} loading="lazy" referrerPolicy="no-referrer"/>)}
      </div>:
+    mediaKind==="topic"?<div className="hldTopicCanvas" aria-label={"Topic: "+(mediaPlan.subject||"this question")}>
+       <span className="hldTopicKicker">HUDHUD · EXPLORING</span>
+       <strong>{mediaPlan.subject}</strong>
+       <span className="hldTopicCaption">Finding visuals that actually match this topic</span>
+      </div>:
     photo?<><img className="hldPhoto" key={photo.src} src={photo.src} alt={photo.title||"Relevant source photo"} loading="eager" referrerPolicy="no-referrer"/>
       {photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
     <div className="hldMediaEmpty" aria-hidden="true"/>}
@@ -320,8 +333,8 @@ export default function HudHudLayeredPresentation({
        {safeDestination(item.pageUrl)&&<a href={safeDestination(item.pageUrl)||"#"} target="_blank" rel="noopener noreferrer">Source ↗</a>}
       </li>)}
     </ol>}
-    {approvedVideos.length>0&&<ol className="hldMediaCatalog" aria-label="Videos and their sources">
-      {approvedVideos.map((item,index)=><li key={item.videoId}>
+    {relevantVideos.length>0&&<ol className="hldMediaCatalog" aria-label="Videos and their sources">
+      {relevantVideos.map((item,index)=><li key={item.videoId}>
        <span>Video {index+1}: {item.title} · {item.source}</span>
        <a href={item.url} target="_blank" rel="noopener noreferrer">Source ↗</a>
       </li>)}
