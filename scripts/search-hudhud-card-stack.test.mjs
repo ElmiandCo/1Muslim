@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
 import {chooseHudHudAmbientVisual} from "../app/lib/hudhud-presenter-plan.ts";
+import {hudHudImageSubject} from "../app/lib/hudhud-image-subject.ts";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const card=read("app/search/SearchHudHudCardStack.tsx");
@@ -122,4 +123,13 @@ test("topic visual results match question and never substitute unrelated Nature 
  assert.match(card,/sourceImages\.slice\(1\+\(galleryPage-1\)\*3,1\+galleryPage\*3\)/);
  assert.match(style,/\.shcStack\[data-has-reply="true"\] \.shcPhotoEntrance\{/);
  assert.match(style,/\.shcPriceLink/);
+});
+
+test("visual subjects are grounded in the user question and exclude private context",()=>{
+ assert.equal(hudHudImageSubject("Who plays Spider-Man in the most recent movies?","Tom Holland plays Spider-Man."),"Spider-Man Tom Holland");
+ assert.equal(hudHudImageSubject("Show me cats sleeping","Cats sleep many hours."),"cats");
+ assert.equal(hudHudImageSubject("Why did this moose do that?","Moose are browsers."),"moose");
+ assert.equal(hudHudImageSubject("What do you know about my profile?","I can help."),null);
+ assert.equal(hudHudImageSubject("Who plays the role in this film?","Tom Holland."),null);
+ assert.equal(hudHudImageSubject("What is a fair business contract?","Consider the terms."),null);
 });
