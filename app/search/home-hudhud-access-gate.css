@@ -96,3 +96,10 @@
  .hgeYes,.hgeNo,.hgeQuranCard{background:Canvas;color:CanvasText;border:1px solid CanvasText}
  .hgeDecisions>button:focus-visible{outline:3px solid Highlight}
 }
+
+/* Preflight is a calm branded bridge, not a flash of an interactive Home
+   (which could start its microphone before the choice is answered). */
+.hgeChecking{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;min-height:100dvh;background:#fff;color:#24443a;font-family:system-ui,-apple-system,sans-serif}
+.hgeChecking>span{font-size:clamp(31px,6vw,46px);font-weight:830;letter-spacing:-.05em}
+.hgeChecking>span small{font-size:.65em;color:#879a91}
+.hgeChecking>p{font-size:13px;letter-spacing:.1em;color:#82928b}
