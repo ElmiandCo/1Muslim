@@ -14,13 +14,19 @@ const PROPHETS:Record<string,string[]>={
  musa:["musa","moses"],ibrahim:["ibrahim","abraham"],
  yusuf:["yusuf","joseph"],nooh:["nooh","nuh","noah"],
  isa:["isa","jesus"],adam:["adam"],yunus:["yunus","jonah"],
- sulayman:["sulayman","solomon"],idris:["idris","idrees"]
+ sulayman:["sulayman","solomon"],idris:["idris","idrees"],
+ harun:["harun","aaron"],dawud:["dawud","david"],ayyub:["ayyub","ayub","job"],
+ lut:["lut","lot"],shuayb:["shuayb","shuaib"],ismail:["ismail","ishmael"],
+ ishaq:["ishaq","isaac"],yaqub:["yaqub","jacob"],
+ zakariya:["zakariya","zakaria","zechariah"],yahya:["yahya","john the baptist"],
+ ilyas:["ilyas","elijah"],alyasa:["al yasa","alyasa","elisha"],
+ dhulkifl:["dhul kifl","dhulkifl","ezekiel"],hud:["hud"],salih:["salih","saleh"]
 };
 type VideoRow={video_id:string|null;title:string|null;channel_title?:string|null;description?:string|null;
  categories?:string[]|null;thumbnail_url?:string|null};
 const unwanted=/greater israel|destruction of medina|politics|geopolitic|israel palestine|war news/i;
 const prophetLookup=async(q:string):Promise<ApprovedVideo[]|null>=>{
- const label=/^prophet (muhammad|musa|ibrahim|yusuf|nooh|isa|adam|yunus|sulayman|idris)\b/.exec(q);
+ const label=/^prophet (muhammad|musa|ibrahim|yusuf|nooh|isa|adam|yunus|sulayman|idris|harun|dawud|ayyub|lut|shuayb|ismail|ishaq|yaqub|zakariya|yahya|ilyas|alyasa|dhulkifl|hud|salih)\b/.exec(q);
  if(!label)return null;
  const name=label[1],aliases=PROPHETS[name],hijrah=/\bhijrah\b/.test(q);
  const registryTitle=name==="muhammad"?
