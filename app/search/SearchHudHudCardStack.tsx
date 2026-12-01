@@ -7,6 +7,7 @@ import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
 import {chooseHudHudAmbientVisual} from "../lib/hudhud-presenter-plan";
 import {HOME_GALLERY_PHOTOS,safeGalleryUrl} from "./search-home-gallery-data";
 import {useHudHudTopicImages} from "./useHudHudTopicImages";
+import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
 
 type Props={
   line?:HudHudLine|null;
@@ -63,7 +64,7 @@ export default function SearchHudHudCardStack({
   Boolean(safeGalleryUrl(image.thumbnailUrl)||safeGalleryUrl(image.imageUrl)));
  const scenePhoto=scene?.kind==="image"||scene?.kind==="image-expanded"?scene.image:
   scene?.kind==="gallery"?scene.images[0]:null;
- const currentPhoto=scenePhoto||provided||sourceImages[0]||null;
+ const currentPhoto=scenePhoto||provided||selectHudHudScenePhoto(sourceImages,scene?.narration||line?.content||"",question);
  const photoUrl=safeGalleryUrl(currentPhoto?.thumbnailUrl)||safeGalleryUrl(currentPhoto?.imageUrl);
  const illustration=HOME_GALLERY_PHOTOS.find(photo=>photo.topic===plan.photo)??HOME_GALLERY_PHOTOS[0];
  const ambient=chooseHudHudAmbientVisual(hasReply?(line?.content||narration):plan.atmosphere);
@@ -80,15 +81,17 @@ export default function SearchHudHudCardStack({
   touchStart.current=null;
   if(Math.abs(delta)>36)goGallery(delta<0?1:-1);
  };
- const status=preparing?"HudHud preparing":speaking?"HudHud presenting":hasReply?"HudHud presentation":"Explore memberships";
+ const status=preparing?"HudHud preparing":speaking?"HudHud presenting":hasReply?"HudHud presentation":isAnswerMode?"HudHud exploring":"Explore memberships";
+ const displayNarration=narration.replace(/\*\*|__/g,"").replace(/^\s*[-•]\s*/,"");
+ const displayActiveChar=activeChar>0?narration.slice(0,activeChar).replace(/\*\*|__/g,"").replace(/^\s*[-•]\s*/,"").length:0;
 
  return <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
    data-has-reply={isAnswerMode?"true":"false"} data-speaking={speaking?"true":"false"}
    data-preparing={preparing?"true":"false"} data-night={night?"true":"false"}
-   data-membership={isAnswerMode?"none":plan.id} data-scene={scene?.kind||"none"}>
+   data-membership={isAnswerMode?"none":plan.id} data-scene={scene?.kind||"none"} data-has-photo={imageUrl?"true":"false"}>
    <div className="shcAtmosphere" aria-hidden="true"
     style={{backgroundImage:isAnswerMode?"none":'linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.86)),url("'+(night?ambient.night:ambient.day)+'")'}}/>
-   <div key={isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media-"+selectedPlan}
+   {(!isAnswerMode||Boolean(imageUrl))&&<div key={isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media-"+selectedPlan}
     className="shcPhotoEntrance" aria-label={isAnswerMode?"Swipe through images for this answer":"Membership illustration"}
     onTouchStart={event=>{touchStart.current=event.touches[0]?.clientX??null}}
     onTouchEnd={event=>onTouchEnd(event.changedTouches[0]?.clientX??0)}
@@ -112,14 +115,14 @@ export default function SearchHudHudCardStack({
        </div>
       </div>}
     </div>
-   </div>
+   </div>}
    <div key={hasReply?"scene-copy-"+(storyboard?.sceneIndex??"answer"):"tier-copy-"+selectedPlan} className="shcVoiceEntrance">
     <div className="shcVoiceFloat">
      <div className="shcVoiceHeading">
        <span className="shcBars" aria-hidden="true"><i/><i/><i/><i/><i/></span>
        <span>{status}</span>
      </div>
-     {hasReply?<div className="shcVoiceCopy shcSceneCopy">
+     {isAnswerMode?<div className="shcVoiceCopy shcSceneCopy">
        {preparing?<p>Finding a thoughtful answer for you…</p>:
         scene?.kind==="verse"?<div className="shcCitedScene">
          <span className="shcCitedHeading">THE QUR’AN · {scene.verse.key}</span>
@@ -134,14 +137,14 @@ export default function SearchHudHudCardStack({
           {scene.hadith.collection} {scene.hadith.number} · Read source ↗
          </a>
         </div>:
-        <p>{activeChar>0?<><mark>{narration.slice(0,activeChar)}</mark>{narration.slice(activeChar)}</>:narration}</p>}
+        <p>{displayActiveChar>0?<><mark>{displayNarration.slice(0,displayActiveChar)}</mark>{displayNarration.slice(displayActiveChar)}</>:displayNarration}</p>}
      </div>
      :<div className="shcVoiceCopy shcMemberCopy">
        <strong className="shcMemberTitle">{plan.name}</strong>
        <p className="shcMemberRate"><Link href="/membership" className="shcPriceLink" aria-label={"View payment options for "+plan.name}>{plan.rate}<small> {plan.period}</small> ↗</Link></p>
        <p className="shcMemberSummary">{plan.summary}</p>
       </div>}
-     <span className="shcVoiceHint">{hasReply?"HudHud's full response and sources appear below" : "Explore our membership options"}</span>
+     <span className="shcVoiceHint">{hasReply?"HudHud's full response and sources appear below" : isAnswerMode?"Finding relevant imagery and information…" : "Explore our membership options"}</span>
     </div>
    </div>
    {!isAnswerMode&&<nav className="shcTierChooser" aria-label="Explore 1Muslim membership tiers">
