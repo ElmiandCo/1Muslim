@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState,type CSSProperties,type TouchEvent} from "react";
 import Link from "next/link";
 import HudHudVerseCard from "../components/HudHudVerseCard";
+import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
 import type {HudHudPresentation} from "../lib/hudhud-presentation";
 import {buildHudHudStoryboard,type HudHudStoryScene} from "../lib/hudhud-storyboard";
 import {chooseHudHudAmbientVisual} from "../lib/hudhud-presenter-plan";
@@ -19,7 +20,7 @@ export type HudHudStoryboardPlayback={sessionId:string;index:number;sceneIndex:n
 type ScenePhoto={imageUrl:string;source:string;title:string};
 const scenePhotoCache=new Map<string,ScenePhoto[]>();
 type Props={lines:HudHudLine[];sessionId:string;busy:boolean;speakingAt:{sessionId:string;index:number}|null;speechChar:number;
- storyboard?:HudHudStoryboardPlayback|null;onStoryboardInterrupt?:()=>void;onStoryboardReplay?:()=>void;
+ storyboard?:HudHudStoryboardPlayback|null;onStoryboardInterrupt?:()=>void;onStoryboardReplay?:()=>void;onStoryboardPlayFrom?:(sceneIndex:number)=>void;
  persist?:boolean;idleAfterMs?:number;welcomeStyleCards?:boolean};
 
 function Narration({text,spokenChars}:{text:string;spokenChars?:number}){
@@ -188,7 +189,7 @@ function HudHudStorySceneView({scene,activeChar,onImageOpen}:{scene:HudHudStoryS
 }
 
 /** One visual response at a time; keep the complete chat in pull-down history. */
-export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speechChar,storyboard,onStoryboardInterrupt,onStoryboardReplay,persist=false,idleAfterMs=20_000,welcomeStyleCards=false}:Props){
+export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speechChar,storyboard,onStoryboardInterrupt,onStoryboardReplay,onStoryboardPlayFrom,persist=false,idleAfterMs=20_000,welcomeStyleCards=false}:Props){
  const latestIndex=lines.reduce((last,line,index)=>line.role==="assistant"?index:last,-1);
  const latest=latestIndex>=0?lines[latestIndex]:null;
  // This artwork is local and decorative. Never present it as a historical
@@ -313,10 +314,10 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
   if(!busy)asked.current=false;
  },[answerKey,busy,latest]);
  useEffect(()=>{
-  if(persist||photoOnScreen||!visible||idle||historyOpen||busy||storyboardActive&&storyboard?.playing||speakingAt?.sessionId===sessionId&&speakingAt?.index===latestIndex)return;
+  if(persist||welcomeStyleCards||photoOnScreen||!visible||idle||historyOpen||busy||storyboardActive&&storyboard?.playing||speakingAt?.sessionId===sessionId&&speakingAt?.index===latestIndex)return;
   const timer=window.setTimeout(()=>setIdle(true),idleAfterMs);
   return()=>window.clearTimeout(timer);
- },[persist,visible,idle,historyOpen,busy,sessionId,latestIndex,answerKey,speakingAt,activity,idleAfterMs,storyboardActive,storyboard?.playing]);
+ },[persist,welcomeStyleCards,visible,idle,historyOpen,busy,sessionId,latestIndex,answerKey,speakingAt,activity,idleAfterMs,storyboardActive,storyboard?.playing]);
  // Count eight idle seconds after the LAST scene has finished. Browsing
  // pauses/restarts the clock. The countdown never runs during narration.
  useEffect(()=>{
@@ -402,10 +403,17 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
   if(dy>0&&!historyOpen&&start.scrollTop<3&&lines.length){setHistoryOpen(true);setImageInfoOpen(false)}
   if(dy<0&&historyOpen&&(event.target as HTMLElement).closest(".hudHistoryTop"))setHistoryOpen(false);
  };
+ const latestQuestion=lines.slice(0,latestIndex).reverse().find(line=>line.role==="user")?.content||"";
  const image=(currentScene?.kind==="image"||currentScene?.kind==="image-expanded"?currentScene.image:undefined)
   ||(latest?.presentation?.kind==="image"?latest.images?.[activeImageIndex]:undefined);
  return <div className={"hudFocusSurface"+(historyOpen?" hudHistoryIsOpen":"")+(welcomeStyleCards?" hudWelcomeDeckLayout":"")} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}onClick={event=>{markActivity();if((idle||!visible)&&!busy&&!(photoOnScreen&&photoWasDismissed.current)&&event.target===event.currentTarget)reveal()}} aria-label="HudHud current answer. Swipe down to view previous answers.">
-  {latest&&visible&&!busy&&<div key={answerKey+":"+revealCount} ref={cardRef} onScroll={markActivity} className={"hudFocusCard"+(busy?" hudFocusLeaving":"")+(idle?" hudFocusIdle":"")+(photoFading?" hudImageDismissing":"")+(revealCount%2?" hudFrameFromCenter":" hudFrameFromLeft")+(welcomeStyleCards?" hudCardStack":"")+(welcomeStyleCards&&!displayPhoto?" hudNoVisualCard":"")+(currentScene&&(currentScene.kind==="image"||currentScene.kind==="image-expanded"||currentScene.kind==="gallery")?" hudCardMediaScene":"")} onClick={()=>{if(idle)reveal()}} aria-live="polite">
+  {latest&&visible&&!busy&&welcomeStyleCards&&<div key={answerKey+":"+revealCount} className="hudFocusCard hudDualLayeredStage" aria-live="polite">
+    <HudHudLayeredPresentation line={latest} question={latestQuestion} storyboard={storyboardActive?storyboard:null}
+     speaking={Boolean(speakingAt?.sessionId===sessionId&&speakingAt?.index===latestIndex)}
+     fallbackPhoto={displayPhoto?{src:displayPhoto.src,title:displayPhoto.label,source:displayPhoto.credit}:null}
+     onPause={onStoryboardInterrupt} onPlayFrom={onStoryboardPlayFrom||(()=>onStoryboardReplay?.())}/>
+   </div>}
+  {latest&&visible&&!busy&&!welcomeStyleCards&&<div key={answerKey+":"+revealCount} ref={cardRef} onScroll={markActivity} className={"hudFocusCard"+(busy?" hudFocusLeaving":"")+(idle?" hudFocusIdle":"")+(photoFading?" hudImageDismissing":"")+(revealCount%2?" hudFrameFromCenter":" hudFrameFromLeft")+(welcomeStyleCards?" hudCardStack":"")+(welcomeStyleCards&&!displayPhoto?" hudNoVisualCard":"")+(currentScene&&(currentScene.kind==="image"||currentScene.kind==="image-expanded"||currentScene.kind==="gallery")?" hudCardMediaScene":"")} onClick={()=>{if(idle)reveal()}} aria-live="polite">
    {welcomeStyleCards&&displayPhoto&&<div className="hudDeckPhotoCard" aria-hidden="true">
     <img key={answerKey+":"+selectedSlide+":"+displayPhoto.src}
      src={displayPhoto.src} alt="" loading="eager" referrerPolicy="no-referrer"
