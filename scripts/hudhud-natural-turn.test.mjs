@@ -240,3 +240,56 @@ test("the HudHud picture stage does not overlap a missing image card or cancel p
  assert.match(stage,/answerKey,welcomeStyleCards/);
  assert.match(css,/\.hudCardStack\.hudNoVisualCard>\.hudFocusContent/);
 });
+
+
+test("a cat discussion always gets photographs of cats, not deer or generic historical places",()=>{
+ const story=[
+  "Cats are wonderful creatures and have a special place in Islamic tradition.",
+  "In Islam cats are considered clean animals.",
+  "One well-known story is about Prophet Muhammad and his cat Muezza.",
+  "It is said that he showed gentleness to his cat.",
+  "However the exact details are not authenticated."
+ ].join(" ");
+ const parts=[
+  "Cats are wonderful creatures and have a special place in Islamic tradition.",
+  "In Islam cats are considered clean animals.",
+  "One well-known story is about Prophet Muhammad and his cat Muezza.",
+  "It is said that he showed gentleness to his cat.",
+  "However the exact details are not authenticated."
+ ];
+ const scenes=parts.map((narration)=>({
+  kind:"passage",fullText:story,narration,range:{start:story.indexOf(narration),end:story.indexOf(narration)+narration.length}
+ }));
+ const visuals=buildHudHudSceneVisuals(scenes);
+ assert.deepEqual(visuals.map(x=>x.topic),["cats","cats","cats","cats","cats"]);
+ assert.ok(visuals.every(v=>v.photo?.topic==="Cats"));
+ assert.ok(visuals.every(v=>v.photo?.title.toLowerCase().includes("cat")));
+ assert.ok(visuals.every(v=>v.query.includes("cat")));
+ for(let i=1;i<visuals.length;i++)assert.notEqual(visuals[i].photo?.imageUrl,visuals[i-1].photo?.imageUrl);
+});
+test("cat query only accepts feline photos; deer, moose and generic wildlife are not cats",()=>{
+ const query="domestic cat pet feline kitten photography";
+ const base={source:"Example",pageUrl:"https://example.org/cat-photo",thumbnailUrl:"https://example.org/cat.jpg"};
+ assert.equal(safeHudHudSceneImage({...base,title:"Deer with large antlers in wildlife park"},query),null);
+ assert.equal(safeHudHudSceneImage({...base,title:"Moose and elk animals"},query),null);
+ assert.equal(safeHudHudSceneImage({...base,title:"Wild animals in autumn"},query),null);
+ assert.equal(safeHudHudSceneImage({...base,title:"Cat and moose together"},query),null);
+ assert.equal(safeHudHudSceneImage({...base,title:"A sleeping orange tabby cat"},query)?.title,"A sleeping orange tabby cat");
+});
+test("a dog discussion stays dogs and does not reuse an unrelated cat photo",()=>{
+ const story="Dogs are loyal animals. A dog can be trained.";
+ const slides=[{kind:"passage",fullText:story,narration:"Dogs are loyal animals.",range:{start:0,end:23}},
+  {kind:"passage",fullText:story,narration:"A dog can be trained.",range:{start:24,end:45}}];
+ const visuals=buildHudHudSceneVisuals(slides);
+ assert.deepEqual(visuals.map(x=>x.topic),["dogs","dogs"]);
+ assert.ok(visuals.every(v=>v.photo?.topic==="Animals"));
+ assert.equal(safeHudHudSceneImage({source:"Example",pageUrl:"https://example.org/cat",thumbnailUrl:"https://example.org/cat.jpg",title:"Cute cat portrait"},
+  "domestic dog puppy pet canine photography"),null);
+});
+test("a failed image source does not show a broken icon over HudHud's text",()=>{
+ const stage=readFileSync(new URL("../app/hudhud/HudHudFocusStage.tsx",import.meta.url),"utf8");
+ assert.match(stage,/failedScenePhotos/);
+ assert.match(stage,/setFailedScenePhotos\(old=>new Set\(old\)\.add\(displayPhoto\.src\)\)/);
+ assert.match(stage,/fallbackUrl&&!failedScenePhotos\.has\(fallbackUrl\)/);
+ assert.match(stage,/welcomeStyleCards&&displayPhoto&&/);
+});

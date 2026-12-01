@@ -30,6 +30,12 @@ const MOBILE_BANKING=verifiedPhoto("Mobile banking app on a smartphone","photo-1
  "https://unsplash.com/photos/a-person-holding-a-smart-phone-in-their-hand-j6LFEedJ2FM","Digital finance");
 const MOBILE_MONEY=verifiedPhoto("Mobile phone and banknotes","photo-1723095816936-fcda04ba0ece",
  "https://unsplash.com/photos/a-cell-phone-sitting-on-top-of-a-pile-of-money-6kUjoyv0kCc","Digital finance");
+// Domestic cats are a distinct species, never the same as "animals" or
+// "wildlife". Both known photo IDs visibly depict cats, not deer/stags.
+const CAT_PORTRAIT=verifiedPhoto("Domestic cat portrait","photo-1514888286974-6c03e2ca1dba",
+ "https://unsplash.com/s/photos/cat","Cats");
+const CAT_TABBY=verifiedPhoto("Orange tabby cat","photo-1573865526739-10659fec78a5",
+ "https://unsplash.com/s/photos/cat","Cats");
 const HOOPOE=verifiedPhoto("Common hoopoe on a tree branch","photo-1764752799367-734925f92790",
  "https://unsplash.com/photos/a-hoopoe-bird-perched-on-a-tree-branch-9Mz_3NyV6c8","Wildlife");
 const HOOPOE_CLOSE=verifiedPhoto("Hoopoe with distinctive crest","photo-1775955210680-d8e21ca0a39c",
@@ -41,6 +47,14 @@ const SUNRISE=verifiedPhoto("Sunrise over clouds","photo-1777659026007-83a8be798
 // "trust", "digital" and generic scenery. Their editorial fallback photos
 // depict the named subject, even when image search is down or rate-limited.
 const TOPICS:Topic[]=[
+ {id:"cats",query:"domestic cat pet feline kitten photography",
+  caption:"Domestic cats",photos:[CAT_PORTRAIT,CAT_TABBY],
+  pattern:/\b(?:cats?|kittens?|kitties|kitty|felines?|tabby|muezza)\b/i,
+  imagePattern:/\b(?:cats?|kittens?|kitties|kitty|felines?|tabby)\b/i},
+ {id:"dogs",query:"domestic dog puppy pet canine photography",
+  caption:"Domestic dogs",photos:[7],
+  pattern:/\b(?:dogs?|puppies|puppy|canines?|retrievers?|poodles?|huskies|husky)\b/i,
+  imagePattern:/\b(?:dogs?|puppies|puppy|canines?|retrievers?|poodles?|huskies|husky)\b/i},
  {id:"finance_banking",query:"central bank federal reserve bank of england monetary policy",
   caption:"Central banks and monetary policy",photos:[BANK_BUILDING,MONEY_NOTE,MONEY_MIXED],
   pattern:/\b(?:central banks?|federal reserve|bank of england|central banking|monetary policy|interest rates?|quantitative easing|lending to banks|money supply)\b/i,
@@ -101,10 +115,18 @@ const TOPICS:Topic[]=[
 const BY_ID=new Map(TOPICS.map(topic=>[topic.id,topic]));
 const FINANCE_SIGNAL=/\b(?:money|monies|currenc(?:y|ies)|cash|dollars?|banknotes?|financial|finance|econom(?:y|ies|ics|ic)|central banks?|federal reserve|bank of england|banking|inflation|monetary policy|interest rates?|goods and services)\b/i;
 const SCENE_OVERRIDES:Record<string,string>={verse:"revelation",hadith:"faith"};
-function topicFor(scene:HudHudVisualScene,previous:Topic|null,financeContext:boolean):Topic|null{
+const CAT_SIGNAL=/\b(?:cats?|kittens?|kitties|kitty|felines?|tabby|muezza)\b/i;
+const DOG_SIGNAL=/\b(?:dogs?|puppies|puppy|canines?|retrievers?|poodles?|huskies|husky)\b/i;
+function topicFor(scene:HudHudVisualScene,previous:Topic|null,financeContext:boolean,speciesContext:string|null):Topic|null{
  const override=SCENE_OVERRIDES[scene.kind];
  if(override)return BY_ID.get(override)!;
  const narration=scene.narration.slice(0,950);
+ // "Prophet Muhammad and his cat" is about a cat, not "historical places".
+ // The current species and the overall answer's species context override
+ // weak generic "animal", "people", "Islam" and "history" keyword matches.
+ if(CAT_SIGNAL.test(narration))return BY_ID.get("cats")!;
+ if(DOG_SIGNAL.test(narration))return BY_ID.get("dogs")!;
+ if(speciesContext)return BY_ID.get(speciesContext)!;
  // A concrete letter/message is more illustrative than a generic mention
  // of a queen or country in the same sentence.
  const messageTopic=BY_ID.get("message")!;
@@ -144,10 +166,14 @@ export function buildHudHudSceneVisuals(scenes:readonly HudHudVisualScene[]):Hud
  const complete=scenes.find(scene=>scene.kind==="passage"&&scene.fullText)?.fullText
   ||scenes.map(scene=>scene.narration).join(" ");
  const financeContext=FINANCE_SIGNAL.test(complete);
+ const hasCats=CAT_SIGNAL.test(complete),hasDogs=DOG_SIGNAL.test(complete);
+ // When only one domestic species is discussed, keep that focus across
+ // narration slides where the animal's name is implied but not repeated.
+ const speciesContext=hasCats!==hasDogs?(hasCats?"cats":"dogs"):null;
  let previous:Topic|null=null;
  let previousUrl="";
  for(let index=0;index<scenes.length;index++){
-  const topic=topicFor(scenes[index],previous,financeContext);
+  const topic=topicFor(scenes[index],previous,financeContext,speciesContext);
   if(topic)previous=topic;
   const photo=topic?photoFor(topic,index,previousUrl):null;
   if(photo)previousUrl=photo.imageUrl;
@@ -170,6 +196,12 @@ export function safeHudHudSceneImage(result:unknown,query:string):{imageUrl:stri
  if(!imageUrl||!pageUrl||typeof image.title!=="string"||typeof image.source!=="string")return null;
  const title=image.title.trim();
  if(title.length<4||STOCK_OR_WATERMARK.test(title+" "+image.source+" "+pageUrl+" "+imageUrl))return null;
+ // Species validation must be exact. "Deer in the wild" never satisfies a
+ // request for cats simply because the search category says "animals".
+ // Reject even mixed-species titles for a single-pet presentation.
+ const otherAnimals=/\b(?:moose|deer|stag|elk|reindeer|antelope|dog|puppy|wolf|horse|lion|tiger|bear|cow|sheep|goat)\b/i;
+ if(topic.id==="cats"&&otherAnimals.test(title))return null;
+ if(topic.id==="dogs"&&/\b(?:cat|kitten|moose|deer|stag|elk|horse|lion|tiger|bear)\b/i.test(title))return null;
  if(!topic.imagePattern.test(title))return null;
  return {imageUrl,source:image.source.slice(0,70),title:title.slice(0,120)};
 }

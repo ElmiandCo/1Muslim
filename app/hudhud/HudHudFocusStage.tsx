@@ -252,11 +252,18 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
  const preferredPhoto=photoOptions.length>0?photoOptions[selectedSlide%photoOptions.length]:null;
  const duplicateFromPrevious=Boolean(preferredPhoto&&previousSlide&&
    previousSlide.query===sceneVisual?.query&&photoOptions.length<2);
- const photoUrl=!duplicateFromPrevious&&preferredPhoto?.imageUrl||
-  sceneVisual?.photo?.imageUrl||null;
+ // A provider URL can return HTML/403 instead of an image (Wikimedia is
+ // especially prone to this). A failed source falls back to a known topic
+ // photo; if that fails too, remove the image card, not a broken-image icon.
+ const [failedScenePhotos,setFailedScenePhotos]=useState<Set<string>>(()=>new Set());
+ const candidateUrl=!duplicateFromPrevious?preferredPhoto?.imageUrl:null;
+ const fallbackUrl=sceneVisual?.photo?.imageUrl||null;
+ const usesCandidate=Boolean(candidateUrl&&!failedScenePhotos.has(candidateUrl));
+ const photoUrl=usesCandidate?candidateUrl:
+  fallbackUrl&&!failedScenePhotos.has(fallbackUrl)?fallbackUrl:null;
  const displayPhoto=photoUrl?{
   src:photoUrl,
-  credit:!duplicateFromPrevious&&preferredPhoto?preferredPhoto.source:sceneVisual?.photo?.source||"",
+  credit:usesCandidate?preferredPhoto?.source||"":sceneVisual?.photo?.source||"",
   label:sceneVisual?.caption||"Related image"
  }:null;
  const observed=useRef<string|null>(null);
@@ -402,10 +409,7 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
    {welcomeStyleCards&&displayPhoto&&<div className="hudDeckPhotoCard" aria-hidden="true">
     <img key={answerKey+":"+selectedSlide+":"+displayPhoto.src}
      src={displayPhoto.src} alt="" loading="eager" referrerPolicy="no-referrer"
-     onError={event=>{const photo=event.currentTarget;
-      const fallback=sceneVisual?.photo?.imageUrl;
-      if(fallback&&photo.src!==new URL(fallback,window.location.origin).href)photo.src=fallback;
-     }}/>
+     onError={()=>setFailedScenePhotos(old=>new Set(old).add(displayPhoto.src))}/>
     <span className="hudDeckPhotoLabel">HUDHUD · {displayPhoto.label.toUpperCase()}</span>
     <small className="hudDeckPhotoCredit">Related visual · {displayPhoto.credit}</small>
    </div>}
