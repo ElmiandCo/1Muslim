@@ -6,6 +6,7 @@ import "./search-feature-rails.css";
 import "./search-hudhud-cards.css";
 import SearchFeatureRails from "./SearchFeatureRails";
 import SearchHudHudCardStack from "./SearchHudHudCardStack";
+import FridayOwnershipCelebration from "./FridayOwnershipCelebration";
 import HomeHudHudAccessGate from "./HomeHudHudAccessGate";
 import HudHudShutdownScene from "../preview/shutdown/HudHudShutdownScene";
 import {HOME_GALLERY_SEARCH_KEY} from "./search-home-gallery-data";
@@ -138,9 +139,11 @@ export default function SearchHub() {
   // cinematic scene is only shown when a visitor explicitly requests ?intro=1.
   // Never re-open it automatically after sign-in, refresh or browser Back.
   const [entryIntro,setEntryIntro]=useState<"open"|"done">("done");
+  const [entryCelebration,setEntryCelebration]=useState(false);
   useEffect(()=>{
     const params=new URLSearchParams(window.location.search);
     if(params.get("intro")==="1"&&!params.get("auth")&&!params.get("q")){
+      setEntryCelebration(params.get("celebration")==="1");
       setEntryIntro("open");
     }
   },[]);
@@ -342,7 +345,7 @@ export default function SearchHub() {
   // Sign-in keeps users on the actual Search Home, not a second Profile page.
   // Full directory results remain available on explicit /search?q= deep links.
   if(entryIntro==="open"&&!showAuth&&!submitted.trim()&&!query.trim())
-    return <HudHudShutdownScene onExit={dismissEntryIntro}/>;
+    return <HudHudShutdownScene onExit={dismissEntryIntro} celebration={entryCelebration}/>;
   if(!showAuth&&!submitted.trim()&&!query.trim()&&(accessChoice==="checking"||choiceForAccount!==account))
     return <main className="hgeChecking" role="status" aria-label="Checking HudHud access"><span>1Muslim<small>.Live</small></span><p>Preparing your welcome…</p></main>;
   if(!showAuth&&!submitted.trim()&&!query.trim()&&accessChoice==="show")
@@ -415,6 +418,7 @@ export default function SearchHub() {
     {!showAuth&&<div className="dsContent">
       {!homeMode&&submitted.trim().length>=2&&showGlobal&&<WebSearchPanel query={submitted} mode={tab as GlobalSearchMode}/>}
       {homeMode&&<div className="dsHomeIntro">
+        <FridayOwnershipCelebration/>
         <SearchHudHudCardStack introText="As-salamu alaykum. I'm HudHud. Ask me what you would like to explore today."/>
         {recent.length>0&&<section className="dsRecent" aria-labelledby="dsRecentTitle">
           <div className="dsSectionHead"><div><h2 id="dsRecentTitle">Recent searches</h2></div>
