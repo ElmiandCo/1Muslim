@@ -191,3 +191,8 @@
  .hldMediaNavigation span{font-size:9px}
  .hldMediaInfo{width:94%;right:3%;top:3%;max-height:70%}
 }
+
+.hldMediaCatalog{padding-left:19px;margin:9px 0 13px;display:flex;flex-direction:column;gap:9px}
+.hldMediaCatalog li{font:510 11px/1.45 system-ui,sans-serif;color:#36574d;overflow-wrap:anywhere}
+.hldMediaCatalog a{display:inline-block;margin-left:7px;color:#1c7c70;text-decoration:underline;text-underline-offset:2px;font-weight:700}
+.hldMediaInfo{max-height:74%;scrollbar-width:thin}
