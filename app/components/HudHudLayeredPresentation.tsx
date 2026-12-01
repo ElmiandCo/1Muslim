@@ -5,6 +5,10 @@ import ProfileQiblaCompass from "./ProfileQiblaCompass";
 import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
 import {buildHudHudSceneVisuals} from "../lib/hudhud-scene-visual";
 import {safeGalleryUrl} from "../search/search-home-gallery-data";
+import {useHudHudTopicImages} from "../search/useHudHudTopicImages";
+import {useHudHudApprovedVideos} from "../search/useHudHudApprovedVideos";
+import {planHudHudMedia,describeHudHudMedia} from "../lib/hudhud-media-director";
+import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import "./hudhud-layered-presentation.css";
 
@@ -17,6 +21,7 @@ type Props={
   fallbackPhoto?:Photo|null;
   onPause?:()=>void;
   onPlayFrom?:(index:number)=>void;
+  onDescribeMedia?:(description:string)=>void;
 };
 
 const compassRequested=(question:string)=>
@@ -33,17 +38,29 @@ const directVideo=(value:string)=>{
 const plain=(value:string)=>value.replace(/\*\*|__/g,"").trim();
 
 export default function HudHudLayeredPresentation({
- line,question="",storyboard=null,speaking=false,fallbackPhoto=null,onPause,onPlayFrom
+ line,question="",storyboard=null,speaking=false,fallbackPhoto=null,onPause,onPlayFrom,onDescribeMedia
 }:Props){
  const scenes=useMemo(()=>buildHudHudStoryboard(line),[line]);
  const visuals=useMemo(()=>buildHudHudSceneVisuals(scenes),[scenes]);
+ const mediaPlan=useMemo(()=>planHudHudMedia(question,line.content),[question,line.content]);
+ const searchedPhotos=useHudHudTopicImages(question,line.content,Boolean(line.images?.length));
+ const approvedVideos=useHudHudApprovedVideos(mediaPlan);
+ const mediaPhotos=useMemo(()=>(line.images?.length?line.images:searchedPhotos)
+  .filter(photo=>Boolean(safeGalleryUrl(photo.thumbnailUrl)||safeGalleryUrl(photo.imageUrl)))
+  .slice(0,mediaPlan.photoTarget||15),[line.images,searchedPhotos,mediaPlan.photoTarget]);
+ const [photoPage,setPhotoPage]=useState(0);
+ const [showMediaInfo,setShowMediaInfo]=useState(false);
+ const [showVideo,setShowVideo]=useState(false);
+ const [videoPlaying,setVideoPlaying]=useState(false);
+ const [videoIndex,setVideoIndex]=useState(0);
  const [viewIndex,setViewIndex]=useState(0);
  const [front,setFront]=useState<"text"|"media">("text");
  const [browsing,setBrowsing]=useState(false);
  const touchStart=useRef<{x:number;y:number}|null>(null);
  const presentationKey=line.content+"|"+(line.images?.[0]?.imageUrl||"");
  const liveIndex=Math.max(0,Math.min(scenes.length-1,storyboard?.sceneIndex??0));
- useEffect(()=>{setViewIndex(0);setFront("text");setBrowsing(false)},[presentationKey]);
+ useEffect(()=>{setViewIndex(0);setFront("text");setBrowsing(false);
+  setPhotoPage(0);setShowMediaInfo(false);setShowVideo(false);setVideoPlaying(false);setVideoIndex(0)},[presentationKey]);
  useEffect(()=>{if(!browsing)setViewIndex(liveIndex)},[liveIndex,browsing]);
  const chosen=Math.min(Math.max(0,viewIndex),Math.max(0,scenes.length-1));
  const scene=scenes[chosen];
@@ -51,18 +68,29 @@ export default function HudHudLayeredPresentation({
  const video=useMemo(()=>line.matches?.find(match=>/\b(?:video|deepwatch|movie|episode)\b/i.test(match.kind)),[line.matches]);
  const qibla=compassRequested(question);
  const slidePhoto=scene?.kind==="image"||scene?.kind==="image-expanded"?scene.image:
-   scene?.kind==="gallery"?scene.images[0]:undefined;
- const sourcedPhoto=slidePhoto||line.images?.[0];
- const scenePhoto=visuals[chosen]?.photo;
+  scene?.kind==="gallery"?scene.images[0]:undefined;
+ const matchingPhoto=selectHudHudScenePhoto(mediaPhotos,scene?.narration||line.content,question);
+ const rotatingPhoto=mediaPhotos.length?mediaPhotos[chosen%mediaPhotos.length]:null;
+ const sourcedPhoto=slidePhoto||(matchingPhoto&&matchingPhoto!==mediaPhotos[0]?matchingPhoto:rotatingPhoto);
  const matchedSrc=safeGalleryUrl(sourcedPhoto?.thumbnailUrl)||safeGalleryUrl(sourcedPhoto?.imageUrl);
+ const scenePhoto=visuals[chosen]?.photo;
  const themedSrc=safeGalleryUrl(scenePhoto?.imageUrl);
- const photo=matchedSrc?{src:matchedSrc,title:sourcedPhoto?.title||"Relevant photograph",source:sourcedPhoto?.source}:
-   chosen===liveIndex&&fallbackPhoto?.src?fallbackPhoto:
-   themedSrc?{src:themedSrc,title:scenePhoto?.title||"Related visual",source:scenePhoto?.source}:null;
+ const photo=matchedSrc?{src:matchedSrc,title:sourcedPhoto?.title||"Relevant source photograph",source:sourcedPhoto?.source}:
+  chosen===liveIndex&&fallbackPhoto?.src?fallbackPhoto:
+  !mediaPlan.subject&&themedSrc?{src:themedSrc,title:"Illustrative artwork",source:"Illustration"}:null;
  const mapLink=map?safeDestination(map.href):null;
- const videoLink=video?safeDestination(video.href):null;
+ const videoCandidate=approvedVideos[videoIndex]||null;
+ const videoLink=video?safeDestination(video.href):videoCandidate?.url||null;
  const videoSource=videoLink?directVideo(videoLink):null;
- const mediaKind=line.profileAvatar?"avatar":qibla?"qibla":map?"map":video?"video":photo?"photo":"none";
+ const videoPoster=safeGalleryUrl(videoCandidate?.thumbnail)||safeGalleryUrl(video?.image);
+ const hasVideo=Boolean(video||approvedVideos.length);
+ const videoMode=hasVideo&&(showVideo||mediaPlan.videoRequested);
+ const mediaKind=line.profileAvatar?"avatar":qibla?"qibla":map?"map":videoMode?"video":photo?"photo":"none";
+ const groupCount=mediaPhotos.length>1?1+Math.ceil((mediaPhotos.length-1)/3):1;
+ const galleryPhotos=photoPage>0?mediaPhotos.slice(1+(photoPage-1)*3,1+photoPage*3):[];
+ const nextPhotoPage=(direction:number)=>setPhotoPage(old=>Math.max(0,Math.min(groupCount-1,old+direction)));
+ const mediaSummary=describeHudHudMedia(mediaPlan.subject,mediaPhotos,
+  approvedVideos.length?approvedVideos:video?[{title:video.title}]:[]);
  const activeText=scene?.kind==="verse"?scene.verse.english:scene?.kind==="hadith"?scene.hadith.excerpt:
   scene?.kind==="passage"?scene.narration:scene?.kind==="answer"?scene.text:scene?.narration||line.content;
  const displayText=plain(activeText);
@@ -88,7 +116,12 @@ export default function HudHudLayeredPresentation({
    if(!from||event.changedTouches.length!==1)return;
    const dx=event.changedTouches[0].clientX-from.x;
    const dy=event.changedTouches[0].clientY-from.y;
-   if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.3)go(dx<0?1:-1);
+   if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.3){
+    if((event.target as HTMLElement).closest(".hldMedia")&&mediaPhotos.length>1&&!videoMode){
+     nextPhotoPage(dx<0?1:-1);return
+    }
+    go(dx<0?1:-1);
+   }
  };
  const bringForward=(layer:"text"|"media")=>setFront(layer);
  const replay=()=>{setBrowsing(false);onPlayFrom?.(chosen)};
