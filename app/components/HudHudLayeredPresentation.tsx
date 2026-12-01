@@ -126,7 +126,7 @@ export default function HudHudLayeredPresentation({
  const mediaSummary=describeHudHudMedia(mediaPlan.subject,mediaPhotos,
   approvedVideos.length?approvedVideos:video?[{title:video.title}]:[]);
  const activeText=scene?.kind==="verse"?scene.verse.english:scene?.kind==="hadith"?scene.hadith.excerpt:
-  scene?.kind==="passage"?scene.narration:scene?.kind==="answer"?scene.text:scene?.narration||line.content;
+  scene?.kind==="passage"?scene.narration:scene?.kind==="answer"?scene.text:scene?scene.narration:line.content;
  const displayText=plain(activeText);
  const activeChar=storyboard?.playing&&chosen===liveIndex?Math.min(Math.max(storyboard.activeChar,0),activeText.length):0;
  const spokenChars=activeChar?plain(activeText.slice(0,activeChar)).length:0;
@@ -240,7 +240,7 @@ export default function HudHudLayeredPresentation({
        <small>English translation · {scene.verse.translation}</small>
      </div>}
     {scene?.kind==="hadith"&&<small className="hldSource">{scene.hadith.collection} {scene.hadith.number}</small>}
-    <p>{spokenChars>0?<><mark>{displayText.slice(0,spokenChars)}</mark>{displayText.slice(spokenChars)}</>:displayText}</p>
+    {displayText&&<p>{spokenChars>0?<><mark>{displayText.slice(0,spokenChars)}</mark>{displayText.slice(spokenChars)}</>:displayText}</p>}
     {scene?.kind==="hadith"&&<a href={scene.hadith.sourceUrl} target="_blank" rel="noopener noreferrer">Verify hadith ↗</a>}
    </div>
   </article>
