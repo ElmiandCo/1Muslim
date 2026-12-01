@@ -166,15 +166,18 @@ export default function HudHudLayeredPresentation({
  const embeddedId=videoCandidate?.videoId||youtubeId(videoLink);
  const videoPoster=safeGalleryUrl(videoCandidate?.thumbnail)||safeGalleryUrl(video?.image);
  const hasVideo=Boolean(videoCandidate||video);
+ const mediaTopic=mediaPlan.videoSubject?.includes("hijrah")?"hijrah":
+  mediaPlan.subject?.toLowerCase()||"";
+ const beatWords=mediaTopic.split(/\W+/).filter(t=>t.length>=4);
  const firstTopicalBeat=scenes.findIndex(s=>
-  (s.kind==="passage"||s.kind==="answer")&&
-  (mediaPlan.videoSubject?.includes("hijrah")?/\b(?:hijrah|hijra|migration|abu bakr|cave|makkah|medina|madinah)\b/i:
-   /\b(?:prophet|muhammad|messenger|life|story)\b/i).test(s.narration));
- const videoBeat=firstTopicalBeat>=0?firstTopicalBeat:scenes.findIndex(s=>s.kind==="passage"||s.kind==="answer");
- // Biographical video appears on its best narrative beat, NOT repeated on
- // every slide. Tapping Video always lets the viewer inspect the source.
- const videoMode=hasVideo&&(showVideo||mediaPlan.videoRequested||
-  Boolean(mediaPlan.videoSubject&&chosen===videoBeat));
+  (s.kind==="passage"||s.kind==="answer")&&beatWords.some(word=>
+   s.narration.toLowerCase().includes(word)));
+ const firstSpokenBeat=scenes.findIndex(s=>s.kind==="passage"||s.kind==="answer");
+ const videoBeat=firstTopicalBeat>=0?firstTopicalBeat:firstSpokenBeat>=0?firstSpokenBeat:0;
+ // Even explicit videos belong to ONE relevant scene, not every slide.
+ // The user can still request or reopen the verified source manually.
+ const videoMode=hasVideo&&(showVideo||chosen===videoBeat&&
+  (mediaPlan.videoRequested||Boolean(mediaPlan.videoSubject)));
  const quoteKey=scene?.kind==="verse"?scene.verse.key:citedVerseKey(scene?.narration||"");
  const [verifiedQuote,setVerifiedQuote]=useState<VerifiedVerse|null>(null);
  // Warm at most two exact, already-cited verses at the start of the answer.
