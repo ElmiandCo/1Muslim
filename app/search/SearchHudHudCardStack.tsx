@@ -1,10 +1,12 @@
 "use client";
 
-import {useMemo,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
+import Link from "next/link";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
 import {chooseHudHudAmbientVisual} from "../lib/hudhud-presenter-plan";
 import {HOME_GALLERY_PHOTOS,safeGalleryUrl} from "./search-home-gallery-data";
+import {useHudHudTopicImages} from "./useHudHudTopicImages";
 
 type Props={
   line?:HudHudLine|null;
@@ -13,6 +15,7 @@ type Props={
   preparing?:boolean;
   introText?:string;
   night?:boolean;
+  question?:string;
 };
 
 /** The three intended tiers are informational until verified Stripe checkout
@@ -40,10 +43,15 @@ function sceneIllustration(text:string){
  */
 export default function SearchHudHudCardStack({
  line=null,storyboard=null,speaking=false,preparing=false,
- introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false
+ introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question=""
 }:Props){
  const [selectedPlan,setSelectedPlan]=useState(0);
+ const [galleryPage,setGalleryPage]=useState(0);
+ const touchStart=useRef<number|null>(null);
  const hasReply=Boolean(line?.content.trim());
+ const isAnswerMode=hasReply||preparing||Boolean(question.trim());
+ const topicImages=useHudHudTopicImages(question,line?.content||"",Boolean(line?.images?.length));
+ useEffect(()=>setGalleryPage(0),[question,line]);
  const plan=MEMBERSHIPS[selectedPlan]??MEMBERSHIPS[0];
  const scenes=useMemo(()=>line?buildHudHudStoryboard(line):[],[line]);
  const scene=storyboard&&hasReply?scenes[storyboard.sceneIndex]:null;
@@ -51,27 +59,58 @@ export default function SearchHudHudCardStack({
  const narration=(scene?.narration?.trim()||line?.content?.trim()||introText).slice(0,620);
  const activeChar=speaking&&scene&&storyboard?.playing?Math.max(0,Math.min(narration.length,storyboard.activeChar)):0;
  const provided=line?.images?.[0];
- const currentPhoto=scene?.kind==="image"||scene?.kind==="image-expanded"?scene.image:
-  scene?.kind==="gallery"?scene.images[0]:(scene?null:provided);
+ const sourceImages=(line?.images?.length?line.images:topicImages).filter(image=>
+  Boolean(safeGalleryUrl(image.thumbnailUrl)||safeGalleryUrl(image.imageUrl)));
+ const scenePhoto=scene?.kind==="image"||scene?.kind==="image-expanded"?scene.image:
+  scene?.kind==="gallery"?scene.images[0]:null;
+ const currentPhoto=scenePhoto||provided||sourceImages[0]||null;
  const photoUrl=safeGalleryUrl(currentPhoto?.thumbnailUrl)||safeGalleryUrl(currentPhoto?.imageUrl);
- const illustration=hasReply?sceneIllustration(narration):
-  HOME_GALLERY_PHOTOS.find(photo=>photo.topic===plan.photo)??HOME_GALLERY_PHOTOS[0];
+ const illustration=HOME_GALLERY_PHOTOS.find(photo=>photo.topic===plan.photo)??HOME_GALLERY_PHOTOS[0];
  const ambient=chooseHudHudAmbientVisual(hasReply?(line?.content||narration):plan.atmosphere);
- const imageUrl=hasReply?(photoUrl||illustration.imageUrl):illustration.imageUrl;
+ // No unrelated landscape is substituted for a missing topic photograph.
+ const imageUrl=isAnswerMode?photoUrl:illustration.imageUrl;
  const imageLabel=photoUrl?"HudHud source image · "+(currentPhoto?.source||"Web image"):
-  "Illustrative · "+illustration.source;
+  isAnswerMode?"":"Illustrative · "+illustration.source;
+ const pageCount=sourceImages.length>1?1+Math.ceil((sourceImages.length-1)/3):1;
+ const selectedGallery=galleryPage>0?sourceImages.slice(1+(galleryPage-1)*3,1+galleryPage*3):[];
+ const goGallery=(direction:number)=>setGalleryPage(old=>Math.min(pageCount-1,Math.max(0,old+direction)));
+ const onTouchEnd=(endX:number)=>{
+  if(touchStart.current===null)return;
+  const delta=endX-touchStart.current;
+  touchStart.current=null;
+  if(Math.abs(delta)>36)goGallery(delta<0?1:-1);
+ };
  const status=preparing?"HudHud preparing":speaking?"HudHud presenting":hasReply?"HudHud presentation":"Explore memberships";
 
  return <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
-   data-has-reply={hasReply?"true":"false"} data-speaking={speaking?"true":"false"}
+   data-has-reply={isAnswerMode?"true":"false"} data-speaking={speaking?"true":"false"}
    data-preparing={preparing?"true":"false"} data-night={night?"true":"false"}
-   data-membership={hasReply?"none":plan.id} data-scene={scene?.kind||"none"}>
+   data-membership={isAnswerMode?"none":plan.id} data-scene={scene?.kind||"none"}>
    <div className="shcAtmosphere" aria-hidden="true"
-    style={{backgroundImage:'linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.86)),url("'+(night?ambient.night:ambient.day)+'")'}}/>
-   <div key={hasReply?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media-"+selectedPlan} className="shcPhotoEntrance" aria-hidden="true">
+    style={{backgroundImage:isAnswerMode?"none":'linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.86)),url("'+(night?ambient.night:ambient.day)+'")'}}/>
+   <div key={isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media-"+selectedPlan}
+    className="shcPhotoEntrance" aria-label={isAnswerMode?"Swipe through images for this answer":"Membership illustration"}
+    onTouchStart={event=>{touchStart.current=event.touches[0]?.clientX??null}}
+    onTouchEnd={event=>onTouchEnd(event.changedTouches[0]?.clientX??0)}
+    onTouchCancel={()=>{touchStart.current=null}}>
     <div className="shcPhotoFloat">
-     <img src={imageUrl} alt="" loading="eager" referrerPolicy="no-referrer"/>
-     <span className="shcImageCredit">{imageLabel}</span>
+     {selectedGallery.length>0?
+      <div className={"shcTripleGallery"+(galleryPage%2===0?" shcGalleryTallRight":"")}>
+       {selectedGallery.map((photo,index)=><img key={photo.imageUrl} src={safeGalleryUrl(photo.thumbnailUrl)||safeGalleryUrl(photo.imageUrl)||""}
+        alt={photo.title||"Relevant source photograph"} loading="lazy" referrerPolicy="no-referrer"
+        className={index===0?"shcGalleryTall":""}/>)}
+      </div>:
+      imageUrl?<img src={imageUrl} alt={currentPhoto?.title||""} loading="eager" referrerPolicy="no-referrer"/>:
+      <div className="shcPhotoFallback" aria-label="HudHud is ready with your answer"><span>HudHud</span></div>}
+     {galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
+     {isAnswerMode&&pageCount>1&&<div className="shcGalleryControls">
+       <div className="shcGalleryDots" aria-hidden="true">{Array.from({length:pageCount},(_,index)=><i key={index} className={galleryPage===index?"isActive":""}/>)}</div>
+       <div className="shcGalleryButtons">
+        {galleryPage>0&&<button type="button" onClick={()=>goGallery(-1)} aria-label="Previous photographs">‹</button>}
+        <span>{galleryPage===pageCount-1?"End of photos":"Swipe for more ↔"}</span>
+        {galleryPage<pageCount-1&&<button type="button" onClick={()=>goGallery(1)} aria-label="Next photographs">›</button>}
+       </div>
+      </div>}
     </div>
    </div>
    <div key={hasReply?"scene-copy-"+(storyboard?.sceneIndex??"answer"):"tier-copy-"+selectedPlan} className="shcVoiceEntrance">
@@ -99,13 +138,13 @@ export default function SearchHudHudCardStack({
      </div>
      :<div className="shcVoiceCopy shcMemberCopy">
        <strong className="shcMemberTitle">{plan.name}</strong>
-       <p className="shcMemberRate">{plan.rate}<small> {plan.period}</small></p>
+       <p className="shcMemberRate"><Link href="/membership" className="shcPriceLink" aria-label={"View payment options for "+plan.name}>{plan.rate}<small> {plan.period}</small> ↗</Link></p>
        <p className="shcMemberSummary">{plan.summary}</p>
       </div>}
      <span className="shcVoiceHint">{hasReply?"HudHud's full response and sources appear below" : "Explore our membership options"}</span>
     </div>
    </div>
-   {!hasReply&&<nav className="shcTierChooser" aria-label="Explore 1Muslim membership tiers">
+   {!isAnswerMode&&<nav className="shcTierChooser" aria-label="Explore 1Muslim membership tiers">
     {MEMBERSHIPS.map((tier,index)=><button type="button" key={tier.id}
      className={"shcTierButton"+(index===selectedPlan?" shcTierActive":"")}
      aria-pressed={index===selectedPlan} onClick={()=>setSelectedPlan(index)}>
