@@ -24,8 +24,8 @@ export function hudHudProhibitedSacredDepiction(text:string):boolean{
  const p=request.prompt;
  // Text and calligraphy of divine names are not figurative depictions.
  // The presence of the word "Allah" alone must never block a calligraphy logo.
- if(/\\b(?:calligraphy|lettering|typography|as[m]?a\\s*al\\s*husna|99 names|written text|arabic letters?)\\b/i.test(p)
-  &&!/\\b(?:face|portrait|body|person|likeness|human figure|depict)\\b/i.test(p))return false;
+ if(/\b(?:calligraphy|lettering|typography|as[m]?a\s*al\s*husna|99 names|written text|arabic letters?)\b/i.test(p)
+  &&!/\b(?:face|portrait|body|person|likeness|human figure|depict)\b/i.test(p))return false;
  // Scripture itself, abstract calligraphy and informational explanations
  // are not prohibited; only a visual likeness/portrait of divinity or prophets.
  return PROPHETS.test(p)&&/\b(?:portrait|face|person|depict|character|figure|human|body|likeness|painting|drawing|picture|illustration|image|render)\b/i.test(p)
