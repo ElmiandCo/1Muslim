@@ -31,29 +31,47 @@ export function hudHudTitleMatchesHiraSite(title:string):boolean{
  * Wikimedia Commons CC BY-SA 4.0; photos are linked and credited in cards.
  * This small source-backed baseline works if a live image API is unavailable.
  */
+// Every file below was reviewed against its Wikimedia Commons description,
+// original image and specific license. Never mislabel a picture of contemporary
+// visitors as an image documenting the revelation itself.
+const HIRA_APPROVED_PHOTOS:HudHudImage[]=[
+ {
+  title:"Modern visitors at the entrance to the Cave of Hira, Makkah",
+  imageUrl:"https://upload.wikimedia.org/wikipedia/commons/1/15/Entrance_of_Hira_cave.jpg",
+  thumbnailUrl:"https://upload.wikimedia.org/wikipedia/commons/1/15/Entrance_of_Hira_cave.jpg",
+  pageUrl:"https://commons.wikimedia.org/wiki/File:Entrance_of_Hira_cave.jpg",
+  source:"Wikimedia Commons · Mardetanha · CC BY-SA 3.0"
+ },
+ {
+  title:"Jabal al-Nour, the mountain containing the Cave of Hira",
+  imageUrl:"https://upload.wikimedia.org/wikipedia/commons/7/70/Jabal_al-Nour_And_cave_Hira.jpg",
+  thumbnailUrl:"https://upload.wikimedia.org/wikipedia/commons/7/70/Jabal_al-Nour_And_cave_Hira.jpg",
+  pageUrl:"https://commons.wikimedia.org/wiki/File:Jabal_al-Nour_And_cave_Hira.jpg",
+  source:"Wikimedia Commons · Sadath i · CC BY-SA 4.0"
+ },
+ {
+  title:"Contemporary view of people at the Cave of Hira entrance",
+  imageUrl:"https://upload.wikimedia.org/wikipedia/commons/7/7c/Hira_Cave.jpg",
+  thumbnailUrl:"https://upload.wikimedia.org/wikipedia/commons/7/7c/Hira_Cave.jpg",
+  pageUrl:"https://commons.wikimedia.org/wiki/File:Hira_Cave.jpg",
+  source:"Wikimedia Commons · saudipics · CC BY-SA 4.0"
+ }
+];
+
+/** A title or search hit saying Hira is NOT enough to prove the photograph
+ * depicts that cave. This verified-place catalog is allowlisted by exact file
+ * URL, not by guessed captions or model confidence. Uncertain media is
+ * intentionally withheld, never presented as historical evidence.
+ */
+export function hudHudApprovedPlaceVisual(
+ imageUrl:string,question:string,answer:string,pageUrl?:string
+):boolean{
+ if(hudHudVerifiedPlaceSubject(question,answer)!==HIRA_VISUAL_SUBJECT)return true;
+ return HIRA_APPROVED_PHOTOS.some(photo=>
+  imageUrl===photo.imageUrl&&(pageUrl===undefined||pageUrl===photo.pageUrl));
+}
+
 export function hudHudCuratedPlacePhotos(question:string,answer:string):HudHudImage[]{
  if(hudHudVerifiedPlaceSubject(question,answer)!==HIRA_VISUAL_SUBJECT)return [];
- return [
-  {
-   title:"Cave of Hira entrance, Jabal al-Nour, Makkah",
-   imageUrl:"https://upload.wikimedia.org/wikipedia/commons/7/7c/Hira_Cave.jpg",
-   thumbnailUrl:"https://upload.wikimedia.org/wikipedia/commons/7/7c/Hira_Cave.jpg",
-   pageUrl:"https://commons.wikimedia.org/wiki/File:Hira_Cave.jpg",
-   source:"Wikimedia Commons · saudipics · CC BY-SA 4.0"
-  },
-  {
-   title:"Jabal al-Nour mountain with the Cave of Hira above Makkah",
-   imageUrl:"https://upload.wikimedia.org/wikipedia/commons/7/70/Jabal_al-Nour_And_cave_Hira.jpg",
-   thumbnailUrl:"https://upload.wikimedia.org/wikipedia/commons/7/70/Jabal_al-Nour_And_cave_Hira.jpg",
-   pageUrl:"https://commons.wikimedia.org/wiki/File:Jabal_al-Nour_And_cave_Hira.jpg",
-   source:"Wikimedia Commons · Sadath i · CC BY-SA 4.0"
-  },
-  {
-   title:"Pilgrims at the Cave of Hira, Jabal al-Nour",
-   imageUrl:"https://upload.wikimedia.org/wikipedia/commons/f/f0/Hiraa_cave1.jpg",
-   thumbnailUrl:"https://upload.wikimedia.org/wikipedia/commons/f/f0/Hiraa_cave1.jpg",
-   pageUrl:"https://commons.wikimedia.org/wiki/File:Hiraa_cave1.jpg",
-   source:"Wikimedia Commons · saudipics · CC BY-SA 4.0"
-  }
- ];
+ return HIRA_APPROVED_PHOTOS.slice();
 }
