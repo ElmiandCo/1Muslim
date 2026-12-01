@@ -61,3 +61,24 @@ export function buildHomeGalleryPhotos(sourced:GalleryPhoto[],count=15):GalleryP
  }
  return result;
 }
+
+/** Gallery taps are first-party HudHud quick questions, not image uploads.
+ * Use descriptive topic labels, never source URLs or untrusted long titles.
+ * DeepWatch and ordinary navigation cards are intentionally not included. */
+export function photoQuickHudHudQuery(photo:GalleryPhoto):string{
+ const topics:Record<string,string>={
+  Cars:"sports cars",
+  Wildlife:"wildlife animals",
+  Nature:"mountain landscapes",
+  Technology:"modern technology",
+  Qibla:"mosques and Islamic architecture",
+  Sports:"sports and athletes",
+  "Qur’an":"Qur'an and nature",
+  Animals:"pet dogs",
+  Cities:"city skylines",
+  Astronomy:"outer space",
+ };
+ const cleanTitle=photo.title.replace(/[\u0000-\u001f\u007f<>]/g," ").replace(/\s+/g," ").trim().slice(0,85);
+ const subject=photo.topic==="Search result"?cleanTitle:(topics[photo.topic]||cleanTitle);
+ return "Show me photos of "+(subject||"nature");
+}
