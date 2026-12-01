@@ -219,7 +219,7 @@ export default function HudHudLayeredPresentation({
  const activeText=scene?.kind==="verse"?scene.verse.english:scene?.kind==="hadith"?scene.hadith.excerpt:
   scene?.kind==="passage"?scene.narration:scene?.kind==="answer"?scene.text:scene?scene.narration:line.content;
  const displayText=plain(activeText);
- const activeChar=(storyboard?.playing||playbackPaused)&&chosen===liveIndex?Math.min(Math.max(storyboard.activeChar,0),activeText.length):0;
+ const activeChar=(storyboard?.playing||playbackPaused)&&chosen===liveIndex?Math.min(Math.max(storyboard?.activeChar??0,0),activeText.length):0;
  const spokenChars=activeChar?plain(activeText.slice(0,activeChar)).length:0;
  const go=(direction:number)=>{
    setBrowsing(true);setInteractionKey(key=>key+1);
