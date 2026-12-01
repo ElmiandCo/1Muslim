@@ -114,7 +114,11 @@ function topicFor(scene:HudHudVisualScene,previous:Topic|null,financeContext:boo
   if(previous?.id.startsWith("finance"))return previous;
   return BY_ID.get("finance")!;
  }
- if(direct)return direct;
+ // The words "people" or "Allah" alone do not validate a group photo
+ // or mosque illustration. Require an explicit visual subject.
+ if(direct?.id==="community"&&/\b(?:community|neighborhood|crowds?|cities|city|towns?)\b/i.test(narration))return direct;
+ if(direct?.id==="faith"&&/\b(?:mosque|masjid|prayer|salah|worship|islam|muslim)\b/i.test(narration))return direct;
+ if(direct&&!direct.weak)return direct;
  if(previous)return previous;
  if(scene.kind==="passage"&&scene.fullText&&scene.range){
   const before=scene.fullText.slice(Math.max(0,scene.range.start-190),scene.range.start);
