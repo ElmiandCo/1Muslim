@@ -3,6 +3,7 @@
 import {useEffect,useRef,useState} from "react";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {hudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
+import FridayOwnershipCelebration from "./FridayOwnershipCelebration";
 import "./home-hudhud-access-gate.css";
 
 const WELCOME_PHOTO="https://images.pexels.com/photos/8070602/pexels-photo-8070602.jpeg?auto=compress&cs=tinysrgb&w=1280";
@@ -67,6 +68,7 @@ export default function HomeHudHudAccessGate({onYes,onNo}:{onYes:()=>void;onNo:(
      <small>Excerpt of an English translation · Al-Hujurat 49:13</small>
     </article>
    </div>
+   <FridayOwnershipCelebration/>
    <section className="hgeDecision">
     <span className="hgeEyebrow"><i aria-hidden="true"/> A MESSAGE FROM HUDHUD</span>
     <h1 id="hgeQuestion">Are you going to pay or not?</h1>
