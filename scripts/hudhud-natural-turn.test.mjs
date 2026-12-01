@@ -147,7 +147,7 @@ test("full HudHud response floats on a readable card over a separate photo like 
  assert.match(stage,/buildHudHudSceneVisuals\(scenes\)/);
  assert.match(stage,/key=\{answerKey\+"\:"\+selectedSlide\+"\:"\+displayPhoto\.src\}/);
  assert.match(stage,/scenePhotoCache/);
- assert.match(stage,/sceneSearches\.current\.size>=3/);
+ assert.match(stage,/slideVisuals\.filter/);
  assert.match(css,/\.hudPage \.hudWelcomeDeckLayout \.hudDeckPhotoCard\{/);
  assert.match(css,/\.hudPage \.hudWelcomeDeckLayout \.hudCardStack>\.hudFocusContent\{/);
  assert.match(css,/background:rgba\(255,255,255,\.985\)!important/);
@@ -177,7 +177,9 @@ test("each narrated section gets a new topical image, never one image for the wh
  assert.deepEqual(visuals.map(v=>v.topic),["birds","sun","message","message","revelation"]);
  for(let i=1;i<visuals.length;i++)
   assert.notEqual(visuals[i].photo.imageUrl,visuals[i-1].photo.imageUrl,"adjacent slides need different imagery");
- assert.ok(visuals.every(v=>v.photo.imageUrl.startsWith("https://")));
+ assert.ok(visuals.every(v=>!v.photo||v.photo.imageUrl.startsWith("https://")));
+ assert.ok(visuals[0].photo?.title.toLowerCase().includes("hoopoe"));
+ assert.ok(visuals[1].photo?.title.toLowerCase().includes("sunrise"));
  assert.ok(visuals.every(v=>v.illustrative===true));
  assert.ok(visuals.every(v=>!v.query.includes("Sulayman")));
 });
@@ -187,4 +189,53 @@ test("related external photos must be HTTPS with relevant source titles",()=>{
  assert.equal(safeHudHudSceneImage(item,"hoopoe bird wildlife photo")?.title,item.title);
  assert.equal(safeHudHudSceneImage({...item,title:"unrelated automobile"},"hoopoe bird wildlife photo"),null);
  assert.equal(safeHudHudSceneImage({...item,pageUrl:"http://invalid.example.org"},"hoopoe bird wildlife photo"),null);
+});
+
+test("money slides get finance-specific images, not lakes, selfies or generic crowds",()=>{
+ const complete=[
+  "Money today is digital and held in bank accounts.",
+  "The value of money comes from trust: people believe it can be exchanged for goods and services.",
+  "Central banks like the Federal Reserve control interest rates.",
+  "This ensures authenticity and prevents fraud."
+ ].join(" ");
+ const scenes=[
+  {kind:"passage",narration:"Money today is digital and held in bank accounts.",fullText:complete,range:{start:0,end:50}},
+  {kind:"passage",narration:"The value of money comes from trust: people believe it can be exchanged for goods and services.",fullText:complete,range:{start:51,end:147}},
+  {kind:"passage",narration:"Central banks like the Federal Reserve control interest rates.",fullText:complete,range:{start:148,end:214}},
+  {kind:"passage",narration:"This ensures authenticity and prevents fraud.",fullText:complete,range:{start:215,end:260}}
+ ];
+ const visuals=buildHudHudSceneVisuals(scenes);
+ assert.deepEqual(visuals.map(x=>x.topic),["finance_digital","finance_value","finance_banking","finance_banking"]);
+ assert.ok(visuals.every(v=>v.photo?.topic==="Finance"||v.photo?.topic==="Banking"||v.photo?.topic==="Digital finance"));
+ assert.ok(visuals.every(v=>/money|bank|finance|policy|economics|value/i.test(v.caption)));
+ assert.ok(visuals.every(v=>v.photo?.imageUrl.includes("images.unsplash.com/photo-")));
+ for(let i=1;i<visuals.length;i++)
+  assert.notEqual(visuals[i].photo?.imageUrl,visuals[i-1].photo?.imageUrl);
+});
+test("weak trust and people keywords never cause random lifestyle images",()=>{
+ const scenes=[
+  {kind:"passage",narration:"People trust one another.",fullText:"People trust one another.",range:{start:0,end:25}},
+  {kind:"passage",narration:"It is a complicated issue.",fullText:"It is a complicated issue.",range:{start:26,end:52}}
+ ];
+ assert.deepEqual(buildHudHudSceneVisuals(scenes).map(s=>s.photo),[null,null]);
+});
+test("reject mismatched premium stock/Getty results even when they mention money",()=>{
+ const query="cash banknotes money currency finance economy";
+ const sample={
+  title:"A happy community gathering",source:"gettyimages.com",pageUrl:"https://gettyimages.com/111",
+  thumbnailUrl:"https://gettyimages.com/111.jpg"
+ };
+ assert.equal(safeHudHudSceneImage(sample,query),null);
+ assert.equal(safeHudHudSceneImage({...sample,title:"Money and finance",source:"Unsplash",pageUrl:"https://unsplash.com/photos/cash",thumbnailUrl:"https://images.unsplash.com/photo-finance"},query)?.title,"Money and finance");
+ assert.equal(safeHudHudSceneImage({...sample,title:"Smiling friends taking a selfie",source:"Unsplash",pageUrl:"https://unsplash.com/photos/friends",thumbnailUrl:"https://images.unsplash.com/photo-friends"},query),null);
+});
+test("the HudHud picture stage does not overlap a missing image card or cancel photo prefetch on slide change",()=>{
+ const stage=readFileSync(new URL("../app/hudhud/HudHudFocusStage.tsx",import.meta.url),"utf8");
+ const css=readFileSync(new URL("../app/hudhud/hudhud-focus.css",import.meta.url),"utf8");
+ assert.match(stage,/hudNoVisualCard/);
+ assert.match(stage,/sceneVisual\?\.photo\?\.imageUrl/);
+ assert.match(stage,/slideVisuals\.filter/);
+ assert.match(stage,/\.slice\(0,4\)/);
+ assert.match(stage,/answerKey,welcomeStyleCards/);
+ assert.match(css,/\.hudCardStack\.hudNoVisualCard>\\.hudFocusContent/);
 });
