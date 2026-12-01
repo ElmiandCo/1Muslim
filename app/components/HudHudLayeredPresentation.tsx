@@ -5,6 +5,10 @@ import ProfileQiblaCompass from "./ProfileQiblaCompass";
 import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
 import {buildHudHudSceneVisuals} from "../lib/hudhud-scene-visual";
 import {safeGalleryUrl} from "../search/search-home-gallery-data";
+import {useHudHudTopicImages} from "../search/useHudHudTopicImages";
+import {useHudHudApprovedVideos} from "../search/useHudHudApprovedVideos";
+import {planHudHudMedia,describeHudHudMedia} from "../lib/hudhud-media-director";
+import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import "./hudhud-layered-presentation.css";
 
@@ -17,6 +21,7 @@ type Props={
   fallbackPhoto?:Photo|null;
   onPause?:()=>void;
   onPlayFrom?:(index:number)=>void;
+  onDescribeMedia?:(description:string)=>void;
 };
 
 const compassRequested=(question:string)=>
@@ -31,19 +36,41 @@ const directVideo=(value:string)=>{
   return url&&/\.(?:mp4|webm)(?:[?#]|$)/i.test(url)?url:null;
 };
 const plain=(value:string)=>value.replace(/\*\*|__/g,"").trim();
+const youtubeId=(value:string|null):string|null=>{
+ if(!value)return null;
+ try{
+  const url=new URL(value);
+  if(!["youtube.com","www.youtube.com","m.youtube.com","youtu.be"].includes(url.hostname))return null;
+  const id=url.hostname==="youtu.be"?url.pathname.slice(1):
+   url.searchParams.get("v")||url.pathname.match(/^\/(?:shorts|embed)\/([\w-]{11})/)?.[1]||"";
+  return /^[A-Za-z0-9_-]{11}$/.test(id)?id:null;
+ }catch{return null}
+};
 
 export default function HudHudLayeredPresentation({
- line,question="",storyboard=null,speaking=false,fallbackPhoto=null,onPause,onPlayFrom
+ line,question="",storyboard=null,speaking=false,fallbackPhoto=null,onPause,onPlayFrom,onDescribeMedia
 }:Props){
  const scenes=useMemo(()=>buildHudHudStoryboard(line),[line]);
  const visuals=useMemo(()=>buildHudHudSceneVisuals(scenes),[scenes]);
+ const mediaPlan=useMemo(()=>planHudHudMedia(question,line.content),[question,line.content]);
+ const searchedPhotos=useHudHudTopicImages(question,line.content,Boolean(line.images?.length));
+ const approvedVideos=useHudHudApprovedVideos(mediaPlan);
+ const mediaPhotos=useMemo(()=>(line.images?.length?line.images:searchedPhotos)
+  .filter(photo=>Boolean(safeGalleryUrl(photo.thumbnailUrl)||safeGalleryUrl(photo.imageUrl)))
+  .slice(0,mediaPlan.photoTarget||15),[line.images,searchedPhotos,mediaPlan.photoTarget]);
+ const [photoPage,setPhotoPage]=useState(0);
+ const [showMediaInfo,setShowMediaInfo]=useState(false);
+ const [showVideo,setShowVideo]=useState(false);
+ const [videoPlaying,setVideoPlaying]=useState(false);
+ const [videoIndex,setVideoIndex]=useState(0);
  const [viewIndex,setViewIndex]=useState(0);
  const [front,setFront]=useState<"text"|"media">("text");
  const [browsing,setBrowsing]=useState(false);
  const touchStart=useRef<{x:number;y:number}|null>(null);
  const presentationKey=line.content+"|"+(line.images?.[0]?.imageUrl||"");
  const liveIndex=Math.max(0,Math.min(scenes.length-1,storyboard?.sceneIndex??0));
- useEffect(()=>{setViewIndex(0);setFront("text");setBrowsing(false)},[presentationKey]);
+ useEffect(()=>{setViewIndex(0);setFront("text");setBrowsing(false);
+  setPhotoPage(0);setShowMediaInfo(false);setShowVideo(false);setVideoPlaying(false);setVideoIndex(0)},[presentationKey]);
  useEffect(()=>{if(!browsing)setViewIndex(liveIndex)},[liveIndex,browsing]);
  const chosen=Math.min(Math.max(0,viewIndex),Math.max(0,scenes.length-1));
  const scene=scenes[chosen];
@@ -51,18 +78,30 @@ export default function HudHudLayeredPresentation({
  const video=useMemo(()=>line.matches?.find(match=>/\b(?:video|deepwatch|movie|episode)\b/i.test(match.kind)),[line.matches]);
  const qibla=compassRequested(question);
  const slidePhoto=scene?.kind==="image"||scene?.kind==="image-expanded"?scene.image:
-   scene?.kind==="gallery"?scene.images[0]:undefined;
- const sourcedPhoto=slidePhoto||line.images?.[0];
- const scenePhoto=visuals[chosen]?.photo;
+  scene?.kind==="gallery"?scene.images[0]:undefined;
+ const matchingPhoto=selectHudHudScenePhoto(mediaPhotos,scene?.narration||line.content,question);
+ const rotatingPhoto=mediaPhotos.length?mediaPhotos[chosen%mediaPhotos.length]:null;
+ const sourcedPhoto=slidePhoto||(matchingPhoto&&matchingPhoto!==mediaPhotos[0]?matchingPhoto:rotatingPhoto);
  const matchedSrc=safeGalleryUrl(sourcedPhoto?.thumbnailUrl)||safeGalleryUrl(sourcedPhoto?.imageUrl);
+ const scenePhoto=visuals[chosen]?.photo;
  const themedSrc=safeGalleryUrl(scenePhoto?.imageUrl);
- const photo=matchedSrc?{src:matchedSrc,title:sourcedPhoto?.title||"Relevant photograph",source:sourcedPhoto?.source}:
-   chosen===liveIndex&&fallbackPhoto?.src?fallbackPhoto:
-   themedSrc?{src:themedSrc,title:scenePhoto?.title||"Related visual",source:scenePhoto?.source}:null;
+ const photo=matchedSrc?{src:matchedSrc,title:sourcedPhoto?.title||"Relevant source photograph",source:sourcedPhoto?.source}:
+  chosen===liveIndex&&fallbackPhoto?.src?fallbackPhoto:
+  !mediaPlan.subject&&themedSrc?{src:themedSrc,title:"Illustrative artwork",source:"Illustration"}:null;
  const mapLink=map?safeDestination(map.href):null;
- const videoLink=video?safeDestination(video.href):null;
+ const videoCandidate=approvedVideos[videoIndex]||null;
+ const videoLink=video?safeDestination(video.href):videoCandidate?.url||null;
  const videoSource=videoLink?directVideo(videoLink):null;
- const mediaKind=line.profileAvatar?"avatar":qibla?"qibla":map?"map":video?"video":photo?"photo":"none";
+ const embeddedId=videoCandidate?.videoId||youtubeId(videoLink);
+ const videoPoster=safeGalleryUrl(videoCandidate?.thumbnail)||safeGalleryUrl(video?.image);
+ const hasVideo=Boolean(video||approvedVideos.length);
+ const videoMode=hasVideo&&(showVideo||mediaPlan.videoRequested);
+ const mediaKind=line.profileAvatar?"avatar":qibla?"qibla":map?"map":videoMode?"video":photo?"photo":"none";
+ const groupCount=mediaPhotos.length>1?1+Math.ceil((mediaPhotos.length-1)/3):1;
+ const galleryPhotos=photoPage>0?mediaPhotos.slice(1+(photoPage-1)*3,1+photoPage*3):[];
+ const nextPhotoPage=(direction:number)=>setPhotoPage(old=>Math.max(0,Math.min(groupCount-1,old+direction)));
+ const mediaSummary=describeHudHudMedia(mediaPlan.subject,mediaPhotos,
+  approvedVideos.length?approvedVideos:video?[{title:video.title}]:[]);
  const activeText=scene?.kind==="verse"?scene.verse.english:scene?.kind==="hadith"?scene.hadith.excerpt:
   scene?.kind==="passage"?scene.narration:scene?.kind==="answer"?scene.text:scene?.narration||line.content;
  const displayText=plain(activeText);
@@ -88,7 +127,12 @@ export default function HudHudLayeredPresentation({
    if(!from||event.changedTouches.length!==1)return;
    const dx=event.changedTouches[0].clientX-from.x;
    const dy=event.changedTouches[0].clientY-from.y;
-   if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.3)go(dx<0?1:-1);
+   if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.3){
+    if((event.target as HTMLElement).closest(".hldMedia")&&mediaPhotos.length>1&&!videoMode){
+     nextPhotoPage(dx<0?1:-1);return
+    }
+    go(dx<0?1:-1);
+   }
  };
  const bringForward=(layer:"text"|"media")=>setFront(layer);
  const replay=()=>{setBrowsing(false);onPlayFrom?.(chosen)};
@@ -108,14 +152,64 @@ export default function HudHudLayeredPresentation({
        {mapLink&&<a href={mapLink} target={mapLink.startsWith("/")?undefined:"_blank"} rel="noopener noreferrer">Explore this map ↗</a>}
       </div>:
     mediaKind==="video"?<div className="hldVideo">
-      {videoSource?<video key={videoSource} src={videoSource} controls playsInline preload="metadata" aria-label={video?.title||"Video"}/>:
-       <>{video?.image&&<img src={safeGalleryUrl(video.image)||""} alt="" loading="lazy"/>}
-         {videoLink&&<a href={videoLink} aria-label={"Open video: "+video?.title}>▶ Open {video?.title||"video"}</a>}</>}
+      {videoPlaying&&embeddedId?
+       <iframe key={embeddedId} title={videoCandidate?.title||video?.title||"Video"}
+        src={"https://www.youtube-nocookie.com/embed/"+embeddedId+"?autoplay=1&mute=1&playsinline=1&rel=0"}
+        allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen
+        referrerPolicy="strict-origin-when-cross-origin"/>:
+       videoPlaying&&videoSource?
+        <video src={videoSource} controls playsInline autoPlay muted preload="metadata" aria-label={video?.title||"Video"}/>:
+       <><img src={videoPoster||"/assets/hudhud-logo.PNG"} alt={videoCandidate?.title||video?.title||"Video"} loading="lazy"/>
+         <button type="button" className="hldPlayVideo" onClick={()=>setVideoPlaying(true)}
+          aria-label={"Play "+(videoCandidate?.title||video?.title||"video")+" in HudHud"}>▶ Play source video</button></>}
+      {videoLink&&<a href={videoLink} target="_blank" rel="noopener noreferrer">Original source ↗</a>}
+     </div>:
+    galleryPhotos.length>0?<div className={"hldTripleGallery"+(photoPage%2===0?" tallRight":"")}>
+      {galleryPhotos.map((item,index)=><img key={item.imageUrl+index}
+       src={safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||""}
+       alt={item.title} loading="lazy" referrerPolicy="no-referrer"/>)}
      </div>:
     photo?<><img className="hldPhoto" key={photo.src} src={photo.src} alt={photo.title||"Relevant source photo"} loading="eager" referrerPolicy="no-referrer"/>
       {photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
-    <div className="hldMediaEmpty" aria-label="No verified visual for this slide"><span>HudHud</span></div>}
+    <div className="hldMediaEmpty" aria-label="No verified photograph available">
+      <img src="/assets/hudhud-logo.PNG" alt="" loading="lazy"/>
+      <small>HudHud · exploring</small>
+    </div>}
+   <div className="hldMediaBadge" aria-label="Verified presentation media count">
+    {mediaPhotos.length} {mediaPhotos.length===1?"photo":"photos"}{approvedVideos.length?" · "+approvedVideos.length+" "+(approvedVideos.length===1?"video":"videos"):""}
+   </div>
+   {(mediaPhotos.length>1||hasVideo)&&<nav className="hldMediaNavigation" aria-label="Visual media controls">
+    {mediaPhotos.length>1&&!videoMode&&<>
+      <button type="button" onClick={()=>nextPhotoPage(-1)} disabled={photoPage===0} aria-label="Previous photo group">‹</button>
+      <span>{photoPage===0?"Hero image":photoPage===groupCount-1?"Final photo group":"3-photo gallery"}</span>
+      <button type="button" onClick={()=>nextPhotoPage(1)} disabled={photoPage>=groupCount-1} aria-label="Next photo group">›</button>
+    </>}
+    {hasVideo&&<button type="button" onClick={()=>{
+      setShowVideo(old=>!old);setVideoPlaying(false)
+    }}>{videoMode?"Show photos":"Watch video"}</button>}
+    {videoMode&&approvedVideos.length>1&&<button type="button" onClick={()=>{
+      setVideoIndex(old=>(old+1)%approvedVideos.length);setVideoPlaying(false)
+    }}>Next video ↗</button>}
+   </nav>}
   </div>
+  {showMediaInfo&&<aside className="hldMediaInfo" aria-label="HudHud media descriptions">
+    <button type="button" className="hldMediaClose" onClick={()=>setShowMediaInfo(false)} aria-label="Close media descriptions">×</button>
+    <strong>HudHud's media report</strong>
+    <p>{mediaSummary}</p>
+    {mediaPhotos.length>0&&<ol className="hldMediaCatalog" aria-label="Photos and their sources">
+      {mediaPhotos.map((item,index)=><li key={item.imageUrl+index}>
+       <span>Photo {index+1}: {item.title} · {item.source}</span>
+       {safeDestination(item.pageUrl)&&<a href={safeDestination(item.pageUrl)||"#"} target="_blank" rel="noopener noreferrer">Source ↗</a>}
+      </li>)}
+    </ol>}
+    {approvedVideos.length>0&&<ol className="hldMediaCatalog" aria-label="Videos and their sources">
+      {approvedVideos.map((item,index)=><li key={item.videoId}>
+       <span>Video {index+1}: {item.title} · {item.source}</span>
+       <a href={item.url} target="_blank" rel="noopener noreferrer">Source ↗</a>
+      </li>)}
+    </ol>}
+    {onDescribeMedia&&<button type="button" className="hldMediaSpeak" onClick={()=>onDescribeMedia(mediaSummary)}>▶ Hear HudHud describe</button>}
+   </aside>}
   <article className="hldText" tabIndex={0} aria-label="Bring HudHud's spoken explanation to the front"
     onPointerDownCapture={()=>bringForward("text")} onFocus={()=>bringForward("text")}>
    <header><span className="hldWave" aria-hidden="true">▥</span><strong>{scene?.kind==="verse"?"THE QUR’AN":scene?.kind==="hadith"?"HADITH":"HUDHUD PRESENTING"}</strong></header>
@@ -135,6 +229,7 @@ export default function HudHudLayeredPresentation({
     {storyboard?.playing?<button type="button" onClick={onPause} aria-label="Pause HudHud narration">Ⅱ <span>Pause</span></button>:
      <button type="button" onClick={replay} aria-label="Play HudHud narration from this slide">▶ <span>Resume</span></button>}
     {scenes.length>1&&<button type="button" onClick={()=>go(1)} disabled={chosen===scenes.length-1} aria-label="Next presentation slide">›</button>}
+    <button type="button" onClick={()=>setShowMediaInfo(old=>!old)} aria-label="Describe photos and videos">ⓘ <span>Media</span></button>
   </footer>
   <span className="hldSrOnly" aria-live="polite">{browsing?"Selected presentation slide "+(chosen+1):speaking?"HudHud is speaking":""}</span>
  </section>;

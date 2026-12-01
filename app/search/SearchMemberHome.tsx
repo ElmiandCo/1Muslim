@@ -581,7 +581,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   <div className="smhResponseSpace" data-has-request={request?"true":"false"}>
    <SearchHudHudCardStack line={cardReply} storyboard={homeStoryboard} speaking={speaking}
      preparing={thinking} night={night} question={request?.query||""}
-     onPause={stopAudio} onPlayFrom={sceneIndex=>{
+     onPause={stopAudio} onDescribeMedia={description=>say(description)} onPlayFrom={sceneIndex=>{
        if(!homeImageReply.current)return;
        voiceOnRef.current=true;setHudHudVoiceEnabled(true);setVoiceOn(true);soundIntroGate.current=false;
        const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());player.prime();
