@@ -143,7 +143,15 @@ export default function HudHudLayeredPresentation({
  const embeddedId=videoCandidate?.videoId||youtubeId(videoLink);
  const videoPoster=safeGalleryUrl(videoCandidate?.thumbnail)||safeGalleryUrl(video?.image);
  const hasVideo=Boolean(videoCandidate||video);
- const videoMode=hasVideo&&(showVideo||mediaPlan.videoRequested||Boolean(mediaPlan.videoSubject));
+ const firstTopicalBeat=scenes.findIndex(s=>
+  (s.kind==="passage"||s.kind==="answer")&&
+  (mediaPlan.videoSubject?.includes("hijrah")?/\b(?:hijrah|hijra|migration|abu bakr|cave|makkah|medina|madinah)\b/i:
+   /\b(?:prophet|muhammad|messenger|life|story)\b/i).test(s.narration));
+ const videoBeat=firstTopicalBeat>=0?firstTopicalBeat:scenes.findIndex(s=>s.kind==="passage"||s.kind==="answer");
+ // Biographical video appears on its best narrative beat, NOT repeated on
+ // every slide. Tapping Video always lets the viewer inspect the source.
+ const videoMode=hasVideo&&(showVideo||mediaPlan.videoRequested||
+  Boolean(mediaPlan.videoSubject&&chosen===videoBeat));
  const quoteKey=scene?.kind==="verse"?scene.verse.key:citedVerseKey(scene?.narration||"");
  const [verifiedQuote,setVerifiedQuote]=useState<VerifiedVerse|null>(null);
  useEffect(()=>{
