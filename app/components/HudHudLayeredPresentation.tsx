@@ -11,6 +11,7 @@ import {useHudHudApprovedVideos} from "../search/useHudHudApprovedVideos";
 import {planHudHudMedia,describeHudHudMedia} from "../lib/hudhud-media-director";
 import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
 import {hudHudPhotoIsRelevant,hudHudVideoIsRelevant} from "../lib/hudhud-media-relevance";
+import {hudHudApprovedPlaceVisual} from "../lib/hudhud-visual-places";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import "./hudhud-layered-presentation.css";
 
@@ -43,6 +44,8 @@ const plain=(value:string)=>value.replace(/\*\*|__/g,"").trim();
 type VerifiedVerse={key:string;arabic:string;english:string;translation:string;source?:string};
 const verifiedQuoteCache=new Map<string,VerifiedVerse>();
 const recentPresentedPhotos:string[]=[]; // transient tab-local rotation, no personal data
+const PHOTO_FEEDBACK_KEY="1muslim:hudhud:incorrect-photo-urls:v1";
+const feedbackLimit=60;
 /** Only explicit, verse-numbered Qur’an citations qualify for first-party verified art. */
 const citedVerseKey=(text:string)=>{
  if(!/qur[’\x27]?an|quran|surah|sura|ayah|verse|al-anfal/i.test(text))return null;
@@ -75,6 +78,29 @@ export default function HudHudLayeredPresentation({
  // Even when HudHud returns one image, supplement it with verified topical
  // photographs instead of showing just that one throughout the presentation.
  const searchedPhotos=useHudHudTopicImages(question,line.content,false);
+ // Personal, local-only "not relevant" feedback; do not upload a user's
+ // browsing history or send an unreviewed photo back to image search.
+ const [rejectedPhotoUrls,setRejectedPhotoUrls]=useState<string[]>([]);
+ const [failedPhotoUrls,setFailedPhotoUrls]=useState<string[]>([]);
+ useEffect(()=>{
+  try{
+   const stored=JSON.parse(window.localStorage.getItem(PHOTO_FEEDBACK_KEY)||"[]");
+   if(Array.isArray(stored))setRejectedPhotoUrls(stored.filter((url):url is string=>
+    typeof url==="string"&&Boolean(safeGalleryUrl(url))).slice(-feedbackLimit));
+  }catch{}
+ },[]);
+ const rejectPhoto=(url:string)=>{
+  if(!safeGalleryUrl(url))return;
+  setRejectedPhotoUrls(previous=>{
+   const next=[...previous.filter(item=>item!==url),url].slice(-feedbackLimit);
+   try{window.localStorage.setItem(PHOTO_FEEDBACK_KEY,JSON.stringify(next))}catch{}
+   return next;
+  });
+  setPhotoPage(0);
+ };
+ const imageLoadFailed=(url:string)=>setFailedPhotoUrls(previous=>
+  previous.includes(url)?previous:[...previous,url].slice(-feedbackLimit));
+ const blockedPhotos=new Set([...rejectedPhotoUrls,...failedPhotoUrls]);
  const approvedVideos=useHudHudApprovedVideos(mediaPlan);
  const relevantVideos=useMemo(()=>approvedVideos.filter(clip=>
   hudHudVideoIsRelevant(clip.title,question,mediaPlan.videoSubject)),[approvedVideos,question,mediaPlan.videoSubject]);
@@ -83,10 +109,12 @@ export default function HudHudLayeredPresentation({
   return [...(line.images||[]),...searchedPhotos]
    .filter(photo=>{
     const src=safeGalleryUrl(photo.thumbnailUrl)||safeGalleryUrl(photo.imageUrl);
-    if(!src||seen.has(photo.imageUrl)||!hudHudPhotoIsRelevant(photo.title,visualQuestion,line.content))return false;
+    if(!src||seen.has(photo.imageUrl)||blockedPhotos.has(src)||
+     !hudHudPhotoIsRelevant(photo.title,visualQuestion,line.content)||
+     !hudHudApprovedPlaceVisual(src,visualQuestion,line.content,photo.pageUrl))return false;
     seen.add(photo.imageUrl);return true;
    }).slice(0,Math.max(mediaPlan.photoTarget||3,Math.min(15,line.images?.length||0)));
- },[line.images,searchedPhotos,mediaPlan.photoTarget,visualQuestion,line.content]);
+ },[line.images,searchedPhotos,mediaPlan.photoTarget,visualQuestion,line.content,rejectedPhotoUrls,failedPhotoUrls]);
  const [photoPage,setPhotoPage]=useState(0);
  const [showMediaInfo,setShowMediaInfo]=useState(false);
  const [showVideo,setShowVideo]=useState(false);
@@ -138,18 +166,20 @@ export default function HudHudLayeredPresentation({
    const fresh=[...candidates].filter(item=>{
     if(!item)return false;
     const src=safeGalleryUrl("thumbnailUrl" in item?item.thumbnailUrl:null)||safeGalleryUrl(item.imageUrl);
-    return Boolean(src&&!recentlyShown.has(src));
+    return Boolean(src&&!blockedPhotos.has(src)&&
+     hudHudApprovedPlaceVisual(src,visualQuestion,line.content)&&!recentlyShown.has(src));
    });
    for(const item of [...fresh,...candidates]){
     if(!item)continue;
     const src=safeGalleryUrl("thumbnailUrl" in item?item.thumbnailUrl:null)||safeGalleryUrl(item.imageUrl);
-    if(!src||used.has(src))continue;
+    if(!src||used.has(src)||blockedPhotos.has(src)||
+     !hudHudApprovedPlaceVisual(src,visualQuestion,line.content))continue;
     used.add(src);
     return {src,title:item.title||"Relevant sourced photograph",source:item.source};
    }
    return null; // No source match is better than repeating an unrelated photo.
   });
- },[scenes,mediaPhotos,visuals,visualQuestion]);
+ },[scenes,mediaPhotos,visuals,visualQuestion,rejectedPhotoUrls,failedPhotoUrls,line.content]);
  useEffect(()=>{
   for(const photo of perScenePhotos){
    if(!photo?.src)continue;
@@ -161,7 +191,9 @@ export default function HudHudLayeredPresentation({
  },[presentationKey,perScenePhotos]);
  const photo=perScenePhotos[chosen]||
   (chosen===liveIndex&&fallbackPhoto?.src&&hudHudPhotoIsRelevant(fallbackPhoto.title||"",visualQuestion,scene?.narration||"")&&
-   !perScenePhotos.slice(0,chosen).some(item=>item?.src===fallbackPhoto.src)?
+   !blockedPhotos.has(fallbackPhoto.src)&&
+    hudHudApprovedPlaceVisual(fallbackPhoto.src,visualQuestion,line.content)&&
+    !perScenePhotos.slice(0,chosen).some(item=>item?.src===fallbackPhoto.src)?
     fallbackPhoto:null);
  const mapLink=map?safeDestination(map.href):null;
  const videoCandidate=relevantVideos[videoIndex]||null;
@@ -307,14 +339,16 @@ export default function HudHudLayeredPresentation({
     galleryPhotos.length>0?<div className={"hldTripleGallery"+(photoPage%2===0?" tallRight":"")}>
       {galleryPhotos.map((item,index)=><img key={item.imageUrl+index}
        src={safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||""}
-       alt={item.title} loading="lazy" referrerPolicy="no-referrer"/>)}
+       alt={item.title} loading="lazy" referrerPolicy="no-referrer"
+       onError={()=>imageLoadFailed(safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||"")}/>)}
      </div>:
     mediaKind==="topic"?<div className="hldTopicCanvas" aria-label={"Topic: "+(mediaPlan.subject||"this question")}>
        <span className="hldTopicKicker">HUDHUD · EXPLORING</span>
        <strong>{mediaPlan.subject}</strong>
        <span className="hldTopicCaption">Finding visuals that actually match this topic</span>
       </div>:
-    photo?<><img className="hldPhoto" key={photo.src} src={photo.src} alt={photo.title||"Relevant source photo"} loading="eager" referrerPolicy="no-referrer"/>
+    photo?<><img className="hldPhoto" key={photo.src} src={photo.src} alt={photo.title||"Relevant source photo"} loading="eager" referrerPolicy="no-referrer"
+      onError={()=>imageLoadFailed(photo.src)}/>
       {photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
     <div className="hldMediaEmpty" aria-hidden="true"/>}
   </div>
@@ -338,6 +372,8 @@ export default function HudHudLayeredPresentation({
       {mediaPhotos.map((item,index)=><li key={item.imageUrl+index}>
        <span>Photo {index+1}: {item.title} · {item.source}</span>
        {safeDestination(item.pageUrl)&&<a href={safeDestination(item.pageUrl)||"#"} target="_blank" rel="noopener noreferrer">Source ↗</a>}
+       <button type="button" className="hldMediaReject" aria-label={"Mark photo "+(index+1)+" inaccurate"}
+        onClick={()=>rejectPhoto(safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||"")}>Not relevant</button>
       </li>)}
     </ol>}
     {relevantVideos.length>0&&<ol className="hldMediaCatalog" aria-label="Videos and their sources">

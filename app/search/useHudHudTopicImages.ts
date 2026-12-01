@@ -22,7 +22,10 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  // very first render, regardless of Brave API availability or network delay.
  const curated=useMemo(()=>hasVerifiedImages?[]:hudHudCuratedPlacePhotos(question,answer),
   [question,answer,hasVerifiedImages]);
- const subjects=hasVerifiedImages||!answer.trim()?[]:decision.topics;
+ // Reviewed location photos outrank unverified provider captions. When we
+ // already have a manually checked Hira catalog, do not mix in loosely
+ // matched web results: captions cannot prove an unrelated photo's content.
+ const subjects=hasVerifiedImages||!answer.trim()||curated.length?[]:decision.topics;
  const imageLimit=decision.photoTarget;
  const key=subjects.join("|")+"|"+imageLimit;
  const [data,setData]=useState<{key:string;images:HudHudImage[]}>({key:"",images:[]});
