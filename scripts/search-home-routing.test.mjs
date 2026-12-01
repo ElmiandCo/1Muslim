@@ -41,7 +41,7 @@ test("one-second in-place Search Home reveal is quiet, repeat-safe and motion-sa
   assert.match(styles,/dsIntroArrive 1000ms/);
   assert.match(styles,/@media\(prefers-reduced-motion:reduce\)/);
   // No hard route changes, duplicate logo, fixed splash or layout replacement.
-  assert.doesNotMatch(page.slice(page.indexOf("const [introStage"),page.indexOf("// The same Search Home renders")),/setTimeout\(\(\)=>router\.(?:push|replace)/);
+  assert.doesNotMatch(page.slice(page.indexOf("const [introStage"),page.indexOf("const [entryIntro")),/setTimeout\(\(\)=>router\.(?:push|replace)/);
 });
 
 test("auth routes verified sign-ins to Search Home and preserves explicit deep links",()=>{
