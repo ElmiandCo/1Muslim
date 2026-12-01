@@ -9,13 +9,14 @@ type Destination = {
   label: string;
   detail: string;
   href: string;
-  icon: "posts" | "watch" | "live" | "book" | "prayer" | "compass";
+  icon: "posts" | "watch" | "live" | "book" | "prayer" | "compass" | "message";
 };
 
 const destinations: Destination[] = [
   {label:"Ummah Posts",detail:"What the Ummah is sharing",href:"/posts",icon:"posts"},
   {label:"DeepWatch",detail:"Films, shows and series",href:"/deepwatch",icon:"watch"},
   {label:"LIVE",detail:"Join live conversations",href:"/streaming",icon:"live"},
+  {label:"Messenger",detail:"Your 1Muslim conversations",href:"/messages",icon:"message"},
   {label:"Qur’an",detail:"Read and explore",href:"/quran-library",icon:"book"},
   {label:"Prayer Journey",detail:"Prayer times and learning",href:"/widget-tools/prayer",icon:"prayer"},
   {label:"Qibla",detail:"Open your profile compass",href:"/profile?compass=1",icon:"compass"},
@@ -26,6 +27,7 @@ function FeatureIcon({icon}:{icon:Destination["icon"]}) {
   if(icon==="posts")return <svg {...common}><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>;
   if(icon==="watch")return <svg {...common}><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z" fill="currentColor" stroke="none"/></svg>;
   if(icon==="live")return <svg {...common}><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/><path d="M6.6 6.6a7.6 7.6 0 0 0 0 10.8M17.4 6.6a7.6 7.6 0 0 1 0 10.8M3.7 3.7a11.6 11.6 0 0 0 0 16.6M20.3 3.7a11.6 11.6 0 0 1 0 16.6"/></svg>;
+  if(icon==="message")return <svg {...common}><path d="M4 5.5h16v11H9l-5 3v-14Z"/><path d="M8 10.5h8M8 13.5h5"/></svg>;
   if(icon==="book")return <svg {...common}><path d="M12 5c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1ZM12 5v14"/></svg>;
   if(icon==="prayer")return <svg {...common}><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2M7 3.5 5 5M17 3.5 19 5"/></svg>;
   return <svg {...common}><circle cx="12" cy="12" r="8.5"/><path d="m10 10 6-3-3 7-6 3 3-7z" fill="currentColor" fillOpacity=".13"/><path d="m11 11 3-2-2 4-3 2z"/></svg>;
