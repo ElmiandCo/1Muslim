@@ -61,6 +61,13 @@ export function hudHudImageTopics(question:string,answer:string):string[]{
    /\b(?:1787|1789|united states|american|u\.?s\.?)\b/i.test(question+" "+answer)?"US Constitution":null);
  if(!primary)return [];
  const topics=[primary];
+ // A response that explains the U.S. founding may introduce the Constitution
+ // on a later slide even when the question only mentions the country/date.
+ if(primary!=="US Constitution"&&/\bconstitution\b/i.test(answer)&&
+  /\b(?:1787|1789)\b/.test(answer)&&
+  /\b(?:america|american|united states|founding|constitution)\b/i.test(question+" "+answer)){
+  topics.push("US Constitution");
+ }
  const publicPlace=primary.match(STATE)||primary.match(COUNTRIES);
  if(publicPlace){
   const names=[...answer.matchAll(new RegExp(LANDMARK.source,"gi"))]
