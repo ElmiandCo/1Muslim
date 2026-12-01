@@ -141,14 +141,52 @@ export default function HudHudLayeredPresentation({
        {mapLink&&<a href={mapLink} target={mapLink.startsWith("/")?undefined:"_blank"} rel="noopener noreferrer">Explore this map ↗</a>}
       </div>:
     mediaKind==="video"?<div className="hldVideo">
-      {videoSource?<video key={videoSource} src={videoSource} controls playsInline preload="metadata" aria-label={video?.title||"Video"}/>:
-       <>{video?.image&&<img src={safeGalleryUrl(video.image)||""} alt="" loading="lazy"/>}
-         {videoLink&&<a href={videoLink} aria-label={"Open video: "+video?.title}>▶ Open {video?.title||"video"}</a>}</>}
+      {videoPlaying&&videoCandidate?
+       <iframe key={videoCandidate.videoId} title={videoCandidate.title}
+        src={"https://www.youtube-nocookie.com/embed/"+videoCandidate.videoId+"?autoplay=1&mute=1&playsinline=1&rel=0"}
+        allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen
+        referrerPolicy="strict-origin-when-cross-origin"/>:
+       videoPlaying&&videoSource?
+        <video src={videoSource} controls playsInline autoPlay muted preload="metadata" aria-label={video?.title||"Video"}/>:
+       <><img src={videoPoster||"/assets/hudhud-logo.PNG"} alt={videoCandidate?.title||video?.title||"Video"} loading="lazy"/>
+         <button type="button" className="hldPlayVideo" onClick={()=>setVideoPlaying(true)}
+          aria-label={"Play "+(videoCandidate?.title||video?.title||"video")+" in HudHud"}>▶ Play verified video</button></>}
+      {videoLink&&<a href={videoLink} target="_blank" rel="noopener noreferrer">Original source ↗</a>}
+     </div>:
+    galleryPhotos.length>0?<div className={"hldTripleGallery"+(photoPage%2===0?" tallRight":"")}>
+      {galleryPhotos.map((item,index)=><img key={item.imageUrl+index}
+       src={safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||""}
+       alt={item.title} loading="lazy" referrerPolicy="no-referrer"/>)}
      </div>:
     photo?<><img className="hldPhoto" key={photo.src} src={photo.src} alt={photo.title||"Relevant source photo"} loading="eager" referrerPolicy="no-referrer"/>
       {photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
-    <div className="hldMediaEmpty" aria-label="No verified visual for this slide"><span>HudHud</span></div>}
+    <div className="hldMediaEmpty" aria-label="No verified photograph available">
+      <img src="/assets/hudhud-logo.PNG" alt="" loading="lazy"/>
+      <small>HudHud · exploring</small>
+    </div>}
+   <div className="hldMediaBadge" aria-label="Verified presentation media count">
+    {mediaPhotos.length} {mediaPhotos.length===1?"photo":"photos"}{approvedVideos.length?" · "+approvedVideos.length+" approved "+(approvedVideos.length===1?"video":"videos"):""}
+   </div>
+   {(mediaPhotos.length>1||hasVideo)&&<nav className="hldMediaNavigation" aria-label="Visual media controls">
+    {mediaPhotos.length>1&&!videoMode&&<>
+      <button type="button" onClick={()=>nextPhotoPage(-1)} disabled={photoPage===0} aria-label="Previous photo group">‹</button>
+      <span>{photoPage===0?"Hero image":photoPage===groupCount-1?"Final photo group":"3-photo gallery"}</span>
+      <button type="button" onClick={()=>nextPhotoPage(1)} disabled={photoPage>=groupCount-1} aria-label="Next photo group">›</button>
+    </>}
+    {hasVideo&&<button type="button" onClick={()=>{
+      setShowVideo(old=>!old);setVideoPlaying(false)
+    }}>{videoMode?"Show photos":"Watch video"}</button>}
+    {videoMode&&approvedVideos.length>1&&<button type="button" onClick={()=>{
+      setVideoIndex(old=>(old+1)%approvedVideos.length);setVideoPlaying(false)
+    }}>Next video ↗</button>}
+   </nav>}
   </div>
+  {showMediaInfo&&<aside className="hldMediaInfo" aria-label="HudHud media descriptions">
+    <button type="button" className="hldMediaClose" onClick={()=>setShowMediaInfo(false)} aria-label="Close media descriptions">×</button>
+    <strong>HudHud's media report</strong>
+    <p>{mediaSummary}</p>
+    {onDescribeMedia&&<button type="button" className="hldMediaSpeak" onClick={()=>onDescribeMedia(mediaSummary)}>▶ Hear HudHud describe</button>}
+   </aside>}
   <article className="hldText" tabIndex={0} aria-label="Bring HudHud's spoken explanation to the front"
     onPointerDownCapture={()=>bringForward("text")} onFocus={()=>bringForward("text")}>
    <header><span className="hldWave" aria-hidden="true">▥</span><strong>{scene?.kind==="verse"?"THE QUR’AN":scene?.kind==="hadith"?"HADITH":"HUDHUD PRESENTING"}</strong></header>
@@ -168,6 +206,7 @@ export default function HudHudLayeredPresentation({
     {storyboard?.playing?<button type="button" onClick={onPause} aria-label="Pause HudHud narration">Ⅱ <span>Pause</span></button>:
      <button type="button" onClick={replay} aria-label="Play HudHud narration from this slide">▶ <span>Resume</span></button>}
     {scenes.length>1&&<button type="button" onClick={()=>go(1)} disabled={chosen===scenes.length-1} aria-label="Next presentation slide">›</button>}
+    <button type="button" onClick={()=>setShowMediaInfo(old=>!old)} aria-label="Describe photos and videos">ⓘ <span>Media</span></button>
   </footer>
   <span className="hldSrOnly" aria-live="polite">{browsing?"Selected presentation slide "+(chosen+1):speaking?"HudHud is speaking":""}</span>
  </section>;
