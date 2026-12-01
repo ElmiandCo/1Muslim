@@ -138,7 +138,7 @@ test("full HudHud response floats on a readable card over a separate photo like 
  const page=readFileSync(new URL("../app/hudhud/page.tsx",import.meta.url),"utf8");
  const stage=readFileSync(new URL("../app/hudhud/HudHudFocusStage.tsx",import.meta.url),"utf8");
  const css=readFileSync(new URL("../app/hudhud/hudhud-focus.css",import.meta.url),"utf8");
- assert.match(page,/<HudHudFocusStage welcomeStyleCards/);
+ assert.match(page,/<HudHudFocusStage lines=\{lines\} welcomeStyleCards/);
  assert.match(stage,/welcomeStyleCards\?:boolean/);
  assert.match(stage,/className="hudDeckPhotoCard"/);
  assert.match(stage,/hudWelcomeDeckLayout/);
