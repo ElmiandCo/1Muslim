@@ -40,7 +40,17 @@ export function hudHudImageSubject(question:string,answer=""):string|null{
  }
  for(const regex of [ANIMAL,PRODUCT,LANDMARK,STATE,COUNTRIES,GENERIC]){
   const match=q.match(regex);
-  if(match)return match[1]||match[0];
+  if(match){
+   const name=match[1]||match[0];
+   // Keep explicit year and color for the *exact* car, not a nearby
+   // same-make vehicle. The image search/ranker must see these details.
+   if(regex===PRODUCT&&/\b(?:range rover|mustang|ferrari|lamborghini|porsche|mercedes|bmw|tesla|cybertruck|toyota)\b/i.test(name)){
+    const year=q.match(/\b(?:19[5-9]\d|20\d{2})\b/)?.[0]||"";
+    const color=q.match(/\b(?:white|black|red|blue|yellow|silver|gray|grey|green|brown)\b/i)?.[0]||"";
+    return [year,color,name].filter(Boolean).join(" ");
+   }
+   return name;
+  }
  }
  // UI topics need genuine UI imagery, not photos of paper folders or Nature.
  if(/\b(?:folders?|directories|file manager|file explorer|folder icons?)\b/i.test(q))return "folder icon";
