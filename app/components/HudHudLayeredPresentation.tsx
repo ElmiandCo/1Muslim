@@ -18,6 +18,7 @@ type Props={
   question?:string;
   storyboard?:HudHudStoryboardPlayback|null;
   speaking?:boolean;
+  listening?:boolean;
   fallbackPhoto?:Photo|null;
   onPause?:()=>void;
   onPlayFrom?:(index:number)=>void;
@@ -48,7 +49,7 @@ const youtubeId=(value:string|null):string|null=>{
 };
 
 export default function HudHudLayeredPresentation({
- line,question="",storyboard=null,speaking=false,fallbackPhoto=null,onPause,onPlayFrom,onDescribeMedia
+ line,question="",storyboard=null,speaking=false,listening=false,fallbackPhoto=null,onPause,onPlayFrom,onDescribeMedia
 }:Props){
  const scenes=useMemo(()=>buildHudHudStoryboard(line),[line]);
  const visuals=useMemo(()=>buildHudHudSceneVisuals(scenes),[scenes]);
@@ -231,7 +232,7 @@ export default function HudHudLayeredPresentation({
    </aside>}
   <article className="hldText" tabIndex={0} aria-label="Bring HudHud's spoken explanation to the front"
     onPointerDownCapture={()=>bringForward("text")} onFocus={()=>bringForward("text")}>
-   <header><span className="hldWave" aria-hidden="true">▥</span><strong>{scene?.kind==="verse"?"THE QUR’AN":scene?.kind==="hadith"?"HADITH":"HUDHUD PRESENTING"}</strong></header>
+   <header><span className="hldWave" aria-hidden="true">▥</span><strong>{scene?.kind==="verse"?"THE QUR’AN":scene?.kind==="hadith"?"HADITH":listening?"HUDHUD LISTENING":scene&&!scene.narration.trim()?"HUDHUD · PHOTO":"HUDHUD PRESENTING"}</strong></header>
    <div className="hldTextScroll">
     {scene?.kind==="verse"&&<div className="hldVerse">
        <small>{scene.verse.key}</small>
