@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
 import {chooseHudHudAmbientVisual} from "../app/lib/hudhud-presenter-plan.ts";
+import {hudHudImageSubject} from "../app/lib/hudhud-image-subject.ts";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const card=read("app/search/SearchHudHudCardStack.tsx");
@@ -63,8 +64,8 @@ test("three current membership options render in the real Search Home paired-car
  assert.match(card,/MEMBERSHIPS\.map\(\(tier,index\)=>/);
  assert.match(card,/aria-pressed=\{index===selectedPlan\}/);
  assert.match(card,/setSelectedPlan\(index\)/);
- assert.match(card,/!\s*hasReply&&<nav className="shcTierChooser"/);
- assert.match(card,/data-membership=\{hasReply\?"none":plan\.id\}/);
+ assert.match(card,/!isAnswerMode&&<nav className="shcTierChooser"/);
+ assert.match(card,/data-membership=\{isAnswerMode\?"none":plan\.id\}/);
  assert.ok(style.includes(".shcTierChooser{"));
  assert.ok(style.includes(".shcMemberRate{"));
  assert.ok(style.includes(".shcAtmosphere{"));
@@ -93,7 +94,7 @@ test("Home replaces the old giant passage pane with the speaking two-card scene"
  assert.match(style,/\.shcStack\[data-has-reply="true"\]/);
  assert.match(style,/\.shcStack\[data-has-reply="true"\] \.shcVoiceEntrance/);
  assert.match(style,/\.shcCitedScene/);
- assert.match(card,/key=\{hasReply\?"scene-media-"/);
+ assert.match(card,/key=\{isAnswerMode\?"scene-media-"/);
  assert.match(card,/key=\{hasReply\?"scene-copy-"/);
  assert.match(card,/scene\?\.kind==="verse"/);
  assert.match(card,/scene\?\.kind==="hadith"/);
@@ -103,4 +104,32 @@ test("Home replaces the old giant passage pane with the speaking two-card scene"
  assert.match(card,/scene\.hadith\.sourceUrl/);
  assert.match(card,/rel="noopener noreferrer"/);
  assert.doesNotMatch(card,/\bslide\s*\{index\}|slide counter|slide \d+ of \d+/i);
+});
+
+test("topic visual results match question and never substitute unrelated Nature during reply",()=>{
+ const hook=read("app/search/useHudHudTopicImages.ts");
+ const extractor=read("app/lib/hudhud-image-subject.ts");
+ assert.match(member,/question=\{request\?\.query\|\|""\}/);
+ assert.match(card,/useHudHudTopicImages\(question,line\?\.content\|\|""/);
+ assert.match(card,/const imageUrl=isAnswerMode\?photoUrl:illustration\.imageUrl/);
+ assert.match(card,/style=\{\{backgroundImage:isAnswerMode\?"none"/);
+ assert.match(card,/shcPhotoFallback/);
+ assert.match(hook,/fetch\("\/api\/web-search\/images\?q="/);
+ assert.match(hook,/rankHudHudImageResults\(payload\.results,subject\)/);
+ assert.match(extractor,/spider\[ -\]\?man/);
+ assert.match(style,/\.shcTripleGallery/);
+ assert.match(style,/\.shcGalleryTallRight/);
+ assert.match(card,/onTouchEnd=\{event=>onTouchEnd/);
+ assert.match(card,/sourceImages\.slice\(1\+\(galleryPage-1\)\*3,1\+galleryPage\*3\)/);
+ assert.match(style,/\.shcStack\[data-has-reply="true"\] \.shcPhotoEntrance\{/);
+ assert.match(style,/\.shcPriceLink/);
+});
+
+test("visual subjects are grounded in the user question and exclude private context",()=>{
+ assert.equal(hudHudImageSubject("Who plays Spider-Man in the most recent movies?","Tom Holland plays Spider-Man."),"Spider-Man Tom Holland");
+ assert.equal(hudHudImageSubject("Show me cats sleeping","Cats sleep many hours."),"cats");
+ assert.equal(hudHudImageSubject("Why did this moose do that?","Moose are browsers."),"moose");
+ assert.equal(hudHudImageSubject("What do you know about my profile?","I can help."),null);
+ assert.equal(hudHudImageSubject("Who plays the role in this film?","Tom Holland."),null);
+ assert.equal(hudHudImageSubject("What is a fair business contract?","Consider the terms."),null);
 });
