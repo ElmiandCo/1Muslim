@@ -36,6 +36,16 @@ const directVideo=(value:string)=>{
   return url&&/\.(?:mp4|webm)(?:[?#]|$)/i.test(url)?url:null;
 };
 const plain=(value:string)=>value.replace(/\*\*|__/g,"").trim();
+const youtubeId=(value:string|null):string|null=>{
+ if(!value)return null;
+ try{
+  const url=new URL(value);
+  if(!["youtube.com","www.youtube.com","m.youtube.com","youtu.be"].includes(url.hostname))return null;
+  const id=url.hostname==="youtu.be"?url.pathname.slice(1):
+   url.searchParams.get("v")||url.pathname.match(/^\/(?:shorts|embed)\/([\w-]{11})/)?.[1]||"";
+  return /^[A-Za-z0-9_-]{11}$/.test(id)?id:null;
+ }catch{return null}
+};
 
 export default function HudHudLayeredPresentation({
  line,question="",storyboard=null,speaking=false,fallbackPhoto=null,onPause,onPlayFrom,onDescribeMedia
@@ -82,6 +92,7 @@ export default function HudHudLayeredPresentation({
  const videoCandidate=approvedVideos[videoIndex]||null;
  const videoLink=video?safeDestination(video.href):videoCandidate?.url||null;
  const videoSource=videoLink?directVideo(videoLink):null;
+ const embeddedId=videoCandidate?.videoId||youtubeId(videoLink);
  const videoPoster=safeGalleryUrl(videoCandidate?.thumbnail)||safeGalleryUrl(video?.image);
  const hasVideo=Boolean(video||approvedVideos.length);
  const videoMode=hasVideo&&(showVideo||mediaPlan.videoRequested);
@@ -141,9 +152,9 @@ export default function HudHudLayeredPresentation({
        {mapLink&&<a href={mapLink} target={mapLink.startsWith("/")?undefined:"_blank"} rel="noopener noreferrer">Explore this map ↗</a>}
       </div>:
     mediaKind==="video"?<div className="hldVideo">
-      {videoPlaying&&videoCandidate?
-       <iframe key={videoCandidate.videoId} title={videoCandidate.title}
-        src={"https://www.youtube-nocookie.com/embed/"+videoCandidate.videoId+"?autoplay=1&mute=1&playsinline=1&rel=0"}
+      {videoPlaying&&embeddedId?
+       <iframe key={embeddedId} title={videoCandidate?.title||video?.title||"Video"}
+        src={"https://www.youtube-nocookie.com/embed/"+embeddedId+"?autoplay=1&mute=1&playsinline=1&rel=0"}
         allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen
         referrerPolicy="strict-origin-when-cross-origin"/>:
        videoPlaying&&videoSource?
@@ -185,6 +196,18 @@ export default function HudHudLayeredPresentation({
     <button type="button" className="hldMediaClose" onClick={()=>setShowMediaInfo(false)} aria-label="Close media descriptions">×</button>
     <strong>HudHud's media report</strong>
     <p>{mediaSummary}</p>
+    {mediaPhotos.length>0&&<ol className="hldMediaCatalog" aria-label="Photos and their sources">
+      {mediaPhotos.map((item,index)=><li key={item.imageUrl+index}>
+       <span>Photo {index+1}: {item.title} · {item.source}</span>
+       {safeDestination(item.pageUrl)&&<a href={safeDestination(item.pageUrl)||"#"} target="_blank" rel="noopener noreferrer">Source ↗</a>}
+      </li>)}
+    </ol>}
+    {approvedVideos.length>0&&<ol className="hldMediaCatalog" aria-label="Videos and their sources">
+      {approvedVideos.map((item,index)=><li key={item.videoId}>
+       <span>Video {index+1}: {item.title} · {item.source}</span>
+       <a href={item.url} target="_blank" rel="noopener noreferrer">Source ↗</a>
+      </li>)}
+    </ol>}
     {onDescribeMedia&&<button type="button" className="hldMediaSpeak" onClick={()=>onDescribeMedia(mediaSummary)}>▶ Hear HudHud describe</button>}
    </aside>}
   <article className="hldText" tabIndex={0} aria-label="Bring HudHud's spoken explanation to the front"
