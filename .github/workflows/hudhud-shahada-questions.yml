@@ -1,0 +1,27 @@
+name: HudHud Shahada On-Demand Guidance
+on:
+  push:
+    branches: [feat/hudhud-shahada-on-demand-guidance-20261201]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'app/lib/hudhud-shahada-quick-guidance.ts'
+      - 'app/components/HudHudShahadaV2.tsx'
+      - 'app/components/hudhud-shahada-v2.css'
+      - 'scripts/hudhud-shahada-questions.test.mjs'
+      - '.github/workflows/hudhud-shahada-questions.yml'
+permissions:
+  contents: read
+jobs:
+  shahada-guidance-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Bounded Shahada questions, privacy and mobile source contracts
+        run: node --experimental-strip-types --test scripts/hudhud-shahada-questions.test.mjs
