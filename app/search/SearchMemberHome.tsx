@@ -193,9 +193,21 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     setArriving(true);
    });
   };
+  const onPageShow=(event:PageTransitionEvent)=>{
+   // Safari may restore Home from its page cache without a normal remount.
+   if(!event.persisted||reduced())return;
+   setArriving(false);
+   if(dockReplayFrame.current!==null)cancelAnimationFrame(dockReplayFrame.current);
+   dockReplayFrame.current=requestAnimationFrame(()=>{
+    dockReplayFrame.current=null;
+    setArriving(true);
+   });
+  };
   document.addEventListener("visibilitychange",onVisibility);
+  window.addEventListener("pageshow",onPageShow);
   return()=>{
    document.removeEventListener("visibilitychange",onVisibility);
+   window.removeEventListener("pageshow",onPageShow);
    if(dockReplayFrame.current!==null)cancelAnimationFrame(dockReplayFrame.current);
   };
  },[member?.id]);
