@@ -5,6 +5,7 @@ import HudHudVerseCard from "../components/HudHudVerseCard";
 import type {HudHudPresentation} from "../lib/hudhud-presentation";
 import {buildHudHudStoryboard,type HudHudStoryScene} from "../lib/hudhud-storyboard";
 import {chooseHudHudAmbientVisual} from "../lib/hudhud-presenter-plan";
+import {buildHudHudSceneVisuals,safeHudHudSceneImage} from "../lib/hudhud-scene-visual";
 import {HUDHUD_PHOTO_IDLE_MS,HUDHUD_PHOTO_FADE_MS,HUDHUD_VOICE_INPUT_EVENT,isHudHudPhotoTarget} from "../lib/hudhud-photo-dismiss";
 import type {HudHudOwnAvatar} from "../lib/hudhud-member-actions";
 import "./hudhud-storyboard.css";
@@ -15,6 +16,8 @@ export type HudHudMatch={id:string;kind:string;title:string;href:string;image?:s
 export type HudHudWebResult={title:string;url:string;source:string;description?:string;thumbnailUrl?:string};
 export type HudHudLine={role:"user"|"assistant";content:string;matches?:HudHudMatch[];presentation?:HudHudPresentation;verses?:{key:string;arabic:string;english:string;translation:string;source?:string}[];images?:HudHudImage[];profileAvatar?:HudHudOwnAvatar;webResult?:HudHudWebResult;verifiedHadith?:{verified:true;collection:string;number:string;excerpt:string;sourceUrl:string}};
 export type HudHudStoryboardPlayback={sessionId:string;index:number;sceneIndex:number;activeChar:number;playing:boolean};
+type ScenePhoto={imageUrl:string;source:string;title:string};
+const scenePhotoCache=new Map<string,ScenePhoto[]>();
 type Props={lines:HudHudLine[];sessionId:string;busy:boolean;speakingAt:{sessionId:string;index:number}|null;speechChar:number;
  storyboard?:HudHudStoryboardPlayback|null;onStoryboardInterrupt?:()=>void;onStoryboardReplay?:()=>void;
  persist?:boolean;idleAfterMs?:number;welcomeStyleCards?:boolean};
@@ -193,18 +196,70 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
  // the signed-in Search Home and the full assistant screen.
  const ambient=latest&&!latest.profileAvatar&&!latest.images?.length
   ?chooseHudHudAmbientVisual(latest.content):null;
- // Keep this design restricted to full HudHud, never shared Search/Profile stages.
- const cardArtwork=welcomeStyleCards&&latest&&!latest.profileAvatar
-  ?chooseHudHudAmbientVisual(latest.content):null;
- const cardPhoto=welcomeStyleCards&&latest?.images?.[0]&&!latest.profileAvatar?latest.images[0]:null;
+ // The full-page decorative image follows the CURRENT narration beat,
+ // instead of being locked to the first image or entire answer topic.
+ // Shared Search Home/Profile stages are unchanged.
  const scenes=latest?buildHudHudStoryboard(latest):[];
+ const slideVisuals=welcomeStyleCards?buildHudHudSceneVisuals(scenes):[];
  const storyboardActive=Boolean(storyboard&&storyboard.sessionId===sessionId&&storyboard.index===latestIndex&&scenes.length);
  const sceneIndex=storyboardActive?Math.max(0,Math.min(storyboard!.sceneIndex,scenes.length-1)):0;
  const currentScene=storyboardActive?scenes[sceneIndex]:null;
+ const selectedSlide=storyboardActive?sceneIndex:0;
+ const sceneVisual=slideVisuals[selectedSlide];
+ const [researchedPhotos,setResearchedPhotos]=useState<Record<string,ScenePhoto[]>>({});
+ const sceneSearches=useRef(new Set<string>());
+ const sceneAnswerRef=useRef("");
  const photoOnScreen=Boolean(latest?.images?.length&&(
   currentScene?currentScene.kind==="image"||currentScene.kind==="image-expanded"||currentScene.kind==="gallery"
    :latest.presentation?.kind==="image"));
  const answerKey=sessionId+":"+(latestIndex<0?"none":latestIndex+":"+latest?.content.slice(0,80));
+ // Never send an actual answer or member identity to a third-party photo
+ // search. Only three fixed public topic searches at most per answer;
+ // immediately show source-credited curated images when a provider is slow.
+ useEffect(()=>{
+  if(sceneAnswerRef.current!==answerKey){
+   sceneAnswerRef.current=answerKey;
+   sceneSearches.current.clear();
+  }
+  if(!welcomeStyleCards||!latest||!sceneVisual||!currentScene||
+   sceneVisual.topic==="general"||sceneSearches.current.has(sceneVisual.query)||
+   scenePhotoCache.has(sceneVisual.query)||sceneSearches.current.size>=3)return;
+  const query=sceneVisual.query;
+  sceneSearches.current.add(query);
+  let active=true;
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),6500);
+  void fetch("/api/web-search/images?q="+encodeURIComponent(query),{
+   signal:controller.signal,cache:"force-cache"
+  }).then(async response=>{
+   if(!response.ok)return [];
+   const data=await response.json() as {results?:unknown[]};
+   return (Array.isArray(data.results)?data.results:[])
+    .map(item=>safeHudHudSceneImage(item,query))
+    .filter((photo):photo is ScenePhoto=>photo!==null).slice(0,5);
+  }).then(images=>{
+   if(!active)return;
+   scenePhotoCache.set(query,images);
+   if(scenePhotoCache.size>32)scenePhotoCache.clear();
+   setResearchedPhotos(old=>({...old,[query]:images}));
+  }).catch(()=>{}).finally(()=>clearTimeout(timeout));
+  return()=>{active=false;controller.abort();clearTimeout(timeout)};
+ },[answerKey,welcomeStyleCards,sceneVisual?.query,sceneVisual?.topic,Boolean(currentScene)]);
+ // Rotate the image on every distinct slide, even when two consecutive
+ // passages share the same topic or the provider returned only one photo.
+ const previousSlide=selectedSlide>0?slideVisuals[selectedSlide-1]:null;
+ const photoOptions=sceneVisual?(researchedPhotos[sceneVisual.query]||
+   scenePhotoCache.get(sceneVisual.query)||[]):[];
+ const preferredPhoto=photoOptions.length>0?photoOptions[selectedSlide%photoOptions.length]:null;
+ const duplicateFromPrevious=Boolean(preferredPhoto&&previousSlide&&
+   previousSlide.query===sceneVisual?.query&&photoOptions.length<2);
+ const displayPhoto=!duplicateFromPrevious&&preferredPhoto?{
+   src:preferredPhoto.imageUrl,credit:preferredPhoto.source,
+   label:sceneVisual?.caption||"Related image"
+  } :sceneVisual?{
+   src:sceneVisual.photo.imageUrl,credit:sceneVisual.photo.source,
+   label:sceneVisual.caption
+  }:null;
  const observed=useRef<string|null>(null);
  const asked=useRef(false);
  const touch=useRef<{x:number;y:number;scrollTop:number}|null>(null);
@@ -345,13 +400,15 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
   ||(latest?.presentation?.kind==="image"?latest.images?.[activeImageIndex]:undefined);
  return <div className={"hudFocusSurface"+(historyOpen?" hudHistoryIsOpen":"")+(welcomeStyleCards?" hudWelcomeDeckLayout":"")} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}onClick={event=>{markActivity();if((idle||!visible)&&!busy&&!(photoOnScreen&&photoWasDismissed.current)&&event.target===event.currentTarget)reveal()}} aria-label="HudHud current answer. Swipe down to view previous answers.">
   {latest&&visible&&!busy&&<div key={answerKey+":"+revealCount} ref={cardRef} onScroll={markActivity} className={"hudFocusCard"+(busy?" hudFocusLeaving":"")+(idle?" hudFocusIdle":"")+(photoFading?" hudImageDismissing":"")+(revealCount%2?" hudFrameFromCenter":" hudFrameFromLeft")+(welcomeStyleCards?" hudCardStack":"")+(currentScene&&(currentScene.kind==="image"||currentScene.kind==="image-expanded"||currentScene.kind==="gallery")?" hudCardMediaScene":"")} onClick={()=>{if(idle)reveal()}} aria-live="polite">
-   {welcomeStyleCards&&cardArtwork&&<div className="hudDeckPhotoCard" aria-hidden="true">
-    <img src={cardPhoto?.imageUrl||cardArtwork.day} alt="" loading="eager" referrerPolicy="no-referrer"
-     onError={event=>{const photo=event.currentTarget;const fallback=cardArtwork.day;
-      if(photo.src!==new URL(fallback,window.location.origin).href)photo.src=fallback;
+   {welcomeStyleCards&&displayPhoto&&<div className="hudDeckPhotoCard" aria-hidden="true">
+    <img key={answerKey+":"+selectedSlide+":"+displayPhoto.src}
+     src={displayPhoto.src} alt="" loading="eager" referrerPolicy="no-referrer"
+     onError={event=>{const photo=event.currentTarget;
+      const fallback=sceneVisual?.photo.imageUrl;
+      if(fallback&&photo.src!==new URL(fallback,window.location.origin).href)photo.src=fallback;
      }}/>
-    <span className="hudDeckPhotoLabel">HUDHUD · VISUAL STORY</span>
-    {cardPhoto&&<small className="hudDeckPhotoCredit">{cardPhoto.source}</small>}
+    <span className="hudDeckPhotoLabel">HUDHUD · {displayPhoto.label.toUpperCase()}</span>
+    <small className="hudDeckPhotoCredit">Related visual · {displayPhoto.credit}</small>
    </div>}
    {!welcomeStyleCards&&ambient&&<div className="hudAmbientVisual" aria-hidden="true"
      style={{"--hudAmbientDay":'url("'+ambient.day+'")',"--hudAmbientNight":'url("'+ambient.night+'")'} as CSSProperties}/>}
