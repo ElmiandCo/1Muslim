@@ -2,6 +2,7 @@
 import "./hudhud.css";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import HudHudFocusStage,{type HudHudLine,type HudHudStoryboardPlayback} from "./HudHudFocusStage";
+import HomeHudHudAccessGate from "../search/HomeHudHudAccessGate";
 import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar,requestedIllustratedVerseKey} from "../lib/hudhud-storyboard";
 import {parseHudHudPointCommand,hudHudReviewSceneIndex} from "../lib/hudhud-presenter-plan";
 import {HUDHUD_VOICE_INPUT_EVENT} from "../lib/hudhud-photo-dismiss";
@@ -81,7 +82,7 @@ function Glyph({name}:{name:"menu"|"settings"|"mic"|"plus"|"close"|"send"|"new"|
  return <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 }
 
-export default function HudHudPage(){
+function HudHudPageInner(){
  const router=useRouter();
  // Even Safari's native Back gesture should return to a usable Search Home,
  // not re-trigger the mandatory intro that sent the visitor here.
@@ -845,4 +846,48 @@ export default function HudHudPage(){
     </aside>
    </div>}
  </main>;
+}
+
+/** Gate only the full HudHud route until the unpaid visitor answers Yes/No.
+ * Do not mount the speech/microphone engine behind the choice screen. This
+ * shares the same session decision as Search Home, and never modifies quotas. */
+export default function HudHudPage(){
+ const router=useRouter();
+ const [choice,setChoice]=useState<"checking"|"show"|"done">("checking");
+ const [choiceKey,setChoiceKey]=useState("");
+ useEffect(()=>{
+  let active=true;
+  const controller=new AbortController();
+  const timer=window.setTimeout(()=>controller.abort(),6000);
+  void (async()=>{
+   try{
+    const {data:{user}}=await createClient().auth.getUser();
+    const identity=user?"member:"+user.id+":"+(user.last_sign_in_at||"session"):"guest";
+    const key="1muslim:home-access-choice:v1:"+identity;
+    if(!active)return;
+    setChoiceKey(key);
+    try{if(sessionStorage.getItem(key)==="answered"){setChoice("done");return}}catch{}
+    if(user){
+     // On server entitlement check failures, allow access rather than
+     // showing an incorrect payment prompt to a possibly paid member.
+     try{
+      const response=await fetch("/api/stripe/status",{signal:controller.signal,cache:"no-store"});
+      if(!response.ok){if(active)setChoice("done");return}
+      const data=await response.json() as {unlocked?:boolean};
+      if(data.unlocked===true){if(active)setChoice("done");return}
+     }catch{if(active)setChoice("done");return}
+    }
+    if(active)setChoice("show");
+   }catch{if(active)setChoice("done")}
+  })().finally(()=>window.clearTimeout(timer));
+  return()=>{active=false;controller.abort();window.clearTimeout(timer)};
+ },[]);
+ const answer=(pay:boolean)=>{
+  try{if(choiceKey)sessionStorage.setItem(choiceKey,"answered")}catch{}
+  if(pay){router.push("/membership?plan=security");return}
+  setChoice("done");
+ };
+ if(choice==="checking")return <main className="hgeChecking" role="status" aria-label="Checking HudHud access"><span>1Muslim<small>.Live</small></span><p>Preparing HudHud…</p></main>;
+ if(choice==="show")return <HomeHudHudAccessGate onYes={()=>answer(true)} onNo={()=>answer(false)}/>;
+ return <HudHudPageInner/>;
 }
