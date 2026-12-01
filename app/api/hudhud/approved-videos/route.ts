@@ -16,11 +16,14 @@ export async function GET(request:NextRequest){
  if(cached&&Date.now()-cached.time<120000)return NextResponse.json({videos:cached.videos});
  try{
   // This is a curated library; unapproved uploads never become AI media.
-  const {data,error}=await adminDb().from("islamic_video_registry")
-   .select("video_id,title,categories").eq("status","approved")
-   .ilike("title","%"+key.replace(/[%_]/g,"")+"%").limit(80);
-  if(error)throw error;
-  const videos=(data||[]).filter(row=>
+  let data:Array<{video_id:string|null;title:string|null}>=[];
+  try{
+   const result=await adminDb().from("islamic_video_registry")
+    .select("video_id,title").eq("status","approved")
+    .ilike("title","%"+key.replace(/[%_]/g,"")+"%").limit(80);
+   if(!result.error)data=result.data||[];
+  }catch{/* Continue with the public video provider when DeepWatch is unavailable. */}
+  const videos:ApprovedVideo[]=data.filter(row=>
    /^[A-Za-z0-9_-]{11}$/.test(row.video_id||"")&&typeof row.title==="string")
    .map(row=>{
     const title=clean(row.title);
