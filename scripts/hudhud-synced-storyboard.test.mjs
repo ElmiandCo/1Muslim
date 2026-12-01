@@ -11,26 +11,27 @@ test("single HudHud answer sequences independently sourced image, Quran, cited h
  const line={role:"assistant",content:"Start with kindness. Faith encourages care for others.",
   presentation:{kind:"image",query:"a dog"},images:[image],verses:[verse],verifiedHadith:hadith};
  const story=buildHudHudStoryboard(line);
- assert.deepEqual(story.map(s=>s.kind),["image","verse","hadith","answer"]);
+ assert.deepEqual(story.map(s=>s.kind),["image","image-expanded","verse","hadith","answer"]);
  assert.equal(story[0].image.imageUrl,image.imageUrl);
- assert.equal(story[1].verse.arabic,verse.arabic);
- assert.equal(story[2].hadith.sourceUrl,hadith.sourceUrl);
- assert.equal(story[3].text,"Faith encourages care for others.");
- assert.ok(story.every(s=>s.narration.length>0));
+ assert.equal(story[2].verse.arabic,verse.arabic);
+ assert.equal(story[3].hadith.sourceUrl,hadith.sourceUrl);
+ assert.equal(story[4].text,"Faith encourages care for others.");
+ assert.ok(story.filter(s=>s.kind!=="image-expanded").every(s=>s.narration.length>0));
+ assert.equal(story[1].narration,"","substantive answers get a silent expanded photo");
 });
 test("image requests deliver up to fifteen provider-backed photos in swipeable three-image grids",()=>{
  const photos=Array.from({length:15},(_,i)=>({...image,title:"Photo "+(i+1),
   imageUrl:"https://commons.wikimedia.org/img-"+i+".jpg",
   pageUrl:"https://commons.wikimedia.org/wiki/Photo_"+i}));
  const story=buildHudHudStoryboard({role:"assistant",content:"Here are real photos of cats.",presentation:{kind:"image",query:"cats"},images:photos});
- assert.deepEqual(story.map(s=>s.kind),["image","gallery"]);
+ assert.deepEqual(story.map(s=>s.kind),["image","image-expanded","gallery"]);
  assert.equal(story[0].image.imageUrl,photos[0].imageUrl);
- assert.deepEqual(story[1].images.map(p=>p.imageUrl),photos.slice(1).map(p=>p.imageUrl));
+ assert.deepEqual(story[2].images.map(p=>p.imageUrl),photos.slice(1).map(p=>p.imageUrl));
  const capped=buildHudHudStoryboard({role:"assistant",content:"Here are real photos of cats.",
   presentation:{kind:"image",query:"cats"},images:[...photos,{...image,title:"Sixteenth photo"}]});
- assert.equal(capped[1].images.length,14);
- assert.equal(capped[1].images[13].imageUrl,photos[14].imageUrl);
- assert.equal(capped[1].images.some(p=>p.title==="Sixteenth photo"),false);
+ assert.equal(capped[2].images.length,14);
+ assert.equal(capped[2].images[13].imageUrl,photos[14].imageUrl);
+ assert.equal(capped[2].images.some(p=>p.title==="Sixteenth photo"),false);
  assert.equal(story.at(-1).kind,"gallery","The last scene keeps real photos visible, not a text-only instruction");
  assert.deepEqual(buildHudHudStoryboard({role:"assistant",content:"Here is a photo. Tap it for details.",
   presentation:{kind:"image",query:"a cat"},images:[image]}).map(s=>s.kind),["image","image-expanded"],
@@ -77,19 +78,23 @@ test("image follow-ups ask one useful question and then yield to the existing li
  const gallery=buildHudHudStoryboard({role:"assistant",content:"Here are real photos of cats.",
   presentation:{kind:"image",query:"cats"},images:[image,{...image,imageUrl:"https://commons.wikimedia.org/other.jpg"}]});
  assert.deepEqual(gallery.map(s=>s.kind),["image","gallery"]);
- assert.match(gallery.at(-1).narration,/cat's breed, behavior, or care/);
+ assert.match(gallery[1].narration,/cat's breed, behavior, or care/);
+ assert.equal(gallery[2].narration,"","gallery is quiet before hands-free listening resumes");
  const unknown=buildHudHudStoryboard({role:"assistant",content:"Here is a photo.",
   presentation:{kind:"image",query:"a unique sculpture"},images:[{...image,title:"Unidentified sculpture"}]});
- assert.deepEqual(unknown.map(s=>s.kind),["image"],"no meaningless question or extra voice beat");
+ assert.deepEqual(unknown.map(s=>s.kind),["image","image-expanded"],"preserve image expansion");
+ assert.equal(unknown.at(-1).narration,"","unknown photos do not trigger filler speech");
+ assert.equal(storySceneHoldMs(unknown.at(-1)),700,"quiet visual beat is short");
  const explanation=buildHudHudStoryboard({role:"assistant",
   content:"This Nissan Z has a rich history and specific specifications that we should explain.",
   presentation:{kind:"results",query:"Nissan Z"},images:[car]});
- assert.ok(explanation.every(s=>s.kind!=="image-expanded"),"do not interrupt substantive answers");
+ assert.equal(explanation[1].kind,"image-expanded");
+ assert.equal(explanation[1].narration,"","avoid speaking over substantive answers");
  const detailedPhoto=buildHudHudStoryboard({role:"assistant",
   content:"The Nissan Z uses a twin-turbo V6. Its performance and pricing depend on the model year.",
   presentation:{kind:"image",query:"Nissan Z"},images:[car]});
- assert.deepEqual(detailedPhoto.map(s=>s.kind),["image","answer"],
-  "even short, substantive photo explanations should not be interrupted by a redundant prompt");
+ assert.deepEqual(detailedPhoto.map(s=>s.kind),["image","image-expanded","answer"]);
+ assert.equal(detailedPhoto[1].narration,"","substantive photo explanations get no question");
  assert.equal(hudHudImageClarifyingQuestion("Unspecified photograph"),null);
 });
 test("generic AI-produced hadith claims never become a verified citation scene",()=>{
