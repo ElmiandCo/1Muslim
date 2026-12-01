@@ -63,8 +63,8 @@ test("three current membership options render in the real Search Home paired-car
  assert.match(card,/MEMBERSHIPS\.map\(\(tier,index\)=>/);
  assert.match(card,/aria-pressed=\{index===selectedPlan\}/);
  assert.match(card,/setSelectedPlan\(index\)/);
- assert.match(card,/!\s*hasReply&&<nav className="shcTierChooser"/);
- assert.match(card,/data-membership=\{hasReply\?"none":plan\.id\}/);
+ assert.match(card,/!isAnswerMode&&<nav className="shcTierChooser"/);
+ assert.match(card,/data-membership=\{isAnswerMode\?"none":plan\.id\}/);
  assert.ok(style.includes(".shcTierChooser{"));
  assert.ok(style.includes(".shcMemberRate{"));
  assert.ok(style.includes(".shcAtmosphere{"));
@@ -103,4 +103,23 @@ test("Home replaces the old giant passage pane with the speaking two-card scene"
  assert.match(card,/scene\.hadith\.sourceUrl/);
  assert.match(card,/rel="noopener noreferrer"/);
  assert.doesNotMatch(card,/\bslide\s*\{index\}|slide counter|slide \d+ of \d+/i);
+});
+
+test("topic visual results match question and never substitute unrelated Nature during reply",()=>{
+ const hook=read("app/search/useHudHudTopicImages.ts");
+ const extractor=read("app/lib/hudhud-image-subject.ts");
+ assert.match(member,/question=\{request\?\.query\|\|""\}/);
+ assert.match(card,/useHudHudTopicImages\(question,line\?\.content\|\|""/);
+ assert.match(card,/const imageUrl=isAnswerMode\?photoUrl:illustration\.imageUrl/);
+ assert.match(card,/style=\{\{backgroundImage:isAnswerMode\?"none"/);
+ assert.match(card,/shcPhotoFallback/);
+ assert.match(hook,/fetch\("\/api\/web-search\/images\?q="/);
+ assert.match(hook,/rankHudHudImageResults\(payload\.results,subject\)/);
+ assert.match(extractor,/spider\[ -\]\?man/);
+ assert.match(style,/\.shcTripleGallery/);
+ assert.match(style,/\.shcGalleryTallRight/);
+ assert.match(card,/onTouchEnd=\{event=>onTouchEnd/);
+ assert.match(card,/sourceImages\.slice\(1\+\(galleryPage-1\)\*3,1\+galleryPage\*3\)/);
+ assert.match(style,/\.shcStack\[data-has-reply="true"\] \.shcPhotoEntrance\{/);
+ assert.match(style,/\.shcPriceLink/);
 });
