@@ -74,7 +74,7 @@ export function safeHudHudSceneImage(result:unknown,query:string):{imageUrl:stri
  const pageUrl=safeGalleryUrl(image.pageUrl);
  if(!imageUrl||!pageUrl||typeof image.title!=="string"||typeof image.source!=="string")return null;
  const terms=query.toLowerCase().split(/\W+/).filter(t=>t.length>3&&!["photo","photograph","photography","nature","ancient"].includes(t));
- const description=(image.title+" "+new URL(pageUrl).pathname).toLowerCase();
+ const description=image.title.toLowerCase();
  if(!terms.some(term=>description.includes(term)))return null;
  return {imageUrl,source:image.source.slice(0,70),title:image.title.slice(0,120)};
 }
