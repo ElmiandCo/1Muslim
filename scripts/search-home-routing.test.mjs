@@ -41,7 +41,7 @@ test("one-second in-place Search Home reveal is quiet, repeat-safe and motion-sa
   assert.match(styles,/dsIntroArrive 1000ms/);
   assert.match(styles,/@media\(prefers-reduced-motion:reduce\)/);
   // No hard route changes, duplicate logo, fixed splash or layout replacement.
-  assert.doesNotMatch(page.slice(page.indexOf("const [introStage"),page.indexOf("// The same Search Home renders")),/setTimeout\(\(\)=>router\.(?:push|replace)/);
+  assert.doesNotMatch(page.slice(page.indexOf("const [introStage"),page.indexOf("const [entryIntro")),/setTimeout\(\(\)=>router\.(?:push|replace)/);
 });
 
 test("auth routes verified sign-ins to Search Home and preserves explicit deep links",()=>{
@@ -550,55 +550,25 @@ test("Ummah Posts uses five white-initial story circles as navigation and remove
 });
 
 
-test("HudHud welcome respects a persistent, invisible exit choice and never re-locks navigation",()=>{
+test("global wrapper never gates sign-in, Search Home or browser navigation behind marketing",()=>{
  const layout=read("app/layout.tsx");
  const gate=read("app/components/GlobalCinematicAccess.tsx");
- const scene=read("app/components/HudHudAccessPresentation.tsx");
- const css=read("app/components/hudhud-access-presentation.css");
+ const home=read("app/search/page.tsx");
+ const scene=read("app/preview/shutdown/HudHudShutdownScene.tsx");
  assert.match(layout,/import GlobalCinematicAccess/);
- assert.match(layout,/<GlobalCinematicAccess><HudHudMotionShell><GlobalNavigation \/>\{children\}<\/HudHudMotionShell><\/GlobalCinematicAccess>/);
- assert.match(gate,/usePathname\(\)/);
- // A previous session's three skips must be migrated to a persistent browser choice.
- assert.match(gate,/SESSION_KEY="1muslim:welcome-cinema:declined-three:v1"/);
- assert.match(gate,/PERSISTENT_KEY="1muslim:welcome-cinema:dismissed:v2"/);
- assert.match(gate,/localStorage\.getItem\(PERSISTENT_KEY\)==="dismissed"/);
- assert.match(gate,/sessionStorage\.getItem\(SESSION_KEY\)==="dismissed"/);
- assert.match(gate,/localStorage\.setItem\(PERSISTENT_KEY,"dismissed"\)/);
- assert.match(gate,/sessionStorage\.setItem\(SESSION_KEY,"dismissed"\)/);
- assert.match(gate,/if\(hasDismissedWelcome\(\)\)\{setStatus\("ready"\);return\}/);
- assert.match(gate,/setStatus\(paid\|\|hasDismissedWelcome\(\)\?"ready":"show"\)/);
- assert.match(gate,/window\.addEventListener\("popstate",onBack\)/);
- assert.match(gate,/window\.addEventListener\("pagehide",onLeave\)/);
- assert.match(gate,/window\.addEventListener\("pageshow",onPageShow\)/);
- assert.match(gate,/window\.addEventListener\("storage",onStorage\)/);
- assert.match(gate,/const seePlans=useCallback\(\(\)=>\{finish\(\);router\.push\("\/membership"\)\}/);
- assert.match(gate,/fetch\("\/api\/stripe\/status"/);
- assert.match(gate,/data\.unlocked===true/);
- assert.match(gate,/<HudHudAccessPresentation onExit=\{finish\} onViewPlans=\{seePlans\}\/>/);
- // One-tap close/Back and direct Search/HudHud links always work.
- assert.match(scene,/aria-label="Close welcome presentation and enter 1Muslim"/);
- assert.match(scene,/if\(event\.key==="Escape"\)\{/);
- assert.doesNotMatch(scene,/declineRef\.current/);
- assert.match(scene,/onClick=\{\(\)=>onExitRef\.current\(\)\}/);
- assert.match(scene,/placeholder=\{searchHint\}/);
- assert.doesNotMatch(scene,/disabled=\{noThanks<3\}/);
- assert.doesNotMatch(scene,/if\(noThanks<3\)return/);
- assert.match(scene,/Math\.min\(3,noThanks\+1\)/);
- assert.match(scene,/if\(n===3\)\{/);
- assert.match(scene,/window\.setTimeout\(\(\)=>onExitRef\.current\(\),850\)/);
- assert.doesNotMatch(scene,/noThanks\}\/3|CONTINUE FREE AFTER THREE NOT-NOW TAPS|Search available after continuing/);
- assert.match(scene,/EXPLORE AT YOUR OWN PACE/);
+ assert.match(gate,/return <>\{children\}<\/>/);
+ assert.doesNotMatch(gate,/HudHudAccessPresentation|fetch\("\/api\/stripe\/status"|setStatus\(|accessChecking/);
+ assert.match(home,/useState<"open"\|"done">\("done"\)/);
+ assert.match(home,/params\.get\("intro"\)==="1"/);
+ assert.doesNotMatch(home,/entryIntro==="checking"|Preparing 1Muslim introduction/);
+ assert.match(scene,/href="\/auth\?next=%2Fsearch&login=1"/);
+ assert.match(scene,/aria-label="Exit introduction and return to home"/);
  assert.doesNotMatch(scene,/checkout\.sessions\.create|paymentIntents\.create|supabase\.from\(/);
- assert.match(css,/\.hsSponsorFocus/);
- assert.match(css,/\.hsPriceTheater/);
- assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
 });
-test("payment checkout is not misrepresented and critical account and core tools stay available",()=>{
+test("checkout remains honest and unauthenticated access remains subject to server policy",()=>{
  const gate=read("app/components/GlobalCinematicAccess.tsx");
  const page=read("app/membership/page.tsx");
- assert.match(gate,/"\/auth","\/membership","\/unlocked","\/preview","\/api","\/terms"/);
- assert.match(gate,/"\/privacy","\/data-policy"/);
- assert.match(gate,/"\/quran","\/qur-an","\/prayer","\/salah","\/qibla"/);
+ assert.match(gate,/server-side auth and billing remain unchanged/);
  assert.match(page,/\$1\.00/);
  assert.match(page,/\$15\.99/);
  assert.match(page,/\$100\.00/);

@@ -132,21 +132,15 @@ export default function SearchHub() {
     const timer=window.setTimeout(()=>setIntroStage("done"),1000);
     return()=>window.clearTimeout(timer);
   },[]);
-  // The same Search Home renders for visitors and members; only account actions differ.
-  // Every arrival at Search Home starts with the same original HudHud
-  // warning for both signed-in and signed-out visitors. Direct query/auth
-  // deep links are preserved, as is an explicit recovery bypass ?intro=0.
-  // Search Home itself is not mounted behind the intro, preventing a second
-  // microphone or speech session from running at the same time.
-  const [entryIntro,setEntryIntro]=useState<"checking"|"open"|"done">("checking");
+  // Search Home and sign-in must be usable on first paint. The full-screen
+  // cinematic scene is only shown when a visitor explicitly requests ?intro=1.
+  // Never re-open it automatically after sign-in, refresh or browser Back.
+  const [entryIntro,setEntryIntro]=useState<"open"|"done">("done");
   useEffect(()=>{
     const params=new URLSearchParams(window.location.search);
-    const isDirect=Boolean(params.get("q")?.trim()||params.get("auth")||params.get("next"));
-    // A visitor coming BACK from HudHud must never be redirected into a
-    // new fullscreen welcome/lock scene, including iPhone swipe-back.
-    let returnedFromHudHud=false;
-    try{returnedFromHudHud=window.sessionStorage.getItem("1muslim:hudhud:exit-bypass")==="1"}catch{}
-    setEntryIntro(!isDirect&&!returnedFromHudHud&&params.get("intro")!=="0"?"open":"done");
+    if(params.get("intro")==="1"&&!params.get("auth")&&!params.get("q")){
+      setEntryIntro("open");
+    }
   },[]);
   const dismissEntryIntro=()=>setEntryIntro("done");
   const [account,setAccount]=useState<"checking"|"guest"|"member">("checking");
@@ -296,8 +290,6 @@ export default function SearchHub() {
   const showAuth=authMode!==null;
   // Sign-in keeps users on the actual Search Home, not a second Profile page.
   // Full directory results remain available on explicit /search?q= deep links.
-  if(entryIntro==="checking"&&!showAuth&&!submitted.trim())
-    return <div className="dsPage dsHomeMode" aria-busy="true" aria-label="Preparing 1Muslim introduction"/>;
   if(entryIntro==="open"&&!showAuth&&!submitted.trim()&&!query.trim())
     return <HudHudShutdownScene onExit={dismissEntryIntro}/>;
   if(account==="member"&&!showAuth&&!submitted.trim())return <SearchMemberHome onSignOut={signOut} onOpenResults={term=>commit(term,"push")}/>;

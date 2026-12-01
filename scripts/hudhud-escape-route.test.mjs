@@ -28,8 +28,10 @@ test("iOS back gesture, X button and explicit search link cannot loop into the i
  assert.match(page,/Leave HudHud and return to Search Home without another introduction/);
  assert.match(read("app/hudhud/hudhud.css"),/\.hudPage \.hudAlwaysExit\{/);
  assert.match(page,/aria-label="Exit HudHud to Search Home without reopening introduction"/);
- assert.match(home,/sessionStorage\.getItem\("1muslim:hudhud:exit-bypass"\)==="1"/);
- assert.match(home,/!returnedFromHudHud&&params\.get\("intro"\)!=="0"/);
+ // Search Home no longer needs a stored bypass token after HudHud exit.
+ assert.match(home,/useState<"open"\|"done">\("done"\)/);
+ assert.match(home,/params\.get\("intro"\)==="1"/);
+ assert.doesNotMatch(home,/returnedFromHudHud|entryIntro==="checking"/);
 });
 test("HudHud does not disable keyboard entry when remaining turns reaches zero",()=>{
  const page=read("app/hudhud/page.tsx");

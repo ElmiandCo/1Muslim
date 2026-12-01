@@ -240,6 +240,7 @@ export default function HudHudShutdownScene({onExit}:{onExit?:()=>void}){
    <div className="hsBrand" aria-label="One Muslim"><span className="hsBrandMark">1</span><span>Muslim<span className="hsLive">.Live</span></span></div>
    <div className="hsPreviewFlag"><span className="hsPreviewDot"/> HUDHUD <span className="hsFlagSeparate">/ WELCOME</span></div>
    <div className="hsHeadButtons">
+    <Link className="hsSmallButton" href="/auth?next=%2Fsearch&login=1" aria-label="Sign in to 1Muslim immediately">Sign in</Link>
     <button type="button" ref={initialFocus} className="hsSmallButton" onClick={reset} aria-label="Replay entrance animation">↺ <span>Replay</span></button>
     <Link className="hsSmallButton" href="/search" onClick={event=>{if(onExit){event.preventDefault();onExit()}}} aria-label="Exit introduction and return to home">✕ <span>Exit</span></Link>
    </div>
