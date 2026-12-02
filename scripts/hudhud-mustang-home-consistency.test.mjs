@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
-import {hudHudNamedSceneSubject,hudHudNamedSceneTopics} from "../app/lib/hudhud-scene-topics.ts";
-import {hudHudPhotoIsRelevant} from "../app/lib/hudhud-media-relevance.ts";
-import {selectHudHudScenePhoto} from "../app/lib/hudhud-scene-photo.ts";
 import {buildHudHudStoryboard} from "../app/lib/hudhud-storyboard.ts";
-import {hudHudImageTopics} from "../app/lib/hudhud-image-subject.ts";
-import {planHudHudMedia} from "../app/lib/hudhud-media-director.ts";
+import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
+const media=hudHudMediaTestModules();
+const {hudHudNamedSceneSubject,hudHudNamedSceneTopics}=media.sceneTopics;
+const {hudHudPhotoIsRelevant}=media.relevance;
+const {selectHudHudScenePhoto}=media.scene;
+const {hudHudImageTopics}=media.subject;
+const {planHudHudMedia}=media.director;
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 
 test("narration switches precisely from Empire State Building to Rockefeller Center",()=>{
