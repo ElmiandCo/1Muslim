@@ -21,6 +21,7 @@ on:
       - 'app/api/discover/ask/route.ts'
       - 'scripts/hudhud-natural-turn.test.mjs'
       - 'scripts/hudhud-always-visual-cards.test.mjs'
+      - 'scripts/hudhud-glass-quran-recitation.test.mjs'
       - '.github/workflows/hudhud-natural-turn.yml'
 permissions:
   contents: read
@@ -35,4 +36,4 @@ jobs:
         with:
           node-version: '22'
       - name: Natural voice and growing composer contract
-        run: node --experimental-strip-types --test scripts/hudhud-natural-turn.test.mjs scripts/hudhud-always-visual-cards.test.mjs
+        run: node --experimental-strip-types --test scripts/hudhud-natural-turn.test.mjs scripts/hudhud-always-visual-cards.test.mjs scripts/hudhud-glass-quran-recitation.test.mjs
