@@ -7,6 +7,7 @@ import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {hudHudThoughtfulQuestion} from "../lib/hudhud-conversation-flow";
 import {hudHudExplicitStyle,hudHudRevisionIntent} from "../lib/hudhud-interaction-intelligence";
+import {useHudHudBargeIn} from "../lib/use-hudhud-barge-in";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import SearchFeatureRails from "./SearchFeatureRails";
@@ -80,6 +81,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const [createdImage,setCreatedImage]=useState<HudHudCreatedImage|null>(null);
  const studioMicPausedBefore=useRef(false);
  const [thinking,setThinking]=useState(false);
+ const [revisionPending,setRevisionPending]=useState(false);
  const [nameDraft,setNameDraft]=useState("");
  const [nameEditor,setNameEditor]=useState(false);
  const [nameSaving,setNameSaving]=useState(false);
@@ -434,9 +436,13 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     playHomeImageStory(previous.line,previous.index,at);return;
    }
   }
-  stopRecognition();stopAudio();setHomeStoryboard(null);homeImageReply.current=null;
+  const revising=hudHudRevisionIntent(question)&&Boolean(cardReply);
+  setRevisionPending(revising);
+  stopRecognition();stopAudio();
+  if(!revising){setHomeStoryboard(null);homeImageReply.current=null;}
   userInput.current?.blur();setFocused(false);setSearch("");
-  setVoiceError("");setThinking(true);setCardReply(null);
+  setVoiceError("");setThinking(true);
+  if(!revising)setCardReply(null);
   if(voiceOnRef.current&&hudHudThoughtfulQuestion(question))voicePlayer.current?.playExcitedChirp();
   // Fetch the independent web results while HudHud presents the Home answer.
   // They are reused if the member opens the full search results view.
@@ -566,7 +572,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   }else say(lastSpokenText.current);
  };
  const onReply=(answer:string,line:HudHudLine,index:number)=>{
-  setThinking(false);setCardReply(line);
+  setRevisionPending(false);setThinking(false);setCardReply(line);
   setGalleryReplyImages(Array.isArray(line.images)?line.images:[]);
   // A single TTS/storyboard controls both the image and spoken words.
   if(buildHudHudStoryboard(line).length)playHomeImageStory(line,index);
@@ -575,7 +581,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    if(voiceOnRef.current)say(answer);
   }
  };
- const onSettled=()=>setThinking(false);
+ const onSettled=()=>{setThinking(false);setRevisionPending(false)};
  const startRecognition=()=>{
   if(recognition.current||!autoMicEnabled||thinking||speaking||speechActive.current||micCooldown||paused||document.hidden)return;
   const host=window as SpeechWindow;
@@ -668,6 +674,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   // Voice needs a user gesture on some mobile browsers.
   window.setTimeout(startRecognition,0);
  };
+ const bargeInActive=useHudHudBargeIn({
+  enabled:autoMicEnabled&&micPermission==="granted"&&!paused&&pageVisible&&speaking&&!thinking&&!nameEditor,
+  spokenText:lastSpokenText.current||"",
+  onUtterance:words=>{stopAudio();runQuestion(words,"hudhud")}
+ });
  const submit=(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();runQuestion(search,"search")};
  const saveName=async(e:FormEvent<HTMLFormElement>)=>{
   e.preventDefault();if(!member||nameSaving)return;
@@ -734,7 +745,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     {voiceError&&!voiceNeedsTap&&<button type="button" className={"smhError smhErrorAction"+(voiceOn?" smhErrorNeutral":"")} role="status" onClick={()=>{setVoiceError("");if(!voiceOnRef.current)toggleVoice();else toggleMic()}}>{voiceError}</button>}
   </section>
   <FridayOwnershipCelebration/>
-  <div className="smhResponseSpace" data-has-request={request||createdImage?"true":"false"}
+  {bargeInActive&&<span className="smhSilentBargeHint" role="status">Listening for interruptions · say “wait”</span>}
+   {revisionPending&&thinking&&<span className="smhSilentBargeHint" role="status">Updating with your new factor…</span>}
+   <div className="smhResponseSpace" data-has-request={request||createdImage?"true":"false"}
    onPointerDown={event=>{
     // Only a deliberate presentation-canvas tap resets live speech dictation.
     // Other taps, tier buttons, and search focus never clear the query.
