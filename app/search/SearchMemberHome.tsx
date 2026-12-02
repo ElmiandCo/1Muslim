@@ -803,6 +803,13 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      showHudLabel={showHudLabel}
      onEdit={()=>{stopRecognition();setNameDraft(displayName);setNameEditor(true);setNameError("")}}
     />
+    <div className="smhHeardRow"><HudHudHeardReview listening={listening||bargeInActive}
+      state={speaking?"speaking":thinking?"thinking":listening?"listening":paused?"paused":
+       micPermission==="unsupported"?"unsupported":micPermission!=="granted"?"permission":"ready"}
+      interruptionReady={bargeInActive} voiceOn={voiceOn} liveTranscript={liveTranscript} heardTurns={heardTurns}
+      onToggleMic={()=>{if(bargeInActive&&!listening){setPaused(true);stopRecognition();return}toggleMic()}}
+      onToggleVoice={toggleVoice}
+      onStopSpeaking={()=>{stopAudio();setHomeStoryboard(current=>current?{...current,playing:false}:current)}}/></div>
     <form className="smhSearchForm" onSubmit={submit} role="search" aria-label="Search with HudHud">
       <span className="smhAvatar" aria-label="Your profile avatar"><img src={avatar(member)} alt=""/></span>
       <div className="smhInputWrap">
@@ -834,10 +841,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      </div>}
     {voiceNeedsTap&&voiceOn&&<button type="button" className="smhVoiceReplay" onClick={retryLastVoice} aria-label="Tap to hear HudHud reply">▶ Tap to hear HudHud</button>}
     {voiceError&&!voiceNeedsTap&&<button type="button" className={"smhError smhErrorAction"+(voiceOn?" smhErrorNeutral":"")} role="status" onClick={()=>{setVoiceError("");if(!voiceOnRef.current)toggleVoice();else toggleMic()}}>{voiceError}</button>}
-    <div className="smhHeardRow"><HudHudHeardReview listening={listening||bargeInActive} liveTranscript={liveTranscript} heardTurns={heardTurns}/></div>
   </section>
   <FridayOwnershipCelebration/>
-  {bargeInActive&&<span className="smhSilentBargeHint" role="status">Listening for interruptions · say “wait”</span>}
    {revisionPending&&thinking&&<span className="smhSilentBargeHint" role="status">Updating with your new factor…</span>}
    <div className="smhResponseSpace" data-has-request={request||createdImage?"true":"false"}
    >

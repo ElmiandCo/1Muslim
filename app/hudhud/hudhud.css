@@ -928,3 +928,14 @@
 .hudPage .hudComposerArea>.hhrRoot .hhrOpen{background:rgba(247,251,249,.58);border-color:transparent;box-shadow:none;color:#587a65}
 .hudPage .hudComposerArea>.hhrRoot .hhrPanel{z-index:37}
 @media(max-width:600px){.hudPage .hudComposerArea>.hhrRoot{right:12px;bottom:calc(100% + 3px)}}
+
+/* The always-available voice state rests just above the HudHud composer.
+ * Open controls are capped in height so the conversation remains visible. */
+.hudPage .hudComposerArea>.hhrRoot{right:clamp(16px,3vw,34px);bottom:calc(100% + 4px);
+ z-index:45;max-width:calc(100% - 28px)}
+.hudPage .hudComposerArea>.hhrRoot .hhrOpen{border:0;box-shadow:none;
+ background:transparent;color:#64816f;padding:3px 7px;font-size:11px}
+.hudPage .hudComposerArea>.hhrRoot .hhrOpen:hover,
+.hudPage .hudComposerArea>.hhrRoot .hhrOpen[aria-expanded="true"]{background:#e5f2eb9c}
+.hudPage .hudComposerArea>.hhrRoot .hhrPanel{z-index:46;max-height:min(52dvh,405px)}
+@media(max-width:600px){.hudPage .hudComposerArea>.hhrRoot{right:12px;bottom:calc(100% + 2px)}}
