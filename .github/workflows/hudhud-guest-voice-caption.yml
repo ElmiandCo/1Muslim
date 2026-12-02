@@ -11,7 +11,7 @@ on:
       - scripts/hudhud-guest-voice-caption.test.mjs
       - .github/workflows/hudhud-guest-voice-caption.yml
   push:
-    branches: [feat/hudhud-guest-live-voice-captions-20261202]
+    branches: [fix/hudhud-guest-voice-current-production-20261202]
 permissions:
   contents: read
 jobs:
@@ -24,7 +24,7 @@ jobs:
           node-version: '22'
       - run: npm install --no-audit --no-fund
       - name: Ephemeral captions, source safety and existing guest Home regressions
-        run: node --experimental-strip-types --test scripts/hudhud-guest-voice-caption.test.mjs scripts/search-home-compact-restore.test.mjs
+        run: node --experimental-strip-types --test scripts/hudhud-guest-voice-caption.test.mjs scripts/hudhud-photo-touch-viewport.test.mjs
       - name: TypeScript check
         run: npx tsc --noEmit
       - name: Next production build
