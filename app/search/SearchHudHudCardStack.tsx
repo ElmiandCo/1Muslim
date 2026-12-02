@@ -61,6 +61,14 @@ export default function SearchHudHudCardStack({
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey);
  const [selectedPlan,setSelectedPlan]=useState(0);
+ // The fee description is an onboarding-only speech. From the first real
+ // search onward this exact glass card becomes HudHud's speech/overview box.
+ const [searchedBefore,setSearchedBefore]=useState(false);
+ const firstSearchKey="1muslim:hudhud:home-first-search:v1:"+dragStorageKey;
+ useEffect(()=>{
+  try{setSearchedBefore(localStorage.getItem(firstSearchKey)==="1")}
+  catch{setSearchedBefore(false)}
+ },[firstSearchKey]);
  // A manual switch is attached to the exact answer. A new answer always
  // displays its own presentation immediately, regardless of the old toggle.
  const [membershipChoice,setMembershipChoice]=useState<{line:HudHudLine|null;open:boolean}>({line:null,open:false});
@@ -79,6 +87,12 @@ export default function SearchHudHudCardStack({
  },[]);
  const touchStart=useRef<number|null>(null);
  const hasReply=Boolean(line?.content.trim());
+ const commandCenter=searchedBefore||hasReply||preparing||Boolean(question.trim());
+ useEffect(()=>{
+  if(!hasReply&&!preparing&&!question.trim())return;
+  setSearchedBefore(true);
+  try{localStorage.setItem(firstSearchKey,"1")}catch{}
+ },[hasReply,preparing,question,firstSearchKey]);
  // Two physical cards always stay mounted. Narration overlays them only
  // while active; the original photo and pricing return after the last word.
  const isAnswerMode=false;
@@ -95,9 +109,13 @@ export default function SearchHudHudCardStack({
  useEffect(()=>{
   // No membership photo rotation hidden beneath a live or completed story.
   if(isAnswerMode||presentationVisible)return;
-  const interval=window.setInterval(()=>setGalleryCycle(old=>({
-   previous:old.current,current:(old.current+1)%HOME_GALLERY_PHOTOS.length
-  })),3000);
+  const interval=window.setInterval(()=>setGalleryCycle(old=>{
+   // Avoid sequential/repeated stock photos: the Home visual reel stays
+   // fresh every second while the verified narrated photo remains topic-bound.
+   const amount=HOME_GALLERY_PHOTOS.length;
+   const step=1+Math.floor(Math.random()*(amount-1));
+   return {previous:old.current,current:(Math.max(0,old.current)+step)%amount};
+  }),1000);
   return()=>window.clearInterval(interval);
  },[isAnswerMode,presentationVisible]);
  useEffect(()=>{
@@ -126,8 +144,8 @@ export default function SearchHudHudCardStack({
  const galleryPhoto=galleryCycle.current<0?illustration:HOME_GALLERY_PHOTOS[galleryCycle.current]||illustration;
  const previousGalleryUrl=galleryCycle.previous<0?null:
   HOME_GALLERY_PHOTOS[galleryCycle.previous]?.imageUrl||null;
- const imageUrl=isAnswerMode?photoUrl:galleryPhoto.imageUrl;
- const imageLabel=photoUrl?"HudHud source image · "+(currentPhoto?.source||"Web image"):
+ const imageUrl=isAnswerMode?photoUrl:commandCenter&&photoUrl?photoUrl:galleryPhoto.imageUrl;
+ const imageLabel=commandCenter&&photoUrl?"HudHud source image · "+(currentPhoto?.source||"Web image"):
   isAnswerMode?"":"Illustrative · "+galleryPhoto.source;
  const pageCount=sourceImages.length>1?1+Math.ceil((sourceImages.length-1)/3):1;
  const selectedGallery=galleryPage>0?sourceImages.slice(1+(galleryPage-1)*3,1+galleryPage*3):[];
@@ -138,7 +156,11 @@ export default function SearchHudHudCardStack({
   touchStart.current=null;
   if(Math.abs(delta)>36)goGallery(delta<0?1:-1);
  };
- const status="Explore memberships";
+ const status=commandCenter?"HudHud · Command Center":"Explore memberships";
+ const commandText=(preparing?"HudHud is exploring your question…":
+  (scene?.narration?.trim()||line?.content?.trim()||
+   (welcomeActive&&welcomeText?welcomeText:"Ask HudHud a question. Your latest explanation and spoken words will appear here.")))
+  .replace(/\*\*|__/g,"").slice(0,620);
  const displayNarration=narration.replace(/\*\*|__/g,"").replace(/^\s*[-•]\s*/,"");
  const displayActiveChar=activeChar>0?narration.slice(0,activeChar).replace(/\*\*|__/g,"").replace(/^\s*[-•]\s*/,"").length:0;
 
@@ -148,7 +170,7 @@ export default function SearchHudHudCardStack({
  <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
    data-has-reply="false" data-speaking={speaking?"true":"false"}
    data-preparing={preparing?"true":"false"} data-night={night?"true":"false"}
-   data-membership={isAnswerMode?"none":plan.id} data-scene={scene?.kind||"none"} data-has-photo={imageUrl?"true":"false"}>
+   data-membership={isAnswerMode?"none":plan.id} data-command-center={commandCenter?"true":"false"} data-scene={scene?.kind||"none"} data-has-photo={imageUrl?"true":"false"}>
    <div className="shcAtmosphere" aria-hidden="true"
     style={{backgroundImage:isAnswerMode?"none":'linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.86)),url("'+(night?ambient.night:ambient.day)+'")'}}/>
    {<div key={isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media-"+selectedPlan} style={drag.style("media")} data-card-dragged={drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"}
@@ -164,8 +186,8 @@ export default function SearchHudHudCardStack({
         alt={photo.title||"Relevant source photograph"} loading="lazy" referrerPolicy="no-referrer"
         className={index===0?"shcGalleryTall":""}/>)}
       </div>:
-      imageUrl?<>{previousGalleryUrl&&!isAnswerMode&&<img className="shcCyclePrevious" src={previousGalleryUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
-       <img key={imageUrl} className={previousGalleryUrl&&!isAnswerMode?"shcCycleCurrent":""} src={imageUrl}
+      imageUrl?<>{previousGalleryUrl&&!isAnswerMode&&!(commandCenter&&photoUrl)&&<img className="shcCyclePrevious" src={previousGalleryUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
+       <img key={imageUrl} className={previousGalleryUrl&&!isAnswerMode&&!(commandCenter&&photoUrl)?"shcCycleCurrent":""} src={imageUrl}
         alt={isAnswerMode?currentPhoto?.title||"":galleryPhoto.title} loading="eager" referrerPolicy="no-referrer"/></>:
       <div className="shcPhotoFallback shcBirdFallback" aria-label="HudHud visual companion"><img src="/assets/hudhud-logo.PNG" alt="HudHud white bird with purple accent" loading="eager"/><span>HudHud · your visual companion</span></div>}
      {galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
@@ -186,8 +208,11 @@ export default function SearchHudHudCardStack({
        <span className="shcBars" aria-hidden="true"><i/><i/><i/><i/><i/></span>
        <span>{status}</span>
      </div>
-     {welcomeActive&&welcomeText&&!hasReply?<div className="shcVoiceCopy shcWelcomeCopy" aria-live="polite">
+     {welcomeActive&&welcomeText&&!hasReply&&!commandCenter?<div className="shcVoiceCopy shcWelcomeCopy" aria-live="polite">
        <p><mark>{welcomeText.slice(0,Math.min(welcomeText.length,welcomeChars))}</mark><span>{welcomeText.slice(Math.min(welcomeText.length,welcomeChars),Math.min(welcomeText.length,Math.max(12,welcomeChars+32)))}</span></p>
+      </div>:
+      commandCenter?<div className="shcVoiceCopy shcCommandCopy" aria-live="polite">
+       <p>{commandText}</p>
       </div>:
       isAnswerMode?<div className="shcVoiceCopy shcSceneCopy">
        {preparing?<p>Finding a thoughtful answer for you…</p>:
@@ -211,7 +236,7 @@ export default function SearchHudHudCardStack({
        <p className="shcMemberRate"><Link href={"/membership?plan="+plan.id} className="shcPriceLink" aria-label={"View payment options for "+plan.name}>{plan.rate}<small> {plan.period}</small> ↗</Link></p>
        <p className="shcMemberSummary">{plan.summary}</p>
       </div>}
-     <span className="shcVoiceHint">{hasReply?"HudHud's full response and sources appear below" : isAnswerMode?"Finding relevant imagery and information…" : "Explore our membership options"}</span>
+     <span className="shcVoiceHint">{commandCenter?"HudHud · live answers and visual overviews" : "Explore our membership options"}</span>
     </div>
    </div>
    {!isAnswerMode&&<nav className="shcTierChooser" aria-label="Explore 1Muslim membership tiers">
