@@ -954,7 +954,12 @@ function HudHudPageInner(){
    {busy&&revisionPending&&<span className="hudThinkingAck" role="status">Adding that factor to our research…</span>}
    {busy&&thinkingText&&<span className="hudThinkingAck" role="status" aria-live="polite">{thinkingText}</span>}
    {queryContext&&<span className="hudComposerContextSr">Searching for: {queryContext}</span>}
-   <HudHudHeardReview listening={listening||bargeInActive} liveTranscript={liveTranscript} heardTurns={heardTurns}/>
+   <HudHudHeardReview listening={listening||bargeInActive} liveTranscript={liveTranscript} heardTurns={heardTurns}
+     state={speaking?"speaking":busy?"thinking":listening?"listening":micPaused?"paused":
+      micAccess==="unavailable"?"unsupported":micAccess!=="granted"?"permission":"ready"}
+     interruptionReady={bargeInActive} voiceOn={readAloud}
+     onToggleMic={()=>{if(bargeInActive&&!listening){setMicPaused(true);stopVoice(true);return}startVoice("manual")}}
+     onToggleVoice={()=>saveVoice(!readAloud)} onStopSpeaking={()=>cancelStoryboard(true)}/>
    <form className="hudComposer" onSubmit={ask}>
     <div className={"hudInputPill"+(composerExpanded?" hudInputExpanded":"")}>
      <button className="hudPlus" type="button" aria-label="More HudHud actions" aria-expanded={actionsOpen} onClick={()=>setActionsOpen(!actionsOpen)}><Glyph name="plus"/></button>
