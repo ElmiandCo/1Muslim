@@ -317,9 +317,11 @@ export default function HudHudLayeredPresentation({
   void clip.play().then(()=>{if(verseAudio.current===clip)setVerseReciting(true)})
    .catch(()=>{if(verseAudio.current===clip){verseAudio.current=null;setVerseReciting(false);setVerseAudioError(true)}});
  };
- const showGenerated=Boolean(closingIllustration&&visualIndex===scenes.length-1&&
+ // A real named subject deserves source-backed media. Do not swap
+ // its final slide for unverified AI art or HudHud's own bird logo.
+ const showGenerated=Boolean(closingIllustration&&!mediaPlan.subject&&visualIndex===scenes.length-1&&
   !line.profileAvatar&&!verseData&&!qibla&&!map&&!videoMode);
- const mediaKind=line.profileAvatar?"avatar":verseData?"verse":qibla?"qibla":map?"map":videoMode?"video":showGenerated?"generated":photo?"photo":"bird";
+ const mediaKind=line.profileAvatar?"avatar":verseData?"verse":qibla?"qibla":map?"map":videoMode?"video":showGenerated?"generated":photo?"photo":mediaPlan.subject?"topic":"bird";
  const groupCount=Math.max(1,Math.ceil(mediaPhotos.length/3));
  const galleryPhotos=mediaExpanded&&mediaPhotos.length>=3
   ?mediaPhotos.slice(photoPage*3,photoPage*3+3):[];
@@ -334,8 +336,8 @@ export default function HudHudLayeredPresentation({
  const displayText=plain(activeText);
  // Glass card describes the image, never repeats narration or overlays Arabic.
  const imageDescription=photo?.title?.trim()||"";
- const contextText=verseData?(scene?.kind==="verse"?"":plain(verseData.english)):photo?"":mediaPlan.subject?"Exploring "+mediaPlan.subject:"Visual companion to HudHud's answer";
- const contextLabel=verseData?"QUR’AN · "+verseData.key:photo?"ILLUSTRATIVE IMAGE · "+(photo.source||"WEB SOURCE"):"HUDHUD · VISUAL COMPANION";
+ const contextText=verseData?(scene?.kind==="verse"?"":plain(verseData.english)):photo?"":mediaPlan.subject?"Finding relevant imagery for "+mediaPlan.subject:"Visual companion to HudHud's answer";
+ const contextLabel=verseData?"QUR’AN · "+verseData.key:photo?"SOURCE IMAGE · "+(photo.source||"WEB SOURCE"):mediaPlan.subject?"TOPIC · "+mediaPlan.subject:"HUDHUD · VISUAL COMPANION";
  const activeChar=(storyboard?.playing||playbackPaused)&&chosen===liveIndex?Math.min(Math.max(storyboard?.activeChar??0,0),activeText.length):0;
  const spokenChars=activeChar?plain(activeText.slice(0,activeChar)).length:0;
  const go=(direction:number)=>{
@@ -425,6 +427,11 @@ export default function HudHudLayeredPresentation({
        <img className="hldPhotoCurrent" key={photo.src} src={photo.src} alt={photo.title||"Relevant source photo"} loading="eager" referrerPolicy="no-referrer"
          onError={()=>imageLoadFailed(photo.src)}/>
       </div>{photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
+    mediaKind==="topic"?<div className="hldTopicCanvas" aria-label={"Finding accurate visual references for "+mediaPlan.subject}>
+       <span className="hldTopicKicker">HUDHUD · EXPLORING</span>
+       <strong>{mediaPlan.subject}</strong>
+       <span className="hldTopicCaption">Finding a verified, relevant photograph</span>
+      </div>:
     <div className="hldBirdCanvas" aria-label="HudHud bird visual companion — illustration, not a source photograph">
        <img src="/assets/hudhud-logo.PNG" alt="HudHud white and purple bird" loading="eager"/>
        <span>HUDHUD · YOUR VISUAL COMPANION</span>
