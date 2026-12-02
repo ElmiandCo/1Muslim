@@ -105,3 +105,15 @@ test("shared guest microphone remains synchronous with a real user gesture",()=>
  assert.match(presenter,/onMicStateChange\?\.\(dictation\.active,dictation\.status\)/);
  assert.doesNotMatch(guest,/micToggleRequest/);
 });
+
+test("guest landing uses the real docked glass Command Center, not a membership overlay",()=>{
+ const guest=read("app/search/SearchGuestHudHudHome.tsx");
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/search-guest-member-parity.css");
+ assert.match(guest,/editorial forceCommandCenter onPause=\{toggle\}/);
+ assert.match(card,/forceCommandCenter\|\|searchedBefore\|\|hasReply/);
+ assert.match(css,/\.shcStableRoot>\.shcStack \.shcVoiceEntrance\{/);
+ assert.match(css,/top:calc\(100% \+ 10px\);bottom:auto/);
+ assert.match(css,/overflow-y:auto;overscroll-behavior:contain/);
+ assert.match(css,/margin-bottom:calc\(clamp\(115px,16dvh,158px\) \+ 16px\)/);
+});
