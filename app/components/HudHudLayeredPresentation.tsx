@@ -439,17 +439,17 @@ export default function HudHudLayeredPresentation({
        <img className="hldPhotoCurrent" key={photo.src} src={photo.src} alt={photo.title||"Relevant source photo"} loading="eager" referrerPolicy="no-referrer"
          onError={()=>imageLoadFailed(photo.src)}/>
       </div>{photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
-    <div className="hldTopicCanvas" aria-label={mediaPlan.subject?
-     "Finding accurate visual references for "+mediaPlan.subject:"HudHud spoken explanation"}>
+    <div className="hldTopicCanvas" aria-label={currentNamedPlace||mediaPlan.subject?
+     "Finding accurate visual references for "+(currentNamedPlace||mediaPlan.subject):"HudHud spoken explanation"}>
        <span className="hldTopicKicker">HUDHUD · PRESENTING</span>
-       <strong>{mediaPlan.subject||"Your story"}</strong>
-       <span className="hldTopicCaption">{mediaPlan.subject?
+       <strong>{currentNamedPlace||mediaPlan.subject||"Your story"}</strong>
+       <span className="hldTopicCaption">{currentNamedPlace||mediaPlan.subject?
         "Verified source photograph pending":"Following HudHud's narration"}</span>
       </div>}
   </div>
   {mediaKind==="photo"&&mediaPhotos.length>1&&<button type="button" className="hldExpandGallery" aria-expanded={mediaExpanded}
     onClick={()=>{setMediaExpanded(value=>!value);setPhotoPage(0);setBrowsing(true)}}>
-    {mediaExpanded?"↙ Back to cards":"↗ Expand images"}
+    {mediaExpanded?"↙ Back":"▦ Photos"}
    </button>}
   <button type="button" className="hldCornerBird"
     aria-label={"HudHud media sources and presentation details"}
