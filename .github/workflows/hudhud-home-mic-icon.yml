@@ -21,7 +21,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: npm
       - name: Validate original button behavior and visual contract
         run: node --test scripts/hudhud-home-mic-icon.test.mjs
       - name: Install project dependencies
