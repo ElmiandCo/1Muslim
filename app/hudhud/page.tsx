@@ -959,7 +959,8 @@ function HudHudPageInner(){
       micAccess==="unavailable"?"unsupported":micAccess!=="granted"?"permission":"ready"}
      interruptionReady={bargeInActive} voiceOn={readAloud}
      onToggleMic={()=>{if(bargeInActive&&!listening){setMicPaused(true);stopVoice(true);return}startVoice("manual")}}
-     onToggleVoice={()=>saveVoice(!readAloud)} onStopSpeaking={()=>cancelStoryboard(true)}/>
+     onToggleVoice={()=>saveVoice(!readAloud)} onStopSpeaking={()=>cancelStoryboard(true)}
+     onPlaySpeaking={retryLastVoice} canPlaySpeaking={Boolean(readAloud&&lastVoiceReply.current&&!busy)}/>
    <form className="hudComposer" onSubmit={ask}>
     <div className={"hudInputPill"+(composerExpanded?" hudInputExpanded":"")}>
      <button className="hudPlus" type="button" aria-label="More HudHud actions" aria-expanded={actionsOpen} onClick={()=>setActionsOpen(!actionsOpen)}><Glyph name="plus"/></button>
