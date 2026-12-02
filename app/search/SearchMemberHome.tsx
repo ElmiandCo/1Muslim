@@ -20,6 +20,7 @@ import {hudHudExplicitImageRequest} from "../lib/hudhud-image-creation";
 import ProfileImmersiveStage,{type ProfileSearchRequest} from "../profile/ProfileImmersiveStage";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar} from "../lib/hudhud-storyboard";
+import {hudHudContinuousStory,hudHudStoryVoicePosition,hudHudSafeIllustrationPrompt} from "../lib/hudhud-story-handoff";
 import {parseHudHudPointCommand,hudHudReviewSceneIndex} from "../lib/hudhud-presenter-plan";
 import {HUDHUD_VOICE_INPUT_EVENT} from "../lib/hudhud-photo-dismiss";
 import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
@@ -509,7 +510,41 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    }
   };
   void (async()=>{
-   for(let sceneIndex=first;sceneIndex<scenes.length;sceneIndex++){
+   // One continuous voice clip for a concise multi-scene story.
+   // Images/typed words switch at exact offsets, not separate TTS requests.
+   // Falls back to the existing per-scene player for long stories.
+   const continuous=audible?hudHudContinuousStory(scenes,first):null;
+   if(continuous){
+    lastSpokenText.current=continuous.text;
+    const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
+    let nativeBoundary=false;
+    const update=(char:number)=>{
+     if(epoch!==audioEpoch.current||storyPausedRef.current)return;
+     const step=hudHudStoryVoicePosition(continuous.beats,char);
+     setHomeStoryboard({...target,sceneIndex:step.sceneIndex,activeChar:step.activeChar,playing:true});
+    };
+    const played=await player.play(continuous.text,()=>{
+     if(epoch!==audioEpoch.current)return;
+     setSpeechPending(false);setSpeaking(true);
+    },{
+     onBoundary:char=>{nativeBoundary=true;update(char)},
+     onProgress:(elapsed,duration)=>{
+      if(!nativeBoundary)update(approximateStoryWordChar(continuous.text,elapsed,duration));
+     }
+    });
+    if(epoch!==audioEpoch.current)return;
+    await awaitUnpaused();
+    if(epoch!==audioEpoch.current)return;
+    const last=continuous.beats.at(-1);
+    if(last){
+     setHomeStoryboard({...target,sceneIndex:last.index,activeChar:last.end-last.start,playing:true});
+     await wait(260);
+    }
+    if(!played&&voiceOnRef.current&&!soundIntroGate.current){
+     setVoiceNeedsTap(true);setVoiceError("Tap to hear HudHud. Check your device volume.");
+    }
+    setSpeaking(false);setSpeechPending(false);
+   }else for(let sceneIndex=first;sceneIndex<scenes.length;sceneIndex++){
     await awaitUnpaused();
     if(epoch!==audioEpoch.current||document.hidden)return;
     const scene=scenes[sceneIndex];
