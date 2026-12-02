@@ -52,7 +52,7 @@ export function hudHudMagneticLanding(input:HudHudLandingInput):HudHudLanding{
    top=proposed;
    detour=true;
   }
-  dock=top>=rowBottom-minGap?"below":"above";
+  dock=input.membershipButtons!==false&&top>=rowBottom-minGap?"below":"above";
  }
  // Keep the two cards from occupying essentially the same resting space.
  // Their original partial cinematic overlap is deliberate and is preserved;
