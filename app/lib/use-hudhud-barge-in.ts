@@ -42,10 +42,12 @@ export function hudHudValidBargeIn(heard:string,spoken:string):boolean{
  * Only transcript, not raw audio, is retained briefly in memory. The existing
  * microphone permission and off switch ALWAYS control enabled.
  */
-export function useHudHudBargeIn({enabled,spokenText,onUtterance}:{
+export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim}:{
  enabled:boolean;spokenText:string;onUtterance:(text:string)=>void;
+ onInterim?:(text:string)=>void;
 }):boolean{
  const callback=useRef(onUtterance);callback.current=onUtterance;
+ const partialCallback=useRef(onInterim);partialCallback.current=onInterim;
  const output=useRef(spokenText);output.current=spokenText;
  const [active,setActive]=useState(false);
  useEffect(()=>{
@@ -79,6 +81,8 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance}:{
      }
      if(!phrase.trim())return;
      heard=normalizeSpokenHudHudQuestion(phrase.trim()).slice(0,1300);
+     // Show what was really heard immediately; never wait until after TTS.
+     if(!hudHudSoundsLikeOwnVoice(heard,output.current))partialCallback.current?.(heard);
      if(silence)clearTimeout(silence);
      // Longer gap for an unfinished conjunction keeps a continuing question
      // intact instead of chopping it after "and", "but" or "because".
