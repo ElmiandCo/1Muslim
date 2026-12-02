@@ -1,6 +1,9 @@
 /* Original Search Home glass Command Center: don't expand narration into
    Related/Explore. Keep user-selected media, plan buttons and card geometry. */
 .shcStableRoot .shcStack[data-command-center="true"] .shcVoiceEntrance{
+ /* Independent CSS translate preserves the draggable transform. */
+ translate:0 var(--hudhud-speech-follow-y,0px);
+ transition:translate .7s cubic-bezier(.2,.78,.22,1);
  box-sizing:border-box;
  height:clamp(200px,34svh,310px);
  min-height:0;
@@ -37,10 +40,11 @@
  overflow-wrap:anywhere;
 }
 .shcBelowCardReserve{
- transition:height .5s cubic-bezier(.2,.78,.22,1),
-   min-height .5s cubic-bezier(.2,.78,.22,1);
+ transition:height .7s cubic-bezier(.2,.78,.22,1),
+   min-height .7s cubic-bezier(.2,.78,.22,1);
 }
 @media (prefers-reduced-motion:reduce),(update:slow){
  .shcBelowCardReserve{transition:none!important}
+ .shcStableRoot .shcStack[data-command-center="true"] .shcVoiceEntrance{transition:none!important}
  .shcStableRoot .shcStack[data-command-center="true"] .shcCommandCopy{scroll-behavior:auto}
 }
