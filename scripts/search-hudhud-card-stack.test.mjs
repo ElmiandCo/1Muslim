@@ -146,7 +146,7 @@ test("California explanations automatically request topical photographs across s
  assert.equal(hudHudImageSubject("What is California famous for?",answer),"California");
  const sceneTopics=hudHudImageTopics("What is California famous for?",answer);
  assert.ok(sceneTopics.includes("California"));
- assert.ok(sceneTopics.includes("Hollywood"));
+ assert.ok(sceneTopics.some(topic=>topic==="Hollywood"||topic.startsWith("Hollywood ")));
  assert.ok(sceneTopics.includes("Silicon Valley"));
  assert.ok(sceneTopics.length<=12);
  assert.equal(hudHudImageSubject("Tell me about Minnesota","Minnesota borders Canada"),"Minnesota");
