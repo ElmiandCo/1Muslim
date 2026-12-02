@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {readFileSync} from "node:fs";
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+test("After first submitted query the original membership speech card becomes a persistent HudHud command center",()=>{
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ assert.match(home,/const \[searchedBefore,setSearchedBefore\]=useState\(false\)/);
+ assert.match(home,/const commandCenter=searchedBefore\|\|hasReply\|\|preparing\|\|Boolean\(question\.trim\(\)\)/);
+ assert.match(home,/localStorage\.setItem\(firstSearchKey,"1"\)/);
+ assert.match(home,/data-command-center=\{commandCenter\?"true":"false"\}/);
+ assert.match(home,/commandCenter\?<div className="shcVoiceCopy shcCommandCopy"/);
+ assert.match(home,/const commandText=\(preparing/);
+ assert.match(home,/status=commandCenter\?"HudHud · Command Center":/);
+ assert.match(home,/shcTierChooser/,"membership buttons remain in original location");
+ assert.match(home,/const presentationVisible=hasReply&&!showingMembership/);
+ const speech=read("app/components/HudHudLayeredPresentation.tsx");
+ assert.match(speech,/const displayText=cleanHudHudPresentationText/);
+ assert.match(speech,/const spokenChars=activeChar\?/);
+});
+test("An unobstructed picture tap alternates front and back and bounces for a full second",()=>{
+ const drag=read("app/components/useHudHudCardPositions.ts");
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const layered=read("app/components/HudHudLayeredPresentation.tsx");
+ const css=read("app/search/search-hudhud-cards.css");
+ assert.match(drag,/setFront\(old=>old==="media"\?"text":"media"\)/);
+ assert.match(drag,/if\(stillTap\)toggleMedia\(\)/);
+ assert.match(drag,/setTimeout\(\(\)=>setMediaTapActive\(false\),1050\)/);
+ assert.match(home,/data-media-pulse=\{drag\.mediaTapActive\?/);
+ assert.match(layered,/data-media-pulse=\{drag\.mediaTapActive\?/);
+ assert.match(css,/animation:shcMediaTapPopA 1s/);
+ assert.match(css,/animation:shcMediaTapPopB 1s/);
+ assert.doesNotMatch(home,/onPointerDownCapture=\{\(\)=>drag\.setFront\("media"\)\}/);
+});
+test("Idle photo reel can show hijabis plus secular topics, refreshes every second with no duplicate",()=>{
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const photos=read("app/search/search-home-gallery-data.ts");
+ const style=read("app/search/search-hudhud-cards.css");
+ assert.match(home,/setInterval\(\(\)=>setGalleryCycle/);
+ assert.match(home,/\}\),1000\)/);
+ assert.match(home,/1\+Math\.floor\(Math\.random\(\)\*\(amount-1\)\)/);
+ assert.match(home,/if\(isAnswerMode\|\|presentationVisible\)return/);
+ assert.match(photos,/topic:"Community".*Muslim women and community/);
+ assert.match(photos,/topic:"Qibla".*Architecture and Qibla stories/);
+ assert.match(photos,/topic:"Cars".*Cars and road trips/);
+ assert.match(style,/shcPhotoFloat img\.shcCycleCurrent\{animation:shcExplorePhotoFade 1s/);
+});
