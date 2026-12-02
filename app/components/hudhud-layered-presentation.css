@@ -424,9 +424,9 @@
  box-shadow:0 3px 15px #1a35553a;font:750 11px/1.25 system-ui,sans-serif}
 .hldExpandGallery:focus-visible{outline:3px solid #5b539c;outline-offset:3px}
 .hldDeck[data-expanded="true"]{height:clamp(490px,77dvh,780px)}
-.hldDeck[data-expanded="true"] .hldMedia{height:77%;width:100%;right:0}
+.hldDeck[data-expanded="true"] .hldMedia,.hldDeck[data-expanded="true"][data-media] .hldMedia{height:77%!important;width:100%;right:0}
 .hldDeck[data-expanded="true"] .hldContextCard{display:none}
-.hldDeck[data-expanded="true"] .hldText{height:25%}
+.hldDeck[data-expanded="true"] .hldText,.hldDeck[data-expanded="true"][data-media] .hldText{height:25%!important}
 @keyframes hldBirdFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
 @keyframes hldContextArrive{from{opacity:0;transform:translateY(11px)}to{opacity:1;transform:none}}
 .shcStack.shcLayeredActive{height:clamp(355px,50dvh,510px)!important}
