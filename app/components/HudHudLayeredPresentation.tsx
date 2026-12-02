@@ -349,7 +349,7 @@ export default function HudHudLayeredPresentation({
    }
  };
  const bringForward=(layer:"text"|"media")=>setFront(layer);
- return <section className="hldDeck" data-front={front} data-media={mediaKind} data-expanded={mediaExpanded?"true":"false"}
+ return <section className="hldDeck" data-front={front} data-media={mediaKind} data-expanded={mediaExpanded&&mediaKind==="photo"?"true":"false"}
   data-resting={Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking)} aria-label="HudHud floating image, context and narration cards"
    onTouchStart={touchBegin} onTouchEnd={touchFinish} onTouchCancel={()=>{touchStart.current=null}}
    onKeyDown={keyNav}>
@@ -363,7 +363,7 @@ export default function HudHudLayeredPresentation({
     mediaKind==="qibla"?<div className="hldCompass"><ProfileQiblaCompass/></div>:
     mediaKind==="verse"&&verseData?<div className="hldQuranArt hudVersePresentation">
        <span className="hldQuranKicker">القرآن الكريم</span>
-       <HudHudVerseCard verseKey={verseData.key} verseData={verseData} href="/quran-library" featured
+       <HudHudVerseCard verseKey={verseData.key} verseData={verseData} href={"/quran-library?verse="+encodeURIComponent(verseData.key)} featured
         spokenChars={scene?.kind==="verse"&&(storyboard?.playing||playbackPaused)?Math.max(0,storyboard?.activeChar??0):undefined}/>
       </div>:
     mediaKind==="map"?<div className="hldMap">
