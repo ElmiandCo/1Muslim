@@ -771,6 +771,17 @@
 
 /* The visual director never changes cards faster than a full one-second
    dissolve. Its silent 3-second night cue never captures pointer or audio. */
+.hldDeck[data-day-cue="true"]::after{
+ content:"";position:absolute;inset:0;z-index:8;pointer-events:none;
+ border-radius:26px;
+ background:radial-gradient(circle at 68% 20%,rgba(255,239,169,.72),transparent 64%);
+ animation:hldDayQuietCue 3s ease-in-out both;
+}
+@keyframes hldDayQuietCue{
+ 0%,100%{opacity:0}
+ 45%{opacity:.42}
+ 75%{opacity:.18}
+}
 .hldDeck[data-night-cue="true"]::after{
  content:"";position:absolute;inset:0;z-index:8;pointer-events:none;
  border-radius:26px;background:#070e22;
@@ -810,6 +821,6 @@
  background:transparent;border:0;color:#45685b;cursor:pointer;font-size:21px;
 }
 @media(prefers-reduced-motion:reduce){
- .hldDeck[data-night-cue="true"]::after{display:none!important}
+ .hldDeck[data-night-cue="true"]::after,.hldDeck[data-day-cue="true"]::after{display:none!important}
  .hldIdleOffer{animation:none!important}
 }
