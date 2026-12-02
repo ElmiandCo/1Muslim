@@ -12,6 +12,7 @@ import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
 
 type Props={
   line?:HudHudLine|null;
+  closingIllustration?:{src:string;title:string}|null;
   storyboard?:HudHudStoryboardPlayback|null;
   speaking?:boolean;
   listening?:boolean;
@@ -49,7 +50,7 @@ function sceneIllustration(text:string){
  * starts voice, or issues AI requests. Both guest and member Home use it.
  */
 export default function SearchHudHudCardStack({
- line=null,storyboard=null,speaking=false,listening=false,preparing=false,playbackPaused=false,
+ line=null,closingIllustration=null,storyboard=null,speaking=false,listening=false,preparing=false,playbackPaused=false,
  introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",onPause,onPlayFrom,onDescribeMedia
 }:Props){
  const [selectedPlan,setSelectedPlan]=useState(0);
@@ -197,7 +198,7 @@ export default function SearchHudHudCardStack({
  </section>
  {hasReply&&line&&<div className="shcStoryOverlay" data-active={presentationVisible?"true":"false"}
    aria-hidden={!presentationVisible}>
-   <HudHudLayeredPresentation line={line} question={question} storyboard={storyboard}
+   <HudHudLayeredPresentation line={line} question={question} storyboard={storyboard} closingIllustration={closingIllustration}
     speaking={speaking} listening={listening} playbackPaused={playbackPaused}
     fallbackPhoto={photoUrl?{src:photoUrl,title:currentPhoto?.title||"Related photograph",source:currentPhoto?.source}:null}
     onPause={onPause}
