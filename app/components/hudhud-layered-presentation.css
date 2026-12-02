@@ -496,3 +496,130 @@
  .hldDeck[data-resting="true"] .hldContextCard,
  .hldDeck .hldText header strong,.hldDeck .hldText .hldWave{transition:none!important}
 }
+
+/* HudHud glass presentation (Dec 1): follow the existing member preview's
+   hero-image + floating frosted label aesthetic. The main spoken card lives
+   underneath; its transcript is never duplicated in the floating image label. */
+.hldDeck:not([data-media="verse"]) .hldMedia,
+.hldDeck:not([data-media="verse"])[data-media] .hldMedia{
+ top:0;right:0;width:100%;height:69%;border-radius:26px;
+}
+.hldDeck:not([data-media="verse"]) .hldContextCard{
+ top:46%;left:2%;width:min(81%,590px);min-height:62px;max-height:18%;
+ padding:12px 18px;border-radius:24px;
+ border:1px solid #fffefac9;background:rgba(255,255,255,.84);
+ box-shadow:0 12px 33px #1d35432b;
+ -webkit-backdrop-filter:blur(19px);backdrop-filter:blur(19px);
+ overflow:auto;pointer-events:auto;
+}
+.hldDeck:not([data-media="verse"]) .hldText,
+.hldDeck:not([data-media="verse"])[data-media] .hldText{
+ bottom:0;left:1%;width:98%;height:28%;min-height:102px;
+ padding:14px 19px;border-radius:24px;
+}
+.hldContextCard .hldImageDescription{
+ display:block;white-space:normal;overflow:visible;
+ font:690 clamp(15px,2.8vw,24px)/1.25 system-ui,sans-serif;
+ letter-spacing:-.025em;color:#203d37;
+}
+.hldContextCard .hldContextLabel{letter-spacing:.13em;color:#4c8276}
+.hldDeck:not([data-media="verse"]) .hldContextCard p{font:540 12px/1.35 system-ui,sans-serif;color:#536e64}
+.hldDeck .hldContextCard small{color:#668078}
+.hldDeck .hldContextCard .hldVerseAudioControls{
+ display:flex;gap:9px;align-items:center;justify-content:space-between;flex-wrap:wrap;
+}
+.hldDeck .hldVersePlay{
+ flex:none;min-height:36px;border:1px solid #c6ddd5;border-radius:999px;
+ background:#e4f2ec;color:#245a4f;padding:7px 13px;
+ font:740 12px/1.25 system-ui,sans-serif;cursor:pointer;
+}
+.hldDeck .hldVersePlay:focus-visible{outline:3px solid #278f77;outline-offset:2px}
+/* Scripture has its own layout mode: the verified Arabic art is the cover,
+   never buried under English cards. English translation is in the separate
+   narration panel below. The source and Arabic-reciter controls sit between. */
+.hldDeck[data-media="verse"]{
+ height:clamp(590px,79dvh,810px)!important;min-height:590px!important;
+}
+.hldDeck[data-media="verse"] .hldMedia,
+.hldDeck[data-media="verse"][data-media] .hldMedia{
+ position:absolute;top:0;left:0;right:0;width:100%;height:61%;
+ border-radius:25px;background:#fdf8eb;
+ box-shadow:0 16px 35px #4e462222;
+}
+.hldDeck[data-media="verse"] .hldQuranArt{
+ width:100%;height:100%;min-height:0;overflow:auto;
+ padding:17px clamp(15px,3vw,36px) 25px;
+}
+.hldDeck[data-media="verse"] .hldQuranArt .hudVerseCard{
+ flex:0 0 auto;min-height:0;width:100%;height:auto;overflow:visible;
+ padding-bottom:10px;
+}
+.hldDeck[data-media="verse"] .hldQuranArt .hudVerseArabic{
+ display:block;white-space:normal;overflow-wrap:normal;word-break:normal;
+ font-size:clamp(24px,4vw,38px);line-height:1.95;text-wrap:pretty;
+}
+/* The verified translation is provided ONCE, under the Arabic cover,
+   in the existing spoken narration card—not repeated inside the artwork. */
+.hldDeck[data-media="verse"] .hldQuranArt .hudVerseEnglish,
+.hldDeck[data-media="verse"] .hldQuranArt .hudVerseTranslationCredit{display:none!important}
+.hldDeck[data-media="verse"] .hldContextCard{
+ z-index:5;top:63%;left:2%;width:96%;height:auto;max-height:11%;
+ min-height:58px;border:1px solid #dfebe4;
+ border-radius:17px;background:rgba(255,255,255,.96);
+ box-shadow:0 5px 18px #18372b16;
+ padding:9px 14px;overflow:auto;pointer-events:auto;
+}
+.hldDeck[data-media="verse"] .hldText,
+.hldDeck[data-media="verse"][data-media] .hldText{
+ z-index:4;left:1%;width:98%;bottom:0;height:24%;min-height:137px;
+ border-radius:22px;padding:13px 17px;
+ box-shadow:0 8px 24px #18372b18;
+}
+.hldDeck[data-media="verse"] .hldTextScroll{overflow:auto;min-height:0}
+.hldDeck[data-media="verse"] .hldTextScroll p{font-size:clamp(16px,2.55vw,23px)!important;line-height:1.52!important}
+.hldDeck[data-media="verse"] .hldCornerBird{top:10px;right:10px}
+.shcStack.shcLayeredActive:has(>.hldDeck[data-media="verse"]){
+ height:clamp(590px,79dvh,810px)!important;
+}
+.hudDualLayeredStage>.hldDeck[data-media="verse"]{
+ height:clamp(590px,79dvh,810px)!important;
+}
+@media(max-width:650px){
+ .hldDeck:not([data-media="verse"]) .hldMedia,
+ .hldDeck:not([data-media="verse"])[data-media] .hldMedia{
+  top:0;right:0;width:100%;height:70%;border-radius:22px;
+ }
+ .hldDeck:not([data-media="verse"]) .hldContextCard{
+  left:2%;top:47%;width:83%;min-height:62px;max-height:20%;
+  padding:10px 13px;border-radius:19px;
+ }
+ .hldDeck:not([data-media="verse"]) .hldText,
+ .hldDeck:not([data-media="verse"])[data-media] .hldText{
+  bottom:0;left:1%;width:98%;height:28%;min-height:108px;
+  padding:12px 14px;border-radius:19px;
+ }
+ .hldDeck .hldContextCard .hldImageDescription{font-size:clamp(14px,4.1vw,19px)}
+ .hldDeck[data-media="verse"]{
+  height:clamp(615px,82dvh,830px)!important;min-height:615px!important;
+ }
+ .hldDeck[data-media="verse"] .hldMedia,
+ .hldDeck[data-media="verse"][data-media] .hldMedia{height:60%;border-radius:20px}
+ .hldDeck[data-media="verse"] .hldQuranArt{padding:12px 13px 18px}
+ .hldDeck[data-media="verse"] .hldQuranArt .hudVerseArabic{
+  font-size:clamp(23px,5.3vw,31px);line-height:1.85;
+ }
+ .hldDeck[data-media="verse"] .hldContextCard{
+  top:61.5%;left:1%;width:98%;max-height:12%;min-height:63px;padding:8px 12px;
+ }
+ .hldDeck[data-media="verse"] .hldText,
+ .hldDeck[data-media="verse"][data-media] .hldText{
+  bottom:0;left:1%;width:98%;height:24%;min-height:138px;padding:12px 14px;
+ }
+ .shcStack.shcLayeredActive:has(>.hldDeck[data-media="verse"]),
+ .hudDualLayeredStage>.hldDeck[data-media="verse"]{
+  height:clamp(615px,82dvh,830px)!important;
+ }
+}
+@media(forced-colors:active){
+ .hldDeck .hldContextCard,.hldDeck .hldVersePlay{background:Canvas;color:CanvasText;border:2px solid CanvasText}
+}
