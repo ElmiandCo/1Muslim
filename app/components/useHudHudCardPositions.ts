@@ -201,7 +201,7 @@ export function useHudHudCardPositions(storageKey:string){
  const glide=(kind:HudHudCardKind,rerouted:boolean)=>{
   setLanding(old=>({...old,[kind]:rerouted?"reroute":"normal"}));
   if(landingTimer.current!==null)clearTimeout(landingTimer.current);
-  landingTimer.current=setTimeout(()=>setLanding({media:null,text:null}),760);
+  landingTimer.current=setTimeout(()=>setLanding({media:null,text:null}),kind==="media"&&rerouted?1080:760);
  };
  const gripProps=(kind:HudHudCardKind)=>{
   const start=(event:PointerEvent<HTMLButtonElement>)=>{
