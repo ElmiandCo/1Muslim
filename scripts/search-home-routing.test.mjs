@@ -108,7 +108,7 @@ test("signed-in Search Home is the actual personalized experience, not the old P
  const stage=read("app/profile/ProfileImmersiveStage.tsx");
  const focus=read("app/hudhud/HudHudFocusStage.tsx");
  const auth=read("app/components/SearchAuthFlow.tsx");
- assert.match(page,/if\(account==="member"&&!showAuth&&!submitted\.trim\(\)\)return <SearchMemberHome/);
+ assert.match(page,/if\(account==="member"&&!showAuth&&!fullResultsOpen\)return <SearchMemberHome/);
  assert.match(auth,/1muslim:member-home-arrival/);
  assert.match(member,/ProfileImmersiveStage request=\{request\}/);
  assert.match(member,/showEmpty=\{false\}/);
@@ -454,7 +454,7 @@ test("Search Home display name stays inside the upper safe band with bounded poi
  assert.match(member,/memberId=\{member\?\.id\|\|null\}/);
  assert.match(member,/visibleName=\{displayedName\}/);
  assert.match(member,/onEdit=\{\(\)=>\{stopRecognition\(\)/);
- assert.match(member,/<SearchDraggableDisplayName[\s\S]+?<form className="smhSearchForm"/);
+ assert.match(member,/<SearchDraggableDisplayName[\s\S]+?<form className=\{"/);
  assert.match(movable,/const MIN_SIZE=16/);
  assert.match(movable,/const MAX_SIZE=54/);
  assert.match(movable,/onPointerDown=\{start\} onPointerMove=\{move\} onPointerUp=\{end\}/);
@@ -476,7 +476,9 @@ test("Search Home display name stays inside the upper safe band with bounded poi
 test("signed-in Search Home removes the microphone from the search pill but retains voice controls below",()=>{
  const home=read("app/search/SearchMemberHome.tsx");
  const css=read("app/search/search-member-home.css");
- const form=home.slice(home.indexOf('<form className="smhSearchForm"'),home.indexOf('</form>',home.indexOf('<form className="smhSearchForm"')));
+ const start=home.indexOf('<form className={"smhSearchForm"');
+ assert.ok(start>=0,"responsive Search form must exist");
+ const form=home.slice(start,home.indexOf('</form>',start));
  assert.doesNotMatch(form,/smhMic|toggleMic|<svg/);
  assert.match(form,/className="smhSubmit"/);
  assert.match(home,/listening\?<div className="smhListeningControls"/);
