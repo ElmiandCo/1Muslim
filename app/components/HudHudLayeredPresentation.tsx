@@ -229,7 +229,58 @@ export default function HudHudLayeredPresentation({
     hudHudApprovedPlaceVisual(fallbackPhoto.src,visualQuestion,line.content)&&
     !perScenePhotos.slice(0,chosen).some(item=>item?.src===fallbackPhoto.src)?
     fallbackPhoto:null);
- const photo=pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?pinnedPhoto:automaticPhoto;
+ // During a narrated scene, try another independently sourced photo every
+ // three seconds ONLY if multiple images describe that exact scene. A delayed
+ // image must load before replacing the one on screen. Do not cycle scripture,
+ // unrelated stock, private fields, manually pinned photos, paused stories,
+ // or reduced-motion views. Never block first words on an image request.
+ const relatedScenePhotos=useMemo(()=>{
+  const passage=scenes[visualIndex]?.narration||"";
+  const candidates:Photo[]=[];
+  const primary=perScenePhotos[visualIndex];
+  if(primary)candidates.push(primary);
+  for(const item of mediaPhotos){
+   const src=safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl);
+   if(!src)continue;
+   candidates.push({src,title:item.title,source:item.source});
+  }
+  const seen=new Set<string>();
+  return candidates.filter(item=>{
+   if(seen.has(item.src)||blockedPhotos.has(item.src)||
+      !hudHudPhotoIsRelevant(item.title||"",visualQuestion,passage)||
+      !hudHudCarBrandMatches(item.title||"",passage)||
+      !hudHudApprovedPlaceVisual(item.src,visualQuestion,line.content))return false;
+   seen.add(item.src);return true;
+  }).slice(0,15);
+ },[mediaPhotos,perScenePhotos,visualIndex,visualQuestion,line.content,rejectedPhotoUrls,failedPhotoUrls,scenes]);
+ const photoCycleKey=presentationKey+"|"+visualIndex;
+ const [photoCycle,setPhotoCycle]=useState({key:"",step:0});
+ const photoStep=photoCycle.key===photoCycleKey?photoCycle.step:0;
+ useEffect(()=>{
+  if(!storyboard?.playing||playbackPaused||browsing||pinnedPhoto||
+     relatedScenePhotos.length<2||typeof window==="undefined"||
+     document.hidden||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  let active=true;
+  let candidate:HTMLImageElement|null=null;
+  const timer=window.setTimeout(()=>{
+   if(!active||document.hidden)return;
+   const next=relatedScenePhotos[(photoStep+1)%relatedScenePhotos.length];
+   if(!next)return;
+   candidate=new Image();
+   candidate.onload=()=>{
+    if(active&&!document.hidden){
+     setPhotoCycle({key:photoCycleKey,step:photoStep+1});
+    }
+   };
+   candidate.onerror=()=>{if(active)imageLoadFailed(next.src)};
+   candidate.src=next.src;
+  },3000);
+  return()=>{active=false;window.clearTimeout(timer);
+   if(candidate){candidate.onload=null;candidate.onerror=null}};
+ },[storyboard?.playing,playbackPaused,browsing,pinnedPhoto,photoCycleKey,photoStep,relatedScenePhotos]);
+ const timedPhoto=photoStep>0&&relatedScenePhotos.length>1
+  ?relatedScenePhotos[photoStep%relatedScenePhotos.length]:automaticPhoto;
+ const photo=pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?pinnedPhoto:timedPhoto;
  // Reset cross-answer photos, so an old Mustang cannot linger under an
  // unrelated Lamborghini request while the new source photo is loading.
  // Keep the outgoing independently sourced photo beneath the next for
