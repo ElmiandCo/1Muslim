@@ -22,6 +22,10 @@ export function hudHudImageSubject(question:string,answer=""):string|null{
  // geography and the word "Prophet"; no portraits or random mosque images.
  const identifiedPlace=hudHudVerifiedPlaceSubject(q,answer);
  if(identifiedPlace)return identifiedPlace;
+ // A Savannah cat is a specific domestic breed, not the savanna biome
+ // and not the cheetah it resembles. Put breed specificity first.
+ if(/\b(?:savann?ah?\s+(?:cats?|kittens?|breed)|(?:cats?|kittens?)\s+(?:of\s+the\s+)?savann?ah?|savann?ah?\s+domestic\s+cats?)\b/i.test(q))
+  return "Savannah cat";
  // A named subject outranks a generic word like "animal", "people" or "history".
  if(/\b(?:cheetahs?|fastest land animal)\b/i.test(q))return "cheetah";
  if(/\b(?:constitution|constitutional convention|we the people|founding document)\b/i.test(q)){

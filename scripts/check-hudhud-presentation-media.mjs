@@ -108,4 +108,46 @@ assert.equal(hiraPlan.videoTarget,0); // do not confuse Hijrah with the first re
 assert.equal(hiraPlan.videoSubject,null);
 assert.equal(director.planHudHudMedia("Play a Cave of Hira video",firstRevelationAnswer).videoRequested,true);
 
+// Savannah cat ≠ an African savanna, a cheetah or HudHud's own bird logo.
+const voiceChoice=load(resolve(root,"app/lib/hudhud-voice-confirmation"));
+assert.equal(image.hudHudImageSubject("What are Savannah cats?"),"Savannah cat");
+assert.equal(image.hudHudImageSubject("Show me actual photos of Savannah cats like cheetahs"),"Savannah cat");
+assert.deepEqual(image.hudHudImageTopics("Savannah cats", "Spotted coat."),["Savannah cat"]);
+assert.equal(relevance.hudHudPresentationSubject("Savannah cats look like cheetahs"),"savannah-cat");
+check(true,"Savannah cat kitten with spotted coat","Savannah cats");
+check(true,"F2 Savannah cats breed","Savannah cats");
+check(false,"Cheetah cub in the African savannah","Savannah cats");
+check(false,"Savanna grassland photography","Savannah cats");
+check(false,"Common orange tabby cat","Savannah cats");
+check(false,"HudHud blue purple bird digital mascot","Savannah cats");
+check(false,"Savannah cats and cheetahs comparison","Savannah cats");
+assert.equal(director.planHudHudMedia("Savannah cats","Tall spotted domestic breed.").subject,"Savannah cat");
+assert.equal(chooser.selectHudHudScenePhoto([
+ {title:"Cheetah safari portrait",imageUrl:"https://example.com/wildcat",pageUrl:"https://example.com/wildcat"},
+ {title:"Savannah cat domestic F2 kitten",imageUrl:"https://example.com/savannah",pageUrl:"https://example.com/savannah"}
+],"Savannah cats have long legs.","Savannah cats")?.title,"Savannah cat domestic F2 kitten");
+assert.equal(voiceChoice.hudHudBriefChoice("Yeah."),"yes");
+assert.equal(voiceChoice.hudHudBriefChoice("nope"),"no");
+assert.equal(voiceChoice.hudHudBriefChoice("Tell me about cats"),null);
+assert.equal(voiceChoice.hudHudVoiceConfirmRequest("HudHud, I said yeah",null),"yes");
+assert.equal(voiceChoice.hudHudVoiceConfirmRequest("yes HudHud confirm it","yes"),"yes");
+assert.equal(voiceChoice.hudHudVoiceConfirmRequest("HudHud confirm it","no"),"no");
+assert.equal(voiceChoice.hudHudVoiceConfirmRequest("HudHud confirm it",null),null);
+assert.equal(voiceChoice.hudHudPhotoFollowup("yes","What are Savannah cats?",
+ "Would you like to see photos of savannas?"),
+ "Show me real photographs of Savannah cat.");
+assert.equal(voiceChoice.hudHudPhotoFollowup("no","What are Savannah cats?",
+ "Would you like to see photos of savannas?"),
+ "No thanks. Please continue without photos.");
+assert.equal(voiceChoice.hudHudPhotoFollowup("yes","What are Savannah cats?",
+ "Savannah cats are domestic hybrid cats."),null);
+const memberFile=readFileSync(resolve(root,"app/search/SearchMemberHome.tsx"),"utf8");
+const layeredFile=readFileSync(resolve(root,"app/components/HudHudLayeredPresentation.tsx"),"utf8");
+assert.match(memberFile,/smhReadyToSend/);
+assert.match(memberFile,/hudHudVoiceConfirmRequest/);
+assert.match(memberFile,/hudHudPhotoFollowup/);
+assert.match(memberFile,/search\.trim\(\)&&!hudHudBriefChoice\(search\)/);
+assert.match(layeredFile,/photo\?"photo":mediaPlan\.subject\?"topic":"bird"/);
+assert.match(layeredFile,/Finding a verified, relevant photograph/);
+
 console.log("HudHud media editorial regression checks passed.");
