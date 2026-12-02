@@ -36,12 +36,38 @@
 .hhrHeader .hhrClose{border:0;width:30px;height:30px;min-height:30px;
  display:grid;place-items:center;border-radius:50%;background:#f1f6f2;color:#658473;
  font:420 23px/1 system-ui,sans-serif;cursor:pointer}
-.hhrControlRow{display:flex;align-items:stretch;gap:7px;padding:0 13px 13px;border-bottom:1px solid #edf3ee}
-.hhrAction{flex:1;min-width:0;min-height:50px;display:flex;align-items:center;justify-content:center;
- gap:7px;padding:8px 7px;border:1px solid #e1eae4;border-radius:14px;
- background:#f7faf8;color:#356b50;font:680 11px/1.25 system-ui,sans-serif;cursor:pointer}
-.hhrAction:hover{background:#edf7f1;border-color:#c8e0cf}
-.hhrActionIcon{font-size:15px;font-weight:560;white-space:nowrap}
+/* Compact premium controls mirror the understated Security Access tier tiles.
+ * Three true touch targets, no visible button labels or glyph-font substitutes. */
+.hhrControlRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;
+ gap:8px;padding:1px 13px 12px;border-bottom:1px solid #edf3ee}
+.hhrAction{position:relative;isolation:isolate;display:grid;place-items:center;
+ min-width:0;width:100%;height:44px;min-height:44px;padding:0;
+ border:1px solid #d9e4e2;border-radius:15px;
+ background:linear-gradient(155deg,#ffffff,#f4f8f8);
+ color:#557873;box-shadow:0 2px 9px #294b4408,inset 0 1px 0 #ffffffeb;
+ cursor:pointer;-webkit-tap-highlight-color:transparent;
+ transition:background-color .24s ease,border-color .24s ease,color .24s ease,
+  box-shadow .24s ease,transform .2s cubic-bezier(.2,.78,.2,1)}
+.hhrAction:not(:disabled):hover{border-color:#abd4ca;color:#176d60;
+ background:linear-gradient(155deg,#fff,#effaf6);
+ box-shadow:0 4px 14px #2d84681a,inset 0 1px 0 #fff}
+.hhrAction:not(:disabled):active{transform:scale(.96)}
+.hhrAction:disabled{cursor:default;opacity:.43}
+.hhrAction[data-active="true"]{color:#16775d;border-color:#b8ddd0;
+ background:linear-gradient(145deg,#f8fffc,#eaf7f1);
+ box-shadow:0 3px 12px #267a5b14,inset 0 1px 0 #fff}
+.hhrActionVoice[data-active="true"]{color:#3d7882;border-color:#c2dfe5;
+ background:linear-gradient(145deg,#fff,#edf7fa)}
+.hhrActionStop{color:#9b5855;border-color:#ebd4d2;background:linear-gradient(145deg,#fff,#fff5f3)}
+.hhrActionPlay:not(:disabled){color:#277e70;border-color:#d0e7df}
+.hhrControlGlyph{width:23px;height:23px;display:block;overflow:visible;
+ transition:transform .28s cubic-bezier(.15,.8,.25,1),color .28s ease}
+.hhrAction:not(:disabled):active .hhrControlGlyph{transform:scale(.9)}
+.hhrActionMic[data-active="true"] .hhrControlGlyph{animation:hhrMicBreath 2.65s ease-in-out infinite}
+.hhrActionVoice[data-active="true"] .hhrControlGlyph{animation:hhrVoiceAwake 3.3s ease-in-out infinite}
+@keyframes hhrMicBreath{0%,100%{transform:scale(1)}50%{transform:scale(1.075)}}
+@keyframes hhrVoiceAwake{0%,100%{opacity:1}50%{opacity:.8}}
+
 .hhrSections{padding:6px 13px 0}
 .hhrGroup{padding:5px 0 8px;border-bottom:1px solid #eef3ef}
 .hhrGroup:last-child{border-bottom:0}
@@ -91,7 +117,10 @@
  .hhrOpen{min-height:26px;padding:2px 7px}
  .hhrLivePreview{max-width:92px}
 }
-@media(prefers-reduced-motion:reduce){.hhrPanel{animation:none}.hhrOpen{transition:none}}
+@media(prefers-reduced-motion:reduce){
+ .hhrPanel{animation:none}.hhrOpen{transition:none}
+ .hhrAction,.hhrControlGlyph{animation:none!important;transition:none!important;transform:none!important}
+}
 html[data-one-chrome="night"] .hhrPanel,.smhNight .hhrPanel{
  background:#172725f5;color:#e2eee7;border-color:#445d52;box-shadow:0 16px 45px #07141379}
 html[data-one-chrome="night"] .hhrGroupHeading,.smhNight .hhrGroupHeading{color:#d6eadd}
@@ -99,3 +128,22 @@ html[data-one-chrome="night"] .hhrItem,.smhNight .hhrItem,
 html[data-one-chrome="night"] .hhrAction,.smhNight .hhrAction,
 html[data-one-chrome="night"] .hhrMemoryChoices button,.smhNight .hhrMemoryChoices button{
  background:#203731;border-color:#3c5849;color:#d6eadd}
+
+/* Match small iPhone Search Home cards and preserve clear high-contrast states. */
+@media(max-width:380px){.hhrControlRow{gap:6px;padding-inline:11px}.hhrAction{height:44px}}
+html[data-one-chrome="night"] .hhrControlRow,.smhNight .hhrControlRow{border-bottom-color:#38534a}
+html[data-one-chrome="night"] .hhrAction,.smhNight .hhrAction{
+ background:linear-gradient(145deg,#263d39,#1e3531);border-color:#42645c;
+ color:#ccddd7;box-shadow:inset 0 1px 0 #ffffff09}
+html[data-one-chrome="night"] .hhrAction[data-active="true"],.smhNight .hhrAction[data-active="true"]{
+ color:#83e0bd;border-color:#377e68;background:linear-gradient(145deg,#294b3d,#214638)}
+html[data-one-chrome="night"] .hhrActionVoice[data-active="true"],.smhNight .hhrActionVoice[data-active="true"]{
+ color:#9ee2f0;border-color:#36707e;background:linear-gradient(145deg,#26424c,#203941)}
+html[data-one-chrome="night"] .hhrActionStop,.smhNight .hhrActionStop{
+ color:#ffbab2;border-color:#7d5552;background:linear-gradient(145deg,#48312f,#382b2b)}
+.hhrAction:focus-visible{outline:2px solid #248f73;outline-offset:3px}
+@media(forced-colors:active){
+ .hhrAction{background:ButtonFace!important;color:ButtonText!important;border:1px solid ButtonText!important;box-shadow:none!important}
+ .hhrAction:disabled{color:GrayText!important;border-color:GrayText!important}
+ .hhrAction[data-active="true"]{outline:2px solid Highlight;outline-offset:-4px}
+}
