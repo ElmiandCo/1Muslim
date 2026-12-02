@@ -21,6 +21,7 @@ type Props={
   introText?:string;
   night?:boolean;
   question?:string;
+  editorial?:boolean;
   onPause?:()=>void;
   onPlayFrom?:(index:number)=>void;
   onDescribeMedia?:(description:string)=>void;
@@ -51,7 +52,7 @@ function sceneIllustration(text:string){
  */
 export default function SearchHudHudCardStack({
  line=null,closingIllustration=null,storyboard=null,speaking=false,listening=false,preparing=false,playbackPaused=false,
- introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",onPause,onPlayFrom,onDescribeMedia
+ introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",editorial=false,onPause,onPlayFrom,onDescribeMedia
 }:Props){
  const [selectedPlan,setSelectedPlan]=useState(0);
  // A manual switch is attached to the exact answer. A new answer always
@@ -73,12 +74,12 @@ export default function SearchHudHudCardStack({
  const showingMembership=hasReply&&membershipChoice.open&&membershipChoice.line===line;
  const presentationVisible=hasReply&&!showingMembership;
  useEffect(()=>{
-  if(!hasReply||!line||live||showingMembership||manualReview===line)return;
+  if(editorial||!hasReply||!line||live||showingMembership||manualReview===line)return;
   // Leave the closing scene visible briefly, then dissolve back to the
   // membership view. Do not replace the completed story in memory.
   const timer=window.setTimeout(()=>setMembershipChoice({line,open:true}),1700);
   return()=>window.clearTimeout(timer);
- },[hasReply,line,live,showingMembership,manualReview]);
+ },[editorial,hasReply,line,live,showingMembership,manualReview]);
  useEffect(()=>{
   // No membership photo rotation hidden beneath a live or completed story.
   if(isAnswerMode||presentationVisible)return;
@@ -130,7 +131,8 @@ export default function SearchHudHudCardStack({
  const displayActiveChar=activeChar>0?narration.slice(0,activeChar).replace(/\*\*|__/g,"").replace(/^\s*[-•]\s*/,"").length:0;
 
 
- return <div className="shcStableRoot" data-presenting={presentationVisible?"true":"false"}>
+ return <>
+ <div className="shcStableRoot" data-presenting={presentationVisible?"true":"false"}>
  <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
    data-has-reply="false" data-speaking={speaking?"true":"false"}
    data-preparing={preparing?"true":"false"} data-night={night?"true":"false"}
@@ -211,11 +213,18 @@ export default function SearchHudHudCardStack({
     onPause={onPause}
     onPlayFrom={index=>{setManualReview(line);setMembershipChoice({line,open:false});onPlayFrom?.(index)}}
     onDescribeMedia={onDescribeMedia}/>
-   {!live&&presentationVisible&&<button type="button" className="shcStoryClose"
+   {!editorial&&!live&&presentationVisible&&<button type="button" className="shcStoryClose"
      onClick={()=>{setManualReview(null);setMembershipChoice({line,open:true})}}>View memberships</button>}
   </div>}
  {hasReply&&showingMembership&&<button type="button" className="shcStoryReview"
    aria-label="Return to HudHud's latest story"
    onClick={()=>{setManualReview(line);setMembershipChoice({line,open:false})}}>↶ Review HudHud's story</button>}
- </div>;
+ </div>
+ {editorial&&hasReply&&<nav className="shcEditorialOffers" aria-label="1Muslim membership options">
+  {MEMBERSHIPS.map(tier=><Link key={tier.id} href={"/membership?plan="+tier.id}
+    className="shcEditorialOffer" aria-label={"Explore "+tier.name+" membership: "+tier.rate+" "+tier.period}>
+    <span>{tier.name}</span><strong>{tier.rate}<small> / {tier.period}</small></strong>
+   </Link>)}
+ </nav>}
+ </>;
 }
