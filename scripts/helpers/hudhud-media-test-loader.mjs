@@ -10,8 +10,24 @@ function load(path){
  if(modules.has(path))return modules.get(path);
  const known={
   "app/lib/hudhud-visual-places.ts":{},
-  "app/lib/hudhud-image-subject.ts":{"./hudhud-visual-places":"app/lib/hudhud-visual-places.ts"},
-  "app/lib/hudhud-media-relevance.ts":{"./hudhud-visual-places":"app/lib/hudhud-visual-places.ts"},
+  "app/lib/hudhud-scene-topics.ts":{},
+  "app/lib/hudhud-image-subject.ts":{
+   "./hudhud-visual-places":"app/lib/hudhud-visual-places.ts",
+   "./hudhud-scene-topics":"app/lib/hudhud-scene-topics.ts"
+  },
+  "app/lib/hudhud-media-relevance.ts":{
+   "./hudhud-visual-places":"app/lib/hudhud-visual-places.ts",
+   "./hudhud-scene-topics":"app/lib/hudhud-scene-topics.ts"
+  },
+  "app/lib/hudhud-scene-photo.ts":{
+   "./hudhud-image-subject":"app/lib/hudhud-image-subject.ts",
+   "./hudhud-scene-topics":"app/lib/hudhud-scene-topics.ts",
+   "./hudhud-media-relevance":"app/lib/hudhud-media-relevance.ts"
+  },
+  "app/lib/hudhud-media-director.ts":{
+   "./hudhud-image-subject":"app/lib/hudhud-image-subject.ts",
+   "./hudhud-visual-places":"app/lib/hudhud-visual-places.ts"
+  },
   "lib/server/hudhud-image-rank.ts":{"../../app/lib/hudhud-media-relevance":"app/lib/hudhud-media-relevance.ts"}
  };
  if(!(path in known))throw Error("Unapproved test module: "+path);
@@ -31,5 +47,9 @@ function load(path){
 export const hudHudMediaTestModules=()=>({
  places:load("app/lib/hudhud-visual-places.ts"),
  subject:load("app/lib/hudhud-image-subject.ts"),
- rank:load("lib/server/hudhud-image-rank.ts")
+ rank:load("lib/server/hudhud-image-rank.ts"),
+ relevance:load("app/lib/hudhud-media-relevance.ts"),
+ scene:load("app/lib/hudhud-scene-photo.ts"),
+ director:load("app/lib/hudhud-media-director.ts"),
+ sceneTopics:load("app/lib/hudhud-scene-topics.ts")
 });

@@ -1,0 +1,142 @@
+"use client";
+import {useEffect,useRef,useState} from "react";
+import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
+import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar} from "../lib/hudhud-storyboard";
+import {getPrefetchedMemberResults,prefetchMemberResults,type MemberWebSearchResults} from "../lib/member-search-handoff";
+import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
+import SearchHudHudCardStack from "./SearchHudHudCardStack";
+import SearchHomeTopResults from "./SearchHomeTopResults";
+
+type Props={question:string;requestId:number;voiceOn:boolean;onOpenResults:(query:string)=>void};
+
+/**
+ * Guest Search stays on the same Mustang Home canvas. A submitted question
+ * gets real HudHud output via the existing guest-capable /api/discover/ask
+ * route; the separate classic results view opens only through an explicit
+ * "All search results" action. No invented images, links or search results.
+ */
+export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpenResults}:Props){
+ const [line,setLine]=useState<HudHudLine|null>(null);
+ const [storyboard,setStoryboard]=useState<HudHudStoryboardPlayback|null>(null);
+ const [speaking,setSpeaking]=useState(false);
+ const [thinking,setThinking]=useState(false);
+ const [paused,setPaused]=useState(false);
+ const [error,setError]=useState("");
+ const [webData,setWebData]=useState<MemberWebSearchResults|null>(null);
+ const player=useRef<ReturnType<typeof createHudHudAiVoicePlayer>|null>(null);
+ const epoch=useRef(0);
+ const pauseRef=useRef(false);
+ const resumeGate=useRef<(()=>void)|null>(null);
+ const lastLine=useRef<HudHudLine|null>(null);
+ const stop=()=>{
+  ++epoch.current;pauseRef.current=false;resumeGate.current?.();resumeGate.current=null;
+  player.current?.stop();setPaused(false);setSpeaking(false);
+ };
+ const unpause=()=>pauseRef.current?new Promise<void>(resolve=>{resumeGate.current=resolve}):Promise.resolve();
+ const play=async(answer:HudHudLine,startAt=0)=>{
+  stop();
+  const run=epoch.current;
+  const scenes=buildHudHudStoryboard(answer);
+  if(!scenes.length)return;
+  const base={sessionId:"guest-home",index:0};
+  const enabled=voiceOn;
+  for(let i=startAt;i<scenes.length;i++){
+   await unpause();
+   if(run!==epoch.current||document.hidden)return;
+   const scene=scenes[i];
+   setStoryboard({...base,sceneIndex:i,activeChar:-1,playing:true});
+   if(!scene.narration.trim()){await new Promise(resolve=>setTimeout(resolve,650));continue}
+   if(enabled){
+    const voice=player.current||(player.current=createHudHudAiVoicePlayer());
+    const played=await voice.play(scene.narration,()=>{if(run===epoch.current)setSpeaking(true)},{
+     onBoundary:char=>{if(run===epoch.current&&!pauseRef.current)
+      setStoryboard({...base,sceneIndex:i,activeChar:char,playing:true})},
+     onProgress:(elapsed,duration)=>{if(run===epoch.current&&!pauseRef.current)
+      setStoryboard({...base,sceneIndex:i,
+       activeChar:approximateStoryWordChar(scene.narration,elapsed,duration),playing:true})}
+    });
+    if(run!==epoch.current)return;
+    await unpause();
+    if(run!==epoch.current)return;
+    setSpeaking(false);
+    if(played){setStoryboard({...base,sceneIndex:i,activeChar:scene.narration.length,playing:true});continue}
+   }
+   await new Promise(resolve=>setTimeout(resolve,storySceneHoldMs(scene)));
+  }
+  if(run===epoch.current){
+   setStoryboard({...base,sceneIndex:scenes.length-1,activeChar:-1,playing:false});
+   setSpeaking(false);
+  }
+ };
+ const toggle=()=>{
+  if(!storyboard)return;
+  if(pauseRef.current){
+   pauseRef.current=false;setPaused(false);
+   const wake=resumeGate.current;resumeGate.current=null;wake?.();
+   void player.current?.resume();
+   setStoryboard(old=>old?{...old,playing:true}:old);setSpeaking(true);
+  }else if(storyboard.playing){
+   pauseRef.current=true;setPaused(true);player.current?.pause();
+   setStoryboard(old=>old?{...old,playing:false}:old);setSpeaking(false);
+  }else if(lastLine.current)void play(lastLine.current,storyboard.sceneIndex);
+ };
+ useEffect(()=>{
+  const q=question.trim();
+  if(!q){stop();setLine(null);setStoryboard(null);setWebData(null);setError("");setThinking(false);return}
+  const controller=new AbortController();
+  let active=true;
+  stop();setError("");setThinking(true);setWebData(null);
+  const result=getPrefetchedMemberResults(q)||prefetchMemberResults(q);
+  void result?.then(data=>{if(active&&data?.query.toLowerCase()===q.toLowerCase())setWebData(data)}).catch(()=>{});
+  void (async()=>{
+   try{
+    const response=await fetch("/api/discover/ask",{
+     method:"POST",headers:{"Content-Type":"application/json"},signal:controller.signal,
+     body:JSON.stringify({message:q,query:q,history:[]})
+    });
+    const data=await response.json() as Record<string,unknown>;
+    if(!response.ok)throw Error(typeof data.error==="string"?data.error:"HudHud couldn't answer. Try again.");
+    const answer=typeof data.reply==="string"?data.reply.trim():"";
+    if(!answer)throw Error("HudHud sent an empty reply.");
+    if(!active)return;
+    const next:HudHudLine={
+     role:"assistant",content:answer,
+     images:Array.isArray(data.images)?data.images.slice(0,30) as HudHudLine["images"]:[],
+     matches:Array.isArray(data.matches)?data.matches as HudHudLine["matches"]:[],
+     presentation:data.presentation as HudHudLine["presentation"]
+    };
+    lastLine.current=next;
+    setLine(next);setThinking(false);
+    void play(next);
+   }catch(e){
+    if(!active||controller.signal.aborted)return;
+    setError(e instanceof Error?e.message:"HudHud is unavailable.");setThinking(false);
+   }
+  })();
+  return()=>{active=false;controller.abort();stop()};
+ // Each explicitly submitted query is one request, including a repeated
+ // identical query. Typing only edits the pill and never sends a turn.
+ },[requestId]);
+ useEffect(()=>{if(!voiceOn){player.current?.stop();setSpeaking(false);setPaused(false);pauseRef.current=false;resumeGate.current?.();resumeGate.current=null}},[voiceOn]);
+ useEffect(()=>()=>{++epoch.current;player.current?.dispose()},[]);
+ return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
+  <SearchHudHudCardStack line={line} question={question} storyboard={storyboard}
+    speaking={speaking} preparing={thinking} playbackPaused={paused}
+    editorial onPause={toggle} onPlayFrom={index=>{if(lastLine.current)void play(lastLine.current,index)}}
+    onDescribeMedia={summary=>{if(voiceOn){const voice=player.current||(player.current=createHudHudAiVoicePlayer());void voice.play(summary)}}}
+    introText="Assalamu alaykum! I'm HudHud. What would you like to explore?"/>
+  {thinking&&<p className="dsGuestStatus" role="status">HudHud is finding your answer…</p>}
+  {error&&<p className="dsGuestStatus dsGuestError" role="alert">{error}</p>}
+  {line&&<details className="dsGuestSources">
+   <summary>Read full answer &amp; sources <span aria-hidden="true">↗</span></summary>
+   <div className="dsGuestFullAnswer"><p>{line.content}</p>
+    {line.matches?.filter(match=>match.href&&match.title).map((match,index)=>
+     <a key={match.href+index} href={match.href} target="_blank" rel="noopener noreferrer">{match.title} ↗</a>)}
+   </div>
+  </details>}
+  {question&&<button type="button" className="dsGuestAllResults" onClick={()=>onOpenResults(question)}>
+    All search results ↗
+   </button>}
+  {question&&webData?.results?.length?<SearchHomeTopResults query={question} data={webData} onOpenResults={onOpenResults}/>:null}
+ </section>;
+}

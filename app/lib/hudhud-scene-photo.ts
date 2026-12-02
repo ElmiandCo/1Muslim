@@ -1,11 +1,19 @@
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import {hudHudImageSubject} from "./hudhud-image-subject";
+import {hudHudNamedSceneSubject} from "./hudhud-scene-topics";
+import {hudHudSourceMatchesSubject} from "./hudhud-media-relevance";
 import {hudHudPhotoIsRelevant} from "./hudhud-media-relevance";
 
 /** Pick media whose credited title actually describes the passage now being
  * narrated. Source-backed image data only; no synthetic captions or guesses.
  */
 export function selectHudHudScenePhoto(images:HudHudImage[],passage:string,question:string):HudHudImage|null{
+ // Give a newly named landmark absolute priority, even when the earlier
+ // paragraph featured another famous building in the same city.
+ const named=hudHudNamedSceneSubject(passage);
+ if(named){
+  return images.find(image=>hudHudSourceMatchesSubject(image.title,named))||null;
+ }
  const relevant=images.filter(image=>hudHudPhotoIsRelevant(image.title,question,passage));
  if(!relevant.length)return null;
  const phrase=hudHudImageSubject(passage);

@@ -10,7 +10,8 @@ import {useHudHudTopicImages} from "../search/useHudHudTopicImages";
 import {useHudHudApprovedVideos} from "../search/useHudHudApprovedVideos";
 import {planHudHudMedia,describeHudHudMedia} from "../lib/hudhud-media-director";
 import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
-import {hudHudPhotoIsRelevant,hudHudVideoIsRelevant} from "../lib/hudhud-media-relevance";
+import {hudHudNamedSceneSubject,hudHudNamedSceneTopics} from "../lib/hudhud-scene-topics";
+import {hudHudPhotoIsRelevant,hudHudVideoIsRelevant,hudHudSourceMatchesSubject} from "../lib/hudhud-media-relevance";
 import {hudHudApprovedPlaceVisual} from "../lib/hudhud-visual-places";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import "./hudhud-layered-presentation.css";
@@ -105,17 +106,19 @@ export default function HudHudLayeredPresentation({
  const approvedVideos=useHudHudApprovedVideos(mediaPlan);
  const relevantVideos=useMemo(()=>approvedVideos.filter(clip=>
   hudHudVideoIsRelevant(clip.title,question,mediaPlan.videoSubject)),[approvedVideos,question,mediaPlan.videoSubject]);
+ const sceneTopics=useMemo(()=>hudHudNamedSceneTopics(line.content,12),[line.content]);
  const mediaPhotos=useMemo(()=>{
   const seen=new Set<string>();
   return [...(line.images||[]),...searchedPhotos]
    .filter(photo=>{
     const src=safeGalleryUrl(photo.thumbnailUrl)||safeGalleryUrl(photo.imageUrl);
     if(!src||seen.has(photo.imageUrl)||blockedPhotos.has(src)||
-     !hudHudPhotoIsRelevant(photo.title,visualQuestion,line.content)||
+     !(hudHudPhotoIsRelevant(photo.title,visualQuestion,line.content)||
+       sceneTopics.some(topic=>hudHudSourceMatchesSubject(photo.title,topic)))||
      !hudHudApprovedPlaceVisual(src,visualQuestion,line.content,photo.pageUrl))return false;
     seen.add(photo.imageUrl);return true;
    }).slice(0,Math.max(mediaPlan.photoTarget||3,Math.min(15,line.images?.length||0)));
- },[line.images,searchedPhotos,mediaPlan.photoTarget,visualQuestion,line.content,rejectedPhotoUrls,failedPhotoUrls]);
+ },[line.images,searchedPhotos,mediaPlan.photoTarget,visualQuestion,line.content,sceneTopics,rejectedPhotoUrls,failedPhotoUrls]);
  const [photoPage,setPhotoPage]=useState(0);
  const [showMediaInfo,setShowMediaInfo]=useState(false);
  const [showVideo,setShowVideo]=useState(false);
@@ -202,7 +205,9 @@ export default function HudHudLayeredPresentation({
  },[presentationKey,perScenePhotos]);
  // A silent gallery or concluding slide should keep the last TOPIC-MATCHED
  // photograph; don't replace a factual source with HudHud's mascot.
- const lastRelevantPhoto=[...perScenePhotos.slice(0,visualIndex)].reverse().find(item=>item!==null)||null;
+ const currentNamedPlace=hudHudNamedSceneSubject(scenes[visualIndex]?.narration||"");
+ const lastRelevantPhoto=currentNamedPlace?null:
+  [...perScenePhotos.slice(0,visualIndex)].reverse().find(item=>item!==null)||null;
  const photo=perScenePhotos[visualIndex]||lastRelevantPhoto||
   (chosen===liveIndex&&fallbackPhoto?.src&&hudHudPhotoIsRelevant(fallbackPhoto.title||"",visualQuestion,scene?.narration||"")&&
    !blockedPhotos.has(fallbackPhoto.src)&&
@@ -342,8 +347,8 @@ export default function HudHudLayeredPresentation({
  const displayText=plain(activeText||lastNarratedScene?.narration||line.content);
  // Glass card describes the image, never repeats narration or overlays Arabic.
  const imageDescription=photo?.title?.trim()||"";
- const contextText=verseData?(scene?.kind==="verse"?"":plain(verseData.english)):photo?"":mediaPlan.subject?
-  "Searching for a verified photograph of "+mediaPlan.subject:"";
+ const contextText=verseData?(scene?.kind==="verse"?"":plain(verseData.english)):photo?"":(currentNamedPlace||mediaPlan.subject)?
+  "Finding a relevant sourced photograph of "+(currentNamedPlace||mediaPlan.subject):"";
  const contextLabel=verseData?"QUR’AN · "+verseData.key:photo?"SOURCE IMAGE · "+(photo.source||"WEB SOURCE"):mediaPlan.subject?"TOPIC · "+mediaPlan.subject:"HUDHUD · STORY";
  const activeChar=(storyboard?.playing||playbackPaused)&&chosen===liveIndex?Math.min(Math.max(storyboard?.activeChar??0,0),activeText.length):0;
  const spokenChars=activeChar?plain(activeText.slice(0,activeChar)).length:0;
@@ -434,17 +439,17 @@ export default function HudHudLayeredPresentation({
        <img className="hldPhotoCurrent" key={photo.src} src={photo.src} alt={photo.title||"Relevant source photo"} loading="eager" referrerPolicy="no-referrer"
          onError={()=>imageLoadFailed(photo.src)}/>
       </div>{photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
-    <div className="hldTopicCanvas" aria-label={mediaPlan.subject?
-     "Finding accurate visual references for "+mediaPlan.subject:"HudHud spoken explanation"}>
+    <div className="hldTopicCanvas" aria-label={currentNamedPlace||mediaPlan.subject?
+     "Finding accurate visual references for "+(currentNamedPlace||mediaPlan.subject):"HudHud spoken explanation"}>
        <span className="hldTopicKicker">HUDHUD · PRESENTING</span>
-       <strong>{mediaPlan.subject||"Your story"}</strong>
-       <span className="hldTopicCaption">{mediaPlan.subject?
+       <strong>{currentNamedPlace||mediaPlan.subject||"Your story"}</strong>
+       <span className="hldTopicCaption">{currentNamedPlace||mediaPlan.subject?
         "Verified source photograph pending":"Following HudHud's narration"}</span>
       </div>}
   </div>
   {mediaKind==="photo"&&mediaPhotos.length>1&&<button type="button" className="hldExpandGallery" aria-expanded={mediaExpanded}
     onClick={()=>{setMediaExpanded(value=>!value);setPhotoPage(0);setBrowsing(true)}}>
-    {mediaExpanded?"↙ Back to cards":"↗ Expand images"}
+    {mediaExpanded?"↙ Back":"▦ Photos"}
    </button>}
   <button type="button" className="hldCornerBird"
     aria-label={"HudHud media sources and presentation details"}

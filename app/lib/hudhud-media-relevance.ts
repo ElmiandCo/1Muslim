@@ -1,4 +1,5 @@
 import {hudHudVerifiedPlaceSubject,hudHudTitleMatchesHiraSite,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
+import {hudHudNamedSceneSubject} from "./hudhud-scene-topics";
 
 /** Presentation media editorial gate.
  * A false visual is worse than a text-only slide. Require evidence from
@@ -83,6 +84,10 @@ export function hudHudPhotoIsRelevant(title:string,question:string,passage:strin
  // mountain, mosque, or portrait cannot stand in for the Cave of Hira.
  if(hudHudVerifiedPlaceSubject(question,passage)===HIRA_VISUAL_SUBJECT)
   return hudHudTitleMatchesHiraSite(title);
+ // When the spoken point names a different public landmark, the photo must
+ // show THAT place. A prior Empire State image cannot illustrate Rockefeller.
+ const landmark=hudHudNamedSceneSubject(passage);
+ if(landmark)return hudHudSourceMatchesSubject(title,landmark);
  // Question is the anchor; a stray incidental word in narration must not
  // override the user’s actual topic.
  const focus=hudHudPresentationSubject(question);

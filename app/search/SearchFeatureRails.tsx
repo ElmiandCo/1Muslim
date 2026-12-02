@@ -39,7 +39,7 @@ type Episode={video_id:string;title:string|null;canonical_title:string|null;epis
  * return on the left after this tab's first explicitly submitted search.
  * HudHud-supplied photos take priority; never persist photo data or publish art.
  */
-export default function SearchFeatureRails({query="",images,onPhotoQuery}:{query?:string;images?:unknown;onPhotoQuery:(question:string)=>void}){
+export default function SearchFeatureRails({query="",images,onPhotoQuery,layout="default"}:{query?:string;images?:unknown;onPhotoQuery:(question:string)=>void;layout?:"default"|"editorial"}){
   const rail=useRef<HTMLElement>(null);
   const [lastQuery,setLastQuery]=useState("");
   const [searchedPhotos,setSearchedPhotos]=useState<GalleryPhoto[]>([]);
@@ -123,8 +123,11 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery}:{query
     };
   },[episode,lastQuery,searchedPhotos]);
 
-  const photos=useMemo(()=>buildHomeGalleryPhotos(searchedPhotos),[searchedPhotos]);
+  const photos=useMemo(()=>layout==="editorial"&&lastQuery?searchedPhotos:buildHomeGalleryPhotos(searchedPhotos),[searchedPhotos,lastQuery,layout]);
   const showShortcuts=Boolean(lastQuery);
+  const editorial=layout==="editorial";
+  const compactSubject=lastQuery.trim().length<=36&&lastQuery.trim().split(/\\s+/).length<=5&&!/[?!]/.test(lastQuery);
+  const exploreTitle=editorial&&showShortcuts?(compactSubject?"Explore "+lastQuery:"Explore search topics"):"Explore 1Muslim";
   const picture=(photo:GalleryPhoto,index:number)=><div
     key={photo.imageUrl+"|"+index} className="dsGalleryCard dsGalleryQuickCard">
     <button className="dsGalleryAsk" type="button"
@@ -151,11 +154,12 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery}:{query
     <span className="dsGalleryCaption"><strong>DeepWatch</strong><small>{episode?"Prophet's Life · Ep 11":"Watch films and shows"}</small></span>
   </Link>;
   return <section className="dsExploreFeatureSection" aria-labelledby="dsExploreFeatureTitle">
-    <div className="dsSectionHead"><h2 id="dsExploreFeatureTitle">Explore 1Muslim</h2></div>
+    <div className="dsSectionHead"><h2 id="dsExploreFeatureTitle">{exploreTitle}</h2></div>
     <nav ref={rail} className="dsFeatureRail dsImageExploreRail" aria-label={showShortcuts?
+      editorial?"Photos related to your search; tap a photo to ask HudHud":
       "Explore 1Muslim apps on the left, followed by related photographs":
       "Explore 1Muslim photos and a DeepWatch preview. Swipe for more."} tabIndex={0}>
-      {showShortcuts&&destinations.map(item=><Link className="dsFeatureCard" href={item.href} key={item.href}
+      {showShortcuts&&!editorial&&destinations.map(item=><Link className="dsFeatureCard" href={item.href} key={item.href}
         aria-label={item.label+": "+item.detail}>
         <span className="dsFeatureIcon"><FeatureIcon icon={item.icon}/></span>
         <span className="dsFeatureCopy"><strong>{item.label}</strong><small>{item.detail}</small></span>
@@ -164,6 +168,15 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery}:{query
       {photos.slice(0,3).map((photo,index)=>picture(photo,index))}
       {deepWatchCard}
       {photos.slice(3).map((photo,index)=>picture(photo,index+3))}
+      {editorial&&showShortcuts&&!photos.length&&<span className="dsEditorialPhotoNote">Related photographs will appear when a relevant source is available.</span>}
     </nav>
+    {editorial&&showShortcuts&&<nav className="dsEditorialDestinations" aria-label="Explore 1Muslim sections">
+      {destinations.map(item=><Link className="dsFeatureCard" href={item.href} key={item.href}
+        aria-label={item.label+": "+item.detail}>
+         <span className="dsFeatureIcon"><FeatureIcon icon={item.icon}/></span>
+         <span className="dsFeatureCopy"><strong>{item.label}</strong></span>
+         {item.icon==="posts"&&<span className="dsFeaturePostPulse" aria-hidden="true"/>}
+       </Link>)}
+    </nav>}
   </section>;
 }
