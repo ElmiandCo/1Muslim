@@ -85,7 +85,31 @@ export function planHudHudSpokenPassages(fullText:string):HudHudSelectedPassage[
   const text=raw.trim();
   return [{start,end:start+text.length,text}];
  }).filter(part=>part.text.length>=3);
- if(parts.length<3||source.length<190)return [];
+ if(parts.length<3||source.length<145)return [];
+ // Default: three source-exact chapters (opening, explanation, conclusion).
+ // Four or five for longer answers. Every original sentence remains narrated;
+ // the voice director can speak this track as ONE take when <=1800 characters.
+ // Group by approximate length without breaking a sentence or dropping context.
+ if(source.length<=4500&&parts.length>=3){
+  const target=Math.min(parts.length,source.length<1550?3:source.length<2600?4:5);
+  const chapters:HudHudSelectedPassage[]=[];
+  let from=0;
+  for(let group=0;group<target;group++){
+   const remaining=target-group;
+   const limit=parts.length-(remaining-1);
+   let end=from+1;
+   if(remaining===1)end=parts.length;
+   else{
+    const desired=source.length*(group+1)/target;
+    while(end<limit&&parts[end-1].end<desired)end++;
+   }
+   const first=parts[from],last=parts[end-1];
+   const text=source.slice(first.start,last.end);
+   if(text.trim())chapters.push({start:first.start,end:last.end,text});
+   from=end;
+  }
+  if(chapters.length===target)return chapters;
+ }
  const first=parts[0],last=parts[parts.length-1];
  const middle=parts.slice(1,-1).map((part,index)=>{
   const relevant=/\b(?:if you mean|if you meant|for example|specifically|because|however|revelation|central|important|in other words|this means|in islam|therefore)\b/i.test(part.text);
