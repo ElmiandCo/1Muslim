@@ -44,13 +44,14 @@ export default function HudHudAmbientReward(){
   return()=>{window.removeEventListener(HUDHUD_TONE_EVENT,onTone);window.removeEventListener(HUDHUD_REWARD_EVENT,onReward);media.removeEventListener?.("change",onMotion);
    if(timer.current)window.clearTimeout(timer.current);if(toneTimer.current)window.clearTimeout(toneTimer.current)};
  },[]);
- const turnOff=()=>{
-  setEffects(false);setActive(false);
-  try{localStorage.setItem("1muslim:hudhud:visual-effects","off")}catch{}
+ const toggleEffects=()=>{
+  const next=!effects;
+  setEffects(next);setActive(next);
+  try{localStorage.setItem("1muslim:hudhud:visual-effects",next?"on":"off")}catch{}
  };
  return <div className={"hudhudMoments hudhudMood"+tone+(effects&&active?" hudhudMoodActive":"")+(reduced?" hudhudMotionReduced":"")} aria-live="off">
   {effects&&active&&<div className="hudhudEdgeLight" aria-hidden="true"><i/><i/><i/><i/></div>}
-  {reward&&<div key={reward.id} className="hudhudRewardMoment" role="status" aria-live="polite" aria-label={"HudHud rewarded "+reward.amount.toLocaleString()+" XP"}>
+  {reward&&<div key={reward.id} className={"hudhudRewardMoment"+(reward.amount===10000?" hudhudRewardDeep":" hudhudRewardBright")} role="status" aria-live="polite" aria-label={"HudHud rewarded "+reward.amount.toLocaleString()+" XP"}>
    <div className="hudhudRewardHalo" aria-hidden="true"/>
    {effects&&!reduced&&<div className="hudhudRewardSparks" aria-hidden="true">{sparks.map(p=>
     <span key={p.id} style={{"--spark-angle":p.angle+"deg","--spark-radius":p.distance+"px","--spark-delay":p.delay+"s"} as CSSProperties}/>)}</div>}
@@ -58,7 +59,7 @@ export default function HudHudAmbientReward(){
    <div className="hudhudRewardHeadline">{reward.amount===10000?"THOUGHTFUL DEEP DIVE":"GREAT QUESTION"}</div>
    <div className="hudhudRewardAmount">+{reward.amount.toLocaleString()} <small>XP</small></div>
    <p>{reward.amount===10000?"You explored several perspectives. Keep that curiosity going.":"Your curiosity earned a thoughtful-question reward."}</p>
-   {effects&&<button className="hudhudRewardEffectsToggle" type="button" onClick={turnOff}>Reduce visual effects</button>}
+   <button className="hudhudRewardEffectsToggle" type="button" onClick={toggleEffects}>{effects?"Reduce visual effects":"Enable visual effects"}</button>
   </div>}
  </div>;
 }
