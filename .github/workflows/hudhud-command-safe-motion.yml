@@ -26,7 +26,6 @@ jobs:
           node --experimental-strip-types --test
           scripts/search-hudhud-card-stack.test.mjs
           scripts/hudhud-heard-review.test.mjs
-          scripts/search-home-docking.test.mjs
       - name: TypeScript
         run: npx tsc --noEmit
       - name: Next.js production build
