@@ -44,7 +44,7 @@ test("Original glass card (not old full-screen UI or duplicate speech card) owns
  const styles=read("app/search/search-hudhud-cards.css");
  const hook=read("app/components/useHudHudCardPositions.ts");
  assert.match(stack,/data-command-passage=\{hasReply&&commandCenter\?"true":"false"\}/);
- assert.match(stack,/ref=\{commandScroll\} className="shcVoiceCopy shcCommandCopy"/);
+ assert.match(stack,/className="shcVoiceCopy shcCommandCopy" ref=\{commandScroll\}/);
  assert.match(stack,/hudHudCommandPassage\(scene,activeChar\)/);
  assert.match(stack,/hudHudCommandScrollDelta\(/);
  assert.match(stack,/onTouchStart=\{readerInteracted\}/);
