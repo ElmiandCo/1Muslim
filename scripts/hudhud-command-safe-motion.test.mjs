@@ -31,6 +31,8 @@ test("the actual command-center stack is height-bounded and scrollable",()=>{
  assert.match(css,/\.shcStack\[data-command-center="true"\] \.shcVoiceEntrance\s*\{/);
  assert.match(css,/max-height:clamp\(170px,30dvh,310px\)!important/);
  assert.match(css,/overflow:hidden!important/);
+ assert.match(css,/transition:height 1000ms cubic-bezier/);
+ assert.match(css,/\.shcStack\[data-command-center="true"\] \.shcVoiceEntrance \{ transition:none!important; \}/);
  assert.match(css,/\.shcStack\[data-command-center="true"\] \.shcCommandCopy\s*\{/);
  assert.match(css,/min-height:0!important/);
  assert.match(css,/overflow-y:auto!important/);
