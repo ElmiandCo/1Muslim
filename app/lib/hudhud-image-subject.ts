@@ -9,7 +9,7 @@ const PRIVATE=/\b(?:my|mine|our|ours|private|password|passcode|account|profile|a
 const BLOCKED=/\b(?:log\s*in|sign\s*in|reset\s*password|checkout|subscribe|membership|payment|billing)\b/i;
 const HERO=/\b(spider[ -]?man|peter parker|batman|superman|wonder woman|iron man|captain america|black panther|deadpool|the avengers|hulk|thor|wolverine)\b/i;
 const ANIMAL=/\b(cheetahs?|leopards?|jaguars?|cats?|kittens?|dogs?|puppies?|moose|deer|horses?|birds?|eagles?|elephants?|lions?|tigers?|pandas?|rabbits?|wolves?|dolphins?|whales?|penguins?|giraffes?|bears?)\b/i;
-const PRODUCT=/\b(iPhone(?:\s+\d{1,2})?|iPad|MacBook|Tesla|Cybertruck|Lamborghini|Ferrari|Porsche|Mercedes(?:-Benz)?|Toyota|BMW|Ford Mustang|Range Rover|PlayStation|Xbox|Nintendo Switch|robotics|satellites?|rocket launch|solar panels?)\b/i;
+const PRODUCT=/\b(iPhone(?:\s+\d{1,2})?|iPad|MacBook|Tesla|Cybertruck|Lamborghinis|Lamborghini|Lambo|Ferraris|Ferrari|Porsche|Mercedes(?:-Benz)?|Toyota|BMW|Ford Mustang|Range Rover|PlayStation|Xbox|Nintendo Switch|robotics|satellites?|rocket launch|solar panels?)\b/i;
 const LANDMARK=/\b(Eiffel Tower|Statue of Liberty|Grand Canyon|Mount Everest|Niagara Falls|Golden Gate Bridge|Hollywood|Silicon Valley|Yosemite National Park|Lake Tahoe|Death Valley|Tokyo|Paris|London|New York City|Los Angeles|San Francisco|San Diego|Sacramento|Mecca|Makkah|Medina|Madinah|Kaaba|Burj Khalifa|Great Wall of China|pyramids of Giza|Mars|Jupiter|Saturn|Moon|Sun)\b/i;
 const US_STATES=/(?:Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming)/;
 const STATE=new RegExp("\\b("+US_STATES.source+")\\b","i");
@@ -49,7 +49,11 @@ export function hudHudImageSubject(question:string,answer=""):string|null{
  for(const regex of [ANIMAL,PRODUCT,LANDMARK,STATE,COUNTRIES,GENERIC]){
   const match=q.match(regex);
   if(match){
-   const name=match[1]||match[0];
+   const raw=match[1]||match[0];
+   // Spoken plurals and the familiar short name must search for the same real
+   // manufacturer. A Lamborghini request must never become generic "cars".
+   const name=/^lamborghinis$|^lambo$/i.test(raw)?"Lamborghini":
+    /^ferraris$/i.test(raw)?"Ferrari":raw;
    // Keep explicit year and color for the *exact* car, not a nearby
    // same-make vehicle. The image search/ranker must see these details.
    if(regex===PRODUCT&&/\b(?:range rover|mustang|ferrari|lamborghini|porsche|mercedes|bmw|tesla|cybertruck|toyota)\b/i.test(name)){
@@ -98,6 +102,15 @@ export function hudHudImageTopics(question:string,answer:string):string[]{
   /\b(?:1787|1789)\b/.test(answer)&&
   /\b(?:america|american|united states|founding|constitution)\b/i.test(question+" "+answer)){
   topics.push("US Constitution");
+ }
+ // Search explicit car MODELS separately when HudHud lists them.
+ // A generic Lamborghini search should not supply a Mustang or an Aventador
+ // photo for a passage specifically narrating a Lamborghini Urus.
+ const carModels=/\b(lamborghini\s+(?:urus|aventador|hurac[aá]n|revuelto|gallardo|murci[eé]lago|si[aá]n))\b/gi;
+ for(const match of answer.matchAll(carModels)){
+  const canonical=match[1].normalize("NFKD").replace(/[\u0300-\u036f]/g,"");
+  if(!topics.some(t=>t.toLowerCase()===canonical.toLowerCase()))topics.push(canonical);
+  if(topics.length>=10)break;
  }
  // A numbered list can introduce more places than the first image. Extract
  // only bounded public landmark names, never arbitrary sentence fragments.

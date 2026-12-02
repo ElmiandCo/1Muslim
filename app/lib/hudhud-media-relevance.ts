@@ -23,6 +23,32 @@ const animals:Record<string,RegExp>={
  wolf:/\b(?:wolves|wolf)\b/i,
 };
 const animalOrder=["cheetah","leopard","jaguar","lion","tiger","elephant","giraffe","horse","wolf","dog","cat"] as const;
+const VEHICLE_MAKES=[
+ {name:"Lamborghini",alias:/\b(?:lamborghin(?:i|is)|lambo(?:s)?)\b/i},
+ {name:"Ford Mustang",alias:/\b(?:ford\s+mustangs?|mustangs?)\b/i},
+ {name:"Ferrari",alias:/\b(?:ferraris?|ferrari)\b/i},
+ {name:"Porsche",alias:/\bporsches?\b/i},
+ {name:"Tesla",alias:/\bteslas?\b/i},
+ {name:"Toyota",alias:/\btoyotas?\b/i},
+ {name:"BMW",alias:/\bbmws?\b/i},
+ {name:"Mercedes",alias:/\bmercedes(?:[\s-]benz)?\b/i},
+ {name:"Range Rover",alias:/\brange rovers?\b/i},
+ {name:"Audi",alias:/\baudis?\b/i}
+] as const;
+const requestedVehicle=(question:string)=>VEHICLE_MAKES.find(brand=>brand.alias.test(question));
+/** A named make outranks general visual similarities: a Mustang is not
+ * allowed to stand in for a Lamborghini, including the Urus SUV. */
+export function hudHudCarBrandMatches(title:string,question:string):boolean{
+ const requested=requestedVehicle(question);
+ if(!requested)return true;
+ if(!requested.alias.test(title))return false;
+ const others=VEHICLE_MAKES.filter(make=>make!==requested&&make.alias.test(title));
+ if(others.length)return false;
+ const model=/\b(?:urus|huracan|huracán|aventador|revuelto|gallardo|murcielago|murciélago|sian)\b/i;
+ const explicitModel=question.match(model)?.[0];
+ return !explicitModel||new RegExp("\\b"+explicitModel.replace(/[^a-z]/gi,"")+"\\b","i")
+  .test(title.normalize("NFKD").replace(/[\u0300-\u036f]/g,""));
+}
 const constitution=/\b(?:constitution|constitutional convention|we the people|founding document)\b/i;
 const usConstitution=/\b(?:constitution|constitutional convention|we the people)\b/i;
 const stopWords=new Set(["the","and","with","from","what","which","about","this","that","your","photo","image","picture","show","please","some","modern","real","a","an","of","for","to","on","in","video","watch"]);
@@ -40,6 +66,7 @@ export function hudHudPresentationSubject(question:string):string|null{
 export function hudHudSourceMatchesSubject(title:string,question:string):boolean{
  if(hudHudVerifiedPlaceSubject(question,"")===HIRA_VISUAL_SUBJECT)return hudHudTitleMatchesHiraSite(title);
  const subject=hudHudPresentationSubject(question);
+ if(!hudHudCarBrandMatches(title,question))return false;
  const name=clean(title);
  if(!name.trim())return false;
  if(subject==="savannah-cat")return SAVANNAH_CAT.test(name)&&!NOT_SAVANNAH_CAT.test(name);
@@ -79,7 +106,7 @@ export function hudHudPhotoRespectsUserSpecifications(title:string,question:stri
 }
 
 export function hudHudPhotoIsRelevant(title:string,question:string,passage:string):boolean{
- if(!hudHudPhotoRespectsUserSpecifications(title,question))return false;
+ if(!hudHudPhotoRespectsUserSpecifications(title,question)||!hudHudCarBrandMatches(title,question))return false;
  // A named historical site must match *that actual place*; an unrelated
  // mountain, mosque, or portrait cannot stand in for the Cave of Hira.
  if(hudHudVerifiedPlaceSubject(question,passage)===HIRA_VISUAL_SUBJECT)

@@ -13,6 +13,7 @@ import {randomUUID as newNoteId} from "node:crypto";
 import {loadHudHudGlobalGuidance} from "../../../../lib/server/hudhud-global-guidance";
 import {getHudHudAccountAuthority} from "../../../../lib/server/hudhud-director-auth";
 import {hudHudPresentationTone,hudHudQuestionXpTier,hudHudRevisionIntent} from "../../../lib/hudhud-interaction-intelligence";
+import {cleanHudHudPresentationText} from "../../../lib/hudhud-media-copy";
 
 export const runtime = "nodejs";
 const COOKIE = "1muslim_discover_hudhud";
@@ -238,7 +239,7 @@ export async function POST(req: NextRequest) {
           console.warn("[HudHud] AI empty response",{requestId,model:attempt.model});
           continue;
         }
-        answer=text.trim();
+        answer=cleanHudHudPresentationText(text.trim());
         modelUsed=typeof output.model==="string"?output.model:attempt.model;
         break;
       }catch(caught){

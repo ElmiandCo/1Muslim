@@ -650,3 +650,63 @@
 .hldPhotoCrossfade .hldPhotoCurrent{animation:hldVerifiedPhotoDissolve 500ms ease both}
 @keyframes hldVerifiedPhotoDissolve{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.hldPhotoCrossfade .hldPhotoCurrent{animation:none}}
+
+/* HudHud dynamic images: the text card may contain 2-3 REAL, source-backed
+ * clickable photographs. Photo taps exchange the hero image, not the layout.
+ * No static teal "Your Story" scene or false source-description overlay.
+ */
+.hldDeck[data-media="photo"] .hldContextCard,
+.hldDeck[data-media="topic"] .hldContextCard{display:none!important}
+.hldDeck[data-media="topic"] .hldTopicCanvas{
+ background:linear-gradient(140deg,#f7faf9,#e6f1ef 68%,#eef4f7);
+ color:#23454a;overflow:hidden;
+}
+.hldDeck[data-media="topic"] .hldTopicCanvas::before{
+ background:radial-gradient(circle at 55% 45%,#92cabc20,transparent 66%);
+ animation:none;
+}
+.hldDeck[data-media="topic"] .hldTopicCanvas::after{border-color:#dce7e4}
+.hldDeck[data-media="topic"] :is(.hldTopicKicker,.hldTopicCanvas strong,.hldTopicCaption){
+ color:#3d6e69;
+}
+.hldDeck[data-media="topic"] .hldTopicCanvas strong{
+ font-family:system-ui,-apple-system,sans-serif;
+ font-size:clamp(20px,4.6vw,38px);letter-spacing:-.04em;
+}
+.hldDeck[data-inline-photos="true"]:not([data-media="verse"]) .hldText,
+.hldDeck[data-inline-photos="true"]:not([data-media="verse"])[data-media] .hldText{
+ min-height:168px!important;height:auto!important;
+ max-height:58%!important;
+}
+.hldInlinePhotoSection{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.hldInlinePhotoRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.hldInlinePhoto{
+ display:flex;flex-direction:column;min-width:0;gap:3px;padding:2px;
+ border:1px solid #d8e5e5;background:rgba(255,255,255,.87);
+ border-radius:10px;color:#365a5a;cursor:pointer;overflow:hidden;
+}
+.hldInlinePhoto:hover,.hldInlinePhoto:focus-visible,.hldInlinePhotoChosen{
+ border-color:#318f87;background:#edfaf6;outline-color:#318f87;
+}
+.hldInlinePhoto img{width:100%;height:55px;aspect-ratio:1.65;object-fit:cover;
+ display:block;border-radius:7px}
+.hldInlinePhoto small{font:640 9px/1.2 system-ui,sans-serif;white-space:nowrap;
+ overflow:hidden;text-overflow:ellipsis;width:100%;padding:0 3px 2px;text-align:left}
+.hldInlineAuto{align-self:flex-start;border:1px solid #b4dbcf;
+ background:#edf8f4;border-radius:999px;color:#2b766a;
+ font:700 10px/1.25 system-ui,sans-serif;padding:5px 10px;cursor:pointer}
+.hldDeck[data-pinned="true"] .hldPhotoCrossfade{
+ outline:2px solid #ffffff70;outline-offset:-2px;
+}
+@media(max-width:650px){
+ .hldInlinePhotoRow{gap:4px}
+ .hldInlinePhoto img{height:43px}
+ .hldInlinePhoto small{font-size:8px}
+ .hldDeck[data-inline-photos="true"]:not([data-media="verse"]) .hldText,
+ .hldDeck[data-inline-photos="true"]:not([data-media="verse"])[data-media] .hldText{
+  min-height:157px!important;max-height:62%!important;
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ .hldInlinePhoto{transition:none}
+}

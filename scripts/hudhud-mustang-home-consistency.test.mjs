@@ -40,7 +40,7 @@ test("only bounded public subjects reach image search, and up to thirty may be c
  assert.ok(media.topics.length<=10);
  const code=read("app/components/HudHudLayeredPresentation.tsx");
  assert.match(code,/hudHudNamedSceneSubject\(scenes\[visualIndex\]\?\.narration/);
- assert.match(code,/const lastRelevantPhoto=currentNamedPlace\?null/);
+ assert.match(code,/const lastRelevantPhoto=currentNamedPlace\|\|currentBrand\?null/);
  assert.match(code,/sceneTopics\.some\(topic=>hudHudSourceMatchesSubject/);
 });
 test("signed-out and signed-in users share Mustang Home; typing never opens classic results",()=>{
