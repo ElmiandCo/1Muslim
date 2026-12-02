@@ -308,7 +308,9 @@ export default function HudHudLayeredPresentation({
  const [loadedPhotoSrc,setLoadedPhotoSrc]=useState("");
  useEffect(()=>{
   const sameAnswer=lastPictureKey.current===presentationKey;
-  const old=sameAnswer?lastPicture.current:null;
+  // Only a successfully displayed photo may sit underneath the next fade.
+  // Previously even a failed/never-loaded URL was treated as a previous frame.
+  const old=sameAnswer&&lastPicture.current?.src===loadedPhotoSrc?lastPicture.current:null;
   if(!sameAnswer)lastPictureKey.current=presentationKey;
   if(old?.src===photo?.src)return;
   setPreviousPicture(old?.src!==photo?.src?old:null);
@@ -333,7 +335,11 @@ export default function HudHudLayeredPresentation({
   };
   img.onerror=()=>{if(live)imageLoadFailed(photo.src)};
   img.src=photo.src;
-  if(img.complete&&img.naturalWidth>0)img.onload?.(new Event("load"));
+  if(img.complete&&img.naturalWidth>0){
+   const ready=()=>{if(live)setLoadedPhotoSrc(photo.src)};
+   if(typeof img.decode==="function")void img.decode().then(ready).catch(ready);
+   else ready();
+  }
   return()=>{live=false;img.onload=null;img.onerror=null};
  },[photo?.src]);
  useEffect(()=>{
