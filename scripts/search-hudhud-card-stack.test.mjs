@@ -17,7 +17,7 @@ test("guest and member Home both get floating cards immediately under existing s
  assert.match(guest,/import "\.\/search-hudhud-cards\.css";/);
  assert.match(member,/import SearchHudHudCardStack from "\.\/SearchHudHudCardStack";/);
  assert.match(member,/<div className="smhResponseSpace" data-has-request=/);
- assert.match(member,/<SearchHudHudCardStack line=\{cardReply\} storyboard=\{homeStoryboard\} speaking=\{speaking\}/);
+ assert.match(member,/<SearchHudHudCardStack line=\{cardReply\} closingIllustration=\{closingIllustration\} storyboard=\{homeStoryboard\} speaking=\{speaking\}/);
  assert.ok(member.indexOf("<SearchHudHudCardStack line=")<member.indexOf("<ProfileImmersiveStage request="));
  assert.match(member,/setCardReply\(line\)/);
  assert.match(member,/setCardReply\(null\)/);
@@ -30,7 +30,7 @@ test("the cards quote actual HudHud reply and scene text, never create a fake na
  assert.match(card,/provided=line\?\.images\?\.\[0\]/);
  assert.match(card,/safeGalleryUrl\(currentPhoto\?\.thumbnailUrl\)/);
  assert.match(card,/chooseHudHudAmbientVisual\(hasReply\?\(line\?\.content\|\|narration\):plan\.atmosphere\)/);
- assert.match(card,/const status=preparing\?"HudHud preparing":speaking\?"HudHud presenting"/);
+ assert.match(card,/const status="Explore memberships"/);
  assert.match(card,/data-speaking=\{speaking\?"true":"false"\}/);
  assert.doesNotMatch(card,/fetch\(|new Audio|\.play\(|dangerouslySetInnerHTML/);
  assert.match(card,/setInterval\(\(\)=>setGalleryCycle/);
@@ -98,7 +98,7 @@ test("Home replaces the old giant passage pane with the speaking two-card scene"
  assert.match(style,/\.shcStack\[data-has-reply="true"\] \.shcVoiceEntrance/);
  assert.match(style,/\.shcCitedScene/);
  assert.match(card,/key=\{isAnswerMode\?"scene-media-"/);
- assert.match(card,/key=\{hasReply\?"scene-copy-"/);
+ assert.match(card,/key=\{"tier-copy-"/);
  assert.match(card,/scene\?\.kind==="verse"/);
  assert.match(card,/scene\?\.kind==="hadith"/);
  assert.match(card,/<strong lang="ar" dir="rtl" className="shcVerseArabic">/);
