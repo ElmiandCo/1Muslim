@@ -29,6 +29,7 @@ function load(path){
  return mod.exports;
 }
 export const hudHudMediaTestModules=()=>({
+ places:load("app/lib/hudhud-visual-places.ts"),
  subject:load("app/lib/hudhud-image-subject.ts"),
  rank:load("lib/server/hudhud-image-rank.ts")
 });
