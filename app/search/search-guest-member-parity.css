@@ -139,3 +139,29 @@
  .smhPage.smhGuestMemberParity .smhGuestListenDot{transition:none!important}
  .smhPage.smhGuestMemberParity .smhExplore .dsGalleryCard img{animation:none!important}
 }
+
+/* The member reference keeps its hero photo and membership row unobstructed
+ * with the real glass Command Center AFTER them. Guest first paint now uses
+ * that same visual order instead of laying the membership copy over the photo.
+ * This repositions the existing working card, not a second fake narrator. */
+.smhPage.smhGuestMemberParity .dsGuestHudHome>.shcStableRoot{
+ margin-bottom:calc(clamp(115px,16dvh,158px) + 16px)!important;
+}
+.smhPage.smhGuestMemberParity .dsGuestHudHome>.shcStableRoot>.shcStack .shcVoiceEntrance{
+ top:calc(100% + 10px);bottom:auto!important;left:7%;
+ width:86%;height:clamp(115px,16dvh,158px);
+ min-height:0;max-height:none;border-radius:20px;
+ pointer-events:auto;
+}
+.smhPage.smhGuestMemberParity .dsGuestHudHome>.shcStableRoot>.shcStack .shcVoiceFloat{
+ height:100%;min-height:0;max-height:100%;padding:12px 14px;
+ border-radius:20px;background:rgba(255,255,255,.94);
+}
+.smhPage.smhGuestMemberParity .dsGuestHudHome>.shcStableRoot>.shcStack .shcCommandCopy{
+ max-height:calc(100% - 32px);overflow-y:auto;overscroll-behavior:contain;
+}
+@media(max-width:650px){
+ .smhPage.smhGuestMemberParity .dsGuestHudHome>.shcStableRoot>.shcStack .shcVoiceEntrance{
+  left:6%;width:88%;
+ }
+}
