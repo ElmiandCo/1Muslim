@@ -144,17 +144,18 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
     };
   },[approvedMovies.length,lastQuery,searchedPhotos]);
 
-  const photos=useMemo(()=>layout==="editorial"&&lastQuery?searchedPhotos:buildHomeGalleryPhotos(searchedPhotos),[searchedPhotos,lastQuery,layout]);
+  const photos=useMemo(()=>layout==="editorial"&&lastQuery?searchedPhotos:buildHomeGalleryPhotos(searchedPhotos,30),[searchedPhotos,lastQuery,layout]);
   const rotatingPhotos=useMemo(()=>{
    // Submitted search images remain faithful to that query. Otherwise each
    // card keeps its own topic: cars never become wildlife, Qibla never cars.
+   if(layout==="editorial"&&lastQuery)return photos;
    const group=new Map<string,GalleryPhoto[]>();
    for(const item of photos)group.set(item.topic,[...(group.get(item.topic)||[]),item]);
    return photos.map((photo,index)=>{
     const peers=group.get(photo.topic)||[photo];
     return peers[homeFeatureIndex(featureSlot,peers.length,index)];
    });
-  },[photos,featureSlot]);
+  },[photos,featureSlot,layout,lastQuery]);
   const episode=approvedMovies[homeFeatureIndex(featureSlot,approvedMovies.length)]||null;
   const theaterPhoto="https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=640&q=78";
   const showShortcuts=Boolean(lastQuery);
@@ -162,7 +163,7 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
   const compactSubject=lastQuery.trim().length<=36&&lastQuery.trim().split(/\\s+/).length<=5&&!/[?!]/.test(lastQuery);
   const exploreTitle=editorial&&showShortcuts?(compactSubject?"Explore "+lastQuery:"Explore search topics"):"Explore 1Muslim";
   const picture=(photo:GalleryPhoto,index:number)=><div
-    key={photo.imageUrl+"|"+index} className="dsGalleryCard dsGalleryQuickCard">
+    key={photo.topic+"|"+index} className="dsGalleryCard dsGalleryQuickCard">
     <button className="dsGalleryAsk" type="button"
       aria-label={"Ask HudHud about "+(photo.topic==="Search result"?photo.title:photo.topic)}
       onClick={()=>onPhotoQuery(photoQuickHudHudQuery(photo))}>
