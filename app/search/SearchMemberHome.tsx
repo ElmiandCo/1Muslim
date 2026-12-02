@@ -203,7 +203,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  // Cleanup also prevents stale timers from updating an unmounted page.
  useEffect(()=>{
   if(!voiceError||voiceNeedsTap)return;
-  const timer=window.setTimeout(()=>setVoiceError(""),answerFailure?7000:2000);
+  const timer=window.setTimeout(()=>setVoiceError(""),answerFailure?7000:voiceError.startsWith("Did you mean:")?8000:2000);
   return()=>window.clearTimeout(timer);
  },[voiceError,voiceNeedsTap,answerFailure]);
  useEffect(()=>{
@@ -814,7 +814,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   }catch{setPaused(true);setMicPermission("needs-tap");setVoiceError("Tap the microphone to start listening.");}
  };
  useEffect(()=>{
-  if(!autoMicEnabled||!member||paused||nameEditor||!pageVisible||micPermission!=="granted"||listening||thinking||speaking||speechActive.current||micCooldown||(search.trim()&&!hudHudBriefChoice(search))||document.hidden)return;
+  if(!autoMicEnabled||!member||paused||nameEditor||!pageVisible||micPermission!=="granted"||listening||thinking||speaking||speechActive.current||micCooldown||(search.trim()&&!hudHudBriefChoice(search)&&!pendingVoiceQuery.current)||document.hidden)return;
   const timer=setTimeout(startRecognition,550);
   return()=>clearTimeout(timer);
  },[autoMicEnabled,member?.id,paused,nameEditor,pageVisible,micPermission,listening,thinking,speaking,micCooldown,focused,search]);
