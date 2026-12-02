@@ -73,7 +73,8 @@ test("storyboard movement is silent, only contextual questions can chirp",()=>{
  assert.match(player,/playExcitedChirp,dispose/);
  assert.doesNotMatch(page,/await player\.playTransitionWhoosh\(\)/);
  assert.doesNotMatch(home,/await player\.playTransitionWhoosh\(\)/);
- assert.match(page,/hudHudThoughtfulQuestion\(message\)/);
+ assert.doesNotMatch(page,/\.playExcitedChirp\(\)/);
+ assert.match(page,/chooseHudHudThinkingAck\(message/);
  assert.match(page,/setSpeechPending\(true\)/);
  assert.doesNotMatch(player,/\/api\/hudhud\/whoosh|new Audio\(["']\/.*wind/i);
 });
