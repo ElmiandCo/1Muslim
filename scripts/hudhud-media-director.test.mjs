@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
 import ts from "typescript";
-import {hudHudImageTopics} from "../app/lib/hudhud-image-subject.ts";
+import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
+const {hudHudImageTopics}=hudHudMediaTestModules().subject;
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 // Execute the actual TypeScript planner using TypeScript's checked CommonJS
 // transpilation; the Next.js source intentionally uses extensionless imports.
