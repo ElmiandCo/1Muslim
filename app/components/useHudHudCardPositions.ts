@@ -197,7 +197,7 @@ export function useHudHudCardPositions(storageKey:string){
  useEffect(()=>{
   const root=stageRef.current;
   if(!root)return;
-  let lastPhoto:HTMLElement|null=null,lastTouch="";
+  let lastPhoto:HTMLElement|null=null,lastTouch="",lastPointerEvents="";
   let refreshFrame=0;
   const photoAllowed=(element:HTMLElement|null)=>{
    if(!element)return false;
@@ -210,11 +210,16 @@ export function useHudHudCardPositions(storageKey:string){
     const element=elementFor("media");
     if(lastPhoto&&lastPhoto!==element){
      lastPhoto.style.touchAction=lastTouch;
+     lastPhoto.style.pointerEvents=lastPointerEvents;
      lastPhoto=null;
     }
     if(!photoAllowed(element))return;
     if(element!==lastPhoto){
      lastPhoto=element;lastTouch=element!.style.touchAction;
+     lastPointerEvents=element!.style.pointerEvents;
+     // The Home stack has pointer-events:none. A photo must explicitly
+     // opt back into hit-testing for touch-anywhere dragging to work.
+     element!.style.pointerEvents="auto";
      element!.style.touchAction="none";
     }
     // Only correct off-screen saved placements; do not animate/shift a
@@ -309,7 +314,7 @@ export function useHudHudCardPositions(storageKey:string){
    photoTouch.current=null;
    cancelAnimationFrame(refreshFrame);
    observer.disconnect();
-   if(lastPhoto)lastPhoto.style.touchAction=lastTouch;
+   if(lastPhoto){lastPhoto.style.touchAction=lastTouch;lastPhoto.style.pointerEvents=lastPointerEvents;}
    root.removeEventListener("pointerdown",begin,true);
    window.removeEventListener("pointermove",move);
    window.removeEventListener("pointerup",end);
