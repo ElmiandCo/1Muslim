@@ -456,3 +456,43 @@
 /* A silent approved video never renders an empty dark poster. */
 .hldVideoPosterPlaceholder{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:13px}
 .hldVideoPosterPlaceholder .hldVideoBirdFallback{width:min(36%,120px);height:min(42%,125px);object-fit:contain;filter:drop-shadow(0 10px 16px #0005)}
+
+/* Desktop and mobile: once HudHud completes the narrated sequence, the
+   presentation sheds its temporary chrome. The words, verified photograph,
+   bird control, replay control and any DeepWatch actions stay interactive.
+   Pause and resumed playback keep the visible card instead of disappearing. */
+.hldDeck[data-resting="true"] .hldText,
+.hldDeck[data-resting="true"][data-media] .hldText{
+ border-color:transparent!important;
+ box-shadow:none!important;
+ background:rgba(255,255,255,.84)!important;
+ transition:border-color 1.15s ease .3s,box-shadow 1.15s ease .3s,
+  background-color 1.15s ease .3s,transform .48s ease!important;
+}
+.hldDeck[data-resting="true"] .hldMedia,
+.hldDeck[data-resting="true"][data-media] .hldMedia{
+ box-shadow:none!important;
+ border-color:transparent!important;
+ transition:box-shadow 1.2s ease .3s,border-color 1.2s ease .3s,
+  transform .48s ease!important;
+}
+.hldDeck[data-resting="true"] .hldContextCard{
+ border-color:transparent!important;box-shadow:none!important;
+ background:rgba(255,255,255,.72)!important;
+ transition:border-color 1.1s ease .35s,box-shadow 1.1s ease .35s,
+  background-color 1.1s ease .35s!important;
+}
+.hldDeck .hldText header strong,.hldDeck .hldText .hldWave{
+ transition:opacity .95s ease .35s;
+}
+.hldDeck[data-resting="true"] .hldText header strong,
+.hldDeck[data-resting="true"] .hldText .hldWave{opacity:0;pointer-events:none}
+.hldDeck[data-resting="true"] .hldText .hldNarrationToggle{
+ opacity:1!important;pointer-events:auto;
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .hldDeck[data-resting="true"] .hldText,
+ .hldDeck[data-resting="true"] .hldMedia,
+ .hldDeck[data-resting="true"] .hldContextCard,
+ .hldDeck .hldText header strong,.hldDeck .hldText .hldWave{transition:none!important}
+}
