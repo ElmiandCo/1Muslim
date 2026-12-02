@@ -13,6 +13,7 @@ import HudHudShutdownScene from "../preview/shutdown/HudHudShutdownScene";
 import {HOME_GALLERY_SEARCH_KEY} from "./search-home-gallery-data";
 import SearchMemberHome from "./SearchMemberHome";
 import SearchGuestHudHudHome from "./SearchGuestHudHudHome";
+import SearchGuestLanding from "./SearchGuestLanding";
 import "./search-guest-editorial.css";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
@@ -358,6 +359,23 @@ export default function SearchHub() {
   if(!showAuth&&!submitted.trim()&&!query.trim()&&accessChoice==="show")
     return <HomeHudHudAccessGate onYes={()=>chooseHomeAccess(true)} onNo={()=>chooseHomeAccess(false)}/>;
   if(account==="member"&&!showAuth&&!fullResultsOpen)return <SearchMemberHome onSignOut={signOut} onOpenResults={term=>commit(term,"push")}/>;
+  // One visual Search Home shell for guests and members. The unauthenticated
+  // state uses the same header, story, pricing and compact Explore geometry;
+  // only the HudHud/avatar end of the search pill differs.
+  if(account==="guest"&&!showAuth&&homeMode)return <SearchGuestLanding
+    value={query} onValueChange={setQuery}
+    onSubmit={()=>{
+      const text=query.trim();
+      if(!text)return;
+      setGuestQuestion(old=>({text,id:old.id+1}));
+      try{sessionStorage.setItem(HOME_GALLERY_SEARCH_KEY,text)}catch{}
+    }}
+    question={guestQuestion.text} requestId={guestQuestion.id}
+    voiceOn={guestVoice} onToggleVoice={switchGuestVoice} voiceNotice={guestVoiceNotice}
+    onSignIn={()=>openAuth("signin")} onJoin={()=>openAuth("signup")}
+    onOpenResults={term=>commit(term,"push")}
+    onPhotoQuery={question=>{setQuery(question);setGuestQuestion(old=>({text:question,id:old.id+1}))}}
+   />;
   return <main ref={magneticRoot} className={"dsPage "+(homeMode&&!showAuth?" dsGuestEditorialFit":"")+(homeMode?"dsHomeMode dsIntro"+(introStage==="pending"?"Pending":introStage==="playing"?"Playing":"Done"):"dsResultsMode "+(resultsNight?"dsResultsNight":"dsResultsDay"))+(showAuth?" dsInlineAuthOpen":"")+(authLeaving?" dsInlineAuthLeaving":"")}>
     <nav className="dsHomeUtilities" aria-label="Account shortcuts">
       <button type="button" className="dsUtilityButton dsGuestVoice" aria-label={guestVoice?"Mute HudHud voice":"Enable HudHud voice"} title={guestVoice?"HudHud voice on":"HudHud voice off"} aria-pressed={guestVoice} onClick={switchGuestVoice}>
