@@ -433,7 +433,7 @@ export default function HudHudLayeredPresentation({
    onTouchStart={touchBegin} onTouchEnd={touchFinish} onTouchCancel={()=>{touchStart.current=null}}
    onKeyDown={keyNav}>
   <div className="hldMedia" style={drag.style("media")} data-card-dragged={drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"} tabIndex={0} role="group" aria-label={mediaKind==="qibla"?"Live Qibla compass":mediaKind==="map"?"Map card":"HudHud media card"}
-    onFocus={()=>bringForward("media")}>
+    onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();drag.toggleMedia()}}}>
    {mediaKind==="avatar"?<button type="button" className="hldAvatar" aria-label="Edit your profile avatar in Settings" onClick={()=>window.dispatchEvent(new CustomEvent("1muslim:open-settings",{detail:{section:"avatar"}}))}>
      {line.profileAvatar?.src?<img src={line.profileAvatar.src} alt={"Profile picture of "+line.profileAvatar.displayName}/>:
       <span>{line.profileAvatar?.initials||"1M"}</span>}
