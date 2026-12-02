@@ -229,7 +229,36 @@ export default function HudHudLayeredPresentation({
     hudHudApprovedPlaceVisual(fallbackPhoto.src,visualQuestion,line.content)&&
     !perScenePhotos.slice(0,chosen).some(item=>item?.src===fallbackPhoto.src)?
     fallbackPhoto:null);
- const photo=pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?pinnedPhoto:automaticPhoto;
+ // A narrated TOPIC may have several verified photographs. While HudHud
+ // speaks, rotate these roughly every second so a long explanation never
+ // freezes on one image. A named landmark/vehicle can ONLY receive matching
+ // sourced imagery. A user-chosen thumbnail always overrides rotation.
+ const scenePhotoPool=useMemo(()=>{
+  const beat=scenes[visualIndex]?.narration||"";
+  const named=hudHudNamedSceneSubject(beat);
+  const primary=perScenePhotos[visualIndex];
+  const candidates=mediaPhotos.filter(item=>(
+    (!named||hudHudSourceMatchesSubject(item.title,named))&&
+    hudHudPhotoIsRelevant(item.title,visualQuestion,beat)&&
+    hudHudCarBrandMatches(item.title,beat)))
+   .map(item=>({src:safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||"",
+    title:item.title,source:item.source}));
+  const seen=new Set<string>();
+  return [primary,...candidates].filter((item):item is Photo=>Boolean(
+   item?.src&&!blockedPhotos.has(item.src)&&!seen.has(item.src)&&seen.add(item.src)
+  )).slice(0,12);
+ },[mediaPhotos,scenes,visualIndex,perScenePhotos,visualQuestion,rejectedPhotoUrls,failedPhotoUrls]);
+ const [scenePhotoTick,setScenePhotoTick]=useState(0);
+ useEffect(()=>{setScenePhotoTick(0)},[visualIndex,presentationKey]);
+ useEffect(()=>{
+  if(!speaking||pinnedPhoto||scenePhotoPool.length<2)return;
+  const timer=window.setInterval(()=>setScenePhotoTick(tick=>tick+1),1000);
+  return()=>window.clearInterval(timer);
+ },[speaking,pinnedPhoto,scenePhotoPool.length,visualIndex,presentationKey]);
+ const rotatingPhoto=scenePhotoPool.length>1?
+  scenePhotoPool[scenePhotoTick%scenePhotoPool.length]:null;
+ const photo=pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?
+  pinnedPhoto:rotatingPhoto||automaticPhoto;
  // Reset cross-answer photos, so an old Mustang cannot linger under an
  // unrelated Lamborghini request while the new source photo is loading.
  // Keep the outgoing sourced picture beneath the incoming one for the
