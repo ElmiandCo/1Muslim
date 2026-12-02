@@ -428,6 +428,6 @@ export function useHudHudCardPositions(storageKey:string){
   observer.observe(root,{attributes:true,attributeFilter:["data-presenting"]});
   return()=>{observer.disconnect();cancelAnimationFrame(frame)};
  },[textDock,storageKey,size.width,size.height]);
- return {stageRef,gripProps,style,moved,dragging,landing,textDock,belowSpace,front,setFront,mediaPulse,reset};
+ return {stageRef,gripProps,style,moved,dragging,landing,textDock,belowSpace,front,setFront,mediaPulse,toggleMedia,reset};
 }
 export type HudHudCardPositions=ReturnType<typeof useHudHudCardPositions>;
