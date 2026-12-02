@@ -29,7 +29,9 @@ test("visible transcript remains bounded without persisting or HTML rendering",(
  assert.match(hook,/rec\.continuous=true/);
  assert.match(hook,/rec\.start\(\)/);
  assert.match(hook,/hudHudSoundsLikeOwnVoice/);
- assert.match(hook,/onQuestion\(final\)/);
+ assert.match(hook,/hudHudResolveVoiceQuery\(utterance/);
+  assert.match(hook,/callbacks\.current\.onQuestion\(decision\.query\)/);
+  assert.doesNotMatch(hook,/onQuestion\(final\)/);
  assert.match(hook,/hudHudGuestPureStop/);
  assert.match(hook,/callbacks\.current\.onStop\(\)/);
  assert.match(hook,/3900/);
