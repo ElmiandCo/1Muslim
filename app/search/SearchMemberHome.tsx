@@ -6,7 +6,7 @@ import {createClient} from "../../utils/supabase/client";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {hudHudThoughtfulQuestion} from "../lib/hudhud-conversation-flow";
-import {hudHudExplicitStyle,hudHudRevisionIntent} from "../lib/hudhud-interaction-intelligence";
+import {hudHudExplicitStyle,hudHudRevisionIntent,hudHudBackchannelCue} from "../lib/hudhud-interaction-intelligence";
 import {useHudHudBargeIn} from "../lib/use-hudhud-barge-in";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
@@ -589,6 +589,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(!Voice){setMicPermission("unsupported");setVoiceError("Voice recognition is unavailable here. You can type.");return}
   try{
    const rec=new Voice();let spoken="";let completed=false;
+   const voiceStart=performance.now();let lastBackchannel=voiceStart;
    rec.lang="en-US";rec.interimResults=true;rec.continuous=false;
    rec.onresult=event=>{
     let phrase="",final=false;
@@ -600,6 +601,14 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     speechTranscribing.current=Boolean(spoken);
     // Interim speech appears in the search field before the user finishes.
     setSearch(spoken);
+    if(!final&&!completed&&voiceOnRef.current&&hudHudVoiceEnabled()){
+     const now=performance.now();
+     const cue=hudHudBackchannelCue(spoken.match(/\\S+/gu)?.length||0,now-voiceStart,lastBackchannel,now);
+     if(cue){lastBackchannel=now;
+      const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
+      void player.play(cue==="mm-hmm"?"Mm-hmm.":"Right.");
+     }
+    }
     if(spoken)window.dispatchEvent(new CustomEvent(HUDHUD_VOICE_INPUT_EVENT,{detail:{text:spoken,source:"member-home"}}));
     if(final&&!completed&&spoken.length>2){completed=true;try{rec.stop()}catch{}}
    };
