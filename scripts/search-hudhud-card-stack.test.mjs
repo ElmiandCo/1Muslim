@@ -13,7 +13,7 @@ const guest=read("app/search/page.tsx");
 
 test("guest and member Home both get floating cards immediately under existing search",()=>{
  assert.match(guest,/import SearchHudHudCardStack from "\.\/SearchHudHudCardStack";/);
- assert.match(guest,/homeMode&&<div className="dsHomeIntro">\s*<SearchHudHudCardStack/);
+ assert.match(guest,/homeMode&&<div className="dsHomeIntro">\s*<FridayOwnershipCelebration\/>\s*<SearchHudHudCardStack/);
  assert.match(guest,/import "\.\/search-hudhud-cards\.css";/);
  assert.match(member,/import SearchHudHudCardStack from "\.\/SearchHudHudCardStack";/);
  assert.match(member,/<div className="smhResponseSpace" data-has-request=/);
@@ -32,7 +32,8 @@ test("the cards quote actual HudHud reply and scene text, never create a fake na
  assert.match(card,/chooseHudHudAmbientVisual\(hasReply\?\(line\?\.content\|\|narration\):plan\.atmosphere\)/);
  assert.match(card,/const status=preparing\?"HudHud preparing":speaking\?"HudHud presenting"/);
  assert.match(card,/data-speaking=\{speaking\?"true":"false"\}/);
- assert.doesNotMatch(card,/fetch\(|new Audio|\.play\(|dangerouslySetInnerHTML|setInterval\(/);
+ assert.doesNotMatch(card,/fetch\(|new Audio|\.play\(|dangerouslySetInnerHTML/);
+ assert.match(card,/setInterval\(\(\)=>setGalleryCycle/);
  assert.doesNotMatch(card,/\bShahada lock|lockout|paywall|BeltBoyz\b/i);
  assert.equal(chooseHudHudAmbientVisual("Quran").role,"decorative");
 });
@@ -78,7 +79,8 @@ test("tier presentation is not a fake checkout, speech engine or scripture sourc
  assert.match(card,/sourcePhoto|currentPhoto/);
  assert.match(card,/scene\?\.kind==="image"/);
  assert.match(card,/chooseHudHudAmbientVisual\(hasReply\?\(line\?\.content\|\|narration\):plan\.atmosphere\)/);
- assert.doesNotMatch(card,/checkout\.sessions|paymentIntent|fetch\(|new Audio\(|setInterval\(/i);
+ assert.doesNotMatch(card,/checkout\.sessions|paymentIntent|fetch\(|new Audio\(/i);
+ assert.match(card,/setInterval\(\(\)=>setGalleryCycle/);
  assert.doesNotMatch(card,/scripture from|new SpeechSynthesisUtterance|fake verse/i);
  assert.match(style,/shcStack\[data-has-reply="false"\]/);
  assert.match(style,/prefers-reduced-motion:reduce/);
@@ -112,7 +114,7 @@ test("topic visual results match question and never substitute unrelated Nature 
  const extractor=read("app/lib/hudhud-image-subject.ts");
  assert.match(member,/question=\{request\?\.query\|\|""\}/);
  assert.match(card,/useHudHudTopicImages\(question,hasReply\?"":line\?\.content\|\|""/);
- assert.match(card,/const imageUrl=isAnswerMode\?photoUrl:illustration\.imageUrl/);
+ assert.match(card,/const imageUrl=isAnswerMode\?photoUrl:galleryPhoto\.imageUrl/);
  assert.match(card,/style=\{\{backgroundImage:isAnswerMode\?"none"/);
  assert.match(card,/shcPhotoFallback/);
  assert.match(hook,/fetch\("\/api\/web-search\/images\?q="/);
