@@ -14,6 +14,7 @@ export type HudHudLandingInput={
  card:HudHudRect;
  peer?:HudHudRect|null;
  row?:{top:number;bottom:number}|null;
+ membershipButtons?:boolean;
 };
 const clamp=(x:number,min:number,max:number)=>Math.max(min,Math.min(max,x));
 const minGap=10;
@@ -23,15 +24,15 @@ export function hudHudMagneticLanding(input:HudHudLandingInput):HudHudLanding{
  // Undo the current translation so the landing point is independent of
  // pointer-motion frames. The original card size and styling are unchanged.
  const baseLeft=card.left-current.x*w,baseTop=card.top-current.y*h;
- const rowTop=Math.min(stage.top+h-64,input.row?.top??Infinity);
+ const rowTop=input.membershipButtons===false?Infinity:Math.min(stage.top+h-64,input.row?.top??Infinity);
  // Model the same protected band in both Home states: the three buttons
  // live inside the idle stage and immediately below it during a story.
- const rowBottom=Math.max(stage.top+h+76,input.row?.bottom??-Infinity);
+ const rowBottom=input.membershipButtons===false?-Infinity:Math.max(stage.top+h+76,input.row?.bottom??-Infinity);
  const minX=(stage.left+6-baseLeft)/w;
  const maxX=(stage.left+w-6-card.width-baseLeft)/w;
  const x=clamp(desired.x,Math.min(minX,maxX),Math.max(minX,maxX));
  const minTop=stage.top+6;
- const maxMediaTop=Math.min(stage.top+h*.33,rowTop-minGap-card.height);
+ const maxMediaTop=input.membershipButtons===false?stage.top+h*.33:Math.min(stage.top+h*.33,rowTop-minGap-card.height);
  const lowerStageBottom=stage.top+h+(kind==="text"?h*.92:20);
  const maxY=(lowerStageBottom-card.height-baseTop)/h;
  const minY=(minTop-baseTop)/h;
@@ -40,7 +41,7 @@ export function hudHudMagneticLanding(input:HudHudLandingInput):HudHudLanding{
  let top=baseTop+y*h;
  let dock:"above"|"below"="above";
  if(kind==="text"){
-  const bandHits=top+card.height>rowTop-minGap&&top<rowBottom+minGap;
+  const bandHits=input.membershipButtons!==false&&top+card.height>rowTop-minGap&&top<rowBottom+minGap;
   if(bandHits){
    // Half-point rule: choose nearest side using the center of the dropped
    // card, not the finger's location on its little drag handle.
