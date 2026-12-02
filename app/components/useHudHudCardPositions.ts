@@ -39,10 +39,16 @@ export function useHudHudCardPositions(storageKey:string){
  // Each picture tap alternates front/back without shifting either card's
  // saved coordinates; parity restarts a 1-second magnetic micro-bounce.
  const [mediaPulse,setMediaPulse]=useState(0);
+ const [mediaTapActive,setMediaTapActive]=useState(false);
+ const mediaTapTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const toggleMedia=()=>{
   setFront(old=>old==="media"?"text":"media");
   setMediaPulse(old=>old+1);
+  setMediaTapActive(true);
+  if(mediaTapTimer.current!==null)clearTimeout(mediaTapTimer.current);
+  mediaTapTimer.current=setTimeout(()=>setMediaTapActive(false),1050);
  };
+ useEffect(()=>()=>{if(mediaTapTimer.current!==null)clearTimeout(mediaTapTimer.current)},[]);
  const drag=useRef<{kind:HudHudCardKind;id:number;x:number;y:number;origin:Point}|null>(null);
  const photoTouch=useRef<{id:number;x:number;y:number;at:number;origin:Point;active:boolean;node:HTMLElement;stage:HudHudRect;card:HudHudRect}|null>(null);
  const storage="1muslim:hudhud-card-positions:v1:"+storageKey;
@@ -428,6 +434,6 @@ export function useHudHudCardPositions(storageKey:string){
   observer.observe(root,{attributes:true,attributeFilter:["data-presenting"]});
   return()=>{observer.disconnect();cancelAnimationFrame(frame)};
  },[textDock,storageKey,size.width,size.height]);
- return {stageRef,gripProps,style,moved,dragging,landing,textDock,belowSpace,front,setFront,mediaPulse,toggleMedia,reset};
+ return {stageRef,gripProps,style,moved,dragging,landing,textDock,belowSpace,front,setFront,mediaPulse,mediaTapActive,toggleMedia,reset};
 }
 export type HudHudCardPositions=ReturnType<typeof useHudHudCardPositions>;
