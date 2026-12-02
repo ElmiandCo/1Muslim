@@ -68,7 +68,7 @@ export default function XPTracker(){
       const detail=(event as CustomEvent<{xp_total:number;xp_awarded:number}>).detail;
       if(!detail||!Number.isFinite(Number(detail.xp_total)))return;
       const total=Number(detail.xp_total),previous=currentXp.current;
-      if(previous===null||total>previous){const amount=Number(detail.xp_awarded)||Math.max(0,total-(previous??total));if(amount!==50)showReward(amount);sync(total,false)}
+      if(previous===null||total>previous){const amount=Number(detail.xp_awarded)||Math.max(0,total-(previous??total));if(amount!==50&&(detail as typeof detail&{source?:string}).source!=="hudhud")showReward(amount);sync(total,false)}
     };
     const channel=supabase.channel("xp-profile-"+userId)
       .on("postgres_changes",{event:"UPDATE",schema:"public",table:"profiles",filter:"id=eq."+userId},payload=>{

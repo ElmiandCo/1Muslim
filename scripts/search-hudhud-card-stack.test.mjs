@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
 import {chooseHudHudAmbientVisual} from "../app/lib/hudhud-presenter-plan.ts";
-import {hudHudImageSubject,hudHudImageTopics} from "../app/lib/hudhud-image-subject.ts";
+import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
+const {hudHudImageSubject,hudHudImageTopics}=hudHudMediaTestModules().subject;
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const card=read("app/search/SearchHudHudCardStack.tsx");
@@ -12,7 +13,7 @@ const guest=read("app/search/page.tsx");
 
 test("guest and member Home both get floating cards immediately under existing search",()=>{
  assert.match(guest,/import SearchHudHudCardStack from "\.\/SearchHudHudCardStack";/);
- assert.match(guest,/homeMode&&<div className="dsHomeIntro">\s*<SearchHudHudCardStack/);
+ assert.match(guest,/homeMode&&<div className="dsHomeIntro">\s*<FridayOwnershipCelebration\/>\s*<SearchHudHudCardStack/);
  assert.match(guest,/import "\.\/search-hudhud-cards\.css";/);
  assert.match(member,/import SearchHudHudCardStack from "\.\/SearchHudHudCardStack";/);
  assert.match(member,/<div className="smhResponseSpace" data-has-request=/);
@@ -31,7 +32,8 @@ test("the cards quote actual HudHud reply and scene text, never create a fake na
  assert.match(card,/chooseHudHudAmbientVisual\(hasReply\?\(line\?\.content\|\|narration\):plan\.atmosphere\)/);
  assert.match(card,/const status=preparing\?"HudHud preparing":speaking\?"HudHud presenting"/);
  assert.match(card,/data-speaking=\{speaking\?"true":"false"\}/);
- assert.doesNotMatch(card,/fetch\(|new Audio|\.play\(|dangerouslySetInnerHTML|setInterval\(/);
+ assert.doesNotMatch(card,/fetch\(|new Audio|\.play\(|dangerouslySetInnerHTML/);
+ assert.match(card,/setInterval\(\(\)=>setGalleryCycle/);
  assert.doesNotMatch(card,/\bShahada lock|lockout|paywall|BeltBoyz\b/i);
  assert.equal(chooseHudHudAmbientVisual("Quran").role,"decorative");
 });
@@ -55,11 +57,11 @@ test("presentation has distinct image/text planes, a waveform only during speech
 
 
 test("three current membership options render in the real Search Home paired-card area",()=>{
- for(const text of ["Security Access","$1","for life","Unlocked","$15.99",
-  "per month","Pro","$100","per year","Extra HudHud requests and submissions"]){
+ for(const text of ["Security Access","$1","for life","Unlocked","$5.99",
+  "$9.99/month","first month","Pro","$100","per year","Full HudHud presentations"]){
   assert.ok(card.includes(text),"missing approved tier: "+text);
  }
- assert.doesNotMatch(card,/\$(?:3\.99|9\.99)|CONCEPT PREVIEW|Preview only|TEST MODE/);
+ assert.doesNotMatch(card,/\$3\.99|CONCEPT PREVIEW|TEST MODE/);
  assert.match(card,/useState\(0\)/);
  assert.match(card,/MEMBERSHIPS\.map\(\(tier,index\)=>/);
  assert.match(card,/aria-pressed=\{index===selectedPlan\}/);
@@ -77,7 +79,8 @@ test("tier presentation is not a fake checkout, speech engine or scripture sourc
  assert.match(card,/sourcePhoto|currentPhoto/);
  assert.match(card,/scene\?\.kind==="image"/);
  assert.match(card,/chooseHudHudAmbientVisual\(hasReply\?\(line\?\.content\|\|narration\):plan\.atmosphere\)/);
- assert.doesNotMatch(card,/checkout\.sessions|paymentIntent|fetch\(|new Audio\(|setInterval\(/i);
+ assert.doesNotMatch(card,/checkout\.sessions|paymentIntent|fetch\(|new Audio\(/i);
+ assert.match(card,/setInterval\(\(\)=>setGalleryCycle/);
  assert.doesNotMatch(card,/scripture from|new SpeechSynthesisUtterance|fake verse/i);
  assert.match(style,/shcStack\[data-has-reply="false"\]/);
  assert.match(style,/prefers-reduced-motion:reduce/);
@@ -111,7 +114,7 @@ test("topic visual results match question and never substitute unrelated Nature 
  const extractor=read("app/lib/hudhud-image-subject.ts");
  assert.match(member,/question=\{request\?\.query\|\|""\}/);
  assert.match(card,/useHudHudTopicImages\(question,hasReply\?"":line\?\.content\|\|""/);
- assert.match(card,/const imageUrl=isAnswerMode\?photoUrl:illustration\.imageUrl/);
+ assert.match(card,/const imageUrl=isAnswerMode\?photoUrl:galleryPhoto\.imageUrl/);
  assert.match(card,/style=\{\{backgroundImage:isAnswerMode\?"none"/);
  assert.match(card,/shcPhotoFallback/);
  assert.match(hook,/fetch\("\/api\/web-search\/images\?q="/);

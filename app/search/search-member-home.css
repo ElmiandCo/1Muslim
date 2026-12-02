@@ -350,3 +350,7 @@ html[data-one-chrome="night"] .smhAudioIntroSpeaker,html[data-one-chrome="night"
 
 /* iPhone Safari zooms focused inputs below 16px; focus must not magnify Home. */
 @media(max-width:767px){.smhSearchForm .smhInputWrap input{font-size:16px!important}}
+
+/* Quiet, truthful listening and research state; never blocks the answer. */
+.smhSilentBargeHint{display:inline-flex;align-items:center;gap:7px;margin:5px 15px;padding:5px 11px;border:1px solid rgba(39,130,112,.17);background:rgba(255,255,255,.82);color:#397266;border-radius:999px;font:600 11px/1.4 system-ui,-apple-system,sans-serif;pointer-events:none}
+.smhSilentBargeHint::before{content:"";width:5px;height:5px;border-radius:50%;background:#159474;box-shadow:0 0 0 3px rgba(21,148,116,.1)}

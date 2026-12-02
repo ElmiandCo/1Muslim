@@ -12,6 +12,7 @@ import {loadHudHudMemberSnapshot,hudHudPersonalPrompt,isHudHudIdentityQuestion,h
 import {randomUUID as newNoteId} from "node:crypto";
 import {loadHudHudGlobalGuidance} from "../../../../lib/server/hudhud-global-guidance";
 import {getHudHudAccountAuthority} from "../../../../lib/server/hudhud-director-auth";
+import {hudHudPresentationTone,hudHudQuestionXpTier,hudHudRevisionIntent} from "../../../lib/hudhud-interaction-intelligence";
 
 export const runtime = "nodejs";
 const COOKIE = "1muslim_discover_hudhud";
@@ -180,6 +181,11 @@ export async function POST(req: NextRequest) {
       "Apply respectful Muslim business etiquette: honesty in sales, fair contracts, transparent pricing, avoiding deception, riba and excessive uncertainty (gharar), and fair treatment of workers and customers. Do not present a contested Islamic finance opinion as unanimous, and recommend qualified legal/accounting/sharia advice when appropriate. Avoid preachy tangents; answer the actual business question first.",
       "Ask at most one specific follow-up when more context is needed, such as 'What type of business and what budget are you starting with?' Never substitute generic motivational scenery or empty encouragement for useful business guidance.",
       "HudHud can create original logos and PNG images in the dedicated image studio when the user directly asks to generate or design one. A one-time signed image advisory is required before generation; never claim the image was created if no image was returned.",
+      "Conversational presence: take cues from the member\u2019s own tone. A playful greeting such as hey girl may receive a friendly greeting back, but never assert you are human, a real woman, or possess independent feelings. Members who prefer professional, quiet or spiritual language should receive that style instead. Do not imply a persistent preference was saved unless the member explicitly requested and authorized memory.",
+      "Speak naturally rather than as a scripted menu. Make concise, context-appropriate acknowledgments like Mm-hmm, Got it, Good point, or Bismillah when the user finishes or invites a response. Do not stack filler or interrupt meaningful statements; avoid repetitive applause and avoid putting multiple acknowledgments at the start of every answer.",
+      "Respectful Islamic personality: be warm, witty, and curious with adab. Correct mistakes calmly and, only when the member welcomes banter, lightly playful. Never mock, shame, condescend, threaten, or sarcastically punish the person. Respectful expressions such as Astaghfirullah or Allahu a\u2019lam must never be used to humiliate or to feign certainty about a ruling.",
+      "Research follow-ups: when someone says also consider, add this, actually correct that, or changes a premise, treat it as a revision to the ongoing question. Identify the new factor, explain what changes in the prior conclusion, preserve valid earlier evidence, and update the story in a compact continuation. Never pretend a live slide or external document was updated unless the client confirms it.",
+      "Use spoken-friendly length: simple questions generally need one or two sentences. More complex topics can receive detailed explanations but avoid padding each narrated card. Prefer strong factual explanations and accurate sourced visuals over more words.",
       "Respond naturally to greetings, follow-up questions and general educational or everyday topics, like a thoughtful chat assistant; do not force a site search into an unrelated conversation.",
       "For questions about 1Muslim pages, people, posts or content, ground concrete on-site claims and destination suggestions ONLY in the SEARCH MATCHES provided. Do not invent app features or links.",
       "If relevant site results exist, suggest up to 3 and cite their titles naturally. If a user asks for site content with no relevant matches, say you could not verify it.",
@@ -240,9 +246,30 @@ export async function POST(req: NextRequest) {
       }
     }
     if(!answer)throw new Error("No valid response from AI provider");
+    // A reward is real only after a successful sourced response and an
+    // authenticated atomic DB award. Never trust a browser-selected XP tier.
+    let xpAward:{awarded:number;xp_total:number}|null=null;
+    const xpCandidate=auth.userId&&presentation.kind==="text"?hudHudQuestionXpTier(message):0;
+    if(auth.userId&&xpCandidate){
+      const canonical=message.toLocaleLowerCase("en-US").replace(/\s+/g," ").replace(/[!?.,]+$/g,"").trim();
+      const digest=createHash("sha256").update("hudhud-question-v1:"+canonical).digest("hex");
+      try{
+        const {data:earned,error:xpError}=await dbAdmin.rpc("award_hudhud_thoughtful_question_xp",{
+          p_member:auth.userId,p_question_sha256:digest,p_amount:xpCandidate
+        });
+        const row=Array.isArray(earned)?earned[0]:earned;
+        if(!xpError&&row&&Number(row.awarded)===xpCandidate&&Number.isFinite(Number(row.xp_total)))
+          xpAward={awarded:xpCandidate,xp_total:Number(row.xp_total)};
+      }catch{ /* If the migration is unavailable, no XP is claimed. */ }
+    }
     const {data:current}=await dbAdmin.from("discover_hudhud_usage").select("turns_used").eq("usage_key",usageKey).maybeSingle();
     const remaining=Math.max(0,FREE_TURNS-(current?.turns_used||FREE_TURNS));
-    return asResponse({reply:answer,presentation,matches:presentation.kind==="results"?matches.slice(0,6):[],remaining,limitReached:remaining===0,unlocked:auth.premium,modelUsed},200,guestToken);
+    return asResponse({reply:answer,presentation,matches:presentation.kind==="results"?matches.slice(0,6):[],
+      remaining,limitReached:remaining===0,unlocked:auth.premium,modelUsed,
+      tone:hudHudPresentationTone(message),
+      revision:hudHudRevisionIntent(message)&&history.some(h=>h.role==="assistant"),
+      ...(xpAward?{xpAward}:{}),
+    },200,guestToken);
   } catch (caught) {
     const errorCode=caught&&typeof caught==="object"&&"code" in caught
       ?String((caught as {code:unknown}).code).slice(0,20):undefined;

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
-import {rankHudHudImageResults} from "../lib/server/hudhud-image-rank.ts";
+import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
+const {rankHudHudImageResults}=hudHudMediaTestModules().rank;
 import {imageQueryFromHudHud} from "../app/lib/hudhud-presentation.ts";
 import {buildHudHudStoryboard} from "../app/lib/hudhud-storyboard.ts";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
@@ -55,7 +56,8 @@ test("image-only assistant answer is hero photo -> same photo expands -> swipeab
  const story=buildHudHudStoryboard({role:"assistant",content:"Let's explore Jerusalem.",
   presentation:{kind:"image",query:"Jerusalem"},images:[first,more,third]});
  assert.deepEqual(story.map(s=>s.kind),["image","image-expanded","gallery"]);
- assert.deepEqual(story[2].images.map(x=>x.title),[more.title,third.title]);
+ assert.equal(story[1].image.imageUrl,more.imageUrl,"the second source image expands");
+ assert.deepEqual(story[2].images.map(x=>x.title),[third.title]);
  assert.equal(story[0].narration,"Here is Jerusalem.");
 });
 test("full HudHud reuses one image DOM while caption slides away and next gallery enters horizontally",()=>{
@@ -79,7 +81,7 @@ test("signed-in Search Home gets the exact same sourced slideshow, per-scene aud
  assert.match(home,/playHomeImageStory=\(line:HudHudLine,index:number,startAt=0\)/);
  assert.match(home,/const scenes=buildHudHudStoryboard\(line\)/);
  assert.match(home,/const played=await player\.play\(scene\.narration/);
- assert.match(home,/await player\.playTransitionWhoosh\(\)/);
+ assert.doesNotMatch(home,/await player\.playTransitionWhoosh\(\)/);
  assert.match(home,/await wait\(storySceneHoldMs\(scene\)\)/);
  assert.match(home,/onBoundary:char/);
  assert.match(home,/homeSceneWait\.current\?\.\(\)/);

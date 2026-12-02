@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
 import ts from "typescript";
-import {hudHudImageTopics} from "../app/lib/hudhud-image-subject.ts";
+import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
+const {hudHudImageTopics}=hudHudMediaTestModules().subject;
+const places=hudHudMediaTestModules().places;
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 // Execute the actual TypeScript planner using TypeScript's checked CommonJS
 // transpilation; the Next.js source intentionally uses extensionless imports.
@@ -11,7 +13,7 @@ const compiled=ts.transpileModule(read("app/lib/hudhud-media-director.ts"),{
 }).outputText;
 const mediaModule={exports:{}};
 new Function("module","exports","require",compiled)(mediaModule,mediaModule.exports,
- name=>{if(name==="./hudhud-image-subject")return {hudHudImageTopics};throw new Error(name)});
+ name=>{if(name==="./hudhud-image-subject")return {hudHudImageTopics};if(name==="./hudhud-visual-places")return places;throw new Error(name)});
 const {planHudHudMedia,describeHudHudMedia}=mediaModule.exports;
 
 test("HudHud decides how many real images are useful per subject and answer",()=>{
@@ -20,7 +22,7 @@ test("HudHud decides how many real images are useful per subject and answer",()=
  assert.equal(one.photoTarget,6);
  const complex=planHudHudMedia("What is California famous for?",("Hollywood, Silicon Valley and Yosemite are important. ").repeat(25));
  assert.ok(complex.photoTarget>=9);
- assert.equal(complex.videoTarget,1);
+ assert.equal(complex.videoTarget,0,"length alone never triggers an unrelated video");
  const explicit=planHudHudMedia("Show 12 photos of cats","Here are cats.");
  assert.equal(explicit.photoTarget,12);
  const video=planHudHudMedia("Show me videos about California","California is a US state.");

@@ -5,7 +5,8 @@
  *
  * On an iPhone a TTS HTTP response can outlive the tap that requested it.
  * Prime WebAudio during a real tap, stream 24 kHz PCM once the answer exists,
- * and only fall back to HTMLAudio / system speech when necessary.
+ * and fall back to HTMLAudio when PCM cannot play. Device-native speech
+ * requires an explicit opt-in; HudHud's default is the cloud voice only.
  * Silent hardware or browser-autoplay restrictions cannot be overridden. */
 export type HudHudVoiceTiming={
  onProgress?:(elapsedMs:number,durationMs:number|null)=>void;
@@ -79,7 +80,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
 
  // Uses the browser's local voice only when cloud voice couldn't play.
  function nativeSpeak(text:string,turn:number,onStart?:()=>void,events?:HudHudVoiceTiming):Promise<boolean>{
-  if(options?.allowNativeFallback===false)return Promise.resolve(false);
+  if(options?.allowNativeFallback!==true)return Promise.resolve(false);
   if(typeof window==="undefined"||!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window)||epoch!==turn)return Promise.resolve(false);
   return new Promise<boolean>(resolve=>{
    const synth=window.speechSynthesis;
@@ -116,7 +117,9 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    const response=await postVoice(text,signal.signal,true);
    if(!response.ok||!response.body||!response.headers.get("content-type")?.startsWith("audio/L16"))return {played:false,started:false};
    const reader=response.body.getReader();
-   let queued=new Uint8Array(0),nextAt=ctx.currentTime+0.05,last:AudioBufferSourceNode|null=null;
+   // Give Safari's output route time to settle before the first voiced sample.
+   // A short pre-roll prevents the first phoneme from being lost on wake.
+   let queued=new Uint8Array(0),nextAt=ctx.currentTime+0.16,last:AudioBufferSourceNode|null=null;
    const schedule=(bytes:Uint8Array)=>{
     if(bytes.byteLength<2||epoch!==turn)return;
     const samples=Math.floor(bytes.byteLength/2);
@@ -246,10 +249,35 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    });
   }catch{return false}
  }
+ /** Very quiet celebratory double chirp, used only for a thoughtful
+  * question while the microphone is closed. It never accompanies swipes,
+  * turn boundaries, routine answers, or autoplay without a user gesture. */
+ function playExcitedChirp():boolean{
+  const ctx=context;
+  if(!ctx||ctx.state!=="running"||typeof window==="undefined")return false;
+  if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return false;
+  try{
+   const start=ctx.currentTime+.012;
+   for(let i=0;i<2;i++){
+    const t=start+i*.115;
+    const tone=ctx.createOscillator(),gain=ctx.createGain();
+    tone.type="sine";
+    tone.frequency.setValueAtTime(i?970:830,t);
+    tone.frequency.exponentialRampToValueAtTime(i?1200:1080,t+.085);
+    gain.gain.setValueAtTime(.0001,t);
+    gain.gain.exponentialRampToValueAtTime(.011,t+.024);
+    gain.gain.exponentialRampToValueAtTime(.0001,t+.095);
+    tone.connect(gain);gain.connect(ctx.destination);
+    tone.onended=()=>{try{tone.disconnect();gain.disconnect()}catch{}};
+    tone.start(t);tone.stop(t+.10);
+   }
+   return true;
+  }catch{return false}
+ }
  function dispose(){
   stop();
   const ctx=context;context=null;
   if(ctx)void ctx.close().catch(()=>{});
  }
- return {play,stop,pause,resume,prime,playTransitionWhoosh,dispose};
+ return {play,stop,pause,resume,prime,playTransitionWhoosh,playExcitedChirp,dispose};
 }

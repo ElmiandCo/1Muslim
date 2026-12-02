@@ -9,8 +9,11 @@ import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar,requeste
 import {parseHudHudPointCommand,hudHudReviewSceneIndex} from "../lib/hudhud-presenter-plan";
 import {HUDHUD_VOICE_INPUT_EVENT} from "../lib/hudhud-photo-dismiss";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
-import {HUDHUD_MAX_INPUT_CHARS,HUDHUD_MAX_INPUT_WORDS,HUDHUD_ACK_DELAY_MS,hudHudWordCount,limitHudHudInput,chooseHudHudThinkingAck,hudHudComposerHeight} from "../lib/hudhud-conversation-flow";
+import {HUDHUD_MAX_INPUT_CHARS,HUDHUD_MAX_INPUT_WORDS,HUDHUD_ACK_DELAY_MS,hudHudWordCount,limitHudHudInput,chooseHudHudThinkingAck,hudHudComposerHeight,hudHudThoughtfulQuestion} from "../lib/hudhud-conversation-flow";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
+import {announceHudHudAnswerMoment} from "../lib/hudhud-answer-moment";
+import {hudHudRevisionIntent,hudHudExplicitStyle,hudHudBackchannelCue} from "../lib/hudhud-interaction-intelligence";
+import {useHudHudBargeIn} from "../lib/use-hudhud-barge-in";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
 import {getHudHudTopWebResult} from "../lib/hudhud-top-web";
 import {createClient} from "../../utils/supabase/client";
@@ -95,6 +98,7 @@ function HudHudPageInner(){
  const [draft,setDraft]=useState("");
  const [thinkingText,setThinkingText]=useState("");
  const [busy,setBusy]=useState(false);
+ const [revisionPending,setRevisionPending]=useState(false);
  const [imageStudioPrompt,setImageStudioPrompt]=useState<string|null>(null);
  const [createdImage,setCreatedImage]=useState<HudHudCreatedImage|null>(null);
  const studioMicPausedBefore=useRef(false);
@@ -157,6 +161,7 @@ function HudHudPageInner(){
    if(!readAloud||!hudHudVoiceEnabled())return;
    const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
    thinkingSpeech.current=true;
+   if(hudHudThoughtfulQuestion(message))player.playExcitedChirp();
    void player.play(text).finally(()=>{
     if(thinkingRun.current===run)thinkingSpeech.current=false;
    });
@@ -408,9 +413,6 @@ function HudHudPageInner(){
    await untilResumed();
    if(storyRun.current!==run||document.hidden)return;
    const scene=scenes[index];
-   // Visuals glide in while a short, professional airy whoosh plays. This
-   // uses the already-primed audio context (no media fetch) and is disabled
-   // when HudHud is muted or reduced motion is requested.
    if(audible)setSpeechPending(true);
    setStoryboard({...target,sceneIndex:index,activeChar:-1,playing:true});
    // Photo expansion can be intentionally quiet, without an empty TTS
@@ -420,13 +422,7 @@ function HudHudPageInner(){
     await waitForStory(storySceneHoldMs(scene));
     continue;
    }
-   if(index>0&&audible&&hudHudVoiceEnabled()
-     &&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
-    const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
-    await player.playTransitionWhoosh();
-    await untilResumed();
-    if(storyRun.current!==run||document.hidden)return;
-   }
+   // Silent transitions keep the presentation moving without masking speech.
    if(audible){
     // Hold the mic gate between scenes while the next clip is generated.
     setSpeechPending(true);
@@ -583,6 +579,25 @@ function HudHudPageInner(){
    stopVoice(true);cancelStoryboard();setDraft("");
    router.push("/admin/hudhud-director?draft="+encodeURIComponent(globalDirective));return;
   }
+  const requestedStyle=hudHudExplicitStyle(message);
+  if(requestedStyle){
+   stopVoice(true);cancelStoryboard();setDraft("");setError("");setBusy(true);
+   try{
+    const res=await fetch("/api/hudhud/context",{method:"POST",
+     headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"set-style",style:requestedStyle})});
+    const saved=await res.json();
+    if(!res.ok||!saved.saved)throw Error(saved.error||"Could not save style");
+    const answer="Got it. I'll use a "+requestedStyle+" style with you. You can change or clear that preference in HudHud Settings.";
+    const line:Line={role:"assistant",content:answer};
+    const target={sessionId:activeId,index:lines.length+1};
+    setSessions(old=>old.map(s=>s.id===activeId?{...s,
+     lines:[...s.lines,{role:"user",content:message} as Line,line].slice(-40)}:s));
+    lastVoiceReply.current={text:answer,...target};
+    void playHudHudStoryboard(line,target,readAloud);
+   }catch(e){setError(e instanceof Error?e.message:"Could not save preference");setDraft(message)}
+   finally{setBusy(false)}
+   return;
+  }
   const imageRequest=hudHudExplicitImageRequest(message);
   if(imageRequest){
    studioMicPausedBefore.current=micPaused;
@@ -654,6 +669,8 @@ function HudHudPageInner(){
    window.location.assign(selected);
    return;
   }
+  const revising=hudHudRevisionIntent(message)&&lines.some(line=>line.role==="assistant");
+  setRevisionPending(revising);
   stopVoice(true);cancelStoryboard();
   const conversationId=activeId;
   const history=lines.slice(-6).map(x=>({role:x.role,content:x.content}));
@@ -682,6 +699,7 @@ function HudHudPageInner(){
    if(!response.ok)throw Error(data.error||"HudHud could not reply.");
    const reply=String(data.reply||"").trim();
    if(!reply)throw Error("HudHud sent an empty reply.");
+   announceHudHudAnswerMoment(data,message);
    const verifiedIllustrationVerse=await illustratedVerse;
    const assistantLine:Line={role:"assistant",content:reply,matches:Array.isArray(data.matches)?data.matches:[],
     presentation:data.presentation,verses:Array.isArray(data.verses)?data.verses:[],
@@ -719,7 +737,7 @@ function HudHudPageInner(){
    setSessions(old=>old.map(s=>s.id===conversationId?{...s,lines:s.lines.slice(0,-1)}:s));
    setDraft(message);
    setError(caught instanceof Error?caught.message:"HudHud is unavailable. Please try again.");
-  }finally{clearThinkingAck();setBusy(false)}
+  }finally{clearThinkingAck();setBusy(false);setRevisionPending(false)}
  };
  const retryLastVoice=()=>{
   if(!readAloud||!lastVoiceReply.current)return;
@@ -731,6 +749,17 @@ function HudHudPageInner(){
   void playHudHudStoryboard(line,{sessionId:saved.sessionId,index:saved.index},true);
  };
  askRef.current=(message:string)=>{void ask(undefined,message)};
+ // Permission-bound, echo-filtered interruption during a spoken scene.
+ // Web Speech cannot run on every Safari configuration; manual stop remains.
+ const bargeInActive=useHudHudBargeIn({
+  enabled:readAloud&&autoListening&&!micPaused&&micAccess==="granted"&&pageVisible&&speaking
+   &&!busy&&!focused&&!exiting&&!menuOpen&&!settingsOpen&&!exhausted,
+  spokenText:lastVoiceReply.current?.text||"",
+  onUtterance:(words)=>{
+   clearThinkingAck();cancelStoryboard();setDraft("");
+   askRef.current(words);
+  }
+ });
  // An Explore photo is a deliberate one-tap quick question. Unlike a normal
  // ?q= deep link (which only fills the composer), ?submit=1 sends it exactly
  // once after this tab's account/history identity has initialized. Preserve
@@ -769,6 +798,7 @@ function HudHudPageInner(){
    voiceTranscript.current="";
    rec.lang="en-US";rec.interimResults=true;rec.continuous=false;
    let completed=false;
+   const voiceStart=performance.now();let lastBackchannel=voiceStart;
    rec.onresult=event=>{
     let transcript="",hasFinal=false;
     for(let i=0;i<event.results.length;i++){
@@ -778,6 +808,16 @@ function HudHudPageInner(){
     const normalized=limitHudHudInput(normalizeSpokenHudHudQuestion((prefix?prefix+" ":"")+transcript.trim()));
     voiceTranscript.current=normalized;
     setDraft(normalized);
+    // An occasional short live acknowledgment acknowledges a LONG ongoing
+    // thought without turning every pause into a synthetic interruption.
+    if(!hasFinal&&!completed&&readAloud&&hudHudVoiceEnabled()){
+     const now=performance.now();
+     const cue=hudHudBackchannelCue(hudHudWordCount(normalized),now-voiceStart,lastBackchannel,now);
+     if(cue){lastBackchannel=now;
+      const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
+      void player.play(cue==="mm-hmm"?"Mm-hmm.":"Right.");
+     }
+    }
     // First recognized interim words dismiss the photo while preserving the
     // transcript in the visible composer until recognition finishes.
     if(transcript.trim())window.dispatchEvent(new CustomEvent(HUDHUD_VOICE_INPUT_EVENT,{detail:{text:normalized,source:"full-hudhud"}}));
@@ -873,7 +913,7 @@ function HudHudPageInner(){
    {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{
     studioMicPausedBefore.current=micPaused;setMicPaused(true);setImageStudioPrompt(createdImage.prompt);
    }}/>}
-   {!createdImage&&<HudHudFocusStage lines={lines} welcomeStyleCards sessionId={activeId} busy={busy} speakingAt={speakingAt} speechChar={speechChar}
+   {!createdImage&&<HudHudFocusStage lines={lines} welcomeStyleCards sessionId={activeId} busy={busy&&!revisionPending} speakingAt={speakingAt} speechChar={speechChar}
      storyboard={storyboard} playbackPaused={narrationPaused} onStoryboardToggle={toggleNarration} onStoryboardInterrupt={()=>cancelStoryboard(true)}
      onDescribeMedia={description=>{
       cancelStoryboard(true);
@@ -901,6 +941,8 @@ function HudHudPageInner(){
   <div className="hudComposerArea">
    {exhausted&&<div className="hudRequestNotice" role="status">HudHud replies are currently unavailable. Navigation still works.</div>}
    {listening&&<span className="hudListeningStatus" role="status" aria-label="Microphone listening"><i aria-hidden="true"/></span>}
+   {bargeInActive&&<span className="hudListeningStatus" role="status" aria-label="Listening for interruptions while HudHud speaks"><i aria-hidden="true"/></span>}
+   {busy&&revisionPending&&<span className="hudThinkingAck" role="status">Adding that factor to our research…</span>}
    {busy&&thinkingText&&<span className="hudThinkingAck" role="status" aria-live="polite">{thinkingText}</span>}
    {queryContext&&<span className="hudComposerContextSr">Searching for: {queryContext}</span>}
    <form className="hudComposer" onSubmit={ask}>

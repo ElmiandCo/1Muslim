@@ -5,6 +5,9 @@ import {useEffect,useRef,useState,type FormEvent,type CSSProperties} from "react
 import {createClient} from "../../utils/supabase/client";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
+import {hudHudThoughtfulQuestion} from "../lib/hudhud-conversation-flow";
+import {hudHudExplicitStyle,hudHudRevisionIntent,hudHudBackchannelCue} from "../lib/hudhud-interaction-intelligence";
+import {useHudHudBargeIn} from "../lib/use-hudhud-barge-in";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import SearchFeatureRails from "./SearchFeatureRails";
@@ -78,6 +81,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const [createdImage,setCreatedImage]=useState<HudHudCreatedImage|null>(null);
  const studioMicPausedBefore=useRef(false);
  const [thinking,setThinking]=useState(false);
+ const [revisionPending,setRevisionPending]=useState(false);
  const [nameDraft,setNameDraft]=useState("");
  const [nameEditor,setNameEditor]=useState(false);
  const [nameSaving,setNameSaving]=useState(false);
@@ -384,6 +388,24 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    router.push("/admin/hudhud-director?draft="+encodeURIComponent(globalDirective));
    return;
   }
+  const requestedStyle=hudHudExplicitStyle(question);
+  if(requestedStyle){
+   stopRecognition();stopAudio();setSearch("");userInput.current?.blur();setFocused(false);
+   setThinking(true);setVoiceError("");
+   void (async()=>{
+    try{
+     const res=await fetch("/api/hudhud/context",{method:"POST",
+      headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"set-style",style:requestedStyle})});
+     const saved=await res.json();
+     if(!res.ok||!saved.saved)throw Error(saved.error||"Could not save your preference");
+     const answer="Got it. I'll use a "+requestedStyle+" style with you. You can change this in HudHud Settings.";
+     const line:HudHudLine={role:"assistant",content:answer};
+     setCardReply(line);playHomeImageStory(line,0);
+    }catch(e){setVoiceError(e instanceof Error?e.message:"Could not update style")}
+    finally{setThinking(false)}
+   })();
+   return;
+  }
   const imageRequest=hudHudExplicitImageRequest(question);
   if(imageRequest){
    studioMicPausedBefore.current=paused;setPaused(true);
@@ -414,9 +436,14 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     playHomeImageStory(previous.line,previous.index,at);return;
    }
   }
-  stopRecognition();stopAudio();setHomeStoryboard(null);homeImageReply.current=null;
+  const revising=hudHudRevisionIntent(question)&&Boolean(cardReply);
+  setRevisionPending(revising);
+  stopRecognition();stopAudio();
+  if(!revising){setHomeStoryboard(null);homeImageReply.current=null;}
   userInput.current?.blur();setFocused(false);setSearch("");
-  setVoiceError("");setThinking(true);setCardReply(null);
+  setVoiceError("");setThinking(true);
+  if(!revising)setCardReply(null);
+  if(voiceOnRef.current&&hudHudThoughtfulQuestion(question))voicePlayer.current?.playExcitedChirp();
   // Fetch the independent web results while HudHud presents the Home answer.
   // They are reused if the member opens the full search results view.
   if(action?.kind==="my-avatar"){
@@ -495,7 +522,6 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     if(audible){
      setSpeechPending(true);
      const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
-     if(sceneIndex>0&&!reduced())await player.playTransitionWhoosh();
      await awaitUnpaused();
      if(epoch!==audioEpoch.current||document.hidden)return;
      let nativeBoundary=false;
@@ -546,7 +572,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   }else say(lastSpokenText.current);
  };
  const onReply=(answer:string,line:HudHudLine,index:number)=>{
-  setThinking(false);setCardReply(line);
+  setRevisionPending(false);setThinking(false);setCardReply(line);
   setGalleryReplyImages(Array.isArray(line.images)?line.images:[]);
   // A single TTS/storyboard controls both the image and spoken words.
   if(buildHudHudStoryboard(line).length)playHomeImageStory(line,index);
@@ -555,7 +581,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    if(voiceOnRef.current)say(answer);
   }
  };
- const onSettled=()=>setThinking(false);
+ const onSettled=()=>{setThinking(false);setRevisionPending(false)};
  const startRecognition=()=>{
   if(recognition.current||!autoMicEnabled||thinking||speaking||speechActive.current||micCooldown||paused||document.hidden)return;
   const host=window as SpeechWindow;
@@ -563,6 +589,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(!Voice){setMicPermission("unsupported");setVoiceError("Voice recognition is unavailable here. You can type.");return}
   try{
    const rec=new Voice();let spoken="";let completed=false;
+   const voiceStart=performance.now();let lastBackchannel=voiceStart;
    rec.lang="en-US";rec.interimResults=true;rec.continuous=false;
    rec.onresult=event=>{
     let phrase="",final=false;
@@ -574,6 +601,14 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     speechTranscribing.current=Boolean(spoken);
     // Interim speech appears in the search field before the user finishes.
     setSearch(spoken);
+    if(!final&&!completed&&voiceOnRef.current&&hudHudVoiceEnabled()){
+     const now=performance.now();
+     const cue=hudHudBackchannelCue(spoken.match(/\S+/gu)?.length||0,now-voiceStart,lastBackchannel,now);
+     if(cue){lastBackchannel=now;
+      const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
+      void player.play(cue==="mm-hmm"?"Mm-hmm.":"Right.");
+     }
+    }
     if(spoken)window.dispatchEvent(new CustomEvent(HUDHUD_VOICE_INPUT_EVENT,{detail:{text:spoken,source:"member-home"}}));
     if(final&&!completed&&spoken.length>2){completed=true;try{rec.stop()}catch{}}
    };
@@ -648,6 +683,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   // Voice needs a user gesture on some mobile browsers.
   window.setTimeout(startRecognition,0);
  };
+ const bargeInActive=useHudHudBargeIn({
+  enabled:autoMicEnabled&&micPermission==="granted"&&!paused&&pageVisible&&speaking&&!thinking&&!nameEditor,
+  spokenText:lastSpokenText.current||"",
+  onUtterance:words=>{stopAudio();runQuestion(words,"hudhud")}
+ });
  const submit=(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();runQuestion(search,"search")};
  const saveName=async(e:FormEvent<HTMLFormElement>)=>{
   e.preventDefault();if(!member||nameSaving)return;
@@ -714,7 +754,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     {voiceError&&!voiceNeedsTap&&<button type="button" className={"smhError smhErrorAction"+(voiceOn?" smhErrorNeutral":"")} role="status" onClick={()=>{setVoiceError("");if(!voiceOnRef.current)toggleVoice();else toggleMic()}}>{voiceError}</button>}
   </section>
   <FridayOwnershipCelebration/>
-  <div className="smhResponseSpace" data-has-request={request||createdImage?"true":"false"}
+  {bargeInActive&&<span className="smhSilentBargeHint" role="status">Listening for interruptions · say “wait”</span>}
+   {revisionPending&&thinking&&<span className="smhSilentBargeHint" role="status">Updating with your new factor…</span>}
+   <div className="smhResponseSpace" data-has-request={request||createdImage?"true":"false"}
    onPointerDown={event=>{
     // Only a deliberate presentation-canvas tap resets live speech dictation.
     // Other taps, tier buttons, and search focus never clear the query.

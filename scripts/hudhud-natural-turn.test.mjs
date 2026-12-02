@@ -1,4 +1,6 @@
 import {buildHudHudSceneVisuals,safeHudHudSceneImage} from "../app/lib/hudhud-scene-visual.ts";
+// Run the full new voice, reward and relationship contracts in existing CI.
+import "./hudhud-natural-voice-demo-checkout.test.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
