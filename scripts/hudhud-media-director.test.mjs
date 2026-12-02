@@ -22,7 +22,7 @@ test("HudHud decides how many real images are useful per subject and answer",()=
  assert.equal(one.photoTarget,6);
  const complex=planHudHudMedia("What is California famous for?",("Hollywood, Silicon Valley and Yosemite are important. ").repeat(25));
  assert.ok(complex.photoTarget>=9);
- assert.equal(complex.videoTarget,1);
+ assert.equal(complex.videoTarget,0,"length alone never triggers an unrelated video");
  const explicit=planHudHudMedia("Show 12 photos of cats","Here are cats.");
  assert.equal(explicit.photoTarget,12);
  const video=planHudHudMedia("Show me videos about California","California is a US state.");
