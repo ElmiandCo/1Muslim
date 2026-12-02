@@ -5,6 +5,7 @@ import HudHudFocusStage,{type HudHudLine,type HudHudStoryboardPlayback} from "..
 import {getHudHudTopWebResult} from "../lib/hudhud-top-web";
 import {loadHudHudOwnAvatar} from "../lib/hudhud-own-avatar-client";
 import {announceHudHudAnswerMoment,type HudHudAnswerMoment} from "../lib/hudhud-answer-moment";
+import {hudHudRevisionIntent} from "../lib/hudhud-interaction-intelligence";
 
 export type ProfileSearchRequest={token:number;query:string;mode:"search"|"hudhud"|"profile-avatar"};
 type HudHudPayload=HudHudAnswerMoment&{reply?:string;presentation?:HudHudLine["presentation"];verses?:HudHudLine["verses"];images?:HudHudLine["images"];matches?:HudHudLine["matches"];error?:string};
@@ -90,9 +91,11 @@ export default function ProfileImmersiveStage({request,onReply,onSettled,persist
   })();
   return()=>controller.abort();
  },[request]);
+ const revising=busy&&Boolean(request?.query&&hudHudRevisionIntent(request.query))&&lines.some(line=>line.role==="assistant");
  return <section className="profileHudFocusRegion" aria-label="HudHud immersive response stage">
    {showEmpty&&!request&&!lines.length&&<div className="profileHudEmpty" aria-hidden="true"><span>Ask anything.</span><small>One question. One clear view.</small></div>}
-   <HudHudFocusStage lines={lines} sessionId="profile-search" busy={busy} speakingAt={speaking&&lines.length?{sessionId:"profile-search",index:lines.length-1}:null} speechChar={spokenChars} storyboard={storyboard} onStoryboardInterrupt={onStoryboardInterrupt} onStoryboardReplay={onStoryboardReplay} persist={persist} idleAfterMs={persist?20_000:5_000}/>
+   <HudHudFocusStage lines={lines} sessionId="profile-search" busy={busy&&!revising} speakingAt={speaking&&lines.length?{sessionId:"profile-search",index:lines.length-1}:null} speechChar={spokenChars} storyboard={storyboard} onStoryboardInterrupt={onStoryboardInterrupt} onStoryboardReplay={onStoryboardReplay} persist={persist} idleAfterMs={persist?20_000:5_000}/>
+   {revising&&<p className="profileHudUpdateStatus" role="status">HudHud is adding that factor to the research…</p>}
    {error&&<p className="profileHudError" role="alert">{error}</p>}
  </section>;
 }
