@@ -350,3 +350,61 @@
  .smhPage.smhEditorialFit .shcStableRoot,
  .smhPage.smhEditorialFit .shcEditorialOffer{transition:none!important}
 }
+
+
+/* HudHud Home — icon-only replacement for the existing 35px Search send arrow.
+ * Its HTML form submit, disabled conditions, accessibility label and pointer
+ * position are unchanged: this is a visual mic motif, NOT a new recorder.
+ * The separate user-consented pause/mute controls remain reachable.
+ */
+.smhPage.smhEditorialFit .smhSearchForm .smhSubmit{
+ font-size:0!important;line-height:0!important;letter-spacing:0;
+ color:#8b969e;opacity:1;
+ transition:color .36s ease,background-color .36s ease,box-shadow .36s ease,transform .2s ease;
+}
+.smhPage.smhEditorialFit .smhSearchForm .smhSubmit:disabled{opacity:.72;cursor:default}
+.smhPage.smhEditorialFit .smhSearchForm .smhSubmit::before{
+ content:"";display:block;width:22px;height:22px;flex:0 0 22px;
+ background-color:currentColor;
+ -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='9' y='2' width='6' height='12' rx='3' fill='black'/%3E%3Cpath d='M5.5 10.5v1a6.5 6.5 0 0 0 13 0v-1M12 18v3.5M8.5 21.5h7' stroke='black' fill='none' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat;
+ mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='9' y='2' width='6' height='12' rx='3' fill='black'/%3E%3Cpath d='M5.5 10.5v1a6.5 6.5 0 0 0 13 0v-1M12 18v3.5M8.5 21.5h7' stroke='black' fill='none' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat;
+ animation:smhMicIconEnter .65s cubic-bezier(.18,.8,.22,1) both;
+}
+.smhPage.smhEditorialFit .smhSearchForm:focus-within .smhSubmit:not(:disabled){color:#278973}
+.smhPage.smhEditorialFit:has(.smhVoiceLineListening) .smhSearchForm .smhSubmit{
+ color:#18a377;background-color:rgba(40,181,125,.08);
+}
+.smhPage.smhEditorialFit:has(.smhVoiceLineListening) .smhSearchForm .smhSubmit::before{
+ animation:smhMicIconEnter .65s cubic-bezier(.18,.8,.22,1) both,
+           smhMicSoftGlow 2.8s ease-in-out .65s infinite;
+}
+.smhPage.smhEditorialFit .smhSearchForm.smhReadyToSend .smhSubmit{
+ color:#117c55;background-color:#d6f4e5;
+}
+.smhPage.smhEditorialFit.smhNight .smhSearchForm .smhSubmit{color:#b7c6c9}
+.smhPage.smhEditorialFit.smhNight:has(.smhVoiceLineListening) .smhSearchForm .smhSubmit{color:#64deb0;background-color:rgba(53,179,131,.1)}
+.smhPage.smhEditorialFit.smhNight .smhSearchForm.smhReadyToSend .smhSubmit{color:#d0ffe6;background-color:#1f6548}
+.smhPage.smhEditorialFit .smhSearchForm .smhSubmit:focus-visible{
+ outline:2px solid #1b9f76;outline-offset:3px;
+}
+@keyframes smhMicIconEnter{
+ from{opacity:0;transform:translateY(5px) scale(.81)}
+ to{opacity:1;transform:translateY(0) scale(1)}
+}
+@keyframes smhMicSoftGlow{
+ 0%,100%{opacity:1;transform:scale(1)}
+ 50%{opacity:.76;transform:scale(1.08)}
+}
+/* The owner removed the blinking "with HudHud · I'm listening" overlay.
+ * The actual microphone's consent/status and stop controls are not changed. */
+.smhPage.smhEditorialFit .smhSearchForm>.dsHudHudIdleHint{display:none!important}
+@media(prefers-reduced-motion:reduce){
+ .smhPage.smhEditorialFit .smhSearchForm .smhSubmit,
+ .smhPage.smhEditorialFit .smhSearchForm .smhSubmit::before{
+  animation:none!important;transition:none!important;transform:none!important;
+ }
+}
+@media(forced-colors:active){
+ .smhPage.smhEditorialFit .smhSearchForm .smhSubmit::before{background-color:ButtonText}
+ .smhPage.smhEditorialFit .smhSearchForm .smhSubmit:disabled::before{background-color:GrayText}
+}
