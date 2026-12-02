@@ -146,8 +146,14 @@ export function useHudHudCardPositions(storageKey:string){
  const elementFor=(kind:HudHudCardKind):HTMLElement|null=>{
   const root=stageRef.current;
   if(!root)return null;
-  const overlay=root.classList.contains("shcStableRoot")&&root.dataset.presenting==="true";
-  const prefix=root.classList.contains("shcStableRoot")?(overlay?".shcStoryOverlay ":".shcStack "):"";
+  const home=root.classList.contains("shcStableRoot");
+  const overlay=home&&root.dataset.presenting==="true";
+  // During narration the ORIGINAL draggable speech card remains on top.
+  // Only the visual/media card uses the storyboard overlay; never route
+  // its grip or magnetic landing to the now-hidden duplicate hldText.
+  if(overlay&&kind==="text"&&root.dataset.commandPassage==="true")
+   return root.querySelector<HTMLElement>(".shcStack .shcVoiceEntrance");
+  const prefix=home?(overlay?".shcStoryOverlay ":".shcStack "):"";
   return root.querySelector<HTMLElement>(prefix+(kind==="media"?(overlay||!prefix?".hldMedia":".shcPhotoEntrance"):(overlay||!prefix?".hldText":".shcVoiceEntrance")));
  };
  /**

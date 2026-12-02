@@ -1,0 +1,35 @@
+name: HudHud original Command Center key passages
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths:
+      - app/search/SearchHudHudCardStack.tsx
+      - app/search/search-hudhud-cards.css
+      - app/components/useHudHudCardPositions.ts
+      - app/lib/hudhud-command-passage.ts
+      - scripts/hudhud-command-passage.test.mjs
+      - .github/workflows/hudhud-command-passage.yml
+  push:
+    branches: [feat/hudhud-command-center-storyboard-scroll-20261202]
+permissions:
+  contents: read
+jobs:
+  test-typecheck-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Exact old Key Passages and preserved Home layout regressions
+        run: node --experimental-strip-types --test scripts/hudhud-command-passage.test.mjs scripts/hudhud-command-center-media.test.mjs scripts/hudhud-home-stage-support.test.mjs scripts/hudhud-magnetic-card-landing.test.mjs
+      - name: TypeScript check
+        run: npx tsc --noEmit
+      - name: Next production build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'ci-placeholder-anon-key' }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-publishable-key' }}

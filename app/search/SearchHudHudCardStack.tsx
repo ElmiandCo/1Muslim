@@ -4,6 +4,7 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import Link from "next/link";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
+import {hudHudCommandPassage,hudHudCommandScrollDelta} from "../lib/hudhud-command-passage";
 import {chooseHudHudAmbientVisual} from "../lib/hudhud-presenter-plan";
 import {HOME_GALLERY_PHOTOS,safeGalleryUrl} from "./search-home-gallery-data";
 import {useHudHudTopicImages} from "./useHudHudTopicImages";
@@ -65,6 +66,12 @@ export default function SearchHudHudCardStack({
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey);
  const [selectedPlan,setSelectedPlan]=useState(0);
+ // The original Key Passages reader now lives INSIDE the existing glass
+ // Command Center. The photo, membership row and card geometry do not change.
+ const commandScroll=useRef<HTMLDivElement>(null);
+ const narratedWord=useRef<HTMLSpanElement>(null);
+ const manualReadUntil=useRef(0);
+ const readerInteracted=()=>{manualReadUntil.current=Date.now()+5000};
  // The fee description is an onboarding-only speech. From the first real
  // search onward this exact glass card becomes HudHud's speech/overview box.
  const [searchedBefore,setSearchedBefore]=useState(false);
@@ -153,7 +160,8 @@ export default function SearchHudHudCardStack({
  const scene=storyboard&&hasReply?scenes[storyboard.sceneIndex]:null;
  // Only show material actually returned by HudHud or a verified scene.
  const narration=(scene?.narration?.trim()||line?.content?.trim()||introText).slice(0,620);
- const activeChar=speaking&&scene&&storyboard?.playing?Math.max(0,Math.min(narration.length,storyboard.activeChar)):0;
+ const activeChar=scene&&(speaking||playbackPaused||Boolean(storyboard?.playing))
+  ?Math.max(0,Math.min(scene.narration.length,storyboard?.activeChar??0)):0;
  const provided=line?.images?.[0];
  const sourceImages=(line?.images?.length?line.images:topicImages).filter(image=>
   Boolean(safeGalleryUrl(image.thumbnailUrl)||safeGalleryUrl(image.imageUrl)));
@@ -186,10 +194,32 @@ export default function SearchHudHudCardStack({
   .replace(/\*\*|__/g,"").slice(0,620);
  const displayNarration=narration.replace(/\*\*|__/g,"").replace(/^\s*[-•]\s*/,"");
  const displayActiveChar=activeChar>0?narration.slice(0,activeChar).replace(/\*\*|__/g,"").replace(/^\s*[-•]\s*/,"").length:0;
+ const commandWindow=hasReply&&scene?.narration.trim()?hudHudCommandPassage(scene,activeChar):null;
+ const extraReading=commandWindow&&!commandWindow.isFullAnswer&&line?.content.trim()&&
+  line.content.trim()!==commandWindow.text.trim()&&line.content.trim().length>50?line.content.trim():"";
+ useEffect(()=>{
+  manualReadUntil.current=0;
+  if(commandScroll.current)commandScroll.current.scrollTop=0;
+ },[line]);
+ useEffect(()=>{
+  if(!commandCenter||!hasReply||!presentationVisible||!commandWindow)return;
+  const scroller=commandScroll.current,anchor=narratedWord.current;
+  if(!scroller||!anchor||Date.now()<manualReadUntil.current)return;
+  const frame=requestAnimationFrame(()=>{
+   if(Date.now()<manualReadUntil.current)return;
+   const viewport=scroller.getBoundingClientRect(),word=anchor.getBoundingClientRect();
+   const delta=hudHudCommandScrollDelta(word.top,word.bottom,viewport.top,viewport.bottom);
+   if(Math.abs(delta)>12){
+    const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    scroller.scrollTo({top:Math.max(0,scroller.scrollTop+delta),behavior:reduced?"auto":"smooth"});
+   }
+  });
+  return()=>cancelAnimationFrame(frame);
+ },[commandCenter,hasReply,presentationVisible,commandWindow?.text,storyboard?.sceneIndex,activeChar]);
 
 
  return <>
- <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot" data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={drag.front} data-text-dock={drag.textDock} data-presenting={presentationVisible?"true":"false"}>
+ <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot" data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={drag.front} data-text-dock={drag.textDock} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"}>
  <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
    data-has-reply="false" data-speaking={speaking?"true":"false"}
    data-preparing={preparing?"true":"false"} data-night={night?"true":"false"}
@@ -230,12 +260,30 @@ export default function SearchHudHudCardStack({
      <div className="shcVoiceHeading">
        <span className="shcBars" aria-hidden="true"><i/><i/><i/><i/><i/></span>
        <span>{status}</span>
+       {hasReply&&onPause&&onPlayFrom&&<button type="button" className="shcNarrationControl"
+        aria-label={playbackPaused?"Resume HudHud speaking":storyboard?.playing?"Pause HudHud speaking":"Play HudHud from this passage"}
+        title={playbackPaused?"Resume":storyboard?.playing?"Pause":"Play"}
+        onClick={event=>{event.stopPropagation();if(storyboard?.playing||playbackPaused)onPause();else onPlayFrom(storyboard?.sceneIndex??0)}}>
+        {playbackPaused||!storyboard?.playing?"▶":"Ⅱ"}
+       </button>}
      </div>
      {welcomeActive&&welcomeText&&!hasReply&&!commandCenter?<div className="shcVoiceCopy shcWelcomeCopy" aria-live="polite">
        <p><mark>{welcomeText.slice(0,Math.min(welcomeText.length,welcomeChars))}</mark><span>{welcomeText.slice(Math.min(welcomeText.length,welcomeChars),Math.min(welcomeText.length,Math.max(12,welcomeChars+32)))}</span></p>
       </div>:
-      commandCenter?<div className="shcVoiceCopy shcCommandCopy" aria-live="polite">
-       <p>{commandText}</p>
+      commandCenter?<div className="shcVoiceCopy shcCommandCopy" ref={commandScroll}
+        role="region" aria-label="HudHud key passages and complete written answer"
+        aria-live="off" tabIndex={0}
+        onWheel={readerInteracted} onTouchStart={readerInteracted}
+        onPointerDown={readerInteracted} onKeyDown={readerInteracted}>
+       {commandWindow?<div className="shcKeyPassages">
+        <p className="shcNarratedFullText">
+         <span>{commandWindow.before}</span>
+         {commandWindow.spoken&&<mark>{commandWindow.spoken}</mark>}
+         <span ref={narratedWord} className="shcNarrationCursor" aria-hidden="true"/>
+         <span>{commandWindow.upcoming}</span><span>{commandWindow.after}</span>
+        </p>
+        {extraReading&&<p className="shcFurtherReading">{extraReading}</p>}
+       </div>:<p>{commandText}</p>}
       </div>:
       isAnswerMode?<div className="shcVoiceCopy shcSceneCopy">
        {preparing?<p>Finding a thoughtful answer for you…</p>:
