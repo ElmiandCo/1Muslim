@@ -38,6 +38,10 @@ export function useHudHudCardPositions(storageKey:string){
  const drag=useRef<{kind:HudHudCardKind;id:number;x:number;y:number;origin:Point}|null>(null);
  const photoTouch=useRef<{id:number;x:number;y:number;at:number;origin:Point;active:boolean;node:HTMLElement;stage:HudHudRect;card:HudHudRect}|null>(null);
  const storage="1muslim:hudhud-card-positions:v1:"+storageKey;
+ // A focused Home search field opens the iPhone software keyboard. Shrinking
+ // Safari's visualViewport must never be interpreted as a photo drag/drop.
+ const homeInputFocused=()=>Boolean(typeof document!=="undefined"&&
+  document.activeElement?.matches(".smhPage .smhSearchForm input, .smhPage .smhSearchForm textarea, .smhPage .smhNameDialog input"));
  const update=(next:Positions)=>{positionsRef.current=next;setPositions(next)};
  useEffect(()=>{
   let next=zero();let dock:Dock="above";
@@ -54,13 +58,62 @@ export function useHudHudCardPositions(storageKey:string){
  useEffect(()=>{
   const element=stageRef.current;
   if(!element)return;
-  const measure=()=>{const box=element.getBoundingClientRect();setSize({width:box.width,height:box.height})};
+  const measure=()=>{
+   if(element.dataset.keyboardLocked==="true"||homeInputFocused())return;
+   const box=element.getBoundingClientRect();
+   setSize({width:box.width,height:box.height});
+  };
   measure();
   if(typeof ResizeObserver==="undefined"){window.addEventListener("resize",measure);return()=>window.removeEventListener("resize",measure)}
   const observer=new ResizeObserver(measure);observer.observe(element);
   return()=>observer.disconnect();
  },[storageKey]);
  useEffect(()=>()=>{if(landingTimer.current!==null)clearTimeout(landingTimer.current)},[]);
+ // Stable presentation geometry while an editable Home field owns focus:
+ // lock before the software keyboard starts resizing visualViewport/dvh.
+ // Keep the image, tier row and narration in their original document spots.
+ useEffect(()=>{
+  const root=stageRef.current;
+  if(!root?.classList.contains("shcStableRoot"))return;
+  let unlockTimer=0;
+  const lock=()=>{
+   if(!homeInputFocused())return;
+   clearTimeout(unlockTimer);
+   if(root.dataset.keyboardLocked==="true")return;
+   const height=root.getBoundingClientRect().height;
+   if(!height)return;
+   root.style.setProperty("--hld-keyboard-stage-height",Math.round(height)+"px");
+   root.dataset.keyboardLocked="true";
+  };
+  const unlock=()=>{
+   clearTimeout(unlockTimer);
+   // Let Safari's shrinking keyboard finish animating before the original
+   // dvh sizing resumes. A new focus during this window cancels the release.
+   unlockTimer=window.setTimeout(()=>{
+    if(homeInputFocused())return;
+    root.removeAttribute("data-keyboard-locked");
+    root.style.removeProperty("--hld-keyboard-stage-height");
+   },220);
+  };
+  const onFocus=()=>{if(homeInputFocused())lock()};
+  const onBlur=()=>unlock();
+  const onViewport=()=>{if(homeInputFocused())lock();else if(root.dataset.keyboardLocked==="true")unlock()};
+  document.addEventListener("focusin",onFocus,true);
+  document.addEventListener("focusout",onBlur,true);
+  window.visualViewport?.addEventListener("resize",onViewport);
+  window.addEventListener("resize",onViewport);
+  lock();
+  return()=>{
+   clearTimeout(unlockTimer);
+   root.removeAttribute("data-keyboard-locked");
+   root.style.removeProperty("--hld-keyboard-stage-height");
+   document.removeEventListener("focusin",onFocus,true);
+   document.removeEventListener("focusout",onBlur,true);
+   window.visualViewport?.removeEventListener("resize",onViewport);
+   window.removeEventListener("resize",onViewport);
+  };
+ },[storageKey]);
+
  const save=(dock=textDock)=>{
   try{localStorage.setItem(storage,JSON.stringify({...positionsRef.current,textDock:dock}))}catch{}
  };
@@ -222,6 +275,9 @@ export function useHudHudCardPositions(storageKey:string){
      element!.style.pointerEvents="auto";
      element!.style.touchAction="none";
     }
+    // Never re-clamp a saved photo into the shrinking keyboard viewport:
+    // that is what used to shove it up over the search field.
+    if(root.dataset.keyboardLocked==="true"||homeInputFocused())return;
     // Only correct off-screen saved placements; do not animate/shift a
     // previously untouched first-arrival photo or its membership buttons.
     const point=positionsRef.current.media;
@@ -302,7 +358,7 @@ export function useHudHudCardPositions(storageKey:string){
    event.stopPropagation();
   };
   const observer=new MutationObserver(refresh);
-  observer.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:["data-presenting","data-media"]});
+  observer.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:["data-presenting","data-media","data-keyboard-locked"]});
   root.addEventListener("pointerdown",begin,true);
   window.addEventListener("pointermove",move,{passive:false});
   window.addEventListener("pointerup",end);
