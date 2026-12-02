@@ -22,7 +22,7 @@ export const hudHudVoiceNo=(s:string)=>/^(?:no|nope|nah|cancel|don't|not that|wr
 /** Correct a specific noun/phrase without throwing away the question. */
 export function hudHudReplaceSpokenTerm(previous:string,spoken:string):string|null{
  const text=tidy(spoken);
- const match=/(?:\bnot\s+|\breplace\s+|\bchange\s+)([\p{L}\p{N}][\p{L}\p{N} '-]{0,42}?)\s+(?:i mean|with|to|for|instead(?: of)?|make it)\s+([\p{L}\p{N}][\p{L}\p{N} '-]{0,42}?)(?:\s*(?:[.,!?]|$|\b(?:and|then|please)\b))/iu.exec(text);
+ const match=/(?:\bnot\s+|\breplace\s+|\bchange\s+)([\p{L}\p{N}][\p{L}\p{N} '-]{0,42}?)[\s.,]+(?:i mean|with|to|for|instead(?: of)?|make it)\s+([\p{L}\p{N}][\p{L}\p{N} '-]{0,42}?)(?:\s*(?:[.,!?]|$|\b(?:and|then|please)\b))/iu.exec(text);
  if(!match||!previous.trim())return null;
  const from=match[1].trim(),to=match[2].trim();
  if(!from||!to)return null;
@@ -57,7 +57,10 @@ export function hudHudLocalVoiceQuery(raw:string,previousQuery=""):HudHudQueryDe
   const selected=questions.filter(m=>{
    const at=m.index??0;
    const before=segment.slice(Math.max(0,at-24),at).toLowerCase();
-   return !/\b(?:i like|interesting|look at|that's|realized|know|i love|i see|wondering)\s*$/.test(before);
+   const prefix=segment.slice(0,at).trim().toLowerCase();
+   const explicitlyAsked=at===0||/^(?:hey[,.! ]*|hud\s?hud[,.! ]*|okay[,.! ]*|please[,.! ]*|so[,.! ]*)$/.test(prefix)||
+    /(?:[.!?]\s*|\b(?:actually|first|now|but|tell me|i want to know|my question is|please|could you|can you)\s*)$/.test(prefix);
+   return explicitlyAsked&&!/\b(?:i like|interesting|look at|that's|realized|know|i love|i see|wondering)\s*$/.test(before);
   }).at(-1);
   if(selected)candidate=segment.slice(selected.index??0);
  }
