@@ -161,7 +161,7 @@ export default function SearchHudHudCardStack({
  // Only show material actually returned by HudHud or a verified scene.
  const narration=(scene?.narration?.trim()||line?.content?.trim()||introText).slice(0,620);
  const activeChar=scene&&(speaking||playbackPaused||Boolean(storyboard?.playing))
-  ?Math.max(0,Math.min(narration.length,storyboard?.activeChar??0)):0;
+  ?Math.max(0,Math.min(scene.narration.length,storyboard?.activeChar??0)):0;
  const provided=line?.images?.[0];
  const sourceImages=(line?.images?.length?line.images:topicImages).filter(image=>
   Boolean(safeGalleryUrl(image.thumbnailUrl)||safeGalleryUrl(image.imageUrl)));
