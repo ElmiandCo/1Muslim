@@ -23,7 +23,7 @@ test("large image gallery only appears after explicit expansion",()=>{
  assert.match(c,/mediaExpanded&&mediaPhotos\.length>=2/);
  assert.match(c,/setMediaExpanded\(value=>!value\)/);
  assert.match(c,/aria-expanded=\{mediaExpanded\}/);
- assert.match(c,/Back to cards/);
+ assert.match(c,/mediaExpanded\?"↙ Back":"▦ Photos"/);
 });
 
 test("before sourced images arrive, initial cards and HudHud Companion have an attractive visual",()=>{
