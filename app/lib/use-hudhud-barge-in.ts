@@ -125,7 +125,7 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim}:{
    }catch{setActive(false);closed=true}
   };
   start();
-  const hidden=()=>{if(document.hidden){closed=true;setActive(false);rec?.abort()}};
+  const hidden=()=>{if(document.hidden){closed=true;setActive(false);cleanTimers();rec?.abort()}};
   document.addEventListener("visibilitychange",hidden);
   return()=>{
    closed=true;setActive(false);cleanTimers();
