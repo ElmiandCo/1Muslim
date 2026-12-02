@@ -56,7 +56,8 @@ test("image-only assistant answer is hero photo -> same photo expands -> swipeab
  const story=buildHudHudStoryboard({role:"assistant",content:"Let's explore Jerusalem.",
   presentation:{kind:"image",query:"Jerusalem"},images:[first,more,third]});
  assert.deepEqual(story.map(s=>s.kind),["image","image-expanded","gallery"]);
- assert.deepEqual(story[2].images.map(x=>x.title),[more.title,third.title]);
+ assert.equal(story[1].image.imageUrl,more.imageUrl,"the second source image expands");
+ assert.deepEqual(story[2].images.map(x=>x.title),[third.title]);
  assert.equal(story[0].narration,"Here is Jerusalem.");
 });
 test("full HudHud reuses one image DOM while caption slides away and next gallery enters horizontally",()=>{
