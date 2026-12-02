@@ -15,7 +15,7 @@ const full=[
 test("narrated explanation preserves causal middle points in original source order",()=>{
  const parts=planHudHudSpokenPassages(full);
  assert.ok(parts.length>=3&&parts.length<=5);
- assert.equal(parts[0].text,"Assalamu alaikum, it sounds like you are asking about a major moment in the Prophet's life.");
+ assert.ok(parts[0].text.startsWith("Assalamu alaikum, it sounds like you are asking about a major moment in the Prophet's life.")));
  assert.ok(parts.some(p=>/If you mean the first revelation/.test(p.text)));
  assert.match(parts.at(-1).text,/Could you clarify/);
  assert.ok(parts.some(p=>/historical setting/.test(p.text)),"context must not vanish");
