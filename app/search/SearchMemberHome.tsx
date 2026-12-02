@@ -896,7 +896,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     <div className="smhHeardRow">
       {/* Status and mic permission guidance stay ABOVE Search, beside Say anything. */}
       {voiceError&&!voiceNeedsTap?
-       <button type="button" className={"smhMicGuidance smhError smhErrorAction"+(voiceOn?" smhErrorNeutral":"")} role="status"
+       <button type="button" className={"smhMicGuidance smhError smhErrorAction"+(voiceOn?" smhErrorNeutral":"")}
         onClick={()=>{setVoiceError("");if(!voiceOnRef.current)toggleVoice();else toggleMic()}}>{voiceError}</button>:
        (speechPending||micPermission==="denied"||micPermission==="needs-tap"||paused)&&
        <span className="smhMicGuidance" role="status" aria-live="polite">
