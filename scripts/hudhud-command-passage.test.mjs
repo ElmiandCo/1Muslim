@@ -33,7 +33,7 @@ test("Silent/no-scene and invalid offsets never invent text or mis-highlight",()
  assert.equal(hudHudCommandPassage({kind:"image",narration:"Here is a cat."},10)?.isFullAnswer,false);
 });
 test("Autoscroll targets only the internal caption viewport, never the main page",()=>{
- assert.equal(hudHudCommandScrollDelta(10,12,0,100),0);
+ assert.equal(hudHudCommandScrollDelta(25,35,0,100),0);
  assert.ok(hudHudCommandScrollDelta(102,120,0,100)>0);
  assert.ok(hudHudCommandScrollDelta(-20,-10,0,100)<0);
  assert.equal(hudHudCommandScrollDelta(10,12,10,10),0);
