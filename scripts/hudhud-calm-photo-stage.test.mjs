@@ -21,6 +21,9 @@ test("every distinct bullet keeps its own image category, not the previous topic
  assert.equal(hudHudPhotoMatchesBeatCategory("Domestic cat portrait","dogs"),false);
  assert.equal(hudHudPhotoMatchesBeatCategory("Mobile banking app on a smartphone","finance_digital"),true);
  assert.equal(hudHudPhotoMatchesBeatCategory("Purple sports car","finance_digital"),false);
+ assert.equal(hudHudPhotoMatchesBeatCategory("Silver Maserati GranTurismo coupe","car"),true);
+ assert.equal(hudHudPhotoMatchesBeatCategory("Grey Audi R8 on the racetrack","car"),true);
+ assert.equal(hudHudPhotoMatchesBeatCategory("Orange tabby cat","car"),false);
 });
 test("still and silent slide durations are not one-second flashes",()=>{
  assert.equal(storySceneHoldMs({kind:"gallery",images:[],narration:""}),2400);
