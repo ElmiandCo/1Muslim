@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useRef,useState,type CSSProperties} from "react";
 import {HUDHUD_REWARD_EVENT,HUDHUD_TONE_EVENT} from "../lib/hudhud-answer-moment";
 import type {HudHudTone} from "../lib/hudhud-interaction-intelligence";
 import "./hudhud-ambient-reward.css";
@@ -53,7 +53,7 @@ export default function HudHudAmbientReward(){
   {reward&&<div key={reward.id} className="hudhudRewardMoment" role="status" aria-live="polite" aria-label={"HudHud rewarded "+reward.amount.toLocaleString()+" XP"}>
    <div className="hudhudRewardHalo" aria-hidden="true"/>
    {effects&&!reduced&&<div className="hudhudRewardSparks" aria-hidden="true">{sparks.map(p=>
-    <span key={p.id} style={{"--spark-angle":p.angle+"deg","--spark-radius":p.distance+"px","--spark-delay":p.delay+"s"} as React.CSSProperties}/>)}</div>}
+    <span key={p.id} style={{"--spark-angle":p.angle+"deg","--spark-radius":p.distance+"px","--spark-delay":p.delay+"s"} as CSSProperties}/>)}</div>}
    <span className="hudhudRewardBird" aria-hidden="true">✦</span>
    <div className="hudhudRewardHeadline">{reward.amount===10000?"THOUGHTFUL DEEP DIVE":"GREAT QUESTION"}</div>
    <div className="hudhudRewardAmount">+{reward.amount.toLocaleString()} <small>XP</small></div>
