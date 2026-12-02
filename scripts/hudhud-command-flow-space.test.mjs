@@ -21,6 +21,8 @@ test("new route layout uses geometry-only observer without modifying HudHud rend
  assert.match(guard,/\.shcStableRoot/);
  assert.match(guard,/\.shcBelowCardReserve/);
  assert.match(guard,/spacer\.style\.minHeight=target/);
+ assert.match(guard,/following\.getBoundingClientRect\(\)\.top-spacerBox\.height/);
+ assert.match(guard,/hudHudCommandFlowSpace\(cardBottom,naturalNextTop,18\)/);
  assert.match(guard,/root\.dataset\.keyboardLocked==="true"/);
  assert.match(guard,/new ResizeObserver\(schedule\)/);
  assert.match(guard,/window\.visualViewport\?\.addEventListener\("resize",onResize\)/);
