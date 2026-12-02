@@ -113,6 +113,20 @@ const TOPICS:Topic[]=[
   imagePattern:/\b(?:community|people|crowd|city|neighborhood)\b/i,weak:true}
 ];
 const BY_ID=new Map(TOPICS.map(topic=>[topic.id,topic]));
+
+/** Keep every narrated point in its own visual category. A photo about an
+ * earlier bullet must not silently illustrate the next one. A missing
+ * category match is preferable to an unrelated source. */
+export function hudHudPhotoMatchesBeatCategory(title:string,topicId:string):boolean{
+ if(topicId==="unmatched"||!topicId)return true;
+ const topic=BY_ID.get(topicId);
+ if(!topic)return true;
+ if(!topic.imagePattern.test(title))return false;
+ if(topicId==="cats"&&/\b(?:dogs?|puppies?|moose|deer|stags?|elk|lions?|tigers?)\b/i.test(title))return false;
+ if(topicId==="dogs"&&/\b(?:cats?|kittens?|moose|deer|stags?|elk|lions?|tigers?)\b/i.test(title))return false;
+ return true;
+}
+
 const FINANCE_SIGNAL=/\b(?:money|monies|currenc(?:y|ies)|cash|dollars?|banknotes?|financial|finance|econom(?:y|ies|ics|ic)|central banks?|federal reserve|bank of england|banking|inflation|monetary policy|interest rates?|goods and services)\b/i;
 const SCENE_OVERRIDES:Record<string,string>={verse:"revelation",hadith:"faith"};
 const CAT_SIGNAL=/\b(?:cats?|kittens?|kitties|kitty|felines?|tabby|muezza)\b/i;
