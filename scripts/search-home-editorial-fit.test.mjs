@@ -88,6 +88,8 @@ test("guest HudHud avatar sits on RIGHT; member avatar travels RIGHT to LEFT aft
  const guestCss=read("app/search/search-guest-member-parity.css");
  const memberCss=read("app/search/search-member-home.css");
  assert.match(guest,/className="smhAvatar smhGuestAvatar"/);
+ assert.match(guest,/onClick=\{onOpenHudHud\}/);
+ assert.match(read("app/search/page.tsx"),/onOpenHudHud=\{\(\)=>void openHudHud\(\)\}/);
  assert.match(guest,/className="smhGuestSearchGlyph"/);
  assert.match(guestCss,/\.smhSearchForm \.smhGuestAvatar\{[\s\S]*?left:auto!important;right:7px/);
  assert.match(member,/className="smhAvatar"/);
