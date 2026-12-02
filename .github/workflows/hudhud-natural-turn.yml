@@ -11,9 +11,16 @@ on:
       - 'app/hudhud/hudhud.css'
       - 'app/hudhud/HudHudFocusStage.tsx'
       - 'app/hudhud/hudhud-storyboard.css'
+      - 'app/components/HudHudLayeredPresentation.tsx'
+      - 'app/components/hudhud-layered-presentation.css'
+      - 'app/search/SearchMemberHome.tsx'
+      - 'app/search/SearchHudHudCardStack.tsx'
+      - 'app/lib/use-hudhud-barge-in.ts'
+      - 'app/search/useHudHudTopicImages.ts'
       - 'app/lib/hudhud-conversation-flow.ts'
       - 'app/api/discover/ask/route.ts'
       - 'scripts/hudhud-natural-turn.test.mjs'
+      - 'scripts/hudhud-always-visual-cards.test.mjs'
       - '.github/workflows/hudhud-natural-turn.yml'
 permissions:
   contents: read
@@ -28,4 +35,4 @@ jobs:
         with:
           node-version: '22'
       - name: Natural voice and growing composer contract
-        run: node --experimental-strip-types --test scripts/hudhud-natural-turn.test.mjs
+        run: node --experimental-strip-types --test scripts/hudhud-natural-turn.test.mjs scripts/hudhud-always-visual-cards.test.mjs
