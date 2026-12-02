@@ -59,6 +59,8 @@ test("guest Home root contains two separate classes so Safari can match the resp
  assert.match(guest,/\.dsPage\.dsHomeMode\.dsGuestEditorialFit \.dsGuestHomeSearch\{/);
  assert.match(guest,/\.dsPage\.dsHomeMode\.dsGuestEditorialFit \.dsGuestHomeSearch>svg\{/);
  assert.match(guest,/width:20px;height:20px;flex:0 0 20px;/);
+ assert.match(page,/<svg width="20" height="20" viewBox="0 0 24 24"/);
+ assert.match(page,/<svg width="23" height="23" viewBox="0 0 24 24"/);
  assert.match(guest,/\.dsPage\.dsHomeMode\.dsGuestEditorialFit \.dsGuestHomeSearch input\{/);
  assert.match(guest,/flex:1;min-width:0;max-width:100%;height:42px;/);
 });
