@@ -83,8 +83,8 @@ test("guest Home has ONE functional search input but no duplicate logo, nav, or 
 });
 
 test("the repair does not target HudHud narration layers, pricing, audio or account logic",()=>{
- const isolatedGuestFix=guest.slice(guest.indexOf("/* Signed-out Home uses the existing top utilities only"));
- assert.ok(isolatedGuestFix.startsWith("/* Signed-out Home uses the existing top utilities only"));
+ const isolatedGuestFix=guest.slice(guest.indexOf("/* Signed-out Home keeps its original account/sound utilities"));
+ assert.ok(isolatedGuestFix.startsWith("/* Signed-out Home keeps its original account/sound utilities"));
  for(const s of [css.slice(css.indexOf("/* Search Home Explore rail isolation")),isolatedGuestFix]){
   assert.doesNotMatch(s,/\.hldDeck|\.hldMedia|\.hldText|\.shcStack|\.shcVoiceFloat|\.hudVoiceToggle/);
   assert.doesNotMatch(s,/position:fixed|width:100vw|height:100vh/i);
