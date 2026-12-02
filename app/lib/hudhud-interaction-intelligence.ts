@@ -22,14 +22,14 @@ export function hudHudExplicitStyle(text:string):HudHudStyle|null{
  // theological terms is NOT consent to persist a preference.
  if(!/^(?:(?:please\s+)?(?:remember\s+to\s+|from\s+now\s+on\s+|always\s+|i\s+(?:want|prefer)\s+you\s+to\s+))?(?:speak|talk|respond|answer|be)\s+|(?:set|change)\s+(?:your\s+)?(?:tone|style)\s+to\s+)/i.test(input))return null;
  if(/\b(playful|casual|friendly|fun|witty)\b/i.test(input))return "playful";
- if(/\b(professional|formal|businesslike)\b/i.test(input))return "professional";
+ if(/\b(professional(?:ly)?|formal(?:ly)?|businesslike)\b/i.test(input))return "professional";
  if(/\b(gentle|quiet|calm|soft|shorter)\b/i.test(input))return "gentle";
  if(/\b(spiritual|islamic|faithful|qur['’]?an\s+first)\b/i.test(input))return "spiritual";
  return null;
 }
 export function hudHudRevisionIntent(text:string):boolean{
  const input=text.trim().replace(/^(?:hey\s+)?(?:hud\s?hud)[,.:!\s]*/i,"");
- return /^(?:also\s+(?:add|consider|include|look\s+at)|but\s+(?:also|what\s+if|you\s+forgot)|actually\s+(?:correct|change|that)|no[,]?\s+(?:that'?s\s+not|correct|i\s+meant)|wait[,]?\s+(?:consider|add|what\s+about)|add\s+(?:this|one\s+more|the)|include\s+the|one\s+more\s+(?:thing|factor)|let'?s\s+(?:also\s+)?(?:add|consider|change)|what\s+about\s+the|can\s+(?:you|we)\s+(?:also\s+)?(?:add|include|change|correct))/i.test(input);
+ return /^(?:also\s+(?:add|consider|include|look\s+at)|but\s+(?:also|what\s+if|you\s+forgot)|actually\s+(?:correct|change|that)|no[,]?\s+(?:that'?s\s+not|correct|i\s+meant)|wait[,]?\s+(?:actually\s+)?(?:consider|add|correct|change|what\s+about)|add\s+(?:this|one\s+more|the)|include\s+the|one\s+more\s+(?:thing|factor)|let'?s\s+(?:also\s+)?(?:add|consider|change)|what\s+about\s+the|can\s+(?:you|we)\s+(?:also\s+)?(?:add|include|change|correct))/i.test(input);
 }
 export function hudHudQuestionXpTier(raw:string):HudHudXpTier{
  const text=raw.trim().replace(/\s+/g," ").slice(0,1600);
