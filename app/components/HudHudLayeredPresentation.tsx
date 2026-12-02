@@ -608,12 +608,7 @@ export default function HudHudLayeredPresentation({
         onLoad={()=>setLoadedPhotoSrc(photo.src)}
         onError={()=>imageLoadFailed(photo.src)}/>
       </div>{photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
-    <div className="hldTopicCanvas" aria-label={currentNamedPlace||mediaPlan.subject?
-     "Finding accurate visual references for "+(currentNamedPlace||mediaPlan.subject):"HudHud spoken explanation"}>
-       <span className="hldTopicKicker">HUDHUD · PHOTO SEARCH</span>
-       <strong>{currentNamedPlace||mediaPlan.subject||"Finding photos"}</strong>
-       <span className="hldTopicCaption">Waiting for a matching sourced photo, rather than showing an unrelated image.</span>
-      </div>}
+    null /* No unrelated picture and no gigantic empty 'Finding Photos' slide. */
   </div>
   {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
   {mediaKind==="photo"&&mediaPhotos.length>1&&<button type="button" className="hldExpandGallery" aria-expanded={mediaExpanded}
