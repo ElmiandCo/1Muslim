@@ -6,6 +6,8 @@ import {hudHudVerifiedPlaceSubject,hudHudTitleMatchesHiraSite,HIRA_VISUAL_SUBJEC
  * This runs locally; private queries are never forwarded to a provider. */
 const clean=(text:string)=>text.toLowerCase().normalize("NFKD")
  .replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+const SAVANNAH_CAT=/\b(?:savann?ah?\s+(?:cats?|kittens?|breed)|(?:cats?|kittens?)\s+(?:of\s+the\s+)?savann?ah?)\b/i;
+const NOT_SAVANNAH_CAT=/\b(?:cheetahs?|leopards?|jaguars?|servals?|lions?|tigers?|hyenas?|wildlife safari|savann?ah?\s+(?:landscape|grasslands?|plains?|trees?|elephants?))\b/i;
 const animals:Record<string,RegExp>={
  cheetah:/\bcheetahs?\b/i,
  leopard:/\bleopards?\b/i,
@@ -26,6 +28,7 @@ const stopWords=new Set(["the","and","with","from","what","which","about","this"
 export function hudHudPresentationSubject(question:string):string|null{
  const q=clean(question);
  if(!q)return null;
+ if(SAVANNAH_CAT.test(q))return "savannah-cat";
  if(/\bfastest land animal\b/i.test(q))return "cheetah";
  for(const animal of animalOrder)if(animals[animal].test(q))return animal;
  if(constitution.test(q)&&(/\b(?:american|united states|usa|1787|1789)\b/i.test(question)||/\bUS\b|\bU\.S\./.test(question)))return "us-constitution";
@@ -38,6 +41,7 @@ export function hudHudSourceMatchesSubject(title:string,question:string):boolean
  const subject=hudHudPresentationSubject(question);
  const name=clean(title);
  if(!name.trim())return false;
+ if(subject==="savannah-cat")return SAVANNAH_CAT.test(name)&&!NOT_SAVANNAH_CAT.test(name);
  if(subject==="us-constitution")return usConstitution.test(name)&&
   /\b(?:united states|american|u s|usa|1787|we the people)\b/i.test(name)&&
   !/\b(?:russian|french|indian|japanese|british|south african|canadian|pakistani|turkish)\b/i.test(name);
