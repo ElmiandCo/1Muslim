@@ -244,9 +244,12 @@ export default function HudHudLayeredPresentation({
    .map(item=>({src:safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||"",
     title:item.title,source:item.source}));
   const seen=new Set<string>();
-  return [primary,...candidates].filter((item):item is Photo=>Boolean(
-   item?.src&&!blockedPhotos.has(item.src)&&!seen.has(item.src)&&seen.add(item.src)
-  )).slice(0,12);
+  const all:Array<Photo|null>=[primary,...candidates];
+  return all.filter((item):item is Photo=>{
+   if(!item?.src||blockedPhotos.has(item.src)||seen.has(item.src))return false;
+   seen.add(item.src);
+   return true;
+  }).slice(0,12);
  },[mediaPhotos,scenes,visualIndex,perScenePhotos,visualQuestion,rejectedPhotoUrls,failedPhotoUrls]);
  const [scenePhotoTick,setScenePhotoTick]=useState(0);
  useEffect(()=>{setScenePhotoTick(0)},[visualIndex,presentationKey]);
