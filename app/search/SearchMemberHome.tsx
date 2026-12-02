@@ -603,7 +603,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     setSearch(spoken);
     if(!final&&!completed&&voiceOnRef.current&&hudHudVoiceEnabled()){
      const now=performance.now();
-     const cue=hudHudBackchannelCue(spoken.match(/\\S+/gu)?.length||0,now-voiceStart,lastBackchannel,now);
+     const cue=hudHudBackchannelCue(spoken.match(/\S+/gu)?.length||0,now-voiceStart,lastBackchannel,now);
      if(cue){lastBackchannel=now;
       const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
       void player.play(cue==="mm-hmm"?"Mm-hmm.":"Right.");
