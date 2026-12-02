@@ -206,6 +206,18 @@ export default function HudHudLayeredPresentation({
     hudHudApprovedPlaceVisual(fallbackPhoto.src,visualQuestion,line.content)&&
     !perScenePhotos.slice(0,chosen).some(item=>item?.src===fallbackPhoto.src)?
     fallbackPhoto:null);
+ // Keep the outgoing sourced picture beneath the incoming one for the
+ // full 500ms dissolve. Fast swipes update only after the visual debounce.
+ const lastPicture=useRef<Photo|null>(null);
+ const [previousPicture,setPreviousPicture]=useState<Photo|null>(null);
+ useEffect(()=>{
+  const old=lastPicture.current;
+  if(old?.src===photo?.src)return;
+  if(old)setPreviousPicture(old);
+  lastPicture.current=photo||null;
+  const timer=window.setTimeout(()=>setPreviousPicture(null),540);
+  return()=>window.clearTimeout(timer);
+ },[photo?.src,presentationKey]);
  const mapLink=map?safeDestination(map.href):null;
  const videoCandidate=relevantVideos[videoIndex]||null;
  const videoLink=videoCandidate?.url||(video?safeDestination(video.href):null);
@@ -407,9 +419,12 @@ export default function HudHudLayeredPresentation({
       <img src={closingIllustration.src} alt={closingIllustration.title||"HudHud's generated closing illustration"} loading="eager"/>
       <span>AI-generated illustration · HudHud by One Muslim · not a documentary photograph</span>
     </div>:
-    photo?<><img className="hldPhoto" key={photo.src} src={photo.src} alt={photo.title||"Relevant source photo"} loading="eager" referrerPolicy="no-referrer"
-      onError={()=>imageLoadFailed(photo.src)}/>
-      {photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
+    photo?<><div className="hldPhotoCrossfade">
+       {previousPicture?.src&&previousPicture.src!==photo.src&&
+        <img className="hldPhotoPrevious" src={previousPicture.src} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
+       <img className="hldPhotoCurrent" key={photo.src} src={photo.src} alt={photo.title||"Relevant source photo"} loading="eager" referrerPolicy="no-referrer"
+         onError={()=>imageLoadFailed(photo.src)}/>
+      </div>{photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
     <div className="hldBirdCanvas" aria-label="HudHud bird visual companion — illustration, not a source photograph">
        <img src="/assets/hudhud-logo.PNG" alt="HudHud white and purple bird" loading="eager"/>
        <span>HUDHUD · YOUR VISUAL COMPANION</span>
