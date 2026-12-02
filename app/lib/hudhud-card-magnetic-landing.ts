@@ -21,6 +21,9 @@ export type HudHudLandingInput={
 };
 const clamp=(x:number,min:number,max:number)=>Math.max(min,Math.min(max,x));
 const minGap=10;
+/** Only reserve actual spillover, plus a modest 12px margin. */
+export const hudHudRequiredBelowSpace=(landedBottom:number,nextFlowTop:number)=>
+ Math.max(0,Math.ceil(landedBottom-nextFlowTop+12));
 export function hudHudMagneticLanding(input:HudHudLandingInput):HudHudLanding{
  const {kind,desired,current,stage,card,peer}=input;
  const w=Math.max(1,stage.width),h=Math.max(1,stage.height);
