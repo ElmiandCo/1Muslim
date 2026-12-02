@@ -1,0 +1,33 @@
+name: HudHud media pricing boundary
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - app/lib/hudhud-media-boundary.ts
+      - app/components/useHudHudCardPositions.ts
+      - scripts/hudhud-media-boundary.test.mjs
+      - .github/workflows/hudhud-media-boundary.yml
+  push:
+    branches: [fix/hudhud-media-price-boundary-20261202]
+permissions:
+  contents: read
+jobs:
+  test-typecheck-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Media boundary and existing drag/keyboard regressions
+        run: node --experimental-strip-types --test scripts/hudhud-media-boundary.test.mjs scripts/hudhud-photo-touch-viewport.test.mjs scripts/hudhud-keyboard-safe-home.test.mjs scripts/hudhud-magnetic-card-landing.test.mjs
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: Next production build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'ci-placeholder-anon-key' }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-publishable-key' }}
