@@ -23,6 +23,9 @@ const animals:Record<string,RegExp>={
  wolf:/\b(?:wolves|wolf)\b/i,
 };
 const animalOrder=["cheetah","leopard","jaguar","lion","tiger","elephant","giraffe","horse","wolf","dog","cat"] as const;
+const NAMED_CAR_MODEL=/\b(?:Toyota\s+(?:Supra|Corolla|Camry|GR86|Prius|Land\s+Cruiser)|Porsche\s+(?:911|Cayenne|Taycan)|BMW\s+(?:M3|M4|M5|i8)|Honda\s+(?:Civic|Accord)|Ford\s+(?:Mustang|F-150)|Nissan\s+(?:GT-R|Skyline|370Z)|Tesla\s+Model\s+[3SXY])\b/i;
+const meaningful=(value:string)=>clean(value).split(" ").filter(Boolean);
+export const hudHudNamedCarModel=(text:string)=>text.match(NAMED_CAR_MODEL)?.[0]||null;
 const VEHICLE_MAKES=[
  {name:"Lamborghini",alias:/\b(?:lamborghin(?:i|is)|lambo(?:s)?)\b/i},
  {name:"Ford Mustang",alias:/\b(?:ford\s+mustangs?|mustangs?)\b/i},
@@ -45,6 +48,12 @@ export function hudHudCarBrandMatches(title:string,question:string):boolean{
  const others=VEHICLE_MAKES.filter(make=>make!==requested&&make.alias.test(title));
  if(others.length)return false;
  const model=/\b(?:urus|huracan|huracán|aventador|revuelto|gallardo|murcielago|murciélago|sian)\b/i;
+ const namedModel=hudHudNamedCarModel(question);
+ if(namedModel){
+  const terms=meaningful(namedModel);
+  const titleWords=meaningful(title);
+  if(!terms.every(term=>titleWords.includes(term)))return false;
+ }
  const explicitModel=question.match(model)?.[0];
  return !explicitModel||new RegExp("\\b"+explicitModel.replace(/[^a-z]/gi,"")+"\\b","i")
   .test(title.normalize("NFKD").replace(/[\u0300-\u036f]/g,""));
@@ -69,6 +78,14 @@ export function hudHudSourceMatchesSubject(title:string,question:string):boolean
  if(!hudHudCarBrandMatches(title,question))return false;
  const name=clean(title);
  if(!name.trim())return false;
+ const namedModel=hudHudNamedCarModel(question);
+ if(namedModel)return meaningful(namedModel).every(term=>meaningful(title).includes(term));
+ // A composite image request must match its specific PUBLIC ingredients and
+ // activity/location modifiers; no unrelated beach image for "banana surfing Hawaii".
+ const exactTerms=meaningful(question).filter(term=>
+  /^(?:purple|pink|banana|bananas|mango|mangos|mangoes|watermelon|watermelons|surf|surfing|surfer|hawaii)$/.test(term));
+ if(exactTerms.length>=2&&/\b(?:banana|mango|watermelon)\b/i.test(question))
+  return exactTerms.every(term=>meaningful(title).some(word=>word===term||word===term+"s"||word+"s"===term));
  if(subject==="savannah-cat")return SAVANNAH_CAT.test(name)&&!NOT_SAVANNAH_CAT.test(name);
  if(subject==="us-constitution")return usConstitution.test(name)&&
   /\b(?:united states|american|u s|usa|1787|we the people)\b/i.test(name)&&
@@ -111,6 +128,10 @@ export function hudHudPhotoIsRelevant(title:string,question:string,passage:strin
  // mountain, mosque, or portrait cannot stand in for the Cave of Hira.
  if(hudHudVerifiedPlaceSubject(question,passage)===HIRA_VISUAL_SUBJECT)
   return hudHudTitleMatchesHiraSite(title);
+ // A newly spoken MODEL is more specific than the user's broad "cars"
+ // question. Permit its exact source photo even if the title omits "car".
+ const beatModel=hudHudNamedCarModel(passage);
+ if(beatModel)return hudHudSourceMatchesSubject(title,beatModel);
  // When the spoken point names a different public landmark, the photo must
  // show THAT place. A prior Empire State image cannot illustrate Rockefeller.
  const landmark=hudHudNamedSceneSubject(passage);
