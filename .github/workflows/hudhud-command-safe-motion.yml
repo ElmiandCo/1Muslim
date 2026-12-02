@@ -1,0 +1,38 @@
+name: HudHud Command Center safe entry and scroll
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - app/search/SearchHudHudIdleHint.tsx
+      - app/search/hudhud-command-safe-motion.css
+      - scripts/hudhud-command-safe-motion.test.mjs
+      - .github/workflows/hudhud-command-safe-motion.yml
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - name: Command Center scoped regression tests
+        run: node --test scripts/hudhud-command-safe-motion.test.mjs
+      - name: Existing Home card and voice tests
+        run: >-
+          node --experimental-strip-types --test
+          scripts/search-hudhud-card-stack.test.mjs
+          scripts/hudhud-heard-review.test.mjs
+          scripts/search-home-docking.test.mjs
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: Next.js production build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'ci-placeholder-anon-key' }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-publishable-key' }}
