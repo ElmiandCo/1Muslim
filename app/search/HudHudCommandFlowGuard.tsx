@@ -27,7 +27,15 @@ export default function HudHudCommandFlowGuard(){
     let required=0;
     if(stack&&surface&&glass&&getComputedStyle(stack).visibility!=="hidden"){
      const cardBottom=Math.max(surface.getBoundingClientRect().bottom,glass.getBoundingClientRect().bottom);
-     required=hudHudCommandFlowSpace(cardBottom,spacer.getBoundingClientRect().top,18);
+     const spacerBox=spacer.getBoundingClientRect();
+     // The next section may already have normal margins/spacing. Measure its
+     // would-be top *without* the current spacer; otherwise reserving against
+     // spacer.top can create a needlessly large blank area under the card.
+     const following=spacer.nextElementSibling;
+     const naturalNextTop=following&&following.getClientRects().length
+      ?following.getBoundingClientRect().top-spacerBox.height
+      :spacerBox.top;
+     required=hudHudCommandFlowSpace(cardBottom,naturalNextTop,18);
     }
     // The spacer's existing inline height still controls manual text drags;
     // CSS min-height only supplies the additional natural answer clearance.
