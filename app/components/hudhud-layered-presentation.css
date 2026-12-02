@@ -647,7 +647,7 @@
 .hldPhotoCrossfade .hldPhotoPrevious,.hldPhotoCrossfade .hldPhotoCurrent{
  position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;
 }
-.hldPhotoCrossfade .hldPhotoCurrent{animation:hldVerifiedPhotoDissolve 500ms ease both}
+.hldPhotoCrossfade .hldPhotoCurrent{animation:hldVerifiedPhotoDissolve 1s ease both}
 @keyframes hldVerifiedPhotoDissolve{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.hldPhotoCrossfade .hldPhotoCurrent{animation:none}}
 
@@ -767,4 +767,49 @@
  .hldDeck :is(.hldMedia,.hldText)[data-card-landing]{
   transition:none!important;
  }
+}
+
+/* The visual director never changes cards faster than a full one-second
+   dissolve. Its silent 3-second night cue never captures pointer or audio. */
+.hldDeck[data-night-cue="true"]::after{
+ content:"";position:absolute;inset:0;z-index:8;pointer-events:none;
+ border-radius:26px;background:#070e22;
+ animation:hldNightQuietCue 3s ease-in-out both;
+}
+@keyframes hldNightQuietCue{
+ 0%,100%{opacity:0}
+ 25%{opacity:.12}
+ 50%{opacity:.04}
+ 67%{opacity:.16}
+ 85%{opacity:.07}
+}
+.hldIdleOffer{
+ position:absolute;z-index:12;right:4px;top:5px;
+ width:min(330px,90%);padding:16px 16px 13px;
+ color:#263f38;background:rgba(255,255,255,.97);
+ border:1px solid #dae6df;border-radius:19px;
+ box-shadow:0 14px 42px #071e222e;
+ font:500 13px/1.5 system-ui,sans-serif;
+ animation:hldQuietCheckin 1s ease both;
+}
+@keyframes hldQuietCheckin{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+.hldIdleOffer strong{display:block;font-size:15px;padding-right:24px}
+.hldIdleOffer p{margin:6px 0 10px;color:#4b6659;line-height:1.5}
+.hldIdleChoices{display:flex;flex-wrap:wrap;gap:7px}
+.hldIdleChoices a,.hldIdleChoices button{
+ display:inline-flex;align-items:center;justify-content:center;
+ min-height:33px;padding:6px 9px;border:1px solid #dbe8df;border-radius:10px;
+ background:#edf5f0;color:#245d48;text-decoration:none;cursor:pointer;
+ font:680 11px/1.3 system-ui,sans-serif;
+}
+.hldIdleChoices a:focus-visible,.hldIdleChoices button:focus-visible,.hldIdleDismiss:focus-visible{
+ outline:2px solid #237b55;outline-offset:2px;
+}
+.hldIdleDismiss{
+ position:absolute;top:8px;right:9px;width:30px;height:30px;
+ background:transparent;border:0;color:#45685b;cursor:pointer;font-size:21px;
+}
+@media(prefers-reduced-motion:reduce){
+ .hldDeck[data-night-cue="true"]::after{display:none!important}
+ .hldIdleOffer{animation:none!important}
 }
