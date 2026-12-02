@@ -36,7 +36,7 @@ export function useHudHudCardPositions(storageKey:string){
  const [belowSpace,setBelowSpace]=useState(0);
  const [front,setFront]=useState<HudHudCardKind>("text");
  const drag=useRef<{kind:HudHudCardKind;id:number;x:number;y:number;origin:Point}|null>(null);
- const photoTouch=useRef<{id:number;x:number;y:number;at:number;origin:Point;active:boolean;node:HTMLElement}|null>(null);
+ const photoTouch=useRef<{id:number;x:number;y:number;at:number;origin:Point;active:boolean;node:HTMLElement;stage:HudHudRect;card:HudHudRect}|null>(null);
  const storage="1muslim:hudhud-card-positions:v1:"+storageKey;
  const update=(next:Positions)=>{positionsRef.current=next;setPositions(next)};
  useEffect(()=>{
@@ -220,7 +220,11 @@ export function useHudHudCardPositions(storageKey:string){
     // Only correct off-screen saved placements; do not animate/shift a
     // previously untouched first-arrival photo or its membership buttons.
     const point=positionsRef.current.media;
-    if(Math.abs(point.x)>.002||Math.abs(point.y)>.002){
+    const rootBounds=rect(root);
+    const viewport=window.visualViewport;
+    const top=viewport?.offsetTop??0,bottom=top+(viewport?.height||window.innerHeight);
+    if(rootBounds.top<=bottom&&rootBounds.top+rootBounds.height>=top&&
+      (Math.abs(point.x)>.002||Math.abs(point.y)>.002)){
      const fixed=onScreen("media",point);
      if(Math.abs(fixed.x-point.x)>.0005||Math.abs(fixed.y-point.y)>.0005){
       update({...positionsRef.current,media:fixed});
@@ -235,8 +239,10 @@ export function useHudHudCardPositions(storageKey:string){
    if(!(target instanceof Element)||target.closest("a,button,input,textarea,select,iframe,video,[contenteditable],.qcnRoot"))return;
    const image=target.closest<HTMLElement>(".shcPhotoEntrance,.hldMedia");
    if(!image||!root.contains(image)||!photoAllowed(image)||image!==elementFor("media"))return;
+   const rootBounds=rect(root),imageBounds=rect(image);
    photoTouch.current={id:event.pointerId,x:event.clientX,y:event.clientY,
-    at:performance.now(),origin:positionsRef.current.media,active:false,node:image};
+    at:performance.now(),origin:positionsRef.current.media,active:false,node:image,
+    stage:rootBounds,card:imageBounds};
   };
   const move=(event:globalThis.PointerEvent)=>{
    const current=photoTouch.current;
@@ -254,10 +260,17 @@ export function useHudHudCardPositions(storageKey:string){
     setDragging("media");
     try{current.node.setPointerCapture(event.pointerId)}catch{}
    }
-   const box=stageRef.current?.getBoundingClientRect();
-   const width=box?.width||size.width||1,height=box?.height||size.height||1;
-   const next=onScreen("media",{x:current.origin.x+dx/width,
-    y:current.origin.y+dy/height});
+   // Freeze the geometry at touch-down. Reading a mid-transition card rect
+   // every pointer frame caused jitter and slowly drifting touch positions.
+   const width=current.stage.width||1,height=current.stage.height||1;
+   const viewport=window.visualViewport;
+   const left=viewport?.offsetLeft??0,top=viewport?.offsetTop??0;
+   const next=hudHudClampCardToViewport(clean({
+    x:current.origin.x+dx/width,y:current.origin.y+dy/height
+   },"media"),current.origin,current.stage,current.card,{
+    left,top,right:left+(viewport?.width||window.innerWidth),
+    bottom:top+(viewport?.height||window.innerHeight)
+   },9);
    update({...positionsRef.current,media:next});
    setTilt(old=>({...old,media:clamp(dx/width*7,-2,2)}));
    if(event.cancelable)event.preventDefault();
@@ -269,7 +282,14 @@ export function useHudHudCardPositions(storageKey:string){
    photoTouch.current=null;
    if(!current.active)return;
    const target=landingFor("media",positionsRef.current.media,event.clientY);
-   update({...positionsRef.current,media:onScreen("media",target.point)});
+   const viewport=window.visualViewport;
+   const left=viewport?.offsetLeft??0,top=viewport?.offsetTop??0;
+   const final=hudHudClampCardToViewport(clean(target.point,"media"),
+    current.origin,current.stage,current.card,{
+     left,top,right:left+(viewport?.width||window.innerWidth),
+     bottom:top+(viewport?.height||window.innerHeight)
+    },9);
+   update({...positionsRef.current,media:final});
    setTilt(old=>({...old,media:0}));
    setDragging(null);glide("media",target.detour);save(textDock);
    try{if(current.node.hasPointerCapture(event.pointerId))current.node.releasePointerCapture(event.pointerId)}catch{}
