@@ -20,6 +20,7 @@ import {hudHudExplicitImageRequest} from "../lib/hudhud-image-creation";
 import ProfileImmersiveStage,{type ProfileSearchRequest} from "../profile/ProfileImmersiveStage";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar} from "../lib/hudhud-storyboard";
+import {hudHudContinuousStory,hudHudStoryVoicePosition,hudHudSafeIllustrationPrompt} from "../lib/hudhud-story-handoff";
 import {parseHudHudPointCommand,hudHudReviewSceneIndex} from "../lib/hudhud-presenter-plan";
 import {HUDHUD_VOICE_INPUT_EVENT} from "../lib/hudhud-photo-dismiss";
 import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
@@ -108,12 +109,43 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const homeImageReply=useRef<{line:HudHudLine;index:number}|null>(null);
  const [galleryReplyImages,setGalleryReplyImages]=useState<HudHudLine["images"]>([]);
  const [cardReply,setCardReply]=useState<HudHudLine|null>(null);
+ const [presentationQuestion,setPresentationQuestion]=useState("");
+ const [closingIllustration,setClosingIllustration]=useState<{src:string;title:string}|null>(null);
+ // Reuse the EXISTING user-consented HudHud image studio endpoint, rather
+ // than silently requesting costly or historically misleading generated art.
+ useEffect(()=>{
+  const prompt=hudHudSafeIllustrationPrompt(presentationQuestion);
+  if(!member?.id||!cardReply?.content||!prompt)return;
+  const controller=new AbortController();
+  void (async()=>{
+   try{
+    const consentResponse=await fetch("/api/hudhud/image-consent",{
+     credentials:"same-origin",cache:"no-store",signal:controller.signal});
+    if(!consentResponse.ok)return;
+    const consent=await consentResponse.json() as {accepted?:boolean};
+    if(!consent.accepted||controller.signal.aborted)return;
+    const result=await fetch("/api/hudhud/image-generate",{
+     method:"POST",credentials:"same-origin",cache:"no-store",signal:controller.signal,
+     headers:{"Content-Type":"application/json"},
+     body:JSON.stringify({prompt,transparent:false})
+    });
+    if(!result.ok)return; // Keep authentic retrieved photos on quota/billing errors.
+    const payload=await result.json() as {ok?:boolean;image?:string};
+    if(controller.signal.aborted||!payload.ok||
+     !payload.image?.startsWith("data:image/png;base64,"))return;
+    setClosingIllustration({src:payload.image,
+     title:"HudHud generated a creative closing illustration for "+presentationQuestion.slice(0,100)});
+   }catch{/* Image generation is always optional; never block spoken presentation. */}
+  })();
+  return()=>controller.abort();
+ },[member?.id,cardReply,presentationQuestion]);
  const homeSceneWait=useRef<(()=>void)|null>(null);
  const [storyPaused,setStoryPaused]=useState(false);
  const storyPausedRef=useRef(false);
  const storyResumeGate=useRef<(()=>void)|null>(null);
  const [listeningIntroPhase,setListeningIntroPhase]=useState<SearchHomeListeningPhase>("center");
  const listenIntroStarted=useRef(false);
+ const micEnabledByTap=useRef(false);
  const listenIntroTimers=useRef<number[]>([]);
  const [audioIntroPhase,setAudioIntroPhase]=useState<SearchHomeAudioIntroPhase>("hidden");
  const [audioIntroTravel,setAudioIntroTravel]=useState<SearchHomeAudioTravel|null>(null);
@@ -236,7 +268,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(!listening||!member?.id||listenIntroStarted.current)return;
   listenIntroStarted.current=true;
   if(reduced()){setListeningIntroPhase("compact");return}
-  const {centeredMs,slideMs,collapseDelayMs}=SEARCH_HOME_LISTEN_MOTION;
+  const {centeredMs,slideMs,collapseDelayMs}=micEnabledByTap.current?
+   {centeredMs:420,slideMs:650,collapseDelayMs:420}:SEARCH_HOME_LISTEN_MOTION;
   listenIntroTimers.current=[
    window.setTimeout(()=>setListeningIntroPhase("gliding"),centeredMs),
    window.setTimeout(()=>setListeningIntroPhase("left"),centeredMs+slideMs),
@@ -418,7 +451,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    setImageStudioPrompt(imageRequest.prompt);
    return;
   }
-  setCreatedImage(null);
+  setCreatedImage(null);setClosingIllustration(null);setPresentationQuestion("");
   setGalleryReplyImages([]);
   const action=parseHudHudLocalAction(question);
   if(action?.kind==="navigate"){
@@ -509,7 +542,41 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    }
   };
   void (async()=>{
-   for(let sceneIndex=first;sceneIndex<scenes.length;sceneIndex++){
+   // One continuous voice clip for a concise multi-scene story.
+   // Images/typed words switch at exact offsets, not separate TTS requests.
+   // Falls back to the existing per-scene player for long stories.
+   const continuous=audible?hudHudContinuousStory(scenes,first):null;
+   if(continuous){
+    lastSpokenText.current=continuous.text;
+    const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
+    let nativeBoundary=false;
+    const update=(char:number)=>{
+     if(epoch!==audioEpoch.current||storyPausedRef.current)return;
+     const step=hudHudStoryVoicePosition(continuous.beats,char);
+     setHomeStoryboard({...target,sceneIndex:step.sceneIndex,activeChar:step.activeChar,playing:true});
+    };
+    const played=await player.play(continuous.text,()=>{
+     if(epoch!==audioEpoch.current)return;
+     setSpeechPending(false);setSpeaking(true);
+    },{
+     onBoundary:char=>{nativeBoundary=true;update(char)},
+     onProgress:(elapsed,duration)=>{
+      if(!nativeBoundary)update(approximateStoryWordChar(continuous.text,elapsed,duration));
+     }
+    });
+    if(epoch!==audioEpoch.current)return;
+    await awaitUnpaused();
+    if(epoch!==audioEpoch.current)return;
+    const last=continuous.beats.at(-1);
+    if(last){
+     setHomeStoryboard({...target,sceneIndex:last.index,activeChar:last.end-last.start,playing:true});
+     await wait(260);
+    }
+    if(!played&&voiceOnRef.current&&!soundIntroGate.current){
+     setVoiceNeedsTap(true);setVoiceError("Tap to hear HudHud. Check your device volume.");
+    }
+    setSpeaking(false);setSpeechPending(false);
+   }else for(let sceneIndex=first;sceneIndex<scenes.length;sceneIndex++){
     await awaitUnpaused();
     if(epoch!==audioEpoch.current||document.hidden)return;
     const scene=scenes[sceneIndex];
@@ -574,7 +641,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   }else say(lastSpokenText.current);
  };
  const onReply=(answer:string,line:HudHudLine,index:number)=>{
-  setRevisionPending(false);setThinking(false);setCardReply(line);
+  setRevisionPending(false);setThinking(false);setPresentationQuestion(request?.query||"");
+  setClosingIllustration(null);setCardReply(line);
   setGalleryReplyImages(Array.isArray(line.images)?line.images:[]);
   // A single TTS/storyboard controls both the image and spoken words.
   if(buildHudHudStoryboard(line).length)playHomeImageStory(line,index);
@@ -689,6 +757,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  };
  const toggleMic=()=>{
   if(listening){setPaused(true);stopRecognition();return}
+  micEnabledByTap.current=true;
   setPaused(false);if(micPermission!=="granted"){void askMicPermission().then(granted=>{if(granted)window.setTimeout(startRecognition,0)});return}
   // Voice needs a user gesture on some mobile browsers.
   window.setTimeout(startRecognition,0);
@@ -744,7 +813,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
        message={listening?"with HudHud · I’m listening":"with HudHud · tap mic to speak"}/>
     </form>
     {(listening||speaking||speechPending||thinking||paused||!autoMicEnabled||micPermission==="denied"||micPermission==="needs-tap"||micPermission==="unsupported")&&
-     <div className={"smhVoiceLine"+(listening?" smhVoiceLineListening smhListenPhase"+listeningIntroPhase:"")} aria-live="polite">
+     <div className={"smhVoiceLine"+(listening?" smhVoiceLineListening smhListenPhase"+listeningIntroPhase+(micEnabledByTap.current?" smhMicTapGlide":""):"")} aria-live="polite">
       {listening?<div className="smhListeningControls">
         <button className="smhListening smhListenControl" type="button" onClick={toggleMic}
          aria-label="Pause HudHud microphone listening" title="Tap to pause listening">
@@ -771,7 +840,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    <div className="smhResponseSpace" data-has-request={request||createdImage?"true":"false"}
    >
    {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
-   {!createdImage&&<SearchHudHudCardStack line={cardReply} storyboard={homeStoryboard} speaking={speaking} listening={listening}
+   {!createdImage&&<SearchHudHudCardStack line={cardReply} closingIllustration={closingIllustration} storyboard={homeStoryboard} speaking={speaking} listening={listening}
      preparing={thinking} night={night} question={request?.query||""}
      onPause={toggleHomeStory} playbackPaused={storyPaused} onDescribeMedia={description=>say(description)} onPlayFrom={sceneIndex=>{
        if(!homeImageReply.current)return;

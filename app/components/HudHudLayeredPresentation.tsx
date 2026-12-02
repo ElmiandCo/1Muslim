@@ -24,6 +24,7 @@ type Props={
   listening?:boolean;
   playbackPaused?:boolean;
   fallbackPhoto?:Photo|null;
+  closingIllustration?:{src:string;title:string}|null;
   onPause?:()=>void;
   onPlayFrom?:(index:number)=>void;
   onDescribeMedia?:(description:string)=>void;
@@ -66,7 +67,7 @@ const youtubeId=(value:string|null):string|null=>{
 };
 
 export default function HudHudLayeredPresentation({
- line,question="",storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,onPause,onPlayFrom,onDescribeMedia
+ line,question="",storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,closingIllustration=null,onPause,onPlayFrom,onDescribeMedia
 }:Props){
  const scenes=useMemo(()=>buildHudHudStoryboard(line),[line]);
  const visuals=useMemo(()=>buildHudHudSceneVisuals(scenes),[scenes]);
@@ -144,6 +145,14 @@ export default function HudHudLayeredPresentation({
  },[browsing,interactionKey,liveIndex,videoPlaying,showMediaInfo]);
  const chosen=Math.min(Math.max(0,viewIndex),Math.max(0,scenes.length-1));
  const scene=scenes[chosen];
+ // Swipe gestures may arrive faster than the photographs can settle.
+ // Debounce PHOTO replacement for 500 ms; voice text remains immediate.
+ const [visualIndex,setVisualIndex]=useState(0);
+ useEffect(()=>{
+  if(!browsing){setVisualIndex(chosen);return}
+  const timer=window.setTimeout(()=>setVisualIndex(chosen),500);
+  return()=>window.clearTimeout(timer);
+ },[chosen,browsing]);
  const map=useMemo(()=>line.matches?.find(match=>/\b(?:map|location|regions?)\b/i.test(match.kind)),[line.matches]);
  // Prefer the verified DeepWatch biography over generic web/video links. In
  // a Prophet’s story, a video about political news must never be substituted.
@@ -191,12 +200,24 @@ export default function HudHudLayeredPresentation({
   }
   if(recentPresentedPhotos.length>32)recentPresentedPhotos.splice(0,recentPresentedPhotos.length-32);
  },[presentationKey,perScenePhotos]);
- const photo=perScenePhotos[chosen]||
+ const photo=perScenePhotos[visualIndex]||
   (chosen===liveIndex&&fallbackPhoto?.src&&hudHudPhotoIsRelevant(fallbackPhoto.title||"",visualQuestion,scene?.narration||"")&&
    !blockedPhotos.has(fallbackPhoto.src)&&
     hudHudApprovedPlaceVisual(fallbackPhoto.src,visualQuestion,line.content)&&
     !perScenePhotos.slice(0,chosen).some(item=>item?.src===fallbackPhoto.src)?
     fallbackPhoto:null);
+ // Keep the outgoing sourced picture beneath the incoming one for the
+ // full 500ms dissolve. Fast swipes update only after the visual debounce.
+ const lastPicture=useRef<Photo|null>(null);
+ const [previousPicture,setPreviousPicture]=useState<Photo|null>(null);
+ useEffect(()=>{
+  const old=lastPicture.current;
+  if(old?.src===photo?.src)return;
+  if(old)setPreviousPicture(old);
+  lastPicture.current=photo||null;
+  const timer=window.setTimeout(()=>setPreviousPicture(null),540);
+  return()=>window.clearTimeout(timer);
+ },[photo?.src,presentationKey]);
  const mapLink=map?safeDestination(map.href):null;
  const videoCandidate=relevantVideos[videoIndex]||null;
  const videoLink=videoCandidate?.url||(video?safeDestination(video.href):null);
@@ -296,7 +317,9 @@ export default function HudHudLayeredPresentation({
   void clip.play().then(()=>{if(verseAudio.current===clip)setVerseReciting(true)})
    .catch(()=>{if(verseAudio.current===clip){verseAudio.current=null;setVerseReciting(false);setVerseAudioError(true)}});
  };
- const mediaKind=line.profileAvatar?"avatar":verseData?"verse":qibla?"qibla":map?"map":videoMode?"video":photo?"photo":"bird";
+ const showGenerated=Boolean(closingIllustration&&visualIndex===scenes.length-1&&
+  !line.profileAvatar&&!verseData&&!qibla&&!map&&!videoMode);
+ const mediaKind=line.profileAvatar?"avatar":verseData?"verse":qibla?"qibla":map?"map":videoMode?"video":showGenerated?"generated":photo?"photo":"bird";
  const groupCount=Math.max(1,Math.ceil(mediaPhotos.length/3));
  const galleryPhotos=mediaExpanded&&mediaPhotos.length>=3
   ?mediaPhotos.slice(photoPage*3,photoPage*3+3):[];
@@ -391,9 +414,17 @@ export default function HudHudLayeredPresentation({
        onError={()=>imageLoadFailed(safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||"")}/>)}
      </div>:
 
-    photo?<><img className="hldPhoto" key={photo.src} src={photo.src} alt={photo.title||"Relevant source photo"} loading="eager" referrerPolicy="no-referrer"
-      onError={()=>imageLoadFailed(photo.src)}/>
-      {photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
+    mediaKind==="generated"&&closingIllustration?
+    <div className="hldGeneratedArtwork">
+      <img src={closingIllustration.src} alt={closingIllustration.title||"HudHud's generated closing illustration"} loading="eager"/>
+      <span>AI-generated illustration · HudHud by One Muslim · not a documentary photograph</span>
+    </div>:
+    photo?<><div className="hldPhotoCrossfade">
+       {previousPicture?.src&&previousPicture.src!==photo.src&&
+        <img className="hldPhotoPrevious" src={previousPicture.src} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
+       <img className="hldPhotoCurrent" key={photo.src} src={photo.src} alt={photo.title||"Relevant source photo"} loading="eager" referrerPolicy="no-referrer"
+         onError={()=>imageLoadFailed(photo.src)}/>
+      </div>{photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
     <div className="hldBirdCanvas" aria-label="HudHud bird visual companion — illustration, not a source photograph">
        <img src="/assets/hudhud-logo.PNG" alt="HudHud white and purple bird" loading="eager"/>
        <span>HUDHUD · YOUR VISUAL COMPANION</span>
