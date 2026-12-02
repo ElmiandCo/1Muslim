@@ -1,5 +1,5 @@
 "use client";
-import {useState} from "react";
+import {useEffect,useState} from "react";
 
 type Tier="security"|"unlocked"|"pro";
 const plans=[
@@ -10,6 +10,10 @@ const plans=[
 
 export default function MembershipCheckoutPreview(){
  const [tier,setTier]=useState<Tier>("unlocked");
+ useEffect(()=>{
+  const requested=new URLSearchParams(window.location.search).get("plan");
+  if(requested==="security"||requested==="unlocked"||requested==="pro")setTier(requested);
+ },[]);
  const [sponsorCount,setSponsorCount]=useState(0);
  const [notice,setNotice]=useState(false);
  const selected=plans.find(plan=>plan.id===tier)!;
