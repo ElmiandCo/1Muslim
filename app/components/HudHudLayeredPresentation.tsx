@@ -336,7 +336,7 @@ export default function HudHudLayeredPresentation({
        videoPlaying&&videoSource?
         <video src={videoSource} controls playsInline autoPlay muted preload="metadata" aria-label={video?.title||"Video"}/>:
        <>{videoPoster?<img src={videoPoster} alt={videoCandidate?.title||video?.title||"Video"} loading="lazy"/>:
-          <div className="hldVideoPosterPlaceholder"><strong>{videoCandidate?.title||video?.title||"Video"}</strong></div>}
+          <div className="hldVideoPosterPlaceholder"><img className="hldVideoBirdFallback" src="/assets/hudhud-logo.PNG" alt="" loading="lazy"/><strong>{videoCandidate?.title||video?.title||"Video"}</strong></div>}
          <button type="button" className="hldPlayVideo" onClick={()=>setVideoPlaying(true)}
           aria-label={"Play "+(videoCandidate?.title||video?.title||"video")+" in HudHud"}>▶ Play source video</button></>}
       {videoLink&&<a href={videoLink} target="_blank" rel="noopener noreferrer">Original source ↗</a>}
@@ -417,7 +417,7 @@ export default function HudHudLayeredPresentation({
        <small>English translation · {scene.verse.translation}</small>
      </div>}
     {scene?.kind==="hadith"&&<small className="hldSource">{scene.hadith.collection} {scene.hadith.number}</small>}
-    {displayText&&<p>{spokenChars>0?<><mark>{displayText.slice(0,spokenChars)}</mark>{displayText.slice(spokenChars)}</>:displayText}</p>}
+    <p>{displayText?(spokenChars>0?<><mark>{displayText.slice(0,spokenChars)}</mark>{displayText.slice(spokenChars)}</>:displayText):"HudHud is showing this image. Continue to hear the next part of the story."}</p>
     {scene?.kind==="hadith"&&<a href={scene.hadith.sourceUrl} target="_blank" rel="noopener noreferrer">Verify hadith ↗</a>}
    </div>
   </article>
