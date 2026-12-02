@@ -4,9 +4,10 @@ import {useEffect,useRef,useState} from "react";
 import HudHudFocusStage,{type HudHudLine,type HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import {getHudHudTopWebResult} from "../lib/hudhud-top-web";
 import {loadHudHudOwnAvatar} from "../lib/hudhud-own-avatar-client";
+import {announceHudHudAnswerMoment,type HudHudAnswerMoment} from "../lib/hudhud-answer-moment";
 
 export type ProfileSearchRequest={token:number;query:string;mode:"search"|"hudhud"|"profile-avatar"};
-type HudHudPayload={reply?:string;presentation?:HudHudLine["presentation"];verses?:HudHudLine["verses"];images?:HudHudLine["images"];matches?:HudHudLine["matches"];error?:string};
+type HudHudPayload=HudHudAnswerMoment&{reply?:string;presentation?:HudHudLine["presentation"];verses?:HudHudLine["verses"];images?:HudHudLine["images"];matches?:HudHudLine["matches"];error?:string};
 
 /** The profile Home and full HudHud screen render the SAME response stage. */
 export default function ProfileImmersiveStage({request,onReply,onSettled,persist=true,showEmpty=true,speaking=false,spokenChars=0,storyboard=null,onStoryboardInterrupt,onStoryboardReplay}:{request:ProfileSearchRequest|null;onReply?:(answer:string,line:HudHudLine,index:number)=>void;onSettled?:()=>void;persist?:boolean;showEmpty?:boolean;speaking?:boolean;spokenChars?:number;storyboard?:HudHudStoryboardPlayback|null;onStoryboardInterrupt?:()=>void;onStoryboardReplay?:()=>void}){
@@ -56,6 +57,7 @@ export default function ProfileImmersiveStage({request,onReply,onSettled,persist
    }catch(caught){aiError=caught instanceof Error?caught.message:"HudHud is temporarily unavailable."}
    if(controller.signal.aborted)return;
    if(ai){
+    announceHudHudAnswerMoment(ai,q);
     const assistant:HudHudLine={
      role:"assistant",content:ai.reply!.trim(),
      presentation:ai.presentation,verses:ai.verses,images:ai.images,matches:ai.matches
