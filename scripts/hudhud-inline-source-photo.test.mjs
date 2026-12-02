@@ -52,7 +52,7 @@ test("Inline image tap promotes photo into existing hero without navigation or c
 test("Unverified scene imagery never replaces a named car with a different one",()=>{
  const component=read("app/components/HudHudLayeredPresentation.tsx");
  const tier=read("app/search/SearchHudHudCardStack.tsx");
- assert.match(component,/hudHudCarBrandMatches\(item\.title,part\.narration\)/);
- assert.match(component,/const lastRelevantPhoto=currentNamedPlace\|\|currentBrand\?null/);
+ assert.match(component,/hudHudCarBrandMatches\(item\.title,beat\)/);
+ assert.match(component,/const lastRelevantPhoto=currentNamedPlace\|\|currentBrand\|\|activeBeatCategory==="unmatched"\?null/);
  assert.match(tier,/Math\.random\(\)\*HOME_GALLERY_PHOTOS\.length/);
 });

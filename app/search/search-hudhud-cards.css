@@ -811,3 +811,54 @@
   transition:none!important;
  }
 }
+
+/* Image-first Home: one welcome photo per visit. Further changes are
+ * user-driven swipes, not a constantly flashing automatic reel.
+ * Keep the exact approved frame sizes and existing controls. */
+.shcPhotoFloat{background:rgba(255,255,255,.97)}
+.shcPhotoFloat::after{display:none}
+.shcPhotoFloat>img{object-fit:contain;object-position:center;background:rgba(255,255,255,.97);filter:none}
+.shcPhotoFloat img.shcCyclePrevious,.shcPhotoFloat img.shcCycleCurrent{
+ object-fit:contain;object-position:center;background:rgba(255,255,255,.97);
+}
+.shcPhotoFloat img.shcCycleCurrent{
+ animation:shcExplorePhotoFade 1150ms cubic-bezier(.25,.68,.28,1) both;
+}
+/* Keep the same 2–3-photo grid. Tap any photo to make it the hero. */
+.shcTripleGallery{background:rgba(255,255,255,.97);gap:5px}
+.shcTripleGallery>.shcGalleryChoice{
+ width:100%;height:100%;min-width:0;min-height:0;display:block;
+ padding:3px;border:0;overflow:hidden;cursor:pointer;background:#fff;
+}
+.shcTripleGallery>.shcGalleryChoice img{
+ display:block;width:100%;height:100%;object-fit:contain;object-position:center;
+}
+.shcTripleGallery>.shcGalleryChoice:first-child{grid-column:1;grid-row:1/span 2}
+.shcTripleGallery>.shcGalleryChoice:nth-child(2){grid-column:2;grid-row:1}
+.shcTripleGallery>.shcGalleryChoice:nth-child(3){grid-column:2;grid-row:2}
+.shcTripleGallery.shcGalleryTallRight>.shcGalleryChoice:first-child{grid-column:2}
+.shcTripleGallery.shcGalleryTallRight>.shcGalleryChoice:nth-child(2),
+.shcTripleGallery.shcGalleryTallRight>.shcGalleryChoice:nth-child(3){grid-column:1}
+.shcTripleGallery>.shcGalleryChoice:focus-visible{outline:3px solid #378f8b;outline-offset:-4px}
+.shcStableRoot .shcPhotoEntrance>.hldDragGrip{
+ cursor:pointer!important;touch-action:manipulation!important;
+}
+.shcStableRoot .shcPhotoEntrance[data-card-dragged="true"]{
+ transition:transform 1000ms cubic-bezier(.2,.76,.22,1)!important;
+}
+.shcStableRoot .shcPhotoEntrance[data-card-dragging="true"]{transition:none!important}
+.shcStableRoot .shcPhotoEntrance[data-card-landing="reroute"],
+.shcStableRoot .shcPhotoEntrance[data-card-landing="normal"]{
+ transition:transform 1000ms cubic-bezier(.2,.76,.22,1)!important;
+}
+.shcStack[data-night="true"] .shcPhotoFloat,
+.shcStack[data-night="true"] .shcPhotoFloat>img,
+.shcStack[data-night="true"] .shcTripleGallery,
+.shcStack[data-night="true"] .shcTripleGallery>.shcGalleryChoice{
+ background:rgba(28,34,40,.95);
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .shcPhotoFloat img.shcCycleCurrent{animation:none!important}
+ .shcStableRoot .shcPhotoEntrance[data-card-dragged="true"],
+ .shcStableRoot .shcPhotoEntrance[data-card-landing]{transition:none!important}
+}

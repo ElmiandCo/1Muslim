@@ -52,7 +52,7 @@ const TOPICS:Topic[]=[
   pattern:/\b(?:cats?|kittens?|kitties|kitty|felines?|tabby|muezza)\b/i,
   imagePattern:/\b(?:cats?|kittens?|kitties|kitty|felines?|tabby)\b/i},
  {id:"dogs",query:"domestic dog puppy pet canine photography",
-  caption:"Domestic dogs",photos:[7],
+  caption:"Domestic dogs",photos:[8],
   pattern:/\b(?:dogs?|puppies|puppy|canines?|retrievers?|poodles?|huskies|husky)\b/i,
   imagePattern:/\b(?:dogs?|puppies|puppy|canines?|retrievers?|poodles?|huskies|husky)\b/i},
  {id:"finance_banking",query:"central bank federal reserve bank of england monetary policy",
@@ -94,25 +94,42 @@ const TOPICS:Topic[]=[
   pattern:/\b(?:letter|wrote|writing|message|invitation|correspondence|delivered|sent a reply)\b/i,
   imagePattern:/\b(?:letter|manuscript|parchment|writing|document)\b/i},
  {id:"faith",query:"mosque Islamic architecture photograph",caption:"Faith and worship",
-  photos:[4],pattern:/\b(?:allah|faith|prayer|mosque|salah|worship|islam|muslim|dua|sunnah|hadith)\b/i,
+  photos:[5],pattern:/\b(?:allah|faith|prayer|mosque|salah|worship|islam|muslim|dua|sunnah|hadith)\b/i,
   imagePattern:/\b(?:mosque|masjid|islam|prayer|quran|worship)\b/i,weak:true},
  {id:"animals",query:"wild animals wildlife nature photograph",caption:"Animals",
-  photos:[1,7],pattern:/\b(?:animals?|cats?|dogs?|wildlife|creatures?)\b/i,
+  photos:[2,16],pattern:/\b(?:animals?|cats?|dogs?|wildlife|creatures?)\b/i,
   imagePattern:/\b(?:animals?|cats?|dogs?|wildlife)\b/i},
  {id:"technology",query:"technology electronics innovation photography",caption:"Technology",
-  photos:[3,11],pattern:/\b(?:technology|computer|software|coding|powerapps|artificial intelligence|devices?|phones?|robots?)\b/i,
+  photos:[4,12],pattern:/\b(?:technology|computer|software|coding|powerapps|artificial intelligence|devices?|phones?|robots?)\b/i,
   imagePattern:/\b(?:technology|computer|software|electronics|devices|robot|digital)\b/i},
  {id:"car",query:"modern cars highway transportation photograph",caption:"Transportation",
-  photos:[0,10],pattern:/\b(?:cars?|vehicles?|driving|highway|engine|automobile)\b/i,
+  photos:[1,11],pattern:/\b(?:cars?|vehicles?|driving|highway|engine|automobile)\b/i,
   imagePattern:/\b(?:cars?|vehicles?|automobile|driving)\b/i},
  {id:"travel",query:"mountain journey landscape photography",caption:"Places and journeys",
-  photos:[2,9],pattern:/\b(?:travel|journey|desert|mountains?|roads?|landscape|migration|sea|oceans?)\b/i,
+  photos:[3,9],pattern:/\b(?:travel|journey|desert|mountains?|roads?|landscape|migration|sea|oceans?)\b/i,
   imagePattern:/\b(?:mountain|landscape|travel|road|journey|desert|ocean)\b/i},
  {id:"community",query:"city people community photography",caption:"Community and places",
-  photos:[8],pattern:/\b(?:people|nation|community|cities|city|society|leaders?|country)\b/i,
+  photos:[0],pattern:/\b(?:people|nation|community|cities|city|society|leaders?|country)\b/i,
   imagePattern:/\b(?:community|people|crowd|city|neighborhood)\b/i,weak:true}
 ];
 const BY_ID=new Map(TOPICS.map(topic=>[topic.id,topic]));
+
+/** Keep every narrated point in its own visual category. A photo about an
+ * earlier bullet must not silently illustrate the next one. A missing
+ * category match is preferable to an unrelated source. */
+export function hudHudPhotoMatchesBeatCategory(title:string,topicId:string):boolean{
+ if(topicId==="unmatched"||!topicId)return true;
+ const topic=BY_ID.get(topicId);
+ if(!topic)return true;
+ // A source caption naming a precise vehicle make/model (e.g. Maserati,
+ // Audi R8) is stronger evidence than a generic word like "car".
+ if(topicId==="car")return /\b(?:cars?|automobiles?|vehicles?|sedans?|coupes?|suvs?|trucks?|roadsters?|hatchbacks?|sports\s*car|maserati|ferrari|lamborghini|audi|bmw|mercedes|ford|mustang|porsche|tesla|toyota|honda|nissan|volkswagen|chevrolet|mazda|hyundai|kia|jaguar|bentley|rolls[- ]royce|mclaren|bugatti|aston\s*martin|pagani)\b/i.test(title);
+ if(!topic.imagePattern.test(title))return false;
+ if(topicId==="cats"&&/\b(?:dogs?|puppies?|moose|deer|stags?|elk|lions?|tigers?)\b/i.test(title))return false;
+ if(topicId==="dogs"&&/\b(?:cats?|kittens?|moose|deer|stags?|elk|lions?|tigers?)\b/i.test(title))return false;
+ return true;
+}
+
 const FINANCE_SIGNAL=/\b(?:money|monies|currenc(?:y|ies)|cash|dollars?|banknotes?|financial|finance|econom(?:y|ies|ics|ic)|central banks?|federal reserve|bank of england|banking|inflation|monetary policy|interest rates?|goods and services)\b/i;
 const SCENE_OVERRIDES:Record<string,string>={verse:"revelation",hadith:"faith"};
 const CAT_SIGNAL=/\b(?:cats?|kittens?|kitties|kitty|felines?|tabby|muezza)\b/i;
@@ -126,7 +143,8 @@ function topicFor(scene:HudHudVisualScene,previous:Topic|null,financeContext:boo
  // weak generic "animal", "people", "Islam" and "history" keyword matches.
  if(CAT_SIGNAL.test(narration))return BY_ID.get("cats")!;
  if(DOG_SIGNAL.test(narration))return BY_ID.get("dogs")!;
- if(speciesContext)return BY_ID.get(speciesContext)!;
+ // Carry implicit cat/dog context ONLY after searching the current passage
+ // for its own explicitly named subject (car, technology, prayer, etc.).
  // A concrete letter/message is more illustrative than a generic mention
  // of a queen or country in the same sentence.
  const messageTopic=BY_ID.get("message")!;
@@ -134,6 +152,11 @@ function topicFor(scene:HudHudVisualScene,previous:Topic|null,financeContext:boo
  const direct=TOPICS.find(topic=>topic.pattern.test(narration)&&
   (!topic.financeOnly||financeContext||FINANCE_SIGNAL.test(narration)));
  if(direct&&!direct.weak)return direct;
+ // A newly named mosque/prayer or community is a real category switch even
+ // when an earlier bullet discussed a pet; do not let implicit species win.
+ if(direct?.id==="faith"&&/\b(?:mosque|masjid|prayer|salah|worship)\b/i.test(narration))return direct;
+ if(direct?.id==="community"&&/\b(?:community|neighborhood|crowds?|cities|city|towns?)\b/i.test(narration))return direct;
+ if(speciesContext)return BY_ID.get(speciesContext)!;
  // Generic words such as "people" and "trust" must not jump from money
  // into unrelated crowd, selfie, nature, faith, or lifestyle photographs.
  if(financeContext){

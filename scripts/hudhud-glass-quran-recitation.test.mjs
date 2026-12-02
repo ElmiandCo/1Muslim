@@ -10,7 +10,7 @@ test("live HudHud defaults to membership-style photo + frosted description + sep
  assert.match(stage,/className="hldMedia"/);
  assert.match(stage,/className="hldContextCard"/);
  assert.match(stage,/className="hldText"/);
- assert.match(stage,/ILLUSTRATIVE IMAGE/);
+ assert.match(stage,/photo\?"SOURCE IMAGE · "/);
  assert.match(stage,/contextText=verseData\?\(scene\?\.kind==="verse"\?"":plain\(verseData\.english\)\):photo\?"":/);
  assert.match(css,/\.hldDeck:not\(\[data-media="verse"\]\) \.hldContextCard/);
  assert.match(css,/backdrop-filter:blur\(19px\)/);

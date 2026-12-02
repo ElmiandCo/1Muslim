@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useRef,useState,type CSSProperties,type KeyboardEvent,type PointerEvent} from "react";
+import {useEffect,useRef,useState,type CSSProperties,type KeyboardEvent,type PointerEvent,type MouseEvent} from "react";
 import {hudHudMagneticLanding,hudHudRequiredBelowSpace,type HudHudRect} from "../lib/hudhud-card-magnetic-landing";
 import {hudHudClampCardToViewport,hudHudShouldDragPhoto} from "../lib/hudhud-card-viewport";
 import {hudHudHomeEntryFocused} from "../lib/hudhud-home-keyboard";
@@ -37,19 +37,24 @@ export function useHudHudCardPositions(storageKey:string){
  const [textDock,setTextDock]=useState<Dock>("above");
  const [belowSpace,setBelowSpace]=useState(0);
  const [front,setFront]=useState<HudHudCardKind>("text");
- // Each picture tap alternates front/back without shifting either card's
- // saved coordinates; parity restarts a 1-second magnetic micro-bounce.
+ // The existing six-dot media button changes SIZE, never joystick mode.
+ // The image remains draggable independently of this button.
+ const [mediaCompact,setMediaCompact]=useState(true);
  const [mediaPulse,setMediaPulse]=useState(0);
  const [mediaTapActive,setMediaTapActive]=useState(false);
- const mediaTapTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const toggleMedia=()=>{
-  setFront(old=>old==="media"?"text":"media");
-  setMediaPulse(old=>old+1);
-  setMediaTapActive(true);
-  if(mediaTapTimer.current!==null)clearTimeout(mediaTapTimer.current);
-  mediaTapTimer.current=setTimeout(()=>setMediaTapActive(false),1050);
+  const expanding=mediaCompact;
+  setMediaCompact(!expanding);
+  setFront(expanding?"media":"text");
+  setMediaPulse(value=>value+1);
+  setMediaTapActive(false);
+  if(expanding){
+   // Tapping always glides the photo back to its original top position.
+   update({...positionsRef.current,media:{x:0,y:0}});
+   save(textDock);
+  }
+  glide("media",true);
  };
- useEffect(()=>()=>{if(mediaTapTimer.current!==null)clearTimeout(mediaTapTimer.current)},[]);
  const drag=useRef<{kind:HudHudCardKind;id:number;x:number;y:number;origin:Point;breached?:boolean}|null>(null);
  const photoTouch=useRef<{id:number;x:number;y:number;at:number;origin:Point;active:boolean;node:HTMLElement;stage:HudHudRect;card:HudHudRect;breached?:boolean}|null>(null);
  const storage="1muslim:hudhud-card-positions:v1:"+storageKey;
@@ -66,7 +71,7 @@ export function useHudHudCardPositions(storageKey:string){
     dock=stored.textDock==="below"?"below":"above";
    }
   }catch{}
-  update(next);setTextDock(dock);setBelowSpace(0);
+  update(next);setTextDock(dock);setBelowSpace(0);setMediaCompact(true);
   drag.current=null;setDragging(null);setTilt({});setLanding({media:null,text:null});setFront("text");
  },[storage]);
  useEffect(()=>{
@@ -141,7 +146,7 @@ export function useHudHudCardPositions(storageKey:string){
  };
  const reset=()=>{
   if(landingTimer.current!==null)clearTimeout(landingTimer.current);
-  update(zero());setTilt({});setLanding({media:null,text:null});setTextDock("above");setBelowSpace(0);save("above");
+  update(zero());setTilt({});setMediaCompact(true);setLanding({media:null,text:null});setTextDock("above");setBelowSpace(0);save("above");
  };
  const elementFor=(kind:HudHudCardKind):HTMLElement|null=>{
   const root=stageRef.current;
@@ -226,6 +231,16 @@ export function useHudHudCardPositions(storageKey:string){
   landingTimer.current=setTimeout(()=>setLanding({media:null,text:null}),kind==="media"&&rerouted?1080:760);
  };
  const gripProps=(kind:HudHudCardKind)=>{
+  const mediaButtonProps={
+   type:"button" as const,className:"hldDragGrip",
+   title:mediaCompact?"Expand photo and return it to the top":"Make photo slightly smaller for moving",
+   "aria-label":mediaCompact?"Expand HudHud photo and dock it at the top":"Make HudHud photo smaller for moving",
+   "aria-pressed":!mediaCompact,
+   onClick:(event:MouseEvent<HTMLButtonElement>)=>{event.stopPropagation();toggleMedia()},
+   onKeyDown:(event:KeyboardEvent<HTMLButtonElement>)=>{
+    if(event.key==="Escape"){event.preventDefault();event.stopPropagation();reset()}
+   }
+  };
   const start=(event:PointerEvent<HTMLButtonElement>)=>{
    if(event.pointerType==="mouse"&&event.button!==0)return;
    event.preventDefault();event.stopPropagation();
@@ -285,9 +300,10 @@ export function useHudHudCardPositions(storageKey:string){
    glide(kind,target.detour);
    save(kind==="text"?target.dock:textDock);
   };
+  if(kind==="media")return mediaButtonProps;
   return {type:"button" as const,className:"hldDragGrip",
    title:"Drag to move · arrows to nudge · Esc to reset",
-   "aria-label":"Move HudHud "+(kind==="media"?"image":"speech")+" card. Drag, use arrow keys, or Escape to reset.",
+   "aria-label":"Move HudHud speech card. Drag, use arrow keys, or Escape to reset.",
    onPointerDown:start,onPointerMove:move,onPointerUp:finish,
    onPointerCancel:finish,onKeyDown:key};
  };
@@ -402,7 +418,7 @@ export function useHudHudCardPositions(storageKey:string){
    if(!current.active){
     const stillTap=Math.hypot(event.clientX-current.x,event.clientY-current.y)<12&&
      performance.now()-current.at<650;
-    if(stillTap)toggleMedia();
+    if(stillTap)setFront("media");
     return;
    }
    const target=landingFor("media",positionsRef.current.media,event.clientY);
@@ -446,10 +462,10 @@ export function useHudHudCardPositions(storageKey:string){
    "--hld-drag-x":Math.round(pos.x*size.width)+"px",
    "--hld-drag-y":Math.round(pos.y*size.height)+"px",
    "--hld-drag-tilt":(dragging===kind?tilt[kind]||0:0)+"deg",
-   "--hld-drag-scale":dragging===kind?"1.018":"1"
+   "--hld-drag-scale":kind==="media"?(mediaCompact?".94":"1"):dragging===kind?"1.018":"1"
   } as CSSProperties;
  };
- const moved=(kind:HudHudCardKind)=>dragging===kind||landing[kind]!==null||
+ const moved=(kind:HudHudCardKind)=>kind==="media"||dragging===kind||landing[kind]!==null||
   Math.abs(positions[kind].x)>.002||Math.abs(positions[kind].y)>.002;
  // Recalculate persisted blue-zone clearance when narration swaps the card
  // height or the screen rotates, without changing the user's saved placement.
@@ -468,6 +484,6 @@ export function useHudHudCardPositions(storageKey:string){
   observer.observe(root,{attributes:true,attributeFilter:["data-presenting"]});
   return()=>{observer.disconnect();cancelAnimationFrame(frame)};
  },[textDock,storageKey,size.width,size.height]);
- return {stageRef,gripProps,style,moved,dragging,landing,textDock,belowSpace,front,setFront,mediaPulse,mediaTapActive,toggleMedia,reset};
+ return {stageRef,gripProps,style,moved,dragging,landing,textDock,belowSpace,front,setFront,mediaCompact,mediaPulse,mediaTapActive,toggleMedia,reset};
 }
 export type HudHudCardPositions=ReturnType<typeof useHudHudCardPositions>;

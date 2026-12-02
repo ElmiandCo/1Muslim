@@ -6,9 +6,9 @@ const memberHome=readFileSync(new URL("../app/search/SearchMemberHome.tsx",impor
 const styles=readFileSync(new URL("../app/search/search-member-home.css",import.meta.url),"utf8");
 
 test("Search Home voice errors dismiss themselves after two seconds",()=>{
- assert.ok(memberHome.includes('const timer=window.setTimeout(()=>setVoiceError(""),2000)'));
+ assert.ok(memberHome.includes('const timer=window.setTimeout(()=>setVoiceError(""),answerFailure?7000:2000)'));
  assert.match(memberHome,/return\(\)=>window\.clearTimeout\(timer\)/);
- assert.match(memberHome,/\[voiceError\]/);
+ assert.match(memberHome,/\[voiceError,voiceNeedsTap,answerFailure\]/);
  assert.match(styles,/smhBriefNotice 2s/);
 });
 

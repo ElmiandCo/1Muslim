@@ -17,39 +17,45 @@ test("After first submitted query the original membership speech card becomes a 
  assert.match(speech,/const displayText=cleanHudHudPresentationText/);
  assert.match(speech,/const spokenChars=activeChar\?/);
 });
-test("An unobstructed picture tap alternates front and back and bounces for a full second",()=>{
+test("six-dot photo tap changes size and smoothly docks to top instead of joystick dragging",()=>{
  const drag=read("app/components/useHudHudCardPositions.ts");
  const home=read("app/search/SearchHudHudCardStack.tsx");
  const layered=read("app/components/HudHudLayeredPresentation.tsx");
  const css=read("app/search/search-hudhud-cards.css");
- assert.match(drag,/setFront\(old=>old==="media"\?"text":"media"\)/);
- assert.match(drag,/if\(stillTap\)toggleMedia\(\)/);
- assert.match(drag,/setTimeout\(\(\)=>setMediaTapActive\(false\),1050\)/);
+ assert.match(drag,/const \[mediaCompact,setMediaCompact\]=useState\(true\)/);
+ assert.match(drag,/setMediaCompact\(!expanding\)/);
+ assert.match(drag,/media:\{x:0,y:0\}/);
+ assert.match(drag,/if\(stillTap\)setFront\("media"\)/);
+ assert.match(drag,/onClick:\(event:MouseEvent<HTMLButtonElement>\)=>\{event\.stopPropagation\(\);toggleMedia\(\)\}/);
+ assert.match(drag,/setMediaTapActive\(false\)/);
  assert.match(home,/data-media-pulse=\{drag\.mediaTapActive\?/);
  assert.match(layered,/data-media-pulse=\{drag\.mediaTapActive\?/);
  assert.match(css,/animation:shcMediaTapPopA 1s/);
  assert.match(css,/animation:shcMediaTapPopB 1s/);
  assert.doesNotMatch(home,/onPointerDownCapture=\{\(\)=>drag\.setFront\("media"\)\}/);
 });
-test("Active narration cycles only source-matched photos at 1s, with pinned user choice taking priority",()=>{
+test("Narration shows source-matched photos with 3.2s holds and pinned user preference",()=>{
  const layered=read("app/components/HudHudLayeredPresentation.tsx");
  assert.match(layered,/const scenePhotoPool=useMemo/);
  assert.match(layered,/hudHudSourceMatchesSubject\(item\.title,named\)/);
  assert.match(layered,/hudHudPhotoIsRelevant\(item\.title,visualQuestion,beat\)/);
  assert.match(layered,/hudHudCarBrandMatches\(item\.title,beat\)/);
- assert.match(layered,/window\.setInterval\(\(\)=>setScenePhotoTick\(tick=>tick\+1\),1000\)/);
+ assert.match(layered,/HUDHUD_NARRATED_PHOTO_HOLD_MS=3200/);
+ assert.match(layered,/hudHudPhotoMatchesBeatCategory/);
+ assert.match(layered,/window\.setInterval\(\(\)=>setScenePhotoTick\(tick=>tick\+1\),HUDHUD_NARRATED_PHOTO_HOLD_MS\)/);
  assert.match(layered,/const photo=pinnedPhoto&&!blockedPhotos\.has\(pinnedPhoto\.src\)/);
 });
-test("Idle photo reel can show hijabis plus secular topics, refreshes every second with no duplicate",()=>{
+test("Idle Home has one initial photo; other photos appear only on user swipe",()=>{
  const home=read("app/search/SearchHudHudCardStack.tsx");
  const photos=read("app/search/search-home-gallery-data.ts");
  const style=read("app/search/search-hudhud-cards.css");
- assert.match(home,/setInterval\(\(\)=>setGalleryCycle/);
- assert.match(home,/\}\),1000\)/);
- assert.match(home,/1\+Math\.floor\(Math\.random\(\)\*\(amount-1\)\)/);
- assert.match(home,/if\(isAnswerMode\|\|presentationVisible\)return/);
+ assert.doesNotMatch(home,/setInterval\(\(\)=>setGalleryCycle/);
+ assert.match(home,/const cycleIdlePhoto=\(direction:number\)=>/);
+ assert.match(home,/cycleIdlePhoto\(direction\)/);
+ assert.match(home,/Math\.random\(\)\*HOME_GALLERY_PHOTOS\.length/);
+ assert.match(home,/const onTouchEnd=\(endX:number,endY:number\)=>/);
  assert.match(photos,/topic:"Community".*Muslim women and community/);
  assert.match(photos,/topic:"Qibla".*Architecture and Qibla stories/);
  assert.match(photos,/topic:"Cars".*Cars and road trips/);
- assert.match(style,/shcPhotoFloat img\.shcCycleCurrent\{animation:shcExplorePhotoFade 1s/);
+ assert.match(style,/animation:shcExplorePhotoFade 1150ms/);
 });
