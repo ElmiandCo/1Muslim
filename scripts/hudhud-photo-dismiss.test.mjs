@@ -61,7 +61,9 @@ test("green microphone live-interim text arrives immediately in both visible inp
  assert.match(home,/rec\.interimResults=true/);
  assert.match(home,/setSearch\(spoken\)/);
  assert.match(home,/if\(spoken\)window\.dispatchEvent\(new CustomEvent\(HUDHUD_VOICE_INPUT_EVENT/);
- assert.match(home,/if\(final&&!completed&&spoken\.length>2\)/);
+ assert.match(home,/rec\.continuous=true/);
+ assert.match(home,/final\?1400:1950/);
+ assert.match(home,/dictationSilence\.current/);
  assert.ok(home.indexOf("setSearch(spoken)")<home.indexOf('if(spoken)window.dispatchEvent'));
  assert.match(chat,/rec\.interimResults=true/);
  assert.match(chat,/setDraft\(normalized\)/);

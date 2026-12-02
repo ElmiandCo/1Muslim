@@ -23,8 +23,10 @@ test("default premium voice avoids device speech and silently hands off scenes",
  assert.match(audio,/playExcitedChirp/);
  assert.doesNotMatch(full,/await player\.playTransitionWhoosh\(\)/);
  assert.doesNotMatch(home,/await player\.playTransitionWhoosh\(\)/);
- assert.match(full,/hudHudThoughtfulQuestion\(message\)/);
- assert.match(home,/hudHudThoughtfulQuestion\(question\)/);
+ assert.doesNotMatch(full,/\.playExcitedChirp\(\)/);
+ assert.match(full,/chooseHudHudThinkingAck\(message/);
+ assert.doesNotMatch(home,/\.playExcitedChirp\(\)/);
+ assert.match(home,/rec\.interimResults=true/);
 });
 
 test("research correction guidance keeps existing evidence and adab",()=>{

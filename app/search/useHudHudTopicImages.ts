@@ -25,7 +25,9 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  // Reviewed location photos outrank unverified provider captions. When we
  // already have a manually checked Hira catalog, do not mix in loosely
  // matched web results: captions cannot prove an unrelated photo's content.
- const subjects=hasVerifiedImages||!answer.trim()||curated.length?[]:decision.topics;
+ // Warm a public topic's browser images in parallel with the first AI answer.
+ // Only normalized topic labels leave this component, never private free text.
+ const subjects=hasVerifiedImages||curated.length?[]:decision.topics;
  const imageLimit=decision.photoTarget;
  const key=subjects.join("|")+"|"+imageLimit;
  const [data,setData]=useState<{key:string;images:HudHudImage[]}>({key:"",images:[]});

@@ -105,8 +105,9 @@ test("HudHud layered presentation persists while typing and overlays real photos
  assert.match(page,/function HudHudWelcome\(\)/);
  assert.match(page,/<h1>HudHud<\/h1>/);
  assert.match(page,/>YOUR INTELLIGENT ASSISTANT<\/p>/);
- assert.doesNotMatch(page,/hudWelcomeBird|hudDoveBody|hudDoveWing/);
- assert.doesNotMatch(css,/hudWelcomeBird|hudWelcomeFloat/);
+ assert.match(page,/className="hudWelcomeBird"/);
+ assert.match(page,/src="\/assets\/hudhud-logo\.PNG"/);
+ assert.match(css,/\.hudPage \.hudWelcomeBird/);
  assert.match(page,/<h1>HudHud<\/h1>/);
  assert.match(page,/<HudHudPresentationAtmosphere\/>/);
  assert.match(page,/<HudHudWelcome\/>/);

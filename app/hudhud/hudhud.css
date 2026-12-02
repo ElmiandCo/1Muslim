@@ -914,3 +914,10 @@
   border-color:CanvasText;background:Canvas;color:CanvasText;box-shadow:none;
  }
 }
+
+/* Companion landing: branded art even before the first answer, never a blank stage. */
+.hudPage .hudWelcomeBird{position:relative;display:block;width:clamp(92px,17vw,158px);
+ height:clamp(95px,20vh,176px);object-fit:contain;margin:0 auto 6px;
+ filter:drop-shadow(0 12px 21px #755ea84a);animation:hudWelcomeBirdDrift 5.5s ease-in-out infinite}
+@keyframes hudWelcomeBirdDrift{50%{transform:translateY(-8px)}}
+@media(prefers-reduced-motion:reduce){.hudPage .hudWelcomeBird{animation:none!important}}

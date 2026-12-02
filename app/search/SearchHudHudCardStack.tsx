@@ -121,7 +121,7 @@ export default function SearchHudHudCardStack({
    data-membership={isAnswerMode?"none":plan.id} data-scene={scene?.kind||"none"} data-has-photo={imageUrl?"true":"false"}>
    <div className="shcAtmosphere" aria-hidden="true"
     style={{backgroundImage:isAnswerMode?"none":'linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.86)),url("'+(night?ambient.night:ambient.day)+'")'}}/>
-   {(!isAnswerMode||Boolean(imageUrl))&&<div key={isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media-"+selectedPlan}
+   {<div key={isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media-"+selectedPlan}
     className="shcPhotoEntrance" aria-label={isAnswerMode?"Swipe through images for this answer":"Membership illustration"}
     onTouchStart={event=>{touchStart.current=event.touches[0]?.clientX??null}}
     onTouchEnd={event=>onTouchEnd(event.changedTouches[0]?.clientX??0)}
@@ -136,7 +136,7 @@ export default function SearchHudHudCardStack({
       imageUrl?<>{previousGalleryUrl&&!isAnswerMode&&<img className="shcCyclePrevious" src={previousGalleryUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
        <img key={imageUrl} className={previousGalleryUrl&&!isAnswerMode?"shcCycleCurrent":""} src={imageUrl}
         alt={isAnswerMode?currentPhoto?.title||"":galleryPhoto.title} loading="eager" referrerPolicy="no-referrer"/></>:
-      <div className="shcPhotoFallback" aria-label="HudHud is ready with your answer"><span>HudHud</span></div>}
+      <div className="shcPhotoFallback shcBirdFallback" aria-label="HudHud visual companion"><img src="/assets/hudhud-logo.PNG" alt="HudHud white bird with purple accent" loading="eager"/><span>HudHud · your visual companion</span></div>}
      {galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
      {isAnswerMode&&pageCount>1&&<div className="shcGalleryControls">
        <div className="shcGalleryDots" aria-hidden="true">{Array.from({length:pageCount},(_,index)=><i key={index} className={galleryPage===index?"isActive":""}/>)}</div>

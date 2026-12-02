@@ -524,3 +524,12 @@
 @media(prefers-reduced-motion:reduce),(update:slow){
  .shcPhotoFloat img.shcCycleCurrent{animation:none!important}
 }
+
+/* Never show an empty waiting frame while browser images load. */
+.shcBirdFallback{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+ background:radial-gradient(circle at 50% 20%,#fbfaff,#eadffa 47%,#c1b0e5 100%)}
+.shcBirdFallback img{width:min(42%,150px);height:min(55%,170px);object-fit:contain;
+ filter:drop-shadow(0 12px 20px #60458435);animation:shcBirdBreath 5s ease-in-out infinite}
+.shcBirdFallback span{font:750 12px/1.35 system-ui,sans-serif;letter-spacing:.1em;color:#655282}
+@keyframes shcBirdBreath{50%{transform:translateY(-6px)}}
+@media(prefers-reduced-motion:reduce){.shcBirdFallback img{animation:none}}
