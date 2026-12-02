@@ -15,8 +15,9 @@ test("full HudHud shows interim voice text, records completed voice turns and al
 test("Search Home uses the same transcript review while leaving search and mic controls intact",()=>{
  const home=read("app/search/SearchMemberHome.tsx");
  assert.match(home,/useHudHudHeardReview\(\)/);
- assert.match(home,/setSearch\(spoken\);setLiveTranscript\(spoken\)/);
- assert.match(home,/rememberHeard\(question,"voice"\)/);
+ assert.match(home,/setLiveTranscript\(spoken\)/);
+  assert.doesNotMatch(home,/setSearch\(spoken\)/);
+ assert.match(home,/rememberHeard\(heard,"voice"\)/);
  assert.match(home,/rememberHeard\(words,"interruption"\)/);
  assert.match(home,/<HudHudHeardReview listening=\{listening\|\|bargeInActive\}/);
  assert.match(home,/onSubmit=\{submit\}/);
