@@ -1,0 +1,50 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {hudHudCommandFlowSpace} from "../app/lib/hudhud-command-flow-space.ts";
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+test("dynamic reserve keeps Related and Explore below card bounds",()=>{
+ assert.equal(hudHudCommandFlowSpace(690,700),8);
+ assert.equal(hudHudCommandFlowSpace(920,700),238);
+ assert.equal(hudHudCommandFlowSpace(700,700),18);
+ assert.equal(hudHudCommandFlowSpace(600,700),0);
+ assert.equal(hudHudCommandFlowSpace(930,700,24),254);
+ assert.equal(hudHudCommandFlowSpace(NaN,700),0);
+ assert.equal(hudHudCommandFlowSpace(300,Infinity),0);
+ assert.equal(hudHudCommandFlowSpace(930,700,-10),230);
+});
+test("new route layout uses geometry-only observer without modifying HudHud renderer",()=>{
+ const layout=read("app/search/layout.tsx");
+ const guard=read("app/search/HudHudCommandFlowGuard.tsx");
+ assert.match(layout,/import HudHudCommandFlowGuard from "\.\/HudHudCommandFlowGuard"/);
+ assert.match(layout,/<HudHudCommandFlowGuard\/>/);
+ assert.match(guard,/\.shcStableRoot/);
+ assert.match(guard,/\.shcBelowCardReserve/);
+ assert.match(guard,/spacer\.style\.minHeight=target/);
+ assert.match(guard,/root\.dataset\.keyboardLocked==="true"/);
+ assert.match(guard,/new ResizeObserver\(schedule\)/);
+ assert.match(guard,/window\.visualViewport\?\.addEventListener\("resize",onResize\)/);
+ assert.doesNotMatch(guard,/getUserMedia|MediaRecorder|\.textContent|\.innerText|localStorage|sessionStorage/);
+});
+test("existing manual drag height, word highlight and photo presentation remain untouched",()=>{
+ const original=read("app/search/SearchHudHudCardStack.tsx");
+ assert.match(original,/style=\{\{height:drag\.belowSpace/);
+ assert.match(original,/ref=\{commandScroll\}/);
+ assert.match(original,/hudHudCommandScrollDelta\(/);
+ assert.match(original,/readerInteracted/);
+ assert.match(original,/className="shcTierChooser"/);
+ assert.match(original,/<HudHudLayeredPresentation/);
+});
+test("card stays about 300px with inner Safari touch scrolling",()=>{
+ const css=read("app/search/hudhud-command-flow-reserve.css");
+ const outer=(css.match(/\.shcStableRoot \.shcStack\[data-command-center="true"\] \.shcVoiceEntrance\{[^}]+\}/)||[])[0];
+ const inner=(css.match(/\.shcStableRoot \.shcStack\[data-command-center="true"\] \.shcCommandCopy\{[^}]+\}/)||[])[0];
+ assert.ok(outer&&inner);
+ assert.match(outer,/max-height:310px/);
+ assert.match(outer,/height:clamp\(200px,34svh,310px\)/);
+ assert.match(inner,/overflow-y:auto/);
+ assert.match(inner,/overscroll-behavior:contain/);
+ assert.match(inner,/-webkit-overflow-scrolling:touch/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+ assert.doesNotMatch(css,/\.smhSourceDisclosure|\.shcTierChooser\{|\.shcPhotoEntrance\{/);
+});
