@@ -9,9 +9,14 @@ import {HOME_GALLERY_PHOTOS,safeGalleryUrl} from "./search-home-gallery-data";
 import {useHudHudTopicImages} from "./useHudHudTopicImages";
 import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
 import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
+import {useHudHudCardPositions} from "../components/useHudHudCardPositions";
 
 type Props={
   line?:HudHudLine|null;
+  dragStorageKey?:string;
+  welcomeText?:string;
+  welcomeChars?:number;
+  welcomeActive?:boolean;
   closingIllustration?:{src:string;title:string}|null;
   storyboard?:HudHudStoryboardPlayback|null;
   speaking?:boolean;
@@ -51,9 +56,10 @@ function sceneIllustration(text:string){
  * starts voice, or issues AI requests. Both guest and member Home use it.
  */
 export default function SearchHudHudCardStack({
- line=null,closingIllustration=null,storyboard=null,speaking=false,listening=false,preparing=false,playbackPaused=false,
+ line=null,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,speaking=false,listening=false,preparing=false,playbackPaused=false,
  introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",editorial=false,onPause,onPlayFrom,onDescribeMedia
 }:Props){
+ const drag=useHudHudCardPositions(dragStorageKey);
  const [selectedPlan,setSelectedPlan]=useState(0);
  // A manual switch is attached to the exact answer. A new answer always
  // displays its own presentation immediately, regardless of the old toggle.
@@ -138,18 +144,19 @@ export default function SearchHudHudCardStack({
 
 
  return <>
- <div className="shcStableRoot" data-presenting={presentationVisible?"true":"false"}>
+ <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot" data-front={drag.front} data-presenting={presentationVisible?"true":"false"}>
  <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
    data-has-reply="false" data-speaking={speaking?"true":"false"}
    data-preparing={preparing?"true":"false"} data-night={night?"true":"false"}
    data-membership={isAnswerMode?"none":plan.id} data-scene={scene?.kind||"none"} data-has-photo={imageUrl?"true":"false"}>
    <div className="shcAtmosphere" aria-hidden="true"
     style={{backgroundImage:isAnswerMode?"none":'linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.86)),url("'+(night?ambient.night:ambient.day)+'")'}}/>
-   {<div key={isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media-"+selectedPlan}
+   {<div key={isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media-"+selectedPlan} style={drag.style("media")} data-card-dragged={drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} onPointerDownCapture={()=>drag.setFront("media")}
     className="shcPhotoEntrance" aria-label={isAnswerMode?"Swipe through images for this answer":"Membership illustration"}
     onTouchStart={event=>{touchStart.current=event.touches[0]?.clientX??null}}
     onTouchEnd={event=>onTouchEnd(event.changedTouches[0]?.clientX??0)}
     onTouchCancel={()=>{touchStart.current=null}}>
+    <button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>
     <div className="shcPhotoFloat">
      {selectedGallery.length>0?
       <div className={"shcTripleGallery"+(galleryPage%2===0?" shcGalleryTallRight":"")}>
@@ -172,13 +179,17 @@ export default function SearchHudHudCardStack({
       </div>}
     </div>
    </div>}
-   <div key={"tier-copy-"+selectedPlan} className="shcVoiceEntrance">
+   <div key={"tier-copy-"+selectedPlan} className="shcVoiceEntrance" style={drag.style("text")} data-card-dragged={drag.moved("text")?"true":"false"} data-card-dragging={drag.dragging==="text"?"true":"false"} onPointerDownCapture={()=>drag.setFront("text")}>
     <div className="shcVoiceFloat">
+     <button {...drag.gripProps("text")}><span aria-hidden="true">⠿</span></button>
      <div className="shcVoiceHeading">
        <span className="shcBars" aria-hidden="true"><i/><i/><i/><i/><i/></span>
        <span>{status}</span>
      </div>
-     {isAnswerMode?<div className="shcVoiceCopy shcSceneCopy">
+     {welcomeActive&&welcomeText&&!hasReply?<div className="shcVoiceCopy shcWelcomeCopy" aria-live="polite">
+       <p><mark>{welcomeText.slice(0,Math.min(welcomeText.length,welcomeChars))}</mark><span>{welcomeText.slice(Math.min(welcomeText.length,welcomeChars),Math.min(welcomeText.length,Math.max(12,welcomeChars+32)))}</span></p>
+      </div>:
+      isAnswerMode?<div className="shcVoiceCopy shcSceneCopy">
        {preparing?<p>Finding a thoughtful answer for you…</p>:
         scene?.kind==="verse"?<div className="shcCitedScene">
          <span className="shcCitedHeading">THE QUR’AN · {scene.verse.key}</span>
@@ -213,7 +224,7 @@ export default function SearchHudHudCardStack({
  </section>
  {hasReply&&line&&<div className="shcStoryOverlay" data-active={presentationVisible?"true":"false"}
    aria-hidden={!presentationVisible}>
-   <HudHudLayeredPresentation line={line} question={question} storyboard={storyboard} closingIllustration={closingIllustration}
+   <HudHudLayeredPresentation line={line} question={question} storyboard={storyboard} closingIllustration={closingIllustration} cardDrag={drag}
     speaking={speaking} listening={listening} playbackPaused={playbackPaused}
     fallbackPhoto={photoUrl?{src:photoUrl,title:currentPhoto?.title||"Related photograph",source:currentPhoto?.source}:null}
     onPause={onPause}

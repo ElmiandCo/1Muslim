@@ -6,6 +6,7 @@ import {createClient} from "../../utils/supabase/client";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
 import {hudHudBriefChoice,hudHudVoiceConfirmRequest,hudHudPhotoFollowup} from "../lib/hudhud-voice-confirmation";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
+import {hudHudConversationalWelcome} from "../lib/hudhud-conversational-welcome";
 import {hudHudExplicitStyle,hudHudRevisionIntent,hudHudBackchannelCue} from "../lib/hudhud-interaction-intelligence";
 import {useHudHudBargeIn} from "../lib/use-hudhud-barge-in";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
@@ -173,6 +174,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const requestSequence=useRef(0);
  const userInput=useRef<HTMLInputElement>(null);
  const pendingGreeting=useRef(false);
+ const lastVisitAt=useRef<number|null>(null);
+ const [welcomeText,setWelcomeText]=useState("");
+ const [welcomeChars,setWelcomeChars]=useState(0);
+ const [welcomeActive,setWelcomeActive]=useState(false);
+ const welcomeClear=useRef<number|null>(null);
+ useEffect(()=>()=>{if(welcomeClear.current!==null)window.clearTimeout(welcomeClear.current)},[]);
  const resumeTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const audioEpoch=useRef(0);
  const voicePlayer=useRef<ReturnType<typeof createHudHudAiVoicePlayer>|null>(null);
@@ -215,6 +222,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     .select("id,display_name,first_name,last_name,username,hide_1muslim_id,gender,avatar_gender,avatar_url,avatar_config")
     .eq("id",user.id).maybeSingle();
    if(!live)return;
+   try{
+    const key="1muslim:hudhud:home-last-visit:"+user.id;
+    const previous=Number(localStorage.getItem(key));
+    lastVisitAt.current=Number.isFinite(previous)&&previous>0?previous:null;
+    localStorage.setItem(key,String(Date.now()));
+   }catch{lastVisitAt.current=null}
    setMember((data||{id:user.id,display_name:String(user.user_metadata?.display_name||user.user_metadata?.full_name||"Member")}) as Member);
    let fresh=true;
    try{
@@ -398,7 +411,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   };
  },[member?.id,autoMicEnabled]);
 
- const say=(text:string,onEnd?:()=>void)=>{
+ const say=(text:string,onEnd?:()=>void,onProgress?:(elapsedMs:number,durationMs:number|null)=>void)=>{
   if(!voiceOnRef.current){onEnd?.();return}
   lastSpokenText.current=text;
   if(soundIntroGate.current){onEnd?.();return}
@@ -408,7 +421,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   const words=text.trim().slice(0,1800);
   speechActive.current=true;setSpeechPending(true);setSpeaking(false);setVoiceNeedsTap(false);setSpokenChars(0);
   const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
-  void player.play(words,()=>{if(epoch!==audioEpoch.current)return;setSpeechPending(false);setSpeaking(true)}).then(played=>{
+  void player.play(words,()=>{if(epoch!==audioEpoch.current)return;setSpeechPending(false);setSpeaking(true)},onProgress?{onProgress}:undefined).then(played=>{
    if(epoch!==audioEpoch.current)return;
    speechActive.current=false;setSpeaking(false);setSpeechPending(false);setSpokenChars(words.length);
    if(!played){setVoiceNeedsTap(true);setVoiceError("Tap to hear HudHud. If silent, check iPhone volume or Silent Mode.");}
@@ -420,9 +433,15 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   });
  };
   const greet=()=>{
-  if(!member)return;
-  const name=nameOf(member).trim().slice(0,55);
-  say("As-salamu alaykum"+(name?", "+name:"")+". I'm HudHud. Welcome back.");
+  if(!member||!voiceOnRef.current||soundIntroGate.current)return;
+  const text=hudHudConversationalWelcome(nameOf(member),lastVisitAt.current);
+  setWelcomeText(text);setWelcomeChars(0);setWelcomeActive(true);
+  if(welcomeClear.current!==null)window.clearTimeout(welcomeClear.current);
+  // One natural voice take: no clicks or gaps from three separate TTS calls.
+  say(text,()=>{
+   setWelcomeChars(text.length);
+   welcomeClear.current=window.setTimeout(()=>{setWelcomeActive(false);welcomeClear.current=null},1100);
+  },(elapsed,duration)=>setWelcomeChars(approximateStoryWordChar(text,elapsed,duration)));
  };
  useEffect(()=>{
   if(!member||!pendingGreeting.current)return;
@@ -432,6 +451,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  },[member?.id]);
  const runQuestion=(text:string,mode:"search"|"hudhud")=>{
   const original=text.trim().slice(0,900);
+  if(original){setWelcomeActive(false);if(welcomeClear.current!==null){clearTimeout(welcomeClear.current);welcomeClear.current=null}}
   if(!original)return;
   // A bare Yes follows the actual previous subject, never a loosely worded
   // answer that accidentally asks for "savannas" instead of Savannah cats.
@@ -885,7 +905,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    <div className="smhResponseSpace" data-has-request={request||createdImage?"true":"false"}
    >
    {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
-   {!createdImage&&<SearchHudHudCardStack line={cardReply} closingIllustration={closingIllustration} storyboard={homeStoryboard} speaking={speaking} listening={listening}
+   {!createdImage&&<SearchHudHudCardStack line={cardReply} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} closingIllustration={closingIllustration} storyboard={homeStoryboard} speaking={speaking} listening={listening}
      preparing={thinking} night={night} editorial question={thinking&&cardReply?presentationQuestion:request?.query||""}
      onPause={toggleHomeStory} playbackPaused={storyPaused} onDescribeMedia={description=>say(description)} onPlayFrom={sceneIndex=>{
        if(!homeImageReply.current)return;

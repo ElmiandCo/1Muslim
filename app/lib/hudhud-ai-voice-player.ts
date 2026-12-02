@@ -168,6 +168,14 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    if(queued.length>=2)schedule(queued.slice(0,queued.length-queued.length%2));
    streamComplete=true;
    if(!last)return {played:false,started};
+   // The previous output gain ramp prevents a start click. Fade out the
+   // final 40ms of PCM too: otherwise an unfinished waveform can end at an
+   // arbitrary non-zero sample, producing a sharp iPhone speaker click.
+   if(nextAt>ctx.currentTime+.045){
+    const endFadeFrom=Math.max(ctx.currentTime+.006,nextAt-.04);
+    output.gain.setValueAtTime(1,endFadeFrom);
+    output.gain.linearRampToValueAtTime(.0001,nextAt);
+   }
    const finalSource:AudioBufferSourceNode=last;
    const played=await new Promise<boolean>(resolve=>{
     let done=false;

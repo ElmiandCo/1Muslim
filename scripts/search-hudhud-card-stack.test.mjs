@@ -19,7 +19,9 @@ test("guest and member Home both get floating cards immediately under existing s
  assert.match(guest,/import "\.\/search-hudhud-cards\.css";/);
  assert.match(member,/import SearchHudHudCardStack from "\.\/SearchHudHudCardStack";/);
  assert.match(member,/<div className="smhResponseSpace" data-has-request=/);
- assert.match(member,/<SearchHudHudCardStack line=\{cardReply\} closingIllustration=\{closingIllustration\} storyboard=\{homeStoryboard\} speaking=\{speaking\}/);
+ assert.match(member,/<SearchHudHudCardStack line=\{cardReply\} dragStorageKey=\{member\?\.id\?/);
+ assert.match(member,/welcomeText=\{welcomeText\} welcomeChars=\{welcomeChars\} welcomeActive=\{welcomeActive\}/);
+ assert.match(member,/closingIllustration=\{closingIllustration\} storyboard=\{homeStoryboard\} speaking=\{speaking\}/);
  assert.ok(member.indexOf("<SearchHudHudCardStack line=")<member.indexOf("<ProfileImmersiveStage request="));
  assert.match(member,/setCardReply\(line\)/);
  assert.match(member,/setCardReply\(null\)/);
