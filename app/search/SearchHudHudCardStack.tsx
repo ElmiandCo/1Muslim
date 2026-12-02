@@ -118,7 +118,7 @@ export default function SearchHudHudCardStack({
  },[liveTranscript,heardText]);
  useEffect(()=>()=>{if(speechEchoTimer.current!==null)clearTimeout(speechEchoTimer.current)},[]);
  const hasReply=Boolean(line?.content.trim());
- const commandCenter=searchedBefore||hasReply||preparing||Boolean(errorMessage.trim())||Boolean(question.trim())||Boolean(liveTranscript.trim());
+ const commandCenter=searchedBefore||hasReply||preparing||Boolean(question.trim())||Boolean(liveTranscript.trim())||Boolean(errorMessage.trim());
  useEffect(()=>{
   if(!hasReply&&!preparing&&!question.trim())return;
   setSearchedBefore(true);
@@ -189,12 +189,13 @@ export default function SearchHudHudCardStack({
   if(Math.abs(delta)>36)goGallery(delta<0?1:-1);
  };
  const status=commandCenter?"HudHud · Command Center":"Explore memberships";
- const commandText=(errorMessage.trim()|| (preparing?"HudHud is exploring your question…":
+ const commandText=(preparing?"HudHud is exploring your question…":
   (scene?.narration?.trim()||line?.content?.trim()||
-   (welcomeActive&&welcomeText?welcomeText:"Ask HudHud a question. Your latest explanation and spoken words will appear here."))))
+   (welcomeActive&&welcomeText?welcomeText:"Ask HudHud a question. Your latest explanation and spoken words will appear here.")))
   .replace(/\*\*|__/g,"").slice(0,620);
  const displayNarration=narration.replace(/\*\*|__/g,"").replace(/^\s*[-•]\s*/,"");
  const displayActiveChar=activeChar>0?narration.slice(0,activeChar).replace(/\*\*|__/g,"").replace(/^\s*[-•]\s*/,"").length:0;
+ const visibleCommandText=errorMessage.trim()||commandText;
  const commandWindow=!errorMessage.trim()&&hasReply&&scene?.narration.trim()?hudHudCommandPassage(scene,activeChar):null;
  const extraReading=commandWindow&&!commandWindow.isFullAnswer&&line?.content.trim()&&
   line.content.trim()!==commandWindow.text.trim()&&line.content.trim().length>50?line.content.trim():"";
@@ -284,7 +285,7 @@ export default function SearchHudHudCardStack({
          <span>{commandWindow.upcoming}</span><span>{commandWindow.after}</span>
         </p>
         {extraReading&&<p className="shcFurtherReading">{extraReading}</p>}
-       </div>:<p>{commandText}</p>}
+       </div>:<p>{visibleCommandText}</p>}
       </div>:
       isAnswerMode?<div className="shcVoiceCopy shcSceneCopy">
        {preparing?<p>Finding a thoughtful answer for you…</p>:
