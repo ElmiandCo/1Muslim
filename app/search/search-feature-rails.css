@@ -237,3 +237,18 @@
 .dsPage.dsHomeMode .dsGalleryQuickCard .dsGallerySource:focus-visible{
  outline:2px solid #c7f5eb;outline-offset:2px;
 }
+
+/* 30-minute clock-aligned Explore editorial images.
+ * Every tile stays in its own category, only its photograph dissolves. */
+.dsPage.dsHomeMode .dsGalleryQuickCard img,
+.dsPage.dsHomeMode .dsGalleryVideo>img{
+ animation:dsHomeCategoryPictureIn 1s ease both;
+}
+@keyframes dsHomeCategoryPictureIn{
+ from{opacity:.23;filter:saturate(.94)}
+ to{opacity:1;filter:saturate(1.07)}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .dsPage.dsHomeMode .dsGalleryQuickCard img,
+ .dsPage.dsHomeMode .dsGalleryVideo>img{animation:none!important}
+}
