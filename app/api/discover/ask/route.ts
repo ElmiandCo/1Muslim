@@ -12,6 +12,7 @@ import {loadHudHudMemberSnapshot,hudHudPersonalPrompt,isHudHudIdentityQuestion,h
 import {randomUUID as newNoteId} from "node:crypto";
 import {loadHudHudGlobalGuidance} from "../../../../lib/server/hudhud-global-guidance";
 import {getHudHudAccountAuthority} from "../../../../lib/server/hudhud-director-auth";
+import {hudHudPresentationTone,hudHudQuestionXpTier,hudHudRevisionIntent} from "../../../lib/hudhud-interaction-intelligence";
 
 export const runtime = "nodejs";
 const COOKIE = "1muslim_discover_hudhud";
@@ -245,9 +246,30 @@ export async function POST(req: NextRequest) {
       }
     }
     if(!answer)throw new Error("No valid response from AI provider");
+    // A reward is real only after a successful sourced response and an
+    // authenticated atomic DB award. Never trust a browser-selected XP tier.
+    let xpAward:{awarded:number;xp_total:number}|null=null;
+    const xpCandidate=auth.userId&&presentation.kind==="text"?hudHudQuestionXpTier(message):0;
+    if(auth.userId&&xpCandidate){
+      const canonical=message.toLocaleLowerCase("en-US").replace(/\\s+/g," ").replace(/[!?.,]+$/g,"").trim();
+      const digest=createHash("sha256").update("hudhud-question-v1:"+canonical).digest("hex");
+      try{
+        const {data:earned,error:xpError}=await dbAdmin.rpc("award_hudhud_thoughtful_question_xp",{
+          p_member:auth.userId,p_question_sha256:digest,p_amount:xpCandidate
+        });
+        const row=Array.isArray(earned)?earned[0]:earned;
+        if(!xpError&&row&&Number(row.awarded)===xpCandidate&&Number.isFinite(Number(row.xp_total)))
+          xpAward={awarded:xpCandidate,xp_total:Number(row.xp_total)};
+      }catch{ /* If the migration is unavailable, no XP is claimed. */ }
+    }
     const {data:current}=await dbAdmin.from("discover_hudhud_usage").select("turns_used").eq("usage_key",usageKey).maybeSingle();
     const remaining=Math.max(0,FREE_TURNS-(current?.turns_used||FREE_TURNS));
-    return asResponse({reply:answer,presentation,matches:presentation.kind==="results"?matches.slice(0,6):[],remaining,limitReached:remaining===0,unlocked:auth.premium,modelUsed},200,guestToken);
+    return asResponse({reply:answer,presentation,matches:presentation.kind==="results"?matches.slice(0,6):[],
+      remaining,limitReached:remaining===0,unlocked:auth.premium,modelUsed,
+      tone:hudHudPresentationTone(message),
+      revision:hudHudRevisionIntent(message)&&history.some(h=>h.role==="assistant"),
+      ...(xpAward?{xpAward}:{}),
+    },200,guestToken);
   } catch (caught) {
     const errorCode=caught&&typeof caught==="object"&&"code" in caught
       ?String((caught as {code:unknown}).code).slice(0,20):undefined;
