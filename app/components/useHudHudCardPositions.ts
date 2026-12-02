@@ -323,7 +323,16 @@ export function useHudHudCardPositions(storageKey:string,enabled=true){
    if(drag.current?.id!==event.pointerId)return;
    event.preventDefault();event.stopPropagation();
    const moved=Math.hypot(event.clientX-drag.current.x,event.clientY-drag.current.y);
-   if(kind==="text"&&event.type==="pointerup"&&moved<10)pulseTextGrip(event.currentTarget);
+   if(kind==="text"&&event.type==="pointerup"&&moved<10){
+    // A tap should only illuminate the six-dot button, NEVER re-land or
+    // subtly nudge the whole spoken-text card into the photo.
+    const origin=drag.current.origin;
+    update({...positionsRef.current,text:origin});
+    drag.current=null;setTilt(old=>({...old,text:0}));setDragging(null);
+    try{if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId)}catch{}
+    pulseTextGrip(event.currentTarget);
+    return;
+   }
    const raw=positionsRef.current[kind];
    const target=landingFor(kind,raw,event.clientY);
    const snapHome=kind==="media"&&Boolean(drag.current?.breached);
