@@ -25,7 +25,7 @@ export function hudHudStoryVoicePosition(
 ):{sceneIndex:number;activeChar:number}{
  const at=Math.max(0,char);
  const hit=beats.find(beat=>at<=beat.end)||beats[beats.length-1];
- return {sceneIndex:hit?.index??0,activeChar:Math.min(hit?.end-hit?.start??0,Math.max(0,at-(hit?.start??0)))};
+ return {sceneIndex:hit?.index??0,activeChar:hit?Math.min(hit.end-hit.start,Math.max(0,at-hit.start)):0};
 }
 
 /** Only non-sensitive, public creative topics use background image synthesis,
