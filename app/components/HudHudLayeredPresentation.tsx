@@ -4,7 +4,7 @@ import {useEffect,useMemo,useRef,useState,type KeyboardEvent,type TouchEvent} fr
 import ProfileQiblaCompass from "./ProfileQiblaCompass";
 import HudHudVerseCard from "./HudHudVerseCard";
 import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
-import {buildHudHudSceneVisuals} from "../lib/hudhud-scene-visual";
+
 import {safeGalleryUrl} from "../search/search-home-gallery-data";
 import {useHudHudTopicImages} from "../search/useHudHudTopicImages";
 import {useHudHudApprovedVideos} from "../search/useHudHudApprovedVideos";
@@ -72,7 +72,7 @@ export default function HudHudLayeredPresentation({
  line,question="",storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,closingIllustration=null,onPause,onPlayFrom,onDescribeMedia
 }:Props){
  const scenes=useMemo(()=>buildHudHudStoryboard(line),[line]);
- const visuals=useMemo(()=>buildHudHudSceneVisuals(scenes),[scenes]);
+
  const mediaPlan=useMemo(()=>planHudHudMedia(question,line.content),[question,line.content]);
  // A short question may omit the place that HudHud identifies in its answer.
  // Keep the named source-verified site as the media anchor for EVERY scene,
