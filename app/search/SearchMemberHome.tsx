@@ -451,7 +451,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    setImageStudioPrompt(imageRequest.prompt);
    return;
   }
-  setCreatedImage(null);setClosingIllustration(null);setPresentationQuestion("");
+  setCreatedImage(null);
   setGalleryReplyImages([]);
   const action=parseHudHudLocalAction(question);
   if(action?.kind==="navigate"){
@@ -475,10 +475,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   const revising=hudHudRevisionIntent(question)&&Boolean(cardReply);
   setRevisionPending(revising);
   stopRecognition();stopAudio();
-  if(!revising){setHomeStoryboard(null);homeImageReply.current=null;}
+  // Leave the last visual scene visible during the next request (but stop its audio).
+  if(!revising){homeImageReply.current=null;}
   userInput.current?.blur();setFocused(false);setSearch("");
   setVoiceError("");setThinking(true);
-  if(!revising)setCardReply(null);
+  // Preserve the previous glass presentation while HudHud researches.
+  // The next sourced answer replaces it; never flash back to membership.
   // Fetch the independent web results while HudHud presents the Home answer.
   // They are reused if the member opens the full search results view.
   if(action?.kind==="my-avatar"){
@@ -841,7 +843,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    >
    {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
    {!createdImage&&<SearchHudHudCardStack line={cardReply} closingIllustration={closingIllustration} storyboard={homeStoryboard} speaking={speaking} listening={listening}
-     preparing={thinking} night={night} question={request?.query||""}
+     preparing={thinking} night={night} question={thinking&&cardReply?presentationQuestion:request?.query||""}
      onPause={toggleHomeStory} playbackPaused={storyPaused} onDescribeMedia={description=>say(description)} onPlayFrom={sceneIndex=>{
        if(!homeImageReply.current)return;
        voiceOnRef.current=true;setHudHudVoiceEnabled(true);setVoiceOn(true);soundIntroGate.current=false;

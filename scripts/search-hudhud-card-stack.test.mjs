@@ -112,7 +112,7 @@ test("Home replaces the old giant passage pane with the speaking two-card scene"
 test("topic visual results match question and never substitute unrelated Nature during reply",()=>{
  const hook=read("app/search/useHudHudTopicImages.ts");
  const extractor=read("app/lib/hudhud-image-subject.ts");
- assert.match(member,/question=\{request\?\.query\|\|""\}/);
+ assert.match(member,/question=\{thinking&&cardReply\?presentationQuestion:request\?\.query\|\|""\}/);
  assert.match(card,/useHudHudTopicImages\(question,hasReply\?"":line\?\.content\|\|""/);
  assert.match(card,/const imageUrl=isAnswerMode\?photoUrl:galleryPhoto\.imageUrl/);
  assert.match(card,/style=\{\{backgroundImage:isAnswerMode\?"none"/);

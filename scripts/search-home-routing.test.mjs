@@ -491,7 +491,10 @@ test("signed-in Search Home removes the microphone from the search pill but reta
  assert.match(home,/onClick=\{toggleVoice\}/);
  assert.match(css,/\.smhListeningControls\{/);
  assert.match(css,/\.smhVoiceLine \.smhListenControl\{/);
- assert.doesNotMatch(css,/\.smhMic/);
+ // The microphone button was removed from the search pill; the newer
+ // "smhMicTapGlide" class is intentionally the voice-line affordance.
+ assert.doesNotMatch(css,/\.smhMic(?=[\s.#:>{])/);
+ assert.match(css,/smhMicTapGlide/);
  assert.match(css,/\.smhSubmit\{/);
 });
 
