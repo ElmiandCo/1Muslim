@@ -143,7 +143,8 @@ function topicFor(scene:HudHudVisualScene,previous:Topic|null,financeContext:boo
  // weak generic "animal", "people", "Islam" and "history" keyword matches.
  if(CAT_SIGNAL.test(narration))return BY_ID.get("cats")!;
  if(DOG_SIGNAL.test(narration))return BY_ID.get("dogs")!;
- if(speciesContext)return BY_ID.get(speciesContext)!;
+ // Carry implicit cat/dog context ONLY after searching the current passage
+ // for its own explicitly named subject (car, technology, prayer, etc.).
  // A concrete letter/message is more illustrative than a generic mention
  // of a queen or country in the same sentence.
  const messageTopic=BY_ID.get("message")!;
@@ -151,6 +152,11 @@ function topicFor(scene:HudHudVisualScene,previous:Topic|null,financeContext:boo
  const direct=TOPICS.find(topic=>topic.pattern.test(narration)&&
   (!topic.financeOnly||financeContext||FINANCE_SIGNAL.test(narration)));
  if(direct&&!direct.weak)return direct;
+ // A newly named mosque/prayer or community is a real category switch even
+ // when an earlier bullet discussed a pet; do not let implicit species win.
+ if(direct?.id==="faith"&&/\b(?:mosque|masjid|prayer|salah|worship|islam|muslim)\b/i.test(narration))return direct;
+ if(direct?.id==="community"&&/\b(?:community|neighborhood|crowds?|cities|city|towns?)\b/i.test(narration))return direct;
+ if(speciesContext)return BY_ID.get(speciesContext)!;
  // Generic words such as "people" and "trust" must not jump from money
  // into unrelated crowd, selfie, nature, faith, or lifestyle photographs.
  if(financeContext){
