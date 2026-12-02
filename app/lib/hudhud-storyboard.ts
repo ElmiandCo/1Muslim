@@ -95,6 +95,24 @@ export function planHudHudSpokenPassages(fullText:string):HudHudSelectedPassage[
   }
   if(points.length>=2)return points;
  }
+ // Unnumbered bullet points and distinct paragraphs are equally valid
+ // subject changes. Preserve exact spoken ranges and show their own imagery.
+ const bullet=[...source.matchAll(/(?:^|\n)[ \t]*[-•*][ \t]+/gm)]
+  .map(match=>(match.index||0)+(match[0].startsWith("\n")?1:0));
+ const breaks=bullet.length>=2?bullet:
+  [...source.matchAll(/\n[ \t]*\n/g)].map(match=>(match.index||0)+match[0].length);
+ if(breaks.length>=2&&breaks.length<=17){
+  const begins=breaks[0]>0?[0,...breaks]:breaks;
+  const separate:HudHudSelectedPassage[]=[];
+  for(let i=0;i<begins.length;i++){
+   const from=begins[i],to=begins[i+1]??source.length;
+   const raw=source.slice(from,to);
+   const start=from+(raw.length-raw.trimStart().length);
+   const end=to-(raw.length-raw.trimEnd().length);
+   if(end>start)separate.push({start,end,text:source.slice(start,end)});
+  }
+  if(separate.length>=3)return separate;
+ }
  const parts=[...source.matchAll(/[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$/g)].flatMap(match=>{
   const raw=match[0];if(!raw.trim())return [];
   const leading=raw.length-raw.trimStart().length;
