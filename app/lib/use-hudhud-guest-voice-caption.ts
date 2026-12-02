@@ -125,6 +125,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onDraft,onStop,spokenText
       if(decision.action==="hold"){callbacks.current.onDraft("");setStatus("Listening. I won't search yet.");return}
       if(decision.action==="none"){callbacks.current.onDraft("");setStatus("");return}
       if(decision.action==="review"){
+       lastHandled.current=raw;
        pendingApproval.current=decision.query;
        callbacks.current.onDraft(decision.query);
        setStatus("Did you mean: "+decision.query+"? Say yes to search, or correct it.");return;
