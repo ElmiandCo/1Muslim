@@ -121,6 +121,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const headerSpeaker=useRef<HTMLButtonElement>(null);
  const recognition=useRef<Recognition|null>(null);
  const speechTranscribing=useRef(false);
+ const dictationSilence=useRef<ReturnType<typeof setTimeout>|null>(null);
  const requestSequence=useRef(0);
  const userInput=useRef<HTMLInputElement>(null);
  const pendingGreeting=useRef(false);
@@ -308,6 +309,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  },[member?.id]);
 
  const stopRecognition=()=>{
+  if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
   speechTranscribing.current=false;
   const rec=recognition.current;recognition.current=null;
   if(rec){rec.onend=null;rec.onerror=null;rec.onresult=null;try{rec.abort()}catch{}}
@@ -589,15 +591,16 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(!Voice){setMicPermission("unsupported");setVoiceError("Voice recognition is unavailable here. You can type.");return}
   try{
    const rec=new Voice();let spoken="";let completed=false;
+   const existingText=search.trim();
    const voiceStart=performance.now();let lastBackchannel=voiceStart;
-   rec.lang="en-US";rec.interimResults=true;rec.continuous=false;
+   rec.lang="en-US";rec.interimResults=true;rec.continuous=true;
    rec.onresult=event=>{
     let phrase="",final=false;
     for(let i=0;i<event.results.length;i++){
      phrase+=(event.results[i][0]?.transcript||"")+" ";
      if(event.results[i].isFinal)final=true;
     }
-    spoken=normalizeSpokenHudHudQuestion(phrase.trim());
+    spoken=normalizeSpokenHudHudQuestion((existingText?existingText+" ":"")+phrase.trim());
     speechTranscribing.current=Boolean(spoken);
     // Interim speech appears in the search field before the user finishes.
     setSearch(spoken);
@@ -610,11 +613,17 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      }
     }
     if(spoken)window.dispatchEvent(new CustomEvent(HUDHUD_VOICE_INPUT_EVENT,{detail:{text:spoken,source:"member-home"}}));
-    if(final&&!completed&&spoken.length>2){completed=true;try{rec.stop()}catch{}}
+    // Final recognition often marks a clause, not the entire question.
+    // Send after a quiet gap, while short pauses keep the same transcript.
+    if(dictationSilence.current)clearTimeout(dictationSilence.current);
+    if(phrase.trim()&&!completed)dictationSilence.current=setTimeout(()=>{
+     completed=true;try{rec.stop()}catch{}
+    },final?1400:1950);
    };
    rec.onerror=event=>{
     if(recognition.current!==rec)return;
     recognition.current=null;setListening(false);speechTranscribing.current=false;
+    if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
     if(event.error==="aborted"||event.error==="no-speech")return;
     setPaused(true);
     if(event.error==="not-allowed"||event.error==="service-not-allowed"){setMicPermission("needs-tap");setVoiceError("Tap the mic to allow listening.");}
@@ -623,8 +632,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    rec.onend=()=>{
     if(recognition.current!==rec)return;
     recognition.current=null;setListening(false);speechTranscribing.current=false;
+    if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
     const question=normalizeSpokenHudHudQuestion(spoken.trim());
-    if(question.length>2)window.setTimeout(()=>runQuestion(question,"hudhud"),100);
+    if(question.length>2&&question!==existingText)window.setTimeout(()=>runQuestion(question,"hudhud"),100);
    };
    rec.start();recognition.current=rec;setListening(true);setVoiceError("");
   }catch{setPaused(true);setMicPermission("needs-tap");setVoiceError("Tap the microphone to start listening.");}
@@ -686,7 +696,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const bargeInActive=useHudHudBargeIn({
   enabled:autoMicEnabled&&micPermission==="granted"&&!paused&&pageVisible&&speaking&&!thinking&&!nameEditor,
   spokenText:lastSpokenText.current||"",
-  onUtterance:words=>{stopAudio();runQuestion(words,"hudhud")}
+  onInterim:words=>{speechTranscribing.current=true;setSearch(words)},
+  onUtterance:words=>{setSearch(words);stopAudio();runQuestion(words,"hudhud")}
  });
  const submit=(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();runQuestion(search,"search")};
  const saveName=async(e:FormEvent<HTMLFormElement>)=>{
@@ -757,15 +768,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   {bargeInActive&&<span className="smhSilentBargeHint" role="status">Listening for interruptions · say “wait”</span>}
    {revisionPending&&thinking&&<span className="smhSilentBargeHint" role="status">Updating with your new factor…</span>}
    <div className="smhResponseSpace" data-has-request={request||createdImage?"true":"false"}
-   onPointerDown={event=>{
-    // Only a deliberate presentation-canvas tap resets live speech dictation.
-    // Other taps, tier buttons, and search focus never clear the query.
-    if(!speechTranscribing.current||!listening)return;
-    if(event.target instanceof Element&&event.target.closest("button,a,input,textarea,select,summary,[role=button]"))return;
-    stopRecognition();setSearch("");
-    // Abort suppresses the old session onend so it cannot submit stale words.
-    if(autoMicEnabled&&!paused&&micPermission==="granted")window.setTimeout(startRecognition,180);
-   }}>
+   >
    {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
    {!createdImage&&<SearchHudHudCardStack line={cardReply} storyboard={homeStoryboard} speaking={speaking} listening={listening}
      preparing={thinking} night={night} question={request?.query||""}
