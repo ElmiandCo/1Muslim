@@ -6,6 +6,7 @@
 export function isHudHudSocialOnlyQuery(raw:string):boolean{
  const clean=raw.normalize("NFKC").toLowerCase().replace(/[’']/g,"")
   .replace(/[.,!?؟،:;…]+/g," ").replace(/[-–]/g," ").replace(/\s+/g," ").trim();
+ if(/^(?:you|me|i|um|uh|hmm|yes|yeah|yep|no|nope|okay|ok|wait|pause|stop|alhamdulillah|ameen|amin)$/.test(clean))return true;
  return /^(?:(?:as ?salamu|assalamu|salaam|salam) (?:alaykum|alaikum)|wa ?alaykum (?:assalam|salam)|hello|hi|hey|good morning|good afternoon|good evening|thank you|thanks|how are you|are you listening|can you hear me)(?: (?:hudhud|hud hud|there))?$/.test(clean) ||
   /^(?:hudhud|hud hud) (?:hello|hi|are you listening|can you hear me)$/.test(clean);
 }
