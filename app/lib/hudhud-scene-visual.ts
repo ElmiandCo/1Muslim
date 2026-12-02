@@ -154,7 +154,7 @@ function topicFor(scene:HudHudVisualScene,previous:Topic|null,financeContext:boo
  if(direct&&!direct.weak)return direct;
  // A newly named mosque/prayer or community is a real category switch even
  // when an earlier bullet discussed a pet; do not let implicit species win.
- if(direct?.id==="faith"&&/\b(?:mosque|masjid|prayer|salah|worship|islam|muslim)\b/i.test(narration))return direct;
+ if(direct?.id==="faith"&&/\b(?:mosque|masjid|prayer|salah|worship)\b/i.test(narration))return direct;
  if(direct?.id==="community"&&/\b(?:community|neighborhood|crowds?|cities|city|towns?)\b/i.test(narration))return direct;
  if(speciesContext)return BY_ID.get(speciesContext)!;
  // Generic words such as "people" and "trust" must not jump from money
