@@ -91,3 +91,34 @@ test("the repair does not target HudHud narration layers, pricing, audio or acco
  }
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
 });
+
+
+test("HudHud stage uses its EXISTING source-backed cards with a gentle 3-second image cadence",()=>{
+ const visual=read("app/components/HudHudLayeredPresentation.tsx");
+ const layeredCss=read("app/components/hudhud-layered-presentation.css");
+ const cardCss=read("app/search/search-hudhud-cards.css");
+ const existing=read("app/search/SearchHudHudCardStack.tsx");
+ assert.match(visual,/const relatedScenePhotos=useMemo\(\(\)=>\{/);
+ assert.match(visual,/hudHudPhotoIsRelevant\(item\.title\|\|""/);
+ assert.match(visual,/hudHudCarBrandMatches\(item\.title\|\|""/);
+ assert.match(visual,/hudHudApprovedPlaceVisual\(item\.src,visualQuestion,line\.content\)/);
+ assert.match(visual,/const photoCycleKey=presentationKey\+"\|"\+visualIndex/);
+ assert.match(visual,/!storyboard\?\.playing\|\|playbackPaused\|\|browsing\|\|pinnedPhoto/);
+ assert.match(visual,/relatedScenePhotos\.length<2/);
+ assert.match(visual,/prefers-reduced-motion: reduce/);
+ assert.match(visual,/candidate\.onload=\(\)=>/);
+ assert.match(visual,/if\(active&&!document\.hidden\)/);
+ assert.match(visual,/setPhotoCycle\(\{key:photoCycleKey,step:photoStep\+1\}\)/);
+ assert.match(visual,/\},3000\);/);
+ assert.match(visual,/setPreviousPicture\(null\),1120/);
+ assert.match(layeredCss,/hldVerifiedPhotoDissolve 1050ms ease-in-out both/);
+ assert.match(layeredCss,/prefers-reduced-motion:reduce/);
+ assert.match(cardCss,/transition:opacity 1\.05s ease/);
+ assert.match(cardCss,/animation:shcExplorePhotoFade 1\.05s ease-out both/);
+ assert.match(existing,/useHudHudCardPositions\(dragStorageKey\)/);
+ assert.match(existing,/className="shcTierChooser"/);
+ assert.match(existing,/className="shcVoiceFloat"/);
+ assert.match(existing,/className="shcStoryOverlay"/);
+ assert.match(existing,/HudHudLayeredPresentation line=\{line\}/);
+ assert.doesNotMatch(visual,/MediaRecorder|localStorage\.setItem\(.*transcript|new AudioContext/);
+});
