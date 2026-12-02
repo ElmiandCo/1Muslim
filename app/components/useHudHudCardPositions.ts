@@ -75,28 +75,36 @@ export function useHudHudCardPositions(storageKey:string){
  useEffect(()=>{
   const root=stageRef.current;
   if(!root?.classList.contains("shcStableRoot"))return;
-  let unlockTimer=0;
+  let unlockTimer=0,originalViewportHeight=0,releaseStartedAt=0;
   const lock=()=>{
    if(!homeInputFocused())return;
    clearTimeout(unlockTimer);
+   releaseStartedAt=0;
    if(root.dataset.keyboardLocked==="true")return;
    const height=root.getBoundingClientRect().height;
    if(!height)return;
+   originalViewportHeight=window.visualViewport?.height||window.innerHeight;
    root.style.setProperty("--hld-keyboard-stage-height",Math.round(height)+"px");
    root.dataset.keyboardLocked="true";
   };
   const unlock=()=>{
    clearTimeout(unlockTimer);
-   // Let Safari's shrinking keyboard finish animating before the original
-   // dvh sizing resumes. A new focus during this window cancels the release.
-   unlockTimer=window.setTimeout(()=>{
-    if(homeInputFocused())return;
-    root.removeAttribute("data-keyboard-locked");
-    root.style.removeProperty("--hld-keyboard-stage-height");
-   },220);
+   if(homeInputFocused()){lock();return}
+   if(!releaseStartedAt)releaseStartedAt=performance.now();
+   // iOS keyboard dismissal can take longer than a short CSS transition.
+   // Keep the stage frozen until the original viewport is restored, with a
+   // bounded fallback for rotation, hardware keyboards and unusual browsers.
+   const current=window.visualViewport?.height||window.innerHeight;
+   const restored=current>=originalViewportHeight-65;
+   if(!restored&&performance.now()-releaseStartedAt<1100){
+    unlockTimer=window.setTimeout(unlock,80);return;
+   }
+   root.removeAttribute("data-keyboard-locked");
+   root.style.removeProperty("--hld-keyboard-stage-height");
+   releaseStartedAt=0;
   };
   const onFocus=()=>{if(homeInputFocused())lock()};
-  const onBlur=()=>unlock();
+  const onBlur=()=>{if(root.dataset.keyboardLocked==="true")unlock()};
   const onViewport=()=>{if(homeInputFocused())lock();else if(root.dataset.keyboardLocked==="true")unlock()};
   document.addEventListener("focusin",onFocus,true);
   document.addEventListener("focusout",onBlur,true);
