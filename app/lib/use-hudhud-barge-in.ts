@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import {normalizeSpokenHudHudQuestion} from "./hudhud-speech";
+import {hudHudBargeInMustStop,hudHudBargeInRetryDelay} from "./hudhud-barge-in-retry";
 
 type Result={isFinal:boolean;0:{transcript:string}};
 type RecognitionEvent={results:ArrayLike<Result>};
@@ -67,9 +68,18 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim}:{
    if(previous){previous.onresult=null;previous.onerror=null;previous.onend=null;try{previous.abort()}catch{}}
    callback.current(text);
   };
+  const scheduleRetry=(source:"end"|"error")=>{
+   // A narration can outlast the browser's recognition window. Keep trying
+   // while this foreground, user-enabled session remains active, but back off
+   // between restarts. No new microphone permission is requested here.
+   if(closed||finished||document.hidden)return;
+   if(retry)clearTimeout(retry);
+   retry=setTimeout(()=>{retry=null;start()},hudHudBargeInRetryDelay(++attempts,source));
+  };
   const start=()=>{
    if(closed||finished||document.hidden)return;
    try{
+    heard=""; // Never replay stale words from a previous ended session.
     const next=new Voice();rec=next;
     next.lang="en-US";next.interimResults=true;next.continuous=true;
     next.onresult=event=>{
@@ -82,7 +92,10 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim}:{
      if(!phrase.trim())return;
      heard=normalizeSpokenHudHudQuestion(phrase.trim()).slice(0,1300);
      // Show what was really heard immediately; never wait until after TTS.
-     if(!hudHudSoundsLikeOwnVoice(heard,output.current))partialCallback.current?.(heard);
+     if(!hudHudSoundsLikeOwnVoice(heard,output.current)){
+      attempts=0; // Actual user speech, not our own narration, resets backoff.
+      partialCallback.current?.(heard);
+     }
      if(silence)clearTimeout(silence);
      // Longer gap for an unfinished conjunction keeps a continuing question
      // intact instead of chopping it after "and", "but" or "because".
@@ -93,14 +106,20 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim}:{
     next.onerror=event=>{
      if(closed||rec!==next)return;
      rec=null;setActive(false);
-     if(event.error==="not-allowed"||event.error==="service-not-allowed"||event.error==="audio-capture"){closed=true;return}
-     if(!finished&&attempts++<2)retry=setTimeout(start,950);
+     if(silence){clearTimeout(silence);silence=null}
+     heard="";
+     // Browser permission, device capture and unsupported-language failures
+     // are terminal. Never keep polling or falsely report "listening".
+     if(hudHudBargeInMustStop(event.error)){closed=true;return}
+     scheduleRetry("error");
     };
     next.onend=()=>{
      if(closed||rec!==next)return;
      rec=null;setActive(false);
      if(heard&&hudHudValidBargeIn(heard,output.current)){deliver();return}
-     if(!finished&&attempts++<2)retry=setTimeout(start,650);
+     if(silence){clearTimeout(silence);silence=null}
+     heard="";
+     scheduleRetry("end");
     };
     next.start();setActive(true);
    }catch{setActive(false);closed=true}
