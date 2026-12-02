@@ -12,7 +12,7 @@ import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
 import {HUDHUD_MAX_INPUT_CHARS,HUDHUD_MAX_INPUT_WORDS,HUDHUD_ACK_DELAY_MS,hudHudWordCount,limitHudHudInput,chooseHudHudThinkingAck,hudHudComposerHeight,hudHudThoughtfulQuestion} from "../lib/hudhud-conversation-flow";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {announceHudHudAnswerMoment} from "../lib/hudhud-answer-moment";
-import {hudHudRevisionIntent,hudHudExplicitStyle} from "../lib/hudhud-interaction-intelligence";
+import {hudHudRevisionIntent,hudHudExplicitStyle,hudHudBackchannelCue} from "../lib/hudhud-interaction-intelligence";
 import {useHudHudBargeIn} from "../lib/use-hudhud-barge-in";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
 import {getHudHudTopWebResult} from "../lib/hudhud-top-web";
@@ -798,6 +798,7 @@ function HudHudPageInner(){
    voiceTranscript.current="";
    rec.lang="en-US";rec.interimResults=true;rec.continuous=false;
    let completed=false;
+   const voiceStart=performance.now();let lastBackchannel=voiceStart;
    rec.onresult=event=>{
     let transcript="",hasFinal=false;
     for(let i=0;i<event.results.length;i++){
@@ -807,6 +808,16 @@ function HudHudPageInner(){
     const normalized=limitHudHudInput(normalizeSpokenHudHudQuestion((prefix?prefix+" ":"")+transcript.trim()));
     voiceTranscript.current=normalized;
     setDraft(normalized);
+    // An occasional short live acknowledgment acknowledges a LONG ongoing
+    // thought without turning every pause into a synthetic interruption.
+    if(!hasFinal&&!completed&&readAloud&&hudHudVoiceEnabled()){
+     const now=performance.now();
+     const cue=hudHudBackchannelCue(hudHudWordCount(normalized),now-voiceStart,lastBackchannel,now);
+     if(cue){lastBackchannel=now;
+      const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
+      void player.play(cue==="mm-hmm"?"Mm-hmm.":"Right.");
+     }
+    }
     // First recognized interim words dismiss the photo while preserving the
     // transcript in the visible composer until recognition finishes.
     if(transcript.trim())window.dispatchEvent(new CustomEvent(HUDHUD_VOICE_INPUT_EVENT,{detail:{text:normalized,source:"full-hudhud"}}));
