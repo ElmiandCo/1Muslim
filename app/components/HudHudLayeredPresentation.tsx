@@ -123,13 +123,15 @@ export default function HudHudLayeredPresentation({
  const [viewIndex,setViewIndex]=useState(0);
  const [front,setFront]=useState<"text"|"media">("text");
  const [browsing,setBrowsing]=useState(false);
+ // Full-size images are user-controlled, not the default presentation.
+ const [mediaExpanded,setMediaExpanded]=useState(false);
  const [interactionKey,setInteractionKey]=useState(0);
  const touchStart=useRef<{x:number;y:number}|null>(null);
  const ignoreSwipeTap=useRef(false);
  const presentationKey=line.content+"|"+(line.images?.[0]?.imageUrl||"");
  const liveIndex=Math.max(0,Math.min(scenes.length-1,storyboard?.sceneIndex??0));
  useEffect(()=>{setViewIndex(0);setFront("text");setBrowsing(false);
-  setPhotoPage(0);setShowMediaInfo(false);setShowVideo(false);setVideoPlaying(false);setVideoIndex(0)},[presentationKey]);
+  setPhotoPage(0);setMediaExpanded(false);setShowMediaInfo(false);setShowVideo(false);setVideoPlaying(false);setVideoIndex(0)},[presentationKey]);
  useEffect(()=>{if(!browsing)setViewIndex(liveIndex)},[liveIndex,browsing]);
  // After a user reviews earlier slides, quietly catch up with the real-time
  // narration. Never steal focus during an actively playing video.
@@ -252,10 +254,9 @@ export default function HudHudLayeredPresentation({
   return()=>{active=false;controller.abort()};
  },[quoteKey,scene?.kind]);
  const verseData=scene?.kind==="verse"?scene.verse:verifiedQuote?.key===quoteKey?verifiedQuote:null;
- const hasTopicCanvas=Boolean(mediaPlan.subject)&&(scene?.kind==="passage"||scene?.kind==="answer");
- const mediaKind=line.profileAvatar?"avatar":verseData?"verse":qibla?"qibla":map?"map":videoMode?"video":photo?"photo":hasTopicCanvas?"topic":"none";
+ const mediaKind=line.profileAvatar?"avatar":verseData?"verse":qibla?"qibla":map?"map":videoMode?"video":photo?"photo":"bird";
  const groupCount=Math.max(1,Math.ceil(mediaPhotos.length/3));
- const galleryPhotos=mediaPhotos.length>=3&&(photoPage>0||chosen%2===0)
+ const galleryPhotos=mediaExpanded&&mediaPhotos.length>=3
   ?mediaPhotos.slice(photoPage*3,photoPage*3+3):[];
  const nextPhotoPage=(direction:number)=>{
   setBrowsing(true);setInteractionKey(key=>key+1);
@@ -266,6 +267,10 @@ export default function HudHudLayeredPresentation({
  const activeText=scene?.kind==="verse"?scene.verse.english:scene?.kind==="hadith"?scene.hadith.excerpt:
   scene?.kind==="passage"?scene.narration:scene?.kind==="answer"?scene.text:scene?scene.narration:line.content;
  const displayText=plain(activeText);
+ const imageDescription=photo?.title?.trim()||"";
+ // Context stays source-backed and the narration excerpt is verbatim.
+ const contextText=plain(verseData?.english||activeText||line.content).slice(0,155);
+ const contextLabel=verseData?"QUR’AN · "+verseData.key:photo?"IMAGE CONTEXT · "+(photo.source||"WEB SOURCE"):"HUDHUD · VISUAL COMPANION";
  const activeChar=(storyboard?.playing||playbackPaused)&&chosen===liveIndex?Math.min(Math.max(storyboard?.activeChar??0,0),activeText.length):0;
  const spokenChars=activeChar?plain(activeText.slice(0,activeChar)).length:0;
  const go=(direction:number)=>{
@@ -302,7 +307,7 @@ export default function HudHudLayeredPresentation({
    }
  };
  const bringForward=(layer:"text"|"media")=>setFront(layer);
- return <section className="hldDeck" data-front={front} data-media={mediaKind} aria-label="HudHud interactive image and narration cards"
+ return <section className="hldDeck" data-front={front} data-media={mediaKind} data-expanded={mediaExpanded?"true":"false"} aria-label="HudHud floating image, context and narration cards"
    onTouchStart={touchBegin} onTouchEnd={touchFinish} onTouchCancel={()=>{touchStart.current=null}}
    onKeyDown={keyNav}>
   <div className="hldMedia" tabIndex={0} role="group" aria-label={mediaKind==="qibla"?"Live Qibla compass":mediaKind==="map"?"Map card":"HudHud media card"}
@@ -342,16 +347,19 @@ export default function HudHudLayeredPresentation({
        alt={item.title} loading="lazy" referrerPolicy="no-referrer"
        onError={()=>imageLoadFailed(safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||"")}/>)}
      </div>:
-    mediaKind==="topic"?<div className="hldTopicCanvas" aria-label={"Topic: "+(mediaPlan.subject||"this question")}>
-       <span className="hldTopicKicker">HUDHUD · EXPLORING</span>
-       <strong>{mediaPlan.subject}</strong>
-       <span className="hldTopicCaption">Finding visuals that actually match this topic</span>
-      </div>:
+
     photo?<><img className="hldPhoto" key={photo.src} src={photo.src} alt={photo.title||"Relevant source photo"} loading="eager" referrerPolicy="no-referrer"
       onError={()=>imageLoadFailed(photo.src)}/>
       {photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
-    <div className="hldMediaEmpty" aria-hidden="true"/>}
+    <div className="hldBirdCanvas" aria-label="HudHud bird visual companion — illustration, not a source photograph">
+       <img src="/assets/hudhud-logo.PNG" alt="HudHud white and purple bird" loading="eager"/>
+       <span>HUDHUD · YOUR VISUAL COMPANION</span>
+      </div>}
   </div>
+  {mediaPhotos.length>1&&<button type="button" className="hldExpandGallery" aria-expanded={mediaExpanded}
+    onClick={()=>{setMediaExpanded(value=>!value);setPhotoPage(0);setBrowsing(true)}}>
+    {mediaExpanded?"↙ Back to cards":"↗ Expand images"}
+   </button>}
   <button type="button" className="hldCornerBird"
     aria-label={"HudHud media sources and presentation details"}
     title="HudHud · presentation sources"
@@ -384,6 +392,12 @@ export default function HudHudLayeredPresentation({
     </ol>}
     {onDescribeMedia&&<button type="button" className="hldMediaSpeak" onClick={()=>onDescribeMedia(mediaSummary)}>▶ Hear HudHud describe</button>}
    </aside>}
+  <aside className="hldContextCard" aria-label="HudHud visual context and current narration excerpt">
+    <span className="hldContextLabel">{contextLabel}</span>
+    {imageDescription&&<strong className="hldImageDescription">{imageDescription}</strong>}
+    <p>{spokenChars>0&&spokenChars<contextText.length?<><mark>{contextText.slice(0,spokenChars)}</mark>{contextText.slice(spokenChars)}</>:contextText||"I’m here and ready to help you explore."}</p>
+    {mediaKind==="bird"&&<small>HudHud artwork · waiting for a suitable image</small>}
+   </aside>
   <article className="hldText" tabIndex={0} role="button"
     aria-label={playbackPaused?"Resume HudHud narration":storyboard?.playing?"Pause HudHud narration":"Play HudHud narration from this slide"}
     aria-pressed={Boolean(playbackPaused)}
