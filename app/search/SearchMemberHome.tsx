@@ -109,6 +109,36 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const homeImageReply=useRef<{line:HudHudLine;index:number}|null>(null);
  const [galleryReplyImages,setGalleryReplyImages]=useState<HudHudLine["images"]>([]);
  const [cardReply,setCardReply]=useState<HudHudLine|null>(null);
+ const [presentationQuestion,setPresentationQuestion]=useState("");
+ const [closingIllustration,setClosingIllustration]=useState<{src:string;title:string}|null>(null);
+ // Reuse the EXISTING user-consented HudHud image studio endpoint, rather
+ // than silently requesting costly or historically misleading generated art.
+ useEffect(()=>{
+  const prompt=hudHudSafeIllustrationPrompt(presentationQuestion);
+  if(!member?.id||!cardReply?.content||!prompt)return;
+  const controller=new AbortController();
+  void (async()=>{
+   try{
+    const consentResponse=await fetch("/api/hudhud/image-consent",{
+     credentials:"same-origin",cache:"no-store",signal:controller.signal});
+    if(!consentResponse.ok)return;
+    const consent=await consentResponse.json() as {accepted?:boolean};
+    if(!consent.accepted||controller.signal.aborted)return;
+    const result=await fetch("/api/hudhud/image-generate",{
+     method:"POST",credentials:"same-origin",cache:"no-store",signal:controller.signal,
+     headers:{"Content-Type":"application/json"},
+     body:JSON.stringify({prompt,transparent:false})
+    });
+    if(!result.ok)return; // Keep authentic retrieved photos on quota/billing errors.
+    const payload=await result.json() as {ok?:boolean;image?:string};
+    if(controller.signal.aborted||!payload.ok||
+     !payload.image?.startsWith("data:image/png;base64,"))return;
+    setClosingIllustration({src:payload.image,
+     title:"HudHud generated a creative closing illustration for "+presentationQuestion.slice(0,100)});
+   }catch{/* Image generation is always optional; never block spoken presentation. */}
+  })();
+  return()=>controller.abort();
+ },[member?.id,cardReply,presentationQuestion]);
  const homeSceneWait=useRef<(()=>void)|null>(null);
  const [storyPaused,setStoryPaused]=useState(false);
  const storyPausedRef=useRef(false);
@@ -419,7 +449,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    setImageStudioPrompt(imageRequest.prompt);
    return;
   }
-  setCreatedImage(null);
+  setCreatedImage(null);setClosingIllustration(null);setPresentationQuestion("");
   setGalleryReplyImages([]);
   const action=parseHudHudLocalAction(question);
   if(action?.kind==="navigate"){
@@ -609,7 +639,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   }else say(lastSpokenText.current);
  };
  const onReply=(answer:string,line:HudHudLine,index:number)=>{
-  setRevisionPending(false);setThinking(false);setCardReply(line);
+  setRevisionPending(false);setThinking(false);setPresentationQuestion(request?.query||"");
+  setClosingIllustration(null);setCardReply(line);
   setGalleryReplyImages(Array.isArray(line.images)?line.images:[]);
   // A single TTS/storyboard controls both the image and spoken words.
   if(buildHudHudStoryboard(line).length)playHomeImageStory(line,index);
@@ -806,7 +837,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    <div className="smhResponseSpace" data-has-request={request||createdImage?"true":"false"}
    >
    {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
-   {!createdImage&&<SearchHudHudCardStack line={cardReply} storyboard={homeStoryboard} speaking={speaking} listening={listening}
+   {!createdImage&&<SearchHudHudCardStack line={cardReply} closingIllustration={closingIllustration} storyboard={homeStoryboard} speaking={speaking} listening={listening}
      preparing={thinking} night={night} question={request?.query||""}
      onPause={toggleHomeStory} playbackPaused={storyPaused} onDescribeMedia={description=>say(description)} onPlayFrom={sceneIndex=>{
        if(!homeImageReply.current)return;
