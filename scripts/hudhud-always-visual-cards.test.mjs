@@ -43,7 +43,7 @@ test("browser topic images warm in parallel without sending full member speech",
  assert.doesNotMatch(hook,/encodeURIComponent\(question\)/);
 });
 
-test("search focus and incidental taps preserve dictated words, with long-pause sends",()=>{
+test("search focus preserves the text field while one-second dictation settles",()=>{
  const home=read("app/search/SearchMemberHome.tsx");
  const full=read("app/hudhud/page.tsx");
  const barge=read("app/lib/use-hudhud-barge-in.ts");
@@ -53,7 +53,7 @@ test("search focus and incidental taps preserve dictated words, with long-pause 
  assert.match(barge,/partialCallback\.current\?\.\(heard\)/);
  assert.match(home,/rec\.continuous=true/);
  assert.match(full,/rec\.continuous=true/);
- assert.match(home,/final\?1400:1950/);
+ assert.match(home,/HUDHUD_QUERY_SILENCE_MS/);
  assert.match(full,/hasFinal\?1400:1950/);
  assert.doesNotMatch(home,/onPointerDown=\{event=>\{[\s\S]{0,280}stopRecognition\(\);setSearch\(""/);
  assert.doesNotMatch(full,/onFocus=\{\(\)=>\{setFocused\(true\);stopVoice\(true\)/);
