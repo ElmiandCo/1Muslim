@@ -79,9 +79,9 @@ export function useHudHudGuestVoiceCaption({onQuestion,onDraft,onStop,spokenText
     failures.current=0;
     const visible=hudHudGuestCleanCaption(raw);
     showCaption(visible);
-    // Every new interim/final result resets the one-second *silence* window.
-    clearPending();
     if(raw===lastSeen.current)return;
+    // Every *changed* interim/final result resets the one-second silence window.
+    clearPending();
     lastSeen.current=raw;
     const newSpeech=raw.startsWith(lastHandled.current)?raw.slice(lastHandled.current.length).trim():raw;
     const utterance=normalizeSpokenHudHudQuestion(newSpeech||raw).slice(0,1100);
