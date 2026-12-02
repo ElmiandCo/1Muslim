@@ -30,6 +30,8 @@
  min-height:0!important;
  max-height:clamp(170px,30dvh,310px)!important;
  overflow:hidden!important;
+ transition:height 1000ms cubic-bezier(.2,.76,.2,1),
+  max-height 1000ms cubic-bezier(.2,.76,.2,1);
 }
 .smhPage.dsPage.dsHomeMode.smhEditorialFit
  .shcStableRoot .shcStack[data-command-center="true"][data-preparing="true"] .shcVoiceEntrance {
@@ -128,6 +130,7 @@
  }
 }
 @media (prefers-reduced-motion:reduce),(update:slow) {
+ .smhPage.dsPage.dsHomeMode.smhEditorialFit .shcStableRoot .shcStack[data-command-center="true"] .shcVoiceEntrance { transition:none!important; }
  .smhPage.dsPage.dsHomeMode.smhEditorialFit .shcStableRoot .shcStack[data-has-reply="false"] .shcVoiceFloat,
  .smhPage.dsPage.dsHomeMode.smhEditorialFit .shcSpeechTether {
    animation:none!important;
