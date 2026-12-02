@@ -757,7 +757,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       if(!focused)setSearch("");return;
      }
      if(decision.action==="review"){
-      pendingVoiceQuery.current=decision.query;setSearch(decision.query);
+      pendingVoiceQuery.current=decision.query;setSearch("");
       setVoiceError("Did you mean: "+decision.query+"? Say yes, or correct it.");return;
      }
      pendingVoiceQuery.current="";setSearch(decision.query);
