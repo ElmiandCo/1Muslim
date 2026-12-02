@@ -202,7 +202,7 @@ export default function HudHudLayeredPresentation({
  },[presentationKey,perScenePhotos]);
  // A silent gallery or concluding slide should keep the last TOPIC-MATCHED
  // photograph; don't replace a factual source with HudHud's mascot.
- const lastRelevantPhoto=[...perScenePhotos.slice(0,visualIndex)].reverse().find((item):item is Photo=>Boolean(item))||null;
+ const lastRelevantPhoto=[...perScenePhotos.slice(0,visualIndex)].reverse().find(item=>item!==null)||null;
  const photo=perScenePhotos[visualIndex]||lastRelevantPhoto||
   (chosen===liveIndex&&fallbackPhoto?.src&&hudHudPhotoIsRelevant(fallbackPhoto.title||"",visualQuestion,scene?.narration||"")&&
    !blockedPhotos.has(fallbackPhoto.src)&&
@@ -322,7 +322,7 @@ export default function HudHudLayeredPresentation({
  };
  // A real named subject deserves source-backed media. Do not swap
  // its final slide for unverified AI art or HudHud's own bird logo.
- const showGenerated=Boolean(closingIllustration&&!mediaPlan.subject&&visualIndex===scenes.length-1&&
+ const showGenerated=Boolean(closingIllustration&&visualIndex===scenes.length-1&&
   !line.profileAvatar&&!verseData&&!qibla&&!map&&!videoMode);
  const mediaKind=line.profileAvatar?"avatar":verseData?"verse":qibla?"qibla":map?"map":videoMode?"video":showGenerated?"generated":photo?"photo":"topic";
  const groupCount=Math.max(1,Math.ceil(mediaPhotos.length/3));
