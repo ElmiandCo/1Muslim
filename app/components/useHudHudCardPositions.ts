@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState,type CSSProperties,type KeyboardEvent,type PointerEvent} from "react";
 import {hudHudMagneticLanding,hudHudRequiredBelowSpace,type HudHudRect} from "../lib/hudhud-card-magnetic-landing";
 import {hudHudClampCardToViewport,hudHudShouldDragPhoto} from "../lib/hudhud-card-viewport";
+import {hudHudHomeEntryFocused} from "../lib/hudhud-home-keyboard";
 
 export type HudHudCardKind="media"|"text";
 type Point={x:number;y:number};
@@ -40,8 +41,7 @@ export function useHudHudCardPositions(storageKey:string){
  const storage="1muslim:hudhud-card-positions:v1:"+storageKey;
  // A focused Home search field opens the iPhone software keyboard. Shrinking
  // Safari's visualViewport must never be interpreted as a photo drag/drop.
- const homeInputFocused=()=>Boolean(typeof document!=="undefined"&&
-  document.activeElement?.matches(".smhPage .smhSearchForm input, .smhPage .smhSearchForm textarea, .smhPage .smhNameDialog input"));
+ const homeInputFocused=()=>typeof document!=="undefined"&&hudHudHomeEntryFocused(document.activeElement);
  const update=(next:Positions)=>{positionsRef.current=next;setPositions(next)};
  useEffect(()=>{
   let next=zero();let dock:Dock="above";
