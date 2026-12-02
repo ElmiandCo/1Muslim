@@ -239,3 +239,15 @@
 @media(prefers-reduced-motion:reduce),(update:slow){
  .smhPage.smhEditorialFit.smhGuestMemberParity .dsGuestHudHome>.shcStableRoot[data-presenting="false"]{transition:none!important}
 }
+
+
+/* Public Home is a fixed editorial canvas, never a magnetic design studio.
+ * Removing the drag engine must not disable horizontal photo swipes or
+ * vertical page scrolling (the old drag engine set touch-action:none). */
+.smhPage.smhGuestMemberParity .shcStableRoot[data-card-drag-enabled="false"] .shcPhotoEntrance,
+.smhPage.smhGuestMemberParity .shcStableRoot[data-card-drag-enabled="false"] .shcStoryOverlay .hldMedia{
+ pointer-events:auto;touch-action:pan-y;
+}
+.smhPage.smhGuestMemberParity .shcStableRoot[data-card-drag-enabled="false"] .hldDragGrip{
+ display:none!important;
+}
