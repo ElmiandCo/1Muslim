@@ -6,6 +6,7 @@ import {getHudHudTopWebResult} from "../lib/hudhud-top-web";
 import {loadHudHudOwnAvatar} from "../lib/hudhud-own-avatar-client";
 import {announceHudHudAnswerMoment,type HudHudAnswerMoment} from "../lib/hudhud-answer-moment";
 import {hudHudRevisionIntent} from "../lib/hudhud-interaction-intelligence";
+import {hudHudExplanationPrompt} from "../lib/hudhud-explanation-voice-policy";
 
 export type ProfileSearchRequest={token:number;query:string;mode:"search"|"hudhud"|"profile-avatar"};
 type HudHudPayload=HudHudAnswerMoment&{reply?:string;presentation?:HudHudLine["presentation"];verses?:HudHudLine["verses"];images?:HudHudLine["images"];matches?:HudHudLine["matches"];error?:string};
@@ -87,13 +88,15 @@ export default function ProfileImmersiveStage({request,onReply,onError,onSettled
     setError(message);onErrorRef.current?.(message,q);
     setBusy(false);onSettledRef.current?.();return;
    }
-   const assistant:HudHudLine={role:"assistant",content:"Here is the top independent website result for your search.",webResult};
+   const assistant:HudHudLine={role:"assistant",content:hudHudExplanationPrompt(q)
+    ?"I couldn't retrieve the explanation right now. Here is a related website result you can open."
+    :"Here is the top independent website result for your search.",webResult};
    const next=[...historyRef.current,{role:"user",content:q} as HudHudLine,assistant].slice(-36);
    historyRef.current=next;
    onReplyRef.current?.(assistant.content,assistant,next.length-1);
    setLines(next);setBusy(false);onSettledRef.current?.();
    const message="HudHud's answer is unavailable, but a related web result is ready.";
-   setError(message);onErrorRef.current?.(message,q);
+   setError(message);
   })();
   return()=>controller.abort();
  },[request]);
