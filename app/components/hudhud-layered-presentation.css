@@ -745,3 +745,26 @@
  .hldDragGrip{transition:none!important}
  .hldDeck [data-card-dragged="true"]{transition:none!important}
 }
+
+/* Original HudHud story card motion, shared with Home membership stage.
+   Both layers tilt only during pickup, then land at 0° after .5 or .7 sec.
+   Keep the existing radii, text layout, and photo/narration controls. */
+.hldDeck :is(.hldMedia,.hldText)[data-card-dragged="true"]{
+ transform:translate3d(var(--hld-drag-x,0px),var(--hld-drag-y,0px),0)
+  rotate(var(--hld-drag-tilt,0deg)) scale(var(--hld-drag-scale,1))!important;
+ transform-origin:center center;animation:none!important;opacity:1!important;
+}
+.hldDeck :is(.hldMedia,.hldText)[data-card-dragging="true"]{
+ transition:none!important;will-change:transform;
+}
+.hldDeck :is(.hldMedia,.hldText)[data-card-landing="normal"]{
+ transition:transform 500ms cubic-bezier(.19,1.10,.31,1)!important;
+}
+.hldDeck :is(.hldMedia,.hldText)[data-card-landing="reroute"]{
+ transition:transform 700ms cubic-bezier(.18,1.09,.25,1)!important;
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .hldDeck :is(.hldMedia,.hldText)[data-card-landing]{
+  transition:none!important;
+ }
+}
