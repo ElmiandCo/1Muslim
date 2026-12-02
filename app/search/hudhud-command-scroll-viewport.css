@@ -1,0 +1,46 @@
+/* Emergency Home Command Center containment — #1734.
+ * Scoped to the original glass card. Never resize pricing, source media,
+ * draggable positions, or the full HudHud presenter. */
+.shcStableRoot .shcStack[data-command-center="true"] .shcVoiceEntrance {
+  box-sizing:border-box;
+  height:55%;
+  min-height:0;
+  max-height:62%;
+  overflow:hidden;
+}
+.shcStableRoot .shcStack[data-command-center="true"] .shcVoiceFloat {
+  box-sizing:border-box;
+  display:flex;
+  flex-direction:column;
+  height:100%;
+  min-height:0;
+  max-height:100%;
+  overflow:hidden;
+}
+.shcStableRoot .shcStack[data-command-center="true"] .shcVoiceHeading,
+.shcStableRoot .shcStack[data-command-center="true"] .shcVoiceHint {
+  flex:0 0 auto;
+}
+.shcStableRoot .shcStack[data-command-center="true"] .shcCommandCopy {
+  box-sizing:border-box;
+  flex:1 1 0%;
+  height:0;
+  min-height:0;
+  max-height:none;
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  touch-action:pan-y;
+}
+.shcStableRoot .shcStack[data-command-center="true"] .shcKeyPassages,
+.shcStableRoot .shcStack[data-command-center="true"] .shcNarratedFullText,
+.shcStableRoot .shcStack[data-command-center="true"] .shcFurtherReading {
+  max-width:100%;
+  overflow-wrap:anywhere;
+}
+@media (prefers-reduced-motion:reduce) {
+  .shcStableRoot .shcStack[data-command-center="true"] .shcCommandCopy {
+    scroll-behavior:auto;
+  }
+}
