@@ -13,6 +13,7 @@ import {planHudHudMedia,describeHudHudMedia} from "../lib/hudhud-media-director"
 import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
 import {buildHudHudSceneVisuals,hudHudPhotoMatchesBeatCategory} from "../lib/hudhud-scene-visual";
 import {hudHudNamedSceneSubject,hudHudNamedSceneTopics} from "../lib/hudhud-scene-topics";
+import {hudHudImageTopics} from "../lib/hudhud-image-subject";
 import {hudHudPhotoIsRelevant,hudHudVideoIsRelevant,hudHudSourceMatchesSubject,hudHudCarBrandMatches} from "../lib/hudhud-media-relevance";
 import {cleanHudHudPresentationText} from "../lib/hudhud-media-copy";
 import {hudHudApprovedPlaceVisual} from "../lib/hudhud-visual-places";
@@ -116,7 +117,10 @@ export default function HudHudLayeredPresentation({
  const approvedVideos=useHudHudApprovedVideos(mediaPlan);
  const relevantVideos=useMemo(()=>approvedVideos.filter(clip=>
   hudHudVideoIsRelevant(clip.title,question,mediaPlan.videoSubject)),[approvedVideos,question,mediaPlan.videoSubject]);
- const sceneTopics=useMemo(()=>hudHudNamedSceneTopics(line.content,12),[line.content]);
+ const sceneTopics=useMemo(()=>[...new Set([
+  ...hudHudNamedSceneTopics(line.content,12),
+  ...hudHudImageTopics(question,line.content).slice(1)
+ ])].slice(0,12),[question,line.content]);
  const mediaPhotos=useMemo(()=>{
   const seen=new Set<string>();
   return [...(line.images||[]),...searchedPhotos]
@@ -212,6 +216,15 @@ export default function HudHudLayeredPresentation({
     used.add(src);
     return {src,title:item.title||"Relevant sourced photograph",source:item.source};
    }
+   // If only ONE exact photo exists, reuse it for an adjacent relevant beat
+   // rather than going back to a full-screen empty slide. Prefer fresh above.
+   for(const item of candidates){
+    if(!item)continue;
+    const src=safeGalleryUrl("thumbnailUrl" in item?item.thumbnailUrl:null)||safeGalleryUrl(item.imageUrl);
+    if(!src||blockedPhotos.has(src)||
+     !hudHudApprovedPlaceVisual(src,visualQuestion,line.content))continue;
+    return {src,title:item.title||"Relevant sourced photograph",source:item.source};
+   }
    // Editorial illustration only when a known, relevant sourced photo exists.
    const curated=topical?.photo;
    const url=curated&&safeGalleryUrl(curated.imageUrl);
@@ -235,7 +248,7 @@ export default function HudHudLayeredPresentation({
  // A silent gallery or concluding slide should keep the last TOPIC-MATCHED
  // photograph; don't replace a factual source with HudHud's mascot.
  const currentNamedPlace=hudHudNamedSceneSubject(scenes[visualIndex]?.narration||"");
- const currentBrand=/\b(?:lamborghin(?:i|is)|lambo|ferraris?|mustang|porsche|tesla|mercedes|bmw)\b/i.test(
+ const currentBrand=/\b(?:lamborghin(?:i|is)|lambo|ferraris?|mustang|porsche|tesla|mercedes|bmw|toyota|supra|nissan|honda)\b/i.test(
   scenes[visualIndex]?.narration||"");
  const activeBeatCategory=sceneVisualTopics[visualIndex]?.topic||"unmatched";
  // Only carry the previous image forward within the SAME visual category.
@@ -307,6 +320,22 @@ export default function HudHudLayeredPresentation({
   const timer=window.setTimeout(()=>setPreviousPicture(null),HUDHUD_IMAGE_DISSOLVE_MS+100);
   return()=>window.clearTimeout(timer);
  },[previousPicture?.src,photo?.src,loadedPhotoSrc]);
+ useEffect(()=>{
+  if(!photo?.src)return;
+  let live=true;
+  const img=new Image();
+  img.onload=()=>{
+   if(!live)return;
+   // Decode before revealing. A loaded URL alone is not a rendered photo.
+   const ready=()=>{if(live)setLoadedPhotoSrc(photo.src)};
+   if(typeof img.decode==="function")void img.decode().then(ready).catch(ready);
+   else ready();
+  };
+  img.onerror=()=>{if(live)imageLoadFailed(photo.src)};
+  img.src=photo.src;
+  if(img.complete&&img.naturalWidth>0)img.onload?.(new Event("load"));
+  return()=>{live=false;img.onload=null;img.onerror=null};
+ },[photo?.src]);
  useEffect(()=>{
   const next=perScenePhotos[visualIndex+1];
   if(!next?.src)return;
@@ -415,7 +444,12 @@ export default function HudHudLayeredPresentation({
  // its final slide for unverified AI art or HudHud's own bird logo.
  const showGenerated=Boolean(closingIllustration&&visualIndex===scenes.length-1&&
   !line.profileAvatar&&!verseData&&!qibla&&!map&&!videoMode);
- const mediaKind=line.profileAvatar?"avatar":verseData?"verse":qibla?"qibla":map?"map":videoMode?"video":showGenerated?"generated":photo?"photo":"topic";
+ // Do not waste the user's entire iPhone viewport on the static "Finding
+ // Photos" canvas. Show the real answer immediately, and reveal a photo
+ // only after its remote pixels are loaded/decoded.
+ const hasLoadedPicture=Boolean(photo&&(loadedPhotoSrc===photo.src||
+  previousPicture?.src));
+ const mediaKind=line.profileAvatar?"avatar":verseData?"verse":qibla?"qibla":map?"map":videoMode?"video":showGenerated?"generated":photo&&hasLoadedPicture?"photo":"none";
  const groupCount=Math.max(1,Math.ceil(mediaPhotos.length/3));
  const galleryPhotos=mediaExpanded&&mediaPhotos.length>=2
   ?mediaPhotos.slice(photoPage*3,photoPage*3+3):[];
