@@ -200,7 +200,10 @@ export default function HudHudLayeredPresentation({
   }
   if(recentPresentedPhotos.length>32)recentPresentedPhotos.splice(0,recentPresentedPhotos.length-32);
  },[presentationKey,perScenePhotos]);
- const photo=perScenePhotos[visualIndex]||
+ // A silent gallery or concluding slide should keep the last TOPIC-MATCHED
+ // photograph; don't replace a factual source with HudHud's mascot.
+ const lastRelevantPhoto=[...perScenePhotos.slice(0,visualIndex)].reverse().find((item):item is Photo=>Boolean(item))||null;
+ const photo=perScenePhotos[visualIndex]||lastRelevantPhoto||
   (chosen===liveIndex&&fallbackPhoto?.src&&hudHudPhotoIsRelevant(fallbackPhoto.title||"",visualQuestion,scene?.narration||"")&&
    !blockedPhotos.has(fallbackPhoto.src)&&
     hudHudApprovedPlaceVisual(fallbackPhoto.src,visualQuestion,line.content)&&
@@ -321,7 +324,7 @@ export default function HudHudLayeredPresentation({
  // its final slide for unverified AI art or HudHud's own bird logo.
  const showGenerated=Boolean(closingIllustration&&!mediaPlan.subject&&visualIndex===scenes.length-1&&
   !line.profileAvatar&&!verseData&&!qibla&&!map&&!videoMode);
- const mediaKind=line.profileAvatar?"avatar":verseData?"verse":qibla?"qibla":map?"map":videoMode?"video":showGenerated?"generated":photo?"photo":mediaPlan.subject?"topic":"bird";
+ const mediaKind=line.profileAvatar?"avatar":verseData?"verse":qibla?"qibla":map?"map":videoMode?"video":showGenerated?"generated":photo?"photo":"topic";
  const groupCount=Math.max(1,Math.ceil(mediaPhotos.length/3));
  const galleryPhotos=mediaExpanded&&mediaPhotos.length>=3
   ?mediaPhotos.slice(photoPage*3,photoPage*3+3):[];
@@ -332,12 +335,16 @@ export default function HudHudLayeredPresentation({
  const mediaSummary=describeHudHudMedia(mediaPlan.subject,mediaPhotos,
   relevantVideos.length?relevantVideos:video?[{title:video.title}]:[]);
  const activeText=scene?.kind==="verse"?scene.verse.english:scene?.kind==="hadith"?scene.hadith.excerpt:
-  scene?.kind==="passage"?scene.narration:scene?.kind==="answer"?scene.text:scene?scene.narration:line.content;
- const displayText=plain(activeText);
+  scene?.kind==="passage"?scene.narration:scene?.kind==="answer"?scene.text:scene?.narration||"";
+ // A quiet image-expanded/gallery beat must not show a boilerplate placeholder
+ // in the speech card. Preserve the real narration already spoken instead.
+ const lastNarratedScene=[...scenes.slice(0,chosen+1)].reverse().find(item=>item.narration.trim());
+ const displayText=plain(activeText||lastNarratedScene?.narration||line.content);
  // Glass card describes the image, never repeats narration or overlays Arabic.
  const imageDescription=photo?.title?.trim()||"";
- const contextText=verseData?(scene?.kind==="verse"?"":plain(verseData.english)):photo?"":mediaPlan.subject?"Finding relevant imagery for "+mediaPlan.subject:"Visual companion to HudHud's answer";
- const contextLabel=verseData?"QUR’AN · "+verseData.key:photo?"SOURCE IMAGE · "+(photo.source||"WEB SOURCE"):mediaPlan.subject?"TOPIC · "+mediaPlan.subject:"HUDHUD · VISUAL COMPANION";
+ const contextText=verseData?(scene?.kind==="verse"?"":plain(verseData.english)):photo?"":mediaPlan.subject?
+  "Searching for a verified photograph of "+mediaPlan.subject:"";
+ const contextLabel=verseData?"QUR’AN · "+verseData.key:photo?"SOURCE IMAGE · "+(photo.source||"WEB SOURCE"):mediaPlan.subject?"TOPIC · "+mediaPlan.subject:"HUDHUD · STORY";
  const activeChar=(storyboard?.playing||playbackPaused)&&chosen===liveIndex?Math.min(Math.max(storyboard?.activeChar??0,0),activeText.length):0;
  const spokenChars=activeChar?plain(activeText.slice(0,activeChar)).length:0;
  const go=(direction:number)=>{
@@ -427,14 +434,12 @@ export default function HudHudLayeredPresentation({
        <img className="hldPhotoCurrent" key={photo.src} src={photo.src} alt={photo.title||"Relevant source photo"} loading="eager" referrerPolicy="no-referrer"
          onError={()=>imageLoadFailed(photo.src)}/>
       </div>{photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
-    mediaKind==="topic"?<div className="hldTopicCanvas" aria-label={"Finding accurate visual references for "+mediaPlan.subject}>
-       <span className="hldTopicKicker">HUDHUD · EXPLORING</span>
-       <strong>{mediaPlan.subject}</strong>
-       <span className="hldTopicCaption">Finding a verified, relevant photograph</span>
-      </div>:
-    <div className="hldBirdCanvas" aria-label="HudHud bird visual companion — illustration, not a source photograph">
-       <img src="/assets/hudhud-logo.PNG" alt="HudHud white and purple bird" loading="eager"/>
-       <span>HUDHUD · YOUR VISUAL COMPANION</span>
+    <div className="hldTopicCanvas" aria-label={mediaPlan.subject?
+     "Finding accurate visual references for "+mediaPlan.subject:"HudHud spoken explanation"}>
+       <span className="hldTopicKicker">HUDHUD · PRESENTING</span>
+       <strong>{mediaPlan.subject||"Your story"}</strong>
+       <span className="hldTopicCaption">{mediaPlan.subject?
+        "Verified source photograph pending":"Following HudHud's narration"}</span>
       </div>}
   </div>
   {mediaKind==="photo"&&mediaPhotos.length>1&&<button type="button" className="hldExpandGallery" aria-expanded={mediaExpanded}
@@ -507,7 +512,7 @@ export default function HudHudLayeredPresentation({
        <small>English translation · {scene.verse.translation}</small>
      </div>}
     {scene?.kind==="hadith"&&<small className="hldSource">{scene.hadith.collection} {scene.hadith.number}</small>}
-    <p>{displayText?(spokenChars>0?<><mark>{displayText.slice(0,spokenChars)}</mark>{displayText.slice(spokenChars)}</>:displayText):"HudHud is showing this image. Continue to hear the next part of the story."}</p>
+    <p>{displayText?(spokenChars>0?<><mark>{displayText.slice(0,spokenChars)}</mark>{displayText.slice(spokenChars)}</>:displayText):"Your answer is being prepared."}</p>
     {scene?.kind==="hadith"&&<a href={scene.hadith.sourceUrl} target="_blank" rel="noopener noreferrer">Verify hadith ↗</a>}
    </div>
   </article>
