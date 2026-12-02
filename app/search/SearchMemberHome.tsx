@@ -911,6 +911,14 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
        aria-label={awaitingConfirmation?"Confirm your spoken answer and send to HudHud":"Ask HudHud"}
        title={awaitingConfirmation?"Tap to confirm, or say HudHud confirm it":"Send to HudHud"}>↗</button>
     </form>
+    {/* Accessible state remains available without a second visual microphone prompt. */}
+    {(speechPending||micPermission==="denied"||micPermission==="needs-tap"||paused)&&
+     <span className="sr-only" aria-live="polite">
+      {speechPending?"Preparing HudHud voice…":
+       micPermission==="denied"||micPermission==="needs-tap"?
+        "Enable microphone to speak from the Say anything menu":
+       paused?"Microphone paused. Open Say anything to resume listening.":null}
+     </span>}
     {awaitingConfirmation&&<span className="smhVoiceConfirmHint" role="status">Heard you · tap ↗ or say “HudHud, confirm it”</span>}
     {listening&&<div className={"smhVoiceLine smhVoiceLineListening smhListenPhase"+listeningIntroPhase+(micEnabledByTap.current?" smhMicTapGlide":"")} aria-label="HudHud microphone is listening">
       <div className="smhListeningControls">
