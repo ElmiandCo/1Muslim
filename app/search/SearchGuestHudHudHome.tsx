@@ -40,6 +40,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  const stop=()=>{
   ++epoch.current;pauseRef.current=false;resumeGate.current?.();resumeGate.current=null;
   player.current?.stop();setPaused(false);setSpeaking(false);
+  setStoryboard(previous=>previous?{...previous,playing:false,activeChar:-1}:previous);
  };
  const unpause=()=>pauseRef.current?new Promise<void>(resolve=>{resumeGate.current=resolve}):Promise.resolve();
  const play=async(answer:HudHudLine,startAt=0)=>{
