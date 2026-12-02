@@ -231,7 +231,7 @@ export function useHudHudCardPositions(storageKey:string){
   landingTimer.current=setTimeout(()=>setLanding({media:null,text:null}),kind==="media"&&rerouted?1080:760);
  };
  const gripProps=(kind:HudHudCardKind)=>{
-  if(kind==="media")return {
+  const mediaButtonProps={
    type:"button" as const,className:"hldDragGrip",
    title:mediaCompact?"Expand photo and return it to the top":"Make photo slightly smaller for moving",
    "aria-label":mediaCompact?"Expand HudHud photo and dock it at the top":"Make HudHud photo smaller for moving",
@@ -300,6 +300,7 @@ export function useHudHudCardPositions(storageKey:string){
    glide(kind,target.detour);
    save(kind==="text"?target.dock:textDock);
   };
+  if(kind==="media")return mediaButtonProps;
   return {type:"button" as const,className:"hldDragGrip",
    title:"Drag to move · arrows to nudge · Esc to reset",
    "aria-label":"Move HudHud "+(kind==="media"?"image":"speech")+" card. Drag, use arrow keys, or Escape to reset.",
