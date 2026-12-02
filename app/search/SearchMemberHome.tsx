@@ -864,7 +864,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       interruptionReady={bargeInActive} voiceOn={voiceOn} liveTranscript={liveTranscript} heardTurns={heardTurns}
       onToggleMic={()=>{if(bargeInActive&&!listening){setPaused(true);stopRecognition();return}toggleMic()}}
       onToggleVoice={toggleVoice}
-      onStopSpeaking={()=>{stopAudio();setHomeStoryboard(current=>current?{...current,playing:false}:current)}}/></div>
+      onStopSpeaking={()=>{stopAudio();setHomeStoryboard(current=>current?{...current,playing:false}:current)}}
+      onPlaySpeaking={retryLastVoice}
+      canPlaySpeaking={Boolean(voiceOn&&(homeImageReply.current||lastSpokenText.current))}/></div>
     <form className={"smhSearchForm"+(awaitingConfirmation?" smhReadyToSend":"")+(gentleSearchMotion?" smhSearchBreathe":"")} onSubmit={submit} role="search" aria-label="Search with HudHud">
       <span className="smhAvatar" aria-label="Your profile avatar"><img src={avatar(member)} alt=""/></span>
       <div className="smhInputWrap">
