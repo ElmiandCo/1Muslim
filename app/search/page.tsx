@@ -80,6 +80,7 @@ export default function SearchHub() {
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState("");
   const searchField=useRef<HTMLInputElement>(null);
+  const voiceDraftOwnsSearch=useRef(false);
   const requestCount=useRef(0);
   const [compactHeader,setCompactHeader]=useState(false);
   const [hudhudDocked,setHudhudDocked]=useState(false);
@@ -389,7 +390,7 @@ export default function SearchHub() {
         <form className="dsSearchForm" role="search" aria-hidden={showAuth} onSubmit={e=>{e.preventDefault();if(showAuth)return;if(homeMode){const text=query.trim();if(text){setGuestQuestion(old=>({text,id:old.id+1}));try{sessionStorage.setItem(HOME_GALLERY_SEARCH_KEY,text)}catch{}}}else commit(query);}}>
           <span aria-hidden="true">⌕</span>
           <input ref={searchField} type="search" autoComplete="off" aria-label="Search all of 1Muslim" placeholder="Search 1Muslim with HudHud" value={query}
-            onChange={e=>setQuery(e.target.value)} />
+            onChange={e=>{voiceDraftOwnsSearch.current=false;setQuery(e.target.value)}} />
           {query&&<button className="dsClear" type="button" aria-label="Clear search" onClick={clear}>×</button>}
           {homeMode&&query.trim()&&<button type="submit" className="dsGuestSend" aria-label="Ask HudHud about your search">↗</button>}
           <button type="button" className={"dsHudDock"+(hudhudDocked?" isDocked":"")} aria-label={hudhudDocked?"Ask HudHud AI search assistant":"HudHud is getting ready"} title="Ask HudHud" aria-hidden={!homeMode} tabIndex={homeMode?0:-1} disabled={!homeMode||!hudhudDocked} onClick={()=>void openHudHud()}>
@@ -429,7 +430,12 @@ export default function SearchHub() {
       {homeMode&&<div className="dsHomeIntro">
         <FridayOwnershipCelebration/>
         {account==="guest"?<SearchGuestHudHudHome question={guestQuestion.text} requestId={guestQuestion.id} voiceOn={guestVoice} onOpenResults={term=>commit(term,"push")}
-            onVoiceDraft={text=>{if(document.activeElement!==searchField.current)setQuery(text)}}/>:
+            onVoiceDraft={text=>{
+             if(document.activeElement===searchField.current)return;
+             // Never erase a user's manually typed, unsent search.
+             if(text){voiceDraftOwnsSearch.current=true;setQuery(text)}
+             else if(voiceDraftOwnsSearch.current){voiceDraftOwnsSearch.current=false;setQuery("")}
+            }}/> :
          <SearchHudHudCardStack introText="As-salamu alaykum. I'm HudHud. Ask me what you would like to explore today."/>}
         {recent.length>0&&<section className="dsRecent" aria-labelledby="dsRecentTitle">
           <div className="dsSectionHead"><div><h2 id="dsRecentTitle">Recent searches</h2></div>
