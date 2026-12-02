@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
 import {chooseHudHudAmbientVisual} from "../app/lib/hudhud-presenter-plan.ts";
-import {hudHudImageSubject,hudHudImageTopics} from "../app/lib/hudhud-image-subject.ts";
+import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
+const {hudHudImageSubject,hudHudImageTopics}=hudHudMediaTestModules().subject;
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const card=read("app/search/SearchHudHudCardStack.tsx");
