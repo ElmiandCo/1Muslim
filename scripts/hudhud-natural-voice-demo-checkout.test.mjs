@@ -54,7 +54,7 @@ test("naturally adapt tone only from explicit preference and contextual topics",
  assert.equal(hudHudExplicitStyle("HudHud, talk professionally"),"professional");
  assert.equal(hudHudExplicitStyle("Hey girl what's up"),null,"casual speech cannot silently rewrite member memory");
  assert.equal(hudHudRevisionIntent("also consider this new factor"),true);
- assert.equal(hudHudRevisionIntent("Wait, actually correct that date"),false);
+ assert.equal(hudHudRevisionIntent("Wait, actually correct that date"),true);
  assert.equal(hudHudRevisionIntent("why is the sky blue"),false);
  const context=read("app/api/hudhud/context/route.ts");
  assert.match(context,/action==="set-style"/);
