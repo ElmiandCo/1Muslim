@@ -121,7 +121,7 @@ export default function SearchHudHudCardStack({
  },[liveTranscript,heardText]);
  useEffect(()=>()=>{if(speechEchoTimer.current!==null)clearTimeout(speechEchoTimer.current)},[]);
  const hasReply=Boolean(line?.content.trim());
- const commandCenter=forceCommandCenter||searchedBefore||hasReply||preparing||Boolean(question.trim())||Boolean(liveTranscript.trim())||Boolean(errorMessage.trim());
+ const commandCenter=searchedBefore||hasReply||preparing||Boolean(question.trim())||Boolean(liveTranscript.trim())||Boolean(errorMessage.trim())||forceCommandCenter;
  useEffect(()=>{
   if(!hasReply&&!preparing&&!question.trim())return;
   setSearchedBefore(true);
