@@ -5,6 +5,8 @@ import ProfileQiblaCompass from "./ProfileQiblaCompass";
 import {useHudHudCardPositions,type HudHudCardPositions} from "./useHudHudCardPositions";
 import HudHudVerseCard from "./HudHudVerseCard";
 import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
+import {HUDHUD_VISUAL_IDLE_MS,HUDHUD_NIGHT_LIGHT_MS,hudHudNextImageHoldMs,hudHudNightCueAt,hudHudShouldRotateImages} from "../lib/hudhud-visual-cadence";
+import {HUDHUD_VOICE_INPUT_EVENT} from "../lib/hudhud-photo-dismiss";
 
 import {safeGalleryUrl} from "../search/search-home-gallery-data";
 import {useHudHudTopicImages} from "../search/useHudHudTopicImages";
@@ -229,7 +231,26 @@ export default function HudHudLayeredPresentation({
     hudHudApprovedPlaceVisual(fallbackPhoto.src,visualQuestion,line.content)&&
     !perScenePhotos.slice(0,chosen).some(item=>item?.src===fallbackPhoto.src)?
     fallbackPhoto:null);
- const photo=pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?pinnedPhoto:automaticPhoto;
+ // The storyboard already changes images between narrated topics. Within a
+ // longer single topic, occasionally rotate ONLY accurate, credited matches.
+ // A pinned photo always wins; mismatched images never enter this sequence.
+ const visualBeatKey=presentationKey+"|"+visualIndex;
+ const [visualBeat,setVisualBeat]=useState<{key:string;step:number}>({key:"",step:0});
+ const visualStep=visualBeat.key===visualBeatKey?visualBeat.step:0;
+ const rotationCandidates=mediaPhotos.filter(item=>{
+  const src=safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl);
+  return Boolean(src&&!blockedPhotos.has(src)&&
+   hudHudPhotoIsRelevant(item.title,visualQuestion,scenes[visualIndex]?.narration||"")&&
+   hudHudCarBrandMatches(item.title,scenes[visualIndex]?.narration||"")&&
+   hudHudApprovedPlaceVisual(src,visualQuestion,line.content)&&
+   (!currentNamedPlace||hudHudSourceMatchesSubject(item.title,currentNamedPlace)));
+ });
+ const rotated=visualStep>0&&rotationCandidates.length>1?
+  rotationCandidates[visualStep%rotationCandidates.length]:null;
+ const rotatedSrc=rotated&&(safeGalleryUrl(rotated.thumbnailUrl)||safeGalleryUrl(rotated.imageUrl));
+ const rotatingPhoto=rotated&&rotatedSrc?{src:rotatedSrc,title:rotated.title,source:rotated.source}:null;
+ const photo=pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?pinnedPhoto:
+  rotatingPhoto||automaticPhoto;
  // Reset cross-answer photos, so an old Mustang cannot linger under an
  // unrelated Lamborghini request while the new source photo is loading.
  // Keep the outgoing sourced picture beneath the incoming one for the
@@ -246,7 +267,7 @@ export default function HudHudLayeredPresentation({
   if(old?.src===photo?.src)return;
   if(old)setPreviousPicture(old);
   lastPicture.current=photo||null;
-  const timer=window.setTimeout(()=>setPreviousPicture(null),540);
+  const timer=window.setTimeout(()=>setPreviousPicture(null),1_100);
   return()=>window.clearTimeout(timer);
  },[photo?.src,presentationKey]);
  const mapLink=map?safeDestination(map.href):null;
@@ -353,6 +374,69 @@ export default function HudHudLayeredPresentation({
  const showGenerated=Boolean(closingIllustration&&visualIndex===scenes.length-1&&
   !line.profileAvatar&&!verseData&&!qibla&&!map&&!videoMode);
  const mediaKind=line.profileAvatar?"avatar":verseData?"verse":qibla?"qibla":map?"map":videoMode?"video":showGenerated?"generated":photo?"photo":"topic";
+ // Do not rotate during religious text, movies, user browsing, a hidden tab,
+ // reduced-motion preference, or manual review of an individual photo.
+ useEffect(()=>{
+  const allowed=hudHudShouldRotateImages({
+   hasMultipleRelevantImages:rotationCandidates.length>1,playing:Boolean(storyboard?.playing),
+   paused:playbackPaused,browsing,pinned:Boolean(pinnedPhoto),expanded:mediaExpanded,
+   modalOpen:showMediaInfo,videoActive:videoMode||videoPlaying||showGenerated,
+   scriptureActive:Boolean(verseData||qibla||map||line.profileAvatar),
+   pageHidden:document.hidden,
+   reducedMotion:window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  });
+  if(!allowed)return;
+  const timer=window.setTimeout(()=>{
+   if(document.hidden)return;
+   setVisualBeat(old=>({key:visualBeatKey,step:old.key===visualBeatKey?old.step+1:1}));
+  },hudHudNextImageHoldMs(visualStep));
+  return()=>window.clearTimeout(timer);
+ },[visualBeatKey,visualStep,rotationCandidates.length,storyboard?.playing,
+  playbackPaused,browsing,pinnedPhoto,mediaExpanded,showMediaInfo,videoMode,
+  videoPlaying,showGenerated,verseData,qibla,map,line.profileAvatar]);
+
+ // Quiet-mode check-in: a 60-second pause offers Qur'an/DeepWatch paths.
+ // No unsolicited sound, tracking, recording or forced microphone restart.
+ // A 3-second visual night cue is gentle, local-clock based and dismissible.
+ const [idleOffer,setIdleOffer]=useState(false);
+ const [nightCue,setNightCue]=useState(false);
+ useEffect(()=>{
+  let idleTimer:number|undefined,nightTimer:number|undefined,offerTimer:number|undefined;
+  const cancel=()=>{
+   window.clearTimeout(idleTimer);window.clearTimeout(nightTimer);
+   window.clearTimeout(offerTimer);
+  };
+  const begin=()=>{
+   cancel();setIdleOffer(false);setNightCue(false);
+   if(document.hidden||storyboard?.playing||speaking||videoPlaying||verseReciting||playbackPaused)return;
+   idleTimer=window.setTimeout(()=>{
+    if(document.hidden)return;
+    setIdleOffer(true);
+    if(hudHudNightCueAt(new Date().getHours())){
+     setNightCue(true);
+     nightTimer=window.setTimeout(()=>setNightCue(false),HUDHUD_NIGHT_LIGHT_MS);
+    }
+    offerTimer=window.setTimeout(()=>setIdleOffer(false),15_000);
+   },HUDHUD_VISUAL_IDLE_MS);
+  };
+  const activity=(event:Event)=>{
+   if((event.target as Element|null)?.closest?.(".hldIdleOffer"))return;
+   begin();
+  };
+  const visible=()=>begin();
+  begin();
+  window.addEventListener("pointerdown",activity,{passive:true});
+  window.addEventListener("keydown",activity);
+  window.addEventListener(HUDHUD_VOICE_INPUT_EVENT,activity);
+  document.addEventListener("visibilitychange",visible);
+  return()=>{
+   cancel();
+   window.removeEventListener("pointerdown",activity);
+   window.removeEventListener("keydown",activity);
+   window.removeEventListener(HUDHUD_VOICE_INPUT_EVENT,activity);
+   document.removeEventListener("visibilitychange",visible);
+  };
+ },[presentationKey,storyboard?.playing,speaking,videoPlaying,verseReciting,playbackPaused]);
  const groupCount=Math.max(1,Math.ceil(mediaPhotos.length/3));
  const galleryPhotos=mediaExpanded&&mediaPhotos.length>=3
   ?mediaPhotos.slice(photoPage*3,photoPage*3+3):[];
@@ -428,7 +512,7 @@ export default function HudHudLayeredPresentation({
    }
  };
  const bringForward=(layer:"text"|"media")=>{setFront(layer);drag.setFront(layer)};
- return <section ref={node=>{if(!cardDrag)ownCardDrag.stageRef.current=node}} className="hldDeck" data-front={cardDrag?drag.front:front} data-media={mediaKind} data-inline-photos={inlinePhotos.length?"true":"false"} data-pinned={pinnedPhoto?"true":"false"} data-expanded={mediaExpanded&&mediaKind==="photo"?"true":"false"}
+ return <section ref={node=>{if(!cardDrag)ownCardDrag.stageRef.current=node}} className="hldDeck" data-night-cue={nightCue?"true":"false"} data-front={cardDrag?drag.front:front} data-media={mediaKind} data-inline-photos={inlinePhotos.length?"true":"false"} data-pinned={pinnedPhoto?"true":"false"} data-expanded={mediaExpanded&&mediaKind==="photo"?"true":"false"}
   data-resting={Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking)} aria-label="HudHud floating image, context and narration cards"
    onTouchStart={touchBegin} onTouchEnd={touchFinish} onTouchCancel={()=>{touchStart.current=null}}
    onKeyDown={keyNav}>
@@ -585,6 +669,16 @@ export default function HudHudLayeredPresentation({
     {scene?.kind==="hadith"&&<a href={scene.hadith.sourceUrl} target="_blank" rel="noopener noreferrer">Verify hadith ↗</a>}
    </div>
   </article>
+  {idleOffer&&<aside className="hldIdleOffer" aria-label="HudHud quiet check-in">
+    <button type="button" className="hldIdleDismiss" onClick={()=>{setIdleOffer(false);setNightCue(false)}} aria-label="Dismiss HudHud check-in">×</button>
+    <strong>Still exploring?</strong>
+    <p>I was just checking whether you're still here. Sorry to interrupt. I'll be quiet until you're ready.</p>
+    <div className="hldIdleChoices">
+     {onDescribeMedia&&<button type="button" onClick={()=>{setIdleOffer(false);onDescribeMedia("Sorry to interrupt. I was checking whether you were still here. I'll be quiet now. You can explore the Qur'an or watch Qur'an videos on DeepWatch.")}}>▶ Hear HudHud</button>}
+     <a href="/quran-library">Read or play Qur’an</a>
+     <a href="/deepwatch">Explore Qur’an videos</a>
+    </div>
+   </aside>}
   <span className="hldSrOnly">Swipe left or right to explore previous or upcoming presentation slides. HudHud automatically returns to the live slide after a short pause.</span>
   <span className="hldSrOnly" aria-live="polite">{browsing?"Selected presentation slide "+(chosen+1):speaking?"HudHud is speaking":""}</span>
  </section>;
