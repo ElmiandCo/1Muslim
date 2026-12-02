@@ -349,6 +349,9 @@ export default function SearchHub() {
     }));
   },[homeMode,resultsNight]);
   const showAuth=authMode!==null;
+  // Guest landing keeps its original utility controls and HudHud presentation.
+  // The classic search/AI Overview header belongs ONLY to full results/auth.
+  const guestLanding=homeMode&&!showAuth&&account==="guest";
   // Sign-in keeps users on the actual Search Home, not a second Profile page.
   // Full directory results remain available on explicit /search?q= deep links.
   if(entryIntro==="open"&&!showAuth&&!submitted.trim()&&!query.trim())
@@ -358,7 +361,7 @@ export default function SearchHub() {
   if(!showAuth&&!submitted.trim()&&!query.trim()&&accessChoice==="show")
     return <HomeHudHudAccessGate onYes={()=>chooseHomeAccess(true)} onNo={()=>chooseHomeAccess(false)}/>;
   if(account==="member"&&!showAuth&&!fullResultsOpen)return <SearchMemberHome onSignOut={signOut} onOpenResults={term=>commit(term,"push")}/>;
-  return <main ref={magneticRoot} className={"dsPage "+(homeMode&&!showAuth?" dsGuestEditorialFit":"")+(homeMode?"dsHomeMode dsIntro"+(introStage==="pending"?"Pending":introStage==="playing"?"Playing":"Done"):"dsResultsMode "+(resultsNight?"dsResultsNight":"dsResultsDay"))+(showAuth?" dsInlineAuthOpen":"")+(authLeaving?" dsInlineAuthLeaving":"")}>
+  return <main ref={magneticRoot} className={"dsPage "+(homeMode&&!showAuth?" dsGuestEditorialFit ":"")+(homeMode?"dsHomeMode dsIntro"+(introStage==="pending"?"Pending":introStage==="playing"?"Playing":"Done"):"dsResultsMode "+(resultsNight?"dsResultsNight":"dsResultsDay"))+(showAuth?" dsInlineAuthOpen":"")+(authLeaving?" dsInlineAuthLeaving":"")}>
     <nav className="dsHomeUtilities" aria-label="Account shortcuts">
       <button type="button" className="dsUtilityButton dsGuestVoice" aria-label={guestVoice?"Mute HudHud voice":"Enable HudHud voice"} title={guestVoice?"HudHud voice on":"HudHud voice off"} aria-pressed={guestVoice} onClick={switchGuestVoice}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4"/>{guestVoice?<><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>:<path d="m17 9 5 6m0-6-5 6"/>}</svg>
@@ -382,7 +385,40 @@ export default function SearchHub() {
       </button>
       </>:null}
     </nav>
-    <header className={"dsHeader"+(compactHeader?" dsHeaderCompact":"")}>
+    {guestLanding&&<form className="dsGuestHomeSearch" role="search"
+      aria-label="Search 1Muslim with HudHud"
+      onSubmit={event=>{
+        event.preventDefault();
+        const text=query.trim();
+        if(!text)return;
+        // Keep the visitor on the existing illustrated HudHud presentation.
+        // The source/result tabs remain available only via All search results.
+        setGuestQuestion(old=>({text,id:old.id+1}));
+        try{sessionStorage.setItem(HOME_GALLERY_SEARCH_KEY,text)}catch{}
+        searchField.current?.blur();
+      }}>
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
+        strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="10.7" cy="10.7" r="6.4"/><path d="m15.7 15.7 5.1 5.1"/>
+      </svg>
+      <input ref={searchField} type="search" autoComplete="off"
+        aria-label="Ask HudHud or search 1Muslim"
+        placeholder="Search 1Muslim with HudHud" value={query}
+        onChange={event=>setQuery(event.target.value)} maxLength={900}/>
+      {query&&<button type="button" className="dsGuestHomeClear"
+        aria-label="Clear guest search" onClick={()=>{
+          setQuery("");setGuestQuestion(old=>({text:"",id:old.id+1}));
+          searchField.current?.focus();
+        }}>×</button>}
+      <button type="submit" className="dsGuestHomeSend" disabled={!query.trim()}
+        aria-label="Ask HudHud about this search">
+        <svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
+         strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+         <path d="m5 19 14-14M8 5h11v11"/>
+        </svg>
+      </button>
+    </form>}
+    {!guestLanding&&<header className={"dsHeader"+(compactHeader?" dsHeaderCompact":"")}>
       <h1 className="dsHomeBrand" aria-hidden={!homeMode}><AnimatedMuslimBrand/><span className="dsHomeBrandLive" aria-hidden="true">.Live</span></h1>
       <div className="dsHeaderRow">
         <Link href="/search" className="dsBack" aria-label="Back to search home" onClick={e=>{e.preventDefault();showAuth?closeAuth():clear()}}>‹</Link>
@@ -411,12 +447,12 @@ export default function SearchHub() {
           <img src="/assets/hudhud-logo.PNG" alt="" aria-hidden="true"/><span>HudHud</span>
         </button>
       </div>
-    </header>
+    </header>}
 
     {showAuth&&authMode==="shahada"&&<section className="dsAuthShahada" aria-label="Shahada verification">
       {account==="member"?<HudHudShahadaV2 embedded returnTo={authReturn} onComplete={completeShahada} onExit={closeAuth}/>:account==="checking"?<p role="status">Preparing your secure Shahada session…</p>:<div className="dsAuthShahadaWait"><strong>Confirm your email to begin</strong><p>Once your account is verified, sign in here and HudHud will guide your Shahada.</p><button type="button" onClick={()=>openAuth("signin")}>Sign in</button></div>}
     </section>}
-    {!showAuth&&showSuggestions&&<section className="dsSuggestions" aria-label="Search suggestions">
+    {!guestLanding&&!showAuth&&showSuggestions&&<section className="dsSuggestions" aria-label="Search suggestions">
       <span className="dsSectionKicker">SUGGESTED MATCHES</span>
       {suggestions.map(text=><button key={text} type="button" onClick={()=>homeMode? (setQuery(text),setGuestQuestion(old=>({text,id:old.id+1}))):commit(text)}><span className="dsSuggestIcon">⌕</span><span>{text}</span><b aria-hidden="true">↗</b></button>)}
       <button className="dsSuggestSearchAll" type="button" onClick={()=>homeMode?setGuestQuestion(old=>({text:query.trim(),id:old.id+1})):commit(query)}>Ask HudHud about “{query}” <span aria-hidden="true">→</span></button>

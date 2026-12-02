@@ -647,7 +647,7 @@
 .hldPhotoCrossfade .hldPhotoPrevious,.hldPhotoCrossfade .hldPhotoCurrent{
  position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;
 }
-.hldPhotoCrossfade .hldPhotoCurrent{animation:hldVerifiedPhotoDissolve 500ms ease both}
+.hldPhotoCrossfade .hldPhotoCurrent{animation:hldVerifiedPhotoDissolve 1050ms ease-in-out both}
 @keyframes hldVerifiedPhotoDissolve{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.hldPhotoCrossfade .hldPhotoCurrent{animation:none}}
 
