@@ -303,7 +303,7 @@ export function useHudHudCardPositions(storageKey:string){
   if(kind==="media")return mediaButtonProps;
   return {type:"button" as const,className:"hldDragGrip",
    title:"Drag to move · arrows to nudge · Esc to reset",
-   "aria-label":"Move HudHud "+(kind==="media"?"image":"speech")+" card. Drag, use arrow keys, or Escape to reset.",
+   "aria-label":"Move HudHud speech card. Drag, use arrow keys, or Escape to reset.",
    onPointerDown:start,onPointerMove:move,onPointerUp:finish,
    onPointerCancel:finish,onKeyDown:key};
  };
