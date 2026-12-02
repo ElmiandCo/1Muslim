@@ -110,7 +110,7 @@ test("guest landing uses the real docked glass Command Center, not a membership 
  const guest=read("app/search/SearchGuestHudHudHome.tsx");
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/search/search-guest-member-parity.css");
- assert.match(guest,/editorial forceCommandCenter onPause=\{toggle\}/);
+ assert.match(guest,/forceCommandCenter[\s\S]*?editorial onPause=\{toggle\}/);
  assert.match(card,/Boolean\(errorMessage\.trim\(\)\)\|\|forceCommandCenter/);
  assert.match(css,/\.shcStableRoot>\.shcStack \.shcVoiceEntrance\{/);
  assert.match(css,/top:calc\(100% \+ 10px\);bottom:auto/);
