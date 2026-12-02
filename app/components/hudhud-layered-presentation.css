@@ -452,3 +452,7 @@
 @media(forced-colors:active){
  .hldBirdCanvas,.hldContextCard{background:Canvas;color:CanvasText;border:2px solid CanvasText}
 }
+
+/* A silent approved video never renders an empty dark poster. */
+.hldVideoPosterPlaceholder{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:13px}
+.hldVideoPosterPlaceholder .hldVideoBirdFallback{width:min(36%,120px);height:min(42%,125px);object-fit:contain;filter:drop-shadow(0 10px 16px #0005)}
