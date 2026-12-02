@@ -254,6 +254,48 @@ export default function HudHudLayeredPresentation({
   return()=>{active=false;controller.abort()};
  },[quoteKey,scene?.kind]);
  const verseData=scene?.kind==="verse"?scene.verse:verifiedQuote?.key===quoteKey?verifiedQuote:null;
+ // Reuse the Qur'an Reader's audio manifest and Alafasy fallback.
+ // Actual Arabic recitation is only initiated by a user tap, never synthetic speech.
+ const verseKey=verseData?.key||"";
+ const verseAudio=useRef<HTMLAudioElement|null>(null);
+ const [verseReciting,setVerseReciting]=useState(false);
+ const [verseAudioUrl,setVerseAudioUrl]=useState<string|null>(null);
+ const [verseAudioError,setVerseAudioError]=useState(false);
+ useEffect(()=>{
+  verseAudio.current?.pause();verseAudio.current=null;
+  setVerseReciting(false);setVerseAudioUrl(null);setVerseAudioError(false);
+  if(!verseKey)return;
+  const match=/^(\d{1,3}):(\d{1,3})$/.exec(verseKey);
+  if(!match)return;
+  const controller=new AbortController();
+  const params=new URLSearchParams({reciter:"ar.alafasy",chapter:match[1],verse:match[2]});
+  void fetch("/api/quran-audio?"+params,{signal:controller.signal})
+   .then(async res=>res.ok?await res.json() as {available?:boolean;url?:string}:null)
+   .then(data=>{if(!controller.signal.aborted&&data?.available&&data.url?.startsWith("https://"))setVerseAudioUrl(data.url)})
+   .catch(()=>{});
+  return()=>{controller.abort();verseAudio.current?.pause();verseAudio.current=null};
+ },[verseKey]);
+ const stopVerseRecitation=()=>{
+  const clip=verseAudio.current;verseAudio.current=null;
+  if(clip){clip.onended=null;clip.onerror=null;clip.pause()}
+  setVerseReciting(false);
+ };
+ const toggleVerseRecitation=()=>{
+  if(verseAudio.current){stopVerseRecitation();return}
+  const match=/^(\d{1,3}):(\d{1,3})$/.exec(verseKey);
+  if(!match)return;
+  if(storyboard?.playing&&!playbackPaused)onPause?.();
+  window.dispatchEvent(new Event("1muslim:audio-focus"));
+  // Start on the tap: Safari can reject playback after an async fetch.
+  const url=verseAudioUrl||
+   "https://cdn.islamic.network/quran/audio/128/ar.alafasy/"+match[1]+"/"+match[2]+".mp3";
+  const clip=new Audio(url);clip.preload="auto";verseAudio.current=clip;
+  setVerseAudioError(false);
+  clip.onended=()=>{if(verseAudio.current===clip){verseAudio.current=null;setVerseReciting(false)}};
+  clip.onerror=()=>{if(verseAudio.current===clip){verseAudio.current=null;setVerseReciting(false);setVerseAudioError(true)}};
+  void clip.play().then(()=>{if(verseAudio.current===clip)setVerseReciting(true)})
+   .catch(()=>{if(verseAudio.current===clip){verseAudio.current=null;setVerseReciting(false);setVerseAudioError(true)}});
+ };
  const mediaKind=line.profileAvatar?"avatar":verseData?"verse":qibla?"qibla":map?"map":videoMode?"video":photo?"photo":"bird";
  const groupCount=Math.max(1,Math.ceil(mediaPhotos.length/3));
  const galleryPhotos=mediaExpanded&&mediaPhotos.length>=3
@@ -267,10 +309,10 @@ export default function HudHudLayeredPresentation({
  const activeText=scene?.kind==="verse"?scene.verse.english:scene?.kind==="hadith"?scene.hadith.excerpt:
   scene?.kind==="passage"?scene.narration:scene?.kind==="answer"?scene.text:scene?scene.narration:line.content;
  const displayText=plain(activeText);
+ // Glass card describes the image, never repeats narration or overlays Arabic.
  const imageDescription=photo?.title?.trim()||"";
- // Context stays source-backed and the narration excerpt is verbatim.
- const contextText=plain(verseData?.english||activeText||line.content).slice(0,155);
- const contextLabel=verseData?"QUR’AN · "+verseData.key:photo?"IMAGE CONTEXT · "+(photo.source||"WEB SOURCE"):"HUDHUD · VISUAL COMPANION";
+ const contextText=verseData?"":photo?"":mediaPlan.subject?"Exploring "+mediaPlan.subject:"Visual companion to HudHud's answer";
+ const contextLabel=verseData?"QUR’AN · "+verseData.key:photo?"ILLUSTRATIVE IMAGE · "+(photo.source||"WEB SOURCE"):"HUDHUD · VISUAL COMPANION";
  const activeChar=(storyboard?.playing||playbackPaused)&&chosen===liveIndex?Math.min(Math.max(storyboard?.activeChar??0,0),activeText.length):0;
  const spokenChars=activeChar?plain(activeText.slice(0,activeChar)).length:0;
  const go=(direction:number)=>{
@@ -357,7 +399,7 @@ export default function HudHudLayeredPresentation({
        <span>HUDHUD · YOUR VISUAL COMPANION</span>
       </div>}
   </div>
-  {mediaPhotos.length>1&&<button type="button" className="hldExpandGallery" aria-expanded={mediaExpanded}
+  {mediaKind==="photo"&&mediaPhotos.length>1&&<button type="button" className="hldExpandGallery" aria-expanded={mediaExpanded}
     onClick={()=>{setMediaExpanded(value=>!value);setPhotoPage(0);setBrowsing(true)}}>
     {mediaExpanded?"↙ Back to cards":"↗ Expand images"}
    </button>}
@@ -393,23 +435,32 @@ export default function HudHudLayeredPresentation({
     </ol>}
     {onDescribeMedia&&<button type="button" className="hldMediaSpeak" onClick={()=>onDescribeMedia(mediaSummary)}>▶ Hear HudHud describe</button>}
    </aside>}
-  <aside className="hldContextCard" aria-label="HudHud visual context and current narration excerpt">
+  <aside className="hldContextCard" aria-label={verseData?"Verified Qur'an source and recitation controls":"HudHud image context"}>
     <span className="hldContextLabel">{contextLabel}</span>
-    {imageDescription&&<strong className="hldImageDescription">{imageDescription}</strong>}
-    <p>{spokenChars>0&&spokenChars<contextText.length?<><mark>{contextText.slice(0,spokenChars)}</mark>{contextText.slice(spokenChars)}</>:contextText||"I’m here and ready to help you explore."}</p>
-    {mediaKind==="bird"&&<small>HudHud artwork · waiting for a suitable image</small>}
+    {!verseData&&imageDescription&&<strong className="hldImageDescription">{imageDescription}</strong>}
+    {!verseData&&contextText&&<p>{contextText}</p>}
+    {verseData?<div className="hldVerseAudioControls">
+      <small>Verified Arabic · {verseData.translation} English translation below</small>
+      <button type="button" className="hldVersePlay" onClick={toggleVerseRecitation}
+       aria-label={verseReciting?"Stop Arabic Qur'an recitation":"Hear Arabic Qur'an recitation"}>
+       {verseReciting?"Ⅱ Stop recitation":"▶ Hear Arabic"}
+      </button>
+      {verseAudioError&&<small role="status">Recitation unavailable. Open Qur'an Library to read.</small>}
+     </div>:mediaKind==="bird"&&<small>HudHud artwork · not a source photograph</small>}
    </aside>
   <article className="hldText" tabIndex={0} role="button"
     aria-label={playbackPaused?"Resume HudHud narration":storyboard?.playing?"Pause HudHud narration":"Play HudHud narration from this slide"}
     aria-pressed={Boolean(playbackPaused)}
     onPointerDownCapture={()=>bringForward("text")} onFocus={()=>bringForward("text")}
     onClick={event=>{if(ignoreSwipeTap.current)return;
+     if(verseAudio.current)stopVerseRecitation();
      if((event.target as HTMLElement).closest("a,button,input,textarea"))return;
      if(storyboard?.playing||playbackPaused)onPause?.();else onPlayFrom?.(chosen)}}
     onKeyDown={event=>{if(event.target!==event.currentTarget||!["Enter"," "].includes(event.key))return;
      event.preventDefault();event.stopPropagation();
+     if(verseAudio.current)stopVerseRecitation();
      if(storyboard?.playing||playbackPaused)onPause?.();else onPlayFrom?.(chosen)}}>
-   <header><span className="hldWave" aria-hidden="true">▥</span><strong>{verseData?"THE QUR’AN":scene?.kind==="hadith"?"HADITH":listening?"HUDHUD LISTENING":scene&&!scene.narration.trim()?"HUDHUD · PHOTO":"HUDHUD PRESENTING"}</strong>
+   <header><span className="hldWave" aria-hidden="true">▥</span><strong>{verseData?"ENGLISH TRANSLATION":scene?.kind==="hadith"?"HADITH":listening?"HUDHUD LISTENING":scene&&!scene.narration.trim()?"HUDHUD · PHOTO":"HUDHUD PRESENTING"}</strong>
      <small className="hldNarrationToggle">{playbackPaused?"▶ Resume":storyboard?.playing?"Ⅱ Pause":"▶ Play"}</small></header>
    <div className="hldTextScroll">
     {scene?.kind==="verse"&&!verseData&&<div className="hldVerse">
