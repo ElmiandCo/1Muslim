@@ -11,7 +11,7 @@ test("live HudHud defaults to membership-style photo + frosted description + sep
  assert.match(stage,/className="hldContextCard"/);
  assert.match(stage,/className="hldText"/);
  assert.match(stage,/ILLUSTRATIVE IMAGE/);
- assert.match(stage,/contextText=verseData\?"":photo\?"":/);
+ assert.match(stage,/contextText=verseData\?\(scene\?\.kind==="verse"\?"":plain\(verseData\.english\)\):photo\?"":/);
  assert.match(css,/\.hldDeck:not\(\[data-media="verse"\]\) \.hldContextCard/);
  assert.match(css,/backdrop-filter:blur\(19px\)/);
  assert.match(css,/\.hldDeck:not\(\[data-media="verse"\]\) \.hldText/);
@@ -23,7 +23,7 @@ test("verified Arabic has its own scrollable cover, English is beneath it and no
  const css=read("app/components/hudhud-layered-presentation.css");
  assert.match(stage,/className="hldQuranArt hudVersePresentation"/);
  assert.match(stage,/className="hldVerseAudioControls"/);
- assert.match(stage,/verseData\?"ENGLISH TRANSLATION"/);
+ assert.match(stage,/scene\?\.kind==="verse"\?"ENGLISH TRANSLATION":verseData\?"HUDHUD EXPLAINS"/);
  assert.match(stage,/mediaKind==="photo"&&mediaPhotos\.length>1/);
  assert.match(css,/\.hldDeck\[data-media="verse"\] \.hldQuranArt\{[\s\S]*?overflow:auto/);
  assert.match(css,/\.hldDeck\[data-media="verse"\] \.hldQuranArt \.hudVerseEnglish,[\s\S]*?\.hudVerseTranslationCredit\{display:none!important\}/);
