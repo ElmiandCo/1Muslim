@@ -1,5 +1,8 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
+import {useHudHudGuestVoiceCaption} from "../lib/use-hudhud-guest-voice-caption";
+import {hudHudGuestSecondWaitParts} from "../lib/hudhud-guest-voice-caption";
+import "./hudhud-guest-live-voice.css";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar} from "../lib/hudhud-storyboard";
 import {getPrefetchedMemberResults,prefetchMemberResults,type MemberWebSearchResults} from "../lib/member-search-handoff";
@@ -17,6 +20,12 @@ type Props={question:string;requestId:number;voiceOn:boolean;onOpenResults:(quer
  */
 export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpenResults}:Props){
  const [line,setLine]=useState<HudHudLine|null>(null);
+ // Voice requests stay in this visit only. The existing Search Home keyboard
+ // retains exclusive ownership of typed questions and account navigation.
+ const [voiceRequest,setVoiceRequest]=useState<{text:string;id:number;origin:number}|null>(null);
+ const voiceSequence=useRef(0);
+ const activeVoice=voiceRequest?.origin===requestId?voiceRequest:null;
+ const activeQuestion=activeVoice?.text??question;
  const [storyboard,setStoryboard]=useState<HudHudStoryboardPlayback|null>(null);
  const [speaking,setSpeaking]=useState(false);
  const [thinking,setThinking]=useState(false);
@@ -31,6 +40,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  const stop=()=>{
   ++epoch.current;pauseRef.current=false;resumeGate.current?.();resumeGate.current=null;
   player.current?.stop();setPaused(false);setSpeaking(false);
+  setStoryboard(previous=>previous?{...previous,playing:false,activeChar:-1}:previous);
  };
  const unpause=()=>pauseRef.current?new Promise<void>(resolve=>{resumeGate.current=resolve}):Promise.resolve();
  const play=async(answer:HudHudLine,startAt=0)=>{
@@ -68,6 +78,17 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
    setSpeaking(false);
   }
  };
+ const dictation=useHudHudGuestVoiceCaption({
+  spokenText:line?.content||"",
+  onQuestion:text=>{
+   setVoiceRequest({text,id:++voiceSequence.current,origin:requestId});
+  },
+  onStop:()=>stop()
+ });
+ const clearVoiceRequest=()=>{
+  setVoiceRequest(null);
+ };
+ useEffect(()=>{clearVoiceRequest()},[requestId]);
  const toggle=()=>{
   if(!storyboard)return;
   if(pauseRef.current){
@@ -81,7 +102,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
   }else if(lastLine.current)void play(lastLine.current,storyboard.sceneIndex);
  };
  useEffect(()=>{
-  const q=question.trim();
+  const q=activeQuestion.trim();
   if(!q){stop();setLine(null);setStoryboard(null);setWebData(null);setError("");setThinking(false);return}
   const controller=new AbortController();
   let active=true;
@@ -116,15 +137,30 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
   return()=>{active=false;controller.abort();stop()};
  // Each explicitly submitted query is one request, including a repeated
  // identical query. Typing only edits the pill and never sends a turn.
- },[requestId]);
+ },[requestId,activeVoice?.id]);
  useEffect(()=>{if(!voiceOn){player.current?.stop();setSpeaking(false);setPaused(false);pauseRef.current=false;resumeGate.current?.();resumeGate.current=null}},[voiceOn]);
  useEffect(()=>()=>{++epoch.current;player.current?.dispose()},[]);
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
-  <SearchHudHudCardStack line={line} question={question} storyboard={storyboard}
+  <SearchHudHudCardStack line={line} question={activeQuestion} storyboard={storyboard}
     speaking={speaking} preparing={thinking} playbackPaused={paused}
     editorial onPause={toggle} onPlayFrom={index=>{if(lastLine.current)void play(lastLine.current,index)}}
     onDescribeMedia={summary=>{if(voiceOn){const voice=player.current||(player.current=createHudHudAiVoicePlayer());void voice.play(summary)}}}
     introText="Assalamu alaykum! I'm HudHud. What would you like to explore?"/>
+  <div className="dsGuestLiveVoice" role="group" aria-label="HudHud live speech input">
+   <div className={"dsGuestLiveWords"+(dictation.caption.visible?" isVisible":"")}>
+    {dictation.caption.secondWait?(()=>{
+      const parts=hudHudGuestSecondWaitParts(dictation.caption.text);
+      return <span>{parts.before}<mark>{parts.red}</mark>{parts.after}</span>;
+    })():dictation.caption.text}
+   </div>
+   <button type="button" className={"dsGuestLiveMic"+(dictation.active?" isListening":"")}
+    onClick={dictation.toggle} aria-pressed={dictation.active}
+    aria-label={dictation.active?"Pause HudHud guest microphone":"Enable HudHud guest microphone"}
+    title={dictation.active?"Pause microphone":"Listen to my question"}>
+    <span aria-hidden="true">{dictation.active?"Ⅱ":"◉"}</span>
+   </button>
+   {dictation.status&&<span className="dsGuestLiveVoiceStatus" role="status">{dictation.status}</span>}
+  </div>
   {thinking&&<p className="dsGuestStatus" role="status">HudHud is finding your answer…</p>}
   {error&&<p className="dsGuestStatus dsGuestError" role="alert">{error}</p>}
   {line&&<details className="dsGuestSources">
@@ -134,9 +170,9 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
      <a key={match.href+index} href={match.href} target="_blank" rel="noopener noreferrer">{match.title} ↗</a>)}
    </div>
   </details>}
-  {question&&<button type="button" className="dsGuestAllResults" onClick={()=>onOpenResults(question)}>
+  {activeQuestion&&<button type="button" className="dsGuestAllResults" onClick={()=>onOpenResults(activeQuestion)}>
     All search results ↗
    </button>}
-  {question&&webData?.results?.length?<SearchHomeTopResults query={question} data={webData} onOpenResults={onOpenResults}/>:null}
+  {activeQuestion&&webData?.results?.length?<SearchHomeTopResults query={activeQuestion} data={webData} onOpenResults={onOpenResults}/>:null}
  </section>;
 }

@@ -1,0 +1,46 @@
+/* Guest voice captions live beside the original HudHud command cards.
+ * No modal, slide, stored audio, background photo changes, or image overlay.
+ * Real words stay temporary and are never displayed as authored by HudHud. */
+.dsGuestHudHome .dsGuestLiveVoice{
+ position:relative;z-index:30;
+ display:flex;align-items:center;justify-content:flex-end;gap:10px;
+ width:calc(100% - 28px);min-height:36px;margin:1px 14px 5px;
+ pointer-events:none;
+}
+.dsGuestHudHome .dsGuestLiveMic{
+ width:35px;height:35px;min-height:35px;flex:0 0 35px;
+ border:1px solid rgba(44,126,99,.19);border-radius:50%;
+ background:rgba(250,253,251,.96);color:#39896d;
+ box-shadow:0 3px 14px rgba(30,69,58,.08);
+ display:grid;place-items:center;cursor:pointer;
+ font:670 17px/1 system-ui,sans-serif;pointer-events:auto;
+ -webkit-tap-highlight-color:transparent;
+ transition:transform 1.05s cubic-bezier(.22,.75,.25,1),box-shadow 1.05s ease;
+}
+.dsGuestHudHome .dsGuestLiveMic.isListening{
+ color:#168e63;box-shadow:0 0 0 4px rgba(38,177,112,.12),0 5px 16px #163c2814;
+}
+.dsGuestHudHome .dsGuestLiveMic:focus-visible{outline:2px solid #1d9469;outline-offset:2px}
+.dsGuestHudHome .dsGuestLiveWords{
+ flex:1;min-width:0;max-width:620px;max-height:3.2em;overflow:hidden;
+ opacity:0;transform:translate3d(0,6px,0);
+ color:rgba(46,85,77,.82);font:500 clamp(15px,3vw,22px)/1.45 system-ui,-apple-system,sans-serif;
+ letter-spacing:-.016em;text-align:right;text-wrap:pretty;
+ text-shadow:0 1px 14px rgba(255,255,255,.9);
+ background:none;border:0;pointer-events:none;
+ transition:opacity 1.1s ease-out,transform 1.1s ease-out;
+}
+.dsGuestHudHome .dsGuestLiveWords.isVisible{opacity:1;transform:translate3d(0,0,0)}
+.dsGuestHudHome .dsGuestLiveWords mark{
+ background:none;color:#bb313b;font-weight:780;
+}
+.dsGuestHudHome .dsGuestLiveVoiceStatus{
+ position:absolute;top:100%;right:0;z-index:31;
+ max-width:270px;padding:3px 7px;border-radius:8px;
+ background:rgba(255,255,255,.98);color:#6b7372;
+ font:520 11px/1.4 system-ui,sans-serif;pointer-events:none;
+}
+@media(prefers-reduced-motion:reduce){
+ .dsGuestHudHome .dsGuestLiveWords,
+ .dsGuestHudHome .dsGuestLiveMic{transition:none!important}
+}
