@@ -252,7 +252,7 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
 /** Timed fallbacks respect a sensible minimum for reading when muted or
  * speech events are not reported by iOS. No elapsed timer runs off-screen. */
 export function storySceneHoldMs(scene:HudHudStoryScene):number{
- if(!scene.narration.trim())return 700; // Quiet visual beat; no fake speech or microphone state.
+ if(!scene.narration.trim())return 2400; // Quiet visual beat; no fake speech or microphone state.
  const reading=scene.kind==="verse"?wordList(scene.verse.english).length:
   scene.kind==="hadith"?wordList(scene.hadith.excerpt).length:
   scene.kind==="answer"?wordList(scene.text).length:wordList(scene.narration).length;
