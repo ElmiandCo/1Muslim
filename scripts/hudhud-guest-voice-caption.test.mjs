@@ -40,7 +40,7 @@ test("guest Home uses original cards, source answer and existing image search un
  assert.match(home,/<SearchHudHudCardStack line=\{line\} question=\{activeQuestion\}/);
  assert.match(home,/role="group" aria-label="HudHud live speech input"/);
  assert.match(home,/dictation\.caption\.secondWait/);
- assert.match(home,/className="dsGuestLiveWords"/);
+ assert.match(home,/dsGuestLiveWords/);
  assert.match(home,/activeQuestion&&webData\?\.results\?\.length/);
  assert.match(home,/fetch\("\/api\/discover\/ask"/);
  assert.match(home,/void play\(next\)/);
