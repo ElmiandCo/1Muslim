@@ -67,7 +67,8 @@ test("signed-out landing shares signed-in Home geometry instead of the large res
  assert.match(page,/if\(account==="guest"&&!showAuth&&homeMode\)return <SearchGuestLanding/);
  assert.match(page,/onSignIn=\{\(\)=>openAuth\("signin"\)\}/);
  assert.match(page,/onJoin=\{\(\)=>openAuth\("signup"\)\}/);
- assert.match(guest,/smhPage dsPage dsHomeMode smhEditorialFit dsGuestEditorialFit smhGuestMemberParity/);
+ assert.match(guest,/smhPage dsPage dsHomeMode smhEditorialFit smhGuestMemberParity/);
+ assert.doesNotMatch(guest,/dsGuestEditorialFit/,"Guest must not inherit old oversized editorial rules");
  for(const element of ["smhHeader","smhHeaderLeft","smhLogo","smhWelcome","smhHeardRow","smhSearchForm","smhAvatar","smhResponseSpace","smhExplore"]){
   assert.ok(guest.includes(element),element+" missing from guest Home");
   assert.ok(member.includes(element),element+" missing from member Home");
