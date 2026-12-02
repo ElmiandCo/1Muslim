@@ -20,8 +20,8 @@ export function hudHudExplicitStyle(text:string):HudHudStyle|null{
  const input=text.trim().replace(/^(?:hey\s+)?(?:hud\s?hud)[,.:!\s]*/i,"");
  // Only honor explicit user instructions; casual use of "girl" or
  // theological terms is NOT consent to persist a preference.
- const explicit=/^(?:please\\s+)?(?:(?:remember\\s+to|from\\s+now\\s+on|always|i\\s+(?:want|prefer)\\s+you\\s+to)\\s+)?(?:speak|talk|respond|answer|be)\\s+/i.test(input)
-  ||/^(?:set|change)\\s+(?:your\\s+)?(?:tone|style)\\s+to\\s+/i.test(input);
+ const explicit=/^(?:please\s+)?(?:(?:remember\s+to|from\s+now\s+on|always|i\s+(?:want|prefer)\s+you\s+to)\s+)?(?:speak|talk|respond|answer|be)\s+/i.test(input)
+  ||/^(?:set|change)\s+(?:your\s+)?(?:tone|style)\s+to\s+/i.test(input);
  if(!explicit)return null;
  if(/\b(playful|casual|friendly|fun|witty)\b/i.test(input))return "playful";
  if(/\b(professional(?:ly)?|formal(?:ly)?|businesslike)\b/i.test(input))return "professional";
