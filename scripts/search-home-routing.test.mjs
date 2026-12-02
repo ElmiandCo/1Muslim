@@ -165,7 +165,7 @@ test("Search Home places every Explore destination in one bottom-anchored swipab
   const rail=read("app/search/SearchFeatureRails.tsx");
   const railCss=read("app/search/search-feature-rails.css");
   const profile=read("app/profile/page.tsx");
-  assert.match(page,/const homeMode=!fullResultsOpen/);
+  assert.match(page,/const homeMode=!\(fullResultsOpen&&Boolean\(submitted\.trim\(\)\)\)/);
   assert.match(page,/<h1 className="dsHomeBrand" aria-hidden=\{!homeMode\}/);
   assert.match(page,/className="dsSearchForm" role="search"/);
   assert.match(page,/<SearchFeatureRails layout="editorial" query=\{guestQuestion\.text\} onPhotoQuery=/);

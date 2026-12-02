@@ -341,7 +341,10 @@ export default function SearchHub() {
     }finally{setSignoutBusy(false);}
   };
   // Typing never switches away from Mustang Home. Explicit All Results does.
-  const homeMode=!fullResultsOpen;
+  // A guest with no submitted result should never fall into the legacy
+  // tabs/second-search-header layout. Only an explicit nonempty All Results
+  // action (or a real /search?q= deep link) may open classic results.
+  const homeMode=!(fullResultsOpen&&Boolean(submitted.trim()));
   useEffect(()=>{
     // Keep the browser safe-area/toolbar color consistent with the visible
     // white Search Home or explicitly selected Results day/night appearance.
