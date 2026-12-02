@@ -19,9 +19,9 @@ export function hudHudCommandPassage(scene:CommandScene|null|undefined,activeCha
  // Like the original Key Passages storyboard, mark the currently narrated
  // WORD, not everything previously spoken. Highlight only source-exact text.
  const heard=narration.slice(0,count).trimEnd();
- const last=/\\S+$/u.exec(heard);
+ const last=/\S+$/u.exec(heard);
  const wordStart=count>0&&last?last.index:count;
- const nextSpace=narration.slice(wordStart).search(/\\s/u);
+ const nextSpace=narration.slice(wordStart).search(/\s/u);
  const wordEnd=count>0&&last?(nextSpace>=0?wordStart+nextSpace:narration.length):count;
  const range=scene.range;
  const isPassage=scene.kind==="passage"&&typeof scene.fullText==="string"&&range&&
