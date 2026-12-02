@@ -55,7 +55,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
    if(run!==epoch.current||document.hidden)return;
    const scene=scenes[i];
    setStoryboard({...base,sceneIndex:i,activeChar:-1,playing:true});
-   if(!scene.narration.trim()){await new Promise(resolve=>setTimeout(resolve,650));continue}
+   if(!scene.narration.trim()){await new Promise(resolve=>setTimeout(resolve,storySceneHoldMs(scene)));continue}
    if(enabled){
     const voice=player.current||(player.current=createHudHudAiVoicePlayer());
     const played=await voice.play(scene.narration,()=>{if(run===epoch.current)setSpeaking(true)},{
