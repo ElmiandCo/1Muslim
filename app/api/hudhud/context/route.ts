@@ -32,6 +32,31 @@ export async function POST(req:NextRequest){
    if(deleteError)throw deleteError;
    return response({cleared:true});
   }
+  if(action==="set-style"){
+   // A preference changes only when the member explicitly asks for it.
+   // It stays in their existing, RLS-protected context and can be edited
+   // or cleared using the same HudHud personal memory settings.
+   const style=typeof body.style==="string"?body.style:"";
+   const choices:Record<string,string>={
+    playful:"Playful, friendly, confident, witty corrections with adab.",
+    professional:"Professional, direct, concise, no casual banter.",
+    gentle:"Gentle, calm, patient, brief answers and minimal reactions.",
+    spiritual:"Spiritual and Qur'an-first when relevant; gentle, accurate Islamic etiquette."
+   };
+   if(!Object.prototype.hasOwnProperty.call(choices,style))return response({error:"Unknown conversation style"},400);
+   const {data:present,error:lookupError}=await db.from("hudhud_personal_context")
+    .select("user_id,answer_preferences").eq("user_id",user.id).maybeSingle();
+   if(lookupError)throw lookupError;
+   const previous=typeof present?.answer_preferences==="string"?present.answer_preferences:"";
+   const withoutOld=previous.replace(/(?:^|\\n)HudHud conversation style:[^\\n]*/g,"").trim();
+   const next=["HudHud conversation style: "+choices[style],withoutOld].filter(Boolean).join("\\n").slice(0,2000);
+   const edited={answer_preferences:next,updated_at:new Date().toISOString()};
+   const result=present
+     ?await db.from("hudhud_personal_context").update(edited).eq("user_id",user.id)
+     :await db.from("hudhud_personal_context").insert({...edited,user_id:user.id});
+   if(result.error)throw result.error;
+   return response({saved:true,style});
+  }
   if(action==="update"){
    const about=cleanHudHudPersonalText(body.aboutMe,6000);
    const preferences=cleanHudHudPersonalText(body.answerPreferences,2000);
