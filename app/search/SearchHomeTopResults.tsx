@@ -26,7 +26,7 @@ const description=(item:Item)=>item.description?.replace(/\s+/g," ").trim().slic
 const monogram=(title:string)=>title.replace(/\b(?:mr|mrs|dr)\.?\s+/gi,"")
  .trim().split(/\s+/).slice(0,2).map(p=>p[0]||"").join("").toUpperCase().slice(0,2)||"1M";
 export default function SearchHomeTopResults({query,data,onOpenResults}:Props){
- const entries=useMemo(()=>data?.results?.filter(item=>Boolean(item.title&&safeSource(item.url))).slice(0,3)||[],[data]);
+ const entries=useMemo(()=>data?data.results.filter(item=>Boolean(item.title&&safeSource(item.url))).slice(0,3):[],[data]);
  const [sourced,setSourced]=useState<Record<string,SourcedPhoto|null>>({});
  const [failed,setFailed]=useState<string[]>([]);
  const attempted=useRef(new Set<string>());
