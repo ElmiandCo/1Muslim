@@ -577,6 +577,25 @@ function HudHudPageInner(){
    stopVoice(true);cancelStoryboard();setDraft("");
    router.push("/admin/hudhud-director?draft="+encodeURIComponent(globalDirective));return;
   }
+  const requestedStyle=hudHudExplicitStyle(message);
+  if(requestedStyle){
+   stopVoice(true);cancelStoryboard();setDraft("");setError("");setBusy(true);
+   try{
+    const res=await fetch("/api/hudhud/context",{method:"POST",
+     headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"set-style",style:requestedStyle})});
+    const saved=await res.json();
+    if(!res.ok||!saved.saved)throw Error(saved.error||"Could not save style");
+    const answer="Got it. I'll use a "+requestedStyle+" style with you. You can change or clear that preference in HudHud Settings.";
+    const line:Line={role:"assistant",content:answer};
+    const target={sessionId:activeId,index:lines.length+1};
+    setSessions(old=>old.map(s=>s.id===activeId?{...s,
+     lines:[...s.lines,{role:"user",content:message} as Line,line].slice(-40)}:s));
+    lastVoiceReply.current={text:answer,...target};
+    void playHudHudStoryboard(line,target,readAloud);
+   }catch(e){setError(e instanceof Error?e.message:"Could not save preference");setDraft(message)}
+   finally{setBusy(false)}
+   return;
+  }
   const imageRequest=hudHudExplicitImageRequest(message);
   if(imageRequest){
    studioMicPausedBefore.current=micPaused;
