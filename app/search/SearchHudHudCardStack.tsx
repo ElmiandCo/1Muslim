@@ -22,6 +22,10 @@ type Props={
   speaking?:boolean;
   listening?:boolean;
   preparing?:boolean;
+  /** Exact interim recognition, not generated text or saved audio. */
+  liveTranscript?:string;
+  /** Latest completed voice request (in memory for this visit only). */
+  heardText?:string;
   playbackPaused?:boolean;
   introText?:string;
   night?:boolean;
@@ -56,7 +60,7 @@ function sceneIllustration(text:string){
  * starts voice, or issues AI requests. Both guest and member Home use it.
  */
 export default function SearchHudHudCardStack({
- line=null,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,speaking=false,listening=false,preparing=false,playbackPaused=false,
+ line=null,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,speaking=false,listening=false,preparing=false,liveTranscript="",heardText="",playbackPaused=false,
  introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",editorial=false,onPause,onPlayFrom,onDescribeMedia
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey);
@@ -86,6 +90,25 @@ export default function SearchHudHudCardStack({
   setGalleryCycle({current:index,previous:-1});
  },[]);
  const touchStart=useRef<number|null>(null);
+ const [speechEcho,setSpeechEcho]=useState("");
+ const [speechEchoVisible,setSpeechEchoVisible]=useState(false);
+ const speechEchoTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+ // Under the command center: exact recognized words, with a 5-second
+ // gentle tail after the user finishes. This never stores a recording,
+ // makes an AI request, or invents a transcript.
+ useEffect(()=>{
+  if(speechEchoTimer.current!==null)clearTimeout(speechEchoTimer.current);
+  const partial=liveTranscript.trim();
+  const finished=heardText.trim();
+  if(partial){setSpeechEcho(partial);setSpeechEchoVisible(true);return}
+  if(finished){
+   setSpeechEcho(finished);setSpeechEchoVisible(true);
+   speechEchoTimer.current=setTimeout(()=>setSpeechEchoVisible(false),5000);
+   return;
+  }
+  setSpeechEchoVisible(false);
+ },[liveTranscript,heardText]);
+ useEffect(()=>()=>{if(speechEchoTimer.current!==null)clearTimeout(speechEchoTimer.current)},[]);
  const hasReply=Boolean(line?.content.trim());
  const commandCenter=searchedBefore||hasReply||preparing||Boolean(question.trim());
  useEffect(()=>{
@@ -262,6 +285,14 @@ export default function SearchHudHudCardStack({
    aria-label="Return to HudHud's latest story"
    onClick={()=>{setManualReview(line);setMembershipChoice({line,open:false})}}>↶ Review HudHud's story</button>}
  </div>
+ {commandCenter&&speechEchoVisible&&speechEcho&&
+  <aside className="shcSpeechTether" aria-label="Your words recognized by HudHud" aria-live="off">
+   <span className="shcSpeechTetherLink" aria-hidden="true"/>
+   <div className="shcSpeechTetherBubble">
+    <span className="shcSpeechTetherLabel">{liveTranscript.trim()?"Listening · your words":"You said · HudHud heard"}</span>
+    <p>{speechEcho}</p>
+   </div>
+  </aside>}
  {editorial&&hasReply&&<nav className="shcEditorialOffers" aria-label="1Muslim membership options">
   {MEMBERSHIPS.map(tier=><Link key={tier.id} href={"/membership?plan="+tier.id}
     className="shcEditorialOffer" aria-label={"Explore "+tier.name+" membership: "+tier.rate+" "+tier.period}>
