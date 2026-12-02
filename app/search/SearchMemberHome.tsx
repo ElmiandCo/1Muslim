@@ -4,6 +4,7 @@ import {useRouter} from "next/navigation";
 import {useEffect,useRef,useState,type FormEvent,type CSSProperties} from "react";
 import {createClient} from "../../utils/supabase/client";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
+import {hudHudBriefChoice,hudHudVoiceConfirmRequest,hudHudPhotoFollowup} from "../lib/hudhud-voice-confirmation";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {hudHudExplicitStyle,hudHudRevisionIntent,hudHudBackchannelCue} from "../lib/hudhud-interaction-intelligence";
 import {useHudHudBargeIn} from "../lib/use-hudhud-barge-in";
@@ -416,8 +417,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   return()=>clearTimeout(timer);
  },[member?.id]);
  const runQuestion=(text:string,mode:"search"|"hudhud")=>{
-  const question=text.trim().slice(0,900);
-  if(!question)return;
+  const original=text.trim().slice(0,900);
+  if(!original)return;
+  // A bare Yes follows the actual previous subject, never a loosely worded
+  // answer that accidentally asks for "savannas" instead of Savannah cats.
+  const question=hudHudPhotoFollowup(original,presentationQuestion,cardReply?.content||"")||original;
   const globalDirective=hudhudAuthority.mode==="director"?parseHudHudDirectorDirective(question):null;
   if(globalDirective){
    stopRecognition();stopAudio();setSearch("");userInput.current?.blur();
@@ -704,7 +708,17 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     recognition.current=null;setListening(false);speechTranscribing.current=false;
     if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
     const question=normalizeSpokenHudHudQuestion(spoken.trim());
-    if(question.length>2&&question!==existingText){rememberHeard(question,"voice");window.setTimeout(()=>runQuestion(question,"hudhud"),100);}
+    const bareChoice=hudHudBriefChoice(question);
+    const explicitConfirmation=hudHudVoiceConfirmRequest(question,hudHudBriefChoice(existingText));
+    if(question.length>1&&question!==existingText){
+     rememberHeard(question,"voice");
+     if(explicitConfirmation)window.setTimeout(()=>runQuestion(explicitConfirmation,"hudhud"),100);
+     else if(bareChoice){
+      // Recognition succeeded. The user chooses when to send this short answer;
+      // the real arrow bubbles until tapped or they say "HudHud confirm it".
+      setSearch(question);
+     }else window.setTimeout(()=>runQuestion(question,"hudhud"),100);
+    }
    };
    rec.start();recognition.current=rec;setListening(true);setVoiceError("");
   }catch{setPaused(true);setMicPermission("needs-tap");setVoiceError("Tap the microphone to start listening.");}
@@ -768,9 +782,16 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   enabled:autoMicEnabled&&micPermission==="granted"&&!paused&&pageVisible&&speaking&&!thinking&&!nameEditor,
   spokenText:lastSpokenText.current||"",
   onInterim:words=>{speechTranscribing.current=true;setSearch(words);setLiveTranscript(words)},
-  onUtterance:words=>{rememberHeard(words,"interruption");setLiveTranscript("");setSearch(words);stopAudio();runQuestion(words,"hudhud")}
+  onUtterance:words=>{
+   rememberHeard(words,"interruption");setLiveTranscript("");setSearch(words);stopAudio();
+   const confirmed=hudHudVoiceConfirmRequest(words,hudHudBriefChoice(search));
+   if(!confirmed&&hudHudBriefChoice(words))return; // User can tap the bubbling send arrow.
+   runQuestion(confirmed||words,"hudhud");
+  }
  });
  const submit=(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();runQuestion(search,"search")};
+ const awaitingConfirmation=Boolean(hudHudBriefChoice(search));
+ const gentleSearchMotion=!search.trim()&&!focused&&!thinking&&!speaking&&!speechPending&&!listening;
  const saveName=async(e:FormEvent<HTMLFormElement>)=>{
   e.preventDefault();if(!member||nameSaving)return;
   const next=nameDraft.trim().replace(/\s+/g," ").slice(0,100);
@@ -810,17 +831,20 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       onToggleMic={()=>{if(bargeInActive&&!listening){setPaused(true);stopRecognition();return}toggleMic()}}
       onToggleVoice={toggleVoice}
       onStopSpeaking={()=>{stopAudio();setHomeStoryboard(current=>current?{...current,playing:false}:current)}}/></div>
-    <form className="smhSearchForm" onSubmit={submit} role="search" aria-label="Search with HudHud">
+    <form className={"smhSearchForm"+(awaitingConfirmation?" smhReadyToSend":"")+(gentleSearchMotion?" smhSearchBreathe":"")} onSubmit={submit} role="search" aria-label="Search with HudHud">
       <span className="smhAvatar" aria-label="Your profile avatar"><img src={avatar(member)} alt=""/></span>
       <div className="smhInputWrap">
        <input ref={userInput} aria-label="Search 1Muslim with HudHud" value={search} onChange={e=>setSearch(e.target.value)}
         onFocus={()=>{setFocused(true);if(autoMicEnabled&&!paused&&micPermission==="granted")window.setTimeout(startRecognition,0)}} onBlur={()=>setFocused(false)} type="search" autoComplete="off" maxLength={900}/>
        {!search&&!focused&&<span aria-hidden="true" className="smhTypewriter"><span>{cursor.text.slice(0,cursor.caret)}</span><i className={cursor.visible?"":"smhCaretOff"}/><span>{cursor.text.slice(cursor.caret)}</span></span>}
       </div>
-      <button className="smhSubmit" type="submit" disabled={!search.trim()||thinking} aria-label="Ask HudHud">↗</button>
+      <button className="smhSubmit" type="submit" disabled={!search.trim()||thinking}
+       aria-label={awaitingConfirmation?"Confirm your spoken answer and send to HudHud":"Ask HudHud"}
+       title={awaitingConfirmation?"Tap to confirm, or say HudHud confirm it":"Send to HudHud"}>↗</button>
       <SearchHudHudIdleHint active={!search.trim()&&!focused&&!thinking&&!speaking&&!speechPending&&!nameEditor&&!speechTranscribing.current}
        message={listening?"with HudHud · I’m listening":"with HudHud · tap mic to speak"}/>
     </form>
+    {awaitingConfirmation&&<span className="smhVoiceConfirmHint" role="status">Heard you · tap ↗ or say “HudHud, confirm it”</span>}
     {(listening||speaking||speechPending||thinking||paused||!autoMicEnabled||micPermission==="denied"||micPermission==="needs-tap"||micPermission==="unsupported")&&
      <div className={"smhVoiceLine"+(listening?" smhVoiceLineListening smhListenPhase"+listeningIntroPhase+(micEnabledByTap.current?" smhMicTapGlide":""):"")} aria-live="polite">
       {listening?<div className="smhListeningControls">
