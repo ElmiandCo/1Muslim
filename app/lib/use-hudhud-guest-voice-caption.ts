@@ -127,7 +127,8 @@ export function useHudHudGuestVoiceCaption({onQuestion,onDraft,onStop,spokenText
       if(decision.action==="review"){
        lastHandled.current=raw;
        pendingApproval.current=decision.query;
-       callbacks.current.onDraft(decision.query);
+       // Never place an unapproved guess in the actual search field.
+       callbacks.current.onDraft("");
        setStatus("Did you mean: "+decision.query+"? Say yes to search, or correct it.");return;
       }
       if(decision.query===lastQuery.current&&raw===lastHandled.current)return;
