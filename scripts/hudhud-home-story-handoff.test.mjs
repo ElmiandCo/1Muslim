@@ -51,7 +51,7 @@ test("500 ms photo debounce returns to membership after speech, while allowing m
  assert.match(css,/\.shcStableRoot\[data-presenting="true"\]>/);
  assert.match(css,/opacity:0;visibility:hidden;pointer-events:none/);
  assert.match(layered,/window\.setTimeout\(\(\)=>setVisualIndex\(chosen\),500\)/);
- assert.match(layered,/const photo=perScenePhotos\[visualIndex\]/);
+ assert.match(layered,/const automaticPhoto=perScenePhotos\[visualIndex\]/);
  assert.match(micCss,/\.smhWelcome>\.smhVoiceLine\{/);
  assert.ok(micCss.includes("bottom:calc(53px + 11px)!important"));
  assert.doesNotMatch(home,/if\(!revising\)setCardReply\(null\)/);
