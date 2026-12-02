@@ -120,3 +120,19 @@ test("guest landing uses the real docked glass Command Center, not a membership 
  assert.match(css,/overflow-y:auto;overscroll-behavior:contain/);
  assert.match(css,/margin-bottom:calc\(clamp\(115px,16dvh,158px\) \+ 16px\)/);
 });
+
+test("guest Home has one Search pill high at the top and a larger idle photo, never classic duplicate tabs",()=>{
+ const page=read("app/search/page.tsx");
+ const guest=read("app/search/SearchGuestLanding.tsx");
+ const css=read("app/search/search-guest-member-parity.css");
+ assert.match(page,/const homeMode=!\(fullResultsOpen&&Boolean\(submitted\.trim\(\)\)\)/);
+ assert.match(page,/if\(account==="guest"&&!showAuth&&homeMode\)return <SearchGuestLanding/);
+ assert.equal((guest.match(/<form /g)||[]).length,1,"only one guest search form");
+ assert.doesNotMatch(guest,/dsHeaderRow|dsCategoryBar|dsHomeBrand|dsSearchSubmit/);
+ assert.match(css,/\.smhGuestIdentity\{\s*height:0;min-height:0/);
+ assert.match(css,/\.smhGuestResponseSpace\{\s*padding-top:0/);
+ assert.match(css,/\.dsGuestHudHome>\.shcStableRoot\[data-presenting="false"\]\{\s*height:clamp\(375px,44dvh,470px\)/);
+ assert.match(css,/\.dsGuestHudHome>\.shcStableRoot\[data-presenting="false"\] \.shcPhotoEntrance\{/);
+ assert.match(css,/width:96%;height:83%;top:0;right:0/);
+ assert.match(guest,/className="smhAvatar smhGuestAvatar"/);
+});
