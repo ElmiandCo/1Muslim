@@ -155,7 +155,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
   <SearchHudHudCardStack line={line} question={activeQuestion} storyboard={storyboard}
     speaking={speaking} preparing={thinking} playbackPaused={paused}
-    forceCommandCenter
+    forceCommandCenter allowCardDrag={false}
     editorial onPause={toggle} onPlayFrom={index=>{if(lastLine.current)void play(lastLine.current,index)}}
     onDescribeMedia={summary=>{if(voiceOn){const voice=player.current||(player.current=createHudHudAiVoicePlayer());void voice.play(summary)}}}
     introText="Assalamu alaykum! I'm HudHud. What would you like to explore?"/>
