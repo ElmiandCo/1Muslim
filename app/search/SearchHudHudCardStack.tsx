@@ -35,6 +35,8 @@ type Props={
   editorial?:boolean;
   /** Guests use the same always-visible compact Command Center as the member landing. */
   forceCommandCenter?:boolean;
+  /** Guests keep the approved fixed Home layout; members retain magnetic controls. */
+  allowCardDrag?:boolean;
   onPause?:()=>void;
   onPlayFrom?:(index:number)=>void;
   onDescribeMedia?:(description:string)=>void;
@@ -65,9 +67,9 @@ function sceneIllustration(text:string){
  */
 export default function SearchHudHudCardStack({
  line=null,errorMessage="",dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,speaking=false,listening=false,preparing=false,liveTranscript="",heardText="",playbackPaused=false,
- introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",editorial=false,forceCommandCenter=false,onPause,onPlayFrom,onDescribeMedia
+ introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",editorial=false,forceCommandCenter=false,allowCardDrag=true,onPause,onPlayFrom,onDescribeMedia
 }:Props){
- const drag=useHudHudCardPositions(dragStorageKey);
+ const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
  const [selectedPlan,setSelectedPlan]=useState(0);
  // The original Key Passages reader now lives INSIDE the existing glass
  // Command Center. The photo, membership row and card geometry do not change.
@@ -222,7 +224,7 @@ export default function SearchHudHudCardStack({
 
 
  return <>
- <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot" data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={drag.front} data-text-dock={drag.textDock} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"}>
+ <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot" data-card-drag-enabled={allowCardDrag?"true":"false"} data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={drag.front} data-text-dock={drag.textDock} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"}>
  <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
    data-has-reply="false" data-speaking={speaking?"true":"false"}
    data-preparing={preparing?"true":"false"} data-night={night?"true":"false"}
@@ -234,7 +236,7 @@ export default function SearchHudHudCardStack({
     onTouchStart={event=>{const touch=event.touches[0];touchStart.current=touch?{x:touch.clientX,y:touch.clientY}:null}}
     onTouchEnd={event=>{const touch=event.changedTouches[0];if(touch)onTouchEnd(touch.clientX,touch.clientY)}}
     onTouchCancel={()=>{touchStart.current=null}}>
-    <button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>
+    {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
     <div className="shcPhotoFloat">
      {selectedGallery.length>0?
       <div className={"shcTripleGallery"+(galleryPage%2===0?" shcGalleryTallRight":"")}>
@@ -263,7 +265,7 @@ export default function SearchHudHudCardStack({
    </div>}
    <div key={"tier-copy-"+selectedPlan} className="shcVoiceEntrance" style={drag.style("text")} data-card-dragged={drag.moved("text")?"true":"false"} data-card-dragging={drag.dragging==="text"?"true":"false"} data-card-landing={drag.landing.text||"none"} onPointerDownCapture={()=>drag.setFront("text")}>
     <div className="shcVoiceFloat">
-     <button {...drag.gripProps("text")}><span aria-hidden="true">⠿</span></button>
+     {allowCardDrag&&<button {...drag.gripProps("text")}><span aria-hidden="true">⠿</span></button>}
      <div className="shcVoiceHeading">
        <span className="shcBars" aria-hidden="true"><i/><i/><i/><i/><i/></span>
        <span>{status}</span>
@@ -327,7 +329,7 @@ export default function SearchHudHudCardStack({
  </section>
  {hasReply&&line&&<div className="shcStoryOverlay" data-active={presentationVisible?"true":"false"}
    aria-hidden={!presentationVisible}>
-   <HudHudLayeredPresentation line={line} question={question} storyboard={storyboard} closingIllustration={closingIllustration} cardDrag={drag}
+   <HudHudLayeredPresentation line={line} question={question} storyboard={storyboard} closingIllustration={closingIllustration} cardDrag={drag} allowCardDrag={allowCardDrag}
     speaking={speaking} listening={listening} playbackPaused={playbackPaused}
     fallbackPhoto={photoUrl?{src:photoUrl,title:currentPhoto?.title||"Related photograph",source:currentPhoto?.source}:null}
     onPause={onPause}
