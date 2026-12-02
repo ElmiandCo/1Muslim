@@ -53,7 +53,7 @@ test("500 ms photo debounce returns to membership after speech, while allowing m
  assert.match(layered,/window\.setTimeout\(\(\)=>setVisualIndex\(chosen\),500\)/);
  assert.match(layered,/const photo=perScenePhotos\[visualIndex\]/);
  assert.match(micCss,/\.smhWelcome>\.smhVoiceLine\{/);
- assert.match(micCss,/bottom:calc\\(53px \\+ 11px\\)!important/);
+ assert.ok(micCss.includes("bottom:calc(53px + 11px)!important"));
  assert.doesNotMatch(home,/if\(!revising\)setCardReply\(null\)/);
  assert.match(home,/question=\{thinking&&cardReply\?presentationQuestion:request\?\.query\|\|""\}/);
  assert.match(home,/Preserve the previous glass presentation while HudHud researches/);
