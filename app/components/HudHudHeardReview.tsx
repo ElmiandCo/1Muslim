@@ -1,6 +1,6 @@
 "use client";
 
-import {useCallback,useRef,useState,type FormEvent} from "react";
+import {useCallback,useEffect,useRef,useState,type FormEvent} from "react";
 import "./hudhud-heard-review.css";
 
 /** React-only, per-visit transcript drafts. No ambient audio is stored.
@@ -24,25 +24,62 @@ export function useHudHudHeardReview(){
  return {liveTranscript,setLiveTranscript,heardTurns,rememberHeard};
 }
 
+export type HudHudVoiceState="listening"|"speaking"|"thinking"|"paused"|"permission"|"unsupported"|"ready";
 type Props={
  liveTranscript:string;
  listening:boolean;
  heardTurns:readonly HudHudHeardTurn[];
+ state?:HudHudVoiceState;
+ voiceOn?:boolean;
+ interruptionReady?:boolean;
+ onToggleMic?:()=>void;
+ onToggleVoice?:()=>void;
+ onStopSpeaking?:()=>void;
  onClose?:()=>void;
 };
 
-/** All learning requires a second, deliberate member action. The same
- * authenticated, RLS-protected personal-note API is already used elsewhere.
- * A heard transcript is NEVER a global owner directive or a model instruction.
+/** Small, accurate status near the search composer. A deliberate tap reveals
+ * voice controls; activity and optional account memory remain separate.
+ * Interruptions such as "wait" are commands, NEVER memory suggestions.
  */
-export default function HudHudHeardReview({liveTranscript,listening,heardTurns}:Props){
+const briefCommand=/^(?:hud\s?hud[,.:! ]*)?(?:wait|stop|pause|hold on|resume|continue|cancel|never mind|no|yes)[.!? ]*$/i;
+const readable=(turn:HudHudHeardTurn)=>turn.text.replace(/\s+/g," ").trim();
+const timeOf=(at:number)=>new Date(at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+export default function HudHudHeardReview({
+ liveTranscript,listening,heardTurns,state,voiceOn=true,interruptionReady=false,
+ onToggleMic,onToggleVoice,onStopSpeaking,onClose
+}:Props){
  const [open,setOpen]=useState(false);
+ const [expanded,setExpanded]=useState(false);
+ const [memoryOpen,setMemoryOpen]=useState(false);
  const [editing,setEditing]=useState<HudHudHeardTurn|null>(null);
  const [note,setNote]=useState("");
  const [saving,setSaving]=useState(false);
  const [notice,setNotice]=useState("");
  const [savedIds,setSavedIds]=useState<number[]>([]);
- const choose=(turn:HudHudHeardTurn)=>{setEditing(turn);setNote(turn.text.slice(0,400));setNotice("")};
+ const root=useRef<HTMLDivElement>(null);
+ const status:HudHudVoiceState=state|| (listening?"listening":"ready");
+ const listeningNow=listening&&status!=="speaking";
+ const preview=liveTranscript.replace(/\s+/g," ").trim();
+ const recent=heardTurns.filter(turn=>!(turn.source==="interruption"&&briefCommand.test(turn.text)));
+ const previewRows=expanded?recent.slice(0,6):recent.slice(0,2);
+ const candidates=recent.filter(turn=>turn.source==="voice"&&!briefCommand.test(turn.text)&&turn.text.length>12);
+ const labels:Record<HudHudVoiceState,string>={
+  listening:"Listening",speaking:"Speaking",thinking:"Thinking",
+  paused:"Microphone paused",permission:"Tap to enable microphone",
+  unsupported:"Voice unavailable",ready:"HudHud ready"
+ };
+ const choose=(turn:HudHudHeardTurn)=>{
+  setEditing(turn);setMemoryOpen(true);setNote(turn.text.slice(0,400));setNotice("");
+ };
+ useEffect(()=>{
+  if(!open)return;
+  const outside=(event:PointerEvent)=>{if(root.current&&!root.current.contains(event.target as Node))setOpen(false)};
+  const escape=(event:KeyboardEvent)=>{if(event.key==="Escape"){setOpen(false);setEditing(null);onClose?.()}};
+  document.addEventListener("pointerdown",outside);
+  document.addEventListener("keydown",escape);
+  return()=>{document.removeEventListener("pointerdown",outside);document.removeEventListener("keydown",escape)};
+ },[open,onClose]);
  const save=async(event:FormEvent)=>{
   event.preventDefault();
   if(!editing||saving)return;
@@ -51,52 +88,91 @@ export default function HudHudHeardReview({liveTranscript,listening,heardTurns}:
   setSaving(true);setNotice("");
   try{
    const response=await fetch("/api/hudhud/context",{
-    method:"POST",cache:"no-store",
-    headers:{"Content-Type":"application/json"},
+    method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({action:"add-note",text})
    });
    const data=await response.json() as {saved?:boolean;error?:string};
    if(!response.ok||!data.saved)throw Error(data.error||"The note wasn't saved.");
    setSavedIds(previous=>[...previous,editing.id]);setEditing(null);
-   setNotice("Approved. HudHud can use this private note in your future conversations.");
+   setNotice("Saved privately. HudHud may use this note in future conversations.");
   }catch(error){
    setNotice(error instanceof Error?error.message:"Could not save the note. Try again.");
   }finally{setSaving(false)}
  };
- const preview=liveTranscript.replace(/\s+/g," ").trim();
- return <div className="hhrRoot">
-  {listening&&preview&&<p className="hhrLive" aria-label="Words currently recognized by HudHud" aria-live="off">
-   <i aria-hidden="true"/> <span>Hearing:</span> {preview.slice(-115)}
-  </p>}
+ return <div ref={root} className={"hhrRoot"+(open?" hhrIsOpen":"")}>
   <button type="button" className="hhrOpen" onClick={()=>setOpen(value=>!value)}
-    aria-expanded={open} aria-label="Review what HudHud heard from the microphone">
-   <span aria-hidden="true">▤</span> Heard{heardTurns.length? " · "+heardTurns.length:""}
+   aria-expanded={open} aria-label={"HudHud "+labels[status]+". Open voice controls and recent requests"}>
+   <i className={"hhrDot"+(status==="listening"||listening?" isListening":"")+(status==="speaking"?" isSpeaking":"")} aria-hidden="true"/>
+   <span className="hhrState">{labels[status]}</span>
+   {interruptionReady&&status==="speaking"?<span className="hhrCue">say “wait”</span>:
+    listeningNow&&preview?<span className="hhrLivePreview" aria-label="Live recognized words">{preview.slice(-42)}</span>:
+    status==="listening"?<span className="hhrCue">ask anything</span>:
+    status==="ready"?<span className="hhrCue">tap for controls</span>:null}
+   <span className="hhrChevron" aria-hidden="true">{open?"⌃":"⌄"}</span>
   </button>
-  {open&&<section className="hhrPanel" role="dialog" aria-label="Review HudHud voice transcripts">
-   <header className="hhrHeader"><div><strong>What HudHud heard</strong><small>Only spoken requests recognized in this visit</small></div>
-    <button type="button" aria-label="Close transcript review" onClick={()=>{setOpen(false);setEditing(null)}}>×</button></header>
-   <p className="hhrExplanation">HudHud shows live recognized words in your input. This list contains only spoken requests sent to HudHud—not everything said near your microphone. It never stores audio. Saving an instruction is optional and requires your approval.</p>
-   <div className="hhrItems">
-    {heardTurns.length===0?<p className="hhrEmpty">No submitted voice requests yet. Speak to HudHud to see them here.</p>:
-     heardTurns.map(turn=><article className="hhrItem" key={turn.id}>
-      <small>{turn.source==="interruption"?"Spoken interruption":"Voice request"} · {new Date(turn.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}</small>
-      <p>{turn.text}</p>
-      <button type="button" disabled={savedIds.includes(turn.id)} onClick={()=>choose(turn)}>
-       {savedIds.includes(turn.id)?"✓ Saved as note":"Review as a memory →"}
-      </button>
-     </article>)}
+  {open&&<section className="hhrPanel" role="dialog" aria-label="HudHud voice controls and activity" aria-modal="false">
+   <header className="hhrHeader">
+    <div><strong>HudHud</strong><small>Voice controls</small></div>
+    <button type="button" className="hhrClose" aria-label="Close HudHud controls" onClick={()=>{setOpen(false);setEditing(null);onClose?.()}}>×</button>
+   </header>
+   <div className="hhrControlRow" role="group" aria-label="HudHud voice controls">
+    {onToggleMic&&<button type="button" className="hhrAction" onClick={onToggleMic}
+      aria-label={listening?"Pause microphone":"Start microphone"}>
+      <span className="hhrActionIcon" aria-hidden="true">{listening?"Ⅱ":"◉"}</span>
+      <span>{listening?"Pause mic":"Start mic"}</span>
+     </button>}
+    {onToggleVoice&&<button type="button" className="hhrAction" onClick={onToggleVoice}
+      aria-pressed={voiceOn} aria-label={voiceOn?"Mute HudHud's voice":"Enable HudHud's voice"}>
+      <span className="hhrActionIcon" aria-hidden="true">{voiceOn?"◖))":"◖"}</span>
+      <span>{voiceOn?"Voice on":"Voice off"}</span>
+     </button>}
+    {status==="speaking"&&onStopSpeaking&&<button type="button" className="hhrAction" onClick={onStopSpeaking}>
+      <span className="hhrActionIcon" aria-hidden="true">■</span><span>Stop</span>
+     </button>}
    </div>
-   {editing&&<form className="hhrReviewForm" onSubmit={save}>
-     <label htmlFor="hhrReviewInput">Approve what HudHud should remember</label>
-     <textarea id="hhrReviewInput" value={note} maxLength={400} rows={3}
-      onChange={event=>setNote(event.target.value)}/>
-     <small>Private to your signed-in account. Edit or remove anything before approval. No site-wide changes.</small>
-     <div><button type="button" onClick={()=>setEditing(null)} disabled={saving}>Cancel</button>
-      <button className="hhrApprove" type="submit" disabled={!note.trim()||saving}>
-       {saving?"Saving…":"Approve & remember"}</button></div>
-    </form>}
-   {notice&&<p className="hhrNotice" role="status">{notice}</p>}
-   <p className="hhrFoot">Account chat history is saved only when you turn on “Remember conversations” in HudHud Settings. Approved notes can be reviewed or deleted in your HudHud AI Control Center.</p>
+   <div className="hhrSections">
+    <section className="hhrGroup" aria-label="Recent voice requests">
+     <button className="hhrGroupHeading" type="button" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>
+      <span>Recent activity</span>
+      {recent.length>0&&<small>{recent.length} {recent.length===1?"request":"requests"}</small>}
+      <span aria-hidden="true" className="hhrGroupArrow">{expanded?"−":"+"}</span>
+     </button>
+     <div className="hhrItems">
+      {recent.length===0?<p className="hhrEmpty">Your recent voice requests will appear here.</p>:
+       previewRows.map(turn=><div className="hhrItem" key={turn.id}>
+        <span className="hhrTime">{timeOf(turn.at)}</span>
+        <span className="hhrRequest">{readable(turn)}</span>
+       </div>)}
+     </div>
+    </section>
+    <section className="hhrGroup hhrMemory" aria-label="Optional memory">
+     <button className="hhrGroupHeading" type="button" aria-expanded={memoryOpen} onClick={()=>{setMemoryOpen(v=>!v);setEditing(null);setNotice("")}}>
+      <span>Memory</span><small>Optional</small><span aria-hidden="true" className="hhrGroupArrow">{memoryOpen?"−":"+"}</span>
+     </button>
+     {memoryOpen&&<div className="hhrMemoryBody">
+      <p>Only save something you want HudHud to remember. Voice requests aren't saved as notes automatically.</p>
+      {!editing&&candidates.length>0&&<div className="hhrMemoryChoices" aria-label="Choose a voice request to save">
+       {candidates.slice(0,3).map(turn=><button type="button" key={turn.id}
+        disabled={savedIds.includes(turn.id)} onClick={()=>choose(turn)}>
+        <span>{readable(turn).slice(0,70)}</span><small>{savedIds.includes(turn.id)?"Saved":"Save note ↗"}</small>
+       </button>)}
+      </div>}
+      {candidates.length===0&&!editing&&<small className="hhrEmptyNote">Ask HudHud a question by voice first. Commands such as “wait” are not memory.</small>}
+      {editing&&<form className="hhrReviewForm" onSubmit={save}>
+       <label htmlFor="hhrReviewInput">What should HudHud remember?</label>
+       <textarea id="hhrReviewInput" value={note} maxLength={400} rows={3}
+        onChange={event=>setNote(event.target.value)}/>
+       <small>Private to your account. Edit before approval. No site-wide changes.</small>
+       <div><button type="button" onClick={()=>setEditing(null)} disabled={saving}>Cancel</button>
+        <button type="submit" className="hhrApprove" disabled={!note.trim()||saving}>{saving?"Saving…":"Approve & remember"}</button>
+       </div>
+      </form>}
+      {notice&&<p className="hhrNotice" role="status">{notice}</p>}
+      <p className="hhrFoot">Account chat history is saved only when you turn on “Remember conversations” in HudHud Settings. Saved notes can be reviewed or deleted in your HudHud AI Control Center.</p>
+     </div>}
+    </section>
+   </div>
+   <p className="hhrPrivacy">This visit only · No audio recordings saved</p>
   </section>}
  </div>;
 }
