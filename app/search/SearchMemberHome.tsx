@@ -475,7 +475,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   const revising=hudHudRevisionIntent(question)&&Boolean(cardReply);
   setRevisionPending(revising);
   stopRecognition();stopAudio();
-  if(!revising){setHomeStoryboard(null);homeImageReply.current=null;}
+  // Leave the last visual scene visible during the next request (but stop its audio).
+  if(!revising){homeImageReply.current=null;}
   userInput.current?.blur();setFocused(false);setSearch("");
   setVoiceError("");setThinking(true);
   // Preserve the previous glass presentation while HudHud researches.
