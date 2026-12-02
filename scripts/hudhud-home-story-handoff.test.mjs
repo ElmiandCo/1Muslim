@@ -42,9 +42,9 @@ test("500 ms photo debounce returns to membership after speech, while allowing m
  assert.match(card,/setMembershipChoice\(\{line,open:true\}\)/);
  assert.match(card,/setMembershipChoice\(\{line,open:false\}\)/);
  assert.match(card,/View memberships/);
- assert.match(card,/setTimeout\\(\\(\\)=>setMembershipChoice\\(\\{line,open:true\\}\\),1700\\)/);
+ assert.ok(card.includes("window.setTimeout(()=>setMembershipChoice({line,open:true}),1700)"));
  assert.match(card,/manualReview===line/);
- assert.match(card,/Return to HudHud's story/);
+ assert.match(card,/Review HudHud\x27s story/);
  assert.doesNotMatch(card,/setTimeout\(\(\)=>setHoldPresentation\(false\),1800\)/);
  assert.doesNotMatch(card,/if\(live\|\|reviewPresentation\|\|!hasReply\)return/);
  assert.doesNotMatch(card,/presentationVisible=hasReply&&\(live\|\|holdPresentation\|\|reviewPresentation\)/);
@@ -53,7 +53,7 @@ test("500 ms photo debounce returns to membership after speech, while allowing m
  assert.match(layered,/window\.setTimeout\(\(\)=>setVisualIndex\(chosen\),500\)/);
  assert.match(layered,/const photo=perScenePhotos\[visualIndex\]/);
  assert.match(micCss,/\.smhWelcome>\.smhVoiceLine\{/);
- assert.match(micCss,/position:absolute;left:0;right:0;top:calc\(100% \+ 2px\)/);
+ assert.match(micCss,/bottom:calc\\(53px \\+ 11px\\)!important/);
  assert.doesNotMatch(home,/if\(!revising\)setCardReply\(null\)/);
  assert.match(home,/question=\{thinking&&cardReply\?presentationQuestion:request\?\.query\|\|""\}/);
  assert.match(home,/Preserve the previous glass presentation while HudHud researches/);
