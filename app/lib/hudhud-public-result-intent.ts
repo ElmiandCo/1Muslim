@@ -12,7 +12,7 @@ export function isHudHudSocialOnlyQuery(raw:string):boolean{
 
 const publicPlace=/\b(?:restaurants?|cafes?|coffee|chinese food|dining|hotel|museum|mosque|library|stadium|market|parks?|bakery|shops?|clinic|store|business)\b/i;
 const excludeTokens=new Set(["the","mr","mrs","ms","dr","official","restaurant","restaurants","food","cafe","coffee","hotel","in","at","of","and","near","local","inc","llc","ca","us","usa","www","com","street","st","avenue","ave"]);
-const namePart=(title:string)=>title.split(/\s+[|—–]\s+|\s*\|\s*/)[0].trim().slice(0,95);
+const namePart=(title:string)=>title.split(/\s+[|—–]\s+|\s*\|\s*/)[0]\n .replace(/\s+\d{3,}\s+.*$/,"").trim().slice(0,95);
 const tokens=(value:string)=>[...new Set(value.toLowerCase().normalize("NFKD")
  .replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim().split(/\s+/)
  .filter(t=>t.length>2&&!excludeTokens.has(t)))].slice(0,7);
@@ -37,7 +37,7 @@ export function publicPhotoMatchesResult(
  if(hits<Math.max(2,Math.ceil(t.length*.65)))return false;
  // When the result specifies a city, a photograph needs location evidence
  // or the same source page. Otherwise it could be another branch entirely.
- const city=resultTitle.match(/\bin\s+([a-z][a-z .-]{2,35}),\s*([A-Z]{2})\b/);
+ const city=resultTitle.match(/\bin\s+([a-z][a-z .-]{2,35}),\s*([A-Z]{2})\b/i)||\n  resultTitle.match(/,\s*([a-z][a-z .-]{2,35}),\s*([A-Z]{2})\b/i);
  if(!city)return true;
  const cityTerms=tokens(city[1]);
  if(cityTerms.some(term=>(" "+evidence+" ").includes(" "+term+" ")))return true;
