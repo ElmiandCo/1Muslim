@@ -495,7 +495,6 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     if(audible){
      setSpeechPending(true);
      const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
-     if(sceneIndex>0&&!reduced())await player.playTransitionWhoosh();
      await awaitUnpaused();
      if(epoch!==audioEpoch.current||document.hidden)return;
      let nativeBoundary=false;
