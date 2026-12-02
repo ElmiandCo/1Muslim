@@ -26,12 +26,14 @@ import {parseHudHudPointCommand,hudHudReviewSceneIndex} from "../lib/hudhud-pres
 import {HUDHUD_VOICE_INPUT_EVENT} from "../lib/hudhud-photo-dismiss";
 import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
 import {parseHudHudDirectorDirective} from "../lib/hudhud-director-commands";
-import {prefetchMemberResults} from "../lib/member-search-handoff";
+import {prefetchMemberResults,getPrefetchedMemberResults,type MemberWebSearchResults} from "../lib/member-search-handoff";
+import SearchHomeTopResults from "./SearchHomeTopResults";
 import {SEARCH_HOME_LISTEN_MOTION,SEARCH_HOME_AUDIO_MOTION,
  audioTravelFromSpeaker,shouldShowAudioIntro,memberAudioGestureKey,memberAudioLaterKey,
  type SearchHomeListeningPhase,type SearchHomeAudioIntroPhase,type SearchHomeAudioTravel
 } from "./search-home-intro";
 import "./search-member-home.css";
+import "./search-home-editorial-fit.css";
 
 type Member={
  id:string;display_name:string|null;first_name:string|null;last_name:string|null;
@@ -80,6 +82,18 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const {liveTranscript,setLiveTranscript,heardTurns,rememberHeard}=useHudHudHeardReview();
  const [focused,setFocused]=useState(false);
  const [request,setRequest]=useState<ProfileSearchRequest|null>(null);
+ const [homeWebResults,setHomeWebResults]=useState<MemberWebSearchResults|null>(null);
+ useEffect(()=>{
+  const query=request?.query?.trim()||"";
+  if(!query){setHomeWebResults(null);return}
+  let active=true;
+  setHomeWebResults(null);
+  const promise=getPrefetchedMemberResults(query)||prefetchMemberResults(query);
+  void promise?.then(result=>{
+   if(active&&result?.query.toLocaleLowerCase()===query.toLocaleLowerCase())setHomeWebResults(result);
+  }).catch(()=>{});
+  return()=>{active=false};
+ },[request?.query]);
  const [imageStudioPrompt,setImageStudioPrompt]=useState<string|null>(null);
  const [createdImage,setCreatedImage]=useState<HudHudCreatedImage|null>(null);
  const studioMicPausedBefore=useRef(false);
@@ -805,7 +819,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   setNameSaving(false);
  };
  const displayName=nameOf(member);
- return <main className={"smhPage dsPage dsHomeMode"+(night?" smhNight":"")+(arriving?" smhArriving":"")+(audioIntroPhase!=="hidden"?" smhVoiceIntroActive":"")} aria-label="Your One Muslim Search Home">
+ return <main className={"smhPage dsPage dsHomeMode smhEditorialFit"+(night?" smhNight":"")+(arriving?" smhArriving":"")+(audioIntroPhase!=="hidden"?" smhVoiceIntroActive":"")} aria-label="Your One Muslim Search Home">
   <header className="smhHeader">
    <div className="smhHeaderLeft"><button type="button" ref={headerSpeaker} className="smhHeaderSpeaker" aria-label={voiceOn?"Mute HudHud voice":"Enable HudHud voice"} title={voiceOn?"HudHud voice on":"HudHud voice off"} aria-pressed={voiceOn} onClick={toggleVoice}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4"/>{voiceOn?<><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>:<path d="m17 9 5 6m0-6-5 6"/>}</svg></button><Link className="smhLogo" href="/search" aria-label="One Muslim.Live home"><AnimatedMuslimBrand/><span className="smhLogoLive">.Live</span></Link></div>
    <nav aria-label="Account shortcuts" className="smhUtilities">
@@ -900,7 +914,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      onOpenResults(request.query);
     }}>All search results ↗</Link>}
   </div>
-  <div className="smhExplore"><SearchFeatureRails query={request?.query||""} images={galleryReplyImages} onPhotoQuery={question=>runQuestion(question,"hudhud")}/></div>
+  {request?.query&&homeWebResults?.results?.length? <SearchHomeTopResults query={request.query} data={homeWebResults}
+   onOpenResults={query=>{stopRecognition();stopAudio();onOpenResults(query)}}/>:null}
+  <div className="smhExplore"><SearchFeatureRails layout="editorial" query={request?.query||""} images={galleryReplyImages} onPhotoQuery={question=>runQuestion(question,"hudhud")}/></div>
   {imageStudioPrompt&&<HudHudImageStudio key={imageStudioPrompt} request={imageStudioPrompt}
    onClose={()=>{setImageStudioPrompt(null);setPaused(studioMicPausedBefore.current)}}
    onCreated={item=>{setCreatedImage(item);setRequest(null);setCardReply(null);setThinking(false);}}/>}
