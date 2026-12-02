@@ -253,8 +253,10 @@ export default function HudHudLayeredPresentation({
   const beat=scenes[visualIndex]?.narration||"";
   const named=hudHudNamedSceneSubject(beat);
   const primary=perScenePhotos[visualIndex];
+  const beatCategory=sceneVisualTopics[visualIndex]?.topic||"unmatched";
   const candidates=mediaPhotos.filter(item=>(
     (!named||hudHudSourceMatchesSubject(item.title,named))&&
+    hudHudPhotoMatchesBeatCategory(item.title,beatCategory)&&
     hudHudPhotoIsRelevant(item.title,visualQuestion,beat)&&
     hudHudCarBrandMatches(item.title,beat)))
    .map(item=>({src:safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||"",
@@ -266,37 +268,43 @@ export default function HudHudLayeredPresentation({
    seen.add(item.src);
    return true;
   }).slice(0,12);
- },[mediaPhotos,scenes,visualIndex,perScenePhotos,visualQuestion,rejectedPhotoUrls,failedPhotoUrls]);
+ },[mediaPhotos,scenes,visualIndex,perScenePhotos,visualQuestion,rejectedPhotoUrls,failedPhotoUrls,sceneVisualTopics]);
  const [scenePhotoTick,setScenePhotoTick]=useState(0);
  useEffect(()=>{setScenePhotoTick(0)},[visualIndex,presentationKey]);
  useEffect(()=>{
-  if(!speaking||pinnedPhoto||scenePhotoPool.length<2)return;
-  const timer=window.setInterval(()=>setScenePhotoTick(tick=>tick+1),1000);
+  if(!speaking||pinnedPhoto||browsing||mediaExpanded||scenePhotoPool.length<2)return;
+  const timer=window.setInterval(()=>setScenePhotoTick(tick=>tick+1),HUDHUD_NARRATED_PHOTO_HOLD_MS);
   return()=>window.clearInterval(timer);
- },[speaking,pinnedPhoto,scenePhotoPool.length,visualIndex,presentationKey]);
+ },[speaking,pinnedPhoto,browsing,mediaExpanded,scenePhotoPool.length,visualIndex,presentationKey]);
  const rotatingPhoto=scenePhotoPool.length>1?
   scenePhotoPool[scenePhotoTick%scenePhotoPool.length]:null;
  const photo=pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?
   pinnedPhoto:rotatingPhoto||automaticPhoto;
- // Reset cross-answer photos, so an old Mustang cannot linger under an
- // unrelated Lamborghini request while the new source photo is loading.
- // Keep the outgoing sourced picture beneath the incoming one for the
- // full 500ms dissolve. Fast swipes update only after the visual debounce.
+ // Never flash to white while a new remote image loads.
+ // Keep the old image underneath until the next is confirmed decoded/onLoad.
  const lastPicture=useRef<Photo|null>(null);
  const lastPictureKey=useRef(presentationKey);
  const [previousPicture,setPreviousPicture]=useState<Photo|null>(null);
+ const [loadedPhotoSrc,setLoadedPhotoSrc]=useState("");
  useEffect(()=>{
-  const old=lastPictureKey.current===presentationKey?lastPicture.current:null;
-  if(lastPictureKey.current!==presentationKey){
-   lastPictureKey.current=presentationKey;
-   setPreviousPicture(null);
-  }
+  const sameAnswer=lastPictureKey.current===presentationKey;
+  const old=sameAnswer?lastPicture.current:null;
+  if(!sameAnswer)lastPictureKey.current=presentationKey;
   if(old?.src===photo?.src)return;
-  if(old)setPreviousPicture(old);
+  setPreviousPicture(old?.src!==photo?.src?old:null);
+  setLoadedPhotoSrc("");
   lastPicture.current=photo||null;
-  const timer=window.setTimeout(()=>setPreviousPicture(null),540);
-  return()=>window.clearTimeout(timer);
  },[photo?.src,presentationKey]);
+ useEffect(()=>{
+  if(!previousPicture?.src||!photo?.src||loadedPhotoSrc!==photo.src)return;
+  const timer=window.setTimeout(()=>setPreviousPicture(null),HUDHUD_IMAGE_DISSOLVE_MS+100);
+  return()=>window.clearTimeout(timer);
+ },[previousPicture?.src,photo?.src,loadedPhotoSrc]);
+ useEffect(()=>{
+  const next=perScenePhotos[visualIndex+1];
+  if(!next?.src)return;
+  const preloader=new Image();preloader.src=next.src;
+ },[visualIndex,perScenePhotos]);
  const mapLink=map?safeDestination(map.href):null;
  const videoCandidate=relevantVideos[videoIndex]||null;
  const videoLink=videoCandidate?.url||(video?safeDestination(video.href):null);
