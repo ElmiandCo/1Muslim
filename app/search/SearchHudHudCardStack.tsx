@@ -33,6 +33,8 @@ type Props={
   night?:boolean;
   question?:string;
   editorial?:boolean;
+  /** Guests use the same always-visible compact Command Center as the member landing. */
+  forceCommandCenter?:boolean;
   onPause?:()=>void;
   onPlayFrom?:(index:number)=>void;
   onDescribeMedia?:(description:string)=>void;
@@ -63,7 +65,7 @@ function sceneIllustration(text:string){
  */
 export default function SearchHudHudCardStack({
  line=null,errorMessage="",dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,speaking=false,listening=false,preparing=false,liveTranscript="",heardText="",playbackPaused=false,
- introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",editorial=false,onPause,onPlayFrom,onDescribeMedia
+ introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",editorial=false,forceCommandCenter=false,onPause,onPlayFrom,onDescribeMedia
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey);
  const [selectedPlan,setSelectedPlan]=useState(0);
@@ -119,7 +121,7 @@ export default function SearchHudHudCardStack({
  },[liveTranscript,heardText]);
  useEffect(()=>()=>{if(speechEchoTimer.current!==null)clearTimeout(speechEchoTimer.current)},[]);
  const hasReply=Boolean(line?.content.trim());
- const commandCenter=searchedBefore||hasReply||preparing||Boolean(question.trim())||Boolean(liveTranscript.trim())||Boolean(errorMessage.trim());
+ const commandCenter=forceCommandCenter||searchedBefore||hasReply||preparing||Boolean(question.trim())||Boolean(liveTranscript.trim())||Boolean(errorMessage.trim());
  useEffect(()=>{
   if(!hasReply&&!preparing&&!question.trim())return;
   setSearchedBefore(true);
