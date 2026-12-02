@@ -36,6 +36,8 @@ type Props={
  onToggleVoice?:()=>void;
  onStopSpeaking?:()=>void;
  onClose?:()=>void;
+ /** Search Home has its own green mic button; use a single quiet menu label. */
+ compactHomeMenu?:boolean;
 };
 
 /** Small, accurate status near the search composer. A deliberate tap reveals
@@ -47,7 +49,7 @@ const readable=(turn:HudHudHeardTurn)=>turn.text.replace(/\s+/g," ").trim();
 const timeOf=(at:number)=>new Date(at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
 export default function HudHudHeardReview({
  liveTranscript,listening,heardTurns,state,voiceOn=true,interruptionReady=false,
- onToggleMic,onToggleVoice,onStopSpeaking,onClose
+ onToggleMic,onToggleVoice,onStopSpeaking,onClose,compactHomeMenu=false
 }:Props){
  const [open,setOpen]=useState(false);
  const [expanded,setExpanded]=useState(false);
@@ -102,12 +104,12 @@ export default function HudHudHeardReview({
  return <div ref={root} className={"hhrRoot"+(open?" hhrIsOpen":"")}>
   <button type="button" className="hhrOpen" onClick={()=>setOpen(value=>!value)}
    aria-expanded={open} aria-label={"HudHud "+labels[status]+". Open voice controls and recent requests"}>
-   <i className={"hhrDot"+(status==="listening"||listening?" isListening":"")+(status==="speaking"?" isSpeaking":"")} aria-hidden="true"/>
-   <span className="hhrState">{labels[status]}</span>
-   {interruptionReady&&status==="speaking"?<span className="hhrCue">say “wait”</span>:
+   {!compactHomeMenu&&<i className={"hhrDot"+(status==="listening"||listening?" isListening":"")+(status==="speaking"?" isSpeaking":"")} aria-hidden="true"/>}
+   <span className="hhrState">{compactHomeMenu?"Say anything":labels[status]}</span>
+   {!compactHomeMenu&&(interruptionReady&&status==="speaking"?<span className="hhrCue">say “wait”</span>:
     listeningNow&&preview?<span className="hhrLivePreview" aria-label="Live recognized words">{preview.slice(-42)}</span>:
     status==="listening"?<span className="hhrCue">ask anything</span>:
-    status==="ready"?<span className="hhrCue">tap for controls</span>:null}
+    status==="ready"?<span className="hhrCue">tap for controls</span>:null)}
    <span className="hhrChevron" aria-hidden="true">{open?"⌃":"⌄"}</span>
   </button>
   {open&&<section className="hhrPanel" role="dialog" aria-label="HudHud voice controls and activity" aria-modal="false">

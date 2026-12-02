@@ -473,28 +473,29 @@ test("Search Home display name stays inside the upper safe band with bounded poi
  assert.match(css,/max-height:calc\(100% - 12px\)/);
 });
 
-test("signed-in Search Home removes the microphone from the search pill but retains voice controls below",()=>{
+test("member Home shows one Say anything menu and retains the live green pause button without mic overlays",()=>{
  const home=read("app/search/SearchMemberHome.tsx");
  const css=read("app/search/search-member-home.css");
  const start=home.indexOf('<form className={"smhSearchForm"');
  assert.ok(start>=0,"responsive Search form must exist");
  const form=home.slice(start,home.indexOf('</form>',start));
- assert.doesNotMatch(form,/smhMic|toggleMic|<svg/);
+ assert.doesNotMatch(form,/smhMic|toggleMic|<svg|SearchHudHudIdleHint/);
  assert.match(form,/className="smhSubmit"/);
- assert.match(home,/listening\?<div className="smhListeningControls"/);
+ assert.match(home,/<HudHudHeardReview compactHomeMenu listening=\{listening\|\|bargeInActive\}/);
+ assert.match(home,/onToggleMic=\{\(\)=>\{/);
+ assert.match(home,/onToggleVoice=\{toggleVoice\}/);
+ assert.match(home,/\{listening&&<div className=\{"smhVoiceLine smhVoiceLineListening/);
  assert.match(home,/className="smhListening smhListenControl" type="button" onClick=\{toggleMic\}/);
  assert.match(home,/aria-label="Pause HudHud microphone listening"/);
- assert.match(home,/\(paused\|\|!autoMicEnabled\)&&micPermission==="granted"/);
- assert.match(home,/>Resume listening</);
- assert.match(home,/micPermission==="denied"\|\|micPermission==="needs-tap"/);
- assert.match(home,/Enable microphone to speak/);
- assert.match(home,/\(listening\|\|speaking\|\|speechPending\|\|thinking\|\|paused\|\|!autoMicEnabled\|\|micPermission===/);
+ assert.doesNotMatch(home,/<button className="smhResumeListening"|SearchHudHudIdleHint/);
+ assert.match(home,/className="sr-only" aria-live="polite"/);
+ assert.match(home,/Enable microphone to speak from the Say anything menu/);
  assert.match(home,/className="smhHeaderSpeaker"/);
  assert.match(home,/onClick=\{toggleVoice\}/);
  assert.match(css,/\.smhListeningControls\{/);
  assert.match(css,/\.smhVoiceLine \.smhListenControl\{/);
- // The microphone button was removed from the search pill; the newer
- // "smhMicTapGlide" class is intentionally the voice-line affordance.
+ assert.match(css,/\.smhVoiceLineListening \.smhListeningLabel\{\s*display:none!important/);
+ assert.match(css,/\.smhPage\.smhEditorialFit:not\(\.smhGuestMemberParity\)/);
  assert.doesNotMatch(css,/\.smhMic(?=[\s.#:>{])/);
  assert.match(css,/smhMicTapGlide/);
  assert.match(css,/\.smhSubmit\{/);

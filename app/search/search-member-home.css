@@ -533,3 +533,26 @@ html[data-one-chrome="night"] .smhAudioIntroSpeaker,html[data-one-chrome="night"
  .smhPage.dsPage.dsHomeMode .shcStableRoot[data-keyboard-locked="true"],
  .smhPage.dsPage.dsHomeMode .smhWelcome{transition:none!important}
 }
+
+/* 2026-12-02 — one clean voice affordance on member Search Home.
+ * The menu above Search now says "Say anything"; the existing green live
+ * microphone button remains clickable, but never repeats status copy over
+ * the search form. All microphone and transcript actions stay in the menu. */
+.smhPage.smhEditorialFit:not(.smhGuestMemberParity) .smhHeardRow .hhrOpen{
+ gap:5px;white-space:nowrap;
+}
+.smhPage.smhEditorialFit:not(.smhGuestMemberParity) .smhVoiceLineListening .smhListenControl{
+ display:inline-flex;align-items:center;justify-content:center;
+ width:30px;min-width:30px;height:30px;min-height:30px;
+ padding:0;border-radius:50%;
+ background:rgba(36,154,102,.10);box-shadow:0 0 0 1px rgba(41,160,108,.14);
+}
+.smhPage.smhEditorialFit:not(.smhGuestMemberParity) .smhVoiceLineListening .smhListeningLabel{
+ display:none!important;
+}
+.smhPage.smhEditorialFit:not(.smhGuestMemberParity) .smhVoiceLineListening .smhListeningControls{
+ max-width:34px;
+}
+@media(prefers-reduced-motion:reduce){
+ .smhPage.smhEditorialFit:not(.smhGuestMemberParity) .smhVoiceLineListening .smhListenControl{transition:none!important}
+}
