@@ -1,0 +1,197 @@
+/* Guest Home is the member Search Home with an unauthenticated identity.
+ * This file is scoped: do not change results, signed-in Home, pricing, or media
+ * behavior. Shared smh* classes provide the exact geometry on both states. */
+.smhPage.smhEditorialFit.smhGuestMemberParity{
+ width:100%;max-width:100%;overflow-x:clip;background:#fff!important;
+}
+.smhPage.smhGuestMemberParity .smhHeader{align-items:center}
+.smhPage.smhGuestMemberParity .smhGuestJoin{
+ min-height:36px;padding:7px 14px;flex:0 0 auto;
+ border:0;border-radius:999px;background:#204a43;color:#fff;
+ font-size:12px;font-weight:750;white-space:nowrap;
+}
+.smhPage.smhGuestMemberParity .smhGuestJoin:focus-visible{outline:2px solid #2b8666}
+.smhPage.smhGuestMemberParity .smhGuestVoiceNotice{
+ position:relative;display:block;text-align:center;
+ width:min(90%,420px);padding:3px;margin:0 auto;
+ color:#56756d;font-size:11px;
+}
+.smhPage.smhGuestMemberParity .smhGuestIdentity{
+ display:flex;align-items:center;justify-content:flex-start;
+ width:100%;height:clamp(66px,9.5dvh,87px);
+ padding:0 clamp(9px,2vw,18px);margin:0 0 clamp(2px,.55vh,6px);
+ overflow:hidden;
+}
+.smhPage.smhGuestMemberParity .smhGuestIdentity .smhName{
+ margin:0;font-size:clamp(27px,5vw,48px);line-height:1.12;
+ text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.smhPage.smhGuestMemberParity .smhGuestHeardRow{
+ min-height:22px;display:flex;align-items:center;justify-content:flex-end;
+ gap:7px;margin:0 0 3px;
+}
+.smhPage.smhGuestMemberParity .smhGuestListenDot{
+ width:9px;height:9px;flex:0 0 9px;border-radius:50%;
+ background:#9db1ab;box-shadow:0 0 0 3px #a9c8bd2c;
+}
+.smhPage.smhGuestMemberParity .smhGuestListenDot[data-active="true"]{
+ background:#18b17c;box-shadow:0 0 0 4px #18b17c25;
+}
+.smhPage.smhGuestMemberParity .smhGuestListenControl{
+ min-height:26px;display:inline-flex;align-items:center;gap:9px;
+ padding:2px 4px;border:0;background:none;color:#718b86;
+ font-size:12px;font-weight:550;
+}
+.smhPage.smhGuestMemberParity .smhGuestListenControl[aria-pressed="true"]{color:#31886b}
+.smhPage.smhGuestMemberParity .smhSearchForm{
+ min-height:52px;padding:4px 50px 4px 49px;
+}
+.smhPage.smhGuestMemberParity .smhGuestSearchGlyph{
+ position:absolute;left:12px;top:50%;transform:translateY(-50%);
+ width:26px;height:26px;display:grid;place-items:center;color:#466764;pointer-events:none;
+}
+.smhPage.smhGuestMemberParity .smhGuestSearchGlyph svg{width:23px;height:23px}
+.smhPage.smhGuestMemberParity .smhSearchForm .smhGuestAvatar{
+ position:absolute;left:auto!important;right:7px;top:50%;
+ width:38px;height:38px;transform:translateY(-50%);
+ z-index:2;pointer-events:auto;cursor:pointer;border:0;padding:0;
+}
+.smhPage.smhGuestMemberParity .smhSearchForm .smhSubmit{
+ position:absolute;right:48px;top:50%;transform:translateY(-50%);
+ margin:0;min-height:36px;
+}
+.smhPage.smhGuestMemberParity .smhSearchForm .smhSubmit:active{
+ transform:translateY(-50%) scale(.91);
+}
+.smhPage.smhGuestMemberParity .smhInputWrap input{
+ min-width:0;width:100%;font-size:16px!important;
+}
+.smhPage.smhGuestMemberParity .smhGuestMicStatus{
+ display:block;font-size:11px;color:#647d78;text-align:right;margin:4px 0 0;
+}
+.smhPage.smhEditorialFit.smhGuestMemberParity .smhGuestResponseSpace{
+ width:min(calc(100% - 22px),var(--smh-fit-width));
+ max-width:var(--smh-fit-width);min-height:0!important;
+ flex:0 0 auto;padding:3px 0 0;margin:0 auto;
+}
+.smhPage.smhGuestMemberParity .dsGuestHudHome{width:100%;min-width:0;max-width:100%}
+.smhPage.smhGuestMemberParity .dsGuestHudHome .dsGuestLiveMic{
+ display:none; /* The SAME live microphone is controlled from the header. */
+}
+.smhPage.smhGuestMemberParity .dsGuestHudHome .dsGuestLiveVoice{
+ min-height:0;margin:0 auto 3px;padding:0;width:100%;
+}
+.smhPage.smhGuestMemberParity .dsGuestHudHome .dsGuestLiveWords:not(.isVisible){
+ height:0;max-height:0;overflow:hidden;
+}
+.smhPage.smhGuestMemberParity .dsGuestHudHome .dsGuestLiveWords.isVisible{
+ text-align:center;margin:5px auto;max-height:3.2em;
+}
+.smhPage.smhEditorialFit.smhGuestMemberParity .smhExplore{
+ flex:0 0 auto;width:min(100%,980px);max-width:980px;
+ min-width:0;margin:5px auto 0;
+ padding:0 12px calc(13px + env(safe-area-inset-bottom,0px));
+}
+.smhPage.smhEditorialFit.smhGuestMemberParity .smhExplore .dsExploreFeatureSection{
+ width:100%;max-width:100%;min-width:0;overflow:hidden;margin:0;padding-top:8px;
+}
+.smhPage.smhEditorialFit.smhGuestMemberParity .smhExplore .dsImageExploreRail{
+ display:flex;flex-flow:row nowrap;align-items:stretch;
+ width:100%;max-width:100%;min-width:0;
+ gap:7px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;
+ padding:3px 1px 9px;-webkit-overflow-scrolling:touch;
+}
+.smhPage.smhEditorialFit.smhGuestMemberParity .smhExplore .dsGalleryCard{
+ flex:0 0 clamp(110px,19vw,146px)!important;
+ width:clamp(110px,19vw,146px)!important;
+ height:123px!important;min-height:123px!important;max-height:123px!important;
+ border-radius:14px;scroll-snap-align:start;
+}
+.smhPage.smhEditorialFit.smhGuestMemberParity .smhExplore .dsGalleryQuickCard img{
+ height:100%;width:100%;object-fit:cover;
+}
+.smhPage.smhGuestMemberParity .smhExplore .dsEditorialDestinations{
+ width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;
+}
+@media(max-width:650px){
+ .smhPage.smhGuestMemberParity .smhGuestJoin{font-size:11px;padding:7px 10px;min-height:34px}
+ .smhPage.smhGuestMemberParity .smhGuestIdentity{
+  height:clamp(67px,9.5dvh,82px);padding:0 9px;margin-bottom:1px;
+ }
+ .smhPage.smhGuestMemberParity .smhGuestIdentity .smhName{font-size:clamp(27px,7.4vw,42px)}
+ .smhPage.smhGuestMemberParity .smhSearchForm{min-height:48px;padding:4px 47px 4px 46px}
+ .smhPage.smhGuestMemberParity .smhGuestSearchGlyph{left:10px;width:22px;height:22px}
+ .smhPage.smhGuestMemberParity .smhGuestSearchGlyph svg{width:21px;height:21px}
+ .smhPage.smhGuestMemberParity .smhSearchForm .smhGuestAvatar{right:5px;width:34px;height:34px}
+ .smhPage.smhGuestMemberParity .smhSearchForm .smhSubmit{right:42px;min-height:33px}
+ .smhPage.smhGuestMemberParity .smhGuestListenControl{font-size:11px}
+ .smhPage.smhEditorialFit.smhGuestMemberParity .smhGuestResponseSpace{
+  width:calc(100% - 20px);
+ }
+ .smhPage.smhEditorialFit.smhGuestMemberParity .smhExplore{padding:0 7px calc(9px + env(safe-area-inset-bottom,0px))}
+ .smhPage.smhEditorialFit.smhGuestMemberParity .smhExplore .dsGalleryCard{
+  flex-basis:clamp(118px,32vw,138px)!important;
+  width:clamp(118px,32vw,138px)!important;
+  height:112px!important;min-height:112px!important;max-height:112px!important;
+ }
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhGuestMemberParity .smhGuestListenDot{transition:none!important}
+ .smhPage.smhGuestMemberParity .smhExplore .dsGalleryCard img{animation:none!important}
+}
+
+/* The member reference keeps its hero photo and membership row unobstructed
+ * with the real glass Command Center AFTER them. Guest first paint now uses
+ * that same visual order instead of laying the membership copy over the photo.
+ * This repositions the existing working card, not a second fake narrator. */
+.smhPage.smhGuestMemberParity .dsGuestHudHome>.shcStableRoot{
+ margin-bottom:calc(clamp(115px,16dvh,158px) + 16px)!important;
+}
+.smhPage.smhGuestMemberParity .dsGuestHudHome>.shcStableRoot>.shcStack .shcVoiceEntrance{
+ top:calc(100% + 10px);bottom:auto!important;left:7%;
+ width:86%;height:clamp(115px,16dvh,158px);
+ min-height:0;max-height:none;border-radius:20px;
+ pointer-events:auto;
+}
+.smhPage.smhGuestMemberParity .dsGuestHudHome>.shcStableRoot>.shcStack .shcVoiceFloat{
+ height:100%;min-height:0;max-height:100%;padding:12px 14px;
+ border-radius:20px;background:rgba(255,255,255,.94);
+}
+.smhPage.smhGuestMemberParity .dsGuestHudHome>.shcStableRoot>.shcStack .shcCommandCopy{
+ max-height:calc(100% - 32px);overflow-y:auto;overscroll-behavior:contain;
+}
+@media(max-width:650px){
+ .smhPage.smhGuestMemberParity .dsGuestHudHome>.shcStableRoot>.shcStack .shcVoiceEntrance{
+  left:6%;width:88%;
+ }
+}
+
+/* The guest answer uses the same understated member source disclosure rather
+ * than the legacy guest/editorial-specific card that displaced the carousel. */
+.smhPage.smhGuestMemberParity .dsGuestSources{
+ width:100%;margin:5px auto 0;color:#30474d;font-size:12px;
+}
+.smhPage.smhGuestMemberParity .dsGuestSources summary{
+ display:flex;align-items:center;justify-content:space-between;gap:8px;
+ min-height:42px;padding:10px 15px;border:1px solid #dfe8eb;
+ border-radius:999px;background:#f8fbfd;color:#3c5971;
+ font-size:12px;font-weight:730;list-style:none;cursor:pointer;
+}
+.smhPage.smhGuestMemberParity .dsGuestSources summary::-webkit-details-marker{display:none}
+.smhPage.smhGuestMemberParity .dsGuestSources[open] summary{border-radius:16px 16px 0 0}
+.smhPage.smhGuestMemberParity .dsGuestFullAnswer{
+ max-height:50dvh;overflow:auto;padding:15px 16px;
+ border:1px solid #dfe8eb;border-top:0;border-radius:0 0 16px 16px;
+ background:#fff;color:#314e4f;line-height:1.6;white-space:pre-wrap;
+}
+.smhPage.smhGuestMemberParity .dsGuestFullAnswer p{margin:0 0 9px}
+.smhPage.smhGuestMemberParity .dsGuestFullAnswer a{display:block;margin:6px 0;color:#277665}
+.smhPage.smhGuestMemberParity .dsGuestStatus{
+ margin:5px auto;text-align:center;color:#588174;font:650 11px/1.4 system-ui,sans-serif;
+}
+.smhPage.smhGuestMemberParity .dsGuestError{color:#ae4c45}
+.smhPage.smhGuestMemberParity .dsGuestAllResults{
+ display:block;width:max-content;margin:5px 5px 0 auto;
+ padding:5px 7px;border:0;background:none;color:#7a8d8b;
+ font:650 11px/1.4 system-ui,sans-serif;
+}
