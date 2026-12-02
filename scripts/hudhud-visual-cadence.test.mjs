@@ -44,7 +44,7 @@ test("live slideshow retains source checks, pinned-photo override and quiet audi
  assert.match(comp,/HUDHUD_NIGHT_LIGHT_MS/);
  assert.match(comp,/onDescribeMedia\("Sorry to interrupt/); // only on explicit button click
  assert.match(comp,/href="\/quran-library"/);
- assert.match(comp,/href="\\/deepwatch\\?tab=quran"/);
+ assert.match(comp,comp.includes('href="/deepwatch?tab=quran"')?/.*/:/$^/);
  const deepwatch=read("app/deepwatch/page.tsx");
  assert.match(deepwatch,/requested\?\.toLowerCase\(\)==="quran"/);
  assert.match(deepwatch,/setTab\("Qur’an"\)/);
