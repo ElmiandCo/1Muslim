@@ -5,16 +5,16 @@ import type {HudHudStoryScene} from "./hudhud-storyboard";
  * The existing voice route accepts up to 1800 characters per request. */
 export function hudHudContinuousStory(scenes:readonly HudHudStoryScene[],from=0):{
  text:string;beats:Array<{index:number;start:number;end:number}>}|null{
- const parts=scenes.slice(from);
- if(parts.length<2||parts.some(s=>s.kind!=="passage"&&s.kind!=="answer"))return null;
- if(parts.some(s=>!s.narration.trim()))return null;
+ const parts=scenes.slice(from).map((scene,offset)=>({scene,index:from+offset}))
+  .filter(({scene})=>scene.narration.trim().length>0);
+ if(parts.length<2)return null;
  const beats:Array<{index:number;start:number;end:number}>=[];
  let text="";
- parts.forEach((scene,index)=>{
+ parts.forEach(({scene,index})=>{
   if(text)text+=" ";
   const start=text.length;
   text+=scene.narration.trim();
-  beats.push({index:from+index,start,end:text.length});
+  beats.push({index,start,end:text.length});
  });
  return text.length<=1780&&text.length>0?{text,beats}:null;
 }
