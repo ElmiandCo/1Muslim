@@ -51,10 +51,12 @@ test("Exactly the space needed: no giant fixed 76%-of-stage gap",()=>{
  assert.match(home,/className="shcBelowCardReserve" style=\{\{height:drag\.belowSpace/);
  assert.match(home,/transitionDuration:drag\.landing\.text==="reroute"\?"700ms":"500ms"/);
 });
-test("Image card is still bounded and cannot cover the three security buttons",()=>{
+test("Image snaps softly a few pixels above the RED guide below the three security buttons",()=>{
  const result=landing("media",{x:.20,y:.3},mediaCard,textCard);
  assert.equal(result.detour,true);
- assert.ok(mediaCard.top+result.point.y*stage.height+mediaCard.height<=stage.height-64-10+1);
+ const bottom=mediaCard.top+result.point.y*stage.height+mediaCard.height;
+ assert.ok(bottom<=nav.bottom-9+1,"photo cannot cross lower red line");
+ assert.ok(bottom>nav.top,"photo can gently flex further down without being yanked up");
  assert.ok(result.point.x<=.09);
 });
 test("Independent HudHud Companion has no phantom membership row",()=>{
