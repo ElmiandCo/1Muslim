@@ -187,3 +187,29 @@
 .smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"][data-presenting="true"] .hldDeck>.hldText .hldDragGrip{
  z-index:50!important;
 }
+
+
+/* Member Home's six-dot speech-card grip stays legible. A tap adds a mint
+ * highlight that fades completely to the SAME resting circle in 1 second.
+ * The glow is a pseudo-element so no animation replaces a drag transform. */
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"]>.shcStack>.shcVoiceEntrance .hldDragGrip{
+ opacity:.86!important;animation:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"]>.shcStack>.shcVoiceEntrance .hldDragGrip:is(:hover,:focus-visible){
+ opacity:1!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"]>.shcStack>.shcVoiceEntrance .hldDragGrip.hldGripTapReturn::after{
+ content:"";position:absolute;inset:-2px;z-index:2;pointer-events:none;
+ border-radius:inherit;background:rgba(144,234,180,.48);
+ box-shadow:0 0 0 2px rgba(49,159,111,.3),0 0 18px rgba(57,181,117,.32);
+ animation:shcTextGripTapFade 1s ease-out both;
+}
+@keyframes shcTextGripTapFade{
+ 0%{opacity:1}
+ 100%{opacity:0}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"] .hldDragGrip.hldGripTapReturn::after{
+  animation:none!important;opacity:0!important;
+ }
+}
