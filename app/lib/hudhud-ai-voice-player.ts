@@ -5,7 +5,8 @@
  *
  * On an iPhone a TTS HTTP response can outlive the tap that requested it.
  * Prime WebAudio during a real tap, stream 24 kHz PCM once the answer exists,
- * and only fall back to HTMLAudio / system speech when necessary.
+ * and fall back to HTMLAudio when PCM cannot play. Device-native speech
+ * requires an explicit opt-in; HudHud's default is the cloud voice only.
  * Silent hardware or browser-autoplay restrictions cannot be overridden. */
 export type HudHudVoiceTiming={
  onProgress?:(elapsedMs:number,durationMs:number|null)=>void;
@@ -79,7 +80,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
 
  // Uses the browser's local voice only when cloud voice couldn't play.
  function nativeSpeak(text:string,turn:number,onStart?:()=>void,events?:HudHudVoiceTiming):Promise<boolean>{
-  if(options?.allowNativeFallback===false)return Promise.resolve(false);
+  if(options?.allowNativeFallback!==true)return Promise.resolve(false);
   if(typeof window==="undefined"||!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window)||epoch!==turn)return Promise.resolve(false);
   return new Promise<boolean>(resolve=>{
    const synth=window.speechSynthesis;
@@ -116,7 +117,9 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    const response=await postVoice(text,signal.signal,true);
    if(!response.ok||!response.body||!response.headers.get("content-type")?.startsWith("audio/L16"))return {played:false,started:false};
    const reader=response.body.getReader();
-   let queued=new Uint8Array(0),nextAt=ctx.currentTime+0.05,last:AudioBufferSourceNode|null=null;
+   // Give Safari's output route time to settle before the first voiced sample.
+   // A short pre-roll prevents the first phoneme from being lost on wake.
+   let queued=new Uint8Array(0),nextAt=ctx.currentTime+0.16,last:AudioBufferSourceNode|null=null;
    const schedule=(bytes:Uint8Array)=>{
     if(bytes.byteLength<2||epoch!==turn)return;
     const samples=Math.floor(bytes.byteLength/2);
