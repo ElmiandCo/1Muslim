@@ -397,7 +397,7 @@ export default function SearchHub() {
         try{sessionStorage.setItem(HOME_GALLERY_SEARCH_KEY,text)}catch{}
         searchField.current?.blur();
       }}>
-      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
         strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <circle cx="10.7" cy="10.7" r="6.4"/><path d="m15.7 15.7 5.1 5.1"/>
       </svg>
@@ -412,7 +412,7 @@ export default function SearchHub() {
         }}>×</button>}
       <button type="submit" className="dsGuestHomeSend" disabled={!query.trim()}
         aria-label="Ask HudHud about this search">
-        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
+        <svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
          strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
          <path d="m5 19 14-14M8 5h11v11"/>
         </svg>
