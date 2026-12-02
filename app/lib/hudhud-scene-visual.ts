@@ -121,6 +121,9 @@ export function hudHudPhotoMatchesBeatCategory(title:string,topicId:string):bool
  if(topicId==="unmatched"||!topicId)return true;
  const topic=BY_ID.get(topicId);
  if(!topic)return true;
+ // A source caption naming a precise vehicle make/model (e.g. Maserati,
+ // Audi R8) is stronger evidence than a generic word like "car".
+ if(topicId==="car")return /\b(?:cars?|automobiles?|vehicles?|sedans?|coupes?|suvs?|trucks?|roadsters?|hatchbacks?|sports\s*car|maserati|ferrari|lamborghini|audi|bmw|mercedes|ford|mustang|porsche|tesla|toyota|honda|nissan|volkswagen|chevrolet|mazda|hyundai|kia|jaguar|bentley|rolls[- ]royce|mclaren|bugatti|aston\s*martin|pagani)\b/i.test(title);
  if(!topic.imagePattern.test(title))return false;
  if(topicId==="cats"&&/\b(?:dogs?|puppies?|moose|deer|stags?|elk|lions?|tigers?)\b/i.test(title))return false;
  if(topicId==="dogs"&&/\b(?:cats?|kittens?|moose|deer|stags?|elk|lions?|tigers?)\b/i.test(title))return false;
