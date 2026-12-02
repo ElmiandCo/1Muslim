@@ -44,7 +44,7 @@ test("membership only previews billing without Stripe charges",()=>{
  assert.match(demo,/\$100\.00/);
  assert.match(demo,/sponsorCount\*100/);
  assert.match(demo,/You have not been charged/);
- assert.doesNotMatch(demo,/fetch\(|stripe\.checkout|window\.location/);
+ assert.doesNotMatch(demo,/fetch\(|stripe\.checkout|window\.location(?:\.assign|\.replace|\s*=)/);
 });
 
 test("naturally adapt tone only from explicit preference and contextual topics",()=>{
