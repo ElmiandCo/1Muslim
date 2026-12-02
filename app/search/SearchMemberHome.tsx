@@ -5,7 +5,6 @@ import {useEffect,useRef,useState,type FormEvent,type CSSProperties} from "react
 import {createClient} from "../../utils/supabase/client";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
-import {hudHudThoughtfulQuestion} from "../lib/hudhud-conversation-flow";
 import {hudHudExplicitStyle,hudHudRevisionIntent,hudHudBackchannelCue} from "../lib/hudhud-interaction-intelligence";
 import {useHudHudBargeIn} from "../lib/use-hudhud-barge-in";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
@@ -445,7 +444,6 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   userInput.current?.blur();setFocused(false);setSearch("");
   setVoiceError("");setThinking(true);
   if(!revising)setCardReply(null);
-  if(voiceOnRef.current&&hudHudThoughtfulQuestion(question))voicePlayer.current?.playExcitedChirp();
   // Fetch the independent web results while HudHud presents the Home answer.
   // They are reused if the member opens the full search results view.
   if(action?.kind==="my-avatar"){
