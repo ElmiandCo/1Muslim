@@ -21,6 +21,15 @@ test("Key Passages displays the COMPLETE real answer and highlights only the cur
  assert.ok(view.before.includes("First, explore the original map."));
  assert.ok(view.after.includes("A sourced link may help."));
 });
+test("Long answers follow exact word progress well past the previous 620-character excerpt limit",()=>{
+ const answer=("A long factual sentence for a careful reader. ").repeat(35);
+ const scene={kind:"passage",narration:answer,fullText:answer,range:{start:0,end:answer.length}};
+ const progress=hudHudCommandPassage(scene,850);
+ assert.ok(progress);
+ assert.equal(progress.before+progress.spoken+progress.upcoming+progress.after,answer);
+ assert.ok(progress.before.length>620);
+ assert.ok(progress.spoken.length>0);
+});
 test("Silent/no-scene and invalid offsets never invent text or mis-highlight",()=>{
  assert.equal(hudHudCommandPassage(null,4),null);
  const scene={kind:"passage",narration:"Real answer",fullText:"Not the same",range:{start:0,end:12}};
@@ -46,6 +55,7 @@ test("Original glass card (not old full-screen UI or duplicate speech card) owns
  assert.match(stack,/data-command-passage=\{hasReply&&commandCenter\?"true":"false"\}/);
  assert.match(stack,/className="shcVoiceCopy shcCommandCopy" ref=\{commandScroll\}/);
  assert.match(stack,/hudHudCommandPassage\(scene,activeChar\)/);
+ assert.match(stack,/Math\.min\(scene\.narration\.length,storyboard\?\.activeChar\?\?0\)/);
  assert.match(stack,/hudHudCommandScrollDelta\(/);
  assert.match(stack,/onTouchStart=\{readerInteracted\}/);
  assert.match(stack,/onPlayFrom\(storyboard\?\.sceneIndex\?\?0\)/);
