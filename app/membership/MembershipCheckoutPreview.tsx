@@ -28,7 +28,7 @@ export default function MembershipCheckoutPreview(){
   </section>
   <section className="membershipSponsor" aria-label="Sponsor lifetime access">
    <div><span className="membershipEyebrow">SHARE ACCESS</span><h2>Sponsor another member</h2>
-    <p>Each $1 sponsorship funds one additional lifetime Security Access place. Sponsorship is optional.</p></div>
+    <p>Each $1 sponsorship would fund one additional lifetime Security Access place once payments are enabled. Sponsorship is optional.</p></div>
    <div className="membershipSponsorCounter">
     <button type="button" aria-label="Sponsor one fewer member" disabled={sponsorCount===0}
      onClick={()=>{setSponsorCount(n=>Math.max(0,n-1));setNotice(false)}}>−</button>
@@ -40,7 +40,7 @@ export default function MembershipCheckoutPreview(){
   <section className="membershipSummary" aria-label="Checkout preview">
    <div><small>SELECTED MEMBERSHIP</small><strong>{selected.label}</strong><span>{selected.period}</span></div>
    <div><small>SPONSORSHIPS</small><strong>{sponsorCount} × $1.00</strong><span>Additional lifetime access places</span></div>
-   <div className="membershipSummaryTotal"><small>PREVIEW TOTAL</small><strong>${total}</strong><span>{tier==="unlocked"?"Today · subsequent months $9.99":tier==="pro"?"Annual renewal $100":"One-time access"}</span></div>
+   <div className="membershipSummaryTotal"><small>PREVIEW TOTAL</small><strong>{"$"+total}</strong><span>{tier==="unlocked"?"Today · subsequent months $9.99":tier==="pro"?"Annual renewal $100":"One-time access"}</span></div>
    <button type="button" className="membershipPreviewButton" onClick={()=>setNotice(true)}>
     Continue to checkout ↗
    </button>
