@@ -368,10 +368,6 @@ export default function SearchHub() {
       </button>
       {guestVoiceNotice&&<button type="button" className="dsGuestVoiceNotice" role="status" onClick={()=>{setGuestVoiceNotice("");switchGuestVoice()}}>{guestVoiceNotice}</button>}
 
-      {guestLanding&&<button type="button" className="dsUtilityButton dsGuestHudHudLaunch"
-        aria-label="Ask HudHud using voice or text" title="Ask HudHud" onClick={()=>void openHudHud()}>
-        <img src="/assets/hudhud-logo.PNG" alt="" aria-hidden="true"/>
-      </button>}
       {!homeMode&&<Link href="/search" className="dsResultsBrand" aria-label="1Muslim.Live — return to search home" onClick={e=>{e.preventDefault();clear()}}><AnimatedMuslimBrand/><span className="dsHomeBrandLive" aria-hidden="true">.Live</span></Link>}
       {!homeMode&&<button type="button" className="dsUtilityButton dsResultsThemeToggle" onClick={toggleResultsTheme} aria-label={resultsNight?"Switch search results to light mode":"Switch search results to dark mode"} title={resultsNight?"Light appearance":"Dark appearance"} aria-pressed={resultsNight}><span aria-hidden="true">{resultsNight?"☼":"◐"}</span></button>}
       {account==="guest"?<div className="dsGuestAccount" aria-label="Account access">
@@ -389,6 +385,39 @@ export default function SearchHub() {
       </button>
       </>:null}
     </nav>
+    {guestLanding&&<form className="dsGuestHomeSearch" role="search"
+      aria-label="Search 1Muslim with HudHud"
+      onSubmit={event=>{
+        event.preventDefault();
+        const text=query.trim();
+        if(!text)return;
+        // Keep the visitor on the existing illustrated HudHud presentation.
+        // The source/result tabs remain available only via All search results.
+        setGuestQuestion(old=>({text,id:old.id+1}));
+        try{sessionStorage.setItem(HOME_GALLERY_SEARCH_KEY,text)}catch{}
+        searchField.current?.blur();
+      }}>
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
+        strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="10.7" cy="10.7" r="6.4"/><path d="m15.7 15.7 5.1 5.1"/>
+      </svg>
+      <input ref={searchField} type="search" autoComplete="off"
+        aria-label="Ask HudHud or search 1Muslim"
+        placeholder="Search 1Muslim with HudHud" value={query}
+        onChange={event=>setQuery(event.target.value)} maxLength={900}/>
+      {query&&<button type="button" className="dsGuestHomeClear"
+        aria-label="Clear guest search" onClick={()=>{
+          setQuery("");setGuestQuestion(old=>({text:"",id:old.id+1}));
+          searchField.current?.focus();
+        }}>×</button>}
+      <button type="submit" className="dsGuestHomeSend" disabled={!query.trim()}
+        aria-label="Ask HudHud about this search">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
+         strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+         <path d="m5 19 14-14M8 5h11v11"/>
+        </svg>
+      </button>
+    </form>}
     {!guestLanding&&<header className={"dsHeader"+(compactHeader?" dsHeaderCompact":"")}>
       <h1 className="dsHomeBrand" aria-hidden={!homeMode}><AnimatedMuslimBrand/><span className="dsHomeBrandLive" aria-hidden="true">.Live</span></h1>
       <div className="dsHeaderRow">
