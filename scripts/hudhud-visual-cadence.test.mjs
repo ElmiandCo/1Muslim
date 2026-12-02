@@ -42,7 +42,7 @@ test("live slideshow retains source checks, pinned-photo override and quiet audi
  assert.match(comp,/pinnedPhoto&&!blockedPhotos\.has\(pinnedPhoto\.src\)/);
  assert.match(comp,/HUDHUD_VISUAL_IDLE_MS/);
  assert.match(comp,/HUDHUD_NIGHT_LIGHT_MS/);
- assert.match(comp,/onDescribeMedia\?\.\(/); // only on explicit button click
+ assert.match(comp,/onDescribeMedia\("Sorry to interrupt/); // only on explicit button click
  assert.match(comp,/href="\/quran-library"/);
  assert.match(comp,/href="\/deepwatch"/);
  assert.match(css,/hldVerifiedPhotoDissolve 1s/);
