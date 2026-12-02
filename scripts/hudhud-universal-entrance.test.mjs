@@ -11,7 +11,7 @@ test("everyone enters Search Home with sign-in ready; the cinematic scene is opt
  assert.match(home,/import HudHudShutdownScene from/);
  assert.match(home,/useState<"open"\|"done">\("done"\)/);
  assert.match(home,/params\.get\("intro"\)==="1"/);
- assert.match(home,/return <HudHudShutdownScene onExit=\{dismissEntryIntro\}\/>/);
+ assert.match(home,/return <HudHudShutdownScene onExit=\{dismissEntryIntro\} celebration=\{entryCelebration\}\/>/);
  assert.match(home,/const dismissEntryIntro=\(\)=>setEntryIntro\("done"\)/);
  assert.doesNotMatch(home,/entryIntro==="checking"|Preparing 1Muslim introduction/);
  assert.doesNotMatch(home,/params\.get\("intro"\)!=="0"/);
@@ -24,16 +24,17 @@ test("original first prompt and interruption precede kid-friendly message and me
  assert.match(scene,/headline:"Access interrupted\."/);
  assert.match(scene,/headline:"This part isn’t for kids\."/);
  assert.match(scene,/spoken:"Whoa\. Assalamu alaikum wa rahmatullahi wa barakatuhu\."/);
- assert.match(scene,/setPhase\("interrupted"\)/);
+ assert.match(scene,/setPhase\(celebration\?"unlocked":"interrupted"\)/);
  assert.match(scene,/setPhase\("warning"\)/);
  assert.match(scene,/setPhase\("offer"\)/);
  assert.match(scene,/HUDHUD AI|HUDHUD <span className="hsFlagSeparate">\/ WELCOME/);
  assert.match(scene,/ONE_MUSLIM_LIFETIME_DOLLARS=1/);
- assert.match(scene,/UNLOCKED_MONTHLY_DOLLARS=15\.99/);
+ assert.match(scene,/UNLOCKED_MONTHLY_DOLLARS=9\.99/);
+ assert.match(scene,/UNLOCKED_INTRO_DOLLARS=5\.99/);
  assert.match(scene,/PRO_ANNUAL_DOLLARS=100/);
- assert.match(scene,/fifteen dollars and ninety-nine cents per month/);
+ assert.match(scene,/five dollars and ninety-nine cents for the first month/);
  assert.match(scene,/1MUSLIM PRO/);
- assert.doesNotMatch(scene,/CONCEPT PREVIEW|nine dollars and ninety-nine|\$9\.99|\$3\.99/i);
+ assert.doesNotMatch(scene,/CONCEPT PREVIEW|fifteen dollars and ninety-nine|\$15\.99|\$3\.99/i);
 });
 
 test("real visitor cannot be silently charged, recorded, or trapped by the entrance",()=>{
