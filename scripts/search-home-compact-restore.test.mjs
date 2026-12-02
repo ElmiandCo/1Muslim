@@ -103,7 +103,7 @@ test("HudHud stage uses its EXISTING source-backed cards with a gentle 3-second 
  assert.match(visual,/hudHudCarBrandMatches\(item\.title\|\|""/);
  assert.match(visual,/hudHudApprovedPlaceVisual\(item\.src,visualQuestion,line\.content\)/);
  assert.match(visual,/const photoCycleKey=presentationKey\+"\|"\+visualIndex/);
- assert.match(visual,/!storyboard\?\.playing\|\|playbackPaused\|\|browsing\|\|pinnedPhoto/);
+ assert.match(visual,/!speaking\|\|!storyboard\?\.playing\|\|playbackPaused\|\|browsing\|\|pinnedPhoto/);
  assert.match(visual,/relatedScenePhotos\.length<2/);
  assert.match(visual,/prefers-reduced-motion: reduce/);
  assert.match(visual,/candidate\.onload=\(\)=>/);
