@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
+import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 
 test("signed-in Home gets compact proportional search, hero and no empty screen filler",()=>{
@@ -57,4 +58,29 @@ test("specific topic images remain separate from the app shortcut navigation",()
  assert.match(rail,/photoQuickHudHudQuery\(photo\)/);
  assert.match(css,/\.dsEditorialDestinations\{/);
  assert.match(css,/scroll-snap-type:x proximity/);
+});
+
+test("HudHud reuses the same validated Explore photos rather than waiting on a second search",()=>{
+ const rail=read("app/search/SearchFeatureRails.tsx");
+ const hook=read("app/search/useHudHudTopicImages.ts");
+ const bridge=read("app/search/hudhud-home-sourced-photos.ts");
+ assert.match(rail,/publishHomeSourcedPhotos\(lastQuery,sourced\)/);
+ assert.match(rail,/publishHomeSourcedPhotos\(lastQuery,photos\)/);
+ assert.match(bridge,/useSyncExternalStore\(subscribe/);
+ assert.match(bridge,/const photosByQuestion=new Map/);
+ assert.match(bridge,/safeGalleryUrl\(item\.imageUrl\)/);
+ assert.match(bridge,/safeGalleryUrl\(item\.pageUrl\)/);
+ assert.match(hook,/useHomeSourcedPhotos\(question\)/);
+ assert.match(hook,/hudHudPhotoIsRelevant\(photo\.title,question,answer\)/);
+ assert.match(hook,/hudHudApprovedPlaceVisual\(src,question,answer,photo\.pageUrl\)/);
+ assert.match(hook,/subjects=hasVerifiedImages\|\|curated\.length\?\[\]:shared\.length\?\[\]:decision\.topics/);
+ assert.match(hook,/const combined=\[\.\.\.curated,\.\.\.shared,\.\.\.searched\]/);
+});
+
+test("a real engine-oil search result qualifies for the same narrated topic, unlike a moose",()=>{
+ const {relevance}=hudHudMediaTestModules();
+ const question="What does engine oil do?";
+ const passage="Engine oil lubricates the moving parts and helps cool the engine.";
+ assert.equal(relevance.hudHudPhotoIsRelevant("Pouring motor oil into the car engine",question,passage),true);
+ assert.equal(relevance.hudHudPhotoIsRelevant("Wild moose walking in a grassy meadow",question,passage),false);
 });
