@@ -88,6 +88,7 @@ export default function SearchHudHudCardStack({
  // for swipes. Normal first-run narration ALWAYS returns to membership.
  const [manualReview,setManualReview]=useState<HudHudLine|null>(null);
  const [galleryPage,setGalleryPage]=useState(0);
+ const [promotedPhoto,setPromotedPhoto]=useState<NonNullable<HudHudLine["images"]>[number]|null>(null);
  // Rotate the *existing* Explore photographs only on the idle membership deck.
  // Answer/storyboard media and tier-card placement remain untouched.
  const [galleryCycle,setGalleryCycle]=useState({current:-1,previous:-1});
@@ -97,7 +98,7 @@ export default function SearchHudHudCardStack({
   const index=Math.floor(Math.random()*HOME_GALLERY_PHOTOS.length);
   setGalleryCycle({current:index,previous:-1});
  },[]);
- const touchStart=useRef<number|null>(null);
+ const touchStart=useRef<{x:number;y:number}|null>(null);
  const [speechEcho,setSpeechEcho]=useState("");
  const [speechEchoVisible,setSpeechEchoVisible]=useState(false);
  const speechEchoTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
@@ -137,25 +138,15 @@ export default function SearchHudHudCardStack({
   const timer=window.setTimeout(()=>setMembershipChoice({line,open:true}),1700);
   return()=>window.clearTimeout(timer);
  },[editorial,hasReply,line,live,showingMembership,manualReview]);
- useEffect(()=>{
-  // No membership photo rotation hidden beneath a live or completed story.
-  if(isAnswerMode||presentationVisible)return;
-  const interval=window.setInterval(()=>setGalleryCycle(old=>{
-   // Avoid sequential/repeated stock photos: the Home visual reel stays
-   // fresh every second while the verified narrated photo remains topic-bound.
-   const amount=HOME_GALLERY_PHOTOS.length;
-   const step=1+Math.floor(Math.random()*(amount-1));
-   return {previous:old.current,current:(Math.max(0,old.current)+step)%amount};
-  }),1000);
-  return()=>window.clearInterval(interval);
- },[isAnswerMode,presentationVisible]);
- useEffect(()=>{
-  if(isAnswerMode||presentationVisible)return;
-  // Warm the next photo, avoiding a blank frame on slow mobile connections.
-  const next=new Image();next.src=HOME_GALLERY_PHOTOS[(galleryCycle.current+1)%HOME_GALLERY_PHOTOS.length].imageUrl;
- },[galleryCycle.current,isAnswerMode,presentationVisible]);
+ // The Home image changes once on landing and otherwise waits for a swipe.
+ const cycleIdlePhoto=(direction:number)=>{
+  const count=HOME_GALLERY_PHOTOS.length;
+  if(!count)return;
+  setGalleryCycle(old=>({current:(Math.max(0,old.current)+direction+count)%count,
+   previous:old.current}));
+ };
  const topicImages=useHudHudTopicImages(question,hasReply?"":line?.content||"",Boolean(line?.images?.length));
- useEffect(()=>setGalleryPage(0),[question,line]);
+ useEffect(()=>{setGalleryPage(0);setPromotedPhoto(null)},[question,line]);
  const plan=MEMBERSHIPS[selectedPlan]??MEMBERSHIPS[0];
  const scenes=useMemo(()=>line?buildHudHudStoryboard(line):[],[line]);
  const scene=storyboard&&hasReply?scenes[storyboard.sceneIndex]:null;
@@ -168,7 +159,7 @@ export default function SearchHudHudCardStack({
   Boolean(safeGalleryUrl(image.thumbnailUrl)||safeGalleryUrl(image.imageUrl)));
  const scenePhoto=scene?.kind==="image"||scene?.kind==="image-expanded"?scene.image:
   scene?.kind==="gallery"?scene.images[0]:null;
- const currentPhoto=scenePhoto||provided||selectHudHudScenePhoto(sourceImages,scene?.narration||line?.content||"",question);
+ const currentPhoto=promotedPhoto||scenePhoto||provided||selectHudHudScenePhoto(sourceImages,scene?.narration||line?.content||"",question);
  const photoUrl=safeGalleryUrl(currentPhoto?.thumbnailUrl)||safeGalleryUrl(currentPhoto?.imageUrl);
  const illustration=HOME_GALLERY_PHOTOS.find(photo=>photo.topic===plan.photo)??HOME_GALLERY_PHOTOS[0];
  const ambient=chooseHudHudAmbientVisual(hasReply?(line?.content||narration):plan.atmosphere);
@@ -182,11 +173,19 @@ export default function SearchHudHudCardStack({
  const pageCount=sourceImages.length>1?1+Math.ceil((sourceImages.length-1)/3):1;
  const selectedGallery=galleryPage>0?sourceImages.slice(1+(galleryPage-1)*3,1+galleryPage*3):[];
  const goGallery=(direction:number)=>setGalleryPage(old=>Math.min(pageCount-1,Math.max(0,old+direction)));
- const onTouchEnd=(endX:number)=>{
-  if(touchStart.current===null)return;
-  const delta=endX-touchStart.current;
-  touchStart.current=null;
-  if(Math.abs(delta)>36)goGallery(delta<0?1:-1);
+ const onTouchEnd=(endX:number,endY:number)=>{
+  const initial=touchStart.current;touchStart.current=null;
+  if(!initial)return;
+  const dx=endX-initial.x,dy=endY-initial.y;
+  if(Math.abs(dx)<=46||Math.abs(dx)<Math.abs(dy)*1.25)return;
+  const direction=dx<0?1:-1;
+  if(!hasReply||!sourceImages.length){cycleIdlePhoto(direction);return}
+  if(galleryPage>0){goGallery(direction);return}
+  if(sourceImages.length>1){
+   const current=sourceImages.findIndex(item=>item.imageUrl===currentPhoto?.imageUrl);
+   const next=(Math.max(0,current)+direction+sourceImages.length)%sourceImages.length;
+   setPromotedPhoto(sourceImages[next]);setGalleryPage(0);
+  }
  };
  const status=commandCenter?"HudHud · Command Center":"Explore memberships";
  const commandText=(preparing?"HudHud is exploring your question…":
@@ -230,16 +229,20 @@ export default function SearchHudHudCardStack({
     style={{backgroundImage:isAnswerMode?"none":'linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.86)),url("'+(night?ambient.night:ambient.day)+'")'}}/>
    {<div key={isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media-"+selectedPlan} style={drag.style("media")} data-card-dragged={drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"}
     className="shcPhotoEntrance" aria-label={isAnswerMode?"Swipe through images for this answer":"Membership illustration"}
-    onTouchStart={event=>{touchStart.current=event.touches[0]?.clientX??null}}
-    onTouchEnd={event=>onTouchEnd(event.changedTouches[0]?.clientX??0)}
+    onTouchStart={event=>{const touch=event.touches[0];touchStart.current=touch?{x:touch.clientX,y:touch.clientY}:null}}
+    onTouchEnd={event=>{const touch=event.changedTouches[0];if(touch)onTouchEnd(touch.clientX,touch.clientY)}}
     onTouchCancel={()=>{touchStart.current=null}}>
     <button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>
     <div className="shcPhotoFloat">
      {selectedGallery.length>0?
       <div className={"shcTripleGallery"+(galleryPage%2===0?" shcGalleryTallRight":"")}>
-       {selectedGallery.map((photo,index)=><img key={photo.imageUrl} src={safeGalleryUrl(photo.thumbnailUrl)||safeGalleryUrl(photo.imageUrl)||""}
-        alt={photo.title||"Relevant source photograph"} loading="lazy" referrerPolicy="no-referrer"
-        className={index===0?"shcGalleryTall":""}/>)}
+       {selectedGallery.map((photo,index)=><button type="button"
+        className={"shcGalleryChoice"+(index===0?" shcGalleryTall":"")} key={photo.imageUrl}
+        aria-label={"Show "+(photo.title||"source photograph")+" as HudHud's main image"} title={photo.title}
+        onClick={event=>{event.stopPropagation();setPromotedPhoto(photo);setGalleryPage(0)}}>
+        <img src={safeGalleryUrl(photo.thumbnailUrl)||safeGalleryUrl(photo.imageUrl)||""}
+         alt={photo.title||"Relevant source photograph"} loading="lazy" referrerPolicy="no-referrer"/>
+       </button>)}
       </div>:
       imageUrl?<>{previousGalleryUrl&&!isAnswerMode&&!(commandCenter&&photoUrl)&&<img className="shcCyclePrevious" src={previousGalleryUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
        <img key={imageUrl} className={previousGalleryUrl&&!isAnswerMode&&!(commandCenter&&photoUrl)?"shcCycleCurrent":""} src={imageUrl}
