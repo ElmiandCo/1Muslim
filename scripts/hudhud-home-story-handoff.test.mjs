@@ -29,7 +29,7 @@ test("HudHud tells an entire ordinary answer in three chapters without cutting s
  const last=take.beats.at(-1);
  assert.deepEqual(hudHudStoryVoicePosition(take.beats,99999),{sceneIndex:last.index,activeChar:last.end-last.start});
 });
-test("500 ms photo debounce keeps a persistent story until manual membership navigation",()=>{
+test("500 ms photo debounce returns to membership after speech, while allowing manual story review",()=>{
  const home=read("app/search/SearchMemberHome.tsx");
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const layered=read("app/components/HudHudLayeredPresentation.tsx");
@@ -42,7 +42,9 @@ test("500 ms photo debounce keeps a persistent story until manual membership nav
  assert.match(card,/setMembershipChoice\(\{line,open:true\}\)/);
  assert.match(card,/setMembershipChoice\(\{line,open:false\}\)/);
  assert.match(card,/View memberships/);
- assert.match(card,/Return to HudHud's story/);
+ assert.ok(card.includes("window.setTimeout(()=>setMembershipChoice({line,open:true}),1700)"));
+ assert.match(card,/manualReview===line/);
+ assert.match(card,/Review HudHud\x27s story/);
  assert.doesNotMatch(card,/setTimeout\(\(\)=>setHoldPresentation\(false\),1800\)/);
  assert.doesNotMatch(card,/if\(live\|\|reviewPresentation\|\|!hasReply\)return/);
  assert.doesNotMatch(card,/presentationVisible=hasReply&&\(live\|\|holdPresentation\|\|reviewPresentation\)/);
@@ -51,7 +53,7 @@ test("500 ms photo debounce keeps a persistent story until manual membership nav
  assert.match(layered,/window\.setTimeout\(\(\)=>setVisualIndex\(chosen\),500\)/);
  assert.match(layered,/const photo=perScenePhotos\[visualIndex\]/);
  assert.match(micCss,/\.smhWelcome>\.smhVoiceLine\{/);
- assert.match(micCss,/position:absolute;left:0;right:0;top:calc\(100% \+ 2px\)/);
+ assert.ok(micCss.includes("bottom:calc(53px + 11px)!important"));
  assert.doesNotMatch(home,/if\(!revising\)setCardReply\(null\)/);
  assert.match(home,/question=\{thinking&&cardReply\?presentationQuestion:request\?\.query\|\|""\}/);
  assert.match(home,/Preserve the previous glass presentation while HudHud researches/);

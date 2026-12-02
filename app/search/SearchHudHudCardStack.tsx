@@ -57,18 +57,28 @@ export default function SearchHudHudCardStack({
  // A manual switch is attached to the exact answer. A new answer always
  // displays its own presentation immediately, regardless of the old toggle.
  const [membershipChoice,setMembershipChoice]=useState<{line:HudHudLine|null;open:boolean}>({line:null,open:false});
+ // After a member explicitly opens the story for review, keep it available
+ // for swipes. Normal first-run narration ALWAYS returns to membership.
+ const [manualReview,setManualReview]=useState<HudHudLine|null>(null);
  const [galleryPage,setGalleryPage]=useState(0);
  // Rotate the *existing* Explore photographs only on the idle membership deck.
  // Answer/storyboard media and tier-card placement remain untouched.
  const [galleryCycle,setGalleryCycle]=useState({current:-1,previous:-1});
  const touchStart=useRef<number|null>(null);
  const hasReply=Boolean(line?.content.trim());
- // Never automatically go back to a membership illustration after narration.
- // The answer stays visible until the member *explicitly* chooses otherwise.
+ // Two physical cards always stay mounted. Narration overlays them only
+ // while active; the original photo and pricing return after the last word.
  const isAnswerMode=false;
  const live=preparing||speaking||Boolean(storyboard?.playing)||playbackPaused;
  const showingMembership=hasReply&&membershipChoice.open&&membershipChoice.line===line;
  const presentationVisible=hasReply&&!showingMembership;
+ useEffect(()=>{
+  if(!hasReply||!line||live||showingMembership||manualReview===line)return;
+  // Leave the closing scene visible briefly, then dissolve back to the
+  // membership view. Do not replace the completed story in memory.
+  const timer=window.setTimeout(()=>setMembershipChoice({line,open:true}),1700);
+  return()=>window.clearTimeout(timer);
+ },[hasReply,line,live,showingMembership,manualReview]);
  useEffect(()=>{
   // No membership photo rotation hidden beneath a live or completed story.
   if(isAnswerMode||presentationVisible)return;
@@ -199,13 +209,13 @@ export default function SearchHudHudCardStack({
     speaking={speaking} listening={listening} playbackPaused={playbackPaused}
     fallbackPhoto={photoUrl?{src:photoUrl,title:currentPhoto?.title||"Related photograph",source:currentPhoto?.source}:null}
     onPause={onPause}
-    onPlayFrom={index=>{setMembershipChoice({line,open:false});onPlayFrom?.(index)}}
+    onPlayFrom={index=>{setManualReview(line);setMembershipChoice({line,open:false});onPlayFrom?.(index)}}
     onDescribeMedia={onDescribeMedia}/>
    {!live&&presentationVisible&&<button type="button" className="shcStoryClose"
-     onClick={()=>setMembershipChoice({line,open:true})}>View memberships</button>}
+     onClick={()=>{setManualReview(null);setMembershipChoice({line,open:true})}}>View memberships</button>}
   </div>}
  {hasReply&&showingMembership&&<button type="button" className="shcStoryReview"
    aria-label="Return to HudHud's latest story"
-   onClick={()=>setMembershipChoice({line,open:false})}>↶ Return to HudHud's story</button>}
+   onClick={()=>{setManualReview(line);setMembershipChoice({line,open:false})}}>↶ Review HudHud's story</button>}
  </div>;
 }

@@ -4,11 +4,11 @@ import {readFileSync} from "node:fs";
 
 const read=(p)=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 
-test("every sourced HudHud scene keeps a picture or white-purple HudHud bird",()=>{
+test("every sourced HudHud scene uses genuine media or an honest source-free topic panel",()=>{
  const c=read("app/components/HudHudLayeredPresentation.tsx");
  const css=read("app/components/hudhud-layered-presentation.css");
  assert.match(c,/photo\?"photo":"bird"/);
- assert.match(c,/className="hldBirdCanvas"/);
+ assert.match(c,/className="hldTopicCanvas"/);
  assert.match(c,/src="\/assets\/hudhud-logo\.PNG"/);
  assert.match(c,/className="hldContextCard"/);
  assert.match(c,/className="hldText"/);
