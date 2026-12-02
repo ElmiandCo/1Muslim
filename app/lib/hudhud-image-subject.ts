@@ -30,7 +30,9 @@ export function hudHudImageSubject(question:string,answer=""):string|null{
  // of reducing e.g. "purple mango watermelon" to a generic fruit photo.
  const requestedPhoto=imageQueryFromHudHud(q);
  if(requestedPhoto&&!PRIVATE.test(requestedPhoto)&&!BLOCKED.test(requestedPhoto)){
-  const exact=requestedPhoto.replace(/^(?:a|an|the)\s+/i,"").trim().slice(0,95);
+  const exact=requestedPhoto.replace(/^(?:a|an|the)\s+/i,"")
+   .replace(/\blamborghinis\b/gi,"Lamborghini").replace(/\blambo(?:s)?\b/gi,"Lamborghini")
+   .replace(/\bferraris\b/gi,"Ferrari").trim().slice(0,95);
   if(exact.length>=2)return exact;
  }
  const namedCar=[...q.matchAll(CAR_MODEL)][0]?.[1];
@@ -39,7 +41,8 @@ export function hudHudImageSubject(question:string,answer=""):string|null{
   const color=q.match(COLORS)?.[0]||"";
   return [year,color,namedCar].filter(Boolean).join(" ");
  }
- const fruits=[...q.matchAll(FRUIT)].map(m=>m[0].toLowerCase().replace(/s$/,""));
+ const fruits=[...q.matchAll(FRUIT)].map(m=>m[0].toLowerCase()
+  .replace(/mangoes$/,"mango").replace(/strawberries$/,"strawberry").replace(/s$/,""));
  const color=q.match(COLORS)?.[0]||"";
  if(fruits.length>=2)return [color,...fruits.slice(0,3)].filter(Boolean).join(" ");
  if(fruits.length&&PUBLIC_ACTION.test(q)){
