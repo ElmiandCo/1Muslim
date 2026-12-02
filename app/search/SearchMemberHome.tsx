@@ -15,7 +15,6 @@ import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import SearchFeatureRails from "./SearchFeatureRails";
 import FridayOwnershipCelebration from "./FridayOwnershipCelebration";
 import SearchHudHudCardStack from "./SearchHudHudCardStack";
-import SearchHudHudIdleHint from "./SearchHudHudIdleHint";
 import SearchDraggableDisplayName from "./SearchDraggableDisplayName";
 import HudHudImageStudio,{HudHudCreatedImageCard,type HudHudCreatedImage} from "../components/HudHudImageStudio";
 import HudHudHeardReview,{useHudHudHeardReview} from "../components/HudHudHeardReview";
@@ -894,7 +893,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      showHudLabel={showHudLabel}
      onEdit={()=>{stopRecognition();setNameDraft(displayName);setNameEditor(true);setNameError("")}}
     />
-    <div className="smhHeardRow"><HudHudHeardReview listening={listening||bargeInActive}
+    <div className="smhHeardRow"><HudHudHeardReview compactHomeMenu listening={listening||bargeInActive}
       state={speaking?"speaking":thinking?"thinking":listening?"listening":paused?"paused":
        micPermission==="unsupported"?"unsupported":micPermission!=="granted"?"permission":"ready"}
       interruptionReady={bargeInActive} voiceOn={voiceOn} liveTranscript={liveTranscript} heardTurns={heardTurns}
@@ -911,27 +910,15 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       <button className="smhSubmit" type="submit" disabled={!search.trim()||thinking}
        aria-label={awaitingConfirmation?"Confirm your spoken answer and send to HudHud":"Ask HudHud"}
        title={awaitingConfirmation?"Tap to confirm, or say HudHud confirm it":"Send to HudHud"}>↗</button>
-      <SearchHudHudIdleHint active={!search.trim()&&!focused&&!thinking&&!speaking&&!speechPending&&!nameEditor&&!speechTranscribing.current}
-       message={listening?"with HudHud · I’m listening":"with HudHud · tap mic to speak"}/>
     </form>
     {awaitingConfirmation&&<span className="smhVoiceConfirmHint" role="status">Heard you · tap ↗ or say “HudHud, confirm it”</span>}
-    {(listening||speaking||speechPending||thinking||paused||!autoMicEnabled||micPermission==="denied"||micPermission==="needs-tap"||micPermission==="unsupported")&&
-     <div className={"smhVoiceLine"+(listening?" smhVoiceLineListening smhListenPhase"+listeningIntroPhase+(micEnabledByTap.current?" smhMicTapGlide":""):"")} aria-live="polite">
-      {listening?<div className="smhListeningControls">
-        <button className="smhListening smhListenControl" type="button" onClick={toggleMic}
-         aria-label="Pause HudHud microphone listening" title="Tap to pause listening">
-         <i aria-hidden="true"/><span className="smhListeningLabel">Listening…</span>
-        </button>
-
-       </div>:
-       speaking?<span>HudHud is speaking…</span>:
-       speechPending?<span>Preparing HudHud voice…</span>:
-       thinking?<span>HudHud is thinking…</span>:
-       micPermission==="denied"||micPermission==="needs-tap"
-        ?<button className="smhResumeListening" type="button" onClick={toggleMic}>Enable microphone to speak</button>:
-       (paused||!autoMicEnabled)&&micPermission==="granted"
-        ?<button className="smhResumeListening" type="button" onClick={toggleMic}>Resume listening</button>:
-       micPermission==="unsupported"?<span>Type to search. Voice unavailable.</span>:null}
+    {listening&&<div className={"smhVoiceLine smhVoiceLineListening smhListenPhase"+listeningIntroPhase+(micEnabledByTap.current?" smhMicTapGlide":"")} aria-label="HudHud microphone is listening">
+      <div className="smhListeningControls">
+       <button className="smhListening smhListenControl" type="button" onClick={toggleMic}
+        aria-label="Pause HudHud microphone listening" title="Tap to pause listening">
+        <i aria-hidden="true"/><span className="smhListeningLabel" aria-hidden="true">Listening…</span>
+       </button>
+      </div>
      </div>}
     {voiceNeedsTap&&voiceOn&&<button type="button" className="smhVoiceReplay" onClick={retryLastVoice} aria-label="Tap to hear HudHud reply">▶ Tap to hear HudHud</button>}
     {voiceError&&!voiceNeedsTap&&<button type="button" className={"smhError smhErrorAction"+(voiceOn?" smhErrorNeutral":"")} role="status" onClick={()=>{setVoiceError("");if(!voiceOnRef.current)toggleVoice();else toggleMic()}}>{voiceError}</button>}
