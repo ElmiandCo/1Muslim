@@ -374,6 +374,7 @@ export default function SearchHub() {
     voiceOn={guestVoice} onToggleVoice={switchGuestVoice} voiceNotice={guestVoiceNotice}
     onSignIn={()=>openAuth("signin")} onJoin={()=>openAuth("signup")}
     onOpenResults={term=>commit(term,"push")}
+    onOpenHudHud={()=>void openHudHud()}
     onPhotoQuery={question=>{setQuery(question);setGuestQuestion(old=>({text:question,id:old.id+1}))}}
    />;
   return <main ref={magneticRoot} className={"dsPage "+(homeMode&&!showAuth?" dsGuestEditorialFit":"")+(homeMode?"dsHomeMode dsIntro"+(introStage==="pending"?"Pending":introStage==="playing"?"Playing":"Done"):"dsResultsMode "+(resultsNight?"dsResultsNight":"dsResultsDay"))+(showAuth?" dsInlineAuthOpen":"")+(authLeaving?" dsInlineAuthLeaving":"")}>
