@@ -34,7 +34,7 @@ test("the cards quote actual HudHud reply and scene text, never create a fake na
  assert.match(card,/provided=line\?\.images\?\.\[0\]/);
  assert.match(card,/safeGalleryUrl\(currentPhoto\?\.thumbnailUrl\)/);
  assert.match(card,/chooseHudHudAmbientVisual\(hasReply\?\(line\?\.content\|\|narration\):plan\.atmosphere\)/);
- assert.match(card,/const status="Explore memberships"/);
+ assert.match(card,/const status=commandCenter\?"HudHud · Command Center":"Explore memberships"/);
  assert.match(card,/data-speaking=\{speaking\?"true":"false"\}/);
  assert.doesNotMatch(card,/fetch\(|new Audio|\.play\(|dangerouslySetInnerHTML/);
  assert.match(card,/setInterval\(\(\)=>setGalleryCycle/);
@@ -118,7 +118,7 @@ test("topic visual results match question and never substitute unrelated Nature 
  const extractor=read("app/lib/hudhud-image-subject.ts");
  assert.match(member,/question=\{thinking&&cardReply\?presentationQuestion:request\?\.query\|\|""\}/);
  assert.match(card,/useHudHudTopicImages\(question,hasReply\?"":line\?\.content\|\|""/);
- assert.match(card,/const imageUrl=isAnswerMode\?photoUrl:galleryPhoto\.imageUrl/);
+ assert.match(card,/const imageUrl=isAnswerMode\?photoUrl:commandCenter&&photoUrl\?photoUrl:galleryPhoto\.imageUrl/);
  assert.match(card,/style=\{\{backgroundImage:isAnswerMode\?"none"/);
  assert.match(card,/shcPhotoFallback/);
  assert.match(hook,/fetch\("\/api\/web-search\/images\?q="/);

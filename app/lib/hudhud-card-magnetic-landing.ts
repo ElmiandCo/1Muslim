@@ -36,7 +36,12 @@ export function hudHudMagneticLanding(input:HudHudLandingInput):HudHudLanding{
  const maxX=(stage.left+w-6-card.width-baseLeft)/w;
  const x=clamp(desired.x,Math.min(minX,maxX),Math.max(minX,maxX));
  const minTop=stage.top+6;
- const maxMediaTop=Math.min(stage.top+h*.33,rowTop-minGap-card.height);
+ // The owner's red guide is BELOW Security Access / Unlocked / Pro.
+ // The photograph may flex into the tier region while being dragged, but
+ // on release its bottom edge settles a few pixels ABOVE that red line.
+ // Do not send it far upward or let its bottom disappear under Explore.
+ const redGuide=input.row?.bottom??(stage.top+h);
+ const maxMediaTop=Math.min(stage.top+h*.60,redGuide-9-card.height);
  const maxCardBottom=stage.top+h+(kind==="text"?h*2.05:20);
  const maxY=(maxCardBottom-card.height-baseTop)/h;
  const minY=(minTop-baseTop)/h;

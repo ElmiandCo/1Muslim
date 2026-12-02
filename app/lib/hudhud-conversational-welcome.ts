@@ -1,24 +1,30 @@
-/** One truthful, conversational welcome, not a fake microphone diagnostic.
- * Do not infer or remember audio contents. Last visit is LOCAL browser time;
- * if unavailable, never guess how many days the member was away.
+/** Short, truthful, rotating Home greetings for HudHud.
+ * Avoid claiming a microphone test or repeatedly narrating product upgrades.
+ * Only the current browser's prior visit can inform an absence reference.
  */
 export function hudHudElapsedWelcome(lastVisitAt:number|null,now=Date.now()):string{
  if(lastVisitAt===null||!Number.isFinite(lastVisitAt)||lastVisitAt>now)return "";
  const days=Math.floor((now-lastVisitAt)/86400000);
  if(days<2)return "";
- if(days===2)return " I checked your last visit on this browser. It's been about two days.";
- if(days<14)return " I checked your last visit on this browser. Looks like it's been about "+days+" days.";
- if(days<45)return " I checked your last visit on this browser. It's been a few weeks.";
+ if(days===2)return " It's been about two days since you last stopped by.";
+ if(days<14)return " Welcome back after about "+days+" days.";
+ if(days<45)return " Welcome back. It's been a few weeks.";
  return "";
 }
+const WELCOMES=[
+ " MashaAllah, glad you're here. I'm HudHud. What shall we explore today?",
+ " Welcome! I'm here to help you find answers, discover interesting photos, and explore 1Muslim. What are you curious about?",
+ " It's good to see you. Ask me anything, or move the photo and my speech card wherever they feel comfortable.",
+ " MashaAllah. Look around, make yourself at home, and ask me whatever is on your mind.",
+ " Want to explore something new? Ask me a question, and I'll guide you through the answer with matching visuals.",
+ " Here we are! You can move the picture and speech box around. Or just ask me a question and we'll get started."
+] as const;
 export function hudHudConversationalWelcome(name:string,lastVisitAt:number|null,now=Date.now()):string{
  const first=(name||"").trim().split(/\s+/)[0]?.replace(/[^\p{L}\p{N}'-]/gu,"").slice(0,28);
- const greeting="As-salamu alaykum"+(first?", "+first:"")+". Hey, welcome back.";
+ const prefix="As-salamu alaykum"+(first?", "+first:"")+".";
  const absence=hudHudElapsedWelcome(lastVisitAt,now);
- // The statement is conditional: browser output activation is not a real
- // physical microphone / speaker test; never report one as completed.
- return greeting+absence+
-  " Hmm, give me a moment. I'm getting the voice going. Okay, if you can hear me, we're connected."+
-  " We've made the presentation cards more flexible. You can drag the photo and the speech cards wherever they work best for you."+
-  " Ask me about something, and I'll talk you through it while the relevant photos change. What would you like to explore?";
+ // Variation is stable for one visit but changes across days and people.
+ // There is no repeated "we improved our voice" marketing script.
+ const variant=(Math.floor(now/86400000)+(first?.length||0))%WELCOMES.length;
+ return prefix+absence+WELCOMES[variant];
 }

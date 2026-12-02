@@ -8,6 +8,9 @@ export const HOME_GALLERY_SEARCH_KEY="1muslim:home-explore:last-search:v1";
 const unsplash=(id:string)=>"https://images.unsplash.com/"+id+"?auto=format&fit=crop&w=550&q=76";
 
 export const HOME_GALLERY_PHOTOS:GalleryPhoto[]=[
+ // Reuse the source-backed hijabi portrait already approved for the 1Muslim
+ // onboarding visual; the rest of the reel also includes secular discoveries.
+ {topic:"Community",title:"Muslim women and community",imageUrl:"https://images.pexels.com/photos/8070602/pexels-photo-8070602.jpeg?auto=compress&cs=tinysrgb&w=1280",pageUrl:"https://www.pexels.com/search/muslim%20women/",source:"Pexels"},
  {topic:"Cars",title:"Cars and road trips",imageUrl:unsplash("photo-1494976388531-d1058494cdd8"),pageUrl:"https://unsplash.com/s/photos/sports-car",source:"Unsplash"},
  {topic:"Wildlife",title:"Wildlife and animals",imageUrl:unsplash("photo-1549366021-9f761d450615"),pageUrl:"https://unsplash.com/s/photos/wildlife",source:"Unsplash"},
  {topic:"Nature",title:"Mountain landscapes",imageUrl:unsplash("photo-1464822759023-fed622ff2c3b"),pageUrl:"https://unsplash.com/s/photos/mountains",source:"Unsplash"},
@@ -76,6 +79,7 @@ export function photoQuickHudHudQuery(photo:GalleryPhoto):string{
   "Qur’an":"Qur'an and nature",
   Animals:"pet dogs",
   Cities:"city skylines",
+  Community:"Muslim women and community",
   Astronomy:"outer space",
  };
  const cleanTitle=photo.title.replace(/[\u0000-\u001f\u007f<>]/g," ").replace(/\s+/g," ").trim().slice(0,85);

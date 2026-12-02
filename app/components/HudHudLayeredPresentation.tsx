@@ -229,7 +229,39 @@ export default function HudHudLayeredPresentation({
     hudHudApprovedPlaceVisual(fallbackPhoto.src,visualQuestion,line.content)&&
     !perScenePhotos.slice(0,chosen).some(item=>item?.src===fallbackPhoto.src)?
     fallbackPhoto:null);
- const photo=pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?pinnedPhoto:automaticPhoto;
+ // A narrated TOPIC may have several verified photographs. While HudHud
+ // speaks, rotate these roughly every second so a long explanation never
+ // freezes on one image. A named landmark/vehicle can ONLY receive matching
+ // sourced imagery. A user-chosen thumbnail always overrides rotation.
+ const scenePhotoPool=useMemo(()=>{
+  const beat=scenes[visualIndex]?.narration||"";
+  const named=hudHudNamedSceneSubject(beat);
+  const primary=perScenePhotos[visualIndex];
+  const candidates=mediaPhotos.filter(item=>(
+    (!named||hudHudSourceMatchesSubject(item.title,named))&&
+    hudHudPhotoIsRelevant(item.title,visualQuestion,beat)&&
+    hudHudCarBrandMatches(item.title,beat)))
+   .map(item=>({src:safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||"",
+    title:item.title,source:item.source}));
+  const seen=new Set<string>();
+  const all:Array<Photo|null>=[primary,...candidates];
+  return all.filter((item):item is Photo=>{
+   if(!item?.src||blockedPhotos.has(item.src)||seen.has(item.src))return false;
+   seen.add(item.src);
+   return true;
+  }).slice(0,12);
+ },[mediaPhotos,scenes,visualIndex,perScenePhotos,visualQuestion,rejectedPhotoUrls,failedPhotoUrls]);
+ const [scenePhotoTick,setScenePhotoTick]=useState(0);
+ useEffect(()=>{setScenePhotoTick(0)},[visualIndex,presentationKey]);
+ useEffect(()=>{
+  if(!speaking||pinnedPhoto||scenePhotoPool.length<2)return;
+  const timer=window.setInterval(()=>setScenePhotoTick(tick=>tick+1),1000);
+  return()=>window.clearInterval(timer);
+ },[speaking,pinnedPhoto,scenePhotoPool.length,visualIndex,presentationKey]);
+ const rotatingPhoto=scenePhotoPool.length>1?
+  scenePhotoPool[scenePhotoTick%scenePhotoPool.length]:null;
+ const photo=pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?
+  pinnedPhoto:rotatingPhoto||automaticPhoto;
  // Reset cross-answer photos, so an old Mustang cannot linger under an
  // unrelated Lamborghini request while the new source photo is loading.
  // Keep the outgoing sourced picture beneath the incoming one for the
@@ -428,12 +460,12 @@ export default function HudHudLayeredPresentation({
    }
  };
  const bringForward=(layer:"text"|"media")=>{setFront(layer);drag.setFront(layer)};
- return <section ref={node=>{if(!cardDrag)ownCardDrag.stageRef.current=node}} className="hldDeck" data-front={cardDrag?drag.front:front} data-media={mediaKind} data-inline-photos={inlinePhotos.length?"true":"false"} data-pinned={pinnedPhoto?"true":"false"} data-expanded={mediaExpanded&&mediaKind==="photo"?"true":"false"}
+ return <section ref={node=>{if(!cardDrag)ownCardDrag.stageRef.current=node}} className="hldDeck" data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={cardDrag?drag.front:front} data-media={mediaKind} data-inline-photos={inlinePhotos.length?"true":"false"} data-pinned={pinnedPhoto?"true":"false"} data-expanded={mediaExpanded&&mediaKind==="photo"?"true":"false"}
   data-resting={Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking)} aria-label="HudHud floating image, context and narration cards"
    onTouchStart={touchBegin} onTouchEnd={touchFinish} onTouchCancel={()=>{touchStart.current=null}}
    onKeyDown={keyNav}>
   <div className="hldMedia" style={drag.style("media")} data-card-dragged={drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"} tabIndex={0} role="group" aria-label={mediaKind==="qibla"?"Live Qibla compass":mediaKind==="map"?"Map card":"HudHud media card"}
-    onPointerDownCapture={()=>bringForward("media")} onFocus={()=>bringForward("media")}>
+    onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();drag.toggleMedia()}}}>
    {mediaKind==="avatar"?<button type="button" className="hldAvatar" aria-label="Edit your profile avatar in Settings" onClick={()=>window.dispatchEvent(new CustomEvent("1muslim:open-settings",{detail:{section:"avatar"}}))}>
      {line.profileAvatar?.src?<img src={line.profileAvatar.src} alt={"Profile picture of "+line.profileAvatar.displayName}/>:
       <span>{line.profileAvatar?.initials||"1M"}</span>}

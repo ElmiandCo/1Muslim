@@ -768,3 +768,18 @@
   transition:none!important;
  }
 }
+
+/* The same photo/front-back interaction works while HudHud is narrating.
+ * Bounce the picture's CONTENT for one second, not the draggable frame:
+ * that preserves every saved drop position and the original card geometry. */
+.hldDeck[data-media-pulse="odd"] .hldPhotoCrossfade,
+.hldDeck[data-media-pulse="odd"] .hldTopicCanvas{
+ animation:shcMediaTapPopA 1s cubic-bezier(.18,.72,.26,1) both!important
+}
+.hldDeck[data-media-pulse="even"] .hldPhotoCrossfade,
+.hldDeck[data-media-pulse="even"] .hldTopicCanvas{
+ animation:shcMediaTapPopB 1s cubic-bezier(.18,.72,.26,1) both!important
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .hldDeck[data-media-pulse] :is(.hldPhotoCrossfade,.hldTopicCanvas){animation:none!important}
+}

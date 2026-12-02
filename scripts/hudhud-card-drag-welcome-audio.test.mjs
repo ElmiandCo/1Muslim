@@ -12,8 +12,12 @@ test("HudHud speaks conversationally without inventing a previous visit or a har
  const first=hudHudConversationalWelcome("Amina Ibrahim",null,now);
  assert.match(first,/Amina/);
  assert.doesNotMatch(first,/days since|about \d+ days|I checked your microphone|I can hear you/i);
- assert.match(first,/if you can hear me/i);
- assert.match(first,/drag the photo and the speech cards/i);
+ assert.match(first,/As-salamu alaykum/);
+ assert.doesNotMatch(first,/improved our voice|voice system|we've made the presentation cards more flexible/i);
+ const greetings=Array.from({length:6},(_,day)=>
+  hudHudConversationalWelcome("Amina Ibrahim",null,now+day*86400000));
+ assert.equal(new Set(greetings).size,6,"rotate greetings instead of repeating one announcement");
+ assert.ok(greetings.some(s=>/MashaAllah/i.test(s)),"MashaAllah is a sometimes-greeting, not a constant refrain");
  const returning=hudHudConversationalWelcome("Abdi",now-3*86400000,now);
  assert.match(returning,/3 days/);
  assert.equal(returning.split("As-salamu alaykum").length,2);
