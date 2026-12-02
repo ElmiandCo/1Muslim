@@ -349,6 +349,9 @@ export default function SearchHub() {
     }));
   },[homeMode,resultsNight]);
   const showAuth=authMode!==null;
+  // Guest landing keeps its original utility controls and HudHud presentation.
+  // The classic search/AI Overview header belongs ONLY to full results/auth.
+  const guestLanding=homeMode&&!showAuth&&account==="guest";
   // Sign-in keeps users on the actual Search Home, not a second Profile page.
   // Full directory results remain available on explicit /search?q= deep links.
   if(entryIntro==="open"&&!showAuth&&!submitted.trim()&&!query.trim())
@@ -365,6 +368,10 @@ export default function SearchHub() {
       </button>
       {guestVoiceNotice&&<button type="button" className="dsGuestVoiceNotice" role="status" onClick={()=>{setGuestVoiceNotice("");switchGuestVoice()}}>{guestVoiceNotice}</button>}
 
+      {guestLanding&&<button type="button" className="dsUtilityButton dsGuestHudHudLaunch"
+        aria-label="Ask HudHud using voice or text" title="Ask HudHud" onClick={()=>void openHudHud()}>
+        <img src="/assets/hudhud-logo.PNG" alt="" aria-hidden="true"/>
+      </button>}
       {!homeMode&&<Link href="/search" className="dsResultsBrand" aria-label="1Muslim.Live — return to search home" onClick={e=>{e.preventDefault();clear()}}><AnimatedMuslimBrand/><span className="dsHomeBrandLive" aria-hidden="true">.Live</span></Link>}
       {!homeMode&&<button type="button" className="dsUtilityButton dsResultsThemeToggle" onClick={toggleResultsTheme} aria-label={resultsNight?"Switch search results to light mode":"Switch search results to dark mode"} title={resultsNight?"Light appearance":"Dark appearance"} aria-pressed={resultsNight}><span aria-hidden="true">{resultsNight?"☼":"◐"}</span></button>}
       {account==="guest"?<div className="dsGuestAccount" aria-label="Account access">
@@ -382,7 +389,7 @@ export default function SearchHub() {
       </button>
       </>:null}
     </nav>
-    <header className={"dsHeader"+(compactHeader?" dsHeaderCompact":"")}>
+    {!guestLanding&&<header className={"dsHeader"+(compactHeader?" dsHeaderCompact":"")}>
       <h1 className="dsHomeBrand" aria-hidden={!homeMode}><AnimatedMuslimBrand/><span className="dsHomeBrandLive" aria-hidden="true">.Live</span></h1>
       <div className="dsHeaderRow">
         <Link href="/search" className="dsBack" aria-label="Back to search home" onClick={e=>{e.preventDefault();showAuth?closeAuth():clear()}}>‹</Link>
@@ -411,12 +418,12 @@ export default function SearchHub() {
           <img src="/assets/hudhud-logo.PNG" alt="" aria-hidden="true"/><span>HudHud</span>
         </button>
       </div>
-    </header>
+    </header>}
 
     {showAuth&&authMode==="shahada"&&<section className="dsAuthShahada" aria-label="Shahada verification">
       {account==="member"?<HudHudShahadaV2 embedded returnTo={authReturn} onComplete={completeShahada} onExit={closeAuth}/>:account==="checking"?<p role="status">Preparing your secure Shahada session…</p>:<div className="dsAuthShahadaWait"><strong>Confirm your email to begin</strong><p>Once your account is verified, sign in here and HudHud will guide your Shahada.</p><button type="button" onClick={()=>openAuth("signin")}>Sign in</button></div>}
     </section>}
-    {!showAuth&&showSuggestions&&<section className="dsSuggestions" aria-label="Search suggestions">
+    {!guestLanding&&!showAuth&&showSuggestions&&<section className="dsSuggestions" aria-label="Search suggestions">
       <span className="dsSectionKicker">SUGGESTED MATCHES</span>
       {suggestions.map(text=><button key={text} type="button" onClick={()=>homeMode? (setQuery(text),setGuestQuestion(old=>({text,id:old.id+1}))):commit(text)}><span className="dsSuggestIcon">⌕</span><span>{text}</span><b aria-hidden="true">↗</b></button>)}
       <button className="dsSuggestSearchAll" type="button" onClick={()=>homeMode?setGuestQuestion(old=>({text:query.trim(),id:old.id+1})):commit(query)}>Ask HudHud about “{query}” <span aria-hidden="true">→</span></button>
