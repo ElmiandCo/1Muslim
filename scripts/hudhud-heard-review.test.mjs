@@ -18,7 +18,7 @@ test("Search Home uses the same transcript review while leaving search and mic c
  assert.match(home,/setSearch\(spoken\);setLiveTranscript\(spoken\)/);
  assert.match(home,/rememberHeard\(question,"voice"\)/);
  assert.match(home,/rememberHeard\(words,"interruption"\)/);
- assert.match(home,/<HudHudHeardReview listening=\{listening\|\|bargeInActive\}/);
+ assert.match(home,/<HudHudHeardReview compactHomeMenu listening=\{listening\|\|bargeInActive\}/);
  assert.match(home,/onSubmit=\{submit\}/);
 });
 test("only user-approved private short notes persist, not raw speech or background conversations",()=>{
@@ -91,8 +91,8 @@ test("member Home de-duplicates voice status while full HudHud retains its detai
  assert.match(component,/!compactHomeMenu&&\(interruptionReady/);
  assert.match(component,/aria-label=\{"HudHud "\+labels\[status\]/);
  assert.match(component,/aria-label="HudHud voice controls and activity"/);
- assert.match(component,/>Start mic</);
- assert.match(component,/>Pause mic</);
+ assert.match(component, /\{listening\?"Pause mic":"Start mic"\}/);
+ assert.match(component,/onToggleMic&&<button/);
  assert.doesNotMatch(full,/compactHomeMenu/);
  assert.doesNotMatch(home,/with HudHud · tap mic to speak|message=\{listening\?"with HudHud/);
 });
