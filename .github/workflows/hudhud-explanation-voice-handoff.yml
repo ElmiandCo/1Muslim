@@ -5,6 +5,7 @@ on:
     types: [opened, reopened, synchronize, ready_for_review]
     paths:
       - app/lib/hudhud-explanation-voice-policy.ts
+      - app/api/discover/ask/route.ts
       - app/search/SearchMemberHome.tsx
       - app/profile/ProfileImmersiveStage.tsx
       - app/search/SearchHudHudCardStack.tsx
