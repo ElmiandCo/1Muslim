@@ -36,6 +36,13 @@ export function useHudHudCardPositions(storageKey:string){
  const [textDock,setTextDock]=useState<Dock>("above");
  const [belowSpace,setBelowSpace]=useState(0);
  const [front,setFront]=useState<HudHudCardKind>("text");
+ // Each picture tap alternates front/back without shifting either card's
+ // saved coordinates; parity restarts a 1-second magnetic micro-bounce.
+ const [mediaPulse,setMediaPulse]=useState(0);
+ const toggleMedia=()=>{
+  setFront(old=>old==="media"?"text":"media");
+  setMediaPulse(old=>old+1);
+ };
  const drag=useRef<{kind:HudHudCardKind;id:number;x:number;y:number;origin:Point}|null>(null);
  const photoTouch=useRef<{id:number;x:number;y:number;at:number;origin:Point;active:boolean;node:HTMLElement;stage:HudHudRect;card:HudHudRect}|null>(null);
  const storage="1muslim:hudhud-card-positions:v1:"+storageKey;
@@ -349,7 +356,12 @@ export function useHudHudCardPositions(storageKey:string){
    const current=photoTouch.current;
    if(!current||current.id!==event.pointerId)return;
    photoTouch.current=null;
-   if(!current.active)return;
+   if(!current.active){
+    const stillTap=Math.hypot(event.clientX-current.x,event.clientY-current.y)<12&&
+     performance.now()-current.at<650;
+    if(stillTap)toggleMedia();
+    return;
+   }
    const target=landingFor("media",positionsRef.current.media,event.clientY);
    const viewport=window.visualViewport;
    const left=viewport?.offsetLeft??0,top=viewport?.offsetTop??0;
@@ -416,6 +428,6 @@ export function useHudHudCardPositions(storageKey:string){
   observer.observe(root,{attributes:true,attributeFilter:["data-presenting"]});
   return()=>{observer.disconnect();cancelAnimationFrame(frame)};
  },[textDock,storageKey,size.width,size.height]);
- return {stageRef,gripProps,style,moved,dragging,landing,textDock,belowSpace,front,setFront,reset};
+ return {stageRef,gripProps,style,moved,dragging,landing,textDock,belowSpace,front,setFront,mediaPulse,reset};
 }
 export type HudHudCardPositions=ReturnType<typeof useHudHudCardPositions>;
