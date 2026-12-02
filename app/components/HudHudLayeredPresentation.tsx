@@ -11,7 +11,8 @@ import {useHudHudApprovedVideos} from "../search/useHudHudApprovedVideos";
 import {planHudHudMedia,describeHudHudMedia} from "../lib/hudhud-media-director";
 import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
 import {hudHudNamedSceneSubject,hudHudNamedSceneTopics} from "../lib/hudhud-scene-topics";
-import {hudHudPhotoIsRelevant,hudHudVideoIsRelevant,hudHudSourceMatchesSubject} from "../lib/hudhud-media-relevance";
+import {hudHudPhotoIsRelevant,hudHudVideoIsRelevant,hudHudSourceMatchesSubject,hudHudCarBrandMatches} from "../lib/hudhud-media-relevance";
+import {cleanHudHudPresentationText} from "../lib/hudhud-media-copy";
 import {hudHudApprovedPlaceVisual} from "../lib/hudhud-visual-places";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import "./hudhud-layered-presentation.css";
@@ -129,13 +130,16 @@ export default function HudHudLayeredPresentation({
  const [browsing,setBrowsing]=useState(false);
  // Full-size images are user-controlled, not the default presentation.
  const [mediaExpanded,setMediaExpanded]=useState(false);
+ // A chosen thumbnail takes over the hero photo, with no remount or URL
+ // navigation. It stays pinned until the user explicitly resumes Auto.
+ const [pinnedPhoto,setPinnedPhoto]=useState<Photo|null>(null);
  const [interactionKey,setInteractionKey]=useState(0);
  const touchStart=useRef<{x:number;y:number}|null>(null);
  const ignoreSwipeTap=useRef(false);
  const presentationKey=line.content+"|"+(line.images?.[0]?.imageUrl||"");
  const liveIndex=Math.max(0,Math.min(scenes.length-1,storyboard?.sceneIndex??0));
  useEffect(()=>{setViewIndex(0);setFront("text");setBrowsing(false);
-  setPhotoPage(0);setMediaExpanded(false);setShowMediaInfo(false);setShowVideo(false);setVideoPlaying(false);setVideoIndex(0)},[presentationKey]);
+  setPinnedPhoto(null);setPhotoPage(0);setMediaExpanded(false);setShowMediaInfo(false);setShowVideo(false);setVideoPlaying(false);setVideoIndex(0)},[presentationKey]);
  useEffect(()=>{if(!browsing)setViewIndex(liveIndex)},[liveIndex,browsing]);
  // After a user reviews earlier slides, quietly catch up with the real-time
  // narration. Never steal focus during an actively playing video.
@@ -175,8 +179,12 @@ export default function HudHudLayeredPresentation({
    const matching=selectHudHudScenePhoto(mediaPhotos,part.narration,visualQuestion);
    const rotated=mediaPhotos.length?
     [...mediaPhotos.slice(index%mediaPhotos.length),...mediaPhotos.slice(0,index%mediaPhotos.length)]:[];
-   const candidates=[first,matching,...rotated,visuals[index]?.photo].filter(item=>
-    Boolean(item&&hudHudPhotoIsRelevant(item.title,visualQuestion,part.narration)));
+   // Never let a stock fallback or yesterday's car stand in for a named
+   // vehicle in the narrated paragraph. A brand/model change requires a
+   // source-supported caption for that precise beat.
+   const candidates=[first,matching,...rotated].filter(item=>
+    Boolean(item&&hudHudPhotoIsRelevant(item.title,visualQuestion,part.narration)
+     &&hudHudCarBrandMatches(item.title,part.narration)));
    const fresh=[...candidates].filter(item=>{
     if(!item)return false;
     const src=safeGalleryUrl("thumbnailUrl" in item?item.thumbnailUrl:null)||safeGalleryUrl(item.imageUrl);
@@ -193,7 +201,7 @@ export default function HudHudLayeredPresentation({
    }
    return null; // No source match is better than repeating an unrelated photo.
   });
- },[scenes,mediaPhotos,visuals,visualQuestion,rejectedPhotoUrls,failedPhotoUrls,line.content]);
+ },[scenes,mediaPhotos,visualQuestion,rejectedPhotoUrls,failedPhotoUrls,line.content]);
  useEffect(()=>{
   for(const photo of perScenePhotos){
    if(!photo?.src)continue;
@@ -206,20 +214,31 @@ export default function HudHudLayeredPresentation({
  // A silent gallery or concluding slide should keep the last TOPIC-MATCHED
  // photograph; don't replace a factual source with HudHud's mascot.
  const currentNamedPlace=hudHudNamedSceneSubject(scenes[visualIndex]?.narration||"");
- const lastRelevantPhoto=currentNamedPlace?null:
+ const currentBrand=/\b(?:lamborghin(?:i|is)|lambo|ferraris?|mustang|porsche|tesla|mercedes|bmw)\b/i.test(
+  scenes[visualIndex]?.narration||"");
+ const lastRelevantPhoto=currentNamedPlace||currentBrand?null:
   [...perScenePhotos.slice(0,visualIndex)].reverse().find(item=>item!==null)||null;
- const photo=perScenePhotos[visualIndex]||lastRelevantPhoto||
+ const automaticPhoto=perScenePhotos[visualIndex]||lastRelevantPhoto||
   (chosen===liveIndex&&fallbackPhoto?.src&&hudHudPhotoIsRelevant(fallbackPhoto.title||"",visualQuestion,scene?.narration||"")&&
    !blockedPhotos.has(fallbackPhoto.src)&&
+    hudHudCarBrandMatches(fallbackPhoto.title||"",scene?.narration||"")&&
     hudHudApprovedPlaceVisual(fallbackPhoto.src,visualQuestion,line.content)&&
     !perScenePhotos.slice(0,chosen).some(item=>item?.src===fallbackPhoto.src)?
     fallbackPhoto:null);
+ const photo=pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?pinnedPhoto:automaticPhoto;
+ // Reset cross-answer photos, so an old Mustang cannot linger under an
+ // unrelated Lamborghini request while the new source photo is loading.
  // Keep the outgoing sourced picture beneath the incoming one for the
  // full 500ms dissolve. Fast swipes update only after the visual debounce.
  const lastPicture=useRef<Photo|null>(null);
+ const lastPictureKey=useRef(presentationKey);
  const [previousPicture,setPreviousPicture]=useState<Photo|null>(null);
  useEffect(()=>{
-  const old=lastPicture.current;
+  const old=lastPictureKey.current===presentationKey?lastPicture.current:null;
+  if(lastPictureKey.current!==presentationKey){
+   lastPictureKey.current=presentationKey;
+   setPreviousPicture(null);
+  }
   if(old?.src===photo?.src)return;
   if(old)setPreviousPicture(old);
   lastPicture.current=photo||null;
@@ -344,14 +363,33 @@ export default function HudHudLayeredPresentation({
  // A quiet image-expanded/gallery beat must not show a boilerplate placeholder
  // in the speech card. Preserve the real narration already spoken instead.
  const lastNarratedScene=[...scenes.slice(0,chosen+1)].reverse().find(item=>item.narration.trim());
- const displayText=plain(activeText||lastNarratedScene?.narration||line.content);
+ const displayText=cleanHudHudPresentationText(plain(activeText||lastNarratedScene?.narration||line.content));
+ // Only factual, source-caption-verified images can enter the narration card.
+ // Showing 2-3 small thumbnails lets a listener choose which REAL image
+ // becomes the large background behind this exact same glass card.
+ const inlinePhotos=useMemo(()=>{
+  const beat=scenes[chosen]?.narration||"";
+  const precise=hudHudNamedSceneSubject(beat);
+  const ranked=mediaPhotos.filter(item=>(
+   !precise||hudHudSourceMatchesSubject(item.title,precise))&&
+   hudHudPhotoIsRelevant(item.title,visualQuestion,beat)&&
+   hudHudCarBrandMatches(item.title,beat));
+  const selected=selectHudHudScenePhoto(ranked,beat,visualQuestion);
+  const ordered=selected?[selected,...ranked.filter(item=>item.imageUrl!==selected.imageUrl)]:ranked;
+  const seen=new Set<string>();
+  return ordered.filter(item=>{
+   const url=safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl);
+   if(!url||blockedPhotos.has(url)||seen.has(url))return false;
+   seen.add(url);return true;
+  }).slice(0,3);
+ },[mediaPhotos,scenes,chosen,visualQuestion,rejectedPhotoUrls,failedPhotoUrls]);
  // Glass card describes the image, never repeats narration or overlays Arabic.
  const imageDescription=photo?.title?.trim()||"";
  const contextText=verseData?(scene?.kind==="verse"?"":plain(verseData.english)):photo?"":(currentNamedPlace||mediaPlan.subject)?
   "Finding a relevant sourced photograph of "+(currentNamedPlace||mediaPlan.subject):"";
  const contextLabel=verseData?"QUR’AN · "+verseData.key:photo?"SOURCE IMAGE · "+(photo.source||"WEB SOURCE"):mediaPlan.subject?"TOPIC · "+mediaPlan.subject:"HUDHUD · STORY";
  const activeChar=(storyboard?.playing||playbackPaused)&&chosen===liveIndex?Math.min(Math.max(storyboard?.activeChar??0,0),activeText.length):0;
- const spokenChars=activeChar?plain(activeText.slice(0,activeChar)).length:0;
+ const spokenChars=activeChar?cleanHudHudPresentationText(plain(activeText.slice(0,activeChar))).length:0;
  const go=(direction:number)=>{
    setBrowsing(true);setInteractionKey(key=>key+1);
    if(scenes.length<2){
@@ -386,7 +424,7 @@ export default function HudHudLayeredPresentation({
    }
  };
  const bringForward=(layer:"text"|"media")=>setFront(layer);
- return <section className="hldDeck" data-front={front} data-media={mediaKind} data-expanded={mediaExpanded&&mediaKind==="photo"?"true":"false"}
+ return <section className="hldDeck" data-front={front} data-media={mediaKind} data-inline-photos={inlinePhotos.length?"true":"false"} data-pinned={pinnedPhoto?"true":"false"} data-expanded={mediaExpanded&&mediaKind==="photo"?"true":"false"}
   data-resting={Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking)} aria-label="HudHud floating image, context and narration cards"
    onTouchStart={touchBegin} onTouchEnd={touchFinish} onTouchCancel={()=>{touchStart.current=null}}
    onKeyDown={keyNav}>
@@ -441,10 +479,9 @@ export default function HudHudLayeredPresentation({
       </div>{photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
     <div className="hldTopicCanvas" aria-label={currentNamedPlace||mediaPlan.subject?
      "Finding accurate visual references for "+(currentNamedPlace||mediaPlan.subject):"HudHud spoken explanation"}>
-       <span className="hldTopicKicker">HUDHUD · PRESENTING</span>
-       <strong>{currentNamedPlace||mediaPlan.subject||"Your story"}</strong>
-       <span className="hldTopicCaption">{currentNamedPlace||mediaPlan.subject?
-        "Verified source photograph pending":"Following HudHud's narration"}</span>
+       <span className="hldTopicKicker">HUDHUD · PHOTO SEARCH</span>
+       <strong>{currentNamedPlace||mediaPlan.subject||"Finding photos"}</strong>
+       <span className="hldTopicCaption">Waiting for a matching sourced photo, rather than showing an unrelated image.</span>
       </div>}
   </div>
   {mediaKind==="photo"&&mediaPhotos.length>1&&<button type="button" className="hldExpandGallery" aria-expanded={mediaExpanded}
@@ -518,6 +555,28 @@ export default function HudHudLayeredPresentation({
      </div>}
     {scene?.kind==="hadith"&&<small className="hldSource">{scene.hadith.collection} {scene.hadith.number}</small>}
     <p>{displayText?(spokenChars>0?<><mark>{displayText.slice(0,spokenChars)}</mark>{displayText.slice(spokenChars)}</>:displayText):"Your answer is being prepared."}</p>
+    {!verseData&&!qibla&&!map&&!videoMode&&inlinePhotos.length>0&&
+     <div className="hldInlinePhotoSection" aria-label="Choose a real sourced photo to display behind HudHud">
+      <div className="hldInlinePhotoRow">{inlinePhotos.map((item,index)=>{
+       const src=safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||"";
+       const original=safeGalleryUrl(item.imageUrl)||src;
+       return <button type="button" key={original+"|"+index}
+        className={"hldInlinePhoto"+(pinnedPhoto?.src===original?" hldInlinePhotoChosen":"")}
+        aria-label={"Show "+item.title+" as the large photo behind this card"}
+        aria-pressed={pinnedPhoto?.src===original}
+        title={item.title}
+        onClick={event=>{event.stopPropagation();setPinnedPhoto({
+         src:original,title:item.title||"Sourced photograph",source:item.source});
+         setMediaExpanded(false);setPhotoPage(0);setFront("text")}}>
+        <img src={src} alt={item.title} loading="lazy" referrerPolicy="no-referrer"
+         onError={()=>imageLoadFailed(src)}/>
+        <small>{(item.title||"Photo").slice(0,40)}</small>
+       </button>;
+      })}</div>
+      {pinnedPhoto&&<button type="button" className="hldInlineAuto"
+       onClick={event=>{event.stopPropagation();setPinnedPhoto(null)}}
+       aria-label="Resume automatic photo changes with HudHud's narration">↻ Resume auto photos</button>}
+     </div>}
     {scene?.kind==="hadith"&&<a href={scene.hadith.sourceUrl} target="_blank" rel="noopener noreferrer">Verify hadith ↗</a>}
    </div>
   </article>
