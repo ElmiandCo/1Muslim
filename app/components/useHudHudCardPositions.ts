@@ -25,7 +25,7 @@ const rect=(element:Element):HudHudRect=>{
  * voice controls and natural page scroll unchanged. Positions survive searches
  * and orientation changes. 500ms ordinary landing / 700ms rerouted landing.
  */
-export function useHudHudCardPositions(storageKey:string){
+export function useHudHudCardPositions(storageKey:string,enabled=true){
  const stageRef=useRef<HTMLElement|null>(null);
  const [size,setSize]=useState({width:0,height:0});
  const [positions,setPositions]=useState<Positions>(zero);
@@ -43,6 +43,7 @@ export function useHudHudCardPositions(storageKey:string){
  const [mediaPulse,setMediaPulse]=useState(0);
  const [mediaTapActive,setMediaTapActive]=useState(false);
  const toggleMedia=()=>{
+  if(!enabled)return;
   const expanding=mediaCompact;
   setMediaCompact(!expanding);
   setFront(expanding?"media":"text");
@@ -64,7 +65,7 @@ export function useHudHudCardPositions(storageKey:string){
  const update=(next:Positions)=>{positionsRef.current=next;setPositions(next)};
  useEffect(()=>{
   let next=zero();let dock:Dock="above";
-  try{
+  if(enabled)try{
    const stored=JSON.parse(localStorage.getItem(storage)||"null");
    if(stored&&valid(stored.media)&&valid(stored.text)){
     next={media:clean(stored.media,"media"),text:clean(stored.text,"text")};
@@ -73,7 +74,7 @@ export function useHudHudCardPositions(storageKey:string){
   }catch{}
   update(next);setTextDock(dock);setBelowSpace(0);setMediaCompact(true);
   drag.current=null;setDragging(null);setTilt({});setLanding({media:null,text:null});setFront("text");
- },[storage]);
+ },[storage,enabled]);
  useEffect(()=>{
   const element=stageRef.current;
   if(!element)return;
@@ -142,6 +143,7 @@ export function useHudHudCardPositions(storageKey:string){
  },[storageKey]);
 
  const save=(dock=textDock)=>{
+  if(!enabled)return;
   try{localStorage.setItem(storage,JSON.stringify({...positionsRef.current,textDock:dock}))}catch{}
  };
  const reset=()=>{
@@ -313,6 +315,7 @@ export function useHudHudCardPositions(storageKey:string){
  // Install on the stable root (not keyed photo elements): scene changes never
  // disconnect the listeners or reset local drag coordinates.
  useEffect(()=>{
+  if(!enabled)return; // Guests keep natural scrolling and media swipes; no drag listeners or touch-action hijack.
   const root=stageRef.current;
   if(!root)return;
   let lastPhoto:HTMLElement|null=null,lastTouch="",lastPointerEvents="";
@@ -454,9 +457,10 @@ export function useHudHudCardPositions(storageKey:string){
    window.removeEventListener("resize",refresh);
    window.visualViewport?.removeEventListener("resize",refresh);
   };
- },[storageKey,size.width,size.height,textDock]);
+ },[enabled,storageKey,size.width,size.height,textDock]);
 
  const style=(kind:HudHudCardKind):CSSProperties=>{
+  if(!enabled)return {}; // No persisted position or transform can displace a guest card.
   const pos=positions[kind];
   return {
    "--hld-drag-x":Math.round(pos.x*size.width)+"px",
@@ -465,11 +469,12 @@ export function useHudHudCardPositions(storageKey:string){
    "--hld-drag-scale":kind==="media"?(mediaCompact?".94":"1"):dragging===kind?"1.018":"1"
   } as CSSProperties;
  };
- const moved=(kind:HudHudCardKind)=>kind==="media"||dragging===kind||landing[kind]!==null||
-  Math.abs(positions[kind].x)>.002||Math.abs(positions[kind].y)>.002;
+ const moved=(kind:HudHudCardKind)=>enabled&&(kind==="media"||dragging===kind||landing[kind]!==null||
+  Math.abs(positions[kind].x)>.002||Math.abs(positions[kind].y)>.002);
  // Recalculate persisted blue-zone clearance when narration swaps the card
  // height or the screen rotates, without changing the user's saved placement.
  useEffect(()=>{
+  if(!enabled){setBelowSpace(0);return}
   const root=stageRef.current;
   if(!root)return;
   let frame=0;
@@ -483,7 +488,7 @@ export function useHudHudCardPositions(storageKey:string){
   const observer=new MutationObserver(refresh);
   observer.observe(root,{attributes:true,attributeFilter:["data-presenting"]});
   return()=>{observer.disconnect();cancelAnimationFrame(frame)};
- },[textDock,storageKey,size.width,size.height]);
+ },[enabled,textDock,storageKey,size.width,size.height]);
  return {stageRef,gripProps,style,moved,dragging,landing,textDock,belowSpace,front,setFront,mediaCompact,mediaPulse,mediaTapActive,toggleMedia,reset};
 }
 export type HudHudCardPositions=ReturnType<typeof useHudHudCardPositions>;
