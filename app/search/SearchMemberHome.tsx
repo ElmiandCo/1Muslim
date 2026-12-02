@@ -6,6 +6,7 @@ import {createClient} from "../../utils/supabase/client";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {hudHudThoughtfulQuestion} from "../lib/hudhud-conversation-flow";
+import {hudHudExplicitStyle,hudHudRevisionIntent} from "../lib/hudhud-interaction-intelligence";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import SearchFeatureRails from "./SearchFeatureRails";
@@ -383,6 +384,24 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(globalDirective){
    stopRecognition();stopAudio();setSearch("");userInput.current?.blur();
    router.push("/admin/hudhud-director?draft="+encodeURIComponent(globalDirective));
+   return;
+  }
+  const requestedStyle=hudHudExplicitStyle(question);
+  if(requestedStyle){
+   stopRecognition();stopAudio();setSearch("");userInput.current?.blur();setFocused(false);
+   setThinking(true);setVoiceError("");
+   void (async()=>{
+    try{
+     const res=await fetch("/api/hudhud/context",{method:"POST",
+      headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"set-style",style:requestedStyle})});
+     const saved=await res.json();
+     if(!res.ok||!saved.saved)throw Error(saved.error||"Could not save your preference");
+     const answer="Got it. I'll use a "+requestedStyle+" style with you. You can change this in HudHud Settings.";
+     const line:HudHudLine={role:"assistant",content:answer};
+     setCardReply(line);playHomeImageStory(line,0);
+    }catch(e){setVoiceError(e instanceof Error?e.message:"Could not update style")}
+    finally{setThinking(false)}
+   })();
    return;
   }
   const imageRequest=hudHudExplicitImageRequest(question);
