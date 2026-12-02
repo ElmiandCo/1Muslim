@@ -53,18 +53,19 @@ test("touching or swiping photos resets the countdown and interrupts the fade if
  assert.match(stage,/photoEngagement\]\);/);
  assert.match(stage,/historyOpen\|\|imageInfoOpen\|\|photoFading/);
 });
-test("green microphone live-interim text arrives immediately in both visible input fields",()=>{
+test("green microphone keeps ephemeral speech text visible without filling Search",()=>{
  assert.equal(HUDHUD_VOICE_INPUT_EVENT,"1muslim:hudhud-voice-input");
  const stage=read("app/hudhud/HudHudFocusStage.tsx");
  const home=read("app/search/SearchMemberHome.tsx");
  const chat=read("app/hudhud/page.tsx");
  assert.match(home,/rec\.interimResults=true/);
- assert.match(home,/setSearch\(spoken\)/);
+ assert.match(home,/setLiveTranscript\(spoken\)/);
+  assert.doesNotMatch(home,/setSearch\(spoken\)/);
  assert.match(home,/if\(spoken\)window\.dispatchEvent\(new CustomEvent\(HUDHUD_VOICE_INPUT_EVENT/);
  assert.match(home,/rec\.continuous=true/);
- assert.match(home,/final\?1400:1950/);
+ assert.match(home,/HUDHUD_QUERY_SILENCE_MS/);
  assert.match(home,/dictationSilence\.current/);
- assert.ok(home.indexOf("setSearch(spoken)")<home.indexOf('if(spoken)window.dispatchEvent'));
+ assert.ok(home.indexOf("setLiveTranscript(spoken)")<home.indexOf('if(spoken)window.dispatchEvent'));
  assert.match(chat,/rec\.interimResults=true/);
  assert.match(chat,/setDraft\(normalized\)/);
  assert.match(chat,/if\(transcript\.trim\(\)\)window\.dispatchEvent\(new CustomEvent\(HUDHUD_VOICE_INPUT_EVENT/);
