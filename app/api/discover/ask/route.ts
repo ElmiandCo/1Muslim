@@ -251,7 +251,7 @@ export async function POST(req: NextRequest) {
     let xpAward:{awarded:number;xp_total:number}|null=null;
     const xpCandidate=auth.userId&&presentation.kind==="text"?hudHudQuestionXpTier(message):0;
     if(auth.userId&&xpCandidate){
-      const canonical=message.toLocaleLowerCase("en-US").replace(/\\s+/g," ").replace(/[!?.,]+$/g,"").trim();
+      const canonical=message.toLocaleLowerCase("en-US").replace(/\s+/g," ").replace(/[!?.,]+$/g,"").trim();
       const digest=createHash("sha256").update("hudhud-question-v1:"+canonical).digest("hex");
       try{
         const {data:earned,error:xpError}=await dbAdmin.rpc("award_hudhud_thoughtful_question_xp",{
