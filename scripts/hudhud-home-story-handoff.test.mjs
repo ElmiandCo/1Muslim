@@ -55,6 +55,8 @@ test("500 ms photo debounce keeps a persistent story until manual membership nav
  assert.doesNotMatch(home,/if\(!revising\)setCardReply\(null\)/);
  assert.match(home,/question=\{thinking&&cardReply\?presentationQuestion:request\?\.query\|\|""\}/);
  assert.match(home,/Preserve the previous glass presentation while HudHud researches/);
+ assert.match(home,/if\(!revising\)\{homeImageReply\.current=null;\}/);
+ assert.doesNotMatch(home,/if\(!revising\)\{setHomeStoryboard\(null\)/);
  assert.match(home,/setPresentationQuestion\(request\?\.query\|\|""\)/);
  assert.match(home,/hudHudContinuousStory\(scenes,first\)/);
  assert.match(home,/player\.play\(continuous\.text/);
