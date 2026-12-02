@@ -53,13 +53,25 @@ export default function SearchHudHudCardStack({
  introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",onPause,onPlayFrom,onDescribeMedia
 }:Props){
  const [selectedPlan,setSelectedPlan]=useState(0);
+ const [holdPresentation,setHoldPresentation]=useState(false);
+ const [reviewPresentation,setReviewPresentation]=useState(false);
  const [galleryPage,setGalleryPage]=useState(0);
  // Rotate the *existing* Explore photographs only on the idle membership deck.
  // Answer/storyboard media and tier-card placement remain untouched.
  const [galleryCycle,setGalleryCycle]=useState({current:-1,previous:-1});
  const touchStart=useRef<number|null>(null);
  const hasReply=Boolean(line?.content.trim());
- const isAnswerMode=hasReply||preparing||Boolean(question.trim());
+ // The original membership deck remains mounted, even after a voice reply.
+ // HudHud's image + spoken copy crossfade OVER the same two-card area.
+ const isAnswerMode=false;
+ const live=preparing||speaking||Boolean(storyboard?.playing)||playbackPaused;
+ useEffect(()=>{if(hasReply){setHoldPresentation(true);setReviewPresentation(false)}},[line]);
+ useEffect(()=>{
+  if(live||reviewPresentation||!hasReply)return;
+  const timer=window.setTimeout(()=>setHoldPresentation(false),1800);
+  return()=>window.clearTimeout(timer);
+ },[live,reviewPresentation,hasReply,line]);
+ const presentationVisible=hasReply&&(live||holdPresentation||reviewPresentation);
  useEffect(()=>{
   if(isAnswerMode)return;
   const interval=window.setInterval(()=>setGalleryCycle(old=>({
@@ -105,18 +117,14 @@ export default function SearchHudHudCardStack({
   touchStart.current=null;
   if(Math.abs(delta)>36)goGallery(delta<0?1:-1);
  };
- const status=preparing?"HudHud preparing":speaking?"HudHud presenting":hasReply?"HudHud presentation":isAnswerMode?"HudHud exploring":"Explore memberships";
+ const status="Explore memberships";
  const displayNarration=narration.replace(/\*\*|__/g,"").replace(/^\s*[-•]\s*/,"");
  const displayActiveChar=activeChar>0?narration.slice(0,activeChar).replace(/\*\*|__/g,"").replace(/^\s*[-•]\s*/,"").length:0;
 
- if(hasReply&&line)return <section className="shcStack shcLayeredActive" aria-label="HudHud layered presentation">
-  <HudHudLayeredPresentation line={line} question={question} storyboard={storyboard} speaking={speaking} listening={listening} playbackPaused={playbackPaused}
-   fallbackPhoto={imageUrl?{src:imageUrl,title:currentPhoto?.title||"Related photograph",source:currentPhoto?.source}:null}
-   onPause={onPause} onPlayFrom={onPlayFrom} onDescribeMedia={onDescribeMedia}/>
- </section>;
 
- return <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
-   data-has-reply={isAnswerMode?"true":"false"} data-speaking={speaking?"true":"false"}
+ return <div className="shcStableRoot" data-presenting={presentationVisible?"true":"false"}>
+ <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
+   data-has-reply="false" data-speaking={speaking?"true":"false"}
    data-preparing={preparing?"true":"false"} data-night={night?"true":"false"}
    data-membership={isAnswerMode?"none":plan.id} data-scene={scene?.kind||"none"} data-has-photo={imageUrl?"true":"false"}>
    <div className="shcAtmosphere" aria-hidden="true"
@@ -148,7 +156,7 @@ export default function SearchHudHudCardStack({
       </div>}
     </div>
    </div>}
-   <div key={hasReply?"scene-copy-"+(storyboard?.sceneIndex??"answer"):"tier-copy-"+selectedPlan} className="shcVoiceEntrance">
+   <div key={"tier-copy-"+selectedPlan} className="shcVoiceEntrance">
     <div className="shcVoiceFloat">
      <div className="shcVoiceHeading">
        <span className="shcBars" aria-hidden="true"><i/><i/><i/><i/><i/></span>
@@ -186,5 +194,20 @@ export default function SearchHudHudCardStack({
      <span>{tier.name}</span><strong>{tier.rate}<small> / {tier.period}</small></strong>
     </button>)}
    </nav>}
- </section>;
+ </section>
+ {hasReply&&line&&<div className="shcStoryOverlay" data-active={presentationVisible?"true":"false"}
+   aria-hidden={!presentationVisible}>
+   <HudHudLayeredPresentation line={line} question={question} storyboard={storyboard}
+    speaking={speaking} listening={listening} playbackPaused={playbackPaused}
+    fallbackPhoto={photoUrl?{src:photoUrl,title:currentPhoto?.title||"Related photograph",source:currentPhoto?.source}:null}
+    onPause={onPause}
+    onPlayFrom={index=>{setReviewPresentation(false);setHoldPresentation(true);onPlayFrom?.(index)}}
+    onDescribeMedia={onDescribeMedia}/>
+   {reviewPresentation&&<button type="button" className="shcStoryClose"
+     onClick={()=>{setReviewPresentation(false);setHoldPresentation(false)}}>Return to memberships</button>}
+  </div>}
+ {hasReply&&!presentationVisible&&<button type="button" className="shcStoryReview"
+   aria-label="Reopen and swipe through HudHud's last story"
+   onClick={()=>{setReviewPresentation(true);setHoldPresentation(true)}}>↶ Review HudHud's story</button>}
+ </div>;
 }
