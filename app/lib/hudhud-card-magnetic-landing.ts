@@ -62,7 +62,13 @@ export function hudHudMagneticLanding(input:HudHudLandingInput):HudHudLanding{
   const overlapW=Math.max(0,Math.min(right,peer.left+peer.width)-Math.max(left,peer.left));
   const overlapH=Math.max(0,Math.min(bottom,peer.top+peer.height)-Math.max(top,peer.top));
   const obscured=(overlapW*overlapH)/Math.max(1,Math.min(card.width*card.height,peer.width*peer.height));
-  if(obscured>.90){
+  // The screenshot's original glass-on-photo composition intentionally
+  // overlaps. Never treat its existing overlap as a collision to "fix" by
+  // snapping the speech card away from where the visitor released it.
+  const baseOverlapW=Math.max(0,Math.min(baseLeft+card.width,peer.left+peer.width)-Math.max(baseLeft,peer.left));
+  const baseOverlapH=Math.max(0,Math.min(baseTop+card.height,peer.top+peer.height)-Math.max(baseTop,peer.top));
+  const originalObscured=(baseOverlapW*baseOverlapH)/Math.max(1,Math.min(card.width*card.height,peer.width*peer.height));
+  if(obscured>.90&&obscured>originalObscured+.10){
    if(kind==="text"){
     top=Math.max(rowBottom+minGap,peer.top+peer.height+minGap);
     y=(top-baseTop)/h;
