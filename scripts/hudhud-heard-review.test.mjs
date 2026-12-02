@@ -74,7 +74,7 @@ test("quiet voice line replaces Heard count without losing voice controls or pri
  assert.doesNotMatch(component,/localStorage|sessionStorage|MediaRecorder|navigator\.mediaDevices\.getUserMedia/);
  assert.match(css,/width:min\(348px,calc\(100vw - 28px\)\)/);
  const statusIndex=home.indexOf('<div className="smhHeardRow">');
- const formIndex=home.indexOf('<form className="smhSearchForm"');
+ const formIndex=home.indexOf('<form className={"smhSearchForm"');
  assert.ok(statusIndex>=0&&statusIndex<formIndex,"Voice status must precede the Home search bar");
  assert.match(home,/onToggleMic=\{\(\)=>\{/);
  assert.match(home,/onToggleVoice=\{toggleVoice\}/);
