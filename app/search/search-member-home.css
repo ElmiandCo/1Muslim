@@ -354,3 +354,11 @@ html[data-one-chrome="night"] .smhAudioIntroSpeaker,html[data-one-chrome="night"
 /* Quiet, truthful listening and research state; never blocks the answer. */
 .smhSilentBargeHint{display:inline-flex;align-items:center;gap:7px;margin:5px 15px;padding:5px 11px;border:1px solid rgba(39,130,112,.17);background:rgba(255,255,255,.82);color:#397266;border-radius:999px;font:600 11px/1.4 system-ui,-apple-system,sans-serif;pointer-events:none}
 .smhSilentBargeHint::before{content:"";width:5px;height:5px;border-radius:50%;background:#159474;box-shadow:0 0 0 3px rgba(21,148,116,.1)}
+
+/* Voice transcript review sits beside the Search bar without pushing the
+   presentation and Explore rail down. The review card opens upward. */
+.smhPage .smhWelcome .smhHeardRow{position:absolute;right:clamp(14px,3vw,28px);bottom:-32px;z-index:32;max-width:calc(100% - 24px)}
+.smhPage .smhHeardRow .hhrOpen{background:rgba(255,255,255,.48);border-color:transparent;color:#738779;box-shadow:none;padding:3px 9px}
+.smhPage .smhHeardRow .hhrPanel{bottom:auto;top:calc(100% + 5px);z-index:35}
+.smhPage .smhHeardRow .hhrLive{color:#63846d}
+@media(max-width:650px){.smhPage .smhWelcome .smhHeardRow{right:14px;bottom:-28px}}

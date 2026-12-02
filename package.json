@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "prebuild": "node scripts/check-hudhud-presentation-media.mjs",
+    "prebuild": "node scripts/check-hudhud-presentation-media.mjs && node scripts/hudhud-heard-review.test.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "next lint"

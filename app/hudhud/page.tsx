@@ -3,6 +3,7 @@ import "./hudhud.css";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import HudHudFocusStage,{type HudHudLine,type HudHudStoryboardPlayback} from "./HudHudFocusStage";
 import HudHudImageStudio,{HudHudCreatedImageCard,type HudHudCreatedImage} from "../components/HudHudImageStudio";
+import HudHudHeardReview,{useHudHudHeardReview} from "../components/HudHudHeardReview";
 import {hudHudExplicitImageRequest} from "../lib/hudhud-image-creation";
 import HomeHudHudAccessGate from "../search/HomeHudHudAccessGate";
 import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar,requestedIllustratedVerseKey} from "../lib/hudhud-storyboard";
@@ -97,6 +98,7 @@ function HudHudPageInner(){
  const [sessions,setSessions]=useState<Session[]>([{id:"first",title:"New chat",lines:[]}]);
  const [activeId,setActiveId]=useState("first");
  const [draft,setDraft]=useState("");
+ const {liveTranscript,setLiveTranscript,heardTurns,rememberHeard}=useHudHudHeardReview();
  const [thinkingText,setThinkingText]=useState("");
  const [busy,setBusy]=useState(false);
  const [revisionPending,setRevisionPending]=useState(false);
@@ -757,8 +759,9 @@ function HudHudPageInner(){
   enabled:readAloud&&autoListening&&!micPaused&&micAccess==="granted"&&pageVisible&&speaking
    &&!busy&&!exiting&&!menuOpen&&!settingsOpen&&!exhausted,
   spokenText:lastVoiceReply.current?.text||"",
-  onInterim:(words)=>setDraft(words),
+  onInterim:(words)=>{setDraft(words);setLiveTranscript(words)},
   onUtterance:(words)=>{
+   rememberHeard(words,"interruption");setLiveTranscript("");
    clearThinkingAck();cancelStoryboard();setDraft(words);
    askRef.current(words);
   }
@@ -798,7 +801,7 @@ function HudHudPageInner(){
   try{
    const rec=new Voice();
    const prefix=draft.trim();
-   voiceTranscript.current="";
+   voiceTranscript.current="";setLiveTranscript("");
    rec.lang="en-US";rec.interimResults=true;rec.continuous=true;
    let completed=false;
    const voiceStart=performance.now();let lastBackchannel=voiceStart;
@@ -810,7 +813,7 @@ function HudHudPageInner(){
     }
     const normalized=limitHudHudInput(normalizeSpokenHudHudQuestion((prefix?prefix+" ":"")+transcript.trim()));
     voiceTranscript.current=normalized;
-    setDraft(normalized);
+    setDraft(normalized);setLiveTranscript(normalized);
     // An occasional short live acknowledgment acknowledges a LONG ongoing
     // thought without turning every pause into a synthetic interruption.
     if(!hasFinal&&!completed&&readAloud&&hudHudVoiceEnabled()){
@@ -833,7 +836,7 @@ function HudHudPageInner(){
    };
    rec.onerror=event=>{
     if(recognizer.current!==rec)return;
-    recognizer.current=null;setListening(false);
+    recognizer.current=null;setListening(false);setLiveTranscript("");
     if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
     if(event.error==="aborted"||event.error==="no-speech")return;
     // Avoid infinite permission loops when Safari requires another tap.
@@ -850,10 +853,10 @@ function HudHudPageInner(){
    };
    rec.onend=()=>{
     if(recognizer.current!==rec)return;
-    recognizer.current=null;setListening(false);
+    recognizer.current=null;setListening(false);setLiveTranscript("");
     if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
     const text=normalizeSpokenHudHudQuestion(voiceTranscript.current.trim());
-    if(text.length>2&&text!==prefix)window.setTimeout(()=>askRef.current(text),130);
+    if(text.length>2&&text!==prefix){rememberHeard(text,"voice");window.setTimeout(()=>askRef.current(text),130);}
     // An empty utterance is retried by the auto-listen effect, subject to
     // permission and pause controls. No empty API calls are made.
    };
@@ -865,7 +868,7 @@ function HudHudPageInner(){
    setMicPaused(true);setMicAccess("needs-tap");
    setError("Tap the microphone to enable speech recognition, or type your question.");
   }
- },[busy,exhausted,focused,speaking,speechPending,audioCooldown,draft,stopVoice]);
+ },[busy,exhausted,focused,speaking,speechPending,audioCooldown,draft,stopVoice,rememberHeard,setLiveTranscript]);
  useEffect(()=>{
   if(!autoListening||micPaused||micAccess!=="granted"||audioCooldown||!pageVisible||
      listening||busy||speaking||speechPending||exhausted||focused||exiting||
@@ -951,6 +954,7 @@ function HudHudPageInner(){
    {busy&&revisionPending&&<span className="hudThinkingAck" role="status">Adding that factor to our research…</span>}
    {busy&&thinkingText&&<span className="hudThinkingAck" role="status" aria-live="polite">{thinkingText}</span>}
    {queryContext&&<span className="hudComposerContextSr">Searching for: {queryContext}</span>}
+   <HudHudHeardReview listening={listening||bargeInActive} liveTranscript={liveTranscript} heardTurns={heardTurns}/>
    <form className="hudComposer" onSubmit={ask}>
     <div className={"hudInputPill"+(composerExpanded?" hudInputExpanded":"")}>
      <button className="hudPlus" type="button" aria-label="More HudHud actions" aria-expanded={actionsOpen} onClick={()=>setActionsOpen(!actionsOpen)}><Glyph name="plus"/></button>

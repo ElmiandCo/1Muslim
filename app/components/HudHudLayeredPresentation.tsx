@@ -307,7 +307,8 @@ export default function HudHudLayeredPresentation({
    }
  };
  const bringForward=(layer:"text"|"media")=>setFront(layer);
- return <section className="hldDeck" data-front={front} data-media={mediaKind} data-expanded={mediaExpanded?"true":"false"} aria-label="HudHud floating image, context and narration cards"
+ return <section className="hldDeck" data-front={front} data-media={mediaKind} data-expanded={mediaExpanded?"true":"false"}
+  data-resting={Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking)} aria-label="HudHud floating image, context and narration cards"
    onTouchStart={touchBegin} onTouchEnd={touchFinish} onTouchCancel={()=>{touchStart.current=null}}
    onKeyDown={keyNav}>
   <div className="hldMedia" tabIndex={0} role="group" aria-label={mediaKind==="qibla"?"Live Qibla compass":mediaKind==="map"?"Map card":"HudHud media card"}

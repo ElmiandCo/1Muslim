@@ -921,3 +921,10 @@
  filter:drop-shadow(0 12px 21px #755ea84a);animation:hudWelcomeBirdDrift 5.5s ease-in-out infinite}
 @keyframes hudWelcomeBirdDrift{50%{transform:translateY(-8px)}}
 @media(prefers-reduced-motion:reduce){.hudPage .hudWelcomeBird{animation:none!important}}
+
+/* Accessible transcript review; only a tiny label remains beside the
+   microphone. No permanent toolbar border or extra desktop panel. */
+.hudPage .hudComposerArea>.hhrRoot{position:absolute;bottom:calc(100% + 6px);right:clamp(18px,4vw,46px);z-index:36;max-width:calc(100% - 35px)}
+.hudPage .hudComposerArea>.hhrRoot .hhrOpen{background:rgba(247,251,249,.58);border-color:transparent;box-shadow:none;color:#587a65}
+.hudPage .hudComposerArea>.hhrRoot .hhrPanel{z-index:37}
+@media(max-width:600px){.hudPage .hudComposerArea>.hhrRoot{right:12px;bottom:calc(100% + 3px)}}
