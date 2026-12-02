@@ -1,0 +1,39 @@
+name: HudHud Foreground Listening Recovery
+on:
+  push:
+    branches: [fix/hudhud-foreground-barge-in-recovery-20261201]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'app/lib/hudhud-barge-in-retry.ts'
+      - 'app/lib/use-hudhud-barge-in.ts'
+      - 'scripts/hudhud-foreground-barge-in-recovery.test.mjs'
+      - '.github/workflows/hudhud-foreground-barge-in.yml'
+permissions:
+  contents: read
+jobs:
+  foreground-voice-recovery:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Continuous foreground voice regression + existing integration
+        run: >-
+          node --experimental-strip-types --test
+          scripts/hudhud-foreground-barge-in-recovery.test.mjs
+          scripts/hudhud-natural-voice-demo-checkout.test.mjs
+          scripts/hudhud-voice-authorization.test.mjs
+      - name: TypeScript validation
+        run: npx tsc --noEmit
+      - name: Production build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'ci-placeholder-anon-key' }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-publishable-key' }}
