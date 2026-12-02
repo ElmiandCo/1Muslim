@@ -26,7 +26,9 @@ test("Safari keyboard focus freezes original stage height and never changes save
  assert.match(hook,/root\.style\.removeProperty\("--hld-keyboard-stage-height"\)/);
  assert.match(hook,/removeEventListener\("focusin",onFocus,true\)/);
  assert.match(hook,/removeEventListener\("focusout",onBlur,true\)/);
- assert.match(hook,/if\(homeInputFocused\(\)\)return;\s*root\.removeAttribute/);
+ assert.match(hook,/if\(homeInputFocused\(\)\)\{lock\(\);return\}/);
+ assert.match(hook,/current>=originalViewportHeight-65/);
+ assert.match(hook,/performance\.now\(\)-releaseStartedAt<1100/);
  assert.doesNotMatch(hook,/setPositions\(zero\(\)\).*onFocus/s);
 });
 test("search and mic toolbar remain above photo without stealing photo gestures elsewhere",()=>{
