@@ -270,7 +270,7 @@ export default function SearchHudHudCardStack({
      {welcomeActive&&welcomeText&&!hasReply&&!commandCenter?<div className="shcVoiceCopy shcWelcomeCopy" aria-live="polite">
        <p><mark>{welcomeText.slice(0,Math.min(welcomeText.length,welcomeChars))}</mark><span>{welcomeText.slice(Math.min(welcomeText.length,welcomeChars),Math.min(welcomeText.length,Math.max(12,welcomeChars+32)))}</span></p>
       </div>:
-      commandCenter?<div ref={commandScroll} className="shcVoiceCopy shcCommandCopy"
+      commandCenter?<div className="shcVoiceCopy shcCommandCopy" ref={commandScroll}
         role="region" aria-label="HudHud key passages and complete written answer"
         aria-live="off" tabIndex={0}
         onWheel={readerInteracted} onTouchStart={readerInteracted}
