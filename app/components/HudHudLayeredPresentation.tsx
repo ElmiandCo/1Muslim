@@ -676,7 +676,7 @@ export default function HudHudLayeredPresentation({
     <div className="hldIdleChoices">
      {onDescribeMedia&&<button type="button" onClick={()=>{setIdleOffer(false);onDescribeMedia("Sorry to interrupt. I was checking whether you were still here. I'll be quiet now. You can explore the Qur'an or watch Qur'an videos on DeepWatch.")}}>▶ Hear HudHud</button>}
      <a href="/quran-library">Read or play Qur’an</a>
-     <a href="/deepwatch">Explore Qur’an videos</a>
+     <a href="/deepwatch?tab=quran">Explore Qur’an videos</a>
     </div>
    </aside>}
   <span className="hldSrOnly">Swipe left or right to explore previous or upcoming presentation slides. HudHud automatically returns to the live slide after a short pause.</span>
