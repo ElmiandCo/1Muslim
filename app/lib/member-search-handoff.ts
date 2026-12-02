@@ -1,4 +1,4 @@
-import {isHudHudSocialOnlyQuery} from "./hudhud-public-result-intent";
+import {isHudHudSocialOnlyQuery} from "./hudhud-public-result-intent.ts";
 
 /**
  * Short-lived, tab-local handoff from a spoken or typed Home question to the
