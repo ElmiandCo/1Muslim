@@ -311,7 +311,7 @@ export default function HudHudLayeredPresentation({
  const displayText=plain(activeText);
  // Glass card describes the image, never repeats narration or overlays Arabic.
  const imageDescription=photo?.title?.trim()||"";
- const contextText=verseData?"":photo?"":mediaPlan.subject?"Exploring "+mediaPlan.subject:"Visual companion to HudHud's answer";
+ const contextText=verseData?(scene?.kind==="verse"?"":plain(verseData.english)):photo?"":mediaPlan.subject?"Exploring "+mediaPlan.subject:"Visual companion to HudHud's answer";
  const contextLabel=verseData?"QUR’AN · "+verseData.key:photo?"ILLUSTRATIVE IMAGE · "+(photo.source||"WEB SOURCE"):"HUDHUD · VISUAL COMPANION";
  const activeChar=(storyboard?.playing||playbackPaused)&&chosen===liveIndex?Math.min(Math.max(storyboard?.activeChar??0,0),activeText.length):0;
  const spokenChars=activeChar?plain(activeText.slice(0,activeChar)).length:0;
@@ -438,9 +438,9 @@ export default function HudHudLayeredPresentation({
   <aside className="hldContextCard" aria-label={verseData?"Verified Qur'an source and recitation controls":"HudHud image context"}>
     <span className="hldContextLabel">{contextLabel}</span>
     {!verseData&&imageDescription&&<strong className="hldImageDescription">{imageDescription}</strong>}
-    {!verseData&&contextText&&<p>{contextText}</p>}
+    {contextText&&<p className={verseData?"hldVerseContextTranslation":undefined}>{contextText}</p>}
     {verseData?<div className="hldVerseAudioControls">
-      <small>Verified Arabic · {verseData.translation} English translation below</small>
+      <small>Verified Arabic · {verseData.translation} English translation below the cover</small>
       <button type="button" className="hldVersePlay" onClick={toggleVerseRecitation}
        aria-label={verseReciting?"Stop Arabic Qur'an recitation":"Hear Arabic Qur'an recitation"}>
        {verseReciting?"Ⅱ Stop recitation":"▶ Hear Arabic"}
@@ -460,7 +460,7 @@ export default function HudHudLayeredPresentation({
      event.preventDefault();event.stopPropagation();
      if(verseAudio.current)stopVerseRecitation();
      if(storyboard?.playing||playbackPaused)onPause?.();else onPlayFrom?.(chosen)}}>
-   <header><span className="hldWave" aria-hidden="true">▥</span><strong>{verseData?"ENGLISH TRANSLATION":scene?.kind==="hadith"?"HADITH":listening?"HUDHUD LISTENING":scene&&!scene.narration.trim()?"HUDHUD · PHOTO":"HUDHUD PRESENTING"}</strong>
+   <header><span className="hldWave" aria-hidden="true">▥</span><strong>{scene?.kind==="verse"?"ENGLISH TRANSLATION":verseData?"HUDHUD EXPLAINS":scene?.kind==="hadith"?"HADITH":listening?"HUDHUD LISTENING":scene&&!scene.narration.trim()?"HUDHUD · PHOTO":"HUDHUD PRESENTING"}</strong>
      <small className="hldNarrationToggle">{playbackPaused?"▶ Resume":storyboard?.playing?"Ⅱ Pause":"▶ Play"}</small></header>
    <div className="hldTextScroll">
     {scene?.kind==="verse"&&!verseData&&<div className="hldVerse">
