@@ -78,6 +78,23 @@ export type HudHudSelectedPassage={start:number;end:number;text:string};
 export function planHudHudSpokenPassages(fullText:string):HudHudSelectedPassage[]{
  const source=fullText.trim();
  if(!source)return [];
+ // Numbered point headings each introduce an independently illustrated beat.
+ // Keep every original character in order; never truncate or paraphrase a list
+ // just to satisfy a fixed three-slide template.
+ const itemMarkers=[...source.matchAll(/(?:^|\n)\s*(?:[-*]\s*)?(?:\*{1,2})?(\d{1,2})[.)]\s+/gm)];
+ if(itemMarkers.length>=2&&itemMarkers.length<=18){
+  const starts=itemMarkers.map(match=>(match.index||0)+(match[0].startsWith("\n")?1:0));
+  if(starts[0]>0)starts.unshift(0);
+  const points:HudHudSelectedPassage[]=[];
+  for(let i=0;i<starts.length;i++){
+   const rawStart=starts[i],rawEnd=starts[i+1]??source.length;
+   const raw=source.slice(rawStart,rawEnd);
+   const start=rawStart+(raw.length-raw.trimStart().length);
+   const end=rawEnd-(raw.length-raw.trimEnd().length);
+   if(end>start)points.push({start,end,text:source.slice(start,end)});
+  }
+  if(points.length>=2)return points;
+ }
  const parts=[...source.matchAll(/[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$/g)].flatMap(match=>{
   const raw=match[0];if(!raw.trim())return [];
   const leading=raw.length-raw.trimStart().length;
