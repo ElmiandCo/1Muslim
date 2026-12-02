@@ -163,6 +163,9 @@ export default function SearchHub() {
   const [accessChoiceKey,setAccessChoiceKey]=useState("");
   useEffect(()=>{
     if(account==="checking"){setAccessChoice("checking");setChoiceForAccount(null);return}
+    // The approved public Search Home is always the guest landing. Membership
+    // tiers remain visible there, but no access-choice takeover interrupts it.
+    if(account==="guest"){setChoiceForAccount("guest");setAccessChoice("done");return}
     setChoiceForAccount(account);
     setAccessChoice("checking");
     let active=true;
@@ -357,9 +360,9 @@ export default function SearchHub() {
   // Full directory results remain available on explicit /search?q= deep links.
   if(entryIntro==="open"&&!showAuth&&!submitted.trim()&&!query.trim())
     return <HudHudShutdownScene onExit={dismissEntryIntro} celebration={entryCelebration}/>;
-  if(!showAuth&&!submitted.trim()&&!query.trim()&&(accessChoice==="checking"||choiceForAccount!==account))
+  if(account!=="guest"&&!showAuth&&!submitted.trim()&&!query.trim()&&(accessChoice==="checking"||choiceForAccount!==account))
     return <main className="hgeChecking" role="status" aria-label="Checking HudHud access"><span>1Muslim<small>.Live</small></span><p>Preparing your welcome…</p></main>;
-  if(!showAuth&&!submitted.trim()&&!query.trim()&&accessChoice==="show")
+  if(account==="member"&&!showAuth&&!submitted.trim()&&!query.trim()&&accessChoice==="show")
     return <HomeHudHudAccessGate onYes={()=>chooseHomeAccess(true)} onNo={()=>chooseHomeAccess(false)}/>;
   if(account==="member"&&!showAuth&&!fullResultsOpen)return <SearchMemberHome onSignOut={signOut} onOpenResults={term=>commit(term,"push")}/>;
   // One visual Search Home shell for guests and members. The unauthenticated
