@@ -22,9 +22,10 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  const [line,setLine]=useState<HudHudLine|null>(null);
  // Voice requests stay in this visit only. The existing Search Home keyboard
  // retains exclusive ownership of typed questions and account navigation.
- const [voiceRequest,setVoiceRequest]=useState<{text:string;id:number}|null>(null);
+ const [voiceRequest,setVoiceRequest]=useState<{text:string;id:number;origin:number}|null>(null);
  const voiceSequence=useRef(0);
- const activeQuestion=voiceRequest?.text??question;
+ const activeVoice=voiceRequest?.origin===requestId?voiceRequest:null;
+ const activeQuestion=activeVoice?.text??question;
  const [storyboard,setStoryboard]=useState<HudHudStoryboardPlayback|null>(null);
  const [speaking,setSpeaking]=useState(false);
  const [thinking,setThinking]=useState(false);
@@ -79,7 +80,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  const dictation=useHudHudGuestVoiceCaption({
   spokenText:line?.content||"",
   onQuestion:text=>{
-   setVoiceRequest({text,id:++voiceSequence.current});
+   setVoiceRequest({text,id:++voiceSequence.current,origin:requestId});
   },
   onStop:()=>stop()
  });
@@ -135,7 +136,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
   return()=>{active=false;controller.abort();stop()};
  // Each explicitly submitted query is one request, including a repeated
  // identical query. Typing only edits the pill and never sends a turn.
- },[requestId,voiceRequest?.id]);
+ },[requestId,activeVoice?.id]);
  useEffect(()=>{if(!voiceOn){player.current?.stop();setSpeaking(false);setPaused(false);pauseRef.current=false;resumeGate.current?.();resumeGate.current=null}},[voiceOn]);
  useEffect(()=>()=>{++epoch.current;player.current?.dispose()},[]);
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
