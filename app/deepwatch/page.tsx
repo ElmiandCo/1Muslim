@@ -157,6 +157,12 @@ export default function DeepWatch(){
  useEffect(()=>{setDeepLinkVideo(new URLSearchParams(window.location.search).get("video"))},[]);
  const handledDeepLink=useRef<string|null>(null);
  const [tab,setTab]=useState<Tab>("Home");
+ // A HudHud check-in may open the existing 114-chapter Qur'an video
+ // library directly. This never selects or autoplays an unverified video.
+ useEffect(()=>{
+  const requested=new URLSearchParams(window.location.search).get("tab");
+  if(requested?.toLowerCase()==="quran")setTab("Qur’an");
+ },[]);
  const [isGalleryAdmin,setIsGalleryAdmin]=useState(false);
  useEffect(()=>{let alive=true;const db=createClient();void db.auth.getUser().then(({data:{user}})=>{if(alive)setIsGalleryAdmin(user?.email?.toLowerCase()==="hudhudbyelmi@gmail.com")}).catch(()=>{});return()=>{alive=false}},[]);
  const [editorial,setEditorial]=useState<Record<string,{display_title:string;categories:string[];genres:string[]}>>({});
