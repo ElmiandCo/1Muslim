@@ -387,3 +387,12 @@ html[data-one-chrome="night"] .smhAudioIntroSpeaker,html[data-one-chrome="night"
 @media(prefers-reduced-motion:reduce){
  .smhPage.dsPage.dsHomeMode .smhWelcome>.smhVoiceLine{transition:none!important}
 }
+
+/* A deliberate mic-enable tap turns the enable pill into the green status
+ * immediately and glides to the original left microphone anchoring point. */
+.smhPage.dsPage.dsHomeMode .smhVoiceLineListening.smhMicTapGlide .smhListeningControls{
+ transition:left 650ms cubic-bezier(.18,.76,.2,1),transform 650ms cubic-bezier(.18,.76,.2,1);
+}
+@media(prefers-reduced-motion:reduce){
+ .smhPage.dsPage.dsHomeMode .smhVoiceLineListening.smhMicTapGlide .smhListeningControls{transition:none!important}
+}
