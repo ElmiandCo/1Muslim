@@ -20,17 +20,17 @@ test("single HudHud answer sequences independently sourced image, Quran, cited h
  assert.equal(story[1].narration,"","substantive answers get a silent expanded photo");
 });
 test("image requests deliver up to fifteen provider-backed photos in swipeable three-image grids",()=>{
- const photos=Array.from({length:15},(_,i)=>({...image,title:"Photo "+(i+1),
+ const photos=Array.from({length:15},(_,i)=>({...image,title:"Cat photo "+(i+1),
   imageUrl:"https://commons.wikimedia.org/img-"+i+".jpg",
   pageUrl:"https://commons.wikimedia.org/wiki/Photo_"+i}));
  const story=buildHudHudStoryboard({role:"assistant",content:"Here are real photos of cats.",presentation:{kind:"image",query:"cats"},images:photos});
  assert.deepEqual(story.map(s=>s.kind),["image","image-expanded","gallery"]);
  assert.equal(story[0].image.imageUrl,photos[0].imageUrl);
- assert.deepEqual(story[2].images.map(p=>p.imageUrl),photos.slice(1).map(p=>p.imageUrl));
+ assert.deepEqual(story[2].images.map(p=>p.imageUrl),photos.slice(2).map(p=>p.imageUrl));
  const capped=buildHudHudStoryboard({role:"assistant",content:"Here are real photos of cats.",
   presentation:{kind:"image",query:"cats"},images:[...photos,{...image,title:"Sixteenth photo"}]});
- assert.equal(capped[2].images.length,14);
- assert.equal(capped[2].images[13].imageUrl,photos[14].imageUrl);
+ assert.equal(capped[2].images.length,13);
+ assert.equal(capped[2].images[12].imageUrl,photos[14].imageUrl);
  assert.equal(capped[2].images.some(p=>p.title==="Sixteenth photo"),false);
  assert.equal(story.at(-1).kind,"gallery","The last scene keeps real photos visible, not a text-only instruction");
  assert.deepEqual(buildHudHudStoryboard({role:"assistant",content:"Here is a photo. Tap it for details.",
@@ -76,8 +76,8 @@ test("image follow-ups ask one useful question and then yield to the existing li
  assert.match(cars.at(-1).narration,/model details, performance, or price/);
  assert.ok(cars.every(s=>!s.narration.includes("Take a closer look")));
  const gallery=buildHudHudStoryboard({role:"assistant",content:"Here are real photos of cats.",
-  presentation:{kind:"image",query:"cats"},images:[image,{...image,imageUrl:"https://commons.wikimedia.org/other.jpg"}]});
- assert.deepEqual(gallery.map(s=>s.kind),["image","gallery"]);
+  presentation:{kind:"image",query:"cats"},images:[{...image,title:"Tabby cat outdoors"},{...image,title:"Cat napping",imageUrl:"https://commons.wikimedia.org/other.jpg"}]});
+ assert.deepEqual(gallery.map(s=>s.kind),["image","image-expanded","gallery"]);
  assert.match(gallery[1].narration,/cat's breed, behavior, or care/);
  assert.equal(gallery[2].narration,"","gallery is quiet before hands-free listening resumes");
  const unknown=buildHudHudStoryboard({role:"assistant",content:"Here is a photo.",
