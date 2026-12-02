@@ -80,7 +80,14 @@ export async function POST(req: NextRequest) {
     // someone rotates browser cookies. The client cannot choose this ceiling.
     phase="daily-quota";
     const isoDay=new Date().toISOString().slice(0,10);
-    const dailyCeiling=Math.max(10,Math.min(240,Number(process.env.HUDHUD_DAILY_AI_LIMIT)||100));
+    // The old shared limit of 100 requests/day was exhausted by lunchtime,
+    // silently denying every member's next explanation even when THEIR own
+    // 100-response allowance had room. Keep per-member 100-turn enforcement
+    // and an independent, adjustable global safety fuse instead.
+    // The historic HUDHUD_DAILY_AI_LIMIT=100 is intentionally NOT reused:
+    // it confused a site-wide request budget with per-member entitlements.
+    const globalConfigured=Number(process.env.HUDHUD_GLOBAL_DAILY_SAFETY_LIMIT);
+    const dailyCeiling=Math.max(500,Math.min(5000,Number.isFinite(globalConfigured)&&globalConfigured>0?globalConfigured:1000));
     const {data:withinDailyBudget,error:budgetError}=await dbAdmin.rpc("claim_search_api_quota",{
       p_key:"hudhud-v2-ai-total:"+isoDay,p_max:dailyCeiling,p_window_seconds:86400
     });
