@@ -8,6 +8,7 @@ import "./badge-effects.css";
 import "./hudhud-translate.css";
 import "./hudhud-selection.css";
 import "./hudhud-live-mini.css";
+import "./search/hudhud-command-scroll-viewport.css";
 import Script from "next/script";
 import GlobalNavigation from "./components/GlobalNavigation";
 import AppShellLifecycle from "./components/AppShellLifecycle";
