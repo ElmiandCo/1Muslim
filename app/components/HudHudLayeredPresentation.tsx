@@ -11,6 +11,7 @@ import {useHudHudTopicImages} from "../search/useHudHudTopicImages";
 import {useHudHudApprovedVideos} from "../search/useHudHudApprovedVideos";
 import {planHudHudMedia,describeHudHudMedia} from "../lib/hudhud-media-director";
 import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
+import {buildHudHudSceneVisuals,hudHudPhotoMatchesBeatCategory} from "../lib/hudhud-scene-visual";
 import {hudHudNamedSceneSubject,hudHudNamedSceneTopics} from "../lib/hudhud-scene-topics";
 import {hudHudPhotoIsRelevant,hudHudVideoIsRelevant,hudHudSourceMatchesSubject,hudHudCarBrandMatches} from "../lib/hudhud-media-relevance";
 import {cleanHudHudPresentationText} from "../lib/hudhud-media-copy";
@@ -51,6 +52,8 @@ const verifiedQuoteCache=new Map<string,VerifiedVerse>();
 const recentPresentedPhotos:string[]=[]; // transient tab-local rotation, no personal data
 const PHOTO_FEEDBACK_KEY="1muslim:hudhud:incorrect-photo-urls:v1";
 const feedbackLimit=60;
+const HUDHUD_NARRATED_PHOTO_HOLD_MS=3200;
+const HUDHUD_IMAGE_DISSOLVE_MS=1150;
 /** Only explicit, verse-numbered Qur’an citations qualify for first-party verified art. */
 const citedVerseKey=(text:string)=>{
  if(!/qur[’\x27]?an|quran|surah|sura|ayah|verse|al-anfal/i.test(text))return null;
@@ -76,6 +79,7 @@ export default function HudHudLayeredPresentation({
  const ownCardDrag=useHudHudCardPositions("companion");
  const drag=cardDrag||ownCardDrag;
  const scenes=useMemo(()=>buildHudHudStoryboard(line),[line]);
+ const sceneVisualTopics=useMemo(()=>buildHudHudSceneVisuals(scenes),[scenes]);
 
  const mediaPlan=useMemo(()=>planHudHudMedia(question,line.content),[question,line.content]);
  // A short question may omit the place that HudHud identifies in its answer.
@@ -177,19 +181,23 @@ export default function HudHudLayeredPresentation({
   const used=new Set<string>();
   const recentlyShown=new Set(recentPresentedPhotos);
   return scenes.map((part,index)=>{
-   if(part.kind==="verse")return null; // Scripture has its own typography.
+   if(part.kind==="verse")return null; // Scripture has a verified visual.
+   const beat=part.narration;
+   const topical=sceneVisualTopics[index];
+   const named=hudHudNamedSceneSubject(beat);
    const first=part.kind==="image"||part.kind==="image-expanded"?part.image:
     part.kind==="gallery"?part.images[0]:null;
-   const matching=selectHudHudScenePhoto(mediaPhotos,part.narration,visualQuestion);
+   const matching=selectHudHudScenePhoto(mediaPhotos,beat,visualQuestion);
    const rotated=mediaPhotos.length?
     [...mediaPhotos.slice(index%mediaPhotos.length),...mediaPhotos.slice(0,index%mediaPhotos.length)]:[];
-   // Never let a stock fallback or yesterday's car stand in for a named
-   // vehicle in the narrated paragraph. A brand/model change requires a
-   // source-supported caption for that precise beat.
+   // Every bullet/passage receives its OWN category. Reject a car during a
+   // money bullet, a dog during a cat bullet, or the preceding landmark.
    const candidates=[first,matching,...rotated].filter(item=>
-    Boolean(item&&hudHudPhotoIsRelevant(item.title,visualQuestion,part.narration)
-     &&hudHudCarBrandMatches(item.title,part.narration)));
-   const fresh=[...candidates].filter(item=>{
+    Boolean(item&&hudHudPhotoIsRelevant(item.title,visualQuestion,beat)&&
+     hudHudCarBrandMatches(item.title,beat)&&
+     hudHudPhotoMatchesBeatCategory(item.title,topical?.topic||"unmatched")&&
+     (!named||hudHudSourceMatchesSubject(item.title,named))));
+   const fresh=candidates.filter(item=>{
     if(!item)return false;
     const src=safeGalleryUrl("thumbnailUrl" in item?item.thumbnailUrl:null)||safeGalleryUrl(item.imageUrl);
     return Boolean(src&&!blockedPhotos.has(src)&&
@@ -203,9 +211,17 @@ export default function HudHudLayeredPresentation({
     used.add(src);
     return {src,title:item.title||"Relevant sourced photograph",source:item.source};
    }
-   return null; // No source match is better than repeating an unrelated photo.
+   // Editorial illustration only when a known, relevant sourced photo exists.
+   const curated=topical?.photo;
+   const url=curated&&safeGalleryUrl(curated.imageUrl);
+   if(url&&!used.has(url)&&!blockedPhotos.has(url)&&
+    hudHudPhotoMatchesBeatCategory(curated.title,topical?.topic||"unmatched")){
+    used.add(url);
+    return {src:url,title:curated.title,source:curated.source};
+   }
+   return null; // An honest missing visual beats a misleading one.
   });
- },[scenes,mediaPhotos,visualQuestion,rejectedPhotoUrls,failedPhotoUrls,line.content]);
+ },[scenes,mediaPhotos,visualQuestion,rejectedPhotoUrls,failedPhotoUrls,line.content,sceneVisualTopics]);
  useEffect(()=>{
   for(const photo of perScenePhotos){
    if(!photo?.src)continue;
