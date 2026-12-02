@@ -41,7 +41,9 @@ test("500 ms photo debounce returns to membership after speech, while allowing m
  assert.match(card,/const presentationVisible=hasReply&&!showingMembership/);
  assert.match(card,/setMembershipChoice\(\{line,open:true\}\)/);
  assert.match(card,/setMembershipChoice\(\{line,open:false\}\)/);
- assert.match(card,/View memberships/);\n assert.match(card,/setTimeout\\(\\(\\)=>setMembershipChoice\\(\\{line,open:true\\}\\),1700\\)/);\n assert.match(card,/manualReview===line/);
+ assert.match(card,/View memberships/);
+ assert.match(card,/setTimeout\\(\\(\\)=>setMembershipChoice\\(\\{line,open:true\\}\\),1700\\)/);
+ assert.match(card,/manualReview===line/);
  assert.match(card,/Return to HudHud's story/);
  assert.doesNotMatch(card,/setTimeout\(\(\)=>setHoldPresentation\(false\),1800\)/);
  assert.doesNotMatch(card,/if\(live\|\|reviewPresentation\|\|!hasReply\)return/);
