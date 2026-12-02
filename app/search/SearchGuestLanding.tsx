@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import {useCallback,useState,type FormEvent} from "react";
+import {useCallback,useRef,useState,type FormEvent} from "react";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import SearchGuestHudHudHome from "./SearchGuestHudHudHome";
 import SearchFeatureRails from "./SearchFeatureRails";
@@ -35,7 +35,8 @@ export default function SearchGuestLanding({
  value,onValueChange,onSubmit,question,requestId,voiceOn,onToggleVoice,
  voiceNotice="",onSignIn,onJoin,onOpenResults,onPhotoQuery
 }:Props){
- const [micToggleRequest,setMicToggleRequest]=useState(0);
+ const micToggle=useRef<(()=>void)|null>(null);
+ const registerMicToggle=useCallback((toggle:(()=>void)|null)=>{micToggle.current=toggle},[]);
  const [micActive,setMicActive]=useState(false);
  const [micStatus,setMicStatus]=useState("");
  const onMicStateChange=useCallback((active:boolean,status:string)=>{
@@ -80,7 +81,7 @@ export default function SearchGuestLanding({
     <button className="smhGuestListenControl" type="button" aria-pressed={micActive}
      aria-label={micActive?"Pause HudHud guest microphone":"Enable HudHud guest microphone"}
      title={micActive?"Pause microphone":"Tap to speak with HudHud"}
-     onClick={()=>setMicToggleRequest(value=>value+1)}>
+     onClick={()=>micToggle.current?.()}>
      <span>{micActive?"Listening · ask anything":"Tap to speak with HudHud"}</span><span aria-hidden="true">⌄</span>
     </button>
    </div>
@@ -104,7 +105,7 @@ export default function SearchGuestLanding({
   <div className="smhResponseSpace smhGuestResponseSpace">
    <FridayOwnershipCelebration/>
    <SearchGuestHudHudHome question={question} requestId={requestId} voiceOn={voiceOn}
-    micToggleRequest={micToggleRequest} onMicStateChange={onMicStateChange}
+    registerMicToggle={registerMicToggle} onMicStateChange={onMicStateChange}
     onOpenResults={onOpenResults}/>
   </div>
   <div className="smhExplore">
