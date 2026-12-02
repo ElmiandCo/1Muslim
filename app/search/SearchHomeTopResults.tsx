@@ -57,7 +57,7 @@ export default function SearchHomeTopResults({query,data,onOpenResults}:Props){
     .then(payload=>{
      if(controller.signal.aborted)return;
      const ranked=Array.isArray(payload?.results)?
-      rankHudHudImageResults(payload.results,photoQuery):[];
+      rankHudHudImageResults(payload.results,photoQuery.split("|")[0].replace(/\\s+\\d{3,}.*$/,"").trim()):[];
      const photo=ranked.find(candidate=>
       Boolean(safeSource(candidate.thumbnailUrl)&&safeSource(candidate.pageUrl))&&
       publicPhotoMatchesResult(candidate.title,candidate.pageUrl,item.title,item.url));
