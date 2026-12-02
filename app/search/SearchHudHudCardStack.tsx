@@ -65,6 +65,12 @@ export default function SearchHudHudCardStack({
  // Rotate the *existing* Explore photographs only on the idle membership deck.
  // Answer/storyboard media and tier-card placement remain untouched.
  const [galleryCycle,setGalleryCycle]=useState({current:-1,previous:-1});
+ // Idle Home starts with a different real photo each visit. The static tier
+ // illustration remains fallback only during first hydration.
+ useEffect(()=>{
+  const index=Math.floor(Math.random()*HOME_GALLERY_PHOTOS.length);
+  setGalleryCycle({current:index,previous:-1});
+ },[]);
  const touchStart=useRef<number|null>(null);
  const hasReply=Boolean(line?.content.trim());
  // Two physical cards always stay mounted. Narration overlays them only
@@ -112,8 +118,8 @@ export default function SearchHudHudCardStack({
  const ambient=chooseHudHudAmbientVisual(hasReply?(line?.content||narration):plan.atmosphere);
  // No unrelated landscape is substituted for a missing topic photograph.
  const galleryPhoto=galleryCycle.current<0?illustration:HOME_GALLERY_PHOTOS[galleryCycle.current]||illustration;
- const previousGalleryUrl=galleryCycle.current<0?null:(galleryCycle.previous<0?illustration.imageUrl:
-  HOME_GALLERY_PHOTOS[galleryCycle.previous]?.imageUrl||illustration.imageUrl);
+ const previousGalleryUrl=galleryCycle.previous<0?null:
+  HOME_GALLERY_PHOTOS[galleryCycle.previous]?.imageUrl||null;
  const imageUrl=isAnswerMode?photoUrl:galleryPhoto.imageUrl;
  const imageLabel=photoUrl?"HudHud source image · "+(currentPhoto?.source||"Web image"):
   isAnswerMode?"":"Illustrative · "+galleryPhoto.source;
