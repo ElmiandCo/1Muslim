@@ -193,7 +193,7 @@ export default function SearchHudHudCardStack({
    (welcomeActive&&welcomeText?welcomeText:"Ask HudHud a question. Your latest explanation and spoken words will appear here.")))
   .replace(/\*\*|__/g,"").slice(0,620);
  const displayNarration=narration.replace(/\*\*|__/g,"").replace(/^\s*[-•]\s*/,"");
- const displayActiveChar=activeChar>0?narration.slice(0,activeChar).replace(/\\*\\*|__/g,"").replace(/^\\s*[-•]\\s*/,"").length:0;
+ const displayActiveChar=activeChar>0?narration.slice(0,activeChar).replace(/\*\*|__/g,"").replace(/^\s*[-•]\s*/,"").length:0;
  const commandWindow=hasReply&&scene?.narration.trim()?hudHudCommandPassage(scene,activeChar):null;
  const extraReading=commandWindow&&!commandWindow.isFullAnswer&&line?.content.trim()&&
   line.content.trim()!==commandWindow.text.trim()&&line.content.trim().length>50?line.content.trim():"";
