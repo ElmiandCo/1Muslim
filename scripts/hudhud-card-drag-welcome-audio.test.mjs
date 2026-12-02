@@ -1,0 +1,58 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {hudHudElapsedWelcome,hudHudConversationalWelcome} from "../app/lib/hudhud-conversational-welcome.ts";
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+
+test("HudHud speaks conversationally without inventing a previous visit or a hardware test",()=>{
+ const now=1_800_000_000_000;
+ assert.equal(hudHudElapsedWelcome(null,now),"");
+ assert.equal(hudHudElapsedWelcome(now+100000,now),"");
+ assert.match(hudHudElapsedWelcome(now-3.2*86400000,now),/about 3 days/);
+ const first=hudHudConversationalWelcome("Amina Ibrahim",null,now);
+ assert.match(first,/Amina/);
+ assert.doesNotMatch(first,/days since|about \d+ days|I checked your microphone|I can hear you/i);
+ assert.match(first,/if you can hear me/i);
+ assert.match(first,/drag the photo and the speech cards/i);
+ const returning=hudHudConversationalWelcome("Abdi",now-3*86400000,now);
+ assert.match(returning,/3 days/);
+ assert.equal(returning.split("As-salamu alaykum").length,2);
+});
+test("Both cards can be moved by handle and keyboard without breaking swipe or storing audio",()=>{
+ const hook=read("app/components/useHudHudCardPositions.ts");
+ const stage=read("app/components/HudHudLayeredPresentation.tsx");
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/components/hudhud-layered-presentation.css");
+ const homeCss=read("app/search/search-hudhud-cards.css");
+ assert.match(hook,/onPointerDown:start,onPointerMove:move,onPointerUp:finish/);
+ assert.match(hook,/onPointerCancel:finish,onKeyDown:key/);
+ assert.match(hook,/localStorage\.setItem\(storage/);
+ assert.match(hook,/ResizeObserver/);
+ assert.match(hook,/ArrowLeft/);
+ assert.match(hook,/Escape/);
+ assert.doesNotMatch(hook,/fetch\(|getUserMedia|MediaRecorder/);
+ assert.match(stage,/cardDrag\?:HudHudCardPositions/);
+ assert.match(stage,/drag\.gripProps\("media"\)/);
+ assert.match(stage,/drag\.gripProps\("text"\)/);
+ assert.match(stage,/onTouchEnd=\{touchFinish\}/);
+ assert.match(stage,/hldInlinePhoto/);
+ assert.match(home,/cardDrag=\{drag\}/);
+ assert.match(home,/drag\.style\("media"\)/);
+ assert.match(home,/drag\.style\("text"\)/);
+ assert.match(css,/touch-action:none!important/);
+ assert.match(css,/data-card-dragged="true"/);
+ assert.match(homeCss,/shcWelcomeCopy/);
+});
+test("A single greeting uses real streamed voice timing and fading end, not multiple clicking clips",()=>{
+ const home=read("app/search/SearchMemberHome.tsx");
+ const player=read("app/lib/hudhud-ai-voice-player.ts");
+ assert.match(home,/hudHudConversationalWelcome\(nameOf\(member\),lastVisitAt\.current\)/);
+ assert.match(home,/setWelcomeChars\(approximateStoryWordChar\(text,elapsed,duration\)\)/);
+ assert.match(home,/welcomeText=\{welcomeText\}/);
+ assert.match(home,/welcomeActive=\{welcomeActive\}/);
+ assert.match(home,/lastVisitAt\.current/);
+ assert.match(home,/onProgress\?\{onProgress\}:undefined/);
+ assert.match(player,/const endFadeFrom=Math\.max/);
+ assert.match(player,/output\.gain\.linearRampToValueAtTime\(\.0001,nextAt\)/);
+ assert.match(player,/retiring\.gain\.linearRampToValueAtTime\(0,now\+\.028\)/);
+});
