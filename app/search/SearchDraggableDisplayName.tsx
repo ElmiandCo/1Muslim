@@ -30,7 +30,7 @@ export default function SearchDraggableDisplayName({
  memberId,displayName,visibleName,showHudLabel,onEdit
 }:Props){
  // This signed-in Home-only host avoids overlapping active intro/voice PRs.
- useSearchHomeTopEntry(Boolean(memberId));
+ useSearchHomeTopEntry(true);
  const zone=useRef<HTMLDivElement>(null);
  const name=useRef<HTMLButtonElement>(null);
  const touches=useRef<Map<number,Point>>(new Map());
