@@ -30,8 +30,8 @@ type Props={
 const MEMBERSHIPS=[
  {id:"security",name:"Security Access",rate:"$1",period:"for life",
   summary:"One-time admission. Lifetime basic access.",photo:"Qibla",atmosphere:"Prayer and community"},
- {id:"unlocked",name:"Unlocked",rate:"$15.99",period:"per month",
-  summary:"Extra HudHud requests and submissions.",photo:"Technology",atmosphere:"Modern technology and science"},
+ {id:"unlocked",name:"Unlocked",rate:"$5.99",period:"first month",
+  summary:"Then $9.99/month. Full HudHud presentations, more styles, and lifetime Security Access included.",photo:"Technology",atmosphere:"Modern technology and science"},
  {id:"pro",name:"Pro",rate:"$100",period:"per year",
   summary:"Annual premium membership.",photo:"Cities",atmosphere:"Nature and journeys"}
 ] as const;
@@ -173,7 +173,7 @@ export default function SearchHudHudCardStack({
      </div>
      :<div className="shcVoiceCopy shcMemberCopy">
        <strong className="shcMemberTitle">{plan.name}</strong>
-       <p className="shcMemberRate"><Link href="/membership" className="shcPriceLink" aria-label={"View payment options for "+plan.name}>{plan.rate}<small> {plan.period}</small> ↗</Link></p>
+       <p className="shcMemberRate"><Link href={"/membership?plan="+plan.id} className="shcPriceLink" aria-label={"View payment options for "+plan.name}>{plan.rate}<small> {plan.period}</small> ↗</Link></p>
        <p className="shcMemberSummary">{plan.summary}</p>
       </div>}
      <span className="shcVoiceHint">{hasReply?"HudHud's full response and sources appear below" : isAnswerMode?"Finding relevant imagery and information…" : "Explore our membership options"}</span>
