@@ -70,7 +70,7 @@ test("existing two-card stage layout and result dimensions not modified",()=>{
  assert.match(hook,/const snapHome=kind==="media"&&Boolean\(drag\.current\?\.breached\)/);
  assert.match(hook,/const final=current\.breached\?\{x:0,y:0\}:onScreen\("media",target\.point\)/);
  assert.match(hook,/mediaPricingBottom\(\)/);
- assert.match(hook,/const final=onScreen\("media",target.point\)/);
+ assert.match(hook,/const final=current\.breached\?\{x:0,y:0\}:onScreen\("media",target\.point\)/);
  assert.match(hook,/hudHudClampCardToViewport/);
  assert.match(card,/className="shcPhotoEntrance"/);
  assert.match(bottom,/const entries=data\.results\.filter/);
