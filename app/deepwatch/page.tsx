@@ -16,6 +16,7 @@ import "./deepwatch-cinematic.css";
 import {useDeepWatchSolarTheme,setDeepWatchThemeMode} from "./useDeepWatchSolarTheme";
 import {prepareMedia} from "../../lib/smart-media";
 import {watchHeroPreview} from "./hero-preview";
+import {homeFeatureSlot,homeFeatureNextTick,homeFeatureIndex} from "../lib/home-feature-rotation";
 
 /** Preload the next Movie Bank batch when the viewer approaches the rail's end. */
 function DeepWatchRailSentinel({onApproach}:{onApproach:()=>void}){
@@ -412,12 +413,29 @@ export default function DeepWatch(){
  const [heroPaused,setHeroPaused]=useState(false);
  const [heroThumb,setHeroThumb]=useState(false);
  const heroTouch=useRef<{x:number;y:number}|null>(null);
+ const [featureSlot,setFeatureSlot]=useState(0);
+ // Home's MAIN spotlight changes at each global half-hour boundary, not
+ // every seven seconds. Approved videos are selected from the existing
+ // category-diverse heroSlides; player controls remain manual.
+ useEffect(()=>{
+  if(tab!=="Home")return;
+  let timer=0;
+  const sync=()=>{
+   const now=Date.now();
+   setFeatureSlot(homeFeatureSlot(now));
+   timer=window.setTimeout(sync,homeFeatureNextTick(now));
+  };
+  sync();
+  const onVisible=()=>{if(document.hidden)return;clearTimeout(timer);sync()};
+  document.addEventListener("visibilitychange",onVisible);
+  return()=>{clearTimeout(timer);document.removeEventListener("visibilitychange",onVisible)};
+ },[tab]);
  useEffect(()=>{setHeroThumb(false);const timer=window.setTimeout(()=>setHeroThumb(true),7000);return()=>window.clearTimeout(timer)},[heroIndex,tab]);
- useEffect(()=>{setHeroIndex(0)},[tab,debouncedSearch]);
- useEffect(()=>{if(selected||heroSlides.length<2)return;
+ useEffect(()=>{setHeroIndex(tab==="Home"?homeFeatureIndex(featureSlot,heroSlides.length):0)},[tab,debouncedSearch,featureSlot,heroSlides.length]);
+ useEffect(()=>{if(tab==="Home"||heroPaused||selected||heroSlides.length<2)return;
   const timer=window.setInterval(()=>setHeroIndex(i=>(i+1)%heroSlides.length),7000);
   return()=>window.clearInterval(timer);
- },[heroPaused,selected,heroSlides.length]);
+ },[tab,heroPaused,selected,heroSlides.length]);
  const featured=heroSlides[heroIndex]||heroSlides[0];
  const editorialTitle=(v:RegisteredVideo)=>{if(editorial[v.videoId]?.display_title)return editorial[v.videoId].display_title;
   // Display a concise editorial title; keep publisher attribution and original metadata in the detail view.

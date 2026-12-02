@@ -25,7 +25,14 @@ export const HOME_GALLERY_PHOTOS:GalleryPhoto[]=[
  {topic:"Technology",title:"Creative technology",imageUrl:unsplash("photo-1531297484001-80022131f5a1"),pageUrl:"https://unsplash.com/s/photos/laptop",source:"Unsplash"},
  {topic:"Astronomy",title:"Space and astronomy",imageUrl:unsplash("photo-1446776811953-b23d57bd21aa"),pageUrl:"https://unsplash.com/s/photos/space",source:"Unsplash"},
  {topic:"Nature",title:"Flowers and gardens",imageUrl:unsplash("photo-1490750967868-88aa4486c946"),pageUrl:"https://unsplash.com/s/photos/flowers",source:"Unsplash"},
- {topic:"Sports",title:"Outdoor adventures",imageUrl:unsplash("photo-1500534314209-a25ddb2bd429"),pageUrl:"https://unsplash.com/s/photos/adventure",source:"Unsplash"}
+ {topic:"Sports",title:"Outdoor adventures",imageUrl:unsplash("photo-1500534314209-a25ddb2bd429"),pageUrl:"https://unsplash.com/s/photos/adventure",source:"Unsplash"},
+ // Additional genuine photographs let each rail field refresh within its
+ // OWN subject instead of swapping a cat for a mosque or a car for a moose.
+ {topic:"Wildlife",title:"Elephants in the wild",imageUrl:unsplash("photo-1557050543-4d5f4e07ef46"),pageUrl:"https://unsplash.com/s/photos/elephants",source:"Unsplash"},
+ {topic:"Animals",title:"Domestic cat",imageUrl:unsplash("photo-1514888286974-6c03e2ca1dba"),pageUrl:"https://unsplash.com/s/photos/cat",source:"Unsplash"},
+ {topic:"Cities",title:"City skyline at night",imageUrl:unsplash("photo-1519501025264-65ba15a82390"),pageUrl:"https://unsplash.com/s/photos/city-skyline",source:"Unsplash"},
+ {topic:"Astronomy",title:"Stars and galaxies",imageUrl:unsplash("photo-1462331940025-496dfbfc7564"),pageUrl:"https://unsplash.com/s/photos/galaxy",source:"Unsplash"},
+ {topic:"Qur’an",title:"The natural world",imageUrl:unsplash("photo-1500530855697-b586d89ba3ee"),pageUrl:"https://unsplash.com/s/photos/nature",source:"Unsplash"}
 ];
 
 export function safeGalleryUrl(value:unknown):string|null{

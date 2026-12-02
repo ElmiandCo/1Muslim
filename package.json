@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "prebuild": "node scripts/hudhud-command-center-media.test.mjs && node scripts/hudhud-magnetic-card-landing.test.mjs && node scripts/hudhud-inline-source-photo.test.mjs && node scripts/hudhud-mustang-home-consistency.test.mjs && node scripts/search-home-editorial-fit.test.mjs && node scripts/check-hudhud-presentation-media.mjs && node scripts/hudhud-heard-review.test.mjs && node scripts/hudhud-home-story-handoff.test.mjs && node scripts/hudhud-cinematic-glide.test.mjs && node scripts/search-hudhud-card-stack.test.mjs && node scripts/hudhud-card-drag-welcome-audio.test.mjs",
+    "prebuild": "node scripts/search-home-feature-rotation-speech.test.mjs && node scripts/hudhud-command-center-media.test.mjs && node scripts/hudhud-magnetic-card-landing.test.mjs && node scripts/hudhud-inline-source-photo.test.mjs && node scripts/hudhud-mustang-home-consistency.test.mjs && node scripts/search-home-editorial-fit.test.mjs && node scripts/check-hudhud-presentation-media.mjs && node scripts/hudhud-heard-review.test.mjs && node scripts/hudhud-home-story-handoff.test.mjs && node scripts/hudhud-cinematic-glide.test.mjs && node scripts/search-hudhud-card-stack.test.mjs && node scripts/hudhud-card-drag-welcome-audio.test.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "next lint"
