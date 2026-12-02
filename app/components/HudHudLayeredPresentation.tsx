@@ -489,7 +489,7 @@ export default function HudHudLayeredPresentation({
        {verseReciting?"Ⅱ Stop recitation":"▶ Hear Arabic"}
       </button>
       {verseAudioError&&<small role="status">Recitation unavailable. Open Qur'an Library to read.</small>}
-     </div>:mediaKind==="bird"&&<small>HudHud artwork · not a source photograph</small>}
+     </div>:null}
    </aside>
   <article className="hldText" tabIndex={0} role="button"
     aria-label={playbackPaused?"Resume HudHud narration":storyboard?.playing?"Pause HudHud narration":"Play HudHud narration from this slide"}
