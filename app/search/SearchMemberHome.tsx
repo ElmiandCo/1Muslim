@@ -894,8 +894,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      onEdit={()=>{stopRecognition();setNameDraft(displayName);setNameEditor(true);setNameError("")}}
     />
     <div className="smhHeardRow">
-      {/* Mic guidance belongs beside the Say anything menu ABOVE Search, never beneath the pill. */}
-      {(speechPending||micPermission==="denied"||micPermission==="needs-tap"||paused)&&
+      {/* Status and mic permission guidance stay ABOVE Search, beside Say anything. */}
+      {voiceError&&!voiceNeedsTap?
+       <button type="button" className={"smhMicGuidance smhError smhErrorAction"+(voiceOn?" smhErrorNeutral":"")} role="status"
+        onClick={()=>{setVoiceError("");if(!voiceOnRef.current)toggleVoice();else toggleMic()}}>{voiceError}</button>:
+       (speechPending||micPermission==="denied"||micPermission==="needs-tap"||paused)&&
        <span className="smhMicGuidance" role="status" aria-live="polite">
         {speechPending?"Preparing HudHud voice…":
          micPermission==="denied"||micPermission==="needs-tap"?
@@ -930,7 +933,6 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       </div>
      </div>}
     {voiceNeedsTap&&voiceOn&&<button type="button" className="smhVoiceReplay" onClick={retryLastVoice} aria-label="Tap to hear HudHud reply">▶ Tap to hear HudHud</button>}
-    {voiceError&&!voiceNeedsTap&&<button type="button" className={"smhError smhErrorAction"+(voiceOn?" smhErrorNeutral":"")} role="status" onClick={()=>{setVoiceError("");if(!voiceOnRef.current)toggleVoice();else toggleMic()}}>{voiceError}</button>}
   </section>
   <FridayOwnershipCelebration/>
    {revisionPending&&thinking&&<span className="smhSilentBargeHint" role="status">Updating with your new factor…</span>}
