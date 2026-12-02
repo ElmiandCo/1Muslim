@@ -497,3 +497,39 @@ html[data-one-chrome="night"] .smhAudioIntroSpeaker,html[data-one-chrome="night"
   animation:none!important;transition:none!important;
  }
 }
+
+/* HudHud keyboard + voice layering repair (Dec 2).
+ * Create two explicit sibling stacking contexts. A draggable photo may move
+ * across the stage but cannot paint or intercept touches over the search
+ * composer, Voice Control panel or its collapse/mute buttons. */
+.smhPage.dsPage.dsHomeMode .smhResponseSpace{
+ z-index:1;isolation:isolate;
+}
+.smhPage.dsPage.dsHomeMode .smhWelcome{
+ z-index:20;
+}
+.smhPage.dsPage.dsHomeMode .smhHeader{
+ z-index:21;
+}
+.smhPage.dsPage.dsHomeMode .smhWelcome .smhHeardRow,
+.smhPage.dsPage.dsHomeMode .smhWelcome .hhrRoot{
+ z-index:30;
+}
+.smhPage.dsPage.dsHomeMode .smhWelcome .hhrPanel{
+ z-index:31;
+}
+/* iOS Safari shrinks visualViewport/dvh as the keyboard opens. Keep the
+ * ORIGINAL card stage height, so images never jump across Search while
+ * keyboard focus is active. The overlay keyboard covers content normally. */
+.smhPage.dsPage.dsHomeMode .shcStableRoot[data-keyboard-locked="true"]{
+ height:var(--hld-keyboard-stage-height)!important;
+ min-height:0!important;transition:none!important;
+}
+.smhPage.dsPage.dsHomeMode .shcStableRoot[data-keyboard-locked="true"] > .shcStack,
+.smhPage.dsPage.dsHomeMode .shcStableRoot[data-keyboard-locked="true"] > .shcStoryOverlay{
+ transition:none!important;
+}
+@media(prefers-reduced-motion:reduce){
+ .smhPage.dsPage.dsHomeMode .shcStableRoot[data-keyboard-locked="true"],
+ .smhPage.dsPage.dsHomeMode .smhWelcome{transition:none!important}
+}
