@@ -400,6 +400,7 @@ export default function HudHudLayeredPresentation({
  // A 3-second visual night cue is gentle, local-clock based and dismissible.
  const [idleOffer,setIdleOffer]=useState(false);
  const [nightCue,setNightCue]=useState(false);
+ const [dayCue,setDayCue]=useState(false);
  useEffect(()=>{
   let idleTimer:number|undefined,nightTimer:number|undefined,offerTimer:number|undefined;
   const cancel=()=>{
@@ -407,15 +408,16 @@ export default function HudHudLayeredPresentation({
    window.clearTimeout(offerTimer);
   };
   const begin=()=>{
-   cancel();setIdleOffer(false);setNightCue(false);
+   cancel();setIdleOffer(false);setNightCue(false);setDayCue(false);
    if(document.hidden||storyboard?.playing||speaking||videoPlaying||verseReciting||playbackPaused)return;
    idleTimer=window.setTimeout(()=>{
     if(document.hidden)return;
     setIdleOffer(true);
-    if(hudHudNightCueAt(new Date().getHours())){
-     setNightCue(true);
-     nightTimer=window.setTimeout(()=>setNightCue(false),HUDHUD_NIGHT_LIGHT_MS);
-    }
+    if(hudHudNightCueAt(new Date().getHours()))setNightCue(true);
+    else setDayCue(true);
+    nightTimer=window.setTimeout(()=>{
+     setNightCue(false);setDayCue(false);
+    },HUDHUD_NIGHT_LIGHT_MS);
     offerTimer=window.setTimeout(()=>setIdleOffer(false),15_000);
    },HUDHUD_VISUAL_IDLE_MS);
   };
@@ -512,7 +514,7 @@ export default function HudHudLayeredPresentation({
    }
  };
  const bringForward=(layer:"text"|"media")=>{setFront(layer);drag.setFront(layer)};
- return <section ref={node=>{if(!cardDrag)ownCardDrag.stageRef.current=node}} className="hldDeck" data-night-cue={nightCue?"true":"false"} data-front={cardDrag?drag.front:front} data-media={mediaKind} data-inline-photos={inlinePhotos.length?"true":"false"} data-pinned={pinnedPhoto?"true":"false"} data-expanded={mediaExpanded&&mediaKind==="photo"?"true":"false"}
+ return <section ref={node=>{if(!cardDrag)ownCardDrag.stageRef.current=node}} className="hldDeck" data-night-cue={nightCue?"true":"false"} data-day-cue={dayCue?"true":"false"} data-front={cardDrag?drag.front:front} data-media={mediaKind} data-inline-photos={inlinePhotos.length?"true":"false"} data-pinned={pinnedPhoto?"true":"false"} data-expanded={mediaExpanded&&mediaKind==="photo"?"true":"false"}
   data-resting={Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking)} aria-label="HudHud floating image, context and narration cards"
    onTouchStart={touchBegin} onTouchEnd={touchFinish} onTouchCancel={()=>{touchStart.current=null}}
    onKeyDown={keyNav}>
@@ -670,7 +672,7 @@ export default function HudHudLayeredPresentation({
    </div>
   </article>
   {idleOffer&&<aside className="hldIdleOffer" aria-label="HudHud quiet check-in">
-    <button type="button" className="hldIdleDismiss" onClick={()=>{setIdleOffer(false);setNightCue(false)}} aria-label="Dismiss HudHud check-in">×</button>
+    <button type="button" className="hldIdleDismiss" onClick={()=>{setIdleOffer(false);setNightCue(false);setDayCue(false)}} aria-label="Dismiss HudHud check-in">×</button>
     <strong>Still exploring?</strong>
     <p>I was just checking whether you're still here. Sorry to interrupt. I'll be quiet until you're ready.</p>
     <div className="hldIdleChoices">
