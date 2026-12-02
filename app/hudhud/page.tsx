@@ -9,7 +9,7 @@ import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar,requeste
 import {parseHudHudPointCommand,hudHudReviewSceneIndex} from "../lib/hudhud-presenter-plan";
 import {HUDHUD_VOICE_INPUT_EVENT} from "../lib/hudhud-photo-dismiss";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
-import {HUDHUD_MAX_INPUT_CHARS,HUDHUD_MAX_INPUT_WORDS,HUDHUD_ACK_DELAY_MS,hudHudWordCount,limitHudHudInput,chooseHudHudThinkingAck,hudHudComposerHeight,hudHudThoughtfulQuestion} from "../lib/hudhud-conversation-flow";
+import {HUDHUD_MAX_INPUT_CHARS,HUDHUD_MAX_INPUT_WORDS,HUDHUD_ACK_DELAY_MS,hudHudWordCount,limitHudHudInput,chooseHudHudThinkingAck,hudHudComposerHeight} from "../lib/hudhud-conversation-flow";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {announceHudHudAnswerMoment} from "../lib/hudhud-answer-moment";
 import {hudHudRevisionIntent,hudHudExplicitStyle,hudHudBackchannelCue} from "../lib/hudhud-interaction-intelligence";
@@ -162,7 +162,6 @@ function HudHudPageInner(){
    if(!readAloud||!hudHudVoiceEnabled())return;
    const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
    thinkingSpeech.current=true;
-   if(hudHudThoughtfulQuestion(message))player.playExcitedChirp();
    void player.play(text).finally(()=>{
     if(thinkingRun.current===run)thinkingSpeech.current=false;
    });
