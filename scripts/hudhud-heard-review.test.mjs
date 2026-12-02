@@ -80,3 +80,19 @@ test("quiet voice line replaces Heard count without losing voice controls or pri
  assert.match(home,/onToggleVoice=\{toggleVoice\}/);
  assert.match(full,/onToggleVoice=\{\(\)=>saveVoice\(!readAloud\)\}/);
 });
+
+test("member Home de-duplicates voice status while full HudHud retains its detailed status",()=>{
+ const home=read("app/search/SearchMemberHome.tsx");
+ const component=read("app/components/HudHudHeardReview.tsx");
+ const full=read("app/hudhud/page.tsx");
+ assert.match(home,/<HudHudHeardReview compactHomeMenu listening=\{listening\|\|bargeInActive\}/);
+ assert.match(component,/compactHomeMenu\?"Say anything":labels\[status\]/);
+ assert.match(component,/!compactHomeMenu&&<i className=\{"hhrDot"/);
+ assert.match(component,/!compactHomeMenu&&\(interruptionReady/);
+ assert.match(component,/aria-label=\{"HudHud "\+labels\[status\]/);
+ assert.match(component,/aria-label="HudHud voice controls and activity"/);
+ assert.match(component,/>Start mic</);
+ assert.match(component,/>Pause mic</);
+ assert.doesNotMatch(full,/compactHomeMenu/);
+ assert.doesNotMatch(home,/with HudHud · tap mic to speak|message=\{listening\?"with HudHud/);
+});
