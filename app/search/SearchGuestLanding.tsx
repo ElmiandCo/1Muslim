@@ -47,7 +47,7 @@ export default function SearchGuestLanding({
   event.preventDefault();
   if(value.trim())onSubmit();
  };
- return <main className="smhPage dsPage dsHomeMode smhEditorialFit dsGuestEditorialFit smhGuestMemberParity"
+ return <main className="smhPage dsPage dsHomeMode smhEditorialFit smhGuestMemberParity"
   aria-label="1Muslim Search Home — guest">
   <header className="smhHeader">
    <div className="smhHeaderLeft">
