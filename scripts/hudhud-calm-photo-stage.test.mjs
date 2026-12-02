@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {buildHudHudSceneVisuals,hudHudPhotoMatchesBeatCategory} from "../app/lib/hudhud-scene-visual.ts";
 import {storySceneHoldMs,planHudHudSpokenPassages} from "../app/lib/hudhud-storyboard.ts";
+import {HOME_GALLERY_PHOTOS,photoQuickHudHudQuery} from "../app/search/search-home-gallery-data.ts";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 
@@ -66,4 +67,22 @@ test("six-dot photo grip toggles size and docks; body drag and speech grip remai
  assert.match(hook,/hudHudShouldDragPhoto\(dx,dy,performance\.now\(\)-current\.at\)/);
  assert.match(hook,/const start=\(event:PointerEvent<HTMLButtonElement>\)=>/);
  assert.match(hook,/kind==="media"\?\(mediaCompact\?"\.94":"1"\)/);
+});
+
+test("curated source captions never shift to unrelated photos as gallery catalog grows",()=>{
+ const scenes=buildHudHudSceneVisuals([
+  {kind:"passage",narration:"Dogs are loyal pets and enjoy walking."},
+  {kind:"passage",narration:"Cars can have powerful engines."},
+  {kind:"passage",narration:"Technology uses computers and innovation."},
+  {kind:"passage",narration:"Muslims visit mosques for prayer."}
+ ]);
+ assert.deepEqual(scenes.map(x=>x.topic),["dogs","car","technology","faith"]);
+ assert.equal(scenes[0].photo?.topic,"Animals");
+ assert.equal(scenes[0].photo?.title,"Animals and companionship");
+ assert.equal(scenes[1].photo?.topic,"Cars");
+ assert.equal(scenes[2].photo?.topic,"Technology");
+ assert.equal(scenes[3].photo?.topic,"Qibla");
+ const kitty=HOME_GALLERY_PHOTOS.find(p=>p.title==="Domestic cat");
+ assert.ok(kitty);
+ assert.equal(photoQuickHudHudQuery(kitty),"Show me photos of domestic cats");
 });
