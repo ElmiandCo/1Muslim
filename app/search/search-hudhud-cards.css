@@ -700,3 +700,39 @@
   animation:none!important
  }
 }
+
+/* Exact in-memory speech transcript, attached visually beneath the glass
+ * HudHud Command Center. 5-second exit; no fake narration or stored audio. */
+.shcSpeechTether{
+ position:relative;z-index:11;display:flex;flex-direction:column;align-items:center;
+ width:min(100% - 24px,540px);margin:0 auto 7px;
+ pointer-events:none;animation:shcSpeechTetherIn .7s cubic-bezier(.2,.8,.2,1) both;
+}
+.shcSpeechTetherLink{
+ display:block;width:2px;height:14px;
+ background:linear-gradient(to bottom,rgba(96,154,150,.62),rgba(96,154,150,.10));
+ border-radius:2px;
+}
+.shcSpeechTetherBubble{
+ width:100%;max-height:130px;overflow:auto;
+ border:1px solid rgba(72,127,123,.20);border-radius:17px;
+ padding:10px 13px 11px;
+ color:#27443f;background:rgba(248,252,251,.95);
+ box-shadow:0 6px 22px rgba(28,63,59,.065);
+ -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+}
+.shcSpeechTetherLabel{
+ display:block;font:750 10px/1.4 system-ui,sans-serif;
+ color:#40817a;letter-spacing:.035em;margin-bottom:3px;
+}
+.shcSpeechTetherBubble p{
+ margin:0;font:520 clamp(13px,1.7vw,15px)/1.42 system-ui,sans-serif;
+ white-space:pre-wrap;overflow-wrap:anywhere;
+}
+@keyframes shcSpeechTetherIn{
+ from{opacity:0;transform:translateY(-8px)}
+ to{opacity:1;transform:translateY(0)}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .shcSpeechTether{animation:none!important}
+}
