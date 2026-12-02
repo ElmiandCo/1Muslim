@@ -3,6 +3,7 @@ import {useEffect,useRef,useState,type CSSProperties,type KeyboardEvent,type Poi
 import {hudHudMagneticLanding,hudHudRequiredBelowSpace,type HudHudRect} from "../lib/hudhud-card-magnetic-landing";
 import {hudHudClampCardToViewport,hudHudShouldDragPhoto} from "../lib/hudhud-card-viewport";
 import {hudHudHomeEntryFocused} from "../lib/hudhud-home-keyboard";
+import {hudHudMediaBoundaryDrop} from "../lib/hudhud-media-boundary";
 
 export type HudHudCardKind="media"|"text";
 type Point={x:number;y:number};
@@ -169,7 +170,7 @@ export function useHudHudCardPositions(storageKey:string){
  const landingFor=(kind:HudHudCardKind,requested:Point,releaseY?:number)=>{
   const root=stageRef.current;
   const element=elementFor(kind);
-  if(!root||!element)return {point:clean(requested,kind),detour:false,dock:"above" as Dock,reserve:0};
+  if(!root||!element)return {point:clean(requested,kind),detour:false,dock:"above" as Dock,reserve:0,resetMedia:false};
   const rootBox=rect(root),box=rect(element);
   const peer=elementFor(kind==="text"?"media":"text");
   const stageIsHome=root.classList.contains("shcStableRoot");
@@ -183,7 +184,26 @@ export function useHudHudCardPositions(storageKey:string){
    stage:rootBox,card:box,peer:peer?rect(peer):null,row,
    membershipButtons:stageIsHome,releaseY
   });
-  return {...result,point:onScreen(kind,result.point),reserve:kind==="text"?reserveFor(result.point,result.dock):belowSpace};
+  if(kind==="media"&&stageIsHome){
+   // The first photo is allowed to linger anywhere ABOVE the real lower
+   // boundary. Only a RELEASE that crosses below pricing returns it home.
+   // No automatic reset while scrolling, speaking, or changing photos.
+   const boundary=(active(external)||active(choices));
+   const media=hudHudMediaBoundaryDrop({
+    desired:clean(requested,kind),current:positionsRef.current.media,
+    stage:rootBox,card:box,
+    boundaryY:boundary?boundary.top+boundary.height:rootBox.top+rootBox.height
+   });
+   if(media.resetToOrigin){
+    return {point:{x:0,y:0},detour:true,dock:"above" as Dock,
+     reserve:belowSpace,resetMedia:true};
+   }
+   return {point:onScreen("media",{x:result.point.x,y:media.point.y}),
+    detour:false,dock:"above" as Dock,reserve:belowSpace,resetMedia:false};
+  }
+  return {...result,point:onScreen(kind,result.point),
+   reserve:kind==="text"?reserveFor(result.point,result.dock):belowSpace,
+   resetMedia:false};
  };
  const glide=(kind:HudHudCardKind,rerouted:boolean)=>{
   setLanding(old=>({...old,[kind]:rerouted?"reroute":"normal"}));
@@ -217,7 +237,7 @@ export function useHudHudCardPositions(storageKey:string){
    event.preventDefault();event.stopPropagation();
    const raw=positionsRef.current[kind];
    const target=landingFor(kind,raw,event.clientY);
-   update({...positionsRef.current,[kind]:onScreen(kind,target.point)});
+   update({...positionsRef.current,[kind]:target.resetMedia?target.point:onScreen(kind,target.point)});
    if(kind==="text"){setTextDock(target.dock);setBelowSpace(target.reserve)}
    drag.current=null;
    setTilt(old=>({...old,[kind]:0}));
@@ -239,7 +259,7 @@ export function useHudHudCardPositions(storageKey:string){
    }
    event.preventDefault();event.stopPropagation();setFront(kind);
    const target=landingFor(kind,next);
-   update({...positionsRef.current,[kind]:onScreen(kind,target.point)});
+   update({...positionsRef.current,[kind]:target.resetMedia?target.point:onScreen(kind,target.point)});
    if(kind==="text"){setTextDock(target.dock);setBelowSpace(target.reserve)}
    glide(kind,target.detour);
    save(kind==="text"?target.dock:textDock);
@@ -353,7 +373,7 @@ export function useHudHudCardPositions(storageKey:string){
    const target=landingFor("media",positionsRef.current.media,event.clientY);
    const viewport=window.visualViewport;
    const left=viewport?.offsetLeft??0,top=viewport?.offsetTop??0;
-   const final=hudHudClampCardToViewport(clean(target.point,"media"),
+   const final=target.resetMedia?{x:0,y:0}:hudHudClampCardToViewport(clean(target.point,"media"),
     current.origin,current.stage,current.card,{
      left,top,right:left+(viewport?.width||window.innerWidth),
      bottom:top+(viewport?.height||window.innerHeight)
