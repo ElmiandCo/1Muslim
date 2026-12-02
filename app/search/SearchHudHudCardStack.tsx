@@ -144,14 +144,14 @@ export default function SearchHudHudCardStack({
 
 
  return <>
- <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot" data-front={drag.front} data-text-dock={drag.textDock} data-presenting={presentationVisible?"true":"false"}>
+ <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot" data-media-pulse={drag.mediaPulse%2?"odd":"even"} data-front={drag.front} data-text-dock={drag.textDock} data-presenting={presentationVisible?"true":"false"}>
  <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
    data-has-reply="false" data-speaking={speaking?"true":"false"}
    data-preparing={preparing?"true":"false"} data-night={night?"true":"false"}
    data-membership={isAnswerMode?"none":plan.id} data-scene={scene?.kind||"none"} data-has-photo={imageUrl?"true":"false"}>
    <div className="shcAtmosphere" aria-hidden="true"
     style={{backgroundImage:isAnswerMode?"none":'linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.86)),url("'+(night?ambient.night:ambient.day)+'")'}}/>
-   {<div key={isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media-"+selectedPlan} style={drag.style("media")} data-card-dragged={drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"} onPointerDownCapture={()=>drag.setFront("media")}
+   {<div key={isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media-"+selectedPlan} style={drag.style("media")} data-card-dragged={drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"}
     className="shcPhotoEntrance" aria-label={isAnswerMode?"Swipe through images for this answer":"Membership illustration"}
     onTouchStart={event=>{touchStart.current=event.touches[0]?.clientX??null}}
     onTouchEnd={event=>onTouchEnd(event.changedTouches[0]?.clientX??0)}
