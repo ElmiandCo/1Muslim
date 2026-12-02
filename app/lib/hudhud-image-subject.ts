@@ -1,4 +1,5 @@
 import {hudHudVerifiedPlaceSubject,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
+import {hudHudNamedSceneSubject,hudHudNamedSceneTopics} from "./hudhud-scene-topics";
 
 /** Public, photo-search-safe subjects for HudHud responses.
  * Only short category/place/entity names reach the image provider.
@@ -22,6 +23,9 @@ export function hudHudImageSubject(question:string,answer=""):string|null{
  // geography and the word "Prophet"; no portraits or random mosque images.
  const identifiedPlace=hudHudVerifiedPlaceSubject(q,answer);
  if(identifiedPlace)return identifiedPlace;
+ // Exact public landmark beats take priority over a generic city image.
+ const landmark=hudHudNamedSceneSubject(q);
+ if(landmark)return landmark;
  // A Savannah cat is a specific domestic breed, not the savanna biome
  // and not the cheetah it resembles. Put breed specificity first.
  if(/\b(?:savann?ah?\s+(?:cats?|kittens?|breed)|(?:cats?|kittens?)\s+(?:of\s+the\s+)?savann?ah?|savann?ah?\s+domestic\s+cats?)\b/i.test(q))
@@ -95,6 +99,12 @@ export function hudHudImageTopics(question:string,answer:string):string[]{
   /\b(?:america|american|united states|founding|constitution)\b/i.test(question+" "+answer)){
   topics.push("US Constitution");
  }
+ // A numbered list can introduce more places than the first image. Extract
+ // only bounded public landmark names, never arbitrary sentence fragments.
+ for(const name of hudHudNamedSceneTopics(answer,12)){
+  if(name.toLowerCase()===primary.toLowerCase())continue;
+  topics.push(name);
+ }
  const publicPlace=primary.match(STATE)||primary.match(COUNTRIES);
  if(publicPlace){
   const names=[...answer.matchAll(new RegExp(LANDMARK.source,"gi"))]
@@ -109,5 +119,5 @@ export function hudHudImageTopics(question:string,answer:string):string[]{
    topics.push(exact+" "+primary);
   }
  }
- return topics.slice(0,3);
+ return [...new Set(topics)].slice(0,12);
 }
