@@ -15,6 +15,7 @@ import SearchHudHudCardStack from "./SearchHudHudCardStack";
 import SearchHudHudIdleHint from "./SearchHudHudIdleHint";
 import SearchDraggableDisplayName from "./SearchDraggableDisplayName";
 import HudHudImageStudio,{HudHudCreatedImageCard,type HudHudCreatedImage} from "../components/HudHudImageStudio";
+import HudHudHeardReview,{useHudHudHeardReview} from "../components/HudHudHeardReview";
 import {hudHudExplicitImageRequest} from "../lib/hudhud-image-creation";
 import ProfileImmersiveStage,{type ProfileSearchRequest} from "../profile/ProfileImmersiveStage";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
@@ -74,6 +75,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  },[member?.id]);
  const [night,setNight]=useState(false);
  const [search,setSearch]=useState("");
+ const {liveTranscript,setLiveTranscript,heardTurns,rememberHeard}=useHudHudHeardReview();
  const [focused,setFocused]=useState(false);
  const [request,setRequest]=useState<ProfileSearchRequest|null>(null);
  const [imageStudioPrompt,setImageStudioPrompt]=useState<string|null>(null);
@@ -601,7 +603,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     spoken=normalizeSpokenHudHudQuestion((existingText?existingText+" ":"")+phrase.trim());
     speechTranscribing.current=Boolean(spoken);
     // Interim speech appears in the search field before the user finishes.
-    setSearch(spoken);
+    setSearch(spoken);setLiveTranscript(spoken);
     if(!final&&!completed&&voiceOnRef.current&&hudHudVoiceEnabled()){
      const now=performance.now();
      const cue=hudHudBackchannelCue(spoken.match(/\S+/gu)?.length||0,now-voiceStart,lastBackchannel,now);
@@ -620,7 +622,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    };
    rec.onerror=event=>{
     if(recognition.current!==rec)return;
-    recognition.current=null;setListening(false);speechTranscribing.current=false;
+    recognition.current=null;setListening(false);speechTranscribing.current=false;setLiveTranscript("");setLiveTranscript("");
     if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
     if(event.error==="aborted"||event.error==="no-speech")return;
     setPaused(true);
@@ -632,7 +634,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     recognition.current=null;setListening(false);speechTranscribing.current=false;
     if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
     const question=normalizeSpokenHudHudQuestion(spoken.trim());
-    if(question.length>2&&question!==existingText)window.setTimeout(()=>runQuestion(question,"hudhud"),100);
+    if(question.length>2&&question!==existingText){rememberHeard(question,"voice");window.setTimeout(()=>runQuestion(question,"hudhud"),100);}
    };
    rec.start();recognition.current=rec;setListening(true);setVoiceError("");
   }catch{setPaused(true);setMicPermission("needs-tap");setVoiceError("Tap the microphone to start listening.");}
@@ -694,8 +696,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const bargeInActive=useHudHudBargeIn({
   enabled:autoMicEnabled&&micPermission==="granted"&&!paused&&pageVisible&&speaking&&!thinking&&!nameEditor,
   spokenText:lastSpokenText.current||"",
-  onInterim:words=>{speechTranscribing.current=true;setSearch(words)},
-  onUtterance:words=>{setSearch(words);stopAudio();runQuestion(words,"hudhud")}
+  onInterim:words=>{speechTranscribing.current=true;setSearch(words);setLiveTranscript(words)},
+  onUtterance:words=>{rememberHeard(words,"interruption");setLiveTranscript("");setSearch(words);stopAudio();runQuestion(words,"hudhud")}
  });
  const submit=(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();runQuestion(search,"search")};
  const saveName=async(e:FormEvent<HTMLFormElement>)=>{
@@ -761,6 +763,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      </div>}
     {voiceNeedsTap&&voiceOn&&<button type="button" className="smhVoiceReplay" onClick={retryLastVoice} aria-label="Tap to hear HudHud reply">▶ Tap to hear HudHud</button>}
     {voiceError&&!voiceNeedsTap&&<button type="button" className={"smhError smhErrorAction"+(voiceOn?" smhErrorNeutral":"")} role="status" onClick={()=>{setVoiceError("");if(!voiceOnRef.current)toggleVoice();else toggleMic()}}>{voiceError}</button>}
+    <div className="smhHeardRow"><HudHudHeardReview listening={listening||bargeInActive} liveTranscript={liveTranscript} heardTurns={heardTurns}/></div>
   </section>
   <FridayOwnershipCelebration/>
   {bargeInActive&&<span className="smhSilentBargeHint" role="status">Listening for interruptions · say “wait”</span>}
