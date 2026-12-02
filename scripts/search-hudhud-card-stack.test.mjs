@@ -37,7 +37,8 @@ test("the cards quote actual HudHud reply and scene text, never create a fake na
  assert.match(card,/const status=commandCenter\?"HudHud · Command Center":"Explore memberships"/);
  assert.match(card,/data-speaking=\{speaking\?"true":"false"\}/);
  assert.doesNotMatch(card,/fetch\(|new Audio|\.play\(|dangerouslySetInnerHTML/);
- assert.match(card,/setInterval\(\(\)=>setGalleryCycle/);
+ assert.match(card,/const cycleIdlePhoto=\(direction:number\)=>/);
+  assert.doesNotMatch(card,/setInterval\(\(\)=>setGalleryCycle/);
  assert.doesNotMatch(card,/\bShahada lock|lockout|paywall|BeltBoyz\b/i);
  assert.equal(chooseHudHudAmbientVisual("Quran").role,"decorative");
 });
