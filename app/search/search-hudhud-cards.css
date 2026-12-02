@@ -757,10 +757,13 @@
 .shcStableRoot[data-command-passage="true"][data-presenting="true"]>.shcStoryOverlay .hldText{
  opacity:0!important;visibility:hidden!important;pointer-events:none!important;
 }
-/* Preserve tap-to-front visual behavior without permanently burying speech.
- * User can tap photo to foreground it; bring speech to front via its grip. */
-.shcStableRoot[data-command-passage="true"][data-presenting="true"][data-front="media"]>.shcStack{
- z-index:2;
+/* Both front states keep the ORIGINAL spoken Command Center over the
+ * storyboard image. Previously media front demoted the whole text stack
+ * BELOW its sibling overlay (z=2 vs z=3), hiding the text despite z=35
+ * on the child. A child cannot escape its parent's stacking context. */
+.shcStableRoot[data-command-passage="true"][data-presenting="true"][data-front="media"]>.shcStack,
+.shcStableRoot[data-command-passage="true"][data-presenting="true"][data-front="text"]>.shcStack{
+ z-index:5;
 }
 .shcStack[data-command-center="true"] .shcCommandCopy{
  -webkit-overflow-scrolling:touch;scrollbar-width:thin;
@@ -861,4 +864,29 @@
  .shcPhotoFloat img.shcCycleCurrent{animation:none!important}
  .shcStableRoot .shcPhotoEntrance[data-card-dragged="true"],
  .shcStableRoot .shcPhotoEntrance[data-card-landing]{transition:none!important}
+}
+
+
+/* Home invariant: during a live answer the real Command Center is above the
+ * PHOTO/VIDEO/TOPIC pane, even when the image is tapped, enlarged, dragged,
+ * or loading. The entire sibling stacking context must be raised; changing
+ * only the child's z-index cannot resolve the prior Safari occlusion. */
+.smhPage.smhEditorialFit .shcStableRoot[data-command-passage="true"][data-presenting="true"]>.shcStack{
+ z-index:8!important;visibility:visible!important;opacity:1!important;
+ pointer-events:none;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-command-passage="true"][data-presenting="true"]>.shcStoryOverlay{
+ z-index:3!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-command-passage="true"][data-presenting="true"]>.shcStack>.shcVoiceEntrance{
+ z-index:35!important;opacity:1!important;visibility:visible!important;
+ pointer-events:auto!important;
+}
+/* The same text-above-photo rule applies to non-Command Center story cards
+ * on the Search Home; it does NOT change the standalone HudHud companion. */
+.smhPage.smhEditorialFit .shcStableRoot .hldDeck .hldText{
+ z-index:10!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot .hldDeck .hldMedia{
+ z-index:2!important;
 }
