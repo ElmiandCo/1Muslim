@@ -148,7 +148,7 @@ assert.match(memberFile,/hudHudVoiceConfirmRequest/);
 assert.match(memberFile,/hudHudPhotoFollowup/);
 assert.match(memberFile,/search\.trim\(\)&&!hudHudBriefChoice\(search\)/);
 assert.match(layeredFile,/photo\?"photo":"topic"/);
-assert.match(layeredFile,/Verified source photograph pending/);
+assert.match(layeredFile,/Waiting for a matching sourced photo/);
  assert.doesNotMatch(layeredFile,/HudHud is showing this image\. Continue to hear the next part of the story/);
 
 console.log("HudHud media editorial regression checks passed.");
