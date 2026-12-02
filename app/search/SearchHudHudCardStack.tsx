@@ -63,7 +63,7 @@ export default function SearchHudHudCardStack({
  const [galleryCycle,setGalleryCycle]=useState({current:-1,previous:-1});
  const touchStart=useRef<number|null>(null);
  const hasReply=Boolean(line?.content.trim());
- // Never automatically go back to a paywall/membership image after narration.
+ // Never automatically go back to a membership illustration after narration.
  // The answer stays visible until the member *explicitly* chooses otherwise.
  const isAnswerMode=false;
  const live=preparing||speaking||Boolean(storyboard?.playing)||playbackPaused;
