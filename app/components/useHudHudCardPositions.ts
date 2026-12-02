@@ -26,6 +26,7 @@ const rect=(element:Element):HudHudRect=>{
  * and orientation changes. 500ms ordinary landing / 700ms rerouted landing.
  */
 export function useHudHudCardPositions(storageKey:string,enabled=true){
+ const magneticHome=enabled&&storageKey.startsWith("member:");
  const stageRef=useRef<HTMLElement|null>(null);
  const [size,setSize]=useState({width:0,height:0});
  const [positions,setPositions]=useState<Positions>(zero);
@@ -50,19 +51,45 @@ export function useHudHudCardPositions(storageKey:string,enabled=true){
   setMediaPulse(value=>value+1);
   setMediaTapActive(false);
   if(expanding){
-   // Tapping always glides the photo back to its original top position.
-   update({...positionsRef.current,media:{x:0,y:0}});
+   // Full width locks horizontal position while preserving the Y-axis.
+   // The separate reset gesture restores the entire original layout.
+   update({...positionsRef.current,media:{x:0,y:positionsRef.current.media.y}});
    save(textDock);
   }
   glide("media",true);
  };
  const drag=useRef<{kind:HudHudCardKind;id:number;x:number;y:number;origin:Point;breached?:boolean}|null>(null);
  const photoTouch=useRef<{id:number;x:number;y:number;at:number;origin:Point;active:boolean;node:HTMLElement;stage:HudHudRect;card:HudHudRect;breached?:boolean}|null>(null);
- const storage="1muslim:hudhud-card-positions:v1:"+storageKey;
+ const textTouch=useRef<{id:number;x:number;y:number;at:number;origin:Point;active:boolean;node:HTMLElement;fromReader:boolean}|null>(null);
+ // New stacked geometry has a different origin from the old overlapping
+ // layout. Never apply the legacy saved X/Y offsets on first load.
+ const storage="1muslim:hudhud-card-positions:"+(magneticHome?"magnetic-v2:":"v1:")+storageKey;
  // A focused Home search field opens the iPhone software keyboard. Shrinking
  // Safari's visualViewport must never be interpreted as a photo drag/drop.
  const homeInputFocused=()=>typeof document!=="undefined"&&hudHudHomeEntryFocused(document.activeElement);
- const update=(next:Positions)=>{positionsRef.current=next;setPositions(next)};
+ const update=(next:Positions)=>{
+  positionsRef.current=next;setPositions(next);
+  const root=stageRef.current;
+  if(root?.dataset.magneticHome==="true"){
+   const photo=root.querySelector<HTMLElement>(".shcStack .shcPhotoEntrance");
+   const row=root.querySelector<HTMLElement>(".shcStack .shcTierChooser");
+   if(photo&&row){
+    const box=root.getBoundingClientRect(),current=photo.getBoundingClientRect();
+    // The pricing row only flexes a small amount. Track the photo's
+    // prospective bottom without accumulating any previous transform.
+    // Measure the offset that the browser has *rendered*, not the latest
+    // React ref. This prevents one-frame lag from making pricing jitter.
+    const renderedY=parseFloat(photo.style.getPropertyValue("--hld-drag-y"))||0;
+    const naturalBottom=current.bottom-renderedY;
+    const oldShift=Number(root.dataset.tierShift||"0");
+    const naturalRowTop=row.getBoundingClientRect().top-oldShift;
+    const shift=clamp(naturalBottom+next.media.y*box.height+12-naturalRowTop,0,22);
+    root.style.setProperty("--shc-tier-shift",Math.round(shift)+"px");
+    root.dataset.tierShift=String(shift);
+    root.dataset.lastMediaY=String(next.media.y);
+   }
+  }
+ };
  useEffect(()=>{
   let next=zero();let dock:Dock="above";
   if(enabled)try{
@@ -147,8 +174,12 @@ export function useHudHudCardPositions(storageKey:string,enabled=true){
   try{localStorage.setItem(storage,JSON.stringify({...positionsRef.current,textDock:dock}))}catch{}
  };
  const reset=()=>{
+  if(!enabled)return;
   if(landingTimer.current!==null)clearTimeout(landingTimer.current);
-  update(zero());setTilt({});setMediaCompact(true);setLanding({media:null,text:null});setTextDock("above");setBelowSpace(0);save("above");
+  update(zero());setTilt({});setMediaCompact(true);setLanding({media:null,text:null});setTextDock("above");setBelowSpace(0);
+  const root=stageRef.current;
+  if(root){root.style.setProperty("--shc-tier-shift","0px");root.dataset.tierShift="0";root.dataset.lastMediaY="0";}
+  save("above");
  };
  const elementFor=(kind:HudHudCardKind):HTMLElement|null=>{
   const root=stageRef.current;
@@ -174,6 +205,15 @@ export function useHudHudCardPositions(storageKey:string,enabled=true){
   if(!root?.classList.contains("shcStableRoot"))return null;
   const active=(el:HTMLElement|null)=>el&&el.getClientRects().length&&
    getComputedStyle(el).visibility!=="hidden"?el.getBoundingClientRect().bottom:null;
+  if(root.dataset.magneticHome==="true"){
+   const row=root.querySelector<HTMLElement>(".shcTierChooser");
+   if(row){
+    // Budget at most 22px of magnetic tier movement. The media cannot push
+    // across the actual button labels even when dragged to its bottom edge.
+    const shift=Number(root.dataset.tierShift||"0");
+    return row.getBoundingClientRect().top-shift+22;
+   }
+  }
   return active(root.querySelector<HTMLElement>(".shcTierChooser"))??
    active(root.parentElement?.querySelector<HTMLElement>(".shcEditorialOffers")||null);
  };
@@ -244,6 +284,7 @@ export function useHudHudCardPositions(storageKey:string,enabled=true){
    }
   };
   const start=(event:PointerEvent<HTMLButtonElement>)=>{
+   if(kind==="media"&&stageRef.current?.dataset.magneticHome==="true"&&!mediaCompact)return;
    if(event.pointerType==="mouse"&&event.button!==0)return;
    event.preventDefault();event.stopPropagation();
    event.currentTarget.setPointerCapture(event.pointerId);
@@ -285,6 +326,7 @@ export function useHudHudCardPositions(storageKey:string,enabled=true){
    save(kind==="text"?target.dock:textDock);
   };
   const key=(event:KeyboardEvent<HTMLButtonElement>)=>{
+   if(kind==="media"&&stageRef.current?.dataset.magneticHome==="true"&&!mediaCompact)return;
    const step=event.shiftKey?24:10;
    const current=positionsRef.current[kind],next={...current};
    switch(event.key){
@@ -364,6 +406,8 @@ export function useHudHudCardPositions(storageKey:string,enabled=true){
   };
   const begin=(event:globalThis.PointerEvent)=>{
    if(event.pointerType==="mouse"&&event.button!==0)return;
+   // Even in full-width LOCKED mode, register a tap so the image can reset.
+   // Moving the full-width image remains disabled in the move handler.
    const target=event.target;
    if(!(target instanceof Element)||target.closest("a,button,input,textarea,select,iframe,video,[contenteditable],.qcnRoot"))return;
    const image=target.closest<HTMLElement>(".shcPhotoEntrance,.hldMedia");
@@ -376,6 +420,11 @@ export function useHudHudCardPositions(storageKey:string,enabled=true){
   const move=(event:globalThis.PointerEvent)=>{
    const current=photoTouch.current;
    if(!current||current.id!==event.pointerId)return;
+   if(root.dataset.magneticHome==="true"&&!mediaCompact){
+    // Large mode is tap-to-reset only; never start a drag.
+    if(Math.hypot(event.clientX-current.x,event.clientY-current.y)>12)photoTouch.current=null;
+    return;
+   }
    const dx=event.clientX-current.x,dy=event.clientY-current.y;
    if(!current.active){
     if(!hudHudShouldDragPhoto(dx,dy,performance.now()-current.at)){
@@ -421,7 +470,13 @@ export function useHudHudCardPositions(storageKey:string,enabled=true){
    if(!current.active){
     const stillTap=Math.hypot(event.clientX-current.x,event.clientY-current.y)<12&&
      performance.now()-current.at<650;
-    if(stillTap)setFront("media");
+    if(stillTap){
+     if(root.dataset.magneticHome==="true"){
+      const moved=Object.values(positionsRef.current).some(p=>Math.abs(p.x)>.012||Math.abs(p.y)>.012);
+      if(!mediaCompact||moved)reset();
+      else toggleMedia();
+     }else setFront("media");
+    }
     return;
    }
    const target=landingFor("media",positionsRef.current.media,event.clientY);
@@ -456,6 +511,73 @@ export function useHudHudCardPositions(storageKey:string,enabled=true){
    window.removeEventListener("pointercancel",end);
    window.removeEventListener("resize",refresh);
    window.visualViewport?.removeEventListener("resize",refresh);
+  };
+ },[enabled,storageKey,size.width,size.height,textDock,mediaCompact]);
+
+ // Full-surface HudHud talk box dragging. On mobile a quick vertical
+ // gesture inside the narration reader still scrolls normally; a deliberate
+ // hold-and-move or horizontal gesture lifts the whole box. Links, playback,
+ // six-dot grip and other interactive controls always keep their own actions.
+ useEffect(()=>{
+  const root=stageRef.current;
+  if(!enabled||!root||root.dataset.magneticHome!=="true")return;
+  const begin=(event:globalThis.PointerEvent)=>{
+   if(event.pointerType==="mouse"&&event.button!==0)return;
+   const target=event.target;
+   if(!(target instanceof Element)||target.closest("button,a,input,textarea,select,iframe,video,[contenteditable]"))return;
+   const node=target.closest<HTMLElement>(".shcVoiceEntrance");
+   if(!node||!root.contains(node)||node!==elementFor("text"))return;
+   textTouch.current={id:event.pointerId,x:event.clientX,y:event.clientY,at:performance.now(),
+    origin:positionsRef.current.text,active:false,node,fromReader:Boolean(target.closest(".shcCommandCopy"))};
+  };
+  const move=(event:globalThis.PointerEvent)=>{
+   const current=textTouch.current;
+   if(!current||current.id!==event.pointerId)return;
+   const dx=event.clientX-current.x,dy=event.clientY-current.y;
+   if(!current.active){
+    if(Math.hypot(dx,dy)<12)return;
+    const elapsed=performance.now()-current.at;
+    // Let vertical document/reader scrolling win unless the user has held
+    // the surface briefly. No forced pointer capture on ordinary taps.
+    if(current.fromReader&&elapsed<260)return;
+    if(Math.abs(dy)>Math.abs(dx)*1.2&&elapsed<170)return;
+    current.active=true;
+    setFront("text");setDragging("text");
+    setLanding(old=>({...old,text:null}));
+    try{current.node.setPointerCapture(event.pointerId)}catch{}
+   }
+   const rootBox=root.getBoundingClientRect();
+   const next=clean({x:current.origin.x+dx/Math.max(1,rootBox.width),
+    y:current.origin.y+dy/Math.max(1,rootBox.height)},"text");
+   update({...positionsRef.current,text:next});
+   setTilt(old=>({...old,text:clamp(dx/Math.max(1,rootBox.width)*8,-2,2)}));
+   if(event.cancelable)event.preventDefault();
+   event.stopPropagation();
+  };
+  const finish=(event:globalThis.PointerEvent)=>{
+   const current=textTouch.current;
+   if(!current||current.id!==event.pointerId)return;
+   textTouch.current=null;
+   if(!current.active)return;
+   const result=landingFor("text",positionsRef.current.text,event.clientY);
+   update({...positionsRef.current,text:result.point});
+   setTextDock(result.dock);setBelowSpace(result.reserve);
+   setTilt(old=>({...old,text:0}));setDragging(null);
+   glide("text",result.detour);save(result.dock);
+   try{if(current.node.hasPointerCapture(event.pointerId))current.node.releasePointerCapture(event.pointerId)}catch{}
+   if(event.cancelable)event.preventDefault();
+   event.stopPropagation();
+  };
+  root.addEventListener("pointerdown",begin,true);
+  window.addEventListener("pointermove",move,{passive:false});
+  window.addEventListener("pointerup",finish);
+  window.addEventListener("pointercancel",finish);
+  return()=>{
+   textTouch.current=null;
+   root.removeEventListener("pointerdown",begin,true);
+   window.removeEventListener("pointermove",move);
+   window.removeEventListener("pointerup",finish);
+   window.removeEventListener("pointercancel",finish);
   };
  },[enabled,storageKey,size.width,size.height,textDock]);
 

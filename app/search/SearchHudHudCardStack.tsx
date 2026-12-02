@@ -11,6 +11,7 @@ import {useHudHudTopicImages} from "./useHudHudTopicImages";
 import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
 import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
 import {useHudHudCardPositions} from "../components/useHudHudCardPositions";
+import "./search-magnetic-home.css";
 
 type Props={
   line?:HudHudLine|null;
@@ -71,6 +72,34 @@ export default function SearchHudHudCardStack({
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
  const [selectedPlan,setSelectedPlan]=useState(0);
+ const [magnetTour,setMagnetTour]=useState(false);
+ const magnetReset=useRef(drag.reset);
+ const magnetNarrate=useRef(onDescribeMedia);
+ magnetReset.current=drag.reset;
+ magnetNarrate.current=onDescribeMedia;
+ // Introduce the new tactile layout only once per visitor/device. This
+ // never triggers a search, charges anyone, or starts recording the user.
+ // HudHud's existing audio player may decline autoplay until permitted.
+ useEffect(()=>{
+  if(!editorial||!allowCardDrag||dragStorageKey==="member-loading"||hasStorageTour()||typeof window==="undefined")return;
+  let start=0,end=0,stopped=false;
+  const launch=()=>{
+   if(document.hidden||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+   const key="1muslim:hudhud:magnet-tour:v1:"+dragStorageKey;
+   try{if(localStorage.getItem(key)==="1")return;localStorage.setItem(key,"1")}catch{}
+   setMagnetTour(true);
+   magnetNarrate.current?.("MashaAllah! This is your new HudHud presentation. You can move the small image and the talk box around. Tap the image again to restore the beautiful layout.");
+   end=window.setTimeout(()=>{setMagnetTour(false);magnetReset.current()},8300);
+  };
+  // A scene is introduced after its initial paint, not before it appears.
+  start=window.setTimeout(()=>{if(!stopped)launch()},1800);
+  return()=>{stopped=true;window.clearTimeout(start);window.clearTimeout(end);setMagnetTour(false)};
+  function hasStorageTour(){
+   if(typeof window==="undefined")return true;
+   try{return localStorage.getItem("1muslim:hudhud:magnet-tour:v1:"+dragStorageKey)==="1"}catch{return false}
+  }
+ },[editorial,dragStorageKey]);
+
  // The original Key Passages reader now lives INSIDE the existing glass
  // Command Center. The photo, membership row and card geometry do not change.
  const commandScroll=useRef<HTMLDivElement>(null);
@@ -224,7 +253,7 @@ export default function SearchHudHudCardStack({
 
 
  return <>
- <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot" data-card-drag-enabled={allowCardDrag?"true":"false"} data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={drag.front} data-text-dock={drag.textDock} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"}>
+ <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot" data-card-drag-enabled={allowCardDrag?"true":"false"} data-magnetic-home={editorial&&allowCardDrag?"true":"false"} data-media-expanded={!drag.mediaCompact?"true":"false"} data-magnet-tour={magnetTour?"running":"idle"} data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={drag.front} data-text-dock={drag.textDock} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"}>
  <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
    data-has-reply="false" data-speaking={speaking?"true":"false"}
    data-preparing={preparing?"true":"false"} data-night={night?"true":"false"}

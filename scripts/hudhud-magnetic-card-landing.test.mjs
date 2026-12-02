@@ -87,3 +87,72 @@ test("Both Home cards persist positions, release tilt, preserve original layout 
  assert.match(home,/className="shcPhotoEntrance"/);
  assert.match(home,/shcTierChooser/);
 });
+
+test("magnetic Home physically stacks photo, tier row and talk box without baseline overlap",()=>{
+ const component=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/search-magnetic-home.css");
+ assert.match(component,/data-magnetic-home=\{editorial&&allowCardDrag\?"true":"false"\}/);
+ assert.match(component,/data-media-expanded=\{!drag\.mediaCompact\?"true":"false"\}/);
+ assert.match(css,/grid-template-rows:minmax\(190px,1fr\) minmax\(59px,auto\) 148px/);
+ assert.match(css,/\.shcPhotoEntrance\{\s*grid-column:1;grid-row:1/);
+ assert.match(css,/\.shcTierChooser\{\s*grid-column:1;grid-row:2/);
+ assert.match(css,/\.shcVoiceEntrance\{\s*grid-column:1;grid-row:3/);
+ assert.match(css,/z-index:35!important/);
+ assert.match(css,/overflow-y:auto/);
+});
+test("magnetic Home starts with clean v2 offsets instead of loading legacy overlapping card placements",()=>{
+ const component=read("app/search/SearchHudHudCardStack.tsx");
+ const hook=read("app/components/useHudHudCardPositions.ts");
+ assert.match(component,/useHudHudCardPositions\(dragStorageKey,allowCardDrag\)/);
+ assert.match(hook,/magneticHome\?"magnetic-v2:":"v1:"/);
+ assert.match(hook,/const renderedY=parseFloat\(photo\.style\.getPropertyValue\("--hld-drag-y"\)\)\|\|0/);
+});
+test("compact-only dragging, full-screen-width snap and tap-to-reset share one source of truth",()=>{
+ const hook=read("app/components/useHudHudCardPositions.ts");
+ const css=read("app/search/search-magnetic-home.css");
+ assert.match(hook,/if\(!mediaCompact\|\|moved\)reset\(\)/);
+ assert.match(hook,/if\(root\.dataset\.magneticHome==="true"&&!mediaCompact\)\{/);
+ assert.match(hook,/photoTouch\.current=null/);
+ assert.match(hook,/else toggleMedia\(\)/);
+ assert.match(hook,/media:\{x:0,y:positionsRef\.current\.media\.y\}/);
+ assert.match(css,/width:calc\(100vw - 16px\)!important/);
+ assert.match(css,/left:calc\(50% - 50vw \+ 8px\)!important/);
+ assert.match(css,/data-media-expanded="true"/);
+});
+test("whole talk box can drag without stealing narration scroll, links, or playback",()=>{
+ const hook=read("app/components/useHudHudCardPositions.ts");
+ const css=read("app/search/search-magnetic-home.css");
+ assert.match(hook,/const textTouch=useRef/);
+ assert.match(hook,/target\.closest\("button,a,input,textarea,select,iframe,video,\[contenteditable\]"\)/);
+ assert.match(hook,/fromReader&&elapsed<260/);
+ assert.match(hook,/if\(Math\.hypot\(dx,dy\)<12\)return/);
+ assert.match(hook,/landingFor\("text",positionsRef\.current\.text,event\.clientY\)/);
+ assert.match(hook,/root\.addEventListener\("pointerdown",begin,true\)/);
+ assert.match(css,/touch-action:pan-y/);
+ assert.match(css,/\.shcVoiceEntrance \.hldDragGrip\{\s*z-index:50!important/);
+});
+test("first-visit narration and gentle four-corner lesson run once with reduced-motion protection",()=>{
+ const component=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/search-magnetic-home.css");
+ assert.match(component,/1muslim:hudhud:magnet-tour:v1:/);
+ assert.match(component,/MashaAllah!/);
+ assert.match(component,/setMagnetTour\(true\)/);
+ assert.match(component,/magnetReset\.current\(\)/);
+ for(const part of ["shcMagneticPhotoTour","shcMagneticTalkTour","shcMagneticStageTour","shcMagneticGripFade"]){
+  assert.ok(css.includes("@keyframes "+part),part);
+ }
+ assert.match(css,/prefers-reduced-motion:reduce/);
+ assert.match(css,/--shc-tier-shift/);
+});
+
+test("guest does not inherit the member magnetic tour, persistence or drag listeners",()=>{
+ const guest=read("app/search/SearchGuestHudHudHome.tsx");
+ const stack=read("app/search/SearchHudHudCardStack.tsx");
+ const hook=read("app/components/useHudHudCardPositions.ts");
+ assert.match(guest,/forceCommandCenter allowCardDrag=\{false\}/);
+ assert.match(stack,/if\(!editorial\|\|!allowCardDrag\|\|dragStorageKey/);
+ assert.match(stack,/data-magnetic-home=\{editorial&&allowCardDrag\?"true":"false"\}/);
+ assert.match(hook,/useHudHudCardPositions\(storageKey:string,enabled=true\)/);
+ assert.match(hook,/if\(!enabled\)return; \/\/ Guests keep natural scrolling/);
+ assert.match(hook,/if\(!enabled\)return \{\}; \/\/ No persisted position/);
+});
