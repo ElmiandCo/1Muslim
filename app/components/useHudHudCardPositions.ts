@@ -3,6 +3,7 @@ import {useEffect,useRef,useState,type CSSProperties,type KeyboardEvent,type Poi
 import {hudHudMagneticLanding,hudHudRequiredBelowSpace,type HudHudRect} from "../lib/hudhud-card-magnetic-landing";
 import {hudHudClampCardToViewport,hudHudShouldDragPhoto} from "../lib/hudhud-card-viewport";
 import {hudHudHomeEntryFocused} from "../lib/hudhud-home-keyboard";
+import {hudHudHomeMediaBound} from "../lib/hudhud-home-media-bound";
 
 export type HudHudCardKind="media"|"text";
 type Point={x:number;y:number};
@@ -49,8 +50,8 @@ export function useHudHudCardPositions(storageKey:string){
   mediaTapTimer.current=setTimeout(()=>setMediaTapActive(false),1050);
  };
  useEffect(()=>()=>{if(mediaTapTimer.current!==null)clearTimeout(mediaTapTimer.current)},[]);
- const drag=useRef<{kind:HudHudCardKind;id:number;x:number;y:number;origin:Point}|null>(null);
- const photoTouch=useRef<{id:number;x:number;y:number;at:number;origin:Point;active:boolean;node:HTMLElement;stage:HudHudRect;card:HudHudRect}|null>(null);
+ const drag=useRef<{kind:HudHudCardKind;id:number;x:number;y:number;origin:Point;breached?:boolean}|null>(null);
+ const photoTouch=useRef<{id:number;x:number;y:number;at:number;origin:Point;active:boolean;node:HTMLElement;stage:HudHudRect;card:HudHudRect;breached?:boolean}|null>(null);
  const storage="1muslim:hudhud-card-positions:v1:"+storageKey;
  // A focused Home search field opens the iPhone software keyboard. Shrinking
  // Safari's visualViewport must never be interpreted as a photo drag/drop.
@@ -154,6 +155,15 @@ export function useHudHudCardPositions(storageKey:string){
   * plus 12px breathing room; never add the old 76%-of-stage blank space.
   * The always-mounted zero-height spacer fixes the boundary as pages shift.
   */
+ // The media's lower boundary follows the pricing row, NOT Safari scrolling.
+ const mediaPricingBottom=():number|null=>{
+  const root=stageRef.current;
+  if(!root?.classList.contains("shcStableRoot"))return null;
+  const active=(el:HTMLElement|null)=>el&&el.getClientRects().length&&
+   getComputedStyle(el).visibility!=="hidden"?el.getBoundingClientRect().bottom:null;
+  return active(root.querySelector<HTMLElement>(".shcTierChooser"))??
+   active(root.parentElement?.querySelector<HTMLElement>(".shcEditorialOffers")||null);
+ };
  // Convert a prospective position into a point where the ENTIRE media card
  // stays within the visible Safari screen, not just the internal stage. This
  // also corrects formerly saved coordinates that left a photo off the left edge.
@@ -165,8 +175,14 @@ export function useHudHudCardPositions(storageKey:string){
   const left=viewport?.offsetLeft??0,top=viewport?.offsetTop??0;
   const right=left+(viewport?.width||window.innerWidth);
   const bottom=top+(viewport?.height||window.innerHeight);
-  return hudHudClampCardToViewport(clean(candidate,kind),positionsRef.current[kind],
+  const visible=hudHudClampCardToViewport(clean(candidate,kind),positionsRef.current[kind],
    stage,card,{left,top,right,bottom},9);
+  // Preserve the horizontal visible-screen bounds. For media, vertical
+  // permission follows the current membership row, not visualViewport.
+  if(root.classList.contains("shcStableRoot"))
+   return hudHudHomeMediaBound({...clean(candidate,kind),x:visible.x},
+    positionsRef.current.media,stage,card,mediaPricingBottom()).point;
+  return visible;
  };
  const reserveFor=(point:Point,dock:Dock)=>{
   if(dock!=="below")return 0;
@@ -221,6 +237,11 @@ export function useHudHudCardPositions(storageKey:string){
    const dx=event.clientX-gesture.x;
    const requested=clean({x:gesture.origin.x+dx/width,
     y:gesture.origin.y+(event.clientY-gesture.y)/height},kind);
+   if(kind==="media"&&stageRef.current?.classList.contains("shcStableRoot")){
+    const stage=rect(stageRef.current),card=elementFor("media");
+    if(card)gesture.breached=hudHudHomeMediaBound(requested,
+     positionsRef.current.media,stage,rect(card),mediaPricingBottom()).overBoundary;
+   }
    update({...positionsRef.current,[kind]:onScreen(kind,requested)});
    // Slight natural pickup tilt; the SAME motion works for image and speech.
    setTilt(old=>({...old,[kind]:clamp(dx/width*9,-3.5,3.5)}));
@@ -230,11 +251,12 @@ export function useHudHudCardPositions(storageKey:string){
    event.preventDefault();event.stopPropagation();
    const raw=positionsRef.current[kind];
    const target=landingFor(kind,raw,event.clientY);
-   update({...positionsRef.current,[kind]:onScreen(kind,target.point)});
+   const snapHome=kind==="media"&&Boolean(drag.current?.breached);
+   update({...positionsRef.current,[kind]:snapHome?{x:0,y:0}:onScreen(kind,target.point)});
    if(kind==="text"){setTextDock(target.dock);setBelowSpace(target.reserve)}
    drag.current=null;
    setTilt(old=>({...old,[kind]:0}));
-   glide(kind,target.detour);
+   glide(kind,snapHome||target.detour);
    setDragging(null);
    try{if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId)}catch{}
    save(kind==="text"?target.dock:textDock);
@@ -347,13 +369,22 @@ export function useHudHudCardPositions(storageKey:string){
    const width=current.stage.width||1,height=current.stage.height||1;
    const viewport=window.visualViewport;
    const left=viewport?.offsetLeft??0,top=viewport?.offsetTop??0;
-   const next=hudHudClampCardToViewport(clean({
-    x:current.origin.x+dx/width,y:current.origin.y+dy/height
-   },"media"),current.origin,current.stage,current.card,{
-    left,top,right:left+(viewport?.width||window.innerWidth),
-    bottom:top+(viewport?.height||window.innerHeight)
-   },9);
-   update({...positionsRef.current,media:next});
+   const requested=clean({x:current.origin.x+dx/width,
+    y:current.origin.y+dy/height},"media");
+   const horizontal=hudHudClampCardToViewport(requested,current.origin,
+    current.stage,current.card,{
+     left,top,right:left+(viewport?.width||window.innerWidth),
+     bottom:top+(viewport?.height||window.innerHeight)
+    },9);
+   // Freeze stage geometry at the original contact; scrolling can move
+   // the entire document but never enlarge this media's lower limit.
+   const relativeBottom=mediaPricingBottom();
+   const pricingAtTouch=relativeBottom===null?null:
+    current.stage.top+(relativeBottom-rect(root).top);
+   const bounded=hudHudHomeMediaBound({...requested,x:horizontal.x},
+    current.origin,current.stage,current.card,pricingAtTouch);
+   current.breached=bounded.overBoundary;
+   update({...positionsRef.current,media:bounded.point});
    setTilt(old=>({...old,media:clamp(dx/width*7,-2,2)}));
    if(event.cancelable)event.preventDefault();
    event.stopPropagation();
@@ -371,14 +402,11 @@ export function useHudHudCardPositions(storageKey:string){
    const target=landingFor("media",positionsRef.current.media,event.clientY);
    const viewport=window.visualViewport;
    const left=viewport?.offsetLeft??0,top=viewport?.offsetTop??0;
-   const final=hudHudClampCardToViewport(clean(target.point,"media"),
-    current.origin,current.stage,current.card,{
-     left,top,right:left+(viewport?.width||window.innerWidth),
-     bottom:top+(viewport?.height||window.innerHeight)
-    },9);
+   // A release never goes through a second viewport-Y clamp.
+   const final=current.breached?{x:0,y:0}:onScreen("media",target.point);
    update({...positionsRef.current,media:final});
    setTilt(old=>({...old,media:0}));
-   setDragging(null);glide("media",target.detour);save(textDock);
+   setDragging(null);glide("media",Boolean(current.breached)||target.detour);save(textDock);
    try{if(current.node.hasPointerCapture(event.pointerId))current.node.releasePointerCapture(event.pointerId)}catch{}
    if(event.cancelable)event.preventDefault();
    event.stopPropagation();
