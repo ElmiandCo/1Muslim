@@ -10,7 +10,9 @@ import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusSta
 import SearchHudHudCardStack from "./SearchHudHudCardStack";
 import SearchHomeTopResults from "./SearchHomeTopResults";
 
-type Props={question:string;requestId:number;voiceOn:boolean;onOpenResults:(query:string)=>void};
+type Props={question:string;requestId:number;voiceOn:boolean;onOpenResults:(query:string)=>void;
+ registerMicToggle?:(toggle:(()=>void)|null)=>void;
+ onMicStateChange?:(active:boolean,status:string)=>void;};
 
 /**
  * Guest Search stays on the same Mustang Home canvas. A submitted question
@@ -18,7 +20,7 @@ type Props={question:string;requestId:number;voiceOn:boolean;onOpenResults:(quer
  * route; the separate classic results view opens only through an explicit
  * "All search results" action. No invented images, links or search results.
  */
-export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpenResults}:Props){
+export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpenResults,registerMicToggle,onMicStateChange}:Props){
  const [line,setLine]=useState<HudHudLine|null>(null);
  // Voice requests stay in this visit only. The existing Search Home keyboard
  // retains exclusive ownership of typed questions and account navigation.
@@ -85,6 +87,16 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
   },
   onStop:()=>stop()
  });
+ // Register the ACTUAL mic handler with the shared guest header. The browser
+ // requires recognition.start() to run synchronously during the tap gesture,
+ // not from an effect after a state update.
+ useEffect(()=>{
+  registerMicToggle?.(dictation.toggle);
+  return()=>registerMicToggle?.(null);
+ },[registerMicToggle,dictation.toggle]);
+ useEffect(()=>{
+  onMicStateChange?.(dictation.active,dictation.status);
+ },[dictation.active,dictation.status,onMicStateChange]);
  const clearVoiceRequest=()=>{
   setVoiceRequest(null);
  };
