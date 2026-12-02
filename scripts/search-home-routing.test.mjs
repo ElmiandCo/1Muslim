@@ -571,11 +571,14 @@ test("global wrapper never gates sign-in, Search Home or browser navigation behi
 test("checkout remains honest and unauthenticated access remains subject to server policy",()=>{
  const gate=read("app/components/GlobalCinematicAccess.tsx");
  const page=read("app/membership/page.tsx");
+ const preview=read("app/membership/MembershipCheckoutPreview.tsx");
  assert.match(gate,/server-side auth and billing remain unchanged/);
- assert.match(page,/\$1\.00/);
- assert.match(page,/\$15\.99/);
- assert.match(page,/\$100\.00/);
+ assert.match(page,/<MembershipCheckoutPreview\/>/);
+ assert.match(preview,/\$1\.00/);
+ assert.match(preview,/\$5\.99/);
+ assert.match(preview,/\$9\.99\/month/);
+ assert.match(preview,/\$100\.00/);
  assert.match(page,/Secure checkout is being updated/);
- assert.match(page,/not yet available through verified live checkout/);
- assert.doesNotMatch(page,/stripe\/checkout|paymentIntent|Start subscription|charge/);
+ assert.match(preview,/Checkout preview only/);
+ assert.doesNotMatch(preview,/fetch\(|stripe\/checkout|paymentIntent|checkout\.sessions/);
 });
