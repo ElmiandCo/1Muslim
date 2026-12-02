@@ -6,7 +6,7 @@ import {isHudHudSocialOnlyQuery,publicPlaceImageQuery,publicPhotoMatchesResult}
 
 test("Salam, thanks and microphone acknowledgments never trigger unrelated web listings",()=>{
  for(const text of ["Assalamu Alaikum!","As-salamu alaykum","Wa alaykum assalam",
-  "Hello HudHud","good morning","Thank you","Are you listening?"]){
+  "Hello HudHud","good morning","Thank you","Are you listening?","you","Okay","wait"]){
   assert.equal(isHudHudSocialOnlyQuery(text),true,text);
  }
  for(const text of ["What does assalamu alaikum mean?","Chinese restaurants in Moreno Valley",
