@@ -243,6 +243,6 @@ export default function SearchHudHudCardStack({
     <span>{tier.name}</span><strong>{tier.rate}<small> / {tier.period}</small></strong>
    </Link>)}
  </nav>}
- {drag.belowSpace>0&&<div className="shcBelowCardReserve" style={{height:drag.belowSpace}} aria-hidden="true"/>}
+ <div className="shcBelowCardReserve" style={{height:drag.belowSpace,transitionDuration:drag.landing.text==="reroute"?"700ms":"500ms"}} aria-hidden="true"/>
  </>;
 }

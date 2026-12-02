@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useRef,useState,type CSSProperties,type KeyboardEvent,type PointerEvent} from "react";
-import {hudHudMagneticLanding,type HudHudRect} from "../lib/hudhud-card-magnetic-landing";
+import {hudHudMagneticLanding,hudHudRequiredBelowSpace,type HudHudRect} from "../lib/hudhud-card-magnetic-landing";
 
 export type HudHudCardKind="media"|"text";
 type Point={x:number;y:number};
@@ -11,7 +11,7 @@ const zero=():Positions=>({media:{x:0,y:0},text:{x:0,y:0}});
 const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n));
 const valid=(v:unknown):v is Point=>Boolean(v&&typeof v==="object"&&Number.isFinite((v as Point).x)&&Number.isFinite((v as Point).y));
 const clean=(v:Point,kind:HudHudCardKind):Point=>({
- x:clamp(v.x,-.65,.65),y:clamp(v.y,-.7,kind==="text"?1.55:.42)
+ x:clamp(v.x,-.65,.65),y:clamp(v.y,-.7,kind==="text"?2.35:.42)
 });
 const rect=(element:Element):HudHudRect=>{
  const b=element.getBoundingClientRect();
@@ -32,6 +32,7 @@ export function useHudHudCardPositions(storageKey:string){
  const [landing,setLanding]=useState<Record<HudHudCardKind,Landing>>({media:null,text:null});
  const landingTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const [textDock,setTextDock]=useState<Dock>("above");
+ const [belowSpace,setBelowSpace]=useState(0);
  const [front,setFront]=useState<HudHudCardKind>("text");
  const drag=useRef<{kind:HudHudCardKind;id:number;x:number;y:number;origin:Point}|null>(null);
  const storage="1muslim:hudhud-card-positions:v1:"+storageKey;
@@ -45,7 +46,7 @@ export function useHudHudCardPositions(storageKey:string){
     dock=stored.textDock==="below"?"below":"above";
    }
   }catch{}
-  update(next);setTextDock(dock);
+  update(next);setTextDock(dock);setBelowSpace(0);
   drag.current=null;setDragging(null);setTilt({});setLanding({media:null,text:null});setFront("text");
  },[storage]);
  useEffect(()=>{
@@ -63,7 +64,7 @@ export function useHudHudCardPositions(storageKey:string){
  };
  const reset=()=>{
   if(landingTimer.current!==null)clearTimeout(landingTimer.current);
-  update(zero());setTilt({});setLanding({media:null,text:null});setTextDock("above");save("above");
+  update(zero());setTilt({});setLanding({media:null,text:null});setTextDock("above");setBelowSpace(0);save("above");
  };
  const elementFor=(kind:HudHudCardKind):HTMLElement|null=>{
   const root=stageRef.current;
@@ -72,10 +73,26 @@ export function useHudHudCardPositions(storageKey:string){
   const prefix=root.classList.contains("shcStableRoot")?(overlay?".shcStoryOverlay ":".shcStack "):"";
   return root.querySelector<HTMLElement>(prefix+(kind==="media"?(overlay||!prefix?".hldMedia":".shcPhotoEntrance"):(overlay||!prefix?".hldText":".shcVoiceEntrance")));
  };
- const landingFor=(kind:HudHudCardKind,requested:Point)=>{
+ /**
+  * Reserve only the speech card's actual overflow past the next section,
+  * plus 12px breathing room; never add the old 76%-of-stage blank space.
+  * The always-mounted zero-height spacer fixes the boundary as pages shift.
+  */
+ const reserveFor=(point:Point,dock:Dock)=>{
+  if(dock!=="below")return 0;
+  const root=stageRef.current,element=elementFor("text");
+  if(!root||!element)return 0;
+  const bounds=rect(root),card=rect(element);
+  const at=positionsRef.current.text;
+  const spacer=root.parentElement?.querySelector<HTMLElement>(".shcBelowCardReserve");
+  const spacerTop=spacer?spacer.getBoundingClientRect().top:bounds.top+bounds.height;
+  const landedBottom=card.top-at.y*bounds.height+point.y*bounds.height+card.height;
+  return hudHudRequiredBelowSpace(landedBottom,spacerTop);
+ };
+ const landingFor=(kind:HudHudCardKind,requested:Point,releaseY?:number)=>{
   const root=stageRef.current;
   const element=elementFor(kind);
-  if(!root||!element)return {point:clean(requested,kind),detour:false,dock:"above" as Dock};
+  if(!root||!element)return {point:clean(requested,kind),detour:false,dock:"above" as Dock,reserve:0};
   const rootBox=rect(root),box=rect(element);
   const peer=elementFor(kind==="text"?"media":"text");
   const stageIsHome=root.classList.contains("shcStableRoot");
@@ -87,9 +104,9 @@ export function useHudHudCardPositions(storageKey:string){
   const result=hudHudMagneticLanding({
    kind,desired:clean(requested,kind),current:positionsRef.current[kind],
    stage:rootBox,card:box,peer:peer?rect(peer):null,row,
-   membershipButtons:stageIsHome
+   membershipButtons:stageIsHome,releaseY
   });
-  return result;
+  return {...result,reserve:kind==="text"?reserveFor(result.point,result.dock):belowSpace};
  };
  const glide=(kind:HudHudCardKind,rerouted:boolean)=>{
   setLanding(old=>({...old,[kind]:rerouted?"reroute":"normal"}));
@@ -122,9 +139,9 @@ export function useHudHudCardPositions(storageKey:string){
    if(drag.current?.id!==event.pointerId)return;
    event.preventDefault();event.stopPropagation();
    const raw=positionsRef.current[kind];
-   const target=landingFor(kind,raw);
+   const target=landingFor(kind,raw,event.clientY);
    update({...positionsRef.current,[kind]:clean(target.point,kind)});
-   if(kind==="text")setTextDock(target.dock);
+   if(kind==="text"){setTextDock(target.dock);setBelowSpace(target.reserve)}
    drag.current=null;
    setTilt(old=>({...old,[kind]:0}));
    glide(kind,target.detour);
@@ -146,7 +163,7 @@ export function useHudHudCardPositions(storageKey:string){
    event.preventDefault();event.stopPropagation();setFront(kind);
    const target=landingFor(kind,next);
    update({...positionsRef.current,[kind]:clean(target.point,kind)});
-   if(kind==="text")setTextDock(target.dock);
+   if(kind==="text"){setTextDock(target.dock);setBelowSpace(target.reserve)}
    glide(kind,target.detour);
    save(kind==="text"?target.dock:textDock);
   };
@@ -167,7 +184,23 @@ export function useHudHudCardPositions(storageKey:string){
  };
  const moved=(kind:HudHudCardKind)=>dragging===kind||landing[kind]!==null||
   Math.abs(positions[kind].x)>.002||Math.abs(positions[kind].y)>.002;
- const belowSpace=textDock==="below"?Math.max(190,Math.round(size.height*.76)):0;
+ // Recalculate persisted blue-zone clearance when narration swaps the card
+ // height or the screen rotates, without changing the user's saved placement.
+ useEffect(()=>{
+  const root=stageRef.current;
+  if(!root)return;
+  let frame=0;
+  const refresh=()=>{
+   cancelAnimationFrame(frame);
+   frame=requestAnimationFrame(()=>{
+    setBelowSpace(textDock==="below"?reserveFor(positionsRef.current.text,"below"):0);
+   });
+  };
+  refresh();
+  const observer=new MutationObserver(refresh);
+  observer.observe(root,{attributes:true,attributeFilter:["data-presenting"]});
+  return()=>{observer.disconnect();cancelAnimationFrame(frame)};
+ },[textDock,storageKey,size.width,size.height]);
  return {stageRef,gripProps,style,moved,dragging,landing,textDock,belowSpace,front,setFront,reset};
 }
 export type HudHudCardPositions=ReturnType<typeof useHudHudCardPositions>;
