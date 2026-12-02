@@ -1,0 +1,33 @@
+name: HudHud Command Center downstream auto-spacing
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths:
+      - app/search/layout.tsx
+      - app/search/HudHudCommandFlowGuard.tsx
+      - app/search/hudhud-command-flow-reserve.css
+      - app/lib/hudhud-command-flow-space.ts
+      - scripts/hudhud-command-flow-space.test.mjs
+      - .github/workflows/hudhud-command-flow-space.yml
+permissions:
+  contents: read
+jobs:
+  dynamic-space-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Command Center downstream gap and exact-word narration
+        run: node --experimental-strip-types --test scripts/hudhud-command-flow-space.test.mjs scripts/hudhud-command-passage.test.mjs
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: Next production build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'ci-placeholder-anon-key' }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-publishable-key' }}
