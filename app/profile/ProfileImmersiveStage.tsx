@@ -11,8 +11,9 @@ export type ProfileSearchRequest={token:number;query:string;mode:"search"|"hudhu
 type HudHudPayload=HudHudAnswerMoment&{reply?:string;presentation?:HudHudLine["presentation"];verses?:HudHudLine["verses"];images?:HudHudLine["images"];matches?:HudHudLine["matches"];error?:string};
 
 /** The profile Home and full HudHud screen render the SAME response stage. */
-export default function ProfileImmersiveStage({request,onReply,onSettled,persist=true,showEmpty=true,speaking=false,spokenChars=0,storyboard=null,onStoryboardInterrupt,onStoryboardReplay}:{request:ProfileSearchRequest|null;onReply?:(answer:string,line:HudHudLine,index:number)=>void;onSettled?:()=>void;persist?:boolean;showEmpty?:boolean;speaking?:boolean;spokenChars?:number;storyboard?:HudHudStoryboardPlayback|null;onStoryboardInterrupt?:()=>void;onStoryboardReplay?:()=>void}){
+export default function ProfileImmersiveStage({request,onReply,onError,onSettled,persist=true,showEmpty=true,speaking=false,spokenChars=0,storyboard=null,onStoryboardInterrupt,onStoryboardReplay}:{request:ProfileSearchRequest|null;onReply?:(answer:string,line:HudHudLine,index:number)=>void;onError?:(error:string,question:string)=>void;onSettled?:()=>void;persist?:boolean;showEmpty?:boolean;speaking?:boolean;spokenChars?:number;storyboard?:HudHudStoryboardPlayback|null;onStoryboardInterrupt?:()=>void;onStoryboardReplay?:()=>void}){
  const onReplyRef=useRef(onReply);onReplyRef.current=onReply;
+ const onErrorRef=useRef(onError);onErrorRef.current=onError;
  const onSettledRef=useRef(onSettled);onSettledRef.current=onSettled;
  const [lines,setLines]=useState<HudHudLine[]>([]);
  const [busy,setBusy]=useState(false);
@@ -29,7 +30,7 @@ export default function ProfileImmersiveStage({request,onReply,onSettled,persist
     try{
      const profileAvatar=await loadHudHudOwnAvatar();
      if(controller.signal.aborted)return;
-     if(!profileAvatar){setError("Sign in to see your own profile photo.");return}
+     if(!profileAvatar){const message="Sign in to see your own profile photo.";setError(message);onErrorRef.current?.(message,q);return}
      const assistant:HudHudLine={role:"assistant",content:"This is your profile photo. Tap it to edit your avatar.",
       profileAvatar};
      const next=[...historyRef.current,{role:"user",content:q} as HudHudLine,assistant].slice(-36);
@@ -37,7 +38,7 @@ export default function ProfileImmersiveStage({request,onReply,onSettled,persist
      onReplyRef.current?.(assistant.content,assistant,next.length-1);
      setLines(next);
     }catch{
-     if(!controller.signal.aborted)setError("Could not load your profile photo. Please try again.");
+     if(!controller.signal.aborted){const message="Could not load your profile photo. Please try again.";setError(message);onErrorRef.current?.(message,q)}
     }finally{
      if(!controller.signal.aborted){setBusy(false);onSettledRef.current?.()}
     }
@@ -81,13 +82,18 @@ export default function ProfileImmersiveStage({request,onReply,onSettled,persist
    }
    const webResult=await webPromise;
    if(controller.signal.aborted)return;
-   if(!webResult){setError(aiError||"Unable to search. Please try again.");setBusy(false);onSettledRef.current?.();return}
+   if(!webResult){
+    const message=aiError||"HudHud could not retrieve an explanation. Please try again.";
+    setError(message);onErrorRef.current?.(message,q);
+    setBusy(false);onSettledRef.current?.();return;
+   }
    const assistant:HudHudLine={role:"assistant",content:"Here is the top independent website result for your search.",webResult};
    const next=[...historyRef.current,{role:"user",content:q} as HudHudLine,assistant].slice(-36);
    historyRef.current=next;
    onReplyRef.current?.(assistant.content,assistant,next.length-1);
    setLines(next);setBusy(false);onSettledRef.current?.();
-   setError("HudHud's answer is unavailable, but this web result is ready.");
+   const message="HudHud's answer is unavailable, but a related web result is ready.";
+   setError(message);onErrorRef.current?.(message,q);
   })();
   return()=>controller.abort();
  },[request]);
