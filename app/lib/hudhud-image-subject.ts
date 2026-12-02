@@ -103,6 +103,15 @@ export function hudHudImageTopics(question:string,answer:string):string[]{
   /\b(?:america|american|united states|founding|constitution)\b/i.test(question+" "+answer)){
   topics.push("US Constitution");
  }
+ // Search explicit car MODELS separately when HudHud lists them.
+ // A generic Lamborghini search should not supply a Mustang or an Aventador
+ // photo for a passage specifically narrating a Lamborghini Urus.
+ const carModels=/\b(lamborghini\s+(?:urus|aventador|hurac[aá]n|revuelto|gallardo|murci[eé]lago|si[aá]n))\b/gi;
+ for(const match of answer.matchAll(carModels)){
+  const canonical=match[1].normalize("NFKD").replace(/[\u0300-\u036f]/g,"");
+  if(!topics.some(t=>t.toLowerCase()===canonical.toLowerCase()))topics.push(canonical);
+  if(topics.length>=10)break;
+ }
  // A numbered list can introduce more places than the first image. Extract
  // only bounded public landmark names, never arbitrary sentence fragments.
  for(const name of hudHudNamedSceneTopics(answer,12)){
