@@ -85,7 +85,7 @@ test("tier presentation is not a fake checkout, speech engine or scripture sourc
  assert.match(card,/scene\?\.kind==="image"/);
  assert.match(card,/chooseHudHudAmbientVisual\(hasReply\?\(line\?\.content\|\|narration\):plan\.atmosphere\)/);
  assert.doesNotMatch(card,/checkout\.sessions|paymentIntent|fetch\(|new Audio\(/i);
- assert.match(card,/setInterval\(\(\)=>setGalleryCycle/);
+ assert.match(card,/const cycleIdlePhoto=\(direction:number\)=>/);
  assert.doesNotMatch(card,/scripture from|new SpeechSynthesisUtterance|fake verse/i);
  assert.match(style,/shcStack\[data-has-reply="false"\]/);
  assert.match(style,/prefers-reduced-motion:reduce/);
@@ -127,7 +127,7 @@ test("topic visual results match question and never substitute unrelated Nature 
  assert.match(extractor,/spider\[ -\]\?man/);
  assert.match(style,/\.shcTripleGallery/);
  assert.match(style,/\.shcGalleryTallRight/);
- assert.match(card,/onTouchEnd=\{event=>onTouchEnd/);
+ assert.match(card,/onTouchEnd=\{event=>\{const touch=event\.changedTouches\[0\]/);
  assert.match(card,/sourceImages\.slice\(1\+\(galleryPage-1\)\*3,1\+galleryPage\*3\)/);
  assert.match(style,/\.shcStack\[data-has-reply="true"\] \.shcPhotoEntrance\{/);
  assert.match(style,/\.shcPriceLink/);
