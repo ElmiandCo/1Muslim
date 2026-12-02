@@ -58,12 +58,13 @@ test("photo mosaics promote their selected source and Hero can be swiped",()=>{
  assert.match(homeCss,/\.shcTripleGallery>\.shcGalleryChoice img\{/);
  assert.match(homeCss,/object-fit:contain;object-position:center/);
 });
-test("six-dot photo grip toggles size and docks; body drag and speech grip remain",()=>{
+test("six-dot grip toggles size; full photo holds Y, body tap resets magnetic layout",()=>{
  const hook=read("app/components/useHudHudCardPositions.ts");
  assert.match(hook,/const \[mediaCompact,setMediaCompact\]=useState\(true\)/);
  assert.match(hook,/onClick:\(event:MouseEvent<HTMLButtonElement>\)=>\{event\.stopPropagation\(\);toggleMedia\(\)\}/);
- assert.match(hook,/media:\{x:0,y:0\}/);
- assert.match(hook,/if\(stillTap\)setFront\("media"\)/);
+ assert.match(hook,/media:\{x:0,y:positionsRef\.current\.media\.y\}/);
+ assert.match(hook,/if\(!mediaCompact\|\|moved\)reset\(\)/);
+ assert.match(hook,/else toggleMedia\(\)/);
  assert.match(hook,/hudHudShouldDragPhoto\(dx,dy,performance\.now\(\)-current\.at\)/);
  assert.match(hook,/const start=\(event:PointerEvent<HTMLButtonElement>\)=>/);
  assert.match(hook,/kind==="media"\?\(mediaCompact\?"\.94":"1"\)/);
