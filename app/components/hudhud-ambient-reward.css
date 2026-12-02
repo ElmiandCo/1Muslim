@@ -28,3 +28,11 @@
 @media(prefers-reduced-motion:reduce){.hudhudMoments *{animation:none!important;transition:none!important}.hudhudEdgeLight{opacity:.25}.hudhudRewardMoment{opacity:1;transform:translateX(-50%)}.hudhudRewardSparks{display:none}}
 @media(max-width:480px){.hudhudRewardMoment{top:15vh;width:min(90vw,330px);min-height:195px;padding:18px 19px 14px}.hudhudRewardAmount{font-size:48px}}
 @media(forced-colors:active){.hudhudEdgeLight,.hudhudRewardSparks,.hudhudRewardHalo{display:none}.hudhudRewardMoment{background:Canvas;color:CanvasText;border:2px solid CanvasText}}
+
+/* HudHud chooses a gentler glow for thoughtful questions; deep multi-factor
+   questions receive an additional luminous gold ring without extra sound. */
+.hudhudRewardDeep{box-shadow:0 8px 45px rgba(8,51,44,.22),0 0 0 2px rgba(212,160,69,.2),0 0 60px rgba(218,178,82,.25)}
+.hudhudRewardDeep .hudhudRewardHalo{border-color:rgba(214,170,70,.5);animation-duration:3.1s}
+.hudhudRewardDeep .hudhudRewardBird{box-shadow:0 6px 25px rgba(212,161,64,.3);background:radial-gradient(circle at 30% 22%,#fffce8,#ffe6a1 65%,#e6bd68)}
+.hudhudRewardDeep .hudhudRewardSparks span:nth-child(even){height:5px;width:13px;border-radius:3px;background:linear-gradient(90deg,#e3b45b,#fff9d7);transform-origin:center}
+@media(prefers-reduced-motion:reduce){.hudhudRewardDeep .hudhudRewardHalo{animation:none;display:none}}
