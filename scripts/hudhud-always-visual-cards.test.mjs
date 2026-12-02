@@ -7,7 +7,7 @@ const read=(p)=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 test("every sourced HudHud scene uses genuine media or an honest source-free topic panel",()=>{
  const c=read("app/components/HudHudLayeredPresentation.tsx");
  const css=read("app/components/hudhud-layered-presentation.css");
- assert.match(c,/photo\?"photo":"bird"/);
+ assert.match(c,/photo\?"photo":"topic"/);
  assert.match(c,/className="hldTopicCanvas"/);
  assert.match(c,/src="\/assets\/hudhud-logo\.PNG"/);
  assert.match(c,/className="hldContextCard"/);
@@ -20,7 +20,7 @@ test("every sourced HudHud scene uses genuine media or an honest source-free top
 
 test("large image gallery only appears after explicit expansion",()=>{
  const c=read("app/components/HudHudLayeredPresentation.tsx");
- assert.match(c,/mediaExpanded&&mediaPhotos\.length>=3/);
+ assert.match(c,/mediaExpanded&&mediaPhotos\.length>=2/);
  assert.match(c,/setMediaExpanded\(value=>!value\)/);
  assert.match(c,/aria-expanded=\{mediaExpanded\}/);
  assert.match(c,/Back to cards/);
