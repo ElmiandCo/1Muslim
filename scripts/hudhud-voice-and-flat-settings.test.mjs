@@ -35,7 +35,7 @@ test("speaker icon lives on top-left Search, status only once when muted",()=>{
  assert.match(guest,/className="dsUtilityButton dsGuestVoice"/);
  assert.match(member,/firstHudHudMuteNotice\(\)/);
  assert.match(guest,/firstHudHudMuteNotice\(\)/);
- assert.ok(member.includes('window.setTimeout(()=>setVoiceError(""),2000)'));
+ assert.match(member,/voiceError\.startsWith\("Did you mean:"\)\?8000:2000/);
  assert.doesNotMatch(member,/Voice stopped\. Tap the mic/);
 });
 
