@@ -10,7 +10,7 @@ test("Search Home starts with the new layered HudHud welcome design before quest
  assert.match(home,/import HomeHudHudAccessGate/);
  assert.match(home,/accessChoice==="show"/);
  assert.match(home,/<HomeHudHudAccessGate onYes=/);
- assert.ok(home.indexOf('accessChoice==="show"')<home.indexOf('if(account==="member"&&!showAuth&&!submitted.trim())'));
+ assert.ok(home.indexOf('accessChoice==="show"')<home.indexOf('if(account==="member"&&!showAuth&&!fullResultsOpen'));
  assert.match(gate,/className="hgePhotoCard"/);
  assert.match(gate,/className="hgeQuranCard"/);
  assert.match(gate,/className="hgeDecision"/);
