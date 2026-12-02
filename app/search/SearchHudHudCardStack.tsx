@@ -54,37 +54,34 @@ export default function SearchHudHudCardStack({
  introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",onPause,onPlayFrom,onDescribeMedia
 }:Props){
  const [selectedPlan,setSelectedPlan]=useState(0);
- const [holdPresentation,setHoldPresentation]=useState(false);
- const [reviewPresentation,setReviewPresentation]=useState(false);
+ // A manual switch is attached to the exact answer. A new answer always
+ // displays its own presentation immediately, regardless of the old toggle.
+ const [membershipChoice,setMembershipChoice]=useState<{line:HudHudLine|null;open:boolean}>({line:null,open:false});
  const [galleryPage,setGalleryPage]=useState(0);
  // Rotate the *existing* Explore photographs only on the idle membership deck.
  // Answer/storyboard media and tier-card placement remain untouched.
  const [galleryCycle,setGalleryCycle]=useState({current:-1,previous:-1});
  const touchStart=useRef<number|null>(null);
  const hasReply=Boolean(line?.content.trim());
- // The original membership deck remains mounted, even after a voice reply.
- // HudHud's image + spoken copy crossfade OVER the same two-card area.
+ // Never automatically go back to a paywall/membership image after narration.
+ // The answer stays visible until the member *explicitly* chooses otherwise.
  const isAnswerMode=false;
  const live=preparing||speaking||Boolean(storyboard?.playing)||playbackPaused;
- useEffect(()=>{if(hasReply){setHoldPresentation(true);setReviewPresentation(false)}},[line]);
+ const showingMembership=hasReply&&membershipChoice.open&&membershipChoice.line===line;
+ const presentationVisible=hasReply&&!showingMembership;
  useEffect(()=>{
-  if(live||reviewPresentation||!hasReply)return;
-  const timer=window.setTimeout(()=>setHoldPresentation(false),1800);
-  return()=>window.clearTimeout(timer);
- },[live,reviewPresentation,hasReply,line]);
- const presentationVisible=hasReply&&(live||holdPresentation||reviewPresentation);
- useEffect(()=>{
-  if(isAnswerMode)return;
+  // No membership photo rotation hidden beneath a live or completed story.
+  if(isAnswerMode||presentationVisible)return;
   const interval=window.setInterval(()=>setGalleryCycle(old=>({
    previous:old.current,current:(old.current+1)%HOME_GALLERY_PHOTOS.length
   })),3000);
   return()=>window.clearInterval(interval);
- },[isAnswerMode]);
+ },[isAnswerMode,presentationVisible]);
  useEffect(()=>{
-  if(isAnswerMode)return;
+  if(isAnswerMode||presentationVisible)return;
   // Warm the next photo, avoiding a blank frame on slow mobile connections.
   const next=new Image();next.src=HOME_GALLERY_PHOTOS[(galleryCycle.current+1)%HOME_GALLERY_PHOTOS.length].imageUrl;
- },[galleryCycle.current,isAnswerMode]);
+ },[galleryCycle.current,isAnswerMode,presentationVisible]);
  const topicImages=useHudHudTopicImages(question,hasReply?"":line?.content||"",Boolean(line?.images?.length));
  useEffect(()=>setGalleryPage(0),[question,line]);
  const plan=MEMBERSHIPS[selectedPlan]??MEMBERSHIPS[0];
@@ -202,13 +199,13 @@ export default function SearchHudHudCardStack({
     speaking={speaking} listening={listening} playbackPaused={playbackPaused}
     fallbackPhoto={photoUrl?{src:photoUrl,title:currentPhoto?.title||"Related photograph",source:currentPhoto?.source}:null}
     onPause={onPause}
-    onPlayFrom={index=>{setReviewPresentation(false);setHoldPresentation(true);onPlayFrom?.(index)}}
+    onPlayFrom={index=>{setMembershipChoice({line,open:false});onPlayFrom?.(index)}}
     onDescribeMedia={onDescribeMedia}/>
-   {reviewPresentation&&<button type="button" className="shcStoryClose"
-     onClick={()=>{setReviewPresentation(false);setHoldPresentation(false)}}>Return to memberships</button>}
+   {!live&&presentationVisible&&<button type="button" className="shcStoryClose"
+     onClick={()=>setMembershipChoice({line,open:true})}>View memberships</button>}
   </div>}
- {hasReply&&!presentationVisible&&<button type="button" className="shcStoryReview"
-   aria-label="Reopen and swipe through HudHud's last story"
-   onClick={()=>{setReviewPresentation(true);setHoldPresentation(true)}}>↶ Review HudHud's story</button>}
+ {hasReply&&showingMembership&&<button type="button" className="shcStoryReview"
+   aria-label="Return to HudHud's latest story"
+   onClick={()=>setMembershipChoice({line,open:false})}>↶ Return to HudHud's story</button>}
  </div>;
 }
