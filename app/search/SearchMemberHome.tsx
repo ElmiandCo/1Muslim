@@ -5,6 +5,7 @@ import {useEffect,useRef,useState,type FormEvent,type CSSProperties} from "react
 import {createClient} from "../../utils/supabase/client";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
+import {hudHudThoughtfulQuestion} from "../lib/hudhud-conversation-flow";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import SearchFeatureRails from "./SearchFeatureRails";
@@ -417,6 +418,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   stopRecognition();stopAudio();setHomeStoryboard(null);homeImageReply.current=null;
   userInput.current?.blur();setFocused(false);setSearch("");
   setVoiceError("");setThinking(true);setCardReply(null);
+  if(voiceOnRef.current&&hudHudThoughtfulQuestion(question))voicePlayer.current?.playExcitedChirp();
   // Fetch the independent web results while HudHud presents the Home answer.
   // They are reused if the member opens the full search results view.
   if(action?.kind==="my-avatar"){
