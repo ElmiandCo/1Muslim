@@ -4,8 +4,12 @@ on:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
+      - app/search/page.tsx
       - app/search/search-feature-rails.css
       - app/search/search-guest-editorial.css
+      - app/search/search-hudhud-cards.css
+      - app/components/HudHudLayeredPresentation.tsx
+      - app/components/hudhud-layered-presentation.css
       - scripts/search-home-compact-restore.test.mjs
       - .github/workflows/search-home-compact-restore.yml
   push:
