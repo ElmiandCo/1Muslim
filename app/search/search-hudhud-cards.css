@@ -594,3 +594,33 @@
  .shcStableRoot,.shcStableRoot>.shcStack,.shcStableRoot>.shcStoryOverlay,
  .shcStableRoot .shcStoryReview{transition:none!important}
 }
+
+/* Membership cards and live HudHud story share ONE saved layout. Dragging
+ * the two original cards doesn't unmount or reflow either one. */
+.shcStableRoot .shcPhotoEntrance>.hldDragGrip{
+ left:11px;top:11px;right:auto;bottom:auto;pointer-events:auto;z-index:17;
+}
+.shcStableRoot .shcVoiceFloat>.hldDragGrip{
+ top:8px;right:8px;left:auto;bottom:auto;pointer-events:auto;z-index:17;
+ width:29px;height:29px;min-width:29px;min-height:29px;border-color:#d8eae2;
+}
+.shcStableRoot .shcPhotoEntrance[data-card-dragged="true"]{
+ transform:translate3d(var(--hld-drag-x,0px),var(--hld-drag-y,0px),0)!important;
+ animation:none!important;
+}
+.shcStableRoot .shcVoiceEntrance[data-card-dragged="true"]{
+ transform:translate3d(var(--hld-drag-x,0px),var(--hld-drag-y,0px),0) rotate(-2deg)!important;
+ animation:none!important;
+}
+.shcStableRoot [data-card-dragging="true"]{transition:none!important}
+.shcStableRoot[data-front="media"] .shcPhotoEntrance{z-index:6!important}
+.shcStableRoot[data-front="media"] .shcVoiceEntrance{z-index:2!important}
+.shcStableRoot[data-front="text"] .shcVoiceEntrance{z-index:6!important}
+.shcStableRoot[data-front="text"] .shcPhotoEntrance{z-index:2!important}
+.shcWelcomeCopy{overflow:auto;max-height:100%}
+.shcWelcomeCopy p{font-size:clamp(13px,2vw,18px);line-height:1.55;color:#274c42}
+.shcWelcomeCopy mark{background:rgba(115,190,149,.18);color:inherit;border-radius:3px}
+.shcWelcomeCopy span{color:#8ba49a}
+@media(prefers-reduced-motion:reduce){
+ .shcStableRoot [data-card-dragged="true"]{transition:none!important}
+}
