@@ -28,7 +28,6 @@
  padding:0 clamp(12px,2.3vw,18px);
  width:min(var(--smh-fit-width),100%);
 }
-.smhPage.smhEditorialFit .smhWelcome :global(.unused){display:initial}
 /* Keep member-customized drag coordinates and font size intact. Only shrink
  * the safe draggable name band, preserving the full interaction. */
 .smhPage.smhEditorialFit .smhWelcome [aria-label^="Pinch or drag anywhere"]{
