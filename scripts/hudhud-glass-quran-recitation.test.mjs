@@ -25,6 +25,8 @@ test("verified Arabic has its own scrollable cover, English is beneath it and no
  assert.match(stage,/className="hldVerseAudioControls"/);
  assert.match(stage,/scene\?\.kind==="verse"\?"ENGLISH TRANSLATION":verseData\?"HUDHUD EXPLAINS"/);
  assert.match(stage,/mediaKind==="photo"&&mediaPhotos\.length>1/);
+ assert.match(stage,/data-expanded=\{mediaExpanded&&mediaKind==="photo"/);
+ assert.match(stage,/href=\{"\/quran-library\?verse="\+encodeURIComponent\(verseData\.key\)\}/);
  assert.match(css,/\.hldDeck\[data-media="verse"\] \.hldQuranArt\{[\s\S]*?overflow:auto/);
  assert.match(css,/\.hldDeck\[data-media="verse"\] \.hldQuranArt \.hudVerseEnglish,[\s\S]*?\.hudVerseTranslationCredit\{display:none!important\}/);
  assert.match(css,/\.hldDeck\[data-media="verse"\] \.hldText/);
