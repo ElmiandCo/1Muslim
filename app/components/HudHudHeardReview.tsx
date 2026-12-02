@@ -35,6 +35,9 @@ type Props={
  onToggleMic?:()=>void;
  onToggleVoice?:()=>void;
  onStopSpeaking?:()=>void;
+ /** Optional replay transport wired by the owning playback surface. */
+ onPlaySpeaking?:()=>void;
+ canPlaySpeaking?:boolean;
  onClose?:()=>void;
 };
 
@@ -45,9 +48,34 @@ type Props={
 const briefCommand=/^(?:hud\s?hud[,.:! ]*)?(?:wait|stop|pause|hold on|resume|continue|cancel|never mind|no|yes)[.!? ]*$/i;
 const readable=(turn:HudHudHeardTurn)=>turn.text.replace(/\s+/g," ").trim();
 const timeOf=(at:number)=>new Date(at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+
+/** Premium vector control glyphs — no emoji, font icon or external asset. */
+type ControlGlyph="microphone"|"voice"|"mute"|"stop"|"play";
+function HudHudControlGlyph({kind}:{kind:ControlGlyph}){
+ return <svg className="hhrControlGlyph" viewBox="0 0 24 24" fill="none"
+  stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
+  aria-hidden="true" focusable="false">
+  {kind==="microphone"?<>
+   <rect x="9" y="3" width="6" height="11" rx="3"/>
+   <path d="M6 10.5v1.4a6 6 0 0 0 12 0v-1.4M12 18v3M8.75 21h6.5"/>
+  </>:kind==="voice"?<>
+   <path d="M4 9.5h4l4-3.5v12L8 14.5H4z"/>
+   <path d="M15.4 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>
+  </>:kind==="mute"?<>
+   <path d="M4 9.5h4l4-3.5v12L8 14.5H4z"/>
+   <path d="M17.5 9.5l4 4M21.5 9.5l-4 4"/>
+  </>:kind==="stop"?<>
+   <rect x="6.8" y="6.8" width="10.4" height="10.4" rx="2.2" fill="currentColor" stroke="none"/>
+   <rect x="4" y="4" width="16" height="16" rx="5" strokeWidth="1.2" opacity=".38"/>
+  </>:<>
+   <path d="M9 6.2c0-.75.84-1.2 1.47-.78l8.2 5.8a.95.95 0 0 1 0 1.56l-8.2 5.8C9.84 19 9 18.55 9 17.8V6.2z" fill="currentColor" stroke="none"/>
+   <circle cx="12" cy="12" r="9.3" strokeWidth="1.1" opacity=".34"/>
+  </>}
+ </svg>;
+}
 export default function HudHudHeardReview({
  liveTranscript,listening,heardTurns,state,voiceOn=true,interruptionReady=false,
- onToggleMic,onToggleVoice,onStopSpeaking,onClose
+ onToggleMic,onToggleVoice,onStopSpeaking,onPlaySpeaking,canPlaySpeaking=false,onClose
 }:Props){
  const [open,setOpen]=useState(false);
  const [expanded,setExpanded]=useState(false);
@@ -116,18 +144,26 @@ export default function HudHudHeardReview({
     <button type="button" className="hhrClose" aria-label="Close HudHud controls" onClick={()=>{setOpen(false);setEditing(null);onClose?.()}}>×</button>
    </header>
    <div className="hhrControlRow" role="group" aria-label="HudHud voice controls">
-    {onToggleMic&&<button type="button" className="hhrAction" onClick={onToggleMic}
-      aria-label={listening?"Pause microphone":"Start microphone"}>
-      <span className="hhrActionIcon" aria-hidden="true">{listening?"Ⅱ":"◉"}</span>
-      <span>{listening?"Pause mic":"Start mic"}</span>
-     </button>}
-    {onToggleVoice&&<button type="button" className="hhrAction" onClick={onToggleVoice}
-      aria-pressed={voiceOn} aria-label={voiceOn?"Mute HudHud's voice":"Enable HudHud's voice"}>
-      <span className="hhrActionIcon" aria-hidden="true">{voiceOn?"◖))":"◖"}</span>
-      <span>{voiceOn?"Voice on":"Voice off"}</span>
-     </button>}
-    {status==="speaking"&&onStopSpeaking&&<button type="button" className="hhrAction" onClick={onStopSpeaking}>
-      <span className="hhrActionIcon" aria-hidden="true">■</span><span>Stop</span>
+    <button type="button" className="hhrAction hhrActionMic" onClick={onToggleMic}
+      disabled={!onToggleMic} data-active={listening?"true":"false"}
+      aria-pressed={listening} aria-label={listening?"Pause HudHud microphone":"Start HudHud microphone"}
+      title={listening?"Pause microphone":"Start microphone"}>
+      <HudHudControlGlyph kind="microphone"/>
+    </button>
+    <button type="button" className="hhrAction hhrActionVoice" onClick={onToggleVoice}
+      disabled={!onToggleVoice} data-active={voiceOn?"true":"false"}
+      aria-pressed={voiceOn} aria-label={voiceOn?"Mute HudHud's voice":"Enable HudHud's voice"}
+      title={voiceOn?"Mute HudHud voice":"Enable HudHud voice"}>
+      <HudHudControlGlyph kind={voiceOn?"voice":"mute"}/>
+    </button>
+    {status==="speaking"?<button type="button" className="hhrAction hhrActionTransport hhrActionStop"
+      onClick={onStopSpeaking} disabled={!onStopSpeaking}
+      aria-label="Stop HudHud speaking" title="Stop HudHud speaking">
+      <HudHudControlGlyph kind="stop"/>
+     </button>:<button type="button" className="hhrAction hhrActionTransport hhrActionPlay"
+      onClick={onPlaySpeaking} disabled={!onPlaySpeaking||!canPlaySpeaking||!voiceOn}
+      aria-label="Play last HudHud response" title="Play last HudHud response">
+      <HudHudControlGlyph kind="play"/>
      </button>}
    </div>
    <div className="hhrSections">
