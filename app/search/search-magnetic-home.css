@@ -1,0 +1,189 @@
+/* 1Muslim magnetic Home composition, deliberately limited to the existing
+ * editorial Search Home. No new image, payment or narration components.
+ * Normal position: PHOTO → PRICES → HUDHUD TALK BOX → Explore.
+ * The shared Hook owns normalized drag positions and the 22px tier flex.
+ */
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"]{
+ --shc-tier-shift:0px;--shc-tour-shrink:0px;
+ height:calc(clamp(490px,70dvh,680px) - var(--shc-tour-shrink))!important;
+ min-height:0!important;margin:6px auto 14px!important;
+ overflow:visible;isolation:isolate;
+ transition:height .85s cubic-bezier(.22,.78,.25,1),margin .85s ease!important;
+}
+.smhPage.smhGuestMemberParity .dsGuestHudHome>.shcStableRoot[data-magnetic-home="true"]{
+ margin:6px auto 14px!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"]>.shcStack{
+ display:grid!important;
+ grid-template-columns:minmax(0,1fr);
+ grid-template-rows:minmax(190px,1fr) minmax(59px,auto) 148px;
+ gap:11px;align-content:stretch;
+ padding:0 0 20px;box-sizing:border-box;
+ overflow:visible!important;position:relative;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"]>.shcStack>.shcAtmosphere{
+ display:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"]>.shcStack>.shcPhotoEntrance{
+ grid-column:1;grid-row:1;
+ position:relative!important;inset:auto!important;
+ top:auto!important;right:auto!important;bottom:auto!important;left:auto!important;
+ width:100%!important;height:100%!important;max-width:none!important;min-height:0!important;
+ border-radius:23px;z-index:2!important;pointer-events:auto;
+ animation:none!important;transition:transform .95s cubic-bezier(.2,.78,.2,1),width .9s ease;
+ transform-origin:center center;touch-action:none;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"]>.shcStack>.shcPhotoEntrance .shcPhotoFloat{
+ height:100%;min-height:0;width:100%;border-radius:inherit;
+ animation:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"]>.shcStack>.shcTierChooser{
+ grid-column:1;grid-row:2;
+ position:relative!important;inset:auto!important;top:auto!important;bottom:auto!important;
+ left:auto!important;right:auto!important;width:100%!important;height:auto;
+ align-self:center;z-index:12!important;
+ translate:0 var(--shc-tier-shift);
+ transition:translate .72s cubic-bezier(.22,.78,.25,1)!important;
+ pointer-events:auto;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"]>.shcStack>.shcVoiceEntrance{
+ grid-column:1;grid-row:3;
+ position:relative!important;inset:auto!important;top:auto!important;bottom:auto!important;
+ left:auto!important;right:auto!important;width:100%!important;
+ height:100%!important;min-height:0!important;max-height:none!important;
+ border-radius:20px;z-index:35!important;
+ pointer-events:auto;touch-action:pan-y;
+ animation:none!important;translate:0 var(--shc-tier-shift);
+ transition:transform .75s cubic-bezier(.18,.76,.22,1),translate .72s cubic-bezier(.22,.78,.25,1);
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"]>.shcStack>.shcVoiceEntrance .shcVoiceFloat{
+ height:100%;min-height:0!important;max-height:100%;overflow:hidden;
+ border-radius:20px;animation:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"] .shcCommandCopy{
+ min-height:0;overflow-y:auto;overscroll-behavior:contain;
+ -webkit-overflow-scrolling:touch;
+}
+/* The talk box is always OVER the image, even after tapping media or while
+ * the full-width image is expanded. Preserve the six-dot and audio actions. */
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"][data-front="media"]>.shcStack>.shcVoiceEntrance,
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"][data-front="text"]>.shcStack>.shcVoiceEntrance{
+ z-index:35!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"]>.shcStack>.shcPhotoEntrance{
+ z-index:2!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"] .shcVoiceEntrance .hldDragGrip{
+ z-index:50!important;
+}
+/* Full photo keeps its Y slot, fills the actual viewport width and cannot
+ * be dragged until the user taps again to return to movable compact mode. */
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"][data-media-expanded="true"]>.shcStack>.shcPhotoEntrance{
+ width:calc(100vw - 16px)!important;max-width:none!important;
+ left:calc(50% - 50vw + 8px)!important;right:auto!important;
+ transform:translate3d(0,var(--hld-drag-y,0px),0) scale(1)!important;
+ pointer-events:auto;touch-action:pan-y;
+ z-index:2!important;cursor:pointer;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"][data-media-expanded="false"]>.shcStack>.shcPhotoEntrance{
+ cursor:grab;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"] .shcVoiceEntrance[data-card-dragging="true"]{
+ cursor:grabbing;touch-action:none;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"] .shcVoiceEntrance[data-card-dragged="true"]{
+ transform:translate3d(var(--hld-drag-x,0px),var(--hld-drag-y,0px),0)
+  rotate(var(--hld-drag-tilt,0deg)) scale(var(--hld-drag-scale,1))!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"] .shcPhotoEntrance[data-card-dragged="true"]{
+ transform:translate3d(var(--hld-drag-x,0px),var(--hld-drag-y,0px),0)
+  rotate(var(--hld-drag-tilt,0deg)) scale(var(--hld-drag-scale,1))!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"] .shcTierButton{
+ position:relative;z-index:1;
+}
+/* The handles fade after the onboarding demonstration. They are still
+ * keyboard-focusable and return on focus, hover or active movement. */
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"] .hldDragGrip{
+ animation:shcMagneticGripFade 7s 1.5s both!important;
+ transition:opacity .7s ease!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"] :is(.shcPhotoEntrance,.shcVoiceEntrance):is(:hover,:focus-within,[data-card-dragging="true"]) .hldDragGrip,
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"] .hldDragGrip:focus-visible{
+ animation:none!important;opacity:1!important;
+}
+@keyframes shcMagneticGripFade{
+ 0%,42%{opacity:1}
+ 100%{opacity:.16}
+}
+@media(max-width:650px){
+ .smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"]{
+  height:calc(clamp(475px,70dvh,615px) - var(--shc-tour-shrink))!important;
+  margin:3px auto 12px!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"]>.shcStack{
+  grid-template-rows:minmax(175px,1fr) minmax(57px,auto) 137px;
+  gap:10px;padding-bottom:17px;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"]>.shcStack>.shcVoiceEntrance{
+  border-radius:18px;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"]>.shcStack>.shcVoiceEntrance .shcVoiceFloat{
+  border-radius:18px;
+ }
+}
+/* First-visit visual tutorial: the compact photo visits four permitted
+ * corners with soft acceleration/deceleration; talk box rises over the image
+ * while the reserve below contracts a little, then everything resets.
+ * No rapid flashes. All motion can be skipped by reduced-motion settings. */
+@property --shc-tour-shrink{
+ syntax:"<length>";inherits:false;initial-value:0px;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"][data-magnet-tour="running"]{
+ animation:shcMagneticStageTour 8s cubic-bezier(.2,.72,.24,1) both!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"][data-magnet-tour="running"]>.shcStack>.shcPhotoEntrance{
+ animation:shcMagneticPhotoTour 8s cubic-bezier(.35,.65,.28,.94) both!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"][data-magnet-tour="running"]>.shcStack>.shcVoiceEntrance{
+ animation:shcMagneticTalkTour 8s cubic-bezier(.22,.78,.2,1) both!important;
+}
+@keyframes shcMagneticPhotoTour{
+ 0%,8%,96%,100%{translate:0 0;scale:1}
+ 22%{translate:-2.4% -1.4%;scale:.91}
+ 36%{translate:-2.4% 2.5%;scale:.91}
+ 50%{translate:2.4% 2.5%;scale:.91}
+ 64%{translate:2.4% -1.4%;scale:.91}
+ 84%{translate:0 0;scale:1}
+}
+@keyframes shcMagneticTalkTour{
+ 0%,27%,95%,100%{translate:0 var(--shc-tier-shift)}
+ 45%,70%{translate:0 calc(-1 * clamp(175px,27dvh,255px))}
+ 82%{translate:0 -20px}
+}
+@keyframes shcMagneticStageTour{
+ 0%,29%,93%,100%{--shc-tour-shrink:0px}
+ 45%,70%{--shc-tour-shrink:30px}
+ 82%{--shc-tour-shrink:12px}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"],
+ .smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"] :is(.shcPhotoEntrance,.shcVoiceEntrance,.shcTierChooser,.hldDragGrip){
+  animation:none!important;transition:none!important;scale:1!important;translate:none!important;
+ }
+}
+
+/* A live story retains its own intelligent stage sizing. In particular the
+ * Qur'an Arabic/English reading must never be squeezed into the idle deck. */
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"][data-presenting="true"]:has(.hldDeck[data-media="verse"]){
+ height:clamp(560px,77dvh,770px)!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"][data-presenting="true"]:has(.hldDeck[data-expanded="true"]){
+ height:clamp(520px,73dvh,710px)!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"][data-presenting="true"]:has(.hldDeck[data-media="none"]){
+ height:auto!important;min-height:132px!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"][data-presenting="true"] .hldDeck>.hldText .hldDragGrip{
+ z-index:50!important;
+}
