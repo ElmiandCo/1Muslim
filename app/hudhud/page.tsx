@@ -218,6 +218,7 @@ function HudHudPageInner(){
  const [queryContext,setQueryContext]=useState("");
  const [viewport,setViewport]=useState<{height:number;keyboardLift:number}|null>(null);
  const recognizer=useRef<Recognition|null>(null);
+ const dictationSilence=useRef<ReturnType<typeof setTimeout>|null>(null);
  const micPermissionRequest=useRef(0);
  const input=useRef<HTMLTextAreaElement>(null);
  const [composerExpanded,setComposerExpanded]=useState(false);
@@ -366,6 +367,7 @@ function HudHudPageInner(){
   return()=>{micPermissionRequest.current+=1};
  },[requestMicrophonePermission]);
  const stopVoice=useCallback((abort=false)=>{
+  if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
   const rec=recognizer.current;
   recognizer.current=null;
   if(rec){rec.onend=null;rec.onerror=null;rec.onresult=null;try{if(abort)rec.abort();else rec.stop()}catch{}}
@@ -754,10 +756,11 @@ function HudHudPageInner(){
  // Web Speech cannot run on every Safari configuration; manual stop remains.
  const bargeInActive=useHudHudBargeIn({
   enabled:readAloud&&autoListening&&!micPaused&&micAccess==="granted"&&pageVisible&&speaking
-   &&!busy&&!focused&&!exiting&&!menuOpen&&!settingsOpen&&!exhausted,
+   &&!busy&&!exiting&&!menuOpen&&!settingsOpen&&!exhausted,
   spokenText:lastVoiceReply.current?.text||"",
+  onInterim:(words)=>setDraft(words),
   onUtterance:(words)=>{
-   clearThinkingAck();cancelStoryboard();setDraft("");
+   clearThinkingAck();cancelStoryboard();setDraft(words);
    askRef.current(words);
   }
  });
@@ -785,7 +788,7 @@ function HudHudPageInner(){
   // with permission, while the page is visible and no voice reply is active.
   if(recognizer.current){if(mode==="manual"){setMicPaused(true);stopVoice(true)}return}
   if(mode==="manual")setMicPaused(false);
-  if(busy||exhausted||focused||speaking||speechPending||audioCooldown||document.hidden)return;
+  if(busy||exhausted||speaking||speechPending||audioCooldown||document.hidden)return;
   const host=window as RecognitionWindow;
   const Voice=host.SpeechRecognition||host.webkitSpeechRecognition;
   if(!Voice){
@@ -795,9 +798,9 @@ function HudHudPageInner(){
   }
   try{
    const rec=new Voice();
-   const prefix=mode==="manual"?draft.trim():"";
+   const prefix=draft.trim();
    voiceTranscript.current="";
-   rec.lang="en-US";rec.interimResults=true;rec.continuous=false;
+   rec.lang="en-US";rec.interimResults=true;rec.continuous=true;
    let completed=false;
    const voiceStart=performance.now();let lastBackchannel=voiceStart;
    rec.onresult=event=>{
@@ -823,14 +826,16 @@ function HudHudPageInner(){
     // transcript in the visible composer until recognition finishes.
     if(transcript.trim())window.dispatchEvent(new CustomEvent(HUDHUD_VOICE_INPUT_EVENT,{detail:{text:normalized,source:"full-hudhud"}}));
     // A complete utterance should send once, without requiring the user to tap.
-    if((hasFinal||hudHudWordCount(normalized)>=HUDHUD_MAX_INPUT_WORDS)&&!completed&&normalized.length>2){
-     completed=true;
-     try{rec.stop()}catch{}
+    if(dictationSilence.current)clearTimeout(dictationSilence.current);
+    if(!completed&&normalized.length>2){
+     if(hudHudWordCount(normalized)>=HUDHUD_MAX_INPUT_WORDS){completed=true;try{rec.stop()}catch{}}
+     else dictationSilence.current=setTimeout(()=>{completed=true;try{rec.stop()}catch{}},hasFinal?1400:1950);
     }
    };
    rec.onerror=event=>{
     if(recognizer.current!==rec)return;
     recognizer.current=null;setListening(false);
+    if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
     if(event.error==="aborted"||event.error==="no-speech")return;
     // Avoid infinite permission loops when Safari requires another tap.
     if(event.error==="not-allowed"||event.error==="service-not-allowed"){
@@ -847,8 +852,9 @@ function HudHudPageInner(){
    rec.onend=()=>{
     if(recognizer.current!==rec)return;
     recognizer.current=null;setListening(false);
+    if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
     const text=normalizeSpokenHudHudQuestion(voiceTranscript.current.trim());
-    if(text.length>2)window.setTimeout(()=>askRef.current(text),130);
+    if(text.length>2&&text!==prefix)window.setTimeout(()=>askRef.current(text),130);
     // An empty utterance is retried by the auto-listen effect, subject to
     // permission and pause controls. No empty API calls are made.
    };
@@ -949,7 +955,7 @@ function HudHudPageInner(){
    <form className="hudComposer" onSubmit={ask}>
     <div className={"hudInputPill"+(composerExpanded?" hudInputExpanded":"")}>
      <button className="hudPlus" type="button" aria-label="More HudHud actions" aria-expanded={actionsOpen} onClick={()=>setActionsOpen(!actionsOpen)}><Glyph name="plus"/></button>
-     <textarea ref={input} rows={1} inputMode="text" value={draft} maxLength={HUDHUD_MAX_INPUT_CHARS} autoComplete="off" aria-label="Ask HudHud" placeholder={exhausted?"Type a navigation command or exit":"Ask HudHud"} onFocus={()=>{setFocused(true);stopVoice(true);if(storyboard?.playing)cancelStoryboard()}} onBlur={()=>setFocused(false)} onChange={event=>setDraft(limitHudHudInput(event.target.value))}
+     <textarea ref={input} rows={1} inputMode="text" value={draft} maxLength={HUDHUD_MAX_INPUT_CHARS} autoComplete="off" aria-label="Ask HudHud" placeholder={exhausted?"Type a navigation command or exit":"Ask HudHud"} onFocus={()=>{setFocused(true);if(autoListening&&!micPaused&&micAccess==="granted")window.setTimeout(()=>startVoice("auto"),0)}} onBlur={()=>setFocused(false)} onChange={event=>setDraft(limitHudHudInput(event.target.value))}
       onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing&&window.matchMedia("(hover: hover) and (pointer: fine)").matches){event.preventDefault();void ask()}}}
       aria-busy={busy}/>
     </div>
