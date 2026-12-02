@@ -162,35 +162,91 @@
 }
 
 
-/* Signed-out Home uses the existing top utilities only, not the classic
- * Search/AI Overview header. The full Results page retains that header.
- * A small HudHud launcher keeps typing/voice available after removing the
- * duplicate Home search field. Do not disturb Sign In or checkout. */
+/* Signed-out Home keeps its original account/sound utilities and the
+ * EXISTING cinematic response cards; it has one usable search input, never
+ * a second classic All/AI Overview header or a duplicate HudHud button.
+ * The full Results page retains its own header and tabs. */
 .dsPage.dsHomeMode.dsGuestEditorialFit .dsHomeUtilities{
   min-height:47px;
   padding:calc(4px + env(safe-area-inset-top,0px)) 12px 5px;
   gap:8px;
 }
 .dsPage.dsHomeMode.dsGuestEditorialFit .dsHomeIntro{margin-top:5px}
-.dsPage.dsHomeMode.dsGuestEditorialFit .dsGuestHudHudLaunch{
-  width:40px;height:40px;min-height:40px;flex:0 0 40px;
-  display:grid;place-items:center;
-  border-radius:50%;
-  padding:3px;
-  color:#235c53;
-  background:transparent;
-  box-shadow:none;
+/* One search input above the Home's already-drag-enabled presentation.
+ * No page chrome, no extra wordmark, and no second HudHud brand button. */
+.dsPage.dsHomeMode.dsGuestEditorialFit .dsGuestHomeSearch{
+ display:flex;
+ align-items:center;
+ box-sizing:border-box;
+ gap:9px;
+ width:min(940px,calc(100% - 24px));
+ height:52px;min-height:52px;
+ padding:4px 5px 4px 17px;
+ margin:3px auto 6px;
+ border-radius:28px;
+ border:1px solid #e3e9e9;
+ background:#fff;
+ color:#50645f;
+ box-shadow:0 4px 18px rgba(25,42,44,.075);
+ transition:border-color 1s ease,box-shadow 1s ease;
 }
-.dsPage.dsHomeMode.dsGuestEditorialFit .dsGuestHudHudLaunch img{
-  display:block;width:100%;height:100%;object-fit:contain;
-  border-radius:50%;
+.dsPage.dsHomeMode.dsGuestEditorialFit .dsGuestHomeSearch:focus-within{
+ border-color:#8ebdb2;
+ box-shadow:0 5px 21px rgba(23,83,70,.12);
 }
-.dsPage.dsHomeMode.dsGuestEditorialFit .dsGuestHudHudLaunch:focus-visible{
-  outline:2px solid #16856a;outline-offset:3px;
+.dsPage.dsHomeMode.dsGuestEditorialFit .dsGuestHomeSearch>svg{
+ width:20px;height:20px;flex:0 0 20px;
+ color:#55726b;
+}
+.dsPage.dsHomeMode.dsGuestEditorialFit .dsGuestHomeSearch input{
+ flex:1;min-width:0;max-width:100%;height:42px;
+ padding:0;border:0;outline:none;
+ font:500 16px/1.3 system-ui,sans-serif;
+ background:transparent;color:#213a38;
+ -webkit-appearance:none;appearance:none;
+}
+.dsPage.dsHomeMode.dsGuestEditorialFit .dsGuestHomeSearch input::placeholder{
+ color:#899996;opacity:1;
+}
+.dsPage.dsHomeMode.dsGuestEditorialFit .dsGuestHomeSearch input::-webkit-search-cancel-button{
+ display:none;
+}
+.dsPage.dsHomeMode.dsGuestEditorialFit .dsGuestHomeSearch button{
+ border:0;
+ display:grid;place-items:center;
+ width:44px;height:44px;min-width:44px;min-height:44px;
+ cursor:pointer;
+ -webkit-tap-highlight-color:transparent;
+ transition:background-color 1s ease,color 1s ease,opacity 1s ease;
+}
+.dsPage.dsHomeMode.dsGuestEditorialFit .dsGuestHomeClear{
+ width:30px!important;min-width:30px!important;
+ background:transparent;color:#6c8181;font-size:21px;
+ border-radius:50%;
+}
+.dsPage.dsHomeMode.dsGuestEditorialFit .dsGuestHomeSend{
+ border-radius:50%;
+ background:#eef6f2;
+ color:#286b60;
+}
+.dsPage.dsHomeMode.dsGuestEditorialFit .dsGuestHomeSend:disabled{
+ opacity:.4;cursor:default;
+}
+.dsPage.dsHomeMode.dsGuestEditorialFit .dsGuestHomeSend svg{
+ width:23px;height:23px;
+}
+.dsPage.dsHomeMode.dsGuestEditorialFit .dsGuestHomeSearch button:focus-visible{
+ outline:2px solid #167960;outline-offset:2px;
 }
 @media(max-width:650px){
  .dsPage.dsHomeMode.dsGuestEditorialFit .dsHomeUtilities{
   padding:calc(3px + env(safe-area-inset-top,0px)) 9px 4px;
  }
  .dsPage.dsHomeMode.dsGuestEditorialFit .dsHomeIntro{margin-top:2px}
+ .dsPage.dsHomeMode.dsGuestEditorialFit .dsGuestHomeSearch{width:calc(100% - 20px);height:50px;min-height:50px;margin:2px auto 4px;padding-left:14px}
+}
+
+@media(prefers-reduced-motion:reduce){
+ .dsPage.dsHomeMode.dsGuestEditorialFit .dsGuestHomeSearch,
+ .dsPage.dsHomeMode.dsGuestEditorialFit .dsGuestHomeSearch button{transition:none!important}
 }
