@@ -272,6 +272,15 @@ export function useHudHudCardPositions(storageKey:string,enabled=true){
   if(landingTimer.current!==null)clearTimeout(landingTimer.current);
   landingTimer.current=setTimeout(()=>setLanding({media:null,text:null}),kind==="media"&&rerouted?1080:760);
  };
+ // A short tap on the *text* six-dot grip is visual feedback, not a drag.
+ // The one-second highlight fades to its resting appearance and resets on
+ // repeat taps without timers or disrupting an actual drag gesture.
+ const pulseTextGrip=(button:HTMLButtonElement)=>{
+  if(button.closest<HTMLElement>(".shcStableRoot")?.dataset.magneticHome!=="true")return;
+  button.classList.remove("hldGripTapReturn");
+  void button.offsetWidth; // restart the same one-second animation on repeated taps
+  button.classList.add("hldGripTapReturn");
+ };
  const gripProps=(kind:HudHudCardKind)=>{
   const mediaButtonProps={
    type:"button" as const,className:"hldDragGrip",
@@ -313,6 +322,8 @@ export function useHudHudCardPositions(storageKey:string,enabled=true){
   const finish=(event:PointerEvent<HTMLButtonElement>)=>{
    if(drag.current?.id!==event.pointerId)return;
    event.preventDefault();event.stopPropagation();
+   const moved=Math.hypot(event.clientX-drag.current.x,event.clientY-drag.current.y);
+   if(kind==="text"&&event.type==="pointerup"&&moved<10)pulseTextGrip(event.currentTarget);
    const raw=positionsRef.current[kind];
    const target=landingFor(kind,raw,event.clientY);
    const snapHome=kind==="media"&&Boolean(drag.current?.breached);
@@ -346,10 +357,18 @@ export function useHudHudCardPositions(storageKey:string,enabled=true){
   };
   if(kind==="media")return mediaButtonProps;
   return {type:"button" as const,className:"hldDragGrip",
-   title:"Drag to move · arrows to nudge · Esc to reset",
-   "aria-label":"Move HudHud speech card. Drag, use arrow keys, or Escape to reset.",
+   title:"Tap for feedback · drag to move · arrows to nudge · Esc to reset",
+   "aria-label":"HudHud speech card control. Tap, drag to move, use arrow keys, or Escape to reset.",
    onPointerDown:start,onPointerMove:move,onPointerUp:finish,
-   onPointerCancel:finish,onKeyDown:key};
+   onPointerCancel:finish,onKeyDown:key,
+   onClick:(event:MouseEvent<HTMLButtonElement>)=>{
+    event.stopPropagation();
+    // Keyboard and assistive-technology clicks have no pointer-up event.
+    if(event.detail===0)pulseTextGrip(event.currentTarget);
+   },
+   onAnimationEnd:(event:{animationName:string;currentTarget:HTMLButtonElement})=>{
+    if(event.animationName==="shcTextGripTapFade")event.currentTarget.classList.remove("hldGripTapReturn");
+   }};
  };
  // A photo can be picked up from any non-interactive pixel; the tiny grip
  // remains available for keyboard/VoiceOver. Fast horizontal gallery swipes
