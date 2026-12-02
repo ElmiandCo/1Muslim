@@ -58,3 +58,50 @@ test("specific topic images remain separate from the app shortcut navigation",()
  assert.match(css,/\.dsEditorialDestinations\{/);
  assert.match(css,/scroll-snap-type:x proximity/);
 });
+
+test("signed-out landing shares signed-in Home geometry instead of the large results header",()=>{
+ const page=read("app/search/page.tsx");
+ const guest=read("app/search/SearchGuestLanding.tsx");
+ const member=read("app/search/SearchMemberHome.tsx");
+ const styles=read("app/search/search-guest-member-parity.css");
+ assert.match(page,/if\(account==="guest"&&!showAuth&&homeMode\)return <SearchGuestLanding/);
+ assert.match(page,/onSignIn=\{\(\)=>openAuth\("signin"\)\}/);
+ assert.match(page,/onJoin=\{\(\)=>openAuth\("signup"\)\}/);
+ assert.match(guest,/smhPage dsPage dsHomeMode smhEditorialFit dsGuestEditorialFit smhGuestMemberParity/);
+ for(const element of ["smhHeader","smhHeaderLeft","smhLogo","smhWelcome","smhHeardRow","smhSearchForm","smhAvatar","smhResponseSpace","smhExplore"]){
+  assert.ok(guest.includes(element),element+" missing from guest Home");
+  assert.ok(member.includes(element),element+" missing from member Home");
+ }
+ assert.match(guest,/<SearchGuestHudHudHome/);
+ assert.match(guest,/<SearchFeatureRails layout="editorial"/);
+ assert.match(styles,/\.smhGuestMemberParity \.smhExplore \.dsImageExploreRail\{/);
+ assert.match(styles,/overflow-x:auto;overflow-y:hidden/);
+ assert.match(styles,/\.smhExplore \.dsGalleryCard\{/);
+ assert.match(styles,/max-height:112px!important/);
+ assert.match(styles,/scroll-snap-align:start/);
+ assert.doesNotMatch(guest,/dsCategoryBar|dsHomeBrand|dsSearchSubmit/);
+});
+
+test("guest HudHud avatar sits on RIGHT; member avatar travels RIGHT to LEFT after sign-in",()=>{
+ const guest=read("app/search/SearchGuestLanding.tsx");
+ const member=read("app/search/SearchMemberHome.tsx");
+ const guestCss=read("app/search/search-guest-member-parity.css");
+ const memberCss=read("app/search/search-member-home.css");
+ assert.match(guest,/className="smhAvatar smhGuestAvatar"/);
+ assert.match(guest,/className="smhGuestSearchGlyph"/);
+ assert.match(guestCss,/\.smhSearchForm \.smhGuestAvatar\{[\s\S]*?left:auto!important;right:7px/);
+ assert.match(member,/className="smhAvatar"/);
+ assert.match(memberCss,/@keyframes smhAvatarTravel\{0%\{left:calc\(100% - 49px\)/);
+ assert.match(memberCss,/100%\{left:9px/);
+ assert.match(memberCss,/prefers-reduced-motion:reduce/);
+});
+
+test("shared guest microphone remains synchronous with a real user gesture",()=>{
+ const guest=read("app/search/SearchGuestLanding.tsx");
+ const presenter=read("app/search/SearchGuestHudHudHome.tsx");
+ assert.match(guest,/onClick=\{\(\)=>micToggle\.current\?\.\(\)\}/);
+ assert.match(guest,/registerMicToggle=\{registerMicToggle\}/);
+ assert.match(presenter,/registerMicToggle\?\.\(dictation\.toggle\)/);
+ assert.match(presenter,/onMicStateChange\?\.\(dictation\.active,dictation\.status\)/);
+ assert.doesNotMatch(guest,/micToggleRequest/);
+});
