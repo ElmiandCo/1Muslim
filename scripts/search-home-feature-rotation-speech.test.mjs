@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {readFileSync} from "node:fs";
+import {homeFeatureSlot,homeFeatureNextTick,homeFeatureIndex,HOME_FEATURE_ROTATION_MS}
+ from "../app/lib/home-feature-rotation.ts";
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+test("All feature slots are synchronized to half-hour wall clock boundaries",()=>{
+ assert.equal(HOME_FEATURE_ROTATION_MS,1_800_000);
+ assert.equal(homeFeatureSlot(0),0);
+ assert.equal(homeFeatureSlot(1_799_999),0);
+ assert.equal(homeFeatureSlot(1_800_000),1);
+ assert.equal(homeFeatureNextTick(1_799_999),36);
+ assert.equal(homeFeatureIndex(5,3),2);
+ assert.equal(homeFeatureIndex(6,3),0);
+ assert.equal(homeFeatureIndex(6,0),0);
+});
+test("DeepWatch main spotlight picks a different real featured film every half-hour",()=>{
+ const page=read("app/deepwatch/page.tsx");
+ assert.match(page,/homeFeatureSlot\(now\)/);
+ assert.match(page,/homeFeatureNextTick\(now\)/);
+ assert.match(page,/setHeroIndex\(tab==="Home"\?homeFeatureIndex\(featureSlot,heroSlides\.length\):0\)/);
+ assert.match(page,/if\(tab==="Home"\|\|heroPaused\|\|selected/);
+ assert.match(page,/const featured=heroSlides\[heroIndex\]\|\|heroSlides\[0\]/);
+ assert.match(page,/onFeaturedStep=/);
+});
+test("Explore replaces HudHud logo with actual approved movie still or cinema photo",()=>{
+ const rail=read("app/search/SearchFeatureRails.tsx");
+ assert.match(rail,/\.eq\("status","approved"\)\.limit\(150\)/);
+ assert.match(rail,/movies\?\|films\?\|cinema/);
+ assert.match(rail,/const theaterPhoto="https:\/\/images\.unsplash\.com\/photo-1489599849927-2ee91cede3ba/);
+ assert.match(rail,/episode\?\(episode\.cover\|\|"https:\/\/i\.ytimg\.com\/vi\/"\+episode\.id/);
+ assert.doesNotMatch(rail,/\/assets\/deepwatch-icon\.PNG/);
+ assert.doesNotMatch(rail,/Prophet's Life · Ep 11/);
+ assert.match(rail,/homeFeatureIndex\(featureSlot,approvedMovies\.length\)/);
+});
+test("Explore cards keep own field, no moose for cats or movies for cars",()=>{
+ const rail=read("app/search/SearchFeatureRails.tsx");
+ assert.match(rail,/const group=new Map<string,GalleryPhoto\[\]>\(\)/);
+ assert.match(rail,/group\.get\(photo\.topic\)/);
+ assert.match(rail,/homeFeatureIndex\(featureSlot,peers\.length,index\)/);
+ assert.match(rail,/layout==="editorial"&&lastQuery\)return photos/);
+ assert.match(rail,/rotatingPhotos\.slice\(0,3\)/);
+ assert.match(rail,/rotatingPhotos\.slice\(3\)/);
+ const gallery=read("app/search/search-home-gallery-data.ts");
+ assert.match(gallery,/title:"Elephants in the wild"/);
+ assert.match(gallery,/title:"Domestic cat"/);
+ assert.match(gallery,/title:"City skyline at night"/);
+ const css=read("app/search/search-feature-rails.css");
+ assert.match(css,/@keyframes dsHomeCategoryPictureIn/);
+});
+test("HudHud's existing recognized speech appears below command center and clears after 5s",()=>{
+ const home=read("app/search/SearchMemberHome.tsx");
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/search-hudhud-cards.css");
+ assert.match(home,/liveTranscript=\{liveTranscript\} heardText=\{heardTurns\[0\]\?\.text\|\|""\}/);
+ assert.match(card,/liveTranscript\?:string/);
+ assert.match(card,/heardText\?:string/);
+ assert.match(card,/const partial=liveTranscript\.trim\(\)/);
+ assert.match(card,/setSpeechEcho\(partial\)/);
+ assert.match(card,/setTimeout\(\(\)=>setSpeechEchoVisible\(false\),5000\)/);
+ assert.match(card,/className="shcSpeechTether"/);
+ assert.match(card,/\{speechEcho\}/);
+ assert.match(css,/\.shcSpeechTetherLink/);
+ assert.match(css,/animation:shcSpeechTetherIn \.7s/);
+ assert.doesNotMatch(card,/MediaRecorder|getUserMedia|new Audio\(/);
+});
