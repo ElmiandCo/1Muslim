@@ -1,7 +1,7 @@
 "use client";
 
 import {useEffect} from "react";
-import {hudHudCommandFlowSpace} from "../lib/hudhud-command-flow-space";
+import {hudHudCommandFlowSpace,hudHudSpeechFollowShift} from "../lib/hudhud-command-flow-space";
 
 /**
  * Search Home-only layout guard. It adjusts the existing empty flow spacer,
@@ -10,7 +10,7 @@ import {hudHudCommandFlowSpace} from "../lib/hudhud-command-flow-space";
  */
 export default function HudHudCommandFlowGuard(){
  useEffect(()=>{
-  type Tracked={resize:ResizeObserver|null;mutation:MutationObserver;card:HTMLElement|null};
+  type Tracked={resize:ResizeObserver|null;mutation:MutationObserver;card:HTMLElement|null;speech:HTMLElement|null};
   const tracked=new Map<HTMLElement,Tracked>();
   let frame=0;
   const roots=()=>Array.from(document.querySelectorAll<HTMLElement>(".shcStableRoot"));
@@ -26,7 +26,24 @@ export default function HudHudCommandFlowGuard(){
     const glass=stack?.querySelector<HTMLElement>(".shcVoiceFloat");
     let required=0;
     if(stack&&surface&&glass&&getComputedStyle(stack).visibility!=="hidden"){
-     const cardBottom=Math.max(surface.getBoundingClientRect().bottom,glass.getBoundingClientRect().bottom);
+     // The speech bubble is a sibling of the stable photo/pricing stage.
+     // Its growth must glide the ORIGINAL Command Center downward, without
+     // moving the photo, pricing cards, or the saved draggable transform.
+     const bubble=root.parentElement?.querySelector<HTMLElement>(".shcSpeechTetherBubble");
+     const visibleBubble=bubble&&bubble.getClientRects().length?bubble:null;
+     const renderedY=Number.parseFloat(getComputedStyle(surface).translate.split(" ")[1]||"0")||0;
+     const naturalCardTop=surface.getBoundingClientRect().top-renderedY;
+     const requestedY=visibleBubble
+      ?hudHudSpeechFollowShift(visibleBubble.getBoundingClientRect().bottom,naturalCardTop,16):0;
+     const dragging=surface.dataset.cardDragging==="true";
+     const finalY=dragging?renderedY:requestedY;
+     if(!dragging){
+      const value=finalY+"px";
+      if(surface.style.getPropertyValue("--hudhud-speech-follow-y")!==value)
+       surface.style.setProperty("--hudhud-speech-follow-y",value);
+     }
+     // Reserve the intended final position, not an intermediate animation frame.
+     const cardBottom=Math.max(surface.getBoundingClientRect().bottom,glass.getBoundingClientRect().bottom)+(finalY-renderedY);
      const spacerBox=spacer.getBoundingClientRect();
      // The next section may already have normal margins/spacing. Measure its
      // would-be top *without* the current spacer; otherwise reserving against
@@ -64,13 +81,19 @@ export default function HudHudCommandFlowGuard(){
      // Only layout-state attributes; never read or retain answer contents.
      mutation.observe(root,{attributes:true,subtree:true,
       attributeFilter:["style","data-presenting","data-command-center","data-card-landing","data-keyboard-locked"]});
-     entry={resize,mutation,card:null};tracked.set(root,entry);
+     entry={resize,mutation,card:null,speech:null};tracked.set(root,entry);
     }
     const card=root.querySelector<HTMLElement>(".shcVoiceFloat");
     if(entry.card!==card){
      if(entry.card)entry.resize?.unobserve(entry.card);
      if(card)entry.resize?.observe(card);
      entry.card=card;
+    }
+    const bubble=root.parentElement?.querySelector<HTMLElement>(".shcSpeechTetherBubble")??null;
+    if(entry.speech!==bubble){
+     if(entry.speech)entry.resize?.unobserve(entry.speech);
+     if(bubble)entry.resize?.observe(bubble);
+     entry.speech=bubble;
     }
    }
    schedule();
