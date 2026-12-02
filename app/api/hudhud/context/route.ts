@@ -48,8 +48,8 @@ export async function POST(req:NextRequest){
     .select("user_id,answer_preferences").eq("user_id",user.id).maybeSingle();
    if(lookupError)throw lookupError;
    const previous=typeof present?.answer_preferences==="string"?present.answer_preferences:"";
-   const withoutOld=previous.replace(/(?:^|\\n)HudHud conversation style:[^\\n]*/g,"").trim();
-   const next=["HudHud conversation style: "+choices[style],withoutOld].filter(Boolean).join("\\n").slice(0,2000);
+   const withoutOld=previous.replace(/(?:^|\n)HudHud conversation style:[^\n]*/g,"").trim();
+   const next=["HudHud conversation style: "+choices[style],withoutOld].filter(Boolean).join("\n").slice(0,2000);
    const edited={answer_preferences:next,updated_at:new Date().toISOString()};
    const result=present
      ?await db.from("hudhud_personal_context").update(edited).eq("user_id",user.id)
