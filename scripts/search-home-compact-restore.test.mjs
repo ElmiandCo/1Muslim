@@ -50,22 +50,36 @@ test("photo image crops and titles stay inside their own cards, attribution stay
  assert.match(rail,/<span className="dsGalleryCaption">/);
 });
 
-test("guest utility header stays intact without duplicate wordmark, search bar or category tabs",()=>{
+test("guest Home has ONE functional search input but no duplicate logo, nav, or HudHud button",()=>{
  assert.match(guest,/\.dsPage\.dsHomeMode\.dsGuestEditorialFit \.dsHomeUtilities\{/);
  assert.match(guest,/padding:calc\(4px \+ env\(safe-area-inset-top,0px\)\)/);
  assert.match(page,/className="dsUtilityButton dsGuestVoice"/);
  assert.match(page,/className="dsGuestJoin"/);
  assert.match(page,/className="dsGuestSignIn"/);
- assert.match(page,/guestLanding&&<button type="button" className="dsUtilityButton dsGuestHudHudLaunch"/);
- assert.match(page,/aria-label="Ask HudHud using voice or text"/);
- assert.match(page,/onClick=\{\(\)=>void openHudHud\(\)\}/);
- assert.match(page,/\{!guestLanding&&<header className=/);
+ assert.match(page,/guestLanding&&<form className="dsGuestHomeSearch" role="search"/);
+ assert.match(page,/aria-label="Search 1Muslim with HudHud"/);
+ assert.match(page,/aria-label="Ask HudHud or search 1Muslim"/);
+ assert.match(page,/value=\{query\}/);
+ assert.match(page,/onChange=\{event=>setQuery\(event\.target\.value\)\}/);
+ assert.match(page,/setGuestQuestion\(old=>\(\{text,id:old\.id\+1\}\)\)/);
+ assert.match(page,/sessionStorage\.setItem\(HOME_GALLERY_SEARCH_KEY,text\)/);
+ assert.match(page,/type="submit" className="dsGuestHomeSend" disabled=\{!query\.trim\(\)\}/);
+ assert.match(page,/aria-label="Clear guest search"/);
+ assert.match(page,/!guestLanding&&<header className=/);
  assert.match(page,/!guestLanding&&!showAuth&&showSuggestions/);
  assert.match(page,/\{showAuth&&authMode!=="shahada"&&<SearchAuthFlow/);
  assert.match(page,/const homeMode=!fullResultsOpen/);
- assert.match(guest,/\.dsGuestHudHudLaunch:focus-visible/);
+ assert.doesNotMatch(page,/dsGuestHudHudLaunch/);
+ assert.doesNotMatch(guest,/dsGuestHudHudLaunch/);
+ assert.match(guest,/\.dsGuestHomeSearch:focus-within/);
+ assert.match(guest,/\.dsGuestHomeSend:disabled/);
  assert.match(guest,/@media\(max-width:650px\)/);
-
+ assert.match(guest,/@media\(prefers-reduced-motion:reduce\)/);
+ const search=page.slice(page.indexOf('{guestLanding&&<form className="dsGuestHomeSearch"'),page.indexOf('{!guestLanding&&<header'));
+ assert.match(search,/event\.preventDefault\(\)/);
+ assert.doesNotMatch(search,/setFullResultsOpen\(true\)/);
+ assert.doesNotMatch(search,/router\.push\(/);
+ assert.doesNotMatch(search,/\/api\/web-search/);
 });
 
 test("the repair does not target HudHud narration layers, pricing, audio or account logic",()=>{
