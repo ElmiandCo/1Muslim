@@ -1,0 +1,35 @@
+name: HudHud Search Home verified result photos
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - app/lib/hudhud-public-result-intent.ts
+      - app/lib/member-search-handoff.ts
+      - app/search/SearchHomeTopResults.tsx
+      - app/search/search-home-result-refinement.css
+      - scripts/hudhud-search-result-polish.test.mjs
+      - .github/workflows/hudhud-search-result-polish.yml
+  push:
+    branches: [ui/hudhud-top-results-verified-photos-20261202]
+permissions:
+  contents: read
+jobs:
+  test-typecheck-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Result intent, source relevance and UI integration regression tests
+        run: node --experimental-strip-types --test scripts/hudhud-search-result-polish.test.mjs scripts/member-search-handoff.test.mjs
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit
+      - name: Next production build and existing prebuild regressions
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'ci-placeholder-anon-key' }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-publishable-key' }}
