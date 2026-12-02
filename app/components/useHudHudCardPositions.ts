@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useRef,useState,type CSSProperties,type KeyboardEvent,type PointerEvent} from "react";
-import {hudHudMagneticLanding,type HudHudRect} from "../lib/hudhud-card-magnetic-landing";
+import {hudHudMagneticLanding,hudHudRequiredBelowSpace,type HudHudRect} from "../lib/hudhud-card-magnetic-landing";
 
 export type HudHudCardKind="media"|"text";
 type Point={x:number;y:number};
@@ -87,7 +87,7 @@ export function useHudHudCardPositions(storageKey:string){
   const spacer=root.parentElement?.querySelector<HTMLElement>(".shcBelowCardReserve");
   const spacerTop=spacer?spacer.getBoundingClientRect().top:bounds.top+bounds.height;
   const landedBottom=card.top-at.y*bounds.height+point.y*bounds.height+card.height;
-  return Math.max(0,Math.ceil(landedBottom-spacerTop+12));
+  return hudHudRequiredBelowSpace(landedBottom,spacerTop);
  };
  const landingFor=(kind:HudHudCardKind,requested:Point,releaseY?:number)=>{
   const root=stageRef.current;
