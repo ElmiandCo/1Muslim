@@ -893,7 +893,19 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      showHudLabel={showHudLabel}
      onEdit={()=>{stopRecognition();setNameDraft(displayName);setNameEditor(true);setNameError("")}}
     />
-    <div className="smhHeardRow"><HudHudHeardReview compactHomeMenu listening={listening||bargeInActive}
+    <div className="smhHeardRow">
+      {/* Status and mic permission guidance stay ABOVE Search, beside Say anything. */}
+      {voiceError&&!voiceNeedsTap?
+       <button type="button" className={"smhMicGuidance smhError smhErrorAction"+(voiceOn?" smhErrorNeutral":"")}
+        onClick={()=>{setVoiceError("");if(!voiceOnRef.current)toggleVoice();else toggleMic()}}>{voiceError}</button>:
+       (speechPending||micPermission==="denied"||micPermission==="needs-tap"||paused)&&
+       <span className="smhMicGuidance" role="status" aria-live="polite">
+        {speechPending?"Preparing HudHud voice…":
+         micPermission==="denied"||micPermission==="needs-tap"?
+          "Enable microphone to speak from the Say anything menu":
+         "Microphone paused. Open Say anything to resume listening."}
+       </span>}
+      <HudHudHeardReview compactHomeMenu listening={listening||bargeInActive}
       state={speaking?"speaking":thinking?"thinking":listening?"listening":paused?"paused":
        micPermission==="unsupported"?"unsupported":micPermission!=="granted"?"permission":"ready"}
       interruptionReady={bargeInActive} voiceOn={voiceOn} liveTranscript={liveTranscript} heardTurns={heardTurns}
@@ -911,14 +923,6 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
        aria-label={awaitingConfirmation?"Confirm your spoken answer and send to HudHud":"Ask HudHud"}
        title={awaitingConfirmation?"Tap to confirm, or say HudHud confirm it":"Send to HudHud"}>↗</button>
     </form>
-    {/* Accessible state remains available without a second visual microphone prompt. */}
-    {(speechPending||micPermission==="denied"||micPermission==="needs-tap"||paused)&&
-     <span className="sr-only" aria-live="polite">
-      {speechPending?"Preparing HudHud voice…":
-       micPermission==="denied"||micPermission==="needs-tap"?
-        "Enable microphone to speak from the Say anything menu":
-       paused?"Microphone paused. Open Say anything to resume listening.":null}
-     </span>}
     {awaitingConfirmation&&<span className="smhVoiceConfirmHint" role="status">Heard you · tap ↗ or say “HudHud, confirm it”</span>}
     {listening&&<div className={"smhVoiceLine smhVoiceLineListening smhListenPhase"+listeningIntroPhase+(micEnabledByTap.current?" smhMicTapGlide":"")} aria-label="HudHud microphone is listening">
       <div className="smhListeningControls">
@@ -929,7 +933,6 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       </div>
      </div>}
     {voiceNeedsTap&&voiceOn&&<button type="button" className="smhVoiceReplay" onClick={retryLastVoice} aria-label="Tap to hear HudHud reply">▶ Tap to hear HudHud</button>}
-    {voiceError&&!voiceNeedsTap&&<button type="button" className={"smhError smhErrorAction"+(voiceOn?" smhErrorNeutral":"")} role="status" onClick={()=>{setVoiceError("");if(!voiceOnRef.current)toggleVoice();else toggleMic()}}>{voiceError}</button>}
   </section>
   <FridayOwnershipCelebration/>
    {revisionPending&&thinking&&<span className="smhSilentBargeHint" role="status">Updating with your new factor…</span>}

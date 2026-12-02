@@ -556,3 +556,31 @@ html[data-one-chrome="night"] .smhAudioIntroSpeaker,html[data-one-chrome="night"
 @media(prefers-reduced-motion:reduce){
  .smhPage.smhEditorialFit:not(.smhGuestMemberParity) .smhVoiceLineListening .smhListenControl{transition:none!important}
 }
+
+
+/* 2026-12-02: Voice permission/status copy stays ABOVE the member Search pill.
+ * Share the existing Say anything row; let long text wrap instead of placing
+ * a second banner over the hero image or under the search field. */
+.smhPage.smhEditorialFit:not(.smhGuestMemberParity) .smhWelcome .smhHeardRow{
+ align-items:center;justify-content:space-between;gap:10px;
+ min-height:27px;height:auto;
+}
+.smhPage.smhEditorialFit:not(.smhGuestMemberParity) .smhHeardRow .smhMicGuidance{
+ display:block;flex:1 1 auto;min-width:0;max-width:100%;
+ margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;
+ color:#56746c;font:500 clamp(10px,1.5vw,12px)/1.32 system-ui,-apple-system,sans-serif;
+ text-align:left;overflow-wrap:break-word;
+}
+.smhPage.smhEditorialFit:not(.smhGuestMemberParity) .smhHeardRow button.smhMicGuidance{
+ cursor:pointer;text-decoration:underline;text-underline-offset:2px;
+}
+.smhPage.smhEditorialFit:not(.smhGuestMemberParity) .smhHeardRow .hhrRoot{
+ flex:0 0 auto;margin-left:auto;
+}
+.smhPage.smhEditorialFit.smhNight .smhHeardRow .smhMicGuidance{color:#b6d0c7}
+@media(max-width:650px){
+ .smhPage.smhEditorialFit:not(.smhGuestMemberParity) .smhWelcome .smhHeardRow{gap:6px}
+ .smhPage.smhEditorialFit:not(.smhGuestMemberParity) .smhHeardRow .smhMicGuidance{
+  font-size:11px;line-height:1.25;
+ }
+}
