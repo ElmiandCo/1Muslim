@@ -1,0 +1,36 @@
+name: HudHud voice query intent and keyboard cleanup
+on:
+  push:
+    branches: [feat/hudhud-intent-aware-voice-query-20261202]
+  pull_request:
+    branches: [main]
+    paths:
+      - app/lib/hudhud-voice-query-intent.ts
+      - app/lib/use-hudhud-guest-voice-caption.ts
+      - app/search/SearchGuestHudHudHome.tsx
+      - app/search/SearchMemberHome.tsx
+      - app/search/page.tsx
+      - app/api/hudhud/query-intent/route.ts
+      - scripts/hudhud-voice-query-intent.test.mjs
+      - .github/workflows/hudhud-voice-query-intent.yml
+permissions:
+  contents: read
+jobs:
+  voice-intent-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Speech intent and correction regression tests
+        run: node --experimental-strip-types --test scripts/hudhud-voice-query-intent.test.mjs
+      - name: TypeScript check
+        run: npx tsc --noEmit
+      - name: Next production build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'ci-placeholder-anon-key' }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-publishable-key' }}
