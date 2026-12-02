@@ -17,15 +17,16 @@ test("After first submitted query the original membership speech card becomes a 
  assert.match(speech,/const displayText=cleanHudHudPresentationText/);
  assert.match(speech,/const spokenChars=activeChar\?/);
 });
-test("six-dot photo tap changes size and smoothly docks to top instead of joystick dragging",()=>{
+test("six-dot photo switches sizes; full view keeps Y and image tap restores both cards",()=>{
  const drag=read("app/components/useHudHudCardPositions.ts");
  const home=read("app/search/SearchHudHudCardStack.tsx");
  const layered=read("app/components/HudHudLayeredPresentation.tsx");
  const css=read("app/search/search-hudhud-cards.css");
  assert.match(drag,/const \[mediaCompact,setMediaCompact\]=useState\(true\)/);
  assert.match(drag,/setMediaCompact\(!expanding\)/);
- assert.match(drag,/media:\{x:0,y:0\}/);
- assert.match(drag,/if\(stillTap\)setFront\("media"\)/);
+ assert.match(drag,/media:\{x:0,y:positionsRef\.current\.media\.y\}/);
+ assert.match(drag,/if\(!mediaCompact\|\|moved\)reset\(\)/);
+ assert.match(drag,/else toggleMedia\(\)/);
  assert.match(drag,/onClick:\(event:MouseEvent<HTMLButtonElement>\)=>\{event\.stopPropagation\(\);toggleMedia\(\)\}/);
  assert.match(drag,/setMediaTapActive\(false\)/);
  assert.match(home,/data-media-pulse=\{drag\.mediaTapActive\?/);
