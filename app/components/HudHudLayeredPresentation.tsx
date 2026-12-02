@@ -232,8 +232,9 @@ export default function HudHudLayeredPresentation({
  const photo=pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?pinnedPhoto:automaticPhoto;
  // Reset cross-answer photos, so an old Mustang cannot linger under an
  // unrelated Lamborghini request while the new source photo is loading.
- // Keep the outgoing sourced picture beneath the incoming one for the
- // full 500ms dissolve. Fast swipes update only after the visual debounce.
+ // Keep the outgoing independently sourced photo beneath the next for
+ // the full >=1 second dissolve. A missing or unrelated subject never
+ // authorizes an invented replacement or a stale cross-answer photograph.
  const lastPicture=useRef<Photo|null>(null);
  const lastPictureKey=useRef(presentationKey);
  const [previousPicture,setPreviousPicture]=useState<Photo|null>(null);
@@ -246,7 +247,7 @@ export default function HudHudLayeredPresentation({
   if(old?.src===photo?.src)return;
   if(old)setPreviousPicture(old);
   lastPicture.current=photo||null;
-  const timer=window.setTimeout(()=>setPreviousPicture(null),540);
+  const timer=window.setTimeout(()=>setPreviousPicture(null),1120);
   return()=>window.clearTimeout(timer);
  },[photo?.src,presentationKey]);
  const mapLink=map?safeDestination(map.href):null;
