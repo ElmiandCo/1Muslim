@@ -408,9 +408,6 @@ function HudHudPageInner(){
    await untilResumed();
    if(storyRun.current!==run||document.hidden)return;
    const scene=scenes[index];
-   // Visuals glide in while a short, professional airy whoosh plays. This
-   // uses the already-primed audio context (no media fetch) and is disabled
-   // when HudHud is muted or reduced motion is requested.
    if(audible)setSpeechPending(true);
    setStoryboard({...target,sceneIndex:index,activeChar:-1,playing:true});
    // Photo expansion can be intentionally quiet, without an empty TTS
@@ -420,13 +417,7 @@ function HudHudPageInner(){
     await waitForStory(storySceneHoldMs(scene));
     continue;
    }
-   if(index>0&&audible&&hudHudVoiceEnabled()
-     &&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
-    const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
-    await player.playTransitionWhoosh();
-    await untilResumed();
-    if(storyRun.current!==run||document.hidden)return;
-   }
+   // Silent transitions keep the presentation moving without masking speech.
    if(audible){
     // Hold the mic gate between scenes while the next clip is generated.
     setSpeechPending(true);
