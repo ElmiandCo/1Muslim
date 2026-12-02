@@ -67,6 +67,7 @@ function HudHudPresentationAtmosphere(){
  * in a separate background plane; real answers draw above them. */
 function HudHudWelcome(){
  return <div className="hudWelcome" aria-label="HudHud — your intelligent assistant">
+  <img className="hudWelcomeBird" src="/assets/hudhud-logo.PNG" alt="HudHud white and purple bird" loading="eager"/>
   <h1>HudHud</h1>
   <p>YOUR INTELLIGENT ASSISTANT</p>
   <span className="hudWelcomePulse" aria-hidden="true"/>
