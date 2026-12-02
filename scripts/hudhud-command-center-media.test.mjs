@@ -31,6 +31,15 @@ test("An unobstructed picture tap alternates front and back and bounces for a fu
  assert.match(css,/animation:shcMediaTapPopB 1s/);
  assert.doesNotMatch(home,/onPointerDownCapture=\{\(\)=>drag\.setFront\("media"\)\}/);
 });
+test("Active narration cycles only source-matched photos at 1s, with pinned user choice taking priority",()=>{
+ const layered=read("app/components/HudHudLayeredPresentation.tsx");
+ assert.match(layered,/const scenePhotoPool=useMemo/);
+ assert.match(layered,/hudHudSourceMatchesSubject\(item\.title,named\)/);
+ assert.match(layered,/hudHudPhotoIsRelevant\(item\.title,visualQuestion,beat\)/);
+ assert.match(layered,/hudHudCarBrandMatches\(item\.title,beat\)/);
+ assert.match(layered,/window\.setInterval\(\(\)=>setScenePhotoTick\(tick=>tick\+1\),1000\)/);
+ assert.match(layered,/const photo=pinnedPhoto&&!blockedPhotos\.has\(pinnedPhoto\.src\)/);
+});
 test("Idle photo reel can show hijabis plus secular topics, refreshes every second with no duplicate",()=>{
  const home=read("app/search/SearchHudHudCardStack.tsx");
  const photos=read("app/search/search-home-gallery-data.ts");
