@@ -81,6 +81,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onStop,spokenText}:Option
     }
     const raw=all.join(" ").trim();
     if(!raw||hudHudSoundsLikeOwnVoice(raw,spoken.current))return;
+    failures.current=0;
     const visible=hudHudGuestCleanCaption(raw);
     showCaption(visible);
     clearSubmit();
@@ -131,7 +132,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onStop,spokenText}:Option
     if(failures.current++<3)retry.current=setTimeout(start,550);
     else{wanted.current=false;setStatus("Tap microphone to resume listening.")}
    };
-   rec.start();setActive(true);setStatus("");failures.current=0;
+   rec.start();setActive(true);setStatus("");
   }catch{
    wanted.current=false;recognizer.current=null;setActive(false);
    setStatus("Tap the microphone again or type your question.");
