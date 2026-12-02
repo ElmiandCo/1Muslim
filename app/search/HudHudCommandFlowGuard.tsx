@@ -44,8 +44,9 @@ export default function HudHudCommandFlowGuard(){
    }
   };
   const schedule=()=>{
-   if(frame)cancelAnimationFrame(frame);
-   frame=requestAnimationFrame(measure);
+   // Coalesce frequent narration/React updates into one read per frame.
+   // Never cancel a pending frame: rapid speech updates must not starve layout.
+   if(!frame)frame=requestAnimationFrame(measure);
   };
   const scan=()=>{
    const found=roots();
