@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm ci --no-audit --no-fund
+      - run: npm install --no-audit --no-fund
       - name: Exact old Key Passages and preserved Home layout regressions
         run: node --experimental-strip-types --test scripts/hudhud-command-passage.test.mjs scripts/hudhud-command-center-media.test.mjs scripts/hudhud-home-stage-support.test.mjs scripts/hudhud-magnetic-card-landing.test.mjs
       - name: TypeScript check
