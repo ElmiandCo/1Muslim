@@ -51,6 +51,8 @@ test("interactive video, Qur'an and controls are not hijacked, existing drag gri
  assert.match(hook,/\["photo","topic","gallery","generated"\]/);
  assert.match(hook,/current\.node\.setPointerCapture/);
  assert.match(hook,/touchAction="none"/);
+ assert.match(hook,/element!\.style\.pointerEvents="auto"/);
+ assert.match(hook,/lastPhoto\.style\.pointerEvents=lastPointerEvents/);
  assert.match(hook,/hudHudClampCardToViewport/);
  assert.match(hook,/const width=current\.stage\.width/);
  assert.match(hook,/onPointerDown:start,onPointerMove:move,onPointerUp:finish/);
