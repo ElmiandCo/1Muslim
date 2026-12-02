@@ -50,6 +50,19 @@ test("photo image crops and titles stay inside their own cards, attribution stay
  assert.match(rail,/<span className="dsGalleryCaption">/);
 });
 
+test("guest Home root contains two separate classes so Safari can match the responsive styles",()=>{
+ const root=page.match(/return <main ref=\{magneticRoot\} className=\{([\s\S]*?)\}>/);
+ assert.ok(root,"guest Search Home's root class expression is present");
+ assert.ok(root[1].includes('(homeMode&&!showAuth?" dsGuestEditorialFit ":"")'),"whitespace follows dsGuestEditorialFit");
+ assert.ok(root[1].includes('(homeMode?"dsHomeMode dsIntro"'),"Home mode is a separate token");
+ assert.doesNotMatch(root[1],/dsGuestEditorialFitdsHomeMode/);
+ assert.match(guest,/\.dsPage\.dsHomeMode\.dsGuestEditorialFit \.dsGuestHomeSearch\{/);
+ assert.match(guest,/\.dsPage\.dsHomeMode\.dsGuestEditorialFit \.dsGuestHomeSearch>svg\{/);
+ assert.match(guest,/width:20px;height:20px;flex:0 0 20px;/);
+ assert.match(guest,/\.dsPage\.dsHomeMode\.dsGuestEditorialFit \.dsGuestHomeSearch input\{/);
+ assert.match(guest,/flex:1;min-width:0;max-width:100%;height:42px;/);
+});
+
 test("guest Home has ONE functional search input but no duplicate logo, nav, or HudHud button",()=>{
  assert.match(guest,/\.dsPage\.dsHomeMode\.dsGuestEditorialFit \.dsHomeUtilities\{/);
  assert.match(guest,/padding:calc\(4px \+ env\(safe-area-inset-top,0px\)\)/);
