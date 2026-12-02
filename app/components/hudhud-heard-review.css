@@ -99,3 +99,55 @@ html[data-one-chrome="night"] .hhrItem,.smhNight .hhrItem,
 html[data-one-chrome="night"] .hhrAction,.smhNight .hhrAction,
 html[data-one-chrome="night"] .hhrMemoryChoices button,.smhNight .hhrMemoryChoices button{
  background:#203731;border-color:#3c5849;color:#d6eadd}
+
+
+/* Voice controls: two equally weighted, tappable iOS-style pills. Only the
+ * enabled speaker uses the stronger mint treatment; changing a setting never
+ * moves the menu or confuses a microphone toggle with TTS playback. */
+.hhrPanel .hhrControlRow{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;
+ padding:0 13px 14px;
+}
+.hhrPanel .hhrAction{
+ display:inline-flex;align-items:center;justify-content:center;gap:9px;
+ min-width:0;min-height:56px;padding:10px 9px;
+ border:1px solid #bdded0;border-radius:19px;
+ background:linear-gradient(145deg,#fff,#edf7f2);color:#205b45;
+ box-shadow:0 6px 17px #184c3620,0 1px 2px #1d483110;
+ font:700 12px/1.2 system-ui,-apple-system,sans-serif;
+ transition:background-color .35s ease,border-color .35s ease,
+  box-shadow .35s ease,transform .24s ease,color .35s ease;
+}
+.hhrPanel .hhrActionIcon{
+ display:grid;place-items:center;flex:0 0 23px;
+ width:23px;height:23px;color:inherit;
+}
+.hhrPanel .hhrActionIcon svg{display:block;width:23px;height:23px}
+.hhrPanel .hhrActionVoice[aria-pressed="true"]{
+ color:#104c35;border-color:#8ed6b0;
+ background:linear-gradient(135deg,#d8fae4,#a8ebc8);
+ box-shadow:0 7px 18px #26795229,0 1px 2px #1a765222;
+}
+.hhrPanel .hhrAction:hover{
+ border-color:#81bf9e;box-shadow:0 8px 21px #17593c2e;
+}
+.hhrPanel .hhrAction:active{
+ transform:scale(.975);box-shadow:0 2px 8px #17593c24;
+}
+.hhrPanel .hhrActionStop{grid-column:1/-1;min-height:40px;background:#fafcfb;border-color:#dce9e2}
+.hhrPanel .hhrActionStop .hhrActionIcon,.hhrPanel .hhrActionStop .hhrActionIcon svg{
+ width:18px;height:18px;flex-basis:18px;
+}
+html[data-one-chrome="night"] .hhrPanel .hhrAction,
+.smhNight .hhrPanel .hhrAction{
+ color:#d5f3e2;background:linear-gradient(140deg,#233d32,#2a4a3b);
+ border-color:#416d53;box-shadow:0 5px 17px #07170f35;
+}
+html[data-one-chrome="night"] .hhrPanel .hhrActionVoice[aria-pressed="true"],
+.smhNight .hhrPanel .hhrActionVoice[aria-pressed="true"]{
+ color:#e6fff0;background:linear-gradient(135deg,#227d57,#125e42);
+ border-color:#399772;
+}
+@media(prefers-reduced-motion:reduce){
+ .hhrPanel .hhrAction{transition:none!important}
+}
