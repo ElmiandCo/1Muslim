@@ -416,7 +416,7 @@ export default function HudHudLayeredPresentation({
   !line.profileAvatar&&!verseData&&!qibla&&!map&&!videoMode);
  const mediaKind=line.profileAvatar?"avatar":verseData?"verse":qibla?"qibla":map?"map":videoMode?"video":showGenerated?"generated":photo?"photo":"topic";
  const groupCount=Math.max(1,Math.ceil(mediaPhotos.length/3));
- const galleryPhotos=mediaExpanded&&mediaPhotos.length>=3
+ const galleryPhotos=mediaExpanded&&mediaPhotos.length>=2
   ?mediaPhotos.slice(photoPage*3,photoPage*3+3):[];
  const nextPhotoPage=(direction:number)=>{
   setBrowsing(true);setInteractionKey(key=>key+1);
