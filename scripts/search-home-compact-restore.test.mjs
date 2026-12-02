@@ -69,8 +69,8 @@ test("guest utility header stays intact without duplicate wordmark, search bar o
 });
 
 test("the repair does not target HudHud narration layers, pricing, audio or account logic",()=>{
- const isolatedGuestFix=guest.slice(guest.indexOf("/* Restore the short white Home header"));
- assert.ok(isolatedGuestFix.startsWith("/* Restore the short white Home header"));
+ const isolatedGuestFix=guest.slice(guest.indexOf("/* Signed-out Home uses the existing top utilities only"));
+ assert.ok(isolatedGuestFix.startsWith("/* Signed-out Home uses the existing top utilities only"));
  for(const s of [css.slice(css.indexOf("/* Search Home Explore rail isolation")),isolatedGuestFix]){
   assert.doesNotMatch(s,/\.hldDeck|\.hldMedia|\.hldText|\.shcStack|\.shcVoiceFloat|\.hudVoiceToggle/);
   assert.doesNotMatch(s,/position:fixed|width:100vw|height:100vh/i);
