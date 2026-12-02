@@ -39,7 +39,7 @@ test("live slideshow retains source checks, pinned-photo override and quiet audi
  assert.match(comp,/hudHudPhotoIsRelevant\(item\.title,visualQuestion/);
  assert.match(comp,/hudHudCarBrandMatches\(item\.title/);
  assert.match(comp,/hudHudApprovedPlaceVisual\(src,visualQuestion,line\.content\)/);
- assert.match(comp,/pinnedPhoto\?\.?src/);
+ assert.match(comp,/pinnedPhoto&&!blockedPhotos\.has\(pinnedPhoto\.src\)/);
  assert.match(comp,/HUDHUD_VISUAL_IDLE_MS/);
  assert.match(comp,/HUDHUD_NIGHT_LIGHT_MS/);
  assert.match(comp,/onDescribeMedia\?\.\(/); // only on explicit button click
