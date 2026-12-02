@@ -413,3 +413,35 @@ html[data-one-chrome="night"] .smhAudioIntroSpeaker,html[data-one-chrome="night"
   bottom:auto;margin:0 auto 4px;padding-right:4px}
  .smhPage .smhHeardRow .hhrPanel{right:0;max-height:min(50dvh,360px)}
 }
+
+/* Living search: low-key lift while idle; a clearly actionable bubbly arrow
+ * ONLY after an affirmative/negative short voice answer has been recognized. */
+.smhSearchForm.smhSearchBreathe:not(:focus-within){animation:smhQuietFloat 9s ease-in-out infinite}
+@keyframes smhQuietFloat{
+ 0%,100%{transform:translateY(0);box-shadow:0 8px 28px rgba(23,38,35,.08),0 1px 4px rgba(23,38,35,.03)}
+ 44%{transform:translateY(-2px);box-shadow:0 12px 33px rgba(25,67,59,.12),0 0 0 1px rgba(68,138,107,.035)}
+}
+.smhSearchForm.smhReadyToSend{border-color:rgba(43,149,107,.48);
+ box-shadow:0 10px 33px rgba(23,106,76,.13),0 0 0 2px rgba(52,157,105,.085)}
+.smhSearchForm.smhReadyToSend .smhSubmit{
+ position:relative;z-index:2;color:#147d50;font-weight:800;
+ background:#d6f4e5;border:1px solid #bce7d0;
+ animation:smhArrowBubble 1.45s cubic-bezier(.25,.75,.25,1) infinite;
+ box-shadow:0 0 0 0 rgba(41,163,107,.28),0 3px 10px rgba(22,101,63,.12)}
+.smhSearchForm.smhReadyToSend .smhSubmit:active{animation:none;transform:scale(.9)}
+@keyframes smhArrowBubble{
+ 0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(41,163,107,.24)}
+ 44%{transform:scale(1.21);box-shadow:0 0 0 7px rgba(41,163,107,.075)}
+ 68%{transform:scale(1.09);box-shadow:0 0 0 11px rgba(41,163,107,0)}
+}
+.smhVoiceConfirmHint{display:block;text-align:right;min-height:18px;
+ padding:1px 18px 0;color:#3d8568;
+ font:600 10px/1.5 system-ui,-apple-system,sans-serif;
+ animation:smhHintFade .25s ease-out both;pointer-events:none}
+@keyframes smhHintFade{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+.smhPage.smhNight .smhVoiceConfirmHint{color:#a6d8bd}
+.smhPage.smhNight .smhSearchForm.smhReadyToSend .smhSubmit{background:#1f6548;color:#d0ffe6}
+@media(prefers-reduced-motion:reduce){
+ .smhSearchForm.smhSearchBreathe:not(:focus-within),
+ .smhSearchForm.smhReadyToSend .smhSubmit,.smhVoiceConfirmHint{animation:none!important}
+}
