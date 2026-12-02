@@ -4,6 +4,7 @@ import {useRouter} from "next/navigation";
 import {useEffect,useRef,useState,type FormEvent,type CSSProperties} from "react";
 import {createClient} from "../../utils/supabase/client";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
+import {hudHudExplanationPrompt,hudHudReleaseIntroForAnswer,hudHudCommitRecognizedQuestion} from "../lib/hudhud-explanation-voice-policy";
 import {hudHudBriefChoice,hudHudVoiceConfirmRequest,hudHudPhotoFollowup} from "../lib/hudhud-voice-confirmation";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {hudHudConversationalWelcome} from "../lib/hudhud-conversational-welcome";
@@ -121,6 +122,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const [spokenChars,setSpokenChars]=useState(0);
  const [voiceOn,setVoiceOn]=useState(true);
  const [voiceError,setVoiceError]=useState("");
+ const [answerFailure,setAnswerFailure]=useState("");
  const [homeStoryboard,setHomeStoryboard]=useState<HudHudStoryboardPlayback|null>(null);
  const homeImageReply=useRef<{line:HudHudLine;index:number}|null>(null);
  const [galleryReplyImages,setGalleryReplyImages]=useState<HudHudLine["images"]>([]);
@@ -197,10 +199,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  // Brief status notices disappear even when voice hardware fails.
  // Cleanup also prevents stale timers from updating an unmounted page.
  useEffect(()=>{
-  if(!voiceError)return;
-  const timer=window.setTimeout(()=>setVoiceError(""),2000);
+  if(!voiceError||voiceNeedsTap)return;
+  const timer=window.setTimeout(()=>setVoiceError(""),answerFailure?7000:2000);
   return()=>window.clearTimeout(timer);
- },[voiceError]);
+ },[voiceError,voiceNeedsTap,answerFailure]);
  useEffect(()=>{
   const device=window.matchMedia("(prefers-color-scheme: dark)");
   const update=()=>{
@@ -453,6 +455,15 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   const original=text.trim().slice(0,900);
   if(original){setWelcomeActive(false);if(welcomeClear.current!==null){clearTimeout(welcomeClear.current);welcomeClear.current=null}}
   if(!original)return;
+  setAnswerFailure("");
+  // A deliberate explanation request must NOT inherit the first-visit
+  // welcome/intro mute gate after a user actively spoke or submitted it.
+  // Honor an explicit Voice OFF preference; iOS audio restrictions still
+  // surface the existing "Tap to hear" affordance if playback is blocked.
+  if(hudHudReleaseIntroForAnswer(original,voiceOnRef.current)){
+   soundIntroGate.current=false;
+   setAudioIntroPhase("hidden");
+  }
   // A bare Yes follows the actual previous subject, never a loosely worded
   // answer that accidentally asks for "savannas" instead of Savannah cats.
   const question=hudHudPhotoFollowup(original,presentationQuestion,cardReply?.content||"")||original;
@@ -681,6 +692,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   }else say(lastSpokenText.current);
  };
  const onReply=(answer:string,line:HudHudLine,index:number)=>{
+  setAnswerFailure("");
   setRevisionPending(false);setThinking(false);setPresentationQuestion(request?.query||"");
   setClosingIllustration(null);setCardReply(line);
   setGalleryReplyImages(Array.isArray(line.images)?line.images:[]);
@@ -691,6 +703,17 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    if(voiceOnRef.current)say(answer);
   }
  };
+ const onAnswerError=(error:string,question:string)=>{
+  const reason=error.trim()||"HudHud's explanation is unavailable right now.";
+  setAnswerFailure(reason);
+  setThinking(false);setRevisionPending(false);
+  // Don't leave a completely empty Command Center after a recognized
+  // explanation. Narrate an honest retry notice, never an invented answer.
+  if(hudHudExplanationPrompt(question)&&voiceOnRef.current){
+   soundIntroGate.current=false;setAudioIntroPhase("hidden");
+   say("I heard your question, but I couldn't retrieve the explanation right now. Please try again.");
+  }
+ };
  const onSettled=()=>{setThinking(false);setRevisionPending(false)};
  const startRecognition=()=>{
   if(recognition.current||!autoMicEnabled||thinking||speaking||speechActive.current||micCooldown||paused||document.hidden)return;
@@ -698,11 +721,32 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   const Voice=host.SpeechRecognition||host.webkitSpeechRecognition;
   if(!Voice){setMicPermission("unsupported");setVoiceError("Voice recognition is unavailable here. You can type.");return}
   try{
-   const rec=new Voice();let spoken="";let completed=false;
+   const rec=new Voice();let spoken="";let completed=false;let submitted=false;
    const existingText=search.trim();
    const voiceStart=performance.now();let lastBackchannel=voiceStart;
    rec.lang="en-US";rec.interimResults=true;rec.continuous=true;
+   // iPhone Safari sometimes never delivers onend after stop(). Commit
+   // a recognized explanation on the silence timer, with a one-shot guard;
+   // onend remains a fallback, never a second paid AI submission.
+   const finishRecognized=()=>{
+    if(submitted)return;
+    submitted=true;
+    const question=normalizeSpokenHudHudQuestion(spoken.trim());
+    const action=hudHudCommitRecognizedQuestion(question,existingText);
+    if(action==="none")return;
+    rememberHeard(question,"voice");
+    const confirmed=hudHudVoiceConfirmRequest(question,hudHudBriefChoice(existingText));
+    if(confirmed){
+     window.setTimeout(()=>runQuestion(confirmed,"hudhud"),100);
+    }else if(action==="choice"){
+     // Preserve deliberate confirmation for a bare Yes or No.
+     setSearch(question);
+    }else{
+     window.setTimeout(()=>runQuestion(question,"hudhud"),100);
+    }
+   };
    rec.onresult=event=>{
+    if(completed)return;
     let phrase="",final=false;
     for(let i=0;i<event.results.length;i++){
      phrase+=(event.results[i][0]?.transcript||"")+" ";
@@ -725,7 +769,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     // Send after a quiet gap, while short pauses keep the same transcript.
     if(dictationSilence.current)clearTimeout(dictationSilence.current);
     if(phrase.trim()&&!completed)dictationSilence.current=setTimeout(()=>{
-     completed=true;try{rec.stop()}catch{}
+     completed=true;
+     // Do not rely on WebKit firing onend after stop: preserve this prompt.
+     finishRecognized();
+     try{rec.stop()}catch{}
     },final?1400:1950);
    };
    rec.onerror=event=>{
@@ -741,18 +788,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     if(recognition.current!==rec)return;
     recognition.current=null;setListening(false);speechTranscribing.current=false;
     if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
-    const question=normalizeSpokenHudHudQuestion(spoken.trim());
-    const bareChoice=hudHudBriefChoice(question);
-    const explicitConfirmation=hudHudVoiceConfirmRequest(question,hudHudBriefChoice(existingText));
-    if(question.length>1&&question!==existingText){
-     rememberHeard(question,"voice");
-     if(explicitConfirmation)window.setTimeout(()=>runQuestion(explicitConfirmation,"hudhud"),100);
-     else if(bareChoice){
-      // Recognition succeeded. The user chooses when to send this short answer;
-      // the real arrow bubbles until tapped or they say "HudHud confirm it".
-      setSearch(question);
-     }else window.setTimeout(()=>runQuestion(question,"hudhud"),100);
-    }
+    finishRecognized();
    };
    rec.start();recognition.current=rec;setListening(true);setVoiceError("");
   }catch{setPaused(true);setMicPermission("needs-tap");setVoiceError("Tap the microphone to start listening.");}
@@ -905,7 +941,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    <div className="smhResponseSpace" data-has-request={request||createdImage?"true":"false"}
    >
    {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
-   {!createdImage&&<SearchHudHudCardStack line={cardReply} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} speaking={speaking} listening={listening}
+   {!createdImage&&<SearchHudHudCardStack errorMessage={answerFailure} line={cardReply} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} speaking={speaking} listening={listening}
      preparing={thinking} night={night} editorial question={thinking&&cardReply?presentationQuestion:request?.query||""}
      onPause={toggleHomeStory} playbackPaused={storyPaused} onDescribeMedia={description=>say(description)} onPlayFrom={sceneIndex=>{
        if(!homeImageReply.current)return;
@@ -920,7 +956,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
        of showing the retired giant passage panel under every new scene. */}
    {!createdImage&&<details className="smhSourceDisclosure">
     <summary>Read full answer &amp; verified sources <span aria-hidden="true">↗</span></summary>
-    <ProfileImmersiveStage request={request} onReply={onReply} onSettled={onSettled} persist={Boolean(homeStoryboard)} showEmpty={false} speaking={speaking} spokenChars={spokenChars}
+    <ProfileImmersiveStage request={request} onReply={onReply} onError={onAnswerError} onSettled={onSettled} persist={Boolean(homeStoryboard)} showEmpty={false} speaking={speaking} spokenChars={spokenChars}
      storyboard={homeStoryboard} onStoryboardInterrupt={stopAudio}
      onStoryboardReplay={()=>{if(homeImageReply.current)playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index)}}/>
    </details>}
