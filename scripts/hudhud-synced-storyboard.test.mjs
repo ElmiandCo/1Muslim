@@ -84,7 +84,7 @@ test("image follow-ups ask one useful question and then yield to the existing li
   presentation:{kind:"image",query:"a unique sculpture"},images:[{...image,title:"Unidentified sculpture"}]});
  assert.deepEqual(unknown.map(s=>s.kind),["image","image-expanded"],"preserve image expansion");
  assert.equal(unknown.at(-1).narration,"","unknown photos do not trigger filler speech");
- assert.equal(storySceneHoldMs(unknown.at(-1)),700,"quiet visual beat is short");
+ assert.equal(storySceneHoldMs(unknown.at(-1)),2400,"quiet visual beat is held long enough to read without flashing");
  const explanation=buildHudHudStoryboard({role:"assistant",
   content:"This Nissan Z has a rich history and specific specifications that we should explain.",
   presentation:{kind:"results",query:"Nissan Z"},images:[car]});
