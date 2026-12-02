@@ -236,10 +236,16 @@ export default function HudHudLayeredPresentation({
  const currentNamedPlace=hudHudNamedSceneSubject(scenes[visualIndex]?.narration||"");
  const currentBrand=/\b(?:lamborghin(?:i|is)|lambo|ferraris?|mustang|porsche|tesla|mercedes|bmw)\b/i.test(
   scenes[visualIndex]?.narration||"");
- const lastRelevantPhoto=currentNamedPlace||currentBrand?null:
-  [...perScenePhotos.slice(0,visualIndex)].reverse().find(item=>item!==null)||null;
+ const activeBeatCategory=sceneVisualTopics[visualIndex]?.topic||"unmatched";
+ // Only carry the previous image forward within the SAME visual category.
+ // Never display the prior cats image when the next bullet discusses banking.
+ const lastRelevantPhoto=currentNamedPlace||currentBrand||activeBeatCategory==="unmatched"?null:
+  perScenePhotos.slice(0,visualIndex).map((item,index)=>({item,index})).reverse()
+   .find(entry=>entry.item&&sceneVisualTopics[entry.index]?.topic===activeBeatCategory)?.item||null;
  const automaticPhoto=perScenePhotos[visualIndex]||lastRelevantPhoto||
-  (chosen===liveIndex&&fallbackPhoto?.src&&hudHudPhotoIsRelevant(fallbackPhoto.title||"",visualQuestion,scene?.narration||"")&&
+  (chosen===liveIndex&&fallbackPhoto?.src&&
+   hudHudPhotoMatchesBeatCategory(fallbackPhoto.title||"",activeBeatCategory)&&
+   hudHudPhotoIsRelevant(fallbackPhoto.title||"",visualQuestion,scene?.narration||"")&&
    !blockedPhotos.has(fallbackPhoto.src)&&
     hudHudCarBrandMatches(fallbackPhoto.title||"",scene?.narration||"")&&
     hudHudApprovedPlaceVisual(fallbackPhoto.src,visualQuestion,line.content)&&
