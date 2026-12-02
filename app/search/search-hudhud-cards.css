@@ -533,3 +533,64 @@
 .shcBirdFallback span{font:750 12px/1.35 system-ui,sans-serif;letter-spacing:.1em;color:#655282}
 @keyframes shcBirdBreath{50%{transform:translateY(-6px)}}
 @media(prefers-reduced-motion:reduce){.shcBirdFallback img{animation:none}}
+
+/* Stable cinematic Home handoff: membership photo + offer are NEVER unmounted.
+ * The narrated photo/story takes the exact same stage and dissolves back to
+ * membership/Explore when finished. No card repositioning or layout jump. */
+.shcStableRoot{
+ position:relative;isolation:isolate;flex:0 0 auto;width:min(920px,100%);
+ height:clamp(360px,51dvh,520px);margin:clamp(4px,1vh,10px) auto clamp(10px,2vh,24px);
+ transition:height .55s cubic-bezier(.2,.75,.2,1);
+}
+.shcStableRoot>.shcStack{
+ position:relative;z-index:1;width:100%;height:100%!important;margin:0!important;
+ opacity:1;visibility:visible;pointer-events:auto;
+ transition:opacity .55s ease,visibility 0s linear;
+}
+.shcStableRoot>.shcStoryOverlay{
+ position:absolute;z-index:3;inset:0;
+ opacity:0;visibility:hidden;pointer-events:none;
+ transition:opacity .5s ease,visibility 0s linear .5s;
+}
+.shcStableRoot>.shcStoryOverlay>.hldDeck{
+ height:100%!important;min-height:0!important;
+}
+.shcStableRoot[data-presenting="true"]>.shcStack{
+ opacity:0;visibility:hidden;pointer-events:none;
+ transition:opacity .55s ease,visibility 0s linear .55s;
+}
+.shcStableRoot[data-presenting="true"]>.shcStoryOverlay{
+ opacity:1;visibility:visible;pointer-events:auto;
+ transition:opacity .5s ease .05s,visibility 0s linear;
+}
+/* An expanded verified Qur'an reading gets room without covering Arabic. */
+.shcStableRoot[data-presenting="true"]:has(.hldDeck[data-media="verse"]){
+ height:clamp(615px,82dvh,830px);
+}
+.shcStableRoot .shcStoryReview,
+.shcStableRoot .shcStoryClose{
+ position:absolute;z-index:7;right:12px;bottom:clamp(64px,10vh,84px);
+ border:1px solid #d1e3dc;background:rgba(255,255,255,.94);
+ padding:8px 12px;border-radius:999px;box-shadow:0 6px 17px #143b291c;
+ color:#315f4c;font:700 11px/1.25 system-ui,sans-serif;
+ cursor:pointer;transition:opacity .4s ease,transform .3s ease;
+}
+.shcStableRoot .shcStoryClose{bottom:7px;right:10px}
+.shcStableRoot .shcStoryReview:hover,.shcStableRoot .shcStoryClose:hover{
+ transform:translateY(-2px)
+}
+.shcStableRoot .shcStoryReview:focus-visible,.shcStableRoot .shcStoryClose:focus-visible{
+ outline:3px solid #3b9270;outline-offset:2px;
+}
+.shcStableRoot .shcStoryOverlay .hldPhoto{
+ animation:hldSceneIn .5s ease both;
+}
+@media(max-width:650px){
+ .shcStableRoot{height:clamp(365px,52dvh,495px)}
+ .shcStableRoot>.shcStoryOverlay>.hldDeck{height:100%!important;min-height:0!important}
+ .shcStableRoot .shcStoryReview{bottom:67px;right:6px;font-size:10px}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .shcStableRoot,.shcStableRoot>.shcStack,.shcStableRoot>.shcStoryOverlay,
+ .shcStableRoot .shcStoryReview{transition:none!important}
+}
