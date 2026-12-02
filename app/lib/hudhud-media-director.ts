@@ -67,14 +67,14 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
  const complex=wordCount>150||topics.length>1;
  const explicitCount=question.match(/\b(\d{1,2})\s*(?:images?|photos?|pictures?)\b/i);
  const requested=explicitCount?Number(explicitCount[1]):null;
- const base=wordCount<=35?6:wordCount<=90?9:wordCount<=160?12:15;
- const photoTarget=subject?Math.min(15,Math.max(1,
+ const base=wordCount<=35?6:wordCount<=90?12:wordCount<=160?18:30;
+ const photoTarget=subject?Math.min(30,Math.max(1,
   requested!==null?requested:imageRequested?Math.max(base,9):complex?Math.max(base,9):base)):0;
  // Long answers no longer cause unrelated autoplay-looking video thumbnails.
  // A video must be requested explicitly or grounded in a named Prophet story.
  const videoTarget=videoSubject?2:subject&&videoRequested?
   /\b(?:videos|clips|episodes|documentaries)\b/i.test(question)?3:1:0;
- return {subject,topics,photoTarget,videoTarget,videoRequested,showGallery:photoTarget>3,videoSubject};
+ return {subject,topics:topics.slice(0,10),photoTarget,videoTarget,videoRequested,showGallery:photoTarget>3,videoSubject};
 }
 
 export type HudHudMediaDescription={title:string;source?:string};
