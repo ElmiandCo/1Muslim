@@ -710,3 +710,38 @@
 @media(prefers-reduced-motion:reduce){
  .hldInlinePhoto{transition:none}
 }
+
+/* Grabbable story cards: only the tiny grip captures touch, preserving normal
+ * image swipes, scrolling text, recitation, video links and play/pause taps. */
+.hldDragGrip{
+ position:absolute;z-index:13;display:grid;place-items:center;
+ width:32px;height:32px;min-width:32px;min-height:32px;
+ border:1px solid rgba(245,255,250,.56);border-radius:12px;
+ color:#315f56;background:rgba(255,255,255,.87);
+ -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+ box-shadow:0 3px 12px #112e3523;cursor:grab!important;
+ touch-action:none!important;user-select:none;-webkit-user-select:none;
+ opacity:.84;transition:opacity .2s ease,box-shadow .2s ease;
+}
+.hldDragGrip span{font:750 22px/1 system-ui,sans-serif;pointer-events:none}
+.hldDragGrip:hover,.hldDragGrip:focus-visible{opacity:1;box-shadow:0 5px 16px #1a524342;outline:2px solid #318a74}
+.hldDragGrip:active{cursor:grabbing!important}
+.hldDeck .hldMedia>.hldDragGrip{bottom:12px;right:12px}
+.hldDeck .hldText .hldDragGrip{position:relative;flex:0 0 29px;
+ width:29px;height:29px;min-width:29px;min-height:29px;
+ margin:-5px 0 -5px -4px;border-color:#d9e9e1;background:#f5faf7}
+.hldDeck .hldMedia[data-card-dragged="true"]{
+ transform:translate3d(var(--hld-drag-x,0px),var(--hld-drag-y,0px),0)!important;
+}
+.hldDeck .hldText[data-card-dragged="true"]{
+ transform:translate3d(var(--hld-drag-x,0px),var(--hld-drag-y,0px),0) rotate(-1deg)!important;
+}
+.hldDeck [data-card-dragging="true"]{transition:none!important}
+@media(max-width:650px){
+ .hldDeck .hldMedia>.hldDragGrip{bottom:9px;right:9px}
+ .hldDeck .hldText .hldDragGrip{flex-basis:27px;min-height:27px;height:27px}
+}
+@media(prefers-reduced-motion:reduce){
+ .hldDragGrip{transition:none!important}
+ .hldDeck [data-card-dragged="true"]{transition:none!important}
+}
