@@ -10,7 +10,7 @@ import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusSta
 import SearchHudHudCardStack from "./SearchHudHudCardStack";
 import SearchHomeTopResults from "./SearchHomeTopResults";
 
-type Props={question:string;requestId:number;voiceOn:boolean;onOpenResults:(query:string)=>void};
+type Props={question:string;requestId:number;voiceOn:boolean;onOpenResults:(query:string)=>void;onVoiceDraft:(text:string)=>void};
 
 /**
  * Guest Search stays on the same Mustang Home canvas. A submitted question
@@ -18,7 +18,7 @@ type Props={question:string;requestId:number;voiceOn:boolean;onOpenResults:(quer
  * route; the separate classic results view opens only through an explicit
  * "All search results" action. No invented images, links or search results.
  */
-export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpenResults}:Props){
+export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpenResults,onVoiceDraft}:Props){
  const [line,setLine]=useState<HudHudLine|null>(null);
  // Voice requests stay in this visit only. The existing Search Home keyboard
  // retains exclusive ownership of typed questions and account navigation.
@@ -80,6 +80,8 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  };
  const dictation=useHudHudGuestVoiceCaption({
   spokenText:line?.content||"",
+  previousQuery:activeQuestion,
+  onDraft:onVoiceDraft,
   onQuestion:text=>{
    setVoiceRequest({text,id:++voiceSequence.current,origin:requestId});
   },
