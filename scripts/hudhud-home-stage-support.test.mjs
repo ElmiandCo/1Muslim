@@ -67,6 +67,8 @@ test("existing two-card stage layout and result dimensions not modified",()=>{
  const hook=read("app/components/useHudHudCardPositions.ts");
  const bottom=read("app/search/SearchHomeTopResults.tsx");
  assert.match(hook,/hudHudHomeMediaBound/);
+ assert.match(hook,/const snapHome=kind==="media"&&Boolean\(drag\.current\?\.breached\)/);
+ assert.match(hook,/const final=current\.breached\?\{x:0,y:0\}:onScreen\("media",target\.point\)/);
  assert.match(hook,/mediaPricingBottom\(\)/);
  assert.match(hook,/const final=onScreen\("media",target.point\)/);
  assert.match(hook,/hudHudClampCardToViewport/);
