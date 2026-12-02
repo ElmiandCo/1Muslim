@@ -14,6 +14,7 @@ import {useHudHudCardPositions} from "../components/useHudHudCardPositions";
 
 type Props={
   line?:HudHudLine|null;
+  errorMessage?:string;
   dragStorageKey?:string;
   welcomeText?:string;
   welcomeChars?:number;
@@ -61,7 +62,7 @@ function sceneIllustration(text:string){
  * starts voice, or issues AI requests. Both guest and member Home use it.
  */
 export default function SearchHudHudCardStack({
- line=null,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,speaking=false,listening=false,preparing=false,liveTranscript="",heardText="",playbackPaused=false,
+ line=null,errorMessage="",dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,speaking=false,listening=false,preparing=false,liveTranscript="",heardText="",playbackPaused=false,
  introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",editorial=false,onPause,onPlayFrom,onDescribeMedia
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey);
@@ -117,7 +118,7 @@ export default function SearchHudHudCardStack({
  },[liveTranscript,heardText]);
  useEffect(()=>()=>{if(speechEchoTimer.current!==null)clearTimeout(speechEchoTimer.current)},[]);
  const hasReply=Boolean(line?.content.trim());
- const commandCenter=searchedBefore||hasReply||preparing||Boolean(question.trim())||Boolean(liveTranscript.trim());
+ const commandCenter=searchedBefore||hasReply||preparing||Boolean(errorMessage.trim())||Boolean(question.trim())||Boolean(liveTranscript.trim());
  useEffect(()=>{
   if(!hasReply&&!preparing&&!question.trim())return;
   setSearchedBefore(true);
@@ -188,13 +189,13 @@ export default function SearchHudHudCardStack({
   if(Math.abs(delta)>36)goGallery(delta<0?1:-1);
  };
  const status=commandCenter?"HudHud · Command Center":"Explore memberships";
- const commandText=(preparing?"HudHud is exploring your question…":
+ const commandText=(errorMessage.trim()|| (preparing?"HudHud is exploring your question…":
   (scene?.narration?.trim()||line?.content?.trim()||
-   (welcomeActive&&welcomeText?welcomeText:"Ask HudHud a question. Your latest explanation and spoken words will appear here.")))
+   (welcomeActive&&welcomeText?welcomeText:"Ask HudHud a question. Your latest explanation and spoken words will appear here."))))
   .replace(/\*\*|__/g,"").slice(0,620);
  const displayNarration=narration.replace(/\*\*|__/g,"").replace(/^\s*[-•]\s*/,"");
  const displayActiveChar=activeChar>0?narration.slice(0,activeChar).replace(/\*\*|__/g,"").replace(/^\s*[-•]\s*/,"").length:0;
- const commandWindow=hasReply&&scene?.narration.trim()?hudHudCommandPassage(scene,activeChar):null;
+ const commandWindow=!errorMessage.trim()&&hasReply&&scene?.narration.trim()?hudHudCommandPassage(scene,activeChar):null;
  const extraReading=commandWindow&&!commandWindow.isFullAnswer&&line?.content.trim()&&
   line.content.trim()!==commandWindow.text.trim()&&line.content.trim().length>50?line.content.trim():"";
  useEffect(()=>{
