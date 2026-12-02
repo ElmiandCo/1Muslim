@@ -257,7 +257,7 @@ export default function HudHudLayeredPresentation({
  const [photoCycle,setPhotoCycle]=useState({key:"",step:0});
  const photoStep=photoCycle.key===photoCycleKey?photoCycle.step:0;
  useEffect(()=>{
-  if(!storyboard?.playing||playbackPaused||browsing||pinnedPhoto||
+  if(!speaking||!storyboard?.playing||playbackPaused||browsing||pinnedPhoto||
      relatedScenePhotos.length<2||typeof window==="undefined"||
      document.hidden||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
   let active=true;
@@ -277,7 +277,7 @@ export default function HudHudLayeredPresentation({
   },3000);
   return()=>{active=false;window.clearTimeout(timer);
    if(candidate){candidate.onload=null;candidate.onerror=null}};
- },[storyboard?.playing,playbackPaused,browsing,pinnedPhoto,photoCycleKey,photoStep,relatedScenePhotos]);
+ },[speaking,storyboard?.playing,playbackPaused,browsing,pinnedPhoto,photoCycleKey,photoStep,relatedScenePhotos]);
  const timedPhoto=photoStep>0&&relatedScenePhotos.length>1
   ?relatedScenePhotos[photoStep%relatedScenePhotos.length]:automaticPhoto;
  const photo=pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?pinnedPhoto:timedPhoto;
