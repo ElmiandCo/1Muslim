@@ -362,3 +362,28 @@ html[data-one-chrome="night"] .smhAudioIntroSpeaker,html[data-one-chrome="night"
 .smhPage .smhHeardRow .hhrPanel{bottom:auto;top:calc(100% + 5px);z-index:35}
 .smhPage .smhHeardRow .hhrLive{color:#63846d}
 @media(max-width:650px){.smhPage .smhWelcome .smhHeardRow{right:14px;bottom:-28px}}
+
+/* Microphone permission / status overlay: never occupies a layout row.
+ * Switching "Enable microphone" to the green listening dot cannot move
+ * the anchored Search, membership or storytelling cards. */
+.smhPage.dsPage.dsHomeMode .smhWelcome>.smhVoiceLine{
+ position:absolute;left:0;right:0;top:calc(100% + 2px);z-index:31;
+ width:100%;min-height:0!important;margin:0;padding:0!important;
+ pointer-events:none;overflow:visible;transform:none;
+}
+.smhPage.dsPage.dsHomeMode .smhWelcome>.smhVoiceLine>*,
+.smhPage.dsPage.dsHomeMode .smhWelcome>.smhVoiceLine button{pointer-events:auto}
+.smhPage.dsPage.dsHomeMode .smhVoiceLine .smhResumeListening{
+ background:rgba(247,251,248,.92);border:1px solid rgba(76,151,110,.22);
+ box-shadow:0 4px 18px rgba(24,79,52,.09);
+ -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+}
+.smhPage.dsPage.dsHomeMode .smhVoiceLineListening .smhListeningControls{
+ top:0;z-index:31;
+}
+.smhPage.dsPage.dsHomeMode .smhVoiceLineListening.smhListenPhasecompact .smhListeningLabel{
+ opacity:0;max-width:0;
+}
+@media(prefers-reduced-motion:reduce){
+ .smhPage.dsPage.dsHomeMode .smhWelcome>.smhVoiceLine{transition:none!important}
+}
