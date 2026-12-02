@@ -429,9 +429,11 @@ export default function HudHudLayeredPresentation({
  // becomes the large background behind this exact same glass card.
  const inlinePhotos=useMemo(()=>{
   const beat=scenes[chosen]?.narration||"";
+  const beatCategory=sceneVisualTopics[chosen]?.topic||"unmatched";
   const precise=hudHudNamedSceneSubject(beat);
   const ranked=mediaPhotos.filter(item=>(
    !precise||hudHudSourceMatchesSubject(item.title,precise))&&
+   hudHudPhotoMatchesBeatCategory(item.title,beatCategory)&&
    hudHudPhotoIsRelevant(item.title,visualQuestion,beat)&&
    hudHudCarBrandMatches(item.title,beat));
   const selected=selectHudHudScenePhoto(ranked,beat,visualQuestion);
@@ -442,7 +444,7 @@ export default function HudHudLayeredPresentation({
    if(!url||blockedPhotos.has(url)||seen.has(url))return false;
    seen.add(url);return true;
   }).slice(0,3);
- },[mediaPhotos,scenes,chosen,visualQuestion,rejectedPhotoUrls,failedPhotoUrls]);
+ },[mediaPhotos,scenes,chosen,visualQuestion,rejectedPhotoUrls,failedPhotoUrls,sceneVisualTopics]);
  // Glass card describes the image, never repeats narration or overlays Arabic.
  const imageDescription=photo?.title?.trim()||"";
  const contextText=verseData?(scene?.kind==="verse"?"":plain(verseData.english)):photo?"":(currentNamedPlace||mediaPlan.subject)?
@@ -450,6 +452,18 @@ export default function HudHudLayeredPresentation({
  const contextLabel=verseData?"QUR’AN · "+verseData.key:photo?"SOURCE IMAGE · "+(photo.source||"WEB SOURCE"):mediaPlan.subject?"TOPIC · "+mediaPlan.subject:"HUDHUD · STORY";
  const activeChar=(storyboard?.playing||playbackPaused)&&chosen===liveIndex?Math.min(Math.max(storyboard?.activeChar??0,0),activeText.length):0;
  const spokenChars=activeChar?cleanHudHudPresentationText(plain(activeText.slice(0,activeChar))).length:0;
+ const swipePhoto=(direction:number)=>{
+  const pool=scenePhotoPool.length>1?scenePhotoPool:
+   mediaPhotos.filter(item=>hudHudPhotoMatchesBeatCategory(item.title,sceneVisualTopics[chosen]?.topic||"unmatched")&&
+    hudHudPhotoIsRelevant(item.title,visualQuestion,scene?.narration||""))
+    .map(item=>({src:safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||"",title:item.title,source:item.source}))
+    .filter(item=>Boolean(item.src)&&!blockedPhotos.has(item.src));
+  if(pool.length<2){go(direction);return}
+  const index=pool.findIndex(item=>item.src===(pinnedPhoto?.src||photo?.src));
+  const next=(Math.max(0,index)+direction+pool.length)%pool.length;
+  setPinnedPhoto(pool[next]);setBrowsing(true);setInteractionKey(key=>key+1);
+  setMediaExpanded(false);setPhotoPage(0);
+ };
  const go=(direction:number)=>{
    setBrowsing(true);setInteractionKey(key=>key+1);
    if(scenes.length<2){
@@ -478,7 +492,9 @@ export default function HudHudLayeredPresentation({
     ignoreSwipeTap.current=true;
     window.setTimeout(()=>{ignoreSwipeTap.current=false},450);
     if((event.target as HTMLElement).closest(".hldMedia")&&mediaPhotos.length>1&&!videoMode){
-     nextPhotoPage(dx<0?1:-1);return;
+     if(mediaExpanded)nextPhotoPage(dx<0?1:-1);
+     else swipePhoto(dx<0?1:-1);
+     return;
     }
     go(dx<0?1:-1);
    }
@@ -520,12 +536,18 @@ export default function HudHudLayeredPresentation({
       {videoLink&&<a href={videoLink} target="_blank" rel="noopener noreferrer">Original source ↗</a>}
      </div>:
     galleryPhotos.length>0?<div className={"hldTripleGallery"+(photoPage%2===0?" tallRight":"")}>
-      {galleryPhotos.map((item,index)=><img key={item.imageUrl+index}
-       src={safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||""}
-       alt={item.title} loading="lazy" referrerPolicy="no-referrer"
-       onError={()=>imageLoadFailed(safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||"")}/>)}
+      {galleryPhotos.map((item,index)=>{
+       const thumb=safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||"";
+       const source=safeGalleryUrl(item.imageUrl)||thumb;
+       return <button type="button" className="hldGalleryChoice" key={item.imageUrl+index}
+        title={item.title} aria-label={"Make "+item.title+" the main HudHud photo"}
+        onClick={event=>{event.stopPropagation();setPinnedPhoto({src:source,title:item.title,source:item.source});
+         setMediaExpanded(false);setPhotoPage(0);setBrowsing(true);setInteractionKey(key=>key+1)}}>
+         <img src={thumb} alt={item.title} loading="lazy" referrerPolicy="no-referrer"
+          onError={()=>imageLoadFailed(thumb)}/>
+        </button>;
+      })}
      </div>:
-
     mediaKind==="generated"&&closingIllustration?
     <div className="hldGeneratedArtwork">
       <img src={closingIllustration.src} alt={closingIllustration.title||"HudHud's generated closing illustration"} loading="eager"/>
@@ -534,8 +556,10 @@ export default function HudHudLayeredPresentation({
     photo?<><div className="hldPhotoCrossfade">
        {previousPicture?.src&&previousPicture.src!==photo.src&&
         <img className="hldPhotoPrevious" src={previousPicture.src} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
-       <img className="hldPhotoCurrent" key={photo.src} src={photo.src} alt={photo.title||"Relevant source photo"} loading="eager" referrerPolicy="no-referrer"
-         onError={()=>imageLoadFailed(photo.src)}/>
+       <img className="hldPhotoCurrent" key={photo.src} data-ready={loadedPhotoSrc===photo.src?"true":"false"}
+        src={photo.src} alt={photo.title||"Relevant source photo"} loading="eager" referrerPolicy="no-referrer"
+        onLoad={()=>setLoadedPhotoSrc(photo.src)}
+        onError={()=>imageLoadFailed(photo.src)}/>
       </div>{photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
     <div className="hldTopicCanvas" aria-label={currentNamedPlace||mediaPlan.subject?
      "Finding accurate visual references for "+(currentNamedPlace||mediaPlan.subject):"HudHud spoken explanation"}>
@@ -544,7 +568,7 @@ export default function HudHudLayeredPresentation({
        <span className="hldTopicCaption">Waiting for a matching sourced photo, rather than showing an unrelated image.</span>
       </div>}
   </div>
-  <button {...drag.gripProps("media")} onClick={event=>event.stopPropagation()}><span aria-hidden="true">⠿</span></button>
+  <button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>
   {mediaKind==="photo"&&mediaPhotos.length>1&&<button type="button" className="hldExpandGallery" aria-expanded={mediaExpanded}
     onClick={()=>{setMediaExpanded(value=>!value);setPhotoPage(0);setBrowsing(true)}}>
     {mediaExpanded?"↙ Back":"▦ Photos"}
