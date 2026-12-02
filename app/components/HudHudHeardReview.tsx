@@ -118,18 +118,28 @@ export default function HudHudHeardReview({
     <button type="button" className="hhrClose" aria-label="Close HudHud controls" onClick={()=>{setOpen(false);setEditing(null);onClose?.()}}>×</button>
    </header>
    <div className="hhrControlRow" role="group" aria-label="HudHud voice controls">
-    {onToggleMic&&<button type="button" className="hhrAction" onClick={onToggleMic}
-      aria-label={listening?"Pause microphone":"Start microphone"}>
-      <span className="hhrActionIcon" aria-hidden="true">{listening?"Ⅱ":"◉"}</span>
+    {onToggleMic&&<button type="button" className="hhrAction hhrActionMic" onClick={onToggleMic}
+      aria-pressed={listening} aria-label={listening?"Pause microphone":"Start microphone"}>
+      <span className="hhrActionIcon" aria-hidden="true">{listening?
+       <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4.5" height="15" rx="1.5"/><rect x="13.5" y="4.5" width="4.5" height="15" rx="1.5"/></svg>:
+       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-4 0h8"/></svg>}</span>
       <span>{listening?"Pause mic":"Start mic"}</span>
      </button>}
-    {onToggleVoice&&<button type="button" className="hhrAction" onClick={onToggleVoice}
+    {onToggleVoice&&<button type="button" className="hhrAction hhrActionVoice" onClick={onToggleVoice}
       aria-pressed={voiceOn} aria-label={voiceOn?"Mute HudHud's voice":"Enable HudHud's voice"}>
-      <span className="hhrActionIcon" aria-hidden="true">{voiceOn?"◖))":"◖"}</span>
+      <span className="hhrActionIcon" aria-hidden="true">
+       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 9h4l5-4v14l-5-4H4z"/>
+        {voiceOn?<><path d="M16 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></>:
+         <path d="m17 9 5 6m0-6-5 6"/>}
+       </svg>
+      </span>
       <span>{voiceOn?"Voice on":"Voice off"}</span>
      </button>}
-    {status==="speaking"&&onStopSpeaking&&<button type="button" className="hhrAction" onClick={onStopSpeaking}>
-      <span className="hhrActionIcon" aria-hidden="true">■</span><span>Stop</span>
+    {status==="speaking"&&onStopSpeaking&&<button type="button" className="hhrAction hhrActionStop" onClick={onStopSpeaking}>
+      <span className="hhrActionIcon" aria-hidden="true">
+       <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+      </span><span>Stop speaking</span>
      </button>}
    </div>
    <div className="hhrSections">
