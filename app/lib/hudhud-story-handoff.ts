@@ -33,7 +33,7 @@ export function hudHudStoryVoicePosition(
  * questions use credited source photos and do not invent documentary evidence. */
 export function hudHudSafeIllustrationPrompt(question:string):string|null{
  const q=question.trim();
- if(!q||q.length>380||/\b(?:my|mine|our|ours|me|medical|diagnos|sick|suicid|therapy|trauma|password|account|address|phone|email|private|credit|child|kid|baby|Allah|prophet|muhammad|qur.?an|surah|hadith|sahih|salah|masjid|mosque|companions?|revelation|islamic history|judgment day)\b/i.test(q)
+ if(!q||q.length>380||/\b(?:my|mine|our|ours|me|medical|diagnos|sick|suicid|therapy|trauma|password|account|address|phone|email|private|credit|contract|legal|court|law|trial|financial|investment|child|kid|baby|Allah|prophet|muhammad|qur.?an|surah|hadith|sahih|salah|masjid|mosque|companions?|revelation|islamic history|judgment day)\b/i.test(q)
  ||/@|\b\d{5,}\b/.test(q))return null;
  const topic=[
   {test:/\b(?:cat|kitten|feline)s?\b/i,name:"a domestic cat"},
