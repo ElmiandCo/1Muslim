@@ -1,3 +1,5 @@
+import {isHudHudSocialOnlyQuery} from "./hudhud-public-result-intent.ts";
+
 /**
  * Short-lived, tab-local handoff from a spoken or typed Home question to the
  * full web results page. Reuse the same completed/in-flight provider request:
@@ -23,7 +25,7 @@ const keyFor=(query:string)=>cleanQuery(query).toLocaleLowerCase();
 
 export function getPrefetchedMemberResults(query:string):Promise<MemberWebSearchResults|null>|null{
  const key=keyFor(query);
- if(key.length<2)return null;
+ if(key.length<2||isHudHudSocialOnlyQuery(query))return null;
  const entry=warm.get(key);
  if(!entry)return null;
  if(entry.expires<Date.now()){warm.delete(key);return null}
@@ -32,7 +34,7 @@ export function getPrefetchedMemberResults(query:string):Promise<MemberWebSearch
 
 export function prefetchMemberResults(query:string):Promise<MemberWebSearchResults|null>|null{
  const normalized=cleanQuery(query);
- if(normalized.length<2)return null;
+ if(normalized.length<2||isHudHudSocialOnlyQuery(normalized))return null;
  const existing=getPrefetchedMemberResults(normalized);
  if(existing)return existing;
  const key=keyFor(normalized);
