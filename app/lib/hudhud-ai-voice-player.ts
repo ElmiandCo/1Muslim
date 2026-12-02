@@ -22,6 +22,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
  let fallback:SpeechSynthesisUtterance|null=null;
  let context:AudioContext|null=null;
  const sources=new Set<AudioBufferSourceNode>();
+ let pcmGain:GainNode|null=null;
  let primed=false;
  let playbackPaused=false;
 
@@ -47,11 +48,25 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
   playbackPaused=false;
   epoch++;
   request?.abort();request=null;
-  for(const source of sources){try{source.stop()}catch{}try{source.disconnect()}catch{}}
-  sources.clear();
+  // Fade the outgoing waveform instead of stopping at a non-zero sample.
+  // Sudden PCM stops are the repeated "click" heard on iOS scene changes.
+  const retiring=pcmGain;pcmGain=null;
+  const oldSources=[...sources];sources.clear();
+  if(retiring&&context?.state==="running"&&oldSources.length){
+   const now=context.currentTime;
+   retiring.gain.cancelScheduledValues(now);
+   retiring.gain.setValueAtTime(Math.max(.0001,retiring.gain.value),now);
+   retiring.gain.linearRampToValueAtTime(0,now+.028);
+   window.setTimeout(()=>{for(const source of oldSources){try{source.stop()}catch{}try{source.disconnect()}catch{}}
+    try{retiring.disconnect()}catch{}},42);
+  }else{
+   for(const source of oldSources){try{source.stop()}catch{}try{source.disconnect()}catch{}}
+   try{retiring?.disconnect()}catch{}
+  }
   if(audio){
    audio.onplaying=null;audio.onended=null;audio.onerror=null;
-   audio.pause();audio.removeAttribute("src");audio.load();audio=null;
+   // Avoid forcing Safari to reload its output route between spoken segments.
+   audio.pause();audio.removeAttribute("src");audio=null;
   }
   if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null}
   if(fallback&&typeof window!=="undefined"&&"speechSynthesis" in window){window.speechSynthesis.cancel();fallback=null}
@@ -120,13 +135,16 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    // Give Safari's output route time to settle before the first voiced sample.
    // A short pre-roll prevents the first phoneme from being lost on wake.
    let queued=new Uint8Array(0),nextAt=ctx.currentTime+0.16,last:AudioBufferSourceNode|null=null;
+   const output=ctx.createGain();output.gain.setValueAtTime(0,ctx.currentTime);
+   output.gain.linearRampToValueAtTime(1,nextAt+.025);
+   output.connect(ctx.destination);pcmGain=output;
    const schedule=(bytes:Uint8Array)=>{
     if(bytes.byteLength<2||epoch!==turn)return;
     const samples=Math.floor(bytes.byteLength/2);
     const buffer=ctx.createBuffer(1,samples,24000),channel=buffer.getChannelData(0);
     const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
     for(let i=0;i<samples;i++)channel[i]=view.getInt16(i*2,true)/32768;
-    const source=ctx.createBufferSource();source.buffer=buffer;source.connect(ctx.destination);
+    const source=ctx.createBufferSource();source.buffer=buffer;source.connect(output);
     sources.add(source);source.onended=()=>{sources.delete(source);try{source.disconnect()}catch{}};
     nextAt=Math.max(nextAt,ctx.currentTime+0.025);
     source.start(nextAt);nextAt+=buffer.duration;last=source;
