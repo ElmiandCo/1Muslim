@@ -145,6 +145,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const storyResumeGate=useRef<(()=>void)|null>(null);
  const [listeningIntroPhase,setListeningIntroPhase]=useState<SearchHomeListeningPhase>("center");
  const listenIntroStarted=useRef(false);
+ const micEnabledByTap=useRef(false);
  const listenIntroTimers=useRef<number[]>([]);
  const [audioIntroPhase,setAudioIntroPhase]=useState<SearchHomeAudioIntroPhase>("hidden");
  const [audioIntroTravel,setAudioIntroTravel]=useState<SearchHomeAudioTravel|null>(null);
@@ -267,7 +268,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(!listening||!member?.id||listenIntroStarted.current)return;
   listenIntroStarted.current=true;
   if(reduced()){setListeningIntroPhase("compact");return}
-  const {centeredMs,slideMs,collapseDelayMs}=SEARCH_HOME_LISTEN_MOTION;
+  const {centeredMs,slideMs,collapseDelayMs}=micEnabledByTap.current?
+   {centeredMs:420,slideMs:650,collapseDelayMs:420}:SEARCH_HOME_LISTEN_MOTION;
   listenIntroTimers.current=[
    window.setTimeout(()=>setListeningIntroPhase("gliding"),centeredMs),
    window.setTimeout(()=>setListeningIntroPhase("left"),centeredMs+slideMs),
@@ -755,6 +757,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  };
  const toggleMic=()=>{
   if(listening){setPaused(true);stopRecognition();return}
+  micEnabledByTap.current=true;
   setPaused(false);if(micPermission!=="granted"){void askMicPermission().then(granted=>{if(granted)window.setTimeout(startRecognition,0)});return}
   // Voice needs a user gesture on some mobile browsers.
   window.setTimeout(startRecognition,0);
@@ -810,7 +813,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
        message={listening?"with HudHud · I’m listening":"with HudHud · tap mic to speak"}/>
     </form>
     {(listening||speaking||speechPending||thinking||paused||!autoMicEnabled||micPermission==="denied"||micPermission==="needs-tap"||micPermission==="unsupported")&&
-     <div className={"smhVoiceLine"+(listening?" smhVoiceLineListening smhListenPhase"+listeningIntroPhase:"")} aria-live="polite">
+     <div className={"smhVoiceLine"+(listening?" smhVoiceLineListening smhListenPhase"+listeningIntroPhase+(micEnabledByTap.current?" smhMicTapGlide":""):"")} aria-live="polite">
       {listening?<div className="smhListeningControls">
         <button className="smhListening smhListenControl" type="button" onClick={toggleMic}
          aria-label="Pause HudHud microphone listening" title="Tap to pause listening">
