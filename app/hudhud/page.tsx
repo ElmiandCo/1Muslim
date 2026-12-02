@@ -1,5 +1,6 @@
 "use client";
 import "./hudhud.css";
+import "./hudhud-ambient-motion.css";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import HudHudFocusStage,{type HudHudLine,type HudHudStoryboardPlayback} from "./HudHudFocusStage";
 import HudHudImageStudio,{HudHudCreatedImageCard,type HudHudCreatedImage} from "../components/HudHudImageStudio";
@@ -57,8 +58,8 @@ function HudHudPresentationAtmosphere(){
   <span className="hudPresentationParticles">
    {HUDHUD_PARTICLE_POINTS.map(([left,top,size,index])=><i key={index} style={{
     left:left+"%",top:top+"%",width:size+"px",height:size+"px",
-    animationDelay:"-"+(index*1.4)+"s",
-    animationDuration:(7+index%5)+"s",
+    animationDelay:"-"+(index*2.2)+"s",
+    animationDuration:(18+(index%5)*2.8)+"s",
    }} />)}
   </span>
  </div>;
