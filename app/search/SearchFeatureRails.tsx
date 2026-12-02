@@ -2,7 +2,8 @@
 import Link from "next/link";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {createClient} from "../../utils/supabase/client";
-import {HOME_GALLERY_SEARCH_KEY,buildHomeGalleryPhotos,galleryPhotosFromSource,photoQuickHudHudQuery,type GalleryPhoto} from "./search-home-gallery-data";
+import {HOME_GALLERY_SEARCH_KEY,buildHomeGalleryPhotos,galleryPhotosFromSource,photoQuickHudHudQuery,safeGalleryUrl,type GalleryPhoto} from "./search-home-gallery-data";
+import {homeFeatureSlot,homeFeatureNextTick,homeFeatureIndex} from "../lib/home-feature-rotation";
 
 
 type Destination = {
@@ -34,7 +35,7 @@ function FeatureIcon({icon}:{icon:Destination["icon"]}) {
 }
 
 
-type Episode={video_id:string;title:string|null;canonical_title:string|null;episode_title:string|null;cover_url:string|null;episode_number:number|null};
+type Episode={video_id:string;title:string|null;canonical_title:string|null;episode_title:string|null;cover_url:string|null;episode_number:number|null;categories?:string[]|null};
 /** A single rail for guests and members: images first; real app shortcuts
  * return on the left after this tab's first explicitly submitted search.
  * HudHud-supplied photos take priority; never persist photo data or publish art.
@@ -43,8 +44,23 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
   const rail=useRef<HTMLElement>(null);
   const [lastQuery,setLastQuery]=useState("");
   const [searchedPhotos,setSearchedPhotos]=useState<GalleryPhoto[]>([]);
-  const [episode,setEpisode]=useState<{id:string;title:string}|null>(null);
+  const [approvedMovies,setApprovedMovies]=useState<{id:string;title:string;cover:string|null}[]>([]);
   const [videoCentered,setVideoCentered]=useState(false);
+  const [featureSlot,setFeatureSlot]=useState(0);
+  // All Explore fields and DeepWatch share the same half-hour clock.
+  // This does not trigger image-search API calls or use the AI quota.
+  useEffect(()=>{
+   let timer=0;
+   const sync=()=>{
+    const now=Date.now();
+    setFeatureSlot(homeFeatureSlot(now));
+    timer=window.setTimeout(sync,homeFeatureNextTick(now));
+   };
+   sync();
+   const visible=()=>{if(document.hidden)return;clearTimeout(timer);sync()};
+   document.addEventListener("visibilitychange",visible);
+   return()=>{clearTimeout(timer);document.removeEventListener("visibilitychange",visible)};
+  },[]);
 
   useEffect(()=>{
     try{const previous=sessionStorage.getItem(HOME_GALLERY_SEARCH_KEY)||"";if(previous)setLastQuery(previous.slice(0,90));}catch{}
@@ -81,26 +97,31 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
     return()=>controller.abort();
   },[lastQuery,images]);
   useEffect(()=>{
-    let alive=true;
-    // Only display/preview the real, approved episode 11 when catalog data
-    // positively identifies it as a Prophet's Life / seerah episode.
-    void (async()=>{
-      try{
-        const {data,error}=await createClient().from("islamic_video_registry")
-          .select("video_id,title,canonical_title,episode_title,cover_url,episode_number")
-          .eq("status","approved").eq("episode_number",11).limit(50);
-        if(!alive||error||!Array.isArray(data))return;
-        const found=(data as Episode[]).find(item=>
-          /^[a-zA-Z0-9_-]{11}$/.test(item.video_id||"") &&
-          /prophet[’\x27]s?\\s+life|(?:life|biography)\\s+of\\s+(?:the\\s+)?prophet|seerah|s[iy]rah/i.test([item.title,item.canonical_title,item.episode_title].join(" ")));
-        if(found)setEpisode({id:found.video_id,title:found.title||found.episode_title||"The Prophet's Life · Episode 11"});
-      }catch{/* Offline or restricted catalog: show link without video. */}
-    })();
-    return()=>{alive=false};
+   let alive=true;
+   // The Home DeepWatch tile is a CINEMA/MOVIE visual, not the old fixed
+   // HudHud/Prophet's Life episode. Select only approved registry videos
+   // identified as movies/films; use a sourced theater photo otherwise.
+   void (async()=>{
+    try{
+     const {data,error}=await createClient().from("islamic_video_registry")
+      .select("video_id,title,canonical_title,episode_title,cover_url,episode_number,categories")
+      .eq("status","approved").limit(150);
+     if(!alive||error||!Array.isArray(data))return;
+     const matches=(data as Episode[]).filter(item=>
+      /^[A-Za-z0-9_-]{11}$/.test(item.video_id||"")&&
+      /\\b(movies?|films?|cinema|animated movie|feature film)\\b/i.test(
+       [item.title,item.canonical_title,item.episode_title,...(item.categories||[])].join(" ")));
+     setApprovedMovies(matches.map(item=>({
+      id:item.video_id,title:item.title||item.canonical_title||"DeepWatch film",
+      cover:safeGalleryUrl(item.cover_url)
+     })).slice(0,36));
+    }catch{/* Source unavailable: a cinema image remains available. */}
+   })();
+   return()=>{alive=false};
   },[]);
   useEffect(()=>{
     const element=rail.current;
-    if(!element||!episode)return;
+    if(!element||!approvedMovies.length)return;
     let frame=0;
     const refresh=()=>{
       cancelAnimationFrame(frame);
@@ -121,9 +142,21 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
       cancelAnimationFrame(frame);element.removeEventListener("scroll",refresh);
       window.removeEventListener("resize",refresh);document.removeEventListener("visibilitychange",refresh);
     };
-  },[episode,lastQuery,searchedPhotos]);
+  },[approvedMovies.length,lastQuery,searchedPhotos]);
 
   const photos=useMemo(()=>layout==="editorial"&&lastQuery?searchedPhotos:buildHomeGalleryPhotos(searchedPhotos),[searchedPhotos,lastQuery,layout]);
+  const rotatingPhotos=useMemo(()=>{
+   // Submitted search images remain faithful to that query. Otherwise each
+   // card keeps its own topic: cars never become wildlife, Qibla never cars.
+   const group=new Map<string,GalleryPhoto[]>();
+   for(const item of photos)group.set(item.topic,[...(group.get(item.topic)||[]),item]);
+   return photos.map((photo,index)=>{
+    const peers=group.get(photo.topic)||[photo];
+    return peers[homeFeatureIndex(featureSlot,peers.length,index)];
+   });
+  },[photos,featureSlot]);
+  const episode=approvedMovies[homeFeatureIndex(featureSlot,approvedMovies.length)]||null;
+  const theaterPhoto="https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=640&q=78";
   const showShortcuts=Boolean(lastQuery);
   const editorial=layout==="editorial";
   const compactSubject=lastQuery.trim().length<=36&&lastQuery.trim().split(/\\s+/).length<=5&&!/[?!]/.test(lastQuery);
@@ -133,7 +166,7 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
     <button className="dsGalleryAsk" type="button"
       aria-label={"Ask HudHud about "+(photo.topic==="Search result"?photo.title:photo.topic)}
       onClick={()=>onPhotoQuery(photoQuickHudHudQuery(photo))}>
-      <img src={photo.imageUrl} alt={photo.title} loading={index<3?"eager":"lazy"}
+      <img key={photo.imageUrl} src={photo.imageUrl} alt={photo.title} loading={index<3?"eager":"lazy"}
         referrerPolicy="no-referrer" onError={event=>{event.currentTarget.style.opacity="0"}}/>
       <span className="dsGalleryCaption"><strong>{photo.topic==="Search result"?photo.title:photo.topic}</strong>
         <small>{photo.source}</small></span>
@@ -148,10 +181,10 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
         src={"https://www.youtube-nocookie.com/embed/"+episode.id+
           "?autoplay=1&mute=1&controls=0&playsinline=1&loop=1&playlist="+episode.id+"&rel=0"}
         allow="autoplay; encrypted-media" referrerPolicy="strict-origin-when-cross-origin"/>:
-      <img src={episode?"https://i.ytimg.com/vi/"+episode.id+"/hqdefault.jpg":"/assets/deepwatch-icon.PNG"}
+      <img key={episode?.id||"cinema"} src={episode?(episode.cover||"https://i.ytimg.com/vi/"+episode.id+"/hqdefault.jpg"):theaterPhoto}
         alt="" loading="lazy" referrerPolicy="no-referrer"/>}
     <span className="dsGalleryPlay" aria-hidden="true">▶</span>
-    <span className="dsGalleryCaption"><strong>DeepWatch</strong><small>{episode?"Prophet's Life · Ep 11":"Watch films and shows"}</small></span>
+    <span className="dsGalleryCaption"><strong>DeepWatch</strong><small>{episode?"Movie · "+episode.title:"Movies · Cinema & shows"}</small></span>
   </Link>;
   return <section className="dsExploreFeatureSection" aria-labelledby="dsExploreFeatureTitle">
     <div className="dsSectionHead"><h2 id="dsExploreFeatureTitle">{exploreTitle}</h2></div>
@@ -165,9 +198,9 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
         <span className="dsFeatureCopy"><strong>{item.label}</strong><small>{item.detail}</small></span>
         {item.icon==="posts"&&<span className="dsFeaturePostPulse" aria-hidden="true"/>}
       </Link>)}
-      {photos.slice(0,3).map((photo,index)=>picture(photo,index))}
+      {rotatingPhotos.slice(0,3).map((photo,index)=>picture(photo,index))}
       {deepWatchCard}
-      {photos.slice(3).map((photo,index)=>picture(photo,index+3))}
+      {rotatingPhotos.slice(3).map((photo,index)=>picture(photo,index+3))}
       {editorial&&showShortcuts&&!photos.length&&<span className="dsEditorialPhotoNote">Related photographs will appear when a relevant source is available.</span>}
     </nav>
     {editorial&&showShortcuts&&<nav className="dsEditorialDestinations" aria-label="Explore 1Muslim sections">
