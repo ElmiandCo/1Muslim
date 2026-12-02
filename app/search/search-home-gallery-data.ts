@@ -90,6 +90,9 @@ export function photoQuickHudHudQuery(photo:GalleryPhoto):string{
   Astronomy:"outer space",
  };
  const cleanTitle=photo.title.replace(/[\u0000-\u001f\u007f<>]/g," ").replace(/\s+/g," ").trim().slice(0,85);
- const subject=photo.topic==="Search result"?cleanTitle:(topics[photo.topic]||cleanTitle);
+ const subject=photo.topic==="Search result"?cleanTitle:
+  photo.topic==="Animals"&&/\b(?:cats?|kittens?|felines?|tabby)\b/i.test(cleanTitle)?"domestic cats":
+  photo.topic==="Animals"&&/\b(?:dogs?|pupp(?:y|ies)|canine)\b/i.test(cleanTitle)?"pet dogs":
+  (topics[photo.topic]||cleanTitle);
  return "Show me photos of "+(subject||"nature");
 }
