@@ -11,6 +11,8 @@ import {HUDHUD_VOICE_INPUT_EVENT} from "../lib/hudhud-photo-dismiss";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
 import {HUDHUD_MAX_INPUT_CHARS,HUDHUD_MAX_INPUT_WORDS,HUDHUD_ACK_DELAY_MS,hudHudWordCount,limitHudHudInput,chooseHudHudThinkingAck,hudHudComposerHeight,hudHudThoughtfulQuestion} from "../lib/hudhud-conversation-flow";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
+import {announceHudHudAnswerMoment} from "../lib/hudhud-answer-moment";
+import {hudHudRevisionIntent,hudHudExplicitStyle} from "../lib/hudhud-interaction-intelligence";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
 import {getHudHudTopWebResult} from "../lib/hudhud-top-web";
 import {createClient} from "../../utils/supabase/client";
@@ -674,6 +676,7 @@ function HudHudPageInner(){
    if(!response.ok)throw Error(data.error||"HudHud could not reply.");
    const reply=String(data.reply||"").trim();
    if(!reply)throw Error("HudHud sent an empty reply.");
+   announceHudHudAnswerMoment(data,message);
    const verifiedIllustrationVerse=await illustratedVerse;
    const assistantLine:Line={role:"assistant",content:reply,matches:Array.isArray(data.matches)?data.matches:[],
     presentation:data.presentation,verses:Array.isArray(data.verses)?data.verses:[],
