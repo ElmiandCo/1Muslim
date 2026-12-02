@@ -736,3 +736,78 @@
 @media(prefers-reduced-motion:reduce),(update:slow){
  .shcSpeechTether{animation:none!important}
 }
+
+
+/* Key Passages 2.0: the original HOME glass Command Center stays mounted,
+ * draggable and visible while the existing HudHud storyboard presents media.
+ * Only its old duplicated story-text card is hidden. No dimensions, card
+ * positions, pricing, media or global Home layout are changed. */
+.shcStableRoot[data-command-passage="true"][data-presenting="true"]>.shcStack{
+ opacity:1;visibility:visible;pointer-events:none;z-index:4;
+ transition:opacity 1.05s ease,visibility 0s linear!important;
+}
+.shcStableRoot[data-command-passage="true"][data-presenting="true"]>.shcStack
+ :is(.shcPhotoEntrance,.shcTierChooser,.shcAtmosphere){
+ opacity:0;visibility:hidden;pointer-events:none;
+}
+.shcStableRoot[data-command-passage="true"][data-presenting="true"]>.shcStack .shcVoiceEntrance{
+ opacity:1;visibility:visible;pointer-events:auto;
+ animation:none!important;
+}
+.shcStableRoot[data-command-passage="true"][data-presenting="true"]>.shcStoryOverlay .hldText{
+ opacity:0!important;visibility:hidden!important;pointer-events:none!important;
+}
+/* Preserve tap-to-front visual behavior without permanently burying speech.
+ * User can tap photo to foreground it; bring speech to front via its grip. */
+.shcStableRoot[data-command-passage="true"][data-presenting="true"][data-front="media"]>.shcStack{
+ z-index:2;
+}
+.shcStack[data-command-center="true"] .shcCommandCopy{
+ -webkit-overflow-scrolling:touch;scrollbar-width:thin;
+ scrollbar-color:rgba(97,143,148,.4) transparent;
+ scroll-behavior:smooth;
+}
+.shcStack[data-command-center="true"] .shcKeyPassages{
+ min-height:0;overflow:visible;
+}
+.shcStack[data-command-center="true"] .shcNarratedFullText{
+ display:block;white-space:pre-wrap;overflow-wrap:anywhere;
+ margin:0!important;line-height:1.48;
+}
+.shcStack[data-command-center="true"] .shcNarratedFullText mark{
+ background:rgba(109,188,154,.27);border-radius:4px;
+ padding:1px 2px;margin:0 -2px;
+ box-decoration-break:clone;-webkit-box-decoration-break:clone;
+ color:#20634f;font-weight:720;
+}
+.shcStack[data-night="true"][data-command-center="true"] .shcNarratedFullText mark{
+ color:#d9f3e9;background:rgba(63,149,117,.42);
+}
+.shcStack[data-command-center="true"] .shcNarrationCursor{
+ display:inline-block;width:1px;height:1em;margin-left:-1px;
+ opacity:0;vertical-align:baseline;pointer-events:none;
+}
+.shcStack[data-command-center="true"] .shcFurtherReading{
+ margin-top:11px!important;padding-top:10px;
+ border-top:1px solid rgba(58,122,109,.15);
+ color:#657b75;font-weight:470;font-size:clamp(11px,1.4vw,14px)!important;
+ white-space:pre-wrap;
+}
+.shcStack[data-command-center="true"] .shcVoiceHeading{padding-right:37px}
+.shcStack .shcNarrationControl{
+ margin-left:auto;min-width:27px;width:27px;height:26px;min-height:26px;
+ display:grid;place-items:center;flex:0 0 27px;
+ border:1px solid rgba(105,157,160,.21);border-radius:10px;
+ color:#4d8185;background:rgba(247,252,251,.9);
+ font:730 12px/1 system-ui,sans-serif;cursor:pointer;
+ pointer-events:auto;-webkit-tap-highlight-color:transparent;
+}
+.shcStack .shcNarrationControl:focus-visible{
+ outline:2px solid #3e9c86;outline-offset:2px;
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .shcStack[data-command-center="true"] .shcCommandCopy{scroll-behavior:auto}
+ .shcStableRoot[data-command-passage="true"][data-presenting="true"]>.shcStack{
+  transition:none!important;
+ }
+}
