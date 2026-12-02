@@ -15,14 +15,14 @@ const question=/\b(?:how|why|what|when|where|who|which|whose|is|are|was|were|do|
 const task=/\b(?:search(?: for)?|look up|find out|ask hud\s?hud(?: about)?|research|google)\s+/gi;
 const trailingHold=/\b(?:wait|hold on|not yet|actually|i mean|but|before you search|let me think|one sec|one second|never mind)\s*[.,!?]*$/i;
 const stopOnly=/^(?:(?:hey\s+)?hud\s?hud[, ]+)?(?:stop|pause|wait|hold on|don't search|do not search|not yet|one second|one sec|wait wait)(?:[.,!?\s]+)?$/i;
-const clearOnly=/^(?:(?:hey\s+)?hud\s?hud[, ]+)?(?:clear|erase|wipe|delete|remove)(?: the| my| that)?(?: search| query| words| text| bar| field)*(?:[.!?\s]+)?$/i;
+const clearOnly=/^(?:(?:hey\s+)?hud\s?hud[, ]+)?(?:clear|erase|wipe|delete|remove)(?: the| my| that)?(?: search| query| words| text| bar| field| keyboard)*(?:[.!?\s]+)?$/i;
 export const hudHudVoiceYes=(s:string)=>/^(?:yes|yeah|yep|right|correct|that's right|that's it|go ahead|search it|send it|confirm it|do it)[.!?\s]*$/i.test(tidy(s));
 export const hudHudVoiceNo=(s:string)=>/^(?:no|nope|nah|cancel|don't|not that|wrong)[.!?\s]*$/i.test(tidy(s));
 
 /** Correct a specific noun/phrase without throwing away the question. */
 export function hudHudReplaceSpokenTerm(previous:string,spoken:string):string|null{
  const text=tidy(spoken);
- const match=/(?:\bnot\s+|\breplace\s+|\bchange\s+)([\p{L}\p{N}][\p{L}\p{N} '-]{0,42}?)[\s.,]+(?:i mean|with|to|for|instead(?: of)?|make it)\s+([\p{L}\p{N}][\p{L}\p{N} '-]{0,42}?)(?:\s*(?:[.,!?]|$|\b(?:and|then|please)\b))/iu.exec(text);
+ const match=/(?:\bnot\s+|\breplace\s+(?:(?:the|that)\s+(?:word|term)\s+)?|\bchange\s+(?:(?:the|that)\s+(?:word|term)\s+)?)([\p{L}\p{N}][\p{L}\p{N} '-]{0,42}?)[\s.,]+(?:i mean|with|to|for|instead(?: of)?|make it)\s+([\p{L}\p{N}][\p{L}\p{N} '-]{0,42}?)(?:\s*(?:[.,!?]|$|\b(?:and|then|please)\b))/iu.exec(text);
  if(!match||!previous.trim())return null;
  const from=match[1].trim(),to=match[2].trim();
  if(!from||!to)return null;
