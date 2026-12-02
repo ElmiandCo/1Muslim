@@ -46,7 +46,9 @@ export function hudHudLocalVoiceQuery(raw:string,previousQuery=""):HudHudQueryDe
  const lastTask=tasks[tasks.length-1];
  let candidate="";
  if(lastTask){
-  candidate=text.slice((lastTask.index??0)+lastTask[0].length);
+  const afterCommand=text.slice((lastTask.index??0)+lastTask[0].length);
+  const revision=[...afterCommand.matchAll(/\b(?:actually|i mean|rather|instead|no wait|wait no)\b/gi)].at(-1);
+  candidate=revision?afterCommand.slice((revision.index??0)+revision[0].length):afterCommand;
  }else{
   // Spoken corrections supersede an earlier question.
   const pivot=[...text.matchAll(/\b(?:actually|i mean|instead|no wait|wait no|rather|first i want to know)\b/gi)].at(-1);
