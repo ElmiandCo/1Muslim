@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState,type CSSProperties,type KeyboardEvent,type PointerEvent} from "react";
 import {hudHudMagneticLanding,hudHudRequiredBelowSpace,type HudHudRect} from "../lib/hudhud-card-magnetic-landing";
+import {hudHudClampCardToViewport,hudHudShouldDragPhoto} from "../lib/hudhud-card-viewport";
 
 export type HudHudCardKind="media"|"text";
 type Point={x:number;y:number};
@@ -35,6 +36,7 @@ export function useHudHudCardPositions(storageKey:string){
  const [belowSpace,setBelowSpace]=useState(0);
  const [front,setFront]=useState<HudHudCardKind>("text");
  const drag=useRef<{kind:HudHudCardKind;id:number;x:number;y:number;origin:Point}|null>(null);
+ const photoTouch=useRef<{id:number;x:number;y:number;at:number;origin:Point;active:boolean;node:HTMLElement;stage:HudHudRect;card:HudHudRect}|null>(null);
  const storage="1muslim:hudhud-card-positions:v1:"+storageKey;
  const update=(next:Positions)=>{positionsRef.current=next;setPositions(next)};
  useEffect(()=>{
@@ -78,6 +80,20 @@ export function useHudHudCardPositions(storageKey:string){
   * plus 12px breathing room; never add the old 76%-of-stage blank space.
   * The always-mounted zero-height spacer fixes the boundary as pages shift.
   */
+ // Convert a prospective position into a point where the ENTIRE media card
+ // stays within the visible Safari screen, not just the internal stage. This
+ // also corrects formerly saved coordinates that left a photo off the left edge.
+ const onScreen=(kind:HudHudCardKind,candidate:Point):Point=>{
+  if(kind!=="media")return clean(candidate,kind);
+  const root=stageRef.current,element=elementFor(kind);
+  if(!root||!element||typeof window==="undefined")return clean(candidate,kind);
+  const stage=rect(root),card=rect(element),viewport=window.visualViewport;
+  const left=viewport?.offsetLeft??0,top=viewport?.offsetTop??0;
+  const right=left+(viewport?.width||window.innerWidth);
+  const bottom=top+(viewport?.height||window.innerHeight);
+  return hudHudClampCardToViewport(clean(candidate,kind),positionsRef.current[kind],
+   stage,card,{left,top,right,bottom},9);
+ };
  const reserveFor=(point:Point,dock:Dock)=>{
   if(dock!=="below")return 0;
   const root=stageRef.current,element=elementFor("text");
@@ -106,7 +122,7 @@ export function useHudHudCardPositions(storageKey:string){
    stage:rootBox,card:box,peer:peer?rect(peer):null,row,
    membershipButtons:stageIsHome,releaseY
   });
-  return {...result,reserve:kind==="text"?reserveFor(result.point,result.dock):belowSpace};
+  return {...result,point:onScreen(kind,result.point),reserve:kind==="text"?reserveFor(result.point,result.dock):belowSpace};
  };
  const glide=(kind:HudHudCardKind,rerouted:boolean)=>{
   setLanding(old=>({...old,[kind]:rerouted?"reroute":"normal"}));
@@ -131,7 +147,7 @@ export function useHudHudCardPositions(storageKey:string){
    const dx=event.clientX-gesture.x;
    const requested=clean({x:gesture.origin.x+dx/width,
     y:gesture.origin.y+(event.clientY-gesture.y)/height},kind);
-   update({...positionsRef.current,[kind]:requested});
+   update({...positionsRef.current,[kind]:onScreen(kind,requested)});
    // Slight natural pickup tilt; the SAME motion works for image and speech.
    setTilt(old=>({...old,[kind]:clamp(dx/width*9,-3.5,3.5)}));
   };
@@ -140,7 +156,7 @@ export function useHudHudCardPositions(storageKey:string){
    event.preventDefault();event.stopPropagation();
    const raw=positionsRef.current[kind];
    const target=landingFor(kind,raw,event.clientY);
-   update({...positionsRef.current,[kind]:clean(target.point,kind)});
+   update({...positionsRef.current,[kind]:onScreen(kind,target.point)});
    if(kind==="text"){setTextDock(target.dock);setBelowSpace(target.reserve)}
    drag.current=null;
    setTilt(old=>({...old,[kind]:0}));
@@ -162,7 +178,7 @@ export function useHudHudCardPositions(storageKey:string){
    }
    event.preventDefault();event.stopPropagation();setFront(kind);
    const target=landingFor(kind,next);
-   update({...positionsRef.current,[kind]:clean(target.point,kind)});
+   update({...positionsRef.current,[kind]:onScreen(kind,target.point)});
    if(kind==="text"){setTextDock(target.dock);setBelowSpace(target.reserve)}
    glide(kind,target.detour);
    save(kind==="text"?target.dock:textDock);
@@ -173,6 +189,141 @@ export function useHudHudCardPositions(storageKey:string){
    onPointerDown:start,onPointerMove:move,onPointerUp:finish,
    onPointerCancel:finish,onKeyDown:key};
  };
+ // A photo can be picked up from any non-interactive pixel; the tiny grip
+ // remains available for keyboard/VoiceOver. Fast horizontal gallery swipes
+ // keep their existing gesture, while deliberate drags move the photo itself.
+ // Install on the stable root (not keyed photo elements): scene changes never
+ // disconnect the listeners or reset local drag coordinates.
+ useEffect(()=>{
+  const root=stageRef.current;
+  if(!root)return;
+  let lastPhoto:HTMLElement|null=null,lastTouch="",lastPointerEvents="";
+  let refreshFrame=0;
+  const photoAllowed=(element:HTMLElement|null)=>{
+   if(!element)return false;
+   const deck=element.closest<HTMLElement>(".hldDeck");
+   return !deck||["photo","topic","gallery","generated"].includes(deck.dataset.media||"");
+  };
+  const refresh=()=>{
+   cancelAnimationFrame(refreshFrame);
+   refreshFrame=requestAnimationFrame(()=>{
+    const element=elementFor("media");
+    if(lastPhoto&&lastPhoto!==element){
+     lastPhoto.style.touchAction=lastTouch;
+     lastPhoto.style.pointerEvents=lastPointerEvents;
+     lastPhoto=null;
+    }
+    if(!photoAllowed(element))return;
+    if(element!==lastPhoto){
+     lastPhoto=element;lastTouch=element!.style.touchAction;
+     lastPointerEvents=element!.style.pointerEvents;
+     // The Home stack has pointer-events:none. A photo must explicitly
+     // opt back into hit-testing for touch-anywhere dragging to work.
+     element!.style.pointerEvents="auto";
+     element!.style.touchAction="none";
+    }
+    // Only correct off-screen saved placements; do not animate/shift a
+    // previously untouched first-arrival photo or its membership buttons.
+    const point=positionsRef.current.media;
+    const rootBounds=rect(root);
+    const viewport=window.visualViewport;
+    const top=viewport?.offsetTop??0,bottom=top+(viewport?.height||window.innerHeight);
+    if(rootBounds.top<=bottom&&rootBounds.top+rootBounds.height>=top&&
+      (Math.abs(point.x)>.002||Math.abs(point.y)>.002)){
+     const fixed=onScreen("media",point);
+     if(Math.abs(fixed.x-point.x)>.0005||Math.abs(fixed.y-point.y)>.0005){
+      update({...positionsRef.current,media:fixed});
+      save(textDock);
+     }
+    }
+   });
+  };
+  const begin=(event:globalThis.PointerEvent)=>{
+   if(event.pointerType==="mouse"&&event.button!==0)return;
+   const target=event.target;
+   if(!(target instanceof Element)||target.closest("a,button,input,textarea,select,iframe,video,[contenteditable],.qcnRoot"))return;
+   const image=target.closest<HTMLElement>(".shcPhotoEntrance,.hldMedia");
+   if(!image||!root.contains(image)||!photoAllowed(image)||image!==elementFor("media"))return;
+   const rootBounds=rect(root),imageBounds=rect(image);
+   photoTouch.current={id:event.pointerId,x:event.clientX,y:event.clientY,
+    at:performance.now(),origin:positionsRef.current.media,active:false,node:image,
+    stage:rootBounds,card:imageBounds};
+  };
+  const move=(event:globalThis.PointerEvent)=>{
+   const current=photoTouch.current;
+   if(!current||current.id!==event.pointerId)return;
+   const dx=event.clientX-current.x,dy=event.clientY-current.y;
+   if(!current.active){
+    if(!hudHudShouldDragPhoto(dx,dy,performance.now()-current.at)){
+     if(Math.abs(dx)>9&&Math.abs(dx)>Math.abs(dy)*1.35){
+      photoTouch.current=null; // leave horizontal gallery swipe intact
+     }
+     return;
+    }
+    current.active=true;
+    setFront("media");setLanding(old=>({...old,media:null}));
+    setDragging("media");
+    try{current.node.setPointerCapture(event.pointerId)}catch{}
+   }
+   // Freeze the geometry at touch-down. Reading a mid-transition card rect
+   // every pointer frame caused jitter and slowly drifting touch positions.
+   const width=current.stage.width||1,height=current.stage.height||1;
+   const viewport=window.visualViewport;
+   const left=viewport?.offsetLeft??0,top=viewport?.offsetTop??0;
+   const next=hudHudClampCardToViewport(clean({
+    x:current.origin.x+dx/width,y:current.origin.y+dy/height
+   },"media"),current.origin,current.stage,current.card,{
+    left,top,right:left+(viewport?.width||window.innerWidth),
+    bottom:top+(viewport?.height||window.innerHeight)
+   },9);
+   update({...positionsRef.current,media:next});
+   setTilt(old=>({...old,media:clamp(dx/width*7,-2,2)}));
+   if(event.cancelable)event.preventDefault();
+   event.stopPropagation();
+  };
+  const end=(event:globalThis.PointerEvent)=>{
+   const current=photoTouch.current;
+   if(!current||current.id!==event.pointerId)return;
+   photoTouch.current=null;
+   if(!current.active)return;
+   const target=landingFor("media",positionsRef.current.media,event.clientY);
+   const viewport=window.visualViewport;
+   const left=viewport?.offsetLeft??0,top=viewport?.offsetTop??0;
+   const final=hudHudClampCardToViewport(clean(target.point,"media"),
+    current.origin,current.stage,current.card,{
+     left,top,right:left+(viewport?.width||window.innerWidth),
+     bottom:top+(viewport?.height||window.innerHeight)
+    },9);
+   update({...positionsRef.current,media:final});
+   setTilt(old=>({...old,media:0}));
+   setDragging(null);glide("media",target.detour);save(textDock);
+   try{if(current.node.hasPointerCapture(event.pointerId))current.node.releasePointerCapture(event.pointerId)}catch{}
+   if(event.cancelable)event.preventDefault();
+   event.stopPropagation();
+  };
+  const observer=new MutationObserver(refresh);
+  observer.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:["data-presenting","data-media"]});
+  root.addEventListener("pointerdown",begin,true);
+  window.addEventListener("pointermove",move,{passive:false});
+  window.addEventListener("pointerup",end);
+  window.addEventListener("pointercancel",end);
+  window.addEventListener("resize",refresh);
+  window.visualViewport?.addEventListener("resize",refresh);
+  refresh();
+  return()=>{
+   photoTouch.current=null;
+   cancelAnimationFrame(refreshFrame);
+   observer.disconnect();
+   if(lastPhoto){lastPhoto.style.touchAction=lastTouch;lastPhoto.style.pointerEvents=lastPointerEvents;}
+   root.removeEventListener("pointerdown",begin,true);
+   window.removeEventListener("pointermove",move);
+   window.removeEventListener("pointerup",end);
+   window.removeEventListener("pointercancel",end);
+   window.removeEventListener("resize",refresh);
+   window.visualViewport?.removeEventListener("resize",refresh);
+  };
+ },[storageKey,size.width,size.height,textDock]);
+
  const style=(kind:HudHudCardKind):CSSProperties=>{
   const pos=positions[kind];
   return {
