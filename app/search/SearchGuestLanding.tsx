@@ -21,6 +21,7 @@ type Props={
  onSignIn:()=>void;
  onJoin:()=>void;
  onOpenResults:(question:string)=>void;
+ onOpenHudHud:()=>void;
  onPhotoQuery:(question:string)=>void;
 };
 
@@ -33,7 +34,7 @@ type Props={
  */
 export default function SearchGuestLanding({
  value,onValueChange,onSubmit,question,requestId,voiceOn,onToggleVoice,
- voiceNotice="",onSignIn,onJoin,onOpenResults,onPhotoQuery
+ voiceNotice="",onSignIn,onJoin,onOpenResults,onOpenHudHud,onPhotoQuery
 }:Props){
  const micToggle=useRef<(()=>void)|null>(null);
  const registerMicToggle=useCallback((toggle:(()=>void)|null)=>{micToggle.current=toggle},[]);
@@ -96,9 +97,10 @@ export default function SearchGuestLanding({
       autoComplete="off" value={value} onChange={event=>onValueChange(event.target.value)} maxLength={900}/>
     </div>
     <button className="smhSubmit" type="submit" aria-label="Ask HudHud" disabled={!value.trim()}>↗</button>
-    <span className="smhAvatar smhGuestAvatar" aria-label="HudHud avatar">
+    <button className="smhAvatar smhGuestAvatar" type="button" onClick={onOpenHudHud}
+     aria-label="Open HudHud companion" title="Talk with HudHud">
      <img src="/assets/hudhud-logo.PNG" alt=""/>
-    </span>
+    </button>
    </form>
    {micStatus&&!micActive&&<span className="smhGuestMicStatus" role="status">{micStatus}</span>}
   </section>
