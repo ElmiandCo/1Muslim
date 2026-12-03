@@ -76,7 +76,7 @@ test("the actually visible Search Home image shares the same director, never its
  const stage=read("app/components/HudHudLayeredPresentation.tsx");
  const home=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/search/search-hudhud-cards.css");
- assert.match(stage,/onDirectedPhotoChange\?\(photo\)/);
+ assert.match(stage,/onDirectedPhotoChange\?\.\(photo\)/);
  assert.match(home,/onDirectedPhotoChange=\{acceptDirectedPhoto\}/);
  assert.match(home,/const directedUrl=hasReply\?safeGalleryUrl\(activeDirectedPhoto\?\.src\):null/);
  assert.match(home,/hasReply\?\(manualPhoto\?photoUrl:directedUrl\|\|photoUrl\)/);
