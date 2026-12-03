@@ -23,6 +23,8 @@ test("funny and surprising narrative flourishes are sparse and source-neutral",(
  assert.equal(planHudHudExpressionCue("What an amazing discovery about the planet.")?.kind,"wonder");
  assert.equal(planHudHudExpressionCue("The 45th president spoke yesterday."),null);
  assert.equal(planHudHudExpressionCue("An election was discussed alongside a fun fact."),null);
+ assert.equal(planHudHudExpressionCue("Here is a joke.",{latestUserWords:"Tell me about the war."}),null);
+ assert.equal(planHudHudExpressionCue("A heartwarming story.",{latestUserWords:"Explain a Qur'an verse."}),null);
  assert.equal(planHudHudExpressionCue("It involves a bombing, but here's a joke."),null);
 });
 
