@@ -26,11 +26,11 @@ export function hudHudEgyptianCatHeritageContext(question:string,answer:string):
  * Modern cat photographs, pet breeds, merchandise and contemporary
  * fantasy depictions are not archival evidence. */
 export const HUDHUD_EGYPTIAN_CAT_ART_CAPTION=
- /^(?=.*\b(?:Egypt|Egyptian|pharaonic|Bastet|Bastis|Bubastis)\b)(?=.*\b(?:cats?|felines?|Bastet|Bastis|Bubastis)\b)(?=.*\b(?:statues?|statuettes?|sculptures?|reliefs?|paintings?|papyrus|hieroglyphs?|amulets?|bronze|artifacts?|antiquities|carvings?|figurines?|mumm(?:y|ies|ified)|sarcophag(?:us|i)|temples?)\b).*$/i;
+ /^(?!.*\b(?:cosplay|fantasy|replica|souvenir|merchandise|stock\s+photo|video\s+game|fan\s*art)\b)(?=.*\b(?:Egypt|Egyptian|pharaonic|Bastet|Bastis|Bubastis)\b)(?=.*\b(?:cats?|felines?|Bastet|Bastis|Bubastis)\b)(?=.*\b(?:statues?|statuettes?|sculptures?|reliefs?|paintings?|papyrus|hieroglyphs?|amulets?|bronze|artifacts?|antiquities|carvings?|figurines?|mumm(?:y|ies|ified)|sarcophag(?:us|i)|temples?)\b).*$/i;
 export const HUDHUD_BASTET_ART_CAPTION=
- /^(?=.*\b(?:Bastet|Bastis|Bast)\b)(?=.*\b(?:statues?|statuettes?|sculptures?|reliefs?|museum|bronze|carvings?|amulets?|artifacts?|antiquities|temples?|Egypt|Egyptian)\b).*$/i;
+ /^(?!.*\b(?:cosplay|fantasy|replica|souvenir|merchandise|stock\s+photo|video\s+game|fan\s*art)\b)(?=.*\b(?:Bastet|Bastis|Bast)\b)(?=.*\b(?:statues?|statuettes?|sculptures?|reliefs?|museum|bronze|carvings?|amulets?|artifacts?|antiquities|temples?)\b).*$/i;
 export const HUDHUD_EGYPTIAN_CAT_MUMMY_CAPTION=
- /^(?=.*\b(?:cats?|felines?)\b)(?=.*\b(?:mumm(?:y|ies|ified)|sarcophag(?:us|i)|burial|coffin)\b)(?=.*\b(?:Egypt|Egyptian|pharaonic|Bastet)\b).*$/i;
+ /^(?!.*\b(?:cosplay|fantasy|replica|souvenir|merchandise|stock\s+photo|video\s+game|fan\s*art)\b)(?=.*\b(?:cats?|felines?)\b)(?=.*\b(?:mumm(?:y|ies|ified)|sarcophag(?:us|i)|burial|coffin)\b)(?=.*\b(?:Egypt|Egyptian|pharaonic|Bastet)\b).*$/i;
 
 export function hudHudEgyptianCatHeritageTitle(title:string):boolean{
  if(!title.trim()||IMITATION.test(title))return false;
