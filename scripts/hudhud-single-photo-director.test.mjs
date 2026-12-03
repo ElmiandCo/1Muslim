@@ -72,6 +72,21 @@ test("one scheduler owns swaps; rejected images clear, queued results cannot dis
  assert.match(layered,/if\(!syncedCue\)for\(const entry of scenePhotoPool\)offer\(entry,"rotation"\)/);
  assert.match(layered,/data-transition=\{hudHudCinematicTransitionFor\(photo.src,visualIndex\)\}/);
 });
+test("the actually visible Search Home image shares the same director, never its own slideshow",()=>{
+ const stage=read("app/components/HudHudLayeredPresentation.tsx");
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/search-hudhud-cards.css");
+ assert.match(stage,/onDirectedPhotoChange\?\(photo\)/);
+ assert.match(home,/onDirectedPhotoChange=\{acceptDirectedPhoto\}/);
+ assert.match(home,/const directedUrl=hasReply\?safeGalleryUrl\(activeDirectedPhoto\?\.src\):null/);
+ assert.match(home,/hasReply\?\(manualPhoto\?photoUrl:directedUrl\|\|photoUrl\)/);
+ assert.match(home,/previousPresentedUrl&&<img className="shcPresentPrevious"/);
+ assert.match(home,/className=\{hasReply\?"shcPresentCurrent"/);
+ assert.match(home,/onLoad=\{hasReply\?\(\)=>homePhotoReady\(imageUrl\):undefined\}/);
+ assert.match(css,/shcPresentCurrent\[data-ready="true"\]\{/);
+ assert.match(css,/animation:shcPhotoDirectorFade 1500ms/);
+ assert.doesNotMatch(home,/setScenePhotoTick|setInterval\(\(\)=>setScenePhotoTick/);
+});
 test("consented microphone stays enabled between spoken slides and remains visible",()=>{
  const member=read("app/search/SearchMemberHome.tsx"),
   guest=read("app/lib/use-hudhud-guest-voice-caption.ts");
