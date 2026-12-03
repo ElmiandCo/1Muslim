@@ -115,6 +115,34 @@ test("one or two short sentences never get padded into five deep slides",()=>{
   ["intro","informative"]);
 });
 
+test("twenty-five numbered subjects remain present and get ten substantive information chapters",()=>{
+ const reply=Array.from({length:25},(_,i)=>
+  (i+1)+". Numbered subject "+(i+1)+" has unique explanatory evidence and context.").join("\n");
+ const selected=planHudHudSpokenPassages(reply);
+ assert.equal(selected.length,25);
+ const plan=planHudHudCinematicPassages(reply,selected);
+ assert.equal(plan.length,13);
+ assert.equal(plan.filter(x=>x.act==="informative").length,10);
+ const all=plan.map(x=>x.text).join("\n");
+ for(let i=1;i<=25;i++)assert.match(all,new RegExp(
+  "(?:^|\\n)"+i+"\\. Numbered subject "+i+"\\b"
+ ));
+ assert.equal(plan.at(-1).end,reply.length);
+});
+
+test("a long unnumbered multipart explanation is not crushed into two deep slides",()=>{
+ const answer=Array.from({length:49},(_,i)=>
+  "Section "+(i+1)+" explains a different example in context, including its mechanism, history, impact, and practical significance.").join(" ");
+ assert.ok(answer.length>=3800&&answer.length<7000);
+ const selected=planHudHudSpokenPassages(answer);
+ assert.equal(selected.length,12);
+ const plan=planHudHudCinematicPassages(answer,selected);
+ assert.equal(plan.filter(x=>x.act==="informative").length,10);
+ assert.equal(plan[0].start,0);
+ assert.equal(plan.at(-1).end,answer.length);
+ for(const part of plan)assert.equal(answer.slice(part.start,part.end),part.text);
+});
+
 test("quiet recap uses only already sourced images and at most 3 photos",()=>{
  const images=[photo("Egyptian museum cat figure","cat1"),
   photo("Bastet bronze statue","cat2"),photo("Ancient Egyptian cat relief","cat3"),
