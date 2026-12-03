@@ -132,7 +132,7 @@ export default function SearchHudHudCardStack({
  const [membershipChoice,setMembershipChoice]=useState<{line:HudHudLine|null;open:boolean}>({line:null,open:false});
  // After a member explicitly opens the story for review, keep it available
  // for swipes. Normal first-run narration ALWAYS returns to membership.
- const [manualReview,setManualReview]=useState<HudHudLine|null>(null);
+ // Manual story review is controlled solely by membershipChoice; no duplicate state.
  const [galleryPage,setGalleryPage]=useState(0);
  const [promotedPhoto,setPromotedPhoto]=useState<{sceneIndex:number;photo:NonNullable<HudHudLine["images"]>[number]}|null>(null);
  // Rotate the *existing* Explore photographs only on the idle membership deck.
@@ -185,13 +185,12 @@ export default function SearchHudHudCardStack({
  const live=preparing||speaking||Boolean(storyboard?.playing)||playbackPaused;
  const showingMembership=hasReply&&membershipChoice.open&&membershipChoice.line===line;
  const presentationVisible=hasReply&&!showingMembership;
- useEffect(()=>{
-  if(editorial||!hasReply||!line||live||showingMembership||manualReview===line)return;
-  // Leave the closing scene visible briefly, then dissolve back to the
-  // membership view. Do not replace the completed story in memory.
-  const timer=window.setTimeout(()=>setMembershipChoice({line,open:true}),1700);
-  return()=>window.clearTimeout(timer);
- },[editorial,hasReply,line,live,showingMembership,manualReview]);
+ // HudHud owns the presentation stage after an answer completes. Never
+ // automatically replace the final relevant image with a membership offer.
+ // The existing voluntary "View memberships" action remains available, and
+ // the choice can still be reversed with "Review HudHud's story".
+ // A future Settings preference can make this optional; no persisted toggle
+ // or payment/access behavior is introduced in this release.
  // The Home image changes once on landing and otherwise waits for a swipe.
  const cycleIdlePhoto=(direction:number)=>{
   const count=HOME_GALLERY_PHOTOS.length;
@@ -430,14 +429,14 @@ export default function SearchHudHudCardStack({
     speaking={speaking} listening={listening} playbackPaused={playbackPaused}
     fallbackPhoto={photoUrl?{src:photoUrl,title:currentPhoto?.title||"Related photograph",source:currentPhoto?.source}:null}
     onPause={onPause}
-    onPlayFrom={index=>{setManualReview(line);setMembershipChoice({line,open:false});onPlayFrom?.(index)}}
+    onPlayFrom={index=>{setMembershipChoice({line,open:false});onPlayFrom?.(index)}}
     onDescribeMedia={onDescribeMedia}/>
    {!editorial&&!live&&presentationVisible&&<button type="button" className="shcStoryClose"
-     onClick={()=>{setManualReview(null);setMembershipChoice({line,open:true})}}>View memberships</button>}
+     onClick={()=>{setMembershipChoice({line,open:true})}}>View memberships</button>}
   </div>}
  {hasReply&&showingMembership&&<button type="button" className="shcStoryReview"
    aria-label="Return to HudHud's latest story"
-   onClick={()=>{setManualReview(line);setMembershipChoice({line,open:false})}}>↶ Review HudHud's story</button>}
+   onClick={()=>{setMembershipChoice({line,open:false})}}>↶ Review HudHud's story</button>}
  </div>
  {commandCenter&&speechEchoVisible&&speechEcho&&
   <aside className="shcSpeechTether" aria-label="Your words recognized by HudHud" aria-live="off">
