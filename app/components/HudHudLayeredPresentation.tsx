@@ -17,6 +17,8 @@ import {buildHudHudSceneVisuals,hudHudPhotoMatchesBeatCategory} from "../lib/hud
 import {hudHudNamedSceneSubject,hudHudNamedSceneTopics} from "../lib/hudhud-scene-topics";
 import {hudHudImageTopics} from "../lib/hudhud-image-subject";
 import {hudHudPublicTopicsInAnswer} from "../lib/hudhud-public-scene-topics";
+import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
+import {hudHudPhotoMatchesSpokenCue,hudHudSpokenCueAtChar} from "../lib/hudhud-spoken-photo-sync";
 import {hudHudPhotoIsRelevant,hudHudVideoIsRelevant,hudHudSourceMatchesSubject,hudHudCarBrandMatches} from "../lib/hudhud-media-relevance";
 import {cleanHudHudPresentationText} from "../lib/hudhud-media-copy";
 import {hudHudApprovedPlaceVisual} from "../lib/hudhud-visual-places";
@@ -98,7 +100,7 @@ export default function HudHudLayeredPresentation({
  const visualQuestion=mediaPlan.subject||question;
  // Even when HudHud returns one image, supplement it with verified topical
  // photographs instead of showing just that one throughout the presentation.
- const searchedPhotos=useHudHudTopicImages(question,line.content,(line.images?.length||0)>=3);
+ const searchedPhotos=useHudHudTopicImages(question,line.content,(line.images?.length||0)>=3&&mediaPlan.keywordCues.length<=1);
  // Personal, local-only "not relevant" feedback; do not upload a user's
  // browsing history or send an unreviewed photo back to image search.
  const [rejectedPhotoUrls,setRejectedPhotoUrls]=useState<string[]>([]);
@@ -137,12 +139,13 @@ export default function HudHudLayeredPresentation({
     const src=safeGalleryUrl(photo.thumbnailUrl)||safeGalleryUrl(photo.imageUrl);
     if(!src||seen.has(photo.imageUrl)||blockedPhotos.has(src)||
      !(hudHudPhotoIsRelevant(photo.title,visualQuestion,line.content)||
+       mediaPlan.keywordCues.some(cue=>hudHudPhotoMatchesSpokenCue(photo.title,cue))||
        sceneTopics.some(topic=>hudHudSourceMatchesSubject(photo.title,topic))||
        scenes.some(part=>hudHudPhotoIsRelevant(photo.title,visualQuestion,part.narration)))||
      !hudHudApprovedPlaceVisual(src,visualQuestion,line.content,photo.pageUrl))return false;
     seen.add(photo.imageUrl);return true;
    }).slice(0,Math.max(mediaPlan.photoTarget||3,Math.min(15,line.images?.length||0)));
- },[line.images,searchedPhotos,mediaPlan.photoTarget,visualQuestion,line.content,sceneTopics,scenes,rejectedPhotoUrls,failedPhotoUrls]);
+ },[line.images,searchedPhotos,mediaPlan.photoTarget,mediaPlan.keywordCues,visualQuestion,line.content,sceneTopics,scenes,rejectedPhotoUrls,failedPhotoUrls]);
  const [photoPage,setPhotoPage]=useState(0);
  const [showMediaInfo,setShowMediaInfo]=useState(false);
  const [showVideo,setShowVideo]=useState(false);
@@ -316,17 +319,52 @@ export default function HudHudLayeredPresentation({
    return true;
   }).slice(0,12);
  },[mediaPhotos,scenes,visualIndex,perScenePhotos,visualQuestion,rejectedPhotoUrls,failedPhotoUrls,sceneVisualTopics]);
+ // The first-party TTS/storyboard owns exact spoken-character progress.
+ // Browser speech-boundary events drive this when available; its existing
+ // fallback is only an approximation (never claim a synthetic timestamp).
+ // Keep photos inside the SAME image card; do not create more text slides.
+ const keywordSync=Boolean(storyboard&&chosen===liveIndex&&visualIndex===liveIndex&&
+  (storyboard.playing||playbackPaused||speaking)&&!browsing&&!mediaExpanded&&
+  !showMediaInfo&&!showVideo&&!videoPlaying&&
+  scenes[visualIndex]?.kind!=="verse"&&scenes[visualIndex]?.kind!=="hadith");
+ const spokenVisualCues=useMemo(()=>hudHudVisualKeywordCues(
+  question,scenes[visualIndex]?.narration||"",20
+ ),[question,scenes,visualIndex]);
+ const syncedCue=keywordSync?
+  hudHudSpokenCueAtChar(spokenVisualCues,storyboard?.activeChar??-1):null;
+ const syncedCandidate=syncedCue?mediaPhotos.find(item=>
+  hudHudPhotoMatchesSpokenCue(item.title,syncedCue))||null:null;
+ const syncedPhoto=syncedCandidate?{
+  src:safeGalleryUrl(syncedCandidate.thumbnailUrl)||safeGalleryUrl(syncedCandidate.imageUrl)||"",
+  title:syncedCandidate.title,source:syncedCandidate.source
+ }:null;
  const [scenePhotoTick,setScenePhotoTick]=useState(0);
  useEffect(()=>{setScenePhotoTick(0)},[visualIndex,presentationKey]);
  useEffect(()=>{
-  if(!speaking||pinnedPhoto||browsing||mediaExpanded||scenePhotoPool.length<2)return;
+  // Never let an unrelated timed slideshow override a currently spoken word.
+  if(!speaking||pinnedPhoto||browsing||mediaExpanded||syncedCue||
+   scenePhotoPool.length<2)return;
   const timer=window.setInterval(()=>setScenePhotoTick(tick=>tick+1),HUDHUD_NARRATED_PHOTO_HOLD_MS);
   return()=>window.clearInterval(timer);
- },[speaking,pinnedPhoto,browsing,mediaExpanded,scenePhotoPool.length,visualIndex,presentationKey]);
+ },[speaking,pinnedPhoto,browsing,mediaExpanded,syncedCue,scenePhotoPool.length,visualIndex,presentationKey]);
+ // Only one next phrase asset is warmed. A missing/untrusted source never
+ // substitutes an image of a different subject or starts new audio.
+ useEffect(()=>{
+  if(!keywordSync||!storyboard)return;
+  const next=spokenVisualCues.find(cue=>cue.start>storyboard.activeChar&&
+   cue.start-storyboard.activeChar<=180);
+  if(!next)return;
+  const found=mediaPhotos.find(item=>hudHudPhotoMatchesSpokenCue(item.title,next));
+  const nextSrc=found&&(safeGalleryUrl(found.thumbnailUrl)||safeGalleryUrl(found.imageUrl));
+  if(!nextSrc||blockedPhotos.has(nextSrc))return;
+  const preloader=new Image();
+  preloader.src=nextSrc;
+ },[keywordSync,storyboard?.activeChar,spokenVisualCues,mediaPhotos,rejectedPhotoUrls,failedPhotoUrls]);
  const rotatingPhoto=scenePhotoPool.length>1?
   scenePhotoPool[scenePhotoTick%scenePhotoPool.length]:null;
  const photo=pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?
-  pinnedPhoto:rotatingPhoto||automaticPhoto;
+  pinnedPhoto:syncedCue?(syncedPhoto?.src&&!blockedPhotos.has(syncedPhoto.src)?syncedPhoto:null):
+  rotatingPhoto||automaticPhoto;
  // Never flash to white while a new remote image loads.
  // Keep the old image underneath until the next is confirmed decoded/onLoad.
  const lastPicture=useRef<Photo|null>(null);
