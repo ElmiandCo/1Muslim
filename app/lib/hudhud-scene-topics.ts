@@ -49,7 +49,7 @@ export function hudHudNamedSceneSubject(beat:string):string|null{
  * Only an explicit named phrase is accepted, not arbitrary narration.
  */
 const PRIVATE_MEDIA=/\b(?:password|passcode|private|confidential|medical|diagnosis|email|phone number|street address|account number|my child|my spouse)\b/i;
-const LEADING_NON_TITLES=/^(?:What|Which|Where|When|Why|How|Who|Tell|Show|Find|Give|Get|Can|Could|Would|Please|Hey|Okay|Chief|HudHud|I'm|I|The|Our|Your|Are|Does|Is|Do)\b/;
+const LEADING_NON_TITLES=/^(?:What|Which|Where|When|Why|How|Who|Tell|Show|Find|Give|Get|Can|Could|Would|Please|Hey|Okay|Chief|HudHud|I'm|I|The|Our|Your|Are|Does|Is|Do|Explain|Compare|Describe|Review|Discuss|List|Learn|Explore|Introduce)\b/;
 const LOCATION_MEDIA=/^(?:New|United|Los|San|North|South|Mount|Lake|Great|Golden|White)\s/i;
 const PROPER_PAIR=/\b([A-Z][A-Za-z0-9'’.-]{1,28}(?:\s+(?:(?:and|the|of|vs\.?|&)\s+)?[A-Z][A-Za-z0-9'’.-]{1,28}){1,2})\b/g;
 const SPOKEN_PAIR=/\b(?:of|about|for)\s+([a-z][a-z0-9'-]{2,26}\s+(?:and|&)\s+[a-z][a-z0-9'-]{2,26})\b/i;
@@ -64,6 +64,7 @@ export function hudHudPublicMediaSubject(question:string):string|null{
  for(const match of source.matchAll(PROPER_PAIR)){
   const phrase=match[1].trim();
   if(LEADING_NON_TITLES.test(phrase)||LOCATION_MEDIA.test(phrase)||
+    /^(?:Prophet|Messenger|Allah|Quran|Qur’an|Hadith|Surah)\b/i.test(phrase)||
     /^U\.?S\.? Constitution$/i.test(phrase)||
     /\b(?:Search Home|HudHud Command|Power Platform|One Muslim|United States)\b/i.test(phrase))continue;
   return phrase;
