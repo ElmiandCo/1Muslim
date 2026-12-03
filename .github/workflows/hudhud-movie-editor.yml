@@ -30,4 +30,5 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: node --test scripts/hudhud-movie-editor.test.mjs
       - run: npx tsc --noEmit
-      - run: npm run build
+      # Exact-head Vercel preview performs the full production build with
+      # protected server environment; do not copy Supabase secrets into CI.
