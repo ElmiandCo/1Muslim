@@ -22,7 +22,10 @@ export function hudHudPhotoOnlyPrompt(value:string):boolean{
  * don't leave it muted behind the intro choreography. Platform audio autoplay
  * rules still apply; UI offers the existing explicit "Tap to hear" fallback. */
 export function hudHudReleaseIntroForAnswer(text:string,voiceEnabled:boolean):boolean{
- return Boolean(voiceEnabled&&hudHudExplanationPrompt(text));
+ // Any deliberately submitted question with Voice enabled should speak,
+ // not just questions containing a handful of explanation keywords. Pure
+ // photo/gallery browsing is the only quiet exception.
+ return Boolean(voiceEnabled&&text.trim()&&!hudHudPhotoOnlyPrompt(text));
 }
 /** A completed question must submit at most once. One-word Yes/No remains
  * user-confirmed and can never silently spend a turn. */

@@ -38,6 +38,7 @@ type Props={
   allowCardDrag?:boolean;
   onPause?:()=>void;
   onPlayFrom?:(index:number)=>void;
+  onSelectSlide?:(index:number)=>void;
   onDescribeMedia?:(description:string)=>void;
 };
 
@@ -80,7 +81,7 @@ const youtubeId=(value:string|null):string|null=>{
 };
 
 export default function HudHudLayeredPresentation({
- line,question="",storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onDescribeMedia
+ line,question="",storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onDescribeMedia
 }:Props){
  const ownCardDrag=useHudHudCardPositions("companion");
  const drag=cardDrag||ownCardDrag;
@@ -165,12 +166,13 @@ export default function HudHudLayeredPresentation({
  // After a user reviews earlier slides, quietly catch up with the real-time
  // narration. Never steal focus during an actively playing video.
  useEffect(()=>{
-  if(!browsing||videoPlaying||showMediaInfo)return;
+  // Manual Home editor slide selections remain fixed until Play is tapped.
+  if(!browsing||staticHomeMedia||videoPlaying||showMediaInfo)return;
   const timer=window.setTimeout(()=>{
    setBrowsing(false);setViewIndex(liveIndex);setPhotoPage(0);setFront("text");
   },7000);
   return()=>window.clearTimeout(timer);
- },[browsing,interactionKey,liveIndex,videoPlaying,showMediaInfo]);
+ },[browsing,staticHomeMedia,interactionKey,liveIndex,videoPlaying,showMediaInfo]);
  const chosen=Math.min(Math.max(0,viewIndex),Math.max(0,scenes.length-1));
  const scene=scenes[chosen];
  // Swipe gestures may arrive faster than the photographs can settle.
@@ -542,6 +544,17 @@ export default function HudHudLayeredPresentation({
   setMediaExpanded(false);setPhotoPage(0);
  };
  const go=(direction:number)=>{
+   if(staticHomeMedia&&scenes.length>1){
+    const next=Math.max(0,Math.min(scenes.length-1,chosen+direction));
+    if(next===chosen)return;
+    // Selecting a slide is a manual edit. Stop the old audio transport and
+    // synchronize the Command Center narration to the selected slide.
+    setViewIndex(next);setBrowsing(true);setPinnedPhoto(null);
+    setInteractionKey(key=>key+1);
+    if(onSelectSlide)onSelectSlide(next);
+    else if(storyboard?.playing&&!playbackPaused)onPause?.();
+    return;
+   }
    setBrowsing(true);setInteractionKey(key=>key+1);
    if(scenes.length<2){
     if(mediaPhotos.length>1)nextPhotoPage(direction);
@@ -568,6 +581,7 @@ export default function HudHudLayeredPresentation({
    if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.3){
     ignoreSwipeTap.current=true;
     window.setTimeout(()=>{ignoreSwipeTap.current=false},450);
+    if(staticHomeMedia){go(dx<0?1:-1);return}
     if((event.target as HTMLElement).closest(".hldMedia")&&mediaPhotos.length>1&&!videoMode){
      if(mediaExpanded)nextPhotoPage(dx<0?1:-1);
      else swipePhoto(dx<0?1:-1);
@@ -579,8 +593,8 @@ export default function HudHudLayeredPresentation({
  const bringForward=(layer:"text"|"media")=>{if(staticHomeMedia)return;setFront(layer);drag.setFront(layer)};
  return <section ref={node=>{if(!cardDrag)ownCardDrag.stageRef.current=node}} className="hldDeck" data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={staticHomeMedia?"text":cardDrag?drag.front:front} data-static-home-media={staticHomeMedia?"true":"false"} data-media={mediaKind} data-inline-photos={inlinePhotos.length?"true":"false"} data-pinned={pinnedPhoto?"true":"false"} data-expanded={mediaExpanded&&mediaKind==="photo"?"true":"false"}
   data-resting={Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking)} data-visual-always={alwaysVisualStage?"true":"false"} aria-label="HudHud floating image, context and narration cards"
-   onTouchStart={staticHomeMedia?undefined:touchBegin} onTouchEnd={staticHomeMedia?undefined:touchFinish} onTouchCancel={()=>{touchStart.current=null}}
-   onKeyDown={staticHomeMedia?undefined:keyNav}>
+   onTouchStart={touchBegin} onTouchEnd={touchFinish} onTouchCancel={()=>{touchStart.current=null}}
+   onKeyDown={keyNav}>
   <div className="hldMedia" style={staticHomeMedia?undefined:drag.style("media")} data-card-dragged={staticHomeMedia?"false":drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"} tabIndex={0} role="group" aria-label={mediaKind==="qibla"?"Live Qibla compass":mediaKind==="map"?"Map card":"HudHud media card"}
     onKeyDown={event=>{if(allowCardDrag&&(event.key==="Enter"||event.key===" ")){event.preventDefault();drag.toggleMedia()}}}>
    {mediaKind==="avatar"?<button type="button" className="hldAvatar" aria-label="Edit your profile avatar in Settings" onClick={()=>window.dispatchEvent(new CustomEvent("1muslim:open-settings",{detail:{section:"avatar"}}))}>
@@ -647,6 +661,21 @@ export default function HudHudLayeredPresentation({
    <HudHudExpressionOverlay cue={expressionCue} sceneKey={presentationKey+"|"+chosen}
     active={expressionActive&&!expressionNoVisuals}
     paused={playbackPaused||!speaking} userInteracting={expressionInteracting}/>
+   {staticHomeMedia&&scenes.length>0&&<nav className="hldSlideNavigator"
+     aria-label="HudHud presentation editor">
+     <button type="button" aria-label="Previous presentation slide"
+      disabled={chosen===0} onClick={()=>go(-1)}>‹</button>
+     <span aria-live="polite" aria-atomic="true">{chosen+1} / {scenes.length}</span>
+     <button type="button" aria-label="Next presentation slide"
+      disabled={chosen===scenes.length-1} onClick={()=>go(1)}>›</button>
+     <button type="button" className="hldSlideReplay"
+      aria-label={"Restart HudHud narration from slide "+(chosen+1)}
+      title="Play this slide from the beginning"
+      onClick={()=>{
+       setPinnedPhoto(null);setMediaExpanded(false);setBrowsing(false);
+       onPlayFrom?.(chosen);
+      }}>▶ Play</button>
+    </nav>}
   </div>
   {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
   {!staticHomeMedia&&mediaKind==="photo"&&mediaPhotos.length>1&&<button type="button" className="hldExpandGallery" aria-expanded={mediaExpanded}
@@ -705,11 +734,13 @@ export default function HudHudLayeredPresentation({
     onClick={event=>{if(ignoreSwipeTap.current)return;
      if(verseAudio.current)stopVerseRecitation();
      if((event.target as HTMLElement).closest("a,button,input,textarea"))return;
-     if(storyboard?.playing||playbackPaused)onPause?.();else onPlayFrom?.(chosen)}}
+     if(chosen===liveIndex&&(storyboard?.playing||playbackPaused))onPause?.();
+     else {setBrowsing(false);onPlayFrom?.(chosen)}}}
     onKeyDown={event=>{if(event.target!==event.currentTarget||!["Enter"," "].includes(event.key))return;
      event.preventDefault();event.stopPropagation();
      if(verseAudio.current)stopVerseRecitation();
-     if(storyboard?.playing||playbackPaused)onPause?.();else onPlayFrom?.(chosen)}}>
+     if(chosen===liveIndex&&(storyboard?.playing||playbackPaused))onPause?.();
+     else {setBrowsing(false);onPlayFrom?.(chosen)}}}>
    <header>{allowCardDrag&&<button {...drag.gripProps("text")} onClick={event=>event.stopPropagation()}><span aria-hidden="true">⠿</span></button>}<span className="hldWave" aria-hidden="true">▥</span><strong>{scene?.kind==="verse"?"ENGLISH TRANSLATION":verseData?"HUDHUD EXPLAINS":scene?.kind==="hadith"?"HADITH":listening?"HUDHUD LISTENING":scene&&!scene.narration.trim()?"HUDHUD · PHOTO":"HUDHUD PRESENTING"}</strong>
      <small className="hldNarrationToggle">{playbackPaused?"▶ Resume":storyboard?.playing?"Ⅱ Pause":"▶ Play"}</small></header>
    <div className="hldTextScroll">

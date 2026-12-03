@@ -59,7 +59,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
    setStoryboard({...base,sceneIndex:i,activeChar:-1,playing:true});
    if(!scene.narration.trim()){await new Promise(resolve=>setTimeout(resolve,storySceneHoldMs(scene)));continue}
    if(enabled){
-    const voice=player.current||(player.current=createHudHudAiVoicePlayer());
+    const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
     const played=await voice.play(scene.narration,()=>{if(run===epoch.current)setSpeaking(true)},{
      onBoundary:char=>{if(run===epoch.current&&!pauseRef.current)
       setStoryboard({...base,sceneIndex:i,activeChar:char,playing:true})},
@@ -72,6 +72,10 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
     if(run!==epoch.current)return;
     setSpeaking(false);
     if(played){setStoryboard({...base,sceneIndex:i,activeChar:scene.narration.length,playing:true});continue}
+    // A voice failure must not leave Play/Pause active through silent scenes.
+    setStoryboard({...base,sceneIndex:i,activeChar:-1,playing:false});
+    setSpeaking(false);
+    return;
    }
    await new Promise(resolve=>setTimeout(resolve,storySceneHoldMs(scene)));
   }
@@ -151,13 +155,33 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  // identical query. Typing only edits the pill and never sends a turn.
  },[requestId,activeVoice?.id]);
  useEffect(()=>{if(!voiceOn){player.current?.stop();setSpeaking(false);setPaused(false);pauseRef.current=false;resumeGate.current?.();resumeGate.current=null}},[voiceOn]);
+ useEffect(()=>{
+  const prime=()=>{
+   if(!voiceOn)return;
+   const p=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
+   p.prime();
+  };
+  document.addEventListener("pointerdown",prime,{capture:true,passive:true});
+  document.addEventListener("keydown",prime,{capture:true});
+  return()=>{
+   document.removeEventListener("pointerdown",prime,true);
+   document.removeEventListener("keydown",prime,true);
+  };
+ },[voiceOn]);
  useEffect(()=>()=>{++epoch.current;player.current?.dispose()},[]);
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
   <SearchHudHudCardStack line={line} question={activeQuestion} storyboard={storyboard}
     speaking={speaking} preparing={thinking} playbackPaused={paused}
     forceCommandCenter allowCardDrag={false}
-    editorial onPause={toggle} onPlayFrom={index=>{if(lastLine.current)void play(lastLine.current,index)}}
-    onDescribeMedia={summary=>{if(voiceOn){const voice=player.current||(player.current=createHudHudAiVoicePlayer());void voice.play(summary)}}}
+    editorial onPause={toggle} onSelectSlide={index=>{
+     stop();
+     setStoryboard(previous=>previous?{...previous,sceneIndex:index,activeChar:-1,playing:false}:previous);
+    }} onPlayFrom={index=>{
+     if(!lastLine.current)return;
+     const p=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
+     p.prime();void play(lastLine.current,index);
+    }}
+    onDescribeMedia={summary=>{if(voiceOn){const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));void voice.play(summary)}}}
     introText="Assalamu alaykum! I'm HudHud. What would you like to explore?"/>
   <div className="dsGuestLiveVoice" role="group" aria-label="HudHud live speech input">
    <div className={"dsGuestLiveWords"+(dictation.caption.visible?" isVisible":"")}>
