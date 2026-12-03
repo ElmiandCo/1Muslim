@@ -509,10 +509,7 @@ export default function SearchHudHudCardStack({
     onTouchCancel={()=>{touchStart.current=null}}>
     {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
     <div className="shcPhotoFloat">
-     {resetFading?<div className="shcHomeReturnPhotos" aria-hidden="true">
-       {photoUrl&&<img className="shcHomeReturnPrevious" src={photoUrl} alt="" referrerPolicy="no-referrer"/>}
-       <img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl} alt="" referrerPolicy="no-referrer"/>
-      </div>:selectedGallery.length>0?
+     {selectedGallery.length>0&&!resetFading?
       <div className={"shcTripleGallery"+(galleryPage%2===0?" shcGalleryTallRight":"")}>
        {selectedGallery.map((photo,index)=><button type="button"
         className={"shcGalleryChoice"+(index===0?" shcGalleryTall":"")} key={photo.imageUrl}
@@ -524,7 +521,11 @@ export default function SearchHudHudCardStack({
       </div>:
       imageUrl?<>{previousGalleryUrl&&!hasReply&&<img className="shcCyclePrevious" src={previousGalleryUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
        <img key={imageUrl} className={previousGalleryUrl&&!hasReply?"shcCycleCurrent":""} src={imageUrl}
-        alt={hasReply?currentPhoto?.title||"":galleryPhoto.title} loading="eager" referrerPolicy="no-referrer"/></>:
+        alt={hasReply?currentPhoto?.title||"":galleryPhoto.title} loading="eager" referrerPolicy="no-referrer"/>
+       {resetFading&&<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}
+        alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}</>:
+      resetFading?<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}
+       alt="" aria-hidden="true" referrerPolicy="no-referrer"/>:
       hasReply?<div className="shcPhotoFallback shcSourceUnavailable" role="status"
        aria-label="No matching source image for this point"><span>No matching source image available</span></div>:
       <div className="shcPhotoFallback shcBirdFallback" aria-label="HudHud visual companion">
