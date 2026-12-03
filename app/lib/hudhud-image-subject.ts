@@ -1,5 +1,5 @@
 import {hudHudVerifiedPlaceSubject,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
-import {hudHudNamedSceneSubject,hudHudNamedSceneTopics} from "./hudhud-scene-topics";
+import {hudHudNamedSceneSubject,hudHudNamedSceneTopics,hudHudPublicMediaSubject} from "./hudhud-scene-topics";
 import {imageQueryFromHudHud} from "./hudhud-presentation";
 import {hudHudFootwearQuery,hudHudFootwearTopics} from "./hudhud-footwear-visuals";
 import {hudHudRocketBeatPhotoTopics} from "./hudhud-narrated-scene-photo";
@@ -94,6 +94,11 @@ export function hudHudImageSubject(question:string,answer=""):string|null{
   }
   return name;
  }
+ // Specialized meanings (US Constitution, Spider-Man/Peter Parker,
+ // pandas, Hira) win before generic named-media title recognition.
+ // Public TV, film, game and character titles still need no manual catalog.
+ const publicMedia=hudHudPublicMediaSubject(q);
+ if(publicMedia)return publicMedia;
  for(const regex of [ANIMAL,PRODUCT,LANDMARK,STATE,COUNTRIES,GENERIC]){
   const match=q.match(regex);
   if(match){

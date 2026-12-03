@@ -1,4 +1,5 @@
 import {searchCommonsImages,isPublicCommonsImageQuery} from "./one-muslim-commons-images";
+import {rankHudHudImageResults} from "./hudhud-image-rank";
 import { normalizeQuery, SearchProviderError } from "./one-muslim-web-search";
 
 export type ImageSearchResult={title:string;pageUrl:string;imageUrl:string;thumbnailUrl:string;source:string;width?:number;height?:number;license?:string;licenseUrl?:string;attribution?:string};
@@ -70,7 +71,10 @@ export async function searchImages(query:string):Promise<ImageSearchResponse>{
  // Preserve Brave's fast first answer. Only consult the independent Commons
  // source when Brave has insufficient images or is unavailable. No full answer,
  // history, profile or microphone data is ever sent to Commons.
- const commons=brave.length<12&&isPublicCommonsImageQuery(normalized)?
+ // Provider volume is NOT source relevance: 24 unrelated images must not
+ // prevent a second independent Commons lookup for the real public title.
+ const relevantBrave=brave.length?rankHudHudImageResults(brave,normalized).length:0;
+ const commons=relevantBrave<6&&isPublicCommonsImageQuery(normalized)?
   await searchCommonsImages(normalized):[];
  const seen=new Set<string>();
  const results=[...brave,...commons].filter(item=>{

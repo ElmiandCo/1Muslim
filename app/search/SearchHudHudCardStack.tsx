@@ -260,8 +260,11 @@ export default function SearchHudHudCardStack({
  // One text slide can mention many different landmarks. Do not let a single
  // earlier result prevent a bounded public topic-specific image fetch.
  const multiKeywordSpeech=keywordCues.length>1;
+ // Unrelated image-provider thumbnails cannot suppress an exact named title.
+ const hasMatchingPrimaryImage=Boolean(line?.images?.some(image=>
+  hudHudPhotoIsRelevant(image.title,question,"")));
  const topicImages=useHudHudTopicImages(question,line?.content||"",
-  Boolean(line?.images?.length)&&!hasSceneBeats&&!multiKeywordSpeech);
+  hasMatchingPrimaryImage&&!hasSceneBeats&&!multiKeywordSpeech);
  useEffect(()=>{setGalleryPage(0);setPromotedPhoto(null)},[question,line]);
  const sceneIndex=storyboard&&hasReply?Math.max(0,Math.min(storyboard.sceneIndex,scenes.length-1)):-1;
  const scene=sceneIndex>=0?scenes[sceneIndex]:null;
@@ -425,7 +428,12 @@ export default function SearchHudHudCardStack({
       imageUrl?<>{previousGalleryUrl&&!hasReply&&<img className="shcCyclePrevious" src={previousGalleryUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
        <img key={imageUrl} className={previousGalleryUrl&&!hasReply?"shcCycleCurrent":""} src={imageUrl}
         alt={hasReply?currentPhoto?.title||"":galleryPhoto.title} loading="eager" referrerPolicy="no-referrer"/></>:
-      <div className="shcPhotoFallback shcBirdFallback" aria-label={hasReply?"Waiting for a relevant sourced image":"HudHud visual companion"}><img src="/assets/hudhud-logo.PNG" alt="HudHud white bird with purple accent" loading="eager"/><span>{hasReply?"Finding a matching photo for this point":"HudHud · your visual companion"}</span></div>}
+      hasReply?<div className="shcPhotoFallback shcSourceUnavailable" role="status"
+       aria-label="No matching source image for this point"><span>No matching source image available</span></div>:
+      <div className="shcPhotoFallback shcBirdFallback" aria-label="HudHud visual companion">
+       <img src="/assets/hudhud-logo.PNG" alt="HudHud white bird with purple accent" loading="eager"/>
+       <span>HudHud · your visual companion</span>
+      </div>}
      {galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
      {allowCardDrag&&isAnswerMode&&pageCount>1&&<div className="shcGalleryControls">
        <div className="shcGalleryDots" aria-hidden="true">{Array.from({length:pageCount},(_,index)=><i key={index} className={galleryPage===index?"isActive":""}/>)}</div>

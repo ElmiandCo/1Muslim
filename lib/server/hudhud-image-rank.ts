@@ -1,5 +1,5 @@
 import type {ImageSearchResult} from "./one-muslim-image-search";
-import {hudHudPhotoRespectsUserSpecifications,hudHudCarBrandMatches} from "../../app/lib/hudhud-media-relevance";
+import {hudHudPhotoRespectsUserSpecifications,hudHudCarBrandMatches,hudHudPublicMediaSubject,hudHudMediaTitleMatchesCaption} from "../../app/lib/hudhud-media-relevance";
 import {hudHudFootwearPhotoMatches} from "../../app/lib/hudhud-footwear-visuals";
 import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "../../app/lib/hudhud-public-scene-topics";
 import {hudHudPandasSourceMatches} from "../../app/lib/hudhud-pandas-sense";
@@ -27,6 +27,7 @@ function matchingTerm(term:string,haystack:string):boolean{
 }
 export function rankHudHudImageResults(items:ImageSearchResult[],query:string):ImageSearchResult[]{
  const terms=tokens(query);
+ const namedPublicTitle=hudHudPublicMediaSubject(query);
  // A mammal photo must never turn into a baseball-bat product thumbnail.
  const batAnimal=/\bbats?\b/i.test(query)&&!/\b(?:baseball|cricket|softball|batting)\b/i.test(query);
  // Only exact, in-source PUBLIC allowlisted queries can use the specific
@@ -53,7 +54,10 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
   // Relevance is mandatory; for precise subjects require multiple matching
   // tokens so a yellow Mercedes is never offered as a white Range Rover.
   const aliasMatches=Boolean(publicTopic?.caption.test(item.title));
-  const relevant=yearMatch&&accurateColor&&(
+  // Match ALL named characters in a source caption. An illustration of
+  // one "Tom" cannot replace a source image of the full "Tom and Jerry".
+  const exactNamedTitle=!namedPublicTitle||hudHudMediaTitleMatchesCaption(item.title,namedPublicTitle);
+  const relevant=exactNamedTitle&&yearMatch&&accurateColor&&(
    // A truthful "Bee close-up" title must not require provider filler like
    // "flower pollination nature" to become valid; similarly butterfly plurals.
    (aliasMatches&&!exactCombination)||
@@ -61,7 +65,7 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
     &&(terms.length<3||overlap>=Math.ceil(terms.length*.5))
     &&(!exactCombination||overlap===terms.length))
   );
-  const score=titleOverlap*65+overlap*40+(overlap===terms.length?85:0)
+  const score=titleOverlap*65+overlap*40+(overlap===terms.length?85:0)+(namedPublicTitle?160:0)
    +(area>=2_000_000?28:area>=900_000?20:area>=400_000?9:0)
    +(publicPhoto.test(source)?18:0)-(stock.test(source)?110:0)-index*.015;
   return {item,score,relevant};

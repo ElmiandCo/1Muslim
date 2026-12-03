@@ -6,6 +6,8 @@ import "./hudhud-stream-first-voice.test.mjs";
 import "./search-member-voice-ui.test.mjs";
 import "./hudhud-personalization.test.mjs";
 import "./home-hudhud-access-gate.test.mjs";
+// Prevent named public titles and character-pair image retrieval regressions.
+import "./hudhud-exact-photo-first.test.mjs";
 import {passwordWarning} from "../app/lib/auth-password-policy.ts";
 import {hasShahada,SHAHADA_ARABIC,SHAHADA_ENGLISH} from "../app/lib/shahada-recognition.ts";
 import {signAdminGate,validAdminGate} from "../lib/admin-security-gate.ts";

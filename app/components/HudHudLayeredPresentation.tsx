@@ -14,7 +14,7 @@ import {useHudHudApprovedVideos} from "../search/useHudHudApprovedVideos";
 import {planHudHudMedia,describeHudHudMedia} from "../lib/hudhud-media-director";
 import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
 import {buildHudHudSceneVisuals,hudHudPhotoMatchesBeatCategory} from "../lib/hudhud-scene-visual";
-import {hudHudNamedSceneSubject,hudHudNamedSceneTopics} from "../lib/hudhud-scene-topics";
+import {hudHudNamedSceneSubject,hudHudNamedSceneTopics,hudHudPublicMediaSubject} from "../lib/hudhud-scene-topics";
 import {hudHudImageTopics} from "../lib/hudhud-image-subject";
 import {hudHudPublicTopicsInAnswer} from "../lib/hudhud-public-scene-topics";
 import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
@@ -100,7 +100,9 @@ export default function HudHudLayeredPresentation({
  const visualQuestion=mediaPlan.subject||question;
  // Even when HudHud returns one image, supplement it with verified topical
  // photographs instead of showing just that one throughout the presentation.
- const searchedPhotos=useHudHudTopicImages(question,line.content,(line.images?.length||0)>=3&&mediaPlan.keywordCues.length<=1);
+ const matchingProvidedImages=(line.images||[]).filter(item=>
+  hudHudPhotoIsRelevant(item.title,question,"")).length;
+ const searchedPhotos=useHudHudTopicImages(question,line.content,matchingProvidedImages>=3&&mediaPlan.keywordCues.length<=1);
  // Personal, local-only "not relevant" feedback; do not upload a user's
  // browsing history or send an unreviewed photo back to image search.
  const [rejectedPhotoUrls,setRejectedPhotoUrls]=useState<string[]>([]);
@@ -708,6 +710,11 @@ export default function HudHudLayeredPresentation({
         onLoad={()=>setLoadedPhotoSrc(photo.src)}
         onError={()=>imageLoadFailed(photo.src)}/>
       </div>{photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
+    alwaysVisualStage&&hudHudPublicMediaSubject(question)?
+    <div className="hldBirdCanvas hldSourceUnavailable" role="status"
+     aria-label="No matching source image for this named subject">
+      <span>No matching source image available</span>
+    </div>:
     alwaysVisualStage?<div className="hldBirdCanvas hldAlwaysVisualHudHud" role="img"
      aria-label="HudHud's decorative identity while a relevant source photo is unavailable">
       <img src="/assets/hudhud-logo.PNG" alt="" loading="eager"/>
