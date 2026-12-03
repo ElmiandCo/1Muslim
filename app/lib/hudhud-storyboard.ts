@@ -235,7 +235,10 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
   const passages=planHudHudSpokenPassages(reply);
   if(passages.length){
    const cinematic=planHudHudCinematicPassages(reply,passages);
-   const scripted=cinematic.length?cinematic:passages;
+   const scripted=cinematic.length?cinematic:passages.map(passage=>({
+    ...passage,act:"informative" as const,actIndex:0,actLength:1,
+    actPhotoCap:20 as const,actVideoCap:0 as const
+   }));
    // Keep the entire response visible while spoken anchors jump across it.
    // Convert narration into bounded windows. The current first-party player
    // already advances scene by scene in sync with audio; no new permissions,
@@ -246,11 +249,9 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
     for(let index=0;index<window.slides.length;index++){
      const passage=scripted[offset+index];
      scenes.push({kind:"passage",fullText:reply,range:{start:passage.start,end:passage.end},
-      narration:passage.text,
-      ...("act" in passage?{
-       act:passage.act,actIndex:passage.actIndex,actLength:passage.actLength,
-       actPhotoCap:passage.actPhotoCap,actVideoCap:passage.actVideoCap
-      }:{} )});
+      narration:passage.text,act:passage.act,actIndex:passage.actIndex,
+      actLength:passage.actLength,actPhotoCap:passage.actPhotoCap,
+      actVideoCap:passage.actVideoCap});
     }
     if(window.nextOffset===null)break;
     offset=window.nextOffset;
