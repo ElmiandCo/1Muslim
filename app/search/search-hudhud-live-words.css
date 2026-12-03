@@ -1,0 +1,112 @@
+/*
+ * Owner-approved Shahada-inspired HudHud spoken words (Dec 3).
+ * The SAME white Search Home speech box grows downward during a
+ * presentation; its photo and three price cells retain their positions.
+ * The normal document flow moves sources/results/Explore in one second.
+ */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]{
+ transition:height 1s cubic-bezier(.2,.75,.22,1)!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-command-resizable="true"]{
+ transition:height 1s cubic-bezier(.2,.75,.22,1)!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-command-resizable="true"]>.shcStack{
+ transition:grid-template-rows 1s cubic-bezier(.2,.75,.22,1);
+}
+/* Direct handle drags follow the finger; released/automatic layouts glide. */
+.smhPage.smhEditorialFit .shcStableRoot[data-command-resizing="true"]{
+ transition:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-command-resizing="true"]>.shcStack{
+ transition:none!important;
+}
+.smhPage.smhEditorialFit .shcStack[data-command-center="true"] .shcVoiceFloat{
+ background:#fff!important;color:#253d31!important;
+}
+/* The white Shahada card's sans face, stronger weight and spacious rhythm:
+ * deliberately midway between its 22–33px hero and the old 12–17px copy. */
+.smhPage.smhEditorialFit .shcStableRoot[data-live-captions="true"] .shcCommandCopy{
+ color:#253d31!important;
+ padding-top:7px;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-live-captions="true"] .shcLiveCaption{
+ position:relative;isolation:isolate;min-height:1.5em;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-live-captions="true"] .shcLiveNarratedText{
+ font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ font-size:clamp(19px,3.5vw,27px)!important;
+ line-height:1.47!important;letter-spacing:-.035em!important;
+ font-weight:620!important;color:#253d31!important;
+ white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;
+ animation:shcNewCaptionSlide .48s ease-out both;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-live-captions="true"] .shcLiveWord{
+ display:inline-block;border-radius:5px;box-decoration-break:clone;
+ -webkit-box-decoration-break:clone;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-live-captions="true"] .shcLiveWord.isCurrent{
+ background:#d5ece2!important;color:#145e48!important;
+ font-weight:730!important;
+ animation:shcSpokenWordPop .36s cubic-bezier(.19,.82,.26,1.06) both;
+}
+/* The outgoing completed passage dissolves while a new narrated slide
+ * builds word by word. It is decorative, never announced a second time. */
+.smhPage.smhEditorialFit .shcStableRoot .shcSlideDeparting{
+ position:absolute;inset:0 auto auto 0;width:100%;z-index:3;
+ pointer-events:none;margin:0!important;
+ color:#253d31!important;
+ font:620 clamp(19px,3.5vw,27px)/1.47 ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;
+ letter-spacing:-.035em;
+ white-space:pre-wrap;overflow-wrap:anywhere;
+ animation:shcOldCaptionFade .6s ease-out both;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-reset-fading="true"] .shcCommandCopy{
+ animation:shcCaptionReset .7s ease-out both!important;
+ pointer-events:none;
+}
+.smhPage.smhEditorialFit .shcStack[data-command-center="true"] .shcVoiceHeading{
+ font-weight:750;letter-spacing:-.025em;color:#2a4a3b;
+}
+@keyframes shcSpokenWordPop{
+ from{opacity:.55;transform:scale(1.14)}
+ to{opacity:1;transform:scale(1)}
+}
+@keyframes shcNewCaptionSlide{
+ from{opacity:0;transform:translateY(7px)}
+ to{opacity:1;transform:translateY(0)}
+}
+@keyframes shcOldCaptionFade{
+ from{opacity:1;transform:translateY(0)}
+ to{opacity:0;transform:translateY(-7px)}
+}
+@keyframes shcCaptionReset{
+ from{opacity:1}to{opacity:0}
+}
+@media(max-width:650px){
+ .smhPage.smhEditorialFit .shcStableRoot[data-live-captions="true"] .shcLiveNarratedText{
+  font-size:clamp(20px,5.5vw,25px)!important;
+  line-height:1.48!important;
+ }
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"],
+ .smhPage.smhEditorialFit .shcStableRoot[data-command-resizable="true"],
+ .smhPage.smhEditorialFit .shcStableRoot[data-command-resizable="true"]>.shcStack{
+  transition:none!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot :is(.shcLiveWord.isCurrent,.shcLiveNarratedText,.shcSlideDeparting){
+  animation:none!important;transform:none!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-reset-fading="true"] .shcCommandCopy{
+  animation:none!important;opacity:0!important;
+ }
+}
+@media(forced-colors:active){
+ .smhPage.smhEditorialFit .shcStack[data-command-center="true"] .shcVoiceFloat{
+  background:Canvas!important;color:CanvasText!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-live-captions="true"] .shcLiveNarratedText,
+ .smhPage.smhEditorialFit .shcStableRoot[data-live-captions="true"] .shcLiveWord.isCurrent{
+  background:Canvas!important;color:CanvasText!important;
+ }
+}

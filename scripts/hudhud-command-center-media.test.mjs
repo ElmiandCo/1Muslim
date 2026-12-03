@@ -10,7 +10,7 @@ test("After first submitted query the original membership speech card becomes a 
  assert.match(home,/data-command-center=\{commandCenter\?"true":"false"\}/);
  assert.match(home,/commandCenter\?<div className="shcVoiceCopy shcCommandCopy"/);
  assert.match(home,/const commandText=\(preparing/);
- assert.match(home,/status=commandCenter\?"HudHud · Command Center":/);
+ assert.match(home,/status=commandCenter\?"HudHud":/);
  assert.match(home,/shcTierChooser/,"membership buttons remain in original location");
  assert.match(home,/const presentationVisible=hasReply&&!showingMembership/);
  const speech=read("app/components/HudHudLayeredPresentation.tsx");
@@ -59,4 +59,29 @@ test("Idle Home has one initial photo; other photos appear only on user swipe",(
  assert.match(photos,/topic:"Qibla".*Architecture and Qibla stories/);
  assert.match(photos,/topic:"Cars".*Cars and road trips/);
  assert.match(style,/animation:shcExplorePhotoFade 1150ms/);
+});
+
+test("HudHud live caption uses exact TTS words, keeps the card doubled until Reset and moves following content",()=>{
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const member=read("app/search/SearchMemberHome.tsx");
+ const guest=read("app/search/SearchGuestHudHudHome.tsx");
+ const css=read("app/search/search-hudhud-live-words.css");
+ const helper=read("app/lib/hudhud-live-words.ts");
+ assert.match(home,/setCommandHeight\(hasReply\?clampResize\(COMMAND_HEIGHT_DEFAULT\*2\)/);
+ assert.match(home,/data-live-captions=\{liveCaption\?"true":"false"\}/);
+ assert.match(home,/data-reset-fading=\{resetFading\?"true":"false"\}/);
+ assert.match(home,/hudHudLiveWords\(displayNarration,spokenWordProgress,captionFinished\)/);
+ assert.match(home,/ref=\{part.current\?narratedWord:undefined\}/);
+ assert.match(home,/onReset=\{requestPresentationReset\}/);
+ assert.match(home,/onStopForReset\?\.\(\)/);
+ assert.match(home,/setDepartingScene\(previous.text\)/);
+ assert.match(home,/const idleCommand=commandCenter&&!hasReply/);
+ assert.match(home,/!commandCenter&&<span className="shcVoiceHint"/);
+ assert.match(css,/transition:height 1s cubic-bezier/);
+ assert.match(css,/shcSpokenWordPop/);
+ assert.match(css,/shcOldCaptionFade/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
+ assert.match(helper,/matchAll\(\/\\s\+\|\\S\+\/gu\)/);
+ assert.match(member,/onStopForReset=\{\(\)=>\{stopRecognition\(\);stopAudio\(\)\}\}/);
+ assert.match(guest,/onStopForReset=\{stop\}/);
 });
