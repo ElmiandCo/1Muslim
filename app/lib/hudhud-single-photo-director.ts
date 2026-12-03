@@ -40,3 +40,16 @@ export function hudHudChooseThreeQueuedPhotos(
   hudHudPhotoQueueScore(b,spokenContext)-hudHudPhotoQueueScore(a,spokenContext)||
   a.order-b.order)[0];
 }
+
+export type HudHudCinematicTransition="fade"|"slide"|"drop"|"drop-right"|"gradient"|"swipe";
+const PREMIUM_TRANSITIONS:readonly HudHudCinematicTransition[]=[
+ "fade","slide","drop","drop-right","gradient","swipe"
+];
+/** Stable cinematic variety; never run multiple transitions concurrently.
+ * Each selection uses one CSS animation of at least 1.5 seconds.
+ */
+export function hudHudCinematicTransitionFor(src:string,sceneIndex:number):HudHudCinematicTransition{
+ let hash=Math.max(0,sceneIndex);
+ for(let i=0;i<src.length;i++)hash=(Math.imul(hash,31)+src.charCodeAt(i))|0;
+ return PREMIUM_TRANSITIONS[Math.abs(hash%PREMIUM_TRANSITIONS.length)];
+}
