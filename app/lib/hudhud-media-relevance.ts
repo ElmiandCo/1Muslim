@@ -1,5 +1,6 @@
 import {hudHudVerifiedPlaceSubject,hudHudTitleMatchesHiraSite,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
-import {hudHudNamedSceneSubject} from "./hudhud-scene-topics";
+import {hudHudNamedSceneSubject,hudHudPublicMediaSubject,hudHudMediaTitleMatchesCaption} from "./hudhud-scene-topics";
+export {hudHudPublicMediaSubject,hudHudMediaTitleMatchesCaption};
 import {hudHudFootwearPhotoMatches} from "./hudhud-footwear-visuals";
 import {hudHudPublicBeatFocus,hudHudDomesticBeatFocus,hudHudNamedBirdCaption} from "./hudhud-public-scene-topics";
 import {hudHudPandasSourceMatches,hudHudPandasSense} from "./hudhud-pandas-sense";
@@ -86,6 +87,8 @@ export function hudHudSourceMatchesSubject(title:string,question:string):boolean
  if(hudHudPandasSourceMatches(title,question)===false)return false;
  if(!hudHudFootwearPhotoMatches(title,question))return false;
  if(hudHudVerifiedPlaceSubject(question,"")===HIRA_VISUAL_SUBJECT)return hudHudTitleMatchesHiraSite(title);
+ const namedPublicTitle=hudHudPublicMediaSubject(question);
+ if(namedPublicTitle)return hudHudMediaTitleMatchesCaption(title,namedPublicTitle);
  const subject=hudHudPresentationSubject(question);
  if(!hudHudCarBrandMatches(title,question))return false;
  const name=clean(title);
@@ -152,6 +155,10 @@ export function hudHudPhotoIsRelevant(title:string,question:string,passage:strin
  // show THAT place. A prior Empire State image cannot illustrate Rockefeller.
  const landmark=hudHudNamedSceneSubject(passage);
  if(landmark)return hudHudSourceMatchesSubject(title,landmark);
+ // A named screen character/show is not a generic "cartoon" or "Tom"
+ // thumbnail. Require the exact composite subject in the source caption.
+ const namedPublicTitle=hudHudPublicMediaSubject(passage)||hudHudPublicMediaSubject(question);
+ if(namedPublicTitle)return hudHudMediaTitleMatchesCaption(title,namedPublicTitle);
  // A verified title must match the concrete PUBLIC subject of the current
  // spoken point even when the question began with another animal/topic.
  // Keep Hira, user specs, footwear, exact car models and landmarks first.
