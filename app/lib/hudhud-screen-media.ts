@@ -75,7 +75,7 @@ export function hudHudScreenPosterTopics(question:string,answer:string):string[]
  * answer. Character names and unverified assumptions never become search
  * subjects; only exact credited names following a cast/role label qualify. */
 export type HudHudScreenActor={name:string;start:number};
-const PERSON_NAME="[A-Z][a-zA-Z'’.-]{1,22}(?:\\s+[A-Z][a-zA-Z'’.-]{1,22}){1,3}";
+const PERSON_NAME="[A-Z][a-zA-Z'’.-]{1,22}(?:[ \\t]+[A-Z][a-zA-Z'’.-]{1,22}){1,3}";
 const actorPattern=new RegExp(
  "\\b(?:played|portrayed|voiced)\\s+by\\s+("+PERSON_NAME+")|"+
  "\\b("+PERSON_NAME+")\\s+(?=plays\\b|portrays\\b|as\\s+[A-Z])","g");
