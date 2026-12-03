@@ -85,7 +85,8 @@ test("tier presentation is not a fake checkout, speech engine or scripture sourc
  assert.match(card,/sourcePhoto|currentPhoto/);
  assert.match(card,/part\.kind==="image"/);
  assert.match(card,/chooseHudHudAmbientVisual\(hasReply\?\(line\?\.content\|\|narration\):plan\.atmosphere\)/);
- assert.doesNotMatch(card,/checkout\.sessions|paymentIntent|fetch\(|new Audio\(/i);
+ assert.doesNotMatch(card,/checkout\.sessions|paymentIntent|new Audio\(/i);
+ assert.match(card,/fetch\("\/api\/web-search\/images\?q="/);
  assert.match(card,/const cycleIdlePhoto=\(direction:number\)=>/);
  assert.doesNotMatch(card,/scripture from|new SpeechSynthesisUtterance|fake verse/i);
  assert.match(style,/shcStack\[data-has-reply="false"\]/);
