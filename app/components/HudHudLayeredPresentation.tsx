@@ -80,6 +80,8 @@ export default function HudHudLayeredPresentation({
 }:Props){
  const ownCardDrag=useHudHudCardPositions("companion");
  const drag=cardDrag||ownCardDrag;
+ // Search Home locks both image and text coordinates; other HudHud screens retain their own controls.
+ const staticHomeMedia=Boolean(cardDrag&&!allowCardDrag);
  const scenes=useMemo(()=>buildHudHudStoryboard(line),[line]);
  const sceneVisualTopics=useMemo(()=>buildHudHudSceneVisuals(scenes),[scenes]);
 
@@ -546,12 +548,12 @@ export default function HudHudLayeredPresentation({
     go(dx<0?1:-1);
    }
  };
- const bringForward=(layer:"text"|"media")=>{setFront(layer);drag.setFront(layer)};
- return <section ref={node=>{if(!cardDrag)ownCardDrag.stageRef.current=node}} className="hldDeck" data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={cardDrag?drag.front:front} data-media={mediaKind} data-inline-photos={inlinePhotos.length?"true":"false"} data-pinned={pinnedPhoto?"true":"false"} data-expanded={mediaExpanded&&mediaKind==="photo"?"true":"false"}
+ const bringForward=(layer:"text"|"media")=>{if(staticHomeMedia)return;setFront(layer);drag.setFront(layer)};
+ return <section ref={node=>{if(!cardDrag)ownCardDrag.stageRef.current=node}} className="hldDeck" data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={staticHomeMedia?"text":cardDrag?drag.front:front} data-static-home-media={staticHomeMedia?"true":"false"} data-media={mediaKind} data-inline-photos={inlinePhotos.length?"true":"false"} data-pinned={pinnedPhoto?"true":"false"} data-expanded={mediaExpanded&&mediaKind==="photo"?"true":"false"}
   data-resting={Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking)} aria-label="HudHud floating image, context and narration cards"
-   onTouchStart={touchBegin} onTouchEnd={touchFinish} onTouchCancel={()=>{touchStart.current=null}}
-   onKeyDown={keyNav}>
-  <div className="hldMedia" style={drag.style("media")} data-card-dragged={drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"} tabIndex={0} role="group" aria-label={mediaKind==="qibla"?"Live Qibla compass":mediaKind==="map"?"Map card":"HudHud media card"}
+   onTouchStart={staticHomeMedia?undefined:touchBegin} onTouchEnd={staticHomeMedia?undefined:touchFinish} onTouchCancel={()=>{touchStart.current=null}}
+   onKeyDown={staticHomeMedia?undefined:keyNav}>
+  <div className="hldMedia" style={staticHomeMedia?undefined:drag.style("media")} data-card-dragged={staticHomeMedia?"false":drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"} tabIndex={0} role="group" aria-label={mediaKind==="qibla"?"Live Qibla compass":mediaKind==="map"?"Map card":"HudHud media card"}
     onKeyDown={event=>{if(allowCardDrag&&(event.key==="Enter"||event.key===" ")){event.preventDefault();drag.toggleMedia()}}}>
    {mediaKind==="avatar"?<button type="button" className="hldAvatar" aria-label="Edit your profile avatar in Settings" onClick={()=>window.dispatchEvent(new CustomEvent("1muslim:open-settings",{detail:{section:"avatar"}}))}>
      {line.profileAvatar?.src?<img src={line.profileAvatar.src} alt={"Profile picture of "+line.profileAvatar.displayName}/>:
@@ -611,7 +613,7 @@ export default function HudHudLayeredPresentation({
     null /* No unrelated picture and no gigantic empty 'Finding Photos' slide. */}
   </div>
   {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
-  {mediaKind==="photo"&&mediaPhotos.length>1&&<button type="button" className="hldExpandGallery" aria-expanded={mediaExpanded}
+  {!staticHomeMedia&&mediaKind==="photo"&&mediaPhotos.length>1&&<button type="button" className="hldExpandGallery" aria-expanded={mediaExpanded}
     onClick={()=>{setMediaExpanded(value=>!value);setPhotoPage(0);setBrowsing(true)}}>
     {mediaExpanded?"↙ Back":"▦ Photos"}
    </button>}
@@ -660,7 +662,7 @@ export default function HudHudLayeredPresentation({
       {verseAudioError&&<small role="status">Recitation unavailable. Open Qur'an Library to read.</small>}
      </div>:null}
    </aside>
-  <article className="hldText" style={drag.style("text")} data-card-dragged={drag.moved("text")?"true":"false"} data-card-dragging={drag.dragging==="text"?"true":"false"} data-card-landing={drag.landing.text||"none"} tabIndex={0} role="button"
+  <article className="hldText" style={staticHomeMedia?undefined:drag.style("text")} data-card-dragged={staticHomeMedia?"false":drag.moved("text")?"true":"false"} data-card-dragging={drag.dragging==="text"?"true":"false"} data-card-landing={drag.landing.text||"none"} tabIndex={0} role="button"
     aria-label={playbackPaused?"Resume HudHud narration":storyboard?.playing?"Pause HudHud narration":"Play HudHud narration from this slide"}
     aria-pressed={Boolean(playbackPaused)}
     onPointerDownCapture={()=>bringForward("text")} onFocus={()=>bringForward("text")}
