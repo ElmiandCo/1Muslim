@@ -2,6 +2,7 @@ import {hudHudVerifiedPlaceSubject,hudHudTitleMatchesHiraSite,HIRA_VISUAL_SUBJEC
 import {hudHudNamedSceneSubject} from "./hudhud-scene-topics";
 import {hudHudFootwearPhotoMatches} from "./hudhud-footwear-visuals";
 import {hudHudPublicBeatFocus,hudHudDomesticBeatFocus,hudHudNamedBirdCaption} from "./hudhud-public-scene-topics";
+import {hudHudPandasSourceMatches,hudHudPandasSense} from "./hudhud-pandas-sense";
 
 /** Presentation media editorial gate.
  * A false visual is worse than a text-only slide. Require evidence from
@@ -82,6 +83,7 @@ export function hudHudPresentationSubject(question:string):string|null{
 /** Does source metadata actually describe the named object? E.g. dog ≠ cheetah.
  * Do not accept a generic wildlife/gallery caption as proof. */
 export function hudHudSourceMatchesSubject(title:string,question:string):boolean{
+ if(hudHudPandasSourceMatches(title,question)===false)return false;
  if(!hudHudFootwearPhotoMatches(title,question))return false;
  if(hudHudVerifiedPlaceSubject(question,"")===HIRA_VISUAL_SUBJECT)return hudHudTitleMatchesHiraSite(title);
  const subject=hudHudPresentationSubject(question);
@@ -135,6 +137,7 @@ export function hudHudPhotoRespectsUserSpecifications(title:string,question:stri
 }
 
 export function hudHudPhotoIsRelevant(title:string,question:string,passage:string):boolean{
+ if(hudHudPandasSourceMatches(title,question,passage)===false)return false;
  if(!hudHudFootwearPhotoMatches(title,question,passage)||
   !hudHudPhotoRespectsUserSpecifications(title,question)||!hudHudCarBrandMatches(title,question))return false;
  // A named historical site must match *that actual place*; an unrelated
@@ -160,6 +163,11 @@ export function hudHudPhotoIsRelevant(title:string,question:string,passage:strin
  if(domestic)return hudHudSourceMatchesSubject(title,domestic);
  const beatSubject=hudHudPublicBeatFocus(passage);
  if(beatSubject){
+  // A panda is a particular bear: an exact panda caption outranks the generic
+  // bear beat label, but cannot override the user’s meaning or other beats.
+  if(beatSubject.id==="bears"&&hudHudPandasSense(question,passage)==="animal"&&
+    /\bpandas?\b/i.test(passage)&&
+    hudHudPandasSourceMatches(title,question,passage)===true)return true;
   if(beatSubject.id==="birds"){
    const species=hudHudNamedBirdCaption(passage);
    if(species)return species.test(title);

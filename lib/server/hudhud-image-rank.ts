@@ -2,6 +2,7 @@ import type {ImageSearchResult} from "./one-muslim-image-search";
 import {hudHudPhotoRespectsUserSpecifications,hudHudCarBrandMatches} from "../../app/lib/hudhud-media-relevance";
 import {hudHudFootwearPhotoMatches} from "../../app/lib/hudhud-footwear-visuals";
 import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "../../app/lib/hudhud-public-scene-topics";
+import {hudHudPandasSourceMatches} from "../../app/lib/hudhud-pandas-sense";
 
 /** Ranking of actual provider-backed images, never generated approximations.
  * Query-caption agreement wins over stock origin, pixel count or provider order.
@@ -69,7 +70,8 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
     !/\b(?:baseball|cricket|softball|batting|batmobile|sports equipment)\b/i.test(x.item.title)))&&
    hudHudPhotoRespectsUserSpecifications(x.item.title,query)&&
    hudHudCarBrandMatches(x.item.title,query)&&
-   hudHudFootwearPhotoMatches(x.item.title,query))
+   hudHudFootwearPhotoMatches(x.item.title,query)&&
+   hudHudPandasSourceMatches(x.item.title,query)!==false)
   .sort((a,b)=>b.score-a.score);
  const seen=new Set<string>();
  return candidates.map(x=>x.item).filter(item=>{
