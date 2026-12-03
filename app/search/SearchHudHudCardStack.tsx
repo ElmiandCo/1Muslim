@@ -4,7 +4,7 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import Link from "next/link";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
-import {hudHudCommandPassage,hudHudCommandScrollDelta} from "../lib/hudhud-command-passage";
+import {hudHudCommandFocusedPassage,hudHudCommandScrollDelta} from "../lib/hudhud-command-passage";
 import {chooseHudHudAmbientVisual} from "../lib/hudhud-presenter-plan";
 import {HOME_GALLERY_PHOTOS,safeGalleryUrl} from "./search-home-gallery-data";
 import {useHudHudTopicImages} from "./useHudHudTopicImages";
@@ -241,7 +241,13 @@ export default function SearchHudHudCardStack({
   });
  },[scenes,sourceImages,question]);
  const manualPhoto=promotedPhoto?.sceneIndex===sceneIndex?promotedPhoto.photo:null;
- const currentPhoto=hasReply?(manualPhoto||scenePhotos[sceneIndex]||null):null;
+ // The current beat may temporarily lack a newly sourced picture. Retain
+ // the most recent verified photo from THIS answer while its next image
+ // loads. Never carry an image across unrelated searches.
+ const recentBeatPhoto=sceneIndex>=0?
+  scenePhotos.slice(0,sceneIndex+1).reverse().find(Boolean):null;
+ const currentPhoto=hasReply?(manualPhoto||scenePhotos[sceneIndex]||
+  recentBeatPhoto||sourceImages[0]||null):null;
  const photoUrl=safeGalleryUrl(currentPhoto?.thumbnailUrl)||safeGalleryUrl(currentPhoto?.imageUrl);
  const illustration=HOME_GALLERY_PHOTOS.find(photo=>photo.topic===plan.photo)??HOME_GALLERY_PHOTOS[0];
  const ambient=chooseHudHudAmbientVisual(hasReply?(line?.content||narration):plan.atmosphere);
@@ -275,13 +281,15 @@ export default function SearchHudHudCardStack({
  const commandText=(preparing?"HudHud is exploring your question…":
   (scene?.narration?.trim()||line?.content?.trim()||
    (welcomeActive&&welcomeText?welcomeText:"Choose an access card above to see what is included, or ask HudHud anything.")))
-  .replace(/\*\*|__/g,"").slice(0,620);
+  .replace(/\*\*|__/g,"").slice(0,260);
  const displayNarration=narration.replace(/\*\*|__/g,"").replace(/^\s*[-•]\s*/,"");
  const displayActiveChar=activeChar>0?narration.slice(0,activeChar).replace(/\*\*|__/g,"").replace(/^\s*[-•]\s*/,"").length:0;
  const visibleCommandText=errorMessage.trim()||commandText;
- const commandWindow=!errorMessage.trim()&&hasReply&&scene?.narration.trim()?hudHudCommandPassage(scene,activeChar):null;
- const extraReading=commandWindow&&!commandWindow.isFullAnswer&&line?.content.trim()&&
-  line.content.trim()!==commandWindow.text.trim()&&line.content.trim().length>50?line.content.trim():"";
+ // Home is a spoken visual presentation, not a full-page article.
+ // Show just the current 260-character narration window. The complete
+ // answer remains in "Read full answer & verified sources" below.
+ const commandWindow=!errorMessage.trim()&&hasReply&&scene?.narration.trim()?
+  hudHudCommandFocusedPassage(scene,activeChar):null;
  useEffect(()=>{
   manualReadUntil.current=0;
   if(commandScroll.current)commandScroll.current.scrollTop=0;
@@ -306,7 +314,7 @@ export default function SearchHudHudCardStack({
  return <>
  <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot" data-card-drag-enabled={allowCardDrag?"true":"false"} data-magnetic-home={editorial&&allowCardDrag?"true":"false"} data-media-expanded={allowCardDrag&&!drag.mediaCompact?"true":"false"} data-magnet-tour={allowCardDrag&&magnetTour?"running":"idle"} data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={allowCardDrag?drag.front:"text"} data-text-dock={allowCardDrag?drag.textDock:"above"} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"} data-offer-active={showingOffer?"true":"false"}>
  <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
-   data-has-reply="false" data-speaking={speaking?"true":"false"}
+   data-has-reply={hasReply?"true":"false"} data-speaking={speaking?"true":"false"}
    data-preparing={preparing?"true":"false"} data-night={night?"true":"false"}
    data-membership={isAnswerMode?"none":plan.id} data-command-center={commandCenter?"true":"false"} data-scene={scene?.kind||"none"} data-has-photo={imageUrl?"true":"false"}>
    <div className="shcAtmosphere" aria-hidden="true"
@@ -381,7 +389,6 @@ export default function SearchHudHudCardStack({
          <span ref={narratedWord} className="shcNarrationCursor" aria-hidden="true"/>
          <span>{commandWindow.upcoming}</span><span>{commandWindow.after}</span>
         </p>
-        {extraReading&&<p className="shcFurtherReading">{extraReading}</p>}
        </div>:<p>{visibleCommandText}</p>}
       </div>:
       isAnswerMode?<div className="shcVoiceCopy shcSceneCopy">
