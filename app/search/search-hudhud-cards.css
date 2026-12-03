@@ -903,3 +903,15 @@
 .shcStack[data-has-reply="true"] .shcSourceUnavailable span{
  max-width:260px;font:580 clamp(13px,2.2vw,16px)/1.45 system-ui,sans-serif;
 }
+
+/* A clickable but visually invisible affordance on PERSONAL idle imagery.
+ * The existing visual card, borders, pricing, spacing and fades are unchanged.
+ * Touch gestures bubble to the existing photo swipe handler. */
+.shcPhotoFloat .shcIdleInterestTap{
+ position:absolute;inset:0;display:block;width:100%;height:100%;z-index:3;
+ border:0;background:transparent;cursor:pointer;pointer-events:auto;touch-action:pan-y;
+ -webkit-tap-highlight-color:transparent;
+}
+.shcPhotoFloat .shcIdleInterestTap:focus-visible{
+ outline:3px solid #d5bc70;outline-offset:-6px;border-radius:inherit;
+}
