@@ -21,6 +21,7 @@ import {hudHudPhotoIsRelevant} from "../lib/hudhud-media-relevance";
 import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
 import HudHudPillarStage from "../components/HudHudPillarStage";
 import HudHudPhotoBrandOverlay from "../components/HudHudPhotoBrandOverlay";
+import {UnsplashPhotoCredit,trackUnsplashPhotoSelection} from "../components/UnsplashPhotoCredit";
 import {hudHudPillarCard} from "../lib/hudhud-pillar-card";
 import {useHudHudCardPositions} from "../components/useHudHudCardPositions";
 import "./search-magnetic-home.css";
@@ -451,7 +452,7 @@ export default function SearchHudHudCardStack({
   if(sourceImages.length>1){
    const current=sourceImages.findIndex(item=>item.imageUrl===currentPhoto?.imageUrl);
    const next=(Math.max(0,current)+direction+sourceImages.length)%sourceImages.length;
-   setPromotedPhoto({sceneIndex,photo:sourceImages[next]});setGalleryPage(0);
+   trackUnsplashPhotoSelection(sourceImages[next]);setPromotedPhoto({sceneIndex,photo:sourceImages[next]});setGalleryPage(0);
   }
  };
  const status=commandCenter?"HudHud":"Explore memberships";
@@ -561,7 +562,7 @@ export default function SearchHudHudCardStack({
        {selectedGallery.map((photo,index)=><button type="button"
         className={"shcGalleryChoice"+(index===0?" shcGalleryTall":"")} key={photo.imageUrl}
         aria-label={"Show "+(photo.title||"source photograph")+" as HudHud's main image"} title={photo.title}
-        onClick={event=>{event.stopPropagation();setPromotedPhoto({sceneIndex,photo});setGalleryPage(0)}}>
+        onClick={event=>{event.stopPropagation();trackUnsplashPhotoSelection(photo);setPromotedPhoto({sceneIndex,photo});setGalleryPage(0)}}>
         <img src={safeGalleryUrl(photo.thumbnailUrl)||safeGalleryUrl(photo.imageUrl)||""}
          alt={photo.title||"Relevant source photograph"} loading="lazy" referrerPolicy="no-referrer"/>
        </button>)}
@@ -589,7 +590,9 @@ export default function SearchHudHudCardStack({
      {!hasReply&&onIdlePhotoQuery&&<button type="button" className="shcIdleInterestTap"
        aria-label={"Explore "+galleryPhoto.topic+" with HudHud"} title={"Explore "+galleryPhoto.topic}
        onClick={()=>{lastIdleInteraction.current=Date.now();onIdlePhotoQuery(galleryPhoto.query)}}/>}
-      {galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
+      {galleryPage===0&&(hasReply?currentPhoto:galleryPhoto)?.photographerUrl?
+       <UnsplashPhotoCredit photo={hasReply?currentPhoto:galleryPhoto} overlay/>:
+       galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
      {allowCardDrag&&isAnswerMode&&pageCount>1&&<div className="shcGalleryControls">
        <div className="shcGalleryDots" aria-hidden="true">{Array.from({length:pageCount},(_,index)=><i key={index} className={galleryPage===index?"isActive":""}/>)}</div>
        <div className="shcGalleryButtons">
