@@ -15,7 +15,7 @@ const compiled=ts.transpileModule(read("app/lib/hudhud-media-director.ts"),{
 }).outputText;
 const mediaModule={exports:{}};
 new Function("module","exports","require",compiled)(mediaModule,mediaModule.exports,
- name=>{if(name==="./hudhud-image-subject")return {hudHudImageTopics};if(name==="./hudhud-visual-places")return places;if(name==="./hudhud-public-scene-topics")return publicTopics;if(name==="./hudhud-visual-keyword-timeline")return visualTrack;throw new Error(name)});
+ name=>{if(name==="./hudhud-image-subject")return {hudHudImageTopics};if(name==="./hudhud-scene-topics")return hudHudMediaTestModules().sceneTopics;if(name==="./hudhud-visual-places")return places;if(name==="./hudhud-public-scene-topics")return publicTopics;if(name==="./hudhud-visual-keyword-timeline")return visualTrack;throw new Error(name)});
 const {planHudHudMedia,describeHudHudMedia}=mediaModule.exports;
 
 test("HudHud decides how many real images are useful per subject and answer",()=>{
@@ -27,8 +27,14 @@ test("HudHud decides how many real images are useful per subject and answer",()=
  assert.equal(complex.videoTarget,0,"length alone never triggers an unrelated video");
  const explicit=planHudHudMedia("Show 12 photos of cats","Here are cats.");
  assert.equal(explicit.photoTarget,12);
+ const cartoon=planHudHudMedia("Tell me about Tom and Jerry","Tom and Jerry are cartoon characters.");
+ assert.equal(cartoon.subject,"Tom and Jerry");
+ assert.equal(cartoon.videoTarget,3,"named public cartoons offer optional playable clips");
+ assert.equal(cartoon.videoRequested,false,"clip preview is not an autoplay request");
+ const other=planHudHudMedia("Tell me about Mickey Mouse","Mickey Mouse debuted in animation.");
+ assert.equal(other.videoTarget,3,"no manual per-show video catalog");
  const video=planHudHudMedia("Show me videos about California","California is a US state.");
- assert.equal(video.videoTarget,3);
+ assert.equal(video.videoTarget,5);
  assert.equal(video.videoRequested,true);
  const religion=planHudHudMedia("Why do people believe Islam is true?","Many Muslims refer to the Quran.");
  assert.equal(religion.subject,"Masjid al Haram Mecca architecture");
@@ -71,6 +77,11 @@ test("Shared HudHud screen has source counts, three-photo gallery, media descrip
  assert.match(route,/\.eq\("status","approved"\)/);
  assert.match(route,/safesearch","strict"/);
  assert.match(route,/Brave Video Search/);
+ assert.match(route,/YouTube Video Search/);
+ assert.match(route,/videoEmbeddable/);
+ assert.match(route,/hudHudMediaTitleMatchesCaption/);
+ assert.match(route,/YOUTUBE_DATA_API_KEY/);
+ assert.match(search,/plan\.videoRequested\?"&expand=1":""/);
  assert.doesNotMatch(route,/API_KEY\s*\+|console\.log\(.*process\.env/);
 });
 
