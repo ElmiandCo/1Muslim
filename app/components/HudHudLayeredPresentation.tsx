@@ -974,12 +974,61 @@ export default function HudHudLayeredPresentation({
     onClick={()=>setShowMediaInfo(value=>!value)}>
    <img src="/assets/hudhud-logo.PNG" alt="" loading="lazy"/>
   </button>
-  {hasVideo&&!videoMode&&<button type="button" className="hldVideoChip"
-   onClick={()=>{setShowVideo(true);setVideoPlaying(false)}}>
-   ▶ Video
+  {hasVideo&&!videoPlaying&&<button type="button" className="hldVideoChip hldClipsToggle"
+   aria-expanded={videoMenuOpen} aria-controls="hudhud-source-video-menu"
+   onClick={()=>{
+    if(!videoMenuOpen&&videoCandidate?.source==="Approved DeepWatch"&&videoCandidate.format!=="short")
+     void requestDeepWatchMoment(videoIndex);
+    setVideoMenuOpen(open=>!open);setShowVideo(true);setVideoPlaying(false);
+   }}>
+   <HudHudMovieIcon name="film"/> Clips &amp; Shorts
   </button>}
-  {videoMode&&mediaPhotos.length>0&&<button type="button" className="hldVideoChip"
-   onClick={()=>{setShowVideo(false);setVideoPlaying(false)}}>← Photos</button>}
+  {videoMode&&mediaPhotos.length>0&&!videoMenuOpen&&!videoPlaying&&
+   <button type="button" className="hldVideoChip hldPhotoReturnChip"
+    onClick={()=>{setShowVideo(false);setVideoPlaying(false);setClipMoment(null)}}>← Photos</button>}
+  {videoMenuOpen&&!videoPlaying&&hasVideo&&<aside id="hudhud-source-video-menu"
+   className="hldDeepWatchClipMenu" role="region" aria-label="Select DeepWatch videos and source clips">
+    <div className="hldClipMenuHeading"><strong>DeepWatch · Videos &amp; Shorts</strong>
+     <button type="button" onClick={()=>setVideoMenuOpen(false)} aria-label="Close video menu">×</button>
+    </div>
+    <p>Choose an approved DeepWatch video or Short. Public web results are labeled separately.</p>
+    <div className="hldClipMenuChoices">
+     {relevantVideos.map((item,index)=><button key={item.videoId} type="button"
+      className={"hldClipMenuChoice"+(index===videoIndex?" isSelected":"")}
+      aria-pressed={index===videoIndex} onClick={()=>chooseVideoSource(index)}>
+       <img src={safeGalleryUrl(item.thumbnail)||"/assets/hudhud-logo.PNG"} alt="" loading="lazy" referrerPolicy="no-referrer"/>
+       <span><strong>{item.title}</strong><small>{item.source==="Approved DeepWatch"?
+        item.format==="short"?"Verified DeepWatch Short":"Approved DeepWatch episode":
+        item.source==="Brave Video Search"?"Public video search · not DeepWatch-approved":"YouTube result · not DeepWatch-approved"}</small></span>
+      </button>)}
+     {!relevantVideos.length&&video&&<a href={videoLink||"#"} target="_blank"
+      rel="noopener noreferrer">{video.title} · original source</a>}
+    </div>
+    {videoCandidate&&<div className="hldClipMenuSelected">
+     <strong>{videoCandidate.format==="short"?"Play the complete verified Short":
+      clipMoment?.videoId===videoCandidate.videoId?"Source-matched clip ready":
+      videoCandidate.clipEndSeconds!==undefined?"DeepWatch preview segment":"Play the sourced video"}</strong>
+     {momentBusy&&<small role="status">Checking DeepWatch's own captions…</small>}
+     {!momentBusy&&momentStatus&&<small role="status">{momentStatus}</small>}
+     {clipMoment?.videoId===videoCandidate.videoId&&<small>
+      Clip: {Math.floor(clipMoment.startSeconds/60)}:{String(clipMoment.startSeconds%60).padStart(2,"0")}
+      {" – "}{Math.floor(clipMoment.endSeconds/60)}:{String(clipMoment.endSeconds%60).padStart(2,"0")}
+      {" · "}{clipMoment.source==="caption"?"Caption match, not verified footage":clipMoment.source==="viewer"?"You selected this time":"DeepWatch preview"}</small>}
+     {videoCandidate.source==="Approved DeepWatch"&&videoCandidate.format!=="short"&&
+      <div className="hldClipTimeControls">
+       <label htmlFor="hldClipTimeInput">Exact time</label>
+       <input id="hldClipTimeInput" inputMode="numeric" autoComplete="off"
+        placeholder="12:40" value={clipTimestampInput}
+        onChange={event=>setClipTimestampInput(event.target.value.slice(0,8))}/>
+       <button type="button" onClick={playManualExcerpt} disabled={momentBusy}>Clip 15s</button>
+      </div>}
+     <button type="button" className="hldClipMenuPlay" onClick={startSourcedVideo}
+      aria-label={"Play selected "+(videoCandidate.format==="short"?"Short":"video")+" inside HudHud"}>
+      <HudHudMovieIcon name="play"/> {clipMoment?.videoId===videoCandidate.videoId?"Play this clip":
+       videoCandidate.format==="short"?"Play Short":"Play source"}
+     </button>
+    </div>}
+   </aside>}
   {showMediaInfo&&<aside className="hldMediaInfo" aria-label="HudHud media descriptions">
     <button type="button" className="hldMediaClose" onClick={()=>setShowMediaInfo(false)} aria-label="Close media descriptions">×</button>
     <strong>HudHud's media report</strong>
