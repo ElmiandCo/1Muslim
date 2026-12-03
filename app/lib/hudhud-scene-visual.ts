@@ -83,7 +83,7 @@ const TOPICS:Topic[]=[
   imagePattern:/\b(?:money|banknote|cash|dollar|euro|currency|coin|bank|financial|finance|econom|inflation|investment)\b/i},
  {id:"birds",query:"hoopoe bird wildlife photo",caption:"Hoopoe and wildlife",
   photos:[HOOPOE,HOOPOE_CLOSE],pattern:/\b(?:hoopoe|hud\s?hud\s+bird|birds?|wings?|feathers?|flocks?|nesting)\b/i,
-  imagePattern:/\b(?:hoopoe|bird|wildlife|avian)\b/i},
+  imagePattern:HUDHUD_PUBLIC_PHOTO_TOPICS.find(t=>t.id==="birds")!.caption},
  {id:"sun",query:"sunrise sunlight sky nature photograph",caption:"Sunlight and sky",
   photos:[SUNRISE],pattern:/\b(?:sun|sunlight|sunrise|sunset|solar|sun[- ]worship|worshipped the sun)\b/i,
   imagePattern:/\b(?:sun|sunrise|sunset|sky|sunlight|solar)\b/i},
