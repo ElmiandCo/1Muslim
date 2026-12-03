@@ -47,6 +47,6 @@ test("existing speech barge-in, search and slide controls use the safe intent fi
  assert.match(home,/hudHudVoiceSlideStep\(words\)/);
  assert.match(full,/hudHudVoiceSearchQuery\(normalized\)/);
  assert.match(full,/hudHudQuietInterrupt\(words\)/);
- assert.match(stage,/hldMediaRevealTransport/);
+ assert.match(stage,/onPointerDownCapture=\{revealTransport\}/);
  assert.match(stage,/hldSlideNavigator/);
 });

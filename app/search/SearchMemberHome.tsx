@@ -988,6 +988,14 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    {!createdImage&&<SearchHudHudCardStack line={cardReply} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} errorMessage={answerFailure} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} speaking={speaking} listening={listening}
      preparing={thinking} night={night} editorial question={thinking&&cardReply?presentationQuestion:request?.query||""}
      onPause={toggleHomeStory} playbackPaused={storyPaused} onDescribeMedia={description=>say(description)}
+     onReset={()=>{
+       // Reset clears this presentation without deleting chat history, changing
+       // account state, or making a paid AI request.
+       stopRecognition();stopAudio();homeImageReply.current=null;
+       setHomeStoryboard(null);setCardReply(null);setRequest(null);
+       setPresentationQuestion("");setGalleryReplyImages([]);
+       setClosingIllustration(null);setAnswerFailure("");setSearch("");
+     }}
      onSelectSlide={sceneIndex=>{
        stopAudio();
        setHomeStoryboard(previous=>previous?{...previous,sceneIndex,activeChar:-1,playing:false}:previous);
