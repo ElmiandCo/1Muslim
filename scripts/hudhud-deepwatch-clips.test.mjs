@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import ts from "typescript";
+import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const compile=path=>{
  const src=ts.transpileModule(read(path),{compilerOptions:{
@@ -41,7 +42,11 @@ test("video relevance preserves Allah's capital A and complete named show titles
  assert.match(relevance,/videoSubject\.toLowerCase\(\)/);
  assert.match(relevance,/hudHudPublicMediaSubject\(videoSubject\)/);
  assert.match(relevance,/hudHudMediaTitleMatchesCaption\(title,named\)/);
-
+ const match=hudHudMediaTestModules().relevance.hudHudVideoIsRelevant;
+ assert.equal(match("Allah's mercy explained","Show me videos about Allah","Allah"),true);
+ assert.equal(match("The history of Rome","Show me videos about Allah","Allah"),false);
+ assert.equal(match("Tom & Jerry animation compilation","Show video about Tom and Jerry","Tom and Jerry"),true);
+ assert.equal(match("Tom Cruise interview","Show video about Tom and Jerry","Tom and Jerry"),false);
 });
 test("source clip endpoint checks approved DeepWatch IDs, excludes hidden videos and does not call YouTube for moments",()=>{
  const route=read("app/api/hudhud/video-moment/route.ts");
