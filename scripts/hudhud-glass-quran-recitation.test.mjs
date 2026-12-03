@@ -18,7 +18,7 @@ test("live HudHud defaults to membership-style photo + frosted description + sep
  assert.match(stage,/data-resting=/);
 });
 
-test("verified Arabic has its own scrollable cover, English is beneath it and not duplicated",()=>{
+test("verified Arabic and English share a scrollable white Qur’an card; narration stays below",()=>{
  const stage=read("app/components/HudHudLayeredPresentation.tsx");
  const css=read("app/components/hudhud-layered-presentation.css");
  assert.match(stage,/className="hldQuranArt hudVersePresentation"/);
@@ -28,7 +28,7 @@ test("verified Arabic has its own scrollable cover, English is beneath it and no
  assert.match(stage,/data-expanded=\{mediaExpanded&&mediaKind==="photo"/);
  assert.match(stage,/href=\{"\/quran-library\?verse="\+encodeURIComponent\(verseData\.key\)\}/);
  assert.match(css,/\.hldDeck\[data-media="verse"\] \.hldQuranArt\{[\s\S]*?overflow:auto/);
- assert.match(css,/\.hldDeck\[data-media="verse"\] \.hldQuranArt \.hudVerseEnglish,[\s\S]*?\.hudVerseTranslationCredit\{display:none!important\}/);
+ assert.match(css,/\.hldDeck\[data-media="verse"\] \.hldQuranArt \.hudVerseEnglish,[\s\S]*?\.hudVerseTranslationCredit\{display:block!important\}/);
  assert.match(css,/\.hldDeck\[data-media="verse"\] \.hldText/);
  assert.match(css,/\.shcStack\.shcLayeredActive:has\(>\.hldDeck\[data-media="verse"\]\)/);
 });
