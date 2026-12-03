@@ -205,3 +205,11 @@
 @media(prefers-reduced-motion:reduce){
  .hgeDeck,.hgeDecision{transition:none}
 }
+
+/* Preserve browser high-contrast choices after the Home-style overrides. */
+@media(forced-colors:active){
+ .hgeScreen,.hgeDecision,.hgeNo,.hgeQuranCard{background:Canvas!important;color:CanvasText!important}
+ .hgeDecision,.hgeNo,.hgeQuranCard{border:1px solid CanvasText!important}
+ .hgeYes{background:Highlight!important;color:HighlightText!important;border:1px solid Highlight!important}
+ .hgeBrandOnline,.hgeLabel i{forced-color-adjust:none;background:Highlight!important}
+}
