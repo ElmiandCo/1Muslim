@@ -143,6 +143,10 @@ export function hudHudPhotoIsRelevant(title:string,question:string,passage:strin
  // A verified title must match the concrete PUBLIC subject of the current
  // spoken point even when the question began with another animal/topic.
  // Keep Hira, user specs, footwear, exact car models and landmarks first.
+ // A user-specified protected breed must keep its original exact gate.
+ // "Savannah cats" must never silently degrade to generic domestic cats.
+ if(hudHudPresentationSubject(question)==="savannah-cat")
+  return hudHudSourceMatchesSubject(title,question);
  const domestic=hudHudDomesticBeatFocus(passage);
  if(domestic)return hudHudSourceMatchesSubject(title,domestic);
  const beatSubject=hudHudPublicBeatFocus(passage);
