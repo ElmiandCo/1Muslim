@@ -46,7 +46,7 @@ test("unpaid visitors can explore membership or enter free Search without any ch
 
 test("verified paid members bypass the gate, and status errors never lock the app",()=>{
  assert.match(home,/fetch\("\/api\/stripe\/status",\{cache:"no-store",signal:controller\.signal\}\)/);
- assert.match(home,/if\(status\.unlocked===true\)\{if\(active\)setAccessChoice\("done"\);return\}/);
+ assert.match(home,/if\(status\.unlocked===true\|\|status\.securityAccess===true\)\{if\(active\)setAccessChoice\("done"\);return\}/);
  assert.match(home,/if\(!response\.ok\)\{if\(active\)setAccessChoice\("done"\);return\}/);
  assert.match(home,/catch\{if\(active\)setAccessChoice\("done"\);return\}/);
  assert.match(home,/identity="member:"\+user\.id\+":"\+\(user\.last_sign_in_at\|\|"session"\)/);
@@ -64,7 +64,7 @@ test("direct HudHud entry asks the same question before microphone / narration c
  assert.match(direct,/if\(choice==="checking"\)return <main className="hgeChecking"/);
  assert.match(direct,/sessionStorage\.getItem\(key\)==="answered"/);
  assert.match(direct,/if\(pay\)\{router\.push\("\/membership\?plan=security"\);return\}/);
- assert.match(direct,/data\.unlocked===true/);
+ assert.match(direct,/data\.unlocked===true\|\|data\.securityAccess===true/);
 });
 
 
