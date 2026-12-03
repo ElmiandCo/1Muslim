@@ -1,7 +1,7 @@
 import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "./hudhud-public-scene-topics.ts";
 import {hudHudSourceMatchesSubject} from "./hudhud-media-relevance.ts";
 import {hudHudVisualKeywordCues,type HudHudKeywordCue} from "./hudhud-visual-keyword-timeline.ts";
-import {hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches} from "./hudhud-screen-media.ts";
+import {hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches,hudHudScreenPortraitSubject,hudHudScreenPortraitCaptionMatches} from "./hudhud-screen-media.ts";
 
 /** This is only an in-memory visual decision. The first-party storyboard's
  * activeChar is a real browser speech boundary where supported, otherwise its
@@ -19,6 +19,8 @@ export function hudHudPhotoMatchesSpokenCue(title:string,cue:HudHudKeywordCue):b
  if(!title.trim())return false;
  const screen=hudHudScreenPosterSubject(cue.query);
  if(screen)return hudHudScreenPosterCaptionMatches(title,screen);
+ const actor=hudHudScreenPortraitSubject(cue.query);
+ if(actor)return hudHudScreenPortraitCaptionMatches(title,actor);
  const topic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(entry=>entry.query===cue.query);
  if(topic){
   if(!topic.caption.test(title))return false;
