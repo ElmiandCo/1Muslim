@@ -117,6 +117,7 @@ test("unavailable scene photographs retain the top image slot, three pricing opt
  assert.match(magnetic,/\.shcPhotoEntrance,\.shcTierChooser,\.shcVoiceEntrance/);
  assert.doesNotMatch(fixed,/grid-template-rows:0 0 minmax\(/);
  assert.doesNotMatch(magnetic,/grid-template-rows:0 0 minmax\(/);
+ assert.match(fixed,/\.shcEditorialOffers\{\s*display:none!important/);
 });
 test("the Home talk box uses a focused spoken window rather than all explanation paragraphs",()=>{
  const stack=read("app/search/SearchHudHudCardStack.tsx");
