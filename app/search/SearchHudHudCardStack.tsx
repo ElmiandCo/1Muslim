@@ -330,7 +330,6 @@ export default function SearchHudHudCardStack({
  const isAnswerMode=false;
  const live=preparing||speaking||Boolean(storyboard?.playing)||playbackPaused;
  const showingMembership=hasReply&&membershipChoice.open&&membershipChoice.line===line;
- const presentationVisible=hasReply&&!showingMembership&&!quickPersonActive;
  // HudHud owns the presentation stage after an answer completes. Never
  // automatically replace the final relevant image with a membership offer.
  // The existing voluntary "View memberships" action remains available, and
@@ -360,6 +359,12 @@ export default function SearchHudHudCardStack({
   hudHudPhotoIsRelevant(image.title,question,"")));
  const topicImages=useHudHudTopicImages(question,line?.content||"",
   hasMatchingPrimaryImage&&!hasSceneBeats&&!multiKeywordSpeech);
+ // Never keep showing an unrelated idle photo for "invention of computers".
+ // Use the exact source-backed image from the already running topic search
+ // as soon as it resolves, without waiting for the AI narration response.
+ const pendingPhoto=preparing?topicImages.find(photo=>
+  hudHudPhotoIsRelevant(photo.title,question,"")&&safeGalleryUrl(photo.imageUrl))||null:null;
+ const presentationVisible=hasReply&&!showingMembership&&!quickPersonActive&&!pendingPhoto;
  useEffect(()=>{setGalleryPage(0);setPromotedPhoto(null)},[question,line]);
  const sceneIndex=storyboard&&hasReply?Math.max(0,Math.min(storyboard.sceneIndex,scenes.length-1)):-1;
  const scene=sceneIndex>=0?scenes[sceneIndex]:null;
@@ -462,12 +467,12 @@ export default function SearchHudHudCardStack({
  },[hasReply,preparing,speaking,listening,playbackPaused,gallerySlides]);
  // While HudHud explains a response, NEVER return to the idle carousel.
  // The car shown during a rocket story was a stale unrelated idle photo.
- const imageUrl=quickPersonPhoto?(safeGalleryUrl(quickPersonPhoto.imageUrl)||photoUrl):
-  hasReply?photoUrl:galleryPhoto.imageUrl;
- const shownPersonPhoto=quickPersonPhoto||null;
- const imageLabel=shownPersonPhoto?"HudHud source image · "+shownPersonPhoto.source:
+ const displayedPreview=quickPersonPhoto||pendingPhoto;
+ const imageUrl=displayedPreview?(safeGalleryUrl(displayedPreview.imageUrl)||photoUrl):
+  hasReply?photoUrl:preparing&&question.trim()?null:galleryPhoto.imageUrl;
+ const imageLabel=displayedPreview?"HudHud source image · "+displayedPreview.source:
   hasReply?(photoUrl?"HudHud source image · "+(currentPhoto?.source||"Web image"):""):
-  "Illustrative · "+galleryPhoto.source;
+  preparing&&question.trim()?"":"Illustrative · "+galleryPhoto.source;
  const pageCount=sourceImages.length>1?1+Math.ceil((sourceImages.length-1)/3):1;
  const selectedGallery=galleryPage>0?sourceImages.slice(1+(galleryPage-1)*3,1+galleryPage*3):[];
  const goGallery=(direction:number)=>setGalleryPage(old=>Math.min(pageCount-1,Math.max(0,old+direction)));
@@ -602,7 +607,7 @@ export default function SearchHudHudCardStack({
       </div>:
       imageUrl?<>{previousGalleryUrl&&!hasReply&&<img className="shcCyclePrevious" src={previousGalleryUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
        <img key={imageUrl} className={previousGalleryUrl&&!hasReply?"shcCycleCurrent":""} src={imageUrl}
-        alt={quickPersonPhoto?.title||(hasReply?currentPhoto?.title||"":galleryPhoto.title)} loading="eager" referrerPolicy="no-referrer"/>
+        alt={displayedPreview?.title||(hasReply?currentPhoto?.title||"":galleryPhoto.title)} loading="eager" referrerPolicy="no-referrer"/>
        {resetFading&&<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}
         alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}</>:
       resetFading?<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}
@@ -620,11 +625,11 @@ export default function SearchHudHudCardStack({
        src={previousGalleryUrl} fit="auto" outgoing/>}
      {imageUrl&&galleryPage===0&&!resetFading&&<HudHudPhotoBrandOverlay
        key={imageUrl} src={imageUrl} fit="auto"/>}
-     {!hasReply&&!quickPersonActive&&onIdlePhotoQuery&&<button type="button" className="shcIdleInterestTap"
+     {!hasReply&&!quickPersonActive&&!preparing&&onIdlePhotoQuery&&<button type="button" className="shcIdleInterestTap"
        aria-label={"Explore "+galleryPhoto.topic+" with HudHud"} title={"Explore "+galleryPhoto.topic}
        onClick={()=>{lastIdleInteraction.current=Date.now();onIdlePhotoQuery(galleryPhoto.query)}}/>}
-      {galleryPage===0&&(quickPersonPhoto||(hasReply?currentPhoto:galleryPhoto))?.photographerUrl?
-       <UnsplashPhotoCredit photo={quickPersonPhoto||(hasReply?currentPhoto:galleryPhoto)} overlay/>:
+      {galleryPage===0&&(displayedPreview||(hasReply?currentPhoto:galleryPhoto))?.photographerUrl?
+       <UnsplashPhotoCredit photo={displayedPreview||(hasReply?currentPhoto:galleryPhoto)} overlay/>:
        galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
      {allowCardDrag&&isAnswerMode&&pageCount>1&&<div className="shcGalleryControls">
        <div className="shcGalleryDots" aria-hidden="true">{Array.from({length:pageCount},(_,index)=><i key={index} className={galleryPage===index?"isActive":""}/>)}</div>
