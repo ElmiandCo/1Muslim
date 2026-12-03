@@ -370,3 +370,51 @@
 @media(prefers-reduced-motion:reduce),(update:slow){
  .smhPage.smhEditorialFit .shcStableRoot .hldDeck :is(.hldMedia,.hldText)[data-card-landing]{transition:none!important}
 }
+
+/* Key Passages source disclosure: light paper for legible long-form reading.
+   Scope only to the expanded signed-in Search Home source panel; the
+   existing dark page, gold label, narration rail and article scrolling stay.
+   Opaque paper avoids low-contrast artwork bleeding through at night. */
+.smhPage.smhEditorialFit .smhSourceDisclosure .hudStoryArticle{
+ background:#f5f8fa;
+ border:1px solid #dce5ed;
+ border-radius:16px;
+ overflow:hidden;
+ gap:0;
+ isolation:isolate;
+}
+.smhPage.smhEditorialFit .smhSourceDisclosure .hudStoryArticleLabel{
+ display:block;
+ padding:12px 15px;
+ background:#111e22;
+ color:#e7b95c;
+}
+.smhPage.smhEditorialFit .smhSourceDisclosure .hudStoryArticleScroll{
+ background:#f5f8fa;
+ color:#202f3d!important;
+ max-height:62dvh;
+ padding:15px clamp(15px,3.8vw,30px) 12px 18px;
+}
+.smhPage.smhEditorialFit .smhSourceDisclosure .hudFocusContent .hudStoryArticleSentence{
+ color:#202f3d!important;
+}
+.smhPage.smhEditorialFit .smhSourceDisclosure .hudFocusContent .hudStoryArticleSentence.hudStoryArticleSpoken{
+ color:#145e49!important;
+ background:#e2f2eb;
+}
+.smhPage.smhEditorialFit .smhSourceDisclosure .hudStoryArticleHint{
+ display:block;
+ padding:9px 16px 13px;
+ background:#f5f8fa;
+ color:#5d6e79;
+}
+@media(forced-colors:active){
+ .smhPage.smhEditorialFit .smhSourceDisclosure .hudStoryArticle{
+  border:1px solid CanvasText;
+ }
+ .smhPage.smhEditorialFit .smhSourceDisclosure .hudStoryArticleLabel,
+ .smhPage.smhEditorialFit .smhSourceDisclosure .hudStoryArticleScroll,
+ .smhPage.smhEditorialFit .smhSourceDisclosure .hudStoryArticleHint{
+  background:Canvas;color:CanvasText!important;
+ }
+}
