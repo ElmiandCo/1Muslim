@@ -190,7 +190,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const lastSpokenText=useRef("");
  // Prime WebAudio on a real user gesture before any asynchronous TTS request.
  useEffect(()=>{
-  const prime=()=>{if(hudHudVoiceEnabled()){const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());player.prime()}};
+  const prime=()=>{if(hudHudVoiceEnabled()){const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));player.prime()}};
   document.addEventListener("pointerdown",prime,{capture:true,passive:true});document.addEventListener("keydown",prime,{capture:true});
   return()=>{document.removeEventListener("pointerdown",prime,true);document.removeEventListener("keydown",prime,true);voicePlayer.current?.dispose();voicePlayer.current=null};
  },[]);
@@ -421,7 +421,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   const epoch=++audioEpoch.current;
   const words=text.trim().slice(0,1800);
   speechActive.current=true;setSpeechPending(true);setSpeaking(false);setVoiceNeedsTap(false);setSpokenChars(0);
-  const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
+  const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
   void player.play(words,()=>{if(epoch!==audioEpoch.current)return;setSpeechPending(false);setSpeaking(true)},onProgress?{onProgress}:undefined).then(played=>{
    if(epoch!==audioEpoch.current)return;
    speechActive.current=false;setSpeaking(false);setSpeechPending(false);setSpokenChars(words.length);
@@ -598,7 +598,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    const continuous=audible?hudHudContinuousStory(scenes,first):null;
    if(continuous){
     lastSpokenText.current=continuous.text;
-    const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
+    const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
     let nativeBoundary=false;
     const update=(char:number)=>{
      if(epoch!==audioEpoch.current||storyPausedRef.current)return;
@@ -623,7 +623,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      await wait(260);
     }
     if(!played&&voiceOnRef.current&&!soundIntroGate.current){
-     setVoiceNeedsTap(true);setVoiceError("Tap to hear HudHud. Check your device volume.");
+     setVoiceNeedsTap(true);setVoiceError("HudHud audio did not start. Tap Play on this slide to retry.");
     }
     setSpeaking(false);setSpeechPending(false);
    }else for(let sceneIndex=first;sceneIndex<scenes.length;sceneIndex++){
@@ -640,7 +640,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     }
     if(audible){
      setSpeechPending(true);
-     const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
+     const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
      await awaitUnpaused();
      if(epoch!==audioEpoch.current||document.hidden)return;
      let nativeBoundary=false;
@@ -667,8 +667,14 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       if(epoch!==audioEpoch.current)return;
      }
      setSpeaking(false);
-     if(!played){audible=false;setSpeechPending(false);
-      if(voiceOnRef.current&&!soundIntroGate.current){setVoiceNeedsTap(true);setVoiceError("Tap to hear HudHud. Check your device volume.");}
+     if(!played){
+      // Never appear to be narrating through silent slides after a voice
+      // transport fails. Keep this point selected for manual Play/Retry.
+      audible=false;setSpeechPending(false);setSpeaking(false);
+      setHomeStoryboard({...target,sceneIndex,activeChar:-1,playing:false});
+      speechActive.current=false;
+      if(voiceOnRef.current&&!soundIntroGate.current){setVoiceNeedsTap(true);setVoiceError("HudHud audio did not start. Tap Play on this slide to retry.");}
+      return;
      }
     }
     if(!audible){
@@ -685,13 +691,18 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  };
  const retryLastVoice=()=>{
   if(!voiceOnRef.current||!lastSpokenText.current)return;
-  const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());player.prime();
+  const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));player.prime();
   if(homeImageReply.current){
    playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index);
   }else say(lastSpokenText.current);
  };
  const onReply=(answer:string,line:HudHudLine,index:number)=>{
   setAnswerFailure("");
+  // Every completed user answer gets a fresh chance to speak after the
+  // first-visit greeting; Voice OFF and photo-only requests stay quiet.
+  if(hudHudReleaseIntroForAnswer(request?.query||"",voiceOnRef.current)){
+   soundIntroGate.current=false;setAudioIntroPhase("hidden");
+  }
   setRevisionPending(false);setThinking(false);setPresentationQuestion(request?.query||"");
   setClosingIllustration(null);setCardReply(line);
   setGalleryReplyImages(Array.isArray(line.images)?line.images:[]);
@@ -759,7 +770,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      const now=performance.now();
      const cue=hudHudBackchannelCue(spoken.match(/\S+/gu)?.length||0,now-voiceStart,lastBackchannel,now);
      if(cue){lastBackchannel=now;
-      const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
+      const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
       void player.play(cue==="mm-hmm"?"Mm-hmm.":"Right.");
      }
     }
@@ -800,7 +811,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const enableFirstVisitSound=()=>{
   // Must run synchronously in the click handler: awaiting promises first
   // loses transient user activation on iPhone Safari.
-  const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
+  const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
   player.prime();
   soundIntroGate.current=false;
   voiceOnRef.current=true;setHudHudVoiceEnabled(true);setVoiceOn(true);
@@ -831,7 +842,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const toggleVoice=()=>{
   const next=!voiceOnRef.current;
   if(next){
-   const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());player.prime();
+   const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));player.prime();
    soundIntroGate.current=false;setAudioIntroPhase("hidden");
    if(member?.id){try{localStorage.setItem(memberAudioGestureKey(member.id),"1")}catch{}}
    window.dispatchEvent(new CustomEvent("1muslim:media-audio-gesture",{detail:{source:"hudhud-member-speaker"}}));
@@ -944,7 +955,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      onPause={toggleHomeStory} playbackPaused={storyPaused} onDescribeMedia={description=>say(description)} onPlayFrom={sceneIndex=>{
        if(!homeImageReply.current)return;
        voiceOnRef.current=true;setHudHudVoiceEnabled(true);setVoiceOn(true);soundIntroGate.current=false;
-       const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());player.prime();
+       const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));player.prime();
        playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index,sceneIndex);
      }}
      introText="As-salamu alaykum. I'm HudHud. Welcome back. What can I help you explore today?"/>}
