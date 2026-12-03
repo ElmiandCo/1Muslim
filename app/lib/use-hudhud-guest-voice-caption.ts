@@ -26,7 +26,7 @@ const repeatWait=/^(?:(?:hey\s+)?hud\s?hud[\s,.!]+)?wait(?:[.,!?\s]+wait)+(?:[.,
  * browser/OS recognition service may process microphone input itself.
  * Only final text deliberately recognized as a question is sent to HudHud.
  */
-export function useHudHudGuestVoiceCaption({onQuestion,onStop,spokenText}:Options){
+export function useHudHudGuestVoiceCaption({onQuestion,onStop,onSlide,spokenText}:Options){
  const callbacks=useRef({onQuestion,onStop,onSlide});
  callbacks.current={onQuestion,onStop,onSlide};
  const spoken=useRef(spokenText);
