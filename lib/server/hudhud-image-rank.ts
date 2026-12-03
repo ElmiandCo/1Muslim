@@ -8,7 +8,7 @@ import {hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches,hudHudScreenP
 /** Ranking of actual provider-backed images, never generated approximations.
  * Query-caption agreement wins over stock origin, pixel count or provider order.
  * If a model/year/place is explicit, show no photo rather than a wrong one. */
-const STOP=new Set(["a","an","the","of","in","on","with","and","for","to","at","from","me","some","picture","photo","image","please","real","nice","beautiful","best","quality","high","resolution","view","show","see","one"]);
+const STOP=new Set(["a","an","the","of","in","on","with","and","for","to","at","from","me","some","picture","photo","image","please","real","nice","beautiful","best","quality","high","resolution","view","show","see","one","what","which","where","when","why","how","are","is","was","were","do","does","did","tell","explain","about","they","their","made","make","makes","making","can","could","would","many","much","photos","pictures","images","process"]);
 const stock=/istockphoto|shutterstock|stock\.adobe|depositphotos|gettyimages|dreamstime|alamy|vecteezy|freepik/i;
 const publicPhoto=/^(?:www\.)?(?:unsplash\.com|pexels\.com|commons\.wikimedia\.org)$/i;
 const normalize=(value:string)=>value.toLowerCase().normalize("NFKD")
