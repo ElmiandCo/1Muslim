@@ -641,9 +641,15 @@ export default function SearchHudHudCardStack({
         aria-label="Credits for displayed Unsplash photo choices">{selectedGallery.map(photo=>
          <UnsplashPhotoCredit key={photo.imageUrl} photo={photo}/>)}</div>}
       </div>:
-      imageUrl?<>{previousGalleryUrl&&!hasReply&&<img className="shcCyclePrevious" src={previousGalleryUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
-       <img key={imageUrl} className={previousGalleryUrl&&!hasReply?"shcCycleCurrent":""} src={imageUrl}
-        alt={displayedPreview?.title||(hasReply?currentPhoto?.title||"":galleryPhoto.title)} loading="eager" referrerPolicy="no-referrer"/>
+      imageUrl?<>{hasReply&&previousPresentedUrl&&<img className="shcPresentPrevious"
+        src={previousPresentedUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
+       {previousGalleryUrl&&!hasReply&&<img className="shcCyclePrevious" src={previousGalleryUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
+       <img key={imageUrl} className={hasReply?"shcPresentCurrent":previousGalleryUrl?"shcCycleCurrent":""}
+        data-ready={hasReply?(settledHomePhoto?.line===line&&settledHomePhoto.src===imageUrl?"true":"false"):undefined}
+        data-transition={hasReply?hudHudCinematicTransitionFor(imageUrl,sceneIndex):undefined}
+        src={imageUrl} alt={displayedPreview?.title||(hasReply?activeDirectedPhoto?.title||currentPhoto?.title||"":galleryPhoto.title)}
+        loading="eager" referrerPolicy="no-referrer"
+        onLoad={hasReply?()=>homePhotoReady(imageUrl):undefined}/>
        {resetFading&&<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}
         alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}</>:
       resetFading?<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}
