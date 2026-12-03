@@ -1,0 +1,57 @@
+"use client";
+
+import {useSyncExternalStore} from "react";
+import type {HudHudImage} from "../hudhud/HudHudFocusStage";
+import {safeGalleryUrl,type GalleryPhoto} from "./search-home-gallery-data";
+
+/** Reuse an ALREADY FOUND Search/Explore image in HudHud's source-backed
+ * narration. A published item is just visible public-source metadata, never
+ * an image upload, AI-inferred caption or licensed artwork copy. Cache lives
+ * in this browser tab only, with a strict query key and short expiration.
+ */
+const MAX_QUERIES=16;
+const MAX_IMAGES=18;
+const TTL_MS=180_000;
+const EMPTY:HudHudImage[]=[];
+const inTab=new Map<string,{time:number;images:HudHudImage[]}>();
+const listeners=new Set<()=>void>();
+const keyFor=(value:string)=>value.trim().replace(/\s+/g," ").slice(0,160).toLowerCase();
+const notify=()=>listeners.forEach(listener=>listener());
+const subscribe=(listener:()=>void)=>{listeners.add(listener);return()=>{listeners.delete(listener)}};
+function getImages(key:string):HudHudImage[]{
+ const result=inTab.get(key);
+ return result&&Date.now()-result.time<TTL_MS?result.images:EMPTY;
+}
+export function publishHomeSourcedPhotos(question:string,photos:readonly GalleryPhoto[]):void{
+ const key=keyFor(question);
+ if(!key||!photos.length)return;
+ const unique=new Set<string>(),images:HudHudImage[]=[];
+ for(const photo of photos){
+  const imageUrl=safeGalleryUrl(photo.imageUrl);
+  const pageUrl=safeGalleryUrl(photo.pageUrl);
+  if(!imageUrl||!pageUrl||!photo.title?.trim()||unique.has(imageUrl))continue;
+  unique.add(imageUrl);
+  images.push({
+   imageUrl,thumbnailUrl:imageUrl,pageUrl,title:photo.title.trim().slice(0,160),
+   source:photo.source.trim().slice(0,85)||new URL(pageUrl).hostname
+  });
+  if(images.length>=MAX_IMAGES)break;
+ }
+ if(!images.length)return;
+ const before=getImages(key);
+ if(before.length===images.length&&before.every((photo,i)=>
+  photo.imageUrl===images[i].imageUrl&&photo.title===images[i].title))return;
+ inTab.delete(key);inTab.set(key,{time:Date.now(),images});
+ while(inTab.size>MAX_QUERIES){
+  const first=inTab.keys().next().value;
+  if(!first)break;
+  inTab.delete(first);
+ }
+ notify();
+}
+/** Snapshot identity is stable until an actual photo batch arrives, avoiding
+ * React useSyncExternalStore loops and preserving the current narrator. */
+export function useHomeSourcedPhotos(question:string):HudHudImage[]{
+ const key=keyFor(question);
+ return useSyncExternalStore(subscribe,()=>getImages(key),()=>EMPTY);
+}
