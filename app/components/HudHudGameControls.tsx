@@ -1,7 +1,8 @@
 "use client";
 import {useEffect,useRef,useState,type KeyboardEvent,type PointerEvent} from "react";
 import {gameAnalogVector,type GameAnalogVector} from "../lib/game-analog-motion";
-import {sendHudHudGameControl,type HudHudGameControl} from "../lib/hudhud-game-intent";
+import {sendHudHudGameControl} from "../lib/hudhud-game-intent";
+const ZERO:GameAnalogVector={x:0,y:0};
 
 /** Pricing-style game tile. Boost latches visually; Blaster fires once per tap. */
 function Action({label,icon,action}:{label:string;icon:string;action:"boost"|"fire"}){
