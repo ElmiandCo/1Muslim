@@ -36,6 +36,13 @@ test("never invent historical clip timestamps from generic Prophet questions or 
   {word:"temple",start_seconds:120,end_seconds:121}
  ]),null);
 });
+test("video relevance preserves Allah's capital A and complete named show titles",()=>{
+ const relevance=read("app/lib/hudhud-media-relevance.ts");
+ assert.match(relevance,/videoSubject\.toLowerCase\(\)/);
+ assert.match(relevance,/hudHudPublicMediaSubject\(videoSubject\)/);
+ assert.match(relevance,/hudHudMediaTitleMatchesCaption\(title,named\)/);
+
+});
 test("source clip endpoint checks approved DeepWatch IDs, excludes hidden videos and does not call YouTube for moments",()=>{
  const route=read("app/api/hudhud/video-moment/route.ts");
  assert.match(route,/admin_video_roster_exclusions/);
