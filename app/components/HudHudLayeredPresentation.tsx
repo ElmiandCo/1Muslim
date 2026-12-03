@@ -56,6 +56,8 @@ type Props={
   onSelectSlide?:(index:number)=>void;
   onReset?:()=>void;
   onDescribeMedia?:(description:string)=>void;
+  /** Search Home foreground reads this one director; never runs a second slideshow. */
+  onDirectedPhotoChange?:(photo:Photo|null)=>void;
 };
 
 const compassRequested=(question:string)=>
@@ -97,7 +99,7 @@ const youtubeId=(value:string|null):string|null=>{
 };
 
 export default function HudHudLayeredPresentation({
- line,question="",storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onDescribeMedia
+ line,question="",storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onDescribeMedia,onDirectedPhotoChange
 }:Props){
  const ownCardDrag=useHudHudCardPositions("companion");
  const drag=cardDrag||ownCardDrag;
@@ -423,6 +425,11 @@ export default function HudHudLayeredPresentation({
   pinned:pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?pinnedPhoto:null,
   blocked:[...rejectedPhotoUrls,...failedPhotoUrls]
  });
+ // Signed-in and guest Search Home display this SAME accepted frame in their
+ // fixed top media stage. Only this director decides when it changes.
+ useEffect(()=>{
+  if(staticHomeMedia)onDirectedPhotoChange?.(photo);
+ },[photo?.src,staticHomeMedia,onDirectedPhotoChange]);
  const creditedPhoto=photo?.src?mediaPhotos.find(item=>
   item.imageUrl===photo.src||item.thumbnailUrl===photo.src)??null:null;
  // Never flash to white while a new remote image loads.
