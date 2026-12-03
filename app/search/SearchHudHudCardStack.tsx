@@ -10,6 +10,8 @@ import {HOME_GALLERY_PHOTOS,safeGalleryUrl} from "./search-home-gallery-data";
 import {useHudHudTopicImages} from "./useHudHudTopicImages";
 import {selectHudHudNarratedPhoto} from "../lib/hudhud-narrated-scene-photo";
 import {hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
+import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
+import {hudHudPhotoMatchesSpokenCue,hudHudSpokenCueAtChar} from "../lib/hudhud-spoken-photo-sync";
 import {hudHudPhotoIsRelevant} from "../lib/hudhud-media-relevance";
 import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
 import {useHudHudCardPositions} from "../components/useHudHudCardPositions";
@@ -253,8 +255,13 @@ export default function SearchHudHudCardStack({
  // One opening photo cannot satisfy an entire narrated list. Allow the
  // existing image provider to resolve each numbered beat independently.
  const hasSceneBeats=scenes.filter(item=>item.kind==="passage").length>1;
+ const keywordCues=useMemo(()=>hudHudVisualKeywordCues(question,line?.content||"",20),
+  [question,line?.content]);
+ // One text slide can mention many different landmarks. Do not let a single
+ // earlier result prevent a bounded public topic-specific image fetch.
+ const multiKeywordSpeech=keywordCues.length>1;
  const topicImages=useHudHudTopicImages(question,line?.content||"",
-  Boolean(line?.images?.length)&&!hasSceneBeats);
+  Boolean(line?.images?.length)&&!hasSceneBeats&&!multiKeywordSpeech);
  useEffect(()=>{setGalleryPage(0);setPromotedPhoto(null)},[question,line]);
  const sceneIndex=storyboard&&hasReply?Math.max(0,Math.min(storyboard.sceneIndex,scenes.length-1)):-1;
  const scene=sceneIndex>=0?scenes[sceneIndex]:null;
@@ -273,11 +280,12 @@ export default function SearchHudHudCardStack({
    // A precise later beat may not occur in the first words of the full
    // overview. Validate its title against EACH bounded spoken passage.
    const relevant=hudHudPhotoIsRelevant(image.title,question,"")||
+    keywordCues.some(cue=>hudHudPhotoMatchesSpokenCue(image.title,cue))||
     scenes.some(part=>hudHudPhotoIsRelevant(image.title,question,part.narration));
    if(!src||!page||seen.has(src)||!image.title?.trim()||!relevant)return false;
    seen.add(src);return true;
   });
- },[line?.images,topicImages,question,scenes]);
+ },[line?.images,topicImages,question,scenes,keywordCues]);
  // Each slide has its own source-caption-verified photograph. Never allow
  // the last manual swipe or an old generic result to override the next bullet.
  const scenePhotos=useMemo(()=>{
@@ -292,6 +300,25 @@ export default function SearchHudHudCardStack({
    return selected;
   });
  },[scenes,sourceImages,question]);
+ // First-party TTS/storyboard tracks char offsets from browser speech
+ // boundaries when available; its existing fallback is best-effort only.
+ // Do not create more slides or audio for visual transitions.
+ const spokenCueEnabled=Boolean(scene&&storyboard&&(speaking||storyboard.playing||playbackPaused)&&
+  scene.kind!=="verse"&&scene.kind!=="hadith"&&!showingMembership);
+ const sceneCues=useMemo(()=>hudHudVisualKeywordCues(question,scene?.narration||"",20),
+  [question,scene?.narration]);
+ const activeCue=spokenCueEnabled?hudHudSpokenCueAtChar(sceneCues,activeChar):null;
+ const matchedCuePhoto=activeCue?
+  sourceImages.find(image=>hudHudPhotoMatchesSpokenCue(image.title,activeCue))||null:null;
+ // Warm exactly one next sourced image before the corresponding phrase.
+ useEffect(()=>{
+  if(!spokenCueEnabled)return;
+  const upcoming=sceneCues.find(cue=>cue.start>activeChar&&cue.start-activeChar<=180);
+  if(!upcoming)return;
+  const next=sourceImages.find(photo=>hudHudPhotoMatchesSpokenCue(photo.title,upcoming));
+  const url=next&&(safeGalleryUrl(next.thumbnailUrl)||safeGalleryUrl(next.imageUrl));
+  if(url){const image=new Image();image.src=url;}
+ },[spokenCueEnabled,sceneCues,activeChar,sourceImages]);
  const manualPhoto=promotedPhoto?.sceneIndex===sceneIndex?promotedPhoto.photo:null;
  // The current beat may temporarily lack a newly sourced picture. Retain
  // the most recent verified photo from THIS answer while its next image
@@ -302,8 +329,8 @@ export default function SearchHudHudCardStack({
  const recentBeatPhoto=sceneIndex>=0?
   scenePhotos.slice(0,sceneIndex+1).reverse().find(photo=>
    Boolean(photo&&(!beatSubject||beatSubject.caption.test(photo.title))))||null:null;
- const currentPhoto=hasReply?(manualPhoto||scenePhotos[sceneIndex]||
-  recentBeatPhoto||(beatSubject?null:sourceImages[0])||null):null;
+ const currentPhoto=hasReply?(manualPhoto||(activeCue?matchedCuePhoto:
+  scenePhotos[sceneIndex]||recentBeatPhoto||(beatSubject?null:sourceImages[0]))||null):null;
  const photoUrl=safeGalleryUrl(currentPhoto?.thumbnailUrl)||safeGalleryUrl(currentPhoto?.imageUrl);
  const illustration=HOME_GALLERY_PHOTOS.find(photo=>photo.topic===plan.photo)??HOME_GALLERY_PHOTOS[0];
  const ambient=chooseHudHudAmbientVisual(hasReply?(line?.content||narration):plan.atmosphere);
