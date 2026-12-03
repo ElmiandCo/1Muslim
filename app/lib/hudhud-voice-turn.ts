@@ -51,6 +51,9 @@ export function hudHudVoiceSearchQuery(raw:string):string{
  else spoken=spoken.replace(/^\s*(?:but\s+)?actually[,;:\s]+(?=(?:what|how|why|where|who|when|tell|show|find|search|explain)\b)/i,"").trim();
  spoken=spoken.replace(filler,"").replace(/^[,;:.!?\s]+|[,;:.!?\s]+$/g,"").trim();
  if(!spoken||hudHudQuietInterrupt(spoken)||hudHudVoiceSlideStep(spoken)!==null||conversational.test(spoken))return "";
+ // An incomplete opinion is not a question until the context-aware resolver
+ // can turn it into a specific historical follow-up.
+ if(/^(?:i\s+(?:thought|think|assumed|believed|heard|was told)|i\s+was\s+under\s+the\s+impression)\b/i.test(spoken))return "";
  if(/\b(?:and|but|because|also|so|if|then|or)\s*$/i.test(spoken))return "";
  // The user may deliberately dictate just a topic ("gorillas") or a Yes/No
  // to the existing explicit confirmation flow. Long unstructured narration
