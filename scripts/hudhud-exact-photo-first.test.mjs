@@ -93,3 +93,50 @@ test("real photos hydrate concurrently, but a blank source is never a huge full 
  assert.match(css,/transition:opacity 1150ms/);
  assert.match(component,/HUDHUD_NARRATED_PHOTO_HOLD_MS/);
 });
+
+
+test("new named cartoons and character pairs resolve without a hard-coded media catalog",()=>{
+ const q="Tell me about Tom and Jerry";
+ const mixed="What's the best part of America to live in, and tell me about Tom and Jerry";
+ assert.equal(subject.hudHudImageSubject(q),"Tom and Jerry");
+ assert.equal(subject.hudHudImageSubject(mixed),"Tom and Jerry");
+ assert.equal(subject.hudHudImageSubject("Show pictures of Tom & Jerry"),"Tom & Jerry");
+ assert.equal(subject.hudHudImageSubject("Show me photos of tom and jerry"),"tom and jerry");
+ assert.equal(subject.hudHudImageSubject("Tell me about Mickey Mouse"),"Mickey Mouse");
+ assert.equal(subject.hudHudImageSubject("Tell me about SpongeBob SquarePants"),"SpongeBob SquarePants");
+ assert.equal(subject.hudHudImageSubject("What are my private photos?"),null);
+});
+
+test("named-screen-character image gate requires BOTH names and no merchandise substitution",()=>{
+ const q="Tell me about Tom and Jerry";
+ const beat="Tom and Jerry are animated rivals.";
+ assert.equal(relevance.hudHudSourceMatchesSubject("Tom & Jerry cartoon screenshot",q),true);
+ assert.equal(relevance.hudHudPhotoIsRelevant("Tom and Jerry original animated series",q,beat),true);
+ assert.equal(relevance.hudHudPhotoIsRelevant("Tom Cruise portrait","Tom and Jerry",beat),false);
+ assert.equal(relevance.hudHudPhotoIsRelevant("Jerry Seinfeld onstage",q,beat),false);
+ assert.equal(relevance.hudHudPhotoIsRelevant("Tom and Jerry plush dolls",q,beat),false);
+ const imgs=[
+  result("Tom Cruise portrait",0),
+  result("Tom & Jerry original animation still",1),
+  result("Jerry Seinfeld portrait",2),
+  result("Tom and Jerry plush figurine",3)
+ ];
+ const ranked=rank.rankHudHudImageResults(imgs,"Tom and Jerry");
+ assert.deepEqual(ranked.map(item=>item.title),["Tom & Jerry original animation still"]);
+});
+
+test("image source planning retries exact named subject and never uses mascot for answer",()=>{
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const full=read("app/components/HudHudLayeredPresentation.tsx");
+ const provider=read("lib/server/one-muslim-image-search.ts");
+ const css=read("app/search/search-hudhud-cards.css");
+ assert.match(home,/hasMatchingPrimaryImage/);
+ assert.match(home,/hudHudPhotoIsRelevant\(image\.title,question,""\)/);
+ assert.match(home,/hasReply\?<div className="shcPhotoFallback shcSourceUnavailable"/);
+ assert.doesNotMatch(home,/Finding a matching photo for this point/);
+ assert.match(home,/HudHud visual companion/);
+ assert.match(full,/matchingProvidedImages/);
+ assert.match(full,/alwaysVisualStage&&hudHudPublicMediaSubject\(question\)/);
+ assert.match(provider,/relevantBrave<6&&isPublicCommonsImageQuery\(normalized\)/);
+ assert.match(css,/\.shcSourceUnavailable/);
+});
