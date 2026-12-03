@@ -25,8 +25,8 @@ export function interestCategory(query:string):InterestCategory{
  if(/\b(astronaut|stars?|galax|planets?|rocket|space|moon|mars|universe|astronom)\w*/.test(q))return "Astronomy";
  if(/\b(ai|artificial intelligence|code|software|python|computer|laptop|robot|technology|engineer|program)\w*/.test(q))return "Technology";
  if(/\b(car|mustang|lamborghini|ferrari|tesla|automotive|vehicle|truck|mercedes|bmw|porsche|driving)\b/.test(q))return "Cars";
- if(/\b(cat|kitten|dog|puppy|panda|pet|hamster|rabbit)\b/.test(q))return "Animals";
- if(/\b(hyena|elephant|lion|tiger|cheetah|giraffe|zebra|wildlife|safari|whale|shark|bird|fox|wolf|bear)\b/.test(q))return "Wildlife";
+ if(/\b(cats?|kittens?|dogs?|pupp(?:y|ies)|pandas?|pets?|hamsters?|rabbits?)\b/.test(q))return "Animals";
+ if(/\b(hyenas?|elephants?|lions?|tigers?|cheetahs?|giraffes?|zebras?|wildlife|safari|whales?|sharks?|birds?|fox(?:es)?|wolves|bears?)\b/.test(q))return "Wildlife";
  if(/\b(football|soccer|basketball|nba|nfl|baseball|athlete|sport|olympic|running|tennis)\b/.test(q))return "Sports";
  if(/\b(forest|mountain|river|beach|ocean|flower|landscape|waterfall|nature)\b/.test(q))return "Nature";
  if(/\b(city|cities|urban|paris|london|tokyo|skyscraper|architecture|new york)\b/.test(q))return "Cities";
