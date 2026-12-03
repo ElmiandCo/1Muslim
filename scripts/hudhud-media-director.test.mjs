@@ -14,7 +14,7 @@ const compiled=ts.transpileModule(read("app/lib/hudhud-media-director.ts"),{
 const mediaModule={exports:{}};
 new Function("module","exports","require",compiled)(mediaModule,mediaModule.exports,
  name=>{if(name==="./hudhud-image-subject")return {hudHudImageTopics};if(name==="./hudhud-visual-places")return places;throw new Error(name)});
-const {planHudHudMedia,describeHudHudMedia}=mediaModule.exports;
+const {planHudHudMedia,describeHudHudMedia,hudHudOverviewVisualTopics}=mediaModule.exports;
 
 test("HudHud decides how many real images are useful per subject and answer",()=>{
  const one=planHudHudMedia("Why do cats purr?","Cats purr for many reasons.");
@@ -91,4 +91,22 @@ test("small corner HudHud replaces obstructive center controls and zero-photo ba
  assert.match(style,/\.shcStack\.shcLayeredActive:has\(>\.hldDeck\[data-media="none"\]\)/);
  assert.match(style,/\.hldDeck \.hldCornerBird/);
  assert.equal(hudHudImageTopics("What do folders look like on an app?","On apps, folders hold files.")[0],"folder icon");
+});
+
+test("overview, not the opening subject, provides ordered image categories for narrated beats",()=>{
+ const answer="1. Birds can be understood.\\n2. An ant warned the other ants.\\n3. Dinosaurs and chickens are different.\\n4. Forests and waterfalls are habitats.";
+ const plan=planHudHudMedia("Tell the story of Prophet Sulayman",answer);
+ assert.deepEqual(plan.topics.slice(1,7),["birds","ant colony","dinosaur","chicken","forest","waterfall"]);
+ assert.ok(plan.photoTarget>=9);
+ const mixed=planHudHudMedia("Explain lions and volcanoes","Lions live in groups.\\nVolcanoes can erupt.");
+ assert.deepEqual(mixed.topics.slice(0,2),["lion","volcano"]);
+ assert.equal(planHudHudMedia("Show my private account data","Ants and lions").topics.length,0);
+ assert.equal(planHudHudMedia("Text only, no photos of nature","Ants, lions, birds").topics.length,0);
+});
+
+test("overview visual intents are bounded, nonreligious and safe to query",()=>{
+ assert.deepEqual(hudHudOverviewVisualTopics("Explain wildlife","Ants, birds, dinosaurs and chickens"),["ant colony","birds","dinosaur","chicken"]);
+ assert.deepEqual(hudHudOverviewVisualTopics("Quote exact verse from Qur'an","The ants spoke and the birds flew"),[]);
+ assert.equal(hudHudOverviewVisualTopics("Tell me about my confidential profile","Birds and chickens").length,0);
+ assert.ok(hudHudOverviewVisualTopics("Explain the universe",("Lions birds ants dinosaurs chicken forests waterfalls volcanoes oceans robot rockets solar panels ").repeat(3)).length<=12);
 });
