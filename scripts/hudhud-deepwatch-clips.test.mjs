@@ -82,4 +82,8 @@ test("one second video/audio handoff pauses HudHud, recovers automatically and k
  assert.match(player,/onStateChange/);
  assert.match(player,/Tap to hear/);
  assert.match(player,/visibilitychange/);
+ assert.match(stage,/15-second source preview, not a verified match/);
+ assert.match(stage,/Play 15s preview/);
+ assert.match(player,/clip\.provenance==="preview"/);
+ assert.match(stage,/videoCandidate\?\.format==="short"\?/);
 });
