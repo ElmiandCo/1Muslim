@@ -41,7 +41,7 @@
  border-radius:inherit;background:transparent!important;
  animation:none!important;
 }
-.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .shcPhotoFloat>img:not(.shcBirdFallback img),
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .shcPhotoFloat>img,
 .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .shcPhotoFloat img.shcCyclePrevious,
 .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .shcPhotoFloat img.shcCycleCurrent{
  width:100%;height:100%;display:block;object-fit:cover!important;object-position:center!important;
