@@ -2,8 +2,8 @@ import {hudHudVerifiedPlaceSubject,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-pl
 import {hudHudNamedSceneSubject,hudHudNamedSceneTopics} from "./hudhud-scene-topics";
 import {imageQueryFromHudHud} from "./hudhud-presentation";
 import {hudHudFootwearQuery,hudHudFootwearTopics} from "./hudhud-footwear-visuals";
-import {hudHudPandasSense,hudHudPandasImageSubject} from "./hudhud-pandas-sense";
 import {hudHudRocketBeatPhotoTopics} from "./hudhud-narrated-scene-photo";
+import {hudHudPandasSense,hudHudPandasImageSubject} from "./hudhud-pandas-sense";
 
 /** Public, photo-search-safe subjects for HudHud responses.
  * Only short category/place/entity names reach the image provider.
@@ -12,7 +12,7 @@ import {hudHudRocketBeatPhotoTopics} from "./hudhud-narrated-scene-photo";
 const PRIVATE=/\b(?:my|mine|our|ours|private|password|passcode|account|profile|address|email|phone|medical|diagnosis|bank|credit|ssn|social security|secret|confidential|relationship|therapy|symptoms)\b/i;
 const BLOCKED=/\b(?:log\s*in|sign\s*in|reset\s*password|checkout|subscribe|membership|payment|billing)\b/i;
 const HERO=/\b(spider[ -]?man|peter parker|batman|superman|wonder woman|iron man|captain america|black panther|deadpool|the avengers|hulk|thor|wolverine)\b/i;
-const ANIMAL=/\b(cheetahs?|leopards?|jaguars?|cats?|kittens?|dogs?|puppies?|moose|deer|horses?|birds?|eagles?|elephants?|lions?|tigers?|pandas?|rabbits?|wolves?|dolphins?|whales?|penguins?|giraffes?|bears?)\b/i;
+const ANIMAL=/\b(cheetahs?|leopards?|jaguars?|cats?|kittens?|dogs?|puppies?|moose|deer|horses?|birds?|eagles?|elephants?|lions?|tigers?|pandas?|rabbits?|wolves?|dolphins?|whales?|penguins?|giraffes?|bears?|bats?|hyenas?|sharks?|turtles?|zebras?)\b/i;
 /** Compact public object names, deliberately distinct from user-provided private prose. */
 const CAR_MODEL=/\b(Toyota\s+(?:Supra|Corolla|Camry|GR86|Prius|Land\s+Cruiser)|Porsche\s+(?:911|Cayenne|Taycan)|BMW\s+(?:M3|M4|M5|i8)|Honda\s+(?:Civic|Accord)|Ford\s+(?:Mustang|F-150)|Nissan\s+(?:GT-R|Skyline|370Z)|Tesla\s+(?:Model\s+[3SXY]))\b/gi;
 const FRUIT=/\b(?:bananas?|mango(?:es|s)?|watermelons?|apples?|oranges?|pineapples?|strawberr(?:y|ies))\b/gi;
@@ -28,7 +28,7 @@ const GENERIC=/\b(artificial intelligence|machine learning|smartphones?|computer
 export function hudHudImageSubject(question:string,answer=""):string|null{
  const q=question.trim().slice(0,320);
  if(!q||PRIVATE.test(q)||BLOCKED.test(q)||/\b\d{6,}\b|@/.test(q))return null;
- // Disambiguate "pandas" against the answer before generic animal/direct photo matching.
+ // Disambiguate pandas animal vs Python software before generic direct-photo patterns.
  const pandasSense=hudHudPandasSense(q,answer);
  if(pandasSense!==null)return hudHudPandasImageSubject(pandasSense);
  // A Savannah cat is a named DOMESTIC breed, not a composition request.
@@ -38,6 +38,9 @@ export function hudHudImageSubject(question:string,answer=""):string|null{
  // Direct photo requests are already separated from image creation by the
  // search intent parser. Preserve the person's PUBLIC exact modifiers instead
  // of reducing e.g. "purple mango watermelon" to a generic fruit photo.
+ // A baseball/cricket bat is sports equipment, not the flying mammal.
+ if(/\b(?:baseball|cricket|softball|batting|sports equipment)\b/i.test(q)&&/\bbats?\b/i.test(q))
+  return "baseball bat";
  const requestedPhoto=imageQueryFromHudHud(q);
  if(requestedPhoto&&!PRIVATE.test(requestedPhoto)&&!BLOCKED.test(requestedPhoto)){
   const exact=requestedPhoto.replace(/^(?:a|an|the)\s+/i,"")
@@ -127,6 +130,16 @@ export function hudHudImageSubject(question:string,answer=""):string|null{
  if(named&&!/^(?:I|We|My|Our|You|Who|What|Why|How|Where|When|It|The|This|That|Your|His|Her|A|An)$/.test(named[1]))return named[1].slice(0,55);
  const title=q.match(/[“"]([^”"]{3,55})[”"]/);
  if(title&&!PRIVATE.test(title[1]))return title[1];
+ // Voice recognition and follow-up prompts can be short ("Here", "Go on")
+ // while HudHud's displayed answer begins with the actual concrete animal.
+ // In that case recover ONLY a finite public animal name at the beginning
+ // of the answer, never submit arbitrary narration or private details.
+ // This also keeps the bat photo and the spoken "Bats are..." passage aligned.
+ if(!/\b(?:no|without)\s+(?:images?|pictures?|photos?)\b|text[ -]only/i.test(q)){
+  const lead=answer.slice(0,220).replace(/^(?:\s|\*\*|__|#{1,5}\s*|[-•]\s*)+/,"");
+  const opening=lead.match(ANIMAL);
+  if(opening?.index===0)return opening[1].toLowerCase();
+ }
  return null;
 }
 

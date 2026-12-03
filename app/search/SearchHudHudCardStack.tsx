@@ -9,6 +9,7 @@ import {chooseHudHudAmbientVisual} from "../lib/hudhud-presenter-plan";
 import {HOME_GALLERY_PHOTOS,safeGalleryUrl} from "./search-home-gallery-data";
 import {useHudHudTopicImages} from "./useHudHudTopicImages";
 import {selectHudHudNarratedPhoto} from "../lib/hudhud-narrated-scene-photo";
+import {hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
 import {hudHudPhotoIsRelevant} from "../lib/hudhud-media-relevance";
 import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
 import {useHudHudCardPositions} from "../components/useHudHudCardPositions";
@@ -43,6 +44,7 @@ type Props={
   allowCardDrag?:boolean;
   onPause?:()=>void;
   onPlayFrom?:(index:number)=>void;
+  onSelectSlide?:(index:number)=>void;
   onDescribeMedia?:(description:string)=>void;
 };
 
@@ -80,7 +82,7 @@ function sceneIllustration(text:string){
  */
 export default function SearchHudHudCardStack({
  line=null,errorMessage="",dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,speaking=false,listening=false,preparing=false,liveTranscript="",heardText="",playbackPaused=false,
- introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",editorial=false,forceCommandCenter=false,allowCardDrag=false,onPause,onPlayFrom,onDescribeMedia
+ introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",editorial=false,forceCommandCenter=false,allowCardDrag=false,onPause,onPlayFrom,onSelectSlide,onDescribeMedia
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
  const [selectedPlan,setSelectedPlan]=useState(0);
@@ -294,10 +296,14 @@ export default function SearchHudHudCardStack({
  // The current beat may temporarily lack a newly sourced picture. Retain
  // the most recent verified photo from THIS answer while its next image
  // loads. Never carry an image across unrelated searches.
+ const beatSubject=scene?.narration?hudHudPublicBeatFocus(scene.narration):null;
+ // Never recycle the prior lion for a new volcano or dinosaur beat.
+ // If no verified matching source exists, the stage stays neutral.
  const recentBeatPhoto=sceneIndex>=0?
-  scenePhotos.slice(0,sceneIndex+1).reverse().find(Boolean):null;
+  scenePhotos.slice(0,sceneIndex+1).reverse().find(photo=>
+   Boolean(photo&&(!beatSubject||beatSubject.caption.test(photo.title))))||null:null;
  const currentPhoto=hasReply?(manualPhoto||scenePhotos[sceneIndex]||
-  recentBeatPhoto||sourceImages[0]||null):null;
+  recentBeatPhoto||(beatSubject?null:sourceImages[0])||null):null;
  const photoUrl=safeGalleryUrl(currentPhoto?.thumbnailUrl)||safeGalleryUrl(currentPhoto?.imageUrl);
  const illustration=HOME_GALLERY_PHOTOS.find(photo=>photo.topic===plan.photo)??HOME_GALLERY_PHOTOS[0];
  const ambient=chooseHudHudAmbientVisual(hasReply?(line?.content||narration):plan.atmosphere);
@@ -496,7 +502,7 @@ export default function SearchHudHudCardStack({
    <HudHudLayeredPresentation line={line} question={question} storyboard={storyboard} closingIllustration={closingIllustration} cardDrag={drag} allowCardDrag={allowCardDrag}
     speaking={speaking} listening={listening} playbackPaused={playbackPaused}
     fallbackPhoto={photoUrl?{src:photoUrl,title:currentPhoto?.title||"Related photograph",source:currentPhoto?.source}:null}
-    onPause={onPause}
+    onPause={onPause} onSelectSlide={onSelectSlide}
     onPlayFrom={index=>{setMembershipChoice({line,open:false});onPlayFrom?.(index)}}
     onDescribeMedia={onDescribeMedia}/>
    {!editorial&&!live&&presentationVisible&&<button type="button" className="shcStoryClose"

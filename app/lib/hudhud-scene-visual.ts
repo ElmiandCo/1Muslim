@@ -1,4 +1,6 @@
 import {HOME_GALLERY_PHOTOS,safeGalleryUrl,type GalleryPhoto} from "../search/search-home-gallery-data.ts";
+import {HUDHUD_PUBLIC_PHOTO_TOPICS,hudHudPublicBeatFocus,hudHudDomesticBeatFocus} from "./hudhud-public-scene-topics.ts";
+import {hudHudNamedSceneSubject} from "./hudhud-scene-topics.ts";
 
 /** Topic-grounded, source-attributed editorial visuals. Never imply a modern
  * photograph is documentation of a Prophet, revelation or historical event.
@@ -47,6 +49,12 @@ const SUNRISE=verifiedPhoto("Sunrise over clouds","photo-1777659026007-83a8be798
 // "trust", "digital" and generic scenery. Their editorial fallback photos
 // depict the named subject, even when image search is down or rate-limited.
 const TOPICS:Topic[]=[
+ // Concrete narration subjects override broad History/Faith categories.
+ // Preserve the separately reviewed bird/hoopoe and cat/dog visual sets.
+ ...HUDHUD_PUBLIC_PHOTO_TOPICS.filter(t=>t.id!=="birds").map(t=>({
+  id:t.id,query:t.query,caption:t.id,photos:[],
+  pattern:t.spoken,imagePattern:t.caption
+ })),
  {id:"cats",query:"domestic cat pet feline kitten photography",
   caption:"Domestic cats",photos:[CAT_PORTRAIT,CAT_TABBY],
   pattern:/\b(?:cats?|kittens?|kitties|kitty|felines?|tabby|muezza)\b/i,
@@ -75,7 +83,7 @@ const TOPICS:Topic[]=[
   imagePattern:/\b(?:money|banknote|cash|dollar|euro|currency|coin|bank|financial|finance|econom|inflation|investment)\b/i},
  {id:"birds",query:"hoopoe bird wildlife photo",caption:"Hoopoe and wildlife",
   photos:[HOOPOE,HOOPOE_CLOSE],pattern:/\b(?:hoopoe|hud\s?hud\s+bird|birds?|wings?|feathers?|flocks?|nesting)\b/i,
-  imagePattern:/\b(?:hoopoe|bird|wildlife|avian)\b/i},
+  imagePattern:HUDHUD_PUBLIC_PHOTO_TOPICS.find(t=>t.id==="birds")!.caption},
  {id:"sun",query:"sunrise sunlight sky nature photograph",caption:"Sunlight and sky",
   photos:[SUNRISE],pattern:/\b(?:sun|sunlight|sunrise|sunset|solar|sun[- ]worship|worshipped the sun)\b/i,
   imagePattern:/\b(?:sun|sunrise|sunset|sky|sunlight|solar)\b/i},
@@ -138,11 +146,20 @@ function topicFor(scene:HudHudVisualScene,previous:Topic|null,financeContext:boo
  const override=SCENE_OVERRIDES[scene.kind];
  if(override)return BY_ID.get(override)!;
  const narration=scene.narration.slice(0,950);
+ // Named verified landmarks outrank generic nearby concepts. Return
+ // unmatched so the existing exact-landmark title check can select a real
+ // Niagara Falls photo instead of a generic waterfall caption category.
+ if(hudHudNamedSceneSubject(narration))return null;
  // "Prophet Muhammad and his cat" is about a cat, not "historical places".
  // The current species and the overall answer's species context override
  // weak generic "animal", "people", "Islam" and "history" keyword matches.
- if(CAT_SIGNAL.test(narration))return BY_ID.get("cats")!;
- if(DOG_SIGNAL.test(narration))return BY_ID.get("dogs")!;
+ const domestic=hudHudDomesticBeatFocus(narration);
+ if(domestic)return BY_ID.get(domestic)!;
+ // Reuse the precise first-mentioned PUBLIC visual subject resolver already
+ // used by hudHudPhotoIsRelevant. A sentence about elephants then lions
+ // must have the SAME category in both stage and source-caption gates.
+ const publicFocus=hudHudPublicBeatFocus(narration);
+ if(publicFocus)return BY_ID.get(publicFocus.id)||null;
  // Carry implicit cat/dog context ONLY after searching the current passage
  // for its own explicitly named subject (car, technology, prayer, etc.).
  // A concrete letter/message is more illustrative than a generic mention

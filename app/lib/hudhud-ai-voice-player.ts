@@ -128,6 +128,14 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
   let clock:ReturnType<typeof setInterval>|null=null;
   let firstAt:number|null=null;
   const signal=new AbortController();request=signal;
+  // Network streams can hang after iOS records a question. Abort an idle
+  // speech connection so the Home replay control never stays on Pause forever.
+  let stallTimer:number|null=null;
+  const resetStall=()=>{
+   if(stallTimer!==null)clearTimeout(stallTimer);
+   stallTimer=window.setTimeout(()=>signal.abort(),18000);
+  };
+  resetStall();
   try{
    const response=await postVoice(text,signal.signal,true);
    if(!response.ok||!response.body||!response.headers.get("content-type")?.startsWith("audio/L16"))return {played:false,started:false};
@@ -159,6 +167,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    while(epoch===turn){
     const {value,done}=await reader.read();
     if(done)break;
+    resetStall();
     if(!value?.byteLength)continue;
     const joined=new Uint8Array(queued.length+value.length);
     joined.set(queued);joined.set(value,queued.length);queued=joined;
@@ -187,7 +196,11 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    if(played&&firstAt!==null)events?.onProgress?.((nextAt-firstAt)*1000,(nextAt-firstAt)*1000);
    return {played,started};
   }catch{return {played:false,started}}
-  finally{if(clock)clearInterval(clock);if(request===signal)request=null}
+  finally{
+   if(stallTimer!==null)clearTimeout(stallTimer);
+   if(clock)clearInterval(clock);
+   if(request===signal)request=null;
+  }
  }
 
  async function playMp3(text:string,turn:number,onStart?:()=>void,events?:HudHudVoiceTiming):Promise<boolean>{
@@ -202,21 +215,51 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    objectUrl=URL.createObjectURL(bytes);
    const player=new Audio(objectUrl);
    player.preload="auto";player.setAttribute("playsinline","");audio=player;
+   let heardAudio=false;
    const played=await new Promise<boolean>(resolve=>{
-    settle=resolve;
+    let finished=false;
+    let startTimer:number|null=null;
+    let progressTimer:number|null=null;
+    let lastPosition=0,stillTicks=0;
+    const finish=(success:boolean)=>{
+     if(finished)return;
+     finished=true;
+     if(startTimer!==null)clearTimeout(startTimer);
+     if(progressTimer!==null)clearInterval(progressTimer);
+     player.onplaying=null;player.onended=null;player.onerror=null;
+     if(!success)player.pause();
+     resolve(success);
+    };
+    settle=finish;
+    // iOS can resolve play() without a single playing event.
+    startTimer=window.setTimeout(()=>finish(false),10000);
     player.onplaying=()=>{
      if(epoch!==turn)return;
-     onStart?.();
+     if(startTimer!==null){clearTimeout(startTimer);startTimer=null}
+     if(!heardAudio){heardAudio=true;onStart?.()}
+     // Measure actual media progress, not elapsed wall time: owners may
+     // pause a scene for an entire class and resume it without timeout.
+     if(progressTimer===null)progressTimer=window.setInterval(()=>{
+      if(epoch!==turn||playbackPaused)return;
+      const at=player.currentTime;
+      if(player.ended||(Number.isFinite(player.duration)&&player.duration>0&&at>=player.duration-.04)){
+       finish(true);return;
+      }
+      if(at>lastPosition+.015){lastPosition=at;stillTicks=0}
+      else if(++stillTicks>=12)finish(false);
+     },1000);
      if(events?.onProgress&&!clock)clock=setInterval(()=>{
       if(epoch!==turn)return;
       events.onProgress?.(player.currentTime*1000,Number.isFinite(player.duration)?player.duration*1000:null);
      },180);
     };
-    player.onended=()=>resolve(true);player.onerror=()=>resolve(false);
-    void player.play().catch(()=>resolve(false));
+    player.onended=()=>finish(true);player.onerror=()=>finish(false);
+    void player.play().catch(()=>finish(false));
    });
    settle=null;
-   if(!played&&epoch===turn&&!signal.signal.aborted)return await nativeSpeak(text,turn,onStart,events);
+   // Do not repeat a partly heard sentence in a second voice.
+   if(!played&&!heardAudio&&epoch===turn&&!signal.signal.aborted)
+    return await nativeSpeak(text,turn,onStart,events);
    return played;
   }catch{return epoch===turn&&!signal.signal.aborted?await nativeSpeak(text,turn,onStart,events):false}
   finally{if(clock)clearInterval(clock);if(request===signal)request=null}

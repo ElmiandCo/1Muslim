@@ -1,0 +1,170 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {hudHudPublicTopicsInAnswer,hudHudPublicBeatFocus,hudHudDomesticBeatFocus,hudHudNamedBirdCaption} from "../app/lib/hudhud-public-scene-topics.ts";
+import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
+import {buildHudHudSceneVisuals} from "../app/lib/hudhud-scene-visual.ts";
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+
+test("every paragraph, list item and numbered point can contribute its own exact public scene subject",()=>{
+ const text="Prophet Sulayman learned about birds.\n2. An ant warned the colony.\n- Dinosaurs differ from chickens.\nForests and waterfalls are habitats.";
+ assert.deepEqual(hudHudPublicTopicsInAnswer(text).slice(0,6).map(t=>t.id),
+  ["birds","ants","dinosaurs","chickens","forests","waterfalls"]);
+ assert.equal(hudHudPublicBeatFocus("3. An ant warned the colony.")?.id,"ants");
+ assert.equal(hudHudPublicBeatFocus("4. Volcanoes can erupt.")?.id,"volcanoes");
+ assert.equal(hudHudPublicBeatFocus("Here is a verified Qur'an ayah.")?.id,undefined);
+});
+test("no private, unverified persons or scripture can be constructed into an image query",()=>{
+ const topics=hudHudPublicTopicsInAnswer("Ants, birds, dinosaurs, chickens, volcanoes, lions, elephants.");
+ assert.ok(topics.every(t=>!/\b(?:Prophet|Allah|president|password|account)\b/i.test(t.query)));
+ assert.equal(hudHudPublicBeatFocus("Lions are hunting.")?.caption.test("Elephant in a grassland"),false);
+ assert.equal(hudHudPublicBeatFocus("An ant warned the group.")?.caption.test("Ant colony close-up"),true);
+ assert.ok(hudHudPublicTopicsInAnswer(("Ants, lions, dinosaurs, chickens, birds, volcanoes, forests, oceans, giraffes, tigers, whales, penguins, Mars, Saturn. ").repeat(3)).length<=12);
+});
+test("image retrieval AND downstream image acceptance use the current narration subject",()=>{
+ const plan=read("app/lib/hudhud-media-director.ts");
+ const gate=read("app/lib/hudhud-media-relevance.ts");
+ const visual=read("app/lib/hudhud-scene-visual.ts");
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const stage=read("app/components/HudHudLayeredPresentation.tsx");
+ const hook=read("app/search/useHudHudTopicImages.ts");
+ assert.match(plan,/hudHudPublicTopicsInAnswer\(answer,12\)/);
+ assert.match(gate,/hudHudPublicBeatFocus\(passage\)/);
+ assert.match(gate,/beatSubject\.caption\.test\(title\)/);
+ assert.match(visual,/HUDHUD_PUBLIC_PHOTO_TOPICS/);
+ assert.match(home,/hudHudPublicBeatFocus\(scene\.narration\)/);
+ assert.match(home,/beatSubject\?null:sourceImages\[0\]/);
+ assert.match(stage,/hudHudPublicTopicsInAnswer\(line\.content,12\)/);
+ assert.match(stage,/scenes\.some\(part=>hudHudPhotoIsRelevant\(photo\.title,visualQuestion,part\.narration\)\)/);
+ assert.match(hook,/decision\.topics\.slice\(0,10\)/);
+ assert.match(hook,/Math\.min\(3,subjects\.length\)/);
+ assert.match(hook,/inflight\.get\(key\)/);
+});
+
+test("category and relevance both choose the first-mentioned elephant, not the later lion",()=>{
+ const beat="Elephants and lions live in African grasslands.";
+ assert.equal(hudHudPublicBeatFocus(beat)?.id,"elephants");
+ const [scene]=buildHudHudSceneVisuals([{kind:"passage",narration:beat}]);
+ assert.equal(scene.topic,"elephants");
+ assert.equal(hudHudPublicBeatFocus(beat)?.caption.test("Elephant matriarch in grassland"),true);
+ assert.equal(hudHudPublicBeatFocus(beat)?.caption.test("Lion stalking prey"),false);
+});
+test("subject alias checks do not require irrelevant search query filler words",()=>{
+ const examples=[
+  ["A bee visits a flower","Bee close-up","bees"],
+  ["Butterflies emerge from cocoons","Butterflies on flowers","butterflies"],
+  ["Volcanoes can erupt","Volcano eruption","volcanoes"],
+  ["An ant warned the others","Ant colony","ants"]
+ ];
+ const relevant=read("app/lib/hudhud-media-relevance.ts");
+ const hook=read("app/search/useHudHudTopicImages.ts");
+ assert.match(relevant,/return beatSubject\.caption\.test\(title\)/);
+ assert.match(hook,/publicTopic\.caption\.test\(photo\.title\)/);
+ for(const [beat,caption,topic] of examples){
+  const match=hudHudPublicBeatFocus(beat);
+  assert.equal(match?.id,topic);
+  assert.equal(match?.caption.test(caption),true);
+ }
+});
+
+test("domestic cats and dogs retain precedence over incidental wild-species comparisons",()=>{
+ const comparisons=[
+  ["Cats are different from lions.","Domestic cat portrait","Lion stalking prey","cats"],
+  ["Dogs and wolves are related.","Golden retriever dog","Gray wolf in forest","dogs"]
+ ];
+ const relevance=hudHudMediaTestModules().relevance;
+ for(const [beat,goodTitle,badTitle,expected] of comparisons){
+  assert.equal(hudHudDomesticBeatFocus(beat),expected);
+  assert.equal(buildHudHudSceneVisuals([{kind:"passage",narration:beat}])[0].topic,expected);
+  assert.equal(relevance.hudHudPhotoIsRelevant(goodTitle,"Explain wild and domestic animals",beat),true);
+  assert.equal(relevance.hudHudPhotoIsRelevant(badTitle,"Explain wild and domestic animals",beat),false);
+ }
+});
+test("provider ranking preserves explicit bee and butterfly caption aliases, not stock or unrelated photos",()=>{
+ const ranked=hudHudMediaTestModules().rank.rankHudHudImageResults;
+ const publicTopics=hudHudPublicTopicsInAnswer("Bees and butterflies pollinate flowers.");
+ const build=(title,slug,source="commons.wikimedia.org")=>({
+  title,imageUrl:"https://images.example.org/"+slug+".jpg",
+  thumbnailUrl:"https://images.example.org/tn-"+slug+".jpg",
+  pageUrl:"https://commons.wikimedia.org/wiki/File:"+slug+".jpg",source,
+  width:1280,height:900
+ });
+ const bee=publicTopics.find(x=>x.id==="bees");
+ const butterfly=publicTopics.find(x=>x.id==="butterflies");
+ assert.ok(bee&&butterfly);
+ assert.deepEqual(ranked([build("Bee close-up","bee"),build("Lion wildlife","lion")],bee.query).map(x=>x.title),["Bee close-up"]);
+ assert.deepEqual(ranked([build("Butterflies on flowers","butterfly"),build("Elephant wildlife","elephant")],butterfly.query).map(x=>x.title),["Butterflies on flowers"]);
+ assert.deepEqual(ranked([build("Bee close-up","bee-stock","shutterstock")],bee.query),[]);
+ assert.deepEqual(ranked([build("Bee close-up","bee")],"completely different arbitrary topic"),[]);
+});
+
+test("Niagara Falls landmark wins over an incidental 'waterfalls' category",()=>{
+ const beat="Niagara Falls is a group of waterfalls on the border.";
+ const [scene]=buildHudHudSceneVisuals([{kind:"passage",narration:beat}]);
+ const relevant=hudHudMediaTestModules().relevance;
+ assert.equal(hudHudPublicBeatFocus(beat)?.id,"waterfalls");
+ assert.equal(scene.topic,"unmatched");
+ assert.equal(relevant.hudHudPhotoIsRelevant("Niagara Falls waterfall","Show me Niagara Falls",beat),true);
+ assert.equal(relevant.hudHudPhotoIsRelevant("Waterfall in Oregon","Show me Niagara Falls",beat),false);
+});
+test("Savannah cat breed question cannot become a generic domestic-cat illustration",()=>{
+ const question="Tell me about Savannah cats";
+ const passage="Savannah cats have distinctive spotted coats.";
+ const relevant=hudHudMediaTestModules().relevance;
+ assert.equal(buildHudHudSceneVisuals([{kind:"passage",narration:passage}])[0].topic,"cats");
+ assert.equal(relevant.hudHudPhotoIsRelevant("Domestic cat portrait",question,passage),false);
+ assert.equal(relevant.hudHudPhotoIsRelevant("Savannah cat breed portrait",question,passage),true);
+});
+
+test("bird aliases keep source-backed hoopoe and eagle photographs visible in narrated bird beats",()=>{
+ const relevance=hudHudMediaTestModules().relevance;
+ const rank=hudHudMediaTestModules().rank.rankHudHudImageResults;
+ const bird=hudHudPublicTopicsInAnswer("The hoopoe bird brought news.")[0];
+ const cases=[
+  ["The hoopoe bird brought news to Prophet Sulayman.","Common hoopoe on a tree branch"],
+  ["Eagles are large birds of prey.","Bald eagle portrait"]
+ ];
+ const img=(title,index)=>({
+  title,imageUrl:"https://images.example.org/bird-"+index+".jpg",
+  pageUrl:"https://commons.wikimedia.org/wiki/File:bird-"+index+".jpg",
+  thumbnailUrl:"https://images.example.org/thumb-bird-"+index+".jpg",
+  source:"commons.wikimedia.org",width:1600,height:1100
+ });
+ for(const [beat,caption] of cases){
+  const [scene]=buildHudHudSceneVisuals([{kind:"passage",narration:beat}]);
+  assert.equal(scene.topic,"birds");
+  assert.equal(bird.caption.test(caption),true);
+  assert.equal(relevance.hudHudPhotoIsRelevant(caption,"Tell me about Prophet Sulayman",beat),true);
+  assert.equal(rank([img(caption,1)],bird.query).length,1);
+ }
+});
+
+test("named bird species cannot borrow different bird photos from the generic provider category",()=>{
+ const relevant=hudHudMediaTestModules().relevance;
+ const q="Tell me about eagles";
+ const beat="Eagles are large birds of prey.";
+ assert.equal(hudHudNamedBirdCaption(beat)?.test("Bald eagle wildlife portrait"),true);
+ assert.equal(hudHudNamedBirdCaption(beat)?.test("House sparrow on branch"),false);
+ assert.equal(relevant.hudHudPhotoIsRelevant("Bald eagle wildlife portrait",q,beat),true);
+ assert.equal(relevant.hudHudPhotoIsRelevant("House sparrow on a branch",q,beat),false);
+ const hoopoe="The hoopoe bird brought news to Prophet Sulayman.";
+ assert.equal(relevant.hudHudPhotoIsRelevant("Common hoopoe on tree branch","Tell me the story",hoopoe),true);
+ assert.equal(relevant.hudHudPhotoIsRelevant("Bald eagle portrait","Tell me the story",hoopoe),false);
+ assert.equal(hudHudNamedBirdCaption("Birds can migrate"),null);
+});
+
+test("named leopards and horses outrank generic forests and mountains without losing exact caption proof",()=>{
+ const relevant=hudHudMediaTestModules().relevance;
+ const examples=[
+  ["Leopards live in forests.","leopards","Leopard wildlife portrait","Forest trees"],
+  ["Forests provide homes to leopards.","leopards","Leopard portrait","Forest leaves"],
+  ["Horses near mountains.","horses","Wild horse photograph","Mountain landscape"],
+  ["Mountain lions roam the forests.","lions","Mountain lion in forest","Mountain landscape"]
+ ];
+ for(const [beat,subject,good,bad] of examples){
+  assert.equal(hudHudPublicBeatFocus(beat)?.id,subject);
+  assert.equal(buildHudHudSceneVisuals([{kind:"passage",narration:beat}])[0].topic,subject);
+  assert.equal(relevant.hudHudPhotoIsRelevant(good,"Tell me about animals",beat),true);
+  assert.equal(relevant.hudHudPhotoIsRelevant(bad,"Tell me about animals",beat),false);
+ }
+});

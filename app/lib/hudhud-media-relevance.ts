@@ -1,6 +1,7 @@
 import {hudHudVerifiedPlaceSubject,hudHudTitleMatchesHiraSite,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
 import {hudHudNamedSceneSubject} from "./hudhud-scene-topics";
 import {hudHudFootwearPhotoMatches} from "./hudhud-footwear-visuals";
+import {hudHudPublicBeatFocus,hudHudDomesticBeatFocus,hudHudNamedBirdCaption} from "./hudhud-public-scene-topics";
 import {hudHudPandasSourceMatches} from "./hudhud-pandas-sense";
 
 /** Presentation media editorial gate.
@@ -21,10 +22,15 @@ const animals:Record<string,RegExp>={
  cat:/\b(?:cats?|kittens?|felines?|tabby|tabbies)\b/i,
  elephant:/\belephants?\b/i,
  giraffe:/\bgiraffes?\b/i,
+ bat:/\b(?:bats?|fruit bats?|flying fox(?:es)?)\b/i,
+ hyena:/\bhyenas?\b/i,
+ shark:/\bsharks?\b/i,
+ turtle:/\bturtles?\b/i,
+ zebra:/\bzebras?\b/i,
  horse:/\bhorses?\b/i,
  wolf:/\b(?:wolves|wolf)\b/i,
 };
-const animalOrder=["cheetah","leopard","jaguar","lion","tiger","elephant","giraffe","horse","wolf","dog","cat"] as const;
+const animalOrder=["cheetah","leopard","jaguar","lion","tiger","elephant","giraffe","bat","hyena","shark","turtle","zebra","horse","wolf","dog","cat"] as const;
 const NAMED_CAR_MODEL=/\b(?:Toyota\s+(?:Supra|Corolla|Camry|GR86|Prius|Land\s+Cruiser)|Porsche\s+(?:911|Cayenne|Taycan)|BMW\s+(?:M3|M4|M5|i8)|Honda\s+(?:Civic|Accord)|Ford\s+(?:Mustang|F-150)|Nissan\s+(?:GT-R|Skyline|370Z)|Tesla\s+Model\s+[3SXY])\b/i;
 const meaningful=(value:string)=>clean(value).split(" ").filter(Boolean);
 export const hudHudNamedCarModel=(text:string)=>text.match(NAMED_CAR_MODEL)?.[0]||null;
@@ -66,6 +72,8 @@ const stopWords=new Set(["the","and","with","from","what","which","about","this"
 export function hudHudPresentationSubject(question:string):string|null{
  const q=clean(question);
  if(!q)return null;
+ // "Baseball bats" and "cricket bats" are equipment, not mammals.
+ if(/\b(?:baseball|cricket|softball|batting)\b/i.test(q)&&/\bbats?\b/i.test(q))return null;
  if(SAVANNAH_CAT.test(q))return "savannah-cat";
  if(/\bfastest land animal\b/i.test(q))return "cheetah";
  for(const animal of animalOrder)if(animals[animal].test(q))return animal;
@@ -95,6 +103,8 @@ export function hudHudSourceMatchesSubject(title:string,question:string):boolean
   /\b(?:united states|american|u s|usa|1787|we the people)\b/i.test(name)&&
   !/\b(?:russian|french|indian|japanese|british|south african|canadian|pakistani|turkish)\b/i.test(name);
  if(subject&&animals[subject]){
+  // A title like "baseball bat" is not evidence of a flying mammal.
+  if(subject==="bat"&&/\b(?:baseball|cricket|softball|batting|batmobile|sports equipment)\b/i.test(name))return false;
   if(!animals[subject].test(name))return false;
   const competing=Object.entries(animals).filter(([label,re])=>label!==subject&&re.test(name));
   // A juxtaposition is not a standalone photograph of the requested animal.
@@ -142,6 +152,28 @@ export function hudHudPhotoIsRelevant(title:string,question:string,passage:strin
  // show THAT place. A prior Empire State image cannot illustrate Rockefeller.
  const landmark=hudHudNamedSceneSubject(passage);
  if(landmark)return hudHudSourceMatchesSubject(title,landmark);
+ // A verified title must match the concrete PUBLIC subject of the current
+ // spoken point even when the question began with another animal/topic.
+ // Keep Hira, user specs, footwear, exact car models and landmarks first.
+ // A user-specified protected breed must keep its original exact gate.
+ // "Savannah cats" must never silently degrade to generic domestic cats.
+ if(hudHudPresentationSubject(question)==="savannah-cat")
+  return hudHudSourceMatchesSubject(title,question);
+ const domestic=hudHudDomesticBeatFocus(passage);
+ if(domestic)return hudHudSourceMatchesSubject(title,domestic);
+ const beatSubject=hudHudPublicBeatFocus(passage);
+ if(beatSubject){
+  if(beatSubject.id==="birds"){
+   const species=hudHudNamedBirdCaption(passage);
+   if(species)return species.test(title);
+  }
+  const knownAnimal=hudHudPresentationSubject(beatSubject.query);
+  if(knownAnimal)return hudHudSourceMatchesSubject(title,beatSubject.query);
+  return beatSubject.caption.test(title);
+ }
+ // The above title alias is the authoritative bounded category: requiring
+ // generic query fillers like "nature" or "photograph" rejects real bee,
+ // butterfly and volcano titles. Existing user-spec/Hira/car gates precede it.
  // Question is the anchor; a stray incidental word in narration must not
  // override the user’s actual topic.
  const focus=hudHudPresentationSubject(question);

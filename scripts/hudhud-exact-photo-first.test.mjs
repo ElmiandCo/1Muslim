@@ -22,6 +22,24 @@ test("public spoken objects, exact car model and modifiers are preserved in imag
  assert.equal(subject.hudHudImageSubject("Where is my private address?"),null);
 });
 
+test("bat narration always supplies a real bat image subject, even after a vague voice follow-up",()=>{
+ const answer="**Bats are unique mammals**—they are the only mammals capable of true flight.";
+ assert.equal(subject.hudHudImageSubject("Tell me about bats",answer),"bats");
+ assert.equal(subject.hudHudImageSubject("Here",answer),"bats");
+ assert.ok(subject.hudHudImageTopics("Here",answer).includes("bats"));
+ assert.equal(subject.hudHudImageSubject("Where is my private address?",answer),null);
+ assert.equal(subject.hudHudImageSubject("Compare baseball bats and gloves",answer),"baseball bat");
+ assert.equal(relevance.hudHudPhotoIsRelevant("Bat flying over a cave","Here",answer),true);
+ assert.equal(relevance.hudHudPhotoIsRelevant("Flying fox fruit bat roosting","Here",answer),true);
+ assert.equal(relevance.hudHudPhotoIsRelevant("Elephant herd on savannah","Here",answer),false);
+ assert.equal(relevance.hudHudPhotoIsRelevant("Wooden baseball bat and ball","Here",answer),false);
+ const ranked=rank.rankHudHudImageResults([
+  result("Wooden baseball bat",0),result("Bats in a cave at dusk",1),
+  result("Fruit bat hanging upside down",2)
+ ],"bats");
+ assert.deepEqual(ranked.map(p=>p.title).sort(),["Bats in a cave at dusk","Fruit bat hanging upside down"].sort());
+});
+
 test("Toyota Supra images match the spoken Supra beat, not merely its brand",()=>{
  const q="How fast can sports cars go?";
  const beat="For example, a Toyota Supra can reach 155 mph.";
@@ -61,7 +79,8 @@ test("real photos hydrate concurrently, but a blank source is never a huge full 
  assert.match(provider,/expires:Date\.now\(\)\+180_000/);
  assert.match(hook,/const inflight=new Map/);
  assert.match(hook,/if\(running\)return running/);
- assert.match(hook,/decision\.topics\.slice\(0,4\)/);
+ assert.match(hook,/decision\.topics\.slice\(0,10\)/);
+ assert.match(hook,/Math\.min\(3,subjects\.length\)/);
  assert.match(hook,/encodeURIComponent\(subject\)/);
  assert.doesNotMatch(hook,/encodeURIComponent\(question\)/);
  assert.match(component,/\.\.\.hudHudImageTopics\(question,line\.content\)\.slice\(1\)/);

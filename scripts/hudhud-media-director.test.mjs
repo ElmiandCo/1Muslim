@@ -5,6 +5,7 @@ import ts from "typescript";
 import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
 const {hudHudImageTopics}=hudHudMediaTestModules().subject;
 const places=hudHudMediaTestModules().places;
+const publicTopics=hudHudMediaTestModules().publicTopics;
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 // Execute the actual TypeScript planner using TypeScript's checked CommonJS
 // transpilation; the Next.js source intentionally uses extensionless imports.
@@ -13,7 +14,7 @@ const compiled=ts.transpileModule(read("app/lib/hudhud-media-director.ts"),{
 }).outputText;
 const mediaModule={exports:{}};
 new Function("module","exports","require",compiled)(mediaModule,mediaModule.exports,
- name=>{if(name==="./hudhud-image-subject")return {hudHudImageTopics};if(name==="./hudhud-visual-places")return places;throw new Error(name)});
+ name=>{if(name==="./hudhud-image-subject")return {hudHudImageTopics};if(name==="./hudhud-visual-places")return places;if(name==="./hudhud-public-scene-topics")return publicTopics;throw new Error(name)});
 const {planHudHudMedia,describeHudHudMedia}=mediaModule.exports;
 
 test("HudHud decides how many real images are useful per subject and answer",()=>{

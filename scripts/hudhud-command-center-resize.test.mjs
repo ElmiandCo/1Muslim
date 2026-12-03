@@ -37,19 +37,24 @@ test("photo geometry is constant at every command height; bottom content reflows
   const initialPhotoRow=base-textBase-tiers-2*gaps;
   const initialOverlay=base-mediaBottom;
   for(const commandHeight of [175,218,295,365,510]){
-   const rootHeight=base+commandHeight-textBase;
-   const photoRow=rootHeight-commandHeight-tiers-2*gaps;
-   const overlayPhoto=rootHeight-(mediaBottom+commandHeight-textBase);
+   // The CSS magnifies ONLY the spoken Command Center height by 25%.
+   const spokenHeight=commandHeight*1.25;
+   const rootHeight=base+spokenHeight-textBase;
+   const photoRow=rootHeight-spokenHeight-tiers-2*gaps;
+   const overlayPhoto=rootHeight-(mediaBottom+spokenHeight-textBase);
    assert.equal(photoRow,initialPhotoRow,JSON.stringify({base,commandHeight}));
    assert.equal(overlayPhoto,initialOverlay,JSON.stringify({base,commandHeight}));
   }
  }
- assert.match(css,/height:calc\(var\(--shc-stage-base\) \+ var\(--shc-command-height\) - var\(--shc-command-base\)\)!important/);
- assert.match(css,/--shc-static-bottom:calc\(232px \+ var\(--shc-command-height\) - 148px\)/);
- assert.match(css,/--shc-static-bottom:calc\(217px \+ var\(--shc-command-height\) - 137px\)/);
- assert.match(css,/grid-template-rows:minmax\(190px,1fr\) 64px var\(--shc-command-height\)!important/);
- assert.match(css,/grid-template-rows:minmax\(160px,1fr\) 62px var\(--shc-command-height\)!important/);
+ assert.match(css,/height:calc\(var\(--shc-stage-base\) \+ var\(--shc-command-expanded-height\) - var\(--shc-command-base\)\)!important/);
+ assert.match(css,/--shc-static-bottom:calc\(232px \+ var\(--shc-command-expanded-height\) - 148px\)/);
+ assert.match(css,/--shc-static-bottom:calc\(217px \+ var\(--shc-command-expanded-height\) - 137px\)/);
+ assert.match(css,/grid-template-rows:minmax\(190px,1fr\) 64px var\(--shc-command-expanded-height\)!important/);
+ assert.match(css,/grid-template-rows:minmax\(160px,1fr\) 62px var\(--shc-command-expanded-height\)!important/);
  assert.match(css,/data-media="none"/);
+ assert.ok(css.includes("--shc-command-expanded-height:calc(var(--shc-command-height) * 1.25)"));
+ assert.ok(css.includes(".shcBirdFallback>span{display:none!important}"));
+ assert.equal(218*1.25-218,54.5,"the default spoken card adds exactly 54.5px below itself");
 });
 
 test("pointer and keyboard gestures resize only the text, with stable touch behavior",()=>{
