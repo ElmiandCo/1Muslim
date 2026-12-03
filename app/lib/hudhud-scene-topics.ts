@@ -58,6 +58,10 @@ const EXACT_SPOKEN_PAIR=/^([a-z][a-z0-9'-]{2,26}\s+(?:and|&)\s+[a-z][a-z0-9'-]{2
 export function hudHudPublicMediaSubject(question:string):string|null{
  const source=question.trim().slice(0,320);
  if(!source||PRIVATE_MEDIA.test(source)||/@|\b\d{6,}\b/.test(source))return null;
+ // Religious lesson headings such as "Pillars of Islam" are not movie,
+ // television or character names. The previous proper-noun heuristic
+ // misclassified them and rejected legitimate Shahada/Kaaba source images.
+ if(/\b(?:(?:five|5)\s+pillars?(?:\s+of\s+islam)?|pillars?\s+of\s+islam|islamic\s+pillars?|shahad(?:a|ah)|testimony\s+of\s+faith)\b/i.test(source))return null;
  // A movie/character in a combined spoken query still receives its own
  // source lookup: “where to live ... and Tom and Jerry” must not turn into
  // an America photo or an unrelated HudHud mascot.
