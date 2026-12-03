@@ -6,7 +6,21 @@ import {hudHudVideoIsRelevant} from "../../../lib/hudhud-media-relevance";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
-type ApprovedVideo={videoId:string;title:string;source:"Approved DeepWatch"|"Brave Video Search"|"YouTube Video Search";url:string;thumbnail:string};
+type ApprovedVideo={
+ videoId:string;title:string;source:"Approved DeepWatch"|"Brave Video Search"|"YouTube Video Search";
+ url:string;thumbnail:string;format?:"short"|"episode";
+ clipStartSeconds?:number;clipEndSeconds?:number;
+};
+function curatedVideoMeta(id:string):Pick<ApprovedVideo,"format"|"clipStartSeconds"|"clipEndSeconds">{
+ const item=videoRegistry.find(v=>v.videoId===id);
+ if(!item)return {};
+ const start=Math.max(0,Math.floor(item.startSeconds||0));
+ const end=item.endSeconds;
+ // Source-defined bounds do not independently verify the depicted event.
+ const bounded=typeof end==="number"&&Number.isInteger(end)&&end>start+2&&end-start<=45;
+ return {format:item.format==="phone"?"short":"episode",
+  clipStartSeconds:start,...(bounded?{clipEndSeconds:end}:{})};
+}
 const cache=new Map<string,{time:number;videos:ApprovedVideo[]}>();
 /** Prophet-specific editorial matching: only approved registry entries or the
  * first-party curated DeepWatch registry can appear. A mention of Medina in an
@@ -41,7 +55,7 @@ const prophetLookup=async(q:string):Promise<ApprovedVideo[]|null>=>{
    .eq("status","approved").or(registryTitle).limit(160);
   if(!res.error)approved=res.data||[];
  }catch{/* The independent first-party curated DeepWatch seed remains available. */}
- const curated=videoRegistry.filter(v=>v.format==="desktop").map(v=>({
+ const curated=videoRegistry.map(v=>({
   video_id:v.videoId,title:v.title,channel_title:"DeepWatch curated",
   description:"",categories:v.categories||[v.category],thumbnail_url:null
  }));
@@ -68,7 +82,8 @@ const prophetLookup=async(q:string):Promise<ApprovedVideo[]|null>=>{
   videoId:v.id,title:v.title,source:"Approved DeepWatch" as const,
   url:"https://www.youtube.com/watch?v="+v.id,
   thumbnail:typeof v.thumbnail==="string"&&/^https:\/\//.test(v.thumbnail)?
-   v.thumbnail:"https://i.ytimg.com/vi/"+v.id+"/hqdefault.jpg"
+   v.thumbnail:"https://i.ytimg.com/vi/"+v.id+"/hqdefault.jpg",
+   ...curatedVideoMeta(v.id)
  }));
 };
 
@@ -108,7 +123,19 @@ export async function GET(request:NextRequest){
     .ilike("title","%"+key.replace(/[%_]/g,"")+"%").limit(80);
    if(!result.error)data=result.data||[];
   }catch{/* Continue with the public video provider when DeepWatch is unavailable. */}
-  const videos:ApprovedVideo[]=data.filter(row=>
+  // Include first-party curated DeepWatch phone-format Shorts too. Preserve
+  // title-grounded matching; only an explicit general "Shorts" request
+  // should return a title-agnostic catalog of short-form uploads.
+  const onlyShorts=/^(?:youtube\s+)?shorts?$/i.test(q);
+  const verifiedCurated:ApprovedVideo[]=videoRegistry
+   .filter(item=>onlyShorts?item.format==="phone":sourceTitleMatches(item.title))
+   .slice(0,5).map(item=>({
+    videoId:item.videoId,title:item.title,source:"Approved DeepWatch",
+    url:"https://www.youtube.com/watch?v="+item.videoId,
+    thumbnail:"https://i.ytimg.com/vi/"+item.videoId+"/hqdefault.jpg",
+    ...curatedVideoMeta(item.videoId)
+   }));
+  const dbVideos:ApprovedVideo[]=data.filter(row=>
    /^[A-Za-z0-9_-]{11}$/.test(row.video_id||"")&&typeof row.title==="string")
    .map(row=>{
     const title=clean(row.title||"");
@@ -122,11 +149,17 @@ export async function GET(request:NextRequest){
      title:(row.title as string).slice(0,150),
      source:"Approved DeepWatch" as const,
      url:"https://www.youtube.com/watch?v="+row.video_id,
-     thumbnail:"https://i.ytimg.com/vi/"+row.video_id+"/hqdefault.jpg"
+     thumbnail:"https://i.ytimg.com/vi/"+row.video_id+"/hqdefault.jpg",
+     ...curatedVideoMeta(row.video_id as string)
     }));
   // Only if the curated library has no topical match, use strict-SafeSearch
   // web video results. We embed a real, source-linked YouTube upload; no fake
   // footage, invented timestamp, or claim of DeepWatch approval.
+  const seenVerified=new Set<string>();
+  const videos:ApprovedVideo[]=[...verifiedCurated,...dbVideos].filter(item=>{
+   if(seenVerified.has(item.videoId))return false;
+   seenVerified.add(item.videoId);return true;
+  }).slice(0,5);
   const found=new Set(videos.map(video=>video.videoId));
   if(videos.length<5&&process.env.BRAVE_SEARCH_API_KEY){
    try{
