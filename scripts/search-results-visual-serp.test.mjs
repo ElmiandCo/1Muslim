@@ -27,10 +27,16 @@ test("HudHud AI overview is sourced and dynamic, never the static lion mockup",(
  assert.match(panel,/className=\{styles\.takeaway\}/);
  assert.match(panel,/overviewPoints\[0\]\|\|summary\.summary/);
  assert.match(panel,/overviewSentences\(summary\?\.summary\|\|""\)/);
- assert.match(panel,/aria-pressed=\{index===activePoint\}/);
- assert.match(panel,/className=\{styles\.factRail\}/);
+ // No numbered steps, carousel, duplicate paragraph, or hidden expanded text.
+ // Sources must follow the key takeaway directly so the page closes the gap.
+ assert.doesNotMatch(panel,/styles\.(?:factRail|fact|factActive|factNumber|activeFact|overviewTextExpanded)/);
+ assert.doesNotMatch(panel,/activePoint|setActivePoint|overviewHasMore|visiblePoint/);
+ assert.match(panel,/className=\{styles\.takeaway\}/);
+ assert.match(panel,/className=\{styles\.citationSection\}/);
+ assert.ok(panel.indexOf("className={styles.takeaway}")<panel.indexOf("className={styles.citationSection}"));
  assert.match(panel,/Linked web sources/);
  assert.match(panel,/overviewExpanded\?summary\.sources:summary\.sources\.slice\(0,2\)/);
+ assert.match(panel,/summary\.sources\.length>2&&<button/);
  assert.match(panel,/summary\.quranContext\.lead/);
  assert.match(panel,/summary\.quranContext\.citations\.map/);
  assert.match(panel,/referrerPolicy="no-referrer"/);
