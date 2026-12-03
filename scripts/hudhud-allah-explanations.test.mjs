@@ -20,7 +20,9 @@ test("No uninvited religious script for unrelated questions, images or tech phra
  for(const q of ["Tell me about Toyota Supra","Show me hyenas and elephants",
   "weather in Minneapolis","How can I learn Power Apps?","banana surfing Hawaii",
   "Tell me about God mode in Windows 11","Godzilla movie trailers",
-  "God of War gameplay","How can I prepare an invoice?"]){
+  "God of War gameplay","How can I prepare an invoice?","What is a content creator?",
+  "Who is the creator of Python?","Who created Minecraft?","What does creator mode mean?",
+  "Which creator made the Toyota Supra?"]){
   assert.equal(hudHudAllahQuestionGuidance(q),"",q);
  }
 });
