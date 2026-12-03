@@ -1,0 +1,34 @@
+/* Decorative, short-lived live transcript near the actual HudHud composer.
+ * Raw words stay in Heard Review, never in the query-only textarea. */
+.hudPage .hudComposer .hudSpeechCascade{
+ position:absolute;z-index:45;display:inline-flex;align-items:center;gap:7px;
+ max-width:min(73%,380px);min-width:0;white-space:nowrap;overflow:hidden;
+ text-overflow:ellipsis;pointer-events:none;padding:4px 11px;
+ border:1px solid rgba(119,159,139,.2);border-radius:999px;
+ background:rgba(253,255,254,.95);color:#468367;
+ box-shadow:0 5px 20px rgba(29,61,45,.07);
+ font:600 11px/1.35 system-ui,-apple-system,sans-serif;
+ animation:hudListeningCascade .85s ease-out both;
+}
+.hudPage .hudSpeechCascade span{font-weight:480;color:#748f82;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hudPage .hudComposer .hudCascadeAbove{bottom:calc(100% + 8px);left:17%}
+.hudPage .hudComposer .hudCascadeBelow{top:calc(100% + 6px);right:18%;animation-delay:140ms}
+@keyframes hudListeningCascade{
+ from{opacity:0;transform:translateY(-7px)}
+ to{opacity:.87;transform:translateY(0)}
+}
+.hudPage .hudSend:not(:disabled){animation:hudQuerySendReady 1.8s ease-in-out infinite}
+@keyframes hudQuerySendReady{
+ 0%,100%{transform:scale(1)}
+ 50%{transform:scale(1.055)}
+}
+@media(max-width:600px){
+ .hudPage .hudComposer .hudSpeechCascade{max-width:68%;font-size:10px;padding:3px 9px}
+ .hudPage .hudComposer .hudCascadeBelow{right:13%}
+}
+@media(prefers-color-scheme:dark){
+ .hudPage:not(.hudDay) .hudSpeechCascade{background:rgba(30,47,43,.95);color:#b7ebcc;border-color:#4c7765}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .hudPage .hudComposer .hudSpeechCascade,.hudPage .hudSend:not(:disabled){animation:none!important}
+}
