@@ -81,6 +81,6 @@ export default function HomeHudHudAccessGate({onYes,onNo}:{onYes:()=>void;onNo:(
    </div>
    <FridayOwnershipCelebration/>
   </div>
-  <footer className="hgeFooter"><span>1MUSLIM · HUDHUD ACCESS CHECK</span><span>CHOOSE TO CONTINUE</span></footer>
+  <footer className="hgeFooter"><span>1MUSLIM.LIVE · HUDHUD WELCOME</span><span>THE CHOICE IS YOURS</span></footer>
  </main>;
 }
