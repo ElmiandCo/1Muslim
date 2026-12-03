@@ -59,3 +59,10 @@
  .hpsPillarStage{background:Canvas;color:CanvasText;border:1px solid CanvasText}
  .hpsPillarStage :is(.hpsPillarKicker,.hpsPillarNumber,.hpsPillarHeading strong,.hpsPillarSubtitle,.hpsPillarFootnote){color:CanvasText}
 }
+
+/* The existing no-source placeholder had 24px inset and a pale border.
+ * Fill ONLY that fallback slot with this contextual educational graphic. */
+.shcStack[data-has-reply="true"] .shcSourceUnavailable:has(.hpsPillarStage){
+ padding:0!important;border:0!important;background:transparent!important;
+}
+.hldMedia:has(.hpsPillarStage){background:transparent!important}
