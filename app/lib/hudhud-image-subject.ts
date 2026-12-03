@@ -1,5 +1,5 @@
 import {hudHudVerifiedPlaceSubject,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
-import {hudHudNamedSceneSubject,hudHudNamedSceneTopics} from "./hudhud-scene-topics";
+import {hudHudNamedSceneSubject,hudHudNamedSceneTopics,hudHudPublicMediaSubject} from "./hudhud-scene-topics";
 import {imageQueryFromHudHud} from "./hudhud-presentation";
 import {hudHudFootwearQuery,hudHudFootwearTopics} from "./hudhud-footwear-visuals";
 import {hudHudRocketBeatPhotoTopics} from "./hudhud-narrated-scene-photo";
@@ -48,6 +48,11 @@ export function hudHudImageSubject(question:string,answer=""):string|null{
    .replace(/\bferraris\b/gi,"Ferrari").trim().slice(0,95);
   if(exact.length>=2)return exact;
  }
+ // A named public show, game or character pair is a concrete subject even
+ // when the request is conversational rather than “show photos of ...”.
+ // This extracts an exact public title, not arbitrary spoken private prose.
+ const publicMedia=hudHudPublicMediaSubject(q);
+ if(publicMedia)return publicMedia;
  // Product families such as Adidas, Nike, and athletic footwear were absent
  // from the original image vocabulary, causing text-only sport explanations.
  const footwear=hudHudFootwearQuery(q);
