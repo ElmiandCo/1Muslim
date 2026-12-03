@@ -1,5 +1,6 @@
 "use client";
 import "./hudhud.css";
+import "./hudhud-voice-cascade.css";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import HudHudFocusStage,{type HudHudLine,type HudHudStoryboardPlayback} from "./HudHudFocusStage";
 import HudHudImageStudio,{HudHudCreatedImageCard,type HudHudCreatedImage} from "../components/HudHudImageStudio";
@@ -10,6 +11,7 @@ import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar,requeste
 import {parseHudHudPointCommand,hudHudReviewSceneIndex} from "../lib/hudhud-presenter-plan";
 import {HUDHUD_VOICE_INPUT_EVENT} from "../lib/hudhud-photo-dismiss";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
+import {hudHudQuietInterrupt,hudHudVoiceSlideStep,hudHudVoiceSearchQuery} from "../lib/hudhud-voice-turn";
 import {HUDHUD_MAX_INPUT_CHARS,HUDHUD_MAX_INPUT_WORDS,HUDHUD_ACK_DELAY_MS,hudHudWordCount,limitHudHudInput,chooseHudHudThinkingAck,hudHudComposerHeight} from "../lib/hudhud-conversation-flow";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {announceHudHudAnswerMoment} from "../lib/hudhud-answer-moment";
@@ -759,11 +761,25 @@ function HudHudPageInner(){
   enabled:readAloud&&autoListening&&!micPaused&&micAccess==="granted"&&pageVisible&&speaking
    &&!busy&&!exiting&&!menuOpen&&!settingsOpen&&!exhausted,
   spokenText:lastVoiceReply.current?.text||"",
-  onInterim:(words)=>{setDraft(words);setLiveTranscript(words)},
+  onInterim:(words)=>{setLiveTranscript(words)},
   onUtterance:(words)=>{
    rememberHeard(words,"interruption");setLiveTranscript("");
-   clearThinkingAck();cancelStoryboard();setDraft(words);
-   askRef.current(words);
+   clearThinkingAck();cancelStoryboard(true);
+   if(hudHudQuietInterrupt(words)){setDraft("");return} // Silent, immediate floor handoff.
+   const step=hudHudVoiceSlideStep(words);
+   if(step!==null){
+    const current=storyboard;
+    const spoken=lines[current?.index??-1];
+    const count=spoken?.role==="assistant"?buildHudHudStoryboard(spoken).length:0;
+    if(count)setStoryboard(old=>old?{...old,
+     sceneIndex:Math.max(0,Math.min(count-1,old.sceneIndex+step)),
+     playing:false,activeChar:-1
+    }:old);
+    setDraft("");return;
+   }
+   const query=hudHudVoiceSearchQuery(words);
+   if(!query){setDraft("");return}
+   setDraft(query);askRef.current(query);
   }
  });
  // An Explore photo is a deliberate one-tap quick question. Unlike a normal
@@ -813,7 +829,11 @@ function HudHudPageInner(){
     }
     const normalized=limitHudHudInput(normalizeSpokenHudHudQuestion((prefix?prefix+" ":"")+transcript.trim()));
     voiceTranscript.current=normalized;
-    setDraft(normalized);setLiveTranscript(normalized);
+    // Raw words live only in Heard Review; the composer is a query, not
+    // a rolling transcription. Deliberate typed text stays intact.
+    const cleanQuery=hudHudVoiceSearchQuery(normalized);
+    setDraft(hasFinal?cleanQuery:prefix);
+    setLiveTranscript(transcript.trim());
     // An occasional short live acknowledgment acknowledges a LONG ongoing
     // thought without turning every pause into a synthetic interruption.
     if(!hasFinal&&!completed&&readAloud&&hudHudVoiceEnabled()){
@@ -855,8 +875,21 @@ function HudHudPageInner(){
     if(recognizer.current!==rec)return;
     recognizer.current=null;setListening(false);setLiveTranscript("");
     if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
-    const text=normalizeSpokenHudHudQuestion(voiceTranscript.current.trim());
-    if(text.length>2&&text!==prefix){rememberHeard(text,"voice");window.setTimeout(()=>askRef.current(text),130);}
+    const raw=normalizeSpokenHudHudQuestion(voiceTranscript.current.trim());
+    if(raw&&raw!==prefix){
+     rememberHeard(raw,"voice");
+     if(hudHudQuietInterrupt(raw)){setDraft("");return}
+     const step=hudHudVoiceSlideStep(raw);
+     if(step!==null){
+      const current=storyboard,spoken=lines[current?.index??-1];
+      const count=spoken?.role==="assistant"?buildHudHudStoryboard(spoken).length:0;
+      if(count)setStoryboard(old=>old?{...old,sceneIndex:Math.max(0,Math.min(count-1,old.sceneIndex+step)),activeChar:-1,playing:false}:old);
+      setDraft("");return;
+     }
+     const query=/^(?:yes|no)$/i.test(raw)?raw:hudHudVoiceSearchQuery(raw);
+     setDraft(query);
+     if(query)window.setTimeout(()=>askRef.current(query),130);
+    }
     // An empty utterance is retried by the auto-listen effect, subject to
     // permission and pause controls. No empty API calls are made.
    };
@@ -961,6 +994,7 @@ function HudHudPageInner(){
      onToggleMic={()=>{if(bargeInActive&&!listening){setMicPaused(true);stopVoice(true);return}startVoice("manual")}}
      onToggleVoice={()=>saveVoice(!readAloud)} onStopSpeaking={()=>cancelStoryboard(true)}/>
    <form className="hudComposer" onSubmit={ask}>
+    {(listening||Boolean(liveTranscript.trim()))&&<span className="hudSpeechCascade hudCascadeAbove" aria-hidden="true">I'm listening <span>{liveTranscript.trim().split(/\s+/).slice(-6).join(" ")}</span></span>
     <div className={"hudInputPill"+(composerExpanded?" hudInputExpanded":"")}>
      <button className="hudPlus" type="button" aria-label="More HudHud actions" aria-expanded={actionsOpen} onClick={()=>setActionsOpen(!actionsOpen)}><Glyph name="plus"/></button>
      <textarea ref={input} rows={1} inputMode="text" value={draft} maxLength={HUDHUD_MAX_INPUT_CHARS} autoComplete="off" aria-label="Ask HudHud" placeholder={exhausted?"Type a navigation command or exit":"Ask HudHud"} onFocus={()=>{setFocused(true);if(autoListening&&!micPaused&&micAccess==="granted")window.setTimeout(()=>startVoice("auto"),0)}} onBlur={()=>setFocused(false)} onChange={event=>setDraft(limitHudHudInput(event.target.value))}
@@ -969,6 +1003,7 @@ function HudHudPageInner(){
     </div>
     {draft.trim()?<button className="hudMic hudSend" aria-label={exhausted?"Submit typed navigation command":"Send question"} type="submit" disabled={busy}><Glyph name="send"/></button>:<button className={"hudMic"+(listening?" isActive":"")} type="button" aria-label={listening?"Pause HudHud listening":micPaused?"Resume HudHud listening":"Start listening"} aria-pressed={listening} onClick={()=>startVoice("manual")} disabled={busy||exhausted}><Glyph name="mic"/></button>}
     <button className="hudEnd" type="button" aria-label="Exit HudHud to Search Home without reopening introduction" title="Exit HudHud" onClick={close}><Glyph name="close"/></button>
+    {(listening||Boolean(liveTranscript.trim()))&&<span className="hudSpeechCascade hudCascadeBelow" aria-hidden="true"><span>{liveTranscript.trim().split(/\s+/).slice(-4).join(" ")}</span> · I can hear you</span>}
    </form>
    {hudHudWordCount(draft)>=175&&<span className="hudInputWordCount" role="status" aria-live="polite">{hudHudWordCount(draft)}/{HUDHUD_MAX_INPUT_WORDS} words</span>}
    {(micAccess==="denied"||micAccess==="needs-tap"||micAccess==="unavailable")&&<div className="hudMicAccessHint" role="status">
