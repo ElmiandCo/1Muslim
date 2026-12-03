@@ -2,6 +2,7 @@ import {hudHudVerifiedPlaceSubject,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-pl
 import {hudHudNamedSceneSubject,hudHudNamedSceneTopics} from "./hudhud-scene-topics";
 import {imageQueryFromHudHud} from "./hudhud-presentation";
 import {hudHudFootwearQuery,hudHudFootwearTopics} from "./hudhud-footwear-visuals";
+import {hudHudRocketBeatPhotoTopics} from "./hudhud-narrated-scene-photo";
 
 /** Public, photo-search-safe subjects for HudHud responses.
  * Only short category/place/entity names reach the image provider.
@@ -134,6 +135,12 @@ export function hudHudImageTopics(question:string,answer:string):string[]{
    /\b(?:1787|1789|united states|american|u\.?s\.?)\b/i.test(question+" "+answer)?"US Constitution":null);
  if(!primary)return [];
  const topics=[primary];
+ // One public, topic-specific source query for each rocket explanation beat.
+ // The 4-query Home budget covers overview + fuel + ignition + thrust; no
+ // personal answer text is forwarded to a provider.
+ for(const focus of hudHudRocketBeatPhotoTopics(question,answer)){
+  if(!topics.includes(focus))topics.push(focus);
+ }
  // Source-backed footwear comparisons need distinct track, tennis, running,
  // and (only if discussed) archive imagery, not one generic sports photo.
  for(const name of hudHudFootwearTopics(question,answer).slice(1)){

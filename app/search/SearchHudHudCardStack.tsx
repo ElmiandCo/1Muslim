@@ -8,7 +8,8 @@ import {hudHudCommandPassage,hudHudCommandScrollDelta} from "../lib/hudhud-comma
 import {chooseHudHudAmbientVisual} from "../lib/hudhud-presenter-plan";
 import {HOME_GALLERY_PHOTOS,safeGalleryUrl} from "./search-home-gallery-data";
 import {useHudHudTopicImages} from "./useHudHudTopicImages";
-import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
+import {selectHudHudNarratedPhoto} from "../lib/hudhud-narrated-scene-photo";
+import {hudHudPhotoIsRelevant} from "../lib/hudhud-media-relevance";
 import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
 import {useHudHudCardPositions} from "../components/useHudHudCardPositions";
 import "./search-magnetic-home.css";
@@ -122,7 +123,7 @@ export default function SearchHudHudCardStack({
  // for swipes. Normal first-run narration ALWAYS returns to membership.
  const [manualReview,setManualReview]=useState<HudHudLine|null>(null);
  const [galleryPage,setGalleryPage]=useState(0);
- const [promotedPhoto,setPromotedPhoto]=useState<NonNullable<HudHudLine["images"]>[number]|null>(null);
+ const [promotedPhoto,setPromotedPhoto]=useState<{sceneIndex:number;photo:NonNullable<HudHudLine["images"]>[number]}|null>(null);
  // Rotate the *existing* Explore photographs only on the idle membership deck.
  // Answer/storyboard media and tier-card placement remain untouched.
  const [galleryCycle,setGalleryCycle]=useState({current:-1,previous:-1});
@@ -179,21 +180,48 @@ export default function SearchHudHudCardStack({
   setGalleryCycle(old=>({current:(Math.max(0,old.current)+direction+count)%count,
    previous:old.current}));
  };
- const topicImages=useHudHudTopicImages(question,hasReply?"":line?.content||"",Boolean(line?.images?.length));
- useEffect(()=>{setGalleryPage(0);setPromotedPhoto(null)},[question,line]);
  const plan=MEMBERSHIPS[selectedPlan]??MEMBERSHIPS[0];
  const scenes=useMemo(()=>line?buildHudHudStoryboard(line):[],[line]);
- const scene=storyboard&&hasReply?scenes[storyboard.sceneIndex]:null;
- // Only show material actually returned by HudHud or a verified scene.
+ // One opening photo cannot satisfy an entire narrated list. Allow the
+ // existing image provider to resolve each numbered beat independently.
+ const hasSceneBeats=scenes.filter(item=>item.kind==="passage").length>1;
+ const topicImages=useHudHudTopicImages(question,line?.content||"",
+  Boolean(line?.images?.length)&&!hasSceneBeats);
+ useEffect(()=>{setGalleryPage(0);setPromotedPhoto(null)},[question,line]);
+ const sceneIndex=storyboard&&hasReply?Math.max(0,Math.min(storyboard.sceneIndex,scenes.length-1)):-1;
+ const scene=sceneIndex>=0?scenes[sceneIndex]:null;
  const narration=(scene?.narration?.trim()||line?.content?.trim()||introText).slice(0,620);
  const activeChar=scene&&(speaking||playbackPaused||Boolean(storyboard?.playing))
   ?Math.max(0,Math.min(scene.narration.length,storyboard?.activeChar??0)):0;
- const provided=line?.images?.[0];
- const sourceImages=(line?.images?.length?line.images:topicImages).filter(image=>
-  Boolean(safeGalleryUrl(image.thumbnailUrl)||safeGalleryUrl(image.imageUrl)));
- const scenePhoto=scene?.kind==="image"||scene?.kind==="image-expanded"?scene.image:
-  scene?.kind==="gallery"?scene.images[0]:null;
- const currentPhoto=promotedPhoto||scenePhoto||provided||selectHudHudScenePhoto(sourceImages,scene?.narration||line?.content||"",question);
+ const sourceImages=useMemo(()=>{
+  const seen=new Set<string>();
+  return [...(line?.images||[]),...topicImages].filter(image=>{
+   const src=safeGalleryUrl(image.thumbnailUrl)||safeGalleryUrl(image.imageUrl);
+   const page=safeGalleryUrl(image.pageUrl);
+   // A precise later beat may not occur in the first words of the full
+   // overview. Validate its title against EACH bounded spoken passage.
+   const relevant=hudHudPhotoIsRelevant(image.title,question,"")||
+    scenes.some(part=>hudHudPhotoIsRelevant(image.title,question,part.narration));
+   if(!src||!page||seen.has(src)||!image.title?.trim()||!relevant)return false;
+   seen.add(src);return true;
+  });
+ },[line?.images,topicImages,question,scenes]);
+ // Each slide has its own source-caption-verified photograph. Never allow
+ // the last manual swipe or an old generic result to override the next bullet.
+ const scenePhotos=useMemo(()=>{
+  const used=new Set<string>();
+  return scenes.map(part=>{
+   const beat=part.narration||question;
+   const preferred=part.kind==="image"||part.kind==="image-expanded"?part.image:
+    part.kind==="gallery"?part.images[0]:null;
+   const selected=preferred&&sourceImages.some(item=>item.imageUrl===preferred.imageUrl)?
+    preferred:selectHudHudNarratedPhoto(sourceImages,beat,question,used);
+   if(selected)used.add(selected.imageUrl);
+   return selected;
+  });
+ },[scenes,sourceImages,question]);
+ const manualPhoto=promotedPhoto?.sceneIndex===sceneIndex?promotedPhoto.photo:null;
+ const currentPhoto=hasReply?(manualPhoto||scenePhotos[sceneIndex]||null):null;
  const photoUrl=safeGalleryUrl(currentPhoto?.thumbnailUrl)||safeGalleryUrl(currentPhoto?.imageUrl);
  const illustration=HOME_GALLERY_PHOTOS.find(photo=>photo.topic===plan.photo)??HOME_GALLERY_PHOTOS[0];
  const ambient=chooseHudHudAmbientVisual(hasReply?(line?.content||narration):plan.atmosphere);
@@ -201,9 +229,11 @@ export default function SearchHudHudCardStack({
  const galleryPhoto=galleryCycle.current<0?illustration:HOME_GALLERY_PHOTOS[galleryCycle.current]||illustration;
  const previousGalleryUrl=galleryCycle.previous<0?null:
   HOME_GALLERY_PHOTOS[galleryCycle.previous]?.imageUrl||null;
- const imageUrl=isAnswerMode?photoUrl:commandCenter&&photoUrl?photoUrl:galleryPhoto.imageUrl;
- const imageLabel=commandCenter&&photoUrl?"HudHud source image · "+(currentPhoto?.source||"Web image"):
-  isAnswerMode?"":"Illustrative · "+galleryPhoto.source;
+ // While HudHud explains a response, NEVER return to the idle carousel.
+ // The car shown during a rocket story was a stale unrelated idle photo.
+ const imageUrl=hasReply?photoUrl:galleryPhoto.imageUrl;
+ const imageLabel=hasReply?(photoUrl?"HudHud source image · "+(currentPhoto?.source||"Web image"):""):
+  "Illustrative · "+galleryPhoto.source;
  const pageCount=sourceImages.length>1?1+Math.ceil((sourceImages.length-1)/3):1;
  const selectedGallery=galleryPage>0?sourceImages.slice(1+(galleryPage-1)*3,1+galleryPage*3):[];
  const goGallery=(direction:number)=>setGalleryPage(old=>Math.min(pageCount-1,Math.max(0,old+direction)));
@@ -218,7 +248,7 @@ export default function SearchHudHudCardStack({
   if(sourceImages.length>1){
    const current=sourceImages.findIndex(item=>item.imageUrl===currentPhoto?.imageUrl);
    const next=(Math.max(0,current)+direction+sourceImages.length)%sourceImages.length;
-   setPromotedPhoto(sourceImages[next]);setGalleryPage(0);
+   setPromotedPhoto({sceneIndex,photo:sourceImages[next]});setGalleryPage(0);
   }
  };
  const status=commandCenter?"HudHud · Command Center":"Explore memberships";
@@ -262,7 +292,7 @@ export default function SearchHudHudCardStack({
    <div className="shcAtmosphere" aria-hidden="true"
     style={{backgroundImage:isAnswerMode?"none":'linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.86)),url("'+(night?ambient.night:ambient.day)+'")'}}/>
    {<div key={isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media-"+selectedPlan} style={allowCardDrag?drag.style("media"):undefined} data-card-dragged={allowCardDrag&&drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"}
-    className="shcPhotoEntrance" aria-label={isAnswerMode?"Swipe through images for this answer":"Membership illustration"}
+    className="shcPhotoEntrance" aria-label={hasReply?"Image for the current HudHud narration point":"Membership illustration"}
     onTouchStart={allowCardDrag?event=>{const touch=event.touches[0];touchStart.current=touch?{x:touch.clientX,y:touch.clientY}:null}:undefined}
     onTouchEnd={allowCardDrag?event=>{const touch=event.changedTouches[0];if(touch)onTouchEnd(touch.clientX,touch.clientY)}:undefined}
     onTouchCancel={()=>{touchStart.current=null}}>
@@ -273,15 +303,15 @@ export default function SearchHudHudCardStack({
        {selectedGallery.map((photo,index)=><button type="button"
         className={"shcGalleryChoice"+(index===0?" shcGalleryTall":"")} key={photo.imageUrl}
         aria-label={"Show "+(photo.title||"source photograph")+" as HudHud's main image"} title={photo.title}
-        onClick={event=>{event.stopPropagation();setPromotedPhoto(photo);setGalleryPage(0)}}>
+        onClick={event=>{event.stopPropagation();setPromotedPhoto({sceneIndex,photo});setGalleryPage(0)}}>
         <img src={safeGalleryUrl(photo.thumbnailUrl)||safeGalleryUrl(photo.imageUrl)||""}
          alt={photo.title||"Relevant source photograph"} loading="lazy" referrerPolicy="no-referrer"/>
        </button>)}
       </div>:
-      imageUrl?<>{previousGalleryUrl&&!isAnswerMode&&!(commandCenter&&photoUrl)&&<img className="shcCyclePrevious" src={previousGalleryUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
-       <img key={imageUrl} className={previousGalleryUrl&&!isAnswerMode&&!(commandCenter&&photoUrl)?"shcCycleCurrent":""} src={imageUrl}
-        alt={isAnswerMode?currentPhoto?.title||"":galleryPhoto.title} loading="eager" referrerPolicy="no-referrer"/></>:
-      <div className="shcPhotoFallback shcBirdFallback" aria-label="HudHud visual companion"><img src="/assets/hudhud-logo.PNG" alt="HudHud white bird with purple accent" loading="eager"/><span>HudHud · your visual companion</span></div>}
+      imageUrl?<>{previousGalleryUrl&&!hasReply&&<img className="shcCyclePrevious" src={previousGalleryUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
+       <img key={imageUrl} className={previousGalleryUrl&&!hasReply?"shcCycleCurrent":""} src={imageUrl}
+        alt={hasReply?currentPhoto?.title||"":galleryPhoto.title} loading="eager" referrerPolicy="no-referrer"/></>:
+      <div className="shcPhotoFallback shcBirdFallback" aria-label={hasReply?"Waiting for a relevant sourced image":"HudHud visual companion"}><img src="/assets/hudhud-logo.PNG" alt="HudHud white bird with purple accent" loading="eager"/><span>{hasReply?"Finding a matching photo for this point":"HudHud · your visual companion"}</span></div>}
      {galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
      {allowCardDrag&&isAnswerMode&&pageCount>1&&<div className="shcGalleryControls">
        <div className="shcGalleryDots" aria-hidden="true">{Array.from({length:pageCount},(_,index)=><i key={index} className={galleryPage===index?"isActive":""}/>)}</div>
