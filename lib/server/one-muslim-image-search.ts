@@ -89,10 +89,17 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  const allowed=isPublicCommonsImageQuery(normalized);
  // Only short, public topics can leave our server for independent providers.
  if(!allowed)throw new SearchProviderError("Only public image topics are supported.",400);
- const {images:brave,error:braveFailure}=await searchBravePhotos(normalized);
+ // The consumer's image lookup has a 10.5s deadline. Source requests
+ // must happen concurrently: serial Brave -> Openverse -> Commons would
+ // always time out on a slow API and leave the huge photo stage empty.
+ // Only public subjects reach these independent, keyless services.
+ const [{images:brave,error:braveFailure},openverse,preloadedCommons]=await Promise.all([
+  searchBravePhotos(normalized),
+  searchOpenversePhotos(normalized),
+  searchCommonsImages(normalized)
+ ]);
  const relevantBrave=countRelevant(brave,normalized);
- const openverse=relevantBrave<10?await searchOpenversePhotos(normalized):[];
- const local=unique([brave,openverse]);
+ const local=unique([brave,openverse,preloadedCommons]);
  const stillMissing=countRelevant(local,normalized)<10;
  // Optional keyed APIs run only when the independent no-key source and Brave
  // cannot find enough relevant images. All three providers are independent;
@@ -106,8 +113,8 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  // Keep existing Commons contract for critical first-source misses, and
  // fall back also when ALL other sources still have fewer than six matches.
  const needsCommons=relevantBrave<6&&isPublicCommonsImageQuery(normalized);
- const commons=(needsCommons||countRelevant(unique([brave,openverse,pexels,unsplash,google]),normalized)<6)?
-  await searchCommonsImages(normalized):[];
+ const commons=needsCommons||countRelevant(unique([brave,openverse,pexels,unsplash,google]),normalized)<6?
+  preloadedCommons:[];
  const candidates=unique([brave,openverse,pexels,unsplash,commons,google]);
  const results=rankHudHudImageResults(candidates,normalized).slice(0,15);
  if(!results.length&&braveFailure&&
