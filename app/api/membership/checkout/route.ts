@@ -6,9 +6,28 @@ import {buildMembershipCheckoutItems,firstMonthCoupon,firstMonthEligible,
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 const noStore={"Cache-Control":"no-store"};
+let checkoutSetupLogged=false;
 
+// Do not expose or record secret values. This log is intended to distinguish
+// incorrect Stripe credential formats from missing webhook setup in Vercel.
+function logUnavailableCheckoutConfiguration(){
+ if(checkoutSetupLogged)return;
+ checkoutSetupLogged=true;
+ const key=process.env.STRIPE_SECRET_KEY||"";
+ const webhook=process.env.STRIPE_WEBHOOK_SECRET||"";
+ console.warn("[1muslim:membership-checkout] configuration disabled",{
+  apiKeyPresent:Boolean(key),
+  apiKeyAcceptedFormat:/^sk_(test|live)_/.test(key),
+  apiKeyRestrictedFormat:/^rk_(test|live)_/.test(key),
+  webhookSecretPresent:Boolean(webhook),
+  webhookSigningSecretFormat:/^whsec_/.test(webhook),
+  liveActivationFlag:process.env.MEMBERSHIP_LIVE_CHECKOUT_ENABLED==="true",
+  vercelEnvironment:process.env.VERCEL_ENV||"unknown"
+ });
+}
 export async function GET(){
  const config=membershipConfig();
+ if(!config.enabled)logUnavailableCheckoutConfiguration();
  return NextResponse.json({enabled:config.enabled,reason:config.reason},{headers:noStore});
 }
 export async function POST(req:Request){
