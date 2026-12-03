@@ -3,27 +3,6 @@ import {useEffect,useRef,useState,type KeyboardEvent,type PointerEvent} from "re
 import {gameAnalogVector,type GameAnalogVector} from "../lib/game-analog-motion";
 import {sendHudHudGameControl,type HudHudGameControl} from "../lib/hudhud-game-intent";
 
-type GameKey=Extract<HudHudGameControl,{type:"key"}>["key"];
-type GameAction=Extract<HudHudGameControl,{type:"action"}>["action"];
-const ZERO:GameAnalogVector={x:0,y:0};
-
-/** Holdable altitude controls; releasing a pointer must always release the key. */
-function Hold({label,icon,keyName}:{label:string;icon:string;keyName:GameKey}){
- const down=useRef(false);
- const press=()=>{if(down.current)return;down.current=true;sendHudHudGameControl({type:"key",key:keyName,down:true})};
- const release=()=>{if(!down.current)return;down.current=false;sendHudHudGameControl({type:"key",key:keyName,down:false})};
- useEffect(()=>()=>release(),[]);
- const onDown=(event:PointerEvent<HTMLButtonElement>)=>{if(event.button!==0)return;event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);press()};
- const onKeyDown=(event:KeyboardEvent<HTMLButtonElement>)=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();press()}};
- const onKeyUp=(event:KeyboardEvent<HTMLButtonElement>)=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();release()}};
- return <button type="button" className="shcGameAltitudeButton" aria-label={label} title={label}
-  onPointerDown={onDown} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
-  onKeyDown={onKeyDown} onKeyUp={onKeyUp} onBlur={release}>
-  <span aria-hidden="true">{icon}</span><small>{label}</small>
- </button>;
-}
-
-/** Compact pricing-tile action buttons, not an overlay on the game picture. */
 /** Pricing-style game tile. Boost latches visually; Blaster fires once per tap. */
 function Action({label,icon,action}:{label:string;icon:string;action:"boost"|"fire"}){
  const [boostSelected,setBoostSelected]=useState(false);
