@@ -30,7 +30,7 @@ export default function MembershipCheckoutPreview(){
      onClick={()=>choose(option.id)}>{tier===option.id?"✓ Selected":"Select plan"}</button>
    </article>)}
   </section>
-  <section className="membershipSponsor" aria-label="Sponsor lifetime access">
+  <section id="sponsor" className="membershipSponsor" aria-label="Sponsor lifetime access">
    <div><span className="membershipEyebrow">SHARE ACCESS</span><h2>Sponsor another member</h2>
     <p>Each $1 sponsorship would fund one additional lifetime Security Access place once payments are enabled. Sponsorship is optional.</p></div>
    <div className="membershipSponsorCounter">
