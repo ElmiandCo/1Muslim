@@ -215,30 +215,39 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    objectUrl=URL.createObjectURL(bytes);
    const player=new Audio(objectUrl);
    player.preload="auto";player.setAttribute("playsinline","");audio=player;
+   let heardAudio=false;
    const played=await new Promise<boolean>(resolve=>{
     let finished=false;
     let startTimer:ReturnType<typeof setTimeout>|null=null;
-    let endTimer:ReturnType<typeof setTimeout>|null=null;
+    let progressTimer:ReturnType<typeof setInterval>|null=null;
+    let lastPosition=0,stillTicks=0;
     const finish=(success:boolean)=>{
      if(finished)return;
      finished=true;
      if(startTimer!==null)clearTimeout(startTimer);
-     if(endTimer!==null)clearTimeout(endTimer);
+     if(progressTimer!==null)clearInterval(progressTimer);
      player.onplaying=null;player.onended=null;player.onerror=null;
      if(!success)player.pause();
      resolve(success);
     };
     settle=finish;
-    // Safari may accept play() but never emit playing/ended after mic use.
-    // Fail visibly, then let the opted-in native voice speak or the user
-    // tap the manual Replay control, instead of hanging on a Pause symbol.
+    // iOS can resolve play() without a single playing event.
     startTimer=window.setTimeout(()=>finish(false),10000);
     player.onplaying=()=>{
      if(epoch!==turn)return;
      if(startTimer!==null){clearTimeout(startTimer);startTimer=null}
-     endTimer=window.setTimeout(()=>finish(false),
-      Math.min(120000,Math.max(14000,text.length*120)));
-     onStart?.();
+     if(!heardAudio){heardAudio=true;onStart?.()}
+     // Measure actual media progress, not elapsed wall time: owners may
+     // pause a scene for an entire class and resume it without timeout.
+     if(progressTimer===null)progressTimer=window.setInterval(()=>{
+      if(epoch!==turn||playbackPaused)return;
+      const at=player.currentTime;
+      if(player.ended||(Number.isFinite(player.duration)&&player.duration>0&&at>=player.duration-.04)){
+       finish(true);return;
+      }
+      if(at>lastPosition+.015){lastPosition=at;stillTicks=0}
+      else if(++stillTicks>=12)finish(false);
+     },1000);
      if(events?.onProgress&&!clock)clock=setInterval(()=>{
       if(epoch!==turn)return;
       events.onProgress?.(player.currentTime*1000,Number.isFinite(player.duration)?player.duration*1000:null);
@@ -248,7 +257,9 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
     void player.play().catch(()=>finish(false));
    });
    settle=null;
-   if(!played&&epoch===turn&&!signal.signal.aborted)return await nativeSpeak(text,turn,onStart,events);
+   // Do not repeat a partly heard sentence in a second voice.
+   if(!played&&!heardAudio&&epoch===turn&&!signal.signal.aborted)
+    return await nativeSpeak(text,turn,onStart,events);
    return played;
   }catch{return epoch===turn&&!signal.signal.aborted?await nativeSpeak(text,turn,onStart,events):false}
   finally{if(clock)clearInterval(clock);if(request===signal)request=null}
