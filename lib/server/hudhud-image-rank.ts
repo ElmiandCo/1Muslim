@@ -26,6 +26,8 @@ function matchingTerm(term:string,haystack:string):boolean{
 }
 export function rankHudHudImageResults(items:ImageSearchResult[],query:string):ImageSearchResult[]{
  const terms=tokens(query);
+ // A mammal photo must never turn into a baseball-bat product thumbnail.
+ const batAnimal=/\bbats?\b/i.test(query)&&!/\b(?:baseball|cricket|softball|batting)\b/i.test(query);
  // Only exact, in-source PUBLIC allowlisted queries can use the specific
  // caption alias instead of vague multi-token overlap requirements.
  const publicTopic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(topic=>topic.query===query);
@@ -63,6 +65,8 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
    +(publicPhoto.test(source)?18:0)-(stock.test(source)?110:0)-index*.015;
   return {item,score,relevant};
  }).filter(x=>x.relevant&&!stock.test(x.item.source)&&
+   (!batAnimal||(/\b(?:bats?|fruit bats?|flying fox(?:es)?)\b/i.test(x.item.title)&&
+    !/\b(?:baseball|cricket|softball|batting|batmobile|sports equipment)\b/i.test(x.item.title)))&&
    hudHudPhotoRespectsUserSpecifications(x.item.title,query)&&
    hudHudCarBrandMatches(x.item.title,query)&&
    hudHudFootwearPhotoMatches(x.item.title,query))
