@@ -9,6 +9,11 @@ export const HUDHUD_PUBLIC_PHOTO_TOPICS:readonly HudHudPublicPhotoTopic[]=[
  {id:"dinosaurs",query:"dinosaur fossils museum",spoken:/\bdinosaurs?\b/i,caption:/\bdinosaurs?|fossils?\b/i},
  {id:"chickens",query:"chicken farm poultry",spoken:/\bchickens?\b/i,caption:/\bchickens?|poultry\b/i},
  {id:"lions",query:"lion wildlife safari",spoken:/\blions?\b/i,caption:/\blions?\b/i},
+ {id:"leopards",query:"leopard wildlife safari",spoken:/\bleopards?\b/i,caption:/\bleopards?\b/i},
+ {id:"jaguars",query:"jaguar wildlife nature",spoken:/\bjaguars?\b/i,caption:/\bjaguars?\b/i},
+ {id:"zebras",query:"zebra wildlife safari",spoken:/\bzebras?\b/i,caption:/\bzebras?\b/i},
+ {id:"bears",query:"bear wildlife forest",spoken:/\bbears?\b/i,caption:/\bbears?\b/i},
+ {id:"deer",query:"deer wildlife forest",spoken:/\bdeer\b/i,caption:/\bdeer\b/i},
  {id:"elephants",query:"elephant wildlife",spoken:/\belephants?\b/i,caption:/\belephants?\b/i},
  {id:"hyenas",query:"hyena wildlife",spoken:/\bhyenas?\b/i,caption:/\bhyenas?\b/i},
  {id:"giraffes",query:"giraffe wildlife",spoken:/\bgiraffes?\b/i,caption:/\bgiraffes?\b/i},
@@ -44,8 +49,25 @@ export function hudHudPublicTopicsInAnswer(answer:string,limit=12):HudHudPublicP
   .slice(0,Math.min(limit,12)).map(hit=>hit.topic);
 }
 /** The current exact narration beat (not the original whole question). */
+const ANIMAL_SCENE_IDS=new Set([
+ "ants","birds","dinosaurs","chickens","lions","leopards","jaguars",
+ "zebras","bears","deer","elephants","hyenas","giraffes","cheetahs",
+ "tigers","camels","wolves","penguins","whales","dolphins","bees",
+ "butterflies"
+]);
+const HABITAT_SCENE_IDS=new Set([
+ "forests","rainforests","oceans","mountains","deserts","glaciers"
+]);
 export function hudHudPublicBeatFocus(passage:string):HudHudPublicPhotoTopic|null{
- return hudHudPublicTopicsInAnswer(passage.slice(0,1250),1)[0]||null;
+ const topics=hudHudPublicTopicsInAnswer(passage.slice(0,1250),12);
+ const first=topics[0];
+ if(!first)return null;
+ // A habitat is useful context, but an explicitly discussed animal is more
+ // specific: "Leopards live in forests" and "Mountain lions..." must not
+ // degrade to unrelated generic trees or mountains. Volcanoes remain an
+ // independent subject. All consumers use this identical resolution.
+ return HABITAT_SCENE_IDS.has(first.id)?
+  (topics.find(topic=>ANIMAL_SCENE_IDS.has(topic.id))||first):first;
 }
 
 /** Domestic species take precedence over incidental wild-species contrasts.
