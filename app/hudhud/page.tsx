@@ -994,7 +994,7 @@ function HudHudPageInner(){
      onToggleMic={()=>{if(bargeInActive&&!listening){setMicPaused(true);stopVoice(true);return}startVoice("manual")}}
      onToggleVoice={()=>saveVoice(!readAloud)} onStopSpeaking={()=>cancelStoryboard(true)}/>
    <form className="hudComposer" onSubmit={ask}>
-    {(listening||Boolean(liveTranscript.trim()))&&<span className="hudSpeechCascade hudCascadeAbove" aria-hidden="true">I'm listening <span>{liveTranscript.trim().split(/\s+/).slice(-6).join(" ")}</span></span>
+    {(listening||Boolean(liveTranscript.trim()))&&<span className="hudSpeechCascade hudCascadeAbove" aria-hidden="true">I'm listening <span>{liveTranscript.trim().split(/\s+/).slice(-6).join(" ")}</span></span>}
     <div className={"hudInputPill"+(composerExpanded?" hudInputExpanded":"")}>
      <button className="hudPlus" type="button" aria-label="More HudHud actions" aria-expanded={actionsOpen} onClick={()=>setActionsOpen(!actionsOpen)}><Glyph name="plus"/></button>
      <textarea ref={input} rows={1} inputMode="text" value={draft} maxLength={HUDHUD_MAX_INPUT_CHARS} autoComplete="off" aria-label="Ask HudHud" placeholder={exhausted?"Type a navigation command or exit":"Ask HudHud"} onFocus={()=>{setFocused(true);if(autoListening&&!micPaused&&micAccess==="granted")window.setTimeout(()=>startVoice("auto"),0)}} onBlur={()=>setFocused(false)} onChange={event=>setDraft(limitHudHudInput(event.target.value))}
