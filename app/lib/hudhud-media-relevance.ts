@@ -157,7 +157,7 @@ export function hudHudPhotoIsRelevant(title:string,question:string,passage:strin
  if(landmark)return hudHudSourceMatchesSubject(title,landmark);
  // A named screen character/show is not a generic "cartoon" or "Tom"
  // thumbnail. Require the exact composite subject in the source caption.
- const namedPublicTitle=hudHudPublicMediaSubject(passage)||hudHudPublicMediaSubject(question);
+ const namedPublicTitle=hudHudPublicMediaSubject(question);
  if(namedPublicTitle)return hudHudMediaTitleMatchesCaption(title,namedPublicTitle);
  // A verified title must match the concrete PUBLIC subject of the current
  // spoken point even when the question began with another animal/topic.
