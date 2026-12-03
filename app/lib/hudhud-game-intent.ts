@@ -6,7 +6,8 @@ export const HUDHUD_GAME_OPEN_EVENT="1muslim:hudhud-game-open";
 export const HUDHUD_GAME_CONTROL_EVENT="1muslim:hudhud-game-control";
 export type HudHudGameControl =
  | {type:"key";key:"w"|"a"|"s"|"d"|"Space"|"ascend"|"c";down:boolean}
- | {type:"action";action:"fly"|"boost"|"fire"|"shield"|"hand"};
+ | {type:"action";action:"fly"|"boost"|"fire"|"shield"|"hand"}
+ | {type:"analog";x:number;y:number;active:boolean};
 
 export function isHudHudGameLaunchRequest(raw:string):boolean{
  const text=raw.toLowerCase().replace(/[’']/g,"'").replace(/[^\p{L}\p{N}.'\s-]/gu," ").replace(/\s+/g," ").trim();

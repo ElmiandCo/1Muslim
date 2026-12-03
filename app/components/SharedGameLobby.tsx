@@ -61,7 +61,9 @@ function makeRenderer(canvas:HTMLCanvasElement){
  const draw=(vp:M,x:number,y:number,z:number,sx:number,sy:number,sz:number,col:number[],alpha=1,angle=0)=>{const model=mul(mul(translate(x,y,z),rotateY(angle)),scale(sx,sy,sz));gl.uniformMatrix4fv(vpLoc,false,new Float32Array(vp));gl.uniformMatrix4fv(modelLoc,false,new Float32Array(model));gl.uniform4f(colorLoc,col[0],col[1],col[2],alpha);gl.drawElements(gl.TRIANGLES,36,gl.UNSIGNED_SHORT,0)};
  return {gl,draw};
 }
-export default function SharedGameLobby({embedded=false}:{embedded?:boolean}={}){
+export default function SharedGameLobby({embedded=false,onSceneReady,onSceneError}:{embedded?:boolean;onSceneReady?:()=>void;onSceneError?:(message:string)=>void}={}){
+ const sceneReadyCallback=useRef(onSceneReady),sceneErrorCallback=useRef(onSceneError);
+ sceneReadyCallback.current=onSceneReady;sceneErrorCallback.current=onSceneError;
  const [hudVisible,setHudVisible]=useState(true); const hudTimer=useRef<ReturnType<typeof setTimeout>|null>(null); const wakeHud=useCallback(()=>{setHudVisible(true);if(hudTimer.current)clearTimeout(hudTimer.current);hudTimer.current=setTimeout(()=>setHudVisible(false),3000)},[]); useEffect(()=>{wakeHud();return()=>{if(hudTimer.current)clearTimeout(hudTimer.current)}},[wakeHud]);
  const gameRoot=useRef<HTMLElement>(null); const [gameFullscreen,setGameFullscreen]=useState(false);
  // The WebGL render loop mounts once, so read fullscreen through a live ref.
@@ -130,6 +132,7 @@ export default function SharedGameLobby({embedded=false}:{embedded?:boolean}={})
  const [stickPosition,setStickPosition]=useState({x:0,y:0});
  const stickPointer=useRef<number|null>(null);
  const analogMovement=useRef({x:0,y:0});
+ const embeddedAnalogActive=useRef(false);
  const moveStick=(e:React.PointerEvent<HTMLDivElement>)=>{if(stickPointer.current!==e.pointerId)return;const b=e.currentTarget.getBoundingClientRect();const x=Math.max(-1,Math.min(1,(e.clientX-(b.left+b.width/2))/(b.width*.36)));const y=Math.max(-1,Math.min(1,(e.clientY-(b.top+b.height/2))/(b.height*.36)));const length=Math.hypot(x,y);const nx=length>1?x/length:x,ny=length>1?y/length:y;setStickPosition({x:nx,y:ny});analogMovement.current={x:nx,y:ny};keys.current.w=ny<-.22;keys.current.s=ny>.22;keys.current.a=nx<-.22;keys.current.d=nx>.22;};
  const releaseStick=(e:React.PointerEvent<HTMLDivElement>)=>{if(stickPointer.current!==e.pointerId)return;stickPointer.current=null;analogMovement.current={x:0,y:0};setStickPosition({x:0,y:0});for(const k of ["w","a","s","d"])keys.current[k]=false;try{e.currentTarget.releasePointerCapture(e.pointerId)}catch{}};
  const setKey=(k:string,on:boolean)=>{keys.current[k]=on};
@@ -174,13 +177,22 @@ export default function SharedGameLobby({embedded=false}:{embedded?:boolean}={})
    const payload=(event as CustomEvent<HudHudGameControl>).detail;
    if(!payload)return;
    if(payload.type==="key"){keys.current[payload.key]=payload.down;return;}
+   if(payload.type==="analog"){
+    embeddedAnalogActive.current=payload.active;
+    analogMovement.current={x:Math.max(-1,Math.min(1,payload.x)),y:Math.max(-1,Math.min(1,payload.y))};
+    return;
+   }
    if(payload.action==="fly")toggleFly();
    else if(payload.action==="boost")activateBoost();
    else if(payload.action==="fire")fireShot();
    else if(payload.action==="shield")setShield(value=>!value);
    else if(payload.action==="hand"){const raised=emoteUntil.current===Infinity;setEmote(raised?"none":"hand");emoteUntil.current=raised?0:Infinity;}
   };
-  const reset=()=>{for(const key of ["w","a","s","d","Space","ascend","c"])keys.current[key]=false;};
+  const reset=()=>{
+   for(const key of ["w","a","s","d","Space","ascend","c"])keys.current[key]=false;
+   embeddedAnalogActive.current=false;
+   analogMovement.current={x:0,y:0};
+  };
   const visibility=()=>{if(document.hidden)reset()};
   window.addEventListener(HUDHUD_GAME_CONTROL_EVENT,control);
   window.addEventListener("blur",reset);
@@ -217,10 +229,11 @@ export default function SharedGameLobby({embedded=false}:{embedded?:boolean}={})
  useEffect(()=>{
   const node=canvas.current;if(!node)return;
   let renderer:ReturnType<typeof makeRenderer>;
-  try{renderer=makeRenderer(node)}catch(e){setError(e instanceof Error?e.message:"WebGL initialization failed");return}
-  if(!renderer){setError("WebGL is unavailable on this device.");return}
+  try{renderer=makeRenderer(node)}catch(e){const message=e instanceof Error?e.message:"WebGL initialization failed";setError(message);sceneErrorCallback.current?.(message);return}
+  if(!renderer){const message="WebGL is unavailable on this device.";setError(message);sceneErrorCallback.current?.(message);return}
   const {gl,draw}=renderer;let frame=0,prev=performance.now(),velocity=0,wasNear=false,crashUntil=0;
   let chaseCamera:[number,number,number]|null=null;
+  let firstGameFrameDrawn=false;
   const render=(now:number)=>{
    const dt=clamp((now-prev)/1000,0,.05);prev=now;
    const p=local.current,k=keys.current;
@@ -243,7 +256,7 @@ export default function SharedGameLobby({embedded=false}:{embedded?:boolean}={})
 
    if(downed&&now>=knockdownUntil.current)setDowned(false);
    for(const [identity,el] of voiceTracks.current){const peer=Array.from(peerRef.current.values()).find(other=>other.userId===identity&&now-other.seen<12000&&(other.world||"Today")===(p.world||"Today"));const feet=peer?distance(p,peer)*3.28084:Infinity;el.volume=audioRoomLocked?1:feet<=200?1:feet<=300?1-(feet-200)*.005:feet<=400?.5-(feet-300)*.005:0;}
-   const stick=stickPointer.current!==null?analogMovement.current:null;
+   const stick=stickPointer.current!==null||(embedded&&embeddedAnalogActive.current)?analogMovement.current:null;
    const moving=now<knockdownUntil.current?0:stick?-stick.y:Number(!!(k.w||k.ArrowUp))-Number(!!(k.s||k.ArrowDown));
    const strafing=now<knockdownUntil.current?0:stick?-stick.x:Number(!!(k.a||k.ArrowLeft))-Number(!!(k.d||k.ArrowRight));
    const lunar=moonModeRef.current.walking;
@@ -1024,6 +1037,7 @@ export default function SharedGameLobby({embedded=false}:{embedded?:boolean}={})
     if(lunar||futureWorldRef.current||propheticWorldRef.current){if(panel.current)panel.current.style.display="none";if(portalLabel.current)portalLabel.current.style.display="none";}
     else{updateOverlay(panel.current,projLive,distance(p,{x:-18.3,z:0}),75);updateOverlay(portalLabel.current,projPortal,distance(p,{x:95,z:0}),160);}
    }
+   if(!firstGameFrameDrawn){firstGameFrameDrawn=true;sceneReadyCallback.current?.()}
    frame=requestAnimationFrame(render);
   };
   frame=requestAnimationFrame(render);return()=>cancelAnimationFrame(frame);

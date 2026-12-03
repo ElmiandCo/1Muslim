@@ -3,7 +3,6 @@
 import {useEffect,useMemo,useRef,useState,type CSSProperties,type PointerEvent as ReactPointerEvent,type KeyboardEvent as ReactKeyboardEvent} from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import {createPortal} from "react-dom";
 import HudHudGameControls from "../components/HudHudGameControls";
 import {HUDHUD_GAME_OPEN_EVENT} from "../lib/hudhud-game-intent";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
@@ -537,29 +536,38 @@ export default function SearchHudHudCardStack({
 
  // Only an explicitly recognized spoken/typed HudHud request opens this game.
  // The existing slideshow remains mounted and returns after Exit Game.
- const [hudhudGamePhase,setHudHudGamePhase]=useState<"off"|"intro"|"playing"|"closing">("off");
+ const [hudhudGamePhase,setHudHudGamePhase]=useState<"off"|"intro"|"revealing"|"playing"|"closing">("off");
+ const [gameSceneReady,setGameSceneReady]=useState(false);
+ const [gameSceneError,setGameSceneError]=useState("");
+ const [introMinimumDone,setIntroMinimumDone]=useState(false);
+ // Only an explicit HudHud request starts a new play session. The original
+ // photo, pricing controls and full slideshow remain mounted behind the game.
  useEffect(()=>{
-  const open=()=>setHudHudGamePhase(current=>current==="off"?"intro":current);
+  const open=()=>{
+   if(hudhudGamePhase!=="off")return;
+   setGameSceneReady(false);setGameSceneError("");setIntroMinimumDone(false);
+   setHudHudGamePhase("intro");
+  };
   window.addEventListener(HUDHUD_GAME_OPEN_EVENT,open);
   return()=>window.removeEventListener(HUDHUD_GAME_OPEN_EVENT,open);
- },[]);
+ },[hudhudGamePhase]);
  useEffect(()=>{
-  if(hudhudGamePhase!=="intro"&&hudhudGamePhase!=="closing")return;
-  const timer=window.setTimeout(()=>setHudHudGamePhase(hudhudGamePhase==="intro"?"playing":"off"),
-    hudhudGamePhase==="intro"?3000:650);
+  const duration=hudhudGamePhase==="intro"?1950:hudhudGamePhase==="revealing"?410:
+   hudhudGamePhase==="closing"?2300:0;
+  if(!duration)return;
+  const timer=window.setTimeout(()=>{
+   if(hudhudGamePhase==="intro")setIntroMinimumDone(true);
+   else setHudHudGamePhase(hudhudGamePhase==="revealing"?"playing":"off");
+  },duration);
   return()=>window.clearTimeout(timer);
  },[hudhudGamePhase]);
+ useEffect(()=>{
+  if(hudhudGamePhase==="intro"&&introMinimumDone&&(gameSceneReady||gameSceneError))
+   setHudHudGamePhase("revealing");
+ },[hudhudGamePhase,introMinimumDone,gameSceneReady,gameSceneError]);
  const gameShowing=hudhudGamePhase!=="off";
- const exitGame=()=>setHudHudGamePhase("closing");
+ const exitGame=()=>setHudHudGamePhase(current=>current==="off"||current==="closing"?current:"closing");
  return <>
- {hudhudGamePhase==="intro"&&typeof document!=="undefined"&&createPortal(<div className="shcGameIntro" role="status"
-  aria-label="Opening 1Muslim.Live game" aria-live="polite">
-  <div className="shcGameIntroBrand" aria-hidden="true">
-   <span className="shcGameIntroName"><span className="shcGameIntroWord">ONE</span><span className="shcGameIntroDigit">1</span></span>
-   <span>Muslim</span>
-   <span className="shcGameIntroDomain"><span className="shcGameIntroCom">.com</span><span className="shcGameIntroLive">.Live</span></span>
-  </div>
- </div>,document.body)}
  <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot"
  onPointerDownCapture={event=>{
   if(completedPresentation?.line!==line)return;
@@ -632,8 +640,23 @@ export default function SearchHudHudCardStack({
        </div>
       </div>}
      {gameShowing&&<div className="shcGameMedia" aria-label="One Muslim game third-person scene">
-      <div className="shcGameMount"><HudHudEmbeddedWorld embedded/></div>
+      <div className="shcGameMount"><HudHudEmbeddedWorld embedded onSceneReady={()=>setGameSceneReady(true)}
+       onSceneError={message=>setGameSceneError(message)}/></div>
+      {gameSceneError&&<div className="shcGameRenderError" role="alert">
+       <strong>Game graphics are unavailable</strong><span>{gameSceneError}</span>
+       <span>Tap × below to return to HudHud.</span></div>}
      </div>}
+     {(hudhudGamePhase==="intro"||hudhudGamePhase==="revealing"||hudhudGamePhase==="closing")&&
+      <div key={hudhudGamePhase==="closing"?"exit-intro":"entry-intro"} className="shcGameIntro"
+       data-direction={hudhudGamePhase} aria-label="One Muslim game cinematic transition">
+       <div className="shcGameIntroBrand" aria-hidden="true">
+        <span className="shcGameIntroName"><span className="shcGameIntroWord">ONE</span><span className="shcGameIntroDigit">1</span></span>
+        <span>Muslim</span>
+        <span className="shcGameIntroDomain"><span className="shcGameIntroCom">.com</span><span className="shcGameIntroLive">.Live</span></span>
+       </div>
+       {hudhudGamePhase==="intro"&&introMinimumDone&&!gameSceneReady&&!gameSceneError&&
+        <small className="shcGamePreparing" role="status">Preparing your world…</small>}
+      </div>}
     </div>
    </div>}
    <div key="tier-copy" className="shcVoiceEntrance" style={allowCardDrag?drag.style("text"):undefined} data-card-dragged={allowCardDrag&&drag.moved("text")?"true":"false"} data-card-dragging={drag.dragging==="text"?"true":"false"} data-card-landing={drag.landing.text||"none"} onPointerDownCapture={allowCardDrag?()=>drag.setFront("text"):undefined}>
@@ -666,8 +689,8 @@ export default function SearchHudHudCardStack({
        </button>}
      </div>
      {gameShowing?<div className="shcVoiceCopy shcGameCommandCopy" role="status">
-       <strong>Welcome to 1Muslim Adventure</strong>
-       <p>Explore the world with your character. Use the controls below to move, fly, jump or act. Drag the scene to look around. Exit Game returns to HudHud and your membership cards.</p>
+       <strong>1Muslim Adventure is ready</strong>
+       <p>Move with the analog stick or drag the scene to look around. Tap × to return to HudHud.</p>
       </div>:
       welcomeActive&&welcomeText&&!hasReply&&!commandCenter?<div className="shcVoiceCopy shcWelcomeCopy" aria-live="polite">
        <p><mark>{welcomeText.slice(0,Math.min(welcomeText.length,welcomeChars))}</mark><span>{welcomeText.slice(Math.min(welcomeText.length,welcomeChars),Math.min(welcomeText.length,Math.max(12,welcomeChars+32)))}</span></p>
@@ -748,7 +771,7 @@ export default function SearchHudHudCardStack({
       </span>}
     </div>
    </div>
-   {!gameShowing&&!isAnswerMode&&<nav className="shcTierChooser" aria-label="Explore 1Muslim membership tiers">
+   {!isAnswerMode&&<nav className="shcTierChooser" aria-label="Explore 1Muslim membership tiers">
     {MEMBERSHIPS.map((tier,index)=><button type="button" key={tier.id}
      className={"shcTierButton"+(index===selectedPlan?" shcTierActive":"")}
      aria-pressed={index===selectedPlan} onClick={()=>{setSelectedPlan(index);setOpenedOffer(index)}}>
