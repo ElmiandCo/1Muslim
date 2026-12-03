@@ -116,10 +116,10 @@ export async function GET(request:NextRequest){
  if(cached&&Date.now()-cached.time<120000)return NextResponse.json({videos:cached.videos});
  try{
   // This is a curated library; unapproved uploads never become AI media.
-  let data:Array<{video_id:string|null;title:string|null}>=[];
+  let data:Array<{video_id:string|null;title:string|null;categories?:string[]|null}>=[];
   try{
    const result=await adminDb().from("islamic_video_registry")
-    .select("video_id,title").eq("status","approved")
+    .select("video_id,title,categories").eq("status","approved")
     .ilike("title","%"+key.replace(/[%_]/g,"")+"%").limit(80);
    if(!result.error)data=result.data||[];
   }catch{/* Continue with the public video provider when DeepWatch is unavailable. */}
@@ -150,7 +150,9 @@ export async function GET(request:NextRequest){
      source:"Approved DeepWatch" as const,
      url:"https://www.youtube.com/watch?v="+row.video_id,
      thumbnail:"https://i.ytimg.com/vi/"+row.video_id+"/hqdefault.jpg",
-     ...curatedVideoMeta(row.video_id as string)
+     ...curatedVideoMeta(row.video_id as string),
+     ...(row.categories?.some(value=>/\bshorts?\b/i.test(value))||
+      /#shorts?\b/i.test(row.title||"")?{format:"short" as const}:{})
     }));
   // Only if the curated library has no topical match, use strict-SafeSearch
   // web video results. We embed a real, source-linked YouTube upload; no fake
