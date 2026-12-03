@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {hudHudPublicTopicsInAnswer,hudHudPublicBeatFocus} from "../app/lib/hudhud-public-scene-topics.ts";
+import {hudHudPublicTopicsInAnswer,hudHudPublicBeatFocus,hudHudDomesticBeatFocus} from "../app/lib/hudhud-public-scene-topics.ts";
+import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
 import {buildHudHudSceneVisuals} from "../app/lib/hudhud-scene-visual.ts";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 
@@ -64,4 +65,35 @@ test("subject alias checks do not require irrelevant search query filler words",
   assert.equal(match?.id,topic);
   assert.equal(match?.caption.test(caption),true);
  }
+});
+
+test("domestic cats and dogs retain precedence over incidental wild-species comparisons",()=>{
+ const comparisons=[
+  ["Cats are different from lions.","Domestic cat portrait","Lion stalking prey","cats"],
+  ["Dogs and wolves are related.","Golden retriever dog","Gray wolf in forest","dogs"]
+ ];
+ const relevance=hudHudMediaTestModules().relevance;
+ for(const [beat,goodTitle,badTitle,expected] of comparisons){
+  assert.equal(hudHudDomesticBeatFocus(beat),expected);
+  assert.equal(buildHudHudSceneVisuals([{kind:"passage",narration:beat}])[0].topic,expected);
+  assert.equal(relevance.hudHudPhotoIsRelevant(goodTitle,"Explain wild and domestic animals",beat),true);
+  assert.equal(relevance.hudHudPhotoIsRelevant(badTitle,"Explain wild and domestic animals",beat),false);
+ }
+});
+test("provider ranking preserves explicit bee and butterfly caption aliases, not stock or unrelated photos",()=>{
+ const ranked=hudHudMediaTestModules().rank.rankHudHudImageResults;
+ const publicTopics=hudHudPublicTopicsInAnswer("Bees and butterflies pollinate flowers.");
+ const build=(title,slug,source="commons.wikimedia.org")=>({
+  title,imageUrl:"https://images.example.org/"+slug+".jpg",
+  thumbnailUrl:"https://images.example.org/tn-"+slug+".jpg",
+  pageUrl:"https://commons.wikimedia.org/wiki/File:"+slug+".jpg",source,
+  width:1280,height:900
+ });
+ const bee=publicTopics.find(x=>x.id==="bees");
+ const butterfly=publicTopics.find(x=>x.id==="butterflies");
+ assert.ok(bee&&butterfly);
+ assert.deepEqual(ranked([build("Bee close-up","bee"),build("Lion wildlife","lion")],bee.query).map(x=>x.title),["Bee close-up"]);
+ assert.deepEqual(ranked([build("Butterflies on flowers","butterfly"),build("Elephant wildlife","elephant")],butterfly.query).map(x=>x.title),["Butterflies on flowers"]);
+ assert.deepEqual(ranked([build("Bee close-up","bee-stock","shutterstock")],bee.query),[]);
+ assert.deepEqual(ranked([build("Bee close-up","bee")],"completely different arbitrary topic"),[]);
 });
