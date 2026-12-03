@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {hudHudPublicTopicsInAnswer,hudHudPublicBeatFocus} from "../app/lib/hudhud-public-scene-topics.ts";
+import {buildHudHudSceneVisuals} from "../app/lib/hudhud-scene-visual.ts";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 
 test("every paragraph, list item and numbered point can contribute its own exact public scene subject",()=>{
@@ -37,4 +38,30 @@ test("image retrieval AND downstream image acceptance use the current narration 
  assert.match(hook,/decision\.topics\.slice\(0,10\)/);
  assert.match(hook,/Math\.min\(3,subjects\.length\)/);
  assert.match(hook,/inflight\.get\(key\)/);
+});
+
+test("category and relevance both choose the first-mentioned elephant, not the later lion",()=>{
+ const beat="Elephants and lions live in African grasslands.";
+ assert.equal(hudHudPublicBeatFocus(beat)?.id,"elephants");
+ const [scene]=buildHudHudSceneVisuals([{kind:"passage",narration:beat}]);
+ assert.equal(scene.topic,"elephants");
+ assert.equal(hudHudPublicBeatFocus(beat)?.caption.test("Elephant matriarch in grassland"),true);
+ assert.equal(hudHudPublicBeatFocus(beat)?.caption.test("Lion stalking prey"),false);
+});
+test("subject alias checks do not require irrelevant search query filler words",()=>{
+ const examples=[
+  ["A bee visits a flower","Bee close-up","bees"],
+  ["Butterflies emerge from cocoons","Butterflies on flowers","butterflies"],
+  ["Volcanoes can erupt","Volcano eruption","volcanoes"],
+  ["An ant warned the others","Ant colony","ants"]
+ ];
+ const relevant=read("app/lib/hudhud-media-relevance.ts");
+ const hook=read("app/search/useHudHudTopicImages.ts");
+ assert.match(relevant,/if\(beatSubject\)return beatSubject\.caption\.test\(title\)/);
+ assert.match(hook,/publicTopic\.caption\.test\(photo\.title\)/);
+ for(const [beat,caption,topic] of examples){
+  const match=hudHudPublicBeatFocus(beat);
+  assert.equal(match?.id,topic);
+  assert.equal(match?.caption.test(caption),true);
+ }
 });
