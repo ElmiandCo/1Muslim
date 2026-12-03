@@ -1,7 +1,7 @@
 import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "./hudhud-public-scene-topics.ts";
 import {hudHudSourceMatchesSubject} from "./hudhud-media-relevance.ts";
 import {hudHudVisualKeywordCues,type HudHudKeywordCue} from "./hudhud-visual-keyword-timeline.ts";
-import {hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches} from "./hudhud-screen-media";
+import {hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches} from "./hudhud-screen-media.ts";
 
 /** This is only an in-memory visual decision. The first-party storyboard's
  * activeChar is a real browser speech boundary where supported, otherwise its
