@@ -204,6 +204,13 @@
   grid-template-rows:minmax(160px,1fr) 62px 137px!important;gap:9px!important;
  }
 }
+/* There must be ONE pricing row in photo-first responses. The three
+ * existing live tier buttons are now visible between media and narration,
+ * so suppress the duplicate editorial links beneath the stage. Special
+ * Qur'an/map/video presentations retain their original membership links. */
+.smhPage.smhEditorialFit .shcStableRoot[data-command-passage="true"][data-presenting="true"]:has(.hldDeck:is([data-media="none"],[data-media="photo"],[data-media="topic"],[data-media="generated"])) ~ .shcEditorialOffers{
+ display:none!important;
+}
 /* Important in both day and night: Home uses a white glass command panel.
  * Its explanation, not just the title, MUST be dark and readable. */
 .smhPage.smhEditorialFit .shcStableRoot[data-command-passage="true"]>.shcStack>.shcVoiceEntrance .shcVoiceFloat{
