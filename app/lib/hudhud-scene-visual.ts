@@ -1,5 +1,5 @@
 import {HOME_GALLERY_PHOTOS,safeGalleryUrl,type GalleryPhoto} from "../search/search-home-gallery-data.ts";
-import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "./hudhud-public-scene-topics";
+import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "./hudhud-public-scene-topics.ts";
 
 /** Topic-grounded, source-attributed editorial visuals. Never imply a modern
  * photograph is documentation of a Prophet, revelation or historical event.
