@@ -122,11 +122,12 @@
  height:calc(100% - 190px)!important;overflow:visible;
 }
 .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]:has(.hldDeck[data-media="none"]){
- height:auto!important;min-height:155px!important;
+ /* No image yet means a visible photo slot, not a new page-sized article. */
+ height:clamp(465px,70svh,665px)!important;min-height:0!important;
 }
 .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]:has(.hldDeck[data-media="none"])>.shcStack{
- grid-template-rows:0 0 minmax(155px,auto)!important;
- gap:0!important;min-height:155px;
+ grid-template-rows:minmax(190px,1fr) 64px 148px!important;
+ gap:10px!important;min-height:0!important;
 }
 .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .hldDeck[data-media="none"] .hldMedia{
  display:none!important;
@@ -150,35 +151,58 @@
 }
 
 
-/* Compact empty-media answer: the iPhone Search Home must never reserve an
- * enormous blank photo stage when HudHud has not sourced a relevant image.
- * Keep the ORIGINAL live Command Center, member cards, source disclosure,
- * and result list in flow, just like the normal Home. Media-bearing answers
- * retain their existing fixed, edge-to-edge image stage. */
+/* Photo-first invariant for ALL Search Home replies. A missing remote
+ * photo must not turn the Home stage into a full-height text document:
+ * retain the existing image slot (verified image or quiet HudHud placeholder),
+ * pricing buttons, and internally-scrollable Command Center.
+ *
+ * Both guest and member Home are covered; standalone HudHud, Qibla, map
+ * and video rendering retain their specialized presentations. */
 .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck[data-media="none"]){
  display:block!important;
- height:auto!important;min-height:0!important;max-height:none!important;
- margin:8px auto 10px!important;overflow:visible!important;
+ height:clamp(465px,70svh,665px)!important;
+ min-height:0!important;max-height:none!important;
+ margin:6px auto 14px!important;overflow:visible!important;
 }
 .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck[data-media="none"])>.shcStack{
- display:flex!important;flex-direction:column!important;
- height:auto!important;min-height:0!important;max-height:none!important;
- gap:0!important;padding:0!important;overflow:visible!important;
-}
-.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck[data-media="none"])>.shcStack>.shcPhotoEntrance,
-.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck[data-media="none"])>.shcStack>.shcTierChooser{
- display:none!important;
-}
-.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck[data-media="none"])>.shcStack>.shcVoiceEntrance{
- display:block!important;flex:0 0 auto!important;
- position:relative!important;inset:auto!important;
- width:100%!important;height:clamp(145px,21svh,190px)!important;
- min-height:145px!important;max-height:190px!important;
- transform:none!important;opacity:1!important;visibility:visible!important;
- pointer-events:auto!important;border-radius:20px;
+ display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+ grid-template-rows:minmax(190px,1fr) 64px 148px!important;
+ height:100%!important;min-height:0!important;
+ gap:10px!important;padding:0!important;overflow:visible!important;
 }
 .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck[data-media="none"])>.shcStoryOverlay{
- display:none!important;
+ display:none!important;pointer-events:none!important;
+}
+/* Under a simple sourced photograph or while the next relevant photograph
+ * is loading, keep the real top image and the pricing row in front. The
+ * overlay still owns special media such as Qur'an, Qibla, maps and video. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck:is([data-media="none"],[data-media="photo"],[data-media="topic"],[data-media="generated"]))>.shcStack{
+ opacity:1!important;visibility:visible!important;z-index:8!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck:is([data-media="none"],[data-media="photo"],[data-media="topic"],[data-media="generated"]))>.shcStack>:is(.shcPhotoEntrance,.shcTierChooser,.shcVoiceEntrance){
+ display:block;opacity:1!important;visibility:visible!important;
+ pointer-events:auto!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-command-passage="true"]>.shcStack>.shcVoiceEntrance{
+ height:100%!important;max-height:100%!important;min-height:0!important;
+ overflow:hidden!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-command-passage="true"]>.shcStack>.shcVoiceEntrance .shcVoiceFloat{
+ height:100%!important;min-height:0!important;max-height:100%!important;
+ overflow:hidden!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-command-passage="true"] .shcCommandCopy{
+ min-height:0!important;flex:1 1 auto!important;
+ max-height:100%!important;overflow-x:hidden!important;overflow-y:auto!important;
+ overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+}
+@media(max-width:650px){
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck[data-media="none"]){
+  height:clamp(452px,70svh,605px)!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck[data-media="none"])>.shcStack{
+  grid-template-rows:minmax(160px,1fr) 62px 137px!important;gap:9px!important;
+ }
 }
 /* Important in both day and night: Home uses a white glass command panel.
  * Its explanation, not just the title, MUST be dark and readable. */
