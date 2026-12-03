@@ -341,7 +341,7 @@ export default function HudHudLayeredPresentation({
    else ready();
   }
   return()=>{live=false;img.onload=null;img.onerror=null};
- },[photo?.src]);
+ },[photo?.src,presentationKey]);
  useEffect(()=>{
   const next=perScenePhotos[visualIndex+1];
   if(!next?.src)return;
