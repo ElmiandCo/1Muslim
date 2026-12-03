@@ -20,6 +20,7 @@ import {hudHudPhotoMatchesSpokenCue,hudHudSpokenCueAtChar} from "../lib/hudhud-s
 import {hudHudPhotoIsRelevant} from "../lib/hudhud-media-relevance";
 import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
 import HudHudPillarStage from "../components/HudHudPillarStage";
+import HudHudPhotoBrandOverlay from "../components/HudHudPhotoBrandOverlay";
 import {hudHudPillarCard} from "../lib/hudhud-pillar-card";
 import {useHudHudCardPositions} from "../components/useHudHudCardPositions";
 import "./search-magnetic-home.css";
@@ -580,6 +581,11 @@ export default function SearchHudHudCardStack({
        <img src="/assets/hudhud-logo.PNG" alt="HudHud white bird with purple accent" loading="eager"/>
        <span>HudHud · your visual companion</span>
       </div>}
+     {previousGalleryUrl&&!hasReply&&imageUrl!==previousGalleryUrl&&
+      <HudHudPhotoBrandOverlay key={"out-"+previousGalleryUrl}
+       src={previousGalleryUrl} fit="auto" outgoing/>}
+     {imageUrl&&galleryPage===0&&!resetFading&&<HudHudPhotoBrandOverlay
+       key={imageUrl} src={imageUrl} fit="auto"/>}
      {!hasReply&&onIdlePhotoQuery&&<button type="button" className="shcIdleInterestTap"
        aria-label={"Explore "+galleryPhoto.topic+" with HudHud"} title={"Explore "+galleryPhoto.topic}
        onClick={()=>{lastIdleInteraction.current=Date.now();onIdlePhotoQuery(galleryPhoto.query)}}/>}

@@ -3,6 +3,7 @@
 import {useEffect,useMemo,useRef,useState,type KeyboardEvent,type TouchEvent} from "react";
 import ProfileQiblaCompass from "./ProfileQiblaCompass";
 import HudHudExpressionOverlay from "./HudHudExpressionOverlay";
+import HudHudPhotoBrandOverlay from "./HudHudPhotoBrandOverlay";
 import HudHudMovieIcon from "./HudHudMovieIcon";
 import {planHudHudExpressionCue} from "../lib/hudhud-expression-cues";
 import {useHudHudCardPositions,type HudHudCardPositions} from "./useHudHudCardPositions";
@@ -915,6 +916,11 @@ export default function HudHudLayeredPresentation({
         src={photo.src} alt={photo.title||"Relevant source photo"} loading="eager" referrerPolicy="no-referrer"
         onLoad={()=>{lastSettledPicture.current=photo;setLoadedPhotoSrc(photo.src)}}
         onError={()=>imageLoadFailed(photo.src)}/>
+        {previousPicture?.src&&previousPicture.src!==photo.src&&
+         <HudHudPhotoBrandOverlay key={"out-"+previousPicture.src} src={previousPicture.src}
+          fit="contain" outgoing/>}
+        {loadedPhotoSrc===photo.src&&<HudHudPhotoBrandOverlay
+         key={"in-"+photo.src} src={photo.src} fit="contain"/>}
       </div>{photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
     pillarCard?<HudHudPillarStage card={pillarCard}/>:
     alwaysVisualStage&&hudHudPublicMediaSubject(question)?
