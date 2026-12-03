@@ -1,7 +1,8 @@
 "use client";
-import {useCallback,useEffect,useRef,useState} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import styles from "./WebSearchPanel.module.css";
 import {getPrefetchedMemberResults} from "../lib/member-search-handoff";
+import Link from "next/link";
 
 export type GlobalSearchMode="All"|"Web"|"Images"|"Videos"|"News"|"AI Overview";
 type Kind="web"|"news"|"video";
@@ -15,6 +16,18 @@ type SummaryData={
  sources:Array<{number:number;title:string;url:string}>;
  notice?:string;
 };
+/** Split only the cited, actual generated overview into short pieces.
+ * Never synthesize canned labels such as "Stalking" for unrelated queries.
+ * These are excerpt controls, not independent factual claims. */
+function overviewSentences(value:string):string[]{
+ const clean=value.replace(/\s+/g," ").trim();
+ if(!clean)return [];
+ const parts=clean.split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/u).map(x=>x.trim()).filter(Boolean);
+ return (parts.length?parts:[clean]).slice(0,5);
+}
+function snippetTitle(value:string){
+ return value.replace(/^\d+[.)]\s*/,"").replace(/\[\d+\]/g,"").split(/\s+/).slice(0,5).join(" ").replace(/[.,;:!?]+$/,"");
+}
 const titles:Record<GlobalSearchMode,string>={
   All:"Search the world",Web:"Web results",Images:"Images",Videos:"Videos",News:"Latest news","AI Overview":"HudHud AI Overview"
 };
@@ -30,11 +43,14 @@ export default function WebSearchPanel({query,mode="All"}:{query:string;mode?:Gl
   const lastSummaryQuery=useRef("");
   const summaryRequestId=useRef(0);
   const [overviewExpanded,setOverviewExpanded]=useState(false);
+  const [activePoint,setActivePoint]=useState(0);
+  const [overviewImage,setOverviewImage]=useState<ImageItem|null>(null);
+  const [imageFailed,setImageFailed]=useState(false);
   const isImages=mode==="Images";
   const vertical=mode==="News"?"news":mode==="Videos"?"video":mode==="Web"||mode==="AI Overview"?"web":"all";
 
   useEffect(()=>{
-    summaryRequestId.current+=1;setSummary(null);setSummaryError("");setOverviewExpanded(false);lastSummaryQuery.current="";
+    summaryRequestId.current+=1;setSummary(null);setSummaryError("");setOverviewExpanded(false);setActivePoint(0);setOverviewImage(null);setImageFailed(false);lastSummaryQuery.current="";
   },[query]);
   useEffect(()=>{
     if(query.trim().length<2||isImages){setData(null);return;}
@@ -91,11 +107,38 @@ export default function WebSearchPanel({query,mode="All"}:{query:string;mode?:Gl
     lastSummaryQuery.current=query;void summarize();
   },[mode,data,query,summarize]);
 
+  // Source-backed visual for the overview only. This uses the EXISTING
+  // SafeSearch-backed image endpoint; it is optional and never blocks web
+  // results or AI text when a provider is slow or unavailable.
+  useEffect(()=>{
+    if((mode!=="All"&&mode!=="AI Overview")||!summary?.summary||summary.quranContext)return;
+    const controller=new AbortController();
+    setOverviewImage(null);setImageFailed(false);
+    void fetch("/api/web-search/images?q="+encodeURIComponent(query),{
+      cache:"no-store",signal:controller.signal
+    }).then(async res=>{
+      if(!res.ok)throw Error("Image unavailable");
+      return await res.json() as ImageData;
+    }).then(body=>{
+      if(controller.signal.aborted)return;
+      const valid=body.results.find(item=>item.thumbnailUrl&&item.pageUrl&&item.title);
+      setOverviewImage(valid||null);
+    }).catch(()=>{/* Real web search remains usable without an image. */});
+    return()=>controller.abort();
+  },[mode,query,summary?.summary,summary?.quranContext]);
+  const overviewPoints=useMemo(()=>overviewSentences(summary?.summary||""),[summary?.summary]);
+  const visiblePoint=overviewPoints[Math.min(activePoint,Math.max(0,overviewPoints.length-1))]||"";
+  const imageSource=overviewImage?.thumbnailUrl||overviewImage?.imageUrl||"";
+  const videoSource=(data?.results||[]).find(item=>item.kind==="video"&&item.thumbnailUrl);
+  const heroSrc=!imageFailed?(imageSource||videoSource?.thumbnailUrl||""):"";
+  const heroCredit=overviewImage?.source||videoSource?.source||"";
+  const heroLink=overviewImage?.pageUrl||videoSource?.url||"";
+  const overviewHasMore=Boolean(summary?.summary&&overviewPoints.length>1);
+
   if(query.trim().length<2)return null;
   const results=data?.results||[];
   const overviewVisible=mode==="All"||mode==="AI Overview";
   const relatedVideos=mode==="All"?results.filter(item=>item.kind==="video"&&item.thumbnailUrl).slice(0,3):[];
-  const overviewThumbnail=results.find(item=>item.kind==="video"&&item.thumbnailUrl)?.thumbnailUrl;
   const regularResults=mode==="All"&&relatedVideos.length?
     results.filter(item=>!relatedVideos.some(video=>video.url===item.url)):results;
   return <section className={styles.section} aria-label={titles[mode]}>
@@ -115,11 +158,13 @@ export default function WebSearchPanel({query,mode="All"}:{query:string;mode?:Gl
         <span>{data.total} {data.total===1?"result":"results"} from the open web</span>
         <span>Powered by {data.provider||"Brave Search"}</span>
       </div>
+
       {overviewVisible&&<section className={styles.overview} aria-label="HudHud AI Overview">
         <div className={styles.overviewHeading}>
           <span className={styles.aiSpark} aria-hidden="true">✦</span>
           <h2>HudHud AI Overview</h2>
           <span className={styles.aiCaption}>{summary?.quranContext?"Qur’an and web sources":"Based on web sources"}</span>
+          <Link href={"/hudhud?q="+encodeURIComponent(query)} className={styles.askHudHud} aria-label="Explore this search with HudHud">Ask HudHud <span aria-hidden="true">↗</span></Link>
         </div>
         {summaryBusy&&<div className={styles.overviewLoading} role="status"><span>Reading sources and preparing an overview…</span><i/><i/><i/></div>}
         {summary&&<div className={styles.overviewBody}>
@@ -129,14 +174,43 @@ export default function WebSearchPanel({query,mode="All"}:{query:string;mode?:Gl
               {summary.quranContext.citations.map(item=><a key={item.ref} href={item.url} target="_blank" rel="noopener noreferrer">{item.title} ↗</a>)}
             </div>
           </div>}
-          {!summary.quranContext&&overviewThumbnail&&<div className={styles.overviewImage}><img src={overviewThumbnail} alt="" loading="lazy" referrerPolicy="no-referrer"/></div>}
-          {summary.summary&&<div className={overviewExpanded?styles.overviewTextExpanded:styles.overviewTextPreview}><p>{summary.summary}</p></div>}
+          {!!summary.summary&&<>
+            <div className={styles.overviewFeature}>
+              {heroSrc&&<a className={styles.overviewHero} href={heroLink} target="_blank" rel="noopener noreferrer"
+                aria-label={"View source for "+(overviewImage?.title||videoSource?.title||query)}>
+                <img src={heroSrc} alt={overviewImage?.title||videoSource?.title||"Relevant search image"} loading="lazy"
+                 referrerPolicy="no-referrer" onError={()=>setImageFailed(true)}/>
+                <span className={styles.overviewHeroCredit}>{heroCredit||"Source image"} ↗</span>
+              </a>}
+              <div className={styles.takeaway}>
+                <span className={styles.takeawayLabel}><span aria-hidden="true">✓</span> Key takeaway</span>
+                <p>{overviewPoints[0]||summary.summary}</p>
+                <span className={styles.takeawaySupport}>Summary grounded in the linked web sources</span>
+              </div>
+            </div>
+            {overviewHasMore&&<div className={styles.factRail} role="group" aria-label="Explore key points in this overview">
+              {overviewPoints.map((point,index)=><button type="button" key={index} className={index===activePoint?styles.factActive:styles.fact}
+               aria-pressed={index===activePoint} onClick={()=>setActivePoint(index)}>
+                <span className={styles.factNumber}>{String(index+1).padStart(2,"0")}</span>
+                <span>{snippetTitle(point)}</span>
+              </button>)}
+            </div>}
+            {overviewHasMore&&<p className={styles.activeFact} aria-live="polite">{visiblePoint}</p>}
+            {overviewExpanded&&<div className={styles.overviewTextExpanded}><p>{summary.summary}</p></div>}
+          </>}
           {summary.notice&&<p className={styles.overviewNote}>{summary.notice}</p>}
-          {!!summary.sources.length&&(overviewExpanded||summary.summary.length<=200)&&<div className={styles.citations} aria-label="Web sources for this AI overview">
-            {summary.sources.map(item=><a href={item.url} key={item.number} target="_blank" rel="noopener noreferrer">[{item.number}] {item.title}</a>)}
+          {!!summary.sources.length&&<div className={styles.citationSection}>
+            <div className={styles.sourceHeading}><strong>Verified web sources</strong><span>{summary.sources.length} links</span></div>
+            <div className={styles.citations} aria-label="Web sources for this AI overview">
+              {(overviewExpanded?summary.sources:summary.sources.slice(0,2)).map(item=>
+               <a href={item.url} key={item.number} target="_blank" rel="noopener noreferrer">[{item.number}] {item.title} <span aria-hidden="true">↗</span></a>)}
+            </div>
           </div>}
-          {summary.summary.length>200&&<button type="button" className={styles.showMore} onClick={()=>setOverviewExpanded(open=>!open)} aria-expanded={overviewExpanded}>{overviewExpanded?"Show less":"Show more"} <span aria-hidden="true">{overviewExpanded?"⌃":"⌄"}</span></button>}
-          <small className={styles.overviewNote}>Qur’an references are identified separately from AI-generated web information. Verify important details using the linked sources.</small>
+          {(summary.summary.length>200||summary.sources.length>2)&&<button type="button" className={styles.showMore}
+             onClick={()=>setOverviewExpanded(open=>!open)} aria-expanded={overviewExpanded}>
+            {overviewExpanded?"Show less":"Show more & sources"} <span aria-hidden="true">{overviewExpanded?"⌃":"⌄"}</span>
+          </button>}
+          <small className={styles.overviewNote}>AI-generated overview based on linked sources. Check important details. Qur’an references, when present, are identified separately.</small>
         </div>}
         {!summaryBusy&&summaryError&&<div className={styles.overviewUnavailable}>
           <p>HudHud AI Overview isn’t available for this search.</p>
@@ -144,12 +218,13 @@ export default function WebSearchPanel({query,mode="All"}:{query:string;mode?:Gl
         </div>}
       </section>}
       {mode==="All"&&relatedVideos.length>0&&<section className={styles.videoGroup} aria-label="Videos from the web">
-        <h2>Videos</h2><div className={styles.videoGroupRail}>{relatedVideos.map(item=><a key={item.url} href={item.url} target="_blank" rel="noopener noreferrer" className={styles.videoGroupCard}>
+        <div className={styles.resultGroupHeading}><h2><span aria-hidden="true">▶</span> Videos</h2><span>From the open web</span></div><div className={styles.videoGroupRail}>{relatedVideos.map(item=><a key={item.url} href={item.url} target="_blank" rel="noopener noreferrer" className={styles.videoGroupCard}>
           <span className={styles.videoGroupThumbnail}><img src={item.thumbnailUrl} alt="" loading="lazy" referrerPolicy="no-referrer"/><b aria-hidden="true">▶</b></span>
           <strong>{item.title}</strong><small>{item.source}</small>
         </a>)}</div>
       </section>}
       {mode!=="AI Overview"&&<div className={styles.results} aria-label="Worldwide results">
+        {regularResults.length>0&&<div className={styles.resultGroupHeading}><h2>Web results</h2><span>Independent search links ↗</span></div>}
         {regularResults.map(item=><article className={styles.result} key={item.kind+item.url}>
           <div className={styles.site}><span className={styles.globe} aria-hidden="true">{item.kind==="video"?"▶":item.kind==="news"?"◷":"◉"}</span>
             <span>{item.source}<small>{item.url.length>100?item.url.slice(0,100)+"…":item.url}</small></span>{item.kind!=="web"&&<b>{item.kind}</b>}</div>
