@@ -46,14 +46,14 @@ test("photo geometry is constant at every command height; bottom content reflows
    assert.equal(overlayPhoto,initialOverlay,JSON.stringify({base,commandHeight}));
   }
  }
- assert.match(css,/height:calc\(var\(--shc-stage-base\) \+ var\(--shc-command-height\) - var\(--shc-command-base\)\)!important/);
- assert.match(css,/--shc-static-bottom:calc\(232px \+ var\(--shc-command-height\) - 148px\)/);
- assert.match(css,/--shc-static-bottom:calc\(217px \+ var\(--shc-command-height\) - 137px\)/);
- assert.match(css,/grid-template-rows:minmax\(190px,1fr\) 64px var\(--shc-command-height\)!important/);
- assert.match(css,/grid-template-rows:minmax\(160px,1fr\) 62px var\(--shc-command-height\)!important/);
+ assert.match(css,/height:calc\(var\(--shc-stage-base\) \+ var\(--shc-command-expanded-height\) - var\(--shc-command-base\)\)!important/);
+ assert.match(css,/--shc-static-bottom:calc\(232px \+ var\(--shc-command-expanded-height\) - 148px\)/);
+ assert.match(css,/--shc-static-bottom:calc\(217px \+ var\(--shc-command-expanded-height\) - 137px\)/);
+ assert.match(css,/grid-template-rows:minmax\(190px,1fr\) 64px var\(--shc-command-expanded-height\)!important/);
+ assert.match(css,/grid-template-rows:minmax\(160px,1fr\) 62px var\(--shc-command-expanded-height\)!important/);
  assert.match(css,/data-media="none"/);
- assert.match(css,/--shc-command-expanded-height:calc\\(var\\(--shc-command-height\\) \\* 1\\.25\\)/);
- assert.match(css,/\\.shcBirdFallback>span\\{display:none!important\\}/);
+ assert.ok(css.includes("--shc-command-expanded-height:calc(var(--shc-command-height) * 1.25)"));
+ assert.ok(css.includes(".shcBirdFallback>span{display:none!important}"));
  assert.equal(218*1.25-218,54.5,"the default spoken card adds exactly 54.5px below itself");
 });
 
