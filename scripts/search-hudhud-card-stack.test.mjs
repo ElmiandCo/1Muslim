@@ -169,7 +169,7 @@ test("HudHud never reserves a full-height blank visual panel for a reply",()=>{
  assert.match(card,/src="\/assets\/hudhud-logo\.PNG"/);
  assert.match(style,/shcStack\[data-has-reply="true"\]\[data-has-photo="false"\]/);
  assert.match(style,/min-height:128px/);
- assert.match(card,/displayNarration=narration\.replace/);
+ assert.match(card,/displayNarration=\(scene\?\.narration\|\|narration\)\.replace/);
 });
 
 
