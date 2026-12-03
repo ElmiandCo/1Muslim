@@ -452,7 +452,7 @@ export default function SearchHudHudCardStack({
   if(sourceImages.length>1){
    const current=sourceImages.findIndex(item=>item.imageUrl===currentPhoto?.imageUrl);
    const next=(Math.max(0,current)+direction+sourceImages.length)%sourceImages.length;
-   trackUnsplashPhotoSelection(sourceImages[next]);setPromotedPhoto({sceneIndex,photo:sourceImages[next]});setGalleryPage(0);
+   setPromotedPhoto({sceneIndex,photo:sourceImages[next]});setGalleryPage(0);
   }
  };
  const status=commandCenter?"HudHud":"Explore memberships";
