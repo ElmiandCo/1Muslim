@@ -51,19 +51,14 @@
  animation-timing-function:cubic-bezier(.22,.73,.24,1)!important;
 }
 
-/* Keep the outgoing sourced last frame under the original idle image.
- * The latter is not synthetic or swapped in mid-transition. */
-.shcStableRoot .shcPhotoFloat .shcHomeReturnPhotos{
- position:relative;display:block;width:100%;height:100%;
- overflow:hidden;isolation:isolate;border-radius:inherit;
-}
-.shcStableRoot .shcPhotoFloat .shcHomeReturnPhotos :is(.shcHomeReturnPrevious,.shcHomeReturnOriginal){
- position:absolute;inset:0;display:block;width:100%;height:100%;
+/* Keep the outgoing, ALREADY-MOUNTED image element in place and dissolve
+ * the original Home photo above it. Replacing the outgoing <img> node at the
+ * start of a fade can create a single blank Safari paint: never remount it. */
+.shcStableRoot .shcPhotoFloat>img.shcHomeReturnOriginal{
+ position:absolute;inset:0;z-index:2;
+ display:block;width:100%;height:100%;
  object-fit:cover;object-position:center;background:transparent;
-}
-.shcStableRoot .shcHomeReturnPrevious{z-index:0}
-.shcStableRoot .shcHomeReturnOriginal{
- z-index:1;animation:shcCinematicOriginalReturn 1500ms
+ animation:shcCinematicOriginalReturn 1500ms
   cubic-bezier(.22,.73,.24,1) both;
 }
 @keyframes shcCinematicOriginalReturn{
