@@ -34,13 +34,13 @@ function analyzePhoto(image:HTMLImageElement,element:HTMLElement,fit:"cover"|"co
 
 type Props={
  src:string|null|undefined;
- fit?:"cover"|"contain";
+ fit?:"cover"|"contain"|"auto";
  /** Previous photo is visually dissolving away with its source image. */
  outgoing?:boolean;
  enabled?:boolean;
 };
 export default function HudHudPhotoBrandOverlay({
- src,fit="cover",outgoing=false,enabled=true
+ src,fit="auto",outgoing=false,enabled=true
 }:Props){
  const layer=useRef<HTMLSpanElement>(null);
  const [placement,setPlacement]=useState<HudHudBrandPlacement|null>(null);
@@ -56,7 +56,12 @@ export default function HudHudPhotoBrandOverlay({
   const width=frame.getBoundingClientRect().width;
   const height=frame.getBoundingClientRect().height;
   if(width<120||height<110)return;
-  const key=src+"|"+fit+"|"+Math.round(width/35)+"|"+Math.round(height/35);
+  // Signed-in Home uses cover, guest Home sometimes uses contain; inspect
+  // the ACTUAL source image to avoid stamping a white letterbox.
+  const renderedImage=Array.from(frame.children).find(child=>child.tagName==="IMG");
+  const currentFit=fit==="auto"?
+   (renderedImage&&window.getComputedStyle(renderedImage).objectFit==="cover"?"cover":"contain"):fit;
+  const key=src+"|"+currentFit+"|"+Math.round(width/35)+"|"+Math.round(height/35);
   const reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const start=(value:HudHudBrandPlacement|null)=>{
    if(!live||!value)return;
@@ -88,7 +93,7 @@ export default function HudHudPhotoBrandOverlay({
    void decode.then(()=>{
     if(!live)return;
     let zone:HudHudBrandPlacement|null=null;
-    try{zone=analyzePhoto(img,frame,fit)}catch{/* CORS/tainted canvas: no overlay. */}
+    try{zone=analyzePhoto(img,frame,currentFit)}catch{/* CORS/tainted canvas: no overlay. */}
     save(key,zone);
     start(zone);
    });
