@@ -5,6 +5,7 @@ import {hudHudFootwearPhotoMatches} from "./hudhud-footwear-visuals";
 import {hudHudPublicBeatFocus,hudHudDomesticBeatFocus,hudHudNamedBirdCaption} from "./hudhud-public-scene-topics";
 import {hudHudPandasSourceMatches,hudHudPandasSense} from "./hudhud-pandas-sense";
 import {hudHudScreenMediaSeries,hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches,hudHudScreenTitles,hudHudScreenPortraitSubject,hudHudScreenPortraitCaptionMatches,hudHudScreenCastActors} from "./hudhud-screen-media";
+import {hudHudEgyptianCatHeritageContext,hudHudEgyptianCatHeritageTitle} from "./hudhud-heritage-photo";
 
 /** Presentation media editorial gate.
  * A false visual is worse than a text-only slide. Require evidence from
@@ -180,6 +181,11 @@ export function hudHudPhotoIsRelevant(title:string,question:string,passage:strin
  // A verified title must match the concrete PUBLIC subject of the current
  // spoken point even when the question began with another animal/topic.
  // Keep Hira, user specs, footwear, exact car models and landmarks first.
+ // Historical documentary context outranks a domestic-animal token in the
+ // same sentence. A modern cat photo cannot illustrate Bastet or ancient
+ // Egyptian worship; accept only caption-supported historical artifacts.
+ if(hudHudEgyptianCatHeritageContext(question,passage))
+  return hudHudEgyptianCatHeritageTitle(title);
  // A user-specified protected breed must keep its original exact gate.
  // "Savannah cats" must never silently degrade to generic domestic cats.
  if(hudHudPresentationSubject(question)==="savannah-cat")
