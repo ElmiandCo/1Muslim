@@ -21,7 +21,7 @@ test("Search Home uses the same transcript review while leaving search and mic c
  assert.match(home,/setLiveTranscript\(phrase\.trim\(\)\)/);
  assert.doesNotMatch(home,/setSearch\(spoken\);setLiveTranscript\(spoken\)/);
  assert.match(home,/rememberHeard\(followed,"voice"\)/);
- assert.match(home,/rememberHeard\(words,"interruption"\)/);
+ assert.match(home,/rememberHeard\(utterance\|\|words,"interruption"\)/);
  assert.match(home,/<HudHudHeardReview compactHomeMenu listening=\{listening\|\|bargeInActive\}/);
  assert.match(home,/onSubmit=\{submit\}/);
 });
