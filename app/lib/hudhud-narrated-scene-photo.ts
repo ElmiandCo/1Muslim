@@ -1,14 +1,13 @@
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import {hudHudPhotoIsRelevant,hudHudSourceMatchesSubject} from "./hudhud-media-relevance";
 import {hudHudNamedSceneSubject} from "./hudhud-scene-topics";
-import {selectHudHudScenePhoto} from "./hudhud-scene-photo";
 
 /** A deliberately bounded, public-domain vocabulary: never send a user's
  * answer, conversation or personal details to the image provider. Image
  * searches remain the existing consent/rate-limited safe-search requests.
  */
 const ROCKET=/\b(?:rockets?|spacecraft|rocket\s+engines?|launch\s+vehicles?)\b/i;
-const ROCKET_PHOTO=/\b(?:rocket|spacecraft|space\s+launch|launch\s+vehicle|space\s+shuttle|propulsion|thruster)\b/i;
+const ROCKET_PHOTO=/\b(?:rockets?|spacecraft|space\s+launch|launch\s+vehicle|space\s+shuttle|propulsion|thruster)\b/i;
 const FOCUS=[
  {id:"combustion",spoken:/\b(?:ignit(?:e|ed|ion)|combust(?:ion|s|ing)|chambers?|burn(?:s|ing)?|flame)\b/i,
   title:/\b(?:ignit(?:e|ed|ion)|combust(?:ion|s|ing)|chambers?|burn(?:s|ing)?|firing|flame|engine\s+fire)\b/i,
@@ -75,9 +74,18 @@ export function selectHudHudNarratedPhoto(
   // Reuse only an on-topic rocket photo, not a stale generic carousel photo.
   return rockets.find(item=>!usedImages.has(item.imageUrl))||rockets[0];
  }
- const chosen=selectHudHudScenePhoto(eligible,passage,question);
- if(chosen&&!usedImages.has(chosen.imageUrl))return chosen;
- // For equally relevant numbered steps, rotate through other real photos.
- // Never choose novelty over relevance or override an exact named landmark.
- return eligible.find(image=>!usedImages.has(image.imageUrl))||chosen||eligible[0];
+ // For other topics, prefer genuine caption overlap with the CURRENT
+ // numbered point (not just the question). A new beat can use a different
+ // photo when the verified source set contains one.
+ const terms=passage.toLowerCase().replace(/[^a-z0-9]+/g," ").split(" ")
+  .filter(token=>token.length>3&&!/^(?:with|that|this|from|what|where|when|then|them|have|into|your|also|each|these|their|they|there|because)$/.test(token))
+  .slice(0,24);
+ const ranked=[...eligible].sort((a,b)=>{
+  const score=(photo:HudHudImage)=>terms.filter(token=>{
+   const title=photo.title.toLowerCase();
+   return title.includes(token)||token.endsWith("s")&&title.includes(token.slice(0,-1));
+  }).length;
+  return score(b)-score(a);
+ });
+ return ranked.find(image=>!usedImages.has(image.imageUrl))||ranked[0];
 }
