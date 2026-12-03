@@ -7,7 +7,7 @@ const headers={"Cache-Control":"private, no-store"};
 /** Only the documented photo-specific Unsplash event endpoint is reachable.
  * This is NOT an arbitrary external URL fetcher or an image download proxy.
  */
-export function safeUnsplashDownloadLocation(raw:unknown):string|null{
+function safeUnsplashDownloadLocation(raw:unknown):string|null{
  if(typeof raw!=="string"||raw.length>1100)return null;
  try{
   const u=new URL(raw);
