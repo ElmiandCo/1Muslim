@@ -1,0 +1,38 @@
+name: HudHud Overview to Image Relevance
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths:
+      - app/lib/hudhud-public-scene-topics.ts
+      - app/lib/hudhud-media-director.ts
+      - app/lib/hudhud-media-relevance.ts
+      - app/lib/hudhud-scene-visual.ts
+      - app/search/useHudHudTopicImages.ts
+      - app/search/SearchHudHudCardStack.tsx
+      - app/components/HudHudLayeredPresentation.tsx
+      - scripts/hudhud-overview-scene-bridge.test.mjs
+      - .github/workflows/hudhud-overview-scene-bridge.yml
+permissions:
+  contents: read
+jobs:
+  narration-images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Bounded public scene topics and relevance integration
+        run: node --experimental-strip-types --test scripts/hudhud-overview-scene-bridge.test.mjs
+      - name: Existing narrated image regression
+        run: node --test scripts/hudhud-narrated-beat-images.test.mjs scripts/hudhud-media-director.test.mjs
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: Next production build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'ci-placeholder-anon-key' }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-publishable-key' }}
