@@ -14,8 +14,8 @@ test("both guest and member Home default to a permanently anchored card",()=>{
  assert.match(home,/data-magnetic-home=\{editorial&&allowCardDrag/);
 });
 test("fixed Home keeps media anchored while permitting scene-editor swipes",()=>{
- assert.match(home,/onTouchStart=\{allowCardDrag\?event/);
- assert.match(home,/onTouchEnd=\{allowCardDrag\?event/);
+ assert.match(home,/onTouchStart=\{event/);
+ assert.match(home,/onTouchEnd=\{event/);
  assert.match(layered,/staticHomeMedia=Boolean\(cardDrag&&!allowCardDrag\)/);
  assert.match(layered,/onTouchStart=\{touchBegin\}/);
  assert.match(layered,/onTouchEnd=\{touchFinish\}/);
