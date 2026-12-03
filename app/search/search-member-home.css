@@ -584,3 +584,26 @@ html[data-one-chrome="night"] .smhAudioIntroSpeaker,html[data-one-chrome="night"
   font-size:11px;line-height:1.25;
  }
 }
+
+
+/* Dec 3 screenshot: answered Home displayed a ~700px EMPTY spacer between
+ * the spoken Command Center and "Read full answer & verified sources".
+ * The old flex:1 1 auto on .smhResponseSpace stretched the response to the
+ * remaining viewport height even when its actual video/photo/text finished.
+ * Keep the full-height idle Home but make answered responses content-height,
+ * allowing the source disclosure to follow immediately in normal flow.
+ * Pricing, pinned Explore and the image/text card geometry remain unchanged.
+ */
+.smhPage.dsPage.dsHomeMode.smhEditorialFit .smhResponseSpace[data-has-request="true"]{
+ flex:0 0 auto!important;
+ min-height:0!important;
+ height:auto!important;
+}
+.smhPage.dsPage.dsHomeMode.smhEditorialFit .smhResponseSpace[data-has-request="true"] .smhSourceDisclosure{
+ margin-top:8px;
+}
+@media(prefers-reduced-motion:reduce){
+ .smhPage.dsPage.dsHomeMode.smhEditorialFit .smhResponseSpace[data-has-request="true"]{
+  transition:none!important;
+ }
+}
