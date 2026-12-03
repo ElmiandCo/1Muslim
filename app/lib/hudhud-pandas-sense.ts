@@ -10,7 +10,7 @@
 export type HudHudPandasSense="animal"|"software"|"unknown"|"conflict";
 const PANDAS=/\bpandas?\b/i;
 const SOFTWARE=/\b(?:python|dataframes?|data[- ]analys(?:is|es)|data science|numpy|jupyter|pip install|read_csv|tabular|programming|data library|software library|csv|pandas\s+library|pandas\s+package|import pandas)\b/i;
-const ANIMAL=/\b(?:giant pandas?|red pandas?|panda\s+(?:bears?|cubs?|animals?|habitat|diet)|pandas?\s+(?:bears?|cubs?|animals?|eat|live)|wildlife|bamboo|zoo|endangered|conservation|bear cubs?|black[- ]and[- ]white bears?|ailuropoda)\b/i;
+const ANIMAL=/\b(?:giant pandas?|red pandas?|panda\s+(?:bears?|cubs?|animals?|habitat|diet)|pandas?\s+(?:bears?|cubs?|animals?|eat|live)|wildlife|animals?|bamboo|zoo|endangered|conservation|bear cubs?|black[- ]and[- ]white bears?|ailuropoda)\b/i;
 const ANIMAL_CAPTION=/\b(?:giant pandas?|red pandas?|panda\s+(?:bears?|cubs?)|bamboo|wildlife|zoo|endangered|conservation|habitat|ailuropoda)\b/i;
 const SOFTWARE_CAPTION=/\b(?:python|pandas?\s+(?:dataframes?|library|api|package|tutorial)|dataframes?|jupyter|numpy|csv|spreadsheet|data science|data analysis|tabular|code examples?|screenshot|data table)\b/i;
 export function hudHudPandasSense(question:string,answer=""):HudHudPandasSense|null{
