@@ -40,6 +40,9 @@
 .imageCanvas img{display:block;width:100%;height:100%;object-fit:cover}
 .imageInfo{padding:9px 11px;display:flex;flex-direction:column;gap:5px}
 .imageInfo strong{font-size:12px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.imageTitleLink{color:inherit;text-decoration:none;display:block;min-width:0}
+.imageTitleLink:hover{text-decoration:underline;text-underline-offset:2px}
+.imageTitleLink:focus-visible{outline:2px solid #287a55;outline-offset:2px}
 .imageInfo small{font-size:11px;color:#6c7c73;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .age{display:block;margin-top:7px;font-size:11px;color:#718074}
 @media(max-width:550px){.imageGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.imageInfo{padding:8px}.section{margin-inline:0}}
@@ -205,6 +208,7 @@
  display:grid;grid-template-columns:minmax(0,1.14fr) minmax(0,.86fr);
  gap:14px;align-items:stretch;
 }
+.overviewHeroFrame{position:relative;min-width:0;max-width:100%}
 .overviewHero{
  display:block;position:relative;
  border-radius:18px;overflow:hidden;
