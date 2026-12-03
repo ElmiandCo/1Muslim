@@ -41,7 +41,7 @@
  animation:shcNewCaptionSlide .48s ease-out both;
 }
 .smhPage.smhEditorialFit .shcStableRoot[data-live-captions="true"] .shcLiveWord{
- display:inline;border-radius:5px;box-decoration-break:clone;
+ display:inline-block;border-radius:5px;box-decoration-break:clone;
  -webkit-box-decoration-break:clone;
 }
 .smhPage.smhEditorialFit .shcStableRoot[data-live-captions="true"] .shcLiveWord.isCurrent{
