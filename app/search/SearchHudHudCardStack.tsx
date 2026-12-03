@@ -500,6 +500,12 @@ export default function SearchHudHudCardStack({
  // The car shown during a rocket story was a stale unrelated idle photo.
  const displayedPreview=quickPersonPhoto||pendingPhoto;
  const directedUrl=hasReply?safeGalleryUrl(activeDirectedPhoto?.src):null;
+ const directedSourceImage=directedUrl?sourceImages.find(item=>
+  safeGalleryUrl(item.thumbnailUrl)===directedUrl||
+  safeGalleryUrl(item.imageUrl)===directedUrl)||null:null;
+ // The photo credit MUST follow the exact displayed director frame, not a
+ // different answer/beat that happened to be in the Search image list.
+ const creditedHeroPhoto=manualPhoto||directedSourceImage||currentPhoto;
  const imageUrl=displayedPreview?(safeGalleryUrl(displayedPreview.imageUrl)||directedUrl||photoUrl):
   hasReply?(manualPhoto?photoUrl:directedUrl||photoUrl):preparing&&question.trim()?null:galleryPhoto.imageUrl;
  const lastPainted=paintedHomePhoto.current.line===line?paintedHomePhoto.current.src:null;
@@ -507,7 +513,7 @@ export default function SearchHudHudCardStack({
   (imageUrl!==lastPainted?lastPainted:
    departingHomePhoto?.line===line?departingHomePhoto.src:null):null;
  const imageLabel=displayedPreview?"HudHud source image · "+displayedPreview.source:
-  hasReply?(imageUrl?"HudHud source image · "+(activeDirectedPhoto?.source||currentPhoto?.source||"Web image"):""):
+  hasReply?(imageUrl?"HudHud source image · "+(creditedHeroPhoto?.source||activeDirectedPhoto?.source||"Web image"):""):
   preparing&&question.trim()?"":"Illustrative · "+galleryPhoto.source;
  const pageCount=sourceImages.length>1?1+Math.ceil((sourceImages.length-1)/3):1;
  const selectedGallery=galleryPage>0?sourceImages.slice(1+(galleryPage-1)*3,1+galleryPage*3):[];
@@ -670,8 +676,8 @@ export default function SearchHudHudCardStack({
      {!hasReply&&!quickPersonActive&&!preparing&&onIdlePhotoQuery&&<button type="button" className="shcIdleInterestTap"
        aria-label={"Explore "+galleryPhoto.topic+" with HudHud"} title={"Explore "+galleryPhoto.topic}
        onClick={()=>{lastIdleInteraction.current=Date.now();onIdlePhotoQuery(galleryPhoto.query)}}/>}
-      {galleryPage===0&&(displayedPreview||(hasReply?currentPhoto:galleryPhoto))?.photographerUrl?
-       <UnsplashPhotoCredit photo={displayedPreview||(hasReply?currentPhoto:galleryPhoto)} overlay/>:
+      {galleryPage===0&&(displayedPreview||(hasReply?creditedHeroPhoto:galleryPhoto))?.photographerUrl?
+       <UnsplashPhotoCredit photo={displayedPreview||(hasReply?creditedHeroPhoto:galleryPhoto)} overlay/>:
        galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
      {allowCardDrag&&isAnswerMode&&pageCount>1&&<div className="shcGalleryControls">
        <div className="shcGalleryDots" aria-hidden="true">{Array.from({length:pageCount},(_,index)=><i key={index} className={galleryPage===index?"isActive":""}/>)}</div>
