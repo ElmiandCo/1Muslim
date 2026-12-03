@@ -6,6 +6,7 @@ import {planHudHudMedia} from "../lib/hudhud-media-director";
 import {hudHudCuratedPlacePhotos} from "../lib/hudhud-visual-places";
 import {rankHudHudImageResults} from "../../lib/server/hudhud-image-rank";
 import {hudHudSourceMatchesSubject} from "../lib/hudhud-media-relevance";
+import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "../lib/hudhud-public-scene-topics";
 import type {ImageSearchResponse} from "../../lib/server/one-muslim-image-search";
 
 const cache=new Map<string,{time:number;images:HudHudImage[]}>();
@@ -94,8 +95,12 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
      if(!active)return;
      let images=found.slice(0,imageLimit);
      // Later beats still require source-caption evidence for that keyword.
-     if(index>0)images=images.filter(photo=>
-      hudHudSourceMatchesSubject(photo.title,subject));
+     if(index>0){
+      const publicTopic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(topic=>topic.query===subject);
+      images=images.filter(photo=>publicTopic?
+       publicTopic.caption.test(photo.title):
+       hudHudSourceMatchesSubject(photo.title,subject));
+     }
      results[index]=images;publish();
     }catch{
      if(active){results[index]=[];publish()}
