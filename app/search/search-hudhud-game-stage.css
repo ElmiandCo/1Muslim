@@ -107,3 +107,23 @@
 @media(prefers-reduced-motion:reduce){
  .smhPage.smhEditorialFit .shcStableRoot:not([data-hudhud-game="off"])>.shcStack>.shcGameControls{opacity:1!important}
 }
+
+/* Membership offer state may remain selected when HudHud starts the game.
+ * Its pre-existing large-height !important rules must not resize gameplay. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-offer-active="true"]:not([data-hudhud-game="off"]){
+ height:clamp(525px,76svh,730px)!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-offer-active="true"]:not([data-hudhud-game="off"])>.shcStack{
+ grid-template-rows:minmax(200px,1fr) minmax(141px,auto) 106px!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-offer-active="true"]:not([data-hudhud-game="off"])>.shcStack>.shcVoiceEntrance{
+ height:100%!important;max-height:none!important;grid-row:3!important;
+}
+@media(max-width:540px){
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-offer-active="true"]:not([data-hudhud-game="off"]){
+  height:clamp(550px,80svh,700px)!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-offer-active="true"]:not([data-hudhud-game="off"])>.shcStack{
+  grid-template-rows:minmax(155px,1fr) minmax(149px,auto) 100px!important;
+ }
+}
