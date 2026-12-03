@@ -31,7 +31,8 @@ test("the cards quote actual HudHud reply and scene text, never create a fake na
  assert.match(card,/line\?\.content\?\.trim\(\)/);
  assert.match(card,/scene\?\.narration\?\.trim\(\)/);
  assert.match(card,/buildHudHudStoryboard\(line\)/);
- assert.match(card,/provided=line\?\.images\?\.\[0\]/);
+ assert.match(card,/sourceImages=useMemo/);
+ assert.match(card,/scenePhotos=useMemo/);
  assert.match(card,/safeGalleryUrl\(currentPhoto\?\.thumbnailUrl\)/);
  assert.match(card,/chooseHudHudAmbientVisual\(hasReply\?\(line\?\.content\|\|narration\):plan\.atmosphere\)/);
  assert.match(card,/const status=commandCenter\?"HudHud · Command Center":"Explore memberships"/);
@@ -82,7 +83,7 @@ test("three current membership options render in the real Search Home paired-car
 test("tier presentation is not a fake checkout, speech engine or scripture source",()=>{
  assert.match(card,/HOME_GALLERY_PHOTOS/);
  assert.match(card,/sourcePhoto|currentPhoto/);
- assert.match(card,/scene\?\.kind==="image"/);
+ assert.match(card,/part\.kind==="image"/);
  assert.match(card,/chooseHudHudAmbientVisual\(hasReply\?\(line\?\.content\|\|narration\):plan\.atmosphere\)/);
  assert.doesNotMatch(card,/checkout\.sessions|paymentIntent|fetch\(|new Audio\(/i);
  assert.match(card,/const cycleIdlePhoto=\(direction:number\)=>/);
@@ -118,8 +119,8 @@ test("topic visual results match question and never substitute unrelated Nature 
  const hook=read("app/search/useHudHudTopicImages.ts");
  const extractor=read("app/lib/hudhud-image-subject.ts");
  assert.match(member,/question=\{thinking&&cardReply\?presentationQuestion:request\?\.query\|\|""\}/);
- assert.match(card,/useHudHudTopicImages\(question,hasReply\?"":line\?\.content\|\|""/);
- assert.match(card,/const imageUrl=isAnswerMode\?photoUrl:commandCenter&&photoUrl\?photoUrl:galleryPhoto\.imageUrl/);
+ assert.match(card,/useHudHudTopicImages\(question,line\?\.content\|\|""/);
+ assert.match(card,/const imageUrl=hasReply\?photoUrl:galleryPhoto\.imageUrl/);
  assert.match(card,/style=\{\{backgroundImage:isAnswerMode\?"none"/);
  assert.match(card,/shcPhotoFallback/);
  assert.match(hook,/fetch\("\/api\/web-search\/images\?q="/);
@@ -160,7 +161,7 @@ test("California explanations automatically request topical photographs across s
  assert.match(hook,/rankHudHudImageResults\(payload\.results,subject\)/);
  assert.match(hook,/combined\.length===imageLimit/);
  assert.match(scenes,/selectHudHudScenePhoto/);
- assert.match(card,/selectHudHudScenePhoto\(sourceImages,scene\?\.narration\|\|line\?\.content\|\|""/);
+ assert.match(card,/selectHudHudNarratedPhoto\(sourceImages,beat,question,used\)/);
 });
 test("HudHud never reserves a full-height blank visual panel for a reply",()=>{
  assert.match(card,/data-has-photo=\{imageUrl\?"true":"false"\}/);
