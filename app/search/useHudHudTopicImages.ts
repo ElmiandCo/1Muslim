@@ -49,21 +49,21 @@ function sourcePhotos(subject:string):Promise<HudHudImage[]>{
  */
 export function useHudHudTopicImages(question:string,answer:string,hasVerifiedImages:boolean):HudHudImage[]{
  const decision=useMemo(()=>planHudHudMedia(question,answer),[question,answer]);
+ const blockedMedia=/\b(?:no\s+(?:images?|photos?|pictures?)|without\s+(?:images?|photos?|pictures?)|text[- ]only|don['’]?t\s+show\s+(?:images?|photos?|pictures?)|my|mine|our|ours|private|confidential|password|account\s+(?:number|details)|medical\s+records?|secret|ssn)\b|@/i.test(question);
  // Explore has already retrieved source-linked Brave / Wikimedia images
  // for this exact submitted question. Hand them to HudHud immediately
  // instead of waiting for a duplicate provider search or a catalog entry.
  const visibleSearchResults=useHomeSourcedPhotos(question);
  const shared=useMemo(()=>visibleSearchResults.filter(photo=>{
   const url=safeGalleryUrl(photo.thumbnailUrl)||safeGalleryUrl(photo.imageUrl);
-  return Boolean(!/\b(?:no images?|no photos?|without (?:images?|photos?)|text[- ]only)\b/i.test(question)&&
-   url&&safeGalleryUrl(photo.pageUrl)&&
+  return Boolean(!blockedMedia&&url&&safeGalleryUrl(photo.pageUrl)&&
    hudHudPhotoIsRelevant(photo.title,question,answer)&&
    hudHudApprovedPlaceVisual(url,question,answer,photo.pageUrl));
- }),[visibleSearchResults,question,answer]);
+ }),[visibleSearchResults,question,answer,blockedMedia]);
  // Source-credited real photos of named public places are available on the
  // very first render, regardless of Brave API availability or network delay.
- const curated=useMemo(()=>hasVerifiedImages?[]:hudHudCuratedPlacePhotos(question,answer),
-  [question,answer,hasVerifiedImages]);
+ const curated=useMemo(()=>hasVerifiedImages||blockedMedia?[]:hudHudCuratedPlacePhotos(question,answer),
+  [question,answer,hasVerifiedImages,blockedMedia]);
  // Reviewed location photos outrank unverified provider captions. When we
  // already have a manually checked Hira catalog, do not mix in loosely
  // matched web results: captions cannot prove an unrelated photo's content.
@@ -77,7 +77,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  const skipWeb=Boolean(curated.length||(hasVerifiedImages&&!multipleBeats));
  // The shared Explore photos cover the overview; continue independent
  // numbered-beat searches so the filmstrip still has distinct visuals.
- const subjects=skipWeb?[]:shared.length>=3&&decision.topics.length>1?
+ const subjects=blockedMedia||skipWeb?[]:shared.length>=3&&decision.topics.length>1?
   decision.topics.slice(1,10):decision.topics.slice(0,10);
  const imageLimit=Math.min(30,Math.max(decision.photoTarget,shared.length,1));
  const key=subjects.join("|")+"|"+imageLimit;
