@@ -12,7 +12,7 @@ import type {HudHudOwnAvatar} from "../lib/hudhud-member-actions";
 import "./hudhud-storyboard.css";
 import "./hudhud-focus.css";
 
-export type HudHudImage={title:string;imageUrl:string;thumbnailUrl:string;pageUrl:string;source:string;width?:number;height?:number};
+export type HudHudImage={title:string;imageUrl:string;thumbnailUrl:string;pageUrl:string;source:string;width?:number;height?:number;attribution?:string;photographerUrl?:string;downloadLocation?:string};
 export type HudHudMatch={id:string;kind:string;title:string;href:string;image?:string;description?:string};
 export type HudHudWebResult={title:string;url:string;source:string;description?:string;thumbnailUrl?:string};
 export type HudHudLine={role:"user"|"assistant";content:string;matches?:HudHudMatch[];presentation?:HudHudPresentation;verses?:{key:string;arabic:string;english:string;translation:string;source?:string}[];images?:HudHudImage[];profileAvatar?:HudHudOwnAvatar;webResult?:HudHudWebResult;verifiedHadith?:{verified:true;collection:string;number:string;excerpt:string;sourceUrl:string}};
