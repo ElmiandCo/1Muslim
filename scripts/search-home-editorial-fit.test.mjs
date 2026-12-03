@@ -146,7 +146,7 @@ test("signed-in source Key Passages has readable light paper and keeps narrated 
  assert.match(scrollRule,/background:#f5f8fa/);
  assert.match(scrollRule,/color:#202f3d!important/);
  assert.match(scrollRule,/max-height:62dvh/);
- assert.match(css,/\.smhPage\.smhEditorialFit \.smhSourceDisclosure \.hudStoryArticleSentence\.hudStoryArticleSpoken\{/);
+ assert.match(css,/\.smhPage\.smhEditorialFit \.smhSourceDisclosure \.hudFocusContent \.hudStoryArticleSentence\.hudStoryArticleSpoken\{/);
  assert.match(css,/background:#e2f2eb/);
  assert.match(css,/\.smhPage\.smhEditorialFit \.smhSourceDisclosure \.hudStoryArticleHint\{/);
  assert.match(css,/@media\(forced-colors:active\)/);
