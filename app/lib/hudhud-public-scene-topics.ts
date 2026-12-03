@@ -13,7 +13,7 @@ export const HUDHUD_PUBLIC_PHOTO_TOPICS:readonly HudHudPublicPhotoTopic[]=[
   caption:/\b(?:shahad(?:a|ah)|kalim(?:a|ah)|testimony\s+of\s+faith|declaration\s+of\s+faith)\b/i},
  {id:"salah-prayer",query:"Muslim salah prayer mosque",
   spoken:/\b(?:salah\s*\(?prayer|salat\s*\(?prayer|five\s+daily\s+prayers?)\b/i,
-  caption:/\b(?:salah|salat|muslim\s+prayer|muslims\s+praying|congregational\s+prayer|prayer\s+in\s+(?:a\s+)?mosque)\b/i},
+  caption:/\b(?:salah\s*\(?(?:ritual\s+)?prayer|salah\s+in\s+(?:a\s+)?mosque|salat|muslim\s+prayer|muslims\s+praying|congregational\s+prayer|prayer\s+in\s+(?:a\s+)?mosque)\b/i},
  {id:"zakat",query:"Zakat Islamic charitable giving",
   spoken:/\b(?:zakat|zakah|zakaat)\b/i,
   caption:/\b(?:zakat|zakah|zakaat|islamic\s+(?:charity|alms|giving))\b/i},
