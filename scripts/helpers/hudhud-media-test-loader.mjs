@@ -19,6 +19,11 @@ function load(path){
    "./hudhud-public-scene-topics.ts":"app/lib/hudhud-public-scene-topics.ts",
    "./hudhud-scene-topics.ts":"app/lib/hudhud-scene-topics.ts"
   },
+  "app/lib/hudhud-spoken-photo-sync.ts":{
+   "./hudhud-public-scene-topics.ts":"app/lib/hudhud-public-scene-topics.ts",
+   "./hudhud-media-relevance.ts":"app/lib/hudhud-media-relevance.ts",
+   "./hudhud-visual-keyword-timeline.ts":"app/lib/hudhud-visual-keyword-timeline.ts"
+  },
   "app/lib/hudhud-pandas-sense.ts":{},
   "app/lib/hudhud-image-subject.ts":{
    "./hudhud-visual-places":"app/lib/hudhud-visual-places.ts",
@@ -84,5 +89,6 @@ export const hudHudMediaTestModules=()=>({
  pandas:load("app/lib/hudhud-pandas-sense.ts"),
  publicTopics:load("app/lib/hudhud-public-scene-topics.ts"),
  visualTrack:load("app/lib/hudhud-visual-keyword-timeline.ts"),
+ spokenPhotos:load("app/lib/hudhud-spoken-photo-sync.ts"),
  mediaCopy:load("app/lib/hudhud-media-copy.ts")
 });

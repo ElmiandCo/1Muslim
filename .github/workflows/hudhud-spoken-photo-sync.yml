@@ -1,0 +1,33 @@
+name: HudHud Spoken Cue Photo Sync
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths:
+      - app/lib/hudhud-spoken-photo-sync.ts
+      - app/components/HudHudLayeredPresentation.tsx
+      - app/search/SearchHudHudCardStack.tsx
+      - scripts/helpers/hudhud-media-test-loader.mjs
+      - scripts/hudhud-spoken-photo-sync.test.mjs
+      - .github/workflows/hudhud-spoken-photo-sync.yml
+permissions:
+  contents: read
+jobs:
+  spoken-photo-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Word boundary matching, source identity, privacy and UI invariant tests
+        run: node --test scripts/hudhud-spoken-photo-sync.test.mjs scripts/hudhud-media-director.test.mjs scripts/hudhud-narrated-beat-images.test.mjs
+      - name: TypeScript type checking
+        run: npx tsc --noEmit
+      - name: Production build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'ci-placeholder-anon-key' }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-publishable-key' }}
