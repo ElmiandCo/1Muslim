@@ -65,7 +65,7 @@ test("crossfade and spoken-scene entrances last >=1s without changing media geom
  const layered=read("app/components/hudhud-layered-presentation.css");
  assert.match(css,/transition:opacity 1500ms/);
  assert.match(css,/animation-duration:1150ms/);
- assert.match(css,/shcHomeReturnPrevious/);
+ assert.match(css,/shcPhotoFloat>img\.shcHomeReturnOriginal/);
  assert.match(css,/shcHomeReturnOriginal/);
  assert.match(css,/shcCinematicOriginalReturn 1500ms/);
  assert.match(css,/prefers-reduced-motion:reduce/);
@@ -76,8 +76,9 @@ test("crossfade and spoken-scene entrances last >=1s without changing media geom
 
 test("original idle image and white Command Center fade before reset without clearing unrelated user data",()=>{
  const stack=read("app/search/SearchHudHudCardStack.tsx");
- assert.match(stack,/className="shcHomeReturnOriginal" src=\{galleryPhoto\.imageUrl\}/);
- assert.match(stack,/className="shcHomeReturnPrevious" src=\{photoUrl\}/);
+ assert.match(stack,/resetFading&&<img className="shcHomeReturnOriginal" src=\{galleryPhoto\.imageUrl\}/);
+ assert.match(stack,/<img key=\{imageUrl\} className=/);
+ assert.doesNotMatch(stack,/shcHomeReturnPhotos|shcHomeReturnPrevious/);
  assert.match(stack,/if\(completedPresentation\?\.line===line\)autoReturnInteracted\.current=true/);
  assert.match(stack,/onReset\?\.\(\)/);
  assert.doesNotMatch(read("app/lib/hudhud-cinematic-timing.ts"),/localStorage|cookie|billing|secret|window|fetch\(/);
