@@ -107,7 +107,7 @@ export default function SearchGuestLanding({
   <div className="smhResponseSpace smhGuestResponseSpace">
    <FridayOwnershipCelebration/>
    <SearchGuestHudHudHome question={question} requestId={requestId} voiceOn={voiceOn}
-    registerMicToggle={registerMicToggle} onMicStateChange={onMicStateChange}
+    onVoiceQuestion={onValueChange} registerMicToggle={registerMicToggle} onMicStateChange={onMicStateChange}
     onOpenResults={onOpenResults}/>
   </div>
   <div className="smhExplore">
