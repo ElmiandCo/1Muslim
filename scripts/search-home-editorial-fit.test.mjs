@@ -38,7 +38,8 @@ test("source-backed Top Results reuses existing provider request, never fabricat
 test("original voice story stays available and real membership links use original tiers",()=>{
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const home=read("app/search/SearchMemberHome.tsx");
- assert.match(card,/if\(editorial\|\|!hasReply\|\|!line/);
+ assert.doesNotMatch(card,/if\(editorial\|\|!hasReply\|\|!line/);
+ assert.match(card,/HudHud owns the presentation stage after an answer completes/);
  assert.match(card,/presentationVisible=hasReply&&!showingMembership/);
  assert.match(card,/editorial&&hasReply&&<nav className="shcEditorialOffers"/);
  assert.match(card,/href=\{"\/membership\?plan="\+tier\.id\}/);

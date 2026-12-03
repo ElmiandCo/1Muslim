@@ -182,7 +182,8 @@
  height:clamp(520px,73dvh,710px)!important;
 }
 .smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"][data-presenting="true"]:has(.hldDeck[data-media="none"]){
- height:auto!important;min-height:132px!important;
+ /* Missing image does not collapse the photo-first presentation. */
+ height:clamp(490px,70dvh,680px)!important;min-height:0!important;
 }
 .smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"][data-presenting="true"] .hldDeck>.hldText .hldDragGrip{
  z-index:50!important;
@@ -215,23 +216,43 @@
 }
 
 
-/* No "Finding Photos" billboard. When a provider has no MATCHING decoded
- * image, the real Command Center takes the media row's space immediately.
- * Membership pricing and Explore remain in document flow, not covered by a
- * blank 70vh white/teal photograph placeholder. Once an image decodes, the
- * existing 1.15-second crossfade and original three-row composition return. */
+/* During an answer, the photograph stays above membership and the
+ * compact HudHud talk box. An unreturned or unloaded new photo NEVER
+ * destroys these three slots or exposes an entire multi-paragraph answer. */
 .smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck[data-media="none"]){
- height:auto!important;min-height:154px!important;
+ height:clamp(490px,70dvh,680px)!important;min-height:0!important;
 }
 .smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck[data-media="none"])>.shcStack{
- grid-template-rows:0 0 minmax(135px,auto)!important;
- gap:0!important;padding:0!important;
+ grid-template-rows:minmax(190px,1fr) minmax(59px,auto) 148px!important;
+ gap:11px!important;padding:0 0 20px!important;height:100%!important;
 }
 .smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck[data-media="none"])>.shcStoryOverlay{
- pointer-events:none!important;opacity:0!important;
+ display:none!important;pointer-events:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck:is([data-media="none"],[data-media="photo"],[data-media="topic"],[data-media="generated"]))>.shcStack{
+ opacity:1!important;visibility:visible!important;z-index:8!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck:is([data-media="none"],[data-media="photo"],[data-media="topic"],[data-media="generated"]))>.shcStack>:is(.shcPhotoEntrance,.shcTierChooser,.shcVoiceEntrance){
+ opacity:1!important;visibility:visible!important;pointer-events:auto!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"][data-command-passage="true"]>.shcStack>.shcVoiceEntrance{
+ min-height:0!important;max-height:100%!important;height:100%!important;overflow:hidden!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"][data-command-passage="true"] .shcCommandCopy{
+ min-height:0!important;max-height:100%!important;flex:1 1 auto!important;
+ overflow-x:hidden!important;overflow-y:auto!important;
+}
+@media(max-width:650px){
+ .smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck[data-media="none"]){
+  height:clamp(475px,70dvh,615px)!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck[data-media="none"])>.shcStack{
+  grid-template-rows:minmax(175px,1fr) minmax(57px,auto) 137px!important;
+  gap:10px!important;padding:0 0 17px!important;
+ }
 }
 @media(prefers-reduced-motion:reduce){
- .smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"]:has(.hldDeck[data-media="none"]){
+ .smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"][data-command-passage="true"] .shcVoiceEntrance{
   transition:none!important;
  }
 }

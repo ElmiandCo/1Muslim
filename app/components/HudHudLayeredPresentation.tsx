@@ -2,6 +2,8 @@
 
 import {useEffect,useMemo,useRef,useState,type KeyboardEvent,type TouchEvent} from "react";
 import ProfileQiblaCompass from "./ProfileQiblaCompass";
+import HudHudExpressionOverlay from "./HudHudExpressionOverlay";
+import {planHudHudExpressionCue} from "../lib/hudhud-expression-cues";
 import {useHudHudCardPositions,type HudHudCardPositions} from "./useHudHudCardPositions";
 import HudHudVerseCard from "./HudHudVerseCard";
 import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
@@ -19,6 +21,7 @@ import {cleanHudHudPresentationText} from "../lib/hudhud-media-copy";
 import {hudHudApprovedPlaceVisual} from "../lib/hudhud-visual-places";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import "./hudhud-layered-presentation.css";
+import "./hudhud-always-visual-stage.css";
 
 type Photo={src:string;title?:string;source?:string};
 type Props={
@@ -458,6 +461,28 @@ export default function HudHudLayeredPresentation({
  const hasLoadedPicture=Boolean(photo&&(loadedPhotoSrc===photo.src||
   previousPicture?.src));
  const mediaKind=line.profileAvatar?"avatar":verseData?"verse":qibla?"qibla":map?"map":videoMode?"video":showGenerated?"generated":photo&&hasLoadedPicture?"photo":"none";
+ // The companion's personality is a brief DECORATIVE reaction to supported
+ // narration, never an evidence image, a guessed user's mood or an extra
+ // slide. Its sole mount is inside the existing media card used by both Home
+ // and fullscreen HudHud. Respect text-only, paused and user-focused states.
+ const expressionInteracting=Boolean(browsing||pinnedPhoto||mediaExpanded||showMediaInfo||videoPlaying);
+ const expressionActive=Boolean(speaking&&!playbackPaused&&!expressionInteracting);
+ // For this release, HudHud owns the visual stage throughout an answer.
+ // A verified relevant photo always wins. When no sourced image is ready,
+ // show ONLY HudHud's clearly decorative local mark, never a false "photo".
+ // An explicit text-only request remains respected; a future Settings toggle
+ // may opt out of this default, but no new settings/persistence is added now.
+ const explicitTextOnly=/\b(?:no images?|no photos?|without (?:images?|photos?|pictures?)|text[- ]only|just text|don't show (?:images?|photos?))\b/i.test(question);
+ const alwaysVisualStage=mediaKind==="none"&&!explicitTextOnly&&Boolean(line.content.trim());
+ const expressionNoVisuals=explicitTextOnly||
+  (mediaKind!=="photo"&&!alwaysVisualStage);
+ const expressionCue=planHudHudExpressionCue(scene?.narration||"",{
+  latestUserWords:question,
+  noVisuals:expressionNoVisuals,
+  religiousEvidence:Boolean(verseData||scene?.kind==="hadith"),
+  speaking:expressionActive,
+  userInteracting:expressionInteracting
+ });
  const groupCount=Math.max(1,Math.ceil(mediaPhotos.length/3));
  const galleryPhotos=mediaExpanded&&mediaPhotos.length>=2
   ?mediaPhotos.slice(photoPage*3,photoPage*3+3):[];
@@ -550,7 +575,7 @@ export default function HudHudLayeredPresentation({
  };
  const bringForward=(layer:"text"|"media")=>{if(staticHomeMedia)return;setFront(layer);drag.setFront(layer)};
  return <section ref={node=>{if(!cardDrag)ownCardDrag.stageRef.current=node}} className="hldDeck" data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={staticHomeMedia?"text":cardDrag?drag.front:front} data-static-home-media={staticHomeMedia?"true":"false"} data-media={mediaKind} data-inline-photos={inlinePhotos.length?"true":"false"} data-pinned={pinnedPhoto?"true":"false"} data-expanded={mediaExpanded&&mediaKind==="photo"?"true":"false"}
-  data-resting={Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking)} aria-label="HudHud floating image, context and narration cards"
+  data-resting={Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking)} data-visual-always={alwaysVisualStage?"true":"false"} aria-label="HudHud floating image, context and narration cards"
    onTouchStart={staticHomeMedia?undefined:touchBegin} onTouchEnd={staticHomeMedia?undefined:touchFinish} onTouchCancel={()=>{touchStart.current=null}}
    onKeyDown={staticHomeMedia?undefined:keyNav}>
   <div className="hldMedia" style={staticHomeMedia?undefined:drag.style("media")} data-card-dragged={staticHomeMedia?"false":drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"} tabIndex={0} role="group" aria-label={mediaKind==="qibla"?"Live Qibla compass":mediaKind==="map"?"Map card":"HudHud media card"}
@@ -602,7 +627,7 @@ export default function HudHudLayeredPresentation({
       <img src={closingIllustration.src} alt={closingIllustration.title||"HudHud's generated closing illustration"} loading="eager"/>
       <span>AI-generated illustration · HudHud by One Muslim · not a documentary photograph</span>
     </div>:
-    photo?<><div className="hldPhotoCrossfade">
+    photo&&hasLoadedPicture?<><div className="hldPhotoCrossfade">
        {previousPicture?.src&&previousPicture.src!==photo.src&&
         <img className="hldPhotoPrevious" src={previousPicture.src} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
        <img className="hldPhotoCurrent" key={photo.src} data-ready={loadedPhotoSrc===photo.src?"true":"false"}
@@ -610,7 +635,15 @@ export default function HudHudLayeredPresentation({
         onLoad={()=>setLoadedPhotoSrc(photo.src)}
         onError={()=>imageLoadFailed(photo.src)}/>
       </div>{photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
-    null /* No unrelated picture and no gigantic empty 'Finding Photos' slide. */}
+    alwaysVisualStage?<div className="hldBirdCanvas hldAlwaysVisualHudHud" role="img"
+     aria-label="HudHud's decorative identity while a relevant source photo is unavailable">
+      <img src="/assets/hudhud-logo.PNG" alt="" loading="eager"/>
+      <span>HUDHUD · YOUR VISUAL COMPANION</span>
+     </div>:
+    null /* Explicit text-only answer: no artificial source photo. */}
+   <HudHudExpressionOverlay cue={expressionCue} sceneKey={presentationKey+"|"+chosen}
+    active={expressionActive&&!expressionNoVisuals}
+    paused={playbackPaused||!speaking} userInteracting={expressionInteracting}/>
   </div>
   {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
   {!staticHomeMedia&&mediaKind==="photo"&&mediaPhotos.length>1&&<button type="button" className="hldExpandGallery" aria-expanded={mediaExpanded}

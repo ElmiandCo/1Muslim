@@ -195,8 +195,10 @@ export default function SearchHub() {
         try{
           const response=await fetch("/api/stripe/status",{cache:"no-store",signal:controller.signal});
           if(!response.ok){if(active)setAccessChoice("done");return}
-          const status=await response.json() as {unlocked?:boolean};
-          if(status.unlocked===true){if(active)setAccessChoice("done");return}
+          const status=await response.json() as {unlocked?:boolean;securityAccess?:boolean};
+          // Paying the one-time Security Access fee must permanently stop
+          // the pay-or-not gate, even without a monthly subscription.
+          if(status.unlocked===true||status.securityAccess===true){if(active)setAccessChoice("done");return}
         }catch{if(active)setAccessChoice("done");return}
       }
       if(active)setAccessChoice("show");

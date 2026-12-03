@@ -3,6 +3,7 @@ import {hudHudNamedSceneSubject,hudHudNamedSceneTopics} from "./hudhud-scene-top
 import {imageQueryFromHudHud} from "./hudhud-presentation";
 import {hudHudFootwearQuery,hudHudFootwearTopics} from "./hudhud-footwear-visuals";
 import {hudHudPandasSense,hudHudPandasImageSubject} from "./hudhud-pandas-sense";
+import {hudHudRocketBeatPhotoTopics} from "./hudhud-narrated-scene-photo";
 
 /** Public, photo-search-safe subjects for HudHud responses.
  * Only short category/place/entity names reach the image provider.
@@ -27,8 +28,7 @@ const GENERIC=/\b(artificial intelligence|machine learning|smartphones?|computer
 export function hudHudImageSubject(question:string,answer=""):string|null{
  const q=question.trim().slice(0,320);
  if(!q||PRIVATE.test(q)||BLOCKED.test(q)||/\b\d{6,}\b|@/.test(q))return null;
- // Disambiguate "pandas" from the ANSWER before the generic animal regex or
- // direct-photo parser can lock it to a picture of a panda bear.
+ // Disambiguate "pandas" against the answer before generic animal/direct photo matching.
  const pandasSense=hudHudPandasSense(q,answer);
  if(pandasSense!==null)return hudHudPandasImageSubject(pandasSense);
  // A Savannah cat is a named DOMESTIC breed, not a composition request.
@@ -139,6 +139,12 @@ export function hudHudImageTopics(question:string,answer:string):string[]{
    /\b(?:1787|1789|united states|american|u\.?s\.?)\b/i.test(question+" "+answer)?"US Constitution":null);
  if(!primary)return [];
  const topics=[primary];
+ // One public, topic-specific source query for each rocket explanation beat.
+ // The 4-query Home budget covers overview + fuel + ignition + thrust; no
+ // personal answer text is forwarded to a provider.
+ for(const focus of hudHudRocketBeatPhotoTopics(question,answer)){
+  if(!topics.includes(focus))topics.push(focus);
+ }
  // Source-backed footwear comparisons need distinct track, tennis, running,
  // and (only if discussed) archive imagery, not one generic sports photo.
  for(const name of hudHudFootwearTopics(question,answer).slice(1)){

@@ -36,6 +36,43 @@ export function hudHudCommandPassage(scene:CommandScene|null|undefined,activeCha
  return {before:narration.slice(0,wordStart),spoken:narration.slice(wordStart,wordEnd),upcoming:narration.slice(wordEnd),
   after:"",text:narration,isFullAnswer:false,start:0,end:narration.length};
 }
+/**
+ * Search Home displays ONLY the currently narrated passage, never the whole
+ * answer embedded in a passage's fullText. Keep the moving word visible
+ * within a bounded excerpt (the full verbatim answer remains accessible
+ * through "Read full answer & verified sources").
+ *
+ * This intentionally leaves hudHudCommandPassage's existing full-answer
+ * behavior intact for callers that actually want a complete transcript.
+ */
+export function hudHudCommandFocusedPassage(
+ scene:CommandScene|null|undefined,activeChar:number,maxChars=260
+):CommandWindow|null{
+ if(!scene?.narration?.trim())return null;
+ const narration=scene.narration;
+ const limit=Math.max(140,Math.min(340,Math.floor(maxChars)||260));
+ const progress=Number.isFinite(activeChar)?
+  Math.min(narration.length,Math.max(0,Math.floor(activeChar))):0;
+ // Move by half-window increments, not once per spoken character. This
+ // prevents the panel from jittering while keeping the live word in view.
+ const rawStart=progress<=limit*.6?0:
+  Math.max(0,Math.floor((progress-limit*.6)/(limit*.5)+1)*Math.floor(limit*.5));
+ let start=Math.min(rawStart,Math.max(0,narration.length-1));
+ if(start>0){
+  const boundary=narration.indexOf(" ",start);
+  if(boundary>=0&&boundary-start<24)start=boundary+1;
+ }
+ let end=Math.min(narration.length,start+limit);
+ if(end<narration.length){
+  const boundary=narration.lastIndexOf(" ",end);
+  if(boundary>start+limit*.65&&boundary>=progress)end=boundary;
+ }
+ const excerpt=narration.slice(start,end);
+ const focused=hudHudCommandPassage({kind:scene.kind,narration:excerpt},
+  Math.max(0,Math.min(excerpt.length,progress-start)));
+ return focused?{...focused,start,end,text:excerpt,isFullAnswer:false}:null;
+}
+
 /** Return only the inner-scroll delta. Never scroll the page or a parent
  * container; manual reader scroll takes precedence for five seconds. */
 export function hudHudCommandScrollDelta(

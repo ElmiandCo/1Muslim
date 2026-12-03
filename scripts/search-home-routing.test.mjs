@@ -574,17 +574,20 @@ test("global wrapper never gates sign-in, Search Home or browser navigation behi
  assert.match(scene,/aria-label="Exit introduction and return to home"/);
  assert.doesNotMatch(scene,/checkout\.sessions\.create|paymentIntents\.create|supabase\.from\(/);
 });
-test("checkout remains honest and unauthenticated access remains subject to server policy",()=>{
+test("checkout remains server-side verified: browser can only request a plan, never create a charge",()=>{
  const gate=read("app/components/GlobalCinematicAccess.tsx");
  const page=read("app/membership/page.tsx");
- const preview=read("app/membership/MembershipCheckoutPreview.tsx");
+ const ui=read("app/membership/MembershipCheckoutPreview.tsx");
+ const api=read("app/api/membership/checkout/route.ts");
  assert.match(gate,/server-side auth and billing remain unchanged/);
  assert.match(page,/<MembershipCheckoutPreview\/>/);
- assert.match(preview,/\$1\.00/);
- assert.match(preview,/\$5\.99/);
- assert.match(preview,/\$9\.99\/month/);
- assert.match(preview,/\$100\.00/);
- assert.match(page,/Secure checkout is being updated/);
- assert.match(preview,/Checkout preview only/);
- assert.doesNotMatch(preview,/fetch\(|stripe\/checkout|paymentIntent|checkout\.sessions/);
+ assert.match(ui,/\$5\.99/);
+ assert.match(ui,/\$9\.99\/month/);
+ assert.match(ui,/\$100/);
+ assert.match(ui,/fetch\("\/api\/membership\/checkout"/);
+ assert.match(api,/const user=await authenticatedUser\(\)/);
+ assert.match(api,/membershipConfig\(\)/);
+ assert.match(api,/const expected=membershipAmount\(plan,sponsorCount,welcome\)/);
+ assert.match(api,/session\.amount_total!==expected/);
+ assert.doesNotMatch(ui,/checkout\.sessions\.create|paymentIntents\.create|STRIPE_SECRET_KEY/);
 });

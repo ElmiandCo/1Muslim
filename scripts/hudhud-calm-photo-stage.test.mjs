@@ -52,7 +52,8 @@ test("photo mosaics promote their selected source and Hero can be swiped",()=>{
  assert.match(stage,/setPinnedPhoto\(\{src:source,title:item\.title,source:item\.source\}\)/);
  assert.match(stage,/const swipePhoto=\(direction:number\)=>/);
  assert.match(home,/className=\{"shcGalleryChoice"/);
- assert.match(home,/setPromotedPhoto\(photo\);setGalleryPage\(0\)/);
+ assert.match(home,/setPromotedPhoto\(\{sceneIndex,photo\}\);setGalleryPage\(0\)/);
+ assert.match(home,/promotedPhoto\?\.sceneIndex===sceneIndex/);
  assert.match(home,/cycleIdlePhoto\(direction\)/);
  assert.doesNotMatch(home,/setInterval\(\(\)=>setGalleryCycle/);
  assert.match(homeCss,/\.shcTripleGallery>\.shcGalleryChoice img\{/);
