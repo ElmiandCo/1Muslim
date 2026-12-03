@@ -41,3 +41,48 @@ export function hudHudNamedSceneTopics(answer:string,limit=12):string[]{
 export function hudHudNamedSceneSubject(beat:string):string|null{
  return hudHudNamedSceneTopics(beat,1)[0]||null;
 }
+
+
+/** Extract a PUBLIC on-screen named subject rather than forwarding a user's
+ * complete spoken question to image search. Works for new film/TV/game/book
+ * titles as well as familiar character pairs without a hand-built show list.
+ * Only an explicit named phrase is accepted, not arbitrary narration.
+ */
+const PRIVATE_MEDIA=/\b(?:password|passcode|private|confidential|medical|diagnosis|email|phone number|street address|account number|my child|my spouse)\b/i;
+const LEADING_NON_TITLES=/^(?:What|Which|Where|When|Why|How|Who|Tell|Show|Find|Give|Get|Can|Could|Would|Please|Hey|Okay|Chief|HudHud|I'm|I|The|Our|Your|Are|Does|Is|Do)\b/;
+const LOCATION_MEDIA=/^(?:New|United|Los|San|North|South|Mount|Lake|Great|Golden|White)\s/i;
+const PROPER_PAIR=/\b([A-Z][A-Za-z0-9'’.-]{1,28}(?:\s+(?:(?:and|the|of|vs\.?|&)\s+)?[A-Z][A-Za-z0-9'’.-]{1,28}){1,2})\b/g;
+const SPOKEN_PAIR=/\b(?:of|about|for)\s+([a-z][a-z0-9'-]{2,26}\s+(?:and|&)\s+[a-z][a-z0-9'-]{2,26})\b/i;
+const EXACT_SPOKEN_PAIR=/^([a-z][a-z0-9'-]{2,26}\s+(?:and|&)\s+[a-z][a-z0-9'-]{2,26})$/i;
+
+export function hudHudPublicMediaSubject(question:string):string|null{
+ const source=question.trim().slice(0,320);
+ if(!source||PRIVATE_MEDIA.test(source)||/@|\b\d{6,}\b/.test(source))return null;
+ // A movie/character in a combined spoken query still receives its own
+ // source lookup: “where to live ... and Tom and Jerry” must not turn into
+ // an America photo or an unrelated HudHud mascot.
+ for(const match of source.matchAll(PROPER_PAIR)){
+  const phrase=match[1].trim();
+  if(LEADING_NON_TITLES.test(phrase)||LOCATION_MEDIA.test(phrase)||
+    /\b(?:Search Home|HudHud Command|Power Platform|One Muslim|United States)\b/i.test(phrase))continue;
+  return phrase;
+ }
+ const spoken=SPOKEN_PAIR.exec(source)?.[1]||EXACT_SPOKEN_PAIR.exec(source)?.[1];
+ return spoken?.trim()||null;
+}
+const normalizedMediaTitle=(value:string)=>value.toLowerCase().normalize("NFKD")
+ .replace(/[\u0300-\u036f]/g,"").replace(/\b(?:and|&)\b/g," ")
+ .replace(/[^a-z0-9]+/g," ").replace(/\s+/g," ").trim();
+
+/** A credited caption must actually NAME the full title, not merely share
+ * one common character/person word. A Tom-only photo is not Tom and Jerry. */
+export function hudHudMediaTitleMatchesCaption(caption:string,publicTitle:string):boolean{
+ const title=normalizedMediaTitle(publicTitle);
+ const source=normalizedMediaTitle(caption);
+ if(!title||!source)return false;
+ if(!(" "+source+" ").includes(" "+title+" "))return false;
+ // The user asked for a show/character, not a merchandise catalog picture.
+ if(/\b(?:plush|figurine|socks|t-shirt|tshirt|mug|toy\s+sale|costume|action\s+figure|cake\s+topper)\b/i.test(caption))
+  return false;
+ return true;
+}
