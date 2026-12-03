@@ -54,7 +54,7 @@ User requests seamless, intentional **HudHud-only** launch into the game inside 
 ## Next-shift TODO and handoff to Bot A/B
 1. Verify final commit Vercel preview is READY and GitHub Actions Node smoke passes. Fix errors on **this isolated branch** only.
 2. Test guest: visit `/search` not signed in; say/type `I want to play the One Muslim game`; ensure no AI fetch and no sign-in; confirm black morph and 3-second transition.
-3. Test mobile: tap/move arrows, fly up/down, shoot, shield, exit; ensure canvas and pricing controls don't overlap Command Center or Explore. Verify double taps do not trigger old jump, no drag/mic interaction conflict.
+3. Test mobile: tap/move arrows, fly up/down, persistent Raise/Lower Hand, shoot, shield, exit; ensure canvas and pricing controls don't overlap Command Center or Explore. Verify double taps do not trigger old jump, no drag/mic interaction conflict.
 4. Test signed-in and guests exiting during intro, after 1 minute, and while previous HudHud slideshow is paused. Watch for WebGL/context leaks after repeated open/exit.
 5. Evaluate additional game worlds from preserved branches separately via game-only reviewed patches. Never paste older `SharedGameLobby.tsx` wholesale into newer Home.
 6. Bot B may improve world visuals in own branch; Bot A should make physics/LOD fixes only to current integration target, with targeted tests and per-world status updates.
