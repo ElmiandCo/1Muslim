@@ -48,7 +48,8 @@ test("search focus and incidental taps preserve dictated words, with long-pause 
  const full=read("app/hudhud/page.tsx");
  const barge=read("app/lib/use-hudhud-barge-in.ts");
  assert.match(home,/onInterim:words=>/);
- assert.match(full,/onInterim:\(words\)=>(?:setDraft\(words\)|\{setDraft\(words\))/);
+ assert.match(full,/onInterim:\(words\)=>\{setLiveTranscript\(words\)\}/);
+ assert.doesNotMatch(full,/onInterim:\(words\)=>(?:setDraft\(words\)|\{setDraft\(words\))/);
  assert.match(full,/setLiveTranscript\(words\)/);
  assert.match(barge,/partialCallback\.current\?\.\(heard\)/);
  assert.match(home,/rec\.continuous=true/);

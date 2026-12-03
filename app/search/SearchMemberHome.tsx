@@ -4,6 +4,7 @@ import {useRouter} from "next/navigation";
 import {useEffect,useRef,useState,type FormEvent,type CSSProperties} from "react";
 import {createClient} from "../../utils/supabase/client";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
+import {hudHudQuietInterrupt,hudHudVoiceSlideStep,hudHudVoiceSearchQuery} from "../lib/hudhud-voice-turn";
 import {hudHudExplanationPrompt,hudHudReleaseIntroForAnswer,hudHudCommitRecognizedQuestion} from "../lib/hudhud-explanation-voice-policy";
 import {hudHudBriefChoice,hudHudVoiceConfirmRequest,hudHudPhotoFollowup} from "../lib/hudhud-voice-confirmation";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
@@ -35,6 +36,7 @@ import {SEARCH_HOME_LISTEN_MOTION,SEARCH_HOME_AUDIO_MOTION,
 } from "./search-home-intro";
 import "./search-member-home.css";
 import "./search-home-editorial-fit.css";
+import "./search-hudhud-voice-cascade.css";
 
 type Member={
  id:string;display_name:string|null;first_name:string|null;last_name:string|null;
@@ -412,6 +414,20 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   };
  },[member?.id,autoMicEnabled]);
 
+ // Navigate the actual scene index, not just narrated paragraphs. Navigation
+ // stops audio and awaits deliberate Play; it never opens an AI/search turn.
+ const moveHomeSlide=(step:-1|1)=>{
+  const reply=homeImageReply.current;
+  if(!reply)return false;
+  const length=buildHudHudStoryboard(reply.line).length;
+  if(!length)return false;
+  stopAudio();
+  setHomeStoryboard(current=>current?{
+   ...current,sceneIndex:Math.max(0,Math.min(length-1,current.sceneIndex+step)),
+   playing:false,activeChar:-1
+  }:current);
+  return true;
+ };
  const say=(text:string,onEnd?:()=>void,onProgress?:(elapsedMs:number,durationMs:number|null)=>void)=>{
   if(!voiceOnRef.current){onEnd?.();return}
   lastSpokenText.current=text;
@@ -741,15 +757,20 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    const finishRecognized=()=>{
     if(submitted)return;
     submitted=true;
-    const question=normalizeSpokenHudHudQuestion(spoken.trim());
+    const raw=normalizeSpokenHudHudQuestion(spoken.trim());
+    if(!raw)return;
+    rememberHeard(raw,"voice");
+    if(hudHudQuietInterrupt(raw)){setSearch("");return}
+    const step=hudHudVoiceSlideStep(raw);
+    if(step!==null){moveHomeSlide(step);setSearch("");return}
+    const confirmed=hudHudVoiceConfirmRequest(raw,hudHudBriefChoice(existingText));
+    if(confirmed){window.setTimeout(()=>runQuestion(confirmed,"hudhud"),100);return}
+    const question=hudHudBriefChoice(raw)?raw:hudHudVoiceSearchQuery(raw);
+    if(!question){setSearch("");return}
     const action=hudHudCommitRecognizedQuestion(question,existingText);
     if(action==="none")return;
-    rememberHeard(question,"voice");
-    const confirmed=hudHudVoiceConfirmRequest(question,hudHudBriefChoice(existingText));
-    if(confirmed){
-     window.setTimeout(()=>runQuestion(confirmed,"hudhud"),100);
-    }else if(action==="choice"){
-     // Preserve deliberate confirmation for a bare Yes or No.
+    if(action==="choice"){
+     // The existing animated send arrow awaits deliberate confirmation.
      setSearch(question);
     }else{
      window.setTimeout(()=>runQuestion(question,"hudhud"),100);
@@ -764,8 +785,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     }
     spoken=normalizeSpokenHudHudQuestion((existingText?existingText+" ":"")+phrase.trim());
     speechTranscribing.current=Boolean(spoken);
-    // Interim speech appears in the search field before the user finishes.
-    setSearch(spoken);setLiveTranscript(spoken);
+    // Raw speech is shown in Heard Review and the subtle listening cascade,
+    // NEVER placed in Search while it is still an interim transcription.
+    const cleanQuery=hudHudVoiceSearchQuery(spoken);
+    setSearch(final?cleanQuery:existingText);
+    setLiveTranscript(phrase.trim());
     if(!final&&!completed&&voiceOnRef.current&&hudHudVoiceEnabled()){
      const now=performance.now();
      const cue=hudHudBackchannelCue(spoken.match(/\S+/gu)?.length||0,now-voiceStart,lastBackchannel,now);
@@ -787,7 +811,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    };
    rec.onerror=event=>{
     if(recognition.current!==rec)return;
-    recognition.current=null;setListening(false);speechTranscribing.current=false;setLiveTranscript("");setLiveTranscript("");
+    recognition.current=null;setListening(false);speechTranscribing.current=false;setLiveTranscript("");
     if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
     if(event.error==="aborted"||event.error==="no-speech")return;
     setPaused(true);
@@ -861,16 +885,27 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const bargeInActive=useHudHudBargeIn({
   enabled:autoMicEnabled&&micPermission==="granted"&&!paused&&pageVisible&&speaking&&!thinking&&!nameEditor,
   spokenText:lastSpokenText.current||"",
-  onInterim:words=>{speechTranscribing.current=true;setSearch(words);setLiveTranscript(words)},
+  onInterim:words=>{
+   speechTranscribing.current=true;
+   setLiveTranscript(words); // Raw transcript is NEVER the search query.
+  },
   onUtterance:words=>{
-   rememberHeard(words,"interruption");setLiveTranscript("");setSearch(words);stopAudio();
+   rememberHeard(words,"interruption");setLiveTranscript("");
+   stopAudio();
+   if(hudHudQuietInterrupt(words)){setSearch("");return} // Give the floor silently.
+   const step=hudHudVoiceSlideStep(words);
+   if(step!==null){moveHomeSlide(step);setSearch("");return}
    const confirmed=hudHudVoiceConfirmRequest(words,hudHudBriefChoice(search));
-   if(!confirmed&&hudHudBriefChoice(words))return; // User can tap the bubbling send arrow.
-   runQuestion(confirmed||words,"hudhud");
+   if(!confirmed&&hudHudBriefChoice(words)){setSearch(words);return}
+   const query=confirmed||hudHudVoiceSearchQuery(words);
+   if(!query){setSearch("");return}
+   setSearch(query);
+   runQuestion(query,"hudhud");
   }
  });
  const submit=(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();runQuestion(search,"search")};
  const awaitingConfirmation=Boolean(hudHudBriefChoice(search));
+ const showQuerySendCue=Boolean(search.trim())&&!thinking&&!speaking;
  const gentleSearchMotion=!search.trim()&&!focused&&!thinking&&!speaking&&!speechPending&&!listening;
  const saveName=async(e:FormEvent<HTMLFormElement>)=>{
   e.preventDefault();if(!member||nameSaving)return;
@@ -923,7 +958,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       onToggleMic={()=>{if(bargeInActive&&!listening){setPaused(true);stopRecognition();return}toggleMic()}}
       onToggleVoice={toggleVoice}
       onStopSpeaking={()=>{stopAudio();setHomeStoryboard(current=>current?{...current,playing:false}:current)}}/></div>
-    <form className={"smhSearchForm"+(awaitingConfirmation?" smhReadyToSend":"")+(gentleSearchMotion?" smhSearchBreathe":"")} onSubmit={submit} role="search" aria-label="Search with HudHud">
+    <form className={"smhSearchForm"+(awaitingConfirmation||showQuerySendCue?" smhReadyToSend":"")+(gentleSearchMotion?" smhSearchBreathe":"")} onSubmit={submit} role="search" aria-label="Search with HudHud">
+      {(listening||Boolean(liveTranscript.trim()))&&<span className="smhSpeechCascade smhCascadeAbove" aria-hidden="true">I'm listening <span>{liveTranscript.trim().split(/\s+/).slice(-6).join(" ")}</span></span>}
       <span className="smhAvatar" aria-label="Your profile avatar"><img src={avatar(member)} alt=""/></span>
       <div className="smhInputWrap">
        <input ref={userInput} aria-label="Search 1Muslim with HudHud" value={search} onChange={e=>setSearch(e.target.value)}
@@ -933,6 +969,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       <button className="smhSubmit" type="submit" disabled={!search.trim()||thinking}
        aria-label={awaitingConfirmation?"Confirm your spoken answer and send to HudHud":"Ask HudHud"}
        title={awaitingConfirmation?"Tap to confirm, or say HudHud confirm it":"Send to HudHud"}>↗</button>
+      {(listening||Boolean(liveTranscript.trim()))&&<span className="smhSpeechCascade smhCascadeBelow" aria-hidden="true"><span>{liveTranscript.trim().split(/\s+/).slice(-4).join(" ")}</span> · I can hear you</span>}
     </form>
     {awaitingConfirmation&&<span className="smhVoiceConfirmHint" role="status">Heard you · tap ↗ or say “HudHud, confirm it”</span>}
     {listening&&<div className={"smhVoiceLine smhVoiceLineListening smhListenPhase"+listeningIntroPhase+(micEnabledByTap.current?" smhMicTapGlide":"")} aria-label="HudHud microphone is listening">

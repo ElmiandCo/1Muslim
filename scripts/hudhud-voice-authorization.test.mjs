@@ -107,7 +107,7 @@ test("HudHud automatically starts after permission, pauses while speaking, and r
  assert.match(page,/rec\.onend=\(\)=>\{/);
  assert.match(page,/rec\.onresult=event=>\{/);
  assert.match(page,/event\.results\[i\]\.isFinal/);
- assert.match(page,/askRef\.current\(text\)/);
+ assert.match(page,/askRef\.current\(query\)/);
  assert.match(page,/stopVoice\(true\)/);
  assert.match(page,/setMicPaused\(true\)/);
  assert.match(page,/onFocus=\{\(\)=>\{setFocused\(true\);if\(autoListening&&!micPaused&&micAccess==="granted"\)/);
