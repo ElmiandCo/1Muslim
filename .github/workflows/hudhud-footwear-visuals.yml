@@ -1,0 +1,32 @@
+name: HudHud Source-Matched Footwear Visuals
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths:
+      - app/lib/hudhud-footwear-visuals.ts
+      - app/lib/hudhud-image-subject.ts
+      - app/lib/hudhud-media-relevance.ts
+      - scripts/hudhud-footwear-visuals.test.mjs
+      - .github/workflows/hudhud-footwear-visuals.yml
+permissions:
+  contents: read
+jobs:
+  footwear-visuals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Adidas, scene relevance, privacy and existing visual integration
+        run: node --experimental-strip-types --test scripts/hudhud-footwear-visuals.test.mjs
+      - name: TypeScript validation
+        run: npx tsc --noEmit
+      - name: Next production build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'ci-placeholder-anon-key' }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-publishable-key' }}
