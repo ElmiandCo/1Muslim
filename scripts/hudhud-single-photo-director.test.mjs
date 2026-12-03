@@ -1,0 +1,94 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {
+ HUDHUD_SINGLE_DIRECTOR_FADE_MS,HUDHUD_SINGLE_DIRECTOR_HOLD_MS,
+ HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX,hudHudChooseThreeQueuedPhotos,
+ hudHudCinematicTransitionFor
+} from "../app/lib/hudhud-single-photo-director.ts";
+import {hudHudConversationalWelcome} from "../app/lib/hudhud-conversational-welcome.ts";
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+const item=(url,title,lane,order)=>({
+ photo:{src:"https://images.example.org/"+url+".jpg",title,source:"Verified source"},
+ lane,order
+});
+
+test("one initial verified photo is held; first three candidates compete, not three slideshows",()=>{
+ const photoA=item("first","Engine oil in vehicle","scene",0);
+ const photoB=item("second","Engine oil lubrication process","rotation",1);
+ const photoC=item("third","Engine oil cooling system","spoken",2);
+ const photoD=item("fourth","Engine oil scene","spoken",3);
+ assert.equal(HUDHUD_SINGLE_DIRECTOR_HOLD_MS,3200);
+ assert.equal(HUDHUD_SINGLE_DIRECTOR_FADE_MS,1500);
+ assert.equal(HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX,3);
+ assert.equal(hudHudChooseThreeQueuedPhotos([photoA,photoB,photoC,photoD],
+  photoA.photo.src,"Engine oil cooling",[])?.photo.src,photoC.photo.src);
+ assert.equal(hudHudChooseThreeQueuedPhotos([photoA,photoB,photoC,photoD],
+  null,"Engine oil cooling",[])?.photo.src,photoC.photo.src);
+ // A fourth arriving search result must not jump the existing 3 contenders.
+ assert.equal(hudHudChooseThreeQueuedPhotos([photoA,photoB,photoC,photoD],
+  photoA.photo.src,"Engine oil lubrication",[])?.photo.src,photoC.photo.src);
+ assert.equal(hudHudChooseThreeQueuedPhotos([photoA],photoA.photo.src,
+  "Engine oil",[]),null);
+});
+test("recently shown frames lose priority to the next relevant contender",()=>{
+ const a=item("a","Cat in home","scene",0),b=item("b","Cat resting","rotation",1),
+  c=item("c","Cat walking","rotation",2);
+ assert.equal(hudHudChooseThreeQueuedPhotos([a,b,c],a.photo.src,
+  "Cat walking",[b.photo.src])?.photo.src,c.photo.src);
+ assert.equal(hudHudChooseThreeQueuedPhotos([a,b,c],a.photo.src,
+  "Cat walking",[b.photo.src,c.photo.src])?.photo.src,c.photo.src);
+ assert.equal(hudHudChooseThreeQueuedPhotos([a,b,c],a.photo.src,
+  "Cat walking",[])?.photo.src,c.photo.src);
+ assert.equal(hudHudChooseThreeQueuedPhotos([
+  {photo:{src:"javascript:alert(1)",title:"Cat"},lane:"spoken",order:0},b
+ ],null,"Cat",[])?.photo.src,b.photo.src);
+});
+test("premium variants are exclusively one of six 1.5 second transitions",()=>{
+ const css=read("app/components/hudhud-layered-presentation.css");
+ const variants=new Set(["fade","slide","drop","drop-right","gradient","swipe"]);
+ for(let i=0;i<100;i++)assert.ok(variants.has(hudHudCinematicTransitionFor("https://example.org/"+i+".jpg",i)));
+ for(const key of [...variants].filter(x=>x!=="fade"))
+  assert.match(css,new RegExp('data-transition="'+key+'"'));
+ assert.match(css,/hldPhotoCurrent\{[\s\S]*?1500ms cubic-bezier/);
+ assert.match(css,/hldPhotoPrevious/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+});
+test("one scheduler owns swaps; rejected images clear, queued results cannot displace first photo",()=>{
+ const hook=read("app/lib/use-hudhud-single-photo-director.ts");
+ const layered=read("app/components/HudHudLayeredPresentation.tsx");
+ assert.match(hook,/const st=state.current/);
+ assert.match(hook,/st\.timer=setTimeout/);
+ assert.match(hook,/HUDHUD_SINGLE_DIRECTOR_HOLD_MS/);
+ assert.match(hook,/hudHudChooseThreeQueuedPhotos\(st.queue/);
+ assert.match(hook,/st\.current=picked?|st\.current=pick\.photo/);
+ assert.match(hook,/if\(st.current&&blocked.includes\(st.current.src\)\)/);
+ assert.match(hook,/st\.queue=safe\.filter/);
+ assert.match(hook,/st\.key!==presentationKey/);
+ assert.doesNotMatch(layered,/setScenePhotoTick|setInterval\(\(\)=>setScenePhotoTick/);
+ assert.match(layered,/useHudHudSinglePhotoDirector\(\{/);
+ assert.match(layered,/if\(syncedPhoto\?\.src\)offer\(syncedPhoto,"spoken"\)/);
+ assert.match(layered,/offer\(automaticPhoto,"scene"\)/);
+ assert.match(layered,/if\(!syncedCue\)for\(const entry of scenePhotoPool\)offer\(entry,"rotation"\)/);
+ assert.match(layered,/data-transition=\{hudHudCinematicTransitionFor\(photo.src,visualIndex\)\}/);
+});
+test("consented microphone stays enabled between spoken slides and remains visible",()=>{
+ const member=read("app/search/SearchMemberHome.tsx"),
+  guest=read("app/lib/use-hudhud-guest-voice-caption.ts");
+ assert.match(member,/speaking\|\|Boolean\(homeStoryboard\?\.playing\)\|\|speechPending/);
+ assert.match(member,/listening\|\|bargeInActive/);
+ assert.match(member,/if\(document.hidden\)\{stopRecognition\(\);stopAudio\(\)\}/);
+ assert.match(member,/stopRecognition\(\);return/);
+ assert.match(guest,/wanted\.current=true/);
+ assert.match(guest,/document.hidden\)stopListening\(\)/);
+ assert.match(guest,/rec\.continuous=true/);
+ assert.doesNotMatch(member,/MediaRecorder/);
+});
+test("greetings are warm, Islamically grounded, varied and never claim secretly listening",()=>{
+ const six=Array.from({length:6},(_,d)=>hudHudConversationalWelcome("Amina",null,1_800_000_000_000+d*86400000));
+ assert.equal(new Set(six).size,6);
+ assert.ok(six.every(s=>s.includes("As-salamu alaykum")));
+ assert.ok(six.some(s=>s.includes("wa rahmatullahi wa barakatuh")));
+ assert.ok(six.some(s=>/hey|what's going on|good to see/i.test(s)));
+ assert.ok(six.every(s=>!/I'm recording|always listening|phone control/i.test(s)));
+});
