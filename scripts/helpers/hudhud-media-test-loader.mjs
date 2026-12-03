@@ -104,5 +104,6 @@ export const hudHudMediaTestModules=()=>({
  publicTopics:load("app/lib/hudhud-public-scene-topics.ts"),
  visualTrack:load("app/lib/hudhud-visual-keyword-timeline.ts"),
  spokenPhotos:load("app/lib/hudhud-spoken-photo-sync.ts"),
- mediaCopy:load("app/lib/hudhud-media-copy.ts")
+ mediaCopy:load("app/lib/hudhud-media-copy.ts"),
+ openVisual:load("app/lib/hudhud-open-visual-intent.ts")
 });
