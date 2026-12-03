@@ -34,7 +34,10 @@ function load(path){
    "./hudhud-image-subject":"app/lib/hudhud-image-subject.ts",
    "./hudhud-visual-places":"app/lib/hudhud-visual-places.ts"
   },
-  "lib/server/hudhud-image-rank.ts":{"../../app/lib/hudhud-media-relevance":"app/lib/hudhud-media-relevance.ts"}
+  "lib/server/hudhud-image-rank.ts":{
+   "../../app/lib/hudhud-media-relevance":"app/lib/hudhud-media-relevance.ts",
+   "../../app/lib/hudhud-footwear-visuals":"app/lib/hudhud-footwear-visuals.ts"
+  }
  };
  if(!(path in known))throw Error("Unapproved test module: "+path);
  const input=readFileSync(new URL("../../"+path,import.meta.url),"utf8");
