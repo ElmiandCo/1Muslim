@@ -28,8 +28,10 @@ export default function HudHudVideoScene({clip,onComplete,active=true}:{
  const [seconds,setSeconds]=useState(clip.startSeconds);
  const [needsTap,setNeedsTap]=useState(false);
  useEffect(()=>{
-  try{if(!active){player.current?.pauseVideo();setPlaying(false)}
-   else{player.current?.playVideo();setPlaying(true)}}catch{}
+  try{
+   if(!active){player.current?.pauseVideo();player.current?.mute();setPlaying(false);setMuted(true)}
+   else{player.current?.mute();setMuted(true);player.current?.playVideo();setPlaying(true)}
+  }catch{setNeedsTap(true)}
  },[active]);
  useEffect(()=>{
   let live=true,finished=false,ready=false;
@@ -38,7 +40,7 @@ export default function HudHudVideoScene({clip,onComplete,active=true}:{
   let startup:ReturnType<typeof setTimeout>|null=null;
   const root=mount.current;if(!root)return;
   const complete=(completed:boolean)=>{
-   if(!live||finished)return;
+   if(!live||finished||document.hidden)return;
    finished=true;
    try{player.current?.pauseVideo()}catch{}
    done.current(completed);
@@ -57,7 +59,14 @@ export default function HudHudVideoScene({clip,onComplete,active=true}:{
   }))url.searchParams.set(key,value);
   frame.src=url.toString();
   root.replaceChildren(frame);
-  const onVisibility=()=>{if(document.hidden){try{player.current?.pauseVideo()}catch{}setPlaying(false)}};
+  // When a tab is backgrounded, immediately silence YouTube and require a
+  // fresh gesture after foregrounding. Never auto-resume audible media.
+  const onVisibility=()=>{
+   if(document.hidden){
+    try{player.current?.pauseVideo();player.current?.mute()}catch{}
+    setPlaying(false);setMuted(true);
+   }else if(ready&&activeRef.current)setNeedsTap(true);
+  };
   document.addEventListener("visibilitychange",onVisibility);
   const connect=()=>{
    if(!live||player.current||!frame.isConnected)return;
@@ -67,7 +76,7 @@ export default function HudHudVideoScene({clip,onComplete,active=true}:{
     onReady:({target})=>{
      if(!live)return;ready=true;
      try{target.mute();target.seekTo(clip.startSeconds,true);
-      if(activeRef.current)target.playVideo();else target.pauseVideo()
+      if(activeRef.current&&!document.hidden)target.playVideo();else target.pauseVideo()
      }catch{setNeedsTap(true)}
     },
     onStateChange:({data})=>{
@@ -111,12 +120,22 @@ export default function HudHudVideoScene({clip,onComplete,active=true}:{
   },120);
   // A failed/unavailable embed must not stall the entire spoken storyline.
   startup=setTimeout(()=>{if(live&&!ready){setNeedsTap(true)}},7000);
-  timeout=setTimeout(()=>complete(false),(clip.endSeconds-clip.startSeconds)*1000+12000);
+  // The fallback countdown runs only while the tab is visible and this scene
+  // is active. A backgrounded iPhone cannot silently time out the media,
+  // advance HudHud's story or reopen its microphone behind the viewer.
+  let remainingMs=(clip.endSeconds-clip.startSeconds)*1000+12000;
+  let lastTick=performance.now();
+  timeout=setInterval(()=>{
+   const now=performance.now();
+   if(!document.hidden&&activeRef.current)remainingMs-=Math.min(1000,now-lastTick);
+   lastTick=now;
+   if(remainingMs<=0)complete(false);
+  },250);
   return()=>{
    live=false;
    document.removeEventListener("visibilitychange",onVisibility);
    if(ticker)clearInterval(ticker);
-   if(timeout)clearTimeout(timeout);
+   if(timeout)clearInterval(timeout);
    if(startup)clearTimeout(startup);
    if(callback&&window.onYouTubeIframeAPIReady===callback)
     window.onYouTubeIframeAPIReady=previous;
