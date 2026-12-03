@@ -85,3 +85,13 @@ test("member checkout offers sponsorship, signup return and verified Security Ac
  assert.match(profile,/Security Access ✓ · Lifetime ID/);
  assert.match(home,/status\.securityAccess===true/);
 });
+
+test("disabled checkout writes diagnostics only as booleans, never logs Stripe credentials",()=>{
+ const checkout=read("app/api/membership/checkout/route.ts");
+ assert.match(checkout,/logUnavailableCheckoutConfiguration\(\)/);
+ assert.match(checkout,/apiKeyAcceptedFormat:\/\^sk_\(test\|live\)_\//);
+ assert.match(checkout,/webhookSecretPresent:Boolean\(webhook\)/);
+ assert.match(checkout,/webhookSigningSecretFormat:\/\^whsec_\//);
+ assert.match(checkout,/liveActivationFlag:process\.env\.MEMBERSHIP_LIVE_CHECKOUT_ENABLED==="true"/);
+ assert.doesNotMatch(checkout,/console\.(?:warn|error|log)\([^;]*\b(?:STRIPE_SECRET_KEY|STRIPE_WEBHOOK_SECRET)\b/);
+});
