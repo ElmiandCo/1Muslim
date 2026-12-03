@@ -103,7 +103,7 @@ test("Home replaces the old giant passage pane with the speaking two-card scene"
  assert.match(style,/\.shcStack\[data-has-reply="true"\] \.shcVoiceEntrance/);
  assert.match(style,/\.shcCitedScene/);
  assert.match(card,/key=\{isAnswerMode\?"scene-media-"/);
- assert.match(card,/key=\{"tier-copy-"/);
+ assert.match(card,/key="tier-copy"/);
  assert.match(card,/scene\?\.kind==="verse"/);
  assert.match(card,/scene\?\.kind==="hadith"/);
  assert.match(card,/<strong lang="ar" dir="rtl" className="shcVerseArabic">/);
@@ -182,6 +182,8 @@ test("tapping each tier reveals only its own smart deal inside the existing Comm
  assert.match(card,/const showingOffer=openedOffer!==null&&!hasReply&&!preparing/);
  assert.match(card,/if\(hasReply\|\|preparing\|\|question\.trim\(\)\|\|liveTranscript\.trim\(\)\)setOpenedOffer\(null\)/);
  assert.match(card,/data-offer-active=\{showingOffer\?"true":"false"\}/);
+ assert.match(card,/key="tier-copy"/);
+ assert.match(card,/:"tier-media"\}/);
  assert.match(card,/showingOffer\?<div className="shcAccessGuide"/);
  assert.match(card,/MEMBERSHIP_GUIDE\[plan\.id\]/);
  assert.match(card,/includes Security Access/i);
