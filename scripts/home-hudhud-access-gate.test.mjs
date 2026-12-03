@@ -68,16 +68,18 @@ test("direct HudHud entry asks the same question before microphone / narration c
 });
 
 
-test("Home and access decision share readable, compact styling with zero blank media stage",()=>{
+test("Home access stays readable while HudHud keeps the image slot above pricing and compact talk box",()=>{
  const fixed=read("app/search/search-fixed-home-media.css");
  const stack=read("app/search/SearchHudHudCardStack.tsx");
- assert.match(fixed,/Compact empty-media answer: the iPhone Search Home/);
+ assert.match(fixed,/Photo-first invariant for ALL Search Home replies/);
  assert.match(fixed,/data-card-drag-enabled="false"\]\[data-command-passage="true"\]\[data-presenting="true"\]:has\(\.hldDeck\[data-media="none"\]\)/);
- assert.match(fixed,/height:auto!important;min-height:0!important;max-height:none!important/);
+ assert.match(fixed,/grid-template-rows:minmax\(190px,1fr\) 64px 148px!important/);
+ assert.match(fixed,/height:clamp\(465px,70svh,665px\)!important/);
  assert.match(fixed,/\.shcStack>\.shcPhotoEntrance/);
  assert.match(fixed,/\.shcCommandCopy p/);
  assert.match(fixed,/color:#1b302e!important/);
  assert.match(stack,/data-command-passage=\{hasReply&&commandCenter\?"true":"false"\}/);
  assert.match(stack,/data-card-drag-enabled=\{allowCardDrag\?"true":"false"\}/);
- assert.doesNotMatch(fixed,/shcStableRoot\[data-command-passage="true"\][^{]*\{[^}]*display:none!important/);
+ assert.match(fixed,/\.shcPhotoEntrance,\.shcTierChooser,\.shcVoiceEntrance\)\{\s*opacity:1!important;visibility:visible!important/);
+ assert.match(fixed,/\.shcEditorialOffers\{\s*display:none!important/);
 });

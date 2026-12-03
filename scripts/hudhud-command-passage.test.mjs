@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {hudHudCommandPassage,hudHudCommandScrollDelta} from "../app/lib/hudhud-command-passage.ts";
+import {hudHudCommandPassage,hudHudCommandFocusedPassage,hudHudCommandScrollDelta} from "../app/lib/hudhud-command-passage.ts";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 
 test("Key Passages displays the COMPLETE real answer and highlights only the current sourced word",()=>{
@@ -54,7 +54,7 @@ test("Original glass card (not old full-screen UI or duplicate speech card) owns
  const hook=read("app/components/useHudHudCardPositions.ts");
  assert.match(stack,/data-command-passage=\{hasReply&&commandCenter\?"true":"false"\}/);
  assert.match(stack,/className="shcVoiceCopy shcCommandCopy" ref=\{commandScroll\}/);
- assert.match(stack,/hudHudCommandPassage\(scene,activeChar\)/);
+ assert.match(stack,/hudHudCommandFocusedPassage\(scene,activeChar\)/);
  assert.match(stack,/Math\.min\(scene\.narration\.length,storyboard\?\.activeChar\?\?0\)/);
  assert.match(stack,/hudHudCommandScrollDelta\(/);
  assert.match(stack,/onTouchStart=\{readerInteracted\}/);
@@ -76,4 +76,28 @@ test("Existing image/media story and security option rows remain mounted and ind
  const styles=read("app/search/search-hudhud-cards.css");
  assert.match(styles,/data-front="media"\]>.shcStack/);
  assert.match(styles,/prefers-reduced-motion:reduce/);
+});
+
+test("Search Home never injects full article text into the 260-character spoken window",()=>{
+ const full=Array.from({length:42},(_,n)=>"Paragraph "+n+": More verified explanation for this speaker.").join("\n\n");
+ const answer="3. Teamwork: Lionesses hunt in coordinated groups. "+full;
+ const scene={kind:"passage",narration:answer,fullText:answer,
+  range:{start:0,end:answer.length}};
+ const start=hudHudCommandFocusedPassage(scene,0);
+ const middle=hudHudCommandFocusedPassage(scene,750);
+ const end=hudHudCommandFocusedPassage(scene,answer.length);
+ for(const item of [start,middle,end]){
+  assert.ok(item);
+  assert.equal(item.isFullAnswer,false);
+  assert.ok(item.text.length<=260);
+  assert.equal(item.after,"");
+  assert.ok(item.start>=0&&item.end<=answer.length);
+  assert.equal(item.before+item.spoken+item.upcoming,item.text);
+ }
+ assert.ok(middle.start>0,"progress follows the spoken paragraph");
+ assert.equal(hudHudCommandFocusedPassage(null,10),null);
+ const stack=read("app/search/SearchHudHudCardStack.tsx");
+ assert.match(stack,/hudHudCommandFocusedPassage\(scene,activeChar\)/);
+ assert.doesNotMatch(stack,/extraReading&&<p className="shcFurtherReading"/);
+ assert.match(stack,/Read full answer/);
 });
