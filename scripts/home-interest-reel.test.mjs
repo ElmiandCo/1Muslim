@@ -80,7 +80,7 @@ test("Home player is scoped to member identity, uses session-only guests and pau
  assert.match(hook,/scope\.startsWith\("member:"\)/);
  assert.match(hook,/cached=readPhotoCache\(scope\)/);
  assert.match(hook,/if\(!idle\|\|!isEnabled\(scope\)/);
- assert.match(stack,/watchedPhoto:hasReply&&currentPhoto/);
+ assert.match(stack,/watchedPhoto:hasReply&&!quickPersonActive&&currentPhoto/);
  assert.match(stack,/if\(hasReply\|\|preparing\|\|speaking\|\|\(listening&&Boolean\(liveTranscript\.trim\(\)\)\)\|\|playbackPaused\)return/);
  assert.match(stack,/prefers-reduced-motion: reduce/);
  assert.match(stack,/onIdlePhotoQuery\(galleryPhoto\.query\)/);
