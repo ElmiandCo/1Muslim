@@ -71,7 +71,8 @@ test("typed, pasted and dictated drafts grow smoothly to viewport-safe height",(
  assert.match(page,/node\.style\.overflowY=contentHeight>height\?"auto":"hidden"/);
  assert.match(page,/setComposerExpanded\(height>62\)/);
  assert.match(page,/node\.selectionStart===node\.value\.length/);
- assert.match(page,/setDraft\(normalized\)/);
+ assert.match(page,/setDraft\(hasFinal\?cleanQuery:prefix\)/);
+ assert.match(page,/setLiveTranscript\(transcript\.trim\(\)\)/);
  assert.match(page,/className=\{"hudInputPill"\+\(composerExpanded/);
  assert.match(css,/\.hudPage \.hudInputPill textarea\{/);
  assert.match(css,/max-height:320px/);
