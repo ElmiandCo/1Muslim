@@ -1,6 +1,7 @@
 import {hudHudVerifiedPlaceSubject,hudHudTitleMatchesHiraSite,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
 import {hudHudNamedSceneSubject} from "./hudhud-scene-topics";
 import {hudHudFootwearPhotoMatches} from "./hudhud-footwear-visuals";
+import {hudHudPublicBeatFocus} from "./hudhud-public-scene-topics";
 
 /** Presentation media editorial gate.
  * A false visual is worse than a text-only slide. Require evidence from
@@ -139,6 +140,11 @@ export function hudHudPhotoIsRelevant(title:string,question:string,passage:strin
  // show THAT place. A prior Empire State image cannot illustrate Rockefeller.
  const landmark=hudHudNamedSceneSubject(passage);
  if(landmark)return hudHudSourceMatchesSubject(title,landmark);
+ // A verified title must match the concrete PUBLIC subject of the current
+ // spoken point even when the question began with another animal/topic.
+ // Keep Hira, user specs, footwear, exact car models and landmarks first.
+ const beatSubject=hudHudPublicBeatFocus(passage);
+ if(beatSubject)return beatSubject.caption.test(title)&&hudHudSourceMatchesSubject(title,beatSubject.query);
  // Question is the anchor; a stray incidental word in narration must not
  // override the user’s actual topic.
  const focus=hudHudPresentationSubject(question);
