@@ -581,6 +581,9 @@ export default function SearchHudHudCardStack({
        <img src="/assets/hudhud-logo.PNG" alt="HudHud white bird with purple accent" loading="eager"/>
        <span>HudHud · your visual companion</span>
       </div>}
+     {previousGalleryUrl&&!hasReply&&imageUrl!==previousGalleryUrl&&
+      <HudHudPhotoBrandOverlay key={"out-"+previousGalleryUrl}
+       src={previousGalleryUrl} fit="cover" outgoing/>}
      {imageUrl&&galleryPage===0&&!resetFading&&<HudHudPhotoBrandOverlay
        key={imageUrl} src={imageUrl} fit="cover"/>}
      {!hasReply&&onIdlePhotoQuery&&<button type="button" className="shcIdleInterestTap"
