@@ -197,6 +197,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
      p.prime();void play(lastLine.current,index);
     }}
     onDescribeMedia={summary=>{if(voiceOn){const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));void voice.play(summary)}}}
+    onIdlePhotoQuery={topic=>setVoiceRequest({text:topic,id:++voiceSequence.current,origin:requestId})}
     introText="Assalamu alaykum! I'm HudHud. What would you like to explore?"/>
   <div className="dsGuestLiveVoice" role="group" aria-label="HudHud live speech input">
    <div className={"dsGuestLiveWords"+(dictation.caption.visible?" isVisible":"")}>
