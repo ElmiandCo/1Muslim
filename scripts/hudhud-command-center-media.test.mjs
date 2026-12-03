@@ -55,7 +55,7 @@ test("Idle Home mixes private search interests with original photos; story media
  assert.match(home,/cycleIdlePhoto\(direction\)/);
  assert.match(home,/useHomeInterestReel\(\{scope:dragStorageKey,question,/);
  assert.match(home,/const imageUrl=displayedPreview\?/);
- assert.match(home,/hasReply\?photoUrl:preparing&&question\.trim\(\)\?null:galleryPhoto\.imageUrl/);
+ assert.match(home,/hasReply\?\(manualPhoto\?photoUrl:directedUrl\|\|photoUrl\):preparing&&question\.trim\(\)\?null:galleryPhoto\.imageUrl/);
  assert.match(home,/if\(hasReply\|\|preparing\|\|speaking\|\|\(listening&&Boolean\(liveTranscript\.trim\(\)\)\)\|\|playbackPaused\)return/);
  assert.match(home,/Date\.now\(\)-lastIdleInteraction\.current<14000/);
  assert.match(home,/const onTouchEnd=\(endX:number,endY:number\)=>/);
