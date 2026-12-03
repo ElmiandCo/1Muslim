@@ -47,3 +47,11 @@ export function hudHudPublicTopicsInAnswer(answer:string,limit=12):HudHudPublicP
 export function hudHudPublicBeatFocus(passage:string):HudHudPublicPhotoTopic|null{
  return hudHudPublicTopicsInAnswer(passage.slice(0,1250),1)[0]||null;
 }
+
+/** Domestic species take precedence over incidental wild-species contrasts.
+ * Shared by the narrated source relevance gate and visual scene category. */
+export function hudHudDomesticBeatFocus(passage:string):"cats"|"dogs"|null{
+ if(/\b(?:cats?|kittens?|kitties|kitty|felines?|tabby|muezza)\b/i.test(passage))return "cats";
+ if(/\b(?:dogs?|puppies|puppy|canines?|retrievers?|poodles?|huskies|husky)\b/i.test(passage))return "dogs";
+ return null;
+}
