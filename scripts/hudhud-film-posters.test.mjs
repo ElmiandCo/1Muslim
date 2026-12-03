@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {
  hudHudScreenMediaSeries,hudHudScreenTitles,hudHudScreenPosterTopics,
- hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches
+ hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches,
+ hudHudScreenCastActors,hudHudScreenActorQuery,hudHudScreenPortraitCaptionMatches
 } from "../app/lib/hudhud-screen-media.ts";
 import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
 
@@ -91,6 +92,31 @@ test("real Brave poster ranking and narrated scene use exact source/year, not ti
   cues.find(cue=>cue.query.startsWith("Avengers: Endgame"))),true);
  assert.equal(spokenPhotos.hudHudPhotoMatchesSpokenCue(posters[1].title,
   cues.find(cue=>cue.query.startsWith("Avengers: Endgame"))),false);
+});
+
+test("film cast portraits come only from explicitly named people and exact credited photos",()=>{
+ const cast=[
+  "Iron Man is played by Robert Downey Jr.",
+  "Captain America was portrayed by Chris Evans.",
+  "A hero confronts Thanos."
+ ].join("\n");
+ const people=hudHudScreenCastActors(q,cast);
+ assert.deepEqual(people.map(p=>p.name),["Robert Downey Jr","Chris Evans"]);
+ assert.equal(hudHudScreenCastActors("Tell me about my private family movies",cast).length,0);
+ const topics=hudHudScreenPosterTopics(q,cast);
+ assert.ok(topics.includes("Robert Downey Jr actor portrait"));
+ assert.ok(topics.includes("Chris Evans actor portrait"));
+ assert.equal(hudHudScreenPortraitCaptionMatches("Chris Evans actor premiere photo",{name:"Chris Evans"}),true);
+ assert.equal(hudHudScreenPortraitCaptionMatches("Chris Hemsworth actor headshot",{name:"Chris Evans"}),false);
+ const {rank,relevance,visualTrack,spokenPhotos}=hudHudMediaTestModules();
+ const photos=[result("Chris Evans actor red carpet portrait",1),result("Chris Hemsworth actor headshot",2)];
+ assert.deepEqual(rank.rankHudHudImageResults(photos,hudHudScreenActorQuery("Chris Evans"))
+  .map(p=>p.title),[photos[0].title]);
+ assert.equal(relevance.hudHudPhotoIsRelevant(photos[0].title,q,"Captain America was portrayed by Chris Evans."),true);
+ assert.equal(relevance.hudHudPhotoIsRelevant(photos[1].title,q,"Captain America was portrayed by Chris Evans."),false);
+ const cue=visualTrack.hudHudVisualKeywordCues(q,cast).find(item=>item.query==="Chris Evans actor portrait");
+ assert.ok(cue);
+ assert.equal(spokenPhotos.hudHudPhotoMatchesSpokenCue(photos[0].title,cue),true);
 });
 
 test("shared Home, fullscreen director, Brave provider and regression loader remain connected",()=>{
