@@ -4,6 +4,15 @@ export type ImageSearchResult={title:string;pageUrl:string;imageUrl:string;thumb
 export type ImageSearchResponse={query:string;results:ImageSearchResult[];total:number;provider:"Brave Search"};
 type BraveImageResult={title?:unknown;url?:unknown;thumbnail?:{src?:unknown};properties?:{url?:unknown;width?:unknown;height?:unknown};meta_url?:{hostname?:unknown}};
 const cache=new Map<string,{expires:number;response:ImageSearchResponse}>();
+/** Cached public Brave results are safe to reuse across visitors on the same
+ * warm serverless instance. A cache hit must not spend a scarce external
+ * provider quota claim just to return the SAME already-sourced images. */
+export function cachedSearchImages(query:string):ImageSearchResponse|null{
+ const normalized=normalizeQuery(query);
+ if(normalized.length<2)return null;
+ const hit=cache.get(normalized.toLowerCase());
+ return hit&&hit.expires>Date.now()?hit.response:null;
+}
 
 const httpsUrl=(value:unknown):string|null=>{
   if(typeof value!=="string")return null;
@@ -49,6 +58,6 @@ export async function searchImages(query:string):Promise<ImageSearchResponse>{
   }
   const result:ImageSearchResponse={query:normalized,results,total:results.length,provider:"Brave Search"};
   if(cache.size>100)cache.clear();
-  cache.set(cacheKey,{expires:Date.now()+60_000,response:result});
+  cache.set(cacheKey,{expires:Date.now()+180_000,response:result});
   return result;
 }

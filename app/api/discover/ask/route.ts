@@ -5,7 +5,7 @@ import { adminDb } from "../../../../lib/stripe-unlocked";
 import { searchDirectory } from "../../../lib/discover-search";
 import { selectHudHudPresentation } from "../../../lib/hudhud-presentation";
 import { loadVerifiedHudHudVerse } from "../../../lib/hudhud-verified-verse";
-import { searchImages } from "../../../../lib/server/one-muslim-image-search";
+import { searchImages,cachedSearchImages } from "../../../../lib/server/one-muslim-image-search";
 import {rankHudHudImageResults} from "../../../../lib/server/hudhud-image-rank";
 import { claimSearchQuota } from "../../../../lib/server/search-api-quota";
 import {loadHudHudMemberSnapshot,hudHudPersonalPrompt,isHudHudIdentityQuestion,hudHudIdentityAnswer,parseHudHudRememberRequest,cleanHudHudPersonalText} from "../../../lib/hudhud-member-context";
@@ -140,9 +140,12 @@ export async function POST(req: NextRequest) {
     if(presentation.kind==="image"){
       // Search only for an explicitly requested subject. The image provider
       // filters results to valid HTTPS media URLs and strict SafeSearch.
-      const imageQuota=await claimSearchQuota(req,"images");
-      if(imageQuota!=="allowed")throw new Error("Image search quota unavailable");
-      const found=await searchImages(presentation.query);
+      const cached=cachedSearchImages(presentation.query);
+      if(!cached){
+        const imageQuota=await claimSearchQuota(req,"images");
+        if(imageQuota!=="allowed")throw new Error("Image search quota unavailable");
+      }
+      const found=cached||await searchImages(presentation.query);
       // Rank source-backed results by literal subject agreement first,
       // then original resolution. Never show a different car or location.
       const ranked=rankHudHudImageResults(found.results,presentation.query);

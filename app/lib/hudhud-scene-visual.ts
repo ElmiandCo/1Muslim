@@ -103,7 +103,7 @@ const TOPICS:Topic[]=[
   photos:[4,12],pattern:/\b(?:technology|computer|software|coding|powerapps|artificial intelligence|devices?|phones?|robots?)\b/i,
   imagePattern:/\b(?:technology|computer|software|electronics|devices|robot|digital)\b/i},
  {id:"car",query:"modern cars highway transportation photograph",caption:"Transportation",
-  photos:[1,11],pattern:/\b(?:cars?|vehicles?|driving|highway|engine|automobile)\b/i,
+  photos:[1,11],pattern:/\b(?:cars?|vehicles?|driving|highway|engine|automobile|toyota|supra|porsche|mustang|nissan|lamborghini|ferrari|bmw|mercedes|sedan|sports\s*car)\b/i,
   imagePattern:/\b(?:cars?|vehicles?|automobile|driving)\b/i},
  {id:"travel",query:"mountain journey landscape photography",caption:"Places and journeys",
   photos:[3,9],pattern:/\b(?:travel|journey|desert|mountains?|roads?|landscape|migration|sea|oceans?)\b/i,

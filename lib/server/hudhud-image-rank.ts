@@ -26,12 +26,17 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
  const terms=tokens(query);
  if(!terms.length)return items.slice(0,15);
  const specific=terms.some(t=>/^\d{4}$/.test(t))||terms.length>=3;
+ // A precise public model or unusual multi-object composition must not
+ // degrade into "one keyword was vaguely similar".
+ const exactCompound=/\b(?:toyota\s+supra|porsche\s+911|ford\s+mustang|nissan\s+(?:gt[- ]?r|skyline)|purple\s+mango|watermelon|banana.+surf|surf.+hawaii)\b/i.test(query);
+ const namedFruit=/\b(?:bananas?|mango(?:es|s)?|watermelons?)\b/i.test(query);
+ const exactCombination=(exactCompound||(namedFruit&&terms.length>1));
  const candidates=items.map((item,index)=>{
   const text=normalize([item.title,new URL(item.pageUrl).pathname].join(" "));
   const title=normalize(item.title);
   const overlap=terms.filter(t=>matchingTerm(t,text)).length;
   const titleOverlap=terms.filter(t=>matchingTerm(t,title)).length;
-  const colors=["white","black","yellow","red","blue","green","silver","gray","grey","brown"].filter(color=>terms.includes(color));
+  const colors=["white","black","yellow","red","blue","green","silver","gray","grey","brown","purple","pink","orange"].filter(color=>terms.includes(color));
   const accurateColor=colors.every(color=>matchingTerm(color,text));
   const hardYear=terms.filter(t=>/^\d{4}$/.test(t));
   const yearMatch=hardYear.every(t=>matchingTerm(t,text));
@@ -41,7 +46,8 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
   // tokens so a yellow Mercedes is never offered as a white Range Rover.
   const relevant=overlap>0&&yearMatch&&accurateColor
    &&(!specific||overlap>=Math.min(2,terms.length))
-   &&(terms.length<3||overlap>=Math.ceil(terms.length*.5));
+   &&(terms.length<3||overlap>=Math.ceil(terms.length*.5))
+   &&(!exactCombination||overlap===terms.length);
   const score=titleOverlap*65+overlap*40+(overlap===terms.length?85:0)
    +(area>=2_000_000?28:area>=900_000?20:area>=400_000?9:0)
    +(publicPhoto.test(source)?18:0)-(stock.test(source)?110:0)-index*.015;

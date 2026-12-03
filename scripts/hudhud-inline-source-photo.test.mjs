@@ -45,7 +45,7 @@ test("Inline image tap promotes photo into existing hero without navigation or c
  assert.match(component,/Resume auto photos/);
  assert.match(component,/hldPhotoCrossfade/);
  assert.match(css,/\.hldInlinePhotoRow/);
- assert.match(css,/\.hldDeck\[data-media="topic"\] \.hldTopicCanvas/);
+ assert.match(css,/\.hldDeck\[data-media="none"\] \.hldMedia\{display:none\}/);
  assert.doesNotMatch(component,/\|\|"Your story"/);
 });
 

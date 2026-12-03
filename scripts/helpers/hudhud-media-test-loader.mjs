@@ -12,9 +12,11 @@ function load(path){
   "app/lib/hudhud-visual-places.ts":{},
   "app/lib/hudhud-scene-topics.ts":{},
   "app/lib/hudhud-media-copy.ts":{},
+  "app/lib/hudhud-presentation.ts":{},
   "app/lib/hudhud-image-subject.ts":{
    "./hudhud-visual-places":"app/lib/hudhud-visual-places.ts",
-   "./hudhud-scene-topics":"app/lib/hudhud-scene-topics.ts"
+   "./hudhud-scene-topics":"app/lib/hudhud-scene-topics.ts",
+   "./hudhud-presentation":"app/lib/hudhud-presentation.ts"
   },
   "app/lib/hudhud-media-relevance.ts":{
    "./hudhud-visual-places":"app/lib/hudhud-visual-places.ts",

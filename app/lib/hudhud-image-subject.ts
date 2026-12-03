@@ -1,5 +1,6 @@
 import {hudHudVerifiedPlaceSubject,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
 import {hudHudNamedSceneSubject,hudHudNamedSceneTopics} from "./hudhud-scene-topics";
+import {imageQueryFromHudHud} from "./hudhud-presentation";
 
 /** Public, photo-search-safe subjects for HudHud responses.
  * Only short category/place/entity names reach the image provider.
@@ -9,6 +10,11 @@ const PRIVATE=/\b(?:my|mine|our|ours|private|password|passcode|account|profile|a
 const BLOCKED=/\b(?:log\s*in|sign\s*in|reset\s*password|checkout|subscribe|membership|payment|billing)\b/i;
 const HERO=/\b(spider[ -]?man|peter parker|batman|superman|wonder woman|iron man|captain america|black panther|deadpool|the avengers|hulk|thor|wolverine)\b/i;
 const ANIMAL=/\b(cheetahs?|leopards?|jaguars?|cats?|kittens?|dogs?|puppies?|moose|deer|horses?|birds?|eagles?|elephants?|lions?|tigers?|pandas?|rabbits?|wolves?|dolphins?|whales?|penguins?|giraffes?|bears?)\b/i;
+/** Compact public object names, deliberately distinct from user-provided private prose. */
+const CAR_MODEL=/\b(Toyota\s+(?:Supra|Corolla|Camry|GR86|Prius|Land\s+Cruiser)|Porsche\s+(?:911|Cayenne|Taycan)|BMW\s+(?:M3|M4|M5|i8)|Honda\s+(?:Civic|Accord)|Ford\s+(?:Mustang|F-150)|Nissan\s+(?:GT-R|Skyline|370Z)|Tesla\s+(?:Model\s+[3SXY]))\b/gi;
+const FRUIT=/\b(?:bananas?|mango(?:es|s)?|watermelons?|apples?|oranges?|pineapples?|strawberr(?:y|ies))\b/gi;
+const PUBLIC_ACTION=/\b(?:surf(?:ing|ers?)?|skateboard(?:ing)?|swimm(?:ing|ers?)|ski(?:ing|ers?))\b/i;
+const COLORS=/\b(?:purple|pink|orange|black|white|red|blue|yellow|green|silver|gray|grey|brown)\b/gi;
 const PRODUCT=/\b(iPhone(?:\s+\d{1,2})?|iPad|MacBook|Tesla|Cybertruck|Lamborghinis|Lamborghini|Lambo|Ferraris|Ferrari|Porsche|Mercedes(?:-Benz)?|Toyota|BMW|Ford Mustang|Range Rover|PlayStation|Xbox|Nintendo Switch|robotics|satellites?|rocket launch|solar panels?)\b/i;
 const LANDMARK=/\b(Eiffel Tower|Statue of Liberty|Grand Canyon|Mount Everest|Niagara Falls|Golden Gate Bridge|Hollywood|Silicon Valley|Yosemite National Park|Lake Tahoe|Death Valley|Tokyo|Paris|London|New York City|Los Angeles|San Francisco|San Diego|Sacramento|Mecca|Makkah|Medina|Madinah|Kaaba|Burj Khalifa|Great Wall of China|pyramids of Giza|Mars|Jupiter|Saturn|Moon|Sun)\b/i;
 const US_STATES=/(?:Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming)/;
@@ -19,6 +25,35 @@ const GENERIC=/\b(artificial intelligence|machine learning|smartphones?|computer
 export function hudHudImageSubject(question:string,answer=""):string|null{
  const q=question.trim().slice(0,320);
  if(!q||PRIVATE.test(q)||BLOCKED.test(q)||/\b\d{6,}\b|@/.test(q))return null;
+ // A Savannah cat is a named DOMESTIC breed, not a composition request.
+ // Keep this protected identity ahead of a broad "photos of X like Y" phrase.
+ if(/\b(?:savann?ah?\s+(?:cats?|kittens?|breed)|(?:cats?|kittens?)\s+(?:of\s+the\s+)?savann?ah?|savann?ah?\s+domestic\s+cats?)\b/i.test(q))
+  return "Savannah cat";
+ // Direct photo requests are already separated from image creation by the
+ // search intent parser. Preserve the person's PUBLIC exact modifiers instead
+ // of reducing e.g. "purple mango watermelon" to a generic fruit photo.
+ const requestedPhoto=imageQueryFromHudHud(q);
+ if(requestedPhoto&&!PRIVATE.test(requestedPhoto)&&!BLOCKED.test(requestedPhoto)){
+  const exact=requestedPhoto.replace(/^(?:a|an|the)\s+/i,"")
+   .replace(/\blamborghinis\b/gi,"Lamborghini").replace(/\blambo(?:s)?\b/gi,"Lamborghini")
+   .replace(/\bferraris\b/gi,"Ferrari").trim().slice(0,95);
+  if(exact.length>=2)return exact;
+ }
+ const namedCar=[...q.matchAll(CAR_MODEL)][0]?.[1];
+ if(namedCar){
+  const year=q.match(/\b(?:19[5-9]\d|20\d{2})\b/)?.[0]||"";
+  const color=q.match(COLORS)?.[0]||"";
+  return [year,color,namedCar].filter(Boolean).join(" ");
+ }
+ const fruits=[...q.matchAll(FRUIT)].map(m=>m[0].toLowerCase()
+  .replace(/mangoes$/,"mango").replace(/strawberries$/,"strawberry").replace(/s$/,""));
+ const color=q.match(COLORS)?.[0]||"";
+ if(fruits.length>=2)return [color,...fruits.slice(0,3)].filter(Boolean).join(" ");
+ if(fruits.length&&PUBLIC_ACTION.test(q)){
+  const activity=q.match(PUBLIC_ACTION)?.[0]||"";
+  const state=q.match(STATE)?.[1]||"";
+  return [fruits[0],activity,state].filter(Boolean).join(" ");
+ }
  // Site-specific location named in the *verified answer* outranks generic
  // geography and the word "Prophet"; no portraits or random mosque images.
  const identifiedPlace=hudHudVerifiedPlaceSubject(q,answer);
@@ -64,6 +99,11 @@ export function hudHudImageSubject(question:string,answer=""):string|null{
    return name;
   }
  }
+ // Everyday concrete nouns should not become a blank visual stage just
+ // because they are absent from the earlier short hard-coded taxonomy.
+ if(/\b(?:cars?|automobiles?|vehicles?|sports cars?)\b/i.test(q))return "sports car";
+ if(fruits.length)return [color,fruits[0]].filter(Boolean).join(" ");
+ if(PUBLIC_ACTION.test(q))return [q.match(PUBLIC_ACTION)?.[0]||"",q.match(STATE)?.[1]||""].filter(Boolean).join(" ");
  // UI topics need genuine UI imagery, not photos of paper folders or Nature.
  if(/\b(?:folders?|directories|file manager|file explorer|folder icons?)\b/i.test(q))return "folder icon";
  if(/\b(?:app icons?|menu icons?|tabs?|navigation bar|tab bar)\b/i.test(q))return "mobile app interface icons";
@@ -102,6 +142,13 @@ export function hudHudImageTopics(question:string,answer:string):string[]{
   /\b(?:1787|1789)\b/.test(answer)&&
   /\b(?:america|american|united states|founding|constitution)\b/i.test(question+" "+answer)){
   topics.push("US Constitution");
+ }
+ // Specific models in narration are each independent visual beats:
+ // "Toyota Supra" cannot be illustrated by a generic Toyota thumbnail.
+ for(const match of answer.matchAll(CAR_MODEL)){
+  const name=match[1].replace(/\s+/g," ").trim();
+  if(!topics.some(t=>t.toLowerCase()===name.toLowerCase()))topics.push(name);
+  if(topics.length>=10)break;
  }
  // Search explicit car MODELS separately when HudHud lists them.
  // A generic Lamborghini search should not supply a Mustang or an Aventador

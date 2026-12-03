@@ -13,6 +13,7 @@ import {planHudHudMedia,describeHudHudMedia} from "../lib/hudhud-media-director"
 import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
 import {buildHudHudSceneVisuals,hudHudPhotoMatchesBeatCategory} from "../lib/hudhud-scene-visual";
 import {hudHudNamedSceneSubject,hudHudNamedSceneTopics} from "../lib/hudhud-scene-topics";
+import {hudHudImageTopics} from "../lib/hudhud-image-subject";
 import {hudHudPhotoIsRelevant,hudHudVideoIsRelevant,hudHudSourceMatchesSubject,hudHudCarBrandMatches} from "../lib/hudhud-media-relevance";
 import {cleanHudHudPresentationText} from "../lib/hudhud-media-copy";
 import {hudHudApprovedPlaceVisual} from "../lib/hudhud-visual-places";
@@ -89,7 +90,7 @@ export default function HudHudLayeredPresentation({
  const visualQuestion=mediaPlan.subject||question;
  // Even when HudHud returns one image, supplement it with verified topical
  // photographs instead of showing just that one throughout the presentation.
- const searchedPhotos=useHudHudTopicImages(question,line.content,false);
+ const searchedPhotos=useHudHudTopicImages(question,line.content,(line.images?.length||0)>=3);
  // Personal, local-only "not relevant" feedback; do not upload a user's
  // browsing history or send an unreviewed photo back to image search.
  const [rejectedPhotoUrls,setRejectedPhotoUrls]=useState<string[]>([]);
@@ -116,7 +117,10 @@ export default function HudHudLayeredPresentation({
  const approvedVideos=useHudHudApprovedVideos(mediaPlan);
  const relevantVideos=useMemo(()=>approvedVideos.filter(clip=>
   hudHudVideoIsRelevant(clip.title,question,mediaPlan.videoSubject)),[approvedVideos,question,mediaPlan.videoSubject]);
- const sceneTopics=useMemo(()=>hudHudNamedSceneTopics(line.content,12),[line.content]);
+ const sceneTopics=useMemo(()=>[...new Set([
+  ...hudHudNamedSceneTopics(line.content,12),
+  ...hudHudImageTopics(question,line.content).slice(1)
+ ])].slice(0,12),[question,line.content]);
  const mediaPhotos=useMemo(()=>{
   const seen=new Set<string>();
   return [...(line.images||[]),...searchedPhotos]
@@ -212,6 +216,15 @@ export default function HudHudLayeredPresentation({
     used.add(src);
     return {src,title:item.title||"Relevant sourced photograph",source:item.source};
    }
+   // If only ONE exact photo exists, reuse it for an adjacent relevant beat
+   // rather than going back to a full-screen empty slide. Prefer fresh above.
+   for(const item of candidates){
+    if(!item)continue;
+    const src=safeGalleryUrl("thumbnailUrl" in item?item.thumbnailUrl:null)||safeGalleryUrl(item.imageUrl);
+    if(!src||blockedPhotos.has(src)||
+     !hudHudApprovedPlaceVisual(src,visualQuestion,line.content))continue;
+    return {src,title:item.title||"Relevant sourced photograph",source:item.source};
+   }
    // Editorial illustration only when a known, relevant sourced photo exists.
    const curated=topical?.photo;
    const url=curated&&safeGalleryUrl(curated.imageUrl);
@@ -235,7 +248,7 @@ export default function HudHudLayeredPresentation({
  // A silent gallery or concluding slide should keep the last TOPIC-MATCHED
  // photograph; don't replace a factual source with HudHud's mascot.
  const currentNamedPlace=hudHudNamedSceneSubject(scenes[visualIndex]?.narration||"");
- const currentBrand=/\b(?:lamborghin(?:i|is)|lambo|ferraris?|mustang|porsche|tesla|mercedes|bmw)\b/i.test(
+ const currentBrand=/\b(?:lamborghin(?:i|is)|lambo|ferraris?|mustang|porsche|tesla|mercedes|bmw|toyota|supra|nissan|honda)\b/i.test(
   scenes[visualIndex]?.narration||"");
  const activeBeatCategory=sceneVisualTopics[visualIndex]?.topic||"unmatched";
  // Only carry the previous image forward within the SAME visual category.
@@ -295,7 +308,9 @@ export default function HudHudLayeredPresentation({
  const [loadedPhotoSrc,setLoadedPhotoSrc]=useState("");
  useEffect(()=>{
   const sameAnswer=lastPictureKey.current===presentationKey;
-  const old=sameAnswer?lastPicture.current:null;
+  // Only a successfully displayed photo may sit underneath the next fade.
+  // Previously even a failed/never-loaded URL was treated as a previous frame.
+  const old=sameAnswer&&lastPicture.current?.src===loadedPhotoSrc?lastPicture.current:null;
   if(!sameAnswer)lastPictureKey.current=presentationKey;
   if(old?.src===photo?.src)return;
   setPreviousPicture(old?.src!==photo?.src?old:null);
@@ -307,6 +322,26 @@ export default function HudHudLayeredPresentation({
   const timer=window.setTimeout(()=>setPreviousPicture(null),HUDHUD_IMAGE_DISSOLVE_MS+100);
   return()=>window.clearTimeout(timer);
  },[previousPicture?.src,photo?.src,loadedPhotoSrc]);
+ useEffect(()=>{
+  if(!photo?.src)return;
+  let live=true;
+  const img=new Image();
+  img.onload=()=>{
+   if(!live)return;
+   // Decode before revealing. A loaded URL alone is not a rendered photo.
+   const ready=()=>{if(live)setLoadedPhotoSrc(photo.src)};
+   if(typeof img.decode==="function")void img.decode().then(ready).catch(ready);
+   else ready();
+  };
+  img.onerror=()=>{if(live)imageLoadFailed(photo.src)};
+  img.src=photo.src;
+  if(img.complete&&img.naturalWidth>0){
+   const ready=()=>{if(live)setLoadedPhotoSrc(photo.src)};
+   if(typeof img.decode==="function")void img.decode().then(ready).catch(ready);
+   else ready();
+  }
+  return()=>{live=false;img.onload=null;img.onerror=null};
+ },[photo?.src,presentationKey]);
  useEffect(()=>{
   const next=perScenePhotos[visualIndex+1];
   if(!next?.src)return;
@@ -415,7 +450,12 @@ export default function HudHudLayeredPresentation({
  // its final slide for unverified AI art or HudHud's own bird logo.
  const showGenerated=Boolean(closingIllustration&&visualIndex===scenes.length-1&&
   !line.profileAvatar&&!verseData&&!qibla&&!map&&!videoMode);
- const mediaKind=line.profileAvatar?"avatar":verseData?"verse":qibla?"qibla":map?"map":videoMode?"video":showGenerated?"generated":photo?"photo":"topic";
+ // Do not waste the user's entire iPhone viewport on the static "Finding
+ // Photos" canvas. Show the real answer immediately, and reveal a photo
+ // only after its remote pixels are loaded/decoded.
+ const hasLoadedPicture=Boolean(photo&&(loadedPhotoSrc===photo.src||
+  previousPicture?.src));
+ const mediaKind=line.profileAvatar?"avatar":verseData?"verse":qibla?"qibla":map?"map":videoMode?"video":showGenerated?"generated":photo&&hasLoadedPicture?"photo":"none";
  const groupCount=Math.max(1,Math.ceil(mediaPhotos.length/3));
  const galleryPhotos=mediaExpanded&&mediaPhotos.length>=2
   ?mediaPhotos.slice(photoPage*3,photoPage*3+3):[];
@@ -568,12 +608,7 @@ export default function HudHudLayeredPresentation({
         onLoad={()=>setLoadedPhotoSrc(photo.src)}
         onError={()=>imageLoadFailed(photo.src)}/>
       </div>{photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
-    <div className="hldTopicCanvas" aria-label={currentNamedPlace||mediaPlan.subject?
-     "Finding accurate visual references for "+(currentNamedPlace||mediaPlan.subject):"HudHud spoken explanation"}>
-       <span className="hldTopicKicker">HUDHUD · PHOTO SEARCH</span>
-       <strong>{currentNamedPlace||mediaPlan.subject||"Finding photos"}</strong>
-       <span className="hldTopicCaption">Waiting for a matching sourced photo, rather than showing an unrelated image.</span>
-      </div>}
+    null /* No unrelated picture and no gigantic empty 'Finding Photos' slide. */}
   </div>
   {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
   {mediaKind==="photo"&&mediaPhotos.length>1&&<button type="button" className="hldExpandGallery" aria-expanded={mediaExpanded}

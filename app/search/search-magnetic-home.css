@@ -213,3 +213,25 @@
   animation:none!important;opacity:0!important;
  }
 }
+
+
+/* No "Finding Photos" billboard. When a provider has no MATCHING decoded
+ * image, the real Command Center takes the media row's space immediately.
+ * Membership pricing and Explore remain in document flow, not covered by a
+ * blank 70vh white/teal photograph placeholder. Once an image decodes, the
+ * existing 1.15-second crossfade and original three-row composition return. */
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck[data-media="none"]){
+ height:auto!important;min-height:154px!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck[data-media="none"])>.shcStack{
+ grid-template-rows:0 0 minmax(135px,auto)!important;
+ gap:0!important;padding:0!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck[data-media="none"])>.shcStoryOverlay{
+ pointer-events:none!important;opacity:0!important;
+}
+@media(prefers-reduced-motion:reduce){
+ .smhPage.smhEditorialFit .shcStableRoot[data-magnetic-home="true"]:has(.hldDeck[data-media="none"]){
+  transition:none!important;
+ }
+}
