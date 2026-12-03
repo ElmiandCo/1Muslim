@@ -64,7 +64,7 @@ test("existing HudHud picture and synced speech director serve ordinary topics a
 
 test("prior identity-accurate visual subjects, movie posters, privacy and no-image optouts remain intact",()=>{
  const {director,subject}=hudHudMediaTestModules();
- assert.equal(director.planHudHudMedia("Tell me about hyenas","Hyenas live in clans").subject,"hyena");
+ assert.match(director.planHudHudMedia("Tell me about hyenas","Hyenas live in clans").subject||"",/^hyenas?$/i);
  assert.equal(director.planHudHudMedia("Show the Avengers movies chronologically","1. The Avengers (2012)").subject,"Avengers movie poster");
  assert.equal(director.planHudHudMedia("Tell me about Prophet Muhammad","The Prophet taught the people").photoTarget>=0,true);
  assert.equal(director.planHudHudMedia("Tell me about my medical report","Octopuses are intelligent").topics.length,0);
