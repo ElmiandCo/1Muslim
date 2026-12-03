@@ -5,6 +5,7 @@ import Link from "next/link";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
 import {hudHudCommandFocusedPassage,hudHudCommandScrollDelta} from "../lib/hudhud-command-passage";
+import {hudHudLiveWords} from "../lib/hudhud-live-words";
 import {chooseHudHudAmbientVisual} from "../lib/hudhud-presenter-plan";
 import {HOME_GALLERY_PHOTOS,safeGalleryUrl} from "./search-home-gallery-data";
 import {useHudHudTopicImages} from "./useHudHudTopicImages";
@@ -18,6 +19,7 @@ import {useHudHudCardPositions} from "../components/useHudHudCardPositions";
 import "./search-magnetic-home.css";
 import "./search-fixed-home-media.css";
 import "./search-command-center-resize.css";
+import "./search-hudhud-live-words.css";
 
 type Props={
   line?:HudHudLine|null;
@@ -48,6 +50,8 @@ type Props={
   onPlayFrom?:(index:number)=>void;
   onSelectSlide?:(index:number)=>void;
   onReset?:()=>void;
+  /** Immediately silence narration when the movie Reset button is pressed. */
+  onStopForReset?:()=>void;
   onDescribeMedia?:(description:string)=>void;
 };
 
@@ -85,7 +89,7 @@ function sceneIllustration(text:string){
  */
 export default function SearchHudHudCardStack({
  line=null,errorMessage="",dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,speaking=false,listening=false,preparing=false,liveTranscript="",heardText="",playbackPaused=false,
- introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",editorial=false,forceCommandCenter=false,allowCardDrag=false,onPause,onPlayFrom,onSelectSlide,onReset,onDescribeMedia
+ introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",editorial=false,forceCommandCenter=false,allowCardDrag=false,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
  const [selectedPlan,setSelectedPlan]=useState(0);
@@ -122,6 +126,11 @@ export default function SearchHudHudCardStack({
  // The original Key Passages reader now lives INSIDE the existing glass
  // Command Center. The photo, membership row and card geometry do not change.
  const commandScroll=useRef<HTMLDivElement>(null);
+ const [resetFading,setResetFading]=useState(false);
+ const resetFadeTimer=useRef<number|null>(null);
+ const [departingScene,setDepartingScene]=useState<string|null>(null);
+ const departingTimer=useRef<number|null>(null);
+ const previousScene=useRef<{line:HudHudLine|null;index:number;text:string}|null>(null);
  // The Command Center's height is a LOCAL, in-session presentation choice.
  // Do not move/resize the visual hero or the three membership tiles.
  const COMMAND_HEIGHT_DEFAULT=218;
@@ -217,6 +226,28 @@ export default function SearchHudHudCardStack({
  },[liveTranscript,heardText]);
  useEffect(()=>()=>{if(speechEchoTimer.current!==null)clearTimeout(speechEchoTimer.current)},[]);
  const hasReply=Boolean(line?.content.trim());
+ // Keep the same auto-expanded panel for the ENTIRE presentation, including
+ // silent slides, pauses, manual navigation and the final held frame. It
+ // returns to its original size only when the movie Reset clears the answer.
+ useEffect(()=>{
+  setCommandHeight(hasReply?clampResize(COMMAND_HEIGHT_DEFAULT*2):COMMAND_HEIGHT_DEFAULT);
+ },[line,hasReply]);
+ useEffect(()=>{
+  if(resetFadeTimer.current!==null){window.clearTimeout(resetFadeTimer.current);resetFadeTimer.current=null}
+  setResetFading(false);
+ },[line]);
+ useEffect(()=>()=>{if(resetFadeTimer.current!==null)window.clearTimeout(resetFadeTimer.current);
+  if(departingTimer.current!==null)window.clearTimeout(departingTimer.current)},[]);
+ const requestPresentationReset=()=>{
+  if(resetFadeTimer.current!==null)return;
+  onStopForReset?.(); // Stop audio immediately, not after the visual fade.
+  setResetFading(true);
+  resetFadeTimer.current=window.setTimeout(()=>{
+   resetFadeTimer.current=null;
+   onReset?.(); // Clear the presentation, restoring clean white HudHud.
+  },700);
+ };
+
  // Real HudHud questions, speech and errors ALWAYS supersede an optional
  // membership explanation. A tab is informational, not a voice command.
  const showingOffer=openedOffer!==null&&!hasReply&&!preparing&&!question.trim()&&
@@ -271,8 +302,7 @@ export default function SearchHudHudCardStack({
  const scene=sceneIndex>=0?scenes[sceneIndex]:null;
  // Only this existing guest Search Home Command Center can grow downward;
  // keep Qur'an/hadith media and the picture/tier geometry unchanged.
- const commandResizable=Boolean(forceCommandCenter&&commandCenter&&hasReply&&
-  !showingOffer&&scene?.kind!=="verse"&&scene?.kind!=="hadith");
+ const commandResizable=Boolean(commandCenter&&hasReply&&!showingOffer);
  const narration=(scene?.narration?.trim()||line?.content?.trim()||introText).slice(0,620);
  const activeChar=scene&&(speaking||playbackPaused||Boolean(storyboard?.playing))
   ?Math.max(0,Math.min(scene.narration.length,storyboard?.activeChar??0)):0;
@@ -364,12 +394,12 @@ export default function SearchHudHudCardStack({
    setPromotedPhoto({sceneIndex,photo:sourceImages[next]});setGalleryPage(0);
   }
  };
- const status=commandCenter?"HudHud · Command Center":"Explore memberships";
+ const status=commandCenter?"HudHud":"Explore memberships";
  const commandText=(preparing?"HudHud is exploring your question…":
   (scene?.narration?.trim()||line?.content?.trim()||
    (welcomeActive&&welcomeText?welcomeText:"Choose an access card above to see what is included, or ask HudHud anything.")))
   .replace(/\*\*|__/g,"").slice(0,260);
- const displayNarration=narration.replace(/\*\*|__/g,"").replace(/^\s*[-•]\s*/,"");
+ const displayNarration=(scene?.narration||narration).replace(/\*\*|__/g,"").replace(/^\s*[-•]\s*/,"");
  const displayActiveChar=activeChar>0?narration.slice(0,activeChar).replace(/\*\*|__/g,"").replace(/^\s*[-•]\s*/,"").length:0;
  const visibleCommandText=errorMessage.trim()||commandText;
  // Home is a spoken visual presentation, not a full-page article.
@@ -377,6 +407,26 @@ export default function SearchHudHudCardStack({
  // answer remains in "Read full answer & verified sources" below.
  const commandWindow=!errorMessage.trim()&&hasReply&&scene?.narration.trim()?
   hudHudCommandFocusedPassage(scene,activeChar):null;
+ const liveCaption=Boolean(storyboard&&scene?.narration.trim()&&hasReply&&presentationVisible&&
+  !preparing&&!showingOffer&&!errorMessage.trim());
+ const captionFinished=Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking);
+ const spokenWordProgress=captionFinished?displayNarration.length:displayActiveChar;
+ const captionWords=useMemo(()=>hudHudLiveWords(displayNarration,spokenWordProgress,captionFinished),
+  [displayNarration,spokenWordProgress,captionFinished]);
+ const idleCommand=commandCenter&&!hasReply&&!preparing&&!question.trim()&&
+  !liveTranscript.trim()&&!errorMessage.trim()&&!showingOffer;
+ // Fade the completed 20–30-word scene away while the next scene starts
+ // appearing. The storyboard index—not a timer guessing speech—owns changes.
+ useEffect(()=>{
+  const previous=previousScene.current;
+  if(previous&&previous.line===line&&previous.index!==sceneIndex&&previous.text){
+   setDepartingScene(previous.text);
+   if(departingTimer.current!==null)window.clearTimeout(departingTimer.current);
+   departingTimer.current=window.setTimeout(()=>{setDepartingScene(null);departingTimer.current=null},620);
+  }else if(!line){setDepartingScene(null)}
+  previousScene.current={line,index:sceneIndex,text:displayNarration};
+ },[line,sceneIndex,displayNarration]);
+
  useEffect(()=>{
   manualReadUntil.current=0;
   if(commandScroll.current)commandScroll.current.scrollTop=0;
@@ -395,14 +445,14 @@ export default function SearchHudHudCardStack({
    }
   });
   return()=>cancelAnimationFrame(frame);
- },[commandCenter,hasReply,presentationVisible,commandWindow?.text,storyboard?.sceneIndex,activeChar]);
+ },[commandCenter,hasReply,presentationVisible,commandWindow?.text,storyboard?.sceneIndex,activeChar,captionWords.length]);
 
 
  return <>
  <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot"
  style={commandResizable?({"--shc-command-height":commandHeight+"px"} as CSSProperties):undefined}
  data-command-resizable={commandResizable?"true":"false"}
- data-command-resizing={commandResizing?"true":"false"} data-card-drag-enabled={allowCardDrag?"true":"false"} data-magnetic-home={editorial&&allowCardDrag?"true":"false"} data-media-expanded={allowCardDrag&&!drag.mediaCompact?"true":"false"} data-magnet-tour={allowCardDrag&&magnetTour?"running":"idle"} data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={allowCardDrag?drag.front:"text"} data-text-dock={allowCardDrag?drag.textDock:"above"} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"} data-offer-active={showingOffer?"true":"false"}>
+ data-command-resizing={commandResizing?"true":"false"} data-live-captions={liveCaption?"true":"false"} data-reset-fading={resetFading?"true":"false"} data-card-drag-enabled={allowCardDrag?"true":"false"} data-magnetic-home={editorial&&allowCardDrag?"true":"false"} data-media-expanded={allowCardDrag&&!drag.mediaCompact?"true":"false"} data-magnet-tour={allowCardDrag&&magnetTour?"running":"idle"} data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={allowCardDrag?drag.front:"text"} data-text-dock={allowCardDrag?drag.textDock:"above"} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"} data-offer-active={showingOffer?"true":"false"}>
  <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
    data-has-reply={hasReply?"true":"false"} data-speaking={speaking?"true":"false"}
    data-preparing={preparing?"true":"false"} data-night={night?"true":"false"}
@@ -477,6 +527,16 @@ export default function SearchHudHudCardStack({
          <Link href={"/membership?plan="+plan.id+"#sponsor"} aria-label="Sponsor another member for one dollar">Sponsor someone · $1 ↗</Link>
         </div>
         <small className="shcAccessGuideNotice">Optional · Checkout preview only; no payment is collected.</small>
+       </div>:liveCaption?<div className="shcKeyPassages shcLiveCaption" aria-label="HudHud spoken words">
+        {departingScene&&<p className="shcSlideDeparting" aria-hidden="true">{departingScene}</p>}
+        <p key={sceneIndex} className="shcNarratedFullText shcLiveNarratedText"
+         aria-label={displayNarration} dir="auto">
+         {captionWords.map((part,index)=>part.word?
+          <span key={part.start} className={"shcLiveWord"+(part.current?" isCurrent":"")}
+           ref={part.current?narratedWord:undefined}
+           data-word-index={index}>{part.text}</span>:
+          <span key={part.start}>{part.text}</span>)}
+        </p>
        </div>:commandWindow?<div className="shcKeyPassages">
         <p className="shcNarratedFullText">
          <span>{commandWindow.before}</span>
@@ -484,7 +544,7 @@ export default function SearchHudHudCardStack({
          <span ref={narratedWord} className="shcNarrationCursor" aria-hidden="true"/>
          <span>{commandWindow.upcoming}</span><span>{commandWindow.after}</span>
         </p>
-       </div>:<p>{visibleCommandText}</p>}
+       </div>:idleCommand?null:<p>{visibleCommandText}</p>}
       </div>:
       isAnswerMode?<div className="shcVoiceCopy shcSceneCopy">
        {preparing?<p>Finding a thoughtful answer for you…</p>:
@@ -508,9 +568,9 @@ export default function SearchHudHudCardStack({
        <p className="shcMemberRate"><Link href={"/membership?plan="+plan.id} className="shcPriceLink" aria-label={"View payment options for "+plan.name}>{plan.rate}<small> {plan.period}</small> ↗</Link></p>
        <p className="shcMemberSummary">{plan.summary}</p>
       </div>}
-     <span className="shcVoiceHint">{commandCenter?"HudHud · live answers and visual overviews" : "Explore our membership options"}</span>
+     {!commandCenter&&<span className="shcVoiceHint">Explore our membership options</span>}
      {commandResizable&&<button type="button" className="shcCommandResizeHandle"
-      aria-label="Resize HudHud Command Center; drag down for more text"
+      aria-label="Resize HudHud; drag down for more words"
       aria-describedby="shcCommandResizeHint"
       title="Drag down to expand · tap to toggle · arrow keys to resize"
       onPointerDown={resizeStart} onPointerMove={resizeMove}
@@ -538,7 +598,7 @@ export default function SearchHudHudCardStack({
    <HudHudLayeredPresentation line={line} question={question} storyboard={storyboard} closingIllustration={closingIllustration} cardDrag={drag} allowCardDrag={allowCardDrag}
     speaking={speaking} listening={listening} playbackPaused={playbackPaused}
     fallbackPhoto={photoUrl?{src:photoUrl,title:currentPhoto?.title||"Related photograph",source:currentPhoto?.source}:null}
-    onPause={onPause} onSelectSlide={onSelectSlide} onReset={onReset}
+    onPause={onPause} onSelectSlide={onSelectSlide} onReset={requestPresentationReset}
     onPlayFrom={index=>{setMembershipChoice({line,open:false});onPlayFrom?.(index)}}
     onDescribeMedia={onDescribeMedia}/>
    {!editorial&&!live&&presentationVisible&&<button type="button" className="shcStoryClose"
