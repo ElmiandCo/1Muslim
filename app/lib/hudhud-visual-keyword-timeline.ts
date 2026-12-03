@@ -1,6 +1,6 @@
 import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "./hudhud-public-scene-topics.ts";
 import {hudHudNamedSceneTopics} from "./hudhud-scene-topics.ts";
-import {hudHudScreenTitles,hudHudScreenPosterQuery} from "./hudhud-screen-media.ts";
+import {hudHudScreenTitles,hudHudScreenPosterQuery,hudHudScreenCastActors,hudHudScreenActorQuery} from "./hudhud-screen-media.ts";
 
 /** Exact-character anchors for editorial media changes. These are NOT audio
  * timestamps: the TTS player must synchronize its own playback cursor before
@@ -44,6 +44,10 @@ export function hudHudVisualKeywordCues(
   cues.push({start:entry.start,end:entry.start+entry.title.length,
    spoken:entry.title,query:hudHudScreenPosterQuery(entry.title,entry.year),
    kind:"topic"});
+ }
+ for(const person of hudHudScreenCastActors(question,source,6)){
+  cues.push({start:person.start,end:person.start+person.name.length,
+   spoken:person.name,query:hudHudScreenActorQuery(person.name),kind:"topic"});
  }
  for(const landmark of hudHudNamedSceneTopics(source,20)){
   const expression=new RegExp("(?<![A-Za-z])"+escapeRegExp(landmark)+"(?![A-Za-z])","gi");
