@@ -1,5 +1,7 @@
 import type {HudHudLine,HudHudImage,HudHudMatch} from "../hudhud/HudHudFocusStage";
 import {hudHudSlideWindow,selectHudHudNarrationBeats} from "./hudhud-slide-timeline.ts";
+import {planHudHudCinematicPassages,hudHudCinematicRecapImages,
+ type HudHudCinematicAct} from "./hudhud-cinematic-acts.ts";
 
 /** Visual scenes may only present evidence already returned by trusted HudHud
  * endpoints. A language-model citation is NOT a verified hadith. */
@@ -15,7 +17,10 @@ export type HudHudStoryScene=
  | {kind:"hadith";hadith:HudHudVerifiedHadith;narration:string}
  | {kind:"results";matches:HudHudMatch[];narration:string}
  | {kind:"answer";text:string;narration:string}
- | {kind:"passage";fullText:string;range:{start:number;end:number};narration:string};
+ | {kind:"passage";fullText:string;range:{start:number;end:number};narration:string;
+    /** Presentation act is metadata, not an extra photo slide or new speech. */
+    act?:HudHudCinematicAct;actIndex?:number;actLength?:number;
+    actPhotoCap?:3|20;actVideoCap?:0|3};
 
 const https=(value:unknown):value is string=>{
  if(typeof value!=="string"||value.length>2048)return false;
@@ -192,7 +197,11 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
   // following gallery is a quiet beat before the existing mic resumes.
   scenes.push({kind:"image-expanded",image:verifiedImages[1]||verifiedImages[0],
    narration:followUp||""});
-  if(verifiedImages.length>1)
+  // A substantive explanation uses its written intro/deep/outro information
+  // cards before a quiet sourced-media recap; photo-only searches retain
+  // the existing immediate gallery. Intro media itself is not a text slide.
+  const hasSubstantiveAnswer=wordList(line.content||"").length>=35;
+  if(verifiedImages.length>1&&!hasSubstantiveAnswer)
    scenes.push({kind:"gallery",images:verifiedImages.slice(verifiedImages.length>2?2:1),narration:""});
  }
  const verse=line.verses?.[0];
@@ -225,17 +234,24 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
  if(reply&&!imageOnlyInstruction){
   const passages=planHudHudSpokenPassages(reply);
   if(passages.length){
+   const cinematic=planHudHudCinematicPassages(reply,passages);
+   const scripted=cinematic.length?cinematic:passages.map(passage=>({
+    ...passage,act:"informative" as const,actIndex:0,actLength:1,
+    actPhotoCap:20 as const,actVideoCap:0 as const
+   }));
    // Keep the entire response visible while spoken anchors jump across it.
    // Convert narration into bounded windows. The current first-party player
    // already advances scene by scene in sync with audio; no new permissions,
    // media sources, player, or stored audio are introduced here.
-   const slides=passages.map((passage,index)=>({id:"spoken-"+index,kind:"text" as const,text:passage.text}));
+   const slides=scripted.map((passage,index)=>({id:"spoken-"+index,kind:"text" as const,text:passage.text}));
    for(let offset=0;offset<slides.length;){
     const window=hudHudSlideWindow(slides,offset,6);
     for(let index=0;index<window.slides.length;index++){
-     const passage=passages[offset+index];
+     const passage=scripted[offset+index];
      scenes.push({kind:"passage",fullText:reply,range:{start:passage.start,end:passage.end},
-      narration:passage.text});
+      narration:passage.text,act:passage.act,actIndex:passage.actIndex,
+      actLength:passage.actLength,actPhotoCap:passage.actPhotoCap,
+      actVideoCap:passage.actVideoCap});
     }
     if(window.nextOffset===null)break;
     offset=window.nextOffset;
@@ -244,6 +260,13 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
    const summary=scenes.length?shortStoryAnswer(reply):storyExcerpt(reply,32);
    if(summary)scenes.push({kind:"answer",text:summary,narration:summary});
   }
+ }
+ // The outro may revisit up to three of the SAME already retrieved,
+ // source-credited visuals. An approved video clip is a separate first-party
+ // DeepWatch action, never synthesized or autoplayed by this planner.
+ if(verifiedImages.length>1&&wordList(reply).length>=35){
+  const images=hudHudCinematicRecapImages(verifiedImages,3);
+  if(images.length>1)scenes.push({kind:"gallery",images,narration:""});
  }
  // A long answer may have multiple six-scene windows; do not discard
  // verified Qur’an, hadith, images or concluding passages at scene eight.
