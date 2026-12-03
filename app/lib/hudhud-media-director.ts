@@ -59,12 +59,14 @@ export type HudHudMediaPlan={
 export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
  const noImages=/\b(?:no\s+(?:images?|photos?|pictures?)|text[- ]only|without\s+(?:images?|photos?|pictures?))\b/i.test(question);
  const baseTopics=noImages?[]:hudHudImageTopics(question,answer);
- // The exact requested subject stays first, then new PUBLIC visual subjects
- // follow the overview's spoken order. Reuse the existing safe provider.
+ // Preserve ALL previously verified, focused search intents FIRST: the
+ // shared image hook fetches only the first four. In particular, a generic
+ // "rockets" overview mention must never displace the original fuel,
+ // ignition and thrust/nozzle queries. Follow with new PUBLIC subjects in
+ // the overview's spoken order when search capacity remains.
  const overviewTopics=noImages?[]:hudHudOverviewVisualTopics(question,answer);
  const seenTopics=new Set<string>();
- const topics=[...(baseTopics.length?[baseTopics[0]]:[]),
-  ...overviewTopics,...baseTopics.slice(1)].filter(topic=>{
+ const topics=[...baseTopics,...overviewTopics].filter(topic=>{
    const canonical=topic.toLowerCase().replace(/s$/,"");
    if(seenTopics.has(canonical))return false;
    seenTopics.add(canonical);return true;
