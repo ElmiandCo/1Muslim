@@ -825,7 +825,7 @@
  object-fit:contain;object-position:center;background:rgba(255,255,255,.97);
 }
 .shcPhotoFloat img.shcCycleCurrent{
- animation:shcExplorePhotoFade 1150ms cubic-bezier(.25,.68,.28,1) both;
+ animation:shcExplorePhotoFade 1500ms cubic-bezier(.22,.73,.24,1) both;
 }
 /* Keep the same 2–3-photo grid. Tap any photo to make it the hero. */
 .shcTripleGallery{background:rgba(255,255,255,.97);gap:5px}
