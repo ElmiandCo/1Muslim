@@ -81,3 +81,26 @@ test("shared HudHud Home/fullscreen image presenter mounts expressions without r
  assert.match(layer,/previousPicture\?\.src/);
  assert.doesNotMatch(layer,/setExpressionScene\(|localStorage\.setItem\(.*expression/);
 });
+
+test("always-on visual stage never impersonates a source photo and preserves user choice",()=>{
+ const stage=read("app/components/HudHudLayeredPresentation.tsx");
+ const css=read("app/components/hudhud-always-visual-stage.css");
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ assert.match(stage,/const explicitTextOnly=/);
+ assert.match(stage,/const alwaysVisualStage=mediaKind==="none"&&!explicitTextOnly/);
+ assert.match(stage,/data-visual-always=\{alwaysVisualStage\?"true":"false"\}/);
+ assert.match(stage,/photo&&hasLoadedPicture\?<><div className="hldPhotoCrossfade">/);
+ assert.match(stage,/alwaysVisualStage\?<div className="hldBirdCanvas hldAlwaysVisualHudHud"/);
+ assert.match(stage,/HudHud's decorative identity while a relevant source photo is unavailable/);
+ assert.match(stage,/src="\/assets\/hudhud-logo\.PNG"/);
+ assert.match(css,/data-visual-always="true"/);
+ assert.match(css,/\.hldDeck\[data-media="none"\]\[data-visual-always="true"\] \.hldMedia/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+ assert.doesNotMatch(home,/window\.setTimeout\(\(\)=>setMembershipChoice\(\{line,open:true\}\),1700\)/);
+ assert.match(home,/View memberships/);
+ assert.match(home,/Review HudHud's story/);
+ assert.match(home,/presentationVisible=hasReply&&!showingMembership/);
+ // Never invent or persist topic photos solely to satisfy the owner's
+ // visual-first presentation preference.
+ assert.doesNotMatch(stage,/fake photo|new MediaRecorder\(|localStorage\.setItem\(.*visual/);
+});
