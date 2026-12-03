@@ -6,7 +6,7 @@ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const route=read("app/api/hudhud/unsplash-photo-use/route.ts");
 const js=ts.transpileModule(route,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 const module={exports:{}};
-const safeUnsplashDownloadLocation=new Function("require","module","exports",js+"\\nreturn safeUnsplashDownloadLocation;")(
+const safeUnsplashDownloadLocation=new Function("require","module","exports",js+"\nreturn safeUnsplashDownloadLocation;")(
  name=>{
   if(name==="next/server")return {NextResponse:{json:()=>({})}};
   if(name==="../../../../lib/server/search-api-quota")return {claimSearchQuota:async()=>"limited"};
