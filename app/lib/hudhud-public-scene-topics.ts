@@ -4,6 +4,18 @@
  */
 export type HudHudPublicPhotoTopic={id:string;query:string;spoken:RegExp;caption:RegExp};
 export const HUDHUD_PUBLIC_PHOTO_TOPICS:readonly HudHudPublicPhotoTopic[]=[
+ // Iconic examples for a narrated place list. These are illustrations of
+ // the named public region, NOT a claim that all of that region looks alike.
+ // An exact source caption is mandatory: a California roll is not Hollywood.
+ {id:"new-york-landmark",query:"Statue of Liberty New York",
+  spoken:/\bNew York(?: City)?\b(?!\s+(?:Giants|Jets|Knicks|Yankees|Mets|Times|Rangers|Stock Exchange))\b/i,
+  caption:/\bStatue of Liberty\b/i},
+ {id:"california-landmark",query:"Hollywood Sign California",
+  spoken:/\bCalifornia\b(?!\s+(?:rolls?|dream|king|republic))\b/i,
+  caption:/\bHollywood\s+Sign\b/i},
+ {id:"texas-map",query:"Texas state map",
+  spoken:/\bTexas\b(?!\s+(?:Instruments|Hold['’]?em|Rangers|Tech|Longhorns))\b/i,
+  caption:/\b(?:Texas\b.{0,40}\b(?:map|outline|state\s+shape)|(?:map|outline)\b.{0,40}\bTexas)\b/i},
  {id:"ants",query:"ants colony nature macro",spoken:/\bants?\b/i,caption:/\bants?\b/i},
  {id:"birds",query:"birds wildlife photography",spoken:/\bbirds?\b/i,caption:/\b(?:birds?|hoopoes?|eagles?|sparrows?|pigeons?|falcons?|owls?|parrots?|hawks?|peacocks?|swallows?|robins?|hummingbirds?|ducks?|geese|goose|swans?|ravens?|crows?|storks?|herons?)\b/i},
  {id:"dinosaurs",query:"dinosaur fossils museum",spoken:/\bdinosaurs?\b/i,caption:/\bdinosaurs?|fossils?\b/i},

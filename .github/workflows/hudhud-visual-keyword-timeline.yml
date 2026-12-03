@@ -1,0 +1,36 @@
+name: HudHud Keyword-Synced Visual Topics
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths:
+      - app/lib/hudhud-visual-keyword-timeline.ts
+      - app/lib/hudhud-public-scene-topics.ts
+      - app/lib/hudhud-media-director.ts
+      - scripts/hudhud-visual-keyword-timeline.test.mjs
+      - scripts/hudhud-media-director.test.mjs
+      - scripts/helpers/hudhud-media-test-loader.mjs
+      - .github/workflows/hudhud-visual-keyword-timeline.yml
+permissions:
+  contents: read
+jobs:
+  visual-keyword-timeline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Exact spoken words, regional visual source, privacy
+        run: node --experimental-strip-types --test scripts/hudhud-visual-keyword-timeline.test.mjs
+      - name: Existing media-plan and scene regressions
+        run: node --experimental-strip-types --test scripts/hudhud-media-director.test.mjs scripts/hudhud-answer-image-semantics.test.mjs
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: Production build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'ci-placeholder-anon-key' }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-publishable-key' }}
