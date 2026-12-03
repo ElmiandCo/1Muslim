@@ -32,3 +32,15 @@ test("actual Home speech card keeps fixed design and separate scrollable emphasi
  assert.match(focus,/hudHudAdaptiveScale\(clean\)/);
  assert.match(focusCss,/\.hudReplySoloLong/);
 });
+
+test("highlighted Search Home Command Center receives adaptive reply scale, not pricing or source cards",()=>{
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/search-hudhud-cards.css");
+ assert.match(home,/commandCenter\?<div className="shcVoiceCopy shcCommandCopy" data-hud-reply-scale=\{homeCommandScale\}/);
+ assert.match(home,/hasReply&&scene\?\.kind==="answer"&&!preparing&&!errorMessage\.trim\(\)\?"answer":"narration"/);
+ assert.match(home,/hudHudAdaptiveScale\(/);
+ assert.match(css,/\.shcCommandCopy\[data-hud-reply-scale="solo"\] p/);
+ assert.match(css,/font-size:clamp\(23px,6vw,33px\)/);
+ assert.match(css,/\.shcCommandCopy\[data-hud-reply-scale\]\{\s*min-height:0;overflow-y:auto/);
+ assert.doesNotMatch(css,/39vw/);
+});
