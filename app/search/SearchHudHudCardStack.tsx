@@ -168,8 +168,8 @@ export default function SearchHudHudCardStack({
  // membership explanation. A tab is informational, not a voice command.
  const showingOffer=openedOffer!==null&&!hasReply&&!preparing&&!question.trim()&&
   !liveTranscript.trim()&&!errorMessage.trim();
- const commandCenter=showingOffer||searchedBefore||hasReply||preparing||Boolean(question.trim())||
-  Boolean(liveTranscript.trim())||Boolean(errorMessage.trim())||forceCommandCenter;
+ const commandCenter=searchedBefore||hasReply||preparing||Boolean(question.trim())||
+  Boolean(liveTranscript.trim())||Boolean(errorMessage.trim())||forceCommandCenter||showingOffer;
  useEffect(()=>{
   if(hasReply||preparing||question.trim()||liveTranscript.trim())setOpenedOffer(null);
  },[hasReply,preparing,question,liveTranscript]);
