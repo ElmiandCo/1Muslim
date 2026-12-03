@@ -191,7 +191,7 @@ test("tapping each tier reveals only its own smart deal inside the existing Comm
  assert.match(card,/\$100 per year/);
  assert.match(card,/\/membership\?plan="\+plan\.id\+"#sponsor"/);
  assert.match(preview,/<section id="sponsor" className="membershipSponsor"/);
- assert.match(preview,/Once payments are enabled|once payments are enabled/);
+ assert.match(preview,/Stripe verifies payment before membership activation/);
  assert.match(card,/Checkout preview only; no payment is collected/);
  assert.doesNotMatch(card,/checkout\.sessions\.create|window\.location\.href\s*=|\.play\(MEMBERSHIP_GUIDE/);
  assert.match(fixed,/HudHud smart deal: reuses the EXISTING Command Center/);
