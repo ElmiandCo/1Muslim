@@ -88,10 +88,18 @@ export function hudHudScreenPosterCaptionMatches(caption:string,subject:{title:s
  if(!title||!(" "+source+" ").includes(" "+title+" "))return false;
  const years=[...new Set(caption.match(/\b(?:19[3-9]\d|20[0-3]\d)\b/g)||[])];
  if(subject.year){
-  // The correctly dated poster is better than a deceptive franchise-wide
-  // thumbnail. Missing year cannot verify a particular installment.
-  if(!years.includes(subject.year))return false;
-  if(years.some(year=>year!==subject.year))return false;
+  // Reject known conflicts outright. A source may omit the year even when
+  // it names the exact distinctive sequel title and says "poster".
+  if(years.length&&(!years.includes(subject.year)||years.some(year=>year!==subject.year)))return false;
+  if(!years.length){
+   const words=title.split(" ");
+   if(words.length<=1){
+    // For one-word originals, require poster immediately after the film
+    // name, not a sequel subtitle accidentally sharing the franchise word.
+    const after=source.slice(source.indexOf(title)+title.length).trim();
+    if(!/^(?:(?:official|theatrical|marvel|studios?|movie|film)\s+){0,3}(?:poster|cover|one\s+sheet|key\s+art)\b/.test(after))return false;
+   }
+  }
  }
  return true;
 }
