@@ -37,16 +37,19 @@ test("research correction guidance keeps existing evidence and adab",()=>{
  assert.match(server,/never assert you are human/);
 });
 
-test("membership only previews billing without Stripe charges",()=>{
+test("membership checkout redirects to trusted Stripe only after authenticated server validation",()=>{
  const page=read("app/membership/page.tsx");
- const demo=read("app/membership/MembershipCheckoutPreview.tsx");
+ const ui=read("app/membership/MembershipCheckoutPreview.tsx");
+ const api=read("app/api/membership/checkout/route.ts");
  assert.match(page,/<MembershipCheckoutPreview\/>/);
- assert.match(demo,/\$5\.99/);
- assert.match(demo,/\$9\.99\/month/);
- assert.match(demo,/\$100\.00/);
- assert.match(demo,/sponsorCount\*100/);
- assert.match(demo,/You have not been charged/);
- assert.doesNotMatch(demo,/fetch\(|stripe\.checkout|window\.location(?:\.assign|\.replace|\s*=)/);
+ assert.match(ui,/\$5\.99/);
+ assert.match(ui,/\$9\.99\/month/);
+ assert.match(ui,/\$100/);
+ assert.match(ui,/sponsors\*100/);
+ assert.match(ui,/validStripeCheckout\(result\.url\)/);
+ assert.match(ui,/window\.location\.assign\(result\.url\)/);
+ assert.match(api,/session\.amount_total!==expected/);
+ assert.doesNotMatch(ui,/STRIPE_SECRET_KEY|checkout\.sessions\.create/);
 });
 
 test("naturally adapt tone only from explicit preference and contextual topics",()=>{
