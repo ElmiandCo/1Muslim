@@ -51,8 +51,12 @@ export function hudHudFootwearBrand(text:string):string|null{
 }
 export function hudHudFootwearFocus(text:string):FootwearFocus|null{
  const matches=TYPES.filter(type=>type.test.test(text));
- // If the overview compares two sports, the comparison is not one sport.
- return matches.length===1?matches[0].id:null;
+ // Track running shoes describe ONE track scene, not competing sports.
+ // But a genuine track/tennis or basketball/soccer comparison has no single
+ // focus and must remain neutral until the narrator reaches each passage.
+ if(matches.length===1)return matches[0].id;
+ const specific=matches.filter(type=>!["running","training","walking","casual"].includes(type.id));
+ return specific.length===1?specific[0].id:null;
 }
 export function hudHudFootwearQuery(question:string):string|null{
  const q=question.trim().slice(0,320);
@@ -95,6 +99,6 @@ export function hudHudFootwearPhotoMatches(title:string,question:string,passage=
  }
  const beat=hudHudFootwearFocus(passage);
  const pictured=TYPES.filter(type=>type.image.test(title));
- if(beat&&pictured.length===1&&pictured[0].id!==beat)return false;
+ if(beat&&pictured.length>0&&!pictured.some(type=>type.id===beat))return false;
  return true;
 }
