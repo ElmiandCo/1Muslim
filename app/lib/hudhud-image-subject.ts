@@ -48,11 +48,6 @@ export function hudHudImageSubject(question:string,answer=""):string|null{
    .replace(/\bferraris\b/gi,"Ferrari").trim().slice(0,95);
   if(exact.length>=2)return exact;
  }
- // A named public show, game or character pair is a concrete subject even
- // when the request is conversational rather than “show photos of ...”.
- // This extracts an exact public title, not arbitrary spoken private prose.
- const publicMedia=hudHudPublicMediaSubject(q);
- if(publicMedia)return publicMedia;
  // Product families such as Adidas, Nike, and athletic footwear were absent
  // from the original image vocabulary, causing text-only sport explanations.
  const footwear=hudHudFootwearQuery(q);
@@ -90,6 +85,11 @@ export function hudHudImageSubject(question:string,answer=""):string|null{
    !/\b(?:french|indian|russian|japanese|canadian|british|pakistani|turkish)\b/i.test(q))return "US Constitution";
   return "constitution historical document";
  }
+ // Explicit protected document and animal senses outrank generic named
+ // media parsing. A spoken U.S. Constitution is not an unknown TV show.
+ // A named public show/character pair is still retrieved without a catalog.
+ const publicMedia=hudHudPublicMediaSubject(q);
+ if(publicMedia)return publicMedia;
  const hero=q.match(HERO);
  if(hero){
   let name=hero[1].replace(/spider[ -]?man/i,"Spider-Man").replace(/peter parker/i,"Spider-Man");
