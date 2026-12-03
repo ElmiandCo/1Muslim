@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {hudHudPublicTopicsInAnswer,hudHudPublicBeatFocus,hudHudDomesticBeatFocus} from "../app/lib/hudhud-public-scene-topics.ts";
+import {hudHudPublicTopicsInAnswer,hudHudPublicBeatFocus,hudHudDomesticBeatFocus,hudHudNamedBirdCaption} from "../app/lib/hudhud-public-scene-topics.ts";
 import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
 import {buildHudHudSceneVisuals} from "../app/lib/hudhud-scene-visual.ts";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
@@ -58,7 +58,7 @@ test("subject alias checks do not require irrelevant search query filler words",
  ];
  const relevant=read("app/lib/hudhud-media-relevance.ts");
  const hook=read("app/search/useHudHudTopicImages.ts");
- assert.match(relevant,/if\(beatSubject\)return beatSubject\.caption\.test\(title\)/);
+ assert.match(relevant,/return beatSubject\.caption\.test\(title\)/);
  assert.match(hook,/publicTopic\.caption\.test\(photo\.title\)/);
  for(const [beat,caption,topic] of examples){
   const match=hudHudPublicBeatFocus(beat);
@@ -137,4 +137,18 @@ test("bird aliases keep source-backed hoopoe and eagle photographs visible in na
   assert.equal(relevance.hudHudPhotoIsRelevant(caption,"Tell me about Prophet Sulayman",beat),true);
   assert.equal(rank([img(caption,1)],bird.query).length,1);
  }
+});
+
+test("named bird species cannot borrow different bird photos from the generic provider category",()=>{
+ const relevant=hudHudMediaTestModules().relevance;
+ const q="Tell me about eagles";
+ const beat="Eagles are large birds of prey.";
+ assert.equal(hudHudNamedBirdCaption(beat)?.test("Bald eagle wildlife portrait"),true);
+ assert.equal(hudHudNamedBirdCaption(beat)?.test("House sparrow on branch"),false);
+ assert.equal(relevant.hudHudPhotoIsRelevant("Bald eagle wildlife portrait",q,beat),true);
+ assert.equal(relevant.hudHudPhotoIsRelevant("House sparrow on a branch",q,beat),false);
+ const hoopoe="The hoopoe bird brought news to Prophet Sulayman.";
+ assert.equal(relevant.hudHudPhotoIsRelevant("Common hoopoe on tree branch","Tell me the story",hoopoe),true);
+ assert.equal(relevant.hudHudPhotoIsRelevant("Bald eagle portrait","Tell me the story",hoopoe),false);
+ assert.equal(hudHudNamedBirdCaption("Birds can migrate"),null);
 });
