@@ -12,6 +12,7 @@ import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
 import {safeGalleryUrl} from "../search/search-home-gallery-data";
 import {useHudHudTopicImages} from "../search/useHudHudTopicImages";
 import {useHudHudApprovedVideos} from "../search/useHudHudApprovedVideos";
+import HudHudClipPlayer,{type HudHudSceneClip} from "./HudHudClipPlayer";
 import {planHudHudMedia,describeHudHudMedia} from "../lib/hudhud-media-director";
 import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
 import {buildHudHudSceneVisuals,hudHudPhotoMatchesBeatCategory} from "../lib/hudhud-scene-visual";
@@ -29,6 +30,7 @@ import "./hudhud-layered-presentation.css";
 import "./hudhud-always-visual-stage.css";
 import "./hudhud-slide-transport.css";
 import "./hudhud-movie-editor.css";
+import "./hudhud-deepwatch-clips.css";
 
 type Photo={src:string;title?:string;source?:string};
 type Props={
@@ -158,6 +160,23 @@ export default function HudHudLayeredPresentation({
  const [showVideo,setShowVideo]=useState(false);
  const [videoPlaying,setVideoPlaying]=useState(false);
  const [videoIndex,setVideoIndex]=useState(0);
+ const [videoMenuOpen,setVideoMenuOpen]=useState(false);
+ const [videoCinema,setVideoCinema]=useState(false);
+ const [momentBusy,setMomentBusy]=useState(false);
+ const [momentStatus,setMomentStatus]=useState("");
+ const [clipTimestampInput,setClipTimestampInput]=useState("");
+ const [clipMoment,setClipMoment]=useState<{
+  videoId:string;startSeconds:number;endSeconds:number;
+  source:"caption"|"viewer"|"catalog";note:string;
+ }|null>(null);
+ const videoStartTimer=useRef<number|null>(null);
+ const videoReturnTimer=useRef<number|null>(null);
+ const momentRequest=useRef<AbortController|null>(null);
+ const wasSpeakingBeforeVideo=useRef(false);
+ const playbackPausedNow=useRef(playbackPaused);
+ playbackPausedNow.current=playbackPaused;
+ const onPauseNow=useRef(onPause);
+ onPauseNow.current=onPause;
  const [viewIndex,setViewIndex]=useState(0);
  const [front,setFront]=useState<"text"|"media">("text");
  const [browsing,setBrowsing]=useState(false);
@@ -188,8 +207,20 @@ export default function HudHudLayeredPresentation({
  },[presentationKey]);
  const liveIndex=Math.max(0,Math.min(scenes.length-1,storyboard?.sceneIndex??0));
  useEffect(()=>{setViewIndex(0);setFront("text");setBrowsing(false);
-  setPinnedPhoto(null);setPhotoPage(0);setMediaExpanded(false);setShowMediaInfo(false);setShowVideo(false);setVideoPlaying(false);setVideoIndex(0)},[presentationKey]);
+  setPinnedPhoto(null);setPhotoPage(0);setMediaExpanded(false);setShowMediaInfo(false);
+  setShowVideo(false);setVideoPlaying(false);setVideoIndex(0);
+  setVideoMenuOpen(false);setVideoCinema(false);setClipMoment(null);
+  setMomentStatus("");setClipTimestampInput("");
+  wasSpeakingBeforeVideo.current=false;
+  momentRequest.current?.abort();
+  if(videoStartTimer.current!==null)window.clearTimeout(videoStartTimer.current);
+  if(videoReturnTimer.current!==null)window.clearTimeout(videoReturnTimer.current);
+ },[presentationKey]);
  useEffect(()=>{if(!browsing)setViewIndex(liveIndex)},[liveIndex,browsing]);
+ useEffect(()=>()=>{momentRequest.current?.abort();
+  if(videoStartTimer.current!==null)window.clearTimeout(videoStartTimer.current);
+  if(videoReturnTimer.current!==null)window.clearTimeout(videoReturnTimer.current);
+ },[]);
  // After a user reviews earlier slides, quietly catch up with the real-time
  // narration. Never steal focus during an actively playing video.
  useEffect(()=>{
