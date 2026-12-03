@@ -1,0 +1,64 @@
+/** A small, deterministic client-side intent filter. All speech remains in the
+ * existing ephemeral Heard Review; only an actual query enters the composer.
+ * These heuristics do not grant audio permission or submit a search themselves.
+ */
+const plain=(text:string)=>text.trim().toLowerCase().replace(/[.,!?;:]+/g," ").replace(/\s+/g," ").trim();
+const withoutWake=(text:string)=>plain(text).replace(/^(?:hey\s+)?hud\s?hud(?:\s+|$)/,"").trim();
+
+/** Silent, immediate TTS handoff. Do NOT synthesize "I'm listening". */
+export function hudHudQuietInterrupt(raw:string):boolean{
+ const whole=plain(raw);
+ if(/^(?:hey\s+)?hud\s?hud$/.test(whole))return true;
+ const value=withoutWake(raw);
+ return /^(?:wait(?:\s+wait){0,3}|stop(?:\s+right\s+there)?|pause|hold\s+on|hold\s+up|hang\s+on|one\s+sec(?:ond)?)$/.test(value);
+}
+
+/** These controls move exactly one actual slide; they are not paid AI turns. */
+export function hudHudVoiceSlideStep(raw:string):-1|1|null{
+ const value=withoutWake(raw).replace(/^please\s+/,"");
+ if(/^(?:go\s+back|back|previous(?:\s+slide)?|go\s+to\s+(?:the\s+)?(?:last|previous)\s+slide|(?:go\s+)?back\s+(?:one|a)\s+slide|rewind(?:\s+(?:one|a)\s+slide)?)$/.test(value))return -1;
+ if(/^(?:next(?:\s+slide)?|forward|go\s+forward|go\s+to\s+(?:the\s+)?next\s+slide|(?:go\s+)?forward\s+(?:one|a)\s+slide)$/.test(value))return 1;
+ return null;
+}
+const queryStart=/^(?:what|why|where|when|who|which|how|is|are|was|were|can|could|would|should|do|does|did|tell\s+me|show\s+me|find\s+me|find|search\s+for|look\s+up|explain|describe|compare|give\s+me|play|open|take\s+me|list|help\s+me|photos?\s+of|pictures?\s+of|videos?\s+of)\b/i;
+const filler=/^(?:(?:and|so|well|but|okay|ok|uh|umm?|erm|actually|like|you\s+know|i\s+mean)[,;:.!?\s]+)+/i;
+const conversational=/^(?:okay|ok|yes|no|yeah|yep|sure|right|mm\s?hmm|mhm|uh\s?huh|thanks|thank\s+you|i\s+am\s+listening|keep\s+talking)$/i;
+
+/** Clear uncommitted transcript from the search box. Never send filler,
+ * a mere wake word, an interruption or a slide command to AI/search.
+ * When the user corrects a rambling sentence, select the LAST explicit
+ * "what I want to see is ..." request. Leave ambiguous speech in Heard Review.
+ */
+export function hudHudVoiceSearchQuery(raw:string):string{
+ let spoken=raw.replace(/\s+/gu," ").trim().slice(0,1200);
+ if(!spoken||hudHudQuietInterrupt(spoken)||hudHudVoiceSlideStep(spoken)!==null)return "";
+ spoken=spoken.replace(/^(?:hey\s+)?hud\s?hud[\s,.:!?]+/i,"").trim();
+ if(!spoken)return "";
+ const anchors=[
+  /\bwhat\s+i\s+(?:really\s+|actually\s+)?want\s+to\s+(?:see|know|find|look\s+up|search\s+for)(?:\s+right\s+now)?\s+is\b/gi,
+  /\b(?:my\s+(?:actual\s+)?(?:question|search)\s+is|what\s+i\s+(?:really\s+)?mean(?:t)?\s+is|what\s+i(?:'m|\s+am)\s+(?:really\s+)?asking\s+is)\b/gi
+ ];
+ let at=-1;
+ for(const anchor of anchors){
+  for(const hit of spoken.matchAll(anchor)){
+   if(hit.index!==undefined&&hit.index+hit[0].length>at)at=hit.index+hit[0].length;
+  }
+ }
+ const explicitlyCorrected=at>=0;
+ if(explicitlyCorrected)spoken=spoken.slice(at).trim();
+ else spoken=spoken.replace(/^\s*(?:but\s+)?actually[,;:\s]+(?=(?:what|how|why|where|who|when|tell|show|find|search|explain)\b)/i,"").trim();
+ spoken=spoken.replace(filler,"").replace(/^[,;:.!?\s]+|[,;:.!?\s]+$/g,"").trim();
+ if(!spoken||hudHudQuietInterrupt(spoken)||hudHudVoiceSlideStep(spoken)!==null||conversational.test(spoken))return "";
+ if(/\b(?:and|but|because|also|so|if|then|or)\s*$/i.test(spoken))return "";
+ // The user may deliberately dictate just a topic ("gorillas") or a Yes/No
+ // to the existing explicit confirmation flow. Long unstructured narration
+ // belongs in the Heard Review, not in the live search bar.
+ const words=spoken.match(/\S+/gu)?.length||0;
+ if(!explicitlyCorrected&&!queryStart.test(spoken)&&words>3){
+  const shortIntent=/^(?:i\s+(?:want|would\s+like|need)\s+to\s+(?:see|find|know|learn\s+about|search\s+for)\s+)/i;
+  if(shortIntent.test(spoken))spoken=spoken.replace(shortIntent,"").trim();
+  else return "";
+ }
+ if(!spoken||spoken.length>900)return "";
+ return spoken;
+}

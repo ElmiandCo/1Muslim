@@ -89,7 +89,16 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
   onQuestion:text=>{
    setVoiceRequest({text,id:++voiceSequence.current,origin:requestId});
   },
-  onStop:()=>stop()
+  onStop:()=>stop(),
+  onSlide:step=>{
+   stop();
+   const item=lastLine.current;
+   const count=item?buildHudHudStoryboard(item).length:0;
+   if(count)setStoryboard(previous=>previous?{...previous,
+    sceneIndex:Math.max(0,Math.min(count-1,previous.sceneIndex+step)),
+    activeChar:-1,playing:false
+   }:previous);
+  }
  });
  // Register the ACTUAL mic handler with the shared guest header. The browser
  // requires recognition.start() to run synchronously during the tap gesture,

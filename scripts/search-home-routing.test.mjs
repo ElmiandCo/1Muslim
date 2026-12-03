@@ -364,7 +364,7 @@ test("HudHud maintains a 100-response individual limit with a reasoning tier",()
  assert.match(focus,/20_000/);
  assert.match(focus,/hudFocusRestore/);
  assert.match(focus,/hudImageInfoBackdrop/);
- assert.match(page,/askRef\.current\(text\)/);
+ assert.match(page,/askRef\.current\(query\)/);
  assert.match(page,/hudExiting/);
  assert.doesNotMatch(page,/of 3 free replies remaining/);
  assert.match(styles,/\.hudMatchCard/);

@@ -1,0 +1,40 @@
+/* Ephemeral Shahada-style listening cues. These do not expose speech
+ * in the search field, steal taps, resize existing cards, or synthesize audio. */
+.smhPage .smhSearchForm .smhSpeechCascade{
+ position:absolute;z-index:25;display:inline-flex;align-items:center;gap:6px;
+ max-width:min(76%,340px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+ pointer-events:none;border:1px solid rgba(81,139,112,.15);
+ background:rgba(252,255,254,.94);color:#4f806a;border-radius:999px;
+ padding:3px 11px;font:600 11px/1.35 system-ui,-apple-system,sans-serif;
+ box-shadow:0 4px 14px rgba(36,79,52,.065);
+ animation:smhListeningCascade .8s ease-out both;
+}
+.smhPage .smhSpeechCascade span{
+ color:#839c93;min-width:0;overflow:hidden;text-overflow:ellipsis;
+ font-weight:500;
+}
+.smhPage .smhSearchForm .smhCascadeAbove{bottom:calc(100% + 6px);left:18%}
+.smhPage .smhSearchForm .smhCascadeBelow{top:calc(100% + 6px);right:13%;animation-delay:120ms}
+@keyframes smhListeningCascade{
+ from{opacity:0;transform:translateY(-5px)}
+ to{opacity:.86;transform:translateY(0)}
+}
+/* Soft actionable arrow; do not make a decided query shake or flash. */
+.smhPage .smhSearchForm.smhReadyToSend .smhSubmit:not(:disabled){
+ animation:smhSubtleQueryReady 1.8s ease-in-out infinite;
+}
+@keyframes smhSubtleQueryReady{
+ 0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(47,159,106,.15)}
+ 55%{transform:scale(1.075);box-shadow:0 0 0 5px rgba(47,159,106,.04)}
+}
+.smhPage .smhNight .smhSpeechCascade,
+.smhPage.smhNight .smhSpeechCascade{background:rgba(24,43,39,.94);color:#c3edda;border-color:#507463}
+@media(max-width:650px){
+ .smhPage .smhSearchForm .smhSpeechCascade{font-size:10px;padding:3px 8px;max-width:68%}
+ .smhPage .smhSearchForm .smhCascadeAbove{left:14%}
+ .smhPage .smhSearchForm .smhCascadeBelow{right:8%}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage .smhSearchForm .smhSpeechCascade,
+ .smhPage .smhSearchForm.smhReadyToSend .smhSubmit{animation:none!important}
+}

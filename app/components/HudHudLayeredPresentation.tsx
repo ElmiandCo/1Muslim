@@ -23,6 +23,7 @@ import {hudHudApprovedPlaceVisual} from "../lib/hudhud-visual-places";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import "./hudhud-layered-presentation.css";
 import "./hudhud-always-visual-stage.css";
+import "./hudhud-slide-transport.css";
 
 type Photo={src:string;title?:string;source?:string};
 type Props={
@@ -159,6 +160,22 @@ export default function HudHudLayeredPresentation({
  const touchStart=useRef<{x:number;y:number}|null>(null);
  const ignoreSwipeTap=useRef(false);
  const presentationKey=line.content+"|"+(line.images?.[0]?.imageUrl||"");
+ // The existing Home movie controls appear with one tap and quietly retreat
+ // after one second. This is UI-only: neither tap nor fading changes audio.
+ const [transportVisible,setTransportVisible]=useState(true);
+ const transportTimer=useRef<number|null>(null);
+ const revealTransport=()=>{
+  if(!staticHomeMedia)return;
+  if(transportTimer.current)window.clearTimeout(transportTimer.current);
+  setTransportVisible(true);
+  transportTimer.current=window.setTimeout(()=>{transportTimer.current=null;setTransportVisible(false)},1100);
+ };
+ useEffect(()=>{
+  if(!staticHomeMedia)return;
+  setTransportVisible(true);
+  const timer=window.setTimeout(()=>setTransportVisible(false),1100);
+  return()=>{window.clearTimeout(timer);if(transportTimer.current)window.clearTimeout(transportTimer.current)};
+ },[presentationKey,staticHomeMedia]);
  const liveIndex=Math.max(0,Math.min(scenes.length-1,storyboard?.sceneIndex??0));
  useEffect(()=>{setViewIndex(0);setFront("text");setBrowsing(false);
   setPinnedPhoto(null);setPhotoPage(0);setMediaExpanded(false);setShowMediaInfo(false);setShowVideo(false);setVideoPlaying(false);setVideoIndex(0)},[presentationKey]);
@@ -596,6 +613,7 @@ export default function HudHudLayeredPresentation({
    onTouchStart={touchBegin} onTouchEnd={touchFinish} onTouchCancel={()=>{touchStart.current=null}}
    onKeyDown={keyNav}>
   <div className="hldMedia" style={staticHomeMedia?undefined:drag.style("media")} data-card-dragged={staticHomeMedia?"false":drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"} tabIndex={0} role="group" aria-label={mediaKind==="qibla"?"Live Qibla compass":mediaKind==="map"?"Map card":"HudHud media card"}
+    onPointerDownCapture={staticHomeMedia?revealTransport:undefined}
     onKeyDown={event=>{if(allowCardDrag&&(event.key==="Enter"||event.key===" ")){event.preventDefault();drag.toggleMedia()}}}>
    {mediaKind==="avatar"?<button type="button" className="hldAvatar" aria-label="Edit your profile avatar in Settings" onClick={()=>window.dispatchEvent(new CustomEvent("1muslim:open-settings",{detail:{section:"avatar"}}))}>
      {line.profileAvatar?.src?<img src={line.profileAvatar.src} alt={"Profile picture of "+line.profileAvatar.displayName}/>:
@@ -661,7 +679,13 @@ export default function HudHudLayeredPresentation({
    <HudHudExpressionOverlay cue={expressionCue} sceneKey={presentationKey+"|"+chosen}
     active={expressionActive&&!expressionNoVisuals}
     paused={playbackPaused||!speaking} userInteracting={expressionInteracting}/>
+   {staticHomeMedia&&scenes.length>0&&!transportVisible&&(mediaKind==="video"||mediaKind==="photo")&&
+    <button type="button" className="hldMediaRevealTransport" aria-label="Show video presentation controls"
+     onClick={event=>{event.stopPropagation();revealTransport()}}/>}
    {staticHomeMedia&&scenes.length>0&&<nav className="hldSlideNavigator"
+     data-visible={transportVisible?"true":"false"}
+     onPointerDown={revealTransport}
+     onFocusCapture={revealTransport}
      aria-label="HudHud presentation editor">
      <button type="button" aria-label="Previous presentation slide"
       disabled={chosen===0} onClick={()=>go(-1)}>‹</button>
@@ -669,12 +693,14 @@ export default function HudHudLayeredPresentation({
      <button type="button" aria-label="Next presentation slide"
       disabled={chosen===scenes.length-1} onClick={()=>go(1)}>›</button>
      <button type="button" className="hldSlideReplay"
-      aria-label={"Restart HudHud narration from slide "+(chosen+1)}
-      title="Play this slide from the beginning"
+      aria-label={playbackPaused?"Resume HudHud narration":storyboard?.playing?"Pause HudHud narration":"Play HudHud narration from slide "+(chosen+1)}
+      title={playbackPaused?"Resume":storyboard?.playing?"Pause":"Play this slide"}
       onClick={()=>{
+       revealTransport();
+       if(playbackPaused||storyboard?.playing){onPause?.();return}
        setPinnedPhoto(null);setMediaExpanded(false);setBrowsing(false);
        onPlayFrom?.(chosen);
-      }}>▶ Play</button>
+      }}>{playbackPaused?"▶ Resume":storyboard?.playing?"Ⅱ Pause":"▶ Play"}</button>
     </nav>}
   </div>
   {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}

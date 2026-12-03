@@ -6,8 +6,10 @@ const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 test("full HudHud shows interim voice text, records completed voice turns and allows explicit learning",()=>{
  const full=read("app/hudhud/page.tsx");
  assert.match(full,/useHudHudHeardReview\(\)/);
- assert.match(full,/setDraft\(normalized\);setLiveTranscript\(normalized\)/);
- assert.match(full,/rememberHeard\(text,"voice"\)/);
+ assert.match(full,/setDraft\(hasFinal\?cleanQuery:prefix\)/);
+ assert.match(full,/setLiveTranscript\(transcript\.trim\(\)\)/);
+ assert.doesNotMatch(full,/setDraft\(normalized\);setLiveTranscript\(normalized\)/);
+ assert.match(full,/rememberHeard\(raw,"voice"\)/);
  assert.match(full,/rememberHeard\(words,"interruption"\)/);
  assert.match(full,/<HudHudHeardReview listening=\{listening\|\|bargeInActive\}/);
  assert.match(full,/memoryEnabled&&memorySignedIn\)void memorySave/);
@@ -15,8 +17,10 @@ test("full HudHud shows interim voice text, records completed voice turns and al
 test("Search Home uses the same transcript review while leaving search and mic controls intact",()=>{
  const home=read("app/search/SearchMemberHome.tsx");
  assert.match(home,/useHudHudHeardReview\(\)/);
- assert.match(home,/setSearch\(spoken\);setLiveTranscript\(spoken\)/);
- assert.match(home,/rememberHeard\(question,"voice"\)/);
+ assert.match(home,/setSearch\(final\?cleanQuery:existingText\)/);
+ assert.match(home,/setLiveTranscript\(phrase\.trim\(\)\)/);
+ assert.doesNotMatch(home,/setSearch\(spoken\);setLiveTranscript\(spoken\)/);
+ assert.match(home,/rememberHeard\(raw,"voice"\)/);
  assert.match(home,/rememberHeard\(words,"interruption"\)/);
  assert.match(home,/<HudHudHeardReview compactHomeMenu listening=\{listening\|\|bargeInActive\}/);
  assert.match(home,/onSubmit=\{submit\}/);
