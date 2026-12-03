@@ -46,14 +46,17 @@ test("Narration shows source-matched photos with 3.2s holds and pinned user pref
  assert.match(layered,/window\.setInterval\(\(\)=>setScenePhotoTick\(tick=>tick\+1\),HUDHUD_NARRATED_PHOTO_HOLD_MS\)/);
  assert.match(layered,/const photo=pinnedPhoto&&!blockedPhotos\.has\(pinnedPhoto\.src\)/);
 });
-test("Idle Home has one initial photo; other photos appear only on user swipe",()=>{
+test("Idle Home mixes private search interests with original photos; story media remains untouched",()=>{
  const home=read("app/search/SearchHudHudCardStack.tsx");
  const photos=read("app/search/search-home-gallery-data.ts");
  const style=read("app/search/search-hudhud-cards.css");
  assert.doesNotMatch(home,/setInterval\(\(\)=>setGalleryCycle/);
  assert.match(home,/const cycleIdlePhoto=\(direction:number\)=>/);
  assert.match(home,/cycleIdlePhoto\(direction\)/);
- assert.match(home,/Math\.random\(\)\*HOME_GALLERY_PHOTOS\.length/);
+ assert.match(home,/useHomeInterestReel\(\{scope:dragStorageKey,question,/);
+ assert.match(home,/const imageUrl=hasReply\?photoUrl:galleryPhoto\.imageUrl/);
+ assert.match(home,/if\(hasReply\|\|preparing\|\|speaking\|\|listening\|\|playbackPaused\)return/);
+ assert.match(home,/Date\.now\(\)-lastIdleInteraction\.current<14000/);
  assert.match(home,/const onTouchEnd=\(endX:number,endY:number\)=>/);
  assert.match(photos,/topic:"Community".*Muslim women and community/);
  assert.match(photos,/topic:"Qibla".*Architecture and Qibla stories/);

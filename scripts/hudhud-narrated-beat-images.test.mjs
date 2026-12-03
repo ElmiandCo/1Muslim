@@ -69,5 +69,8 @@ test("Search Home holds each storyboard scene image and never reverts to its idl
  assert.match(subj,/hudHudRocketBeatPhotoTopics\(question,answer\)/);
  assert.doesNotMatch(card,/provided\|\|selectHudHudScenePhoto/);
  assert.doesNotMatch(card,/const imageUrl=isAnswerMode\?photoUrl:commandCenter/);
- assert.doesNotMatch(card,/fetch\(|new Audio\(|setInterval\(/);
+ assert.doesNotMatch(card,/fetch\(|new Audio\(/);
+ // The user-approved personalized reel may rotate on a timer only while idle.
+ assert.match(card,/if\(hasReply\|\|preparing\|\|speaking\|\|listening\|\|playbackPaused\)return/);
+ assert.match(card,/const imageUrl=hasReply\?photoUrl:galleryPhoto\.imageUrl/);
 });

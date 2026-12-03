@@ -54,5 +54,6 @@ test("Unverified scene imagery never replaces a named car with a different one",
  const tier=read("app/search/SearchHudHudCardStack.tsx");
  assert.match(component,/hudHudCarBrandMatches\(item\.title,beat\)/);
  assert.match(component,/const lastRelevantPhoto=currentNamedPlace\|\|currentBrand\|\|activeBeatCategory==="unmatched"\?null/);
- assert.match(tier,/Math\.random\(\)\*HOME_GALLERY_PHOTOS\.length/);
+ assert.match(tier,/useHomeInterestReel\(\{scope:dragStorageKey,question,/);
+  assert.match(tier,/const imageUrl=hasReply\?photoUrl:galleryPhoto\.imageUrl/);
 });
