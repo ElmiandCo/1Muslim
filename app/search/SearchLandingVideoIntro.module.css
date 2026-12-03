@@ -16,10 +16,13 @@
 .overlay.fading{opacity:0}
 .video{
  display:block;
- width:100%;
- height:100%;
- max-width:100%;
- object-fit:contain;
+ width:100vw;
+ height:100dvh;
+ max-width:none;
+ /* Fill the ENTIRE landing viewport on iPhone and desktop. The small
+    centered 1Muslim.Live mark stays in frame; no letterboxed video strip. */
+ object-fit:cover;
+ object-position:50% 50%;
  background:#fff;
  pointer-events:none;
 }
