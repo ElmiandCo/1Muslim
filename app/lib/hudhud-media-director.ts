@@ -78,8 +78,16 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
  // the verified location photo. Explicit Hira video requests remain possible.
  const namedPlace=hudHudVerifiedPlaceSubject(question,answer);
  const hijrahStory=/\b(?:hijrah|hijra|migration|abu bakr|cave of thawr|ghar thawr)\b/i.test(narrative);
+ // Separate a user's explicit PUBLIC VIDEO subject from the image query.
+ // "Video about Allah" should search "Allah" in approved DeepWatch, not
+ // the generic mosque-photo keyword picked by the image director.
+ const explicitVideoTopic=question.match(
+  /\b(?:video|videos|short|shorts|clips?|documentaries?|documentary)\b.{0,24}?\b(?:about|of|on|for)\s+([a-z][a-z0-9'’-]{2,30}(?:\s+[a-z][a-z0-9'’-]{2,30}){0,2})\s*[?.!]*$/i
+ )?.[1]?.trim()||null;
+ const privacyVideo=/\b(?:my|private|confidential|medical|password|account|email|phone)\b/i.test(question);
  const videoSubject=namedPlace===HIRA_VISUAL_SUBJECT?null:
-  namedProphet?(namedProphet+(hijrahStory?" hijrah":"")):null;
+  namedProphet?(namedProphet+(hijrahStory?" hijrah":"")):
+  !privacyVideo&&explicitVideoTopic?explicitVideoTopic:null;
  const imageRequested=/\b(?:images?|pictures?|photos?|photographs?|let me see|look at|gallery)\b/i.test(question);
  const videoRequested=/\b(?:videos?|clips?|watch|play|footage|documentary|film|episode|movie|trailer|animation|cartoon)\b/i.test(question);
  // Public named screen titles (e.g. Tom and Jerry, Mickey Mouse) should
@@ -95,7 +103,7 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
   requested!==null?requested:imageRequested?Math.max(base,9):complex?Math.max(base,9):base)):0;
  // Long answers no longer cause unrelated autoplay-looking video thumbnails.
  // A video must be requested explicitly or grounded in a named Prophet story.
- const videoTarget=videoSubject?2:subject&&videoRequested?
+ const videoTarget=namedProphet?2:(subject||videoSubject)&&videoRequested?
   /\b(?:videos|clips|episodes|documentaries|trailers)\b/i.test(question)?5:3:
   subject&&namedScreenSubject?3:0;
  return {subject,topics:topics.slice(0,12),photoTarget,videoTarget,videoRequested,showGallery:photoTarget>3,videoSubject,keywordCues};
