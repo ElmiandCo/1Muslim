@@ -36,6 +36,18 @@ test("HudHud decides how many real images are useful per subject and answer",()=
  const video=planHudHudMedia("Show me videos about California","California is a US state.");
  assert.equal(video.videoTarget,5);
  assert.equal(video.videoRequested,true);
+ const allah=planHudHudMedia("Show me videos about Allah","Allah is the Creator.");
+ assert.equal(allah.videoSubject,"Allah","video subject cannot degrade to a mosque-photo search");
+ assert.equal(allah.videoTarget,5);
+ const life=planHudHudMedia("Show me videos about the Prophet's life",
+  "The Seerah covers the life of Prophet Muhammad.");
+ assert.equal(life.videoSubject,"prophet muhammad");
+ assert.equal(life.videoTarget,5);
+ const shortMenu=planHudHudMedia("Show me verified Shorts","Choose approved short-form content.");
+ assert.equal(shortMenu.videoSubject,"shorts");
+ assert.equal(shortMenu.videoTarget,5);
+ const noVideo=planHudHudMedia("Why do cats purr?","Cats purr.");
+ assert.equal(noVideo.videoTarget,0,"no implicit unrelated video autoplay");
  const religion=planHudHudMedia("Why do people believe Islam is true?","Many Muslims refer to the Quran.");
  assert.equal(religion.subject,"Masjid al Haram Mecca architecture");
  const privateQuestion=planHudHudMedia("Can I see my private account email?","Your account is private.");
