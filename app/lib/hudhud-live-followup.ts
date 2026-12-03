@@ -36,7 +36,7 @@ export function hudHudPublicPersonCaptionMatches(title:string,person:string):boo
  // Extra article/photo-site words are okay, but all name components must be
  // adjacent, in order, rather than appearing somewhere unrelated in a caption.
  return (" "+caption+" ").includes(" "+parts.join(" ")+" ")&&
-  !/\b(?:baby shower|stock baby|family portrait|birthday cake|billboard gates|gated community)\b/i.test(title);
+  !/\b(?:babies|baby|family|children|child|son|daughter|birthday cake|billboard gates|gated community)\b/i.test(title);
 }
 /** Spoken belief statements about a historical invention are questions,
  * not meaningless chat. Ground "it" in the last visible PUBLIC question.
@@ -53,4 +53,16 @@ export function hudHudResolveSpokenFollowup(raw:string,priorQuestion=""):string{
  if(person&&inventionContext&&doubting&&invented)
   return "Did "+person+" invent the computer?";
  return clean;
+}
+
+/** Exact machinery, named inventors and documented early computing must be
+ * present in provider captions for the computer-INVENTION scene. A random
+ * person's family image, laptop product or generic coder is not evidence. */
+export function hudHudComputerInventionSubject(text:string):boolean{
+ return /\b(?:computers?|computing|eniac)\b/i.test(text)&&
+  /\b(?:invent(?:ion|ed|or|ors)?|history|origin|first|earliest|created|developed|began|beginning)\b/i.test(text);
+}
+export function hudHudHistoricalComputerCaptionMatches(title:string):boolean{
+ return /\b(?:eniac|univac|colossus|babbage|difference engine|analytical engine|early\s+(?:computer|computing)|first\s+computer|vintage\s+computer|computer\s+(?:museum|history|invention)|historic\s+computer|1940s?\s+computer|1950s?\s+(?:computer|mainframe)|mainframe\s+computer)\b/i.test(title)&&
+ !/\b(?:family|baby|child|children|stock photography)\b/i.test(title);
 }
