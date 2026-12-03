@@ -178,7 +178,7 @@ export default function SharedGameLobby({embedded=false}:{embedded?:boolean}={})
    else if(payload.action==="boost")activateBoost();
    else if(payload.action==="fire")fireShot();
    else if(payload.action==="shield")setShield(value=>!value);
-   else if(payload.action==="hand"){setEmote("hand");emoteUntil.current=performance.now()+5000;}
+   else if(payload.action==="hand"){const raised=emoteUntil.current===Infinity;setEmote(raised?"none":"hand");emoteUntil.current=raised?0:Infinity;}
   };
   const reset=()=>{for(const key of ["w","a","s","d","Space","ascend","c"])keys.current[key]=false;};
   const visibility=()=>{if(document.hidden)reset()};
