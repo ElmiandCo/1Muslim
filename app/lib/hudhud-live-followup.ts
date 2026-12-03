@@ -47,7 +47,7 @@ export function hudHudResolveSpokenFollowup(raw:string,priorQuestion=""):string{
  if(!clean)return "";
  const person=hudHudPublicPersonMention(clean);
  const context=(priorQuestion+" "+clean).slice(0,650);
- const inventionContext=/\b(?:computer|computing|eniac|babba?ge|first computer|invention of computers?)\b/i.test(context);
+ const inventionContext=/\b(?:computers?|computing|eniac|babba?ge|first computer|invention of computers?)\b/i.test(context);
  const doubting=/\b(?:i\s+(?:thought|think|assumed|believed)|didn.?t\s+(?:he|she|they)|wasn.?t\s+it|i\s+(?:heard|was told)|i\s+was\s+under\s+the\s+impression)\b/i.test(clean);
  const invented=/\b(?:invent(?:ed)?|made|built|created|developed|came\s+up\s+with|was\s+by|by)\b/i.test(clean);
  if(person&&inventionContext&&doubting&&invented)
