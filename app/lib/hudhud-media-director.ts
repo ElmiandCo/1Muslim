@@ -57,13 +57,18 @@ export type HudHudMediaPlan={
  * unrelated media or claim a video exists before it's been checked.
  */
 export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
- const baseTopics=hudHudImageTopics(question,answer);
- // Keep the precise user-requested subject first; add significant public
- // subjects in the OVERVIEW's spoken order, not a fixed first-image category.
- // The existing image hook still enforces source verification and fetch budget.
- const overviewTopics=hudHudOverviewVisualTopics(question,answer);
- const topics=[...new Set([...(baseTopics.length?[baseTopics[0]]:[]),
-  ...overviewTopics,...baseTopics.slice(1)])].slice(0,12);
+ const noImages=/\b(?:no\s+(?:images?|photos?|pictures?)|text[- ]only|without\s+(?:images?|photos?|pictures?))\b/i.test(question);
+ const baseTopics=noImages?[]:hudHudImageTopics(question,answer);
+ // The exact requested subject stays first, then new PUBLIC visual subjects
+ // follow the overview's spoken order. Reuse the existing safe provider.
+ const overviewTopics=noImages?[]:hudHudOverviewVisualTopics(question,answer);
+ const seenTopics=new Set<string>();
+ const topics=[...(baseTopics.length?[baseTopics[0]]:[]),
+  ...overviewTopics,...baseTopics.slice(1)].filter(topic=>{
+   const canonical=topic.toLowerCase().replace(/s$/,"");
+   if(seenTopics.has(canonical))return false;
+   seenTopics.add(canonical);return true;
+  }).slice(0,12);
  const subject=topics[0]||null;
  const wordCount=answer.trim().split(/\s+/).filter(Boolean).length;
  const narrative=(question+" "+answer).slice(0,1800);
