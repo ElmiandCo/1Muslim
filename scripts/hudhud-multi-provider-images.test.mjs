@@ -34,8 +34,11 @@ test("Pexels photographs use real alt captions, HTTPS media, attribution and exa
 test("Unsplash maps true photos, caption metadata, CDNs, exact photographer credits",()=>{
  const photos=provider.parseUnsplashPhotos({results:[
   {id:"a",alt_description:"Domestic cat resting on sofa",
-   urls:{regular:"https://images.unsplash.com/photo-cat",small:"https://images.unsplash.com/photo-cat?w=350"},
-   links:{html:"https://unsplash.com/photos/cat"},user:{name:"Ali Photographer"},width:1200,height:900},
+   urls:{regular:"https://images.unsplash.com/photo-cat?ixid=abc",small:"https://images.unsplash.com/photo-cat?w=350&ixid=abc"},
+   links:{html:"https://unsplash.com/photos/cat",
+    download_location:"https://api.unsplash.com/photos/cat/download?ixid=abc"},
+   user:{name:"Ali Photographer",links:{html:"https://unsplash.com/@ali_photographer"}},
+   width:1200,height:900},
   {id:"b",alt_description:"Lamborghini",plus:true,
    urls:{regular:"https://images.unsplash.com/photo-premium"},links:{html:"https://unsplash.com/photos/premium"}},
   {id:"c",alt_description:"Tire factory",urls:{regular:"http://insecure.example/tire"},
@@ -44,6 +47,11 @@ test("Unsplash maps true photos, caption metadata, CDNs, exact photographer cred
  assert.equal(photos.length,1);
  assert.equal(photos[0].source,"Unsplash · Ali Photographer");
  assert.equal(photos[0].title,"Domestic cat resting on sofa");
+ assert.equal(photos[0].attribution,"Ali Photographer");
+ assert.equal(photos[0].photographerUrl,"https://unsplash.com/@ali_photographer?utm_source=1muslim_live&utm_medium=referral");
+ assert.equal(photos[0].pageUrl,"https://unsplash.com/photos/cat?utm_source=1muslim_live&utm_medium=referral");
+ assert.equal(photos[0].downloadLocation,"https://api.unsplash.com/photos/cat/download?ixid=abc");
+ assert.ok(photos[0].imageUrl.includes("ixid=abc"));
 });
 test("Openverse excludes noncommercial and sensitive media, preserves licensing",()=>{
  const photos=provider.parseOpenversePhotos({results:[
