@@ -14,13 +14,18 @@ const FIRST_MONTH_DISCOUNT=400;
 
 export function membershipConfig(){
  const key=process.env.STRIPE_SECRET_KEY||"";
- if(!/^sk_(test|live)_/.test(key)||!process.env.STRIPE_WEBHOOK_SECRET)
+ // Stripe supports standard sk_* and permission-scoped rk_* secret keys.
+ // An rk_* key only works if the merchant granted the required Customers,
+ // Checkout Sessions, Coupons, Subscriptions and Billing Portal permissions.
+ const validSecret=/^(?:sk|rk)_(?:test|live)_/.test(key);
+ const validWebhook=/^whsec_/.test(process.env.STRIPE_WEBHOOK_SECRET||"");
+ if(!validSecret||!validWebhook)
   return {enabled:false,reason:"Secure Stripe checkout is not yet configured."};
- // Charging live cards requires explicit operator enablement, not merely a
- // legacy secret that might belong to an outdated $3.99 plan.
- if(key.startsWith("sk_live_")&&process.env.MEMBERSHIP_LIVE_CHECKOUT_ENABLED!=="true")
+ // IMPORTANT: restricted live keys must never bypass the same operator
+ // approval required for standard live keys.
+ if(/^(?:sk|rk)_live_/.test(key)&&process.env.MEMBERSHIP_LIVE_CHECKOUT_ENABLED!=="true")
   return {enabled:false,reason:"Live membership checkout is awaiting verification."};
- if(process.env.VERCEL_ENV==="production"&&key.startsWith("sk_test_"))
+ if(process.env.VERCEL_ENV==="production"&&/^(?:sk|rk)_test_/.test(key))
   return {enabled:false,reason:"Live Stripe keys are required for production checkout."};
  return {enabled:true,reason:null};
 }
