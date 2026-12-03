@@ -4,6 +4,7 @@ export {hudHudPublicMediaSubject,hudHudMediaTitleMatchesCaption};
 import {hudHudFootwearPhotoMatches} from "./hudhud-footwear-visuals";
 import {hudHudPublicBeatFocus,hudHudDomesticBeatFocus,hudHudNamedBirdCaption} from "./hudhud-public-scene-topics";
 import {hudHudPandasSourceMatches,hudHudPandasSense} from "./hudhud-pandas-sense";
+import {hudHudScreenMediaSeries,hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches,hudHudScreenTitles} from "./hudhud-screen-media";
 
 /** Presentation media editorial gate.
  * A false visual is worse than a text-only slide. Require evidence from
@@ -84,6 +85,11 @@ export function hudHudPresentationSubject(question:string):string|null{
 /** Does source metadata actually describe the named object? E.g. dog ≠ cheetah.
  * Do not accept a generic wildlife/gallery caption as proof. */
 export function hudHudSourceMatchesSubject(title:string,question:string):boolean{
+ // Screen cover images must describe the precise public movie/poster title.
+ const poster=hudHudScreenPosterSubject(question);
+ if(poster)return hudHudScreenPosterCaptionMatches(title,poster);
+ const screen=hudHudScreenMediaSeries(question);
+ if(screen)return hudHudScreenPosterCaptionMatches(title,{title:screen,year:null});
  if(hudHudPandasSourceMatches(title,question)===false)return false;
  if(!hudHudFootwearPhotoMatches(title,question))return false;
  if(hudHudVerifiedPlaceSubject(question,"")===HIRA_VISUAL_SUBJECT)return hudHudTitleMatchesHiraSite(title);
@@ -140,6 +146,14 @@ export function hudHudPhotoRespectsUserSpecifications(title:string,question:stri
 }
 
 export function hudHudPhotoIsRelevant(title:string,question:string,passage:string):boolean{
+ // A franchise request is not generic web photography. Its NARRATED heading
+ // determines the correct movie poster, subtitle and release year.
+ const screen=hudHudScreenMediaSeries(question);
+ if(screen){
+  const scene=hudHudScreenTitles(question,passage,1)[0];
+  return hudHudScreenPosterCaptionMatches(title,
+   scene?{title:scene.title,year:scene.year}:{title:screen,year:null});
+ }
  if(hudHudPandasSourceMatches(title,question,passage)===false)return false;
  if(!hudHudFootwearPhotoMatches(title,question,passage)||
   !hudHudPhotoRespectsUserSpecifications(title,question)||!hudHudCarBrandMatches(title,question))return false;
