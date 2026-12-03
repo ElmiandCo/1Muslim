@@ -1,10 +1,13 @@
 import {hudHudImageTopics} from "./hudhud-image-subject";
 import {hudHudVerifiedPlaceSubject,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
 import {hudHudPublicTopicsInAnswer} from "./hudhud-public-scene-topics";
+import {hudHudVisualKeywordCues,hudHudKeywordImageTopics,type HudHudKeywordCue} from "./hudhud-visual-keyword-timeline";
 
 export type HudHudMediaPlan={
  subject:string|null;topics:string[];photoTarget:number;videoTarget:number;
  videoRequested:boolean;showGallery:boolean;
+ /** Ephemeral exact spoken phrase offsets; future TTS player aligns them to audio. */
+ keywordCues:HudHudKeywordCue[];
  /** Optional public-prophet lookup kept separate from photo search keywords. */
  videoSubject?:string|null;
 };
@@ -22,7 +25,12 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
  // specific landmark) FIRST; append only fixed public narration topics.
  const publicTopics=noImages||exactVerse||privateInfo?[]:
   hudHudPublicTopicsInAnswer(answer,12).map(topic=>topic.query);
- const topics=[...new Set([...original,...publicTopics])].slice(0,12);
+ // Safe finite cues enrich the existing photo search without sending the
+ // narration itself, or inventing timing values before the TTS engine speaks.
+ const keywordCues=noImages||exactVerse||privateInfo?[]:
+  hudHudVisualKeywordCues(question,answer,20);
+ const keywordTopics=keywordCues.length?hudHudKeywordImageTopics(question,answer,10):[];
+ const topics=[...new Set([...original,...publicTopics,...keywordTopics])].slice(0,12);
  const subject=topics[0]||null;
  const wordCount=answer.trim().split(/\s+/).filter(Boolean).length;
  const narrative=(question+" "+answer).slice(0,1800);
@@ -83,7 +91,7 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
  // A video must be requested explicitly or grounded in a named Prophet story.
  const videoTarget=videoSubject?2:subject&&videoRequested?
   /\b(?:videos|clips|episodes|documentaries)\b/i.test(question)?3:1:0;
- return {subject,topics:topics.slice(0,12),photoTarget,videoTarget,videoRequested,showGallery:photoTarget>3,videoSubject};
+ return {subject,topics:topics.slice(0,12),photoTarget,videoTarget,videoRequested,showGallery:photoTarget>3,videoSubject,keywordCues};
 }
 
 export type HudHudMediaDescription={title:string;source?:string};
