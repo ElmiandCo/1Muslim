@@ -13,13 +13,15 @@ test("both guest and member Home default to a permanently anchored card",()=>{
  assert.match(home,/height:allowCardDrag\?drag.belowSpace:0/);
  assert.match(home,/data-magnetic-home=\{editorial&&allowCardDrag/);
 });
-test("gesture listeners cannot capture any swipes on fixed Home image",()=>{
+test("fixed Home keeps media anchored while permitting scene-editor swipes",()=>{
  assert.match(home,/onTouchStart=\{allowCardDrag\?event/);
  assert.match(home,/onTouchEnd=\{allowCardDrag\?event/);
  assert.match(layered,/staticHomeMedia=Boolean\(cardDrag&&!allowCardDrag\)/);
- assert.match(layered,/onTouchStart=\{staticHomeMedia\?undefined:touchBegin\}/);
- assert.match(layered,/onTouchEnd=\{staticHomeMedia\?undefined:touchFinish\}/);
- assert.match(layered,/onKeyDown=\{staticHomeMedia\?undefined:keyNav\}/);
+ assert.match(layered,/onTouchStart=\{touchBegin\}/);
+ assert.match(layered,/onTouchEnd=\{touchFinish\}/);
+ assert.match(layered,/onKeyDown=\{keyNav\}/);
+ assert.match(layered,/if\(staticHomeMedia\)\{go\(dx<0\?1:-1\);return\}/);
+ assert.match(layered,/className="hldSlideNavigator"/);
  assert.match(layered,/style=\{staticHomeMedia\?undefined:drag.style\("media"\)\}/);
  assert.match(css,/touch-action:pan-y!important/);
 });
