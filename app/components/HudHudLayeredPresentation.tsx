@@ -90,7 +90,7 @@ export default function HudHudLayeredPresentation({
  const visualQuestion=mediaPlan.subject||question;
  // Even when HudHud returns one image, supplement it with verified topical
  // photographs instead of showing just that one throughout the presentation.
- const searchedPhotos=useHudHudTopicImages(question,line.content,false);
+ const searchedPhotos=useHudHudTopicImages(question,line.content,(line.images?.length||0)>=3);
  // Personal, local-only "not relevant" feedback; do not upload a user's
  // browsing history or send an unreviewed photo back to image search.
  const [rejectedPhotoUrls,setRejectedPhotoUrls]=useState<string[]>([]);
