@@ -79,7 +79,8 @@ test("Shared HudHud screen has source counts, three-photo gallery, media descrip
  assert.match(component,/className="hldCornerBird"/);
  assert.match(component,/aria-label=\{"HudHud media sources and presentation details"\}/);
  assert.match(component,/onDescribeMedia\(mediaSummary\)/);
- assert.match(component,/youtube-nocookie\.com\/embed/);
+ assert.match(component,/<HudHudClipPlayer/);
+ assert.match(read("app/components/HudHudClipPlayer.tsx"),/youtube-nocookie\.com\/embed/);
  assert.match(component,/setVideoPlaying\(true\)/);
  assert.match(style,/\.hldCornerBird/);
  assert.match(style,/\.hldTripleGallery/);
