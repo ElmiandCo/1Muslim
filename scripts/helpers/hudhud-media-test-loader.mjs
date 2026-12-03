@@ -13,14 +13,17 @@ function load(path){
   "app/lib/hudhud-scene-topics.ts":{},
   "app/lib/hudhud-media-copy.ts":{},
   "app/lib/hudhud-presentation.ts":{},
+  "app/lib/hudhud-footwear-visuals.ts":{},
   "app/lib/hudhud-image-subject.ts":{
    "./hudhud-visual-places":"app/lib/hudhud-visual-places.ts",
    "./hudhud-scene-topics":"app/lib/hudhud-scene-topics.ts",
-   "./hudhud-presentation":"app/lib/hudhud-presentation.ts"
+   "./hudhud-presentation":"app/lib/hudhud-presentation.ts",
+   "./hudhud-footwear-visuals":"app/lib/hudhud-footwear-visuals.ts"
   },
   "app/lib/hudhud-media-relevance.ts":{
    "./hudhud-visual-places":"app/lib/hudhud-visual-places.ts",
-   "./hudhud-scene-topics":"app/lib/hudhud-scene-topics.ts"
+   "./hudhud-scene-topics":"app/lib/hudhud-scene-topics.ts",
+   "./hudhud-footwear-visuals":"app/lib/hudhud-footwear-visuals.ts"
   },
   "app/lib/hudhud-scene-photo.ts":{
    "./hudhud-image-subject":"app/lib/hudhud-image-subject.ts",
@@ -55,5 +58,6 @@ export const hudHudMediaTestModules=()=>({
  scene:load("app/lib/hudhud-scene-photo.ts"),
  director:load("app/lib/hudhud-media-director.ts"),
  sceneTopics:load("app/lib/hudhud-scene-topics.ts"),
+ footwear:load("app/lib/hudhud-footwear-visuals.ts"),
  mediaCopy:load("app/lib/hudhud-media-copy.ts")
 });
