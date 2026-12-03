@@ -130,19 +130,21 @@ export async function GET(request:NextRequest){
  const terms=q.split(/\s+/).filter(t=>t.length>=3&&!STOP.has(t)).slice(0,5);
  if(!terms.length)return NextResponse.json({videos:[]});
  const key=terms.sort((a,b)=>b.length-a.length)[0];
+ const onlyShorts=/^(?:youtube\s+)?shorts?$/i.test(q);
  try{
   // This is a curated library; unapproved uploads never become AI media.
-  let data:Array<{video_id:string|null;title:string|null;categories?:string[]|null}>=[];
+  let data:Array<{video_id:string|null;title:string|null;categories?:string[]|null;format?:string|null}>=[];
   try{
-   const result=await adminDb().from("islamic_video_registry")
-    .select("video_id,title,categories").eq("status","approved")
-    .ilike("title","%"+key.replace(/[%_]/g,"")+"%").limit(80);
+   const query=adminDb().from("islamic_video_registry")
+    .select("video_id,title,categories,format").eq("status","approved");
+   const result=onlyShorts?
+    await query.in("format",["phone","short","shorts"]).limit(80):
+    await query.ilike("title","%"+key.replace(/[%_]/g,"")+"%").limit(80);
    if(!result.error)data=result.data||[];
   }catch{/* Continue with the public video provider when DeepWatch is unavailable. */}
   // Include first-party curated DeepWatch phone-format Shorts too. Preserve
   // title-grounded matching; only an explicit general "Shorts" request
   // should return a title-agnostic catalog of short-form uploads.
-  const onlyShorts=/^(?:youtube\s+)?shorts?$/i.test(q);
   const verifiedCurated:ApprovedVideo[]=videoRegistry
    .filter(item=>!hidden.has(item.videoId)&&(onlyShorts?item.format==="phone":sourceTitleMatches(item.title)))
    .slice(0,5).map(item=>({
@@ -157,7 +159,7 @@ export async function GET(request:NextRequest){
     const title=clean(row.title||"");
     const score=terms.reduce((total,t)=>total+(title.includes(t)?1:0),0);
     return {row,score};
-   }).filter(item=>item.score>0&&sourceTitleMatches(item.row.title||""))
+   }).filter(item=>onlyShorts?true:item.score>0&&sourceTitleMatches(item.row.title||""))
     .sort((a,b)=>b.score-a.score)
     .slice(0,5)
     .map(({row})=>({
@@ -167,7 +169,7 @@ export async function GET(request:NextRequest){
      url:"https://www.youtube.com/watch?v="+row.video_id,
      thumbnail:"https://i.ytimg.com/vi/"+row.video_id+"/hqdefault.jpg",
      ...curatedVideoMeta(row.video_id as string),
-     ...(row.categories?.some(value=>/\bshorts?\b/i.test(value))||
+     ...(row.format==="phone"||row.format==="short"||row.format==="shorts"||row.categories?.some(value=>/\bshorts?\b/i.test(value))||
       /#shorts?\b/i.test(row.title||"")?{format:"short" as const}:{})
     }));
   // Only if the curated library has no topical match, use strict-SafeSearch
