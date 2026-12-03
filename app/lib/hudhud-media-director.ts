@@ -91,7 +91,7 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
   !privacyVideo&&explicitVideoTopic?explicitVideoTopic:
   !privacyVideo&&browseVerifiedShorts?"shorts":null;
  const imageRequested=/\b(?:images?|pictures?|photos?|photographs?|let me see|look at|gallery)\b/i.test(question);
- const videoRequested=/\b(?:videos?|clips?|watch|play|footage|documentary|film|episode|movie|trailer|animation|cartoon)\b/i.test(question);
+ const videoRequested=/\b(?:videos?|shorts?|clips?|watch|play|footage|documentary|film|episode|movie|trailer|animation|cartoon)\b/i.test(question);
  // Public named screen titles (e.g. Tom and Jerry, Mickey Mouse) should
  // provide optional sourced video previews even for a natural "tell me about"
  // request. Never auto-play: the existing presentation uses tap-to-play.
