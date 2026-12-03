@@ -60,7 +60,7 @@ test("server produces ONLY safe-region data, not remote image bytes or an open p
 test("a Brave CORS-restricted thumbnail gets the real on-site scan",()=>{
  const component=read("app/components/HudHudPhotoBrandOverlay.tsx");
  assert.match(component,/img\.crossOrigin="anonymous"/);
- assert.match(component,/img\.onerror=\\?[\s\S]{0,50}askSourceVision/); // call on image CORS error
+ assert.match(component,/img\.onerror=\(\)=>\{if\(live\)void askSourceVision\(\)/); // call on image CORS error
  assert.match(component,/catch\{void askSourceVision\(\);return\}/); // tainted canvas
  assert.match(component,/new URLSearchParams\(\{src,fit:currentFit,frame\}\)/);
  assert.match(component,/fetch\("\/api\/hudhud\/photo-brand-zone\?"/);
