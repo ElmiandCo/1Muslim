@@ -910,7 +910,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   startRecognition(true);
  };
  const bargeInActive=useHudHudBargeIn({
-  enabled:autoMicEnabled&&micPermission==="granted"&&!paused&&pageVisible&&speaking&&!thinking&&!nameEditor,
+  // Keep ONE consented barge-in session across narration scene boundaries.
+  // A per-slide speaking=false pulse must not discard the recognizer.
+  // The visible listening indicator remains bound to bargeInActive, and
+  // background/tab-hide or the microphone off control ends the session.
+  enabled:autoMicEnabled&&micPermission==="granted"&&!paused&&pageVisible&&
+   (speaking||Boolean(homeStoryboard?.playing)||speechPending)&&!thinking&&!nameEditor,
   spokenText:lastSpokenText.current||"",
   onInterim:words=>{
    speechTranscribing.current=true;
