@@ -80,5 +80,6 @@ test("Home access stays readable while HudHud keeps the image slot above pricing
  assert.match(fixed,/color:#1b302e!important/);
  assert.match(stack,/data-command-passage=\{hasReply&&commandCenter\?"true":"false"\}/);
  assert.match(stack,/data-card-drag-enabled=\{allowCardDrag\?"true":"false"\}/);
- assert.doesNotMatch(fixed,/shcStableRoot\[data-command-passage="true"\][^{]*\{[^}]*display:none!important/);
+ assert.match(fixed,/\.shcPhotoEntrance,\.shcTierChooser,\.shcVoiceEntrance\)\{\s*opacity:1!important;visibility:visible!important/);
+ assert.match(fixed,/\.shcEditorialOffers\{\s*display:none!important/);
 });
