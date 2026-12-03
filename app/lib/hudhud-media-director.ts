@@ -1,4 +1,5 @@
 import {hudHudImageTopics} from "./hudhud-image-subject";
+import {hudHudPublicMediaSubject} from "./hudhud-scene-topics";
 import {hudHudVerifiedPlaceSubject,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
 import {hudHudPublicTopicsInAnswer} from "./hudhud-public-scene-topics";
 import {hudHudVisualKeywordCues,hudHudKeywordImageTopics,type HudHudKeywordCue} from "./hudhud-visual-keyword-timeline";
@@ -80,7 +81,12 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
  const videoSubject=namedPlace===HIRA_VISUAL_SUBJECT?null:
   namedProphet?(namedProphet+(hijrahStory?" hijrah":"")):null;
  const imageRequested=/\b(?:images?|pictures?|photos?|photographs?|let me see|look at|gallery)\b/i.test(question);
- const videoRequested=/\b(?:videos?|clips?|watch|play|footage|documentary|film|episode|movie)\b/i.test(question);
+ const videoRequested=/\b(?:videos?|clips?|watch|play|footage|documentary|film|episode|movie|trailer|animation|cartoon)\b/i.test(question);
+ // Public named screen titles (e.g. Tom and Jerry, Mickey Mouse) should
+ // provide optional sourced video previews even for a natural "tell me about"
+ // request. Never auto-play: the existing presentation uses tap-to-play.
+ const namedScreenSubject=!noImages&&!exactVerse&&!privateInfo?
+  hudHudPublicMediaSubject(question):null;
  const complex=wordCount>150||topics.length>1;
  const explicitCount=question.match(/\b(\d{1,2})\s*(?:images?|photos?|pictures?)\b/i);
  const requested=explicitCount?Number(explicitCount[1]):null;
@@ -90,7 +96,8 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
  // Long answers no longer cause unrelated autoplay-looking video thumbnails.
  // A video must be requested explicitly or grounded in a named Prophet story.
  const videoTarget=videoSubject?2:subject&&videoRequested?
-  /\b(?:videos|clips|episodes|documentaries)\b/i.test(question)?3:1:0;
+  /\b(?:videos|clips|episodes|documentaries|trailers)\b/i.test(question)?5:3:
+  subject&&namedScreenSubject?3:0;
  return {subject,topics:topics.slice(0,12),photoTarget,videoTarget,videoRequested,showGallery:photoTarget>3,videoSubject,keywordCues};
 }
 
