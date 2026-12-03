@@ -11,14 +11,14 @@ test("the entire existing HudHud Command Center activates the same mic from a ta
  assert.match(card,/className="shcVoiceFloat" data-tap-to-speak=/);
  assert.match(card,/role=\{onCommandCenterTap\?"group":undefined\}/);
  assert.match(card,/onClick=\{event=>\{/);
- assert.match(card,/if\(!onCommandCenterTap\|\|listening\)return/);
+ assert.match(card,/if\(!onCommandCenterTap\|\|\(listening&&!narratorHasFloor\)\)return/);
  assert.match(card,/target\.closest\("button,a,input,textarea,select,summary,\[contenteditable=true\]"\)/);
  assert.match(card,/event\.key==="Enter"\|\|event\.key===" "/);
  assert.match(member,/onCommandCenterTap=\{\(\)=>\{/);
  assert.match(member,/stopAudio\(\);toggleMic\(\)/);
  assert.match(member,/const startRecognition=\(fromTap=false\)=>/);
  assert.match(member,/startRecognition\(true\)/);
- assert.match(guest,/onCommandCenterTap=\{\(\)=>\{if\(!dictation\.active\)dictation\.toggle\(\)\}\}/);
+ assert.match(guest,/onCommandCenterTap=\{\(\)=>\{if\(speaking\|\|storyboard\?\.playing\)stop\(\);if\(!dictation\.active\)dictation\.toggle\(\)\}\}/);
  assert.match(guest,/onIdlePhotoQuery=/);
 });
 test("recognized user words replace the original prompt in-place, without second lower bubble",()=>{
