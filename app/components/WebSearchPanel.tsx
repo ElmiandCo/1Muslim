@@ -3,12 +3,13 @@ import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import styles from "./WebSearchPanel.module.css";
 import {getPrefetchedMemberResults} from "../lib/member-search-handoff";
 import Link from "next/link";
+import {UnsplashPhotoCredit} from "./UnsplashPhotoCredit";
 
 export type GlobalSearchMode="All"|"Web"|"Images"|"Videos"|"News"|"AI Overview";
 type Kind="web"|"news"|"video";
 type Item={title:string;url:string;description:string;source:string;kind:Kind;score:number;publishedAt?:string;thumbnailUrl?:string};
 type SearchData={query:string;results:Item[];total:number;provider:string;partial?:boolean};
-type ImageItem={title:string;pageUrl:string;imageUrl:string;thumbnailUrl:string;source:string;width?:number;height?:number};
+type ImageItem={title:string;pageUrl:string;imageUrl:string;thumbnailUrl:string;source:string;width?:number;height?:number;attribution?:string;photographerUrl?:string;downloadLocation?:string};
 type ImageData={query:string;results:ImageItem[];total:number;provider:string};
 type SummaryData={
  summary:string;
@@ -142,12 +143,20 @@ export default function WebSearchPanel({query,mode="All"}:{query:string;mode?:Gl
     {busy&&<div className={styles.status} role="status">{isImages?"Finding images…":"Searching the web…"}</div>}
     {error&&<div className={styles.warning} role="status"><strong>Web results temporarily unavailable</strong><p>{error}</p><small>1Muslim community results remain available below.</small></div>}
     {isImages ? (images&&<div>
-      <div className={styles.metaLine}><span>{images.total} image results</span><span>Brave Search · SafeSearch on</span></div>
+      <div className={styles.metaLine}><span>{images.total} image results</span><span>{images.provider||"Sourced images"} · SafeSearch on</span></div>
       <div className={styles.imageGrid}>
-        {images.results.map((item,index)=><a key={item.imageUrl+"|"+index} href={item.pageUrl} target="_blank" rel="noopener noreferrer" className={styles.imageCard} aria-label={"View source for "+item.title}>
-          <span className={styles.imageCanvas}><img src={item.thumbnailUrl} alt={item.title} loading="lazy" referrerPolicy="no-referrer"/></span>
-          <span className={styles.imageInfo}><strong>{item.title}</strong><small>{item.source} ↗</small></span>
-        </a>)}
+        {images.results.map((item,index)=><div key={item.imageUrl+"|"+index} className={styles.imageCard}>
+          <a href={item.pageUrl} target="_blank" rel="noopener noreferrer" className={styles.imageCanvas}
+           aria-label={"View source for "+item.title}>
+           <img src={item.thumbnailUrl} alt={item.title} loading="lazy" referrerPolicy="no-referrer"/>
+          </a>
+          <span className={styles.imageInfo}>
+            <a className={styles.imageTitleLink} href={item.pageUrl} target="_blank" rel="noopener noreferrer">
+              <strong>{item.title}</strong>
+            </a>
+            {item.photographerUrl?<UnsplashPhotoCredit photo={item}/>:<small>{item.source} ↗</small>}
+          </span>
+        </div>)}
       </div>
       {images.total===0&&<p className={styles.empty}>No safe images were found for this query.</p>}
     </div>) : (data&&<div>
@@ -173,12 +182,15 @@ export default function WebSearchPanel({query,mode="All"}:{query:string;mode?:Gl
           </div>}
           {!!summary.summary&&<>
             <div className={styles.overviewFeature}>
-              {heroSrc&&<a className={styles.overviewHero} href={heroLink} target="_blank" rel="noopener noreferrer"
+              {heroSrc&&<div className={styles.overviewHeroFrame}>
+               <a className={styles.overviewHero} href={heroLink} target="_blank" rel="noopener noreferrer"
                 aria-label={"View source for "+(heroTitle||query)}>
                 <img src={heroSrc} alt={heroTitle||"Relevant search image"} loading="lazy"
                  referrerPolicy="no-referrer" onError={()=>useSourceImage?setImageFailed(true):setVideoImageFailed(true)}/>
-                <span className={styles.overviewHeroCredit}>{heroCredit||"Source image"} ↗</span>
-              </a>}
+                {!(useSourceImage&&overviewImage?.photographerUrl)&&<span className={styles.overviewHeroCredit}>{heroCredit||"Source image"} ↗</span>}
+               </a>
+               {useSourceImage&&overviewImage?.photographerUrl&&<UnsplashPhotoCredit photo={overviewImage} overlay/>}
+              </div>}
               <div className={styles.takeaway}>
                 <span className={styles.takeawayLabel}><span aria-hidden="true">✓</span> Key takeaway</span>
                 <p>{overviewPoints[0]||summary.summary}</p>

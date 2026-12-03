@@ -5,11 +5,12 @@
 import {createHmac} from "node:crypto";
 import type {NextRequest} from "next/server";
 
-export type SearchQuotaKind="web"|"images"|"summary"|"voice";
+export type SearchQuotaKind="web"|"images"|"summary"|"voice"|"unsplash";
 export type SearchQuotaDecision="allowed"|"limited"|"unavailable";
 const policies:Record<SearchQuotaKind,{perVisitor:number;windowSeconds:number;globalDaily:number}>={
   web:{perVisitor:30,windowSeconds:300,globalDaily:1500},
   images:{perVisitor:15,windowSeconds:300,globalDaily:400},
+  unsplash:{perVisitor:20,windowSeconds:300,globalDaily:600},
   summary:{perVisitor:6,windowSeconds:900,globalDaily:100},
   voice:{perVisitor:22,windowSeconds:600,globalDaily:900}
 };

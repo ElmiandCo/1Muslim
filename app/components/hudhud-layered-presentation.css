@@ -870,3 +870,14 @@
  .hldDeck[data-static-home-media="true"] .hldSlideNavigator{gap:3px;padding:3px 5px}
  .hldDeck[data-static-home-media="true"] .hldSlideNavigator button{min-width:32px;height:32px}
 }
+
+/* Keep photographed image-picker credits clickable, but never move the
+ * original media frame or transport controls. */
+.hldTripleGallery>.hldTripleUnsplashCredits{
+ position:absolute;left:8px;bottom:8px;z-index:7;max-width:calc(100% - 16px);
+ display:flex;flex-wrap:wrap;gap:3px 9px;padding:5px 7px;border-radius:10px;
+ background:rgba(13,28,32,.83);backdrop-filter:blur(8px);pointer-events:auto;
+}
+.hldTripleUnsplashCredits span,.hldTripleUnsplashCredits a{color:#fff;font-size:9px}
+.hldInlineUnsplashCredits{display:flex;flex-wrap:wrap;gap:3px 9px;max-height:65px;overflow-y:auto}
+.hldInlineUnsplashCredits span{font-size:9px}

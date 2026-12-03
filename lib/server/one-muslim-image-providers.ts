@@ -75,13 +75,29 @@ export function parseUnsplashPhotos(json:unknown):ImageSearchResult[]{
   const p=object(raw),sizes=object(p.urls),links=object(p.links),user=object(p.user);
   if(p.premium===true||p.plus===true)continue;
   const imageUrl=url(sizes.regular)||url(sizes.small);
-  const thumbnailUrl=url(sizes.small)||imageUrl,pageUrl=url(links.html);
+  const thumbnailUrl=url(sizes.small)||imageUrl;
+  const html=url(links.html),photographerBase=url(object(user.links).html);
+  const downloadLocation=url(links.download_location);
   const title=value(p.alt_description||p.description,160);
-  if(!title||!imageUrl||!thumbnailUrl||!pageUrl||!/(?:^|\.)unsplash\.com$/i.test(new URL(pageUrl).hostname))continue;
   const artist=value(user.name,75);
+  // Every Unsplash API photo must retain a real profile, exact attribution
+  // and per-photo download event URL. Missing metadata means skip it, not
+  // invent a photographer name or send an inaccurate tracking event.
+  if(!title||!imageUrl||!thumbnailUrl||!html||!artist||!photographerBase||!downloadLocation||
+   !["unsplash.com","www.unsplash.com"].includes(new URL(html).hostname)||
+   !["unsplash.com","www.unsplash.com"].includes(new URL(photographerBase).hostname)||
+   !/^\/@[A-Za-z0-9_-]{1,45}\/?$/.test(new URL(photographerBase).pathname)||
+   new URL(downloadLocation).hostname!=="api.unsplash.com"||
+   !/^\/photos\/[A-Za-z0-9_-]{3,64}\/download$/.test(new URL(downloadLocation).pathname))continue;
+  const page=new URL(html),photographer=new URL(photographerBase);
+  for(const link of [page,photographer]){
+   link.searchParams.set("utm_source","1muslim_live");
+   link.searchParams.set("utm_medium","referral");
+  }
+  const pageUrl=page.href,photographerUrl=photographer.href;
   put(results,{title,pageUrl,imageUrl,thumbnailUrl,
-   source:("Unsplash"+(artist?" · "+artist:"")).slice(0,135),
-   ...(artist?{attribution:artist}:{}),
+   source:("Unsplash · "+artist).slice(0,135),
+   attribution:artist,photographerUrl,downloadLocation,
    ...(positiveInt(p.width)?{width:positiveInt(p.width)}:{}),
    ...(positiveInt(p.height)?{height:positiveInt(p.height)}:{})});
  }

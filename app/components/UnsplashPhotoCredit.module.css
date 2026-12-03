@@ -1,0 +1,16 @@
+.credit{
+ display:inline-flex;align-items:center;justify-content:flex-start;gap:.22em;flex-wrap:wrap;
+ font:550 11px/1.45 system-ui,-apple-system,sans-serif;
+ color:#526962;max-width:100%;overflow-wrap:anywhere;
+}
+.credit a{color:inherit;text-decoration:underline;text-underline-offset:2px;font-weight:750;pointer-events:auto}
+.credit a:focus-visible{outline:2px solid #70c2ff;outline-offset:2px;border-radius:2px}
+.overlay{
+ position:absolute;left:10px;bottom:10px;z-index:6;
+ width:max-content;max-width:calc(100% - 20px);
+ padding:5px 9px;border-radius:11px;
+ color:#fff;background:rgba(15,30,37,.77);
+ text-shadow:0 1px 2px #000b;backdrop-filter:blur(9px);
+ pointer-events:auto;
+}
+@media(max-width:440px){.overlay{font-size:10px;left:7px;bottom:7px;padding:5px 7px}}

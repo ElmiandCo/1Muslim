@@ -28,3 +28,37 @@ Photo source, page link, creator, and license metadata are returned so the exist
 Set each approved provider's key as a **server-only sensitive** environment variable in the Vercel project, without using a `NEXT_PUBLIC_` prefix; configure production and preview scopes. Trigger a new deployment so the keys are available to serverless functions. No change to user-facing Home layout or the existing pricing/auth controls is needed.
 
 Unit regressions: `node scripts/hudhud-multi-provider-images.test.mjs`; integrated build preflight runs it before `next build`.
+
+## Unsplash production application readiness (Dec 3, 2026)
+
+User's Unsplash dashboard: **Your Apps → (the HudHud app) → Apply for production**. Rate limits: 50 requests/hour during demo, 1000 requests/hour if Unsplash approves.
+
+### Required private Vercel credential
+
+Vercel team `ElmiandCo`, 1Muslim.Live application project → **Settings → Environment Variables → Add New**.
+
+- **Key/Name:** `UNSPLASH_ACCESS_KEY` (exact uppercase spelling).
+- **Value:** **Access Key** copied from the Unsplash application's credentials. **Do not use the Secret Key**, which is unnecessary for the public photo-search and download event APIs.
+- **Environment:** Production and Preview (optionally Development). Type: **Sensitive**.
+- Save the variable and **redeploy** production after setting it so serverless functions receive the credential.
+- Never use `NEXT_PUBLIC_`, commit credentials to GitHub, paste keys into chats, or put credentials in a client-side file.
+
+A production application review should only be submitted once the account owner has activated the key and captured **genuine screenshots** showing one or more Unsplash API photographs in 1Muslim.Live with **linked photographer name and linked Unsplash attribution**, not mockups.
+
+### Compliance behavior
+
+- Images are hotlinked directly from the `urls.regular` / `urls.small` URLs returned by Unsplash; preserve image URL `ixid`.
+- Real API search results must contain user full name, `user.links.html`, image page, and `links.download_location`; incomplete photo metadata is rejected, never invented.
+- Photographer and Unsplash links visibly say **Photo by [full name] on Unsplash** and carry `utm_source=1muslim_live&utm_medium=referral`. Linked credits appear on Search Home, HudHud movie/photos and independent image-search results.
+- Ordinary photo views count via the original Unsplash CDN; **do not report a download for merely showing, autoplaying or swiping past a photo**.
+- **Explicit selection** of a source-backed Unsplash photo as the main image in HudHud's presentation or gallery sends a bounded, asynchronous POST to our `/api/hudhud/unsplash-photo-use` server route. This route validates an exact `https://api.unsplash.com/photos/{id}/download?ixid=...` location, checks global/visitor quota and sends an authenticated event to the exact server endpoint. It never returns image bytes, follows redirects, or exposes API credentials.
+- Rate limits and source quality are still enforced. No guarantee is made that every possible topic yields a matching photo.
+
+### Before you click Apply for Production
+
+1. Save `UNSPLASH_ACCESS_KEY` on Vercel, redeploy and verify a live Unsplash API photo with its creator's real profile link.
+2. Take an **actual screenshot** from 1Muslim.Live showing that full attribution, plus another from the image picker if available.
+3. Test explicitly selecting that photo, checking the download endpoint's successful event in server logs (no private values logged).
+4. Upload the authentic screenshots via the Unsplash page's **Browse** control; review its guidelines and select all truthful checklist items.
+5. Apply for production from your own Unsplash account. We cannot click Apply or assert production approval without that owner's action.
+

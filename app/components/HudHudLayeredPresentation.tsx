@@ -4,6 +4,7 @@ import {useEffect,useMemo,useRef,useState,type KeyboardEvent,type TouchEvent} fr
 import ProfileQiblaCompass from "./ProfileQiblaCompass";
 import HudHudExpressionOverlay from "./HudHudExpressionOverlay";
 import HudHudPhotoBrandOverlay from "./HudHudPhotoBrandOverlay";
+import {UnsplashPhotoCredit,trackUnsplashPhotoSelection} from "./UnsplashPhotoCredit";
 import HudHudMovieIcon from "./HudHudMovieIcon";
 import {planHudHudExpressionCue} from "../lib/hudhud-expression-cues";
 import {useHudHudCardPositions,type HudHudCardPositions} from "./useHudHudCardPositions";
@@ -407,6 +408,8 @@ export default function HudHudLayeredPresentation({
  const photo=pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?
   pinnedPhoto:syncedCue?(syncedPhoto?.src&&!blockedPhotos.has(syncedPhoto.src)?syncedPhoto:null):
   rotatingPhoto||automaticPhoto;
+ const creditedPhoto=photo?.src?mediaPhotos.find(item=>
+  item.imageUrl===photo.src||item.thumbnailUrl===photo.src)??null:null;
  // Never flash to white while a new remote image loads.
  // Keep the old image underneath until the next is confirmed decoded/onLoad.
  const lastPicture=useRef<Photo|null>(null);
@@ -625,6 +628,8 @@ export default function HudHudLayeredPresentation({
   setBrowsing(false);setPhotoPage(0);setMediaExpanded(false);
   setPinnedPhoto(entry.kind==="image"&&entry.src?{
    src:entry.src,title:entry.title,source:entry.source}:null);
+  if(entry.kind==="image"&&entry.src)trackUnsplashPhotoSelection(mediaPhotos.find(item=>
+   item.imageUrl===entry.src||item.thumbnailUrl===entry.src));
   setShowVideo(entry.kind==="video");
   setVideoPlaying(false);
   if(entry.kind==="video")setVideoMenuOpen(true);
@@ -804,6 +809,7 @@ export default function HudHudLayeredPresentation({
   if(pool.length<2){go(direction);return}
   const index=pool.findIndex(item=>item.src===(pinnedPhoto?.src||photo?.src));
   const next=(Math.max(0,index)+direction+pool.length)%pool.length;
+  
   setPinnedPhoto(pool[next]);setBrowsing(true);setInteractionKey(key=>key+1);
   setMediaExpanded(false);setPhotoPage(0);
  };
@@ -897,12 +903,15 @@ export default function HudHudLayeredPresentation({
        const source=safeGalleryUrl(item.imageUrl)||thumb;
        return <button type="button" className="hldGalleryChoice" key={item.imageUrl+index}
         title={item.title} aria-label={"Make "+item.title+" the main HudHud photo"}
-        onClick={event=>{event.stopPropagation();setPinnedPhoto({src:source,title:item.title,source:item.source});
+        onClick={event=>{event.stopPropagation();trackUnsplashPhotoSelection(item);setPinnedPhoto({src:source,title:item.title,source:item.source});
          setMediaExpanded(false);setPhotoPage(0);setBrowsing(true);setInteractionKey(key=>key+1)}}>
          <img src={thumb} alt={item.title} loading="lazy" referrerPolicy="no-referrer"
           onError={()=>imageLoadFailed(thumb)}/>
         </button>;
       })}
+      {galleryPhotos.some(item=>item.photographerUrl)&&<div className="hldTripleUnsplashCredits"
+       aria-label="Unsplash photo credits">{galleryPhotos.map(item=>
+        <UnsplashPhotoCredit key={item.imageUrl} photo={item}/>)}</div>}
      </div>:
     mediaKind==="generated"&&closingIllustration?
     <div className="hldGeneratedArtwork">
@@ -921,7 +930,9 @@ export default function HudHudLayeredPresentation({
           fit="contain" outgoing/>}
         {loadedPhotoSrc===photo.src&&<HudHudPhotoBrandOverlay
          key={"in-"+photo.src} src={photo.src} fit="contain"/>}
-      </div>{photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
+      </div>{creditedPhoto?.photographerUrl?
+       <UnsplashPhotoCredit photo={creditedPhoto} overlay/>:
+       photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
     pillarCard?<HudHudPillarStage card={pillarCard}/>:
     alwaysVisualStage&&hudHudPublicMediaSubject(question)?
     <div className="hldBirdCanvas hldSourceUnavailable" role="status"
@@ -1126,7 +1137,7 @@ export default function HudHudLayeredPresentation({
         aria-label={"Show "+item.title+" as the large photo behind this card"}
         aria-pressed={pinnedPhoto?.src===original}
         title={item.title}
-        onClick={event=>{event.stopPropagation();setPinnedPhoto({
+        onClick={event=>{event.stopPropagation();trackUnsplashPhotoSelection(item);setPinnedPhoto({
          src:original,title:item.title||"Sourced photograph",source:item.source});
          setMediaExpanded(false);setPhotoPage(0);setFront("text")}}>
         <img src={src} alt={item.title} loading="lazy" referrerPolicy="no-referrer"
@@ -1134,6 +1145,9 @@ export default function HudHudLayeredPresentation({
         <small>{(item.title||"Photo").slice(0,40)}</small>
        </button>;
       })}</div>
+      {inlinePhotos.some(item=>item.photographerUrl)&&<div className="hldInlineUnsplashCredits"
+       aria-label="Unsplash photo credits">{inlinePhotos.map(item=>
+        <UnsplashPhotoCredit key={item.imageUrl} photo={item}/>)}</div>}
       {pinnedPhoto&&<button type="button" className="hldInlineAuto"
        onClick={event=>{event.stopPropagation();setPinnedPhoto(null)}}
        aria-label="Resume automatic photo changes with HudHud's narration">↻ Resume auto photos</button>}
