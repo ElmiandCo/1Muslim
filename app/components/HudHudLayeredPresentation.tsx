@@ -608,7 +608,7 @@ export default function HudHudLayeredPresentation({
         onLoad={()=>setLoadedPhotoSrc(photo.src)}
         onError={()=>imageLoadFailed(photo.src)}/>
       </div>{photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
-    null /* No unrelated picture and no gigantic empty 'Finding Photos' slide. */
+    null /* No unrelated picture and no gigantic empty 'Finding Photos' slide. */}
   </div>
   {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
   {mediaKind==="photo"&&mediaPhotos.length>1&&<button type="button" className="hldExpandGallery" aria-expanded={mediaExpanded}
