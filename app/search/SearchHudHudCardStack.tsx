@@ -6,6 +6,7 @@ import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusSta
 import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
 import {hudHudCommandFocusedPassage,hudHudCommandScrollDelta} from "../lib/hudhud-command-passage";
 import {hudHudLiveWords} from "../lib/hudhud-live-words";
+import {HUDHUD_COMPLETED_STORY_HOLD_MS,HUDHUD_CINEMATIC_IMAGE_FADE_MS,hudHudMayRestoreOriginal} from "../lib/hudhud-cinematic-timing";
 import {chooseHudHudAmbientVisual} from "../lib/hudhud-presenter-plan";
 import {HOME_GALLERY_PHOTOS,safeGalleryUrl} from "./search-home-gallery-data";
 import {useHudHudTopicImages} from "./useHudHudTopicImages";
@@ -254,7 +255,7 @@ export default function SearchHudHudCardStack({
   resetFadeTimer.current=window.setTimeout(()=>{
    resetFadeTimer.current=null;
    onReset?.(); // Clear the presentation, restoring clean white HudHud.
-  },1500);
+  },HUDHUD_CINEMATIC_IMAGE_FADE_MS);
  };
  // Do not guess completion from playing=false (also used by Pause, Next,
  // failed TTS and background tabs). Only the owner audio engine emits this
@@ -264,13 +265,13 @@ export default function SearchHudHudCardStack({
   autoReturnInteracted.current=false;
  },[line,completedPresentation?.at]);
  useEffect(()=>{
-  if(!line||!hasReply||completedPresentation?.line!==line||
-   !completedPresentation.at||preparing||speaking||
-   storyboard?.playing||playbackPaused||resetFading)return;
+  if(!hasReply||!hudHudMayRestoreOriginal({line,completedPresentation,
+   preparing,speaking,storyboardPlaying:Boolean(storyboard?.playing),
+   playbackPaused,resetFading}))return;
   const timer=window.setTimeout(()=>{
    if(document.hidden||autoReturnInteracted.current)return;
    requestPresentationReset();
-  },6000);
+  },HUDHUD_COMPLETED_STORY_HOLD_MS);
   return()=>window.clearTimeout(timer);
  },[line,completedPresentation?.at,hasReply,preparing,speaking,storyboard?.playing,playbackPaused,resetFading]);
 
