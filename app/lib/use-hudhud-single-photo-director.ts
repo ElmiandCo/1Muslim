@@ -70,6 +70,15 @@ export function useHudHudSinglePhotoDirector({
   // A change of spoken subject replaces stale waiting image candidates.
   if(st.scene!==sceneKey){
    st.scene=sceneKey;clear();st.queue=[];st.recent=[];
+   // User-driven Next/Back is an explicit editor action, not an automatic
+   // slideshow tick. Show that slide's own verified photo even while paused.
+   if(!playing){
+    const requested=hudHudChooseThreeQueuedPhotos(safe,null,spokenContext);
+    if(requested&&requested.photo.src!==st.current?.src){
+     st.current=requested.photo;st.shownAt=Date.now();
+     setDisplayed(requested.photo);
+    }
+   }
   }
   if(st.current&&blocked.includes(st.current.src)){
    // Only an explicitly rejected/failed photo should be cleared early;
