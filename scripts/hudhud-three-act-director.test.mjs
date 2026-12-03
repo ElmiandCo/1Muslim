@@ -69,7 +69,7 @@ test("twelve numbered topics become TEN deep information slides, not two",()=>{
 test("short topic lists remain natural; 7–12 topics get 5–10 deep chapters",()=>{
  for(let total=2;total<=12;total++){
   const text=Array.from({length:total},(_,i)=>"Topic "+(i+1)+".").join(" ");
-  const parts=Array.from(text.matchAll(/Topic \\d+\\./g),m=>({
+  const parts=Array.from(text.matchAll(/Topic \d+\./g),m=>({
    start:m.index,end:m.index+m[0].length,text:m[0]
   }));
   const plan=planHudHudCinematicPassages(text,parts);
@@ -82,7 +82,7 @@ test("short topic lists remain natural; 7–12 topics get 5–10 deep chapters",
 
 test("18 numbered topics use 10 deep information slides without losing a single point",()=>{
  const response=Array.from({length:18},(_,i)=>(
-  (i+1)+". Numbered concept "+(i+1)+" has independently described evidence.")).join("\\n");
+  (i+1)+". Numbered concept "+(i+1)+" has independently described evidence.")).join("\n");
  const raw=planHudHudSpokenPassages(response);
  assert.equal(raw.length,18);
  const planned=planHudHudCinematicPassages(response,raw);
@@ -97,9 +97,9 @@ test("18 numbered topics use 10 deep information slides without losing a single 
   .filter(x=>x.kind==="passage");
  assert.equal(narration.length,13);
  // Every original numbered point survives, once, in source order.
- const joined=narration.map(x=>x.narration).join("\\n");
+ const joined=narration.map(x=>x.narration).join("\n");
  for(let i=1;i<=18;i++)assert.match(joined,new RegExp(
-  "(?:^|\\\\n)"+i+"\\\\. Numbered concept "+i+"\\\\b"
+  "(?:^|\\n)"+i+"\\. Numbered concept "+i+"\\b"
  ));
  assert.equal(narration[0].range.start,0);
  assert.equal(narration.at(-1).range.end,response.length);
