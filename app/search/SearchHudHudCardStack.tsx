@@ -401,7 +401,8 @@ export default function SearchHudHudCardStack({
    title:currentPhoto.title||"Relevant source photograph",imageUrl:photoUrl,
    pageUrl:currentPhoto.pageUrl,source:currentPhoto.source||"Web image",topic:question}:null,
   sceneIndex,answerId:line?.content||"",idle:!hasReply&&!preparing&&!speaking&&!listening});
- const galleryPhoto=gallerySlides[galleryCycle.current%gallerySlides.length]||illustration;
+ const galleryPhoto=gallerySlides[galleryCycle.current%gallerySlides.length]||{
+  ...illustration,query:"Tell me about "+illustration.topic.toLowerCase(),origin:"original" as const};
  const previousGalleryUrl=galleryCycle.previous?.imageUrl||null;
  // A newly hydrated search photo should dissolve rather than flash.
  useEffect(()=>{
