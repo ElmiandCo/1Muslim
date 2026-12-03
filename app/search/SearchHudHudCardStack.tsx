@@ -12,6 +12,7 @@ import {selectHudHudNarratedPhoto} from "../lib/hudhud-narrated-scene-photo";
 import {hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
 import {hudHudPhotoIsRelevant} from "../lib/hudhud-media-relevance";
 import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
+import {hudHudAdaptiveScale} from "../lib/hudhud-adaptive-type";
 import {useHudHudCardPositions} from "../components/useHudHudCardPositions";
 import "./search-magnetic-home.css";
 import "./search-fixed-home-media.css";
@@ -346,6 +347,12 @@ export default function SearchHudHudCardStack({
  // answer remains in "Read full answer & verified sources" below.
  const commandWindow=!errorMessage.trim()&&hasReply&&scene?.narration.trim()?
   hudHudCommandFocusedPassage(scene,activeChar):null;
+ // The Home Command Center is independent of the full-screen storyboard.
+ // Never inflate offers, placeholder copy, errors or sacred source cards.
+ const homeCommandScale=hudHudAdaptiveScale(
+  commandWindow?.text||visibleCommandText,
+  hasReply&&scene?.kind==="answer"&&!preparing&&!errorMessage.trim()?"answer":"narration"
+ );
  useEffect(()=>{
   manualReadUntil.current=0;
   if(commandScroll.current)commandScroll.current.scrollTop=0;
@@ -426,7 +433,7 @@ export default function SearchHudHudCardStack({
      {welcomeActive&&welcomeText&&!hasReply&&!commandCenter?<div className="shcVoiceCopy shcWelcomeCopy" aria-live="polite">
        <p><mark>{welcomeText.slice(0,Math.min(welcomeText.length,welcomeChars))}</mark><span>{welcomeText.slice(Math.min(welcomeText.length,welcomeChars),Math.min(welcomeText.length,Math.max(12,welcomeChars+32)))}</span></p>
       </div>:
-      commandCenter?<div className="shcVoiceCopy shcCommandCopy" ref={commandScroll}
+      commandCenter?<div className="shcVoiceCopy shcCommandCopy" data-hud-reply-scale={homeCommandScale} ref={commandScroll}
         role="region" aria-label="HudHud key passages and complete written answer"
         aria-live="off" tabIndex={0}
         onWheel={readerInteracted} onTouchStart={readerInteracted}
