@@ -62,6 +62,20 @@ test("existing HudHud picture and synced speech director serve ordinary topics a
  assert.equal(relevance.hudHudPhotoIsRelevant("Cheetah at a zoo","engine oil",explanation),false);
 });
 
+test("real source-caption ranker accepts octopus singular vs plural and rejects unrelated wildlife",()=>{
+ const {rank}=hudHudMediaTestModules();
+ const images=[
+  {title:"Blue-ringed octopus underwater photograph",
+   pageUrl:"https://example.com/octopus",imageUrl:"https://example.com/octopus.jpg",
+   thumbnailUrl:"https://example.com/octopus-thumb.jpg",source:"example.com"},
+  {title:"African elephant herd at sunset",
+   pageUrl:"https://example.com/elephant",imageUrl:"https://example.com/elephant.jpg",
+   thumbnailUrl:"https://example.com/elephant-thumb.jpg",source:"example.com"}
+ ];
+ assert.deepEqual(rank.rankHudHudImageResults(images,"octopuses").map(x=>x.title),
+  ["Blue-ringed octopus underwater photograph"]);
+});
+
 test("prior identity-accurate visual subjects, movie posters, privacy and no-image optouts remain intact",()=>{
  const {director,subject}=hudHudMediaTestModules();
  assert.match(director.planHudHudMedia("Tell me about hyenas","Hyenas live in clans").subject||"",/^hyenas?$/i);
