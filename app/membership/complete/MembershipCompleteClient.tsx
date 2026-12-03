@@ -55,7 +55,7 @@ export default function MembershipCompleteClient({sessionId}:{sessionId:string})
     <Link href={"/auth?next="+encodeURIComponent("/membership/complete?session_id="+sessionId)}>
      Sign in to verify →</Link>}
    <Link href="/search">Return to 1Muslim.Live →</Link>
-   {paid&&<Link href="/profile">View your Security Access badge →</Link>}
+   {paid&&<Link href="/profile">{result.plan==="sponsor"?"View sponsored access credits →":"View your Security Access badge →"}</Link>}
    {!paid&&<Link href="/membership">Review membership</Link>}
   </nav>
  </section>;
