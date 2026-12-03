@@ -53,3 +53,57 @@
 @keyframes shcGameControlsIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:540px){.shcGameControls{padding:7px 7px 8px}.shcGameControlBody{grid-template-columns:minmax(0,1.15fr) minmax(100px,1fr) 55px;gap:5px}.shcGameActionRegion{grid-template-columns:repeat(2,minmax(0,1fr))}.shcGameAction{min-height:38px;font-size:9px}.shcGameDriveRegion{grid-template-rows:repeat(2,42px)}.shcGameControlHeader{padding-bottom:5px}.shcGameControlsHint{font-size:9px}}
 @media(prefers-reduced-motion:reduce){.shcGameIntro,.shcGameIntroBrand,.shcGameIntroWord,.shcGameIntroDigit,.shcGameIntroCom,.shcGameIntroLive,.shcGameControls{animation:none!important;transition:none!important}.shcGameIntro{opacity:1}.shcGameIntroWord,.shcGameIntroCom{display:none}.shcGameIntroDigit,.shcGameIntroLive{opacity:1}.shcGameControls{opacity:1;transform:none}}
+
+
+/* Restore the exact three Home regions after Exit. During play, the original
+ * middle pricing row becomes the controls panel, without overlapping Explore. */
+.smhPage.smhEditorialFit .shcStableRoot:not([data-hudhud-game="off"]){
+ height:clamp(525px,76svh,730px)!important;
+ --shc-tier-shift:0px;
+ --shc-tour-shrink:0px;
+}
+.smhPage.smhEditorialFit .shcStableRoot:not([data-hudhud-game="off"])>.shcStack{
+ display:grid!important;
+ grid-template-rows:minmax(200px,1fr) minmax(141px,auto) 106px!important;
+ gap:9px!important;
+ padding:0!important;
+ box-sizing:border-box!important;
+ height:100%!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot:not([data-hudhud-game="off"])>.shcStack>.shcGameControls{
+ grid-column:1;grid-row:2;
+ min-height:0;align-self:stretch;position:relative;
+ pointer-events:auto;z-index:40;translate:none!important;
+ transform:none!important; /* no shifting of surrounding Home layout */
+}
+.smhPage.smhEditorialFit .shcStableRoot:not([data-hudhud-game="off"])>.shcStack>.shcVoiceEntrance{
+ grid-column:1;grid-row:3!important;
+ min-height:0!important;max-height:none!important;
+ translate:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot:not([data-hudhud-game="off"]) .shcPhotoFloat{
+ animation:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot:not([data-hudhud-game="off"]) .shcVoiceCopy{
+ margin:5px 0;max-height:none;overflow-y:auto;
+}
+.shcGameIntroName{height:1.1em;line-height:1}
+.shcGameIntroDomain{height:1.2em;line-height:1}
+@media(max-width:540px){
+ .smhPage.smhEditorialFit .shcStableRoot:not([data-hudhud-game="off"]){
+  height:clamp(550px,80svh,700px)!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot:not([data-hudhud-game="off"])>.shcStack{
+  grid-template-rows:minmax(155px,1fr) minmax(149px,auto) 100px!important;
+  gap:7px!important;
+ }
+ .shcGameActionRegion{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+ .shcGameControlsHint{margin-top:3px}
+ .shcGameControlBody{grid-template-columns:minmax(0,1.15fr) minmax(96px,1fr) 51px;gap:4px}
+ .shcGameControlHeader{padding-bottom:3px}
+ .shcGameKey{min-height:38px}
+ .shcGameDriveRegion{grid-template-rows:repeat(2,39px)}
+}
+@media(prefers-reduced-motion:reduce){
+ .smhPage.smhEditorialFit .shcStableRoot:not([data-hudhud-game="off"])>.shcStack>.shcGameControls{opacity:1!important}
+}
