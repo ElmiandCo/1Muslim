@@ -182,7 +182,10 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
   <SearchHudHudCardStack line={line} question={activeQuestion} storyboard={storyboard}
     speaking={speaking} preparing={thinking} playbackPaused={paused}
     forceCommandCenter allowCardDrag={false}
-    editorial onPause={toggle} onSelectSlide={index=>{
+    editorial onPause={toggle} onReset={()=>{
+     stop();lastLine.current=null;setLine(null);setStoryboard(null);
+     setWebData(null);setError("");
+    }} onSelectSlide={index=>{
      stop();
      setStoryboard(previous=>previous?{...previous,sceneIndex:index,activeChar:-1,playing:false}:previous);
     }} onPlayFrom={index=>{
