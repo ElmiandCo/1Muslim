@@ -61,7 +61,9 @@ function makeRenderer(canvas:HTMLCanvasElement){
  const draw=(vp:M,x:number,y:number,z:number,sx:number,sy:number,sz:number,col:number[],alpha=1,angle=0)=>{const model=mul(mul(translate(x,y,z),rotateY(angle)),scale(sx,sy,sz));gl.uniformMatrix4fv(vpLoc,false,new Float32Array(vp));gl.uniformMatrix4fv(modelLoc,false,new Float32Array(model));gl.uniform4f(colorLoc,col[0],col[1],col[2],alpha);gl.drawElements(gl.TRIANGLES,36,gl.UNSIGNED_SHORT,0)};
  return {gl,draw};
 }
-export default function SharedGameLobby({embedded=false}:{embedded?:boolean}={}){
+export default function SharedGameLobby({embedded=false,onSceneReady,onSceneError}:{embedded?:boolean;onSceneReady?:()=>void;onSceneError?:(message:string)=>void}={}){
+ const sceneReadyCallback=useRef(onSceneReady),sceneErrorCallback=useRef(onSceneError);
+ sceneReadyCallback.current=onSceneReady;sceneErrorCallback.current=onSceneError;
  const [hudVisible,setHudVisible]=useState(true); const hudTimer=useRef<ReturnType<typeof setTimeout>|null>(null); const wakeHud=useCallback(()=>{setHudVisible(true);if(hudTimer.current)clearTimeout(hudTimer.current);hudTimer.current=setTimeout(()=>setHudVisible(false),3000)},[]); useEffect(()=>{wakeHud();return()=>{if(hudTimer.current)clearTimeout(hudTimer.current)}},[wakeHud]);
  const gameRoot=useRef<HTMLElement>(null); const [gameFullscreen,setGameFullscreen]=useState(false);
  // The WebGL render loop mounts once, so read fullscreen through a live ref.
@@ -227,10 +229,11 @@ export default function SharedGameLobby({embedded=false}:{embedded?:boolean}={})
  useEffect(()=>{
   const node=canvas.current;if(!node)return;
   let renderer:ReturnType<typeof makeRenderer>;
-  try{renderer=makeRenderer(node)}catch(e){setError(e instanceof Error?e.message:"WebGL initialization failed");return}
-  if(!renderer){setError("WebGL is unavailable on this device.");return}
+  try{renderer=makeRenderer(node)}catch(e){const message=e instanceof Error?e.message:"WebGL initialization failed";setError(message);sceneErrorCallback.current?.(message);return}
+  if(!renderer){const message="WebGL is unavailable on this device.";setError(message);sceneErrorCallback.current?.(message);return}
   const {gl,draw}=renderer;let frame=0,prev=performance.now(),velocity=0,wasNear=false,crashUntil=0;
   let chaseCamera:[number,number,number]|null=null;
+  let firstGameFrameDrawn=false;
   const render=(now:number)=>{
    const dt=clamp((now-prev)/1000,0,.05);prev=now;
    const p=local.current,k=keys.current;
@@ -1034,6 +1037,7 @@ export default function SharedGameLobby({embedded=false}:{embedded?:boolean}={})
     if(lunar||futureWorldRef.current||propheticWorldRef.current){if(panel.current)panel.current.style.display="none";if(portalLabel.current)portalLabel.current.style.display="none";}
     else{updateOverlay(panel.current,projLive,distance(p,{x:-18.3,z:0}),75);updateOverlay(portalLabel.current,projPortal,distance(p,{x:95,z:0}),160);}
    }
+   if(!firstGameFrameDrawn){firstGameFrameDrawn=true;sceneReadyCallback.current?.()}
    frame=requestAnimationFrame(render);
   };
   frame=requestAnimationFrame(render);return()=>cancelAnimationFrame(frame);
