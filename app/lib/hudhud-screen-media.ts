@@ -79,16 +79,16 @@ const PERSON_NAME="[A-Z][a-zA-Z'’.-]{1,22}(?:\\s+[A-Z][a-zA-Z'’.-]{1,22}){1,
 const actorPattern=new RegExp(
  "\\b(?:played|portrayed|voiced)\\s+by\\s+("+PERSON_NAME+")|"+
  "\\b("+PERSON_NAME+")\\s+(?=plays\\b|portrays\\b|as\\s+[A-Z])","g");
-const castLine=/\\b(?:starring|cast\\s*(?:includes|:)|actors?\\s*:)\\s*([^\\n.!?]{6,140})/gi;
-const NOMINATIVE=/^(?:The|A|An|These|They|One|First|Second|Third|Marvel|Studios|Avengers)\\b/;
+const castLine=/\b(?:starring|cast\s*(?:includes|:)|actors?\s*:)\s*([^\n.!?]{6,140})/gi;
+const NOMINATIVE=/^(?:The|A|An|These|They|One|First|Second|Third|Marvel|Studios|Avengers)\b/;
 export function hudHudScreenCastActors(question:string,answer:string,limit=4):HudHudScreenActor[]{
  if(!hudHudScreenMediaSeries(question)||!answer.trim())return [];
  const text=answer.slice(0,6000),seen=new Set<string>(),out:HudHudScreenActor[]=[];
  const add=(name:string,start:number)=>{
-  const clean=name.trim().replace(/[.,:;]+$/,"").replace(/\\s+/g," ");
+  const clean=name.trim().replace(/[.,:;]+$/,"").replace(/\s+/g," ");
   const key=clean.toLowerCase();
-  if(clean.split(/\\s+/).length<2||NOMINATIVE.test(clean)||seen.has(key))return;
-  if(/\\b(?:Avengers|America|Ultron|Wakanda|Infinity|Endgame|Man|Woman|Thor|Loki|Thanos)\\b/i.test(clean))return;
+  if(clean.split(/\s+/).length<2||NOMINATIVE.test(clean)||seen.has(key))return;
+  if(/\b(?:Avengers|America|Ultron|Wakanda|Infinity|Endgame|Man|Woman|Thor|Loki|Thanos)\b/i.test(clean))return;
   seen.add(key);out.push({name:clean,start});
  };
  for(const match of text.matchAll(actorPattern)){
@@ -105,7 +105,7 @@ export function hudHudScreenCastActors(question:string,answer:string,limit=4):Hu
 export function hudHudScreenActorQuery(name:string):string{
  return (name.trim()+" actor portrait").slice(0,110);
 }
-const parseActor=/^(.{3,85}?)\\s+actor\\s+portrait$/i;
+const parseActor=/^(.{3,85}?)\s+actor\s+portrait$/i;
 export function hudHudScreenPortraitSubject(query:string):{name:string}|null{
  const found=parseActor.exec(query.trim());
  return found?{name:found[1].trim()}:null;
@@ -114,7 +114,7 @@ export function hudHudScreenPortraitCaptionMatches(caption:string,person:{name:s
  if(!caption||!person.name||MERCH.test(caption))return false;
  const name=normalize(person.name),source=normalize(caption);
  return name.length>=5&&(" "+source+" ").includes(" "+name+" ")&&
-  /\\b(?:portrait|photograph|photo|headshot|actor|actress|premiere|red\\s+carpet)\\b/i.test(caption);
+  /\b(?:portrait|photograph|photo|headshot|actor|actress|premiere|red\s+carpet)\b/i.test(caption);
 }
 const parsePoster=/^(.{2,90}?)\s+(?:(19[3-9]\d|20[0-3]\d)\s+)?(?:official\s+)?(?:movie|film|tv)\s+(?:posters?|covers?|key\s+art)$/i;
 export function hudHudScreenPosterSubject(query:string):{title:string;year:string|null}|null{
