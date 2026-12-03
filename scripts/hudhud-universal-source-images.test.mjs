@@ -93,6 +93,8 @@ test("Explore publishes source-credited real images and both narrator cards subs
  const stack=read("app/search/SearchHudHudCardStack.tsx");
  const layer=read("app/components/HudHudLayeredPresentation.tsx");
  assert.match(rail,/publishHomeSourcedPhotos\(lastQuery,photos\)/);
+ assert.match(rail,/const publicTopic=planHudHudMedia\(lastQuery,""\)\.subject\|\|lastQuery/);
+ assert.match(rail,/encodeURIComponent\(publicTopic\)/);
  assert.match(rail,/publishHomeSourcedPhotos\(query\.trim\(\)\|\|lastQuery,sourced\)/);
  assert.match(hook,/useHomeSourcedPhotos\(question\)/);
  assert.match(hook,/hudHudPhotoIsRelevant\(photo\.title,question,answer\)/);
