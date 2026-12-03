@@ -33,3 +33,14 @@ test("video has a bounded start/end gate and does not take over TTS or ordinary 
  assert.match(player,/Tap to hear/);
  assert.match(player,/Story continues automatically/);
 });
+
+test("DeepWatch media stays silent when resumed and cannot finish a scene in a hidden tab",()=>{
+ const player=read("app/hudhud/HudHudVideoScene.tsx");
+ assert.match(player,/else\{player\.current\?\.mute\(\);setMuted\(true\);player\.current\?\.playVideo\(\)/);
+ assert.match(player,/if\(!live\|\|finished\|\|document\.hidden\)return/);
+ assert.match(player,/if\(activeRef\.current&&!document\.hidden\)target\.playVideo\(\)/);
+ assert.match(player,/remainingMs\s*-=/);
+ assert.match(player,/if\(!document\.hidden&&activeRef\.current\)/);
+ assert.match(player,/clearInterval\(timeout\)/);
+ assert.match(player,/setNeedsTap\(true\)/);
+});
