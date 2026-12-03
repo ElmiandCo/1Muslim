@@ -103,7 +103,7 @@ export default function MembershipCheckoutPreview(){
       <span className="membershipEmblem" aria-hidden="true">{option.icon}</span>
       <div className="membershipCardText">
        <h2>{option.label}</h2>
-       <p className="membershipAmount">{option.amount}</p><span className="membershipPeriod">{option.period}</span>
+       <p className="membershipAmount">{option.id==="unlocked"&&!welcomeEligible?"$9.99":option.amount}</p><span className="membershipPeriod">{option.id==="unlocked"&&!welcomeEligible?"per month":option.period}</span>
        <p className="membershipCardDescription">{option.subtitle}</p>
       </div>
       <button type="button" className="membershipChoose" aria-pressed={tier===option.id}
