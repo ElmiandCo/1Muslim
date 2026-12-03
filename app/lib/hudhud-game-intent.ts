@@ -15,7 +15,9 @@ export function isHudHudGameLaunchRequest(raw:string):boolean{
  // A named game request may omit the verb ("One Muslim game").
  if(/^(?:(?:the|our|a)\s+)?(?:1\s*muslim(?:\.live)?|one[\s-]+muslim(?:\.live)?|keemy(?:'s)?[\s-]+adventure)\s+(?:game|world|adventure(?:\s+world)?)[.!?]*$/.test(text))return true;
  const commands=/(?:\b(?:play|open|start|launch|enter|load|try|explore)\b|\btake\s+me\s+(?:to|into)\b|\bi\s+want\s+to\s+play\b)/;
- return commands.test(text)&&new RegExp(name.source+"(?:\\s+(?:game|world|adventure(?:\\s+world)?))?\\b").test(text)&&!/^\s*(?:why|how|what|when|where|who|tell|explain|describe)\b/.test(text);
+ const namedGame=/(?:1\s*muslim(?:\.live)?|one[\s-]+muslim(?:\.live)?)\s+(?:game|adventure(?:\s+world)?|world)\b|keemy(?:'s)?[\s-]+adventure(?:\s+world)?\b/;
+ if(/\b(?:don't|do not|can't|cannot|won't|stop|avoid)\s+(?:\w+\s+){0,3}(?:play|open|start|launch)\b/.test(text))return false;
+ return commands.test(text)&&namedGame.test(text)&&!/^\s*(?:why|how|what|when|where|who|tell|explain|describe)\b/.test(text);
 }
 export function launchHudHudGame():void{
  if(typeof window!=="undefined")window.dispatchEvent(new Event(HUDHUD_GAME_OPEN_EVENT));
