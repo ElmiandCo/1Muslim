@@ -60,7 +60,9 @@ export function planHudHudExpressionCue(narration:string,context:HudHudExpressio
  const said=narration.trim().slice(0,900);
  const user=(context.latestUserWords||"").trim().slice(0,380);
  if(!said&&!user)return null;
- if(SERIOUS.test(said)||SACRED.test(said))return null;
+ // The USER'S topic also gates flourishes: a reply may omit "war" or
+ // "Qur'an" while still discussing one. These words stay in memory only.
+ if(SERIOUS.test(said)||SACRED.test(said)||SERIOUS.test(user)||SACRED.test(user))return null;
  // Explicit complaints get only a calm nonjudgmental accent. Lowering audio
  // itself belongs to a separately consented voice setting, not this cue.
  if(LOWER_VOLUME.test(user))return CUES.quiet;
