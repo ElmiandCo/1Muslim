@@ -10,6 +10,7 @@ export type HudHudLiveWord={
 export function hudHudLiveWords(
  text:string,spokenChar:number,showComplete=false
 ):HudHudLiveWord[]{
+ if(!showComplete&&(!Number.isFinite(spokenChar)||spokenChar<0))return [];
  const chars=Number.isFinite(spokenChar)?
   Math.max(0,Math.min(text.length,Math.floor(spokenChar))):0;
  const progress=showComplete?text.length:chars;
@@ -19,7 +20,7 @@ export function hudHudLiveWords(
  }));
  // Reveal a word only when actual speech crosses its first character. Never
  // pre-render future words. Preserve whitespace and punctuation exactly.
- const shown=pieces.filter(part=>part.word?part.start<progress:part.end<=progress);
+ const shown=pieces.filter(part=>part.word?part.start<=progress:part.end<=progress);
  const lastWord=[...shown].reverse().find(part=>part.word);
  return shown.map(part=>({...part,current:!showComplete&&part.word&&part===lastWord}));
 }
