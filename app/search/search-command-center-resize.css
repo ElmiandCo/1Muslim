@@ -6,9 +6,12 @@
 .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-command-resizable="true"]{
  --shc-stage-base:clamp(465px,70svh,665px);
  --shc-command-base:148px;
+ /* Only the third (spoken text) grid track grows 25% DOWN. The original
+  * photo and pricing tracks keep their production geometry and coordinates. */
+ --shc-command-expanded-height:calc(var(--shc-command-height) * 1.25);
  /* Compensate for stage height growth so the verified picture NEVER grows. */
- --shc-static-bottom:calc(232px + var(--shc-command-height) - 148px);
- height:calc(var(--shc-stage-base) + var(--shc-command-height) - var(--shc-command-base))!important;
+ --shc-static-bottom:calc(232px + var(--shc-command-expanded-height) - 148px);
+ height:calc(var(--shc-stage-base) + var(--shc-command-expanded-height) - var(--shc-command-base))!important;
  min-height:0!important;max-height:none!important;
  margin:6px auto 10px!important;
  transition:none!important;overflow:visible;
@@ -16,7 +19,7 @@
 .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-command-resizable="true"]>.shcStack{
  /* First photo row has the SAME computed height as production. Only the
   * 148px Command Center row changes; tier buttons stay exactly 64px. */
- grid-template-rows:minmax(190px,1fr) 64px var(--shc-command-height)!important;
+ grid-template-rows:minmax(190px,1fr) 64px var(--shc-command-expanded-height)!important;
  gap:10px!important;
  height:100%!important;min-height:0!important;
  align-content:stretch;
@@ -43,11 +46,11 @@
 /* When a photo is still loading, old :has(data-media=none) rules forced
  * the entire stage back to 148px of text. Keep our same 3-row geometry. */
 .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-command-resizable="true"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck[data-media="none"]){
- height:calc(var(--shc-stage-base) + var(--shc-command-height) - var(--shc-command-base))!important;
+ height:calc(var(--shc-stage-base) + var(--shc-command-expanded-height) - var(--shc-command-base))!important;
  min-height:0!important;margin:6px auto 10px!important;
 }
 .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-command-resizable="true"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck[data-media="none"])>.shcStack{
- grid-template-rows:minmax(190px,1fr) 64px var(--shc-command-height)!important;
+ grid-template-rows:minmax(190px,1fr) 64px var(--shc-command-expanded-height)!important;
  gap:10px!important;
 }
 /* Old guest intro reserved ~160px AFTER a full 3-row stage. This caused
@@ -84,11 +87,11 @@
  .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-command-resizable="true"]{
   --shc-stage-base:clamp(452px,70svh,605px);
   --shc-command-base:137px;
-  --shc-static-bottom:calc(217px + var(--shc-command-height) - 137px);
+  --shc-static-bottom:calc(217px + var(--shc-command-expanded-height) - 137px);
  }
  .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-command-resizable="true"]>.shcStack,
  .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-command-resizable="true"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck[data-media="none"])>.shcStack{
-  grid-template-rows:minmax(160px,1fr) 62px var(--shc-command-height)!important;
+  grid-template-rows:minmax(160px,1fr) 62px var(--shc-command-expanded-height)!important;
   gap:9px!important;
  }
  .shcCommandResizeHandle{width:40px;height:40px;bottom:4px;right:6px}
@@ -100,3 +103,7 @@
 @media(forced-colors:active){
  .shcCommandResizeHandle{color:ButtonText;background:ButtonFace;border-color:ButtonText}
 }
+
+/* No visual searching message: leave the verified image stage intact while
+ * a matching photo is prepared asynchronously. */
+.smhPage.smhEditorialFit .shcStableRoot[data-command-resizable="true"] .shcBirdFallback>span{display:none!important}
