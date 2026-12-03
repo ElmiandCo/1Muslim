@@ -112,6 +112,7 @@ test("named-screen-character image gate requires BOTH names and no merchandise s
  const beat="Tom and Jerry are animated rivals.";
  assert.equal(relevance.hudHudSourceMatchesSubject("Tom & Jerry cartoon screenshot",q),true);
  assert.equal(relevance.hudHudPhotoIsRelevant("Tom and Jerry original animated series",q,beat),true);
+ assert.equal(relevance.hudHudPhotoIsRelevant("Tom &amp; Jerry cartoon still",q,beat),true);
  assert.equal(relevance.hudHudPhotoIsRelevant("Tom Cruise portrait","Tom and Jerry",beat),false);
  assert.equal(relevance.hudHudPhotoIsRelevant("Jerry Seinfeld onstage",q,beat),false);
  assert.equal(relevance.hudHudPhotoIsRelevant("Tom and Jerry plush dolls",q,beat),false);
