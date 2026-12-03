@@ -809,8 +809,7 @@ export default function HudHudLayeredPresentation({
   if(pool.length<2){go(direction);return}
   const index=pool.findIndex(item=>item.src===(pinnedPhoto?.src||photo?.src));
   const next=(Math.max(0,index)+direction+pool.length)%pool.length;
-  trackUnsplashPhotoSelection(mediaPhotos.find(item=>
-   item.imageUrl===pool[next].src||item.thumbnailUrl===pool[next].src));
+  
   setPinnedPhoto(pool[next]);setBrowsing(true);setInteractionKey(key=>key+1);
   setMediaExpanded(false);setPhotoPage(0);
  };
