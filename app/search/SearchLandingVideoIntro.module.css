@@ -1,5 +1,5 @@
-/* Intro video fills a white layer, then quietly gives the fully mounted
-   image slideshow the screen. It does NOT shift Home's flex/grid geometry. */
+/* The WHOLE landing viewport stays white; never place the logo video in
+   a HudHud image card. The actual slideshow is already mounted beneath. */
 .overlay{
  position:fixed;
  inset:0;
@@ -19,12 +19,16 @@
  width:100vw;
  height:100dvh;
  max-width:none;
- /* Fill the ENTIRE landing viewport on iPhone and desktop. The small
-    centered 1Muslim.Live mark stays in frame; no letterboxed video strip. */
  object-fit:cover;
  object-position:50% 50%;
  background:#fff;
  pointer-events:none;
+}
+/* Portrait screens are taller than the original landscape film. Keeping the
+   source entirely visible on the same white full-screen canvas protects the
+   small centered wordmark from being cropped off on iPhones. */
+@media(orientation:portrait){
+ .video{object-fit:contain}
 }
 @media(prefers-reduced-motion:reduce){
  .overlay{transition:none}

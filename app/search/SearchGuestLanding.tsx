@@ -3,7 +3,6 @@ import Link from "next/link";
 import {useCallback,useRef,useState,type FormEvent} from "react";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import SearchGuestHudHudHome from "./SearchGuestHudHudHome";
-import SearchLandingVideoIntro from "./SearchLandingVideoIntro";
 import SearchFeatureRails from "./SearchFeatureRails";
 import FridayOwnershipCelebration from "./FridayOwnershipCelebration";
 import "./search-member-home.css";
@@ -50,7 +49,6 @@ export default function SearchGuestLanding({
  };
  return <main className="smhPage dsPage dsHomeMode smhEditorialFit smhGuestMemberParity"
   aria-label="1Muslim Search Home — guest">
-  <SearchLandingVideoIntro/>
   <header className="smhHeader">
    <div className="smhHeaderLeft">
     <button type="button" className="smhHeaderSpeaker" onClick={onToggleVoice}
