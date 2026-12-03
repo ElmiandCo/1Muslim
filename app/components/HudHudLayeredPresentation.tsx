@@ -469,6 +469,97 @@ export default function HudHudLayeredPresentation({
  // The user can still request or reopen the verified source manually.
  const videoMode=hasVideo&&(showVideo||chosen===videoBeat&&
   (mediaPlan.videoRequested||Boolean(mediaPlan.videoSubject)));
+ // A verified Short is already a short source. A full episode only gets
+ // bounded seconds when editorial source metadata or an actual caption match
+ // supplies them; HudHud must never make up a point in a Prophet's life.
+ const activeClip:HudHudSceneClip|null=embeddedId?{
+  videoId:embeddedId,title:videoCandidate?.title||video?.title||"Source video",
+  sourceUrl:videoLink||"https://www.youtube.com/watch?v="+embeddedId,
+  startSeconds:clipMoment?.videoId===embeddedId?clipMoment.startSeconds:
+   videoCandidate?.clipStartSeconds||0,
+  endSeconds:clipMoment?.videoId===embeddedId?clipMoment.endSeconds:
+   videoCandidate?.clipEndSeconds??null,
+  format:videoCandidate?.format||"episode",
+  provenance:clipMoment?.videoId===embeddedId?clipMoment.source:
+   videoCandidate?.clipEndSeconds!==undefined?"catalog":
+   videoCandidate?.format==="short"?"short":"full",
+  note:clipMoment?.videoId===embeddedId?clipMoment.note:undefined
+ }:null;
+ const requestDeepWatchMoment=async(index:number,manualStartSeconds?:number)=>{
+  const choice=relevantVideos[index];
+  if(!choice||choice.source!=="Approved DeepWatch"){
+   setMomentStatus("This video has no reviewed DeepWatch transcript for scene clipping.");
+   return;
+  }
+  momentRequest.current?.abort();
+  const controller=new AbortController();momentRequest.current=controller;
+  setVideoIndex(index);setClipMoment(null);setMomentBusy(true);
+  setMomentStatus(manualStartSeconds===undefined?
+   "Checking approved DeepWatch captions for this passage…":"Checking the selected time…");
+  // Only a brief public paragraph is used by our FIRST-PARTY caption index.
+  // The route rejects personal or sensitive terms. Nothing goes to YouTube.
+  const hint=manualStartSeconds===undefined?
+   (scenes[chosen]?.narration||"").slice(0,155):"";
+  try{
+   const response=await fetch("/api/hudhud/video-moment",{
+    method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({videoId:choice.videoId,hint,...(manualStartSeconds===undefined?{}:{manualStartSeconds})}),
+    signal:controller.signal,cache:"no-store"
+   });
+   if(controller.signal.aborted)return;
+   const data=await response.json() as {status?:string;videoId?:string;startSeconds?:number;
+    endSeconds?:number;source?:"caption"|"viewer"|"catalog";note?:string};
+   if(response.ok&&data.status==="clip"&&data.videoId===choice.videoId&&
+    typeof data.startSeconds==="number"&&typeof data.endSeconds==="number"&&
+    data.endSeconds>data.startSeconds&&data.endSeconds-data.startSeconds<=45&&
+    (data.source==="caption"||data.source==="viewer"||data.source==="catalog")){
+    setClipMoment({videoId:choice.videoId,startSeconds:data.startSeconds,
+     endSeconds:data.endSeconds,source:data.source,note:data.note||""});
+    setMomentStatus(data.source==="caption"?"Possible caption-matched excerpt (not visually verified).":
+     data.source==="viewer"?"15-second excerpt at your selected time.":"DeepWatch-curated preview.");
+   }else setMomentStatus("No matching captioned moment verified. Play the source or choose a timestamp.");
+  }catch{if(!controller.signal.aborted)setMomentStatus("Clip search unavailable. The approved source is still accessible.");}
+  finally{if(!controller.signal.aborted)setMomentBusy(false)}
+ };
+ const chooseVideoSource=(index:number)=>{
+  setVideoIndex(index);setShowVideo(true);setVideoPlaying(false);
+  setVideoMenuOpen(true);setClipMoment(null);setClipTimestampInput("");
+  setMomentStatus("");
+  if(relevantVideos[index]?.source==="Approved DeepWatch"&&
+   relevantVideos[index]?.format!=="short")void requestDeepWatchMoment(index);
+ };
+ const startSourcedVideo=()=>{
+  if(!hasVideo||!embeddedId&&!videoSource)return;
+  if(videoStartTimer.current!==null)window.clearTimeout(videoStartTimer.current);
+  if(videoReturnTimer.current!==null)window.clearTimeout(videoReturnTimer.current);
+  wasSpeakingBeforeVideo.current=Boolean(storyboard?.playing&&!playbackPaused);
+  if(wasSpeakingBeforeVideo.current)onPause?.();
+  window.dispatchEvent(new Event("1muslim:audio-focus"));
+  setVideoMenuOpen(false);setShowVideo(true);setVideoCinema(true);
+  // Keep the selected poster visible while narration fades. The existing
+  // card size and the Command Center never jump during this 1s transition.
+  videoStartTimer.current=window.setTimeout(()=>{
+   videoStartTimer.current=null;if(!document.hidden)setVideoPlaying(true);
+  },1000);
+ };
+ const finishSourcedVideo=()=>{
+  if(videoStartTimer.current!==null){window.clearTimeout(videoStartTimer.current);videoStartTimer.current=null}
+  setVideoPlaying(false);setVideoCinema(false);
+  const shouldResume=wasSpeakingBeforeVideo.current;
+  wasSpeakingBeforeVideo.current=false;
+  if(videoReturnTimer.current!==null)window.clearTimeout(videoReturnTimer.current);
+  if(shouldResume)videoReturnTimer.current=window.setTimeout(()=>{
+   videoReturnTimer.current=null;
+   if(!document.hidden&&playbackPausedNow.current)onPauseNow.current?.();
+  },1000);
+ };
+ const playManualExcerpt=()=>{
+  const time=/^(\d{1,3}):([0-5]\d)$/.exec(clipTimestampInput.trim());
+  if(!time){setMomentStatus("Enter a time like 12:40.");return}
+  const seconds=Number(time[1])*60+Number(time[2]);
+  if(seconds>43169){setMomentStatus("That time exceeds the supported video length.");return}
+  void requestDeepWatchMoment(videoIndex,seconds);
+ };
  // A slide is the unit of narration. Grid thumbnails carry their real
  // storyboard index, not guessed YouTube timestamps or generated media.
  const gridEntries=useMemo(()=>{
