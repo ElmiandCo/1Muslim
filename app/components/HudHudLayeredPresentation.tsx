@@ -3,6 +3,7 @@
 import {useEffect,useMemo,useRef,useState,type KeyboardEvent,type TouchEvent} from "react";
 import ProfileQiblaCompass from "./ProfileQiblaCompass";
 import HudHudExpressionOverlay from "./HudHudExpressionOverlay";
+import HudHudMovieIcon from "./HudHudMovieIcon";
 import {planHudHudExpressionCue} from "../lib/hudhud-expression-cues";
 import {useHudHudCardPositions,type HudHudCardPositions} from "./useHudHudCardPositions";
 import HudHudVerseCard from "./HudHudVerseCard";
@@ -26,6 +27,7 @@ import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusSta
 import "./hudhud-layered-presentation.css";
 import "./hudhud-always-visual-stage.css";
 import "./hudhud-slide-transport.css";
+import "./hudhud-movie-editor.css";
 
 type Photo={src:string;title?:string;source?:string};
 type Props={
@@ -42,6 +44,7 @@ type Props={
   onPause?:()=>void;
   onPlayFrom?:(index:number)=>void;
   onSelectSlide?:(index:number)=>void;
+  onReset?:()=>void;
   onDescribeMedia?:(description:string)=>void;
 };
 
@@ -84,7 +87,7 @@ const youtubeId=(value:string|null):string|null=>{
 };
 
 export default function HudHudLayeredPresentation({
- line,question="",storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onDescribeMedia
+ line,question="",storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onDescribeMedia
 }:Props){
  const ownCardDrag=useHudHudCardPositions("companion");
  const drag=cardDrag||ownCardDrag;
@@ -168,19 +171,19 @@ export default function HudHudLayeredPresentation({
  // The existing Home movie controls appear with one tap and quietly retreat
  // after one second. This is UI-only: neither tap nor fading changes audio.
  const [transportVisible,setTransportVisible]=useState(true);
+ const [gridOpen,setGridOpen]=useState(false);
+ const [clearedKey,setClearedKey]=useState<string|null>(null);
  const transportTimer=useRef<number|null>(null);
  const revealTransport=()=>{
-  if(!staticHomeMedia)return;
   if(transportTimer.current)window.clearTimeout(transportTimer.current);
   setTransportVisible(true);
-  transportTimer.current=window.setTimeout(()=>{transportTimer.current=null;setTransportVisible(false)},1100);
+  transportTimer.current=window.setTimeout(()=>{transportTimer.current=null;setTransportVisible(false)},1000);
  };
  useEffect(()=>{
-  if(!staticHomeMedia)return;
-  setTransportVisible(true);
-  const timer=window.setTimeout(()=>setTransportVisible(false),1100);
+  setGridOpen(false);setClearedKey(null);setTransportVisible(true);
+  const timer=window.setTimeout(()=>setTransportVisible(false),1000);
   return()=>{window.clearTimeout(timer);if(transportTimer.current)window.clearTimeout(transportTimer.current)};
- },[presentationKey,staticHomeMedia]);
+ },[presentationKey]);
  const liveIndex=Math.max(0,Math.min(scenes.length-1,storyboard?.sceneIndex??0));
  useEffect(()=>{setViewIndex(0);setFront("text");setBrowsing(false);
   setPinnedPhoto(null);setPhotoPage(0);setMediaExpanded(false);setShowMediaInfo(false);setShowVideo(false);setVideoPlaying(false);setVideoIndex(0)},[presentationKey]);
@@ -433,6 +436,61 @@ export default function HudHudLayeredPresentation({
  // The user can still request or reopen the verified source manually.
  const videoMode=hasVideo&&(showVideo||chosen===videoBeat&&
   (mediaPlan.videoRequested||Boolean(mediaPlan.videoSubject)));
+ // A slide is the unit of narration. Grid thumbnails carry their real
+ // storyboard index, not guessed YouTube timestamps or generated media.
+ const gridEntries=useMemo(()=>{
+  type Entry={sceneIndex:number;src:string|null;title:string;source?:string;kind:"image"|"video"|"verse"|"passage"};
+  const list:Entry[]=[];
+  const used=new Set<string>();
+  scenes.forEach((part,index)=>{
+   if(part.kind==="verse"){
+    list.push({sceneIndex:index,src:null,title:"Qur'an "+part.verse.key,kind:"verse"});return;
+   }
+   const beat=part.narration;
+   const category=sceneVisualTopics[index]?.topic||"unmatched";
+   const named=hudHudNamedSceneSubject(beat);
+   const candidates=[perScenePhotos[index],...mediaPhotos.filter(image=>
+    (!named||hudHudSourceMatchesSubject(image.title,named))&&
+    hudHudPhotoMatchesBeatCategory(image.title,category)&&
+    hudHudPhotoIsRelevant(image.title,visualQuestion,beat)&&
+    hudHudCarBrandMatches(image.title,beat))
+    .map(image=>({src:safeGalleryUrl(image.thumbnailUrl)||safeGalleryUrl(image.imageUrl)||"",
+     title:image.title,source:image.source}))];
+   let added=0;
+   for(const item of candidates){
+    if(!item?.src||blockedPhotos.has(item.src)||used.has(index+"|"+item.src))continue;
+    used.add(index+"|"+item.src);
+    list.push({sceneIndex:index,src:item.src,title:item.title||"Sourced image",
+     source:item.source,kind:"image"});
+    if(++added>=4)break;
+   }
+   if(!added&&part.narration.trim()){
+    list.push({sceneIndex:index,src:null,
+     title:part.narration.trim().slice(0,70),kind:"passage"});
+   }
+  });
+  if(hasVideo&&embeddedId){
+   const index=Math.max(0,Math.min(scenes.length-1,videoBeat));
+   list.splice(Math.min(list.length,index+1),0,{
+    sceneIndex:index,src:videoPoster,title:videoCandidate?.title||video?.title||"Approved video",
+    kind:"video"
+   });
+  }
+  return list.slice(0,72);
+ },[scenes,sceneVisualTopics,perScenePhotos,mediaPhotos,visualQuestion,
+     rejectedPhotoUrls,failedPhotoUrls,hasVideo,embeddedId,videoBeat,videoPoster,videoCandidate?.title,video?.title]);
+ const chooseGridEntry=(entry:(typeof gridEntries)[number])=>{
+  setGridOpen(false);setViewIndex(entry.sceneIndex);setVisualIndex(entry.sceneIndex);
+  setBrowsing(false);setPhotoPage(0);setMediaExpanded(false);
+  setPinnedPhoto(entry.kind==="image"&&entry.src?{
+   src:entry.src,title:entry.title,source:entry.source}:null);
+  setShowVideo(entry.kind==="video");
+  // An actual tap qualifies as a gesture; YouTube remains muted by default.
+  setVideoPlaying(entry.kind==="video");
+  revealTransport();
+  if(onPlayFrom)onPlayFrom(entry.sceneIndex);
+  else onSelectSlide?.(entry.sceneIndex);
+ };
  const quoteKey=scene?.kind==="verse"?scene.verse.key:citedVerseKey(scene?.narration||"");
  const [verifiedQuote,setVerifiedQuote]=useState<VerifiedVerse|null>(null);
  // Warm at most two exact, already-cited verses at the start of the answer.
@@ -648,12 +706,13 @@ export default function HudHudLayeredPresentation({
    }
  };
  const bringForward=(layer:"text"|"media")=>{if(staticHomeMedia)return;setFront(layer);drag.setFront(layer)};
+ if(clearedKey===presentationKey)return null;
  return <section ref={node=>{if(!cardDrag)ownCardDrag.stageRef.current=node}} className="hldDeck" data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={staticHomeMedia?"text":cardDrag?drag.front:front} data-static-home-media={staticHomeMedia?"true":"false"} data-media={mediaKind} data-inline-photos={inlinePhotos.length?"true":"false"} data-pinned={pinnedPhoto?"true":"false"} data-expanded={mediaExpanded&&mediaKind==="photo"?"true":"false"}
   data-resting={Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking)} data-visual-always={alwaysVisualStage?"true":"false"} aria-label="HudHud floating image, context and narration cards"
    onTouchStart={touchBegin} onTouchEnd={touchFinish} onTouchCancel={()=>{touchStart.current=null}}
    onKeyDown={keyNav}>
   <div className="hldMedia" style={staticHomeMedia?undefined:drag.style("media")} data-card-dragged={staticHomeMedia?"false":drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"} tabIndex={0} role="group" aria-label={mediaKind==="qibla"?"Live Qibla compass":mediaKind==="map"?"Map card":"HudHud media card"}
-    onPointerDownCapture={staticHomeMedia?revealTransport:undefined}
+    onPointerDownCapture={revealTransport}
     onKeyDown={event=>{if(allowCardDrag&&(event.key==="Enter"||event.key===" ")){event.preventDefault();drag.toggleMedia()}}}>
    {mediaKind==="avatar"?<button type="button" className="hldAvatar" aria-label="Edit your profile avatar in Settings" onClick={()=>window.dispatchEvent(new CustomEvent("1muslim:open-settings",{detail:{section:"avatar"}}))}>
      {line.profileAvatar?.src?<img src={line.profileAvatar.src} alt={"Profile picture of "+line.profileAvatar.displayName}/>:
@@ -724,28 +783,58 @@ export default function HudHudLayeredPresentation({
    <HudHudExpressionOverlay cue={expressionCue} sceneKey={presentationKey+"|"+chosen}
     active={expressionActive&&!expressionNoVisuals}
     paused={playbackPaused||!speaking} userInteracting={expressionInteracting}/>
-   {staticHomeMedia&&scenes.length>0&&!transportVisible&&(mediaKind==="video"||mediaKind==="photo")&&
-    <button type="button" className="hldMediaRevealTransport" aria-label="Show video presentation controls"
-     onClick={event=>{event.stopPropagation();revealTransport()}}/>}
-   {staticHomeMedia&&scenes.length>0&&<nav className="hldSlideNavigator"
-     data-visible={transportVisible?"true":"false"}
-     onPointerDown={revealTransport}
-     onFocusCapture={revealTransport}
+   {scenes.length>0&&<div id="hudhud-media-grid" className="hldMovieGrid" data-open={gridOpen?"true":"false"}
+    aria-hidden={!gridOpen} role="region" aria-label="Presentation images and videos by narrated slide">
+    <div className="hldMovieGridScroller">
+     {gridEntries.map((entry,index)=><button key={entry.sceneIndex+"|"+entry.kind+"|"+entry.src+"|"+index}
+       type="button" tabIndex={gridOpen?0:-1}
+       className="hldMovieGridItem" data-current={chosen===entry.sceneIndex?"true":"false"}
+       aria-label={"Jump to slide "+(entry.sceneIndex+1)+": "+entry.title}
+       title={entry.title} onClick={event=>{event.stopPropagation();chooseGridEntry(entry)}}>
+       {entry.src&&<img src={entry.src} alt="" loading="lazy" referrerPolicy="no-referrer"
+        onError={()=>{if(entry.kind==="image")imageLoadFailed(entry.src||"")}}/>}
+       {(entry.kind==="video"||entry.kind==="verse")&&
+        <span className="hldMovieGridSymbol"><HudHudMovieIcon name={entry.kind==="video"?"film":"verse"}/></span>}
+       <span className="hldMovieGridCaption">{entry.sceneIndex+1} · {entry.title}</span>
+      </button>)}
+    </div>
+   </div>}
+   {scenes.length>0&&<nav className="hldSlideNavigator"
+     data-visible={transportVisible||gridOpen?"true":"false"}
+     onPointerDown={revealTransport} onFocusCapture={revealTransport}
      aria-label="HudHud presentation editor">
-     <button type="button" aria-label="Previous presentation slide"
-      disabled={chosen===0} onClick={()=>go(-1)}>‹</button>
-     <span aria-live="polite" aria-atomic="true">{chosen+1} / {scenes.length}</span>
-     <button type="button" aria-label="Next presentation slide"
-      disabled={chosen===scenes.length-1} onClick={()=>go(1)}>›</button>
+     <button type="button" aria-label={gridOpen?"Close presentation grid":"Show presentation grid"}
+      aria-expanded={gridOpen} aria-controls="hudhud-media-grid"
+      onClick={event=>{event.stopPropagation();revealTransport();
+       if(!gridOpen&&storyboard?.playing&&!playbackPaused)onPause?.();
+       setGridOpen(open=>!open)}}>
+      <HudHudMovieIcon name="grid"/>
+     </button>
+     <button type="button" aria-label="Previous presentation slide" disabled={gridOpen||chosen===0}
+      onClick={event=>{event.stopPropagation();revealTransport();go(-1)}}>
+      <HudHudMovieIcon name="previous"/>
+     </button>
      <button type="button" className="hldSlideReplay"
       aria-label={playbackPaused?"Resume HudHud narration":storyboard?.playing?"Pause HudHud narration":"Play HudHud narration from slide "+(chosen+1)}
-      title={playbackPaused?"Resume":storyboard?.playing?"Pause":"Play this slide"}
-      onClick={()=>{
-       revealTransport();
+      title={playbackPaused?"Resume":storyboard?.playing?"Pause":"Play"}
+      disabled={gridOpen}
+      onClick={event=>{
+       event.stopPropagation();revealTransport();
        if(playbackPaused||storyboard?.playing){onPause?.();return}
        setPinnedPhoto(null);setMediaExpanded(false);setBrowsing(false);
        onPlayFrom?.(chosen);
-      }}>{playbackPaused?"▶ Resume":storyboard?.playing?"Ⅱ Pause":"▶ Play"}</button>
+      }}><HudHudMovieIcon name={storyboard?.playing&&!playbackPaused?"pause":"play"}/></button>
+     <button type="button" aria-label="Next presentation slide"
+      disabled={gridOpen||chosen===scenes.length-1}
+      onClick={event=>{event.stopPropagation();revealTransport();go(1)}}>
+      <HudHudMovieIcon name="next"/>
+     </button>
+     <button type="button" aria-label="Reset and clear the current presentation" title="Reset"
+      onClick={event=>{event.stopPropagation();
+       stopVerseRecitation();setGridOpen(false);setVideoPlaying(false);setShowVideo(false);
+       setPinnedPhoto(null);setClearedKey(presentationKey);
+       if(onReset)onReset();else if(storyboard?.playing&&!playbackPaused)onPause?.();
+      }}><HudHudMovieIcon name="reset"/></button>
     </nav>}
   </div>
   {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
