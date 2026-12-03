@@ -120,7 +120,7 @@ test("topic visual results match question and never substitute unrelated Nature 
  const extractor=read("app/lib/hudhud-image-subject.ts");
  assert.match(member,/question=\{thinking&&cardReply\?presentationQuestion:request\?\.query\|\|""\}/);
  assert.match(card,/useHudHudTopicImages\(question,line\?\.content\|\|""/);
- assert.match(card,/const imageUrl=hasReply\?photoUrl:galleryPhoto\.imageUrl/);
+ assert.match(card,/const imageUrl=displayedPreview\?/);
  assert.match(card,/style=\{\{backgroundImage:isAnswerMode\?"none"/);
  assert.match(card,/shcPhotoFallback/);
  assert.match(hook,/fetch\("\/api\/web-search\/images\?q="/);
