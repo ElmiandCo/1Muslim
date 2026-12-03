@@ -636,18 +636,18 @@ export default function SearchHudHudCardStack({
     </div>
    </div>}
    <div key="tier-copy" className="shcVoiceEntrance" style={allowCardDrag?drag.style("text"):undefined} data-card-dragged={allowCardDrag&&drag.moved("text")?"true":"false"} data-card-dragging={drag.dragging==="text"?"true":"false"} data-card-landing={drag.landing.text||"none"} onPointerDownCapture={allowCardDrag?()=>drag.setFront("text"):undefined}>
-    <div className="shcVoiceFloat" data-tap-to-speak={onCommandCenterTap?"true":"false"}
-     role={onCommandCenterTap?"group":undefined}
-     tabIndex={onCommandCenterTap?0:undefined}
-     aria-label={onCommandCenterTap?"HudHud Command Center. Tap or press Enter to speak.":undefined}
+    <div className="shcVoiceFloat" data-tap-to-speak={onCommandCenterTap&&!gameShowing?"true":"false"}
+     role={onCommandCenterTap&&!gameShowing?"group":undefined}
+     tabIndex={onCommandCenterTap&&!gameShowing?0:undefined}
+     aria-label={onCommandCenterTap&&!gameShowing?"HudHud Command Center. Tap or press Enter to speak.":undefined}
      onClick={event=>{
-      if(!onCommandCenterTap||(listening&&!narratorHasFloor))return;
+      if(gameShowing||!onCommandCenterTap||(listening&&!narratorHasFloor))return;
       const target=event.target;
       if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true]"))return;
       onCommandCenterTap();
      }}
      onKeyDown={event=>{
-      if(!onCommandCenterTap||(listening&&!narratorHasFloor)||event.target!==event.currentTarget)return;
+      if(gameShowing||!onCommandCenterTap||(listening&&!narratorHasFloor)||event.target!==event.currentTarget)return;
       if(event.key==="Enter"||event.key===" "){
        event.preventDefault();event.stopPropagation();onCommandCenterTap();
       }
@@ -730,7 +730,7 @@ export default function SearchHudHudCardStack({
        <p className="shcMemberSummary">{plan.summary}</p>
       </div>}
      {!commandCenter&&<span className="shcVoiceHint">Explore our membership options</span>}
-     {commandResizable&&<button type="button" className="shcCommandResizeHandle"
+     {!gameShowing&&commandResizable&&<button type="button" className="shcCommandResizeHandle"
       aria-label="Resize HudHud; drag down for more words"
       aria-describedby="shcCommandResizeHint"
       title="Drag down to expand · tap to toggle · arrow keys to resize"
