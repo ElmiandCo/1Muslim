@@ -1,10 +1,12 @@
 import {NextRequest,NextResponse} from "next/server";
 import {adminDb} from "../../../../lib/stripe-unlocked";
 import {videoRegistry} from "../../../components/videoRegistry";
+import {hudHudPublicMediaSubject,hudHudMediaTitleMatchesCaption} from "../../../lib/hudhud-scene-topics";
+import {hudHudVideoIsRelevant} from "../../../lib/hudhud-media-relevance";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
-type ApprovedVideo={videoId:string;title:string;source:"Approved DeepWatch"|"Brave Video Search";url:string;thumbnail:string};
+type ApprovedVideo={videoId:string;title:string;source:"Approved DeepWatch"|"Brave Video Search"|"YouTube Video Search";url:string;thumbnail:string};
 const cache=new Map<string,{time:number;videos:ApprovedVideo[]}>();
 /** Prophet-specific editorial matching: only approved registry entries or the
  * first-party curated DeepWatch registry can appear. A mention of Medina in an
@@ -73,7 +75,17 @@ const prophetLookup=async(q:string):Promise<ApprovedVideo[]|null>=>{
 const STOP=new Set(["video","videos","about","show","watch","footage","documentary","scene","film","clips","episode","please","from","the","and","that"]);
 const clean=(s:string)=>s.toLowerCase().replace(/[^a-z0-9 -]/g," ").trim().slice(0,64);
 export async function GET(request:NextRequest){
- const q=clean(request.nextUrl.searchParams.get("q")||"");
+ const rawQuery=request.nextUrl.searchParams.get("q")||"";
+ // This endpoint is exclusively for short PUBLIC media subjects; never relay
+ // private speech, email addresses, secrets or medical/account data to providers.
+ if(rawQuery.length>120||/[ @][^ ]+@/.test(rawQuery)||/@|\b\d{6,}\b/.test(rawQuery)||
+  /\b(?:password|passcode|private|confidential|medical|diagnosis|my address|my phone|account number)\b/i.test(rawQuery))
+  return NextResponse.json({videos:[]},{headers:{"Cache-Control":"no-store"}});
+ const q=clean(rawQuery);
+ const namedPublicTitle=hudHudPublicMediaSubject(rawQuery);
+ const sourceTitleMatches=(title:string)=>namedPublicTitle?
+  hudHudMediaTitleMatchesCaption(title,namedPublicTitle):hudHudVideoIsRelevant(title,q,null);
+ const expanded=request.nextUrl.searchParams.get("expand")==="1";
  const recent=cache.get(q);
  if(recent&&Date.now()-recent.time<120000)return NextResponse.json({videos:recent.videos});
  const prophetVideos=await prophetLookup(q);
@@ -101,7 +113,7 @@ export async function GET(request:NextRequest){
     const title=clean(row.title||"");
     const score=terms.reduce((total,t)=>total+(title.includes(t)?1:0),0);
     return {row,score};
-   }).filter(item=>item.score>0)
+   }).filter(item=>item.score>0&&sourceTitleMatches(item.row.title||""))
     .sort((a,b)=>b.score-a.score)
     .slice(0,5)
     .map(({row})=>({
@@ -114,11 +126,12 @@ export async function GET(request:NextRequest){
   // Only if the curated library has no topical match, use strict-SafeSearch
   // web video results. We embed a real, source-linked YouTube upload; no fake
   // footage, invented timestamp, or claim of DeepWatch approval.
-  if(!videos.length&&process.env.BRAVE_SEARCH_API_KEY){
+  const found=new Set(videos.map(video=>video.videoId));
+  if(videos.length<5&&process.env.BRAVE_SEARCH_API_KEY){
    try{
     const endpoint=new URL("https://api.search.brave.com/res/v1/videos/search");
     endpoint.searchParams.set("q",q+" site:youtube.com");
-    endpoint.searchParams.set("count","12");
+    endpoint.searchParams.set("count","20");
     endpoint.searchParams.set("safesearch","strict");
     const response=await fetch(endpoint.toString(),{
      headers:{"Accept":"application/json","X-Subscription-Token":process.env.BRAVE_SEARCH_API_KEY},
@@ -130,12 +143,11 @@ export async function GET(request:NextRequest){
       video?:{requires_subscription?:boolean}
      }>};
      if(!payload.extra?.might_be_offensive){
-      const found=new Set<string>();
       for(const item of payload.results||[]){
        if(item.search_operators_fallback||item.video?.requires_subscription)continue;
        const title=typeof item.title==="string"?item.title.slice(0,150):"";
        const text=clean(title);
-       if(!title||!terms.some(t=>text.includes(t)))continue;
+       if(!title||!terms.some(t=>text.includes(t))||!sourceTitleMatches(title))continue;
        let videoId="";
        try{
         const parsed=new URL(item.url||"");
@@ -150,11 +162,52 @@ export async function GET(request:NextRequest){
         url:"https://www.youtube.com/watch?v="+videoId,
         thumbnail:"https://i.ytimg.com/vi/"+videoId+"/hqdefault.jpg"
        });
-       if(videos.length>=3)break;
+       if(videos.length>=5)break;
       }
      }
     }
    }catch{/* Missing provider access must never block HudHud's text answer. */}
+  }
+
+  // Secondary, opt-in search provider. YouTube's Data API quota is significant:
+  // only use it for explicit video requests when relevant Brave/DeepWatch
+  // matches are insufficient, never for automatic named-character previews.
+  if(expanded&&videos.length<3&&process.env.YOUTUBE_DATA_API_KEY){
+   try{
+    const endpoint=new URL("https://www.googleapis.com/youtube/v3/search");
+    endpoint.searchParams.set("part","snippet");
+    endpoint.searchParams.set("type","video");
+    endpoint.searchParams.set("q",rawQuery.trim().slice(0,100));
+    endpoint.searchParams.set("maxResults","12");
+    endpoint.searchParams.set("safeSearch","strict");
+    endpoint.searchParams.set("videoEmbeddable","true");
+    endpoint.searchParams.set("order","relevance");
+    endpoint.searchParams.set("key",process.env.YOUTUBE_DATA_API_KEY);
+    const response=await fetch(endpoint.toString(),{
+     headers:{"Accept":"application/json"},cache:"no-store",
+     signal:AbortSignal.timeout(6000)
+    });
+    if(response.ok){
+     const payload=await response.json() as {items?:Array<{
+      id?:{videoId?:string};snippet?:{title?:string;thumbnails?:{high?:{url?:string}}}
+     }>};
+     for(const entry of payload.items||[]){
+      const videoId=entry.id?.videoId||"";
+      const title=(entry.snippet?.title||"").replace(/&amp;/gi,"&").slice(0,150);
+      if(!/^[A-Za-z0-9_-]{11}$/.test(videoId)||found.has(videoId)||
+       !title||!sourceTitleMatches(title))continue;
+      const thumb=entry.snippet?.thumbnails?.high?.url;
+      found.add(videoId);
+      videos.push({
+       videoId,title,source:"YouTube Video Search",
+       url:"https://www.youtube.com/watch?v="+videoId,
+       thumbnail:typeof thumb==="string"&&/^https:\/\/i.ytimg.com\//.test(thumb)?
+        thumb:"https://i.ytimg.com/vi/"+videoId+"/hqdefault.jpg"
+      });
+      if(videos.length>=5)break;
+     }
+    }
+   }catch{/* Optional provider outage never blocks narration or other videos. */}
   }
   cache.set(q,{time:Date.now(),videos});
   if(cache.size>100)cache.delete(cache.keys().next().value!);
