@@ -46,11 +46,12 @@ export default function WebSearchPanel({query,mode="All"}:{query:string;mode?:Gl
   const [activePoint,setActivePoint]=useState(0);
   const [overviewImage,setOverviewImage]=useState<ImageItem|null>(null);
   const [imageFailed,setImageFailed]=useState(false);
+  const [videoImageFailed,setVideoImageFailed]=useState(false);
   const isImages=mode==="Images";
   const vertical=mode==="News"?"news":mode==="Videos"?"video":mode==="Web"||mode==="AI Overview"?"web":"all";
 
   useEffect(()=>{
-    summaryRequestId.current+=1;setSummary(null);setSummaryError("");setOverviewExpanded(false);setActivePoint(0);setOverviewImage(null);setImageFailed(false);lastSummaryQuery.current="";
+    summaryRequestId.current+=1;setSummary(null);setSummaryError("");setOverviewExpanded(false);setActivePoint(0);setOverviewImage(null);setImageFailed(false);setVideoImageFailed(false);lastSummaryQuery.current="";
   },[query]);
   useEffect(()=>{
     if(query.trim().length<2||isImages){setData(null);return;}
@@ -113,7 +114,7 @@ export default function WebSearchPanel({query,mode="All"}:{query:string;mode?:Gl
   useEffect(()=>{
     if((mode!=="All"&&mode!=="AI Overview")||!summary?.summary||summary.quranContext)return;
     const controller=new AbortController();
-    setOverviewImage(null);setImageFailed(false);
+    setOverviewImage(null);setImageFailed(false);setVideoImageFailed(false);
     void fetch("/api/web-search/images?q="+encodeURIComponent(query),{
       cache:"no-store",signal:controller.signal
     }).then(async res=>{
@@ -130,9 +131,11 @@ export default function WebSearchPanel({query,mode="All"}:{query:string;mode?:Gl
   const visiblePoint=overviewPoints[Math.min(activePoint,Math.max(0,overviewPoints.length-1))]||"";
   const imageSource=overviewImage?.thumbnailUrl||overviewImage?.imageUrl||"";
   const videoSource=(data?.results||[]).find(item=>item.kind==="video"&&item.thumbnailUrl);
-  const heroSrc=!imageFailed?(imageSource||videoSource?.thumbnailUrl||""):"";
-  const heroCredit=overviewImage?.source||videoSource?.source||"";
-  const heroLink=overviewImage?.pageUrl||videoSource?.url||"";
+  const useSourceImage=Boolean(imageSource&&!imageFailed);
+  const heroSrc=useSourceImage?imageSource:!videoImageFailed?videoSource?.thumbnailUrl||"":"";
+  const heroCredit=useSourceImage?overviewImage?.source:videoSource?.source;
+  const heroLink=useSourceImage?overviewImage?.pageUrl:videoSource?.url;
+  const heroTitle=useSourceImage?overviewImage?.title:videoSource?.title;
   const overviewHasMore=Boolean(summary?.summary&&overviewPoints.length>1);
 
   if(query.trim().length<2)return null;
@@ -177,9 +180,9 @@ export default function WebSearchPanel({query,mode="All"}:{query:string;mode?:Gl
           {!!summary.summary&&<>
             <div className={styles.overviewFeature}>
               {heroSrc&&<a className={styles.overviewHero} href={heroLink} target="_blank" rel="noopener noreferrer"
-                aria-label={"View source for "+(overviewImage?.title||videoSource?.title||query)}>
-                <img src={heroSrc} alt={overviewImage?.title||videoSource?.title||"Relevant search image"} loading="lazy"
-                 referrerPolicy="no-referrer" onError={()=>setImageFailed(true)}/>
+                aria-label={"View source for "+(heroTitle||query)}>
+                <img src={heroSrc} alt={heroTitle||"Relevant search image"} loading="lazy"
+                 referrerPolicy="no-referrer" onError={()=>useSourceImage?setImageFailed(true):setVideoImageFailed(true)}/>
                 <span className={styles.overviewHeroCredit}>{heroCredit||"Source image"} ↗</span>
               </a>}
               <div className={styles.takeaway}>
@@ -195,12 +198,12 @@ export default function WebSearchPanel({query,mode="All"}:{query:string;mode?:Gl
                 <span>{snippetTitle(point)}</span>
               </button>)}
             </div>}
-            {overviewHasMore&&<p className={styles.activeFact} aria-live="polite">{visiblePoint}</p>}
+            {overviewHasMore&&activePoint>0&&<p className={styles.activeFact} aria-live="polite">{visiblePoint}</p>}
             {overviewExpanded&&<div className={styles.overviewTextExpanded}><p>{summary.summary}</p></div>}
           </>}
           {summary.notice&&<p className={styles.overviewNote}>{summary.notice}</p>}
           {!!summary.sources.length&&<div className={styles.citationSection}>
-            <div className={styles.sourceHeading}><strong>Verified web sources</strong><span>{summary.sources.length} links</span></div>
+            <div className={styles.sourceHeading}><strong>Linked web sources</strong><span>{summary.sources.length} links</span></div>
             <div className={styles.citations} aria-label="Web sources for this AI overview">
               {(overviewExpanded?summary.sources:summary.sources.slice(0,2)).map(item=>
                <a href={item.url} key={item.number} target="_blank" rel="noopener noreferrer">[{item.number}] {item.title} <span aria-hidden="true">↗</span></a>)}
