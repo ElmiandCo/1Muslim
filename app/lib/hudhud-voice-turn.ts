@@ -32,6 +32,7 @@ const conversational=/^(?:okay|ok|yes|no|yeah|yep|sure|right|mm\s?hmm|mhm|uh\s?h
  * "what I want to see is ..." request. Leave ambiguous speech in Heard Review.
  */
 export function hudHudVoiceSearchQuery(raw:string):string{
+ if(hudHudQuietInterrupt(raw)||hudHudVoiceSlideStep(raw)!==null)return "";
  let spoken=hudHudStripWaitFromRequest(raw.replace(/\s+/gu," ").trim().slice(0,1200));
  if(!spoken||hudHudQuietInterrupt(spoken)||hudHudVoiceSlideStep(spoken)!==null)return "";
  spoken=spoken.replace(/^(?:hey\s+)?hud\s?hud[\s,.:!?]+/i,"").trim();
