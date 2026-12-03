@@ -12,6 +12,9 @@
 export function hudHudAllahQuestionGuidance(question:string):string{
  const text=question.normalize("NFKC").trim();
  if(!text||text.length>1800)return "";
+ // Secular phrases containing "god" are not an invitation to religious debate.
+ if(/\b(?:god\s+mode|god\s+of\s+war|godzilla|godot|godspeed)\b/i.test(text)&&
+    !/\b(?:allah|islam|religion|worship|prayer|creator|deity|biblical)\b/i.test(text))return "";
  const direct=/\b(?:allah|al[- ]?lah|al[- ]?ilah|tawh[iī]d|tawheed|elyon|elohim|eloah|alaha|deuteronomy\s+32|most\s+high)\b/i.test(text);
  const creatorQuestion=/\b(?:god|gods|creator|deity|divine\s+being)\b/i.test(text)&&
    (/^\s*(?:god|creator|who\s+is\s+god|what\s+is\s+god)\s*[?!.,]?\s*$/i.test(text)||
