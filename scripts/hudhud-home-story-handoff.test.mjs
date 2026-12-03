@@ -44,7 +44,8 @@ test("500 ms photo debounce retains HudHud stage after speech until user chooses
  assert.match(card,/View memberships/);
  assert.doesNotMatch(card,/setTimeout\(\(\)=>setMembershipChoice\(\{line,open:true\}\),1700\)/);
  assert.match(card,/HudHud owns the presentation stage after an answer completes/);
- assert.match(card,/manualReview===line/);
+ assert.doesNotMatch(card,/manualReview===line/);
+ assert.match(card,/onPlayFrom=\{index=>\{setMembershipChoice\(\{line,open:false\}\)/);
  assert.match(card,/Review HudHud\x27s story/);
  assert.doesNotMatch(card,/setTimeout\(\(\)=>setHoldPresentation\(false\),1800\)/);
  assert.doesNotMatch(card,/if\(live\|\|reviewPresentation\|\|!hasReply\)return/);
