@@ -25,6 +25,9 @@ function matchingTerm(term:string,haystack:string):boolean{
 }
 export function rankHudHudImageResults(items:ImageSearchResult[],query:string):ImageSearchResult[]{
  const terms=tokens(query);
+ // The public word "bats" often yields sports equipment. Never rank a
+ // baseball/cricket bat as a photo of the flying mammal.
+ const batAnimal=/\bbats?\b/i.test(query)&&!/\b(?:baseball|cricket|softball|batting)\b/i.test(query);
  if(!terms.length)return items.slice(0,15);
  const specific=terms.some(t=>/^\d{4}$/.test(t))||terms.length>=3;
  // A precise public model or unusual multi-object composition must not
@@ -54,6 +57,8 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
    +(publicPhoto.test(source)?18:0)-(stock.test(source)?110:0)-index*.015;
   return {item,score,relevant};
  }).filter(x=>x.relevant&&!stock.test(x.item.source)&&
+   (!batAnimal||(/\b(?:bats?|fruit bats?|flying fox(?:es)?)\b/i.test(x.item.title)&&
+    !/\b(?:baseball|cricket|softball|batting|batmobile|sports equipment)\b/i.test(x.item.title)))&&
    hudHudPhotoRespectsUserSpecifications(x.item.title,query)&&
    hudHudCarBrandMatches(x.item.title,query)&&
    hudHudFootwearPhotoMatches(x.item.title,query))
