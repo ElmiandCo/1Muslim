@@ -959,7 +959,6 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       onToggleVoice={toggleVoice}
       onStopSpeaking={()=>{stopAudio();setHomeStoryboard(current=>current?{...current,playing:false}:current)}}/></div>
     <form className={"smhSearchForm"+(awaitingConfirmation||showQuerySendCue?" smhReadyToSend":"")+(gentleSearchMotion?" smhSearchBreathe":"")} onSubmit={submit} role="search" aria-label="Search with HudHud">
-      {(listening||Boolean(liveTranscript.trim()))&&<span className="smhSpeechCascade smhCascadeAbove" aria-hidden="true">I'm listening <span>{liveTranscript.trim().split(/\s+/).slice(-6).join(" ")}</span></span>}
       <span className="smhAvatar" aria-label="Your profile avatar"><img src={avatar(member)} alt=""/></span>
       <div className="smhInputWrap">
        <input ref={userInput} aria-label="Search 1Muslim with HudHud" value={search} onChange={e=>setSearch(e.target.value)}
@@ -969,7 +968,6 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       <button className="smhSubmit" type="submit" disabled={!search.trim()||thinking}
        aria-label={awaitingConfirmation?"Confirm your spoken answer and send to HudHud":"Ask HudHud"}
        title={awaitingConfirmation?"Tap to confirm, or say HudHud confirm it":"Send to HudHud"}>↗</button>
-      {(listening||Boolean(liveTranscript.trim()))&&<span className="smhSpeechCascade smhCascadeBelow" aria-hidden="true"><span>{liveTranscript.trim().split(/\s+/).slice(-4).join(" ")}</span> · I can hear you</span>}
     </form>
     {awaitingConfirmation&&<span className="smhVoiceConfirmHint" role="status">Heard you · tap ↗ or say “HudHud, confirm it”</span>}
     {listening&&<div className={"smhVoiceLine smhVoiceLineListening smhListenPhase"+listeningIntroPhase+(micEnabledByTap.current?" smhMicTapGlide":"")} aria-label="HudHud microphone is listening">
