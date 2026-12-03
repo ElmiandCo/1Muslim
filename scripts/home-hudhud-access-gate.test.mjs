@@ -6,7 +6,7 @@ const gate=read("app/search/HomeHudHudAccessGate.tsx");
 const css=read("app/search/home-hudhud-access-gate.css");
 const home=read("app/search/page.tsx");
 
-test("Search Home starts with the new layered HudHud welcome design before questions",()=>{
+test("Search Home reuses the Home-style compact HudHud welcome decision before questions",()=>{
  assert.match(home,/import HomeHudHudAccessGate/);
  assert.match(home,/accessChoice==="show"/);
  assert.match(home,/<HomeHudHudAccessGate onYes=/);
@@ -15,8 +15,13 @@ test("Search Home starts with the new layered HudHud welcome design before quest
  assert.match(gate,/className="hgeQuranCard"/);
  assert.match(gate,/className="hgeDecision"/);
  assert.match(gate,/id="hgeQuestion"/);
- assert.match(gate,/Are you going to pay or not\?/);
+ assert.match(gate,/Welcome to 1Muslim\.Live/);
  assert.match(gate,/HUDHUD SAYS/);
+ assert.match(gate,/1Muslim<small>\.Live<\/small>/);
+ assert.ok(gate.indexOf('className="hgeDecision"')<gate.indexOf('className="hgeDeck"'),
+  "Show paid and free options before decorative art on a phone");
+ assert.match(css,/\.hgeDecision\{[\s\S]*?border-radius:22px/);
+ assert.match(css,/\.hgeDecisions\{[\s\S]*?grid-template-columns:1fr 1fr/);
  assert.match(gate,/allowNativeFallback:false/);
  assert.match(read("app/lib/hudhud-ai-voice-player.ts"),/if\(options\?\.allowNativeFallback!==true\)return Promise\.resolve\(false\)/);
  assert.match(css,/\.hgePhotoCard/);
@@ -25,16 +30,16 @@ test("Search Home starts with the new layered HudHud welcome design before quest
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
 });
 
-test("unpaid visitors must choose exactly Yes or No, and No enters free Home",()=>{
- assert.match(gate,/Yes — Pay now/);
- assert.match(gate,/No — Not now/);
+test("unpaid visitors can explore membership or enter free Search without any charge",()=>{
+ assert.match(gate,/Explore membership/);
+ assert.match(gate,/Continue to Search · free/);
  assert.match(gate,/onClick=\{\(\)=>choose\(true\)\}/);
  assert.match(gate,/onClick=\{\(\)=>choose\(false\)\}/);
  assert.match(home,/if\(pay\)\{router\.push\("\/membership\?plan=security"\);return\}/);
  assert.match(home,/setAccessChoice\("done"\)/);
  assert.match(home,/sessionStorage\.setItem\(accessChoiceKey,"answered"\)/);
  assert.match(home,/sessionStorage\.getItem\(key\)==="answered"/);
- assert.match(gate,/No opens Search and your available free HudHud responses/);
+ assert.match(gate,/Continue to Search and your available free HudHud responses/);
  assert.doesNotMatch(gate,/onClick=\{\(\)=>.*(?:fetch\("\/api\/stripe\/checkout|checkout\.sessions\.create)/);
  assert.doesNotMatch(gate,/fetch\("\/api\/discover\/ask"/);
 });
