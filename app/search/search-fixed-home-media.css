@@ -148,3 +148,59 @@
   transition:none!important;animation:none!important;
  }
 }
+
+
+/* Compact empty-media answer: the iPhone Search Home must never reserve an
+ * enormous blank photo stage when HudHud has not sourced a relevant image.
+ * Keep the ORIGINAL live Command Center, member cards, source disclosure,
+ * and result list in flow, just like the normal Home. Media-bearing answers
+ * retain their existing fixed, edge-to-edge image stage. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck[data-media="none"]){
+ display:block!important;
+ height:auto!important;min-height:0!important;max-height:none!important;
+ margin:8px auto 10px!important;overflow:visible!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck[data-media="none"])>.shcStack{
+ display:flex!important;flex-direction:column!important;
+ height:auto!important;min-height:0!important;max-height:none!important;
+ gap:0!important;padding:0!important;overflow:visible!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck[data-media="none"])>.shcStack>.shcPhotoEntrance,
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck[data-media="none"])>.shcStack>.shcTierChooser{
+ display:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck[data-media="none"])>.shcStack>.shcVoiceEntrance{
+ display:block!important;flex:0 0 auto!important;
+ position:relative!important;inset:auto!important;
+ width:100%!important;height:clamp(145px,21svh,190px)!important;
+ min-height:145px!important;max-height:190px!important;
+ transform:none!important;opacity:1!important;visibility:visible!important;
+ pointer-events:auto!important;border-radius:20px;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck[data-media="none"])>.shcStoryOverlay{
+ display:none!important;
+}
+/* Important in both day and night: Home uses a white glass command panel.
+ * Its explanation, not just the title, MUST be dark and readable. */
+.smhPage.smhEditorialFit .shcStableRoot[data-command-passage="true"]>.shcStack>.shcVoiceEntrance .shcVoiceFloat{
+ color:#1b302e!important;background:rgba(255,255,255,.96)!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-command-passage="true"] :is(.shcCommandCopy,.shcCommandCopy p,.shcNarratedFullText,.shcFurtherReading,.shcNarrationCursor){
+ color:#1b302e!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-command-passage="true"] .shcVoiceHint{
+ color:#5e7b79!important;
+}
+@media(max-width:650px){
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck[data-media="none"])>.shcStack>.shcVoiceEntrance{
+  height:clamp(143px,19svh,170px)!important;min-height:143px!important;max-height:170px!important;
+ }
+}
+@media(forced-colors:active){
+ .smhPage.smhEditorialFit .shcStableRoot[data-command-passage="true"]>.shcStack>.shcVoiceEntrance .shcVoiceFloat{
+  background:Canvas!important;color:CanvasText!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-command-passage="true"] :is(.shcCommandCopy,.shcCommandCopy p,.shcNarratedFullText,.shcFurtherReading,.shcNarrationCursor){
+  color:CanvasText!important;
+ }
+}
