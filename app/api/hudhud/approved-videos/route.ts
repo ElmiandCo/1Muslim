@@ -86,17 +86,18 @@ export async function GET(request:NextRequest){
  const sourceTitleMatches=(title:string)=>namedPublicTitle?
   hudHudMediaTitleMatchesCaption(title,namedPublicTitle):hudHudVideoIsRelevant(title,q,null);
  const expanded=request.nextUrl.searchParams.get("expand")==="1";
- const recent=cache.get(q);
+ const cacheKey=q+"|"+(expanded?"expanded":"standard");
+ const recent=cache.get(cacheKey);
  if(recent&&Date.now()-recent.time<120000)return NextResponse.json({videos:recent.videos});
  const prophetVideos=await prophetLookup(q);
  if(prophetVideos){
-  cache.set(q,{time:Date.now(),videos:prophetVideos});
+  cache.set(cacheKey,{time:Date.now(),videos:prophetVideos});
   return NextResponse.json({videos:prophetVideos},{headers:{"Cache-Control":"public, max-age=0, s-maxage=60"}});
  }
  const terms=q.split(/\s+/).filter(t=>t.length>=3&&!STOP.has(t)).slice(0,5);
  if(!terms.length)return NextResponse.json({videos:[]});
  const key=terms.sort((a,b)=>b.length-a.length)[0];
- const cached=cache.get(q);
+ const cached=cache.get(cacheKey);
  if(cached&&Date.now()-cached.time<120000)return NextResponse.json({videos:cached.videos});
  try{
   // This is a curated library; unapproved uploads never become AI media.
@@ -209,7 +210,7 @@ export async function GET(request:NextRequest){
     }
    }catch{/* Optional provider outage never blocks narration or other videos. */}
   }
-  cache.set(q,{time:Date.now(),videos});
+  cache.set(cacheKey,{time:Date.now(),videos});
   if(cache.size>100)cache.delete(cache.keys().next().value!);
   return NextResponse.json({videos},{headers:{"Cache-Control":"public, max-age=0, s-maxage=60"}});
  }catch{
