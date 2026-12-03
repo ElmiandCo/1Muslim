@@ -93,6 +93,16 @@ test("small corner HudHud replaces obstructive center controls and zero-photo ba
  assert.equal(hudHudImageTopics("What do folders look like on an app?","On apps, folders hold files.")[0],"folder icon");
 });
 
+test("keep the prior precise rocket source searches ahead of generic overview categories",()=>{
+ const question="How does a rocket launch work?";
+ const answer="1. Rocket fuel and oxidizer.\n2. Rocket engine ignition and combustion.\n3. Thrust nozzle directs the exhaust.";
+ const former=hudHudImageTopics(question,answer);
+ const plan=planHudHudMedia(question,answer);
+ assert.deepEqual(plan.topics.slice(0,4),former.slice(0,4),
+  "the four existing source queries for fuel, ignition and nozzle must survive the fetch budget");
+ assert.ok(plan.topics.some(topic=>/nozzle|thrust/i.test(topic)));
+});
+
 test("overview, not the opening subject, provides ordered image categories for narrated beats",()=>{
  const answer="1. Birds can be understood.\n2. An ant warned the other ants.\n3. Dinosaurs and chickens are different.\n4. Forests and waterfalls are habitats.";
  const plan=planHudHudMedia("Tell the story of Prophet Sulayman",answer);
