@@ -73,7 +73,7 @@ export default function HudHudPhotoBrandOverlay({
   };
   if(placementCache.has(key)){
    start(placementCache.get(key)||null);
-   return()=>{live=false;timers.forEach(window.clearTimeout)};
+   return()=>{live=false;timers.forEach(id=>window.clearTimeout(id))};
   }
   if(outgoing)return;
   const img=new window.Image();
@@ -95,10 +95,10 @@ export default function HudHudPhotoBrandOverlay({
   };
   img.onerror=()=>{if(live)save(key,null)};
   img.src=src;
-  return()=>{live=false;img.onload=null;img.onerror=null;timers.forEach(window.clearTimeout)};
+  return()=>{live=false;img.onload=null;img.onerror=null;timers.forEach(id=>window.clearTimeout(id))};
  },[src,fit,outgoing,enabled]);
- if(!src||!enabled||!placement||!visible)return null;
- return <span ref={layer} className={"hpbSignature"+(finished?" hpbFinal":"")+
+ return <><span ref={layer} className="hpbProbe" aria-hidden="true"/>
+ {src&&enabled&&placement&&visible&&<span className={"hpbSignature"+(finished?" hpbFinal":"")+
    (outgoing?" hpbOutgoing":"")} data-zone={placement.zone} data-tone={placement.tone}
    aria-hidden="true">
    <span className="hpbBrandBody">
@@ -107,5 +107,5 @@ export default function HudHudPhotoBrandOverlay({
     <span className="hpbMuslim">Muslim</span>
     <span className="hpbDomain"><span className="hpbCom">.com</span><span className="hpbLive">.Live</span></span>
    </span>
-  </span>;
+  </span>}</>;
 }
