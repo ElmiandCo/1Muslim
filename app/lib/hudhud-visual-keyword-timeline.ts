@@ -1,0 +1,80 @@
+import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "./hudhud-public-scene-topics.ts";
+import {hudHudNamedSceneTopics} from "./hudhud-scene-topics.ts";
+
+/** Exact-character anchors for editorial media changes. These are NOT audio
+ * timestamps: the TTS player must synchronize its own playback cursor before
+ * displaying a new image at the anchor. Every query is from an allowlisted
+ * public category, not an arbitrary slice of user or AI prose.
+ */
+export type HudHudKeywordCue={
+ start:number;end:number;spoken:string;query:string;kind:"place"|"landmark"|"topic";
+};
+const PRIVATE=/\b(?:private|confidential|password|passphrase|secret|account|address|email|phone\s+number|medical|diagnosis|patient|bank\s+account|credit\s+card|ssn|social\s+security|checkout|billing|personal\s+data)\b/i;
+const NO_MEDIA=/\b(?:no\s+(?:images?|photos?|pictures?)|text[- ]only|without\s+(?:images?|photos?|pictures?))\b/i;
+const VERSE_ONLY=/\b(?:recite|quote)\b[^.!?]{0,80}\b(?:qur['’]?an|quran|surah|sura|ayah|verse)\b/i;
+const GENERIC_NONVISUAL=/^(?:and|or|but|the|a|an|because|therefore|then|also|however)$/i;
+const escapeRegExp=(value:string)=>value.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+const specialPlaces=new Set(["new-york-landmark","california-landmark","texas-map"]);
+
+/** Select meaningful mention offsets, ordered in the response as spoken.
+ * Keeps duplicate subjects only when repeated much later, for revisiting a
+ * visual; no raw transcripts, speech audio, history or local storage used.
+ */
+export function hudHudVisualKeywordCues(
+ question:string,answer:string,limit=20
+):HudHudKeywordCue[]{
+ if(typeof question!=="string"||typeof answer!=="string"||
+  !answer.trim()||NO_MEDIA.test(question)||PRIVATE.test(question)||VERSE_ONLY.test(question)||
+  !Number.isFinite(limit)||limit<1)return [];
+ const source=answer.slice(0,7000),cues:HudHudKeywordCue[]=[];
+ const bounded=Math.min(20,Math.floor(limit));
+ for(const topic of HUDHUD_PUBLIC_PHOTO_TOPICS){
+  const flags=topic.spoken.flags.includes("g")?topic.spoken.flags:topic.spoken.flags+"g";
+  for(const match of source.matchAll(new RegExp(topic.spoken.source,flags))){
+   const start=match.index??-1,spoken=match[0];
+   if(start<0||GENERIC_NONVISUAL.test(spoken))continue;
+   cues.push({start,end:start+spoken.length,spoken,query:topic.query,
+    kind:specialPlaces.has(topic.id)?"place":"topic"});
+  }
+ }
+ for(const landmark of hudHudNamedSceneTopics(source,20)){
+  const expression=new RegExp("(?<![A-Za-z])"+escapeRegExp(landmark)+"(?![A-Za-z])","gi");
+  for(const match of source.matchAll(expression)){
+   const start=match.index??-1;
+   if(start<0)continue;
+   cues.push({start,end:start+match[0].length,spoken:match[0],query:landmark,kind:"landmark"});
+  }
+ }
+ // Explicit landmark wins over a general location if phrases overlap. In a
+ // list of places, each non-overlapping name remains a separate cue.
+ cues.sort((a,b)=>a.start-b.start||(b.end-b.start)-(a.end-a.start)||
+  Number(b.kind==="landmark")-Number(a.kind==="landmark"));
+ const selected:HudHudKeywordCue[]=[];
+ const seenByQuery=new Map<string,number>();
+ for(const cue of cues){
+  if(selected.some(old=>cue.start<old.end&&old.start<cue.end))continue;
+  const key=cue.query.toLowerCase();
+  const last=seenByQuery.get(key)??-10000;
+  // Avoid image thrashing for repeated mentions close together.
+  if(cue.start-last<85)continue;
+  seenByQuery.set(key,cue.start);
+  selected.push(cue);
+  if(selected.length>=bounded)break;
+ }
+ return selected;
+}
+
+/** Existing image pipeline fetches only short public labels, not source text.
+ * Preserve speech order. The UI is still free to hold an image for a longer
+ * explanatory passage and skip a cue if its media cannot be verified.
+ */
+export function hudHudKeywordImageTopics(question:string,answer:string,limit=10):string[]{
+ const seen=new Set<string>(),result:string[]=[];
+ for(const cue of hudHudVisualKeywordCues(question,answer,20)){
+  const key=cue.query.toLowerCase();
+  if(seen.has(key))continue;
+  seen.add(key);result.push(cue.query);
+  if(result.length>=Math.max(0,Math.min(10,Math.floor(limit))))break;
+ }
+ return result;
+}
