@@ -4,10 +4,10 @@
  */
 export type InterestCategory="Animals"|"Wildlife"|"Cars"|"Technology"|"Astronomy"|"Movies"|"Sports"|"Nature"|"Cities"|"Community"|"Qibla"|"Qur’an"|"Other";
 export type InterestEntry={query:string;category:InterestCategory;firstAt:number;lastAt:number;searches:number;watched:number};
-export type InterestImage={query:string;title:string;imageUrl:string;pageUrl:string;source:string;at:number};
+export type InterestImage={query:string;title:string;imageUrl:string;pageUrl:string;source:string;at:number;attribution?:string;photographerUrl?:string;downloadLocation?:string};
 export type InterestMemory={version:1;firstQuery:string;interests:InterestEntry[];watchedImages:InterestImage[]};
-export type InterestSlide={title:string;imageUrl:string;pageUrl:string;source:string;topic:string;query:string;origin:"search"|"watched"|"original"|"related"};
-export type SearchImage={title:string;imageUrl:string;pageUrl:string;source:string;topic:string};
+export type InterestSlide={title:string;imageUrl:string;pageUrl:string;source:string;topic:string;query:string;origin:"search"|"watched"|"original"|"related";attribution?:string;photographerUrl?:string;downloadLocation?:string};
+export type SearchImage={title:string;imageUrl:string;pageUrl:string;source:string;topic:string;attribution?:string;photographerUrl?:string;downloadLocation?:string};
 
 export const INTEREST_MAX_SEARCHES=8;
 export const INTEREST_MAX_WATCHED=12;
@@ -70,7 +70,10 @@ export function parseInterestMemory(raw:unknown,now=Date.now()):InterestMemory{
    title:typeof row.title==="string"?row.title.slice(0,90):"",
    imageUrl:typeof row.imageUrl==="string"?row.imageUrl:"",
    pageUrl:typeof row.pageUrl==="string"?row.pageUrl:"",
-   source:typeof row.source==="string"?row.source.slice(0,45):"Source",
+   source:typeof row.source==="string"?row.source.slice(0,85):"Source",
+   ...(typeof row.attribution==="string"?{attribution:row.attribution.slice(0,90)}:{}),
+   ...(typeof row.photographerUrl==="string"?{photographerUrl:row.photographerUrl}:{}),
+   ...(typeof row.downloadLocation==="string"?{downloadLocation:row.downloadLocation}:{}),
    at:Number(row.at)};
   if(!p.query||!p.title||!validPhoto(p)||!Number.isFinite(p.at)||now-p.at>INTEREST_MAX_AGE_MS||p.at>now+60000)continue;
   if(!result.watchedImages.some(item=>item.imageUrl===p.imageUrl))result.watchedImages.push(p);
@@ -99,7 +102,8 @@ export function noteInterestSlide(memory:InterestMemory,queryInput:string,photo:
  const item=next.interests.find(entry=>entry.query.toLowerCase()===query.toLowerCase());
  if(item)item.watched=Math.min(100,item.watched+1);
  next.watchedImages=[{query,title:photo.title.slice(0,90),
-  imageUrl:photo.imageUrl,pageUrl:photo.pageUrl,source:photo.source,at:now},
+  imageUrl:photo.imageUrl,pageUrl:photo.pageUrl,source:photo.source,at:now,
+  attribution:photo.attribution,photographerUrl:photo.photographerUrl,downloadLocation:photo.downloadLocation},
   ...next.watchedImages.filter(other=>other.imageUrl!==photo.imageUrl)]
   .slice(0,INTEREST_MAX_WATCHED);
  return next;
