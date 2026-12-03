@@ -97,3 +97,21 @@ test("provider ranking preserves explicit bee and butterfly caption aliases, not
  assert.deepEqual(ranked([build("Bee close-up","bee-stock","shutterstock")],bee.query),[]);
  assert.deepEqual(ranked([build("Bee close-up","bee")],"completely different arbitrary topic"),[]);
 });
+
+test("Niagara Falls landmark wins over an incidental 'waterfalls' category",()=>{
+ const beat="Niagara Falls is a group of waterfalls on the border.";
+ const [scene]=buildHudHudSceneVisuals([{kind:"passage",narration:beat}]);
+ const relevant=hudHudMediaTestModules().relevance;
+ assert.equal(hudHudPublicBeatFocus(beat)?.id,"waterfalls");
+ assert.equal(scene.topic,"unmatched");
+ assert.equal(relevant.hudHudPhotoIsRelevant("Niagara Falls waterfall","Show me Niagara Falls",beat),true);
+ assert.equal(relevant.hudHudPhotoIsRelevant("Waterfall in Oregon","Show me Niagara Falls",beat),false);
+});
+test("Savannah cat breed question cannot become a generic domestic-cat illustration",()=>{
+ const question="Tell me about Savannah cats";
+ const passage="Savannah cats have distinctive spotted coats.";
+ const relevant=hudHudMediaTestModules().relevance;
+ assert.equal(buildHudHudSceneVisuals([{kind:"passage",narration:passage}])[0].topic,"cats");
+ assert.equal(relevant.hudHudPhotoIsRelevant("Domestic cat portrait",question,passage),false);
+ assert.equal(relevant.hudHudPhotoIsRelevant("Savannah cat breed portrait",question,passage),true);
+});
