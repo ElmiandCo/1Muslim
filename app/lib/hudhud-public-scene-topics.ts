@@ -1,9 +1,26 @@
+import {HUDHUD_EGYPTIAN_CAT_ART_QUERY,HUDHUD_EGYPTIAN_CAT_ART_CAPTION,
+ HUDHUD_BASTET_ART_QUERY,HUDHUD_BASTET_ART_CAPTION,
+ HUDHUD_EGYPTIAN_CAT_MUMMY_QUERY,HUDHUD_EGYPTIAN_CAT_MUMMY_CAPTION,
+ hudHudEgyptianCatHeritageContext} from "./hudhud-heritage-photo.ts";
+
 /** Public, bounded media vocabulary. No raw user prose, private fields,
  * persons' identities, or scripture leave the app as an image-search query.
  * The source caption is evidence only of a claimed topic, not of unseen pixels.
  */
 export type HudHudPublicPhotoTopic={id:string;query:string;spoken:RegExp;caption:RegExp};
 export const HUDHUD_PUBLIC_PHOTO_TOPICS:readonly HudHudPublicPhotoTopic[]=[
+ // Museum/documentary coverage: ancient Egyptian reverence for cats is
+ // NOT footage of a contemporary housecat. Each query requires a real
+ // historical object in its source title; no generic modern pet fallback.
+ {id:"egyptian-cat-art",query:HUDHUD_EGYPTIAN_CAT_ART_QUERY,
+  spoken:/\b(?:ancient\s+Egypt(?:ian)?s?|Egyptians?|pharaonic)\b/i,
+  caption:HUDHUD_EGYPTIAN_CAT_ART_CAPTION},
+ {id:"bastet-art",query:HUDHUD_BASTET_ART_QUERY,
+  spoken:/\b(?:Bastet|Bastis|Bast)\b/i,
+  caption:HUDHUD_BASTET_ART_CAPTION},
+ {id:"egyptian-cat-mummies",query:HUDHUD_EGYPTIAN_CAT_MUMMY_QUERY,
+  spoken:/\b(?:mummified\s+cats?|cat\s+mumm(?:y|ies)|mummification\s+of\s+cats?)\b/i,
+  caption:HUDHUD_EGYPTIAN_CAT_MUMMY_CAPTION},
  // Iconic examples for a narrated place list. These are illustrations of
  // the named public region, NOT a claim that all of that region looks alike.
  // An exact source caption is mandatory: a California roll is not Hollywood.
@@ -57,7 +74,10 @@ export const HUDHUD_PUBLIC_PHOTO_TOPICS:readonly HudHudPublicPhotoTopic[]=[
 export function hudHudPublicTopicsInAnswer(answer:string,limit=12):HudHudPublicPhotoTopic[]{
  const text=answer.slice(0,7000);
  if(!text.trim()||limit<1)return [];
- return HUDHUD_PUBLIC_PHOTO_TOPICS.map(topic=>({topic,at:text.search(topic.spoken)}))
+ const heritage=hudHudEgyptianCatHeritageContext("",text);
+ return HUDHUD_PUBLIC_PHOTO_TOPICS.filter(topic=>
+  heritage||!topic.id.startsWith("egyptian-cat-")&&topic.id!=="bastet-art")
+  .map(topic=>({topic,at:text.search(topic.spoken)}))
   .filter(hit=>hit.at>=0).sort((a,b)=>a.at-b.at)
   .slice(0,Math.min(limit,12)).map(hit=>hit.topic);
 }
