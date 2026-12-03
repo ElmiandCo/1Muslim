@@ -163,7 +163,7 @@ export default function HudHudLayeredPresentation({
  // The existing Home movie controls appear with one tap and quietly retreat
  // after one second. This is UI-only: neither tap nor fading changes audio.
  const [transportVisible,setTransportVisible]=useState(true);
- const transportTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+ const transportTimer=useRef<number|null>(null);
  const revealTransport=()=>{
   if(!staticHomeMedia)return;
   if(transportTimer.current)window.clearTimeout(transportTimer.current);
