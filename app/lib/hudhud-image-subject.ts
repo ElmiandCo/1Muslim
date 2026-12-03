@@ -2,6 +2,7 @@ import {hudHudVerifiedPlaceSubject,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-pl
 import {hudHudNamedSceneSubject,hudHudNamedSceneTopics} from "./hudhud-scene-topics";
 import {imageQueryFromHudHud} from "./hudhud-presentation";
 import {hudHudFootwearQuery,hudHudFootwearTopics} from "./hudhud-footwear-visuals";
+import {hudHudPandasSense,hudHudPandasImageSubject} from "./hudhud-pandas-sense";
 
 /** Public, photo-search-safe subjects for HudHud responses.
  * Only short category/place/entity names reach the image provider.
@@ -26,6 +27,10 @@ const GENERIC=/\b(artificial intelligence|machine learning|smartphones?|computer
 export function hudHudImageSubject(question:string,answer=""):string|null{
  const q=question.trim().slice(0,320);
  if(!q||PRIVATE.test(q)||BLOCKED.test(q)||/\b\d{6,}\b|@/.test(q))return null;
+ // Disambiguate "pandas" from the ANSWER before the generic animal regex or
+ // direct-photo parser can lock it to a picture of a panda bear.
+ const pandasSense=hudHudPandasSense(q,answer);
+ if(pandasSense!==null)return hudHudPandasImageSubject(pandasSense);
  // A Savannah cat is a named DOMESTIC breed, not a composition request.
  // Keep this protected identity ahead of a broad "photos of X like Y" phrase.
  if(/\b(?:savann?ah?\s+(?:cats?|kittens?|breed)|(?:cats?|kittens?)\s+(?:of\s+the\s+)?savann?ah?|savann?ah?\s+domestic\s+cats?)\b/i.test(q))
