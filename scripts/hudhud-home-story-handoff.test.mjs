@@ -29,7 +29,7 @@ test("HudHud tells an entire ordinary answer in three chapters without cutting s
  const last=take.beats.at(-1);
  assert.deepEqual(hudHudStoryVoicePosition(take.beats,99999),{sceneIndex:last.index,activeChar:last.end-last.start});
 });
-test("500 ms photo debounce returns to membership after speech, while allowing manual story review",()=>{
+test("500 ms photo debounce retains HudHud stage after speech until user chooses membership review",()=>{
  const home=read("app/search/SearchMemberHome.tsx");
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const layered=read("app/components/HudHudLayeredPresentation.tsx");
@@ -42,7 +42,8 @@ test("500 ms photo debounce returns to membership after speech, while allowing m
  assert.match(card,/setMembershipChoice\(\{line,open:true\}\)/);
  assert.match(card,/setMembershipChoice\(\{line,open:false\}\)/);
  assert.match(card,/View memberships/);
- assert.ok(card.includes("window.setTimeout(()=>setMembershipChoice({line,open:true}),1700)"));
+ assert.doesNotMatch(card,/setTimeout\(\(\)=>setMembershipChoice\(\{line,open:true\}\),1700\)/);
+ assert.match(card,/HudHud owns the presentation stage after an answer completes/);
  assert.match(card,/manualReview===line/);
  assert.match(card,/Review HudHud\x27s story/);
  assert.doesNotMatch(card,/setTimeout\(\(\)=>setHoldPresentation\(false\),1800\)/);
