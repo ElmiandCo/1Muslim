@@ -1,0 +1,75 @@
+/* Subtle AI-placement brand within EXISTING locked media. No geometry changes,
+ * click targets, new layout rows, photo downloads, duplicated source labels. */
+.hpbProbe{display:none!important}
+.shcPhotoFloat>.hpbSignature,
+.hldPhotoCrossfade>.hpbSignature{
+ position:absolute!important;
+ z-index:1;
+ right:5.5%;left:auto;
+ display:flex;align-items:center;justify-content:flex-end;
+ width:36%;height:auto;max-width:190px;min-width:0;
+ overflow:visible;
+ font-family:inherit;font-style:normal;font-size:clamp(11px,2.7vw,17px);
+ font-weight:760;line-height:1.12;letter-spacing:-.038em;
+ white-space:nowrap;
+ pointer-events:none!important;user-select:none;-webkit-user-select:none;
+ text-transform:none;
+ color:#eafaf8;
+ text-shadow:0 1px 3px rgba(0,0,0,.27),0 3px 18px rgba(0,0,0,.18);
+ -webkit-font-smoothing:antialiased;
+ opacity:0;animation:hpbBrandArrive 1100ms cubic-bezier(.22,.73,.24,1) forwards;
+}
+.shcPhotoFloat>.hpbSignature[data-zone="top-right"],
+.hldPhotoCrossfade>.hpbSignature[data-zone="top-right"]{top:29%;bottom:auto}
+.shcPhotoFloat>.hpbSignature[data-zone="bottom-right"],
+.hldPhotoCrossfade>.hpbSignature[data-zone="bottom-right"]{bottom:27%;top:auto}
+.shcPhotoFloat>.hpbSignature[data-tone="dark"],
+.hldPhotoCrossfade>.hpbSignature[data-tone="dark"]{
+ color:#223b38;text-shadow:0 1px 5px rgba(255,255,255,.48);
+}
+.shcPhotoFloat>.hpbSignature[data-tone="light"],
+.hldPhotoCrossfade>.hpbSignature[data-tone="light"]{
+ color:#fbfffc;text-shadow:0 1px 4px rgba(0,0,0,.53),0 3px 18px rgba(0,0,0,.20);
+}
+.hpbBrandBody{display:inline-flex;position:relative;align-items:baseline;justify-content:flex-end;max-width:100%}
+.hpbBrandBody>span{display:inline-block;vertical-align:baseline}
+.hpbOneWord{max-width:3em;overflow:hidden;white-space:pre;opacity:1;transform-origin:right center;
+ transition:max-width 1100ms cubic-bezier(.22,.73,.24,1),
+  opacity 900ms ease,transform 1100ms cubic-bezier(.22,.73,.24,1)}
+.hpbOneDigit{max-width:0;overflow:hidden;opacity:0;transform:translateX(-.22em) scale(.8);
+ transform-origin:left center;transition:max-width 1100ms cubic-bezier(.22,.73,.24,1),
+ opacity 900ms ease,transform 1100ms cubic-bezier(.22,.73,.24,1)}
+.hpbMuslim{white-space:nowrap}
+.hpbDomain{display:inline-block;position:relative;width:2.55em;min-width:2.55em;margin-left:.015em}
+.hpbDomain>span{position:absolute;left:0;top:-.9em;white-space:nowrap;
+ font-size:.78em;font-weight:650;letter-spacing:-.018em;
+ transition:opacity 900ms ease,transform 900ms cubic-bezier(.22,.73,.24,1)}
+.hpbDomain>.hpbCom{opacity:.82;transform:translateY(0)}
+.hpbDomain>.hpbLive{opacity:0;transform:translateY(.35em)}
+.hpbSignature.hpbFinal .hpbOneWord{max-width:0;opacity:0;transform:translateX(.4em) scaleX(.25)}
+.hpbSignature.hpbFinal .hpbOneDigit{max-width:.75em;opacity:1;transform:none}
+.hpbSignature.hpbFinal .hpbCom{opacity:0;transform:translateY(-.3em)}
+.hpbSignature.hpbFinal .hpbLive{opacity:1;transform:none}
+.hldPhotoCrossfade>.hpbSignature.hpbOutgoing{
+ animation:hpbBrandDepart 1500ms cubic-bezier(.22,.73,.24,1) both;
+}
+@keyframes hpbBrandArrive{from{opacity:0;transform:translateY(3px)}
+ to{opacity:.84;transform:translateY(0)}}
+@keyframes hpbBrandDepart{from{opacity:.84}to{opacity:0}}
+/* Never overprint the original photo credits or interactive movie controls. */
+.hldDeck .hldPhotoCrossfade>.hpbSignature{z-index:3}
+.hldDeck .hldSlideNavigator{z-index:42}
+.shcPhotoFloat .shcImageCredit{z-index:4}
+@media(max-width:360px){
+ .shcPhotoFloat>.hpbSignature,.hldPhotoCrossfade>.hpbSignature{
+  font-size:11px;right:4.5%;width:40%
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ .hpbSignature{animation:none!important;opacity:.84!important;transform:none!important}
+ .hpbSignature .hpbOneWord,.hpbSignature .hpbCom{display:none!important}
+ .hpbSignature .hpbOneDigit{max-width:.75em!important;opacity:1!important;transform:none!important}
+ .hpbSignature .hpbLive{opacity:1!important;transform:none!important}
+ .hpbSignature.hpbOutgoing{opacity:0!important}
+ .hpbSignature .hpbBrandBody>span{transition:none!important}
+}
