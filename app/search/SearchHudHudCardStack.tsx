@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect,useMemo,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState,type CSSProperties,type PointerEvent as ReactPointerEvent,type KeyboardEvent as ReactKeyboardEvent} from "react";
 import Link from "next/link";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
@@ -14,6 +14,7 @@ import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
 import {useHudHudCardPositions} from "../components/useHudHudCardPositions";
 import "./search-magnetic-home.css";
 import "./search-fixed-home-media.css";
+import "./search-command-center-resize.css";
 
 type Props={
   line?:HudHudLine|null;
@@ -116,6 +117,52 @@ export default function SearchHudHudCardStack({
  // The original Key Passages reader now lives INSIDE the existing glass
  // Command Center. The photo, membership row and card geometry do not change.
  const commandScroll=useRef<HTMLDivElement>(null);
+ // The Command Center's height is a LOCAL, in-session presentation choice.
+ // Do not move/resize the visual hero or the three membership tiles.
+ const COMMAND_HEIGHT_DEFAULT=218;
+ const [commandHeight,setCommandHeight]=useState(COMMAND_HEIGHT_DEFAULT);
+ const [commandResizing,setCommandResizing]=useState(false);
+ const resizeGesture=useRef<{id:number;y:number;height:number;moved:boolean}|null>(null);
+ const resizeMax=()=>typeof window==="undefined"?510:Math.max(310,Math.min(510,Math.floor(window.innerHeight*.68)));
+ const clampResize=(height:number)=>Math.max(175,Math.min(resizeMax(),Math.round(height)));
+ const toggleCommandHeight=()=>setCommandHeight(old=>old>=305?COMMAND_HEIGHT_DEFAULT:clampResize(365));
+ const resizeStart=(event:ReactPointerEvent<HTMLButtonElement>)=>{
+  if(event.button!==0&&event.pointerType==="mouse")return;
+  event.preventDefault();event.stopPropagation();
+  resizeGesture.current={id:event.pointerId,y:event.clientY,height:commandHeight,moved:false};
+  setCommandResizing(true);
+  try{event.currentTarget.setPointerCapture(event.pointerId)}catch{}
+ };
+ const resizeMove=(event:ReactPointerEvent<HTMLButtonElement>)=>{
+  const gesture=resizeGesture.current;
+  if(!gesture||gesture.id!==event.pointerId)return;
+  const delta=event.clientY-gesture.y;
+  if(Math.abs(delta)>=5)gesture.moved=true;
+  if(gesture.moved)setCommandHeight(clampResize(gesture.height+delta));
+  event.stopPropagation();
+ };
+ const resizeEnd=(event:ReactPointerEvent<HTMLButtonElement>)=>{
+  const gesture=resizeGesture.current;
+  if(!gesture||gesture.id!==event.pointerId)return;
+  resizeGesture.current=null;setCommandResizing(false);
+  if(!gesture.moved)toggleCommandHeight();
+  try{event.currentTarget.releasePointerCapture(event.pointerId)}catch{}
+  event.stopPropagation();
+ };
+ const resizeCancel=(event:ReactPointerEvent<HTMLButtonElement>)=>{
+  resizeGesture.current=null;setCommandResizing(false);event.stopPropagation();
+ };
+ const resizeKey=(event:ReactKeyboardEvent<HTMLButtonElement>)=>{
+  const step=event.shiftKey?64:24;
+  if(event.key==="ArrowDown"||event.key==="ArrowUp"){
+   event.preventDefault();event.stopPropagation();
+   setCommandHeight(value=>clampResize(value+(event.key==="ArrowDown"?step:-step)));
+  }else if(event.key==="Home"){
+   event.preventDefault();setCommandHeight(COMMAND_HEIGHT_DEFAULT);
+  }else if(event.key==="End"){
+   event.preventDefault();setCommandHeight(resizeMax());
+  }
+ };
  const narratedWord=useRef<HTMLSpanElement>(null);
  const manualReadUntil=useRef(0);
  const readerInteracted=()=>{manualReadUntil.current=Date.now()+5000};
@@ -209,6 +256,10 @@ export default function SearchHudHudCardStack({
  useEffect(()=>{setGalleryPage(0);setPromotedPhoto(null)},[question,line]);
  const sceneIndex=storyboard&&hasReply?Math.max(0,Math.min(storyboard.sceneIndex,scenes.length-1)):-1;
  const scene=sceneIndex>=0?scenes[sceneIndex]:null;
+ // Only this existing guest Search Home Command Center can grow downward;
+ // keep Qur'an/hadith media and the picture/tier geometry unchanged.
+ const commandResizable=Boolean(forceCommandCenter&&commandCenter&&hasReply&&
+  !showingOffer&&scene?.kind!=="verse"&&scene?.kind!=="hadith");
  const narration=(scene?.narration?.trim()||line?.content?.trim()||introText).slice(0,620);
  const activeChar=scene&&(speaking||playbackPaused||Boolean(storyboard?.playing))
   ?Math.max(0,Math.min(scene.narration.length,storyboard?.activeChar??0)):0;
@@ -311,7 +362,10 @@ export default function SearchHudHudCardStack({
 
 
  return <>
- <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot" data-card-drag-enabled={allowCardDrag?"true":"false"} data-magnetic-home={editorial&&allowCardDrag?"true":"false"} data-media-expanded={allowCardDrag&&!drag.mediaCompact?"true":"false"} data-magnet-tour={allowCardDrag&&magnetTour?"running":"idle"} data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={allowCardDrag?drag.front:"text"} data-text-dock={allowCardDrag?drag.textDock:"above"} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"} data-offer-active={showingOffer?"true":"false"}>
+ <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot"
+ style={commandResizable?({"--shc-command-height":commandHeight+"px"} as CSSProperties):undefined}
+ data-command-resizable={commandResizable?"true":"false"}
+ data-command-resizing={commandResizing?"true":"false"} data-card-drag-enabled={allowCardDrag?"true":"false"} data-magnetic-home={editorial&&allowCardDrag?"true":"false"} data-media-expanded={allowCardDrag&&!drag.mediaCompact?"true":"false"} data-magnet-tour={allowCardDrag&&magnetTour?"running":"idle"} data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={allowCardDrag?drag.front:"text"} data-text-dock={allowCardDrag?drag.textDock:"above"} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"} data-offer-active={showingOffer?"true":"false"}>
  <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
    data-has-reply={hasReply?"true":"false"} data-speaking={speaking?"true":"false"}
    data-preparing={preparing?"true":"false"} data-night={night?"true":"false"}
@@ -413,6 +467,20 @@ export default function SearchHudHudCardStack({
        <p className="shcMemberSummary">{plan.summary}</p>
       </div>}
      <span className="shcVoiceHint">{commandCenter?"HudHud · live answers and visual overviews" : "Explore our membership options"}</span>
+     {commandResizable&&<button type="button" className="shcCommandResizeHandle"
+      aria-label="Resize HudHud Command Center; drag down for more text"
+      aria-describedby="shcCommandResizeHint"
+      title="Drag down to expand · tap to toggle · arrow keys to resize"
+      onPointerDown={resizeStart} onPointerMove={resizeMove}
+      onPointerUp={resizeEnd} onPointerCancel={resizeCancel}
+      onLostPointerCapture={()=>{resizeGesture.current=null;setCommandResizing(false)}}
+      onClick={event=>{event.stopPropagation();if(event.detail===0)toggleCommandHeight()}}
+      onKeyDown={resizeKey}>
+       <span aria-hidden="true"><i/><i/><i/></span>
+     </button>}
+     {commandResizable&&<span id="shcCommandResizeHint" className="shcCommandResizeSr">
+       Drag the lower-right handle down to expand; use arrow keys or tap to toggle.
+      </span>}
     </div>
    </div>
    {!isAnswerMode&&<nav className="shcTierChooser" aria-label="Explore 1Muslim membership tiers">
