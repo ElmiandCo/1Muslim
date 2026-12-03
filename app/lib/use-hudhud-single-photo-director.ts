@@ -8,12 +8,14 @@ import {hudHudChooseThreeQueuedPhotos,HUDHUD_SINGLE_DIRECTOR_HOLD_MS,
  * gets to replace a successfully selected opening frame.
  */
 export function useHudHudSinglePhotoDirector({
- presentationKey,sceneKey,contenders,spokenContext,playing,pinned
+ presentationKey,sceneKey,contenders,spokenContext,playing,pinned,blocked=[]
 }:{
  presentationKey:string;sceneKey:string;contenders:readonly HudHudQueuedPhoto[];
  spokenContext:string;playing:boolean;pinned:HudHudDirectedPhoto|null;
+ blocked?:readonly string[];
 }):HudHudDirectedPhoto|null{
  const [displayed,setDisplayed]=useState<HudHudDirectedPhoto|null>(null);
+ const contextRef=useRef(spokenContext);contextRef.current=spokenContext;
  const state=useRef({
   key:"",scene:"",current:null as HudHudDirectedPhoto|null,
   shownAt:0,queue:[] as HudHudQueuedPhoto[],recent:[] as string[],
@@ -34,7 +36,7 @@ export function useHudHudSinglePhotoDirector({
    st.timer=null;
    if(!st.playing||document.hidden)return;
    const pick=hudHudChooseThreeQueuedPhotos(st.queue,st.current?.src||null,
-    spokenContext,st.recent);
+    contextRef.current,st.recent);
    if(!pick)return;
    const current=st.current;
    if(current)st.recent=[...st.recent,current.src].slice(-3);
@@ -69,8 +71,9 @@ export function useHudHudSinglePhotoDirector({
   if(st.scene!==sceneKey){
    st.scene=sceneKey;clear();st.queue=[];st.recent=[];
   }
-  if(st.current&&!safe.some(x=>x.photo.src===st.current?.src)){
-   // An explicitly rejected/failed photo cannot persist on the canvas.
+  if(st.current&&blocked.includes(st.current.src)){
+   // Only an explicitly rejected/failed photo should be cleared early;
+   // an arrived image batch MUST NOT interrupt the first selected frame.
    clear();st.current=null;st.shownAt=0;setDisplayed(null);
   }
   st.queue=safe.filter(x=>x.photo.src!==st.current?.src)
@@ -83,7 +86,7 @@ export function useHudHudSinglePhotoDirector({
    }
   }
   if(!playing)clear();else promoteRef.current();
- },[presentationKey,sceneKey,signature,spokenContext,playing,pinned?.src]);
+ },[presentationKey,sceneKey,signature,spokenContext,playing,pinned?.src,blocked.join("|")]);
  useEffect(()=>()=>{
   const timer=state.current.timer;
   if(timer!==null)clearTimeout(timer);
