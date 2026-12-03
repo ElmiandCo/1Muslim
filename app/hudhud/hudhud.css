@@ -414,3 +414,528 @@
 @media(prefers-reduced-motion:reduce){
  .hudInputPill,.hudHeaderActions .hudCircle,.hudMic,.hudEnd{transition:none!important}
 }
+
+/* Mic/TTS interruptions are informational, not account or safety warnings. */
+.hudPage .hudError.hudErrorNeutral{background:#192425!important;color:#c6d9d5!important;border-color:transparent!important;box-shadow:none!important}
+
+/* Speech can be held by iOS autoplay until a user taps: never hide the retry. */
+.hudPage .hudVoiceReplay{align-self:center;display:block;margin:7px auto;max-width:calc(100% - 32px);border:0;border-radius:99px;padding:10px 18px;min-height:42px;background:#e8f5ec;color:#174c3c;font:inherit;font-size:13px;font-weight:750;cursor:pointer}
+.hudPage .hudVoiceReplay:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.hudPage:not(.hudDay) .hudVoiceReplay{background:#18392f;color:#e3f9e8}
+
+/* HudHud Intelligence Lab: live ASR text grows from its safe-area dock.
+   Voice and illustrations are separate from this expanding conversation field. */
+.hudComposer{align-items:flex-end}
+.hudInputPill{align-items:flex-end;min-width:0;transition:border-radius .22s ease,min-height .22s ease}
+.hudInputPill textarea{
+ flex:1;min-width:0;width:100%;height:44px;min-height:44px;max-height:320px;resize:none;
+ font:inherit;font-size:16px!important;font-weight:400;letter-spacing:-.012em;
+ color:#293d31!important;line-height:1.43;
+ padding:9px 2px 8px;border:0!important;outline:0!important;box-shadow:none!important;
+ background:transparent!important;overflow-y:auto;overscroll-behavior:contain;
+ border-radius:0;-webkit-appearance:none;transition:height .2s cubic-bezier(.2,.75,.2,1);
+}
+.hudInputPill textarea::placeholder{color:#929f96;opacity:1}
+.hudInputPill textarea:focus-visible{outline:0!important}
+.hudInputPill.hudInputExpanded{border-radius:27px!important}
+.hudListeningStatus{align-self:flex-start;width:9px;height:13px;padding:3px 0 0 0;margin:0 0 5px 14px}
+.hudThinkingAck{display:block;max-width:calc(100% - 20px);margin:0 0 8px 12px;color:#426a56;font-size:12px;font-weight:590;line-height:1.4}
+.hudInputWordCount{display:block;margin:5px 10px 0;text-align:right;color:#667e71;font-size:11px;line-height:1.5}
+@media(max-width:600px){.hudInputPill textarea{font-size:16px!important}.hudComposerArea{min-width:0}}
+@media(prefers-color-scheme:dark){
+ .hudThinkingAck{color:#9ec9af}.hudInputWordCount{color:#b3c6b9}
+}
+@media(prefers-reduced-motion:reduce){
+ .hudInputPill,.hudInputPill textarea{transition:none!important}
+}
+
+
+/* HudHud glass composer — based on owner's approved floating iPhone mockup.
+   This is an overlay. The native keyboard is not a new layout row: only this
+   input moves, while the response/stage keep their original coordinates. */
+.hudPage .hudMain{padding-bottom:clamp(84px,12vh,112px)}
+.hudPage .hudComposerArea{
+ position:absolute;z-index:28;left:50%;bottom:var(--hudKeyboardLift,0px);
+ transform:translateX(-50%);width:min(930px,100%);
+ margin:0;padding:0 clamp(13px,3vw,26px) calc(13px + env(safe-area-inset-bottom,0px));
+ pointer-events:none;transition:bottom .12s linear;
+}
+.hudPage .hudComposerArea>*{pointer-events:auto}
+.hudPage .hudComposer{align-items:flex-end;gap:8px;position:relative}
+.hudPage .hudInputPill{
+ flex:1;min-width:0;min-height:57px;display:flex;align-items:flex-end;gap:7px;
+ padding:6px 12px 6px 7px;border-radius:32px!important;
+ background:rgba(248,251,252,.83)!important;
+ border:1px solid rgba(175,195,207,.4)!important;
+ box-shadow:0 10px 30px rgba(29,52,61,.1),inset 0 1px 0 rgba(255,255,255,.8)!important;
+ -webkit-backdrop-filter:blur(20px) saturate(145%);
+ backdrop-filter:blur(20px) saturate(145%);
+ transition:border-color .24s ease,box-shadow .3s ease,border-radius .28s ease,
+   background-color .25s ease;
+}
+.hudPage .hudInputPill:focus-within{
+ border-color:rgba(99,144,165,.65)!important;
+ box-shadow:0 12px 32px rgba(27,53,65,.13),inset 0 1px 0 rgba(255,255,255,.8)!important;
+}
+.hudPage .hudInputPill.hudInputExpanded{
+ border-radius:25px!important;padding-top:10px;padding-bottom:9px;
+ align-items:flex-end;
+}
+.hudPage .hudInputPill textarea{
+ display:block;flex:1;min-width:0;width:100%;min-height:44px;max-height:320px;
+ padding:10px 3px 7px;line-height:1.42;font-size:16px!important;
+ font-weight:430;color:#233f3e!important;caret-color:#256576;
+ overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+ scrollbar-width:thin;resize:none;border:0!important;
+ background:transparent!important;outline:0!important;box-shadow:none!important;
+}
+.hudPage .hudInputPill textarea::placeholder{color:#82959d!important}
+.hudPage .hudPlus{
+ flex:0 0 44px!important;width:44px;height:44px;
+ display:grid;place-items:center;margin:0 0 1px;padding:0;
+ border-radius:50%;color:#43667a!important;
+ background:rgba(255,255,255,.58)!important;
+ transition:transform .25s ease,background-color .25s ease;
+}
+.hudPage .hudMic,.hudPage .hudEnd{
+ flex:0 0 46px!important;width:46px;height:46px;min-width:46px;
+ border:1px solid rgba(182,198,205,.42)!important;
+ border-radius:50%;color:#426673!important;
+ background:rgba(248,252,252,.82)!important;
+ -webkit-backdrop-filter:blur(17px);backdrop-filter:blur(17px);
+ box-shadow:0 6px 20px rgba(17,50,56,.08),inset 0 1px 0 #ffffffb8!important;
+ transition:transform .24s ease,background-color .22s ease,box-shadow .24s ease;
+}
+.hudPage .hudMic svg,.hudPage .hudEnd svg{width:21px;height:21px}
+.hudPage .hudMic.isActive,.hudPage .hudSend{
+ color:#fff!important;background:#246b76!important;border-color:#246b76!important;
+ box-shadow:0 7px 19px rgba(21,86,94,.19)!important;
+}
+.hudPage .hudComposer :is(.hudMic,.hudEnd,.hudPlus):active{
+ transform:translateY(1px) scale(.95)
+}
+.hudPage:not(.hudTyping):not(.hudKeyboardOpen) .hudInputPill{
+ animation:hudGlassDrift 7s ease-in-out infinite alternate
+}
+.hudPage:not(.hudKeyboardOpen) .hudMic{
+ animation:hudBubbleDrift 6.8s ease-in-out -2s infinite alternate
+}
+.hudPage:not(.hudKeyboardOpen) .hudEnd{
+ animation:hudBubbleDrift 8.2s ease-in-out -4s infinite alternate
+}
+@keyframes hudGlassDrift{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,-2px,0)}}
+@keyframes hudBubbleDrift{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,-1.5px,0)}}
+.hudPage .hudComposerContextSr{
+ position:absolute;width:1px;height:1px;overflow:hidden;padding:0;margin:-1px;
+ border:0;clip-path:inset(50%);white-space:nowrap
+}
+/* Audio retry stays operable after iOS autoplay blocks a reply, but it is now
+   a small optional accessible bubble instead of a large instructional banner. */
+.hudPage .hudVoiceReplay{
+ position:absolute;right:clamp(18px,5vw,42px);
+ bottom:calc(var(--hudKeyboardLift,0px) + 100px + env(safe-area-inset-bottom,0px));
+ z-index:30;display:grid;place-items:center;width:44px;height:44px;min-height:44px;
+ padding:0;margin:0;border:1px solid rgba(177,195,196,.6);
+ border-radius:50%;background:rgba(249,252,250,.9)!important;
+ color:#285f64!important;font-size:16px!important;font-weight:650;
+ box-shadow:0 7px 20px rgba(28,57,64,.1)!important;
+ -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)
+}
+.hudPage .hudVoiceReplay span{display:block;margin-left:2px}
+/* The search context still exists for assistive technology, without a
+   duplicated label floating over the input/photo. */
+.hudPage .hudListeningStatus{max-height:12px;max-width:14px;overflow:hidden;font-size:0;opacity:.72}
+@media(max-width:600px){
+ .hudPage .hudComposerArea{padding:0 13px calc(12px + env(safe-area-inset-bottom,0px))}
+ .hudPage .hudComposer{gap:7px}
+ .hudPage .hudInputPill{min-height:54px;padding:5px 7px 5px 4px}
+ .hudPage .hudMic,.hudPage .hudEnd{flex-basis:44px!important;width:44px;height:44px;min-width:44px}
+ .hudPage .hudComposerArea .hudInputPill textarea{font-size:16px!important}
+}
+@media(max-width:360px){
+ .hudPage .hudComposer{gap:5px}
+ .hudPage .hudComposerArea{padding-left:9px;padding-right:9px}
+ .hudPage .hudInputPill{gap:3px}
+ .hudPage .hudPlus{flex-basis:42px!important;width:42px}
+}
+@media(prefers-color-scheme:dark){
+ .hudPage:not(.hudDay) .hudInputPill{
+  background:rgba(29,43,46,.8)!important;border-color:#77939a4d!important;
+  box-shadow:0 10px 30px #0002,inset 0 1px 0 #ffffff17!important
+ }
+ .hudPage:not(.hudDay) .hudInputPill textarea{color:#f2f8f7!important}
+ .hudPage:not(.hudDay) .hudInputPill textarea::placeholder{color:#a2b3b6!important}
+ .hudPage:not(.hudDay) .hudMic,.hudPage:not(.hudDay) .hudEnd,
+ .hudPage:not(.hudDay) .hudVoiceReplay{background:rgba(38,52,55,.85)!important;color:#d5e8ea!important}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .hudPage .hudInputPill,.hudPage .hudComposerArea,.hudPage .hudInputPill textarea,
+ .hudPage .hudMic,.hudPage .hudEnd,.hudPage .hudPlus{
+  animation:none!important;transition:none!important;transform:none!important
+ }
+}
+@media(forced-colors:active){
+ .hudPage .hudInputPill,.hudPage .hudMic,.hudPage .hudEnd,.hudPage .hudVoiceReplay{
+  border:1px solid ButtonText!important;background:Canvas!important;color:CanvasText!important
+ }
+}
+
+/* HudHud 2026 welcome surface: reproduce the approved clean white concept.
+   This decoration only appears in a fresh empty conversation. All existing
+   verified photo, Quran, search, voice, and history surfaces remain untouched. */
+.hudPage .hudWelcome{
+ position:absolute;inset:0;z-index:0;display:flex;flex-direction:column;
+ align-items:center;justify-content:center;overflow:hidden;
+ padding:0 22px clamp(36px,8vh,110px);pointer-events:none;
+ text-align:center;isolation:isolate;
+ animation:hudWelcomeAppear .65s ease-out both;
+}
+.hudPage .hudWelcome h1{
+ margin:0;color:#153e30;font-size:clamp(45px,9vw,82px);
+ font-weight:760;line-height:1;letter-spacing:-.07em;
+}
+.hudPage .hudWelcome p{
+ margin:clamp(10px,2vh,18px) 0 0;
+ color:#647588;font-size:clamp(9px,1.9vw,13px);
+ font-weight:650;letter-spacing:clamp(.18em,.72vw,.35em);
+ line-height:1.5;
+}
+.hudPage .hudWelcomePulse{
+ flex:none;display:block;width:49px;height:4px;margin-top:25px;
+ border-radius:99px;
+ background:linear-gradient(90deg,#b1d3bd,#47a974,#9bd2b0);
+ box-shadow:0 0 12px rgba(58,154,95,.14);
+ animation:hudWelcomeBreath 4s ease-in-out infinite;
+}
+.hudPage .hudWelcomeWaves{
+ position:absolute;z-index:-1;left:-20%;right:-20%;top:67%;
+ width:140%;height:35%;pointer-events:none;
+ background:linear-gradient(165deg,rgba(224,241,232,.32),rgba(218,238,227,.51) 52%,transparent 91%);
+ border-radius:49% 51% 50% 50% / 35% 52% 48% 65%;
+ transform:rotate(-4deg);
+}
+.hudPage .hudWelcomeWaves::after{
+ content:"";position:absolute;left:-5%;right:-4%;top:31%;height:78%;
+ background:linear-gradient(155deg,rgba(200,229,211,.22),rgba(241,250,244,.72),transparent);
+ border-radius:48% 52% 51% 49% / 57% 49% 51% 43%;
+ transform:rotate(7deg);
+}
+@keyframes hudWelcomeBreath{
+ 50%{opacity:.48;transform:scaleX(.84)}
+}
+@keyframes hudWelcomeAppear{
+ from{opacity:0;transform:translateY(12px)}
+ to{opacity:1;transform:translateY(0)}
+}
+
+/* One calm, compact inline microphone permission banner, instead of the
+   overlapping, technical error box that used to sit beneath the composer. */
+.hudPage .hudMicAccessHint{
+ display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-start;
+ gap:clamp(8px,2vw,14px);margin:9px 0 0;padding:9px 12px;
+ min-height:57px;width:100%;box-sizing:border-box;
+ color:#264c3e;text-align:left;
+ background:rgba(244,251,247,.94);
+ border:1px solid rgba(213,234,222,.91);border-radius:999px;
+ box-shadow:0 5px 20px rgba(37,90,59,.06),inset 0 1px 0 #fff;
+ -webkit-backdrop-filter:blur(13px);backdrop-filter:blur(13px);
+ animation:hudMicBannerEnter .26s ease-out both;
+}
+.hudPage .hudMicAccessHint .hudMicAccessGlyph{
+ flex:0 0 36px;width:36px;height:36px;min-width:36px;
+ display:grid;place-items:center;border-radius:50%;
+ color:#1f6b4f;background:#e1f3e9;
+}
+.hudPage .hudMicAccessHint .hudMicAccessCopy{
+ flex:1 1 auto;min-width:0;max-width:none;
+ font-size:clamp(11.5px,2.7vw,13px);
+ font-weight:480;line-height:1.38;letter-spacing:-.01em;
+ color:#294a3e;
+}
+.hudPage .hudMicAccessHint button{
+ flex:0 0 auto;min-width:94px;min-height:37px;
+ padding:8px 15px;border-radius:99px;
+ border:1px solid rgba(12,95,59,.12);
+ background:#08613f;color:#fff;
+ font-size:clamp(11px,2.7vw,13px);font-weight:720;white-space:nowrap;
+ box-shadow:0 2px 5px rgba(12,95,59,.1);
+}
+.hudPage .hudMicAccessHint button:hover{background:#0d724b}
+.hudPage .hudMicAccessHint button:focus-visible{outline:3px solid #257c58;outline-offset:3px}
+@keyframes hudMicBannerEnter{
+ from{opacity:0;transform:translateY(6px)}
+ to{opacity:1;transform:translateY(0)}
+}
+.hudPage.hudKeyboardOpen .hudMicAccessHint{
+ display:none!important;
+}
+@media(max-width:430px){
+ .hudPage .hudWelcome h1{font-size:clamp(43px,12vw,58px)}
+ .hudPage .hudWelcome p{font-size:10px;letter-spacing:.21em}
+ .hudPage .hudMicAccessHint{padding:8px 9px;gap:7px;min-height:53px}
+ .hudPage .hudMicAccessHint .hudMicAccessGlyph{flex-basis:32px;width:32px;height:32px;min-width:32px}
+ .hudPage .hudMicAccessHint button{min-width:82px;padding:8px 10px}
+ .hudPage .hudMicAccessHint .hudMicAccessCopy{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){
+ .hudPage .hudWelcome,.hudPage .hudWelcomePulse,
+ .hudPage .hudMicAccessHint{animation:none!important}
+}
+@media(forced-colors:active){
+ .hudPage .hudMicAccessHint{border:1px solid CanvasText;background:Canvas;color:CanvasText}
+ .hudPage .hudMicAccessHint .hudMicAccessGlyph,
+ .hudPage .hudMicAccessHint button{border:1px solid ButtonText;background:ButtonFace;color:ButtonText}
+}
+
+/* HudHud presentation engine: three real stacking contexts, not a
+   screenshot or a one-time intro. 0: luminous background/particles;
+   1: accessible dove/identity; 2: live source-backed images and
+   readable text. The background persists during typing/after fade. */
+.hudPage .hudMain{
+ position:relative;isolation:isolate;
+ background:transparent!important;
+}
+.hudPage .hudPresentationAtmosphere{
+ position:absolute;z-index:0;inset:0;
+ overflow:hidden;pointer-events:none;
+ contain:paint;
+ background:radial-gradient(ellipse 75% 55% at 50% 47%,
+  rgba(210,235,251,.37),rgba(241,248,254,.15) 45%,transparent 88%);
+}
+.hudPage .hudPresentationAura{
+ position:absolute;width:min(112vw,850px);aspect-ratio:1;
+ left:50%;top:45%;transform:translate(-50%,-50%);
+ border-radius:50%;
+ background:radial-gradient(circle at 50% 48%,
+  rgba(249,253,255,.9) 0%,rgba(206,234,255,.37) 41%,
+  rgba(220,241,249,.17) 53%,transparent 72%);
+ filter:blur(1px);
+}
+.hudPage .hudPresentationOrbit{
+ position:absolute;left:50%;top:47%;width:min(105vw,760px);
+ aspect-ratio:1.55;
+ border-radius:50%;transform:translate(-50%,-50%) rotate(-9deg);
+ border-top:1px solid rgba(135,201,235,.45);
+ border-left:1px solid rgba(160,215,240,.11);
+ box-shadow:0 -9px 34px -20px rgba(95,181,224,.65);
+}
+.hudPage .hudPresentationWave{
+ position:absolute;left:-18%;width:136%;height:29%;
+ border-radius:49% 51% 0 0 / 52% 58% 0 0;
+ transform-origin:50% 60%;
+}
+.hudPage .hudPresentationWaveFar{
+ top:67%;background:linear-gradient(170deg,
+  rgba(205,230,246,.37) 0%,rgba(223,239,243,.42) 34%,
+  rgba(246,253,250,.03) 90%);
+ transform:rotate(-7deg);
+}
+.hudPage .hudPresentationWaveNear{
+ top:74%;background:linear-gradient(173deg,
+  rgba(230,244,250,.29) 0%,rgba(219,240,239,.48) 42%,
+  rgba(255,255,255,0) 92%);
+ transform:rotate(5deg);
+}
+.hudPage .hudPresentationParticles{
+ position:absolute;inset:0;opacity:.78;
+}
+.hudPage .hudPresentationParticles>i{
+ position:absolute;display:block;border-radius:50%;
+ background:rgba(95,180,213,.82);
+ box-shadow:0 0 9px 3px rgba(146,212,236,.26);
+ animation:hudParticleHover 9s ease-in-out infinite alternate;
+ will-change:transform,opacity;
+}
+.hudPage .hudPresentationParticles>i:nth-child(3n){
+ background:rgba(82,179,135,.75);
+ box-shadow:0 0 8px 2px rgba(106,201,172,.18);
+}
+.hudPage .hudPresentationParticles>i:nth-child(4n){
+ background:rgba(245,255,255,.95);
+ box-shadow:0 0 14px 4px rgba(113,190,223,.3);
+}
+@keyframes hudParticleHover{
+ 0%{opacity:.13;transform:translate3d(-2px,9px,0) scale(.75)}
+ 48%{opacity:.95;transform:translate3d(3px,-6px,0) scale(1.12)}
+ 100%{opacity:.28;transform:translate3d(-4px,-16px,0) scale(.84)}
+}
+/* The intro is independent of textarea focus/draft state. It is faded
+   only when an actual answer scene is visible, not on every keystroke. */
+.hudPage .hudWelcome{
+ position:absolute;z-index:1;opacity:1;
+ transition:opacity .38s ease;
+}
+.hudPage .hudWelcomeWaves{display:none!important}
+.hudPage .hudFocusSurface{
+ position:relative;z-index:2;isolation:isolate;
+}
+.hudPage .hudFocusContent{
+ position:relative;z-index:3;
+}
+.hudPage .hudMain.hudHasChat .hudWelcome{
+ opacity:.12;
+}
+@supports selector(:has(*)){
+ .hudPage .hudMain:has(.hudFocusCard:not(.hudFocusIdle):not(.hudImageDismissing)) .hudWelcome{
+  opacity:0;animation:none!important;
+ }
+ .hudPage .hudMain:not(:has(.hudFocusCard:not(.hudFocusIdle):not(.hudImageDismissing))) .hudWelcome{
+  opacity:1;
+ }
+ .hudPage.hudThinking .hudMain .hudWelcome{opacity:.18!important}
+}
+.hudPage.hudKeyboardOpen .hudWelcome{
+ transform:translateY(-3%);
+}
+.hudPage .hudWelcomePulse{
+ background:linear-gradient(90deg,#80cee4,#4aa9d0,#9cdac5);
+ box-shadow:0 0 16px rgba(68,175,216,.38);
+}
+/* Every real HudHud photo uses the foreground plane. Titles and source
+   labels sit above the photograph in a distinct, high-contrast text layer.
+   There are no fabricated photos or remote decorative image loads. */
+.hudPage .hudFocusContent .hudStorySceneimage .hudStoryHero{
+ z-index:2;width:min(760px,100%);
+ border:1px solid rgba(245,252,255,.78);
+ box-shadow:0 18px 55px rgba(35,70,91,.18),
+  0 0 0 3px rgba(170,223,249,.13);
+}
+.hudPage .hudFocusContent .hudStorySceneimage .hudStoryHero>img{
+ height:min(49dvh,520px);max-height:520px;
+ object-fit:contain;
+ background:linear-gradient(145deg,#dceef0,#e6eff6);
+}
+.hudPage .hudFocusContent .hudStorySceneimage .hudStoryHeroDescription{
+ z-index:4;padding:50px clamp(14px,3vw,23px) 20px;
+ background:linear-gradient(to bottom,
+  rgba(13,35,48,0) 0%,rgba(15,37,54,.16) 25%,rgba(6,24,34,.87) 100%);
+}
+.hudPage .hudFocusContent .hudStorySceneimage .hudStoryHeroDescription strong{
+ color:#fff;font-size:clamp(16px,3.5vw,22px);
+ font-weight:650;line-height:1.36;letter-spacing:-.02em;
+}
+.hudPage .hudFocusContent .hudStorySceneimage .hudStoryHeroDescription small{
+ position:static!important;width:auto!important;height:auto!important;
+ overflow:visible!important;clip-path:none!important;
+ display:block!important;margin:4px 0 0!important;
+ color:rgba(235,250,250,.83);font-size:11px;
+ letter-spacing:.01em;white-space:normal!important;
+}
+.hudPage .hudStoryGalleryPhoto{
+ border:1px solid rgba(247,252,255,.65);
+ box-shadow:0 8px 28px rgba(29,60,81,.13);
+}
+.hudPage .hudStoryGalleryPhoto>span{
+ z-index:2;padding-top:35px!important;
+ background:linear-gradient(to bottom,transparent,rgba(11,27,37,.88));
+ font-weight:640;letter-spacing:-.014em;
+}
+.hudPage .hudStoryGalleryPhoto small{
+ color:rgba(244,253,255,.8);
+}
+/* The narrated answer remains the uppermost readable text plane. */
+.hudPage .hudFocusContent :is(.hudStoryTakeaway,.hudStoryArticle,.hudNarratedReply){
+ position:relative;z-index:3;
+}
+@media(max-width:600px){
+ .hudPage .hudPresentationAtmosphere{
+  background:radial-gradient(ellipse 85% 47% at 50% 43%,
+   rgba(200,232,255,.38),rgba(246,252,255,.11) 61%,transparent 89%);
+ }
+ .hudPage .hudPresentationWaveFar{top:67%;height:25%}
+ .hudPage .hudPresentationWaveNear{top:74%;height:24%}
+ .hudPage .hudPresentationOrbit{top:40%;width:109vw}
+ .hudPage .hudFocusContent .hudStorySceneimage .hudStoryHero>img{
+  height:min(45dvh,460px);
+ }
+ .hudPage .hudFocusContent .hudStorySceneimage .hudStoryHeroDescription{
+  padding:38px 14px 14px;
+ }
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .hudPage .hudPresentationParticles>i{
+  animation:none!important;will-change:auto;
+  opacity:.4;transform:none!important;
+ }
+ .hudPage .hudWelcome{transition:none!important}
+}
+@media(forced-colors:active){
+ .hudPage .hudPresentationAtmosphere{background:Canvas}
+ .hudPage .hudPresentationParticles,.hudPage .hudPresentationWave,
+ .hudPage .hudPresentationOrbit,.hudPage .hudPresentationAura{display:none!important}
+ .hudPage .hudFocusContent .hudStorySceneimage .hudStoryHero{
+  border:1px solid CanvasText;
+ }
+}
+
+
+/* Native always-visible escape remains tappable even if HudHud's AI request,
+ * microphone permission, or client-side router becomes unresponsive. */
+.hudPage .hudAlwaysExit{
+ position:fixed;right:clamp(13px,3vw,30px);
+ top:calc(82px + env(safe-area-inset-top,0px));
+ z-index:100;display:inline-flex;align-items:center;justify-content:center;
+ min-height:39px;padding:8px 14px;border-radius:999px;
+ border:1px solid #cbdcdb;background:#fffffff4;
+ color:#245d64!important;box-shadow:0 5px 22px #163b4b12;
+ font-weight:720;font-size:12px;line-height:1.2;text-decoration:none;
+ backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+ pointer-events:auto;
+}
+.hudPage .hudAlwaysExit:focus-visible{outline:3px solid #26839d;outline-offset:3px}
+@media(max-width:600px){
+ .hudPage .hudAlwaysExit{
+  top:calc(77px + env(safe-area-inset-top,0px));
+  right:12px;min-height:39px;padding:8px 12px;font-size:11px;
+ }
+}
+@media(forced-colors:active){
+ .hudPage .hudAlwaysExit{border-color:CanvasText;background:Canvas;color:CanvasText!important;box-shadow:none}
+}
+
+/* One small request-status chip, never two stacked notices behind the composer.
+   Reserve normal flow space above the input and keep typing unobstructed. */
+.hudPage .hudComposerArea .hudRequestNotice{
+ display:table;max-width:100%;margin:0 auto 10px;padding:7px 13px;
+ border:1px solid rgba(179,208,204,.6);border-radius:999px;
+ background:rgba(249,253,253,.94);color:#4b686a;
+ font-size:12px;font-weight:550;line-height:1.4;text-align:center;
+ box-shadow:0 4px 16px rgba(17,56,62,.045);
+ -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+}
+.hudPage.hudKeyboardOpen .hudComposerArea .hudRequestNotice{display:none}
+@media(max-width:430px){
+ .hudPage .hudComposerArea .hudRequestNotice{
+  font-size:11px;padding:7px 10px;margin-bottom:8px;
+ }
+}
+@media(forced-colors:active){
+ .hudPage .hudComposerArea .hudRequestNotice{
+  border-color:CanvasText;background:Canvas;color:CanvasText;box-shadow:none;
+ }
+}
+
+/* Companion landing: branded art even before the first answer, never a blank stage. */
+.hudPage .hudWelcomeBird{position:relative;display:block;width:clamp(92px,17vw,158px);
+ height:clamp(95px,20vh,176px);object-fit:contain;margin:0 auto 6px;
+ filter:drop-shadow(0 12px 21px #755ea84a);animation:hudWelcomeBirdDrift 5.5s ease-in-out infinite}
+@keyframes hudWelcomeBirdDrift{50%{transform:translateY(-8px)}}
+@media(prefers-reduced-motion:reduce){.hudPage .hudWelcomeBird{animation:none!important}}
+
+/* Accessible transcript review; only a tiny label remains beside the
+   microphone. No permanent toolbar border or extra desktop panel. */
+.hudPage .hudComposerArea>.hhrRoot{position:absolute;bottom:calc(100% + 6px);right:clamp(18px,4vw,46px);z-index:36;max-width:calc(100% - 35px)}
+.hudPage .hudComposerArea>.hhrRoot .hhrOpen{background:rgba(247,251,249,.58);border-color:transparent;box-shadow:none;color:#587a65}
+.hudPage .hudComposerArea>.hhrRoot .hhrPanel{z-index:37}
+@media(max-width:600px){.hudPage .hudComposerArea>.hhrRoot{right:12px;bottom:calc(100% + 3px)}}
+
+/* The always-available voice state rests just above the HudHud composer.
+ * Open controls are capped in height so the conversation remains visible. */
+.hudPage .hudComposerArea>.hhrRoot{right:clamp(16px,3vw,34px);bottom:calc(100% + 4px);
+ z-index:45;max-width:calc(100% - 28px)}
+.hudPage .hudComposerArea>.hhrRoot .hhrOpen{border:0;box-shadow:none;
+ background:transparent;color:#64816f;padding:3px 7px;font-size:11px}
+.hudPage .hudComposerArea>.hhrRoot .hhrOpen:hover,
+.hudPage .hudComposerArea>.hhrRoot .hhrOpen[aria-expanded="true"]{background:#e5f2eb9c}
+.hudPage .hudComposerArea>.hhrRoot .hhrPanel{z-index:46;max-height:min(52dvh,405px)}
+@media(max-width:600px){.hudPage .hudComposerArea>.hhrRoot{right:12px;bottom:calc(100% + 2px)}}

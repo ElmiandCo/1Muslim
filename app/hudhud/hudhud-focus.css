@@ -1,6 +1,6 @@
 /* HudHud focus canvas — latest response is the only visible object. */
 .hudPage .hudMain{display:flex;min-height:0;align-items:stretch;justify-content:center;flex:1;overflow:hidden}
-.hudFocusSurface{position:relative;flex:1;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;padding:clamp(16px,4vh,38px) clamp(14px,4.8vw,36px);overflow:hidden;touch-action:pan-y;background:transparent}
+.hudFocusSurface{position:relative;flex:1;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;padding:clamp(16px,4vh,38px) clamp(14px,4.8vw,36px);overflow:hidden;touch-action:auto;background:transparent}
 .hudFocusCard{position:relative;z-index:1;width:min(790px,100%);max-height:100%;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;padding:clamp(20px,3.8vw,36px);border-radius:25px;background:transparent;color:#243b32;animation:hudFocusEnter .96s cubic-bezier(.2,.72,.19,1) both;transition:opacity 3s ease,transform .82s cubic-bezier(.2,.7,.2,1)}
 /* HudHud response canvas intentionally has no animated outline or visible border. */
 .hudFocusCard::before{content:none!important;display:none!important}
@@ -21,6 +21,11 @@
 @keyframes hudFocusBorderBloom{0%{opacity:0;transform:scaleX(.08) scaleY(.96)}16%{opacity:1;transform:scaleX(1) scaleY(1)}82%{opacity:1;transform:none}100%{opacity:0;transform:none}}
 @keyframes hudFocusBorderLeft{0%{opacity:0;transform:translateX(-70px) scaleX(.5)}16%{opacity:1;transform:translateX(0) scaleX(1)}82%{opacity:1;transform:none}100%{opacity:0;transform:none}}
 @keyframes hudFocusLoad{0%{background-position:190%}100%{background-position:-190%}}
+.hudFocusImageGallery{width:100%;min-width:0;max-width:100%}
+.hudFocusImageStrip{display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+.hudFocusImageStrip::-webkit-scrollbar{display:none}
+.hudFocusImageStrip>.hudFocusImageButton{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always}
+.hudFocusImageHint{text-align:center;color:#809387;font-size:11px;padding-top:10px}
 .hudFocusImageButton{display:block;width:100%;padding:0;border:0;background:transparent;text-align:left;cursor:pointer;color:inherit}
 .hudFocusImageButton>img{display:block;width:100%;max-height:min(55dvh,540px);object-fit:contain;border-radius:16px;background:#f6f8f6}
 .hudFocusImageButton>span{display:block;padding:10px 4px 1px;font-size:14px;font-weight:700;color:#263a30;line-height:1.45}
@@ -76,68 +81,236 @@
 @media(max-width:600px){.hudFocusContent .hudReplyXL{font-size:clamp(29px,8.8vw,40px)!important}.hudFocusContent .hudReplyL{font-size:clamp(22px,6.5vw,32px)!important}.hudTopWebsite{gap:10px}}
 @media(prefers-reduced-motion:reduce){.hudNarratedLead{animation:none!important}}
 
-
-/* HudHud response scale: fill the available quiet canvas with short replies;
-   retain compact typography for paragraphs, history, cards and verse content. */
-.hudFocusCard:has(.hudReplyCentered){width:min(920px,100%);text-align:center}
-.hudFocusContent .hudNarratedReply.hudReplyCentered{
- margin-inline:auto;max-width:100%;text-align:center;text-wrap:balance;line-height:1.24;
-}
-.hudFocusContent .hudNarratedReply.hudReplySolo{
- font-size:clamp(92px,39vw,236px)!important;line-height:1.32!important;
- font-weight:750!important;letter-spacing:-.065em;overflow-wrap:anywhere;
-}
-.hudFocusContent .hudNarratedReply.hudReplyXL{
- font-size:clamp(38px,8.4vw,70px)!important;line-height:1.25!important;
- font-weight:680!important;letter-spacing:-.05em;
-}
-.hudFocusContent .hudNarratedReply.hudReplyL{
- font-size:clamp(30px,5.7vw,49px)!important;line-height:1.37!important;
- font-weight:450!important;letter-spacing:-.036em;
-}
-.hudFocusContent .hudNarratedReply.hudReplyM{
- font-size:clamp(21px,3.8vw,33px)!important;line-height:1.5!important;
-}
-.hudFocusContent .hudNarratedReply.hudReplyStandard{
- font-size:clamp(16px,2.3vw,20px)!important;line-height:1.7!important;
- font-weight:430!important;max-width:66ch;letter-spacing:-.012em;
-}
-/* Short-answer emphasis is stable for each message, never an animated hue
-   applied to sacred text. Accent follows the selected user color. */
-.hudFocusSurface{--hud-focus-accent:#285d42}
-.hudFocusSurface[data-accent="blue"]{--hud-focus-accent:#236caa}
-.hudFocusSurface[data-accent="gray"]{--hud-focus-accent:#566971}
-.hudFocusSurface[data-accent="yellow"]{--hud-focus-accent:#997006}
-.hudFocusSurface[data-accent="red"]{--hud-focus-accent:#b53242}
-.hudFocusContent .hudNarratedReply.hudReplyAccent{color:var(--hud-focus-accent)!important}
-.hudFocusContent .hudNarratedReply.hudReplyAccent span{color:inherit}
-.hudFocusContent .hudReplyCentered:not(.hudReplyAccent) .hudNarratedLead{color:#254333;font-weight:620}
-.hudFocusContent .hudReplyCentered:not(.hudReplyAccent) span:not(.hudNarratedLead){color:#84948a}
-.hudFocusCard:has(.hudReplySolo){overflow-y:hidden}
-.hudAccentOptions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 15px}
-.hudAccentOptions button{
- height:40px;min-width:42px;padding:0 12px;border-radius:999px;
- background:#f8faf9;border:1px solid #dce8df;color:#2a4535;font-size:12px;font-weight:650;
-}
-.hudAccentOptions button[aria-pressed="true"]{border:2px solid #224e37;box-shadow:0 0 0 2px #a3bbaa55}
-.hudAccentOptions button[data-accent="blue"]{background:#dcefff;color:#19598a}
-.hudAccentOptions button[data-accent="gray"]{background:#e6ecef;color:#344e5b}
-.hudAccentOptions button[data-accent="yellow"]{background:#fff0ba;color:#654900}
-.hudAccentOptions button[data-accent="red"]{background:#ffe2e5;color:#913039}
-@media(max-width:600px){
- .hudFocusSurface{padding:14px 12px 20px}
- .hudFocusCard:has(.hudReplyCentered){padding:9px 6px 18px;width:100%}
- .hudFocusContent .hudNarratedReply.hudReplySolo{font-size:clamp(92px,39vw,178px)!important;line-height:1.25!important}
- .hudFocusContent .hudNarratedReply.hudReplyXL{font-size:clamp(36px,8.4vw,56px)!important}
- .hudFocusContent .hudNarratedReply.hudReplyL{font-size:clamp(27px,7.3vw,42px)!important}
- .hudFocusContent .hudNarratedReply.hudReplyM{font-size:clamp(20px,5.6vw,30px)!important}
- .hudFocusContent .hudNarratedReply.hudReplyStandard{font-size:clamp(16px,4.2vw,19px)!important}
-}
-@media(max-height:680px){
- .hudFocusContent .hudNarratedReply.hudReplySolo{font-size:clamp(72px,29vw,144px)!important}
- .hudFocusContent .hudNarratedReply.hudReplyXL{font-size:clamp(29px,7vw,48px)!important}
- .hudFocusContent .hudNarratedReply.hudReplyL{font-size:clamp(24px,5.5vw,37px)!important}
+/* Cinematic photo dismissal. Keep the stage in the DOM for precisely two
+   seconds; no changes to normal text, Qur'an, hadith or search answers. */
+.hudFocusCard.hudImageDismissing{
+ animation:none!important;
+ opacity:0!important;
+ transform:translate3d(0,12px,0) scale(.985)!important;
+ filter:blur(2px)!important;
+ pointer-events:none!important;
+ transition:opacity 2s ease-in-out,transform 2s cubic-bezier(.2,.75,.2,1),filter 2s ease!important;
 }
 @media(prefers-reduced-motion:reduce){
- .hudFocusContent .hudNarratedReply span{animation:none!important}
+ .hudFocusCard.hudImageDismissing{
+  transition:none!important;transform:none!important;filter:none!important;
+ }
+}
+
+
+/* Always-present, locally hosted thematic image; shared by Search Home and
+   /hudhud through HudHudFocusStage. These are decorative, not cited evidence.
+   Keep Arabic, source links and voice-highlight text fully readable. */
+.hudFocusCard>.hudAmbientVisual{
+ position:absolute;inset:0;overflow:hidden;z-index:0;border-radius:inherit;
+ pointer-events:none;isolation:isolate;
+ background-image:var(--hudAmbientDay);background-size:cover;background-position:center;
+ opacity:.4;
+ -webkit-mask-image:linear-gradient(180deg,#000 0%,#000 58%,transparent 100%);
+ mask-image:linear-gradient(180deg,#000 0%,#000 58%,transparent 100%);
+}
+.hudFocusCard>.hudAmbientVisual:after{
+ content:"";position:absolute;inset:0;
+ background:linear-gradient(180deg,rgba(255,255,255,.45),rgba(255,255,255,.78) 70%,#fff);
+}
+.hudFocusCard>.hudFocusContent{position:relative;z-index:1}
+@media(prefers-color-scheme:dark){
+ .hudPage:not(.hudDay) .hudFocusCard>.hudAmbientVisual{background-image:var(--hudAmbientNight)}
+ .hudPage:not(.hudDay) .hudFocusCard>.hudAmbientVisual:after{
+  background:linear-gradient(180deg,rgba(12,25,29,.6),rgba(12,25,29,.8) 72%,#101c1d)
+ }
+}
+.smhNight .hudFocusCard>.hudAmbientVisual{background-image:var(--hudAmbientNight)}
+.smhNight .hudFocusCard>.hudAmbientVisual:after{
+ background:linear-gradient(180deg,rgba(12,25,29,.6),rgba(12,25,29,.8) 72%,#101c1d)
+}
+@media(prefers-reduced-motion:reduce){
+ .hudFocusCard>.hudAmbientVisual{animation:none!important;transition:none!important}
+}
+@media(forced-colors:active){
+ .hudFocusCard>.hudAmbientVisual{display:none}
+}
+
+/* HudHud full-screen welcome-card language: a real photo/illustration card
+   behind a solid, independently scrollable paper response card. Never wash
+   paragraphs over a photograph. This class is opt-in: Search/Profile keep
+   their original presentation and audio/photo lifecycle. */
+.hudPage .hudFocusSurface.hudWelcomeDeckLayout{
+ padding:clamp(8px,1.8vh,18px) clamp(11px,3vw,26px);
+ align-items:center;justify-content:center;
+}
+.hudPage .hudWelcomeDeckLayout .hudCardStack{
+ width:min(805px,100%);max-height:100%;
+ padding:10px clamp(9px,2vw,18px) 17px;
+ border:0;border-radius:24px;background:transparent;
+ overflow-x:hidden;overflow-y:auto;
+}
+.hudPage .hudWelcomeDeckLayout .hudCardStack>.hudAmbientVisual{display:none!important}
+.hudPage .hudWelcomeDeckLayout .hudDeckPhotoCard{
+ position:relative;z-index:0;display:block;overflow:hidden;isolation:isolate;
+ width:calc(100% - 13px);height:clamp(170px,27dvh,292px);
+ margin:3px auto 0;border-radius:clamp(21px,4vw,33px);
+ border:1px solid rgba(232,244,243,.8);
+ box-shadow:0 16px 43px rgba(18,47,51,.15);
+ transform:rotate(-1.35deg);
+ background:#d7e8ea;
+}
+.hudPage .hudWelcomeDeckLayout .hudDeckPhotoCard::after{
+ content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+ background:linear-gradient(180deg,rgba(6,34,40,.47),transparent 43%,rgba(8,41,44,.2));
+}
+.hudPage .hudWelcomeDeckLayout .hudDeckPhotoCard>img{
+ display:block;width:100%;height:100%;object-fit:cover;object-position:center;
+ animation:hudDeckSlideImageSwap .65s cubic-bezier(.19,.76,.2,1) both;
+}
+@keyframes hudDeckSlideImageSwap{
+ from{opacity:.3;filter:blur(9px);transform:scale(1.035)}
+ to{opacity:1;filter:blur(0);transform:scale(1)}
+}
+.hudPage .hudWelcomeDeckLayout .hudDeckPhotoLabel,
+.hudPage .hudWelcomeDeckLayout .hudDeckPhotoCredit{
+ position:absolute;z-index:2;left:clamp(18px,4vw,30px);
+ font-size:10px;font-weight:730;letter-spacing:.18em;line-height:1.3;
+ color:#fff;text-shadow:0 1px 5px rgba(0,0,0,.45);
+}
+.hudPage .hudWelcomeDeckLayout .hudDeckPhotoLabel{top:19px}
+.hudPage .hudWelcomeDeckLayout .hudDeckPhotoCredit{
+ bottom:16px;font-size:10px;font-weight:500;letter-spacing:.01em;
+}
+.hudPage .hudWelcomeDeckLayout .hudCardStack>.hudFocusContent{
+ position:relative;z-index:2;
+ width:calc(100% - clamp(4px,2vw,20px));
+ min-width:0;margin:-clamp(86px,12dvh,132px) auto 0;
+ padding:clamp(21px,4vw,38px) clamp(17px,4vw,38px);
+ border-radius:clamp(22px,4vw,32px);
+ border:1px solid rgba(227,236,231,.98);
+ background:rgba(255,255,255,.985)!important;color:#19352d!important;
+ box-shadow:0 24px 65px rgba(19,51,51,.17),0 3px 12px rgba(16,53,42,.055);
+ -webkit-backdrop-filter:none;backdrop-filter:none;
+}
+.hudPage .hudWelcomeDeckLayout .hudCardStack .hudStoryScene{
+ color:#1f3d35;max-height:none;min-height:0;
+}
+.hudPage .hudWelcomeDeckLayout .hudCardStack .hudStoryArticle{
+ gap:12px;
+}
+.hudPage .hudWelcomeDeckLayout .hudCardStack .hudStoryArticleLabel{
+ font-size:11px;letter-spacing:.16em;color:#287d69;font-weight:780;
+}
+.hudPage .hudWelcomeDeckLayout .hudCardStack .hudStoryArticleScroll{
+ max-height:min(42dvh,450px);min-height:0;
+ padding:5px clamp(4px,1vw,12px) 8px 13px;
+ border-radius:12px;
+ scrollbar-color:rgba(61,128,100,.3) transparent;
+}
+.hudPage .hudWelcomeDeckLayout .hudCardStack .hudStoryArticleSentence{
+ color:#243e37!important;font-size:clamp(17px,2.9vw,22px);
+ line-height:1.63!important;
+}
+.hudPage .hudWelcomeDeckLayout .hudCardStack .hudStoryArticleSentence.hudStoryArticleSpoken{
+ background:#e8f5ef!important;color:#155e49!important;
+}
+.hudPage .hudWelcomeDeckLayout .hudCardStack .hudStoryWordActive{
+ color:#09654d!important;background:rgba(50,153,117,.16)!important;
+}
+.hudPage .hudWelcomeDeckLayout .hudCardStack .hudStoryArticleHint{
+ color:#657d75;font-size:11px;
+}
+.hudPage .hudWelcomeDeckLayout .hudCardStack .hudStoryHadith blockquote,
+.hudPage .hudWelcomeDeckLayout .hudCardStack .hudStoryNarration{
+ color:#213e34!important;
+}
+.hudPage .hudWelcomeDeckLayout .hudCardStack .hudStoryTakeaway{
+ color:#143c32!important;
+}
+/* Source images and three-photo swipe grids remain the foreground hero:
+   don't waste room on a second decorative image or white-paper wrapper. */
+.hudPage .hudWelcomeDeckLayout .hudCardStack.hudCardMediaScene>.hudDeckPhotoCard{
+ display:none;
+}
+.hudPage .hudWelcomeDeckLayout .hudCardStack.hudCardMediaScene>.hudFocusContent{
+ width:100%;margin:0;padding:3px 0 14px;border:0;border-radius:0;
+ background:transparent!important;box-shadow:none;
+}
+@media(max-width:600px){
+ .hudPage .hudFocusSurface.hudWelcomeDeckLayout{padding:6px 8px 12px}
+ .hudPage .hudWelcomeDeckLayout .hudCardStack{padding:5px 7px 13px;border-radius:20px}
+ .hudPage .hudWelcomeDeckLayout .hudDeckPhotoCard{
+  width:calc(100% - 9px);height:clamp(158px,24dvh,230px);
+  border-radius:22px;transform:rotate(-.9deg);
+ }
+ .hudPage .hudWelcomeDeckLayout .hudCardStack>.hudFocusContent{
+  width:calc(100% - 6px);margin-top:-clamp(69px,10dvh,95px);
+  padding:clamp(18px,4vw,25px) clamp(17px,4.2vw,26px);
+  border-radius:23px;
+ }
+ .hudPage .hudWelcomeDeckLayout .hudCardStack .hudStoryArticleScroll{
+  max-height:min(40dvh,365px);padding:3px 3px 7px 11px;
+ }
+ .hudPage .hudWelcomeDeckLayout .hudCardStack .hudStoryArticleSentence{
+  font-size:clamp(16.5px,4.35vw,20px);line-height:1.6!important;
+  padding:6px 8px;margin-bottom:12px;
+ }
+ .hudPage .hudWelcomeDeckLayout .hudCardStack .hudStoryArticleHint{
+  line-height:1.4;
+ }
+}
+@media(max-height:690px){
+ .hudPage .hudWelcomeDeckLayout .hudDeckPhotoCard{height:130px}
+ .hudPage .hudWelcomeDeckLayout .hudCardStack>.hudFocusContent{margin-top:-65px;padding-top:16px;padding-bottom:16px}
+ .hudPage .hudWelcomeDeckLayout .hudCardStack .hudStoryArticleScroll{max-height:35dvh}
+}
+@media(prefers-reduced-motion:reduce){
+ .hudPage .hudWelcomeDeckLayout .hudDeckPhotoCard{transform:none!important}
+}
+@media(forced-colors:active){
+ .hudPage .hudWelcomeDeckLayout .hudCardStack>.hudFocusContent{
+  background:Canvas!important;color:CanvasText!important;border:1px solid CanvasText;
+ }
+ .hudPage .hudWelcomeDeckLayout .hudCardStack .hudStoryArticleSentence{
+  color:CanvasText!important;
+ }
+ .hudPage .hudWelcomeDeckLayout .hudCardStack .hudStoryArticleSentence.hudStoryArticleSpoken{
+  background:Highlight!important;color:HighlightText!important;
+ }
+}
+
+/* Narration and imagery advance together, but user scroll / keyboard / media
+   controls never animate. The illustration can update without moving cards. */
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .hudPage .hudWelcomeDeckLayout .hudDeckPhotoCard>img{
+  animation:none!important;filter:none!important;transform:none!important;
+ }
+}
+
+/* When the narration has no trustworthy topic-matched picture, display the
+   content as a clean standalone card. Never leave a negative overlapping
+   margin intended for a missing photograph. */
+.hudPage .hudWelcomeDeckLayout .hudCardStack.hudNoVisualCard>.hudFocusContent{
+ margin-top:0!important;
+ width:100%;
+}
+@media(prefers-reduced-motion:reduce){
+ .hudPage .hudWelcomeDeckLayout .hudCardStack.hudNoVisualCard>.hudFocusContent{
+  animation:none!important;
+ }
+}
+
+/* Standalone HudHud fallback canvas; never allow a single long word to
+ * overflow its safe scroll region. Does not style Qur'an or hadith cards. */
+.hudFocusContent .hudNarratedReply.hudReplyCentered{
+ max-width:100%;margin-inline:auto;text-align:center;text-wrap:balance;
+ overflow-wrap:anywhere;word-break:normal;
+}
+.hudFocusContent .hudNarratedReply.hudReplySolo{
+ font-size:clamp(32px,9vw,76px)!important;line-height:1.24!important;
+ font-weight:720!important;letter-spacing:-.04em;
+}
+.hudFocusContent .hudNarratedReply.hudReplySoloLong{
+ font-size:clamp(24px,6vw,48px)!important;line-height:1.32!important;
+ font-weight:680!important;letter-spacing:-.025em;
+}
+.hudFocusContent .hudNarratedReply.hudReplyBrief{
+ font-size:clamp(25px,6.5vw,52px)!important;line-height:1.33!important;
+ font-weight:650!important;letter-spacing:-.025em;
 }

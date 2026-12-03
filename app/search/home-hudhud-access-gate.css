@@ -1,0 +1,215 @@
+/* New-level welcome design for the /search first-entry decision.
+ * This is an actual decision screen, NOT a checkout or a second Home route.
+ * Distinct namespace keeps global Search, HudHud and Profile untouched. */
+.hgeScreen{
+ box-sizing:border-box;position:relative;isolation:isolate;
+ min-height:100dvh;padding:clamp(18px,3.6vw,36px) max(16px,calc((100vw - 1040px)/2)) 22px;
+ background:radial-gradient(ellipse at 71% 27%,#e4f0ee 0%,#ffffff 50%,#f7faf9 100%);
+ color:#12372e;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;
+}
+.hgeScreen *{box-sizing:border-box}
+.hgeScreen::before{content:"";pointer-events:none;position:absolute;z-index:-1;left:-10%;right:-10%;top:16%;height:62%;background:radial-gradient(ellipse,#d9e9e4ab,transparent 68%);filter:blur(28px)}
+.hgeHeader{width:min(920px,100%);margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:58px}
+.hgeBrand{display:flex;align-items:center;gap:12px;color:#102b28;font-weight:850;font-size:clamp(24px,3.5vw,31px);letter-spacing:-.06em;white-space:nowrap}
+.hgeBrand small{color:#8d9993;font-size:.8em;font-weight:750}
+.hgeBrandOne{font-size:24px;border:2px solid #1d4e48;border-radius:50%;width:47px;height:47px;display:grid;place-items:center;line-height:1;font-weight:760;letter-spacing:0}
+.hgeLabel{display:inline-flex;align-items:center;gap:10px;color:#687d77;font-size:11px;letter-spacing:.24em;font-weight:810;white-space:nowrap}
+.hgeLabel i,.hgeEyebrow i{width:9px;height:9px;border-radius:50%;background:#d55260;box-shadow:0 0 0 6px #d5526020}
+.hgeInner{width:min(790px,100%);margin:12px auto 0}
+.hgeVoice{display:flex;align-items:center;gap:11px;min-height:52px;color:#24584e;font-weight:820;font-size:13px;letter-spacing:.2em}
+.hgeVoice em{font-style:normal;color:#8b9a94;font-size:11px;font-weight:680}
+.hgeVoiceButton{margin-left:auto;min-height:42px;border:1px solid #a8c8bf;border-radius:999px;padding:9px 18px;background:#f3faf8b8;color:#245b50;font:700 13px system-ui,sans-serif;letter-spacing:0;cursor:pointer}
+.hgeWave{display:inline-flex;height:30px;gap:4px;align-items:center}
+.hgeWave i{width:4px;height:8px;border-radius:6px;background:#267d69}
+.hgeWave i:nth-child(2){height:21px}.hgeWave i:nth-child(3){height:29px}.hgeWave i:nth-child(4){height:16px}
+.hgeWaveSpeaking i{animation:hgeSpeak 920ms ease-in-out infinite alternate}
+.hgeWaveSpeaking i:nth-child(2){animation-delay:160ms}.hgeWaveSpeaking i:nth-child(3){animation-delay:320ms}.hgeWaveSpeaking i:nth-child(4){animation-delay:460ms}
+@keyframes hgeSpeak{from{scale:1 .4}to{scale:1 1}}
+.hgeDeck{position:relative;isolation:isolate;min-height:clamp(315px,44vw,430px);margin:17px auto 0;width:min(720px,100%)}
+.hgeDeck::before{content:"";position:absolute;inset:11% -1% 7%;background:radial-gradient(ellipse,#3c746734,transparent 70%);filter:blur(22px);z-index:-1}
+.hgePhotoCard{position:absolute;left:5%;top:5%;width:72%;height:76%;border-radius:32px;overflow:hidden;transform:rotate(-4deg);background:linear-gradient(145deg,#597f72,#becfc6);border:1px solid #ffffffb5;box-shadow:0 17px 48px #294d4540}
+.hgePhotoCard::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,transparent 20%,#092e28a9)}
+.hgePhotoCard>img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 35%}
+.hgePhotoFallback{height:100%;width:100%;display:grid;place-items:center;font-size:clamp(22px,6vw,55px);font-weight:800;letter-spacing:-.06em;color:#fff8}
+.hgePhotoText{position:absolute;z-index:2;bottom:19px;left:24px;color:#fff;display:flex;flex-direction:column;gap:4px;text-shadow:0 2px 10px #0005}
+.hgePhotoText small{font-size:11px;letter-spacing:.2em;font-weight:850}.hgePhotoText strong{font-size:clamp(23px,4vw,35px);letter-spacing:-.05em;line-height:1.1}
+.hgePhotoText em{font-size:12px;font-style:normal;font-weight:600}
+.hgeQuranCard{position:absolute;right:1%;bottom:3%;z-index:3;width:69%;min-height:60%;padding:clamp(21px,3vw,34px);border-radius:29px;background:#fffffff2;transform:rotate(5deg);box-shadow:0 19px 52px #27463c35;border:1px solid #f6f9f7;display:flex;flex-direction:column;justify-content:center;gap:9px}
+.hgeQuranCard>span{color:#2b7663;font-size:11px;font-weight:850;letter-spacing:.25em}
+.hgeArabic{margin:4px 0 0;font-size:clamp(24px,4.9vw,43px);font-family:serif;line-height:1.85;color:#183a32;text-align:center}
+.hgeTranslation{font-family:Georgia,"Times New Roman",serif;font-size:clamp(14px,2.3vw,22px);font-style:italic;line-height:1.42;margin:0;color:#24453d}
+.hgeQuranCard>small{color:#71837c;font-size:11px;line-height:1.55}
+.hgeDecision{max-width:720px;margin:0 auto;text-align:center}
+.hgeEyebrow{display:inline-flex;align-items:center;gap:15px;color:#31695a;letter-spacing:.19em;font-weight:820;font-size:11px;line-height:1.5}
+.hgeEyebrow i{background:#22896a;box-shadow:0 0 0 6px #268c6b18}
+.hgeDecision h1{font-size:clamp(32px,5.1vw,50px);letter-spacing:-.064em;line-height:1.12;font-weight:840;margin:13px auto}
+.hgeDecision h1:focus{outline:none}
+.hgeDecision>p:not(.hgeFootnote){font-size:clamp(15px,2.3vw,19px);color:#516960;line-height:1.5;max-width:640px;margin:13px auto 24px}
+.hgeSpeech{border-top:1px solid #d7e3df;padding:15px 4px 19px}
+.hgeSpeech>span{font-size:11px;color:#617d75;font-weight:820;letter-spacing:.22em}
+.hgeSpeech>p{margin:9px auto 0;color:#2d4840;font-size:clamp(16px,2.2vw,20px);line-height:1.42;max-width:590px}
+.hgeDecisions{display:grid;gap:12px;margin:9px auto 0;max-width:690px}
+.hgeDecisions>button{min-height:65px;border-radius:999px;font-family:inherit;font-size:clamp(16px,2.5vw,23px);font-weight:790;cursor:pointer;transition:transform .2s ease,box-shadow .2s ease}
+.hgeDecisions>button:active{transform:scale(.987)}
+.hgeYes{border:1px solid #136146;background:linear-gradient(110deg,#1f7d60,#075d42);color:#fff;box-shadow:0 13px 29px #076b4a2a;display:flex;align-items:center;justify-content:space-between;padding:8px 25px}
+.hgeYes span{flex:1}.hgeYes b{font-size:28px;font-weight:500}
+.hgeNo{border:1.5px solid #759d93;background:#ffffffa8;color:#0e6047}
+.hgeFootnote{margin:17px auto 8px;color:#6d8079;font-size:12px;line-height:1.55;max-width:600px}
+.hgeFooter{display:flex;justify-content:space-between;gap:10px;width:min(920px,100%);margin:27px auto 0;color:#85948e;font-size:10px;font-weight:800;letter-spacing:.19em}
+.hgeScreen button:focus-visible{outline:3px solid #b98b42;outline-offset:3px}
+@media(max-width:560px){
+ .hgeScreen{padding:15px 16px 26px}
+ .hgeHeader{min-height:48px;gap:10px;align-items:flex-start;flex-wrap:wrap}
+ .hgeBrand{font-size:25px}.hgeBrandOne{width:38px;height:38px;font-size:20px}
+ .hgeLabel{font-size:9px;letter-spacing:.15em;padding-top:10px}
+ .hgeInner{margin:12px auto 0}
+ .hgeVoice{font-size:10px;letter-spacing:.13em;gap:7px}
+ .hgeVoiceButton{font-size:11px;padding:8px 12px;min-height:36px}
+ .hgeDeck{min-height:clamp(286px,85vw,355px);margin-top:9px}
+ .hgePhotoCard{left:3%;top:7%;width:73%;height:78%;border-radius:24px}
+ .hgePhotoText{left:14px;bottom:17px}
+ .hgeQuranCard{width:71%;right:0;bottom:4%;border-radius:22px;padding:17px;min-height:62%}
+ .hgeQuranCard>span{font-size:9px;letter-spacing:.16em}
+ .hgeArabic{font-size:clamp(21px,6.1vw,29px);line-height:1.75}
+ .hgeTranslation{font-size:clamp(13px,3.6vw,16px)}
+ .hgeQuranCard>small{font-size:9px}
+ .hgeDecision h1{font-size:clamp(29px,8vw,38px);margin:10px auto}
+ .hgeDecision>p:not(.hgeFootnote){font-size:14px;margin:10px auto 16px}
+ .hgeSpeech{padding:13px 5px 16px}.hgeSpeech>p{font-size:16px}
+ .hgeDecisions>button{min-height:59px;font-size:18px}
+ .hgeFooter{margin-top:24px;font-size:9px;letter-spacing:.08em}
+}
+@media(max-height:710px) and (max-width:560px){
+ .hgeDeck{min-height:256px}
+ .hgePhotoCard{height:75%}
+ .hgeQuranCard{min-height:64%}
+ .hgeSpeech{padding:10px 4px}
+}
+@media(prefers-reduced-motion:reduce){
+ .hgeWaveSpeaking i{animation:none}
+ .hgeDecisions>button{transition:none}
+ .hgePhotoCard,.hgeQuranCard{transform:none}
+}
+@media(forced-colors:active){
+ .hgeScreen{background:Canvas;color:CanvasText}
+ .hgeYes,.hgeNo,.hgeQuranCard{background:Canvas;color:CanvasText;border:1px solid CanvasText}
+ .hgeDecisions>button:focus-visible{outline:3px solid Highlight}
+}
+
+/* Preflight is a calm branded bridge, not a flash of an interactive Home
+   (which could start its microphone before the choice is answered). */
+.hgeChecking{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;min-height:100dvh;background:#fff;color:#24443a;font-family:system-ui,-apple-system,sans-serif}
+.hgeChecking>span{font-size:clamp(31px,6vw,46px);font-weight:830;letter-spacing:-.05em}
+.hgeChecking>span small{font-size:.65em;color:#879a91}
+.hgeChecking>p{font-size:13px;letter-spacing:.1em;color:#82928b}
+
+
+/* 1Muslim.Live Home visual language on the MEMBER access decision.
+ * Content order is now: familiar brand → voice → choices → quiet story art.
+ * Both paths remain accessible without a payment or a scroll past the image. */
+.hgeScreen{
+ background:linear-gradient(180deg,#fff 0%,#f9fcfb 75%,#fff 100%);
+ color:#19372f;
+}
+.hgeScreen::before{display:none}
+.hgeHeader{
+ width:min(920px,100%);min-height:49px;
+ border-bottom:1px solid #edf3f0;
+}
+.hgeBrand{font-size:clamp(22px,3.4vw,27px);gap:4px;letter-spacing:-.065em}
+.hgeBrand small{color:#b18e58;font-size:.56em;font-weight:730;letter-spacing:-.035em}
+.hgeBrandOnline{
+ width:8px;height:8px;background:#19b879;border-radius:50%;
+ align-self:end;margin:0 0 5px 1px;box-shadow:0 0 0 4px #19b87916;
+}
+.hgeLabel{color:#67847d;font-size:10px;letter-spacing:.14em}
+.hgeLabel i{background:#19aa72;box-shadow:0 0 0 4px #19aa721c}
+.hgeInner{width:min(790px,100%);margin-top:4px}
+.hgeVoice{min-height:39px;font-size:11px;letter-spacing:.08em}
+.hgeVoiceButton{min-height:34px;padding:6px 12px;font-size:11px}
+.hgeDecision{
+ max-width:790px;text-align:left;
+ background:#fff;border:1px solid #e1ece7;
+ border-radius:22px;padding:clamp(14px,2.2vw,23px);
+ box-shadow:0 7px 25px #1a493410;
+}
+.hgeEyebrow{font-size:10px;letter-spacing:.11em}
+.hgeDecision h1{
+ font-size:clamp(26px,4.2vw,37px);margin:9px 0 6px;letter-spacing:-.055em;
+}
+.hgeDecision>p:not(.hgeFootnote){font-size:clamp(13px,1.6vw,16px);margin:0 0 13px;max-width:640px}
+.hgeSpeech{display:none}
+.hgeDecisions{
+ display:grid;grid-template-columns:1fr 1fr;gap:9px;
+ margin:0;max-width:none;
+}
+.hgeDecisions>button{
+ min-height:50px;border-radius:16px;font-size:clamp(13px,1.6vw,16px);
+ box-shadow:none;
+}
+.hgeYes{padding:8px 13px;justify-content:center}
+.hgeYes b{font-size:20px;margin-left:8px}
+.hgeNo{border:1px solid #b5d7c9;background:#f2faf6;color:#176548}
+.hgeFootnote{max-width:none;margin:9px 0 0;font-size:11px;line-height:1.45;color:#61786e}
+.hgeDeck{margin:11px auto 0;height:clamp(210px,32vw,315px);min-height:clamp(210px,32vw,315px);width:100%}
+.hgeDeck::before{display:none}
+.hgePhotoCard{
+ inset:0;left:0;top:0;width:100%;height:100%;
+ transform:none!important;border-radius:23px;
+ border:1px solid #e3eeea;box-shadow:0 7px 24px #143d2b19;
+}
+.hgePhotoCard::after{background:linear-gradient(90deg,#0c3328b8 0%,#154b3a50 43%,transparent 88%)}
+.hgePhotoText{left:clamp(13px,2vw,24px);bottom:clamp(14px,2vw,20px)}
+.hgeQuranCard{
+ right:2%;bottom:7%;width:58%;min-height:0;padding:clamp(13px,2vw,24px);
+ transform:none!important;border-radius:20px;gap:4px;
+ box-shadow:0 6px 21px #203b3124;
+}
+.hgeArabic{font-size:clamp(18px,2.6vw,30px);line-height:1.55;margin:0}
+.hgeTranslation{font-size:clamp(12px,1.6vw,17px);line-height:1.3}
+.hgeQuranCard>small{font-size:9px;line-height:1.35}
+.hgeFooter{margin-top:15px;letter-spacing:.08em}
+@media(max-width:560px){
+ .hgeScreen{padding:calc(9px + env(safe-area-inset-top,0px)) 12px calc(24px + env(safe-area-inset-bottom,0px))}
+ .hgeHeader{flex-wrap:nowrap;align-items:center;gap:7px;min-height:42px}
+ .hgeBrand{font-size:22px;white-space:nowrap}
+ .hgeLabel{padding:0;font-size:9px;letter-spacing:.07em}
+ .hgeInner{margin:4px auto 0}
+ .hgeVoice{font-size:10px;min-height:37px}
+ .hgeVoiceButton{padding:5px 9px;min-height:32px}
+ .hgeDecision{padding:13px;border-radius:19px}
+ .hgeDecision h1{font-size:26px;margin:7px 0 4px}
+ .hgeDecision>p:not(.hgeFootnote){font-size:13px;margin:0 0 11px;line-height:1.4}
+ .hgeDecisions>button{min-height:48px;font-size:12px;padding:7px 8px}
+ .hgeYes b{font-size:17px;margin-left:3px}
+ .hgeFootnote{font-size:10px;margin-top:7px}
+ .hgeDeck{height:clamp(190px,52vw,255px);min-height:clamp(190px,52vw,255px);margin-top:10px}
+ .hgePhotoCard{border-radius:19px}
+ .hgePhotoText{left:13px;bottom:12px}
+ .hgePhotoText small{font-size:9px;letter-spacing:.1em}
+ .hgePhotoText strong{font-size:20px}
+ .hgePhotoText em{font-size:10px;max-width:120px}
+ .hgeQuranCard{width:65%;right:2%;bottom:6%;min-height:0;padding:10px;border-radius:15px;gap:2px}
+ .hgeQuranCard>span{font-size:8px;letter-spacing:.08em}
+ .hgeArabic{font-size:clamp(17px,4.8vw,22px);line-height:1.42}
+ .hgeTranslation{font-size:11px;line-height:1.28}
+ .hgeQuranCard>small{font-size:8px;line-height:1.25}
+ .hgeFooter{margin-top:10px;font-size:8px}
+}
+@media(max-width:335px){
+ .hgeDecisions{grid-template-columns:1fr}
+ .hgeDecisions>button{min-height:42px}
+ .hgeLabel{font-size:8px}
+}
+@media(prefers-reduced-motion:reduce){
+ .hgeDeck,.hgeDecision{transition:none}
+}
+
+/* Preserve browser high-contrast choices after the Home-style overrides. */
+@media(forced-colors:active){
+ .hgeScreen,.hgeDecision,.hgeNo,.hgeQuranCard{background:Canvas!important;color:CanvasText!important}
+ .hgeDecision,.hgeNo,.hgeQuranCard{border:1px solid CanvasText!important}
+ .hgeYes{background:Highlight!important;color:HighlightText!important;border:1px solid Highlight!important}
+ .hgeBrandOnline,.hgeLabel i{forced-color-adjust:none;background:Highlight!important}
+}

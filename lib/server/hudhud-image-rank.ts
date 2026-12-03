@@ -1,0 +1,79 @@
+import type {ImageSearchResult} from "./one-muslim-image-search";
+import {hudHudPhotoRespectsUserSpecifications,hudHudCarBrandMatches} from "../../app/lib/hudhud-media-relevance";
+import {hudHudFootwearPhotoMatches} from "../../app/lib/hudhud-footwear-visuals";
+import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "../../app/lib/hudhud-public-scene-topics";
+
+/** Ranking of actual provider-backed images, never generated approximations.
+ * Query-caption agreement wins over stock origin, pixel count or provider order.
+ * If a model/year/place is explicit, show no photo rather than a wrong one. */
+const STOP=new Set(["a","an","the","of","in","on","with","and","for","to","at","from","me","some","picture","photo","image","please","real","nice","beautiful","best","quality","high","resolution","view","show","see","one"]);
+const stock=/istockphoto|shutterstock|stock\.adobe|depositphotos|gettyimages|dreamstime|alamy|vecteezy|freepik/i;
+const publicPhoto=/^(?:www\.)?(?:unsplash\.com|pexels\.com|commons\.wikimedia\.org)$/i;
+const normalize=(value:string)=>value.toLowerCase().normalize("NFKD")
+ .replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+function tokens(query:string):string[]{
+ return [...new Set(normalize(query).split(/\s+/).filter(x=>x.length>1&&!STOP.has(x)))].slice(0,13);
+}
+const synonyms:Record<string,string[]>={
+ dog:["retriever","poodle","terrier","spaniel","shepherd","bulldog","husky","canine","puppy"],
+ car:["automobile","sedan","coupe","suv","vehicle","mercedes","range rover","bmw","porsche","ferrari"],
+ jerusalem:["al quds","alquds","dome of the rock","old city of jerusalem","western wall"],
+};
+function matchingTerm(term:string,haystack:string):boolean{
+ const padded=" "+haystack+" ";
+ if(padded.includes(" "+term+" ")||(term.endsWith("s")&&padded.includes(" "+term.slice(0,-1)+" ")))return true;
+ return (synonyms[term]||[]).some(alias=>padded.includes(" "+alias+" "));
+}
+export function rankHudHudImageResults(items:ImageSearchResult[],query:string):ImageSearchResult[]{
+ const terms=tokens(query);
+ // A mammal photo must never turn into a baseball-bat product thumbnail.
+ const batAnimal=/\bbats?\b/i.test(query)&&!/\b(?:baseball|cricket|softball|batting)\b/i.test(query);
+ // Only exact, in-source PUBLIC allowlisted queries can use the specific
+ // caption alias instead of vague multi-token overlap requirements.
+ const publicTopic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(topic=>topic.query===query);
+ if(!terms.length)return items.slice(0,15);
+ const specific=terms.some(t=>/^\d{4}$/.test(t))||terms.length>=3;
+ // A precise public model or unusual multi-object composition must not
+ // degrade into "one keyword was vaguely similar".
+ const exactCompound=/\b(?:toyota\s+supra|porsche\s+911|ford\s+mustang|nissan\s+(?:gt[- ]?r|skyline)|purple\s+mango|watermelon|banana.+surf|surf.+hawaii)\b/i.test(query);
+ const namedFruit=/\b(?:bananas?|mango(?:es|s)?|watermelons?)\b/i.test(query);
+ const exactCombination=(exactCompound||(namedFruit&&terms.length>1));
+ const candidates=items.map((item,index)=>{
+  const text=normalize([item.title,new URL(item.pageUrl).pathname].join(" "));
+  const title=normalize(item.title);
+  const overlap=terms.filter(t=>matchingTerm(t,text)).length;
+  const titleOverlap=terms.filter(t=>matchingTerm(t,title)).length;
+  const colors=["white","black","yellow","red","blue","green","silver","gray","grey","brown","purple","pink","orange"].filter(color=>terms.includes(color));
+  const accurateColor=colors.every(color=>matchingTerm(color,text));
+  const hardYear=terms.filter(t=>/^\d{4}$/.test(t));
+  const yearMatch=hardYear.every(t=>matchingTerm(t,text));
+  const source=item.source.replace(/^www\./,"").toLowerCase();
+  const area=(item.width||0)*(item.height||0);
+  // Relevance is mandatory; for precise subjects require multiple matching
+  // tokens so a yellow Mercedes is never offered as a white Range Rover.
+  const aliasMatches=Boolean(publicTopic?.caption.test(item.title));
+  const relevant=yearMatch&&accurateColor&&(
+   // A truthful "Bee close-up" title must not require provider filler like
+   // "flower pollination nature" to become valid; similarly butterfly plurals.
+   (aliasMatches&&!exactCombination)||
+   (overlap>0&&(!specific||overlap>=Math.min(2,terms.length))
+    &&(terms.length<3||overlap>=Math.ceil(terms.length*.5))
+    &&(!exactCombination||overlap===terms.length))
+  );
+  const score=titleOverlap*65+overlap*40+(overlap===terms.length?85:0)
+   +(area>=2_000_000?28:area>=900_000?20:area>=400_000?9:0)
+   +(publicPhoto.test(source)?18:0)-(stock.test(source)?110:0)-index*.015;
+  return {item,score,relevant};
+ }).filter(x=>x.relevant&&!stock.test(x.item.source)&&
+   (!batAnimal||(/\b(?:bats?|fruit bats?|flying fox(?:es)?)\b/i.test(x.item.title)&&
+    !/\b(?:baseball|cricket|softball|batting|batmobile|sports equipment)\b/i.test(x.item.title)))&&
+   hudHudPhotoRespectsUserSpecifications(x.item.title,query)&&
+   hudHudCarBrandMatches(x.item.title,query)&&
+   hudHudFootwearPhotoMatches(x.item.title,query))
+  .sort((a,b)=>b.score-a.score);
+ const seen=new Set<string>();
+ return candidates.map(x=>x.item).filter(item=>{
+  const id=item.imageUrl.split("?")[0].toLowerCase();
+  if(seen.has(id))return false;seen.add(id);return true;
+ }).slice(0,15);
+}

@@ -1,0 +1,34 @@
+name: HudHud Command Center Resize
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths:
+      - app/search/SearchHudHudCardStack.tsx
+      - app/search/search-command-center-resize.css
+      - app/search/search-fixed-home-media.css
+      - app/search/search-guest-member-parity.css
+      - scripts/hudhud-command-center-resize.test.mjs
+      - .github/workflows/hudhud-command-center-resize.yml
+permissions:
+  contents: read
+jobs:
+  resize-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Verify text-only resize and visual geometry
+        run: node --test scripts/hudhud-command-center-resize.test.mjs
+      - name: TypeScript validation
+        run: npx tsc --noEmit
+      - name: Production regression and build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'ci-placeholder-anon-key' }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-publishable-key' }}

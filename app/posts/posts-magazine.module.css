@@ -694,6 +694,58 @@
 }
 @media(prefers-reduced-motion:reduce){.igUmmah .igExploreTile img,.igUmmah .igTopActions a{transition:none!important}}
 
+/* The old Stories rail now serves as the only Ummah route menu.
+   Keep the same circles and horizontal scrolling, but use initials only:
+   never fetch or render other members' avatars in these destinations. */
+.igUmmah .discoverPeople{margin-bottom:8px}
+.igUmmah .discoverPeople .feedStoryRail{
+ display:flex;align-items:flex-start;gap:clamp(9px,2.4vw,18px);
+ overflow-x:auto;overscroll-behavior-x:contain;
+ -webkit-overflow-scrolling:touch;
+ scrollbar-width:none;padding:4px 2px 12px;
+}
+.igUmmah .discoverPeople .feedStoryRail::-webkit-scrollbar{display:none}
+.igUmmah .discoverPeople .feedStoryPerson{
+ flex:0 0 85px;width:85px;display:flex;flex-direction:column;
+ align-items:center;justify-content:flex-start;gap:6px;
+ text-align:center;text-decoration:none;color:var(--ig-ink);
+}
+.igUmmah .discoverPeople .feedStoryRing{
+ width:70px;height:70px;margin:0 auto;
+ border-radius:50%;background:linear-gradient(140deg,#efab50,#e55277,#975be4);
+ transition:transform .2s cubic-bezier(.2,.8,.25,1),box-shadow .2s ease;
+}
+.igUmmah .discoverPeople .feedStoryRing>.feedShortcutInitial{
+ background:#243532!important;border:3px solid var(--ig-paper)!important;
+ color:#fff!important;letter-spacing:.025em;
+ font:800 18px/1 system-ui,-apple-system,sans-serif!important;
+}
+.igUmmah .discoverPeople .feedStoryPerson small{
+ display:block;width:100%;max-width:100%;
+ margin:0;overflow:visible;text-overflow:clip;
+ white-space:normal;line-height:1.3;
+ font-size:11px;font-weight:650;letter-spacing:-.015em;
+}
+.igUmmah .discoverPeople .feedStoryPerson[aria-current="page"] .feedStoryRing{
+ box-shadow:0 0 0 3px var(--ig-paper),0 0 0 5px #849b9b;
+}
+.igUmmah .discoverPeople .feedStoryPerson:focus-visible{
+ border-radius:12px;outline:3px solid #2a8dce;outline-offset:3px;
+}
+.igUmmah .discoverPeople .feedStoryPerson:active .feedStoryRing{transform:scale(.94)}
+.igUmmah.igNight .discoverPeople .feedStoryRing>.feedShortcutInitial{
+ background:#27313a!important;color:white!important;
+}
+@media(max-width:720px){
+ .igUmmah .discoverPeople .feedStoryRail{gap:10px}
+ .igUmmah .discoverPeople .feedStoryPerson{flex-basis:76px;width:76px}
+ .igUmmah .discoverPeople .feedStoryRing{width:68px;height:68px}
+ .igUmmah .discoverPeople .feedStoryPerson small{font-size:10.5px}
+}
+@media(prefers-reduced-motion:reduce){
+ .igUmmah .discoverPeople .feedStoryRing{transition:none}
+}
+
 /* Ummah portrait-first feed: Instagram-style edge-to-edge playback with the
    video's *actual* aspect ratio; no hardcoded wide 16:9 player or heavy bar. */
 .igUmmah .feedPostStage:has(.feedVideoStage){background:var(--ig-paper)!important}

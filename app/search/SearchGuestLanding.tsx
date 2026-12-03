@@ -1,0 +1,117 @@
+"use client";
+import Link from "next/link";
+import {useCallback,useRef,useState,type FormEvent} from "react";
+import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
+import SearchGuestHudHudHome from "./SearchGuestHudHudHome";
+import SearchFeatureRails from "./SearchFeatureRails";
+import FridayOwnershipCelebration from "./FridayOwnershipCelebration";
+import "./search-member-home.css";
+import "./search-home-editorial-fit.css";
+import "./search-guest-member-parity.css";
+
+type Props={
+ value:string;
+ onValueChange:(value:string)=>void;
+ onSubmit:()=>void;
+ question:string;
+ requestId:number;
+ voiceOn:boolean;
+ onToggleVoice:()=>void;
+ voiceNotice?:string;
+ onSignIn:()=>void;
+ onJoin:()=>void;
+ onOpenResults:(question:string)=>void;
+ onOpenHudHud:()=>void;
+ onPhotoQuery:(question:string)=>void;
+};
+
+/**
+ * Guests enter the SAME signed-in Search Home shell: header, name/welcome
+ * band, Search pill, story/media stage, membership row and compact Explore.
+ * Authentication affects identity and access, not geometry. The HudHud
+ * guest avatar starts at the pill's RIGHT; the member Home owns the existing
+ * right-to-left smhAvatarTravel animation on sign-in.
+ */
+export default function SearchGuestLanding({
+ value,onValueChange,onSubmit,question,requestId,voiceOn,onToggleVoice,
+ voiceNotice="",onSignIn,onJoin,onOpenResults,onOpenHudHud,onPhotoQuery
+}:Props){
+ const micToggle=useRef<(()=>void)|null>(null);
+ const registerMicToggle=useCallback((toggle:(()=>void)|null)=>{micToggle.current=toggle},[]);
+ const [micActive,setMicActive]=useState(false);
+ const [micStatus,setMicStatus]=useState("");
+ const onMicStateChange=useCallback((active:boolean,status:string)=>{
+  setMicActive(active);setMicStatus(status);
+ },[]);
+ const submit=(event:FormEvent<HTMLFormElement>)=>{
+  event.preventDefault();
+  if(value.trim())onSubmit();
+ };
+ return <main className="smhPage dsPage dsHomeMode smhEditorialFit smhGuestMemberParity"
+  aria-label="1Muslim Search Home — guest">
+  <header className="smhHeader">
+   <div className="smhHeaderLeft">
+    <button type="button" className="smhHeaderSpeaker" onClick={onToggleVoice}
+     aria-label={voiceOn?"Mute HudHud voice":"Enable HudHud voice"}
+     title={voiceOn?"HudHud voice on":"HudHud voice off"} aria-pressed={voiceOn}>
+     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 9v6h4l5 4V5L8 9H4"/>
+      {voiceOn?<><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>:<path d="m17 9 5 6m0-6-5 6"/>}
+     </svg>
+    </button>
+    <Link className="smhLogo" href="/search" aria-label="One Muslim.Live home">
+     <AnimatedMuslimBrand/><span className="smhLogoLive">.Live</span>
+    </Link>
+   </div>
+   <nav aria-label="Account shortcuts" className="smhUtilities">
+    <button className="smhOrb" type="button" aria-label="Sign in" title="Sign in" onClick={onSignIn}>
+     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+      <circle cx="12" cy="8" r="3.5"/><path d="M5.4 20c.4-4 2.7-6 6.6-6s6.2 2 6.6 6"/>
+     </svg>
+    </button>
+    <button className="smhGuestJoin" type="button" onClick={onJoin}>Join 1Muslim</button>
+   </nav>
+  </header>
+  {voiceNotice&&<span className="smhGuestVoiceNotice" role="status">{voiceNotice}</span>}
+  <section className="smhWelcome" aria-label="Welcome to 1Muslim">
+   <div className="smhGuestIdentity" aria-label="Welcome">
+    <h1 className="smhName">Welcome</h1>
+   </div>
+   <div className="smhHeardRow smhGuestHeardRow">
+    <span className="smhGuestListenDot" data-active={micActive?"true":"false"} aria-hidden="true"/>
+    <button className="smhGuestListenControl" type="button" aria-pressed={micActive}
+     aria-label={micActive?"Pause HudHud guest microphone":"Enable HudHud guest microphone"}
+     title={micActive?"Pause microphone":"Tap to speak with HudHud"}
+     onClick={()=>micToggle.current?.()}>
+     <span>{micActive?"Listening · ask anything":"Tap to speak with HudHud"}</span><span aria-hidden="true">⌄</span>
+    </button>
+   </div>
+   <form className="smhSearchForm" role="search" aria-label="Search with HudHud" onSubmit={submit}>
+    <span className="smhGuestSearchGlyph" aria-hidden="true">
+     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>
+     </svg>
+    </span>
+    <div className="smhInputWrap">
+     <input aria-label="Search 1Muslim with HudHud" placeholder="Search 1Muslim.Live" type="search"
+      autoComplete="off" value={value} onChange={event=>onValueChange(event.target.value)} maxLength={900}/>
+    </div>
+    <button className="smhSubmit" type="submit" aria-label="Ask HudHud" disabled={!value.trim()}>↗</button>
+    <button className="smhAvatar smhGuestAvatar" type="button" onClick={onOpenHudHud}
+     aria-label="Open HudHud companion" title="Talk with HudHud">
+     <img src="/assets/hudhud-logo.PNG" alt=""/>
+    </button>
+   </form>
+   {micStatus&&!micActive&&<span className="smhGuestMicStatus" role="status">{micStatus}</span>}
+  </section>
+  <div className="smhResponseSpace smhGuestResponseSpace">
+   <FridayOwnershipCelebration/>
+   <SearchGuestHudHudHome question={question} requestId={requestId} voiceOn={voiceOn}
+    registerMicToggle={registerMicToggle} onMicStateChange={onMicStateChange}
+    onOpenResults={onOpenResults}/>
+  </div>
+  <div className="smhExplore">
+   <SearchFeatureRails layout="editorial" query={question} onPhotoQuery={onPhotoQuery}/>
+  </div>
+ </main>;
+}

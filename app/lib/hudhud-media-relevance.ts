@@ -1,0 +1,197 @@
+import {hudHudVerifiedPlaceSubject,hudHudTitleMatchesHiraSite,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
+import {hudHudNamedSceneSubject} from "./hudhud-scene-topics";
+import {hudHudFootwearPhotoMatches} from "./hudhud-footwear-visuals";
+import {hudHudPublicBeatFocus,hudHudDomesticBeatFocus,hudHudNamedBirdCaption} from "./hudhud-public-scene-topics";
+
+/** Presentation media editorial gate.
+ * A false visual is worse than a text-only slide. Require evidence from
+ * source titles rather than treating every returned image/video as relevant.
+ * This runs locally; private queries are never forwarded to a provider. */
+const clean=(text:string)=>text.toLowerCase().normalize("NFKD")
+ .replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+const SAVANNAH_CAT=/\b(?:savann?ah?\s+(?:cats?|kittens?|breed)|(?:cats?|kittens?)\s+(?:of\s+the\s+)?savann?ah?)\b/i;
+const NOT_SAVANNAH_CAT=/\b(?:cheetahs?|leopards?|jaguars?|servals?|lions?|tigers?|hyenas?|wildlife safari|savann?ah?\s+(?:landscape|grasslands?|plains?|trees?|elephants?))\b/i;
+const animals:Record<string,RegExp>={
+ cheetah:/\bcheetahs?\b/i,
+ leopard:/\bleopards?\b/i,
+ jaguar:/\bjaguars?\b/i,
+ lion:/\blions?\b/i,
+ tiger:/\btigers?\b/i,
+ dog:/\b(?:dogs?|pupp(?:y|ies)|beagles?|retrievers?|canines?|spaniels?|husk(?:y|ies))\b/i,
+ cat:/\b(?:cats?|kittens?|felines?|tabby|tabbies)\b/i,
+ elephant:/\belephants?\b/i,
+ giraffe:/\bgiraffes?\b/i,
+ bat:/\b(?:bats?|fruit bats?|flying fox(?:es)?)\b/i,
+ hyena:/\bhyenas?\b/i,
+ shark:/\bsharks?\b/i,
+ turtle:/\bturtles?\b/i,
+ zebra:/\bzebras?\b/i,
+ horse:/\bhorses?\b/i,
+ wolf:/\b(?:wolves|wolf)\b/i,
+};
+const animalOrder=["cheetah","leopard","jaguar","lion","tiger","elephant","giraffe","bat","hyena","shark","turtle","zebra","horse","wolf","dog","cat"] as const;
+const NAMED_CAR_MODEL=/\b(?:Toyota\s+(?:Supra|Corolla|Camry|GR86|Prius|Land\s+Cruiser)|Porsche\s+(?:911|Cayenne|Taycan)|BMW\s+(?:M3|M4|M5|i8)|Honda\s+(?:Civic|Accord)|Ford\s+(?:Mustang|F-150)|Nissan\s+(?:GT-R|Skyline|370Z)|Tesla\s+Model\s+[3SXY])\b/i;
+const meaningful=(value:string)=>clean(value).split(" ").filter(Boolean);
+export const hudHudNamedCarModel=(text:string)=>text.match(NAMED_CAR_MODEL)?.[0]||null;
+const VEHICLE_MAKES=[
+ {name:"Lamborghini",alias:/\b(?:lamborghin(?:i|is)|lambo(?:s)?)\b/i},
+ {name:"Ford Mustang",alias:/\b(?:ford\s+mustangs?|mustangs?)\b/i},
+ {name:"Ferrari",alias:/\b(?:ferraris?|ferrari)\b/i},
+ {name:"Porsche",alias:/\bporsches?\b/i},
+ {name:"Tesla",alias:/\bteslas?\b/i},
+ {name:"Toyota",alias:/\btoyotas?\b/i},
+ {name:"BMW",alias:/\bbmws?\b/i},
+ {name:"Mercedes",alias:/\bmercedes(?:[\s-]benz)?\b/i},
+ {name:"Range Rover",alias:/\brange rovers?\b/i},
+ {name:"Audi",alias:/\baudis?\b/i}
+] as const;
+const requestedVehicle=(question:string)=>VEHICLE_MAKES.find(brand=>brand.alias.test(question));
+/** A named make outranks general visual similarities: a Mustang is not
+ * allowed to stand in for a Lamborghini, including the Urus SUV. */
+export function hudHudCarBrandMatches(title:string,question:string):boolean{
+ const requested=requestedVehicle(question);
+ if(!requested)return true;
+ if(!requested.alias.test(title))return false;
+ const others=VEHICLE_MAKES.filter(make=>make!==requested&&make.alias.test(title));
+ if(others.length)return false;
+ const model=/\b(?:urus|huracan|huracán|aventador|revuelto|gallardo|murcielago|murciélago|sian)\b/i;
+ const namedModel=hudHudNamedCarModel(question);
+ if(namedModel){
+  const terms=meaningful(namedModel);
+  const titleWords=meaningful(title);
+  if(!terms.every(term=>titleWords.includes(term)))return false;
+ }
+ const explicitModel=question.match(model)?.[0];
+ return !explicitModel||new RegExp("\\b"+explicitModel.replace(/[^a-z]/gi,"")+"\\b","i")
+  .test(title.normalize("NFKD").replace(/[\u0300-\u036f]/g,""));
+}
+const constitution=/\b(?:constitution|constitutional convention|we the people|founding document)\b/i;
+const usConstitution=/\b(?:constitution|constitutional convention|we the people)\b/i;
+const stopWords=new Set(["the","and","with","from","what","which","about","this","that","your","photo","image","picture","show","please","some","modern","real","a","an","of","for","to","on","in","video","watch"]);
+export function hudHudPresentationSubject(question:string):string|null{
+ const q=clean(question);
+ if(!q)return null;
+ // "Baseball bats" and "cricket bats" are equipment, not mammals.
+ if(/\b(?:baseball|cricket|softball|batting)\b/i.test(q)&&/\bbats?\b/i.test(q))return null;
+ if(SAVANNAH_CAT.test(q))return "savannah-cat";
+ if(/\bfastest land animal\b/i.test(q))return "cheetah";
+ for(const animal of animalOrder)if(animals[animal].test(q))return animal;
+ if(constitution.test(q)&&(/\b(?:american|united states|usa|1787|1789)\b/i.test(question)||/\bUS\b|\bU\.S\./.test(question)))return "us-constitution";
+ return null;
+}
+/** Does source metadata actually describe the named object? E.g. dog ≠ cheetah.
+ * Do not accept a generic wildlife/gallery caption as proof. */
+export function hudHudSourceMatchesSubject(title:string,question:string):boolean{
+ if(!hudHudFootwearPhotoMatches(title,question))return false;
+ if(hudHudVerifiedPlaceSubject(question,"")===HIRA_VISUAL_SUBJECT)return hudHudTitleMatchesHiraSite(title);
+ const subject=hudHudPresentationSubject(question);
+ if(!hudHudCarBrandMatches(title,question))return false;
+ const name=clean(title);
+ if(!name.trim())return false;
+ const namedModel=hudHudNamedCarModel(question);
+ if(namedModel)return meaningful(namedModel).every(term=>meaningful(title).includes(term));
+ // A composite image request must match its specific PUBLIC ingredients and
+ // activity/location modifiers; no unrelated beach image for "banana surfing Hawaii".
+ const exactTerms=meaningful(question).filter(term=>
+  /^(?:purple|pink|banana|bananas|mango|mangos|mangoes|watermelon|watermelons|surf|surfing|surfer|hawaii)$/.test(term));
+ if(exactTerms.length>=2&&/\b(?:banana|mango|watermelon)\b/i.test(question))
+  return exactTerms.every(term=>meaningful(title).some(word=>word===term||word===term+"s"||word+"s"===term));
+ if(subject==="savannah-cat")return SAVANNAH_CAT.test(name)&&!NOT_SAVANNAH_CAT.test(name);
+ if(subject==="us-constitution")return usConstitution.test(name)&&
+  /\b(?:united states|american|u s|usa|1787|we the people)\b/i.test(name)&&
+  !/\b(?:russian|french|indian|japanese|british|south african|canadian|pakistani|turkish)\b/i.test(name);
+ if(subject&&animals[subject]){
+  // A title like "baseball bat" is not evidence of a flying mammal.
+  if(subject==="bat"&&/\b(?:baseball|cricket|softball|batting|batmobile|sports equipment)\b/i.test(name))return false;
+  if(!animals[subject].test(name))return false;
+  const competing=Object.entries(animals).filter(([label,re])=>label!==subject&&re.test(name));
+  // A juxtaposition is not a standalone photograph of the requested animal.
+  if(competing.length&&!/\b(?:cheetah|dog|cat) portrait\b/i.test(name))return false;
+  return true;
+ }
+ // For a general public subject, require a descriptive content token rather
+ // than accepting a completely unrelated result or default lifestyle photo.
+ const words=clean(question).split(" ").filter(w=>w.length>=4&&!stopWords.has(w)).slice(0,8);
+ if(!words.length)return false;
+ const hits=words.filter(w=>name.split(" ").some(t=>t===w||
+  t===w+"s"||w===t+"s"));
+ return hits.length>0;
+}
+/** A photo may resemble the category and still contradict explicit product
+ * details. Never show a wrong model-year/color as the item the user requested.
+ * Named places also have the stricter independently reviewed source catalog.
+ */
+export function hudHudPhotoRespectsUserSpecifications(title:string,question:string):boolean{
+ const vehicle=/\b(?:car|vehicle|truck|sedan|suv|coupe|range rover|mustang|ferrari|lamborghini|porsche|mercedes|bmw|tesla|toyota|ford|honda|audi)\b/i;
+ if(!vehicle.test(question))return true;
+ const q=clean(question),caption=clean(title);
+ const years=[...q.matchAll(/\b(?:19[5-9]\d|20\d{2})\b/g)].map(m=>m[0]);
+ if(years.length===1&&!caption.split(" ").includes(years[0]))return false;
+ const colors=[...q.matchAll(/\b(?:white|black|red|blue|yellow|silver|gray|grey|green|brown)\b/g)].map(m=>m[0]);
+ if(colors.length===1&&!caption.split(" ").includes(colors[0]))return false;
+ const makes=[...q.matchAll(/\b(?:range rover|mustang|ferrari|lamborghini|porsche|mercedes|bmw|tesla|toyota|ford|honda|audi)\b/g)].map(m=>m[0]);
+ if(makes.length===1&&!caption.includes(makes[0]))return false;
+ return true;
+}
+
+export function hudHudPhotoIsRelevant(title:string,question:string,passage:string):boolean{
+ if(!hudHudFootwearPhotoMatches(title,question,passage)||
+  !hudHudPhotoRespectsUserSpecifications(title,question)||!hudHudCarBrandMatches(title,question))return false;
+ // A named historical site must match *that actual place*; an unrelated
+ // mountain, mosque, or portrait cannot stand in for the Cave of Hira.
+ if(hudHudVerifiedPlaceSubject(question,passage)===HIRA_VISUAL_SUBJECT)
+  return hudHudTitleMatchesHiraSite(title);
+ // A newly spoken MODEL is more specific than the user's broad "cars"
+ // question. Permit its exact source photo even if the title omits "car".
+ const beatModel=hudHudNamedCarModel(passage);
+ if(beatModel)return hudHudSourceMatchesSubject(title,beatModel);
+ // When the spoken point names a different public landmark, the photo must
+ // show THAT place. A prior Empire State image cannot illustrate Rockefeller.
+ const landmark=hudHudNamedSceneSubject(passage);
+ if(landmark)return hudHudSourceMatchesSubject(title,landmark);
+ // A verified title must match the concrete PUBLIC subject of the current
+ // spoken point even when the question began with another animal/topic.
+ // Keep Hira, user specs, footwear, exact car models and landmarks first.
+ // A user-specified protected breed must keep its original exact gate.
+ // "Savannah cats" must never silently degrade to generic domestic cats.
+ if(hudHudPresentationSubject(question)==="savannah-cat")
+  return hudHudSourceMatchesSubject(title,question);
+ const domestic=hudHudDomesticBeatFocus(passage);
+ if(domestic)return hudHudSourceMatchesSubject(title,domestic);
+ const beatSubject=hudHudPublicBeatFocus(passage);
+ if(beatSubject){
+  if(beatSubject.id==="birds"){
+   const species=hudHudNamedBirdCaption(passage);
+   if(species)return species.test(title);
+  }
+  const knownAnimal=hudHudPresentationSubject(beatSubject.query);
+  if(knownAnimal)return hudHudSourceMatchesSubject(title,beatSubject.query);
+  return beatSubject.caption.test(title);
+ }
+ // The above title alias is the authoritative bounded category: requiring
+ // generic query fillers like "nature" or "photograph" rejects real bee,
+ // butterfly and volcano titles. Existing user-spec/Hira/car gates precede it.
+ // Question is the anchor; a stray incidental word in narration must not
+ // override the user’s actual topic.
+ const focus=hudHudPresentationSubject(question);
+ if(focus)return hudHudSourceMatchesSubject(title,question);
+ // A specific fact on this slide outranks broad country/context images.
+ const sceneFocus=hudHudPresentationSubject(passage);
+ if(sceneFocus)return hudHudSourceMatchesSubject(title,passage);
+ return hudHudSourceMatchesSubject(title,question)||
+  (passage.length>20&&hudHudSourceMatchesSubject(title,passage));
+}
+export function hudHudVideoIsRelevant(title:string,question:string,videoSubject:string|null|undefined):boolean{
+ const name=clean(title);
+ if(!name||/\b(?:sodom|gomorrah|prophet|messenger)\b/.test(name)&&hudHudPresentationSubject(question))return false;
+ if(videoSubject){
+  const subject=videoSubject.replace(/^prophet\s+/,"").replace(/\s+hijrah$/,"");
+  const aliases:Record<string,RegExp>={
+   muhammad:/\b(?:muhammad|mohammed|seerah|sirah|o messenger|life of the prophet)\b/i,
+   nooh:/\b(?:nooh|noah|nuh)\b/i,lut:/\b(?:lut|lot)\b/i,
+  };
+  const matches=aliases[subject]||new RegExp("\\b"+subject.replace(/[^a-z]/g,"")+"\\b","i");
+  return matches.test(name);
+ }
+ return hudHudSourceMatchesSubject(title,question);
+}

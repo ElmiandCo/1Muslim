@@ -1,0 +1,69 @@
+/* HudHud's image-first presentation is enabled for every answer by default.
+ * A real sourced photo or verse/compass/video stage takes precedence; this
+ * is a CLEARLY DECORATIVE HudHud identity, not evidence or a guessed image.
+ * Keep the established mobile cards/reader scroll intact. No settings added.
+ */
+.hldDeck[data-media="none"][data-visual-always="true"]{
+ height:clamp(355px,53dvh,540px)!important;min-height:330px!important;
+ padding:0!important;
+}
+.hldDeck[data-media="none"][data-visual-always="true"] .hldMedia{
+ display:block!important;top:0;right:0;left:0;width:100%;height:76%;
+ border-radius:24px;opacity:1;transform:none!important;
+ background:radial-gradient(ellipse at 72% 18%,#faf8fe,#eee8f8 62%,#d4c8e8)!important;
+}
+.hldDeck[data-media="none"][data-visual-always="true"] .hldAlwaysVisualHudHud{
+ width:100%;height:100%;border-radius:inherit;
+}
+.hldDeck[data-media="none"][data-visual-always="true"] .hldAlwaysVisualHudHud img{
+ width:min(34%,148px);height:min(62%,174px);
+}
+.hldDeck[data-media="none"][data-visual-always="true"] .hldAlwaysVisualHudHud span{
+ font-size:clamp(9px,1.65vw,11px);letter-spacing:.13em;
+}
+.hldDeck[data-media="none"][data-visual-always="true"] .hldText{
+ position:absolute;top:auto;right:auto;left:2%;bottom:2%;
+ width:96%;height:32%;min-height:112px;max-height:none;
+ transform:none!important;padding:12px 16px;opacity:1!important;
+ border-radius:20px;z-index:5;
+}
+.hldDeck[data-media="none"][data-visual-always="true"] .hldTextScroll{
+ max-height:none;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+ -webkit-overflow-scrolling:touch;
+}
+.hldDeck[data-media="none"][data-visual-always="true"] .hldContextCard{
+ display:none;
+}
+.hldDeck[data-media="none"][data-visual-always="true"] .hldCornerBird{
+ top:9px;right:9px;
+}
+/* Previously the no-photo state collapsed Home/Companion into text only.
+ * When our visual fallback is active, reserve the normal media stage. */
+.shcStack.shcLayeredActive:has(>.hldDeck[data-media="none"][data-visual-always="true"]){
+ height:clamp(355px,53dvh,540px)!important;min-height:330px!important;
+}
+.hudFocusCard.hudDualLayeredStage:has(>.hldDeck[data-media="none"][data-visual-always="true"]){
+ height:auto!important;min-height:355px!important;max-height:100%!important;
+}
+.hudDualLayeredStage>.hldDeck[data-media="none"][data-visual-always="true"]{
+ height:clamp(355px,53dvh,540px)!important;min-height:330px!important;
+}
+@media(max-width:650px){
+ .hldDeck[data-media="none"][data-visual-always="true"],
+ .shcStack.shcLayeredActive:has(>.hldDeck[data-media="none"][data-visual-always="true"]),
+ .hudDualLayeredStage>.hldDeck[data-media="none"][data-visual-always="true"]{
+  height:clamp(360px,51dvh,490px)!important;min-height:350px!important;
+ }
+ .hldDeck[data-media="none"][data-visual-always="true"] .hldMedia{
+  width:100%;height:72%;border-radius:21px;
+ }
+ .hldDeck[data-media="none"][data-visual-always="true"] .hldText{
+  left:1%;bottom:1%;width:98%;height:33%;min-height:118px;
+  padding:11px 14px;border-radius:19px;
+ }
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .hldDeck[data-media="none"][data-visual-always="true"] .hldAlwaysVisualHudHud img{
+  animation:none!important;
+ }
+}

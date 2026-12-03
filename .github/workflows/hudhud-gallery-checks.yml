@@ -1,0 +1,24 @@
+name: HudHud Gallery Source Integrity
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'app/lib/hudhud-gallery.ts'
+      - 'app/hudhud/gallery/**'
+      - 'scripts/hudhud-art-gallery.test.mjs'
+      - '.github/workflows/hudhud-gallery-checks.yml'
+permissions:
+  contents: read
+jobs:
+  verify-curated-gallery:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify reference provenance and daily-art safety
+        run: node --experimental-strip-types --test scripts/hudhud-art-gallery.test.mjs

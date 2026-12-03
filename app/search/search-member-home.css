@@ -56,23 +56,38 @@
  animation:smhCaretBlink .68s steps(1,end) infinite}
 .smhTypewriter i.smhCaretOff{animation:none;opacity:0}
 @keyframes smhCaretBlink{50%{opacity:0}}
-.smhMic,.smhSubmit{display:grid;place-items:center;flex:0 0 35px;width:35px;height:35px;
+.smhSubmit{display:grid;place-items:center;flex:0 0 35px;width:35px;height:35px;
  border-radius:50%;border:0;background:transparent;color:#697a7c;transition:background .2s ease,transform .2s ease}
-.smhMic svg{width:20px;height:20px}
-.smhMic.isListening{color:#248663;background:#e4f5ec}
-.smhMic.isListening:after{content:"";position:absolute;right:54px;width:6px;height:6px;
- border-radius:50%;background:#19ae73;box-shadow:0 0 0 3px #19ae7322}
-.smhMic:active,.smhSubmit:active{transform:scale(.91)}
+.smhSubmit:active{transform:scale(.91)}
 .smhSubmit{font-size:22px!important;color:#9f8a62}
 .smhSubmit:disabled{opacity:.3;cursor:default}
-.smhVoiceLine{display:flex;justify-content:center;align-items:center;min-height:32px;gap:13px;
+/* Status only appears while listening / speaking or when a permission action
+   is needed. Keep the search pill completely free of microphone controls. */
+.smhVoiceLine{display:flex;justify-content:center;align-items:center;min-height:32px;gap:8px;
  font-size:11px;font-weight:620;color:#82928e;padding:6px 0 0;flex-wrap:wrap}
-.smhVoiceLine button{padding:2px 4px;border:0;background:transparent;color:#5b7d6d;font-size:11px}
-.smhVoiceLine .smhVoiceToggle{color:#929995}
+.smhVoiceLine button{border:0;background:transparent;color:#5b7d6d;font-size:11px;font-weight:620}
+.smhListeningControls{display:flex;align-items:center;justify-content:center;gap:4px}
+.smhVoiceLine .smhListenControl{display:inline-flex;justify-content:center;align-items:center;
+ gap:7px;min-height:36px;border:0;border-radius:999px;padding:5px 8px;
+ color:#238260;cursor:pointer}
+.smhVoiceLine .smhListenControl:hover{background:#e7f5ed}
+.smhVoiceLine .smhVoiceToggle{display:grid;place-items:center;width:34px;height:34px;
+ min-width:34px;min-height:34px;padding:0;border:0;border-radius:50%;
+ background:transparent;color:inherit;cursor:pointer}
+.smhVoiceToggle .smhVoiceDot{display:block;width:9px;height:9px;border-radius:50%;
+ background:#8c9795;box-shadow:0 0 0 1px #8c979547;
+ transition:background-color .15s ease,box-shadow .15s ease}
+.smhVoiceToggle[aria-pressed="true"] .smhVoiceDot{background:#20af75;box-shadow:0 0 0 3px #20af7526}
+.smhVoiceToggle:focus-visible,.smhListenControl:focus-visible{outline:2px solid #20af75!important;outline-offset:1px!important}
+.smhVoiceLine .smhResumeListening{padding:7px 11px;min-height:34px;
+ border:1px solid #dcebe2;border-radius:999px;background:transparent;color:#46735d}
 .smhListening{display:inline-flex;gap:7px;align-items:center;color:#32876c}
 .smhListening i{width:6px;height:6px;border-radius:50%;background:#16b478;animation:smhPulse 1.7s ease-in-out infinite}
 @keyframes smhPulse{50%{box-shadow:0 0 0 6px #16b47826}}
-.smhError{text-align:center;color:#a35647;margin:3px auto 0;font-size:11px}
+.smhError{text-align:center;color:#a35647;margin:3px auto 0;font-size:11px;
+ animation:smhBriefNotice 2s ease-in-out both}
+@keyframes smhBriefNotice{0%{opacity:0;transform:translateY(-2px)}10%,76%{opacity:1;transform:none}
+ 100%{opacity:0;transform:translateY(-4px)}}
 .smhResponseSpace{flex:1 0 auto;width:100%;max-width:none;min-height:clamp(300px,48dvh,680px);
  position:relative;display:flex;flex-direction:column;margin:0 auto;padding:6px clamp(12px,3vw,35px)}
 .smhResponseSpace .profileHudFocusRegion{position:relative;width:100%;max-width:1100px;
@@ -128,8 +143,7 @@
  .smhAvatar{width:34px;height:34px}
  .smhInputWrap input{min-height:37px;font-size:15px}
  .smhTypewriter{font-size:12px}
- .smhMic,.smhSubmit{flex-basis:30px;width:30px;height:33px}
- .smhMic svg{width:19px;height:19px}
+ .smhSubmit{flex-basis:33px;width:33px;height:33px}
  .smhVoiceLine{min-height:34px}
  .smhResponseSpace{min-height:38dvh;padding:0 9px}
  .smhResponseSpace .profileHudFocusRegion{min-height:35dvh}
@@ -157,3 +171,416 @@ html[data-one-chrome="night"] .smhExplore .dsFeatureCopy strong{color:#e6ece8}
 .smhPage.smhNight .smhResponseSpace .hudNarratedReply{color:#edf1ef}
 .smhPage.smhNight .smhExplore .dsFeatureCard{background:#1d2a2b}
 .smhPage.smhNight .smhExplore .dsFeatureCopy strong{color:#e6ece8}
+
+@media(prefers-reduced-motion:reduce){.smhVoiceToggle .smhVoiceDot{transition:none!important}.smhError{animation:none!important}}
+
+/* One speaker in the upper left replaces all secondary voice toggles. */
+.smhHeaderLeft{display:flex;align-items:center;gap:9px;min-width:0}
+.smhHeaderSpeaker{display:grid;place-items:center;flex:0 0 39px;width:39px;height:39px;min-height:39px;border:0;border-radius:50%;background:transparent;color:#394c4a;cursor:pointer;transition:background .15s}
+.smhHeaderSpeaker:hover{background:#eef4f1}
+.smhHeaderSpeaker svg{width:21px;height:21px}
+.smhHeaderSpeaker[aria-pressed="true"]:after{content:"";position:absolute;margin-left:27px;margin-top:24px;width:6px;height:6px;border-radius:50%;background:#14a86e}
+.smhHeaderSpeaker[aria-pressed="false"]{color:#a15e61}
+.smhErrorAction{display:block;max-width:min(96%,430px);border:0;border-radius:10px;background:#fdf0ee;padding:8px 13px;cursor:pointer}
+.smhPage.smhNight .smhHeaderSpeaker,html[data-one-chrome="night"] .smhHeaderSpeaker{color:#e4efec}
+.smhPage.smhNight .smhHeaderSpeaker[aria-pressed="false"],html[data-one-chrome="night"] .smhHeaderSpeaker[aria-pressed="false"]{color:#fa9b9b}
+.smhPage.smhNight .smhErrorAction,html[data-one-chrome="night"] .smhErrorAction{background:#3b1c21;color:#ffd7d7}
+@media(max-width:650px){.smhHeaderLeft{gap:4px}.smhHeaderSpeaker{width:34px;height:34px;flex-basis:34px;min-height:34px}.smhHeaderSpeaker svg{width:19px;height:19px}}
+@media(prefers-reduced-motion:reduce){.smhHeaderSpeaker{transition:none}}
+
+.smhErrorAction.smhErrorNeutral{background:#eef3f3;color:#52636a}.smhPage.smhNight .smhErrorAction.smhErrorNeutral{background:#202b2c;color:#cbd8d6}
+
+/* Accessible no-gesture fallback: never label buffering as audible speech. */
+.smhVoiceReplay{display:block;margin:8px auto 0;padding:9px 15px;min-height:40px;border:0;border-radius:999px;color:#264a40;background:#edf5f1;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.smhVoiceReplay:hover,.smhVoiceReplay:focus-visible{background:#d8efe3;outline-offset:2px}
+.smhPage.smhNight .smhVoiceReplay{background:#1e3430;color:#d4efe1}
+@media(prefers-reduced-motion:reduce){.smhVoiceReplay{transition:none!important}}
+
+
+/* HudHud home arrival: keep the live green listening dot and pause target.
+   Six seconds centered -> 2 second glide to the start of the Search field ->
+   1 second hold -> 650ms label collapse. Reconnecting speech doesn't replay. */
+.smhVoiceLineListening{position:relative;display:block;min-height:40px;width:100%;padding-top:0;overflow:visible}
+.smhVoiceLineListening .smhListeningControls{
+ position:absolute;top:0;left:50%;display:flex;align-items:center;
+ transform:translateX(-50%);will-change:left,transform;
+ transition:left 2000ms cubic-bezier(.2,.78,.18,1),transform 2000ms cubic-bezier(.2,.78,.18,1);
+}
+.smhVoiceLineListening.smhListenPhasegliding .smhListeningControls,
+.smhVoiceLineListening.smhListenPhaseleft .smhListeningControls,
+.smhVoiceLineListening.smhListenPhasecompact .smhListeningControls{
+ left:max(9px,calc((100% - 800px)/2 + 9px));transform:translateX(0);
+}
+.smhVoiceLine .smhListeningLabel{
+ display:inline-block;max-width:104px;overflow:hidden;white-space:nowrap;
+ opacity:1;transform:scaleX(1);transform-origin:left center;
+ transition:max-width 650ms cubic-bezier(.3,.7,.2,1),opacity 650ms ease,
+  transform 650ms cubic-bezier(.3,.7,.2,1);
+}
+.smhVoiceLine .smhListenControl{transition:gap 650ms ease,padding 650ms ease}
+.smhVoiceLineListening.smhListenPhasecompact .smhListeningLabel{
+ max-width:0;opacity:0;transform:scaleX(.1);pointer-events:none;
+}
+.smhVoiceLineListening.smhListenPhasecompact .smhListenControl{
+ gap:0;min-width:40px;justify-content:flex-start;padding-inline:13px;
+}
+.smhVoiceLineListening.smhListenPhasecompact .smhListeningControls{
+ min-height:38px;
+}
+/* The FIRST signed-in visit: move a copy of the header speaker down first,
+   then across, easing past center before gently settling (four seconds).
+   This is a real user gesture prompt, not a simulated browser permission. */
+.smhPage.smhVoiceIntroActive .smhHeaderSpeaker{opacity:0;pointer-events:none}
+.smhAudioIntroOverlay{position:fixed;inset:0;z-index:950;pointer-events:none}
+.smhAudioIntroSpeaker{
+ position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);
+ width:62px;height:62px;border-radius:50%;border:1px solid #d5e9dc;
+ background:#fff;color:#245d48;box-shadow:0 14px 52px #14382730,0 1px 7px #112c2416;
+ display:grid;place-items:center;cursor:pointer;pointer-events:auto;
+}
+.smhAudioIntroSpeaker svg{width:27px;height:27px}
+.smhAudioIntroSpeaker:disabled{opacity:1;cursor:default}
+.smhAudioIntroTravel .smhAudioIntroSpeaker{
+ pointer-events:none;
+ animation:smhSpeakerJourney 4000ms cubic-bezier(.17,.72,.2,1) both;
+}
+@keyframes smhSpeakerJourney{
+ 0%{transform:translate(calc(-50% + var(--smh-audio-from-x)),calc(-50% + var(--smh-audio-from-y))) scale(.78);
+  box-shadow:0 3px 13px #14382715}
+ 27%{transform:translate(calc(-50% + var(--smh-audio-down-x)),calc(-50% + var(--smh-audio-down-y))) scale(.93)}
+ 69%{transform:translate(calc(-50% + var(--smh-audio-near-x)),calc(-50% + var(--smh-audio-near-y))) scale(1.08)}
+ 86%{transform:translate(calc(-50% + var(--smh-audio-over-x)),calc(-50% + var(--smh-audio-over-y))) scale(.99)}
+ 100%{transform:translate(-50%,-50%) scale(1)}
+}
+.smhAudioIntroPrompt{
+ position:absolute;left:50%;top:calc(44% + 45px);transform:translateX(-50%);
+ width:min(315px,calc(100vw - 40px));padding:20px 18px 15px;border:1px solid #e4eae4;
+ border-radius:22px;text-align:center;background:#fff;color:#293b34;
+ box-shadow:0 16px 54px #17322725;pointer-events:auto;
+ display:flex;flex-wrap:wrap;justify-content:center;gap:10px;
+ animation:smhAudioPromptReveal .4s cubic-bezier(.2,.7,.2,1) both;
+}
+.smhAudioIntroPrompt strong{display:block;width:100%;font-size:16px;line-height:1.3}
+.smhAudioIntroPrompt p{width:100%;margin:0 0 2px;font-size:12px;line-height:1.55;color:#62766b}
+.smhAudioIntroPrompt button{border:0;min-height:42px;border-radius:999px;padding:9px 15px;font-size:12px;font-weight:700;cursor:pointer}
+.smhAudioIntroPrompt .smhAudioIntroEnable{background:#276b4f;color:white}
+.smhAudioIntroPrompt .smhAudioIntroLater{background:#eaf2ed;color:#2b5c47}
+.smhAudioIntroSpeaker:focus-visible,.smhAudioIntroPrompt button:focus-visible{
+ outline:3px solid #42a779;outline-offset:3px;
+}
+@keyframes smhAudioPromptReveal{from{opacity:0;transform:translate(-50%,-9px) scale(.96)}
+ to{opacity:1;transform:translate(-50%,0) scale(1)}}
+.smhPage.smhNight .smhAudioIntroSpeaker,.smhPage.smhNight .smhAudioIntroPrompt,
+html[data-one-chrome="night"] .smhAudioIntroSpeaker,html[data-one-chrome="night"] .smhAudioIntroPrompt{
+ background:#1d2c2a;border-color:#3b534a;color:#e4f5eb;
+}
+.smhPage.smhNight .smhAudioIntroPrompt p,html[data-one-chrome="night"] .smhAudioIntroPrompt p{color:#bed0c5}
+@media(max-width:650px){
+ .smhAudioIntroSpeaker{width:56px;height:56px}
+ .smhAudioIntroPrompt{top:calc(44% + 41px)}
+}
+@media(prefers-reduced-motion:reduce){
+ .smhVoiceLineListening .smhListeningControls,.smhVoiceLine .smhListeningLabel,
+ .smhAudioIntroSpeaker,.smhAudioIntroPrompt{animation:none!important;transition:none!important}
+}
+
+
+/* Home docking choreography v2. The final resting layout is the actual CSS
+   layout, not a translated overlay. Search, the green listening status and
+   name travel as one group; cards follow at +500ms, one at a time. */
+.smhPage.dsPage.dsHomeMode .smhWelcome{
+ margin-top:clamp(5px,1.1vh,15px);
+}
+.smhPage.dsPage.dsHomeMode .smhResponseSpace{
+ padding-top:0;min-height:0;flex:1 1 auto;
+}
+.smhPage.dsPage.dsHomeMode .smhExplore{
+ margin-top:auto;flex:0 0 auto;position:relative;
+}
+/* Preserve space for the Explore rail, without using a fixed overlay that
+   would block presentation, keyboard, or messaging navigation. */
+.smhPage.dsPage.dsHomeMode .smhResponseSpace[data-has-request="false"]{
+ padding-bottom:0;
+}
+.smhPage.dsPage.dsHomeMode.smhArriving .smhWelcome{
+ animation:smhUnifiedDock 1150ms cubic-bezier(.19,.76,.2,1) both;
+}
+@keyframes smhUnifiedDock{
+ 0%{opacity:.96;transform:translate3d(0,24px,0)}
+ 32%{opacity:1;transform:translate3d(0,20px,0)}
+ 100%{opacity:1;transform:translate3d(0,0,0)}
+}
+/* The back photo lifts first, then the front narration card. Their existing
+   inner breathing effects, plan changes and HudHud audio remain independent. */
+.smhPage.dsPage.dsHomeMode.smhArriving .shcStack[data-has-reply="false"] .shcPhotoEntrance{
+ animation:smhPhotoDock 940ms cubic-bezier(.16,.8,.2,1) 500ms both,
+  shcIdleBackExit 44s ease-in-out 12s infinite!important;
+}
+.smhPage.dsPage.dsHomeMode.smhArriving .shcStack[data-has-reply="false"] .shcVoiceEntrance{
+ animation:smhNarrationDock 940ms cubic-bezier(.16,.8,.2,1) 720ms both,
+  shcIdleFrontExit 44s ease-in-out 12s infinite!important;
+}
+@keyframes smhPhotoDock{
+ 0%{opacity:0;transform:translate3d(9px,48px,0) rotate(2deg) scale(.975)}
+ 62%{opacity:1;transform:translate3d(0,-5px,0) rotate(-.35deg) scale(1.006)}
+ 100%{opacity:1;transform:translate3d(0,0,0) rotate(0) scale(1)}
+}
+@keyframes smhNarrationDock{
+ 0%{opacity:0;transform:translate3d(-7px,52px,0) rotate(-1.5deg) scale(.975)}
+ 64%{opacity:1;transform:translate3d(0,-4px,0) rotate(.25deg) scale(1.005)}
+ 100%{opacity:1;transform:translate3d(0,0,0) rotate(0) scale(1)}
+}
+@media(max-width:650px){
+ .smhPage.dsPage.dsHomeMode .smhWelcome{
+  margin-top:clamp(4px,.9vh,10px);
+  padding-inline:13px;
+ }
+ .smhPage.dsPage.dsHomeMode .smhVoiceLine{min-height:29px}
+ .smhPage.dsPage.dsHomeMode .smhExplore{
+  padding-bottom:calc(8px + env(safe-area-inset-bottom,0px));
+ }
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.dsPage.dsHomeMode.smhArriving .smhWelcome,
+ .smhPage.dsPage.dsHomeMode.smhArriving .shcStack[data-has-reply="false"] .shcPhotoEntrance,
+ .smhPage.dsPage.dsHomeMode.smhArriving .shcStack[data-has-reply="false"] .shcVoiceEntrance{
+  animation:none!important;transform:none!important;opacity:1!important;
+ }
+}
+
+/* iPhone Safari zooms focused inputs below 16px; focus must not magnify Home. */
+@media(max-width:767px){.smhSearchForm .smhInputWrap input{font-size:16px!important}}
+
+/* Quiet, truthful listening and research state; never blocks the answer. */
+.smhSilentBargeHint{display:inline-flex;align-items:center;gap:7px;margin:5px 15px;padding:5px 11px;border:1px solid rgba(39,130,112,.17);background:rgba(255,255,255,.82);color:#397266;border-radius:999px;font:600 11px/1.4 system-ui,-apple-system,sans-serif;pointer-events:none}
+.smhSilentBargeHint::before{content:"";width:5px;height:5px;border-radius:50%;background:#159474;box-shadow:0 0 0 3px rgba(21,148,116,.1)}
+
+/* Voice transcript review sits beside the Search bar without pushing the
+   presentation and Explore rail down. The review card opens upward. */
+.smhPage .smhWelcome .smhHeardRow{position:absolute;right:clamp(14px,3vw,28px);bottom:-32px;z-index:32;max-width:calc(100% - 24px)}
+.smhPage .smhHeardRow .hhrOpen{background:rgba(255,255,255,.48);border-color:transparent;color:#738779;box-shadow:none;padding:3px 9px}
+.smhPage .smhHeardRow .hhrPanel{bottom:auto;top:calc(100% + 5px);z-index:35}
+.smhPage .smhHeardRow .hhrLive{color:#63846d}
+@media(max-width:650px){.smhPage .smhWelcome .smhHeardRow{right:14px;bottom:-28px}}
+
+/* Microphone permission / status overlay: never occupies a layout row.
+ * Switching "Enable microphone" to the green listening dot cannot move
+ * the anchored Search, membership or storytelling cards. */
+.smhPage.dsPage.dsHomeMode .smhWelcome>.smhVoiceLine{
+ position:absolute;left:0;right:0;top:calc(100% + 2px);z-index:31;
+ width:100%;min-height:0!important;margin:0;padding:0!important;
+ pointer-events:none;overflow:visible;transform:none;
+}
+.smhPage.dsPage.dsHomeMode .smhWelcome>.smhVoiceLine>*,
+.smhPage.dsPage.dsHomeMode .smhWelcome>.smhVoiceLine button{pointer-events:auto}
+.smhPage.dsPage.dsHomeMode .smhVoiceLine .smhResumeListening{
+ background:rgba(247,251,248,.92);border:1px solid rgba(76,151,110,.22);
+ box-shadow:0 4px 18px rgba(24,79,52,.09);
+ -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+}
+.smhPage.dsPage.dsHomeMode .smhVoiceLineListening .smhListeningControls{
+ top:0;z-index:31;
+}
+.smhPage.dsPage.dsHomeMode .smhVoiceLineListening.smhListenPhasecompact .smhListeningLabel{
+ opacity:0;max-width:0;
+}
+@media(prefers-reduced-motion:reduce){
+ .smhPage.dsPage.dsHomeMode .smhWelcome>.smhVoiceLine{transition:none!important}
+}
+
+/* A deliberate mic-enable tap turns the enable pill into the green status
+ * immediately and glides to the original left microphone anchoring point. */
+.smhPage.dsPage.dsHomeMode .smhVoiceLineListening.smhMicTapGlide .smhListeningControls{
+ transition:left 650ms cubic-bezier(.18,.76,.2,1),transform 650ms cubic-bezier(.18,.76,.2,1);
+}
+@media(prefers-reduced-motion:reduce){
+ .smhPage.dsPage.dsHomeMode .smhVoiceLineListening.smhMicTapGlide .smhListeningControls{transition:none!important}
+}
+
+/* HudHud's single-line live status belongs ABOVE Search, never over photos.
+ * A short on-demand sheet replaces the legacy "Heard · 3" floating modal. */
+.smhPage .smhWelcome .smhHeardRow{position:relative;inset:auto;right:auto;bottom:auto;
+ z-index:43;width:100%;max-width:800px;min-height:27px;
+ margin:0 auto 6px;padding-right:10px;display:flex;justify-content:flex-end;box-sizing:border-box}
+.smhPage .smhHeardRow .hhrOpen{background:transparent;border:0;box-shadow:none;
+ color:#658479;font-size:11px;min-height:26px;padding:3px 6px}
+.smhPage .smhHeardRow .hhrOpen:hover,.smhPage .smhHeardRow .hhrOpen[aria-expanded="true"]{
+ background:#e9f5ef8a;color:#246447}
+.smhPage .smhHeardRow .hhrPanel{position:absolute;top:calc(100% + 4px);bottom:auto;
+ right:0;z-index:45;max-height:min(52dvh,400px);box-shadow:0 18px 46px #17382b35}
+@media(max-width:650px){
+ .smhPage .smhWelcome .smhHeardRow{position:relative;inset:auto;right:auto;
+  bottom:auto;margin:0 auto 4px;padding-right:4px}
+ .smhPage .smhHeardRow .hhrPanel{right:0;max-height:min(50dvh,360px)}
+}
+
+/* Living search: low-key lift while idle; a clearly actionable bubbly arrow
+ * ONLY after an affirmative/negative short voice answer has been recognized. */
+.smhSearchForm.smhSearchBreathe:not(:focus-within){animation:smhQuietFloat 9s ease-in-out infinite}
+@keyframes smhQuietFloat{
+ 0%,100%{transform:translateY(0);box-shadow:0 8px 28px rgba(23,38,35,.08),0 1px 4px rgba(23,38,35,.03)}
+ 44%{transform:translateY(-2px);box-shadow:0 12px 33px rgba(25,67,59,.12),0 0 0 1px rgba(68,138,107,.035)}
+}
+.smhSearchForm.smhReadyToSend{border-color:rgba(43,149,107,.48);
+ box-shadow:0 10px 33px rgba(23,106,76,.13),0 0 0 2px rgba(52,157,105,.085)}
+.smhSearchForm.smhReadyToSend .smhSubmit{
+ position:relative;z-index:2;color:#147d50;font-weight:800;
+ background:#d6f4e5;border:1px solid #bce7d0;
+ animation:smhArrowBubble 1.45s cubic-bezier(.25,.75,.25,1) infinite;
+ box-shadow:0 0 0 0 rgba(41,163,107,.28),0 3px 10px rgba(22,101,63,.12)}
+.smhSearchForm.smhReadyToSend .smhSubmit:active{animation:none;transform:scale(.9)}
+@keyframes smhArrowBubble{
+ 0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(41,163,107,.24)}
+ 44%{transform:scale(1.21);box-shadow:0 0 0 7px rgba(41,163,107,.075)}
+ 68%{transform:scale(1.09);box-shadow:0 0 0 11px rgba(41,163,107,0)}
+}
+.smhVoiceConfirmHint{display:block;text-align:right;min-height:18px;
+ padding:1px 18px 0;color:#3d8568;
+ font:600 10px/1.5 system-ui,-apple-system,sans-serif;
+ animation:smhHintFade .25s ease-out both;pointer-events:none}
+@keyframes smhHintFade{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+.smhPage.smhNight .smhVoiceConfirmHint{color:#a6d8bd}
+.smhPage.smhNight .smhSearchForm.smhReadyToSend .smhSubmit{background:#1f6548;color:#d0ffe6}
+@media(prefers-reduced-motion:reduce){
+ .smhSearchForm.smhSearchBreathe:not(:focus-within),
+ .smhSearchForm.smhReadyToSend .smhSubmit,.smhVoiceConfirmHint{animation:none!important}
+}
+
+/* HudHud Home: mic permission is an anchored LEFT-side status beside the
+ * existing Heard indicator ABOVE Search. It must never cover the image card
+ * or increase the stage's height when Safari asks for permission. */
+.smhPage.dsPage.dsHomeMode .smhWelcome>.smhVoiceLine{
+ top:auto!important;bottom:calc(53px + 11px)!important;
+ left:clamp(16px,3vw,30px)!important;right:auto!important;
+ width:calc(100% - 76px)!important;max-width:280px;
+ display:flex;justify-content:flex-start!important;align-items:center;
+ min-height:28px!important;padding:0!important;z-index:44;
+}
+.smhPage.dsPage.dsHomeMode .smhVoiceLine .smhResumeListening{
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;
+ width:auto;min-width:0;min-height:27px;padding:4px 9px;
+ font-size:10px!important;line-height:1.3;border-radius:999px;
+ color:#246a4d;background:rgba(241,249,244,.93);
+}
+.smhPage.dsPage.dsHomeMode .smhVoiceLine .smhResumeListening::before{
+ content:"";width:7px;height:7px;border-radius:50%;flex:0 0 7px;
+ background:#56ae80;box-shadow:0 0 0 3px #56ae8018;
+}
+.smhPage.dsPage.dsHomeMode .smhVoiceLineListening{
+ min-height:28px!important;
+}
+.smhPage.dsPage.dsHomeMode .smhVoiceLineListening .smhListeningControls{
+ top:0;left:0;transform:none;min-height:28px;
+}
+.smhPage.dsPage.dsHomeMode .smhVoiceLineListening.smhListenPhaseleft .smhListeningControls,
+.smhPage.dsPage.dsHomeMode .smhVoiceLineListening.smhListenPhasecompact .smhListeningControls{
+ left:0;transform:none;
+}
+/* A direct mic tap reveals the live green dot and docks it smoothly at left.
+ * Reduced-motion users get the final position without travel. */
+.smhPage.dsPage.dsHomeMode .smhVoiceLineListening.smhMicTapGlide .smhListeningControls{
+ transition:opacity .32s ease,transform .65s cubic-bezier(.18,.76,.2,1);
+ animation:smhMicDockIn .65s cubic-bezier(.18,.76,.2,1) both;
+}
+@keyframes smhMicDockIn{from{opacity:.45;transform:translateX(16px)}
+ to{opacity:1;transform:translateX(0)}}
+@media(max-width:650px){
+ .smhPage.dsPage.dsHomeMode .smhWelcome>.smhVoiceLine{
+  left:15px!important;bottom:calc(53px + 9px)!important;max-width:50%;
+ }
+ .smhPage.dsPage.dsHomeMode .smhVoiceLine .smhResumeListening{
+  font-size:9px!important;padding:4px 7px;min-height:26px;
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ .smhPage.dsPage.dsHomeMode .smhVoiceLineListening.smhMicTapGlide .smhListeningControls{
+  animation:none!important;transition:none!important;
+ }
+}
+
+/* HudHud keyboard + voice layering repair (Dec 2).
+ * Create two explicit sibling stacking contexts. A draggable photo may move
+ * across the stage but cannot paint or intercept touches over the search
+ * composer, Voice Control panel or its collapse/mute buttons. */
+.smhPage.dsPage.dsHomeMode .smhResponseSpace{
+ z-index:1;isolation:isolate;
+}
+.smhPage.dsPage.dsHomeMode .smhWelcome{
+ z-index:20;
+}
+.smhPage.dsPage.dsHomeMode .smhHeader{
+ z-index:21;
+}
+.smhPage.dsPage.dsHomeMode .smhWelcome .smhHeardRow,
+.smhPage.dsPage.dsHomeMode .smhWelcome .hhrRoot{
+ z-index:30;
+}
+.smhPage.dsPage.dsHomeMode .smhWelcome .hhrPanel{
+ z-index:31;
+}
+/* iOS Safari shrinks visualViewport/dvh as the keyboard opens. Keep the
+ * ORIGINAL card stage height, so images never jump across Search while
+ * keyboard focus is active. The overlay keyboard covers content normally. */
+.smhPage.dsPage.dsHomeMode .shcStableRoot[data-keyboard-locked="true"]{
+ height:var(--hld-keyboard-stage-height)!important;
+ min-height:0!important;transition:none!important;
+}
+.smhPage.dsPage.dsHomeMode .shcStableRoot[data-keyboard-locked="true"] > .shcStack,
+.smhPage.dsPage.dsHomeMode .shcStableRoot[data-keyboard-locked="true"] > .shcStoryOverlay{
+ transition:none!important;
+}
+@media(prefers-reduced-motion:reduce){
+ .smhPage.dsPage.dsHomeMode .shcStableRoot[data-keyboard-locked="true"],
+ .smhPage.dsPage.dsHomeMode .smhWelcome{transition:none!important}
+}
+
+/* 2026-12-02 — one clean voice affordance on member Search Home.
+ * The menu above Search now says "Say anything"; the existing green live
+ * microphone button remains clickable, but never repeats status copy over
+ * the search form. All microphone and transcript actions stay in the menu. */
+.smhPage.smhEditorialFit:not(.smhGuestMemberParity) .smhHeardRow .hhrOpen{
+ gap:5px;white-space:nowrap;
+}
+.smhPage.smhEditorialFit:not(.smhGuestMemberParity) .smhVoiceLineListening .smhListenControl{
+ display:inline-flex;align-items:center;justify-content:center;
+ width:30px;min-width:30px;height:30px;min-height:30px;
+ padding:0;border-radius:50%;
+ background:rgba(36,154,102,.10);box-shadow:0 0 0 1px rgba(41,160,108,.14);
+}
+.smhPage.smhEditorialFit:not(.smhGuestMemberParity) .smhVoiceLineListening .smhListeningLabel{
+ display:none!important;
+}
+.smhPage.smhEditorialFit:not(.smhGuestMemberParity) .smhVoiceLineListening .smhListeningControls{
+ max-width:34px;
+}
+@media(prefers-reduced-motion:reduce){
+ .smhPage.smhEditorialFit:not(.smhGuestMemberParity) .smhVoiceLineListening .smhListenControl{transition:none!important}
+}
+
+
+/* 2026-12-02: Voice permission/status copy stays ABOVE the member Search pill.
+ * Share the existing Say anything row; let long text wrap instead of placing
+ * a second banner over the hero image or under the search field. */
+.smhPage.smhEditorialFit:not(.smhGuestMemberParity) .smhWelcome .smhHeardRow{
+ align-items:center;justify-content:space-between;gap:10px;
+ min-height:27px;height:auto;
+}
+.smhPage.smhEditorialFit:not(.smhGuestMemberParity) .smhHeardRow .smhMicGuidance{
+ display:block;flex:1 1 auto;min-width:0;max-width:100%;
+ margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;
+ color:#56746c;font:500 clamp(10px,1.5vw,12px)/1.32 system-ui,-apple-system,sans-serif;
+ text-align:left;overflow-wrap:break-word;
+}
+.smhPage.smhEditorialFit:not(.smhGuestMemberParity) .smhHeardRow button.smhMicGuidance{
+ cursor:pointer;text-decoration:underline;text-underline-offset:2px;
+}
+.smhPage.smhEditorialFit:not(.smhGuestMemberParity) .smhHeardRow .hhrRoot{
+ flex:0 0 auto;margin-left:auto;
+}
+.smhPage.smhEditorialFit.smhNight .smhHeardRow .smhMicGuidance{color:#b6d0c7}
+@media(max-width:650px){
+ .smhPage.smhEditorialFit:not(.smhGuestMemberParity) .smhWelcome .smhHeardRow{gap:6px}
+ .smhPage.smhEditorialFit:not(.smhGuestMemberParity) .smhHeardRow .smhMicGuidance{
+  font-size:11px;line-height:1.25;
+ }
+}

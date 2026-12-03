@@ -1,15 +1,20 @@
 "use client";
 
 import {useEffect,useRef,useState} from "react";
-import HudHudFocusStage,{type HudHudLine} from "../hudhud/HudHudFocusStage";
+import HudHudFocusStage,{type HudHudLine,type HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import {getHudHudTopWebResult} from "../lib/hudhud-top-web";
+import {loadHudHudOwnAvatar} from "../lib/hudhud-own-avatar-client";
+import {announceHudHudAnswerMoment,type HudHudAnswerMoment} from "../lib/hudhud-answer-moment";
+import {hudHudRevisionIntent} from "../lib/hudhud-interaction-intelligence";
+import {hudHudExplanationPrompt} from "../lib/hudhud-explanation-voice-policy";
 
-export type ProfileSearchRequest={token:number;query:string;mode:"search"|"hudhud"};
-type HudHudPayload={reply?:string;presentation?:HudHudLine["presentation"];verses?:HudHudLine["verses"];images?:HudHudLine["images"];matches?:HudHudLine["matches"];error?:string};
+export type ProfileSearchRequest={token:number;query:string;mode:"search"|"hudhud"|"profile-avatar"};
+type HudHudPayload=HudHudAnswerMoment&{reply?:string;presentation?:HudHudLine["presentation"];verses?:HudHudLine["verses"];images?:HudHudLine["images"];matches?:HudHudLine["matches"];error?:string};
 
 /** The profile Home and full HudHud screen render the SAME response stage. */
-export default function ProfileImmersiveStage({request,onReply,onSettled,persist=true,showEmpty=true,speaking=false,spokenChars=0}:{request:ProfileSearchRequest|null;onReply?:(answer:string)=>void;onSettled?:()=>void;persist?:boolean;showEmpty?:boolean;speaking?:boolean;spokenChars?:number}){
+export default function ProfileImmersiveStage({request,onReply,onError,onSettled,persist=true,showEmpty=true,speaking=false,spokenChars=0,storyboard=null,onStoryboardInterrupt,onStoryboardReplay}:{request:ProfileSearchRequest|null;onReply?:(answer:string,line:HudHudLine,index:number)=>void;onError?:(error:string,question:string)=>void;onSettled?:()=>void;persist?:boolean;showEmpty?:boolean;speaking?:boolean;spokenChars?:number;storyboard?:HudHudStoryboardPlayback|null;onStoryboardInterrupt?:()=>void;onStoryboardReplay?:()=>void}){
  const onReplyRef=useRef(onReply);onReplyRef.current=onReply;
+ const onErrorRef=useRef(onError);onErrorRef.current=onError;
  const onSettledRef=useRef(onSettled);onSettledRef.current=onSettled;
  const [lines,setLines]=useState<HudHudLine[]>([]);
  const [busy,setBusy]=useState(false);
@@ -22,6 +27,24 @@ export default function ProfileImmersiveStage({request,onReply,onSettled,persist
   const previous=historyRef.current.slice(-6).map(line=>({role:line.role,content:line.content}));
   setBusy(true);setError("");
   void (async()=>{
+   if(request.mode==="profile-avatar"){
+    try{
+     const profileAvatar=await loadHudHudOwnAvatar();
+     if(controller.signal.aborted)return;
+     if(!profileAvatar){const message="Sign in to see your own profile photo.";setError(message);onErrorRef.current?.(message,q);return}
+     const assistant:HudHudLine={role:"assistant",content:"This is your profile photo. Tap it to edit your avatar.",
+      profileAvatar};
+     const next=[...historyRef.current,{role:"user",content:q} as HudHudLine,assistant].slice(-36);
+     historyRef.current=next;
+     onReplyRef.current?.(assistant.content,assistant,next.length-1);
+     setLines(next);
+    }catch{
+     if(!controller.signal.aborted){const message="Could not load your profile photo. Please try again.";setError(message);onErrorRef.current?.(message,q)}
+    }finally{
+     if(!controller.signal.aborted){setBusy(false);onSettledRef.current?.()}
+    }
+    return;
+   }
    const isPhoto=/\b(photo|photos|picture|pictures|image|images)\b/i.test(q);
    // The web provider remains independent. No first-party or religious-domain boost.
    const webPromise=isPhoto?Promise.resolve(undefined):getHudHudTopWebResult(q,controller.signal).catch(()=>undefined);
@@ -37,12 +60,16 @@ export default function ProfileImmersiveStage({request,onReply,onSettled,persist
    }catch(caught){aiError=caught instanceof Error?caught.message:"HudHud is temporarily unavailable."}
    if(controller.signal.aborted)return;
    if(ai){
+    announceHudHudAnswerMoment(ai,q);
     const assistant:HudHudLine={
      role:"assistant",content:ai.reply!.trim(),
      presentation:ai.presentation,verses:ai.verses,images:ai.images,matches:ai.matches
     };
     const next=[...historyRef.current,{role:"user",content:q} as HudHudLine,assistant].slice(-36);
-    historyRef.current=next;setLines(next);setBusy(false);onReplyRef.current?.(assistant.content);onSettledRef.current?.();
+    historyRef.current=next;
+    // Start speech generation first, before React paints the result text.
+    onReplyRef.current?.(assistant.content,assistant,next.length-1);
+    setLines(next);setBusy(false);onSettledRef.current?.();
     // Do not make someone wait for external website retrieval to read or hear
     // the answer. Append the independent first hit when it is available.
     if(ai.presentation?.kind!=="verse"&&ai.presentation?.kind!=="image")
@@ -56,17 +83,28 @@ export default function ProfileImmersiveStage({request,onReply,onSettled,persist
    }
    const webResult=await webPromise;
    if(controller.signal.aborted)return;
-   if(!webResult){setError(aiError||"Unable to search. Please try again.");setBusy(false);onSettledRef.current?.();return}
-   const assistant:HudHudLine={role:"assistant",content:"Here is the top independent website result for your search.",webResult};
+   if(!webResult){
+    const message=aiError||"HudHud could not retrieve an explanation. Please try again.";
+    setError(message);onErrorRef.current?.(message,q);
+    setBusy(false);onSettledRef.current?.();return;
+   }
+   const assistant:HudHudLine={role:"assistant",content:hudHudExplanationPrompt(q)
+    ?"I couldn't retrieve the explanation right now. Here is a related website result you can open."
+    :"Here is the top independent website result for your search.",webResult};
    const next=[...historyRef.current,{role:"user",content:q} as HudHudLine,assistant].slice(-36);
-   historyRef.current=next;setLines(next);setBusy(false);onReplyRef.current?.(assistant.content);onSettledRef.current?.();
-   setError("HudHud's answer is unavailable, but this web result is ready.");
+   historyRef.current=next;
+   onReplyRef.current?.(assistant.content,assistant,next.length-1);
+   setLines(next);setBusy(false);onSettledRef.current?.();
+   const message="HudHud's answer is unavailable, but a related web result is ready.";
+   setError(message);
   })();
   return()=>controller.abort();
  },[request]);
+ const revising=busy&&Boolean(request?.query&&hudHudRevisionIntent(request.query))&&lines.some(line=>line.role==="assistant");
  return <section className="profileHudFocusRegion" aria-label="HudHud immersive response stage">
    {showEmpty&&!request&&!lines.length&&<div className="profileHudEmpty" aria-hidden="true"><span>Ask anything.</span><small>One question. One clear view.</small></div>}
-   <HudHudFocusStage lines={lines} sessionId="profile-search" busy={busy} speakingAt={speaking&&lines.length?{sessionId:"profile-search",index:lines.length-1}:null} speechChar={spokenChars} persist={persist} idleAfterMs={persist?20_000:5_000}/>
+   <HudHudFocusStage lines={lines} sessionId="profile-search" busy={busy&&!revising} speakingAt={speaking&&lines.length?{sessionId:"profile-search",index:lines.length-1}:null} speechChar={spokenChars} storyboard={storyboard} onStoryboardInterrupt={onStoryboardInterrupt} onStoryboardReplay={onStoryboardReplay} persist={persist} idleAfterMs={persist?20_000:5_000}/>
+   {revising&&<p className="profileHudUpdateStatus" role="status">HudHud is adding that factor to the research…</p>}
    {error&&<p className="profileHudError" role="alert">{error}</p>}
  </section>;
 }

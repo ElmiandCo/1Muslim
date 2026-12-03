@@ -1,0 +1,892 @@
+/* HudHud Home 2.1 · two independently floating cards under Search.
+ * No checkout, shutdown, account lockout or scheduled announcement styles.
+ * The REAL HudHud stage remains below for scripture, citations and media.
+ */
+.shcStack{
+ position:relative;isolation:isolate;flex:0 0 auto;
+ width:min(920px,100%);height:clamp(225px,32dvh,325px);
+ max-width:100%;margin:clamp(3px,1.1vh,10px) auto clamp(4px,1vh,12px);
+ pointer-events:none;overflow:visible;
+ color:#203039;
+}
+.shcPhotoEntrance{
+ position:absolute;z-index:1;top:1%;right:2%;width:77%;height:79%;
+ border-radius:27px;
+ animation:shcPhotoEnter 1.25s cubic-bezier(.16,.8,.22,1) both;
+}
+.shcPhotoFloat{
+ position:relative;width:100%;height:100%;border-radius:inherit;overflow:hidden;
+ box-shadow:0 16px 42px rgba(20,46,63,.16),0 1px 2px rgba(16,38,48,.08);
+ background:linear-gradient(135deg,#6b90aa,#9bb1aa 48%,#d2c6a9);
+ animation:shcPhotoBreath 18s ease-in-out 1.1s infinite alternate;
+}
+.shcPhotoFloat::after{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(165deg,rgba(255,255,255,.11),transparent 42%,rgba(7,17,31,.27));
+}
+.shcPhotoFloat img{
+ display:block;width:100%;height:100%;object-fit:cover;object-position:center;
+ filter:saturate(1.05) contrast(1.015);
+}
+.shcImageCredit{
+ position:absolute;right:12px;top:11px;z-index:2;max-width:65%;
+ overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+ font-size:9px;font-weight:550;letter-spacing:.025em;
+ text-shadow:0 1px 8px #001d29a6;color:rgba(255,255,255,.87);
+}
+.shcVoiceEntrance{
+ position:absolute;z-index:2;left:2%;bottom:3%;width:66%;min-height:57%;max-height:86%;
+ border-radius:24px;
+ animation:shcVoiceEnter 1.12s cubic-bezier(.18,.81,.24,1) .16s both;
+}
+.shcVoiceFloat{
+ display:flex;flex-direction:column;position:relative;min-height:100%;
+ padding:clamp(13px,1.65vw,23px) clamp(15px,2.2vw,27px);
+ border-radius:inherit;
+ background:rgba(249,251,251,.94);border:1px solid rgba(238,243,242,.9);
+ box-shadow:0 14px 40px rgba(18,34,45,.10),0 1px 6px #0b1c2c10;
+ -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+ animation:shcVoiceBreath 15s ease-in-out 1.3s infinite alternate;
+}
+.shcVoiceHeading{
+ display:flex;align-items:center;gap:9px;min-height:15px;
+ font-size:clamp(10px,1.1vw,12px);font-weight:760;
+ letter-spacing:.014em;color:#567e98;
+}
+.shcBars{
+ display:flex;align-items:center;justify-content:center;gap:2.5px;
+ width:23px;height:17px;flex:0 0 23px;
+}
+.shcBars i{
+ display:block;width:2px;height:8px;border-radius:3px;background:#7aa3b5;
+ opacity:.7;transform-origin:center;
+}
+.shcStack[data-speaking="true"] .shcBars i{
+ background:#4d98c7;opacity:1;
+ animation:shcAudioBar .85s ease-in-out infinite alternate;
+}
+.shcStack[data-speaking="true"] .shcBars i:nth-child(2){animation-duration:.65s;animation-delay:-.25s}
+.shcStack[data-speaking="true"] .shcBars i:nth-child(3){animation-duration:1.05s;animation-delay:-.55s}
+.shcStack[data-speaking="true"] .shcBars i:nth-child(4){animation-duration:.78s;animation-delay:-.36s}
+.shcStack[data-speaking="true"] .shcBars i:nth-child(5){animation-duration:.92s;animation-delay:-.62s}
+.shcVoiceCopy{
+ margin:clamp(9px,1.2vh,13px) 0 10px;
+ max-height:clamp(64px,12dvh,132px);
+ overflow:hidden;
+}
+.shcVoiceCopy p{
+ margin:0;font-size:clamp(14px,1.85vw,23px);font-weight:550;
+ line-height:1.43;letter-spacing:-.025em;overflow-wrap:anywhere;
+ display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;
+}
+.shcVoiceCopy mark{color:inherit;background:rgba(161,206,219,.23);border-radius:3px}
+.shcVoiceHint{
+ display:block;margin-top:auto;
+ font-size:clamp(9px,.82vw,10px);font-weight:540;
+ line-height:1.35;color:#83949b;
+}
+.shcStack[data-preparing="true"] .shcVoiceFloat{opacity:.82}
+.shcStack[data-night="true"] .shcVoiceFloat{
+ background:rgba(24,35,43,.92);border-color:rgba(168,196,209,.15);
+ color:#f4f7f7;box-shadow:0 17px 50px #040d1430;
+}
+.shcStack[data-night="true"] .shcVoiceHeading{color:#91bed6}
+.shcStack[data-night="true"] .shcVoiceHint{color:#acbdc3}
+.shcStack[data-night="true"] .shcVoiceCopy mark{background:rgba(104,168,192,.23)}
+/* Idle card rest is deliberately absent while HudHud is narrating. */
+.shcStack[data-has-reply="false"][data-speaking="false"]{
+ animation:shcIdleRest 30s ease-in-out 4s infinite;
+}
+@keyframes shcPhotoEnter{
+ 0%{opacity:0;transform:translate3d(70px,-4px,0) rotate(2deg) scale(.985)}
+ 100%{opacity:1;transform:translate3d(0,0,0) rotate(0) scale(1)}
+}
+@keyframes shcVoiceEnter{
+ 0%{opacity:0;transform:translate3d(-64px,16px,0) rotate(-2deg) scale(.98)}
+ 100%{opacity:1;transform:translate3d(0,0,0) rotate(0) scale(1)}
+}
+@keyframes shcPhotoBreath{
+ 0%{transform:translate3d(0,1px,0) rotate(-.35deg)}
+ 50%{transform:translate3d(4px,-8px,0) rotate(.25deg)}
+ 100%{transform:translate3d(-2px,-3px,0) rotate(-.15deg)}
+}
+@keyframes shcVoiceBreath{
+ 0%{transform:translate3d(0,0,0) rotate(.2deg)}
+ 50%{transform:translate3d(1px,8px,0) rotate(-.15deg)}
+ 100%{transform:translate3d(-1px,3px,0) rotate(.1deg)}
+}
+@keyframes shcAudioBar{
+ 0%{transform:scaleY(.48)}
+ 100%{transform:scaleY(1.8)}
+}
+@keyframes shcIdleRest{
+ 0%,57%,90%,100%{opacity:1}
+ 69%,76%{opacity:0}
+}
+@media(max-width:650px){
+ .shcStack{height:clamp(205px,30dvh,260px);margin:5px auto 7px}
+ .shcPhotoEntrance{right:1.5%;width:84%;height:77%;border-radius:20px}
+ .shcVoiceEntrance{left:1.5%;bottom:1%;width:74%;min-height:50%;max-height:88%;border-radius:19px}
+ .shcVoiceFloat{padding:12px 13px 11px;border-radius:19px}
+ .shcVoiceHeading{font-size:10px;gap:6px}
+ .shcVoiceCopy{margin:8px 0 7px;max-height:102px}
+ .shcVoiceCopy p{font-size:clamp(12px,3.65vw,16px);line-height:1.35;-webkit-line-clamp:5}
+ .shcVoiceHint{font-size:9px}
+ .shcImageCredit{font-size:8px;right:9px;top:8px}
+}
+@media(max-width:360px){
+ .shcVoiceEntrance{width:78%}
+ .shcVoiceCopy{max-height:90px}
+ .shcVoiceHint{display:none}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .shcStack,.shcPhotoEntrance,.shcPhotoFloat,.shcVoiceEntrance,
+ .shcVoiceFloat,.shcBars i{animation:none!important;transition:none!important}
+}
+@media(forced-colors:active){
+ .shcPhotoFloat::after{display:none}
+ .shcVoiceFloat{background:Canvas;color:CanvasText;border:1px solid CanvasText;backdrop-filter:none}
+}
+
+
+/* The guest Search Home displays the deck directly below the search header. */
+.dsPage.dsHomeMode .dsHomeIntro{min-height:0}
+.dsPage.dsHomeMode .dsHomeIntro .shcStack{order:-1}
+.dsPage.dsHomeMode .dsHomeFeatureBreathingSpace{
+ min-height:clamp(14px,3vh,55px);
+}
+/* Moving the member search field slightly up leaves room for the front card.
+   The original grounded verses, articles, links and media remain below. */
+.smhPage.dsPage.dsHomeMode .smhWelcome{
+ margin-top:clamp(11px,2.5vh,36px);
+}
+.smhPage.dsPage.dsHomeMode .smhResponseSpace{
+ flex:1 1 auto;min-height:0;padding-top:2px;gap:0;
+}
+.smhPage.dsPage.dsHomeMode .smhResponseSpace[data-has-request="false"] .profileHudFocusRegion{
+ height:0!important;min-height:0!important;max-height:0;flex:0 0 0;
+ margin:0;overflow:hidden;padding:0;
+}
+.smhPage.dsPage.dsHomeMode .smhResponseSpace[data-has-request="true"] .profileHudFocusRegion{
+ min-height:clamp(210px,30dvh,460px);
+}
+.smhPage .shcStack{width:min(880px,100%)}
+/* In idle breaks, opposite-side exits are occasional; actual narrated
+   content never leaves the view mid-speech. */
+.shcStack[data-has-reply="false"][data-speaking="false"] .shcPhotoEntrance{
+ animation:shcPhotoEnter 1.25s cubic-bezier(.16,.8,.22,1) both,
+   shcIdleBackExit 44s ease-in-out 12s infinite;
+}
+.shcStack[data-has-reply="false"][data-speaking="false"] .shcVoiceEntrance{
+ animation:shcVoiceEnter 1.12s cubic-bezier(.18,.81,.24,1) .16s both,
+   shcIdleFrontExit 44s ease-in-out 12s infinite;
+}
+@keyframes shcIdleBackExit{
+ 0%,56%,84%,100%{transform:translate3d(0,0,0);opacity:1}
+ 67%{transform:translate3d(20px,-5px,0);opacity:0}
+ 74%{transform:translate3d(18px,-5px,0);opacity:0}
+}
+@keyframes shcIdleFrontExit{
+ 0%,56%,84%,100%{transform:translate3d(0,0,0);opacity:1}
+ 67%{transform:translate3d(-24px,6px,0);opacity:0}
+ 74%{transform:translate3d(-20px,5px,0);opacity:0}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .shcStack[data-has-reply="false"][data-speaking="false"] .shcPhotoEntrance,
+ .shcStack[data-has-reply="false"][data-speaking="false"] .shcVoiceEntrance{
+  animation:none!important;
+ }
+}
+
+
+/* Three current membership presentations fill the previously blank area of
+ * guest/member Search Home. The front plan card floats above a distinct
+ * sourced image; a separately hosted soft ambient scene stays behind both. */
+.shcAtmosphere{
+ position:absolute;z-index:0;inset:-9% -6% 7%;border-radius:36%;
+ background-position:center;background-size:cover;opacity:.54;
+ filter:blur(12px);pointer-events:none;
+ -webkit-mask-image:radial-gradient(ellipse,#000 29%,transparent 73%);
+ mask-image:radial-gradient(ellipse,#000 29%,transparent 73%);
+}
+.shcStack[data-night="true"] .shcAtmosphere{opacity:.34;filter:blur(15px) brightness(.66)}
+.shcStack[data-has-reply="false"]{
+ height:clamp(325px,43dvh,430px);
+ margin-top:clamp(4px,1vh,10px);
+ margin-bottom:clamp(10px,2vh,24px);
+ animation:none!important;
+}
+.shcStack[data-has-reply="false"] .shcPhotoEntrance{
+ top:3%;right:2%;width:80%;height:62%;
+ animation:shcPhotoEnter 1s cubic-bezier(.16,.8,.22,1) both!important;
+}
+.shcStack[data-has-reply="false"] .shcVoiceEntrance{
+ left:2%;bottom:23%;width:68%;min-height:43%;max-height:62%;
+ animation:shcVoiceEnter 1s cubic-bezier(.18,.81,.24,1) .14s both!important;
+}
+.shcMemberCopy{overflow:visible!important;max-height:none!important;display:flex;flex-direction:column;gap:4px;margin:8px 0!important}
+.shcMemberTitle{display:block;font-size:clamp(15px,1.8vw,23px);font-weight:730;line-height:1.13;letter-spacing:-.03em}
+.shcMemberRate{font-size:clamp(23px,3.8vw,34px)!important;line-height:1.16!important;font-weight:770!important;letter-spacing:-.04em}
+.shcMemberRate small{font-size:clamp(11px,1.25vw,15px);letter-spacing:0;font-weight:530;white-space:nowrap}
+.shcMemberSummary{font-size:clamp(11px,1.35vw,16px)!important;line-height:1.34!important;font-weight:450!important;display:block!important}
+.shcTierChooser{
+ position:absolute;z-index:4;bottom:0;left:0;right:0;
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:clamp(5px,1vw,11px);width:100%;pointer-events:auto;
+}
+.shcTierButton{
+ display:flex;flex-direction:column;justify-content:center;gap:4px;
+ min-width:0;min-height:58px;padding:9px 10px;
+ background:rgba(250,252,253,.92);color:#324950;border:1px solid #dce8eb;
+ border-radius:16px;box-shadow:0 4px 16px #253a4b0c;
+ font-family:inherit;text-align:center;cursor:pointer;
+ -webkit-tap-highlight-color:transparent;
+}
+.shcTierButton span{font-size:clamp(10px,1.45vw,13px);font-weight:680;white-space:nowrap}
+.shcTierButton strong{font-size:clamp(13px,1.7vw,18px);line-height:1.2}
+.shcTierButton strong small{font-size:10px;font-weight:460;color:#637b84;white-space:normal}
+.shcTierButton.shcTierActive{
+ background:rgba(230,242,250,.98);border-color:#88b7d5;
+ color:#134b71;box-shadow:0 6px 17px #1457811f;
+}
+.shcTierButton:focus-visible{outline:3px solid #2d7ead;outline-offset:3px}
+.shcStack[data-night="true"] .shcTierButton{
+ background:#253640;color:#f6fbfd;border-color:#506a76
+}
+.shcStack[data-night="true"] .shcTierButton strong small{color:#bed1da}
+.shcStack[data-night="true"] .shcTierButton.shcTierActive{
+ background:#274e68;border-color:#a0d2f0
+}
+@media(max-width:650px){
+ .shcStack[data-has-reply="false"]{height:clamp(302px,42dvh,366px)}
+ .shcStack[data-has-reply="false"] .shcPhotoEntrance{right:1%;top:2%;width:83%;height:61%}
+ .shcStack[data-has-reply="false"] .shcVoiceEntrance{left:1%;bottom:24%;width:75%;min-height:45%;max-height:65%}
+ .shcTierButton{min-height:61px;padding:8px 4px;border-radius:13px}
+ .shcTierButton span{font-size:10px}
+ .shcTierButton strong{font-size:14px}
+ .shcTierButton strong small{font-size:9px}
+ .shcMemberTitle{font-size:16px}
+ .shcMemberRate{font-size:25px!important}
+ .shcMemberSummary{font-size:12px!important}
+ .shcMemberCopy{margin:5px 0!important}
+}
+@media(max-width:350px){
+ .shcStack[data-has-reply="false"]{height:330px}
+ .shcStack[data-has-reply="false"] .shcVoiceEntrance{width:81%}
+ .shcTierButton span{font-size:9px}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .shcStack[data-has-reply="false"] .shcPhotoEntrance,
+ .shcStack[data-has-reply="false"] .shcVoiceEntrance{
+ animation:none!important;transform:none!important
+ }
+ .shcAtmosphere{filter:none!important}
+}
+@media(forced-colors:active){
+ .shcAtmosphere{display:none}
+ .shcTierButton{background:Canvas;color:CanvasText;border:1px solid CanvasText}
+ .shcTierButton.shcTierActive{outline:3px solid Highlight}
+}
+
+
+/* Post-lockdown presentation scenes — replace the legacy single-pane
+ * Search Home answer with image + floating spoken/source card. The original
+ * complete cited answer remains inside a user-opened reading disclosure.
+ * Background atmosphere is a different image, masked behind both. */
+.shcStack[data-has-reply="true"]{
+ height:clamp(335px,44dvh,530px);
+ margin-top:clamp(8px,1.4vh,16px);
+ margin-bottom:clamp(6px,1vh,14px);
+}
+.shcStack[data-has-reply="true"] .shcPhotoEntrance{
+ top:2%;right:1.5%;width:85%;height:73%;
+}
+.shcStack[data-has-reply="true"] .shcVoiceEntrance{
+ left:1.5%;bottom:4%;width:73%;height:62%;
+ min-height:0;max-height:none;
+}
+.shcStack[data-has-reply="true"] .shcVoiceFloat{
+ height:100%;min-height:0;max-height:100%;overflow:hidden;
+}
+.shcStack[data-has-reply="true"] .shcVoiceCopy{
+ flex:1;min-height:0;max-height:none;margin:9px 0 6px;
+ overflow-x:hidden;overflow-y:auto;
+ overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+ scrollbar-width:thin;
+}
+.shcStack[data-has-reply="true"] .shcVoiceCopy>p{
+ display:block;overflow:visible;-webkit-line-clamp:unset;
+ font-size:clamp(15px,2.1vw,21px);line-height:1.48;
+}
+.shcStack[data-has-reply="true"] .shcVoiceHint{
+ flex:0 0 auto;font-size:10px;padding-top:5px;
+}
+.shcCitedScene{display:flex;flex-direction:column;gap:7px}
+.shcCitedHeading{font-size:10px;letter-spacing:.1em;font-weight:730;color:#527c85}
+.shcCitedScene .shcVerseArabic{
+ display:block;font-family:serif;font-size:clamp(22px,3.1vw,35px);
+ font-weight:550;line-height:1.85;text-align:center;overflow-wrap:anywhere;
+}
+.shcCitedScene p,.shcStack[data-has-reply="true"] .shcCitedScene p{
+ display:block;overflow:visible;font-size:clamp(13px,1.8vw,18px);
+ font-weight:480;line-height:1.55;white-space:normal;
+ -webkit-line-clamp:unset;
+}
+.shcCitedScene small{font-size:10px;line-height:1.45;opacity:.78}
+.shcCitedScene>a{font-size:11px;color:#256e92;pointer-events:auto;
+ text-decoration:underline;text-underline-offset:3px}
+.shcCitedScene>a:focus-visible{outline:3px solid #288ac1;outline-offset:3px}
+.smhPage.dsPage.dsHomeMode .smhResponseSpace[data-has-request="true"] .profileHudFocusRegion{
+ min-height:0!important;height:auto!important;max-height:none;
+}
+.smhResponseSpace .smhSourceDisclosure{
+ width:min(900px,100%);flex:0 0 auto;margin:0 auto;
+ padding:0 clamp(4px,1vw,12px);color:#4a6775;
+}
+.smhResponseSpace[data-has-request="false"] .smhSourceDisclosure{display:none}
+.smhSourceDisclosure>summary{
+ display:flex;align-items:center;justify-content:space-between;
+ gap:10px;width:100%;min-height:45px;
+ list-style:none;cursor:pointer;border-radius:14px;
+ padding:11px 14px;border:1px solid #dce9ee;
+ background:linear-gradient(110deg,#f9fcff,#eef7fa);
+ color:#3b5e73;font-size:12px;font-weight:690;
+}
+.smhSourceDisclosure>summary::-webkit-details-marker{display:none}
+.smhSourceDisclosure>summary span{font-size:15px}
+.smhSourceDisclosure[open]>summary{border-radius:14px 14px 0 0}
+.smhSourceDisclosure>summary:focus-visible{outline:3px solid #3597c2;outline-offset:3px}
+.smhSourceDisclosure .profileHudFocusRegion{
+ overflow:visible;min-height:0!important;height:auto!important;
+ margin:0!important;background:#fff;
+ border:1px solid #dce9ee;border-top:0;
+ border-radius:0 0 18px 18px;padding:0!important;
+}
+.smhSourceDisclosure .profileHudFocusRegion .hudFocusSurface{
+ min-height:0!important;height:auto!important;
+ max-height:70dvh;overflow-y:auto;padding:12px!important;
+}
+.smhSourceDisclosure .profileHudFocusRegion .hudFocusCard{
+ min-height:0!important;max-height:none!important;
+ background:transparent!important;box-shadow:none!important;
+ font-size:clamp(14px,2vw,19px);
+}
+.smhSourceDisclosure .hudStoryArticleScroll{max-height:62dvh}
+.smhSourceDisclosure .hudFocusCard>.hudAmbientVisual{opacity:.14}
+.smhPage .smhSourceDisclosure .hudFocusSurface,
+.smhPage .smhSourceDisclosure .hudFocusContent{color:#234044}
+@media(max-width:650px){
+ .shcStack[data-has-reply="true"]{height:clamp(355px,47dvh,445px);margin:9px auto}
+ .shcStack[data-has-reply="true"] .shcPhotoEntrance{
+  top:2%;right:1%;width:88%;height:71%;
+ }
+ .shcStack[data-has-reply="true"] .shcVoiceEntrance{
+  left:1%;bottom:3%;width:81%;height:60%;
+ }
+ .shcStack[data-has-reply="true"] .shcVoiceFloat{padding:14px}
+ .shcStack[data-has-reply="true"] .shcVoiceCopy{margin:8px 0 4px}
+ .shcStack[data-has-reply="true"] .shcVoiceCopy>p{font-size:16px}
+ .shcCitedScene .shcVerseArabic{font-size:24px;line-height:1.75}
+ .shcCitedScene p,.shcStack[data-has-reply="true"] .shcCitedScene p{font-size:14px}
+ .smhSourceDisclosure .hudStoryArticleScroll{max-height:54dvh}
+}
+@media(max-width:360px){
+ .shcStack[data-has-reply="true"] .shcVoiceEntrance{width:86%}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .shcStack[data-has-reply="true"] .shcPhotoEntrance,
+ .shcStack[data-has-reply="true"] .shcVoiceEntrance{animation:none!important}
+}
+@media(forced-colors:active){
+ .smhSourceDisclosure>summary{background:Canvas;color:CanvasText;border:1px solid CanvasText}
+ .smhSourceDisclosure .profileHudFocusRegion{border:1px solid CanvasText}
+}
+
+/* Visual-first HudHud answers: the photograph sits above the copy, never
+   beneath a large text card. No unrelated decorative scene behind a reply. */
+.shcStack[data-has-reply="true"]{
+ height:clamp(440px,59dvh,650px);
+ margin-top:clamp(8px,1.4vh,16px);
+ margin-bottom:clamp(10px,1.6vh,20px);
+}
+.shcStack[data-has-reply="true"] .shcAtmosphere{opacity:0}
+.shcStack[data-has-reply="true"] .shcPhotoEntrance{
+ top:0;left:0;right:auto;width:100%;height:76%;border-radius:27px;
+ pointer-events:auto;touch-action:pan-y;
+}
+.shcStack[data-has-reply="true"] .shcPhotoFloat{animation:none}
+.shcStack[data-has-reply="true"] .shcVoiceEntrance{
+ top:calc(76% - 8px);bottom:auto;left:2%;width:96%;
+ height:calc(24% + 8px);min-height:0;max-height:none;
+ border-radius:23px;pointer-events:auto;
+}
+.shcStack[data-has-reply="true"] .shcVoiceFloat{
+ padding:12px 17px;animation:none;overflow:hidden;
+}
+.shcStack[data-has-reply="true"] .shcVoiceCopy{
+ min-height:0;flex:1;margin:7px 0 4px;overflow-y:auto;
+}
+.shcStack[data-has-reply="true"] .shcVoiceCopy>p{
+ font-size:clamp(15px,2.1vw,20px);line-height:1.35;
+}
+.shcStack[data-has-reply="false"] .shcVoiceEntrance{pointer-events:auto}
+.shcPriceLink{display:inline-block;pointer-events:auto;color:inherit;text-decoration:none}
+.shcPriceLink:hover,.shcPriceLink:focus-visible{text-decoration:underline;text-underline-offset:3px}
+.shcPriceLink:focus-visible{outline:2px solid #2c81a1;outline-offset:3px;border-radius:4px}
+.shcPhotoFallback{
+ width:100%;height:100%;display:grid;place-items:center;
+ background:linear-gradient(140deg,#e4efee,#f7fafa 52%,#d7e9e5);
+ color:#2f6658;font-size:clamp(24px,5vw,40px);
+ font-weight:790;letter-spacing:-.055em;
+}
+.shcTripleGallery{
+ position:absolute;inset:0;display:grid;
+ grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;
+ gap:8px;background:#e6eeec;
+}
+.shcTripleGallery>img{width:100%;height:100%;min-height:0;object-fit:cover}
+.shcTripleGallery>img:first-child{grid-column:1;grid-row:1/span 2}
+.shcTripleGallery>img:nth-child(2){grid-column:2;grid-row:1}
+.shcTripleGallery>img:nth-child(3){grid-column:2;grid-row:2}
+.shcTripleGallery.shcGalleryTallRight>img:first-child{grid-column:2}
+.shcTripleGallery.shcGalleryTallRight>img:nth-child(2),
+.shcTripleGallery.shcGalleryTallRight>img:nth-child(3){grid-column:1}
+.shcGalleryControls{
+ position:absolute;z-index:5;left:0;right:0;bottom:11px;
+ display:flex;align-items:center;justify-content:center;
+ pointer-events:none;gap:12px;
+}
+.shcGalleryDots{display:flex;align-items:center;gap:6px}
+.shcGalleryDots i{width:7px;height:7px;border-radius:50%;background:#ffffff9e;box-shadow:0 1px 5px #0008}
+.shcGalleryDots i.isActive{background:#fff;width:9px;height:9px}
+.shcGalleryButtons{
+ margin-left:auto;margin-right:10px;
+ display:flex;align-items:center;gap:6px;
+ border-radius:999px;background:#15252ab3;
+ color:#fff;font-size:11px;font-weight:650;padding:5px 8px;
+}
+.shcGalleryButtons button{
+ background:transparent;border:0;color:inherit;font-size:22px;
+ min-width:30px;min-height:30px;cursor:pointer;pointer-events:auto;
+}
+.shcGalleryButtons button:focus-visible{outline:2px solid #fff;outline-offset:1px}
+@media(max-width:650px){
+ .shcStack[data-has-reply="true"]{height:clamp(410px,59dvh,570px);margin:9px auto 13px}
+ .shcStack[data-has-reply="true"] .shcPhotoEntrance{top:0;left:0;right:auto;width:100%;height:74%;border-radius:23px}
+ .shcStack[data-has-reply="true"] .shcVoiceEntrance{
+  top:calc(74% - 7px);left:2%;bottom:auto;width:96%;height:calc(26% + 7px);border-radius:20px
+ }
+ .shcStack[data-has-reply="true"] .shcVoiceFloat{padding:10px 13px}
+ .shcStack[data-has-reply="true"] .shcVoiceCopy>p{font-size:15px;line-height:1.34}
+ .shcTripleGallery{gap:5px}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .shcStack[data-has-reply="true"] .shcPhotoFloat,
+ .shcStack[data-has-reply="true"] .shcVoiceFloat{animation:none!important}
+}
+
+/* Public-answer image search hydrates asynchronously. Until a verified photo
+ * arrives, render narration as a compact card instead of a giant empty panel. */
+.shcStack[data-has-reply="true"][data-has-photo="false"]{
+ height:auto;min-height:0;max-height:none;margin:8px auto 16px;padding:0;
+}
+.shcStack[data-has-reply="true"][data-has-photo="false"] .shcAtmosphere{display:none}
+.shcStack[data-has-reply="true"][data-has-photo="false"] .shcVoiceEntrance{
+ position:relative;inset:auto;top:auto;bottom:auto;right:auto;left:auto;
+ width:100%;height:auto;min-height:128px;max-height:none;
+ animation:none;pointer-events:auto;
+}
+.shcStack[data-has-reply="true"][data-has-photo="false"] .shcVoiceFloat{
+ height:auto;max-height:none;min-height:128px;padding:17px 20px;animation:none;
+}
+.shcStack[data-has-reply="true"][data-has-photo="false"] .shcVoiceCopy{
+ flex:0 1 auto;max-height:180px;margin:9px 0 12px;overflow-y:auto;
+}
+.shcStack[data-has-reply="true"][data-has-photo="false"] .shcVoiceCopy>p{
+ font-size:clamp(17px,2.5vw,23px);line-height:1.4;font-weight:620;
+}
+.shcStack[data-has-reply="true"][data-has-photo="false"] .shcVoiceHint{padding-top:5px}
+@media(max-width:650px){
+ .shcStack[data-has-reply="true"][data-has-photo="false"]{height:auto;margin:7px auto 14px}
+ .shcStack[data-has-reply="true"][data-has-photo="false"] .shcVoiceEntrance{
+  position:relative;inset:auto;top:auto;left:auto;width:100%;height:auto;min-height:116px
+ }
+ .shcStack[data-has-reply="true"][data-has-photo="false"] .shcVoiceCopy>p{font-size:18px}
+}
+
+/* Explore photo rotation: a quiet 3s crossfade behind the unchanged price card. */
+.shcPhotoFloat img.shcCyclePrevious,.shcPhotoFloat img.shcCycleCurrent{
+ position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;
+}
+.shcPhotoFloat img.shcCyclePrevious{z-index:0}
+.shcPhotoFloat img.shcCycleCurrent{z-index:1;animation:shcExplorePhotoFade .85s ease-out both}
+@keyframes shcExplorePhotoFade{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .shcPhotoFloat img.shcCycleCurrent{animation:none!important}
+}
+
+/* Never show an empty waiting frame while browser images load. */
+.shcBirdFallback{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+ background:radial-gradient(circle at 50% 20%,#fbfaff,#eadffa 47%,#c1b0e5 100%)}
+.shcBirdFallback img{width:min(42%,150px);height:min(55%,170px);object-fit:contain;
+ filter:drop-shadow(0 12px 20px #60458435);animation:shcBirdBreath 5s ease-in-out infinite}
+.shcBirdFallback span{font:750 12px/1.35 system-ui,sans-serif;letter-spacing:.1em;color:#655282}
+@keyframes shcBirdBreath{50%{transform:translateY(-6px)}}
+@media(prefers-reduced-motion:reduce){.shcBirdFallback img{animation:none}}
+
+/* Stable cinematic Home handoff: membership photo + offer are NEVER unmounted.
+ * The narrated photo/story takes the exact same stage and dissolves back to
+ * membership/Explore when finished. No card repositioning or layout jump. */
+.shcStableRoot{
+ position:relative;isolation:isolate;flex:0 0 auto;width:min(920px,100%);
+ height:clamp(360px,51dvh,520px);margin:clamp(4px,1vh,10px) auto clamp(10px,2vh,24px);
+ transition:height .55s cubic-bezier(.2,.75,.2,1);
+}
+.shcStableRoot>.shcStack{
+ position:relative;z-index:1;width:100%;height:100%!important;margin:0!important;
+ opacity:1;visibility:visible;pointer-events:auto;
+ transition:opacity .55s ease,visibility 0s linear;
+}
+.shcStableRoot>.shcStoryOverlay{
+ position:absolute;z-index:3;inset:0;
+ opacity:0;visibility:hidden;pointer-events:none;
+ transition:opacity .5s ease,visibility 0s linear .5s;
+}
+.shcStableRoot>.shcStoryOverlay>.hldDeck{
+ height:100%!important;min-height:0!important;
+}
+.shcStableRoot[data-presenting="true"]>.shcStack{
+ opacity:0;visibility:hidden;pointer-events:none;
+ transition:opacity .55s ease,visibility 0s linear .55s;
+}
+.shcStableRoot[data-presenting="true"]>.shcStoryOverlay{
+ opacity:1;visibility:visible;pointer-events:auto;
+ transition:opacity .5s ease .05s,visibility 0s linear;
+}
+/* An expanded verified Qur'an reading gets room without covering Arabic. */
+.shcStableRoot[data-presenting="true"]:has(.hldDeck[data-media="verse"]){
+ height:clamp(615px,82dvh,830px);
+}
+.shcStableRoot .shcStoryReview,
+.shcStableRoot .shcStoryClose{
+ position:absolute;z-index:7;right:12px;bottom:clamp(64px,10vh,84px);
+ border:1px solid #d1e3dc;background:rgba(255,255,255,.94);
+ padding:8px 12px;border-radius:999px;box-shadow:0 6px 17px #143b291c;
+ color:#315f4c;font:700 11px/1.25 system-ui,sans-serif;
+ cursor:pointer;transition:opacity .4s ease,transform .3s ease;
+}
+.shcStableRoot .shcStoryClose{bottom:7px;right:10px}
+.shcStableRoot .shcStoryReview:hover,.shcStableRoot .shcStoryClose:hover{
+ transform:translateY(-2px)
+}
+.shcStableRoot .shcStoryReview:focus-visible,.shcStableRoot .shcStoryClose:focus-visible{
+ outline:3px solid #3b9270;outline-offset:2px;
+}
+.shcStableRoot .shcStoryOverlay .hldPhoto{
+ animation:hldSceneIn .5s ease both;
+}
+@media(max-width:650px){
+ .shcStableRoot{height:clamp(365px,52dvh,495px)}
+ .shcStableRoot>.shcStoryOverlay>.hldDeck{height:100%!important;min-height:0!important}
+ .shcStableRoot .shcStoryReview{bottom:67px;right:6px;font-size:10px}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .shcStableRoot,.shcStableRoot>.shcStack,.shcStableRoot>.shcStoryOverlay,
+ .shcStableRoot .shcStoryReview{transition:none!important}
+}
+
+/* Membership cards and live HudHud story share ONE saved layout. Dragging
+ * the two original cards doesn't unmount or reflow either one. */
+.shcStableRoot .shcPhotoEntrance>.hldDragGrip{
+ left:11px;top:11px;right:auto;bottom:auto;pointer-events:auto;z-index:17;
+}
+.shcStableRoot .shcVoiceFloat>.hldDragGrip{
+ top:8px;right:8px;left:auto;bottom:auto;pointer-events:auto;z-index:17;
+ width:29px;height:29px;min-width:29px;min-height:29px;border-color:#d8eae2;
+}
+.shcStableRoot .shcPhotoEntrance[data-card-dragged="true"]{
+ transform:translate3d(var(--hld-drag-x,0px),var(--hld-drag-y,0px),0)!important;
+ animation:none!important;
+}
+.shcStableRoot .shcVoiceEntrance[data-card-dragged="true"]{
+ transform:translate3d(var(--hld-drag-x,0px),var(--hld-drag-y,0px),0) rotate(-2deg)!important;
+ animation:none!important;
+}
+.shcStableRoot [data-card-dragging="true"]{transition:none!important}
+.shcStableRoot[data-front="media"] .shcPhotoEntrance{z-index:6!important}
+.shcStableRoot[data-front="media"] .shcVoiceEntrance{z-index:2!important}
+.shcStableRoot[data-front="text"] .shcVoiceEntrance{z-index:6!important}
+.shcStableRoot[data-front="text"] .shcPhotoEntrance{z-index:2!important}
+.shcWelcomeCopy{overflow:auto;max-height:100%}
+.shcWelcomeCopy p{font-size:clamp(13px,2vw,18px);line-height:1.55;color:#274c42}
+.shcWelcomeCopy mark{background:rgba(115,190,149,.18);color:inherit;border-radius:3px}
+.shcWelcomeCopy span{color:#8ba49a}
+@media(prefers-reduced-motion:reduce){
+ .shcStableRoot [data-card-dragged="true"]{transition:none!important}
+}
+
+/* Magnetic Lab precision landing · same original photo + speech cards.
+ * 500ms when released cleanly, 700ms when rerouting around tier buttons.
+ * Drag tilt is transient; release always settles perfectly level. */
+.shcStableRoot{z-index:12;overflow:visible}
+.shcStableRoot>.shcStack,.shcStableRoot>.shcStoryOverlay{overflow:visible}
+.shcStableRoot :is(.shcPhotoEntrance,.shcVoiceEntrance)[data-card-dragged="true"]{
+ transform:translate3d(var(--hld-drag-x,0px),var(--hld-drag-y,0px),0)
+   rotate(var(--hld-drag-tilt,0deg)) scale(var(--hld-drag-scale,1))!important;
+ transform-origin:center center;animation:none!important;
+}
+.shcStableRoot :is(.shcPhotoEntrance,.shcVoiceEntrance)[data-card-dragging="true"]{
+ transition:none!important;will-change:transform;cursor:grabbing;
+}
+.shcStableRoot :is(.shcPhotoEntrance,.shcVoiceEntrance)[data-card-landing="normal"]{
+ transition:transform 500ms cubic-bezier(.19,1.10,.31,1)!important;
+}
+.shcStableRoot :is(.shcPhotoEntrance,.shcVoiceEntrance)[data-card-landing="reroute"]{
+ transition:transform 700ms cubic-bezier(.18,1.09,.25,1)!important;
+}
+.shcStableRoot .shcTierChooser{z-index:14}
+.shcEditorialOffers{position:relative;z-index:13}
+.shcBelowCardReserve{width:100%;pointer-events:none;flex:0 0 auto;transition:height .5s cubic-bezier(.2,.78,.22,1)}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .shcStableRoot :is(.shcPhotoEntrance,.shcVoiceEntrance)[data-card-landing],
+ .shcBelowCardReserve{transition:none!important}
+}
+
+/* No layout redesign: the SAME white glass card graduates from onboarding
+ * prices into HudHud's permanent live text / overview command center. */
+.shcStack[data-command-center="true"] .shcVoiceFloat{overflow:hidden}
+.shcStack[data-command-center="true"] .shcCommandCopy{
+ flex:1;min-height:0;max-height:calc(100% - 38px);
+ overflow-y:auto;overscroll-behavior:contain;
+ margin:7px 0 4px;animation:shcCommandArrive 1s cubic-bezier(.22,.76,.2,1) both;
+}
+.shcStack[data-command-center="true"] .shcCommandCopy p{
+ display:block;overflow:visible;-webkit-line-clamp:unset;
+ font-size:clamp(12px,1.65vw,17px);line-height:1.37;
+}
+.shcStack[data-command-center="true"] .shcVoiceHint{font-size:9px;flex:0 0 auto}
+@keyframes shcCommandArrive{0%{opacity:0;transform:translateY(7px)}100%{opacity:1;transform:translateY(0)}}
+/* A frame changes every 1000ms; use the FULL second to dissolve instead of
+ * blinking or replacing image nodes with a blank frame. */
+.shcPhotoFloat img.shcCycleCurrent{animation:shcExplorePhotoFade 1s ease-in-out both}
+/* Tap an unobstructed portion of the image to move it over the text, tap
+ * again to put it back. One-second magnetic micro-bounce only on tap. */
+@keyframes shcMediaTapPopA{
+ 0%{transform:translateY(0) scale(1)}
+ 36%{transform:translateY(-5px) scale(1.013)}
+ 72%{transform:translateY(1px) scale(.997)}
+ 100%{transform:translateY(0) scale(1)}
+}
+@keyframes shcMediaTapPopB{
+ 0%{transform:translateY(0) scale(1)}
+ 36%{transform:translateY(-5px) scale(1.013)}
+ 72%{transform:translateY(1px) scale(.997)}
+ 100%{transform:translateY(0) scale(1)}
+}
+.shcStableRoot[data-media-pulse="odd"] .shcPhotoFloat{
+ animation:shcMediaTapPopA 1s cubic-bezier(.18,.72,.26,1) both!important
+}
+.shcStableRoot[data-media-pulse="even"] .shcPhotoFloat{
+ animation:shcMediaTapPopB 1s cubic-bezier(.18,.72,.26,1) both!important
+}
+/* The image-only red-line correction feels resilient but cannot drift under
+ * the membership tier row. Speech-card timings remain 500/700ms. */
+.shcStableRoot .shcPhotoEntrance[data-card-landing="reroute"]{
+ transition:transform 1s cubic-bezier(.17,1.11,.23,1)!important
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .shcStableRoot[data-media-pulse] .shcPhotoFloat,
+ .shcStack[data-command-center="true"] .shcCommandCopy{
+  animation:none!important
+ }
+}
+
+/* Exact in-memory speech transcript, attached visually beneath the glass
+ * HudHud Command Center. 5-second exit; no fake narration or stored audio. */
+.shcSpeechTether{
+ position:relative;z-index:11;display:flex;flex-direction:column;align-items:center;
+ width:min(100% - 24px,540px);margin:0 auto 7px;
+ pointer-events:none;animation:shcSpeechTetherIn .7s cubic-bezier(.2,.8,.2,1) both;
+}
+.shcSpeechTetherLink{
+ display:block;width:2px;height:14px;
+ background:linear-gradient(to bottom,rgba(96,154,150,.62),rgba(96,154,150,.10));
+ border-radius:2px;
+}
+.shcSpeechTetherBubble{
+ width:100%;max-height:130px;overflow:auto;
+ border:1px solid rgba(72,127,123,.20);border-radius:17px;
+ padding:10px 13px 11px;
+ color:#27443f;background:rgba(248,252,251,.95);
+ box-shadow:0 6px 22px rgba(28,63,59,.065);
+ -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+}
+.shcSpeechTetherLabel{
+ display:block;font:750 10px/1.4 system-ui,sans-serif;
+ color:#40817a;letter-spacing:.035em;margin-bottom:3px;
+}
+.shcSpeechTetherBubble p{
+ margin:0;font:520 clamp(13px,1.7vw,15px)/1.42 system-ui,sans-serif;
+ white-space:pre-wrap;overflow-wrap:anywhere;
+}
+@keyframes shcSpeechTetherIn{
+ from{opacity:0;transform:translateY(-8px)}
+ to{opacity:1;transform:translateY(0)}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .shcSpeechTether{animation:none!important}
+}
+
+
+/* Key Passages 2.0: the original HOME glass Command Center stays mounted,
+ * draggable and visible while the existing HudHud storyboard presents media.
+ * Only its old duplicated story-text card is hidden. No dimensions, card
+ * positions, pricing, media or global Home layout are changed. */
+.shcStableRoot[data-command-passage="true"][data-presenting="true"]>.shcStack{
+ opacity:1;visibility:visible;pointer-events:none;z-index:4;
+ transition:opacity 1.05s ease,visibility 0s linear!important;
+}
+.shcStableRoot[data-command-passage="true"][data-presenting="true"]>.shcStack
+ :is(.shcPhotoEntrance,.shcTierChooser,.shcAtmosphere){
+ opacity:0;visibility:hidden;pointer-events:none;
+}
+.shcStableRoot[data-command-passage="true"][data-presenting="true"]>.shcStack .shcVoiceEntrance{
+ opacity:1;visibility:visible;pointer-events:auto;
+ animation:none!important;
+}
+.shcStableRoot[data-command-passage="true"][data-presenting="true"]>.shcStoryOverlay .hldText{
+ opacity:0!important;visibility:hidden!important;pointer-events:none!important;
+}
+/* Both front states keep the ORIGINAL spoken Command Center over the
+ * storyboard image. Previously media front demoted the whole text stack
+ * BELOW its sibling overlay (z=2 vs z=3), hiding the text despite z=35
+ * on the child. A child cannot escape its parent's stacking context. */
+.shcStableRoot[data-command-passage="true"][data-presenting="true"][data-front="media"]>.shcStack,
+.shcStableRoot[data-command-passage="true"][data-presenting="true"][data-front="text"]>.shcStack{
+ z-index:5;
+}
+.shcStack[data-command-center="true"] .shcCommandCopy{
+ -webkit-overflow-scrolling:touch;scrollbar-width:thin;
+ scrollbar-color:rgba(97,143,148,.4) transparent;
+ scroll-behavior:smooth;
+}
+.shcStack[data-command-center="true"] .shcKeyPassages{
+ min-height:0;overflow:visible;
+}
+.shcStack[data-command-center="true"] .shcNarratedFullText{
+ display:block;white-space:pre-wrap;overflow-wrap:anywhere;
+ margin:0!important;line-height:1.48;
+}
+.shcStack[data-command-center="true"] .shcNarratedFullText mark{
+ background:rgba(109,188,154,.27);border-radius:4px;
+ padding:1px 2px;margin:0 -2px;
+ box-decoration-break:clone;-webkit-box-decoration-break:clone;
+ color:#20634f;font-weight:720;
+}
+.shcStack[data-night="true"][data-command-center="true"] .shcNarratedFullText mark{
+ color:#d9f3e9;background:rgba(63,149,117,.42);
+}
+.shcStack[data-command-center="true"] .shcNarrationCursor{
+ display:inline-block;width:1px;height:1em;margin-left:-1px;
+ opacity:0;vertical-align:baseline;pointer-events:none;
+}
+.shcStack[data-command-center="true"] .shcFurtherReading{
+ margin-top:11px!important;padding-top:10px;
+ border-top:1px solid rgba(58,122,109,.15);
+ color:#657b75;font-weight:470;font-size:clamp(11px,1.4vw,14px)!important;
+ white-space:pre-wrap;
+}
+.shcStack[data-command-center="true"] .shcVoiceHeading{padding-right:37px}
+.shcStack .shcNarrationControl{
+ margin-left:auto;min-width:27px;width:27px;height:26px;min-height:26px;
+ display:grid;place-items:center;flex:0 0 27px;
+ border:1px solid rgba(105,157,160,.21);border-radius:10px;
+ color:#4d8185;background:rgba(247,252,251,.9);
+ font:730 12px/1 system-ui,sans-serif;cursor:pointer;
+ pointer-events:auto;-webkit-tap-highlight-color:transparent;
+}
+.shcStack .shcNarrationControl:focus-visible{
+ outline:2px solid #3e9c86;outline-offset:2px;
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .shcStack[data-command-center="true"] .shcCommandCopy{scroll-behavior:auto}
+ .shcStableRoot[data-command-passage="true"][data-presenting="true"]>.shcStack{
+  transition:none!important;
+ }
+}
+
+/* Image-first Home: one welcome photo per visit. Further changes are
+ * user-driven swipes, not a constantly flashing automatic reel.
+ * Keep the exact approved frame sizes and existing controls. */
+.shcPhotoFloat{background:rgba(255,255,255,.97)}
+.shcPhotoFloat::after{display:none}
+.shcPhotoFloat>img{object-fit:contain;object-position:center;background:rgba(255,255,255,.97);filter:none}
+.shcPhotoFloat img.shcCyclePrevious,.shcPhotoFloat img.shcCycleCurrent{
+ object-fit:contain;object-position:center;background:rgba(255,255,255,.97);
+}
+.shcPhotoFloat img.shcCycleCurrent{
+ animation:shcExplorePhotoFade 1150ms cubic-bezier(.25,.68,.28,1) both;
+}
+/* Keep the same 2–3-photo grid. Tap any photo to make it the hero. */
+.shcTripleGallery{background:rgba(255,255,255,.97);gap:5px}
+.shcTripleGallery>.shcGalleryChoice{
+ width:100%;height:100%;min-width:0;min-height:0;display:block;
+ padding:3px;border:0;overflow:hidden;cursor:pointer;background:#fff;
+}
+.shcTripleGallery>.shcGalleryChoice img{
+ display:block;width:100%;height:100%;object-fit:contain;object-position:center;
+}
+.shcTripleGallery>.shcGalleryChoice:first-child{grid-column:1;grid-row:1/span 2}
+.shcTripleGallery>.shcGalleryChoice:nth-child(2){grid-column:2;grid-row:1}
+.shcTripleGallery>.shcGalleryChoice:nth-child(3){grid-column:2;grid-row:2}
+.shcTripleGallery.shcGalleryTallRight>.shcGalleryChoice:first-child{grid-column:2}
+.shcTripleGallery.shcGalleryTallRight>.shcGalleryChoice:nth-child(2),
+.shcTripleGallery.shcGalleryTallRight>.shcGalleryChoice:nth-child(3){grid-column:1}
+.shcTripleGallery>.shcGalleryChoice:focus-visible{outline:3px solid #378f8b;outline-offset:-4px}
+.shcStableRoot .shcPhotoEntrance>.hldDragGrip{
+ cursor:pointer!important;touch-action:manipulation!important;
+}
+.shcStableRoot .shcPhotoEntrance[data-card-dragged="true"]{
+ transition:transform 1000ms cubic-bezier(.2,.76,.22,1)!important;
+}
+.shcStableRoot .shcPhotoEntrance[data-card-dragging="true"]{transition:none!important}
+.shcStableRoot .shcPhotoEntrance[data-card-landing="reroute"],
+.shcStableRoot .shcPhotoEntrance[data-card-landing="normal"]{
+ transition:transform 1000ms cubic-bezier(.2,.76,.22,1)!important;
+}
+.shcStack[data-night="true"] .shcPhotoFloat,
+.shcStack[data-night="true"] .shcPhotoFloat>img,
+.shcStack[data-night="true"] .shcTripleGallery,
+.shcStack[data-night="true"] .shcTripleGallery>.shcGalleryChoice{
+ background:rgba(28,34,40,.95);
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .shcPhotoFloat img.shcCycleCurrent{animation:none!important}
+ .shcStableRoot .shcPhotoEntrance[data-card-dragged="true"],
+ .shcStableRoot .shcPhotoEntrance[data-card-landing]{transition:none!important}
+}
+
+
+/* Home invariant: during a live answer the real Command Center is above the
+ * PHOTO/VIDEO/TOPIC pane, even when the image is tapped, enlarged, dragged,
+ * or loading. The entire sibling stacking context must be raised; changing
+ * only the child's z-index cannot resolve the prior Safari occlusion. */
+.smhPage.smhEditorialFit .shcStableRoot[data-command-passage="true"][data-presenting="true"]>.shcStack{
+ z-index:8!important;visibility:visible!important;opacity:1!important;
+ pointer-events:none;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-command-passage="true"][data-presenting="true"]>.shcStoryOverlay{
+ z-index:3!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-command-passage="true"][data-presenting="true"]>.shcStack>.shcVoiceEntrance{
+ z-index:35!important;opacity:1!important;visibility:visible!important;
+ pointer-events:auto!important;
+}
+/* The same text-above-photo rule applies to non-Command Center story cards
+ * on the Search Home; it does NOT change the standalone HudHud companion. */
+.smhPage.smhEditorialFit .shcStableRoot .hldDeck .hldText{
+ z-index:10!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot .hldDeck .hldMedia{
+ z-index:2!important;
+}

@@ -1,0 +1,786 @@
+"use client";
+
+import {useEffect,useMemo,useRef,useState,type KeyboardEvent,type TouchEvent} from "react";
+import ProfileQiblaCompass from "./ProfileQiblaCompass";
+import HudHudExpressionOverlay from "./HudHudExpressionOverlay";
+import {planHudHudExpressionCue} from "../lib/hudhud-expression-cues";
+import {useHudHudCardPositions,type HudHudCardPositions} from "./useHudHudCardPositions";
+import HudHudVerseCard from "./HudHudVerseCard";
+import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
+
+import {safeGalleryUrl} from "../search/search-home-gallery-data";
+import {useHudHudTopicImages} from "../search/useHudHudTopicImages";
+import {useHudHudApprovedVideos} from "../search/useHudHudApprovedVideos";
+import {planHudHudMedia,describeHudHudMedia} from "../lib/hudhud-media-director";
+import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
+import {buildHudHudSceneVisuals,hudHudPhotoMatchesBeatCategory} from "../lib/hudhud-scene-visual";
+import {hudHudAdaptiveScale} from "../lib/hudhud-adaptive-type";
+import {hudHudNamedSceneSubject,hudHudNamedSceneTopics} from "../lib/hudhud-scene-topics";
+import {hudHudImageTopics} from "../lib/hudhud-image-subject";
+import {hudHudPublicTopicsInAnswer} from "../lib/hudhud-public-scene-topics";
+import {hudHudPhotoIsRelevant,hudHudVideoIsRelevant,hudHudSourceMatchesSubject,hudHudCarBrandMatches} from "../lib/hudhud-media-relevance";
+import {cleanHudHudPresentationText} from "../lib/hudhud-media-copy";
+import {hudHudApprovedPlaceVisual} from "../lib/hudhud-visual-places";
+import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
+import "./hudhud-layered-presentation.css";
+import "./hudhud-always-visual-stage.css";
+
+type Photo={src:string;title?:string;source?:string};
+type Props={
+  line:HudHudLine;
+  question?:string;
+  storyboard?:HudHudStoryboardPlayback|null;
+  speaking?:boolean;
+  listening?:boolean;
+  playbackPaused?:boolean;
+  fallbackPhoto?:Photo|null;
+  closingIllustration?:{src:string;title:string}|null;
+  cardDrag?:HudHudCardPositions;
+  allowCardDrag?:boolean;
+  onPause?:()=>void;
+  onPlayFrom?:(index:number)=>void;
+  onSelectSlide?:(index:number)=>void;
+  onDescribeMedia?:(description:string)=>void;
+};
+
+const compassRequested=(question:string)=>
+  /\b(?:qibla\s*(?:compass|navigator)|(?:prayer|kaaba|makkah)\s*direction\s*compass|compass\s*(?:for|to|toward)\s*(?:the\s*)?qibla)\b/i.test(question);
+const safeDestination=(value:string)=>{
+  if(value.startsWith("/")&&!value.startsWith("//"))return value;
+  try{const url=new URL(value);return url.protocol==="https:"&&!url.username&&!url.password?url.href:null}
+  catch{return null}
+};
+const directVideo=(value:string)=>{
+  const url=safeDestination(value);
+  return url&&/\.(?:mp4|webm)(?:[?#]|$)/i.test(url)?url:null;
+};
+const plain=(value:string)=>value.replace(/\*\*|__/g,"").trim();
+type VerifiedVerse={key:string;arabic:string;english:string;translation:string;source?:string};
+const verifiedQuoteCache=new Map<string,VerifiedVerse>();
+const recentPresentedPhotos:string[]=[]; // transient tab-local rotation, no personal data
+const PHOTO_FEEDBACK_KEY="1muslim:hudhud:incorrect-photo-urls:v1";
+const feedbackLimit=60;
+const HUDHUD_NARRATED_PHOTO_HOLD_MS=3200;
+const HUDHUD_IMAGE_DISSOLVE_MS=1150;
+/** Only explicit, verse-numbered Qur’an citations qualify for first-party verified art. */
+const citedVerseKey=(text:string)=>{
+ if(!/qur[’\x27]?an|quran|surah|sura|ayah|verse|al-anfal/i.test(text))return null;
+ const hit=text.match(/\b(\d{1,3}):(\d{1,3})\b/);
+ if(!hit)return null;
+ const chapter=Number(hit[1]),ayah=Number(hit[2]);
+ return chapter>0&&chapter<=114&&ayah>0&&ayah<=286?chapter+":"+ayah:null;
+};
+const youtubeId=(value:string|null):string|null=>{
+ if(!value)return null;
+ try{
+  const url=new URL(value);
+  if(!["youtube.com","www.youtube.com","m.youtube.com","youtu.be"].includes(url.hostname))return null;
+  const id=url.hostname==="youtu.be"?url.pathname.slice(1):
+   url.searchParams.get("v")||url.pathname.match(/^\/(?:shorts|embed)\/([\w-]{11})/)?.[1]||"";
+  return /^[A-Za-z0-9_-]{11}$/.test(id)?id:null;
+ }catch{return null}
+};
+
+export default function HudHudLayeredPresentation({
+ line,question="",storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onDescribeMedia
+}:Props){
+ const ownCardDrag=useHudHudCardPositions("companion");
+ const drag=cardDrag||ownCardDrag;
+ // Search Home locks both image and text coordinates; other HudHud screens retain their own controls.
+ const staticHomeMedia=Boolean(cardDrag&&!allowCardDrag);
+ const scenes=useMemo(()=>buildHudHudStoryboard(line),[line]);
+ const sceneVisualTopics=useMemo(()=>buildHudHudSceneVisuals(scenes),[scenes]);
+
+ const mediaPlan=useMemo(()=>planHudHudMedia(question,line.content),[question,line.content]);
+ // A short question may omit the place that HudHud identifies in its answer.
+ // Keep the named source-verified site as the media anchor for EVERY scene,
+ // including later voice beats that say "there" instead of "Cave of Hira".
+ const visualQuestion=mediaPlan.subject||question;
+ // Even when HudHud returns one image, supplement it with verified topical
+ // photographs instead of showing just that one throughout the presentation.
+ const searchedPhotos=useHudHudTopicImages(question,line.content,(line.images?.length||0)>=3);
+ // Personal, local-only "not relevant" feedback; do not upload a user's
+ // browsing history or send an unreviewed photo back to image search.
+ const [rejectedPhotoUrls,setRejectedPhotoUrls]=useState<string[]>([]);
+ const [failedPhotoUrls,setFailedPhotoUrls]=useState<string[]>([]);
+ useEffect(()=>{
+  try{
+   const stored=JSON.parse(window.localStorage.getItem(PHOTO_FEEDBACK_KEY)||"[]");
+   if(Array.isArray(stored))setRejectedPhotoUrls(stored.filter((url):url is string=>
+    typeof url==="string"&&Boolean(safeGalleryUrl(url))).slice(-feedbackLimit));
+  }catch{}
+ },[]);
+ const rejectPhoto=(url:string)=>{
+  if(!safeGalleryUrl(url))return;
+  setRejectedPhotoUrls(previous=>{
+   const next=[...previous.filter(item=>item!==url),url].slice(-feedbackLimit);
+   try{window.localStorage.setItem(PHOTO_FEEDBACK_KEY,JSON.stringify(next))}catch{}
+   return next;
+  });
+  setPhotoPage(0);
+ };
+ const imageLoadFailed=(url:string)=>setFailedPhotoUrls(previous=>
+  previous.includes(url)?previous:[...previous,url].slice(-feedbackLimit));
+ const blockedPhotos=new Set([...rejectedPhotoUrls,...failedPhotoUrls]);
+ const approvedVideos=useHudHudApprovedVideos(mediaPlan);
+ const relevantVideos=useMemo(()=>approvedVideos.filter(clip=>
+  hudHudVideoIsRelevant(clip.title,question,mediaPlan.videoSubject)),[approvedVideos,question,mediaPlan.videoSubject]);
+ const sceneTopics=useMemo(()=>[...new Set([
+  ...hudHudNamedSceneTopics(line.content,12),
+  ...hudHudImageTopics(question,line.content).slice(1),
+  ...hudHudPublicTopicsInAnswer(line.content,12).map(t=>t.query)
+ ])].slice(0,12),[question,line.content]);
+ const mediaPhotos=useMemo(()=>{
+  const seen=new Set<string>();
+  return [...(line.images||[]),...searchedPhotos]
+   .filter(photo=>{
+    const src=safeGalleryUrl(photo.thumbnailUrl)||safeGalleryUrl(photo.imageUrl);
+    if(!src||seen.has(photo.imageUrl)||blockedPhotos.has(src)||
+     !(hudHudPhotoIsRelevant(photo.title,visualQuestion,line.content)||
+       sceneTopics.some(topic=>hudHudSourceMatchesSubject(photo.title,topic))||
+       scenes.some(part=>hudHudPhotoIsRelevant(photo.title,visualQuestion,part.narration)))||
+     !hudHudApprovedPlaceVisual(src,visualQuestion,line.content,photo.pageUrl))return false;
+    seen.add(photo.imageUrl);return true;
+   }).slice(0,Math.max(mediaPlan.photoTarget||3,Math.min(15,line.images?.length||0)));
+ },[line.images,searchedPhotos,mediaPlan.photoTarget,visualQuestion,line.content,sceneTopics,scenes,rejectedPhotoUrls,failedPhotoUrls]);
+ const [photoPage,setPhotoPage]=useState(0);
+ const [showMediaInfo,setShowMediaInfo]=useState(false);
+ const [showVideo,setShowVideo]=useState(false);
+ const [videoPlaying,setVideoPlaying]=useState(false);
+ const [videoIndex,setVideoIndex]=useState(0);
+ const [viewIndex,setViewIndex]=useState(0);
+ const [front,setFront]=useState<"text"|"media">("text");
+ const [browsing,setBrowsing]=useState(false);
+ // Full-size images are user-controlled, not the default presentation.
+ const [mediaExpanded,setMediaExpanded]=useState(false);
+ // A chosen thumbnail takes over the hero photo, with no remount or URL
+ // navigation. It stays pinned until the user explicitly resumes Auto.
+ const [pinnedPhoto,setPinnedPhoto]=useState<Photo|null>(null);
+ const [interactionKey,setInteractionKey]=useState(0);
+ const touchStart=useRef<{x:number;y:number}|null>(null);
+ const ignoreSwipeTap=useRef(false);
+ const presentationKey=line.content+"|"+(line.images?.[0]?.imageUrl||"");
+ const liveIndex=Math.max(0,Math.min(scenes.length-1,storyboard?.sceneIndex??0));
+ useEffect(()=>{setViewIndex(0);setFront("text");setBrowsing(false);
+  setPinnedPhoto(null);setPhotoPage(0);setMediaExpanded(false);setShowMediaInfo(false);setShowVideo(false);setVideoPlaying(false);setVideoIndex(0)},[presentationKey]);
+ useEffect(()=>{if(!browsing)setViewIndex(liveIndex)},[liveIndex,browsing]);
+ // After a user reviews earlier slides, quietly catch up with the real-time
+ // narration. Never steal focus during an actively playing video.
+ useEffect(()=>{
+  // Manual Home editor slide selections remain fixed until Play is tapped.
+  if(!browsing||staticHomeMedia||videoPlaying||showMediaInfo)return;
+  const timer=window.setTimeout(()=>{
+   setBrowsing(false);setViewIndex(liveIndex);setPhotoPage(0);setFront("text");
+  },7000);
+  return()=>window.clearTimeout(timer);
+ },[browsing,staticHomeMedia,interactionKey,liveIndex,videoPlaying,showMediaInfo]);
+ const chosen=Math.min(Math.max(0,viewIndex),Math.max(0,scenes.length-1));
+ const scene=scenes[chosen];
+ // Swipe gestures may arrive faster than the photographs can settle.
+ // Debounce PHOTO replacement for 500 ms; voice text remains immediate.
+ const [visualIndex,setVisualIndex]=useState(0);
+ useEffect(()=>{
+  if(!browsing){setVisualIndex(chosen);return}
+  const timer=window.setTimeout(()=>setVisualIndex(chosen),500);
+  return()=>window.clearTimeout(timer);
+ },[chosen,browsing]);
+ const map=useMemo(()=>line.matches?.find(match=>/\b(?:map|location|regions?)\b/i.test(match.kind)),[line.matches]);
+ // Prefer the verified DeepWatch biography over generic web/video links. In
+ // a Prophet’s story, a video about political news must never be substituted.
+ const video=useMemo(()=>!mediaPlan.videoRequested||mediaPlan.videoSubject?null:
+  line.matches?.find(match=>/\b(?:video|deepwatch|movie|episode)\b/i.test(match.kind)&&
+   hudHudVideoIsRelevant(match.title,question,null)),[line.matches,mediaPlan.videoRequested,mediaPlan.videoSubject,question]);
+ const qibla=compassRequested(question);
+ // Assign each slide a distinct, credited image where possible. Do not
+ // repeatedly reuse the first mosque image across the narrated storyline.
+ const perScenePhotos=useMemo(()=>{
+  const used=new Set<string>();
+  const recentlyShown=new Set(recentPresentedPhotos);
+  return scenes.map((part,index)=>{
+   if(part.kind==="verse")return null; // Scripture has a verified visual.
+   const beat=part.narration;
+   const topical=sceneVisualTopics[index];
+   const named=hudHudNamedSceneSubject(beat);
+   const first=part.kind==="image"||part.kind==="image-expanded"?part.image:
+    part.kind==="gallery"?part.images[0]:null;
+   const matching=selectHudHudScenePhoto(mediaPhotos,beat,visualQuestion);
+   const rotated=mediaPhotos.length?
+    [...mediaPhotos.slice(index%mediaPhotos.length),...mediaPhotos.slice(0,index%mediaPhotos.length)]:[];
+   // Every bullet/passage receives its OWN category. Reject a car during a
+   // money bullet, a dog during a cat bullet, or the preceding landmark.
+   const candidates=[first,matching,...rotated].filter(item=>
+    Boolean(item&&hudHudPhotoIsRelevant(item.title,visualQuestion,beat)&&
+     hudHudCarBrandMatches(item.title,beat)&&
+     hudHudPhotoMatchesBeatCategory(item.title,topical?.topic||"unmatched")&&
+     (!named||hudHudSourceMatchesSubject(item.title,named))));
+   const fresh=candidates.filter(item=>{
+    if(!item)return false;
+    const src=safeGalleryUrl("thumbnailUrl" in item?item.thumbnailUrl:null)||safeGalleryUrl(item.imageUrl);
+    return Boolean(src&&!blockedPhotos.has(src)&&
+     hudHudApprovedPlaceVisual(src,visualQuestion,line.content)&&!recentlyShown.has(src));
+   });
+   for(const item of [...fresh,...candidates]){
+    if(!item)continue;
+    const src=safeGalleryUrl("thumbnailUrl" in item?item.thumbnailUrl:null)||safeGalleryUrl(item.imageUrl);
+    if(!src||used.has(src)||blockedPhotos.has(src)||
+     !hudHudApprovedPlaceVisual(src,visualQuestion,line.content))continue;
+    used.add(src);
+    return {src,title:item.title||"Relevant sourced photograph",source:item.source};
+   }
+   // If only ONE exact photo exists, reuse it for an adjacent relevant beat
+   // rather than going back to a full-screen empty slide. Prefer fresh above.
+   for(const item of candidates){
+    if(!item)continue;
+    const src=safeGalleryUrl("thumbnailUrl" in item?item.thumbnailUrl:null)||safeGalleryUrl(item.imageUrl);
+    if(!src||blockedPhotos.has(src)||
+     !hudHudApprovedPlaceVisual(src,visualQuestion,line.content))continue;
+    return {src,title:item.title||"Relevant sourced photograph",source:item.source};
+   }
+   // Editorial illustration only when a known, relevant sourced photo exists.
+   const curated=topical?.photo;
+   const url=curated&&safeGalleryUrl(curated.imageUrl);
+   if(url&&!used.has(url)&&!blockedPhotos.has(url)&&
+    hudHudPhotoMatchesBeatCategory(curated.title,topical?.topic||"unmatched")){
+    used.add(url);
+    return {src:url,title:curated.title,source:curated.source};
+   }
+   return null; // An honest missing visual beats a misleading one.
+  });
+ },[scenes,mediaPhotos,visualQuestion,rejectedPhotoUrls,failedPhotoUrls,line.content,sceneVisualTopics]);
+ useEffect(()=>{
+  for(const photo of perScenePhotos){
+   if(!photo?.src)continue;
+   const at=recentPresentedPhotos.indexOf(photo.src);
+   if(at>=0)recentPresentedPhotos.splice(at,1);
+   recentPresentedPhotos.push(photo.src);
+  }
+  if(recentPresentedPhotos.length>32)recentPresentedPhotos.splice(0,recentPresentedPhotos.length-32);
+ },[presentationKey,perScenePhotos]);
+ // A silent gallery or concluding slide should keep the last TOPIC-MATCHED
+ // photograph; don't replace a factual source with HudHud's mascot.
+ const currentNamedPlace=hudHudNamedSceneSubject(scenes[visualIndex]?.narration||"");
+ const currentBrand=/\b(?:lamborghin(?:i|is)|lambo|ferraris?|mustang|porsche|tesla|mercedes|bmw|toyota|supra|nissan|honda)\b/i.test(
+  scenes[visualIndex]?.narration||"");
+ const activeBeatCategory=sceneVisualTopics[visualIndex]?.topic||"unmatched";
+ // Only carry the previous image forward within the SAME visual category.
+ // Never display the prior cats image when the next bullet discusses banking.
+ const lastRelevantPhoto=currentNamedPlace||currentBrand||activeBeatCategory==="unmatched"?null:
+  perScenePhotos.slice(0,visualIndex).map((item,index)=>({item,index})).reverse()
+   .find(entry=>entry.item&&sceneVisualTopics[entry.index]?.topic===activeBeatCategory)?.item||null;
+ const automaticPhoto=perScenePhotos[visualIndex]||lastRelevantPhoto||
+  (chosen===liveIndex&&fallbackPhoto?.src&&
+   hudHudPhotoMatchesBeatCategory(fallbackPhoto.title||"",activeBeatCategory)&&
+   hudHudPhotoIsRelevant(fallbackPhoto.title||"",visualQuestion,scene?.narration||"")&&
+   !blockedPhotos.has(fallbackPhoto.src)&&
+    hudHudCarBrandMatches(fallbackPhoto.title||"",scene?.narration||"")&&
+    hudHudApprovedPlaceVisual(fallbackPhoto.src,visualQuestion,line.content)&&
+    !perScenePhotos.slice(0,chosen).some(item=>item?.src===fallbackPhoto.src)?
+    fallbackPhoto:null);
+ // A narrated TOPIC may have several verified photographs. While HudHud
+ // speaks, rotate these roughly every second so a long explanation never
+ // freezes on one image. A named landmark/vehicle can ONLY receive matching
+ // sourced imagery. A user-chosen thumbnail always overrides rotation.
+ const scenePhotoPool=useMemo(()=>{
+  const beat=scenes[visualIndex]?.narration||"";
+  const named=hudHudNamedSceneSubject(beat);
+  const primary=perScenePhotos[visualIndex];
+  const beatCategory=sceneVisualTopics[visualIndex]?.topic||"unmatched";
+  const candidates=mediaPhotos.filter(item=>(
+    (!named||hudHudSourceMatchesSubject(item.title,named))&&
+    hudHudPhotoMatchesBeatCategory(item.title,beatCategory)&&
+    hudHudPhotoIsRelevant(item.title,visualQuestion,beat)&&
+    hudHudCarBrandMatches(item.title,beat)))
+   .map(item=>({src:safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||"",
+    title:item.title,source:item.source}));
+  const seen=new Set<string>();
+  const all:Array<Photo|null>=[primary,...candidates];
+  return all.filter((item):item is Photo=>{
+   if(!item?.src||blockedPhotos.has(item.src)||seen.has(item.src))return false;
+   seen.add(item.src);
+   return true;
+  }).slice(0,12);
+ },[mediaPhotos,scenes,visualIndex,perScenePhotos,visualQuestion,rejectedPhotoUrls,failedPhotoUrls,sceneVisualTopics]);
+ const [scenePhotoTick,setScenePhotoTick]=useState(0);
+ useEffect(()=>{setScenePhotoTick(0)},[visualIndex,presentationKey]);
+ useEffect(()=>{
+  if(!speaking||pinnedPhoto||browsing||mediaExpanded||scenePhotoPool.length<2)return;
+  const timer=window.setInterval(()=>setScenePhotoTick(tick=>tick+1),HUDHUD_NARRATED_PHOTO_HOLD_MS);
+  return()=>window.clearInterval(timer);
+ },[speaking,pinnedPhoto,browsing,mediaExpanded,scenePhotoPool.length,visualIndex,presentationKey]);
+ const rotatingPhoto=scenePhotoPool.length>1?
+  scenePhotoPool[scenePhotoTick%scenePhotoPool.length]:null;
+ const photo=pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?
+  pinnedPhoto:rotatingPhoto||automaticPhoto;
+ // Never flash to white while a new remote image loads.
+ // Keep the old image underneath until the next is confirmed decoded/onLoad.
+ const lastPicture=useRef<Photo|null>(null);
+ const lastPictureKey=useRef(presentationKey);
+ const [previousPicture,setPreviousPicture]=useState<Photo|null>(null);
+ const [loadedPhotoSrc,setLoadedPhotoSrc]=useState("");
+ useEffect(()=>{
+  const sameAnswer=lastPictureKey.current===presentationKey;
+  // Only a successfully displayed photo may sit underneath the next fade.
+  // Previously even a failed/never-loaded URL was treated as a previous frame.
+  const old=sameAnswer&&lastPicture.current?.src===loadedPhotoSrc?lastPicture.current:null;
+  if(!sameAnswer)lastPictureKey.current=presentationKey;
+  if(old?.src===photo?.src)return;
+  setPreviousPicture(old?.src!==photo?.src?old:null);
+  setLoadedPhotoSrc("");
+  lastPicture.current=photo||null;
+ },[photo?.src,presentationKey]);
+ useEffect(()=>{
+  if(!previousPicture?.src||!photo?.src||loadedPhotoSrc!==photo.src)return;
+  const timer=window.setTimeout(()=>setPreviousPicture(null),HUDHUD_IMAGE_DISSOLVE_MS+100);
+  return()=>window.clearTimeout(timer);
+ },[previousPicture?.src,photo?.src,loadedPhotoSrc]);
+ useEffect(()=>{
+  if(!photo?.src)return;
+  let live=true;
+  const img=new Image();
+  img.onload=()=>{
+   if(!live)return;
+   // Decode before revealing. A loaded URL alone is not a rendered photo.
+   const ready=()=>{if(live)setLoadedPhotoSrc(photo.src)};
+   if(typeof img.decode==="function")void img.decode().then(ready).catch(ready);
+   else ready();
+  };
+  img.onerror=()=>{if(live)imageLoadFailed(photo.src)};
+  img.src=photo.src;
+  if(img.complete&&img.naturalWidth>0){
+   const ready=()=>{if(live)setLoadedPhotoSrc(photo.src)};
+   if(typeof img.decode==="function")void img.decode().then(ready).catch(ready);
+   else ready();
+  }
+  return()=>{live=false;img.onload=null;img.onerror=null};
+ },[photo?.src,presentationKey]);
+ useEffect(()=>{
+  const next=perScenePhotos[visualIndex+1];
+  if(!next?.src)return;
+  const preloader=new Image();preloader.src=next.src;
+ },[visualIndex,perScenePhotos]);
+ const mapLink=map?safeDestination(map.href):null;
+ const videoCandidate=relevantVideos[videoIndex]||null;
+ const videoLink=videoCandidate?.url||(video?safeDestination(video.href):null);
+ const videoSource=videoLink?directVideo(videoLink):null;
+ const embeddedId=videoCandidate?.videoId||youtubeId(videoLink);
+ const videoPoster=safeGalleryUrl(videoCandidate?.thumbnail)||safeGalleryUrl(video?.image);
+ const hasVideo=Boolean(videoCandidate||video);
+ const mediaTopic=mediaPlan.videoSubject?.includes("hijrah")?"hijrah":
+  mediaPlan.subject?.toLowerCase()||"";
+ const beatWords=mediaTopic.split(/\W+/).filter(t=>t.length>=4);
+ const firstTopicalBeat=scenes.findIndex(s=>
+  (s.kind==="passage"||s.kind==="answer")&&beatWords.some(word=>
+   s.narration.toLowerCase().includes(word)));
+ const firstSpokenBeat=scenes.findIndex(s=>s.kind==="passage"||s.kind==="answer");
+ const videoBeat=firstTopicalBeat>=0?firstTopicalBeat:firstSpokenBeat>=0?firstSpokenBeat:0;
+ // Even explicit videos belong to ONE relevant scene, not every slide.
+ // The user can still request or reopen the verified source manually.
+ const videoMode=hasVideo&&(showVideo||chosen===videoBeat&&
+  (mediaPlan.videoRequested||Boolean(mediaPlan.videoSubject)));
+ const quoteKey=scene?.kind==="verse"?scene.verse.key:citedVerseKey(scene?.narration||"");
+ const [verifiedQuote,setVerifiedQuote]=useState<VerifiedVerse|null>(null);
+ // Warm at most two exact, already-cited verses at the start of the answer.
+ // Citation slides should not be replaced by an image while a lookup starts.
+ const quotedKeys=useMemo(()=>[...new Set(scenes.map(s=>citedVerseKey(s.narration)).filter(
+  (key):key is string=>Boolean(key)))].slice(0,2),[scenes]);
+ const quotedKeysId=quotedKeys.join("|");
+ useEffect(()=>{
+  if(!quotedKeysId)return;
+  const controller=new AbortController();
+  for(const key of quotedKeys){
+   if(verifiedQuoteCache.has(key))continue;
+   void fetch("/api/hudhud/verse?key="+encodeURIComponent(key),{signal:controller.signal})
+    .then(async response=>response.ok?await response.json() as VerifiedVerse:null)
+    .then(data=>{
+     if(controller.signal.aborted||!data||data.key!==key||!data.arabic?.trim()||!data.english?.trim())return;
+     verifiedQuoteCache.set(key,data);
+     if(key===quoteKey)setVerifiedQuote(data);
+    }).catch(()=>{});
+  }
+  return()=>controller.abort();
+ },[quotedKeysId]);
+
+ useEffect(()=>{
+  if(!quoteKey||scene?.kind==="verse"){setVerifiedQuote(null);return}
+  const cached=verifiedQuoteCache.get(quoteKey);
+  if(cached){setVerifiedQuote(cached);return}
+  let active=true;
+  const controller=new AbortController();
+  setVerifiedQuote(null);
+  void fetch("/api/hudhud/verse?key="+encodeURIComponent(quoteKey),{signal:controller.signal})
+   .then(async res=>res.ok?await res.json() as VerifiedVerse:null)
+   .then(data=>{if(!active||!data||data.key!==quoteKey||!data.arabic?.trim()||!data.english?.trim())return;
+    verifiedQuoteCache.set(quoteKey,data);setVerifiedQuote(data)})
+   .catch(()=>{});
+  return()=>{active=false;controller.abort()};
+ },[quoteKey,scene?.kind]);
+ const verseData=scene?.kind==="verse"?scene.verse:verifiedQuote?.key===quoteKey?verifiedQuote:null;
+ // Reuse the Qur'an Reader's audio manifest and Alafasy fallback.
+ // Actual Arabic recitation is only initiated by a user tap, never synthetic speech.
+ const verseKey=verseData?.key||"";
+ const verseAudio=useRef<HTMLAudioElement|null>(null);
+ const [verseReciting,setVerseReciting]=useState(false);
+ const [verseAudioUrl,setVerseAudioUrl]=useState<string|null>(null);
+ const [verseAudioError,setVerseAudioError]=useState(false);
+ useEffect(()=>{
+  verseAudio.current?.pause();verseAudio.current=null;
+  setVerseReciting(false);setVerseAudioUrl(null);setVerseAudioError(false);
+  if(!verseKey)return;
+  const match=/^(\d{1,3}):(\d{1,3})$/.exec(verseKey);
+  if(!match)return;
+  const controller=new AbortController();
+  const params=new URLSearchParams({reciter:"ar.alafasy",chapter:match[1],verse:match[2]});
+  void fetch("/api/quran-audio?"+params,{signal:controller.signal})
+   .then(async res=>res.ok?await res.json() as {available?:boolean;url?:string}:null)
+   .then(data=>{if(!controller.signal.aborted&&data?.available&&data.url?.startsWith("https://"))setVerseAudioUrl(data.url)})
+   .catch(()=>{});
+  return()=>{controller.abort();verseAudio.current?.pause();verseAudio.current=null};
+ },[verseKey]);
+ const stopVerseRecitation=()=>{
+  const clip=verseAudio.current;verseAudio.current=null;
+  if(clip){clip.onended=null;clip.onerror=null;clip.pause()}
+  setVerseReciting(false);
+ };
+ const toggleVerseRecitation=()=>{
+  if(verseAudio.current){stopVerseRecitation();return}
+  const match=/^(\d{1,3}):(\d{1,3})$/.exec(verseKey);
+  if(!match)return;
+  if(storyboard?.playing&&!playbackPaused)onPause?.();
+  window.dispatchEvent(new Event("1muslim:audio-focus"));
+  // Start on the tap: Safari can reject playback after an async fetch.
+  const url=verseAudioUrl||
+   "https://cdn.islamic.network/quran/audio/128/ar.alafasy/"+match[1]+"/"+match[2]+".mp3";
+  const clip=new Audio(url);clip.preload="auto";verseAudio.current=clip;
+  setVerseAudioError(false);
+  clip.onended=()=>{if(verseAudio.current===clip){verseAudio.current=null;setVerseReciting(false)}};
+  clip.onerror=()=>{if(verseAudio.current===clip){verseAudio.current=null;setVerseReciting(false);setVerseAudioError(true)}};
+  void clip.play().then(()=>{if(verseAudio.current===clip)setVerseReciting(true)})
+   .catch(()=>{if(verseAudio.current===clip){verseAudio.current=null;setVerseReciting(false);setVerseAudioError(true)}});
+ };
+ // A real named subject deserves source-backed media. Do not swap
+ // its final slide for unverified AI art or HudHud's own bird logo.
+ const showGenerated=Boolean(closingIllustration&&visualIndex===scenes.length-1&&
+  !line.profileAvatar&&!verseData&&!qibla&&!map&&!videoMode);
+ // Do not waste the user's entire iPhone viewport on the static "Finding
+ // Photos" canvas. Show the real answer immediately, and reveal a photo
+ // only after its remote pixels are loaded/decoded.
+ const hasLoadedPicture=Boolean(photo&&(loadedPhotoSrc===photo.src||
+  previousPicture?.src));
+ const mediaKind=line.profileAvatar?"avatar":verseData?"verse":qibla?"qibla":map?"map":videoMode?"video":showGenerated?"generated":photo&&hasLoadedPicture?"photo":"none";
+ // The companion's personality is a brief DECORATIVE reaction to supported
+ // narration, never an evidence image, a guessed user's mood or an extra
+ // slide. Its sole mount is inside the existing media card used by both Home
+ // and fullscreen HudHud. Respect text-only, paused and user-focused states.
+ const expressionInteracting=Boolean(browsing||pinnedPhoto||mediaExpanded||showMediaInfo||videoPlaying);
+ const expressionActive=Boolean(speaking&&!playbackPaused&&!expressionInteracting);
+ // For this release, HudHud owns the visual stage throughout an answer.
+ // A verified relevant photo always wins. When no sourced image is ready,
+ // show ONLY HudHud's clearly decorative local mark, never a false "photo".
+ // An explicit text-only request remains respected; a future Settings toggle
+ // may opt out of this default, but no new settings/persistence is added now.
+ const explicitTextOnly=/\b(?:no images?|no photos?|without (?:images?|photos?|pictures?)|text[- ]only|just text|don't show (?:images?|photos?))\b/i.test(question);
+ const alwaysVisualStage=mediaKind==="none"&&!explicitTextOnly&&Boolean(line.content.trim());
+ const expressionNoVisuals=explicitTextOnly||
+  (mediaKind!=="photo"&&!alwaysVisualStage);
+ const expressionCue=planHudHudExpressionCue(scene?.narration||"",{
+  latestUserWords:question,
+  noVisuals:expressionNoVisuals,
+  religiousEvidence:Boolean(verseData||scene?.kind==="hadith"),
+  speaking:expressionActive,
+  userInteracting:expressionInteracting
+ });
+ const groupCount=Math.max(1,Math.ceil(mediaPhotos.length/3));
+ const galleryPhotos=mediaExpanded&&mediaPhotos.length>=2
+  ?mediaPhotos.slice(photoPage*3,photoPage*3+3):[];
+ const nextPhotoPage=(direction:number)=>{
+  setBrowsing(true);setInteractionKey(key=>key+1);
+  setPhotoPage(old=>Math.max(0,Math.min(groupCount-1,old+direction)));
+ };
+ const mediaSummary=describeHudHudMedia(mediaPlan.subject,mediaPhotos,
+  relevantVideos.length?relevantVideos:video?[{title:video.title}]:[]);
+ const activeText=scene?.kind==="verse"?scene.verse.english:scene?.kind==="hadith"?scene.hadith.excerpt:
+  scene?.kind==="passage"?scene.narration:scene?.kind==="answer"?scene.text:scene?.narration||"";
+ // A quiet image-expanded/gallery beat must not show a boilerplate placeholder
+ // in the speech card. Preserve the real narration already spoken instead.
+ const lastNarratedScene=[...scenes.slice(0,chosen+1)].reverse().find(item=>item.narration.trim());
+ const displayText=cleanHudHudPresentationText(plain(activeText||lastNarratedScene?.narration||line.content));
+ // The original Command Center keeps its fixed geometry and scrollable text.
+ // Emphasize only a genuinely short closing answer, never evidence or captions.
+ const answerScale=hudHudAdaptiveScale(displayText,scene?.kind==="answer"?"answer":"narration");
+ // Only factual, source-caption-verified images can enter the narration card.
+ // Showing 2-3 small thumbnails lets a listener choose which REAL image
+ // becomes the large background behind this exact same glass card.
+ const inlinePhotos=useMemo(()=>{
+  const beat=scenes[chosen]?.narration||"";
+  const beatCategory=sceneVisualTopics[chosen]?.topic||"unmatched";
+  const precise=hudHudNamedSceneSubject(beat);
+  const ranked=mediaPhotos.filter(item=>(
+   !precise||hudHudSourceMatchesSubject(item.title,precise))&&
+   hudHudPhotoMatchesBeatCategory(item.title,beatCategory)&&
+   hudHudPhotoIsRelevant(item.title,visualQuestion,beat)&&
+   hudHudCarBrandMatches(item.title,beat));
+  const selected=selectHudHudScenePhoto(ranked,beat,visualQuestion);
+  const ordered=selected?[selected,...ranked.filter(item=>item.imageUrl!==selected.imageUrl)]:ranked;
+  const seen=new Set<string>();
+  return ordered.filter(item=>{
+   const url=safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl);
+   if(!url||blockedPhotos.has(url)||seen.has(url))return false;
+   seen.add(url);return true;
+  }).slice(0,3);
+ },[mediaPhotos,scenes,chosen,visualQuestion,rejectedPhotoUrls,failedPhotoUrls,sceneVisualTopics]);
+ // Glass card describes the image, never repeats narration or overlays Arabic.
+ const imageDescription=photo?.title?.trim()||"";
+ const contextText=verseData?(scene?.kind==="verse"?"":plain(verseData.english)):photo?"":(currentNamedPlace||mediaPlan.subject)?
+  "Finding a relevant sourced photograph of "+(currentNamedPlace||mediaPlan.subject):"";
+ const contextLabel=verseData?"QUR’AN · "+verseData.key:photo?"SOURCE IMAGE · "+(photo.source||"WEB SOURCE"):mediaPlan.subject?"TOPIC · "+mediaPlan.subject:"HUDHUD · STORY";
+ const activeChar=(storyboard?.playing||playbackPaused)&&chosen===liveIndex?Math.min(Math.max(storyboard?.activeChar??0,0),activeText.length):0;
+ const spokenChars=activeChar?cleanHudHudPresentationText(plain(activeText.slice(0,activeChar))).length:0;
+ const swipePhoto=(direction:number)=>{
+  const pool=scenePhotoPool.length>1?scenePhotoPool:
+   mediaPhotos.filter(item=>hudHudPhotoMatchesBeatCategory(item.title,sceneVisualTopics[chosen]?.topic||"unmatched")&&
+    hudHudPhotoIsRelevant(item.title,visualQuestion,scene?.narration||""))
+    .map(item=>({src:safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||"",title:item.title,source:item.source}))
+    .filter(item=>Boolean(item.src)&&!blockedPhotos.has(item.src));
+  if(pool.length<2){go(direction);return}
+  const index=pool.findIndex(item=>item.src===(pinnedPhoto?.src||photo?.src));
+  const next=(Math.max(0,index)+direction+pool.length)%pool.length;
+  setPinnedPhoto(pool[next]);setBrowsing(true);setInteractionKey(key=>key+1);
+  setMediaExpanded(false);setPhotoPage(0);
+ };
+ const go=(direction:number)=>{
+   if(staticHomeMedia&&scenes.length>1){
+    const next=Math.max(0,Math.min(scenes.length-1,chosen+direction));
+    if(next===chosen)return;
+    // Selecting a slide is a manual edit. Stop the old audio transport and
+    // synchronize the Command Center narration to the selected slide.
+    setViewIndex(next);setBrowsing(true);setPinnedPhoto(null);
+    setInteractionKey(key=>key+1);
+    if(onSelectSlide)onSelectSlide(next);
+    else if(storyboard?.playing&&!playbackPaused)onPause?.();
+    return;
+   }
+   setBrowsing(true);setInteractionKey(key=>key+1);
+   if(scenes.length<2){
+    if(mediaPhotos.length>1)nextPhotoPage(direction);
+    return;
+   }
+   setViewIndex(old=>Math.max(0,Math.min(scenes.length-1,old+direction)));
+ };
+ const keyNav=(event:KeyboardEvent<HTMLElement>)=>{
+   if(event.key==="ArrowLeft"||event.key==="ArrowRight"){
+    event.preventDefault();go(event.key==="ArrowRight"?1:-1);
+   }
+ };
+ const touchBegin=(event:TouchEvent<HTMLElement>)=>{
+   if(event.touches.length!==1||((event.target as HTMLElement).closest("button,a,input,textarea,video,iframe,.qcnRoot"))){
+    touchStart.current=null;return;
+   }
+   touchStart.current={x:event.touches[0].clientX,y:event.touches[0].clientY};
+ };
+ const touchFinish=(event:TouchEvent<HTMLElement>)=>{
+   const from=touchStart.current;touchStart.current=null;
+   if(!from||event.changedTouches.length!==1)return;
+   const dx=event.changedTouches[0].clientX-from.x;
+   const dy=event.changedTouches[0].clientY-from.y;
+   if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.3){
+    ignoreSwipeTap.current=true;
+    window.setTimeout(()=>{ignoreSwipeTap.current=false},450);
+    if(staticHomeMedia){go(dx<0?1:-1);return}
+    if((event.target as HTMLElement).closest(".hldMedia")&&mediaPhotos.length>1&&!videoMode){
+     if(mediaExpanded)nextPhotoPage(dx<0?1:-1);
+     else swipePhoto(dx<0?1:-1);
+     return;
+    }
+    go(dx<0?1:-1);
+   }
+ };
+ const bringForward=(layer:"text"|"media")=>{if(staticHomeMedia)return;setFront(layer);drag.setFront(layer)};
+ return <section ref={node=>{if(!cardDrag)ownCardDrag.stageRef.current=node}} className="hldDeck" data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={staticHomeMedia?"text":cardDrag?drag.front:front} data-static-home-media={staticHomeMedia?"true":"false"} data-media={mediaKind} data-inline-photos={inlinePhotos.length?"true":"false"} data-pinned={pinnedPhoto?"true":"false"} data-expanded={mediaExpanded&&mediaKind==="photo"?"true":"false"}
+  data-resting={Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking)} data-visual-always={alwaysVisualStage?"true":"false"} aria-label="HudHud floating image, context and narration cards"
+   onTouchStart={touchBegin} onTouchEnd={touchFinish} onTouchCancel={()=>{touchStart.current=null}}
+   onKeyDown={keyNav}>
+  <div className="hldMedia" style={staticHomeMedia?undefined:drag.style("media")} data-card-dragged={staticHomeMedia?"false":drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"} tabIndex={0} role="group" aria-label={mediaKind==="qibla"?"Live Qibla compass":mediaKind==="map"?"Map card":"HudHud media card"}
+    onKeyDown={event=>{if(allowCardDrag&&(event.key==="Enter"||event.key===" ")){event.preventDefault();drag.toggleMedia()}}}>
+   {mediaKind==="avatar"?<button type="button" className="hldAvatar" aria-label="Edit your profile avatar in Settings" onClick={()=>window.dispatchEvent(new CustomEvent("1muslim:open-settings",{detail:{section:"avatar"}}))}>
+     {line.profileAvatar?.src?<img src={line.profileAvatar.src} alt={"Profile picture of "+line.profileAvatar.displayName}/>:
+      <span>{line.profileAvatar?.initials||"1M"}</span>}
+     <strong>{line.profileAvatar?.displayName}</strong><small>Tap to edit your photo</small>
+    </button>:
+    mediaKind==="qibla"?<div className="hldCompass"><ProfileQiblaCompass/></div>:
+    mediaKind==="verse"&&verseData?<div className="hldQuranArt hudVersePresentation">
+       <span className="hldQuranKicker">القرآن الكريم</span>
+       <HudHudVerseCard verseKey={verseData.key} verseData={verseData} href={"/quran-library?verse="+encodeURIComponent(verseData.key)} featured
+        spokenChars={scene?.kind==="verse"&&(storyboard?.playing||playbackPaused)?Math.max(0,storyboard?.activeChar??0):undefined}/>
+      </div>:
+    mediaKind==="map"?<div className="hldMap">
+       <img src={safeGalleryUrl(map?.image)||"/maps/ummah-world-light.svg"} alt={map?.title||"1Muslim map"} loading="lazy"/>
+       {mapLink&&<a href={mapLink} target={mapLink.startsWith("/")?undefined:"_blank"} rel="noopener noreferrer">Explore this map ↗</a>}
+      </div>:
+    mediaKind==="video"?<div className="hldVideo">
+      {videoPlaying&&embeddedId?
+       <iframe key={embeddedId} title={videoCandidate?.title||video?.title||"Video"}
+        src={"https://www.youtube-nocookie.com/embed/"+embeddedId+"?autoplay=1&mute=1&playsinline=1&rel=0"}
+        allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen
+        referrerPolicy="strict-origin-when-cross-origin"/>:
+       videoPlaying&&videoSource?
+        <video src={videoSource} controls playsInline autoPlay muted preload="metadata" aria-label={video?.title||"Video"}/>:
+       <>{videoPoster?<img src={videoPoster} alt={videoCandidate?.title||video?.title||"Video"} loading="lazy"/>:
+          <div className="hldVideoPosterPlaceholder"><img className="hldVideoBirdFallback" src="/assets/hudhud-logo.PNG" alt="" loading="lazy"/><strong>{videoCandidate?.title||video?.title||"Video"}</strong></div>}
+         <button type="button" className="hldPlayVideo" onClick={()=>setVideoPlaying(true)}
+          aria-label={"Play "+(videoCandidate?.title||video?.title||"video")+" in HudHud"}>▶ Play source video</button></>}
+      {videoLink&&<a href={videoLink} target="_blank" rel="noopener noreferrer">Original source ↗</a>}
+     </div>:
+    galleryPhotos.length>0?<div className={"hldTripleGallery"+(photoPage%2===0?" tallRight":"")}>
+      {galleryPhotos.map((item,index)=>{
+       const thumb=safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||"";
+       const source=safeGalleryUrl(item.imageUrl)||thumb;
+       return <button type="button" className="hldGalleryChoice" key={item.imageUrl+index}
+        title={item.title} aria-label={"Make "+item.title+" the main HudHud photo"}
+        onClick={event=>{event.stopPropagation();setPinnedPhoto({src:source,title:item.title,source:item.source});
+         setMediaExpanded(false);setPhotoPage(0);setBrowsing(true);setInteractionKey(key=>key+1)}}>
+         <img src={thumb} alt={item.title} loading="lazy" referrerPolicy="no-referrer"
+          onError={()=>imageLoadFailed(thumb)}/>
+        </button>;
+      })}
+     </div>:
+    mediaKind==="generated"&&closingIllustration?
+    <div className="hldGeneratedArtwork">
+      <img src={closingIllustration.src} alt={closingIllustration.title||"HudHud's generated closing illustration"} loading="eager"/>
+      <span>AI-generated illustration · HudHud by One Muslim · not a documentary photograph</span>
+    </div>:
+    photo&&hasLoadedPicture?<><div className="hldPhotoCrossfade">
+       {previousPicture?.src&&previousPicture.src!==photo.src&&
+        <img className="hldPhotoPrevious" src={previousPicture.src} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
+       <img className="hldPhotoCurrent" key={photo.src} data-ready={loadedPhotoSrc===photo.src?"true":"false"}
+        src={photo.src} alt={photo.title||"Relevant source photo"} loading="eager" referrerPolicy="no-referrer"
+        onLoad={()=>setLoadedPhotoSrc(photo.src)}
+        onError={()=>imageLoadFailed(photo.src)}/>
+      </div>{photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
+    alwaysVisualStage?<div className="hldBirdCanvas hldAlwaysVisualHudHud" role="img"
+     aria-label="HudHud's decorative identity while a relevant source photo is unavailable">
+      <img src="/assets/hudhud-logo.PNG" alt="" loading="eager"/>
+      <span>HUDHUD · YOUR VISUAL COMPANION</span>
+     </div>:
+    null /* Explicit text-only answer: no artificial source photo. */}
+   <HudHudExpressionOverlay cue={expressionCue} sceneKey={presentationKey+"|"+chosen}
+    active={expressionActive&&!expressionNoVisuals}
+    paused={playbackPaused||!speaking} userInteracting={expressionInteracting}/>
+   {staticHomeMedia&&scenes.length>0&&<nav className="hldSlideNavigator"
+     aria-label="HudHud presentation editor">
+     <button type="button" aria-label="Previous presentation slide"
+      disabled={chosen===0} onClick={()=>go(-1)}>‹</button>
+     <span aria-live="polite" aria-atomic="true">{chosen+1} / {scenes.length}</span>
+     <button type="button" aria-label="Next presentation slide"
+      disabled={chosen===scenes.length-1} onClick={()=>go(1)}>›</button>
+     <button type="button" className="hldSlideReplay"
+      aria-label={"Restart HudHud narration from slide "+(chosen+1)}
+      title="Play this slide from the beginning"
+      onClick={()=>{
+       setPinnedPhoto(null);setMediaExpanded(false);setBrowsing(false);
+       onPlayFrom?.(chosen);
+      }}>▶ Play</button>
+    </nav>}
+  </div>
+  {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
+  {!staticHomeMedia&&mediaKind==="photo"&&mediaPhotos.length>1&&<button type="button" className="hldExpandGallery" aria-expanded={mediaExpanded}
+    onClick={()=>{setMediaExpanded(value=>!value);setPhotoPage(0);setBrowsing(true)}}>
+    {mediaExpanded?"↙ Back":"▦ Photos"}
+   </button>}
+  <button type="button" className="hldCornerBird"
+    aria-label={"HudHud media sources and presentation details"}
+    title="HudHud · presentation sources"
+    onClick={()=>setShowMediaInfo(value=>!value)}>
+   <img src="/assets/hudhud-logo.PNG" alt="" loading="lazy"/>
+  </button>
+  {hasVideo&&!videoMode&&<button type="button" className="hldVideoChip"
+   onClick={()=>{setShowVideo(true);setVideoPlaying(false)}}>
+   ▶ Video
+  </button>}
+  {videoMode&&mediaPhotos.length>0&&<button type="button" className="hldVideoChip"
+   onClick={()=>{setShowVideo(false);setVideoPlaying(false)}}>← Photos</button>}
+  {showMediaInfo&&<aside className="hldMediaInfo" aria-label="HudHud media descriptions">
+    <button type="button" className="hldMediaClose" onClick={()=>setShowMediaInfo(false)} aria-label="Close media descriptions">×</button>
+    <strong>HudHud's media report</strong>
+    <p>{mediaSummary}</p>
+    {mediaPhotos.length>0&&<ol className="hldMediaCatalog" aria-label="Photos and their sources">
+      {mediaPhotos.map((item,index)=><li key={item.imageUrl+index}>
+       <span>Photo {index+1}: {item.title} · {item.source}</span>
+       {safeDestination(item.pageUrl)&&<a href={safeDestination(item.pageUrl)||"#"} target="_blank" rel="noopener noreferrer">Source ↗</a>}
+       <button type="button" className="hldMediaReject" aria-label={"Mark photo "+(index+1)+" inaccurate"}
+        onClick={()=>rejectPhoto(safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||"")}>Not relevant</button>
+      </li>)}
+    </ol>}
+    {relevantVideos.length>0&&<ol className="hldMediaCatalog" aria-label="Videos and their sources">
+      {relevantVideos.map((item,index)=><li key={item.videoId}>
+       <span>Video {index+1}: {item.title} · {item.source}</span>
+       <a href={item.url} target="_blank" rel="noopener noreferrer">Source ↗</a>
+      </li>)}
+    </ol>}
+    {onDescribeMedia&&<button type="button" className="hldMediaSpeak" onClick={()=>onDescribeMedia(mediaSummary)}>▶ Hear HudHud describe</button>}
+   </aside>}
+  <aside className="hldContextCard" aria-label={verseData?"Verified Qur'an source and recitation controls":"HudHud image context"}>
+    <span className="hldContextLabel">{contextLabel}</span>
+    {!verseData&&imageDescription&&<strong className="hldImageDescription">{imageDescription}</strong>}
+    {contextText&&<p className={verseData?"hldVerseContextTranslation":undefined}>{contextText}</p>}
+    {verseData?<div className="hldVerseAudioControls">
+      <small>Verified Arabic · {verseData.translation} English translation below the cover</small>
+      <button type="button" className="hldVersePlay" onClick={toggleVerseRecitation}
+       aria-label={verseReciting?"Stop Arabic Qur'an recitation":"Hear Arabic Qur'an recitation"}>
+       {verseReciting?"Ⅱ Stop recitation":"▶ Hear Arabic"}
+      </button>
+      {verseAudioError&&<small role="status">Recitation unavailable. Open Qur'an Library to read.</small>}
+     </div>:null}
+   </aside>
+  <article className="hldText" style={staticHomeMedia?undefined:drag.style("text")} data-card-dragged={staticHomeMedia?"false":drag.moved("text")?"true":"false"} data-card-dragging={drag.dragging==="text"?"true":"false"} data-card-landing={drag.landing.text||"none"} tabIndex={0} role="button"
+    aria-label={playbackPaused?"Resume HudHud narration":storyboard?.playing?"Pause HudHud narration":"Play HudHud narration from this slide"}
+    aria-pressed={Boolean(playbackPaused)}
+    onPointerDownCapture={()=>bringForward("text")} onFocus={()=>bringForward("text")}
+    onClick={event=>{if(ignoreSwipeTap.current)return;
+     if(verseAudio.current)stopVerseRecitation();
+     if((event.target as HTMLElement).closest("a,button,input,textarea"))return;
+     if(chosen===liveIndex&&(storyboard?.playing||playbackPaused))onPause?.();
+     else {setBrowsing(false);onPlayFrom?.(chosen)}}}
+    onKeyDown={event=>{if(event.target!==event.currentTarget||!["Enter"," "].includes(event.key))return;
+     event.preventDefault();event.stopPropagation();
+     if(verseAudio.current)stopVerseRecitation();
+     if(chosen===liveIndex&&(storyboard?.playing||playbackPaused))onPause?.();
+     else {setBrowsing(false);onPlayFrom?.(chosen)}}}>
+   <header>{allowCardDrag&&<button {...drag.gripProps("text")} onClick={event=>event.stopPropagation()}><span aria-hidden="true">⠿</span></button>}<span className="hldWave" aria-hidden="true">▥</span><strong>{scene?.kind==="verse"?"ENGLISH TRANSLATION":verseData?"HUDHUD EXPLAINS":scene?.kind==="hadith"?"HADITH":listening?"HUDHUD LISTENING":scene&&!scene.narration.trim()?"HUDHUD · PHOTO":"HUDHUD PRESENTING"}</strong>
+     <small className="hldNarrationToggle">{playbackPaused?"▶ Resume":storyboard?.playing?"Ⅱ Pause":"▶ Play"}</small></header>
+   <div className="hldTextScroll" data-hud-reply-scale={answerScale}>
+    {scene?.kind==="verse"&&!verseData&&<div className="hldVerse">
+       <small>{scene.verse.key}</small>
+       <p lang="ar" dir="rtl">{scene.verse.arabic}</p>
+       <small>English translation · {scene.verse.translation}</small>
+     </div>}
+    {scene?.kind==="hadith"&&<small className="hldSource">{scene.hadith.collection} {scene.hadith.number}</small>}
+    <p dir="auto">{displayText?(spokenChars>0?<><mark>{displayText.slice(0,spokenChars)}</mark>{displayText.slice(spokenChars)}</>:displayText):"Your answer is being prepared."}</p>
+    {!verseData&&!qibla&&!map&&!videoMode&&inlinePhotos.length>0&&
+     <div className="hldInlinePhotoSection" aria-label="Choose a real sourced photo to display behind HudHud">
+      <div className="hldInlinePhotoRow">{inlinePhotos.map((item,index)=>{
+       const src=safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||"";
+       const original=safeGalleryUrl(item.imageUrl)||src;
+       return <button type="button" key={original+"|"+index}
+        className={"hldInlinePhoto"+(pinnedPhoto?.src===original?" hldInlinePhotoChosen":"")}
+        aria-label={"Show "+item.title+" as the large photo behind this card"}
+        aria-pressed={pinnedPhoto?.src===original}
+        title={item.title}
+        onClick={event=>{event.stopPropagation();setPinnedPhoto({
+         src:original,title:item.title||"Sourced photograph",source:item.source});
+         setMediaExpanded(false);setPhotoPage(0);setFront("text")}}>
+        <img src={src} alt={item.title} loading="lazy" referrerPolicy="no-referrer"
+         onError={()=>imageLoadFailed(src)}/>
+        <small>{(item.title||"Photo").slice(0,40)}</small>
+       </button>;
+      })}</div>
+      {pinnedPhoto&&<button type="button" className="hldInlineAuto"
+       onClick={event=>{event.stopPropagation();setPinnedPhoto(null)}}
+       aria-label="Resume automatic photo changes with HudHud's narration">↻ Resume auto photos</button>}
+     </div>}
+    {scene?.kind==="hadith"&&<a href={scene.hadith.sourceUrl} target="_blank" rel="noopener noreferrer">Verify hadith ↗</a>}
+   </div>
+  </article>
+  <span className="hldSrOnly">Swipe left or right to explore previous or upcoming presentation slides. HudHud automatically returns to the live slide after a short pause.</span>
+  <span className="hldSrOnly" aria-live="polite">{browsing?"Selected presentation slide "+(chosen+1):speaking?"HudHud is speaking":""}</span>
+ </section>;
+}

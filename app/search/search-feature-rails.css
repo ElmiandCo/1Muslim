@@ -145,3 +145,110 @@
 .dsPage.dsHomeMode .dsContent{width:100%;max-width:none}
 .dsPage.dsHomeMode .dsExploreFeatureSection{width:100%;max-width:none}
 .dsPage.dsHomeMode .dsFeatureRail{max-width:100%}
+
+
+/* Image-first Search Home gallery. At first landing no app tiles are shown.
+   After the first submitted search the existing six destinations appear first. */
+.dsPage.dsHomeMode .dsImageExploreRail{
+ gap:9px;align-items:stretch;scroll-padding-inline:8px;
+}
+.dsPage.dsHomeMode .dsGalleryCard{
+ position:relative;isolation:isolate;display:block;flex:0 0 clamp(142px,17vw,194px);
+ height:116px;min-height:116px;max-height:116px;
+ border:0;border-radius:16px;overflow:hidden;background:linear-gradient(125deg,#64716d,#c7c8b8);
+ color:#fff;text-decoration:none;scroll-snap-align:start;scroll-snap-stop:normal;
+ box-shadow:0 4px 15px #1e2b3014;-webkit-tap-highlight-color:transparent;
+}
+.dsPage.dsHomeMode .dsGalleryCard img{
+ display:block;width:100%;height:100%;object-fit:cover;object-position:center;
+ transition:transform .35s ease;filter:saturate(1.07);
+}
+.dsPage.dsHomeMode .dsGalleryCard:hover img{transform:scale(1.04)}
+.dsPage.dsHomeMode .dsGalleryCard:focus-visible{
+ outline:2px solid #1d7b60;outline-offset:2px;
+}
+.dsPage.dsHomeMode .dsGalleryCard::after{
+ content:"";pointer-events:none;position:absolute;inset:32% 0 0;
+ background:linear-gradient(transparent,rgba(7,13,17,.78));z-index:1;
+}
+.dsPage.dsHomeMode .dsGalleryCaption{
+ position:absolute;inset:auto 10px 9px;z-index:3;display:grid;gap:2px;
+ color:#fff;text-align:left;min-width:0;pointer-events:none;
+}
+.dsPage.dsHomeMode .dsGalleryCaption strong{
+ font-size:12px;font-weight:690;line-height:1.2;
+ display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
+ text-shadow:0 1px 7px #0008;
+}
+.dsPage.dsHomeMode .dsGalleryCaption small{
+ font-size:10px;line-height:1.1;color:#f3f4f4;opacity:.82;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.dsPage.dsHomeMode .dsGalleryVideo iframe{
+ display:block;position:absolute;inset:0;width:100%;height:100%;border:0;
+ object-fit:cover;pointer-events:none;z-index:0;
+}
+.dsPage.dsHomeMode .dsGalleryPlay{
+ position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);
+ z-index:3;width:29px;height:29px;border:1px solid #fff8;
+ display:grid;place-items:center;border-radius:50%;background:#07111577;
+ font-size:12px;color:#fff;pointer-events:none;
+}
+.dsPage.dsHomeMode .dsImageExploreRail .dsFeatureCard{
+ flex:0 0 clamp(142px,17vw,194px);height:116px;min-height:116px;
+ box-sizing:border-box;
+}
+@media(max-width:767px){
+ .dsPage.dsHomeMode .dsImageExploreRail{gap:8px;padding:3px 5px 8px}
+ .dsPage.dsHomeMode .dsGalleryCard,
+ .dsPage.dsHomeMode .dsImageExploreRail .dsFeatureCard{
+  flex-basis:clamp(134px,39vw,162px);height:106px;min-height:106px;max-height:106px;
+  border-radius:15px;
+ }
+ .dsPage.dsHomeMode .dsGalleryCaption{inset:auto 9px 8px}
+ .dsPage.dsHomeMode .dsGalleryCaption strong{font-size:11px}
+ .dsPage.dsHomeMode .dsGalleryCaption small{font-size:9px}
+}
+@media(prefers-reduced-motion:reduce){
+ .dsPage.dsHomeMode .dsGalleryCard img{transition:none}
+}
+
+/* The photograph itself is a one-tap HudHud question. Keep the tiny
+ * attribution jump separately accessible without nesting a link in a button. */
+.dsPage.dsHomeMode .dsGalleryQuickCard .dsGalleryAsk{
+ position:absolute;inset:0;z-index:2;display:block;width:100%;height:100%;
+ padding:0;margin:0;border:0;background:transparent;color:inherit;
+ font:inherit;text-align:left;cursor:pointer;
+ -webkit-tap-highlight-color:transparent;
+}
+.dsPage.dsHomeMode .dsGalleryQuickCard .dsGalleryAsk img{
+ width:100%;height:100%;object-fit:cover;
+}
+.dsPage.dsHomeMode .dsGalleryQuickCard .dsGalleryAsk:focus-visible{
+ outline:3px solid #c7f5eb;outline-offset:-4px;border-radius:inherit;
+}
+.dsPage.dsHomeMode .dsGalleryQuickCard .dsGallerySource{
+ position:absolute;z-index:5;right:8px;top:8px;display:grid;place-items:center;
+ width:26px;height:26px;border:1px solid #ffffff70;border-radius:50%;
+ background:#071d1980;color:#fff;text-decoration:none;
+ font-size:15px;font-weight:700;line-height:1;
+ -webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);
+}
+.dsPage.dsHomeMode .dsGalleryQuickCard .dsGallerySource:focus-visible{
+ outline:2px solid #c7f5eb;outline-offset:2px;
+}
+
+/* 30-minute clock-aligned Explore editorial images.
+ * Every tile stays in its own category, only its photograph dissolves. */
+.dsPage.dsHomeMode .dsGalleryQuickCard img,
+.dsPage.dsHomeMode .dsGalleryVideo>img{
+ animation:dsHomeCategoryPictureIn 1s ease both;
+}
+@keyframes dsHomeCategoryPictureIn{
+ from{opacity:.23;filter:saturate(.94)}
+ to{opacity:1;filter:saturate(1.07)}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .dsPage.dsHomeMode .dsGalleryQuickCard img,
+ .dsPage.dsHomeMode .dsGalleryVideo>img{animation:none!important}
+}

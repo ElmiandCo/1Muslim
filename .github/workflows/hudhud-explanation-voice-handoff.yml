@@ -1,0 +1,36 @@
+name: HudHud explanation voice handoff
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths:
+      - app/lib/hudhud-explanation-voice-policy.ts
+      - app/api/discover/ask/route.ts
+      - app/search/SearchMemberHome.tsx
+      - app/profile/ProfileImmersiveStage.tsx
+      - app/search/SearchHudHudCardStack.tsx
+      - scripts/hudhud-explanation-voice-handoff.test.mjs
+      - .github/workflows/hudhud-explanation-voice-handoff.yml
+  push:
+    branches: [fix/hudhud-explanation-voice-handoff-20261202]
+permissions:
+  contents: read
+jobs:
+  test-typecheck-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Spoken explanation, Safari voice and existing Command Center regressions
+        run: node --experimental-strip-types --test scripts/hudhud-explanation-voice-handoff.test.mjs scripts/hudhud-command-passage.test.mjs
+      - name: TypeScript check
+        run: npx tsc --noEmit
+      - name: Next production build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'ci-placeholder-anon-key' }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-publishable-key' }}

@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import test from "node:test";
+import "./hudhud-voice-and-flat-settings.test.mjs";
+import "./hudhud-stream-first-voice.test.mjs";
+import "./search-member-voice-ui.test.mjs";
+import "./hudhud-personalization.test.mjs";
+import "./home-hudhud-access-gate.test.mjs";
 import {passwordWarning} from "../app/lib/auth-password-policy.ts";
 import {hasShahada,SHAHADA_ARABIC,SHAHADA_ENGLISH} from "../app/lib/shahada-recognition.ts";
 import {signAdminGate,validAdminGate} from "../lib/admin-security-gate.ts";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
-import {isHudHudLinkRequest} from "../app/lib/hudhud-top-web.ts";
 
 test("signed-in and anonymous visitors enter the same Search Home immediately",()=>{
   const root=read("app/page.tsx");
@@ -38,7 +42,7 @@ test("one-second in-place Search Home reveal is quiet, repeat-safe and motion-sa
   assert.match(styles,/dsIntroArrive 1000ms/);
   assert.match(styles,/@media\(prefers-reduced-motion:reduce\)/);
   // No hard route changes, duplicate logo, fixed splash or layout replacement.
-  assert.doesNotMatch(page.slice(page.indexOf("const [introStage"),page.indexOf("// The same Search Home renders")),/setTimeout\(\(\)=>router\.(?:push|replace)/);
+  assert.doesNotMatch(page.slice(page.indexOf("const [introStage"),page.indexOf("const [entryIntro")),/setTimeout\(\(\)=>router\.(?:push|replace)/);
 });
 
 test("auth routes verified sign-ins to Search Home and preserves explicit deep links",()=>{
@@ -104,7 +108,7 @@ test("signed-in Search Home is the actual personalized experience, not the old P
  const stage=read("app/profile/ProfileImmersiveStage.tsx");
  const focus=read("app/hudhud/HudHudFocusStage.tsx");
  const auth=read("app/components/SearchAuthFlow.tsx");
- assert.match(page,/if\(account==="member"&&!showAuth&&!submitted\.trim\(\)\)return <SearchMemberHome/);
+ assert.match(page,/if\(account==="member"&&!showAuth&&!fullResultsOpen\)return <SearchMemberHome/);
  assert.match(auth,/1muslim:member-home-arrival/);
  assert.match(member,/ProfileImmersiveStage request=\{request\}/);
  assert.match(member,/showEmpty=\{false\}/);
@@ -114,12 +118,15 @@ test("signed-in Search Home is the actual personalized experience, not the old P
  assert.match(member,/createHudHudAiVoicePlayer/);
  assert.match(member,/micCooldown/);
  assert.doesNotMatch(member,/speechSynthesis\\.speak/);
- assert.match(member,/Assalamu Alaikum Wa Rahmatullahi Wa Barakatuh/);
+ assert.match(member,/As-salamu alaykum/);
+  assert.match(member,/nameOf\(member\)/);
  assert.match(member,/insert\("Search 1Muslim"/);
  assert.match(member,/insert\(" witg"/);
  assert.match(member,/insert\("1Muslim.Live"/);
- assert.match(member,/className="smhName"/);
- assert.match(member,/aria-label="Edit your display name"/);
+ const movable=read("app/search/SearchDraggableDisplayName.tsx");
+ assert.match(member,/<SearchDraggableDisplayName/);
+ assert.match(movable,/className={styles.nameButton}/);
+ assert.match(movable,/onEdit\(\)/);
  assert.match(member,/display_name:next/);
  assert.match(member,/href="\/create"/);
  assert.doesNotMatch(member,/ProfileCinematicPosts|Your posts/);
@@ -158,10 +165,10 @@ test("Search Home places every Explore destination in one bottom-anchored swipab
   const rail=read("app/search/SearchFeatureRails.tsx");
   const railCss=read("app/search/search-feature-rails.css");
   const profile=read("app/profile/page.tsx");
-  assert.match(page,/const homeMode=!query\.trim\(\)/);
+  assert.match(page,/const homeMode=!\(fullResultsOpen&&Boolean\(submitted\.trim\(\)\)\)/);
   assert.match(page,/<h1 className="dsHomeBrand" aria-hidden=\{!homeMode\}/);
   assert.match(page,/className="dsSearchForm" role="search"/);
-  assert.match(page,/<SearchFeatureRails\/>/);
+  assert.match(page,/<SearchFeatureRails layout="editorial" query=\{guestQuestion\.text\} onPhotoQuery=/);
   assert.match(page,/dsHomeFeatureBreathingSpace/);
   assert.doesNotMatch(page,/Discover your Ummah|People to explore|dsExploreGrid|\/api\/discover\/creators/);
   assert.match(page,/\/api\/discover\/search/);
@@ -329,17 +336,17 @@ test("Shahada recognizer requires both clauses and never accepts a partial phras
  assert.equal(hasShahada("Take your time. I'm listening. Just say your Shahada."),false);
 });
 
-test("HudHud pilot keeps one reasoning tier and the 50-action server cap",()=>{
+test("HudHud maintains a 100-response individual limit with a reasoning tier",()=>{
  const api=read("app/api/discover/ask/route.ts");
  const page=read("app/hudhud/page.tsx");
  const styles=read("app/hudhud/hudhud.css");
- const sql=read("supabase/migrations/20261126200000_hudhud_v2_fifty_premium_turns.sql");
- assert.match(api,/FREE_TURNS = 50/);
+ const sql=read("supabase/migrations/20261201073000_hudhud_100_responses_per_user.sql");
+ assert.match(api,/FREE_TURNS = 100/);
  assert.match(api,/reserve_hudhud_v2_turn/);
  assert.match(api,/HUDHUD_REASONING_MODEL/);
  assert.match(api,/HUDHUD_DAILY_AI_LIMIT/);
  assert.doesNotMatch(api,/gpt-4o-mini/);
- assert.match(sql,/turns_used < 50/);
+ assert.match(sql,/turns_used < 100/);
  assert.match(sql,/REVOKE ALL/);
  assert.doesNotMatch(page,/HudHudOrb/);
   assert.match(page,/requestMicrophonePermission/);
@@ -424,14 +431,14 @@ test("HudHud speech is AI-generated with a hard microphone playback barrier",()=
  const guard=read("lib/server/search-api-quota.ts");
  assert.match(member,/stopRecognition\(\);stopAudio\(\)/);
  assert.match(member,/micCooldown/);
- assert.match(member,/player\.play\(words\)/);
+ assert.match(member,/player\.play\(words,/);
  assert.match(hudhud,/setSpeechPending\(true\)/);
  assert.match(hudhud,/audioCooldown/);
  assert.match(window,/voiceBusy\.current/);
  assert.match(player,/audio\.pause\(\)/);
  assert.match(player,/\/api\/hudhud\/speech/);
  assert.match(route,/OPENAI_API_KEY/);
- assert.match(route,/voice:"nova"/);
+ assert.match(route,/voice:"marin"/);
  assert.match(route,/claimSearchQuota\(req,"voice"\)/);
  assert.match(guard,/globalDaily:900/);
  assert.doesNotMatch(member,/speechSynthesis/);
@@ -439,28 +446,148 @@ test("HudHud speech is AI-generated with a hard microphone playback barrier",()=
  assert.doesNotMatch(window,/SpeechSynthesisUtterance/);
 });
 
-test("HudHud centers short answers, grows one-word text, but keeps long paragraphs compact",()=>{
- const focus=read("app/hudhud/HudHudFocusStage.tsx");
- const css=read("app/hudhud/hudhud-focus.css");
- const page=read("app/hudhud/page.tsx");
- assert.match(focus,/hudReplySolo/);
- assert.match(focus,/hudReplyCentered/);
- assert.match(focus,/accentSeed/);
- assert.match(focus,/linkRequested&&line\.webResult/);
- assert.match(css,/font-size:clamp\(92px,39vw,236px\)/);
- assert.match(css,/hudReplyStandard/);
- assert.match(css,/\.hudReplyCentered\{/);
- assert.match(page,/focusAccent/);
- assert.match(page,/1muslim:hudhud:focus-accent/);
+
+test("Search Home display name stays inside the upper safe band with bounded pointer and pinch gestures",()=>{
+ const member=read("app/search/SearchMemberHome.tsx");
+ const movable=read("app/search/SearchDraggableDisplayName.tsx");
+ const css=read("app/search/SearchDraggableDisplayName.module.css");
+ assert.match(member,/memberId=\{member\?\.id\|\|null\}/);
+ assert.match(member,/visibleName=\{displayedName\}/);
+ assert.match(member,/onEdit=\{\(\)=>\{stopRecognition\(\)/);
+ assert.match(member,/<SearchDraggableDisplayName[\s\S]+?<form className=\{"/);
+ assert.match(movable,/const MIN_SIZE=16/);
+ assert.match(movable,/const MAX_SIZE=54/);
+ assert.match(movable,/onPointerDown=\{start\} onPointerMove=\{move\} onPointerUp=\{end\}/);
+ assert.match(movable,/onLostPointerCapture=\{end\}/);
+ assert.match(movable,/setPointerCapture\(event\.pointerId\)/);
+ assert.match(movable,/current\.size\*distance\(a,b\)\/current\.distance/);
+ assert.match(movable,/event\.clientX-current\.origin\.x/);
+ assert.match(movable,/const edgeX=Math\.min\(\.5/);
+ assert.match(movable,/const edgeY=Math\.min\(\.5/);
+ assert.match(movable,/1muslim:home-name-layout:/);
+ assert.match(movable,/moved\.current\|\|loadedFor!==memberId/);
+ assert.match(movable,/case "ArrowLeft"/);
+ assert.match(css,/touch-action:none/);
+ assert.match(css,/overflow:hidden/);
+ assert.match(css,/width:calc\(100vw - 24px\)/);
+ assert.match(css,/max-height:calc\(100% - 12px\)/);
 });
 
-test("HudHud web preview is shown only for explicit link or website inquiries",()=>{
- assert.equal(isHudHudLinkRequest("I just invented something"),false);
- assert.equal(isHudHudLinkRequest("are you listening?"),false);
- assert.equal(isHudHudLinkRequest("What does Allah mean?"),false);
- assert.equal(isHudHudLinkRequest("show me the link to a website about engineering"),true);
- assert.equal(isHudHudLinkRequest("send me a website about the Qur'an"),true);
- assert.equal(isHudHudLinkRequest("I want to talk about a website idea"),false);
- const helper=read("app/lib/hudhud-top-web.ts");
- assert.match(helper,/!isHudHudLinkRequest\(query\)/);
+test("member Home shows one Say anything menu and retains the live green pause button without mic overlays",()=>{
+ const home=read("app/search/SearchMemberHome.tsx");
+ const css=read("app/search/search-member-home.css");
+ const start=home.indexOf('<form className={"smhSearchForm"');
+ assert.ok(start>=0,"responsive Search form must exist");
+ const form=home.slice(start,home.indexOf('</form>',start));
+ assert.doesNotMatch(form,/smhMic|toggleMic|<svg|SearchHudHudIdleHint/);
+ assert.match(form,/className="smhSubmit"/);
+ assert.match(home,/<HudHudHeardReview compactHomeMenu listening=\{listening\|\|bargeInActive\}/);
+ assert.match(home,/onToggleMic=\{\(\)=>\{/);
+ assert.match(home,/onToggleVoice=\{toggleVoice\}/);
+ assert.match(home,/\{listening&&<div className=\{"smhVoiceLine smhVoiceLineListening/);
+ assert.match(home,/className="smhListening smhListenControl" type="button" onClick=\{toggleMic\}/);
+ assert.match(home,/aria-label="Pause HudHud microphone listening"/);
+ assert.doesNotMatch(home,/<button className="smhResumeListening"|SearchHudHudIdleHint/);
+ assert.match(home,/className="smhMicGuidance" role="status" aria-live="polite"/);
+ assert.match(home,/Enable microphone to speak from the Say anything menu/);
+ assert.match(home,/className="smhHeaderSpeaker"/);
+ assert.match(home,/onClick=\{toggleVoice\}/);
+ assert.match(css,/\.smhListeningControls\{/);
+ assert.match(css,/\.smhVoiceLine \.smhListenControl\{/);
+ assert.match(css,/\.smhVoiceLineListening \.smhListeningLabel\{\s*display:none!important/);
+ assert.match(css,/\.smhPage\.smhEditorialFit:not\(\.smhGuestMemberParity\)/);
+ assert.doesNotMatch(css,/\.smhMic(?=[\s.#:>{])/);
+ assert.match(css,/smhMicTapGlide/);
+ assert.match(css,/\.smhSubmit\{/);
+});
+
+test("Shahada uses HudHud animated guidance instead of green orb, keeping all recording and accessibility controls",()=>{
+ const shahada=read("app/components/HudHudShahadaV2.tsx");
+ const guide=read("app/components/HudHudShahadaGuide.tsx");
+ const css=read("app/components/hudhud-shahada-v2.css");
+ assert.match(shahada,/import HudHudShahadaGuide/);
+ assert.doesNotMatch(shahada,/HudHudOrb|HudHudOrb compact|hudV2LockButton/);
+ assert.match(shahada,/<HudHudShahadaGuide/);
+ assert.match(shahada,/<h1>Shahada<\/h1>/);
+ assert.match(shahada,/Start recording/);
+ assert.match(shahada,/Pause<\/button>/);
+ assert.match(shahada,/>Help<\/button>/);
+ assert.match(shahada,/\{muted\?"Unmute":"Mute"\}/);
+ assert.match(shahada,/>العربية<\/button>/);
+ assert.match(shahada,/>English<\/button>/);
+ assert.match(shahada,/getUserMedia/);
+ assert.match(shahada,/MediaRecorder/);
+ assert.match(shahada,/hasShahada/);
+ assert.match(shahada,/60-elapsed/);
+ assert.match(shahada,/shahada-safe-vault/);
+ assert.match(shahada,/speechSynthesis/);
+ assert.match(guide,/role="status"/);
+ assert.match(guide,/aria-live="polite"/);
+ assert.match(guide,/Recording · \{seconds\}s/);
+ assert.match(guide,/prefers-reduced-motion/);
+ assert.doesNotMatch(guide,/<input|<form/);
+ assert.match(css,/\.hudV2GuideCard/);
+ assert.match(css,/\.hudV2GuideTypewriter/);
+ assert.doesNotMatch(css,/\.hudV2OrbZone|\.hudV2LockButton/);
+});
+
+test("Ummah Posts uses five white-initial story circles as navigation and removes its bottom dock",()=>{
+ const page=read("app/posts/page.tsx");
+ const css=read("app/posts/posts-magazine.module.css");
+ const nav=read("app/components/GlobalNavigation.tsx");
+ const shortcuts=page.slice(page.indexOf("const ummahNavigation=["),page.indexOf("] as const;",page.indexOf("const ummahNavigation=[")));
+ assert.ok(shortcuts.includes('label:"Profile",initials:"PR",href:"/search"'));
+ assert.ok(shortcuts.includes('label:"Muslims",initials:"MU",href:"/profile?section=muslimeen"'));
+ assert.ok(shortcuts.includes('label:"Ummah Posts",initials:"UP",href:"/posts"'));
+ assert.ok(shortcuts.includes('label:"Messages",initials:"MS",href:"/messages"'));
+ assert.ok(shortcuts.includes('label:"Notifications",initials:"NO",href:"/notifications"'));
+ const start=page.indexOf('<nav className={styles.discoverPeople}');
+ const end=page.indexOf('<div className={styles.discoverFilters}>',start);
+ assert.ok(start>0&&end>start,"Navigation rail is mounted where Stories used to render");
+ const rail=page.slice(start,end);
+ assert.match(rail,/ummahNavigation\.map\(item=>/);
+ assert.match(rail,/styles\.feedStoryRing/);
+ assert.match(rail,/styles\.feedShortcutInitial/);
+ assert.match(rail,/aria-current=\{item\.href==="\/posts"\?"page":undefined\}/);
+ assert.doesNotMatch(rail,/<img|stories\.map|author_avatar_url|Your Story/);
+ assert.match(css,/\.feedStoryRing>\.feedShortcutInitial/);
+ assert.match(css,/color:#fff!important/);
+ assert.match(nav,/pathname==="\/posts"\|\|pathname\?\.startsWith\("\/search"\)/);
+ assert.match(page,/UmmahLiveForYou/);
+ assert.match(page,/discoverFilters/);
+ assert.match(page,/feedPostEngagement/);
+});
+
+
+test("global wrapper never gates sign-in, Search Home or browser navigation behind marketing",()=>{
+ const layout=read("app/layout.tsx");
+ const gate=read("app/components/GlobalCinematicAccess.tsx");
+ const home=read("app/search/page.tsx");
+ const scene=read("app/preview/shutdown/HudHudShutdownScene.tsx");
+ assert.match(layout,/import GlobalCinematicAccess/);
+ assert.match(gate,/return <>\{children\}<\/>/);
+ assert.doesNotMatch(gate,/HudHudAccessPresentation|fetch\("\/api\/stripe\/status"|setStatus\(|accessChecking/);
+ assert.match(home,/useState<"open"\|"done">\("done"\)/);
+ assert.match(home,/params\.get\("intro"\)==="1"/);
+ assert.doesNotMatch(home,/entryIntro==="checking"|Preparing 1Muslim introduction/);
+ assert.match(scene,/href="\/auth\?next=%2Fsearch&login=1"/);
+ assert.match(scene,/aria-label="Exit introduction and return to home"/);
+ assert.doesNotMatch(scene,/checkout\.sessions\.create|paymentIntents\.create|supabase\.from\(/);
+});
+test("checkout remains server-side verified: browser can only request a plan, never create a charge",()=>{
+ const gate=read("app/components/GlobalCinematicAccess.tsx");
+ const page=read("app/membership/page.tsx");
+ const ui=read("app/membership/MembershipCheckoutPreview.tsx");
+ const api=read("app/api/membership/checkout/route.ts");
+ assert.match(gate,/server-side auth and billing remain unchanged/);
+ assert.match(page,/<MembershipCheckoutPreview\/>/);
+ assert.match(ui,/\$5\.99/);
+ assert.match(ui,/\$9\.99\/month/);
+ assert.match(ui,/\$100/);
+ assert.match(ui,/fetch\("\/api\/membership\/checkout"/);
+ assert.match(api,/const user=await authenticatedUser\(\)/);
+ assert.match(api,/membershipConfig\(\)/);
+ assert.match(api,/const expected=membershipAmount\(plan,sponsorCount,welcome\)/);
+ assert.match(api,/session\.amount_total!==expected/);
+ assert.doesNotMatch(ui,/checkout\.sessions\.create|paymentIntents\.create|STRIPE_SECRET_KEY/);
 });

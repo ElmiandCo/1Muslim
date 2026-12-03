@@ -1,0 +1,153 @@
+/* HudHud voice: a quiet one-line status near the search composer.
+ * Controls are on demand, never a large opaque transcript modal.
+ * Each line is source-safe ephemeral React state; no audio persistence. */
+.hhrRoot{position:relative;z-index:43;display:flex;align-items:center;justify-content:flex-end;
+ max-width:100%;min-width:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+ pointer-events:none;color:#345248}
+.hhrRoot :is(button,textarea){pointer-events:auto;font-family:inherit}
+.hhrOpen{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;max-width:100%;
+ min-height:26px;padding:3px 8px;border:1px solid transparent;border-radius:999px;
+ color:#628175;background:rgba(255,255,255,.18);font-size:11px;font-weight:610;
+ letter-spacing:.004em;white-space:nowrap;cursor:pointer;
+ transition:background .2s ease,color .2s ease,transform .2s ease}
+.hhrOpen:hover,.hhrOpen[aria-expanded="true"]{background:#f5faf7e0;color:#285f4a}
+.hhrOpen:active{transform:scale(.985)}
+.hhrDot{display:block;width:7px;height:7px;flex:0 0 7px;border-radius:50%;
+ background:#a1aea8;box-shadow:0 0 0 3px #b4c5ba2e}
+.hhrDot.isListening{background:#27af78;box-shadow:0 0 0 3px #2ebf8033}
+.hhrDot.isSpeaking{background:#c5a56b;box-shadow:0 0 0 3px #c5a56b26}
+.hhrState{font-size:11px;color:inherit}
+.hhrCue{font-size:10px;font-weight:450;color:#94a39b}
+.hhrCue::before{content:"·";margin-right:5px}
+.hhrLivePreview{max-width:min(145px,27vw);display:inline-block;overflow:hidden;text-overflow:ellipsis;
+ font-size:10px;font-weight:450;color:#819589}
+.hhrChevron{display:inline-block;font-size:13px;color:#91a79b;line-height:1;margin-left:2px}
+.hhrPanel{pointer-events:auto;position:absolute;bottom:calc(100% + 8px);right:0;
+ width:min(348px,calc(100vw - 28px));max-height:min(57dvh,440px);
+ overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
+ border:1px solid #dce9e2;border-radius:20px;background:#fffffffa;color:#284235;
+ box-shadow:0 12px 45px #142d2630,0 1px 4px #152b2610;
+ animation:hhrRise .22s cubic-bezier(.16,.78,.2,1) both;text-align:left;
+ -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.hhrHeader{display:flex;align-items:center;justify-content:space-between;gap:12px;
+ padding:14px 15px 11px}
+.hhrHeader strong{display:block;font:760 16px/1.2 system-ui,sans-serif;letter-spacing:-.025em}
+.hhrHeader small{display:block;margin-top:3px;color:#8b9a92;font-size:10px;font-weight:500}
+.hhrHeader .hhrClose{border:0;width:30px;height:30px;min-height:30px;
+ display:grid;place-items:center;border-radius:50%;background:#f1f6f2;color:#658473;
+ font:420 23px/1 system-ui,sans-serif;cursor:pointer}
+.hhrControlRow{display:flex;align-items:stretch;gap:7px;padding:0 13px 13px;border-bottom:1px solid #edf3ee}
+.hhrAction{flex:1;min-width:0;min-height:50px;display:flex;align-items:center;justify-content:center;
+ gap:7px;padding:8px 7px;border:1px solid #e1eae4;border-radius:14px;
+ background:#f7faf8;color:#356b50;font:680 11px/1.25 system-ui,sans-serif;cursor:pointer}
+.hhrAction:hover{background:#edf7f1;border-color:#c8e0cf}
+.hhrActionIcon{font-size:15px;font-weight:560;white-space:nowrap}
+.hhrSections{padding:6px 13px 0}
+.hhrGroup{padding:5px 0 8px;border-bottom:1px solid #eef3ef}
+.hhrGroup:last-child{border-bottom:0}
+.hhrGroupHeading{display:flex;align-items:center;gap:7px;width:100%;min-height:37px;
+ border:0;background:transparent;padding:5px 1px;text-align:left;
+ color:#3d6250;cursor:pointer}
+.hhrGroupHeading>span:first-child{font-size:12px;font-weight:740}
+.hhrGroupHeading small{font-size:10px;font-weight:520;color:#97a69d}
+.hhrGroupArrow{margin-left:auto;color:#83988b;font-size:17px}
+.hhrItems{display:flex;flex-direction:column;gap:2px;min-width:0}
+.hhrItem{display:flex;align-items:baseline;gap:11px;min-width:0;
+ padding:8px 9px;border-radius:10px;background:#f7faf8}
+.hhrTime{flex:0 0 auto;font-size:9px;font-weight:570;color:#91a198}
+.hhrRequest{display:-webkit-box;min-width:0;overflow:hidden;overflow-wrap:anywhere;
+ -webkit-box-orient:vertical;-webkit-line-clamp:2;color:#3d554a;font-size:11px;line-height:1.35}
+.hhrEmpty{margin:0;padding:7px 8px 10px;font-size:11px;line-height:1.45;color:#8a9c91}
+.hhrMemoryBody{padding:0 2px 8px}
+.hhrMemoryBody>p:first-child{margin:1px 2px 11px;color:#7c9384;font-size:11px;line-height:1.45}
+.hhrMemoryChoices{display:flex;flex-direction:column;gap:6px}
+.hhrMemoryChoices button{display:flex;align-items:center;gap:8px;justify-content:space-between;
+ width:100%;min-height:40px;border-radius:11px;border:1px solid #e4ece5;
+ background:#f8faf8;color:#435d4d;text-align:left;padding:8px 10px;cursor:pointer}
+.hhrMemoryChoices button span{font-size:11px;line-height:1.35;max-width:75%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hhrMemoryChoices button small{font-size:10px;white-space:nowrap;color:#368560;font-weight:690}
+.hhrMemoryChoices button:disabled{opacity:.5;cursor:default}
+.hhrEmptyNote{display:block;color:#879b8d;font-size:11px;line-height:1.45;padding:4px 1px}
+.hhrReviewForm{padding:8px 0}
+.hhrReviewForm>label{display:block;font-size:11px;font-weight:720;margin-bottom:7px}
+.hhrReviewForm textarea{width:100%;display:block;box-sizing:border-box;
+ min-height:74px;max-height:190px;resize:vertical;padding:9px 10px;
+ font-size:16px;line-height:1.4;background:white;color:#244932;
+ border:1px solid #cadcd0;border-radius:12px}
+.hhrReviewForm>small{display:block;margin-top:7px;font-size:10px;line-height:1.45;color:#819487}
+.hhrReviewForm>div{display:flex;gap:7px;justify-content:flex-end;margin-top:10px}
+.hhrReviewForm button{font-size:11px;font-weight:690;padding:7px 10px;background:#fff;
+ color:#527763;border-radius:999px;border:1px solid #d6e3da;cursor:pointer}
+.hhrReviewForm button.hhrApprove{color:#fff;background:#276f51;border-color:#276f51}
+.hhrReviewForm button:disabled{opacity:.5;cursor:default}
+.hhrNotice{font-size:11px;line-height:1.45;color:#306e51}
+.hhrFoot{font-size:10px;line-height:1.5;color:#97a39b;margin:11px 0 3px}
+.hhrPrivacy{margin:0;padding:10px 15px 12px;border-top:1px solid #eef3ef;
+ font-size:10px;color:#a1afa6;text-align:center}
+.hhrRoot :is(button,textarea):focus-visible{outline:2px solid #268b65;outline-offset:2px}
+@keyframes hhrRise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:560px){
+ .hhrPanel{width:min(330px,calc(100vw - 28px));max-height:min(52dvh,370px)}
+ .hhrOpen{min-height:26px;padding:2px 7px}
+ .hhrLivePreview{max-width:92px}
+}
+@media(prefers-reduced-motion:reduce){.hhrPanel{animation:none}.hhrOpen{transition:none}}
+html[data-one-chrome="night"] .hhrPanel,.smhNight .hhrPanel{
+ background:#172725f5;color:#e2eee7;border-color:#445d52;box-shadow:0 16px 45px #07141379}
+html[data-one-chrome="night"] .hhrGroupHeading,.smhNight .hhrGroupHeading{color:#d6eadd}
+html[data-one-chrome="night"] .hhrItem,.smhNight .hhrItem,
+html[data-one-chrome="night"] .hhrAction,.smhNight .hhrAction,
+html[data-one-chrome="night"] .hhrMemoryChoices button,.smhNight .hhrMemoryChoices button{
+ background:#203731;border-color:#3c5849;color:#d6eadd}
+
+
+/* Voice controls: two equally weighted, tappable iOS-style pills. Only the
+ * enabled speaker uses the stronger mint treatment; changing a setting never
+ * moves the menu or confuses a microphone toggle with TTS playback. */
+.hhrPanel .hhrControlRow{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;
+ padding:0 13px 14px;
+}
+.hhrPanel .hhrAction{
+ display:inline-flex;align-items:center;justify-content:center;gap:9px;
+ min-width:0;min-height:56px;padding:10px 9px;
+ border:1px solid #bdded0;border-radius:19px;
+ background:linear-gradient(145deg,#fff,#edf7f2);color:#205b45;
+ box-shadow:0 6px 17px #184c3620,0 1px 2px #1d483110;
+ font:700 12px/1.2 system-ui,-apple-system,sans-serif;
+ transition:background-color .35s ease,border-color .35s ease,
+  box-shadow .35s ease,transform .24s ease,color .35s ease;
+}
+.hhrPanel .hhrActionIcon{
+ display:grid;place-items:center;flex:0 0 23px;
+ width:23px;height:23px;color:inherit;
+}
+.hhrPanel .hhrActionIcon svg{display:block;width:23px;height:23px}
+.hhrPanel .hhrActionVoice[aria-pressed="true"]{
+ color:#104c35;border-color:#8ed6b0;
+ background:linear-gradient(135deg,#d8fae4,#a8ebc8);
+ box-shadow:0 7px 18px #26795229,0 1px 2px #1a765222;
+}
+.hhrPanel .hhrAction:hover{
+ border-color:#81bf9e;box-shadow:0 8px 21px #17593c2e;
+}
+.hhrPanel .hhrAction:active{
+ transform:scale(.975);box-shadow:0 2px 8px #17593c24;
+}
+.hhrPanel .hhrActionStop{grid-column:1/-1;min-height:40px;background:#fafcfb;border-color:#dce9e2}
+.hhrPanel .hhrActionStop .hhrActionIcon,.hhrPanel .hhrActionStop .hhrActionIcon svg{
+ width:18px;height:18px;flex-basis:18px;
+}
+html[data-one-chrome="night"] .hhrPanel .hhrAction,
+.smhNight .hhrPanel .hhrAction{
+ color:#d5f3e2;background:linear-gradient(140deg,#233d32,#2a4a3b);
+ border-color:#416d53;box-shadow:0 5px 17px #07170f35;
+}
+html[data-one-chrome="night"] .hhrPanel .hhrActionVoice[aria-pressed="true"],
+.smhNight .hhrPanel .hhrActionVoice[aria-pressed="true"]{
+ color:#e6fff0;background:linear-gradient(135deg,#227d57,#125e42);
+ border-color:#399772;
+}
+@media(prefers-reduced-motion:reduce){
+ .hhrPanel .hhrAction{transition:none!important}
+}

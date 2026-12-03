@@ -1,0 +1,381 @@
+/* HudHud 2.1 storyboard — one accessible scene, one audio owner.
+   Never obscure authenticated navigation, source links or the composer. */
+.hudFocusContent .hudStoryScene{
+ display:flex;flex-direction:column;gap:clamp(14px,3.5vh,26px);align-items:center;
+ justify-content:center;width:100%;max-height:100%;min-width:0;text-align:center;
+ animation:hudStorySceneEnter .42s cubic-bezier(.2,.75,.2,1) both;
+}
+@keyframes hudStorySceneEnter{
+ from{opacity:0;transform:translate3d(0,14px,0);filter:blur(3px)}
+ to{opacity:1;transform:none;filter:none}
+}
+.hudFocusContent .hudStorySceneanswer{min-height:min(38dvh,250px);justify-content:center}
+.hudFocusContent .hudStoryTakeaway{
+ font-size:clamp(28px,5.8vw,40px)!important;line-height:1.32!important;
+ max-width:740px;margin:auto;font-weight:550;letter-spacing:-.025em;text-wrap:pretty;
+ text-align:center;color:inherit;
+}
+.hudFocusContent .hudStoryNarration{
+ font-size:clamp(15px,2.5vw,20px)!important;line-height:1.6!important;
+ color:var(--hud-story-caption,#4e685a);max-width:600px;
+ margin:auto;text-align:center;overflow-wrap:anywhere;
+}
+.hudStoryTranscript span{transition:color .14s,background-color .14s;border-radius:4px}
+.hudStoryTranscript .hudStoryWordActive{
+ color:var(--theme-accent,var(--hud-story-active,#126744))!important;
+ background:color-mix(in srgb,var(--theme-accent,var(--hud-story-active,#126744)) 16%,transparent)!important;
+ box-decoration-break:clone;-webkit-box-decoration-break:clone;
+}
+.hudStoryImage{width:min(620px,100%);padding:0;border:0;background:transparent;cursor:pointer;text-align:center;color:inherit}
+.hudStoryImage>img{display:block;margin:auto;max-width:100%;width:auto;max-height:min(51dvh,470px);height:auto;object-fit:contain;border-radius:14px}
+.hudStoryImage>span{display:block;font-size:clamp(13px,2vw,17px);margin:10px 0 0;font-weight:650;overflow-wrap:anywhere}
+.hudStoryImage small{display:block;color:#718477;font-weight:450;font-size:11px;margin-top:4px}
+/* Image-only replies finish on real photo mosaics. Native horizontal
+   scroll snapping advances one complete group of three at a time, not a
+   single image. Tall photo alternates left/right on successive groups. */
+.hudFocusContent .hudStoryScenegallery{width:100%;justify-content:center;min-width:0}
+.hudStoryPhotoCarousel{
+ display:flex;align-items:stretch;gap:0;
+ width:min(680px,100%);max-width:100%;margin-inline:auto;
+ overflow-x:auto;overflow-y:hidden;
+ overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;
+ scroll-snap-type:x mandatory;scrollbar-width:none;
+ touch-action:pan-x pan-y;border-radius:16px;
+}
+.hudStoryPhotoCarousel::-webkit-scrollbar{display:none}
+.hudStoryPhotoCarousel:focus-visible{outline:3px solid #287a55;outline-offset:3px}
+.hudStoryPhotoPage{
+ flex:0 0 100%;min-width:0;width:100%;
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+ grid-template-rows:repeat(2,minmax(0,1fr));
+ gap:clamp(8px,2vw,13px);height:min(53dvh,510px);
+ scroll-snap-align:start;scroll-snap-stop:always;
+}
+.hudStoryPhotoPage.hudStoryTallLeft>.hudStoryGalleryPhoto:first-child{
+ grid-column:1;grid-row:1 / span 2;
+}
+.hudStoryPhotoPage.hudStoryTallRight>.hudStoryGalleryPhoto:first-child{
+ grid-column:2;grid-row:1 / span 2;
+}
+.hudStoryPhotoPage.hudStoryTallRight>.hudStoryGalleryPhoto:nth-child(2){
+ grid-column:1;grid-row:1;
+}
+.hudStoryPhotoPage.hudStoryTallRight>.hudStoryGalleryPhoto:nth-child(3){
+ grid-column:1;grid-row:2;
+}
+.hudStoryPhotoPage.hudStoryPair>.hudStoryGalleryPhoto{
+ grid-row:1 / span 2;
+}
+.hudStoryPhotoPage.hudStoryPair.hudStoryTallLeft>.hudStoryGalleryPhoto:nth-child(2){
+ grid-column:2;
+}
+.hudStoryPhotoPage.hudStoryPair.hudStoryTallRight>.hudStoryGalleryPhoto:nth-child(2){
+ grid-column:1;
+}
+.hudStoryPhotoPage.hudStorySingle>.hudStoryGalleryPhoto:first-child{
+ grid-column:1 / span 2;grid-row:1 / span 2;
+}
+.hudStoryGalleryPhoto{
+ position:relative;min-width:0;min-height:0;overflow:hidden;
+ border:0;border-radius:16px;padding:0;background:#eef2f1;
+ text-align:left;color:white;cursor:pointer;isolation:isolate;
+ box-shadow:0 3px 16px rgba(25,42,34,.1);
+}
+.hudStoryGalleryPhoto>img{
+ display:block;width:100%;height:100%;object-fit:cover;
+ transition:transform .26s cubic-bezier(.2,.7,.2,1);
+}
+.hudStoryGalleryPhoto>span{
+ position:absolute;bottom:0;left:0;right:0;padding:32px 10px 10px;
+ background:linear-gradient(to bottom,transparent,rgba(11,22,20,.77));
+ font:650 clamp(11px,2.4vw,14px)/1.35 system-ui,sans-serif;
+ display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;
+ overflow:hidden;text-shadow:0 1px 3px #0009;
+}
+.hudStoryGalleryPhoto small{display:block;font-size:10px;opacity:.86;font-weight:450}
+.hudStoryGalleryPhoto:focus-visible{outline:3px solid #287a55;outline-offset:-3px}
+@media(hover:hover){.hudStoryGalleryPhoto:hover>img{transform:scale(1.04)}}
+@media(max-width:580px){
+ .hudStoryPhotoPage{height:min(50dvh,460px);gap:9px}
+ .hudStoryPhotoCarousel{border-radius:13px}
+ .hudStoryGalleryPhoto{border-radius:13px}
+ .hudStoryGalleryPhoto>span{padding:27px 9px 8px}
+}
+@media(prefers-reduced-motion:reduce){
+ .hudStoryGalleryPhoto>img{transition:none}
+ .hudStoryPhotoCarousel{scroll-behavior:auto}
+}
+
+.hudStoryHadith{display:grid;gap:14px;max-width:620px;justify-items:center;text-align:center}
+.hudStoryEyebrow{font-size:10px;letter-spacing:.14em;color:#647c6c;font-weight:700}
+.hudFocusContent .hudStoryHadith blockquote{font-size:clamp(19px,3.4vw,28px);line-height:1.55;margin:0}
+.hudStoryHadith a{font-size:12px;font-weight:680;color:#226449;overflow-wrap:anywhere}
+.hudStoryResults{display:flex;gap:12px;flex-wrap:wrap;width:100%;justify-content:center}
+.hudStoryResults a{display:flex;flex-direction:column;gap:5px;padding:13px;border-radius:15px;background:rgba(51,90,63,.06);
+ width:min(225px,100%);text-decoration:none;color:inherit;overflow-wrap:anywhere;text-align:start}
+.hudStoryResults a span{font-size:10px;color:#477760}
+.hudStoryResults a strong{font-size:14px;line-height:1.5}
+.hudStoryControls{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 2px 0;flex-wrap:wrap}
+.hudStoryControls>span{display:flex;gap:5px}
+.hudStoryControls i{width:5px;height:5px;border-radius:50%;background:#bccbc1;transition:background .3s,transform .3s}
+.hudStoryControls i.isCurrent{background:#287a55;transform:scale(1.45)}
+.hudStoryControls small{font-size:10px;color:#788b7c}
+.hudStoryControls button{font-size:11px;background:transparent;border:0;padding:4px 7px;color:#206647;text-decoration:underline;cursor:pointer}
+.hudStoryControls button:focus-visible,.hudStoryImage:focus-visible,.hudStoryHadith a:focus-visible{
+ outline:2px solid #22694b;outline-offset:4px;
+}
+@media(max-width:580px){
+ .hudFocusContent .hudStoryTakeaway{font-size:clamp(25px,7vw,40px)!important}
+ .hudFocusContent .hudStoryScene{gap:14px}
+ .hudStoryImage>img{max-height:43dvh}
+ .hudFocusContent .hudStorySceneverse .hudVerseHero{padding:0!important}
+}
+@media(prefers-color-scheme:dark){
+ .hudPage:not(.hudDay) .hudStoryNarration{color:#b8d0c0}
+ .hudPage:not(.hudDay) .hudStoryControls small{color:#acc3b4}
+}
+@media(prefers-reduced-motion:reduce){
+ .hudFocusContent .hudStoryScene{animation:none!important;transform:none!important;filter:none!important}
+ .hudStoryTranscript span,.hudStoryControls i{transition:none!important}
+}
+
+/* Cinematic 2.2: the full written answer remains visible. A slim green rail
+   glides to just the passage actually being narrated, across skipped text. */
+.hudFocusContent .hudStoryScenepassage{width:100%;align-items:stretch;gap:0}
+.hudStoryArticle{width:min(760px,100%);margin-inline:auto;min-width:0;display:flex;flex-direction:column;gap:9px}
+.hudStoryArticleLabel{font-size:10px;letter-spacing:.15em;font-weight:760;text-align:start;color:var(--theme-accent,#267650)}
+.hudStoryArticleScroll{
+ position:relative;min-height:155px;max-height:min(54dvh,580px);overflow:auto;overscroll-behavior:contain;
+ padding:10px clamp(16px,3.8vw,30px) 14px 17px;scroll-padding:23px;
+ scrollbar-color:rgba(90,137,112,.25) transparent;
+ border-radius:8px;outline-offset:3px;
+}
+.hudStoryArticleScroll:focus-visible{outline:2px solid var(--theme-accent,#267650)}
+.hudFocusContent .hudStoryArticleSentence{
+ position:relative;z-index:1;text-align:start;
+ font-size:clamp(16px,2.6vw,21px);line-height:1.68;
+ max-width:75ch;margin:0 0 16px;padding:6px 10px;border-radius:9px;
+ background:transparent;color:inherit;
+ transition:background-color .54s cubic-bezier(.2,.76,.2,1),color .54s ease;
+ overflow-wrap:anywhere;
+}
+.hudStoryArticleSentence.hudStoryArticleSpoken{
+ background:color-mix(in srgb,var(--theme-accent,#24875b) 11%,transparent);
+ color:var(--theme-accent,#207448);
+}
+.hudStoryArticle .hudStoryWordActive{
+ color:var(--theme-accent,#116a40)!important;
+ background:color-mix(in srgb,var(--theme-accent,#238455) 24%,transparent)!important;
+ box-shadow:0 1px 0 var(--theme-accent,#238455);
+}
+.hudStoryGlideBar{
+ position:absolute;z-index:2;pointer-events:none;top:0;left:2px;width:3px;min-height:21px;
+ border-radius:10px;background:var(--theme-accent,#24875b);
+ box-shadow:0 0 16px color-mix(in srgb,var(--theme-accent,#24875b) 35%,transparent);
+ transform:translate3d(0,0,0);
+ transition:transform .64s cubic-bezier(.2,.8,.18,1),height .44s ease;
+}
+.hudStoryArticleHint{font-size:11px;line-height:1.45;text-align:start;color:#778b7e}
+@media(max-width:520px){
+ .hudStoryArticleScroll{max-height:49dvh;padding-right:8px;padding-left:12px}
+ .hudFocusContent .hudStoryArticleSentence{padding:6px 8px;font-size:clamp(16px,4.3vw,19px)}
+}
+@media(prefers-reduced-motion:reduce){
+ .hudStoryArticleSentence,.hudStoryGlideBar{transition:none!important;animation:none!important}
+ .hudStoryArticleScroll{scroll-behavior:auto!important}
+}
+
+/* Cinematic photo sequence: the image DOM remains mounted from slide one
+   to slide two. Its size animates while the caption glides offscreen; gallery
+   arrives from the right as a new scene. Original photos are never cropped. */
+.hudFocusContent .hudStorySceneimage,.hudFocusContent .hudStorySceneimage-expanded{
+ width:100%;max-width:100%;justify-content:center;overflow:visible;
+}
+.hudStoryHero{
+ display:flex;flex-direction:column;align-items:center;gap:12px;
+ width:min(660px,91%);min-width:0;max-width:100%;padding:0;margin:auto;
+ text-align:center;background:transparent;border:0;color:inherit;cursor:pointer;
+ transition:width .78s cubic-bezier(.17,.74,.22,1),transform .78s cubic-bezier(.17,.74,.22,1);
+}
+.hudStoryHero>img{
+ width:100%;height:min(42dvh,430px);min-height:180px;object-fit:contain;
+ border-radius:18px;background:#f2f6f4;
+ box-shadow:0 17px 45px #1f383317;
+ transition:height .78s cubic-bezier(.17,.74,.22,1),border-radius .78s cubic-bezier(.17,.74,.22,1),
+  box-shadow .78s cubic-bezier(.17,.74,.22,1);
+}
+.hudStoryHeroDescription{display:flex;flex-direction:column;gap:5px;max-height:120px;overflow:hidden;
+ font-size:clamp(13px,2vw,18px);line-height:1.4;
+ opacity:1;transform:translateY(0);transition:opacity .5s ease,max-height .6s ease,transform .67s cubic-bezier(.2,.8,.2,1);
+}
+.hudStoryHeroDescription strong{font-weight:650}
+.hudStoryHeroDescription small{font-size:11px;color:#819088;font-weight:450}
+.hudStoryHeroExpanded{width:min(100%,1050px)}
+.hudStoryHeroExpanded>img{
+ height:min(67dvh,740px);border-radius:12px;box-shadow:0 20px 55px #1f38331c;
+}
+.hudStoryHeroExpanded .hudStoryHeroDescription{
+ opacity:0;max-height:0;transform:translateY(50px);pointer-events:none;margin:0;
+}
+.hudStoryHero:focus-visible{outline:3px solid #21865b;outline-offset:6px;border-radius:15px}
+.hudFocusContent .hudStoryScenegallery{animation:hudStoryGalleryEnter .63s cubic-bezier(.18,.78,.2,1) both}
+@keyframes hudStoryGalleryEnter{
+ from{opacity:0;transform:translate3d(34px,0,0)}
+ to{opacity:1;transform:translate3d(0,0,0)}
+}
+@media(max-width:650px){
+ .hudStoryHero{width:min(100%,460px);gap:10px}
+ .hudStoryHero>img{height:min(42dvh,415px);min-height:135px;border-radius:14px}
+ .hudStoryHeroExpanded>img{height:min(66dvh,645px);border-radius:9px}
+}
+@media(prefers-reduced-motion:reduce){
+ .hudStoryHero,.hudStoryHero>img,.hudStoryHeroDescription{transition:none!important}
+ .hudFocusContent .hudStoryScenegallery{animation:none!important}
+}
+
+
+/* First-party profile photo: actual selected member image, not web artwork.
+   On absent/failed photo, present white initials on an elegant neutral tile. */
+.hudStoryMemberAvatar{display:flex;flex-direction:column;align-items:center;gap:13px;width:min(580px,100%);margin:auto}
+.hudStoryMemberEyebrow{font:700 11px/1.5 system-ui,sans-serif;letter-spacing:.17em;color:#4f7f68}
+.hudStoryAvatarPreview{display:flex;flex-direction:column;align-items:center;gap:16px;
+ width:100%;padding:20px clamp(10px,3vw,28px);background:transparent;border:0;color:inherit;cursor:pointer}
+.hudStoryAvatarCircle{width:clamp(165px,43vw,300px);height:clamp(165px,43vw,300px);
+ display:grid;place-items:center;overflow:hidden;border-radius:50%;
+ background:linear-gradient(125deg,#243746,#314e5f);
+ box-shadow:0 12px 48px #091f2b22,0 0 0 1px #c9dcd5}
+.hudStoryAvatarCircle img{width:100%;height:100%;object-fit:cover}
+.hudStoryAvatarInitials{display:grid;place-items:center;width:100%;height:100%;
+ font:650 clamp(65px,14vw,120px)/1 system-ui,sans-serif;letter-spacing:.02em;color:#fff}
+.hudStoryAvatarInitials[hidden]{display:none!important}
+.hudStoryAvatarPreview strong{font-size:clamp(20px,4vw,29px);line-height:1.3;text-align:center}
+.hudStoryAvatarPreview small{font-size:13px;font-weight:550;color:var(--theme-accent,#247b56);text-align:center}
+.hudStoryAvatarPreview:focus-visible{outline:3px solid var(--theme-accent,#247b56);outline-offset:4px;border-radius:16px}
+@media(hover:hover){.hudStoryAvatarPreview:hover .hudStoryAvatarCircle{box-shadow:0 19px 55px #091f2b30,0 0 0 3px #3b9b7669}}
+@media(prefers-reduced-motion:reduce){.hudStoryAvatarPreview,.hudStoryAvatarCircle{animation:none!important;transition:none!important}}
+
+
+/* Cinematic photo first: the real source-backed image is the entire slide.
+   The original title lives ON the photograph; provenance stays available in
+   its accessible image-information dialog, never invented by the UI. */
+.hudFocusContent .hudStorySceneimage .hudStoryHero{
+ position:relative;isolation:isolate;overflow:hidden;border-radius:19px;
+ box-shadow:0 19px 48px rgba(30,50,59,.17);
+}
+.hudFocusContent .hudStorySceneimage .hudStoryHero>img{display:block;border-radius:19px;box-shadow:none}
+.hudFocusContent .hudStorySceneimage .hudStoryHeroDescription{
+ position:absolute;z-index:2;bottom:0;left:0;right:0;width:100%;max-width:none;
+ box-sizing:border-box;max-height:none;margin:0;padding:24px 16px 13px;
+ align-items:flex-start;gap:0;text-align:left;
+ border-radius:0 0 19px 19px;
+ color:#fff;background:linear-gradient(180deg,transparent,rgba(12,30,37,.72));
+ text-shadow:0 1px 6px rgba(0,0,0,.42);
+}
+.hudFocusContent .hudStorySceneimage .hudStoryHeroDescription strong{
+ font-size:clamp(13px,2.4vw,18px);line-height:1.3;font-weight:590
+}
+.hudFocusContent .hudStorySceneimage .hudStoryHeroDescription small{
+ position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
+ white-space:nowrap;margin:-1px;padding:0;border:0
+}
+/* Narration stays stoppable with one quiet 44px control, rather than a large
+   underlined text button pushing photo/text content off the screen. */
+.hudFocusContent .hudStoryControls{
+ position:absolute;z-index:5;bottom:0;right:2px;
+ justify-content:flex-end;padding:0;margin:0;gap:0
+}
+.hudFocusContent .hudStoryControls button{
+ display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;
+ border-radius:50%;border:1px solid rgba(142,171,182,.4);
+ color:#315866;text-decoration:none;font-size:0;
+ background:rgba(249,253,253,.8);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+ box-shadow:0 5px 17px rgba(12,34,39,.11);
+ transition:background-color .2s ease,transform .22s ease
+}
+.hudFocusContent .hudStoryControls button:active{transform:scale(.95)}
+.hudFocusContent .hudStoryControls button svg{display:block;width:18px;height:18px}
+@media(prefers-color-scheme:dark){
+ .hudPage:not(.hudDay) .hudFocusContent .hudStoryControls button{
+  background:rgba(29,47,52,.82);color:#d4e7ea
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ .hudFocusContent .hudStoryControls button{transition:none!important;transform:none!important}
+}
+@media(forced-colors:active){
+ .hudFocusContent .hudStoryControls button{background:Canvas;border:1px solid ButtonText;color:CanvasText}
+}
+
+/* HudHud Motion Type 2.2 — presentation-aware, voice-paced ink.
+   The current onBoundary/onProgress word class drives motion, never a
+   fabricated timing signal. No DOM replacement, no change to Quran text. */
+.hudFocusContent .hudStorySceneanswer{--hudTypeAccent:var(--theme-accent,#487cbb)}
+.hudFocusContent .hudStoryScenepassage{--hudTypeAccent:var(--theme-accent,#26877f)}
+.hudFocusContent .hudStoryScenehadith{--hudTypeAccent:var(--theme-accent,#8b69a9)}
+.hudFocusContent .hudStorySceneresults{--hudTypeAccent:var(--theme-accent,#bd7d45)}
+.hudFocusContent .hudStorySceneimage{--hudTypeAccent:var(--theme-accent,#358472)}
+/* Gentle levitation applies only to short summaries, not long text,
+   Qur'an, hadith, images, player controls, or navigation. */
+.hudFocusContent .hudStoryTakeaway{
+ animation:hudTypeDrift 8s ease-in-out 1s infinite alternate;
+ will-change:auto;
+}
+@keyframes hudTypeDrift{
+ from{transform:translate3d(0,0,0)}
+ to{transform:translate3d(0,-3px,0)}
+}
+/* The inactive words recede while speech is *actually* in progress.
+   Everything remains in the document and regains full opacity at rest.
+   Short answers have stronger emphasis; long passages stay readable. */
+.hudFocusContent .hudStoryTranscript>span{
+ transition:opacity .38s ease,color .27s ease,filter .38s ease;
+}
+@supports selector(:has(*)){
+ .hudFocusContent .hudStorySceneanswer .hudStoryTranscript:has(>.hudStoryWordActive)>span:not(.hudStoryWordActive){
+  opacity:.58;
+ }
+ .hudFocusContent .hudStoryScenepassage .hudStoryTranscript:has(>.hudStoryWordActive)>span:not(.hudStoryWordActive){
+  opacity:.86;
+ }
+ .hudStoryArticleScroll:has(.hudStoryWordActive) .hudStoryArticleSentence:not(.hudStoryArticleSpoken){
+  opacity:.82;
+ }
+}
+.hudFocusContent .hudStoryTranscript .hudStoryWordActive{
+ color:var(--hudTypeAccent,var(--theme-accent,#377e91))!important;
+ background:color-mix(in srgb,var(--hudTypeAccent,var(--theme-accent,#377e91)) 12%,transparent)!important;
+ box-shadow:0 1px 0 color-mix(in srgb,var(--hudTypeAccent,var(--theme-accent,#377e91)) 45%,transparent);
+ text-shadow:0 0 7px color-mix(in srgb,var(--hudTypeAccent,var(--theme-accent,#377e91)) 12%,transparent);
+ animation:hudTypeWordInk .46s cubic-bezier(.2,.8,.3,1) both;
+}
+/* One soft entrance, never a flashing/blinking strobe. */
+@keyframes hudTypeWordInk{
+ 0%{opacity:.62;filter:blur(1.4px);text-shadow:0 0 12px currentColor}
+ 100%{opacity:1;filter:blur(0);text-shadow:0 0 0 transparent}
+}
+.hudFocusContent .hudStoryArticleSentence{
+ transition:opacity .42s ease,transform .48s cubic-bezier(.2,.75,.24,1),
+  background-color .54s cubic-bezier(.2,.76,.2,1),color .54s ease;
+}
+.hudStoryArticleSentence.hudStoryArticleSpoken{transform:translate3d(0,-2px,0)}
+/* Preserve the user's chosen day/night palette, legibility and color
+   contrast; fall back to native instant transitions on limited devices. */
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .hudFocusContent .hudStoryTakeaway,.hudFocusContent .hudStoryTranscript .hudStoryWordActive{
+  animation:none!important;transform:none!important;filter:none!important;text-shadow:none!important;
+ }
+ .hudFocusContent .hudStoryTranscript>span,.hudFocusContent .hudStoryArticleSentence{
+  opacity:1!important;transition:none!important;transform:none!important;filter:none!important;
+ }
+}
+@media(forced-colors:active){
+ .hudFocusContent .hudStoryTranscript>span,.hudFocusContent .hudStoryArticleSentence{
+  opacity:1!important;filter:none!important;
+ }
+ .hudFocusContent .hudStoryTranscript .hudStoryWordActive{
+  color:Highlight!important;background:transparent!important;box-shadow:none!important;
+  text-decoration:underline;text-decoration-thickness:2px;
+ }
+}
+
+

@@ -36,9 +36,25 @@ jobs:
           scripts/navigation-shell.test.mjs
           scripts/remove-crescent-star-regression.test.mjs
           scripts/search-home-routing.test.mjs
+          scripts/search-home-gallery.test.mjs
+          scripts/member-search-handoff.test.mjs
           scripts/web-search-experiences.test.mjs
           scripts/remove-symbol-appwide.test.mjs
           scripts/hudhud-voice-authorization.test.mjs
+          scripts/hudhud-website-intent.test.mjs
+          scripts/hudhud-tab-navigation.test.mjs
+          scripts/hudhud-verse-display.test.mjs
+          scripts/hudhud-synced-storyboard.test.mjs
+          scripts/hudhud-cinematic-glide.test.mjs
+          scripts/hudhud-search-home-motion.test.mjs
+          scripts/hudhud-image-first-home.test.mjs
+          scripts/search-hudhud-card-stack.test.mjs
+          scripts/hudhud-media-director.test.mjs
+          scripts/hudhud-director-roles.test.mjs
+          scripts/hudhud-universal-entrance.test.mjs
+          scripts/hudhud-photo-dismiss.test.mjs
+          scripts/hudhud-member-voice-actions.test.mjs
+          scripts/ai-app-hudhud-metadata.test.mjs
           scripts/release-receipt.test.mjs
       - name: TypeScript validation
         run: npx tsc --noEmit

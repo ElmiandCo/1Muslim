@@ -1,0 +1,39 @@
+name: HudHud Natural Turn Safety
+on:
+  push:
+    branches:
+      - feat/hudhud-intelligence-lab-natural-turn-20261129
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'app/hudhud/page.tsx'
+      - 'app/hudhud/hudhud.css'
+      - 'app/hudhud/HudHudFocusStage.tsx'
+      - 'app/hudhud/hudhud-storyboard.css'
+      - 'app/components/HudHudLayeredPresentation.tsx'
+      - 'app/components/hudhud-layered-presentation.css'
+      - 'app/search/SearchMemberHome.tsx'
+      - 'app/search/SearchHudHudCardStack.tsx'
+      - 'app/lib/use-hudhud-barge-in.ts'
+      - 'app/search/useHudHudTopicImages.ts'
+      - 'app/lib/hudhud-conversation-flow.ts'
+      - 'app/api/discover/ask/route.ts'
+      - 'scripts/hudhud-natural-turn.test.mjs'
+      - 'scripts/hudhud-always-visual-cards.test.mjs'
+      - 'scripts/hudhud-glass-quran-recitation.test.mjs'
+      - '.github/workflows/hudhud-natural-turn.yml'
+permissions:
+  contents: read
+jobs:
+  conversation-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Natural voice and growing composer contract
+        run: node --experimental-strip-types --test scripts/hudhud-natural-turn.test.mjs scripts/hudhud-always-visual-cards.test.mjs scripts/hudhud-glass-quran-recitation.test.mjs

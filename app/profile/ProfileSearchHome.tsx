@@ -136,7 +136,7 @@ export default function ProfileSearchHome({profile,expanded,editing,onExpand,onC
       {micError&&<p className="profileSearchMicError" role="alert">{micError}</p>}
     </div>
     {!expanded&&!editing&&<ProfileImmersiveStage request={stageRequest}/>}
-    {!expanded&&!editing&&<div className="profileSearchFullRail"><SearchFeatureRails/></div>}
+    {!expanded&&!editing&&<div className="profileSearchFullRail"><SearchFeatureRails onPhotoQuery={question=>runStage("hudhud",question)}/></div>}
     {(expanded||editing)&&<button className="profileSearchReturn" onClick={onCollapse} type="button">‹ Back to Search Profile</button>}
   </section>;
 }

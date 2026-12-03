@@ -1,0 +1,35 @@
+name: HudHud stage boundary and intelligent support cards
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - app/lib/hudhud-home-media-bound.ts
+      - app/lib/hudhud-support-items.ts
+      - app/components/useHudHudCardPositions.ts
+      - app/search/SearchHomeTopResults.tsx
+      - scripts/hudhud-home-stage-support.test.mjs
+      - .github/workflows/hudhud-home-stage-support.yml
+  push:
+    branches: [fix/hudhud-existing-home-stage-support-20261202]
+permissions:
+  contents: read
+jobs:
+  test-typecheck-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Scroll boundary, support cards and prior regression contracts
+        run: node --experimental-strip-types --test scripts/hudhud-home-stage-support.test.mjs scripts/hudhud-photo-touch-viewport.test.mjs scripts/hudhud-magnetic-card-landing.test.mjs scripts/search-home-editorial-fit.test.mjs
+      - name: TypeScript check
+        run: npx tsc --noEmit
+      - name: Next production build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'ci-placeholder-anon-key' }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-publishable-key' }}

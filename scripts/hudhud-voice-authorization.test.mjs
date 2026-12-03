@@ -43,6 +43,16 @@ test("HudHud recognizes explicit cat images without converting unrelated questio
  assert.deepEqual(selectHudHudPresentation("Can I see an image of a cat?"),{kind:"image",query:"cat"});
  assert.deepEqual(selectHudHudPresentation("Show me a picture of a fluffy cat"),{kind:"image",query:"fluffy cat"});
  assert.deepEqual(selectHudHudPresentation("Find photos of sunsets"),{kind:"image",query:"sunsets"});
+ assert.deepEqual(selectHudHudPresentation("Show pictures of cats"),{kind:"image",query:"cats"});
+ assert.deepEqual(selectHudHudPresentation("show a pictures of cats"),{kind:"image",query:"cats"});
+ assert.deepEqual(selectHudHudPresentation("Can you show me photos of cats?"),{kind:"image",query:"cats"});
+ assert.deepEqual(selectHudHudPresentation("HudHud, please show photos of the Green Dome"),{kind:"image",query:"Green Dome"});
+ assert.deepEqual(selectHudHudPresentation("I want to see photos of a mosque"),{kind:"image",query:"mosque"});
+ assert.deepEqual(selectHudHudPresentation("Show me cat pictures"),{kind:"image",query:"cat"});
+ assert.deepEqual(selectHudHudPresentation("Picture of a cat"),{kind:"image",query:"cat"});
+ assert.deepEqual(selectHudHudPresentation("How do I upload photos of cats?"),{kind:"text"});
+ assert.deepEqual(selectHudHudPresentation("Why can't you show pictures of cats?"),{kind:"text"});
+ assert.deepEqual(selectHudHudPresentation("Don't show me pictures of cats"),{kind:"text"});
  assert.deepEqual(selectHudHudPresentation("Does Allah mention cats?"),{kind:"text"});
 });
 
@@ -100,17 +110,25 @@ test("HudHud automatically starts after permission, pauses while speaking, and r
  assert.match(page,/askRef\.current\(text\)/);
  assert.match(page,/stopVoice\(true\)/);
  assert.match(page,/setMicPaused\(true\)/);
- assert.match(page,/onFocus=\{\(\)=>\{setFocused\(true\);stopVoice\(true\)\}\}/);
- assert.match(page,/Start after permission; pauses while HudHud speaks or you type/);
+ assert.match(page,/onFocus=\{\(\)=>\{setFocused\(true\);if\(autoListening&&!micPaused&&micAccess==="granted"\)/);
+ assert.doesNotMatch(page,/onFocus=\{\(\)=>\{setFocused\(true\);stopVoice\(true\)/);
+ assert.match(page,/rec\.continuous=true/);
+ assert.match(readFileSync(new URL("../app/settings/SettingsContent.tsx",import.meta.url),"utf8"),/Allow HudHud to automatically listen when you open voice-enabled pages/);
  assert.doesNotMatch(page,/Allowed · only listens after you tap the mic/);
 });
 
-test("HudHud fourth turn does not violate legacy three-turn database constraint",()=>{
- const sql=readFileSync(new URL("../supabase/migrations/20261127112000_fix_hudhud_v2_turn_limit.sql",import.meta.url),"utf8");
+test("HudHud now allows 100 total per visitor/member, without resetting 50 already used",()=>{
+ const migration=readFileSync(new URL("../supabase/migrations/20261201073000_hudhud_100_responses_per_user.sql",import.meta.url),"utf8");
  const api=readFileSync(new URL("../app/api/discover/ask/route.ts",import.meta.url),"utf8");
- assert.match(sql,/drop constraint if exists discover_hudhud_usage_turns_used_check/);
- assert.match(sql,/turns_used >= 0 and turns_used <= 50/);
- assert.match(api,/const FREE_TURNS = 50;/);
+ assert.match(migration,/DROP CONSTRAINT IF EXISTS discover_hudhud_usage_turns_used_check/i);
+ assert.match(migration,/turns_used >= 0 AND turns_used <= 100/i);
+ assert.match(migration,/turns_used < 100/i);
+ assert.match(migration,/INSERT INTO public\.discover_hudhud_usage\(usage_key,turns_used\)/i);
+ assert.match(migration,/ON CONFLICT\(usage_key\) DO UPDATE/i);
+ assert.match(migration,/REVOKE ALL ON FUNCTION public\.reserve_hudhud_v2_turn\(text\) FROM PUBLIC, anon, authenticated/i);
+ assert.match(migration,/GRANT EXECUTE ON FUNCTION public\.reserve_hudhud_v2_turn\(text\) TO service_role/i);
+ assert.doesNotMatch(migration,/TRUNCATE|DELETE FROM public\.discover_hudhud_usage|SET turns_used\s*=\s*0/i);
+ assert.match(api,/const FREE_TURNS = 100;/);
  assert.match(api,/reserve_hudhud_v2_turn/);
  assert.match(api,/refund_discover_hudhud_turn/);
  assert.match(api,/HUDHUD_FALLBACK_MODEL\|\|"gpt-4o"/);

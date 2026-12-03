@@ -1,0 +1,77 @@
+/**
+ * Load actual browser-oriented TypeScript media modules in Node's contract
+ * runner without relying on Node ESM's unsupported extensionless .ts imports.
+ * Imports are statically allowlisted; this is test code, never production.
+ */
+import {readFileSync} from "node:fs";
+import ts from "typescript";
+const modules=new Map();
+function load(path){
+ if(modules.has(path))return modules.get(path);
+ const known={
+  "app/lib/hudhud-visual-places.ts":{},
+  "app/lib/hudhud-scene-topics.ts":{},
+  "app/lib/hudhud-media-copy.ts":{},
+  "app/lib/hudhud-presentation.ts":{},
+  "app/lib/hudhud-footwear-visuals.ts":{},
+  "app/lib/hudhud-public-scene-topics.ts":{},
+  "app/lib/hudhud-image-subject.ts":{
+   "./hudhud-visual-places":"app/lib/hudhud-visual-places.ts",
+   "./hudhud-scene-topics":"app/lib/hudhud-scene-topics.ts",
+   "./hudhud-presentation":"app/lib/hudhud-presentation.ts",
+   "./hudhud-footwear-visuals":"app/lib/hudhud-footwear-visuals.ts",
+   "./hudhud-narrated-scene-photo":"app/lib/hudhud-narrated-scene-photo.ts"
+  },
+  "app/lib/hudhud-narrated-scene-photo.ts":{
+   "./hudhud-media-relevance":"app/lib/hudhud-media-relevance.ts",
+   "./hudhud-scene-topics":"app/lib/hudhud-scene-topics.ts"
+  },
+  "app/lib/hudhud-media-relevance.ts":{
+   "./hudhud-visual-places":"app/lib/hudhud-visual-places.ts",
+   "./hudhud-scene-topics":"app/lib/hudhud-scene-topics.ts",
+   "./hudhud-footwear-visuals":"app/lib/hudhud-footwear-visuals.ts",
+   "./hudhud-public-scene-topics":"app/lib/hudhud-public-scene-topics.ts"
+  },
+  "app/lib/hudhud-scene-photo.ts":{
+   "./hudhud-image-subject":"app/lib/hudhud-image-subject.ts",
+   "./hudhud-scene-topics":"app/lib/hudhud-scene-topics.ts",
+   "./hudhud-media-relevance":"app/lib/hudhud-media-relevance.ts"
+  },
+  "app/lib/hudhud-media-director.ts":{
+   "./hudhud-image-subject":"app/lib/hudhud-image-subject.ts",
+   "./hudhud-visual-places":"app/lib/hudhud-visual-places.ts",
+   "./hudhud-public-scene-topics":"app/lib/hudhud-public-scene-topics.ts"
+  },
+  "lib/server/hudhud-image-rank.ts":{
+   "../../app/lib/hudhud-media-relevance":"app/lib/hudhud-media-relevance.ts",
+   "../../app/lib/hudhud-footwear-visuals":"app/lib/hudhud-footwear-visuals.ts",
+   "../../app/lib/hudhud-public-scene-topics":"app/lib/hudhud-public-scene-topics.ts"
+  }
+ };
+ if(!(path in known))throw Error("Unapproved test module: "+path);
+ const input=readFileSync(new URL("../../"+path,import.meta.url),"utf8");
+ const compiled=ts.transpileModule(input,{compilerOptions:{
+  module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022
+ }}).outputText;
+ const mod={exports:{}};
+ modules.set(path,mod.exports);
+ const deps=known[path];
+ new Function("module","exports","require",compiled)(mod,mod.exports,name=>{
+  const next=deps[name];if(!next)throw Error("Unapproved TypeScript test import: "+name);
+  return load(next);
+ });
+ return mod.exports;
+}
+export const hudHudMediaTestModules=()=>({
+ places:load("app/lib/hudhud-visual-places.ts"),
+ subject:load("app/lib/hudhud-image-subject.ts"),
+ rank:load("lib/server/hudhud-image-rank.ts"),
+ relevance:load("app/lib/hudhud-media-relevance.ts"),
+ scene:load("app/lib/hudhud-scene-photo.ts"),
+ narrated:load("app/lib/hudhud-narrated-scene-photo.ts"),
+ director:load("app/lib/hudhud-media-director.ts"),
+ sceneTopics:load("app/lib/hudhud-scene-topics.ts"),
+ footwear:load("app/lib/hudhud-footwear-visuals.ts"),
+ publicTopics:load("app/lib/hudhud-public-scene-topics.ts"),
+ mediaCopy:load("app/lib/hudhud-media-copy.ts")
+});

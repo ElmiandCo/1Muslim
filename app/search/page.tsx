@@ -3,8 +3,19 @@ import "./search.css";
 import "./search-results.css";
 import "./search-magnetic.css";
 import "./search-feature-rails.css";
+import "./search-hudhud-cards.css";
 import SearchFeatureRails from "./SearchFeatureRails";
+import SearchHudHudCardStack from "./SearchHudHudCardStack";
+import SearchHudHudIdleHint from "./SearchHudHudIdleHint";
+import FridayOwnershipCelebration from "./FridayOwnershipCelebration";
+import HomeHudHudAccessGate from "./HomeHudHudAccessGate";
+import HudHudShutdownScene from "../preview/shutdown/HudHudShutdownScene";
+import {HOME_GALLERY_SEARCH_KEY} from "./search-home-gallery-data";
 import SearchMemberHome from "./SearchMemberHome";
+import SearchGuestHudHudHome from "./SearchGuestHudHudHome";
+import SearchGuestLanding from "./SearchGuestLanding";
+import "./search-guest-editorial.css";
+import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import SearchAuthFlow,{type SearchAuthMode} from "../components/SearchAuthFlow";
 import dynamic from "next/dynamic";
@@ -62,6 +73,8 @@ export default function SearchHub() {
   useSearchMagneticMotion(magneticRoot);
   const [query,setQuery]=useState("");
   const [submitted,setSubmitted]=useState("");
+  const [fullResultsOpen,setFullResultsOpen]=useState(false);
+  const [guestQuestion,setGuestQuestion]=useState({text:"",id:0});
   const [tab,setTab]=useState<Tab>("All");
   const [recent,setRecent]=useState<string[]>([]);
   const [result,setResult]=useState<DiscoverResponse|null>(null);
@@ -71,6 +84,16 @@ export default function SearchHub() {
   const requestCount=useRef(0);
   const [compactHeader,setCompactHeader]=useState(false);
   const [hudhudDocked,setHudhudDocked]=useState(false);
+  const [guestVoice,setGuestVoice]=useState(true);
+  const [guestVoiceNotice,setGuestVoiceNotice]=useState("");
+  useEffect(()=>{
+   const sync=()=>setGuestVoice(hudHudVoiceEnabled());
+   sync();window.addEventListener("1muslim:hudhud-voice-preference",sync);window.addEventListener("storage",sync);
+   return()=>{window.removeEventListener("1muslim:hudhud-voice-preference",sync);window.removeEventListener("storage",sync)};
+  },[]);
+  useEffect(()=>{if(!guestVoiceNotice)return;const t=window.setTimeout(()=>setGuestVoiceNotice(""),2000);return()=>window.clearTimeout(t)},[guestVoiceNotice]);
+  const switchGuestVoice=()=>{const next=!guestVoice;setHudHudVoiceEnabled(next);setGuestVoice(next);setGuestVoiceNotice(!next&&firstHudHudMuteNotice()?"HudHud voice muted. Tap the speaker to turn it back on.":"")};
+
   const [signoutConfirm,setSignoutConfirm]=useState(false);
   const [signoutBusy,setSignoutBusy]=useState(false);
   const [authMode,setAuthMode]=useState<SearchAuthMode|null>(null);
@@ -90,6 +113,7 @@ export default function SearchHub() {
     try{window.history.replaceState({}, "", "/search?auth="+mode);}catch{}
   };
   const closeAuth=(toMemberHome=false)=>{
+    if(toMemberHome)setAccessChoice("checking");
     setAuthLeaving(true);
     window.setTimeout(()=>{
       setAuthMode(null);setAuthLeaving(false);
@@ -98,7 +122,8 @@ export default function SearchHub() {
       setQuery(restore);setSubmitted(restore);setAuthQuery("");setTab("All");
     },220);
   };
-  const [resultsNight,setResultsNight]=useState(true);
+  // Classic results begin white; only the manual theme toggle can turn them dark.
+  const [resultsNight,setResultsNight]=useState(false);
   // First-visit reveal happens at the wordmark's FINAL layout position.
   // It never shows a second, floating copy of the brand or blocks repeat searches.
   const [introStage,setIntroStage]=useState<"pending"|"playing"|"done">("pending");
@@ -117,8 +142,74 @@ export default function SearchHub() {
     const timer=window.setTimeout(()=>setIntroStage("done"),1000);
     return()=>window.clearTimeout(timer);
   },[]);
-  // The same Search Home renders for visitors and members; only account actions differ.
+  // Search Home and sign-in must be usable on first paint. The full-screen
+  // cinematic scene is only shown when a visitor explicitly requests ?intro=1.
+  // Never re-open it automatically after sign-in, refresh or browser Back.
+  const [entryIntro,setEntryIntro]=useState<"open"|"done">("done");
+  const [entryCelebration,setEntryCelebration]=useState(false);
+  useEffect(()=>{
+    const params=new URLSearchParams(window.location.search);
+    if(params.get("intro")==="1"&&!params.get("auth")&&!params.get("q")){
+      setEntryCelebration(params.get("celebration")==="1");
+      setEntryIntro("open");
+    }
+  },[]);
+  const dismissEntryIntro=()=>setEntryIntro("done");
   const [account,setAccount]=useState<"checking"|"guest"|"member">("checking");
+  // Unpaid first-time Home visitors choose Yes or No before interactive
+  // HudHud is mounted. No means continue with normal free conversations.
+  const [accessChoice,setAccessChoice]=useState<"checking"|"show"|"done">("checking");
+  const [choiceForAccount,setChoiceForAccount]=useState<"guest"|"member"|null>(null);
+  const [accessChoiceKey,setAccessChoiceKey]=useState("");
+  useEffect(()=>{
+    if(account==="checking"){setAccessChoice("checking");setChoiceForAccount(null);return}
+    // The approved public Search Home is always the guest landing. Membership
+    // tiers remain visible there, but no access-choice takeover interrupts it.
+    if(account==="guest"){setChoiceForAccount("guest");setAccessChoice("done");return}
+    setChoiceForAccount(account);
+    setAccessChoice("checking");
+    let active=true;
+    const controller=new AbortController();
+    const timeout=window.setTimeout(()=>controller.abort(),6000);
+    void (async()=>{
+      // Explicit searches, authentication and previews must never be hijacked.
+      const params=new URLSearchParams(window.location.search);
+      if(params.get("q")?.trim()||params.get("auth")||authMode||params.get("intro")==="1"){
+        if(active)setAccessChoice("done");return;
+      }
+      let identity="guest";
+      if(account==="member"){
+        try{
+          const {data:{user},error}=await createClient().auth.getUser();
+          if(error||!user){if(active)setAccessChoice("done");return}
+          identity="member:"+user.id+":"+(user.last_sign_in_at||"session");
+        }catch{if(active)setAccessChoice("done");return}
+      }
+      const key="1muslim:home-access-choice:v1:"+identity;
+      if(!active)return;
+      setAccessChoiceKey(key);
+      try{if(sessionStorage.getItem(key)==="answered"){setAccessChoice("done");return}}catch{}
+      if(account==="member"){
+        // Verified paid subscriptions bypass the prompt. Status failure
+        // fails open to Search; never pressure a possibly paid user to repay.
+        try{
+          const response=await fetch("/api/stripe/status",{cache:"no-store",signal:controller.signal});
+          if(!response.ok){if(active)setAccessChoice("done");return}
+          const status=await response.json() as {unlocked?:boolean;securityAccess?:boolean};
+          // Paying the one-time Security Access fee must permanently stop
+          // the pay-or-not gate, even without a monthly subscription.
+          if(status.unlocked===true||status.securityAccess===true){if(active)setAccessChoice("done");return}
+        }catch{if(active)setAccessChoice("done");return}
+      }
+      if(active)setAccessChoice("show");
+    })().finally(()=>window.clearTimeout(timeout));
+    return()=>{active=false;controller.abort();window.clearTimeout(timeout)};
+  },[account,authMode]);
+  const chooseHomeAccess=(pay:boolean)=>{
+    try{if(accessChoiceKey)sessionStorage.setItem(accessChoiceKey,"answered")}catch{}
+    if(pay){router.push("/membership?plan=security");return}
+    setAccessChoice("done");
+  };
   useEffect(()=>{
     let active=true;
     const db=createClient();
@@ -149,7 +240,7 @@ export default function SearchHub() {
     })();
     return()=>{active=false};
   },[account,authMode,authReturn,router]);
-  useEffect(()=>{try{const saved=localStorage.getItem("1muslim:search-results-theme");if(saved==="day"||saved==="night")setResultsNight(saved==="night");}catch{}},[]);
+  // Do not restore stale dark settings from the prior automatic view switch.
   const toggleResultsTheme=()=>setResultsNight(old=>{try{localStorage.setItem("1muslim:search-results-theme",old?"day":"night");}catch{}return !old;});
 
   useEffect(()=>{
@@ -163,7 +254,17 @@ export default function SearchHub() {
       if(Array.isArray(saved))setRecent(saved.filter((x):x is string=>typeof x==="string").slice(0,10));}
     catch{}
     const initial=new URLSearchParams(window.location.search).get("q")||"";
-    if(initial){setQuery(initial.slice(0,90));setSubmitted(initial.slice(0,90));}
+    if(initial){setQuery(initial.slice(0,90));setSubmitted(initial.slice(0,90));setFullResultsOpen(true);}
+  },[]);
+  useEffect(()=>{
+    // Restore the Home/results state when the browser Back or Forward action
+    // changes only the search query on this shared /search route.
+    const syncFromHistory=()=>{
+      const current=(new URLSearchParams(window.location.search).get("q")||"").trim().slice(0,90);
+      setQuery(current);setSubmitted(current);setTab("All");setFullResultsOpen(Boolean(current));
+    };
+    window.addEventListener("popstate",syncFromHistory);
+    return()=>window.removeEventListener("popstate",syncFromHistory);
   },[]);
   useEffect(()=>{
     const onScroll=()=>setCompactHeader(window.scrollY>140);
@@ -190,14 +291,21 @@ export default function SearchHub() {
     return()=>{controller.abort();window.clearTimeout(timer);};
   },[query]);
 
-  const commit=(value:string)=>{
+  const commit=(value:string,historyAction:"replace"|"push"="replace")=>{
     const clean=value.trim().slice(0,90);if(!clean)return;
-    setQuery(clean);setSubmitted(clean);setTab("All");
+    setQuery(clean);setSubmitted(clean);setTab("All");setFullResultsOpen(true);
+    try{sessionStorage.setItem(HOME_GALLERY_SEARCH_KEY,clean);}catch{}
+    window.dispatchEvent(new CustomEvent("1muslim:explore-search-submitted",{detail:{query:clean}}));
     const next=[clean,...recent.filter(x=>x.toLowerCase()!==clean.toLowerCase())].slice(0,10);
-    setRecent(next);try{localStorage.setItem(historyKey,JSON.stringify(next));window.history.replaceState({}, "", "/search?q="+encodeURIComponent(clean));}catch{}
+    setRecent(next);try{
+      localStorage.setItem(historyKey,JSON.stringify(next));
+      const url="/search?q="+encodeURIComponent(clean);
+      if(historyAction==="push")window.history.pushState({},"",url);
+      else window.history.replaceState({},"",url);
+    }catch{}
     searchField.current?.blur();
   };
-  const clear=()=>{setQuery("");setSubmitted("");setTab("All");try{window.history.replaceState({}, "", "/search");}catch{};searchField.current?.focus();};
+  const clear=()=>{setQuery("");setSubmitted("");setTab("All");setGuestQuestion({text:"",id:0});setFullResultsOpen(false);try{window.history.replaceState({}, "", "/search");}catch{};searchField.current?.focus();};
   const remove=(term:string)=>{const next=recent.filter(s=>s!==term);setRecent(next);try{localStorage.setItem(historyKey,JSON.stringify(next))}catch{}};
   const showSuggestions=Boolean(query.trim().length>=2&&query.trim().toLowerCase()!==submitted.toLowerCase());
   const suggestions=useMemo(()=>[...new Set([
@@ -237,7 +345,11 @@ export default function SearchHub() {
       window.alert(e instanceof Error?e.message:"Could not sign out right now.");
     }finally{setSignoutBusy(false);}
   };
-  const homeMode=!query.trim();
+  // Typing never switches away from Mustang Home. Explicit All Results does.
+  // A guest with no submitted result should never fall into the legacy
+  // tabs/second-search-header layout. Only an explicit nonempty All Results
+  // action (or a real /search?q= deep link) may open classic results.
+  const homeMode=!(fullResultsOpen&&Boolean(submitted.trim()));
   useEffect(()=>{
     // Keep the browser safe-area/toolbar color consistent with the visible
     // white Search Home or explicitly selected Results day/night appearance.
@@ -248,9 +360,38 @@ export default function SearchHub() {
   const showAuth=authMode!==null;
   // Sign-in keeps users on the actual Search Home, not a second Profile page.
   // Full directory results remain available on explicit /search?q= deep links.
-  if(account==="member"&&!showAuth&&!submitted.trim())return <SearchMemberHome onSignOut={signOut}/>;
-  return <main ref={magneticRoot} className={"dsPage "+(homeMode?"dsHomeMode dsIntro"+(introStage==="pending"?"Pending":introStage==="playing"?"Playing":"Done"):"dsResultsMode "+(resultsNight?"dsResultsNight":"dsResultsDay"))+(showAuth?" dsInlineAuthOpen":"")+(authLeaving?" dsInlineAuthLeaving":"")}>
+  if(entryIntro==="open"&&!showAuth&&!submitted.trim()&&!query.trim())
+    return <HudHudShutdownScene onExit={dismissEntryIntro} celebration={entryCelebration}/>;
+  if(account!=="guest"&&!showAuth&&!submitted.trim()&&!query.trim()&&(accessChoice==="checking"||choiceForAccount!==account))
+    return <main className="hgeChecking" role="status" aria-label="Checking HudHud access"><span>1Muslim<small>.Live</small></span><p>Preparing your welcome…</p></main>;
+  if(account==="member"&&!showAuth&&!submitted.trim()&&!query.trim()&&accessChoice==="show")
+    return <HomeHudHudAccessGate onYes={()=>chooseHomeAccess(true)} onNo={()=>chooseHomeAccess(false)}/>;
+  if(account==="member"&&!showAuth&&!fullResultsOpen)return <SearchMemberHome onSignOut={signOut} onOpenResults={term=>commit(term,"push")}/>;
+  // One visual Search Home shell for guests and members. The unauthenticated
+  // state uses the same header, story, pricing and compact Explore geometry;
+  // only the HudHud/avatar end of the search pill differs.
+  if(account==="guest"&&!showAuth&&homeMode)return <SearchGuestLanding
+    value={query} onValueChange={setQuery}
+    onSubmit={()=>{
+      const text=query.trim();
+      if(!text)return;
+      setGuestQuestion(old=>({text,id:old.id+1}));
+      try{sessionStorage.setItem(HOME_GALLERY_SEARCH_KEY,text)}catch{}
+    }}
+    question={guestQuestion.text} requestId={guestQuestion.id}
+    voiceOn={guestVoice} onToggleVoice={switchGuestVoice} voiceNotice={guestVoiceNotice}
+    onSignIn={()=>openAuth("signin")} onJoin={()=>openAuth("signup")}
+    onOpenResults={term=>commit(term,"push")}
+    onOpenHudHud={()=>void openHudHud()}
+    onPhotoQuery={question=>{setQuery(question);setGuestQuestion(old=>({text:question,id:old.id+1}))}}
+   />;
+  return <main ref={magneticRoot} className={"dsPage "+(homeMode&&!showAuth?" dsGuestEditorialFit":"")+(homeMode?"dsHomeMode dsIntro"+(introStage==="pending"?"Pending":introStage==="playing"?"Playing":"Done"):"dsResultsMode "+(resultsNight?"dsResultsNight":"dsResultsDay"))+(showAuth?" dsInlineAuthOpen":"")+(authLeaving?" dsInlineAuthLeaving":"")}>
     <nav className="dsHomeUtilities" aria-label="Account shortcuts">
+      <button type="button" className="dsUtilityButton dsGuestVoice" aria-label={guestVoice?"Mute HudHud voice":"Enable HudHud voice"} title={guestVoice?"HudHud voice on":"HudHud voice off"} aria-pressed={guestVoice} onClick={switchGuestVoice}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4"/>{guestVoice?<><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>:<path d="m17 9 5 6m0-6-5 6"/>}</svg>
+      </button>
+      {guestVoiceNotice&&<button type="button" className="dsGuestVoiceNotice" role="status" onClick={()=>{setGuestVoiceNotice("");switchGuestVoice()}}>{guestVoiceNotice}</button>}
+
       {!homeMode&&<Link href="/search" className="dsResultsBrand" aria-label="1Muslim.Live — return to search home" onClick={e=>{e.preventDefault();clear()}}><AnimatedMuslimBrand/><span className="dsHomeBrandLive" aria-hidden="true">.Live</span></Link>}
       {!homeMode&&<button type="button" className="dsUtilityButton dsResultsThemeToggle" onClick={toggleResultsTheme} aria-label={resultsNight?"Switch search results to light mode":"Switch search results to dark mode"} title={resultsNight?"Light appearance":"Dark appearance"} aria-pressed={resultsNight}><span aria-hidden="true">{resultsNight?"☼":"◐"}</span></button>}
       {account==="guest"?<div className="dsGuestAccount" aria-label="Account access">
@@ -272,22 +413,24 @@ export default function SearchHub() {
       <h1 className="dsHomeBrand" aria-hidden={!homeMode}><AnimatedMuslimBrand/><span className="dsHomeBrandLive" aria-hidden="true">.Live</span></h1>
       <div className="dsHeaderRow">
         <Link href="/search" className="dsBack" aria-label="Back to search home" onClick={e=>{e.preventDefault();showAuth?closeAuth():clear()}}>‹</Link>
-        <form className="dsSearchForm" role="search" aria-hidden={showAuth} onSubmit={e=>{e.preventDefault();if(!showAuth)commit(query);}}>
+        <form className="dsSearchForm" role="search" aria-hidden={showAuth} onSubmit={e=>{e.preventDefault();if(showAuth)return;if(homeMode){const text=query.trim();if(text){setGuestQuestion(old=>({text,id:old.id+1}));try{sessionStorage.setItem(HOME_GALLERY_SEARCH_KEY,text)}catch{}}}else commit(query);}}>
           <span aria-hidden="true">⌕</span>
           <input ref={searchField} type="search" autoComplete="off" aria-label="Search all of 1Muslim" placeholder="Search 1Muslim with HudHud" value={query}
             onChange={e=>setQuery(e.target.value)} />
           {query&&<button className="dsClear" type="button" aria-label="Clear search" onClick={clear}>×</button>}
+          {homeMode&&query.trim()&&<button type="submit" className="dsGuestSend" aria-label="Ask HudHud about your search">↗</button>}
           <button type="button" className={"dsHudDock"+(hudhudDocked?" isDocked":"")} aria-label={hudhudDocked?"Ask HudHud AI search assistant":"HudHud is getting ready"} title="Ask HudHud" aria-hidden={!homeMode} tabIndex={homeMode?0:-1} disabled={!homeMode||!hudhudDocked} onClick={()=>void openHudHud()}>
             <img src="/assets/hudhud-logo.PNG" alt="" aria-hidden="true"/>
           </button>
+          {homeMode&&!showAuth&&<SearchHudHudIdleHint active={!query.trim()} message="with HudHud · tap the bird to speak"/>}
         </form>
-        <button className="dsSearchSubmit" type="button" onClick={()=>commit(query)}>Search</button>
+        <button className="dsSearchSubmit" type="button" onClick={()=>homeMode?setGuestQuestion(old=>({text:query.trim(),id:old.id+1})):commit(query)}>Search</button>
         {showAuth&&authMode!=="shahada"&&<SearchAuthFlow mode={authMode!} setMode={next=>{setAuthMode(next);try{window.history.replaceState({}, "", "/search?auth="+next)}catch{}}} onClose={closeAuth} onSignedIn={()=>setAccount("member")} returnTo={authReturn}/>}
         {showAuth&&authMode==="shahada"&&<div className="dsShahadaInlineHeading"><span>HudHud</span></div>}
       </div>
       <div className="dsCategoryBar">
         <nav className="dsTabs" aria-label="Discover categories">
-          {TABS.map(name=><button key={name} type="button" className={tab===name?"active":""} aria-pressed={tab===name} onClick={()=>{setTab(name);setSubmitted(query.trim());}}>
+          {TABS.map(name=><button key={name} type="button" className={tab===name?"active":""} aria-pressed={tab===name} onClick={()=>{setTab(name);setSubmitted(query.trim());setFullResultsOpen(true)}}>
             {name}
           </button>)}
         </nav>
@@ -302,8 +445,8 @@ export default function SearchHub() {
     </section>}
     {!showAuth&&showSuggestions&&<section className="dsSuggestions" aria-label="Search suggestions">
       <span className="dsSectionKicker">SUGGESTED MATCHES</span>
-      {suggestions.map(text=><button key={text} type="button" onClick={()=>commit(text)}><span className="dsSuggestIcon">⌕</span><span>{text}</span><b aria-hidden="true">↗</b></button>)}
-      <button className="dsSuggestSearchAll" type="button" onClick={()=>commit(query)}>Search the web and 1Muslim for “{query}” <span aria-hidden="true">→</span></button>
+      {suggestions.map(text=><button key={text} type="button" onClick={()=>homeMode? (setQuery(text),setGuestQuestion(old=>({text,id:old.id+1}))):commit(text)}><span className="dsSuggestIcon">⌕</span><span>{text}</span><b aria-hidden="true">↗</b></button>)}
+      <button className="dsSuggestSearchAll" type="button" onClick={()=>homeMode?setGuestQuestion(old=>({text:query.trim(),id:old.id+1})):commit(query)}>Ask HudHud about “{query}” <span aria-hidden="true">→</span></button>
     </section>}
 
 
@@ -311,10 +454,13 @@ export default function SearchHub() {
     {!showAuth&&<div className="dsContent">
       {!homeMode&&submitted.trim().length>=2&&showGlobal&&<WebSearchPanel query={submitted} mode={tab as GlobalSearchMode}/>}
       {homeMode&&<div className="dsHomeIntro">
+        <FridayOwnershipCelebration/>
+        {account==="guest"?<SearchGuestHudHudHome question={guestQuestion.text} requestId={guestQuestion.id} voiceOn={guestVoice} onOpenResults={term=>commit(term,"push")}/>:
+         <SearchHudHudCardStack introText="As-salamu alaykum. I'm HudHud. Ask me what you would like to explore today."/>}
         {recent.length>0&&<section className="dsRecent" aria-labelledby="dsRecentTitle">
           <div className="dsSectionHead"><div><h2 id="dsRecentTitle">Recent searches</h2></div>
             {recent.length>0&&<button type="button" className="dsQuietButton" onClick={()=>{setRecent([]);try{localStorage.removeItem(historyKey)}catch{}}}>Clear all</button>}</div>
-          {recent.length?<div className="dsRecentList">{recent.map(s=><div className="dsRecentItem" key={s}><button type="button" onClick={()=>commit(s)}><span>◷</span>{s}</button><button type="button" aria-label={"Remove "+s} onClick={()=>remove(s)}>×</button></div>)}</div>
+          {recent.length?<div className="dsRecentList">{recent.map(s=><div className="dsRecentItem" key={s}><button type="button" onClick={()=>{setQuery(s);setGuestQuestion(old=>({text:s,id:old.id+1}))}}><span>◷</span>{s}</button><button type="button" aria-label={"Remove "+s} onClick={()=>remove(s)}>×</button></div>)}</div>
             :<p className="dsEmptyRecent">Your searches will appear here, only on this device.</p>}
         </section>}
         <div className="dsHomeFeatureBreathingSpace" aria-hidden="true" />
@@ -335,7 +481,7 @@ export default function SearchHub() {
           <p>Try a creator name, phrase, film title, surah, or subject. HudHud can help you search the right part of 1Muslim.</p>
           <button type="button" onClick={()=>void openHudHud()}>Ask HudHud →</button></section>}
       </>}
-      {homeMode&&<SearchFeatureRails/>}
+      {homeMode&&<SearchFeatureRails layout="editorial" query={guestQuestion.text} onPhotoQuery={question=>{setQuery(question);setGuestQuestion(old=>({text:question,id:old.id+1}))}}/>}
     </div>}
 
 

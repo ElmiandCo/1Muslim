@@ -1,0 +1,68 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+
+const read=(p)=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+
+test("every sourced HudHud scene uses genuine media or a compact text-only panel, never an empty image stage",()=>{
+ const c=read("app/components/HudHudLayeredPresentation.tsx");
+ const css=read("app/components/hudhud-layered-presentation.css");
+ assert.match(c,/photo&&hasLoadedPicture\?"photo":"none"/);
+ assert.doesNotMatch(c,/className="hldTopicCanvas"/);
+ assert.match(c,/src="\/assets\/hudhud-logo\.PNG"/);
+ assert.match(c,/className="hldContextCard"/);
+ assert.match(c,/className="hldText"/);
+ assert.match(css,/\.hldBirdCanvas/);
+ assert.match(css,/\.hldContextCard/);
+ assert.match(css,/\.hldDeck\[data-expanded="true"\]/);
+ assert.doesNotMatch(c,/className="hldMediaEmpty"/);
+});
+
+test("large image gallery only appears after explicit expansion",()=>{
+ const c=read("app/components/HudHudLayeredPresentation.tsx");
+ assert.match(c,/mediaExpanded&&mediaPhotos\.length>=2/);
+ assert.match(c,/setMediaExpanded\(value=>!value\)/);
+ assert.match(c,/aria-expanded=\{mediaExpanded\}/);
+ assert.match(c,/mediaExpanded\?"↙ Back":"▦ Photos"/);
+});
+
+test("before sourced images arrive, initial cards and HudHud Companion have an attractive visual",()=>{
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const page=read("app/hudhud/page.tsx");
+ const css=read("app/search/search-hudhud-cards.css");
+ assert.match(home,/shcBirdFallback/);
+ assert.match(home,/src="\/assets\/hudhud-logo\.PNG"/);
+ assert.match(page,/className="hudWelcomeBird"/);
+ assert.match(css,/\.shcBirdFallback/);
+});
+
+test("browser topic images warm in parallel without sending full member speech",()=>{
+ const hook=read("app/search/useHudHudTopicImages.ts");
+ assert.match(hook,/subjects=hasVerifiedImages\|\|curated\.length\?\[\]:decision\.topics/);
+ assert.match(hook,/encodeURIComponent\(subject\)/);
+ assert.doesNotMatch(hook,/encodeURIComponent\(question\)/);
+});
+
+test("search focus and incidental taps preserve dictated words, with long-pause sends",()=>{
+ const home=read("app/search/SearchMemberHome.tsx");
+ const full=read("app/hudhud/page.tsx");
+ const barge=read("app/lib/use-hudhud-barge-in.ts");
+ assert.match(home,/onInterim:words=>/);
+ assert.match(full,/onInterim:\(words\)=>(?:setDraft\(words\)|\{setDraft\(words\))/);
+ assert.match(full,/setLiveTranscript\(words\)/);
+ assert.match(barge,/partialCallback\.current\?\.\(heard\)/);
+ assert.match(home,/rec\.continuous=true/);
+ assert.match(full,/rec\.continuous=true/);
+ assert.match(home,/final\?1400:1950/);
+ assert.match(full,/hasFinal\?1400:1950/);
+ assert.doesNotMatch(home,/onPointerDown=\{event=>\{[\s\S]{0,280}stopRecognition\(\);setSearch\(""/);
+ assert.doesNotMatch(full,/onFocus=\{\(\)=>\{setFocused\(true\);stopVoice\(true\)/);
+});
+
+test("HudHud speech fades at scene boundaries, no Safari output reload click",()=>{
+ const player=read("app/lib/hudhud-ai-voice-player.ts");
+ assert.match(player,/retiring\.gain\.linearRampToValueAtTime\(0,now\+\.028\)/);
+ assert.match(player,/const output=ctx\.createGain\(\)/);
+ assert.match(player,/source\.connect\(output\)/);
+ assert.doesNotMatch(player,/audio\.load\(\)/);
+});

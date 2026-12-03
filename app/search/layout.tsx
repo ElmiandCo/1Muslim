@@ -2,15 +2,15 @@ import type {Metadata} from "next";
 import type {ReactNode} from "react";
 
 export const metadata:Metadata={
- title:"Explore 1Muslim | HudHud AI Search, Videos, People & Qur'an",
- description:"Search the Muslim social network for videos, posts, profiles, DeepWatch, Qur'an verses, comments, prayer lessons and Qibla articles. Ask HudHud, your Muslim-Inspired AI Companion.",
+ title:"1Muslim.Live AI Search | Ask HudHud, Explore Qur’an & Community",
+ description:"1Muslim.Live is an AI-powered Muslim app. Search with HudHud, your AI companion, to explore Qur’an learning, DeepWatch videos, Ummah posts, people, prayer tools and Qibla articles.",
  alternates:{canonical:"/search"},
  openGraph:{
-  title:"Discover 1Muslim — Search Everything with HudHud AI",
-  description:"One search across Muslim creators, social videos, posts, Qur'an, lessons and media. Explore with HudHud, your Muslim-Inspired AI Companion, with three free conversational replies.",
+  title:"HudHud AI Search — 1Muslim.Live AI-Powered Muslim App",
+  description:"Explore 1Muslim.Live with HudHud AI search: Qur’an learning, Muslim creators, videos, Ummah posts, lessons and community.",
   url:"https://1muslim.live/search",type:"website",siteName:"1Muslim"
  },
- twitter:{card:"summary",title:"Discover 1Muslim with HudHud AI",description:"Search Muslim posts, videos, profiles, Qur'an, lessons and media across the social network."}
+ twitter:{card:"summary",title:"Discover 1Muslim with HudHud AI",description:"Ask HudHud AI and explore Qur’an learning, DeepWatch, Muslim posts, profiles, prayer tools and the Ummah on 1Muslim.Live."}
 };
 
 export default function SearchLayout({children}:{children:ReactNode}){return children;}

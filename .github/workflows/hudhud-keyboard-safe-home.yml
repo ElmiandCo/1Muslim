@@ -1,0 +1,34 @@
+name: HudHud keyboard-safe Home layering
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - app/lib/hudhud-home-keyboard.ts
+      - app/components/useHudHudCardPositions.ts
+      - app/search/search-member-home.css
+      - scripts/hudhud-keyboard-safe-home.test.mjs
+      - .github/workflows/hudhud-keyboard-safe-home.yml
+  push:
+    branches: [fix/hudhud-keyboard-safe-voice-layer-20261202]
+permissions:
+  contents: read
+jobs:
+  test-typecheck-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: iPhone keyboard focus, layer safety and existing HudHud photo regression tests
+        run: node --experimental-strip-types --test scripts/hudhud-keyboard-safe-home.test.mjs scripts/hudhud-photo-touch-viewport.test.mjs scripts/hudhud-magnetic-card-landing.test.mjs
+      - name: TypeScript check
+        run: npx tsc --noEmit
+      - name: Next production build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'ci-placeholder-anon-key' }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-publishable-key' }}

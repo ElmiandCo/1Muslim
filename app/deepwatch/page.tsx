@@ -11,9 +11,12 @@ import {videoRegistry,isKidsVideo,type RegisteredVideo} from "../components/vide
 import "./deepwatch.css";
 import "./deepwatch-platform.css";
 import DeepWatchVideoFeed,{isDeepWatchShort} from "./DeepWatchVideoFeed";
+import DeepWatchCinematicHome from "./DeepWatchCinematicHome";
+import "./deepwatch-cinematic.css";
 import {useDeepWatchSolarTheme,setDeepWatchThemeMode} from "./useDeepWatchSolarTheme";
 import {prepareMedia} from "../../lib/smart-media";
 import {watchHeroPreview} from "./hero-preview";
+import {homeFeatureSlot,homeFeatureNextTick,homeFeatureIndex} from "../lib/home-feature-rotation";
 
 /** Preload the next Movie Bank batch when the viewer approaches the rail's end. */
 function DeepWatchRailSentinel({onApproach}:{onApproach:()=>void}){
@@ -216,9 +219,41 @@ export default function DeepWatch(){
  ]).then(([series,episodes,exclusions])=>{if(active){setExcludedIds(Array.isArray(exclusions)?exclusions.map((x:{item_id:string})=>x.item_id):[]);setDbSeries(Array.isArray(series)?series:[]);setDbEpisodes(Array.isArray(episodes)?episodes:[])}}).catch(()=>{});
  return()=>{active=false};
  },[]);
+ const [introActive,setIntroActive]=useState(true);
+ const [topSettingsOpen,setTopSettingsOpen]=useState(false);
+ useEffect(()=>{
+  const connection=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
+  const slow=Boolean(connection?.saveData)||/^(slow-2g|2g)$/.test(connection?.effectiveType||"");
+  const key="1muslim:deepwatch:cinematic-entrance:v1";
+  let seen=false;try{seen=sessionStorage.getItem(key)==="seen"}catch{}
+  if(window.matchMedia("(prefers-reduced-motion: reduce)").matches||slow||seen){setIntroActive(false);return}
+  const timer=window.setTimeout(()=>{setIntroActive(false);try{sessionStorage.setItem(key,"seen")}catch{}},5000);
+  return()=>window.clearTimeout(timer);
+ },[]);
  const [playing,setPlaying]=useState(true);
  const [discussionHidden,setDiscussionHidden]=useState(false);
  const [controlsVisible,setControlsVisible]=useState(true);
+ // Video-first playback: chrome is available on tap, never permanently over the film.
+ const [playerChromeVisible,setPlayerChromeVisible]=useState(true);
+ const [playerChromeActivity,setPlayerChromeActivity]=useState(0);
+ const revealPlayerChrome=()=>{
+  setPlayerChromeVisible(true);
+  setControlsVisible(true);
+  setPlayerChromeActivity(n=>n+1);
+ };
+ useEffect(()=>{
+  if(!selected)return;
+  setPlayerChromeVisible(true);
+  setPlayerChromeActivity(n=>n+1);
+ },[selected?.videoId]);
+ useEffect(()=>{
+  if(!selected||!playing||!playerChromeVisible)return;
+  const timer=window.setTimeout(()=>{
+   setPlayerChromeVisible(false);
+   setControlsVisible(false);
+  },3800);
+  return()=>window.clearTimeout(timer);
+ },[selected?.videoId,playing,playerChromeVisible,playerChromeActivity]);
  const [seconds,setSeconds]=useState(0);
  const [captions,setCaptions]=useState(false);
  const [settings,setSettings]=useState(false);
@@ -378,12 +413,29 @@ export default function DeepWatch(){
  const [heroPaused,setHeroPaused]=useState(false);
  const [heroThumb,setHeroThumb]=useState(false);
  const heroTouch=useRef<{x:number;y:number}|null>(null);
+ const [featureSlot,setFeatureSlot]=useState(0);
+ // Home's MAIN spotlight changes at each global half-hour boundary, not
+ // every seven seconds. Approved videos are selected from the existing
+ // category-diverse heroSlides; player controls remain manual.
+ useEffect(()=>{
+  if(tab!=="Home")return;
+  let timer=0;
+  const sync=()=>{
+   const now=Date.now();
+   setFeatureSlot(homeFeatureSlot(now));
+   timer=window.setTimeout(sync,homeFeatureNextTick(now));
+  };
+  sync();
+  const onVisible=()=>{if(document.hidden)return;clearTimeout(timer);sync()};
+  document.addEventListener("visibilitychange",onVisible);
+  return()=>{clearTimeout(timer);document.removeEventListener("visibilitychange",onVisible)};
+ },[tab]);
  useEffect(()=>{setHeroThumb(false);const timer=window.setTimeout(()=>setHeroThumb(true),7000);return()=>window.clearTimeout(timer)},[heroIndex,tab]);
- useEffect(()=>{setHeroIndex(0)},[tab,debouncedSearch]);
- useEffect(()=>{if(selected||heroSlides.length<2)return;
+ useEffect(()=>{setHeroIndex(tab==="Home"?homeFeatureIndex(featureSlot,heroSlides.length):0)},[tab,debouncedSearch,featureSlot,heroSlides.length]);
+ useEffect(()=>{if(tab==="Home"||heroPaused||selected||heroSlides.length<2)return;
   const timer=window.setInterval(()=>setHeroIndex(i=>(i+1)%heroSlides.length),7000);
   return()=>window.clearInterval(timer);
- },[heroPaused,selected,heroSlides.length]);
+ },[tab,heroPaused,selected,heroSlides.length]);
  const featured=heroSlides[heroIndex]||heroSlides[0];
  const editorialTitle=(v:RegisteredVideo)=>{if(editorial[v.videoId]?.display_title)return editorial[v.videoId].display_title;
   // Display a concise editorial title; keep publisher attribution and original metadata in the detail view.
@@ -449,37 +501,50 @@ export default function DeepWatch(){
  const episodeQueue=(v:RegisteredVideo)=>{const db=dbEpisodes.find(e=>e.video_id===v.videoId);return db?dbEpisodes.filter(e=>e.series_id===db.series_id).sort((a,b)=>(a.season_number||1)-(b.season_number||1)||(a.episode_number||999)-(b.episode_number||999)).map(e=>({...v,videoId:e.video_id,title:e.title})):orderedShowEpisodes(v)};
  const navigate=(direction:number)=>{const current=selectedRef.current;if(!current)return;const queue=episodeQueue(current);const i=queue.findIndex(v=>v.videoId===current.videoId);const target=queue[i+direction];if(target)open(target)};
  const next=()=>navigate(1);
- useEffect(()=>{if(!selected)return;setControlsVisible(true);const timer=setTimeout(()=>setControlsVisible(false),2000);return()=>clearTimeout(timer)},[selected?.videoId,seconds,playing]);
+ useEffect(()=>{if(!selected)return;setControlsVisible(true);const timer=setTimeout(()=>setControlsVisible(false),2000);return()=>clearTimeout(timer)},[selected?.videoId,playing]);
  useEffect(()=>{if(!selected)return;const onMessage=(event:MessageEvent)=>{if(!event.origin.includes("youtube.com")&&!event.origin.includes("youtube-nocookie.com"))return;try{const d=typeof event.data==="string"?JSON.parse(event.data):event.data;if(typeof d?.info?.currentTime==="number")setSeconds(Math.floor(d.info.currentTime));if(typeof d?.info?.playerState==="number")setPlaying(d.info.playerState===1);if(d?.event==="onStateChange"&&typeof d.info==="number")setPlaying(d.info===1)}catch{}};window.addEventListener("message",onMessage);const timer=setInterval(()=>{send("getCurrentTime");window.dispatchEvent(new CustomEvent("elmi-home-video-time",{detail:{videoKey:selected.videoId,seconds,format:"desktop"}}))},900);return()=>{clearInterval(timer);window.removeEventListener("message",onMessage);window.dispatchEvent(new CustomEvent("elmi-home-video-time",{detail:{videoKey:"",seconds:0,format:"desktop"}}))}},[selected,seconds]);
  const toggleSaved=(id:string)=>setSaved(prev=>{const value=prev.includes(id)?prev.filter(x=>x!==id):[...prev,id];try{localStorage.setItem("1muslim:deepwatch-list",JSON.stringify(value))}catch{}return value});
    const platformFeed=tab==="Home"||tab==="For You"
    ?Array.from(new Map([...forYou,...filtered].filter(v=>!excludedIds.includes(v.videoId)&&(!debouncedSearch||[v.title,v.category,...(v.categories||[])].join(" ").toLowerCase().includes(debouncedSearch))).map(v=>[v.videoId,v] as const)).values())
    :filtered;
- return <main className={"deepwatch dwPlatform "+(deepWatchNight?"dwPlatformNight":"dwPlatformDay")+(tab==="Kids"?" dwKidsMode":"")}><style>{`.deepwatchInlinePlayIcon{display:inline-block;width:1.25em;height:1.25em;vertical-align:-.27em;flex-shrink:0;margin-right:2px}`}</style>
+ const homeSpotlight=heroSlides[heroIndex%Math.max(1,heroSlides.length)]||platformFeed[0]||fullCatalog.find(v=>!excludedIds.includes(v.videoId))||null;
+ const watched=fullCatalog.filter(v=>!excludedIds.includes(v.videoId)&&watchHistory[v.videoId]).sort((a,b)=>watchHistory[b.videoId].last-watchHistory[a.videoId].last).slice(0,8);
+ const homeRecent=watched.length?watched:platformFeed.filter(v=>v.videoId!==homeSpotlight?.videoId).slice(0,8);
+ const browseDeepWatch=(category:string)=>{
+  if(category==="Yaqeen"){setTab("Series");setSearch("Yaqeen")}
+  else if(category==="Turkish"){setTab("International");setSearch("");setInternationalGroup("Shows");setInternationalShow("Turkish Dramas")}
+  else if(category==="Shows"){setTab("Series");setSearch("")}
+  else {setTab(category as Tab);setSearch("")}
+  window.scrollTo({top:0,behavior:"smooth"});
+ };
+ return <main className={"deepwatch dwPlatform dwCinematicRebuild "+(deepWatchNight?"dwPlatformNight":"dwPlatformDay")+(tab==="Kids"?" dwKidsMode":"")+(introActive?" dwOpening":"")}><style>{`.deepwatchInlinePlayIcon{display:inline-block;width:1.25em;height:1.25em;vertical-align:-.27em;flex-shrink:0;margin-right:2px}`}</style>
   <header className="dwPlatformHeader">
-    <div className="dwPlatformTop">
-     <Link href="/search" className="dwPlatformBack" aria-label="Return to 1Muslim search home">‹</Link>
-     <Link href="/deepwatch" className="dwPlatformIdentity" onClick={()=>setTab("Home")} aria-label="DeepWatch home">
-      <span className="dwPlatformBrandMark" aria-hidden="true">▶</span><strong>DeepWatch</strong>
-     </Link>
-     <label className="dwPlatformSearch" htmlFor="dw-platform-search">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6"/><path d="m16 16 5 5"/></svg>
-      <input id="dw-platform-search" type="search" aria-label="Search DeepWatch videos" placeholder="Search videos" value={search} onChange={e=>setSearch(e.target.value)} />
-     </label>
-     <button type="button" className="dwPlatformTool" onClick={()=>setDeepWatchThemeMode(deepWatchNight?"day":"night")} aria-label={deepWatchNight?"Switch DeepWatch to day mode":"Switch DeepWatch to night mode"} title={deepWatchNight?"Day mode":"Night mode"}>
-      {deepWatchNight?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/></svg>:<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 1.5v3m0 15v3M1.5 12h3m15 0h3M4.6 4.6l2.2 2.2m10.4 10.4 2.2 2.2M19.4 4.6l-2.2 2.2M6.8 17.2l-2.2 2.2"/></svg>}
-     </button>
-     <Link href="/settings#notifications" className="dwPlatformTool" aria-label="Notification settings" title="Notifications">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M18 8a6 6 0 1 0-12 0c0 7-2 7-2 9h16c0-2-2-2-2-9M10 21h4"/></svg>
-     </Link>
-    </div>
-    <nav className="dwPlatformCategories" aria-label="Browse DeepWatch">
-     {(["Home","For You","Shorts","Movies","Series","Live","Documentaries","Kids","The Prophets","Qur’an","International","Somali","All Videos","My List","Classics"] as Tab[]).map(item=>
-      <button key={item} type="button" aria-current={tab===item?"page":undefined} onClick={()=>setTab(item)}>{item==="Home"?"All":item}</button>)}
-    </nav>
-   </header>
+   <Link href="/search" className="dwHeaderCenterBrand dwEntranceBrand" aria-label="1Muslim.Live search home">1Muslim<span>.Live</span></Link>
+   <div className="dwPlatformTop dwEntranceTop">
+    <Link href="/search" className="dwPlatformBack" aria-label="Return to 1Muslim Search Home">←</Link>
+    <Link href="/deepwatch" className="dwPlatformIdentity" onClick={()=>{setTab("Home");setSearch("")}} aria-label="DeepWatch home"><span className="dwPlatformBrandMark" aria-hidden="true">▶</span><strong>DeepWatch</strong></Link>
+    <button type="button" className="dwPlatformTool" onClick={()=>homeSpotlight?toggleSaved(homeSpotlight.videoId):setTab("My List")} aria-label={homeSpotlight?(saved.includes(homeSpotlight.videoId)?"Remove featured title from My List":"Add featured title to My List"):"Open My List"} aria-pressed={homeSpotlight? saved.includes(homeSpotlight.videoId):false}>{homeSpotlight&&saved.includes(homeSpotlight.videoId)?"✓":"＋"}</button>
+    <button type="button" className="dwPlatformTool" onClick={()=>{setTab("My List");setSearch("")}} aria-label="Open My List" title="My List"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4V3Z"/></svg></button>
+    <button type="button" className="dwPlatformTool" onClick={()=>setTopSettingsOpen(v=>!v)} aria-expanded={topSettingsOpen} aria-label="DeepWatch settings" title="Settings"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2.2 2.2m9.6 9.6L19 19M19 5l-2.2 2.2M5 19l2.2-2.2"/></svg></button>
+   </div>
+   <div className="dwPlatformSearch dwEntranceSearch" role="search">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6"/><path d="m16 16 5 5"/></svg>
+    <input id="dw-platform-search" type="search" aria-label="Search DeepWatch videos" placeholder="Search DeepWatch (movies, series, shows…)" value={search} onChange={e=>setSearch(e.target.value)}/>
+    <button type="button" className="dwSearchFilterButton" onClick={()=>setTopSettingsOpen(v=>!v)} aria-expanded={topSettingsOpen} aria-label="DeepWatch filters and appearance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/><circle cx="8" cy="6" r="2" fill="var(--dw-glass)"/><circle cx="16" cy="12" r="2" fill="var(--dw-glass)"/><circle cx="10" cy="18" r="2" fill="var(--dw-glass)"/></svg></button>
+   </div>
+   {topSettingsOpen&&<div className="dwTopSettings" role="group" aria-label="DeepWatch settings"><button type="button" onClick={()=>setDeepWatchThemeMode(deepWatchNight?"day":"night")}>{deepWatchNight?"Light appearance":"Dark appearance"}</button><button type="button" onClick={()=>{setTab("My List");setSearch("");setTopSettingsOpen(false)}}>My List</button><button type="button" onClick={()=>setTopSettingsOpen(false)}>Close</button></div>}
+   <nav className="dwPlatformCategories" aria-label="Browse DeepWatch">
+    {(["Home","For You","Shorts","Movies","Series","Live","Documentaries","Kids","The Prophets","Qur’an","International","Somali","All Videos","My List","Classics"] as Tab[]).map(item=><button key={item} type="button" aria-current={tab===item?"page":undefined} onClick={()=>{setTab(item);setTopSettingsOpen(false)}}>{item==="Home"?"All":item}</button>)}
+   </nav>
+  </header>
+   {tab==="Home"&&!debouncedSearch&&<DeepWatchCinematicHome
+    featured={homeSpotlight} recent={homeRecent} historyAvailable={watched.length>0} poster={image}
+    saved={Boolean(homeSpotlight&&saved.includes(homeSpotlight.videoId))}
+    onPlay={open} onDetails={setInfo} onSave={toggleSaved} onBrowse={browseDeepWatch}
+    onFeaturedStep={delta=>setHeroIndex(i=>(i+delta+Math.max(1,heroSlides.length))%Math.max(1,heroSlides.length))}
+    onTimedComments={video=>{open(video);setDiscussionTab("timed")}}/>}
    {tab!=="Qur’an"&&<DeepWatchVideoFeed videos={platformFeed} saved={saved} loading={libraryLoading}
-    heading={tab==="Home"?"For You":tab==="For You"?"Recommended for You":tab==="Shorts"?"Shorts":tab==="All Videos"?"All Videos":tab==="My List"?"Your List":tab}
+    heading={tab==="Home"?"More to Watch":tab==="For You"?"Recommended for You":tab==="Shorts"?"Shorts":tab==="All Videos"?"All Videos":tab==="My List"?"Your List":tab}
     description={tab==="Home"?"Watch films, episodes, creators and more — from the approved 1Muslim library.":tab==="Shorts"?"Verified short-form videos in the 1Muslim library.":undefined}
     shortsOnly={tab==="Shorts"} onPlay={open} onDetails={setInfo} onSave={toggleSaved}/>}
   {tab==="International"&&<section aria-label="International video categories" style={{padding:"12px 24px 4px"}}>
@@ -538,7 +603,7 @@ export default function DeepWatch(){
   <div className="deepwatchCollections">{(tab==="Classics"?collections:[]).map(collection=>collection.items.length>0&&<section key={collection.name} className="deepwatchRow"><div className="dwCollectionHeading"><h2>{collection.name} <span className="dwCollectionCount">· {collection.items.length.toLocaleString()} Titles</span></h2><button type="button" className="dwCollectionViewAll" onClick={()=>setRailLimits(prev=>({...prev,[collection.name]:collection.items.length}))}>View All <span aria-hidden="true">→</span></button></div><div className="deepwatchRail">{collection.items.slice(0,railLimits[collection.name]||20).map((v,index)=><button type="button" className="deepwatchTile dwEditorialTile dwUnifiedVideoCard" key={v.videoId} aria-label={"Open "+editorialTitle(v)} onClick={()=>setInfo(v)}><img src={image(v.videoId)} alt="" loading={index<3?"eager":"lazy"} fetchPriority={index===0?"high":"auto"} decoding="async"/><span>{editorialTitle(v)}</span><small>{group(v)}</small>{isGalleryAdmin&&<span role="button" tabIndex={0} onClick={e=>{e.stopPropagation();startEditing(v)}} onKeyDown={e=>{if(e.key==="Enter"){e.stopPropagation();startEditing(v)}}} style={{display:"inline-block",padding:"8px",color:"#d4c0ff",fontSize:12}}>✎ Edit</span>}</button>)}{collection.items.length>(railLimits[collection.name]||20)&&<DeepWatchRailSentinel key={collection.name} onApproach={()=>setRailLimits(prev=>({...prev,[collection.name]:Math.min(collection.items.length,(prev[collection.name]||20)+20)}))}/>}</div></section>)}</div>
   {editingVideo&&<div className="deepwatchInfoBackdrop" onClick={()=>!editBusy&&setEditingVideo(null)}><section className="deepwatchInfoSheet" role="dialog" aria-modal="true" aria-label="Edit video metadata" onClick={e=>e.stopPropagation()} style={{padding:24,maxWidth:520,margin:"auto",color:"#fff"}}><h2>Edit DeepWatch Video</h2><p style={{opacity:.65,fontSize:12}}>Original: {editingVideo.title}</p><label style={{display:"block",marginTop:18}}>Display Title<input value={editTitle} maxLength={110} onChange={e=>setEditTitle(e.target.value)} style={{display:"block",width:"100%",padding:12,marginTop:6,color:"#111"}}/></label><label style={{display:"block",marginTop:18}}>Categories (comma separated)<input value={editCategories} onChange={e=>setEditCategories(e.target.value)} style={{display:"block",width:"100%",padding:12,marginTop:6,color:"#111"}}/></label><label style={{display:"block",marginTop:18}}>Genres (comma separated)<input value={editGenres} onChange={e=>setEditGenres(e.target.value)} style={{display:"block",width:"100%",padding:12,marginTop:6,color:"#111"}}/></label>{editError&&<p role="alert" style={{color:"#ffaaaa"}}>{editError}</p>}<div style={{display:"flex",gap:12,marginTop:20}}><button type="button" disabled={editBusy} onClick={()=>setEditingVideo(null)}>Cancel</button><button type="button" disabled={editBusy||!editTitle.trim()} onClick={()=>void saveEditing()}>{editBusy?"Saving…":"Save Changes"}</button></div></section></div>}
   {info&&<div className="deepwatchInfoBackdrop" onClick={()=>setInfo(null)}><section className="deepwatchInfoSheet" role="dialog" aria-modal="true" aria-label={info.title} onClick={e=>e.stopPropagation()}><div className="deepwatchInfoHandle" aria-hidden="true"/><button type="button" className="deepwatchInfoClose" onClick={()=>setInfo(null)} aria-label="Close details">×</button><div className="deepwatchInfoArtwork"><img src={image(info.videoId)} alt="" /><div className="deepwatchInfoArtworkShade"/></div><div className="deepwatchInfoContent"><p className="deepwatchInfoEyebrow">DEEPWATCH · {group(info).toUpperCase()}</p><h2>{info.title}</h2><p className="deepwatchInfoMeta">{(info.categories||[]).join(" · ")}</p><div className="deepwatchInfoActions"><button type="button" className="deepwatchInfoPlay" onClick={()=>open(info)}><PlayIcon className="deepwatchInlinePlayIcon"/> Play</button><button type="button" onClick={()=>toggleSaved(info.videoId)}>{saved.includes(info.videoId)?"✓ In My List":"+ My List"}</button>{isGalleryAdmin&&<button type="button" disabled={hidingVideo} onClick={()=>void hideSubscriptionVideo(info)} aria-label="Hide video, reason subscription required">{hidingVideo?"Hiding…":"Hide Video · Subscription Required"}</button>}</div>{hideError&&<p role="alert">{hideError}</p>}<h3>Ratings &amp; Reviews</h3><DeepWatchReviews videoId={info.videoId}/><h3>{seriesKey(info.title)?"Episodes · In Order":"Selected Video"}</h3><div className="deepwatchInfoEpisodes">{orderedShowEpisodes(info).filter(v=>!excludedIds.includes(v.videoId)).slice(0,50).map((v,i)=><button type="button" key={v.videoId} className="deepwatchInfoEpisode" onClick={()=>open(v)}><img src={image(v.videoId)} alt="" loading="lazy"/><span><strong>{v.title}</strong><small>{seriesKey(info.title)?`Episode ${episodeOrder(v.title)===999?"Final":episodeOrder(v.title)}`:"Selected title"}</small></span><PlayIcon className="deepwatchInlinePlayIcon"/></button>)}</div></div></section></div>}
-  {selected&&<div className="deepwatchScreen dwRedesigned" role="dialog" aria-modal="true" aria-label={selected.title} onPointerMove={()=>setControlsVisible(true)} onClick={()=>setControlsVisible(true)}><div className="deepwatchScreenInner"><header className="deepwatchScreenTop dwCleanPlayerHeader"><button type="button" onClick={close} aria-label="Back">←</button><div className="dwCleanPlayerTitle" title={selected.title}>{selected.title}</div><button type="button" onClick={()=>toggleSaved(selected.videoId)} aria-label="My List">{saved.includes(selected.videoId)?"✓":"＋"}</button><button type="button" onClick={()=>setSettings(v=>!v)} aria-label="Settings">◈</button>{isGalleryAdmin&&<button type="button" className="dwAdminRemove" disabled={hidingVideo} onClick={()=>void (async()=>{const id=selected.videoId;await hideSubscriptionVideo(selected);if(id===selected.videoId)setSelected(null)})()} aria-label="Remove from DeepWatch">Remove</button>}</header><div className="deepwatchWatchCanvas"><div ref={theaterRef} className={"dwTheater"+(fullView?" dwTheaterExpanded":"")}><div className="deepwatchPlayer"><iframe key={selected.videoId} ref={player} title={selected.title} src={`https://www.youtube-nocookie.com/embed/${selected.videoId}?enablejsapi=1&autoplay=1&playsinline=1&controls=0&rel=0&start=${selected.startSeconds||0}`} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen/></div><button type="button" className="dwTheaterExit" onClick={toggleFullView} aria-label="Exit full view" title="Exit full view">✕ <span>Exit full view</span></button></div><CinemaControls playing={playing} expanded={fullView} visible={controlsVisible} onPrevious={()=>navigate(-1)} onRewind={()=>send("seekTo",[Math.max(0,seconds-10),true])} onTogglePlay={()=>{send(playing?"pauseVideo":"playVideo");setPlaying(!playing)}} onForward={()=>send("seekTo",[seconds+10,true])} onNext={next} onFullscreen={toggleFullView}/>{settings&&<div className="deepwatchSettings"><button type="button" onClick={()=>{setCaptions(!captions);send(captions?"unloadModule":"loadModule",["captions"])}}>Captions {captions?"On":"Off"}</button><button type="button" onClick={()=>send("setPlaybackRate",[1])}>Speed 1×</button></div>}<div className={"dwDiscussionRegion"+(discussionHidden&&playing?" dwDiscussionCollapsed":"")}><div className="dwDiscussionVisibility"><button type="button" onClick={()=>setDiscussionHidden(v=>!v)} aria-pressed={!discussionHidden}>{discussionHidden&&playing?"Show discussion":"◉ Visible"}</button></div><div className="dwDiscussionTabs" role="tablist" aria-label="Video discussion"><button type="button" role="tab" aria-selected={discussionTab==="timed"} onClick={()=>setDiscussionTab("timed")}>◉ Timed Comments</button><button type="button" role="tab" aria-selected={discussionTab==="review"} onClick={()=>setDiscussionTab("review")}>☆ Write a Review</button></div><div className="dwDiscussionPane" key={discussionTab}>{discussionTab==="timed"?<DeepWatchTimedComments videoId={selected.videoId} seconds={seconds}/>:<DeepWatchReviews videoId={selected.videoId} compose/>}</div></div><div className="dwLandscapeWatermark" aria-hidden="true">1Muslim</div></div></div></div>}
+  {selected&&<div className={"deepwatchScreen dwRedesigned dwHomeInspiredPlayer"+(!playerChromeVisible&&playing?" dwChromeHidden":"")} role="dialog" aria-modal="true" aria-label={selected.title} onPointerMove={e=>{if(e.pointerType==="mouse")revealPlayerChrome()}} onClick={revealPlayerChrome}><div className="deepwatchScreenInner"><div className="dwPlayerBrand">1Muslim<span>.Live</span></div><header className="deepwatchScreenTop dwCleanPlayerHeader"><button type="button" onClick={close} aria-label="Back to DeepWatch">←</button><div className="dwCleanPlayerTitle" title={selected.title}>DeepWatch · {selected.title}</div><button type="button" onClick={()=>toggleSaved(selected.videoId)} aria-label="My List">{saved.includes(selected.videoId)?"✓":"＋"}</button><button type="button" onClick={()=>setSettings(v=>!v)} aria-label="Settings">◈</button>{isGalleryAdmin&&<button type="button" className="dwAdminRemove" disabled={hidingVideo} onClick={()=>void (async()=>{const id=selected.videoId;await hideSubscriptionVideo(selected);if(id===selected.videoId)setSelected(null)})()} aria-label="Remove from DeepWatch">Remove</button>}</header><div className="dwPlayerSearch" role="search"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6"/><path d="m16 16 5 5"/></svg><input type="search" aria-label="Search DeepWatch while watching" placeholder="Search DeepWatch…" value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){setTab("All Videos");close()}}}/><button type="button" onClick={()=>{setTab("All Videos");close()}}>Results ↗</button></div><div className="deepwatchWatchCanvas"><div ref={theaterRef} className={"dwTheater"+(fullView?" dwTheaterExpanded":"")}><div className="deepwatchPlayer"><iframe key={selected.videoId} ref={player} title={selected.title} src={`https://www.youtube-nocookie.com/embed/${selected.videoId}?enablejsapi=1&autoplay=1&playsinline=1&controls=0&rel=0&start=${selected.startSeconds||0}`} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen/></div>{playing&&!playerChromeVisible&&<button type="button" className="dwTheaterWake" aria-label="Show player controls" title="Show playback controls" onClick={e=>{e.stopPropagation();revealPlayerChrome()}}/>}<button type="button" className="dwTheaterExit" onClick={toggleFullView} aria-label="Exit full view" title="Exit full view">✕</button></div><CinemaControls playing={playing} expanded={fullView} visible={controlsVisible||!playing||playerChromeVisible} onPrevious={()=>navigate(-1)} onRewind={()=>send("seekTo",[Math.max(0,seconds-10),true])} onTogglePlay={()=>{send(playing?"pauseVideo":"playVideo");setPlaying(!playing)}} onForward={()=>send("seekTo",[seconds+10,true])} onNext={next} onFullscreen={toggleFullView}/>{settings&&<div className="deepwatchSettings"><button type="button" onClick={()=>{setCaptions(!captions);send(captions?"unloadModule":"loadModule",["captions"])}}>Captions {captions?"On":"Off"}</button><button type="button" onClick={()=>send("setPlaybackRate",[1])}>Speed 1×</button></div>}<div className="dwPlayerInfoRow"><div><h2>{selected.title}</h2><p>{selected.category||"DeepWatch"} · 1Muslim.Live</p></div><button type="button" onClick={()=>toggleSaved(selected.videoId)} aria-pressed={saved.includes(selected.videoId)}>{saved.includes(selected.videoId)?"✓ In My List":"+ Add to List"}</button></div><div className={"dwDiscussionRegion"+(discussionHidden&&playing?" dwDiscussionCollapsed":"")}><div className="dwDiscussionVisibility"><button type="button" onClick={()=>setDiscussionHidden(v=>!v)} aria-pressed={!discussionHidden}>{discussionHidden&&playing?"Show discussion":"◉ Visible"}</button></div><div className="dwDiscussionTabs" role="tablist" aria-label="Video discussion"><button type="button" role="tab" aria-selected={discussionTab==="timed"} onClick={()=>setDiscussionTab("timed")}>◉ Timed Comments</button><button type="button" role="tab" aria-selected={discussionTab==="review"} onClick={()=>setDiscussionTab("review")}>☆ Write a Review</button></div><div className="dwDiscussionPane" key={discussionTab}>{discussionTab==="timed"?<DeepWatchTimedComments videoId={selected.videoId} seconds={seconds}/>:<DeepWatchReviews videoId={selected.videoId} compose/>}</div></div><div className="dwLandscapeWatermark" aria-hidden="true">1Muslim</div></div><section className="dwPlayerMore" aria-label="Related videos"><h3>Continue Watching DeepWatch</h3><div className="dwPlayerMoreRail">{platformFeed.filter(v=>v.videoId!==selected.videoId).slice(0,7).map(v=><button type="button" key={v.videoId} onClick={()=>open(v)} aria-label={"Play "+v.title}><img src={image(v.videoId)} alt="" loading="lazy"/><span>{v.title}</span></button>)}</div></section></div></div>}
  </main>;
 }
 

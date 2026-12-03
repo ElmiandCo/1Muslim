@@ -1,0 +1,103 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {hudHudCommandPassage,hudHudCommandFocusedPassage,hudHudCommandScrollDelta} from "../app/lib/hudhud-command-passage.ts";
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+
+test("Key Passages displays the COMPLETE real answer and highlights only the current sourced word",()=>{
+ const text="First, explore the original map.\n\nHowever, I do not have a map of California to display right now.\n\nA sourced link may help.";
+ const sentence="However, I do not have a map of California to display right now.";
+ const start=text.indexOf(sentence),end=start+sentence.length;
+ const scene={kind:"passage",fullText:text,range:{start,end},narration:sentence};
+ const cursor=sentence.indexOf("have")+3;
+ const view=hudHudCommandPassage(scene,cursor);
+ assert.ok(view);
+ assert.equal(view.text,text);
+ assert.equal(view.before+view.spoken+view.upcoming+view.after,text);
+ assert.equal(view.spoken,"have");
+ assert.equal(view.isFullAnswer,true);
+ assert.equal(view.start,start);
+ assert.equal(view.end,end);
+ assert.ok(view.before.includes("First, explore the original map."));
+ assert.ok(view.after.includes("A sourced link may help."));
+});
+test("Long answers follow exact word progress well past the previous 620-character excerpt limit",()=>{
+ const answer=("A long factual sentence for a careful reader. ").repeat(35);
+ const scene={kind:"passage",narration:answer,fullText:answer,range:{start:0,end:answer.length}};
+ const progress=hudHudCommandPassage(scene,850);
+ assert.ok(progress);
+ assert.equal(progress.before+progress.spoken+progress.upcoming+progress.after,answer);
+ assert.ok(progress.before.length>620);
+ assert.ok(progress.spoken.length>0);
+});
+test("Silent/no-scene and invalid offsets never invent text or mis-highlight",()=>{
+ assert.equal(hudHudCommandPassage(null,4),null);
+ const scene={kind:"passage",narration:"Real answer",fullText:"Not the same",range:{start:0,end:12}};
+ const view=hudHudCommandPassage(scene,8);
+ assert.equal(view?.isFullAnswer,false);
+ assert.equal(view?.before+view?.spoken+view?.upcoming,"Real answer");
+ assert.equal(hudHudCommandPassage(scene,-1)?.spoken,"");
+ assert.equal(hudHudCommandPassage(scene,Infinity)?.spoken,"");
+ assert.equal(hudHudCommandPassage(scene,999)?.text,"Real answer");
+ assert.equal(hudHudCommandPassage({kind:"image",narration:"Here is a cat."},10)?.isFullAnswer,false);
+});
+test("Autoscroll targets only the internal caption viewport, never the main page",()=>{
+ assert.equal(hudHudCommandScrollDelta(25,35,0,100),0);
+ assert.ok(hudHudCommandScrollDelta(102,120,0,100)>0);
+ assert.ok(hudHudCommandScrollDelta(-20,-10,0,100)<0);
+ assert.equal(hudHudCommandScrollDelta(10,12,10,10),0);
+ assert.equal(hudHudCommandScrollDelta(NaN,100,0,200),0);
+});
+test("Original glass card (not old full-screen UI or duplicate speech card) owns spoken highlights during image presentation",()=>{
+ const stack=read("app/search/SearchHudHudCardStack.tsx");
+ const styles=read("app/search/search-hudhud-cards.css");
+ const hook=read("app/components/useHudHudCardPositions.ts");
+ assert.match(stack,/data-command-passage=\{hasReply&&commandCenter\?"true":"false"\}/);
+ assert.match(stack,/className="shcVoiceCopy shcCommandCopy" ref=\{commandScroll\}/);
+ assert.match(stack,/hudHudCommandFocusedPassage\(scene,activeChar\)/);
+ assert.match(stack,/Math\.min\(scene\.narration\.length,storyboard\?\.activeChar\?\?0\)/);
+ assert.match(stack,/hudHudCommandScrollDelta\(/);
+ assert.match(stack,/onTouchStart=\{readerInteracted\}/);
+ assert.match(stack,/onPlayFrom\(storyboard\?\.sceneIndex\?\?0\)/);
+ assert.match(stack,/className="shcNarrationCursor"/);
+ assert.match(styles,/data-command-passage="true"\]\[data-presenting="true"\]>.shcStack/);
+ assert.match(styles,/\.shcStoryOverlay \.hldText\{\s*opacity:0!important;visibility:hidden!important/);
+ assert.match(styles,/data-command-center="true"\] \.shcNarratedFullText mark/);
+ assert.match(hook,/overlay&&kind==="text"&&root\.dataset\.commandPassage==="true"/);
+ assert.match(hook,/\.shcStack \.shcVoiceEntrance/);
+ assert.doesNotMatch(stack,/MediaRecorder|getUserMedia\(/);
+});
+test("Existing image/media story and security option rows remain mounted and independent",()=>{
+ const stack=read("app/search/SearchHudHudCardStack.tsx");
+ assert.match(stack,/<HudHudLayeredPresentation line=\{line\}/);
+ assert.match(stack,/shcPhotoEntrance/);
+ assert.match(stack,/shcTierChooser/);
+ assert.match(stack,/onDescribeMedia=\{onDescribeMedia\}/);
+ const styles=read("app/search/search-hudhud-cards.css");
+ assert.match(styles,/data-front="media"\]>.shcStack/);
+ assert.match(styles,/prefers-reduced-motion:reduce/);
+});
+
+test("Search Home never injects full article text into the 260-character spoken window",()=>{
+ const full=Array.from({length:42},(_,n)=>"Paragraph "+n+": More verified explanation for this speaker.").join("\n\n");
+ const answer="3. Teamwork: Lionesses hunt in coordinated groups. "+full;
+ const scene={kind:"passage",narration:answer,fullText:answer,
+  range:{start:0,end:answer.length}};
+ const start=hudHudCommandFocusedPassage(scene,0);
+ const middle=hudHudCommandFocusedPassage(scene,750);
+ const end=hudHudCommandFocusedPassage(scene,answer.length);
+ for(const item of [start,middle,end]){
+  assert.ok(item);
+  assert.equal(item.isFullAnswer,false);
+  assert.ok(item.text.length<=260);
+  assert.equal(item.after,"");
+  assert.ok(item.start>=0&&item.end<=answer.length);
+  assert.equal(item.before+item.spoken+item.upcoming,item.text);
+ }
+ assert.ok(middle.start>0,"progress follows the spoken paragraph");
+ assert.equal(hudHudCommandFocusedPassage(null,10),null);
+ const stack=read("app/search/SearchHudHudCardStack.tsx");
+ assert.match(stack,/hudHudCommandFocusedPassage\(scene,activeChar\)/);
+ assert.doesNotMatch(stack,/extraReading&&<p className="shcFurtherReading"/);
+ assert.match(stack,/Read full answer/);
+});

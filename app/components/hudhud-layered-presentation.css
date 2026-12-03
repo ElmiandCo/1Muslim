@@ -1,0 +1,901 @@
+/* Shared HudHud Home + Companion two-layer stage.
+   Media remains visible beneath the gently tilted narration card.
+   Tapping either surface brings it forward without restarting speech. */
+.hldDeck{
+ position:relative;isolation:isolate;width:100%;height:clamp(365px,53dvh,590px);
+ min-height:330px;margin:0 auto;overflow:visible;touch-action:pan-y;
+ --hld-ink:#203b37;color:var(--hld-ink);
+}
+.hldDeck *{box-sizing:border-box}
+.hldMedia,.hldText{
+ position:absolute;overflow:hidden;
+ box-shadow:0 20px 55px rgba(23,49,48,.16),0 2px 9px rgba(13,40,47,.06);
+ transition:transform .48s cubic-bezier(.2,.8,.2,1),opacity .42s ease,box-shadow .48s ease;
+ will-change:auto;
+}
+.hldMedia{
+ z-index:1;top:1%;right:1.5%;width:88%;height:77%;
+ border-radius:29px;background:linear-gradient(135deg,#e3f0ef,#bdcfcf);
+ cursor:pointer;
+}
+.hldMedia:focus-visible,.hldText:focus-visible{
+ outline:3px solid #277f7c;outline-offset:2px;
+}
+.hldMedia>img.hldPhoto{width:100%;height:100%;object-fit:cover;display:block;animation:hldSceneIn .5s ease both}
+.hldMedia:has(.hldCompass){overflow:auto;overscroll-behavior:contain;background:#fbfcf9;cursor:default}
+.hldCompass{height:100%;overflow-y:auto;overscroll-behavior:contain;padding:4px 6px 20px;scrollbar-width:thin}
+.hldCompass .qcnRoot{margin:0;max-width:none;width:100%;border:0;box-shadow:none}
+.hldCompass .qcnCompass{width:min(100%,360px)}
+.hldCredit{position:absolute;top:12px;right:14px;max-width:70%;
+ text-overflow:ellipsis;overflow:hidden;white-space:nowrap;font:600 10px/1.5 system-ui,sans-serif;
+ color:#fff;text-shadow:0 2px 7px #071e22b8}
+.hldMap,.hldVideo{width:100%;height:100%;position:relative;display:grid;place-items:center;background:#e4efee}
+.hldMap img,.hldVideo img{width:100%;height:100%;display:block;object-fit:contain}
+.hldMap a,.hldVideo a{position:absolute;bottom:15px;right:15px;border-radius:999px;
+ background:rgba(255,255,255,.96);box-shadow:0 5px 20px #0c342b25;
+ color:#205d55;text-decoration:none;font:650 12px/1.3 system-ui,sans-serif;padding:11px 15px}
+.hldVideo video{width:100%;height:100%;object-fit:contain;background:#131b23}
+.hldVideo>a{z-index:2}
+.hldMediaEmpty{height:100%;display:grid;place-items:center;
+ background:linear-gradient(140deg,#eaf6f3,#f8f9f7 65%,#cddbd6)}
+.hldMediaEmpty span{font:700 clamp(24px,4vw,37px)/1 system-ui,sans-serif;color:#326a60}
+.hldText{
+ z-index:2;left:1.5%;bottom:6.5%;width:78%;height:57%;
+ transform:rotate(-3deg);border-radius:24px;
+ background:rgba(255,255,254,.96);border:1px solid #e9efec;
+ display:flex;flex-direction:column;padding:clamp(15px,2vw,26px);
+ cursor:pointer;
+}
+.hldText header{display:flex;align-items:center;gap:10px;flex:0 0 auto;color:#287465;
+ font:750 10px/1.45 system-ui,sans-serif;letter-spacing:.16em}
+.hldWave{font-size:19px;line-height:1;letter-spacing:0;opacity:.7}
+.hldTextScroll{flex:1;min-height:0;margin-top:9px;overflow:auto;
+ overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;
+ cursor:text}
+.hldTextScroll p{margin:0!important;color:#263e39;font:550 clamp(17px,2.65vw,26px)/1.48 system-ui,sans-serif!important;
+ white-space:pre-wrap;overflow-wrap:anywhere;letter-spacing:-.023em}
+.hldTextScroll mark{background:rgba(100,178,146,.27);border-radius:3px;color:inherit}
+.hldTextScroll a{display:inline-block;color:#276f64;margin-top:10px;font:650 12px/1.5 system-ui,sans-serif}
+.hldVerse p{font-family:Georgia,serif!important;text-align:center;direction:rtl;
+ font-size:clamp(25px,4.5vw,37px)!important;line-height:1.8!important;
+ margin:4px 0 10px!important}
+.hldVerse small,.hldSource{display:block;font:650 10px/1.5 system-ui,sans-serif;
+ color:#63847b;letter-spacing:.035em;margin-bottom:8px}
+.hldVerse+p{font-family:Georgia,serif!important;font-weight:400!important;font-style:italic}
+.hldDeck[data-front="media"] .hldMedia{z-index:3;transform:translate(-1%,4%) scale(1.01);
+ box-shadow:0 24px 65px rgba(18,43,38,.21)}
+.hldDeck[data-front="media"] .hldText{z-index:1;transform:translate(2%,-2%) rotate(-5deg);opacity:.96}
+.hldDeck[data-front="text"] .hldText{z-index:3;transform:rotate(-3deg) translateY(-2px);
+ box-shadow:0 25px 62px rgba(22,47,44,.2)}
+.hldDeck[data-front="text"] .hldMedia{transform:translateX(1%);opacity:.96}
+.hldTransport{position:absolute;z-index:6;bottom:-3px;left:50%;transform:translateX(-50%);
+ display:flex;align-items:center;gap:4px;padding:4px 6px;border-radius:999px;
+ border:1px solid rgba(174,199,190,.63);background:rgba(250,252,250,.94);
+ box-shadow:0 4px 19px rgba(24,45,38,.1);
+ -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+}
+.hldTransport button{display:flex;align-items:center;justify-content:center;gap:6px;
+ min-width:41px;min-height:41px;padding:7px 11px;border:0;border-radius:999px;
+ background:transparent;color:#356d61;font:720 16px/1 system-ui,sans-serif;cursor:pointer}
+.hldTransport button span{font-size:11px;letter-spacing:.02em}
+.hldTransport button:hover{background:#e9f3ef}
+.hldTransport button:disabled{opacity:.32;cursor:default}
+.hldTransport button:focus-visible{outline:2px solid #288370;outline-offset:1px}
+.hldSrOnly{position:absolute;overflow:hidden;width:1px;height:1px;padding:0;margin:-1px;
+ border:0;clip:rect(0,0,0,0);white-space:nowrap}
+@keyframes hldSceneIn{from{opacity:.3;filter:blur(8px)}to{opacity:1;filter:none}}
+@media(max-width:650px){
+ .hldDeck{height:clamp(385px,55dvh,515px)}
+ .hldMedia{width:95%;right:0;height:73%;border-radius:23px}
+ .hldText{left:0;bottom:7.5%;width:84%;height:55%;padding:14px 15px;border-radius:20px}
+ .hldTextScroll p{font-size:clamp(15px,4vw,19px)!important;line-height:1.42!important}
+ .hldVerse p{font-size:clamp(22px,6vw,30px)!important}
+ .hldTransport button{min-width:40px;min-height:40px}
+ .hldCompass{padding:0 3px 14px}
+ .hldCompass .qcnRoot{padding:10px 7px}
+ .hldCompass .qcnCompass{width:min(100%,310px)}
+}
+@media(max-width:365px){.hldText{width:89%}.hldTextScroll p{font-size:15px!important}}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .hldDeck .hldMedia,.hldDeck .hldText,.hldDeck .hldPhoto{transition:none!important;animation:none!important}
+}
+@media(forced-colors:active){.hldMedia,.hldText,.hldTransport{border:2px solid CanvasText;background:Canvas;color:CanvasText;box-shadow:none}}
+/* Render inside the Home's existing staging region without its old card collision. */
+.shcStack.shcLayeredActive{pointer-events:auto;height:clamp(365px,53dvh,590px)!important;
+ margin-bottom:20px!important}
+.shcStack.shcLayeredActive>.hldDeck{height:100%}
+.hudFocusCard.hudDualLayeredStage{width:min(960px,100%);padding:8px 12px 17px;
+ overflow:visible;max-height:100%;box-shadow:none;background:transparent}
+.hudDualLayeredStage>.hldDeck{height:min(61dvh,650px);min-height:350px}
+@media(max-width:650px){
+ .shcStack.shcLayeredActive{height:clamp(385px,55dvh,515px)!important}
+ .hudFocusCard.hudDualLayeredStage{padding:8px 4px 16px;overflow:visible}
+ .hudDualLayeredStage>.hldDeck{height:min(58dvh,540px)}
+}
+
+.hldAvatar{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;background:linear-gradient(135deg,#ecf4f1,#cfdcd5);color:#294b42;border:0;cursor:pointer}
+.hldAvatar img{width:clamp(100px,28%,205px);height:auto;aspect-ratio:1;object-fit:cover;border-radius:50%;box-shadow:0 5px 23px #19352c32}
+.hldAvatar>span{display:grid;place-items:center;width:clamp(110px,32%,200px);aspect-ratio:1;border-radius:50%;background:#305c54;color:#fff;font:bold clamp(28px,5vw,70px)/1 system-ui,sans-serif}
+.hldAvatar strong{font:720 clamp(14px,2.4vw,22px)/1.3 system-ui,sans-serif}
+.hldAvatar small{font:500 12px/1.3 system-ui,sans-serif}
+.hldAvatar:focus-visible{outline:3px solid #277f7c;outline-offset:-5px}
+
+/* Autonomous media director: unobstructed sourced image above compact narration. */
+.hldMedia{top:0;left:1%;right:auto;width:98%;height:78%}
+.hldText{bottom:6%;left:3%;width:94%;height:34%;transform:rotate(-1deg);padding:13px 18px}
+.hldDeck[data-front="text"] .hldText{transform:rotate(-1deg) translateY(-2px)}
+.hldDeck[data-front="media"] .hldText{transform:translate(0,0) rotate(-1deg)}
+.hldMediaBadge{
+ position:absolute;z-index:7;top:11px;right:12px;max-width:55%;
+ padding:7px 10px;border-radius:999px;background:#142b2ebc;color:#fff;
+ font:690 10px/1.25 system-ui,sans-serif;text-shadow:0 1px 2px #0004
+}
+.hldMediaNavigation{
+ position:absolute;z-index:7;top:10px;left:10px;
+ max-width:65%;display:flex;flex-wrap:wrap;align-items:center;gap:4px;
+ background:#fbfffbe8;border:1px solid #ffffff93;border-radius:999px;
+ box-shadow:0 6px 16px #0a282533;padding:3px 5px;
+ -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)
+}
+.hldMediaNavigation button{
+ min-width:27px;min-height:28px;padding:4px 8px;border-radius:999px;
+ border:0;background:transparent;color:#174b44;cursor:pointer;
+ font:710 11px/1.2 system-ui,sans-serif
+}
+.hldMediaNavigation button:hover{background:#dceee8}
+.hldMediaNavigation button:disabled{opacity:.3;cursor:default}
+.hldMediaNavigation span{font:650 10px/1.2 system-ui,sans-serif;color:#31564f}
+.hldTripleGallery{
+ position:absolute;inset:0;display:grid;
+ grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;
+ gap:6px;background:#e3ece8
+}
+.hldTripleGallery img{width:100%;height:100%;min-width:0;min-height:0;object-fit:cover}
+.hldTripleGallery img:first-child{grid-column:1;grid-row:1/span 2}
+.hldTripleGallery img:nth-child(2){grid-column:2;grid-row:1}
+.hldTripleGallery img:nth-child(3){grid-column:2;grid-row:2}
+.hldTripleGallery.tallRight img:first-child{grid-column:2}
+.hldTripleGallery.tallRight img:nth-child(2),.hldTripleGallery.tallRight img:nth-child(3){grid-column:1}
+.hldVideo iframe{width:100%;height:100%;border:0;background:#0e1f23}
+.hldVideo>img{object-fit:cover;filter:brightness(.75)}
+.hldPlayVideo{
+ position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+ background:#fffffff0;color:#1a5b51;border:0;border-radius:999px;
+ box-shadow:0 8px 30px #071b2447;cursor:pointer;
+ font:730 14px/1.2 system-ui,sans-serif;padding:15px 22px
+}
+.hldVideo>a{bottom:10px;right:10px;font-size:11px;padding:8px 12px}
+.hldMediaEmpty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#fafdfc}
+.hldMediaEmpty img{width:min(34%,170px);height:45%;object-fit:contain;filter:drop-shadow(0 4px 15px #185a6c2a)}
+.hldMediaEmpty small{color:#3e7b76;font:690 12px/1.3 system-ui,sans-serif}
+.hldMediaInfo{
+ position:absolute;z-index:10;top:4%;right:3%;width:min(90%,350px);
+ max-height:69%;overflow-y:auto;padding:16px 18px 18px;
+ background:#fffffff5;border:1px solid #d2e5df;border-radius:20px;
+ box-shadow:0 14px 50px #0d2e3657;color:#203e36;
+ -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)
+}
+.hldMediaInfo strong{font:750 14px/1.4 system-ui,sans-serif}
+.hldMediaInfo p{font:510 12px/1.58 system-ui,sans-serif;margin:12px 0;color:#426058}
+.hldMediaInfo .hldMediaClose{float:right;border:0;background:transparent;
+ color:#41635b;cursor:pointer;font-size:24px;line-height:1}
+.hldMediaSpeak{border:1px solid #a4cbbb;border-radius:999px;
+ background:#e9f6f0;color:#245e53;padding:10px 14px;
+ cursor:pointer;font:700 12px/1.3 system-ui,sans-serif}
+.hldDeck button:focus-visible{outline:3px solid #238976;outline-offset:1px}
+@media(max-width:650px){
+ .hldMedia{left:0;width:100%;height:77%;top:0}
+ .hldText{left:2%;bottom:7%;width:96%;height:33%;padding:12px 14px}
+ .hldMediaBadge{top:8px;right:8px;max-width:54%;font-size:9px}
+ .hldMediaNavigation{top:8px;left:8px;max-width:63%}
+ .hldMediaNavigation span{font-size:9px}
+ .hldMediaInfo{width:94%;right:3%;top:3%;max-height:70%}
+}
+
+.hldMediaCatalog{padding-left:19px;margin:9px 0 13px;display:flex;flex-direction:column;gap:9px}
+.hldMediaCatalog li{font:510 11px/1.45 system-ui,sans-serif;color:#36574d;overflow-wrap:anywhere}
+.hldMediaCatalog a{display:inline-block;margin-left:7px;color:#1c7c70;text-decoration:underline;text-underline-offset:2px;font-weight:700}
+.hldMediaInfo{max-height:74%;scrollbar-width:thin}
+
+/* HudHud Alive: the avatar is a small ambient companion in the upper-right.
+ * No number badge, no center bird and no floating Pause/Media tab. */
+.hldDeck .hldCornerBird{
+ position:absolute;z-index:9;top:9px;right:9px;width:52px;height:52px;
+ display:grid;place-items:center;overflow:hidden;border:1px solid #ffffffd9;
+ border-radius:50%;padding:5px;background:rgba(255,255,255,.82);
+ box-shadow:0 6px 24px #123b4d34;cursor:pointer;
+ -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+ transition:transform .26s ease,box-shadow .26s ease;
+}
+.hldDeck .hldCornerBird img{
+ display:block;width:100%;height:100%;object-fit:contain;
+ border-radius:50%;pointer-events:none;
+}
+.hldDeck .hldCornerBird:hover{transform:scale(1.06);box-shadow:0 8px 24px #143e4c46}
+.hldDeck .hldCornerBird:focus-visible{outline:3px solid #24937d;outline-offset:3px}
+/* Let a real photo or native visual own the canvas. Narration hugs the bottom
+ * without sitting across the subject's face. */
+.hldDeck[data-media="topic"] .hldMedia,
+.hldDeck[data-media="verse"] .hldMedia,
+.hldDeck[data-media="photo"] .hldMedia,
+.hldDeck[data-media="video"] .hldMedia,
+.hldDeck[data-media="map"] .hldMedia,
+.hldDeck[data-media="qibla"] .hldMedia,
+.hldDeck[data-media="avatar"] .hldMedia{
+ top:0;left:0;right:auto;width:100%;height:77%;border-radius:24px;
+ transform:none!important;opacity:1!important;
+}
+.hldDeck[data-media]:not([data-media="none"]) .hldText{
+ z-index:4;bottom:2%;left:2%;top:auto;width:96%;height:29%;
+ min-height:108px;max-height:none;transform:none!important;
+ border-radius:21px;padding:12px 15px;
+ box-shadow:0 9px 30px #163d3433;
+ opacity:1!important;
+}
+.hldDeck[data-media]:not([data-media="none"]) .hldTextScroll{
+ margin-top:6px;overscroll-behavior:contain;
+}
+.hldDeck[data-media]:not([data-media="none"]) .hldTextScroll p{
+ font-size:clamp(15px,2.7vw,20px)!important;line-height:1.38!important;
+}
+.hldDeck[data-media]:not([data-media="none"]) .hldText header{
+ font-size:10px;letter-spacing:.1em;
+}
+.hldDeck[data-media]:not([data-media="none"]) .hldCornerBird{
+ top:9px;right:9px;
+}
+/* When no image passes relevance checks, don't waste half the phone screen
+ * displaying a huge brand mark or falsely claiming a photograph exists. */
+.hldDeck[data-media="none"]{
+ height:auto!important;min-height:125px!important;padding:15px 0 0;
+}
+.hldDeck[data-media="none"] .hldMedia{display:none}
+.hldDeck[data-media="none"] .hldText{
+ position:relative;inset:auto!important;width:100%;height:auto;
+ min-height:122px;max-height:265px;transform:none!important;
+ border-radius:23px;padding:17px 68px 16px 19px;opacity:1!important;
+}
+.hldDeck[data-media="none"] .hldTextScroll{min-height:48px;max-height:195px}
+.hldDeck[data-media="none"] .hldTextScroll p{
+ font-size:clamp(16px,2.8vw,22px)!important;line-height:1.4!important;
+}
+.hldDeck[data-media="none"] .hldCornerBird{
+ top:13px;right:12px;width:45px;height:45px;
+}
+.shcStack.shcLayeredActive:has(>.hldDeck[data-media="none"]){
+ height:auto!important;min-height:125px!important;margin-bottom:15px!important;
+}
+.hudFocusCard.hudDualLayeredStage:has(>.hldDeck[data-media="none"]){
+ min-height:0!important;height:auto!important;max-height:none!important;
+}
+.hudDualLayeredStage>.hldDeck[data-media="none"]{height:auto!important;min-height:125px!important}
+/* A small edge action for videos only—not a swipe tab or floating toolbar. */
+.hldDeck .hldVideoChip{
+ position:absolute;z-index:8;top:11px;left:11px;
+ min-height:32px;padding:7px 12px;border:1px solid #ffffffab;
+ border-radius:999px;background:#fffffff0;color:#245f55;cursor:pointer;
+ font:720 12px/1.2 system-ui,sans-serif;box-shadow:0 4px 14px #142d3032;
+}
+.hldDeck .hldVideoChip:focus-visible{outline:3px solid #217b70;outline-offset:2px}
+.hldDeck .hldMediaInfo{z-index:12;top:66px;right:10px;max-height:65%}
+@media(max-width:650px){
+ .hldDeck .hldCornerBird{width:48px;height:48px;right:8px;top:8px}
+ .hldDeck[data-media]:not([data-media="none"]) .hldMedia{
+  height:76%;border-radius:22px
+ }
+ .hldDeck[data-media]:not([data-media="none"]) .hldText{
+  bottom:3%;height:31%;min-height:110px;
+  padding:11px 14px;border-radius:19px
+ }
+ .hldDeck[data-media]:not([data-media="none"]) .hldTextScroll p{
+  font-size:clamp(15px,3.8vw,18px)!important
+ }
+ .hldDeck[data-media="none"] .hldText{
+  width:100%;min-height:112px;padding:14px 66px 15px 15px
+ }
+ .hldDeck[data-media="none"] .hldCornerBird{
+  width:43px;height:43px;right:11px;top:12px
+ }
+ .hldDeck .hldMediaInfo{top:61px;right:7px;max-height:71%}
+}
+@media(prefers-reduced-motion:reduce){
+ .hldDeck .hldCornerBird{transition:none!important}
+}
+
+.hldVideoPosterPlaceholder{position:absolute;inset:0;display:grid;place-items:center;padding:36px;
+ background:linear-gradient(145deg,#133b47,#236976 55%,#153d54);color:#e7ffff;text-align:center}
+.hldVideoPosterPlaceholder strong{font:730 clamp(16px,2.8vw,25px)/1.3 system-ui,sans-serif;
+ max-width:90%;text-shadow:0 3px 12px #071f36}
+
+/* Qur'an slide uses the existing verified HudHud verse typography, never a
+ * generic mosque/AI-generated historical photo. Arabic precedes translation. */
+.hldQuranArt{position:relative;isolation:isolate;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;
+ justify-content:flex-start;gap:5px;padding:clamp(13px,3vw,23px) clamp(15px,4vw,34px);
+ background:radial-gradient(ellipse at 50% 12%,#fffef6 0%,#fbf5e5 50%,#e8ddc8 100%);
+ border:1px solid #b8a27070;overflow:auto;overscroll-behavior:contain;color:#28463d;
+ scrollbar-width:thin;text-align:center}
+.hldQuranArt::before{content:"";position:absolute;inset:9px;pointer-events:none;
+ border:1px solid #b49c6947;border-radius:12px}
+.hldQuranKicker{position:relative;z-index:1;font-family:serif;font-size:clamp(16px,2.8vw,23px);
+ line-height:1.5;color:#81714d;letter-spacing:.035em;flex:0 0 auto}
+.hldQuranArt .hudVerseCard{position:relative;z-index:1;display:flex;flex-direction:column;
+ align-items:center;justify-content:flex-start;width:100%;max-width:690px;min-height:0;
+ padding:4px 8px 18px;gap:6px;color:inherit;text-decoration:none;background:transparent;
+ box-shadow:none;border:0;overflow:visible}
+.hldQuranArt .hudVerseAccessLabel{font-size:10px;color:#847554;font-weight:750;letter-spacing:.12em}
+.hldQuranArt .hudVerseArabic{font-family:"Amiri","Noto Naskh Arabic","Traditional Arabic",Georgia,serif;
+ font-size:clamp(23px,4.2vw,36px);font-weight:600;line-height:1.85;
+ display:block;direction:rtl;text-align:center;width:100%;white-space:normal;
+ unicode-bidi:plaintext;color:#1d614b;text-wrap:pretty}
+.hldQuranArt .hudVerseEnglish{font:450 clamp(12px,1.95vw,17px)/1.5 Georgia,serif;
+ font-style:italic;color:#344c43;margin:0 auto;max-width:660px;text-align:center}
+.hldQuranArt .hudVerseTranslationCredit{font-size:10px;color:#7f725e}
+.hldQuranArt .hudVerseCard em{font:650 10px/1.4 system-ui,sans-serif;
+ font-style:normal;color:#5a856f}
+.hldQuranArt .hudWordSpoken{background:rgba(134,196,164,.36);border-radius:3px}
+.hldText{cursor:pointer}
+.hldText .hldNarrationToggle{margin-left:auto;white-space:nowrap;color:#668c7b;
+ font:700 10px/1.25 system-ui,sans-serif;letter-spacing:0}
+.hldDeck .hldText:focus-visible{outline:2px solid #20856b;outline-offset:3px}
+@media(max-width:650px){
+ .hldQuranArt{padding:12px 12px 18px}
+ .hldQuranArt .hudVerseArabic{font-size:clamp(21px,5.3vw,30px);line-height:1.7}
+ .hldQuranArt .hudVerseEnglish{font-size:clamp(12px,3vw,15px)}
+}
+@media(prefers-reduced-motion:reduce){.hldQuranArt .hudWordSpoken{transition:none}}
+
+/* Source-safe editorial fallback: never fill a cheetah/constitution story with
+ * a dog or an unrelated Prophet video to maintain a photograph quota. */
+.hldTopicCanvas{position:relative;isolation:isolate;display:flex;flex-direction:column;
+ align-items:center;justify-content:center;gap:clamp(12px,2.5vw,23px);overflow:hidden;
+ height:100%;width:100%;padding:24px;text-align:center;color:#e6f8ef;
+ background:radial-gradient(circle at 20% 17%,#406b6b 0%,transparent 38%),
+  radial-gradient(circle at 81% 78%,#345e86 0%,transparent 43%),
+  linear-gradient(130deg,#112b36,#193d42 57%,#1a2d40)}
+.hldTopicCanvas::before{content:"";position:absolute;inset:-36%;pointer-events:none;
+ background:repeating-radial-gradient(circle at 50% 50%,transparent 0,transparent 37px,#ffffff0a 38px,#ffffff0a 39px);
+ animation:hldTopicDrift 22s linear infinite}
+.hldTopicCanvas::after{content:"";position:absolute;inset:16px;border:1px solid #e0f0e22c;
+ border-radius:14px;pointer-events:none}
+.hldTopicCanvas>*{position:relative;z-index:1}
+.hldTopicKicker{font:750 clamp(9px,1.6vw,12px)/1.4 system-ui,sans-serif;letter-spacing:.24em;color:#c6d9cc}
+.hldTopicCanvas strong{font:650 clamp(31px,7vw,62px)/1.07 Georgia,serif;max-width:95%;
+ text-transform:capitalize;letter-spacing:-.025em;text-wrap:balance}
+.hldTopicCaption{font:520 clamp(11px,1.8vw,14px)/1.4 system-ui,sans-serif;letter-spacing:.01em;color:#d0e2df}
+@keyframes hldTopicDrift{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.hldTopicCanvas::before{animation:none}}
+
+/* Keep Resume/Pause clear of the HudHud corner bird on text-only cards. */
+.hldDeck[data-media="none"] .hldNarrationToggle{margin-right:clamp(18px,6vw,51px)}
+@media(max-width:420px){.hldDeck[data-media="none"] .hldNarrationToggle{margin-right:35px}}
+
+/* A quiet accuracy correction beside the image's actual source. It never
+   overlays the photograph or the narration. */
+.hldMediaCatalog .hldMediaReject{
+ display:inline-block;margin-left:8px;border:1px solid #d7e4de;border-radius:999px;
+ background:#fff;color:#63776f;font:650 10px/1.3 system-ui,sans-serif;
+ padding:5px 9px;cursor:pointer;white-space:nowrap;
+}
+.hldMediaCatalog .hldMediaReject:hover,.hldMediaCatalog .hldMediaReject:focus-visible{
+ border-color:#38695b;color:#254f41;outline-offset:2px;
+}
+
+
+/* HudHud 3.1: three cards, never an empty media scene.
+ * Keep the original spoken narration card and verified verse artwork intact. */
+.hldDeck{height:clamp(355px,50dvh,510px);min-height:355px}
+.hldDeck .hldMedia,.hldDeck[data-media]:not([data-media="none"]) .hldMedia{
+ top:1%;left:auto;right:1%;width:94%;height:63%;border-radius:24px;
+ transform:none!important;opacity:1!important;background:#ece6fa;
+}
+.hldDeck .hldText,.hldDeck[data-media]:not([data-media="none"]) .hldText{
+ z-index:5;top:auto;left:2%;bottom:2%;width:96%;height:34%;min-height:106px;
+ padding:13px 16px;border-radius:23px;transform:none!important;
+ background:rgba(255,255,254,.98);opacity:1!important;
+ box-shadow:0 12px 32px #2d245d25;
+}
+.hldDeck .hldContextCard{
+ position:absolute;z-index:4;top:39%;left:2%;width:84%;min-height:86px;max-height:24%;
+ display:flex;flex-direction:column;gap:4px;overflow:auto;
+ border:1px solid #fffdf6bd;border-radius:20px;
+ padding:10px 14px;background:rgba(255,255,255,.94);
+ box-shadow:0 10px 35px #211d5130;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+ color:#253f43;pointer-events:none;overscroll-behavior:contain;
+ animation:hldContextArrive .48s ease both;
+}
+.hldContextLabel{font:780 10px/1.3 system-ui,sans-serif;letter-spacing:.13em;color:#6c5893}
+.hldImageDescription{font:700 11px/1.28 system-ui,sans-serif;color:#45655d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hldContextCard p{margin:0;max-width:100%;font:600 clamp(12px,2.1vw,15px)/1.4 system-ui,sans-serif;
+ overflow-wrap:anywhere;color:#304f4a}
+.hldContextCard mark{background:#cde8db99;color:inherit;border-radius:3px}
+.hldContextCard small{font:540 10px/1.35 system-ui,sans-serif;color:#76717f}
+.hldBirdCanvas{height:100%;width:100%;position:relative;overflow:hidden;
+ display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;
+ background:radial-gradient(ellipse at 72% 20%,#fdfdfd 3%,#e9dcfa 38%,#c5b6eb 77%,#9581c2 110%)}
+.hldBirdCanvas::before{content:"";position:absolute;width:63%;aspect-ratio:1;border-radius:50%;
+ background:#ffffffb6;filter:blur(36px);pointer-events:none}
+.hldBirdCanvas img{width:min(45%,185px);height:min(70%,225px);object-fit:contain;position:relative;
+ filter:drop-shadow(0 13px 22px #513d7b38);animation:hldBirdFloat 5.8s ease-in-out infinite}
+.hldBirdCanvas span{position:relative;font:760 clamp(9px,1.8vw,12px)/1.3 system-ui,sans-serif;
+ color:#574580;letter-spacing:.18em;text-align:center}
+.hldExpandGallery{position:absolute;z-index:9;left:12px;top:12px;min-height:36px;
+ border:1px solid #ffffffe8;border-radius:999px;
+ background:#fffffff2;color:#315b55;cursor:pointer;padding:8px 14px;
+ box-shadow:0 3px 15px #1a35553a;font:750 11px/1.25 system-ui,sans-serif}
+.hldExpandGallery:focus-visible{outline:3px solid #5b539c;outline-offset:3px}
+.hldDeck[data-expanded="true"]{height:clamp(490px,77dvh,780px)}
+.hldDeck[data-expanded="true"] .hldMedia,.hldDeck[data-expanded="true"][data-media] .hldMedia{height:77%!important;width:100%;right:0}
+.hldDeck[data-expanded="true"] .hldContextCard{display:none}
+.hldDeck[data-expanded="true"] .hldText,.hldDeck[data-expanded="true"][data-media] .hldText{height:25%!important}
+@keyframes hldBirdFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@keyframes hldContextArrive{from{opacity:0;transform:translateY(11px)}to{opacity:1;transform:none}}
+.shcStack.shcLayeredActive{height:clamp(355px,50dvh,510px)!important}
+.shcStack.shcLayeredActive:has(>.hldDeck[data-expanded="true"]){height:clamp(490px,77dvh,780px)!important}
+.hudDualLayeredStage>.hldDeck{height:clamp(355px,50dvh,510px);min-height:355px}
+.hudDualLayeredStage>.hldDeck[data-expanded="true"]{height:clamp(490px,77dvh,780px)}
+@media(max-width:650px){
+ .hldDeck,.shcStack.shcLayeredActive{height:clamp(360px,51dvh,475px)!important}
+ .hldDeck .hldMedia,.hldDeck[data-media]:not([data-media="none"]) .hldMedia{
+  left:auto;right:0;width:96%;height:62%;top:0;border-radius:21px}
+ .hldDeck .hldText,.hldDeck[data-media]:not([data-media="none"]) .hldText{
+  left:1%;bottom:1%;width:98%;height:35%;min-height:115px;padding:11px 13px;border-radius:19px}
+ .hldDeck .hldContextCard{top:37%;left:1%;width:87%;max-height:26%;padding:9px 12px;border-radius:16px}
+ .hldContextCard p{font-size:12px}
+ .hldBirdCanvas img{width:min(48%,165px)}
+ .hldDeck[data-expanded="true"],.shcStack.shcLayeredActive:has(>.hldDeck[data-expanded="true"]){height:clamp(490px,78dvh,740px)!important}
+ .hudDualLayeredStage>.hldDeck{height:clamp(360px,51dvh,475px)}
+ .hudDualLayeredStage>.hldDeck[data-expanded="true"]{height:clamp(490px,78dvh,740px)}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .hldBirdCanvas img,.hldContextCard{animation:none!important}
+}
+@media(forced-colors:active){
+ .hldBirdCanvas,.hldContextCard{background:Canvas;color:CanvasText;border:2px solid CanvasText}
+}
+
+/* A silent approved video never renders an empty dark poster. */
+.hldVideoPosterPlaceholder{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:13px}
+.hldVideoPosterPlaceholder .hldVideoBirdFallback{width:min(36%,120px);height:min(42%,125px);object-fit:contain;filter:drop-shadow(0 10px 16px #0005)}
+
+/* Desktop and mobile: once HudHud completes the narrated sequence, the
+   presentation sheds its temporary chrome. The words, verified photograph,
+   bird control, replay control and any DeepWatch actions stay interactive.
+   Pause and resumed playback keep the visible card instead of disappearing. */
+.hldDeck[data-resting="true"] .hldText,
+.hldDeck[data-resting="true"][data-media] .hldText{
+ border-color:transparent!important;
+ box-shadow:none!important;
+ background:rgba(255,255,255,.84)!important;
+ transition:border-color 1.15s ease .3s,box-shadow 1.15s ease .3s,
+  background-color 1.15s ease .3s,transform .48s ease!important;
+}
+.hldDeck[data-resting="true"] .hldMedia,
+.hldDeck[data-resting="true"][data-media] .hldMedia{
+ box-shadow:none!important;
+ border-color:transparent!important;
+ transition:box-shadow 1.2s ease .3s,border-color 1.2s ease .3s,
+  transform .48s ease!important;
+}
+.hldDeck[data-resting="true"] .hldContextCard{
+ border-color:transparent!important;box-shadow:none!important;
+ background:rgba(255,255,255,.72)!important;
+ transition:border-color 1.1s ease .35s,box-shadow 1.1s ease .35s,
+  background-color 1.1s ease .35s!important;
+}
+.hldDeck .hldText header strong,.hldDeck .hldText .hldWave{
+ transition:opacity .95s ease .35s;
+}
+.hldDeck[data-resting="true"] .hldText header strong,
+.hldDeck[data-resting="true"] .hldText .hldWave{opacity:0;pointer-events:none}
+.hldDeck[data-resting="true"] .hldText .hldNarrationToggle{
+ opacity:1!important;pointer-events:auto;
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .hldDeck[data-resting="true"] .hldText,
+ .hldDeck[data-resting="true"] .hldMedia,
+ .hldDeck[data-resting="true"] .hldContextCard,
+ .hldDeck .hldText header strong,.hldDeck .hldText .hldWave{transition:none!important}
+}
+
+/* HudHud glass presentation (Dec 1): follow the existing member preview's
+   hero-image + floating frosted label aesthetic. The main spoken card lives
+   underneath; its transcript is never duplicated in the floating image label. */
+.hldDeck:not([data-media="verse"]) .hldMedia,
+.hldDeck:not([data-media="verse"])[data-media] .hldMedia{
+ top:0;right:0;width:100%;height:69%;border-radius:26px;
+}
+.hldDeck:not([data-media="verse"]) .hldContextCard{
+ top:46%;left:2%;width:min(81%,590px);min-height:62px;max-height:18%;
+ padding:12px 18px;border-radius:24px;
+ border:1px solid #fffefac9;background:rgba(255,255,255,.84);
+ box-shadow:0 12px 33px #1d35432b;
+ -webkit-backdrop-filter:blur(19px);backdrop-filter:blur(19px);
+ overflow:auto;pointer-events:auto;
+}
+.hldDeck:not([data-media="verse"]) .hldText,
+.hldDeck:not([data-media="verse"])[data-media] .hldText{
+ bottom:0;left:1%;width:98%;height:28%;min-height:102px;
+ padding:14px 19px;border-radius:24px;
+}
+.hldContextCard .hldImageDescription{
+ display:block;white-space:normal;overflow:visible;
+ font:690 clamp(15px,2.8vw,24px)/1.25 system-ui,sans-serif;
+ letter-spacing:-.025em;color:#203d37;
+}
+.hldContextCard .hldContextLabel{letter-spacing:.13em;color:#4c8276}
+.hldDeck:not([data-media="verse"]) .hldContextCard p{font:540 12px/1.35 system-ui,sans-serif;color:#536e64}
+.hldDeck .hldContextCard small{color:#668078}
+.hldDeck .hldContextCard .hldVerseAudioControls{
+ display:flex;gap:9px;align-items:center;justify-content:space-between;flex-wrap:wrap;
+}
+.hldDeck .hldVersePlay{
+ flex:none;min-height:36px;border:1px solid #c6ddd5;border-radius:999px;
+ background:#e4f2ec;color:#245a4f;padding:7px 13px;
+ font:740 12px/1.25 system-ui,sans-serif;cursor:pointer;
+}
+.hldDeck .hldVersePlay:focus-visible{outline:3px solid #278f77;outline-offset:2px}
+/* Scripture has its own layout mode: the verified Arabic art is the cover,
+   never buried under English cards. English translation is in the separate
+   narration panel below. The source and Arabic-reciter controls sit between. */
+.hldDeck[data-media="verse"]{
+ height:clamp(590px,79dvh,810px)!important;min-height:590px!important;
+}
+.hldDeck[data-media="verse"] .hldMedia,
+.hldDeck[data-media="verse"][data-media] .hldMedia{
+ position:absolute;top:0;left:0;right:0;width:100%;height:61%;
+ border-radius:25px;background:#fdf8eb;
+ box-shadow:0 16px 35px #4e462222;
+}
+.hldDeck[data-media="verse"] .hldQuranArt{
+ width:100%;height:100%;min-height:0;overflow:auto;
+ padding:17px clamp(15px,3vw,36px) 25px;
+}
+.hldDeck[data-media="verse"] .hldQuranArt .hudVerseCard{
+ flex:0 0 auto;min-height:0;width:100%;height:auto;overflow:visible;
+ padding-bottom:10px;
+}
+.hldDeck[data-media="verse"] .hldQuranArt .hudVerseArabic{
+ display:block;white-space:normal;overflow-wrap:normal;word-break:normal;
+ font-size:clamp(24px,4vw,38px);line-height:1.95;text-wrap:pretty;
+}
+/* The verified translation is provided ONCE, under the Arabic cover,
+   in the existing spoken narration card—not repeated inside the artwork. */
+.hldDeck[data-media="verse"] .hldQuranArt .hudVerseEnglish,
+.hldDeck[data-media="verse"] .hldQuranArt .hudVerseTranslationCredit{display:none!important}
+.hldDeck[data-media="verse"] .hldContextCard{
+ z-index:5;top:63%;left:2%;width:96%;height:auto;max-height:11%;
+ min-height:58px;border:1px solid #dfebe4;
+ border-radius:17px;background:rgba(255,255,255,.96);
+ box-shadow:0 5px 18px #18372b16;
+ padding:9px 14px;overflow:auto;pointer-events:auto;
+}
+.hldDeck[data-media="verse"] .hldText,
+.hldDeck[data-media="verse"][data-media] .hldText{
+ z-index:4;left:1%;width:98%;bottom:0;height:24%;min-height:137px;
+ border-radius:22px;padding:13px 17px;
+ box-shadow:0 8px 24px #18372b18;
+}
+.hldDeck[data-media="verse"] .hldTextScroll{overflow:auto;min-height:0}
+.hldDeck[data-media="verse"] .hldTextScroll p{font-size:clamp(16px,2.55vw,23px)!important;line-height:1.52!important}
+.hldDeck[data-media="verse"] .hldCornerBird{top:10px;right:10px}
+.shcStack.shcLayeredActive:has(>.hldDeck[data-media="verse"]){
+ height:clamp(590px,79dvh,810px)!important;
+}
+.hudDualLayeredStage>.hldDeck[data-media="verse"]{
+ height:clamp(590px,79dvh,810px)!important;
+}
+@media(max-width:650px){
+ .hldDeck:not([data-media="verse"]) .hldMedia,
+ .hldDeck:not([data-media="verse"])[data-media] .hldMedia{
+  top:0;right:0;width:100%;height:70%;border-radius:22px;
+ }
+ .hldDeck:not([data-media="verse"]) .hldContextCard{
+  left:2%;top:47%;width:83%;min-height:62px;max-height:20%;
+  padding:10px 13px;border-radius:19px;
+ }
+ .hldDeck:not([data-media="verse"]) .hldText,
+ .hldDeck:not([data-media="verse"])[data-media] .hldText{
+  bottom:0;left:1%;width:98%;height:28%;min-height:108px;
+  padding:12px 14px;border-radius:19px;
+ }
+ .hldDeck .hldContextCard .hldImageDescription{font-size:clamp(14px,4.1vw,19px)}
+ .hldDeck[data-media="verse"]{
+  height:clamp(615px,82dvh,830px)!important;min-height:615px!important;
+ }
+ .hldDeck[data-media="verse"] .hldMedia,
+ .hldDeck[data-media="verse"][data-media] .hldMedia{height:60%;border-radius:20px}
+ .hldDeck[data-media="verse"] .hldQuranArt{padding:12px 13px 18px}
+ .hldDeck[data-media="verse"] .hldQuranArt .hudVerseArabic{
+  font-size:clamp(23px,5.3vw,31px);line-height:1.85;
+ }
+ .hldDeck[data-media="verse"] .hldContextCard{
+  top:61.5%;left:1%;width:98%;max-height:12%;min-height:63px;padding:8px 12px;
+ }
+ .hldDeck[data-media="verse"] .hldText,
+ .hldDeck[data-media="verse"][data-media] .hldText{
+  bottom:0;left:1%;width:98%;height:24%;min-height:138px;padding:12px 14px;
+ }
+ .shcStack.shcLayeredActive:has(>.hldDeck[data-media="verse"]),
+ .hudDualLayeredStage>.hldDeck[data-media="verse"]{
+  height:clamp(615px,82dvh,830px)!important;
+ }
+}
+@media(forced-colors:active){
+ .hldDeck .hldContextCard,.hldDeck .hldVersePlay{background:Canvas;color:CanvasText;border:2px solid CanvasText}
+}
+
+/* Clearly separate consented AI artwork from verified source photographs. */
+.hldDeck[data-media="generated"] .hldMedia,
+.hldDeck[data-media="generated"][data-media] .hldMedia{
+ background:#e7eee8;box-shadow:0 8px 26px #174b2d14;
+}
+.hldGeneratedArtwork{position:relative;width:100%;height:100%;overflow:hidden}
+.hldGeneratedArtwork img{display:block;width:100%;height:100%;object-fit:cover;
+ animation:hldSceneIn .5s ease both}
+.hldGeneratedArtwork span{
+ position:absolute;left:12px;bottom:12px;right:12px;max-width:max-content;
+ padding:7px 10px;border-radius:12px;background:rgba(255,255,255,.93);
+ -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+ color:#325546;font:720 10px/1.35 system-ui,sans-serif;
+ box-shadow:0 2px 10px #092b281c;
+}
+@media(prefers-reduced-motion:reduce){.hldGeneratedArtwork img{animation:none}}
+
+/* True 500ms dissolve, not a blank-frame image replacement. The previous
+ * verified photograph stays beneath the incoming photo until fully visible. */
+.hldPhotoCrossfade{position:relative;display:block;width:100%;height:100%;overflow:hidden}
+.hldPhotoCrossfade .hldPhotoPrevious,.hldPhotoCrossfade .hldPhotoCurrent{
+ position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;
+}
+.hldPhotoCrossfade .hldPhotoCurrent{animation:hldVerifiedPhotoDissolve 500ms ease both}
+@keyframes hldVerifiedPhotoDissolve{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.hldPhotoCrossfade .hldPhotoCurrent{animation:none}}
+
+/* HudHud dynamic images: the text card may contain 2-3 REAL, source-backed
+ * clickable photographs. Photo taps exchange the hero image, not the layout.
+ * No static teal "Your Story" scene or false source-description overlay.
+ */
+.hldDeck[data-media="photo"] .hldContextCard,
+.hldDeck[data-media="topic"] .hldContextCard{display:none!important}
+.hldDeck[data-media="topic"] .hldTopicCanvas{
+ background:linear-gradient(140deg,#f7faf9,#e6f1ef 68%,#eef4f7);
+ color:#23454a;overflow:hidden;
+}
+.hldDeck[data-media="topic"] .hldTopicCanvas::before{
+ background:radial-gradient(circle at 55% 45%,#92cabc20,transparent 66%);
+ animation:none;
+}
+.hldDeck[data-media="topic"] .hldTopicCanvas::after{border-color:#dce7e4}
+.hldDeck[data-media="topic"] :is(.hldTopicKicker,.hldTopicCanvas strong,.hldTopicCaption){
+ color:#3d6e69;
+}
+.hldDeck[data-media="topic"] .hldTopicCanvas strong{
+ font-family:system-ui,-apple-system,sans-serif;
+ font-size:clamp(20px,4.6vw,38px);letter-spacing:-.04em;
+}
+.hldDeck[data-inline-photos="true"]:not([data-media="verse"]) .hldText,
+.hldDeck[data-inline-photos="true"]:not([data-media="verse"])[data-media] .hldText{
+ min-height:168px!important;height:auto!important;
+ max-height:58%!important;
+}
+.hldInlinePhotoSection{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.hldInlinePhotoRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.hldInlinePhoto{
+ display:flex;flex-direction:column;min-width:0;gap:3px;padding:2px;
+ border:1px solid #d8e5e5;background:rgba(255,255,255,.87);
+ border-radius:10px;color:#365a5a;cursor:pointer;overflow:hidden;
+}
+.hldInlinePhoto:hover,.hldInlinePhoto:focus-visible,.hldInlinePhotoChosen{
+ border-color:#318f87;background:#edfaf6;outline-color:#318f87;
+}
+.hldInlinePhoto img{width:100%;height:55px;aspect-ratio:1.65;object-fit:cover;
+ display:block;border-radius:7px}
+.hldInlinePhoto small{font:640 9px/1.2 system-ui,sans-serif;white-space:nowrap;
+ overflow:hidden;text-overflow:ellipsis;width:100%;padding:0 3px 2px;text-align:left}
+.hldInlineAuto{align-self:flex-start;border:1px solid #b4dbcf;
+ background:#edf8f4;border-radius:999px;color:#2b766a;
+ font:700 10px/1.25 system-ui,sans-serif;padding:5px 10px;cursor:pointer}
+.hldDeck[data-pinned="true"] .hldPhotoCrossfade{
+ outline:2px solid #ffffff70;outline-offset:-2px;
+}
+@media(max-width:650px){
+ .hldInlinePhotoRow{gap:4px}
+ .hldInlinePhoto img{height:43px}
+ .hldInlinePhoto small{font-size:8px}
+ .hldDeck[data-inline-photos="true"]:not([data-media="verse"]) .hldText,
+ .hldDeck[data-inline-photos="true"]:not([data-media="verse"])[data-media] .hldText{
+  min-height:157px!important;max-height:62%!important;
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ .hldInlinePhoto{transition:none}
+}
+
+/* Grabbable story cards: only the tiny grip captures touch, preserving normal
+ * image swipes, scrolling text, recitation, video links and play/pause taps. */
+.hldDragGrip{
+ position:absolute;z-index:13;display:grid;place-items:center;
+ width:32px;height:32px;min-width:32px;min-height:32px;
+ border:1px solid rgba(245,255,250,.56);border-radius:12px;
+ color:#315f56;background:rgba(255,255,255,.87);
+ -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+ box-shadow:0 3px 12px #112e3523;cursor:grab!important;
+ touch-action:none!important;user-select:none;-webkit-user-select:none;
+ opacity:.84;transition:opacity .2s ease,box-shadow .2s ease;
+}
+.hldDragGrip span{font:750 22px/1 system-ui,sans-serif;pointer-events:none}
+.hldDragGrip:hover,.hldDragGrip:focus-visible{opacity:1;box-shadow:0 5px 16px #1a524342;outline:2px solid #318a74}
+.hldDragGrip:active{cursor:grabbing!important}
+.hldDeck .hldMedia>.hldDragGrip{bottom:12px;right:12px}
+.hldDeck .hldText .hldDragGrip{position:relative;flex:0 0 29px;
+ width:29px;height:29px;min-width:29px;min-height:29px;
+ margin:-5px 0 -5px -4px;border-color:#d9e9e1;background:#f5faf7}
+.hldDeck .hldMedia[data-card-dragged="true"]{
+ transform:translate3d(var(--hld-drag-x,0px),var(--hld-drag-y,0px),0)!important;
+}
+.hldDeck .hldText[data-card-dragged="true"]{
+ transform:translate3d(var(--hld-drag-x,0px),var(--hld-drag-y,0px),0) rotate(-1deg)!important;
+}
+.hldDeck [data-card-dragging="true"]{transition:none!important}
+@media(max-width:650px){
+ .hldDeck .hldMedia>.hldDragGrip{bottom:9px;right:9px}
+ .hldDeck .hldText .hldDragGrip{flex-basis:27px;min-height:27px;height:27px}
+}
+@media(prefers-reduced-motion:reduce){
+ .hldDragGrip{transition:none!important}
+ .hldDeck [data-card-dragged="true"]{transition:none!important}
+}
+
+/* Original HudHud story card motion, shared with Home membership stage.
+   Both layers tilt only during pickup, then land at 0° after .5 or .7 sec.
+   Keep the existing radii, text layout, and photo/narration controls. */
+.hldDeck :is(.hldMedia,.hldText)[data-card-dragged="true"]{
+ transform:translate3d(var(--hld-drag-x,0px),var(--hld-drag-y,0px),0)
+  rotate(var(--hld-drag-tilt,0deg)) scale(var(--hld-drag-scale,1))!important;
+ transform-origin:center center;animation:none!important;opacity:1!important;
+}
+.hldDeck :is(.hldMedia,.hldText)[data-card-dragging="true"]{
+ transition:none!important;will-change:transform;
+}
+.hldDeck :is(.hldMedia,.hldText)[data-card-landing="normal"]{
+ transition:transform 500ms cubic-bezier(.19,1.10,.31,1)!important;
+}
+.hldDeck :is(.hldMedia,.hldText)[data-card-landing="reroute"]{
+ transition:transform 700ms cubic-bezier(.18,1.09,.25,1)!important;
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .hldDeck :is(.hldMedia,.hldText)[data-card-landing]{
+  transition:none!important;
+ }
+}
+
+/* The same photo/front-back interaction works while HudHud is narrating.
+ * Bounce the picture's CONTENT for one second, not the draggable frame:
+ * that preserves every saved drop position and the original card geometry. */
+.hldDeck[data-media-pulse="odd"] .hldPhotoCrossfade,
+.hldDeck[data-media-pulse="odd"] .hldTopicCanvas{
+ animation:shcMediaTapPopA 1s cubic-bezier(.18,.72,.26,1) both!important
+}
+.hldDeck[data-media-pulse="even"] .hldPhotoCrossfade,
+.hldDeck[data-media-pulse="even"] .hldTopicCanvas{
+ animation:shcMediaTapPopB 1s cubic-bezier(.18,.72,.26,1) both!important
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .hldDeck[data-media-pulse] :is(.hldPhotoCrossfade,.hldTopicCanvas){animation:none!important}
+}
+
+/* Calm visual stage: preserve existing geometry, show the WHOLE sourced photo,
+ * and blend only AFTER the next image loads. Never flash white between slides. */
+.hldDeck[data-media="photo"] .hldMedia,
+.hldDeck[data-media="gallery"] .hldMedia,
+.hldDeck[data-media="generated"] .hldMedia{
+ background:rgba(255,255,255,.96)!important;
+}
+.hldPhotoCrossfade{background:rgba(255,255,255,.96)}
+.hldPhotoCrossfade .hldPhotoPrevious,
+.hldPhotoCrossfade .hldPhotoCurrent{
+ object-fit:contain;object-position:center;background:transparent;
+}
+.hldPhotoCrossfade .hldPhotoCurrent{
+ opacity:0;animation:none!important;transition:opacity 1150ms cubic-bezier(.25,.68,.28,1);
+}
+.hldPhotoCrossfade .hldPhotoCurrent[data-ready="true"]{opacity:1}
+.hldTripleGallery{background:rgba(255,255,255,.97);gap:5px}
+.hldTripleGallery>.hldGalleryChoice{
+ display:block;width:100%;height:100%;min-width:0;min-height:0;
+ padding:3px;border:0;background:rgba(255,255,255,.95);
+ overflow:hidden;cursor:pointer;
+}
+.hldTripleGallery>.hldGalleryChoice img{
+ display:block;width:100%;height:100%;object-fit:contain;object-position:center;
+}
+.hldTripleGallery>.hldGalleryChoice:first-child{grid-column:1;grid-row:1/span 2}
+.hldTripleGallery>.hldGalleryChoice:nth-child(2){grid-column:2;grid-row:1}
+.hldTripleGallery>.hldGalleryChoice:nth-child(3){grid-column:2;grid-row:2}
+.hldTripleGallery.tallRight>.hldGalleryChoice:first-child{grid-column:2}
+.hldTripleGallery.tallRight>.hldGalleryChoice:nth-child(2),
+.hldTripleGallery.tallRight>.hldGalleryChoice:nth-child(3){grid-column:1}
+.hldTripleGallery>.hldGalleryChoice:focus-visible{outline:3px solid #2c987c;outline-offset:-4px}
+.hldInlinePhoto img{object-fit:contain;background:#fff}
+.hldDeck[data-media="generated"] .hldGeneratedArtwork img{object-fit:contain;background:#fff}
+/* The six-dot PHOTO control is a tap target, not a joystick.
+ * The PHOTO surface (outside interactive elements) remains draggable. */
+.hldDeck .hldMedia>.hldDragGrip{cursor:pointer!important;touch-action:manipulation!important}
+.hldDeck .hldMedia[data-card-dragged="true"]{
+ transition:transform 1000ms cubic-bezier(.2,.76,.22,1)!important;
+}
+.hldDeck .hldMedia[data-card-dragging="true"]{transition:none!important}
+.hldDeck .hldMedia[data-card-landing="reroute"],
+.hldDeck .hldMedia[data-card-landing="normal"]{
+ transition:transform 1000ms cubic-bezier(.2,.76,.22,1)!important;
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .hldPhotoCrossfade .hldPhotoCurrent{transition:none!important;opacity:1}
+ .hldDeck .hldMedia[data-card-dragged="true"],
+ .hldDeck .hldMedia[data-card-landing]{transition:none!important}
+}
+
+/* Home movie-editor transport: overlaid inside the EXISTING photo, without
+ * moving cards, resizing the media, or obscuring the text below. */
+.hldDeck[data-static-home-media="true"] .hldSlideNavigator{
+ position:absolute;z-index:40;left:50%;bottom:11px;transform:translateX(-50%);
+ display:flex;align-items:center;justify-content:center;gap:5px;
+ max-width:calc(100% - 24px);min-height:40px;padding:4px 6px;
+ border:1px solid rgba(255,255,255,.42);border-radius:999px;
+ background:rgba(13,37,36,.82);color:#fff;
+ backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);
+ box-shadow:0 6px 22px rgba(0,0,0,.15);
+ white-space:nowrap;pointer-events:auto;
+}
+.hldDeck[data-static-home-media="true"] .hldSlideNavigator>span{
+ color:#fff;font:700 12px/1 system-ui,sans-serif;min-width:44px;text-align:center;
+}
+.hldDeck[data-static-home-media="true"] .hldSlideNavigator button{
+ display:grid;place-items:center;flex:none;min-width:34px;height:34px;
+ border:0;border-radius:999px;padding:0 8px;
+ background:rgba(255,255,255,.18);color:#fff;
+ font:750 19px/1 system-ui,sans-serif;cursor:pointer;touch-action:manipulation;
+}
+.hldDeck[data-static-home-media="true"] .hldSlideNavigator .hldSlideReplay{
+ padding:0 11px;min-width:64px;background:#e6fff3;color:#194c3c;
+ font:750 12px/1 system-ui,sans-serif;
+}
+.hldDeck[data-static-home-media="true"] .hldSlideNavigator button:disabled{
+ cursor:default;opacity:.32;
+}
+.hldDeck[data-static-home-media="true"] .hldSlideNavigator button:focus-visible{
+ outline:2px solid #e6fff3;outline-offset:2px;
+}
+@media(max-width:380px){
+ .hldDeck[data-static-home-media="true"] .hldSlideNavigator{gap:3px;padding:3px 5px}
+ .hldDeck[data-static-home-media="true"] .hldSlideNavigator button{min-width:32px;height:32px}
+}
+
+/* Adaptive typography in the EXISTING scrollable HudHud Command Center.
+ * A final short answer may be prominent; the Qur'an, hadith, long paragraphs,
+ * photos and the card geometry never change. Font sizes have safe caps. */
+.hldDeck .hldTextScroll[data-hud-reply-scale]{
+ min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+}
+.hldDeck .hldTextScroll[data-hud-reply-scale="solo"]>p,
+.hldDeck .hldTextScroll[data-hud-reply-scale="solo-long"]>p,
+.hldDeck .hldTextScroll[data-hud-reply-scale="brief"]>p{
+ text-align:center;text-wrap:balance;overflow-wrap:anywhere;word-break:normal;
+ margin-inline:auto!important;max-width:100%;
+}
+.hldDeck .hldTextScroll[data-hud-reply-scale="solo"]>p{
+ font-size:clamp(24px,6vw,34px)!important;line-height:1.27!important;
+ font-weight:740!important;letter-spacing:-.035em;
+}
+.hldDeck .hldTextScroll[data-hud-reply-scale="solo-long"]>p{
+ font-size:clamp(19px,4.6vw,27px)!important;line-height:1.35!important;
+ font-weight:680!important;letter-spacing:-.015em;
+}
+.hldDeck .hldTextScroll[data-hud-reply-scale="brief"]>p{
+ font-size:clamp(21px,5.25vw,30px)!important;line-height:1.35!important;
+ font-weight:620!important;letter-spacing:-.02em;
+}
+/* A sentence stays readable without expanding or covering the image stage. */
+.hldDeck .hldTextScroll[data-hud-reply-scale="compact"]>p{
+ font-size:clamp(17px,3.8vw,22px)!important;line-height:1.47!important;
+}
