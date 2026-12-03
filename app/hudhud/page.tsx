@@ -1032,8 +1032,8 @@ export default function HudHudPage(){
      try{
       const response=await fetch("/api/stripe/status",{signal:controller.signal,cache:"no-store"});
       if(!response.ok){if(active)setChoice("done");return}
-      const data=await response.json() as {unlocked?:boolean};
-      if(data.unlocked===true){if(active)setChoice("done");return}
+      const data=await response.json() as {unlocked?:boolean;securityAccess?:boolean};
+      if(data.unlocked===true||data.securityAccess===true){if(active)setChoice("done");return}
      }catch{if(active)setChoice("done");return}
     }
     if(active)setChoice("show");

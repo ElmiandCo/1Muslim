@@ -7,7 +7,7 @@ import FridayOwnershipCelebration from "./FridayOwnershipCelebration";
 import "./home-hudhud-access-gate.css";
 
 const WELCOME_PHOTO="https://images.pexels.com/photos/8070602/pexels-photo-8070602.jpeg?auto=compress&cs=tinysrgb&w=1280";
-const WELCOME_VOICE="As-salamu alaykum. Welcome to One Muslim. Before we continue, are you going to pay for lifetime Security Access? You can choose yes to see the payment options, or no to keep exploring. You are welcome either way.";
+const WELCOME_VOICE="As-salamu alaykum. Welcome to 1Muslim.Live. You can explore our membership plans, including one dollar lifetime Security Access, or continue to Search and use your available free HudHud responses. You are welcome either way.";
 
 export default function HomeHudHudAccessGate({onYes,onNo}:{onYes:()=>void;onNo:()=>void}){
  const voice=useRef<ReturnType<typeof createHudHudAiVoicePlayer>|null>(null);
@@ -44,8 +44,8 @@ export default function HomeHudHudAccessGate({onYes,onNo}:{onYes:()=>void;onNo:(
  };
  return <main className="hgeScreen" role="dialog" aria-modal="true" aria-labelledby="hgeQuestion" aria-describedby="hgeExplainer">
   <header className="hgeHeader">
-   <div className="hgeBrand"><span className="hgeBrandOne" aria-hidden="true">1</span><span>Muslim<small>.Live</small></span></div>
-   <span className="hgeLabel"><i aria-hidden="true"/> HUDHUD ACCESS CHECK</span>
+   <div className="hgeBrand"><span>1Muslim<small>.Live</small></span><i className="hgeBrandOnline" aria-hidden="true"/></div>
+   <span className="hgeLabel"><i aria-hidden="true"/> HUDHUD WELCOME</span>
   </header>
   <div className="hgeInner">
    <div className="hgeVoice" aria-live="polite">
@@ -55,6 +55,17 @@ export default function HomeHudHudAccessGate({onYes,onNo}:{onYes:()=>void;onNo:(
       ?<button type="button" className="hgeVoiceButton" onClick={()=>{voice.current?.stop();setVoiceState("ready")}}>■ Stop audio</button>
       :voiceAllowed&&<button type="button" className="hgeVoiceButton" onClick={play}>▶ Hear HudHud</button>}
    </div>
+   <section className="hgeDecision">
+    <span className="hgeEyebrow"><i aria-hidden="true"/> A MESSAGE FROM HUDHUD</span>
+    <h1 id="hgeQuestion">Welcome to 1Muslim.Live</h1>
+    <p id="hgeExplainer">Explore 1Muslim freely, or discover <strong>$1 lifetime Security Access</strong> and our HudHud plans. Your choice.</p>
+    <div className="hgeSpeech"><span>HUDHUD SAYS</span><p>“Your journey is yours. You can continue to Search, or explore membership.”</p></div>
+    <div className="hgeDecisions" role="group" aria-label="Choose whether to explore payment">
+     <button type="button" className="hgeYes" onClick={()=>choose(true)}><span>Explore membership</span><b aria-hidden="true">→</b></button>
+     <button type="button" className="hgeNo" onClick={()=>choose(false)}>Continue to Search · free</button>
+    </div>
+    <p className="hgeFootnote">Continue to Search and your available free HudHud responses, or review plans. This screen never charges you.</p>
+   </section>
    <div className="hgeDeck">
     <div className="hgePhotoCard">
      {imageReady?<img src={WELCOME_PHOTO} alt="Members of the Muslim community" onError={()=>setImageReady(false)} referrerPolicy="no-referrer" loading="eager"/>:
@@ -69,18 +80,7 @@ export default function HomeHudHudAccessGate({onYes,onNo}:{onYes:()=>void;onNo:(
     </article>
    </div>
    <FridayOwnershipCelebration/>
-   <section className="hgeDecision">
-    <span className="hgeEyebrow"><i aria-hidden="true"/> A MESSAGE FROM HUDHUD</span>
-    <h1 id="hgeQuestion">Are you going to pay or not?</h1>
-    <p id="hgeExplainer">Security Access is <strong>$1 once for life.</strong> Choose whether you want to explore payment options now or continue using 1Muslim.</p>
-    <div className="hgeSpeech"><span>HUDHUD SAYS</span><p>“Before I answer anything else, choose yes or no. You're welcome here either way.”</p></div>
-    <div className="hgeDecisions" role="group" aria-label="Choose whether to explore payment">
-     <button type="button" className="hgeYes" onClick={()=>choose(true)}>▣ <span>Yes — Pay now</span><b aria-hidden="true">→</b></button>
-     <button type="button" className="hgeNo" onClick={()=>choose(false)}>No — Not now</button>
-    </div>
-    <p className="hgeFootnote">Choosing No opens Search and your available free HudHud responses. Yes opens membership options; no charge happens on this screen.</p>
-   </section>
   </div>
-  <footer className="hgeFooter"><span>1MUSLIM · HUDHUD ACCESS CHECK</span><span>CHOOSE TO CONTINUE</span></footer>
+  <footer className="hgeFooter"><span>1MUSLIM.LIVE · HUDHUD WELCOME</span><span>THE CHOICE IS YOURS</span></footer>
  </main>;
 }

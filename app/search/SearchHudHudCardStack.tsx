@@ -55,6 +55,15 @@ const MEMBERSHIPS=[
  {id:"pro",name:"Pro",rate:"$100",period:"per year",
   summary:"Annual premium membership.",photo:"Cities",atmosphere:"Nature and journeys"}
 ] as const;
+
+/** Home tabs are voluntary explanations, not a purchase flow.
+ * Pricing and limits mirror the membership checkout PREVIEW. */
+const MEMBERSHIP_GUIDE={
+ security:"One 1Muslim.Live ID and lifetime basic access. A single $1 admission, not a monthly plan.",
+ unlocked:"Includes Security Access, expanded HudHud presentations and presentation/style preferences. $5.99 for the first month, then $9.99/month.",
+ pro:"Includes lifetime Security Access and an annual premium HudHud membership for $100 per year."
+} as const;
+
 function sceneIllustration(text:string){
  const topic=/\b(?:cars?|vehicles?|driv|road)\b/i.test(text)?"Cars":
   /\b(?:science|ai|code|technology|computer|digital)\b/i.test(text)?"Technology":
@@ -74,6 +83,8 @@ export default function SearchHudHudCardStack({
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
  const [selectedPlan,setSelectedPlan]=useState(0);
+ // Nothing is advertised until someone explicitly taps a membership tab.
+ const [openedOffer,setOpenedOffer]=useState<number|null>(null);
  const [magnetTour,setMagnetTour]=useState(false);
  const magnetReset=useRef(drag.reset);
  const magnetNarrate=useRef(onDescribeMedia);
@@ -154,7 +165,15 @@ export default function SearchHudHudCardStack({
  },[liveTranscript,heardText]);
  useEffect(()=>()=>{if(speechEchoTimer.current!==null)clearTimeout(speechEchoTimer.current)},[]);
  const hasReply=Boolean(line?.content.trim());
- const commandCenter=searchedBefore||hasReply||preparing||Boolean(question.trim())||Boolean(liveTranscript.trim())||Boolean(errorMessage.trim())||forceCommandCenter;
+ // Real HudHud questions, speech and errors ALWAYS supersede an optional
+ // membership explanation. A tab is informational, not a voice command.
+ const showingOffer=openedOffer!==null&&!hasReply&&!preparing&&!question.trim()&&
+  !liveTranscript.trim()&&!errorMessage.trim();
+ const commandCenter=searchedBefore||hasReply||preparing||Boolean(question.trim())||
+  Boolean(liveTranscript.trim())||Boolean(errorMessage.trim())||forceCommandCenter||showingOffer;
+ useEffect(()=>{
+  if(hasReply||preparing||question.trim()||liveTranscript.trim())setOpenedOffer(null);
+ },[hasReply,preparing,question,liveTranscript]);
  useEffect(()=>{
   if(!hasReply&&!preparing&&!question.trim())return;
   setSearchedBefore(true);
@@ -181,6 +200,7 @@ export default function SearchHudHudCardStack({
    previous:old.current}));
  };
  const plan=MEMBERSHIPS[selectedPlan]??MEMBERSHIPS[0];
+ useEffect(()=>{if(commandScroll.current)commandScroll.current.scrollTop=0},[openedOffer]);
  const scenes=useMemo(()=>line?buildHudHudStoryboard(line):[],[line]);
  // One opening photo cannot satisfy an entire narrated list. Allow the
  // existing image provider to resolve each numbered beat independently.
@@ -254,7 +274,7 @@ export default function SearchHudHudCardStack({
  const status=commandCenter?"HudHud · Command Center":"Explore memberships";
  const commandText=(preparing?"HudHud is exploring your question…":
   (scene?.narration?.trim()||line?.content?.trim()||
-   (welcomeActive&&welcomeText?welcomeText:"Ask HudHud a question. Your latest explanation and spoken words will appear here.")))
+   (welcomeActive&&welcomeText?welcomeText:"Choose an access card above to see what is included, or ask HudHud anything.")))
   .replace(/\*\*|__/g,"").slice(0,620);
  const displayNarration=narration.replace(/\*\*|__/g,"").replace(/^\s*[-•]\s*/,"");
  const displayActiveChar=activeChar>0?narration.slice(0,activeChar).replace(/\*\*|__/g,"").replace(/^\s*[-•]\s*/,"").length:0;
@@ -284,14 +304,14 @@ export default function SearchHudHudCardStack({
 
 
  return <>
- <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot" data-card-drag-enabled={allowCardDrag?"true":"false"} data-magnetic-home={editorial&&allowCardDrag?"true":"false"} data-media-expanded={allowCardDrag&&!drag.mediaCompact?"true":"false"} data-magnet-tour={allowCardDrag&&magnetTour?"running":"idle"} data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={allowCardDrag?drag.front:"text"} data-text-dock={allowCardDrag?drag.textDock:"above"} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"}>
+ <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot" data-card-drag-enabled={allowCardDrag?"true":"false"} data-magnetic-home={editorial&&allowCardDrag?"true":"false"} data-media-expanded={allowCardDrag&&!drag.mediaCompact?"true":"false"} data-magnet-tour={allowCardDrag&&magnetTour?"running":"idle"} data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={allowCardDrag?drag.front:"text"} data-text-dock={allowCardDrag?drag.textDock:"above"} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"} data-offer-active={showingOffer?"true":"false"}>
  <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
    data-has-reply="false" data-speaking={speaking?"true":"false"}
    data-preparing={preparing?"true":"false"} data-night={night?"true":"false"}
    data-membership={isAnswerMode?"none":plan.id} data-command-center={commandCenter?"true":"false"} data-scene={scene?.kind||"none"} data-has-photo={imageUrl?"true":"false"}>
    <div className="shcAtmosphere" aria-hidden="true"
     style={{backgroundImage:isAnswerMode?"none":'linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.86)),url("'+(night?ambient.night:ambient.day)+'")'}}/>
-   {<div key={isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media-"+selectedPlan} style={allowCardDrag?drag.style("media"):undefined} data-card-dragged={allowCardDrag&&drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"}
+   {<div key={isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media"} style={allowCardDrag?drag.style("media"):undefined} data-card-dragged={allowCardDrag&&drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"}
     className="shcPhotoEntrance" aria-label={hasReply?"Image for the current HudHud narration point":"Membership illustration"}
     onTouchStart={allowCardDrag?event=>{const touch=event.touches[0];touchStart.current=touch?{x:touch.clientX,y:touch.clientY}:null}:undefined}
     onTouchEnd={allowCardDrag?event=>{const touch=event.changedTouches[0];if(touch)onTouchEnd(touch.clientX,touch.clientY)}:undefined}
@@ -323,7 +343,7 @@ export default function SearchHudHudCardStack({
       </div>}
     </div>
    </div>}
-   <div key={"tier-copy-"+selectedPlan} className="shcVoiceEntrance" style={allowCardDrag?drag.style("text"):undefined} data-card-dragged={allowCardDrag&&drag.moved("text")?"true":"false"} data-card-dragging={drag.dragging==="text"?"true":"false"} data-card-landing={drag.landing.text||"none"} onPointerDownCapture={allowCardDrag?()=>drag.setFront("text"):undefined}>
+   <div key="tier-copy" className="shcVoiceEntrance" style={allowCardDrag?drag.style("text"):undefined} data-card-dragged={allowCardDrag&&drag.moved("text")?"true":"false"} data-card-dragging={drag.dragging==="text"?"true":"false"} data-card-landing={drag.landing.text||"none"} onPointerDownCapture={allowCardDrag?()=>drag.setFront("text"):undefined}>
     <div className="shcVoiceFloat">
      {allowCardDrag&&<button {...drag.gripProps("text")}><span aria-hidden="true">⠿</span></button>}
      <div className="shcVoiceHeading">
@@ -344,7 +364,17 @@ export default function SearchHudHudCardStack({
         aria-live="off" tabIndex={0}
         onWheel={readerInteracted} onTouchStart={readerInteracted}
         onPointerDown={readerInteracted} onKeyDown={readerInteracted}>
-       {commandWindow?<div className="shcKeyPassages">
+       {showingOffer?<div className="shcAccessGuide" aria-live="polite" aria-atomic="true">
+        <div className="shcAccessGuideTop">
+         <strong>{plan.name}</strong><span className="shcAccessGuidePrice">{plan.rate}<small> / {plan.period}</small></span>
+        </div>
+        <p>{MEMBERSHIP_GUIDE[plan.id]}</p>
+        <div className="shcAccessGuideActions">
+         <Link href={"/membership?plan="+plan.id} aria-label={"Review "+plan.name+" details"}>View plan ↗</Link>
+         <Link href={"/membership?plan="+plan.id+"#sponsor"} aria-label="Sponsor another member for one dollar">Sponsor someone · $1 ↗</Link>
+        </div>
+        <small className="shcAccessGuideNotice">Optional · Checkout preview only; no payment is collected.</small>
+       </div>:commandWindow?<div className="shcKeyPassages">
         <p className="shcNarratedFullText">
          <span>{commandWindow.before}</span>
          {commandWindow.spoken&&<mark>{commandWindow.spoken}</mark>}
@@ -382,7 +412,7 @@ export default function SearchHudHudCardStack({
    {!isAnswerMode&&<nav className="shcTierChooser" aria-label="Explore 1Muslim membership tiers">
     {MEMBERSHIPS.map((tier,index)=><button type="button" key={tier.id}
      className={"shcTierButton"+(index===selectedPlan?" shcTierActive":"")}
-     aria-pressed={index===selectedPlan} onClick={()=>setSelectedPlan(index)}>
+     aria-pressed={index===selectedPlan} onClick={()=>{setSelectedPlan(index);setOpenedOffer(index)}}>
      <span>{tier.name}</span><strong>{tier.rate}<small> / {tier.period}</small></strong>
     </button>)}
    </nav>}

@@ -104,7 +104,7 @@ test("Home replaces the old giant passage pane with the speaking two-card scene"
  assert.match(style,/\.shcStack\[data-has-reply="true"\] \.shcVoiceEntrance/);
  assert.match(style,/\.shcCitedScene/);
  assert.match(card,/key=\{isAnswerMode\?"scene-media-"/);
- assert.match(card,/key=\{"tier-copy-"/);
+ assert.match(card,/key="tier-copy"/);
  assert.match(card,/scene\?\.kind==="verse"/);
  assert.match(card,/scene\?\.kind==="hadith"/);
  assert.match(card,/<strong lang="ar" dir="rtl" className="shcVerseArabic">/);
@@ -170,4 +170,33 @@ test("HudHud never reserves a full-height blank visual panel for a reply",()=>{
  assert.match(style,/shcStack\[data-has-reply="true"\]\[data-has-photo="false"\]/);
  assert.match(style,/min-height:128px/);
  assert.match(card,/displayNarration=narration\.replace/);
+});
+
+
+test("tapping each tier reveals only its own smart deal inside the existing Command Center",()=>{
+ const fixed=read("app/search/search-fixed-home-media.css");
+ const preview=read("app/membership/MembershipCheckoutPreview.tsx");
+ const guestLanding=read("app/search/SearchGuestLanding.tsx");
+ assert.match(guestLanding,/<SearchGuestHudHudHome question=/);
+ assert.match(card,/const \[openedOffer,setOpenedOffer\]=useState<number\|null>\(null\)/);
+ assert.match(card,/aria-pressed=\{index===selectedPlan\} onClick=\{\(\)=>\{setSelectedPlan\(index\);setOpenedOffer\(index\)\}\}/);
+ assert.match(card,/const showingOffer=openedOffer!==null&&!hasReply&&!preparing/);
+ assert.match(card,/if\(hasReply\|\|preparing\|\|question\.trim\(\)\|\|liveTranscript\.trim\(\)\)setOpenedOffer\(null\)/);
+ assert.match(card,/data-offer-active=\{showingOffer\?"true":"false"\}/);
+ assert.match(card,/key="tier-copy"/);
+ assert.match(card,/:"tier-media"\}/);
+ assert.match(card,/showingOffer\?<div className="shcAccessGuide"/);
+ assert.match(card,/MEMBERSHIP_GUIDE\[plan\.id\]/);
+ assert.match(card,/includes Security Access/i);
+ assert.match(card,/\$9\.99\/month/);
+ assert.match(card,/\$100 per year/);
+ assert.match(card,/\/membership\?plan="\+plan\.id\+"#sponsor"/);
+ assert.match(preview,/<section id="sponsor" className="membershipSponsor"/);
+ assert.match(preview,/Stripe verifies payment before membership activation/);
+ assert.match(card,/Checkout preview only; no payment is collected/);
+ assert.doesNotMatch(card,/checkout\.sessions\.create|window\.location\.href\s*=|\.play\(MEMBERSHIP_GUIDE/);
+ assert.match(fixed,/HudHud smart deal: reuses the EXISTING Command Center/);
+ assert.match(fixed,/\.shcAccessGuideActions>a:focus-visible/);
+ assert.match(fixed,/data-offer-active="true"/);
+ assert.match(fixed,/margin-bottom:14px!important/);
 });
