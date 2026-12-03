@@ -23,6 +23,7 @@ import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
 import {hudHudPhotoMatchesSpokenCue,hudHudSpokenCueAtChar} from "../lib/hudhud-spoken-photo-sync";
 import {hudHudPhotoIsRelevant,hudHudVideoIsRelevant,hudHudSourceMatchesSubject,hudHudCarBrandMatches} from "../lib/hudhud-media-relevance";
 import {cleanHudHudPresentationText} from "../lib/hudhud-media-copy";
+import {HUDHUD_CINEMATIC_IMAGE_FADE_MS} from "../lib/hudhud-cinematic-timing";
 import {hudHudApprovedPlaceVisual} from "../lib/hudhud-visual-places";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import "./hudhud-layered-presentation.css";
@@ -67,7 +68,7 @@ const recentPresentedPhotos:string[]=[]; // transient tab-local rotation, no per
 const PHOTO_FEEDBACK_KEY="1muslim:hudhud:incorrect-photo-urls:v1";
 const feedbackLimit=60;
 const HUDHUD_NARRATED_PHOTO_HOLD_MS=3200;
-const HUDHUD_IMAGE_DISSOLVE_MS=1500;
+const HUDHUD_IMAGE_DISSOLVE_MS=HUDHUD_CINEMATIC_IMAGE_FADE_MS;
 /** Only explicit, verse-numbered Qur’an citations qualify for first-party verified art. */
 const citedVerseKey=(text:string)=>{
  if(!/qur[’\x27]?an|quran|surah|sura|ayah|verse|al-anfal/i.test(text))return null;
