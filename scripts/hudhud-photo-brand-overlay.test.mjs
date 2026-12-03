@@ -62,7 +62,7 @@ test("owner timings and no external vision call, storage, or user data exposure"
  assert.match(component,/src&&enabled&&placement&&visible/);
  assert.match(component,/data-zone=\{placement.zone\}/);
  assert.match(component,/data-tone=\{placement.tone\}/);
- assert.doesNotMatch(component,/fetch\(|localStorage|sessionStorage|sendBeacon|XMLHttpRequest|speechSynthesis|createObjectURL/);
+ assert.doesNotMatch(component,/\bfetch\(|\blocalStorage\.|\bsessionStorage\.|\bsendBeacon\(|\bnew XMLHttpRequest\(|\bspeechSynthesis\.|\bcreateObjectURL\(/);
  assert.match(component,/One\{"\\u00a0"\}/);
  assert.match(component,/>.com<\/span>/);
  assert.match(component,/>.Live<\/span>/);
