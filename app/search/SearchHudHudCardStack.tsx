@@ -566,6 +566,9 @@ export default function SearchHudHudCardStack({
         <img src={safeGalleryUrl(photo.thumbnailUrl)||safeGalleryUrl(photo.imageUrl)||""}
          alt={photo.title||"Relevant source photograph"} loading="lazy" referrerPolicy="no-referrer"/>
        </button>)}
+       {selectedGallery.some(photo=>photo.photographerUrl)&&<div className="shcTripleUnsplashCredits"
+        aria-label="Credits for displayed Unsplash photo choices">{selectedGallery.map(photo=>
+         <UnsplashPhotoCredit key={photo.imageUrl} photo={photo}/>)}</div>}
       </div>:
       imageUrl?<>{previousGalleryUrl&&!hasReply&&<img className="shcCyclePrevious" src={previousGalleryUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
        <img key={imageUrl} className={previousGalleryUrl&&!hasReply?"shcCycleCurrent":""} src={imageUrl}
