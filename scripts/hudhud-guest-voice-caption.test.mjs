@@ -39,7 +39,7 @@ test("visible transcript remains bounded without persisting or HTML rendering",(
 });
 test("guest Home uses original cards, source answer and existing image search unchanged",()=>{
  const home=file("app/search/SearchGuestHudHudHome.tsx");
- assert.match(home,/<SearchHudHudCardStack line=\{line\} question=\{activeQuestion\}/);
+ assert.match(home,/<SearchHudHudCardStack line=\{line\} question=\{line\|\|thinking\|\|error\?activeQuestion:""\}/);
  assert.match(home,/role="group" aria-label="HudHud live speech input"/);
  assert.match(home,/dictation\.caption\.secondWait/);
  assert.match(home,/dsGuestLiveWords/);
