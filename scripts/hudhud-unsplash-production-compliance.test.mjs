@@ -35,7 +35,7 @@ test("Unsplash key stays server-side and a fake image cannot access an arbitrary
  const model=read("lib/server/one-muslim-image-search.ts");
  const quota=read("lib/server/search-api-quota.ts");
  assert.match(route,/process\.env\.UNSPLASH_ACCESS_KEY/);
- assert.match(route,/Authorization:"Client-ID " \+key/);
+ assert.match(route,/"Authorization":"Client-ID "\+key/);
  assert.match(route,/claimSearchQuota\(req,"unsplash"\)/);
  assert.match(route,/redirect:"error"/);
  assert.match(route,/private, no-store/);
