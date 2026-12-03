@@ -114,13 +114,14 @@ export async function GET(request:NextRequest){
   hudHudMediaTitleMatchesCaption(title,namedPublicTitle):hudHudVideoIsRelevant(title,q,null);
  const expanded=request.nextUrl.searchParams.get("expand")==="1";
  const cacheKey=q+"|"+(expanded?"expanded":"standard");
- const recent=cache.get(cacheKey);
- if(recent&&Date.now()-recent.time<120000)return NextResponse.json({videos:recent.videos});
- // An admin-hidden DeepWatch video cannot be resurfaced by HudHud just
- // because it still appears in a static registry or a cached old result.
+ // Recheck exclusions BEFORE returning any cached results; moderators can
+ // remove a video after its source preview was first discovered.
  const hidden=await excludedDeepWatchIds();
  if(!hidden)return NextResponse.json({videos:[],error:"Approved video roster unavailable"},
   {status:503,headers:{"Cache-Control":"private, no-store"}});
+ const recent=cache.get(cacheKey);
+ if(recent&&Date.now()-recent.time<120000)
+  return NextResponse.json({videos:recent.videos.filter(video=>!hidden.has(video.videoId))});
  const prophetVideos=await prophetLookup(q,hidden);
  if(prophetVideos){
   cache.set(cacheKey,{time:Date.now(),videos:prophetVideos});
@@ -129,8 +130,6 @@ export async function GET(request:NextRequest){
  const terms=q.split(/\s+/).filter(t=>t.length>=3&&!STOP.has(t)).slice(0,5);
  if(!terms.length)return NextResponse.json({videos:[]});
  const key=terms.sort((a,b)=>b.length-a.length)[0];
- const cached=cache.get(cacheKey);
- if(cached&&Date.now()-cached.time<120000)return NextResponse.json({videos:cached.videos});
  try{
   // This is a curated library; unapproved uploads never become AI media.
   let data:Array<{video_id:string|null;title:string|null;categories?:string[]|null}>=[];
