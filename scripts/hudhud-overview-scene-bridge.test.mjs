@@ -152,3 +152,19 @@ test("named bird species cannot borrow different bird photos from the generic pr
  assert.equal(relevant.hudHudPhotoIsRelevant("Bald eagle portrait","Tell me the story",hoopoe),false);
  assert.equal(hudHudNamedBirdCaption("Birds can migrate"),null);
 });
+
+test("named leopards and horses outrank generic forests and mountains without losing exact caption proof",()=>{
+ const relevant=hudHudMediaTestModules().relevance;
+ const examples=[
+  ["Leopards live in forests.","leopards","Leopard wildlife portrait","Forest trees"],
+  ["Forests provide homes to leopards.","leopards","Leopard portrait","Forest leaves"],
+  ["Horses near mountains.","horses","Wild horse photograph","Mountain landscape"],
+  ["Mountain lions roam the forests.","lions","Mountain lion in forest","Mountain landscape"]
+ ];
+ for(const [beat,subject,good,bad] of examples){
+  assert.equal(hudHudPublicBeatFocus(beat)?.id,subject);
+  assert.equal(buildHudHudSceneVisuals([{kind:"passage",narration:beat}])[0].topic,subject);
+  assert.equal(relevant.hudHudPhotoIsRelevant(good,"Tell me about animals",beat),true);
+  assert.equal(relevant.hudHudPhotoIsRelevant(bad,"Tell me about animals",beat),false);
+ }
+});
