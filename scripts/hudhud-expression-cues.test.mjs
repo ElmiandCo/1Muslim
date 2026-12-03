@@ -60,3 +60,22 @@ test("UI component is a small, passive overlay, not an unreviewed media source",
  assert.doesNotMatch(component,/fetch\(|localStorage|sessionStorage|new Audio|speechSynthesis|MediaRecorder|sendBeacon/);
  assert.doesNotMatch(component,/onClick|onPointer|onTouch|setInterval/);
 });
+
+test("shared HudHud Home/fullscreen image presenter mounts expressions without replacing sourced images",()=>{
+ const layer=read("app/components/HudHudLayeredPresentation.tsx");
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const focus=read("app/hudhud/HudHudFocusStage.tsx");
+ assert.match(layer,/import HudHudExpressionOverlay/);
+ assert.match(layer,/import \{planHudHudExpressionCue\}/);
+ assert.match(layer,/expressionCue=planHudHudExpressionCue\(scene\?\.narration/);
+ assert.match(layer,/religiousEvidence:Boolean\(verseData\|\|scene\?\.kind==="hadith"\)/);
+ assert.match(layer,/expressionNoVisuals=mediaKind!=="photo"/);
+ assert.match(layer,/userInteracting:expressionInteracting/);
+ assert.match(layer,/<HudHudExpressionOverlay cue=\{expressionCue\}/);
+ assert.match(layer,/sceneKey=\{presentationKey\+"\|"\+chosen\}/);
+ assert.match(home,/<HudHudLayeredPresentation line=\{line\}/);
+ assert.match(focus,/<HudHudLayeredPresentation line=\{latest\}/);
+ assert.match(layer,/hldPhotoCrossfade/);
+ assert.match(layer,/previousPicture\?\.src/);
+ assert.doesNotMatch(layer,/setExpressionScene\(|localStorage\.setItem\(.*expression/);
+});
