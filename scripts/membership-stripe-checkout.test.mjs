@@ -26,9 +26,9 @@ test("approved server-owned $1/$5.99-first-month/$9.99-renewal/$100-year prices"
 test("production cannot collect money with missing webhook or unapproved live key",()=>{
  const payment=read("lib/server/membership-payment.ts");
  const checkout=read("app/api/membership/checkout/route.ts");
- assert.match(payment,/!process\.env\.STRIPE_WEBHOOK_SECRET/);
+ assert.match(payment,/const validWebhook=\/\^whsec_\//);
  assert.match(payment,/MEMBERSHIP_LIVE_CHECKOUT_ENABLED!=="true"/);
- assert.match(payment,/process\.env\.VERCEL_ENV==="production"&&key\.startsWith\("sk_test_"\)/);
+ assert.match(payment,/process\.env\.VERCEL_ENV==="production"&&\/\^\(\?:sk\|rk\)_test_\//);
  assert.match(checkout,/if\(!config\.enabled\)return NextResponse\.json/);
  assert.match(checkout,/const browserOrigin=req\.headers\.get\("origin"\)/);
  assert.match(checkout,/session\.amount_total!==expected/);
@@ -94,4 +94,13 @@ test("disabled checkout writes diagnostics only as booleans, never logs Stripe c
  assert.match(checkout,/webhookSigningSecretFormat:\/\^whsec_\//);
  assert.match(checkout,/liveActivationFlag:process\.env\.MEMBERSHIP_LIVE_CHECKOUT_ENABLED==="true"/);
  assert.doesNotMatch(checkout,/console\.(?:warn|error|log)\([^;]*\b(?:STRIPE_SECRET_KEY|STRIPE_WEBHOOK_SECRET)\b/);
+});
+
+test("restricted Stripe credentials cannot bypass production live approval",()=>{
+ const payment=read("lib/server/membership-payment.ts");
+ assert.match(payment,/const validSecret=\/\^\(\?:sk\|rk\)_\(\?:test\|live\)_\//);
+ assert.match(payment,/const validWebhook=\/\^whsec_\//);
+ assert.match(payment,/\^\(\?:sk\|rk\)_live_/);
+ assert.match(payment,/MEMBERSHIP_LIVE_CHECKOUT_ENABLED!=="true"/);
+ assert.match(payment,/VERCEL_ENV==="production"&&\/\^\(\?:sk\|rk\)_test_/);
 });
