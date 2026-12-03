@@ -71,7 +71,8 @@ test("shared HudHud Home/fullscreen image presenter mounts expressions without r
  assert.match(layer,/import \{planHudHudExpressionCue\}/);
  assert.match(layer,/expressionCue=planHudHudExpressionCue\(scene\?\.narration/);
  assert.match(layer,/religiousEvidence:Boolean\(verseData\|\|scene\?\.kind==="hadith"\)/);
- assert.match(layer,/expressionNoVisuals=mediaKind!=="photo"/);
+ assert.match(layer,/expressionNoVisuals=explicitTextOnly/);
+ assert.match(layer,/mediaKind!=="photo"&&!alwaysVisualStage/);
  assert.match(layer,/userInteracting:expressionInteracting/);
  assert.match(layer,/<HudHudExpressionOverlay cue=\{expressionCue\}/);
  assert.match(layer,/sceneKey=\{presentationKey\+"\|"\+chosen\}/);
