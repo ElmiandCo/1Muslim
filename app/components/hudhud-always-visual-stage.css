@@ -67,3 +67,19 @@
   animation:none!important;
  }
 }
+
+/* Named media without source evidence: same frame, no misleading mascot.
+ * The moment a validated photo loads, existing dissolve takes over. */
+.hldDeck[data-media="none"][data-visual-always="true"]:has(.hldSourceUnavailable) .hldMedia{
+ background:linear-gradient(145deg,#fff,#f5faf7)!important;
+ border:1px solid #dcebe3;
+}
+.hldDeck[data-media="none"][data-visual-always="true"] .hldSourceUnavailable{
+ display:flex;align-items:center;justify-content:center;
+ width:100%;height:100%;text-align:center;padding:18px;
+ color:#657e70;
+}
+.hldDeck[data-media="none"][data-visual-always="true"] .hldSourceUnavailable span{
+ font:580 clamp(13px,2vw,17px)/1.5 system-ui,sans-serif;
+ letter-spacing:0;
+}
