@@ -132,7 +132,7 @@ export default function SearchHudHudCardStack({
  const [membershipChoice,setMembershipChoice]=useState<{line:HudHudLine|null;open:boolean}>({line:null,open:false});
  // After a member explicitly opens the story for review, keep it available
  // for swipes. Normal first-run narration ALWAYS returns to membership.
- const [manualReview,setManualReview]=useState<HudHudLine|null>(null);
+ // Manual story review is controlled solely by membershipChoice; no duplicate state.
  const [galleryPage,setGalleryPage]=useState(0);
  const [promotedPhoto,setPromotedPhoto]=useState<{sceneIndex:number;photo:NonNullable<HudHudLine["images"]>[number]}|null>(null);
  // Rotate the *existing* Explore photographs only on the idle membership deck.
@@ -429,14 +429,14 @@ export default function SearchHudHudCardStack({
     speaking={speaking} listening={listening} playbackPaused={playbackPaused}
     fallbackPhoto={photoUrl?{src:photoUrl,title:currentPhoto?.title||"Related photograph",source:currentPhoto?.source}:null}
     onPause={onPause}
-    onPlayFrom={index=>{setManualReview(line);setMembershipChoice({line,open:false});onPlayFrom?.(index)}}
+    onPlayFrom={index=>{setMembershipChoice({line,open:false});onPlayFrom?.(index)}}
     onDescribeMedia={onDescribeMedia}/>
    {!editorial&&!live&&presentationVisible&&<button type="button" className="shcStoryClose"
-     onClick={()=>{setManualReview(null);setMembershipChoice({line,open:true})}}>View memberships</button>}
+     onClick={()=>{setMembershipChoice({line,open:true})}}>View memberships</button>}
   </div>}
  {hasReply&&showingMembership&&<button type="button" className="shcStoryReview"
    aria-label="Return to HudHud's latest story"
-   onClick={()=>{setManualReview(line);setMembershipChoice({line,open:false})}}>↶ Review HudHud's story</button>}
+   onClick={()=>{setMembershipChoice({line,open:false})}}>↶ Review HudHud's story</button>}
  </div>
  {commandCenter&&speechEchoVisible&&speechEcho&&
   <aside className="shcSpeechTether" aria-label="Your words recognized by HudHud" aria-live="off">
