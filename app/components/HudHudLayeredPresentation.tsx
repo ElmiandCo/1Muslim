@@ -836,6 +836,7 @@ export default function HudHudLayeredPresentation({
        if(onReset)onReset();else if(storyboard?.playing&&!playbackPaused)onPause?.();
       }}><HudHudMovieIcon name="reset"/></button>
     </nav>}
+   <span className="hldSrOnly" aria-live="polite" aria-atomic="true">{chosen+1} / {scenes.length}</span>
   </div>
   {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
   {!staticHomeMedia&&mediaKind==="photo"&&mediaPhotos.length>1&&<button type="button" className="hldExpandGallery" aria-expanded={mediaExpanded}
