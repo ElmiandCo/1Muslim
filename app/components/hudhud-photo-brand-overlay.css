@@ -40,7 +40,7 @@
  transform-origin:left center;transition:max-width 1100ms cubic-bezier(.22,.73,.24,1),
  opacity 900ms ease,transform 1100ms cubic-bezier(.22,.73,.24,1)}
 .hpbMuslim{white-space:nowrap}
-.hpbDomain{display:inline-block;position:relative;width:2.55em;min-width:2.55em;margin-left:.015em}
+.hpbDomain{display:inline-block;position:relative;width:2.55em;min-width:2.55em;height:1em;vertical-align:baseline;margin-left:.015em}
 .hpbDomain>span{position:absolute;left:0;top:.08em;white-space:nowrap;
  font-size:.78em;font-weight:650;letter-spacing:-.018em;
  transition:opacity 900ms ease,transform 900ms cubic-bezier(.22,.73,.24,1)}
