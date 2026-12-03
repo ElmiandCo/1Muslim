@@ -59,5 +59,5 @@ test("Search Home, image SERP, HudHud movie and gallery all visibly attribute Un
  for(const code of [home,movie,gallery])assert.match(code,/trackUnsplashPhotoSelection/);
  assert.match(reel,/photographerUrl\?:string;downloadLocation\?:string/);
  assert.match(movie,/creditedPhoto\?\.photographerUrl/);
- assert.match(home,/galleryPhoto\)\?\.photographerUrl/);
+ assert.match(home,/displayedPreview\|\|\(hasReply\?currentPhoto:galleryPhoto\)\)\?\.photographerUrl/);
 });
