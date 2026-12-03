@@ -91,7 +91,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
   spokenText:line?.content||"",
   onQuestion:text=>{
    if(isHudHudGameLaunchRequest(text)){
-    stop();launchHudHudGame();return;
+    stop();if(dictation.active)dictation.toggle();launchHudHudGame();return;
    }
    setVoiceRequest({text,id:++voiceSequence.current,origin:requestId});
   },
