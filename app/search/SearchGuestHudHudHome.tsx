@@ -29,6 +29,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  const activeVoice=voiceRequest?.origin===requestId?voiceRequest:null;
  const activeQuestion=activeVoice?.text??question;
  const [storyboard,setStoryboard]=useState<HudHudStoryboardPlayback|null>(null);
+ const [completedPresentation,setCompletedPresentation]=useState<{line:HudHudLine;at:number}|null>(null);
  const [speaking,setSpeaking]=useState(false);
  const [thinking,setThinking]=useState(false);
  const [paused,setPaused]=useState(false);
@@ -40,6 +41,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  const resumeGate=useRef<(()=>void)|null>(null);
  const lastLine=useRef<HudHudLine|null>(null);
  const stop=()=>{
+  setCompletedPresentation(null);
   ++epoch.current;pauseRef.current=false;resumeGate.current?.();resumeGate.current=null;
   player.current?.stop();setPaused(false);setSpeaking(false);
   setStoryboard(previous=>previous?{...previous,playing:false,activeChar:-1}:previous);
@@ -81,6 +83,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
   }
   if(run===epoch.current){
    setStoryboard({...base,sceneIndex:scenes.length-1,activeChar:-1,playing:false});
+   setCompletedPresentation({line:answer,at:Date.now()});
    setSpeaking(false);
   }
  };
@@ -179,7 +182,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  },[voiceOn]);
  useEffect(()=>()=>{++epoch.current;player.current?.dispose()},[]);
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
-  <SearchHudHudCardStack line={line} question={activeQuestion} storyboard={storyboard}
+  <SearchHudHudCardStack line={line} question={line||thinking||error?activeQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
     speaking={speaking} preparing={thinking} playbackPaused={paused}
     forceCommandCenter allowCardDrag={false}
     editorial onPause={toggle} onStopForReset={stop} onReset={()=>{

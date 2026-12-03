@@ -40,8 +40,8 @@ test("source images are contained in white matte with load-triggered crossfade, 
  const source=read("app/components/HudHudLayeredPresentation.tsx");
  assert.match(css,/\.hldPhotoCrossfade \.hldPhotoCurrent\[data-ready="true"\]\{opacity:1\}/);
  assert.match(css,/object-fit:contain;object-position:center;background:transparent/);
- assert.match(css,/transition:opacity 1150ms/);
- assert.match(source,/onLoad=\{\(\)=>setLoadedPhotoSrc\(photo\.src\)\}/);
+ assert.match(css,/transition:opacity 1500ms/);
+ assert.match(source,/onLoad=\{\(\)=>\{lastSettledPicture\.current=photo;setLoadedPhotoSrc\(photo\.src\)\}\}/);
  assert.match(source,/if\(!previousPicture\?\.src\|\|!photo\?\.src\|\|loadedPhotoSrc!==photo\.src\)return/);
 });
 test("photo mosaics promote their selected source and Hero can be swiped",()=>{

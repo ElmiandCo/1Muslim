@@ -90,7 +90,7 @@ test("real photos hydrate concurrently, but a blank source is never a huge full 
  assert.doesNotMatch(component,/Waiting for a matching sourced photo/);
  assert.match(homeCss,/During an answer, the photograph stays above membership/);
  assert.match(css,/\.hldDeck\[data-media="none"\] \.hldMedia\{display:none\}/);
- assert.match(css,/transition:opacity 1150ms/);
+ assert.match(css,/transition:opacity 1500ms/);
  assert.match(component,/HUDHUD_NARRATED_PHOTO_HOLD_MS/);
 });
 

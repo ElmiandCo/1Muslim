@@ -125,6 +125,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const [voiceError,setVoiceError]=useState("");
  const [answerFailure,setAnswerFailure]=useState("");
  const [homeStoryboard,setHomeStoryboard]=useState<HudHudStoryboardPlayback|null>(null);
+ // Explicit completion signal: pauses, manual slide selection and voice
+ // failures must never be mistaken for the final narrated word.
+ const [completedPresentation,setCompletedPresentation]=useState<{line:HudHudLine;at:number}|null>(null);
  const homeImageReply=useRef<{line:HudHudLine;index:number}|null>(null);
  const [galleryReplyImages,setGalleryReplyImages]=useState<HudHudLine["images"]>([]);
  const [cardReply,setCardReply]=useState<HudHudLine|null>(null);
@@ -381,6 +384,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   setListening(false);
  };
  const stopAudio=()=>{
+  setCompletedPresentation(null);
   storyPausedRef.current=false;setStoryPaused(false);
   storyResumeGate.current?.();storyResumeGate.current=null;
   homeSceneWait.current?.();homeSceneWait.current=null;
@@ -612,6 +616,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    // Images/typed words switch at exact offsets, not separate TTS requests.
    // Falls back to the existing per-scene player for long stories.
    const continuous=audible?hudHudContinuousStory(scenes,first):null;
+   let completedNormally=true;
    if(continuous){
     lastSpokenText.current=continuous.text;
     const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
@@ -639,6 +644,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      await wait(260);
     }
     if(!played&&voiceOnRef.current&&!soundIntroGate.current){
+     completedNormally=false;
      setVoiceNeedsTap(true);setVoiceError("HudHud audio did not start. Tap Play on this slide to retry.");
     }
     setSpeaking(false);setSpeechPending(false);
@@ -700,6 +706,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    }
    if(epoch!==audioEpoch.current)return;
    setHomeStoryboard({...target,sceneIndex:scenes.length-1,activeChar:-1,playing:false});
+   if(completedNormally)setCompletedPresentation({line,at:Date.now()});
    speechActive.current=false;setSpeaking(false);setSpeechPending(false);
    setMicCooldown(true);
    resumeTimer.current=setTimeout(()=>setMicCooldown(false),1400);
@@ -985,7 +992,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    <div className="smhResponseSpace" data-has-request={request||createdImage?"true":"false"}
    >
    {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
-   {!createdImage&&<SearchHudHudCardStack line={cardReply} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} errorMessage={answerFailure} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} speaking={speaking} listening={listening}
+   {!createdImage&&<SearchHudHudCardStack line={cardReply} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} errorMessage={answerFailure} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening}
      preparing={thinking} night={night} editorial question={thinking&&cardReply?presentationQuestion:request?.query||""}
      onPause={toggleHomeStory} playbackPaused={storyPaused} onStopForReset={()=>{stopRecognition();stopAudio()}} onDescribeMedia={description=>say(description)}
      onReset={()=>{
