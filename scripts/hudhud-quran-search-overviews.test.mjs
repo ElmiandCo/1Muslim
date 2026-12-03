@@ -44,8 +44,9 @@ test("HudHud search renders Qur'an from reviewed sources before objective web sn
  assert.match(api,/NEVER invent scripture/);
  assert.match(panel,/summary\.quranContext\.lead/);
  assert.match(panel,/summary\.quranContext\.citations\.map/);
- assert.match(panel,/!summary\.quranContext&&overviewThumbnail/);
- assert.match(panel,/summary\.sources\.map/);
+ assert.match(panel,/summary\.quranContext&&<div className=\{styles\.quranContext\}/);
+ assert.match(panel,/heroSrc&&<a className=\{styles\.overviewHero\}/);
+ assert.match(panel,/overviewExpanded\?summary\.sources:summary\.sources\.slice\(0,2\)/);
  assert.match(css,/\.quranContext\{/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
 });
