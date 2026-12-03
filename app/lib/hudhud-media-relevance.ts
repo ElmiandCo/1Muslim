@@ -127,8 +127,14 @@ export function hudHudSourceMatchesSubject(title:string,question:string):boolean
  // than accepting a completely unrelated result or default lifestyle photo.
  const words=clean(question).split(" ").filter(w=>w.length>=4&&!stopWords.has(w)).slice(0,8);
  if(!words.length)return false;
- const hits=words.filter(w=>name.split(" ").some(t=>t===w||
-  t===w+"s"||w===t+"s"));
+ // Public everyday objects need sensible singular/plural caption matching.
+ // "Octopuses" -> "octopus", "microscopes" -> "microscope".
+ const variants=(word:string)=>[word,word+"s",
+  word.endsWith("ies")?word.slice(0,-3)+"y":word,
+  word.endsWith("es")?word.slice(0,-2):word,
+  word.endsWith("s")?word.slice(0,-1):word];
+ const hits=words.filter(w=>name.split(" ").some(t=>
+  variants(w).includes(t)||variants(t).includes(w)));
  return hits.length>0;
 }
 /** A photo may resemble the category and still contradict explicit product
