@@ -22,7 +22,8 @@
     "tus-js-client": "^4.3.1",
     "three": "^0.181.0",
     "stripe": "^19.0.0",
-    "magvar": "2.2.0"
+    "magvar": "2.2.0",
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "@types/node": "^22.15.3",
