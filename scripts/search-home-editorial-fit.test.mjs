@@ -137,3 +137,24 @@ test("guest Home has one Search pill high at the top and a larger idle photo, ne
  assert.match(css,/width:96%;height:83%;top:0;right:0/);
  assert.match(guest,/className="smhAvatar smhGuestAvatar"/);
 });
+
+test("signed-in source Key Passages has readable light paper and keeps narrated highlights",()=>{
+ const css=read("app/search/search-home-editorial-fit.css");
+ const source=read("app/search/SearchMemberHome.tsx");
+ assert.match(source,/smhSourceDisclosure/);
+ const scrollRule=css.match(/\.smhPage\.smhEditorialFit \.smhSourceDisclosure \.hudStoryArticleScroll\{[^}]*\}/)?.[0]||"";
+ assert.match(scrollRule,/background:#f5f8fa/);
+ assert.match(scrollRule,/color:#202f3d!important/);
+ assert.match(scrollRule,/max-height:62dvh/);
+ assert.match(css,/\.smhPage\.smhEditorialFit \.smhSourceDisclosure \.hudStoryArticleSentence\.hudStoryArticleSpoken\{/);
+ assert.match(css,/background:#e2f2eb/);
+ assert.match(css,/\.smhPage\.smhEditorialFit \.smhSourceDisclosure \.hudStoryArticleHint\{/);
+ assert.match(css,/@media\(forced-colors:active\)/);
+ const luminance=hex=>{
+  const nums=hex.match(/[\da-f]{2}/gi).map(value=>parseInt(value,16)/255);
+  const parts=nums.map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+  return .2126*parts[0]+.7152*parts[1]+.0722*parts[2];
+ };
+ const foreground=luminance("202f3d"),background=luminance("f5f8fa");
+ assert.ok((background+.05)/(foreground+.05)>=7,"body copy must meet WCAG AAA contrast");
+});
