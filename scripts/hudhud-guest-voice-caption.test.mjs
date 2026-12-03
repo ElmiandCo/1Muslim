@@ -37,18 +37,20 @@ test("visible transcript remains bounded without persisting or HTML rendering",(
  assert.match(hook,/3900/);
  assert.doesNotMatch(hook,/localStorage|sessionStorage|MediaRecorder|getUserMedia|Blob\(/);
 });
-test("guest Home uses original cards, source answer and existing image search unchanged",()=>{
+test("guest voice works in the same HudHud Command Center without a second text field",()=>{
  const home=file("app/search/SearchGuestHudHudHome.tsx");
+ const card=file("app/search/SearchHudHudCardStack.tsx");
  assert.match(home,/<SearchHudHudCardStack line=\{line\} question=\{line\|\|thinking\|\|error\?activeQuestion:""\}/);
- assert.match(home,/role="group" aria-label="HudHud live speech input"/);
  assert.match(home,/dictation\.caption\.secondWait/);
- assert.match(home,/dsGuestLiveWords/);
+ assert.match(home,/liveTranscript=\{dictation\.caption\.visible\?dictation\.caption\.text:""\}/);
+ assert.match(home,/onCommandCenterTap=\{\(\)=>\{if\(speaking\|\|storyboard\?\.playing\)stop\(\);if\(!dictation\.active\)dictation\.toggle\(\)\}\}/);
+ assert.match(card,/hudHudGuestSecondWaitParts\(inlineVoiceText\)/);
+ assert.doesNotMatch(home,/dsGuestLiveWords/);
  assert.match(home,/activeQuestion&&webData\?\.results\?\.length/);
  assert.match(home,/fetch\("\/api\/discover\/ask"/);
  assert.match(home,/void play\(next\)/);
  assert.doesNotMatch(home,/localStorage|MediaRecorder|captureStream|window\.location/);
  const css=file("app/search/hudhud-guest-live-voice.css");
- assert.match(css,/\.dsGuestHudHome \.dsGuestLiveWords\.isVisible/);
- assert.match(css,/opacity 1\.1s ease-out/);
+ assert.doesNotMatch(css,/\.dsGuestHudHome \.dsGuestLiveWords/);
  assert.match(css,/prefers-reduced-motion:reduce/);
 });

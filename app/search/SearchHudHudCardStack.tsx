@@ -6,6 +6,7 @@ import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusSta
 import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
 import {hudHudCommandFocusedPassage,hudHudCommandScrollDelta} from "../lib/hudhud-command-passage";
 import {hudHudLiveWords} from "../lib/hudhud-live-words";
+import {hudHudGuestSecondWaitParts} from "../lib/hudhud-guest-voice-caption";
 import {HUDHUD_COMPLETED_STORY_HOLD_MS,HUDHUD_CINEMATIC_IMAGE_FADE_MS,hudHudMayRestoreOriginal} from "../lib/hudhud-cinematic-timing";
 import {chooseHudHudAmbientVisual} from "../lib/hudhud-presenter-plan";
 import {HOME_GALLERY_PHOTOS,safeGalleryUrl} from "./search-home-gallery-data";
@@ -43,6 +44,8 @@ type Props={
   preparing?:boolean;
   /** Exact interim recognition, not generated text or saved audio. */
   liveTranscript?:string;
+  /** Guest interrupt captions emphasize only the second recognized wait. */
+  liveSecondWait?:boolean;
   /** Latest completed voice request (in memory for this visit only). */
   heardText?:string;
   playbackPaused?:boolean;
@@ -63,6 +66,8 @@ type Props={
   onDescribeMedia?:(description:string)=>void;
   /** Optional tap-through from an idle slide to an actual search. */
   onIdlePhotoQuery?:(query:string)=>void;
+  /** Starts the existing speech recognizer from the user's tap gesture. */
+  onCommandCenterTap?:()=>void;
 };
 
 /** The three intended tiers are informational until verified Stripe checkout
@@ -98,8 +103,8 @@ function sceneIllustration(text:string){
  * starts voice, or issues AI requests. Both guest and member Home use it.
  */
 export default function SearchHudHudCardStack({
- line=null,errorMessage="",dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",heardText="",playbackPaused=false,
- introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",editorial=false,forceCommandCenter=false,allowCardDrag=false,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia,onIdlePhotoQuery
+ line=null,errorMessage="",dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",liveSecondWait=false,heardText="",playbackPaused=false,
+ introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",editorial=false,forceCommandCenter=false,allowCardDrag=false,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia,onIdlePhotoQuery,onCommandCenterTap
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
  const [selectedPlan,setSelectedPlan]=useState(0);
@@ -221,9 +226,9 @@ export default function SearchHudHudCardStack({
  const [speechEcho,setSpeechEcho]=useState("");
  const [speechEchoVisible,setSpeechEchoVisible]=useState(false);
  const speechEchoTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
- // Under the command center: exact recognized words, with a 5-second
- // gentle tail after the user finishes. This never stores a recording,
- // makes an AI request, or invents a transcript.
+ // Exact recognized words now appear INSIDE the existing Command Center.
+ // Keep the prior brief 5-second post-dictation hold, with no extra field,
+ // transcript persistence, second microphone or additional AI request.
  useEffect(()=>{
   if(speechEchoTimer.current!==null)clearTimeout(speechEchoTimer.current);
   const partial=liveTranscript.trim();
@@ -282,7 +287,7 @@ export default function SearchHudHudCardStack({
  const showingOffer=openedOffer!==null&&!hasReply&&!preparing&&!question.trim()&&
   !liveTranscript.trim()&&!errorMessage.trim();
  const commandCenter=searchedBefore||hasReply||preparing||Boolean(question.trim())||
-  Boolean(liveTranscript.trim())||Boolean(errorMessage.trim())||forceCommandCenter||showingOffer;
+  Boolean(liveTranscript.trim())||listening||Boolean(errorMessage.trim())||forceCommandCenter||showingOffer;
  useEffect(()=>{
   if(hasReply||preparing||question.trim()||liveTranscript.trim())setOpenedOffer(null);
  },[hasReply,preparing,question,liveTranscript]);
@@ -405,7 +410,7 @@ export default function SearchHudHudCardStack({
   watchedPhoto:hasReply&&currentPhoto&&photoUrl&&safeGalleryUrl(currentPhoto.pageUrl)?{
    title:currentPhoto.title||"Relevant source photograph",imageUrl:photoUrl,
    pageUrl:currentPhoto.pageUrl,source:currentPhoto.source||"Web image",topic:question}:null,
-  sceneIndex,answerId:line?.content||"",idle:!hasReply&&!preparing&&!speaking&&!listening});
+  sceneIndex,answerId:line?.content||"",idle:!hasReply&&!preparing&&!speaking&&!(listening&&Boolean(liveTranscript.trim()))});
  const galleryPhoto=gallerySlides[galleryCycle.current%gallerySlides.length]||{
   ...illustration,query:"Tell me about "+illustration.topic.toLowerCase(),origin:"original" as const};
  const previousGalleryUrl=galleryCycle.previous?.imageUrl||null;
@@ -418,7 +423,7 @@ export default function SearchHudHudCardStack({
   previousIdlePhoto.current=galleryPhoto;
  },[galleryPhoto.imageUrl]);
  useEffect(()=>{
-  if(hasReply||preparing||speaking||listening||playbackPaused)return;
+  if(hasReply||preparing||speaking||(listening&&Boolean(liveTranscript.trim()))||playbackPaused)return;
   const timer=window.setInterval(()=>{
    if(document.hidden||window.matchMedia("(prefers-reduced-motion: reduce)").matches||
     Date.now()-lastIdleInteraction.current<14000)return;
@@ -456,6 +461,20 @@ export default function SearchHudHudCardStack({
  const displayNarration=(scene?.narration||narration).replace(/\*\*|__/g,"").replace(/^\s*[-•]\s*/,"");
  const displayActiveChar=activeChar>0?narration.slice(0,activeChar).replace(/\*\*|__/g,"").replace(/^\s*[-•]\s*/,"").length:0;
  const visibleCommandText=errorMessage.trim()||commandText;
+ // This is the single shared speech surface. The raw interim transcript
+ // displaces the welcome text while recording; it is never submitted until
+ // the existing speech recognizer decides the question is complete.
+ const interimWords=liveTranscript.trim();
+ // Active narration owns this panel until the user explicitly interrupts.
+ const narratorHasFloor=hasReply&&Boolean(speaking||storyboard?.playing);
+ const showInlineVoice=!preparing&&!narratorHasFloor&&(Boolean(interimWords)||listening||
+  (speechEchoVisible&&Boolean(speechEcho)&&!hasReply&&!errorMessage.trim()));
+ const inlineVoiceText=interimWords||(listening?"Listening… speak now":speechEcho);
+ const markedWait=liveSecondWait?hudHudGuestSecondWaitParts(inlineVoiceText):null;
+ useEffect(()=>{
+  if(!listening||!interimWords||!commandScroll.current)return;
+  commandScroll.current.scrollTop=commandScroll.current.scrollHeight;
+ },[listening,interimWords]);
  // Home is a spoken visual presentation, not a full-page article.
  // Show just the current 260-character narration window. The complete
  // answer remains in "Read full answer & verified sources" below.
@@ -472,7 +491,7 @@ export default function SearchHudHudCardStack({
  if(!resetFading)frozenCaptionWords.current=captionWords;
  const renderedCaptionWords=resetFading?frozenCaptionWords.current:captionWords;
  const idleCommand=commandCenter&&!hasReply&&!preparing&&!question.trim()&&
-  !liveTranscript.trim()&&!errorMessage.trim()&&!showingOffer;
+  !liveTranscript.trim()&&!listening&&!errorMessage.trim()&&!showingOffer;
  // Fade the completed 20–30-word scene away while the next scene starts
  // appearing. The storyboard index—not a timer guessing speech—owns changes.
  useEffect(()=>{
@@ -576,7 +595,22 @@ export default function SearchHudHudCardStack({
     </div>
    </div>}
    <div key="tier-copy" className="shcVoiceEntrance" style={allowCardDrag?drag.style("text"):undefined} data-card-dragged={allowCardDrag&&drag.moved("text")?"true":"false"} data-card-dragging={drag.dragging==="text"?"true":"false"} data-card-landing={drag.landing.text||"none"} onPointerDownCapture={allowCardDrag?()=>drag.setFront("text"):undefined}>
-    <div className="shcVoiceFloat">
+    <div className="shcVoiceFloat" data-tap-to-speak={onCommandCenterTap?"true":"false"}
+     role={onCommandCenterTap?"group":undefined}
+     tabIndex={onCommandCenterTap?0:undefined}
+     aria-label={onCommandCenterTap?"HudHud Command Center. Tap or press Enter to speak.":undefined}
+     onClick={event=>{
+      if(!onCommandCenterTap||(listening&&!narratorHasFloor))return;
+      const target=event.target;
+      if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true]"))return;
+      onCommandCenterTap();
+     }}
+     onKeyDown={event=>{
+      if(!onCommandCenterTap||(listening&&!narratorHasFloor)||event.target!==event.currentTarget)return;
+      if(event.key==="Enter"||event.key===" "){
+       event.preventDefault();event.stopPropagation();onCommandCenterTap();
+      }
+     }}>
      {allowCardDrag&&<button {...drag.gripProps("text")}><span aria-hidden="true">⠿</span></button>}
      <div className="shcVoiceHeading">
        <span className="shcBars" aria-hidden="true"><i/><i/><i/><i/><i/></span>
@@ -596,7 +630,10 @@ export default function SearchHudHudCardStack({
         aria-live="off" tabIndex={0}
         onWheel={readerInteracted} onTouchStart={readerInteracted}
         onPointerDown={readerInteracted} onKeyDown={readerInteracted}>
-       {showingOffer?<div className="shcAccessGuide" aria-live="polite" aria-atomic="true">
+       {showInlineVoice?<div className="shcInlineSpeech" aria-label="Your words recognized by HudHud" aria-live="off">
+        <span className="shcInlineSpeechLabel">{listening?"Listening":"You said"}</span>
+        <p dir="auto">{markedWait?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:inlineVoiceText}</p>
+       </div>:showingOffer?<div className="shcAccessGuide" aria-live="polite" aria-atomic="true">
         <div className="shcAccessGuideTop">
          <strong>{plan.name}</strong><span className="shcAccessGuidePrice">{plan.rate}<small> / {plan.period}</small></span>
         </div>
@@ -689,14 +726,6 @@ export default function SearchHudHudCardStack({
    aria-label="Return to HudHud's latest story"
    onClick={()=>{setMembershipChoice({line,open:false})}}>↶ Review HudHud's story</button>}
  </div>
- {commandCenter&&speechEchoVisible&&speechEcho&&
-  <aside className="shcSpeechTether" aria-label="Your words recognized by HudHud" aria-live="off">
-   <span className="shcSpeechTetherLink" aria-hidden="true"/>
-   <div className="shcSpeechTetherBubble">
-    <span className="shcSpeechTetherLabel">{liveTranscript.trim()?"Listening · your words":"You said · HudHud heard"}</span>
-    <p>{speechEcho}</p>
-   </div>
-  </aside>}
  {editorial&&hasReply&&<nav className="shcEditorialOffers" aria-label="1Muslim membership options">
   {MEMBERSHIPS.map(tier=><Link key={tier.id} href={"/membership?plan="+tier.id}
     className="shcEditorialOffer" aria-label={"Explore "+tier.name+" membership: "+tier.rate+" "+tier.period}>

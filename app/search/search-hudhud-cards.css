@@ -701,42 +701,30 @@
  }
 }
 
-/* Exact in-memory speech transcript, attached visually beneath the glass
- * HudHud Command Center. 5-second exit; no fake narration or stored audio. */
-.shcSpeechTether{
- position:relative;z-index:11;display:flex;flex-direction:column;align-items:center;
- width:min(100% - 24px,540px);margin:0 auto 7px;
- pointer-events:none;animation:shcSpeechTetherIn .7s cubic-bezier(.2,.8,.2,1) both;
+/* Tap-to-speak lives IN the already sized HudHud Command Center.
+ * No extra box, no new vertical space, no changes to photo or pricing. */
+.shcVoiceFloat[data-tap-to-speak="true"]{cursor:pointer}
+.shcVoiceFloat[data-tap-to-speak="true"]:focus-visible{
+ outline:2px solid rgba(50,136,109,.65);outline-offset:3px;
 }
-.shcSpeechTetherLink{
- display:block;width:2px;height:14px;
- background:linear-gradient(to bottom,rgba(96,154,150,.62),rgba(96,154,150,.10));
- border-radius:2px;
+.shcStack[data-command-center="true"] .shcInlineSpeech{
+ min-width:0;width:100%;overflow-wrap:anywhere;animation:shcInlineWordsIn .4s ease-out both;
 }
-.shcSpeechTetherBubble{
- width:100%;max-height:130px;overflow:auto;
- border:1px solid rgba(72,127,123,.20);border-radius:17px;
- padding:10px 13px 11px;
- color:#27443f;background:rgba(248,252,251,.95);
- box-shadow:0 6px 22px rgba(28,63,59,.065);
- -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+.shcStack[data-command-center="true"] .shcInlineSpeechLabel{
+ display:block;font:730 11px/1.4 system-ui,sans-serif;
+ letter-spacing:.02em;color:#498376;margin:0 0 6px;
 }
-.shcSpeechTetherLabel{
- display:block;font:750 10px/1.4 system-ui,sans-serif;
- color:#40817a;letter-spacing:.035em;margin-bottom:3px;
+.shcStack[data-command-center="true"] .shcInlineSpeech p{
+ margin:0!important;font:560 clamp(17px,3.2vw,23px)/1.45 system-ui,-apple-system,sans-serif!important;
+ white-space:pre-wrap;overflow-wrap:anywhere;color:inherit;
 }
-.shcSpeechTetherBubble p{
- margin:0;font:520 clamp(13px,1.7vw,15px)/1.42 system-ui,sans-serif;
- white-space:pre-wrap;overflow-wrap:anywhere;
+.shcStack[data-command-center="true"] .shcInlineSpeech mark.shcInlineWait{
+ background:transparent!important;color:#b9333a!important;font-weight:780;
 }
-@keyframes shcSpeechTetherIn{
- from{opacity:0;transform:translateY(-8px)}
- to{opacity:1;transform:translateY(0)}
-}
+@keyframes shcInlineWordsIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce),(update:slow){
- .shcSpeechTether{animation:none!important}
+ .shcStack[data-command-center="true"] .shcInlineSpeech{animation:none!important}
 }
-
 
 /* Key Passages 2.0: the original HOME glass Command Center stays mounted,
  * draggable and visible while the existing HudHud storyboard presents media.

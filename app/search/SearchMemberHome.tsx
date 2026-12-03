@@ -748,8 +748,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   }
  };
  const onSettled=()=>{setThinking(false);setRevisionPending(false)};
- const startRecognition=()=>{
-  if(recognition.current||!autoMicEnabled||thinking||speaking||speechActive.current||micCooldown||paused||document.hidden)return;
+ const startRecognition=(fromTap=false)=>{
+  // Direct taps can resume paused/disabled auto-listen settings;
+  // background auto-start keeps its existing safeguards.
+  if(recognition.current||thinking||document.hidden||
+   (!fromTap&&(!autoMicEnabled||speaking||speechActive.current||micCooldown||paused)))return;
   const host=window as SpeechWindow;
   const Voice=host.SpeechRecognition||host.webkitSpeechRecognition;
   if(!Voice){setMicPermission("unsupported");setVoiceError("Voice recognition is unavailable here. You can type.");return}
@@ -885,9 +888,13 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const toggleMic=()=>{
   if(listening){setPaused(true);stopRecognition();return}
   micEnabledByTap.current=true;
-  setPaused(false);if(micPermission!=="granted"){void askMicPermission().then(granted=>{if(granted)window.setTimeout(startRecognition,0)});return}
-  // Voice needs a user gesture on some mobile browsers.
-  window.setTimeout(startRecognition,0);
+  setLiveTranscript("");setPaused(false);
+  // SpeechRecognition.start() stays in the tap when permission exists.
+  if(micPermission!=="granted"){
+   void askMicPermission().then(granted=>{if(granted)startRecognition(true)});
+   return;
+  }
+  startRecognition(true);
  };
  const bargeInActive=useHudHudBargeIn({
   enabled:autoMicEnabled&&micPermission==="granted"&&!paused&&pageVisible&&speaking&&!thinking&&!nameEditor,
@@ -996,6 +1003,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      preparing={thinking} night={night} editorial question={thinking&&cardReply?presentationQuestion:request?.query||""}
      onPause={toggleHomeStory} playbackPaused={storyPaused} onStopForReset={()=>{stopRecognition();stopAudio()}} onDescribeMedia={description=>say(description)}
       onIdlePhotoQuery={topic=>runQuestion(topic,"hudhud")}
+      onCommandCenterTap={()=>{
+       if(listening)return;
+       // The existing mic gets the floor; do not speak over dictation.
+       stopAudio();toggleMic();
+      }}
      onReset={()=>{
        // Reset clears this presentation without deleting chat history, changing
        // account state, or making a paid AI request.
