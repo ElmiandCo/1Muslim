@@ -33,7 +33,10 @@ export function publishHomeSourcedPhotos(question:string,photos:readonly Gallery
   unique.add(imageUrl);
   images.push({
    imageUrl,thumbnailUrl:imageUrl,pageUrl,title:photo.title.trim().slice(0,160),
-   source:photo.source.trim().slice(0,85)||new URL(pageUrl).hostname
+   source:photo.source.trim().slice(0,85)||new URL(pageUrl).hostname,
+   ...(photo.attribution?{attribution:photo.attribution.slice(0,160)}:{}),
+   ...(photo.photographerUrl?{photographerUrl:safeGalleryUrl(photo.photographerUrl)||undefined}:{}),
+   ...(photo.downloadLocation?{downloadLocation:photo.downloadLocation.slice(0,1100)}:{})
   });
   if(images.length>=MAX_IMAGES)break;
  }
