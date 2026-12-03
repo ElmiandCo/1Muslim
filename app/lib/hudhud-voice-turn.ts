@@ -1,3 +1,5 @@
+import {hudHudStripWaitFromRequest} from "./hudhud-live-followup";
+
 /** A small, deterministic client-side intent filter. All speech remains in the
  * existing ephemeral Heard Review; only an actual query enters the composer.
  * These heuristics do not grant audio permission or submit a search themselves.
@@ -30,7 +32,7 @@ const conversational=/^(?:okay|ok|yes|no|yeah|yep|sure|right|mm\s?hmm|mhm|uh\s?h
  * "what I want to see is ..." request. Leave ambiguous speech in Heard Review.
  */
 export function hudHudVoiceSearchQuery(raw:string):string{
- let spoken=raw.replace(/\s+/gu," ").trim().slice(0,1200);
+ let spoken=hudHudStripWaitFromRequest(raw.replace(/\s+/gu," ").trim().slice(0,1200));
  if(!spoken||hudHudQuietInterrupt(spoken)||hudHudVoiceSlideStep(spoken)!==null)return "";
  spoken=spoken.replace(/^(?:hey\s+)?hud\s?hud[\s,.:!?]+/i,"").trim();
  if(!spoken)return "";
