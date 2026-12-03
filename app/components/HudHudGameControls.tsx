@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useRef,type KeyboardEvent,type PointerEvent} from "react";
+import {useEffect,useRef,useState,type KeyboardEvent,type PointerEvent} from "react";
 import {sendHudHudGameControl,type HudHudGameControl} from "../lib/hudhud-game-intent";
 
 type GameKey=Extract<HudHudGameControl,{type:"key"}>["key"];
@@ -16,8 +16,11 @@ function Hold({label,icon,keyName,className=""}:{label:string;icon:string;keyNam
   onKeyDown={keyDown} onKeyUp={keyUp} onBlur={release}><span aria-hidden="true">{icon}</span><small>{label}</small></button>;
 }
 function Action({label,icon,action}:{label:string;icon:string;action:Extract<HudHudGameControl,{type:"action"}>["action"]}){
- return <button type="button" className="shcGameAction" onClick={()=>sendHudHudGameControl({type:"action",action})} aria-label={label}>
-  <span aria-hidden="true">{icon}</span><span>{label}</span></button>;
+ const [handRaised,setHandRaised]=useState(false);
+ const actualLabel=action==="hand"&&handRaised?"Lower hand":label;
+ return <button type="button" className="shcGameAction" aria-pressed={action==="hand"?handRaised:undefined}
+  onClick={()=>{sendHudHudGameControl({type:"action",action});if(action==="hand")setHandRaised(value=>!value)}} aria-label={actualLabel}>
+  <span aria-hidden="true">{icon}</span><span>{actualLabel}</span></button>;
 }
 export default function HudHudGameControls({onExit}:{onExit:()=>void}){
  return <div className="shcGameControls" role="group" aria-label="One Muslim game controls outside the game display">
