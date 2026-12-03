@@ -4,6 +4,7 @@ import type {HudHudMediaPlan} from "../lib/hudhud-media-director";
 
 export type HudHudApprovedVideo={
  videoId:string;title:string;source:"Approved DeepWatch"|"Brave Video Search"|"YouTube Video Search";url:string;thumbnail:string;
+ format?:"short"|"episode";clipStartSeconds?:number;clipEndSeconds?:number;
 };
 const cache=new Map<string,{time:number;videos:HudHudApprovedVideo[]}>();
 

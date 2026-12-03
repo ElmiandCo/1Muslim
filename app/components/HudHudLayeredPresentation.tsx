@@ -12,6 +12,7 @@ import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
 import {safeGalleryUrl} from "../search/search-home-gallery-data";
 import {useHudHudTopicImages} from "../search/useHudHudTopicImages";
 import {useHudHudApprovedVideos} from "../search/useHudHudApprovedVideos";
+import HudHudClipPlayer,{type HudHudSceneClip} from "./HudHudClipPlayer";
 import {planHudHudMedia,describeHudHudMedia} from "../lib/hudhud-media-director";
 import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
 import {buildHudHudSceneVisuals,hudHudPhotoMatchesBeatCategory} from "../lib/hudhud-scene-visual";
@@ -30,6 +31,7 @@ import "./hudhud-layered-presentation.css";
 import "./hudhud-always-visual-stage.css";
 import "./hudhud-slide-transport.css";
 import "./hudhud-movie-editor.css";
+import "./hudhud-deepwatch-clips.css";
 
 type Photo={src:string;title?:string;source?:string};
 type Props={
@@ -159,6 +161,23 @@ export default function HudHudLayeredPresentation({
  const [showVideo,setShowVideo]=useState(false);
  const [videoPlaying,setVideoPlaying]=useState(false);
  const [videoIndex,setVideoIndex]=useState(0);
+ const [videoMenuOpen,setVideoMenuOpen]=useState(false);
+ const [videoCinema,setVideoCinema]=useState(false);
+ const [momentBusy,setMomentBusy]=useState(false);
+ const [momentStatus,setMomentStatus]=useState("");
+ const [clipTimestampInput,setClipTimestampInput]=useState("");
+ const [clipMoment,setClipMoment]=useState<{
+  videoId:string;startSeconds:number;endSeconds:number;
+  source:"caption"|"viewer"|"catalog";note:string;
+ }|null>(null);
+ const videoStartTimer=useRef<number|null>(null);
+ const videoReturnTimer=useRef<number|null>(null);
+ const momentRequest=useRef<AbortController|null>(null);
+ const wasSpeakingBeforeVideo=useRef(false);
+ const playbackPausedNow=useRef(playbackPaused);
+ playbackPausedNow.current=playbackPaused;
+ const onPauseNow=useRef(onPause);
+ onPauseNow.current=onPause;
  const [viewIndex,setViewIndex]=useState(0);
  const [front,setFront]=useState<"text"|"media">("text");
  const [browsing,setBrowsing]=useState(false);
@@ -189,8 +208,20 @@ export default function HudHudLayeredPresentation({
  },[presentationKey]);
  const liveIndex=Math.max(0,Math.min(scenes.length-1,storyboard?.sceneIndex??0));
  useEffect(()=>{setViewIndex(0);setFront("text");setBrowsing(false);
-  setPinnedPhoto(null);setPhotoPage(0);setMediaExpanded(false);setShowMediaInfo(false);setShowVideo(false);setVideoPlaying(false);setVideoIndex(0)},[presentationKey]);
+  setPinnedPhoto(null);setPhotoPage(0);setMediaExpanded(false);setShowMediaInfo(false);
+  setShowVideo(false);setVideoPlaying(false);setVideoIndex(0);
+  setVideoMenuOpen(false);setVideoCinema(false);setClipMoment(null);
+  setMomentStatus("");setClipTimestampInput("");
+  wasSpeakingBeforeVideo.current=false;
+  momentRequest.current?.abort();
+  if(videoStartTimer.current!==null)window.clearTimeout(videoStartTimer.current);
+  if(videoReturnTimer.current!==null)window.clearTimeout(videoReturnTimer.current);
+ },[presentationKey]);
  useEffect(()=>{if(!browsing)setViewIndex(liveIndex)},[liveIndex,browsing]);
+ useEffect(()=>()=>{momentRequest.current?.abort();
+  if(videoStartTimer.current!==null)window.clearTimeout(videoStartTimer.current);
+  if(videoReturnTimer.current!==null)window.clearTimeout(videoReturnTimer.current);
+ },[]);
  // After a user reviews earlier slides, quietly catch up with the real-time
  // narration. Never steal focus during an actively playing video.
  useEffect(()=>{
@@ -449,6 +480,100 @@ export default function HudHudLayeredPresentation({
  // The user can still request or reopen the verified source manually.
  const videoMode=hasVideo&&(showVideo||chosen===videoBeat&&
   (mediaPlan.videoRequested||Boolean(mediaPlan.videoSubject)));
+ // A verified Short is already a short source. A full episode only gets
+ // bounded seconds when editorial source metadata or an actual caption match
+ // supplies them; HudHud must never make up a point in a Prophet's life.
+ const activeClip:HudHudSceneClip|null=embeddedId?{
+  videoId:embeddedId,title:videoCandidate?.title||video?.title||"Source video",
+  sourceUrl:videoLink||"https://www.youtube.com/watch?v="+embeddedId,
+  startSeconds:clipMoment?.videoId===embeddedId?clipMoment.startSeconds:
+   videoCandidate?.clipStartSeconds||0,
+  endSeconds:clipMoment?.videoId===embeddedId?clipMoment.endSeconds:
+   videoCandidate?.clipEndSeconds??(videoCandidate?.format==="short"?
+    null:(videoCandidate?.clipStartSeconds||0)+15),
+  format:videoCandidate?.format||"episode",
+  provenance:clipMoment?.videoId===embeddedId?clipMoment.source:
+   videoCandidate?.clipEndSeconds!==undefined?"catalog":
+   videoCandidate?.format==="short"?"short":"preview",
+  note:clipMoment?.videoId===embeddedId?clipMoment.note:
+   videoCandidate?.format==="short"||videoCandidate?.clipEndSeconds!==undefined?
+   undefined:"15-second source preview, not a verified match to the narrated event."
+ }:null;
+ const requestDeepWatchMoment=async(index:number,manualStartSeconds?:number)=>{
+  const choice=relevantVideos[index];
+  if(!choice||choice.source!=="Approved DeepWatch"){
+   setMomentStatus("This video has no reviewed DeepWatch transcript for scene clipping.");
+   return;
+  }
+  momentRequest.current?.abort();
+  const controller=new AbortController();momentRequest.current=controller;
+  setVideoIndex(index);setClipMoment(null);setMomentBusy(true);
+  setMomentStatus(manualStartSeconds===undefined?
+   "Checking approved DeepWatch captions for this passage…":"Checking the selected time…");
+  // Only a brief public paragraph is used by our FIRST-PARTY caption index.
+  // The route rejects personal or sensitive terms. Nothing goes to YouTube.
+  const hint=manualStartSeconds===undefined?
+   (scenes[chosen]?.narration||"").slice(0,155):"";
+  try{
+   const response=await fetch("/api/hudhud/video-moment",{
+    method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({videoId:choice.videoId,hint,...(manualStartSeconds===undefined?{}:{manualStartSeconds})}),
+    signal:controller.signal,cache:"no-store"
+   });
+   if(controller.signal.aborted)return;
+   const data=await response.json() as {status?:string;videoId?:string;startSeconds?:number;
+    endSeconds?:number;source?:"caption"|"viewer"|"catalog";note?:string};
+   if(response.ok&&data.status==="clip"&&data.videoId===choice.videoId&&
+    typeof data.startSeconds==="number"&&typeof data.endSeconds==="number"&&
+    data.endSeconds>data.startSeconds&&data.endSeconds-data.startSeconds<=45&&
+    (data.source==="caption"||data.source==="viewer"||data.source==="catalog")){
+    setClipMoment({videoId:choice.videoId,startSeconds:data.startSeconds,
+     endSeconds:data.endSeconds,source:data.source,note:data.note||""});
+    setMomentStatus(data.source==="caption"?"Possible caption-matched excerpt (not visually verified).":
+     data.source==="viewer"?"15-second excerpt at your selected time.":"DeepWatch-curated preview.");
+   }else setMomentStatus("No matching captioned moment verified. Play the source or choose a timestamp.");
+  }catch{if(!controller.signal.aborted)setMomentStatus("Clip search unavailable. The approved source is still accessible.");}
+  finally{if(!controller.signal.aborted)setMomentBusy(false)}
+ };
+ const chooseVideoSource=(index:number)=>{
+  setVideoIndex(index);setShowVideo(true);setVideoPlaying(false);
+  setVideoMenuOpen(true);setClipMoment(null);setClipTimestampInput("");
+  setMomentStatus("");
+  if(relevantVideos[index]?.source==="Approved DeepWatch"&&
+   relevantVideos[index]?.format!=="short")void requestDeepWatchMoment(index);
+ };
+ const startSourcedVideo=()=>{
+  if(!hasVideo||!embeddedId&&!videoSource)return;
+  if(videoStartTimer.current!==null)window.clearTimeout(videoStartTimer.current);
+  if(videoReturnTimer.current!==null)window.clearTimeout(videoReturnTimer.current);
+  wasSpeakingBeforeVideo.current=Boolean(storyboard?.playing&&!playbackPaused);
+  if(wasSpeakingBeforeVideo.current)onPause?.();
+  window.dispatchEvent(new Event("1muslim:audio-focus"));
+  setVideoMenuOpen(false);setShowVideo(true);setVideoCinema(true);
+  // Keep the selected poster visible while narration fades. The existing
+  // card size and the Command Center never jump during this 1s transition.
+  videoStartTimer.current=window.setTimeout(()=>{
+   videoStartTimer.current=null;if(!document.hidden)setVideoPlaying(true);
+  },1000);
+ };
+ const finishSourcedVideo=()=>{
+  if(videoStartTimer.current!==null){window.clearTimeout(videoStartTimer.current);videoStartTimer.current=null}
+  setVideoPlaying(false);setVideoCinema(false);
+  const shouldResume=wasSpeakingBeforeVideo.current;
+  wasSpeakingBeforeVideo.current=false;
+  if(videoReturnTimer.current!==null)window.clearTimeout(videoReturnTimer.current);
+  if(shouldResume)videoReturnTimer.current=window.setTimeout(()=>{
+   videoReturnTimer.current=null;
+   if(!document.hidden&&playbackPausedNow.current)onPauseNow.current?.();
+  },1000);
+ };
+ const playManualExcerpt=()=>{
+  const time=/^(\d{1,3}):([0-5]\d)$/.exec(clipTimestampInput.trim());
+  if(!time){setMomentStatus("Enter a time like 12:40.");return}
+  const seconds=Number(time[1])*60+Number(time[2]);
+  if(seconds>43169){setMomentStatus("That time exceeds the supported video length.");return}
+  void requestDeepWatchMoment(videoIndex,seconds);
+ };
  // A slide is the unit of narration. Grid thumbnails carry their real
  // storyboard index, not guessed YouTube timestamps or generated media.
  const gridEntries=useMemo(()=>{
@@ -498,11 +623,16 @@ export default function HudHudLayeredPresentation({
   setPinnedPhoto(entry.kind==="image"&&entry.src?{
    src:entry.src,title:entry.title,source:entry.source}:null);
   setShowVideo(entry.kind==="video");
-  // An actual tap qualifies as a gesture; YouTube remains muted by default.
-  setVideoPlaying(entry.kind==="video");
+  setVideoPlaying(false);
+  if(entry.kind==="video")setVideoMenuOpen(true);
+  // A video thumbnail opens the source menu; it never auto-plays.
   revealTransport();
-  if(onPlayFrom)onPlayFrom(entry.sceneIndex);
-  else onSelectSlide?.(entry.sceneIndex);
+  // The grid must not restart HudHud TTS on a video-thumbnail tap; only
+  // the explicit Play action suspends narration and starts source playback.
+  if(entry.kind!=="video"){
+   if(onPlayFrom)onPlayFrom(entry.sceneIndex);
+   else onSelectSlide?.(entry.sceneIndex);
+  }
  };
  const quoteKey=scene?.kind==="verse"?scene.verse.key:citedVerseKey(scene?.narration||"");
  const [verifiedQuote,setVerifiedQuote]=useState<VerifiedVerse|null>(null);
@@ -720,7 +850,7 @@ export default function HudHudLayeredPresentation({
  };
  const bringForward=(layer:"text"|"media")=>{if(staticHomeMedia)return;setFront(layer);drag.setFront(layer)};
  if(clearedKey===presentationKey)return null;
- return <section ref={node=>{if(!cardDrag)ownCardDrag.stageRef.current=node}} className="hldDeck" data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={staticHomeMedia?"text":cardDrag?drag.front:front} data-static-home-media={staticHomeMedia?"true":"false"} data-media={mediaKind} data-inline-photos={inlinePhotos.length?"true":"false"} data-pinned={pinnedPhoto?"true":"false"} data-expanded={mediaExpanded&&mediaKind==="photo"?"true":"false"}
+ return <section ref={node=>{if(!cardDrag)ownCardDrag.stageRef.current=node}} className="hldDeck" data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={staticHomeMedia?"text":cardDrag?drag.front:front} data-static-home-media={staticHomeMedia?"true":"false"} data-media={mediaKind} data-video-cinema={videoCinema?"true":"false"} data-inline-photos={inlinePhotos.length?"true":"false"} data-pinned={pinnedPhoto?"true":"false"} data-expanded={mediaExpanded&&mediaKind==="photo"?"true":"false"}
   data-resting={Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking)} data-visual-always={alwaysVisualStage?"true":"false"} aria-label="HudHud floating image, context and narration cards"
    onTouchStart={touchBegin} onTouchEnd={touchFinish} onTouchCancel={()=>{touchStart.current=null}}
    onKeyDown={keyNav}>
@@ -743,18 +873,17 @@ export default function HudHudLayeredPresentation({
        {mapLink&&<a href={mapLink} target={mapLink.startsWith("/")?undefined:"_blank"} rel="noopener noreferrer">Explore this map ↗</a>}
       </div>:
     mediaKind==="video"?<div className="hldVideo">
-      {videoPlaying&&embeddedId?
-       <iframe key={embeddedId} title={videoCandidate?.title||video?.title||"Video"}
-        src={"https://www.youtube-nocookie.com/embed/"+embeddedId+"?autoplay=1&mute=1&playsinline=1&rel=0"}
-        allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen
-        referrerPolicy="strict-origin-when-cross-origin"/>:
+      {videoPlaying&&activeClip?
+       <HudHudClipPlayer key={activeClip.videoId+"|"+activeClip.startSeconds+"|"+activeClip.endSeconds}
+        clip={activeClip} onComplete={finishSourcedVideo}/>:
        videoPlaying&&videoSource?
-        <video src={videoSource} controls playsInline autoPlay muted preload="metadata" aria-label={video?.title||"Video"}/>:
+        <video src={videoSource} controls playsInline autoPlay muted preload="metadata"
+         onEnded={finishSourcedVideo} aria-label={video?.title||"Video"}/>:
        <>{videoPoster?<img src={videoPoster} alt={videoCandidate?.title||video?.title||"Video"} loading="lazy"/>:
           <div className="hldVideoPosterPlaceholder"><img className="hldVideoBirdFallback" src="/assets/hudhud-logo.PNG" alt="" loading="lazy"/><strong>{videoCandidate?.title||video?.title||"Video"}</strong></div>}
-         <button type="button" className="hldPlayVideo" onClick={()=>setVideoPlaying(true)}
+         <button type="button" className="hldPlayVideo" onClick={startSourcedVideo}
           aria-label={"Play "+(videoCandidate?.title||video?.title||"video")+" in HudHud"}>▶ Play source video</button></>}
-      {videoLink&&<a href={videoLink} target="_blank" rel="noopener noreferrer">Original source ↗</a>}
+      {videoLink&&!videoPlaying&&<a href={videoLink} target="_blank" rel="noopener noreferrer">Original source ↗</a>}
      </div>:
     galleryPhotos.length>0?<div className={"hldTripleGallery"+(photoPage%2===0?" tallRight":"")}>
       {galleryPhotos.map((item,index)=>{
@@ -845,6 +974,7 @@ export default function HudHudLayeredPresentation({
      <button type="button" aria-label="Reset and clear the current presentation" title="Reset"
       onClick={event=>{event.stopPropagation();
        stopVerseRecitation();setGridOpen(false);setVideoPlaying(false);setShowVideo(false);
+       setVideoCinema(false);setVideoMenuOpen(false);momentRequest.current?.abort();wasSpeakingBeforeVideo.current=false;
        setPinnedPhoto(null);setClearedKey(presentationKey);
        if(onReset)onReset();else if(storyboard?.playing&&!playbackPaused)onPause?.();
       }}><HudHudMovieIcon name="reset"/></button>
@@ -862,12 +992,61 @@ export default function HudHudLayeredPresentation({
     onClick={()=>setShowMediaInfo(value=>!value)}>
    <img src="/assets/hudhud-logo.PNG" alt="" loading="lazy"/>
   </button>
-  {hasVideo&&!videoMode&&<button type="button" className="hldVideoChip"
-   onClick={()=>{setShowVideo(true);setVideoPlaying(false)}}>
-   ▶ Video
+  {hasVideo&&!videoPlaying&&<button type="button" className="hldVideoChip hldClipsToggle"
+   aria-expanded={videoMenuOpen} aria-controls="hudhud-source-video-menu"
+   onClick={()=>{
+    if(!videoMenuOpen&&videoCandidate?.source==="Approved DeepWatch"&&videoCandidate.format!=="short")
+     void requestDeepWatchMoment(videoIndex);
+    setVideoMenuOpen(open=>!open);setShowVideo(true);setVideoPlaying(false);
+   }}>
+   <HudHudMovieIcon name="film"/> Clips &amp; Shorts
   </button>}
-  {videoMode&&mediaPhotos.length>0&&<button type="button" className="hldVideoChip"
-   onClick={()=>{setShowVideo(false);setVideoPlaying(false)}}>← Photos</button>}
+  {videoMode&&mediaPhotos.length>0&&!videoMenuOpen&&!videoPlaying&&
+   <button type="button" className="hldVideoChip hldPhotoReturnChip"
+    onClick={()=>{setShowVideo(false);setVideoPlaying(false);setClipMoment(null)}}>← Photos</button>}
+  {videoMenuOpen&&!videoPlaying&&hasVideo&&<aside id="hudhud-source-video-menu"
+   className="hldDeepWatchClipMenu" role="region" aria-label="Select DeepWatch videos and source clips">
+    <div className="hldClipMenuHeading"><strong>DeepWatch · Videos &amp; Shorts</strong>
+     <button type="button" onClick={()=>setVideoMenuOpen(false)} aria-label="Close video menu">×</button>
+    </div>
+    <p>Choose an approved DeepWatch video or Short. Public web results are labeled separately.</p>
+    <div className="hldClipMenuChoices">
+     {relevantVideos.map((item,index)=><button key={item.videoId} type="button"
+      className={"hldClipMenuChoice"+(index===videoIndex?" isSelected":"")}
+      aria-pressed={index===videoIndex} onClick={()=>chooseVideoSource(index)}>
+       <img src={safeGalleryUrl(item.thumbnail)||"/assets/hudhud-logo.PNG"} alt="" loading="lazy" referrerPolicy="no-referrer"/>
+       <span><strong>{item.title}</strong><small>{item.source==="Approved DeepWatch"?
+        item.format==="short"?"Verified DeepWatch Short":"Approved DeepWatch episode":
+        item.source==="Brave Video Search"?"Public video search · not DeepWatch-approved":"YouTube result · not DeepWatch-approved"}</small></span>
+      </button>)}
+     {!relevantVideos.length&&video&&<a href={videoLink||"#"} target="_blank"
+      rel="noopener noreferrer">{video.title} · original source</a>}
+    </div>
+    {videoCandidate&&<div className="hldClipMenuSelected">
+     <strong>{videoCandidate.format==="short"?"Play the complete verified Short":
+      clipMoment?.videoId===videoCandidate.videoId?"Source-matched clip ready":
+      videoCandidate.clipEndSeconds!==undefined?"DeepWatch preview segment":"15-second source preview"}</strong>
+     {momentBusy&&<small role="status">Checking DeepWatch's own captions…</small>}
+     {!momentBusy&&momentStatus&&<small role="status">{momentStatus}</small>}
+     {clipMoment?.videoId===videoCandidate.videoId&&<small>
+      Clip: {Math.floor(clipMoment.startSeconds/60)}:{String(clipMoment.startSeconds%60).padStart(2,"0")}
+      {" – "}{Math.floor(clipMoment.endSeconds/60)}:{String(clipMoment.endSeconds%60).padStart(2,"0")}
+      {" · "}{clipMoment.source==="caption"?"Caption match, not verified footage":clipMoment.source==="viewer"?"You selected this time":"DeepWatch preview"}</small>}
+     {videoCandidate.source==="Approved DeepWatch"&&videoCandidate.format!=="short"&&
+      <div className="hldClipTimeControls">
+       <label htmlFor="hldClipTimeInput">Exact time</label>
+       <input id="hldClipTimeInput" inputMode="numeric" autoComplete="off"
+        placeholder="12:40" value={clipTimestampInput}
+        onChange={event=>setClipTimestampInput(event.target.value.slice(0,8))}/>
+       <button type="button" onClick={playManualExcerpt} disabled={momentBusy}>Clip 15s</button>
+      </div>}
+     <button type="button" className="hldClipMenuPlay" onClick={startSourcedVideo}
+      aria-label={"Play selected "+(videoCandidate.format==="short"?"Short":"video")+" inside HudHud"}>
+      <HudHudMovieIcon name="play"/> {clipMoment?.videoId===videoCandidate.videoId?"Play this clip":
+       videoCandidate.format==="short"?"Play Short":"Play 15s preview"}
+     </button>
+    </div>}
+   </aside>}
   {showMediaInfo&&<aside className="hldMediaInfo" aria-label="HudHud media descriptions">
     <button type="button" className="hldMediaClose" onClick={()=>setShowMediaInfo(false)} aria-label="Close media descriptions">×</button>
     <strong>HudHud's media report</strong>

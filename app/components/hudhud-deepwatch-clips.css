@@ -1,0 +1,123 @@
+
+/* Source-clipped DeepWatch/Shorts in the EXACT existing HudHud video slot.
+   No pricing, search, Explore, Command Center or card geometry changes. */
+.hldVideo .hldClipPlayer{
+ position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;
+ height:100%;width:100%;min-width:0;overflow:hidden;background:#091412;color:#fff;
+}
+.hldClipPlayer .hudStoryVideoFrame{position:relative;flex:1;min-height:0;width:100%;overflow:hidden}
+.hldClipPlayer .hudStoryVideoMount{width:100%;height:100%;display:flex;justify-content:center;align-items:center;background:#040808}
+.hldClipPlayer .hudStoryVideoMount iframe{width:100%;height:100%;border:0;display:block}
+.hldClipPlayer[data-format="short"] .hudStoryVideoMount iframe{
+ width:auto;min-width:0;max-width:100%;aspect-ratio:9/16;height:100%;
+}
+.hldClipPlayer .hudStoryVideoBadge{
+ position:absolute;top:6px;left:7px;max-width:calc(100% - 18px);
+ padding:4px 8px;border-radius:9px;background:rgba(0,0,0,.68);
+ font:760 10px/1.3 system-ui,sans-serif;letter-spacing:.04em;pointer-events:none;
+}
+.hldClipPlayer .hudStoryVideoMeta{display:none}
+.hldClipPlayer .hudStoryVideoTimeline{flex:none;height:3px;width:100%;background:#b3bbb6}
+.hldClipPlayer .hudStoryVideoTimeline>span{display:block;height:100%;background:#41d8aa;transition:width 120ms linear}
+.hldClipPlayer .hudStoryVideoActions{
+ position:relative;z-index:5;display:flex;align-items:center;gap:5px;
+ flex:none;padding:6px 8px;max-height:48px;background:#132927;
+}
+.hldClipPlayer .hudStoryVideoActions button,
+.hldClipPlayer .hudStoryVideoActions a{
+ flex:none;min-height:29px;padding:5px 7px;border-radius:7px;
+ border:1px solid #ffffff66;background:#ffffff18;color:#fff;
+ font:650 11px/1.2 system-ui,sans-serif;text-decoration:none;cursor:pointer;
+}
+.hldClipPlayer .hudStoryVideoActions button.hudStoryVideoHear{background:#e1f7e9;color:#12372c}
+.hldClipPlayer .hudStoryVideoActions a{margin-left:auto}
+.hldClipPlayer .hudStoryVideoHint{position:absolute;top:31px;left:8px;right:8px;
+ width:fit-content;max-width:90%;padding:3px 5px;border-radius:5px;
+ background:rgba(0,0,0,.65);color:#fff;font:550 10px/1.25 system-ui,sans-serif;
+ pointer-events:none}
+.hldDeck[data-video-cinema="true"] .hldText,
+.hldDeck[data-video-cinema="true"] .hldContextCard{
+ opacity:0!important;pointer-events:none!important;
+ transition:opacity 1000ms cubic-bezier(.3,.7,.3,1)!important;
+}
+.hldDeck .hldText,.hldDeck .hldContextCard{
+ transition:opacity 1000ms cubic-bezier(.3,.7,.3,1);
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .hldDeck[data-video-cinema="true"] .hldText,
+ .hldDeck[data-video-cinema="true"] .hldContextCard,
+ .hldDeck .hldText,.hldDeck .hldContextCard{transition:none!important}
+}
+
+/* A compact in-card source menu, not a new section/row. The original Home,
+   price cards, Command Center and Explore keep their positions unchanged. */
+.hldDeck .hldClipsToggle{
+ display:flex;gap:5px;align-items:center;max-width:calc(100% - 100px);
+}
+.hldDeck .hldClipsToggle svg{width:14px;height:14px;flex:none}
+.hldDeck .hldPhotoReturnChip{left:auto;right:68px}
+.hldDeck .hldDeepWatchClipMenu{
+ position:absolute;z-index:80;left:8px;right:8px;top:51px;
+ width:auto;max-height:min(62%,390px);min-height:0;overflow-y:auto;
+ -webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+ padding:11px;border:1px solid #dae5df;border-radius:17px;
+ background:rgba(255,255,255,.98);color:#233f35;
+ box-shadow:0 14px 35px rgba(19,43,35,.2);
+}
+.hldDeck .hldClipMenuHeading{display:flex;align-items:center;justify-content:space-between;gap:7px}
+.hldDeck .hldClipMenuHeading strong{font:780 14px/1.3 system-ui,sans-serif}
+.hldDeck .hldClipMenuHeading button{
+ border:0;border-radius:50%;width:30px;height:30px;background:#ebf3ee;
+ color:#174b36;font-size:18px;cursor:pointer;flex:none;
+}
+.hldDeck .hldDeepWatchClipMenu>p{
+ font:480 11px/1.35 system-ui,sans-serif;color:#64766d;margin:3px 0 9px;
+}
+.hldDeck .hldClipMenuChoices{display:flex;flex-direction:column;gap:5px;max-height:170px;overflow-y:auto}
+.hldDeck .hldClipMenuChoice{
+ display:flex;align-items:center;gap:9px;width:100%;min-height:50px;
+ padding:5px;text-align:left;border:1px solid #e5eee8;background:#fff;
+ color:#1e3c31;border-radius:11px;cursor:pointer;
+}
+.hldDeck .hldClipMenuChoice.isSelected{border-color:#288362;background:#f2faf6}
+.hldDeck .hldClipMenuChoice img{
+ width:66px;height:42px;max-height:42px;object-fit:cover;
+ border-radius:7px;flex:none;background:#dde5df;
+}
+.hldDeck .hldClipMenuChoice span{min-width:0;flex:1;display:grid;gap:3px}
+.hldDeck .hldClipMenuChoice strong{
+ font:700 11px/1.35 system-ui,sans-serif;
+ max-height:2.7em;overflow:hidden;
+}
+.hldDeck .hldClipMenuChoice small{font:570 10px/1.25 system-ui,sans-serif;color:#47715e}
+.hldDeck .hldClipMenuSelected{margin-top:8px;padding:7px;border-radius:11px;background:#eaf4ed;display:grid;gap:6px}
+.hldDeck .hldClipMenuSelected>strong{font:760 12px/1.25 system-ui,sans-serif}
+.hldDeck .hldClipMenuSelected>small{font:500 11px/1.35 system-ui,sans-serif;color:#496957}
+.hldDeck .hldClipTimeControls{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.hldDeck .hldClipTimeControls label{font:650 11px/1.2 system-ui,sans-serif}
+.hldDeck .hldClipTimeControls input{width:68px;max-width:100%;height:32px;border:1px solid #abc5b6;border-radius:7px;padding:4px 7px;
+ font:640 12px system-ui,sans-serif;color:#183d2b;background:white}
+.hldDeck .hldClipTimeControls button{
+ height:32px;min-width:75px;padding:5px 9px;border:1px solid #9abdad;border-radius:8px;
+ background:#fff;color:#24614a;font:710 11px system-ui,sans-serif;cursor:pointer;
+}
+.hldDeck .hldClipMenuPlay{display:flex;align-items:center;gap:7px;justify-content:center;
+ min-height:35px;border:0;border-radius:9px;background:#146447;color:#fff;
+ font:760 12px/1.25 system-ui,sans-serif;cursor:pointer}
+.hldDeck .hldClipMenuPlay svg{width:15px;height:15px}
+.hldDeck .hldDeepWatchClipMenu :is(button,input,a):focus-visible{
+ outline:3px solid #238361;outline-offset:2px
+}
+@media(max-width:650px){
+ .hldDeck .hldDeepWatchClipMenu{left:6px;right:6px;top:45px;max-height:58%;padding:8px}
+ .hldDeck .hldClipMenuChoices{max-height:130px}
+ .hldDeck .hldClipMenuChoice img{width:50px;height:33px}
+ .hldDeck .hldClipMenuChoice strong{font-size:10px}
+ .hldDeck .hldClipTimeControls{gap:4px}
+ .hldDeck .hldClipsToggle{max-width:55%;padding:6px 8px}
+}
+@media(forced-colors:active){
+ .hldDeck .hldDeepWatchClipMenu,.hldDeck .hldClipMenuChoice{
+  background:Canvas;color:CanvasText;border:2px solid CanvasText;
+ }
+}
