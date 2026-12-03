@@ -1,4 +1,4 @@
-import {hudHudStripWaitFromRequest} from "./hudhud-live-followup";
+import {hudHudStripWaitFromRequest} from "./hudhud-live-followup.ts";
 
 /** A small, deterministic client-side intent filter. All speech remains in the
  * existing ephemeral Heard Review; only an actual query enters the composer.
