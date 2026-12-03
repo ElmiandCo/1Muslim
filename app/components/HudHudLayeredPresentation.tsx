@@ -67,7 +67,7 @@ const recentPresentedPhotos:string[]=[]; // transient tab-local rotation, no per
 const PHOTO_FEEDBACK_KEY="1muslim:hudhud:incorrect-photo-urls:v1";
 const feedbackLimit=60;
 const HUDHUD_NARRATED_PHOTO_HOLD_MS=3200;
-const HUDHUD_IMAGE_DISSOLVE_MS=1150;
+const HUDHUD_IMAGE_DISSOLVE_MS=1500;
 /** Only explicit, verse-numbered Qur’an citations qualify for first-party verified art. */
 const citedVerseKey=(text:string)=>{
  if(!/qur[’\x27]?an|quran|surah|sura|ayah|verse|al-anfal/i.test(text))return null;
@@ -375,15 +375,21 @@ export default function HudHudLayeredPresentation({
  // Never flash to white while a new remote image loads.
  // Keep the old image underneath until the next is confirmed decoded/onLoad.
  const lastPicture=useRef<Photo|null>(null);
+ // Keep the previous decoded frame through even rapid slide changes.
+ const lastSettledPicture=useRef<Photo|null>(null);
  const lastPictureKey=useRef(presentationKey);
  const [previousPicture,setPreviousPicture]=useState<Photo|null>(null);
  const [loadedPhotoSrc,setLoadedPhotoSrc]=useState("");
  useEffect(()=>{
   const sameAnswer=lastPictureKey.current===presentationKey;
-  // Only a successfully displayed photo may sit underneath the next fade.
-  // Previously even a failed/never-loaded URL was treated as a previous frame.
-  const old=sameAnswer&&lastPicture.current?.src===loadedPhotoSrc?lastPicture.current:null;
-  if(!sameAnswer)lastPictureKey.current=presentationKey;
+  // A partially loaded candidate never displaces the last settled photo.
+  // Distinct requests cannot inherit an unrelated predecessor.
+  if(!sameAnswer){
+   lastPictureKey.current=presentationKey;
+   lastSettledPicture.current=null;
+  }
+  const old=sameAnswer&&lastSettledPicture.current?.src!==photo?.src?
+   lastSettledPicture.current:null;
   if(old?.src===photo?.src)return;
   setPreviousPicture(old?.src!==photo?.src?old:null);
   setLoadedPhotoSrc("");
@@ -401,14 +407,18 @@ export default function HudHudLayeredPresentation({
   img.onload=()=>{
    if(!live)return;
    // Decode before revealing. A loaded URL alone is not a rendered photo.
-   const ready=()=>{if(live)setLoadedPhotoSrc(photo.src)};
+   const ready=()=>{
+    if(live){lastSettledPicture.current=photo;setLoadedPhotoSrc(photo.src)}
+   };
    if(typeof img.decode==="function")void img.decode().then(ready).catch(ready);
    else ready();
   };
   img.onerror=()=>{if(live)imageLoadFailed(photo.src)};
   img.src=photo.src;
   if(img.complete&&img.naturalWidth>0){
-   const ready=()=>{if(live)setLoadedPhotoSrc(photo.src)};
+   const ready=()=>{
+    if(live){lastSettledPicture.current=photo;setLoadedPhotoSrc(photo.src)}
+   };
    if(typeof img.decode==="function")void img.decode().then(ready).catch(ready);
    else ready();
   }
@@ -768,7 +778,7 @@ export default function HudHudLayeredPresentation({
         <img className="hldPhotoPrevious" src={previousPicture.src} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
        <img className="hldPhotoCurrent" key={photo.src} data-ready={loadedPhotoSrc===photo.src?"true":"false"}
         src={photo.src} alt={photo.title||"Relevant source photo"} loading="eager" referrerPolicy="no-referrer"
-        onLoad={()=>setLoadedPhotoSrc(photo.src)}
+        onLoad={()=>{lastSettledPicture.current=photo;setLoadedPhotoSrc(photo.src)}}
         onError={()=>imageLoadFailed(photo.src)}/>
       </div>{photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
     alwaysVisualStage&&hudHudPublicMediaSubject(question)?
