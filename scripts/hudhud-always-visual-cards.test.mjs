@@ -7,7 +7,7 @@ const read=(p)=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 test("every sourced HudHud scene uses genuine media or a compact text-only panel, never an empty image stage",()=>{
  const c=read("app/components/HudHudLayeredPresentation.tsx");
  const css=read("app/components/hudhud-layered-presentation.css");
- assert.match(c,/photo&&hasLoadedPicture\?"photo":"none"/);
+ assert.match(c,/photo&&hasLoadedPicture\?"photo":pillarCard\?"topic":"none"/);
  assert.doesNotMatch(c,/className="hldTopicCanvas"/);
  assert.match(c,/src="\/assets\/hudhud-logo\.PNG"/);
  assert.match(c,/className="hldContextCard"/);

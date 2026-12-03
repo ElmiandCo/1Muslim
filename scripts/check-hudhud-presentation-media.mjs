@@ -147,7 +147,7 @@ assert.match(memberFile,/smhReadyToSend/);
 assert.match(memberFile,/hudHudVoiceConfirmRequest/);
 assert.match(memberFile,/hudHudPhotoFollowup/);
 assert.match(memberFile,/search\.trim\(\)&&!hudHudBriefChoice\(search\)/);
-assert.match(layeredFile,/photo&&hasLoadedPicture\?"photo":"none"/);
+assert.match(layeredFile,/photo&&hasLoadedPicture\?"photo":pillarCard\?"topic":"none"/);
 assert.doesNotMatch(layeredFile,/Waiting for a matching sourced photo/);
  assert.doesNotMatch(layeredFile,/HudHud is showing this image\. Continue to hear the next part of the story/);
 

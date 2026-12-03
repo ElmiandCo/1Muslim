@@ -4,6 +4,25 @@
  */
 export type HudHudPublicPhotoTopic={id:string;query:string;spoken:RegExp;caption:RegExp};
 export const HUDHUD_PUBLIC_PHOTO_TOPICS:readonly HudHudPublicPhotoTopic[]=[
+ // Worship and Islamic-education subjects need their OWN sourced photo
+ // vocabulary. Previously "Pillars of Islam" could be mistaken for a film
+ // title, then every actual Shahada image would be discarded as unrelated.
+ // Calligraphy is shown as calligraphy, not mislabeled as a documentary photo.
+ {id:"shahada",query:"Shahada Islamic calligraphy",
+  spoken:/\b(?:shahad(?:a|ah)|testimony\s+of\s+faith|declaration\s+of\s+faith)\b/i,
+  caption:/\b(?:shahad(?:a|ah)|kalim(?:a|ah)|testimony\s+of\s+faith|declaration\s+of\s+faith)\b/i},
+ {id:"salah-prayer",query:"Muslim salah prayer mosque",
+  spoken:/\b(?:salah\s*\(?prayer|salat\s*\(?prayer|five\s+daily\s+prayers?)\b/i,
+  caption:/\b(?:salah\s*\(?(?:ritual\s+)?prayer|salah\s+in\s+(?:a\s+)?mosque|salat|muslim\s+prayer|muslims\s+praying|congregational\s+prayer|prayer\s+in\s+(?:a\s+)?mosque)\b/i},
+ {id:"zakat",query:"Zakat Islamic charitable giving",
+  spoken:/\b(?:zakat|zakah|zakaat)\b/i,
+  caption:/\b(?:zakat|zakah|zakaat|islamic\s+(?:charity|alms|giving))\b/i},
+ {id:"sawm-ramadan",query:"Ramadan Muslim fasting iftar",
+  spoken:/\b(?:sawm|saum|fasting\s+(?:in\s+)?ramadan|ramadan\s+fast)\b/i,
+  caption:/\b(?:ramadan|ramadhan|iftar|sawm|saum|muslim\s+fasting)\b/i},
+ {id:"hajj-kaaba",query:"Hajj pilgrims Kaaba Mecca",
+  spoken:/\b(?:hajj|pilgrimage\s+to\s+(?:mecca|makkah))\b/i,
+  caption:/\b(?:hajj|kaaba|ka'bah|pilgrims?\s+(?:at|in)\s+(?:mecca|makkah)|masjid\s+al.?haram)\b/i},
  // Iconic examples for a narrated place list. These are illustrations of
  // the named public region, NOT a claim that all of that region looks alike.
  // An exact source caption is mandatory: a California roll is not Hollywood.

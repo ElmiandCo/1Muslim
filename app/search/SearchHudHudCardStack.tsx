@@ -18,6 +18,8 @@ import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
 import {hudHudPhotoMatchesSpokenCue,hudHudSpokenCueAtChar} from "../lib/hudhud-spoken-photo-sync";
 import {hudHudPhotoIsRelevant} from "../lib/hudhud-media-relevance";
 import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
+import HudHudPillarStage from "../components/HudHudPillarStage";
+import {hudHudPillarCard} from "../lib/hudhud-pillar-card";
 import {useHudHudCardPositions} from "../components/useHudHudCardPositions";
 import "./search-magnetic-home.css";
 import "./search-fixed-home-media.css";
@@ -327,6 +329,9 @@ export default function SearchHudHudCardStack({
  useEffect(()=>{setGalleryPage(0);setPromotedPhoto(null)},[question,line]);
  const sceneIndex=storyboard&&hasReply?Math.max(0,Math.min(storyboard.sceneIndex,scenes.length-1)):-1;
  const scene=sceneIndex>=0?scenes[sceneIndex]:null;
+ // Show a clearly labeled educational card until a specific verified
+ // photograph becomes available, rather than leaving a giant white frame.
+ const pillarCard=hudHudPillarCard(question,scene?.narration||line?.content||"");
  // Only this existing guest Search Home Command Center can grow downward;
  // keep Qur'an/hadith media and the picture/tier geometry unchanged.
  const commandResizable=Boolean(commandCenter&&hasReply&&!showingOffer);
@@ -548,8 +553,10 @@ export default function SearchHudHudCardStack({
         alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}</>:
       resetFading?<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}
        alt="" aria-hidden="true" referrerPolicy="no-referrer"/>:
-      hasReply?<div className="shcPhotoFallback shcSourceUnavailable" role="status"
-       aria-label="No matching source image for this point"><span>No matching source image available</span></div>:
+      hasReply?<div className="shcPhotoFallback shcSourceUnavailable" role={pillarCard?"group":"status"}
+       aria-label={pillarCard?"HudHud educational title card":"No matching source image for this point"}>
+        {pillarCard?<HudHudPillarStage card={pillarCard}/>:<span>No matching source image available</span>}
+       </div>:
       <div className="shcPhotoFallback shcBirdFallback" aria-label="HudHud visual companion">
        <img src="/assets/hudhud-logo.PNG" alt="HudHud white bird with purple accent" loading="eager"/>
        <span>HudHud · your visual companion</span>
