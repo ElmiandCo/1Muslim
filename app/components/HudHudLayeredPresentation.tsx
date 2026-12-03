@@ -13,6 +13,8 @@ import {safeGalleryUrl} from "../search/search-home-gallery-data";
 import {useHudHudTopicImages} from "../search/useHudHudTopicImages";
 import {useHudHudApprovedVideos} from "../search/useHudHudApprovedVideos";
 import HudHudClipPlayer,{type HudHudSceneClip} from "./HudHudClipPlayer";
+import HudHudPillarStage from "./HudHudPillarStage";
+import {hudHudPillarCard} from "../lib/hudhud-pillar-card";
 import {planHudHudMedia,describeHudHudMedia} from "../lib/hudhud-media-director";
 import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
 import {buildHudHudSceneVisuals,hudHudPhotoMatchesBeatCategory} from "../lib/hudhud-scene-visual";
@@ -723,7 +725,10 @@ export default function HudHudLayeredPresentation({
  // only after its remote pixels are loaded/decoded.
  const hasLoadedPicture=Boolean(photo&&(loadedPhotoSrc===photo.src||
   previousPicture?.src));
- const mediaKind=line.profileAvatar?"avatar":verseData?"verse":qibla?"qibla":map?"map":videoMode?"video":showGenerated?"generated":photo&&hasLoadedPicture?"photo":"none";
+ // A clearly labeled Islamic-learning title card occupies the SAME media
+ // frame until a source-matched decoded photo is ready, without fake imagery.
+ const pillarCard=hudHudPillarCard(question,scene?.narration||line.content);
+ const mediaKind=line.profileAvatar?"avatar":verseData?"verse":qibla?"qibla":map?"map":videoMode?"video":showGenerated?"generated":photo&&hasLoadedPicture?"photo":pillarCard?"topic":"none";
  // The companion's personality is a brief DECORATIVE reaction to supported
  // narration, never an evidence image, a guessed user's mood or an extra
  // slide. Its sole mount is inside the existing media card used by both Home
@@ -911,6 +916,7 @@ export default function HudHudLayeredPresentation({
         onLoad={()=>{lastSettledPicture.current=photo;setLoadedPhotoSrc(photo.src)}}
         onError={()=>imageLoadFailed(photo.src)}/>
       </div>{photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
+    pillarCard?<HudHudPillarStage card={pillarCard}/>:
     alwaysVisualStage&&hudHudPublicMediaSubject(question)?
     <div className="hldBirdCanvas hldSourceUnavailable" role="status"
      aria-label="No matching source image for this named subject">
