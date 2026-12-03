@@ -49,13 +49,15 @@ test("Web, Images, Videos, News and AI all retain 1Muslim directory search",()=>
   assert.match(page,/!homeMode&&!loading&&!error&&result&&showDirectory/);
 });
 
-test("Images are fetched only on image tab, with strong SafeSearch and validated links",()=>{
+test("Images tab keeps the full SafeSearch grid; AI Overview can optionally show one sourced hero",()=>{
   const panel=source("app/components/WebSearchPanel.tsx");
   const backend=source("lib/server/one-muslim-image-search.ts");
   const route=source("app/api/web-search/images/route.ts");
   assert.match(panel,/if\(query\.trim\(\)\.length<2\|\|!isImages\)return/);
   assert.match(panel,/\/api\/web-search\/images\?q=/);
   assert.match(panel,/className=\{styles\.imageGrid\}/);
+  assert.match(panel,/mode!=="All"&&mode!=="AI Overview"/);
+  assert.match(panel,/setOverviewImage\(valid\|\|null\)/);
   assert.match(backend,/safesearch","strict"/);
   assert.match(backend,/protocol==="https:"/);
   assert.match(route,/Too many image searches/);
@@ -69,7 +71,7 @@ test("All results show a source-grounded HudHud overview once per committed quer
   assert.match(panel,/lastSummaryQuery\.current===query/);
   assert.match(panel,/data\.query\.trim\(\)/);
   assert.match(panel,/\/api\/web-search\/summary/);
-  assert.match(panel,/summary\.sources\.map/);
+  assert.match(panel,/overviewExpanded\?summary\.sources:summary\.sources\.slice\(0,2\)/);
   assert.match(panel,/aria-expanded=\{overviewExpanded\}/);
   assert.match(panel,/className=\{styles\.videoGroupRail\}/);
   assert.match(route,/OPENAI_API_KEY/);
@@ -136,6 +138,6 @@ test("Islamic overview can cite the Qur'an but may not promote 1Muslim web links
  const panel=source("app/components/WebSearchPanel.tsx");
  assert.match(route,/quranContext=getQuranSearchPerspective\(query\)/);
  assert.match(route,/sources=found.results.slice\(0,8\)/);
- assert.match(panel,/summary\.sources\.map/);
+ assert.match(panel,/overviewExpanded\?summary\.sources:summary\.sources\.slice\(0,2\)/);
  assert.doesNotMatch(route,/site:1muslim|1muslim\.live.*boost|prioritize 1Muslim/);
 });
