@@ -12,10 +12,12 @@ test("approved MP4 is a compact, real video in the public path",()=>{
 test("guest and member Home use ONE same intro with seamless 5-second white handoff",()=>{
  const comp=read("app/search/SearchLandingVideoIntro.tsx");
  const css=read("app/search/SearchLandingVideoIntro.module.css");
+ const layout=read("app/search/layout.tsx");
  const guest=read("app/search/SearchGuestLanding.tsx");
  const member=read("app/search/SearchMemberHome.tsx");
- assert.match(guest,/<SearchLandingVideoIntro\/>/);
- assert.match(member,/<SearchLandingVideoIntro\/>/);
+ assert.match(layout,/<SearchLandingVideoIntro\/>/);
+ assert.doesNotMatch(guest,/<SearchLandingVideoIntro\/>/);
+ assert.doesNotMatch(member,/<SearchLandingVideoIntro\/>/);
  assert.match(comp,/VIDEO_SRC="\/videos\/1muslim-live-hudhud-intro-v2\.mp4"/);
  assert.match(comp,/INTRO_MS=5000/);
  assert.match(comp,/currentTime>=4\.35/);
@@ -34,7 +36,8 @@ test("guest and member Home use ONE same intro with seamless 5-second white hand
  assert.match(css,/height:100dvh/);
  assert.match(css,/object-fit:cover/);
  assert.match(css,/object-position:50% 50%/);
- assert.doesNotMatch(css,/object-fit:contain/);
+ assert.match(css,/@media\(orientation:portrait\)/);
+ assert.match(css,/\.video\{object-fit:contain\}/);
  assert.match(css,/transition:opacity 650ms/);
  assert.doesNotMatch(comp,/setInterval|router\.push|window\.location\.assign/);
 });
