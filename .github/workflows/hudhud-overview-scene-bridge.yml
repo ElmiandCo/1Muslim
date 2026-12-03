@@ -7,6 +7,8 @@ on:
       - app/lib/hudhud-public-scene-topics.ts
       - app/lib/hudhud-media-director.ts
       - app/lib/hudhud-media-relevance.ts
+      - lib/server/hudhud-image-rank.ts
+      - scripts/helpers/hudhud-media-test-loader.mjs
       - app/lib/hudhud-scene-visual.ts
       - app/search/useHudHudTopicImages.ts
       - app/search/SearchHudHudCardStack.tsx
