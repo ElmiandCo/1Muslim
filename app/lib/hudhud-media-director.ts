@@ -105,7 +105,8 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
   requested!==null?requested:imageRequested?Math.max(base,9):complex?Math.max(base,9):base)):0;
  // Long answers no longer cause unrelated autoplay-looking video thumbnails.
  // A video must be requested explicitly or grounded in a named Prophet story.
- const videoTarget=namedProphet?(videoRequested?5:3):(subject||videoSubject)&&videoRequested?
+ const videoTarget=namedPlace===HIRA_VISUAL_SUBJECT&&!videoRequested?0:
+  namedProphet&&videoSubject?(videoRequested?5:3):(subject||videoSubject)&&videoRequested?
   /\b(?:videos|clips|shorts|episodes|documentaries|trailers)\b/i.test(question)?5:3:
   subject&&namedScreenSubject?3:0;
  return {subject,topics:topics.slice(0,12),photoTarget,videoTarget,videoRequested,showGallery:photoTarget>3,videoSubject,keywordCues};
