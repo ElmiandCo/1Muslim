@@ -155,6 +155,8 @@ export function hudHudPhotoIsRelevant(title:string,question:string,passage:strin
    const species=hudHudNamedBirdCaption(passage);
    if(species)return species.test(title);
   }
+  const knownAnimal=hudHudPresentationSubject(beatSubject.query);
+  if(knownAnimal)return hudHudSourceMatchesSubject(title,beatSubject.query);
   return beatSubject.caption.test(title);
  }
  // The above title alias is the authoritative bounded category: requiring
