@@ -144,7 +144,10 @@ export function hudHudPhotoIsRelevant(title:string,question:string,passage:strin
  // spoken point even when the question began with another animal/topic.
  // Keep Hira, user specs, footwear, exact car models and landmarks first.
  const beatSubject=hudHudPublicBeatFocus(passage);
- if(beatSubject)return beatSubject.caption.test(title)&&hudHudSourceMatchesSubject(title,beatSubject.query);
+ if(beatSubject)return beatSubject.caption.test(title);
+ // The above title alias is the authoritative bounded category: requiring
+ // generic query fillers like "nature" or "photograph" rejects real bee,
+ // butterfly and volcano titles. Existing user-spec/Hira/car gates precede it.
  // Question is the anchor; a stray incidental word in narration must not
  // override the user’s actual topic.
  const focus=hudHudPresentationSubject(question);
