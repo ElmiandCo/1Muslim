@@ -5,6 +5,7 @@ import {hudHudFootwearQuery,hudHudFootwearTopics} from "./hudhud-footwear-visual
 import {hudHudRocketBeatPhotoTopics} from "./hudhud-narrated-scene-photo";
 import {hudHudPandasSense,hudHudPandasImageSubject} from "./hudhud-pandas-sense";
 import {hudHudScreenPosterTopics} from "./hudhud-screen-media";
+import {hudHudEgyptianCatHeritageContext,HUDHUD_EGYPTIAN_CAT_ART_QUERY} from "./hudhud-heritage-photo";
 
 /** Public, photo-search-safe subjects for HudHud responses.
  * Only short category/place/entity names reach the image provider.
@@ -29,6 +30,11 @@ const GENERIC=/\b(artificial intelligence|machine learning|smartphones?|computer
 export function hudHudImageSubject(question:string,answer=""):string|null{
  const q=question.trim().slice(0,320);
  if(!q||PRIVATE.test(q)||BLOCKED.test(q)||/\b\d{6,}\b|@/.test(q))return null;
+ // Historical religious iconography requires an ancient museum artifact.
+ // This outranks the generic domestic "cat" subject in this PUBLIC topic;
+ // never treat a modern tabby portrait as evidence of Bastet worship.
+ if(hudHudEgyptianCatHeritageContext(q,answer))
+  return HUDHUD_EGYPTIAN_CAT_ART_QUERY;
  // Disambiguate pandas animal vs Python software before generic direct-photo patterns.
  const pandasSense=hudHudPandasSense(q,answer);
  if(pandasSense!==null)return hudHudPandasImageSubject(pandasSense);
