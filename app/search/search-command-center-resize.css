@@ -14,7 +14,7 @@
  height:calc(var(--shc-stage-base) + var(--shc-command-expanded-height) - var(--shc-command-base))!important;
  min-height:0!important;max-height:none!important;
  margin:6px auto 10px!important;
- transition:none!important;overflow:visible;
+ transition:height 1s cubic-bezier(.2,.75,.22,1)!important;overflow:visible;
 }
 .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-command-resizable="true"]>.shcStack{
  /* First photo row has the SAME computed height as production. Only the
