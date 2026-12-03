@@ -1,3 +1,4 @@
+import {hudHudEgyptianCatHeritageContext} from "./hudhud-heritage-photo.ts";
 import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "./hudhud-public-scene-topics.ts";
 import {hudHudNamedSceneTopics} from "./hudhud-scene-topics.ts";
 import {hudHudScreenTitles,hudHudScreenPosterQuery,hudHudScreenCastActors,hudHudScreenActorQuery} from "./hudhud-screen-media.ts";
@@ -29,7 +30,9 @@ export function hudHudVisualKeywordCues(
   !Number.isFinite(limit)||limit<1)return [];
  const source=answer.slice(0,7000),cues:HudHudKeywordCue[]=[];
  const bounded=Math.min(20,Math.floor(limit));
+ const heritage=hudHudEgyptianCatHeritageContext(question,source);
  for(const topic of HUDHUD_PUBLIC_PHOTO_TOPICS){
+  if(!heritage&&(topic.id.startsWith("egyptian-cat-")||topic.id==="bastet-art"))continue;
   const flags=topic.spoken.flags.includes("g")?topic.spoken.flags:topic.spoken.flags+"g";
   for(const match of source.matchAll(new RegExp(topic.spoken.source,flags))){
    const start=match.index??-1,spoken=match[0];
