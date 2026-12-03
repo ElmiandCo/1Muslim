@@ -71,7 +71,7 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
  const explicitName=prophetHints.find(([regex])=>regex.test(question))?.[1]||null;
  const ambiguousNames=new Set(["prophet lut","prophet ayyub","prophet hud","prophet adam"]);
  const namedProphet=prophetContext?explicitName||
-  (/\b(?:hijrah|hijra|rasulullah)\b/i.test(question)?"prophet muhammad":null):
+  (/\b(?:hijrah|hijra|rasulullah|the\s+prophet(?:'s|’s)?\s+life|life\s+of\s+the\s+prophet)\b/i.test(question)?"prophet muhammad":null):
   explicitName&&!ambiguousNames.has(explicitName)?explicitName:null;
  // A first-revelation answer concerns the Cave of Hira, not the Cave of
  // Thawr during Hijrah. Don't auto-play a generic Prophet/hijrah video over
@@ -85,9 +85,11 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
   /\b(?:video|videos|short|shorts|clips?|documentaries?|documentary)\b.{0,24}?\b(?:about|of|on|for)\s+([a-z][a-z0-9'’-]{2,30}(?:\s+[a-z][a-z0-9'’-]{2,30}){0,2})\s*[?.!]*$/i
  )?.[1]?.trim()||null;
  const privacyVideo=/\b(?:my|private|confidential|medical|password|account|email|phone)\b/i.test(question);
+ const browseVerifiedShorts=/\b(?:show|play|browse|watch|find)\b.{0,24}\b(?:shorts|short videos)\b/i.test(question);
  const videoSubject=namedPlace===HIRA_VISUAL_SUBJECT?null:
   namedProphet?(namedProphet+(hijrahStory?" hijrah":"")):
-  !privacyVideo&&explicitVideoTopic?explicitVideoTopic:null;
+  !privacyVideo&&explicitVideoTopic?explicitVideoTopic:
+  !privacyVideo&&browseVerifiedShorts?"shorts":null;
  const imageRequested=/\b(?:images?|pictures?|photos?|photographs?|let me see|look at|gallery)\b/i.test(question);
  const videoRequested=/\b(?:videos?|clips?|watch|play|footage|documentary|film|episode|movie|trailer|animation|cartoon)\b/i.test(question);
  // Public named screen titles (e.g. Tom and Jerry, Mickey Mouse) should
