@@ -2,6 +2,7 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {hudHudSoundsLikeOwnVoice} from "./use-hudhud-barge-in";
 import {normalizeSpokenHudHudQuestion} from "./hudhud-speech";
+import {hudHudQuietInterrupt,hudHudVoiceSlideStep,hudHudVoiceSearchQuery} from "./hudhud-voice-turn";
 import {hudHudGuestCleanCaption,hudHudGuestCanSubmit,
  hudHudGuestPureStop,hudHudGuestWaitCount} from "./hudhud-guest-voice-caption";
 
@@ -16,7 +17,7 @@ type Recognizer={
 };
 type VoiceWindow=Window&{SpeechRecognition?:new()=>Recognizer;webkitSpeechRecognition?:new()=>Recognizer};
 type Caption={text:string;secondWait:boolean;visible:boolean};
-type Options={onQuestion:(text:string)=>void;onStop:()=>void;spokenText:string};
+type Options={onQuestion:(text:string)=>void;onStop:()=>void;onSlide?:(step:-1|1)=>void;spokenText:string};
 const repeatWait=/^(?:(?:hey\s+)?hud\s?hud[\s,.!]+)?wait(?:[.,!?\s]+wait)+(?:[.,!?\s]+)?$/i;
 
 /**
@@ -26,8 +27,8 @@ const repeatWait=/^(?:(?:hey\s+)?hud\s?hud[\s,.!]+)?wait(?:[.,!?\s]+wait)+(?:[.,
  * Only final text deliberately recognized as a question is sent to HudHud.
  */
 export function useHudHudGuestVoiceCaption({onQuestion,onStop,spokenText}:Options){
- const callbacks=useRef({onQuestion,onStop});
- callbacks.current={onQuestion,onStop};
+ const callbacks=useRef({onQuestion,onStop,onSlide});
+ callbacks.current={onQuestion,onStop,onSlide};
  const spoken=useRef(spokenText);
  spoken.current=spokenText;
  const [active,setActive]=useState(false);
@@ -39,6 +40,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onStop,spokenText}:Option
  const waitingSince=useRef(0);
  const lastFinalSignature=useRef("");
  const submitted=useRef("");
+ const lastQuiet=useRef<{text:string;at:number}>({text:"",at:0});
  const hide=useRef<ReturnType<typeof setTimeout>|null>(null);
  const submit=useRef<ReturnType<typeof setTimeout>|null>(null);
  const retry=useRef<ReturnType<typeof setTimeout>|null>(null);
@@ -85,6 +87,18 @@ export function useHudHudGuestVoiceCaption({onQuestion,onStop,spokenText}:Option
     const visible=hudHudGuestCleanCaption(raw);
     showCaption(visible);
     clearSubmit();
+    // Detect one, two or three "wait" words as soon as Safari recognizes
+    // them. This stops narration silently but keeps the user's authorized
+    // microphone recording; no "Okay, I'm listening" speech is generated.
+    if(hudHudQuietInterrupt(raw)){
+     const now=Date.now();
+     if(raw!==lastQuiet.current.text||now-lastQuiet.current.at>450){
+      lastQuiet.current={text:raw,at:now};
+      showCaption(visible,hudHudGuestWaitCount(raw)>=2);
+      callbacks.current.onStop();
+     }
+     return;
+    }
     const finalRaw=finals.join(" ").trim();
     if(!finalRaw)return;
     const final=normalizeSpokenHudHudQuestion(finalRaw).slice(0,1600);
@@ -106,11 +120,14 @@ export function useHudHudGuestVoiceCaption({onQuestion,onStop,spokenText}:Option
     if(hudHudGuestPureStop(final)){
      showCaption(final,true);callbacks.current.onStop();return;
     }
-    if(!hudHudGuestCanSubmit(final)||submitted.current===final)return;
+    const step=hudHudVoiceSlideStep(final);
+    if(step!==null){callbacks.current.onSlide?.(step);return}
+    const candidate=hudHudVoiceSearchQuery(final);
+    if(!candidate||!hudHudGuestCanSubmit(final)||submitted.current===candidate)return;
     submit.current=setTimeout(()=>{
-     if(!wanted.current||document.hidden||submitted.current===final)return;
-     submitted.current=final;
-     callbacks.current.onQuestion(final);
+     if(!wanted.current||document.hidden||submitted.current===candidate)return;
+     submitted.current=candidate;
+     callbacks.current.onQuestion(candidate);
     },850);
    };
    rec.onerror=error=>{
