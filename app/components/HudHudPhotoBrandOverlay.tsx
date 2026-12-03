@@ -50,6 +50,7 @@ export default function HudHudPhotoBrandOverlay({
   setPlacement(null);setVisible(false);setFinished(false);
   if(!enabled||!src||!/^https:\/\//i.test(src)||document.hidden)return;
   let live=true;
+  const abort=new AbortController();
   const timers:number[]=[];
   const frame=layer.current?.parentElement;
   if(!frame)return;
@@ -78,9 +79,37 @@ export default function HudHudPhotoBrandOverlay({
   };
   if(placementCache.has(key)){
    start(placementCache.get(key)||null);
-   return()=>{live=false;timers.forEach(id=>window.clearTimeout(id))};
+   return()=>{live=false;abort.abort();timers.forEach(id=>window.clearTimeout(id))};
   }
   if(outgoing)return;
+  // CORS-denying public sources are common with real Brave search results.
+  // If pixel read is blocked, our SAME-ORIGIN, host-allowlisted server returns
+  // ONLY the safe zone, never a copyrighted picture or stored photo.
+  const askSourceVision=async()=>{
+   if(!live||abort.signal.aborted)return;
+   const scale=Math.min(1,1600/width,1600/height);
+   const frame=Math.max(120,Math.round(width*scale))+"x"+
+    Math.max(110,Math.round(height*scale));
+   const params=new URLSearchParams({src,fit:currentFit,frame});
+   let result:HudHudBrandPlacement|null=null;
+   try{
+    const answer=await fetch("/api/hudhud/photo-brand-zone?"+params.toString(),{
+     method:"GET",signal:abort.signal,cache:"no-store"
+    });
+    if(!answer.ok){if(live)save(key,null);return}
+    const payload=await answer.json() as {placement?:unknown};
+    const candidate=payload.placement as Partial<HudHudBrandPlacement>|null|undefined;
+    if(candidate&&
+      (candidate.zone==="top-right"||candidate.zone==="bottom-right")&&
+      (candidate.tone==="dark"||candidate.tone==="light")&&
+      typeof candidate.confidence==="number"&&Number.isFinite(candidate.confidence)&&
+      candidate.confidence>=.47&&candidate.confidence<=1){
+     result={zone:candidate.zone,tone:candidate.tone,confidence:candidate.confidence};
+    }
+   }catch{/* Canceled/offline/server failed: original image stays untouched. */}
+   if(!live||abort.signal.aborted)return;
+   save(key,result);start(result);
+  };
   const img=new window.Image();
   img.crossOrigin="anonymous";
   img.referrerPolicy="no-referrer";
@@ -93,14 +122,16 @@ export default function HudHudPhotoBrandOverlay({
    void decode.then(()=>{
     if(!live)return;
     let zone:HudHudBrandPlacement|null=null;
-    try{zone=analyzePhoto(img,frame,currentFit)}catch{/* CORS/tainted canvas: no overlay. */}
+    try{zone=analyzePhoto(img,frame,currentFit)}
+    catch{void askSourceVision();return}
     save(key,zone);
     start(zone);
    });
   };
-  img.onerror=()=>{if(live)save(key,null)};
+  img.onerror=()=>{if(live)void askSourceVision()};
   img.src=src;
-  return()=>{live=false;img.onload=null;img.onerror=null;timers.forEach(id=>window.clearTimeout(id))};
+  return()=>{live=false;abort.abort();img.onload=null;img.onerror=null;
+   timers.forEach(id=>window.clearTimeout(id))};
  },[src,fit,outgoing,enabled]);
  return <><span ref={layer} className="hpbProbe" aria-hidden="true"/>
  {src&&enabled&&placement&&visible&&<span className={"hpbSignature"+(finished?" hpbFinal":"")+
