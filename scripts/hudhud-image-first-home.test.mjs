@@ -95,3 +95,37 @@ test("signed-in Search Home gets the exact same sourced slideshow, per-scene aud
  assert.match(route,/const images=ranked\.filter/);
  assert.doesNotMatch(route,/Swipe to see more, or tap one for details/);
 });
+
+test("a later narration beat retains the preceding sourced image, never the idle gallery",()=>{
+ const stack=read("app/search/SearchHudHudCardStack.tsx");
+ assert.match(stack,/const recentBeatPhoto=sceneIndex>=0\?/);
+ assert.match(stack,/scenePhotos\.slice\(0,sceneIndex\+1\)\.reverse\(\)\.find\(Boolean\)/);
+ assert.match(stack,/recentBeatPhoto\|\|sourceImages\[0\]\|\|null/);
+ assert.match(stack,/const imageUrl=hasReply\?photoUrl:galleryPhoto\.imageUrl/);
+ assert.match(stack,/data-has-reply=\{hasReply\?"true":"false"\}/);
+ assert.match(stack,/shcPhotoFallback shcBirdFallback/);
+});
+test("unavailable scene photographs retain the top image slot, three pricing options and bounded talk box",()=>{
+ const fixed=read("app/search/search-fixed-home-media.css");
+ const magnetic=read("app/search/search-magnetic-home.css");
+ assert.match(fixed,/Photo-first invariant for ALL Search Home replies/);
+ assert.match(fixed,/height:clamp\(465px,70svh,665px\)!important/);
+ assert.match(fixed,/grid-template-rows:minmax\(190px,1fr\) 64px 148px!important/);
+ assert.match(fixed,/\.shcPhotoEntrance,\.shcTierChooser,\.shcVoiceEntrance/);
+ assert.match(fixed,/\.shcCommandCopy\{\s*min-height:0!important;flex:1 1 auto!important/);
+ assert.match(magnetic,/grid-template-rows:minmax\(190px,1fr\) minmax\(59px,auto\) 148px!important/);
+ assert.match(magnetic,/\.shcPhotoEntrance,\.shcTierChooser,\.shcVoiceEntrance/);
+ assert.doesNotMatch(fixed,/grid-template-rows:0 0 minmax\(/);
+ assert.doesNotMatch(magnetic,/grid-template-rows:0 0 minmax\(/);
+});
+test("the Home talk box uses a focused spoken window rather than all explanation paragraphs",()=>{
+ const stack=read("app/search/SearchHudHudCardStack.tsx");
+ const helper=read("app/lib/hudhud-command-passage.ts");
+ const member=read("app/search/SearchMemberHome.tsx");
+ assert.match(stack,/hudHudCommandFocusedPassage\(scene,activeChar\)/);
+ assert.match(helper,/export function hudHudCommandFocusedPassage\(/);
+ assert.match(helper,/const limit=Math\.max\(140,Math\.min\(340,Math\.floor\(maxChars\)\|\|260\)\)/);
+ assert.doesNotMatch(stack,/extraReading&&<p className="shcFurtherReading"/);
+ assert.match(member,/Read full answer & verified sources/);
+ assert.match(stack,/className="shcVoiceCopy shcCommandCopy"/);
+});
