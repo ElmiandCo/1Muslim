@@ -85,7 +85,8 @@ test("real photos hydrate concurrently, but a blank source is never a huge full 
  assert.doesNotMatch(hook,/encodeURIComponent\(question\)/);
  assert.match(component,/\.\.\.hudHudImageTopics\(question,line\.content\)\.slice\(1\)/);
  assert.match(component,/const hasLoadedPicture=Boolean\(photo&&/);
- assert.match(component,/photo&&hasLoadedPicture\?"photo":"none"/);
+ assert.match(component,/photo&&hasLoadedPicture\?"photo":pillarCard\?"topic":"none"/);
+ assert.match(component,/pillarCard\?<HudHudPillarStage card=\{pillarCard\}/);
  assert.match(component,/img\.decode\(\)\.then\(ready\)/);
  assert.doesNotMatch(component,/Waiting for a matching sourced photo/);
  assert.match(homeCss,/During an answer, the photograph stays above membership/);
