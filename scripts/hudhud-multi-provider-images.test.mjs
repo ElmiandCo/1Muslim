@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
 import ts from "typescript";
+import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
 
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 // In-memory TS transform: deterministic parser fixtures, no network/key access.
@@ -77,6 +78,24 @@ test("Google legacy parser does not enable new signups or bypass license/relevan
  assert.match(source,/Date\.now\(\)>=Date\.UTC\(2027,0,1\)/);
  assert.match(source,/GOOGLE_CUSTOM_SEARCH_API_KEY/);
  assert.match(source,/GOOGLE_CUSTOM_SEARCH_CX/);
+});
+test("natural questions like tire manufacturing and domesticated cats match photos by actual subject",()=>{
+ const {rankHudHudImageResults}=hudHudMediaTestModules().rank;
+ const examples=[
+  {title:"Industrial rubber tire at manufacturing facility",pageUrl:"https://example.org/tire",
+   imageUrl:"https://example.org/tire.jpg",thumbnailUrl:"https://example.org/tire-small.jpg",
+   source:"example.org",width:1500,height:1000},
+  {title:"Domestic cat sitting on a couch",pageUrl:"https://example.org/cat",
+   imageUrl:"https://example.org/cat.jpg",thumbnailUrl:"https://example.org/cat-small.jpg",
+   source:"example.org",width:1500,height:1000},
+  {title:"African elephant walking",pageUrl:"https://example.org/elephant",
+   imageUrl:"https://example.org/elephant.jpg",thumbnailUrl:"https://example.org/elephant-small.jpg",
+   source:"example.org",width:1500,height:1000}
+ ];
+ assert.deepEqual(rankHudHudImageResults(examples,"How are tires made?").map(x=>x.title),
+  ["Industrial rubber tire at manufacturing facility"]);
+ assert.deepEqual(rankHudHudImageResults(examples,"How are cats domesticated?").map(x=>x.title),
+  ["Domestic cat sitting on a couch"]);
 });
 test("source provider orchestration protects private queries, cache and provider keys",()=>{
  const core=read("lib/server/one-muslim-image-search.ts");
