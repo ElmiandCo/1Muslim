@@ -1,0 +1,23 @@
+/* Decorative scene accent only. Never steals taps from photos, source links,
+ * speech controls, citations, reader focus or iPhone Safari gestures. */
+.hudExpressionCue{
+ position:absolute;top:clamp(10px,2vw,18px);left:clamp(10px,2vw,18px);
+ z-index:3;pointer-events:none;user-select:none;
+ display:grid;place-items:center;width:clamp(34px,6vw,48px);aspect-ratio:1;
+ border-radius:50%;color:#fff;background:rgba(23,47,41,.45);
+ backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+ box-shadow:0 2px 12px #08140f25;
+ opacity:0;transform:translateY(3px) scale(.96);
+ transition:opacity 1s ease-out,transform 1s ease-out;
+}
+.hudExpressionCue[data-visible="true"]{opacity:.86;transform:translateY(0) scale(1)}
+.hudExpressionSymbol{font-family:system-ui,sans-serif;line-height:1;font-size:clamp(22px,3.9vw,32px);font-weight:500}
+.hudExpressionCue[data-kind="heart"]{color:#ffe6ec;background:rgba(95,29,54,.48)}
+.hudExpressionCue[data-kind="quiet"],.hudExpressionCue[data-kind="gentle"]{color:#d8f6eb}
+.hudExpressionCue[data-kind="wonder"]{color:#fff0bf}
+@media(prefers-reduced-motion:reduce){
+ .hudExpressionCue{transition:none!important;transform:none!important}
+}
+@media(forced-colors:active){
+ .hudExpressionCue{forced-color-adjust:auto;backdrop-filter:none;-webkit-backdrop-filter:none}
+}
