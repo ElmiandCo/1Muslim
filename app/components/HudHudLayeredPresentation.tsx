@@ -679,7 +679,7 @@ export default function HudHudLayeredPresentation({
    <HudHudExpressionOverlay cue={expressionCue} sceneKey={presentationKey+"|"+chosen}
     active={expressionActive&&!expressionNoVisuals}
     paused={playbackPaused||!speaking} userInteracting={expressionInteracting}/>
-   {staticHomeMedia&&scenes.length>0&&!transportVisible&&(mediaKind==="video"||mediaKind==="photo"||mediaKind==="topic")&&
+   {staticHomeMedia&&scenes.length>0&&!transportVisible&&(mediaKind==="video"||mediaKind==="photo")&&
     <button type="button" className="hldMediaRevealTransport" aria-label="Show video presentation controls"
      onClick={event=>{event.stopPropagation();revealTransport()}}/>}
    {staticHomeMedia&&scenes.length>0&&<nav className="hldSlideNavigator"
