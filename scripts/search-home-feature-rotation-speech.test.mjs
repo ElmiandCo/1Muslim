@@ -48,19 +48,18 @@ test("Explore cards keep own field, no moose for cats or movies for cars",()=>{
  const css=read("app/search/search-feature-rails.css");
  assert.match(css,/@keyframes dsHomeCategoryPictureIn/);
 });
-test("HudHud's existing recognized speech appears below command center and clears after 5s",()=>{
+test("member's interim words appear IN the Command Center without a second bubble",()=>{
  const home=read("app/search/SearchMemberHome.tsx");
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/search/search-hudhud-cards.css");
  assert.match(home,/liveTranscript=\{liveTranscript\} heardText=\{heardTurns\[0\]\?\.text\|\|""\}/);
+ assert.match(home,/onCommandCenterTap=\{\(\)=>\{/);
  assert.match(card,/liveTranscript\?:string/);
- assert.match(card,/heardText\?:string/);
- assert.match(card,/const partial=liveTranscript\.trim\(\)/);
- assert.match(card,/setSpeechEcho\(partial\)/);
- assert.match(card,/setTimeout\(\(\)=>setSpeechEchoVisible\(false\),5000\)/);
- assert.match(card,/className="shcSpeechTether"/);
- assert.match(card,/\{speechEcho\}/);
- assert.match(css,/\.shcSpeechTetherLink/);
- assert.match(css,/animation:shcSpeechTetherIn \.7s/);
+ assert.match(card,/const interimWords=liveTranscript\.trim\(\)/);
+ assert.match(card,/const showInlineVoice=/);
+ assert.match(card,/className="shcInlineSpeech"/);
+ assert.match(card,/inlineVoiceText/);
+ assert.match(css,/\.shcInlineSpeechLabel/);
+ assert.doesNotMatch(card,/className="shcSpeechTether"/);
  assert.doesNotMatch(card,/MediaRecorder|getUserMedia|new Audio\(/);
 });
