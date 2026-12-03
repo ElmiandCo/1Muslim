@@ -1,5 +1,6 @@
 import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "./hudhud-public-scene-topics.ts";
 import {hudHudNamedSceneTopics} from "./hudhud-scene-topics.ts";
+import {hudHudScreenTitles,hudHudScreenPosterQuery} from "./hudhud-screen-media";
 
 /** Exact-character anchors for editorial media changes. These are NOT audio
  * timestamps: the TTS player must synchronize its own playback cursor before
@@ -36,6 +37,13 @@ export function hudHudVisualKeywordCues(
    cues.push({start,end:start+spoken.length,spoken,query:topic.query,
     kind:specialPlaces.has(topic.id)?"place":"topic"});
   }
+ }
+ // Poster beats synchronize to their actual numbered narration heading.
+ // A reported 2012 film must not display a different 2019 sequel's poster.
+ for(const entry of hudHudScreenTitles(question,source,12)){
+  cues.push({start:entry.start,end:entry.start+entry.title.length,
+   spoken:entry.title,query:hudHudScreenPosterQuery(entry.title,entry.year),
+   kind:"topic"});
  }
  for(const landmark of hudHudNamedSceneTopics(source,20)){
   const expression=new RegExp("(?<![A-Za-z])"+escapeRegExp(landmark)+"(?![A-Za-z])","gi");
