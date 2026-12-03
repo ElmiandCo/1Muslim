@@ -13,14 +13,22 @@ function load(path){
   "app/lib/hudhud-scene-topics.ts":{},
   "app/lib/hudhud-media-copy.ts":{},
   "app/lib/hudhud-presentation.ts":{},
+  "app/lib/hudhud-footwear-visuals.ts":{},
   "app/lib/hudhud-image-subject.ts":{
    "./hudhud-visual-places":"app/lib/hudhud-visual-places.ts",
    "./hudhud-scene-topics":"app/lib/hudhud-scene-topics.ts",
-   "./hudhud-presentation":"app/lib/hudhud-presentation.ts"
+   "./hudhud-presentation":"app/lib/hudhud-presentation.ts",
+   "./hudhud-footwear-visuals":"app/lib/hudhud-footwear-visuals.ts",
+   "./hudhud-narrated-scene-photo":"app/lib/hudhud-narrated-scene-photo.ts"
+  },
+  "app/lib/hudhud-narrated-scene-photo.ts":{
+   "./hudhud-media-relevance":"app/lib/hudhud-media-relevance.ts",
+   "./hudhud-scene-topics":"app/lib/hudhud-scene-topics.ts"
   },
   "app/lib/hudhud-media-relevance.ts":{
    "./hudhud-visual-places":"app/lib/hudhud-visual-places.ts",
-   "./hudhud-scene-topics":"app/lib/hudhud-scene-topics.ts"
+   "./hudhud-scene-topics":"app/lib/hudhud-scene-topics.ts",
+   "./hudhud-footwear-visuals":"app/lib/hudhud-footwear-visuals.ts"
   },
   "app/lib/hudhud-scene-photo.ts":{
    "./hudhud-image-subject":"app/lib/hudhud-image-subject.ts",
@@ -31,7 +39,10 @@ function load(path){
    "./hudhud-image-subject":"app/lib/hudhud-image-subject.ts",
    "./hudhud-visual-places":"app/lib/hudhud-visual-places.ts"
   },
-  "lib/server/hudhud-image-rank.ts":{"../../app/lib/hudhud-media-relevance":"app/lib/hudhud-media-relevance.ts"}
+  "lib/server/hudhud-image-rank.ts":{
+   "../../app/lib/hudhud-media-relevance":"app/lib/hudhud-media-relevance.ts",
+   "../../app/lib/hudhud-footwear-visuals":"app/lib/hudhud-footwear-visuals.ts"
+  }
  };
  if(!(path in known))throw Error("Unapproved test module: "+path);
  const input=readFileSync(new URL("../../"+path,import.meta.url),"utf8");
@@ -53,7 +64,9 @@ export const hudHudMediaTestModules=()=>({
  rank:load("lib/server/hudhud-image-rank.ts"),
  relevance:load("app/lib/hudhud-media-relevance.ts"),
  scene:load("app/lib/hudhud-scene-photo.ts"),
+ narrated:load("app/lib/hudhud-narrated-scene-photo.ts"),
  director:load("app/lib/hudhud-media-director.ts"),
  sceneTopics:load("app/lib/hudhud-scene-topics.ts"),
+ footwear:load("app/lib/hudhud-footwear-visuals.ts"),
  mediaCopy:load("app/lib/hudhud-media-copy.ts")
 });
