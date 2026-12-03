@@ -182,7 +182,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  },[voiceOn]);
  useEffect(()=>()=>{++epoch.current;player.current?.dispose()},[]);
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
-  <SearchHudHudCardStack line={line} question={activeQuestion} storyboard={storyboard} completedPresentation={completedPresentation}
+  <SearchHudHudCardStack line={line} question={line||thinking||error?activeQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
     speaking={speaking} preparing={thinking} playbackPaused={paused}
     forceCommandCenter allowCardDrag={false}
     editorial onPause={toggle} onStopForReset={stop} onReset={()=>{
