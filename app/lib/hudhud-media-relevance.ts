@@ -4,7 +4,7 @@ export {hudHudPublicMediaSubject,hudHudMediaTitleMatchesCaption};
 import {hudHudFootwearPhotoMatches} from "./hudhud-footwear-visuals";
 import {hudHudPublicBeatFocus,hudHudDomesticBeatFocus,hudHudNamedBirdCaption} from "./hudhud-public-scene-topics";
 import {hudHudPandasSourceMatches,hudHudPandasSense} from "./hudhud-pandas-sense";
-import {hudHudScreenMediaSeries,hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches,hudHudScreenTitles} from "./hudhud-screen-media";
+import {hudHudScreenMediaSeries,hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches,hudHudScreenTitles,hudHudScreenPortraitSubject,hudHudScreenPortraitCaptionMatches,hudHudScreenCastActors} from "./hudhud-screen-media";
 
 /** Presentation media editorial gate.
  * A false visual is worse than a text-only slide. Require evidence from
@@ -88,6 +88,8 @@ export function hudHudSourceMatchesSubject(title:string,question:string):boolean
  // Screen cover images must describe the precise public movie/poster title.
  const poster=hudHudScreenPosterSubject(question);
  if(poster)return hudHudScreenPosterCaptionMatches(title,poster);
+ const actor=hudHudScreenPortraitSubject(question);
+ if(actor)return hudHudScreenPortraitCaptionMatches(title,actor);
  const screen=hudHudScreenMediaSeries(question);
  if(screen)return hudHudScreenPosterCaptionMatches(title,{title:screen,year:null});
  if(hudHudPandasSourceMatches(title,question)===false)return false;
@@ -150,6 +152,8 @@ export function hudHudPhotoIsRelevant(title:string,question:string,passage:strin
  // determines the correct movie poster, subtitle and release year.
  const screen=hudHudScreenMediaSeries(question);
  if(screen){
+  const actor=hudHudScreenCastActors(question,passage,4);
+  if(actor.some(person=>hudHudScreenPortraitCaptionMatches(title,{name:person.name})))return true;
   const scene=hudHudScreenTitles(question,passage,1)[0];
   return hudHudScreenPosterCaptionMatches(title,
    scene?{title:scene.title,year:scene.year}:{title:screen,year:null});
