@@ -7,7 +7,7 @@ const {hudHudImageTopics}=hudHudMediaTestModules().subject;
 const places=hudHudMediaTestModules().places;
 const publicTopics=hudHudMediaTestModules().publicTopics;
 const visualTrack=hudHudMediaTestModules().visualTrack;
-const openVisual=await import("../app/lib/hudhud-open-visual-intent.ts");
+const openVisual=hudHudMediaTestModules().openVisual;
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 // Execute the actual TypeScript planner using TypeScript's checked CommonJS
 // transpilation; the Next.js source intentionally uses extensionless imports.
