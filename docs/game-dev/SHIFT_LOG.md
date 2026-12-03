@@ -1,5 +1,20 @@
 # Keemy's Adventure World — Game-only Shift Log
 
+## 2026-12-03 · Shift: two pricing controls, tap/double-hold flight, smooth Exit
+- **Base:** `game/hudhud-analog-pricing-preview-20261203` @ `17e2b4a5b72e24387add9778e6404f1506fc73ca`; **work:** `game/hudhud-touch-flight-preview-20261203`.
+- **Main/protected reference:** `main` @ `014667308f011c4376cb93db34453c8d9832aee0`; historical protected `8fa597b`, both untouched.
+- **Code changed:** `app/lib/game-touch-flight.ts` (touch thresholds and constant descent speed), `app/components/SharedGameLobby.tsx` (embedded pointer jump/double-hold-to-fly/hover/descend and altitude), `app/components/HudHudGameControls.tsx` (only Boost, Blaster, analog, X), `app/search/SearchHudHudCardStack.tsx` (10s hint and flight success), `app/search/search-hudhud-game-stage.css` (exact Home pricing card style and closing geometry), `scripts/hudhud-game-touch-flight.test.mjs`, `scripts/hudhud-game-pricing-controls.test.mjs`, `.github/workflows/game-hudhud-requested-preview.yml`, and docs.
+- **Before/after:** removed visible Shield/Hand/Up/Down; tap picture jumps, double-tap + hold flies, release truly hovers, single hold rises, short tap starts same-speed controlled descent. Boost visually latches; Blaster once/tap. Closing now animates to original Home stage/row height BEFORE game mode ends, preventing final snap.
+- **Test status:** dedicated smoke and Vercel Next.js build run on isolated preview branch; check exact HEAD status before claims. Physical iOS/Android/desktop game sessions remain unverified.
+- **World status:** current Today/Julassic/Future/Time of Muhammad render/world modules untouched; Rome lion/Egypt long Nile separate earlier branches, NOT included here. Masjid an-Nabawi, roofless Belt Boyz office, Moses/Space scene sources unchanged.
+- **Dependencies:** `app/lib/game-touch-flight.ts` and already existing `game-analog-motion.ts` + event bridge required. No server-authoritative damage claim.
+- **Safe cherry-pick/rollback:** review only game-related hunks against current website branch; never merge this diverged branch wholesale. Rollback: discard game-preview branch; main/production unchanged.
+- **Detailed handoff:** [Touch flight, simplified pricing controls & smooth close](shifts/2026-12-03-touch-flight-simplified-pricing-exit.md).
+- **Next:** confirm exact latest Vercel READY and GitHub Actions; test preview on phone especially hover, analog, and no exit snap; then coordinate Bot A/B multiworld integration.
+
+---
+
+
 ## 2026-12-03 · Shift: pricing-style embedded controls and in-card cinematic
 - **Starting base:** `game/hudhud-requested-cinematic-stage-20261203` @ `25ff6469ee0c7f458a78d93c6238b9a965d56bfb`; **working branch:** `game/hudhud-analog-pricing-preview-20261203`.
 - **Main compared read-only:** `014667308f011c4376cb93db34453c8d9832aee0` (2 commits ahead of prior base); protected reference `8fa597b`; never merge branch wholesale.
