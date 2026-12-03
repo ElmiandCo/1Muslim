@@ -185,7 +185,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
     speaking={speaking} preparing={thinking} playbackPaused={paused}
     listening={dictation.active} liveTranscript={dictation.caption.visible?dictation.caption.text:""}
     liveSecondWait={dictation.caption.secondWait}
-    onCommandCenterTap={()=>{if(!dictation.active)dictation.toggle()}}
+    onCommandCenterTap={()=>{if(speaking||storyboard?.playing)stop();if(!dictation.active)dictation.toggle()}}
     forceCommandCenter allowCardDrag={false}
     editorial onPause={toggle} onStopForReset={stop} onReset={()=>{
      stop();lastLine.current=null;setLine(null);setStoryboard(null);
