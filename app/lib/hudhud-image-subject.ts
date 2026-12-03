@@ -85,11 +85,6 @@ export function hudHudImageSubject(question:string,answer=""):string|null{
    !/\b(?:french|indian|russian|japanese|canadian|british|pakistani|turkish)\b/i.test(q))return "US Constitution";
   return "constitution historical document";
  }
- // Explicit protected document and animal senses outrank generic named
- // media parsing. A spoken U.S. Constitution is not an unknown TV show.
- // A named public show/character pair is still retrieved without a catalog.
- const publicMedia=hudHudPublicMediaSubject(q);
- if(publicMedia)return publicMedia;
  const hero=q.match(HERO);
  if(hero){
   let name=hero[1].replace(/spider[ -]?man/i,"Spider-Man").replace(/peter parker/i,"Spider-Man");
@@ -99,6 +94,11 @@ export function hudHudImageSubject(question:string,answer=""):string|null{
   }
   return name;
  }
+ // Specialized meanings (US Constitution, Spider-Man/Peter Parker,
+ // pandas, Hira) win before generic named-media title recognition.
+ // Public TV, film, game and character titles still need no manual catalog.
+ const publicMedia=hudHudPublicMediaSubject(q);
+ if(publicMedia)return publicMedia;
  for(const regex of [ANIMAL,PRODUCT,LANDMARK,STATE,COUNTRIES,GENERIC]){
   const match=q.match(regex);
   if(match){
