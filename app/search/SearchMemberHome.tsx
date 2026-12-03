@@ -5,6 +5,7 @@ import {useEffect,useRef,useState,type FormEvent,type CSSProperties} from "react
 import {createClient} from "../../utils/supabase/client";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
 import {hudHudQuietInterrupt,hudHudVoiceSlideStep,hudHudVoiceSearchQuery} from "../lib/hudhud-voice-turn";
+import {isHudHudGameLaunchRequest,launchHudHudGame} from "../lib/hudhud-game-intent";
 import {hudHudExplanationPrompt,hudHudReleaseIntroForAnswer,hudHudCommitRecognizedQuestion} from "../lib/hudhud-explanation-voice-policy";
 import {hudHudBriefChoice,hudHudVoiceConfirmRequest,hudHudPhotoFollowup} from "../lib/hudhud-voice-confirmation";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
@@ -474,6 +475,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   const original=text.trim().slice(0,900);
   if(original){setWelcomeActive(false);if(welcomeClear.current!==null){clearTimeout(welcomeClear.current);welcomeClear.current=null}}
   if(!original)return;
+  // An explicit game command is a local UI handoff, not a paid AI/search turn.
+  if(isHudHudGameLaunchRequest(original)){
+   stopRecognition();stopAudio();setSearch("");userInput.current?.blur();setFocused(false);
+   setAudioIntroPhase("hidden");setThinking(false);launchHudHudGame();return;
+  }
   setAnswerFailure("");
   // A deliberate explanation request must NOT inherit the first-visit
   // welcome/intro mute gate after a user actively spoke or submitted it.
