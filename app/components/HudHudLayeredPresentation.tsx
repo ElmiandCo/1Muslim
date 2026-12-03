@@ -30,7 +30,7 @@ import {hudHudPhotoIsRelevant,hudHudVideoIsRelevant,hudHudSourceMatchesSubject,h
 import {cleanHudHudPresentationText} from "../lib/hudhud-media-copy";
 import {HUDHUD_CINEMATIC_IMAGE_FADE_MS} from "../lib/hudhud-cinematic-timing";
 import {useHudHudSinglePhotoDirector} from "../lib/use-hudhud-single-photo-director";
-import {type HudHudPhotoLane,type HudHudQueuedPhoto} from "../lib/hudhud-single-photo-director";
+import {hudHudCinematicTransitionFor,type HudHudPhotoLane,type HudHudQueuedPhoto} from "../lib/hudhud-single-photo-director";
 import {hudHudApprovedPlaceVisual} from "../lib/hudhud-visual-places";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import "./hudhud-layered-presentation.css";
@@ -933,7 +933,7 @@ export default function HudHudLayeredPresentation({
       <img src={closingIllustration.src} alt={closingIllustration.title||"HudHud's generated closing illustration"} loading="eager"/>
       <span>AI-generated illustration · HudHud by One Muslim · not a documentary photograph</span>
     </div>:
-    photo&&hasLoadedPicture?<><div className="hldPhotoCrossfade">
+    photo&&hasLoadedPicture?<><div className="hldPhotoCrossfade" data-transition={hudHudCinematicTransitionFor(photo.src,visualIndex)}>
        {previousPicture?.src&&previousPicture.src!==photo.src&&
         <img className="hldPhotoPrevious" src={previousPicture.src} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
        <img className="hldPhotoCurrent" key={photo.src} data-ready={loadedPhotoSrc===photo.src?"true":"false"}
