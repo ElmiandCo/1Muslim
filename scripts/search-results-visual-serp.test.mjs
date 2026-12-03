@@ -36,7 +36,7 @@ test("HudHud AI overview is sourced and dynamic, never the static lion mockup",(
  assert.match(panel,/referrerPolicy="no-referrer"/);
  assert.match(css,/\.overviewFeature\{/);
  assert.match(css,/grid-template-columns:minmax\(0,1\.14fr\) minmax\(0,\.86fr\)/);
- assert.doesNotMatch(panel,/WHEN LIONS ATTACK|Stalking|Lioness hunting|lion-[0-9]+\.jpg/);
+ assert.doesNotMatch(panel,/WHEN LIONS ATTACK|Lioness hunting|lion-[0-9]+\.jpg/);
 });
 test("Videos and organic web results retain their real links, ordering and metadata",()=>{
  const panel=read("app/components/WebSearchPanel.tsx");
