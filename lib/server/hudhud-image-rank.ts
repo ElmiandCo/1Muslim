@@ -3,6 +3,7 @@ import {hudHudPhotoRespectsUserSpecifications,hudHudCarBrandMatches,hudHudPublic
 import {hudHudFootwearPhotoMatches} from "../../app/lib/hudhud-footwear-visuals";
 import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "../../app/lib/hudhud-public-scene-topics";
 import {hudHudPandasSourceMatches} from "../../app/lib/hudhud-pandas-sense";
+import {hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches,hudHudScreenPortraitSubject,hudHudScreenPortraitCaptionMatches} from "../../app/lib/hudhud-screen-media";
 
 /** Ranking of actual provider-backed images, never generated approximations.
  * Query-caption agreement wins over stock origin, pixel count or provider order.
@@ -26,6 +27,32 @@ function matchingTerm(term:string,haystack:string):boolean{
  return (synonyms[term]||[]).some(alias=>padded.includes(" "+alias+" "));
 }
 export function rankHudHudImageResults(items:ImageSearchResult[],query:string):ImageSearchResult[]{
+ const actor=hudHudScreenPortraitSubject(query);
+ if(actor){
+  const seen=new Set<string>();
+  return items.filter(item=>{
+   if(stock.test(item.source))return false;
+   const caption=item.title+" "+new URL(item.pageUrl).pathname.replace(/[\/_-]/g," ");
+   if(!hudHudScreenPortraitCaptionMatches(caption,actor))return false;
+   const id=item.imageUrl.split("?")[0].toLowerCase();
+   if(seen.has(id))return false;seen.add(id);return true;
+  }).slice(0,15);
+ }
+ const poster=hudHudScreenPosterSubject(query);
+ if(poster){
+  // Generic token overlap rejects genuine posters with short captions and
+  // accepts a wrong franchise installment. Match exact title + source year.
+  const seen=new Set<string>();
+  return items.filter(item=>{
+   const source=item.source.replace(/^www\./,"").toLowerCase();
+   if(stock.test(source))return false;
+   const caption=item.title+" "+new URL(item.pageUrl).pathname.replace(/[\/_-]/g," ");
+   if(!hudHudScreenPosterCaptionMatches(caption,poster))return false;
+   const id=item.imageUrl.split("?")[0].toLowerCase();
+   if(seen.has(id))return false;
+   seen.add(id);return true;
+  }).slice(0,15);
+ }
  const terms=tokens(query);
  const namedPublicTitle=hudHudPublicMediaSubject(query);
  // A mammal photo must never turn into a baseball-bat product thumbnail.

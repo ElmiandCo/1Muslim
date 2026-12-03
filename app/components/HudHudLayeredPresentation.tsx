@@ -16,6 +16,7 @@ import {planHudHudMedia,describeHudHudMedia} from "../lib/hudhud-media-director"
 import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
 import {buildHudHudSceneVisuals,hudHudPhotoMatchesBeatCategory} from "../lib/hudhud-scene-visual";
 import {hudHudNamedSceneSubject,hudHudNamedSceneTopics,hudHudPublicMediaSubject} from "../lib/hudhud-scene-topics";
+import {hudHudScreenMediaSeries} from "../lib/hudhud-screen-media";
 import {hudHudImageTopics} from "../lib/hudhud-image-subject";
 import {hudHudPublicTopicsInAnswer} from "../lib/hudhud-public-scene-topics";
 import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
@@ -97,6 +98,7 @@ export default function HudHudLayeredPresentation({
  const sceneVisualTopics=useMemo(()=>buildHudHudSceneVisuals(scenes),[scenes]);
 
  const mediaPlan=useMemo(()=>planHudHudMedia(question,line.content),[question,line.content]);
+ const screenPosterStory=Boolean(hudHudScreenMediaSeries(question));
  // A short question may omit the place that HudHud identifies in its answer.
  // Keep the named source-verified site as the media anchor for EVERY scene,
  // including later voice beats that say "there" instead of "Cave of Hira".
@@ -235,7 +237,7 @@ export default function HudHudLayeredPresentation({
    const candidates=[first,matching,...rotated].filter(item=>
     Boolean(item&&hudHudPhotoIsRelevant(item.title,visualQuestion,beat)&&
      hudHudCarBrandMatches(item.title,beat)&&
-     hudHudPhotoMatchesBeatCategory(item.title,topical?.topic||"unmatched")&&
+     (screenPosterStory||hudHudPhotoMatchesBeatCategory(item.title,topical?.topic||"unmatched"))&&
      (!named||hudHudSourceMatchesSubject(item.title,named))));
    const fresh=candidates.filter(item=>{
     if(!item)return false;
@@ -264,7 +266,7 @@ export default function HudHudLayeredPresentation({
    const curated=topical?.photo;
    const url=curated&&safeGalleryUrl(curated.imageUrl);
    if(url&&!used.has(url)&&!blockedPhotos.has(url)&&
-    hudHudPhotoMatchesBeatCategory(curated.title,topical?.topic||"unmatched")){
+    (screenPosterStory||hudHudPhotoMatchesBeatCategory(curated.title,topical?.topic||"unmatched"))){
     used.add(url);
     return {src:url,title:curated.title,source:curated.source};
    }
@@ -293,7 +295,7 @@ export default function HudHudLayeredPresentation({
    .find(entry=>entry.item&&sceneVisualTopics[entry.index]?.topic===activeBeatCategory)?.item||null;
  const automaticPhoto=perScenePhotos[visualIndex]||lastRelevantPhoto||
   (chosen===liveIndex&&fallbackPhoto?.src&&
-   hudHudPhotoMatchesBeatCategory(fallbackPhoto.title||"",activeBeatCategory)&&
+   (screenPosterStory||hudHudPhotoMatchesBeatCategory(fallbackPhoto.title||"",activeBeatCategory))&&
    hudHudPhotoIsRelevant(fallbackPhoto.title||"",visualQuestion,scene?.narration||"")&&
    !blockedPhotos.has(fallbackPhoto.src)&&
     hudHudCarBrandMatches(fallbackPhoto.title||"",scene?.narration||"")&&
@@ -311,7 +313,7 @@ export default function HudHudLayeredPresentation({
   const beatCategory=sceneVisualTopics[visualIndex]?.topic||"unmatched";
   const candidates=mediaPhotos.filter(item=>(
     (!named||hudHudSourceMatchesSubject(item.title,named))&&
-    hudHudPhotoMatchesBeatCategory(item.title,beatCategory)&&
+    (screenPosterStory||hudHudPhotoMatchesBeatCategory(item.title,beatCategory))&&
     hudHudPhotoIsRelevant(item.title,visualQuestion,beat)&&
     hudHudCarBrandMatches(item.title,beat)))
    .map(item=>({src:safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||"",
@@ -451,7 +453,7 @@ export default function HudHudLayeredPresentation({
    const named=hudHudNamedSceneSubject(beat);
    const candidates=[perScenePhotos[index],...mediaPhotos.filter(image=>
     (!named||hudHudSourceMatchesSubject(image.title,named))&&
-    hudHudPhotoMatchesBeatCategory(image.title,category)&&
+    (screenPosterStory||hudHudPhotoMatchesBeatCategory(image.title,category))&&
     hudHudPhotoIsRelevant(image.title,visualQuestion,beat)&&
     hudHudCarBrandMatches(image.title,beat))
     .map(image=>({src:safeGalleryUrl(image.thumbnailUrl)||safeGalleryUrl(image.imageUrl)||"",
@@ -627,7 +629,7 @@ export default function HudHudLayeredPresentation({
   const precise=hudHudNamedSceneSubject(beat);
   const ranked=mediaPhotos.filter(item=>(
    !precise||hudHudSourceMatchesSubject(item.title,precise))&&
-   hudHudPhotoMatchesBeatCategory(item.title,beatCategory)&&
+   (screenPosterStory||hudHudPhotoMatchesBeatCategory(item.title,beatCategory))&&
    hudHudPhotoIsRelevant(item.title,visualQuestion,beat)&&
    hudHudCarBrandMatches(item.title,beat));
   const selected=selectHudHudScenePhoto(ranked,beat,visualQuestion);
@@ -648,7 +650,7 @@ export default function HudHudLayeredPresentation({
  const spokenChars=activeChar?cleanHudHudPresentationText(plain(activeText.slice(0,activeChar))).length:0;
  const swipePhoto=(direction:number)=>{
   const pool=scenePhotoPool.length>1?scenePhotoPool:
-   mediaPhotos.filter(item=>hudHudPhotoMatchesBeatCategory(item.title,sceneVisualTopics[chosen]?.topic||"unmatched")&&
+   mediaPhotos.filter(item=>(screenPosterStory||hudHudPhotoMatchesBeatCategory(item.title,sceneVisualTopics[chosen]?.topic||"unmatched"))&&
     hudHudPhotoIsRelevant(item.title,visualQuestion,scene?.narration||""))
     .map(item=>({src:safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||"",title:item.title,source:item.source}))
     .filter(item=>Boolean(item.src)&&!blockedPhotos.has(item.src));

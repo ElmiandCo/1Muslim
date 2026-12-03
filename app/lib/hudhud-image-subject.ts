@@ -4,6 +4,7 @@ import {imageQueryFromHudHud} from "./hudhud-presentation";
 import {hudHudFootwearQuery,hudHudFootwearTopics} from "./hudhud-footwear-visuals";
 import {hudHudRocketBeatPhotoTopics} from "./hudhud-narrated-scene-photo";
 import {hudHudPandasSense,hudHudPandasImageSubject} from "./hudhud-pandas-sense";
+import {hudHudScreenPosterTopics} from "./hudhud-screen-media";
 
 /** Public, photo-search-safe subjects for HudHud responses.
  * Only short category/place/entity names reach the image provider.
@@ -152,6 +153,10 @@ export function hudHudImageSubject(question:string,answer=""):string|null{
  * Never sends the spoken answer; extracts at most two named public places.
  */
 export function hudHudImageTopics(question:string,answer:string):string[]{
+ // Source search for a franchise AND each actually narrated numbered film.
+ // No hand-curated film catalog or unverified invented plot stills.
+ const screenTitles=hudHudScreenPosterTopics(question,answer);
+ if(screenTitles.length)return screenTitles;
  const primary=hudHudImageSubject(question,answer)||
   (/\b(?:constitution|constitutional convention)\b/i.test(question+" "+answer)&&
    /\b(?:1787|1789|united states|american|u\.?s\.?)\b/i.test(question+" "+answer)?"US Constitution":null);

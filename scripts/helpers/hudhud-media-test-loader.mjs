@@ -12,20 +12,24 @@ function load(path){
   "app/lib/hudhud-visual-places.ts":{},
   "app/lib/hudhud-scene-topics.ts":{},
   "app/lib/hudhud-media-copy.ts":{},
+  "app/lib/hudhud-screen-media.ts":{},
   "app/lib/hudhud-presentation.ts":{},
   "app/lib/hudhud-footwear-visuals.ts":{},
   "app/lib/hudhud-public-scene-topics.ts":{},
   "app/lib/hudhud-visual-keyword-timeline.ts":{
    "./hudhud-public-scene-topics.ts":"app/lib/hudhud-public-scene-topics.ts",
-   "./hudhud-scene-topics.ts":"app/lib/hudhud-scene-topics.ts"
+   "./hudhud-scene-topics.ts":"app/lib/hudhud-scene-topics.ts",
+   "./hudhud-screen-media.ts":"app/lib/hudhud-screen-media.ts"
   },
   "app/lib/hudhud-spoken-photo-sync.ts":{
+   "./hudhud-screen-media.ts":"app/lib/hudhud-screen-media.ts",
    "./hudhud-public-scene-topics.ts":"app/lib/hudhud-public-scene-topics.ts",
    "./hudhud-media-relevance.ts":"app/lib/hudhud-media-relevance.ts",
    "./hudhud-visual-keyword-timeline.ts":"app/lib/hudhud-visual-keyword-timeline.ts"
   },
   "app/lib/hudhud-pandas-sense.ts":{},
   "app/lib/hudhud-image-subject.ts":{
+   "./hudhud-screen-media":"app/lib/hudhud-screen-media.ts",
    "./hudhud-visual-places":"app/lib/hudhud-visual-places.ts",
    "./hudhud-scene-topics":"app/lib/hudhud-scene-topics.ts",
    "./hudhud-presentation":"app/lib/hudhud-presentation.ts",
@@ -38,6 +42,7 @@ function load(path){
    "./hudhud-scene-topics":"app/lib/hudhud-scene-topics.ts"
   },
   "app/lib/hudhud-media-relevance.ts":{
+   "./hudhud-screen-media":"app/lib/hudhud-screen-media.ts",
    "./hudhud-visual-places":"app/lib/hudhud-visual-places.ts",
    "./hudhud-scene-topics":"app/lib/hudhud-scene-topics.ts",
    "./hudhud-footwear-visuals":"app/lib/hudhud-footwear-visuals.ts",
@@ -57,6 +62,7 @@ function load(path){
    "./hudhud-visual-keyword-timeline":"app/lib/hudhud-visual-keyword-timeline.ts"
   },
   "lib/server/hudhud-image-rank.ts":{
+   "../../app/lib/hudhud-screen-media":"app/lib/hudhud-screen-media.ts",
    "../../app/lib/hudhud-media-relevance":"app/lib/hudhud-media-relevance.ts",
    "../../app/lib/hudhud-footwear-visuals":"app/lib/hudhud-footwear-visuals.ts",
    "../../app/lib/hudhud-public-scene-topics":"app/lib/hudhud-public-scene-topics.ts",
