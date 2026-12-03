@@ -591,3 +591,21 @@ test("checkout remains server-side verified: browser can only request a plan, ne
  assert.match(api,/session\.amount_total!==expected/);
  assert.doesNotMatch(ui,/checkout\.sessions\.create|paymentIntents\.create|STRIPE_SECRET_KEY/);
 });
+
+test("Search Home removes only the two green floating listening captions",()=>{
+ const home=read("app/search/SearchMemberHome.tsx");
+ const styles=read("app/search/search-hudhud-voice-cascade.css");
+ // No ghost captions above Search or over the photo while typing on iPhone.
+ assert.doesNotMatch(home,/smhSpeechCascade|smhCascadeAbove|smhCascadeBelow/);
+ assert.doesNotMatch(home,/I['’]m listening <span>|I can hear you<\/span>/);
+ assert.doesNotMatch(styles,/smhSpeechCascade|smhCascadeAbove|smhCascadeBelow/);
+ // Mic indicator, real transcript handling, and explicit voice controls stay live.
+ assert.match(home,/className=\{"smhVoiceLine smhVoiceLineListening smhListenPhase"/);
+ assert.match(home,/aria-label="Pause HudHud microphone listening"/);
+ assert.match(home,/className="smhHeardRow"/);
+ assert.match(home,/setLiveTranscript\(phrase\.trim\(\)\)/);
+ assert.match(home,/liveTranscript=\{liveTranscript\}/);
+ assert.match(home,/onSubmit=\{submit\}/);
+ assert.match(styles,/smhSubtleQueryReady/);
+ assert.match(styles,/prefers-reduced-motion:reduce/);
+});
