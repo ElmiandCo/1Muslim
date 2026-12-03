@@ -44,7 +44,8 @@ function load(path){
   },
   "lib/server/hudhud-image-rank.ts":{
    "../../app/lib/hudhud-media-relevance":"app/lib/hudhud-media-relevance.ts",
-   "../../app/lib/hudhud-footwear-visuals":"app/lib/hudhud-footwear-visuals.ts"
+   "../../app/lib/hudhud-footwear-visuals":"app/lib/hudhud-footwear-visuals.ts",
+   "../../app/lib/hudhud-public-scene-topics":"app/lib/hudhud-public-scene-topics.ts"
   }
  };
  if(!(path in known))throw Error("Unapproved test module: "+path);
