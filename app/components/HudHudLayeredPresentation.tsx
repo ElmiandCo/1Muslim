@@ -613,8 +613,12 @@ export default function HudHudLayeredPresentation({
   if(entry.kind==="video")setVideoMenuOpen(true);
   // A video thumbnail opens the source menu; it never auto-plays.
   revealTransport();
-  if(onPlayFrom)onPlayFrom(entry.sceneIndex);
-  else onSelectSlide?.(entry.sceneIndex);
+  // The grid must not restart HudHud TTS on a video-thumbnail tap; only
+  // the explicit Play action suspends narration and starts source playback.
+  if(entry.kind!=="video"){
+   if(onPlayFrom)onPlayFrom(entry.sceneIndex);
+   else onSelectSlide?.(entry.sceneIndex);
+  }
  };
  const quoteKey=scene?.kind==="verse"?scene.verse.key:citedVerseKey(scene?.narration||"");
  const [verifiedQuote,setVerifiedQuote]=useState<VerifiedVerse|null>(null);
