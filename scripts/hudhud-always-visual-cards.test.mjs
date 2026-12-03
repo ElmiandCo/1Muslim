@@ -38,7 +38,9 @@ test("before sourced images arrive, initial cards and HudHud Companion have an a
 
 test("browser topic images warm in parallel without sending full member speech",()=>{
  const hook=read("app/search/useHudHudTopicImages.ts");
- assert.match(hook,/subjects=hasVerifiedImages\|\|curated\.length\?\[\]:decision\.topics/);
+ assert.match(hook,/const subjects=blockedMedia\|\|skipWeb\?\[\]:shared\.length>=3/);
+ assert.match(hook,/const skipWeb=Boolean\(curated\.length\|\|\(hasVerifiedImages&&!multipleBeats\)\)/);
+ assert.match(hook,/useHomeSourcedPhotos\(question\)/);
  assert.match(hook,/encodeURIComponent\(subject\)/);
  assert.doesNotMatch(hook,/encodeURIComponent\(question\)/);
 });

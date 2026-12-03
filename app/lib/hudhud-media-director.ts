@@ -1,4 +1,5 @@
 import {hudHudImageTopics} from "./hudhud-image-subject";
+import {hudHudOpenPhotoTopics} from "./hudhud-open-visual-intent";
 import {hudHudPublicMediaSubject} from "./hudhud-scene-topics";
 import {hudHudVerifiedPlaceSubject,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
 import {hudHudPublicTopicsInAnswer} from "./hudhud-public-scene-topics";
@@ -21,7 +22,12 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
  const noImages=/\b(?:no\s+(?:images?|photos?|pictures?)|text[- ]only|without\s+(?:images?|photos?|pictures?))\b/i.test(question);
  const exactVerse=/\b(?:recite|quote)\b.*\b(?:verse|ayah|surah|qur.?an)\b/i.test(question);
  const privateInfo=/\b(?:private|confidential|password|account\s+(?:number|details)|medical\s+records?)\b/i.test(question);
- const original=noImages?[]:hudHudImageTopics(question,answer);
+ const original=noImages||privateInfo?[]:hudHudImageTopics(question,answer);
+ // A user can ask about an ordinary object (engine oil, octopuses, a
+ // greenhouse) without saying "show images" or adding it to a finite catalog.
+ // Existing exact subject/movie/species/prophet directors keep priority.
+ const openTopics=noImages||exactVerse||privateInfo||original.length?[]:
+  hudHudOpenPhotoTopics(question,answer);
  // Keep high-precision existing search queries (rocket nozzle, car model,
  // specific landmark) FIRST; append only fixed public narration topics.
  const publicTopics=noImages||exactVerse||privateInfo?[]:
@@ -31,7 +37,7 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
  const keywordCues=noImages||exactVerse||privateInfo?[]:
   hudHudVisualKeywordCues(question,answer,20);
  const keywordTopics=keywordCues.length?hudHudKeywordImageTopics(question,answer,10):[];
- const topics=[...new Set([...original,...publicTopics,...keywordTopics])].slice(0,12);
+ const topics=[...new Set([...original,...openTopics,...publicTopics,...keywordTopics])].slice(0,12);
  const subject=topics[0]||null;
  const wordCount=answer.trim().split(/\s+/).filter(Boolean).length;
  const narrative=(question+" "+answer).slice(0,1800);

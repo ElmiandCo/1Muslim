@@ -1,6 +1,7 @@
 import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "./hudhud-public-scene-topics.ts";
 import {hudHudNamedSceneTopics} from "./hudhud-scene-topics.ts";
 import {hudHudScreenTitles,hudHudScreenPosterQuery,hudHudScreenCastActors,hudHudScreenActorQuery} from "./hudhud-screen-media.ts";
+import {hudHudOpenNarrationPhotoCues} from "./hudhud-open-visual-intent.ts";
 
 /** Exact-character anchors for editorial media changes. These are NOT audio
  * timestamps: the TTS player must synchronize its own playback cursor before
@@ -56,6 +57,12 @@ export function hudHudVisualKeywordCues(
    if(start<0)continue;
    cues.push({start,end:start+match[0].length,spoken:match[0],query:landmark,kind:"landmark"});
   }
+ }
+ // Noncatalogued public explanations use actual numbered narration
+ // headings as bounded image beats; never send the full spoken answer.
+ if(cues.length<2){
+  for(const beat of hudHudOpenNarrationPhotoCues(question,source,5))
+   cues.push({...beat,kind:"topic"});
  }
  // Explicit landmark wins over a general location if phrases overlap. In a
  // list of places, each non-overlapping name remains a separate cue.

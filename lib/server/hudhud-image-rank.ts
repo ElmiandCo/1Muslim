@@ -24,7 +24,13 @@ const synonyms:Record<string,string[]>={
 };
 function matchingTerm(term:string,haystack:string):boolean{
  const padded=" "+haystack+" ";
- if(padded.includes(" "+term+" ")||(term.endsWith("s")&&padded.includes(" "+term.slice(0,-1)+" ")))return true;
+ // Open public topics don't need a new manual synonym for grammatical
+ // plurals: "octopuses" must match an actual "octopus" source caption.
+ const variants=[term,
+  term.endsWith("ies")?term.slice(0,-3)+"y":term,
+  term.endsWith("es")?term.slice(0,-2):term,
+  term.endsWith("s")?term.slice(0,-1):term];
+ if(variants.some(form=>padded.includes(" "+form+" ")))return true;
  return (synonyms[term]||[]).some(alias=>padded.includes(" "+alias+" "));
 }
 export function rankHudHudImageResults(items:ImageSearchResult[],query:string):ImageSearchResult[]{

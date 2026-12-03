@@ -3,9 +3,11 @@
 import {useEffect,useMemo,useState} from "react";
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import {planHudHudMedia} from "../lib/hudhud-media-director";
-import {hudHudCuratedPlacePhotos} from "../lib/hudhud-visual-places";
+import {hudHudApprovedPlaceVisual,hudHudCuratedPlacePhotos} from "../lib/hudhud-visual-places";
+import {hudHudPhotoIsRelevant,hudHudSourceMatchesSubject} from "../lib/hudhud-media-relevance";
+import {safeGalleryUrl} from "./search-home-gallery-data";
+import {useHomeSourcedPhotos} from "./hudhud-home-sourced-photos";
 import {rankHudHudImageResults} from "../../lib/server/hudhud-image-rank";
-import {hudHudSourceMatchesSubject} from "../lib/hudhud-media-relevance";
 import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "../lib/hudhud-public-scene-topics";
 import type {ImageSearchResponse} from "../../lib/server/one-muslim-image-search";
 
@@ -47,10 +49,21 @@ function sourcePhotos(subject:string):Promise<HudHudImage[]>{
  */
 export function useHudHudTopicImages(question:string,answer:string,hasVerifiedImages:boolean):HudHudImage[]{
  const decision=useMemo(()=>planHudHudMedia(question,answer),[question,answer]);
+ const blockedMedia=/\b(?:no\s+(?:images?|photos?|pictures?)|without\s+(?:images?|photos?|pictures?)|text[- ]only|don['’]?t\s+show\s+(?:images?|photos?|pictures?)|my|mine|our|ours|private|confidential|password|account\s+(?:number|details)|medical\s+records?|secret|ssn)\b|@/i.test(question);
+ // Explore has already retrieved source-linked Brave / Wikimedia images
+ // for this exact submitted question. Hand them to HudHud immediately
+ // instead of waiting for a duplicate provider search or a catalog entry.
+ const visibleSearchResults=useHomeSourcedPhotos(question);
+ const shared=useMemo(()=>visibleSearchResults.filter(photo=>{
+  const url=safeGalleryUrl(photo.thumbnailUrl)||safeGalleryUrl(photo.imageUrl);
+  return Boolean(!blockedMedia&&url&&safeGalleryUrl(photo.pageUrl)&&
+   hudHudPhotoIsRelevant(photo.title,question,answer)&&
+   hudHudApprovedPlaceVisual(url,question,answer,photo.pageUrl));
+ }),[visibleSearchResults,question,answer,blockedMedia]);
  // Source-credited real photos of named public places are available on the
  // very first render, regardless of Brave API availability or network delay.
- const curated=useMemo(()=>hasVerifiedImages?[]:hudHudCuratedPlacePhotos(question,answer),
-  [question,answer,hasVerifiedImages]);
+ const curated=useMemo(()=>hasVerifiedImages||blockedMedia?[]:hudHudCuratedPlacePhotos(question,answer),
+  [question,answer,hasVerifiedImages,blockedMedia]);
  // Reviewed location photos outrank unverified provider captions. When we
  // already have a manually checked Hira catalog, do not mix in loosely
  // matched web results: captions cannot prove an unrelated photo's content.
@@ -60,8 +73,13 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  // return up to 24 photos. Up to ten public narration subjects are queued,
  // with at most THREE network fetches active at once; identical searches
  // still share the existing in-flight and three-minute result caches.
- const subjects=hasVerifiedImages||curated.length?[]:decision.topics.slice(0,10);
- const imageLimit=decision.photoTarget;
+ const multipleBeats=decision.keywordCues.length>1||decision.topics.length>1;
+ const skipWeb=Boolean(curated.length||(hasVerifiedImages&&!multipleBeats));
+ // The shared Explore photos cover the overview; continue independent
+ // numbered-beat searches so the filmstrip still has distinct visuals.
+ const subjects=blockedMedia||skipWeb?[]:shared.length>=3&&decision.topics.length>1?
+  decision.topics.slice(1,10):decision.topics.slice(0,10);
+ const imageLimit=Math.min(30,Math.max(decision.photoTarget,shared.length,1));
  const key=subjects.join("|")+"|"+imageLimit;
  const [data,setData]=useState<{key:string;images:HudHudImage[]}>({key:"",images:[]});
  useEffect(()=>{
@@ -112,7 +130,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  // Only a change to actual subject or the media budget triggers new searches.
  },[key]);
  const searched=key&&data.key===key?data.images:[];
- const combined=[...curated,...searched];
+ const combined=[...curated,...shared,...searched];
  const seen=new Set<string>();
  return combined.filter(photo=>{
   if(seen.has(photo.imageUrl))return false;

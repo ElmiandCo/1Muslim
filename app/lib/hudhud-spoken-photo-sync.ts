@@ -29,8 +29,17 @@ export function hudHudPhotoMatchesSpokenCue(title:string,cue:HudHudKeywordCue):b
   if(strictWildlife.has(topic.id)&&!hudHudSourceMatchesSubject(title,cue.spoken))return false;
   return true;
  }
- // Exact named landmarks have their own existing caption relevance check.
- return hudHudSourceMatchesSubject(title,cue.spoken);
+ // For a new subject, heading alone may be generic ("Lubrication");
+ // match the bounded combined source search query ("engine oil lubrication").
+ const suffix=" "+cue.spoken.toLowerCase();
+ if(cue.query.toLowerCase().endsWith(suffix)&&cue.query.toLowerCase()!==cue.spoken.toLowerCase()){
+  const subject=cue.query.slice(0,-suffix.length);
+  // An open-topic numbered beat must match BOTH the original subject and
+  // that beat. An old engine-oil thumbnail cannot falsely explain Cooling.
+  return hudHudSourceMatchesSubject(title,subject)&&
+   hudHudSourceMatchesSubject(title,cue.spoken);
+ }
+ return hudHudSourceMatchesSubject(title,cue.query);
 }
 
 /** Find which meaningful phrase is being said, NOT which word elapsed from a

@@ -4,6 +4,8 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import {createClient} from "../../utils/supabase/client";
 import {HOME_GALLERY_SEARCH_KEY,buildHomeGalleryPhotos,galleryPhotosFromSource,photoQuickHudHudQuery,safeGalleryUrl,type GalleryPhoto} from "./search-home-gallery-data";
 import {homeFeatureSlot,homeFeatureNextTick,homeFeatureIndex} from "../lib/home-feature-rotation";
+import {planHudHudMedia} from "../lib/hudhud-media-director";
+import {publishHomeSourcedPhotos} from "./hudhud-home-sourced-photos";
 
 
 type Destination = {
@@ -84,15 +86,29 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
   },[]);
   useEffect(()=>{
     const sourced=galleryPhotosFromSource(images);
-    if(sourced.length){setSearchedPhotos(sourced);return}
+    if(sourced.length){
+     setSearchedPhotos(sourced);
+     // The narrator can reuse these exact source-linked photos right now.
+     publishHomeSourcedPhotos(query.trim()||lastQuery,sourced);
+     return;
+    }
     if(!lastQuery){setSearchedPhotos([]);return}
     // Uses the existing quota-guarded, strict-SafeSearch Brave endpoint.
     // One explicit search query, never background queries per gallery tile.
     const controller=new AbortController();
     setSearchedPhotos([]);
-    void fetch("/api/web-search/images?q="+encodeURIComponent(lastQuery),{signal:controller.signal,cache:"no-store"})
+    // Search and HudHud use the SAME public source label, e.g. the spoken
+    // "What does engine oil do?" searches actual "engine oil" photos.
+    // Identical requests coalesce in the existing server provider cache.
+    // Keep the full submitted question only for the local Explore label.
+    const publicTopic=planHudHudMedia(lastQuery,"").subject||lastQuery;
+    void fetch("/api/web-search/images?q="+encodeURIComponent(publicTopic),{signal:controller.signal,cache:"no-store"})
       .then(async response=>response.ok?await response.json():null)
-      .then(data=>{if(!controller.signal.aborted)setSearchedPhotos(galleryPhotosFromSource(data?.results))})
+      .then(data=>{if(!controller.signal.aborted){
+       const photos=galleryPhotosFromSource(data?.results);
+       setSearchedPhotos(photos);
+       if(photos.length)publishHomeSourcedPhotos(lastQuery,photos);
+      }})
       .catch(()=>{if(!controller.signal.aborted)setSearchedPhotos([])});
     return()=>controller.abort();
   },[lastQuery,images]);
