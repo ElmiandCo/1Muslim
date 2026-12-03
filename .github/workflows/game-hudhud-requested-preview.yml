@@ -4,6 +4,7 @@ on:
     branches:
       - "game/hudhud-requested-cinematic-stage-*"
       - "game/hudhud-analog-pricing-preview-*"
+      - "game/hudhud-touch-flight-preview-*"
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,4 +22,4 @@ jobs:
       - name: Validate explicit game intent for guests and members
         run: node --experimental-strip-types --test scripts/hudhud-game-intent.test.mjs
       - name: Validate pressure-sensitive analog and pricing-style in-card transitions
-        run: node --experimental-strip-types --test scripts/hudhud-game-analog.test.mjs scripts/hudhud-game-pricing-controls.test.mjs
+        run: node --experimental-strip-types --test scripts/hudhud-game-analog.test.mjs scripts/hudhud-game-pricing-controls.test.mjs scripts/hudhud-game-touch-flight.test.mjs

@@ -540,12 +540,15 @@ export default function SearchHudHudCardStack({
  const [gameSceneReady,setGameSceneReady]=useState(false);
  const [gameSceneError,setGameSceneError]=useState("");
  const [introMinimumDone,setIntroMinimumDone]=useState(false);
+ const [gameTouchCoach,setGameTouchCoach]=useState<"first-hint"|"takeoff"|"hover"|null>(null);
+ const gameHasFlown=useRef(false);
  // Only an explicit HudHud request starts a new play session. The original
  // photo, pricing controls and full slideshow remain mounted behind the game.
  useEffect(()=>{
   const open=()=>{
    if(hudhudGamePhase!=="off")return;
    setGameSceneReady(false);setGameSceneError("");setIntroMinimumDone(false);
+   gameHasFlown.current=false;setGameTouchCoach(null);
    setHudHudGamePhase("intro");
   };
   window.addEventListener(HUDHUD_GAME_OPEN_EVENT,open);
@@ -565,6 +568,27 @@ export default function SearchHudHudCardStack({
   if(hudhudGamePhase==="intro"&&introMinimumDone&&(gameSceneReady||gameSceneError))
    setHudHudGamePhase("revealing");
  },[hudhudGamePhase,introMinimumDone,gameSceneReady,gameSceneError]);
+ // Teach the touch flight gesture only AFTER ten seconds of real game time.
+ // The second hint appears once the user successfully double-taps and holds.
+ useEffect(()=>{
+  if(hudhudGamePhase!=="playing"||!gameSceneReady||gameSceneError)return;
+  const hint=window.setTimeout(()=>{
+   if(!gameHasFlown.current)setGameTouchCoach("first-hint");
+  },10000);
+  return()=>window.clearTimeout(hint);
+ },[hudhudGamePhase,gameSceneReady,gameSceneError]);
+ useEffect(()=>{
+  if(!gameTouchCoach)return;
+  const hide=window.setTimeout(()=>setGameTouchCoach(null),4900);
+  return()=>window.clearTimeout(hide);
+ },[gameTouchCoach]);
+ const onFlightTutorialStep=(step:"takeoff"|"hover"|"descend")=>{
+  if(step==="takeoff"&&!gameHasFlown.current){
+   gameHasFlown.current=true;setGameTouchCoach("takeoff");
+  }else if(step==="hover"&&gameHasFlown.current&&gameTouchCoach==="takeoff"){
+   // Keep the first success instruction visible long enough to be read.
+  }
+ };
  const gameShowing=hudhudGamePhase!=="off";
  const exitGame=()=>setHudHudGamePhase(current=>current==="off"||current==="closing"?current:"closing");
  return <>
@@ -641,10 +665,16 @@ export default function SearchHudHudCardStack({
       </div>}
      {gameShowing&&<div className="shcGameMedia" aria-label="One Muslim game third-person scene">
       <div className="shcGameMount"><HudHudEmbeddedWorld embedded onSceneReady={()=>setGameSceneReady(true)}
-       onSceneError={message=>setGameSceneError(message)}/></div>
+       onSceneError={message=>setGameSceneError(message)} onFlightTutorialStep={onFlightTutorialStep}/></div>
       {gameSceneError&&<div className="shcGameRenderError" role="alert">
        <strong>Game graphics are unavailable</strong><span>{gameSceneError}</span>
        <span>Tap × below to return to HudHud.</span></div>}
+      {hudhudGamePhase==="playing"&&gameTouchCoach&&!gameSceneError&&
+       <div key={gameTouchCoach} className="shcGameTouchCoach" role="status" aria-live="polite">
+        {gameTouchCoach==="first-hint"?"Tap to jump · double-tap and HOLD to fly":
+         gameTouchCoach==="takeoff"?"You’re flying! Release to hover · hold to rise · tap to descend":
+         "Hovering. Hold to climb or tap to descend."}
+       </div>}
      </div>}
      {(hudhudGamePhase==="intro"||hudhudGamePhase==="revealing"||hudhudGamePhase==="closing")&&
       <div key={hudhudGamePhase==="closing"?"exit-intro":"entry-intro"} className="shcGameIntro"

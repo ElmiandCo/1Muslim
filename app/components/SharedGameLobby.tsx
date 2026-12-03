@@ -5,6 +5,7 @@ import {createClient} from "../../utils/supabase/client";
 import LiveHomePreview from "./LiveHomePreview";
 import styles from "./SharedGameLobby.module.css";
 import {HUDHUD_GAME_CONTROL_EVENT,type HudHudGameControl} from "../lib/hudhud-game-intent";
+import {gameTouchIsSecondTap,gameTouchWasDrag,GAME_TOUCH_HOLD_MS,gameFlightVerticalSpeed} from "../lib/game-touch-flight";
 import {drawJurassic,updateJurassicDinos,jurassicBlocked,jurassicTerrain,JURASSIC_LIMIT,hitJurassicApex} from "./JurassicScene";
 import {FUTURE_BOUNDS,FUTURE_PORTAL,FUTURE_TOWERS,futureSkywayFloor,renderFutureWorld} from "./FutureCityScene";
 
@@ -61,9 +62,10 @@ function makeRenderer(canvas:HTMLCanvasElement){
  const draw=(vp:M,x:number,y:number,z:number,sx:number,sy:number,sz:number,col:number[],alpha=1,angle=0)=>{const model=mul(mul(translate(x,y,z),rotateY(angle)),scale(sx,sy,sz));gl.uniformMatrix4fv(vpLoc,false,new Float32Array(vp));gl.uniformMatrix4fv(modelLoc,false,new Float32Array(model));gl.uniform4f(colorLoc,col[0],col[1],col[2],alpha);gl.drawElements(gl.TRIANGLES,36,gl.UNSIGNED_SHORT,0)};
  return {gl,draw};
 }
-export default function SharedGameLobby({embedded=false,onSceneReady,onSceneError}:{embedded?:boolean;onSceneReady?:()=>void;onSceneError?:(message:string)=>void}={}){
- const sceneReadyCallback=useRef(onSceneReady),sceneErrorCallback=useRef(onSceneError);
+export default function SharedGameLobby({embedded=false,onSceneReady,onSceneError,onFlightTutorialStep}:{embedded?:boolean;onSceneReady?:()=>void;onSceneError?:(message:string)=>void;onFlightTutorialStep?:(step:"takeoff"|"hover"|"descend")=>void}={}){
+ const sceneReadyCallback=useRef(onSceneReady),sceneErrorCallback=useRef(onSceneError),flightTutorialCallback=useRef(onFlightTutorialStep);
  sceneReadyCallback.current=onSceneReady;sceneErrorCallback.current=onSceneError;
+ flightTutorialCallback.current=onFlightTutorialStep;
  const [hudVisible,setHudVisible]=useState(true); const hudTimer=useRef<ReturnType<typeof setTimeout>|null>(null); const wakeHud=useCallback(()=>{setHudVisible(true);if(hudTimer.current)clearTimeout(hudTimer.current);hudTimer.current=setTimeout(()=>setHudVisible(false),3000)},[]); useEffect(()=>{wakeHud();return()=>{if(hudTimer.current)clearTimeout(hudTimer.current)}},[wakeHud]);
  const gameRoot=useRef<HTMLElement>(null); const [gameFullscreen,setGameFullscreen]=useState(false);
  // The WebGL render loop mounts once, so read fullscreen through a live ref.
@@ -133,6 +135,9 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
  const stickPointer=useRef<number|null>(null);
  const analogMovement=useRef({x:0,y:0});
  const embeddedAnalogActive=useRef(false);
+ // The embedded photo canvas owns touch flight and its hover/controlled-descent state.
+ // Never change the normal full-page game's movement or touch grammar.
+ const embeddedFlightDescending=useRef(false);
  const moveStick=(e:React.PointerEvent<HTMLDivElement>)=>{if(stickPointer.current!==e.pointerId)return;const b=e.currentTarget.getBoundingClientRect();const x=Math.max(-1,Math.min(1,(e.clientX-(b.left+b.width/2))/(b.width*.36)));const y=Math.max(-1,Math.min(1,(e.clientY-(b.top+b.height/2))/(b.height*.36)));const length=Math.hypot(x,y);const nx=length>1?x/length:x,ny=length>1?y/length:y;setStickPosition({x:nx,y:ny});analogMovement.current={x:nx,y:ny};keys.current.w=ny<-.22;keys.current.s=ny>.22;keys.current.a=nx<-.22;keys.current.d=nx>.22;};
  const releaseStick=(e:React.PointerEvent<HTMLDivElement>)=>{if(stickPointer.current!==e.pointerId)return;stickPointer.current=null;analogMovement.current={x:0,y:0};setStickPosition({x:0,y:0});for(const k of ["w","a","s","d"])keys.current[k]=false;try{e.currentTarget.releasePointerCapture(e.pointerId)}catch{}};
  const setKey=(k:string,on:boolean)=>{keys.current[k]=on};
@@ -190,6 +195,7 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
   };
   const reset=()=>{
    for(const key of ["w","a","s","d","Space","ascend","c"])keys.current[key]=false;
+   embeddedFlightDescending.current=false;
    embeddedAnalogActive.current=false;
    analogMovement.current={x:0,y:0};
   };
@@ -362,9 +368,28 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
      velocity-=2.83*dt;
      p.y=Math.max(0,p.y+velocity*dt);
      if(p.y<=0&&velocity<0)velocity=0;
-   }else if(p.flying){const ascend=!!(k.Space||k.ascend);const descend=!!k.c;velocity=clamp(velocity+(ascend?(p.y>85?19.5:13):descend?-19:-5)*dt,-22,p.y>85?10.5:7);p.y=clamp(p.y+velocity*dt,floor,170);if(p.y<=floor+.03){if(velocity< -11){crashUntil=now+1300;setCrashed(true)}p.y=floor;p.flying=false;setFlying(false);flightPose.current.landing=now;velocity=0}}
+   }else if(p.flying){
+    if(embedded){
+     // Holding climbs; release immediately zeroes vertical speed and truly hovers.
+     // Quick tap and quick double-tap both use the SAME steady descent speed.
+     // Ground collision ends flight normally; high altitude never respawns.
+     const ascend=!!(k.Space||k.ascend);
+     const descend=embeddedFlightDescending.current||!!k.c;
+     velocity=gameFlightVerticalSpeed(ascend,descend,p.y);
+     p.y=clamp(p.y+velocity*dt,floor,1200);
+     if(p.y<=floor+.03&&velocity<0){
+      p.y=floor;p.flying=false;setFlying(false);flightPose.current.landing=now;
+      embeddedFlightDescending.current=false;velocity=0;
+     }
+    }else{
+     const ascend=!!(k.Space||k.ascend),descend=!!k.c;
+     velocity=clamp(velocity+(ascend?(p.y>85?19.5:13):descend?-19:-5)*dt,-22,p.y>85?10.5:7);
+     p.y=clamp(p.y+velocity*dt,floor,170);
+     if(p.y<=floor+.03){if(velocity< -11){crashUntil=now+1300;setCrashed(true)}p.y=floor;p.flying=false;setFlying(false);flightPose.current.landing=now;velocity=0}
+    }
+   }
    else{if(crashUntil&&now>crashUntil){crashUntil=0;setCrashed(false)}velocity-=17*dt;if(k.Space&&p.y<=floor+.07){velocity=7.2;k.Space=false}p.y+=velocity*dt;if(p.y<floor){p.y=floor;velocity=0}}
-   if(!lunar&&!ship.current.active&&!plane.current.active&&!eva&&p.flying&&p.y>=169.8){if(spaceEdgeSince.current===null){spaceEdgeSince.current=now;setSpaceEdgeWarning(true);setHint("⚠️ EDGE OF SPACE — return below the boundary within 2 seconds!");}else if(now-spaceEdgeSince.current>=2000){p.x=0;p.z=0;p.y=Math.max(terrain(0,0),0)+2;p.flying=false;velocity=0;boostUntil.current=0;spaceEdgeSince.current=null;setSpaceEdgeWarning(false);setFlying(false);setHint("🌍 Space boundary reached. Respawned safely.");}}else if(spaceEdgeSince.current!==null){spaceEdgeSince.current=null;setSpaceEdgeWarning(false);}
+   if(!embedded&&!lunar&&!ship.current.active&&!plane.current.active&&!eva&&p.flying&&p.y>=169.8){if(spaceEdgeSince.current===null){spaceEdgeSince.current=now;setSpaceEdgeWarning(true);setHint("⚠️ EDGE OF SPACE — return below the boundary within 2 seconds!");}else if(now-spaceEdgeSince.current>=2000){p.x=0;p.z=0;p.y=Math.max(terrain(0,0),0)+2;p.flying=false;velocity=0;boostUntil.current=0;spaceEdgeSince.current=null;setSpaceEdgeWarning(false);setFlying(false);setHint("🌍 Space boundary reached. Respawned safely.");}}else if(spaceEdgeSince.current!==null){spaceEdgeSince.current=null;setSpaceEdgeWarning(false);}
    const nearest=futureWorldRef.current||propheticWorldRef.current||lunar||ship.current.inSpace||plane.current.active?null:distance(p,{x:155,z:-27})<23?"ship":distance(p,{x:110,z:-345})<19?"plane":distance(p,{x:155,z:-27})<30?"helicopter":distance(p,{x:15,z:7.5})<13?"car":null;
    if(nearVehicle!==nearest)setNearVehicle(nearest);
    const nearWorker=!futureWorldRef.current&&!propheticWorldRef.current&&!lunar&&distance(p,{x:152,z:0})<5;if(nearWorker&&!workerNotice.current){workerNotice.current=true;setWorkerMessage(true)}if(!nearWorker)workerNotice.current=false;
@@ -1061,8 +1086,96 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
  
  useEffect(()=>()=>{void shipRoom.current?.disconnect();void voiceRoom.current?.disconnect();for(const el of voiceTracks.current.values())el.remove();voiceTracks.current.clear()},[]);
  const drag=useRef<{x:number;y:number;id:number}|null>(null);
- const down=(e:React.PointerEvent<HTMLCanvasElement>)=>{canvas.current?.focus();if(embedded){drag.current={x:e.clientX,y:e.clientY,id:e.pointerId};e.currentTarget.setPointerCapture(e.pointerId);return}const g=gesture.current;const now=performance.now();if(local.current.flying){g.hold=true;keys.current.ascend=true}else if(local.current.y>(futureWorldRef.current?0:terrain(local.current.x,local.current.z))+.3){toggleFly();g.hold=true;keys.current.ascend=true}else if(now-g.lastTap<340){keys.current.Space=true;g.lastTap=0}else g.lastTap=now;g.downAt=now;drag.current={x:e.clientX,y:e.clientY,id:e.pointerId};e.currentTarget.setPointerCapture(e.pointerId)};
- const move=(e:React.PointerEvent<HTMLCanvasElement>)=>{if(!drag.current||drag.current.id!==e.pointerId)return;const delta=e.clientX-drag.current.x;const deltaY=e.clientY-drag.current.y;drag.current.x=e.clientX;drag.current.y=e.clientY;local.current.yaw-=delta*.008;lookPitch.current=clamp(lookPitch.current-deltaY*.005,-.55,.65)};
+ type EmbeddedTouch={id:number;startX:number;startY:number;lastX:number;lastY:number;second:boolean;dragged:boolean;held:boolean;timer:number|null};
+ const embeddedTouch=useRef<EmbeddedTouch|null>(null);
+ const lastEmbeddedTap=useRef<{at:number;x:number;y:number}|null>(null);
+ const clearEmbeddedTimer=(touch:EmbeddedTouch|null)=>{
+  if(touch?.timer!==null&&touch?.timer!==undefined){window.clearTimeout(touch.timer);touch.timer=null;}
+ };
+ const hoverEmbedded=()=>{
+  keys.current.ascend=false;
+  embeddedFlightDescending.current=false;
+ };
+ const down=(e:React.PointerEvent<HTMLCanvasElement>)=>{
+  canvas.current?.focus();
+  if(embedded){
+   if(embeddedTouch.current)return; // Ignore second fingers; do not steal analog input.
+   e.preventDefault();
+   const now=performance.now();
+   const second=gameTouchIsSecondTap(lastEmbeddedTap.current,now,e.clientX,e.clientY);
+   if(second)lastEmbeddedTap.current=null;
+   const touch:EmbeddedTouch={id:e.pointerId,startX:e.clientX,startY:e.clientY,
+    lastX:e.clientX,lastY:e.clientY,second,dragged:false,held:false,timer:null};
+   embeddedTouch.current=touch;
+   drag.current={x:e.clientX,y:e.clientY,id:e.pointerId};
+   e.currentTarget.setPointerCapture(e.pointerId);
+   touch.timer=window.setTimeout(()=>{
+    const active=embeddedTouch.current;
+    if(active!==touch||touch.dragged)return;
+    if(touch.second||local.current.flying){
+     if(!local.current.flying)toggleFly();
+     if(!local.current.flying)return; // Respect worlds that prohibit flight.
+     touch.held=true;embeddedFlightDescending.current=false;
+     keys.current.ascend=true;
+     if(touch.second)flightTutorialCallback.current?.("takeoff");
+    }
+   },GAME_TOUCH_HOLD_MS);
+   return;
+  }
+  const g=gesture.current;const now=performance.now();
+  if(local.current.flying){g.hold=true;keys.current.ascend=true}
+  else if(local.current.y>(futureWorldRef.current?0:terrain(local.current.x,local.current.z))+.3){toggleFly();g.hold=true;keys.current.ascend=true}
+  else if(now-g.lastTap<340){keys.current.Space=true;g.lastTap=0}else g.lastTap=now;
+  g.downAt=now;drag.current={x:e.clientX,y:e.clientY,id:e.pointerId};
+  e.currentTarget.setPointerCapture(e.pointerId);
+ };
+ const move=(e:React.PointerEvent<HTMLCanvasElement>)=>{
+  if(!drag.current||drag.current.id!==e.pointerId)return;
+  if(embedded){
+   const touch=embeddedTouch.current;
+   if(!touch||touch.id!==e.pointerId)return;
+   if(!touch.dragged&&gameTouchWasDrag(touch.startX,touch.startY,e.clientX,e.clientY)){
+    touch.dragged=true;clearEmbeddedTimer(touch);
+    if(touch.held)hoverEmbedded();
+    lastEmbeddedTap.current=null;
+   }
+   if(!touch.dragged)return;
+  }
+  const delta=e.clientX-drag.current.x,deltaY=e.clientY-drag.current.y;
+  drag.current.x=e.clientX;drag.current.y=e.clientY;
+  local.current.yaw-=delta*.008;
+  lookPitch.current=clamp(lookPitch.current-deltaY*.005,-.55,.65);
+ };
+ const finishEmbeddedTouch=(e:React.PointerEvent<HTMLCanvasElement>,cancelled=false)=>{
+  const touch=embeddedTouch.current;
+  if(!touch||touch.id!==e.pointerId)return;
+  clearEmbeddedTimer(touch);
+  const wasHeld=touch.held,dragged=touch.dragged;
+  hoverEmbedded();
+  if(!cancelled&&!dragged){
+   if(wasHeld){flightTutorialCallback.current?.("hover");lastEmbeddedTap.current=null;}
+   else{
+    // One tap jumps from ground. A short tap at altitude descends at the
+    // same controlled rate as a quick double tap. Hold again to climb.
+    if(local.current.flying){
+     embeddedFlightDescending.current=true;
+     flightTutorialCallback.current?.("descend");
+    }else keys.current.Space=true;
+    lastEmbeddedTap.current=touch.second?null:{at:performance.now(),x:e.clientX,y:e.clientY};
+   }
+  }else lastEmbeddedTap.current=null;
+  embeddedTouch.current=null;drag.current=null;
+  if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);
+ };
+ useEffect(()=>()=>{clearEmbeddedTimer(embeddedTouch.current);keys.current.ascend=false;embeddedFlightDescending.current=false;},[]);
+ const up=(e:React.PointerEvent<HTMLCanvasElement>)=>{
+  if(embedded){finishEmbeddedTouch(e);return}
+  drag.current=null;keys.current.ascend=false;gesture.current.hold=false;
+ };
+ const cancel=(e:React.PointerEvent<HTMLCanvasElement>)=>{
+  if(embedded){finishEmbeddedTouch(e,true);return}
+  drag.current=null;keys.current.ascend=false;gesture.current.hold=false;
+ };
  return <section onPointerDown={wakeHud} ref={gameRoot} className={styles.root} data-embedded={embedded?"true":"false"} style={gameFullscreen?{position:"fixed",inset:0,width:"100vw",height:"100dvh",zIndex:2147483647,borderRadius:0,margin:0}:undefined} aria-label={embedded?"1Muslim playable game world":"1Muslim shared 3D game lobby"}>
   {voiceInvite&&<div role="dialog" aria-modal="true" aria-label="Voice connection request" style={{position:"absolute",zIndex:65,top:"30%",left:"10%",width:"80%",borderRadius:18,padding:18,background:"rgba(4,38,34,.94)",color:"white",border:"1px solid #69e2af"}}><strong>🎙️ Voice request from {voiceInvite.name}</strong><p>Connect microphones in a private game voice room?</p><div style={{display:"flex",gap:10}}><button type="button" onClick={()=>{void combatChannel.current?.send({type:"broadcast",event:"voice-reply",payload:{toId:voiceInvite.fromId,fromUserId:local.current.userId,accepted:true}});peerVoiceTarget.current=voiceInvite.fromUserId;setVoiceInvite(null);setHint("Request accepted. Tap the top microphone to connect.")}}>Yes</button><button type="button" onClick={()=>{void combatChannel.current?.send({type:"broadcast",event:"voice-reply",payload:{toId:voiceInvite.fromId,accepted:false}});setVoiceInvite(null)}}>No</button></div></div>}
   {guestListOpen&&<aside aria-label="Players online" style={{position:"absolute",zIndex:45,top:"calc(max(8px,env(safe-area-inset-top)) + 54px)",left:8,width:"min(240px,calc(100% - 16px))",maxHeight:"min(300px,55dvh)",overflowY:"auto",border:"1px solid rgba(173,241,206,.38)",borderRadius:16,background:"rgba(6,36,37,.72)",backdropFilter:"blur(18px)",WebkitBackdropFilter:"blur(18px)",color:"#fff",padding:12,boxShadow:"0 12px 32px #0005"}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:9}}><strong>👥 Players Online · {peerCount+1}</strong><button type="button" aria-label="Close player list" onClick={()=>setGuestListOpen(false)} style={{background:"transparent",color:"white",border:0,fontSize:20,cursor:"pointer"}}>×</button></div><div role="group" aria-label="Filter players by world" style={{display:"flex",gap:6,marginBottom:10}}>{(["here","all"] as const).map(filter=><button key={filter} type="button" aria-pressed={guestFilter===filter} onClick={()=>setGuestFilter(filter)} style={{flex:1,borderRadius:10,padding:"5px 8px",border:"1px solid #6eaf9a",background:guestFilter===filter?"#16785d":"#103e3b",color:"white"}}>{filter==="here"?"My World":"All Worlds"}</button>)}</div><div style={{display:"grid",gap:8,fontSize:13}}><span>🟢 {local.current.name&&local.current.name!=="Explorer"?local.current.name:"Guest"} (You) · {local.current.world||"Today"}</span>{lobbyGuests.filter(guest=>guestFilter==="all"||guest.world===(local.current.world||"Today")).map(guest=><span key={guest.id}>🟢 {guest.name} <small style={{opacity:.75}}>· {guest.world}</small>{guest.userId&&local.current.userId&&<button type="button" disabled={voiceRequestTo===guest.id} aria-label={"Request voice with "+guest.name} onClick={()=>{setVoiceRequestTo(guest.id);void combatChannel.current?.send({type:"broadcast",event:"voice-invite",payload:{fromId:local.current.id,fromUserId:local.current.userId,toId:guest.id,name:local.current.name||"Guest"}});window.setTimeout(()=>setVoiceRequestTo(v=>v===guest.id?null:v),30000)}} style={{marginLeft:8,border:0,borderRadius:8,background:"#165b4a",color:"white",padding:"3px 6px"}}>🎙️ {voiceRequestTo===guest.id?"Waiting":"Ask"}</button>}</span>)}</div></aside>}
@@ -1102,7 +1215,7 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
     <p style={{fontSize:11,margin:"10px 0 0",color:"#d1e9e3",lineHeight:1.5}}>🏟 Arena · ⛰ Mountain tunnels · 🌊 Lake · ✧ Glass skywalk · 🏖 Beach. Explore on foot or fly; this map does not teleport players.</p>
   </aside>}
   {showFlyTutorial&&<div role="status" aria-live="polite" style={{position:"absolute",top:"18%",left:"50%",transform:"translateX(-50%)",width:"min(330px,calc(100% - 40px))",padding:"18px 22px",borderRadius:22,background:"rgba(5,29,28,.48)",backdropFilter:"blur(15px)",WebkitBackdropFilter:"blur(15px)",border:"1px solid rgba(223,207,138,.32)",boxShadow:"0 12px 35px rgba(0,0,0,.18)",color:"#fff",textAlign:"center",zIndex:28,pointerEvents:"none",animation:"fadeOut .55s ease 3.05s forwards"}}><div style={{fontSize:30,marginBottom:5}}>👆 👆 ✋ ✨</div><div style={{fontSize:22,fontWeight:850,letterSpacing:".02em",textShadow:"0 2px 9px rgba(0,0,0,.7)"}}>TAP · TAP · HOLD</div><div style={{fontSize:16,fontWeight:650,marginTop:6,textShadow:"0 2px 8px rgba(0,0,0,.75)"}}>Take off and fly! 🕊️</div></div>}
-  <canvas ref={canvas} className={styles.canvas} tabIndex={0} aria-label="Third-person 3D world; click to control. WASD move, mouse drag look, Space jump or ascend, F fly, Shift boost, C descend." onPointerDown={down} onPointerMove={move} onPointerUp={()=>{drag.current=null;keys.current.ascend=false;gesture.current.hold=false}} onPointerCancel={()=>{drag.current=null;keys.current.ascend=false;gesture.current.hold=false}}/>
+  <canvas ref={canvas} className={styles.canvas} tabIndex={0} aria-label="Third-person 3D world; click to control. WASD move, mouse drag look, Space jump or ascend, F fly, Shift boost, C descend." onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onLostPointerCapture={cancel}/>
 
   <div ref={councilCenterpiece} aria-label="BeltBoyz photo at the center of the council table" style={{display:"none",position:"absolute",zIndex:4,pointerEvents:"none",borderRadius:"50%",border:"4px solid #dfb85d",background:"rgba(9,30,31,.78)",boxShadow:"0 0 24px rgba(235,187,77,.85),inset 0 0 12px rgba(255,232,153,.45)",overflow:"hidden",transform:"scaleY(.65)",transformOrigin:"center"}}><img src="/assets/game/beltboyz/IMG_1454.jpeg" alt="BeltBoyz Council centerpiece" style={{display:"block",width:"100%",height:"100%",objectFit:"contain"}}/><div style={{position:"absolute",inset:0,borderRadius:"50%",background:"linear-gradient(130deg,rgba(255,255,255,.18),transparent 48%,rgba(8,255,196,.08))"}}/></div>
   <div aria-label="Belt Boyz Council graffiti and Islamic calligraphy" style={{position:"absolute",inset:0,zIndex:3,pointerEvents:"none",overflow:"hidden"}}>

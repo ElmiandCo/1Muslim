@@ -1,37 +1,24 @@
 "use client";
 import {useEffect,useRef,useState,type KeyboardEvent,type PointerEvent} from "react";
 import {gameAnalogVector,type GameAnalogVector} from "../lib/game-analog-motion";
-import {sendHudHudGameControl,type HudHudGameControl} from "../lib/hudhud-game-intent";
-
-type GameKey=Extract<HudHudGameControl,{type:"key"}>["key"];
-type GameAction=Extract<HudHudGameControl,{type:"action"}>["action"];
+import {sendHudHudGameControl} from "../lib/hudhud-game-intent";
 const ZERO:GameAnalogVector={x:0,y:0};
 
-/** Holdable altitude controls; releasing a pointer must always release the key. */
-function Hold({label,icon,keyName}:{label:string;icon:string;keyName:GameKey}){
- const down=useRef(false);
- const press=()=>{if(down.current)return;down.current=true;sendHudHudGameControl({type:"key",key:keyName,down:true})};
- const release=()=>{if(!down.current)return;down.current=false;sendHudHudGameControl({type:"key",key:keyName,down:false})};
- useEffect(()=>()=>release(),[]);
- const onDown=(event:PointerEvent<HTMLButtonElement>)=>{if(event.button!==0)return;event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);press()};
- const onKeyDown=(event:KeyboardEvent<HTMLButtonElement>)=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();press()}};
- const onKeyUp=(event:KeyboardEvent<HTMLButtonElement>)=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();release()}};
- return <button type="button" className="shcGameAltitudeButton" aria-label={label} title={label}
-  onPointerDown={onDown} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
-  onKeyDown={onKeyDown} onKeyUp={onKeyUp} onBlur={release}>
-  <span aria-hidden="true">{icon}</span><small>{label}</small>
- </button>;
-}
-
-/** Compact pricing-tile action buttons, not an overlay on the game picture. */
-function Action({label,icon,action}:{label:string;icon:string;action:GameAction}){
- const [handRaised,setHandRaised]=useState(false);
- const actualLabel=action==="hand"?(handRaised?"Lower":"Hand"):label;
- return <button type="button" className="shcGameAction" aria-pressed={action==="hand"?handRaised:undefined}
-  onClick={()=>{sendHudHudGameControl({type:"action",action});if(action==="hand")setHandRaised(v=>!v)}}
-  title={action==="hand"?(handRaised?"Lower hand":"Raise hand"):label}
-  aria-label={action==="hand"?(handRaised?"Lower hand":"Raise hand"):label}>
-  <span aria-hidden="true">{icon}</span><small>{actualLabel}</small>
+/** Pricing-style game tile. Boost latches visually; Blaster fires once per tap. */
+function Action({label,icon,action}:{label:string;icon:string;action:"boost"|"fire"}){
+ const [boostSelected,setBoostSelected]=useState(false);
+ const selected=action==="boost"&&boostSelected;
+ return <button type="button" className={"shcGameTierButton"+(selected?" shcGameTierSelected":"")}
+  aria-label={action==="boost"?(selected?"Turn off boost":"Turn on boost"):"Fire blaster once"}
+  aria-pressed={action==="boost"?selected:undefined}
+  onClick={()=>{
+   sendHudHudGameControl({type:"action",action});
+   if(action==="boost")setBoostSelected(current=>!current);
+  }}>
+  <span className="shcGameTierIcon" aria-hidden="true">{icon}</span>
+  <strong>{label}</strong>
+  {action==="boost"&&<small className="shcGameBoostIndicator">{selected?"3× ON":"Tap to boost"}</small>}
+  {action==="fire"&&<small className="shcGameBoostIndicator">Tap to fire</small>}
  </button>;
 }
 
@@ -117,27 +104,13 @@ export default function HudHudGameControls({onExit}:{onExit:()=>void}){
   sendHudHudGameControl({type:"analog",x:0,y:0,active:false});
   onExit();
  };
- return <div className="shcGameControls" role="group" aria-label="1Muslim game controls styled like the membership cards">
-  <section className="shcGameTile shcGameActionTile" aria-label="Game actions">
-   <div className="shcGameTileHeader"><strong>Actions</strong>
-    <button type="button" className="shcGameExit" onClick={exit} aria-label="Exit game" title="Exit game">×</button>
-   </div>
-   <div className="shcGameActionRegion">
-    <Action label="Fly" icon="↟" action="fly"/>
-    <Action label="Shield" icon="◇" action="shield"/>
-    <Action label="Boost" icon="⚡" action="boost"/>
-    <Action label="Blaster" icon="✦" action="fire"/>
-    <Action label="Hand" icon="✋" action="hand"/>
-   </div>
-  </section>
-  <section className="shcGameTile shcGameAnalogTile" aria-label="Analog movement control">
-   <strong className="shcGameTileLabel">Movement</strong>
+ return <div className="shcGameControls" role="group" aria-label="1Muslim game controls in the original membership pricing area">
+  <Action label="Boost" icon="⚡" action="boost"/>
+  <Action label="Blaster" icon="✦" action="fire"/>
+  <section className="shcGameTierButton shcGameAnalogTile" aria-label="Analog movement control">
+   <button type="button" className="shcGameExit" onClick={exit} aria-label="Exit game" title="Exit game">×</button>
    <AnalogStick/>
-  </section>
-  <section className="shcGameTile shcGameAltitudeTile" aria-label="Jump and altitude controls">
-   <strong className="shcGameTileLabel">Height</strong>
-   <Hold label="Up" icon="↑" keyName="Space"/>
-   <Hold label="Down" icon="↓" keyName="c"/>
+   <span className="shcGameAnalogCaption">Move</span>
   </section>
  </div>;
 }

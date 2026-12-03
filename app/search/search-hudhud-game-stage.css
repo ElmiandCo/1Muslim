@@ -208,3 +208,133 @@
  .shcPhotoFloat>.shcGameIntro[data-direction="revealing"]{opacity:0}
  .shcStableRoot:not([data-hudhud-game="off"]) .shcGameControls{opacity:1!important;transform:none!important}
 }
+
+
+/* 2026-12-03 — simplified owner-approved game controls:
+ * precise pricing-card twin buttons + analog, no Shield/Hand/Up/Down.
+ * No effect on Home when data-hudhud-game="off".
+ */
+.shcGameControls{
+ grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:clamp(5px,1vw,11px);
+ height:100%;padding:0;border:0;background:none;box-shadow:none;
+}
+.shcGameTierButton{
+ position:relative;display:flex;flex-direction:column;justify-content:center;
+ align-items:center;gap:3px;min-width:0;min-height:0;width:100%;
+ padding:7px 9px;background:rgba(250,252,253,.92);color:#324950;
+ border:1px solid #dce8eb;border-radius:16px;box-shadow:0 4px 16px #253a4b0c;
+ font-family:inherit;text-align:center;cursor:pointer;
+ -webkit-tap-highlight-color:transparent;
+}
+.shcGameTierButton strong{font-size:clamp(10px,1.45vw,13px);font-weight:680;white-space:nowrap}
+.shcGameTierIcon{font-size:19px;line-height:1.05}
+.shcGameBoostIndicator{font-size:10px;font-weight:460;color:#637b84;line-height:1.15;white-space:nowrap}
+.shcGameTierButton.shcGameTierSelected{
+ background:rgba(230,242,250,.98);border-color:#88b7d5;color:#134b71;
+ box-shadow:0 6px 17px #1457811f,inset 0 2px 6px #2e729814;
+ transform:translateY(1px);transition:transform .2s ease,background .2s ease,box-shadow .2s ease}
+.shcGameTierSelected .shcGameBoostIndicator{font-weight:750;color:#11634c}
+.shcGameTierButton:focus-visible{outline:3px solid #2d7ead;outline-offset:2px}
+.shcGameTierButton:active{transform:translateY(1px)}
+.shcGameAnalogTile{justify-content:center;gap:1px;padding:6px 7px}
+.shcGameAnalogTile .shcGameJoystick{width:min(62px,78%);max-height:61px;flex-shrink:0}
+.shcGameAnalogTile .shcGameJoystickThumb{width:42%;height:42%}
+.shcGameAnalogCaption{font-size:10px;font-weight:680;line-height:1;color:#45616b}
+.shcGameAnalogTile .shcGameExit{
+ position:absolute;top:3px;right:3px;width:23px;height:23px;z-index:3;
+ flex:none;background:#ffffffde;border:1px solid #cedde2;font-size:19px;
+ box-shadow:0 2px 5px #123e3b10}
+.shcStableRoot .shcGameControls .shcGameTierButton{touch-action:manipulation}
+.shcStableRoot[data-hudhud-game="closing"]>.shcStack>.shcTierChooser{
+ display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+ width:100%!important;gap:clamp(5px,1vw,11px)!important;
+ align-items:stretch;justify-content:stretch;
+}
+.shcStableRoot[data-hudhud-game="closing"]>.shcStack>.shcTierChooser>.shcTierButton{
+ width:100%;min-width:0;min-height:58px;
+}
+
+/* The earlier game view used a 143px second row but the original pricing is
+ * only 62-64px; this caused the snap at the END of Exit. Interpolate BOTH
+ * row and stage heights to their exact HOME values before removing game mode.
+ */
+.smhPage.smhEditorialFit .shcStableRoot:not([data-hudhud-game="off"]){
+ height:calc(clamp(465px,70svh,665px) + 28px)!important;
+ transition:height 1.25s cubic-bezier(.22,.73,.25,1)!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot:not([data-hudhud-game="off"])>.shcStack{
+ grid-template-rows:minmax(190px,1fr) 92px 148px!important;
+ gap:10px!important;transition:grid-template-rows 1.25s cubic-bezier(.22,.73,.25,1),gap 1.25s ease!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-hudhud-game="closing"]{
+ height:clamp(465px,70svh,665px)!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-hudhud-game="closing"]>.shcStack{
+ grid-template-rows:minmax(190px,1fr) 64px 148px!important;gap:10px!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-offer-active="true"]:not([data-hudhud-game="off"]){
+ height:calc(clamp(465px,70svh,665px) + 115px)!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-offer-active="true"]:not([data-hudhud-game="off"])>.shcStack{
+ grid-template-rows:minmax(180px,1fr) 92px 235px!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-offer-active="true"][data-hudhud-game="closing"]{
+ height:calc(clamp(465px,70svh,665px) + 87px)!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-offer-active="true"][data-hudhud-game="closing"]>.shcStack{
+ grid-template-rows:minmax(180px,1fr) 64px 235px!important;
+}
+@media(max-width:650px){
+ .smhPage.smhEditorialFit .shcStableRoot:not([data-hudhud-game="off"]){
+  height:calc(clamp(452px,70svh,605px) + 30px)!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot:not([data-hudhud-game="off"])>.shcStack{
+  grid-template-rows:minmax(160px,1fr) 92px 137px!important;gap:9px!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-hudhud-game="closing"]{
+  height:clamp(452px,70svh,605px)!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-hudhud-game="closing"]>.shcStack{
+  grid-template-rows:minmax(160px,1fr) 62px 137px!important;gap:9px!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-offer-active="true"]:not([data-hudhud-game="off"]){
+  height:calc(clamp(452px,70svh,605px) + 124px)!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-offer-active="true"]:not([data-hudhud-game="off"])>.shcStack{
+  grid-template-rows:minmax(160px,1fr) 92px 231px!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-offer-active="true"][data-hudhud-game="closing"]{
+  height:calc(clamp(452px,70svh,605px) + 94px)!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-offer-active="true"][data-hudhud-game="closing"]>.shcStack{
+  grid-template-rows:minmax(160px,1fr) 62px 231px!important;
+ }
+}
+@media(max-width:540px){
+ .shcGameControls{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ .shcGameTierButton{border-radius:16px;padding:6px}
+ .shcGameTierButton strong{font-size:11px}
+ .shcGameBoostIndicator{font-size:10px}
+ .shcGameAnalogTile .shcGameJoystick{width:min(62px,74%);max-height:61px}
+}
+@media(max-width:370px){
+ .shcGameControls{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ .shcGameTierButton{padding:5px 3px}
+ .shcGameTierButton strong{font-size:10px}
+ .shcGameBoostIndicator{font-size:9px}
+ .shcGameAnalogTile .shcGameJoystick{width:min(58px,73%);max-height:57px}
+}
+
+/* Nonblocking instructions: visible only over the game image after ten seconds. */
+.shcGameTouchCoach{position:absolute;z-index:47;left:50%;top:12px;transform:translateX(-50%);
+ width:max-content;max-width:calc(100% - 28px);padding:8px 13px;
+ border:1px solid #e4ecdf5f;border-radius:18px;background:rgba(8,38,34,.81);
+ backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+ color:#fff;text-align:center;font-size:clamp(11px,2vw,14px);
+ font-weight:750;line-height:1.4;box-shadow:0 6px 20px #0a262b40;
+ pointer-events:none;animation:shcGameCoachIn .3s ease-out both}
+@keyframes shcGameCoachIn{
+ from{opacity:0;transform:translate(-50%,-6px)}
+ to{opacity:1;transform:translate(-50%,0)}
+}
