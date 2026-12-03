@@ -6,13 +6,13 @@ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const route=read("app/api/hudhud/unsplash-photo-use/route.ts");
 const js=ts.transpileModule(route,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 const module={exports:{}};
-new Function("require","module","exports",js)(
+const safeUnsplashDownloadLocation=new Function("require","module","exports",js+"\\nreturn safeUnsplashDownloadLocation;")(
  name=>{
   if(name==="next/server")return {NextResponse:{json:()=>({})}};
   if(name==="../../../../lib/server/search-api-quota")return {claimSearchQuota:async()=>"limited"};
   throw new Error(name);
  },module,module.exports);
-const {safeUnsplashDownloadLocation}=module.exports;
+
 
 test("download tracking only accepts Unsplash's per-photo HTTPS event path; preserves ixid",()=>{
  const good="https://api.unsplash.com/photos/abc_123/download?ixid=mock-index";
