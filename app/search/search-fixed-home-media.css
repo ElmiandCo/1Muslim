@@ -1,0 +1,150 @@
+/*
+ * HudHud HOME invariant: image content scrolls with the page and never
+ * drags/tilts/magnetically expands. The media frame stays inside the original
+ * Search Home layout; only verified images within it may change with scenes.
+ * Scoped to both guest/member Home. Standalone HudHud/video/Qur'an controls
+ * retain their semantic interactions.
+ */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]{
+ --shc-static-bottom:232px;
+ height:clamp(465px,70svh,665px)!important;
+ min-height:0!important;
+ width:min(920px,100%)!important;
+ margin:6px auto 14px!important;
+ overflow:visible;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack{
+ display:grid!important;
+ grid-template-columns:minmax(0,1fr);
+ grid-template-rows:minmax(190px,1fr) 64px 148px;
+ gap:10px;
+ padding:0!important;
+ align-content:stretch;
+ width:100%!important;height:100%!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack>.shcAtmosphere{
+ display:none!important;
+}
+/* Fixed, bounded photo slot: never translate the frame or save a screen offset. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack>.shcPhotoEntrance{
+ grid-column:1;grid-row:1;
+ position:relative!important;inset:auto!important;
+ top:auto!important;right:auto!important;bottom:auto!important;left:auto!important;
+ width:100%!important;height:100%!important;min-height:0!important;
+ transform:none!important;translate:none!important;rotate:none!important;scale:1!important;
+ animation:none!important;transition:none!important;
+ touch-action:pan-y!important;cursor:default!important;pointer-events:auto!important;
+ border-radius:22px;overflow:hidden;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .shcPhotoFloat{
+ height:100%!important;min-height:0;width:100%;overflow:hidden;
+ border-radius:inherit;background:transparent!important;
+ animation:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .shcPhotoFloat>img,
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .shcPhotoFloat img.shcCyclePrevious,
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .shcPhotoFloat img.shcCycleCurrent{
+ width:100%;height:100%;display:block;object-fit:cover!important;object-position:center!important;
+ background:transparent!important;
+}
+/* Multiple results use one tight canvas—not three independently floating maps. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] :is(.shcTripleGallery,.hldTripleGallery){
+ position:absolute;inset:0;display:grid;min-width:0;min-height:0;
+ grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+ grid-template-rows:minmax(0,1fr) minmax(0,1fr);
+ gap:0!important;padding:0!important;overflow:hidden;
+ background:transparent!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] :is(.shcGalleryChoice,.hldGalleryChoice){
+ display:block;width:100%;height:100%;padding:0!important;margin:0!important;
+ min-width:0;min-height:0;border:0;overflow:hidden;background:transparent!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] :is(.shcGalleryChoice,.hldGalleryChoice) img{
+ display:block;width:100%;height:100%;min-width:0;min-height:0;
+ object-fit:cover!important;object-position:center!important;background:transparent!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack>.shcTierChooser{
+ grid-column:1;grid-row:2;
+ position:relative!important;inset:auto!important;
+ top:auto!important;right:auto!important;bottom:auto!important;left:auto!important;
+ width:100%!important;height:auto;min-height:64px;align-self:stretch;
+ z-index:14!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack>.shcVoiceEntrance{
+ grid-column:1;grid-row:3;
+ position:relative!important;inset:auto!important;
+ top:auto!important;right:auto!important;bottom:auto!important;left:auto!important;
+ width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;
+ transform:none!important;translate:none!important;rotate:none!important;scale:1!important;
+ animation:none!important;transition:none!important;
+ border-radius:20px;overflow:hidden;pointer-events:auto;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack>.shcVoiceEntrance .shcVoiceFloat{
+ display:flex;flex-direction:column;height:100%;min-height:0!important;max-height:100%;
+ overflow:hidden;border-radius:20px;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .shcCommandCopy{
+ flex:1;min-height:0;max-height:none;overflow-y:auto;
+ overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .hldDragGrip,
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] :is(.shcGalleryControls,.hldExpandGallery){
+ display:none!important;
+}
+/* Story scenes fill the SAME fixed top slot; the whole image must cover it. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStoryOverlay>.hldDeck{
+ height:100%!important;min-height:0!important;overflow:visible;touch-action:pan-y!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .hldDeck[data-static-home-media="true"] .hldMedia{
+ position:absolute!important;top:0!important;right:0!important;left:0!important;
+ width:100%!important;height:calc(100% - var(--shc-static-bottom))!important;
+ min-height:0!important;max-height:none!important;
+ transform:none!important;translate:none!important;rotate:none!important;scale:1!important;
+ transition:none!important;animation:none!important;
+ border-radius:22px!important;overflow:hidden;touch-action:pan-y!important;
+ cursor:default!important;pointer-events:auto!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .hldDeck[data-static-home-media="true"] :is(.hldPhotoCrossfade,.hldGeneratedArtwork,.hldMap,.hldTripleGallery){
+ width:100%!important;height:100%!important;min-height:0!important;max-height:100%;
+ overflow:hidden;background:transparent!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .hldDeck[data-static-home-media="true"] :is(.hldPhotoCurrent,.hldPhotoPrevious,.hldGeneratedArtwork img,.hldMap img,.hldGalleryChoice img){
+ display:block;width:100%!important;height:100%!important;
+ object-fit:cover!important;object-position:center!important;
+ background:transparent!important;
+}
+/* Citation-bearing Qur'an art and interactive compass/video keep dedicated
+ * semantics: never crop Arabic text or disrupt their controls. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]:has(.hldDeck[data-media="verse"]){
+ height:clamp(585px,82svh,825px)!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .hldDeck[data-media="verse"] .hldMedia{
+ height:calc(100% - 190px)!important;overflow:visible;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]:has(.hldDeck[data-media="none"]){
+ height:auto!important;min-height:155px!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]:has(.hldDeck[data-media="none"])>.shcStack{
+ grid-template-rows:0 0 minmax(155px,auto)!important;
+ gap:0!important;min-height:155px;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .hldDeck[data-media="none"] .hldMedia{
+ display:none!important;
+}
+@media(max-width:650px){
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]{
+  height:clamp(452px,70svh,605px)!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack{
+  grid-template-rows:minmax(160px,1fr) 62px 137px;
+  gap:9px;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]{
+  --shc-static-bottom:217px;
+ }
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] :is(.shcPhotoEntrance,.hldMedia){
+  transition:none!important;animation:none!important;
+ }
+}

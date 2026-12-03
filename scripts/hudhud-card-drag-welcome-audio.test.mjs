@@ -22,7 +22,7 @@ test("HudHud speaks conversationally without inventing a previous visit or a har
  assert.match(returning,/3 days/);
  assert.equal(returning.split("As-salamu alaykum").length,2);
 });
-test("Both cards can be moved by handle and keyboard without breaking swipe or storing audio",()=>{
+test("Companion drag hook exists, but Search Home disables gestures without storing audio",()=>{
  const hook=read("app/components/useHudHudCardPositions.ts");
  const stage=read("app/components/HudHudLayeredPresentation.tsx");
  const home=read("app/search/SearchHudHudCardStack.tsx");
@@ -38,7 +38,7 @@ test("Both cards can be moved by handle and keyboard without breaking swipe or s
  assert.match(stage,/cardDrag\?:HudHudCardPositions/);
  assert.match(stage,/drag\.gripProps\("media"\)/);
  assert.match(stage,/drag\.gripProps\("text"\)/);
- assert.match(stage,/onTouchEnd=\{touchFinish\}/);
+ assert.match(stage,/onTouchEnd=\{staticHomeMedia\?undefined:touchFinish\}/);
  assert.match(stage,/hldInlinePhoto/);
  assert.match(home,/cardDrag=\{drag\}/);
  assert.match(home,/drag\.style\("media"\)/);

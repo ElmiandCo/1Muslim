@@ -48,8 +48,8 @@ test("Exactly the space needed: no giant fixed 76%-of-stage gap",()=>{
  const home=read("app/search/SearchHudHudCardStack.tsx");
  assert.match(hook,/hudHudRequiredBelowSpace\(landedBottom,spacerTop\)/);
  assert.doesNotMatch(hook,/Math\.max\(190,Math\.round\(size\.height\*\.76\)\)/);
- assert.match(home,/className="shcBelowCardReserve" style=\{\{height:drag\.belowSpace/);
- assert.match(home,/transitionDuration:drag\.landing\.text==="reroute"\?"700ms":"500ms"/);
+ assert.match(home,/className="shcBelowCardReserve" style=\{\{height:allowCardDrag\?drag\.belowSpace:0/);
+ assert.match(home,/transitionDuration:allowCardDrag\?\(drag\.landing\.text==="reroute"\?"700ms":"500ms"\):"0ms"/);
 });
 test("Image snaps softly a few pixels above the RED guide below the three security buttons",()=>{
  const result=landing("media",{x:.20,y:.3},mediaCard,textCard);
@@ -64,7 +64,7 @@ test("Independent HudHud Companion has no phantom membership row",()=>{
  assert.equal(result.detour,false);
  assert.equal(result.dock,"above");
 });
-test("Both Home cards persist positions, release tilt, preserve original layout across searches",()=>{
+test("Shared companion hook retains drag logic while fixed Search Home ignores saved offsets",()=>{
  const hook=read("app/components/useHudHudCardPositions.ts");
  const home=read("app/search/SearchHudHudCardStack.tsx");
  const stage=read("app/components/HudHudLayeredPresentation.tsx");
@@ -78,7 +78,7 @@ test("Both Home cards persist positions, release tilt, preserve original layout 
  assert.match(hook,/setTilt\(old=>\(\{\.\.\.old,\[kind\]:0\}\)\)/);
  assert.match(home,/drag\.style\("media"\)/);
  assert.match(home,/drag\.style\("text"\)/);
- assert.match(home,/data-text-dock=\{drag\.textDock\}/);
+ assert.match(home,/data-text-dock=\{allowCardDrag\?drag\.textDock:"above"\}/);
  assert.match(stage,/data-card-landing=\{drag\.landing\.media\|\|"none"\}/);
  assert.match(stage,/data-card-landing=\{drag\.landing\.text\|\|"none"\}/);
  assert.match(css,/transition:transform 500ms/);
@@ -88,11 +88,11 @@ test("Both Home cards persist positions, release tilt, preserve original layout 
  assert.match(home,/shcTierChooser/);
 });
 
-test("magnetic Home physically stacks photo, tier row and talk box without baseline overlap",()=>{
+test("Legacy magnetic layout is preserved only for opt-in surfaces, not fixed Search Home",()=>{
  const component=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/search/search-magnetic-home.css");
  assert.match(component,/data-magnetic-home=\{editorial&&allowCardDrag\?"true":"false"\}/);
- assert.match(component,/data-media-expanded=\{!drag\.mediaCompact\?"true":"false"\}/);
+ assert.match(component,/data-media-expanded=\{allowCardDrag&&!drag\.mediaCompact\?"true":"false"\}/);
  assert.match(css,/grid-template-rows:minmax\(190px,1fr\) minmax\(59px,auto\) 148px/);
  assert.match(css,/\.shcPhotoEntrance\{\s*grid-column:1;grid-row:1/);
  assert.match(css,/\.shcTierChooser\{\s*grid-column:1;grid-row:2/);

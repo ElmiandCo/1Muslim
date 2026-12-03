@@ -127,7 +127,7 @@ test("topic visual results match question and never substitute unrelated Nature 
  assert.match(extractor,/spider\[ -\]\?man/);
  assert.match(style,/\.shcTripleGallery/);
  assert.match(style,/\.shcGalleryTallRight/);
- assert.match(card,/onTouchEnd=\{event=>\{const touch=event\.changedTouches\[0\]/);
+ assert.match(card,/onTouchEnd=\{allowCardDrag\?event=>\{const touch=event\.changedTouches\[0\]/);
  assert.match(card,/sourceImages\.slice\(1\+\(galleryPage-1\)\*3,1\+galleryPage\*3\)/);
  assert.match(style,/\.shcStack\[data-has-reply="true"\] \.shcPhotoEntrance\{/);
  assert.match(style,/\.shcPriceLink/);
