@@ -90,6 +90,9 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  const dictation=useHudHudGuestVoiceCaption({
   spokenText:line?.content||"",
   onQuestion:text=>{
+   if(isHudHudGameLaunchRequest(text)){
+    stop();launchHudHudGame();return;
+   }
    setVoiceRequest({text,id:++voiceSequence.current,origin:requestId});
   },
   onStop:()=>stop(),
