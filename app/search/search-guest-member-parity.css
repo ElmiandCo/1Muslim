@@ -81,12 +81,6 @@
 .smhPage.smhGuestMemberParity .dsGuestHudHome .dsGuestLiveVoice{
  min-height:0;margin:0 auto 3px;padding:0;width:100%;
 }
-.smhPage.smhGuestMemberParity .dsGuestHudHome .dsGuestLiveWords:not(.isVisible){
- height:0;max-height:0;overflow:hidden;
-}
-.smhPage.smhGuestMemberParity .dsGuestHudHome .dsGuestLiveWords.isVisible{
- text-align:center;margin:5px auto;max-height:3.2em;
-}
 .smhPage.smhEditorialFit.smhGuestMemberParity .smhExplore{
  flex:0 0 auto;width:min(100%,980px);max-width:980px;
  min-width:0;margin:5px auto 0;
