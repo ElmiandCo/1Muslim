@@ -50,19 +50,22 @@ test("transparent image gutters are not blank picture space",()=>{
  assert.equal(hudHudBrandDrawRect(100,200,200,100,"contain")?.width,50);
  assert.equal(hudHudBrandDrawRect(100,200,200,100,"cover")?.height,400);
 });
-test("owner timings and no external vision call, storage, or user data exposure",()=>{
+test("owner timings, privacy-safe first-party vision fallback and no external AI or user data",()=>{
  assert.equal(HUDHUD_PHOTO_BRAND_DELAY_MS,1000);
  assert.equal(HUDHUD_PHOTO_BRAND_MORPH_MS,1000);
  assert.equal(HUDHUD_PHOTO_BRAND_FADE_MS,1500);
  const component=load("app/components/HudHudPhotoBrandOverlay.tsx");
  assert.match(component,/img\.crossOrigin="anonymous"/);
  assert.match(component,/hudHudChoosePhotoBrandZone\(ctx\.getImageData/);
- assert.match(component,/catch\{\/\* CORS\/tainted canvas: no overlay/);
+ assert.match(component,/catch\{void askSourceVision\(\);return\}/);
  assert.match(component,/if\(!enabled\|\|!src\|\|!\/\^https/);
  assert.match(component,/src&&enabled&&placement&&visible/);
  assert.match(component,/data-zone=\{placement.zone\}/);
  assert.match(component,/data-tone=\{placement.tone\}/);
- assert.doesNotMatch(component,/\bfetch\(|\blocalStorage\.|\bsessionStorage\.|\bsendBeacon\(|\bnew XMLHttpRequest\(|\bspeechSynthesis\.|\bcreateObjectURL\(/);
+ assert.match(component,/fetch\("\/api\/hudhud\/photo-brand-zone\?"/);
+ assert.match(component,/img\.onerror=\(\)=>\{if\(live\)void askSourceVision\(\)\}/);
+ assert.match(component,/abort\.abort\(\)/);
+ assert.doesNotMatch(component,/\bfetch\(["\x27]https?:|\blocalStorage\.|\bsessionStorage\.|\bsendBeacon\(|\bnew XMLHttpRequest\(|\bspeechSynthesis\.|\bcreateObjectURL\(/);
  assert.match(component,/One\{"\\u00a0"\}/);
  assert.match(component,/>.com<\/span>/);
  assert.match(component,/>.Live<\/span>/);
