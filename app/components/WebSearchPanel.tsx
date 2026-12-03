@@ -25,9 +25,6 @@ function overviewSentences(value:string):string[]{
  const parts=clean.split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/u).map(x=>x.trim()).filter(Boolean);
  return (parts.length?parts:[clean]).slice(0,5);
 }
-function snippetTitle(value:string){
- return value.replace(/^\d+[.)]\s*/,"").replace(/\[\d+\]/g,"").split(/\s+/).slice(0,5).join(" ").replace(/[.,;:!?]+$/,"");
-}
 const titles:Record<GlobalSearchMode,string>={
   All:"Search the world",Web:"Web results",Images:"Images",Videos:"Videos",News:"Latest news","AI Overview":"HudHud AI Overview"
 };
@@ -43,7 +40,6 @@ export default function WebSearchPanel({query,mode="All"}:{query:string;mode?:Gl
   const lastSummaryQuery=useRef("");
   const summaryRequestId=useRef(0);
   const [overviewExpanded,setOverviewExpanded]=useState(false);
-  const [activePoint,setActivePoint]=useState(0);
   const [overviewImage,setOverviewImage]=useState<ImageItem|null>(null);
   const [imageFailed,setImageFailed]=useState(false);
   const [videoImageFailed,setVideoImageFailed]=useState(false);
@@ -51,7 +47,7 @@ export default function WebSearchPanel({query,mode="All"}:{query:string;mode?:Gl
   const vertical=mode==="News"?"news":mode==="Videos"?"video":mode==="Web"||mode==="AI Overview"?"web":"all";
 
   useEffect(()=>{
-    summaryRequestId.current+=1;setSummary(null);setSummaryError("");setOverviewExpanded(false);setActivePoint(0);setOverviewImage(null);setImageFailed(false);setVideoImageFailed(false);lastSummaryQuery.current="";
+    summaryRequestId.current+=1;setSummary(null);setSummaryError("");setOverviewExpanded(false);setOverviewImage(null);setImageFailed(false);setVideoImageFailed(false);lastSummaryQuery.current="";
   },[query]);
   useEffect(()=>{
     if(query.trim().length<2||isImages){setData(null);return;}
@@ -128,7 +124,6 @@ export default function WebSearchPanel({query,mode="All"}:{query:string;mode?:Gl
     return()=>controller.abort();
   },[mode,query,summary?.summary,summary?.quranContext]);
   const overviewPoints=useMemo(()=>overviewSentences(summary?.summary||""),[summary?.summary]);
-  const visiblePoint=overviewPoints[Math.min(activePoint,Math.max(0,overviewPoints.length-1))]||"";
   const imageSource=overviewImage?.thumbnailUrl||overviewImage?.imageUrl||"";
   const videoSource=(data?.results||[]).find(item=>item.kind==="video"&&item.thumbnailUrl);
   const useSourceImage=Boolean(imageSource&&!imageFailed);
@@ -136,7 +131,6 @@ export default function WebSearchPanel({query,mode="All"}:{query:string;mode?:Gl
   const heroCredit=useSourceImage?overviewImage?.source:videoSource?.source;
   const heroLink=useSourceImage?overviewImage?.pageUrl:videoSource?.url;
   const heroTitle=useSourceImage?overviewImage?.title:videoSource?.title;
-  const overviewHasMore=Boolean(summary?.summary&&overviewPoints.length>1);
 
   if(query.trim().length<2)return null;
   const results=data?.results||[];
@@ -191,15 +185,6 @@ export default function WebSearchPanel({query,mode="All"}:{query:string;mode?:Gl
                 <span className={styles.takeawaySupport}>Summary grounded in the linked web sources</span>
               </div>
             </div>
-            {overviewHasMore&&<div className={styles.factRail} role="group" aria-label="Explore key points in this overview">
-              {overviewPoints.map((point,index)=><button type="button" key={index} className={index===activePoint?styles.factActive:styles.fact}
-               aria-pressed={index===activePoint} onClick={()=>setActivePoint(index)}>
-                <span className={styles.factNumber}>{String(index+1).padStart(2,"0")}</span>
-                <span>{snippetTitle(point)}</span>
-              </button>)}
-            </div>}
-            {overviewHasMore&&activePoint>0&&<p className={styles.activeFact} aria-live="polite">{visiblePoint}</p>}
-            {overviewExpanded&&<div className={styles.overviewTextExpanded}><p>{summary.summary}</p></div>}
           </>}
           {summary.notice&&<p className={styles.overviewNote}>{summary.notice}</p>}
           {!!summary.sources.length&&<div className={styles.citationSection}>
@@ -209,7 +194,7 @@ export default function WebSearchPanel({query,mode="All"}:{query:string;mode?:Gl
                <a href={item.url} key={item.number} target="_blank" rel="noopener noreferrer">[{item.number}] {item.title} <span aria-hidden="true">↗</span></a>)}
             </div>
           </div>}
-          {(summary.summary.length>200||summary.sources.length>2)&&<button type="button" className={styles.showMore}
+          {summary.sources.length>2&&<button type="button" className={styles.showMore}
              onClick={()=>setOverviewExpanded(open=>!open)} aria-expanded={overviewExpanded}>
             {overviewExpanded?"Show less":"Show more & sources"} <span aria-hidden="true">{overviewExpanded?"⌃":"⌄"}</span>
           </button>}
