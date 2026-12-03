@@ -50,6 +50,8 @@ test("Qur'an Card frame transitions border, size and proportion in exactly 1000m
  assert.ok(css.includes('border-radius 1000ms cubic-bezier'));
  assert.ok(css.includes('border-color 1000ms ease'));
  assert.ok(css.includes('animation:hldWhiteQuranArrive 1000ms'));
+ assert.ok(css.includes('data-quran-morph="true"'));
+ assert.ok(read("app/components/HudHudLayeredPresentation.tsx").includes('data-quran-morph={quranMorph?"true":"false"}'));
  assert.ok(css.includes('@media(prefers-reduced-motion:reduce),(update:slow)'));
  assert.ok(css.includes('@media(forced-colors:active)'));
 });
