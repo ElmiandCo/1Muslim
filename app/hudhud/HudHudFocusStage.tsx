@@ -412,7 +412,7 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
      speaking={Boolean(speakingAt?.sessionId===sessionId&&speakingAt?.index===latestIndex)} playbackPaused={playbackPaused}
      fallbackPhoto={displayPhoto?{src:displayPhoto.src,title:displayPhoto.label,source:displayPhoto.credit}:null}
      onPause={onStoryboardToggle||onStoryboardInterrupt} onPlayFrom={onStoryboardPlayFrom||(()=>onStoryboardReplay?.())}
-     onDescribeMedia={onDescribeMedia}/>
+     onReset={onStoryboardInterrupt} onDescribeMedia={onDescribeMedia}/>
    </div>}
   {!welcomeStyleCards&&<>{latest&&visible&&!busy&&<div key={answerKey+":"+revealCount} ref={cardRef} onScroll={markActivity} className={"hudFocusCard"+(busy?" hudFocusLeaving":"")+(idle?" hudFocusIdle":"")+(photoFading?" hudImageDismissing":"")+(revealCount%2?" hudFrameFromCenter":" hudFrameFromLeft")+(welcomeStyleCards?" hudCardStack":"")+(welcomeStyleCards&&!displayPhoto?" hudNoVisualCard":"")+(currentScene&&(currentScene.kind==="image"||currentScene.kind==="image-expanded"||currentScene.kind==="gallery")?" hudCardMediaScene":"")} onClick={()=>{if(idle)reveal()}} aria-live="polite">
    {welcomeStyleCards&&displayPhoto&&<div className="hudDeckPhotoCard" aria-hidden="true">
