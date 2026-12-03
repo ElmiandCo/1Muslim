@@ -31,8 +31,10 @@ test("Search Home and installed app metadata describe real HudHud search, not an
  assert.match(manifest,/"display": "standalone"/);
 });
 
-test("SEO-only release does not modify legacy checkout or force access/purchase",()=>{
- assert.match(checkout,/expected \$3\.99 per month/);
+test("old $3.99 checkout cannot charge new users; website metadata never forces purchases",()=>{
+ assert.match(checkout,/Legacy \$3\.99 checkout is retired/);
+ assert.match(checkout,/status:410/);
+ assert.doesNotMatch(checkout,/checkout\.sessions\.create|price\.unit_amount/);
  assert.doesNotMatch(layout,/redirect\(|paywall|window\.location|fetch\(/);
  assert.doesNotMatch(search,/redirect\(|paywall|window\.location|fetch\(/);
  assert.doesNotMatch(manifest,/paywall|checkout/i);
