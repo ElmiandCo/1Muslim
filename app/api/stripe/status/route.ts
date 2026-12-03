@@ -1,5 +1,6 @@
 import {NextResponse} from "next/server";
 import {authenticatedUser} from "../../../../lib/stripe-unlocked";
+import {firstMonthEligible} from "../../../../lib/server/membership-payment";
 import {createClient} from "../../../../utils/supabase/server";
 export const dynamic="force-dynamic";
 export async function GET(){
@@ -16,9 +17,10 @@ export async function GET(){
   return NextResponse.json({error:"Membership status unavailable"},{status:503,headers:{"Cache-Control":"no-store"}});
  }
  const isUnlocked=unlocked===true;
+ const welcomeEligible=await firstMonthEligible(user.id).catch(()=>false);
  return NextResponse.json({
   unlocked:isUnlocked,securityAccess:access?.security_access===true||isUnlocked,
   plan:access?.plan||null,subscriptionStatus:access?.subscription_status||null,
-  sponsorCredits:access?.sponsor_credits||0
+  sponsorCredits:access?.sponsor_credits||0,welcomeEligible
  },{headers:{"Cache-Control":"no-store"}});
 }
