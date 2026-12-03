@@ -73,5 +73,5 @@ test("Voice/photo display preserves the same source-backed pipeline",()=>{
  assert.match(layered,/const searchedPhotos=useHudHudTopicImages\(question,line\.content/);
  assert.match(layered,/hudHudPhotoIsRelevant\(photo.title,visualQuestion,line.content\)/);
  assert.match(layered,/onLoad=\{\(\)=>\{lastSettledPicture\.current=photo;setLoadedPhotoSrc\(photo\.src\)\}\}/);
- assert.match(layered,/HUDHUD_NARRATED_PHOTO_HOLD_MS=3200/);
+ assert.match(layered,/useHudHudSinglePhotoDirector\(\{/);
 });
