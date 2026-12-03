@@ -405,7 +405,7 @@ export default function SearchHudHudCardStack({
   watchedPhoto:hasReply&&currentPhoto&&photoUrl&&safeGalleryUrl(currentPhoto.pageUrl)?{
    title:currentPhoto.title||"Relevant source photograph",imageUrl:photoUrl,
    pageUrl:currentPhoto.pageUrl,source:currentPhoto.source||"Web image",topic:question}:null,
-  sceneIndex,answerId:line?.content||"",idle:!hasReply&&!preparing&&!speaking&&!listening});
+  sceneIndex,answerId:line?.content||"",idle:!hasReply&&!preparing&&!speaking&&!(listening&&Boolean(liveTranscript.trim()))});
  const galleryPhoto=gallerySlides[galleryCycle.current%gallerySlides.length]||{
   ...illustration,query:"Tell me about "+illustration.topic.toLowerCase(),origin:"original" as const};
  const previousGalleryUrl=galleryCycle.previous?.imageUrl||null;
@@ -418,7 +418,7 @@ export default function SearchHudHudCardStack({
   previousIdlePhoto.current=galleryPhoto;
  },[galleryPhoto.imageUrl]);
  useEffect(()=>{
-  if(hasReply||preparing||speaking||listening||playbackPaused)return;
+  if(hasReply||preparing||speaking||(listening&&Boolean(liveTranscript.trim()))||playbackPaused)return;
   const timer=window.setInterval(()=>{
    if(document.hidden||window.matchMedia("(prefers-reduced-motion: reduce)").matches||
     Date.now()-lastIdleInteraction.current<14000)return;
@@ -460,10 +460,16 @@ export default function SearchHudHudCardStack({
  // displaces the welcome text while recording; it is never submitted until
  // the existing speech recognizer decides the question is complete.
  const interimWords=liveTranscript.trim();
- const showInlineVoice=!preparing&&(Boolean(interimWords)||listening||
+ // Active narration owns this panel until the user explicitly interrupts.
+ const narratorHasFloor=hasReply&&Boolean(speaking||storyboard?.playing);
+ const showInlineVoice=!preparing&&!narratorHasFloor&&(Boolean(interimWords)||listening||
   (speechEchoVisible&&Boolean(speechEcho)&&!hasReply&&!errorMessage.trim()));
  const inlineVoiceText=interimWords||(listening?"Listening… speak now":speechEcho);
  const markedWait=liveSecondWait?hudHudGuestSecondWaitParts(inlineVoiceText):null;
+ useEffect(()=>{
+  if(!listening||!interimWords||!commandScroll.current)return;
+  commandScroll.current.scrollTop=commandScroll.current.scrollHeight;
+ },[listening,interimWords]);
  // Home is a spoken visual presentation, not a full-page article.
  // Show just the current 260-character narration window. The complete
  // answer remains in "Read full answer & verified sources" below.
@@ -587,13 +593,13 @@ export default function SearchHudHudCardStack({
      tabIndex={onCommandCenterTap?0:undefined}
      aria-label={onCommandCenterTap?"HudHud Command Center. Tap or press Enter to speak.":undefined}
      onClick={event=>{
-      if(!onCommandCenterTap||listening)return;
+      if(!onCommandCenterTap||(listening&&!narratorHasFloor))return;
       const target=event.target;
       if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true]"))return;
       onCommandCenterTap();
      }}
      onKeyDown={event=>{
-      if(!onCommandCenterTap||listening||event.target!==event.currentTarget)return;
+      if(!onCommandCenterTap||(listening&&!narratorHasFloor)||event.target!==event.currentTarget)return;
       if(event.key==="Enter"||event.key===" "){
        event.preventDefault();event.stopPropagation();onCommandCenterTap();
       }
