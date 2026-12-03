@@ -1,6 +1,6 @@
 import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "./hudhud-public-scene-topics.ts";
 import {hudHudNamedSceneTopics} from "./hudhud-scene-topics.ts";
-import {hudHudScreenTitles,hudHudScreenPosterQuery} from "./hudhud-screen-media";
+import {hudHudScreenTitles,hudHudScreenPosterQuery} from "./hudhud-screen-media.ts";
 
 /** Exact-character anchors for editorial media changes. These are NOT audio
  * timestamps: the TTS player must synchronize its own playback cursor before
