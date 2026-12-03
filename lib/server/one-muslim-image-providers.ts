@@ -30,7 +30,7 @@ const safePhoto=(p:ImageSearchResult):ImageSearchResult|null=>
 const getJson=async(raw:string,headers:Record<string,string>):Promise<unknown>=>{
  try{
   const response=await fetch(raw,{headers:{"Accept":"application/json",...headers},
-   cache:"no-store",signal:AbortSignal.timeout(4200),redirect:"error"});
+   cache:"no-store",signal:AbortSignal.timeout(3000),redirect:"error"});
   if(!response.ok)return null;
   return await response.json() as unknown;
  }catch{return null}
