@@ -130,6 +130,7 @@ export default function SharedGameLobby({embedded=false}:{embedded?:boolean}={})
  const [stickPosition,setStickPosition]=useState({x:0,y:0});
  const stickPointer=useRef<number|null>(null);
  const analogMovement=useRef({x:0,y:0});
+ const embeddedAnalogActive=useRef(false);
  const moveStick=(e:React.PointerEvent<HTMLDivElement>)=>{if(stickPointer.current!==e.pointerId)return;const b=e.currentTarget.getBoundingClientRect();const x=Math.max(-1,Math.min(1,(e.clientX-(b.left+b.width/2))/(b.width*.36)));const y=Math.max(-1,Math.min(1,(e.clientY-(b.top+b.height/2))/(b.height*.36)));const length=Math.hypot(x,y);const nx=length>1?x/length:x,ny=length>1?y/length:y;setStickPosition({x:nx,y:ny});analogMovement.current={x:nx,y:ny};keys.current.w=ny<-.22;keys.current.s=ny>.22;keys.current.a=nx<-.22;keys.current.d=nx>.22;};
  const releaseStick=(e:React.PointerEvent<HTMLDivElement>)=>{if(stickPointer.current!==e.pointerId)return;stickPointer.current=null;analogMovement.current={x:0,y:0};setStickPosition({x:0,y:0});for(const k of ["w","a","s","d"])keys.current[k]=false;try{e.currentTarget.releasePointerCapture(e.pointerId)}catch{}};
  const setKey=(k:string,on:boolean)=>{keys.current[k]=on};
@@ -174,13 +175,22 @@ export default function SharedGameLobby({embedded=false}:{embedded?:boolean}={})
    const payload=(event as CustomEvent<HudHudGameControl>).detail;
    if(!payload)return;
    if(payload.type==="key"){keys.current[payload.key]=payload.down;return;}
+   if(payload.type==="analog"){
+    embeddedAnalogActive.current=payload.active;
+    analogMovement.current={x:Math.max(-1,Math.min(1,payload.x)),y:Math.max(-1,Math.min(1,payload.y))};
+    return;
+   }
    if(payload.action==="fly")toggleFly();
    else if(payload.action==="boost")activateBoost();
    else if(payload.action==="fire")fireShot();
    else if(payload.action==="shield")setShield(value=>!value);
    else if(payload.action==="hand"){const raised=emoteUntil.current===Infinity;setEmote(raised?"none":"hand");emoteUntil.current=raised?0:Infinity;}
   };
-  const reset=()=>{for(const key of ["w","a","s","d","Space","ascend","c"])keys.current[key]=false;};
+  const reset=()=>{
+   for(const key of ["w","a","s","d","Space","ascend","c"])keys.current[key]=false;
+   embeddedAnalogActive.current=false;
+   analogMovement.current={x:0,y:0};
+  };
   const visibility=()=>{if(document.hidden)reset()};
   window.addEventListener(HUDHUD_GAME_CONTROL_EVENT,control);
   window.addEventListener("blur",reset);
@@ -243,7 +253,7 @@ export default function SharedGameLobby({embedded=false}:{embedded?:boolean}={})
 
    if(downed&&now>=knockdownUntil.current)setDowned(false);
    for(const [identity,el] of voiceTracks.current){const peer=Array.from(peerRef.current.values()).find(other=>other.userId===identity&&now-other.seen<12000&&(other.world||"Today")===(p.world||"Today"));const feet=peer?distance(p,peer)*3.28084:Infinity;el.volume=audioRoomLocked?1:feet<=200?1:feet<=300?1-(feet-200)*.005:feet<=400?.5-(feet-300)*.005:0;}
-   const stick=stickPointer.current!==null?analogMovement.current:null;
+   const stick=stickPointer.current!==null||(embedded&&embeddedAnalogActive.current)?analogMovement.current:null;
    const moving=now<knockdownUntil.current?0:stick?-stick.y:Number(!!(k.w||k.ArrowUp))-Number(!!(k.s||k.ArrowDown));
    const strafing=now<knockdownUntil.current?0:stick?-stick.x:Number(!!(k.a||k.ArrowLeft))-Number(!!(k.d||k.ArrowRight));
    const lunar=moonModeRef.current.walking;
