@@ -38,6 +38,7 @@ type Props={
   allowCardDrag?:boolean;
   onPause?:()=>void;
   onPlayFrom?:(index:number)=>void;
+  onSelectSlide?:(index:number)=>void;
   onDescribeMedia?:(description:string)=>void;
 };
 
@@ -80,7 +81,7 @@ const youtubeId=(value:string|null):string|null=>{
 };
 
 export default function HudHudLayeredPresentation({
- line,question="",storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onDescribeMedia
+ line,question="",storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onDescribeMedia
 }:Props){
  const ownCardDrag=useHudHudCardPositions("companion");
  const drag=cardDrag||ownCardDrag;
@@ -543,8 +544,17 @@ export default function HudHudLayeredPresentation({
   setMediaExpanded(false);setPhotoPage(0);
  };
  const go=(direction:number)=>{
-   // Manual scene selection pauses the live voice before changing images.
-   if(staticHomeMedia&&storyboard?.playing&&!playbackPaused)onPause?.();
+   if(staticHomeMedia&&scenes.length>1){
+    const next=Math.max(0,Math.min(scenes.length-1,chosen+direction));
+    if(next===chosen)return;
+    // Selecting a slide is a manual edit. Stop the old audio transport and
+    // synchronize the Command Center narration to the selected slide.
+    setViewIndex(next);setBrowsing(true);setPinnedPhoto(null);
+    setInteractionKey(key=>key+1);
+    if(onSelectSlide)onSelectSlide(next);
+    else if(storyboard?.playing&&!playbackPaused)onPause?.();
+    return;
+   }
    setBrowsing(true);setInteractionKey(key=>key+1);
    if(scenes.length<2){
     if(mediaPhotos.length>1)nextPhotoPage(direction);
