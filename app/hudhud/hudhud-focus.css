@@ -295,3 +295,22 @@
   animation:none!important;
  }
 }
+
+/* Standalone HudHud fallback canvas; never allow a single long word to
+ * overflow its safe scroll region. Does not style Qur'an or hadith cards. */
+.hudFocusContent .hudNarratedReply.hudReplyCentered{
+ max-width:100%;margin-inline:auto;text-align:center;text-wrap:balance;
+ overflow-wrap:anywhere;word-break:normal;
+}
+.hudFocusContent .hudNarratedReply.hudReplySolo{
+ font-size:clamp(32px,9vw,76px)!important;line-height:1.24!important;
+ font-weight:720!important;letter-spacing:-.04em;
+}
+.hudFocusContent .hudNarratedReply.hudReplySoloLong{
+ font-size:clamp(24px,6vw,48px)!important;line-height:1.32!important;
+ font-weight:680!important;letter-spacing:-.025em;
+}
+.hudFocusContent .hudNarratedReply.hudReplyBrief{
+ font-size:clamp(25px,6.5vw,52px)!important;line-height:1.33!important;
+ font-weight:650!important;letter-spacing:-.025em;
+}

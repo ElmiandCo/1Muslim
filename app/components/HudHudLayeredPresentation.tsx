@@ -14,6 +14,7 @@ import {useHudHudApprovedVideos} from "../search/useHudHudApprovedVideos";
 import {planHudHudMedia,describeHudHudMedia} from "../lib/hudhud-media-director";
 import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
 import {buildHudHudSceneVisuals,hudHudPhotoMatchesBeatCategory} from "../lib/hudhud-scene-visual";
+import {hudHudAdaptiveScale} from "../lib/hudhud-adaptive-type";
 import {hudHudNamedSceneSubject,hudHudNamedSceneTopics} from "../lib/hudhud-scene-topics";
 import {hudHudImageTopics} from "../lib/hudhud-image-subject";
 import {hudHudPublicTopicsInAnswer} from "../lib/hudhud-public-scene-topics";
@@ -503,6 +504,9 @@ export default function HudHudLayeredPresentation({
  // in the speech card. Preserve the real narration already spoken instead.
  const lastNarratedScene=[...scenes.slice(0,chosen+1)].reverse().find(item=>item.narration.trim());
  const displayText=cleanHudHudPresentationText(plain(activeText||lastNarratedScene?.narration||line.content));
+ // The original Command Center keeps its fixed geometry and scrollable text.
+ // Emphasize only a genuinely short closing answer, never evidence or captions.
+ const answerScale=hudHudAdaptiveScale(displayText,scene?.kind==="answer"?"answer":"narration");
  // Only factual, source-caption-verified images can enter the narration card.
  // Showing 2-3 small thumbnails lets a listener choose which REAL image
  // becomes the large background behind this exact same glass card.
@@ -743,14 +747,14 @@ export default function HudHudLayeredPresentation({
      else {setBrowsing(false);onPlayFrom?.(chosen)}}}>
    <header>{allowCardDrag&&<button {...drag.gripProps("text")} onClick={event=>event.stopPropagation()}><span aria-hidden="true">⠿</span></button>}<span className="hldWave" aria-hidden="true">▥</span><strong>{scene?.kind==="verse"?"ENGLISH TRANSLATION":verseData?"HUDHUD EXPLAINS":scene?.kind==="hadith"?"HADITH":listening?"HUDHUD LISTENING":scene&&!scene.narration.trim()?"HUDHUD · PHOTO":"HUDHUD PRESENTING"}</strong>
      <small className="hldNarrationToggle">{playbackPaused?"▶ Resume":storyboard?.playing?"Ⅱ Pause":"▶ Play"}</small></header>
-   <div className="hldTextScroll">
+   <div className="hldTextScroll" data-hud-reply-scale={answerScale}>
     {scene?.kind==="verse"&&!verseData&&<div className="hldVerse">
        <small>{scene.verse.key}</small>
        <p lang="ar" dir="rtl">{scene.verse.arabic}</p>
        <small>English translation · {scene.verse.translation}</small>
      </div>}
     {scene?.kind==="hadith"&&<small className="hldSource">{scene.hadith.collection} {scene.hadith.number}</small>}
-    <p>{displayText?(spokenChars>0?<><mark>{displayText.slice(0,spokenChars)}</mark>{displayText.slice(spokenChars)}</>:displayText):"Your answer is being prepared."}</p>
+    <p dir="auto">{displayText?(spokenChars>0?<><mark>{displayText.slice(0,spokenChars)}</mark>{displayText.slice(spokenChars)}</>:displayText):"Your answer is being prepared."}</p>
     {!verseData&&!qibla&&!map&&!videoMode&&inlinePhotos.length>0&&
      <div className="hldInlinePhotoSection" aria-label="Choose a real sourced photo to display behind HudHud">
       <div className="hldInlinePhotoRow">{inlinePhotos.map((item,index)=>{

@@ -1,0 +1,20 @@
+name: HudHud Adaptive Typography Contract
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  adaptive-typography:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Bounded spoken-answer typography and unchanged scene layout
+        run: node --experimental-strip-types --test scripts/hudhud-adaptive-typography.test.mjs

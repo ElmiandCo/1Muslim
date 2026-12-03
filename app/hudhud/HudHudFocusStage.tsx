@@ -5,6 +5,7 @@ import HudHudVerseCard from "../components/HudHudVerseCard";
 import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
 import type {HudHudPresentation} from "../lib/hudhud-presentation";
 import {buildHudHudStoryboard,type HudHudStoryScene} from "../lib/hudhud-storyboard";
+import {hudHudAdaptiveScale} from "../lib/hudhud-adaptive-type";
 import {chooseHudHudAmbientVisual} from "../lib/hudhud-presenter-plan";
 import {buildHudHudSceneVisuals,safeHudHudSceneImage} from "../lib/hudhud-scene-visual";
 import {HUDHUD_PHOTO_IDLE_MS,HUDHUD_PHOTO_FADE_MS,HUDHUD_VOICE_INPUT_EVENT,isHudHudPhotoTarget} from "../lib/hudhud-photo-dismiss";
@@ -26,10 +27,11 @@ type Props={lines:HudHudLine[];sessionId:string;busy:boolean;speakingAt:{session
 function Narration({text,spokenChars}:{text:string;spokenChars?:number}){
  const clean=text.trim();
  const wordCount=clean.split(/\s+/).filter(Boolean).length;
- const scale=wordCount<=7?"hudReplyXL":wordCount<=18?"hudReplyL":wordCount<=38?"hudReplyM":"hudReplyStandard";
+ const adaptive=hudHudAdaptiveScale(clean);
+ const scale=adaptive==="solo"?"hudReplySolo":adaptive==="solo-long"?"hudReplySoloLong":adaptive==="brief"?"hudReplyBrief":wordCount<=7?"hudReplyXL":wordCount<=18?"hudReplyL":wordCount<=38?"hudReplyM":"hudReplyStandard";
  const sentences=text.match(/[^.!?]+[.!?]*\s*/g)||[text];
  let offset=0;
- return <p className={"hudNarratedReply "+scale}>{sentences.map((part,index)=>{
+ return <p dir="auto" className={"hudNarratedReply "+scale+(adaptive==="solo"||adaptive==="solo-long"||adaptive==="brief"?" hudReplyCentered":"")}>{sentences.map((part,index)=>{
   const start=offset;offset+=part.length;
   const heard=spokenChars===undefined?"":spokenChars>=start?"hudNarratedHeard":"hudNarratedUpcoming";
   return <span key={index} className={heard+(index===0?" hudNarratedLead":"")}>{part}</span>;

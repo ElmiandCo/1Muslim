@@ -870,3 +870,32 @@
  .hldDeck[data-static-home-media="true"] .hldSlideNavigator{gap:3px;padding:3px 5px}
  .hldDeck[data-static-home-media="true"] .hldSlideNavigator button{min-width:32px;height:32px}
 }
+
+/* Adaptive typography in the EXISTING scrollable HudHud Command Center.
+ * A final short answer may be prominent; the Qur'an, hadith, long paragraphs,
+ * photos and the card geometry never change. Font sizes have safe caps. */
+.hldDeck .hldTextScroll[data-hud-reply-scale]{
+ min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+}
+.hldDeck .hldTextScroll[data-hud-reply-scale="solo"]>p,
+.hldDeck .hldTextScroll[data-hud-reply-scale="solo-long"]>p,
+.hldDeck .hldTextScroll[data-hud-reply-scale="brief"]>p{
+ text-align:center;text-wrap:balance;overflow-wrap:anywhere;word-break:normal;
+ margin-inline:auto!important;max-width:100%;
+}
+.hldDeck .hldTextScroll[data-hud-reply-scale="solo"]>p{
+ font-size:clamp(24px,6vw,34px)!important;line-height:1.27!important;
+ font-weight:740!important;letter-spacing:-.035em;
+}
+.hldDeck .hldTextScroll[data-hud-reply-scale="solo-long"]>p{
+ font-size:clamp(19px,4.6vw,27px)!important;line-height:1.35!important;
+ font-weight:680!important;letter-spacing:-.015em;
+}
+.hldDeck .hldTextScroll[data-hud-reply-scale="brief"]>p{
+ font-size:clamp(21px,5.25vw,30px)!important;line-height:1.35!important;
+ font-weight:620!important;letter-spacing:-.02em;
+}
+/* A sentence stays readable without expanding or covering the image stage. */
+.hldDeck .hldTextScroll[data-hud-reply-scale="compact"]>p{
+ font-size:clamp(17px,3.8vw,22px)!important;line-height:1.47!important;
+}
