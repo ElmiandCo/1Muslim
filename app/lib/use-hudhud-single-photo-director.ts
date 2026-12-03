@@ -30,7 +30,7 @@ export function useHudHudSinglePhotoDirector({
  const signature=contenders.map(x=>x.lane+":"+x.order+":"+x.photo.src).join("|");
  const sendNext=()=>{
   const st=state.current;
-  if(!st.playing||st.timer||!st.current||st.candidates.length<2||document.hidden)return;
+  if(!st.playing||st.timer||!st.current||!st.queue.length||document.hidden)return;
   const remaining=Math.max(0,HUDHUD_SINGLE_DIRECTOR_HOLD_MS-(Date.now()-st.shownAt));
   st.timer=setTimeout(()=>{
    st.timer=null;
