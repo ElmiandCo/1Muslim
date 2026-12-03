@@ -62,15 +62,16 @@ test("Search Home holds each storyboard scene image and never reverts to its idl
  assert.match(card,/const currentPhoto=hasReply\?/);
  assert.match(card,/scenePhotos\[sceneIndex\]/);
  assert.match(card,/selectHudHudNarratedPhoto\(sourceImages,beat,question,used\)/);
- assert.match(card,/const imageUrl=hasReply\?photoUrl:galleryPhoto\.imageUrl/);
+ assert.match(card,/const imageUrl=displayedPreview\?/);
  assert.match(card,/setPromotedPhoto\(\{sceneIndex,photo:/);
  assert.match(card,/promotedPhoto\?\.sceneIndex===sceneIndex/);
  assert.match(card,/hasSceneBeats=scenes\.filter\(item=>item\.kind==="passage"\)\.length>1/);
  assert.match(subj,/hudHudRocketBeatPhotoTopics\(question,answer\)/);
  assert.doesNotMatch(card,/provided\|\|selectHudHudScenePhoto/);
  assert.doesNotMatch(card,/const imageUrl=isAnswerMode\?photoUrl:commandCenter/);
- assert.doesNotMatch(card,/fetch\(|new Audio\(/);
+ assert.doesNotMatch(card,/new Audio\(/);
+ assert.match(card,/fetch\("\/api\/web-search\/images\?q="/);
  // The user-approved personalized reel may rotate on a timer only while idle.
  assert.match(card,/if\(hasReply\|\|preparing\|\|speaking\|\|\(listening&&Boolean\(liveTranscript\.trim\(\)\)\)\|\|playbackPaused\)return/);
- assert.match(card,/const imageUrl=hasReply\?photoUrl:galleryPhoto\.imageUrl/);
+ assert.match(card,/const imageUrl=displayedPreview\?/);
 });
