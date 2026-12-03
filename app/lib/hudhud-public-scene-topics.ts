@@ -51,7 +51,7 @@ export function hudHudPublicTopicsInAnswer(answer:string,limit=12):HudHudPublicP
 /** The current exact narration beat (not the original whole question). */
 const ANIMAL_SCENE_IDS=new Set([
  "ants","birds","dinosaurs","chickens","lions","leopards","jaguars",
- "zebras","bears","deer","elephants","hyenas","giraffes","cheetahs",
+ "zebras","bears","deer","elephants","hyenas","giraffes","horses","cheetahs",
  "tigers","camels","wolves","penguins","whales","dolphins","bees",
  "butterflies"
 ]);
