@@ -84,5 +84,5 @@ test("Home player is scoped to member identity, uses session-only guests and pau
  assert.match(stack,/if\(hasReply\|\|preparing\|\|speaking\|\|\(listening&&Boolean\(liveTranscript\.trim\(\)\)\)\|\|playbackPaused\)return/);
  assert.match(stack,/prefers-reduced-motion: reduce/);
  assert.match(stack,/onIdlePhotoQuery\(galleryPhoto\.query\)/);
- assert.match(stack,/const imageUrl=hasReply\?photoUrl:galleryPhoto\.imageUrl/);
+ assert.match(stack,/const imageUrl=displayedPreview\?/);
 });
