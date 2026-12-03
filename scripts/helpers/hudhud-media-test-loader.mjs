@@ -19,10 +19,10 @@ function load(path){
   "app/lib/hudhud-visual-keyword-timeline.ts":{
    "./hudhud-public-scene-topics.ts":"app/lib/hudhud-public-scene-topics.ts",
    "./hudhud-scene-topics.ts":"app/lib/hudhud-scene-topics.ts",
-   "./hudhud-screen-media":"app/lib/hudhud-screen-media.ts"
+   "./hudhud-screen-media.ts":"app/lib/hudhud-screen-media.ts"
   },
   "app/lib/hudhud-spoken-photo-sync.ts":{
-   "./hudhud-screen-media":"app/lib/hudhud-screen-media.ts",
+   "./hudhud-screen-media.ts":"app/lib/hudhud-screen-media.ts",
    "./hudhud-public-scene-topics.ts":"app/lib/hudhud-public-scene-topics.ts",
    "./hudhud-media-relevance.ts":"app/lib/hudhud-media-relevance.ts",
    "./hudhud-visual-keyword-timeline.ts":"app/lib/hudhud-visual-keyword-timeline.ts"
