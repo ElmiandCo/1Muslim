@@ -609,8 +609,9 @@ export default function HudHudLayeredPresentation({
   setPinnedPhoto(entry.kind==="image"&&entry.src?{
    src:entry.src,title:entry.title,source:entry.source}:null);
   setShowVideo(entry.kind==="video");
-  // An actual tap qualifies as a gesture; YouTube remains muted by default.
-  setVideoPlaying(entry.kind==="video");
+  setVideoPlaying(false);
+  if(entry.kind==="video")setVideoMenuOpen(true);
+  // A video thumbnail opens the source menu; it never auto-plays.
   revealTransport();
   if(onPlayFrom)onPlayFrom(entry.sceneIndex);
   else onSelectSlide?.(entry.sceneIndex);
@@ -831,7 +832,7 @@ export default function HudHudLayeredPresentation({
  };
  const bringForward=(layer:"text"|"media")=>{if(staticHomeMedia)return;setFront(layer);drag.setFront(layer)};
  if(clearedKey===presentationKey)return null;
- return <section ref={node=>{if(!cardDrag)ownCardDrag.stageRef.current=node}} className="hldDeck" data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={staticHomeMedia?"text":cardDrag?drag.front:front} data-static-home-media={staticHomeMedia?"true":"false"} data-media={mediaKind} data-inline-photos={inlinePhotos.length?"true":"false"} data-pinned={pinnedPhoto?"true":"false"} data-expanded={mediaExpanded&&mediaKind==="photo"?"true":"false"}
+ return <section ref={node=>{if(!cardDrag)ownCardDrag.stageRef.current=node}} className="hldDeck" data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={staticHomeMedia?"text":cardDrag?drag.front:front} data-static-home-media={staticHomeMedia?"true":"false"} data-media={mediaKind} data-video-cinema={videoCinema?"true":"false"} data-inline-photos={inlinePhotos.length?"true":"false"} data-pinned={pinnedPhoto?"true":"false"} data-expanded={mediaExpanded&&mediaKind==="photo"?"true":"false"}
   data-resting={Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking)} data-visual-always={alwaysVisualStage?"true":"false"} aria-label="HudHud floating image, context and narration cards"
    onTouchStart={touchBegin} onTouchEnd={touchFinish} onTouchCancel={()=>{touchStart.current=null}}
    onKeyDown={keyNav}>
@@ -854,18 +855,17 @@ export default function HudHudLayeredPresentation({
        {mapLink&&<a href={mapLink} target={mapLink.startsWith("/")?undefined:"_blank"} rel="noopener noreferrer">Explore this map ↗</a>}
       </div>:
     mediaKind==="video"?<div className="hldVideo">
-      {videoPlaying&&embeddedId?
-       <iframe key={embeddedId} title={videoCandidate?.title||video?.title||"Video"}
-        src={"https://www.youtube-nocookie.com/embed/"+embeddedId+"?autoplay=1&mute=1&playsinline=1&rel=0"}
-        allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen
-        referrerPolicy="strict-origin-when-cross-origin"/>:
+      {videoPlaying&&activeClip?
+       <HudHudClipPlayer key={activeClip.videoId+"|"+activeClip.startSeconds+"|"+activeClip.endSeconds}
+        clip={activeClip} onComplete={finishSourcedVideo}/>:
        videoPlaying&&videoSource?
-        <video src={videoSource} controls playsInline autoPlay muted preload="metadata" aria-label={video?.title||"Video"}/>:
+        <video src={videoSource} controls playsInline autoPlay muted preload="metadata"
+         onEnded={finishSourcedVideo} aria-label={video?.title||"Video"}/>:
        <>{videoPoster?<img src={videoPoster} alt={videoCandidate?.title||video?.title||"Video"} loading="lazy"/>:
           <div className="hldVideoPosterPlaceholder"><img className="hldVideoBirdFallback" src="/assets/hudhud-logo.PNG" alt="" loading="lazy"/><strong>{videoCandidate?.title||video?.title||"Video"}</strong></div>}
-         <button type="button" className="hldPlayVideo" onClick={()=>setVideoPlaying(true)}
+         <button type="button" className="hldPlayVideo" onClick={startSourcedVideo}
           aria-label={"Play "+(videoCandidate?.title||video?.title||"video")+" in HudHud"}>▶ Play source video</button></>}
-      {videoLink&&<a href={videoLink} target="_blank" rel="noopener noreferrer">Original source ↗</a>}
+      {videoLink&&!videoPlaying&&<a href={videoLink} target="_blank" rel="noopener noreferrer">Original source ↗</a>}
      </div>:
     galleryPhotos.length>0?<div className={"hldTripleGallery"+(photoPage%2===0?" tallRight":"")}>
       {galleryPhotos.map((item,index)=>{
@@ -956,6 +956,7 @@ export default function HudHudLayeredPresentation({
      <button type="button" aria-label="Reset and clear the current presentation" title="Reset"
       onClick={event=>{event.stopPropagation();
        stopVerseRecitation();setGridOpen(false);setVideoPlaying(false);setShowVideo(false);
+       setVideoCinema(false);setVideoMenuOpen(false);momentRequest.current?.abort();wasSpeakingBeforeVideo.current=false;
        setPinnedPhoto(null);setClearedKey(presentationKey);
        if(onReset)onReset();else if(storyboard?.playing&&!playbackPaused)onPause?.();
       }}><HudHudMovieIcon name="reset"/></button>
