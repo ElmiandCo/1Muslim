@@ -62,7 +62,7 @@ test("green microphone interim speech dismisses photos while query-only input st
  assert.match(home,/setSearch\(final\?cleanQuery:existingText\)/);
  assert.match(home,/if\(spoken\)window\.dispatchEvent\(new CustomEvent\(HUDHUD_VOICE_INPUT_EVENT/);
  assert.match(home,/rec\.continuous=true/);
- assert.match(home,/final\?1400:1950/);
+ assert.match(home,/final\?1200:1650/);
  assert.match(home,/dictationSilence\.current/);
  assert.ok(home.indexOf("setSearch(final?cleanQuery:existingText)")<home.indexOf('if(spoken)window.dispatchEvent'));
  assert.match(chat,/rec\.interimResults=true/);

@@ -1,3 +1,5 @@
+import {hudHudStripWaitFromRequest} from "./hudhud-live-followup.ts";
+
 /** A small, deterministic client-side intent filter. All speech remains in the
  * existing ephemeral Heard Review; only an actual query enters the composer.
  * These heuristics do not grant audio permission or submit a search themselves.
@@ -30,7 +32,8 @@ const conversational=/^(?:okay|ok|yes|no|yeah|yep|sure|right|mm\s?hmm|mhm|uh\s?h
  * "what I want to see is ..." request. Leave ambiguous speech in Heard Review.
  */
 export function hudHudVoiceSearchQuery(raw:string):string{
- let spoken=raw.replace(/\s+/gu," ").trim().slice(0,1200);
+ if(hudHudQuietInterrupt(raw)||hudHudVoiceSlideStep(raw)!==null)return "";
+ let spoken=hudHudStripWaitFromRequest(raw.replace(/\s+/gu," ").trim().slice(0,1200));
  if(!spoken||hudHudQuietInterrupt(spoken)||hudHudVoiceSlideStep(spoken)!==null)return "";
  spoken=spoken.replace(/^(?:hey\s+)?hud\s?hud[\s,.:!?]+/i,"").trim();
  if(!spoken)return "";
@@ -49,6 +52,9 @@ export function hudHudVoiceSearchQuery(raw:string):string{
  else spoken=spoken.replace(/^\s*(?:but\s+)?actually[,;:\s]+(?=(?:what|how|why|where|who|when|tell|show|find|search|explain)\b)/i,"").trim();
  spoken=spoken.replace(filler,"").replace(/^[,;:.!?\s]+|[,;:.!?\s]+$/g,"").trim();
  if(!spoken||hudHudQuietInterrupt(spoken)||hudHudVoiceSlideStep(spoken)!==null||conversational.test(spoken))return "";
+ // An incomplete opinion is not a question until the context-aware resolver
+ // can turn it into a specific historical follow-up.
+ if(/^(?:i\s+(?:thought|think|assumed|believed|heard|was told)|i\s+was\s+under\s+the\s+impression)\b/i.test(spoken))return "";
  if(/\b(?:and|but|because|also|so|if|then|or)\s*$/i.test(spoken))return "";
  // The user may deliberately dictate just a topic ("gorillas") or a Yes/No
  // to the existing explicit confirmation flow. Long unstructured narration

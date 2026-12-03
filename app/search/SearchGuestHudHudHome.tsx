@@ -10,6 +10,7 @@ import SearchHudHudCardStack from "./SearchHudHudCardStack";
 import SearchHomeTopResults from "./SearchHomeTopResults";
 
 type Props={question:string;requestId:number;voiceOn:boolean;onOpenResults:(query:string)=>void;
+ onVoiceQuestion?:(text:string)=>void;
  registerMicToggle?:(toggle:(()=>void)|null)=>void;
  onMicStateChange?:(active:boolean,status:string)=>void;};
 
@@ -19,7 +20,7 @@ type Props={question:string;requestId:number;voiceOn:boolean;onOpenResults:(quer
  * route; the separate classic results view opens only through an explicit
  * "All search results" action. No invented images, links or search results.
  */
-export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpenResults,registerMicToggle,onMicStateChange}:Props){
+export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpenResults,onVoiceQuestion,registerMicToggle,onMicStateChange}:Props){
  const [line,setLine]=useState<HudHudLine|null>(null);
  // Voice requests stay in this visit only. The existing Search Home keyboard
  // retains exclusive ownership of typed questions and account navigation.
@@ -88,7 +89,11 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  };
  const dictation=useHudHudGuestVoiceCaption({
   spokenText:line?.content||"",
+  priorQuestion:activeQuestion,
   onQuestion:text=>{
+   // Match the exact spoken request to the visible Search field immediately,
+   // then reuse the same existing guest HudHud API request; no double submit.
+   onVoiceQuestion?.(text);
    setVoiceRequest({text,id:++voiceSequence.current,origin:requestId});
   },
   onStop:()=>stop(),

@@ -1,4 +1,5 @@
 import {hudHudVerifiedPlaceSubject,hudHudTitleMatchesHiraSite,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
+import {hudHudComputerInventionSubject,hudHudHistoricalComputerCaptionMatches,hudHudPublicPersonMention,hudHudPublicPersonCaptionMatches} from "./hudhud-live-followup";
 import {hudHudNamedSceneSubject,hudHudPublicMediaSubject,hudHudMediaTitleMatchesCaption} from "./hudhud-scene-topics";
 export {hudHudPublicMediaSubject,hudHudMediaTitleMatchesCaption};
 import {hudHudFootwearPhotoMatches} from "./hudhud-footwear-visuals";
@@ -148,6 +149,15 @@ export function hudHudPhotoRespectsUserSpecifications(title:string,question:stri
 }
 
 export function hudHudPhotoIsRelevant(title:string,question:string,passage:string):boolean{
+ // Computer invention has a precise historical subject. A stock family
+ // photograph with a laptop is not proof of the invention of computing.
+ // A genuinely named PERSON in the current narrated beat may be shown, but
+ // only when the complete real name appears in the source's own caption.
+ if(hudHudComputerInventionSubject(question)){
+  const person=hudHudPublicPersonMention(passage)||hudHudPublicPersonMention(question);
+  return Boolean(person&&hudHudPublicPersonCaptionMatches(title,person))||
+    hudHudHistoricalComputerCaptionMatches(title);
+ }
  // A franchise request is not generic web photography. Its NARRATED heading
  // determines the correct movie poster, subtitle and release year.
  const screen=hudHudScreenMediaSeries(question);

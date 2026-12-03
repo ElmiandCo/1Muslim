@@ -18,6 +18,8 @@ import {hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
 import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
 import {hudHudPhotoMatchesSpokenCue,hudHudSpokenCueAtChar} from "../lib/hudhud-spoken-photo-sync";
 import {hudHudPhotoIsRelevant} from "../lib/hudhud-media-relevance";
+import {hudHudPublicPersonMention,hudHudPublicPersonCaptionMatches} from "../lib/hudhud-live-followup";
+import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
 import HudHudPillarStage from "../components/HudHudPillarStage";
 import HudHudPhotoBrandOverlay from "../components/HudHudPhotoBrandOverlay";
@@ -245,6 +247,31 @@ export default function SearchHudHudCardStack({
  },[liveTranscript,heardText]);
  useEffect(()=>()=>{if(speechEchoTimer.current!==null)clearTimeout(speechEchoTimer.current)},[]);
  const hasReply=Boolean(line?.content.trim());
+ // Opportunistic, PUBLIC-person photo discovery while a user is still speaking.
+ // Only the named public subject leaves the browser, never their raw voice or
+ // previous chat. The actual AI question commits later, after speech settles.
+ const livePerson=(!speaking&&listening&&liveTranscript.trim()
+   ?hudHudPublicPersonMention(liveTranscript):null)||
+  (preparing?hudHudPublicPersonMention(question):null);
+ const [personPreview,setPersonPreview]=useState<{subject:string;photo:HudHudImage|null}|null>(null);
+ useEffect(()=>{
+  if(!livePerson)return;
+  const controller=new AbortController();
+  let active=true;
+  void fetch("/api/web-search/images?q="+encodeURIComponent(livePerson),{
+   cache:"no-store",signal:controller.signal
+  }).then(async res=>res.ok?await res.json() as {results?:HudHudImage[]}:null)
+   .then(payload=>{
+    if(!active||controller.signal.aborted)return;
+    const photo=payload?.results?.find(item=>
+     hudHudPublicPersonCaptionMatches(item.title,livePerson)&&
+     Boolean(safeGalleryUrl(item.imageUrl)&&safeGalleryUrl(item.pageUrl)))||null;
+    setPersonPreview({subject:livePerson,photo});
+   }).catch(()=>{/* Keep the existing image if an upstream lookup fails. */});
+  return()=>{active=false;controller.abort()};
+ },[livePerson]);
+ const quickPersonPhoto=livePerson&&personPreview?.subject===livePerson?personPreview.photo:null;
+ const quickPersonActive=Boolean(quickPersonPhoto);
  // Keep the same auto-expanded panel for the ENTIRE presentation, including
  // silent slides, pauses, manual navigation and the final held frame. It
  // returns to its original size only when the movie Reset clears the answer.
@@ -303,7 +330,6 @@ export default function SearchHudHudCardStack({
  const isAnswerMode=false;
  const live=preparing||speaking||Boolean(storyboard?.playing)||playbackPaused;
  const showingMembership=hasReply&&membershipChoice.open&&membershipChoice.line===line;
- const presentationVisible=hasReply&&!showingMembership;
  // HudHud owns the presentation stage after an answer completes. Never
  // automatically replace the final relevant image with a membership offer.
  // The existing voluntary "View memberships" action remains available, and
@@ -333,6 +359,12 @@ export default function SearchHudHudCardStack({
   hudHudPhotoIsRelevant(image.title,question,"")));
  const topicImages=useHudHudTopicImages(question,line?.content||"",
   hasMatchingPrimaryImage&&!hasSceneBeats&&!multiKeywordSpeech);
+ // Never keep showing an unrelated idle photo for "invention of computers".
+ // Use the exact source-backed image from the already running topic search
+ // as soon as it resolves, without waiting for the AI narration response.
+ const pendingPhoto=preparing?topicImages.find(photo=>
+  hudHudPhotoIsRelevant(photo.title,question,"")&&safeGalleryUrl(photo.imageUrl))||null:null;
+ const presentationVisible=hasReply&&!showingMembership&&!quickPersonActive&&!pendingPhoto;
  useEffect(()=>{setGalleryPage(0);setPromotedPhoto(null)},[question,line]);
  const sceneIndex=storyboard&&hasReply?Math.max(0,Math.min(storyboard.sceneIndex,scenes.length-1)):-1;
  const scene=sceneIndex>=0?scenes[sceneIndex]:null;
@@ -409,7 +441,7 @@ export default function SearchHudHudCardStack({
  const ambient=chooseHudHudAmbientVisual(hasReply?(line?.content||narration):plan.atmosphere);
  // No unrelated landscape is substituted for a missing topic photograph.
  const gallerySlides=useHomeInterestReel({scope:dragStorageKey,question,
-  watchedPhoto:hasReply&&currentPhoto&&photoUrl&&safeGalleryUrl(currentPhoto.pageUrl)?{
+  watchedPhoto:hasReply&&!quickPersonActive&&currentPhoto&&photoUrl&&safeGalleryUrl(currentPhoto.pageUrl)?{
    title:currentPhoto.title||"Relevant source photograph",imageUrl:photoUrl,
    pageUrl:currentPhoto.pageUrl,source:currentPhoto.source||"Web image",topic:question}:null,
   sceneIndex,answerId:line?.content||"",idle:!hasReply&&!preparing&&!speaking&&!(listening&&Boolean(liveTranscript.trim()))});
@@ -435,9 +467,12 @@ export default function SearchHudHudCardStack({
  },[hasReply,preparing,speaking,listening,playbackPaused,gallerySlides]);
  // While HudHud explains a response, NEVER return to the idle carousel.
  // The car shown during a rocket story was a stale unrelated idle photo.
- const imageUrl=hasReply?photoUrl:galleryPhoto.imageUrl;
- const imageLabel=hasReply?(photoUrl?"HudHud source image · "+(currentPhoto?.source||"Web image"):""):
-  "Illustrative · "+galleryPhoto.source;
+ const displayedPreview=quickPersonPhoto||pendingPhoto;
+ const imageUrl=displayedPreview?(safeGalleryUrl(displayedPreview.imageUrl)||photoUrl):
+  hasReply?photoUrl:preparing&&question.trim()?null:galleryPhoto.imageUrl;
+ const imageLabel=displayedPreview?"HudHud source image · "+displayedPreview.source:
+  hasReply?(photoUrl?"HudHud source image · "+(currentPhoto?.source||"Web image"):""):
+  preparing&&question.trim()?"":"Illustrative · "+galleryPhoto.source;
  const pageCount=sourceImages.length>1?1+Math.ceil((sourceImages.length-1)/3):1;
  const selectedGallery=galleryPage>0?sourceImages.slice(1+(galleryPage-1)*3,1+galleryPage*3):[];
  const goGallery=(direction:number)=>setGalleryPage(old=>Math.min(pageCount-1,Math.max(0,old+direction)));
@@ -572,7 +607,7 @@ export default function SearchHudHudCardStack({
       </div>:
       imageUrl?<>{previousGalleryUrl&&!hasReply&&<img className="shcCyclePrevious" src={previousGalleryUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
        <img key={imageUrl} className={previousGalleryUrl&&!hasReply?"shcCycleCurrent":""} src={imageUrl}
-        alt={hasReply?currentPhoto?.title||"":galleryPhoto.title} loading="eager" referrerPolicy="no-referrer"/>
+        alt={displayedPreview?.title||(hasReply?currentPhoto?.title||"":galleryPhoto.title)} loading="eager" referrerPolicy="no-referrer"/>
        {resetFading&&<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}
         alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}</>:
       resetFading?<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}
@@ -590,11 +625,11 @@ export default function SearchHudHudCardStack({
        src={previousGalleryUrl} fit="auto" outgoing/>}
      {imageUrl&&galleryPage===0&&!resetFading&&<HudHudPhotoBrandOverlay
        key={imageUrl} src={imageUrl} fit="auto"/>}
-     {!hasReply&&onIdlePhotoQuery&&<button type="button" className="shcIdleInterestTap"
+     {!hasReply&&!quickPersonActive&&!preparing&&onIdlePhotoQuery&&<button type="button" className="shcIdleInterestTap"
        aria-label={"Explore "+galleryPhoto.topic+" with HudHud"} title={"Explore "+galleryPhoto.topic}
        onClick={()=>{lastIdleInteraction.current=Date.now();onIdlePhotoQuery(galleryPhoto.query)}}/>}
-      {galleryPage===0&&(hasReply?currentPhoto:galleryPhoto)?.photographerUrl?
-       <UnsplashPhotoCredit photo={hasReply?currentPhoto:galleryPhoto} overlay/>:
+      {galleryPage===0&&(displayedPreview||(hasReply?currentPhoto:galleryPhoto))?.photographerUrl?
+       <UnsplashPhotoCredit photo={displayedPreview||(hasReply?currentPhoto:galleryPhoto)} overlay/>:
        galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
      {allowCardDrag&&isAnswerMode&&pageCount>1&&<div className="shcGalleryControls">
        <div className="shcGalleryDots" aria-hidden="true">{Array.from({length:pageCount},(_,index)=><i key={index} className={galleryPage===index?"isActive":""}/>)}</div>

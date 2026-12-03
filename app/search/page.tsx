@@ -455,7 +455,8 @@ export default function SearchHub() {
       {!homeMode&&submitted.trim().length>=2&&showGlobal&&<WebSearchPanel query={submitted} mode={tab as GlobalSearchMode}/>}
       {homeMode&&<div className="dsHomeIntro">
         <FridayOwnershipCelebration/>
-        {account==="guest"?<SearchGuestHudHudHome question={guestQuestion.text} requestId={guestQuestion.id} voiceOn={guestVoice} onOpenResults={term=>commit(term,"push")}/>:
+        {account==="guest"?<SearchGuestHudHudHome question={guestQuestion.text} requestId={guestQuestion.id} voiceOn={guestVoice}
+          onVoiceQuestion={setQuery} onOpenResults={term=>commit(term,"push")}/>:
          <SearchHudHudCardStack introText="As-salamu alaykum. I'm HudHud. Ask me what you would like to explore today."/>}
         {recent.length>0&&<section className="dsRecent" aria-labelledby="dsRecentTitle">
           <div className="dsSectionHead"><div><h2 id="dsRecentTitle">Recent searches</h2></div>

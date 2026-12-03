@@ -1,4 +1,5 @@
 import type {ImageSearchResult} from "./one-muslim-image-search";
+import {hudHudPublicPersonMention,hudHudPublicPersonCaptionMatches} from "../../app/lib/hudhud-live-followup";
 import {hudHudPhotoRespectsUserSpecifications,hudHudCarBrandMatches,hudHudPublicMediaSubject,hudHudMediaTitleMatchesCaption} from "../../app/lib/hudhud-media-relevance";
 import {hudHudFootwearPhotoMatches} from "../../app/lib/hudhud-footwear-visuals";
 import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "../../app/lib/hudhud-public-scene-topics";
@@ -27,6 +28,15 @@ function matchingTerm(term:string,haystack:string):boolean{
  return (synonyms[term]||[]).some(alias=>padded.includes(" "+alias+" "));
 }
 export function rankHudHudImageResults(items:ImageSearchResult[],query:string):ImageSearchResult[]{
+ const person=hudHudPublicPersonMention(query);
+ if(person){
+  const seen=new Set<string>();
+  return items.filter(item=>{
+   if(stock.test(item.source)||!hudHudPublicPersonCaptionMatches(item.title,person))return false;
+   const id=item.imageUrl.split("?")[0].toLowerCase();
+   if(seen.has(id))return false;seen.add(id);return true;
+  }).slice(0,15);
+ }
  const actor=hudHudScreenPortraitSubject(query);
  if(actor){
   const seen=new Set<string>();
@@ -67,6 +77,8 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
  const exactCompound=/\b(?:toyota\s+supra|porsche\s+911|ford\s+mustang|nissan\s+(?:gt[- ]?r|skyline)|purple\s+mango|watermelon|banana.+surf|surf.+hawaii)\b/i.test(query);
  const namedFruit=/\b(?:bananas?|mango(?:es|s)?|watermelons?)\b/i.test(query);
  const exactCombination=(exactCompound||(namedFruit&&terms.length>1));
+ const historical=/\b(?:early\s+computer|eniac|computer\s+(?:invention|history)|invention\s+of\s+computers?)\b/i.test(query);
+ const historicalTitle=/\b(?:eniac|univac|colossus|babbage|difference engine|analytical engine|early\s+(?:computer|computing)|first\s+computer|vintage\s+computer|computer\s+(?:museum|history|invention)|historic\s+computer|1940s?\s+computer|1950s?\s+(?:computer|mainframe)|mainframe\s+computer)\b/i;
  const candidates=items.map((item,index)=>{
   const text=normalize([item.title,new URL(item.pageUrl).pathname].join(" "));
   const title=normalize(item.title);
@@ -84,7 +96,8 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
   // Match ALL named characters in a source caption. An illustration of
   // one "Tom" cannot replace a source image of the full "Tom and Jerry".
   const exactNamedTitle=!namedPublicTitle||hudHudMediaTitleMatchesCaption(item.title,namedPublicTitle);
-  const relevant=exactNamedTitle&&yearMatch&&accurateColor&&(
+  const relevant=exactNamedTitle&&yearMatch&&accurateColor&&
+   (!historical||historicalTitle.test(item.title))&&(
    // A truthful "Bee close-up" title must not require provider filler like
    // "flower pollination nature" to become valid; similarly butterfly plurals.
    (aliasMatches&&!exactCombination)||

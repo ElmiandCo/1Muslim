@@ -37,7 +37,8 @@ test("the cards quote actual HudHud reply and scene text, never create a fake na
  assert.match(card,/chooseHudHudAmbientVisual\(hasReply\?\(line\?\.content\|\|narration\):plan\.atmosphere\)/);
  assert.match(card,/const status=commandCenter\?"HudHud":"Explore memberships"/);
  assert.match(card,/data-speaking=\{speaking\?"true":"false"\}/);
- assert.doesNotMatch(card,/fetch\(|new Audio|\.play\(|dangerouslySetInnerHTML/);
+ assert.doesNotMatch(card,/new Audio|\.play\(|dangerouslySetInnerHTML/);
+ assert.match(card,/fetch\("\/api\/web-search\/images\?q="/);
  assert.match(card,/const cycleIdlePhoto=\(direction:number\)=>/);
   assert.doesNotMatch(card,/setInterval\(\(\)=>setGalleryCycle/);
  assert.doesNotMatch(card,/\bShahada lock|lockout|paywall|BeltBoyz\b/i);
@@ -85,7 +86,8 @@ test("tier presentation is not a fake checkout, speech engine or scripture sourc
  assert.match(card,/sourcePhoto|currentPhoto/);
  assert.match(card,/part\.kind==="image"/);
  assert.match(card,/chooseHudHudAmbientVisual\(hasReply\?\(line\?\.content\|\|narration\):plan\.atmosphere\)/);
- assert.doesNotMatch(card,/checkout\.sessions|paymentIntent|fetch\(|new Audio\(/i);
+ assert.doesNotMatch(card,/checkout\.sessions|paymentIntent|new Audio\(/i);
+ assert.match(card,/fetch\("\/api\/web-search\/images\?q="/);
  assert.match(card,/const cycleIdlePhoto=\(direction:number\)=>/);
  assert.doesNotMatch(card,/scripture from|new SpeechSynthesisUtterance|fake verse/i);
  assert.match(style,/shcStack\[data-has-reply="false"\]/);
@@ -120,7 +122,7 @@ test("topic visual results match question and never substitute unrelated Nature 
  const extractor=read("app/lib/hudhud-image-subject.ts");
  assert.match(member,/question=\{thinking&&cardReply\?presentationQuestion:request\?\.query\|\|""\}/);
  assert.match(card,/useHudHudTopicImages\(question,line\?\.content\|\|""/);
- assert.match(card,/const imageUrl=hasReply\?photoUrl:galleryPhoto\.imageUrl/);
+ assert.match(card,/const imageUrl=displayedPreview\?/);
  assert.match(card,/style=\{\{backgroundImage:isAnswerMode\?"none"/);
  assert.match(card,/shcPhotoFallback/);
  assert.match(hook,/fetch\("\/api\/web-search\/images\?q="/);

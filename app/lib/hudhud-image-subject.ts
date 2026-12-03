@@ -1,3 +1,4 @@
+import {hudHudPublicPersonMention} from "./hudhud-live-followup";
 import {hudHudVerifiedPlaceSubject,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
 import {hudHudNamedSceneSubject,hudHudNamedSceneTopics,hudHudPublicMediaSubject} from "./hudhud-scene-topics";
 import {imageQueryFromHudHud} from "./hudhud-presentation";
@@ -29,6 +30,15 @@ const GENERIC=/\b(artificial intelligence|machine learning|smartphones?|computer
 export function hudHudImageSubject(question:string,answer=""):string|null{
  const q=question.trim().slice(0,320);
  if(!q||PRIVATE.test(q)||BLOCKED.test(q)||/\b\d{6,}\b|@/.test(q))return null;
+ // A public person's full name is the EXACT image subject, even if the
+ // question uses a pronoun or says "did Bill Gates invent the computer?".
+ const publicPerson=hudHudPublicPersonMention(q);
+ if(publicPerson)return publicPerson;
+ // The inventor story must show source-captioned early machines, not a
+ // modern laptop or unrelated family photo that happens to have "computer".
+ if(/\b(?:computers?|computing)\b/i.test(q)&&
+  /\b(?:invent(?:ion|ed|or|ors)?|history|origin|first|earliest|created|developed|began|beginning)\b/i.test(q))
+  return "early computer ENIAC";
  // Disambiguate pandas animal vs Python software before generic direct-photo patterns.
  const pandasSense=hudHudPandasSense(q,answer);
  if(pandasSense!==null)return hudHudPandasImageSubject(pandasSense);
