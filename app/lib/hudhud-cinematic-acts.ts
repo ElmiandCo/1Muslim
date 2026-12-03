@@ -16,14 +16,21 @@ export type HudHudCinematicPassage=HudHudSourcePassage &{
  /** Optional clip budget: only resolved by independently approved media UI. */
  actVideoCap:0|3;
 };
-const MAX_INFO_SLIDES=5;
+// A full educational answer can contain 1–2 intro information slides,
+ // 5–10 substantive information slides and one original conclusion.
+ // These are text chapters only; image changes are independent.
+const MIN_DEEP_SLIDES=5;
+const MAX_DEEP_SLIDES=10;
+const MAX_INFO_SLIDES=2+MAX_DEEP_SLIDES+1;
 const capForAct=(act:HudHudCinematicAct):3|20=>act==="informative"?20:3;
 
-/** A response normally yields 1–2 intro information slides, 1–2 explanatory
- * slides and a short original conclusion. Very short responses need fewer
- * acts; no boilerplate is generated to fill empty slots. For source lists
- * with many numbered points, group adjacent entries INSIDE the same
- * information slide, keeping every original character and speaking order.
+/** A response usually yields 1–2 introduction information slides,
+ * 5–10 deeper explanation slides (when enough distinct actual content exists)
+ * and a short source-exact conclusion. Never synthesize five informational
+ * slides from a two-sentence answer. Numbered subjects retain their order
+ * and get their own information slide whenever the 13-card safety cap allows.
+ * Only exceptionally long lists need contiguous grouping, without dropping
+ * a single numbered point.
  */
 export function planHudHudCinematicPassages(
  fullText:string,selected:readonly HudHudSourcePassage[]
@@ -40,8 +47,9 @@ export function planHudHudCinematicPassages(
  }
  const count=Math.min(MAX_INFO_SLIDES,selected.length);
  const groups:HudHudSourcePassage[]=[];
- // Retain the existing source-exact passage boundaries for ordinary answers.
- // The only regrouping is lists longer than five information cards.
+ // Retain every source-exact passage boundary for ordinary answers.
+ // Only group exceptionally long >13-section answers, never collapse a
+ // 7–12-topic explanation into two overstuffed "deep dive" cards.
  if(selected.length<=MAX_INFO_SLIDES)groups.push(...selected);
  else{
   const size=Math.floor(selected.length/count);
@@ -54,11 +62,18 @@ export function planHudHudCinematicPassages(
    cursor+=take;
   }
  }
- const labels:HudHudCinematicAct[]=count===1?["intro"]:
-  count===2?["intro","informative"]:
-  count===3?["intro","informative","outro"]:
-  count===4?["intro","informative","informative","outro"]:
-  ["intro","intro","informative","informative","outro"];
+ // Reserve up to two genuine opening chapters for longer explanations.
+ // Five to ten substantive cards are driven by available sections, not a
+ // made-up fixed quota. The last existing passage remains the conclusion.
+ const introCount=count>=MAX_INFO_SLIDES?2:1;
+ const hasOutro=count>=3;
+ const deepCount=count-introCount-(hasOutro?1:0);
+ const labels:HudHudCinematicAct[]=Array.from({length:count},(_,index)=>
+  index<introCount?"intro":hasOutro&&index===count-1?"outro":"informative");
+ // Guard against a silent structural regression that could squash a
+ // long numbered lesson back into one or two deep-dive information cards.
+ if(count>=MIN_DEEP_SLIDES+2&&deepCount<MIN_DEEP_SLIDES)throw Error("Lost deep explanation slides");
+ if(deepCount>MAX_DEEP_SLIDES)throw Error("Too many deep explanation slides");
  const totals:Record<HudHudCinematicAct,number>={intro:0,informative:0,outro:0};
  for(const label of labels)totals[label]++;
  const seen:Record<HudHudCinematicAct,number>={intro:0,informative:0,outro:0};
