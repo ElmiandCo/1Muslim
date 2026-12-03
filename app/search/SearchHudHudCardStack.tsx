@@ -3,6 +3,7 @@
 import {useEffect,useMemo,useRef,useState,type CSSProperties,type PointerEvent as ReactPointerEvent,type KeyboardEvent as ReactKeyboardEvent} from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
+import {createPortal} from "react-dom";
 import HudHudGameControls from "../components/HudHudGameControls";
 import {HUDHUD_GAME_OPEN_EVENT} from "../lib/hudhud-game-intent";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
@@ -551,14 +552,14 @@ export default function SearchHudHudCardStack({
  const gameShowing=hudhudGamePhase!=="off";
  const exitGame=()=>setHudHudGamePhase("closing");
  return <>
- {hudhudGamePhase==="intro"&&<div className="shcGameIntro" role="status"
+ {hudhudGamePhase==="intro"&&typeof document!=="undefined"&&createPortal(<div className="shcGameIntro" role="status"
   aria-label="Opening 1Muslim.Live game" aria-live="polite">
   <div className="shcGameIntroBrand" aria-hidden="true">
    <span className="shcGameIntroName"><span className="shcGameIntroWord">ONE</span><span className="shcGameIntroDigit">1</span></span>
    <span>Muslim</span>
    <span className="shcGameIntroDomain"><span className="shcGameIntroCom">.com</span><span className="shcGameIntroLive">.Live</span></span>
   </div>
- </div>}
+ </div>,document.body)}
  <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot"
  onPointerDownCapture={event=>{
   if(completedPresentation?.line!==line)return;
