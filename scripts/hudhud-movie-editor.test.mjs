@@ -20,15 +20,19 @@ test("five small premium icons and no fast-forward control",()=>{
  assert.doesNotMatch(layer,/fast.forward|2x|speedMultiplier/i);
 });
 
-test("photo/video grid links exact source scene to autoplay-safe muted video",()=>{
+test("photo/video grid links exact source scene to a user-chosen, muted source player",()=>{
  assert.match(layer,/gridEntries=useMemo/);
  assert.match(layer,/sceneIndex:index/);
  assert.match(layer,/setViewIndex\(entry.sceneIndex\)/);
  assert.match(layer,/onPlayFrom\(entry.sceneIndex\)/);
+ assert.match(layer,/if\(entry.kind!=="video"\)/);
  assert.match(layer,/kind:"video"/);
- assert.match(layer,/setVideoPlaying\(entry.kind==="video"\)/);
- assert.match(layer,/youtube-nocookie\.com\/embed/);
- assert.match(layer,/\?autoplay=1&mute=1&playsinline=1/);
+ assert.match(layer,/if\(entry.kind==="video"\)setVideoMenuOpen\(true\)/);
+ assert.match(layer,/setVideoPlaying\(false\)/);
+ assert.match(layer,/<HudHudClipPlayer/);
+ const sourcePlayer=source("app/components/HudHudClipPlayer.tsx");
+ assert.match(sourcePlayer,/youtube-nocookie\.com\/embed/);
+ assert.match(sourcePlayer,/autoplay:"1",mute:"1",playsinline:"1"/);
 });
 
 test("gallery and controls stay inside existing media; 1s fade and reduced-motion",()=>{
