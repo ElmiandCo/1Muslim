@@ -8,9 +8,9 @@ const css=read("app/search/search-command-center-resize.css");
 const legacy=read("app/search/search-fixed-home-media.css");
 const guest=read("app/search/search-guest-member-parity.css");
 
-test("only answered guest Home gets resize handle, old photo and pricing remain untouched",()=>{
- assert.match(home,/forceCommandCenter&&commandCenter&&hasReply/);
- assert.match(home,/scene\?\.kind!=="verse"&&scene\?\.kind!=="hadith"/);
+test("answered guest and member Home get expandable speech, while old photo and pricing remain untouched",()=>{
+ assert.match(home,/const commandResizable=Boolean\(commandCenter&&hasReply&&!showingOffer\)/);
+ assert.match(home,/setCommandHeight\(hasReply\?clampResize\(COMMAND_HEIGHT_DEFAULT\*2\)/);
  assert.match(home,/data-command-resizable=\{commandResizable\?"true":"false"\}/);
  assert.match(home,/style=\{commandResizable\?\(\{"--shc-command-height":commandHeight\+"px"\}/);
  assert.match(home,/import "\.\/search-command-center-resize\.css"/);
@@ -54,7 +54,8 @@ test("photo geometry is constant at every command height; bottom content reflows
  assert.match(css,/data-media="none"/);
  assert.ok(css.includes("--shc-command-expanded-height:calc(var(--shc-command-height) * 1.25)"));
  assert.ok(css.includes(".shcBirdFallback>span{display:none!important}"));
- assert.equal(218*1.25-218,54.5,"the default spoken card adds exactly 54.5px below itself");
+ assert.equal(436*1.25,545,"a live presentation automatically doubles the 218px control height before the existing 1.25x visual scaling");
+ assert.match(css,/transition:height 1s cubic-bezier/);
 });
 
 test("pointer and keyboard gestures resize only the text, with stable touch behavior",()=>{
@@ -64,7 +65,7 @@ test("pointer and keyboard gestures resize only the text, with stable touch beha
   "onPointerCancel={resizeCancel}","onLostPointerCapture",
   "onKeyDown={resizeKey}","ArrowDown","ArrowUp","Home","End",
   "toggleCommandHeight","aria-describedby=\"shcCommandResizeHint\"",
-  "aria-label=\"Resize HudHud Command Center; drag down for more text\""
+  "aria-label=\"Resize HudHud; drag down for more words\""
  ])assert.ok(home.includes(marker),marker);
  assert.match(css,/touch-action:none!important/);
  assert.match(css,/pointer-events:auto!important/);
