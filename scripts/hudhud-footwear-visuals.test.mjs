@@ -1,10 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {hudHudImageSubject,hudHudImageTopics} from "../app/lib/hudhud-image-subject.ts";
-import {hudHudFootwearBrand,hudHudFootwearPhotoMatches,hudHudFootwearQuery} from "../app/lib/hudhud-footwear-visuals.ts";
-import {hudHudPhotoIsRelevant,hudHudSourceMatchesSubject} from "../app/lib/hudhud-media-relevance.ts";
-import {planHudHudMedia} from "../app/lib/hudhud-media-director.ts";
+import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
+const {subject,relevance,director,footwear}=hudHudMediaTestModules();
+const {hudHudImageSubject,hudHudImageTopics}=subject;
+const {hudHudFootwearBrand,hudHudFootwearPhotoMatches,hudHudFootwearQuery}=footwear;
+const {hudHudPhotoIsRelevant,hudHudSourceMatchesSubject}=relevance;
+const {planHudHudMedia}=director;
 
 test("The user's Adidas sports-shoe question now triggers actual source-photo search",()=>{
  const question="Tell me about sport shoes and specifically Adidas";
