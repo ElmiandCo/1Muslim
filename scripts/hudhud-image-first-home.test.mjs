@@ -126,6 +126,6 @@ test("the Home talk box uses a focused spoken window rather than all explanation
  assert.match(helper,/export function hudHudCommandFocusedPassage\(/);
  assert.match(helper,/const limit=Math\.max\(140,Math\.min\(340,Math\.floor\(maxChars\)\|\|260\)\)/);
  assert.doesNotMatch(stack,/extraReading&&<p className="shcFurtherReading"/);
- assert.match(member,/Read full answer & verified sources/);
+ assert.match(member,/Read full answer &amp; verified sources/);
  assert.match(stack,/className="shcVoiceCopy shcCommandCopy"/);
 });
