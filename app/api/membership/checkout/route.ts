@@ -48,6 +48,29 @@ export async function POST(req:Request){
   const welcome=plan==="unlocked"&&await firstMonthEligible(user.id);
   const expected=membershipAmount(plan,sponsorCount,welcome);
   const s=stripe();
+  // Reuse the member's still-open session. Without this, two browser tabs
+  // can create multiple payable links before the first Stripe webhook lands.
+  const {data:pending,error:pendingError}=await db.from("membership_orders")
+   .select("stripe_checkout_session_id,plan,sponsor_count,amount_expected_cents")
+   .eq("user_id",user.id).eq("status","pending")
+   .order("created_at",{ascending:false}).limit(6);
+  if(pendingError)throw Error("Unable to check pending payment sessions");
+  for(const order of pending||[]){
+   try{
+    const prior=await s.checkout.sessions.retrieve(order.stripe_checkout_session_id);
+    if(prior.status!=="open"||!prior.url)continue;
+    if(order.plan===plan&&order.sponsor_count===sponsorCount&&
+      order.amount_expected_cents===expected)
+     return NextResponse.json({url:prior.url,amountCents:expected,currency:"usd",mode:prior.mode,reused:true},{headers:noStore});
+    // Only one payable offer at a time for this member. If they choose a new
+    // plan or sponsorship count, expire the older unpaid Stripe session.
+    await s.checkout.sessions.expire(prior.id);
+    await db.from("membership_orders").update({status:"expired",updated_at:new Date().toISOString()})
+     .eq("stripe_checkout_session_id",prior.id).eq("status","pending");
+   }catch(e){
+    console.warn("Old checkout session could not be reused or expired",e instanceof Error?e.message:"unknown");
+   }
+  }
   let customer=access?.stripe_customer_id||legacy?.stripe_customer_id;
   if(!customer){
    const created=await s.customers.create({
@@ -69,7 +92,9 @@ export async function POST(req:Request){
    success_url:origin(req)+"/membership/complete?session_id={CHECKOUT_SESSION_ID}",
    cancel_url:origin(req)+"/membership?plan="+encodeURIComponent(plan)+"&sponsors="+sponsorCount+"&checkout=cancel"
   };
-  const session=await s.checkout.sessions.create(checkoutParams);
+  const idempotencyKey=["1muslim-membership-v1",user.id,plan,sponsorCount,
+   welcome?1:0,Math.floor(Date.now()/600000)].join(":");
+  const session=await s.checkout.sessions.create(checkoutParams,{idempotencyKey});
   if(!session.url||session.currency!=="usd"||session.amount_total!==expected||
    session.mode!==(recurring?"subscription":"payment")){
    try{await s.checkout.sessions.expire(session.id)}catch{}
