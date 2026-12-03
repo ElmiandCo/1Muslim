@@ -83,5 +83,6 @@ export const hudHudMediaTestModules=()=>({
  footwear:load("app/lib/hudhud-footwear-visuals.ts"),
  pandas:load("app/lib/hudhud-pandas-sense.ts"),
  publicTopics:load("app/lib/hudhud-public-scene-topics.ts"),
+ visualTrack:load("app/lib/hudhud-visual-keyword-timeline.ts"),
  mediaCopy:load("app/lib/hudhud-media-copy.ts")
 });
