@@ -638,11 +638,12 @@ export default function SearchHudHudCardStack({
    </div>}
    <div key="tier-copy" className="shcVoiceEntrance" style={allowCardDrag?drag.style("text"):undefined} data-card-dragged={allowCardDrag&&drag.moved("text")?"true":"false"} data-card-dragging={drag.dragging==="text"?"true":"false"} data-card-landing={drag.landing.text||"none"} onPointerDownCapture={allowCardDrag?()=>drag.setFront("text"):undefined}>
     <div className="shcVoiceFloat" data-tap-to-speak={onCommandCenterTap&&!gameShowing?"true":"false"}
-     role={onCommandCenterTap&&!gameShowing?"group":undefined}
+     role={onCommandCenterTap?"group":undefined}
      tabIndex={onCommandCenterTap&&!gameShowing?0:undefined}
      aria-label={onCommandCenterTap&&!gameShowing?"HudHud Command Center. Tap or press Enter to speak.":undefined}
      onClick={event=>{
-      if(gameShowing||!onCommandCenterTap||(listening&&!narratorHasFloor))return;
+      if(gameShowing)return;
+       if(!onCommandCenterTap||(listening&&!narratorHasFloor))return;
       const target=event.target;
       if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true]"))return;
       onCommandCenterTap();
