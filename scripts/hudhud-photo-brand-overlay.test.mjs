@@ -71,8 +71,8 @@ test("both idle Home images and foreground narration are overlaid within the exi
  const stage=load("app/components/HudHudLayeredPresentation.tsx");
  const home=load("app/search/SearchHudHudCardStack.tsx");
  const css=load("app/components/hudhud-photo-brand-overlay.css");
- assert.match(stage,/HudHudPhotoBrandOverlay key=\{"in-"\+photo.src\}/);
- assert.match(stage,/HudHudPhotoBrandOverlay key=\{"out-"\+previousPicture.src\}/);
+ assert.match(stage,/HudHudPhotoBrandOverlay\s+key=\{"in-"\+photo.src\}/);
+ assert.match(stage,/HudHudPhotoBrandOverlay\s+key=\{"out-"\+previousPicture.src\}/);
  assert.match(home,/galleryPage===0&&!resetFading&&<HudHudPhotoBrandOverlay/);
  assert.match(css,/pointer-events:none!important/);
  assert.match(css,/hpbBrandArrive 1100ms/);
