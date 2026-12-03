@@ -55,3 +55,35 @@ export function hudHudDomesticBeatFocus(passage:string):"cats"|"dogs"|null{
  if(/\b(?:dogs?|puppies|puppy|canines?|retrievers?|poodles?|huskies|husky)\b/i.test(passage))return "dogs";
  return null;
 }
+
+/** Bird species in narrated facts must not be illustrated by a different bird.
+ * If no precise source photo is available, retain the honest blank stage.
+ * Generic "birds" narration may still use any source-backed named bird.
+ */
+const NAMED_BIRD_SPECIES:readonly [RegExp,RegExp][]=[
+ [/\bhoopoes?\b/i,/\bhoopoes?\b/i],
+ [/\beagles?\b/i,/\beagles?\b/i],
+ [/\bsparrows?\b/i,/\bsparrows?\b/i],
+ [/\bpigeons?\b/i,/\bpigeons?\b/i],
+ [/\bfalcons?\b/i,/\bfalcons?\b/i],
+ [/\bowls?\b/i,/\bowls?\b/i],
+ [/\bparrots?\b/i,/\bparrots?\b/i],
+ [/\bhawks?\b/i,/\bhawks?\b/i],
+ [/\bpeacocks?\b/i,/\bpeacocks?\b/i],
+ [/\bswallows?\b/i,/\bswallows?\b/i],
+ [/\brobins?\b/i,/\brobins?\b/i],
+ [/\bhummingbirds?\b/i,/\bhummingbirds?\b/i],
+ [/\bducks?\b/i,/\bducks?\b/i],
+ [/\b(?:goose|geese)\b/i,/\b(?:goose|geese)\b/i],
+ [/\bswans?\b/i,/\bswans?\b/i],
+ [/\bravens?\b/i,/\bravens?\b/i],
+ [/\bcrows?\b/i,/\bcrows?\b/i],
+ [/\bstorks?\b/i,/\bstorks?\b/i],
+ [/\bherons?\b/i,/\bherons?\b/i]
+];
+export function hudHudNamedBirdCaption(passage:string):RegExp|null{
+ const candidates=NAMED_BIRD_SPECIES.map(([spoken,caption])=>({
+  at:passage.search(spoken),caption
+ })).filter(entry=>entry.at>=0).sort((a,b)=>a.at-b.at);
+ return candidates[0]?.caption||null;
+}
