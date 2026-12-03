@@ -16,6 +16,7 @@ import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
 import {buildHudHudSceneVisuals,hudHudPhotoMatchesBeatCategory} from "../lib/hudhud-scene-visual";
 import {hudHudNamedSceneSubject,hudHudNamedSceneTopics} from "../lib/hudhud-scene-topics";
 import {hudHudImageTopics} from "../lib/hudhud-image-subject";
+import {hudHudPublicTopicsInAnswer} from "../lib/hudhud-public-scene-topics";
 import {hudHudPhotoIsRelevant,hudHudVideoIsRelevant,hudHudSourceMatchesSubject,hudHudCarBrandMatches} from "../lib/hudhud-media-relevance";
 import {cleanHudHudPresentationText} from "../lib/hudhud-media-copy";
 import {hudHudApprovedPlaceVisual} from "../lib/hudhud-visual-places";
@@ -124,7 +125,8 @@ export default function HudHudLayeredPresentation({
   hudHudVideoIsRelevant(clip.title,question,mediaPlan.videoSubject)),[approvedVideos,question,mediaPlan.videoSubject]);
  const sceneTopics=useMemo(()=>[...new Set([
   ...hudHudNamedSceneTopics(line.content,12),
-  ...hudHudImageTopics(question,line.content).slice(1)
+  ...hudHudImageTopics(question,line.content).slice(1),
+  ...hudHudPublicTopicsInAnswer(line.content,12).map(t=>t.query)
  ])].slice(0,12),[question,line.content]);
  const mediaPhotos=useMemo(()=>{
   const seen=new Set<string>();
@@ -133,11 +135,12 @@ export default function HudHudLayeredPresentation({
     const src=safeGalleryUrl(photo.thumbnailUrl)||safeGalleryUrl(photo.imageUrl);
     if(!src||seen.has(photo.imageUrl)||blockedPhotos.has(src)||
      !(hudHudPhotoIsRelevant(photo.title,visualQuestion,line.content)||
-       sceneTopics.some(topic=>hudHudSourceMatchesSubject(photo.title,topic)))||
+       sceneTopics.some(topic=>hudHudSourceMatchesSubject(photo.title,topic))||
+       scenes.some(part=>hudHudPhotoIsRelevant(photo.title,visualQuestion,part.narration)))||
      !hudHudApprovedPlaceVisual(src,visualQuestion,line.content,photo.pageUrl))return false;
     seen.add(photo.imageUrl);return true;
    }).slice(0,Math.max(mediaPlan.photoTarget||3,Math.min(15,line.images?.length||0)));
- },[line.images,searchedPhotos,mediaPlan.photoTarget,visualQuestion,line.content,sceneTopics,rejectedPhotoUrls,failedPhotoUrls]);
+ },[line.images,searchedPhotos,mediaPlan.photoTarget,visualQuestion,line.content,sceneTopics,scenes,rejectedPhotoUrls,failedPhotoUrls]);
  const [photoPage,setPhotoPage]=useState(0);
  const [showMediaInfo,setShowMediaInfo]=useState(false);
  const [showVideo,setShowVideo]=useState(false);

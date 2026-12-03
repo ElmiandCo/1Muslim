@@ -61,7 +61,8 @@ test("real photos hydrate concurrently, but a blank source is never a huge full 
  assert.match(provider,/expires:Date\.now\(\)\+180_000/);
  assert.match(hook,/const inflight=new Map/);
  assert.match(hook,/if\(running\)return running/);
- assert.match(hook,/decision\.topics\.slice\(0,4\)/);
+ assert.match(hook,/decision\.topics\.slice\(0,10\)/);
+ assert.match(hook,/Math\.min\(3,subjects\.length\)/);
  assert.match(hook,/encodeURIComponent\(subject\)/);
  assert.doesNotMatch(hook,/encodeURIComponent\(question\)/);
  assert.match(component,/\.\.\.hudHudImageTopics\(question,line\.content\)\.slice\(1\)/);

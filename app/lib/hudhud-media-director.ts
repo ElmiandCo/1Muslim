@@ -1,5 +1,6 @@
 import {hudHudImageTopics} from "./hudhud-image-subject";
 import {hudHudVerifiedPlaceSubject,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
+import {hudHudPublicTopicsInAnswer} from "./hudhud-public-scene-topics";
 
 export type HudHudMediaPlan={
  subject:string|null;topics:string[];photoTarget:number;videoTarget:number;
@@ -13,7 +14,15 @@ export type HudHudMediaPlan={
  * unrelated media or claim a video exists before it's been checked.
  */
 export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
- const topics=hudHudImageTopics(question,answer);
+ const noImages=/\b(?:no\s+(?:images?|photos?|pictures?)|text[- ]only|without\s+(?:images?|photos?|pictures?))\b/i.test(question);
+ const exactVerse=/\b(?:recite|quote)\b.*\b(?:verse|ayah|surah|qur.?an)\b/i.test(question);
+ const privateInfo=/\b(?:private|confidential|password|account\s+(?:number|details)|medical\s+records?)\b/i.test(question);
+ const original=noImages?[]:hudHudImageTopics(question,answer);
+ // Keep high-precision existing search queries (rocket nozzle, car model,
+ // specific landmark) FIRST; append only fixed public narration topics.
+ const publicTopics=noImages||exactVerse||privateInfo?[]:
+  hudHudPublicTopicsInAnswer(answer,12).map(topic=>topic.query);
+ const topics=[...new Set([...original,...publicTopics])].slice(0,12);
  const subject=topics[0]||null;
  const wordCount=answer.trim().split(/\s+/).filter(Boolean).length;
  const narrative=(question+" "+answer).slice(0,1800);
@@ -74,7 +83,7 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
  // A video must be requested explicitly or grounded in a named Prophet story.
  const videoTarget=videoSubject?2:subject&&videoRequested?
   /\b(?:videos|clips|episodes|documentaries)\b/i.test(question)?3:1:0;
- return {subject,topics:topics.slice(0,10),photoTarget,videoTarget,videoRequested,showGallery:photoTarget>3,videoSubject};
+ return {subject,topics:topics.slice(0,12),photoTarget,videoTarget,videoRequested,showGallery:photoTarget>3,videoSubject};
 }
 
 export type HudHudMediaDescription={title:string;source?:string};

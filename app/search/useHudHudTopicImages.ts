@@ -6,6 +6,7 @@ import {planHudHudMedia} from "../lib/hudhud-media-director";
 import {hudHudCuratedPlacePhotos} from "../lib/hudhud-visual-places";
 import {rankHudHudImageResults} from "../../lib/server/hudhud-image-rank";
 import {hudHudSourceMatchesSubject} from "../lib/hudhud-media-relevance";
+import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "../lib/hudhud-public-scene-topics";
 import type {ImageSearchResponse} from "../../lib/server/one-muslim-image-search";
 
 const cache=new Map<string,{time:number;images:HudHudImage[]}>();
@@ -56,9 +57,10 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  // Warm a public topic's browser images in parallel with the first AI answer.
  // Only normalized topic labels leave this component, never private free text.
  // Limit concurrent provider requests; one exact keyword can already
- // return up to 24 photos. Four subjects cover the main answer and 3 beats
- // without exhausting a visitor's image quota in a single narration.
- const subjects=hasVerifiedImages||curated.length?[]:decision.topics.slice(0,4);
+ // return up to 24 photos. Up to ten public narration subjects are queued,
+ // with at most THREE network fetches active at once; identical searches
+ // still share the existing in-flight and three-minute result caches.
+ const subjects=hasVerifiedImages||curated.length?[]:decision.topics.slice(0,10);
  const imageLimit=decision.photoTarget;
  const key=subjects.join("|")+"|"+imageLimit;
  const [data,setData]=useState<{key:string;images:HudHudImage[]}>({key:"",images:[]});
@@ -82,19 +84,30 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
    }
    setData({key,images:combined});
   };
-  subjects.forEach((subject,index)=>{
-   void sourcePhotos(subject).then(found=>{
-    if(!active)return;
-    let images=found.slice(0,imageLimit);
-    // For later beats, a photo must genuinely name that subject, rather
-    // than simply match the umbrella topic (Toyota != Toyota Supra).
-    if(index>0)images=images.filter(photo=>
-     hudHudSourceMatchesSubject(photo.title,subject));
-    results[index]=images;publish();
-   }).catch(()=>{
-    if(active){results[index]=[];publish()}
-   });
-  });
+  let cursor=0;
+  const worker=async()=>{
+   while(active){
+    const index=cursor++;
+    if(index>=subjects.length)return;
+    const subject=subjects[index];
+    try{
+     const found=await sourcePhotos(subject);
+     if(!active)return;
+     let images=found.slice(0,imageLimit);
+     // Later beats still require source-caption evidence for that keyword.
+     if(index>0){
+      const publicTopic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(topic=>topic.query===subject);
+      images=images.filter(photo=>publicTopic?
+       publicTopic.caption.test(photo.title):
+       hudHudSourceMatchesSubject(photo.title,subject));
+     }
+     results[index]=images;publish();
+    }catch{
+     if(active){results[index]=[];publish()}
+    }
+   }
+  };
+  void Promise.all(Array.from({length:Math.min(3,subjects.length)},()=>worker()));
   return()=>{active=false};
  // Only a change to actual subject or the media budget triggers new searches.
  },[key]);

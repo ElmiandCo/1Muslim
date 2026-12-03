@@ -1,6 +1,7 @@
 import type {ImageSearchResult} from "./one-muslim-image-search";
 import {hudHudPhotoRespectsUserSpecifications,hudHudCarBrandMatches} from "../../app/lib/hudhud-media-relevance";
 import {hudHudFootwearPhotoMatches} from "../../app/lib/hudhud-footwear-visuals";
+import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "../../app/lib/hudhud-public-scene-topics";
 
 /** Ranking of actual provider-backed images, never generated approximations.
  * Query-caption agreement wins over stock origin, pixel count or provider order.
@@ -25,6 +26,9 @@ function matchingTerm(term:string,haystack:string):boolean{
 }
 export function rankHudHudImageResults(items:ImageSearchResult[],query:string):ImageSearchResult[]{
  const terms=tokens(query);
+ // Only exact, in-source PUBLIC allowlisted queries can use the specific
+ // caption alias instead of vague multi-token overlap requirements.
+ const publicTopic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(topic=>topic.query===query);
  if(!terms.length)return items.slice(0,15);
  const specific=terms.some(t=>/^\d{4}$/.test(t))||terms.length>=3;
  // A precise public model or unusual multi-object composition must not
@@ -45,10 +49,15 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
   const area=(item.width||0)*(item.height||0);
   // Relevance is mandatory; for precise subjects require multiple matching
   // tokens so a yellow Mercedes is never offered as a white Range Rover.
-  const relevant=overlap>0&&yearMatch&&accurateColor
-   &&(!specific||overlap>=Math.min(2,terms.length))
-   &&(terms.length<3||overlap>=Math.ceil(terms.length*.5))
-   &&(!exactCombination||overlap===terms.length);
+  const aliasMatches=Boolean(publicTopic?.caption.test(item.title));
+  const relevant=yearMatch&&accurateColor&&(
+   // A truthful "Bee close-up" title must not require provider filler like
+   // "flower pollination nature" to become valid; similarly butterfly plurals.
+   (aliasMatches&&!exactCombination)||
+   (overlap>0&&(!specific||overlap>=Math.min(2,terms.length))
+    &&(terms.length<3||overlap>=Math.ceil(terms.length*.5))
+    &&(!exactCombination||overlap===terms.length))
+  );
   const score=titleOverlap*65+overlap*40+(overlap===terms.length?85:0)
    +(area>=2_000_000?28:area>=900_000?20:area>=400_000?9:0)
    +(publicPhoto.test(source)?18:0)-(stock.test(source)?110:0)-index*.015;

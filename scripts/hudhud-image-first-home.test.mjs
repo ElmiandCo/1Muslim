@@ -96,11 +96,12 @@ test("signed-in Search Home gets the exact same sourced slideshow, per-scene aud
  assert.doesNotMatch(route,/Swipe to see more, or tap one for details/);
 });
 
-test("a later narration beat retains the preceding sourced image, never the idle gallery",()=>{
+test("a later narration beat reuses only a matching sourced image, never an unrelated earlier topic",()=>{
  const stack=read("app/search/SearchHudHudCardStack.tsx");
+ assert.match(stack,/const beatSubject=scene\?\.narration\?hudHudPublicBeatFocus/);
  assert.match(stack,/const recentBeatPhoto=sceneIndex>=0\?/);
- assert.match(stack,/scenePhotos\.slice\(0,sceneIndex\+1\)\.reverse\(\)\.find\(Boolean\)/);
- assert.match(stack,/recentBeatPhoto\|\|sourceImages\[0\]\|\|null/);
+ assert.match(stack,/beatSubject\.caption\.test\(photo\.title\)/);
+ assert.match(stack,/beatSubject\?null:sourceImages\[0\]/);
  assert.match(stack,/const imageUrl=hasReply\?photoUrl:galleryPhoto\.imageUrl/);
  assert.match(stack,/data-has-reply=\{hasReply\?"true":"false"\}/);
  assert.match(stack,/shcPhotoFallback shcBirdFallback/);
