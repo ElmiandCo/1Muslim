@@ -1,0 +1,108 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {
+ hudHudScreenMediaSeries,hudHudScreenTitles,hudHudScreenPosterTopics,
+ hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches
+} from "../app/lib/hudhud-screen-media.ts";
+import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
+
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+const q="Show me the Avengers movies chronologically";
+const answer=[
+ "**1. The Avengers (2012)**",
+ "- Iron Man, Captain America, Thor, and Hulk unite.",
+ "**2. Avengers: Age of Ultron (2015)**",
+ "- The heroes fight Ultron.",
+ "**3. Avengers: Infinity War (2018)**",
+ "- The Avengers confront Thanos.",
+ "**4. Avengers: Endgame (2019)**",
+ "- The Avengers face the aftermath."
+].join("\n");
+const result=(title,index)=>({
+ title,pageUrl:"https://example.org/movie-posters/"+index,
+ imageUrl:"https://images.example.org/"+index+".jpg",
+ thumbnailUrl:"https://images.example.org/thumbnail-"+index+".jpg",
+ source:"example.org",width:1200,height:1800
+});
+const posters=[
+ result("Marvel The Avengers 2012 movie poster",1),
+ result("Marvel Avengers Age of Ultron 2015 official movie poster",2),
+ result("Marvel Avengers Infinity War 2018 movie poster",3),
+ result("Marvel Avengers Endgame 2019 movie poster",4),
+ result("Marvel Avengers Endgame Funko toy",5),
+ result("Marvel Spider-Man 2021 movie poster",6)
+];
+
+test("natural movie-list question becomes a bounded public franchise topic without hardcoding",()=>{
+ assert.equal(hudHudScreenMediaSeries(q),"Avengers");
+ assert.equal(hudHudScreenMediaSeries("What are the Lord of the Rings movies in order?"),"Lord of the Rings");
+ assert.equal(hudHudScreenMediaSeries("Show me the Harry Potter films"),"Harry Potter");
+ assert.equal(hudHudScreenMediaSeries("how are movies made?"),null);
+ assert.equal(hudHudScreenMediaSeries("What are the best movies?"),null);
+ assert.equal(hudHudScreenMediaSeries("Show me movies from my private family account"),null);
+ assert.equal(hudHudScreenMediaSeries("Show me the Avengers movies without images"),null);
+ assert.equal(hudHudScreenMediaSeries("Show me Prophet Muhammad movies"),null);
+});
+
+test("every actually narrated numbered film has its own factual poster keyword",()=>{
+ const titles=hudHudScreenTitles(q,answer);
+ assert.deepEqual(titles.map(t=>[t.title,t.year]),[
+  ["The Avengers","2012"],["Avengers: Age of Ultron","2015"],
+  ["Avengers: Infinity War","2018"],["Avengers: Endgame","2019"]
+ ]);
+ assert.equal(answer.slice(titles[0].start).startsWith("The Avengers"),true);
+ const topics=hudHudScreenPosterTopics(q,answer);
+ assert.deepEqual(topics,[
+  "Avengers movie poster","The Avengers 2012 movie poster",
+  "Avengers: Age of Ultron 2015 movie poster",
+  "Avengers: Infinity War 2018 movie poster",
+  "Avengers: Endgame 2019 movie poster"
+ ]);
+ assert.deepEqual(hudHudScreenPosterSubject(topics[3]),
+  {title:"Avengers: Infinity War",year:"2018"});
+});
+
+test("movie poster source-caption rejects another installment, film or merchandise",()=>{
+ const first={title:"The Avengers",year:"2012"};
+ assert.equal(hudHudScreenPosterCaptionMatches(posters[0].title,first),true);
+ assert.equal(hudHudScreenPosterCaptionMatches("The Avengers official movie poster",first),true);
+ assert.equal(hudHudScreenPosterCaptionMatches(posters[1].title,first),false);
+ assert.equal(hudHudScreenPosterCaptionMatches(posters[3].title,first),false);
+ assert.equal(hudHudScreenPosterCaptionMatches(posters[3].title,{title:"Avengers: Endgame",year:"2019"}),true);
+ assert.equal(hudHudScreenPosterCaptionMatches(posters[4].title,{title:"Avengers: Endgame",year:null}),false);
+ assert.equal(hudHudScreenPosterCaptionMatches(posters[5].title,{title:"The Avengers",year:null}),false);
+});
+
+test("real Brave poster ranking and narrated scene use exact source/year, not title-word overlap",()=>{
+ const {subject,director,rank,relevance,visualTrack,spokenPhotos}=hudHudMediaTestModules();
+ assert.deepEqual(subject.hudHudImageTopics(q,answer),hudHudScreenPosterTopics(q,answer));
+ assert.ok(director.planHudHudMedia(q,answer).topics.includes("Avengers: Endgame 2019 movie poster"));
+ assert.deepEqual(rank.rankHudHudImageResults(posters,
+  "The Avengers 2012 movie poster").map(item=>item.title),[posters[0].title]);
+ assert.deepEqual(rank.rankHudHudImageResults(posters,
+  "Avengers: Endgame 2019 movie poster").map(item=>item.title),[posters[3].title]);
+ assert.equal(relevance.hudHudPhotoIsRelevant(posters[0].title,q,"**1. The Avengers (2012)**\nIron Man joins Thor."),true);
+ assert.equal(relevance.hudHudPhotoIsRelevant(posters[3].title,q,"**1. The Avengers (2012)**\nIron Man joins Thor."),false);
+ assert.equal(relevance.hudHudPhotoIsRelevant(posters[3].title,q,"**4. Avengers: Endgame (2019)**\nThe finale."),true);
+ const cues=visualTrack.hudHudVisualKeywordCues(q,answer,20);
+ assert.equal(cues.filter(cue=>cue.query.endsWith("movie poster")).length,4);
+ assert.equal(spokenPhotos.hudHudPhotoMatchesSpokenCue(posters[3].title,
+  cues.find(cue=>cue.query.startsWith("Avengers: Endgame"))),true);
+ assert.equal(spokenPhotos.hudHudPhotoMatchesSpokenCue(posters[1].title,
+  cues.find(cue=>cue.query.startsWith("Avengers: Endgame"))),false);
+});
+
+test("shared Home, fullscreen director, Brave provider and regression loader remain connected",()=>{
+ const hook=read("app/search/useHudHudTopicImages.ts");
+ const layered=read("app/components/HudHudLayeredPresentation.tsx");
+ const stack=read("app/search/SearchHudHudCardStack.tsx");
+ const provider=read("lib/server/one-muslim-image-search.ts");
+ assert.match(hook,/\/api\/web-search\/images\?q=/);
+ assert.match(layered,/screenPosterStory/);
+ assert.match(layered,/useHudHudTopicImages/);
+ assert.match(stack,/selectHudHudNarratedPhoto/);
+ assert.match(provider,/BRAVE_SEARCH_API_KEY/);
+ assert.match(provider,/safesearch","strict"/);
+ assert.doesNotMatch(read("app/lib/hudhud-screen-media.ts"),/BRAVE_SEARCH_API_KEY|process\.env|localStorage|window\./);
+});
