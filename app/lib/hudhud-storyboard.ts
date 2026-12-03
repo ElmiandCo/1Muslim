@@ -87,7 +87,7 @@ export function planHudHudSpokenPassages(fullText:string):HudHudSelectedPassage[
  // Keep every original character in order; never truncate or paraphrase a list
  // just to satisfy a fixed three-slide template.
  const itemMarkers=[...source.matchAll(/(?:^|\n)\s*(?:[-*]\s*)?(?:\*{1,2})?(\d{1,2})[.)]\s+/gm)];
- if(itemMarkers.length>=2&&itemMarkers.length<=18){
+ if(itemMarkers.length>=2&&itemMarkers.length<=40){
   const starts=itemMarkers.map(match=>(match.index||0)+(match[0].startsWith("\n")?1:0));
   if(starts[0]>0)starts.unshift(0);
   const points:HudHudSelectedPassage[]=[];
@@ -106,7 +106,7 @@ export function planHudHudSpokenPassages(fullText:string):HudHudSelectedPassage[
   .map(match=>(match.index||0)+(match[0].startsWith("\n")?1:0));
  const breaks=bullet.length>=2?bullet:
   [...source.matchAll(/\n[ \t]*\n/g)].map(match=>(match.index||0)+match[0].length);
- if(breaks.length>=2&&breaks.length<=17){
+ if(breaks.length>=2&&breaks.length<=40){
   const begins=breaks[0]>0?[0,...breaks]:breaks;
   const separate:HudHudSelectedPassage[]=[];
   for(let i=0;i<begins.length;i++){
@@ -126,12 +126,14 @@ export function planHudHudSpokenPassages(fullText:string):HudHudSelectedPassage[
   return [{start,end:start+text.length,text}];
  }).filter(part=>part.text.length>=3);
  if(parts.length<3||source.length<145)return [];
- // Default: three source-exact chapters (opening, explanation, conclusion).
- // Four or five for longer answers. Every original sentence remains narrated;
- // the voice director can speak this track as ONE take when <=1800 characters.
+ // Short explanations keep three source-exact chapters. Richer, longer
+ // explanations deserve 5–12 real information chapters, which the act
+ // director labels as 5–10 deep lessons plus their intro/outro. Every
+ // original sentence in the bounded response remains narrated.
  // Group by approximate length without breaking a sentence or dropping context.
- if(source.length<=4500&&parts.length>=3){
-  const target=Math.min(parts.length,source.length<1550?3:source.length<2600?4:5);
+ if(source.length<=7000&&parts.length>=3){
+  const target=Math.min(parts.length,source.length<1550?3:
+   source.length<2600?5:source.length<3800?8:12);
   const chapters:HudHudSelectedPassage[]=[];
   let from=0;
   for(let group=0;group<target;group++){
