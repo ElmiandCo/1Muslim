@@ -1,7 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import {useHudHudGuestVoiceCaption} from "../lib/use-hudhud-guest-voice-caption";
-import {hudHudGuestSecondWaitParts} from "../lib/hudhud-guest-voice-caption";
 import "./hudhud-guest-live-voice.css";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar} from "../lib/hudhud-storyboard";
@@ -184,6 +183,9 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
   <SearchHudHudCardStack line={line} question={line||thinking||error?activeQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
     speaking={speaking} preparing={thinking} playbackPaused={paused}
+    listening={dictation.active} liveTranscript={dictation.caption.visible?dictation.caption.text:""}
+    liveSecondWait={dictation.caption.secondWait}
+    onCommandCenterTap={()=>{if(!dictation.active)dictation.toggle()}}
     forceCommandCenter allowCardDrag={false}
     editorial onPause={toggle} onStopForReset={stop} onReset={()=>{
      stop();lastLine.current=null;setLine(null);setStoryboard(null);
@@ -200,12 +202,6 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
     onIdlePhotoQuery={topic=>setVoiceRequest({text:topic,id:++voiceSequence.current,origin:requestId})}
     introText="Assalamu alaykum! I'm HudHud. What would you like to explore?"/>
   <div className="dsGuestLiveVoice" role="group" aria-label="HudHud live speech input">
-   <div className={"dsGuestLiveWords"+(dictation.caption.visible?" isVisible":"")}>
-    {dictation.caption.secondWait?(()=>{
-      const parts=hudHudGuestSecondWaitParts(dictation.caption.text);
-      return <span>{parts.before}<mark>{parts.red}</mark>{parts.after}</span>;
-    })():dictation.caption.text}
-   </div>
    <button type="button" className={"dsGuestLiveMic"+(dictation.active?" isListening":"")}
     onClick={dictation.toggle} aria-pressed={dictation.active}
     aria-label={dictation.active?"Pause HudHud guest microphone":"Enable HudHud guest microphone"}
