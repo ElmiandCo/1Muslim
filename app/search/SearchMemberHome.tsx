@@ -693,7 +693,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(!voiceOnRef.current||!lastSpokenText.current)return;
   const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));player.prime();
   if(homeImageReply.current){
-   playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index);
+   playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index,homeStoryboard?.sceneIndex??0);
   }else say(lastSpokenText.current);
  };
  const onReply=(answer:string,line:HudHudLine,index:number)=>{
@@ -952,7 +952,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
    {!createdImage&&<SearchHudHudCardStack line={cardReply} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} errorMessage={answerFailure} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} speaking={speaking} listening={listening}
      preparing={thinking} night={night} editorial question={thinking&&cardReply?presentationQuestion:request?.query||""}
-     onPause={toggleHomeStory} playbackPaused={storyPaused} onDescribeMedia={description=>say(description)} onPlayFrom={sceneIndex=>{
+     onPause={toggleHomeStory} playbackPaused={storyPaused} onDescribeMedia={description=>say(description)}
+     onSelectSlide={sceneIndex=>{
+       stopAudio();
+       setHomeStoryboard(previous=>previous?{...previous,sceneIndex,activeChar:-1,playing:false}:previous);
+     }}
+     onPlayFrom={sceneIndex=>{
        if(!homeImageReply.current)return;
        voiceOnRef.current=true;setHudHudVoiceEnabled(true);setVoiceOn(true);soundIntroGate.current=false;
        const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));player.prime();
