@@ -47,6 +47,7 @@ export default function SearchGuestLanding({
  const submit=(event:FormEvent<HTMLFormElement>)=>{
   event.preventDefault();
   if(isHudHudGameLaunchRequest(value)){
+   if(micActive)micToggle.current?.();
    onValueChange("");launchHudHudGame();return;
   }
   if(value.trim())onSubmit();
