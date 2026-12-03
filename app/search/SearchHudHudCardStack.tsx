@@ -20,6 +20,7 @@ import "./search-magnetic-home.css";
 import "./search-fixed-home-media.css";
 import "./search-command-center-resize.css";
 import "./search-hudhud-live-words.css";
+import "./search-hudhud-cinematic-return.css";
 
 type Props={
   line?:HudHudLine|null;
@@ -30,6 +31,8 @@ type Props={
   welcomeActive?:boolean;
   closingIllustration?:{src:string;title:string}|null;
   storyboard?:HudHudStoryboardPlayback|null;
+  /** Emitted only by a fully finished, uncancelled storyboard run. */
+  completedPresentation?:{line:HudHudLine;at:number}|null;
   speaking?:boolean;
   listening?:boolean;
   preparing?:boolean;
@@ -88,7 +91,7 @@ function sceneIllustration(text:string){
  * starts voice, or issues AI requests. Both guest and member Home use it.
  */
 export default function SearchHudHudCardStack({
- line=null,errorMessage="",dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,speaking=false,listening=false,preparing=false,liveTranscript="",heardText="",playbackPaused=false,
+ line=null,errorMessage="",dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",heardText="",playbackPaused=false,
  introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",editorial=false,forceCommandCenter=false,allowCardDrag=false,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
@@ -179,7 +182,13 @@ export default function SearchHudHudCardStack({
  };
  const narratedWord=useRef<HTMLSpanElement>(null);
  const manualReadUntil=useRef(0);
- const readerInteracted=()=>{manualReadUntil.current=Date.now()+5000};
+ const autoReturnInteracted=useRef(false);
+ const readerInteracted=()=>{
+  manualReadUntil.current=Date.now()+5000;
+  // Explicit review/scrolling after a finished story keeps that story
+  // available; automated idle return must not interrupt a reader.
+  if(completedPresentation?.line===line)autoReturnInteracted.current=true;
+ };
  // The fee description is an onboarding-only speech. From the first real
  // search onward this exact glass card becomes HudHud's speech/overview box.
  const [searchedBefore,setSearchedBefore]=useState(false);
@@ -245,8 +254,25 @@ export default function SearchHudHudCardStack({
   resetFadeTimer.current=window.setTimeout(()=>{
    resetFadeTimer.current=null;
    onReset?.(); // Clear the presentation, restoring clean white HudHud.
-  },700);
+  },1500);
  };
+ // Do not guess completion from playing=false (also used by Pause, Next,
+ // failed TTS and background tabs). Only the owner audio engine emits this
+ // marker after finishing the actual last narration scene. Leave the final
+ // frame visible for SIX full seconds, then dissolve to the original Home.
+ useEffect(()=>{
+  autoReturnInteracted.current=false;
+ },[line,completedPresentation?.at]);
+ useEffect(()=>{
+  if(!line||!hasReply||completedPresentation?.line!==line||
+   !completedPresentation.at||preparing||speaking||
+   storyboard?.playing||playbackPaused||resetFading)return;
+  const timer=window.setTimeout(()=>{
+   if(document.hidden||autoReturnInteracted.current)return;
+   requestPresentationReset();
+  },6000);
+  return()=>window.clearTimeout(timer);
+ },[line,completedPresentation?.at,hasReply,preparing,speaking,storyboard?.playing,playbackPaused,resetFading]);
 
  // Real HudHud questions, speech and errors ALWAYS supersede an optional
  // membership explanation. A tab is informational, not a voice command.
@@ -426,7 +452,7 @@ export default function SearchHudHudCardStack({
   if(previous&&previous.line===line&&previous.index!==sceneIndex&&previous.text){
    setDepartingScene(previous.text);
    if(departingTimer.current!==null)window.clearTimeout(departingTimer.current);
-   departingTimer.current=window.setTimeout(()=>{setDepartingScene(null);departingTimer.current=null},620);
+   departingTimer.current=window.setTimeout(()=>{setDepartingScene(null);departingTimer.current=null},1200);
   }else if(!line){setDepartingScene(null)}
   previousScene.current={line,index:sceneIndex,text:displayNarration};
  },[line,sceneIndex,displayNarration]);
@@ -470,7 +496,10 @@ export default function SearchHudHudCardStack({
     onTouchCancel={()=>{touchStart.current=null}}>
     {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
     <div className="shcPhotoFloat">
-     {selectedGallery.length>0?
+     {resetFading?<div className="shcHomeReturnPhotos" aria-hidden="true">
+       {photoUrl&&<img className="shcHomeReturnPrevious" src={photoUrl} alt="" referrerPolicy="no-referrer"/>}
+       <img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl} alt="" referrerPolicy="no-referrer"/>
+      </div>:selectedGallery.length>0?
       <div className={"shcTripleGallery"+(galleryPage%2===0?" shcGalleryTallRight":"")}>
        {selectedGallery.map((photo,index)=><button type="button"
         className={"shcGalleryChoice"+(index===0?" shcGalleryTall":"")} key={photo.imageUrl}
@@ -598,6 +627,8 @@ export default function SearchHudHudCardStack({
    </nav>}
  </section>
  {hasReply&&line&&<div className="shcStoryOverlay" data-active={presentationVisible?"true":"false"}
+   onPointerDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
+   onKeyDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
    aria-hidden={!presentationVisible}>
    <HudHudLayeredPresentation line={line} question={question} storyboard={storyboard} closingIllustration={closingIllustration} cardDrag={drag} allowCardDrag={allowCardDrag}
     speaking={speaking} listening={listening} playbackPaused={playbackPaused}
