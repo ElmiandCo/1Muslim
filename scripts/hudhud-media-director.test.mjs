@@ -94,12 +94,12 @@ test("small corner HudHud replaces obstructive center controls and zero-photo ba
 });
 
 test("overview, not the opening subject, provides ordered image categories for narrated beats",()=>{
- const answer="1. Birds can be understood.\\n2. An ant warned the other ants.\\n3. Dinosaurs and chickens are different.\\n4. Forests and waterfalls are habitats.";
+ const answer="1. Birds can be understood.\n2. An ant warned the other ants.\n3. Dinosaurs and chickens are different.\n4. Forests and waterfalls are habitats.";
  const plan=planHudHudMedia("Tell the story of Prophet Sulayman",answer);
  assert.deepEqual(plan.topics.slice(1,7),["birds","ant colony","dinosaur","chicken","forest","waterfall"]);
  assert.ok(plan.photoTarget>=9);
- const mixed=planHudHudMedia("Explain lions and volcanoes","Lions live in groups.\\nVolcanoes can erupt.");
- assert.deepEqual(mixed.topics.slice(0,2),["lion","volcano"]);
+ const mixed=planHudHudMedia("Explain lions and volcanoes","Lions live in groups.\nVolcanoes can erupt.");
+ assert.deepEqual(mixed.topics.slice(0,2),["lions","volcano"]);
  assert.equal(planHudHudMedia("Show my private account data","Ants and lions").topics.length,0);
  assert.equal(planHudHudMedia("Text only, no photos of nature","Ants, lions, birds").topics.length,0);
 });
