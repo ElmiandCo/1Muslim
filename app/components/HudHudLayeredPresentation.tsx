@@ -436,11 +436,12 @@ export default function HudHudLayeredPresentation({
  const verseKey=verseData?.key||"";
  const verseAudio=useRef<HTMLAudioElement|null>(null);
  const [verseReciting,setVerseReciting]=useState(false);
+ const [verseRepeating,setVerseRepeating]=useState(false);
  const [verseAudioUrl,setVerseAudioUrl]=useState<string|null>(null);
  const [verseAudioError,setVerseAudioError]=useState(false);
  useEffect(()=>{
   verseAudio.current?.pause();verseAudio.current=null;
-  setVerseReciting(false);setVerseAudioUrl(null);setVerseAudioError(false);
+  setVerseReciting(false);setVerseRepeating(false);setVerseAudioUrl(null);setVerseAudioError(false);
   if(!verseKey)return;
   const match=/^(\d{1,3}):(\d{1,3})$/.exec(verseKey);
   if(!match)return;
@@ -466,12 +467,18 @@ export default function HudHudLayeredPresentation({
   // Start on the tap: Safari can reject playback after an async fetch.
   const url=verseAudioUrl||
    "https://cdn.islamic.network/quran/audio/128/ar.alafasy/"+match[1]+"/"+match[2]+".mp3";
-  const clip=new Audio(url);clip.preload="auto";verseAudio.current=clip;
+  const clip=new Audio(url);clip.preload="auto";clip.loop=verseRepeating;verseAudio.current=clip;
   setVerseAudioError(false);
   clip.onended=()=>{if(verseAudio.current===clip){verseAudio.current=null;setVerseReciting(false)}};
   clip.onerror=()=>{if(verseAudio.current===clip){verseAudio.current=null;setVerseReciting(false);setVerseAudioError(true)}};
   void clip.play().then(()=>{if(verseAudio.current===clip)setVerseReciting(true)})
    .catch(()=>{if(verseAudio.current===clip){verseAudio.current=null;setVerseReciting(false);setVerseAudioError(true)}});
+ };
+ const toggleVerseRepeat=()=>{
+  // Repeat preference never starts audio without a user tap.
+  const next=!verseRepeating;
+  setVerseRepeating(next);
+  if(verseAudio.current)verseAudio.current.loop=next;
  };
  // A real named subject deserves source-backed media. Do not swap
  // its final slide for unverified AI art or HudHud's own bird logo.
@@ -483,6 +490,13 @@ export default function HudHudLayeredPresentation({
  const hasLoadedPicture=Boolean(photo&&(loadedPhotoSrc===photo.src||
   previousPicture?.src));
  const mediaKind=line.profileAvatar?"avatar":verseData?"verse":qibla?"qibla":map?"map":videoMode?"video":showGenerated?"generated":photo&&hasLoadedPicture?"photo":"none";
+ const [quranMorph,setQuranMorph]=useState(false);
+ useEffect(()=>{
+  if(mediaKind==="verse"){setQuranMorph(true);return}
+  if(!quranMorph)return;
+  const finish=window.setTimeout(()=>setQuranMorph(false),1000);
+  return()=>window.clearTimeout(finish);
+ },[mediaKind,quranMorph]);
  // The companion's personality is a brief DECORATIVE reaction to supported
  // narration, never an evidence image, a guessed user's mood or an extra
  // slide. Its sole mount is inside the existing media card used by both Home
@@ -608,7 +622,7 @@ export default function HudHudLayeredPresentation({
    }
  };
  const bringForward=(layer:"text"|"media")=>{if(staticHomeMedia)return;setFront(layer);drag.setFront(layer)};
- return <section ref={node=>{if(!cardDrag)ownCardDrag.stageRef.current=node}} className="hldDeck" data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={staticHomeMedia?"text":cardDrag?drag.front:front} data-static-home-media={staticHomeMedia?"true":"false"} data-media={mediaKind} data-inline-photos={inlinePhotos.length?"true":"false"} data-pinned={pinnedPhoto?"true":"false"} data-expanded={mediaExpanded&&mediaKind==="photo"?"true":"false"}
+ return <section ref={node=>{if(!cardDrag)ownCardDrag.stageRef.current=node}} className="hldDeck" data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={staticHomeMedia?"text":cardDrag?drag.front:front} data-static-home-media={staticHomeMedia?"true":"false"} data-media={mediaKind} data-quran-morph={quranMorph?"true":"false"} data-inline-photos={inlinePhotos.length?"true":"false"} data-pinned={pinnedPhoto?"true":"false"} data-expanded={mediaExpanded&&mediaKind==="photo"?"true":"false"}
   data-resting={Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking)} data-visual-always={alwaysVisualStage?"true":"false"} aria-label="HudHud floating image, context and narration cards"
    onTouchStart={touchBegin} onTouchEnd={touchFinish} onTouchCancel={()=>{touchStart.current=null}}
    onKeyDown={keyNav}>
@@ -745,11 +759,13 @@ export default function HudHudLayeredPresentation({
     {!verseData&&imageDescription&&<strong className="hldImageDescription">{imageDescription}</strong>}
     {contextText&&<p className={verseData?"hldVerseContextTranslation":undefined}>{contextText}</p>}
     {verseData?<div className="hldVerseAudioControls">
-      <small>Verified Arabic · {verseData.translation} English translation below the cover</small>
+      <small>Verified Qur’an recitation · English translation in the card above</small>
       <button type="button" className="hldVersePlay" onClick={toggleVerseRecitation}
        aria-label={verseReciting?"Stop Arabic Qur'an recitation":"Hear Arabic Qur'an recitation"}>
        {verseReciting?"Ⅱ Stop recitation":"▶ Hear Arabic"}
       </button>
+      <button type="button" className="hldVerseRepeat" aria-label={verseRepeating?"Turn off repeating Qur’an recitation":"Repeat Qur’an recitation"}
+       aria-pressed={verseRepeating} onClick={toggleVerseRepeat}>↻ Repeat{verseRepeating?" on":""}</button>
       {verseAudioError&&<small role="status">Recitation unavailable. Open Qur'an Library to read.</small>}
      </div>:null}
    </aside>

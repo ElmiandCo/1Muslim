@@ -311,8 +311,8 @@
  * generic mosque/AI-generated historical photo. Arabic precedes translation. */
 .hldQuranArt{position:relative;isolation:isolate;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;
  justify-content:flex-start;gap:5px;padding:clamp(13px,3vw,23px) clamp(15px,4vw,34px);
- background:radial-gradient(ellipse at 50% 12%,#fffef6 0%,#fbf5e5 50%,#e8ddc8 100%);
- border:1px solid #b8a27070;overflow:auto;overscroll-behavior:contain;color:#28463d;
+ background:#fff;
+ border:1px solid rgba(191,157,99,.43);overflow:auto;overscroll-behavior:contain;color:#28463d;
  scrollbar-width:thin;text-align:center}
 .hldQuranArt::before{content:"";position:absolute;inset:9px;pointer-events:none;
  border:1px solid #b49c6947;border-radius:12px}
@@ -534,16 +534,15 @@
  font:740 12px/1.25 system-ui,sans-serif;cursor:pointer;
 }
 .hldDeck .hldVersePlay:focus-visible{outline:3px solid #278f77;outline-offset:2px}
-/* Scripture has its own layout mode: the verified Arabic art is the cover,
-   never buried under English cards. English translation is in the separate
-   narration panel below. The source and Arabic-reciter controls sit between. */
+/* Qur'an keeps the existing media/controls/narration panes. Source-verified
+   English now follows Arabic INSIDE the white reading card. */
 .hldDeck[data-media="verse"]{
  height:clamp(590px,79dvh,810px)!important;min-height:590px!important;
 }
 .hldDeck[data-media="verse"] .hldMedia,
 .hldDeck[data-media="verse"][data-media] .hldMedia{
  position:absolute;top:0;left:0;right:0;width:100%;height:61%;
- border-radius:25px;background:#fdf8eb;
+ border-radius:25px;background:#fff;
  box-shadow:0 16px 35px #4e462222;
 }
 .hldDeck[data-media="verse"] .hldQuranArt{
@@ -558,10 +557,10 @@
  display:block;white-space:normal;overflow-wrap:normal;word-break:normal;
  font-size:clamp(24px,4vw,38px);line-height:1.95;text-wrap:pretty;
 }
-/* The verified translation is provided ONCE, under the Arabic cover,
-   in the existing spoken narration card—not repeated inside the artwork. */
+/* Show verified English and actual translator credit inside the Qur'an card,
+   directly under Arabic; the original speech/narration controls remain. */
 .hldDeck[data-media="verse"] .hldQuranArt .hudVerseEnglish,
-.hldDeck[data-media="verse"] .hldQuranArt .hudVerseTranslationCredit{display:none!important}
+.hldDeck[data-media="verse"] .hldQuranArt .hudVerseTranslationCredit{display:block!important}
 .hldDeck[data-media="verse"] .hldContextCard{
  z-index:5;top:63%;left:2%;width:96%;height:auto;max-height:11%;
  min-height:58px;border:1px solid #dfebe4;
@@ -869,4 +868,155 @@
 @media(max-width:380px){
  .hldDeck[data-static-home-media="true"] .hldSlideNavigator{gap:3px;padding:3px 5px}
  .hldDeck[data-static-home-media="true"] .hldSlideNavigator button{min-width:32px;height:32px}
+}
+
+/* Owner-approved white Qur'an Cards for the EXISTING HudHud layout.
+   Exactly the same media, recitation strip, narration and Command Center
+   positions. Border/proportion morphs last one full second. */
+.hldDeck[data-media="verse"]{
+ transition:height 1000ms cubic-bezier(.2,.76,.22,1),min-height 1000ms cubic-bezier(.2,.76,.22,1)!important;
+}
+.hldDeck[data-media="verse"] .hldMedia,
+.hldDeck[data-media="verse"][data-media] .hldMedia{
+ background:#fff!important;border:1px solid rgba(192,153,91,.44)!important;
+ box-shadow:0 12px 32px rgba(34,54,46,.10)!important;
+ transition:height 1000ms cubic-bezier(.2,.76,.22,1),
+  width 1000ms cubic-bezier(.2,.76,.22,1),
+  border-radius 1000ms cubic-bezier(.2,.76,.22,1),
+  border-color 1000ms ease,box-shadow 1000ms ease,background-color 1000ms ease!important;
+}
+.hldDeck[data-media="verse"] .hldQuranArt{
+ background:#fff!important;color:#1a4a37;
+ border:1px solid rgba(197,162,100,.50)!important;border-radius:22px!important;
+ box-shadow:inset 0 0 0 5px #fff,inset 0 0 0 6px rgba(198,162,98,.22)!important;
+ justify-content:flex-start!important;gap:clamp(7px,1.8vh,16px)!important;
+ padding:clamp(14px,2.6vw,28px) clamp(17px,4.2vw,38px)!important;
+ transition:height 1000ms cubic-bezier(.2,.76,.22,1),
+  width 1000ms cubic-bezier(.2,.76,.22,1),
+  border-radius 1000ms cubic-bezier(.2,.76,.22,1),
+  padding 1000ms cubic-bezier(.2,.76,.22,1),
+  border-color 1000ms ease,box-shadow 1000ms ease,background-color 1000ms ease!important;
+ animation:hldWhiteQuranArrive 1000ms cubic-bezier(.22,.75,.24,1) both;
+}
+@keyframes hldWhiteQuranArrive{
+ from{opacity:.55;transform:translateY(7px) scale(.992)}
+ to{opacity:1;transform:translateY(0) scale(1)}
+}
+.hldDeck[data-media="verse"] .hldQuranArt::before{
+ inset:9px;border:1px solid rgba(195,159,94,.32);border-radius:17px;
+ transition:inset 1000ms ease,border-radius 1000ms ease,border-color 1000ms ease;
+}
+.hldDeck[data-media="verse"] .hldQuranArt .hldQuranKicker{
+ font-family:"Amiri","Noto Naskh Arabic","Traditional Arabic",serif;
+ font-size:clamp(15px,2.8vw,20px);line-height:1.45;color:#4b7360;
+ letter-spacing:0;margin-bottom:0;
+}
+.hldDeck[data-media="verse"] .hldQuranArt .hudVerseCard.hudVerseHero{
+ width:100%;max-width:100%;flex:0 0 auto;margin-block:auto!important;
+ gap:clamp(9px,2.25vh,19px)!important;
+ padding:3px clamp(5px,2vw,15px) 12px!important;text-align:center;
+}
+/* The authoritative reference is already in HudHudVerseCard. It was clipped
+   in older layouts; reveal it only inside the white Qur'an presentation. */
+.hldDeck[data-media="verse"] .hldQuranArt .hudVerseCard.hudVerseHero>.hudVerseAccessLabel{
+ position:relative!important;width:auto!important;height:auto!important;
+ padding:0!important;margin:0!important;overflow:visible!important;
+ clip:auto!important;clip-path:none!important;white-space:normal!important;
+ border:0!important;
+ font:730 clamp(11px,1.9vw,14px)/1.3 system-ui,sans-serif!important;
+ letter-spacing:.14em;color:#33624c!important;text-transform:uppercase;
+}
+.hldDeck[data-media="verse"] .hldQuranArt .hudVerseCard.hudVerseHero>.hudVerseArabic{
+ display:block!important;max-width:100%;width:100%;text-align:center!important;
+ font:650 clamp(28px,5.8vw,43px)/1.95 "Amiri","Noto Naskh Arabic","Traditional Arabic",serif!important;
+ color:#07503a!important;white-space:normal!important;
+ overflow-wrap:normal;word-break:normal;unicode-bidi:plaintext;
+}
+.hldDeck[data-media="verse"] .hldQuranArt .hudVerseCard.hudVerseHero>.hudVerseEnglish{
+ display:block!important;width:100%;max-width:680px;text-align:center!important;
+ font:450 clamp(16px,2.85vw,22px)/1.56 Georgia,serif!important;
+ font-style:normal!important;color:#21453a!important;white-space:normal;overflow-wrap:anywhere;
+}
+.hldDeck[data-media="verse"] .hldQuranArt .hudVerseCard.hudVerseHero>.hudVerseTranslationCredit{
+ display:block!important;width:100%;font:500 11px/1.4 system-ui,sans-serif!important;
+ color:#6b7771!important;text-align:center;
+}
+.hldDeck[data-media="verse"] .hldQuranArt .hudVerseCard.hudVerseHero>em{
+ display:block;font:700 12px/1.4 system-ui,sans-serif!important;
+ color:#276b52!important;text-align:center!important;
+}
+.hldDeck[data-media="verse"] .hldQuranArt .hudVerseCard.hudVerseHero:focus-visible{
+ outline:2px solid #267254;outline-offset:2px;border-radius:13px;
+}
+.hldDeck[data-media="verse"] .hldQuranArt .hudVerseEnglish span.hudWordSpoken{
+ background:rgba(164,215,186,.30);color:#07583f;
+ border-radius:4px;transition:background-color 1000ms ease,color 1000ms ease;
+}
+/* Recitation actions use the existing middle strip, never overlaying Arabic. */
+.hldDeck[data-media="verse"] .hldContextCard{
+ background:rgba(255,255,255,.98)!important;border-color:#e3eae5!important;
+ box-shadow:0 5px 16px rgba(18,46,36,.08)!important;
+ transition:top 1000ms cubic-bezier(.2,.76,.22,1),
+  max-height 1000ms cubic-bezier(.2,.76,.22,1),
+  border-radius 1000ms cubic-bezier(.2,.76,.22,1),
+  border-color 1000ms ease,box-shadow 1000ms ease!important;
+}
+.hldDeck[data-media="verse"] .hldVerseAudioControls{gap:7px!important;justify-content:flex-start!important}
+.hldDeck[data-media="verse"] .hldVerseAudioControls>small:first-child{font-size:10px;line-height:1.4;flex-basis:100%}
+.hldDeck[data-media="verse"] .hldVersePlay{background:#126047;color:#fff;border-color:#126047}
+.hldDeck[data-media="verse"] .hldVerseRepeat{
+ min-height:36px;padding:7px 13px;border:1px solid #bad1c6;
+ border-radius:999px;background:#fff;color:#245947;
+ font:740 12px/1.25 system-ui,sans-serif;cursor:pointer;
+}
+.hldDeck[data-media="verse"] .hldVerseRepeat[aria-pressed="true"]{background:#e4f4ea;border-color:#23805b}
+.hldDeck[data-media="verse"] .hldVerseRepeat:focus-visible{outline:3px solid #278f77;outline-offset:2px}
+@media(max-width:650px){
+ .hldDeck[data-media="verse"] .hldQuranArt{padding:12px 14px 16px!important;border-radius:19px!important}
+ .hldDeck[data-media="verse"] .hldQuranArt .hudVerseCard.hudVerseHero>.hudVerseArabic{
+  font-size:clamp(27px,7.8vw,38px)!important;line-height:1.85!important
+ }
+ .hldDeck[data-media="verse"] .hldQuranArt .hudVerseCard.hudVerseHero>.hudVerseEnglish{
+  font-size:clamp(15px,4.1vw,19px)!important;line-height:1.58!important
+ }
+ .hldDeck[data-media="verse"] .hldVerseAudioControls>small:first-child{display:none}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .hldDeck[data-media="verse"],
+ .hldDeck[data-media="verse"] :is(.hldMedia,.hldQuranArt,.hldContextCard),
+ .hldDeck[data-media="verse"] .hldQuranArt::before,
+ .hldDeck[data-media="verse"] .hldQuranArt .hudWordSpoken{transition:none!important;animation:none!important}
+}
+@media(forced-colors:active){
+ .hldDeck[data-media="verse"] .hldQuranArt,
+ .hldDeck[data-media="verse"] .hldMedia,
+ .hldDeck[data-media="verse"] .hldVerseRepeat{
+  background:Canvas!important;color:CanvasText!important;border:2px solid CanvasText!important
+ }
+}
+
+/* Preserve the one-second border and container-proportion interpolation when
+   moving BACK from a Qur'an slide to a normal photo/video scene. This flag
+   remains for one second after leaving verse mode; other scenes are untouched. */
+.hldDeck[data-quran-morph="true"]{
+ transition:height 1000ms cubic-bezier(.2,.76,.22,1),
+  min-height 1000ms cubic-bezier(.2,.76,.22,1)!important;
+}
+.hldDeck[data-quran-morph="true"] .hldMedia{
+ transition:height 1000ms cubic-bezier(.2,.76,.22,1),
+  width 1000ms cubic-bezier(.2,.76,.22,1),
+  border-radius 1000ms cubic-bezier(.2,.76,.22,1),
+  border-color 1000ms ease,box-shadow 1000ms ease,
+  background-color 1000ms ease!important;
+}
+.hldDeck[data-quran-morph="true"] .hldContextCard{
+ transition:top 1000ms cubic-bezier(.2,.76,.22,1),
+  max-height 1000ms cubic-bezier(.2,.76,.22,1),
+  border-radius 1000ms cubic-bezier(.2,.76,.22,1)!important;
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .hldDeck[data-quran-morph="true"],
+ .hldDeck[data-quran-morph="true"] :is(.hldMedia,.hldContextCard){
+  transition:none!important;animation:none!important;
+ }
 }
