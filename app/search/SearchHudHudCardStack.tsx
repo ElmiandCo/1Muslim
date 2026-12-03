@@ -9,6 +9,8 @@ import {hudHudLiveWords} from "../lib/hudhud-live-words";
 import {HUDHUD_COMPLETED_STORY_HOLD_MS,HUDHUD_CINEMATIC_IMAGE_FADE_MS,hudHudMayRestoreOriginal} from "../lib/hudhud-cinematic-timing";
 import {chooseHudHudAmbientVisual} from "../lib/hudhud-presenter-plan";
 import {HOME_GALLERY_PHOTOS,safeGalleryUrl} from "./search-home-gallery-data";
+import {useHomeInterestReel} from "./useHomeInterestReel";
+import type {InterestSlide} from "./home-interest-engine";
 import {useHudHudTopicImages} from "./useHudHudTopicImages";
 import {selectHudHudNarratedPhoto} from "../lib/hudhud-narrated-scene-photo";
 import {hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
@@ -57,6 +59,8 @@ type Props={
   /** Immediately silence narration when the movie Reset button is pressed. */
   onStopForReset?:()=>void;
   onDescribeMedia?:(description:string)=>void;
+  /** Optional tap-through from an idle slide to an actual search. */
+  onIdlePhotoQuery?:(query:string)=>void;
 };
 
 /** The three intended tiers are informational until verified Stripe checkout
@@ -93,7 +97,7 @@ function sceneIllustration(text:string){
  */
 export default function SearchHudHudCardStack({
  line=null,errorMessage="",dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",heardText="",playbackPaused=false,
- introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",editorial=false,forceCommandCenter=false,allowCardDrag=false,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia
+ introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",editorial=false,forceCommandCenter=false,allowCardDrag=false,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia,onIdlePhotoQuery
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
  const [selectedPlan,setSelectedPlan]=useState(0);
@@ -206,15 +210,11 @@ export default function SearchHudHudCardStack({
  // Manual story review is controlled solely by membershipChoice; no duplicate state.
  const [galleryPage,setGalleryPage]=useState(0);
  const [promotedPhoto,setPromotedPhoto]=useState<{sceneIndex:number;photo:NonNullable<HudHudLine["images"]>[number]}|null>(null);
- // Rotate the *existing* Explore photographs only on the idle membership deck.
- // Answer/storyboard media and tier-card placement remain untouched.
- const [galleryCycle,setGalleryCycle]=useState({current:-1,previous:-1});
- // Idle Home starts with a different real photo each visit. The static tier
- // illustration remains fallback only during first hydration.
- useEffect(()=>{
-  const index=Math.floor(Math.random()*HOME_GALLERY_PHOTOS.length);
-  setGalleryCycle({current:index,previous:-1});
- },[]);
+ // A private reel replaces ONLY idle imagery: narration, tier cards, and
+ // Command Center keep their existing geometry and behavior.
+ const [galleryCycle,setGalleryCycle]=useState<{current:number;previous:InterestSlide|null}>({current:0,previous:null});
+ const previousIdlePhoto=useRef<InterestSlide|null>(null);
+ const lastIdleInteraction=useRef(0);
  const touchStart=useRef<{x:number;y:number}|null>(null);
  const [speechEcho,setSpeechEcho]=useState("");
  const [speechEchoVisible,setSpeechEchoVisible]=useState(false);
@@ -301,12 +301,12 @@ export default function SearchHudHudCardStack({
  // the choice can still be reversed with "Review HudHud's story".
  // A future Settings preference can make this optional; no persisted toggle
  // or payment/access behavior is introduced in this release.
- // The Home image changes once on landing and otherwise waits for a swipe.
+ // Slow auto-rotation and manual swipes share the same sourced deck.
  const cycleIdlePhoto=(direction:number)=>{
-  const count=HOME_GALLERY_PHOTOS.length;
+  const count=gallerySlides.length;
   if(!count)return;
-  setGalleryCycle(old=>({current:(Math.max(0,old.current)+direction+count)%count,
-   previous:old.current}));
+  setGalleryCycle(old=>({current:(old.current+direction+count)%count,
+   previous:gallerySlides[old.current%count]||null}));
  };
  const plan=MEMBERSHIPS[selectedPlan]??MEMBERSHIPS[0];
  useEffect(()=>{if(commandScroll.current)commandScroll.current.scrollTop=0},[openedOffer]);
@@ -396,9 +396,30 @@ export default function SearchHudHudCardStack({
  const illustration=HOME_GALLERY_PHOTOS.find(photo=>photo.topic===plan.photo)??HOME_GALLERY_PHOTOS[0];
  const ambient=chooseHudHudAmbientVisual(hasReply?(line?.content||narration):plan.atmosphere);
  // No unrelated landscape is substituted for a missing topic photograph.
- const galleryPhoto=galleryCycle.current<0?illustration:HOME_GALLERY_PHOTOS[galleryCycle.current]||illustration;
- const previousGalleryUrl=galleryCycle.previous<0?null:
-  HOME_GALLERY_PHOTOS[galleryCycle.previous]?.imageUrl||null;
+ const gallerySlides=useHomeInterestReel({scope:dragStorageKey,question,
+  watchedPhoto:hasReply&&currentPhoto&&photoUrl&&safeGalleryUrl(currentPhoto.pageUrl)?{
+   title:currentPhoto.title||"Relevant source photograph",imageUrl:photoUrl,
+   pageUrl:currentPhoto.pageUrl,source:currentPhoto.source||"Web image",topic:question}:null,
+  sceneIndex,answerId:line?.content||"",idle:!hasReply&&!preparing&&!speaking&&!listening});
+ const galleryPhoto=gallerySlides[galleryCycle.current%gallerySlides.length]||illustration;
+ const previousGalleryUrl=galleryCycle.previous?.imageUrl||null;
+ // A newly hydrated search photo should dissolve rather than flash.
+ useEffect(()=>{
+  if(previousIdlePhoto.current&&previousIdlePhoto.current.imageUrl!==galleryPhoto.imageUrl){
+   const old=previousIdlePhoto.current;
+   setGalleryCycle(state=>({...state,previous:old}));
+  }
+  previousIdlePhoto.current=galleryPhoto;
+ },[galleryPhoto.imageUrl]);
+ useEffect(()=>{
+  if(hasReply||preparing||speaking||listening||playbackPaused)return;
+  const timer=window.setInterval(()=>{
+   if(document.hidden||window.matchMedia("(prefers-reduced-motion: reduce)").matches||
+    Date.now()-lastIdleInteraction.current<14000)return;
+   cycleIdlePhoto(1);
+  },11000);
+  return()=>window.clearInterval(timer);
+ },[hasReply,preparing,speaking,listening,playbackPaused,gallerySlides]);
  // While HudHud explains a response, NEVER return to the idle carousel.
  // The car shown during a rocket story was a stale unrelated idle photo.
  const imageUrl=hasReply?photoUrl:galleryPhoto.imageUrl;
@@ -413,7 +434,7 @@ export default function SearchHudHudCardStack({
   const dx=endX-initial.x,dy=endY-initial.y;
   if(Math.abs(dx)<=46||Math.abs(dx)<Math.abs(dy)*1.25)return;
   const direction=dx<0?1:-1;
-  if(!hasReply||!sourceImages.length){cycleIdlePhoto(direction);return}
+  if(!hasReply||!sourceImages.length){lastIdleInteraction.current=Date.now();cycleIdlePhoto(direction);return}
   if(galleryPage>0){goGallery(direction);return}
   if(sourceImages.length>1){
    const current=sourceImages.findIndex(item=>item.imageUrl===currentPhoto?.imageUrl);
@@ -504,8 +525,8 @@ export default function SearchHudHudCardStack({
     style={{backgroundImage:isAnswerMode?"none":'linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.86)),url("'+(night?ambient.night:ambient.day)+'")'}}/>
    {<div key={isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media"} style={allowCardDrag?drag.style("media"):undefined} data-card-dragged={allowCardDrag&&drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"}
     className="shcPhotoEntrance" aria-label={hasReply?"Image for the current HudHud narration point":"Membership illustration"}
-    onTouchStart={allowCardDrag?event=>{const touch=event.touches[0];touchStart.current=touch?{x:touch.clientX,y:touch.clientY}:null}:undefined}
-    onTouchEnd={allowCardDrag?event=>{const touch=event.changedTouches[0];if(touch)onTouchEnd(touch.clientX,touch.clientY)}:undefined}
+    onTouchStart={event=>{const touch=event.touches[0];touchStart.current=touch?{x:touch.clientX,y:touch.clientY}:null}}
+    onTouchEnd={event=>{const touch=event.changedTouches[0];if(touch)onTouchEnd(touch.clientX,touch.clientY)}}
     onTouchCancel={()=>{touchStart.current=null}}>
     {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
     <div className="shcPhotoFloat">
@@ -532,7 +553,10 @@ export default function SearchHudHudCardStack({
        <img src="/assets/hudhud-logo.PNG" alt="HudHud white bird with purple accent" loading="eager"/>
        <span>HudHud · your visual companion</span>
       </div>}
-     {galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
+     {!hasReply&&onIdlePhotoQuery&&<button type="button" className="shcIdleInterestTap"
+       aria-label={"Explore "+galleryPhoto.topic+" with HudHud"} title={"Explore "+galleryPhoto.topic}
+       onClick={()=>{lastIdleInteraction.current=Date.now();onIdlePhotoQuery(galleryPhoto.query)}}/>}
+      {galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
      {allowCardDrag&&isAnswerMode&&pageCount>1&&<div className="shcGalleryControls">
        <div className="shcGalleryDots" aria-hidden="true">{Array.from({length:pageCount},(_,index)=><i key={index} className={galleryPage===index?"isActive":""}/>)}</div>
        <div className="shcGalleryButtons">
