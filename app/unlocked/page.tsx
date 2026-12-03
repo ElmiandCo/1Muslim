@@ -17,7 +17,7 @@ export default function UnlockedPage(){
   <div><strong>Unlocked</strong><span>$5.99 first month</span><small>Then $9.99/month · Expanded HudHud presentations</small></div>
   <div><strong>Pro</strong><span>$100 / year</span><small>Annual premium membership</small></div>
  </div>
- <p className="unlockedBilling">Lifetime admission is separate from optional monthly or annual memberships.</p>
+ <p className="unlockedBilling">Unlocked and Pro include lifetime Security Access. Existing Security Access purchases are never collected again as a separate fee.</p>
  {state==="loading"?<p role="status">Checking your subscription…</p>:state==="active"?<div className="unlockedAction"><p className="unlockedActive">✓ Your current 1Muslim Unlocked membership is active (or in its trial period)</p><p className="unlockedBilling">Your existing billing terms remain available through Manage subscription.</p><Link href="/streaming/go-live" className="unlockedCTA">Explore Unlocked</Link><button className="unlockedSecondary" disabled={busy} onClick={()=>void navigate("/api/stripe/portal")}>Manage subscription</button></div>:<div className="unlockedAction"><p className="unlockedNotice">Choose your preferred membership or continue exploring free.</p><Link className="unlockedCTA" href="/membership?plan=unlocked">See secure membership checkout →</Link>{state==="error"&&<p>Unable to verify subscription status. Please refresh to check your account.</p>}</div>}
  {message&&<p role="alert" className="unlockedError">{message}</p>}
  <p className="unlockedSecure">Secure checkout powered by Stripe</p>
