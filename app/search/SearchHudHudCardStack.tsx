@@ -583,9 +583,9 @@ export default function SearchHudHudCardStack({
       </div>}
      {previousGalleryUrl&&!hasReply&&imageUrl!==previousGalleryUrl&&
       <HudHudPhotoBrandOverlay key={"out-"+previousGalleryUrl}
-       src={previousGalleryUrl} fit="cover" outgoing/>}
+       src={previousGalleryUrl} fit="auto" outgoing/>}
      {imageUrl&&galleryPage===0&&!resetFading&&<HudHudPhotoBrandOverlay
-       key={imageUrl} src={imageUrl} fit="cover"/>}
+       key={imageUrl} src={imageUrl} fit="auto"/>}
      {!hasReply&&onIdlePhotoQuery&&<button type="button" className="shcIdleInterestTap"
        aria-label={"Explore "+galleryPhoto.topic+" with HudHud"} title={"Explore "+galleryPhoto.topic}
        onClick={()=>{lastIdleInteraction.current=Date.now();onIdlePhotoQuery(galleryPhoto.query)}}/>}
