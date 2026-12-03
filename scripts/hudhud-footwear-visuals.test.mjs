@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
-const {subject,relevance,director,footwear}=hudHudMediaTestModules();
+const {subject,relevance,director,footwear,rank}=hudHudMediaTestModules();
 const {hudHudImageSubject,hudHudImageTopics}=subject;
 const {hudHudFootwearBrand,hudHudFootwearPhotoMatches,hudHudFootwearQuery}=footwear;
 const {hudHudPhotoIsRelevant,hudHudSourceMatchesSubject}=relevance;
@@ -65,4 +65,18 @@ test("Media director is already wired for narration-timed photo holds and safe f
  assert.match(layered,/const searchedPhotos=useHudHudTopicImages\(question,line\.content/);
  assert.match(layered,/const next=perScenePhotos\[visualIndex\+1\]/);
  assert.match(hook,/sourcePhotos\(subject\)/);
+});
+
+test("Provider-backed source ranking refuses a Nike shoe for Adidas, not just the final UI",()=>{
+ const photo=(title,url)=>({title,imageUrl:"https://cdn.example.test/"+url+".jpg",
+  thumbnailUrl:"https://cdn.example.test/"+url+".jpg",
+  pageUrl:"https://example.test/photos/"+url,source:"example.test",width:1200,height:900});
+ const items=[
+  photo("Nike running track spikes","nike"),
+  photo("Adidas Gamecourt tennis shoes","tennis"),
+  photo("Adidas Adizero Ambition track spikes","adidas-track"),
+  photo("Nike and Adidas comparison track spikes","mixed"),
+ ];
+ const sports=rank.rankHudHudImageResults(items,"Adidas track spikes");
+ assert.deepEqual(sports.map(item=>item.title),["Adidas Adizero Ambition track spikes"]);
 });
