@@ -1,5 +1,6 @@
 import type {ImageSearchResult} from "./one-muslim-image-search";
 import {hudHudPhotoRespectsUserSpecifications,hudHudCarBrandMatches} from "../../app/lib/hudhud-media-relevance";
+import {hudHudFootwearPhotoMatches} from "../../app/lib/hudhud-footwear-visuals";
 
 /** Ranking of actual provider-backed images, never generated approximations.
  * Query-caption agreement wins over stock origin, pixel count or provider order.
@@ -54,7 +55,8 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
   return {item,score,relevant};
  }).filter(x=>x.relevant&&!stock.test(x.item.source)&&
    hudHudPhotoRespectsUserSpecifications(x.item.title,query)&&
-   hudHudCarBrandMatches(x.item.title,query))
+   hudHudCarBrandMatches(x.item.title,query)&&
+   hudHudFootwearPhotoMatches(x.item.title,query))
   .sort((a,b)=>b.score-a.score);
  const seen=new Set<string>();
  return candidates.map(x=>x.item).filter(item=>{
