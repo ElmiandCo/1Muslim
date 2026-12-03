@@ -1,5 +1,6 @@
 import {HOME_GALLERY_PHOTOS,safeGalleryUrl,type GalleryPhoto} from "../search/search-home-gallery-data.ts";
 import {HUDHUD_PUBLIC_PHOTO_TOPICS,hudHudPublicBeatFocus,hudHudDomesticBeatFocus} from "./hudhud-public-scene-topics.ts";
+import {hudHudNamedSceneSubject} from "./hudhud-scene-topics.ts";
 
 /** Topic-grounded, source-attributed editorial visuals. Never imply a modern
  * photograph is documentation of a Prophet, revelation or historical event.
@@ -145,6 +146,10 @@ function topicFor(scene:HudHudVisualScene,previous:Topic|null,financeContext:boo
  const override=SCENE_OVERRIDES[scene.kind];
  if(override)return BY_ID.get(override)!;
  const narration=scene.narration.slice(0,950);
+ // Named verified landmarks outrank generic nearby concepts. Return
+ // unmatched so the existing exact-landmark title check can select a real
+ // Niagara Falls photo instead of a generic waterfall caption category.
+ if(hudHudNamedSceneSubject(narration))return null;
  // "Prophet Muhammad and his cat" is about a cat, not "historical places".
  // The current species and the overall answer's species context override
  // weak generic "animal", "people", "Islam" and "history" keyword matches.
