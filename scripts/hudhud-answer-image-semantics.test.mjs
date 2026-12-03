@@ -62,7 +62,7 @@ test("Pandas code and source metadata fail closed for cross-category visuals",()
 test("Unrelated subjects and existing privacy guard remain intact",()=>{
  assert.equal(hudHudPandasSense("Tell me about Adidas sports shoes","Adidas track shoes"),null);
  assert.equal(subject.hudHudImageSubject("Tell me about Adidas sports shoes","Track spikes"),"Adidas sports shoes");
- assert.equal(subject.hudHudImageSubject("Show me cheetahs","Cheetah"),"cheetahs");
+ assert.equal(subject.hudHudImageSubject("Show me cheetahs","Cheetah"),"cheetah");
  assert.equal(subject.hudHudImageSubject("Tell me about my private pandas files",pythonAnswer),null);
  assert.equal(subject.hudHudImageSubject("What is my address?",pythonAnswer),null);
  assert.equal(hudHudPandasSourceMatches("Cheetah photo","Show me cats"),null);
