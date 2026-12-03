@@ -1,50 +1,6 @@
 import {hudHudImageTopics} from "./hudhud-image-subject";
 import {hudHudVerifiedPlaceSubject,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
 
-
-/** Bounded PUBLIC visual scene topics from the current overview. This is
- * an ephemeral topic index, never a free-text search or a Qur'an evidence source.
- * Only independently sourced photographs returned by the existing safe image
- * provider can enter the stage. Do not infer private identity or unseen pixels.
- * Every paragraph/bullet/numbered beat remains in the storyboard; this queue
- * only prepares candidate photos in order of first narration mention.
- */
-const OVERVIEW_VISUAL_TOPICS:readonly [string,RegExp][]=[
- ["ant colony",/\bants?\b/i],["birds",/\bbirds?\b/i],
- ["chicken",/\bchickens?\b/i],["dinosaur",/\bdinosaurs?\b/i],
- ["lion",/\blions?\b/i],["cheetah",/\bcheetahs?\b/i],
- ["elephant",/\belephants?\b/i],["giraffe",/\bgiraffes?\b/i],
- ["hyena",/\bhyenas?\b/i],["tiger",/\btigers?\b/i],
- ["horse",/\bhorses?\b/i],["wolf",/\b(?:wolf|wolves)\b/i],
- ["penguin",/\bpenguins?\b/i],["whale",/\bwhales?\b/i],
- ["dolphin",/\bdolphins?\b/i],["cat",/\b(?:cats?|kittens?)\b/i],
- ["dog",/\b(?:dogs?|puppies)\b/i],["butterfly",/\bbutterfl(?:y|ies)\b/i],
- ["forest",/\bforests?\b/i],["waterfall",/\bwaterfalls?\b/i],
- ["volcano",/\bvolcano(?:es)?\b/i],["ocean",/\boceans?\b/i],
- ["rainforest",/\brainforests?\b/i],["mountain",/\bmountains?\b/i],
- ["Mars planet",/\bMars\b/],["Saturn planet",/\bSaturn\b/],
- ["Jupiter planet",/\bJupiter\b/],["moon surface",/\bmoon\b/i],
- ["robotics",/\brobots?|robotics\b/i],["rockets",/\brockets?\b/i],
- ["solar panels",/\bsolar\s+panels?\b/i],["airplane",/\bairplanes?\b/i]
-];
-
-/** Public topic names only: no user transcript, private narrative, user name,
- * sacred text, speculative religious portraits, or personal fields in queries.
- */
-export function hudHudOverviewVisualTopics(question:string,answer:string):string[]{
- if(!answer.trim()||/\b(?:my|mine|our|private|confidential|address|email|phone|account|password|bank|medical|profile)\b/i.test(question)||
-   /\b(?:no\s+(?:images?|photos?|pictures?)|text[- ]only|without\s+(?:images?|photos?|pictures?))\b/i.test(question))return [];
- // Avoid treating a verse/hadith quotation as an illustration instruction.
- if(/\b(?:exact\s+(?:verse|ayah|hadith)|recite\s+(?:the\s+)?(?:qur.an|surah)|arabic\s+(?:verse|ayah))\b/i.test(question))return [];
- const text=answer.slice(0,7000),matches:{at:number;topic:string}[]=[];
- for(const [topic,pattern] of OVERVIEW_VISUAL_TOPICS){
-  const match=pattern.exec(text);
-  if(match&&match.index>=0)matches.push({at:match.index,topic});
- }
- matches.sort((a,b)=>a.at-b.at);
- return matches.slice(0,12).map(match=>match.topic);
-}
-
 export type HudHudMediaPlan={
  subject:string|null;topics:string[];photoTarget:number;videoTarget:number;
  videoRequested:boolean;showGallery:boolean;
@@ -57,20 +13,7 @@ export type HudHudMediaPlan={
  * unrelated media or claim a video exists before it's been checked.
  */
 export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
- const noImages=/\b(?:no\s+(?:images?|photos?|pictures?)|text[- ]only|without\s+(?:images?|photos?|pictures?))\b/i.test(question);
- const baseTopics=noImages?[]:hudHudImageTopics(question,answer);
- // Preserve ALL previously verified, focused search intents FIRST: the
- // shared image hook fetches only the first four. In particular, a generic
- // "rockets" overview mention must never displace the original fuel,
- // ignition and thrust/nozzle queries. Follow with new PUBLIC subjects in
- // the overview's spoken order when search capacity remains.
- const overviewTopics=noImages?[]:hudHudOverviewVisualTopics(question,answer);
- const seenTopics=new Set<string>();
- const topics=[...baseTopics,...overviewTopics].filter(topic=>{
-   const canonical=topic.toLowerCase().replace(/s$/,"");
-   if(seenTopics.has(canonical))return false;
-   seenTopics.add(canonical);return true;
-  }).slice(0,12);
+ const topics=hudHudImageTopics(question,answer);
  const subject=topics[0]||null;
  const wordCount=answer.trim().split(/\s+/).filter(Boolean).length;
  const narrative=(question+" "+answer).slice(0,1800);
