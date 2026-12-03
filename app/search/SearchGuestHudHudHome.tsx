@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import {useHudHudGuestVoiceCaption} from "../lib/use-hudhud-guest-voice-caption";
+import {isHudHudGameLaunchRequest,launchHudHudGame} from "../lib/hudhud-game-intent";
 import "./hudhud-guest-live-voice.css";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar} from "../lib/hudhud-storyboard";
@@ -130,6 +131,11 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  };
  useEffect(()=>{
   const q=activeQuestion.trim();
+  // Guest and signed-in visitors share the same intentional game invocation.
+  // Never call the AI or prefetch results for a local play request.
+  if(isHudHudGameLaunchRequest(q)){
+   stop();setThinking(false);setError("");setWebData(null);launchHudHudGame();return;
+  }
   if(!q){stop();setLine(null);setStoryboard(null);setWebData(null);setError("");setThinking(false);return}
   const controller=new AbortController();
   let active=true;
