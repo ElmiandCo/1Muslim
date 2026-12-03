@@ -173,7 +173,10 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
   <SearchHudHudCardStack line={line} question={activeQuestion} storyboard={storyboard}
     speaking={speaking} preparing={thinking} playbackPaused={paused}
     forceCommandCenter allowCardDrag={false}
-    editorial onPause={toggle} onPlayFrom={index=>{
+    editorial onPause={toggle} onSelectSlide={index=>{
+     stop();
+     setStoryboard(previous=>previous?{...previous,sceneIndex:index,activeChar:-1,playing:false}:previous);
+    }} onPlayFrom={index=>{
      if(!lastLine.current)return;
      const p=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
      p.prime();void play(lastLine.current,index);
