@@ -1,7 +1,7 @@
 import {hudHudVerifiedPlaceSubject,hudHudTitleMatchesHiraSite,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
 import {hudHudNamedSceneSubject} from "./hudhud-scene-topics";
 import {hudHudFootwearPhotoMatches} from "./hudhud-footwear-visuals";
-import {hudHudPublicBeatFocus,hudHudDomesticBeatFocus} from "./hudhud-public-scene-topics";
+import {hudHudPublicBeatFocus,hudHudDomesticBeatFocus,hudHudNamedBirdCaption} from "./hudhud-public-scene-topics";
 
 /** Presentation media editorial gate.
  * A false visual is worse than a text-only slide. Require evidence from
@@ -150,7 +150,13 @@ export function hudHudPhotoIsRelevant(title:string,question:string,passage:strin
  const domestic=hudHudDomesticBeatFocus(passage);
  if(domestic)return hudHudSourceMatchesSubject(title,domestic);
  const beatSubject=hudHudPublicBeatFocus(passage);
- if(beatSubject)return beatSubject.caption.test(title);
+ if(beatSubject){
+  if(beatSubject.id==="birds"){
+   const species=hudHudNamedBirdCaption(passage);
+   if(species)return species.test(title);
+  }
+  return beatSubject.caption.test(title);
+ }
  // The above title alias is the authoritative bounded category: requiring
  // generic query fillers like "nature" or "photograph" rejects real bee,
  // butterfly and volcano titles. Existing user-spec/Hira/car gates precede it.
