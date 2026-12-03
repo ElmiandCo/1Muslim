@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import {normalizeSpokenHudHudQuestion} from "./hudhud-speech";
+import {hudHudQuietInterrupt,hudHudVoiceSlideStep} from "./hudhud-voice-turn";
 
 type Result={isFinal:boolean;0:{transcript:string}};
 type RecognitionEvent={results:ArrayLike<Result>};
@@ -31,6 +32,7 @@ const commands=/^(?:hud\s?hud[,.:! ]+)?(?:wait|stop|hold on|pause|actually|no|al
 export function hudHudValidBargeIn(heard:string,spoken:string):boolean{
  const text=normalizeSpokenHudHudQuestion(heard.trim()).slice(0,1300);
  if(hudHudSoundsLikeOwnVoice(text,spoken))return false;
+ if(hudHudQuietInterrupt(text)||hudHudVoiceSlideStep(text)!==null)return true;
  const words=text.match(/\S+/gu)?.length||0;
  if(commands.test(text))return words>=1;
  return words>=4&&text.length>=18;
@@ -87,6 +89,10 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim}:{
      // Longer gap for an unfinished conjunction keeps a continuing question
      // intact instead of chopping it after "and", "but" or "because".
      const incomplete=/\b(?:and|but|because|also|so|if|then|what if)\s*$/i.test(heard);
+     // Single/double/triple "wait" and "HudHud" immediately stop TTS;
+     // no long acknowledgment or 900ms silence penalty. An unambiguous
+     // "go back"/"next slide" also moves without opening an AI turn.
+     if(hudHudQuietInterrupt(heard)||(gotFinal&&hudHudVoiceSlideStep(heard)!==null)){deliver();return}
      silence=setTimeout(deliver,incomplete?1450:gotFinal?900:1120);
      if(heard.length>=1250)deliver();
     };
