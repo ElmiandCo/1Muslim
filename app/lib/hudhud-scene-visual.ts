@@ -1,6 +1,7 @@
 import {HOME_GALLERY_PHOTOS,safeGalleryUrl,type GalleryPhoto} from "../search/search-home-gallery-data.ts";
 import {HUDHUD_PUBLIC_PHOTO_TOPICS,hudHudPublicBeatFocus,hudHudDomesticBeatFocus} from "./hudhud-public-scene-topics.ts";
 import {hudHudNamedSceneSubject} from "./hudhud-scene-topics.ts";
+import {HUDHUD_EGYPTIAN_CAT_ART_QUERY,hudHudEgyptianCatHeritageContext,hudHudEgyptianCatHeritageTitle} from "./hudhud-heritage-photo.ts";
 
 /** Topic-grounded, source-attributed editorial visuals. Never imply a modern
  * photograph is documentation of a Prophet, revelation or historical event.
@@ -49,6 +50,10 @@ const SUNRISE=verifiedPhoto("Sunrise over clouds","photo-1777659026007-83a8be798
 // "trust", "digital" and generic scenery. Their editorial fallback photos
 // depict the named subject, even when image search is down or rate-limited.
 const TOPICS:Topic[]=[
+ {id:"egyptian-cat-heritage",query:HUDHUD_EGYPTIAN_CAT_ART_QUERY,
+  caption:"Ancient Egyptian cats and Bastet artifacts",photos:[],
+  pattern:/\b(?:ancient\s+Egypt|Egyptians?|Bastet|Bastis|pharaohs?|cat\s+mumm(?:y|ies))\b/i,
+  imagePattern:/\b(?:Egypt|Egyptian|Bastet|Bastis|pharaonic)\b/i},
  // Concrete narration subjects override broad History/Faith categories.
  // Preserve the separately reviewed bird/hoopoe and cat/dog visual sets.
  ...HUDHUD_PUBLIC_PHOTO_TOPICS.filter(t=>t.id!=="birds").map(t=>({
@@ -131,6 +136,7 @@ export function hudHudPhotoMatchesBeatCategory(title:string,topicId:string):bool
  if(!topic)return true;
  // A source caption naming a precise vehicle make/model (e.g. Maserati,
  // Audi R8) is stronger evidence than a generic word like "car".
+ if(topicId==="egyptian-cat-heritage")return hudHudEgyptianCatHeritageTitle(title);
  if(topicId==="car")return /\b(?:cars?|automobiles?|vehicles?|sedans?|coupes?|suvs?|trucks?|roadsters?|hatchbacks?|sports\s*car|maserati|ferrari|lamborghini|audi|bmw|mercedes|ford|mustang|porsche|tesla|toyota|honda|nissan|volkswagen|chevrolet|mazda|hyundai|kia|jaguar|bentley|rolls[- ]royce|mclaren|bugatti|aston\s*martin|pagani)\b/i.test(title);
  if(!topic.imagePattern.test(title))return false;
  if(topicId==="cats"&&/\b(?:dogs?|puppies?|moose|deer|stags?|elk|lions?|tigers?)\b/i.test(title))return false;
@@ -142,7 +148,7 @@ const FINANCE_SIGNAL=/\b(?:money|monies|currenc(?:y|ies)|cash|dollars?|banknotes
 const SCENE_OVERRIDES:Record<string,string>={verse:"revelation",hadith:"faith"};
 const CAT_SIGNAL=/\b(?:cats?|kittens?|kitties|kitty|felines?|tabby|muezza)\b/i;
 const DOG_SIGNAL=/\b(?:dogs?|puppies|puppy|canines?|retrievers?|poodles?|huskies|husky)\b/i;
-function topicFor(scene:HudHudVisualScene,previous:Topic|null,financeContext:boolean,speciesContext:string|null):Topic|null{
+function topicFor(scene:HudHudVisualScene,previous:Topic|null,financeContext:boolean,speciesContext:string|null,heritageContext:boolean):Topic|null{
  const override=SCENE_OVERRIDES[scene.kind];
  if(override)return BY_ID.get(override)!;
  const narration=scene.narration.slice(0,950);
@@ -150,6 +156,11 @@ function topicFor(scene:HudHudVisualScene,previous:Topic|null,financeContext:boo
  // unmatched so the existing exact-landmark title check can select a real
  // Niagara Falls photo instead of a generic waterfall caption category.
  if(hudHudNamedSceneSubject(narration))return null;
+ // Source-backed historical art outranks the current story's incidental
+ // domestic-cat words. Modern tabby photos are not ancient evidence.
+ if(heritageContext&&(/\b(?:cats?|felines?|Egyptians?|Egypt|Bastet|Bastis|Bubastis|pharaohs?|worship|rever|venerat|goddess|temple|mumm(?:y|ies|if))\b/i.test(narration)||
+  previous?.id==="egyptian-cat-heritage"))
+  return BY_ID.get("egyptian-cat-heritage")!;
  // "Prophet Muhammad and his cat" is about a cat, not "historical places".
  // The current species and the overall answer's species context override
  // weak generic "animal", "people", "Islam" and "history" keyword matches.
@@ -207,13 +218,14 @@ export function buildHudHudSceneVisuals(scenes:readonly HudHudVisualScene[]):Hud
   ||scenes.map(scene=>scene.narration).join(" ");
  const financeContext=FINANCE_SIGNAL.test(complete);
  const hasCats=CAT_SIGNAL.test(complete),hasDogs=DOG_SIGNAL.test(complete);
+ const heritageContext=hudHudEgyptianCatHeritageContext("",complete);
  // When only one domestic species is discussed, keep that focus across
  // narration slides where the animal's name is implied but not repeated.
  const speciesContext=hasCats!==hasDogs?(hasCats?"cats":"dogs"):null;
  let previous:Topic|null=null;
  let previousUrl="";
  for(let index=0;index<scenes.length;index++){
-  const topic=topicFor(scenes[index],previous,financeContext,speciesContext);
+  const topic=topicFor(scenes[index],previous,financeContext,speciesContext,heritageContext);
   if(topic)previous=topic;
   const photo=topic?photoFor(topic,index,previousUrl):null;
   if(photo)previousUrl=photo.imageUrl;
