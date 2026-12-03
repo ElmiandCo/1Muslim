@@ -64,7 +64,7 @@ export function hudHudPublicMediaSubject(question:string):string|null{
  for(const match of source.matchAll(PROPER_PAIR)){
   const phrase=match[1].trim();
   if(LEADING_NON_TITLES.test(phrase)||LOCATION_MEDIA.test(phrase)||
-    /^U\\.?S\\.? Constitution$/i.test(phrase)||
+    /^U\.?S\.? Constitution$/i.test(phrase)||
     /\b(?:Search Home|HudHud Command|Power Platform|One Muslim|United States)\b/i.test(phrase))continue;
   return phrase;
  }
