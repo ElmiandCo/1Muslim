@@ -478,12 +478,15 @@ export default function HudHudLayeredPresentation({
   startSeconds:clipMoment?.videoId===embeddedId?clipMoment.startSeconds:
    videoCandidate?.clipStartSeconds||0,
   endSeconds:clipMoment?.videoId===embeddedId?clipMoment.endSeconds:
-   videoCandidate?.clipEndSeconds??null,
+   videoCandidate?.clipEndSeconds??(videoCandidate?.format==="short"?
+    null:(videoCandidate?.clipStartSeconds||0)+15),
   format:videoCandidate?.format||"episode",
   provenance:clipMoment?.videoId===embeddedId?clipMoment.source:
    videoCandidate?.clipEndSeconds!==undefined?"catalog":
-   videoCandidate?.format==="short"?"short":"full",
-  note:clipMoment?.videoId===embeddedId?clipMoment.note:undefined
+   videoCandidate?.format==="short"?"short":"preview",
+  note:clipMoment?.videoId===embeddedId?clipMoment.note:
+   videoCandidate?.format==="short"||videoCandidate?.clipEndSeconds!==undefined?
+   undefined:"15-second source preview, not a verified match to the narrated event."
  }:null;
  const requestDeepWatchMoment=async(index:number,manualStartSeconds?:number)=>{
   const choice=relevantVideos[index];
@@ -1011,7 +1014,7 @@ export default function HudHudLayeredPresentation({
     {videoCandidate&&<div className="hldClipMenuSelected">
      <strong>{videoCandidate.format==="short"?"Play the complete verified Short":
       clipMoment?.videoId===videoCandidate.videoId?"Source-matched clip ready":
-      videoCandidate.clipEndSeconds!==undefined?"DeepWatch preview segment":"Play the sourced video"}</strong>
+      videoCandidate.clipEndSeconds!==undefined?"DeepWatch preview segment":"15-second source preview"}</strong>
      {momentBusy&&<small role="status">Checking DeepWatch's own captions…</small>}
      {!momentBusy&&momentStatus&&<small role="status">{momentStatus}</small>}
      {clipMoment?.videoId===videoCandidate.videoId&&<small>
@@ -1029,7 +1032,7 @@ export default function HudHudLayeredPresentation({
      <button type="button" className="hldClipMenuPlay" onClick={startSourcedVideo}
       aria-label={"Play selected "+(videoCandidate.format==="short"?"Short":"video")+" inside HudHud"}>
       <HudHudMovieIcon name="play"/> {clipMoment?.videoId===videoCandidate.videoId?"Play this clip":
-       videoCandidate.format==="short"?"Play Short":"Play source"}
+       videoCandidate.format==="short"?"Play Short":"Play 15s preview"}
      </button>
     </div>}
    </aside>}
