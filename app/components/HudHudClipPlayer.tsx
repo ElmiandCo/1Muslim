@@ -3,7 +3,7 @@
 import {useEffect,useRef,useState} from "react";
 export type HudHudSceneClip={
  videoId:string;title:string;sourceUrl:string;startSeconds:number;endSeconds:number|null;
- format:"short"|"episode";note?:string;provenance:"caption"|"viewer"|"catalog"|"full"|"short";
+ format:"short"|"episode";note?:string;provenance:"caption"|"viewer"|"catalog"|"preview"|"full"|"short";
 };
 
 type Player={
@@ -175,6 +175,7 @@ export default function HudHudClipPlayer({clip,onComplete,active=true}:{
    <small>{clip.provenance==="caption"?"Approved DeepWatch · possible caption match, not visually verified":
     clip.provenance==="viewer"?"Approved DeepWatch · viewer-selected time":
     clip.provenance==="catalog"?"DeepWatch-curated source preview":
+    clip.provenance==="preview"?"15-second source preview, not verified scene":
     clip.format==="short"?"DeepWatch-verified Short":"Original sourced video"} · {clip.endSeconds===null?"full source playback":"limited excerpt"}</small>
   </div>
   {duration!==null&&<div className="hudStoryVideoTimeline" aria-label={"Video "+fmt(seconds)+" of "+fmt(clip.endSeconds!)}>
