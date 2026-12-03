@@ -84,6 +84,6 @@ test("Both Home and fullscreen use TTS storyboard cursor; no new audio or layout
  assert.match(layers,/syncedCue\?\(syncedPhoto/);
  assert.match(layers,/!showVideo&&!videoPlaying/);
  assert.match(layers,/mediaPlan\.keywordCues\.some\(cue=>hudHudPhotoMatchesSpokenCue/);
- assert.match(layers,/HUDHUD_IMAGE_DISSOLVE_MS=1150/);
+ assert.match(layers,/HUDHUD_IMAGE_DISSOLVE_MS=HUDHUD_CINEMATIC_IMAGE_FADE_MS/);
  assert.doesNotMatch(read("app/lib/hudhud-spoken-photo-sync.ts"),/localStorage|SpeechSynthesis|process\.env|fetch\(/);
 });
