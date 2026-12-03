@@ -59,7 +59,7 @@ test("Images tab keeps the full SafeSearch grid; AI Overview can optionally show
   assert.match(panel,/mode!=="All"&&mode!=="AI Overview"/);
   assert.match(panel,/setOverviewImage\(valid\|\|null\)/);
   assert.match(backend,/safesearch","strict"/);
-  assert.match(backend,/protocol==="https:"/);
+  assert.match(backend,/u\.protocol!=="https:"/);
   assert.match(route,/Too many image searches/);
 });
 
