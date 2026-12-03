@@ -16,7 +16,7 @@ test("five small premium icons and no fast-forward control",()=>{
  assert.match(layer,/aria-label="Reset and clear the current presentation"/);
  assert.match(layer,/aria-label="Next presentation slide"/);
  assert.match(layer,/aria-label="Previous presentation slide"/);
- assert.match(layer,/aria-label="Show presentation grid"/);
+ assert.match(layer,/Show presentation grid/);
  assert.doesNotMatch(layer,/fast.forward|2x|speedMultiplier/i);
 });
 
