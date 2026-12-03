@@ -410,9 +410,13 @@ export default function SearchHudHudCardStack({
  const liveCaption=Boolean(storyboard&&scene?.narration.trim()&&hasReply&&presentationVisible&&
   !preparing&&!showingOffer&&!errorMessage.trim());
  const captionFinished=Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking);
- const spokenWordProgress=captionFinished?displayNarration.length:displayActiveChar;
+ const spokenWordProgress=captionFinished?displayNarration.length:
+  (storyboard?.activeChar??-1)<0?-1:displayActiveChar;
  const captionWords=useMemo(()=>hudHudLiveWords(displayNarration,spokenWordProgress,captionFinished),
   [displayNarration,spokenWordProgress,captionFinished]);
+ const frozenCaptionWords=useRef(captionWords);
+ if(!resetFading)frozenCaptionWords.current=captionWords;
+ const renderedCaptionWords=resetFading?frozenCaptionWords.current:captionWords;
  const idleCommand=commandCenter&&!hasReply&&!preparing&&!question.trim()&&
   !liveTranscript.trim()&&!errorMessage.trim()&&!showingOffer;
  // Fade the completed 20–30-word scene away while the next scene starts
@@ -531,7 +535,7 @@ export default function SearchHudHudCardStack({
         {departingScene&&<p className="shcSlideDeparting" aria-hidden="true">{departingScene}</p>}
         <p key={sceneIndex} className="shcNarratedFullText shcLiveNarratedText"
          aria-label={displayNarration} dir="auto">
-         {captionWords.map((part,index)=>part.word?
+         {renderedCaptionWords.map((part,index)=>part.word?
           <span key={part.start} className={"shcLiveWord"+(part.current?" isCurrent":"")}
            ref={part.current?narratedWord:undefined}
            data-word-index={index}>{part.text}</span>:
