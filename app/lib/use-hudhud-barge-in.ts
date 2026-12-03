@@ -72,7 +72,7 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim}:{
   const start=()=>{
    if(closed||finished||document.hidden)return;
    try{
-    const next=new Voice();rec=next;
+    const next=new Voice();rec=next;heard="";
     next.lang="en-US";next.interimResults=true;next.continuous=true;
     next.onresult=event=>{
      if(closed||finished||rec!==next)return;
@@ -83,6 +83,7 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim}:{
      }
      if(!phrase.trim())return;
      heard=normalizeSpokenHudHudQuestion(phrase.trim()).slice(0,1300);
+     attempts=0; // Actual recognized words mean the current session is healthy.
      // Show what was really heard immediately; never wait until after TTS.
      if(!hudHudSoundsLikeOwnVoice(heard,output.current))partialCallback.current?.(heard);
      if(silence)clearTimeout(silence);
@@ -100,13 +101,22 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim}:{
      if(closed||rec!==next)return;
      rec=null;setActive(false);
      if(event.error==="not-allowed"||event.error==="service-not-allowed"||event.error==="audio-capture"){closed=true;return}
-     if(!finished&&attempts++<2)retry=setTimeout(start,950);
+     // Safari may briefly close SpeechRecognition while audio is playing.
+     // A recoverable no-speech end must NOT permanently drop the user's
+     // already-consented listening session between presentation slides.
+     if(!finished&&(event.error==="no-speech"||event.error==="aborted")){
+      retry=setTimeout(start,650);return;
+     }
+     if(!finished&&attempts++<3)retry=setTimeout(start,1100);
     };
     next.onend=()=>{
      if(closed||rec!==next)return;
      rec=null;setActive(false);
      if(heard&&hudHudValidBargeIn(heard,output.current)){deliver();return}
-     if(!finished&&attempts++<2)retry=setTimeout(start,650);
+     // Browsers frequently end an otherwise healthy microphone recognition
+     // chunk. Restart ONLY while the explicit session remains enabled and
+     // visible; hard permission failures still close it immediately.
+     if(!finished)retry=setTimeout(start,650);
     };
     next.start();setActive(true);
    }catch{setActive(false);closed=true}
