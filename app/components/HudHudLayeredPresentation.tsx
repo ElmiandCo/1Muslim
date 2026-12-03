@@ -661,7 +661,7 @@ export default function HudHudLayeredPresentation({
    <HudHudExpressionOverlay cue={expressionCue} sceneKey={presentationKey+"|"+chosen}
     active={expressionActive&&!expressionNoVisuals}
     paused={playbackPaused||!speaking} userInteracting={expressionInteracting}/>
-   {staticHomeMedia&&scenes.length>1&&<nav className="hldSlideNavigator"
+   {staticHomeMedia&&scenes.length>0&&<nav className="hldSlideNavigator"
      aria-label="HudHud presentation editor">
      <button type="button" aria-label="Previous presentation slide"
       disabled={chosen===0} onClick={()=>go(-1)}>‹</button>
