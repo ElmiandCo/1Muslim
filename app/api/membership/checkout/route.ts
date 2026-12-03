@@ -2,7 +2,7 @@ import type Stripe from "stripe";
 import {NextResponse} from "next/server";
 import {adminDb,authenticatedUser,stripe,origin} from "../../../../lib/stripe-unlocked";
 import {buildMembershipCheckoutItems,firstMonthCoupon,firstMonthEligible,
- isRecurring,membershipAmount,membershipConfig,validateMembershipPlan} from "../../../../lib/server/membership-payment";
+ fulfillPaidMembershipSession,isRecurring,membershipAmount,membershipConfig,validateMembershipPlan} from "../../../../lib/server/membership-payment";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 const noStore={"Cache-Control":"no-store"};
@@ -58,6 +58,10 @@ export async function POST(req:Request){
   for(const order of pending||[]){
    try{
     const prior=await s.checkout.sessions.retrieve(order.stripe_checkout_session_id);
+    if(prior.status==="complete"&&prior.payment_status==="paid"){
+     await fulfillPaidMembershipSession(prior);
+     return NextResponse.json({error:"Your previous payment was completed. Refresh your membership before attempting another purchase.",alreadyMember:true},{status:409,headers:noStore});
+    }
     if(prior.status!=="open"||!prior.url)continue;
     if(order.plan===plan&&order.sponsor_count===sponsorCount&&
       order.amount_expected_cents===expected)
@@ -93,9 +97,9 @@ export async function POST(req:Request){
    cancel_url:origin(req)+"/membership?plan="+encodeURIComponent(plan)+"&sponsors="+sponsorCount+"&checkout=cancel"
   };
   const idempotencyKey=["1muslim-membership-v1",user.id,plan,sponsorCount,
-   welcome?1:0,Math.floor(Date.now()/600000)].join(":");
+   welcome?1:0,Math.floor(Date.now()/30000)].join(":");
   const session=await s.checkout.sessions.create(checkoutParams,{idempotencyKey});
-  if(!session.url||session.currency!=="usd"||session.amount_total!==expected||
+  if(session.status!=="open"||!session.url||session.currency!=="usd"||session.amount_total!==expected||
    session.mode!==(recurring?"subscription":"payment")){
    try{await s.checkout.sessions.expire(session.id)}catch{}
    throw Error("Stripe's total did not match the advertised price");
