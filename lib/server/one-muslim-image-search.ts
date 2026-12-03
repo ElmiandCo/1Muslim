@@ -1,94 +1,152 @@
 import {searchCommonsImages,isPublicCommonsImageQuery} from "./one-muslim-commons-images";
+import {
+ searchOpenversePhotos,searchPexelsPhotos,searchUnsplashPhotos,searchGoogleLegacyPhotos
+} from "./one-muslim-image-providers";
 import {rankHudHudImageResults} from "./hudhud-image-rank";
-import { normalizeQuery, SearchProviderError } from "./one-muslim-web-search";
+import {normalizeQuery,SearchProviderError} from "./one-muslim-web-search";
 
 export type ImageSearchResult={title:string;pageUrl:string;imageUrl:string;thumbnailUrl:string;source:string;width?:number;height?:number;license?:string;licenseUrl?:string;attribution?:string};
-export type ImageSearchResponse={query:string;results:ImageSearchResult[];total:number;provider:"Brave Search"|"Wikimedia Commons"|"Brave Search + Wikimedia Commons"};
+export type ImageSearchResponse={query:string;results:ImageSearchResult[];total:number;provider:string};
 type BraveImageResult={title?:unknown;url?:unknown;thumbnail?:{src?:unknown};properties?:{url?:unknown;width?:unknown;height?:unknown};meta_url?:{hostname?:unknown}};
 const cache=new Map<string,{expires:number;response:ImageSearchResponse}>();
-/** Cached public Brave results are safe to reuse across visitors on the same
- * warm serverless instance. A cache hit must not spend a scarce external
- * provider quota claim just to return the SAME already-sourced images. */
+const inflight=new Map<string,Promise<ImageSearchResponse>>();
+/** Cached PUBLIC results do not consume additional provider requests.
+ * A fresh paid Brave lookup happens at most once per warm Vercel instance.
+ */
 export function cachedSearchImages(query:string):ImageSearchResponse|null{
  const normalized=normalizeQuery(query);
  if(normalized.length<2)return null;
  const hit=cache.get(normalized.toLowerCase());
  return hit&&hit.expires>Date.now()?hit.response:null;
 }
-
 const httpsUrl=(value:unknown):string|null=>{
-  if(typeof value!=="string")return null;
-  try{const parsed=new URL(value);return parsed.protocol==="https:"?parsed.href:null;}catch{return null;}
+ if(typeof value!=="string"||value.length>1800)return null;
+ try{
+  const u=new URL(value);
+  if(u.protocol!=="https:"||u.username||u.password||u.port&&u.port!=="443"||
+   /^(?:localhost|127\.|10\.|192\.168\.|169\.254\.)/.test(u.hostname)||
+   /^172\.(?:1[6-9]|2\d|3[01])\./.test(u.hostname)||/(?:\.local|\.internal)$/i.test(u.hostname))return null;
+  return u.href;
+ }catch{return null;}
 };
-const sourceUrl=(value:unknown):string|null=>{
-  if(typeof value!=="string")return null;
-  try{const parsed=new URL(value);return ["http:","https:"].includes(parsed.protocol)?parsed.href:null;}catch{return null;}
+function parseBravePhotos(raw:unknown):ImageSearchResult[]{
+ const json=raw as {results?:BraveImageResult[]}|null;
+ const result:ImageSearchResult[]=[];const seen=new Set<string>();
+ for(const item of Array.isArray(json?.results)?json.results:[]){
+  const thumbnailUrl=httpsUrl(item.thumbnail?.src);
+  const imageUrl=httpsUrl(item.properties?.url)||thumbnailUrl;
+  const pageUrl=httpsUrl(item.url);
+  if(!thumbnailUrl||!imageUrl||!pageUrl||seen.has(pageUrl+"|"+imageUrl))continue;
+  const host=new URL(pageUrl).hostname.replace(/^www\./,"");
+  const title=typeof item.title==="string"?
+   item.title.replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim().slice(0,160):"";
+  if(!title)continue;
+  seen.add(pageUrl+"|"+imageUrl);
+  result.push({title,pageUrl,imageUrl,thumbnailUrl,source:host,
+   ...(typeof item.properties?.width==="number"?{width:item.properties.width}:{}),
+   ...(typeof item.properties?.height==="number"?{height:item.properties.height}:{})});
+ }
+ return result;
+}
+async function searchBravePhotos(subject:string):Promise<{images:ImageSearchResult[];error:SearchProviderError|null}>{
+ const key=process.env.BRAVE_SEARCH_API_KEY;
+ if(!key)return {images:[],error:new SearchProviderError("Brave Search is not configured.",503)};
+ const endpoint=new URL("https://api.search.brave.com/res/v1/images/search");
+ endpoint.searchParams.set("q",subject);
+ // The image search API isn't paginated. A larger count costs ONE request
+ // and improves exact-subject matches for tires, pets, vehicles and materials.
+ endpoint.searchParams.set("count","60");
+ endpoint.searchParams.set("safesearch","strict");
+ let response:Response;
+ try{response=await fetch(endpoint.href,{
+  headers:{Accept:"application/json","X-Subscription-Token":key},
+  cache:"no-store",signal:AbortSignal.timeout(6500),redirect:"error"
+ })}catch{return {images:[],error:new SearchProviderError("Image search temporarily unavailable.",503)}}
+ if(response.status===429)return {images:[],error:new SearchProviderError("Image search is busy. Try again shortly.",429)};
+ if(!response.ok)return {images:[],error:new SearchProviderError("Image search temporarily unavailable.",503)};
+ try{return {images:parseBravePhotos(await response.json()),error:null}}
+ catch{return {images:[],error:new SearchProviderError("Image search response unavailable.",503)}}
+}
+/** A provider cannot turn an unrelated image into "verified" media.
+ * First caption-rank the entire union, then display only relevant matches.
+ * Diverse providers supply candidates; exact scene/text guards still decide.
+ */
+const countRelevant=(photos:ImageSearchResult[],subject:string)=>
+ rankHudHudImageResults(photos,subject).length;
+const unique=(groups:ImageSearchResult[][]):ImageSearchResult[]=>{
+ const seen=new Set<string>(),out:ImageSearchResult[]=[];
+ // Round robin across APIs: a noisy first API must not starve Commons or stock.
+ for(let i=0;i<60;i++)for(const group of groups){
+  const photo=group[i];
+  if(!photo)continue;
+  const id=photo.imageUrl.split("?")[0].toLowerCase();
+  if(seen.has(id))continue;seen.add(id);out.push(photo);
+  if(out.length>=110)return out;
+ }
+ return out;
 };
+async function performSearch(normalized:string):Promise<ImageSearchResponse>{
+ const allowed=isPublicCommonsImageQuery(normalized);
+ // Only short, public topics can leave our server for independent providers.
+ if(!allowed)throw new SearchProviderError("Only public image topics are supported.",400);
+ // The consumer's image lookup has a 10.5s deadline. Source requests
+ // must happen concurrently: serial Brave -> Openverse -> Commons would
+ // always time out on a slow API and leave the huge photo stage empty.
+ // Only public subjects reach these independent, keyless services.
+ const [{images:brave,error:braveFailure},openverse,preloadedCommons]=await Promise.all([
+  searchBravePhotos(normalized),
+  searchOpenversePhotos(normalized),
+  searchCommonsImages(normalized)
+ ]);
+ const relevantBrave=countRelevant(brave,normalized);
+ const local=unique([brave,openverse,preloadedCommons]);
+ const stillMissing=countRelevant(local,normalized)<10;
+ // Optional keyed APIs run only when the independent no-key source and Brave
+ // cannot find enough relevant images. All three providers are independent;
+ // one quota error or time-out cannot block another source.
+ const stocked=stillMissing?await Promise.allSettled([
+  searchPexelsPhotos(normalized),searchUnsplashPhotos(normalized),searchGoogleLegacyPhotos(normalized)
+ ]):[];
+ const pexels=stocked[0]?.status==="fulfilled"?stocked[0].value:[];
+ const unsplash=stocked[1]?.status==="fulfilled"?stocked[1].value:[];
+ const google=stocked[2]?.status==="fulfilled"?stocked[2].value:[];
+ // Keep existing Commons contract for critical first-source misses, and
+ // fall back also when ALL other sources still have fewer than six matches.
+ const needsCommons=relevantBrave<6&&isPublicCommonsImageQuery(normalized);
+ const commons=needsCommons||countRelevant(unique([brave,openverse,pexels,unsplash,google]),normalized)<6?
+  preloadedCommons:[];
+ const candidates=unique([brave,openverse,pexels,unsplash,commons,google]);
+ const results=rankHudHudImageResults(candidates,normalized).slice(0,15);
+ if(!results.length&&braveFailure&&
+    !openverse.length&&!commons.length&&!pexels.length&&!unsplash.length&&!google.length)
+  throw braveFailure;
+ const providers=[
+  ["Brave Search",brave],["Openverse",openverse],["Pexels",pexels],
+  ["Unsplash",unsplash],["Wikimedia Commons",commons],["Google Custom Search (legacy)",google]
+ ] as const;
+ // Provider labels reflect actual USED image sources, not configured services.
+ const active=providers.filter(([,photos])=>results.some(r=>photos.some(photo=>photo.imageUrl===r.imageUrl)))
+  .map(([label])=>label);
+ const result:ImageSearchResponse={
+  query:normalized,results,total:results.length,
+  provider:active.join(" + ")||"No exact sourced image"
+ };
+ // Don't poison a query with a 3-minute empty result if providers rate-limit.
+ if(results.length){
+  if(cache.size>100)cache.clear();
+  cache.set(normalized.toLowerCase(),{expires:Date.now()+180_000,response:result});
+ }
+ return result;
+}
 export async function searchImages(query:string):Promise<ImageSearchResponse>{
  const normalized=normalizeQuery(query);
  if(normalized.length<2)throw new SearchProviderError("Enter at least 2 characters.",400);
- const cacheKey=normalized.toLowerCase();
- const previous=cache.get(cacheKey);
- if(previous&&previous.expires>Date.now())return previous.response;
- const key=process.env.BRAVE_SEARCH_API_KEY;
- let brave:ImageSearchResult[]=[];
- let braveFailure:SearchProviderError|null=null;
- if(key){
-  const url=new URL("https://api.search.brave.com/res/v1/images/search");
-  url.searchParams.set("q",normalized);
-  url.searchParams.set("count","24");
-  url.searchParams.set("safesearch","strict");
-  let response:Response|undefined;
-  try{
-   response=await fetch(url.toString(),{
-    headers:{"Accept":"application/json","X-Subscription-Token":key},
-    cache:"no-store",signal:AbortSignal.timeout(9000)
-   });
-  }catch{braveFailure=new SearchProviderError("Image search provider did not respond. Try again.",503);}
-  if(response?.status===429)braveFailure=new SearchProviderError("Image search is busy. Try again shortly.",429);
-  else if(response&&!response.ok)braveFailure=new SearchProviderError("Image search is temporarily unavailable.",503);
-  else if(response){
-   try{
-    const json=await response.json() as {results?:BraveImageResult[]};
-    const seen=new Set<string>();
-    for(const item of Array.isArray(json.results)?json.results:[]){
-     const thumbnailUrl=httpsUrl(item.thumbnail?.src);
-     const imageUrl=httpsUrl(item.properties?.url)||thumbnailUrl;
-     const pageUrl=sourceUrl(item.url);
-     if(!thumbnailUrl||!imageUrl||!pageUrl||seen.has(pageUrl+"|"+imageUrl))continue;
-     const host=new URL(pageUrl).hostname.replace(/^www\./,"");
-     seen.add(pageUrl+"|"+imageUrl);
-     brave.push({
-      title:typeof item.title==="string"?item.title.replace(/<[^>]*>/g,"").slice(0,160):"Image result",
-      pageUrl,imageUrl,thumbnailUrl,source:host,
-      ...(typeof item.properties?.width==="number"?{width:item.properties.width}:{}),
-      ...(typeof item.properties?.height==="number"?{height:item.properties.height}:{})
-     });
-    }
-   }catch{braveFailure=new SearchProviderError("Image search result decoding failed.",503);}
-  }
- }else braveFailure=new SearchProviderError("Image search is awaiting its Brave Search API key.",503);
- // Preserve Brave's fast first answer. Only consult the independent Commons
- // source when Brave has insufficient images or is unavailable. No full answer,
- // history, profile or microphone data is ever sent to Commons.
- // Provider volume is NOT source relevance: 24 unrelated images must not
- // prevent a second independent Commons lookup for the real public title.
- const relevantBrave=brave.length?rankHudHudImageResults(brave,normalized).length:0;
- const commons=relevantBrave<6&&isPublicCommonsImageQuery(normalized)?
-  await searchCommonsImages(normalized):[];
- const seen=new Set<string>();
- const results=[...brave,...commons].filter(item=>{
-  const unique=item.pageUrl+"|"+item.imageUrl;
-  if(seen.has(unique))return false;
-  seen.add(unique);return true;
- }).slice(0,32);
- if(!results.length&&braveFailure)throw braveFailure;
- const provider:ImageSearchResponse["provider"]=brave.length&&commons.length?
-  "Brave Search + Wikimedia Commons":commons.length?"Wikimedia Commons":"Brave Search";
- const result:ImageSearchResponse={query:normalized,results,total:results.length,provider};
- if(isPublicCommonsImageQuery(normalized)){
-  if(cache.size>100)cache.clear();
-  cache.set(cacheKey,{expires:Date.now()+180_000,response:result});
- }
- return result;
+ const previous=cachedSearchImages(normalized);
+ if(previous)return previous;
+ const key=normalized.toLowerCase();
+ const running=inflight.get(key);
+ if(running)return running;
+ const work=performSearch(normalized).finally(()=>inflight.delete(key));
+ inflight.set(key,work);
+ return work;
 }
