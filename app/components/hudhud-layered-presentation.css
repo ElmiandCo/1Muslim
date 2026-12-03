@@ -962,7 +962,7 @@
   border-color 1000ms ease,box-shadow 1000ms ease!important;
 }
 .hldDeck[data-media="verse"] .hldVerseAudioControls{gap:7px!important;justify-content:flex-start!important}
-.hldDeck[data-media="verse"] .hldVerseAudioControls>small{font-size:10px;line-height:1.4;flex-basis:100%}
+.hldDeck[data-media="verse"] .hldVerseAudioControls>small:first-child{font-size:10px;line-height:1.4;flex-basis:100%}
 .hldDeck[data-media="verse"] .hldVersePlay{background:#126047;color:#fff;border-color:#126047}
 .hldDeck[data-media="verse"] .hldVerseRepeat{
  min-height:36px;padding:7px 13px;border:1px solid #bad1c6;
@@ -979,7 +979,7 @@
  .hldDeck[data-media="verse"] .hldQuranArt .hudVerseCard.hudVerseHero>.hudVerseEnglish{
   font-size:clamp(15px,4.1vw,19px)!important;line-height:1.58!important
  }
- .hldDeck[data-media="verse"] .hldVerseAudioControls>small{display:none}
+ .hldDeck[data-media="verse"] .hldVerseAudioControls>small:first-child{display:none}
 }
 @media(prefers-reduced-motion:reduce),(update:slow){
  .hldDeck[data-media="verse"],
