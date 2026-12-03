@@ -47,6 +47,7 @@ type Props={
   onPause?:()=>void;
   onPlayFrom?:(index:number)=>void;
   onSelectSlide?:(index:number)=>void;
+  onReset?:()=>void;
   onDescribeMedia?:(description:string)=>void;
 };
 
@@ -84,7 +85,7 @@ function sceneIllustration(text:string){
  */
 export default function SearchHudHudCardStack({
  line=null,errorMessage="",dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,speaking=false,listening=false,preparing=false,liveTranscript="",heardText="",playbackPaused=false,
- introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",editorial=false,forceCommandCenter=false,allowCardDrag=false,onPause,onPlayFrom,onSelectSlide,onDescribeMedia
+ introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",editorial=false,forceCommandCenter=false,allowCardDrag=false,onPause,onPlayFrom,onSelectSlide,onReset,onDescribeMedia
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
  const [selectedPlan,setSelectedPlan]=useState(0);
@@ -537,7 +538,7 @@ export default function SearchHudHudCardStack({
    <HudHudLayeredPresentation line={line} question={question} storyboard={storyboard} closingIllustration={closingIllustration} cardDrag={drag} allowCardDrag={allowCardDrag}
     speaking={speaking} listening={listening} playbackPaused={playbackPaused}
     fallbackPhoto={photoUrl?{src:photoUrl,title:currentPhoto?.title||"Related photograph",source:currentPhoto?.source}:null}
-    onPause={onPause} onSelectSlide={onSelectSlide}
+    onPause={onPause} onSelectSlide={onSelectSlide} onReset={onReset}
     onPlayFrom={index=>{setMembershipChoice({line,open:false});onPlayFrom?.(index)}}
     onDescribeMedia={onDescribeMedia}/>
    {!editorial&&!live&&presentationVisible&&<button type="button" className="shcStoryClose"
