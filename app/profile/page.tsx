@@ -126,12 +126,30 @@ const BACKGROUND_CHOICES=[
 
 
 function ProfileSubscriptionStatus(){
- const [status,setStatus]=useState<"loading"|"unlocked"|"free"|"unavailable">("loading");
- useEffect(()=>{let live=true;fetch("/api/stripe/status",{cache:"no-store"}).then(async r=>{if(r.status===401)return {unlocked:false};if(!r.ok)throw Error("status unavailable");return r.json()}).then(d=>{if(live)setStatus(d.unlocked?"unlocked":"free")}).catch(()=>{if(live)setStatus("unavailable")});return()=>{live=false}},[]);
- return <div style={{padding:"16px 18px",margin:"14px 0",border:"1px solid #d6e2f1",borderRadius:16,background:"#fff",color:"#173251"}}>
-  <strong>Membership</strong><div style={{marginTop:8,fontSize:16,fontWeight:700}}>{status==="loading"?"Checking membership…":status==="unlocked"?"1Muslim Unlocked":status==="free"?"Free membership":"Membership status unavailable"}</div>
-  {status==="free"&&<Link href="/unlocked" style={{display:"inline-block",marginTop:12,padding:"9px 16px",borderRadius:12,background:"#183f77",color:"#fff",textDecoration:"none",fontWeight:700}}>Unlocked → Upgrade</Link>}
-  {status==="unlocked"&&<Link href="/unlocked" style={{display:"inline-block",marginTop:10,color:"#225f9a"}}>Manage Unlocked</Link>}
+ const [status,setStatus]=useState<"loading"|"pro"|"unlocked"|"security"|"free"|"unavailable">("loading");
+ const [sponsors,setSponsors]=useState(0);
+ useEffect(()=>{
+  let live=true;
+  fetch("/api/stripe/status",{cache:"no-store"}).then(async r=>{
+   if(r.status===401)return {unlocked:false,securityAccess:false};
+   if(!r.ok)throw Error("status unavailable");return r.json();
+  }).then(d=>{
+   if(!live)return;
+   setSponsors(Number(d.sponsorCredits||0));
+   setStatus(d.unlocked?(d.plan==="pro"?"pro":"unlocked"):d.securityAccess?"security":"free");
+  }).catch(()=>{if(live)setStatus("unavailable")});
+  return()=>{live=false};
+ },[]);
+ const label=status==="loading"?"Checking membership…":status==="pro"?"HudHud Pro · Security Access ✓":
+  status==="unlocked"?"HudHud Unlocked · Security Access ✓":
+  status==="security"?"Security Access ✓ · Lifetime ID":
+  status==="free"?"Free membership":"Membership status unavailable";
+ return <div style={{padding:"16px 18px",margin:"14px 0",border:"1px solid #cbded8",borderRadius:16,background:"#fff",color:"#153e34"}}>
+  <strong>Membership</strong><div style={{marginTop:8,fontSize:16,fontWeight:700}}>{label}</div>
+  {sponsors>0&&<p style={{margin:"7px 0 0",fontSize:13}}>Sponsored access places funded: {sponsors}</p>}
+  {status==="free"&&<Link href="/membership" style={{display:"inline-block",marginTop:12,padding:"9px 16px",borderRadius:12,background:"#0c624b",color:"#fff",textDecoration:"none",fontWeight:700}}>Explore membership →</Link>}
+  {status==="security"&&<Link href="/membership" style={{display:"inline-block",marginTop:10,color:"#176a53"}}>Explore HudHud plans →</Link>}
+  {(status==="unlocked"||status==="pro")&&<Link href="/unlocked" style={{display:"inline-block",marginTop:10,color:"#176a53"}}>Manage membership →</Link>}
  </div>;
 }
 function LauncherLineIcon({name,prayerIconSrc="/assets/sujud.PNG"}:{name:string;prayerIconSrc?:string}){
