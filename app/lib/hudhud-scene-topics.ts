@@ -70,7 +70,7 @@ export function hudHudPublicMediaSubject(question:string):string|null{
  const spoken=SPOKEN_PAIR.exec(source)?.[1]||EXACT_SPOKEN_PAIR.exec(source)?.[1];
  return spoken?.trim()||null;
 }
-const normalizedMediaTitle=(value:string)=>value.toLowerCase().normalize("NFKD")
+const normalizedMediaTitle=(value:string)=>value.replace(/&(?:amp|#38|#x26);?/gi,"&").toLowerCase().normalize("NFKD")
  .replace(/[\u0300-\u036f]/g,"").replace(/\b(?:and|&)\b/g," ")
  .replace(/[^a-z0-9]+/g," ").replace(/\s+/g," ").trim();
 
