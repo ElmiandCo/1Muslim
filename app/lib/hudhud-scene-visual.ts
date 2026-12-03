@@ -1,4 +1,5 @@
 import {HOME_GALLERY_PHOTOS,safeGalleryUrl,type GalleryPhoto} from "../search/search-home-gallery-data.ts";
+import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "./hudhud-public-scene-topics";
 
 /** Topic-grounded, source-attributed editorial visuals. Never imply a modern
  * photograph is documentation of a Prophet, revelation or historical event.
@@ -47,6 +48,12 @@ const SUNRISE=verifiedPhoto("Sunrise over clouds","photo-1777659026007-83a8be798
 // "trust", "digital" and generic scenery. Their editorial fallback photos
 // depict the named subject, even when image search is down or rate-limited.
 const TOPICS:Topic[]=[
+ // Concrete narration subjects override broad History/Faith categories.
+ // Preserve the separately reviewed bird/hoopoe and cat/dog visual sets.
+ ...HUDHUD_PUBLIC_PHOTO_TOPICS.filter(t=>t.id!=="birds").map(t=>({
+  id:t.id,query:t.query,caption:t.id,photos:[],
+  pattern:t.spoken,imagePattern:t.caption
+ })),
  {id:"cats",query:"domestic cat pet feline kitten photography",
   caption:"Domestic cats",photos:[CAT_PORTRAIT,CAT_TABBY],
   pattern:/\b(?:cats?|kittens?|kitties|kitty|felines?|tabby|muezza)\b/i,
