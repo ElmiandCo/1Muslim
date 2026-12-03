@@ -198,11 +198,14 @@ export default function SearchHudHudCardStack({
   return [...(line?.images||[]),...topicImages].filter(image=>{
    const src=safeGalleryUrl(image.thumbnailUrl)||safeGalleryUrl(image.imageUrl);
    const page=safeGalleryUrl(image.pageUrl);
-   if(!src||!page||seen.has(src)||!image.title?.trim()||
-    !hudHudPhotoIsRelevant(image.title,question,line?.content||""))return false;
+   // A precise later beat may not occur in the first words of the full
+   // overview. Validate its title against EACH bounded spoken passage.
+   const relevant=hudHudPhotoIsRelevant(image.title,question,"")||
+    scenes.some(part=>hudHudPhotoIsRelevant(image.title,question,part.narration));
+   if(!src||!page||seen.has(src)||!image.title?.trim()||!relevant)return false;
    seen.add(src);return true;
   });
- },[line?.images,line?.content,topicImages,question]);
+ },[line?.images,topicImages,question,scenes]);
  // Each slide has its own source-caption-verified photograph. Never allow
  // the last manual swipe or an old generic result to override the next bullet.
  const scenePhotos=useMemo(()=>{
