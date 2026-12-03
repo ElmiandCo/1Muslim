@@ -8,7 +8,7 @@ export const dynamic="force-dynamic";
 export async function GET(req:NextRequest){
   const query=normalizeQuery(req.nextUrl.searchParams.get("q"));
   if(query.length<2)return NextResponse.json({error:"Enter at least two characters."},{status:400});
-  if(!process.env.BRAVE_SEARCH_API_KEY)return NextResponse.json({error:"Worldwide images are being connected. Please try again later."},{status:503});
+  // Wikimedia Commons is a bounded licensed-media fallback when Brave is unavailable.
   // Serving a verified cached PUBLIC image search never calls Brave again;
   // do not charge the shared provider-request quota for this duplicate.
   const cached=cachedSearchImages(query);
