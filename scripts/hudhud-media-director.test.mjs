@@ -7,6 +7,7 @@ const {hudHudImageTopics}=hudHudMediaTestModules().subject;
 const places=hudHudMediaTestModules().places;
 const publicTopics=hudHudMediaTestModules().publicTopics;
 const visualTrack=hudHudMediaTestModules().visualTrack;
+const openVisual=await import("../app/lib/hudhud-open-visual-intent.ts");
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 // Execute the actual TypeScript planner using TypeScript's checked CommonJS
 // transpilation; the Next.js source intentionally uses extensionless imports.
@@ -15,7 +16,7 @@ const compiled=ts.transpileModule(read("app/lib/hudhud-media-director.ts"),{
 }).outputText;
 const mediaModule={exports:{}};
 new Function("module","exports","require",compiled)(mediaModule,mediaModule.exports,
- name=>{if(name==="./hudhud-image-subject")return {hudHudImageTopics};if(name==="./hudhud-scene-topics")return hudHudMediaTestModules().sceneTopics;if(name==="./hudhud-visual-places")return places;if(name==="./hudhud-public-scene-topics")return publicTopics;if(name==="./hudhud-visual-keyword-timeline")return visualTrack;throw new Error(name)});
+ name=>{if(name==="./hudhud-image-subject")return {hudHudImageTopics};if(name==="./hudhud-scene-topics")return hudHudMediaTestModules().sceneTopics;if(name==="./hudhud-visual-places")return places;if(name==="./hudhud-public-scene-topics")return publicTopics;if(name==="./hudhud-visual-keyword-timeline")return visualTrack;if(name==="./hudhud-open-visual-intent")return openVisual;throw new Error(name)});
 const {planHudHudMedia,describeHudHudMedia}=mediaModule.exports;
 
 test("HudHud decides how many real images are useful per subject and answer",()=>{
@@ -85,7 +86,7 @@ test("Shared HudHud screen has source counts, three-photo gallery, media descrip
  assert.match(style,/\.hldCornerBird/);
  assert.match(style,/\.hldTripleGallery/);
  assert.match(style,/\.hldMediaInfo/);
- assert.match(imageHook,/imageLimit=decision\.photoTarget/);
+ assert.match(imageHook,/imageLimit=Math\.min\(30,Math\.max\(decision\.photoTarget,shared\.length,1\)\)/);
  assert.match(search,/\/api\/hudhud\/approved-videos/);
  assert.match(route,/\.eq\("status","approved"\)/);
  assert.match(route,/safesearch","strict"/);
