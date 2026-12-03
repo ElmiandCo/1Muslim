@@ -58,7 +58,7 @@ test("Idle Home has one initial photo; other photos appear only on user swipe",(
  assert.match(photos,/topic:"Community".*Muslim women and community/);
  assert.match(photos,/topic:"Qibla".*Architecture and Qibla stories/);
  assert.match(photos,/topic:"Cars".*Cars and road trips/);
- assert.match(style,/animation:shcExplorePhotoFade 1150ms/);
+ assert.match(style,/animation:shcExplorePhotoFade 1500ms/);
 });
 
 test("HudHud live caption uses exact TTS words, keeps the card doubled until Reset and moves following content",()=>{
