@@ -50,7 +50,8 @@
 .hpbSignature.hpbFinal .hpbOneDigit{max-width:.75em;opacity:1;transform:none}
 .hpbSignature.hpbFinal .hpbCom{opacity:0;transform:translateY(-.3em)}
 .hpbSignature.hpbFinal .hpbLive{opacity:1;transform:none}
-.hldPhotoCrossfade>.hpbSignature.hpbOutgoing{
+.hldPhotoCrossfade>.hpbSignature.hpbOutgoing,
+.shcPhotoFloat>.hpbSignature.hpbOutgoing{
  animation:hpbBrandDepart 1500ms cubic-bezier(.22,.73,.24,1) both;
 }
 @keyframes hpbBrandArrive{from{opacity:0;transform:translateY(3px)}
