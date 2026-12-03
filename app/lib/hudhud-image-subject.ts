@@ -25,6 +25,10 @@ const GENERIC=/\b(artificial intelligence|machine learning|smartphones?|computer
 export function hudHudImageSubject(question:string,answer=""):string|null{
  const q=question.trim().slice(0,320);
  if(!q||PRIVATE.test(q)||BLOCKED.test(q)||/\b\d{6,}\b|@/.test(q))return null;
+ // A Savannah cat is a named DOMESTIC breed, not a composition request.
+ // Keep this protected identity ahead of a broad "photos of X like Y" phrase.
+ if(/\b(?:savann?ah?\s+(?:cats?|kittens?|breed)|(?:cats?|kittens?)\s+(?:of\s+the\s+)?savann?ah?|savann?ah?\s+domestic\s+cats?)\b/i.test(q))
+  return "Savannah cat";
  // Direct photo requests are already separated from image creation by the
  // search intent parser. Preserve the person's PUBLIC exact modifiers instead
  // of reducing e.g. "purple mango watermelon" to a generic fruit photo.
