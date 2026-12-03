@@ -994,3 +994,29 @@
   background:Canvas!important;color:CanvasText!important;border:2px solid CanvasText!important
  }
 }
+
+/* Preserve the one-second border and container-proportion interpolation when
+   moving BACK from a Qur'an slide to a normal photo/video scene. This flag
+   remains for one second after leaving verse mode; other scenes are untouched. */
+.hldDeck[data-quran-morph="true"]{
+ transition:height 1000ms cubic-bezier(.2,.76,.22,1),
+  min-height 1000ms cubic-bezier(.2,.76,.22,1)!important;
+}
+.hldDeck[data-quran-morph="true"] .hldMedia{
+ transition:height 1000ms cubic-bezier(.2,.76,.22,1),
+  width 1000ms cubic-bezier(.2,.76,.22,1),
+  border-radius 1000ms cubic-bezier(.2,.76,.22,1),
+  border-color 1000ms ease,box-shadow 1000ms ease,
+  background-color 1000ms ease!important;
+}
+.hldDeck[data-quran-morph="true"] .hldContextCard{
+ transition:top 1000ms cubic-bezier(.2,.76,.22,1),
+  max-height 1000ms cubic-bezier(.2,.76,.22,1),
+  border-radius 1000ms cubic-bezier(.2,.76,.22,1)!important;
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .hldDeck[data-quran-morph="true"],
+ .hldDeck[data-quran-morph="true"] :is(.hldMedia,.hldContextCard){
+  transition:none!important;animation:none!important;
+ }
+}
