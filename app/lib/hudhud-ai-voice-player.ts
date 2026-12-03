@@ -130,7 +130,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
   const signal=new AbortController();request=signal;
   // Network streams can hang after iOS records a question. Abort an idle
   // speech connection so the Home replay control never stays on Pause forever.
-  let stallTimer:ReturnType<typeof setTimeout>|null=null;
+  let stallTimer:number|null=null;
   const resetStall=()=>{
    if(stallTimer!==null)clearTimeout(stallTimer);
    stallTimer=window.setTimeout(()=>signal.abort(),18000);
@@ -218,8 +218,8 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    let heardAudio=false;
    const played=await new Promise<boolean>(resolve=>{
     let finished=false;
-    let startTimer:ReturnType<typeof setTimeout>|null=null;
-    let progressTimer:ReturnType<typeof setInterval>|null=null;
+    let startTimer:number|null=null;
+    let progressTimer:number|null=null;
     let lastPosition=0,stillTicks=0;
     const finish=(success:boolean)=>{
      if(finished)return;
