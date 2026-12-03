@@ -1,0 +1,89 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
+const {spokenPhotos,visualTrack}=hudHudMediaTestModules();
+const {hudHudPhotoForSpokenChar,hudHudNextSpokenPhoto,
+ hudHudPhotoMatchesSpokenCue,hudHudSpokenCueAtChar}=spokenPhotos;
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+const photo=(title,id)=>({title,imageUrl:"https://example.com/"+id+".jpg",
+ thumbnailUrl:"https://example.com/thumb-"+id+".jpg",
+ pageUrl:"https://commons.wikimedia.org/wiki/File:"+id+".jpg",
+ source:"Licensed source"});
+
+test("Narration cursor switches only at meaningful exact spoken phrases",()=>{
+ const narration="New York, California, and Texas each have distinctive landscapes.";
+ const source=[
+  photo("New York Giants practice stadium","bad-ny"),
+  photo("Statue of Liberty from the ferry","ny"),
+  photo("California rolls on a plate","bad-ca"),
+  photo("Hollywood Sign above Los Angeles","ca"),
+  photo("Texas Instruments microprocessor","bad-tx"),
+  photo("Texas state outline map","tx")
+ ];
+ const cues=visualTrack.hudHudVisualKeywordCues("Explain American states",narration);
+ assert.deepEqual(cues.map(c=>c.spoken),["New York","California","Texas"]);
+ assert.equal(hudHudSpokenCueAtChar(cues,-1),null);
+ assert.equal(hudHudSpokenCueAtChar(cues,0)?.spoken,"New York");
+ assert.equal(hudHudPhotoForSpokenChar("Explain American states",narration,0,source)?.photo.imageUrl,
+  "https://example.com/ny.jpg");
+ assert.equal(hudHudPhotoForSpokenChar("Explain American states",narration,
+  narration.indexOf("California")-1,source)?.photo.imageUrl,"https://example.com/ny.jpg");
+ assert.equal(hudHudPhotoForSpokenChar("Explain American states",narration,
+  narration.indexOf("California"),source)?.photo.imageUrl,"https://example.com/ca.jpg");
+ assert.equal(hudHudPhotoForSpokenChar("Explain American states",narration,
+  narration.indexOf("and"),source)?.photo.imageUrl,"https://example.com/ca.jpg");
+ assert.equal(hudHudPhotoForSpokenChar("Explain American states",narration,
+  narration.indexOf("Texas"),source)?.photo.imageUrl,"https://example.com/tx.jpg");
+});
+
+test("Preload only the next supported sourced image; never fabricate blank words",()=>{
+ const narration="New York, California, and Texas";
+ const images=[photo("Hollywood Sign above LA","ca"),photo("Statue of Liberty","ny"),
+  photo("Texas state map","tx")];
+ const peek=hudHudNextSpokenPhoto("American places",narration,0,images);
+ assert.equal(peek?.cue.spoken,"California");
+ assert.equal(peek?.photo.title,"Hollywood Sign above LA");
+ assert.equal(hudHudNextSpokenPhoto("American places",narration,narration.length,images),null);
+ assert.equal(hudHudPhotoForSpokenChar("American places","and because the",8,images),null);
+});
+
+test("No pixel inference: metadata must describe the EXACT subject",()=>{
+ const animals="Cheetahs outrun hyenas.";
+ const images=[photo("Elephant with cheetah and leopard","wrong"),
+  photo("Cheetah running in savannah","cheetah"),
+  photo("Hyenas in the wild","hyena")];
+ const first=hudHudPhotoForSpokenChar("Tell me about wildlife",animals,0,images);
+ assert.equal(first?.photo.imageUrl,"https://example.com/cheetah.jpg");
+ const second=hudHudPhotoForSpokenChar("Tell me about wildlife",animals,animals.indexOf("hyenas"),images);
+ assert.equal(second?.photo.imageUrl,"https://example.com/hyena.jpg");
+ const onlyBad=[photo("Elephant wildlife safari","elephant"),photo("California rolls","sushi")];
+ assert.equal(hudHudPhotoForSpokenChar("Tell me places","California",0,onlyBad),null);
+ const cues=visualTrack.hudHudVisualKeywordCues("Tell me about wildlife",animals);
+ assert.ok(cues.every(c=>hudHudPhotoMatchesSpokenCue("Elephant wildlife safari",c)===false));
+});
+
+test("Privacy, Qur'an citations and no-image requests do not trigger image changes",()=>{
+ const text="New York, California, and Texas.";
+ const source=[photo("Statue of Liberty","ny")];
+ for(const q of ["No images please","Text-only explanation",
+  "Find my private bank account in Texas","Quote a Quran verse about patience"]){
+  assert.equal(hudHudPhotoForSpokenChar(q,text,0,source),null,q);
+ }
+ assert.equal(hudHudPhotoForSpokenChar("Explain US states",text,-1,source),null);
+});
+
+test("Both Home and fullscreen use TTS storyboard cursor; no new audio or layout",()=>{
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const layers=read("app/components/HudHudLayeredPresentation.tsx");
+ assert.match(home,/hudHudSpokenCueAtChar\(sceneCues,activeChar\)/);
+ assert.match(home,/hudHudPhotoMatchesSpokenCue\(image\.title,activeCue\)/);
+ assert.match(home,/activeCue\?matchedCuePhoto/);
+ assert.match(home,/!hasSceneBeats&&!multiKeywordSpeech/);
+ assert.match(layers,/hudHudSpokenCueAtChar\(spokenVisualCues,storyboard\?\.activeChar\?\?-1\)/);
+ assert.match(layers,/syncedCue\?\(syncedPhoto/);
+ assert.match(layers,/!showVideo&&!videoPlaying/);
+ assert.match(layers,/mediaPlan\.keywordCues\.some\(cue=>hudHudPhotoMatchesSpokenCue/);
+ assert.match(layers,/HUDHUD_IMAGE_DISSOLVE_MS=1150/);
+ assert.doesNotMatch(read("app/lib/hudhud-spoken-photo-sync.ts"),/localStorage|SpeechSynthesis|process\.env|fetch\(/);
+});
