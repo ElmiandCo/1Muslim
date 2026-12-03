@@ -481,6 +481,18 @@ export default function SearchHudHudCardStack({
 
  return <>
  <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot"
+ onPointerDownCapture={event=>{
+  if(completedPresentation?.line!==line)return;
+  const target=event.target;
+  if(target instanceof Element&&target.closest(".shcPhotoEntrance,.hldMedia,.hldSlideNavigator,.shcVoiceEntrance"))
+   autoReturnInteracted.current=true;
+ }}
+ onKeyDownCapture={event=>{
+  if(completedPresentation?.line!==line)return;
+  const target=event.target;
+  if(target instanceof Element&&target.closest(".shcPhotoEntrance,.hldMedia,.hldSlideNavigator,.shcVoiceEntrance"))
+   autoReturnInteracted.current=true;
+ }}
  style={commandResizable?({"--shc-command-height":commandHeight+"px"} as CSSProperties):undefined}
  data-command-resizable={commandResizable?"true":"false"}
  data-command-resizing={commandResizing?"true":"false"} data-live-captions={liveCaption?"true":"false"} data-reset-fading={resetFading?"true":"false"} data-card-drag-enabled={allowCardDrag?"true":"false"} data-magnetic-home={editorial&&allowCardDrag?"true":"false"} data-media-expanded={allowCardDrag&&!drag.mediaCompact?"true":"false"} data-magnet-tour={allowCardDrag&&magnetTour?"running":"idle"} data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={allowCardDrag?drag.front:"text"} data-text-dock={allowCardDrag?drag.textDock:"above"} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"} data-offer-active={showingOffer?"true":"false"}>
