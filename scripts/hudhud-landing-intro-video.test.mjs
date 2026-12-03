@@ -28,6 +28,13 @@ test("guest and member Home use ONE same intro with seamless 5-second white hand
  assert.match(comp,/muted autoPlay playsInline/);
  assert.match(css,/pointer-events:none/);
  assert.match(css,/background:#fff/);
+ assert.match(css,/position:fixed/);
+ assert.match(css,/inset:0/);
+ assert.match(css,/width:100vw/);
+ assert.match(css,/height:100dvh/);
+ assert.match(css,/object-fit:cover/);
+ assert.match(css,/object-position:50% 50%/);
+ assert.doesNotMatch(css,/object-fit:contain/);
  assert.match(css,/transition:opacity 650ms/);
  assert.doesNotMatch(comp,/setInterval|router\.push|window\.location\.assign/);
 });
