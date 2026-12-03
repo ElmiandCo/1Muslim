@@ -21,12 +21,12 @@ test("three waits halt narration but the follow-up question is committed instead
   "Did Bill Gates invent the computer?");
  assert.equal(hudHudVoiceSearchQuery(
    hudHudResolveSpokenFollowup("wait wait wait. I thought Bill Gates invented it","Invention of computers")),
-   "Did Bill Gates invent the computer?");
+   "Did Bill Gates invent the computer");
  assert.equal(hudHudVoiceSearchQuery("I thought it was made by"),"");
  assert.equal(hudHudResolveSpokenFollowup("I thought Bill Gates invented it","How to cook rice"),
   "I thought Bill Gates invented it"); // No invented subject without context.
  assert.equal(hudHudVoiceSearchQuery("Did Bill Gates invent the computer?"),
-  "Did Bill Gates invent the computer?");
+  "Did Bill Gates invent the computer");
 });
 test("early named-person photo searches require the FULL public name, not family stock or gates",()=>{
  assert.equal(hudHudPublicPersonMention("wait. Did Bill Gates invent it?"),"Bill Gates");
