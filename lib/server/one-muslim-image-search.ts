@@ -5,7 +5,7 @@ import {
 import {rankHudHudImageResults} from "./hudhud-image-rank";
 import {normalizeQuery,SearchProviderError} from "./one-muslim-web-search";
 
-export type ImageSearchResult={title:string;pageUrl:string;imageUrl:string;thumbnailUrl:string;source:string;width?:number;height?:number;license?:string;licenseUrl?:string;attribution?:string};
+export type ImageSearchResult={title:string;pageUrl:string;imageUrl:string;thumbnailUrl:string;source:string;width?:number;height?:number;license?:string;licenseUrl?:string;attribution?:string;photographerUrl?:string;downloadLocation?:string};
 export type ImageSearchResponse={query:string;results:ImageSearchResult[];total:number;provider:string};
 type BraveImageResult={title?:unknown;url?:unknown;thumbnail?:{src?:unknown};properties?:{url?:unknown;width?:unknown;height?:unknown};meta_url?:{hostname?:unknown}};
 const cache=new Map<string,{expires:number;response:ImageSearchResponse}>();
