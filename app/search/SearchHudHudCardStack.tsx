@@ -185,13 +185,12 @@ export default function SearchHudHudCardStack({
  const live=preparing||speaking||Boolean(storyboard?.playing)||playbackPaused;
  const showingMembership=hasReply&&membershipChoice.open&&membershipChoice.line===line;
  const presentationVisible=hasReply&&!showingMembership;
- useEffect(()=>{
-  if(editorial||!hasReply||!line||live||showingMembership||manualReview===line)return;
-  // Leave the closing scene visible briefly, then dissolve back to the
-  // membership view. Do not replace the completed story in memory.
-  const timer=window.setTimeout(()=>setMembershipChoice({line,open:true}),1700);
-  return()=>window.clearTimeout(timer);
- },[editorial,hasReply,line,live,showingMembership,manualReview]);
+ // HudHud owns the presentation stage after an answer completes. Never
+ // automatically replace the final relevant image with a membership offer.
+ // The existing voluntary "View memberships" action remains available, and
+ // the choice can still be reversed with "Review HudHud's story".
+ // A future Settings preference can make this optional; no persisted toggle
+ // or payment/access behavior is introduced in this release.
  // The Home image changes once on landing and otherwise waits for a swipe.
  const cycleIdlePhoto=(direction:number)=>{
   const count=HOME_GALLERY_PHOTOS.length;
