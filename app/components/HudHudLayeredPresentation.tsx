@@ -2,6 +2,8 @@
 
 import {useEffect,useMemo,useRef,useState,type KeyboardEvent,type TouchEvent} from "react";
 import ProfileQiblaCompass from "./ProfileQiblaCompass";
+import HudHudExpressionOverlay from "./HudHudExpressionOverlay";
+import {planHudHudExpressionCue} from "../lib/hudhud-expression-cues";
 import {useHudHudCardPositions,type HudHudCardPositions} from "./useHudHudCardPositions";
 import HudHudVerseCard from "./HudHudVerseCard";
 import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
@@ -458,6 +460,21 @@ export default function HudHudLayeredPresentation({
  const hasLoadedPicture=Boolean(photo&&(loadedPhotoSrc===photo.src||
   previousPicture?.src));
  const mediaKind=line.profileAvatar?"avatar":verseData?"verse":qibla?"qibla":map?"map":videoMode?"video":showGenerated?"generated":photo&&hasLoadedPicture?"photo":"none";
+ // The companion's personality is a brief DECORATIVE reaction to supported
+ // narration, never an evidence image, a guessed user's mood or an extra
+ // slide. Its sole mount is inside the existing media card used by both Home
+ // and fullscreen HudHud. Respect text-only, paused and user-focused states.
+ const expressionInteracting=Boolean(browsing||pinnedPhoto||mediaExpanded||showMediaInfo||videoPlaying);
+ const expressionActive=Boolean(speaking&&!playbackPaused&&!expressionInteracting);
+ const expressionNoVisuals=mediaKind!=="photo"||
+  /\b(?:no images?|no photos?|without (?:images?|photos?|pictures?)|text[- ]only|just text|don't show (?:images?|photos?))\b/i.test(question);
+ const expressionCue=planHudHudExpressionCue(scene?.narration||"",{
+  latestUserWords:question,
+  noVisuals:expressionNoVisuals,
+  religiousEvidence:Boolean(verseData||scene?.kind==="hadith"),
+  speaking:expressionActive,
+  userInteracting:expressionInteracting
+ });
  const groupCount=Math.max(1,Math.ceil(mediaPhotos.length/3));
  const galleryPhotos=mediaExpanded&&mediaPhotos.length>=2
   ?mediaPhotos.slice(photoPage*3,photoPage*3+3):[];
@@ -611,6 +628,9 @@ export default function HudHudLayeredPresentation({
         onError={()=>imageLoadFailed(photo.src)}/>
       </div>{photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
     null /* No unrelated picture and no gigantic empty 'Finding Photos' slide. */}
+   <HudHudExpressionOverlay cue={expressionCue} sceneKey={presentationKey+"|"+chosen}
+    active={expressionActive&&!expressionNoVisuals}
+    paused={playbackPaused||!speaking} userInteracting={expressionInteracting}/>
   </div>
   {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
   {!staticHomeMedia&&mediaKind==="photo"&&mediaPhotos.length>1&&<button type="button" className="hldExpandGallery" aria-expanded={mediaExpanded}
