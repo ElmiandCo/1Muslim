@@ -218,13 +218,21 @@ export function hudHudVideoIsRelevant(title:string,question:string,videoSubject:
  const name=clean(title);
  if(!name||/\b(?:sodom|gomorrah|prophet|messenger)\b/.test(name)&&hudHudPresentationSubject(question))return false;
  if(videoSubject){
-  const subject=videoSubject.replace(/^prophet\s+/,"").replace(/\s+hijrah$/,"");
+  // Preserve case-insensitive public subjects. The prior sanitizer deleted
+  // capital letters ("Allah" became "llah"), silently losing valid videos.
+  const subject=videoSubject.toLowerCase().replace(/^prophet\s+/,"").replace(/\s+hijrah$/,"");
   const aliases:Record<string,RegExp>={
    muhammad:/\b(?:muhammad|mohammed|seerah|sirah|o messenger|life of the prophet)\b/i,
    nooh:/\b(?:nooh|noah|nuh)\b/i,lut:/\b(?:lut|lot)\b/i,
   };
-  const matches=aliases[subject]||new RegExp("\\b"+subject.replace(/[^a-z]/g,"")+"\\b","i");
-  return matches.test(name);
+  if(aliases[subject])return aliases[subject].test(name);
+  // An explicitly requested film/TV title needs every named character;
+  // never accept a Tom Cruise video as an answer about Tom and Jerry.
+  const named=hudHudPublicMediaSubject(videoSubject)||hudHudPublicMediaSubject(question);
+  if(named)return hudHudMediaTitleMatchesCaption(title,named);
+  const words=clean(subject).split(/\s+/).filter(w=>w.length>=3);
+  return words.length>0&&words.every(word=>
+   new RegExp("\\b"+word.replace(/[^a-z0-9]/g,"")+"\\b","i").test(name));
  }
  return hudHudSourceMatchesSubject(title,question);
 }
