@@ -16,10 +16,16 @@ export function hudHudAllahQuestionGuidance(question:string):string{
  if(/\b(?:god\s+mode|god\s+of\s+war|godzilla|godot|godspeed)\b/i.test(text)&&
     !/\b(?:allah|islam|religion|worship|prayer|creator|deity|biblical)\b/i.test(text))return "";
  const direct=/\b(?:allah|al[- ]?lah|al[- ]?ilah|tawh[iī]d|tawheed|elyon|elohim|eloah|alaha|deuteronomy\s+32|most\s+high)\b/i.test(text);
- const creatorQuestion=/\b(?:god|gods|creator|deity|divine\s+being)\b/i.test(text)&&
-   (/^\s*(?:god|creator|who\s+is\s+god|what\s+is\s+god)\s*[?!.,]?\s*$/i.test(text)||
+ // "creator" also refers to content authors, programmers, and creators of
+ // products; require explicit religious context before adding a system prompt.
+ const godQuestion=/\b(?:god|gods|deity|divine\s+being)\b/i.test(text)&&
+   (/^\s*(?:god|who\s+is\s+god|what\s+is\s+god)\s*[?!.,]?\s*$/i.test(text)||
    /\b(?:who|what|why|which|believe|exist|exists|real|prove|evidence|worship|made|created|origin|one|only|identity|name|religion|abraham|jesus|moses|islam|christian|jewish)\b/i.test(text));
- if(!direct&&!creatorQuestion)return "";
+ const creatorQuestion=/\bcreator\b/i.test(text)&&
+   (/\b(?:worship|pray|prayer|uncreated|deity|divine|almighty|universe|heavens|existence|religion|spiritual|creation\s+of\s+(?:all|everything|the\s+universe))\b/i.test(text)||
+    /^\s*(?:creator|who\s+is\s+(?:the\s+)?creator|what\s+is\s+(?:the\s+)?creator)\s*[?!.,]?\s*$/i.test(text));
+ const aboutGod=godQuestion||creatorQuestion;
+ if(!direct&&!aboutGod)return "";
  // The site's Muslim standpoint is appropriate for requested faith questions,
  // but should not be mistaken for a neutral historical or linguistic proof.
  return [
