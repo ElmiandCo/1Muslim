@@ -20,6 +20,7 @@ export const HUDHUD_PUBLIC_PHOTO_TOPICS:readonly HudHudPublicPhotoTopic[]=[
  {id:"cheetahs",query:"cheetah wildlife",spoken:/\bcheetahs?\b/i,caption:/\bcheetahs?\b/i},
  {id:"tigers",query:"tiger wildlife",spoken:/\btigers?\b/i,caption:/\btigers?\b/i},
  {id:"camels",query:"camel desert wildlife",spoken:/\bcamels?\b/i,caption:/\bcamels?\b/i},
+ {id:"horses",query:"horse animal wildlife",spoken:/\bhorses?\b/i,caption:/\bhorses?\b/i},
  {id:"wolves",query:"wolf nature wildlife",spoken:/\b(?:wolf|wolves)\b/i,caption:/\b(?:wolf|wolves)\b/i},
  {id:"penguins",query:"penguin wildlife",spoken:/\bpenguins?\b/i,caption:/\bpenguins?\b/i},
  {id:"whales",query:"whale ocean wildlife",spoken:/\bwhales?\b/i,caption:/\bwhales?\b/i},
