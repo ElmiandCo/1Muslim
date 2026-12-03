@@ -71,6 +71,7 @@ test("Visual program is bounded: no artificial narration timestamps or extra sli
  const source=readFileSync(new URL("../app/lib/hudhud-media-director.ts",import.meta.url),"utf8");
  assert.match(source,/hudHudVisualKeywordCues\(question,answer,20\)/);
  assert.match(source,/keywordTopics/);
- assert.match(source,/\.\.\.original,\.\.\.publicTopics,\.\.\.keywordTopics/);
+ assert.match(source,/\.\.\.original,\.\.\.openTopics,\.\.\.publicTopics,\.\.\.keywordTopics/);
+ assert.match(source,/hudHudOpenPhotoTopics\(question,answer\)/);
  assert.match(source,/noImages\|\|exactVerse\|\|privateInfo/);
 });
