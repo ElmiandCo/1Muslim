@@ -1,0 +1,129 @@
+/* Voice-requested game: reuse the EXISTING image and price-control regions.
+ * All selectors are scoped to a game-active Search Home presentation.
+ */
+.shcStableRoot[data-hudhud-game="intro"] .shcTierChooser,
+.shcStableRoot[data-hudhud-game="playing"] .shcTierChooser,
+.shcStableRoot[data-hudhud-game="closing"] .shcTierChooser{display:none!important}
+.shcGameMedia{position:absolute;inset:0;z-index:35;overflow:hidden;border-radius:inherit;background:#071612;opacity:0;transform:scale(1.018);transition:opacity .7s ease,transform .8s cubic-bezier(.2,.8,.25,1);pointer-events:none}
+.shcStableRoot[data-hudhud-game="intro"] .shcGameMedia,
+.shcStableRoot[data-hudhud-game="playing"] .shcGameMedia{opacity:1;transform:scale(1);pointer-events:auto}
+.shcStableRoot[data-hudhud-game="closing"] .shcGameMedia{opacity:0;transform:scale(.988);pointer-events:none}
+.shcGameMedia .shcGameMount{position:absolute;inset:0;width:100%;height:100%;min-height:0}
+.shcGameMedia .shcGameMount>section{width:100%;height:100%;border-radius:inherit}
+.shcGameLoading{display:grid;place-content:center;position:absolute;inset:0;color:#bde1cc;background:linear-gradient(160deg,#061b16,#18392d);font-weight:700;letter-spacing:.06em}
+.shcGameControls{position:relative;z-index:36;grid-column:1/-1;width:100%;box-sizing:border-box;max-width:100%;padding:8px 10px 9px;border:1px solid rgba(194,169,111,.46);background:linear-gradient(140deg,rgba(6,43,35,.96),rgba(8,49,46,.91));color:#f6f2e5;border-radius:15px;box-shadow:0 6px 25px #10272228;opacity:0;transform:translateY(9px);animation:shcGameControlsIn .58s cubic-bezier(.2,.8,.2,1) .23s both}
+.shcStableRoot[data-hudhud-game="closing"] .shcGameControls{opacity:0;transform:translateY(7px);transition:opacity .35s ease,transform .35s ease;animation:none;pointer-events:none}
+.shcGameControlHeader{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:7px}
+.shcGameControlHeader strong{font-size:12px;letter-spacing:.04em}
+.shcGameExit{border:1px solid #f3dfaf91;background:#dfceab1b;color:#fff6de;border-radius:20px;padding:6px 12px;min-height:33px;font-size:12px;font-weight:750}
+.shcGameControlBody{display:grid;grid-template-columns:minmax(0,1.38fr) minmax(118px,1fr) minmax(62px,.55fr);gap:8px;align-items:center}
+.shcGameActionRegion{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;align-self:stretch}
+.shcGameAction{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;min-width:0;min-height:43px;padding:4px 2px;border-radius:10px;border:1px solid #68bfa051;background:#17634f54;color:#effff9;font-size:9px;font-weight:700;white-space:nowrap}
+.shcGameAction span:first-child{font-size:18px;line-height:1}
+.shcGameDriveRegion{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,42px);gap:4px;align-items:stretch}
+.shcGameKey{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:0;min-width:0;min-height:40px;padding:1px 2px;border:1px solid #d2bd854e;border-radius:10px;background:rgba(231,248,235,.11);color:#f5ffe7;touch-action:none;user-select:none;-webkit-user-select:none}
+.shcGameKey span{font-size:20px;line-height:1.02;font-weight:750}
+.shcGameKey small{font-size:8px;line-height:1.1}
+.shcGameKey:active,.shcGameAction:active{background:#2fa57b;color:#071e18}
+.shcGameForward{grid-area:1/2}.shcGameLeft{grid-area:2/1}.shcGameBackward{grid-area:2/2}.shcGameRight{grid-area:2/3}
+.shcGameAltitudeRegion{display:flex;flex-direction:column;gap:4px}
+.shcGameAltitudeRegion .shcGameKey{min-height:42px}
+.shcGameControlsHint{margin:6px 0 0;text-align:center;font-size:10px;line-height:1.3;opacity:.83}
+.shcStableRoot[data-hudhud-game="intro"] .shcVoiceEntrance,
+.shcStableRoot[data-hudhud-game="playing"] .shcVoiceEntrance{transition:opacity .5s ease,transform .6s ease}
+.shcGameCommandCopy{font-size:clamp(13px,2.8vw,17px);line-height:1.55;padding:6px 2px}
+.shcGameCommandCopy strong{color:#106e56}
+.shcGameCommandCopy p{margin:8px 0 0}
+.shcGameIntro{position:fixed;inset:0;z-index:2147482000;background:#000;display:grid;place-items:center;pointer-events:auto;animation:shcGameBlackOut 3s ease both}
+.shcGameIntroBrand{display:flex;align-items:baseline;gap:.11em;font-family:ui-sans-serif,system-ui,-apple-system,sans-serif;font-size:clamp(35px,8vw,88px);font-weight:850;color:#fff;letter-spacing:-.055em;transform-origin:center;animation:shcGameBrandScale 3s cubic-bezier(.25,.75,.28,1) both}
+.shcGameIntroName{position:relative;display:inline-block;min-width:1.65em;text-align:right}
+.shcGameIntroWord,.shcGameIntroDigit{position:absolute;right:0;bottom:0;line-height:1;white-space:nowrap}
+.shcGameIntroWord{animation:shcGameWordOut 3s both}
+.shcGameIntroDigit{opacity:0;animation:shcGameDigitIn 3s both}
+.shcGameIntroDomain{position:relative;display:inline-block;width:1.5em;font-size:.45em;letter-spacing:-.025em}
+.shcGameIntroCom,.shcGameIntroLive{position:absolute;left:0;bottom:0;white-space:nowrap}
+.shcGameIntroCom{animation:shcGameComOut 3s both}
+.shcGameIntroLive{opacity:0;animation:shcGameLiveIn 3s both;color:#d5c291}
+@keyframes shcGameBrandScale{0%{transform:scale(.72);opacity:0}16%{transform:scale(1);opacity:1}42%{transform:scale(1.2)}69%{transform:scale(.82)}88%{transform:scale(.65);opacity:1}100%{transform:scale(.58);opacity:0}}
+@keyframes shcGameWordOut{0%,34%{opacity:1}42%,100%{opacity:0}}
+@keyframes shcGameDigitIn{0%,35%{opacity:0}43%,100%{opacity:1}}
+@keyframes shcGameComOut{0%,56%{opacity:1}65%,100%{opacity:0}}
+@keyframes shcGameLiveIn{0%,56%{opacity:0}65%,100%{opacity:1}}
+@keyframes shcGameBlackOut{0%,70%{opacity:1}100%{opacity:0}}
+@keyframes shcGameControlsIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:540px){.shcGameControls{padding:7px 7px 8px}.shcGameControlBody{grid-template-columns:minmax(0,1.15fr) minmax(100px,1fr) 55px;gap:5px}.shcGameActionRegion{grid-template-columns:repeat(2,minmax(0,1fr))}.shcGameAction{min-height:38px;font-size:9px}.shcGameDriveRegion{grid-template-rows:repeat(2,42px)}.shcGameControlHeader{padding-bottom:5px}.shcGameControlsHint{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.shcGameIntro,.shcGameIntroBrand,.shcGameIntroWord,.shcGameIntroDigit,.shcGameIntroCom,.shcGameIntroLive,.shcGameControls{animation:none!important;transition:none!important}.shcGameIntro{opacity:1}.shcGameIntroWord,.shcGameIntroCom{display:none}.shcGameIntroDigit,.shcGameIntroLive{opacity:1}.shcGameControls{opacity:1;transform:none}}
+
+
+/* Restore the exact three Home regions after Exit. During play, the original
+ * middle pricing row becomes the controls panel, without overlapping Explore. */
+.smhPage.smhEditorialFit .shcStableRoot:not([data-hudhud-game="off"]){
+ height:clamp(525px,76svh,730px)!important;
+ --shc-tier-shift:0px;
+ --shc-tour-shrink:0px;
+}
+.smhPage.smhEditorialFit .shcStableRoot:not([data-hudhud-game="off"])>.shcStack{
+ display:grid!important;
+ grid-template-rows:minmax(200px,1fr) minmax(141px,auto) 106px!important;
+ gap:9px!important;
+ padding:0!important;
+ box-sizing:border-box!important;
+ height:100%!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot:not([data-hudhud-game="off"])>.shcStack>.shcGameControls{
+ grid-column:1;grid-row:2;
+ min-height:0;align-self:stretch;position:relative;
+ pointer-events:auto;z-index:40;translate:none!important;
+ transform:none!important; /* no shifting of surrounding Home layout */
+}
+.smhPage.smhEditorialFit .shcStableRoot:not([data-hudhud-game="off"])>.shcStack>.shcVoiceEntrance{
+ grid-column:1;grid-row:3!important;
+ min-height:0!important;max-height:none!important;
+ translate:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot:not([data-hudhud-game="off"]) .shcPhotoFloat{
+ animation:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot:not([data-hudhud-game="off"]) .shcVoiceCopy{
+ margin:5px 0;max-height:none;overflow-y:auto;
+}
+.shcGameIntroName{height:1.1em;line-height:1}
+.shcGameIntroDomain{height:1.2em;line-height:1}
+@media(max-width:540px){
+ .smhPage.smhEditorialFit .shcStableRoot:not([data-hudhud-game="off"]){
+  height:clamp(550px,80svh,700px)!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot:not([data-hudhud-game="off"])>.shcStack{
+  grid-template-rows:minmax(155px,1fr) minmax(149px,auto) 100px!important;
+  gap:7px!important;
+ }
+ .shcGameActionRegion{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+ .shcGameControlsHint{margin-top:3px}
+ .shcGameControlBody{grid-template-columns:minmax(0,1.15fr) minmax(96px,1fr) 51px;gap:4px}
+ .shcGameControlHeader{padding-bottom:3px}
+ .shcGameKey{min-height:38px}
+ .shcGameDriveRegion{grid-template-rows:repeat(2,39px)}
+}
+@media(prefers-reduced-motion:reduce){
+ .smhPage.smhEditorialFit .shcStableRoot:not([data-hudhud-game="off"])>.shcStack>.shcGameControls{opacity:1!important}
+}
+
+/* Membership offer state may remain selected when HudHud starts the game.
+ * Its pre-existing large-height !important rules must not resize gameplay. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-offer-active="true"]:not([data-hudhud-game="off"]){
+ height:clamp(525px,76svh,730px)!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-offer-active="true"]:not([data-hudhud-game="off"])>.shcStack{
+ grid-template-rows:minmax(200px,1fr) minmax(141px,auto) 106px!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-offer-active="true"]:not([data-hudhud-game="off"])>.shcStack>.shcVoiceEntrance{
+ height:100%!important;max-height:none!important;grid-row:3!important;
+}
+@media(max-width:540px){
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-offer-active="true"]:not([data-hudhud-game="off"]){
+  height:clamp(550px,80svh,700px)!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-offer-active="true"]:not([data-hudhud-game="off"])>.shcStack{
+  grid-template-rows:minmax(155px,1fr) minmax(149px,auto) 100px!important;
+ }
+}

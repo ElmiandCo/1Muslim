@@ -2,6 +2,10 @@
 
 import {useEffect,useMemo,useRef,useState,type CSSProperties,type PointerEvent as ReactPointerEvent,type KeyboardEvent as ReactKeyboardEvent} from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
+import {createPortal} from "react-dom";
+import HudHudGameControls from "../components/HudHudGameControls";
+import {HUDHUD_GAME_OPEN_EVENT} from "../lib/hudhud-game-intent";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
 import {hudHudCommandFocusedPassage,hudHudCommandScrollDelta} from "../lib/hudhud-command-passage";
@@ -28,6 +32,10 @@ import "./search-fixed-home-media.css";
 import "./search-command-center-resize.css";
 import "./search-hudhud-live-words.css";
 import "./search-hudhud-cinematic-return.css";
+import "./search-hudhud-game-stage.css";
+
+const HudHudEmbeddedWorld=dynamic(()=>import("../components/SharedGameLobby"),{ssr:false,
+ loading:()=> <div className="shcGameLoading" role="status">Preparing the 1Muslim world…</div>});
 
 type Props={
   line?:HudHudLine|null;
@@ -526,7 +534,32 @@ export default function SearchHudHudCardStack({
  },[commandCenter,hasReply,presentationVisible,commandWindow?.text,storyboard?.sceneIndex,activeChar,captionWords.length]);
 
 
+
+ // Only an explicitly recognized spoken/typed HudHud request opens this game.
+ // The existing slideshow remains mounted and returns after Exit Game.
+ const [hudhudGamePhase,setHudHudGamePhase]=useState<"off"|"intro"|"playing"|"closing">("off");
+ useEffect(()=>{
+  const open=()=>setHudHudGamePhase(current=>current==="off"?"intro":current);
+  window.addEventListener(HUDHUD_GAME_OPEN_EVENT,open);
+  return()=>window.removeEventListener(HUDHUD_GAME_OPEN_EVENT,open);
+ },[]);
+ useEffect(()=>{
+  if(hudhudGamePhase!=="intro"&&hudhudGamePhase!=="closing")return;
+  const timer=window.setTimeout(()=>setHudHudGamePhase(hudhudGamePhase==="intro"?"playing":"off"),
+    hudhudGamePhase==="intro"?3000:650);
+  return()=>window.clearTimeout(timer);
+ },[hudhudGamePhase]);
+ const gameShowing=hudhudGamePhase!=="off";
+ const exitGame=()=>setHudHudGamePhase("closing");
  return <>
+ {hudhudGamePhase==="intro"&&typeof document!=="undefined"&&createPortal(<div className="shcGameIntro" role="status"
+  aria-label="Opening 1Muslim.Live game" aria-live="polite">
+  <div className="shcGameIntroBrand" aria-hidden="true">
+   <span className="shcGameIntroName"><span className="shcGameIntroWord">ONE</span><span className="shcGameIntroDigit">1</span></span>
+   <span>Muslim</span>
+   <span className="shcGameIntroDomain"><span className="shcGameIntroCom">.com</span><span className="shcGameIntroLive">.Live</span></span>
+  </div>
+ </div>,document.body)}
  <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot"
  onPointerDownCapture={event=>{
   if(completedPresentation?.line!==line)return;
@@ -541,7 +574,7 @@ export default function SearchHudHudCardStack({
    autoReturnInteracted.current=true;
  }}
  style={commandResizable?({"--shc-command-height":commandHeight+"px"} as CSSProperties):undefined}
- data-command-resizable={commandResizable?"true":"false"}
+ data-hudhud-game={hudhudGamePhase} data-command-resizable={commandResizable?"true":"false"}
  data-command-resizing={commandResizing?"true":"false"} data-live-captions={liveCaption?"true":"false"} data-reset-fading={resetFading?"true":"false"} data-card-drag-enabled={allowCardDrag?"true":"false"} data-magnetic-home={editorial&&allowCardDrag?"true":"false"} data-media-expanded={allowCardDrag&&!drag.mediaCompact?"true":"false"} data-magnet-tour={allowCardDrag&&magnetTour?"running":"idle"} data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={allowCardDrag?drag.front:"text"} data-text-dock={allowCardDrag?drag.textDock:"above"} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"} data-offer-active={showingOffer?"true":"false"}>
  <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
    data-has-reply={hasReply?"true":"false"} data-speaking={speaking?"true":"false"}
@@ -551,8 +584,8 @@ export default function SearchHudHudCardStack({
     style={{backgroundImage:isAnswerMode?"none":'linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.86)),url("'+(night?ambient.night:ambient.day)+'")'}}/>
    {<div key={isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media"} style={allowCardDrag?drag.style("media"):undefined} data-card-dragged={allowCardDrag&&drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"}
     className="shcPhotoEntrance" aria-label={hasReply?"Image for the current HudHud narration point":"Membership illustration"}
-    onTouchStart={event=>{const touch=event.touches[0];touchStart.current=touch?{x:touch.clientX,y:touch.clientY}:null}}
-    onTouchEnd={event=>{const touch=event.changedTouches[0];if(touch)onTouchEnd(touch.clientX,touch.clientY)}}
+    onTouchStart={event=>{const touch=event.touches[0];if(gameShowing)return;touchStart.current=touch?{x:touch.clientX,y:touch.clientY}:null}}
+    onTouchEnd={event=>{const touch=event.changedTouches[0];if(gameShowing)return;if(touch)onTouchEnd(touch.clientX,touch.clientY)}}
     onTouchCancel={()=>{touchStart.current=null}}>
     {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
     <div className="shcPhotoFloat">
@@ -598,21 +631,25 @@ export default function SearchHudHudCardStack({
         {galleryPage<pageCount-1&&<button type="button" onClick={()=>goGallery(1)} aria-label="Next photographs">›</button>}
        </div>
       </div>}
+     {gameShowing&&<div className="shcGameMedia" aria-label="One Muslim game third-person scene">
+      <div className="shcGameMount"><HudHudEmbeddedWorld embedded/></div>
+     </div>}
     </div>
    </div>}
    <div key="tier-copy" className="shcVoiceEntrance" style={allowCardDrag?drag.style("text"):undefined} data-card-dragged={allowCardDrag&&drag.moved("text")?"true":"false"} data-card-dragging={drag.dragging==="text"?"true":"false"} data-card-landing={drag.landing.text||"none"} onPointerDownCapture={allowCardDrag?()=>drag.setFront("text"):undefined}>
-    <div className="shcVoiceFloat" data-tap-to-speak={onCommandCenterTap?"true":"false"}
+    <div className="shcVoiceFloat" data-tap-to-speak={onCommandCenterTap&&!gameShowing?"true":"false"}
      role={onCommandCenterTap?"group":undefined}
-     tabIndex={onCommandCenterTap?0:undefined}
-     aria-label={onCommandCenterTap?"HudHud Command Center. Tap or press Enter to speak.":undefined}
+     tabIndex={onCommandCenterTap&&!gameShowing?0:undefined}
+     aria-label={onCommandCenterTap&&!gameShowing?"HudHud Command Center. Tap or press Enter to speak.":undefined}
      onClick={event=>{
-      if(!onCommandCenterTap||(listening&&!narratorHasFloor))return;
+      if(gameShowing)return;
+       if(!onCommandCenterTap||(listening&&!narratorHasFloor))return;
       const target=event.target;
       if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true]"))return;
       onCommandCenterTap();
      }}
      onKeyDown={event=>{
-      if(!onCommandCenterTap||(listening&&!narratorHasFloor)||event.target!==event.currentTarget)return;
+      if(gameShowing||!onCommandCenterTap||(listening&&!narratorHasFloor)||event.target!==event.currentTarget)return;
       if(event.key==="Enter"||event.key===" "){
        event.preventDefault();event.stopPropagation();onCommandCenterTap();
       }
@@ -620,7 +657,7 @@ export default function SearchHudHudCardStack({
      {allowCardDrag&&<button {...drag.gripProps("text")}><span aria-hidden="true">⠿</span></button>}
      <div className="shcVoiceHeading">
        <span className="shcBars" aria-hidden="true"><i/><i/><i/><i/><i/></span>
-       <span>{status}</span>
+       <span>{gameShowing?"1Muslim Game":status}</span>
        {hasReply&&onPause&&onPlayFrom&&<button type="button" className="shcNarrationControl"
         aria-label={playbackPaused?"Resume HudHud speaking":storyboard?.playing?"Pause HudHud speaking":"Play HudHud from this passage"}
         title={playbackPaused?"Resume":storyboard?.playing?"Pause":"Play"}
@@ -628,7 +665,11 @@ export default function SearchHudHudCardStack({
         {playbackPaused||!storyboard?.playing?"▶":"Ⅱ"}
        </button>}
      </div>
-     {welcomeActive&&welcomeText&&!hasReply&&!commandCenter?<div className="shcVoiceCopy shcWelcomeCopy" aria-live="polite">
+     {gameShowing?<div className="shcVoiceCopy shcGameCommandCopy" role="status">
+       <strong>Welcome to 1Muslim Adventure</strong>
+       <p>Explore the world with your character. Use the controls below to move, fly, jump or act. Drag the scene to look around. Exit Game returns to HudHud and your membership cards.</p>
+      </div>:
+      welcomeActive&&welcomeText&&!hasReply&&!commandCenter?<div className="shcVoiceCopy shcWelcomeCopy" aria-live="polite">
        <p><mark>{welcomeText.slice(0,Math.min(welcomeText.length,welcomeChars))}</mark><span>{welcomeText.slice(Math.min(welcomeText.length,welcomeChars),Math.min(welcomeText.length,Math.max(12,welcomeChars+32)))}</span></p>
       </div>:
       commandCenter?<div className="shcVoiceCopy shcCommandCopy" ref={commandScroll}
@@ -691,7 +732,7 @@ export default function SearchHudHudCardStack({
        <p className="shcMemberSummary">{plan.summary}</p>
       </div>}
      {!commandCenter&&<span className="shcVoiceHint">Explore our membership options</span>}
-     {commandResizable&&<button type="button" className="shcCommandResizeHandle"
+     {!gameShowing&&commandResizable&&<button type="button" className="shcCommandResizeHandle"
       aria-label="Resize HudHud; drag down for more words"
       aria-describedby="shcCommandResizeHint"
       title="Drag down to expand · tap to toggle · arrow keys to resize"
@@ -707,15 +748,16 @@ export default function SearchHudHudCardStack({
       </span>}
     </div>
    </div>
-   {!isAnswerMode&&<nav className="shcTierChooser" aria-label="Explore 1Muslim membership tiers">
+   {!gameShowing&&!isAnswerMode&&<nav className="shcTierChooser" aria-label="Explore 1Muslim membership tiers">
     {MEMBERSHIPS.map((tier,index)=><button type="button" key={tier.id}
      className={"shcTierButton"+(index===selectedPlan?" shcTierActive":"")}
      aria-pressed={index===selectedPlan} onClick={()=>{setSelectedPlan(index);setOpenedOffer(index)}}>
      <span>{tier.name}</span><strong>{tier.rate}<small> / {tier.period}</small></strong>
     </button>)}
    </nav>}
+   {gameShowing&&<HudHudGameControls onExit={exitGame}/>}
  </section>
- {hasReply&&line&&<div className="shcStoryOverlay" data-active={presentationVisible?"true":"false"}
+ {!gameShowing&&hasReply&&line&&<div className="shcStoryOverlay" data-active={presentationVisible?"true":"false"}
    onPointerDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
    onKeyDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
    aria-hidden={!presentationVisible}>
@@ -728,11 +770,11 @@ export default function SearchHudHudCardStack({
    {!editorial&&!live&&presentationVisible&&<button type="button" className="shcStoryClose"
      onClick={()=>{setMembershipChoice({line,open:true})}}>View memberships</button>}
   </div>}
- {hasReply&&showingMembership&&<button type="button" className="shcStoryReview"
+ {!gameShowing&&hasReply&&showingMembership&&<button type="button" className="shcStoryReview"
    aria-label="Return to HudHud's latest story"
    onClick={()=>{setMembershipChoice({line,open:false})}}>↶ Review HudHud's story</button>}
  </div>
- {editorial&&hasReply&&<nav className="shcEditorialOffers" aria-label="1Muslim membership options">
+ {!gameShowing&&editorial&&hasReply&&<nav className="shcEditorialOffers" aria-label="1Muslim membership options">
   {MEMBERSHIPS.map(tier=><Link key={tier.id} href={"/membership?plan="+tier.id}
     className="shcEditorialOffer" aria-label={"Explore "+tier.name+" membership: "+tier.rate+" "+tier.period}>
     <span>{tier.name}</span><strong>{tier.rate}<small> / {tier.period}</small></strong>

@@ -3,6 +3,7 @@ import Link from "next/link";
 import {useCallback,useRef,useState,type FormEvent} from "react";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import SearchGuestHudHudHome from "./SearchGuestHudHudHome";
+import {isHudHudGameLaunchRequest,launchHudHudGame} from "../lib/hudhud-game-intent";
 import SearchFeatureRails from "./SearchFeatureRails";
 import FridayOwnershipCelebration from "./FridayOwnershipCelebration";
 import "./search-member-home.css";
@@ -45,6 +46,10 @@ export default function SearchGuestLanding({
  },[]);
  const submit=(event:FormEvent<HTMLFormElement>)=>{
   event.preventDefault();
+  if(isHudHudGameLaunchRequest(value)){
+   if(micActive)micToggle.current?.();
+   onValueChange("");launchHudHudGame();return;
+  }
   if(value.trim())onSubmit();
  };
  return <main className="smhPage dsPage dsHomeMode smhEditorialFit smhGuestMemberParity"

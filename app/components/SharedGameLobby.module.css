@@ -45,3 +45,11 @@
  .controls button{min-width:44px;min-height:44px}
 }
 .controls button:focus-visible{outline:3px solid #9fe8ff;outline-offset:3px}
+
+/* Embedded HudHud mode: render the existing WebGL character/world only.
+ * Move all movement/actions to the membership control region outside the scene.
+ * The standalone /elm-tent game remains identical. */
+.root[data-embedded="true"]{border-radius:inherit;min-height:0;overflow:hidden}
+.root[data-embedded="true"] > :not(canvas){display:none!important}
+.root[data-embedded="true"] .canvas{cursor:grab;border-radius:inherit;touch-action:none}
+.root[data-embedded="true"] .canvas:active{cursor:grabbing}
