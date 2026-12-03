@@ -501,7 +501,7 @@ export default function SearchHudHudCardStack({
  const displayedPreview=quickPersonPhoto||pendingPhoto;
  const directedUrl=hasReply?safeGalleryUrl(activeDirectedPhoto?.src):null;
  const imageUrl=displayedPreview?(safeGalleryUrl(displayedPreview.imageUrl)||directedUrl||photoUrl):
-  hasReply?directedUrl||photoUrl:preparing&&question.trim()?null:galleryPhoto.imageUrl;
+  hasReply?(manualPhoto?photoUrl:directedUrl||photoUrl):preparing&&question.trim()?null:galleryPhoto.imageUrl;
  const lastPainted=paintedHomePhoto.current.line===line?paintedHomePhoto.current.src:null;
  const previousPresentedUrl=hasReply&&galleryPage===0?
   (imageUrl!==lastPainted?lastPainted:
@@ -647,7 +647,7 @@ export default function SearchHudHudCardStack({
        <img key={imageUrl} className={hasReply?"shcPresentCurrent":previousGalleryUrl?"shcCycleCurrent":""}
         data-ready={hasReply?(settledHomePhoto?.line===line&&settledHomePhoto.src===imageUrl?"true":"false"):undefined}
         data-transition={hasReply?hudHudCinematicTransitionFor(imageUrl,sceneIndex):undefined}
-        src={imageUrl} alt={displayedPreview?.title||(hasReply?activeDirectedPhoto?.title||currentPhoto?.title||"":galleryPhoto.title)}
+        src={imageUrl} alt={displayedPreview?.title||(hasReply?(manualPhoto?.title||activeDirectedPhoto?.title||currentPhoto?.title||""):galleryPhoto.title)}
         loading="eager" referrerPolicy="no-referrer"
         onLoad={hasReply?()=>homePhotoReady(imageUrl):undefined}/>
        {resetFading&&<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}
