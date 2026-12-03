@@ -23,8 +23,10 @@ test("guest and member Home use ONE same intro with seamless 5-second white hand
  assert.match(comp,/currentTime>=4\.35/);
  assert.match(comp,/onEnded=\{finish\} onError=\{finish\}/);
  assert.match(comp,/window\.setTimeout\(finish,INTRO_MS\+650\)/);
- assert.match(comp,/sessionStorage\.setItem\(SESSION_KEY,"1"\)/);
- assert.match(comp,/sessionStorage\.getItem\(SESSION_KEY\)==="1"/);
+ assert.doesNotMatch(comp,/sessionStorage\\.setItem\\(SESSION_KEY/);
+ assert.doesNotMatch(comp,/sessionStorage\\.getItem\\(SESSION_KEY/);
+ assert.match(comp,/if\\(document\\.visibilityState==="visible"\\)start\\(\\)/);
+ assert.match(comp,/if\\(begun\\)finish\\(\\)/);
  assert.match(comp,/params\.get\("q"\).*params\.get\("auth"\).*params\.get\("intro"\)/);
  assert.match(comp,/prefers-reduced-motion: reduce/);
  assert.match(comp,/muted autoPlay playsInline/);
