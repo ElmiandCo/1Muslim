@@ -115,3 +115,26 @@ test("Savannah cat breed question cannot become a generic domestic-cat illustrat
  assert.equal(relevant.hudHudPhotoIsRelevant("Domestic cat portrait",question,passage),false);
  assert.equal(relevant.hudHudPhotoIsRelevant("Savannah cat breed portrait",question,passage),true);
 });
+
+test("bird aliases keep source-backed hoopoe and eagle photographs visible in narrated bird beats",()=>{
+ const relevance=hudHudMediaTestModules().relevance;
+ const rank=hudHudMediaTestModules().rank.rankHudHudImageResults;
+ const bird=hudHudPublicTopicsInAnswer("The hoopoe bird brought news.")[0];
+ const cases=[
+  ["The hoopoe bird brought news to Prophet Sulayman.","Common hoopoe on a tree branch"],
+  ["Eagles are large birds of prey.","Bald eagle portrait"]
+ ];
+ const img=(title,index)=>({
+  title,imageUrl:"https://images.example.org/bird-"+index+".jpg",
+  pageUrl:"https://commons.wikimedia.org/wiki/File:bird-"+index+".jpg",
+  thumbnailUrl:"https://images.example.org/thumb-bird-"+index+".jpg",
+  source:"commons.wikimedia.org",width:1600,height:1100
+ });
+ for(const [beat,caption] of cases){
+  const [scene]=buildHudHudSceneVisuals([{kind:"passage",narration:beat}]);
+  assert.equal(scene.topic,"birds");
+  assert.equal(bird.caption.test(caption),true);
+  assert.equal(relevance.hudHudPhotoIsRelevant(caption,"Tell me about Prophet Sulayman",beat),true);
+  assert.equal(rank([img(caption,1)],bird.query).length,1);
+ }
+});
