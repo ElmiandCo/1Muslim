@@ -7,6 +7,8 @@ on:
       - app/lib/hudhud-footwear-visuals.ts
       - app/lib/hudhud-image-subject.ts
       - app/lib/hudhud-media-relevance.ts
+      - lib/server/hudhud-image-rank.ts
+      - scripts/helpers/hudhud-media-test-loader.mjs
       - scripts/hudhud-footwear-visuals.test.mjs
       - .github/workflows/hudhud-footwear-visuals.yml
 permissions:
