@@ -3,6 +3,7 @@ import {useEffect,useRef,useState,type CSSProperties,type TouchEvent} from "reac
 import Link from "next/link";
 import HudHudVerseCard from "../components/HudHudVerseCard";
 import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
+import {UnsplashPhotoCredit,trackUnsplashPhotoSelection} from "../components/UnsplashPhotoCredit";
 import type {HudHudPresentation} from "../lib/hudhud-presentation";
 import {buildHudHudStoryboard,type HudHudStoryScene} from "../lib/hudhud-storyboard";
 import {chooseHudHudAmbientVisual} from "../lib/hudhud-presenter-plan";
@@ -53,12 +54,15 @@ function HudHudPhotoCarousel({photos,onImageOpen}:{photos:HudHudImage[];onImageO
     (items.length===1?" hudStorySingle":items.length===2?" hudStoryPair":"")}
    role="group" aria-label={"Photos "+(offset+1)+" through "+(offset+items.length)}>
    {items.map((photo,localIndex)=><button type="button" className="hudStoryGalleryPhoto"
-    key={photo.pageUrl+"|"+(offset+localIndex)} onClick={()=>onImageOpen(offset+localIndex)}
+    key={photo.pageUrl+"|"+(offset+localIndex)} onClick={()=>{trackUnsplashPhotoSelection(photo);onImageOpen(offset+localIndex)}}
     aria-label={"Open photo "+(offset+localIndex+1)+": "+photo.title}>
     <img src={photo.imageUrl} alt={photo.title} loading={offset===0?"eager":"lazy"} referrerPolicy="no-referrer"
      onError={event=>{const el=event.currentTarget;if(el.src!==photo.thumbnailUrl)el.src=photo.thumbnailUrl}}/>
     <span>{photo.title}<small>{photo.source}</small></span>
    </button>)}
+   {items.some(photo=>photo.photographerUrl)&&<div className="hudStoryPhotoCredits"
+    aria-label="Unsplash photographers for displayed photos">
+    {items.map(photo=><UnsplashPhotoCredit key={photo.imageUrl} photo={photo}/>)}</div>}
   </div>)}
  </div>;
 }
