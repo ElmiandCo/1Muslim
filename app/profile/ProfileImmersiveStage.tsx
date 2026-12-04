@@ -7,12 +7,14 @@ import {loadHudHudOwnAvatar} from "../lib/hudhud-own-avatar-client";
 import {announceHudHudAnswerMoment,type HudHudAnswerMoment} from "../lib/hudhud-answer-moment";
 import {hudHudRevisionIntent} from "../lib/hudhud-interaction-intelligence";
 import {hudHudExplanationPrompt} from "../lib/hudhud-explanation-voice-policy";
+import {isHudHudFreeLimitError,HUDHUD_UNLOCKED_MESSAGE} from "../lib/hudhud-limit-upgrade.mjs";
 
 export type ProfileSearchRequest={token:number;query:string;mode:"search"|"hudhud"|"chat"|"profile-avatar";voiceContext?:string};
-type HudHudPayload=HudHudAnswerMoment&{reply?:string;presentation?:HudHudLine["presentation"];verses?:HudHudLine["verses"];images?:HudHudLine["images"];matches?:HudHudLine["matches"];error?:string};
+type HudHudPayload=HudHudAnswerMoment&{reply?:string;presentation?:HudHudLine["presentation"];verses?:HudHudLine["verses"];images?:HudHudLine["images"];matches?:HudHudLine["matches"];error?:string;code?:string;remaining?:number|null;limitReached?:boolean;unlocked?:boolean};
+type HudHudAccessState={freeLimitReached:boolean};
 
 /** The profile Home and full HudHud screen render the SAME response stage. */
-export default function ProfileImmersiveStage({request,onReply,onError,onSettled,persist=true,showEmpty=true,speaking=false,spokenChars=0,storyboard=null,onStoryboardInterrupt,onStoryboardReplay}:{request:ProfileSearchRequest|null;onReply?:(answer:string,line:HudHudLine,index:number)=>void;onError?:(error:string,question:string)=>void;onSettled?:()=>void;persist?:boolean;showEmpty?:boolean;speaking?:boolean;spokenChars?:number;storyboard?:HudHudStoryboardPlayback|null;onStoryboardInterrupt?:()=>void;onStoryboardReplay?:()=>void}){
+export default function ProfileImmersiveStage({request,onReply,onError,onSettled,persist=true,showEmpty=true,speaking=false,spokenChars=0,storyboard=null,onStoryboardInterrupt,onStoryboardReplay}:{request:ProfileSearchRequest|null;onReply?:(answer:string,line:HudHudLine,index:number,access?:HudHudAccessState)=>void;onError?:(error:string,question:string,access?:HudHudAccessState)=>void;onSettled?:()=>void;persist?:boolean;showEmpty?:boolean;speaking?:boolean;spokenChars?:number;storyboard?:HudHudStoryboardPlayback|null;onStoryboardInterrupt?:()=>void;onStoryboardReplay?:()=>void}){
  const onReplyRef=useRef(onReply);onReplyRef.current=onReply;
  const onErrorRef=useRef(onError);onErrorRef.current=onError;
  const onSettledRef=useRef(onSettled);onSettledRef.current=onSettled;
@@ -58,6 +60,14 @@ export default function ProfileImmersiveStage({request,onReply,onError,onSettled
      body:JSON.stringify({query:q.slice(0,90),message:voiceMessage,history:previous}),
      signal:controller.signal,cache:"no-store"});
     const payload=await response.json() as HudHudPayload;
+    // Only the server's explicit personal-quota 429 is an upgrade moment.
+    // Provider failures (including the screenshot's "No turn was used" 503)
+    // must remain retry errors, never falsely accuse someone of running out.
+    if(isHudHudFreeLimitError(payload,response.status)){
+     setError(HUDHUD_UNLOCKED_MESSAGE);
+     onErrorRef.current?.(HUDHUD_UNLOCKED_MESSAGE,q,{freeLimitReached:true});
+     setBusy(false);onSettledRef.current?.();return;
+    }
     if(!response.ok)throw Error(payload.error||"HudHud is temporarily unavailable.");
     if(!payload.reply?.trim())throw Error("HudHud did not return an answer.");
     ai=payload;
@@ -72,8 +82,8 @@ export default function ProfileImmersiveStage({request,onReply,onError,onSettled
     };
     const next=[...historyRef.current,{role:"user",content:voiceMessage} as HudHudLine,assistant].slice(-36);
     historyRef.current=next;
-    // Start speech generation first, before React paints the result text.
-    onReplyRef.current?.(assistant.content,assistant,next.length-1);
+    // Notify at the final successful free answer, too; the result is not discarded.
+    onReplyRef.current?.(assistant.content,assistant,next.length-1,{freeLimitReached:ai.limitReached===true&&ai.unlocked!==true});
     setLines(next);setBusy(false);onSettledRef.current?.();
     // Do not make someone wait for external website retrieval to read or hear
     // the answer. Append the independent first hit when it is available.
