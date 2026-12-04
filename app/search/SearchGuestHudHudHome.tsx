@@ -99,12 +99,10 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
    setVoiceRequest({text,id:++voiceSequence.current,origin:requestId});
   },
   onEnd:()=>{
-   // "Okay, that's enough": stop the movie, clear the Command Center,
-   // return to the idle photograph, retain the user's mic consent.
-   stop();lastLine.current=null;setLine(null);setStoryboard(null);
-   setCompletedPresentation(null);setError("");setThinking(false);
-   setWebData(null);setVoiceRequest(null);setEndedRequestId(requestId);
-   onVoiceQuestion?.("");
+   // Stop speaking instantly; stage performs its normal 1.5s fade.
+   // Keep the already permitted microphone alive for the next utterance.
+   stop();
+   window.dispatchEvent(new Event("1muslim:hudhud:voice-finish-presentation"));
   },
   onStop:()=>stop(),
   onSlide:step=>{
@@ -204,7 +202,9 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
     forceCommandCenter allowCardDrag={false}
     editorial onPause={toggle} onStopForReset={stop} onReset={()=>{
      stop();lastLine.current=null;setLine(null);setStoryboard(null);
-     setWebData(null);setError("");
+     setWebData(null);setError("");setThinking(false);
+     setVoiceRequest(null);setEndedRequestId(requestId);
+     onVoiceQuestion?.("");
     }} onSelectSlide={index=>{
      stop();
      setStoryboard(previous=>previous?{...previous,sceneIndex:index,activeChar:-1,playing:false}:previous);
