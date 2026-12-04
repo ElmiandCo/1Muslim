@@ -756,7 +756,7 @@ export default function SearchHudHudCardStack({
         aria-live="off" tabIndex={0}
         onWheel={readerInteracted} onTouchStart={readerInteracted}
         onPointerDown={readerInteracted} onKeyDown={readerInteracted}>
-       {showInlineVoice&&<div className={"shcInlineSpeech shcSpeakerUser"+(!interimWords?" shcSpeechRetained":"")} aria-label="Your live and recent words recognized by HudHud" aria-live="off">
+       {showInlineVoice&&<div className="shcInlineSpeech shcSpeakerUser" data-speech-retained={!interimWords?"true":"false"} aria-label="Your live and recent words recognized by HudHud" aria-live="off">
         <span className="shcInlineSpeechLabel">{interimWords?"You · speaking":retainedUserWords?"You · heard":listening?"You · listening":"You said"}</span>
         <p dir="auto">{markedWait?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:inlineVoiceText}</p>
        </div>}
