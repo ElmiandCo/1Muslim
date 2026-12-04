@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
-import {useEffect,useRef,useState,type FormEvent,type CSSProperties} from "react";
+import {useEffect,useLayoutEffect,useRef,useState,type FormEvent,type CSSProperties} from "react";
 import {createClient} from "../../utils/supabase/client";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
 import {hudHudQuietInterrupt,hudHudVoiceSlideStep,hudHudVoiceSearchQuery,hudHudVoiceCommitPending} from "../lib/hudhud-voice-turn";
@@ -17,6 +17,7 @@ import {hudHudVoiceFloorAction,hudHudAdaptiveSubmitPauseMs,hudHudSpokenSentenceE
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import SearchFeatureRails from "./SearchFeatureRails";
+import {homeSearchComposerHeight,homeSearchEnterSubmits,homeSearchLift} from "./home-search-composer";
 import FridayOwnershipCelebration from "./FridayOwnershipCelebration";
 import SearchHudHudCardStack from "./SearchHudHudCardStack";
 import SearchCinematicRipples from "./SearchCinematicRipples";
@@ -39,6 +40,7 @@ import {SEARCH_HOME_LISTEN_MOTION,SEARCH_HOME_AUDIO_MOTION,
  type SearchHomeListeningPhase,type SearchHomeAudioIntroPhase,type SearchHomeAudioTravel
 } from "./search-home-intro";
 import "./search-member-home.css";
+import "./search-home-autogrow.css";
 import "./search-home-editorial-fit.css";
 import "./search-hudhud-voice-cascade.css";
 import "./search-cinematic-black.css";
@@ -87,6 +89,15 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  },[member?.id]);
  const [night,setNight]=useState(false);
  const [search,setSearch]=useState("");
+ const [composerHeight,setComposerHeight]=useState(40);
+ const [submitPulse,setSubmitPulse]=useState(false);
+ const submitPulseTimer=useRef<number|null>(null);
+ const triggerSubmitPulse=()=>{
+  if(submitPulseTimer.current!==null)window.clearTimeout(submitPulseTimer.current);
+  setSubmitPulse(false);
+  requestAnimationFrame(()=>setSubmitPulse(true));
+  submitPulseTimer.current=window.setTimeout(()=>{setSubmitPulse(false);submitPulseTimer.current=null},820);
+ };
  const {liveTranscript,setLiveTranscript,heardTurns,rememberHeard}=useHudHudHeardReview();
  const [focused,setFocused]=useState(false);
  const [request,setRequest]=useState<ProfileSearchRequest|null>(null);
@@ -186,7 +197,22 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const speechTranscribing=useRef(false);
  const dictationSilence=useRef<ReturnType<typeof setTimeout>|null>(null);
  const requestSequence=useRef(0);
- const userInput=useRef<HTMLInputElement>(null);
+ const userInput=useRef<HTMLTextAreaElement>(null);
+ useLayoutEffect(()=>{
+  const node=userInput.current;if(!node)return;
+  const resize=()=>{
+   node.style.height="auto";
+   const height=homeSearchComposerHeight(node.scrollHeight);
+   node.style.height=height+"px";
+   node.style.overflowY=node.scrollHeight>height+1?"auto":"hidden";
+   setComposerHeight(current=>current===height?current:height);
+  };
+  resize();
+  window.visualViewport?.addEventListener("resize",resize);
+  window.addEventListener("resize",resize);
+  return()=>{window.visualViewport?.removeEventListener("resize",resize);
+   window.removeEventListener("resize",resize)};
+ },[search]);
  const pendingGreeting=useRef(false);
  const lastVisitAt=useRef<number|null>(null);
  const [welcomeText,setWelcomeText]=useState("");
@@ -1003,7 +1029,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    runQuestion(query,"hudhud");
   }
  });
- const submit=(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();runQuestion(search,"search")};
+ const submit=(e:FormEvent<HTMLFormElement>)=>{
+  e.preventDefault();
+  if(!search.trim()||thinking)return;
+  triggerSubmitPulse();runQuestion(search,"search");
+ };
  const awaitingConfirmation=Boolean(hudHudBriefChoice(search));
  const showQuerySendCue=Boolean(search.trim())&&!thinking&&!speaking;
  const gentleSearchMotion=!search.trim()&&!focused&&!thinking&&!speaking&&!speechPending&&!listening;
@@ -1032,7 +1062,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     <button className="smhOrb" type="button" onClick={()=>{if(window.confirm("Sign out of 1Muslim?"))void onSignOut()}} aria-label="Sign out" title="Sign out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5"/><path d="M14 8l4 4-4 4M18 12H8"/></svg></button>
    </nav>
   </header>
-  <section className="smhWelcome">
+  <section className="smhWelcome" data-search-expanded={composerHeight>40?"true":"false"}
+   style={{"--smh-search-lift":homeSearchLift(composerHeight)+"px"} as CSSProperties}>
     <SearchDraggableDisplayName
      memberId={member?.id||null}
      displayName={displayName}
@@ -1059,11 +1090,20 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       onToggleMic={()=>{if(bargeInActive&&!listening){setPaused(true);stopRecognition();return}toggleMic()}}
       onToggleVoice={toggleVoice}
       onStopSpeaking={()=>{stopAudio();setHomeStoryboard(current=>current?{...current,playing:false}:current)}}/></div>
-    <form className={"smhSearchForm"+(awaitingConfirmation||showQuerySendCue?" smhReadyToSend":"")+(gentleSearchMotion?" smhSearchBreathe":"")} onSubmit={submit} role="search" aria-label="Search with HudHud">
+    <form className={"smhSearchForm"+(awaitingConfirmation||showQuerySendCue?" smhReadyToSend":"")+(gentleSearchMotion?" smhSearchBreathe":"")+(submitPulse?" smhDidSubmit":"")}
+      data-expanded={composerHeight>58?"true":"false"} onSubmit={submit} role="search" aria-label="Search with HudHud">
       <span className="smhAvatar" aria-label="Your profile avatar"><img src={avatar(member)} alt=""/></span>
       <div className="smhInputWrap">
-       <input ref={userInput} aria-label="Search 1Muslim with HudHud" value={search} onChange={e=>setSearch(e.target.value)}
-        onFocus={()=>{setFocused(true);if(autoMicEnabled&&!paused&&micPermission==="granted")window.setTimeout(startRecognition,0)}} onBlur={()=>setFocused(false)} type="search" autoComplete="off" maxLength={900}/>
+       <textarea ref={userInput} aria-label="Search 1Muslim with HudHud" value={search} rows={1}
+        onChange={e=>setSearch(e.target.value)}
+        onKeyDown={e=>{
+         if(homeSearchEnterSubmits(e.key,e.shiftKey,e.nativeEvent.isComposing,
+          window.matchMedia("(pointer:fine)").matches)){
+          e.preventDefault();if(search.trim()&&!thinking)e.currentTarget.form?.requestSubmit();
+         }
+        }}
+        onFocus={()=>{setFocused(true);if(autoMicEnabled&&!paused&&micPermission==="granted")window.setTimeout(startRecognition,0)}}
+        onBlur={()=>setFocused(false)} autoComplete="off" spellCheck maxLength={900}/>
        {!search&&!focused&&<span aria-hidden="true" className="smhTypewriter"><span>{cursor.text.slice(0,cursor.caret)}</span><i className={cursor.visible?"":"smhCaretOff"}/><span>{cursor.text.slice(cursor.caret)}</span></span>}
       </div>
       <button className="smhSubmit" type="submit" disabled={!search.trim()||thinking}
