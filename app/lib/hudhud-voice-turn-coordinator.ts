@@ -43,27 +43,39 @@ export function hudHudProvisionalVisualSubject(query:string):string|null{
  */
 export function createHudHudVoiceTurnCoordinator({autoSubmit=true}:{autoSubmit?:boolean}={}){
  let generation=0,draft="",draftUtterance="",draftHint="";
- const committedIds=new Set<string>();
- const committedOrder:string[]=[];
+ const committedIds=new Set<string>(),retiredIds=new Set<string>();
+ const handledControls=new Set<string>();
+ const committedOrder:string[]=[],retiredOrder:string[]=[];
+ const retire=(id:string)=>{
+  if(!id||retiredIds.has(id))return;
+  retiredIds.add(id);retiredOrder.push(id);
+  if(retiredOrder.length>24)retiredIds.delete(retiredOrder.shift()!);
+ };
  const ignore=():HudHudVoiceTurnEffect=>({kind:"ignore",generation});
  const commit=(id:string,query:string):HudHudVoiceTurnEffect=>{
   if(committedIds.has(id)||!query)return ignore();
   committedIds.add(id);committedOrder.push(id);
   if(committedOrder.length>24)committedIds.delete(committedOrder.shift()!);
   generation++;
+  if(draftUtterance&&draftUtterance!==id)retire(draftUtterance);
   draft="";draftUtterance="";draftHint="";
   return {kind:"submit",generation,query,cancelPrevious:true};
  };
  const receive=(event:HudHudRecognizedTurn):HudHudVoiceTurnEffect=>{
   const id=event.id?.trim().slice(0,80)||"";
   const raw=event.text?.trim().slice(0,1200)||"";
-  if(!id||!raw||committedIds.has(id))return ignore();
+  if(!id||!raw||committedIds.has(id)||retiredIds.has(id))return ignore();
   if(hudHudQuietInterrupt(raw)){
+   if(handledControls.has(id))return ignore();
+   handledControls.add(id);retire(draftUtterance);
    generation++;draft="";draftUtterance="";draftHint="";
    return {kind:"interrupt",generation};
   }
   const step=hudHudVoiceSlideStep(raw);
-  if(step!==null){generation++;return {kind:"slide",generation,step}}
+  if(step!==null){
+   if(handledControls.has(id))return ignore();
+   handledControls.add(id);generation++;return {kind:"slide",generation,step}
+  }
   // A separate spoken "submit this" commits only an UNCOMMITTED draft.
   const pending=hudHudVoiceCommitPending(raw,draft);
   if(pending)return commit(id,pending);
@@ -71,6 +83,7 @@ export function createHudHudVoiceTurnCoordinator({autoSubmit=true}:{autoSubmit?:
   if(!candidate)return ignore();
   const mediaSubject=hudHudProvisionalVisualSubject(candidate);
   if(draftUtterance!==id||candidate!==draft||(mediaSubject||"")!==draftHint){
+   if(draftUtterance&&draftUtterance!==id)retire(draftUtterance);
    generation++;draftUtterance=id;draft=candidate;draftHint=mediaSubject||"";
   }
   if(!event.final)return {kind:"preview",generation,query:candidate,mediaSubject};
@@ -81,7 +94,8 @@ export function createHudHudVoiceTurnCoordinator({autoSubmit=true}:{autoSubmit?:
   if(!draft||draftUtterance!==utteranceId||committedIds.has(utteranceId))return ignore();
   return commit(utteranceId,draft);
  };
- const reset=()=>{generation++;draft="";draftUtterance="";draftHint="";committedIds.clear();committedOrder.length=0};
+ const reset=()=>{retire(draftUtterance);generation++;draft="";draftUtterance="";draftHint="";
+  handledControls.clear();};
  return {receive,submitAfterSilence,reset,currentGeneration:()=>generation,
   isCurrentGeneration:(value:number)=>value===generation};
 }
