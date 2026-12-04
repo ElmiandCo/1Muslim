@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {hudHudCommandPassage,hudHudCommandFocusedPassage,hudHudCommandScrollDelta} from "../app/lib/hudhud-command-passage.ts";
+import {hudHudRequestedVerseKey} from "../app/lib/hudhud-quran-request.ts";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 
 test("Key Passages displays the COMPLETE real answer and highlights only the current sourced word",()=>{
@@ -113,8 +114,8 @@ test("Qur’an Arabic stays in top media and exact source English is in the HudH
  assert.match(verseCard,/visible\.english/);
  assert.match(layered,/arabicOnly=\{staticHomeMedia&&scene\?\.kind==="verse"\}/);
  assert.match(layered,/className="hldQuranArt hudVersePresentation"/);
- assert.ok(card.includes('activeHomeVerse=editorial&&!allowCardDrag&&hasReply&&scene?.kind==="verse"?scene.verse:null'));
- assert.match(card,/data-quran-home-layout=\{activeHomeVerse&&presentationVisible\?"split":idleVerseVisible\?"landing":"none"\}/);
+ assert.ok(card.includes('activeHomeVerse=editorial&&!allowCardDrag&&hasReply&&!requestedVerseKey&&scene?.kind==="verse"?scene.verse:null'));
+ assert.match(card,/data-quran-home-layout=\{requestedVerseKey\?"landing":activeHomeVerse&&presentationVisible\?"split":idleVerseVisible\?"landing":"none"\}/);
  assert.match(card,/data-quran-translation="bottom"/);
  assert.ok(card.includes("dockVerse.english.split(/(\\s+)/)"),"display source English word for word");
  assert.ok(card.includes("Translation: {dockVerse.translation}"),"credit original approved translation");
@@ -134,18 +135,18 @@ test("Home landing displays source-verified 25:1 Arabic above and the same Engli
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const api=read("app/api/hudhud/verse/route.ts");
  const css=read("app/search/search-hudhud-stable-presentation.css");
- assert.match(card,/fetch\("\/api\/hudhud\/verse\?key=25%3A1"/);
- assert.match(card,/verse\?\.key!=="25:1"/);
+ assert.match(card,/fetch\("\/api\/hudhud\/verse\?key="\+encodeURIComponent\(verseLookupKey\)/);
+ assert.match(card,/verse\?\.key!==verseLookupKey/);
  assert.match(card,/!verse\.arabic\?\.trim\(\)/);
  assert.match(card,/!verse\.english\?\.trim\(\)/);
- assert.match(card,/idleVerseVisible=Boolean\(homeVerse&&editorial&&!allowCardDrag&&!hasReply\)/);
- assert.match(card,/dockVerse=activeHomeVerse&&presentationVisible\?activeHomeVerse:idleVerseVisible\?homeVerse:null/);
+ assert.match(card,/idleVerseVisible=Boolean\(homeVerse\?\.key==="25:1"&&editorial&&!allowCardDrag&&!hasReply&&!question\.trim\(\)\)/);
+ assert.match(card,/dockVerse=queryVerseVisible\?homeVerse:activeHomeVerse&&presentationVisible\?activeHomeVerse:idleVerseVisible\?homeVerse:null/);
  assert.match(card,/data-quran-home-layout=\{activeHomeVerse&&presentationVisible\?"split":idleVerseVisible\?"landing":"none"\}/);
- assert.match(card,/idleVerseVisible&&homeVerse\?<div className="shcQuranLanding"/);
+ assert.match(card,/\(queryVerseVisible\|\|idleVerseVisible\)&&homeVerse\?<div className="shcQuranLanding"/);
  assert.match(card,/data-quran-arabic="top"/);
  assert.match(card,/verseData=\{homeVerse\}/);
  assert.match(card,/featured arabicOnly/);
- assert.match(card,/!idleVerseVisible&&!hasReply&&!question\.trim\(\)/);
+ assert.match(card,/!idleVerseVisible&&!requestedVerseKey&&!hasReply&&!question\.trim\(\)/);
  assert.match(card,/Translation: \{dockVerse\.translation\}/);
  assert.match(card,/dockVerse\.english\.split\(/);
  assert.match(css,/IDLE HOME QURAN 25:1/);
@@ -155,4 +156,33 @@ test("Home landing displays source-verified 25:1 Arabic above and the same Engli
  assert.match(api,/en\.asad/);
  assert.match(api,/data\?\.data\?\.numberInSurah!==verse/);
  assert.doesNotMatch(card,/تبارك الذي|Blessed is the One/);
+});
+
+test("Qur'an verse requests use first-party verified text; no unrelated photo, manuscript or calligrapher",()=>{
+ assert.equal(hudHudRequestedVerseKey("Quran first verse"),"1:1");
+ assert.equal(hudHudRequestedVerseKey("show me the first verse of the Quran"),"1:1");
+ assert.equal(hudHudRequestedVerseKey("Qur'an 25:1"),"25:1");
+ assert.equal(hudHudRequestedVerseKey("Surah 25 verse 1"),"25:1");
+ assert.equal(hudHudRequestedVerseKey("Surah Al-Fatiha verse one"),"1:1");
+ assert.equal(hudHudRequestedVerseKey("Show me photos of a Qur'an calligrapher"),null);
+ assert.equal(hudHudRequestedVerseKey("What is the Qur'an?"),null);
+ assert.equal(hudHudRequestedVerseKey("Tell me about verse 500:1"),null);
+ assert.equal(hudHudRequestedVerseKey("25:1"),null); // Never guess a standalone ratio is scripture.
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ assert.match(card,/requestedVerseKey=editorial&&!allowCardDrag&&!privateConversation/);
+ assert.match(card,/verseLookupKey=requestedVerseKey\|\|"25:1"/);
+ assert.match(card,/useHudHudTopicImages\(privateConversation\|\|requestedVerseKey\?"private":question/);
+ assert.match(card,/return requestedVerseKey\|\|hudHudConversationNeedsNoWebPhotos\(question\)\?\[\]/);
+ assert.match(card,/hasReply&&line&&!requestedVerseKey&&<div className="shcStoryOverlay"/);
+ assert.match(card,/!requestedVerseKey&&imageUrl\?</);
+ assert.match(card,/data-quran-source-status=\{verseSourceState\}/);
+ assert.match(card,/verseSourceState==="unavailable"/);
+ assert.match(card,/queryVerseVisible=Boolean\(requestedVerseKey&&homeVerse\?\.key===requestedVerseKey/);
+ assert.match(card,/data-quran-home-layout=\{requestedVerseKey\?"landing"/);
+ assert.match(card,/dockVerse=queryVerseVisible\?homeVerse/);
+ assert.match(card,/data-quran-translation="bottom"/);
+ assert.doesNotMatch(card,/apnews\.com|ebay\.com/);
+ const css=read("app/search/search-hudhud-stable-presentation.css");
+ assert.match(css,/QURAN VERIFIED SOURCE GUARD/);
+ assert.match(css,/\.shcQuranSourceStatus\{/);
 });
