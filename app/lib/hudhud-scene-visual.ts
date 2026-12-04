@@ -1,5 +1,5 @@
 import {HOME_GALLERY_PHOTOS,safeGalleryUrl,type GalleryPhoto} from "../search/search-home-gallery-data.ts";
-import {hudHudFamilyPhotoMetadataAllowed} from "./hudhud-family-visual-safety";
+import {hudHudFamilyPhotoMetadataAllowed} from "./hudhud-family-visual-safety.ts";
 import {HUDHUD_PUBLIC_PHOTO_TOPICS,hudHudPublicBeatFocus,hudHudDomesticBeatFocus} from "./hudhud-public-scene-topics.ts";
 import {hudHudNamedSceneSubject} from "./hudhud-scene-topics.ts";
 
