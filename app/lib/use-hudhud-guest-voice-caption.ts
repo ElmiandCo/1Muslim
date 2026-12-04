@@ -12,6 +12,7 @@ type SpeechEvent={results:ArrayLike<SpeechResult>};
 type Recognizer={
  lang:string;continuous:boolean;interimResults:boolean;
  onresult:((event:SpeechEvent)=>void)|null;
+ onstart:(()=>void)|null;
  onerror:((event:{error:string})=>void)|null;
  onend:(()=>void)|null;
  start:()=>void;abort:()=>void;
@@ -35,6 +36,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onStop,onSlide,spokenText
  spoken.current=spokenText;
  const [active,setActive]=useState(false);
  const [available,setAvailable]=useState(false);
+ const [permissionResolved,setPermissionResolved]=useState(false);
  const [status,setStatus]=useState("");
  const [caption,setCaption]=useState<Caption>({text:"",secondWait:false,visible:false});
  const recognizer=useRef<Recognizer|null>(null);
@@ -61,7 +63,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onStop,onSlide,spokenText
   clearSubmit();
   const old=recognizer.current;
   recognizer.current=null;
-  if(old){old.onend=null;old.onerror=null;old.onresult=null;try{old.abort()}catch{}}
+  if(old){old.onstart=null;old.onend=null;old.onerror=null;old.onresult=null;try{old.abort()}catch{}}
   setActive(false);
  },[]);
  const startRecognition=useCallback(function start(){
@@ -73,6 +75,8 @@ export function useHudHudGuestVoiceCaption({onQuestion,onStop,onSlide,spokenText
    const rec=new Voice();
    recognizer.current=rec;
    rec.lang="en-US";rec.continuous=true;rec.interimResults=true;
+   // The browser fires start after its microphone permission decision.
+   rec.onstart=()=>setPermissionResolved(true);
    lastFinalSignature.current="";
    rec.onresult=event=>{
     if(!wanted.current||recognizer.current!==rec||document.hidden)return;
@@ -137,6 +141,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onStop,onSlide,spokenText
     if(recognizer.current!==rec)return;
     recognizer.current=null;setActive(false);
     if(["not-allowed","service-not-allowed","audio-capture"].includes(error.error)){
+     setPermissionResolved(true); // Native Cancel / denial also unlocks the intro.
      wanted.current=false;
      setStatus("Microphone unavailable. Use the Search field above.");
     }else if(failures.current++<2){
@@ -154,6 +159,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onStop,onSlide,spokenText
    };
    rec.start();setActive(true);setStatus("");
   }catch{
+   setPermissionResolved(true); // A rejected microphone attempt has settled.
    wanted.current=false;recognizer.current=null;setActive(false);
    setStatus("Tap the microphone again or type your question.");
   }
@@ -165,6 +171,22 @@ export function useHudHudGuestVoiceCaption({onQuestion,onStop,onSlide,spokenText
   startRecognition(); // Must run synchronously from the user's click.
  },[startRecognition,stopListening]);
  useEffect(()=>{
+  // Returning guests with an already decided microphone choice do not
+  // receive a new OS prompt; allow their intro without requesting access.
+  let live=true;
+  let permission:PermissionStatus|null=null;
+  const read=()=>{if(live&&permission&&permission.state!=="prompt")setPermissionResolved(true)};
+  if(navigator.permissions?.query){
+   void navigator.permissions.query({name:"microphone" as PermissionName}).then(result=>{
+    if(!live)return;
+    permission=result;
+    permission.addEventListener("change",read);
+    read();
+   }).catch(()=>{/* Some Safari versions lack this permission query. */});
+  }
+  return()=>{live=false;permission?.removeEventListener("change",read)};
+ },[]);
+ useEffect(()=>{
   const host=window as VoiceWindow;
   setAvailable(Boolean(host.SpeechRecognition||host.webkitSpeechRecognition));
   const onVisibility=()=>{if(document.hidden)stopListening()};
@@ -175,5 +197,5 @@ export function useHudHudGuestVoiceCaption({onQuestion,onStop,onSlide,spokenText
    if(hide.current)clearTimeout(hide.current);
   };
  },[stopListening]);
- return {caption,active,available,status,toggle};
+ return {caption,active,available,status,toggle,permissionResolved};
 }
