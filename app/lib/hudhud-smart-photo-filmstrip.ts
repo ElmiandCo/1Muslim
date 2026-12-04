@@ -1,0 +1,79 @@
+/** Source-caption ranking and balanced storyboard photo previews.
+ * These are metadata heuristics, NOT vision or proof of an image's content.
+ * Callers MUST apply safe-source, exact-subject and beat-category gates first.
+ */
+export type HudHudPhotoChoice={src:string;title?:string;source?:string};
+export type HudHudFilmstripEntry<T extends HudHudPhotoChoice>={
+ photo:T;sceneIndex:number;option:number;
+};
+const STOP=new Set(["a","an","the","and","but","what","when","where","which","who","that",
+ "there","their","because","while","from","then","than","into","onto","about","with",
+ "they","them","this","these","those","here","its","our","your","you","can","will",
+ "would","could","should","have","has","had","are","was","were","for","how","why",
+ "through","over","under","since","some","many","much","more","most","also","like",
+ "photo","photos","pictures","picture","image","images","show","tell","explain",
+ "say","said","first","second","third","next","example","scene","slide","figure"]);
+const terms=(value:string)=>[...new Set(value.toLowerCase().normalize("NFKD")
+ .replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").split(" ")
+ .filter(term=>term.length>=3&&!STOP.has(term)))].slice(0,28);
+const sameTerm=(a:string,b:string)=>a===b||
+ (a.length>4&&b.length>4&&(a.replace(/(?:ies|es|s)$/,"")===b.replace(/(?:ies|es|s)$/,"")));
+/** Rank the already-approved photos by THE CURRENT sentence, not a rotated
+ * provider order. Named entities and semantic safety remain hard gates in
+ * the caller, and a generic photo caption cannot outrank an exact match. */
+export function rankHudHudBeatPhotos<T extends {title:string;source?:string}>(
+ candidates:readonly T[],beat:string,question:string):T[]{
+ const beatWords=terms(beat),topicWords=terms(question);
+ const best=(title:string,words:readonly string[])=>{
+  const caption=terms(title);
+  return words.reduce((n,w)=>n+(caption.some(t=>sameTerm(t,w))?1:0),0);
+ };
+ return candidates.map((item,index)=>{
+  const title=(item.title||"").trim();
+  const sceneHit=best(title,beatWords),subjectHit=best(title,topicWords);
+  // A literal two-term mention ("Cave of Hira", "Savannah cat") beats an
+  // unrelated generic "beautiful photos" result from the same source.
+  const caption=title.toLowerCase();
+  const compound=beatWords.slice(0,16).some((w,i)=>i>0&&caption.includes(beatWords[i-1]+" "+w));
+  const vague=/(?:\d+\+|download|stock photo|collection|gallery|best images|wallpapers|browse|free photos)/i.test(title);
+  const credential=/\b(?:commons\.wikimedia|unsplash|pexels|museum|archive|nasa|national geographic)\b/i.test(item.source||"");
+  const score=sceneHit*22+subjectHit*9+(compound?25:0)
+   +(sceneHit>0&&sceneHit>=Math.ceil(beatWords.length*.5)?8:0)
+   +(credential?3:0)-(vague?14:0)-index*.005;
+  return {item,score,index};
+ }).sort((a,b)=>b.score-a.score||a.index-b.index).map(row=>row.item);
+}
+const key=(src:string)=>src.trim().split(/[?#]/,1)[0].toLowerCase();
+/** First show one verified picture for EACH upcoming narration beat, then
+ * fill unused spaces round-robin with distinct relevant alternative angles.
+ * No synthetic padding, duplicates or unrelated older slides. */
+export function buildHudHudFilmstrip<T extends HudHudPhotoChoice>(
+ primary:readonly (T|null)[],alternatives:readonly (readonly T[])[],
+ currentIndex:number,max=10):HudHudFilmstripEntry<T>[]{
+ const cap=Math.max(0,Math.min(10,Math.floor(max)));
+ if(!cap||!primary.length)return [];
+ const start=Math.max(0,Math.min(primary.length-1,currentIndex+1));
+ const target=[...Array(primary.length-start)].map((_,i)=>start+i);
+ // If at the final beat, offer other verified angles for that beat.
+ if(!target.length)target.push(Math.max(0,Math.min(primary.length-1,currentIndex)));
+ const seen=new Set<string>(),result:HudHudFilmstripEntry<T>[]=[];
+ const add=(image:T|null|undefined,sceneIndex:number)=>{
+  if(!image?.src||!image.title?.trim())return false;
+  const id=key(image.src);if(!id||seen.has(id))return false;
+  seen.add(id);
+  result.push({photo:image,sceneIndex,
+   option:result.filter(item=>item.sceneIndex===sceneIndex).length+1});
+  return true;
+ };
+ // Guarantee breadth before extra variants crowd out later scenes.
+ for(const index of target){add(primary[index],index);if(result.length===cap)return result}
+ const rounds=Math.max(1,...target.map(index=>alternatives[index]?.length||0));
+ for(let round=0;round<rounds;round++){
+  for(const index of target){
+   const candidate=alternatives[index]?.[round];
+   add(candidate,index);
+   if(result.length===cap)return result;
+  }
+ }
+ return result;
+}
