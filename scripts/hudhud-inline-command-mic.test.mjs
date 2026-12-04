@@ -21,14 +21,16 @@ test("the entire existing HudHud Command Center activates the same mic from a ta
  assert.match(guest,/onCommandCenterTap=\{\(\)=>\{if\(speaking\|\|storyboard\?\.playing\)stop\(\);if\(!dictation\.active\)dictation\.toggle\(\)\}\}/);
  assert.match(guest,/onIdlePhotoQuery=/);
 });
-test("recognized user words replace the original prompt in-place, without second lower bubble",()=>{
+test("recognized user words and HudHud narration keep separate colors inside the one docked Command Center",()=>{
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const guest=read("app/search/SearchGuestHudHudHome.tsx");
  const css=read("app/search/search-hudhud-cards.css");
  assert.match(card,/const interimWords=liveTranscript\.trim\(\)/);
  assert.match(card,/const showInlineVoice=/);
- assert.match(card,/const inlineVoiceText=interimWords\|\|\(listening\?/);
- assert.match(card,/showInlineVoice\?<div className="shcInlineSpeech"/);
+ assert.match(card,/const inlineVoiceText=interimWords\|\|retainedUserWords\|\|/);
+ assert.match(card,/showInlineVoice&&<div className="shcInlineSpeech shcSpeakerUser"/);
+ assert.match(card,/const voiceCard=\(/);
+ assert.match(card,/shcRestoredCommandDock/);
  assert.match(card,/liveSecondWait\?hudHudGuestSecondWaitParts\(inlineVoiceText\)/);
  assert.match(card,/const idleCommand=commandCenter&&!hasReply/);
  assert.doesNotMatch(card,/shcSpeechTether/);
