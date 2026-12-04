@@ -22,6 +22,8 @@ import {hudHudPublicPersonMention,hudHudPublicPersonCaptionMatches} from "../lib
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
 import HudHudPillarStage from "../components/HudHudPillarStage";
+import HudHudLiveColorStage from "../components/HudHudLiveColorStage";
+import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
 import HudHudPhotoBrandOverlay from "../components/HudHudPhotoBrandOverlay";
 import SearchLandingVideoIntro from "./SearchLandingVideoIntro";
 import {UnsplashPhotoCredit,trackUnsplashPhotoSelection} from "../components/UnsplashPhotoCredit";
@@ -32,6 +34,7 @@ import "./search-fixed-home-media.css";
 import "./search-command-center-resize.css";
 import "./search-hudhud-live-words.css";
 import "./search-hudhud-cinematic-return.css";
+import "./hudhud-live-voice-command.css";
 
 type Props={
   line?:HudHudLine|null;
@@ -561,8 +564,9 @@ export default function SearchHudHudCardStack({
  const interimWords=liveTranscript.trim();
  // Active narration owns this panel until the user explicitly interrupts.
  const narratorHasFloor=hasReply&&Boolean(speaking||storyboard?.playing);
- const showInlineVoice=!preparing&&!narratorHasFloor&&(Boolean(interimWords)||listening||
-  (speechEchoVisible&&Boolean(speechEcho)&&!hasReply&&!errorMessage.trim()));
+ const showInlineVoice=!preparing&&(Boolean(interimWords)||
+  (!narratorHasFloor&&(listening||
+   (speechEchoVisible&&Boolean(speechEcho)&&!hasReply&&!errorMessage.trim())));
  const inlineVoiceText=interimWords||(listening?"Listening… speak now":speechEcho);
  const markedWait=liveSecondWait?hudHudGuestSecondWaitParts(inlineVoiceText):null;
  useEffect(()=>{
@@ -619,7 +623,11 @@ export default function SearchHudHudCardStack({
  },[commandCenter,hasReply,presentationVisible,commandWindow?.text,storyboard?.sceneIndex,activeChar,captionWords.length]);
 
 
+ const liveColorCue=useMemo(()=>!privateConversation?hudHudLiveColorCue(liveTranscript):null,
+  [privateConversation,liveTranscript]);
  return <>
+ {onIdlePhotoQuery&&<HudHudLiveColorStage cue={liveColorCue}
+  onExplore={name=>onIdlePhotoQuery("Tell me about the color "+name)} />}
  <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot"
  onPointerDownCapture={event=>{
   if(completedPresentation?.line!==line)return;
@@ -747,10 +755,11 @@ export default function SearchHudHudCardStack({
         aria-live="off" tabIndex={0}
         onWheel={readerInteracted} onTouchStart={readerInteracted}
         onPointerDown={readerInteracted} onKeyDown={readerInteracted}>
-       {showInlineVoice?<div className="shcInlineSpeech" aria-label="Your words recognized by HudHud" aria-live="off">
+       {showInlineVoice&&<div className="shcInlineSpeech" aria-label="Your words recognized by HudHud" aria-live="off">
         <span className="shcInlineSpeechLabel">{listening?"Listening":"You said"}</span>
         <p dir="auto">{markedWait?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:inlineVoiceText}</p>
-       </div>:showingOffer?<div className="shcAccessGuide" aria-live="polite" aria-atomic="true">
+       </div>}
+       {showingOffer?<div className="shcAccessGuide" aria-live="polite" aria-atomic="true">
         <div className="shcAccessGuideTop">
          <strong>{plan.name}</strong><span className="shcAccessGuidePrice">{plan.rate}<small> / {plan.period}</small></span>
         </div>
@@ -777,7 +786,7 @@ export default function SearchHudHudCardStack({
          <span ref={narratedWord} className="shcNarrationCursor" aria-hidden="true"/>
          <span>{commandWindow.upcoming}</span><span>{commandWindow.after}</span>
         </p>
-       </div>:idleCommand?null:<p>{visibleCommandText}</p>}
+       </div>:idleCommand||showInlineVoice?null:<p>{visibleCommandText}</p>}
       </div>:
       isAnswerMode?<div className="shcVoiceCopy shcSceneCopy">
        {preparing?<p>Finding a thoughtful answer for you…</p>:
