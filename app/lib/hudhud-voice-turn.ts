@@ -51,6 +51,7 @@ export function hudHudVoiceSearchQuery(raw:string):string{
  if(/^(?:(?:submit|send|search)(?:\s+(?:this|it|that|now|my\s+(?:question|query)))?)$/i.test(spoken))return "";
  // Abandon the previous subject when a user explicitly says they moved on.
  spoken=spoken.replace(/^(?:(?:forget\s+(?:that|it|the\s+(?:last|old|previous)\s+topic|[^.!?]{2,80})|i(?:'m|\s+am)\s+done\s+with\s+[^.!?]{2,80})[.!?,;:\s]+|(?:let'?s\s+)?(?:move|moving)\s+on\s+to\s+|(?:switch|change)\s+(?:the\s+)?(?:topic|subject)\s+to\s+|switch\s+to\s+|new\s+topic(?:\s+is)?[:\s]+|now[,\s]+)+/i,"").trim();
+ spoken=spoken.replace(/^now[,\s]+(?=(?:show|tell|explain|search|find|what|why|how|photos?|pictures?|images?)\b)/i,"").trim();
  if(!spoken)return "";
  const anchors=[
   /\bwhat\s+i\s+(?:really\s+|actually\s+)?want\s+to\s+(?:see|know|find|look\s+up|search\s+for)(?:\s+right\s+now)?\s+is\b/gi,
