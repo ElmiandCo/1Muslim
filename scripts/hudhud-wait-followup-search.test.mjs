@@ -74,10 +74,10 @@ test("guest and member speech trigger existing search automatically and public p
  assert.match(member,/rec\.continuous=true/);
  // Explicit mic-on gesture may still use the original delayed start fallback.
  assert.match(member,/window\.setTimeout\(\(\)=>startRecognition\(true\),110\)/);
- assert.match(member,/hudHudSpeechDecision\(spoken\)/);
+ assert.match(member,/hudHudSpeechDecision\(normalizeSpokenHudHudQuestion\(fresh\)\)/);
  assert.match(guest,/hudHudResolveSpokenFollowup\(fresh,context\.current\)/);
- assert.match(guest,/stable\?1100:1600/);
- assert.match(guestUI,/kind!=="chat"\)onVoiceQuestion\?\.\(text\)/);
+ assert.match(guest,/smart\.silenceMs\+\(stable\?0:500\)/);
+ assert.match(guestUI,/kind!=="chat"\)onVoiceQuestion\?\.\(topic\|\|text\)/);
  assert.match(landing,/onVoiceQuestion=\{onValueChange\}/);
  assert.match(stage,/hudHudPublicPersonCaptionMatches\(item\.title,livePerson\)/);
  assert.match(stage,/!quickPersonActive/);
