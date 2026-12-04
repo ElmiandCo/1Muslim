@@ -91,3 +91,36 @@ test("concise public discovery and full private-in-session HudHud context are se
  assert.match(guest,/onVoiceQuestion\?\.\(topic\|\|text\)/);
  assert.match(guest,/onOpenResults\(visualQuestion\)/);
 });
+
+
+test("named public Egypt picture requests act without a redundant clarification loop",()=>{
+ const complete=[
+  "Photos of Egypt",
+  "Show me pictures of Egypt",
+  "I want to see photos of Egypt",
+  "I'm looking for photos of Egypt",
+  "Egypt I'm interested in Egypt and photos of Egypt",
+  "I'm interested in Egypt. Photos of Egypt",
+ ];
+ for(const raw of complete){
+  const plan=hudHudSmartSpeechPlan(raw);
+  assert.equal(plan.autoSubmit,true,raw);
+  assert.equal(plan.kind,"search",raw);
+  assert.equal(plan.topic,"images of Egypt",raw);
+  assert.equal(plan.context,raw,raw);
+  assert.ok(plan.silenceMs<2200,raw);
+ }
+ // Only a final, recognized request is committed by the existing mic gate.
+ for(const partial of [
+  "Egypt",
+  "I'm interested in Egypt",
+  "I was reading about Egypt",
+  "Photos of Egypt and",
+  "I don't want to see photos of Egypt",
+  "Show me photos of my password",
+  "I want photos of my home address",
+ ]) {
+  const plan=hudHudSmartSpeechPlan(partial);
+  assert.ok(plan.kind!=="search"||plan.topic!=="images of Egypt",partial);
+ }
+});
