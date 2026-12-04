@@ -13,7 +13,7 @@ import {hudHudConversationalWelcome} from "../lib/hudhud-conversational-welcome"
 import {hudHudExplicitStyle,hudHudRevisionIntent,hudHudBackchannelCue} from "../lib/hudhud-interaction-intelligence";
 import {useHudHudBargeIn,hudHudSoundsLikeOwnVoice} from "../lib/use-hudhud-barge-in";
 import {hudHudSpeechDecision} from "../lib/hudhud-speech-decision";
-import {hudHudVoiceFloorAction,hudHudAdaptiveSubmitPauseMs} from "../lib/hudhud-natural-voice-guidance";
+import {hudHudVoiceFloorAction,hudHudAdaptiveSubmitPauseMs,hudHudSpokenSentenceEnded} from "../lib/hudhud-natural-voice-guidance";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import SearchFeatureRails from "./SearchFeatureRails";
@@ -180,6 +180,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const soundIntroGate=useRef(false);
  const headerSpeaker=useRef<HTMLButtonElement>(null);
  const recognition=useRef<Recognition|null>(null);
+ // Single current foreground voice destination, never a second TTS engine.
+ const liveVoiceSubmit=useRef<(query:string,mode:"search"|"hudhud"|"chat")=>void>(()=>{});
+ const queuedVoiceTurn=useRef<{question:string;mode:"hudhud"|"chat"}|null>(null);
  const speechTranscribing=useRef(false);
  const dictationSilence=useRef<ReturnType<typeof setTimeout>|null>(null);
  const requestSequence=useRef(0);
@@ -389,6 +392,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   setListening(false);
  };
  const stopAudio=()=>{
+  queuedVoiceTurn.current=null;
   setCompletedPresentation(null);
   storyPausedRef.current=false;setStoryPaused(false);
   storyResumeGate.current?.();storyResumeGate.current=null;
@@ -399,7 +403,19 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(resumeTimer.current){window.clearTimeout(resumeTimer.current);resumeTimer.current=null}
   speechActive.current=false;setSpeaking(false);setSpeechPending(false);setMicCooldown(false);
  };
- // Listening requires browser permission and always has a visible pause control.
+ const flushQueuedVoice=():boolean=>{
+  const pending=queuedVoiceTurn.current;
+  if(!pending)return false;
+  queuedVoiceTurn.current=null;
+  stopAudio();
+  window.setTimeout(()=>liveVoiceSubmit.current(pending.question,pending.mode),0);
+  return true;
+ };
+ const yieldWhenSentenceEnds=(spokenText:string,spokenOffset:number)=>{
+  if(queuedVoiceTurn.current&&hudHudSpokenSentenceEnded(spokenText,spokenOffset))
+   flushQueuedVoice();
+ };
+  // Listening requires browser permission and always has a visible pause control.
  const askMicPermission=async()=>{
   if(!navigator.mediaDevices?.getUserMedia){setMicPermission("unsupported");setVoiceError("Microphone unavailable. Tap to retry.");return false}
   try{
@@ -762,7 +778,6 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const onSettled=()=>{setThinking(false);setRevisionPending(false)};
  // One browser recognizer lives for the whole consented foreground session.
  // Its callbacks route via refs instead of capturing the first render.
- const liveVoiceSubmit=useRef(runQuestion);
  liveVoiceSubmit.current=runQuestion;
  const liveVoiceTopic=useRef("");
  liveVoiceTopic.current=presentationQuestion||request?.query||"";
