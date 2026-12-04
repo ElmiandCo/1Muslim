@@ -73,14 +73,15 @@ test("no searched image never becomes a false picture of the searched subject",(
  assert.equal(interestCategory("Egyptian cats"),"Animals");
  assert.equal(interestCategory("space telescope"),"Astronomy");
 });
-test("Home player is scoped to member identity, uses session-only guests and pauses during narration",()=>{
+test("private interest data remains scoped but Home uses editorial ambient imagery during idle",()=>{
  const hook=readFileSync(new URL("../app/search/useHomeInterestReel.ts",import.meta.url),"utf8");
  const stack=readFileSync(new URL("../app/search/SearchHudHudCardStack.tsx",import.meta.url),"utf8");
  assert.match(hook,/scope==="guest-home"\?window\.sessionStorage:window\.localStorage/);
  assert.match(hook,/scope\.startsWith\("member:"\)/);
  assert.match(hook,/cached=readPhotoCache\(scope\)/);
  assert.match(hook,/if\(!idle\|\|!isEnabled\(scope\)/);
- assert.match(stack,/watchedPhoto:hasReply&&!quickPersonActive&&currentPhoto/);
+ assert.match(stack,/HOME_AMBIENT_PHOTOS\.map\(photo=>/);
+ assert.doesNotMatch(stack,/useHomeInterestReel\(/);
  assert.match(stack,/if\(hasReply\|\|preparing\|\|speaking\|\|\(listening&&Boolean\(liveTranscript\.trim\(\)\)\)\|\|playbackPaused\)return/);
  assert.match(stack,/prefers-reduced-motion: reduce/);
  assert.match(stack,/onIdlePhotoQuery\(galleryPhoto\.query\)/);
