@@ -254,3 +254,112 @@
   --shc-filmstrip-space:62px!important;
  }
 }
+
+
+/* December 4: newest-spoken-words FIRST. The large fixed Command Center stays
+   in normal document flow; only speech INSIDE it scrolls. A previous
+   align-to-bottom path left an empty blue balloon above the newest words. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCommandCopy{
+ align-items:stretch!important;
+ scroll-snap-type:y proximity;
+ scroll-padding-top:6px;
+ overflow-anchor:none!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeechNow{
+ display:flex!important;flex-direction:column!important;
+ align-items:stretch!important;justify-content:flex-start!important;
+ gap:10px!important;box-sizing:border-box!important;
+ width:100%!important;min-width:0!important;
+ flex:0 0 100%!important;min-height:100%!important;
+ margin:0!important;padding:0!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeechNow>.shcInlineSpeech[data-messenger-speaker="user"],
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeechNow>:is(.shcLiveCaption,.shcVisualConfirmation)[data-messenger-speaker="hudhud"]{
+ flex:0 0 auto!important;
+ min-height:0!important;height:auto!important;max-height:none!important;
+ display:flex!important;flex-direction:column!important;
+ justify-content:flex-start!important;align-items:stretch!important;
+ margin-top:0!important;margin-bottom:0!important;
+ overflow:visible!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeechNow>.shcInlineSpeech[data-messenger-speaker="user"]{
+ margin-left:auto!important;margin-right:0!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeechNow>:is(.shcLiveCaption,.shcVisualConfirmation)[data-messenger-speaker="hudhud"]{
+ margin-left:0!important;margin-right:auto!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeechNow>.shcInlineSpeech[data-messenger-speaker="user"] p,
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeechNow>:is(.shcLiveCaption,.shcVisualConfirmation) p{
+ position:relative!important;inset:auto!important;
+ margin:6px 0 0!important;
+ padding:0!important;
+ flex:0 0 auto!important;
+ min-height:0!important;height:auto!important;
+ text-wrap:pretty;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeechHistory{
+ flex:0 0 auto!important;
+ display:flex!important;flex-direction:column!important;align-items:stretch!important;
+ box-sizing:border-box!important;
+ gap:14px!important;
+ width:100%!important;min-width:0!important;
+ padding:6px 3px 22px!important;
+ overflow:visible!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeechHistoryHint{
+ font:600 12px/1.4 system-ui,-apple-system,sans-serif!important;
+ color:#63817f!important;
+ margin:0 0 4px!important;opacity:.88;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeechHistoryEntry{
+ display:flex!important;flex-direction:column!important;gap:5px!important;
+ flex:0 0 auto!important;box-sizing:border-box!important;
+ width:max-content!important;min-width:0!important;max-width:96%!important;
+ padding:11px 13px!important;margin:0!important;
+ border-radius:18px!important;
+ border:1px solid rgba(60,130,160,.13)!important;
+ scroll-snap-align:start;
+ overflow-wrap:anywhere;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeechHistoryEntry[data-messenger-speaker="user"]{
+ align-self:flex-end!important;background:rgba(35,137,221,.07)!important;
+ color:#1169aa!important;border-radius:18px 18px 7px 18px!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeechHistoryEntry[data-messenger-speaker="hudhud"]{
+ align-self:flex-start!important;background:rgba(33,148,83,.05)!important;
+ color:#136c46!important;border-radius:18px 18px 18px 7px!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeechHistoryEntry small{
+ font:650 12px/1.4 system-ui,-apple-system,sans-serif!important;
+ opacity:.75;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeechHistoryEntry p{
+ color:inherit!important;
+ font:540 clamp(17px,4.7vw,22px)/1.4 system-ui,-apple-system,sans-serif!important;
+ text-align:start!important;white-space:pre-wrap!important;
+ margin:0!important;overflow-wrap:anywhere!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeechPause{
+ display:block!important;
+ font:600 11px/1.4 system-ui,-apple-system,sans-serif!important;
+ letter-spacing:.03em!important;opacity:.75;
+ padding-bottom:4px!important;
+ border-bottom:1px solid currentColor!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeechHistoryEntry:focus-visible{
+ outline:2px solid Highlight!important;outline-offset:3px!important;
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcCommandCopy{
+  scroll-behavior:auto!important;scroll-snap-type:none!important;
+ }
+}
+@media(forced-colors:active){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeechHistoryEntry{
+  background:Canvas!important;color:CanvasText!important;
+  border:1px solid CanvasText!important;
+ }
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeechHistoryHint{
+  color:CanvasText!important;
+ }
+}
