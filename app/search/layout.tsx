@@ -1,6 +1,5 @@
 import type {Metadata} from "next";
 import type {ReactNode} from "react";
-import SearchLandingVideoIntro from "./SearchLandingVideoIntro";
 
 export const metadata:Metadata={
  title:"1Muslim.Live AI Search | Ask HudHud, Explore Qur’an & Community",
@@ -14,6 +13,4 @@ export const metadata:Metadata={
  twitter:{card:"summary",title:"Discover 1Muslim with HudHud AI",description:"Ask HudHud AI and explore Qur’an learning, DeepWatch, Muslim posts, profiles, prayer tools and the Ummah on 1Muslim.Live."}
 };
 
-export default function SearchLayout({children}:{children:ReactNode}){
- return <><SearchLandingVideoIntro/>{children}</>;
-}
+export default function SearchLayout({children}:{children:ReactNode}){return children;}
