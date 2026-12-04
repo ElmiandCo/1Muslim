@@ -79,8 +79,10 @@ export function hudHudTwoWordCaption(
   if (!words.length) return "";
   if (!showLast && (!Number.isFinite(spokenChar) || spokenChar < 0)) return "";
   const offset = showLast ? narration.length : Math.max(0, Math.min(narration.length, Math.floor(spokenChar)));
-  let current = words.findLastIndex(match => (match.index ?? 0) <= offset);
-  if (current < 0) current = 0;
+  let current = 0;
+  for (let i = words.length - 1; i >= 0; i--) {
+    if ((words[i].index ?? 0) <= offset) { current = i; break; }
+  }
   const first = Math.floor(current / 2) * 2;
   return words.slice(first, first + 2).map(match => match[0]).join(" ");
 }
