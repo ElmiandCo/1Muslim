@@ -19,6 +19,7 @@ import HudHudPillarStage from "./HudHudPillarStage";
 import {hudHudPillarCard} from "../lib/hudhud-pillar-card";
 import {planHudHudMedia,describeHudHudMedia} from "../lib/hudhud-media-director";
 import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
+import {rankHudHudBeatPhotos,buildHudHudFilmstrip} from "../lib/hudhud-smart-photo-filmstrip";
 import {buildHudHudSceneVisuals,hudHudPhotoMatchesBeatCategory} from "../lib/hudhud-scene-visual";
 import {hudHudNamedSceneSubject,hudHudNamedSceneTopics,hudHudPublicMediaSubject} from "../lib/hudhud-scene-topics";
 import {hudHudScreenMediaSeries} from "../lib/hudhud-screen-media";
@@ -125,7 +126,8 @@ export default function HudHudLayeredPresentation({
   hudHudPhotoIsRelevant(item.title,question,"")).length;
  const searchedPhotos=useHudHudTopicImages(privateConversation?"private":question,
   privateConversation?"":line.content,
-  privateConversation||matchingProvidedImages>=8&&mediaPlan.keywordCues.length<=1);
+  privateConversation||matchingProvidedImages>=8&&mediaPlan.keywordCues.length<=1,
+  staticHomeMedia?10:0);
  // Personal, local-only "not relevant" feedback; do not upload a user's
  // browsing history or send an unreviewed photo back to image search.
  const [rejectedPhotoUrls,setRejectedPhotoUrls]=useState<string[]>([]);
@@ -170,7 +172,8 @@ export default function HudHudLayeredPresentation({
        scenes.some(part=>hudHudPhotoIsRelevant(photo.title,visualQuestion,part.narration)))||
      !hudHudApprovedPlaceVisual(src,visualQuestion,line.content,photo.pageUrl))return false;
     seen.add(photo.imageUrl);return true;
-   }).slice(0,Math.max(mediaPlan.photoTarget||3,Math.min(15,line.images?.length||0)));
+   }).slice(0,Math.min(30,Math.max(staticHomeMedia?10:3,mediaPlan.photoTarget||3,
+     Math.min(15,line.images?.length||0))));
  },[line.images,searchedPhotos,mediaPlan.photoTarget,mediaPlan.keywordCues,visualQuestion,line.content,sceneTopics,scenes,rejectedPhotoUrls,failedPhotoUrls]);
  const [photoPage,setPhotoPage]=useState(0);
  const [showMediaInfo,setShowMediaInfo]=useState(false);
@@ -278,15 +281,16 @@ export default function HudHudLayeredPresentation({
    const first=part.kind==="image"||part.kind==="image-expanded"?part.image:
     part.kind==="gallery"?part.images[0]:null;
    const matching=selectHudHudScenePhoto(mediaPhotos,beat,visualQuestion);
-   const rotated=mediaPhotos.length?
-    [...mediaPhotos.slice(index%mediaPhotos.length),...mediaPhotos.slice(0,index%mediaPhotos.length)]:[];
+   // A picture must match THIS explanation beat; source order and unrelated
+   // category matches never outrank an exact named-topic caption.
+   const ranked=rankHudHudBeatPhotos(mediaPhotos,beat,visualQuestion);
    // Every bullet/passage receives its OWN category. Reject a car during a
    // money bullet, a dog during a cat bullet, or the preceding landmark.
-   const candidates=[first,matching,...rotated].filter(item=>
+   const candidates=rankHudHudBeatPhotos([first,matching,...ranked].filter((item):item is NonNullable<typeof item>=>
     Boolean(item&&hudHudPhotoIsRelevant(item.title,visualQuestion,beat)&&
      hudHudCarBrandMatches(item.title,beat)&&
      (screenPosterStory||hudHudPhotoMatchesBeatCategory(item.title,topical?.topic||"unmatched"))&&
-     (!named||hudHudSourceMatchesSubject(item.title,named))));
+     (!named||hudHudSourceMatchesSubject(item.title,named)))),beat,visualQuestion);
    const fresh=candidates.filter(item=>{
     if(!item)return false;
     const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl("thumbnailUrl" in item?item.thumbnailUrl:null);
@@ -314,7 +318,10 @@ export default function HudHudLayeredPresentation({
    const curated=topical?.photo;
    const url=curated&&safeGalleryUrl(curated.imageUrl);
    if(url&&!used.has(url)&&!blockedPhotos.has(url)&&
-    (screenPosterStory||hudHudPhotoMatchesBeatCategory(curated.title,topical?.topic||"unmatched"))){
+    (screenPosterStory||hudHudPhotoMatchesBeatCategory(curated.title,topical?.topic||"unmatched"))&&
+    (!named||hudHudSourceMatchesSubject(curated.title,named))&&
+    hudHudPhotoIsRelevant(curated.title,visualQuestion,beat)&&
+    hudHudCarBrandMatches(curated.title,beat)){
     used.add(url);
     return {src:url,title:curated.title,source:curated.source};
    }
@@ -359,11 +366,11 @@ export default function HudHudLayeredPresentation({
   const named=hudHudNamedSceneSubject(beat);
   const primary=perScenePhotos[visualIndex];
   const beatCategory=sceneVisualTopics[visualIndex]?.topic||"unmatched";
-  const candidates=mediaPhotos.filter(item=>(
+  const candidates=rankHudHudBeatPhotos(mediaPhotos.filter(item=>(
     (!named||hudHudSourceMatchesSubject(item.title,named))&&
     (screenPosterStory||hudHudPhotoMatchesBeatCategory(item.title,beatCategory))&&
     hudHudPhotoIsRelevant(item.title,visualQuestion,beat)&&
-    hudHudCarBrandMatches(item.title,beat)))
+    hudHudCarBrandMatches(item.title,beat))),beat,visualQuestion)
    .map(item=>({src:safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl)||"",
     title:item.title,source:item.source}));
   const seen=new Set<string>();
@@ -826,13 +833,32 @@ export default function HudHudLayeredPresentation({
    seen.add(url);return true;
   }).slice(0,3);
  },[mediaPhotos,scenes,chosen,visualQuestion,rejectedPhotoUrls,failedPhotoUrls,sceneVisualTopics]);
- // The director already selected source-matched photographs for every beat.
- // Show the NEXT three actual slides in the Home thumbnail row, rather than
- // repeating three alternatives for the same scene or duplicating speech.
- const upcomingSlidePreviews=useMemo(()=>perScenePhotos
-  .map((item,index)=>item&&index>chosen?{photo:item,index}:null)
-  .filter((item):item is {photo:NonNullable<(typeof perScenePhotos)[number]>;index:number}=>Boolean(item))
-  .slice(0,3),[perScenePhotos,chosen]);
+ // Intelligent ten-photo rail: preview a verified visual for EACH
+ // upcoming narration beat first, then provide distinct, relevant angles.
+ // Existing hard gates protect against wrong animals, brands, places and
+ // suggestive/irrelevant third-party photos.
+ const upcomingSlidePreviews=useMemo(()=>{
+  const alternates=scenes.map((part,index)=>{
+   if(part.kind==="verse"||!part.narration.trim())return [] as Photo[];
+   const beat=part.narration;
+   const category=sceneVisualTopics[index]?.topic||"unmatched";
+   const named=hudHudNamedSceneSubject(beat);
+   const candidates=mediaPhotos.filter(item=>{
+    const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl);
+    return Boolean(src&&!blockedPhotos.has(src)&&
+     (screenPosterStory||hudHudPhotoMatchesBeatCategory(item.title,category))&&
+     (!named||hudHudSourceMatchesSubject(item.title,named))&&
+     hudHudPhotoIsRelevant(item.title,visualQuestion,beat)&&
+     hudHudCarBrandMatches(item.title,beat)&&
+     hudHudApprovedPlaceVisual(src!,visualQuestion,line.content,item.pageUrl));
+   });
+   return rankHudHudBeatPhotos(candidates,beat,visualQuestion)
+    .map(item=>({src:safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl)||"",
+     title:item.title,source:item.source}));
+  });
+  return buildHudHudFilmstrip(perScenePhotos,alternates,chosen,10);
+ },[perScenePhotos,scenes,chosen,sceneVisualTopics,mediaPhotos,visualQuestion,
+    rejectedPhotoUrls,failedPhotoUrls,screenPosterStory,line.content]);
  // Glass card describes the image, never repeats narration or overlays Arabic.
  const imageDescription=photo?.title?.trim()||"";
  const contextText=verseData?(scene?.kind==="verse"?"":plain(verseData.english)):photo?"":(currentNamedPlace||mediaPlan.subject)?
@@ -1173,20 +1199,35 @@ export default function HudHudLayeredPresentation({
     {!verseData&&!qibla&&!map&&!videoMode&&
      (staticHomeMedia?upcomingSlidePreviews.length>0:inlinePhotos.length>0)&&
      <div className="hldInlinePhotoSection"
-      aria-label={staticHomeMedia?"Preview and jump to HudHud's next three presentation slides":"Choose a real sourced photo to display behind HudHud"}>
-      <div className="hldInlinePhotoRow">
-       {staticHomeMedia?upcomingSlidePreviews.map(({photo:next,index})=>
-        <button type="button" key={index+"|"+next.src}
+      aria-label={staticHomeMedia?"Browse HudHud’s next ten sourced photo choices":"Choose a real sourced photo to display behind HudHud"}>
+      {staticHomeMedia&&<small className="hldPreviewCount" aria-label={"Photo preview rail has "+upcomingSlidePreviews.length+" sourced images"}>
+       {"NEXT SCENES · "+upcomingSlidePreviews.length+" PHOTOS · SWIPE ↔"}
+      </small>}
+      <div className="hldInlinePhotoRow" data-next-photo-rail={staticHomeMedia?"true":"false"}
+       role={staticHomeMedia?"region":undefined}
+       aria-label={staticHomeMedia?"Swipe through up to ten verified next-slide photo choices":undefined}
+       tabIndex={staticHomeMedia?0:undefined}
+       onKeyDown={event=>{
+        if(!staticHomeMedia||!["ArrowLeft","ArrowRight"].includes(event.key))return;
+        event.preventDefault();event.stopPropagation();
+        event.currentTarget.scrollBy({left:event.key==="ArrowRight"?205:-205,
+         behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+       }}>
+       {staticHomeMedia?upcomingSlidePreviews.map(({photo:next,sceneIndex,option})=>
+        <button type="button" key={sceneIndex+"|"+next.src}
          className="hldInlinePhoto hldNextSlidePreview" data-next-slide-preview="true"
-         aria-label={"Preview slide "+(index+1)+": "+next.title}
-         title={"Slide "+(index+1)+" · "+next.title}
+         aria-label={"Preview slide "+(sceneIndex+1)+(option>1?" alternative "+option:"")+": "+(next.title||"Sourced photograph")}
+         title={"Slide "+(sceneIndex+1)+" · "+(next.title||"Sourced photograph")}
          onClick={event=>{
-          event.stopPropagation();setPinnedPhoto(null);setBrowsing(false);
-          onSelectSlide?.(index);
+          event.stopPropagation();
+          setViewIndex(sceneIndex);setVisualIndex(sceneIndex);
+          setPinnedPhoto({src:next.src,title:next.title,source:next.source});
+          setBrowsing(true);setInteractionKey(key=>key+1);
+          onSelectSlide?.(sceneIndex);
          }}>
-         <img src={next.src} alt={next.title} loading="lazy" referrerPolicy="no-referrer"
+         <img src={next.src} alt={next.title||"Sourced photograph"} loading="lazy" referrerPolicy="no-referrer"
           onError={()=>imageLoadFailed(next.src)}/>
-         <small>{"Slide "+(index+1)+" · "+next.title.slice(0,34)}</small>
+         <small>{"Slide "+(sceneIndex+1)+(option>1?" · view "+option:"")+" · "+(next.title||"Photo").slice(0,28)}</small>
         </button>
        ):inlinePhotos.map((item,index)=>{
        const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl)||"";
