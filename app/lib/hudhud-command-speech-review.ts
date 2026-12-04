@@ -54,7 +54,7 @@ export function hudHudSpeechReviewNext(
  if(!text)return [...current];
  const last=current.at(-1);
  // A completed ASR result often repeats its last interim words verbatim.
- if(last?.speaker===sample.speaker&&last.text===text)return [...current];
+ if(last?.speaker===sample.speaker&&last.text===text&&at-last.updatedAt<HUDHUD_SPEECH_PAUSE_MS)return [...current];
  const gap=last?Math.max(0,at-last.updatedAt):0;
  const continuation=last?.speaker===sample.speaker&&gap<HUDHUD_SPEECH_PAUSE_MS;
  if(continuation&&last){
@@ -72,7 +72,7 @@ export function hudHudSpeechReviewNext(
  // A long pause starts a new visible group. Strip repeated ASR prefix when
  // the browser reports the entire cumulative sentence after a quiet gap.
  let nextText=text;
- if(last?.speaker===sample.speaker&&sample.mode==="progressive"&&gap>=HUDHUD_SPEECH_PAUSE_MS&&text.startsWith(last.text)){
+ if(last?.speaker===sample.speaker&&sample.mode==="progressive"&&gap>=HUDHUD_SPEECH_PAUSE_MS&&text!==last.text&&text.startsWith(last.text)){
   nextText=clean(text.slice(last.text.length));
   if(!nextText)return [...current];
  }
