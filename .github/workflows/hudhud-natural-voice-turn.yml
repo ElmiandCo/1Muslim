@@ -5,7 +5,9 @@ on:
     types: [opened, reopened, synchronize, ready_for_review]
     paths:
       - app/lib/hudhud-voice-turn.ts
-      - scripts/hudhud-voice-turn.test.mjs
+      - app/lib/hudhud-voice-turn-coordinator.ts
+      - scripts/hudhud-voice-turn.test.mjs scripts/hudhud-voice-turn-coordinator.test.mjs
+      - scripts/hudhud-voice-turn-coordinator.test.mjs
       - .github/workflows/hudhud-natural-voice-turn.yml
 permissions:
   contents: read
