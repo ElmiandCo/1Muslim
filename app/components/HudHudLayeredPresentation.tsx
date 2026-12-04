@@ -274,7 +274,7 @@ export default function HudHudLayeredPresentation({
  // repeatedly reuse the first mosque image across the narrated storyline.
  const perScenePhotos=useMemo(()=>{
   const used=new Set<string>();
-  const recentlyShown=new Set(recentPresentedPhotos);
+  const recentlyShown=new Set(recentPresentedPhotos.map(hudHudPhotoAssetKey));
   return scenes.map((part,index)=>{
    if(part.kind==="verse")return null; // Scripture has a verified visual.
    const beat=part.narration;
@@ -371,8 +371,8 @@ export default function HudHudLayeredPresentation({
   const seen=new Set<string>();
   const all:Array<Photo|null>=[primary,...candidates];
   const approved=all.filter((item):item is Photo=>{
-   if(!item?.src||blockedPhotos.has(item.src)||seen.has(item.src))return false;
-   seen.add(item.src);
+   if(!item?.src||blockedPhotos.has(item.src)||seen.has(hudHudPhotoAssetKey(item.src)))return false;
+   seen.add(hudHudPhotoAssetKey(item.src));
    return true;
   });
   // Six-to-eight truly distinct subjects rather than eight near-identical
@@ -419,8 +419,8 @@ export default function HudHudLayeredPresentation({
   const next:HudHudQueuedPhoto[]=[];
   const present=new Set<string>();
   const offer=(candidate:Photo|null|undefined,lane:HudHudPhotoLane)=>{
-   if(!candidate?.src||blockedPhotos.has(candidate.src)||present.has(candidate.src))return;
-   present.add(candidate.src);
+   if(!candidate?.src||blockedPhotos.has(candidate.src)||present.has(hudHudPhotoAssetKey(candidate.src)))return;
+   present.add(hudHudPhotoAssetKey(candidate.src));
    next.push({photo:candidate,lane,order:next.length});
   };
   // A verified spoken keyword leads the editorial queue. The accepted
@@ -828,8 +828,8 @@ export default function HudHudLayeredPresentation({
   const seen=new Set<string>();
   return ordered.filter(item=>{
    const url=safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl);
-   if(!url||blockedPhotos.has(url)||seen.has(url))return false;
-   seen.add(url);return true;
+   if(!url||blockedPhotos.has(url)||seen.has(hudHudPhotoAssetKey(url)))return false;
+   seen.add(hudHudPhotoAssetKey(url));return true;
   }).slice(0,3);
  },[mediaPhotos,scenes,chosen,visualQuestion,rejectedPhotoUrls,failedPhotoUrls,sceneVisualTopics]);
  // Intelligent ten-photo rail: preview a verified visual for EACH
