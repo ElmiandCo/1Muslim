@@ -27,6 +27,7 @@ import {hudHudPublicTopicsInAnswer} from "../lib/hudhud-public-scene-topics";
 import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
 import {hudHudPhotoMatchesSpokenCue,hudHudSpokenCueAtChar} from "../lib/hudhud-spoken-photo-sync";
 import {hudHudFamilyPhotoMetadataAllowed,hudHudConversationNeedsNoWebPhotos} from "../lib/hudhud-family-visual-safety.ts";
+import {hudHudDiversePhotoSequence} from "../lib/hudhud-photo-variety.ts";
 import {hudHudPhotoIsRelevant,hudHudVideoIsRelevant,hudHudSourceMatchesSubject,hudHudCarBrandMatches} from "../lib/hudhud-media-relevance";
 import {cleanHudHudPresentationText} from "../lib/hudhud-media-copy";
 import {HUDHUD_CINEMATIC_IMAGE_FADE_MS} from "../lib/hudhud-cinematic-timing";
@@ -367,11 +368,14 @@ export default function HudHudLayeredPresentation({
     title:item.title,source:item.source}));
   const seen=new Set<string>();
   const all:Array<Photo|null>=[primary,...candidates];
-  return all.filter((item):item is Photo=>{
+  const approved=all.filter((item):item is Photo=>{
    if(!item?.src||blockedPhotos.has(item.src)||seen.has(item.src))return false;
    seen.add(item.src);
    return true;
-  }).slice(0,8);
+  });
+  // Six-to-eight truly distinct subjects rather than eight near-identical
+  // thumbnails. The first chosen narrated photo keeps its priority.
+  return hudHudDiversePhotoSequence(approved,visualQuestion,8);
  },[mediaPhotos,scenes,visualIndex,perScenePhotos,visualQuestion,rejectedPhotoUrls,failedPhotoUrls,sceneVisualTopics]);
  // The first-party TTS/storyboard owns exact spoken-character progress.
  // Browser speech-boundary events drive this when available; its existing
