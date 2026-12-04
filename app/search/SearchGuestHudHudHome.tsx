@@ -9,6 +9,7 @@ import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusSta
 import SearchHudHudCardStack from "./SearchHudHudCardStack";
 import SearchHomeTopResults from "./SearchHomeTopResults";
 import {hudHudAnswerVisibleScene} from "../lib/hudhud-live-screen-context";
+import {isHudHudFreeLimitError} from "../lib/hudhud-limit-upgrade.mjs";
 
 type Props={question:string;requestId:number;voiceOn:boolean;onOpenResults:(query:string)=>void;
  onVoiceQuestion?:(text:string)=>void;
@@ -38,6 +39,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  const [thinking,setThinking]=useState(false);
  const [paused,setPaused]=useState(false);
  const [error,setError]=useState("");
+ const [freeLimitReached,setFreeLimitReached]=useState(false);
  const [visualConfirmation,setVisualConfirmation]=useState("");
  const [visualConfirmationChar,setVisualConfirmationChar]=useState(-1);
  const [webData,setWebData]=useState<MemberWebSearchResults|null>(null);
@@ -166,7 +168,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  useEffect(()=>{
   const q=activeQuestion.trim();
   const shortQuery=visualQuestion.trim().slice(0,90);
-  if(!q){stop();setLine(null);setStoryboard(null);setWebData(null);setError("");setThinking(false);return}
+  if(!q){stop();setLine(null);setStoryboard(null);setWebData(null);setError("");setFreeLimitReached(false);setThinking(false);return}
   // This is an on-screen reference, not a research request. Answer the
   // already displayed source title immediately, while keeping its photo.
   const shown=hudHudAnswerVisibleScene(q);
@@ -181,7 +183,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
   }
   const controller=new AbortController();
   let active=true;
-  stop();setError("");setThinking(true);setWebData(null);
+  stop();setError("");setFreeLimitReached(false);setThinking(true);setWebData(null);
   const result=isPersonalChat?null:getPrefetchedMemberResults(shortQuery)||prefetchMemberResults(shortQuery);
   void result?.then(data=>{if(active&&data?.query.toLowerCase()===shortQuery.toLowerCase())setWebData(data)}).catch(()=>{});
   void (async()=>{
@@ -191,6 +193,10 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
      body:JSON.stringify({message:q.slice(0,1800),query:shortQuery,history:[]})
     });
     const data=await response.json() as Record<string,unknown>;
+    if(isHudHudFreeLimitError(data,response.status)){
+     if(active){setFreeLimitReached(true);setError("");setThinking(false)}
+     return;
+    }
     if(!response.ok)throw Error(typeof data.error==="string"?data.error:"HudHud couldn't answer. Try again.");
     const answer=typeof data.reply==="string"?data.reply.trim():"";
     if(!answer)throw Error("HudHud sent an empty reply.");
@@ -202,7 +208,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
      presentation:data.presentation as HudHudLine["presentation"]
     };
     lastLine.current=next;
-    setLine(next);setThinking(false);
+    setLine(next);setFreeLimitReached(data.limitReached===true&&data.unlocked!==true);setThinking(false);
     void play(next);
    }catch(e){
     if(!active||controller.signal.aborted)return;
@@ -229,7 +235,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  },[voiceOn]);
  useEffect(()=>()=>{++epoch.current;player.current?.dispose()},[]);
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
-  <SearchHudHudCardStack line={line} privateConversation={isPersonalChat} question={!isPersonalChat&&(line||thinking||error)?visualQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
+  <SearchHudHudCardStack line={line} freeLimitReached={freeLimitReached} privateConversation={isPersonalChat} question={!isPersonalChat&&(line||thinking||error)?visualQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
     speaking={speaking} preparing={thinking} playbackPaused={paused}
     listening={dictation.active} liveTranscript={dictation.caption.visible?dictation.caption.text:""} heardText={activeVoice?.text||""} introPermissionReady={dictation.permissionResolved}
     liveSecondWait={dictation.caption.secondWait}
@@ -237,7 +243,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
     forceCommandCenter allowCardDrag={false}
     editorial onPause={toggle} onStopForReset={stop} onReset={()=>{
      stop();lastLine.current=null;setLine(null);setStoryboard(null);
-     setWebData(null);setError("");setThinking(false);
+     setWebData(null);setError("");setFreeLimitReached(false);setThinking(false);
      setVoiceRequest(null);setEndedRequestId(requestId);
      onVoiceQuestion?.("");
      setVisualConfirmation("");setVisualConfirmationChar(-1);

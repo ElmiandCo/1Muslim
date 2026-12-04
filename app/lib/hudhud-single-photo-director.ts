@@ -36,6 +36,9 @@ export function hudHudChooseThreeQueuedPhotos(
  const pool=[...unique.values()].sort((a,b)=>a.order-b.order).slice(0,HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX);
  if(!pool.length)return null;
  const fresh=pool.filter(x=>!recent.includes(x.photo.src));
+ // Every unique photo is used at most once per narration. Hold the final
+ // verified frame instead of endlessly recycling four mountain pictures.
+ if(!fresh.length&&recent.length)return null;
  const choices=fresh.length?fresh:pool;
  return [...choices].sort((a,b)=>
   hudHudPhotoQueueScore(b,spokenContext)-hudHudPhotoQueueScore(a,spokenContext)||

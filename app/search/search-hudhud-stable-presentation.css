@@ -264,3 +264,57 @@
 @media(prefers-reduced-motion:reduce){
  .smhPage.smhEditorialFit .shcPreviewFlowClearance{transition:none!important}
 }
+
+/* One contextual membership upgrade INSIDE the existing Command Center.
+ * No new pricing row, no overlay above photos, and no expanding stage:
+ * the message scrolls inside the same capped speech surface. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcFreeLimitUpgrade{
+ display:flex;flex-direction:column;align-items:flex-start;
+ gap:10px;width:100%;max-width:100%;
+ box-sizing:border-box;
+ margin:8px 0 14px;padding:16px;
+ border:1px solid rgba(31,129,108,.28);border-radius:18px;
+ background:linear-gradient(135deg,rgba(222,246,238,.93),rgba(251,255,253,.93));
+ color:#153c35;
+ overflow-wrap:anywhere;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcFreeLimitUpgrade>strong{
+ display:block;font:800 clamp(18px,3.4vw,23px)/1.25 system-ui,sans-serif;
+ letter-spacing:-.025em;color:#143f35;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcFreeLimitUpgrade>p{
+ margin:0!important;font:500 clamp(14px,2.7vw,17px)/1.55 system-ui,sans-serif!important;
+ color:#244e46!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcFreeLimitButton{
+ display:inline-flex;align-items:center;justify-content:center;
+ min-height:45px;max-width:100%;
+ padding:12px 17px;border-radius:999px;
+ background:#116450;color:#fff!important;
+ font:750 14px/1.3 system-ui,sans-serif;text-decoration:none;
+ box-shadow:0 5px 16px rgba(17,100,80,.16);
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcFreeLimitButton:focus-visible{
+ outline:3px solid #16786b;outline-offset:3px;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcFreeLimitUpgrade>small{
+ display:block;max-width:100%;
+ font:500 12px/1.4 system-ui,sans-serif;color:#3f665c;
+}
+@media(prefers-reduced-motion:reduce){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcFreeLimitUpgrade{transition:none!important}
+}
+
+/* The five movie-editor controls belong ON the photo, never on top of the
+ * single membership price row or the NEXT SCENES filmstrip. The photo's end
+ * is precisely the deck bottom minus the reserved preview/pricing space. */
+.smhPage.smhEditorialFit .shcStableRoot[data-docked-command="true"] .hldDeck[data-static-home-media="true"] .hldSlideNavigator{
+ top:calc(100% - var(--shc-static-bottom,284px) - 60px)!important;
+ bottom:auto!important;
+ max-height:52px;
+}
+@media(max-width:650px){
+ .smhPage.smhEditorialFit .shcStableRoot[data-docked-command="true"] .hldDeck[data-static-home-media="true"] .hldSlideNavigator{
+  top:calc(100% - var(--shc-static-bottom,280px) - 56px)!important;
+ }
+}
