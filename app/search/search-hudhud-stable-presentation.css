@@ -18,6 +18,14 @@
  min-height:0!important;max-height:none!important;
  margin:6px auto 0!important;
 }
+/* Verified Qur'an passages need their established spacious Arabic reader.
+ * Do not let the ordinary photo-size lock shrink an educational verse card. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:has(.hldDeck[data-media="verse"]){
+ height:clamp(585px,82svh,825px)!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:has(.hldDeck[data-media="verse"]) .hldMedia{
+ overflow:visible!important;
+}
 /* The old presentation path hid the entire stack to make room for a SECOND
  * pricing row. Show the original row instead and leave the image to the
  * single narration-aware director overlay. */
