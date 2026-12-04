@@ -758,7 +758,7 @@ export default function SearchHudHudCardStack({
        key={imageUrl} src={imageUrl} fit="auto"/>}
      {/* A specific, sourced image remains pinned after narration until the
          user deliberately taps it to ask for context; no automatic expiry. */}
-     {hasReply&&imageUrl&&completedPresentation?.line===line&&!privateConversation&&onIdlePhotoQuery&&
+     {hasReply&&imageUrl&&galleryPage===0&&selectedGallery.length===0&&completedPresentation?.line===line&&!privateConversation&&onIdlePhotoQuery&&
       hudHudProvisionalVisualSubject(question)&&
       <button type="button" className="shcRequestedPhotoTap"
        aria-label={"Learn about "+hudHudProvisionalVisualSubject(question)}
