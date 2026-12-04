@@ -242,3 +242,25 @@
 @media(prefers-reduced-motion:reduce){
  .smhPage.smhEditorialFit .hldDeck[data-static-home-media="true"] .hldInlinePhotoRow[data-next-photo-rail="true"]{scroll-behavior:auto!important}
 }
+
+/* Fix: the NEXT SCENES strip is absolutely positioned inside the media film.
+ * In some narrow iPhone viewports, its bottom lies beyond .shcStableRoot.
+ * The new measured .shcPreviewFlowClearance is a REAL sibling in document
+ * flow, so the live command card, source links and Explore are always below
+ * the entire 10-image preview rail rather than painted over thumbnails.
+ * Only measured overflow gets space — never move or shrink the hero image.
+ */
+.smhPage.smhEditorialFit .shcPreviewFlowClearance{
+ display:block;
+ width:100%;flex:0 0 auto;
+ min-width:0;min-height:0;
+ padding:0!important;margin:0!important;border:0!important;
+ pointer-events:none;
+ line-height:0;font-size:0;
+ overflow:hidden;
+ overflow-anchor:none;
+ transition:height 350ms cubic-bezier(.22,.76,.2,1);
+}
+@media(prefers-reduced-motion:reduce){
+ .smhPage.smhEditorialFit .shcPreviewFlowClearance{transition:none!important}
+}
