@@ -25,9 +25,10 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  // Voice requests stay in this visit only. The existing Search Home keyboard
  // retains exclusive ownership of typed questions and account navigation.
  const [voiceRequest,setVoiceRequest]=useState<{text:string;id:number;origin:number}|null>(null);
+ const [endedRequestId,setEndedRequestId]=useState<number|null>(null);
  const voiceSequence=useRef(0);
  const activeVoice=voiceRequest?.origin===requestId?voiceRequest:null;
- const activeQuestion=activeVoice?.text??question;
+ const activeQuestion=endedRequestId===requestId?"":activeVoice?.text??question;
  const [storyboard,setStoryboard]=useState<HudHudStoryboardPlayback|null>(null);
  const [completedPresentation,setCompletedPresentation]=useState<{line:HudHudLine;at:number}|null>(null);
  const [speaking,setSpeaking]=useState(false);
@@ -90,11 +91,20 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  const dictation=useHudHudGuestVoiceCaption({
   spokenText:line?.content||"",
   priorQuestion:activeQuestion,
-  onQuestion:text=>{
-   // Match the exact spoken request to the visible Search field immediately,
-   // then reuse the same existing guest HudHud API request; no double submit.
-   onVoiceQuestion?.(text);
+  onQuestion:(text,kind)=>{
+   // Spoken personal conversation answers in HudHud chat without
+   // treating a private feeling as a public web-search request.
+   setEndedRequestId(null);
+   if(kind!=="chat")onVoiceQuestion?.(text);
    setVoiceRequest({text,id:++voiceSequence.current,origin:requestId});
+  },
+  onEnd:()=>{
+   // "Okay, that's enough": stop the movie, clear the Command Center,
+   // return to the idle photograph, retain the user's mic consent.
+   stop();lastLine.current=null;setLine(null);setStoryboard(null);
+   setCompletedPresentation(null);setError("");setThinking(false);
+   setWebData(null);setVoiceRequest(null);setEndedRequestId(requestId);
+   onVoiceQuestion?.("");
   },
   onStop:()=>stop(),
   onSlide:step=>{
@@ -120,7 +130,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  const clearVoiceRequest=()=>{
   setVoiceRequest(null);
  };
- useEffect(()=>{clearVoiceRequest()},[requestId]);
+ useEffect(()=>{clearVoiceRequest();setEndedRequestId(null)},[requestId]);
  const toggle=()=>{
   if(!storyboard)return;
   if(pauseRef.current){
