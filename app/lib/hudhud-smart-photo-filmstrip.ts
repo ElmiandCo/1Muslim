@@ -43,7 +43,25 @@ export function rankHudHudBeatPhotos<T extends {title:string;source?:string}>(
   return {item,score,index};
  }).sort((a,b)=>b.score-a.score||a.index-b.index).map(row=>row.item);
 }
-const key=(src:string)=>src.trim().split(/[?#]/,1)[0].toLowerCase();
+/** Detect the SAME original photograph even if supplied under a different
+ * cache-busting query, CDN size, or Wikimedia thumbnail variant. Exact
+ * image identity is safer than trying to infer pixel equality from captions.
+ */
+export function hudHudPhotoAssetKey(raw:string):string{
+ try{
+  const url=new URL(raw.trim());
+  const host=url.hostname.toLowerCase().replace(/^www\\./,"");
+  let path=decodeURIComponent(url.pathname).toLowerCase();
+  if(host==="upload.wikimedia.org"&&path.includes("/thumb/")){
+   path=path.replace("/thumb/","/").replace(/\\/[^/]+\\/[^/]+$/,"");
+  }
+  // Strip only trailing image-resize notation, not distinctive image IDs.
+  path=path.replace(/_(?:160|320|480|640|720|960|1024|1280|1920)(?=\\.(?:jpe?g|png|webp)$)/,"")
+   .replace(/\\/\\d+px-(?=[^/]+\\.(?:jpe?g|png|webp)$)/,"/");
+  return host+path.replace(/\\/{2,}/g,"/");
+ }catch{return raw.trim().split(/[?#]/,1)[0].toLowerCase()}
+}
+const key=hudHudPhotoAssetKey;
 /** First show one verified picture for EACH upcoming narration beat, then
  * fill unused spaces round-robin with distinct relevant alternative angles.
  * No synthetic padding, duplicates or unrelated older slides. */
