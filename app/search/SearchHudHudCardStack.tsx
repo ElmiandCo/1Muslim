@@ -518,12 +518,8 @@ export default function SearchHudHudCardStack({
  // While HudHud explains a response, NEVER return to the idle carousel.
  // The car shown during a rocket story was a stale unrelated idle photo.
  const displayedPreview=quickPersonPhoto||pendingPhoto;
- // The director may display only a picture already admitted into this answer.
- // Never let an unverified direct-photo override bypass the source gate.
- const directedUrl=hasReply&&sourceImages.some(item=>
-  safeGalleryUrl(item.imageUrl)===safeGalleryUrl(activeDirectedPhoto?.src)||
-  safeGalleryUrl(item.thumbnailUrl)===safeGalleryUrl(activeDirectedPhoto?.src))?
-  safeGalleryUrl(activeDirectedPhoto?.src):null;
+ // The director receives photos already filtered by HudHudLayeredPresentation.
+ const directedUrl=hasReply?safeGalleryUrl(activeDirectedPhoto?.src):null;
  const directedSourceImage=directedUrl?sourceImages.find(item=>
   safeGalleryUrl(item.thumbnailUrl)===directedUrl||
   safeGalleryUrl(item.imageUrl)===directedUrl)||null:null;
