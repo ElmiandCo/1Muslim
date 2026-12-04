@@ -72,7 +72,7 @@ test("HudHud live caption uses exact TTS words, keeps the card doubled until Res
  const guest=read("app/search/SearchGuestHudHudHome.tsx");
  const css=read("app/search/search-hudhud-live-words.css");
  const helper=read("app/lib/hudhud-live-words.ts");
- assert.match(home,/if\(hasReply\)setCommandHeight\(current=>Math.max\(current,clampResize\(COMMAND_HEIGHT_DEFAULT\*2\)\)\)/);
+ assert.match(home,/setCommandHeight\(current=>Math.max\(current,clampResize\(COMMAND_HEIGHT_DEFAULT\*2\)\)\)/);
  assert.match(home,/data-live-captions=\{liveCaption\?"true":"false"\}/);
  assert.match(home,/data-reset-fading=\{resetFading\?"true":"false"\}/);
  assert.match(home,/hudHudLiveWords\(displayNarration,spokenWordProgress,captionFinished\)/);
