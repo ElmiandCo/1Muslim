@@ -782,8 +782,12 @@ export default function SearchHudHudCardStack({
         {departingScene&&<p className="shcSlideDeparting" aria-hidden="true">{departingScene}</p>}
         <p key={sceneIndex} className="shcNarratedFullText shcLiveNarratedText"
          aria-label={displayNarration} dir="auto">
-         <span key={sceneIndex+":"+renderedCaptionPhrase} className="shcSpokenPhrase" ref={narratedWord}
-           aria-hidden="true">{renderedCaptionPhrase}</span>
+         {captionWords.some(part=>part.current)?
+          captionWords.filter(part=>part.current).map(part=>
+           <span key={sceneIndex+":"+renderedCaptionPhrase} className="shcSpokenPhrase"
+            ref={part.current?narratedWord:undefined} aria-hidden="true">{renderedCaptionPhrase}</span>):
+          <span key={sceneIndex+":"+renderedCaptionPhrase} className="shcSpokenPhrase"
+           aria-hidden="true">{renderedCaptionPhrase}</span>}
          <span className="shcCommandResizeSr">{displayNarration}</span>
         </p>
        </div>:commandWindow?<div className="shcKeyPassages">
