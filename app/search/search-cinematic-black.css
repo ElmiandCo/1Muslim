@@ -552,3 +552,56 @@
  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));
  gap:7px;width:100%;margin:11px auto 3px;
 }
+
+/* Smart ten-picture director rail: three premium cards remain visible, up to
+   seven more are browsed horizontally. No new vertical grid row, duplicate
+   pricing band, hero resize, Command Center relocation or page bounce. */
+.smhPage.smhEditorialFit .hldDeck[data-static-home-media="true"] .hldPreviewCount{
+ display:block;margin:0 1px 7px;white-space:nowrap;overflow:hidden;
+ text-overflow:ellipsis;font:740 10px/1.3 system-ui,-apple-system,sans-serif;
+ letter-spacing:.065em;
+}
+.smhPage.smhCinematicNight.smhEditorialFit .hldDeck[data-static-home-media="true"] .hldPreviewCount{
+ color:#a9d9e8!important;
+}
+.smhPage.smhCinematicDay.smhEditorialFit .hldDeck[data-static-home-media="true"] .hldPreviewCount{
+ color:#427b86!important;
+}
+.smhPage.smhEditorialFit .hldDeck[data-static-home-media="true"] .hldInlinePhotoRow[data-next-photo-rail="true"]{
+ display:flex!important;grid-template-columns:none!important;gap:9px!important;
+ width:100%;max-width:100%;min-width:0;
+ overflow-x:auto!important;overflow-y:hidden!important;
+ overscroll-behavior-x:contain;scrollbar-width:none;
+ touch-action:pan-x;scroll-snap-type:x proximity;
+ -webkit-overflow-scrolling:touch;
+ padding:1px 2px 6px;
+}
+.smhPage.smhEditorialFit .hldDeck[data-static-home-media="true"] .hldInlinePhotoRow[data-next-photo-rail="true"]::-webkit-scrollbar{
+ display:none;
+}
+.smhPage.smhEditorialFit .hldDeck[data-static-home-media="true"] .hldInlinePhotoRow[data-next-photo-rail="true"]>.hldNextSlidePreview{
+ display:block;flex:0 0 calc((100% - 18px)/3)!important;
+ min-width:0;max-width:calc((100% - 18px)/3)!important;
+ scroll-snap-align:start;
+ transition:transform .34s ease,border-color .34s ease!important;
+}
+.smhPage.smhEditorialFit .hldDeck[data-static-home-media="true"] .hldInlinePhotoRow[data-next-photo-rail="true"]:focus-visible{
+ outline:2px solid #63b0c1;outline-offset:1px;border-radius:12px;
+}
+@media(max-width:650px){
+ .smhPage.smhEditorialFit .hldDeck[data-static-home-media="true"] .hldInlinePhotoRow[data-next-photo-rail="true"]{
+  gap:8px!important;
+ }
+ .smhPage.smhEditorialFit .hldDeck[data-static-home-media="true"] .hldInlinePhotoRow[data-next-photo-rail="true"]>.hldNextSlidePreview{
+  flex-basis:calc((100% - 16px)/3)!important;
+  max-width:calc((100% - 16px)/3)!important;
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ .smhPage.smhEditorialFit .hldDeck[data-static-home-media="true"] .hldInlinePhotoRow[data-next-photo-rail="true"]{
+  scroll-behavior:auto!important;
+ }
+ .smhPage.smhEditorialFit .hldDeck[data-static-home-media="true"] .hldInlinePhotoRow[data-next-photo-rail="true"]>.hldNextSlidePreview{
+  transition:none!important;
+ }
+}
