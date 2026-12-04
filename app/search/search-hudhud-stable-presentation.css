@@ -446,11 +446,11 @@
  }
 }
 
-/* IDLE HOME QURAN 25:1 — user's reference layout, not a synthetic image.
- * The initial scenic/photo stage becomes an Arabic reader only after the
- * server confirms the actual Arabic + English translation from AlQuran Cloud.
- * On outage, the existing idle image remains; none of the user's billing,
- * microphone, search or Explore content is removed or relocated. */
+/* ON-DEMAND QURAN VERSE LAYOUT — only when HudHud references a specific
+ * verse. The ordinary idle Home keeps its own photo/media experience.
+ * Exact Arabic/English come from the verified source; on outage a
+ * verification/unavailable card appears, never an unrelated photograph.
+ * Prices, consent, microphone, search and Explore remain untouched. */
 .smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="landing"][data-docked-command="true"] .shcPhotoEntrance,
 .smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="landing"][data-docked-command="true"] .shcPhotoFloat{
  animation:none!important;transform:none!important;
