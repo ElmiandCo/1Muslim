@@ -7,6 +7,7 @@ import {
 } from "../app/lib/hudhud-single-photo-director.ts";
 import {hudHudFamilyPhotoMetadataAllowed}
  from "../app/lib/hudhud-family-visual-safety.ts";
+import {hudHudDiversePhotoSequence} from "../app/lib/hudhud-photo-variety.ts";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 
 test("there is exactly ONE membership row on landing and after any search",()=>{
@@ -53,7 +54,7 @@ test("one director rotates up to eight distinct photos, not merely three",()=>{
  assert.match(hook,/const unseen=st\.queue\.filter\(x=>!st\.recent\.includes\(x\.photo\.src\)\)/);
  assert.match(hook,/\.slice\(0,HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX\)/);
  assert.match(stage,/matchingProvidedImages>=8/);
- assert.match(stage,/\}\)\.slice\(0,8\)/);
+ assert.match(stage,/hudHudDiversePhotoSequence\(approved,visualQuestion,8\)/);
  assert.match(hero,/const hasMatchingPrimaryImage=usablePrimaryImageCount>=8/);
 });
 
@@ -79,4 +80,26 @@ test("premium watermarked images never enter the shared public photo pool",()=>{
  assert.equal(hudHudFamilyPhotoMetadataAllowed(good),true);
  for(const photo of rejected)
   assert.equal(hudHudFamilyPhotoMetadataAllowed(photo),false,JSON.stringify(photo));
+});
+
+
+test("fruit photo lineup prefers different verified fruits instead of repeated mangosteens",()=>{
+ const input=[
+  {title:"Purple mangosteen fruit macro"},
+  {title:"Fresh purple mangosteen fruit close up"},
+  {title:"Purple mangosteen fruit on kitchen table"},
+  {title:"Purple grapes hanging on vine"},
+  {title:"Purple blackberries growing on bush"},
+  {title:"Purple passion fruit cut open"},
+  {title:"Purple plums on tree"},
+  {title:"Purple blueberries in bowl"},
+  {title:"Purple elderberries in clusters"},
+  {title:"Another purple mangosteen photo"}
+ ];
+ const ordered=hudHudDiversePhotoSequence(input,"Show me purple fruits",8);
+ assert.equal(ordered.length,8);
+ assert.equal(ordered[0],input[0]);
+ assert.ok(!ordered[1].title.toLowerCase().includes("mangosteen"),ordered[1].title);
+ assert.ok(ordered.slice(0,5).some(x=>/grapes|blackberries|passion|plums|blueberries|elderberries/i.test(x.title)));
+ assert.equal(new Set(ordered).size,ordered.length);
 });
