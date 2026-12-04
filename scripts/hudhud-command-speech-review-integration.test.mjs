@@ -1,0 +1,57 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+
+test("both guests and members share one fixed Command Center and its private session speech history",()=>{
+ const home=read("app/search/SearchMemberHome.tsx");
+ const guest=read("app/search/SearchGuestHudHudHome.tsx");
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ assert.match(home,/<SearchHudHudCardStack/);
+ assert.match(guest,/<SearchHudHudCardStack/);
+ assert.match(card,/useState<HudHudSpeechEntry\[\]>\(\[\]\)/);
+ assert.match(card,/speaker:"user",text,at:Date\.now\(\),mode:"progressive"/);
+ assert.match(card,/speaker:"hudhud",text,at:Date\.now\(\)/);
+ assert.match(card,/fromConfirmation\?"progressive":"chunk"/);
+ assert.match(card,/hudHudSpeechPauseLabel\(entry\.pauseBeforeMs\)/);
+ assert.match(card,/speechHistory\.slice\(\)\.reverse\(\)\.map/);
+ assert.match(card,/new Date\(entry\.at\)\.toLocaleTimeString/);
+ assert.match(card,/aria-live="off"/);
+ assert.doesNotMatch(card,/localStorage\.setItem\([^\n]*(?:speechHistory|speechArchive|liveTranscript)/);
+});
+test("newest text sits at TOP, with vertical scroll and horizontal one-by-one review",()=>{
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/hudhud-transparent-command-captions.css");
+ assert.match(card,/hudHudMessengerCaptionWords\(inlineVoiceText,9\)/);
+ assert.match(card,/className="shcSpeechNow"/);
+ assert.match(card,/className="shcSpeechHistory"/);
+ assert.match(card,/className="shcSpeechHistoryEntry"/);
+ assert.match(card,/onTouchEnd=\{event=>/);
+ assert.match(card,/scrollSpeechReview\(t\.clientX<start\.x\?1:-1\)/);
+ assert.match(card,/event\.key==="ArrowLeft"\|\|event\.key==="ArrowRight"/);
+ assert.match(card,/scroller\.scrollTo\(\{top:0,behavior:reduce\?"auto":"smooth"\}\)/);
+ assert.doesNotMatch(card,/commandScroll\.current\.scrollTop=commandScroll\.current\.scrollHeight/);
+ assert.match(css,/\.shcSpeechNow\{/);
+ assert.match(css,/justify-content:flex-start!important/);
+ assert.match(css,/flex:0 0 100%!important;min-height:100%!important/);
+ assert.match(css,/\.shcSpeechHistoryEntry\[data-messenger-speaker="user"\]/);
+ assert.match(css,/\.shcSpeechHistoryEntry\[data-messenger-speaker="hudhud"\]/);
+ assert.match(css,/scroll-snap-align:start/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+ assert.match(css,/forced-colors:active/);
+});
+test("speech review changes no public media controls, subscription tiles, billing, or authentication",()=>{
+ const layer=read("app/components/HudHudLayeredPresentation.tsx");
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/hudhud-transparent-command-captions.css");
+ assert.match(layer,/className="hldSlideNavigator"/);
+ assert.match(layer,/Resume HudHud narration/);
+ assert.match(layer,/Pause HudHud narration/);
+ assert.match(layer,/\(!staticHomeMedia&&inlinePhotos\.length>0\)&&/);
+ assert.match(card,/shcTierChooser/);
+ assert.match(card,/HUDHUD_UNLOCKED_HEADING/);
+ assert.match(css,/height:max\(var\(--shc-command-height, 218px\), clamp\(355px,43svh,495px\)\)!important/);
+ assert.doesNotMatch(css,/\.shcTierChooser\s*\{|\.hldMedia\s*\{|\.hldSlideNavigator\s*\{/);
+ const pure=read("app/lib/hudhud-command-speech-review.ts");
+ assert.doesNotMatch(pure,/fetch\(|localStorage|sessionStorage|indexedDB|MediaRecorder|getUserMedia/);
+});
