@@ -1014,7 +1014,7 @@ function HudHudPageInner(){
       if(event.key==="Escape"){event.preventDefault();close()}
      }}/>}
    {!lines.length&&!busy&&!createdImage&&<span className="hudImmersiveHint" aria-hidden="true">TAP TO SPEAK <span>·</span> DRAG TO EXPLORE</span>}
-   {!createdImage&&<HudHudWelcome/>
+   {!createdImage&&<HudHudWelcome/>}
    {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{
     studioMicPausedBefore.current=micPaused;setMicPaused(true);setImageStudioPrompt(createdImage.prompt);
    }}/>}
