@@ -337,3 +337,26 @@
   background:Canvas!important;color:CanvasText!important;border:1px solid CanvasText!important;
  }
 }
+
+
+/* The five-second white HudHud introduction and its photo-to-slideshow
+   handoff are borderless. Remove the gold edge, frame shadow, and tinted
+   fallback behind the existing media card ONLY. Header, pricing buttons,
+   Command Center, and Explore keep their original appearance and spacing. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack>.shcPhotoEntrance,
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack>.shcPhotoEntrance .shcPhotoFloat{
+ border:0!important;
+ outline:0!important;
+ box-shadow:none!important;
+ background:#fff!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack>.shcPhotoEntrance .shcPhotoFloat>img{
+ border:0!important;
+ outline:0!important;
+ box-shadow:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .shcPhotoFloat:has([data-hudhud-photo-intro])::before,
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .shcPhotoFloat:has([data-hudhud-photo-intro])::after{
+ content:none!important;
+ display:none!important;
+}
