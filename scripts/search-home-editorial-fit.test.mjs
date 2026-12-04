@@ -41,8 +41,8 @@ test("original voice story stays available and real membership links use origina
  assert.doesNotMatch(card,/if\(editorial\|\|!hasReply\|\|!line/);
  assert.match(card,/HudHud owns the presentation stage after an answer completes/);
  assert.match(card,/presentationVisible=hasReply&&!showingMembership/);
- assert.match(card,/editorial&&hasReply&&<nav className="shcEditorialOffers"/);
- assert.match(card,/href=\{"\/membership\?plan="\+tier\.id\}/);
+ assert.match(card,/<nav className="shcTierChooser"/);
+ assert.doesNotMatch(card,/<nav className="shcEditorialOffers"/);
  assert.match(home,/onPause=\{toggleHomeStory\}/);
  assert.match(home,/playbackPaused=\{storyPaused\}/);
  assert.match(home,/SearchFeatureRails layout="editorial"/);
