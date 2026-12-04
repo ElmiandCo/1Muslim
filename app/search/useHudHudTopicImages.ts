@@ -10,6 +10,8 @@ import {hudHudConversationNeedsNoWebPhotos,hudHudFamilyPhotoMetadataAllowed} fro
 import {useHomeSourcedPhotos} from "./hudhud-home-sourced-photos";
 import {rankHudHudImageResults} from "../../lib/server/hudhud-image-rank";
 import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "../lib/hudhud-public-scene-topics";
+import {hudHudVisualFacetQueries} from "../lib/hudhud-visual-facets.mjs";
+import {hudHudPhotoAssetKey} from "../lib/hudhud-smart-photo-filmstrip";
 import type {ImageSearchResponse} from "../../lib/server/one-muslim-image-search";
 
 const cache=new Map<string,{time:number;images:HudHudImage[]}>();
@@ -82,9 +84,18 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
    (hasVerifiedImages&&!multipleBeats&&minimumImageTarget<=3));
  // The shared Explore photos cover the overview; continue independent
  // numbered-beat searches so the filmstrip still has distinct visuals.
- const subjects=blockedMedia||noWebPhotos||skipWeb?[]:shared.length>=3&&decision.topics.length>1?
+ // Broad categories are different subjects, not the same four pictures
+ // repeated on multiple numbered slides. The public facet catalog includes
+ // named Marvel characters, landscape types, etc. Every source result must
+ // still pass the existing title relevance and child-safe pixel moderation.
+ const facets=useMemo(()=>hudHudVisualFacetQueries(question),[question]);
+ const base=shared.length>=3&&decision.topics.length>1?
   decision.topics.slice(1,10):decision.topics.slice(0,10);
- const imageLimit=Math.min(30,Math.max(decision.photoTarget,minimumImageTarget,shared.length,1));
+ const subjects=blockedMedia||noWebPhotos||skipWeb?[]:
+  [...new Set([base[0],...facets.map(item=>item.query),...base.slice(1)]
+   .filter((item):item is string=>Boolean(item)))].slice(0,10);
+ const imageLimit=Math.min(30,Math.max(decision.photoTarget,minimumImageTarget,shared.length,
+  facets.length?10:1));
  const key=subjects.join("|")+"|"+imageLimit;
  const [data,setData]=useState<{key:string;images:HudHudImage[]}>({key:"",images:[]});
  useEffect(()=>{
@@ -99,8 +110,10 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
    for(let index=0;index<imageLimit;index++){
     for(const group of results){
      const photo=group[index];
-     if(!photo||seen.has(photo.imageUrl))continue;
-     seen.add(photo.imageUrl);combined.push(photo);
+     if(!photo)continue;
+     const identity=hudHudPhotoAssetKey(photo.imageUrl);
+     if(seen.has(identity))continue;
+     seen.add(identity);combined.push(photo);
      if(combined.length===imageLimit)break;
     }
     if(combined.length===imageLimit)break;
@@ -119,9 +132,10 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
      let images=found.slice(0,imageLimit);
      // Later beats still require source-caption evidence for that keyword.
      if(index>0){
+      const facet=facets.find(item=>item.query===subject);
       const publicTopic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(topic=>topic.query===subject);
-      images=images.filter(photo=>publicTopic?
-       publicTopic.caption.test(photo.title):
+      images=images.filter(photo=>facet?facet.caption.test(photo.title):
+       publicTopic?publicTopic.caption.test(photo.title):
        hudHudSourceMatchesSubject(photo.title,subject));
      }
      results[index]=images;publish();
@@ -138,7 +152,8 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  const combined=[...curated,...shared,...searched];
  const seen=new Set<string>();
  return combined.filter(photo=>{
-  if(noWebPhotos||!hudHudFamilyPhotoMetadataAllowed(photo)||seen.has(photo.imageUrl))return false;
-  seen.add(photo.imageUrl);return true;
+  const identity=hudHudPhotoAssetKey(photo.imageUrl);
+  if(noWebPhotos||!hudHudFamilyPhotoMetadataAllowed(photo)||seen.has(identity))return false;
+  seen.add(identity);return true;
  }).slice(0,Math.max(1,imageLimit));
 }

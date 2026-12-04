@@ -304,3 +304,17 @@
 @media(prefers-reduced-motion:reduce){
  .smhPage.smhEditorialFit .shcRestoredCommandDock .shcFreeLimitUpgrade{transition:none!important}
 }
+
+/* The five movie-editor controls belong ON the photo, never on top of the
+ * single membership price row or the NEXT SCENES filmstrip. The photo's end
+ * is precisely the deck bottom minus the reserved preview/pricing space. */
+.smhPage.smhEditorialFit .shcStableRoot[data-docked-command="true"] .hldDeck[data-static-home-media="true"] .hldSlideNavigator{
+ top:calc(100% - var(--shc-static-bottom,284px) - 60px)!important;
+ bottom:auto!important;
+ max-height:52px;
+}
+@media(max-width:650px){
+ .smhPage.smhEditorialFit .shcStableRoot[data-docked-command="true"] .hldDeck[data-static-home-media="true"] .hldSlideNavigator{
+  top:calc(100% - var(--shc-static-bottom,280px) - 56px)!important;
+ }
+}
