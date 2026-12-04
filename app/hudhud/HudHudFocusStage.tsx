@@ -7,6 +7,7 @@ import {UnsplashPhotoCredit,trackUnsplashPhotoSelection} from "../components/Uns
 import type {HudHudPresentation} from "../lib/hudhud-presentation";
 import {buildHudHudStoryboard,type HudHudStoryScene} from "../lib/hudhud-storyboard";
 import {chooseHudHudAmbientVisual} from "../lib/hudhud-presenter-plan";
+import {hudHudFamilyPhotoMetadataAllowed} from "../lib/hudhud-family-visual-safety.ts";
 import {buildHudHudSceneVisuals,safeHudHudSceneImage} from "../lib/hudhud-scene-visual";
 import {HUDHUD_PHOTO_IDLE_MS,HUDHUD_PHOTO_FADE_MS,HUDHUD_VOICE_INPUT_EVENT,isHudHudPhotoTarget} from "../lib/hudhud-photo-dismiss";
 import type {HudHudOwnAvatar} from "../lib/hudhud-member-actions";
@@ -89,7 +90,8 @@ function HudHudAvatarPreview({avatar}:{avatar:HudHudOwnAvatar}){
 function Answer({line,index,sessionId,speakingAt,speechChar,onImageOpen}:{line:HudHudLine;index:number;sessionId:string;speakingAt:Props["speakingAt"];speechChar:number;onImageOpen:(photoIndex:number)=>void}){
  const spoken=speakingAt?.sessionId===sessionId&&speakingAt.index===index?speechChar:undefined;
  if(line.profileAvatar)return <HudHudAvatarPreview avatar={line.profileAvatar}/>;
- const photos=line.presentation?.kind==="image"?(line.images||[]).slice(0,15):[];
+ const photos=line.presentation?.kind==="image"?(line.images||[])
+  .filter(hudHudFamilyPhotoMetadataAllowed).slice(0,15):[];
  if(photos.length)return <div className="hudFocusImageGallery">
   <HudHudPhotoCarousel photos={photos} onImageOpen={onImageOpen}/>
  </div>;

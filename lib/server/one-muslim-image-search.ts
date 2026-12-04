@@ -3,6 +3,8 @@ import {
  searchOpenversePhotos,searchPexelsPhotos,searchUnsplashPhotos,searchGoogleLegacyPhotos
 } from "./one-muslim-image-providers";
 import {rankHudHudImageResults} from "./hudhud-image-rank";
+import {moderateHudHudPublicImages} from "./hudhud-family-image-moderation.ts";
+import {hudHudConversationNeedsNoWebPhotos} from "../../app/lib/hudhud-family-visual-safety.ts";
 import {normalizeQuery,SearchProviderError} from "./one-muslim-web-search";
 
 export type ImageSearchResult={title:string;pageUrl:string;imageUrl:string;thumbnailUrl:string;source:string;width?:number;height?:number;license?:string;licenseUrl?:string;attribution?:string;photographerUrl?:string;downloadLocation?:string};
@@ -116,7 +118,9 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  const commons=needsCommons||countRelevant(unique([brave,openverse,pexels,unsplash,google]),normalized)<6?
   preloadedCommons:[];
  const candidates=unique([brave,openverse,pexels,unsplash,commons,google]);
- const results=rankHudHudImageResults(candidates,normalized).slice(0,15);
+ // The full-resolution picture, not only its caption or Brave SafeSearch
+ // metadata, must pass family moderation before entering the response cache.
+ const results=await moderateHudHudPublicImages(rankHudHudImageResults(candidates,normalized));
  if(!results.length&&braveFailure&&
     !openverse.length&&!commons.length&&!pexels.length&&!unsplash.length&&!google.length)
   throw braveFailure;
@@ -141,6 +145,10 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
 export async function searchImages(query:string):Promise<ImageSearchResponse>{
  const normalized=normalizeQuery(query);
  if(normalized.length<2)throw new SearchProviderError("Enter at least 2 characters.",400);
+ // A voice check is not an image query. Never search arbitrary portraits for it.
+ if(hudHudConversationNeedsNoWebPhotos(normalized))return {
+  query:normalized,results:[],total:0,provider:"Conversational response — no images"
+ };
  const previous=cachedSearchImages(normalized);
  if(previous)return previous;
  const key=normalized.toLowerCase();

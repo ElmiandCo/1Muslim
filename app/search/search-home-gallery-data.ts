@@ -3,6 +3,8 @@
  * searches can replace them with source-linked Brave/HudHud image results.
  * Do not generate or invent Qur'an text, hadith quotes, or article headlines.
  */
+import {hudHudFamilyPhotoMetadataAllowed} from "../lib/hudhud-family-visual-safety.ts";
+
 export type GalleryPhoto={title:string;imageUrl:string;pageUrl:string;source:string;topic:string;attribution?:string;photographerUrl?:string;downloadLocation?:string};
 export const HOME_GALLERY_SEARCH_KEY="1muslim:home-explore:last-search:v1";
 const unsplash=(id:string)=>"https://images.unsplash.com/"+id+"?auto=format&fit=crop&w=550&q=76";
@@ -81,7 +83,9 @@ export function galleryPhotosFromSource(value:unknown):GalleryPhoto[]{
   const entry=record as Record<string,unknown>;
   const imageUrl=safeGalleryUrl(entry.thumbnailUrl)||safeGalleryUrl(entry.imageUrl);
   const pageUrl=safeGalleryUrl(entry.pageUrl);
-  if(!imageUrl||!pageUrl||seen.has(imageUrl))continue;
+  if(!imageUrl||!pageUrl||seen.has(imageUrl)||!hudHudFamilyPhotoMetadataAllowed({
+   title:entry.title,source:entry.source,pageUrl,imageUrl
+  }))continue;
   seen.add(imageUrl);
   result.push({imageUrl,pageUrl,title:typeof entry.title==="string"?entry.title.replace(/<[^>]+>/g,"").slice(0,90):"Explore this image",
    source:typeof entry.source==="string"?entry.source.slice(0,85):"Image source",topic:"Search result",
@@ -95,7 +99,8 @@ export function galleryPhotosFromSource(value:unknown):GalleryPhoto[]{
 export function buildHomeGalleryPhotos(sourced:GalleryPhoto[],count=15):GalleryPhoto[]{
  const result:GalleryPhoto[]=[];const seen=new Set<string>();
  for(const image of [...sourced,...HOME_GALLERY_PHOTOS]){
-  if(!safeGalleryUrl(image.imageUrl)||!safeGalleryUrl(image.pageUrl)||seen.has(image.imageUrl))continue;
+  if(!safeGalleryUrl(image.imageUrl)||!safeGalleryUrl(image.pageUrl)||
+   !hudHudFamilyPhotoMetadataAllowed(image)||seen.has(image.imageUrl))continue;
   seen.add(image.imageUrl);result.push(image);
   if(result.length>=count)break;
  }

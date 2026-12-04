@@ -18,6 +18,7 @@ import {hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
 import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
 import {hudHudPhotoMatchesSpokenCue,hudHudSpokenCueAtChar} from "../lib/hudhud-spoken-photo-sync";
 import {hudHudPhotoIsRelevant} from "../lib/hudhud-media-relevance";
+import {hudHudConversationNeedsNoWebPhotos,hudHudFamilyPhotoMetadataAllowed} from "../lib/hudhud-family-visual-safety.ts";
 import {hudHudPublicPersonMention,hudHudPublicPersonCaptionMatches} from "../lib/hudhud-live-followup";
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
@@ -307,6 +308,7 @@ export default function SearchHudHudCardStack({
     if(!active||controller.signal.aborted)return;
     const photo=payload?.results?.find(item=>
      hudHudPublicPersonCaptionMatches(item.title,livePerson)&&
+     hudHudFamilyPhotoMetadataAllowed(item)&&
      Boolean(safeGalleryUrl(item.imageUrl)&&safeGalleryUrl(item.pageUrl)))||null;
     setPersonPreview({subject:livePerson,photo});
    }).catch(()=>{/* Keep the existing image if an upstream lookup fails. */});
@@ -412,16 +414,16 @@ export default function SearchHudHudCardStack({
  // earlier result prevent a bounded public topic-specific image fetch.
  const multiKeywordSpeech=keywordCues.length>1;
  // Unrelated image-provider thumbnails cannot suppress an exact named title.
- const hasMatchingPrimaryImage=Boolean(line?.images?.some(image=>
-  hudHudPhotoIsRelevant(image.title,question,"")));
+ const hasMatchingPrimaryImage=Boolean(!hudHudConversationNeedsNoWebPhotos(question)&&line?.images?.some(image=>
+  hudHudFamilyPhotoMetadataAllowed(image)&&hudHudPhotoIsRelevant(image.title,question,"")));
  const topicImages=useHudHudTopicImages(privateConversation?"private":question,
   privateConversation?"":line?.content||"",
   privateConversation||hasMatchingPrimaryImage&&!hasSceneBeats&&!multiKeywordSpeech);
  // Never keep showing an unrelated idle photo for "invention of computers".
  // Use the exact source-backed image from the already running topic search
  // as soon as it resolves, without waiting for the AI narration response.
- const pendingPhoto=preparing?topicImages.find(photo=>
-  hudHudPhotoIsRelevant(photo.title,question,"")&&safeGalleryUrl(photo.imageUrl))||null:null;
+ const pendingPhoto=preparing&&!hudHudConversationNeedsNoWebPhotos(question)?topicImages.find(photo=>
+  hudHudFamilyPhotoMetadataAllowed(photo)&&hudHudPhotoIsRelevant(photo.title,question,"")&&safeGalleryUrl(photo.imageUrl))||null:null;
  const presentationVisible=hasReply&&!showingMembership&&!quickPersonActive&&!pendingPhoto;
  useEffect(()=>{setGalleryPage(0);setPromotedPhoto(null)},[question,line]);
  const sceneIndex=storyboard&&hasReply?Math.max(0,Math.min(storyboard.sceneIndex,scenes.length-1)):-1;
@@ -440,7 +442,7 @@ export default function SearchHudHudCardStack({
   ?Math.max(0,Math.min(scene.narration.length,storyboard?.activeChar??0)):0;
  const sourceImages=useMemo(()=>{
   const seen=new Set<string>();
-  return [...(line?.images||[]),...topicImages].filter(image=>{
+  return hudHudConversationNeedsNoWebPhotos(question)?[]:[...(line?.images||[]),...topicImages].filter(image=>{
    const src=safeGalleryUrl(image.imageUrl)||safeGalleryUrl(image.thumbnailUrl);
    const page=safeGalleryUrl(image.pageUrl);
    // A precise later beat may not occur in the first words of the full
@@ -448,7 +450,8 @@ export default function SearchHudHudCardStack({
    const relevant=hudHudPhotoIsRelevant(image.title,question,"")||
     keywordCues.some(cue=>hudHudPhotoMatchesSpokenCue(image.title,cue))||
     scenes.some(part=>hudHudPhotoIsRelevant(image.title,question,part.narration));
-   if(!src||!page||seen.has(src)||!image.title?.trim()||!relevant)return false;
+   if(!src||!page||!hudHudFamilyPhotoMetadataAllowed(image)||
+    seen.has(src)||!image.title?.trim()||!relevant)return false;
    seen.add(src);return true;
   });
  },[line?.images,topicImages,question,scenes,keywordCues]);
