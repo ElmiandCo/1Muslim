@@ -28,7 +28,15 @@ test("Home removes ALL decorative blue line geometry but keeps the pure white ca
  for(const removed of ["smhFormHelix","smhFormInfinity","smhFormFlower","smhFormOrbit","smhCinematicForm"]){
   assert.ok(!component.includes(removed),"No markup for "+removed);
  }
- assert.doesNotMatch(css,/smhAmbientShapeCycle|smhCinematicWave|smhCinematicBackdrop::before|smhCinematicBackdrop::after/);
+ assert.doesNotMatch(css,/smhAmbientShapeCycle|smhCinematicWave|smhFormHelix|smhFormInfinity|smhFormFlower|smhFormOrbit/);
+ assert.match(css,/\.smhCinematicDay>\.smhCinematicBackdrop::before/);
+ assert.match(css,/\.smhCinematicDay>\.smhCinematicBackdrop::after/);
+ assert.match(css,/top:-19vh;left:-22vw/); // widely separated, outside visible center
+ assert.match(css,/bottom:-18vh;right:-22vw/);
+ assert.match(css,/@keyframes smhQuietLightDrift/);
+ assert.match(css,/filter:blur\(30px\)/);
+ assert.match(css,/animation:none!important;transform:none!important/);
+ assert.doesNotMatch(css,/stroke-width:3|stroke:rgba\(45,133,181/);
  assert.match(css,/\.smhCinematicNight>\.smhCinematicBackdrop\{/);
 });
 test("appearance sun/moon toggle updates the existing global theme event",()=>{
