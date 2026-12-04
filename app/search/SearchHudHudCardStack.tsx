@@ -913,7 +913,7 @@ export default function SearchHudHudCardStack({
          <span className="shcQuranTranslationTitle">ENGLISH TRANSLATION · {activeHomeVerse.key}</span>
          <p className="shcQuranEnglish" lang="en">{(()=>{
           let offset=0;
-          return activeHomeVerse.english.split(/(\\s+)/).map((part,index)=>{
+          return activeHomeVerse.english.split(/(\s+)/).map((part,index)=>{
            const start=offset;offset+=part.length;
            return <span key={index} className={part.trim()&&verseSpokenChars>=start?"shcVerseWordSpoken":undefined}>{part}</span>;
           });
