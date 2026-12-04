@@ -10,6 +10,7 @@ function load(path){
  if(modules.has(path))return modules.get(path);
  const known={
   "app/lib/hudhud-live-followup.ts":{},
+  "app/lib/hudhud-family-visual-safety.ts":{},
   "app/lib/hudhud-visual-places.ts":{},
   "app/lib/hudhud-scene-topics.ts":{},
   "app/lib/hudhud-media-copy.ts":{},
@@ -65,7 +66,8 @@ function load(path){
    "./hudhud-visual-places":"app/lib/hudhud-visual-places.ts",
    "./hudhud-public-scene-topics":"app/lib/hudhud-public-scene-topics.ts",
    "./hudhud-visual-keyword-timeline":"app/lib/hudhud-visual-keyword-timeline.ts",
-   "./hudhud-open-visual-intent":"app/lib/hudhud-open-visual-intent.ts"
+   "./hudhud-open-visual-intent":"app/lib/hudhud-open-visual-intent.ts",
+   "./hudhud-family-visual-safety.ts":"app/lib/hudhud-family-visual-safety.ts"
   },
   "lib/server/hudhud-image-rank.ts":{
    "../../app/lib/hudhud-live-followup":"app/lib/hudhud-live-followup.ts",
