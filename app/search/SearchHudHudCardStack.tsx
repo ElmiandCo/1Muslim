@@ -36,6 +36,7 @@ import "./search-command-center-resize.css";
 import "./search-hudhud-live-words.css";
 import "./search-hudhud-cinematic-return.css";
 import "./search-hudhud-stable-presentation.css";
+import "./hudhud-transparent-command-captions.css";
 
 type Props={
   line?:HudHudLine|null;
