@@ -604,8 +604,8 @@ export default function SearchHudHudCardStack({
  const showInlineVoice=Boolean(interimWords)||(speechEchoVisible&&Boolean(retainedUserWords))||
   (listening&&!narratorHasFloor&&!retainedUserWords)||
   (speechEchoVisible&&Boolean(speechEcho)&&!hasReply&&!errorMessage.trim());
- const inlineVoiceText=interimWords||(speechEchoVisible?(retainedUserWords||speechEcho):"")||
-  (listening?"Listening… speak now":"");
+ const inlineVoiceText=interimWords||retainedUserWords||
+  (listening?"Listening… speak now":speechEcho);
  const markedWait=liveSecondWait?hudHudGuestSecondWaitParts(inlineVoiceText):null;
  useEffect(()=>{
   if(!listening||!interimWords||!commandScroll.current)return;
