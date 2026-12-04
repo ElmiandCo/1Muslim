@@ -315,7 +315,8 @@ export default function SearchHudHudCardStack({
  // silent slides, pauses, manual navigation and the final held frame. It
  // returns to its original size only when the movie Reset clears the answer.
  useEffect(()=>{
-  setCommandHeight(hasReply?clampResize(COMMAND_HEIGHT_DEFAULT*2):COMMAND_HEIGHT_DEFAULT);
+  // New turns may expand the Command Center, never automatically collapse it.
+  if(hasReply)setCommandHeight(current=>Math.max(current,clampResize(COMMAND_HEIGHT_DEFAULT*2)));
  },[line,hasReply]);
  useEffect(()=>{
   // A NEW spoken query interrupts the old cinematic reset. Do not let an
