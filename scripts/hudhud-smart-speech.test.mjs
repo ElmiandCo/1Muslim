@@ -85,8 +85,8 @@ test("concise public discovery and full private-in-session HudHud context are se
  const guest=source("app/search/SearchGuestHudHudHome.tsx");
  const stage=source("app/profile/ProfileImmersiveStage.tsx");
  assert.match(member,/setRequest\(\{query:shortQuery,voiceContext:displayTopic\?question:undefined/);
- assert.match(stage,/const message=request\.voiceContext\?\.trim\(\)\.slice\(0,1800\)\|\|q/);
- assert.match(stage,/JSON\.stringify\(\{query:q\.slice\(0,90\),message,history:previous\}\)/);
+ assert.match(stage,/const voiceMessage=request\.voiceContext\?\.trim\(\)\.slice\(0,1800\)\|\|q/);
+ assert.match(stage,/JSON\.stringify\(\{query:q\.slice\(0,90\),message:voiceMessage,history:previous\}\)/);
  assert.match(guest,/body:JSON\.stringify\(\{message:q\.slice\(0,1800\),query:shortQuery,history:\[\]\}\)/);
  assert.match(guest,/onVoiceQuestion\?\.\(topic\|\|text\)/);
  assert.match(guest,/onOpenResults\(visualQuestion\)/);
