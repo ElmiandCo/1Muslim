@@ -47,7 +47,7 @@ export function hudHudVoiceSearchQuery(raw:string):string{
  spoken=spoken.replace(/^(?:hey\s+)?hud\s?hud[\s,.:!?]+/i,"").trim();
  // An explicit send prefix with content means "send THE FOLLOWING query".
  // A bare "submit this" cannot be resolved without an actual pending query.
- spoken=spoken.replace(/^(?:submit|send)(?:\s+(?:this|it|that))?[\s:,.!?-]+(?=\S)/i,"").trim();
+ spoken=spoken.replace(/^(?:submit|send)(?:\s+(?:this|it|that))?(?:\s*[:.,!?-]\s*|\s+(?=(?:show|tell|find|search|what|why|how|explain|photos?|pictures?|images?|videos?)\b))(?=\S)/i,"").trim();
  if(/^(?:(?:submit|send|search)(?:\s+(?:this|it|that|now|my\s+(?:question|query)))?)$/i.test(spoken))return "";
  // Abandon the previous subject when a user explicitly says they moved on.
  spoken=spoken.replace(/^(?:(?:forget\s+(?:that|it|the\s+(?:last|old|previous)\s+topic|[^.!?]{2,80})|i(?:'m|\s+am)\s+done\s+with\s+[^.!?]{2,80})[.!?,;:\s]+|(?:let'?s\s+)?(?:move|moving)\s+on\s+to\s+|(?:switch|change)\s+(?:the\s+)?(?:topic|subject)\s+to\s+|switch\s+to\s+|new\s+topic(?:\s+is)?[:\s]+|now[,\s]+)+/i,"").trim();
