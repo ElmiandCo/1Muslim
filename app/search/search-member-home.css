@@ -607,3 +607,17 @@ html[data-one-chrome="night"] .smhAudioIntroSpeaker,html[data-one-chrome="night"
   transition:none!important;
  }
 }
+
+/* Consent remains real, but a browser SpeechRecognition reconnect should not
+   visually blink/pulse the microphone or shift the search field. */
+.smhPage.smhEditorialFit .smhVoiceLineListening .smhListening i{
+ animation:none!important;
+ box-shadow:0 0 0 2px rgba(26,164,112,.13)!important;
+}
+.smhPage.smhEditorialFit .smhVoiceLineListening[data-capture="ready"] .smhListening i{
+ background:#7d9d90!important;
+ box-shadow:0 0 0 2px rgba(100,139,122,.10)!important;
+}
+.smhPage.smhEditorialFit .smhVoiceLineListening[data-capture="ready"] .smhListenControl{
+ background:rgba(122,157,143,.06);
+}
