@@ -461,13 +461,13 @@ export default function SearchHudHudCardStack({
   hudHudFamilyPhotoMetadataAllowed(photo)&&hudHudPhotoIsRelevant(photo.title,question,"")&&safeGalleryUrl(photo.imageUrl))||null:null;
  const presentationVisible=hasReply&&!showingMembership&&!quickPersonActive&&!pendingPhoto;
  const idleVerseVisible=Boolean(homeVerse&&editorial&&!allowCardDrag&&!hasReply);
- const dockVerse=activeHomeVerse&&presentationVisible?activeHomeVerse:idleVerseVisible?homeVerse:null;
  useEffect(()=>{setGalleryPage(0);setPromotedPhoto(null)},[question,line]);
  const sceneIndex=storyboard&&hasReply?Math.max(0,Math.min(storyboard.sceneIndex,scenes.length-1)):-1;
  const scene=sceneIndex>=0?scenes[sceneIndex]:null;
  // Source-verified Qur’an: keep the original Arabic in the top media stage
  // and move its EXACT English translation to the existing HudHud speech dock.
  const activeHomeVerse=editorial&&!allowCardDrag&&hasReply&&scene?.kind==="verse"?scene.verse:null;
+ const dockVerse=activeHomeVerse&&presentationVisible?activeHomeVerse:idleVerseVisible?homeVerse:null;
  // Show a clearly labeled educational card until a specific verified
  // photograph becomes available, rather than leaving a giant white frame.
  const pillarCard=hudHudPillarCard(question,scene?.narration||line?.content||"");
