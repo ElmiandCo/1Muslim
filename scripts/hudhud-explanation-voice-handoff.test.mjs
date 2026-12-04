@@ -77,7 +77,7 @@ test("Recognized voice requests complete once while bare Yes needs confirmation"
 });
 test("Existing Home commits Safari silence when onend fails without duplicate billable turns",()=>{
  const member=src("app/search/SearchMemberHome.tsx");
- for(const contract of ['let spoken="",consumed=""',"const finishRecognized=()=>","if(recognition.current!==rec)return","finishRecognized();","allFinal?1150:1650","hudHudReleaseIntroForAnswer(original,voiceOnRef.current)","onError={onAnswerError}","errorMessage={answerFailure}","playHomeImageStory(line,index)"])
+ for(const contract of ['let spoken="",consumed="",pendingRecognizedDraft=""',"const finishRecognized=()=>","if(recognition.current!==rec)return","finishRecognized();","hudHudAdaptiveSubmitPauseMs({","hudHudReleaseIntroForAnswer(original,voiceOnRef.current)","onError={onAnswerError}","errorMessage={answerFailure}","playHomeImageStory(line,index)"])
   assert.ok(member.includes(contract),contract);
  assert.doesNotMatch(member,/try\{rec\.stop\(\)\}catch\{\}/);
 });
