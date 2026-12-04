@@ -23,6 +23,7 @@ import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
 import HudHudPillarStage from "../components/HudHudPillarStage";
 import HudHudPhotoBrandOverlay from "../components/HudHudPhotoBrandOverlay";
+import {setHudHudVisibleScene} from "../lib/hudhud-live-screen-context";
 import SearchLandingVideoIntro from "./SearchLandingVideoIntro";
 import {UnsplashPhotoCredit,trackUnsplashPhotoSelection} from "../components/UnsplashPhotoCredit";
 import {hudHudPillarCard} from "../lib/hudhud-pillar-card";
@@ -530,6 +531,23 @@ export default function SearchHudHudCardStack({
  const imageLabel=displayedPreview?"HudHud source image · "+displayedPreview.source:
   hasReply?(imageUrl?"HudHud source image · "+(creditedHeroPhoto?.source||activeDirectedPhoto?.source||"Web image"):""):
   preparing&&question.trim()?"":"Illustrative · "+galleryPhoto.source;
+ // One small, ephemeral source-aware snapshot: a recognized "Do you see
+ // this photo?" can be answered directly from the actual visible media.
+ const visibleSceneTitle=displayedPreview?.title||(hasReply?
+  creditedHeroPhoto?.title||activeDirectedPhoto?.title:galleryPhoto.title)||"";
+ const visibleScenePage=displayedPreview?.pageUrl||(hasReply?
+  creditedHeroPhoto?.pageUrl:galleryPhoto.pageUrl)||"";
+ useEffect(()=>{
+  const owner="search-home:"+dragStorageKey;
+  const page=safeGalleryUrl(visibleScenePage);
+  const media=safeGalleryUrl(imageUrl);
+  if(media&&page&&visibleSceneTitle&&galleryPage===0)
+   setHudHudVisibleScene(owner,{imageUrl:media,pageUrl:page,
+    title:visibleSceneTitle,source:hasReply?(creditedHeroPhoto?.source||"Source image"):galleryPhoto.source});
+  else setHudHudVisibleScene(owner,null);
+  return()=>setHudHudVisibleScene(owner,null);
+ },[dragStorageKey,imageUrl,visibleScenePage,visibleSceneTitle,galleryPage,hasReply,
+    creditedHeroPhoto?.source,galleryPhoto.source]);
  const pageCount=sourceImages.length>1?1+Math.ceil((sourceImages.length-1)/3):1;
  const selectedGallery=galleryPage>0?sourceImages.slice(1+(galleryPage-1)*3,1+galleryPage*3):[];
  const goGallery=(direction:number)=>setGalleryPage(old=>Math.min(pageCount-1,Math.max(0,old+direction)));
