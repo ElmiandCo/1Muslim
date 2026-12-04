@@ -119,3 +119,12 @@ test("one mic owner during voice playback; visible command text while preparing"
  assert.match(card,/voicePending\?"HudHud is preparing the next sentence/);
  assert.match(card,/!showingOffer&&!voicePending/);
 });
+
+test("Safari barge-in uses bounded backoff instead of repeatedly reopening the mic every 650ms",()=>{
+ const hook=read("app/lib/use-hudhud-barge-in.ts");
+ assert.match(hook,/restarts=0/);
+ assert.match(hook,/Math\.min\(3800,650\+\(restarts\+\+\*550\)\)/);
+ assert.match(hook,/attempts=0;restarts=0/);
+ assert.match(hook,/retry=setTimeout\(start,restartDelay\(\)\)/);
+ assert.doesNotMatch(hook,/retry=setTimeout\(start,650\)/);
+});
