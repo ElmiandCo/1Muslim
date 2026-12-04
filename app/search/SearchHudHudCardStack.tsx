@@ -377,7 +377,7 @@ export default function SearchHudHudCardStack({
  const showingOffer=openedOffer!==null&&!hasReply&&!preparing&&!question.trim()&&
   !liveTranscript.trim()&&!errorMessage.trim();
  const commandCenter=searchedBefore||hasReply||preparing||Boolean(question.trim())||
-  Boolean(liveTranscript.trim())||listening||Boolean(errorMessage.trim())||voicePending||forceCommandCenter||showingOffer;
+  Boolean(liveTranscript.trim())||listening||Boolean(errorMessage.trim())||forceCommandCenter||voicePending||showingOffer;
  useEffect(()=>{
   if(hasReply||preparing||question.trim()||liveTranscript.trim())setOpenedOffer(null);
  },[hasReply,preparing,question,liveTranscript]);
