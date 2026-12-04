@@ -360,3 +360,23 @@
  content:none!important;
  display:none!important;
 }
+
+/* Borderless HudHud media in every Search Home state, including the empty
+   microphone-permission / voice-preparation frame and the layered story handoff.
+   Keep the existing rounded geometry, image transitions, pricing and text. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack>.shcPhotoEntrance,
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack>.shcPhotoEntrance .shcPhotoFloat,
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStoryOverlay .hldDeck[data-static-home-media="true"] :is(.hldMedia,.hldPhotoCrossfade,.hldMediaEmpty){
+ border:0!important;
+ outline:0!important;
+ box-shadow:none!important;
+}
+/* Avoid a contrasting edge showing through while a sourced image decodes. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStoryOverlay .hldDeck[data-static-home-media="true"]:is([data-media="photo"],[data-media="generated"],[data-media="none"]) .hldMedia{
+ background:#fff!important;
+}
+/* Keep an accessible keyboard focus indicator without a permanent gold frame. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStoryOverlay .hldDeck[data-static-home-media="true"] .hldMedia:focus-visible{
+ outline:2px solid #237f69!important;
+ outline-offset:-3px!important;
+}
