@@ -943,7 +943,14 @@ export default function SearchHudHudCardStack({
     fallbackPhoto={photoUrl?{src:photoUrl,title:currentPhoto?.title||"Related photograph",source:currentPhoto?.source}:null}
     onPause={onPause} onSelectSlide={onSelectSlide} onReset={requestPresentationReset}
     onPlayFrom={index=>{setMembershipChoice({line,open:false});onPlayFrom?.(index)}}
-    onDescribeMedia={onDescribeMedia} onDirectedPhotoChange={acceptDirectedPhoto}/>
+    onDescribeMedia={onDescribeMedia}
+    onPhotoSubjectQuery={subject=>{
+     if(!onIdlePhotoQuery||!subject.trim())return;
+     // The chosen source's caption becomes a NEW conversational question
+     // only after the second tap. No speculative provider request at preview.
+     onIdlePhotoQuery("Tell me about "+subject.trim().slice(0,115));
+    }}
+    onDirectedPhotoChange={acceptDirectedPhoto}/>
    {!editorial&&!live&&presentationVisible&&<button type="button" className="shcStoryClose"
      onClick={()=>{setMembershipChoice({line,open:true})}}>View memberships</button>}
   </div>}
