@@ -251,7 +251,31 @@
 }
 .smhCinematicDay>.smhCinematicBackdrop{
  position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;
- background:transparent; /* The page underneath is pure white. */
+ background:transparent; /* Keep the actual Search Home canvas pure white. */
+}
+/* Only TWO distant, borderless pools of daylight remain. They gently breathe
+ * instead of joining into a network, helix, flower, orbit or other shape.
+ * Each stays at an opposite outer edge, away from the photo and pricing. */
+.smhCinematicDay>.smhCinematicBackdrop::before,
+.smhCinematicDay>.smhCinematicBackdrop::after{
+ content:"";position:absolute;pointer-events:none;
+ width:clamp(240px,38vw,480px);height:clamp(270px,42vh,520px);
+ border:0;box-shadow:none;filter:blur(30px);
+ opacity:.38;
+ animation:smhQuietLightDrift 28s ease-in-out infinite alternate;
+}
+.smhCinematicDay>.smhCinematicBackdrop::before{
+ top:-19vh;left:-22vw;
+ background:radial-gradient(ellipse at center,rgba(220,233,222,.16),transparent 76%);
+}
+.smhCinematicDay>.smhCinematicBackdrop::after{
+ bottom:-18vh;right:-22vw;
+ background:radial-gradient(ellipse at center,rgba(242,229,211,.15),transparent 76%);
+ animation-delay:-14s;
+}
+@keyframes smhQuietLightDrift{
+ from{opacity:.28;transform:translate3d(0,0,0)}
+ to{opacity:.44;transform:translate3d(14px,-12px,0)}
 }
 .smhCinematicDay .smhCinematicRipple{
  position:fixed;width:30px;height:30px;border-radius:50%;pointer-events:none;
@@ -274,6 +298,10 @@
 /* No SVG helix/infinity/flower/orbit and no animated blue background
  * loops on either theme. The user-initiated tap ripple is unchanged. */
 @media(prefers-reduced-motion:reduce),(update:slow){
+ .smhCinematicDay>.smhCinematicBackdrop::before,
+ .smhCinematicDay>.smhCinematicBackdrop::after{
+  animation:none!important;transform:none!important;
+ }
  .smhCinematicDay .smhCinematicRipple{
   animation:none!important;display:none!important;
  }
