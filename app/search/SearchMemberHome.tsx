@@ -833,7 +833,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     // Final speech recognition often means a clause, not the whole thought.
     // There is no rec.stop(): the next utterance reuses the same session.
     const snapshot=total;
-    dictationSilence.current=window.setTimeout(()=>{
+    dictationSilence.current=setTimeout(()=>{
      if(recognition.current!==rec||snapshot===consumed)return;
      consumed=snapshot;finishRecognized();spoken="";
     },allFinal?1150:1650);
