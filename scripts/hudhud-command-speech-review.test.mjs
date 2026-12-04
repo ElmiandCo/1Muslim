@@ -98,3 +98,44 @@ test("a new utterance may reuse words after clearing only the top clock",()=>{
  firstSeen.clear();
  assert.deepEqual(hudHudUnexpiredTopWords(words,firstSeen,6000),words);
 });
+
+
+test("iPhone car-photo ASR replay does not duplicate an older pause-separated user sentence",()=>{
+ let h=hudHudSpeechReviewNext([],sample("user","Ice No can we look at photos of cars",100));
+ h=hudHudSpeechReviewNext(h,sample("user","Can",8200));
+ assert.equal(h.length,2);
+ assert.equal(h[1].pauseBeforeMs,8100);
+ h=hudHudSpeechReviewNext(h,sample("user",
+  "Ice No can we look at photos of cars Can you show me images of cars",8550));
+ assert.equal(h.length,2,"cumulative ASR must update the latest fragment, not append the old text");
+ assert.equal(h[0].text,"Ice No can we look at photos of cars");
+ assert.equal(h[1].text,"Can you show me images of cars");
+ assert.equal(h[1].pauseBeforeMs,8100);
+ h=hudHudSpeechReviewNext(h,sample("user",
+  "Ice No can we look at photos of cars Can you show me images of cars",8870));
+ assert.equal(h.length,2,"identical cumulative full replay remains suppressed");
+ h=hudHudSpeechReviewNext(h,sample("user","Ice No can we look at photos of cars",9030));
+ assert.equal(h.length,2,"an old-only cumulative replay cannot repaint old history");
+});
+test("late ASR prefix rollback does not add an orphan bubble",()=>{
+ let h=hudHudSpeechReviewNext([],sample("user","Can you show me images of cars",100));
+ h=hudHudSpeechReviewNext(h,sample("user","Can",8500));
+ assert.equal(h.length,1);
+ assert.equal(h[0].text,"Can you show me images of cars");
+});
+test("genuinely distinct pauses and HudHud reply boundaries remain separated",()=>{
+ let h=hudHudSpeechReviewNext([],sample("user","Show me cars",100));
+ h=hudHudSpeechReviewNext(h,sample("user","Now show me trucks",5000));
+ assert.deepEqual(h.map(item=>item.text),["Show me cars","Now show me trucks"]);
+ assert.equal(h[1].pauseBeforeMs,4900);
+ h=hudHudSpeechReviewNext(h,sample("hudhud","Here are some trucks",5500,"chunk"));
+ h=hudHudSpeechReviewNext(h,sample("user","Show me cars",5700));
+ assert.deepEqual(h.map(item=>item.speaker),["user","user","hudhud","user"]);
+ assert.equal(h.at(-1).text,"Show me cars","a NEW request after HudHud responds is not removed");
+});
+test("no speech storage or changes to the photo player are introduced by history dedupe",()=>{
+ const source=readFileSync(new URL("../app/lib/hudhud-command-speech-review.ts",import.meta.url),"utf8");
+ assert.match(source,/stripCumulativeSpeechReplay/);
+ assert.match(source,/while\(start>0&&entries\[start-1\]\.speaker===speaker\)/);
+ assert.doesNotMatch(source,/localStorage|sessionStorage|indexedDB|fetch\(|MediaRecorder|getUserMedia/);
+});
