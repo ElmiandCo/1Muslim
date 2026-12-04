@@ -50,15 +50,15 @@ export function rankHudHudBeatPhotos<T extends {title:string;source?:string}>(
 export function hudHudPhotoAssetKey(raw:string):string{
  try{
   const url=new URL(raw.trim());
-  const host=url.hostname.toLowerCase().replace(/^www\\./,"");
+  const host=url.hostname.toLowerCase().replace(/^www\./,"");
   let path=decodeURIComponent(url.pathname).toLowerCase();
   if(host==="upload.wikimedia.org"&&path.includes("/thumb/")){
-   path=path.replace("/thumb/","/").replace(/\\/[^/]+\\/[^/]+$/,"");
+   path=path.replace("/thumb/","/").replace(/\/[^/]+\/[^/]+$/,"");
   }
   // Strip only trailing image-resize notation, not distinctive image IDs.
-  path=path.replace(/_(?:160|320|480|640|720|960|1024|1280|1920)(?=\\.(?:jpe?g|png|webp)$)/,"")
-   .replace(/\\/\\d+px-(?=[^/]+\\.(?:jpe?g|png|webp)$)/,"/");
-  return host+path.replace(/\\/{2,}/g,"/");
+  path=path.replace(/_(?:160|320|480|640|720|960|1024|1280|1920)(?=\.(?:jpe?g|png|webp)$)/,"")
+   .replace(/\/\d+px-(?=[^/]+\.(?:jpe?g|png|webp)$)/,"/");
+  return host+path.replace(/\/{2,}/g,"/");
  }catch{return raw.trim().split(/[?#]/,1)[0].toLowerCase()}
 }
 const key=hudHudPhotoAssetKey;
