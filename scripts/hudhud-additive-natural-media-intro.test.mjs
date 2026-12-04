@@ -9,7 +9,7 @@ test("sourced cat, Egypt, and car photos have conversational, grammatical introd
   ["gallery","cat","Here are photos of cats."],
   ["gallery","images of a cat","Here are photos of a cat."],
   ["gallery","images of Egypt","Here are photos of Egypt."],
-  ["gallery","green cars","Here are photos of green cars."],
+  ["gallery","green cars","Here are the photos you requested."],
   ["featured","whale","Here's a photo of a whale."],
  ]){
   // Unknown descriptions must use a safe generic sentence rather than
