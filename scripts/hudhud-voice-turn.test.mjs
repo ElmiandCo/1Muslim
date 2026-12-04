@@ -42,7 +42,7 @@ test("existing speech barge-in, search and slide controls use the safe intent fi
  const stage=file("app/components/HudHudLayeredPresentation.tsx");
  assert.match(hook,/hudHudQuietInterrupt\(heard\)/);
  assert.match(hook,/hudHudVoiceSlideStep\(heard\)/);
- assert.match(home,/hudHudVoiceSearchQuery\(followed\)/);
+ assert.match(home,/hudHudSpeechDecision\(followed\)/);
  assert.match(home,/hudHudQuietInterrupt\(words\)/);
  assert.match(home,/hudHudVoiceSlideStep\(utterance\|\|words\)/);
  assert.match(full,/hudHudVoiceSearchQuery\(normalized\)/);
