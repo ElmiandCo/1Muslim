@@ -1,0 +1,69 @@
+/** HudHud's LOCAL, provisional voice-intent planner.
+ * The search bar displays only a small topical label; the full recognized
+ * request is kept separately in memory for the answer. No network calls,
+ * transcript persistence, microphone activity or speculative AI searches.
+ */
+const incomplete=/\b(?:and|or|but|because|so|if|then|also|wait|actually|i mean|let me think|one second|hold on|um|uh|erm|hmm)\s*[,.!?]*$/i;
+const greetings=/^(?:hi|hello|hey|salam|assalamu alaikum|okay|ok|yeah|yes|no|mm hmm|uh huh|thanks|thank you|hud\s?hud)[\s.!?]*$/i;
+const privateContent=/\b(?:my (?:password|account|address|phone|email|bank|medical|health|ssn|social security)|our (?:account|password)|private|confidential|secret|medical records|personal information|security code|pin number)\b/i;
+const privateOpening=/^(?:i(?:'m| am) (?:feeling|worried|scared|sad|lonely|anxious|stressed|struggling)|i feel |please listen to me|can (?:we|you) (?:talk|chat)|i have something personal)/i;
+const latestRequest=/(?:\b(?:what i (?:really |actually )?(?:want|need) to (?:know|see|understand|learn|find out)(?:\s+is|\s+about)?|i (?:really )?(?:want|need) to (?:know|understand|learn|see|find out)(?:\s+whether|\s+if|\s+about|\s+why|\s+how)?|my (?:actual )?(?:question|search) is|can you (?:show|tell|explain|find)|could you (?:show|tell|explain|find)|would you (?:show|tell|explain)|please (?:show|tell|explain|find)|show me|tell me|explain|search for|find me|look up|how do|how did|why did|why do|what are|what is|do you know))\b/gi;
+const requestAtStart=/^(?:(?:hey|hi|okay|ok)[,\s]+)?(?:hud\s?hud[,\s]+)?(?:show|tell|find|search|look up|explain|describe|compare|give|help|who|what|when|where|why|how|can|could|do|does|did|is|are|was|were|which|should|would|i (?:want|need|would like) to)\b/i;
+const stopWords=new Set("a an the is are was were of for on in at to my our your we me i you can could would should do does did what why when where how which who want need like tell show give find explain understand know learn about regarding whether if really actually just please right now so well hey hi okay ok hud hudhud that they them there this those these it it's".split(" "));
+/** A small, reversible title, not an LLM-generated reinterpretation. */
+function compactTopic(value){
+ let text=value.trim().replace(/^[\s,.:;!?-]+/,"")
+  .replace(/^(?:(?:hey|hi|okay|ok)[\s,.:;!?]+)?(?:hud\s?hud[\s,.:;!?]+)?/i,"")
+  .replace(/^(?:please\s+)?(?:show me|tell me|explain to me|explain|search for|look up|find me|find|describe|compare|give me|help me (?:understand|with)|i (?:want|need|would like) to (?:know|understand|learn about|see|find out)|what i (?:really |actually )?(?:want|need) to (?:know|see|understand)(?: is| about)?|my (?:actual )?(?:question|search) is|can you (?:tell me|show me|explain|find)|could you (?:tell me|show me|explain)|what (?:is|are)|how (?:do|did)|why (?:did|do))\s+/i,"");
+ text=text.replace(/\s+/g," ").replace(/[.!?]+$/,"").trim()
+  .replace(/^(?:about|whether|if)\s+/i,"");
+ if(!text)return "";
+ const words=text.split(" ");
+ if(words.length<=9&&text.length<=90)return text.slice(0,90);
+ // Preserve terms from the user's explicit request; don't invent a topic.
+ const informative=words.filter(w=>!stopWords.has(w.toLowerCase().replace(/[^\p{L}\p{N}]/gu,"")));
+ const topic=(informative.length?informative:words).slice(0,8).join(" ");
+ return topic.slice(0,90).trim();
+}
+function hudHudSmartSpeechPlan(raw){
+ const context=raw.replace(/\s+/gu," ").trim().slice(0,1800);
+ const words=context.split(/\s+/u);
+ const short=(kind="wait")=>({
+  kind,topic:"",context,confidence:"low",autoSubmit:false,silenceMs:2200
+ });
+ if(context.length<3||greetings.test(context))return short();
+ // Never guess the end of a thought from a browser final-result flag alone.
+ if(incomplete.test(context))return short();
+ const privateChat=privateOpening.test(context)||privateContent.test(context);
+ const anchors=[...context.matchAll(latestRequest)];
+ const last=anchors.at(-1);
+ let intent=last?.index!==undefined?context.slice(last.index):context;
+ // An incomplete introductory "I was wondering" is not authorization.
+ const explicit=Boolean(last)||requestAtStart.test(context);
+ if(!explicit&&!/[?]\s*$/.test(context))return short();
+ // Do not submit the speaker's unrelated lead-in as a search topic.
+ let topic=compactTopic(intent);
+ // Preserve the named subject a speaker introduced before a long final
+ // question. "Ancient Egypt ... they worshipped cats" must not search for
+ // generic "they worshipped cats" without its earlier named context.
+ if(last?.index!==undefined&&last.index>35&&
+  /\b(?:they|them|their|there|it|its|that)\b/i.test(intent)){
+  const before=context.slice(0,last.index);
+  const proper=[...before.matchAll(/\b(?:ancient\s+|modern\s+|historical\s+)?[A-Z][a-z]{3,}(?:\s+[A-Z][a-z]{3,})?/g)]
+   .map(hit=>hit[0]).filter(value=>!/^(?:HudHud|HoodHood|Hey|Hello|Yesterday|Today|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)$/i.test(value));
+  const subject=proper.at(-1)||"";
+  if(subject&&!topic.toLowerCase().includes(subject.toLowerCase()))
+   topic=(subject+" "+topic).trim().slice(0,90);
+ }
+ if(!topic||topic.length<2)return short();
+ const mode=privateChat?"chat":"search";
+ // Long turns get a larger punctuation/silence grace window; their context
+ // remains intact, and only the short topical label enters the search pill.
+ return {kind:mode,topic:mode==="chat"?"":topic,context,
+  confidence:"high",autoSubmit:true,
+  silenceMs:words.length>=25?2200:words.length>=12?1750:1300};
+}
+
+// An explicit value export keeps Node's stripped-TypeScript test loader aligned
+// with Next/SWC module exports across ESM and CommonJS package defaults.
+export {hudHudSmartSpeechPlan};
