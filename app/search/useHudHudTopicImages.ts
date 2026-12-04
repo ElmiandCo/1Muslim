@@ -6,7 +6,7 @@ import {planHudHudMedia} from "../lib/hudhud-media-director";
 import {hudHudApprovedPlaceVisual,hudHudCuratedPlacePhotos} from "../lib/hudhud-visual-places";
 import {hudHudPhotoIsRelevant,hudHudSourceMatchesSubject} from "../lib/hudhud-media-relevance";
 import {safeGalleryUrl} from "./search-home-gallery-data";
-import {hudHudConversationNeedsNoWebPhotos,hudHudFamilyPhotoMetadataAllowed} from "../lib/hudhud-family-visual-safety";
+import {hudHudConversationNeedsNoWebPhotos,hudHudFamilyPhotoMetadataAllowed} from "../lib/hudhud-family-visual-safety.ts";
 import {useHomeSourcedPhotos} from "./hudhud-home-sourced-photos";
 import {rankHudHudImageResults} from "../../lib/server/hudhud-image-rank";
 import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "../lib/hudhud-public-scene-topics";
