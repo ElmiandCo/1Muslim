@@ -34,6 +34,7 @@ import "./search-fixed-home-media.css";
 import "./search-command-center-resize.css";
 import "./search-hudhud-live-words.css";
 import "./search-hudhud-cinematic-return.css";
+import "./search-hudhud-stable-presentation.css";
 
 type Props={
   line?:HudHudLine|null;
@@ -365,8 +366,11 @@ export default function SearchHudHudCardStack({
  // membership explanation. A tab is informational, not a voice command.
  const showingOffer=openedOffer!==null&&!hasReply&&!preparing&&!question.trim()&&
   !liveTranscript.trim()&&!errorMessage.trim();
+ // Keep one mounted speech surface from landing through the full presentation.
+ // Text changes must never remount the card or push pricing into a second row.
  const commandCenter=searchedBefore||hasReply||preparing||Boolean(question.trim())||
-  Boolean(liveTranscript.trim())||listening||Boolean(errorMessage.trim())||forceCommandCenter||showingOffer;
+  Boolean(liveTranscript.trim())||listening||Boolean(errorMessage.trim())||forceCommandCenter||showingOffer||
+  (editorial&&!allowCardDrag);
  useEffect(()=>{
   if(hasReply||preparing||question.trim()||liveTranscript.trim())setOpenedOffer(null);
  },[hasReply,preparing,question,liveTranscript]);
@@ -405,8 +409,11 @@ export default function SearchHudHudCardStack({
  // earlier result prevent a bounded public topic-specific image fetch.
  const multiKeywordSpeech=keywordCues.length>1;
  // Unrelated image-provider thumbnails cannot suppress an exact named title.
- const hasMatchingPrimaryImage=Boolean(!hudHudConversationNeedsNoWebPhotos(question)&&line?.images?.some(image=>
-  hudHudFamilyPhotoMetadataAllowed(image)&&hudHudPhotoIsRelevant(image.title,question,"")));
+ const usablePrimaryImageCount=!hudHudConversationNeedsNoWebPhotos(question)?(line?.images||[]).filter(image=>
+  hudHudFamilyPhotoMetadataAllowed(image)&&hudHudPhotoIsRelevant(image.title,question,"")).length:0;
+ // A three-photo initial response must NOT suppress gathering more verified
+ // choices. Narration may use up to eight unique relevant photos per search.
+ const hasMatchingPrimaryImage=usablePrimaryImageCount>=8;
  const topicImages=useHudHudTopicImages(privateConversation?"private":question,
   privateConversation?"":line?.content||"",
   privateConversation||hasMatchingPrimaryImage&&!hasSceneBeats&&!multiKeywordSpeech);
@@ -650,22 +657,16 @@ export default function SearchHudHudCardStack({
 
  // Reuse the SAME advanced speech UI: physically dock it in document flow
  // below the existing membership prices while HudHud presents a story.
- const dockedCommand=editorial&&!allowCardDrag&&presentationVisible&&commandCenter;
+ // Dock the ONE original Command Center from the landing onward. Switching
+ // from inline to docked during narration previously moved the page abruptly.
+ const dockedCommand=editorial&&!allowCardDrag;
  useEffect(()=>{
   commandHeightManuallySet.current=false;
   setCommandHeight(COMMAND_HEIGHT_DEFAULT);
  },[line]);
- useEffect(()=>{
-  if(!dockedCommand||commandHeightManuallySet.current||!commandScroll.current)return;
-  const frame=window.requestAnimationFrame(()=>{
-   const panel=commandScroll.current;
-   if(!panel||commandHeightManuallySet.current)return;
-   const required=clampResize(Math.max(COMMAND_HEIGHT_DEFAULT,
-    Math.ceil(panel.scrollHeight+78)));
-   setCommandHeight(old=>Math.abs(old-required)<16?old:required);
-  });
-  return()=>window.cancelAnimationFrame(frame);
- },[dockedCommand,sceneIndex,interimWords,heardText,displayNarration,showInlineVoice,preparing]);
+ // Narration grows INSIDE this bounded, scrollable panel. Only a deliberate
+ // resize gesture changes the outer height; per-word text never reflows Home.
+ // The existing resize handle and smooth 900ms manual expansion remain.
  const voiceCard=(
  <div key="tier-copy" className="shcVoiceEntrance" style={allowCardDrag?drag.style("text"):undefined} data-card-dragged={allowCardDrag&&drag.moved("text")?"true":"false"} data-card-dragging={drag.dragging==="text"?"true":"false"} data-card-landing={drag.landing.text||"none"} onPointerDownCapture={allowCardDrag?()=>drag.setFront("text"):undefined}>
     <div className="shcVoiceFloat" data-tap-to-speak={onCommandCenterTap?"true":"false"}
@@ -895,12 +896,8 @@ export default function SearchHudHudCardStack({
    aria-label="Return to HudHud's latest story"
    onClick={()=>{setMembershipChoice({line,open:false})}}>↶ Review HudHud's story</button>}
  </div>
- {editorial&&hasReply&&<nav className="shcEditorialOffers" aria-label="1Muslim membership options">
-  {MEMBERSHIPS.map(tier=><Link key={tier.id} href={"/membership?plan="+tier.id}
-    className="shcEditorialOffer" aria-label={"Explore "+tier.name+" membership: "+tier.rate+" "+tier.period}>
-    <span>{tier.name}</span><strong>{tier.rate}<small> / {tier.period}</small></strong>
-   </Link>)}
- </nav>}
+ {/* The existing .shcTierChooser above is the ONLY pricing row on Home.
+     Answer transitions may not create three additional membership offers. */}
  {dockedCommand&&<section className="shcRestoredCommandDock" data-command-resizing={commandResizing?"true":"false"}
    style={{"--shc-command-height":commandHeight+"px"} as CSSProperties}
    aria-label="HudHud Command Center, spoken words and your microphone transcript">
