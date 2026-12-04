@@ -17,7 +17,6 @@ import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import SearchFeatureRails from "./SearchFeatureRails";
 import FridayOwnershipCelebration from "./FridayOwnershipCelebration";
 import SearchHudHudCardStack from "./SearchHudHudCardStack";
-import SearchLandingVideoIntro from "./SearchLandingVideoIntro";
 import SearchDraggableDisplayName from "./SearchDraggableDisplayName";
 import HudHudImageStudio,{HudHudCreatedImageCard,type HudHudCreatedImage} from "../components/HudHudImageStudio";
 import HudHudHeardReview,{useHudHudHeardReview} from "../components/HudHudHeardReview";
@@ -910,10 +909,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   startRecognition(true);
  };
  const bargeInActive=useHudHudBargeIn({
-  // Keep ONE consented barge-in session across narration scene boundaries.
-  // A per-slide speaking=false pulse must not discard the recognizer.
-  // The visible listening indicator remains bound to bargeInActive, and
-  // background/tab-hide or the microphone off control ends the session.
+  // Preserve one consented barge-in session across narrated scene boundaries.
+  // Keep existing visible mic controls, tab-hide cleanup and explicit pause.
   enabled:autoMicEnabled&&micPermission==="granted"&&!paused&&pageVisible&&
    (speaking||Boolean(homeStoryboard?.playing)||speechPending)&&!thinking&&!nameEditor,
   spokenText:lastSpokenText.current||"",
@@ -961,7 +958,6 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  };
  const displayName=nameOf(member);
  return <main className={"smhPage dsPage dsHomeMode smhEditorialFit"+(night?" smhNight":"")+(arriving?" smhArriving":"")+(audioIntroPhase!=="hidden"?" smhVoiceIntroActive":"")} aria-label="Your One Muslim Search Home">
-  <SearchLandingVideoIntro/>
   <header className="smhHeader">
    <div className="smhHeaderLeft"><button type="button" ref={headerSpeaker} className="smhHeaderSpeaker" aria-label={voiceOn?"Mute HudHud voice":"Enable HudHud voice"} title={voiceOn?"HudHud voice on":"HudHud voice off"} aria-pressed={voiceOn} onClick={toggleVoice}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4"/>{voiceOn?<><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>:<path d="m17 9 5 6m0-6-5 6"/>}</svg></button><Link className="smhLogo" href="/search" aria-label="One Muslim.Live home"><AnimatedMuslimBrand/><span className="smhLogoLive">.Live</span></Link></div>
    <nav aria-label="Account shortcuts" className="smhUtilities">
