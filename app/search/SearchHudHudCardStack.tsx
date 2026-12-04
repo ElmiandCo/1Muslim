@@ -1,6 +1,6 @@
 "use client";
 
-import {useCallback,useEffect,useMemo,useRef,useState,type CSSProperties,type PointerEvent as ReactPointerEvent,type KeyboardEvent as ReactKeyboardEvent} from "react";
+import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties,type PointerEvent as ReactPointerEvent,type KeyboardEvent as ReactKeyboardEvent} from "react";
 import Link from "next/link";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
@@ -9,6 +9,7 @@ import {hudHudLiveWords} from "../lib/hudhud-live-words";
 import {hudHudGuestSecondWaitParts} from "../lib/hudhud-guest-voice-caption";
 import {HUDHUD_COMPLETED_STORY_HOLD_MS,HUDHUD_CINEMATIC_IMAGE_FADE_MS,hudHudMayRestoreOriginal} from "../lib/hudhud-cinematic-timing";
 import {hudHudCinematicTransitionFor} from "../lib/hudhud-single-photo-director";
+import {hudHudPreviewRailClearance} from "../lib/hudhud-preview-rail-clearance.mjs";
 import {chooseHudHudAmbientVisual} from "../lib/hudhud-presenter-plan";
 import {HOME_GALLERY_PHOTOS,HOME_AMBIENT_PHOTOS,photoQuickHudHudQuery,safeGalleryUrl} from "./search-home-gallery-data";
 import type {InterestSlide} from "./home-interest-engine";
@@ -660,6 +661,50 @@ export default function SearchHudHudCardStack({
  // Dock the ONE original Command Center from the landing onward. Switching
  // from inline to docked during narration previously moved the page abruptly.
  const dockedCommand=editorial&&!allowCardDrag;
+ // The ten-photo preview lives in an absolutely positioned filmstrip inside
+ // the anchored media director. Its measured bottom can extend past the
+ // stage; reserve ONLY that overflow in ordinary page flow BEFORE speech.
+ // Never allow the Command Center to cover thumbnails or steal swipe taps.
+ const [previewRailClearance,setPreviewRailClearance]=useState(0);
+ useLayoutEffect(()=>{
+  if(!dockedCommand){setPreviewRailClearance(0);return}
+  const stage=drag.stageRef.current;
+  if(!stage)return;
+  let frame=0;
+  let observedRail:HTMLElement|null=null;
+  let live=true;
+  const measure=()=>{
+   if(!live)return;
+   const rail=stage.querySelector<HTMLElement>(
+    '.hldDeck[data-static-home-media="true"] .hldInlinePhotoSection'
+   );
+   if(rail!==observedRail){
+    if(observedRail)resize?.unobserve(observedRail);
+    observedRail=rail;
+    if(rail)resize?.observe(rail);
+   }
+   const needed=rail?hudHudPreviewRailClearance(
+    stage.getBoundingClientRect().bottom,rail.getBoundingClientRect().bottom
+   ):0;
+   setPreviewRailClearance(previous=>Math.abs(previous-needed)<2?previous:needed);
+  };
+  const schedule=()=>{
+   if(frame||!live)return;
+   frame=window.requestAnimationFrame(()=>{frame=0;measure()});
+  };
+  const resize=typeof ResizeObserver!=="undefined"?new ResizeObserver(schedule):null;
+  resize?.observe(stage);
+  const mutations=typeof MutationObserver!=="undefined"?new MutationObserver(schedule):null;
+  mutations?.observe(stage,{childList:true,subtree:true});
+  window.addEventListener("resize",schedule,{passive:true});
+  // Measure synchronously before paint whenever a new presentation begins.
+  measure();
+  return()=>{
+   live=false;if(frame)window.cancelAnimationFrame(frame);
+   resize?.disconnect();mutations?.disconnect();
+   window.removeEventListener("resize",schedule);
+  };
+ },[dockedCommand,presentationVisible,line]);
  useEffect(()=>{
   commandHeightManuallySet.current=false;
   setCommandHeight(COMMAND_HEIGHT_DEFAULT);
@@ -898,6 +943,9 @@ export default function SearchHudHudCardStack({
  </div>
  {/* The existing .shcTierChooser above is the ONLY pricing row on Home.
      Answer transitions may not create three additional membership offers. */}
+ {dockedCommand&&<div className="shcPreviewFlowClearance"
+   data-preview-clearance={previewRailClearance>0?"reserved":"none"}
+   style={{height:previewRailClearance+"px"}} aria-hidden="true"/>}
  {dockedCommand&&<section className="shcRestoredCommandDock" data-command-resizing={commandResizing?"true":"false"}
    style={{"--shc-command-height":commandHeight+"px"} as CSSProperties}
    aria-label="HudHud Command Center, spoken words and your microphone transcript">
