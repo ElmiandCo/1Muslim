@@ -83,3 +83,44 @@ test('ordinary I see remarks do not accidentally trigger formal presentation',()
  assert.equal(p.mode,'conversation');
  assert.equal(p.visual,'ambient');
 });
+
+import {hudHudSmartSpeechPlan} from '../app/lib/hudhud-smart-speech.mjs';
+
+test('both live voice finalizers use the connected shared intent planner',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const source=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ assert.match(source('app/search/SearchMemberHome.tsx'),/hudHudSmartSpeechPlan\(raw\)/);
+ assert.match(source('app/lib/use-hudhud-guest-voice-caption.ts'),/hudHudSmartSpeechPlan\(/);
+});
+test('implicit historical curiosity routes through existing public answer lane',()=>{
+ const p=hudHudSmartSpeechPlan("Hey wow, what's the deal with the Mayans");
+ assert.equal(p.kind,'search');
+ assert.equal(p.autoSubmit,true);
+ assert.match(p.topic,/Mayans/i);
+});
+test('known current topic resolves them without requiring show or explain',()=>{
+ const p=hudHudSmartSpeechPlan("Hey wow, what's the deal with them?",mayans);
+ assert.equal(p.kind,'search');
+ assert.equal(p.autoSubmit,true);
+ assert.match(p.context,/the Mayans/);
+ assert.doesNotMatch(p.context,/\bthem\b/i);
+});
+test('unknown them is handled as chat, not a speculative image lookup',()=>{
+ const p=hudHudSmartSpeechPlan("Hey wow, what's the deal with them?");
+ assert.equal(p.kind,'chat');
+ assert.equal(p.topic,'');
+ assert.equal(p.context,"Hey wow, what's the deal with them?");
+});
+test('natural image request resolves verified public pronoun, never a private asset',()=>{
+ const p=hudHudSmartSpeechPlan('Can you show me photos of them?',mayans);
+ assert.equal(p.kind,'search');
+ assert.equal(p.autoSubmit,true);
+ assert.match(p.context,/photos of the Mayans/i);
+ assert.equal(hudHudSmartSpeechPlan('Show me photos of my home address',mayans).autoSubmit,false);
+});
+test('existing speech pauses and social reactions are not forced into paid presentation',()=>{
+ for(const raw of ['I was reading about the Mayans, but',"That's cool.",'Hmm']){
+  const p=hudHudSmartSpeechPlan(raw,mayans);
+  assert.equal(p.autoSubmit,false,raw);
+ }
+});
