@@ -75,7 +75,7 @@ test("Command Center auto grows but never collapses, and scrolls the page not a 
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/search/hudhud-live-voice-command.css");
  assert.match(card,/setCommandHeight\(current=>Math\.max\(current,/);
- assert.match(card,/const duration=3200/);
+ assert.match(card,/duration=3200/);
  assert.match(card,/const scrollRoot=document\.scrollingElement\|\|document\.documentElement/);
  assert.match(card,/scrollRoot\.scrollTop=from\+\(to-from\)/);
  assert.match(card,/window\.addEventListener\("wheel",stop/);
