@@ -35,6 +35,11 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,
  const spoken=useRef(spokenText);
  spoken.current=spokenText;
  const [active,setActive]=useState(false);
+ // A consented listening SESSION is not the same as the Web Speech engine's
+ // short-lived transport state. iOS/WebKit restarts recognition in chunks;
+ // clearing the visual session on every onend makes the Command Center blink.
+ const [sessionActive,setSessionActive]=useState(false);
+ const [reconnecting,setReconnecting]=useState(false);
  const [available,setAvailable]=useState(false);
  const [permissionResolved,setPermissionResolved]=useState(false);
  const [status,setStatus]=useState("");
@@ -66,18 +71,25 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,
   recognizer.current=null;
   if(old){old.onstart=null;old.onend=null;old.onerror=null;old.onresult=null;try{old.abort()}catch{}}
   setActive(false);
+  setSessionActive(false);
+  setReconnecting(false);
  },[]);
  const startRecognition=useCallback(function start(){
   if(!wanted.current||document.hidden)return;
   const host=window as VoiceWindow;
   const Voice=host.SpeechRecognition||host.webkitSpeechRecognition;
-  if(!Voice){wanted.current=false;setAvailable(false);setStatus("Microphone transcription unavailable on this browser.");return}
+  if(!Voice){wanted.current=false;setAvailable(false);setSessionActive(false);setReconnecting(false);setStatus("Microphone transcription unavailable on this browser.");return}
   try{
    const rec=new Voice();
    recognizer.current=rec;
    rec.lang="en-US";rec.continuous=true;rec.interimResults=true;
    // The browser fires start after its microphone permission decision.
-   rec.onstart=()=>setPermissionResolved(true);
+   rec.onstart=()=>{
+    if(recognizer.current!==rec||!wanted.current)return;
+    setPermissionResolved(true);
+    setSessionActive(true);
+    setReconnecting(false);
+   };
    let consumed="";
    const carried=unfinishedVoice.current;
    let dispatchedAt=0;
@@ -174,13 +186,24 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,
     // Keep the ordinary silence window; no surprise early submission.
     recognizer.current=null;setActive(false);
     if(["not-allowed","service-not-allowed","audio-capture"].includes(error.error)){
+     // A real denial/error ends the session. Do not pretend we are listening.
+     setSessionActive(false);setReconnecting(false);
      setPermissionResolved(true); // Native Cancel / denial also unlocks the intro.
      wanted.current=false;
      setStatus("Microphone unavailable. Use the Search field above.");
+    }else if(error.error==="no-speech"){
+     // A silent room is not a revoked microphone permission. WebKit can end
+     // healthy recognizer chunks with this code, so rearm without blinking.
+     setReconnecting(true);
+     retry.current=setTimeout(start,900);
     }else if(failures.current++<2){
+     // The browser engine is between chunks. Keep the already-mounted
+     // caption surface and mic toggle stable while retrying in the background.
+     setReconnecting(true);
      retry.current=setTimeout(start,800);
     }else{
-     wanted.current=false;setStatus("Voice recognition stopped. Tap to retry.");
+     wanted.current=false;setSessionActive(false);setReconnecting(false);
+     setStatus("Voice recognition stopped. Tap to retry.");
     }
    };
    rec.onend=()=>{
@@ -190,14 +213,18 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,
     if(!pending&&unfinishedVoice.current)unfinishedVoice.current=unfinishedVoice.current.slice(-1800);
     recognizer.current=null;setActive(false);
     if(!wanted.current||document.hidden)return;
+    // No CSS/React transition on this temporary transport loss. The user
+    // still has one uninterrupted, opt-in microphone session.
+    setReconnecting(true);
     // Browser recognition chunks may end on idle; keep the consented
     // listening intention alive, with a short backoff and explicit mic-off.
     retry.current=setTimeout(start,650);
    };
-   rec.start();setActive(true);setStatus("");
+   rec.start();setActive(true);setSessionActive(true);setReconnecting(false);setStatus("");
   }catch{
    setPermissionResolved(true); // A rejected microphone attempt has settled.
    wanted.current=false;recognizer.current=null;setActive(false);
+   setSessionActive(false);setReconnecting(false);
    setStatus("Tap the microphone again or type your question.");
   }
  },[]);
@@ -239,5 +266,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,
    if(hide.current)clearTimeout(hide.current);
   };
  },[stopListening]);
- return {caption,active,available,status,toggle,permissionResolved};
+ // Consumers render sessionActive, not the engine's transient onend state.
+ // Still report active/reconnecting separately for accurate accessible status.
+ return {caption,active,sessionActive,reconnecting,available,status,toggle,permissionResolved};
 }

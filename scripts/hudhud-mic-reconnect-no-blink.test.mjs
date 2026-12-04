@@ -1,0 +1,61 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+
+test("the opt-in guest mic SESSION survives every short browser onend without blinking",()=>{
+ const hook=read("app/lib/use-hudhud-guest-voice-caption.ts");
+ const guest=read("app/search/SearchGuestHudHudHome.tsx");
+ assert.match(hook,/const \[sessionActive,setSessionActive\]=useState\(false\)/);
+ assert.match(hook,/const \[reconnecting,setReconnecting\]=useState\(false\)/);
+ const onEnd=hook.slice(hook.indexOf("rec.onend=()=>{"),hook.indexOf("rec.start();",hook.indexOf("rec.onend=()=>{")));
+ assert.match(onEnd,/recognizer\.current=null;setActive\(false\)/);
+ assert.match(onEnd,/setReconnecting\(true\)/);
+ assert.match(onEnd,/setTimeout\(start,650\)/);
+ assert.doesNotMatch(onEnd,/setSessionActive\(false\)/);
+ assert.match(hook,/setSessionActive\(true\)/);
+ assert.match(hook,/setSessionActive\(false\)/);
+ assert.match(guest,/listening=\{dictation\.sessionActive\}/);
+ assert.match(guest,/onMicStateChange\?\.\(dictation\.sessionActive,dictation\.status\)/);
+ assert.match(guest,/aria-pressed=\{dictation\.sessionActive\}/);
+ assert.match(guest,/onCommandCenterTap=\{\(\)=>\{if\(speaking\|\|storyboard\?\.playing\)stop\(\);if\(!dictation\.sessionActive\)dictation\.toggle\(\)\}\}/);
+ assert.doesNotMatch(guest,/listening=\{dictation\.active\}/);
+});
+test("explicit stop and fatal microphone error are real terminal states; no-speech is not",()=>{
+ const hook=read("app/lib/use-hudhud-guest-voice-caption.ts");
+ const stop=hook.slice(hook.indexOf("const stopListening=useCallback"),hook.indexOf("const startRecognition=useCallback"));
+ assert.match(stop,/wanted\.current=false/);
+ assert.match(stop,/setSessionActive\(false\)/);
+ assert.match(stop,/setReconnecting\(false\)/);
+ const error=hook.slice(hook.indexOf("rec.onerror=error=>{"),hook.indexOf("rec.onend=()=>{"));
+ assert.match(error,/\["not-allowed","service-not-allowed","audio-capture"\]/);
+ assert.match(error,/setSessionActive\(false\);setReconnecting\(false\)/);
+ assert.match(error,/error\.error==="no-speech"/);
+ assert.match(error,/retry\.current=setTimeout\(start,900\)/);
+ assert.match(hook,/rec\.onstart=\(\)=>\{/);
+ assert.match(hook,/return \{caption,active,sessionActive,reconnecting,available,status,toggle,permissionResolved\}/);
+});
+test("member browser transport still restarts silently but member UI listens as one session",()=>{
+ const home=read("app/search/SearchMemberHome.tsx");
+ assert.match(home,/const sessionListening=Boolean\(member\)&&pageVisible&&!paused&&/);
+ assert.match(home,/micPermission==="granted"&&\(autoMicEnabled\|\|micEnabledByTap\.current\)/);
+ assert.match(home,/if\(sessionListening\)\{setPaused\(true\);stopRecognition\(\);return\}/);
+ assert.match(home,/listening=\{sessionListening\}/);
+ assert.match(home,/data-capture=\{sessionListening\?"live":"ready"\}/);
+ assert.match(home,/state=\{speaking\?"speaking":thinking\?"thinking":sessionListening\?"listening"/);
+ assert.match(home,/rec\.onend=\(\)=>\{/);
+ assert.match(home,/setTimeout\(startRecognition,550\)/);
+});
+test("stationary blue mic placeholder never auto-fades or remounts on a 650ms restart",()=>{
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/hudhud-transparent-command-captions.css");
+ assert.match(card,/data-speech-placeholder=\{!interimWords&&!retainedUserWords\?"true":"false"\}/);
+ assert.match(card,/data-speech-retained=\{!interimWords&&Boolean\(retainedUserWords\)\?"true":"false"\}/);
+ assert.match(css,/\.shcInlineSpeech\[data-speech-placeholder="true"\]/);
+ assert.match(css,/\.shcInlineSpeech\[data-speech-placeholder="true"\] \.shcMessengerWord\{/);
+ assert.match(css,/animation:none!important/);
+ assert.match(css,/\.shcRestoredCommandDock \.shcCommandCopy\{\s*animation:none!important/);
+ assert.match(card,/className="shcRestoredCommandDock"/);
+ assert.equal((card.match(/<nav className="shcTierChooser"/g)||[]).length,1);
+ assert.match(card,/className="shcSpokenPhrase shcCinemaNow"/);
+});

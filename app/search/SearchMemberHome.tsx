@@ -1021,8 +1021,13 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(!next){stopAudio();setVoiceNeedsTap(false);setVoiceError(firstHudHudMuteNotice()?"HudHud voice is off. Tap the speaker to enable.":"");}
   else {setVoiceError("");if(lastSpokenText.current)window.setTimeout(()=>say(lastSpokenText.current),0)}
  };
+ // WebKit rotates recognition transports every few seconds. A consented
+ // microphone session is stable even while the engine reconnects silently.
+ // Only an explicit Pause, permission revocation or page hide ends the UI.
+ const sessionListening=Boolean(member)&&pageVisible&&!paused&&
+  micPermission==="granted"&&(autoMicEnabled||micEnabledByTap.current);
  const toggleMic=()=>{
-  if(listening){setPaused(true);stopRecognition();return}
+  if(sessionListening){setPaused(true);stopRecognition();return}
   micEnabledByTap.current=true;
   setLiveTranscript("");setPaused(false);
   // SpeechRecognition.start() stays in the tap when permission exists.
@@ -1125,8 +1130,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
           "Enable microphone to speak from the Say anything menu":
          "Microphone paused. Open Say anything to resume listening."}
        </span>}
-      <HudHudHeardReview compactHomeMenu listening={listening||bargeInActive}
-      state={speaking?"speaking":thinking?"thinking":listening?"listening":paused?"paused":
+      <HudHudHeardReview compactHomeMenu listening={sessionListening||bargeInActive}
+      state={speaking?"speaking":thinking?"thinking":sessionListening?"listening":paused?"paused":
        micPermission==="unsupported"?"unsupported":micPermission!=="granted"?"permission":"ready"}
       interruptionReady={bargeInActive} voiceOn={voiceOn} liveTranscript={liveTranscript} heardTurns={heardTurns}
       onToggleMic={()=>{if(bargeInActive&&!listening){setPaused(true);stopRecognition();return}toggleMic()}}
@@ -1144,14 +1149,14 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
        title={awaitingConfirmation?"Tap to confirm, or say HudHud confirm it":"Send to HudHud"}>↗</button>
     </form>
     {awaitingConfirmation&&<span className="smhVoiceConfirmHint" role="status">Heard you · tap ↗ or say “HudHud, confirm it”</span>}
-    {(listening||(autoMicEnabled&&micPermission==="granted"&&!paused&&pageVisible))&&<div
+    {sessionListening&&<div
       className={"smhVoiceLine smhVoiceLineListening smhListenPhase"+listeningIntroPhase+(micEnabledByTap.current?" smhMicTapGlide":"")}
-      data-capture={listening?"live":"ready"}
+      data-capture={sessionListening?"live":"ready"}
       aria-label={listening?"HudHud microphone is listening":"HudHud microphone is ready and reconnecting silently"}>
       <div className="smhListeningControls">
        <button className="smhListening smhListenControl" type="button" onClick={toggleMic}
         aria-label="Pause HudHud microphone listening" title="Tap to pause listening">
-        <i aria-hidden="true"/><span className="smhListeningLabel" aria-hidden="true">{listening?"Listening…":"Ready"}</span>
+        <i aria-hidden="true"/><span className="smhListeningLabel" aria-hidden="true">{sessionListening?"Listening…":"Ready"}</span>
        </button>
       </div>
      </div>}
@@ -1162,7 +1167,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    <div className="smhResponseSpace" data-has-request={request||createdImage?"true":"false"}
    >
    {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
-   {!createdImage&&<SearchHudHudCardStack line={cardReply} privateConversation={request?.mode==="chat"} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} errorMessage={answerFailure} freeLimitReached={freeLimitReached} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening}
+   {!createdImage&&<SearchHudHudCardStack line={cardReply} privateConversation={request?.mode==="chat"} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} errorMessage={answerFailure} freeLimitReached={freeLimitReached} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={sessionListening}
      preparing={thinking} night={night} editorial introPermissionReady={micPermission!=="checking"||!autoMicEnabled}
      question={request?.mode==="chat"?"":thinking&&cardReply?presentationQuestion:request?.query||""}
      visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar} onPause={toggleHomeStory} playbackPaused={storyPaused} onStopForReset={()=>{stopAudio()}} onDescribeMedia={description=>say(description)}
