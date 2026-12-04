@@ -226,3 +226,39 @@
   border:2px solid CanvasText;
  }
 }
+
+/* The existing white Command Center intentionally sat ABOVE the story
+ * overlay. In cinematic photo presentation, the actual story now owns
+ * the visible text + image tiles; keep the original Command Center mounted
+ * and ready to return on Reset/idle without two simultaneous captions. */
+.smhPage.smhCinematicNight .shcStableRoot[data-card-drag-enabled="false"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck:is([data-media="photo"],[data-media="topic"],[data-media="generated"]))>.shcStack{
+ z-index:1!important;opacity:0!important;visibility:hidden!important;
+ pointer-events:none!important;
+}
+.smhPage.smhCinematicNight .shcStableRoot[data-card-drag-enabled="false"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck:is([data-media="photo"],[data-media="topic"],[data-media="generated"]))>.shcStoryOverlay{
+ z-index:10!important;opacity:1!important;visibility:visible!important;
+ pointer-events:auto!important;
+}
+.smhPage.smhCinematicNight .shcStableRoot[data-card-drag-enabled="false"][data-command-passage="true"][data-presenting="true"]>.shcStoryOverlay .hldDeck:is([data-media="photo"],[data-media="topic"],[data-media="generated"]) .hldText{
+ opacity:1!important;visibility:visible!important;pointer-events:auto!important;
+}
+.smhPage.smhCinematicNight .hldDeck[data-static-home-media="true"] .hldSlideNavigator{
+ bottom:calc(var(--shc-static-bottom,310px) + 8px)!important;
+}
+.smhPage.smhCinematicNight .shcStableRoot[data-card-drag-enabled="false"]>.shcStoryOverlay .hldDeck[data-static-home-media="true"]:is([data-media="photo"],[data-media="generated"]) .hldMedia{
+ background:#080e16!important;
+}
+/* Pricing stays available below the cinematic presentation instead of
+ * competing with its three photographed exploration choices. */
+.smhPage.smhCinematicNight .shcStableRoot[data-command-passage="true"][data-presenting="true"]:has(.hldDeck:is([data-media="photo"],[data-media="topic"],[data-media="generated"])) ~ .shcEditorialOffers{
+ display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:7px;width:100%;margin:11px auto 3px;
+}
+@media(max-width:370px){
+ .smhPage.smhCinematicNight .shcStableRoot[data-command-passage="true"][data-presenting="true"] ~ .shcEditorialOffers{
+  gap:4px;
+ }
+ .smhPage.smhCinematicNight .shcEditorialOffer{
+  padding-inline:5px;
+ }
+}
