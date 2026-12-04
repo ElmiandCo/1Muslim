@@ -4,7 +4,7 @@ import {useRouter} from "next/navigation";
 import {useEffect,useRef,useState,type FormEvent,type CSSProperties} from "react";
 import {createClient} from "../../utils/supabase/client";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
-import {hudHudQuietInterrupt,hudHudVoiceSlideStep,hudHudVoiceSearchQuery} from "../lib/hudhud-voice-turn";
+import {hudHudQuietInterrupt,hudHudVoiceSlideStep,hudHudVoiceSearchQuery,hudHudVoiceCommitPending} from "../lib/hudhud-voice-turn";
 import {hudHudResolveSpokenFollowup,hudHudStripWaitFromRequest} from "../lib/hudhud-live-followup";
 import {hudHudExplanationPrompt,hudHudReleaseIntroForAnswer,hudHudCommitRecognizedQuestion} from "../lib/hudhud-explanation-voice-policy";
 import {hudHudBriefChoice,hudHudVoiceConfirmRequest,hudHudPhotoFollowup} from "../lib/hudhud-voice-confirmation";
@@ -773,15 +773,27 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(!Voice){setMicPermission("unsupported");setVoiceError("Voice recognition is unavailable here. You can type.");return}
   try{
    const rec=new Voice();
-   let spoken="",consumed="";
+   let spoken="",consumed="",pendingRecognizedDraft="";
    const voiceStart=performance.now();let lastBackchannel=voiceStart;
    rec.lang="en-US";rec.interimResults=true;rec.continuous=true;
    const finishRecognized=()=>{
     const raw=normalizeSpokenHudHudQuestion(spoken.trim());
     if(!raw)return;
+    // An explicit "submit this" commits the current in-memory draft, not
+    // those two literal words. Never resubmit a previously completed query.
+    const pending=hudHudVoiceCommitPending(raw,pendingRecognizedDraft);
+    if(pending){
+     pendingRecognizedDraft="";
+     setLiveTranscript("");speechTranscribing.current=false;
+     rememberHeard(pending,"voice");
+     setSearch(pending);
+     window.setTimeout(()=>liveVoiceSubmit.current(pending,"hudhud"),0);
+     return;
+    }
     const decision=hudHudSpeechDecision(raw);
     setLiveTranscript("");speechTranscribing.current=false;
     if(decision.kind==="idle")return;
+    pendingRecognizedDraft="";
     if(decision.kind==="end"){
      stopAudio();setLiveTranscript("");setSearch("");
      window.dispatchEvent(new Event("1muslim:hudhud:voice-finish-presentation"));
@@ -814,6 +826,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     spoken=normalizeSpokenHudHudQuestion(fresh);
     speechTranscribing.current=true;setLiveTranscript(fresh);
     const decision=hudHudSpeechDecision(spoken);
+    const explicitPending=hudHudVoiceCommitPending(spoken,pendingRecognizedDraft);
+    if(explicitPending){
+     consumed=total;finishRecognized();spoken="";return;
+    }
+    const recognizedDraft=hudHudVoiceSearchQuery(spoken);
+    if(recognizedDraft)pendingRecognizedDraft=recognizedDraft;
     // A normal new sentence may update imagery before HudHud finishes its
     // current spoken sentence. Only explicit floor-taking words interrupt now.
     if(speechActive.current&&hudHudVoiceFloorAction(spoken)==="yield-now")stopAudio();
