@@ -6,6 +6,7 @@ import {planHudHudMedia} from "../lib/hudhud-media-director";
 import {hudHudApprovedPlaceVisual,hudHudCuratedPlacePhotos} from "../lib/hudhud-visual-places";
 import {hudHudPhotoIsRelevant,hudHudSourceMatchesSubject} from "../lib/hudhud-media-relevance";
 import {safeGalleryUrl} from "./search-home-gallery-data";
+import {hudHudConversationNeedsNoWebPhotos,hudHudFamilyPhotoMetadataAllowed} from "../lib/hudhud-family-visual-safety";
 import {useHomeSourcedPhotos} from "./hudhud-home-sourced-photos";
 import {rankHudHudImageResults} from "../../lib/server/hudhud-image-rank";
 import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "../lib/hudhud-public-scene-topics";
@@ -26,7 +27,7 @@ function sourcePhotos(subject:string):Promise<HudHudImage[]>{
  const running=inflight.get(key);
  if(running)return running;
  const promise=fetch("/api/web-search/images?q="+encodeURIComponent(subject),{
-  cache:"no-store",signal:AbortSignal.timeout(10500)
+  cache:"no-store",signal:AbortSignal.timeout(20000)
  }).then(async response=>{
   if(!response.ok)throw new Error("HudHud image provider returned "+response.status);
   const payload=await response.json() as ImageSearchResponse;
@@ -49,6 +50,7 @@ function sourcePhotos(subject:string):Promise<HudHudImage[]>{
  */
 export function useHudHudTopicImages(question:string,answer:string,hasVerifiedImages:boolean):HudHudImage[]{
  const decision=useMemo(()=>planHudHudMedia(question,answer),[question,answer]);
+ const noWebPhotos=hudHudConversationNeedsNoWebPhotos(question);
  const blockedMedia=/\b(?:no\s+(?:images?|photos?|pictures?)|without\s+(?:images?|photos?|pictures?)|text[- ]only|don['’]?t\s+show\s+(?:images?|photos?|pictures?)|my|mine|our|ours|private|confidential|password|account\s+(?:number|details)|medical\s+records?|secret|ssn)\b|@/i.test(question);
  // Explore has already retrieved source-linked Brave / Wikimedia images
  // for this exact submitted question. Hand them to HudHud immediately
@@ -56,14 +58,14 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  const visibleSearchResults=useHomeSourcedPhotos(question);
  const shared=useMemo(()=>visibleSearchResults.filter(photo=>{
   const url=safeGalleryUrl(photo.thumbnailUrl)||safeGalleryUrl(photo.imageUrl);
-  return Boolean(!blockedMedia&&url&&safeGalleryUrl(photo.pageUrl)&&
+  return Boolean(!blockedMedia&&!noWebPhotos&&hudHudFamilyPhotoMetadataAllowed(photo)&&url&&safeGalleryUrl(photo.pageUrl)&&
    hudHudPhotoIsRelevant(photo.title,question,answer)&&
    hudHudApprovedPlaceVisual(url,question,answer,photo.pageUrl));
- }),[visibleSearchResults,question,answer,blockedMedia]);
+ }),[visibleSearchResults,question,answer,blockedMedia,noWebPhotos]);
  // Source-credited real photos of named public places are available on the
  // very first render, regardless of Brave API availability or network delay.
- const curated=useMemo(()=>hasVerifiedImages||blockedMedia?[]:hudHudCuratedPlacePhotos(question,answer),
-  [question,answer,hasVerifiedImages,blockedMedia]);
+ const curated=useMemo(()=>hasVerifiedImages||blockedMedia||noWebPhotos?[]:hudHudCuratedPlacePhotos(question,answer),
+  [question,answer,hasVerifiedImages,blockedMedia,noWebPhotos]);
  // Reviewed location photos outrank unverified provider captions. When we
  // already have a manually checked Hira catalog, do not mix in loosely
  // matched web results: captions cannot prove an unrelated photo's content.
@@ -77,7 +79,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  const skipWeb=Boolean(curated.length||(hasVerifiedImages&&!multipleBeats));
  // The shared Explore photos cover the overview; continue independent
  // numbered-beat searches so the filmstrip still has distinct visuals.
- const subjects=blockedMedia||skipWeb?[]:shared.length>=3&&decision.topics.length>1?
+ const subjects=blockedMedia||noWebPhotos||skipWeb?[]:shared.length>=3&&decision.topics.length>1?
   decision.topics.slice(1,10):decision.topics.slice(0,10);
  const imageLimit=Math.min(30,Math.max(decision.photoTarget,shared.length,1));
  const key=subjects.join("|")+"|"+imageLimit;
@@ -133,7 +135,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  const combined=[...curated,...shared,...searched];
  const seen=new Set<string>();
  return combined.filter(photo=>{
-  if(seen.has(photo.imageUrl))return false;
+  if(noWebPhotos||!hudHudFamilyPhotoMetadataAllowed(photo)||seen.has(photo.imageUrl))return false;
   seen.add(photo.imageUrl);return true;
  }).slice(0,Math.max(1,imageLimit));
 }
