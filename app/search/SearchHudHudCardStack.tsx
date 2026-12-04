@@ -844,7 +844,7 @@ export default function SearchHudHudCardStack({
         }}>
        <div className="shcSpeechNow">
        {showInlineVoice&&liveTopWords.length>0&&<div className="shcInlineSpeech shcSpeakerUser" data-messenger-speaker="user" data-speech-retained={!interimWords?"true":"false"} aria-label="Your live and recent words recognized by HudHud" aria-live="off">
-        <span className="shcInlineSpeechLabel">{interimWords?"You · speaking":retainedUserWords?"You · heard":listening?"You · listening":"You said"}</span>
+        <span className="shcInlineSpeechLabel" aria-hidden="true">You</span>
         <p dir="auto" aria-label={liveUserWordsText}>{markedWait&&liveTopWords.length===userWordTrail.length?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:liveTopWords.map((word,index)=><span className="shcMessengerWord" key={word.key} data-word-index={word.index} aria-hidden="true">{word.text}{index+1===liveTopWords.length?"":" "}</span>)}</p>
        </div>}
        {freeLimitReached&&<aside className="shcFreeLimitUpgrade" role="status" aria-live="polite"
