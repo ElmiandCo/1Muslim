@@ -339,3 +339,71 @@
   animation:none!important;display:none!important;
  }
 }
+
+/* The owner wants NO opaque text canvas on Home. Keep the Command Center's
+   existing rounded white outline but let the actual backdrop show through.
+   This overrides the legacy forced-white panel during narration and idle. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack[data-command-center="true"]>.shcVoiceEntrance,
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack[data-command-center="true"]>.shcVoiceEntrance .shcVoiceFloat{
+ background:transparent!important;
+ background-image:none!important;
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ box-shadow:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack[data-command-center="true"]>.shcVoiceEntrance .shcVoiceFloat{
+ border:1px solid rgba(245,249,255,.67)!important;
+}
+.smhPage.smhCinematicNight.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack[data-command-center="true"] :is(.shcVoiceHeading,.shcCommandCopy,.shcCommandCopy p,.shcNarratedFullText,.shcInlineSpeech p,.shcVoiceHint){
+ color:#f1f7ff!important;text-shadow:0 1px 7px rgba(0,0,0,.7);
+}
+.smhPage.smhCinematicDay.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack[data-command-center="true"] :is(.shcVoiceHeading,.shcCommandCopy,.shcCommandCopy p,.shcNarratedFullText,.shcInlineSpeech p,.shcVoiceHint){
+ color:#203b3e!important;text-shadow:0 1px 4px rgba(255,255,255,.85);
+}
+.smhPage.smhCinematicDay.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack[data-command-center="true"]>.shcVoiceEntrance .shcVoiceFloat{
+ border-color:rgba(86,122,133,.36)!important;
+}
+@media(forced-colors:active){
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack[data-command-center="true"]>.shcVoiceEntrance .shcVoiceFloat{
+  background:Canvas!important;color:CanvasText!important;border-color:CanvasText!important;
+ }
+}
+
+/* The editor has moved OUT of the picture and sits between the photo and
+   narrated copy, not as a black pill on top of a mosque or landscape. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .hldDeck[data-static-home-media="true"] .hldSlideNavigator{
+ position:absolute!important;
+ top:calc(100% - var(--shc-static-bottom,310px) + 5px)!important;
+ bottom:auto!important;
+ left:50%!important;transform:translateX(-50%)!important;
+ z-index:48!important;
+ width:min(320px,calc(100% - 28px))!important;
+ min-height:43px!important;
+ background:transparent!important;border:0!important;
+ box-shadow:none!important;
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ opacity:1!important;visibility:visible!important;pointer-events:auto!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .hldDeck[data-static-home-media="true"] .hldSlideNavigator button{
+ color:inherit!important;background:transparent!important;
+}
+.smhPage.smhCinematicNight.smhEditorialFit .shcStableRoot .hldDeck[data-static-home-media="true"] .hldSlideNavigator button{
+ color:#edf8ff!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .hldDeck[data-static-home-media="true"] .hldSlideNavigator .hldSlideReplay{
+ border:1px solid rgba(75,148,160,.48)!important;
+ background:rgba(231,255,244,.11)!important;
+ color:inherit!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .hldDeck[data-static-home-media="true"] .hldText .hldNarrationToggle{
+ display:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .hldDeck[data-static-home-media="true"]:is([data-media="photo"],[data-media="topic"],[data-media="generated"],[data-media="video"]) .hldText{
+ top:calc(100% - var(--shc-static-bottom,310px) + 59px)!important;
+ height:calc(var(--shc-static-bottom,310px) - 67px)!important;
+}
+@media(max-width:650px){
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .hldDeck[data-static-home-media="true"]:is([data-media="photo"],[data-media="topic"],[data-media="generated"],[data-media="video"]) .hldText{
+  top:calc(100% - var(--shc-static-bottom,288px) + 57px)!important;
+  height:calc(var(--shc-static-bottom,288px) - 64px)!important;
+ }
+}
