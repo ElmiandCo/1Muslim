@@ -19,7 +19,7 @@ test("guest and member Home both get floating cards immediately under existing s
  assert.match(guest,/import "\.\/search-hudhud-cards\.css";/);
  assert.match(member,/import SearchHudHudCardStack from "\.\/SearchHudHudCardStack";/);
  assert.match(member,/<div className="smhResponseSpace" data-has-request=/);
- assert.match(member,/<SearchHudHudCardStack line=\{cardReply\} dragStorageKey=\{member\?\.id\?/);
+ assert.match(member,/<SearchHudHudCardStack line=\{cardReply\} privateConversation=\{request\?\.mode==="chat"\} dragStorageKey=\{member\?\.id\?/);
  assert.match(member,/welcomeText=\{welcomeText\} welcomeChars=\{welcomeChars\} welcomeActive=\{welcomeActive\}/);
  assert.match(member,/closingIllustration=\{closingIllustration\} storyboard=\{homeStoryboard\} completedPresentation=\{completedPresentation\} speaking=\{speaking\}/);
  assert.ok(member.indexOf("<SearchHudHudCardStack line=")<member.indexOf("<ProfileImmersiveStage request="));
@@ -120,8 +120,9 @@ test("Home replaces the old giant passage pane with the speaking two-card scene"
 test("topic visual results match question and never substitute unrelated Nature during reply",()=>{
  const hook=read("app/search/useHudHudTopicImages.ts");
  const extractor=read("app/lib/hudhud-image-subject.ts");
- assert.match(member,/question=\{thinking&&cardReply\?presentationQuestion:request\?\.query\|\|""\}/);
- assert.match(card,/useHudHudTopicImages\(question,line\?\.content\|\|""/);
+ assert.match(member,/question=\{request\?\.mode==="chat"\?""\:thinking&&cardReply\?presentationQuestion:request\?\.query\|\|""\}/);
+ assert.match(card,/useHudHudTopicImages\(privateConversation\?"private":question/);
+ assert.match(card,/privateConversation\?"":line\?\.content\|\|""/);
  assert.match(card,/const imageUrl=displayedPreview\?/);
  assert.match(card,/style=\{\{backgroundImage:isAnswerMode\?"none"/);
  assert.match(card,/shcPhotoFallback/);
