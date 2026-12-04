@@ -1,18 +1,16 @@
 "use client";
 
 import {useCallback,useEffect,useRef,useState} from "react";
-import {createPortal} from "react-dom";
 import styles from "./SearchLandingVideoIntro.module.css";
 
 const VIDEO_SRC="/videos/1muslim-live-hudhud-intro-v2.mp4";
 const INTRO_MS=5000;
 type Phase="checking"|"playing"|"fading"|"done";
 
-/**
- * The owner-approved full-screen white landing film runs on each new
- * entrance to Search Home (including reloads and new tab visits).
- * It lives at the /search layout boundary, not inside HudHud's presenter.
- * The page and slideshow stay mounted beneath the white canvas.
+/** 
+ * The new five-second MP4 belongs only in HudHud's fixed Home media card.
+ * It never covers the page, header, search, pricing, Command Center or Explore.
+ * The original landing wordmark intro remains independently unchanged.
  */
 export default function SearchLandingVideoIntro(){
  const [phase,setPhase]=useState<Phase>("checking");
@@ -31,7 +29,6 @@ export default function SearchLandingVideoIntro(){
   const params=new URLSearchParams(window.location.search);
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const deepLink=Boolean(params.get("q")?.trim()||params.get("auth")||params.get("intro"));
-  // Never hijack existing queries, auth screens, or reduced-motion settings.
   if(reduced||deepLink){finish();return;}
 
   let begun=false;
@@ -41,20 +38,15 @@ export default function SearchLandingVideoIntro(){
    begun=true;
    setReady(true);
    setPhase("playing");
-   window.dispatchEvent(new Event("1muslim:landing-film-started"));
    watchdog=window.setTimeout(finish,INTRO_MS+650);
   };
   const onVisibility=()=>{
-   if(document.visibilityState!=="visible"){
-    // Do not finish a video that hasn't started in a background tab.
-    if(begun)finish();
-    return;
-   }
+   if(document.visibilityState!=="visible"){if(begun)finish();return;}
    if(!begun)start();
   };
+  // Interactions take precedence over the cinematic, and the existing
+  // underlying image is immediately available for the normal slideshow.
   const dismiss=()=>finish();
-  // Mobile browsers may open a tab initially hidden: play when it becomes
-  // visible instead of silently marking the intro as seen forever.
   window.addEventListener("pointerdown",dismiss,{capture:true,once:true,passive:true});
   window.addEventListener("keydown",dismiss,{capture:true,once:true});
   document.addEventListener("visibilitychange",onVisibility);
@@ -71,14 +63,12 @@ export default function SearchLandingVideoIntro(){
   if(phase!=="playing")return;
   const node=video.current;
   if(!node)return;
-  // Safari and Android can autoplay muted, inline MP4 on page arrival.
   void node.play().catch(()=>finish());
  },[phase,finish]);
 
  if(!ready||phase==="done")return null;
- return createPortal(
-  <div className={styles.overlay+(phase==="fading"?" "+styles.fading:"")}
-   aria-hidden="true" data-landing-intro="1muslim-live-white-v2">
+ return <div className={styles.overlay+(phase==="fading"?" "+styles.fading:"")}
+   aria-hidden="true" data-hudhud-photo-intro="1muslim-live-white-v2">
    <video ref={video} className={styles.video} src={VIDEO_SRC}
     muted autoPlay playsInline preload="auto" disablePictureInPicture
     controls={false} aria-hidden="true"
@@ -87,6 +77,5 @@ export default function SearchLandingVideoIntro(){
     }}
     onEnded={finish} onError={finish} onAbort={finish}
    />
-  </div>,document.body
- );
+  </div>;
 }
