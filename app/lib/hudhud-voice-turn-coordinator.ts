@@ -70,7 +70,7 @@ export function createHudHudVoiceTurnCoordinator({autoSubmit=true}:{autoSubmit?:
   const candidate=hudHudVoiceSearchQuery(raw);
   if(!candidate)return ignore();
   const mediaSubject=hudHudProvisionalVisualSubject(candidate);
-  if(draftUtterance!==id||candidate!==draft||mediaSubject!==draftHint){
+  if(draftUtterance!==id||candidate!==draft||(mediaSubject||"")!==draftHint){
    generation++;draftUtterance=id;draft=candidate;draftHint=mediaSubject||"";
   }
   if(!event.final)return {kind:"preview",generation,query:candidate,mediaSubject};
