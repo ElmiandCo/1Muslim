@@ -28,7 +28,7 @@ test("Command Center renders in its original location with transparent speaker l
  assert.match(stack,/shcVisualConfirmation/);
  assert.match(stack,/hudHudTwoWordCaption/);
  assert.match(stack,/shcSpokenPhrase/);
- assert.match(stack,/shcSpeechRetained/);
+ assert.match(stack,/data-speech-retained/);
  assert.match(stack,/import "\.\/hudhud-transparent-command-captions.css"/);
  assert.match(css,/background:transparent!important/);
  assert.match(css,/color:#1169aa!important/);
