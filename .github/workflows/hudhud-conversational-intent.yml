@@ -1,0 +1,29 @@
+name: HudHud conversational intent regression
+
+on:
+  pull_request:
+    paths:
+      - 'app/lib/hudhud-conversational-intent.mjs'
+      - 'scripts/hudhud-conversational-intent.test.mjs'
+      - '.github/workflows/hudhud-conversational-intent.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'app/lib/hudhud-conversational-intent.mjs'
+      - 'scripts/hudhud-conversational-intent.test.mjs'
+      - '.github/workflows/hudhud-conversational-intent.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  intent-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Finalized-turn intent and safe media lanes
+        run: node --test scripts/hudhud-conversational-intent.test.mjs
