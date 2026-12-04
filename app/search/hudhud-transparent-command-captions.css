@@ -106,3 +106,20 @@
   color:CanvasText!important;
  }
 }
+
+/* Override legacy white and blue-backed Command Center declarations with
+   higher specificity, leaving the actual photograph and membership cards alone. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcStack[data-command-center="true"] .shcVoiceFloat,
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcStack[data-command-center="true"] .shcCommandCopy,
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcStack[data-command-center="true"] .shcInlineSpeech.shcSpeakerUser{
+ background:transparent!important;background-image:none!important;
+ border-color:transparent!important;box-shadow:none!important;
+ -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcStack[data-command-center="true"] .shcInlineSpeech.shcSpeakerUser p,
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcStack[data-command-center="true"] .shcInlineSpeech.shcSpeakerUser .shcInlineSpeechLabel{
+ color:#1169aa!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcStableRoot[data-live-captions="true"] .shcLiveNarratedText{
+ color:#136c46!important;
+}
