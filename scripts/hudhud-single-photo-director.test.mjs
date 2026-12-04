@@ -37,7 +37,7 @@ test("recently shown frames lose priority to the next relevant contender",()=>{
  assert.equal(hudHudChooseThreeQueuedPhotos([a,b,c],a.photo.src,
   "Cat walking",[b.photo.src])?.photo.src,c.photo.src);
  assert.equal(hudHudChooseThreeQueuedPhotos([a,b,c],a.photo.src,
-  "Cat walking",[b.photo.src,c.photo.src])?.photo.src,c.photo.src);
+  "Cat walking",[b.photo.src,c.photo.src]),null);
  assert.equal(hudHudChooseThreeQueuedPhotos([a,b,c],a.photo.src,
   "Cat walking",[])?.photo.src,c.photo.src);
  assert.equal(hudHudChooseThreeQueuedPhotos([
