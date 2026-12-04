@@ -112,6 +112,15 @@
  from{opacity:.75;transform:translateY(0)}
  to{opacity:0;transform:translateY(-13px)}
 }
+/* Do not leave the last green narration phrase frozen after a response ends.
+ * Pausing mid-speech still holds the actual spoken words unchanged. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaNow[data-finished="true"]{
+ animation:shcCinemaFinish 2s ease-in .65s both!important;
+}
+@keyframes shcCinemaFinish{
+ 0%,62%{opacity:1;transform:translateY(0)}
+ 100%{opacity:0;transform:translateY(-10px)}
+}
 /* Exact existing pricing slot: three cards dissolve/meet at center and the
  * same row becomes one connected information bar when a sourced image
  * is truly being shown. Return to prices for no-image or idle moments.
@@ -123,13 +132,17 @@
 }
 .smhPage.smhEditorialFit .shcStableRoot .shcTierChooser>.shcTierButton{
  transition:opacity .95s ease,transform 1s cubic-bezier(.2,.75,.22,1),
-  border-radius 1s cubic-bezier(.2,.75,.22,1)!important;
+  border-radius 1s cubic-bezier(.2,.75,.22,1),
+  visibility 0s linear 0s!important;
 }
 .smhPage.smhEditorialFit .shcStableRoot .shcTierChooser[data-media-connected="true"]>.shcTierButton{
  opacity:0!important;visibility:hidden!important;
  pointer-events:none!important;
  transform:translateX(0) scaleX(.97)!important;
  border-radius:999px!important;
+ transition:opacity .95s ease,transform 1s cubic-bezier(.2,.75,.22,1),
+  border-radius 1s cubic-bezier(.2,.75,.22,1),
+  visibility 0s linear 1s!important;
 }
 .smhPage.smhEditorialFit .shcStableRoot .shcTierChooser[data-media-connected="true"]>.shcTierButton:first-of-type{
  transform:translateX(42%) scaleX(.90)!important;
@@ -157,6 +170,7 @@
 }
 .smhPage.smhEditorialFit .shcStableRoot .shcMediaInfoCopy{
  flex:1 1 auto;min-width:0;max-width:100%;overflow:hidden;
+ animation:shcCinemaInfoChange .85s ease-out both;
  display:flex;flex-direction:column;gap:3px;
  text-align:center;align-items:center;justify-content:center;
 }
@@ -164,6 +178,10 @@
  display:block;max-width:100%;
  font:760 clamp(13px,3.4vw,17px)/1.18 system-ui,-apple-system,sans-serif;
  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+@keyframes shcCinemaInfoChange{
+ from{opacity:.22;transform:translateY(4px)}
+ to{opacity:1;transform:translateY(0)}
 }
 .smhPage.smhEditorialFit .shcStableRoot .shcMediaInfoCopy small{
  display:block;max-width:100%;
