@@ -10,8 +10,7 @@ import {hudHudGuestSecondWaitParts} from "../lib/hudhud-guest-voice-caption";
 import {HUDHUD_COMPLETED_STORY_HOLD_MS,HUDHUD_CINEMATIC_IMAGE_FADE_MS,hudHudMayRestoreOriginal} from "../lib/hudhud-cinematic-timing";
 import {hudHudCinematicTransitionFor} from "../lib/hudhud-single-photo-director";
 import {chooseHudHudAmbientVisual} from "../lib/hudhud-presenter-plan";
-import {HOME_GALLERY_PHOTOS,safeGalleryUrl} from "./search-home-gallery-data";
-import {useHomeInterestReel} from "./useHomeInterestReel";
+import {HOME_GALLERY_PHOTOS,HOME_AMBIENT_PHOTOS,photoQuickHudHudQuery,safeGalleryUrl} from "./search-home-gallery-data";
 import type {InterestSlide} from "./home-interest-engine";
 import {useHudHudTopicImages} from "./useHudHudTopicImages";
 import {selectHudHudNarratedPhoto} from "../lib/hudhud-narrated-scene-photo";
@@ -253,7 +252,7 @@ export default function SearchHudHudCardStack({
    setDepartingHomePhoto(null);homeFadeTimer.current=null;
   },HUDHUD_CINEMATIC_IMAGE_FADE_MS+100);
  };
- // A private reel replaces ONLY idle imagery: narration, tier cards, and
+ // The ambient reel replaces ONLY idle imagery: narration, tier cards, and
  // Command Center keep their existing geometry and behavior.
  const [galleryCycle,setGalleryCycle]=useState<{current:number;previous:InterestSlide|null}>({current:0,previous:null});
  const previousIdlePhoto=useRef<InterestSlide|null>(null);
@@ -412,7 +411,7 @@ export default function SearchHudHudCardStack({
  const sourceImages=useMemo(()=>{
   const seen=new Set<string>();
   return [...(line?.images||[]),...topicImages].filter(image=>{
-   const src=safeGalleryUrl(image.thumbnailUrl)||safeGalleryUrl(image.imageUrl);
+   const src=safeGalleryUrl(image.imageUrl)||safeGalleryUrl(image.thumbnailUrl);
    const page=safeGalleryUrl(image.pageUrl);
    // A precise later beat may not occur in the first words of the full
    // overview. Validate its title against EACH bounded spoken passage.
@@ -453,7 +452,7 @@ export default function SearchHudHudCardStack({
   const upcoming=sceneCues.find(cue=>cue.start>activeChar&&cue.start-activeChar<=180);
   if(!upcoming)return;
   const next=sourceImages.find(photo=>hudHudPhotoMatchesSpokenCue(photo.title,upcoming));
-  const url=next&&(safeGalleryUrl(next.thumbnailUrl)||safeGalleryUrl(next.imageUrl));
+  const url=next&&(safeGalleryUrl(next.imageUrl)||safeGalleryUrl(next.thumbnailUrl));
   if(url){const image=new Image();image.src=url;}
  },[spokenCueEnabled,sceneCues,activeChar,sourceImages]);
  const manualPhoto=promotedPhoto?.sceneIndex===sceneIndex?promotedPhoto.photo:null;
@@ -468,15 +467,15 @@ export default function SearchHudHudCardStack({
    Boolean(photo&&(!beatSubject||beatSubject.caption.test(photo.title))))||null:null;
  const currentPhoto=hasReply?(manualPhoto||(activeCue?matchedCuePhoto:
   scenePhotos[sceneIndex]||recentBeatPhoto||(beatSubject?null:sourceImages[0]))||null):null;
- const photoUrl=safeGalleryUrl(currentPhoto?.thumbnailUrl)||safeGalleryUrl(currentPhoto?.imageUrl);
+ const photoUrl=safeGalleryUrl(currentPhoto?.imageUrl)||safeGalleryUrl(currentPhoto?.thumbnailUrl);
  const illustration=HOME_GALLERY_PHOTOS.find(photo=>photo.topic===plan.photo)??HOME_GALLERY_PHOTOS[0];
  const ambient=chooseHudHudAmbientVisual(hasReply?(line?.content||narration):plan.atmosphere);
- // No unrelated landscape is substituted for a missing topic photograph.
- const gallerySlides=useHomeInterestReel({scope:dragStorageKey,question,
-  watchedPhoto:hasReply&&!quickPersonActive&&currentPhoto&&photoUrl&&safeGalleryUrl(currentPhoto.pageUrl)?{
-   title:currentPhoto.title||"Relevant source photograph",imageUrl:photoUrl,
-   pageUrl:currentPhoto.pageUrl,source:currentPhoto.source||"Web image",topic:question}:null,
-  sceneIndex,answerId:line?.content||"",idle:!hasReply&&!preparing&&!speaking&&!(listening&&Boolean(liveTranscript.trim()))});
+ // Narrated images must match the active question, but idle ambience never
+ // replays search history, low-resolution poster snippets or unrelated results.
+ const gallerySlides=useMemo<InterestSlide[]>(()=>HOME_AMBIENT_PHOTOS.map(photo=>({
+  ...photo,origin:"original" as const,query:photoQuickHudHudQuery(photo)
+ })),[]);
+
  const galleryPhoto=gallerySlides[galleryCycle.current%gallerySlides.length]||{
   ...illustration,query:"Tell me about "+illustration.topic.toLowerCase(),origin:"original" as const};
  const previousGalleryUrl=galleryCycle.previous?.imageUrl||null;
@@ -507,7 +506,7 @@ export default function SearchHudHudCardStack({
  // The photo credit MUST follow the exact displayed director frame, not a
  // different answer/beat that happened to be in the Search image list.
  const creditedHeroPhoto=manualPhoto||directedSourceImage||currentPhoto;
- const imageUrl=displayedPreview?(safeGalleryUrl(displayedPreview.imageUrl)||directedUrl||photoUrl):
+ const imageUrl=displayedPreview?(safeGalleryUrl(displayedPreview.imageUrl)||safeGalleryUrl(displayedPreview.thumbnailUrl)||directedUrl||photoUrl):
   hasReply?(manualPhoto?photoUrl:directedUrl||photoUrl):preparing&&question.trim()?null:galleryPhoto.imageUrl;
  const lastPainted=paintedHomePhoto.current.line===line?paintedHomePhoto.current.src:null;
  const previousPresentedUrl=hasReply&&galleryPage===0?
@@ -656,7 +655,11 @@ export default function SearchHudHudCardStack({
         data-transition={hasReply?hudHudCinematicTransitionFor(imageUrl,sceneIndex):undefined}
         src={imageUrl} alt={displayedPreview?.title||(hasReply?(manualPhoto?.title||activeDirectedPhoto?.title||currentPhoto?.title||""):galleryPhoto.title)}
         loading="eager" referrerPolicy="no-referrer"
-        onLoad={hasReply?()=>homePhotoReady(imageUrl):undefined}/>
+        onLoad={hasReply?()=>homePhotoReady(imageUrl):undefined}
+        onError={event=>{
+         const fallback=hasReply?safeGalleryUrl(creditedHeroPhoto?.thumbnailUrl):null;
+         if(fallback&&event.currentTarget.src!==fallback)event.currentTarget.src=fallback;
+        }}/>
        {resetFading&&<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}
         alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}</>:
       resetFading?<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}
@@ -682,7 +685,7 @@ export default function SearchHudHudCardStack({
        galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
      {/* The film belongs ONLY to the red-highlighted photo stage, above prices.
          The existing image is already rendered beneath the white clip. */}
-     {!hasReply&&!preparing&&!listening&&!speaking&&!liveTranscript.trim()&&!question.trim()&&<SearchLandingVideoIntro/>}
+     {!hasReply&&!question.trim()&&!liveTranscript.trim()&&<SearchLandingVideoIntro/>}
      {allowCardDrag&&isAnswerMode&&pageCount>1&&<div className="shcGalleryControls">
        <div className="shcGalleryDots" aria-hidden="true">{Array.from({length:pageCount},(_,index)=><i key={index} className={galleryPage===index?"isActive":""}/>)}</div>
        <div className="shcGalleryButtons">

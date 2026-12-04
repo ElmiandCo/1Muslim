@@ -46,14 +46,15 @@ test("Narration shows source-matched photos with 3.2s holds and pinned user pref
  assert.doesNotMatch(layered,/window\.setInterval\(\(\)=>setScenePhotoTick/);
  assert.match(layered,/pinned:pinnedPhoto&&!blockedPhotos\.has\(pinnedPhoto\.src\)/);
 });
-test("Idle Home mixes private search interests with original photos; story media remains untouched",()=>{
+test("Idle Home uses curated cinematic originals, never low-resolution private search history",()=>{
  const home=read("app/search/SearchHudHudCardStack.tsx");
  const photos=read("app/search/search-home-gallery-data.ts");
  const style=read("app/search/search-hudhud-cards.css");
  assert.doesNotMatch(home,/setInterval\(\(\)=>setGalleryCycle/);
  assert.match(home,/const cycleIdlePhoto=\(direction:number\)=>/);
  assert.match(home,/cycleIdlePhoto\(direction\)/);
- assert.match(home,/useHomeInterestReel\(\{scope:dragStorageKey,question,/);
+ assert.match(home,/HOME_AMBIENT_PHOTOS\.map\(photo=>/);
+ assert.doesNotMatch(home,/useHomeInterestReel\(/);
  assert.match(home,/const imageUrl=displayedPreview\?/);
  assert.match(home,/hasReply\?\(manualPhoto\?photoUrl:directedUrl\|\|photoUrl\):preparing&&question\.trim\(\)\?null:galleryPhoto\.imageUrl/);
  assert.match(home,/if\(hasReply\|\|preparing\|\|speaking\|\|\(listening&&Boolean\(liveTranscript\.trim\(\)\)\)\|\|playbackPaused\)return/);
