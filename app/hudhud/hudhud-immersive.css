@@ -1,0 +1,312 @@
+/* 1Muslim.Live: dedicated /hudhud route ONLY.
+   An edge-to-edge, gesture-first AI surface: no visible navigation buttons,
+   no framed panel, no global Search Home changes. */
+.hudPage.hudImmersive{
+ position:fixed!important;
+ inset:0!important;
+ width:100%!important;
+ min-height:100svh!important;
+ height:100dvh!important;
+ max-height:100dvh!important;
+ overflow:hidden!important;
+ background:#fff!important;
+ isolation:isolate;
+ --hud-pan-x:0px;
+ --hud-pan-y:0px;
+}
+.hudPage.hudImmersive .hudMain{
+ flex:1 1 auto!important;
+ width:100%!important;
+ min-height:0!important;
+ height:100%!important;
+ padding:0!important;
+ overflow:hidden!important;
+ --hud-pan-x:0px;
+ --hud-pan-y:0px;
+}
+/* Keep the existing toolbar markup and keyboard/assistive navigation intact,
+   but remove the controls from the normal sightline. Focus reveals them. */
+.hudPage.hudImmersive>.hudHeader{
+ position:absolute!important;
+ inset:0 auto auto 0!important;
+ width:1px!important;
+ height:1px!important;
+ min-height:0!important;
+ padding:0!important;
+ margin:0!important;
+ overflow:hidden!important;
+ opacity:0!important;
+ pointer-events:none!important;
+ z-index:62!important;
+}
+.hudPage.hudImmersive>.hudHeader:focus-within{
+ top:0!important;left:0!important;
+ width:100%!important;height:75px!important;
+ overflow:visible!important;opacity:1!important;
+ pointer-events:auto!important;
+ padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px!important;
+ background:rgba(255,255,255,.92)!important;
+}
+.hudPage.hudImmersive>.hudAlwaysExit{
+ position:absolute!important;top:0!important;left:0!important;
+ width:1px!important;height:1px!important;
+ padding:0!important;border:0!important;
+ clip-path:inset(50%)!important;
+ overflow:hidden!important;
+}
+.hudPage.hudImmersive>.hudAlwaysExit:focus-visible{
+ top:calc(9px + env(safe-area-inset-top,0px))!important;left:16px!important;
+ width:auto!important;height:auto!important;
+ padding:9px 14px!important;
+ clip-path:none!important;
+ overflow:visible!important;
+ z-index:65!important;
+}
+/* The real text input stays available, including an iOS keyboard Send action.
+   There is no visible +, microphone, X, send arrow or decorative control. */
+.hudPage.hudImmersive .hudComposerArea{
+ position:absolute!important;
+ z-index:32!important;
+ width:min(680px,100%)!important;
+ padding:0 clamp(22px,5vw,45px) calc(14px + env(safe-area-inset-bottom,0px))!important;
+ bottom:var(--hudKeyboardLift,0px)!important;
+ background:transparent!important;
+}
+.hudPage.hudImmersive .hudComposer{
+ width:100%!important;
+ gap:0!important;
+ justify-content:center!important;
+}
+.hudPage.hudImmersive .hudInputPill{
+ flex:1 1 auto!important;
+ display:flex!important;
+ min-height:44px!important;
+ padding:0 10px!important;
+ border:0!important;
+ border-bottom:1px solid rgba(90,153,162,.18)!important;
+ border-radius:0!important;
+ background:transparent!important;
+ box-shadow:none!important;
+ -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+ animation:none!important;
+}
+.hudPage.hudImmersive .hudInputPill:focus-within{
+ border:0!important;
+ border-bottom:1px solid rgba(70,146,177,.42)!important;
+ border-radius:0!important;
+ box-shadow:none!important;
+ background:rgba(255,255,255,.35)!important;
+}
+.hudPage.hudImmersive .hudInputPill textarea{
+ width:100%!important;min-height:42px!important;
+ background:transparent!important;color:#285259!important;
+ font-size:16px!important;
+ line-height:1.42!important;
+ text-align:center;
+}
+.hudPage.hudImmersive .hudInputPill textarea::placeholder{
+ color:rgba(58,111,124,.56)!important;letter-spacing:.02em;
+}
+.hudPage.hudImmersive .hudComposer :is(.hudMic,.hudEnd,.hudPlus){
+ display:none!important;
+}
+.hudPage.hudImmersive .hudComposerArea>.hhrRoot{
+ position:absolute!important;width:1px!important;height:1px!important;
+ clip-path:inset(50%)!important;
+ overflow:hidden!important;
+}
+.hudPage.hudImmersive .hudComposerArea>.hhrRoot:focus-within{
+ width:min(90vw,390px)!important;height:auto!important;
+ clip-path:none!important;overflow:visible!important;
+}
+.hudPage.hudImmersive .hudMicAccessHint{
+ border:0!important;background:transparent!important;
+ box-shadow:none!important;
+ font-size:11px!important;
+ color:rgba(51,103,113,.72)!important;
+}
+.hudPage.hudImmersive .hudMicAccessHint button,
+.hudPage.hudImmersive .hudVoiceReplay{
+ position:absolute!important;width:1px!important;height:1px!important;
+ overflow:hidden!important;clip-path:inset(50%)!important;
+ padding:0!important;border:0!important;
+}
+.hudPage.hudImmersive .hudMicAccessHint button:focus-visible,
+.hudPage.hudImmersive .hudVoiceReplay:focus-visible{
+ width:auto!important;height:auto!important;
+ padding:10px 15px!important;clip-path:none!important;
+ overflow:visible!important;z-index:58!important;
+}
+.hudPage.hudImmersive .hudPresentationAtmosphere{
+ inset:-18% -12% -15%!important;
+ background:radial-gradient(ellipse 78% 70% at 50% 49%,
+  rgba(214,241,252,.48),rgba(244,252,255,.18) 48%,
+  rgba(245,252,255,.06) 74%,transparent 93%)!important;
+}
+.hudPage.hudImmersive .hudPresentationAtmosphere::before{
+ content:"";position:absolute;inset:-22%;z-index:0;pointer-events:none;
+ background:
+  repeating-radial-gradient(ellipse at 50% 74%,
+   transparent 0,transparent 70px,rgba(111,195,218,.075) 71px,
+   transparent 74px,transparent 145px),
+  radial-gradient(ellipse 70% 20% at 44% 80%,
+   rgba(158,224,233,.18),transparent 78%);
+ transform:translate3d(var(--hud-pan-x,0px),var(--hud-pan-y,0px),0);
+ animation:hudImmersiveLiquid 16s ease-in-out infinite alternate;
+}
+.hudPage.hudImmersive .hudPresentationAtmosphere::after{
+ content:"";position:absolute;z-index:1;inset:0;pointer-events:none;
+ background:linear-gradient(156deg,transparent 29%,rgba(235,253,255,.20) 48%,
+   rgba(155,215,225,.10) 51%,transparent 68%);
+ mix-blend-mode:screen;opacity:.8;
+ animation:hudImmersiveShimmer 12s ease-in-out infinite alternate;
+}
+.hudPage.hudImmersive .hudPresentationAura{
+ width:max(130vw,750px)!important;max-width:none!important;
+ left:50%!important;top:48%!important;
+ transform:translate3d(calc(-50% + var(--hud-pan-x,0px)),
+  calc(-50% + var(--hud-pan-y,0px)),0)!important;
+ background:radial-gradient(circle at 50% 47%,
+   rgba(250,254,255,.97),rgba(208,235,251,.40) 40%,
+   rgba(170,228,243,.14) 60%,transparent 79%)!important;
+}
+.hudPage.hudImmersive .hudPresentationOrbit{
+ width:max(128vw,660px)!important;
+ top:47%!important;
+ transform:translate3d(calc(-50% + var(--hud-pan-x,0px)),
+  calc(-50% + var(--hud-pan-y,0px)),0) rotate(-7deg)!important;
+ border-top-color:rgba(103,181,222,.32)!important;
+ border-left-color:rgba(152,214,230,.09)!important;
+}
+.hudPage.hudImmersive .hudPresentationWave{
+ left:-25%!important;width:150%!important;
+ height:32%!important;
+}
+.hudPage.hudImmersive .hudPresentationWaveFar{
+ top:69%!important;
+ transform:translate3d(var(--hud-pan-x,0px),
+  var(--hud-pan-y,0px),0) rotate(-7deg)!important;
+ background:linear-gradient(170deg,rgba(192,232,246,.32),
+   rgba(214,238,243,.50) 43%,transparent 92%)!important;
+}
+.hudPage.hudImmersive .hudPresentationWaveNear{
+ top:78%!important;
+ transform:translate3d(calc(0px - var(--hud-pan-x,0px)),
+  var(--hud-pan-y,0px),0) rotate(5deg)!important;
+ background:linear-gradient(173deg,rgba(228,245,251,.23),
+   rgba(181,225,230,.35) 43%,transparent 92%)!important;
+}
+.hudPage.hudImmersive .hudPresentationParticles{
+ inset:0!important;opacity:.94!important;
+ transform:translate3d(var(--hud-pan-x,0px),
+  calc(0px - var(--hud-pan-y,0px)),0)!important;
+}
+.hudPage.hudImmersive .hudPresentationAura,
+.hudPage.hudImmersive .hudPresentationOrbit,
+.hudPage.hudImmersive .hudPresentationWave,
+.hudPage.hudImmersive .hudPresentationParticles{
+ transition:transform 1050ms cubic-bezier(.2,.7,.22,1)!important;
+ will-change:transform;
+}
+.hudPage.hudImmersive .hudMain:has(.hudGestureSurface[data-hud-dragging="true"])
+ :is(.hudPresentationAura,.hudPresentationOrbit,
+     .hudPresentationWave,.hudPresentationParticles){
+ transition:none!important;
+}
+.hudPage.hudImmersive .hudWelcome{
+ padding:0 12px 5vh!important;
+ z-index:2!important;
+ transform:translate3d(0,-4%,0)!important;
+ transition:opacity .55s ease!important;
+}
+.hudPage.hudImmersive .hudWelcomeBird{
+ width:clamp(145px,25vw,240px)!important;
+ max-width:44vw!important;
+ filter:drop-shadow(0 12px 25px rgba(64,170,218,.11));
+}
+.hudPage.hudImmersive .hudWelcome h1{
+ font-size:clamp(43px,9vw,90px)!important;
+}
+.hudPage.hudImmersive .hudWelcome p{
+ letter-spacing:clamp(.13em,.62vw,.34em)!important;
+}
+.hudPage.hudImmersive .hudFocusSurface,
+.hudPage.hudImmersive .hudFocusContent{
+ position:relative;z-index:3;
+}
+.hudPage.hudImmersive .hudGestureSurface{
+ position:absolute;z-index:6;inset:0;
+ display:block;
+ background:transparent;outline:0;
+ cursor:grab;touch-action:none;
+ user-select:none;-webkit-user-select:none;
+ -webkit-tap-highlight-color:transparent;
+ --hud-touch-x:50%;--hud-touch-y:50%;
+}
+.hudPage.hudImmersive .hudGestureSurface[data-hud-dragging="true"]{
+ cursor:grabbing;
+}
+.hudPage.hudImmersive .hudGestureSurface::after{
+ content:"";position:absolute;pointer-events:none;
+ left:var(--hud-touch-x);top:var(--hud-touch-y);
+ width:12px;height:12px;border-radius:50%;
+ transform:translate(-50%,-50%) scale(.2);
+ border:1px solid rgba(88,181,214,.27);
+ box-shadow:0 0 10px rgba(122,217,226,.27);
+ opacity:0;
+}
+.hudPage.hudImmersive .hudGestureSurface[data-hud-ripple="true"]::after{
+ animation:hudImmersiveTapRipple 820ms cubic-bezier(.18,.71,.28,1) both;
+}
+.hudPage.hudImmersive .hudGestureSurface:focus-visible{
+ outline:2px solid rgba(26,130,146,.5);
+ outline-offset:-12px;
+}
+.hudPage.hudImmersive .hudImmersiveHint{
+ position:absolute;z-index:7;left:0;right:0;
+ bottom:clamp(95px,13svh,140px);
+ pointer-events:none;user-select:none;
+ text-align:center;color:rgba(52,108,120,.56);
+ font-size:clamp(9px,1.7vw,12px);font-weight:650;
+ letter-spacing:.18em;
+ animation:hudImmersiveHintEnter 1.25s ease both;
+}
+.hudPage.hudImmersive .hudImmersiveHint span{padding:0 6px;color:#6ab7c4}
+.hudPage.hudImmersive.hudKeyboardOpen .hudImmersiveHint,
+.hudPage.hudImmersive.hudTyping .hudImmersiveHint{opacity:0}
+@keyframes hudImmersiveLiquid{
+ 0%{opacity:.54;filter:blur(0px)}
+ 50%{opacity:.85;filter:blur(1px)}
+ 100%{opacity:.62;filter:blur(.5px)}
+}
+@keyframes hudImmersiveShimmer{
+ from{opacity:.5;transform:translate3d(-1%,0,0)}
+ to{opacity:.85;transform:translate3d(1%,0,0)}
+}
+@keyframes hudImmersiveTapRipple{
+ 0%{opacity:.56;transform:translate(-50%,-50%) scale(.3)}
+ 100%{opacity:0;transform:translate(-50%,-50%) scale(23)}
+}
+@keyframes hudImmersiveHintEnter{
+ from{opacity:0;transform:translateY(7px)}
+ to{opacity:1;transform:translateY(0)}
+}
+@media(max-width:650px){
+ .hudPage.hudImmersive .hudPresentationAura{width:160vw!important}
+ .hudPage.hudImmersive .hudPresentationOrbit{width:140vw!important}
+ .hudPage.hudImmersive .hudImmersiveHint{bottom:calc(102px + env(safe-area-inset-bottom,0px))}
+ .hudPage.hudImmersive .hudWelcomeBird{width:clamp(140px,37vw,190px)!important}
+}
+@media(prefers-reduced-motion:reduce){
+ .hudPage.hudImmersive .hudPresentationAtmosphere::before,
+ .hudPage.hudImmersive .hudPresentationAtmosphere::after,
+ .hudPage.hudImmersive .hudGestureSurface::after,
+ .hudPage.hudImmersive .hudImmersiveHint{
+  animation:none!important;
+ }
+ .hudPage.hudImmersive :is(.hudPresentationAura,.hudPresentationOrbit,
+  .hudPresentationWave,.hudPresentationParticles){
+  transform:none!important;transition:none!important;
+ }
+ .hudPage.hudImmersive .hudImmersiveHint{opacity:1!important}
+}
