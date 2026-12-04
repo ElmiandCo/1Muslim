@@ -58,7 +58,7 @@ function mediaNoun(subject:string,plural=false):string|null{
   return (/^[aeiou]/.test(word)?"an ":"a ")+word;
  }
  if(/^(?:a|an|the)\s+/i.test(phrase))return phrase;
- if(plural&&/^[a-z]+s$/i.test(phrase)&&!/^(?:higgs|news|physics)$/i.test(word))return phrase;
+ if(/^[a-z]+s$/i.test(phrase)&&!/^(?:higgs|news|physics)$/i.test(word))return phrase;
  if(/^[A-Z][a-zA-Z]+$/.test(phrase))return phrase; // Proper name, e.g. Makkah.
  return null; // Better a generic true introduction than incorrect grammar.
 }
