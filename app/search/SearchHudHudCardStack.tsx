@@ -2,6 +2,7 @@
 
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties,type PointerEvent as ReactPointerEvent,type KeyboardEvent as ReactKeyboardEvent} from "react";
 import Link from "next/link";
+import {HUDHUD_UNLOCKED_URL,HUDHUD_UNLOCKED_HEADING,HUDHUD_UNLOCKED_MESSAGE,HUDHUD_UNLOCKED_PRICE,HUDHUD_UNLOCKED_CTA} from "../lib/hudhud-limit-upgrade.mjs";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
 import {hudHudCommandFocusedPassage,hudHudCommandScrollDelta} from "../lib/hudhud-command-passage";
@@ -40,6 +41,8 @@ import "./search-hudhud-stable-presentation.css";
 type Props={
   line?:HudHudLine|null;
   errorMessage?:string;
+  /** True only after server-verified 100 free replies, never after a 503. */
+  freeLimitReached?:boolean;
   dragStorageKey?:string;
   welcomeText?:string;
   welcomeChars?:number;
@@ -116,7 +119,7 @@ function sceneIllustration(text:string){
  * starts voice, or issues AI requests. Both guest and member Home use it.
  */
 export default function SearchHudHudCardStack({
- line=null,errorMessage="",dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",liveSecondWait=false,heardText="",playbackPaused=false,
+ line=null,errorMessage="",freeLimitReached=false,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",liveSecondWait=false,heardText="",playbackPaused=false,
  introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia,onIdlePhotoQuery,onCommandCenterTap
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
@@ -753,6 +756,13 @@ export default function SearchHudHudCardStack({
         <span className="shcInlineSpeechLabel">{interimWords?"You · speaking":retainedUserWords?"You · heard":listening?"You · listening":"You said"}</span>
         <p dir="auto">{markedWait?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:inlineVoiceText}</p>
        </div>}
+       {freeLimitReached&&<aside className="shcFreeLimitUpgrade" role="status" aria-live="polite"
+         aria-label="HudHud free access completed">
+         <strong>{HUDHUD_UNLOCKED_HEADING}</strong>
+         <p>{HUDHUD_UNLOCKED_MESSAGE}</p>
+         <Link href={HUDHUD_UNLOCKED_URL} className="shcFreeLimitButton">{HUDHUD_UNLOCKED_CTA}</Link>
+         <small>{HUDHUD_UNLOCKED_PRICE} · Subject to fair use and service availability.</small>
+       </aside>}
        {showingOffer?<div className="shcAccessGuide" aria-live="polite" aria-atomic="true">
         <div className="shcAccessGuideTop">
          <strong>{plan.name}</strong><span className="shcAccessGuidePrice">{plan.rate}<small> / {plan.period}</small></span>
@@ -780,7 +790,7 @@ export default function SearchHudHudCardStack({
          <span ref={narratedWord} className="shcNarrationCursor" aria-hidden="true"/>
          <span>{commandWindow.upcoming}</span><span>{commandWindow.after}</span>
         </p>
-       </div>:idleCommand?null:<p>{visibleCommandText}</p>}
+       </div>:idleCommand||freeLimitReached?null:<p>{visibleCommandText}</p>}
       </div>:
       isAnswerMode?<div className="shcVoiceCopy shcSceneCopy">
        {preparing?<p>Finding a thoughtful answer for you…</p>:
