@@ -32,7 +32,7 @@ test("Search Home displays interim words live and keeps the same green person / 
  const css=read("app/search/search-hudhud-live-words.css");
  assert.match(home,/setSearch\(correctedPreview\)/);
  assert.match(home,/setLiveTranscript\(spoken\)/);
- assert.match(home,/data-capture=\{listening\?"live":"ready"\}/);
+ assert.match(home,/data-capture=\{sessionListening\?"live":"ready"\}/);
  assert.match(home,/else greet\(\);/);
  assert.match(card,/shcInlineSpeech shcSpeakerUser/);
  assert.match(card,/shcLiveNarratedText/);
