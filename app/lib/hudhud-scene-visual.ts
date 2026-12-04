@@ -1,4 +1,5 @@
 import {HOME_GALLERY_PHOTOS,safeGalleryUrl,type GalleryPhoto} from "../search/search-home-gallery-data.ts";
+import {hudHudFamilyPhotoMetadataAllowed} from "./hudhud-family-visual-safety";
 import {HUDHUD_PUBLIC_PHOTO_TOPICS,hudHudPublicBeatFocus,hudHudDomesticBeatFocus} from "./hudhud-public-scene-topics.ts";
 import {hudHudNamedSceneSubject} from "./hudhud-scene-topics.ts";
 
@@ -233,7 +234,8 @@ export function safeHudHudSceneImage(result:unknown,query:string):{imageUrl:stri
  const image=result as Record<string,unknown>;
  const imageUrl=safeGalleryUrl(image.thumbnailUrl)||safeGalleryUrl(image.imageUrl);
  const pageUrl=safeGalleryUrl(image.pageUrl);
- if(!imageUrl||!pageUrl||typeof image.title!=="string"||typeof image.source!=="string")return null;
+ if(!imageUrl||!pageUrl||typeof image.title!=="string"||typeof image.source!=="string"||
+  !hudHudFamilyPhotoMetadataAllowed({title:image.title,source:image.source,imageUrl,pageUrl}))return null;
  const title=image.title.trim();
  if(title.length<4||STOCK_OR_WATERMARK.test(title+" "+image.source+" "+pageUrl+" "+imageUrl))return null;
  // Species validation must be exact. "Deer in the wild" never satisfies a
