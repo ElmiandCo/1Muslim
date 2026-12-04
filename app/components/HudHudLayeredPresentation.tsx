@@ -995,9 +995,9 @@ export default function HudHudLayeredPresentation({
      <strong>{line.profileAvatar?.displayName}</strong><small>Tap to edit your photo</small>
     </button>:
     mediaKind==="qibla"?<div className="hldCompass"><ProfileQiblaCompass/></div>:
-    mediaKind==="verse"&&verseData?<div className="hldQuranArt hudVersePresentation">
+    mediaKind==="verse"&&verseData?<div className={"hldQuranArt hudVersePresentation"+(staticHomeMedia?" hldQuranHomeArabic":"")}>
        <span className="hldQuranKicker">القرآن الكريم</span>
-       <HudHudVerseCard verseKey={verseData.key} verseData={verseData} href={"/quran-library?verse="+encodeURIComponent(verseData.key)} featured
+       <HudHudVerseCard verseKey={verseData.key} verseData={verseData} href={"/quran-library?verse="+encodeURIComponent(verseData.key)} featured arabicOnly={staticHomeMedia}
         spokenChars={scene?.kind==="verse"&&(storyboard?.playing||playbackPaused)?Math.max(0,storyboard?.activeChar??0):undefined}/>
       </div>:
     mediaKind==="map"?<div className="hldMap">
