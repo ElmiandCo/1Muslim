@@ -62,6 +62,8 @@ type Props={
   forceCommandCenter?:boolean;
   /** All Search Home media stays anchored; no magnetic controls for members or guests. */
   allowCardDrag?:boolean;
+  /** Browser microphone Allow/Cancel has completed; never start film under the permission sheet. */
+  introPermissionReady?:boolean;
   onPause?:()=>void;
   onPlayFrom?:(index:number)=>void;
   onSelectSlide?:(index:number)=>void;
@@ -109,7 +111,7 @@ function sceneIllustration(text:string){
  */
 export default function SearchHudHudCardStack({
  line=null,errorMessage="",dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",liveSecondWait=false,heardText="",playbackPaused=false,
- introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",editorial=false,forceCommandCenter=false,allowCardDrag=false,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia,onIdlePhotoQuery,onCommandCenterTap
+ introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia,onIdlePhotoQuery,onCommandCenterTap
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
  const [selectedPlan,setSelectedPlan]=useState(0);
@@ -685,7 +687,7 @@ export default function SearchHudHudCardStack({
        galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
      {/* The film belongs ONLY to the red-highlighted photo stage, above prices.
          The existing image is already rendered beneath the white clip. */}
-     {!hasReply&&!question.trim()&&!liveTranscript.trim()&&<SearchLandingVideoIntro/>}
+     {!hasReply&&!question.trim()&&!liveTranscript.trim()&&<SearchLandingVideoIntro permissionReady={introPermissionReady}/>}
      {allowCardDrag&&isAnswerMode&&pageCount>1&&<div className="shcGalleryControls">
        <div className="shcGalleryDots" aria-hidden="true">{Array.from({length:pageCount},(_,index)=><i key={index} className={galleryPage===index?"isActive":""}/>)}</div>
        <div className="shcGalleryButtons">

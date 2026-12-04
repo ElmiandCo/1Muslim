@@ -5,14 +5,14 @@ import styles from "./SearchLandingVideoIntro.module.css";
 
 const VIDEO_SRC="/videos/1muslim-live-hudhud-intro-v2.mp4";
 const INTRO_MS=5000;
+const FADE_MS=1000;
 type Phase="checking"|"playing"|"fading"|"done";
 
-/** 
- * The new five-second MP4 belongs only in HudHud's fixed Home media card.
- * It never covers the page, header, search, pricing, Command Center or Explore.
- * The original landing wordmark intro remains independently unchanged.
+/** The clip fills ONLY HudHud's existing Home media slot. The browser's
+ * microphone decision (Allow or Cancel) unlocks playback; the native
+ * permission sheet must never be covered or pre-empted by the intro.
  */
-export default function SearchLandingVideoIntro(){
+export default function SearchLandingVideoIntro({permissionReady=true}:{permissionReady?:boolean}){
  const [phase,setPhase]=useState<Phase>("checking");
  const [ready,setReady]=useState(false);
  const video=useRef<HTMLVideoElement|null>(null);
@@ -26,6 +26,7 @@ export default function SearchLandingVideoIntro(){
  },[]);
 
  useEffect(()=>{
+  if(!permissionReady||finished.current)return;
   const params=new URLSearchParams(window.location.search);
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const deepLink=Boolean(params.get("q")?.trim()||params.get("auth")||params.get("intro"));
@@ -33,31 +34,29 @@ export default function SearchLandingVideoIntro(){
 
   let begun=false;
   let watchdog:number|undefined;
+  let fadeTimer:number|undefined;
   const start=()=>{
-   if(begun||finished.current)return;
+   if(begun||finished.current||document.visibilityState!=="visible")return;
    begun=true;
    setReady(true);
    setPhase("playing");
+   // Some iOS versions delay video timeupdate; keep the one-second
+   // outgoing fade even when video time callbacks are sparse.
+   fadeTimer=window.setTimeout(()=>setPhase(old=>old==="playing"?"fading":old),INTRO_MS-FADE_MS);
    watchdog=window.setTimeout(finish,INTRO_MS+650);
   };
   const onVisibility=()=>{
    if(document.visibilityState!=="visible"){if(begun)finish();return;}
-   if(!begun)start();
+   start();
   };
-  // Interactions take precedence over the cinematic, and the existing
-  // underlying image is immediately available for the normal slideshow.
-  const dismiss=()=>finish();
-  window.addEventListener("pointerdown",dismiss,{capture:true,once:true,passive:true});
-  window.addEventListener("keydown",dismiss,{capture:true,once:true});
   document.addEventListener("visibilitychange",onVisibility);
-  if(document.visibilityState==="visible")start();
+  start();
   return()=>{
    if(watchdog!==undefined)window.clearTimeout(watchdog);
-   window.removeEventListener("pointerdown",dismiss,true);
-   window.removeEventListener("keydown",dismiss,true);
+   if(fadeTimer!==undefined)window.clearTimeout(fadeTimer);
    document.removeEventListener("visibilitychange",onVisibility);
   };
- },[finish]);
+ },[finish,permissionReady]);
 
  useEffect(()=>{
   if(phase!=="playing")return;
@@ -66,14 +65,15 @@ export default function SearchLandingVideoIntro(){
   void node.play().catch(()=>finish());
  },[phase,finish]);
 
- if(!ready||phase==="done")return null;
+ if(!permissionReady||!ready||phase==="done")return null;
  return <div className={styles.overlay+(phase==="fading"?" "+styles.fading:"")}
    aria-hidden="true" data-hudhud-photo-intro="1muslim-live-white-v2">
    <video ref={video} className={styles.video} src={VIDEO_SRC}
     muted autoPlay playsInline preload="auto" disablePictureInPicture
     controls={false} aria-hidden="true"
     onTimeUpdate={event=>{
-     if(event.currentTarget.currentTime>=4.35&&phase==="playing")setPhase("fading");
+     if(event.currentTarget.currentTime>=(INTRO_MS-FADE_MS)/1000&&phase==="playing")
+      setPhase("fading");
     }}
     onEnded={finish} onError={finish} onAbort={finish}
    />
