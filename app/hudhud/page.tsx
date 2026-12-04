@@ -1,6 +1,7 @@
 "use client";
 import "./hudhud.css";
 import "./hudhud-voice-cascade.css";
+import "./hudhud-immersive.css";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import HudHudFocusStage,{type HudHudLine,type HudHudStoryboardPlayback} from "./HudHudFocusStage";
 import HudHudImageStudio,{HudHudCreatedImageCard,type HudHudCreatedImage} from "../components/HudHudImageStudio";
