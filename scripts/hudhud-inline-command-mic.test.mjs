@@ -28,7 +28,7 @@ test("recognized user words replace the original prompt in-place, without second
  assert.match(card,/const interimWords=liveTranscript\.trim\(\)/);
  assert.match(card,/const showInlineVoice=/);
  assert.match(card,/const inlineVoiceText=interimWords\|\|\(listening\?/);
- assert.match(card,/showInlineVoice\?<div className="shcInlineSpeech"/);
+ assert.match(card,/showInlineVoice&&<div className="shcInlineSpeech"/);
  assert.match(card,/liveSecondWait\?hudHudGuestSecondWaitParts\(inlineVoiceText\)/);
  assert.match(card,/const idleCommand=commandCenter&&!hasReply/);
  assert.doesNotMatch(card,/shcSpeechTether/);
