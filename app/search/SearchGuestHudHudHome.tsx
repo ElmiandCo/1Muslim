@@ -147,8 +147,10 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
   return()=>registerMicToggle?.(null);
  },[registerMicToggle,dictation.toggle]);
  useEffect(()=>{
-  onMicStateChange?.(dictation.active,dictation.status);
- },[dictation.active,dictation.status,onMicStateChange]);
+  // Report the intentionally enabled session, not WebKit's 650ms
+  // recognition-chunk teardown. The parent mic indicator stays put.
+  onMicStateChange?.(dictation.sessionActive,dictation.status);
+ },[dictation.sessionActive,dictation.status,onMicStateChange]);
  const clearVoiceRequest=()=>{
   setVoiceRequest(null);
  };
@@ -237,9 +239,9 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
   <SearchHudHudCardStack line={line} freeLimitReached={freeLimitReached} privateConversation={isPersonalChat} question={!isPersonalChat&&(line||thinking||error)?visualQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
     speaking={speaking} preparing={thinking} playbackPaused={paused}
-    listening={dictation.active} liveTranscript={dictation.caption.visible?dictation.caption.text:""} heardText={activeVoice?.text||""} introPermissionReady={dictation.permissionResolved}
+    listening={dictation.sessionActive} liveTranscript={dictation.caption.visible?dictation.caption.text:""} heardText={activeVoice?.text||""} introPermissionReady={dictation.permissionResolved}
     liveSecondWait={dictation.caption.secondWait}
-    onCommandCenterTap={()=>{if(speaking||storyboard?.playing)stop();if(!dictation.active)dictation.toggle()}}
+    onCommandCenterTap={()=>{if(speaking||storyboard?.playing)stop();if(!dictation.sessionActive)dictation.toggle()}}
     forceCommandCenter allowCardDrag={false}
     editorial onPause={toggle} onStopForReset={stop} onReset={()=>{
      stop();lastLine.current=null;setLine(null);setStoryboard(null);
@@ -260,11 +262,11 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
     onIdlePhotoQuery={topic=>setVoiceRequest({text:topic,id:++voiceSequence.current,origin:requestId,kind:"search"})}
     introText="As-salamu alaykum! Hey, good to have you here. I'm HudHud. What's on your mind today?"/>
   <div className="dsGuestLiveVoice" role="group" aria-label="HudHud live speech input">
-   <button type="button" className={"dsGuestLiveMic"+(dictation.active?" isListening":"")}
-    onClick={dictation.toggle} aria-pressed={dictation.active}
-    aria-label={dictation.active?"Pause HudHud guest microphone":"Enable HudHud guest microphone"}
-    title={dictation.active?"Pause microphone":"Listen to my question"}>
-    <span aria-hidden="true">{dictation.active?"Ⅱ":"◉"}</span>
+   <button type="button" className={"dsGuestLiveMic"+(dictation.sessionActive?" isListening":"")}
+    onClick={dictation.toggle} aria-pressed={dictation.sessionActive}
+    aria-label={dictation.sessionActive?(dictation.reconnecting?"Pause HudHud guest microphone (reconnecting)":"Pause HudHud guest microphone"):"Enable HudHud guest microphone"}
+    title={dictation.sessionActive?(dictation.reconnecting?"Microphone reconnecting":"Pause microphone"):"Listen to my question"}>
+    <span aria-hidden="true">{dictation.sessionActive?"Ⅱ":"◉"}</span>
    </button>
    {dictation.status&&<span className="dsGuestLiveVoiceStatus" role="status">{dictation.status}</span>}
   </div>
