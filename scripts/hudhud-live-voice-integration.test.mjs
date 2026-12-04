@@ -90,3 +90,18 @@ test("guest recognizer commits 'submit this' from only an uncommitted draft",()=
  assert.match(guest,/hudHudAdaptiveSubmitPauseMs\(/);
  assert.doesNotMatch(guest,/stable\?1100:1600/);
 });
+
+test("the real narrated barge-in callback never cuts speech for red or benign query",()=>{
+ const member=read("app/search/SearchMemberHome.tsx");
+ const start=member.indexOf("onUtterance:words=>");
+ assert.ok(start>0);
+ const end=member.indexOf(" const submit=(e:FormEvent<HTMLFormElement>)",start);
+ assert.ok(end>start);
+ const block=member.slice(start,end);
+ assert.match(block,/const action=hudHudVoiceFloorAction\(words\)/);
+ assert.match(block,/if\(action==="yield-now"\|\|hudHudQuietInterrupt\(words\)\)\{/);
+ assert.match(block,/if\(speechActive\.current&&action==="finish-sentence"\)\{/);
+ assert.match(block,/queuedVoiceTurn\.current=\{question:query,mode:"hudhud"\};return/);
+ assert.match(block,/if\(!query\)\{setSearch\(""\);return\}/);
+ assert.doesNotMatch(block,/onUtterance:words=>\{[\s\S]{0,140}stopAudio\(\)/);
+});
