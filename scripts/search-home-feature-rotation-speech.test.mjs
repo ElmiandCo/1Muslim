@@ -58,7 +58,9 @@ test("member's interim words appear IN the Command Center without a second bubbl
  assert.match(card,/const interimWords=liveTranscript\.trim\(\)/);
  assert.match(card,/const showInlineVoice=/);
  assert.match(card,/className="shcInlineSpeech shcSpeakerUser"/);
- assert.match(card,/\{showInlineVoice&&<div className="shcInlineSpeech shcSpeakerUser"/);
+ // Only UNEXPIRED current speech renders; archival words stay in the lower review.
+ assert.match(card,/\{showInlineVoice&&liveTopWords\.length>0&&<div className="shcInlineSpeech shcSpeakerUser"/);
+ assert.match(card,/hudHudUnexpiredTopWords\(userWordTrail,topWordFirstSeen.current,now\)/);
  assert.match(card,/\{showingOffer\?/);
  assert.match(card,/inlineVoiceText/);
  assert.match(css,/\.shcInlineSpeechLabel/);
