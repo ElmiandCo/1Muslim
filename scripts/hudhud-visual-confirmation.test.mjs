@@ -62,3 +62,20 @@ test('speech-boundary captions use one or two words, never leak the whole senten
  assert.equal(hudHudTwoWordCaption('',999),'');
  assert.equal(hudHudTwoWordCaption(text,NaN),'');
 });
+
+test('a mid-speech change of subject never confirms the stale cat or mixed cat-plus-Egypt request',()=>{
+ const cases=[
+   'OK can we see photos of a cat Actually I wanna see Egypt',
+   'Can we see photos of a cat. Actually can we see photos of Egypt?',
+   'Could you show me images of a cat No wait show me pictures of Egypt',
+ ];
+ for(const raw of cases){
+  const proposal=hudHudVisualConfirmationProposal(raw);
+  // An explicit corrected image command goes to the normal search route,
+  // rather than triggering the previous cat confirmation.
+  assert.equal(proposal,null,raw);
+ }
+ const original=hudHudVisualConfirmationProposal('Can we see photos of a cat?');
+ assert.ok(original);
+ assert.deepEqual(hudHudVisualConfirmationFollowup(original,'Actually I wanna see Egypt'),{kind:'new-turn'});
+});
