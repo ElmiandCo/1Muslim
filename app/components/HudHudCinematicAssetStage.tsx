@@ -88,6 +88,8 @@ export default function HudHudCinematicAssetStage({
         onEnded={onEnded} onError={()=>setBlocked(true)}/>:
        stillSrc?<img className="hudCinemaVisual" src={stillSrc} alt={visible.alt} loading="eager"/>:
         <span className="hudCinemaUnavailable">{visible.alt} — motion unavailable</span>}
+      <a className="hudCinemaCredit" href={visible.sourcePage} target="_blank" rel="noopener noreferrer"
+        aria-label={"Media source and credit: "+visible.credit}>{visible.credit}</a>
     </div>}
  </div>;
 }
