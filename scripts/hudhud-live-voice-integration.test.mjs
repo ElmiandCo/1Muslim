@@ -1,0 +1,50 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {hudHudVoiceFloorAction,hudHudAdaptiveSubmitPauseMs,
+ hudHudNaturalMediaIntro} from "../app/lib/hudhud-natural-voice-guidance.ts";
+import {hudHudLiveColorCue} from "../app/lib/hudhud-live-color-intent.ts";
+const read=(path)=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+test("actual guest/member Home presentation mounts the ONE local, held color stage",()=>{
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ assert.match(card,/import HudHudLiveColorStage from/);
+ assert.match(card,/hudHudLiveColorCue\(liveTranscript\)/);
+ assert.match(card,/<HudHudLiveColorStage cue=\{liveColorCue\}/);
+ assert.match(card,/onExplore=\{name=>onIdlePhotoQuery\("Tell me about the color "\+name\)\}/);
+ const member=read("app/search/SearchMemberHome.tsx");
+ const guest=read("app/search/SearchGuestHudHudHome.tsx");
+ assert.match(member,/<SearchHudHudCardStack /);
+ assert.match(guest,/<SearchHudHudCardStack /);
+ assert.match(member,/liveTranscript=\{liveTranscript\}/);
+ assert.match(guest,/liveTranscript=\{dictation\.caption\.visible/);
+});
+test("member foreground recognizer previews color while speech finishes; explicit stop yields immediately",()=>{
+ const home=read("app/search/SearchMemberHome.tsx");
+ assert.match(home,/hudHudVoiceFloorAction\(spoken\)==="yield-now"/);
+ assert.doesNotMatch(home,/speechActive\.current&&decision\.kind!=="idle"\)stopAudio\(\)/);
+ assert.match(home,/hudHudAdaptiveSubmitPauseMs\(/);
+ assert.match(home,/hudHudVoiceCommitPending\(raw,pendingRecognizedDraft\)/);
+ assert.match(home,/hudHudVoiceCommitPending\(spoken,pendingRecognizedDraft\)/);
+ assert.equal(hudHudVoiceFloorAction("red red red"),"keep-sentence");
+ assert.equal(hudHudVoiceFloorAction("wait wait wait"),"yield-now");
+ assert.equal(hudHudLiveColorCue("show me the color black")?.hex,"#000000");
+ assert.equal(hudHudAdaptiveSubmitPauseMs({words:70}),3000);
+});
+test("narration and captured speech have separate readable colors while both remain visible",()=>{
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/hudhud-live-voice-command.css");
+ assert.match(card,/showInlineVoice&&<div className="shcInlineSpeech"/);
+ assert.match(card,/showingOffer\?<div className="shcAccessGuide"/);
+ assert.match(card,/setCommandHeight\(current=>Math\.max\(current,/);
+ assert.match(css,/\.shcInlineSpeech p\{[\s\S]*?color:#1765d1!important/);
+ assert.match(css,/\.shcLiveNarratedText,[\s\S]*?color:#147744!important/);
+ assert.match(css,/font-size:clamp\(19px,3vw,24px\)!important/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+});
+test("verified image storyboard never says 'Here is whale' or 'Here is photos'",()=>{
+ const storyboard=read("app/lib/hudhud-storyboard.ts");
+ assert.match(storyboard,/hudHudNaturalMediaIntro\(/);
+ assert.doesNotMatch(storyboard,/narration:"Here is "\+spokenSubject/);
+ assert.equal(hudHudNaturalMediaIntro("featured","whale"),"Here's a photo of a whale.");
+ assert.equal(hudHudNaturalMediaIntro("gallery","photos of cats"),"Here are photos of cats.");
+});
