@@ -8,6 +8,7 @@ import {getPrefetchedMemberResults,prefetchMemberResults,type MemberWebSearchRes
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import SearchHudHudCardStack from "./SearchHudHudCardStack";
 import SearchHomeTopResults from "./SearchHomeTopResults";
+import {hudHudAnswerVisibleScene} from "../lib/hudhud-live-screen-context";
 
 type Props={question:string;requestId:number;voiceOn:boolean;onOpenResults:(query:string)=>void;
  onVoiceQuestion?:(text:string)=>void;
@@ -145,6 +146,18 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  useEffect(()=>{
   const q=activeQuestion.trim();
   if(!q){stop();setLine(null);setStoryboard(null);setWebData(null);setError("");setThinking(false);return}
+  // This is an on-screen reference, not a research request. Answer the
+  // already displayed source title immediately, while keeping its photo.
+  const shown=hudHudAnswerVisibleScene(q);
+  if(shown){
+   stop();setError("");setThinking(false);setWebData(null);
+   const photo=shown.photo;
+   const images=photo?[{title:photo.title,imageUrl:photo.imageUrl,
+    thumbnailUrl:photo.imageUrl,pageUrl:photo.pageUrl,source:photo.source}]:[];
+   const next:HudHudLine={role:"assistant",content:shown.answer,images};
+   lastLine.current=next;setLine(next);void play(next);
+   return;
+  }
   const controller=new AbortController();
   let active=true;
   stop();setError("");setThinking(true);setWebData(null);
