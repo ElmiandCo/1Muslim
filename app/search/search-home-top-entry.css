@@ -1,0 +1,16 @@
+/* A single soft top-edge spring in the FINAL 260ms of the 1s Home
+ * scroll. The header, not the independently draggable cards, responds. */
+.smhPage.dsHomeMode[data-home-top-settle="true"] .smhHeader{
+ animation:smhTopEdgeSettle 220ms cubic-bezier(.2,.84,.25,1) both;
+}
+@keyframes smhTopEdgeSettle{
+ 0%{transform:translate3d(0,0,0)}
+ 42%{transform:translate3d(0,-6px,0)}
+ 74%{transform:translate3d(0,2px,0)}
+ 100%{transform:translate3d(0,0,0)}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.dsHomeMode[data-home-top-settle="true"] .smhHeader{
+  animation:none!important;transform:none!important;
+ }
+}

@@ -2,6 +2,8 @@
 
 import {useEffect,useRef,useState,type KeyboardEvent,type PointerEvent} from "react";
 import styles from "./SearchDraggableDisplayName.module.css";
+import {useSearchHomeTopEntry} from "./useSearchHomeTopEntry";
+import "./search-home-top-entry.css";
 
 type Layout={x:number;y:number;size:number};
 type Point={x:number;y:number};
@@ -27,6 +29,8 @@ const clamp=(value:number,min:number,max:number)=>Math.min(max,Math.max(min,valu
 export default function SearchDraggableDisplayName({
  memberId,displayName,visibleName,showHudLabel,onEdit
 }:Props){
+ // This signed-in Home-only host avoids overlapping active intro/voice PRs.
+ useSearchHomeTopEntry(true);
  const zone=useRef<HTMLDivElement>(null);
  const name=useRef<HTMLButtonElement>(null);
  const touches=useRef<Map<number,Point>>(new Map());
