@@ -339,7 +339,7 @@
  .hldDeck[data-static-home-media="true"][data-media="verse"] .hldQuranHomeArabic{
  background:#fff!important;
  color:#101820!important;
- display:flex!important;justify-content:center!important;align-items:center!important;
+ display:flex!important;justify-content:safe center!important;align-items:center!important;
  min-height:0!important;width:100%!important;height:100%!important;
  padding:28px clamp(14px,4vw,42px) 83px!important;
  overflow-x:hidden!important;overflow-y:auto!important;
