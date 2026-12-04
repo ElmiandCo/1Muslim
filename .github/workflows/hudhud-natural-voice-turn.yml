@@ -6,7 +6,7 @@ on:
     paths:
       - app/lib/hudhud-voice-turn.ts
       - app/lib/hudhud-voice-turn-coordinator.ts
-      - scripts/hudhud-voice-turn.test.mjs scripts/hudhud-voice-turn-coordinator.test.mjs
+      - scripts/hudhud-voice-turn.test.mjs
       - scripts/hudhud-voice-turn-coordinator.test.mjs
       - .github/workflows/hudhud-natural-voice-turn.yml
 permissions:
@@ -19,5 +19,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Test real interruption, topic switch and pending submission intent
-        run: node --experimental-strip-types --test scripts/hudhud-voice-turn.test.mjs
+      - name: Test interrupt, new-topic draft, deduplicated send and stale media cancellation
+        run: node --experimental-strip-types --test scripts/hudhud-voice-turn.test.mjs scripts/hudhud-voice-turn-coordinator.test.mjs
