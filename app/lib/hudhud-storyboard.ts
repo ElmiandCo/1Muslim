@@ -1,4 +1,5 @@
 import type {HudHudLine,HudHudImage,HudHudMatch} from "../hudhud/HudHudFocusStage";
+import {hudHudFamilyPhotoMetadataAllowed,hudHudConversationNeedsNoWebPhotos} from "./hudhud-family-visual-safety";
 import {hudHudSlideWindow,selectHudHudNarrationBeats} from "./hudhud-slide-timeline.ts";
 import {planHudHudCinematicPassages,hudHudCinematicRecapImages,
  type HudHudCinematicAct} from "./hudhud-cinematic-acts.ts";
@@ -179,8 +180,11 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
  // provider are displayed. One featured photo opens the response; the final
  // gallery stays on screen instead of a large, redundant "Swipe to see more"
  // text scene. No invented or AI-generated replacement images.
- const verifiedImages=(line.images||[]).slice(0,15).filter((image):image is HudHudImage=>
+ const verifiedImages=(hudHudConversationNeedsNoWebPhotos(
+  line.presentation?.kind==="image"?line.presentation.query:line.content)?[]:line.images||[])
+  .slice(0,15).filter((image):image is HudHudImage=>
   Boolean(image&&https(image.imageUrl)&&https(image.thumbnailUrl)&&https(image.pageUrl)
+   &&hudHudFamilyPhotoMetadataAllowed(image)
    &&typeof image.title==="string"&&typeof image.source==="string"));
  if(verifiedImages.length){
   // The opening photo stays factual; follow-ups are short and relevant, not
