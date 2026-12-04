@@ -217,6 +217,7 @@ function HudHudPageInner(){
  const voiceBeatTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const [exiting,setExiting]=useState(false);
  const [touchStart,setTouchStart]=useState<{x:number;y:number}|null>(null);
+ const immersiveGesture=useRef<{id:number;x:number;y:number;moved:boolean}|null>(null);
  const [focused,setFocused]=useState(false);
  const [queryContext,setQueryContext]=useState("");
  const [viewport,setViewport]=useState<{height:number;keyboardLift:number}|null>(null);
@@ -910,6 +911,58 @@ function HudHudPageInner(){
   return()=>clearTimeout(timer);
  },[autoListening,micPaused,micAccess,audioCooldown,pageVisible,listening,busy,speaking,speechPending,
     exhausted,focused,exiting,menuOpen,settingsOpen,draft,startVoice]);
+ /** Gesture-first, no-button HudHud welcome. Direct style updates avoid rerendering
+  * audio/search components on every pointer frame. The water and particles
+  * move within bounded parallax, then glide back on release. */
+ const gestureReset=(surface:HTMLElement)=>{
+  immersiveGesture.current=null;
+  surface.dataset.hudDragging="false";
+  const scene=surface.parentElement;
+  if(scene){scene.style.setProperty("--hud-pan-x","0px");scene.style.setProperty("--hud-pan-y","0px")}
+ };
+ const gestureSpeak=()=>{
+  if(micAccess==="denied"||micAccess==="needs-tap"){void requestMicrophonePermission();return}
+  startVoice("manual");
+ };
+ const gestureDown=(event:import("react").PointerEvent<HTMLDivElement>)=>{
+  if(event.button!==0||busy||lines.length||createdImage)return;
+  immersiveGesture.current={id:event.pointerId,x:event.clientX,y:event.clientY,moved:false};
+  try{event.currentTarget.setPointerCapture(event.pointerId)}catch{}
+  const rect=event.currentTarget.getBoundingClientRect();
+  event.currentTarget.style.setProperty("--hud-touch-x",((event.clientX-rect.left)/rect.width*100).toFixed(2)+"%");
+  event.currentTarget.style.setProperty("--hud-touch-y",((event.clientY-rect.top)/rect.height*100).toFixed(2)+"%");
+ };
+ const gestureMove=(event:import("react").PointerEvent<HTMLDivElement>)=>{
+  const start=immersiveGesture.current;
+  if(!start||start.id!==event.pointerId)return;
+  const dx=event.clientX-start.x,dy=event.clientY-start.y;
+  if(Math.hypot(dx,dy)>11)start.moved=true;
+  const surface=event.currentTarget;
+  const scene=surface.parentElement;
+  if(!scene)return;
+  const bound=(n:number)=>Math.max(-54,Math.min(54,n));
+  surface.dataset.hudDragging=start.moved?"true":"false";
+  scene.style.setProperty("--hud-pan-x",bound(dx*.39).toFixed(1)+"px");
+  scene.style.setProperty("--hud-pan-y",bound(dy*.27).toFixed(1)+"px");
+  const rect=surface.getBoundingClientRect();
+  surface.style.setProperty("--hud-touch-x",((event.clientX-rect.left)/rect.width*100).toFixed(2)+"%");
+  surface.style.setProperty("--hud-touch-y",((event.clientY-rect.top)/rect.height*100).toFixed(2)+"%");
+ };
+ const gestureUp=(event:import("react").PointerEvent<HTMLDivElement>)=>{
+  const gesture=immersiveGesture.current;
+  if(!gesture||gesture.id!==event.pointerId)return;
+  const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y;
+  const drag=gesture.moved||Math.hypot(dx,dy)>11;
+  const surface=event.currentTarget;
+  gestureReset(surface);
+  try{surface.releasePointerCapture(event.pointerId)}catch{}
+  // Deliberate edge swipe remains a way out when visible buttons are absent.
+  if(drag){if(gesture.x<window.innerWidth*.13&&dx< -145&&Math.abs(dy)<65)close();return}
+  surface.dataset.hudRipple="true";
+  window.setTimeout(()=>{if(surface.isConnected)delete surface.dataset.hudRipple},850);
+  gestureSpeak();
+ };
+
  const close=()=>{
   if(exiting)return;
   // A hard replacement on iPhone avoids getting stuck inside a fixed
@@ -923,14 +976,14 @@ function HudHudPageInner(){
 
  return <main onTouchStart={event=>{
     const t=event.target as HTMLElement;
-    if(t.closest("input,textarea,button,.hudFocusSurface,.hudHistoryOverlay,.hudMatches,.hudDrawer,.hudActionPop"))return;
+    if(t.closest("input,textarea,button,.hudGestureSurface,.hudFocusSurface,.hudHistoryOverlay,.hudMatches,.hudDrawer,.hudActionPop"))return;
     setTouchStart({x:event.touches[0]?.clientX||0,y:event.touches[0]?.clientY||0});
    }} onTouchEnd={event=>{
     if(!touchStart)return;
     const dx=(event.changedTouches[0]?.clientX||0)-touchStart.x;
     const dy=(event.changedTouches[0]?.clientY||0)-touchStart.y;
     setTouchStart(null);if(dx< -100&&Math.abs(dy)<65)close();
-   }} className={"hudPage"+(exiting?" hudExiting":"")+(speaking?" hudSpeaking":"")+(voiceBeat?" hudVoiceBeat":"")+(focused?" hudTyping":"")+(listening?" hudListening":"")+(busy?" hudThinking":"")+(viewport?.keyboardLift?" hudKeyboardOpen":"")} style={viewport?{height:viewport.height,top:0,"--hudKeyboardLift":viewport.keyboardLift+"px"} as CSSProperties:undefined} aria-label="HudHud chat">
+   }} className={"hudPage hudImmersive"+(exiting?" hudExiting":"")+(speaking?" hudSpeaking":"")+(voiceBeat?" hudVoiceBeat":"")+(focused?" hudTyping":"")+(listening?" hudListening":"")+(busy?" hudThinking":"")+(viewport?.keyboardLift?" hudKeyboardOpen":"")} style={viewport?{height:viewport.height,top:0,"--hudKeyboardLift":viewport.keyboardLift+"px"} as CSSProperties:undefined} aria-label="HudHud chat">
   <header className="hudHeader">
    <div className="hudBrandSlot">
     <button className="hudBackBrand" type="button" aria-label="Return to previous page" onClick={close}><AnimatedMuslimBrand/><span className="hudBrandSuffix">.Live</span></button>
@@ -951,7 +1004,16 @@ function HudHudPageInner(){
 
   <section className={"hudMain"+(lines.length?" hudHasChat":"")} aria-label="Conversation">
    <HudHudPresentationAtmosphere/>
-   {!createdImage&&<HudHudWelcome/>}
+   {!lines.length&&!busy&&!createdImage&&<div className="hudGestureSurface" tabIndex={0}
+     role="button" aria-label="Tap to speak with HudHud. Drag to move the water and particles. Swipe from the left edge to return to Search."
+     data-hud-dragging="false" onPointerDown={gestureDown} onPointerMove={gestureMove}
+     onPointerUp={gestureUp} onPointerCancel={event=>gestureReset(event.currentTarget)}
+     onKeyDown={event=>{
+      if(event.key==="Enter"||event.key===" "){event.preventDefault();gestureSpeak()}
+      if(event.key==="Escape"){event.preventDefault();close()}
+     }}/>}
+   {!lines.length&&!busy&&!createdImage&&<span className="hudImmersiveHint" aria-hidden="true">TAP TO SPEAK <span>·</span> DRAG TO EXPLORE</span>}
+   {!createdImage&&<HudHudWelcome/>
    {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{
     studioMicPausedBefore.current=micPaused;setMicPaused(true);setImageStudioPrompt(createdImage.prompt);
    }}/>}
@@ -997,8 +1059,8 @@ function HudHudPageInner(){
     {(listening||Boolean(liveTranscript.trim()))&&<span className="hudSpeechCascade hudCascadeAbove" aria-hidden="true">I'm listening <span>{liveTranscript.trim().split(/\s+/).slice(-6).join(" ")}</span></span>}
     <div className={"hudInputPill"+(composerExpanded?" hudInputExpanded":"")}>
      <button className="hudPlus" type="button" aria-label="More HudHud actions" aria-expanded={actionsOpen} onClick={()=>setActionsOpen(!actionsOpen)}><Glyph name="plus"/></button>
-     <textarea ref={input} rows={1} inputMode="text" value={draft} maxLength={HUDHUD_MAX_INPUT_CHARS} autoComplete="off" aria-label="Ask HudHud" placeholder={exhausted?"Type a navigation command or exit":"Ask HudHud"} onFocus={()=>{setFocused(true);if(autoListening&&!micPaused&&micAccess==="granted")window.setTimeout(()=>startVoice("auto"),0)}} onBlur={()=>setFocused(false)} onChange={event=>setDraft(limitHudHudInput(event.target.value))}
-      onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing&&window.matchMedia("(hover: hover) and (pointer: fine)").matches){event.preventDefault();void ask()}}}
+     <textarea ref={input} rows={1} inputMode="text" enterKeyHint="send" value={draft} maxLength={HUDHUD_MAX_INPUT_CHARS} autoComplete="off" aria-label="Ask HudHud" placeholder={exhausted?"Type a navigation command or exit":"Ask HudHud"} onFocus={()=>{setFocused(true);if(autoListening&&!micPaused&&micAccess==="granted")window.setTimeout(()=>startVoice("auto"),0)}} onBlur={()=>setFocused(false)} onChange={event=>setDraft(limitHudHudInput(event.target.value))}
+      onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();void ask()}}}
       aria-busy={busy}/>
     </div>
     {draft.trim()?<button className="hudMic hudSend" aria-label={exhausted?"Submit typed navigation command":"Send question"} type="submit" disabled={busy}><Glyph name="send"/></button>:<button className={"hudMic"+(listening?" isActive":"")} type="button" aria-label={listening?"Pause HudHud listening":micPaused?"Resume HudHud listening":"Start listening"} aria-pressed={listening} onClick={()=>startVoice("manual")} disabled={busy||exhausted}><Glyph name="mic"/></button>}
