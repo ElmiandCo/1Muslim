@@ -264,3 +264,86 @@
 @media(prefers-reduced-motion:reduce){
  .smhPage.smhEditorialFit .shcPreviewFlowClearance{transition:none!important}
 }
+
+/* STABLE HOME STACK PARITY — the FIRST screenshot is the contract.
+ * Keep ONE identical hero, ONE empty/preview navigator row, ONE price row,
+ * then the Command Center in normal page flow. The earlier implementation
+ * allocated 200px for NEXT SCENES even when zero preview cards existed and
+ * changed the media sizing when an answer was rendered. Do not change stage
+ * geometry as a function of talking, loading, or final narration state.
+ * Shared guest/member Search Home only; other routes and verse cards retain
+ * their original layouts. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:not(:has(.hldDeck:is([data-media="verse"],[data-media="qibla"],[data-media="map"],[data-media="video"],[data-media="avatar"],[data-media="gallery"]))){
+ --shc-home-hero-height:max(190px,calc(clamp(465px,70svh,665px) - 306px));
+ --shc-filmstrip-space:64px;
+ --shc-static-bottom:148px!important; /* middle 64 + price 64 + gaps 20 */
+ height:max(338px,calc(clamp(465px,70svh,665px) - 158px))!important;
+ min-height:338px!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:not(:has(.hldDeck:is([data-media="verse"],[data-media="qibla"],[data-media="map"],[data-media="video"],[data-media="avatar"],[data-media="gallery"])))>.shcStack{
+ grid-template-rows:minmax(190px,1fr) 64px 64px!important;
+ gap:10px!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:not(:has(.hldDeck:is([data-media="verse"],[data-media="qibla"],[data-media="map"],[data-media="video"],[data-media="avatar"],[data-media="gallery"])))>.shcStack>.shcTierChooser{
+ grid-row:3!important;
+}
+/* Only real sourced next-slide thumbnails earn a 200px second track.
+ * The extra 136px is EXACTLY 200px minus the original 64px empty gap.
+ * Hero image height does not change by even one pixel. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:not(:has(.hldDeck:is([data-media="verse"],[data-media="qibla"],[data-media="map"],[data-media="video"],[data-media="avatar"],[data-media="gallery"]))):has(.hldDeck:is([data-media="none"],[data-media="photo"],[data-media="topic"],[data-media="generated"])):has(.hldInlinePhotoSection){
+ --shc-filmstrip-space:200px;
+ --shc-static-bottom:284px!important;
+ height:calc(max(338px,clamp(465px,70svh,665px) - 158px) + 136px)!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:not(:has(.hldDeck:is([data-media="verse"],[data-media="qibla"],[data-media="map"],[data-media="video"],[data-media="avatar"],[data-media="gallery"]))):has(.hldInlinePhotoSection)>.shcStack{
+ grid-template-rows:minmax(190px,1fr) 200px 64px!important;
+}
+/* Competing 69%/70% mobile photo dimensions and auto-resizing cannot
+ * shrink the answer image: it fills the same first-row pixels as the idle
+ * Search Home photo even if the source happens to be extremely wide. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:not(:has(.hldDeck:is([data-media="verse"],[data-media="qibla"],[data-media="map"],[data-media="video"],[data-media="avatar"],[data-media="gallery"])))
+ .hldDeck[data-static-home-media="true"]:is([data-media="photo"],[data-media="topic"],[data-media="generated"]) .hldMedia{
+ height:var(--shc-home-hero-height)!important;
+ min-height:0!important;max-height:none!important;
+ top:0!important;left:0!important;right:0!important;width:100%!important;
+}
+/* Fill the photo frame rather than letterboxing a 16:9 source to a
+ * visibly shorter strip; generated artwork remains fully contained. */
+.smhPage.smhEditorialFit .shcStableRoot[data-docked-command="true"]
+ .hldDeck[data-static-home-media="true"][data-media="photo"] .hldPhotoCrossfade :is(.hldPhotoCurrent,.hldPhotoPrevious){
+ width:100%!important;height:100%!important;
+ object-fit:cover!important;object-position:center!important;
+}
+/* The separately mounted Command Center is the only narrated transcript.
+ * When no preview thumbnails exist, the old floating image text is a
+ * duplicate and must not overlap the prices or steal touch gestures. */
+.smhPage.smhEditorialFit .shcStableRoot[data-docked-command="true"][data-command-passage="true"][data-presenting="true"]:not(:has(.hldInlinePhotoSection))
+ .hldDeck[data-static-home-media="true"]:is([data-media="photo"],[data-media="topic"],[data-media="generated"]) .hldText{
+ display:none!important;visibility:hidden!important;pointer-events:none!important;
+}
+@media(max-width:650px){
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:not(:has(.hldDeck:is([data-media="verse"],[data-media="qibla"],[data-media="map"],[data-media="video"],[data-media="avatar"],[data-media="gallery"]))){
+  --shc-home-hero-height:calc(clamp(452px,70svh,605px) - 288px);
+  --shc-filmstrip-space:62px;
+  --shc-static-bottom:142px!important; /* gap 62 + price 62 + two 9px gutters */
+  height:calc(clamp(452px,70svh,605px) - 146px)!important;
+  min-height:306px!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:not(:has(.hldDeck:is([data-media="verse"],[data-media="qibla"],[data-media="map"],[data-media="video"],[data-media="avatar"],[data-media="gallery"])))>.shcStack{
+  grid-template-rows:minmax(160px,1fr) 62px 62px!important;
+  gap:9px!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:not(:has(.hldDeck:is([data-media="verse"],[data-media="qibla"],[data-media="map"],[data-media="video"],[data-media="avatar"],[data-media="gallery"]))):has(.hldDeck:is([data-media="none"],[data-media="photo"],[data-media="topic"],[data-media="generated"])):has(.hldInlinePhotoSection){
+  --shc-filmstrip-space:200px;
+  --shc-static-bottom:280px!important;
+  height:calc(clamp(452px,70svh,605px) - 8px)!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:not(:has(.hldDeck:is([data-media="verse"],[data-media="qibla"],[data-media="map"],[data-media="video"],[data-media="avatar"],[data-media="gallery"]))):has(.hldInlinePhotoSection)>.shcStack{
+  grid-template-rows:minmax(160px,1fr) 200px 62px!important;
+ }
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhEditorialFit .shcStableRoot[data-docked-command="true"]{
+  transition:none!important;
+ }
+}
