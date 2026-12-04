@@ -19,6 +19,7 @@ import HudHudPillarStage from "./HudHudPillarStage";
 import {hudHudPillarCard} from "../lib/hudhud-pillar-card";
 import {planHudHudMedia,describeHudHudMedia} from "../lib/hudhud-media-director";
 import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
+import {rankHudHudBeatPhotos,buildHudHudFilmstrip} from "../lib/hudhud-smart-photo-filmstrip";
 import {buildHudHudSceneVisuals,hudHudPhotoMatchesBeatCategory} from "../lib/hudhud-scene-visual";
 import {hudHudNamedSceneSubject,hudHudNamedSceneTopics,hudHudPublicMediaSubject} from "../lib/hudhud-scene-topics";
 import {hudHudScreenMediaSeries} from "../lib/hudhud-screen-media";
@@ -124,7 +125,8 @@ export default function HudHudLayeredPresentation({
   hudHudPhotoIsRelevant(item.title,question,"")).length;
  const searchedPhotos=useHudHudTopicImages(privateConversation?"private":question,
   privateConversation?"":line.content,
-  privateConversation||matchingProvidedImages>=3&&mediaPlan.keywordCues.length<=1);
+  privateConversation||matchingProvidedImages>=3&&mediaPlan.keywordCues.length<=1,
+  staticHomeMedia?10:0);
  // Personal, local-only "not relevant" feedback; do not upload a user's
  // browsing history or send an unreviewed photo back to image search.
  const [rejectedPhotoUrls,setRejectedPhotoUrls]=useState<string[]>([]);
@@ -169,7 +171,8 @@ export default function HudHudLayeredPresentation({
        scenes.some(part=>hudHudPhotoIsRelevant(photo.title,visualQuestion,part.narration)))||
      !hudHudApprovedPlaceVisual(src,visualQuestion,line.content,photo.pageUrl))return false;
     seen.add(photo.imageUrl);return true;
-   }).slice(0,Math.max(mediaPlan.photoTarget||3,Math.min(15,line.images?.length||0)));
+   }).slice(0,Math.min(30,Math.max(staticHomeMedia?10:3,mediaPlan.photoTarget||3,
+     Math.min(15,line.images?.length||0))));
  },[line.images,searchedPhotos,mediaPlan.photoTarget,mediaPlan.keywordCues,visualQuestion,line.content,sceneTopics,scenes,rejectedPhotoUrls,failedPhotoUrls]);
  const [photoPage,setPhotoPage]=useState(0);
  const [showMediaInfo,setShowMediaInfo]=useState(false);
@@ -277,15 +280,16 @@ export default function HudHudLayeredPresentation({
    const first=part.kind==="image"||part.kind==="image-expanded"?part.image:
     part.kind==="gallery"?part.images[0]:null;
    const matching=selectHudHudScenePhoto(mediaPhotos,beat,visualQuestion);
-   const rotated=mediaPhotos.length?
-    [...mediaPhotos.slice(index%mediaPhotos.length),...mediaPhotos.slice(0,index%mediaPhotos.length)]:[];
+   // Relevance to this exact sentence outranks provider order and old
+   // modulo rotation; exact-title captions win before generic stock galleries.
+   const ranked=rankHudHudBeatPhotos(mediaPhotos,beat,visualQuestion);
    // Every bullet/passage receives its OWN category. Reject a car during a
    // money bullet, a dog during a cat bullet, or the preceding landmark.
-   const candidates=[first,matching,...rotated].filter(item=>
+   const candidates=rankHudHudBeatPhotos([first,matching,...ranked].filter(item=>
     Boolean(item&&hudHudPhotoIsRelevant(item.title,visualQuestion,beat)&&
      hudHudCarBrandMatches(item.title,beat)&&
      (screenPosterStory||hudHudPhotoMatchesBeatCategory(item.title,topical?.topic||"unmatched"))&&
-     (!named||hudHudSourceMatchesSubject(item.title,named))));
+     (!named||hudHudSourceMatchesSubject(item.title,named)))),beat,visualQuestion);
    const fresh=candidates.filter(item=>{
     if(!item)return false;
     const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl("thumbnailUrl" in item?item.thumbnailUrl:null);
@@ -313,7 +317,10 @@ export default function HudHudLayeredPresentation({
    const curated=topical?.photo;
    const url=curated&&safeGalleryUrl(curated.imageUrl);
    if(url&&!used.has(url)&&!blockedPhotos.has(url)&&
-    (screenPosterStory||hudHudPhotoMatchesBeatCategory(curated.title,topical?.topic||"unmatched"))){
+    (screenPosterStory||hudHudPhotoMatchesBeatCategory(curated.title,topical?.topic||"unmatched"))&&
+    (!named||hudHudSourceMatchesSubject(curated.title,named))&&
+    hudHudPhotoIsRelevant(curated.title,visualQuestion,beat)&&
+    hudHudCarBrandMatches(curated.title,beat)){
     used.add(url);
     return {src:url,title:curated.title,source:curated.source};
    }
@@ -358,11 +365,11 @@ export default function HudHudLayeredPresentation({
   const named=hudHudNamedSceneSubject(beat);
   const primary=perScenePhotos[visualIndex];
   const beatCategory=sceneVisualTopics[visualIndex]?.topic||"unmatched";
-  const candidates=mediaPhotos.filter(item=>(
+  const candidates=rankHudHudBeatPhotos(mediaPhotos.filter(item=>(
     (!named||hudHudSourceMatchesSubject(item.title,named))&&
     (screenPosterStory||hudHudPhotoMatchesBeatCategory(item.title,beatCategory))&&
     hudHudPhotoIsRelevant(item.title,visualQuestion,beat)&&
-    hudHudCarBrandMatches(item.title,beat)))
+    hudHudCarBrandMatches(item.title,beat))),beat,visualQuestion)
    .map(item=>({src:safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl)||"",
     title:item.title,source:item.source}));
   const seen=new Set<string>();
