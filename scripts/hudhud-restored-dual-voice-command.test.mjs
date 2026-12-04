@@ -45,12 +45,16 @@ test("transparent frosted surface expands down without moving video or prices",(
  assert.match(css,/\.hldTextScroll>p\{[\s\S]*?display:none!important/);
  assert.doesNotMatch(css,/\.shcRestoredCommandDock\{[^}]*position:fixed/);
 });
-test("the existing three photos now preview upcoming sourced story slides",()=>{
+test("up to ten sourced photo choices preview actual upcoming scene slides without duplicate narration",()=>{
  assert.match(layer,/const upcomingSlidePreviews=useMemo/);
- assert.match(layer,/perScenePhotos/);
- assert.match(layer,/index>chosen/);
- assert.match(layer,/\.slice\(0,3\)/);
+ assert.match(layer,/buildHudHudFilmstrip\(perScenePhotos,alternates,chosen,10\)/);
+ assert.match(layer,/rankHudHudBeatPhotos\(candidates,beat,visualQuestion\)/);
+ assert.match(layer,/data-next-photo-rail=\{staticHomeMedia\?"true":"false"\}/);
  assert.match(layer,/data-next-slide-preview="true"/);
- assert.match(layer,/onSelectSlide\?\.\(index\)/);
+ assert.match(layer,/onSelectSlide\?\.\(sceneIndex\)/);
  assert.match(layer,/staticHomeMedia\?upcomingSlidePreviews\.map/);
+ const stable=read("app/search/search-hudhud-stable-presentation.css");
+ assert.match(stable,/scroll-snap-type:x proximity/);
+ assert.match(stable,/grid-template-rows:minmax\(190px,1fr\) var\(--shc-filmstrip-space\) 64px!important/);
+ assert.match(stable,/--shc-static-bottom:calc\(var\(--shc-filmstrip-space\) \+ 84px\)!important/);
 });
