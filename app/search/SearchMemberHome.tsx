@@ -11,7 +11,8 @@ import {hudHudBriefChoice,hudHudVoiceConfirmRequest,hudHudPhotoFollowup} from ".
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {hudHudConversationalWelcome} from "../lib/hudhud-conversational-welcome";
 import {hudHudExplicitStyle,hudHudRevisionIntent,hudHudBackchannelCue} from "../lib/hudhud-interaction-intelligence";
-import {useHudHudBargeIn} from "../lib/use-hudhud-barge-in";
+import {useHudHudBargeIn,hudHudSoundsLikeOwnVoice} from "../lib/use-hudhud-barge-in";
+import {hudHudSpeechDecision} from "../lib/hudhud-speech-decision";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import SearchFeatureRails from "./SearchFeatureRails";
@@ -440,7 +441,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   lastSpokenText.current=text;
   if(soundIntroGate.current){onEnd?.();return}
   // Half duplex: the same microphone must NEVER recognize HudHud's own output.
-  stopRecognition();stopAudio();
+  // Keep the foreground listener mounted during HudHud narration.
+  stopAudio();
   const epoch=++audioEpoch.current;
   const words=text.trim().slice(0,1800);
   speechActive.current=true;setSpeechPending(true);setSpeaking(false);setVoiceNeedsTap(false);setSpokenChars(0);
@@ -545,7 +547,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   }
   const revising=hudHudRevisionIntent(question)&&Boolean(cardReply);
   setRevisionPending(revising);
-  stopRecognition();stopAudio();
+  stopAudio();
   // Leave the last visual scene visible during the next request (but stop its audio).
   if(!revising){homeImageReply.current=null;}
   userInput.current?.blur();setFocused(false);setSearch("");
@@ -754,8 +756,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const startRecognition=(fromTap=false)=>{
   // Direct taps can resume paused/disabled auto-listen settings;
   // background auto-start keeps its existing safeguards.
-  if(recognition.current||thinking||document.hidden||
-   (!fromTap&&(!autoMicEnabled||speaking||speechActive.current||micCooldown||paused)))return;
+  if(recognition.current||document.hidden||paused||(!fromTap&&!autoMicEnabled))return;
   const host=window as SpeechWindow;
   const Voice=host.SpeechRecognition||host.webkitSpeechRecognition;
   if(!Voice){setMicPermission("unsupported");setVoiceError("Voice recognition is unavailable here. You can type.");return}
@@ -852,10 +853,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   }catch{setPaused(true);setMicPermission("needs-tap");setVoiceError("Tap the microphone to start listening.");}
  };
  useEffect(()=>{
-  if(!autoMicEnabled||!member||paused||nameEditor||!pageVisible||micPermission!=="granted"||listening||thinking||speaking||speechActive.current||micCooldown||(search.trim()&&!hudHudBriefChoice(search))||document.hidden)return;
+  if(!autoMicEnabled||!member||paused||nameEditor||!pageVisible||micPermission!=="granted"||listening||document.hidden)return;
   const timer=setTimeout(startRecognition,550);
   return()=>clearTimeout(timer);
- },[autoMicEnabled,member?.id,paused,nameEditor,pageVisible,micPermission,listening,thinking,speaking,micCooldown,focused,search]);
+ },[autoMicEnabled,member?.id,paused,nameEditor,pageVisible,micPermission,listening]);
  const enableFirstVisitSound=()=>{
   // Must run synchronously in the click handler: awaiting promises first
   // loses transient user activation on iPhone Safari.
@@ -913,7 +914,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const bargeInActive=useHudHudBargeIn({
   // Preserve one consented barge-in session across narrated scene boundaries.
   // Keep existing visible mic controls, tab-hide cleanup and explicit pause.
-  enabled:autoMicEnabled&&micPermission==="granted"&&!paused&&pageVisible&&
+  enabled:autoMicEnabled&&micPermission==="granted"&&!paused&&!listening&&pageVisible&&
    (speaking||Boolean(homeStoryboard?.playing)||speechPending)&&!thinking&&!nameEditor,
   spokenText:lastSpokenText.current||"",
   onInterim:words=>{
