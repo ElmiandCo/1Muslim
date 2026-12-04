@@ -254,3 +254,28 @@
   --shc-filmstrip-space:62px!important;
  }
 }
+
+/* Mic transport can restart silently (iOS Web Speech, ~650ms backoff).
+ * A live but empty microphone session is a stable visual state, NOT a
+ * completed transcript. Prevent the legacy one-shot word fade from hiding
+ * the "Listening… speak now" placeholder every five seconds.
+ * Real recognized user words keep their existing blue entry/fade treatment.
+ */
+.smhPage.smhEditorialFit .shcRestoredCommandDock
+ .shcInlineSpeech[data-speech-placeholder="true"]{
+ opacity:1!important;
+ animation:none!important;
+ visibility:visible!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock
+ .shcInlineSpeech[data-speech-placeholder="true"] .shcMessengerWord{
+ animation:none!important;
+ opacity:1!important;
+ transform:none!important;
+ will-change:auto!important;
+}
+/* The single mounted Command Center should not repeatedly replay an
+ * entrance effect when the underlying Web Speech transport reconnects. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCommandCopy{
+ animation:none!important;
+}
