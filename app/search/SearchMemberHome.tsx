@@ -777,10 +777,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     setLiveTranscript("");speechTranscribing.current=false;
     if(decision.kind==="idle")return;
     if(decision.kind==="end"){
-     stopAudio();homeImageReply.current=null;setCardReply(null);
-     setHomeStoryboard(null);setRequest(null);setGalleryReplyImages([]);
-     setClosingIllustration(null);setCompletedPresentation(null);
-     setPresentationQuestion("");setAnswerFailure("");setSearch("");
+     stopAudio();setLiveTranscript("");setSearch("");
+     window.dispatchEvent(new Event("1muslim:hudhud:voice-finish-presentation"));
      return;
     }
     if(decision.kind==="pause"){stopAudio();setSearch("");return}
@@ -1031,7 +1029,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    {!createdImage&&<SearchHudHudCardStack line={cardReply} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} errorMessage={answerFailure} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening}
      preparing={thinking} night={night} editorial introPermissionReady={micPermission!=="checking"||!autoMicEnabled}
      question={thinking&&cardReply?presentationQuestion:request?.query||""}
-     onPause={toggleHomeStory} playbackPaused={storyPaused} onStopForReset={()=>{stopRecognition();stopAudio()}} onDescribeMedia={description=>say(description)}
+     onPause={toggleHomeStory} playbackPaused={storyPaused} onStopForReset={()=>{stopAudio()}} onDescribeMedia={description=>say(description)}
       onIdlePhotoQuery={topic=>runQuestion(topic,"hudhud")}
       onCommandCenterTap={()=>{
        if(listening)return;
@@ -1041,7 +1039,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      onReset={()=>{
        // Reset clears this presentation without deleting chat history, changing
        // account state, or making a paid AI request.
-       stopRecognition();stopAudio();homeImageReply.current=null;
+       stopAudio();homeImageReply.current=null;
        setHomeStoryboard(null);setCardReply(null);setRequest(null);
        setPresentationQuestion("");setGalleryReplyImages([]);
        setClosingIllustration(null);setAnswerFailure("");setSearch("");
