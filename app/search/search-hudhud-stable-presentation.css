@@ -306,11 +306,11 @@
  width:100%!important;height:100%!important;
  object-fit:cover!important;object-position:center!important;
 }
-/* Never paint an empty NEXT SCENES tray over a photo if the results do not
- * actually contain next-slide previews. No extra space under the hero. */
-.smhPage.smhEditorialFit .shcStableRoot[data-docked-command="true"]:not(:has(.hldInlinePhotoSection))
- .hldDeck[data-static-home-media="true"] .hldText{
- pointer-events:none!important;
+/* When there are zero previews, the layered floating text card is only
+ * a duplicate of the real Command Center, so it must not overlay pricing. */
+.smhPage.smhEditorialFit .shcStableRoot[data-docked-command="true"][data-command-passage="true"][data-presenting="true"]:not(:has(.hldInlinePhotoSection))
+ .hldDeck[data-static-home-media="true"]:is([data-media="photo"],[data-media="topic"],[data-media="generated"]) .hldText{
+ display:none!important;visibility:hidden!important;pointer-events:none!important;
 }
 @media(max-width:650px){
  .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:has(.hldDeck:is([data-media="none"],[data-media="photo"],[data-media="topic"],[data-media="generated"])):not(:has(.hldInlinePhotoSection)){
