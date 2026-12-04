@@ -71,7 +71,7 @@ test("one mic continues a long turn; only deliberate end-of-thought auto-submits
  const guest=source("app/lib/use-hudhud-guest-voice-caption.ts");
  assert.match(member,/unfinishedVoice=useRef\(""\)/);
  assert.match(member,/const deferBrowserChunk=\(\)=>/);
- assert.match(member,/smartInterim\.kind==="search"\)setSearch\(smartInterim\.topic\)/);
+ assert.match(member,/setSearch\(correctedPreview\)/);
  assert.match(member,/if\(!plan\.autoSubmit\)return/);
  assert.match(member,/plan\.silenceMs\+\(allFinal\?0:500\)/);
  assert.match(guest,/rec\.continuous=true/);
