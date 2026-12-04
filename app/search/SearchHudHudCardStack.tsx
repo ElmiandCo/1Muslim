@@ -990,7 +990,7 @@ export default function SearchHudHudCardStack({
      {Boolean(storyboard&&scenes.length>1&&onSelectSlide)&&<button type="button" className="shcMediaStep"
        disabled={!mediaInfoMode||sceneIndex<=0} tabIndex={mediaInfoMode?0:-1}
        aria-label="Previous presentation subject" onClick={()=>onSelectSlide?.(Math.max(0,sceneIndex-1))}>‹</button>}
-     <div className="shcMediaInfoCopy">
+     <div key={imageUrl||"no-image"} className="shcMediaInfoCopy">
       <strong title={mediaInfoTitle}>{mediaInfoTitle}</strong>
       <small>{mediaInfoSource}{storyboard&&scenes.length>1?" · "+(sceneIndex+1)+"/"+scenes.length:""}</small>
      </div>
