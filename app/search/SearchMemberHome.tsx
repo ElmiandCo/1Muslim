@@ -130,6 +130,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const [voiceOn,setVoiceOn]=useState(true);
  const [voiceError,setVoiceError]=useState("");
  const [answerFailure,setAnswerFailure]=useState("");
+ const [freeLimitReached,setFreeLimitReached]=useState(false);
  const [homeStoryboard,setHomeStoryboard]=useState<HudHudStoryboardPlayback|null>(null);
  // Explicit completion signal: pauses, manual slide selection and voice
  // failures must never be mistaken for the final narrated word.
@@ -497,7 +498,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(original)landingVoiceInterrupted.current=true;
   if(original){setWelcomeActive(false);if(welcomeClear.current!==null){clearTimeout(welcomeClear.current);welcomeClear.current=null}}
   if(!original)return;
-  setAnswerFailure("");
+  setAnswerFailure("");setFreeLimitReached(false);
   // A deliberate explanation request must NOT inherit the first-visit
   // welcome/intro mute gate after a user actively spoke or submitted it.
   // Honor an explicit Voice OFF preference; iOS audio restrictions still
@@ -761,8 +762,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index,homeStoryboard?.sceneIndex??0);
   }else say(lastSpokenText.current);
  };
- const onReply=(answer:string,line:HudHudLine,index:number)=>{
-  setAnswerFailure("");
+ const onReply=(answer:string,line:HudHudLine,index:number,access?:{freeLimitReached:boolean})=>{
+  setAnswerFailure("");setFreeLimitReached(access?.freeLimitReached===true);
   // Every completed user answer gets a fresh chance to speak after the
   // first-visit greeting; Voice OFF and photo-only requests stay quiet.
   if(hudHudReleaseIntroForAnswer(request?.query||"",voiceOnRef.current)){
@@ -778,10 +779,21 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    if(voiceOnRef.current)say(answer);
   }
  };
- const onAnswerError=(error:string,question:string)=>{
+ const onAnswerError=(error:string,question:string,access?:{freeLimitReached:boolean})=>{
+  const exhausted=access?.freeLimitReached===true;
   const reason=error.trim()||"HudHud's explanation is unavailable right now.";
-  setAnswerFailure(reason);
+  // A verified 100-turn exhaustion is a membership message; don't show
+  // the generic retry error or narrate a provider failure over the offer.
+  setFreeLimitReached(exhausted);
+  setAnswerFailure(exhausted?"":reason);
   setThinking(false);setRevisionPending(false);
+  if(exhausted){
+   if(voiceOnRef.current){
+    soundIntroGate.current=false;setAudioIntroPhase("hidden");
+    say("Your free HudHud answers are complete. Upgrade to HudHud Unlocked to keep exploring throughout the month.");
+   }
+   return;
+  }
   // Don't leave a completely empty Command Center after a recognized
   // explanation. Narrate an honest retry notice, never an invented answer.
   if(hudHudExplanationPrompt(question)&&voiceOnRef.current){
@@ -1099,7 +1111,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    <div className="smhResponseSpace" data-has-request={request||createdImage?"true":"false"}
    >
    {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
-   {!createdImage&&<SearchHudHudCardStack line={cardReply} privateConversation={request?.mode==="chat"} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} errorMessage={answerFailure} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening}
+   {!createdImage&&<SearchHudHudCardStack line={cardReply} privateConversation={request?.mode==="chat"} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} errorMessage={answerFailure} freeLimitReached={freeLimitReached} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening}
      preparing={thinking} night={night} editorial introPermissionReady={micPermission!=="checking"||!autoMicEnabled}
      question={request?.mode==="chat"?"":thinking&&cardReply?presentationQuestion:request?.query||""}
      onPause={toggleHomeStory} playbackPaused={storyPaused} onStopForReset={()=>{stopAudio()}} onDescribeMedia={description=>say(description)}
@@ -1115,7 +1127,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
        stopAudio();homeImageReply.current=null;
        setHomeStoryboard(null);setCardReply(null);setRequest(null);
        setPresentationQuestion("");setGalleryReplyImages([]);
-       setClosingIllustration(null);setAnswerFailure("");setSearch("");
+       setClosingIllustration(null);setAnswerFailure("");setFreeLimitReached(false);setSearch("");
      }}
      onSelectSlide={sceneIndex=>{
        stopAudio();

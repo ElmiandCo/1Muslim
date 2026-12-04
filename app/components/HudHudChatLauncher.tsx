@@ -12,6 +12,7 @@ import HudHudTranslate from "./HudHudTranslate";
 import HudHudVoiceSpiral from "./HudHudVoiceSpiral";
 import HudHudGuidance from "./HudHudGuidance";
 import {ProfileActivityTracker} from "./ProfileAnalytics";
+import {HUDHUD_UNLOCKED_URL,HUDHUD_UNLOCKED_MESSAGE,HUDHUD_UNLOCKED_CTA,isHudHudFreeLimitError} from "../lib/hudhud-limit-upgrade.mjs";
 
 type Profile={display_name:string|null;gender:string|null;avatar_gender:string|null;avatar_package:string|null;avatar_config:Record<string,unknown>|null;profile_accent:string|null};
 type Message=HudHudMessage;
@@ -236,7 +237,7 @@ export default function HudHudChatLauncher(){
   e.preventDefault();if((!draft.trim()&&!pending)||hudhudSending)return;
   const text=draft.trim(),image=pending?.url;
   const generation=chatGeneration.current;
-  if(hudhudRemaining===0){setMessages(prev=>[...prev,{id:nextId.current++,role:"hudhud",text:"Your current HudHud exploration is complete. You can continue using 1Muslim Search.",links:[{title:"Search One Muslim",href:"/search"}]}]);return;}
+  if(hudhudRemaining===0&&!hudhudUnlocked){setMessages(prev=>[...prev,{id:nextId.current++,role:"hudhud",text:HUDHUD_UNLOCKED_MESSAGE,links:[{title:HUDHUD_UNLOCKED_CTA,href:HUDHUD_UNLOCKED_URL},{title:"Continue free search",href:"/search"}]}]);return;}
   const history=messages.filter(m=>m.id!==0).slice(-6).map(m=>({role:m.role==="hudhud"?"assistant":"user",content:m.text}));
   setMessages(prev=>[...prev,{id:nextId.current++,role:"user",text,image}]);
   setDraft("");setPending(null);setHudhudSending(true);setNotice("");
@@ -251,16 +252,21 @@ export default function HudHudChatLauncher(){
       body:JSON.stringify({query:text,message:text,history})});
     const data=await response.json();
     if(generation!==chatGeneration.current)return;
-    if(data.limitReached||data.remaining===0)setHudhudRemaining(0);
+    if(!hudhudUnlocked&&(data.limitReached||data.remaining===0))setHudhudRemaining(0);
     if(!response.ok){
-      if(data.limitReached){setMessages(prev=>[...prev,{id:nextId.current++,role:"hudhud",text:data.error||"HudHud exploration complete for now.",links:[{title:"Continue searching",href:"/search"}]}]);return;}
+      if(isHudHudFreeLimitError(data,response.status)){setMessages(prev=>[...prev,{id:nextId.current++,role:"hudhud",text:HUDHUD_UNLOCKED_MESSAGE,links:[{title:HUDHUD_UNLOCKED_CTA,href:HUDHUD_UNLOCKED_URL},{title:"Continue free search",href:"/search"}]}]);return;}
       throw Error(data.error||"HudHud could not respond.");
     }
     if(typeof data.remaining==="number")setHudhudRemaining(data.remaining);
     if(data.unlocked)setHudhudUnlocked(true);
     const links=(Array.isArray(data.matches)?data.matches:[]).filter((m:{href?:string})=>typeof m.href==="string"&&m.href.startsWith("/")&&!m.href.startsWith("//")).slice(0,3)
       .map((m:{title:string;href:string})=>({title:m.title,href:m.href}));
-    setMessages(prev=>[...prev,{id:nextId.current++,role:"hudhud",text:String(data.reply||""),links}]);
+    setMessages(prev=>[
+     ...prev,{id:nextId.current++,role:"hudhud",text:String(data.reply||""),links},
+     ...(data.limitReached===true&&data.unlocked!==true&&data.remaining===0?
+      [{id:nextId.current++,role:"hudhud" as const,text:HUDHUD_UNLOCKED_MESSAGE,
+        links:[{title:HUDHUD_UNLOCKED_CTA,href:HUDHUD_UNLOCKED_URL}]}]:[])
+    ]);
     window.dispatchEvent(new CustomEvent("1muslim:action-success"));
   }catch(error){if(generation===chatGeneration.current)setMessages(prev=>[...prev,{id:nextId.current++,role:"hudhud",text:error instanceof Error?error.message:"HudHud could not answer. Please retry."}]);}
   finally{if(generation===chatGeneration.current){setHudhudSending(false);chatRequest.current=null;}}
