@@ -336,7 +336,7 @@
  box-shadow:0 4px 24px rgba(19,41,46,.065)!important;
 }
 .smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="split"]
- .hldDeck[data-static-home-media="true"][data-media="verse"] .hldQuranHomeArabic{
+ .hldDeck[data-static-home-media="true"][data-media="verse"] .hldQuranArt.hudVersePresentation{
  background:#fff!important;
  color:#101820!important;
  display:flex!important;justify-content:safe center!important;align-items:center!important;
@@ -421,7 +421,7 @@
   font-size:clamp(29px,7vw,42px)!important;line-height:2.05!important;
  }
  .smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="split"]
-  .hldDeck[data-static-home-media="true"][data-media="verse"] .hldQuranHomeArabic{
+  .hldDeck[data-static-home-media="true"][data-media="verse"] .hldQuranArt.hudVersePresentation{
   padding:18px 13px 82px!important;
  }
  .smhPage.smhEditorialFit .shcRestoredCommandDock .shcQuranEnglish{
@@ -438,7 +438,7 @@
 }
 @media(forced-colors:active){
  .smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="split"]
-  .hldDeck[data-static-home-media="true"][data-media="verse"] .hldQuranHomeArabic{
+  .hldDeck[data-static-home-media="true"][data-media="verse"] .hldQuranArt.hudVersePresentation{
   background:Canvas!important;color:CanvasText!important;
  }
  .smhPage.smhEditorialFit .shcRestoredCommandDock .shcQuranEnglish{
