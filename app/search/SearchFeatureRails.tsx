@@ -5,7 +5,7 @@ import {createClient} from "../../utils/supabase/client";
 import {HOME_GALLERY_SEARCH_KEY,buildHomeGalleryPhotos,galleryPhotosFromSource,photoQuickHudHudQuery,safeGalleryUrl,type GalleryPhoto} from "./search-home-gallery-data";
 import {homeFeatureSlot,homeFeatureNextTick,homeFeatureIndex} from "../lib/home-feature-rotation";
 import {planHudHudMedia} from "../lib/hudhud-media-director";
-import {hudHudConversationNeedsNoWebPhotos} from "../lib/hudhud-family-visual-safety";
+import {hudHudConversationNeedsNoWebPhotos} from "../lib/hudhud-family-visual-safety.ts";
 import {publishHomeSourcedPhotos} from "./hudhud-home-sourced-photos";
 
 
