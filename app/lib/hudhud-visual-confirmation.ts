@@ -5,6 +5,8 @@
  * image safety/source controls. Pending confirmations belong to the current
  * conversation only, not localStorage, analytics or an account record.
  */
+import {hudHudLatestVoiceIntent} from "./hudhud-smart-speech.mjs";
+
 export type HudHudPendingVisual = Readonly<{
   subject: string;
   query: string;
@@ -27,8 +29,12 @@ const UNSAFE_SUBJECT = /(?:\b(?:password|passcode|api\s*key|access\s*token|socia
 
 /** Returns a prompt and proposed query; NEVER auto-submits. */
 export function hudHudVisualConfirmationProposal(raw: string): HudHudPendingVisual | null {
-  if (raw.length > 300) return null;
-  const utterance = simplify(raw);
+  // A same-breath correction replaces an earlier cat/animal/city picture
+  // request before deciding whether to ask for permission. Never confirm a
+  // stale subject or concatenate two distinct intentions into one query.
+  const corrected=hudHudLatestVoiceIntent(raw);
+  if (corrected.length > 300) return null;
+  const utterance = simplify(corrected);
   const match = utterance.match(VISUAL_QUESTION) ?? utterance.match(VISUAL_STATEMENT);
   if (!match) return null;
   const subject = simplify(match[1]);
