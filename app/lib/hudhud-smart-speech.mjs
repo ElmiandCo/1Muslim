@@ -35,6 +35,25 @@ function hudHudSmartSpeechPlan(raw){
  // Never guess the end of a thought from a browser final-result flag alone.
  if(incomplete.test(context))return short();
  const privateChat=privateOpening.test(context)||privateContent.test(context);
+ // A named, PUBLIC photo request may arrive as several ASR fragments:
+ // "Egypt ... I'm interested in Egypt ... photos of Egypt". Recognition
+ // finalization still belongs to the existing guest/member silence gate.
+ // Do not mistake plain curiosity ("I'm interested in Egypt") for a photo
+ // command, or let public media search receive sensitive personal subjects.
+ const photoTail=context.match(/\b(?:photos?|pictures?|images?)\s+(?:of|from)\s+([\p{L}\p{N}][\p{L}\p{N}'’() -]{1,80})\s*[.!?]*$/iu);
+ if(photoTail&&!privateChat){
+  const prefix=context.slice(0,photoTail.index);
+  const requested=!prefix.trim()||/\b(?:show|find|search|look|looking|want|need|interested|see|have|get|give)\b/i.test(prefix);
+  const denied=/\b(?:don't|do not|no|not|never|without|avoid)\b.{0,45}\b(?:photos?|pictures?|images?)\b/i.test(context);
+  const subject=photoTail[1].replace(/\s+/gu," ").trim();
+  const privateSubject=/^(?:my|our|private|personal|secret|confidential)\b|\b(?:password|passcode|address|bank|account|medical|ssn|security code|api key)\b/i.test(subject);
+  const incompleteSubject=/^(?:it|that|them|this|something|anything)$/i.test(subject);
+  if(requested&&!denied&&!privateSubject&&!incompleteSubject&&subject.length<=85){
+   const topic="images of "+subject;
+   return {kind:"search",topic,context,confidence:"high",autoSubmit:true,
+    silenceMs:words.length>=12?1750:1300};
+  }
+ }
  const anchors=[...context.matchAll(latestRequest)];
  const last=anchors.at(-1);
  let intent=last?.index!==undefined?context.slice(last.index):context;
