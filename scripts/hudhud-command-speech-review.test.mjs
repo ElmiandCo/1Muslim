@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {
- hudHudSpeechReviewNext,hudHudLatestSpeechWords,hudHudSpeechPauseLabel,
+ hudHudSpeechReviewNext,hudHudLatestSpeechWords,hudHudSpeechPauseLabel,hudHudUnexpiredTopWords,
  HUDHUD_SPEECH_PAUSE_MS,
 } from "../app/lib/hudhud-command-speech-review.ts";
 
@@ -77,4 +77,24 @@ test("unicode and accessibility labels remain untouched by phrase truncation",()
  const phrase="As-salamu alaykum. السلام عليكم 🌿 Please welcome everyone to the session";
  assert.equal(hudHudLatestSpeechWords(phrase,4),"everyone to the session");
  assert.equal(hudHudSpeechReviewNext([],sample("hudhud",phrase,30,"progressive"))[0].text,phrase);
+});
+
+test("expired top words are unmounted and never resurrected by cumulative ASR",()=>{
+ const firstSeen=new Map();
+ const source=[{key:"0:Egypt",text:"Egypt"},{key:"1:photos",text:"photos"}];
+ const now=25000;
+ assert.deepEqual(hudHudUnexpiredTopWords(source,firstSeen,now).map(x=>x.text),["Egypt","photos"]);
+ assert.deepEqual(hudHudUnexpiredTopWords(source,firstSeen,now+4999).map(x=>x.text),["Egypt","photos"]);
+ assert.deepEqual(hudHudUnexpiredTopWords(source,firstSeen,now+5000),[]);
+ assert.deepEqual(hudHudUnexpiredTopWords(source,firstSeen,now+8000),[]);
+ const corrected=[...source,{key:"2:Egypt",text:"Egypt"}];
+ assert.deepEqual(hudHudUnexpiredTopWords(corrected,firstSeen,now+8000).map(x=>x.key),["2:Egypt"]);
+ assert.equal(firstSeen.get("0:Egypt"),now);
+});
+test("a new utterance may reuse words after clearing only the top clock",()=>{
+ const firstSeen=new Map([["0:Egypt",100]]);
+ const words=[{key:"0:Egypt",text:"Egypt"}];
+ assert.deepEqual(hudHudUnexpiredTopWords(words,firstSeen,6000),[]);
+ firstSeen.clear();
+ assert.deepEqual(hudHudUnexpiredTopWords(words,firstSeen,6000),words);
 });
