@@ -27,7 +27,9 @@ test("user and HudHud speakers show distinct color/alignment and word-fade behav
  assert.match(jsx,/className="shcInlineSpeech shcSpeakerUser" data-messenger-speaker="user"/);
  assert.match(jsx,/data-messenger-speaker="hudhud"/);
  assert.match(jsx,/className="shcMessengerWord"/);
- assert.match(jsx,/aria-label=\{inlineVoiceText\}/);
+ assert.match(jsx,/aria-label=\{liveUserWordsText\}/);
+ assert.match(jsx,/showInlineVoice&&liveTopWords.length>0/);
+ assert.match(jsx,/hudHudUnexpiredTopWords\(userWordTrail,topWordFirstSeen.current,now\)/);
  assert.match(jsx,/aria-hidden="true"\>\{word\.text\}/);
  assert.match(css,/background:rgba\(35,137,221,\.075\)!important/);
  assert.match(css,/background:rgba\(33,148,83,\.055\)!important/);
