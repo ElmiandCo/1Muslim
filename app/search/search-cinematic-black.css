@@ -533,3 +533,22 @@
  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;
  width:100%;margin:11px auto 3px;
 }
+
+/* Only one set of membership tiles while the movie preview owns the stage.
+ * The original media overlay stays exactly where it was; its first sibling
+ * cannot resurrect the obsolete command/pricing panel over the photograph. */
+.smhPage.smhEditorialFit .shcStableRoot[data-docked-command="true"]>.shcStack{
+ z-index:1!important;opacity:0!important;visibility:hidden!important;
+ pointer-events:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-docked-command="true"]>.shcStoryOverlay{
+ z-index:10!important;opacity:1!important;visibility:visible!important;
+ pointer-events:auto!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-docked-command="true"]>.shcStack>.shcTierChooser{
+ opacity:0!important;visibility:hidden!important;pointer-events:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-docked-command="true"] ~ .shcEditorialOffers{
+ display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:7px;width:100%;margin:11px auto 3px;
+}
