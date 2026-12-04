@@ -1,34 +1,28 @@
-/* The WHOLE landing viewport stays white; never place the logo video in
-   a HudHud image card. The actual slideshow is already mounted beneath. */
+/* In-photo cinematic only: exactly the source-illustration slot above
+   memberships. The old landing animation stays untouched and full page UI
+   never gets covered by the new movie. */
 .overlay{
- position:fixed;
+ position:absolute;
  inset:0;
- z-index:9900;
+ z-index:20;
  overflow:hidden;
  pointer-events:none;
+ border-radius:inherit;
  display:grid;
  place-items:center;
  background:#fff;
  opacity:1;
  transition:opacity 650ms cubic-bezier(.19,.85,.24,1);
- contain:paint;
 }
 .overlay.fading{opacity:0}
 .video{
  display:block;
- width:100vw;
- height:100dvh;
- max-width:none;
- object-fit:cover;
+ width:100%;
+ height:100%;
+ object-fit:contain;
  object-position:50% 50%;
  background:#fff;
  pointer-events:none;
-}
-/* Portrait screens are taller than the original landscape film. Keeping the
-   source entirely visible on the same white full-screen canvas protects the
-   small centered wordmark from being cropped off on iPhones. */
-@media(orientation:portrait){
- .video{object-fit:contain}
 }
 @media(prefers-reduced-motion:reduce){
  .overlay{transition:none}
