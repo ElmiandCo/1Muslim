@@ -57,7 +57,9 @@ test("member's interim words appear IN the Command Center without a second bubbl
  assert.match(card,/liveTranscript\?:string/);
  assert.match(card,/const interimWords=liveTranscript\.trim\(\)/);
  assert.match(card,/const showInlineVoice=/);
- assert.match(card,/className="shcInlineSpeech"/);
+ assert.match(card,/className="shcInlineSpeech shcSpeakerUser"/);
+ assert.match(card,/\{showInlineVoice&&<div className="shcInlineSpeech shcSpeakerUser"/);
+ assert.match(card,/\{showingOffer\?/);
  assert.match(card,/inlineVoiceText/);
  assert.match(css,/\.shcInlineSpeechLabel/);
  assert.doesNotMatch(card,/className="shcSpeechTether"/);
