@@ -79,3 +79,53 @@ test("live user speaker is a stationary right-edge You label on a transparent ba
  assert.match(css,/forced-colors:active/);
  assert.doesNotMatch(css,/\.hldMedia\s*\{|\.shcTierChooser\s*\{/);
 });
+
+
+test("silent microphone on/off handoff never produces a blue synthetic user caption or a toggling empty panel",()=>{
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/hudhud-transparent-command-captions.css");
+ assert.match(card,/const showInlineVoice=Boolean\(interimWords\)\|\|\(speechEchoVisible&&Boolean\(retainedUserWords\|\|speechEcho\)\)/);
+ assert.doesNotMatch(card,/"Listening… speak now"/);
+ assert.doesNotMatch(card,/!liveTranscript\.trim\(\)&&!listening&&!errorMessage/);
+ assert.match(card,/const idleCommand=commandCenter&&!hasReply/);
+ assert.match(card,/const quietSince=useRef<number\|null>\(null\)/);
+ assert.match(card,/micListeningNow\.current=listening/);
+ assert.match(card,/\[canShowQuietNudge,quietEpoch\]/);
+ assert.match(card,/onCommandCenterTap\?\.\(\)/);
+ assert.match(card,/className="shcQuietNudge"/);
+ assert.match(css,/\.shcQuietNudge\{/);
+ assert.match(css,/transition:none!important;animation:none!important/);
+ assert.doesNotMatch(css,/\.hldMedia\s*\{|\.shcTierChooser\s*\{/);
+});
+test("exact 4.5-second, 1.5-second and 8-second quiet nudges are deterministic",async()=>{
+ const {hudHudQuietNudgeAt,hudHudQuietNudgeText}=await import("../app/lib/hudhud-quiet-command-nudge.ts");
+ assert.equal(hudHudQuietNudgeAt(0,false),"none");
+ assert.equal(hudHudQuietNudgeAt(4499,false),"none");
+ assert.equal(hudHudQuietNudgeAt(4500,false),"tap");
+ assert.equal(hudHudQuietNudgeText("tap"),"Tap to Speak");
+ assert.equal(hudHudQuietNudgeAt(5999,false),"tap");
+ assert.equal(hudHudQuietNudgeAt(6000,false),"none");
+ assert.equal(hudHudQuietNudgeAt(7999,false),"none");
+ assert.equal(hudHudQuietNudgeAt(8000,false),"tap-guide");
+ assert.equal(hudHudQuietNudgeText("tap-guide"),"Tap this area to start talking with HudHud.");
+ assert.equal(hudHudQuietNudgeAt(20000,false),"tap-guide");
+ assert.equal(hudHudQuietNudgeAt(4500,true),"already-listening");
+ assert.equal(hudHudQuietNudgeAt(5999,true),"already-listening");
+ assert.equal(hudHudQuietNudgeAt(6000,true),"none");
+ assert.equal(hudHudQuietNudgeAt(8000,true),"listening-guide");
+ assert.match(hudHudQuietNudgeText("listening-guide"),/I’m listening/);
+ assert.equal(hudHudQuietNudgeAt(Number.NaN,false),"none");
+});
+test("quiet guidance is text-only and never toggles browser permission, audio or photo controls",()=>{
+ const nudge=read("app/lib/hudhud-quiet-command-nudge.ts");
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ assert.doesNotMatch(nudge,/fetch\(|localStorage|sessionStorage|MediaRecorder|getUserMedia|speechSynthesis|\.toggle\(/);
+ assert.match(card,/canShowQuietNudge&&quietNudge!=="none"&&!showInlineVoice/);
+ assert.match(card,/role="status" aria-live="polite" aria-atomic="true"/);
+ assert.match(card,/setQuietEpoch\(epoch=>epoch\+1\)/);
+ assert.match(card,/tapToStartSpeaking\(\)/);
+ assert.match(card,/const dockedCommand=editorial&&!allowCardDrag/);
+ assert.match(card,/className="shcTierChooser"/);
+ const css=read("app/search/hudhud-transparent-command-captions.css");
+ assert.doesNotMatch(css,/\.shcPhotoEntrance\s*\{|\.shcTierChooser\s*\{|\.hldMedia\s*\{/);
+});
