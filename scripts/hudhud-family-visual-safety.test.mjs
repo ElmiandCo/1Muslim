@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {hudHudFamilyPhotoMetadataAllowed,hudHudConversationNeedsNoWebPhotos}
  from "../app/lib/hudhud-family-visual-safety.ts";
+import {moderateHudHudPublicImages} from "../lib/server/hudhud-family-image-moderation.ts";
 const file=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const sample={
  title:"Red fox in a forest",source:"Wikimedia Commons",
@@ -49,4 +50,53 @@ test("all image routes must use server pixel moderation, not captions alone",()=
  assert.match(hook,/hudHudFamilyPhotoMetadataAllowed/);
  assert.match(home,/hudHudFamilyPhotoMetadataAllowed/);
  assert.match(gallery,/hudHudFamilyPhotoMetadataAllowed/);
+});
+
+
+test("pixel moderation allows safe photos but rejects violent-looking unflagged images",async()=>{
+ const previous=process.env.OPENAI_API_KEY;
+ const fetchBefore=globalThis.fetch;
+ process.env.OPENAI_API_KEY="test-only-placeholder";
+ let calls=0;
+ const safeScores={
+  sexual:0.001,"sexual/minors":0,violence:0.002,"violence/graphic":0.001,
+  "self-harm":0.001,"self-harm/intent":0,"self-harm/instructions":0
+ };
+ globalThis.fetch=async(_url,options)=>{
+  calls++;
+  const request=JSON.parse(options.body);
+  const imageUrl=request.input[0].image_url.url;
+  const violent=imageUrl.includes("/red-fox-unsafe-");
+  return {ok:true,json:async()=>({results:[{
+   flagged:false,categories:{},category_scores:{
+    ...safeScores,violence:violent?0.85:0.002
+   }
+  }]})};
+ };
+ try{
+  const good={...sample,imageUrl:"https://images.example.org/red-fox-safe-1.jpg"};
+  const bad={...sample,imageUrl:"https://images.example.org/red-fox-unsafe-2.jpg"};
+  const checked=await moderateHudHudPublicImages([good,bad]);
+  assert.deepEqual(checked.map(item=>item.imageUrl),[good.imageUrl]);
+  assert.equal(calls,2);
+ }finally{
+  globalThis.fetch=fetchBefore;
+  if(previous===undefined)delete process.env.OPENAI_API_KEY;
+  else process.env.OPENAI_API_KEY=previous;
+ }
+});
+
+test("failed visual moderation fails closed even when search captions are relevant",async()=>{
+ const previous=process.env.OPENAI_API_KEY;
+ const fetchBefore=globalThis.fetch;
+ process.env.OPENAI_API_KEY="test-only-placeholder";
+ globalThis.fetch=async()=>({ok:false,status:503});
+ try{
+  const image={...sample,imageUrl:"https://images.example.org/new-safe-looking-3.jpg"};
+  assert.deepEqual(await moderateHudHudPublicImages([image]),[]);
+ }finally{
+  globalThis.fetch=fetchBefore;
+  if(previous===undefined)delete process.env.OPENAI_API_KEY;
+  else process.env.OPENAI_API_KEY=previous;
+ }
 });
