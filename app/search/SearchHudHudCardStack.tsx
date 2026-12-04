@@ -10,6 +10,7 @@ import {hudHudTwoWordCaption} from "../lib/hudhud-visual-confirmation";
 import {hudHudCinematicSpeech} from "../lib/hudhud-cinematic-speech.mjs";
 import {hudHudMessengerCaptionWords} from "../lib/hudhud-messenger-caption-trail";
 import {hudHudSpeechReviewNext,type HudHudSpeechEntry,hudHudSpeechPauseLabel,hudHudUnexpiredTopWords} from "../lib/hudhud-command-speech-review";
+import {hudHudQuietNudgeAt,hudHudQuietNudgeText,type HudHudQuietNudge} from "../lib/hudhud-quiet-command-nudge";
 import {hudHudLiveWords} from "../lib/hudhud-live-words";
 import {hudHudGuestSecondWaitParts} from "../lib/hudhud-guest-voice-caption";
 import {HUDHUD_COMPLETED_STORY_HOLD_MS,HUDHUD_CINEMATIC_IMAGE_FADE_MS,hudHudMayRestoreOriginal} from "../lib/hudhud-cinematic-timing";
@@ -290,6 +291,12 @@ export default function SearchHudHudCardStack({
  const [liveTopWords,setLiveTopWords]=useState<ReturnType<typeof hudHudMessengerCaptionWords>>([]);
  const speechReviewGesture=useRef<{x:number;y:number}|null>(null);
  const [speechEchoVisible,setSpeechEchoVisible]=useState(false);
+ // Temporary mic-state handoffs do not change the true user-inactivity clock.
+ const quietSince=useRef<number|null>(null);
+ const micListeningNow=useRef(listening);
+ micListeningNow.current=listening;
+ const [quietNudge,setQuietNudge]=useState<HudHudQuietNudge>("none");
+ const [quietEpoch,setQuietEpoch]=useState(0);
  const speechEchoTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  // Exact recognized words now appear INSIDE the existing Command Center.
  // Keep the prior brief 5-second post-dictation hold, with no extra field,
@@ -625,11 +632,10 @@ export default function SearchHudHudCardStack({
  // During simultaneous mic and narration, both speakers retain their own
  // synchronized lines and colors. Raw speech is ephemeral and stays in memory.
  const retainedUserWords=heardText.trim();
- const showInlineVoice=Boolean(interimWords)||(speechEchoVisible&&Boolean(retainedUserWords))||
-  (listening&&!narratorHasFloor&&!retainedUserWords)||
-  (speechEchoVisible&&Boolean(speechEcho)&&!hasReply&&!errorMessage.trim());
- const inlineVoiceText=interimWords||retainedUserWords||
-  (listening?"Listening… speak now":speechEcho);
+ // Silent mic reconnection is NOT a spoken user turn. The old synthetic
+ // "Listening..." bubble blinked whenever Web Speech restarted.
+ const showInlineVoice=Boolean(interimWords)||(speechEchoVisible&&Boolean(retainedUserWords||speechEcho));
+ const inlineVoiceText=interimWords||retainedUserWords||(speechEchoVisible?speechEcho:"");
  const markedWait=liveSecondWait?hudHudGuestSecondWaitParts(inlineVoiceText):null;
  // The LIVE view contains only the latest one or two lines. The complete
  // recognized phrase stays in a bounded, in-memory transcript below the fold.
@@ -734,8 +740,10 @@ export default function SearchHudHudCardStack({
  // When browser speech is unavailable, keep the full confirmation readable.
  const visualPhrase=visualConfirmationChar>=visualConfirmation.length?visualConfirmation:
   hudHudTwoWordCaption(visualConfirmation,visualConfirmationChar);
+ // Silent listening is still a visually idle state; mic active/ended events
+ // must not alternate this Command Center between empty and populated.
  const idleCommand=commandCenter&&!hasReply&&!preparing&&!question.trim()&&
-  !liveTranscript.trim()&&!listening&&!errorMessage.trim()&&!showingOffer;
+  !liveTranscript.trim()&&!errorMessage.trim()&&!showingOffer;
  // Fade the completed 20–30-word scene away while the next scene starts
  // appearing. The storyboard index—not a timer guessing speech—owns changes.
  useEffect(()=>{
@@ -774,6 +782,38 @@ export default function SearchHudHudCardStack({
  // Dock the ONE original Command Center from the landing onward. Switching
  // from inline to docked during narration previously moved the page abruptly.
  const dockedCommand=editorial&&!allowCardDrag;
+ // Text-only silent nudges reuse the existing Command Center and its tap
+ // handler. Mic restarts never reset the clock, wake TTS, or remount cards.
+ const canShowQuietNudge=Boolean(onCommandCenterTap)&&dockedCommand&&idleCommand&&
+  !speaking&&!welcomeActive&&!resetFading&&!visualConfirmation.trim()&&!freeLimitReached;
+ useEffect(()=>{
+  if(quietSince.current===null)return;
+  quietSince.current=null;
+  setQuietNudge("none");
+  setQuietEpoch(epoch=>epoch+1);
+ },[liveTranscript,heardText]);
+ useEffect(()=>{
+  if(!canShowQuietNudge){
+   quietSince.current=null;
+   setQuietNudge("none");
+   return;
+  }
+  const since=quietSince.current??Date.now();
+  quietSince.current=since;
+  const show=()=>setQuietNudge(hudHudQuietNudgeAt(Date.now()-since,micListeningNow.current));
+  show();
+  const timers=[4500,6000,8000].map(ms=>{
+   const left=ms-(Date.now()-since);
+   return left>0?window.setTimeout(show,left+8):null;
+  });
+  return()=>timers.forEach(timer=>{if(timer!==null)window.clearTimeout(timer)});
+ },[canShowQuietNudge,quietEpoch]);
+ const tapToStartSpeaking=()=>{
+  quietSince.current=null;
+  setQuietNudge("none");
+  setQuietEpoch(epoch=>epoch+1);
+  onCommandCenterTap?.();
+ };
  // The ten-photo preview lives in an absolutely positioned filmstrip inside
  // the anchored media director. Its measured bottom can extend past the
  // stage; reserve ONLY that overflow in ordinary page flow BEFORE speech.
@@ -835,12 +875,12 @@ export default function SearchHudHudCardStack({
       if(!onCommandCenterTap||(listening&&!narratorHasFloor))return;
       const target=event.target;
       if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true],.shcSpeechHistory"))return;
-      onCommandCenterTap();
+      tapToStartSpeaking();
      }}
      onKeyDown={event=>{
       if(!onCommandCenterTap||(listening&&!narratorHasFloor)||event.target!==event.currentTarget)return;
       if(event.key==="Enter"||event.key===" "){
-       event.preventDefault();event.stopPropagation();onCommandCenterTap();
+       event.preventDefault();event.stopPropagation();tapToStartSpeaking();
       }
      }}>
      {allowCardDrag&&<button {...drag.gripProps("text")}><span aria-hidden="true">⠿</span></button>}
@@ -878,6 +918,10 @@ export default function SearchHudHudCardStack({
          }
         }}>
        <div className="shcSpeechNow">
+       {canShowQuietNudge&&quietNudge!=="none"&&!showInlineVoice&&<div className="shcQuietNudge" data-nudge={quietNudge} role="status" aria-live="polite" aria-atomic="true">
+        <span className="shcQuietNudgeSpeaker">HudHud</span>
+        <p>{hudHudQuietNudgeText(quietNudge)}</p>
+       </div>}
        {showInlineVoice&&liveTopWords.length>0&&<div className="shcInlineSpeech shcSpeakerUser" data-messenger-speaker="user" data-speech-retained={!interimWords?"true":"false"} aria-label="Your live and recent words recognized by HudHud" aria-live="off">
         <span className="shcInlineSpeechLabel" aria-hidden="true">You</span>
         <p dir="auto" aria-label={liveUserWordsText}>{markedWait&&liveTopWords.length===userWordTrail.length?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:liveTopWords.map((word,index)=><span className="shcMessengerWord" key={word.key} data-word-index={word.index} aria-hidden="true">{word.text}{index+1===liveTopWords.length?"":" "}</span>)}</p>
