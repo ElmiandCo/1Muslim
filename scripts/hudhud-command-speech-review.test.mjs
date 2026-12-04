@@ -29,6 +29,15 @@ test("a real pause creates a timestamped break; cumulative ASR prefix is not rep
  assert.equal(h[1].pauseBeforeMs,2100);
  assert.equal(hudHudSpeechPauseLabel(h[1].pauseBeforeMs),"Pause · 2 sec");
 });
+test("repeating the exact same words after a long quiet pause records a new moment",()=>{
+ let h=hudHudSpeechReviewNext([],sample("user","Yes",100));
+ assert.equal(hudHudSpeechReviewNext(h,sample("user","Yes",140)).length,1);
+ h=hudHudSpeechReviewNext(h,sample("user","Yes",2400));
+ assert.equal(h.length,2);
+ assert.equal(h[1].text,"Yes");
+ assert.equal(h[1].pauseBeforeMs,2300);
+});
+
 test("green HudHud two-word TTS pieces join without repeating words",()=>{
  let h=hudHudSpeechReviewNext([],sample("hudhud","Yes, I",100,"chunk"));
  h=hudHudSpeechReviewNext(h,sample("hudhud","I can",390,"chunk"));
