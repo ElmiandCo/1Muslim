@@ -3,11 +3,13 @@ import Link from "next/link";
 import {useCallback,useRef,useState,type FormEvent} from "react";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import SearchGuestHudHudHome from "./SearchGuestHudHudHome";
+import SearchCinematicRipples from "./SearchCinematicRipples";
 import SearchFeatureRails from "./SearchFeatureRails";
 import FridayOwnershipCelebration from "./FridayOwnershipCelebration";
 import "./search-member-home.css";
 import "./search-home-editorial-fit.css";
 import "./search-guest-member-parity.css";
+import "./search-cinematic-black.css";
 
 type Props={
  value:string;
@@ -47,8 +49,9 @@ export default function SearchGuestLanding({
   event.preventDefault();
   if(value.trim())onSubmit();
  };
- return <main className="smhPage dsPage dsHomeMode smhEditorialFit smhGuestMemberParity"
+ return <main className="smhPage dsPage dsHomeMode smhEditorialFit smhGuestMemberParity smhCinematicNight"
   aria-label="1Muslim Search Home — guest">
+  <SearchCinematicRipples/>
   <header className="smhHeader">
    <div className="smhHeaderLeft">
     <button type="button" className="smhHeaderSpeaker" onClick={onToggleVoice}
