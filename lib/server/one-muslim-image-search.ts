@@ -3,8 +3,8 @@ import {
  searchOpenversePhotos,searchPexelsPhotos,searchUnsplashPhotos,searchGoogleLegacyPhotos
 } from "./one-muslim-image-providers";
 import {rankHudHudImageResults} from "./hudhud-image-rank";
-import {moderateHudHudPublicImages} from "./hudhud-family-image-moderation";
-import {hudHudConversationNeedsNoWebPhotos} from "../../app/lib/hudhud-family-visual-safety";
+import {moderateHudHudPublicImages} from "./hudhud-family-image-moderation.ts";
+import {hudHudConversationNeedsNoWebPhotos} from "../../app/lib/hudhud-family-visual-safety.ts";
 import {normalizeQuery,SearchProviderError} from "./one-muslim-web-search";
 
 export type ImageSearchResult={title:string;pageUrl:string;imageUrl:string;thumbnailUrl:string;source:string;width?:number;height?:number;license?:string;licenseUrl?:string;attribution?:string;photographerUrl?:string;downloadLocation?:string};
