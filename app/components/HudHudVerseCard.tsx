@@ -15,17 +15,19 @@ export default function HudHudVerseCard({verseKey,href,verseData,featured=false,
    .catch(()=>{if(!controller.signal.aborted)setLoaded(null)});
   return()=>controller.abort();
  },[verseKey,verseData]);
+ // Never show an earlier verse for one React paint while another key loads.
+ const visible=verseData||(loaded?.key===verseKey?loaded:null);
  return <Link href={href} className={"hudVerseCard"+(featured?" hudVerseHero":"")+(arabicOnly?" hudVerseArabicOnly":"")}>
   <span className={featured?"hudVerseAccessLabel":"hudMatchKind"}>THE QUR’AN · {verseKey}</span>
-  {loaded?<><strong className="hudVerseArabic" lang="ar" dir="rtl">{loaded.arabic}</strong>
-    {!arabicOnly&&<><p className="hudVerseEnglish" lang="en">{spokenChars===undefined?loaded.english:(()=>{
+  {visible?<><strong className="hudVerseArabic" lang="ar" dir="rtl">{visible.arabic}</strong>
+    {!arabicOnly&&<><p className="hudVerseEnglish" lang="en">{spokenChars===undefined?visible.english:(()=>{
       let offset=0;
-      return loaded.english.split(/(\s+)/).map((part,i)=>{
+      return visible.english.split(/(\s+)/).map((part,i)=>{
         const start=offset;offset+=part.length;
         return <span key={i} className={part.trim()&&spokenChars>=start?"hudWordSpoken":""}>{part}</span>;
       });
     })()}</p>
-    <small className="hudVerseTranslationCredit">English translation: {loaded.translation}</small></>}</>
+    <small className="hudVerseTranslationCredit">English translation: {visible.translation}</small></>}</>
     :<small>The verified text is temporarily unavailable. Open the Qur’an Reader to try again.</small>}
   <em>Read in Qur’an Library ↗</em>
  </Link>;
