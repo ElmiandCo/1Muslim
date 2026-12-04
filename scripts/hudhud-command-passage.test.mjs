@@ -114,11 +114,11 @@ test("Qur’an Arabic stays in top media and exact source English is in the HudH
  assert.match(layered,/arabicOnly=\{staticHomeMedia&&scene\?\.kind==="verse"\}/);
  assert.match(layered,/hldQuranHomeArabic/);
  assert.ok(card.includes('activeHomeVerse=editorial&&!allowCardDrag&&hasReply&&scene?.kind==="verse"?scene.verse:null'));
- assert.match(card,/data-quran-home-layout=\{activeHomeVerse&&presentationVisible\?"split":"none"\}/);
+ assert.match(card,/data-quran-home-layout=\{activeHomeVerse&&presentationVisible\?"split":idleVerseVisible\?"landing":"none"\}/);
  assert.match(card,/data-quran-translation="bottom"/);
- assert.ok(card.includes("activeHomeVerse.english.split(/(\\s+)/)"),"display source English word for word");
- assert.ok(card.includes("Translation: {activeHomeVerse.translation}"),"credit original approved translation");
- assert.match(card,/encodeURIComponent\(activeHomeVerse\.key\)/);
+ assert.ok(card.includes("dockVerse.english.split(/(\\s+)/)"),"display source English word for word");
+ assert.ok(card.includes("Translation: {dockVerse.translation}"),"credit original approved translation");
+ assert.match(card,/encodeURIComponent\(dockVerse\.key\)/);
  assert.match(css,/QURAN ARABIC TOP \/ VERIFIED ENGLISH HUDHUD DOCK/);
  assert.match(css,/data-quran-home-layout="split"/);
  assert.match(css,/\.hudVerseArabic\{/);
