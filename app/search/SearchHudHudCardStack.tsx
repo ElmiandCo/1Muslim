@@ -859,8 +859,11 @@ export default function SearchHudHudCardStack({
  // Narration grows INSIDE this bounded, scrollable panel. Only a deliberate
  // resize gesture changes the outer height; per-word text never reflows Home.
  // The existing resize handle and smooth 900ms manual expansion remain.
- const verseSpokenChars=activeHomeVerse&&(storyboard?.playing||playbackPaused||speaking)
-  ?Math.max(0,Math.min(activeHomeVerse.english.length,storyboard?.activeChar??0)):0;
+ // Only a narrator scene citing THIS exact verified verse may highlight
+ // English words. A generic AI introduction never paints fake progress.
+ const verseSpokenChars=dockVerse&&scene?.kind==="verse"&&scene.verse.key===dockVerse.key&&
+  (storyboard?.playing||playbackPaused||speaking)
+  ?Math.max(0,Math.min(dockVerse.english.length,storyboard?.activeChar??0)):0;
  const voiceCard=(
  <div key="tier-copy" className="shcVoiceEntrance" style={allowCardDrag?drag.style("text"):undefined} data-card-dragged={allowCardDrag&&drag.moved("text")?"true":"false"} data-card-dragging={drag.dragging==="text"?"true":"false"} data-card-landing={drag.landing.text||"none"} onPointerDownCapture={allowCardDrag?()=>drag.setFront("text"):undefined}>
     <div className="shcVoiceFloat" data-tap-to-speak={onCommandCenterTap?"true":"false"}
