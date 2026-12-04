@@ -4,6 +4,8 @@ import {hudHudSoundsLikeOwnVoice} from "./use-hudhud-barge-in";
 import {normalizeSpokenHudHudQuestion} from "./hudhud-speech";
 import {hudHudResolveSpokenFollowup} from "./hudhud-live-followup";
 import {hudHudSpeechDecision} from "./hudhud-speech-decision";
+import {hudHudVoiceCommitPending} from "./hudhud-voice-turn";
+import {hudHudAdaptiveSubmitPauseMs} from "./hudhud-natural-voice-guidance";
 import {hudHudGuestCleanCaption} from "./hudhud-guest-voice-caption";
 
 type SpeechResult={isFinal:boolean;0:{transcript:string}};
@@ -104,6 +106,13 @@ export function useHudHudGuestVoiceCaption({onQuestion,onStop,onEnd,onSlide,spok
     showCaption(fresh);
     clearSubmit();
     const now=Date.now();
+    // "Submit this" commits only an uncommitted review draft in memory.
+    // It never replays a prior completed query or searches those words.
+    const confirmed=hudHudVoiceCommitPending(fresh,pending?.query||"");
+    if(confirmed){
+     pending={snapshot:raw,query:confirmed,kind:"search"};
+     flush();return;
+    }
     const decision=hudHudSpeechDecision(hudHudResolveSpokenFollowup(fresh,context.current));
     if(decision.kind==="end"){
      consumed=raw;submitted.current="";callbacks.current.onEnd?.();return;
@@ -122,7 +131,10 @@ export function useHudHudGuestVoiceCaption({onQuestion,onStop,onEnd,onSlide,spok
     const finalRaw=finals.join(" ").trim();
     const stable=finalRaw===raw;
     pending={snapshot:raw,query:decision.query,kind:decision.kind};
-    submit.current=setTimeout(flush,stable?1100:1600);
+    submit.current=setTimeout(flush,hudHudAdaptiveSubmitPauseMs({
+     words:fresh.match(/\S+/gu)?.length||0,
+     corrections:/\b(?:actually|no wait|i mean|instead)\b/i.test(fresh)?1:0
+    }));
    };
    rec.onerror=error=>{
     if(recognizer.current!==rec)return;
