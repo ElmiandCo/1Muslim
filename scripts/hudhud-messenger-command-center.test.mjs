@@ -23,7 +23,7 @@ test("the one original Command Center remains full-sized from idle to conversati
 test("user and HudHud speakers show distinct color/alignment and word-fade behavior",()=>{
  const jsx=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/search/hudhud-transparent-command-captions.css");
- assert.match(jsx,/hudHudMessengerCaptionWords\(inlineVoiceText,48\)/);
+ assert.match(jsx,/hudHudMessengerCaptionWords\(inlineVoiceText,9\)/);
  assert.match(jsx,/className="shcInlineSpeech shcSpeakerUser" data-messenger-speaker="user"/);
  assert.match(jsx,/data-messenger-speaker="hudhud"/);
  assert.match(jsx,/className="shcMessengerWord"/);
