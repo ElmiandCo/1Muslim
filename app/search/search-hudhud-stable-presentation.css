@@ -1,0 +1,141 @@
+/* 1Muslim.Live — one pricing row, one stable HudHud film, one Command Center.
+ * Guest and member Home share these slots from initial landing to final fade.
+ * Words scroll INSIDE the dock, never resize the hero or remount the prices.
+ */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]{
+ --shc-static-bottom:74px!important; /* price 64px + one 10px gap */
+ height:calc(clamp(465px,70svh,665px) - 158px)!important;
+ min-height:0!important;max-height:none!important;
+ margin:6px auto 0!important;
+ transition:none!important;overflow:visible!important;
+}
+/* An image-kind change (loading→photo→topic) must never reset the Home
+ * root to a taller size. Earlier :has(data-media=none) overrides caused the
+ * blank bounce visible at the start of each recorded search. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck:is([data-media="none"],[data-media="photo"],[data-media="topic"],[data-media="generated"])){
+ --shc-static-bottom:74px!important;
+ height:calc(clamp(465px,70svh,665px) - 158px)!important;
+ min-height:0!important;max-height:none!important;
+ margin:6px auto 0!important;
+}
+/* Verified Qur'an passages need their established spacious Arabic reader.
+ * Do not let the ordinary photo-size lock shrink an educational verse card. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:has(.hldDeck[data-media="verse"]){
+ height:clamp(585px,82svh,825px)!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:has(.hldDeck[data-media="verse"]) .hldMedia{
+ overflow:visible!important;
+}
+/* The old presentation path hid the entire stack to make room for a SECOND
+ * pricing row. Show the original row instead and leave the image to the
+ * single narration-aware director overlay. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]>.shcStack,
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck:is([data-media="none"],[data-media="photo"],[data-media="topic"],[data-media="generated"]))>.shcStack{
+ display:grid!important;
+ grid-template-columns:minmax(0,1fr)!important;
+ grid-template-rows:minmax(190px,1fr) 64px!important;
+ gap:10px!important;align-content:stretch!important;
+ width:100%!important;height:100%!important;
+ padding:0!important;margin:0!important;
+ z-index:8!important;opacity:1!important;visibility:visible!important;
+ pointer-events:none!important;overflow:visible!important;
+ transition:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]>.shcStack>.shcTierChooser,
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"][data-presenting="true"]>.shcStack>.shcTierChooser{
+ display:grid!important;grid-column:1!important;grid-row:2!important;
+ opacity:1!important;visibility:visible!important;
+ position:relative!important;top:auto!important;bottom:auto!important;left:auto!important;right:auto!important;
+ z-index:16!important;pointer-events:auto!important;
+ transform:none!important;translate:none!important;
+ height:64px!important;min-height:0!important;
+ margin:0!important;transition:none!important;
+}
+/* Keep the hero exactly the same height as before: stage shrinks only by the
+ * old unused command track (148px) and its second 10px gap. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]>.shcStack>.shcPhotoEntrance{
+ grid-column:1!important;grid-row:1!important;
+ width:100%!important;height:100%!important;min-height:0!important;
+ opacity:1!important;visibility:visible!important;
+ pointer-events:auto!important;
+ transform:none!important;translate:none!important;animation:none!important;
+}
+/* A verified storytelling media frame takes priority over the decorative
+ * base photo. For no-image moments the original HudHud placeholder survives. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"][data-presenting="true"]:has(.hldDeck:is([data-media="photo"],[data-media="topic"],[data-media="generated"]))>.shcStack>.shcPhotoEntrance{
+ opacity:0!important;visibility:hidden!important;pointer-events:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]>.shcStoryOverlay{
+ z-index:9!important;pointer-events:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]>.shcStoryOverlay :is(.hldMedia,.hldSlideNavigator,.hldGalleryChoice,.hldMediaInfo,.hldVideo,.hldInlinePhoto){
+ pointer-events:auto!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"] .hldDeck[data-static-home-media="true"] .hldMedia{
+ height:calc(100% - var(--shc-static-bottom))!important;
+ min-height:0!important;top:0!important;overflow:hidden;
+}
+/* ONE transcript: the old layered text must never overlap the one pricing
+ * row or duplicate the live captions in the scrollable lower dock. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"][data-presenting="true"][data-command-passage="true"] .hldDeck[data-static-home-media="true"]:is([data-media="photo"],[data-media="topic"],[data-media="generated"]) .hldText{
+ opacity:0!important;visibility:hidden!important;pointer-events:none!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock{
+ margin:9px auto 10px!important;
+ overflow:hidden!important;
+ contain:layout; /* changes to individual words never change outside geometry */
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCommandCopy{
+ flex:1 1 auto!important;min-height:0!important;max-height:100%!important;
+ overflow-x:hidden!important;overflow-y:auto!important;
+ overflow-anchor:none;
+ scrollbar-gutter:stable;
+ overscroll-behavior:contain;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcNarratedFullText,
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeakerUser p{
+ overflow-wrap:anywhere!important;word-break:normal!important;
+}
+/* Only the decoded new image fades over the last stable frame. The carousel
+ * consumes up to eight verified images, but there is still only ONE visual
+ * director and NO additional slideshow timer. */
+.smhPage.smhEditorialFit .shcStableRoot .shcPhotoFloat>img.shcPresentCurrent[data-ready="true"]{
+ animation-name:shcPhotoDirectorFade!important;
+ animation-duration:1000ms!important;
+ animation-timing-function:cubic-bezier(.22,.73,.24,1)!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot .hldDeck .hldPhotoCrossfade .hldPhotoCurrent{
+ animation:none!important;
+ transition:opacity 1000ms cubic-bezier(.22,.73,.24,1)!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot .hldDeck .hldPhotoCrossfade .hldPhotoPrevious{
+ transition:opacity 1000ms cubic-bezier(.22,.73,.24,1)!important;
+}
+@media(max-width:650px){
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]{
+  --shc-static-bottom:71px!important;
+  height:calc(clamp(452px,70svh,605px) - 146px)!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck:is([data-media="none"],[data-media="photo"],[data-media="topic"],[data-media="generated"])){
+  --shc-static-bottom:71px!important;
+  height:calc(clamp(452px,70svh,605px) - 146px)!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]>.shcStack,
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"][data-command-passage="true"][data-presenting="true"]:has(.hldDeck:is([data-media="none"],[data-media="photo"],[data-media="topic"],[data-media="generated"]))>.shcStack{
+  grid-template-rows:minmax(160px,1fr) 62px!important;gap:9px!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]>.shcStack>.shcTierChooser,
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"][data-presenting="true"]>.shcStack>.shcTierChooser{
+  height:62px!important;
+ }
+ .smhPage.smhEditorialFit .shcRestoredCommandDock{margin:8px auto 9px!important}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhEditorialFit .shcStableRoot .shcPhotoFloat>img.shcPresentCurrent[data-ready="true"]{
+  animation:none!important;opacity:1!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot .hldDeck .hldPhotoCrossfade :is(.hldPhotoCurrent,.hldPhotoPrevious){
+  transition:none!important;
+ }
+ .smhPage.smhEditorialFit .shcRestoredCommandDock{transition:none!important}
+}

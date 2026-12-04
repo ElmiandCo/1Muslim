@@ -6,12 +6,15 @@ const home=read("app/search/SearchHudHudCardStack.tsx");
 const guest=read("app/search/SearchGuestHudHudHome.tsx");
 const layer=read("app/components/HudHudLayeredPresentation.tsx");
 const css=read("app/search/search-cinematic-black.css");
+const stable=read("app/search/search-hudhud-stable-presentation.css");
 test("original live speech controls mount once beneath actual membership pricing",()=>{
  assert.match(home,/const voiceCard=\(/);
  assert.match(home,/\{!dockedCommand&&voiceCard\}/);
  assert.match(home,/\{dockedCommand&&<section className="shcRestoredCommandDock"/);
- assert.match(home,/shcEditorialOffers/);
- assert.ok(home.indexOf('className="shcEditorialOffers"')<home.indexOf('className="shcRestoredCommandDock"'));
+ assert.match(home,/const dockedCommand=editorial&&!allowCardDrag/);
+ assert.match(home,/<nav className="shcTierChooser"/);
+ assert.doesNotMatch(home,/<nav className="shcEditorialOffers"/);
+ assert.ok(home.indexOf('className="shcTierChooser"')<home.indexOf('className="shcRestoredCommandDock"'));
  assert.match(home,/\{voiceCard\}\s*<\/section>/);
  assert.match(home,/data-docked-command=\{dockedCommand\?"true":"false"\}/);
  assert.match(css,/\.shcRestoredCommandDock\{[\s\S]*?position:relative/);
@@ -30,12 +33,15 @@ test("user and HudHud voices occupy independent colored lanes and reuse live wor
  assert.match(css,/\.shcNarratedFullText\{[\s\S]*?font:/);
 });
 test("transparent frosted surface expands down without moving video or prices",()=>{
- assert.match(home,/panel\.scrollHeight\+78/);
+ assert.doesNotMatch(home,/setCommandHeight\(old=>Math\.abs\(old-required\)/);
+ assert.match(home,/Narration grows INSIDE this bounded, scrollable panel/);
  assert.match(home,/commandHeightManuallySet/);
  assert.match(home,/--shc-command-height/);
  assert.match(css,/\.shcRestoredCommandDock\{[\s\S]*?transition:height 900ms/);
  assert.match(css,/backdrop-filter:blur\(18px\)/);
  assert.match(css,/overflow-y:auto!important/);
+ assert.match(stable,/scrollbar-gutter:stable/);
+ assert.match(stable,/grid-template-rows:minmax\(190px,1fr\) 64px!important/);
  assert.match(css,/\.hldTextScroll>p\{[\s\S]*?display:none!important/);
  assert.doesNotMatch(css,/\.shcRestoredCommandDock\{[^}]*position:fixed/);
 });
