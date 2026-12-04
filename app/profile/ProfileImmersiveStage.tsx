@@ -8,7 +8,7 @@ import {announceHudHudAnswerMoment,type HudHudAnswerMoment} from "../lib/hudhud-
 import {hudHudRevisionIntent} from "../lib/hudhud-interaction-intelligence";
 import {hudHudExplanationPrompt} from "../lib/hudhud-explanation-voice-policy";
 
-export type ProfileSearchRequest={token:number;query:string;mode:"search"|"hudhud"|"profile-avatar"};
+export type ProfileSearchRequest={token:number;query:string;mode:"search"|"hudhud"|"chat"|"profile-avatar"};
 type HudHudPayload=HudHudAnswerMoment&{reply?:string;presentation?:HudHudLine["presentation"];verses?:HudHudLine["verses"];images?:HudHudLine["images"];matches?:HudHudLine["matches"];error?:string};
 
 /** The profile Home and full HudHud screen render the SAME response stage. */
@@ -45,9 +45,10 @@ export default function ProfileImmersiveStage({request,onReply,onError,onSettled
     }
     return;
    }
+   const isPersonalChat=request.mode==="chat";
    const isPhoto=/\b(photo|photos|picture|pictures|image|images)\b/i.test(q);
    // The web provider remains independent. No first-party or religious-domain boost.
-   const webPromise=isPhoto?Promise.resolve(undefined):getHudHudTopWebResult(q,controller.signal).catch(()=>undefined);
+   const webPromise=isPersonalChat||isPhoto?Promise.resolve(undefined):getHudHudTopWebResult(q,controller.signal).catch(()=>undefined);
    let ai:HudHudPayload|null=null,aiError="";
    try{
     const response=await fetch("/api/discover/ask",{method:"POST",headers:{"Content-Type":"application/json"},
@@ -63,7 +64,8 @@ export default function ProfileImmersiveStage({request,onReply,onError,onSettled
     announceHudHudAnswerMoment(ai,q);
     const assistant:HudHudLine={
      role:"assistant",content:ai.reply!.trim(),
-     presentation:ai.presentation,verses:ai.verses,images:ai.images,matches:ai.matches
+     presentation:ai.presentation,verses:ai.verses,
+     images:isPersonalChat?[]:ai.images,matches:isPersonalChat?[]:ai.matches
     };
     const next=[...historyRef.current,{role:"user",content:q} as HudHudLine,assistant].slice(-36);
     historyRef.current=next;
@@ -72,7 +74,7 @@ export default function ProfileImmersiveStage({request,onReply,onError,onSettled
     setLines(next);setBusy(false);onSettledRef.current?.();
     // Do not make someone wait for external website retrieval to read or hear
     // the answer. Append the independent first hit when it is available.
-    if(ai.presentation?.kind!=="verse"&&ai.presentation?.kind!=="image")
+    if(!isPersonalChat&&ai.presentation?.kind!=="verse"&&ai.presentation?.kind!=="image")
      void webPromise.then(webResult=>{
       if(!webResult||controller.signal.aborted)return;
       const updated=historyRef.current.map((line,index)=>index===next.length-1&&line.role==="assistant"&&line.content===assistant.content
