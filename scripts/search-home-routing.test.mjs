@@ -606,7 +606,7 @@ test("Search Home removes only the two green floating listening captions",()=>{
  assert.match(home,/className=\{"smhVoiceLine smhVoiceLineListening smhListenPhase"/);
  assert.match(home,/aria-label="Pause HudHud microphone listening"/);
  assert.match(home,/className="smhHeardRow"/);
- assert.match(home,/setLiveTranscript\(phrase\.trim\(\)\)/);
+ assert.match(home,/setLiveTranscript\(fresh\)/);
  assert.match(home,/liveTranscript=\{liveTranscript\}/);
  assert.match(home,/onSubmit=\{submit\}/);
  assert.match(styles,/smhSubtleQueryReady/);
