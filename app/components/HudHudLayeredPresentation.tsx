@@ -124,7 +124,7 @@ export default function HudHudLayeredPresentation({
   hudHudPhotoIsRelevant(item.title,question,"")).length;
  const searchedPhotos=useHudHudTopicImages(privateConversation?"private":question,
   privateConversation?"":line.content,
-  privateConversation||matchingProvidedImages>=3&&mediaPlan.keywordCues.length<=1);
+  privateConversation||matchingProvidedImages>=8&&mediaPlan.keywordCues.length<=1);
  // Personal, local-only "not relevant" feedback; do not upload a user's
  // browsing history or send an unreviewed photo back to image search.
  const [rejectedPhotoUrls,setRejectedPhotoUrls]=useState<string[]>([]);
@@ -371,7 +371,7 @@ export default function HudHudLayeredPresentation({
    if(!item?.src||blockedPhotos.has(item.src)||seen.has(item.src))return false;
    seen.add(item.src);
    return true;
-  }).slice(0,12);
+  }).slice(0,8);
  },[mediaPhotos,scenes,visualIndex,perScenePhotos,visualQuestion,rejectedPhotoUrls,failedPhotoUrls,sceneVisualTopics]);
  // The first-party TTS/storyboard owns exact spoken-character progress.
  // Browser speech-boundary events drive this when available; its existing
