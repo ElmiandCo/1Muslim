@@ -157,7 +157,7 @@
 .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"][data-presenting="true"]>.shcStack>.shcTierChooser{
  grid-row:3!important;
 }
-.smhPage.smhEditorialFit .shcStableRoot[data-docked-command="true"][data-presenting="true"]>.shcStoryOverlay .hldDeck[data-static-home-media="true"]:is([data-media="photo"],[data-media="topic"],[data-media="generated"]) .hldText{
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"][data-presenting="true"][data-command-passage="true"]>.shcStoryOverlay .hldDeck[data-static-home-media="true"]:is([data-media="photo"],[data-media="topic"],[data-media="generated"]) .hldText{
  display:flex!important;flex-direction:column!important;
  position:absolute!important;inset:auto 0 auto 0!important;
  top:calc(100% - var(--shc-static-bottom) + 52px)!important;
