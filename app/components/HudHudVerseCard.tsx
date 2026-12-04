@@ -4,7 +4,7 @@ import Link from "next/link";
 import "./hudhud-verse-presentation.css";
 
 type Verse={key:string;arabic:string;english:string;translation:string;source?:string};
-export default function HudHudVerseCard({verseKey,href,verseData,featured=false,spokenChars}:{verseKey:string;href:string;verseData?:Verse;featured?:boolean;spokenChars?:number}){
+export default function HudHudVerseCard({verseKey,href,verseData,featured=false,spokenChars,arabicOnly=false}:{verseKey:string;href:string;verseData?:Verse;featured?:boolean;spokenChars?:number;arabicOnly?:boolean}){
  const [loaded,setLoaded]=useState<Verse|null>(verseData||null);
  useEffect(()=>{
   if(verseData){setLoaded(verseData);return}
@@ -15,17 +15,17 @@ export default function HudHudVerseCard({verseKey,href,verseData,featured=false,
    .catch(()=>{if(!controller.signal.aborted)setLoaded(null)});
   return()=>controller.abort();
  },[verseKey,verseData]);
- return <Link href={href} className={"hudVerseCard"+(featured?" hudVerseHero":"")}>
+ return <Link href={href} className={"hudVerseCard"+(featured?" hudVerseHero":"")+(arabicOnly?" hudVerseArabicOnly":"")}>
   <span className={featured?"hudVerseAccessLabel":"hudMatchKind"}>THE QUR’AN · {verseKey}</span>
   {loaded?<><strong className="hudVerseArabic" lang="ar" dir="rtl">{loaded.arabic}</strong>
-    <p className="hudVerseEnglish" lang="en">{spokenChars===undefined?loaded.english:(()=>{
+    {!arabicOnly&&<><p className="hudVerseEnglish" lang="en">{spokenChars===undefined?loaded.english:(()=>{
       let offset=0;
       return loaded.english.split(/(\s+)/).map((part,i)=>{
         const start=offset;offset+=part.length;
         return <span key={i} className={part.trim()&&spokenChars>=start?"hudWordSpoken":""}>{part}</span>;
       });
     })()}</p>
-    <small className="hudVerseTranslationCredit">English translation: {loaded.translation}</small></>
+    <small className="hudVerseTranslationCredit">English translation: {loaded.translation}</small></>}</>
     :<small>The verified text is temporarily unavailable. Open the Qur’an Reader to try again.</small>}
   <em>Read in Qur’an Library ↗</em>
  </Link>;
