@@ -87,6 +87,8 @@ test("HudHud live caption uses exact TTS words, keeps the card doubled until Res
  assert.match(css,/shcOldCaptionFade/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
  assert.match(helper,/matchAll\(\/\\s\+\|\\S\+\/gu\)/);
- assert.match(member,/onStopForReset=\{\(\)=>\{stopRecognition\(\);stopAudio\(\)\}\}/);
+ assert.match(member,/onStopForReset=\{\(\)=>\{stopAudio\(\)\}\}/);
+ // Reset silences narration without releasing an already permitted microphone.
+ assert.doesNotMatch(member,/onStopForReset=\{\(\)=>\{stopRecognition\(\)/);
  assert.match(guest,/onStopForReset=\{stop\}/);
 });
