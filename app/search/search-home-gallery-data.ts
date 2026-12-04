@@ -3,7 +3,7 @@
  * searches can replace them with source-linked Brave/HudHud image results.
  * Do not generate or invent Qur'an text, hadith quotes, or article headlines.
  */
-import {hudHudFamilyPhotoMetadataAllowed} from "../lib/hudhud-family-visual-safety";
+import {hudHudFamilyPhotoMetadataAllowed} from "../lib/hudhud-family-visual-safety.ts";
 
 export type GalleryPhoto={title:string;imageUrl:string;pageUrl:string;source:string;topic:string;attribution?:string;photographerUrl?:string;downloadLocation?:string};
 export const HOME_GALLERY_SEARCH_KEY="1muslim:home-explore:last-search:v1";
