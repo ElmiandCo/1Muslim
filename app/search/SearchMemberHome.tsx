@@ -766,13 +766,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(!Voice){setMicPermission("unsupported");setVoiceError("Voice recognition is unavailable here. You can type.");return}
   try{
    const rec=new Voice();
-   let spoken="",consumed="",lastSubmitted="";
+   let spoken="",consumed="";
    const voiceStart=performance.now();let lastBackchannel=voiceStart;
    rec.lang="en-US";rec.interimResults=true;rec.continuous=true;
    const finishRecognized=()=>{
     const raw=normalizeSpokenHudHudQuestion(spoken.trim());
-    if(!raw||raw===lastSubmitted)return;
-    lastSubmitted=raw;
+    if(!raw)return;
     const decision=hudHudSpeechDecision(raw);
     setLiveTranscript("");speechTranscribing.current=false;
     if(decision.kind==="idle")return;
@@ -835,6 +834,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    };
    rec.onerror=event=>{
     if(recognition.current!==rec)return;
+    // Some browsers finalize the user's last phrase via an error/end event.
+    if(spoken.trim()&&event.error!=="not-allowed")finishRecognized();
     recognition.current=null;setListening(false);speechTranscribing.current=false;setLiveTranscript("");
     if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
     if(event.error==="aborted"||event.error==="no-speech")return;
