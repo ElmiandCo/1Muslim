@@ -141,7 +141,7 @@ test("Home landing displays source-verified 25:1 Arabic above and the same Engli
  assert.match(card,/!verse\.english\?\.trim\(\)/);
  assert.match(card,/idleVerseVisible=Boolean\(homeVerse\?\.key==="25:1"&&editorial&&!allowCardDrag&&!hasReply&&!question\.trim\(\)\)/);
  assert.match(card,/dockVerse=queryVerseVisible\?homeVerse:activeHomeVerse&&presentationVisible\?activeHomeVerse:idleVerseVisible\?homeVerse:null/);
- assert.match(card,/data-quran-home-layout=\{activeHomeVerse&&presentationVisible\?"split":idleVerseVisible\?"landing":"none"\}/);
+ assert.match(card,/data-quran-home-layout=\{requestedVerseKey\?"landing":activeHomeVerse&&presentationVisible\?"split":idleVerseVisible\?"landing":"none"\}/);
  assert.match(card,/\(queryVerseVisible\|\|idleVerseVisible\)&&homeVerse\?<div className="shcQuranLanding"/);
  assert.match(card,/data-quran-arabic="top"/);
  assert.match(card,/verseData=\{homeVerse\}/);
