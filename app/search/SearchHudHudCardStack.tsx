@@ -24,6 +24,7 @@ import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
 import HudHudPillarStage from "../components/HudHudPillarStage";
 import HudHudPhotoBrandOverlay from "../components/HudHudPhotoBrandOverlay";
+import SearchLandingVideoIntro from "./SearchLandingVideoIntro";
 import {UnsplashPhotoCredit,trackUnsplashPhotoSelection} from "../components/UnsplashPhotoCredit";
 import {hudHudPillarCard} from "../lib/hudhud-pillar-card";
 import {useHudHudCardPositions} from "../components/useHudHudCardPositions";
@@ -679,6 +680,9 @@ export default function SearchHudHudCardStack({
       {galleryPage===0&&(displayedPreview||(hasReply?creditedHeroPhoto:galleryPhoto))?.photographerUrl?
        <UnsplashPhotoCredit photo={displayedPreview||(hasReply?creditedHeroPhoto:galleryPhoto)} overlay/>:
        galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
+     {/* The film belongs ONLY to the red-highlighted photo stage, above prices.
+         The existing image is already rendered beneath the white clip. */}
+     {!hasReply&&!preparing&&!question.trim()&&<SearchLandingVideoIntro/>}
      {allowCardDrag&&isAnswerMode&&pageCount>1&&<div className="shcGalleryControls">
        <div className="shcGalleryDots" aria-hidden="true">{Array.from({length:pageCount},(_,index)=><i key={index} className={galleryPage===index?"isActive":""}/>)}</div>
        <div className="shcGalleryButtons">
