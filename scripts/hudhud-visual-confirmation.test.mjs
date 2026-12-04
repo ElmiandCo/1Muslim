@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {hudHudVisualConfirmationProposal,hudHudVisualConfirmationFollowup}
+import {hudHudVisualConfirmationProposal,hudHudVisualConfirmationFollowup,hudHudTwoWordCaption}
   from '../app/lib/hudhud-visual-confirmation.ts';
 
 test('conversational visual requests ask for confirmation, not automatic execution',()=>{
@@ -49,4 +49,16 @@ test('sensitive or overly broad subjects never create search proposals',()=>{
     'Can we see images of dogs and',
     'Can we see images of '+ 'A'.repeat(90)
   ])assert.equal(hudHudVisualConfirmationProposal(raw),null,raw);
+});
+
+test('speech-boundary captions use one or two words, never leak the whole sentence',()=>{
+ const text='Yes I can show pictures of a dog';
+ assert.equal(hudHudTwoWordCaption(text,-1),'');
+ assert.equal(hudHudTwoWordCaption(text,0),'Yes I');
+ assert.equal(hudHudTwoWordCaption(text,7),'can show');
+ assert.equal(hudHudTwoWordCaption(text,19),'pictures of');
+ assert.equal(hudHudTwoWordCaption(text,999,false),'a dog');
+ assert.equal(hudHudTwoWordCaption(text,-1,true),'a dog');
+ assert.equal(hudHudTwoWordCaption('',999),'');
+ assert.equal(hudHudTwoWordCaption(text,NaN),'');
 });
