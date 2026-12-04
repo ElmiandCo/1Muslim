@@ -54,3 +54,17 @@ test("in-photo film fades directly into already-loaded slideshow and never block
  assert.match(css,/transition:opacity 650ms/);
  assert.doesNotMatch(comp,/sessionStorage|setInterval|router\.push|window\.location\.assign/);
 });
+
+test("white in-photo intro has no gold edge or media frame shadow, without modifying pricing",()=>{
+ const media=read("app/search/search-fixed-home-media.css");
+ const cinematic=read("app/search/SearchLandingVideoIntro.module.css");
+ const guest=read("app/search/SearchGuestLanding.tsx");
+ const member=read("app/search/SearchMemberHome.tsx");
+ assert.match(media,/The five-second white HudHud introduction and its photo-to-slideshow/);
+ assert.match(media,/shcPhotoEntrance \.shcPhotoFloat\{\s*border:0!important;\s*outline:0!important;\s*box-shadow:none!important;\s*background:#fff!important;/);
+ assert.match(media,/shcPhotoFloat:has\(\[data-hudhud-photo-intro\]\)::after\{\s*content:none!important;\s*display:none!important;/);
+ assert.match(cinematic,/position:absolute/);
+ assert.doesNotMatch(cinematic,/position:fixed/);
+ assert.match(guest,/<SearchGuestHudHudHome/);
+ assert.match(member,/<SearchHudHudCardStack/);
+});
