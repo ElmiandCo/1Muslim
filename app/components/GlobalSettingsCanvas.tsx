@@ -47,7 +47,12 @@ export default function GlobalSettingsCanvas(){
  const grab=useRef<number|null>(null);
  useEffect(()=>{
   setMounted(true);
-  const refresh=()=>{try{setNight(localStorage.getItem("1muslim-theme-mode")==="night")}catch{}};
+  const refresh=()=>{
+   try{
+    const mode=localStorage.getItem("1muslim-theme-mode");
+    setNight(mode==="night"||(mode==="auto"&&window.matchMedia("(prefers-color-scheme: dark)").matches));
+   }catch{}
+  };
   refresh();window.addEventListener("1muslim:appearance-updated",refresh);
   window.addEventListener("1muslim:theme-changed",refresh);
   return()=>{window.removeEventListener("1muslim:appearance-updated",refresh);window.removeEventListener("1muslim:theme-changed",refresh)};
@@ -158,13 +163,26 @@ export default function GlobalSettingsCanvas(){
   setPanel(next);setAppFocus("");
   scroll.current?.scrollTo({top:0,behavior:"instant"});
  };
+ const setAppearanceMode=(mode:"day"|"night")=>{
+  try{
+   localStorage.setItem("1muslim-theme-mode",mode);
+   localStorage.setItem("1muslim-theme",mode==="day"?"light":"dark");
+  }catch{}
+  document.documentElement.classList.toggle("light",mode==="day");
+  setNight(mode==="night");
+  window.dispatchEvent(new Event("1muslim:appearance-updated"));
+  window.dispatchEvent(new Event("1muslim:theme-changed"));
+ };
  const heading=panel==="home"?"Control Center":panel==="hudhud"?"HudHud AI":panel==="app"?"App preferences":editorLabels[panel as ProfileTab];
  return createPortal(<div className="gscBackdrop" role="presentation" onPointerDown={event=>{if(event.target===event.currentTarget)setOpen(false)}}>
   <section className={"gscSheet"+(night?" gscNight":"")} data-panel={panel} ref={shell} role="dialog" aria-modal="true" aria-label="1Muslim account settings and AI control center">
    <div className="gscGrab" onTouchStart={(event:TouchEvent<HTMLDivElement>)=>{grab.current=event.touches[0]?.clientY||null}} onTouchEnd={(event:TouchEvent<HTMLDivElement>)=>{const begin=grab.current;grab.current=null;const endY=event.changedTouches[0]?.clientY;if(begin!==null&&typeof endY==="number"&&endY-begin>65)setOpen(false)}}><span aria-hidden="true"/></div>
    <header className="gscHeader">
     <button className="gscBack" type="button" aria-label={panel==="home"?"Close settings":"Return to settings sections"} onClick={()=>panel==="home"?setOpen(false):onOpenTab("home")}>{panel==="home"?"✦":"‹"}</button>
-    <div><small>1MUSLIM.LIVE</small><h2>{heading}</h2></div>
+    <div><small>1MUSLIM.LIVE</small><h2>{heading}</h2></div>{panel==="header"&&<div className="gscThemeSwitch" role="group" aria-label="Homepage day and night appearance">
+      <button type="button" aria-pressed={!night} aria-label="Enable pure white daytime mode" onClick={()=>setAppearanceMode("day")} title="Day mode">☀</button>
+      <button type="button" aria-pressed={night} aria-label="Enable dark nighttime mode" onClick={()=>setAppearanceMode("night")} title="Night mode">☾</button>
+     </div>}
     <button type="button" className="gscClose" aria-label="Close settings" onClick={()=>setOpen(false)}>×</button>
    </header>
    <div className="gscScroll" ref={scroll}>

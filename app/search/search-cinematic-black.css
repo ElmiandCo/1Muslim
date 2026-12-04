@@ -262,3 +262,293 @@
   padding-inline:5px;
  }
 }
+
+/* Pure-white daytime stage. Night retains the existing cinematic black skin;
+   the identical tap ripples and curved light silhouettes stay on both. */
+.smhPage.smhEditorialFit.smhCinematicDay,
+.smhPage.smhEditorialFit.smhGuestMemberParity.smhCinematicDay{
+ background:#fff!important;color:#1a302e!important;
+ --smh-ink:#1a302e;--smh-muted:#526c70;
+ position:relative;isolation:isolate;
+}
+.smhCinematicDay>.smhCinematicBackdrop{
+ position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;
+ background:radial-gradient(ellipse 64% 30% at 75% 40%,rgba(23,130,184,.055),transparent 82%),
+ radial-gradient(ellipse 50% 34% at 13% 76%,rgba(115,71,193,.06),transparent 82%);
+}
+.smhCinematicDay>.smhCinematicBackdrop::before,
+.smhCinematicDay>.smhCinematicBackdrop::after{
+ content:"";position:absolute;inset:-17% -30%;pointer-events:none;
+ border-radius:50%;opacity:.35;
+ background:radial-gradient(ellipse 68% 26% at 52% 53%,
+ transparent 69%,rgba(29,158,194,.23) 70%,rgba(70,105,220,.12) 70.55%,transparent 71.25%);
+ transform:translate3d(-8%,3%,0) rotate(-9deg);
+ animation:smhCinematicWave 19s ease-in-out infinite alternate;
+}
+.smhCinematicDay>.smhCinematicBackdrop::after{
+ opacity:.3;transform:translate3d(12%,25%,0) rotate(11deg);
+ background:radial-gradient(ellipse 70% 23% at 42% 55%,
+ transparent 69%,rgba(151,104,225,.23) 70%,rgba(34,142,215,.12) 70.7%,transparent 71.4%);
+ animation:smhCinematicWaveAlt 23s ease-in-out infinite alternate;
+}
+.smhCinematicDay .smhCinematicRipple{
+ position:fixed;width:30px;height:30px;border-radius:50%;pointer-events:none;
+ border:1px solid rgba(60,145,179,.3);
+ box-shadow:0 0 0 1px rgba(117,63,245,.07),0 0 20px rgba(35,167,255,.09);
+ transform:translate3d(-50%,-50%,0) scale(.45);opacity:0;
+ animation:smhCinematicTap 1100ms cubic-bezier(.16,.72,.24,1) forwards;
+}
+.smhCinematicDay .smhName,.smhCinematicDay .smhLogo,
+.smhCinematicDay .smhLogoLive,.smhCinematicDay .smhExplore h2,
+.smhCinematicDay .smhGuestIdentity .smhName{color:#183530!important}
+.smhCinematicDay .smhSearchForm{
+ background:rgba(255,255,255,.91)!important;
+ border:1px solid rgba(83,147,164,.22)!important;
+ box-shadow:0 7px 26px rgba(14,54,79,.09)!important;
+}
+.smhCinematicDay .smhSearchForm input{color:#213c38!important}
+.smhCinematicDay .smhSearchForm input::placeholder{color:#6d8589!important}
+
+/* 50-second loop: original design for 10 seconds, then four 10-second
+   abstract figures, then seamlessly back. SVG strokes never intercept taps. */
+:is(.smhCinematicDay,.smhCinematicNight)>.smhCinematicBackdrop>.smhCinematicForm{
+ position:absolute;inset:0;width:100%;height:100%;
+ fill:none;stroke:rgba(76,181,233,.16);
+ stroke-width:3;stroke-linecap:round;stroke-linejoin:round;
+ pointer-events:none;opacity:0;will-change:opacity,transform;
+ animation:smhAmbientShapeCycle 50s linear infinite;
+}
+.smhCinematicDay>.smhCinematicBackdrop>.smhCinematicForm{stroke:rgba(45,133,181,.16)}
+.smhCinematicNight>.smhCinematicBackdrop>.smhCinematicForm{filter:drop-shadow(0 0 8px rgba(63,115,223,.2))}
+.smhCinematicForm.smhFormHelix{animation-delay:10s}
+.smhCinematicForm.smhFormInfinity{animation-delay:20s;stroke-width:4}
+.smhCinematicForm.smhFormFlower{animation-delay:30s;stroke-width:3}
+.smhCinematicForm.smhFormOrbit{animation-delay:40s;stroke-width:3}
+.smhHelixRungs{stroke-width:1.3;stroke-dasharray:7 12;opacity:.54}
+@keyframes smhAmbientShapeCycle{
+ 0%{opacity:0;transform:translate3d(0,8px,0) scale(.98)}
+ 2%{opacity:.8;transform:translate3d(0,0,0) scale(1)}
+ 17%{opacity:.8;transform:translate3d(0,-5px,0) scale(1.015)}
+ 20%,100%{opacity:0;transform:translate3d(0,-10px,0) scale(1.02)}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhCinematicDay>.smhCinematicBackdrop::before,
+ .smhCinematicDay>.smhCinematicBackdrop::after,
+ .smhCinematicDay .smhCinematicRipple,
+ :is(.smhCinematicDay,.smhCinematicNight)>.smhCinematicBackdrop>.smhCinematicForm{
+  animation:none!important;display:none!important;
+ }
+}
+
+/* The owner wants NO opaque text canvas on Home. Keep the Command Center's
+   existing rounded white outline but let the actual backdrop show through.
+   This overrides the legacy forced-white panel during narration and idle. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack[data-command-center="true"]>.shcVoiceEntrance,
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack[data-command-center="true"]>.shcVoiceEntrance .shcVoiceFloat{
+ background:transparent!important;
+ background-image:none!important;
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ box-shadow:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack[data-command-center="true"]>.shcVoiceEntrance .shcVoiceFloat{
+ border:1px solid rgba(245,249,255,.67)!important;
+}
+.smhPage.smhCinematicNight.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack[data-command-center="true"] :is(.shcVoiceHeading,.shcCommandCopy,.shcCommandCopy p,.shcNarratedFullText,.shcInlineSpeech p,.shcVoiceHint){
+ color:#f1f7ff!important;text-shadow:0 1px 7px rgba(0,0,0,.7);
+}
+.smhPage.smhCinematicDay.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack[data-command-center="true"] :is(.shcVoiceHeading,.shcCommandCopy,.shcCommandCopy p,.shcNarratedFullText,.shcInlineSpeech p,.shcVoiceHint){
+ color:#203b3e!important;text-shadow:0 1px 4px rgba(255,255,255,.85);
+}
+.smhPage.smhCinematicDay.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack[data-command-center="true"]>.shcVoiceEntrance .shcVoiceFloat{
+ border-color:rgba(86,122,133,.36)!important;
+}
+@media(forced-colors:active){
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack[data-command-center="true"]>.shcVoiceEntrance .shcVoiceFloat{
+  background:Canvas!important;color:CanvasText!important;border-color:CanvasText!important;
+ }
+}
+
+/* The editor has moved OUT of the picture and sits between the photo and
+   narrated copy, not as a black pill on top of a mosque or landscape. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .hldDeck[data-static-home-media="true"] .hldSlideNavigator{
+ position:absolute!important;
+ top:calc(100% - var(--shc-static-bottom,310px) + 5px)!important;
+ bottom:auto!important;
+ left:50%!important;transform:translateX(-50%)!important;
+ z-index:48!important;
+ width:min(320px,calc(100% - 28px))!important;
+ min-height:43px!important;
+ background:transparent!important;border:0!important;
+ box-shadow:none!important;
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ opacity:1!important;visibility:visible!important;pointer-events:auto!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .hldDeck[data-static-home-media="true"] .hldSlideNavigator button{
+ color:inherit!important;background:transparent!important;
+}
+.smhPage.smhCinematicNight.smhEditorialFit .shcStableRoot .hldDeck[data-static-home-media="true"] .hldSlideNavigator button{
+ color:#edf8ff!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .hldDeck[data-static-home-media="true"] .hldSlideNavigator .hldSlideReplay{
+ border:1px solid rgba(75,148,160,.48)!important;
+ background:rgba(231,255,244,.11)!important;
+ color:inherit!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .hldDeck[data-static-home-media="true"] .hldText .hldNarrationToggle{
+ display:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .hldDeck[data-static-home-media="true"]:is([data-media="photo"],[data-media="topic"],[data-media="generated"],[data-media="video"]) .hldText{
+ top:calc(100% - var(--shc-static-bottom,310px) + 59px)!important;
+ height:calc(var(--shc-static-bottom,310px) - 67px)!important;
+}
+@media(max-width:650px){
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .hldDeck[data-static-home-media="true"]:is([data-media="photo"],[data-media="topic"],[data-media="generated"],[data-media="video"]) .hldText{
+  top:calc(100% - var(--shc-static-bottom,288px) + 57px)!important;
+  height:calc(var(--shc-static-bottom,288px) - 64px)!important;
+ }
+}
+
+/* RESTORED DUAL-SPEAKER COMMAND CENTER — only below the existing price row.
+ * The current Hero, director's three visual previews, and membership
+ * placement above are not changed. ONE real live caption tree moves here.
+ * No absolute overlay, fake second captions or fixed-height page gap. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock{
+ position:relative;isolation:isolate;z-index:12;
+ width:min(920px,100%);margin:12px auto 12px;
+ height:clamp(185px,var(--shc-command-height,218px),510px);
+ min-height:185px;max-height:510px;
+ transition:height 900ms cubic-bezier(.2,.76,.22,1);
+ overflow:visible;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock>.shcVoiceEntrance{
+ position:relative!important;inset:auto!important;
+ top:auto!important;right:auto!important;bottom:auto!important;left:auto!important;
+ transform:none!important;translate:none!important;rotate:none!important;scale:1!important;
+ width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;
+ opacity:1!important;visibility:visible!important;pointer-events:auto!important;
+ display:block!important;overflow:hidden!important;
+ border:0!important;border-radius:23px;
+ animation:none!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcVoiceFloat{
+ box-sizing:border-box;position:relative!important;
+ display:flex!important;flex-direction:column;
+ width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;
+ margin:0!important;padding:13px 16px 14px!important;
+ border-radius:23px!important;
+ box-shadow:0 15px 36px rgba(0,12,28,.12)!important;
+ overflow:hidden!important;
+ -webkit-backdrop-filter:blur(18px) saturate(135%)!important;
+ backdrop-filter:blur(18px) saturate(135%)!important;
+}
+.smhPage.smhCinematicNight .shcRestoredCommandDock .shcVoiceFloat{
+ background:rgba(21,37,57,.63)!important;
+ border:1px solid rgba(153,208,232,.26)!important;
+ color:#f0f8ff!important;
+}
+.smhPage.smhCinematicDay .shcRestoredCommandDock .shcVoiceFloat{
+ background:rgba(255,255,255,.7)!important;
+ border:1px solid rgba(84,135,144,.24)!important;
+ color:#1c343d!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcVoiceHeading{
+ position:relative;display:flex;align-items:center;min-height:28px;flex:0 0 auto;
+ font-weight:750;letter-spacing:.01em;margin:0 0 5px;
+}
+.smhPage.smhCinematicNight .shcRestoredCommandDock :is(.shcVoiceHeading,.shcCommandCopy,.shcCommandCopy p,.shcNarratedFullText,.shcNarrationControl){
+ color:#ebf7ff!important;
+}
+.smhPage.smhCinematicDay .shcRestoredCommandDock :is(.shcVoiceHeading,.shcCommandCopy,.shcCommandCopy p,.shcNarratedFullText,.shcNarrationControl){
+ color:#1a393d!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCommandCopy{
+ flex:1 1 auto!important;min-height:0!important;max-height:none!important;
+ overflow-x:hidden!important;overflow-y:auto!important;
+ -webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+ margin:5px 0 10px!important;padding:0 4px 6px 0;
+ scroll-behavior:smooth;scrollbar-width:thin;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCommandCopy .shcNarratedFullText{
+ font:620 clamp(17px,3.8vw,23px)/1.45 system-ui,-apple-system,sans-serif!important;
+ overflow-wrap:anywhere;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcKeyPassages{
+ min-height:0!important;overflow:visible;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeakerUser{
+ display:block;margin:0 0 13px!important;padding:9px 12px 11px!important;
+ border-radius:13px;border-left:3px solid #68bce4;
+ background:rgba(55,142,190,.13)!important;
+}
+.smhPage.smhCinematicNight .shcRestoredCommandDock .shcSpeakerUser{
+ border-left-color:#86d0ff;background:rgba(31,141,196,.21)!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeakerUser :is(.shcInlineSpeechLabel,.shcInlineSpeechLabel span){
+ color:#62b5eb!important;font-size:12px!important;font-weight:800!important;
+}
+.smhPage.smhCinematicNight .shcRestoredCommandDock .shcSpeakerUser :is(.shcInlineSpeechLabel,.shcInlineSpeechLabel span){
+ color:#a4dfff!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeakerUser p{
+ display:block!important;white-space:pre-wrap;
+ color:#2580b8!important;font-size:clamp(15px,3.4vw,20px)!important;
+ font-weight:600!important;line-height:1.45!important;overflow-wrap:anywhere;
+ margin:4px 0 0!important;
+}
+.smhPage.smhCinematicNight .shcRestoredCommandDock .shcSpeakerUser p{
+ color:#b6e6ff!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCommandResizeHandle{
+ display:grid!important;place-items:center;position:absolute!important;
+ right:8px;bottom:5px;z-index:5;
+}
+.smhPage.smhCinematicNight .shcRestoredCommandDock .shcCommandResizeHandle{color:#a4e7ed!important}
+.smhPage.smhCinematicDay .shcRestoredCommandDock .shcCommandResizeHandle{color:#2f7280!important}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock{transition:none!important}
+}
+@media(forced-colors:active){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcVoiceFloat{
+  background:Canvas!important;color:CanvasText!important;border:1px solid CanvasText!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+ }
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeakerUser p{color:CanvasText!important}
+}
+/* Photos remain presentation previews. The HLD image cards still respond to
+ * click/keyboard, but their duplicate narration is suppressed: only the
+ * restored dock under pricing owns the live transcript. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-presenting="true"] .hldDeck[data-static-home-media="true"]:is([data-media="photo"],[data-media="generated"],[data-media="topic"]) .hldText header,
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-presenting="true"] .hldDeck[data-static-home-media="true"]:is([data-media="photo"],[data-media="generated"],[data-media="topic"]) .hldTextScroll>p{
+ display:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-presenting="true"] .hldDeck[data-static-home-media="true"]:is([data-media="photo"],[data-media="generated"],[data-media="topic"]) .hldTextScroll{
+ margin-top:0!important;
+ display:block!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-presenting="true"] .hldDeck[data-static-home-media="true"]:is([data-media="photo"],[data-media="generated"],[data-media="topic"]) .hldText{
+ top:calc(100% - var(--shc-static-bottom,310px) + 55px)!important;
+ height:calc(var(--shc-static-bottom,310px) - 60px)!important;
+}
+.smhPage.smhCinematicDay .shcStableRoot[data-command-passage="true"][data-presenting="true"]:has(.hldDeck:is([data-media="photo"],[data-media="generated"],[data-media="topic"])) ~ .shcEditorialOffers{
+ display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;
+ width:100%;margin:11px auto 3px;
+}
+
+/* Only one set of membership tiles while the movie preview owns the stage.
+ * The original media overlay stays exactly where it was; its first sibling
+ * cannot resurrect the obsolete command/pricing panel over the photograph. */
+.smhPage.smhEditorialFit .shcStableRoot[data-docked-command="true"]>.shcStack{
+ z-index:1!important;opacity:0!important;visibility:hidden!important;
+ pointer-events:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-docked-command="true"]>.shcStoryOverlay{
+ z-index:10!important;opacity:1!important;visibility:visible!important;
+ pointer-events:auto!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-docked-command="true"]>.shcStack>.shcTierChooser{
+ opacity:0!important;visibility:hidden!important;pointer-events:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-docked-command="true"] ~ .shcEditorialOffers{
+ display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:7px;width:100%;margin:11px auto 3px;
+}

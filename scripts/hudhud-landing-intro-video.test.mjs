@@ -25,7 +25,7 @@ test("the film stays in the fixed Home picture slot, not the page or permission 
  assert.match(member,/<AnimatedMuslimBrand\/>/);
  assert.match(card,/import SearchLandingVideoIntro/);
  assert.match(card,/!hasReply&&!question\.trim\(\)&&!liveTranscript\.trim\(\)&&<SearchLandingVideoIntro permissionReady=\{introPermissionReady\}\/>/);
- const inPhoto=card.slice(card.indexOf('className="shcPhotoFloat"'),card.indexOf('className="shcVoiceEntrance"'));
+ const inPhoto=card.slice(card.indexOf('className="shcPhotoFloat"'),card.indexOf('{!dockedCommand&&voiceCard}'));
  assert.match(inPhoto,/<SearchLandingVideoIntro permissionReady=\{introPermissionReady\}\/>/);
  assert.match(inPhoto,/shcImageCredit/);
  assert.doesNotMatch(comp,/createPortal|document\.body|position:fixed/);

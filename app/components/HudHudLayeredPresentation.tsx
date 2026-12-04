@@ -819,6 +819,13 @@ export default function HudHudLayeredPresentation({
    seen.add(url);return true;
   }).slice(0,3);
  },[mediaPhotos,scenes,chosen,visualQuestion,rejectedPhotoUrls,failedPhotoUrls,sceneVisualTopics]);
+ // The director already selected source-matched photographs for every beat.
+ // Show the NEXT three actual slides in the Home thumbnail row, rather than
+ // repeating three alternatives for the same scene or duplicating speech.
+ const upcomingSlidePreviews=useMemo(()=>perScenePhotos
+  .map((item,index)=>item&&index>chosen?{photo:item,index}:null)
+  .filter((item):item is {photo:NonNullable<(typeof perScenePhotos)[number]>;index:number}=>Boolean(item))
+  .slice(0,3),[perScenePhotos,chosen]);
  // Glass card describes the image, never repeats narration or overlays Arabic.
  const imageDescription=photo?.title?.trim()||"";
  const contextText=verseData?(scene?.kind==="verse"?"":plain(verseData.english)):photo?"":(currentNamedPlace||mediaPlan.subject)?
@@ -888,6 +895,45 @@ export default function HudHudLayeredPresentation({
  };
  const bringForward=(layer:"text"|"media")=>{if(staticHomeMedia)return;setFront(layer);drag.setFront(layer)};
  if(clearedKey===presentationKey)return null;
+ const movieTransport=scenes.length>0?(<nav className="hldSlideNavigator"
+     data-visible={transportVisible||gridOpen?"true":"false"}
+     onPointerDown={revealTransport} onFocusCapture={revealTransport}
+     aria-label="HudHud presentation editor">
+     <button type="button" aria-label={gridOpen?"Close presentation grid":"Show presentation grid"}
+      aria-expanded={gridOpen} aria-controls="hudhud-media-grid"
+      onClick={event=>{event.stopPropagation();revealTransport();
+       if(!gridOpen&&storyboard?.playing&&!playbackPaused)onPause?.();
+       setGridOpen(open=>!open)}}>
+      <HudHudMovieIcon name="grid"/>
+     </button>
+     <button type="button" aria-label="Previous presentation slide" disabled={gridOpen||chosen===0}
+      onClick={event=>{event.stopPropagation();revealTransport();go(-1)}}>
+      <HudHudMovieIcon name="previous"/>
+     </button>
+     <button type="button" className="hldSlideReplay"
+      aria-label={playbackPaused?"Resume HudHud narration":storyboard?.playing?"Pause HudHud narration":"Play HudHud narration from slide "+(chosen+1)}
+      title={playbackPaused?"Resume":storyboard?.playing?"Pause":"Play"}
+      disabled={gridOpen}
+      onClick={event=>{
+       event.stopPropagation();revealTransport();
+       if(playbackPaused||storyboard?.playing){onPause?.();return}
+       setPinnedPhoto(null);setMediaExpanded(false);setBrowsing(false);
+       onPlayFrom?.(chosen);
+      }}><HudHudMovieIcon name={storyboard?.playing&&!playbackPaused?"pause":"play"}/></button>
+     <button type="button" aria-label="Next presentation slide"
+      disabled={gridOpen||chosen===scenes.length-1}
+      onClick={event=>{event.stopPropagation();revealTransport();go(1)}}>
+      <HudHudMovieIcon name="next"/>
+     </button>
+     <button type="button" aria-label="Reset and clear the current presentation" title="Reset"
+      onClick={event=>{event.stopPropagation();
+       stopVerseRecitation();setGridOpen(false);setVideoPlaying(false);setShowVideo(false);
+       setVideoCinema(false);setVideoMenuOpen(false);momentRequest.current?.abort();wasSpeakingBeforeVideo.current=false;
+       setPinnedPhoto(null);setClearedKey(presentationKey);
+       if(onReset)onReset();else if(storyboard?.playing&&!playbackPaused)onPause?.();
+      }}><HudHudMovieIcon name="reset"/></button>
+    </nav>):null;
+
  return <section ref={node=>{if(!cardDrag)ownCardDrag.stageRef.current=node}} className="hldDeck" data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={staticHomeMedia?"text":cardDrag?drag.front:front} data-static-home-media={staticHomeMedia?"true":"false"} data-media={mediaKind} data-video-cinema={videoCinema?"true":"false"} data-inline-photos={inlinePhotos.length?"true":"false"} data-pinned={pinnedPhoto?"true":"false"} data-expanded={mediaExpanded&&mediaKind==="photo"?"true":"false"}
   data-resting={Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking)} data-visual-always={alwaysVisualStage?"true":"false"} aria-label="HudHud floating image, context and narration cards"
    onTouchStart={touchBegin} onTouchEnd={touchFinish} onTouchCancel={()=>{touchStart.current=null}}
@@ -990,46 +1036,10 @@ export default function HudHudLayeredPresentation({
       </button>)}
     </div>
    </div>}
-   {scenes.length>0&&<nav className="hldSlideNavigator"
-     data-visible={transportVisible||gridOpen?"true":"false"}
-     onPointerDown={revealTransport} onFocusCapture={revealTransport}
-     aria-label="HudHud presentation editor">
-     <button type="button" aria-label={gridOpen?"Close presentation grid":"Show presentation grid"}
-      aria-expanded={gridOpen} aria-controls="hudhud-media-grid"
-      onClick={event=>{event.stopPropagation();revealTransport();
-       if(!gridOpen&&storyboard?.playing&&!playbackPaused)onPause?.();
-       setGridOpen(open=>!open)}}>
-      <HudHudMovieIcon name="grid"/>
-     </button>
-     <button type="button" aria-label="Previous presentation slide" disabled={gridOpen||chosen===0}
-      onClick={event=>{event.stopPropagation();revealTransport();go(-1)}}>
-      <HudHudMovieIcon name="previous"/>
-     </button>
-     <button type="button" className="hldSlideReplay"
-      aria-label={playbackPaused?"Resume HudHud narration":storyboard?.playing?"Pause HudHud narration":"Play HudHud narration from slide "+(chosen+1)}
-      title={playbackPaused?"Resume":storyboard?.playing?"Pause":"Play"}
-      disabled={gridOpen}
-      onClick={event=>{
-       event.stopPropagation();revealTransport();
-       if(playbackPaused||storyboard?.playing){onPause?.();return}
-       setPinnedPhoto(null);setMediaExpanded(false);setBrowsing(false);
-       onPlayFrom?.(chosen);
-      }}><HudHudMovieIcon name={storyboard?.playing&&!playbackPaused?"pause":"play"}/></button>
-     <button type="button" aria-label="Next presentation slide"
-      disabled={gridOpen||chosen===scenes.length-1}
-      onClick={event=>{event.stopPropagation();revealTransport();go(1)}}>
-      <HudHudMovieIcon name="next"/>
-     </button>
-     <button type="button" aria-label="Reset and clear the current presentation" title="Reset"
-      onClick={event=>{event.stopPropagation();
-       stopVerseRecitation();setGridOpen(false);setVideoPlaying(false);setShowVideo(false);
-       setVideoCinema(false);setVideoMenuOpen(false);momentRequest.current?.abort();wasSpeakingBeforeVideo.current=false;
-       setPinnedPhoto(null);setClearedKey(presentationKey);
-       if(onReset)onReset();else if(storyboard?.playing&&!playbackPaused)onPause?.();
-      }}><HudHudMovieIcon name="reset"/></button>
-    </nav>}
+   {!staticHomeMedia&&movieTransport}
    <span className="hldSrOnly" aria-live="polite" aria-atomic="true">{chosen+1} / {scenes.length}</span>
   </div>
+  {staticHomeMedia&&movieTransport}
   {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
   {!staticHomeMedia&&mediaKind==="photo"&&mediaPhotos.length>1&&<button type="button" className="hldExpandGallery" aria-expanded={mediaExpanded}
     onClick={()=>{setMediaExpanded(value=>!value);setPhotoPage(0);setBrowsing(true)}}>
@@ -1153,9 +1163,25 @@ export default function HudHudLayeredPresentation({
      </div>}
     {scene?.kind==="hadith"&&<small className="hldSource">{scene.hadith.collection} {scene.hadith.number}</small>}
     <p>{displayText?(spokenChars>0?<><mark>{displayText.slice(0,spokenChars)}</mark>{displayText.slice(spokenChars)}</>:displayText):"Your answer is being prepared."}</p>
-    {!verseData&&!qibla&&!map&&!videoMode&&inlinePhotos.length>0&&
-     <div className="hldInlinePhotoSection" aria-label="Choose a real sourced photo to display behind HudHud">
-      <div className="hldInlinePhotoRow">{inlinePhotos.map((item,index)=>{
+    {!verseData&&!qibla&&!map&&!videoMode&&
+     (staticHomeMedia?upcomingSlidePreviews.length>0:inlinePhotos.length>0)&&
+     <div className="hldInlinePhotoSection"
+      aria-label={staticHomeMedia?"Preview and jump to HudHud's next three presentation slides":"Choose a real sourced photo to display behind HudHud"}>
+      <div className="hldInlinePhotoRow">
+       {staticHomeMedia?upcomingSlidePreviews.map(({photo:next,index})=>
+        <button type="button" key={index+"|"+next.src}
+         className="hldInlinePhoto hldNextSlidePreview" data-next-slide-preview="true"
+         aria-label={"Preview slide "+(index+1)+": "+next.title}
+         title={"Slide "+(index+1)+" · "+next.title}
+         onClick={event=>{
+          event.stopPropagation();setPinnedPhoto(null);setBrowsing(false);
+          onSelectSlide?.(index);
+         }}>
+         <img src={next.src} alt={next.title} loading="lazy" referrerPolicy="no-referrer"
+          onError={()=>imageLoadFailed(next.src)}/>
+         <small>{"Slide "+(index+1)+" · "+next.title.slice(0,34)}</small>
+        </button>
+       ):inlinePhotos.map((item,index)=>{
        const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl)||"";
        const original=safeGalleryUrl(item.imageUrl)||src;
        return <button type="button" key={original+"|"+index}
@@ -1171,7 +1197,7 @@ export default function HudHudLayeredPresentation({
         <small>{(item.title||"Photo").slice(0,40)}</small>
        </button>;
       })}</div>
-      {inlinePhotos.some(item=>item.photographerUrl)&&<div className="hldInlineUnsplashCredits"
+      {!staticHomeMedia&&inlinePhotos.some(item=>item.photographerUrl)&&<div className="hldInlineUnsplashCredits"
        aria-label="Unsplash photo credits">{inlinePhotos.map(item=>
         <UnsplashPhotoCredit key={item.imageUrl} photo={item}/>)}</div>}
       {pinnedPhoto&&<button type="button" className="hldInlineAuto"

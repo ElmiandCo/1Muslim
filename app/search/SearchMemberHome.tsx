@@ -7,6 +7,7 @@ import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
 import {hudHudQuietInterrupt,hudHudVoiceSlideStep,hudHudVoiceSearchQuery,hudHudVoiceCommitPending} from "../lib/hudhud-voice-turn";
 import {hudHudResolveSpokenFollowup,hudHudStripWaitFromRequest} from "../lib/hudhud-live-followup";
 import {hudHudExplanationPrompt,hudHudReleaseIntroForAnswer,hudHudCommitRecognizedQuestion} from "../lib/hudhud-explanation-voice-policy";
+import {hudHudAnswerVisibleScene} from "../lib/hudhud-live-screen-context";
 import {hudHudBriefChoice,hudHudVoiceConfirmRequest,hudHudPhotoFollowup} from "../lib/hudhud-voice-confirmation";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {hudHudConversationalWelcome} from "../lib/hudhud-conversational-welcome";
@@ -595,6 +596,22 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     playHomeImageStory(previous.line,previous.index,at);return;
    }
   }
+  // Preserve the newer public source-matched visible-scene answer path.
+  const shown=hudHudAnswerVisibleScene(question);
+  if(shown){
+   stopAudio();setThinking(false);setRevisionPending(false);
+   setRequest(null);setHomeWebResults(null);setCreatedImage(null);
+   userInput.current?.blur();setFocused(false);setSearch("");
+   setPresentationQuestion(question);setAnswerFailure("");
+   const images=shown.photo?[{title:shown.photo.title,
+    imageUrl:shown.photo.imageUrl,thumbnailUrl:shown.photo.imageUrl,
+    pageUrl:shown.photo.pageUrl,source:shown.photo.source}]:[];
+   const reply:HudHudLine={role:"assistant",content:shown.answer,images};
+   setCardReply(reply);setGalleryReplyImages(images);
+   if(buildHudHudStoryboard(reply).length)playHomeImageStory(reply,0);
+   else if(voiceOnRef.current)say(shown.answer);
+   return;
+  }
   const revising=hudHudRevisionIntent(question)&&Boolean(cardReply);
   setRevisionPending(revising);
   stopAudio();
@@ -1056,7 +1073,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   setNameSaving(false);
  };
  const displayName=nameOf(member);
- return <main className={"smhPage dsPage dsHomeMode smhEditorialFit smhCinematicNight"+(night?" smhNight":"")+(arriving?" smhArriving":"")+(audioIntroPhase!=="hidden"?" smhVoiceIntroActive":"")} aria-label="Your One Muslim Search Home">
+ return <main className={"smhPage dsPage dsHomeMode smhEditorialFit "+(night?"smhCinematicNight smhNight":"smhCinematicDay")+(arriving?" smhArriving":"")+(audioIntroPhase!=="hidden"?" smhVoiceIntroActive":"")} aria-label="Your One Muslim Search Home">
   <SearchCinematicRipples/>
   <header className="smhHeader">
    <div className="smhHeaderLeft"><button type="button" ref={headerSpeaker} className="smhHeaderSpeaker" aria-label={voiceOn?"Mute HudHud voice":"Enable HudHud voice"} title={voiceOn?"HudHud voice on":"HudHud voice off"} aria-pressed={voiceOn} onClick={toggleVoice}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4"/>{voiceOn?<><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>:<path d="m17 9 5 6m0-6-5 6"/>}</svg></button><Link className="smhLogo" href="/search" aria-label="One Muslim.Live home"><AnimatedMuslimBrand/><span className="smhLogoLive">.Live</span></Link></div>

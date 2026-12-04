@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import {useCallback,useRef,useState,type FormEvent} from "react";
+import {useCallback,useEffect,useRef,useState,type FormEvent} from "react";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import SearchGuestHudHudHome from "./SearchGuestHudHudHome";
 import SearchCinematicRipples from "./SearchCinematicRipples";
@@ -42,6 +42,19 @@ export default function SearchGuestLanding({
  const registerMicToggle=useCallback((toggle:(()=>void)|null)=>{micToggle.current=toggle},[]);
  const [micActive,setMicActive]=useState(false);
  const [micStatus,setMicStatus]=useState("");
+ const [night,setNight]=useState(false);
+ useEffect(()=>{
+  const device=window.matchMedia("(prefers-color-scheme: dark)");
+  const sync=()=>{
+   let mode:string|null=null;
+   try{mode=localStorage.getItem("1muslim-theme-mode")||localStorage.getItem("1muslim-theme")}catch{}
+   setNight(mode==="night"||mode==="dark"||(mode==="auto"&&device.matches));
+  };
+  sync();window.addEventListener("1muslim:theme-changed",sync);
+  device.addEventListener("change",sync);
+  return()=>{window.removeEventListener("1muslim:theme-changed",sync);device.removeEventListener("change",sync)};
+ },[]);
+
  const onMicStateChange=useCallback((active:boolean,status:string)=>{
   setMicActive(active);setMicStatus(status);
  },[]);
@@ -49,7 +62,7 @@ export default function SearchGuestLanding({
   event.preventDefault();
   if(value.trim())onSubmit();
  };
- return <main className="smhPage dsPage dsHomeMode smhEditorialFit smhGuestMemberParity smhCinematicNight"
+ return <main className={"smhPage dsPage dsHomeMode smhEditorialFit smhGuestMemberParity "+(night?"smhCinematicNight smhNight":"smhCinematicDay")}
   aria-label="1Muslim Search Home — guest">
   <SearchCinematicRipples/>
   <header className="smhHeader">

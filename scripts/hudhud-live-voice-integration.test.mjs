@@ -33,7 +33,7 @@ test("member foreground recognizer previews color while speech finishes; explici
 test("narration and captured speech have separate readable colors while both remain visible",()=>{
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/search/hudhud-live-voice-command.css");
- assert.match(card,/showInlineVoice&&<div className="shcInlineSpeech"/);
+ assert.match(card,/showInlineVoice&&<div className="shcInlineSpeech shcSpeakerUser"/);
  assert.match(card,/showingOffer\?<div className="shcAccessGuide"/);
  assert.match(card,/setCommandHeight\(current=>Math\.max\(current,/);
  assert.match(css,/\.shcInlineSpeech p\{[\s\S]*?color:#1765d1!important/);
