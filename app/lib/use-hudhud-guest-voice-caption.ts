@@ -2,11 +2,9 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {hudHudSoundsLikeOwnVoice} from "./use-hudhud-barge-in";
 import {normalizeSpokenHudHudQuestion} from "./hudhud-speech";
-import {hudHudQuietInterrupt,hudHudVoiceSlideStep,hudHudVoiceSearchQuery} from "./hudhud-voice-turn";
 import {hudHudResolveSpokenFollowup} from "./hudhud-live-followup";
 import {hudHudSpeechDecision} from "./hudhud-speech-decision";
-import {hudHudGuestCleanCaption,hudHudGuestCanSubmit,
- hudHudGuestPureStop,hudHudGuestWaitCount} from "./hudhud-guest-voice-caption";
+import {hudHudGuestCleanCaption} from "./hudhud-guest-voice-caption";
 
 type SpeechResult={isFinal:boolean;0:{transcript:string}};
 type SpeechEvent={results:ArrayLike<SpeechResult>};
@@ -21,7 +19,6 @@ type Recognizer={
 type VoiceWindow=Window&{SpeechRecognition?:new()=>Recognizer;webkitSpeechRecognition?:new()=>Recognizer};
 type Caption={text:string;secondWait:boolean;visible:boolean};
 type Options={onQuestion:(text:string,kind?:"search"|"chat")=>void;onStop:()=>void;onEnd?:()=>void;onSlide?:(step:-1|1)=>void;spokenText:string;priorQuestion?:string};
-const repeatWait=/^(?:(?:hey\s+)?hud\s?hud[\s,.!]+)?wait(?:[.,!?\s]+wait)+(?:[.,!?\s]+)?$/i;
 
 /**
  * Explicitly activated, guest-safe speech transcription.
@@ -42,8 +39,6 @@ export function useHudHudGuestVoiceCaption({onQuestion,onStop,onEnd,onSlide,spok
  const [caption,setCaption]=useState<Caption>({text:"",secondWait:false,visible:false});
  const recognizer=useRef<Recognizer|null>(null);
  const wanted=useRef(false);
- const waitingSince=useRef(0);
- const lastFinalSignature=useRef("");
  const submitted=useRef("");
  const lastQuiet=useRef<{text:string;at:number}>({text:"",at:0});
  const hide=useRef<ReturnType<typeof setTimeout>|null>(null);
@@ -78,9 +73,17 @@ export function useHudHudGuestVoiceCaption({onQuestion,onStop,onEnd,onSlide,spok
    rec.lang="en-US";rec.continuous=true;rec.interimResults=true;
    // The browser fires start after its microphone permission decision.
    rec.onstart=()=>setPermissionResolved(true);
-   lastFinalSignature.current="";
    let consumed="";
    let dispatchedAt=0;
+   let pending:{snapshot:string;query:string;kind:"search"|"chat"}|null=null;
+   const flush=()=>{
+    const item=pending;pending=null;
+    if(!item||!wanted.current||document.hidden||consumed===item.snapshot)return;
+    if(Date.now()-dispatchedAt<500)return;
+    consumed=item.snapshot;submitted.current=item.query;dispatchedAt=Date.now();
+    setCaption(old=>({...old,visible:false}));
+    callbacks.current.onQuestion(item.query,item.kind);
+   };
    rec.onresult=event=>{
     if(!wanted.current||recognizer.current!==rec||document.hidden)return;
     const parts:string[]=[],finals:string[]=[];
@@ -118,17 +121,12 @@ export function useHudHudGuestVoiceCaption({onQuestion,onStop,onEnd,onSlide,spok
     if(decision.kind==="idle")return;
     const finalRaw=finals.join(" ").trim();
     const stable=finalRaw===raw;
-    const snapshot=raw;
-    submit.current=setTimeout(()=>{
-     if(!wanted.current||document.hidden||recognizer.current!==rec||consumed===snapshot)return;
-     if(Date.now()-dispatchedAt<500)return;
-     consumed=snapshot;submitted.current=decision.query;dispatchedAt=Date.now();
-     setCaption(old=>({...old,visible:false}));
-     callbacks.current.onQuestion(decision.query,decision.kind);
-    },stable?1100:1600);
+    pending={snapshot:raw,query:decision.query,kind:decision.kind};
+    submit.current=setTimeout(flush,stable?1100:1600);
    };
    rec.onerror=error=>{
     if(recognizer.current!==rec)return;
+    if(error.error==="no-speech"&&pending){clearSubmit();flush()}
     recognizer.current=null;setActive(false);
     if(["not-allowed","service-not-allowed","audio-capture"].includes(error.error)){
      setPermissionResolved(true); // Native Cancel / denial also unlocks the intro.
@@ -142,6 +140,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onStop,onEnd,onSlide,spok
    };
    rec.onend=()=>{
     if(recognizer.current!==rec)return;
+    if(pending){clearSubmit();flush()}
     recognizer.current=null;setActive(false);
     if(!wanted.current||document.hidden)return;
     // Browser recognition chunks may end on idle; keep the consented
@@ -157,7 +156,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onStop,onEnd,onSlide,spok
  },[]);
  const toggle=useCallback(()=>{
   if(wanted.current){stopListening();return}
-  wanted.current=true;submitted.current="";waitingSince.current=0;
+  wanted.current=true;submitted.current="";
   failures.current=0;
   startRecognition(); // Must run synchronously from the user's click.
  },[startRecognition,stopListening]);
