@@ -92,7 +92,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const [homeWebResults,setHomeWebResults]=useState<MemberWebSearchResults|null>(null);
  useEffect(()=>{
   const query=request?.query?.trim()||"";
-  if(!query){setHomeWebResults(null);return}
+  if(!query||request?.mode==="chat"){setHomeWebResults(null);return}
   let active=true;
   setHomeWebResults(null);
   const promise=getPrefetchedMemberResults(query)||prefetchMemberResults(query);
@@ -100,7 +100,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    if(active&&result?.query.toLocaleLowerCase()===query.toLocaleLowerCase())setHomeWebResults(result);
   }).catch(()=>{});
   return()=>{active=false};
- },[request?.query]);
+ },[request?.query,request?.mode]);
  const [imageStudioPrompt,setImageStudioPrompt]=useState<string|null>(null);
  const [createdImage,setCreatedImage]=useState<HudHudCreatedImage|null>(null);
  const studioMicPausedBefore=useRef(false);
@@ -475,7 +475,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   const timer=setTimeout(greet,220);
   return()=>clearTimeout(timer);
  },[member?.id]);
- const runQuestion=(text:string,mode:"search"|"hudhud")=>{
+ const runQuestion=(text:string,mode:"search"|"hudhud"|"chat")=>{
   const original=text.trim().slice(0,900);
   if(original){setWelcomeActive(false);if(welcomeClear.current!==null){clearTimeout(welcomeClear.current);welcomeClear.current=null}}
   if(!original)return;
@@ -562,7 +562,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    setRequest({query:question,mode:"profile-avatar",token:++requestSequence.current});
    return;
   }
-  void prefetchMemberResults(question);
+  if(mode!=="chat")void prefetchMemberResults(question);
   setRequest({query:question,mode,token:++requestSequence.current});
  };
  /** Pause/resume the real audio engine at its current sample or media time;
@@ -792,7 +792,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     // Only a completed search topic enters Search; personal discussion
     // is sent directly to HudHud chat, not advertised as a web query.
     setSearch(decision.kind==="search"?question:"");
-    window.setTimeout(()=>liveVoiceSubmit.current(question,"hudhud"),80);
+    window.setTimeout(()=>liveVoiceSubmit.current(question,decision.kind==="chat"?"chat":"hudhud"),80);
    };
    rec.onresult=event=>{
     if(recognition.current!==rec)return;
@@ -1028,7 +1028,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
    {!createdImage&&<SearchHudHudCardStack line={cardReply} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} errorMessage={answerFailure} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening}
      preparing={thinking} night={night} editorial introPermissionReady={micPermission!=="checking"||!autoMicEnabled}
-     question={thinking&&cardReply?presentationQuestion:request?.query||""}
+     question={request?.mode==="chat"?"":thinking&&cardReply?presentationQuestion:request?.query||""}
      onPause={toggleHomeStory} playbackPaused={storyPaused} onStopForReset={()=>{stopAudio()}} onDescribeMedia={description=>say(description)}
       onIdlePhotoQuery={topic=>runQuestion(topic,"hudhud")}
       onCommandCenterTap={()=>{
@@ -1065,7 +1065,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      storyboard={homeStoryboard} onStoryboardInterrupt={stopAudio}
      onStoryboardReplay={()=>{if(homeImageReply.current)playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index)}}/>
    </details>}
-   {request&&!createdImage&&!homeWebResults?.results?.length&&<Link className="smhAllResults" href={"/search?q="+encodeURIComponent(request.query)}
+   {request&&request.mode!=="chat"&&!createdImage&&!homeWebResults?.results?.length&&<Link className="smhAllResults" href={"/search?q="+encodeURIComponent(request.query)}
     onClick={event=>{
      if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
      // The Home and results screens share /search. Next's client navigation
@@ -1075,9 +1075,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      onOpenResults(request.query);
     }}>All search results ↗</Link>}
   </div>
-  {request?.query&&homeWebResults?.results?.length? <SearchHomeTopResults query={request.query} data={homeWebResults}
+  {request?.mode!=="chat"&&request?.query&&homeWebResults?.results?.length? <SearchHomeTopResults query={request.query} data={homeWebResults}
    onOpenResults={query=>{stopRecognition();stopAudio();onOpenResults(query)}}/>:null}
-  <div className="smhExplore"><SearchFeatureRails layout="editorial" query={request?.query||""} images={galleryReplyImages} onPhotoQuery={question=>runQuestion(question,"hudhud")}/></div>
+  <div className="smhExplore"><SearchFeatureRails layout="editorial" query={request?.mode==="chat"?"":request?.query||""} images={request?.mode==="chat"?[]:galleryReplyImages} onPhotoQuery={question=>runQuestion(question,"hudhud")}/></div>
   {imageStudioPrompt&&<HudHudImageStudio key={imageStudioPrompt} request={imageStudioPrompt}
    onClose={()=>{setImageStudioPrompt(null);setPaused(studioMicPausedBefore.current)}}
    onCreated={item=>{setCreatedImage(item);setRequest(null);setCardReply(null);setThinking(false);}}/>}
