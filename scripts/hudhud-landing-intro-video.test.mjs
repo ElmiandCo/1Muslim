@@ -23,7 +23,7 @@ test("restore old landing intro; video plays ONLY inside photo above memberships
  assert.match(guest,/<AnimatedMuslimBrand\/>/);
  assert.match(member,/<AnimatedMuslimBrand\/>/);
  assert.match(card,/import SearchLandingVideoIntro/);
- assert.match(card,/!hasReply&&!preparing&&!question\.trim\(\)&&<SearchLandingVideoIntro\/>/);
+ assert.match(card,/!hasReply&&!preparing&&!listening&&!speaking&&!liveTranscript\.trim\(\)&&!question\.trim\(\)&&<SearchLandingVideoIntro\/>/);
  const inPhoto=card.slice(card.indexOf('className="shcPhotoFloat"'),card.indexOf('className="shcVoiceEntrance"'));
  assert.match(inPhoto,/<SearchLandingVideoIntro\/>/);
  assert.match(inPhoto,/shcImageCredit/);
@@ -67,4 +67,12 @@ test("white in-photo intro has no gold edge or media frame shadow, without modif
  assert.doesNotMatch(cinematic,/position:fixed/);
  assert.match(guest,/<SearchGuestHudHudHome/);
  assert.match(member,/<SearchHudHudCardStack/);
+});
+test("HudHud listening immediately reveals the source image and the intro film masks its gold perimeter",()=>{
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const cinematic=read("app/search/SearchLandingVideoIntro.module.css");
+ assert.match(card,/!hasReply&&!preparing&&!listening&&!speaking&&!liveTranscript\.trim\(\)&&!question\.trim\(\)&&<SearchLandingVideoIntro\/>/);
+ assert.match(cinematic,/\.overlay::after\s*\{/);
+ assert.match(cinematic,/border:clamp\(10px,2vw,16px\) solid #fff/);
+ assert.match(cinematic,/pointer-events:none/);
 });
