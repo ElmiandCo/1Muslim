@@ -1,0 +1,108 @@
+/* HudHud visual confirmation and compact speech — scoped to the ONE existing
+ * guest/member Search Home Command Center. No new panel, layout reposition,
+ * pricing, photo, or Explore changes. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock,
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcVoiceEntrance,
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcVoiceFloat,
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCommandCopy,
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcInlineSpeech,
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcVisualConfirmation,
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcKeyPassages {
+ background:transparent!important;
+ background-image:none!important;
+ border-color:transparent!important;
+ box-shadow:none!important;
+ -webkit-backdrop-filter:none!important;
+ backdrop-filter:none!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcVoiceFloat{
+ color:#253f36!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeakerUser p,
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcInlineSpeech.shcSpeakerUser p{
+ color:#1169aa!important;
+ font-size:clamp(27px,7.2vw,36px)!important;
+ font-weight:690!important;
+ line-height:1.34!important;
+ letter-spacing:-.032em!important;
+ white-space:pre-wrap!important;
+ overflow-wrap:anywhere!important;
+ text-align:start!important;
+ margin:.25em 0!important;
+ -webkit-line-clamp:unset!important;
+ display:block!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeakerUser .shcInlineSpeechLabel{
+ font-size:clamp(15px,3.7vw,19px)!important;
+ font-weight:720!important;
+ color:#167bbd!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeechRetained{
+ animation:hudhudUserCaptionExit .84s ease-in 4.1s both;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcVisualConfirmation,
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcLiveCaption{
+ text-align:center!important;
+ min-height:2.4em;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcVisualConfirmation .shcInlineSpeechLabel{
+ display:block;
+ text-align:center;
+ font-size:clamp(16px,3.9vw,19px)!important;
+ font-weight:740!important;
+ color:#147a4b!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcVisualConfirmation p,
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcLiveNarratedText{
+ color:#136c46!important;
+ font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;
+ font-size:clamp(29px,7vw,38px)!important;
+ line-height:1.3!important;
+ font-weight:730!important;
+ text-align:center!important;
+ letter-spacing:-.028em!important;
+ white-space:pre-wrap!important;
+ overflow-wrap:anywhere!important;
+ display:block!important;
+ -webkit-line-clamp:unset!important;
+ margin:.28em 0!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpokenPhrase{
+ display:inline-block;
+ min-width:1ch;
+ animation:hudhudTwoWordFade 1.05s ease-in-out both!important;
+ will-change:opacity;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcLiveCaption .shcSlideDeparting{
+ display:none!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCommandCopy{
+ flex:1 1 auto!important;min-height:0!important;max-height:100%!important;
+ overflow-x:hidden!important;overflow-y:auto!important;
+ overscroll-behavior:contain;
+}
+@keyframes hudhudTwoWordFade{
+ 0%{opacity:.12;transform:translateY(5px)}
+ 17%{opacity:1;transform:translateY(0)}
+ 70%{opacity:1;transform:translateY(0)}
+ 100%{opacity:0;transform:translateY(-4px)}
+}
+@keyframes hudhudUserCaptionExit{
+ 0%,82%{opacity:1}
+ 100%{opacity:0}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpokenPhrase,
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeechRetained{
+  animation:none!important;transform:none!important;opacity:1!important;
+  will-change:auto;
+ }
+}
+@media(forced-colors:active){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcVisualConfirmation p,
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcLiveNarratedText,
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeakerUser p,
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcInlineSpeechLabel{
+  color:CanvasText!important;
+ }
+}
