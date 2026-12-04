@@ -57,7 +57,7 @@ test("Original glass card (not old full-screen UI or duplicate speech card) owns
  assert.match(stack,/hudHudCommandFocusedPassage\(scene,activeChar\)/);
  assert.match(stack,/Math\.min\(scene\.narration\.length,storyboard\?\.activeChar\?\?0\)/);
  assert.match(stack,/hudHudCommandScrollDelta\(/);
- assert.match(stack,/onTouchStart=\{readerInteracted\}/);
+ assert.match(stack,/onTouchStart=\{event=>\{readerInteracted\(\)/);
  assert.match(stack,/onPlayFrom\(storyboard\?\.sceneIndex\?\?0\)/);
  assert.match(stack,/className="shcNarrationCursor"/);
  assert.match(styles,/data-command-passage="true"\]\[data-presenting="true"\]>.shcStack/);
