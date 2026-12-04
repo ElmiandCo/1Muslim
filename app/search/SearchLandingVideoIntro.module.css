@@ -1,38 +1,43 @@
-/* The five-second HudHud film floats at a smaller size inside the photo
- * slot. Its surrounding stage shows the existing high-resolution image. */
+/* Only HudHud's existing photo slot is covered by the intro. The clip
+ * fills it edge-to-edge; no photo, margin, gold line or framing is visible
+ * behind the playing film. Pricing and the rest of Home stay untouched. */
 .overlay{
  position:absolute;
  inset:0;
  z-index:20;
+ isolation:isolate;
  overflow:hidden;
  pointer-events:none;
  border:0;
  outline:0;
  box-shadow:none;
  border-radius:inherit;
- display:grid;
- place-items:center;
- background:transparent;
+ background:#fff;
  opacity:1;
- transition:opacity 650ms cubic-bezier(.19,.85,.24,1);
+ transition:opacity 1000ms ease-in-out;
 }
 .overlay.fading{opacity:0}
 .video{
+ position:absolute;
+ inset:0;
  display:block;
- width:min(80%,580px);
- height:auto;
- max-height:74%;
- aspect-ratio:854/480;
+ width:100%;
+ height:100%;
  object-fit:cover;
  object-position:center;
- background:transparent;
+ /* Zoom the original source slightly past the encoded perimeter.
+  * The viewport itself is still fully filled at every aspect ratio. */
+ transform:scale(1.12);
+ transform-origin:center;
  border:0;
  outline:0;
  box-shadow:none;
+ padding:0;
+ margin:0;
+ background:#fff;
  pointer-events:none;
- /* Crop the embedded gold perimeter out of the movie frame itself;
-    never paint a white border over the rest of the stage. */
- clip-path:inset(5% 5% 5% 5%);
 }
-@media(max-width:650px){.video{width:82%;max-height:70%}}
-@media(prefers-reduced-motion:reduce){.overlay{transition:none}}
+@media(prefers-reduced-motion:reduce){
+ .overlay{transition:none}
+ .video{transform:scale(1.12)}
+}
