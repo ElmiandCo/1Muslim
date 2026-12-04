@@ -473,6 +473,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   void player.play(words,()=>{if(epoch!==audioEpoch.current)return;setSpeechPending(false);setSpeaking(true)},onProgress?{onProgress}:undefined).then(played=>{
    if(epoch!==audioEpoch.current)return;
    speechActive.current=false;setSpeaking(false);setSpeechPending(false);setSpokenChars(words.length);
+   if(flushQueuedVoice())return;
    if(!played){setVoiceNeedsTap(true);setVoiceError("Tap to hear HudHud. If silent, check iPhone volume or Silent Mode.");}
    else {setVoiceNeedsTap(false);setVoiceError("");}
    onEnd?.();
@@ -658,12 +659,16 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      if(epoch!==audioEpoch.current)return;
      setSpeechPending(false);setSpeaking(true);
     },{
-     onBoundary:char=>{nativeBoundary=true;update(char)},
+     onBoundary:char=>{nativeBoundary=true;update(char);yieldWhenSentenceEnds(continuous.text,char)},
      onProgress:(elapsed,duration)=>{
-      if(!nativeBoundary)update(approximateStoryWordChar(continuous.text,elapsed,duration));
+      if(!nativeBoundary){
+       const char=approximateStoryWordChar(continuous.text,elapsed,duration);
+       update(char);yieldWhenSentenceEnds(continuous.text,char);
+      }
      }
     });
     if(epoch!==audioEpoch.current)return;
+    if(flushQueuedVoice())return;
     await awaitUnpaused();
     if(epoch!==audioEpoch.current)return;
     const last=continuous.beats.at(-1);
@@ -701,13 +706,17 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       onBoundary:char=>{
        if(epoch!==audioEpoch.current||storyPausedRef.current)return;
        nativeBoundary=true;setHomeStoryboard({...target,sceneIndex,activeChar:char,playing:true});
+       yieldWhenSentenceEnds(scene.narration,char);
       },
       onProgress:(elapsed,duration)=>{
        if(epoch!==audioEpoch.current||nativeBoundary||storyPausedRef.current)return;
-       setHomeStoryboard({...target,sceneIndex,activeChar:approximateStoryWordChar(scene.narration,elapsed,duration),playing:true});
+       const char=approximateStoryWordChar(scene.narration,elapsed,duration);
+       setHomeStoryboard({...target,sceneIndex,activeChar:char,playing:true});
+       yieldWhenSentenceEnds(scene.narration,char);
       }
      });
      if(epoch!==audioEpoch.current)return;
+     if(flushQueuedVoice())return;
      await awaitUnpaused();
      if(epoch!==audioEpoch.current)return;
      // The final word remains highlighted before the next slide replaces it.
@@ -825,7 +834,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     // Only a completed search topic enters Search; personal discussion
     // is sent directly to HudHud chat, not advertised as a web query.
     setSearch(decision.kind==="search"?question:"");
-    window.setTimeout(()=>liveVoiceSubmit.current(question,decision.kind==="chat"?"chat":"hudhud"),80);
+    const mode=decision.kind==="chat"?"chat":"hudhud";
+    if(speechActive.current&&hudHudVoiceFloorAction(raw)==="finish-sentence"){
+     queuedVoiceTurn.current={question,mode};
+     return;
+    }
+    window.setTimeout(()=>liveVoiceSubmit.current(question,mode),80);
    };
    rec.onresult=event=>{
     if(recognition.current!==rec)return;
