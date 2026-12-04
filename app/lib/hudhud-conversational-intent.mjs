@@ -8,7 +8,7 @@
  * A presentation lane still requires normal authorization and source checks.
  */
 const filler = /^(?:(?:hey|hi|okay|ok|well|so|wow|whoa|woah|um|uh|hmm|hud\s?hud)\b[\s,!.-]*)+/i;
-const visualRequest = /\b(?:show|see|find|look at|look up|pull up|display|pictures?|photos?|images?|video|clips?)\b/i;
+const visualRequest = /(?:\b(?:show me|show us|photos? of|pictures? of|images? of|videos? (?:of|about)|clips? of|play (?:me )?(?:a |the )?video|look up|search for|find me|find us)\b|^(?:please )?(?:show|display|find)\b)/i;
 const knowledgeQuestion = /(?:\b(?:what(?:'s| is| are| happened| happened to| about)?|who|when|where|why|how|which|history|background|origin|story|culture|meaning|information|learn|understand|wonder|curious|deal with|what's up with|going on with|tell me about|explain|teach|compare|difference)\b|\?)/i;
 const casualConversation = /^(?:(?:can|could) you (?:hear|understand) me|are you (?:there|listening)|thanks?(?: you)?|nice|awesome|cool|that's (?:amazing|interesting|nice|cool|great)|i (?:like|love) (?:this|that)|how are you)(?:[.!? ]*)$/i;
 const conversationalOpinion = /\b(?:what do you think|how do you feel|do you like|isn't that|is that cool)\b/i;
@@ -51,7 +51,7 @@ export function planHudHudConversationalIntent(input) {
  // Pronoun resolution is limited to a *verified current public subject*.
  // Never fabricate the referent from a screen pixel, old private chat, or photo.
  const resolved=reference&&eligibleSubject
-  ?raw.replace(pronouns,word=>/^(?:their|its)$/i.test(word)?eligibleSubject+"'s":eligibleSubject)
+  ?raw.replace(pronouns,word=>/^(?:their|its)$/i.test(word) ? eligibleSubject+(/s$/i.test(eligibleSubject)?"'":"'s") : eligibleSubject)
   :raw;
  if(asking){
   return result('presentation','storyboard',resolved,'inferred-information-or-media-request');
