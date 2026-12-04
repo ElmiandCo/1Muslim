@@ -39,7 +39,7 @@ test("both signed-in and guest narrators signal natural end only, cancel on new 
  const guest=read("app/search/SearchGuestHudHudHome.tsx");
  assert.match(member,/if\(completedNormally\)setCompletedPresentation\(\{line,at:Date\.now\(\)\}\)/);
  assert.match(member,/completedNormally=false/);
- assert.match(member,/const stopAudio=\(\)=>\{\s*setCompletedPresentation\(null\)/);
+ assert.match(member,/const stopAudio=\(\)=>\{\s*queuedVoiceTurn\.current=null;\s*setCompletedPresentation\(null\)/);
  assert.match(guest,/setCompletedPresentation\(\{line:answer,at:Date\.now\(\)\}\)/);
  assert.match(guest,/const stop=\(\)=>\{\s*setCompletedPresentation\(null\)/);
  for(const file of [member,guest])assert.match(file,/completedPresentation=\{completedPresentation\}/);
