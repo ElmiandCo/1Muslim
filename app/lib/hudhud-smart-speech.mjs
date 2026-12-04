@@ -48,7 +48,10 @@ function hudHudSmartSpeechPlan(raw){
   const subject=photoTail[1].replace(/\s+/gu," ").trim();
   const privateSubject=/^(?:my|our|private|personal|secret|confidential)\b|\b(?:password|passcode|address|bank|account|medical|ssn|security code|api key)\b/i.test(subject);
   const incompleteSubject=/^(?:it|that|them|this|something|anything)$/i.test(subject);
-  if(requested&&!denied&&!privateSubject&&!incompleteSubject&&subject.length<=85){
+  // A photo request for personal information must not fall through into
+  // generic public search merely because its subject was rejected here.
+  if(privateSubject||privateChat)return short();
+  if(requested&&!denied&&!incompleteSubject&&subject.length<=85){
    const topic="images of "+subject;
    return {kind:"search",topic,context,confidence:"high",autoSubmit:true,
     silenceMs:words.length>=12?1750:1300};
