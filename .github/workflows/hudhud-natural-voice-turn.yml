@@ -1,0 +1,21 @@
+name: HudHud Natural Voice Turn Routing
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths:
+      - app/lib/hudhud-voice-turn.ts
+      - scripts/hudhud-voice-turn.test.mjs
+      - .github/workflows/hudhud-natural-voice-turn.yml
+permissions:
+  contents: read
+jobs:
+  natural-voice-turns:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test real interruption, topic switch and pending submission intent
+        run: node --experimental-strip-types --test scripts/hudhud-voice-turn.test.mjs
