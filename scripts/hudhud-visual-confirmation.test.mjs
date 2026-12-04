@@ -64,17 +64,18 @@ test('speech-boundary captions use one or two words, never leak the whole senten
 });
 
 test('a mid-speech change of subject never confirms the stale cat or mixed cat-plus-Egypt request',()=>{
- const cases=[
+ const direct=[
    'OK can we see photos of a cat Actually I wanna see Egypt',
-   'Can we see photos of a cat. Actually can we see photos of Egypt?',
    'Could you show me images of a cat No wait show me pictures of Egypt',
  ];
- for(const raw of cases){
-  const proposal=hudHudVisualConfirmationProposal(raw);
-  // An explicit corrected image command goes to the normal search route,
-  // rather than triggering the previous cat confirmation.
-  assert.equal(proposal,null,raw);
+ for(const raw of direct){
+  // An explicit corrected image command goes to the existing search route.
+  assert.equal(hudHudVisualConfirmationProposal(raw),null,raw);
  }
+ // A newly corrected *question* should ask about Egypt, not the old cat.
+ const newQuestion=hudHudVisualConfirmationProposal('Can we see photos of a cat. Actually can we see photos of Egypt?');
+ assert.equal(newQuestion?.query,'images of Egypt');
+ assert.ok(!/cat/i.test(newQuestion?.prompt||''));
  const original=hudHudVisualConfirmationProposal('Can we see photos of a cat?');
  assert.ok(original);
  assert.deepEqual(hudHudVisualConfirmationFollowup(original,'Actually I wanna see Egypt'),{kind:'new-turn'});
