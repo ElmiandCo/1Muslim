@@ -27,3 +27,17 @@
 @media(prefers-reduced-motion:reduce){
  .overlay{transition:none}
 }
+/* The intro MP4 is a separate visual layer: stripping borders from the
+   photo wrapper cannot cover a decorative line drawn by the film itself.
+   Mask only the outer film pixels with white while this five-second overlay
+   exists. The underlying source photograph and all other UI stay untouched. */
+.overlay::after{
+ content:"";
+ position:absolute;
+ inset:0;
+ z-index:2;
+ pointer-events:none;
+ box-sizing:border-box;
+ border:clamp(10px,2vw,16px) solid #fff;
+ border-radius:inherit;
+}

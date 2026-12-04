@@ -682,7 +682,7 @@ export default function SearchHudHudCardStack({
        galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
      {/* The film belongs ONLY to the red-highlighted photo stage, above prices.
          The existing image is already rendered beneath the white clip. */}
-     {!hasReply&&!preparing&&!question.trim()&&<SearchLandingVideoIntro/>}
+     {!hasReply&&!preparing&&!listening&&!speaking&&!liveTranscript.trim()&&!question.trim()&&<SearchLandingVideoIntro/>}
      {allowCardDrag&&isAnswerMode&&pageCount>1&&<div className="shcGalleryControls">
        <div className="shcGalleryDots" aria-hidden="true">{Array.from({length:pageCount},(_,index)=><i key={index} className={galleryPage===index?"isActive":""}/>)}</div>
        <div className="shcGalleryButtons">
