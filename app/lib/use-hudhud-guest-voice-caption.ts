@@ -148,6 +148,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,
        const answer=hudHudVisualConfirmationFollowup(pendingVisual.current,full);
        if(answer.kind==="await")return;
        pendingVisual.current=null;callbacks.current.onVisualPrompt?.("");
+       if(answer.kind==="cancel")return; // No search or generated reply.
        if(answer.kind==="submit"){
         submitted.current=answer.query;
         callbacks.current.onQuestion(answer.query,"search",answer.query);
