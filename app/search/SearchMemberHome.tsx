@@ -433,7 +433,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   const pending=queuedVoiceTurn.current;
   if(!pending)return false;
   queuedVoiceTurn.current=null;
-  stopAudio();
+  stopAudio();triggerSubmitPulse();
   window.setTimeout(()=>liveVoiceSubmit.current(pending.question,pending.mode),0);
   return true;
  };
@@ -836,7 +836,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      pendingRecognizedDraft="";
      setLiveTranscript("");speechTranscribing.current=false;
      rememberHeard(pending,"voice");
-     setSearch(pending);
+     setSearch(pending);triggerSubmitPulse();
      window.setTimeout(()=>liveVoiceSubmit.current(pending,"hudhud"),0);
      return;
     }
@@ -865,6 +865,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      queuedVoiceTurn.current={question,mode};
      return;
     }
+    triggerSubmitPulse();
     window.setTimeout(()=>liveVoiceSubmit.current(question,mode),80);
    };
    rec.onresult=event=>{
