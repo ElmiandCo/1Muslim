@@ -503,3 +503,30 @@
   animation:none!important;transition:none!important;
  }
 }
+
+/* QURAN VERIFIED SOURCE GUARD — direct requests (e.g. “Quran first verse”)
+ * must never briefly show a calligrapher, eBay manuscript, generic bird,
+ * or earlier unrelated photo while fetching exact 1:1 from our verse route.
+ * No third-party images or invented text are used as a fallback. */
+.smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="landing"] .shcQuranSourceStatus{
+ position:absolute;inset:0;z-index:12;
+ display:flex;flex-direction:column;justify-content:center;align-items:center;
+ gap:12px;padding:clamp(18px,5vw,42px);
+ border-radius:inherit;background:#fff!important;color:#173b37;
+ text-align:center;overflow:auto;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="landing"] .shcQuranSourceStatus strong{
+ font:720 clamp(22px,5vw,36px)/1.3 system-ui,-apple-system,sans-serif;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="landing"] .shcQuranSourceStatus span{
+ font:450 clamp(15px,3vw,18px)/1.5 system-ui,-apple-system,sans-serif;
+ color:#4f6970;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="landing"] .shcQuranSourceStatus a{
+ color:#12637d;text-underline-offset:3px;font-weight:700;
+}
+@media(prefers-reduced-motion:reduce){
+ .smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="landing"] .shcQuranSourceStatus{
+  animation:none!important;transition:none!important;
+ }
+}
