@@ -445,3 +445,61 @@
   color:CanvasText!important;
  }
 }
+
+/* IDLE HOME QURAN 25:1 — user's reference layout, not a synthetic image.
+ * The initial scenic/photo stage becomes an Arabic reader only after the
+ * server confirms the actual Arabic + English translation from AlQuran Cloud.
+ * On outage, the existing idle image remains; none of the user's billing,
+ * microphone, search or Explore content is removed or relocated. */
+.smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="landing"][data-docked-command="true"] .shcPhotoEntrance,
+.smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="landing"][data-docked-command="true"] .shcPhotoFloat{
+ animation:none!important;transform:none!important;
+ background:#fff!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="landing"] .shcQuranLanding{
+ position:absolute;inset:0;z-index:12;
+ display:flex;flex-direction:column;align-items:center;justify-content:safe center;
+ gap:6px;padding:clamp(10px,2.5vw,24px) clamp(13px,3vw,28px);
+ border-radius:inherit;background:#fff;color:#121b21;
+ overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;pointer-events:auto;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="landing"] .shcQuranLandingKicker{
+ display:block;flex:0 0 auto;
+ font:600 clamp(16px,2.5vw,23px)/1.5 "Amiri","Traditional Arabic",serif;
+ text-align:center;color:#5c6b6b;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="landing"] .shcQuranLanding .hudVerseArabicOnly{
+ width:100%;max-width:950px;min-height:0;
+ display:flex;flex-direction:column;align-items:center;
+ justify-content:center!important;gap:10px!important;
+ padding:3px 2px 7px!important;
+ background:transparent!important;text-align:center!important;
+ border:0!important;box-shadow:none!important;text-decoration:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="landing"] .shcQuranLanding .hudVerseArabic{
+ color:#111820!important;
+ display:block!important;width:100%!important;
+ font-family:"Amiri","Noto Naskh Arabic","Traditional Arabic",serif!important;
+ font-size:clamp(31px,5.4vw,58px)!important;
+ font-weight:600!important;line-height:2.02!important;
+ text-align:center!important;direction:rtl!important;unicode-bidi:plaintext;
+ white-space:normal!important;word-break:normal!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="landing"] .shcQuranLanding .hudVerseCard em{
+ color:#426470!important;font:650 11px/1.4 system-ui,sans-serif!important;
+ font-style:normal!important;text-align:center;
+}
+@media(max-width:650px){
+ .smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="landing"] .shcQuranLanding .hudVerseArabic{
+  font-size:clamp(26px,7.4vw,39px)!important;
+  line-height:2!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="landing"] .shcQuranLanding{
+  padding:12px 12px 16px;gap:3px;
+ }
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="landing"] .shcQuranLanding{
+  animation:none!important;transition:none!important;
+ }
+}
