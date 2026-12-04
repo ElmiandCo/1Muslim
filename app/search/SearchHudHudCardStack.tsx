@@ -326,6 +326,14 @@ export default function SearchHudHudCardStack({
    onReset?.(); // Clear the presentation, restoring clean white HudHud.
   },HUDHUD_CINEMATIC_IMAGE_FADE_MS);
  };
+ // Voice exit and on-screen Reset share one film fade; voice does NOT turn
+ // the microphone off. The parent handles clearing its own conversation.
+ useEffect(()=>{
+  const finish=()=>{if(hasReply)requestPresentationReset();
+   else {onStopForReset?.();onReset?.()}};
+  window.addEventListener("1muslim:hudhud:voice-finish-presentation",finish);
+  return()=>window.removeEventListener("1muslim:hudhud:voice-finish-presentation",finish);
+ },[hasReply,line,onStopForReset,onReset]);
  // Do not guess completion from playing=false (also used by Pause, Next,
  // failed TTS and background tabs). Only the owner audio engine emits this
  // marker after finishing the actual last narration scene. Leave the final
