@@ -1,3 +1,4 @@
+import {planHudHudConversationalIntent} from "./hudhud-conversational-intent.mjs";
 /** HudHud's LOCAL, provisional voice-intent planner.
  * The search bar displays only a small topical label; the full recognized
  * request is kept separately in memory for the answer. No network calls,
@@ -59,7 +60,7 @@ function hudHudLatestVoiceIntent(raw){
  return newest||original;
 }
 
-function hudHudSmartSpeechPlan(raw){
+function hudHudSmartSpeechPlan(raw,options={}){
  const context=hudHudLatestVoiceIntent(raw);
  const words=context.split(/\s+/u);
  const short=(kind="wait")=>({
@@ -69,6 +70,15 @@ function hudHudSmartSpeechPlan(raw){
  // Never guess the end of a thought from a browser final-result flag alone.
  if(incomplete.test(context))return short();
  const privateChat=privateOpening.test(context)||privateContent.test(context);
+ // Both existing guest/member consented recognizers already call this shared
+ // finalized-turn planner. Reuse the new decision engine here without adding
+ // a competing microphone, page listener or visual director. A verified
+ // current PUBLIC topic can be passed by the caller when available.
+ const conversational=planHudHudConversationalIntent({
+  utterance:context,activeSubject:options.activeSubject,
+  subjectVerified:options.subjectVerified===true,privateContext:privateChat
+ });
+
  // A named, PUBLIC photo request may arrive as several ASR fragments:
  // "Egypt ... I'm interested in Egypt ... photos of Egypt". Recognition
  // finalization still belongs to the existing guest/member silence gate.
@@ -91,6 +101,26 @@ function hudHudSmartSpeechPlan(raw){
   if(requested&&!denied&&!incompleteSubject&&subject.length<=85){
    const topic="images of "+subject;
    return {kind:"search",topic,context,confidence:"high",autoSubmit:true,
+    silenceMs:words.length>=12?1750:1300};
+  }
+ }
+ // Pronoun-only requests without verified public context are conversation,
+ // not a fabricated topical image search. Let HudHud ask a clarification.
+ if(conversational.mode==="clarify"&&/[?]\s*$/.test(context))
+  return {kind:"chat",topic:"",context,confidence:"low",autoSubmit:true,silenceMs:1300};
+ // Conversational information requests should work without the literal
+ // "explain", "photo" or even a question mark. This chooses the existing
+ // search/answer path; the existing authorized silence gate still commits.
+ // A supplied verified subject is never persisted or inferred from images.
+ if(conversational.mode==="presentation"&&conversational.query&&
+    !privateChat&&!/\b(?:don't|do not|never|avoid|without)\b.{0,45}\b(?:images?|photos?|pictures?)\b/i.test(context)){
+  const inferredQuestion=conversational.query.trim();
+  const inferredTopic=compactTopic(inferredQuestion);
+  if(inferredTopic&&inferredTopic.length>=2&&
+     (conversational.subject||!/[?]\s*$/.test(context)||
+      /\b(?:photos?|pictures?|images?)\s+(?:of|from)\s+(?:they|them|it|these|those|this|that)\b/i.test(context))){
+   return {kind:"search",topic:inferredTopic,context:inferredQuestion,
+    confidence:"high",autoSubmit:true,
     silenceMs:words.length>=12?1750:1300};
   }
  }
