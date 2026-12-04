@@ -18,7 +18,8 @@ test("Search Home uses the same transcript review while leaving search and mic c
  const home=read("app/search/SearchMemberHome.tsx");
  assert.match(home,/useHudHudHeardReview\(\)/);
  assert.match(home,/setSearch\(decision\.kind==="search"\?question:""\)/);
- assert.match(home,/setLiveTranscript\(spoken\)/);\n assert.match(home,/setSearch\(correctedPreview\)/);
+ assert.match(home,/setLiveTranscript\(spoken\)/);
+ assert.match(home,/setSearch\(correctedPreview\)/);
  assert.doesNotMatch(home,/setSearch\(spoken\);setLiveTranscript\(spoken\)/);
  assert.match(home,/rememberHeard\(question,"voice"\)/);
  assert.match(home,/rememberHeard\(utterance\|\|words,"interruption"\)/);
