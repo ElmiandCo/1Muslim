@@ -22,7 +22,7 @@ test("live speech uses the actual HudHud keyboard, corrections appear before fin
  assert.match(recognizer,/setLiveTranscript\(fresh\)/);
  assert.match(recognizer,/consumed=snapshot/);
  assert.match(recognizer,/deliver\(completedWords\)/);
- assert.doesNotMatch(recognizer,/rec\.stop\(\)/);
+ assert.doesNotMatch(recognizer.replace(/\/\/[^\n]*/g,""),/rec\.stop\(\)/);
  assert.match(page,/useLayoutEffect\(\(\)=>\{/);
  assert.match(page,/hudHudComposerHeight\(contentHeight/);
 });
