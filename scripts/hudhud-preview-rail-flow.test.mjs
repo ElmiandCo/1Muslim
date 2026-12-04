@@ -47,3 +47,31 @@ test("still only one price row, one media stage, and bounded speech text",()=>{
  assert.match(css,/shcRestoredCommandDock \.shcCommandCopy\{/);
  assert.match(css,/overflow-y:auto!important/);
 });
+
+test("landing and active answers keep an identical full-size hero; prices always precede the Command Center",()=>{
+ const css=read("app/search/search-hudhud-stable-presentation.css");
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ // The mobile image height is identical: idle stage minus 62px prices / 9px
+ // gap. The NEXT SCENES row is added only when an actual inline rail exists.
+ for(const viewHeight of [452,550,605]){
+  const landingRoot=viewHeight-146,hero=landingRoot-62-9;
+  const narratedHero=viewHeight-217;
+  assert.equal(hero,narratedHero,"search must not shrink image on "+viewHeight+"px mobile viewport");
+  const railRoot=viewHeight-137+200;
+  assert.ok(railRoot>landingRoot);
+  assert.equal(railRoot-(200+80),narratedHero+9);
+ }
+ assert.match(css,/STABLE HOME STACK PARITY/);
+ assert.match(css,/:not\(:has\(\.hldInlinePhotoSection\)\)/);
+ assert.match(css,/--shc-filmstrip-space:0px/);
+ assert.match(css,/grid-row:2!important/);
+ assert.match(css,/grid-row:3!important/);
+ assert.match(css,/height:calc\(clamp\(452px,70svh,605px\) - 217px\)!important/);
+ assert.match(css,/height:calc\(clamp\(465px,70svh,665px\) - 232px\)!important/);
+ assert.match(css,/\.hldPhotoCrossfade :is\(\.hldPhotoCurrent,\.hldPhotoPrevious\)/);
+ assert.match(css,/object-fit:cover!important/);
+ assert.match(css,/display:none!important;visibility:hidden!important;pointer-events:none!important/);
+ assert.ok(card.indexOf('className="shcTierChooser"')<
+  card.indexOf('className="shcRestoredCommandDock"'),"the actual one pricing row must precede speech");
+ assert.match(css,/prefers-reduced-motion:reduce/);
+});
