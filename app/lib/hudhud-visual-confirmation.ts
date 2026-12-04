@@ -66,3 +66,21 @@ export function hudHudVisualConfirmationFollowup(
   }
   return {kind: "new-turn"};
 }
+
+/**
+ * Speech-boundary driven caption, capped to one or two visible words.
+ * The full narration remains in its existing accessible transcript; this
+ * ephemeral stage never mutates the response or stores recognized speech.
+ */
+export function hudHudTwoWordCaption(
+  narration: string, spokenChar: number, showLast = false
+): string {
+  const words = [...narration.matchAll(/\S+/gu)];
+  if (!words.length) return "";
+  if (!showLast && (!Number.isFinite(spokenChar) || spokenChar < 0)) return "";
+  const offset = showLast ? narration.length : Math.max(0, Math.min(narration.length, Math.floor(spokenChar)));
+  let current = words.findLastIndex(match => (match.index ?? 0) <= offset);
+  if (current < 0) current = 0;
+  const first = Math.floor(current / 2) * 2;
+  return words.slice(first, first + 2).map(match => match[0]).join(" ");
+}
