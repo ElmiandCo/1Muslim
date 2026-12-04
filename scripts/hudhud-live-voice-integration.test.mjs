@@ -106,4 +106,16 @@ test("the real narrated barge-in callback never cuts speech for red or benign qu
  assert.doesNotMatch(block,/onUtterance:words=>\{[\s\S]{0,140}stopAudio\(\)/);
 });
 
-// Regression from the owner’s iPhone volume/control-center recording: audio\n// preparation must not compete with recognition or blank out the speech box.\ntest("member never opens a second Safari recognizer over narration while the Command Center remains readable",()=>{\n const home=read("app/search/SearchMemberHome.tsx");\n const card=read("app/search/SearchHudHudCardStack.tsx");\n assert.match(home,/recognition\\.current=rec;rec\\.start\\(\\)/);\n assert.match(home,/speechPending\\|\\|speaking\\|\\|Boolean\\(homeStoryboard\\?\\.playing\\)\\)return/);\n assert.match(home,/preparing=\\{thinking\\} voicePending=\\{speechPending\\}/);\n assert.match(home,/editorial forceCommandCenter introPermissionReady/);\n assert.match(card,/voicePending\\?:boolean/);\n assert.match(card,/voicePending\\?"HudHud is preparing the next sentence/);\n assert.match(card,/!showingOffer&&!voicePending/);\n});\n
+// Regression from the owner's iPhone volume recording: audio preparation
+// must not compete with recognition or blank the Command Center.
+test("one mic owner during voice playback; visible command text while preparing",()=>{
+ const home=read("app/search/SearchMemberHome.tsx");
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ assert.match(home,/recognition\.current=rec;rec\.start\(\)/);
+ assert.match(home,/speechPending\|\|speaking\|\|Boolean\(homeStoryboard\?\.playing\)\)return/);
+ assert.match(home,/preparing=\{thinking\} voicePending=\{speechPending\}/);
+ assert.match(home,/editorial forceCommandCenter introPermissionReady/);
+ assert.match(card,/voicePending\?:boolean/);
+ assert.match(card,/voicePending\?"HudHud is preparing the next sentence/);
+ assert.match(card,/!showingOffer&&!voicePending/);
+});
