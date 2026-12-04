@@ -115,7 +115,7 @@ test("Qur’an Arabic stays in top media and exact source English is in the HudH
  assert.match(layered,/arabicOnly=\{staticHomeMedia&&scene\?\.kind==="verse"\}/);
  assert.match(layered,/className="hldQuranArt hudVersePresentation"/);
  assert.ok(card.includes('activeHomeVerse=editorial&&!allowCardDrag&&hasReply&&!requestedVerseKey&&scene?.kind==="verse"?scene.verse:null'));
- assert.match(card,/data-quran-home-layout=\{requestedVerseKey\?"landing":activeHomeVerse&&presentationVisible\?"split":idleVerseVisible\?"landing":"none"\}/);
+ assert.match(card,/data-quran-home-layout=\{requestedVerseKey\?"landing":activeHomeVerse&&presentationVisible\?"split":"none"\}/);
  assert.match(card,/data-quran-translation="bottom"/);
  assert.ok(card.includes("dockVerse.english.split(/(\\s+)/)"),"display source English word for word");
  assert.ok(card.includes("Translation: {dockVerse.translation}"),"credit original approved translation");
@@ -131,25 +131,28 @@ test("Qur’an Arabic stays in top media and exact source English is in the HudH
  assert.doesNotMatch(verseCard,/dangerouslySetInnerHTML|new Audio\(/);
 });
 
-test("Home landing displays source-verified 25:1 Arabic above and the same English beneath pricing",()=>{
+test("ordinary idle Home keeps its imagery; only an explicitly referenced Qur’an verse gets Arabic above and source English beneath pricing",()=>{
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const api=read("app/api/hudhud/verse/route.ts");
  const css=read("app/search/search-hudhud-stable-presentation.css");
+ assert.match(card,/const verseLookupKey=requestedVerseKey;/);
+ assert.match(card,/if\(!editorial\|\|allowCardDrag\|\|privateConversation\|\|!verseLookupKey\)/);
+ assert.match(card,/setHomeVerse\(null\)/);
+ assert.doesNotMatch(card,/idleVerseVisible|verseLookupKey=requestedVerseKey\|\|"25:1"/);
  assert.match(card,/fetch\("\/api\/hudhud\/verse\?key="\+encodeURIComponent\(verseLookupKey\)/);
  assert.match(card,/verse\?\.key!==verseLookupKey/);
  assert.match(card,/!verse\.arabic\?\.trim\(\)/);
  assert.match(card,/!verse\.english\?\.trim\(\)/);
- assert.match(card,/idleVerseVisible=Boolean\(homeVerse\?\.key==="25:1"&&editorial&&!allowCardDrag&&!hasReply&&!question\.trim\(\)\)/);
- assert.match(card,/dockVerse=queryVerseVisible\?homeVerse:activeHomeVerse&&presentationVisible\?activeHomeVerse:idleVerseVisible\?homeVerse:null/);
- assert.match(card,/data-quran-home-layout=\{requestedVerseKey\?"landing":activeHomeVerse&&presentationVisible\?"split":idleVerseVisible\?"landing":"none"\}/);
- assert.match(card,/\(queryVerseVisible\|\|idleVerseVisible\)&&homeVerse\?<div className="shcQuranLanding"/);
+ assert.match(card,/dockVerse=queryVerseVisible\?homeVerse:activeHomeVerse&&presentationVisible\?activeHomeVerse:null/);
+ assert.match(card,/data-quran-home-layout=\{requestedVerseKey\?"landing":activeHomeVerse&&presentationVisible\?"split":"none"\}/);
+ assert.match(card,/queryVerseVisible&&homeVerse\?<div className="shcQuranLanding"/);
  assert.match(card,/data-quran-arabic="top"/);
  assert.match(card,/verseData=\{homeVerse\}/);
  assert.match(card,/featured arabicOnly/);
- assert.match(card,/!idleVerseVisible&&!requestedVerseKey&&!hasReply&&!question\.trim\(\)/);
+ assert.match(card,/!requestedVerseKey&&!hasReply&&!question\.trim\(\)/);
  assert.match(card,/Translation: \{dockVerse\.translation\}/);
  assert.match(card,/dockVerse\.english\.split\(/);
- assert.match(css,/IDLE HOME QURAN 25:1/);
+ assert.match(css,/ON-DEMAND QURAN VERSE LAYOUT/);
  assert.match(css,/data-quran-home-layout="landing"/);
  assert.match(css,/background:#fff/);
  assert.match(api,/ar\.alafasy/);
@@ -170,7 +173,7 @@ test("Qur'an verse requests use first-party verified text; no unrelated photo, m
  assert.equal(hudHudRequestedVerseKey("25:1"),null); // Never guess a standalone ratio is scripture.
  const card=read("app/search/SearchHudHudCardStack.tsx");
  assert.match(card,/requestedVerseKey=editorial&&!allowCardDrag&&!privateConversation/);
- assert.match(card,/verseLookupKey=requestedVerseKey\|\|"25:1"/);
+ assert.match(card,/verseLookupKey=requestedVerseKey;/);
  assert.match(card,/useHudHudTopicImages\(privateConversation\|\|requestedVerseKey\?"private":question/);
  assert.match(card,/return requestedVerseKey\|\|hudHudConversationNeedsNoWebPhotos\(question\)\?\[\]/);
  assert.match(card,/hasReply&&line&&!requestedVerseKey&&<div className="shcStoryOverlay"/);
