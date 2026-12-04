@@ -61,3 +61,23 @@ test("member TTS yields at a sentence boundary, but urgent stop stays immediate"
  assert.match(home,/hudHudVoiceFloorAction\(spoken\)==="yield-now"/);
  assert.doesNotMatch(home,/speechActive\.current&&decision\.kind!=="idle"/);
 });
+
+test("specific sourced requested photo persists until user taps for context",()=>{
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/hudhud-live-voice-command.css");
+ assert.match(card,/hudHudProvisionalVisualSubject\(question\)\)return/);
+ assert.match(card,/className="shcRequestedPhotoTap"/);
+ assert.match(card,/onIdlePhotoQuery\("Tell me about "\+subject\)/);
+ assert.match(card,/galleryPage===0&&selectedGallery\.length===0/);
+ assert.match(css,/\.shcRequestedPhotoTap\{/);
+});
+test("Command Center auto grows but never collapses, and scrolls the page not a moving image",()=>{
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/hudhud-live-voice-command.css");
+ assert.match(card,/setCommandHeight\(current=>Math\.max\(current,/);
+ assert.match(card,/const duration=3200/);
+ assert.match(card,/const scrollRoot=document\.scrollingElement\|\|document\.documentElement/);
+ assert.match(card,/scrollRoot\.scrollTop=from\+\(to-from\)/);
+ assert.match(card,/window\.addEventListener\("wheel",stop/);
+ assert.match(css,/transition:height 950ms/);
+});
