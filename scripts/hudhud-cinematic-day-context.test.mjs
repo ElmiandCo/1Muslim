@@ -10,18 +10,26 @@ test("Home retains black night but switches to pure white day for signed-in and 
  assert.match(member,/night\?"smhCinematicNight smhNight":"smhCinematicDay"/);
  assert.match(guest,/night\?"smhCinematicNight smhNight":"smhCinematicDay"/);
  assert.match(css,/smhCinematicDay[^{]*\{[\s\S]*?background:#fff!important/);
- assert.match(css,/\.smhCinematicNight>\.smhCinematicBackdrop::before/);
+ assert.match(css,/\.smhCinematicNight>\.smhCinematicBackdrop\{/);
+ assert.match(css,/\.smhCinematicDay>\.smhCinematicBackdrop\{[\s\S]*?background:transparent/);
 });
-test("five-step subtle ambience retains legacy shapes and reacts to touch",()=>{
+test("Home removes ALL decorative blue line geometry but keeps the pure white canvas and touch effects",()=>{
  const component=read("app/search/SearchCinematicRipples.tsx");
  const css=read("app/search/search-cinematic-black.css");
- for(const shape of ["smhFormHelix","smhFormInfinity","smhFormFlower","smhFormOrbit"]){
-  assert.match(component,new RegExp(shape));
-  assert.match(css,new RegExp(shape));
- }
  assert.match(component,/className="smhCinematicBackdrop"/);
- assert.match(css,/smhAmbientShapeCycle 50s/);
+ assert.match(component,/className="smhCinematicRipple"/);
+ assert.match(component,/host\.addEventListener\("pointerdown",onPointerDown/);
+ assert.match(css,/\.smhCinematicDay>\.smhCinematicBackdrop\{[\s\S]*?background:transparent/);
+ assert.match(css,/@keyframes smhCinematicTap/);
+ assert.match(css,/\.smhCinematicDay \.smhCinematicRipple/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
+ // The previous 50-second morphing shape SVG and wavy elliptical pseudo
+ // layers created the blue network behind the owner’s pricing and transcript.
+ for(const removed of ["smhFormHelix","smhFormInfinity","smhFormFlower","smhFormOrbit","smhCinematicForm"]){
+  assert.ok(!component.includes(removed),"No markup for "+removed);
+ }
+ assert.doesNotMatch(css,/smhAmbientShapeCycle|smhCinematicWave|smhCinematicBackdrop::before|smhCinematicBackdrop::after/);
+ assert.match(css,/\.smhCinematicNight>\.smhCinematicBackdrop\{/);
 });
 test("appearance sun/moon toggle updates the existing global theme event",()=>{
  const settings=read("app/components/GlobalSettingsCanvas.tsx");
