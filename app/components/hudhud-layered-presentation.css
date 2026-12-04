@@ -647,9 +647,31 @@
 .hldPhotoCrossfade .hldPhotoPrevious,.hldPhotoCrossfade .hldPhotoCurrent{
  position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;
 }
-.hldPhotoCrossfade .hldPhotoCurrent{animation:hldVerifiedPhotoDissolve 1500ms cubic-bezier(.22,.73,.24,1) both}
+/* Only the accepted image enters. All other candidates wait outside the DOM.
+ * Keep the verified old image mounted beneath the entire 1.5-second motion. */
+.hldPhotoCrossfade .hldPhotoCurrent{
+ animation:hldVerifiedPhotoDissolve 1500ms cubic-bezier(.22,.73,.24,1) both;
+ backface-visibility:hidden;will-change:transform,opacity;
+}
+.hldPhotoCrossfade[data-transition="slide"] .hldPhotoCurrent{animation-name:hldPhotoSlideIn}
+.hldPhotoCrossfade[data-transition="drop"] .hldPhotoCurrent{animation-name:hldPhotoDropIn}
+.hldPhotoCrossfade[data-transition="drop-right"] .hldPhotoCurrent{animation-name:hldPhotoDropRightIn}
+.hldPhotoCrossfade[data-transition="gradient"] .hldPhotoCurrent{animation-name:hldPhotoGradientIn}
+.hldPhotoCrossfade[data-transition="swipe"] .hldPhotoCurrent{animation-name:hldPhotoSwipeIn}
 @keyframes hldVerifiedPhotoDissolve{from{opacity:0}to{opacity:1}}
-@media(prefers-reduced-motion:reduce){.hldPhotoCrossfade .hldPhotoCurrent{animation:none}}
+@keyframes hldPhotoSlideIn{from{opacity:0;transform:translate3d(20px,0,0) scale(1.015)}
+ to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+@keyframes hldPhotoDropIn{from{opacity:0;transform:translate3d(0,-18px,0) scale(1.015)}
+ to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+@keyframes hldPhotoDropRightIn{from{opacity:0;transform:translate3d(18px,-16px,0) scale(1.015)}
+ to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+@keyframes hldPhotoGradientIn{from{opacity:0;clip-path:inset(0 100% 0 0);filter:brightness(1.06)}
+ to{opacity:1;clip-path:inset(0 0 0 0);filter:brightness(1)}}
+@keyframes hldPhotoSwipeIn{from{opacity:0;clip-path:inset(0 0 0 100%);transform:scale(1.015)}
+ to{opacity:1;clip-path:inset(0 0 0 0);transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){
+ .hldPhotoCrossfade .hldPhotoCurrent{animation:none!important;filter:none;transform:none;clip-path:none}
+}
 
 /* HudHud dynamic images: the text card may contain 2-3 REAL, source-backed
  * clickable photographs. Photo taps exchange the hero image, not the layout.

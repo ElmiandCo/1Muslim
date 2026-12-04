@@ -12,16 +12,20 @@ export function hudHudElapsedWelcome(lastVisitAt:number|null,now=Date.now()):str
  return "";
 }
 const WELCOMES=[
- " MashaAllah, glad you're here. I'm HudHud. What shall we explore today?",
- " Welcome! I'm here to help you find answers, discover interesting photos, and explore 1Muslim. What are you curious about?",
- " It's good to see you. Ask me anything, or move the photo and my speech card wherever they feel comfortable.",
- " MashaAllah. Look around, make yourself at home, and ask me whatever is on your mind.",
- " Want to explore something new? Ask me a question, and I'll guide you through the answer with matching visuals.",
- " Here we are! You can move the picture and speech box around. Or just ask me a question and we'll get started."
+ " Hey, what's going on? I'm HudHud. Got something interesting on your mind?",
+ " Good to see you! What's the story today? Let's hear it.",
+ " MashaAllah, you're here! What's one thing you're curious about?",
+ " Hey, welcome back. Tell me what you're thinking; I'm listening when you turn on the mic.",
+ " MashaAllah, a fresh day and a fresh question. What should we dive into?",
+ " Hey there! Want to explore something surprising together?"
 ] as const;
 export function hudHudConversationalWelcome(name:string,lastVisitAt:number|null,now=Date.now()):string{
  const first=(name||"").trim().split(/\s+/)[0]?.replace(/[^\p{L}\p{N}'-]/gu,"").slice(0,28);
- const prefix="As-salamu alaykum"+(first?", "+first:"")+".";
+ const day=Math.floor(now/86400000);
+ const greeting=day%3===0?
+  "As-salamu alaykum wa rahmatullahi wa barakatuh":
+  "As-salamu alaykum";
+ const prefix=greeting+(first?", "+first:"")+".";
  const absence=hudHudElapsedWelcome(lastVisitAt,now);
  // Variation is stable for one visit but changes across days and people.
  // There is no repeated "we improved our voice" marketing script.

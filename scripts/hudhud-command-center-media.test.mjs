@@ -41,10 +41,10 @@ test("Narration shows source-matched photos with 3.2s holds and pinned user pref
  assert.match(layered,/hudHudSourceMatchesSubject\(item\.title,named\)/);
  assert.match(layered,/hudHudPhotoIsRelevant\(item\.title,visualQuestion,beat\)/);
  assert.match(layered,/hudHudCarBrandMatches\(item\.title,beat\)/);
- assert.match(layered,/HUDHUD_NARRATED_PHOTO_HOLD_MS=3200/);
+ assert.match(layered,/useHudHudSinglePhotoDirector\(\{/);
  assert.match(layered,/hudHudPhotoMatchesBeatCategory/);
- assert.match(layered,/window\.setInterval\(\(\)=>setScenePhotoTick\(tick=>tick\+1\),HUDHUD_NARRATED_PHOTO_HOLD_MS\)/);
- assert.match(layered,/const photo=pinnedPhoto&&!blockedPhotos\.has\(pinnedPhoto\.src\)/);
+ assert.doesNotMatch(layered,/window\.setInterval\(\(\)=>setScenePhotoTick/);
+ assert.match(layered,/pinned:pinnedPhoto&&!blockedPhotos\.has\(pinnedPhoto\.src\)/);
 });
 test("Idle Home mixes private search interests with original photos; story media remains untouched",()=>{
  const home=read("app/search/SearchHudHudCardStack.tsx");
@@ -55,7 +55,7 @@ test("Idle Home mixes private search interests with original photos; story media
  assert.match(home,/cycleIdlePhoto\(direction\)/);
  assert.match(home,/useHomeInterestReel\(\{scope:dragStorageKey,question,/);
  assert.match(home,/const imageUrl=displayedPreview\?/);
- assert.match(home,/hasReply\?photoUrl:preparing&&question\.trim\(\)\?null:galleryPhoto\.imageUrl/);
+ assert.match(home,/hasReply\?\(manualPhoto\?photoUrl:directedUrl\|\|photoUrl\):preparing&&question\.trim\(\)\?null:galleryPhoto\.imageUrl/);
  assert.match(home,/if\(hasReply\|\|preparing\|\|speaking\|\|\(listening&&Boolean\(liveTranscript\.trim\(\)\)\)\|\|playbackPaused\)return/);
  assert.match(home,/Date\.now\(\)-lastIdleInteraction\.current<14000/);
  assert.match(home,/const onTouchEnd=\(endX:number,endY:number\)=>/);

@@ -913,3 +913,35 @@
 }
 .shcTripleUnsplashCredits span{color:#fff;font-size:9px}
 .shcTripleUnsplashCredits a{color:#fff}
+
+/* Only the accepted HudHudLayeredPresentation photo drives the visible Home.
+ * The outgoing photo remains rendered until the next sourced image decodes.
+ * No separate Home slideshow or uncontrolled half-second scene replacement. */
+.shcStack[data-has-reply="true"] .shcPhotoFloat>img.shcPresentPrevious,
+.shcStack[data-has-reply="true"] .shcPhotoFloat>img.shcPresentCurrent{
+ position:absolute;inset:0;width:100%;height:100%;display:block;
+ object-fit:cover;object-position:center;background:transparent;
+ pointer-events:none;
+}
+.shcStack[data-has-reply="true"] .shcPhotoFloat>img.shcPresentPrevious{z-index:0}
+.shcStack[data-has-reply="true"] .shcPhotoFloat>img.shcPresentCurrent{z-index:1;opacity:0}
+.shcStack[data-has-reply="true"] .shcPhotoFloat>img.shcPresentCurrent[data-ready="true"]{
+ opacity:1;animation:shcPhotoDirectorFade 1500ms cubic-bezier(.22,.73,.24,1) both;
+ backface-visibility:hidden;
+}
+.shcStack[data-has-reply="true"] .shcPhotoFloat>img.shcPresentCurrent[data-transition="slide"][data-ready="true"]{animation-name:shcPhotoDirectorSlide}
+.shcStack[data-has-reply="true"] .shcPhotoFloat>img.shcPresentCurrent[data-transition="drop"][data-ready="true"]{animation-name:shcPhotoDirectorDrop}
+.shcStack[data-has-reply="true"] .shcPhotoFloat>img.shcPresentCurrent[data-transition="drop-right"][data-ready="true"]{animation-name:shcPhotoDirectorDropRight}
+.shcStack[data-has-reply="true"] .shcPhotoFloat>img.shcPresentCurrent[data-transition="gradient"][data-ready="true"]{animation-name:shcPhotoDirectorGradient}
+.shcStack[data-has-reply="true"] .shcPhotoFloat>img.shcPresentCurrent[data-transition="swipe"][data-ready="true"]{animation-name:shcPhotoDirectorSwipe}
+@keyframes shcPhotoDirectorFade{from{opacity:0}to{opacity:1}}
+@keyframes shcPhotoDirectorSlide{from{opacity:0;transform:translate3d(20px,0,0) scale(1.01)}to{opacity:1;transform:none}}
+@keyframes shcPhotoDirectorDrop{from{opacity:0;transform:translate3d(0,-18px,0) scale(1.01)}to{opacity:1;transform:none}}
+@keyframes shcPhotoDirectorDropRight{from{opacity:0;transform:translate3d(17px,-17px,0) scale(1.01)}to{opacity:1;transform:none}}
+@keyframes shcPhotoDirectorGradient{from{opacity:0;clip-path:inset(0 100% 0 0)}to{opacity:1;clip-path:inset(0 0 0 0)}}
+@keyframes shcPhotoDirectorSwipe{from{opacity:0;clip-path:inset(0 0 0 100%);transform:scale(1.01)}to{opacity:1;clip-path:inset(0 0 0 0);transform:none}}
+@media(prefers-reduced-motion:reduce){
+ .shcStack[data-has-reply="true"] .shcPhotoFloat>img.shcPresentCurrent[data-ready="true"]{
+  opacity:1!important;animation:none!important;transform:none!important;clip-path:none!important
+ }
+}

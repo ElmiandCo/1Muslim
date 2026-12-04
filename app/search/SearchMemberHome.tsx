@@ -909,7 +909,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   startRecognition(true);
  };
  const bargeInActive=useHudHudBargeIn({
-  enabled:autoMicEnabled&&micPermission==="granted"&&!paused&&pageVisible&&speaking&&!thinking&&!nameEditor,
+  // Preserve one consented barge-in session across narrated scene boundaries.
+  // Keep existing visible mic controls, tab-hide cleanup and explicit pause.
+  enabled:autoMicEnabled&&micPermission==="granted"&&!paused&&pageVisible&&
+   (speaking||Boolean(homeStoryboard?.playing)||speechPending)&&!thinking&&!nameEditor,
   spokenText:lastSpokenText.current||"",
   onInterim:words=>{
    speechTranscribing.current=true;

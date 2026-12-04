@@ -29,6 +29,8 @@ import {hudHudPhotoMatchesSpokenCue,hudHudSpokenCueAtChar} from "../lib/hudhud-s
 import {hudHudPhotoIsRelevant,hudHudVideoIsRelevant,hudHudSourceMatchesSubject,hudHudCarBrandMatches} from "../lib/hudhud-media-relevance";
 import {cleanHudHudPresentationText} from "../lib/hudhud-media-copy";
 import {HUDHUD_CINEMATIC_IMAGE_FADE_MS} from "../lib/hudhud-cinematic-timing";
+import {useHudHudSinglePhotoDirector} from "../lib/use-hudhud-single-photo-director";
+import {hudHudCinematicTransitionFor,type HudHudPhotoLane,type HudHudQueuedPhoto} from "../lib/hudhud-single-photo-director";
 import {hudHudApprovedPlaceVisual} from "../lib/hudhud-visual-places";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import "./hudhud-layered-presentation.css";
@@ -54,6 +56,8 @@ type Props={
   onSelectSlide?:(index:number)=>void;
   onReset?:()=>void;
   onDescribeMedia?:(description:string)=>void;
+  /** Search Home foreground reads this one director; never runs a second slideshow. */
+  onDirectedPhotoChange?:(photo:Photo|null)=>void;
 };
 
 const compassRequested=(question:string)=>
@@ -73,7 +77,7 @@ const verifiedQuoteCache=new Map<string,VerifiedVerse>();
 const recentPresentedPhotos:string[]=[]; // transient tab-local rotation, no personal data
 const PHOTO_FEEDBACK_KEY="1muslim:hudhud:incorrect-photo-urls:v1";
 const feedbackLimit=60;
-const HUDHUD_NARRATED_PHOTO_HOLD_MS=3200;
+// Autoplay dwell is centrally owned by useHudHudSinglePhotoDirector.
 const HUDHUD_IMAGE_DISSOLVE_MS=HUDHUD_CINEMATIC_IMAGE_FADE_MS;
 /** Only explicit, verse-numbered Qur’an citations qualify for first-party verified art. */
 const citedVerseKey=(text:string)=>{
@@ -95,7 +99,7 @@ const youtubeId=(value:string|null):string|null=>{
 };
 
 export default function HudHudLayeredPresentation({
- line,question="",storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onDescribeMedia
+ line,question="",storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onDescribeMedia,onDirectedPhotoChange
 }:Props){
  const ownCardDrag=useHudHudCardPositions("companion");
  const drag=cardDrag||ownCardDrag;
@@ -381,15 +385,10 @@ export default function HudHudLayeredPresentation({
   src:safeGalleryUrl(syncedCandidate.thumbnailUrl)||safeGalleryUrl(syncedCandidate.imageUrl)||"",
   title:syncedCandidate.title,source:syncedCandidate.source
  }:null;
- const [scenePhotoTick,setScenePhotoTick]=useState(0);
- useEffect(()=>{setScenePhotoTick(0)},[visualIndex,presentationKey]);
- useEffect(()=>{
-  // Never let an unrelated timed slideshow override a currently spoken word.
-  if(!speaking||pinnedPhoto||browsing||mediaExpanded||syncedCue||
-   scenePhotoPool.length<2)return;
-  const timer=window.setInterval(()=>setScenePhotoTick(tick=>tick+1),HUDHUD_NARRATED_PHOTO_HOLD_MS);
-  return()=>window.clearInterval(timer);
- },[speaking,pinnedPhoto,browsing,mediaExpanded,syncedCue,scenePhotoPool.length,visualIndex,presentationKey]);
+ // The ONE photo director below owns every automatic transition.
+ // Source requests, numbered-word cues and timed alternatives do not compete
+ // to replace the currently loaded frame. They submit ranked contenders.
+
  // Only one next phrase asset is warmed. A missing/untrusted source never
  // substitutes an image of a different subject or starts new audio.
  useEffect(()=>{
@@ -403,11 +402,34 @@ export default function HudHudLayeredPresentation({
   const preloader=new Image();
   preloader.src=nextSrc;
  },[keywordSync,storyboard?.activeChar,spokenVisualCues,mediaPhotos,rejectedPhotoUrls,failedPhotoUrls]);
- const rotatingPhoto=scenePhotoPool.length>1?
-  scenePhotoPool[scenePhotoTick%scenePhotoPool.length]:null;
- const photo=pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?
-  pinnedPhoto:syncedCue?(syncedPhoto?.src&&!blockedPhotos.has(syncedPhoto.src)?syncedPhoto:null):
-  rotatingPhoto||automaticPhoto;
+ const photoContenders=useMemo(()=>{
+  const next:HudHudQueuedPhoto[]=[];
+  const present=new Set<string>();
+  const offer=(candidate:Photo|null|undefined,lane:HudHudPhotoLane)=>{
+   if(!candidate?.src||blockedPhotos.has(candidate.src)||present.has(candidate.src))return;
+   present.add(candidate.src);
+   next.push({photo:candidate,lane,order:next.length});
+  };
+  // A verified spoken keyword leads the editorial queue. The accepted
+  // opening image stays on-screen while subsequent candidates are scored.
+  if(syncedPhoto?.src)offer(syncedPhoto,"spoken");
+  offer(automaticPhoto,"scene");
+  if(!syncedCue)for(const entry of scenePhotoPool)offer(entry,"rotation");
+  return next;
+ },[automaticPhoto?.src,syncedPhoto?.src,syncedCue?.start,
+    scenePhotoPool,rejectedPhotoUrls,failedPhotoUrls]);
+ const photo=useHudHudSinglePhotoDirector({
+  presentationKey,sceneKey:visualIndex+"|"+(syncedCue?.start??"scene"),
+  contenders:photoContenders,spokenContext:scenes[visualIndex]?.narration||"",
+  playing:Boolean((speaking||storyboard?.playing)&&!playbackPaused&&!browsing&&!mediaExpanded&&!videoPlaying),
+  pinned:pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?pinnedPhoto:null,
+  blocked:[...rejectedPhotoUrls,...failedPhotoUrls]
+ });
+ // Signed-in and guest Search Home display this SAME accepted frame in their
+ // fixed top media stage. Only this director decides when it changes.
+ useEffect(()=>{
+  if(staticHomeMedia)onDirectedPhotoChange?.(photo);
+ },[photo?.src,staticHomeMedia,onDirectedPhotoChange]);
  const creditedPhoto=photo?.src?mediaPhotos.find(item=>
   item.imageUrl===photo.src||item.thumbnailUrl===photo.src)??null:null;
  // Never flash to white while a new remote image loads.
@@ -918,7 +940,7 @@ export default function HudHudLayeredPresentation({
       <img src={closingIllustration.src} alt={closingIllustration.title||"HudHud's generated closing illustration"} loading="eager"/>
       <span>AI-generated illustration · HudHud by One Muslim · not a documentary photograph</span>
     </div>:
-    photo&&hasLoadedPicture?<><div className="hldPhotoCrossfade">
+    photo&&hasLoadedPicture?<><div className="hldPhotoCrossfade" data-transition={hudHudCinematicTransitionFor(photo.src,visualIndex)}>
        {previousPicture?.src&&previousPicture.src!==photo.src&&
         <img className="hldPhotoPrevious" src={previousPicture.src} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
        <img className="hldPhotoCurrent" key={photo.src} data-ready={loadedPhotoSrc===photo.src?"true":"false"}

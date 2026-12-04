@@ -81,7 +81,7 @@ test("Both Home and fullscreen use TTS storyboard cursor; no new audio or layout
  assert.match(home,/activeCue\?matchedCuePhoto/);
  assert.match(home,/!hasSceneBeats&&!multiKeywordSpeech/);
  assert.match(layers,/hudHudSpokenCueAtChar\(spokenVisualCues,storyboard\?\.activeChar\?\?-1\)/);
- assert.match(layers,/syncedCue\?\(syncedPhoto/);
+ assert.match(layers,/if\(syncedPhoto\?\.src\)offer\(syncedPhoto,"spoken"\)/);
  assert.match(layers,/!showVideo&&!videoPlaying/);
  assert.match(layers,/mediaPlan\.keywordCues\.some\(cue=>hudHudPhotoMatchesSpokenCue/);
  assert.match(layers,/HUDHUD_IMAGE_DISSOLVE_MS=HUDHUD_CINEMATIC_IMAGE_FADE_MS/);

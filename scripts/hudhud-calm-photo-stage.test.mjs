@@ -30,8 +30,8 @@ test("still and silent slide durations are not one-second flashes",()=>{
  assert.equal(storySceneHoldMs({kind:"gallery",images:[],narration:""}),2400);
  const layer=read("app/components/HudHudLayeredPresentation.tsx");
  const guest=read("app/search/SearchGuestHudHudHome.tsx");
- assert.match(layer,/HUDHUD_NARRATED_PHOTO_HOLD_MS=3200/);
- assert.match(layer,/browsing\|\|mediaExpanded/);
+ assert.match(layer,/useHudHudSinglePhotoDirector\(\{/);
+ assert.match(layer,/!browsing&&!mediaExpanded&&!videoPlaying/);
  assert.match(guest,/setTimeout\(resolve,storySceneHoldMs\(scene\)\)/);
  assert.doesNotMatch(layer,/setScenePhotoTick\(tick=>tick\+1\),1000/);
 });

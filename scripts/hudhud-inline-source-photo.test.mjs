@@ -38,7 +38,8 @@ test("Inline image tap promotes photo into existing hero without navigation or c
  const component=read("app/components/HudHudLayeredPresentation.tsx");
  const css=read("app/components/hudhud-layered-presentation.css");
  assert.match(component,/const \[pinnedPhoto,setPinnedPhoto\]/);
- assert.match(component,/const photo=pinnedPhoto&&!blockedPhotos/);
+ assert.match(component,/useHudHudSinglePhotoDirector\(\{/);
+ assert.match(component,/pinned:pinnedPhoto&&!blockedPhotos\.has\(pinnedPhoto\.src\)/);
  assert.match(component,/className=\{"hldInlinePhoto"/);
  assert.match(component,/setPinnedPhoto\(\{\s*src:original/);
  assert.match(component,/setPinnedPhoto\(null\)/);
@@ -56,5 +57,5 @@ test("Unverified scene imagery never replaces a named car with a different one",
  assert.match(component,/const lastRelevantPhoto=currentNamedPlace\|\|currentBrand\|\|activeBeatCategory==="unmatched"\?null/);
  assert.match(tier,/useHomeInterestReel\(\{scope:dragStorageKey,question,/);
   assert.match(tier,/const imageUrl=displayedPreview\?/);
-  assert.match(tier,/hasReply\?photoUrl:preparing&&question\.trim\(\)\?null:galleryPhoto\.imageUrl/);
+  assert.match(tier,/hasReply\?\(manualPhoto\?photoUrl:directedUrl\|\|photoUrl\):preparing&&question\.trim\(\)\?null:galleryPhoto\.imageUrl/);
 });

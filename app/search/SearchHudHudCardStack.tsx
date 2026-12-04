@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect,useMemo,useRef,useState,type CSSProperties,type PointerEvent as ReactPointerEvent,type KeyboardEvent as ReactKeyboardEvent} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState,type CSSProperties,type PointerEvent as ReactPointerEvent,type KeyboardEvent as ReactKeyboardEvent} from "react";
 import Link from "next/link";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
@@ -8,6 +8,7 @@ import {hudHudCommandFocusedPassage,hudHudCommandScrollDelta} from "../lib/hudhu
 import {hudHudLiveWords} from "../lib/hudhud-live-words";
 import {hudHudGuestSecondWaitParts} from "../lib/hudhud-guest-voice-caption";
 import {HUDHUD_COMPLETED_STORY_HOLD_MS,HUDHUD_CINEMATIC_IMAGE_FADE_MS,hudHudMayRestoreOriginal} from "../lib/hudhud-cinematic-timing";
+import {hudHudCinematicTransitionFor} from "../lib/hudhud-single-photo-director";
 import {chooseHudHudAmbientVisual} from "../lib/hudhud-presenter-plan";
 import {HOME_GALLERY_PHOTOS,safeGalleryUrl} from "./search-home-gallery-data";
 import {useHomeInterestReel} from "./useHomeInterestReel";
@@ -221,6 +222,36 @@ export default function SearchHudHudCardStack({
  // Manual story review is controlled solely by membershipChoice; no duplicate state.
  const [galleryPage,setGalleryPage]=useState(0);
  const [promotedPhoto,setPromotedPhoto]=useState<{sceneIndex:number;photo:NonNullable<HudHudLine["images"]>[number]}|null>(null);
+ // Visible Home media follows the SAME image decisions as the voice story.
+ // No duplicate photo director or separate narration slideshow in front.
+ type StagePhoto={src:string;title?:string;source?:string};
+ const [directedPresentationPhoto,setDirectedPresentationPhoto]=useState<{
+  line:HudHudLine;photo:StagePhoto|null
+ }|null>(null);
+ const acceptDirectedPhoto=useCallback((photo:StagePhoto|null)=>{
+  if(!line)return;
+  setDirectedPresentationPhoto(previous=>
+   previous?.line===line&&previous.photo?.src===photo?.src?previous:{line,photo});
+ },[line]);
+ const activeDirectedPhoto=directedPresentationPhoto?.line===line?
+  directedPresentationPhoto.photo:null;
+ const paintedHomePhoto=useRef<{line:HudHudLine|null;src:string|null}>({line:null,src:null});
+ const [settledHomePhoto,setSettledHomePhoto]=useState<{line:HudHudLine|null;src:string}|null>(null);
+ const [departingHomePhoto,setDepartingHomePhoto]=useState<{line:HudHudLine|null;src:string}|null>(null);
+ const homeFadeTimer=useRef<number|null>(null);
+ useEffect(()=>()=>{if(homeFadeTimer.current!==null)clearTimeout(homeFadeTimer.current)},[]);
+ const homePhotoReady=(src:string)=>{
+  if(!line||!src)return;
+  const previous=paintedHomePhoto.current.line===line?paintedHomePhoto.current.src:null;
+  if(previous===src)return;
+  paintedHomePhoto.current={line,src};
+  setDepartingHomePhoto(previous?{line,src:previous}:null);
+  setSettledHomePhoto({line,src});
+  if(homeFadeTimer.current!==null)clearTimeout(homeFadeTimer.current);
+  homeFadeTimer.current=window.setTimeout(()=>{
+   setDepartingHomePhoto(null);homeFadeTimer.current=null;
+  },HUDHUD_CINEMATIC_IMAGE_FADE_MS+100);
+ };
  // A private reel replaces ONLY idle imagery: narration, tier cards, and
  // Command Center keep their existing geometry and behavior.
  const [galleryCycle,setGalleryCycle]=useState<{current:number;previous:InterestSlide|null}>({current:0,previous:null});
@@ -468,10 +499,21 @@ export default function SearchHudHudCardStack({
  // While HudHud explains a response, NEVER return to the idle carousel.
  // The car shown during a rocket story was a stale unrelated idle photo.
  const displayedPreview=quickPersonPhoto||pendingPhoto;
- const imageUrl=displayedPreview?(safeGalleryUrl(displayedPreview.imageUrl)||photoUrl):
-  hasReply?photoUrl:preparing&&question.trim()?null:galleryPhoto.imageUrl;
+ const directedUrl=hasReply?safeGalleryUrl(activeDirectedPhoto?.src):null;
+ const directedSourceImage=directedUrl?sourceImages.find(item=>
+  safeGalleryUrl(item.thumbnailUrl)===directedUrl||
+  safeGalleryUrl(item.imageUrl)===directedUrl)||null:null;
+ // The photo credit MUST follow the exact displayed director frame, not a
+ // different answer/beat that happened to be in the Search image list.
+ const creditedHeroPhoto=manualPhoto||directedSourceImage||currentPhoto;
+ const imageUrl=displayedPreview?(safeGalleryUrl(displayedPreview.imageUrl)||directedUrl||photoUrl):
+  hasReply?(manualPhoto?photoUrl:directedUrl||photoUrl):preparing&&question.trim()?null:galleryPhoto.imageUrl;
+ const lastPainted=paintedHomePhoto.current.line===line?paintedHomePhoto.current.src:null;
+ const previousPresentedUrl=hasReply&&galleryPage===0?
+  (imageUrl!==lastPainted?lastPainted:
+   departingHomePhoto?.line===line?departingHomePhoto.src:null):null;
  const imageLabel=displayedPreview?"HudHud source image · "+displayedPreview.source:
-  hasReply?(photoUrl?"HudHud source image · "+(currentPhoto?.source||"Web image"):""):
+  hasReply?(imageUrl?"HudHud source image · "+(creditedHeroPhoto?.source||activeDirectedPhoto?.source||"Web image"):""):
   preparing&&question.trim()?"":"Illustrative · "+galleryPhoto.source;
  const pageCount=sourceImages.length>1?1+Math.ceil((sourceImages.length-1)/3):1;
  const selectedGallery=galleryPage>0?sourceImages.slice(1+(galleryPage-1)*3,1+galleryPage*3):[];
@@ -605,9 +647,15 @@ export default function SearchHudHudCardStack({
         aria-label="Credits for displayed Unsplash photo choices">{selectedGallery.map(photo=>
          <UnsplashPhotoCredit key={photo.imageUrl} photo={photo}/>)}</div>}
       </div>:
-      imageUrl?<>{previousGalleryUrl&&!hasReply&&<img className="shcCyclePrevious" src={previousGalleryUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
-       <img key={imageUrl} className={previousGalleryUrl&&!hasReply?"shcCycleCurrent":""} src={imageUrl}
-        alt={displayedPreview?.title||(hasReply?currentPhoto?.title||"":galleryPhoto.title)} loading="eager" referrerPolicy="no-referrer"/>
+      imageUrl?<>{hasReply&&previousPresentedUrl&&<img className="shcPresentPrevious"
+        src={previousPresentedUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
+       {previousGalleryUrl&&!hasReply&&<img className="shcCyclePrevious" src={previousGalleryUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
+       <img key={imageUrl} className={hasReply?"shcPresentCurrent":previousGalleryUrl?"shcCycleCurrent":""}
+        data-ready={hasReply?(settledHomePhoto?.line===line&&settledHomePhoto.src===imageUrl?"true":"false"):undefined}
+        data-transition={hasReply?hudHudCinematicTransitionFor(imageUrl,sceneIndex):undefined}
+        src={imageUrl} alt={displayedPreview?.title||(hasReply?(manualPhoto?.title||activeDirectedPhoto?.title||currentPhoto?.title||""):galleryPhoto.title)}
+        loading="eager" referrerPolicy="no-referrer"
+        onLoad={hasReply?()=>homePhotoReady(imageUrl):undefined}/>
        {resetFading&&<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}
         alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}</>:
       resetFading?<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}
@@ -628,8 +676,8 @@ export default function SearchHudHudCardStack({
      {!hasReply&&!quickPersonActive&&!preparing&&onIdlePhotoQuery&&<button type="button" className="shcIdleInterestTap"
        aria-label={"Explore "+galleryPhoto.topic+" with HudHud"} title={"Explore "+galleryPhoto.topic}
        onClick={()=>{lastIdleInteraction.current=Date.now();onIdlePhotoQuery(galleryPhoto.query)}}/>}
-      {galleryPage===0&&(displayedPreview||(hasReply?currentPhoto:galleryPhoto))?.photographerUrl?
-       <UnsplashPhotoCredit photo={displayedPreview||(hasReply?currentPhoto:galleryPhoto)} overlay/>:
+      {galleryPage===0&&(displayedPreview||(hasReply?creditedHeroPhoto:galleryPhoto))?.photographerUrl?
+       <UnsplashPhotoCredit photo={displayedPreview||(hasReply?creditedHeroPhoto:galleryPhoto)} overlay/>:
        galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
      {allowCardDrag&&isAnswerMode&&pageCount>1&&<div className="shcGalleryControls">
        <div className="shcGalleryDots" aria-hidden="true">{Array.from({length:pageCount},(_,index)=><i key={index} className={galleryPage===index?"isActive":""}/>)}</div>
@@ -765,7 +813,7 @@ export default function SearchHudHudCardStack({
     fallbackPhoto={photoUrl?{src:photoUrl,title:currentPhoto?.title||"Related photograph",source:currentPhoto?.source}:null}
     onPause={onPause} onSelectSlide={onSelectSlide} onReset={requestPresentationReset}
     onPlayFrom={index=>{setMembershipChoice({line,open:false});onPlayFrom?.(index)}}
-    onDescribeMedia={onDescribeMedia}/>
+    onDescribeMedia={onDescribeMedia} onDirectedPhotoChange={acceptDirectedPhoto}/>
    {!editorial&&!live&&presentationVisible&&<button type="button" className="shcStoryClose"
      onClick={()=>{setMembershipChoice({line,open:true})}}>View memberships</button>}
   </div>}

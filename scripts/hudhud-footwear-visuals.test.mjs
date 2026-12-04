@@ -59,8 +59,8 @@ test("Private, sensitive and unrelated questions do not transmit hidden details 
 test("Media director is already wired for narration-timed photo holds and safe fades",()=>{
  const layered=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
  const hook=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
- assert.match(layered,/HUDHUD_NARRATED_PHOTO_HOLD_MS=3200/);
- assert.match(layered,/window\.setInterval\(\(\)=>setScenePhotoTick\(tick=>tick\+1\),HUDHUD_NARRATED_PHOTO_HOLD_MS\)/);
+ assert.match(layered,/useHudHudSinglePhotoDirector\(\{/);
+ assert.doesNotMatch(layered,/setInterval\(\(\)=>setScenePhotoTick/);
  assert.match(layered,/const mediaKind=/);
  assert.match(layered,/const searchedPhotos=useHudHudTopicImages\(question,line\.content/);
  assert.match(layered,/const next=perScenePhotos\[visualIndex\+1\]/);
