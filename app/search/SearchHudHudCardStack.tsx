@@ -8,7 +8,7 @@ import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
 import {hudHudCommandFocusedPassage,hudHudCommandScrollDelta} from "../lib/hudhud-command-passage";
 import {hudHudTwoWordCaption} from "../lib/hudhud-visual-confirmation";
 import {hudHudMessengerCaptionWords} from "../lib/hudhud-messenger-caption-trail";
-import {hudHudSpeechReviewNext,type HudHudSpeechEntry,hudHudSpeechPauseLabel} from "../lib/hudhud-command-speech-review";
+import {hudHudSpeechReviewNext,type HudHudSpeechEntry,hudHudSpeechPauseLabel,hudHudUnexpiredTopWords} from "../lib/hudhud-command-speech-review";
 import {hudHudLiveWords} from "../lib/hudhud-live-words";
 import {hudHudGuestSecondWaitParts} from "../lib/hudhud-guest-voice-caption";
 import {HUDHUD_COMPLETED_STORY_HOLD_MS,HUDHUD_CINEMATIC_IMAGE_FADE_MS,hudHudMayRestoreOriginal} from "../lib/hudhud-cinematic-timing";
@@ -280,6 +280,9 @@ export default function SearchHudHudCardStack({
  const touchStart=useRef<{x:number;y:number}|null>(null);
  const [speechEcho,setSpeechEcho]=useState("");
  const [speechHistory,setSpeechHistory]=useState<HudHudSpeechEntry[]>([]);
+ const topWordFirstSeen=useRef<Map<string,number>>(new Map());
+ const [topWordPulse,setTopWordPulse]=useState(0);
+ const [liveTopWords,setLiveTopWords]=useState<ReturnType<typeof hudHudMessengerCaptionWords>>([]);
  const speechReviewGesture=useRef<{x:number;y:number}|null>(null);
  const [speechEchoVisible,setSpeechEchoVisible]=useState(false);
  const speechEchoTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
@@ -617,6 +620,24 @@ export default function SearchHudHudCardStack({
  // The LIVE view contains only the latest one or two lines. The complete
  // recognized phrase stays in a bounded, in-memory transcript below the fold.
  const userWordTrail=useMemo(()=>hudHudMessengerCaptionWords(inlineVoiceText,9),[inlineVoiceText]);
+ // The current top speech is disposable; the lower conversation review is not.
+ // This timer never holds up recognition, search, image lookup or TTS.
+ useEffect(()=>{
+  if(!showInlineVoice){
+   topWordFirstSeen.current.clear();
+   setLiveTopWords([]);
+   return;
+  }
+  const now=Date.now();
+  const visible=hudHudUnexpiredTopWords(userWordTrail,topWordFirstSeen.current,now);
+  setLiveTopWords(visible);
+  if(!visible.length)return;
+  const due=Math.min(...visible.map(word=>(topWordFirstSeen.current.get(word.key)??now)+5000));
+  const timer=window.setTimeout(()=>setTopWordPulse(p=>p+1),Math.max(16,due-now+15));
+  return()=>window.clearTimeout(timer);
+ },[showInlineVoice,userWordTrail,topWordPulse]);
+ const liveUserWordsText=liveTopWords.map(word=>word.text).join(" ");
+
  useEffect(()=>{
   const text=(interimWords||retainedUserWords).trim();
   if(!text)return;
@@ -822,9 +843,9 @@ export default function SearchHudHudCardStack({
          }
         }}>
        <div className="shcSpeechNow">
-       {showInlineVoice&&<div className="shcInlineSpeech shcSpeakerUser" data-messenger-speaker="user" data-speech-retained={!interimWords?"true":"false"} aria-label="Your live and recent words recognized by HudHud" aria-live="off">
+       {showInlineVoice&&liveTopWords.length>0&&<div className="shcInlineSpeech shcSpeakerUser" data-messenger-speaker="user" data-speech-retained={!interimWords?"true":"false"} aria-label="Your live and recent words recognized by HudHud" aria-live="off">
         <span className="shcInlineSpeechLabel">{interimWords?"You · speaking":retainedUserWords?"You · heard":listening?"You · listening":"You said"}</span>
-        <p dir="auto" aria-label={inlineVoiceText}>{markedWait?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:userWordTrail.map((word,index)=><span className="shcMessengerWord" key={word.key} data-word-index={word.index} aria-hidden="true">{word.text}{index+1===userWordTrail.length?"":" "}</span>)}</p>
+        <p dir="auto" aria-label={liveUserWordsText}>{markedWait&&liveTopWords.length===userWordTrail.length?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:liveTopWords.map((word,index)=><span className="shcMessengerWord" key={word.key} data-word-index={word.index} aria-hidden="true">{word.text}{index+1===liveTopWords.length?"":" "}</span>)}</p>
        </div>}
        {freeLimitReached&&<aside className="shcFreeLimitUpgrade" role="status" aria-live="polite"
          aria-label="HudHud free access completed">
