@@ -143,15 +143,21 @@ export default function SearchHudHudCardStack({
  // SAME Arabic/English/translator data returned by the existing verified
  // /api/hudhud/verse endpoint; no hard-coded or generated revelation.
  const [homeVerse,setHomeVerse]=useState<{key:string;arabic:string;english:string;translation:string;source?:string}|null>(null);
+ const [verseSourceState,setVerseSourceState]=useState<"loading"|"ready"|"unavailable">("loading");
  useEffect(()=>{
   if(!editorial||allowCardDrag||privateConversation)return;
   const controller=new AbortController();
+  setVerseSourceState("loading");
   void fetch("/api/hudhud/verse?key="+encodeURIComponent(verseLookupKey),{signal:controller.signal,cache:"default"})
    .then(async response=>response.ok?await response.json() as {key?:string;arabic?:string;english?:string;translation?:string;source?:string}:null)
    .then(verse=>{
-    if(controller.signal.aborted||verse?.key!==verseLookupKey||!verse.arabic?.trim()||!verse.english?.trim()||!verse.translation?.trim())return;
+    if(controller.signal.aborted)return;
+    if(verse?.key!==verseLookupKey||!verse.arabic?.trim()||!verse.english?.trim()||!verse.translation?.trim()){
+     setVerseSourceState("unavailable");return;
+    }
     setHomeVerse({key:verse.key,arabic:verse.arabic,english:verse.english,translation:verse.translation,source:verse.source});
-   }).catch(()=>{/* Keep the current photo rather than invent a verse on source outage. */});
+    setVerseSourceState("ready");
+   }).catch(()=>{if(!controller.signal.aborted)setVerseSourceState("unavailable");});
   return()=>controller.abort();
  },[editorial,allowCardDrag,privateConversation,verseLookupKey]);
  const [selectedPlan,setSelectedPlan]=useState(0);
@@ -1038,7 +1044,7 @@ export default function SearchHudHudCardStack({
  }}
  style={commandResizable&&!dockedCommand?({"--shc-command-height":commandHeight+"px"} as CSSProperties):undefined}
  data-command-resizable={commandResizable&&!dockedCommand?"true":"false"}
- data-command-resizing={commandResizing?"true":"false"} data-docked-command={dockedCommand?"true":"false"} data-quran-home-layout={queryVerseVisible?"landing":activeHomeVerse&&presentationVisible?"split":idleVerseVisible?"landing":"none"} data-live-captions={liveCaption?"true":"false"} data-reset-fading={resetFading?"true":"false"} data-card-drag-enabled={allowCardDrag?"true":"false"} data-magnetic-home={editorial&&allowCardDrag?"true":"false"} data-media-expanded={allowCardDrag&&!drag.mediaCompact?"true":"false"} data-magnet-tour={allowCardDrag&&magnetTour?"running":"idle"} data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={allowCardDrag?drag.front:"text"} data-text-dock={allowCardDrag?drag.textDock:"above"} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"} data-offer-active={showingOffer?"true":"false"}>
+ data-command-resizing={commandResizing?"true":"false"} data-docked-command={dockedCommand?"true":"false"} data-quran-home-layout={requestedVerseKey?"landing":activeHomeVerse&&presentationVisible?"split":idleVerseVisible?"landing":"none"} data-live-captions={liveCaption?"true":"false"} data-reset-fading={resetFading?"true":"false"} data-card-drag-enabled={allowCardDrag?"true":"false"} data-magnetic-home={editorial&&allowCardDrag?"true":"false"} data-media-expanded={allowCardDrag&&!drag.mediaCompact?"true":"false"} data-magnet-tour={allowCardDrag&&magnetTour?"running":"idle"} data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={allowCardDrag?drag.front:"text"} data-text-dock={allowCardDrag?drag.textDock:"above"} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"} data-offer-active={showingOffer?"true":"false"}>
  <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
    data-has-reply={hasReply?"true":"false"} data-speaking={speaking?"true":"false"}
    data-preparing={preparing?"true":"false"} data-night={night?"true":"false"}
@@ -1052,7 +1058,11 @@ export default function SearchHudHudCardStack({
     onTouchCancel={()=>{touchStart.current=null}}>
     {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
     <div className="shcPhotoFloat">
-     {(queryVerseVisible||idleVerseVisible)&&homeVerse?<div className="shcQuranLanding" data-quran-arabic="top" role="group" aria-label={"Verified Arabic Qur’an "+homeVerse.key}>
+     {requestedVerseKey&&!queryVerseVisible?<div className="shcQuranSourceStatus" data-quran-source-status={verseSourceState} role="status">
+       <strong>Qur’an {requestedVerseKey}</strong>
+       <span>{verseSourceState==="unavailable"?"Verified verse text is temporarily unavailable.":"Verifying the original Arabic and English translation…"}</span>
+       {verseSourceState==="unavailable"&&<Link href={"/quran-library?verse="+encodeURIComponent(requestedVerseKey)}>Open Qur’an Library ↗</Link>}
+      </div>:(queryVerseVisible||idleVerseVisible)&&homeVerse?<div className="shcQuranLanding" data-quran-arabic="top" role="group" aria-label={"Verified Arabic Qur’an "+homeVerse.key}>
        <span className="shcQuranLandingKicker" lang="ar">القرآن الكريم</span>
        <HudHudVerseCard verseKey={homeVerse.key} verseData={homeVerse}
         href={"/quran-library?verse="+encodeURIComponent(homeVerse.key)} featured arabicOnly/>
