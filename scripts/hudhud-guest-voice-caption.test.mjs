@@ -23,18 +23,21 @@ test("interrupt commands are never submitted as a user AI question",()=>{
 });
 test("visible transcript remains bounded without persisting or HTML rendering",()=>{
  assert.equal(hudHudGuestCleanCaption("  wait\n  wait "), "wait wait");
- assert.equal(hudHudGuestCleanCaption("a".repeat(800)).length,500);
+ assert.equal(hudHudGuestCleanCaption("a".repeat(1600)).length,1400);
  const hook=file("app/lib/use-hudhud-guest-voice-caption.ts");
  assert.match(hook,/rec\.interimResults=true/);
  assert.match(hook,/rec\.continuous=true/);
  assert.match(hook,/rec\.start\(\)/);
  assert.match(hook,/hudHudSoundsLikeOwnVoice/);
- assert.match(hook,/callbacks\.current\.onQuestion\(item\.query,item\.kind\)/);
+ assert.match(hook,/callbacks\.current\.onQuestion\(item\.query,item\.kind,item\.topic\)/);
  assert.match(hook,/hudHudSpeechDecision\(hudHudResolveSpokenFollowup\(fresh,context\.current\)\)/);
  assert.match(hook,/decision\.kind==="slide"/);
  assert.match(hook,/decision\.kind==="end"/);
  assert.match(hook,/callbacks\.current\.onStop\(\)/);
  assert.match(hook,/3900/);
+ assert.match(hook,/hudHudSmartSpeechPlan\(full\)/);
+ assert.match(hook,/unfinishedVoice\.current=full/);
+ assert.match(hook,/smart\.silenceMs/);
  assert.doesNotMatch(hook,/localStorage|sessionStorage|MediaRecorder|getUserMedia|Blob\(/);
 });
 test("guest voice works in the same HudHud Command Center without a second text field",()=>{

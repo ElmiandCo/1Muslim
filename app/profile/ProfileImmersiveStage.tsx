@@ -8,7 +8,7 @@ import {announceHudHudAnswerMoment,type HudHudAnswerMoment} from "../lib/hudhud-
 import {hudHudRevisionIntent} from "../lib/hudhud-interaction-intelligence";
 import {hudHudExplanationPrompt} from "../lib/hudhud-explanation-voice-policy";
 
-export type ProfileSearchRequest={token:number;query:string;mode:"search"|"hudhud"|"chat"|"profile-avatar"};
+export type ProfileSearchRequest={token:number;query:string;mode:"search"|"hudhud"|"chat"|"profile-avatar";voiceContext?:string};
 type HudHudPayload=HudHudAnswerMoment&{reply?:string;presentation?:HudHudLine["presentation"];verses?:HudHudLine["verses"];images?:HudHudLine["images"];matches?:HudHudLine["matches"];error?:string};
 
 /** The profile Home and full HudHud screen render the SAME response stage. */
@@ -24,6 +24,9 @@ export default function ProfileImmersiveStage({request,onReply,onError,onSettled
   if(!request?.query.trim())return;
   const controller=new AbortController();
   const q=request.query.trim().slice(0,900);
+  // The visible search pill is concise; HudHud receives the full voice turn.
+  // Never send private raw speech to web/image providers as their query.
+  const voiceMessage=request.voiceContext?.trim().slice(0,1800)||q;
   const previous=historyRef.current.slice(-6).map(line=>({role:line.role,content:line.content}));
   setBusy(true);setError("");
   void (async()=>{
@@ -52,7 +55,7 @@ export default function ProfileImmersiveStage({request,onReply,onError,onSettled
    let ai:HudHudPayload|null=null,aiError="";
    try{
     const response=await fetch("/api/discover/ask",{method:"POST",headers:{"Content-Type":"application/json"},
-     body:JSON.stringify({query:q.slice(0,90),message:q,history:previous}),
+     body:JSON.stringify({query:q.slice(0,90),message:voiceMessage,history:previous}),
      signal:controller.signal,cache:"no-store"});
     const payload=await response.json() as HudHudPayload;
     if(!response.ok)throw Error(payload.error||"HudHud is temporarily unavailable.");
@@ -67,7 +70,7 @@ export default function ProfileImmersiveStage({request,onReply,onError,onSettled
      presentation:ai.presentation,verses:ai.verses,
      images:isPersonalChat?[]:ai.images,matches:isPersonalChat?[]:ai.matches
     };
-    const next=[...historyRef.current,{role:"user",content:q} as HudHudLine,assistant].slice(-36);
+    const next=[...historyRef.current,{role:"user",content:voiceMessage} as HudHudLine,assistant].slice(-36);
     historyRef.current=next;
     // Start speech generation first, before React paints the result text.
     onReplyRef.current?.(assistant.content,assistant,next.length-1);
