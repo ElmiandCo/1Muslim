@@ -70,12 +70,14 @@ test("guest and member speech trigger existing search automatically and public p
  const guestUI=read("app/search/SearchGuestHudHudHome.tsx");
  const landing=read("app/search/SearchGuestLanding.tsx");
  const stage=read("app/search/SearchHudHudCardStack.tsx");
- assert.match(member,/hudHudResolveSpokenFollowup\(raw,presentationQuestion/);
+ assert.match(member,/hudHudResolveSpokenFollowup\(raw,liveVoiceTopic\.current\)/);
+ assert.match(member,/rec\.continuous=true/);
+ // Explicit mic-on gesture may still use the original delayed start fallback.
  assert.match(member,/window\.setTimeout\(\(\)=>startRecognition\(true\),110\)/);
- assert.match(member,/hudHudQuietInterrupt\(spoken\)/);
- assert.match(guest,/hudHudResolveSpokenFollowup\(full,context\.current\)/);
- assert.match(guest,/fullyFinal\?850:1350/);
- assert.match(guestUI,/onVoiceQuestion\?\.\(text\)/);
+ assert.match(member,/hudHudSpeechDecision\(spoken\)/);
+ assert.match(guest,/hudHudResolveSpokenFollowup\(fresh,context\.current\)/);
+ assert.match(guest,/stable\?1100:1600/);
+ assert.match(guestUI,/kind!=="chat"\)onVoiceQuestion\?\.\(text\)/);
  assert.match(landing,/onVoiceQuestion=\{onValueChange\}/);
  assert.match(stage,/hudHudPublicPersonCaptionMatches\(item\.title,livePerson\)/);
  assert.match(stage,/!quickPersonActive/);

@@ -2,10 +2,9 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {hudHudSoundsLikeOwnVoice} from "./use-hudhud-barge-in";
 import {normalizeSpokenHudHudQuestion} from "./hudhud-speech";
-import {hudHudQuietInterrupt,hudHudVoiceSlideStep,hudHudVoiceSearchQuery} from "./hudhud-voice-turn";
 import {hudHudResolveSpokenFollowup} from "./hudhud-live-followup";
-import {hudHudGuestCleanCaption,hudHudGuestCanSubmit,
- hudHudGuestPureStop,hudHudGuestWaitCount} from "./hudhud-guest-voice-caption";
+import {hudHudSpeechDecision} from "./hudhud-speech-decision";
+import {hudHudGuestCleanCaption} from "./hudhud-guest-voice-caption";
 
 type SpeechResult={isFinal:boolean;0:{transcript:string}};
 type SpeechEvent={results:ArrayLike<SpeechResult>};
@@ -19,8 +18,7 @@ type Recognizer={
 };
 type VoiceWindow=Window&{SpeechRecognition?:new()=>Recognizer;webkitSpeechRecognition?:new()=>Recognizer};
 type Caption={text:string;secondWait:boolean;visible:boolean};
-type Options={onQuestion:(text:string)=>void;onStop:()=>void;onSlide?:(step:-1|1)=>void;spokenText:string;priorQuestion?:string};
-const repeatWait=/^(?:(?:hey\s+)?hud\s?hud[\s,.!]+)?wait(?:[.,!?\s]+wait)+(?:[.,!?\s]+)?$/i;
+type Options={onQuestion:(text:string,kind?:"search"|"chat")=>void;onStop:()=>void;onEnd?:()=>void;onSlide?:(step:-1|1)=>void;spokenText:string;priorQuestion?:string};
 
 /**
  * Explicitly activated, guest-safe speech transcription.
@@ -28,10 +26,10 @@ const repeatWait=/^(?:(?:hey\s+)?hud\s?hud[\s,.!]+)?wait(?:[.,!?\s]+wait)+(?:[.,
  * browser/OS recognition service may process microphone input itself.
  * Only final text deliberately recognized as a question is sent to HudHud.
  */
-export function useHudHudGuestVoiceCaption({onQuestion,onStop,onSlide,spokenText,priorQuestion=""}:Options){
+export function useHudHudGuestVoiceCaption({onQuestion,onStop,onEnd,onSlide,spokenText,priorQuestion=""}:Options){
  const context=useRef(priorQuestion);context.current=priorQuestion;
- const callbacks=useRef({onQuestion,onStop,onSlide});
- callbacks.current={onQuestion,onStop,onSlide};
+ const callbacks=useRef({onQuestion,onStop,onEnd,onSlide});
+ callbacks.current={onQuestion,onStop,onEnd,onSlide};
  const spoken=useRef(spokenText);
  spoken.current=spokenText;
  const [active,setActive]=useState(false);
@@ -41,8 +39,6 @@ export function useHudHudGuestVoiceCaption({onQuestion,onStop,onSlide,spokenText
  const [caption,setCaption]=useState<Caption>({text:"",secondWait:false,visible:false});
  const recognizer=useRef<Recognizer|null>(null);
  const wanted=useRef(false);
- const waitingSince=useRef(0);
- const lastFinalSignature=useRef("");
  const submitted=useRef("");
  const lastQuiet=useRef<{text:string;at:number}>({text:"",at:0});
  const hide=useRef<ReturnType<typeof setTimeout>|null>(null);
@@ -77,68 +73,60 @@ export function useHudHudGuestVoiceCaption({onQuestion,onStop,onSlide,spokenText
    rec.lang="en-US";rec.continuous=true;rec.interimResults=true;
    // The browser fires start after its microphone permission decision.
    rec.onstart=()=>setPermissionResolved(true);
-   lastFinalSignature.current="";
+   let consumed="";
+   let dispatchedAt=0;
+   let pending:{snapshot:string;query:string;kind:"search"|"chat"}|null=null;
+   const flush=()=>{
+    const item=pending;pending=null;
+    if(!item||!wanted.current||document.hidden||consumed===item.snapshot)return;
+    if(Date.now()-dispatchedAt<500)return;
+    consumed=item.snapshot;submitted.current=item.query;dispatchedAt=Date.now();
+    setCaption(old=>({...old,visible:false}));
+    callbacks.current.onQuestion(item.query,item.kind);
+   };
    rec.onresult=event=>{
     if(!wanted.current||recognizer.current!==rec||document.hidden)return;
-    const all:string[]=[],finals:string[]=[];
+    const parts:string[]=[],finals:string[]=[];
     for(let i=0;i<event.results.length;i++){
-     const value=event.results[i]?.[0]?.transcript?.trim();
-     if(!value)continue;
-     all.push(value);
-     if(event.results[i].isFinal)finals.push(value);
+     const part=event.results[i]?.[0]?.transcript?.trim();
+     if(!part)continue;
+     parts.push(part);
+     if(event.results[i].isFinal)finals.push(part);
     }
-    const raw=all.join(" ").trim();
-    if(!raw||hudHudSoundsLikeOwnVoice(raw,spoken.current))return;
+    const raw=parts.join(" ").trim();
+    if(!raw)return;
+    // Web Speech sends a CUMULATIVE result list. Keep the same recognizer
+    // alive across questions while ignoring already submitted segments.
+    if(consumed&&raw===consumed)return;
+    const fresh=raw.startsWith(consumed)?raw.slice(consumed.length).trim():raw;
+    if(!fresh||hudHudSoundsLikeOwnVoice(fresh,spoken.current))return;
     failures.current=0;
-    const visible=hudHudGuestCleanCaption(raw);
-    showCaption(visible);
+    showCaption(fresh);
     clearSubmit();
-    // Detect one, two or three "wait" words as soon as Safari recognizes
-    // them. This stops narration silently but keeps the user's authorized
-    // microphone recording; no "Okay, I'm listening" speech is generated.
-    if(hudHudQuietInterrupt(raw)){
-     const now=Date.now();
-     if(raw!==lastQuiet.current.text||now-lastQuiet.current.at>450){
-      lastQuiet.current={text:raw,at:now};
-      showCaption(visible,hudHudGuestWaitCount(raw)>=2);
+    const now=Date.now();
+    const decision=hudHudSpeechDecision(hudHudResolveSpokenFollowup(fresh,context.current));
+    if(decision.kind==="end"){
+     consumed=raw;submitted.current="";callbacks.current.onEnd?.();return;
+    }
+    if(decision.kind==="pause"){
+     if(fresh!==lastQuiet.current.text||now-lastQuiet.current.at>450){
+      lastQuiet.current={text:fresh,at:now};
       callbacks.current.onStop();
      }
-     return;
+     consumed=raw;return;
     }
-    // iPhone Safari can deliver ONLY interim results for a complete
-    // sentence. Schedule a one-shot submission from stable recognized words;
-    // finalization accelerates it, but is not required.
+    if(decision.kind==="slide"){
+     consumed=raw;callbacks.current.onSlide?.(decision.step);return;
+    }
+    if(decision.kind==="idle")return;
     const finalRaw=finals.join(" ").trim();
-    const final=normalizeSpokenHudHudQuestion(finalRaw).slice(0,1600);
-    const full=normalizeSpokenHudHudQuestion(raw).slice(0,1600);
-    const now=Date.now();
-    const singleWait=/^(?:(?:hey\s+)?hud\s?hud[\s,.!]+)?wait[.!?,\s]*$/i.test(final);
-    const secondWait=repeatWait.test(final)||
-      (singleWait&&waitingSince.current>0&&now-waitingSince.current<=5000);
-    if((secondWait||singleWait||hudHudGuestPureStop(final))&&
-       (hudHudQuietInterrupt(full)||hudHudGuestPureStop(full))){
-     waitingSince.current=now;
-     if(secondWait){showCaption(hudHudGuestWaitCount(final)>=2?final:"wait wait",true);
-      clearSubmit();callbacks.current.onStop();}
-     return;
-    }
-    const step=hudHudVoiceSlideStep(full);
-    if(step!==null){callbacks.current.onSlide?.(step);return}
-    const candidate=hudHudVoiceSearchQuery(hudHudResolveSpokenFollowup(full,context.current));
-    if(!candidate||!hudHudGuestCanSubmit(candidate)||submitted.current===candidate)return;
-    // A stale finalized "wait" chunk must not prevent an entirely new
-    // interim request from being submitted. Deduplicate the QUERY, not the
-    // browser's unchanged cumulative final-result signature.
-    if(candidate===lastFinalSignature.current)return;
-    const fullyFinal=Boolean(finalRaw&&finalRaw.replace(/\s+/g," ").trim()===raw);
-    submit.current=setTimeout(()=>{
-     if(!wanted.current||document.hidden||submitted.current===candidate)return;
-     submitted.current=candidate;lastFinalSignature.current=candidate;
-     callbacks.current.onQuestion(candidate);
-    },fullyFinal?850:1350);
+    const stable=finalRaw===raw;
+    pending={snapshot:raw,query:decision.query,kind:decision.kind};
+    submit.current=setTimeout(flush,stable?1100:1600);
    };
    rec.onerror=error=>{
     if(recognizer.current!==rec)return;
+    if(error.error==="no-speech"&&pending){clearSubmit();flush()}
     recognizer.current=null;setActive(false);
     if(["not-allowed","service-not-allowed","audio-capture"].includes(error.error)){
      setPermissionResolved(true); // Native Cancel / denial also unlocks the intro.
@@ -152,10 +140,12 @@ export function useHudHudGuestVoiceCaption({onQuestion,onStop,onSlide,spokenText
    };
    rec.onend=()=>{
     if(recognizer.current!==rec)return;
+    if(pending){clearSubmit();flush()}
     recognizer.current=null;setActive(false);
     if(!wanted.current||document.hidden)return;
-    if(failures.current++<3)retry.current=setTimeout(start,550);
-    else{wanted.current=false;setStatus("Tap microphone to resume listening.")}
+    // Browser recognition chunks may end on idle; keep the consented
+    // listening intention alive, with a short backoff and explicit mic-off.
+    retry.current=setTimeout(start,650);
    };
    rec.start();setActive(true);setStatus("");
   }catch{
@@ -166,7 +156,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onStop,onSlide,spokenText
  },[]);
  const toggle=useCallback(()=>{
   if(wanted.current){stopListening();return}
-  wanted.current=true;submitted.current="";waitingSince.current=0;
+  wanted.current=true;submitted.current="";
   failures.current=0;
   startRecognition(); // Must run synchronously from the user's click.
  },[startRecognition,stopListening]);
@@ -182,10 +172,15 @@ export function useHudHudGuestVoiceCaption({onQuestion,onStop,onSlide,spokenText
     permission=result;
     permission.addEventListener("change",read);
     read();
+    // Existing permission: rearm on app entry, no new prompt and no
+    // manual tap. A first-time visitor still chooses Allow explicitly.
+    if(result.state==="granted"&&!wanted.current&&!document.hidden){
+     wanted.current=true;failures.current=0;startRecognition();
+    }
    }).catch(()=>{/* Some Safari versions lack this permission query. */});
   }
   return()=>{live=false;permission?.removeEventListener("change",read)};
- },[]);
+ },[startRecognition]);
  useEffect(()=>{
   const host=window as VoiceWindow;
   setAvailable(Boolean(host.SpeechRecognition||host.webkitSpeechRecognition));

@@ -57,6 +57,8 @@ type Props={
   introText?:string;
   night?:boolean;
   question?:string;
+  /** Personal chat must never start a public media/web lookup. */
+  privateConversation?:boolean;
   editorial?:boolean;
   /** Guests use the same always-visible compact Command Center as the member landing. */
   forceCommandCenter?:boolean;
@@ -111,7 +113,7 @@ function sceneIllustration(text:string){
  */
 export default function SearchHudHudCardStack({
  line=null,errorMessage="",dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",liveSecondWait=false,heardText="",playbackPaused=false,
- introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia,onIdlePhotoQuery,onCommandCenterTap
+ introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia,onIdlePhotoQuery,onCommandCenterTap
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
  const [selectedPlan,setSelectedPlan]=useState(0);
@@ -312,9 +314,11 @@ export default function SearchHudHudCardStack({
   setCommandHeight(hasReply?clampResize(COMMAND_HEIGHT_DEFAULT*2):COMMAND_HEIGHT_DEFAULT);
  },[line,hasReply]);
  useEffect(()=>{
+  // A NEW spoken query interrupts the old cinematic reset. Do not let an
+  // earlier delayed Reset erase a newer chat/search turn mid-presentation.
   if(resetFadeTimer.current!==null){window.clearTimeout(resetFadeTimer.current);resetFadeTimer.current=null}
   setResetFading(false);
- },[line]);
+ },[line,question,preparing]);
  useEffect(()=>()=>{if(resetFadeTimer.current!==null)window.clearTimeout(resetFadeTimer.current);
   if(departingTimer.current!==null)window.clearTimeout(departingTimer.current)},[]);
  const requestPresentationReset=()=>{
@@ -326,6 +330,14 @@ export default function SearchHudHudCardStack({
    onReset?.(); // Clear the presentation, restoring clean white HudHud.
   },HUDHUD_CINEMATIC_IMAGE_FADE_MS);
  };
+ // Voice exit and on-screen Reset share one film fade; voice does NOT turn
+ // the microphone off. The parent handles clearing its own conversation.
+ useEffect(()=>{
+  const finish=()=>{if(hasReply)requestPresentationReset();
+   else {onStopForReset?.();onReset?.()}};
+  window.addEventListener("1muslim:hudhud:voice-finish-presentation",finish);
+  return()=>window.removeEventListener("1muslim:hudhud:voice-finish-presentation",finish);
+ },[hasReply,line,onStopForReset,onReset]);
  // Do not guess completion from playing=false (also used by Pause, Next,
  // failed TTS and background tabs). Only the owner audio engine emits this
  // marker after finishing the actual last narration scene. Leave the final
@@ -390,8 +402,9 @@ export default function SearchHudHudCardStack({
  // Unrelated image-provider thumbnails cannot suppress an exact named title.
  const hasMatchingPrimaryImage=Boolean(line?.images?.some(image=>
   hudHudPhotoIsRelevant(image.title,question,"")));
- const topicImages=useHudHudTopicImages(question,line?.content||"",
-  hasMatchingPrimaryImage&&!hasSceneBeats&&!multiKeywordSpeech);
+ const topicImages=useHudHudTopicImages(privateConversation?"private":question,
+  privateConversation?"":line?.content||"",
+  privateConversation||hasMatchingPrimaryImage&&!hasSceneBeats&&!multiKeywordSpeech);
  // Never keep showing an unrelated idle photo for "invention of computers".
  // Use the exact source-backed image from the already running topic search
  // as soon as it resolves, without waiting for the AI narration response.
@@ -817,7 +830,7 @@ export default function SearchHudHudCardStack({
    onPointerDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
    onKeyDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
    aria-hidden={!presentationVisible}>
-   <HudHudLayeredPresentation line={line} question={question} storyboard={storyboard} closingIllustration={closingIllustration} cardDrag={drag} allowCardDrag={allowCardDrag}
+   <HudHudLayeredPresentation line={line} question={question} privateConversation={privateConversation} storyboard={storyboard} closingIllustration={closingIllustration} cardDrag={drag} allowCardDrag={allowCardDrag}
     speaking={speaking} listening={listening} playbackPaused={playbackPaused}
     fallbackPhoto={photoUrl?{src:photoUrl,title:currentPhoto?.title||"Related photograph",source:currentPhoto?.source}:null}
     onPause={onPause} onSelectSlide={onSelectSlide} onReset={requestPresentationReset}

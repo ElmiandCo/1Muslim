@@ -24,39 +24,7 @@ export default function HudHudHomeIntro() {
   const fadeTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
   const finishTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
   const started = useRef(false);
-  const soundtrack = useRef<HTMLAudioElement | null>(null);
-  const fadeOutTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [soundEnabled,setSoundEnabled]=useState(true);
-  const stopSound = (immediate=false) => {
-    const audio=soundtrack.current;
-    if(!audio)return;
-    if(fadeOutTimer.current)clearTimeout(fadeOutTimer.current);
-    if(immediate){audio.pause();audio.currentTime=0;return;}
-    const from=audio.volume;
-    const start=performance.now();
-    const fade=()=>{const elapsed=performance.now()-start;audio.volume=Math.max(0,from*(1-elapsed/4000));if(elapsed<4000&&!audio.paused)fadeOutTimer.current=setTimeout(fade,60);else{audio.pause();audio.currentTime=0;}};
-    fade();
-  };
-  const enableSound=()=>{const audio=soundtrack.current;if(!audio)return;if(soundEnabled){setSoundEnabled(false);stopSound(true);}else{setSoundEnabled(true);audio.volume=0;void audio.play().then(()=>{rampUpAudio(audio)}).catch(()=>{});}};
-  const rampUpAudio=(audio:HTMLAudioElement)=>{
-    const start=performance.now();
-    const tick=()=>{if(audio.paused||!soundtrack.current)return;const elapsed=performance.now()-start;audio.volume=Math.min(.7,.7*elapsed/1700);if(elapsed<1700)setTimeout(tick,50);};
-    tick();
-  };
-  useEffect(()=>{
-    if(phase!=="video")return;
-    const audio=new Audio("/audio/nasheed.mp3");
-    if(soundtrack.current)return;
-    soundtrack.current=audio;
-    audio.preload="auto";
-    audio.loop=true;
-    audio.volume=0;
-    // Browsers can block autoplay with sound. Retry on the first user gesture.
-    const play=()=>{if(!soundEnabled||!audio.paused)return;void audio.play().then(()=>rampUpAudio(audio)).catch(()=>{});};
-    play();
-    window.addEventListener("pointerdown",play,{once:true});
-    return()=>{window.removeEventListener("pointerdown",play);};
-  },[phase]);
+  // No background music or nasheed on HudHud entry. Spoken welcome only.
   useEffect(()=>{if(phase!=="video")return;const v=video.current,c=canvas.current;if(!v||!c)return;let frame=0;const draw=()=>{if(!v.videoWidth||!v.videoHeight){frame=requestAnimationFrame(draw);return}const ctx=c.getContext("2d",{willReadFrequently:true});if(!ctx)return;const w=360,h=Math.max(1,Math.round(360*v.videoHeight/v.videoWidth));if(c.width!==w||c.height!==h){c.width=w;c.height=h}try{ctx.drawImage(v,0,0,w,h);const img=ctx.getImageData(0,0,w,h),d=img.data;for(let i=0;i<d.length;i+=4){const r=d[i],g=d[i+1],b=d[i+2];const green=g-Math.max(r,b);if(g>65&&green>12){const alpha=Math.max(0,Math.min(1,(green-12)/55));d[i+3]=Math.round(d[i+3]*(1-alpha));if(alpha<1){d[i]=Math.min(255,r+green*.12);d[i+2]=Math.min(255,b+green*.12)}}}ctx.putImageData(img,0,0)}catch{setVideoFailed(true);return}frame=requestAnimationFrame(draw)};frame=requestAnimationFrame(draw);return()=>cancelAnimationFrame(frame)},[phase]);
   useEffect(() => {
     const activate = () => {
@@ -69,7 +37,6 @@ export default function HudHudHomeIntro() {
     window.addEventListener("1muslim:hudhud-quran-mobile-intro", activate);
     return () => {
       window.removeEventListener("1muslim:hudhud-quran-mobile-intro", activate);
-      stopSound(true);
     };
   }, []);
   useEffect(() => {
@@ -88,12 +55,12 @@ export default function HudHudHomeIntro() {
     window.addEventListener("scroll", update, true);
     return () => { window.removeEventListener("resize", update); window.removeEventListener("scroll", update, true); };
   }, [phase, step]);
-  const beginTour = () => { try { localStorage.setItem(KEY,"1"); } catch {} stopSound(); if (started.current) return; started.current = true; if(fadeTimer.current)clearTimeout(fadeTimer.current);if(finishTimer.current)clearTimeout(finishTimer.current);setPhase("hidden"); window.dispatchEvent(new Event("hudhud-bird-finished")); };
+  const beginTour = () => { try { localStorage.setItem(KEY,"1"); } catch {} if (started.current) return; started.current = true; if(fadeTimer.current)clearTimeout(fadeTimer.current);if(finishTimer.current)clearTimeout(finishTimer.current);setPhase("hidden"); window.dispatchEvent(new Event("hudhud-bird-finished")); };
   const fadeBeforeEnd=(duration:number)=>{if(started.current)return;if(fadeTimer.current)clearTimeout(fadeTimer.current);if(finishTimer.current)clearTimeout(finishTimer.current);const remaining=Math.max(0,duration);fadeTimer.current=setTimeout(()=>setFading(true),Math.max(0,remaining-1000));finishTimer.current=setTimeout(beginTour,remaining);};
   const enter=()=>{localStorage.setItem(PREF_KEY,JSON.stringify({lights:withLights,tutorial:withTutorial,vision:withVision}));window.dispatchEvent(new CustomEvent("hudhud-vision-preference",{detail:{enabled:withVision}}));setEntryConfirmed(true);started.current=false;setPhase(withLights?"video":withTutorial?"tour":"hidden");};
   if (phase === "hidden") return null;
   return <div className={`hh-onboard ${fading?"hh-fading":""}`} role="dialog" aria-modal="true" aria-label="HudHud welcome and guided tour">
-    {phase === "welcome" ? <div className="hh-entry"><div className="hh-entry-card"><span>✦ HUDHUD WELCOME ✦</span><h2>How would you like to enter?</h2><p>Choose your experience. You can change these preferences later.</p><label><input type="checkbox" checked={withLights} onChange={e=>setWithLights(e.target.checked)}/> ✨ Enter With Animations / Lights <small>HudHud cinematic entrance and nasheed soundtrack</small></label><label><input type="checkbox" checked={withTutorial} onChange={e=>setWithTutorial(e.target.checked)}/> 🧭 Enter With Tutorial Mode <small>Guided tour of the navigation and HudHud</small></label><label><input type="checkbox" checked={withVision} onChange={e=>setWithVision(e.target.checked)}/> 🌀 HudHud Vision Beta <small>Not recommended for beginners · Default OFF</small></label><button onClick={enter}>Enter 1Muslim →</button></div></div> : phase === "video" ? <>
+    {phase === "welcome" ? <div className="hh-entry"><div className="hh-entry-card"><span>✦ HUDHUD WELCOME ✦</span><h2>How would you like to enter?</h2><p>Choose your experience. You can change these preferences later.</p><label><input type="checkbox" checked={withLights} onChange={e=>setWithLights(e.target.checked)}/> ✨ Enter With Animations / Lights <small>Silent HudHud cinematic entrance</small></label><label><input type="checkbox" checked={withTutorial} onChange={e=>setWithTutorial(e.target.checked)}/> 🧭 Enter With Tutorial Mode <small>Guided tour of the navigation and HudHud</small></label><label><input type="checkbox" checked={withVision} onChange={e=>setWithVision(e.target.checked)}/> 🌀 HudHud Vision Beta <small>Not recommended for beginners · Default OFF</small></label><button onClick={enter}>Enter 1Muslim →</button></div></div> : phase === "video" ? <>
       <div className="hh-video-bg" /><div className="hh-elmi-waves" aria-hidden="true"><i/><i/><i/></div>
       <canvas ref={canvas} className="hh-cinema" aria-hidden="true" />
       {videoFailed&&<img className="hh-cinema hh-bird-fallback" src="/assets/hudhud-logo.PNG" alt="HudHud" />}
@@ -104,7 +71,6 @@ export default function HudHudHomeIntro() {
         <source src="/videos/hudhud-no-background-extended.webm" type="video/webm" />
       </video>
       <div className="hh-cinema-caption">Welcome to 1Muslim ✨</div>
-      <button className="hh-sound" type="button" aria-pressed={soundEnabled} onClick={enableSound}>{soundEnabled?"🔊 Sound on":"🔈 Enable sound"}</button>
       <button className="hh-skip" onClick={beginTour}>Skip intro →</button>
     </> : <>
       <div className="hh-tour-dim" />

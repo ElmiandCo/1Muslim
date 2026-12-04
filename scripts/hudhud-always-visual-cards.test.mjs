@@ -56,7 +56,8 @@ test("search focus and incidental taps preserve dictated words, with long-pause 
  assert.match(barge,/partialCallback\.current\?\.\(heard\)/);
  assert.match(home,/rec\.continuous=true/);
  assert.match(full,/rec\.continuous=true/);
- assert.match(home,/final\?1200:1650/);
+ assert.match(home,/allFinal\?1150:1650/);
+ assert.doesNotMatch(home,/try\{rec\.stop\(\)\}catch\{\}/);
  assert.match(full,/hasFinal\?1400:1950/);
  assert.doesNotMatch(home,/onPointerDown=\{event=>\{[\s\S]{0,280}stopRecognition\(\);setSearch\(""/);
  assert.doesNotMatch(full,/onFocus=\{\(\)=>\{setFocused\(true\);stopVoice\(true\)/);

@@ -24,10 +24,12 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  const [line,setLine]=useState<HudHudLine|null>(null);
  // Voice requests stay in this visit only. The existing Search Home keyboard
  // retains exclusive ownership of typed questions and account navigation.
- const [voiceRequest,setVoiceRequest]=useState<{text:string;id:number;origin:number}|null>(null);
+ const [voiceRequest,setVoiceRequest]=useState<{text:string;id:number;origin:number;kind:"search"|"chat"}|null>(null);
+ const [endedRequestId,setEndedRequestId]=useState<number|null>(null);
  const voiceSequence=useRef(0);
  const activeVoice=voiceRequest?.origin===requestId?voiceRequest:null;
- const activeQuestion=activeVoice?.text??question;
+ const activeQuestion=endedRequestId===requestId?"":activeVoice?.text??question;
+ const isPersonalChat=activeVoice?.kind==="chat";
  const [storyboard,setStoryboard]=useState<HudHudStoryboardPlayback|null>(null);
  const [completedPresentation,setCompletedPresentation]=useState<{line:HudHudLine;at:number}|null>(null);
  const [speaking,setSpeaking]=useState(false);
@@ -90,11 +92,18 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  const dictation=useHudHudGuestVoiceCaption({
   spokenText:line?.content||"",
   priorQuestion:activeQuestion,
-  onQuestion:text=>{
-   // Match the exact spoken request to the visible Search field immediately,
-   // then reuse the same existing guest HudHud API request; no double submit.
-   onVoiceQuestion?.(text);
-   setVoiceRequest({text,id:++voiceSequence.current,origin:requestId});
+  onQuestion:(text,kind)=>{
+   // Spoken personal conversation answers in HudHud chat without
+   // treating a private feeling as a public web-search request.
+   setEndedRequestId(null);
+   if(kind!=="chat")onVoiceQuestion?.(text);
+   setVoiceRequest({text,id:++voiceSequence.current,origin:requestId,kind:kind==="chat"?"chat":"search"});
+  },
+  onEnd:()=>{
+   // Stop speaking instantly; stage performs its normal 1.5s fade.
+   // Keep the already permitted microphone alive for the next utterance.
+   stop();
+   window.dispatchEvent(new Event("1muslim:hudhud:voice-finish-presentation"));
   },
   onStop:()=>stop(),
   onSlide:step=>{
@@ -120,7 +129,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  const clearVoiceRequest=()=>{
   setVoiceRequest(null);
  };
- useEffect(()=>{clearVoiceRequest()},[requestId]);
+ useEffect(()=>{clearVoiceRequest();setEndedRequestId(null)},[requestId]);
  const toggle=()=>{
   if(!storyboard)return;
   if(pauseRef.current){
@@ -139,7 +148,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
   const controller=new AbortController();
   let active=true;
   stop();setError("");setThinking(true);setWebData(null);
-  const result=getPrefetchedMemberResults(q)||prefetchMemberResults(q);
+  const result=isPersonalChat?null:getPrefetchedMemberResults(q)||prefetchMemberResults(q);
   void result?.then(data=>{if(active&&data?.query.toLowerCase()===q.toLowerCase())setWebData(data)}).catch(()=>{});
   void (async()=>{
    try{
@@ -154,7 +163,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
     if(!active)return;
     const next:HudHudLine={
      role:"assistant",content:answer,
-     images:Array.isArray(data.images)?data.images.slice(0,30) as HudHudLine["images"]:[],
+     images:!isPersonalChat&&Array.isArray(data.images)?data.images.slice(0,30) as HudHudLine["images"]:[],
      matches:Array.isArray(data.matches)?data.matches as HudHudLine["matches"]:[],
      presentation:data.presentation as HudHudLine["presentation"]
     };
@@ -186,7 +195,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  },[voiceOn]);
  useEffect(()=>()=>{++epoch.current;player.current?.dispose()},[]);
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
-  <SearchHudHudCardStack line={line} question={line||thinking||error?activeQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
+  <SearchHudHudCardStack line={line} privateConversation={isPersonalChat} question={!isPersonalChat&&(line||thinking||error)?activeQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
     speaking={speaking} preparing={thinking} playbackPaused={paused}
     listening={dictation.active} liveTranscript={dictation.caption.visible?dictation.caption.text:""} introPermissionReady={dictation.permissionResolved}
     liveSecondWait={dictation.caption.secondWait}
@@ -194,7 +203,9 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
     forceCommandCenter allowCardDrag={false}
     editorial onPause={toggle} onStopForReset={stop} onReset={()=>{
      stop();lastLine.current=null;setLine(null);setStoryboard(null);
-     setWebData(null);setError("");
+     setWebData(null);setError("");setThinking(false);
+     setVoiceRequest(null);setEndedRequestId(requestId);
+     onVoiceQuestion?.("");
     }} onSelectSlide={index=>{
      stop();
      setStoryboard(previous=>previous?{...previous,sceneIndex:index,activeChar:-1,playing:false}:previous);
@@ -204,7 +215,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
      p.prime();void play(lastLine.current,index);
     }}
     onDescribeMedia={summary=>{if(voiceOn){const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));void voice.play(summary)}}}
-    onIdlePhotoQuery={topic=>setVoiceRequest({text:topic,id:++voiceSequence.current,origin:requestId})}
+    onIdlePhotoQuery={topic=>setVoiceRequest({text:topic,id:++voiceSequence.current,origin:requestId,kind:"search"})}
     introText="As-salamu alaykum! Hey, good to have you here. I'm HudHud. What's on your mind today?"/>
   <div className="dsGuestLiveVoice" role="group" aria-label="HudHud live speech input">
    <button type="button" className={"dsGuestLiveMic"+(dictation.active?" isListening":"")}
@@ -224,9 +235,9 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
      <a key={match.href+index} href={match.href} target="_blank" rel="noopener noreferrer">{match.title} ↗</a>)}
    </div>
   </details>}
-  {activeQuestion&&<button type="button" className="dsGuestAllResults" onClick={()=>onOpenResults(activeQuestion)}>
+  {activeQuestion&&!isPersonalChat&&<button type="button" className="dsGuestAllResults" onClick={()=>onOpenResults(activeQuestion)}>
     All search results ↗
    </button>}
-  {activeQuestion&&webData?.results?.length?<SearchHomeTopResults query={activeQuestion} data={webData} onOpenResults={onOpenResults}/>:null}
+  {activeQuestion&&!isPersonalChat&&webData?.results?.length?<SearchHomeTopResults query={activeQuestion} data={webData} onOpenResults={onOpenResults}/>:null}
  </section>;
 }

@@ -29,10 +29,10 @@ test("visible transcript remains bounded without persisting or HTML rendering",(
  assert.match(hook,/rec\.continuous=true/);
  assert.match(hook,/rec\.start\(\)/);
  assert.match(hook,/hudHudSoundsLikeOwnVoice/);
- assert.match(hook,/onQuestion\(candidate\)/);
- assert.match(hook,/hudHudQuietInterrupt\(raw\)/);
- assert.match(hook,/hudHudVoiceSlideStep\(full\)/);
- assert.match(hook,/hudHudGuestPureStop/);
+ assert.match(hook,/callbacks\.current\.onQuestion\(item\.query,item\.kind\)/);
+ assert.match(hook,/hudHudSpeechDecision\(hudHudResolveSpokenFollowup\(fresh,context\.current\)\)/);
+ assert.match(hook,/decision\.kind==="slide"/);
+ assert.match(hook,/decision\.kind==="end"/);
  assert.match(hook,/callbacks\.current\.onStop\(\)/);
  assert.match(hook,/3900/);
  assert.doesNotMatch(hook,/localStorage|sessionStorage|MediaRecorder|getUserMedia|Blob\(/);
@@ -40,13 +40,13 @@ test("visible transcript remains bounded without persisting or HTML rendering",(
 test("guest voice works in the same HudHud Command Center without a second text field",()=>{
  const home=file("app/search/SearchGuestHudHudHome.tsx");
  const card=file("app/search/SearchHudHudCardStack.tsx");
- assert.match(home,/<SearchHudHudCardStack line=\{line\} question=\{line\|\|thinking\|\|error\?activeQuestion:""\}/);
+ assert.match(home,/<SearchHudHudCardStack line=\{line\} privateConversation=\{isPersonalChat\} question=\{!isPersonalChat/);
  assert.match(home,/dictation\.caption\.secondWait/);
  assert.match(home,/liveTranscript=\{dictation\.caption\.visible\?dictation\.caption\.text:""\}/);
  assert.match(home,/onCommandCenterTap=\{\(\)=>\{if\(speaking\|\|storyboard\?\.playing\)stop\(\);if\(!dictation\.active\)dictation\.toggle\(\)\}\}/);
  assert.match(card,/hudHudGuestSecondWaitParts\(inlineVoiceText\)/);
  assert.doesNotMatch(home,/dsGuestLiveWords/);
- assert.match(home,/activeQuestion&&webData\?\.results\?\.length/);
+ assert.match(home,/activeQuestion&&!isPersonalChat&&webData\?\.results\?\.length/);
  assert.match(home,/fetch\("\/api\/discover\/ask"/);
  assert.match(home,/void play\(next\)/);
  assert.doesNotMatch(home,/localStorage|MediaRecorder|captureStream|window\.location/);

@@ -43,6 +43,7 @@ type Photo={src:string;title?:string;source?:string};
 type Props={
   line:HudHudLine;
   question?:string;
+  privateConversation?:boolean;
   storyboard?:HudHudStoryboardPlayback|null;
   speaking?:boolean;
   listening?:boolean;
@@ -99,7 +100,7 @@ const youtubeId=(value:string|null):string|null=>{
 };
 
 export default function HudHudLayeredPresentation({
- line,question="",storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onDescribeMedia,onDirectedPhotoChange
+ line,question="",privateConversation=false,storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onDescribeMedia,onDirectedPhotoChange
 }:Props){
  const ownCardDrag=useHudHudCardPositions("companion");
  const drag=cardDrag||ownCardDrag;
@@ -108,7 +109,8 @@ export default function HudHudLayeredPresentation({
  const scenes=useMemo(()=>buildHudHudStoryboard(line),[line]);
  const sceneVisualTopics=useMemo(()=>buildHudHudSceneVisuals(scenes),[scenes]);
 
- const mediaPlan=useMemo(()=>planHudHudMedia(question,line.content),[question,line.content]);
+ const mediaPlan=useMemo(()=>planHudHudMedia(privateConversation?"private":question,
+  privateConversation?"":line.content),[privateConversation,question,line.content]);
  const screenPosterStory=Boolean(hudHudScreenMediaSeries(question));
  // A short question may omit the place that HudHud identifies in its answer.
  // Keep the named source-verified site as the media anchor for EVERY scene,
@@ -118,7 +120,9 @@ export default function HudHudLayeredPresentation({
  // photographs instead of showing just that one throughout the presentation.
  const matchingProvidedImages=(line.images||[]).filter(item=>
   hudHudPhotoIsRelevant(item.title,question,"")).length;
- const searchedPhotos=useHudHudTopicImages(question,line.content,matchingProvidedImages>=3&&mediaPlan.keywordCues.length<=1);
+ const searchedPhotos=useHudHudTopicImages(privateConversation?"private":question,
+  privateConversation?"":line.content,
+  privateConversation||matchingProvidedImages>=3&&mediaPlan.keywordCues.length<=1);
  // Personal, local-only "not relevant" feedback; do not upload a user's
  // browsing history or send an unreviewed photo back to image search.
  const [rejectedPhotoUrls,setRejectedPhotoUrls]=useState<string[]>([]);

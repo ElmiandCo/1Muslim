@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {hudHudSpeechDecision} from "../app/lib/hudhud-speech-decision.ts";
 import {hudHudExplanationPrompt,hudHudPhotoOnlyPrompt,hudHudReleaseIntroForAnswer,hudHudCommitRecognizedQuestion} from "../app/lib/hudhud-explanation-voice-policy.ts";
 const src=(name)=>readFileSync(new URL("../"+name,import.meta.url),"utf8");
 test("Explanatory questions speak; photos can remain quiet",()=>{
@@ -76,8 +77,9 @@ test("Recognized voice requests complete once while bare Yes needs confirmation"
 });
 test("Existing Home commits Safari silence when onend fails without duplicate billable turns",()=>{
  const member=src("app/search/SearchMemberHome.tsx");
- for(const contract of ["let submitted=false","const finishRecognized=()=>","if(submitted)return","finishRecognized();","try{rec.stop()}catch{}","hudHudReleaseIntroForAnswer(original,voiceOnRef.current)","onError={onAnswerError}","errorMessage={answerFailure}","playHomeImageStory(line,index)"])
+ for(const contract of ['let spoken="",consumed=""',"const finishRecognized=()=>","if(recognition.current!==rec)return","finishRecognized();","allFinal?1150:1650","hudHudReleaseIntroForAnswer(original,voiceOnRef.current)","onError={onAnswerError}","errorMessage={answerFailure}","playHomeImageStory(line,index)"])
   assert.ok(member.includes(contract),contract);
+ assert.doesNotMatch(member,/try\{rec\.stop\(\)\}catch\{\}/);
 });
 test("Failed explanation is surfaced in existing movable glass speech card",()=>{
  const stage=src("app/profile/ProfileImmersiveStage.tsx");
@@ -95,4 +97,20 @@ test("Shared 100/day exhaustion no longer silences all members who have their ow
  assert.ok(api.includes("Math.max(500,Math.min(5000"));
  assert.ok(api.includes("reserve_hudhud_v2_turn"));
  assert.ok(!api.includes("Number(process.env.HUDHUD_DAILY_AI_LIMIT)||100"));
+});
+
+test("foreground speech routes personal dialogue, research, interruption and end without leaking interim speech",()=>{
+ assert.deepEqual(hudHudSpeechDecision("Okay, that's enough"),{kind:"end",query:""});
+ assert.deepEqual(hudHudSpeechDecision("go back"),{kind:"slide",query:"",step:-1});
+ assert.equal(hudHudSpeechDecision("wait wait").kind,"pause");
+ assert.equal(hudHudSpeechDecision("I'm feeling anxious and need someone to talk to").kind,"chat");
+ assert.equal(hudHudSpeechDecision("How do supernovae form?").kind,"search");
+ assert.equal(hudHudSpeechDecision("mm hmm").kind,"idle");
+ const home=src("app/search/SearchMemberHome.tsx");
+ const guest=src("app/lib/use-hudhud-guest-voice-caption.ts");
+ const intro=src("app/components/HudHudHomeIntro.tsx");
+ assert.match(home,/consumed=snapshot;finishRecognized\(\);spoken=""/);
+ assert.match(guest,/consumed=item\.snapshot;submitted\.current=item\.query/);
+ assert.match(home,/window\.dispatchEvent\(new Event\("1muslim:hudhud:voice-finish-presentation"\)\)/);
+ assert.doesNotMatch(intro,/nasheed\.mp3|audio\.play\(\)|new Audio\(/);
 });
