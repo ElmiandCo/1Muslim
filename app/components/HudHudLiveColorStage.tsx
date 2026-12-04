@@ -1,0 +1,43 @@
+"use client";
+import {useEffect,useState,type CSSProperties} from "react";
+import type {HudHudColorCue,HudHudNamedColor} from "../lib/hudhud-live-color-intent";
+import "./hudhud-live-color-stage.css";
+
+type Props={
+ /** Previewed color from existing foreground consented speech recognizer. */
+ cue:HudHudColorCue|null;
+ /** A deliberate tap asks HudHud for factual context about this color. */
+ onExplore:(name:HudHudNamedColor)=>void;
+ /** The stage is full-screen by default; existing media director owns mounting. */
+ fullscreen?:boolean;
+};
+
+/** Optional one-owner color stage — it cannot start a slideshow.
+ * It intentionally holds the last chosen color until the user changes
+ * the request or taps the stage to learn more. Speech remains ephemeral.
+ */
+export default function HudHudLiveColorStage({cue,onExplore,fullscreen=true}:Props){
+ const [shown,setShown]=useState<HudHudColorCue|null>(cue);
+ const [previous,setPrevious]=useState<HudHudColorCue|null>(null);
+ useEffect(()=>{
+  if(!cue)return;
+  setShown(now=>{
+   if(now?.hex===cue.hex)return now;
+   setPrevious(now);return cue;
+  });
+  const timer=window.setTimeout(()=>setPrevious(null),1050);
+  return()=>window.clearTimeout(timer);
+ },[cue?.hex]);
+ if(!shown)return null;
+ const style={"--hud-live-color":shown.hex,
+  "--hud-live-previous":previous?.hex||shown.hex} as CSSProperties;
+ return <button type="button"
+  className={"hudLiveColorStage"+(fullscreen?" hudLiveColorFullscreen":"")}
+  style={style}
+  title={"Learn more about "+shown.name}
+  aria-label={"Tap to explore the color "+shown.name}
+  onClick={()=>onExplore(shown.name)}>
+  {previous&&previous.hex!==shown.hex&&<span className="hudLiveColorPrevious" aria-hidden="true"/>}
+  <span key={shown.hex} className="hudLiveColorSurface" aria-hidden="true"/>
+ </button>;
+}

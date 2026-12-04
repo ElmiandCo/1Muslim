@@ -5,14 +5,19 @@ import {hudHudStripWaitFromRequest} from "./hudhud-live-followup.ts";
  * These heuristics do not grant audio permission or submit a search themselves.
  */
 const plain=(text:string)=>text.trim().toLowerCase().replace(/[.,!?;:]+/g," ").replace(/\s+/g," ").trim();
-const withoutWake=(text:string)=>plain(text).replace(/^(?:hey\s+)?hud\s?hud(?:\s+|$)/,"").trim();
+const withoutWake=(text:string)=>plain(text)
+ .replace(/^(?:(?:hey\s+){1,3})?hud\s?hud(?:\s+|$)/,"")
+ .replace(/^excuse\s+me\s+hud\s?hud(?:\s+|$)/,"").trim();
 
 /** Silent, immediate TTS handoff. Do NOT synthesize "I'm listening". */
 export function hudHudQuietInterrupt(raw:string):boolean{
  const whole=plain(raw);
- if(/^(?:hey\s+)?hud\s?hud$/.test(whole))return true;
+ // A repeated wake or request for the floor stops playback immediately.
+ // It is NOT itself a search or a new assistant reply.
+ if(/^(?:(?:hey\s+){1,3})?hud\s?hud$/.test(whole)||
+    /^(?:hey(?:\s+hey){1,3}|excuse\s+me(?:\s+hud\s?hud)?)$/.test(whole))return true;
  const value=withoutWake(raw);
- return /^(?:wait(?:\s+wait){0,3}|stop(?:\s+right\s+there)?|pause|hold\s+on|hold\s+up|hang\s+on|one\s+sec(?:ond)?)$/.test(value);
+ return /^(?:wait(?:\s+wait){0,4}|wait\s+a\s+minute|stop(?:\s+right\s+there|\s+talking)?|pause|hold\s+on|hold\s+up|hang\s+on(?:\s+a\s+sec(?:ond)?)?|one\s+sec(?:ond)?|listen|can\s+i\s+(?:jump\s+in|say\s+something)|i\s+need\s+to\s+interrupt)$/.test(value);
 }
 
 /** These controls move exactly one actual slide; they are not paid AI turns. */
@@ -35,7 +40,23 @@ export function hudHudVoiceSearchQuery(raw:string):string{
  if(hudHudQuietInterrupt(raw)||hudHudVoiceSlideStep(raw)!==null)return "";
  let spoken=hudHudStripWaitFromRequest(raw.replace(/\s+/gu," ").trim().slice(0,1200));
  if(!spoken||hudHudQuietInterrupt(spoken)||hudHudVoiceSlideStep(spoken)!==null)return "";
+ // Repeated "hey" is a barge-in wake, not part of the user's query.
+ // Process a new request in the SAME utterance after the wake.
+ spoken=spoken.replace(/^(?:hey[\s,.:!?]+){2,4}/i,"").trim();
+ spoken=spoken.replace(/^excuse\s+me[\s,.:!?]+(?=hud\s?hud\b|(?:show|tell|find|search|explain|what|why|how|switch)\b)/i,"").trim();
  spoken=spoken.replace(/^(?:hey\s+)?hud\s?hud[\s,.:!?]+/i,"").trim();
+ // An explicit send prefix with content means "send THE FOLLOWING query".
+ // A bare "submit this" cannot be resolved without an actual pending query.
+ spoken=spoken.replace(/^(?:submit|send)(?:\s+(?:this|it|that))?(?:\s*[:.,!?-]\s*|\s+(?=(?:show|tell|find|search|what|why|how|explain|photos?|pictures?|images?|videos?)\b))(?=\S)/i,"").trim();
+ if(/^(?:(?:submit|send|search)(?:\s+(?:this|it|that|now|my\s+(?:question|query)))?)$/i.test(spoken))return "";
+ // Explicitly switching away from an old topic resets its interpretation,
+ // including cases where the user names a longer subject rather than asks
+ // a grammatical question. Do not treat arbitrary rambling as a topic.
+ const subjectSwitch=/^(?:(?:let'?s\s+)?(?:move|moving)\s+on\s+to\s+|(?:switch|change)\s+(?:the\s+)?(?:topic|subject)\s+to\s+|switch\s+to\s+|new\s+topic(?:\s+is)?[:\s]+)/i;
+ const switchedSubject=subjectSwitch.test(spoken);
+ // Abandon the previous subject when a user explicitly says they moved on.
+ spoken=spoken.replace(/^(?:(?:forget\s+(?:that|it|the\s+(?:last|old|previous)\s+topic|[^.!?]{2,80})|i(?:'m|\s+am)\s+done\s+with\s+[^.!?]{2,80})[.!?,;:\s]+|(?:let'?s\s+)?(?:move|moving)\s+on\s+to\s+|(?:switch|change)\s+(?:the\s+)?(?:topic|subject)\s+to\s+|switch\s+to\s+|new\s+topic(?:\s+is)?[:\s]+|now[,\s]+)+/i,"").trim();
+ spoken=spoken.replace(/^now[,\s]+(?=(?:show|tell|explain|search|find|what|why|how|photos?|pictures?|images?)\b)/i,"").trim();
  if(!spoken)return "";
  const anchors=[
   /\bwhat\s+i\s+(?:really\s+|actually\s+)?want\s+to\s+(?:see|know|find|look\s+up|search\s+for)(?:\s+right\s+now)?\s+is\b/gi,
@@ -61,10 +82,25 @@ export function hudHudVoiceSearchQuery(raw:string):string{
  // belongs in the Heard Review, not in the live search bar.
  const words=spoken.match(/\S+/gu)?.length||0;
  if(!explicitlyCorrected&&!queryStart.test(spoken)&&words>3){
+  const pictureWish=spoken.match(/^i\s+(?:want|would\s+like|need)\s+(photos?|pictures?|images?|videos?)\s+of\s+(.+)$/i);
   const shortIntent=/^(?:i\s+(?:want|would\s+like|need)\s+to\s+(?:see|find|know|learn\s+about|search\s+for)\s+)/i;
-  if(shortIntent.test(spoken))spoken=spoken.replace(shortIntent,"").trim();
+  if(pictureWish)spoken="show me "+pictureWish[1]+" of "+pictureWish[2];
+  else if(shortIntent.test(spoken))spoken=spoken.replace(shortIntent,"").trim();
+  else if(switchedSubject&&words<=14&&!/\b(?:my\s+(?:password|address|email|account)|pin\s+number|security\s+code)\b/i.test(spoken))
+   spoken="tell me about "+spoken;
   else return "";
  }
  if(!spoken||spoken.length>900)return "";
  return spoken;
+}
+
+/** The existing mic/search owner supplies the in-memory pending draft.
+ * "Submit this" never becomes an AI question, and never replays a previous
+ * completed turn. No raw audio, history or private draft is stored here.
+ */
+export function hudHudVoiceCommitPending(raw:string,pendingQuestion:string):string{
+ const directive=withoutWake(raw);
+ if(!/^(?:submit|send|search)(?:\s+(?:this|it|that|now|my\s+(?:question|query)))?$/.test(directive))return "";
+ const candidate=hudHudVoiceSearchQuery(pendingQuestion);
+ return candidate&&!hudHudQuietInterrupt(candidate)?candidate:"";
 }

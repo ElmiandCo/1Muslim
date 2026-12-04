@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {hudHudQuietInterrupt,hudHudVoiceSlideStep,hudHudVoiceSearchQuery} from "../app/lib/hudhud-voice-turn.ts";
+import {hudHudQuietInterrupt,hudHudVoiceSlideStep,hudHudVoiceSearchQuery,hudHudVoiceCommitPending} from "../app/lib/hudhud-voice-turn.ts";
 const file=(path)=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 test("wait once, twice, thrice and HudHud itself stop silently",()=>{
  for(const word of ["wait","Wait wait","wait, wait, wait!","HudHud","Hey HudHud","HudHud wait","stop right there","hold on","pause"]){
@@ -49,4 +49,52 @@ test("existing speech barge-in, search and slide controls use the safe intent fi
  assert.match(full,/hudHudQuietInterrupt\(words\)/);
  assert.match(stage,/onPointerDownCapture=\{revealTransport\}/);
  assert.match(stage,/hldSlideNavigator/);
+});
+
+test("human wake-ups interrupt immediately without turning into a search",()=>{
+ for(const word of ["Hey hey","Hey, hey, hey!","Excuse me HudHud",
+  "HudHud listen","Wait a minute","Stop talking","I need to interrupt"]){
+  assert.equal(hudHudQuietInterrupt(word),true,word);
+  assert.equal(hudHudVoiceSearchQuery(word),"",word);
+ }
+ for(const phrase of ["Tell me why people say hey hey in music",
+  "What does please listen mean?","How did the person stop talking?"]){
+  assert.equal(hudHudQuietInterrupt(phrase),false,phrase);
+ }
+});
+test("a newly named subject takes the floor after the abandoned old topic",()=>{
+ for(const [raw,want] of [
+  ["Hey hey hey, show me photos of black holes","show me photos of black holes"],
+  ["Forget the Higgs boson. Now show me pictures of elephants","show me pictures of elephants"],
+  ["Now show me pictures of giraffes","show me pictures of giraffes"],
+  ["Switch to photos of cheetahs","photos of cheetahs"],
+  ["I want pictures of cats","show me pictures of cats"],
+  ["Submit this: show me pictures of bees","show me pictures of bees"],
+  ["Wait wait wait, show me real images of dogs","show me real images of dogs"],
+  ["Excuse me HudHud, tell me about galaxies","tell me about galaxies"],
+ ]){
+  assert.equal(hudHudVoiceSearchQuery(raw),want,raw);
+ }
+});
+test("submit this requires an actual pending query; don't send a fake query",()=>{
+ for(const text of ["submit this","send it","HudHud submit this","search now"]){
+  assert.equal(hudHudVoiceSearchQuery(text),"",text);
+ }
+ assert.equal(hudHudVoiceCommitPending("Submit this","Show me images of wolves"),
+  "Show me images of wolves");
+ assert.equal(hudHudVoiceCommitPending("HudHud submit this","What is a Higgs boson?"),
+  "What is a Higgs boson");
+ assert.equal(hudHudVoiceCommitPending("Go back","show me cats"),"");
+ assert.equal(hudHudVoiceCommitPending("submit this","wait wait"),"");
+ assert.equal(hudHudVoiceCommitPending("submit this",""),"");
+});
+
+test("explicit long topic switches are accepted without using the old response",()=>{
+ assert.equal(hudHudVoiceSearchQuery("Let's move on to the history of the great pyramids of Giza"),
+  "tell me about the history of the great pyramids of Giza");
+ assert.equal(hudHudVoiceSearchQuery("Switch to the evolution of large mammals in Africa"),
+  "tell me about the evolution of large mammals in Africa");
+ assert.equal(hudHudVoiceSearchQuery("The history of large mammals in Africa is quite interesting"),"");
+ assert.equal(hudHudVoiceSearchQuery("Switch to my password and address"),"");
+ assert.equal(hudHudVoiceSearchQuery("Move on to how stars are formed"),"how stars are formed");
 });
