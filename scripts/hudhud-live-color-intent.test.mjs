@@ -48,7 +48,7 @@ test("color stage remains held during silence and unrelated interims",()=>{
 test("color stage is a user-controlled accessible hold, not a carousel",()=>{
  const stage=read("app/components/HudHudLiveColorStage.tsx");
  const css=read("app/components/hudhud-live-color-stage.css");
- assert.match(stage,/onClick=\{\(\)=>onExplore\(shown\.name\)\}/);
+ assert.match(stage,/onClick=\{\(\)=>\{const color=shown\.name;setShown\(null\);setPrevious\(null\);onExplore\(color\)\}\}/);
  assert.match(stage,/if\(!cue\)return;/);
  assert.match(stage,/fullscreen=true/);
  assert.match(stage,/aria-label=\{"Tap to explore the color "/);
