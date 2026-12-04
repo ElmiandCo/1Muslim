@@ -6,6 +6,7 @@ import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusSta
 import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
 import {hudHudCommandFocusedPassage,hudHudCommandScrollDelta} from "../lib/hudhud-command-passage";
 import {hudHudTwoWordCaption} from "../lib/hudhud-visual-confirmation";
+import {hudHudLiveWords} from "../lib/hudhud-live-words";
 import {hudHudGuestSecondWaitParts} from "../lib/hudhud-guest-voice-caption";
 import {HUDHUD_COMPLETED_STORY_HOLD_MS,HUDHUD_CINEMATIC_IMAGE_FADE_MS,hudHudMayRestoreOriginal} from "../lib/hudhud-cinematic-timing";
 import {hudHudCinematicTransitionFor} from "../lib/hudhud-single-photo-director";
@@ -620,6 +621,8 @@ export default function SearchHudHudCardStack({
  const captionFinished=Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking);
  const spokenWordProgress=captionFinished?displayNarration.length:
   (storyboard?.activeChar??-1)<0?-1:displayActiveChar;
+ const captionWords=useMemo(()=>hudHudLiveWords(displayNarration,spokenWordProgress,captionFinished),
+  [displayNarration,spokenWordProgress,captionFinished]);
  const captionPhrase=useMemo(()=>hudHudTwoWordCaption(displayNarration,spokenWordProgress,captionFinished),
   [displayNarration,spokenWordProgress,captionFinished]);
  const frozenCaptionPhrase=useRef(captionPhrase);
@@ -660,7 +663,7 @@ export default function SearchHudHudCardStack({
    }
   });
   return()=>cancelAnimationFrame(frame);
- },[commandCenter,hasReply,presentationVisible,commandWindow?.text,storyboard?.sceneIndex,activeChar,captionPhrase]);
+ },[commandCenter,hasReply,presentationVisible,commandWindow?.text,storyboard?.sceneIndex,activeChar,captionWords.length,captionPhrase]);
 
 
  // Reuse the SAME advanced speech UI: physically dock it in document flow
