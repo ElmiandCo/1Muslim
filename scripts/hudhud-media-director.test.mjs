@@ -16,7 +16,7 @@ const compiled=ts.transpileModule(read("app/lib/hudhud-media-director.ts"),{
 }).outputText;
 const mediaModule={exports:{}};
 new Function("module","exports","require",compiled)(mediaModule,mediaModule.exports,
- name=>{if(name==="./hudhud-image-subject")return {hudHudImageTopics};if(name==="./hudhud-scene-topics")return hudHudMediaTestModules().sceneTopics;if(name==="./hudhud-visual-places")return places;if(name==="./hudhud-public-scene-topics")return publicTopics;if(name==="./hudhud-visual-keyword-timeline")return visualTrack;if(name==="./hudhud-open-visual-intent")return openVisual;throw new Error(name)});
+ name=>{if(name==="./hudhud-image-subject")return {hudHudImageTopics};if(name==="./hudhud-scene-topics")return hudHudMediaTestModules().sceneTopics;if(name==="./hudhud-visual-places")return places;if(name==="./hudhud-public-scene-topics")return publicTopics;if(name==="./hudhud-visual-keyword-timeline")return visualTrack;if(name==="./hudhud-open-visual-intent")return openVisual;if(name==="./hudhud-family-visual-safety.ts")return hudHudMediaTestModules().familySafety;throw new Error(name)});
 const {planHudHudMedia,describeHudHudMedia}=mediaModule.exports;
 
 test("HudHud decides how many real images are useful per subject and answer",()=>{
