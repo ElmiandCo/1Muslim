@@ -129,3 +129,30 @@ test("Qur’an Arabic stays in top media and exact source English is in the HudH
  assert.doesNotMatch(card,/>Blessed is the One Who sent down/);
  assert.doesNotMatch(verseCard,/dangerouslySetInnerHTML|new Audio\(/);
 });
+
+test("Home landing displays source-verified 25:1 Arabic above and the same English beneath pricing",()=>{
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const api=read("app/api/hudhud/verse/route.ts");
+ const css=read("app/search/search-hudhud-stable-presentation.css");
+ assert.match(card,/fetch\("\/api\/hudhud\/verse\?key=25%3A1"/);
+ assert.match(card,/verse\?\.key!=="25:1"/);
+ assert.match(card,/!verse\.arabic\?\.trim\(\)/);
+ assert.match(card,/!verse\.english\?\.trim\(\)/);
+ assert.match(card,/idleVerseVisible=Boolean\(homeVerse&&editorial&&!allowCardDrag&&!hasReply\)/);
+ assert.match(card,/dockVerse=activeHomeVerse&&presentationVisible\?activeHomeVerse:idleVerseVisible\?homeVerse:null/);
+ assert.match(card,/data-quran-home-layout=\{activeHomeVerse&&presentationVisible\?"split":idleVerseVisible\?"landing":"none"\}/);
+ assert.match(card,/idleVerseVisible&&homeVerse\?<div className="shcQuranLanding"/);
+ assert.match(card,/data-quran-arabic="top"/);
+ assert.match(card,/verseData=\{homeVerse\}/);
+ assert.match(card,/featured arabicOnly/);
+ assert.match(card,/!idleVerseVisible&&!hasReply&&!question\.trim\(\)/);
+ assert.match(card,/Translation: \{dockVerse\.translation\}/);
+ assert.match(card,/dockVerse\.english\.split\(/);
+ assert.match(css,/IDLE HOME QURAN 25:1/);
+ assert.match(css,/data-quran-home-layout="landing"/);
+ assert.match(css,/background:#fff/);
+ assert.match(api,/ar\.alafasy/);
+ assert.match(api,/en\.asad/);
+ assert.match(api,/data\?\.data\?\.numberInSurah!==verse/);
+ assert.doesNotMatch(card,/تبارك الذي|Blessed is the One/);
+});
