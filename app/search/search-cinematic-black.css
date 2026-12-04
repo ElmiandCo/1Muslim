@@ -407,3 +407,129 @@
   height:calc(var(--shc-static-bottom,288px) - 64px)!important;
  }
 }
+
+/* RESTORED DUAL-SPEAKER COMMAND CENTER — only below the existing price row.
+ * The current Hero, director's three visual previews, and membership
+ * placement above are not changed. ONE real live caption tree moves here.
+ * No absolute overlay, fake second captions or fixed-height page gap. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock{
+ position:relative;isolation:isolate;z-index:12;
+ width:min(920px,100%);margin:12px auto 12px;
+ height:clamp(185px,var(--shc-command-height,218px),510px);
+ min-height:185px;max-height:510px;
+ transition:height 900ms cubic-bezier(.2,.76,.22,1);
+ overflow:visible;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock>.shcVoiceEntrance{
+ position:relative!important;inset:auto!important;
+ top:auto!important;right:auto!important;bottom:auto!important;left:auto!important;
+ transform:none!important;translate:none!important;rotate:none!important;scale:1!important;
+ width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;
+ opacity:1!important;visibility:visible!important;pointer-events:auto!important;
+ display:block!important;overflow:hidden!important;
+ border:0!important;border-radius:23px;
+ animation:none!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcVoiceFloat{
+ box-sizing:border-box;position:relative!important;
+ display:flex!important;flex-direction:column;
+ width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;
+ margin:0!important;padding:13px 16px 14px!important;
+ border-radius:23px!important;
+ box-shadow:0 15px 36px rgba(0,12,28,.12)!important;
+ overflow:hidden!important;
+ -webkit-backdrop-filter:blur(18px) saturate(135%)!important;
+ backdrop-filter:blur(18px) saturate(135%)!important;
+}
+.smhPage.smhCinematicNight .shcRestoredCommandDock .shcVoiceFloat{
+ background:rgba(21,37,57,.63)!important;
+ border:1px solid rgba(153,208,232,.26)!important;
+ color:#f0f8ff!important;
+}
+.smhPage.smhCinematicDay .shcRestoredCommandDock .shcVoiceFloat{
+ background:rgba(255,255,255,.7)!important;
+ border:1px solid rgba(84,135,144,.24)!important;
+ color:#1c343d!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcVoiceHeading{
+ position:relative;display:flex;align-items:center;min-height:28px;flex:0 0 auto;
+ font-weight:750;letter-spacing:.01em;margin:0 0 5px;
+}
+.smhPage.smhCinematicNight .shcRestoredCommandDock :is(.shcVoiceHeading,.shcCommandCopy,.shcCommandCopy p,.shcNarratedFullText,.shcNarrationControl){
+ color:#ebf7ff!important;
+}
+.smhPage.smhCinematicDay .shcRestoredCommandDock :is(.shcVoiceHeading,.shcCommandCopy,.shcCommandCopy p,.shcNarratedFullText,.shcNarrationControl){
+ color:#1a393d!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCommandCopy{
+ flex:1 1 auto!important;min-height:0!important;max-height:none!important;
+ overflow-x:hidden!important;overflow-y:auto!important;
+ -webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+ margin:5px 0 10px!important;padding:0 4px 6px 0;
+ scroll-behavior:smooth;scrollbar-width:thin;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCommandCopy .shcNarratedFullText{
+ font:620 clamp(17px,3.8vw,23px)/1.45 system-ui,-apple-system,sans-serif!important;
+ overflow-wrap:anywhere;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcKeyPassages{
+ min-height:0!important;overflow:visible;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeakerUser{
+ display:block;margin:0 0 13px!important;padding:9px 12px 11px!important;
+ border-radius:13px;border-left:3px solid #68bce4;
+ background:rgba(55,142,190,.13)!important;
+}
+.smhPage.smhCinematicNight .shcRestoredCommandDock .shcSpeakerUser{
+ border-left-color:#86d0ff;background:rgba(31,141,196,.21)!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeakerUser :is(.shcInlineSpeechLabel,.shcInlineSpeechLabel span){
+ color:#62b5eb!important;font-size:12px!important;font-weight:800!important;
+}
+.smhPage.smhCinematicNight .shcRestoredCommandDock .shcSpeakerUser :is(.shcInlineSpeechLabel,.shcInlineSpeechLabel span){
+ color:#a4dfff!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeakerUser p{
+ display:block!important;white-space:pre-wrap;
+ color:#2580b8!important;font-size:clamp(15px,3.4vw,20px)!important;
+ font-weight:600!important;line-height:1.45!important;overflow-wrap:anywhere;
+ margin:4px 0 0!important;
+}
+.smhPage.smhCinematicNight .shcRestoredCommandDock .shcSpeakerUser p{
+ color:#b6e6ff!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCommandResizeHandle{
+ display:grid!important;place-items:center;position:absolute!important;
+ right:8px;bottom:5px;z-index:5;
+}
+.smhPage.smhCinematicNight .shcRestoredCommandDock .shcCommandResizeHandle{color:#a4e7ed!important}
+.smhPage.smhCinematicDay .shcRestoredCommandDock .shcCommandResizeHandle{color:#2f7280!important}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock{transition:none!important}
+}
+@media(forced-colors:active){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcVoiceFloat{
+  background:Canvas!important;color:CanvasText!important;border:1px solid CanvasText!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+ }
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeakerUser p{color:CanvasText!important}
+}
+/* Photos remain presentation previews. The HLD image cards still respond to
+ * click/keyboard, but their duplicate narration is suppressed: only the
+ * restored dock under pricing owns the live transcript. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-presenting="true"] .hldDeck[data-static-home-media="true"]:is([data-media="photo"],[data-media="generated"],[data-media="topic"]) .hldText header,
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-presenting="true"] .hldDeck[data-static-home-media="true"]:is([data-media="photo"],[data-media="generated"],[data-media="topic"]) .hldTextScroll>p{
+ display:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-presenting="true"] .hldDeck[data-static-home-media="true"]:is([data-media="photo"],[data-media="generated"],[data-media="topic"]) .hldTextScroll{
+ margin-top:0!important;
+ display:block!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-presenting="true"] .hldDeck[data-static-home-media="true"]:is([data-media="photo"],[data-media="generated"],[data-media="topic"]) .hldText{
+ top:calc(100% - var(--shc-static-bottom,310px) + 55px)!important;
+ height:calc(var(--shc-static-bottom,310px) - 60px)!important;
+}
+.smhPage.smhCinematicDay .shcStableRoot[data-command-passage="true"][data-presenting="true"]:has(.hldDeck:is([data-media="photo"],[data-media="generated"],[data-media="topic"])) ~ .shcEditorialOffers{
+ display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;
+ width:100%;margin:11px auto 3px;
+}
