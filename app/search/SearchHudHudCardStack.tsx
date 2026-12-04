@@ -447,6 +447,9 @@ export default function SearchHudHudCardStack({
  useEffect(()=>{setGalleryPage(0);setPromotedPhoto(null)},[question,line]);
  const sceneIndex=storyboard&&hasReply?Math.max(0,Math.min(storyboard.sceneIndex,scenes.length-1)):-1;
  const scene=sceneIndex>=0?scenes[sceneIndex]:null;
+ // Source-verified Qur’an: keep the original Arabic in the top media stage
+ // and move its EXACT English translation to the existing HudHud speech dock.
+ const activeHomeVerse=editorial&&!allowCardDrag&&hasReply&&scene?.kind==="verse"?scene.verse:null;
  // Show a clearly labeled educational card until a specific verified
  // photograph becomes available, rather than leaving a giant white frame.
  const pillarCard=hudHudPillarCard(question,scene?.narration||line?.content||"");
@@ -825,6 +828,8 @@ export default function SearchHudHudCardStack({
  // Narration grows INSIDE this bounded, scrollable panel. Only a deliberate
  // resize gesture changes the outer height; per-word text never reflows Home.
  // The existing resize handle and smooth 900ms manual expansion remain.
+ const verseSpokenChars=activeHomeVerse&&(storyboard?.playing||playbackPaused||speaking)
+  ?Math.max(0,Math.min(activeHomeVerse.english.length,storyboard?.activeChar??0)):0;
  const voiceCard=(
  <div key="tier-copy" className="shcVoiceEntrance" style={allowCardDrag?drag.style("text"):undefined} data-card-dragged={allowCardDrag&&drag.moved("text")?"true":"false"} data-card-dragging={drag.dragging==="text"?"true":"false"} data-card-landing={drag.landing.text||"none"} onPointerDownCapture={allowCardDrag?()=>drag.setFront("text"):undefined}>
     <div className="shcVoiceFloat" data-tap-to-speak={onCommandCenterTap?"true":"false"}
@@ -904,7 +909,17 @@ export default function SearchHudHudCardStack({
          <Link href={"/membership?plan="+plan.id+"#sponsor"} aria-label="Sponsor another member for one dollar">Sponsor someone · $1 ↗</Link>
         </div>
         <small className="shcAccessGuideNotice">Optional · Checkout preview only; no payment is collected.</small>
-       </div>:liveCaption?<div className="shcKeyPassages shcLiveCaption" data-messenger-speaker="hudhud" aria-label="HudHud spoken words">
+       </div>:activeHomeVerse&&presentationVisible?<section className="shcQuranTranslation" data-quran-translation="bottom" data-messenger-speaker="hudhud" aria-label={"English translation of Qur’an "+activeHomeVerse.key}>
+         <span className="shcQuranTranslationTitle">ENGLISH TRANSLATION · {activeHomeVerse.key}</span>
+         <p className="shcQuranEnglish" lang="en">{(()=>{
+          let offset=0;
+          return activeHomeVerse.english.split(/(\\s+)/).map((part,index)=>{
+           const start=offset;offset+=part.length;
+           return <span key={index} className={part.trim()&&verseSpokenChars>=start?"shcVerseWordSpoken":undefined}>{part}</span>;
+          });
+         })()}</p>
+         <small className="shcQuranTranslationCredit">Translation: {activeHomeVerse.translation} · <Link href={"/quran-library?verse="+encodeURIComponent(activeHomeVerse.key)}>Read in Qur’an Library ↗</Link></small>
+        </section>:liveCaption?<div className="shcKeyPassages shcLiveCaption" data-messenger-speaker="hudhud" aria-label="HudHud spoken words">
         {departingScene&&<p className="shcSlideDeparting" aria-hidden="true">{departingScene}</p>}
         <p key={sceneIndex} className="shcNarratedFullText shcLiveNarratedText"
          aria-label={displayNarration} dir="auto">
@@ -998,7 +1013,7 @@ export default function SearchHudHudCardStack({
  }}
  style={commandResizable&&!dockedCommand?({"--shc-command-height":commandHeight+"px"} as CSSProperties):undefined}
  data-command-resizable={commandResizable&&!dockedCommand?"true":"false"}
- data-command-resizing={commandResizing?"true":"false"} data-docked-command={dockedCommand?"true":"false"} data-live-captions={liveCaption?"true":"false"} data-reset-fading={resetFading?"true":"false"} data-card-drag-enabled={allowCardDrag?"true":"false"} data-magnetic-home={editorial&&allowCardDrag?"true":"false"} data-media-expanded={allowCardDrag&&!drag.mediaCompact?"true":"false"} data-magnet-tour={allowCardDrag&&magnetTour?"running":"idle"} data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={allowCardDrag?drag.front:"text"} data-text-dock={allowCardDrag?drag.textDock:"above"} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"} data-offer-active={showingOffer?"true":"false"}>
+ data-command-resizing={commandResizing?"true":"false"} data-docked-command={dockedCommand?"true":"false"} data-quran-home-layout={activeHomeVerse&&presentationVisible?"split":"none"} data-live-captions={liveCaption?"true":"false"} data-reset-fading={resetFading?"true":"false"} data-card-drag-enabled={allowCardDrag?"true":"false"} data-magnetic-home={editorial&&allowCardDrag?"true":"false"} data-media-expanded={allowCardDrag&&!drag.mediaCompact?"true":"false"} data-magnet-tour={allowCardDrag&&magnetTour?"running":"idle"} data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={allowCardDrag?drag.front:"text"} data-text-dock={allowCardDrag?drag.textDock:"above"} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"} data-offer-active={showingOffer?"true":"false"}>
  <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
    data-has-reply={hasReply?"true":"false"} data-speaking={speaking?"true":"false"}
    data-preparing={preparing?"true":"false"} data-night={night?"true":"false"}
