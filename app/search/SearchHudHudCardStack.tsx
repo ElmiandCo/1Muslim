@@ -575,7 +575,7 @@ export default function SearchHudHudCardStack({
  const narratorHasFloor=hasReply&&Boolean(speaking||storyboard?.playing);
  const showInlineVoice=!preparing&&(Boolean(interimWords)||
   (!narratorHasFloor&&(listening||
-   (speechEchoVisible&&Boolean(speechEcho)&&!hasReply&&!errorMessage.trim())));
+   (speechEchoVisible&&Boolean(speechEcho)&&!hasReply&&!errorMessage.trim()))));
  const inlineVoiceText=interimWords||(listening?"Listening… speak now":speechEcho);
  const markedWait=liveSecondWait?hudHudGuestSecondWaitParts(inlineVoiceText):null;
  useEffect(()=>{
