@@ -107,5 +107,6 @@ export const hudHudMediaTestModules=()=>({
  visualTrack:load("app/lib/hudhud-visual-keyword-timeline.ts"),
  spokenPhotos:load("app/lib/hudhud-spoken-photo-sync.ts"),
  mediaCopy:load("app/lib/hudhud-media-copy.ts"),
- openVisual:load("app/lib/hudhud-open-visual-intent.ts")
+ openVisual:load("app/lib/hudhud-open-visual-intent.ts"),
+ familySafety:load("app/lib/hudhud-family-visual-safety.ts")
 });
