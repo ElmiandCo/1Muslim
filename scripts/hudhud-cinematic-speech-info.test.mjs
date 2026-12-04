@@ -37,7 +37,7 @@ test("short phrases use variable word counts and varied soft cinematic motions",
 test("cinematic TTS is only in the existing HudHud green Command Center, not the user blue speech",()=>{
  const home=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/search/hudhud-cinematic-speech-info.css");
- assert.match(home,/hudHudCinematicSpeech\(\\s*displayNarration,spokenWordProgress,captionFinished\)/);
+ assert.match(home,/hudHudCinematicSpeech\(\s*displayNarration,spokenWordProgress,captionFinished\)/);
  assert.match(home,/key=\{cinemaKey\}/);
  assert.match(home,/ref=\{narratedWord\}/);
  assert.match(home,/className="shcSpokenPhrase shcCinemaNow"/);
