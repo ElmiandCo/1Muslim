@@ -1,0 +1,33 @@
+/* One-time, 1.7-second speaker lesson. A real cut-out highlights the
+   existing button; the backdrop captures taps only during the tour. */
+.hudSpeakerCoach{position:fixed;inset:0;z-index:2147483001;
+ background:rgba(2,10,19,.53);pointer-events:auto;
+ -webkit-mask-image:radial-gradient(circle 29px at var(--hud-spot-x) var(--hud-spot-y),
+  transparent 0 27px,#000 39px);
+ mask-image:radial-gradient(circle 29px at var(--hud-spot-x) var(--hud-spot-y),
+  transparent 0 27px,#000 39px);
+ animation:hudSpeakerCoachEnter 1.7s ease-out both;
+}
+.hudSpeakerCoachTip{
+ position:fixed;left:20px;width:min(320px,calc(100vw - 40px));
+ border-radius:17px;padding:14px 16px;color:#143e37;
+ background:#f8fffc;border:1px solid rgba(100,182,165,.38);
+ box-shadow:0 12px 38px rgba(2,14,22,.23);
+ font:500 13px/1.5 system-ui,sans-serif;
+ display:grid;gap:4px;
+ /* Tooltip must be legible, not cut away by the backdrop spotlight. */
+ -webkit-mask:none;mask:none;z-index:2147483002;
+}
+.hudSpeakerCoachTip strong{font-size:14px}
+@keyframes hudSpeakerCoachEnter{0%{opacity:0}18%,75%{opacity:1}100%{opacity:0}}
+.hudSpeakerNudge{
+ animation:hudSpeakerNudge 1.5s cubic-bezier(.23,.76,.23,1) both!important;
+}
+@keyframes hudSpeakerNudge{
+ 0%,100%{transform:scale(1)}
+ 18%{transform:scale(1.15) rotate(-6deg)}
+ 33%{transform:scale(1.12) rotate(6deg)}
+ 47%{transform:scale(1.15) rotate(-5deg)}
+ 67%{transform:scale(1.08) rotate(0deg)}
+}
+@media(prefers-reduced-motion:reduce){.hudSpeakerCoach,.hudSpeakerNudge{animation:none!important}}
