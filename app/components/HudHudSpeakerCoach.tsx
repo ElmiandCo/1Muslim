@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useState} from "react";
+import {useEffect,useState,type CSSProperties} from "react";
 import {usePathname} from "next/navigation";
 import "./hudhud-speaker-coach.css";
 
@@ -36,12 +36,12 @@ export default function HudHudSpeakerCoach(){
   };
   // Wait for the consented five-second film. This never puts a spotlight
   // behind the browser's microphone Allow/Cancel dialog.
-  const afterFilm=()=>window.setTimeout(show,180);
+  let showTimer:number|undefined;
+  const afterFilm=()=>{showTimer=window.setTimeout(show,180)};
   window.addEventListener("1muslim:landing-film-finished",afterFilm,{once:true});
-  const fallback=window.setTimeout(show,9500);
   return()=>{
    window.removeEventListener("1muslim:landing-film-finished",afterFilm);
-   window.clearTimeout(fallback);
+   if(showTimer!==undefined)window.clearTimeout(showTimer);
    if(finish!==undefined)window.clearTimeout(finish);
    document.querySelector(".hudSpeakerNudge")?.classList.remove("hudSpeakerNudge");
   };
@@ -49,7 +49,7 @@ export default function HudHudSpeakerCoach(){
  if(!spot)return null;
  return <div className="hudSpeakerCoach" role="status"
   aria-label="HudHud speaker tip: tap the highlighted speaker to mute HudHud. You can still type quietly."
-  style={{"--hud-spot-x":spot.x+"px","--hud-spot-y":spot.y+"px"} as React.CSSProperties}>
+  style={{"--hud-spot-x":spot.x+"px","--hud-spot-y":spot.y+"px"} as CSSProperties}>
   <span className="hudSpeakerCoachTip" style={{top:spot.tipTop}}>
    <strong>Keep HudHud quiet whenever you like.</strong>
    <span>Tap the speaker to mute. You can still type a search, then tap again to hear the explanation.</span>
