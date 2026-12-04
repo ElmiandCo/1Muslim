@@ -12,6 +12,8 @@ on:
       - app/components/HudHudLiveColorStage.tsx
       - app/components/hudhud-live-color-stage.css
       - scripts/hudhud-live-color-intent.test.mjs
+      - app/lib/hudhud-natural-voice-guidance.ts
+      - scripts/hudhud-natural-voice-guidance.test.mjs
       - .github/workflows/hudhud-natural-voice-turn.yml
 permissions:
   contents: read
@@ -24,4 +26,4 @@ jobs:
         with:
           node-version: '22'
       - name: Test interrupt, new-topic draft, deduplicated send and stale media cancellation
-        run: node --experimental-strip-types --test scripts/hudhud-voice-turn.test.mjs scripts/hudhud-voice-turn-coordinator.test.mjs scripts/hudhud-live-color-intent.test.mjs
+        run: node --experimental-strip-types --test scripts/hudhud-voice-turn.test.mjs scripts/hudhud-voice-turn-coordinator.test.mjs scripts/hudhud-live-color-intent.test.mjs scripts/hudhud-natural-voice-guidance.test.mjs
