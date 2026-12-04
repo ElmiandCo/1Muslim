@@ -124,3 +124,11 @@ test('existing speech pauses and social reactions are not forced into paid prese
   assert.equal(p.autoSubmit,false,raw);
  }
 });
+
+test('a self-contained public Egypt question stays an information query despite them',()=>{
+ const raw='Did ancient Egyptians actually worship cats or just respect them?';
+ const p=hudHudSmartSpeechPlan(raw);
+ assert.equal(p.kind,'search');
+ assert.equal(p.autoSubmit,true);
+ assert.match(p.context,/ancient Egyptians/);
+});
