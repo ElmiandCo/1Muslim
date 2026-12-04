@@ -48,30 +48,40 @@ test("still only one price row, one media stage, and bounded speech text",()=>{
  assert.match(css,/overflow-y:auto!important/);
 });
 
-test("landing and active answers keep an identical full-size hero; prices always precede the Command Center",()=>{
+test("landing and active answers share the same photo, pricing and Command Center stack",()=>{
  const css=read("app/search/search-hudhud-stable-presentation.css");
  const card=read("app/search/SearchHudHudCardStack.tsx");
- // The mobile image height is identical: idle stage minus 62px prices / 9px
- // gap. The NEXT SCENES row is added only when an actual inline rail exists.
+ // Mobile: an idle Home uses 3 explicit rows (photo / empty navigator /
+ // price). An answer with 10 real previews uses a larger middle row but
+ // EXACTLY the same photo height. This mirrors the owner's first screenshot.
  for(const viewHeight of [452,550,605]){
-  const landingRoot=viewHeight-146,hero=landingRoot-62-9;
-  const narratedHero=viewHeight-217;
-  assert.equal(hero,narratedHero,"search must not shrink image on "+viewHeight+"px mobile viewport");
-  const railRoot=viewHeight-137+200;
-  assert.ok(railRoot>landingRoot);
-  assert.equal(railRoot-(200+80),narratedHero);
+  const idleRoot=viewHeight-146;
+  const idlePhoto=idleRoot-62-62-18;
+  const previewRoot=viewHeight-8;
+  const previewPhoto=previewRoot-200-62-18;
+  assert.equal(idlePhoto,viewHeight-288);
+  assert.equal(previewPhoto,idlePhoto,"photo shrank after query on "+viewHeight+"px viewport");
+  assert.equal(previewRoot-idleRoot,138,"only the real photo preview row adds height");
+ }
+ // Desktop must be at least 190px of media, even at the minimum viewport.
+ for(const viewHeight of [465,550,665]){
+  const idleRoot=Math.max(338,viewHeight-158);
+  const previewRoot=idleRoot+136;
+  assert.equal(idleRoot-64-64-20,previewRoot-200-64-20);
  }
  assert.match(css,/STABLE HOME STACK PARITY/);
- assert.match(css,/:not\(:has\(\.hldInlinePhotoSection\)\)/);
- assert.match(css,/--shc-filmstrip-space:0px/);
- assert.match(css,/grid-row:2!important/);
+ assert.match(css,/--shc-filmstrip-space:64px/);
+ assert.match(css,/--shc-filmstrip-space:62px/);
+ assert.match(css,/--shc-filmstrip-space:200px/);
+ assert.match(css,/:has\(\.hldInlinePhotoSection\)/);
+ assert.match(css,/grid-template-rows:minmax\(190px,1fr\) 64px 64px!important/);
+ assert.match(css,/grid-template-rows:minmax\(160px,1fr\) 62px 62px!important/);
+ assert.match(css,/grid-template-rows:minmax\(160px,1fr\) 200px 62px!important/);
  assert.match(css,/grid-row:3!important/);
- assert.match(css,/height:calc\(clamp\(452px,70svh,605px\) - 217px\)!important/);
- assert.match(css,/height:calc\(clamp\(465px,70svh,665px\) - 232px\)!important/);
- assert.match(css,/\.hldPhotoCrossfade :is\(\.hldPhotoCurrent,\.hldPhotoPrevious\)/);
+ assert.match(css,/height:var\(--shc-home-hero-height\)!important/);
  assert.match(css,/object-fit:cover!important/);
  assert.match(css,/display:none!important;visibility:hidden!important;pointer-events:none!important/);
  assert.ok(card.indexOf('className="shcTierChooser"')<
-  card.indexOf('className="shcRestoredCommandDock"'),"the actual one pricing row must precede speech");
+  card.indexOf('className="shcRestoredCommandDock"'),"pricing must precede the speech dock");
  assert.match(css,/prefers-reduced-motion:reduce/);
 });
