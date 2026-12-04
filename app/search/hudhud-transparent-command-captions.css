@@ -238,3 +238,19 @@
   background:Canvas!important;border-color:CanvasText!important;
  }
 }
+
+/* Dec 4 owner instruction: delete ONLY the secondary "NEXT SCENES" image
+   preview rail under the main Home picture. The movie transport is unrelated:
+   leave .hldSlideNavigator, pause/play/swipe controls and fade behavior alone.
+   The film director may still queue and advance sourced images internally. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:has(.hldDeck:is([data-media="none"],[data-media="photo"],[data-media="topic"],[data-media="generated"])){
+ --shc-filmstrip-space:64px!important; /* reclaim deleted 200px rail, preserve hero height */
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"][data-presenting="true"][data-command-passage="true"]>.shcStoryOverlay .hldDeck[data-static-home-media="true"]:is([data-media="photo"],[data-media="topic"],[data-media="generated"]) .hldText{
+ display:none!important;visibility:hidden!important;pointer-events:none!important;
+}
+@media(max-width:650px){
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:has(.hldDeck:is([data-media="none"],[data-media="photo"],[data-media="topic"],[data-media="generated"])){
+  --shc-filmstrip-space:62px!important;
+ }
+}
