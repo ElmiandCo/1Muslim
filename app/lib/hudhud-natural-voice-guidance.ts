@@ -8,6 +8,7 @@ export type HudHudFloorAction="keep-sentence"|"finish-sentence"|"yield-now";
  */
 export function hudHudVoiceFloorAction(raw:string):HudHudFloorAction{
  if(hudHudQuietInterrupt(raw))return "yield-now";
+ if(/^(?:mm[-\s]?hmm|mhm|uh[-\s]?huh|right|okay|ok|yes|yeah|yep)[.!?\s]*$/i.test(raw.trim()))return "keep-sentence";
  if(hudHudLiveColorCue(raw))return "keep-sentence";
  return hudHudVoiceSearchQuery(raw)?"finish-sentence":"keep-sentence";
 }
