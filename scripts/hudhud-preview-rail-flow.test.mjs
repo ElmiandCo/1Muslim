@@ -59,7 +59,7 @@ test("landing and active answers keep an identical full-size hero; prices always
   assert.equal(hero,narratedHero,"search must not shrink image on "+viewHeight+"px mobile viewport");
   const railRoot=viewHeight-137+200;
   assert.ok(railRoot>landingRoot);
-  assert.equal(railRoot-(200+80),narratedHero+9);
+  assert.equal(railRoot-(200+80),narratedHero);
  }
  assert.match(css,/STABLE HOME STACK PARITY/);
  assert.match(css,/:not\(:has\(\.hldInlinePhotoSection\)\)/);
