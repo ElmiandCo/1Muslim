@@ -5,7 +5,7 @@ import Link from "next/link";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
 import {hudHudCommandFocusedPassage,hudHudCommandScrollDelta} from "../lib/hudhud-command-passage";
-import {hudHudLiveWords} from "../lib/hudhud-live-words";
+import {hudHudTwoWordCaption} from "../lib/hudhud-visual-confirmation";
 import {hudHudGuestSecondWaitParts} from "../lib/hudhud-guest-voice-caption";
 import {HUDHUD_COMPLETED_STORY_HOLD_MS,HUDHUD_CINEMATIC_IMAGE_FADE_MS,hudHudMayRestoreOriginal} from "../lib/hudhud-cinematic-timing";
 import {hudHudCinematicTransitionFor} from "../lib/hudhud-single-photo-director";
@@ -53,6 +53,9 @@ type Props={
   preparing?:boolean;
   /** Exact interim recognition, not generated text or saved audio. */
   liveTranscript?:string;
+  /** In-memory unsubmitted picture-request confirmation from the current session. */
+  visualConfirmation?:string;
+  visualConfirmationChar?:number;
   /** Guest interrupt captions emphasize only the second recognized wait. */
   liveSecondWait?:boolean;
   /** Latest completed voice request (in memory for this visit only). */
@@ -116,7 +119,7 @@ function sceneIllustration(text:string){
  * starts voice, or issues AI requests. Both guest and member Home use it.
  */
 export default function SearchHudHudCardStack({
- line=null,errorMessage="",dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",liveSecondWait=false,heardText="",playbackPaused=false,
+ line=null,errorMessage="",dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",visualConfirmation="",visualConfirmationChar=-1,liveSecondWait=false,heardText="",playbackPaused=false,
  introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia,onIdlePhotoQuery,onCommandCenterTap
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
@@ -370,7 +373,7 @@ export default function SearchHudHudCardStack({
  // Keep one mounted speech surface from landing through the full presentation.
  // Text changes must never remount the card or push pricing into a second row.
  const commandCenter=searchedBefore||hasReply||preparing||Boolean(question.trim())||
-  Boolean(liveTranscript.trim())||listening||Boolean(errorMessage.trim())||forceCommandCenter||showingOffer||
+  Boolean(liveTranscript.trim())||Boolean(visualConfirmation.trim())||listening||Boolean(errorMessage.trim())||forceCommandCenter||showingOffer||
   (editorial&&!allowCardDrag);
  useEffect(()=>{
   if(hasReply||preparing||question.trim()||liveTranscript.trim())setOpenedOffer(null);
@@ -596,11 +599,11 @@ export default function SearchHudHudCardStack({
  // During simultaneous mic and narration, both speakers retain their own
  // synchronized lines and colors. Raw speech is ephemeral and stays in memory.
  const retainedUserWords=heardText.trim();
- const showInlineVoice=Boolean(interimWords)||Boolean(retainedUserWords)||
-  (listening&&!narratorHasFloor)||
+ const showInlineVoice=Boolean(interimWords)||(speechEchoVisible&&Boolean(retainedUserWords))||
+  (listening&&!narratorHasFloor&&!retainedUserWords)||
   (speechEchoVisible&&Boolean(speechEcho)&&!hasReply&&!errorMessage.trim());
- const inlineVoiceText=interimWords||retainedUserWords||
-  (listening?"Listening… speak now":speechEcho);
+ const inlineVoiceText=interimWords||(speechEchoVisible?(retainedUserWords||speechEcho):"")||
+  (listening?"Listening… speak now":"");
  const markedWait=liveSecondWait?hudHudGuestSecondWaitParts(inlineVoiceText):null;
  useEffect(()=>{
   if(!listening||!interimWords||!commandScroll.current)return;
@@ -616,11 +619,14 @@ export default function SearchHudHudCardStack({
  const captionFinished=Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking);
  const spokenWordProgress=captionFinished?displayNarration.length:
   (storyboard?.activeChar??-1)<0?-1:displayActiveChar;
- const captionWords=useMemo(()=>hudHudLiveWords(displayNarration,spokenWordProgress,captionFinished),
+ const captionPhrase=useMemo(()=>hudHudTwoWordCaption(displayNarration,spokenWordProgress,captionFinished),
   [displayNarration,spokenWordProgress,captionFinished]);
- const frozenCaptionWords=useRef(captionWords);
- if(!resetFading)frozenCaptionWords.current=captionWords;
- const renderedCaptionWords=resetFading?frozenCaptionWords.current:captionWords;
+ const frozenCaptionPhrase=useRef(captionPhrase);
+ if(!resetFading)frozenCaptionPhrase.current=captionPhrase;
+ const renderedCaptionPhrase=resetFading?frozenCaptionPhrase.current:captionPhrase;
+ // When browser speech is unavailable, keep the full confirmation readable.
+ const visualPhrase=visualConfirmationChar>=visualConfirmation.length?visualConfirmation:
+  hudHudTwoWordCaption(visualConfirmation,visualConfirmationChar);
  const idleCommand=commandCenter&&!hasReply&&!preparing&&!question.trim()&&
   !liveTranscript.trim()&&!listening&&!errorMessage.trim()&&!showingOffer;
  // Fade the completed 20–30-word scene away while the next scene starts
@@ -653,7 +659,7 @@ export default function SearchHudHudCardStack({
    }
   });
   return()=>cancelAnimationFrame(frame);
- },[commandCenter,hasReply,presentationVisible,commandWindow?.text,storyboard?.sceneIndex,activeChar,captionWords.length]);
+ },[commandCenter,hasReply,presentationVisible,commandWindow?.text,storyboard?.sceneIndex,activeChar,captionPhrase]);
 
 
  // Reuse the SAME advanced speech UI: physically dock it in document flow
@@ -749,11 +755,16 @@ export default function SearchHudHudCardStack({
         aria-live="off" tabIndex={0}
         onWheel={readerInteracted} onTouchStart={readerInteracted}
         onPointerDown={readerInteracted} onKeyDown={readerInteracted}>
-       {showInlineVoice&&<div className="shcInlineSpeech shcSpeakerUser" aria-label="Your live and recent words recognized by HudHud" aria-live="off">
+       {showInlineVoice&&<div className={"shcInlineSpeech shcSpeakerUser"+(!interimWords?" shcSpeechRetained":"")} aria-label="Your live and recent words recognized by HudHud" aria-live="off">
         <span className="shcInlineSpeechLabel">{interimWords?"You · speaking":retainedUserWords?"You · heard":listening?"You · listening":"You said"}</span>
         <p dir="auto">{markedWait?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:inlineVoiceText}</p>
        </div>}
-       {showingOffer?<div className="shcAccessGuide" aria-live="polite" aria-atomic="true">
+       {visualConfirmation.trim()?<div className="shcVisualConfirmation" aria-label="HudHud asks whether to search for images">
+         <span className="shcInlineSpeechLabel">HudHud</span>
+         <p dir="auto" aria-label={visualConfirmation}>
+          <span key={visualPhrase} className="shcSpokenPhrase" aria-hidden="true">{visualPhrase}</span>
+         </p>
+        </div>:showingOffer?<div className="shcAccessGuide" aria-live="polite" aria-atomic="true">
         <div className="shcAccessGuideTop">
          <strong>{plan.name}</strong><span className="shcAccessGuidePrice">{plan.rate}<small> / {plan.period}</small></span>
         </div>
@@ -767,11 +778,9 @@ export default function SearchHudHudCardStack({
         {departingScene&&<p className="shcSlideDeparting" aria-hidden="true">{departingScene}</p>}
         <p key={sceneIndex} className="shcNarratedFullText shcLiveNarratedText"
          aria-label={displayNarration} dir="auto">
-         {renderedCaptionWords.map((part,index)=>part.word?
-          <span key={part.start} className={"shcLiveWord"+(part.current?" isCurrent":"")}
-           ref={part.current?narratedWord:undefined}
-           data-word-index={index}>{part.text}</span>:
-          <span key={part.start}>{part.text}</span>)}
+         <span key={sceneIndex+":"+renderedCaptionPhrase} className="shcSpokenPhrase" ref={narratedWord}
+           aria-hidden="true">{renderedCaptionPhrase}</span>
+         <span className="shcCommandResizeSr">{displayNarration}</span>
         </p>
        </div>:commandWindow?<div className="shcKeyPassages">
         <p className="shcNarratedFullText">
