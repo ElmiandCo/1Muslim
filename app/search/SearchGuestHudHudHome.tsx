@@ -210,7 +210,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
   <SearchHudHudCardStack line={line} privateConversation={isPersonalChat} question={!isPersonalChat&&(line||thinking||error)?activeQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
     speaking={speaking} preparing={thinking} playbackPaused={paused}
-    listening={dictation.active} liveTranscript={dictation.caption.visible?dictation.caption.text:""} introPermissionReady={dictation.permissionResolved}
+    listening={dictation.active} liveTranscript={dictation.caption.visible?dictation.caption.text:""} heardText={activeVoice?.text||""} introPermissionReady={dictation.permissionResolved}
     liveSecondWait={dictation.caption.secondWait}
     onCommandCenterTap={()=>{if(speaking||storyboard?.playing)stop();if(!dictation.active)dictation.toggle()}}
     forceCommandCenter allowCardDrag={false}

@@ -160,14 +160,16 @@ export default function SearchHudHudCardStack({
  // Do not move/resize the visual hero or the three membership tiles.
  const COMMAND_HEIGHT_DEFAULT=218;
  const [commandHeight,setCommandHeight]=useState(COMMAND_HEIGHT_DEFAULT);
+ const commandHeightManuallySet=useRef(false);
  const [commandResizing,setCommandResizing]=useState(false);
  const resizeGesture=useRef<{id:number;y:number;height:number;moved:boolean}|null>(null);
  const resizeMax=()=>typeof window==="undefined"?510:Math.max(310,Math.min(510,Math.floor(window.innerHeight*.68)));
  const clampResize=(height:number)=>Math.max(175,Math.min(resizeMax(),Math.round(height)));
- const toggleCommandHeight=()=>setCommandHeight(old=>old>=305?COMMAND_HEIGHT_DEFAULT:clampResize(365));
+ const toggleCommandHeight=()=>{commandHeightManuallySet.current=true;setCommandHeight(old=>old>=305?COMMAND_HEIGHT_DEFAULT:clampResize(365))};
  const resizeStart=(event:ReactPointerEvent<HTMLButtonElement>)=>{
   if(event.button!==0&&event.pointerType==="mouse")return;
   event.preventDefault();event.stopPropagation();
+  commandHeightManuallySet.current=true;
   resizeGesture.current={id:event.pointerId,y:event.clientY,height:commandHeight,moved:false};
   setCommandResizing(true);
   try{event.currentTarget.setPointerCapture(event.pointerId)}catch{}
@@ -579,9 +581,14 @@ export default function SearchHudHudCardStack({
  const interimWords=liveTranscript.trim();
  // Active narration owns this panel until the user explicitly interrupts.
  const narratorHasFloor=hasReply&&Boolean(speaking||storyboard?.playing);
- const showInlineVoice=!preparing&&!narratorHasFloor&&(Boolean(interimWords)||listening||
-  (speechEchoVisible&&Boolean(speechEcho)&&!hasReply&&!errorMessage.trim()));
- const inlineVoiceText=interimWords||(listening?"Listening… speak now":speechEcho);
+ // During simultaneous mic and narration, both speakers retain their own
+ // synchronized lines and colors. Raw speech is ephemeral and stays in memory.
+ const retainedUserWords=heardText.trim();
+ const showInlineVoice=Boolean(interimWords)||Boolean(retainedUserWords)||
+  (listening&&!narratorHasFloor)||
+  (speechEchoVisible&&Boolean(speechEcho)&&!hasReply&&!errorMessage.trim());
+ const inlineVoiceText=interimWords||retainedUserWords||
+  (listening?"Listening… speak now":speechEcho);
  const markedWait=liveSecondWait?hudHudGuestSecondWaitParts(inlineVoiceText):null;
  useEffect(()=>{
   if(!listening||!interimWords||!commandScroll.current)return;
@@ -637,6 +644,135 @@ export default function SearchHudHudCardStack({
  },[commandCenter,hasReply,presentationVisible,commandWindow?.text,storyboard?.sceneIndex,activeChar,captionWords.length]);
 
 
+ // Reuse the SAME advanced speech UI: physically dock it in document flow
+ // below the existing membership prices while HudHud presents a story.
+ const dockedCommand=editorial&&!allowCardDrag&&presentationVisible&&commandCenter;
+ useEffect(()=>{
+  commandHeightManuallySet.current=false;
+  setCommandHeight(COMMAND_HEIGHT_DEFAULT);
+ },[line]);
+ useEffect(()=>{
+  if(!dockedCommand||commandHeightManuallySet.current||!commandScroll.current)return;
+  const frame=window.requestAnimationFrame(()=>{
+   const panel=commandScroll.current;
+   if(!panel||commandHeightManuallySet.current)return;
+   const required=clampResize(Math.max(COMMAND_HEIGHT_DEFAULT,
+    Math.ceil(panel.scrollHeight+78)));
+   setCommandHeight(old=>Math.abs(old-required)<16?old:required);
+  });
+  return()=>window.cancelAnimationFrame(frame);
+ },[dockedCommand,sceneIndex,interimWords,heardText,displayNarration,showInlineVoice,preparing]);
+ const voiceCard=(
+ <div key="tier-copy" className="shcVoiceEntrance" style={allowCardDrag?drag.style("text"):undefined} data-card-dragged={allowCardDrag&&drag.moved("text")?"true":"false"} data-card-dragging={drag.dragging==="text"?"true":"false"} data-card-landing={drag.landing.text||"none"} onPointerDownCapture={allowCardDrag?()=>drag.setFront("text"):undefined}>
+    <div className="shcVoiceFloat" data-tap-to-speak={onCommandCenterTap?"true":"false"}
+     role={onCommandCenterTap?"group":undefined}
+     tabIndex={onCommandCenterTap?0:undefined}
+     aria-label={onCommandCenterTap?"HudHud Command Center. Tap or press Enter to speak.":undefined}
+     onClick={event=>{
+      if(!onCommandCenterTap||(listening&&!narratorHasFloor))return;
+      const target=event.target;
+      if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true]"))return;
+      onCommandCenterTap();
+     }}
+     onKeyDown={event=>{
+      if(!onCommandCenterTap||(listening&&!narratorHasFloor)||event.target!==event.currentTarget)return;
+      if(event.key==="Enter"||event.key===" "){
+       event.preventDefault();event.stopPropagation();onCommandCenterTap();
+      }
+     }}>
+     {allowCardDrag&&<button {...drag.gripProps("text")}><span aria-hidden="true">⠿</span></button>}
+     <div className="shcVoiceHeading">
+       <span className="shcBars" aria-hidden="true"><i/><i/><i/><i/><i/></span>
+       <span>{status}</span>
+       {hasReply&&onPause&&onPlayFrom&&<button type="button" className="shcNarrationControl"
+        aria-label={playbackPaused?"Resume HudHud speaking":storyboard?.playing?"Pause HudHud speaking":"Play HudHud from this passage"}
+        title={playbackPaused?"Resume":storyboard?.playing?"Pause":"Play"}
+        onClick={event=>{event.stopPropagation();if(storyboard?.playing||playbackPaused)onPause();else onPlayFrom(storyboard?.sceneIndex??0)}}>
+        {playbackPaused||!storyboard?.playing?"▶":"Ⅱ"}
+       </button>}
+     </div>
+     {welcomeActive&&welcomeText&&!hasReply&&!commandCenter?<div className="shcVoiceCopy shcWelcomeCopy" aria-live="polite">
+       <p><mark>{welcomeText.slice(0,Math.min(welcomeText.length,welcomeChars))}</mark><span>{welcomeText.slice(Math.min(welcomeText.length,welcomeChars),Math.min(welcomeText.length,Math.max(12,welcomeChars+32)))}</span></p>
+      </div>:
+      commandCenter?<div className="shcVoiceCopy shcCommandCopy" ref={commandScroll}
+        role="region" aria-label="HudHud key passages and complete written answer"
+        aria-live="off" tabIndex={0}
+        onWheel={readerInteracted} onTouchStart={readerInteracted}
+        onPointerDown={readerInteracted} onKeyDown={readerInteracted}>
+       {showInlineVoice&&<div className="shcInlineSpeech shcSpeakerUser" aria-label="Your live and recent words recognized by HudHud" aria-live="off">
+        <span className="shcInlineSpeechLabel">{interimWords?"You · speaking":retainedUserWords?"You · heard":listening?"You · listening":"You said"}</span>
+        <p dir="auto">{markedWait?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:inlineVoiceText}</p>
+       </div>}
+       {showingOffer?<div className="shcAccessGuide" aria-live="polite" aria-atomic="true">
+        <div className="shcAccessGuideTop">
+         <strong>{plan.name}</strong><span className="shcAccessGuidePrice">{plan.rate}<small> / {plan.period}</small></span>
+        </div>
+        <p>{MEMBERSHIP_GUIDE[plan.id]}</p>
+        <div className="shcAccessGuideActions">
+         <Link href={"/membership?plan="+plan.id} aria-label={"Review "+plan.name+" details"}>View plan ↗</Link>
+         <Link href={"/membership?plan="+plan.id+"#sponsor"} aria-label="Sponsor another member for one dollar">Sponsor someone · $1 ↗</Link>
+        </div>
+        <small className="shcAccessGuideNotice">Optional · Checkout preview only; no payment is collected.</small>
+       </div>:liveCaption?<div className="shcKeyPassages shcLiveCaption" aria-label="HudHud spoken words">
+        {departingScene&&<p className="shcSlideDeparting" aria-hidden="true">{departingScene}</p>}
+        <p key={sceneIndex} className="shcNarratedFullText shcLiveNarratedText"
+         aria-label={displayNarration} dir="auto">
+         {renderedCaptionWords.map((part,index)=>part.word?
+          <span key={part.start} className={"shcLiveWord"+(part.current?" isCurrent":"")}
+           ref={part.current?narratedWord:undefined}
+           data-word-index={index}>{part.text}</span>:
+          <span key={part.start}>{part.text}</span>)}
+        </p>
+       </div>:commandWindow?<div className="shcKeyPassages">
+        <p className="shcNarratedFullText">
+         <span>{commandWindow.before}</span>
+         {commandWindow.spoken&&<mark>{commandWindow.spoken}</mark>}
+         <span ref={narratedWord} className="shcNarrationCursor" aria-hidden="true"/>
+         <span>{commandWindow.upcoming}</span><span>{commandWindow.after}</span>
+        </p>
+       </div>:idleCommand?null:<p>{visibleCommandText}</p>}
+      </div>:
+      isAnswerMode?<div className="shcVoiceCopy shcSceneCopy">
+       {preparing?<p>Finding a thoughtful answer for you…</p>:
+        scene?.kind==="verse"?<div className="shcCitedScene">
+         <span className="shcCitedHeading">THE QUR’AN · {scene.verse.key}</span>
+         <strong lang="ar" dir="rtl" className="shcVerseArabic">{scene.verse.arabic}</strong>
+         <p className="shcVerseEnglish">{scene.verse.english}</p>
+         <small>English translation: {scene.verse.translation}</small>
+        </div>:
+        scene?.kind==="hadith"?<div className="shcCitedScene">
+         <span className="shcCitedHeading">HADITH · VERIFIED SOURCE</span>
+         <p>{scene.hadith.excerpt}</p>
+         <a href={scene.hadith.sourceUrl} target="_blank" rel="noopener noreferrer">
+          {scene.hadith.collection} {scene.hadith.number} · Read source ↗
+         </a>
+        </div>:
+        <p>{displayActiveChar>0?<><mark>{displayNarration.slice(0,displayActiveChar)}</mark>{displayNarration.slice(displayActiveChar)}</>:displayNarration}</p>}
+     </div>
+     :<div className="shcVoiceCopy shcMemberCopy">
+       <strong className="shcMemberTitle">{plan.name}</strong>
+       <p className="shcMemberRate"><Link href={"/membership?plan="+plan.id} className="shcPriceLink" aria-label={"View payment options for "+plan.name}>{plan.rate}<small> {plan.period}</small> ↗</Link></p>
+       <p className="shcMemberSummary">{plan.summary}</p>
+      </div>}
+     {!commandCenter&&<span className="shcVoiceHint">Explore our membership options</span>}
+     {commandResizable&&<button type="button" className="shcCommandResizeHandle"
+      aria-label="Resize HudHud; drag down for more words"
+      aria-describedby="shcCommandResizeHint"
+      title="Drag down to expand · tap to toggle · arrow keys to resize"
+      onPointerDown={resizeStart} onPointerMove={resizeMove}
+      onPointerUp={resizeEnd} onPointerCancel={resizeCancel}
+      onLostPointerCapture={()=>{resizeGesture.current=null;setCommandResizing(false)}}
+      onClick={event=>{event.stopPropagation();if(event.detail===0)toggleCommandHeight()}}
+      onKeyDown={resizeKey}>
+       <span aria-hidden="true"><i/><i/><i/></span>
+     </button>}
+     {commandResizable&&<span id="shcCommandResizeHint" className="shcCommandResizeSr">
+       Drag the lower-right handle down to expand; use arrow keys or tap to toggle.
+      </span>}
+    </div>
+   </div>
+ );
+
  return <>
  <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot"
  onPointerDownCapture={event=>{
@@ -651,9 +787,9 @@ export default function SearchHudHudCardStack({
   if(target instanceof Element&&target.closest(".shcPhotoEntrance,.hldMedia,.hldSlideNavigator,.shcVoiceEntrance"))
    autoReturnInteracted.current=true;
  }}
- style={commandResizable?({"--shc-command-height":commandHeight+"px"} as CSSProperties):undefined}
- data-command-resizable={commandResizable?"true":"false"}
- data-command-resizing={commandResizing?"true":"false"} data-live-captions={liveCaption?"true":"false"} data-reset-fading={resetFading?"true":"false"} data-card-drag-enabled={allowCardDrag?"true":"false"} data-magnetic-home={editorial&&allowCardDrag?"true":"false"} data-media-expanded={allowCardDrag&&!drag.mediaCompact?"true":"false"} data-magnet-tour={allowCardDrag&&magnetTour?"running":"idle"} data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={allowCardDrag?drag.front:"text"} data-text-dock={allowCardDrag?drag.textDock:"above"} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"} data-offer-active={showingOffer?"true":"false"}>
+ style={commandResizable&&!dockedCommand?({"--shc-command-height":commandHeight+"px"} as CSSProperties):undefined}
+ data-command-resizable={commandResizable&&!dockedCommand?"true":"false"}
+ data-command-resizing={commandResizing?"true":"false"} data-docked-command={dockedCommand?"true":"false"} data-live-captions={liveCaption?"true":"false"} data-reset-fading={resetFading?"true":"false"} data-card-drag-enabled={allowCardDrag?"true":"false"} data-magnetic-home={editorial&&allowCardDrag?"true":"false"} data-media-expanded={allowCardDrag&&!drag.mediaCompact?"true":"false"} data-magnet-tour={allowCardDrag&&magnetTour?"running":"idle"} data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={allowCardDrag?drag.front:"text"} data-text-dock={allowCardDrag?drag.textDock:"above"} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"} data-offer-active={showingOffer?"true":"false"}>
  <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
    data-has-reply={hasReply?"true":"false"} data-speaking={speaking?"true":"false"}
    data-preparing={preparing?"true":"false"} data-night={night?"true":"false"}
@@ -729,113 +865,7 @@ export default function SearchHudHudCardStack({
       </div>}
     </div>
    </div>}
-   <div key="tier-copy" className="shcVoiceEntrance" style={allowCardDrag?drag.style("text"):undefined} data-card-dragged={allowCardDrag&&drag.moved("text")?"true":"false"} data-card-dragging={drag.dragging==="text"?"true":"false"} data-card-landing={drag.landing.text||"none"} onPointerDownCapture={allowCardDrag?()=>drag.setFront("text"):undefined}>
-    <div className="shcVoiceFloat" data-tap-to-speak={onCommandCenterTap?"true":"false"}
-     role={onCommandCenterTap?"group":undefined}
-     tabIndex={onCommandCenterTap?0:undefined}
-     aria-label={onCommandCenterTap?"HudHud Command Center. Tap or press Enter to speak.":undefined}
-     onClick={event=>{
-      if(!onCommandCenterTap||(listening&&!narratorHasFloor))return;
-      const target=event.target;
-      if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true]"))return;
-      onCommandCenterTap();
-     }}
-     onKeyDown={event=>{
-      if(!onCommandCenterTap||(listening&&!narratorHasFloor)||event.target!==event.currentTarget)return;
-      if(event.key==="Enter"||event.key===" "){
-       event.preventDefault();event.stopPropagation();onCommandCenterTap();
-      }
-     }}>
-     {allowCardDrag&&<button {...drag.gripProps("text")}><span aria-hidden="true">⠿</span></button>}
-     <div className="shcVoiceHeading">
-       <span className="shcBars" aria-hidden="true"><i/><i/><i/><i/><i/></span>
-       <span>{status}</span>
-       {hasReply&&onPause&&onPlayFrom&&<button type="button" className="shcNarrationControl"
-        aria-label={playbackPaused?"Resume HudHud speaking":storyboard?.playing?"Pause HudHud speaking":"Play HudHud from this passage"}
-        title={playbackPaused?"Resume":storyboard?.playing?"Pause":"Play"}
-        onClick={event=>{event.stopPropagation();if(storyboard?.playing||playbackPaused)onPause();else onPlayFrom(storyboard?.sceneIndex??0)}}>
-        {playbackPaused||!storyboard?.playing?"▶":"Ⅱ"}
-       </button>}
-     </div>
-     {welcomeActive&&welcomeText&&!hasReply&&!commandCenter?<div className="shcVoiceCopy shcWelcomeCopy" aria-live="polite">
-       <p><mark>{welcomeText.slice(0,Math.min(welcomeText.length,welcomeChars))}</mark><span>{welcomeText.slice(Math.min(welcomeText.length,welcomeChars),Math.min(welcomeText.length,Math.max(12,welcomeChars+32)))}</span></p>
-      </div>:
-      commandCenter?<div className="shcVoiceCopy shcCommandCopy" ref={commandScroll}
-        role="region" aria-label="HudHud key passages and complete written answer"
-        aria-live="off" tabIndex={0}
-        onWheel={readerInteracted} onTouchStart={readerInteracted}
-        onPointerDown={readerInteracted} onKeyDown={readerInteracted}>
-       {showInlineVoice?<div className="shcInlineSpeech" aria-label="Your words recognized by HudHud" aria-live="off">
-        <span className="shcInlineSpeechLabel">{listening?"Listening":"You said"}</span>
-        <p dir="auto">{markedWait?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:inlineVoiceText}</p>
-       </div>:showingOffer?<div className="shcAccessGuide" aria-live="polite" aria-atomic="true">
-        <div className="shcAccessGuideTop">
-         <strong>{plan.name}</strong><span className="shcAccessGuidePrice">{plan.rate}<small> / {plan.period}</small></span>
-        </div>
-        <p>{MEMBERSHIP_GUIDE[plan.id]}</p>
-        <div className="shcAccessGuideActions">
-         <Link href={"/membership?plan="+plan.id} aria-label={"Review "+plan.name+" details"}>View plan ↗</Link>
-         <Link href={"/membership?plan="+plan.id+"#sponsor"} aria-label="Sponsor another member for one dollar">Sponsor someone · $1 ↗</Link>
-        </div>
-        <small className="shcAccessGuideNotice">Optional · Checkout preview only; no payment is collected.</small>
-       </div>:liveCaption?<div className="shcKeyPassages shcLiveCaption" aria-label="HudHud spoken words">
-        {departingScene&&<p className="shcSlideDeparting" aria-hidden="true">{departingScene}</p>}
-        <p key={sceneIndex} className="shcNarratedFullText shcLiveNarratedText"
-         aria-label={displayNarration} dir="auto">
-         {renderedCaptionWords.map((part,index)=>part.word?
-          <span key={part.start} className={"shcLiveWord"+(part.current?" isCurrent":"")}
-           ref={part.current?narratedWord:undefined}
-           data-word-index={index}>{part.text}</span>:
-          <span key={part.start}>{part.text}</span>)}
-        </p>
-       </div>:commandWindow?<div className="shcKeyPassages">
-        <p className="shcNarratedFullText">
-         <span>{commandWindow.before}</span>
-         {commandWindow.spoken&&<mark>{commandWindow.spoken}</mark>}
-         <span ref={narratedWord} className="shcNarrationCursor" aria-hidden="true"/>
-         <span>{commandWindow.upcoming}</span><span>{commandWindow.after}</span>
-        </p>
-       </div>:idleCommand?null:<p>{visibleCommandText}</p>}
-      </div>:
-      isAnswerMode?<div className="shcVoiceCopy shcSceneCopy">
-       {preparing?<p>Finding a thoughtful answer for you…</p>:
-        scene?.kind==="verse"?<div className="shcCitedScene">
-         <span className="shcCitedHeading">THE QUR’AN · {scene.verse.key}</span>
-         <strong lang="ar" dir="rtl" className="shcVerseArabic">{scene.verse.arabic}</strong>
-         <p className="shcVerseEnglish">{scene.verse.english}</p>
-         <small>English translation: {scene.verse.translation}</small>
-        </div>:
-        scene?.kind==="hadith"?<div className="shcCitedScene">
-         <span className="shcCitedHeading">HADITH · VERIFIED SOURCE</span>
-         <p>{scene.hadith.excerpt}</p>
-         <a href={scene.hadith.sourceUrl} target="_blank" rel="noopener noreferrer">
-          {scene.hadith.collection} {scene.hadith.number} · Read source ↗
-         </a>
-        </div>:
-        <p>{displayActiveChar>0?<><mark>{displayNarration.slice(0,displayActiveChar)}</mark>{displayNarration.slice(displayActiveChar)}</>:displayNarration}</p>}
-     </div>
-     :<div className="shcVoiceCopy shcMemberCopy">
-       <strong className="shcMemberTitle">{plan.name}</strong>
-       <p className="shcMemberRate"><Link href={"/membership?plan="+plan.id} className="shcPriceLink" aria-label={"View payment options for "+plan.name}>{plan.rate}<small> {plan.period}</small> ↗</Link></p>
-       <p className="shcMemberSummary">{plan.summary}</p>
-      </div>}
-     {!commandCenter&&<span className="shcVoiceHint">Explore our membership options</span>}
-     {commandResizable&&<button type="button" className="shcCommandResizeHandle"
-      aria-label="Resize HudHud; drag down for more words"
-      aria-describedby="shcCommandResizeHint"
-      title="Drag down to expand · tap to toggle · arrow keys to resize"
-      onPointerDown={resizeStart} onPointerMove={resizeMove}
-      onPointerUp={resizeEnd} onPointerCancel={resizeCancel}
-      onLostPointerCapture={()=>{resizeGesture.current=null;setCommandResizing(false)}}
-      onClick={event=>{event.stopPropagation();if(event.detail===0)toggleCommandHeight()}}
-      onKeyDown={resizeKey}>
-       <span aria-hidden="true"><i/><i/><i/></span>
-     </button>}
-     {commandResizable&&<span id="shcCommandResizeHint" className="shcCommandResizeSr">
-       Drag the lower-right handle down to expand; use arrow keys or tap to toggle.
-      </span>}
-    </div>
-   </div>
+   {!dockedCommand&&voiceCard}
    {!isAnswerMode&&<nav className="shcTierChooser" aria-label="Explore 1Muslim membership tiers">
     {MEMBERSHIPS.map((tier,index)=><button type="button" key={tier.id}
      className={"shcTierButton"+(index===selectedPlan?" shcTierActive":"")}
@@ -867,6 +897,11 @@ export default function SearchHudHudCardStack({
     <span>{tier.name}</span><strong>{tier.rate}<small> / {tier.period}</small></strong>
    </Link>)}
  </nav>}
+ {dockedCommand&&<section className="shcRestoredCommandDock" data-command-resizing={commandResizing?"true":"false"}
+   style={{"--shc-command-height":commandHeight+"px"} as CSSProperties}
+   aria-label="HudHud Command Center, spoken words and your microphone transcript">
+   {voiceCard}
+ </section>}
  <div className="shcBelowCardReserve" style={{height:allowCardDrag?drag.belowSpace:0,transitionDuration:allowCardDrag?(drag.landing.text==="reroute"?"700ms":"500ms"):"0ms"}} aria-hidden="true"/>
  </>;
 }

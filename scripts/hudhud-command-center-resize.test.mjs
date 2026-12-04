@@ -11,8 +11,10 @@ const guest=read("app/search/search-guest-member-parity.css");
 test("answered guest and member Home get expandable speech, while old photo and pricing remain untouched",()=>{
  assert.match(home,/const commandResizable=Boolean\(commandCenter&&hasReply&&!showingOffer\)/);
  assert.match(home,/setCommandHeight\(hasReply\?clampResize\(COMMAND_HEIGHT_DEFAULT\*2\)/);
- assert.match(home,/data-command-resizable=\{commandResizable\?"true":"false"\}/);
- assert.match(home,/style=\{commandResizable\?\(\{"--shc-command-height":commandHeight\+"px"\}/);
+ assert.match(home,/data-command-resizable=\{commandResizable&&!dockedCommand\?"true":"false"\}/);
+ assert.match(home,/data-docked-command=\{dockedCommand\?"true":"false"\}/);
+ assert.match(home,/style=\{commandResizable&&!dockedCommand\?\(\{"--shc-command-height":commandHeight\+"px"\}/);
+ assert.match(home,/className="shcRestoredCommandDock"/);
  assert.match(home,/import "\.\/search-command-center-resize\.css"/);
  assert.match(home,/className="shcPhotoFloat"/);
  assert.match(home,/className="shcTierChooser"/);
