@@ -363,3 +363,39 @@
   color:CanvasText!important;
  }
 }
+
+
+/* Owner-approved Dec 4: the label is ONLY "You", fixed to the right edge
+   of the existing transcript viewport, never animated with blue speech.
+   Transparent backing for live user speech; older conversation stays BELOW.
+   These selectors never target the primary photo or its layout. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock
+ .shcSpeechNow>.shcInlineSpeech[data-messenger-speaker="user"]{
+ position:relative!important;
+ box-sizing:border-box!important;
+ width:100%!important;max-width:100%!important;
+ margin:0!important;padding:30px 8px 5px!important;
+ background:transparent!important;background-image:none!important;
+ border:0!important;border-radius:0!important;
+ box-shadow:none!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock
+ .shcSpeechNow>.shcInlineSpeech[data-messenger-speaker="user"]>.shcInlineSpeechLabel{
+ position:absolute!important;
+ top:0!important;right:8px!important;bottom:auto!important;left:auto!important;
+ display:block!important;width:max-content!important;
+ flex:none!important;margin:0!important;padding:0!important;
+ text-align:right!important;white-space:nowrap!important;
+ transform:none!important;transition:none!important;animation:none!important;
+ color:#167bbd!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock
+ .shcSpeechNow>.shcInlineSpeech[data-messenger-speaker="user"]>p{
+ text-align:left!important;
+}
+@media(forced-colors:active){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock
+  .shcSpeechNow>.shcInlineSpeech[data-messenger-speaker="user"]>.shcInlineSpeechLabel{
+  color:CanvasText!important;
+ }
+}
