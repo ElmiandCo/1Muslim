@@ -18,7 +18,7 @@ import {hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
 import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
 import {hudHudPhotoMatchesSpokenCue,hudHudSpokenCueAtChar} from "../lib/hudhud-spoken-photo-sync";
 import {hudHudPhotoIsRelevant} from "../lib/hudhud-media-relevance";
-import {hudHudConversationNeedsNoWebPhotos,hudHudFamilyPhotoMetadataAllowed} from "../lib/hudhud-family-visual-safety";
+import {hudHudConversationNeedsNoWebPhotos,hudHudFamilyPhotoMetadataAllowed} from "../lib/hudhud-family-visual-safety.ts";
 import {hudHudPublicPersonMention,hudHudPublicPersonCaptionMatches} from "../lib/hudhud-live-followup";
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
