@@ -1,6 +1,6 @@
 import type {HudHudLine,HudHudImage,HudHudMatch} from "../hudhud/HudHudFocusStage";
 import {hudHudSlideWindow,selectHudHudNarrationBeats} from "./hudhud-slide-timeline.ts";
-import {hudHudNaturalMediaIntro} from "./hudhud-natural-voice-guidance";
+import {hudHudNaturalMediaIntro} from "./hudhud-natural-voice-guidance.ts";
 import {planHudHudCinematicPassages,hudHudCinematicRecapImages,
  type HudHudCinematicAct} from "./hudhud-cinematic-acts.ts";
 
