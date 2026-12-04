@@ -1,0 +1,50 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+const home=read("app/search/SearchHudHudCardStack.tsx");
+const guest=read("app/search/SearchGuestHudHudHome.tsx");
+const layer=read("app/components/HudHudLayeredPresentation.tsx");
+const css=read("app/search/search-cinematic-black.css");
+test("original live speech controls mount once beneath actual membership pricing",()=>{
+ assert.match(home,/const voiceCard=\(/);
+ assert.match(home,/\{!dockedCommand&&voiceCard\}/);
+ assert.match(home,/\{dockedCommand&&<section className="shcRestoredCommandDock"/);
+ assert.match(home,/shcEditorialOffers/);
+ assert.ok(home.indexOf('className="shcEditorialOffers"')<home.indexOf('className="shcRestoredCommandDock"'));
+ assert.match(home,/\{voiceCard\}\s*<\/section>/);
+ assert.match(home,/data-docked-command=\{dockedCommand\?"true":"false"\}/);
+ assert.match(css,/\.shcRestoredCommandDock\{[\s\S]*?position:relative/);
+ assert.match(css,/\.shcStableRoot\[data-docked-command="true"\]>.shcStack/);
+});
+test("user and HudHud voices occupy independent colored lanes and reuse live words",()=>{
+ assert.match(home,/const retainedUserWords=heardText\.trim\(\)/);
+ assert.match(home,/\{showInlineVoice&&<div className="shcInlineSpeech shcSpeakerUser"/);
+ assert.match(home,/\{showingOffer\?/);
+ assert.match(home,/\{renderedCaptionWords\.map\(/);
+ assert.match(home,/shcLiveWord/);
+ assert.match(home,/interimWords\|\|retainedUserWords/);
+ assert.match(guest,/heardText=\{activeVoice\?\.text\|\|""\}/);
+ assert.match(css,/\.shcSpeakerUser\{[\s\S]*?border-left/);
+ assert.match(css,/\.shcSpeakerUser p\{[\s\S]*?color:#2580b8/);
+ assert.match(css,/\.shcNarratedFullText\{[\s\S]*?font:/);
+});
+test("transparent frosted surface expands down without moving video or prices",()=>{
+ assert.match(home,/panel\.scrollHeight\+78/);
+ assert.match(home,/commandHeightManuallySet/);
+ assert.match(home,/--shc-command-height/);
+ assert.match(css,/\.shcRestoredCommandDock\{[\s\S]*?transition:height 900ms/);
+ assert.match(css,/backdrop-filter:blur\(18px\)/);
+ assert.match(css,/overflow-y:auto!important/);
+ assert.match(css,/\.hldTextScroll>p\{[\s\S]*?display:none!important/);
+ assert.doesNotMatch(css,/\.shcRestoredCommandDock\{[^}]*position:fixed/);
+});
+test("the existing three photos now preview upcoming sourced story slides",()=>{
+ assert.match(layer,/const upcomingSlidePreviews=useMemo/);
+ assert.match(layer,/perScenePhotos/);
+ assert.match(layer,/index>chosen/);
+ assert.match(layer,/\.slice\(0,3\)/);
+ assert.match(layer,/data-next-slide-preview="true"/);
+ assert.match(layer,/onSelectSlide\?\.\(index\)/);
+ assert.match(layer,/staticHomeMedia\?upcomingSlidePreviews\.map/);
+});
