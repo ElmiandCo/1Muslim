@@ -34,8 +34,9 @@ function publicUrl(value:unknown):URL|null{
  }catch{return null;}
 }
 function descriptivePath(url:URL):string{
- try{return decodeURIComponent(url.pathname.replace(/[\/_.%-]+/g," ")).slice(0,450);}
- catch{return url.pathname.slice(0,450);}
+ let path=url.pathname;
+ try{path=decodeURIComponent(path)}catch{}
+ return path.replace(/[\/_.%-]+/g," ").slice(0,450);
 }
 export function hudHudFamilyPhotoMetadataAllowed(photo:HudHudPublicPhotoMetadata):boolean{
  if(typeof photo.title!=="string"||!photo.title.trim())return false;
