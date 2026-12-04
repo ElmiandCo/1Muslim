@@ -1,43 +1,38 @@
-/* In-photo cinematic only: exactly the source-illustration slot above
-   memberships. The old landing animation stays untouched and full page UI
-   never gets covered by the new movie. */
+/* The five-second HudHud film floats at a smaller size inside the photo
+ * slot. Its surrounding stage shows the existing high-resolution image. */
 .overlay{
  position:absolute;
  inset:0;
  z-index:20;
  overflow:hidden;
  pointer-events:none;
+ border:0;
+ outline:0;
+ box-shadow:none;
  border-radius:inherit;
  display:grid;
  place-items:center;
- background:#fff;
+ background:transparent;
  opacity:1;
  transition:opacity 650ms cubic-bezier(.19,.85,.24,1);
 }
 .overlay.fading{opacity:0}
 .video{
  display:block;
- width:100%;
- height:100%;
- object-fit:contain;
- object-position:50% 50%;
- background:#fff;
+ width:min(80%,580px);
+ height:auto;
+ max-height:74%;
+ aspect-ratio:854/480;
+ object-fit:cover;
+ object-position:center;
+ background:transparent;
+ border:0;
+ outline:0;
+ box-shadow:none;
  pointer-events:none;
+ /* Crop the embedded gold perimeter out of the movie frame itself;
+    never paint a white border over the rest of the stage. */
+ clip-path:inset(5% 5% 5% 5%);
 }
-@media(prefers-reduced-motion:reduce){
- .overlay{transition:none}
-}
-/* The intro MP4 is a separate visual layer: stripping borders from the
-   photo wrapper cannot cover a decorative line drawn by the film itself.
-   Mask only the outer film pixels with white while this five-second overlay
-   exists. The underlying source photograph and all other UI stay untouched. */
-.overlay::after{
- content:"";
- position:absolute;
- inset:0;
- z-index:2;
- pointer-events:none;
- box-sizing:border-box;
- border:clamp(10px,2vw,16px) solid #fff;
- border-radius:inherit;
-}
+@media(max-width:650px){.video{width:82%;max-height:70%}}
+@media(prefers-reduced-motion:reduce){.overlay{transition:none}}
