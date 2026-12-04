@@ -314,9 +314,11 @@ export default function SearchHudHudCardStack({
   setCommandHeight(hasReply?clampResize(COMMAND_HEIGHT_DEFAULT*2):COMMAND_HEIGHT_DEFAULT);
  },[line,hasReply]);
  useEffect(()=>{
+  // A NEW spoken query interrupts the old cinematic reset. Do not let an
+  // earlier delayed Reset erase a newer chat/search turn mid-presentation.
   if(resetFadeTimer.current!==null){window.clearTimeout(resetFadeTimer.current);resetFadeTimer.current=null}
   setResetFading(false);
- },[line]);
+ },[line,question,preparing]);
  useEffect(()=>()=>{if(resetFadeTimer.current!==null)window.clearTimeout(resetFadeTimer.current);
   if(departingTimer.current!==null)window.clearTimeout(departingTimer.current)},[]);
  const requestPresentationReset=()=>{
