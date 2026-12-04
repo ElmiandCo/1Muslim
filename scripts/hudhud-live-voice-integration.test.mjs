@@ -81,3 +81,12 @@ test("Command Center auto grows but never collapses, and scrolls the page not a 
  assert.match(card,/window\.addEventListener\("wheel",stop/);
  assert.match(css,/transition:height 950ms/);
 });
+
+test("guest recognizer commits 'submit this' from only an uncommitted draft",()=>{
+ const guest=read("app/lib/use-hudhud-guest-voice-caption.ts");
+ assert.match(guest,/hudHudVoiceCommitPending\(fresh,pending\?\.query\|\|""\)/);
+ assert.match(guest,/pending=\{snapshot:raw,query:confirmed,kind:"search"\}/);
+ assert.match(guest,/flush\(\);return;/);
+ assert.match(guest,/hudHudAdaptiveSubmitPauseMs\(/);
+ assert.doesNotMatch(guest,/stable\?1100:1600/);
+});
