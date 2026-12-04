@@ -5,6 +5,7 @@ import {useEffect,useRef,useState,type FormEvent,type CSSProperties} from "react
 import {createClient} from "../../utils/supabase/client";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
 import {hudHudQuietInterrupt,hudHudVoiceSlideStep,hudHudVoiceSearchQuery} from "../lib/hudhud-voice-turn";
+import {hudHudVisualConfirmationProposal,hudHudVisualConfirmationFollowup,type HudHudPendingVisual} from "../lib/hudhud-visual-confirmation";
 import {hudHudResolveSpokenFollowup,hudHudStripWaitFromRequest} from "../lib/hudhud-live-followup";
 import {hudHudExplanationPrompt,hudHudReleaseIntroForAnswer,hudHudCommitRecognizedQuestion} from "../lib/hudhud-explanation-voice-policy";
 import {hudHudAnswerVisibleScene} from "../lib/hudhud-live-screen-context";
@@ -138,6 +139,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const [galleryReplyImages,setGalleryReplyImages]=useState<HudHudLine["images"]>([]);
  const [cardReply,setCardReply]=useState<HudHudLine|null>(null);
  const [presentationQuestion,setPresentationQuestion]=useState("");
+ const pendingVisualConfirmation=useRef<HudHudPendingVisual|null>(null);
+ const [visualConfirmation,setVisualConfirmation]=useState("");
+ const [visualConfirmationChar,setVisualConfirmationChar]=useState(-1);
  const [closingIllustration,setClosingIllustration]=useState<{src:string;title:string}|null>(null);
  // Reuse the EXISTING user-consented HudHud image studio endpoint, rather
  // than silently requesting costly or historically misleading generated art.
@@ -493,6 +497,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   return()=>clearTimeout(timer);
  },[member?.id]);
  const runQuestion=(text:string,mode:"search"|"hudhud"|"chat",displayTopic="")=>{
+  pendingVisualConfirmation.current=null;setVisualConfirmation("");setVisualConfirmationChar(-1);
   const original=text.trim().slice(0,1800);
   if(original)landingVoiceInterrupted.current=true;
   if(original){setWelcomeActive(false);if(welcomeClear.current!==null){clearTimeout(welcomeClear.current);welcomeClear.current=null}}
@@ -792,6 +797,15 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const onSettled=()=>{setThinking(false);setRevisionPending(false)};
  // One browser recognizer lives for the whole consented foreground session.
  // Its callbacks route via refs instead of capturing the first render.
+ const showVisualConfirmation=(prompt:string)=>{
+  setVisualConfirmation(prompt);
+  setVisualConfirmationChar(prompt?0:-1);
+  if(!prompt)return;
+  if(!voiceOnRef.current||soundIntroGate.current){setVisualConfirmationChar(prompt.length);return}
+  // Existing consented voice player remains the only speaker.
+  say(prompt,()=>setVisualConfirmationChar(prompt.length),
+   (elapsed,duration)=>setVisualConfirmationChar(approximateStoryWordChar(prompt,elapsed,duration)));
+ };
  const liveVoiceSubmit=useRef(runQuestion);
  liveVoiceSubmit.current=runQuestion;
  const liveVoiceTopic=useRef("");
@@ -810,6 +824,29 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    const finishRecognized=()=>{
     const raw=normalizeSpokenHudHudQuestion(spoken.trim());
     if(!raw)return;
+    if(pendingVisualConfirmation.current){
+     const resolved=hudHudVisualConfirmationFollowup(pendingVisualConfirmation.current,raw);
+     if(resolved.kind==="await"){setLiveTranscript("");return}
+     pendingVisualConfirmation.current=null;setVisualConfirmation("");setVisualConfirmationChar(-1);
+     if(resolved.kind==="submit"){
+      unfinishedVoice.current="";setLiveTranscript("");speechTranscribing.current=false;
+      rememberHeard(raw,"voice");setSearch(resolved.query);
+      window.setTimeout(()=>liveVoiceSubmit.current(resolved.query,"hudhud",resolved.query),80);
+      return;
+     }
+     if(resolved.kind==="cancel"){
+      unfinishedVoice.current="";setLiveTranscript("");speechTranscribing.current=false;
+      setSearch("");return;
+     }
+    }
+    const proposed=hudHudVisualConfirmationProposal(raw);
+    if(proposed){
+     pendingVisualConfirmation.current=proposed;
+     unfinishedVoice.current="";setLiveTranscript("");speechTranscribing.current=false;
+     rememberHeard(raw,"voice");setSearch("");
+     showVisualConfirmation(proposed.prompt);
+     return; // Wait for explicit Yes, no automatic image request.
+    }
     const smart=hudHudSmartSpeechPlan(raw);
     const decision=hudHudSpeechDecision(raw);
     if(smart.kind==="wait"&&decision.kind!=="end"&&decision.kind!=="pause"&&decision.kind!=="slide"){
@@ -872,7 +909,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     const smartInterim=hudHudSmartSpeechPlan(spoken);
     // Corrected interim words enter the existing keyboard as a TOPIC,
     // while the full in-progress voice context stays in memory.
-    const correctedPreview=smartInterim.autoSubmit&&smartInterim.kind==="search"?
+    const correctedPreview=smartInterim.autoSubmit&&smartInterim.kind==="search"&&!pendingVisualConfirmation.current&&!hudHudVisualConfirmationProposal(spoken)?
      smartInterim.topic:"";
     setSearch(correctedPreview);
     const decision=hudHudSpeechDecision(normalizeSpokenHudHudQuestion(fresh));
@@ -882,22 +919,24 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     if(dictationSilence.current)clearTimeout(dictationSilence.current);
     // These commands take effect immediately, with no API request.
     if(decision.kind==="end"||decision.kind==="pause"||decision.kind==="slide"){
-     unfinishedVoice.current="";
+     pendingVisualConfirmation.current=null;setVisualConfirmation("");setVisualConfirmationChar(-1);
+      unfinishedVoice.current="";
      spoken=normalizeSpokenHudHudQuestion(fresh);
      consumed=total;finishRecognized();spoken="";return;
     }
-    if(decision.kind==="idle")return;
-    // Do not speak filler while the person is formulating a long request.
+    const visualTurn=Boolean(pendingVisualConfirmation.current)||Boolean(hudHudVisualConfirmationProposal(spoken));
+     if(decision.kind==="idle"&&!visualTurn)return;
+     // Do not speak filler while the person is formulating a long request.
     // Listening and topic classification are silent, including the intro.
     // Final speech recognition often means a clause, not the whole thought.
     // There is no rec.stop(): the next utterance reuses the same session.
     const snapshot=total;
     const plan=hudHudSmartSpeechPlan(spoken);
-    if(!plan.autoSubmit)return; // An incomplete or narrative pause is not Submit.
+    if(!plan.autoSubmit&&!visualTurn)return; // An incomplete or narrative pause is not Submit.
     dictationSilence.current=setTimeout(()=>{
      if(recognition.current!==rec||snapshot===consumed)return;
      consumed=snapshot;finishRecognized();spoken="";
-    },plan.silenceMs+(allFinal?0:500));
+    },visualTurn?Math.max(1200,plan.silenceMs)+(allFinal?0:300):plan.silenceMs+(allFinal?0:500));
    };
    rec.onerror=event=>{
     if(recognition.current!==rec)return;
@@ -1004,7 +1043,19 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    } // Give the floor silently.
    const step=hudHudVoiceSlideStep(utterance||words);
    if(step!==null){moveHomeSlide(step);setSearch("");return}
-   const confirmed=hudHudVoiceConfirmRequest(words,hudHudBriefChoice(search));
+   if(pendingVisualConfirmation.current){
+     const resolved=hudHudVisualConfirmationFollowup(pendingVisualConfirmation.current,utterance||words);
+     if(resolved.kind==="await")return;
+     pendingVisualConfirmation.current=null;setVisualConfirmation("");setVisualConfirmationChar(-1);
+     if(resolved.kind==="submit"){setSearch(resolved.query);runQuestion(resolved.query,"hudhud");return}
+     if(resolved.kind==="cancel"){setSearch("");return}
+    }
+    const proposed=hudHudVisualConfirmationProposal(utterance||words);
+    if(proposed){
+     pendingVisualConfirmation.current=proposed;setSearch("");
+     showVisualConfirmation(proposed.prompt);return;
+    }
+    const confirmed=hudHudVoiceConfirmRequest(words,hudHudBriefChoice(search));
    if(!confirmed&&hudHudBriefChoice(words)){setSearch(words);return}
    const query=confirmed||hudHudVoiceSearchQuery(hudHudResolveSpokenFollowup(words,
     presentationQuestion||request?.query||""));
@@ -1102,7 +1153,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    {!createdImage&&<SearchHudHudCardStack line={cardReply} privateConversation={request?.mode==="chat"} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} errorMessage={answerFailure} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening}
      preparing={thinking} night={night} editorial introPermissionReady={micPermission!=="checking"||!autoMicEnabled}
      question={request?.mode==="chat"?"":thinking&&cardReply?presentationQuestion:request?.query||""}
-     onPause={toggleHomeStory} playbackPaused={storyPaused} onStopForReset={()=>{stopAudio()}} onDescribeMedia={description=>say(description)}
+     visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar} onPause={toggleHomeStory} playbackPaused={storyPaused} onStopForReset={()=>{stopAudio()}} onDescribeMedia={description=>say(description)}
       onIdlePhotoQuery={topic=>runQuestion(topic,"hudhud")}
       onCommandCenterTap={()=>{
        if(listening)return;
