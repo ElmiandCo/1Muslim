@@ -38,3 +38,26 @@ test("user and HudHud speakers show distinct color/alignment and word-fade behav
  // No extra recording, persistence, subscription, or browser permission.
  assert.doesNotMatch(jsx,/localStorage\.setItem\([^\n]*messenger|sessionStorage\.setItem\([^\n]*messenger/);
 });
+
+test("remove only Next Scenes preview carousel on Search Home; retain temporary play/pause/slideshow transport",()=>{
+ const layer=read("app/components/HudHudLayeredPresentation.tsx");
+ const css=read("app/search/hudhud-transparent-command-captions.css");
+ const style=read("app/search/search-hudhud-stable-presentation.css");
+ // Home explicitly opts out of rendering the thumbnail section, but other
+ // presentation views can still offer their original inline source images.
+ assert.match(layer,/\(!staticHomeMedia&&inlinePhotos\.length>0\)&&/);
+ assert.match(layer,/className="hldInlinePhotoSection"/);
+ // This is the real temporary presentation editor, NOT the removed rail.
+ assert.match(layer,/const movieTransport=scenes\.length>0\?/);
+ assert.match(layer,/className="hldSlideNavigator"/);
+ assert.match(layer,/revealTransport\(\)/);
+ assert.match(layer,/aria-label="Previous presentation slide"/);
+ assert.match(layer,/aria-label="Next presentation slide"/);
+ assert.match(layer,/Pause HudHud narration/);
+ assert.match(layer,/Resume HudHud narration/);
+ assert.match(css,/--shc-filmstrip-space:64px!important/);
+ assert.match(css,/--shc-filmstrip-space:62px!important/);
+ assert.match(style,/height:calc\(clamp\(465px,70svh,665px\) - 148px \+ var\(--shc-filmstrip-space\)\)!important/);
+ assert.match(style,/--shc-static-bottom:calc\(var\(--shc-filmstrip-space\) \+ 84px\)!important/);
+ assert.doesNotMatch(css,/\.hldSlideNavigator\s*\{|\.hldSlideReplay\s*\{|\.shcTierChooser\s*\{/);
+});
