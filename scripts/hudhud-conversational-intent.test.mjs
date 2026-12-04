@@ -16,6 +16,7 @@ test('information intent works without exact words explain, photo, or presentati
   const p=plan({utterance,...mayans});
   assert.equal(p.mode,'presentation',utterance);
   assert.match(p.query,/the Mayans/i,utterance);
+  if(utterance.includes('their culture'))assert.match(p.query,/the Mayans' culture/i);
  }
 });
 test('lightweight conversation can leave presentation idle yet allow relevant ambient visuals',()=>{
@@ -75,4 +76,10 @@ test('does not invent a topic from private/unsafe active subject metadata',()=>{
  const p=plan({utterance:'What is their history?',activeSubject:'my bank account',subjectVerified:true});
  assert.equal(p.mode,'clarify');
  assert.equal(p.query,null);
+});
+
+test('ordinary I see remarks do not accidentally trigger formal presentation',()=>{
+ const p=plan({utterance:'I see them in the slideshow.',...mayans});
+ assert.equal(p.mode,'conversation');
+ assert.equal(p.visual,'ambient');
 });
