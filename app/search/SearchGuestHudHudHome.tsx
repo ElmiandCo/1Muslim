@@ -38,6 +38,8 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  const [thinking,setThinking]=useState(false);
  const [paused,setPaused]=useState(false);
  const [error,setError]=useState("");
+ const [visualConfirmation,setVisualConfirmation]=useState("");
+ const [visualConfirmationChar,setVisualConfirmationChar]=useState(-1);
  const [webData,setWebData]=useState<MemberWebSearchResults|null>(null);
  const player=useRef<ReturnType<typeof createHudHudAiVoicePlayer>|null>(null);
  const epoch=useRef(0);
@@ -92,10 +94,25 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
   }
  };
  const dictation=useHudHudGuestVoiceCaption({
-  spokenText:line?.content||"",
+  spokenText:visualConfirmation||line?.content||"",
+  onVisualPrompt:prompt=>{
+   setVisualConfirmation(prompt);
+   setVisualConfirmationChar(prompt?0:-1);
+   if(!prompt)return;
+   stop(); // Reuse the same speaker, pause old presentation without duplicate audio.
+   if(!voiceOn){setVisualConfirmationChar(prompt.length);return}
+   const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
+   const run=epoch.current;
+   void voice.play(prompt,undefined,{
+    onBoundary:char=>{if(run===epoch.current)setVisualConfirmationChar(char)},
+    onProgress:(elapsed,duration)=>{if(run===epoch.current)setVisualConfirmationChar(approximateStoryWordChar(prompt,elapsed,duration))}
+   }).then(()=>{if(run===epoch.current)setVisualConfirmationChar(prompt.length)});
+  },
   priorQuestion:activeQuestion,
   onPreview:topic=>{if(topic)onVoiceQuestion?.(topic)},
   onQuestion:(text,kind,topic)=>{
+   setVisualConfirmation("");setVisualConfirmationChar(-1);
+   player.current?.stop();
    // Display only the verified short topic in the original search bar.
    // The entire recognized conversation is sent separately to HudHud.
    setEndedRequestId(null);
@@ -223,6 +240,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
      setWebData(null);setError("");setThinking(false);
      setVoiceRequest(null);setEndedRequestId(requestId);
      onVoiceQuestion?.("");
+     setVisualConfirmation("");setVisualConfirmationChar(-1);
     }} onSelectSlide={index=>{
      stop();
      setStoryboard(previous=>previous?{...previous,sceneIndex:index,activeChar:-1,playing:false}:previous);
@@ -231,6 +249,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
      const p=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
      p.prime();void play(lastLine.current,index);
     }}
+    visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar}
     onDescribeMedia={summary=>{if(voiceOn){const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));void voice.play(summary)}}}
     onIdlePhotoQuery={topic=>setVoiceRequest({text:topic,id:++voiceSequence.current,origin:requestId,kind:"search"})}
     introText="As-salamu alaykum! Hey, good to have you here. I'm HudHud. What's on your mind today?"/>
