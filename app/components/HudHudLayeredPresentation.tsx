@@ -26,6 +26,7 @@ import {hudHudImageTopics} from "../lib/hudhud-image-subject";
 import {hudHudPublicTopicsInAnswer} from "../lib/hudhud-public-scene-topics";
 import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
 import {hudHudPhotoMatchesSpokenCue,hudHudSpokenCueAtChar} from "../lib/hudhud-spoken-photo-sync";
+import {hudHudFamilyPhotoMetadataAllowed,hudHudConversationNeedsNoWebPhotos} from "../lib/hudhud-family-visual-safety";
 import {hudHudPhotoIsRelevant,hudHudVideoIsRelevant,hudHudSourceMatchesSubject,hudHudCarBrandMatches} from "../lib/hudhud-media-relevance";
 import {cleanHudHudPresentationText} from "../lib/hudhud-media-copy";
 import {HUDHUD_CINEMATIC_IMAGE_FADE_MS} from "../lib/hudhud-cinematic-timing";
@@ -119,6 +120,7 @@ export default function HudHudLayeredPresentation({
  // Even when HudHud returns one image, supplement it with verified topical
  // photographs instead of showing just that one throughout the presentation.
  const matchingProvidedImages=(line.images||[]).filter(item=>
+  hudHudFamilyPhotoMetadataAllowed(item)&&!hudHudConversationNeedsNoWebPhotos(question)&&
   hudHudPhotoIsRelevant(item.title,question,"")).length;
  const searchedPhotos=useHudHudTopicImages(privateConversation?"private":question,
   privateConversation?"":line.content,
@@ -156,10 +158,11 @@ export default function HudHudLayeredPresentation({
  ])].slice(0,12),[question,line.content]);
  const mediaPhotos=useMemo(()=>{
   const seen=new Set<string>();
-  return [...(line.images||[]),...searchedPhotos]
+  return hudHudConversationNeedsNoWebPhotos(question)?[]:[...(line.images||[]),...searchedPhotos]
    .filter(photo=>{
     const src=safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl);
-    if(!src||seen.has(photo.imageUrl)||blockedPhotos.has(src)||
+    if(!src||!hudHudFamilyPhotoMetadataAllowed(photo)||
+     seen.has(photo.imageUrl)||blockedPhotos.has(src)||
      !(hudHudPhotoIsRelevant(photo.title,visualQuestion,line.content)||
        mediaPlan.keywordCues.some(cue=>hudHudPhotoMatchesSpokenCue(photo.title,cue))||
        sceneTopics.some(topic=>hudHudSourceMatchesSubject(photo.title,topic))||
