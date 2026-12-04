@@ -41,6 +41,11 @@ test("white stage, one layer, down exit, rising PNG, mute/reduced motion safety"
  assert.match(component,/onEnded=\{onEnded\}/);
  assert.match(component,/completed\.current>=hudHudCinematicLoopCount\(item\)/);
  assert.match(component,/muted playsInline/);
+ // Same-ID assets may change URLs after new reviewed provider results.
+ assert.match(component,/next\?\.src===current\.current\?\.src/);
+ assert.match(component,/document\.addEventListener\("visibilitychange",update\)/);
+ assert.match(component,/paused\|\|reduceMotion\|\|!pageVisible/);
+ assert.match(component,/completed\.current>=hudHudCinematicLoopCount\(item\)/);
  assert.doesNotMatch(component,/<img[^>]+className=".*Previous/);
  assert.match(style,/background:#fff/);
  assert.match(style,/data-phase="exit"/);
