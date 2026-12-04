@@ -5,6 +5,7 @@ import {createClient} from "../../utils/supabase/client";
 import {HOME_GALLERY_SEARCH_KEY,buildHomeGalleryPhotos,galleryPhotosFromSource,photoQuickHudHudQuery,safeGalleryUrl,type GalleryPhoto} from "./search-home-gallery-data";
 import {homeFeatureSlot,homeFeatureNextTick,homeFeatureIndex} from "../lib/home-feature-rotation";
 import {planHudHudMedia} from "../lib/hudhud-media-director";
+import {hudHudConversationNeedsNoWebPhotos} from "../lib/hudhud-family-visual-safety";
 import {publishHomeSourcedPhotos} from "./hudhud-home-sourced-photos";
 
 
@@ -85,14 +86,14 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
     return()=>window.removeEventListener("1muslim:explore-search-submitted",sync);
   },[]);
   useEffect(()=>{
-    const sourced=galleryPhotosFromSource(images);
+    const sourced=hudHudConversationNeedsNoWebPhotos(query.trim()||lastQuery)?[]:galleryPhotosFromSource(images);
     if(sourced.length){
      setSearchedPhotos(sourced);
      // The narrator can reuse these exact source-linked photos right now.
      publishHomeSourcedPhotos(query.trim()||lastQuery,sourced);
      return;
     }
-    if(!lastQuery){setSearchedPhotos([]);return}
+    if(!lastQuery||hudHudConversationNeedsNoWebPhotos(lastQuery)){setSearchedPhotos([]);return}
     // Uses the existing quota-guarded, strict-SafeSearch Brave endpoint.
     // One explicit search query, never background queries per gallery tile.
     const controller=new AbortController();
