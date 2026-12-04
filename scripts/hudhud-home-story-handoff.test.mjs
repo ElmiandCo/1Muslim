@@ -57,7 +57,7 @@ test("500 ms photo debounce retains HudHud stage after speech until user chooses
  assert.match(micCss,/\.smhWelcome>\.smhVoiceLine\{/);
  assert.ok(micCss.includes("bottom:calc(53px + 11px)!important"));
  assert.doesNotMatch(home,/if\(!revising\)setCardReply\(null\)/);
- assert.match(home,/question=\{thinking&&cardReply\?presentationQuestion:request\?\.query\|\|""\}/);
+ assert.match(home,/question=\{request\?\.mode==="chat"\?""\:thinking&&cardReply\?presentationQuestion:request\?\.query\|\|""\}/);
  assert.match(home,/Preserve the previous glass presentation while HudHud researches/);
  assert.match(home,/if\(!revising\)\{homeImageReply\.current=null;\}/);
  assert.doesNotMatch(home,/if\(!revising\)\{setHomeStoryboard\(null\)/);
