@@ -48,7 +48,9 @@ function sourcePhotos(subject:string):Promise<HudHudImage[]>{
  * Never transmits the full question or answer to image providers. Responses
  * start speaking immediately; photographs hydrate in as they are found.
  */
-export function useHudHudTopicImages(question:string,answer:string,hasVerifiedImages:boolean):HudHudImage[]{
+export function useHudHudTopicImages(
+ question:string,answer:string,hasVerifiedImages:boolean,minimumImageTarget=0
+):HudHudImage[]{
  const decision=useMemo(()=>planHudHudMedia(question,answer),[question,answer]);
  const noWebPhotos=hudHudConversationNeedsNoWebPhotos(question);
  const blockedMedia=/\b(?:no\s+(?:images?|photos?|pictures?)|without\s+(?:images?|photos?|pictures?)|text[- ]only|don['’]?t\s+show\s+(?:images?|photos?|pictures?)|my|mine|our|ours|private|confidential|password|account\s+(?:number|details)|medical\s+records?|secret|ssn)\b|@/i.test(question);
@@ -76,12 +78,16 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  // with at most THREE network fetches active at once; identical searches
  // still share the existing in-flight and three-minute result caches.
  const multipleBeats=decision.keywordCues.length>1||decision.topics.length>1;
- const skipWeb=Boolean(curated.length||(hasVerifiedImages&&!multipleBeats));
+ // Home can request a ten-photo storyboard while other callers retain
+  // their original small-budget behavior. Reviewed curated-place sources still
+  // win without broadening an ambiguous or sensitive search.
+  const skipWeb=Boolean(curated.length||
+   (hasVerifiedImages&&!multipleBeats&&minimumImageTarget<=3));
  // The shared Explore photos cover the overview; continue independent
  // numbered-beat searches so the filmstrip still has distinct visuals.
  const subjects=blockedMedia||noWebPhotos||skipWeb?[]:shared.length>=3&&decision.topics.length>1?
   decision.topics.slice(1,10):decision.topics.slice(0,10);
- const imageLimit=Math.min(30,Math.max(decision.photoTarget,shared.length,1));
+ const imageLimit=Math.min(30,Math.max(decision.photoTarget,minimumImageTarget,shared.length,1));
  const key=subjects.join("|")+"|"+imageLimit;
  const [data,setData]=useState<{key:string;images:HudHudImage[]}>({key:"",images:[]});
  useEffect(()=>{
