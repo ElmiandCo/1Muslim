@@ -111,7 +111,7 @@ test("Qur’an Arabic stays in top media and exact source English is in the HudH
  assert.match(verseCard,/!arabicOnly&&<>/);
  assert.match(verseCard,/loaded\.arabic/);
  assert.match(verseCard,/loaded\.english/);
- assert.match(layered,/arabicOnly=\{staticHomeMedia\}/);
+ assert.match(layered,/arabicOnly=\{staticHomeMedia&&scene\?\.kind==="verse"\}/);
  assert.match(layered,/hldQuranHomeArabic/);
  assert.ok(card.includes('activeHomeVerse=editorial&&!allowCardDrag&&hasReply&&scene?.kind==="verse"?scene.verse:null'));
  assert.match(card,/data-quran-home-layout=\{activeHomeVerse&&presentationVisible\?"split":"none"\}/);
