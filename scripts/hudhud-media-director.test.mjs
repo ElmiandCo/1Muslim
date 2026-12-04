@@ -82,7 +82,8 @@ test("Shared HudHud screen has source counts, three-photo gallery, media descrip
  assert.match(style,/\.hldCornerBird/);
  assert.match(style,/\.hldTripleGallery/);
  assert.match(style,/\.hldMediaInfo/);
- assert.match(imageHook,/imageLimit=Math\.min\(30,Math\.max\(decision\.photoTarget,shared\.length,1\)\)/);
+ assert.match(imageHook,/imageLimit=Math\.min\(30,Math\.max\(decision\.photoTarget,minimumImageTarget,shared\.length,/);
+ assert.match(imageHook,/facets\.length\?10:1/);
  assert.match(search,/\/api\/hudhud\/approved-videos/);
  assert.match(route,/\.eq\("status","approved"\)/);
  assert.match(route,/safesearch","strict"/);
