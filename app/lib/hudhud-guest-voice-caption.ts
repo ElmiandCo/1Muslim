@@ -3,7 +3,7 @@
  * This module never reads microphone audio, user storage or private fields.
  */
 export function hudHudGuestCleanCaption(raw:string):string{
- return raw.replace(/\s+/gu," ").trim().slice(0,500);
+ return raw.replace(/\s+/gu," ").trim().slice(0,1400);
 }
 export function hudHudGuestWaitCount(raw:string):number{
  return [...raw.matchAll(/\bwait\b/gi)].length;
