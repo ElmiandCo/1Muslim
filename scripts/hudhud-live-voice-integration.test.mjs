@@ -105,3 +105,5 @@ test("the real narrated barge-in callback never cuts speech for red or benign qu
  assert.match(block,/if\(!query\)\{setSearch\(""\);return\}/);
  assert.doesNotMatch(block,/onUtterance:words=>\{[\s\S]{0,140}stopAudio\(\)/);
 });
+
+// Regression from the owner’s iPhone volume/control-center recording: audio\n// preparation must not compete with recognition or blank out the speech box.\ntest("member never opens a second Safari recognizer over narration while the Command Center remains readable",()=>{\n const home=read("app/search/SearchMemberHome.tsx");\n const card=read("app/search/SearchHudHudCardStack.tsx");\n assert.match(home,/recognition\\.current=rec;rec\\.start\\(\\)/);\n assert.match(home,/speechPending\\|\\|speaking\\|\\|Boolean\\(homeStoryboard\\?\\.playing\\)\\)return/);\n assert.match(home,/preparing=\\{thinking\\} voicePending=\\{speechPending\\}/);\n assert.match(home,/editorial forceCommandCenter introPermissionReady/);\n assert.match(card,/voicePending\\?:boolean/);\n assert.match(card,/voicePending\\?"HudHud is preparing the next sentence/);\n assert.match(card,/!showingOffer&&!voicePending/);\n});\n
