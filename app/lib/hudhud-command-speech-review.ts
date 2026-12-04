@@ -89,3 +89,17 @@ export function hudHudSpeechPauseLabel(ms:number):string{
  const seconds=Math.max(2,Math.round(ms/1000));
  return "Pause · "+(seconds>=60?Math.round(seconds/60)+" min":seconds+" sec");
 }
+
+/**
+ * Top speech is ephemeral, unlike the separate bounded history archive.
+ * Keep a first-seen clock even AFTER expiration: late cumulative Web Speech
+ * corrections cannot resurrect already faded text. No browser or I/O access.
+ */
+export function hudHudUnexpiredTopWords<T extends {key:string}>(
+ current:readonly T[],firstSeen:Map<string,number>,now:number,lifetimeMs=5000
+):T[]{
+ const time=Number.isFinite(now)?Math.max(0,now):0;
+ const ttl=Number.isFinite(lifetimeMs)?Math.max(0,lifetimeMs):5000;
+ for(const item of current)if(!firstSeen.has(item.key))firstSeen.set(item.key,time);
+ return current.filter(item=>time-(firstSeen.get(item.key)??time)<ttl);
+}
