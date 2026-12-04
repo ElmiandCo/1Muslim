@@ -58,6 +58,10 @@ const data=[
 ];
 export function hudHudVisualFacetQueries(question){
  const q=String(question||"").slice(0,180);
+ // Color modifiers are exact specifications. A generic avocado/banana
+ // facet could silently break a user's request for PURPLE fruits.
+ if(/\\b(?:green|purple|red|yellow|orange|blue|pink|black|white)\\b/i.test(q)&&
+  /\\bfruits?\\b/i.test(q))return [];
  const record=data.find(item=>item.match.test(q)&&!item.exclude.test(q));
  if(!record)return [];
  return record.items.map(([query,caption])=>({query,caption}));
