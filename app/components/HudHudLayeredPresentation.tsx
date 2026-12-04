@@ -285,7 +285,7 @@ export default function HudHudLayeredPresentation({
    const ranked=rankHudHudBeatPhotos(mediaPhotos,beat,visualQuestion);
    // Every bullet/passage receives its OWN category. Reject a car during a
    // money bullet, a dog during a cat bullet, or the preceding landmark.
-   const candidates=rankHudHudBeatPhotos([first,matching,...ranked].filter(item=>
+   const candidates=rankHudHudBeatPhotos([first,matching,...ranked].filter((item):item is NonNullable<typeof item>=>
     Boolean(item&&hudHudPhotoIsRelevant(item.title,visualQuestion,beat)&&
      hudHudCarBrandMatches(item.title,beat)&&
      (screenPosterStory||hudHudPhotoMatchesBeatCategory(item.title,topical?.topic||"unmatched"))&&
