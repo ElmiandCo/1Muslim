@@ -5,7 +5,8 @@ import {buildInterestReel,emptyInterestMemory,noteInterestSearch,noteInterestSli
 import {HOME_GALLERY_PHOTOS,galleryPhotosFromSource,safeGalleryUrl} from "./search-home-gallery-data";
 import {hudHudFamilyPhotoMetadataAllowed} from "../lib/hudhud-family-visual-safety.ts";
 
-const STORE_PREFIX="1muslim:home:private-interests:v1:";
+// V2 drops legacy watched-image metadata that predates pixel moderation.
+const STORE_PREFIX="1muslim:home:private-interests:v2:";
 // V2 prevents display of old unmoderated browser photo caches.
 const CACHE_PREFIX="1muslim:home:interest-photos:v2:";
 const PHOTO_CACHE_MS=8*60*60*1000;
