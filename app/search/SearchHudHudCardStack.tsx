@@ -636,6 +636,48 @@ export default function SearchHudHudCardStack({
   const overflow=Math.max(0,reader.scrollHeight-reader.clientHeight);
   if(overflow>8)setCommandHeight(current=>Math.max(current,clampResize(current+overflow+28)));
  },[commandCenter,commandResizable,liveTranscript,displayNarration,sceneIndex,activeChar]);
+ // When the now-larger Command Center approaches the bottom of the visible
+ // page, scroll the DOCUMENT (not the fixed photo) over ~3.2 seconds.
+ // A user's touch/wheel/focus interrupts immediately; motion off = instant.
+ const pageScrollFrame=useRef<number|null>(null);
+ const pageScrollStop=useRef<()=>void>(()=>{});
+ const lastScrollGrowth=useRef(COMMAND_HEIGHT_DEFAULT);
+ useEffect(()=>{
+  if(commandHeight<=lastScrollGrowth.current||!commandCenter||!commandResizable)return;
+  lastScrollGrowth.current=commandHeight;
+  const reader=commandScroll.current;
+  if(!reader||document.hidden||Date.now()<manualReadUntil.current||
+   document.activeElement===reader)return;
+  const delta=reader.getBoundingClientRect().bottom-window.innerHeight+35;
+  if(delta<45||pageScrollFrame.current!==null)return;
+  const scrollRoot=document.scrollingElement||document.documentElement;
+  const from=scrollRoot.scrollTop,to=from+delta;
+  if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+   scrollRoot.scrollTop=to;return;
+  }
+  const started=performance.now(),duration=3200;
+  const stop=()=>{
+   if(pageScrollFrame.current!==null)cancelAnimationFrame(pageScrollFrame.current);
+   pageScrollFrame.current=null;
+   window.removeEventListener("wheel",stop);
+   window.removeEventListener("touchstart",stop);
+   window.removeEventListener("pointerdown",stop);
+   pageScrollStop.current=()=>{};
+  };
+  const tick=(time:number)=>{
+   if(document.hidden||Date.now()<manualReadUntil.current){stop();return}
+   const progress=Math.min(1,(time-started)/duration);
+   scrollRoot.scrollTop=from+(to-from)*(1-Math.pow(1-progress,3));
+   if(progress<1)pageScrollFrame.current=requestAnimationFrame(tick);
+   else stop();
+  };
+  pageScrollStop.current=stop;
+  window.addEventListener("wheel",stop,{once:true,passive:true});
+  window.addEventListener("touchstart",stop,{once:true,passive:true});
+  window.addEventListener("pointerdown",stop,{once:true,passive:true});
+  pageScrollFrame.current=requestAnimationFrame(tick);
+ },[commandHeight,commandCenter,commandResizable]);
+ useEffect(()=>()=>pageScrollStop.current(),[]);
  return <>
  {onIdlePhotoQuery&&<HudHudLiveColorStage cue={liveColorCue}
   onExplore={name=>onIdlePhotoQuery("Tell me about the color "+name)} />}
