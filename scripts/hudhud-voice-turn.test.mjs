@@ -88,3 +88,13 @@ test("submit this requires an actual pending query; don't send a fake query",()=
  assert.equal(hudHudVoiceCommitPending("submit this","wait wait"),"");
  assert.equal(hudHudVoiceCommitPending("submit this",""),"");
 });
+
+test("explicit long topic switches are accepted without using the old response",()=>{
+ assert.equal(hudHudVoiceSearchQuery("Let's move on to the history of the great pyramids of Giza"),
+  "tell me about the history of the great pyramids of Giza");
+ assert.equal(hudHudVoiceSearchQuery("Switch to the evolution of large mammals in Africa"),
+  "tell me about the evolution of large mammals in Africa");
+ assert.equal(hudHudVoiceSearchQuery("The history of large mammals in Africa is quite interesting"),"");
+ assert.equal(hudHudVoiceSearchQuery("Switch to my password and address"),"");
+ assert.equal(hudHudVoiceSearchQuery("Move on to how stars are formed"),"how stars are formed");
+});
