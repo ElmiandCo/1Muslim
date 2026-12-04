@@ -1,5 +1,5 @@
 import type {HudHudLine} from "../hudhud/HudHudFocusStage";
-import {hudHudFamilyPhotoMetadataAllowed} from "./hudhud-family-visual-safety";
+import {hudHudFamilyPhotoMetadataAllowed} from "./hudhud-family-visual-safety.ts";
 
 export type HudHudTabSession={id:string;title:string;lines:HudHudLine[]};
 export type HudHudTabHistory={sessions:HudHudTabSession[];activeId:string};
