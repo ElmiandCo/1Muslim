@@ -36,23 +36,23 @@ function compactTopic(value){
  * "show me photos of Egypt". Do not rewrite "did Egyptians actually worship
  * cats" (the word actually there is ordinary explanation, not a correction).
  */
-const explicitVoiceCorrection=/(?:^|[\\s,;.!?])(?:actually|no\\s+wait|wait\\s+no|i\\s+mean|instead|on\\s+second\\s+thought)[\\s,:;.!?]+(?=(?:i\\s+(?:wanna|want\\s+to|would\\s+like\\s+to|need\\s+to)\\s+(?:see|find|know|learn|look\\s+at)|show\\s+me|find\\s+me|search\\s+for|tell\\s+me|photos?\\s+of|pictures?\\s+of|images?\\s+of|can\\s+you\\s+show|could\\s+you\\s+show)\\b)/gi;
+const explicitVoiceCorrection=/(?:^|[\s,;.!?])(?:actually|no\s+wait|wait\s+no|i\s+mean|instead|on\s+second\s+thought)[\s,:;.!?]+(?=(?:i\s+(?:wanna|want\s+to|would\s+like\s+to|need\s+to)\s+(?:see|find|know|learn|look\s+at)|show\s+me|find\s+me|search\s+for|tell\s+me|photos?\s+of|pictures?\s+of|images?\s+of|can\s+you\s+show|could\s+you\s+show)\b)/gi;
 function hudHudLatestVoiceIntent(raw){
- const original=raw.replace(/\\s+/gu," ").trim().slice(0,1800);
+ const original=raw.replace(/\s+/gu," ").trim().slice(0,1800);
  if(!original)return "";
  const matches=[...original.matchAll(explicitVoiceCorrection)];
  const last=matches.at(-1);
  if(!last||last.index===undefined)return original;
  const earlier=original.slice(0,last.index);
  let newest=original.slice(last.index+last[0].length).trim();
- newest=newest.replace(/^i\\s+wanna\\s+/i,"I want to ");
+ newest=newest.replace(/^i\s+wanna\s+/i,"I want to ");
  // Carry ONLY the visual mode forward when the user corrects the subject
  // in the SAME breath; do not carry the cat, old answer, or other private text.
- const visualBefore=/\\b(?:photos?|pictures?|images?)\\s+(?:of|from)\\b/i.test(earlier);
- const replacement=newest.match(/^i\\s+(?:want\\s+to|would\\s+like\\s+to|need\\s+to)\\s+see\\s+(.+?)\\s*[.!?]*$/i);
- if(visualBefore&&replacement&&!/\\b(?:photos?|pictures?|images?)\\b/i.test(replacement[1])){
+ const visualBefore=/\b(?:photos?|pictures?|images?)\s+(?:of|from)\b/i.test(earlier);
+ const replacement=newest.match(/^i\s+(?:want\s+to|would\s+like\s+to|need\s+to)\s+see\s+(.+?)\s*[.!?]*$/i);
+ if(visualBefore&&replacement&&!/\b(?:photos?|pictures?|images?)\b/i.test(replacement[1])){
   const subject=replacement[1].trim().replace(/[.!?]+$/,"").trim();
-  if(subject&&subject.length<=85&&!/^(?:my|our|private|personal|secret|confidential)\\b|\\b(?:password|bank\\s+account|medical\\s+record|ssn|home\\s+address|api\\s+key)\\b/i.test(subject)){
+  if(subject&&subject.length<=85&&!/^(?:my|our|private|personal|secret|confidential)\b|\b(?:password|bank\s+account|medical\s+record|ssn|home\s+address|api\s+key)\b/i.test(subject)){
    newest="show me photos of "+subject;
   }
  }
