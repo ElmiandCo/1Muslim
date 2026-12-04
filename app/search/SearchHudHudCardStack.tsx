@@ -53,6 +53,8 @@ type Props={
   speaking?:boolean;
   listening?:boolean;
   preparing?:boolean;
+  /** Voice audio is fetching; keep a readable Command Center without changing image geometry. */
+  voicePending?:boolean;
   /** Exact interim recognition, not generated text or saved audio. */
   liveTranscript?:string;
   /** Guest interrupt captions emphasize only the second recognized wait. */
@@ -118,7 +120,7 @@ function sceneIllustration(text:string){
  * starts voice, or issues AI requests. Both guest and member Home use it.
  */
 export default function SearchHudHudCardStack({
- line=null,errorMessage="",dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",liveSecondWait=false,heardText="",playbackPaused=false,
+ line=null,errorMessage="",dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,voicePending=false,liveTranscript="",liveSecondWait=false,heardText="",playbackPaused=false,
  introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia,onIdlePhotoQuery,onCommandCenterTap
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
@@ -374,7 +376,7 @@ export default function SearchHudHudCardStack({
  // membership explanation. A tab is informational, not a voice command.
  const showingOffer=openedOffer!==null&&!hasReply&&!preparing&&!question.trim()&&
   !liveTranscript.trim()&&!errorMessage.trim();
- const commandCenter=searchedBefore||hasReply||preparing||Boolean(question.trim())||
+ const commandCenter=searchedBefore||hasReply||preparing||voicePending||Boolean(question.trim())||
   Boolean(liveTranscript.trim())||listening||Boolean(errorMessage.trim())||forceCommandCenter||showingOffer;
  useEffect(()=>{
   if(hasReply||preparing||question.trim()||liveTranscript.trim())setOpenedOffer(null);
@@ -583,7 +585,7 @@ export default function SearchHudHudCardStack({
   }
  };
  const status=commandCenter?"HudHud":"Explore memberships";
- const commandText=(preparing?"HudHud is exploring your question…":
+ const commandText=(preparing?"HudHud is exploring your question…":voicePending?"HudHud is preparing the next sentence…":
   (scene?.narration?.trim()||line?.content?.trim()||
    (welcomeActive&&welcomeText?welcomeText:"Choose an access card above to see what is included, or ask HudHud anything.")))
   .replace(/\*\*|__/g,"").slice(0,260);
@@ -625,7 +627,7 @@ export default function SearchHudHudCardStack({
  if(!resetFading)frozenCaptionWords.current=captionWords;
  const renderedCaptionWords=resetFading?frozenCaptionWords.current:captionWords;
  const idleCommand=commandCenter&&!hasReply&&!preparing&&!question.trim()&&
-  !liveTranscript.trim()&&!listening&&!errorMessage.trim()&&!showingOffer;
+  !liveTranscript.trim()&&!listening&&!errorMessage.trim()&&!showingOffer&&!voicePending;
  // Fade the completed 20–30-word scene away while the next scene starts
  // appearing. The storyboard index—not a timer guessing speech—owns changes.
  useEffect(()=>{
