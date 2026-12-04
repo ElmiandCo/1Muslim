@@ -422,7 +422,12 @@ export default function SearchHudHudCardStack({
  const pillarCard=hudHudPillarCard(question,scene?.narration||line?.content||"");
  // Only this existing guest Search Home Command Center can grow downward;
  // keep Qur'an/hadith media and the picture/tier geometry unchanged.
- const commandResizable=Boolean(commandCenter&&hasReply&&!showingOffer);
+ // Once a user has started dictating or received an answer, the Command
+ // Center may grow but must not automatically collapse on later speech turns.
+ const [commandGrowthUnlocked,setCommandGrowthUnlocked]=useState(false);
+ useEffect(()=>{if(Boolean(liveTranscript.trim())||hasReply)setCommandGrowthUnlocked(true)},
+  [liveTranscript,hasReply]);
+ const commandResizable=Boolean(commandCenter&&!showingOffer&&(hasReply||commandGrowthUnlocked));
  const narration=(scene?.narration?.trim()||line?.content?.trim()||introText).slice(0,620);
  const activeChar=scene&&(speaking||playbackPaused||Boolean(storyboard?.playing))
   ?Math.max(0,Math.min(scene.narration.length,storyboard?.activeChar??0)):0;
@@ -625,6 +630,12 @@ export default function SearchHudHudCardStack({
 
  const liveColorCue=useMemo(()=>!privateConversation?hudHudLiveColorCue(liveTranscript):null,
   [privateConversation,liveTranscript]);
+ useEffect(()=>{
+  if(!commandCenter||!commandResizable||!commandScroll.current)return;
+  const reader=commandScroll.current;
+  const overflow=Math.max(0,reader.scrollHeight-reader.clientHeight);
+  if(overflow>8)setCommandHeight(current=>Math.max(current,clampResize(current+overflow+28)));
+ },[commandCenter,commandResizable,liveTranscript,displayNarration,sceneIndex,activeChar]);
  return <>
  {onIdlePhotoQuery&&<HudHudLiveColorStage cue={liveColorCue}
   onExplore={name=>onIdlePhotoQuery("Tell me about the color "+name)} />}
