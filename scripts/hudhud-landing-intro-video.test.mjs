@@ -23,7 +23,7 @@ test("restore old landing intro; video plays ONLY inside photo above memberships
  assert.match(guest,/<AnimatedMuslimBrand\/>/);
  assert.match(member,/<AnimatedMuslimBrand\/>/);
  assert.match(card,/import SearchLandingVideoIntro/);
- assert.match(card,/!hasReply&&!preparing&&!listening&&!speaking&&!liveTranscript\.trim\(\)&&!question\.trim\(\)&&<SearchLandingVideoIntro\/>/);
+ assert.match(card,/!hasReply&&!question\.trim\(\)&&!liveTranscript\.trim\(\)&&<SearchLandingVideoIntro\/>/);
  const inPhoto=card.slice(card.indexOf('className="shcPhotoFloat"'),card.indexOf('className="shcVoiceEntrance"'));
  assert.match(inPhoto,/<SearchLandingVideoIntro\/>/);
  assert.match(inPhoto,/shcImageCredit/);
@@ -32,9 +32,9 @@ test("restore old landing intro; video plays ONLY inside photo above memberships
  assert.match(css,/position:absolute/);
  assert.match(css,/inset:0/);
  assert.match(css,/border-radius:inherit/);
- assert.match(css,/width:100%/);
- assert.match(css,/height:100%/);
- assert.match(css,/object-fit:contain/);
+ assert.match(css,/width:min\(80%,580px\)/);
+ assert.match(css,/height:auto/);
+ assert.match(css,/object-fit:cover/);
  assert.doesNotMatch(css,/100vw|100dvh|position:fixed/);
 });
 test("in-photo film fades directly into already-loaded slideshow and never blocks taps",()=>{
@@ -50,7 +50,7 @@ test("in-photo film fades directly into already-loaded slideshow and never block
  assert.match(comp,/prefers-reduced-motion: reduce/);
  assert.match(comp,/muted autoPlay playsInline/);
  assert.match(css,/pointer-events:none/);
- assert.match(css,/background:#fff/);
+ assert.match(css,/background:transparent/);
  assert.match(css,/transition:opacity 650ms/);
  assert.doesNotMatch(comp,/sessionStorage|setInterval|router\.push|window\.location\.assign/);
 });
@@ -68,11 +68,14 @@ test("white in-photo intro has no gold edge or media frame shadow, without modif
  assert.match(guest,/<SearchGuestHudHudHome/);
  assert.match(member,/<SearchHudHudCardStack/);
 });
-test("HudHud listening immediately reveals the source image and the intro film masks its gold perimeter",()=>{
+test("smaller borderless film plays through initial voice preparation and reveals the photo on speech",()=>{
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const cinematic=read("app/search/SearchLandingVideoIntro.module.css");
- assert.match(card,/!hasReply&&!preparing&&!listening&&!speaking&&!liveTranscript\.trim\(\)&&!question\.trim\(\)&&<SearchLandingVideoIntro\/>/);
- assert.match(cinematic,/\.overlay::after\s*\{/);
- assert.match(cinematic,/border:clamp\(10px,2vw,16px\) solid #fff/);
- assert.match(cinematic,/pointer-events:none/);
+ assert.match(card,/!hasReply&&!question\.trim\(\)&&!liveTranscript\.trim\(\)&&<SearchLandingVideoIntro\/>/);
+ assert.doesNotMatch(card,/!hasReply&&!preparing&&!listening/);
+ assert.doesNotMatch(cinematic,/\.overlay::after/);
+ assert.match(cinematic,/clip-path:inset\(5% 5% 5% 5%\)/);
+ assert.match(cinematic,/width:min\(80%,580px\)/);
+ assert.match(cinematic,/background:transparent/);
+ assert.match(cinematic,/border:0/);
 });
