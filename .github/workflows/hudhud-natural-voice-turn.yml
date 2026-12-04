@@ -8,6 +8,10 @@ on:
       - app/lib/hudhud-voice-turn-coordinator.ts
       - scripts/hudhud-voice-turn.test.mjs
       - scripts/hudhud-voice-turn-coordinator.test.mjs
+      - app/lib/hudhud-live-color-intent.ts
+      - app/components/HudHudLiveColorStage.tsx
+      - app/components/hudhud-live-color-stage.css
+      - scripts/hudhud-live-color-intent.test.mjs
       - .github/workflows/hudhud-natural-voice-turn.yml
 permissions:
   contents: read
