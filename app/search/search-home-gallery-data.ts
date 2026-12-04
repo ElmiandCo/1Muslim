@@ -35,6 +35,33 @@ export const HOME_GALLERY_PHOTOS:GalleryPhoto[]=[
  {topic:"Qur’an",title:"The natural world",imageUrl:unsplash("photo-1500530855697-b586d89ba3ee"),pageUrl:"https://unsplash.com/s/photos/nature",source:"Unsplash"}
 ];
 
+
+/** Home's large idle stage is an editorial ambient reel, never a viewer's
+ * search-history thumbnail. Keep the searchable Explore rail independent. */
+const AMBIENT_TITLES=new Set([
+ "Mountain landscapes","Architecture and Qibla stories",
+ "Ocean and coastline","Flowers and gardens",
+ "Reflecting on creation","Stars and galaxies",
+ "City skyline at night","The natural world"
+]);
+export const HOME_AMBIENT_PHOTOS:GalleryPhoto[]=HOME_GALLERY_PHOTOS
+ .filter(photo=>AMBIENT_TITLES.has(photo.title))
+ .map(photo=>({...photo,imageUrl:homeHeroPhotoUrl(photo.imageUrl)||photo.imageUrl}));
+
+/** Ask the original photo CDN for a display-sized image rather than stretching
+ * a 550px Discover thumbnail across the iPhone's hero canvas. */
+export function homeHeroPhotoUrl(value:unknown):string|null{
+ const safe=safeGalleryUrl(value);
+ if(!safe)return null;
+ const url=new URL(safe);
+ if(url.hostname==="images.unsplash.com"){
+  url.searchParams.set("w","1600");
+  url.searchParams.set("q","86");
+  url.searchParams.set("fit","crop");
+ }
+ return url.href;
+}
+
 export function safeGalleryUrl(value:unknown):string|null{
  if(typeof value!=="string")return null;
  try{
