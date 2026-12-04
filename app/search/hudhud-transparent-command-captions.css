@@ -37,7 +37,7 @@
  font-weight:720!important;
  color:#167bbd!important;
 }
-.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeechRetained{
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcInlineSpeech[data-speech-retained="true"]{
  animation:hudhudUserCaptionExit .84s ease-in 4.1s both;
 }
 .smhPage.smhEditorialFit .shcRestoredCommandDock .shcVisualConfirmation,
