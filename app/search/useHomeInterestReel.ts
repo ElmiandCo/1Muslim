@@ -3,7 +3,7 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import {buildInterestReel,emptyInterestMemory,noteInterestSearch,noteInterestSlide,parseInterestMemory,
  type InterestMemory,type InterestSlide,type SearchImage} from "./home-interest-engine";
 import {HOME_GALLERY_PHOTOS,galleryPhotosFromSource,safeGalleryUrl} from "./search-home-gallery-data";
-import {hudHudFamilyPhotoMetadataAllowed} from "../lib/hudhud-family-visual-safety";
+import {hudHudFamilyPhotoMetadataAllowed} from "../lib/hudhud-family-visual-safety.ts";
 
 const STORE_PREFIX="1muslim:home:private-interests:v1:";
 // V2 prevents display of old unmoderated browser photo caches.
