@@ -43,3 +43,11 @@ test("only Home photo locks; verse controls, sources and video survive",()=>{
  assert.match(layered,/hldVideo/);
  assert.doesNotMatch(css,/\.hudDualLayeredStage/);
 });
+
+test("microphone preparation and story handoff leave the Home media borderless",()=>{
+ assert.match(css,/microphone-permission \/ voice-preparation frame/);
+ assert.match(css,/\.shcPhotoEntrance \.shcPhotoFloat,/);
+ assert.match(css,/\.hldDeck\[data-static-home-media="true"\] :is\(\.hldMedia,\.hldPhotoCrossfade,\.hldMediaEmpty\)/);
+ assert.match(css,/border:0!important;\s*outline:0!important;\s*box-shadow:none!important;/);
+ assert.match(css,/\.hldMedia:focus-visible\{\s*outline:2px solid #237f69!important;/);
+});
