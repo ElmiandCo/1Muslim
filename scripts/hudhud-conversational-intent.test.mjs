@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {planHudHudConversationalIntent as plan} from '../app/lib/hudhud-conversational-intent.mjs';
+
+const mayans={activeSubject:'the Mayans',subjectVerified:true};
+
+test('implicit pronoun-led information request becomes an actual topical presentation',()=>{
+ const p=plan({utterance:"Hey, wow, what's the deal with them?",...mayans});
+ assert.equal(p.mode,'presentation');
+ assert.equal(p.visual,'storyboard');
+ assert.match(p.query,/what's the deal with the Mayans/i);
+ assert.doesNotMatch(p.query,/\bthem\b/i);
+});
+test('information intent works without exact words explain, photo, or presentation',()=>{
+ for(const utterance of ["How did they live?","What about their culture?","I'm curious about their history.","What happened to them?"]){
+  const p=plan({utterance,...mayans});
+  assert.equal(p.mode,'presentation',utterance);
+  assert.match(p.query,/the Mayans/i,utterance);
+ }
+});
+test('lightweight conversation can leave presentation idle yet allow relevant ambient visuals',()=>{
+ for(const utterance of ['Wow, they were fascinating.','I love their architecture.']){
+  const p=plan({utterance,...mayans});
+  assert.equal(p.mode,'conversation');
+  assert.equal(p.visual,'ambient');
+ }
+});
+test('social acknowledgements do not force a new presentation or search',()=>{
+ for(const utterance of ['Cool!',"That's interesting",'Thank you','Can you hear me?','Are you listening?']){
+  const p=plan({utterance,...mayans});
+  assert.equal(p.mode,'conversation',utterance);
+  assert.equal(p.visual,'none',utterance);
+  assert.equal(p.query,null,utterance);
+ }
+});
+test('unresolved they/them does not silently guess people from prior photos',()=>{
+ const p=plan({utterance:"What's the deal with them?"});
+ assert.equal(p.mode,'clarify');
+ assert.equal(p.query,null);
+ assert.equal(p.visual,'none');
+});
+test('unverified slideshow caption is not a conversational referent',()=>{
+ const p=plan({utterance:"What's their history?",activeSubject:'the Mayans',subjectVerified:false});
+ assert.equal(p.mode,'clarify');
+});
+test('photo request is presentation intent but this pure helper never fetches an image',()=>{
+ const p=plan({utterance:'Can you show me pictures of them?',...mayans});
+ assert.equal(p.mode,'presentation');
+ assert.equal(p.visual,'storyboard');
+ assert.match(p.query,/pictures of the Mayans/i);
+});
+test('an explicit named query is valid with no prior topic',()=>{
+ const p=plan({utterance:'Wow, what is going on with the Mayans?'});
+ assert.equal(p.mode,'presentation');
+ assert.match(p.query,/Mayans/);
+});
+test('private and personally identifying speech cannot trigger public photo/search plans',()=>{
+ for(const utterance of ['Show photos of my home address','Tell me about my bank account']){
+  const p=plan({utterance,...mayans});
+  assert.equal(p.mode,'conversation');
+  assert.equal(p.visual,'none');
+ }
+ const p=plan({utterance:'What happened to them?',...mayans,privateContext:true});
+ assert.equal(p.mode,'conversation');
+ assert.equal(p.visual,'none');
+});
+test('media control interruption does not start a second slideshow',()=>{
+ for(const utterance of ["Okay that's enough",'Stop right there','Continue','Next slide']){
+  const p=plan({utterance,...mayans});
+  assert.equal(p.mode,'control');
+  assert.equal(p.visual,'none');
+ }
+});
+test('does not invent a topic from private/unsafe active subject metadata',()=>{
+ const p=plan({utterance:'What is their history?',activeSubject:'my bank account',subjectVerified:true});
+ assert.equal(p.mode,'clarify');
+ assert.equal(p.query,null);
+});
