@@ -213,3 +213,133 @@
  .hgeYes{background:Highlight!important;color:HighlightText!important;border:1px solid Highlight!important}
  .hgeBrandOnline,.hgeLabel i{forced-color-adjust:none;background:Highlight!important}
 }
+
+
+/* The first unpaid access decision should read like a trustworthy notice,
+   never like a checkout or an alarm that blocks the free Search route. */
+.hgeAccessAlert{background:#fff}
+.hgeAccessAlert .hgeAlertStatus{color:#a53a3e;font-weight:840}
+.hgeAccessAlert .hgeAlertStatus i{background:#c53844;box-shadow:0 0 0 4px #c538441a}
+.hgeAccessAlert .hgeDecision{
+ border:1px solid #f0d9d8;border-left:4px solid #c83a48;
+ background:linear-gradient(105deg,#fffafa 0%,#fff 46%,#fff 100%);
+ box-shadow:0 7px 24px #71202a0b;
+}
+.hgeAccessAlert .hgeEyebrow{color:#af3341}
+.hgeAccessAlert .hgeEyebrow i{background:#c83a48;box-shadow:0 0 0 5px #c83a4816}
+.hgeAccessAlert .hgeDecision h1{color:#292c2b;letter-spacing:-.055em}
+.hgeAccessAlert .hgeDecision>p:not(.hgeFootnote){color:#58615d}
+.hgeAccessAlert .hgeYes{
+ background:linear-gradient(110deg,#bd3542,#a72135);color:white;
+ border:1px solid #a82136;box-shadow:0 4px 11px #a7213520;
+ transition:background .22s ease,transform .22s ease,border-color .22s ease;
+}
+.hgeAccessAlert .hgeYesConfirmed{
+ background:#187f56;color:#fff;border-color:#187f56;
+}
+.hgeAccessAlert .hgeNo{background:#f5faf7;border:1px solid #b9d2c6;color:#155a44;
+ display:flex;justify-content:center;align-items:center;gap:10px}
+.hgeAccessAlert .hgeNoOneLeft{background:#eff7f2;border-color:#288c6b}
+.hgeAccessAlert .hgeNoConfirmed{background:#188258;border-color:#188258;color:#fff}
+.hgeAccessAlert .hgeDecisions>button:disabled{opacity:1;cursor:default}
+.hgeTapCount{
+ display:inline-grid;place-items:center;min-width:23px;height:23px;
+ border-radius:999px;border:1px solid #a5c9b9;background:#fff;
+ color:#1d7558;font-size:11px;line-height:1;font-weight:850;
+ animation:hgeCount .24s ease-out both;
+}
+@keyframes hgeCount{from{opacity:.6;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
+.hgeAccessAlert .hgeDeck{height:clamp(290px,39vw,355px);min-height:clamp(290px,39vw,355px);margin-top:11px}
+.hgeAccessAlert .hgePhotoCard{background:linear-gradient(140deg,#dbeae0,#447b6a)}
+.hgeAccessAlert .hgePhotoCard::after{
+ z-index:1;background:linear-gradient(90deg,#0a3028b8,transparent 49%),
+ linear-gradient(0deg,#0a2a2465,transparent 39%);
+}
+.hgeAccessAlert .hgePhotoCard .hgeSlide{
+ position:absolute;inset:0;width:100%;height:100%;
+ object-fit:cover;object-position:center 48%;
+ opacity:0;transition:opacity 1100ms ease-in-out;z-index:0;
+}
+.hgeAccessAlert .hgePhotoCard .hgeSlideActive{opacity:1}
+.hgeAccessAlert .hgePhotoFallback{
+ position:absolute;inset:0;z-index:-1;background:linear-gradient(120deg,#173e34,#b0cbbf);
+}
+.hgeAccessAlert .hgePhotoText{
+ z-index:2;top:clamp(18px,3vw,27px);left:clamp(14px,2.5vw,25px);
+ bottom:auto;max-width:42%;
+}
+.hgeAccessAlert .hgePhotoText strong{font-size:clamp(21px,3vw,29px)}
+.hgeAccessAlert .hgePhotoCredit{
+ position:absolute;z-index:4;bottom:9px;right:11px;
+ padding:3px 7px;border-radius:8px;background:#102d28bd;
+ font-size:9px;color:white;line-height:1.35;
+}
+.hgeAccessAlert .hgePhotoCredit a{color:#fff;text-underline-offset:2px}
+.hgeAccessAlert .hgeSlideDots{
+ display:flex;align-items:center;gap:7px;
+ position:absolute;z-index:5;bottom:15px;left:22px;
+}
+.hgeAccessAlert .hgeSlideDots button{
+ width:7px;height:7px;border:0;padding:0;border-radius:100%;
+ background:#ffffff8c;cursor:pointer;
+ transition:width .28s ease,background .28s ease;
+}
+.hgeAccessAlert .hgeSlideDots .hgeDotActive{width:19px;border-radius:99px;background:white}
+.hgeAccessAlert .hgeQuranCard{
+ top:7%;right:2%;bottom:auto;width:49%;min-height:0;
+ padding:clamp(12px,1.9vw,19px);gap:3px;z-index:3;
+ border:1px solid #ffffffbe;background:#fffffff1;
+}
+.hgeAccessAlert .hgeQuranSecondary{
+ top:auto;right:auto;bottom:8%;left:3%;width:46%;
+ background:#ffffffeb;
+}
+.hgeAccessAlert .hgeQuranCard>span{font-size:9px;letter-spacing:.15em}
+.hgeAccessAlert .hgeArabic{font-size:clamp(19px,2.5vw,26px);line-height:1.5}
+.hgeAccessAlert .hgeTranslation{font-size:clamp(12px,1.6vw,15px)}
+.hgeAccessAlert .hgeQuranCard>small{font-size:9px}
+.hgeAccessHighlights{
+ display:flex;align-items:center;justify-content:center;flex-wrap:wrap;
+ gap:7px;margin:10px auto 0;color:#547267;
+}
+.hgeAccessHighlights span{
+ border:1px solid #dcece4;border-radius:99px;
+ padding:7px 12px;font-size:10px;font-weight:700;letter-spacing:.02em;
+ background:#f7fbf9;
+}
+.hgeAccessAlert .hgeFooter{color:#85968e}
+@media(max-width:560px){
+ .hgeAccessAlert .hgeDecision{padding:13px;border-radius:19px;border-left-width:3px}
+ .hgeAccessAlert .hgeDecision h1{font-size:clamp(23px,6.5vw,27px)}
+ .hgeAccessAlert .hgeDeck{height:clamp(275px,79vw,325px);min-height:clamp(275px,79vw,325px);margin-top:9px}
+ .hgeAccessAlert .hgePhotoText{top:14px;left:13px;max-width:42%}
+ .hgeAccessAlert .hgePhotoText strong{font-size:19px}
+ .hgeAccessAlert .hgePhotoText small{font-size:8px}
+ .hgeAccessAlert .hgeQuranCard{top:6%;right:2%;bottom:auto;width:58%;padding:10px;border-radius:15px}
+ .hgeAccessAlert .hgeQuranSecondary{top:auto;bottom:10%;left:3%;right:auto;width:56%;padding:9px}
+ .hgeAccessAlert .hgeArabic{font-size:clamp(16px,4.4vw,21px);line-height:1.38}
+ .hgeAccessAlert .hgeTranslation{font-size:11px;line-height:1.26}
+ .hgeAccessAlert .hgeQuranCard>span{font-size:8px;letter-spacing:.06em}
+ .hgeAccessAlert .hgeQuranCard>small{font-size:8px}
+ .hgeAccessAlert .hgePhotoCredit{font-size:8px;right:7px;bottom:6px}
+ .hgeAccessAlert .hgeSlideDots{bottom:11px;left:13px}
+ .hgeAccessHighlights{gap:5px;margin:9px -3px 0}
+ .hgeAccessHighlights span{font-size:9px;padding:6px 9px}
+ .hgeAccessAlert .hgeDecisions>button{min-height:48px;font-size:12px}
+ .hgeTapCount{min-width:19px;height:19px;font-size:10px}
+}
+@media(max-width:360px){
+ .hgeAccessAlert .hgeQuranCard{width:60%}
+ .hgeAccessAlert .hgeQuranSecondary{width:58%}
+ .hgeAccessAlert .hgeDecisions{gap:6px}
+ .hgeAccessAlert .hgeDecisions>button{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){
+ .hgeAccessAlert .hgeSlide{transition:none}
+ .hgeAccessAlert .hgeTapCount{animation:none}
+}
+@media(forced-colors:active){
+ .hgeAccessAlert .hgeYes,.hgeAccessAlert .hgeYesConfirmed,
+ .hgeAccessAlert .hgeNo,.hgeAccessAlert .hgeNoConfirmed,
+ .hgeAccessAlert .hgeTapCount{forced-color-adjust:auto;background:ButtonFace!important;color:ButtonText!important;border:1px solid ButtonText!important}
+}
