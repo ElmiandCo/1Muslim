@@ -48,7 +48,8 @@ test("reset stops existing audio and clears only this presentation on both Home 
  assert.match(layer,/stopVerseRecitation\(\);setGridOpen\(false\);setVideoPlaying\(false\)/);
  assert.match(layer,/setClearedKey\(presentationKey\)/);
  assert.match(member,/onReset=\{\(\)=>\{/);
- assert.match(member,/stopRecognition\(\);stopAudio\(\);homeImageReply.current=null/);
+ assert.match(member,/stopAudio\(\);homeImageReply.current=null/);
+ assert.doesNotMatch(member,/stopRecognition\(\);stopAudio\(\);homeImageReply.current=null/);
  assert.match(member,/setHomeStoryboard\(null\);setCardReply\(null\);setRequest\(null\)/);
  assert.match(guest,/stop\(\);lastLine.current=null;setLine\(null\);setStoryboard\(null\)/);
  assert.match(stack,/onReset=\{requestPresentationReset\}/);
