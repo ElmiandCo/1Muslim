@@ -26,6 +26,7 @@ export default function HudHudCinematicAssetStage({
  const [phase,setPhase]=useState<"enter"|"exit"|"hold">("hold");
  const [reduceMotion,setReduceMotion]=useState(false);
  const [blocked,setBlocked]=useState(false);
+ const [pageVisible,setPageVisible]=useState(true);
  const current=useRef<HudHudCinematicAsset|null>(null);
  const video=useRef<HTMLVideoElement|null>(null);
  const completed=useRef(0);
@@ -37,10 +38,19 @@ export default function HudHudCinematicAssetStage({
   update();query.addEventListener?.("change",update);
   return()=>query.removeEventListener?.("change",update);
  },[]);
+ // Never burn animation loops in a hidden tab or resume after opt-out.
+ useEffect(()=>{
+  const update=()=>setPageVisible(!document.hidden);
+  update();
+  document.addEventListener("visibilitychange",update);
+  return()=>document.removeEventListener("visibilitychange",update);
+ },[]);
  const allowed=(!noImages&&hudHudCinematicCueMatches(scene,spokenCueId))?scene:null;
  useEffect(()=>{
   const next=allowed;
-  if(next?.id===current.current?.id&&next?.cueId===current.current?.cueId)return;
+  // Stable IDs can be reused with a newly resolved source. Swap that source.
+  if(next?.id===current.current?.id&&next?.cueId===current.current?.cueId&&
+   next?.src===current.current?.src)return;
   let cancelled=false;
   // Fade outgoing item to WHITE before installing incoming media: one layer.
   setPhase("exit");
@@ -57,13 +67,13 @@ export default function HudHudCinematicAssetStage({
  useEffect(()=>{
   const element=video.current;
   if(!element)return;
-  if(paused||reduceMotion){element.pause();return;}
+  if(paused||reduceMotion||!pageVisible){element.pause();return;}
   const pending=element.play();
   if(pending&&typeof pending.catch==="function")pending.catch(()=>setBlocked(true));
- },[visible?.id,visible?.src,paused,reduceMotion]);
+ },[visible?.id,visible?.src,paused,reduceMotion,pageVisible]);
  const onEnded=()=>{
   const item=current.current,element=video.current;
-  if(!item||item.kind!=="gif-video"||!element)return;
+  if(!item||item.kind!=="gif-video"||!element||paused||!pageVisible)return;
   completed.current+=1;
   if(completed.current>=hudHudCinematicLoopCount(item)){
    element.pause();onDone.current?.(item.id);return;
