@@ -49,3 +49,14 @@
   scroll-behavior:auto!important;transition:none!important;
  }
 }
+
+/* Invisible but keyboard-accessible tap-through on a VERIFIED single photo.
+ * Shown only after the narrated request completes, never over thumbnails. */
+.shcPhotoFloat .shcRequestedPhotoTap{
+ position:absolute;inset:0 0 32px;z-index:28;display:block;
+ padding:0;border:0;background:transparent!important;cursor:help;
+ pointer-events:auto!important;touch-action:manipulation;
+}
+.shcPhotoFloat .shcRequestedPhotoTap:focus-visible{
+ outline:4px solid #d7ac2c;outline-offset:-6px;
+}
