@@ -402,6 +402,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const askMicPermission=async()=>{
   if(!navigator.mediaDevices?.getUserMedia){setMicPermission("unsupported");setVoiceError("Microphone unavailable. Tap to retry.");return false}
   try{
+   // Existing grants are sufficient. Don't acquire and immediately release
+   // a throwaway audio track at every Home mount or slide transition.
+   const grant=await navigator.permissions?.query({name:"microphone" as PermissionName}).catch(()=>null);
+   if(grant?.state==="granted"){
+    setMicPermission("granted");setVoiceError("");return true;
+   }
    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
    stream.getTracks().forEach(track=>track.stop());
    setMicPermission("granted");setVoiceError("");return true;
