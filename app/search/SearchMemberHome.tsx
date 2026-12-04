@@ -953,14 +953,20 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     if(spoken.trim())finishRecognized();
     setLiveTranscript("");
    };
-   rec.start();recognition.current=rec;setListening(true);setVoiceError("");
-  }catch{setMicPermission("needs-tap");setVoiceError("Tap the microphone to resume listening.");}
+   // Claim the recognizer before Safari may synchronously deliver callbacks.
+   // Otherwise a second recognizer can start while the first is opening.
+   recognition.current=rec;rec.start();setListening(true);setVoiceError("");
+  }catch{recognition.current=null;setListening(false);setMicPermission("needs-tap");setVoiceError("Tap the microphone to resume listening.");}
  };
  useEffect(()=>{
-  if(!autoMicEnabled||!member||paused||nameEditor||!pageVisible||micPermission!=="granted"||listening||document.hidden)return;
+  // Only ONE recognizer may own iOS audio input. While the voice player is
+  // speaking/preparing or the film is running, barge-in owns mic recovery;
+  // never start a second foreground recognizer over that live session.
+  if(!autoMicEnabled||!member||paused||nameEditor||!pageVisible||micPermission!=="granted"||listening||document.hidden||
+   speechPending||speaking||Boolean(homeStoryboard?.playing))return;
   const timer=setTimeout(startRecognition,550);
   return()=>clearTimeout(timer);
- },[autoMicEnabled,member?.id,paused,nameEditor,pageVisible,micPermission,listening]);
+ },[autoMicEnabled,member?.id,paused,nameEditor,pageVisible,micPermission,listening,speechPending,speaking,homeStoryboard?.playing]);
  const enableFirstVisitSound=()=>{
   // Must run synchronously in the click handler: awaiting promises first
   // loses transient user activation on iPhone Safari.
@@ -1150,7 +1156,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    >
    {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
    {!createdImage&&<SearchHudHudCardStack line={cardReply} privateConversation={request?.mode==="chat"} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} errorMessage={answerFailure} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening}
-     preparing={thinking} night={night} editorial introPermissionReady={micPermission!=="checking"||!autoMicEnabled}
+     preparing={thinking} voicePending={speechPending} night={night} editorial forceCommandCenter introPermissionReady={micPermission!=="checking"||!autoMicEnabled}
      question={request?.mode==="chat"?"":thinking&&cardReply?presentationQuestion:request?.query||""}
      onPause={toggleHomeStory} playbackPaused={storyPaused} onStopForReset={()=>{stopAudio()}} onDescribeMedia={description=>say(description)}
       onIdlePhotoQuery={topic=>runQuestion(topic,"hudhud")}
