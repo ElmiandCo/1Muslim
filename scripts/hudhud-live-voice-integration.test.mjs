@@ -48,3 +48,16 @@ test("verified image storyboard never says 'Here is whale' or 'Here is photos'",
  assert.equal(hudHudNaturalMediaIntro("featured","whale"),"Here's a photo of a whale.");
  assert.equal(hudHudNaturalMediaIntro("gallery","photos of cats"),"Here are photos of cats.");
 });
+
+test("member TTS yields at a sentence boundary, but urgent stop stays immediate",()=>{
+ const home=read("app/search/SearchMemberHome.tsx");
+ assert.match(home,/queuedVoiceTurn=useRef/);
+ assert.match(home,/hudHudSpokenSentenceEnded\(spokenText,spokenOffset\)/);
+ assert.match(home,/yieldWhenSentenceEnds\(continuous\.text,char\)/);
+ assert.match(home,/yieldWhenSentenceEnds\(scene\.narration,char\)/);
+ assert.match(home,/if\(flushQueuedVoice\(\)\)return/);
+ assert.match(home,/const mode=decision\.kind==="chat"\?"chat":"hudhud"/);
+ assert.match(home,/speechActive\.current&&hudHudVoiceFloorAction\(raw\)==="finish-sentence"/);
+ assert.match(home,/hudHudVoiceFloorAction\(spoken\)==="yield-now"/);
+ assert.doesNotMatch(home,/speechActive\.current&&decision\.kind!=="idle"/);
+});
