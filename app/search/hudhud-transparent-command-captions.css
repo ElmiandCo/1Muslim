@@ -1,0 +1,256 @@
+/* HudHud visual confirmation and compact speech — scoped to the ONE existing
+ * guest/member Search Home Command Center. No new panel, layout reposition,
+ * pricing, photo, or Explore changes. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock,
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcVoiceEntrance,
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcVoiceFloat,
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCommandCopy,
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcInlineSpeech,
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcVisualConfirmation,
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcKeyPassages {
+ background:transparent!important;
+ background-image:none!important;
+ border-color:transparent!important;
+ box-shadow:none!important;
+ -webkit-backdrop-filter:none!important;
+ backdrop-filter:none!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcVoiceFloat{
+ color:#253f36!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeakerUser p,
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcInlineSpeech.shcSpeakerUser p{
+ color:#1169aa!important;
+ font-size:clamp(27px,7.2vw,36px)!important;
+ font-weight:690!important;
+ line-height:1.34!important;
+ letter-spacing:-.032em!important;
+ white-space:pre-wrap!important;
+ overflow-wrap:anywhere!important;
+ text-align:start!important;
+ margin:.25em 0!important;
+ -webkit-line-clamp:unset!important;
+ display:block!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeakerUser .shcInlineSpeechLabel{
+ font-size:clamp(15px,3.7vw,19px)!important;
+ font-weight:720!important;
+ color:#167bbd!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcInlineSpeech[data-speech-retained="true"]{
+ animation:hudhudUserCaptionExit .84s ease-in 4.1s both;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcVisualConfirmation,
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcLiveCaption{
+ text-align:center!important;
+ min-height:2.4em;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcVisualConfirmation .shcInlineSpeechLabel{
+ display:block;
+ text-align:center;
+ font-size:clamp(16px,3.9vw,19px)!important;
+ font-weight:740!important;
+ color:#147a4b!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcVisualConfirmation p,
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcLiveNarratedText{
+ color:#136c46!important;
+ font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;
+ font-size:clamp(29px,7vw,38px)!important;
+ line-height:1.3!important;
+ font-weight:730!important;
+ text-align:center!important;
+ letter-spacing:-.028em!important;
+ white-space:pre-wrap!important;
+ overflow-wrap:anywhere!important;
+ display:block!important;
+ -webkit-line-clamp:unset!important;
+ margin:.28em 0!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpokenPhrase{
+ display:inline-block;
+ min-width:1ch;
+ animation:hudhudTwoWordFade 1.05s ease-in-out both!important;
+ will-change:opacity;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcLiveCaption .shcSlideDeparting{
+ display:none!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCommandCopy{
+ flex:1 1 auto!important;min-height:0!important;max-height:100%!important;
+ overflow-x:hidden!important;overflow-y:auto!important;
+ overscroll-behavior:contain;
+}
+@keyframes hudhudTwoWordFade{
+ 0%{opacity:.12;transform:translateY(5px)}
+ 17%{opacity:1;transform:translateY(0)}
+ 70%{opacity:1;transform:translateY(0)}
+ 100%{opacity:0;transform:translateY(-4px)}
+}
+@keyframes hudhudUserCaptionExit{
+ 0%,82%{opacity:1}
+ 100%{opacity:0}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpokenPhrase,
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeechRetained{
+  animation:none!important;transform:none!important;opacity:1!important;
+  will-change:auto;
+ }
+}
+@media(forced-colors:active){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcVisualConfirmation p,
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcLiveNarratedText,
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcSpeakerUser p,
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcInlineSpeechLabel{
+  color:CanvasText!important;
+ }
+}
+
+/* Override legacy white and blue-backed Command Center declarations with
+   higher specificity, leaving the actual photograph and membership cards alone. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcStack[data-command-center="true"] .shcVoiceFloat,
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcStack[data-command-center="true"] .shcCommandCopy,
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcStack[data-command-center="true"] .shcInlineSpeech.shcSpeakerUser{
+ background:transparent!important;background-image:none!important;
+ border-color:transparent!important;box-shadow:none!important;
+ -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcStack[data-command-center="true"] .shcInlineSpeech.shcSpeakerUser p,
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcStack[data-command-center="true"] .shcInlineSpeech.shcSpeakerUser .shcInlineSpeechLabel{
+ color:#1169aa!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcStableRoot[data-live-captions="true"] .shcLiveNarratedText{
+ color:#136c46!important;
+}
+
+
+/* Owner Dec 4 screenshot — permanent large Messenger-style Command Center.
+   The outer white card NEVER collapses when captions go idle or narration resets.
+   Everything below (including Explore) still flows downward as ordinary DOM.
+   Only this existing dock is sized; no hero, tier, or photo selector. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock{
+ display:flex!important;flex-direction:column!important;
+ position:relative!important;
+ width:100%!important;
+ height:max(var(--shc-command-height, 218px), clamp(355px,43svh,495px))!important;
+ min-height:355px!important;max-height:none!important;
+ flex:0 0 auto!important;overflow:hidden!important;
+ margin:9px auto 12px!important;
+ transition:none!important; /* word changes may NEVER resize this container */
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock>.shcVoiceEntrance{
+ display:flex!important;flex-direction:column!important;
+ position:relative!important;inset:auto!important;
+ width:100%!important;height:100%!important;
+ min-height:0!important;max-height:none!important;
+ flex:1 1 auto!important;
+ opacity:1!important;transform:none!important;
+ animation:none!important;
+ pointer-events:auto!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock>.shcVoiceEntrance>.shcVoiceFloat{
+ display:flex!important;flex-direction:column!important;
+ box-sizing:border-box!important;
+ width:100%!important;height:100%!important;min-height:0!important;
+ border:1px solid rgba(205,222,227,.66)!important;
+ border-radius:24px!important;
+ background:rgba(255,255,255,.96)!important;
+ box-shadow:0 4px 22px rgba(20,50,58,.035)!important;
+ -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+ overflow:hidden!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcVoiceHeading{
+ flex:0 0 auto!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCommandCopy{
+ box-sizing:border-box!important;
+ flex:1 1 auto!important;min-height:0!important;max-height:100%!important;
+ display:flex!important;flex-direction:column!important;
+ gap:12px!important;
+ padding:8px 5px 12px!important;
+ overflow-x:hidden!important;overflow-y:auto!important;
+ overscroll-behavior:contain;
+ -webkit-overflow-scrolling:touch;
+ scrollbar-width:thin;
+}
+/* Messenger-inspired conversation: each actual speaker gets an individual
+   restrained tint/alignment INSIDE the unchanged white Command Center. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcInlineSpeech[data-messenger-speaker="user"]{
+ align-self:flex-end!important;
+ box-sizing:border-box!important;
+ max-width:min(96%,660px)!important;
+ padding:14px 16px!important;
+ border-radius:23px 23px 9px 23px!important;
+ border:1px solid rgba(40,126,202,.12)!important;
+ background:rgba(35,137,221,.075)!important;
+ box-shadow:none!important;
+ text-align:left!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock :is(.shcLiveCaption,.shcVisualConfirmation)[data-messenger-speaker="hudhud"]{
+ align-self:flex-start!important;
+ box-sizing:border-box!important;
+ width:auto!important;max-width:min(95%,665px)!important;
+ padding:12px 16px!important;
+ border:1px solid rgba(28,133,78,.11)!important;
+ border-radius:23px 23px 23px 9px!important;
+ background:rgba(33,148,83,.055)!important;
+ box-shadow:none!important;
+ text-align:center!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcVisualConfirmation .shcInlineSpeechLabel{
+ text-align:center!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcMessengerWord{
+ display:inline!important;
+ white-space:pre-wrap!important;
+ animation:shcMessengerWordTrail 5s ease-in-out both!important;
+}
+@keyframes shcMessengerWordTrail{
+ 0%{opacity:0}
+ 10%,62%{opacity:1}
+ 100%{opacity:0}
+}
+@media(max-width:650px){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock{
+  min-height:355px!important;
+  height:max(var(--shc-command-height, 218px), clamp(355px,43svh,465px))!important;
+ }
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcInlineSpeech[data-messenger-speaker="user"]{
+  max-width:97%!important;
+  padding:11px 13px!important;
+ }
+ .smhPage.smhEditorialFit .shcRestoredCommandDock :is(.shcLiveCaption,.shcVisualConfirmation)[data-messenger-speaker="hudhud"]{
+  max-width:97%!important;
+  padding:10px 13px!important;
+ }
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcMessengerWord{
+  animation:none!important;opacity:1!important;
+ }
+}
+@media(forced-colors:active){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock>.shcVoiceEntrance>.shcVoiceFloat{
+  background:Canvas!important;border:1px solid CanvasText!important;
+ }
+ .smhPage.smhEditorialFit .shcRestoredCommandDock :is(.shcInlineSpeech[data-messenger-speaker="user"],.shcLiveCaption[data-messenger-speaker="hudhud"],.shcVisualConfirmation[data-messenger-speaker="hudhud"]){
+  background:Canvas!important;border-color:CanvasText!important;
+ }
+}
+
+/* Dec 4 owner instruction: delete ONLY the secondary "NEXT SCENES" image
+   preview rail under the main Home picture. The movie transport is unrelated:
+   leave .hldSlideNavigator, pause/play/swipe controls and fade behavior alone.
+   The film director may still queue and advance sourced images internally. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:has(.hldDeck:is([data-media="none"],[data-media="photo"],[data-media="topic"],[data-media="generated"])){
+ --shc-filmstrip-space:64px!important; /* reclaim deleted 200px rail, preserve hero height */
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"][data-presenting="true"][data-command-passage="true"]>.shcStoryOverlay .hldDeck[data-static-home-media="true"]:is([data-media="photo"],[data-media="topic"],[data-media="generated"]) .hldText{
+ display:none!important;visibility:hidden!important;pointer-events:none!important;
+}
+@media(max-width:650px){
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:has(.hldDeck:is([data-media="none"],[data-media="photo"],[data-media="topic"],[data-media="generated"])){
+  --shc-filmstrip-space:62px!important;
+ }
+}

@@ -1212,7 +1212,7 @@ export default function HudHudLayeredPresentation({
     {scene?.kind==="hadith"&&<small className="hldSource">{scene.hadith.collection} {scene.hadith.number}</small>}
     <p>{displayText?(spokenChars>0?<><mark>{displayText.slice(0,spokenChars)}</mark>{displayText.slice(spokenChars)}</>:displayText):"Your answer is being prepared."}</p>
     {!verseData&&!qibla&&!map&&!videoMode&&
-     (staticHomeMedia?upcomingSlidePreviews.length>0:inlinePhotos.length>0)&&
+     (!staticHomeMedia&&inlinePhotos.length>0)&&
      <div className="hldInlinePhotoSection"
       aria-label={staticHomeMedia?"Browse HudHud’s next ten sourced photo choices":"Choose a real sourced photo to display behind HudHud"}>
       {staticHomeMedia&&<small className="hldPreviewCount" aria-label={"Photo preview rail has "+upcomingSlidePreviews.length+" sourced images"}>

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
-import ts from "typescript";
 import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
 const {hudHudImageTopics}=hudHudMediaTestModules().subject;
 const places=hudHudMediaTestModules().places;
@@ -9,15 +8,11 @@ const publicTopics=hudHudMediaTestModules().publicTopics;
 const visualTrack=hudHudMediaTestModules().visualTrack;
 const openVisual=hudHudMediaTestModules().openVisual;
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
-// Execute the actual TypeScript planner using TypeScript's checked CommonJS
-// transpilation; the Next.js source intentionally uses extensionless imports.
-const compiled=ts.transpileModule(read("app/lib/hudhud-media-director.ts"),{
- compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}
-}).outputText;
-const mediaModule={exports:{}};
-new Function("module","exports","require",compiled)(mediaModule,mediaModule.exports,
- name=>{if(name==="./hudhud-image-subject")return {hudHudImageTopics};if(name==="./hudhud-scene-topics")return hudHudMediaTestModules().sceneTopics;if(name==="./hudhud-visual-places")return places;if(name==="./hudhud-public-scene-topics")return publicTopics;if(name==="./hudhud-visual-keyword-timeline")return visualTrack;if(name==="./hudhud-open-visual-intent")return openVisual;throw new Error(name)});
-const {planHudHudMedia,describeHudHudMedia}=mediaModule.exports;
+// The allowlisted TypeScript test loader resolves every genuine production
+// media-director dependency, including the existing family-safety module.
+// This executes the real planner, not a mock or bypassed safety decision.
+const {planHudHudMedia,describeHudHudMedia}=hudHudMediaTestModules().director;
+
 
 test("HudHud decides how many real images are useful per subject and answer",()=>{
  const one=planHudHudMedia("Why do cats purr?","Cats purr for many reasons.");
@@ -87,7 +82,8 @@ test("Shared HudHud screen has source counts, three-photo gallery, media descrip
  assert.match(style,/\.hldCornerBird/);
  assert.match(style,/\.hldTripleGallery/);
  assert.match(style,/\.hldMediaInfo/);
- assert.match(imageHook,/imageLimit=Math\.min\(30,Math\.max\(decision\.photoTarget,shared\.length,1\)\)/);
+ assert.match(imageHook,/imageLimit=Math\.min\(30,Math\.max\(decision\.photoTarget,minimumImageTarget,shared\.length,/);
+ assert.match(imageHook,/facets\.length\?10:1/);
  assert.match(search,/\/api\/hudhud\/approved-videos/);
  assert.match(route,/\.eq\("status","approved"\)/);
  assert.match(route,/safesearch","strict"/);

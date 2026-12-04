@@ -43,7 +43,7 @@ test("visible transcript remains bounded without persisting or HTML rendering",(
 test("guest voice works in the same HudHud Command Center without a second text field",()=>{
  const home=file("app/search/SearchGuestHudHudHome.tsx");
  const card=file("app/search/SearchHudHudCardStack.tsx");
- assert.match(home,/<SearchHudHudCardStack line=\{line\} privateConversation=\{isPersonalChat\} question=\{!isPersonalChat/);
+ assert.match(home,/<SearchHudHudCardStack line=\{line\} freeLimitReached=\{freeLimitReached\} privateConversation=\{isPersonalChat\} question=\{!isPersonalChat/);
  assert.match(home,/dictation\.caption\.secondWait/);
  assert.match(home,/liveTranscript=\{dictation\.caption\.visible\?dictation\.caption\.text:""\}/);
  assert.match(home,/onCommandCenterTap=\{\(\)=>\{if\(speaking\|\|storyboard\?\.playing\)stop\(\);if\(!dictation\.active\)dictation\.toggle\(\)\}\}/);

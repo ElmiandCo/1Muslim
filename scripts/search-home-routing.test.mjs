@@ -487,7 +487,7 @@ test("member Home shows one Say anything menu and retains the live green pause b
  assert.match(home,/<HudHudHeardReview compactHomeMenu listening=\{listening\|\|bargeInActive\}/);
  assert.match(home,/onToggleMic=\{\(\)=>\{/);
  assert.match(home,/onToggleVoice=\{toggleVoice\}/);
- assert.match(home,/\{listening&&<div className=\{"smhVoiceLine smhVoiceLineListening/);
+ assert.ok(home.includes('{(listening||(autoMicEnabled&&micPermission==="granted"&&!paused&&pageVisible))&&<div'),"keep green listening controls for permitted or active mic");
  assert.match(home,/className="smhListening smhListenControl" type="button" onClick=\{toggleMic\}/);
  assert.match(home,/aria-label="Pause HudHud microphone listening"/);
  assert.doesNotMatch(home,/<button className="smhResumeListening"|SearchHudHudIdleHint/);
@@ -606,7 +606,7 @@ test("Search Home removes only the two green floating listening captions",()=>{
  assert.match(home,/className=\{"smhVoiceLine smhVoiceLineListening smhListenPhase"/);
  assert.match(home,/aria-label="Pause HudHud microphone listening"/);
  assert.match(home,/className="smhHeardRow"/);
- assert.match(home,/setLiveTranscript\(fresh\)/);
+ assert.match(home,/setLiveTranscript\(spoken\)/);
  assert.match(home,/liveTranscript=\{liveTranscript\}/);
  assert.match(home,/onSubmit=\{submit\}/);
  assert.match(styles,/smhSubtleQueryReady/);
