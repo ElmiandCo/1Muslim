@@ -663,7 +663,6 @@ export default function SearchHudHudCardStack({
    },1150);
   }
   previousCinema.current={key:cinemaKey,phrase:cinematic.phrase,motion:cinematic.motion};
-  return()=>{};
  },[liveCaption,cinemaKey,cinematic.phrase,cinematic.motion,resetFading]);
  useEffect(()=>()=>{if(outgoingCinemaTimer.current!==null)window.clearTimeout(outgoingCinemaTimer.current)},[]);
  const frozenCaptionPhrase=useRef(captionPhrase);
@@ -836,6 +835,7 @@ export default function SearchHudHudCardStack({
           <span key={cinemaKey} ref={narratedWord}
            className="shcSpokenPhrase shcCinemaNow" data-words={cinematic.words}
            data-density={cinematic.density} data-motion={cinematic.motion}
+           data-finished={captionFinished?"true":"false"}
            aria-hidden="true">{resetFading?renderedCaptionPhrase:cinematic.phrase}</span>
          </span>
          <span className="shcCommandResizeSr">{displayNarration}</span>
