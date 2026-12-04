@@ -40,7 +40,8 @@ test("browser topic images warm in parallel without sending full member speech",
  const hook=read("app/search/useHudHudTopicImages.ts");
  assert.match(hook,/const subjects=blockedMedia\|\|noWebPhotos\|\|skipWeb\?\[\]:/);
  assert.match(hook,/facets\.map\(item=>item\.query\)/);
- assert.match(hook,/const skipWeb=Boolean\(curated\.length\|\|\(hasVerifiedImages&&!multipleBeats\)\)/);
+ assert.match(hook,/const skipWeb=Boolean\(curated\.length\|\|/);
+ assert.match(hook,/hasVerifiedImages&&!multipleBeats&&minimumImageTarget<=3/);
  assert.match(hook,/useHomeSourcedPhotos\(question\)/);
  assert.match(hook,/encodeURIComponent\(subject\)/);
  assert.doesNotMatch(hook,/encodeURIComponent\(question\)/);
@@ -60,7 +61,7 @@ test("search focus and incidental taps preserve dictated words, with long-pause 
  assert.match(home,/visualTurn\?Math\.max\(1200,plan\.silenceMs\)/);
  assert.match(home,/plan\.silenceMs\+\(allFinal\?0:500\)/);
  assert.doesNotMatch(home,/try\{rec\.stop\(\)\}catch\{\}/);
- assert.match(full,/hasFinal\?1400:1950/);
+ assert.match(full,/hudHudWordCount\(normalized\)>=HUDHUD_MAX_INPUT_WORDS\?80:hasFinal\?1250:1800/);
  assert.doesNotMatch(home,/onPointerDown=\{event=>\{[\s\S]{0,280}stopRecognition\(\);setSearch\(""/);
  assert.doesNotMatch(full,/onFocus=\{\(\)=>\{setFocused\(true\);stopVoice\(true\)/);
 });
