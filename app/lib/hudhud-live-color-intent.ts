@@ -32,18 +32,18 @@ function asCue(name:string,source:HudHudColorCue["source"]):HudHudColorCue|null{
  return {name:key,hex:HUDHUD_NAMED_COLORS[key],source};
 }
 export function hudHudLiveColorCue(raw:string):HudHudColorCue|null{
- const trimmed=raw.toLowerCase().replace(/\\s+/gu," ").trim().slice(0,400)
+ const trimmed=raw.toLowerCase().replace(/\s+/gu," ").trim().slice(0,400)
   .replace(/[.!?]+$/,"");
  if(!trimmed)return null;
  // Repeating the same color is an intentional streaming request;
  // a running list of standalone color names shows the latest one.
- const standaloneParts=trimmed.split(/[\\s,;]+/).filter(Boolean);
+ const standaloneParts=trimmed.split(/[\s,;]+/).filter(Boolean);
  if(standaloneParts.length>0&&standaloneParts.length<=20&&
   standaloneParts.every(word=>valid.has(word))){
   return asCue(standaloneParts.at(-1)!,"standalone");
  }
  // Explicit directives may arrive as several independent clauses.
- const phrases=trimmed.split(/(?:[,;]+|\\s+then\\s+|(?=\\bshow me\\b))/gi).map(v=>v.trim()).filter(Boolean);
+ const phrases=trimmed.split(/(?:[,;]+|\s+then\s+|(?=\bshow me\b))/gi).map(v=>v.trim()).filter(Boolean);
  for(let i=phrases.length-1;i>=0;i--){
   const phrase=phrases[i];
   const match=explicitColor.exec(phrase)||namedColor.exec(phrase);
