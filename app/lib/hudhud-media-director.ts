@@ -1,4 +1,5 @@
 import {hudHudImageTopics} from "./hudhud-image-subject";
+import {hudHudConversationNeedsNoWebPhotos} from "./hudhud-family-visual-safety.ts";
 import {hudHudOpenPhotoTopics} from "./hudhud-open-visual-intent";
 import {hudHudPublicMediaSubject} from "./hudhud-scene-topics";
 import {hudHudVerifiedPlaceSubject,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
@@ -19,7 +20,8 @@ export type HudHudMediaPlan={
  * unrelated media or claim a video exists before it's been checked.
  */
 export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
- const noImages=/\b(?:no\s+(?:images?|photos?|pictures?)|text[- ]only|without\s+(?:images?|photos?|pictures?))\b/i.test(question);
+ const noImages=hudHudConversationNeedsNoWebPhotos(question)||
+  /\b(?:no\s+(?:images?|photos?|pictures?)|text[- ]only|without\s+(?:images?|photos?|pictures?))\b/i.test(question);
  const exactVerse=/\b(?:recite|quote)\b.*\b(?:verse|ayah|surah|qur.?an)\b/i.test(question);
  const privateInfo=/\b(?:private|confidential|password|account\s+(?:number|details)|medical\s+records?)\b/i.test(question);
  const original=noImages||privateInfo?[]:hudHudImageTopics(question,answer);

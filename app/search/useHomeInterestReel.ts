@@ -3,9 +3,12 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import {buildInterestReel,emptyInterestMemory,noteInterestSearch,noteInterestSlide,parseInterestMemory,
  type InterestMemory,type InterestSlide,type SearchImage} from "./home-interest-engine";
 import {HOME_GALLERY_PHOTOS,galleryPhotosFromSource,safeGalleryUrl} from "./search-home-gallery-data";
+import {hudHudFamilyPhotoMetadataAllowed} from "../lib/hudhud-family-visual-safety.ts";
 
-const STORE_PREFIX="1muslim:home:private-interests:v1:";
-const CACHE_PREFIX="1muslim:home:interest-photos:v1:";
+// V2 drops legacy watched-image metadata that predates pixel moderation.
+const STORE_PREFIX="1muslim:home:private-interests:v2:";
+// V2 prevents display of old unmoderated browser photo caches.
+const CACHE_PREFIX="1muslim:home:interest-photos:v2:";
 const PHOTO_CACHE_MS=8*60*60*1000;
 const isEnabled=(scope:string)=>scope==="guest-home"||scope.startsWith("member:");
 const accountStorage=(scope:string):Storage|null=>{
@@ -30,7 +33,8 @@ function readPhotoCache(scope:string):Record<string,SearchImage[]>{
   const filtered:Record<string,SearchImage[]>={};
   for(const [query,photos] of Object.entries(data.photos).slice(0,8)){
    if(!Array.isArray(photos))continue;
-   filtered[query]=photos.filter(p=>p&&safeGalleryUrl(p.imageUrl)&&safeGalleryUrl(p.pageUrl)).slice(0,5);
+   filtered[query]=photos.filter(p=>p&&hudHudFamilyPhotoMetadataAllowed(p)&&
+    safeGalleryUrl(p.imageUrl)&&safeGalleryUrl(p.pageUrl)).slice(0,5);
   }
   return filtered;
  }catch{return {}}
