@@ -8,6 +8,9 @@ on:
       - app/search/SearchMemberHome.tsx
       - app/search/SearchGuestHudHudHome.tsx
       - app/search/hudhud-live-voice-command.css
+      - app/search/home-search-composer.ts
+      - app/search/search-home-autogrow.css
+      - scripts/hudhud-search-autogrow-delivery.test.mjs
       - app/lib/hudhud-storyboard.ts
       - app/components/HudHudLiveColorStage.tsx
       - scripts/hudhud-live-color-intent.test.mjs
@@ -24,4 +27,4 @@ jobs:
         with:
           node-version: '22'
       - name: Validate actual Search Home voice/color mount and guard rails
-        run: node --experimental-strip-types --test scripts/hudhud-live-voice-integration.test.mjs scripts/hudhud-live-color-intent.test.mjs scripts/hudhud-natural-voice-guidance.test.mjs
+        run: node --experimental-strip-types --test scripts/hudhud-live-voice-integration.test.mjs scripts/hudhud-live-color-intent.test.mjs scripts/hudhud-natural-voice-guidance.test.mjs scripts/hudhud-search-autogrow-delivery.test.mjs
