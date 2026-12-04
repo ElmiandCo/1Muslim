@@ -100,3 +100,32 @@ test("clearing a session invalidates old callbacks and leaves no pending data",(
  assert.equal(engine.submitAfterSilence("u1").kind,"ignore");
  assert.equal(engine.receive({id:"u2",text:"Submit this",final:true}).kind,"ignore");
 });
+
+test("late ASR final from abandoned Higgs request cannot replace newer topic",()=>{
+ const engine=createHudHudVoiceTurnCoordinator();
+ const first=engine.receive({id:"old-topic",text:"Show me photos of Higgs boson",final:false});
+ const next=engine.receive({id:"new-topic",text:"Show me pictures of whales",final:false});
+ assert.equal(first.kind,"preview");
+ assert.equal(next.kind,"preview");
+ assert.equal(engine.receive({id:"old-topic",text:"Show me photos of Higgs boson",final:true}).kind,"ignore");
+ const accepted=engine.receive({id:"new-topic",text:"Show me pictures of whales",final:true});
+ assert.equal(accepted.kind,"submit");
+ assert.equal(accepted.query,"Show me pictures of whales");
+});
+test("a late final cannot re-open a draft after the owner explicitly says submit this",()=>{
+ const engine=createHudHudVoiceTurnCoordinator({autoSubmit:false});
+ assert.equal(engine.receive({id:"draft",text:"Show me photos of Jupiter",final:false}).kind,"preview");
+ assert.equal(engine.receive({id:"submit",text:"Submit this",final:true}).kind,"submit");
+ assert.equal(engine.receive({id:"draft",text:"Show me photos of Jupiter",final:true}).kind,"ignore");
+});
+test("duplicate wake/control results do not retrigger a stop or consume a turn",()=>{
+ const engine=createHudHudVoiceTurnCoordinator();
+ const stop=engine.receive({id:"w1",text:"wait wait",final:false});
+ const repeat=engine.receive({id:"w1",text:"wait wait",final:true});
+ assert.equal(stop.kind,"interrupt");
+ assert.equal(repeat.kind,"ignore");
+ assert.equal(engine.isCurrentGeneration(stop.generation),true);
+ const newQuery=engine.receive({id:"w1",text:"wait wait, show me photos of the moon",final:true});
+ assert.equal(newQuery.kind,"submit");
+ assert.equal(newQuery.query,"show me photos of the moon");
+});
