@@ -49,6 +49,11 @@ export function hudHudVoiceSearchQuery(raw:string):string{
  // A bare "submit this" cannot be resolved without an actual pending query.
  spoken=spoken.replace(/^(?:submit|send)(?:\s+(?:this|it|that))?(?:\s*[:.,!?-]\s*|\s+(?=(?:show|tell|find|search|what|why|how|explain|photos?|pictures?|images?|videos?)\b))(?=\S)/i,"").trim();
  if(/^(?:(?:submit|send|search)(?:\s+(?:this|it|that|now|my\s+(?:question|query)))?)$/i.test(spoken))return "";
+ // Explicitly switching away from an old topic resets its interpretation,
+ // including cases where the user names a longer subject rather than asks
+ // a grammatical question. Do not treat arbitrary rambling as a topic.
+ const subjectSwitch=/^(?:(?:let'?s\s+)?(?:move|moving)\s+on\s+to\s+|(?:switch|change)\s+(?:the\s+)?(?:topic|subject)\s+to\s+|switch\s+to\s+|new\s+topic(?:\s+is)?[:\s]+)/i;
+ const switchedSubject=subjectSwitch.test(spoken);
  // Abandon the previous subject when a user explicitly says they moved on.
  spoken=spoken.replace(/^(?:(?:forget\s+(?:that|it|the\s+(?:last|old|previous)\s+topic|[^.!?]{2,80})|i(?:'m|\s+am)\s+done\s+with\s+[^.!?]{2,80})[.!?,;:\s]+|(?:let'?s\s+)?(?:move|moving)\s+on\s+to\s+|(?:switch|change)\s+(?:the\s+)?(?:topic|subject)\s+to\s+|switch\s+to\s+|new\s+topic(?:\s+is)?[:\s]+|now[,\s]+)+/i,"").trim();
  spoken=spoken.replace(/^now[,\s]+(?=(?:show|tell|explain|search|find|what|why|how|photos?|pictures?|images?)\b)/i,"").trim();
@@ -81,6 +86,8 @@ export function hudHudVoiceSearchQuery(raw:string):string{
   const shortIntent=/^(?:i\s+(?:want|would\s+like|need)\s+to\s+(?:see|find|know|learn\s+about|search\s+for)\s+)/i;
   if(pictureWish)spoken="show me "+pictureWish[1]+" of "+pictureWish[2];
   else if(shortIntent.test(spoken))spoken=spoken.replace(shortIntent,"").trim();
+  else if(switchedSubject&&words<=14&&!/\b(?:my\s+(?:password|address|email|account)|pin\s+number|security\s+code)\b/i.test(spoken))
+   spoken="tell me about "+spoken;
   else return "";
  }
  if(!spoken||spoken.length>900)return "";
