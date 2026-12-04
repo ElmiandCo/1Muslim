@@ -1,0 +1,27 @@
+name: HudHud Cinematic Cue and Visual Library Regression
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths:
+      - app/lib/hudhud-visual-concept-graph.ts
+      - app/lib/hudhud-cinematic-asset.ts
+      - app/lib/hudhud-director-cinematic-bridge.ts
+      - app/components/HudHudCinematicAssetStage.tsx
+      - app/components/hudhud-cinematic-asset-stage.css
+      - scripts/hudhud-visual-concept-graph.test.mjs
+      - scripts/hudhud-cinematic-asset-stage.test.mjs
+      - scripts/hudhud-director-cinematic-bridge.test.mjs
+      - .github/workflows/hudhud-cinematic-stage.yml
+permissions:
+  contents: read
+jobs:
+  cinematic-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify source-backed visual graph, one director and GIF cue safety
+        run: node --experimental-strip-types --test scripts/hudhud-visual-concept-graph.test.mjs scripts/hudhud-cinematic-asset-stage.test.mjs scripts/hudhud-director-cinematic-bridge.test.mjs
