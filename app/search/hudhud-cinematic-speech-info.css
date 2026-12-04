@@ -1,0 +1,245 @@
+/* HudHud Cinema Typography + connected image-information bar.
+ * Only applies to the existing Search Home Command Center and existing
+ * 64px membership row. No new pricing, floating controls, or media resize.
+ */
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcLiveCaption[data-messenger-speaker="hudhud"]{
+ box-sizing:border-box!important;align-self:stretch!important;
+ width:100%!important;max-width:100%!important;
+ min-width:0!important;min-height:clamp(145px,25svh,250px)!important;
+ padding:15px 12px!important;margin:0!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ overflow:hidden!important;isolation:isolate!important;
+ background:rgba(31,150,92,.035)!important;
+ border:1px solid rgba(28,133,78,.11)!important;
+ border-radius:22px!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcLiveCaption .shcLiveNarratedText{
+ box-sizing:border-box!important;
+ display:grid!important;place-items:center!important;
+ position:relative!important;
+ width:100%!important;max-width:100%!important;
+ min-height:clamp(125px,21svh,215px)!important;
+ height:auto!important;overflow:visible!important;
+ margin:0!important;padding:8px 0!important;
+ text-align:center!important;line-height:1.13!important;
+ transform:none!important;animation:none!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaStage{
+ position:relative;display:grid;place-items:center;
+ width:100%;min-width:0;min-height:90px;
+ isolation:isolate;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaNow{
+ display:block!important;position:relative!important;
+ z-index:2;max-width:100%;width:100%;
+ min-width:0!important;
+ margin:0!important;padding:0 2px!important;
+ font:780 clamp(33px,9vw,63px)/1.14 ui-sans-serif,system-ui,-apple-system,sans-serif!important;
+ letter-spacing:-.052em!important;
+ color:#146548!important;
+ text-align:center!important;
+ overflow-wrap:anywhere!important;
+ white-space:normal!important;
+ text-wrap:balance;
+ animation:shcCinemaFadeIn 1.02s cubic-bezier(.18,.76,.25,1) both!important;
+ will-change:opacity,transform;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaNow[data-words="1"]{
+ font-size:clamp(52px,13.3vw,86px)!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaNow[data-words="2"]{
+ font-size:clamp(44px,10.8vw,73px)!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaNow[data-words="3"]{
+ font-size:clamp(37px,9vw,59px)!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaNow[data-words="4"]{
+ font-size:clamp(32px,7.6vw,51px)!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaNow[data-words="5"]{
+ font-size:clamp(28px,6.7vw,45px)!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaNow[data-density="compact"]{
+ font-size:clamp(30px,7.9vw,54px)!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaNow[data-density="compact"][data-words="1"]{
+ font-size:clamp(37px,9.6vw,64px)!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaNow[data-words="0"]{
+ visibility:hidden!important;animation:none!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaOutgoing{
+ display:block!important;position:absolute;inset:auto 0;
+ width:100%;max-width:100%;z-index:1;pointer-events:none;
+ font:760 clamp(35px,9vw,59px)/1.14 ui-sans-serif,system-ui,-apple-system,sans-serif;
+ letter-spacing:-.052em;color:#236a55;overflow-wrap:anywhere;
+ text-wrap:balance;
+ animation:shcCinemaDepart 1.14s cubic-bezier(.2,.68,.25,1) both!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaNow[data-motion="slide"]{
+ animation-name:shcCinemaSlideIn!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaNow[data-motion="drop"]{
+ animation-name:shcCinemaDropIn!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaNow[data-motion="lift"]{
+ animation-name:shcCinemaLiftIn!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaNow[data-motion="soft"]{
+ animation-name:shcCinemaSoftIn!important;
+}
+@keyframes shcCinemaFadeIn{
+ from{opacity:0;transform:translateY(6px)}
+ to{opacity:1;transform:translateY(0)}
+}
+@keyframes shcCinemaSlideIn{
+ from{opacity:0;transform:translateX(19px)}
+ to{opacity:1;transform:translateX(0)}
+}
+@keyframes shcCinemaDropIn{
+ from{opacity:0;transform:translateY(-17px)}
+ to{opacity:1;transform:translateY(0)}
+}
+@keyframes shcCinemaLiftIn{
+ from{opacity:0;transform:translateY(17px)}
+ to{opacity:1;transform:translateY(0)}
+}
+@keyframes shcCinemaSoftIn{
+ from{opacity:0;transform:scale(.94)}
+ to{opacity:1;transform:scale(1)}
+}
+@keyframes shcCinemaDepart{
+ from{opacity:.75;transform:translateY(0)}
+ to{opacity:0;transform:translateY(-13px)}
+}
+/* Do not leave the last green narration phrase frozen after a response ends.
+ * Pausing mid-speech still holds the actual spoken words unchanged. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaNow[data-finished="true"]{
+ animation:shcCinemaFinish 2s ease-in .65s both!important;
+}
+@keyframes shcCinemaFinish{
+ 0%,62%{opacity:1;transform:translateY(0)}
+ 100%{opacity:0;transform:translateY(-10px)}
+}
+/* Exact existing pricing slot: three cards dissolve/meet at center and the
+ * same row becomes one connected information bar when a sourced image
+ * is truly being shown. Return to prices for no-image or idle moments.
+ */
+.smhPage.smhEditorialFit .shcStableRoot .shcTierChooser{
+ isolation:isolate!important;
+ overflow:hidden!important;
+ border-radius:17px!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot .shcTierChooser>.shcTierButton{
+ transition:opacity .95s ease,transform 1s cubic-bezier(.2,.75,.22,1),
+  border-radius 1s cubic-bezier(.2,.75,.22,1),
+  visibility 0s linear 0s!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot .shcTierChooser[data-media-connected="true"]>.shcTierButton{
+ opacity:0!important;visibility:hidden!important;
+ pointer-events:none!important;
+ transform:translateX(0) scaleX(.97)!important;
+ border-radius:999px!important;
+ transition:opacity .95s ease,transform 1s cubic-bezier(.2,.75,.22,1),
+  border-radius 1s cubic-bezier(.2,.75,.22,1),
+  visibility 0s linear 1s!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot .shcTierChooser[data-media-connected="true"]>.shcTierButton:first-of-type{
+ transform:translateX(42%) scaleX(.90)!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot .shcTierChooser[data-media-connected="true"]>.shcTierButton:last-of-type{
+ transform:translateX(-42%) scaleX(.90)!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot .shcTierChooser>.shcMediaInfoStrip{
+ position:absolute;inset:0;display:flex;align-items:center;gap:7px;
+ box-sizing:border-box;width:100%;height:100%;
+ min-height:0;min-width:0;padding:7px 9px;
+ background:linear-gradient(120deg,rgba(239,250,245,.98),rgba(247,251,255,.98));
+ color:#1b4c43;border:1px solid rgba(91,161,147,.38);
+ border-radius:17px;
+ box-shadow:0 4px 14px rgba(19,66,64,.055);
+ opacity:0;visibility:hidden;pointer-events:none;
+ transform:scaleX(.82);transform-origin:center;
+ transition:opacity 1s ease,transform 1s cubic-bezier(.22,.76,.2,1),
+   visibility 0s linear 1s;
+}
+.smhPage.smhEditorialFit .shcStableRoot .shcTierChooser[data-media-connected="true"]>.shcMediaInfoStrip{
+ opacity:1;visibility:visible;pointer-events:auto;transform:scaleX(1);
+ transition:opacity 1s ease,transform 1s cubic-bezier(.22,.76,.2,1),
+   visibility 0s linear 0s;
+}
+.smhPage.smhEditorialFit .shcStableRoot .shcMediaInfoCopy{
+ flex:1 1 auto;min-width:0;max-width:100%;overflow:hidden;
+ animation:shcCinemaInfoChange .85s ease-out both;
+ display:flex;flex-direction:column;gap:3px;
+ text-align:center;align-items:center;justify-content:center;
+}
+.smhPage.smhEditorialFit .shcStableRoot .shcMediaInfoCopy strong{
+ display:block;max-width:100%;
+ font:760 clamp(13px,3.4vw,17px)/1.18 system-ui,-apple-system,sans-serif;
+ overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+@keyframes shcCinemaInfoChange{
+ from{opacity:.22;transform:translateY(4px)}
+ to{opacity:1;transform:translateY(0)}
+}
+.smhPage.smhEditorialFit .shcStableRoot .shcMediaInfoCopy small{
+ display:block;max-width:100%;
+ font:540 clamp(10px,2.8vw,13px)/1.15 system-ui,-apple-system,sans-serif;
+ overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#51746b;
+}
+.smhPage.smhEditorialFit .shcStableRoot .shcMediaStep{
+ display:flex;align-items:center;justify-content:center;flex:0 0 40px;
+ width:40px;height:40px;min-width:40px;max-width:40px;
+ border:1px solid rgba(38,130,109,.18);border-radius:14px;
+ background:rgba(215,238,230,.85);color:#155b4b;
+ font:600 29px/1 system-ui,-apple-system,sans-serif;
+ cursor:pointer;touch-action:manipulation;
+}
+.smhPage.smhEditorialFit .shcStableRoot .shcMediaStep:disabled{
+ opacity:.32;cursor:default;
+}
+.smhPage.smhEditorialFit .shcStableRoot .shcMediaStep:focus-visible{
+ outline:3px solid #148a6e;outline-offset:1px;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-night="true"] .shcMediaInfoStrip,
+.smhPage.smhEditorialFit .shcStack[data-night="true"] .shcMediaInfoStrip{
+ background:linear-gradient(115deg,#15322f,#1b3042);color:#e4fdf3;
+ border-color:#426d69;
+}
+.smhPage.smhEditorialFit .shcStack[data-night="true"] .shcMediaInfoCopy small{color:#c4d9d5}
+@media(max-width:650px){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaNow[data-words="1"]{
+  font-size:clamp(48px,13vw,65px)!important;
+ }
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaNow[data-words="2"]{
+  font-size:clamp(39px,10vw,53px)!important;
+ }
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaNow[data-words="3"]{
+  font-size:clamp(33px,8.3vw,46px)!important;
+ }
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaNow[data-words="4"]{
+  font-size:clamp(29px,7.3vw,42px)!important;
+ }
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaNow[data-words="5"]{
+  font-size:clamp(26px,6.4vw,38px)!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot .shcMediaStep{
+  flex:0 0 38px;width:38px;min-width:38px;height:38px;
+ }
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock :is(.shcCinemaNow,.shcCinemaOutgoing){
+  animation:none!important;transform:none!important;opacity:1!important;will-change:auto!important;
+ }
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaOutgoing{display:none!important}
+ .smhPage.smhEditorialFit .shcStableRoot .shcTierChooser :is(.shcTierButton,.shcMediaInfoStrip){
+  transition:none!important;transform:none!important;
+ }
+}
+@media(forced-colors:active){
+ .smhPage.smhEditorialFit .shcStableRoot .shcTierChooser>.shcMediaInfoStrip{
+  background:Canvas;color:CanvasText;border-color:CanvasText;
+ }
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaNow{color:CanvasText!important}
+}

@@ -7,6 +7,7 @@ import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusSta
 import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
 import {hudHudCommandFocusedPassage,hudHudCommandScrollDelta} from "../lib/hudhud-command-passage";
 import {hudHudTwoWordCaption} from "../lib/hudhud-visual-confirmation";
+import {hudHudCinematicSpeech} from "../lib/hudhud-cinematic-speech.mjs";
 import {hudHudMessengerCaptionWords} from "../lib/hudhud-messenger-caption-trail";
 import {hudHudSpeechReviewNext,type HudHudSpeechEntry,hudHudSpeechPauseLabel,hudHudUnexpiredTopWords} from "../lib/hudhud-command-speech-review";
 import {hudHudLiveWords} from "../lib/hudhud-live-words";
@@ -41,6 +42,7 @@ import "./search-hudhud-live-words.css";
 import "./search-hudhud-cinematic-return.css";
 import "./search-hudhud-stable-presentation.css";
 import "./hudhud-transparent-command-captions.css";
+import "./hudhud-cinematic-speech-info.css";
 
 type Props={
   line?:HudHudLine|null;
@@ -169,6 +171,9 @@ export default function SearchHudHudCardStack({
  const [departingScene,setDepartingScene]=useState<string|null>(null);
  const departingTimer=useRef<number|null>(null);
  const previousScene=useRef<{line:HudHudLine|null;index:number;text:string}|null>(null);
+ const previousCinema=useRef<{key:string;phrase:string;motion:string}|null>(null);
+ const [outgoingCinema,setOutgoingCinema]=useState<{key:string;phrase:string;motion:string}|null>(null);
+ const outgoingCinemaTimer=useRef<number|null>(null);
  // The Command Center's height is a LOCAL, in-session presentation choice.
  // Do not move/resize the visual hero or the three membership tiles.
  const COMMAND_HEIGHT_DEFAULT=218;
@@ -557,6 +562,15 @@ export default function SearchHudHudCardStack({
  const previousPresentedUrl=hasReply&&galleryPage===0?
   (imageUrl!==lastPainted?lastPainted:
    departingHomePhoto?.line===line?departingHomePhoto.src:null):null;
+ // Replace the THREE idle price cells with ONE connected image information
+ // rail only while an actual sourced image is on the Home media stage.
+ // The same 64px slot morphs back when the presentation ends.
+ const mediaInfoTitle=(displayedPreview?.title||
+  creditedHeroPhoto?.title||activeDirectedPhoto?.title||"").trim().slice(0,150);
+ const mediaInfoSource=(displayedPreview?.source||
+  creditedHeroPhoto?.source||activeDirectedPhoto?.source||"Image source").trim().slice(0,75);
+ const mediaInfoMode=Boolean(hasReply&&presentationVisible&&!preparing&&!resetFading&&
+  imageUrl&&mediaInfoTitle&&!showingMembership);
  const imageLabel=displayedPreview?"HudHud source image · "+displayedPreview.source:
   hasReply?(imageUrl?"HudHud source image · "+(creditedHeroPhoto?.source||activeDirectedPhoto?.source||"Web image"):""):
   preparing&&question.trim()?"":"Illustrative · "+galleryPhoto.source;
@@ -658,6 +672,27 @@ export default function SearchHudHudCardStack({
   [displayNarration,spokenWordProgress,captionFinished]);
  const captionPhrase=useMemo(()=>hudHudTwoWordCaption(displayNarration,spokenWordProgress,captionFinished),
   [displayNarration,spokenWordProgress,captionFinished]);
+ // Five-or-fewer words, paced ONLY by actual TTS character progress.
+ // The scene body remains fully readable from Read full answer below.
+ const cinematic=useMemo(()=>hudHudCinematicSpeech(
+  displayNarration,spokenWordProgress,captionFinished),
+  [displayNarration,spokenWordProgress,captionFinished]);
+ const cinemaKey=sceneIndex+":"+cinematic.group;
+ useEffect(()=>{
+  if(!liveCaption||!cinematic.phrase||resetFading){
+   previousCinema.current=null;setOutgoingCinema(null);return;
+  }
+  const prior=previousCinema.current;
+  if(prior&&prior.key!==cinemaKey&&prior.phrase){
+   setOutgoingCinema(prior);
+   if(outgoingCinemaTimer.current!==null)window.clearTimeout(outgoingCinemaTimer.current);
+   outgoingCinemaTimer.current=window.setTimeout(()=>{
+    setOutgoingCinema(null);outgoingCinemaTimer.current=null;
+   },1150);
+  }
+  previousCinema.current={key:cinemaKey,phrase:cinematic.phrase,motion:cinematic.motion};
+ },[liveCaption,cinemaKey,cinematic.phrase,cinematic.motion,resetFading]);
+ useEffect(()=>()=>{if(outgoingCinemaTimer.current!==null)window.clearTimeout(outgoingCinemaTimer.current)},[]);
  const frozenCaptionPhrase=useRef(captionPhrase);
  if(!resetFading)frozenCaptionPhrase.current=captionPhrase;
  const renderedCaptionPhrase=resetFading?frozenCaptionPhrase.current:captionPhrase;
@@ -873,12 +908,15 @@ export default function SearchHudHudCardStack({
         {departingScene&&<p className="shcSlideDeparting" aria-hidden="true">{departingScene}</p>}
         <p key={sceneIndex} className="shcNarratedFullText shcLiveNarratedText"
          aria-label={displayNarration} dir="auto">
-         {captionWords.some(part=>part.current)?
-          captionWords.filter(part=>part.current).map(part=>
-           <span key={sceneIndex+":"+renderedCaptionPhrase} className="shcSpokenPhrase"
-            ref={part.current?narratedWord:undefined} aria-hidden="true">{renderedCaptionPhrase}</span>):
-          <span key={sceneIndex+":"+renderedCaptionPhrase} className="shcSpokenPhrase"
-           aria-hidden="true">{renderedCaptionPhrase}</span>}
+         <span className="shcCinemaStage" data-voice-typography="true">
+          {outgoingCinema&&<span key={"out:"+outgoingCinema.key} className="shcCinemaOutgoing"
+            data-motion={outgoingCinema.motion} aria-hidden="true">{outgoingCinema.phrase}</span>}
+          <span key={cinemaKey} ref={narratedWord}
+           className="shcSpokenPhrase shcCinemaNow" data-words={cinematic.words}
+           data-density={cinematic.density} data-motion={cinematic.motion}
+           data-finished={captionFinished?"true":"false"}
+           aria-hidden="true">{resetFading?renderedCaptionPhrase:cinematic.phrase}</span>
+         </span>
          <span className="shcCommandResizeSr">{displayNarration}</span>
         </p>
        </div>:commandWindow?<div className="shcKeyPassages">
@@ -1037,9 +1075,25 @@ export default function SearchHudHudCardStack({
     </div>
    </div>}
    {!dockedCommand&&voiceCard}
-   {!isAnswerMode&&<nav className="shcTierChooser" aria-label="Explore 1Muslim membership tiers">
+   {!isAnswerMode&&<nav className="shcTierChooser"
+    data-media-connected={mediaInfoMode?"true":"false"}
+    aria-label={mediaInfoMode?"Current photo information":"Explore 1Muslim membership tiers"}>
+    <div className="shcMediaInfoStrip" aria-hidden={!mediaInfoMode}>
+     {Boolean(storyboard&&scenes.length>1&&onSelectSlide)&&<button type="button" className="shcMediaStep"
+       disabled={!mediaInfoMode||sceneIndex<=0} tabIndex={mediaInfoMode?0:-1}
+       aria-label="Previous presentation subject" onClick={()=>onSelectSlide?.(Math.max(0,sceneIndex-1))}>‹</button>}
+     <div key={imageUrl||"no-image"} className="shcMediaInfoCopy">
+      <strong title={mediaInfoTitle}>{mediaInfoTitle}</strong>
+      <small>{mediaInfoSource}{storyboard&&scenes.length>1?" · "+(sceneIndex+1)+"/"+scenes.length:""}</small>
+     </div>
+     {Boolean(storyboard&&scenes.length>1&&onSelectSlide)&&<button type="button" className="shcMediaStep"
+       disabled={!mediaInfoMode||sceneIndex>=scenes.length-1} tabIndex={mediaInfoMode?0:-1}
+       aria-label="Next presentation subject" onClick={()=>onSelectSlide?.(Math.min(scenes.length-1,sceneIndex+1))}>›</button>}
+    </div>
     {MEMBERSHIPS.map((tier,index)=><button type="button" key={tier.id}
      className={"shcTierButton"+(index===selectedPlan?" shcTierActive":"")}
+     disabled={mediaInfoMode} tabIndex={mediaInfoMode?-1:0}
+     aria-hidden={mediaInfoMode}
      aria-pressed={index===selectedPlan} onClick={()=>{setSelectedPlan(index);setOpenedOffer(index)}}>
      <span>{tier.name}</span><strong>{tier.rate}<small> / {tier.period}</small></strong>
     </button>)}
