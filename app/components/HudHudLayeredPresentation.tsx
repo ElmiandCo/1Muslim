@@ -972,7 +972,23 @@ export default function HudHudLayeredPresentation({
    onKeyDown={keyNav}>
   <div className="hldMedia" style={staticHomeMedia?undefined:drag.style("media")} data-card-dragged={staticHomeMedia?"false":drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"} tabIndex={0} role="group" aria-label={mediaKind==="qibla"?"Live Qibla compass":mediaKind==="map"?"Map card":"HudHud media card"}
     onPointerDownCapture={revealTransport}
-    onKeyDown={event=>{if(allowCardDrag&&(event.key==="Enter"||event.key===" ")){event.preventDefault();drag.toggleMedia()}}}>
+    onClick={event=>{
+     // A gallery/photo-rail tap only PINNED this image. This SECOND explicit
+     // tap on its full-size photo asks HudHud to explain the pictured subject.
+     if(!staticHomeMedia||!pinnedPhoto||mediaKind!=="photo"||
+      !onPhotoSubjectQuery||ignoreSwipeTap.current)return;
+     if((event.target as HTMLElement).closest("a,button,input,textarea,video,iframe,.hldSlideNavigator,.hldMovieGrid"))return;
+     event.stopPropagation();
+     onPhotoSubjectQuery(pinnedPhoto.title?.trim()||question);
+    }}
+    onKeyDown={event=>{
+     if(staticHomeMedia&&pinnedPhoto&&mediaKind==="photo"&&onPhotoSubjectQuery&&
+      event.target===event.currentTarget&&(event.key==="Enter"||event.key===" ")){
+      event.preventDefault();event.stopPropagation();
+      onPhotoSubjectQuery(pinnedPhoto.title?.trim()||question);return;
+     }
+     if(allowCardDrag&&(event.key==="Enter"||event.key===" ")){event.preventDefault();drag.toggleMedia()}
+    }}>
    {mediaKind==="avatar"?<button type="button" className="hldAvatar" aria-label="Edit your profile avatar in Settings" onClick={()=>window.dispatchEvent(new CustomEvent("1muslim:open-settings",{detail:{section:"avatar"}}))}>
      {line.profileAvatar?.src?<img src={line.profileAvatar.src} alt={"Profile picture of "+line.profileAvatar.displayName}/>:
       <span>{line.profileAvatar?.initials||"1M"}</span>}
