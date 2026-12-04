@@ -41,6 +41,9 @@ function hudHudSmartSpeechPlan(raw){
  // Do not mistake plain curiosity ("I'm interested in Egypt") for a photo
  // command, or let public media search receive sensitive personal subjects.
  const photoTail=context.match(/\b(?:photos?|pictures?|images?)\s+(?:of|from)\s+([\p{L}\p{N}][\p{L}\p{N}'’() -]{1,80})\s*[.!?]*$/iu);
+ // A personal photo subject must not fall back into general search or chat
+ // submission. This is a specific safety gate for public image intent.
+ if(photoTail&&(privateChat||/^(?:my|our|private|personal|secret|confidential)\b|\b(?:password|passcode|address|bank|account|medical|ssn|api key)\b/i.test(photoTail[1])))return short();
  if(photoTail&&!privateChat){
   const prefix=context.slice(0,photoTail.index);
   const requested=!prefix.trim()||/\b(?:show|find|search|look|looking|want|need|interested|see|have|get|give)\b/i.test(prefix);
