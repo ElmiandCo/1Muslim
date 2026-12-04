@@ -1,5 +1,5 @@
 import {hudHudImageTopics} from "./hudhud-image-subject";
-import {hudHudConversationNeedsNoWebPhotos} from "./hudhud-family-visual-safety";
+import {hudHudConversationNeedsNoWebPhotos} from "./hudhud-family-visual-safety.ts";
 import {hudHudOpenPhotoTopics} from "./hudhud-open-visual-intent";
 import {hudHudPublicMediaSubject} from "./hudhud-scene-topics";
 import {hudHudVerifiedPlaceSubject,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
