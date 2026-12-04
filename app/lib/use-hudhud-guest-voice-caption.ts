@@ -191,6 +191,11 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,
      setPermissionResolved(true); // Native Cancel / denial also unlocks the intro.
      wanted.current=false;
      setStatus("Microphone unavailable. Use the Search field above.");
+    }else if(error.error==="no-speech"){
+     // A silent room is not a revoked microphone permission. WebKit can end
+     // healthy recognizer chunks with this code, so rearm without blinking.
+     setReconnecting(true);
+     retry.current=setTimeout(start,900);
     }else if(failures.current++<2){
      // The browser engine is between chunks. Keep the already-mounted
      // caption surface and mic toggle stable while retrying in the background.
