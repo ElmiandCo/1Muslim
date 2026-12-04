@@ -1,5 +1,5 @@
 import type {ImageSearchResult} from "./one-muslim-image-search";
-import {hudHudFamilyPhotoMetadataAllowed} from "../../app/lib/hudhud-family-visual-safety";
+import {hudHudFamilyPhotoMetadataAllowed} from "../../app/lib/hudhud-family-visual-safety.ts";
 
 /** Scan the actual public image before returning it to any HudHud/Explore UI.
  * Strict provider SafeSearch and a relevant caption alone are insufficient.
