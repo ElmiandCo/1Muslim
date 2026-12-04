@@ -154,7 +154,7 @@ export default function HudHudLayeredPresentation({
   const seen=new Set<string>();
   return [...(line.images||[]),...searchedPhotos]
    .filter(photo=>{
-    const src=safeGalleryUrl(photo.thumbnailUrl)||safeGalleryUrl(photo.imageUrl);
+    const src=safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl);
     if(!src||seen.has(photo.imageUrl)||blockedPhotos.has(src)||
      !(hudHudPhotoIsRelevant(photo.title,visualQuestion,line.content)||
        mediaPlan.keywordCues.some(cue=>hudHudPhotoMatchesSpokenCue(photo.title,cue))||
@@ -281,13 +281,13 @@ export default function HudHudLayeredPresentation({
      (!named||hudHudSourceMatchesSubject(item.title,named))));
    const fresh=candidates.filter(item=>{
     if(!item)return false;
-    const src=safeGalleryUrl("thumbnailUrl" in item?item.thumbnailUrl:null)||safeGalleryUrl(item.imageUrl);
+    const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl("thumbnailUrl" in item?item.thumbnailUrl:null);
     return Boolean(src&&!blockedPhotos.has(src)&&
      hudHudApprovedPlaceVisual(src,visualQuestion,line.content)&&!recentlyShown.has(src));
    });
    for(const item of [...fresh,...candidates]){
     if(!item)continue;
-    const src=safeGalleryUrl("thumbnailUrl" in item?item.thumbnailUrl:null)||safeGalleryUrl(item.imageUrl);
+    const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl("thumbnailUrl" in item?item.thumbnailUrl:null);
     if(!src||used.has(src)||blockedPhotos.has(src)||
      !hudHudApprovedPlaceVisual(src,visualQuestion,line.content))continue;
     used.add(src);
@@ -297,7 +297,7 @@ export default function HudHudLayeredPresentation({
    // rather than going back to a full-screen empty slide. Prefer fresh above.
    for(const item of candidates){
     if(!item)continue;
-    const src=safeGalleryUrl("thumbnailUrl" in item?item.thumbnailUrl:null)||safeGalleryUrl(item.imageUrl);
+    const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl("thumbnailUrl" in item?item.thumbnailUrl:null);
     if(!src||blockedPhotos.has(src)||
      !hudHudApprovedPlaceVisual(src,visualQuestion,line.content))continue;
     return {src,title:item.title||"Relevant sourced photograph",source:item.source};
@@ -356,7 +356,7 @@ export default function HudHudLayeredPresentation({
     (screenPosterStory||hudHudPhotoMatchesBeatCategory(item.title,beatCategory))&&
     hudHudPhotoIsRelevant(item.title,visualQuestion,beat)&&
     hudHudCarBrandMatches(item.title,beat)))
-   .map(item=>({src:safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||"",
+   .map(item=>({src:safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl)||"",
     title:item.title,source:item.source}));
   const seen=new Set<string>();
   const all:Array<Photo|null>=[primary,...candidates];
@@ -382,7 +382,7 @@ export default function HudHudLayeredPresentation({
  const syncedCandidate=syncedCue?mediaPhotos.find(item=>
   hudHudPhotoMatchesSpokenCue(item.title,syncedCue))||null:null;
  const syncedPhoto=syncedCandidate?{
-  src:safeGalleryUrl(syncedCandidate.thumbnailUrl)||safeGalleryUrl(syncedCandidate.imageUrl)||"",
+  src:safeGalleryUrl(syncedCandidate.imageUrl)||safeGalleryUrl(syncedCandidate.thumbnailUrl)||"",
   title:syncedCandidate.title,source:syncedCandidate.source
  }:null;
  // The ONE photo director below owns every automatic transition.
@@ -397,7 +397,7 @@ export default function HudHudLayeredPresentation({
    cue.start-storyboard.activeChar<=180);
   if(!next)return;
   const found=mediaPhotos.find(item=>hudHudPhotoMatchesSpokenCue(item.title,next));
-  const nextSrc=found&&(safeGalleryUrl(found.thumbnailUrl)||safeGalleryUrl(found.imageUrl));
+  const nextSrc=found&&(safeGalleryUrl(found.imageUrl)||safeGalleryUrl(found.thumbnailUrl));
   if(!nextSrc||blockedPhotos.has(nextSrc))return;
   const preloader=new Image();
   preloader.src=nextSrc;
@@ -620,7 +620,7 @@ export default function HudHudLayeredPresentation({
     (screenPosterStory||hudHudPhotoMatchesBeatCategory(image.title,category))&&
     hudHudPhotoIsRelevant(image.title,visualQuestion,beat)&&
     hudHudCarBrandMatches(image.title,beat))
-    .map(image=>({src:safeGalleryUrl(image.thumbnailUrl)||safeGalleryUrl(image.imageUrl)||"",
+    .map(image=>({src:safeGalleryUrl(image.imageUrl)||safeGalleryUrl(image.thumbnailUrl)||"",
      title:image.title,source:image.source}))];
    let added=0;
    for(const item of candidates){
@@ -810,7 +810,7 @@ export default function HudHudLayeredPresentation({
   const ordered=selected?[selected,...ranked.filter(item=>item.imageUrl!==selected.imageUrl)]:ranked;
   const seen=new Set<string>();
   return ordered.filter(item=>{
-   const url=safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl);
+   const url=safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl);
    if(!url||blockedPhotos.has(url)||seen.has(url))return false;
    seen.add(url);return true;
   }).slice(0,3);
@@ -826,7 +826,7 @@ export default function HudHudLayeredPresentation({
   const pool=scenePhotoPool.length>1?scenePhotoPool:
    mediaPhotos.filter(item=>(screenPosterStory||hudHudPhotoMatchesBeatCategory(item.title,sceneVisualTopics[chosen]?.topic||"unmatched"))&&
     hudHudPhotoIsRelevant(item.title,visualQuestion,scene?.narration||""))
-    .map(item=>({src:safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||"",title:item.title,source:item.source}))
+    .map(item=>({src:safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl)||"",title:item.title,source:item.source}))
     .filter(item=>Boolean(item.src)&&!blockedPhotos.has(item.src));
   if(pool.length<2){go(direction);return}
   const index=pool.findIndex(item=>item.src===(pinnedPhoto?.src||photo?.src));
@@ -921,7 +921,7 @@ export default function HudHudLayeredPresentation({
      </div>:
     galleryPhotos.length>0?<div className={"hldTripleGallery"+(photoPage%2===0?" tallRight":"")}>
       {galleryPhotos.map((item,index)=>{
-       const thumb=safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||"";
+       const thumb=safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl)||"";
        const source=safeGalleryUrl(item.imageUrl)||thumb;
        return <button type="button" className="hldGalleryChoice" key={item.imageUrl+index}
         title={item.title} aria-label={"Make "+item.title+" the main HudHud photo"}
@@ -1101,7 +1101,7 @@ export default function HudHudLayeredPresentation({
        <span>Photo {index+1}: {item.title} · {item.source}</span>
        {safeDestination(item.pageUrl)&&<a href={safeDestination(item.pageUrl)||"#"} target="_blank" rel="noopener noreferrer">Source ↗</a>}
        <button type="button" className="hldMediaReject" aria-label={"Mark photo "+(index+1)+" inaccurate"}
-        onClick={()=>rejectPhoto(safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||"")}>Not relevant</button>
+        onClick={()=>rejectPhoto(safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl)||"")}>Not relevant</button>
       </li>)}
     </ol>}
     {relevantVideos.length>0&&<ol className="hldMediaCatalog" aria-label="Videos and their sources">
@@ -1152,7 +1152,7 @@ export default function HudHudLayeredPresentation({
     {!verseData&&!qibla&&!map&&!videoMode&&inlinePhotos.length>0&&
      <div className="hldInlinePhotoSection" aria-label="Choose a real sourced photo to display behind HudHud">
       <div className="hldInlinePhotoRow">{inlinePhotos.map((item,index)=>{
-       const src=safeGalleryUrl(item.thumbnailUrl)||safeGalleryUrl(item.imageUrl)||"";
+       const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl)||"";
        const original=safeGalleryUrl(item.imageUrl)||src;
        return <button type="button" key={original+"|"+index}
         className={"hldInlinePhoto"+(pinnedPhoto?.src===original?" hldInlinePhotoChosen":"")}
