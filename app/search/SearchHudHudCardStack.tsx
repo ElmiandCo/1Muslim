@@ -24,6 +24,7 @@ import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
 import HudHudPillarStage from "../components/HudHudPillarStage";
 import HudHudLiveColorStage from "../components/HudHudLiveColorStage";
 import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
+import {hudHudProvisionalVisualSubject} from "../lib/hudhud-voice-turn-coordinator";
 import HudHudPhotoBrandOverlay from "../components/HudHudPhotoBrandOverlay";
 import SearchLandingVideoIntro from "./SearchLandingVideoIntro";
 import {UnsplashPhotoCredit,trackUnsplashPhotoSelection} from "../components/UnsplashPhotoCredit";
@@ -349,6 +350,8 @@ export default function SearchHudHudCardStack({
   autoReturnInteracted.current=false;
  },[line,completedPresentation?.at]);
  useEffect(()=>{
+  // A user-requested concrete photo is pinned until tapped or Reset.
+  if(!privateConversation&&hudHudProvisionalVisualSubject(question))return;
   if(!hasReply||!hudHudMayRestoreOriginal({line,completedPresentation,
    preparing,speaking,storyboardPlaying:Boolean(storyboard?.playing),
    playbackPaused,resetFading}))return;
@@ -357,7 +360,7 @@ export default function SearchHudHudCardStack({
    requestPresentationReset();
   },HUDHUD_COMPLETED_STORY_HOLD_MS);
   return()=>window.clearTimeout(timer);
- },[line,completedPresentation?.at,hasReply,preparing,speaking,storyboard?.playing,playbackPaused,resetFading]);
+ },[line,completedPresentation?.at,hasReply,preparing,speaking,storyboard?.playing,playbackPaused,resetFading,question,privateConversation]);
 
  // Real HudHud questions, speech and errors ALWAYS supersede an optional
  // membership explanation. A tab is informational, not a voice command.
@@ -753,6 +756,18 @@ export default function SearchHudHudCardStack({
        src={previousGalleryUrl} fit="auto" outgoing/>}
      {imageUrl&&galleryPage===0&&!resetFading&&<HudHudPhotoBrandOverlay
        key={imageUrl} src={imageUrl} fit="auto"/>}
+     {/* A specific, sourced image remains pinned after narration until the
+         user deliberately taps it to ask for context; no automatic expiry. */}
+     {hasReply&&imageUrl&&completedPresentation?.line===line&&!privateConversation&&onIdlePhotoQuery&&
+      hudHudProvisionalVisualSubject(question)&&
+      <button type="button" className="shcRequestedPhotoTap"
+       aria-label={"Learn about "+hudHudProvisionalVisualSubject(question)}
+       title={"Tap to learn about "+hudHudProvisionalVisualSubject(question)}
+       onClick={event=>{
+        event.stopPropagation();autoReturnInteracted.current=true;
+        const subject=hudHudProvisionalVisualSubject(question);
+        if(subject)onIdlePhotoQuery("Tell me about "+subject);
+       }}/>}
      {!hasReply&&!quickPersonActive&&!preparing&&onIdlePhotoQuery&&<button type="button" className="shcIdleInterestTap"
        aria-label={"Explore "+galleryPhoto.topic+" with HudHud"} title={"Explore "+galleryPhoto.topic}
        onClick={()=>{lastIdleInteraction.current=Date.now();onIdlePhotoQuery(galleryPhoto.query)}}/>}
