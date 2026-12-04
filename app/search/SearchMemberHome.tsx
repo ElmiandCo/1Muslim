@@ -1011,14 +1011,14 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   onUtterance:words=>{
    const utterance=hudHudStripWaitFromRequest(words);
    rememberHeard(utterance||words,"interruption");setLiveTranscript("");
-   stopAudio();
-   if(hudHudQuietInterrupt(words)){
-    setSearch("");
-    // Barge-in's recognizer just released the microphone. Take the next
-    // sentence immediately; do not leave a 20-second silent listening limbo.
+   const action=hudHudVoiceFloorAction(words);
+   if(action==="yield-now"||hudHudQuietInterrupt(words)){
+    stopAudio();setSearch("");
+    // An explicit wake releases HudHud's floor immediately without an
+    // unnecessary acknowledgment. Resume the already-permitted mic.
     window.setTimeout(()=>startRecognition(true),110);
     return;
-   } // Give the floor silently.
+   }
    const step=hudHudVoiceSlideStep(utterance||words);
    if(step!==null){moveHomeSlide(step);setSearch("");return}
    const confirmed=hudHudVoiceConfirmRequest(words,hudHudBriefChoice(search));
@@ -1027,7 +1027,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     presentationQuestion||request?.query||""));
    if(!query){setSearch("");return}
    setSearch(query);
-   runQuestion(query,"hudhud");
+   // Spoken scene changes can preview visuals during the sentence, but must
+   // never chop HudHud mid-sentence unless the person explicitly says stop.
+   if(speechActive.current&&action==="finish-sentence"){
+    queuedVoiceTurn.current={question:query,mode:"hudhud"};return;
+   }
+   stopAudio();triggerSubmitPulse();runQuestion(query,"hudhud");
   }
  });
  const submit=(e:FormEvent<HTMLFormElement>)=>{
