@@ -7,6 +7,7 @@ import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
 import {hudHudQuietInterrupt,hudHudVoiceSlideStep,hudHudVoiceSearchQuery} from "../lib/hudhud-voice-turn";
 import {hudHudResolveSpokenFollowup,hudHudStripWaitFromRequest} from "../lib/hudhud-live-followup";
 import {hudHudExplanationPrompt,hudHudReleaseIntroForAnswer,hudHudCommitRecognizedQuestion} from "../lib/hudhud-explanation-voice-policy";
+import {hudHudAnswerVisibleScene} from "../lib/hudhud-live-screen-context";
 import {hudHudBriefChoice,hudHudVoiceConfirmRequest,hudHudPhotoFollowup} from "../lib/hudhud-voice-confirmation";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {hudHudConversationalWelcome} from "../lib/hudhud-conversational-welcome";
@@ -550,6 +551,23 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     stopRecognition();stopAudio();userInput.current?.blur();setFocused(false);setSearch("");
     playHomeImageStory(previous.line,previous.index,at);return;
    }
+  }
+  // Brief screen-reference questions use the actual photo caption NOW:
+  // no redundant provider request, screenshot or speculative visual guess.
+  const shown=hudHudAnswerVisibleScene(question);
+  if(shown){
+   stopAudio();setThinking(false);setRevisionPending(false);
+   setRequest(null);setHomeWebResults(null);setCreatedImage(null);
+   userInput.current?.blur();setFocused(false);setSearch("");
+   setPresentationQuestion(question);setAnswerFailure("");
+   const images=shown.photo?[{title:shown.photo.title,
+    imageUrl:shown.photo.imageUrl,thumbnailUrl:shown.photo.imageUrl,
+    pageUrl:shown.photo.pageUrl,source:shown.photo.source}]:[];
+   const reply:HudHudLine={role:"assistant",content:shown.answer,images};
+   setCardReply(reply);setGalleryReplyImages(images);
+   if(buildHudHudStoryboard(reply).length)playHomeImageStory(reply,0);
+   else if(voiceOnRef.current)say(shown.answer);
+   return;
   }
   const revising=hudHudRevisionIntent(question)&&Boolean(cardReply);
   setRevisionPending(revising);
