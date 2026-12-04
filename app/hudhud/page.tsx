@@ -140,6 +140,7 @@ function HudHudPageInner(){
  const [audioCooldown,setAudioCooldown]=useState(false);
  const [pageVisible,setPageVisible]=useState(true);
  const [micAccess,setMicAccess]=useState<"checking"|"granted"|"denied"|"needs-tap"|"unavailable">("checking");
+ const firstConsentGreeting=useRef(false);
  const [menuOpen,setMenuOpen]=useState(false);
  const [settingsOpen,setSettingsOpen]=useState(false);
  const [actionsOpen,setActionsOpen]=useState(false);
@@ -371,6 +372,18 @@ function HudHudPageInner(){
   if(localStorage.getItem("1muslim:hudhud:auto-listen")!=="off")void requestMicrophonePermission();
   return()=>{micPermissionRequest.current+=1};
  },[requestMicrophonePermission]);
+ // One short, permission-aware greeting. Never request speech audio before
+ // the visitor authorizes the mic, and never replay it on recognition reconnects.
+ useEffect(()=>{
+  if(firstConsentGreeting.current||micAccess!=="granted"||!autoListening||micPaused||!pageVisible)return;
+  firstConsentGreeting.current=true;
+  if(!readAloud||!hudHudVoiceEnabled())return;
+  setSpeechPending(true);
+  const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
+  void player.play("Assalamu alaikum.").catch(()=>false).finally(()=>{
+   setSpeechPending(false);
+  });
+ },[micAccess,autoListening,micPaused,pageVisible,readAloud]);
  const stopVoice=useCallback((abort=false)=>{
   if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
   const rec=recognizer.current;
@@ -821,39 +834,50 @@ function HudHudPageInner(){
    const prefix=draft.trim();
    voiceTranscript.current="";setLiveTranscript("");
    rec.lang="en-US";rec.interimResults=true;rec.continuous=true;
-   let completed=false;
-   const voiceStart=performance.now();let lastBackchannel=voiceStart;
+   let consumed="",lastTotal="";
+   const deliver=(utterance:string)=>{
+    const raw=limitHudHudInput(normalizeSpokenHudHudQuestion(utterance.trim()));
+    if(!raw)return;
+    rememberHeard(raw,"voice");
+    if(hudHudQuietInterrupt(raw)){setDraft("");return}
+    const step=hudHudVoiceSlideStep(raw);
+    if(step!==null){
+     const current=storyboard,spoken=lines[current?.index??-1];
+     const count=spoken?.role==="assistant"?buildHudHudStoryboard(spoken).length:0;
+     if(count)setStoryboard(old=>old?{...old,sceneIndex:Math.max(0,Math.min(count-1,old.sceneIndex+step)),activeChar:-1,playing:false}:old);
+     setDraft("");return;
+    }
+    const query=/^(?:yes|no)$/i.test(raw)?raw:hudHudVoiceSearchQuery(raw);
+    setDraft(query);
+    if(query)window.setTimeout(()=>askRef.current(query),100);
+   };
    rec.onresult=event=>{
-    let transcript="",hasFinal=false;
+    if(recognizer.current!==rec)return;
+    let total="",hasFinal=true;
     for(let i=0;i<event.results.length;i++){
-     transcript+=(event.results[i][0]?.transcript||"")+" ";
-     if(event.results[i].isFinal)hasFinal=true;
+     total+=(event.results[i][0]?.transcript||"")+" ";
+     if(!event.results[i].isFinal)hasFinal=false;
     }
-    const normalized=limitHudHudInput(normalizeSpokenHudHudQuestion((prefix?prefix+" ":"")+transcript.trim()));
+    total=total.trim();lastTotal=total;
+    const fresh=total.startsWith(consumed)?total.slice(consumed.length).trim():total;
+    if(!fresh)return;
+    const normalized=limitHudHudInput(normalizeSpokenHudHudQuestion((prefix?prefix+" ":"")+fresh));
     voiceTranscript.current=normalized;
-    // Raw words live only in Heard Review; the composer is a query, not
-    // a rolling transcription. Deliberate typed text stays intact.
-    const cleanQuery=hudHudVoiceSearchQuery(normalized);
-    setDraft(hasFinal?cleanQuery:prefix);
-    setLiveTranscript(transcript.trim());
-    // An occasional short live acknowledgment acknowledges a LONG ongoing
-    // thought without turning every pause into a synthetic interruption.
-    if(!hasFinal&&!completed&&readAloud&&hudHudVoiceEnabled()){
-     const now=performance.now();
-     const cue=hudHudBackchannelCue(hudHudWordCount(normalized),now-voiceStart,lastBackchannel,now);
-     if(cue){lastBackchannel=now;
-      const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer());
-      void player.play(cue==="mm-hmm"?"Mm-hmm.":"Right.");
-     }
-    }
-    // First recognized interim words dismiss the photo while preserving the
-    // transcript in the visible composer until recognition finishes.
-    if(transcript.trim())window.dispatchEvent(new CustomEvent(HUDHUD_VOICE_INPUT_EVENT,{detail:{text:normalized,source:"full-hudhud"}}));
-    // A complete utterance should send once, without requiring the user to tap.
+    // Keep the real typed composer synchronized with browser-corrected interim
+    // recognition, not an empty shell until SpeechRecognition finally ends.
+    setDraft(hudHudVoiceSearchQuery(normalized));
+    setLiveTranscript(fresh);
+    window.dispatchEvent(new CustomEvent(HUDHUD_VOICE_INPUT_EVENT,{detail:{text:normalized,source:"full-hudhud"}}));
     if(dictationSilence.current)clearTimeout(dictationSilence.current);
-    if(!completed&&normalized.length>2){
-     if(hudHudWordCount(normalized)>=HUDHUD_MAX_INPUT_WORDS){completed=true;try{rec.stop()}catch{}}
-     else dictationSilence.current=setTimeout(()=>{completed=true;try{rec.stop()}catch{}},hasFinal?1400:1950);
+    if(normalized.length>2){
+     const snapshot=total,completedWords=normalized;
+     dictationSilence.current=setTimeout(()=>{
+      if(recognizer.current!==rec||snapshot===consumed)return;
+      consumed=snapshot;
+      // Finalizing a phrase must NOT stop/recreate the microphone. WebKit and
+      // Chromium manage continuous-session endings; the page quietly recovers.
+      deliver(completedWords);
+     },hudHudWordCount(normalized)>=HUDHUD_MAX_INPUT_WORDS?80:hasFinal?1250:1800);
     }
    };
    rec.onerror=event=>{
@@ -878,22 +902,9 @@ function HudHudPageInner(){
     recognizer.current=null;setListening(false);setLiveTranscript("");
     if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
     const raw=normalizeSpokenHudHudQuestion(voiceTranscript.current.trim());
-    if(raw&&raw!==prefix){
-     rememberHeard(raw,"voice");
-     if(hudHudQuietInterrupt(raw)){setDraft("");return}
-     const step=hudHudVoiceSlideStep(raw);
-     if(step!==null){
-      const current=storyboard,spoken=lines[current?.index??-1];
-      const count=spoken?.role==="assistant"?buildHudHudStoryboard(spoken).length:0;
-      if(count)setStoryboard(old=>old?{...old,sceneIndex:Math.max(0,Math.min(count-1,old.sceneIndex+step)),activeChar:-1,playing:false}:old);
-      setDraft("");return;
-     }
-     const query=/^(?:yes|no)$/i.test(raw)?raw:hudHudVoiceSearchQuery(raw);
-     setDraft(query);
-     if(query)window.setTimeout(()=>askRef.current(query),130);
-    }
-    // An empty utterance is retried by the auto-listen effect, subject to
-    // permission and pause controls. No empty API calls are made.
+    if(raw&&raw!==prefix&&lastTotal!==consumed)deliver(raw);
+    // Browser-ended capture reconnects after permission/state checks; no
+    // per-utterance rec.stop() or animated reconnect in the normal path.
    };
    rec.start();recognizer.current=rec;setListening(true);setError("");
   }catch{
@@ -906,8 +917,8 @@ function HudHudPageInner(){
  },[busy,exhausted,focused,speaking,speechPending,audioCooldown,draft,stopVoice,rememberHeard,setLiveTranscript]);
  useEffect(()=>{
   if(!autoListening||micPaused||micAccess!=="granted"||audioCooldown||!pageVisible||
-     listening||busy||speaking||speechPending||exhausted||focused||exiting||
-     menuOpen||settingsOpen||draft.trim()||recognizer.current)return;
+     listening||busy||speaking||speechPending||exhausted||exiting||
+     menuOpen||settingsOpen||recognizer.current)return;
   const timer=setTimeout(()=>startVoice("auto"),350);
   return()=>clearTimeout(timer);
  },[autoListening,micPaused,micAccess,audioCooldown,pageVisible,listening,busy,speaking,speechPending,

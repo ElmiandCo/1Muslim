@@ -829,7 +829,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     const fresh=total.startsWith(consumed)?total.slice(consumed.length).trim():total;
     if(!fresh||hudHudSoundsLikeOwnVoice(fresh,lastSpokenText.current||""))return;
     spoken=normalizeSpokenHudHudQuestion(fresh);
-    speechTranscribing.current=true;setLiveTranscript(fresh);
+    speechTranscribing.current=true;setLiveTranscript(spoken);
+    // Browser-corrected interim words belong in the REAL editable search bar
+    // immediately; final processing still waits for the silence boundary.
+    const correctedPreview=hudHudVoiceSearchQuery(spoken).slice(0,900);
+    setSearch(correctedPreview);
     const decision=hudHudSpeechDecision(spoken);
     if(speechActive.current&&decision.kind!=="idle")stopAudio();
     if(spoken)window.dispatchEvent(new CustomEvent(HUDHUD_VOICE_INPUT_EVENT,
@@ -894,6 +898,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   window.dispatchEvent(new CustomEvent("1muslim:media-audio-gesture",{detail:{source:"hudhud-member-home"}}));
   if(homeImageReply.current)playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index);
   else if(lastSpokenText.current)say(lastSpokenText.current);
+  else greet();
  };
  const deferFirstVisitSound=()=>{
   soundIntroGate.current=false;
@@ -1036,11 +1041,14 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
        title={awaitingConfirmation?"Tap to confirm, or say HudHud confirm it":"Send to HudHud"}>↗</button>
     </form>
     {awaitingConfirmation&&<span className="smhVoiceConfirmHint" role="status">Heard you · tap ↗ or say “HudHud, confirm it”</span>}
-    {listening&&<div className={"smhVoiceLine smhVoiceLineListening smhListenPhase"+listeningIntroPhase+(micEnabledByTap.current?" smhMicTapGlide":"")} aria-label="HudHud microphone is listening">
+    {(listening||(autoMicEnabled&&micPermission==="granted"&&!paused&&pageVisible))&&<div
+      className={"smhVoiceLine smhVoiceLineListening smhListenPhase"+listeningIntroPhase+(micEnabledByTap.current?" smhMicTapGlide":"")}
+      data-capture={listening?"live":"ready"}
+      aria-label={listening?"HudHud microphone is listening":"HudHud microphone is ready and reconnecting silently"}>
       <div className="smhListeningControls">
        <button className="smhListening smhListenControl" type="button" onClick={toggleMic}
         aria-label="Pause HudHud microphone listening" title="Tap to pause listening">
-        <i aria-hidden="true"/><span className="smhListeningLabel" aria-hidden="true">Listening…</span>
+        <i aria-hidden="true"/><span className="smhListeningLabel" aria-hidden="true">{listening?"Listening…":"Ready"}</span>
        </button>
       </div>
      </div>}
