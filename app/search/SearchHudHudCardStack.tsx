@@ -6,6 +6,7 @@ import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusSta
 import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
 import {hudHudCommandFocusedPassage,hudHudCommandScrollDelta} from "../lib/hudhud-command-passage";
 import {hudHudTwoWordCaption} from "../lib/hudhud-visual-confirmation";
+import {hudHudMessengerCaptionWords} from "../lib/hudhud-messenger-caption-trail";
 import {hudHudLiveWords} from "../lib/hudhud-live-words";
 import {hudHudGuestSecondWaitParts} from "../lib/hudhud-guest-voice-caption";
 import {HUDHUD_COMPLETED_STORY_HOLD_MS,HUDHUD_CINEMATIC_IMAGE_FADE_MS,hudHudMayRestoreOriginal} from "../lib/hudhud-cinematic-timing";
@@ -607,6 +608,7 @@ export default function SearchHudHudCardStack({
  const inlineVoiceText=interimWords||retainedUserWords||
   (listening?"Listening… speak now":speechEcho);
  const markedWait=liveSecondWait?hudHudGuestSecondWaitParts(inlineVoiceText):null;
+ const userWordTrail=useMemo(()=>hudHudMessengerCaptionWords(inlineVoiceText,48),[inlineVoiceText]);
  useEffect(()=>{
   if(!listening||!interimWords||!commandScroll.current)return;
   commandScroll.current.scrollTop=commandScroll.current.scrollHeight;
@@ -759,11 +761,11 @@ export default function SearchHudHudCardStack({
         aria-live="off" tabIndex={0}
         onWheel={readerInteracted} onTouchStart={readerInteracted}
         onPointerDown={readerInteracted} onKeyDown={readerInteracted}>
-       {showInlineVoice&&<div className="shcInlineSpeech shcSpeakerUser" data-speech-retained={!interimWords?"true":"false"} aria-label="Your live and recent words recognized by HudHud" aria-live="off">
+       {showInlineVoice&&<div className="shcInlineSpeech shcSpeakerUser" data-messenger-speaker="user" data-speech-retained={!interimWords?"true":"false"} aria-label="Your live and recent words recognized by HudHud" aria-live="off">
         <span className="shcInlineSpeechLabel">{interimWords?"You · speaking":retainedUserWords?"You · heard":listening?"You · listening":"You said"}</span>
-        <p dir="auto">{markedWait?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:inlineVoiceText}</p>
+        <p dir="auto" aria-label={inlineVoiceText}>{markedWait?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:userWordTrail.map((word,index)=><span className="shcMessengerWord" key={word.key} data-word-index={word.index} aria-hidden="true">{word.text}{index+1===userWordTrail.length?"":" "}</span>)}</p>
        </div>}
-       {visualConfirmation.trim()?<div className="shcVisualConfirmation" aria-label="HudHud asks whether to search for images">
+       {visualConfirmation.trim()?<div className="shcVisualConfirmation" data-messenger-speaker="hudhud" aria-label="HudHud asks whether to search for images">
          <span className="shcInlineSpeechLabel">HudHud</span>
          <p dir="auto" aria-label={visualConfirmation}>
           <span key={visualPhrase} className="shcSpokenPhrase" aria-hidden="true">{visualPhrase}</span>
@@ -778,7 +780,7 @@ export default function SearchHudHudCardStack({
          <Link href={"/membership?plan="+plan.id+"#sponsor"} aria-label="Sponsor another member for one dollar">Sponsor someone · $1 ↗</Link>
         </div>
         <small className="shcAccessGuideNotice">Optional · Checkout preview only; no payment is collected.</small>
-       </div>:liveCaption?<div className="shcKeyPassages shcLiveCaption" aria-label="HudHud spoken words">
+       </div>:liveCaption?<div className="shcKeyPassages shcLiveCaption" data-messenger-speaker="hudhud" aria-label="HudHud spoken words">
         {departingScene&&<p className="shcSlideDeparting" aria-hidden="true">{departingScene}</p>}
         <p key={sceneIndex} className="shcNarratedFullText shcLiveNarratedText"
          aria-label={displayNarration} dir="auto">
