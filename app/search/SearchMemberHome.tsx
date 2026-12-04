@@ -13,6 +13,7 @@ import {hudHudConversationalWelcome} from "../lib/hudhud-conversational-welcome"
 import {hudHudExplicitStyle,hudHudRevisionIntent,hudHudBackchannelCue} from "../lib/hudhud-interaction-intelligence";
 import {useHudHudBargeIn,hudHudSoundsLikeOwnVoice} from "../lib/use-hudhud-barge-in";
 import {hudHudSpeechDecision} from "../lib/hudhud-speech-decision";
+import {hudHudVoiceFloorAction,hudHudAdaptiveSubmitPauseMs} from "../lib/hudhud-natural-voice-guidance";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import SearchFeatureRails from "./SearchFeatureRails";
@@ -813,7 +814,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     spoken=normalizeSpokenHudHudQuestion(fresh);
     speechTranscribing.current=true;setLiveTranscript(fresh);
     const decision=hudHudSpeechDecision(spoken);
-    if(speechActive.current&&decision.kind!=="idle")stopAudio();
+    // A normal new sentence may update imagery before HudHud finishes its
+    // current spoken sentence. Only explicit floor-taking words interrupt now.
+    if(speechActive.current&&hudHudVoiceFloorAction(spoken)==="yield-now")stopAudio();
     if(spoken)window.dispatchEvent(new CustomEvent(HUDHUD_VOICE_INPUT_EVENT,
      {detail:{text:spoken,source:"member-home"}}));
     if(dictationSilence.current)clearTimeout(dictationSilence.current);
@@ -836,7 +839,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     dictationSilence.current=setTimeout(()=>{
      if(recognition.current!==rec||snapshot===consumed)return;
      consumed=snapshot;finishRecognized();spoken="";
-    },allFinal?1150:1650);
+    },hudHudAdaptiveSubmitPauseMs({
+     words:spoken.match(/\S+/gu)?.length||0,
+     corrections:/\b(?:actually|no wait|i mean|instead)\b/i.test(spoken)?1:0
+    }));
    };
    rec.onerror=event=>{
     if(recognition.current!==rec)return;
