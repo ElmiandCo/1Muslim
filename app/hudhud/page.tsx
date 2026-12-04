@@ -953,7 +953,7 @@ function HudHudPageInner(){
   const gesture=immersiveGesture.current;
   if(!gesture||gesture.id!==event.pointerId)return;
   const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y;
-  const drag=gesture.moved||Math.hypot(dx,dy)>11;
+  const drag=gesture.moved||Math.hypot(dx,dy)>(window.matchMedia("(hover: hover) and (pointer: fine)").matches?7:11);
   const surface=event.currentTarget;
   gestureReset(surface);
   try{surface.releasePointerCapture(event.pointerId)}catch{}
