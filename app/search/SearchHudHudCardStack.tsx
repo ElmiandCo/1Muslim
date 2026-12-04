@@ -160,14 +160,16 @@ export default function SearchHudHudCardStack({
  // Do not move/resize the visual hero or the three membership tiles.
  const COMMAND_HEIGHT_DEFAULT=218;
  const [commandHeight,setCommandHeight]=useState(COMMAND_HEIGHT_DEFAULT);
+ const commandHeightManuallySet=useRef(false);
  const [commandResizing,setCommandResizing]=useState(false);
  const resizeGesture=useRef<{id:number;y:number;height:number;moved:boolean}|null>(null);
  const resizeMax=()=>typeof window==="undefined"?510:Math.max(310,Math.min(510,Math.floor(window.innerHeight*.68)));
  const clampResize=(height:number)=>Math.max(175,Math.min(resizeMax(),Math.round(height)));
- const toggleCommandHeight=()=>setCommandHeight(old=>old>=305?COMMAND_HEIGHT_DEFAULT:clampResize(365));
+ const toggleCommandHeight=()=>{commandHeightManuallySet.current=true;setCommandHeight(old=>old>=305?COMMAND_HEIGHT_DEFAULT:clampResize(365))};
  const resizeStart=(event:ReactPointerEvent<HTMLButtonElement>)=>{
   if(event.button!==0&&event.pointerType==="mouse")return;
   event.preventDefault();event.stopPropagation();
+  commandHeightManuallySet.current=true;
   resizeGesture.current={id:event.pointerId,y:event.clientY,height:commandHeight,moved:false};
   setCommandResizing(true);
   try{event.currentTarget.setPointerCapture(event.pointerId)}catch{}
@@ -645,6 +647,21 @@ export default function SearchHudHudCardStack({
  // Reuse the SAME advanced speech UI: physically dock it in document flow
  // below the existing membership prices while HudHud presents a story.
  const dockedCommand=editorial&&!allowCardDrag&&presentationVisible&&commandCenter;
+ useEffect(()=>{
+  commandHeightManuallySet.current=false;
+  setCommandHeight(COMMAND_HEIGHT_DEFAULT);
+ },[line]);
+ useEffect(()=>{
+  if(!dockedCommand||commandHeightManuallySet.current||!commandScroll.current)return;
+  const frame=window.requestAnimationFrame(()=>{
+   const panel=commandScroll.current;
+   if(!panel||commandHeightManuallySet.current)return;
+   const required=clampResize(Math.max(COMMAND_HEIGHT_DEFAULT,
+    Math.ceil(panel.scrollHeight+78)));
+   setCommandHeight(old=>Math.abs(old-required)<16?old:required);
+  });
+  return()=>window.cancelAnimationFrame(frame);
+ },[dockedCommand,sceneIndex,interimWords,heardText,displayNarration,showInlineVoice,preparing]);
  const voiceCard=(
  <div key="tier-copy" className="shcVoiceEntrance" style={allowCardDrag?drag.style("text"):undefined} data-card-dragged={allowCardDrag&&drag.moved("text")?"true":"false"} data-card-dragging={drag.dragging==="text"?"true":"false"} data-card-landing={drag.landing.text||"none"} onPointerDownCapture={allowCardDrag?()=>drag.setFront("text"):undefined}>
     <div className="shcVoiceFloat" data-tap-to-speak={onCommandCenterTap?"true":"false"}
