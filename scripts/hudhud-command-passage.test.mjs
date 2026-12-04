@@ -101,3 +101,31 @@ test("Search Home never injects full article text into the 260-character spoken 
  assert.doesNotMatch(stack,/extraReading&&<p className="shcFurtherReading"/);
  assert.match(stack,/Read full answer/);
 });
+
+test("Qur’an Arabic stays in top media and exact source English is in the HudHud Command Center",()=>{
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const layered=read("app/components/HudHudLayeredPresentation.tsx");
+ const verseCard=read("app/components/HudHudVerseCard.tsx");
+ const css=read("app/search/search-hudhud-stable-presentation.css");
+ assert.match(verseCard,/arabicOnly\?:boolean/);
+ assert.match(verseCard,/!arabicOnly&&<>/);
+ assert.match(verseCard,/loaded\.arabic/);
+ assert.match(verseCard,/loaded\.english/);
+ assert.match(layered,/arabicOnly=\{staticHomeMedia\}/);
+ assert.match(layered,/hldQuranHomeArabic/);
+ assert.ok(card.includes('activeHomeVerse=editorial&&!allowCardDrag&&hasReply&&scene?.kind==="verse"?scene.verse:null'));
+ assert.match(card,/data-quran-home-layout=\{activeHomeVerse&&presentationVisible\?"split":"none"\}/);
+ assert.match(card,/data-quran-translation="bottom"/);
+ assert.ok(card.includes("activeHomeVerse.english.split(/(\\s+)/)"),"display source English word for word");
+ assert.ok(card.includes("Translation: {activeHomeVerse.translation}"),"credit original approved translation");
+ assert.match(card,/encodeURIComponent\(activeHomeVerse\.key\)/);
+ assert.match(css,/QURAN ARABIC TOP \/ VERIFIED ENGLISH HUDHUD DOCK/);
+ assert.match(css,/data-quran-home-layout="split"/);
+ assert.match(css,/\.hudVerseArabic\{/);
+ assert.match(css,/\.hldText\{\s*display:none!important;visibility:hidden!important;pointer-events:none!important/);
+ assert.match(css,/\.shcRestoredCommandDock \.shcQuranEnglish\{/);
+ assert.match(css,/overflow-y:auto!important/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+ assert.doesNotMatch(card,/>Blessed is the One Who sent down/);
+ assert.doesNotMatch(verseCard,/dangerouslySetInnerHTML|new Audio\(/);
+});
