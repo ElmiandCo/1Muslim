@@ -834,7 +834,7 @@ function HudHudPageInner(){
    const prefix=draft.trim();
    voiceTranscript.current="";setLiveTranscript("");
    rec.lang="en-US";rec.interimResults=true;rec.continuous=true;
-   let consumed="";
+   let consumed="",lastTotal="";
    const deliver=(utterance:string)=>{
     const raw=limitHudHudInput(normalizeSpokenHudHudQuestion(utterance.trim()));
     if(!raw)return;
@@ -858,7 +858,7 @@ function HudHudPageInner(){
      total+=(event.results[i][0]?.transcript||"")+" ";
      if(!event.results[i].isFinal)hasFinal=false;
     }
-    total=total.trim();
+    total=total.trim();lastTotal=total;
     const fresh=total.startsWith(consumed)?total.slice(consumed.length).trim():total;
     if(!fresh)return;
     const normalized=limitHudHudInput(normalizeSpokenHudHudQuestion((prefix?prefix+" ":"")+fresh));
@@ -902,7 +902,7 @@ function HudHudPageInner(){
     recognizer.current=null;setListening(false);setLiveTranscript("");
     if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
     const raw=normalizeSpokenHudHudQuestion(voiceTranscript.current.trim());
-    if(raw&&raw!==prefix)deliver(raw);
+    if(raw&&raw!==prefix&&lastTotal!==consumed)deliver(raw);
     // Browser-ended capture reconnects after permission/state checks; no
     // per-utterance rec.stop() or animated reconnect in the normal path.
    };
