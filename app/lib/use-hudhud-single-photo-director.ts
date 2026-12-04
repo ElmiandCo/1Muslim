@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import {hudHudChooseThreeQueuedPhotos,HUDHUD_SINGLE_DIRECTOR_HOLD_MS,
+ HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX,
  type HudHudDirectedPhoto,type HudHudQueuedPhoto} from "./hudhud-single-photo-director";
 
 /** A SINGLE photo clock owns auto-rotation, cue images and queued candidate
@@ -35,16 +36,18 @@ export function useHudHudSinglePhotoDirector({
   st.timer=setTimeout(()=>{
    st.timer=null;
    if(!st.playing||document.hidden)return;
-   const pick=hudHudChooseThreeQueuedPhotos(st.queue,st.current?.src||null,
+   // Never repeat a frame during this search merely to fill time. New
+   // verified photos can join later without interrupting a decoded image.
+   const unseen=st.queue.filter(x=>!st.recent.includes(x.photo.src));
+   if(!unseen.length)return;
+   const pick=hudHudChooseThreeQueuedPhotos(unseen,st.current?.src||null,
     contextRef.current,st.recent);
    if(!pick)return;
-   const current=st.current;
-   if(current)st.recent=[...st.recent,current.src].slice(-3);
+   st.recent.push(pick.photo.src);
    st.current=pick.photo;st.shownAt=Date.now();
    setDisplayed(pick.photo);
-   // Same three contenders may keep rotating during a long spoken beat;
-   // each replacement is serialized by one 3.2-second hold clock.
-   st.queue=st.candidates.filter(x=>x.photo.src!==pick.photo.src);
+   st.queue=st.candidates.filter(x=>x.photo.src!==pick.photo.src&&
+    !st.recent.includes(x.photo.src)).slice(0,HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX);
    promoteRef.current();
   },remaining);
  };
@@ -69,15 +72,15 @@ export function useHudHudSinglePhotoDirector({
   st.candidates=safe;
   // A change of spoken subject replaces stale waiting image candidates.
   if(st.scene!==sceneKey){
-   st.scene=sceneKey;clear();st.queue=[];st.recent=[];
-   // User-driven Next/Back is an explicit editor action, not an automatic
-   // slideshow tick. Show that slide's own verified photo even while paused.
-   if(!playing){
-    const requested=hudHudChooseThreeQueuedPhotos(safe,null,spokenContext);
-    if(requested&&requested.photo.src!==st.current?.src){
-     st.current=requested.photo;st.shownAt=Date.now();
-     setDisplayed(requested.photo);
-    }
+   st.scene=sceneKey;clear();st.queue=[];
+   // Scene boundaries, explicit Back/Next and newly spoken visual subjects
+   // can advance the image, but cannot trigger a second competing timer.
+   // Keep the entire answer's seen list so adjacent slides do not oscillate.
+   const nextScene=hudHudChooseThreeQueuedPhotos(safe,null,spokenContext,st.recent);
+   if(nextScene&&nextScene.photo.src!==st.current?.src){
+    st.current=nextScene.photo;st.shownAt=Date.now();
+    if(!st.recent.includes(nextScene.photo.src))st.recent.push(nextScene.photo.src);
+    setDisplayed(nextScene.photo);
    }
   }
   if(st.current&&blocked.includes(st.current.src)){
@@ -85,13 +88,16 @@ export function useHudHudSinglePhotoDirector({
    // an arrived image batch MUST NOT interrupt the first selected frame.
    clear();st.current=null;st.shownAt=0;setDisplayed(null);
   }
-  st.queue=safe.filter(x=>x.photo.src!==st.current?.src)
-   .sort((a,b)=>a.order-b.order).slice(0,3);
+  st.queue=safe.filter(x=>x.photo.src!==st.current?.src&&
+   !st.recent.includes(x.photo.src))
+   .sort((a,b)=>a.order-b.order).slice(0,HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX);
   if(!st.current){
    const opening=hudHudChooseThreeQueuedPhotos(st.queue,null,spokenContext);
    if(opening){
     st.current=opening.photo;st.shownAt=Date.now();setDisplayed(opening.photo);
-    st.queue=safe.filter(x=>x.photo.src!==opening.photo.src);
+    if(!st.recent.includes(opening.photo.src))st.recent.push(opening.photo.src);
+    st.queue=safe.filter(x=>x.photo.src!==opening.photo.src&&
+     !st.recent.includes(x.photo.src)).slice(0,HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX);
    }
   }
   if(!playing)clear();else promoteRef.current();
