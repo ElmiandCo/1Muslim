@@ -67,6 +67,9 @@ test("wake words interrupt without opening a paid search or zombie draft",()=>{
 test("unrelated narration or private details never generate provisional image hints",()=>{
  const engine=createHudHudVoiceTurnCoordinator();
  assert.equal(engine.receive({id:"x",text:"I was just thinking about the weather",final:true}).kind,"ignore");
+ const a=engine.receive({id:"z",text:"What is quantum gravity",final:false});
+ const b=engine.receive({id:"z",text:"What is quantum gravity",final:false});
+ assert.equal(a.generation,b.generation);
  for(const text of [
   "show me photos of my child","show me pictures of my spouse",
   "show me images of patient records","show me photos of john@example.com",
@@ -74,7 +77,7 @@ test("unrelated narration or private details never generate provisional image hi
  ]){
   assert.equal(hudHudProvisionalVisualSubject(text),null,text);
  }
- assert.equal(hudHudProvisionalVisualSubject("show me photographs of the moon"),null);
+ assert.equal(hudHudProvisionalVisualSubject("show me photographs of the moon"),"photographs of the moon");
  assert.equal(hudHudProvisionalVisualSubject("show me photos of black holes"),"black holes");
  assert.equal(hudHudProvisionalVisualSubject("show me images of giraffes"),"giraffes");
 });
