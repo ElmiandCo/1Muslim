@@ -53,7 +53,7 @@ export function hudHudPhotoAssetKey(raw:string):string{
   const host=url.hostname.toLowerCase().replace(/^www\./,"");
   let path=decodeURIComponent(url.pathname).toLowerCase();
   if(host==="upload.wikimedia.org"&&path.includes("/thumb/")){
-   path=path.replace("/thumb/","/").replace(/\/[^/]+\/[^/]+$/,"");
+   path=path.replace("/thumb/","/").replace(/\/\d+px-[^/]+$/,"");
   }
   // Strip only trailing image-resize notation, not distinctive image IDs.
   path=path.replace(/_(?:160|320|480|640|720|960|1024|1280|1920)(?=\.(?:jpe?g|png|webp)$)/,"")
