@@ -106,7 +106,8 @@ function hudHudSmartSpeechPlan(raw,options={}){
  }
  // Pronoun-only requests without verified public context are conversation,
  // not a fabricated topical image search. Let HudHud ask a clarification.
- if(conversational.mode==="clarify"&&/[?]\s*$/.test(context)&&\n    /^(?:(?:hey|wow|okay|ok|hud\s?hud)[,\s]+)*(?:what(?:'s| is) (?:the )?(?:deal|story|history) (?:with|about|of)|what happened to|tell me about|who are|show me (?:photos|pictures|images) of|can you show me (?:photos|pictures|images) of)\s+(?:them|they|it|those|these|that|this)\s*\?$/i.test(context))
+ if(conversational.mode==="clarify"&&/[?]\s*$/.test(context)&&
+    /^(?:(?:hey|wow|okay|ok|hud\s?hud)[,\s]+)*(?:what(?:'s| is) (?:the )?(?:deal|story|history) (?:with|about|of)|what happened to|tell me about|who are|show me (?:photos|pictures|images) of|can you show me (?:photos|pictures|images) of)\s+(?:them|they|it|those|these|that|this)\s*\?$/i.test(context))
   return {kind:"chat",topic:"",context,confidence:"low",autoSubmit:true,silenceMs:1300};
  // Conversational information requests should work without the literal
  // "explain", "photo" or even a question mark. This chooses the existing
