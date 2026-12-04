@@ -124,3 +124,17 @@ test("named public Egypt picture requests act without a redundant clarification 
   assert.ok(plan.kind!=="search"||plan.topic!=="images of Egypt",partial);
  }
 });
+
+test("private photo subjects never fall back into public Search Home",()=>{
+ for(const spoken of [
+  "Show me photos of my home address",
+  "Find pictures of my password",
+  "I want images of our bank account",
+  "Show photos of my private message",
+  "Find images of my secret"
+ ]){
+  const plan=hudHudSmartSpeechPlan(spoken);
+  assert.equal(plan.autoSubmit,false,spoken);
+  assert.equal(plan.kind,"wait",spoken);
+ }
+});
