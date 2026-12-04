@@ -35,6 +35,7 @@ import LocationOnboarding from "./components/LocationOnboarding";
 import PersistentAdhan from "./components/PersistentAdhan";
 import HudHudVoiceCommands from "./components/HudHudVoiceCommands";
 import GlobalSettingsCanvas from "./components/GlobalSettingsCanvas";
+import HudHudSpeakerCoach from "./components/HudHudSpeakerCoach";
 import GlobalCinematicAccess from "./components/GlobalCinematicAccess";
 
 export const viewport = {themeColor:"#ffffff",width:"device-width",initialScale:1,viewportFit:"cover" as const};
@@ -64,7 +65,7 @@ export const metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body><AppShellLifecycle /><SitePresenceHeartbeat /><SiteChromeTheme /><ProfileThemeSync /><GlobalCinematicAccess><HudHudMotionShell><GlobalNavigation />{children}</HudHudMotionShell></GlobalCinematicAccess><ImmersiveVideoEntry /><PersistentMessengerCall /><PersistentMuslimSync /><PersistentDailyVideo /><VisitorFeedback /><LocationOnboarding /><PersistentAdhan /><HudHudDimensionDust /><HudHudChatLauncher /><HudHudTacticalVision /><HudHudSelectionTranslate /><HudHudLiveMiniPlayer /><ElmiLayerX /><XPTracker /><HudHudAmbientReward /><PersistentQuranStudio /><NotificationToaster /><GlobalSettingsCanvas /><Script src="https://www.googletagmanager.com/gtag/js?id=G-DSLVB0HSGV" strategy="afterInteractive" /><Script id="google-analytics" strategy="afterInteractive">{`window.dataLayer = window.dataLayer || [];
+  return <html lang="en"><body><AppShellLifecycle /><SitePresenceHeartbeat /><SiteChromeTheme /><ProfileThemeSync /><GlobalCinematicAccess><HudHudMotionShell><GlobalNavigation />{children}</HudHudMotionShell></GlobalCinematicAccess><ImmersiveVideoEntry /><PersistentMessengerCall /><PersistentMuslimSync /><PersistentDailyVideo /><VisitorFeedback /><LocationOnboarding /><PersistentAdhan /><HudHudDimensionDust /><HudHudChatLauncher /><HudHudTacticalVision /><HudHudSelectionTranslate /><HudHudLiveMiniPlayer /><ElmiLayerX /><XPTracker /><HudHudAmbientReward /><PersistentQuranStudio /><NotificationToaster /><GlobalSettingsCanvas /><HudHudSpeakerCoach /><Script src="https://www.googletagmanager.com/gtag/js?id=G-DSLVB0HSGV" strategy="afterInteractive" /><Script id="google-analytics" strategy="afterInteractive">{`window.dataLayer = window.dataLayer || [];
 function gtag(){window.dataLayer.push(arguments);}
 gtag("js", new Date());
 gtag("config", "G-DSLVB0HSGV");`}</Script></body></html>;

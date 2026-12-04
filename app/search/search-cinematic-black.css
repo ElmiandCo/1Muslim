@@ -262,3 +262,148 @@
   padding-inline:5px;
  }
 }
+
+/* Pure-white daytime stage. Night retains the existing cinematic black skin;
+   the identical tap ripples and curved light silhouettes stay on both. */
+.smhPage.smhEditorialFit.smhCinematicDay,
+.smhPage.smhEditorialFit.smhGuestMemberParity.smhCinematicDay{
+ background:#fff!important;color:#1a302e!important;
+ --smh-ink:#1a302e;--smh-muted:#526c70;
+ position:relative;isolation:isolate;
+}
+.smhCinematicDay>.smhCinematicBackdrop{
+ position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;
+ background:radial-gradient(ellipse 64% 30% at 75% 40%,rgba(23,130,184,.055),transparent 82%),
+ radial-gradient(ellipse 50% 34% at 13% 76%,rgba(115,71,193,.06),transparent 82%);
+}
+.smhCinematicDay>.smhCinematicBackdrop::before,
+.smhCinematicDay>.smhCinematicBackdrop::after{
+ content:"";position:absolute;inset:-17% -30%;pointer-events:none;
+ border-radius:50%;opacity:.35;
+ background:radial-gradient(ellipse 68% 26% at 52% 53%,
+ transparent 69%,rgba(29,158,194,.23) 70%,rgba(70,105,220,.12) 70.55%,transparent 71.25%);
+ transform:translate3d(-8%,3%,0) rotate(-9deg);
+ animation:smhCinematicWave 19s ease-in-out infinite alternate;
+}
+.smhCinematicDay>.smhCinematicBackdrop::after{
+ opacity:.3;transform:translate3d(12%,25%,0) rotate(11deg);
+ background:radial-gradient(ellipse 70% 23% at 42% 55%,
+ transparent 69%,rgba(151,104,225,.23) 70%,rgba(34,142,215,.12) 70.7%,transparent 71.4%);
+ animation:smhCinematicWaveAlt 23s ease-in-out infinite alternate;
+}
+.smhCinematicDay .smhCinematicRipple{
+ position:fixed;width:30px;height:30px;border-radius:50%;pointer-events:none;
+ border:1px solid rgba(60,145,179,.3);
+ box-shadow:0 0 0 1px rgba(117,63,245,.07),0 0 20px rgba(35,167,255,.09);
+ transform:translate3d(-50%,-50%,0) scale(.45);opacity:0;
+ animation:smhCinematicTap 1100ms cubic-bezier(.16,.72,.24,1) forwards;
+}
+.smhCinematicDay .smhName,.smhCinematicDay .smhLogo,
+.smhCinematicDay .smhLogoLive,.smhCinematicDay .smhExplore h2,
+.smhCinematicDay .smhGuestIdentity .smhName{color:#183530!important}
+.smhCinematicDay .smhSearchForm{
+ background:rgba(255,255,255,.91)!important;
+ border:1px solid rgba(83,147,164,.22)!important;
+ box-shadow:0 7px 26px rgba(14,54,79,.09)!important;
+}
+.smhCinematicDay .smhSearchForm input{color:#213c38!important}
+.smhCinematicDay .smhSearchForm input::placeholder{color:#6d8589!important}
+
+/* 50-second loop: original design for 10 seconds, then four 10-second
+   abstract figures, then seamlessly back. SVG strokes never intercept taps. */
+:is(.smhCinematicDay,.smhCinematicNight)>.smhCinematicBackdrop>.smhCinematicForm{
+ position:absolute;inset:0;width:100%;height:100%;
+ fill:none;stroke:rgba(76,181,233,.16);
+ stroke-width:3;stroke-linecap:round;stroke-linejoin:round;
+ pointer-events:none;opacity:0;will-change:opacity,transform;
+ animation:smhAmbientShapeCycle 50s linear infinite;
+}
+.smhCinematicDay>.smhCinematicBackdrop>.smhCinematicForm{stroke:rgba(45,133,181,.16)}
+.smhCinematicNight>.smhCinematicBackdrop>.smhCinematicForm{filter:drop-shadow(0 0 8px rgba(63,115,223,.2))}
+.smhCinematicForm.smhFormHelix{animation-delay:10s}
+.smhCinematicForm.smhFormInfinity{animation-delay:20s;stroke-width:4}
+.smhCinematicForm.smhFormFlower{animation-delay:30s;stroke-width:3}
+.smhCinematicForm.smhFormOrbit{animation-delay:40s;stroke-width:3}
+.smhHelixRungs{stroke-width:1.3;stroke-dasharray:7 12;opacity:.54}
+@keyframes smhAmbientShapeCycle{
+ 0%{opacity:0;transform:translate3d(0,8px,0) scale(.98)}
+ 2%{opacity:.8;transform:translate3d(0,0,0) scale(1)}
+ 17%{opacity:.8;transform:translate3d(0,-5px,0) scale(1.015)}
+ 20%,100%{opacity:0;transform:translate3d(0,-10px,0) scale(1.02)}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhCinematicDay>.smhCinematicBackdrop::before,
+ .smhCinematicDay>.smhCinematicBackdrop::after,
+ .smhCinematicDay .smhCinematicRipple,
+ :is(.smhCinematicDay,.smhCinematicNight)>.smhCinematicBackdrop>.smhCinematicForm{
+  animation:none!important;display:none!important;
+ }
+}
+
+/* The owner wants NO opaque text canvas on Home. Keep the Command Center's
+   existing rounded white outline but let the actual backdrop show through.
+   This overrides the legacy forced-white panel during narration and idle. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack[data-command-center="true"]>.shcVoiceEntrance,
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack[data-command-center="true"]>.shcVoiceEntrance .shcVoiceFloat{
+ background:transparent!important;
+ background-image:none!important;
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ box-shadow:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack[data-command-center="true"]>.shcVoiceEntrance .shcVoiceFloat{
+ border:1px solid rgba(245,249,255,.67)!important;
+}
+.smhPage.smhCinematicNight.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack[data-command-center="true"] :is(.shcVoiceHeading,.shcCommandCopy,.shcCommandCopy p,.shcNarratedFullText,.shcInlineSpeech p,.shcVoiceHint){
+ color:#f1f7ff!important;text-shadow:0 1px 7px rgba(0,0,0,.7);
+}
+.smhPage.smhCinematicDay.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack[data-command-center="true"] :is(.shcVoiceHeading,.shcCommandCopy,.shcCommandCopy p,.shcNarratedFullText,.shcInlineSpeech p,.shcVoiceHint){
+ color:#203b3e!important;text-shadow:0 1px 4px rgba(255,255,255,.85);
+}
+.smhPage.smhCinematicDay.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack[data-command-center="true"]>.shcVoiceEntrance .shcVoiceFloat{
+ border-color:rgba(86,122,133,.36)!important;
+}
+@media(forced-colors:active){
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack[data-command-center="true"]>.shcVoiceEntrance .shcVoiceFloat{
+  background:Canvas!important;color:CanvasText!important;border-color:CanvasText!important;
+ }
+}
+
+/* The editor has moved OUT of the picture and sits between the photo and
+   narrated copy, not as a black pill on top of a mosque or landscape. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .hldDeck[data-static-home-media="true"] .hldSlideNavigator{
+ position:absolute!important;
+ top:calc(100% - var(--shc-static-bottom,310px) + 5px)!important;
+ bottom:auto!important;
+ left:50%!important;transform:translateX(-50%)!important;
+ z-index:48!important;
+ width:min(320px,calc(100% - 28px))!important;
+ min-height:43px!important;
+ background:transparent!important;border:0!important;
+ box-shadow:none!important;
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ opacity:1!important;visibility:visible!important;pointer-events:auto!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .hldDeck[data-static-home-media="true"] .hldSlideNavigator button{
+ color:inherit!important;background:transparent!important;
+}
+.smhPage.smhCinematicNight.smhEditorialFit .shcStableRoot .hldDeck[data-static-home-media="true"] .hldSlideNavigator button{
+ color:#edf8ff!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .hldDeck[data-static-home-media="true"] .hldSlideNavigator .hldSlideReplay{
+ border:1px solid rgba(75,148,160,.48)!important;
+ background:rgba(231,255,244,.11)!important;
+ color:inherit!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .hldDeck[data-static-home-media="true"] .hldText .hldNarrationToggle{
+ display:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .hldDeck[data-static-home-media="true"]:is([data-media="photo"],[data-media="topic"],[data-media="generated"],[data-media="video"]) .hldText{
+ top:calc(100% - var(--shc-static-bottom,310px) + 59px)!important;
+ height:calc(var(--shc-static-bottom,310px) - 67px)!important;
+}
+@media(max-width:650px){
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"] .hldDeck[data-static-home-media="true"]:is([data-media="photo"],[data-media="topic"],[data-media="generated"],[data-media="video"]) .hldText{
+  top:calc(100% - var(--shc-static-bottom,288px) + 57px)!important;
+  height:calc(var(--shc-static-bottom,288px) - 64px)!important;
+ }
+}
