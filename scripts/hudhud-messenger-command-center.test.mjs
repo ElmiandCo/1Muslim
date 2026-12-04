@@ -23,11 +23,13 @@ test("the one original Command Center remains full-sized from idle to conversati
 test("user and HudHud speakers show distinct color/alignment and word-fade behavior",()=>{
  const jsx=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/search/hudhud-transparent-command-captions.css");
- assert.match(jsx,/hudHudMessengerCaptionWords\(inlineVoiceText,48\)/);
+ assert.match(jsx,/hudHudMessengerCaptionWords\(inlineVoiceText,9\)/);
  assert.match(jsx,/className="shcInlineSpeech shcSpeakerUser" data-messenger-speaker="user"/);
  assert.match(jsx,/data-messenger-speaker="hudhud"/);
  assert.match(jsx,/className="shcMessengerWord"/);
- assert.match(jsx,/aria-label=\{inlineVoiceText\}/);
+ assert.match(jsx,/aria-label=\{liveUserWordsText\}/);
+ assert.match(jsx,/showInlineVoice&&liveTopWords.length>0/);
+ assert.match(jsx,/hudHudUnexpiredTopWords\(userWordTrail,topWordFirstSeen.current,now\)/);
  assert.match(jsx,/aria-hidden="true"\>\{word\.text\}/);
  assert.match(css,/background:rgba\(35,137,221,\.075\)!important/);
  assert.match(css,/background:rgba\(33,148,83,\.055\)!important/);
@@ -60,4 +62,20 @@ test("remove only Next Scenes preview carousel on Search Home; retain temporary 
  assert.match(style,/height:calc\(clamp\(465px,70svh,665px\) - 148px \+ var\(--shc-filmstrip-space\)\)!important/);
  assert.match(style,/--shc-static-bottom:calc\(var\(--shc-filmstrip-space\) \+ 84px\)!important/);
  assert.doesNotMatch(css,/\.hldSlideNavigator\s*\{|\.hldSlideReplay\s*\{|\.shcTierChooser\s*\{/);
+});
+
+
+test("live user speaker is a stationary right-edge You label on a transparent backing",()=>{
+ const jsx=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/hudhud-transparent-command-captions.css");
+ assert.match(jsx,/<span className="shcInlineSpeechLabel" aria-hidden="true">You<\/span>/);
+ assert.doesNotMatch(jsx,/"You · speaking"|"You · heard"|"You · listening"|"You said"/);
+ assert.match(css,/\.shcSpeechNow>\.shcInlineSpeech\[data-messenger-speaker="user"\]>\.shcInlineSpeechLabel\{/);
+ assert.match(css,/top:0!important;right:8px!important;bottom:auto!important;left:auto!important/);
+ assert.match(css,/transform:none!important;transition:none!important;animation:none!important/);
+ assert.match(css,/width:100%!important;max-width:100%!important/);
+ assert.match(css,/background:transparent!important;background-image:none!important/);
+ assert.match(css,/text-align:left!important/);
+ assert.match(css,/forced-colors:active/);
+ assert.doesNotMatch(css,/\.hldMedia\s*\{|\.shcTierChooser\s*\{/);
 });

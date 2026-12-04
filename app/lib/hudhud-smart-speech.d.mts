@@ -8,3 +8,5 @@ export type HudHudSmartSpeechPlan={
 };
 
 export declare function hudHudSmartSpeechPlan(raw:string):HudHudSmartSpeechPlan;
+/** Normalizes an explicit same-breath voice topic correction without retaining old subjects. */
+export declare function hudHudLatestVoiceIntent(raw:string):string;

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {hudHudSmartSpeechPlan} from "../app/lib/hudhud-smart-speech.mjs";
+import {hudHudSmartSpeechPlan,hudHudLatestVoiceIntent} from "../app/lib/hudhud-smart-speech.mjs";
 const source=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 
 test("a long narrated question submits its short topic but RETAINS every word for HudHud",()=>{
@@ -90,4 +90,90 @@ test("concise public discovery and full private-in-session HudHud context are se
  assert.match(guest,/body:JSON\.stringify\(\{message:q\.slice\(0,1800\),query:shortQuery,history:\[\]\}\)/);
  assert.match(guest,/onVoiceQuestion\?\.\(topic\|\|text\)/);
  assert.match(guest,/onOpenResults\(visualQuestion\)/);
+});
+
+
+test("named public Egypt picture requests act without a redundant clarification loop",()=>{
+ const complete=[
+  "Photos of Egypt",
+  "Show me pictures of Egypt",
+  "I want to see photos of Egypt",
+  "I'm looking for photos of Egypt",
+  "Egypt I'm interested in Egypt and photos of Egypt",
+  "I'm interested in Egypt. Photos of Egypt",
+ ];
+ for(const raw of complete){
+  const plan=hudHudSmartSpeechPlan(raw);
+  assert.equal(plan.autoSubmit,true,raw);
+  assert.equal(plan.kind,"search",raw);
+  assert.equal(plan.topic,"images of Egypt",raw);
+  assert.equal(plan.context,raw,raw);
+  assert.ok(plan.silenceMs<2200,raw);
+ }
+ // Only a final, recognized request is committed by the existing mic gate.
+ for(const partial of [
+  "Egypt",
+  "I'm interested in Egypt",
+  "I was reading about Egypt",
+  "Photos of Egypt and",
+  "I don't want to see photos of Egypt",
+  "Show me photos of my password",
+  "I want photos of my home address",
+ ]) {
+  const plan=hudHudSmartSpeechPlan(partial);
+  assert.ok(plan.kind!=="search"||plan.topic!=="images of Egypt",partial);
+ }
+});
+
+test("private photo subjects never fall back into public Search Home",()=>{
+ for(const spoken of [
+  "Show me photos of my home address",
+  "Find pictures of my password",
+  "I want images of our bank account",
+  "Show photos of my private message",
+  "Find images of my secret"
+ ]){
+  const plan=hudHudSmartSpeechPlan(spoken);
+  assert.equal(plan.autoSubmit,false,spoken);
+  assert.equal(plan.kind,"wait",spoken);
+ }
+});
+
+test("latest explicitly corrected voice topic replaces old cat in the actual AI request, not just the title",()=>{
+ const cases=[
+  ["OK can I see photos of a cat Actually I wanna see Egypt","show me photos of Egypt","images of Egypt"],
+  ["OK are you able to understand me OK can I see photos of a cat Actually I wanna see Egypt","show me photos of Egypt","images of Egypt"],
+  ["I want to see photos of cats. Actually I want to see pictures of Egypt","I want to see pictures of Egypt","images of Egypt"],
+  ["Can we see photos of a cat actually can we see images of Egypt","can we see images of Egypt","images of Egypt"],
+  ["Show me pictures of horses No wait show me photos of green Lamborghinis","show me photos of green Lamborghinis","images of green Lamborghinis"],
+ ];
+ for(const [raw,corrected,topic] of cases){
+  const plan=hudHudSmartSpeechPlan(raw);
+  assert.equal(hudHudLatestVoiceIntent(raw),corrected,raw);
+  assert.equal(plan.autoSubmit,true,raw);
+  assert.equal(plan.kind,"search",raw);
+  assert.equal(plan.topic,topic,raw);
+  assert.equal(plan.context,corrected,raw);
+  assert.ok(!/photos? of a cat(?:[?.]|\\s|$)/i.test(plan.context),raw);
+ }
+});
+test("ordinary questions with 'actually' are NOT mistaken for a new topic",()=>{
+ const raw="Did ancient Egyptians actually worship cats or just respect them?";
+ const plan=hudHudSmartSpeechPlan(raw);
+ assert.equal(hudHudLatestVoiceIntent(raw),raw);
+ assert.equal(plan.context,raw);
+ assert.equal(plan.autoSubmit,true);
+ assert.equal(hudHudSmartSpeechPlan("Actually I wanna see Egypt").topic,"Egypt");
+});
+test("a corrected private visual subject never enters a public image query",()=>{
+ for(const raw of [
+  "Show me photos of my home address",
+  "Look up pictures of my password",
+  "Can we see photos of a cat actually show me images of my home address",
+  "Show me cats. No wait find images of my secret",
+ ]){
+  const plan=hudHudSmartSpeechPlan(raw);
+  assert.equal(plan.autoSubmit,false,raw);
+  assert.equal(plan.kind,"wait",raw);
+ }
 });

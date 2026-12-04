@@ -9,6 +9,7 @@ import {hudHudCommandFocusedPassage,hudHudCommandScrollDelta} from "../lib/hudhu
 import {hudHudTwoWordCaption} from "../lib/hudhud-visual-confirmation";
 import {hudHudCinematicSpeech} from "../lib/hudhud-cinematic-speech.mjs";
 import {hudHudMessengerCaptionWords} from "../lib/hudhud-messenger-caption-trail";
+import {hudHudSpeechReviewNext,type HudHudSpeechEntry,hudHudSpeechPauseLabel,hudHudUnexpiredTopWords} from "../lib/hudhud-command-speech-review";
 import {hudHudLiveWords} from "../lib/hudhud-live-words";
 import {hudHudGuestSecondWaitParts} from "../lib/hudhud-guest-voice-caption";
 import {HUDHUD_COMPLETED_STORY_HOLD_MS,HUDHUD_CINEMATIC_IMAGE_FADE_MS,hudHudMayRestoreOriginal} from "../lib/hudhud-cinematic-timing";
@@ -283,6 +284,11 @@ export default function SearchHudHudCardStack({
  const lastIdleInteraction=useRef(0);
  const touchStart=useRef<{x:number;y:number}|null>(null);
  const [speechEcho,setSpeechEcho]=useState("");
+ const [speechHistory,setSpeechHistory]=useState<HudHudSpeechEntry[]>([]);
+ const topWordFirstSeen=useRef<Map<string,number>>(new Map());
+ const [topWordPulse,setTopWordPulse]=useState(0);
+ const [liveTopWords,setLiveTopWords]=useState<ReturnType<typeof hudHudMessengerCaptionWords>>([]);
+ const speechReviewGesture=useRef<{x:number;y:number}|null>(null);
  const [speechEchoVisible,setSpeechEchoVisible]=useState(false);
  const speechEchoTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  // Exact recognized words now appear INSIDE the existing Command Center.
@@ -625,11 +631,33 @@ export default function SearchHudHudCardStack({
  const inlineVoiceText=interimWords||retainedUserWords||
   (listening?"Listening… speak now":speechEcho);
  const markedWait=liveSecondWait?hudHudGuestSecondWaitParts(inlineVoiceText):null;
- const userWordTrail=useMemo(()=>hudHudMessengerCaptionWords(inlineVoiceText,48),[inlineVoiceText]);
+ // The LIVE view contains only the latest one or two lines. The complete
+ // recognized phrase stays in a bounded, in-memory transcript below the fold.
+ const userWordTrail=useMemo(()=>hudHudMessengerCaptionWords(inlineVoiceText,9),[inlineVoiceText]);
+ // The current top speech is disposable; the lower conversation review is not.
+ // This timer never holds up recognition, search, image lookup or TTS.
  useEffect(()=>{
-  if(!listening||!interimWords||!commandScroll.current)return;
-  commandScroll.current.scrollTop=commandScroll.current.scrollHeight;
- },[listening,interimWords]);
+  if(!showInlineVoice){
+   topWordFirstSeen.current.clear();
+   setLiveTopWords([]);
+   return;
+  }
+  const now=Date.now();
+  const visible=hudHudUnexpiredTopWords(userWordTrail,topWordFirstSeen.current,now);
+  setLiveTopWords(visible);
+  if(!visible.length)return;
+  const due=Math.min(...visible.map(word=>(topWordFirstSeen.current.get(word.key)??now)+5000));
+  const timer=window.setTimeout(()=>setTopWordPulse(p=>p+1),Math.max(16,due-now+15));
+  return()=>window.clearTimeout(timer);
+ },[showInlineVoice,userWordTrail,topWordPulse]);
+ const liveUserWordsText=liveTopWords.map(word=>word.text).join(" ");
+
+ useEffect(()=>{
+  const text=(interimWords||retainedUserWords).trim();
+  if(!text)return;
+  setSpeechHistory(prior=>hudHudSpeechReviewNext(prior,
+   {speaker:"user",text,at:Date.now(),mode:"progressive"}));
+ },[interimWords,retainedUserWords]);
  // Home is a spoken visual presentation, not a full-page article.
  // Show just the current 260-character narration window. The complete
  // answer remains in "Read full answer & verified sources" below.
@@ -668,6 +696,41 @@ export default function SearchHudHudCardStack({
  const frozenCaptionPhrase=useRef(captionPhrase);
  if(!resetFading)frozenCaptionPhrase.current=captionPhrase;
  const renderedCaptionPhrase=resetFading?frozenCaptionPhrase.current:captionPhrase;
+ useEffect(()=>{
+  const fromConfirmation=visualConfirmation.trim();
+  const text=fromConfirmation||(!captionFinished&&liveCaption?renderedCaptionPhrase.trim():"");
+  if(!text)return;
+  setSpeechHistory(prior=>hudHudSpeechReviewNext(prior,{
+   speaker:"hudhud",text,at:Date.now(),
+   mode:fromConfirmation?"progressive":"chunk",
+  }));
+ },[visualConfirmation,renderedCaptionPhrase,liveCaption,captionFinished]);
+ // The newest words remain at the TOP of the fixed Command Center. A manual
+ // vertical or sideways history review temporarily owns scrolling instead.
+ useEffect(()=>{
+  const scroller=commandScroll.current;
+  if(!scroller||Date.now()<manualReadUntil.current||
+     !(interimWords||liveCaption||visualConfirmation.trim()))return;
+  if(scroller.scrollTop<2)return;
+  const reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  scroller.scrollTo({top:0,behavior:reduce?"auto":"smooth"});
+ },[interimWords,renderedCaptionPhrase,visualConfirmation,liveCaption]);
+ const scrollSpeechReview=(direction:number)=>{
+  const scroller=commandScroll.current;
+  if(!scroller)return;
+  const items=Array.from(scroller.querySelectorAll<HTMLElement>(".shcSpeechHistoryEntry"));
+  if(!items.length)return;
+  const viewport=scroller.getBoundingClientRect();
+  const visibleIndex=items.findIndex(item=>item.getBoundingClientRect().bottom>viewport.top+16);
+  const currentIndex=visibleIndex<0?items.length-1:visibleIndex;
+  const atLatest=scroller.scrollTop<Math.max(24,scroller.clientHeight*.55);
+  const targetIndex=atLatest?0:Math.max(0,Math.min(items.length-1,currentIndex+direction));
+  const node=items[targetIndex];
+  const top=scroller.scrollTop+node.getBoundingClientRect().top-viewport.top-6;
+  manualReadUntil.current=Date.now()+9000;
+  scroller.scrollTo({top:Math.max(0,top),
+   behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+ };
  // When browser speech is unavailable, keep the full confirmation readable.
  const visualPhrase=visualConfirmationChar>=visualConfirmation.length?visualConfirmation:
   hudHudTwoWordCaption(visualConfirmation,visualConfirmationChar);
@@ -690,7 +753,7 @@ export default function SearchHudHudCardStack({
   if(commandScroll.current)commandScroll.current.scrollTop=0;
  },[line]);
  useEffect(()=>{
-  if(!commandCenter||!hasReply||!presentationVisible||!commandWindow)return;
+  if(!commandCenter||!hasReply||!presentationVisible||!commandWindow||liveCaption||Boolean(interimWords)||Boolean(visualConfirmation.trim()))return;
   const scroller=commandScroll.current,anchor=narratedWord.current;
   if(!scroller||!anchor||Date.now()<manualReadUntil.current)return;
   const frame=requestAnimationFrame(()=>{
@@ -703,7 +766,7 @@ export default function SearchHudHudCardStack({
    }
   });
   return()=>cancelAnimationFrame(frame);
- },[commandCenter,hasReply,presentationVisible,commandWindow?.text,storyboard?.sceneIndex,activeChar,captionWords.length,captionPhrase]);
+ },[commandCenter,hasReply,presentationVisible,commandWindow?.text,storyboard?.sceneIndex,activeChar,captionWords.length,captionPhrase,liveCaption,interimWords,visualConfirmation]);
 
 
  // Reuse the SAME advanced speech UI: physically dock it in document flow
@@ -771,7 +834,7 @@ export default function SearchHudHudCardStack({
      onClick={event=>{
       if(!onCommandCenterTap||(listening&&!narratorHasFloor))return;
       const target=event.target;
-      if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true]"))return;
+      if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true],.shcSpeechHistory"))return;
       onCommandCenterTap();
      }}
      onKeyDown={event=>{
@@ -797,11 +860,27 @@ export default function SearchHudHudCardStack({
       commandCenter?<div className="shcVoiceCopy shcCommandCopy" ref={commandScroll}
         role="region" aria-label="HudHud key passages and complete written answer"
         aria-live="off" tabIndex={0}
-        onWheel={readerInteracted} onTouchStart={readerInteracted}
-        onPointerDown={readerInteracted} onKeyDown={readerInteracted}>
-       {showInlineVoice&&<div className="shcInlineSpeech shcSpeakerUser" data-messenger-speaker="user" data-speech-retained={!interimWords?"true":"false"} aria-label="Your live and recent words recognized by HudHud" aria-live="off">
-        <span className="shcInlineSpeechLabel">{interimWords?"You · speaking":retainedUserWords?"You · heard":listening?"You · listening":"You said"}</span>
-        <p dir="auto" aria-label={inlineVoiceText}>{markedWait?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:userWordTrail.map((word,index)=><span className="shcMessengerWord" key={word.key} data-word-index={word.index} aria-hidden="true">{word.text}{index+1===userWordTrail.length?"":" "}</span>)}</p>
+        onWheel={readerInteracted}
+        onTouchStart={event=>{readerInteracted();const t=event.touches[0];speechReviewGesture.current=t?{x:t.clientX,y:t.clientY}:null}}
+        onTouchEnd={event=>{
+         const start=speechReviewGesture.current,t=event.changedTouches[0];
+         speechReviewGesture.current=null;
+         if(start&&t&&Math.abs(t.clientX-start.x)>=60&&
+            Math.abs(t.clientX-start.x)>Math.abs(t.clientY-start.y)*1.5){
+          scrollSpeechReview(t.clientX<start.x?1:-1);
+         }
+        }}
+        onPointerDown={readerInteracted}
+        onKeyDown={event=>{
+         readerInteracted();
+         if(event.target===event.currentTarget&&(event.key==="ArrowLeft"||event.key==="ArrowRight")){
+          event.preventDefault();scrollSpeechReview(event.key==="ArrowLeft"?1:-1);
+         }
+        }}>
+       <div className="shcSpeechNow">
+       {showInlineVoice&&liveTopWords.length>0&&<div className="shcInlineSpeech shcSpeakerUser" data-messenger-speaker="user" data-speech-retained={!interimWords?"true":"false"} aria-label="Your live and recent words recognized by HudHud" aria-live="off">
+        <span className="shcInlineSpeechLabel" aria-hidden="true">You</span>
+        <p dir="auto" aria-label={liveUserWordsText}>{markedWait&&liveTopWords.length===userWordTrail.length?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:liveTopWords.map((word,index)=><span className="shcMessengerWord" key={word.key} data-word-index={word.index} aria-hidden="true">{word.text}{index+1===liveTopWords.length?"":" "}</span>)}</p>
        </div>}
        {freeLimitReached&&<aside className="shcFreeLimitUpgrade" role="status" aria-live="polite"
          aria-label="HudHud free access completed">
@@ -848,6 +927,19 @@ export default function SearchHudHudCardStack({
          <span>{commandWindow.upcoming}</span><span>{commandWindow.after}</span>
         </p>
        </div>:idleCommand||freeLimitReached?null:<p>{visibleCommandText}</p>}
+       </div>
+       {speechHistory.length>0&&<section className="shcSpeechHistory" role="log"
+         aria-live="off" aria-label="Previous words, newest first. Scroll down or swipe sideways to review.">
+         <p className="shcSpeechHistoryHint">Earlier speech · scroll down or swipe sideways to review</p>
+         {speechHistory.slice().reverse().map(entry=>
+          <article key={entry.id} className="shcSpeechHistoryEntry"
+           data-messenger-speaker={entry.speaker} data-speech-history-entry="true" tabIndex={0}
+           aria-label={(entry.speaker==="user"?"You":"HudHud")+" at "+new Date(entry.at).toLocaleTimeString()}>
+           {entry.pauseBeforeMs>0&&<span className="shcSpeechPause">{hudHudSpeechPauseLabel(entry.pauseBeforeMs)}</span>}
+           <small>{entry.speaker==="user"?"You":"HudHud"} · <time dateTime={new Date(entry.at).toISOString()}>{new Date(entry.at).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}</time></small>
+           <p dir="auto">{entry.text}</p>
+          </article>)}
+        </section>}
       </div>:
       isAnswerMode?<div className="shcVoiceCopy shcSceneCopy">
        {preparing?<p>Finding a thoughtful answer for you…</p>:
