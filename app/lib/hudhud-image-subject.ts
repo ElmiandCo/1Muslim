@@ -4,6 +4,7 @@ import {hudHudNamedSceneSubject,hudHudNamedSceneTopics,hudHudPublicMediaSubject}
 import {imageQueryFromHudHud} from "./hudhud-presentation";
 import {hudHudFootwearQuery,hudHudFootwearTopics} from "./hudhud-footwear-visuals";
 import {hudHudRocketBeatPhotoTopics} from "./hudhud-narrated-scene-photo";
+import {hudHudCellScienceQuery} from "./hudhud-cell-science-media";
 import {hudHudPandasSense,hudHudPandasImageSubject} from "./hudhud-pandas-sense";
 import {hudHudScreenPosterTopics} from "./hudhud-screen-media";
 
@@ -30,6 +31,8 @@ const GENERIC=/\b(artificial intelligence|machine learning|smartphones?|computer
 export function hudHudImageSubject(question:string,answer=""):string|null{
  const q=question.trim().slice(0,320);
  if(!q||PRIVATE.test(q)||BLOCKED.test(q)||/\b\d{6,}\b|@/.test(q))return null;
+ const science=hudHudCellScienceQuery(q);
+ if(science)return science;
  // A public person's full name is the EXACT image subject, even if the
  // question uses a pronoun or says "did Bill Gates invent the computer?".
  const publicPerson=hudHudPublicPersonMention(q);
