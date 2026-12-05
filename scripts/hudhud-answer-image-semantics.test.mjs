@@ -126,3 +126,8 @@ test("image search ranking rejects false compound-lion lookalikes",()=>{
  const lion=rank.rankHudHudImageResults(items,"lion wildlife safari");
  assert.ok(lion.length>0);assert.ok(lion.every(x=>!/sea lion|mountain lion/i.test(x.title)));
 });
+
+test("Puma running footwear remains a brand query, not mountain-lion wildlife",()=>{
+ assert.notEqual(relevance.hudHudPresentationSubject("Show Puma running shoes"),"mountain-lion");
+ assert.equal(subject.hudHudImageSubject("Tell me about Puma running shoes",""),"Puma running shoes");
+});
