@@ -161,7 +161,7 @@ export default function SearchHudHudCardStack({
  // Search, Messenger, Command Center or Explore components get copied.
  const [gamePhase,setGamePhase]=useState<"off"|"intro"|"playing"|"closing">("off");
  const gameIsOpen=useRef(false);
- const gameTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+ const gameTimer=useRef<number|null>(null);
  const lastGameCommand=useRef("");
  const openRequestedGame=()=>{
   if(gameIsOpen.current)return;
