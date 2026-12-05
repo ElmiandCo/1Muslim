@@ -14,6 +14,9 @@ export type ImageSearchResponse={query:string;results:ImageSearchResult[];total:
 type BraveImageResult={title?:unknown;url?:unknown;thumbnail?:{src?:unknown};properties?:{url?:unknown;width?:unknown;height?:unknown};meta_url?:{hostname?:unknown}};
 const cache=new Map<string,{expires:number;response:ImageSearchResponse}>();
 const inflight=new Map<string,Promise<ImageSearchResponse>>();
+// A 402 is an account/billing state, not an image relevance failure.
+// Avoid repeatedly spending latency on the same unavailable Brave service.
+let braveImagesPaymentBlockedUntil=0;
 /** Cached PUBLIC results do not consume additional provider requests.
  * A fresh paid Brave lookup happens at most once per warm Vercel instance.
  */
@@ -55,6 +58,8 @@ function parseBravePhotos(raw:unknown):ImageSearchResult[]{
 async function searchBravePhotos(subject:string):Promise<{images:ImageSearchResult[];error:SearchProviderError|null}>{
  const key=process.env.BRAVE_SEARCH_API_KEY;
  if(!key)return {images:[],error:new SearchProviderError("Brave Search is not configured.",503)};
+ if(Date.now()<braveImagesPaymentBlockedUntil)
+  return {images:[],error:new SearchProviderError("Brave image access requires a billing update.",503)};
  const endpoint=new URL("https://api.search.brave.com/res/v1/images/search");
  endpoint.searchParams.set("q",subject);
  // The image search API isn't paginated. A larger count costs ONE request
@@ -67,6 +72,11 @@ async function searchBravePhotos(subject:string):Promise<{images:ImageSearchResu
   cache:"no-store",signal:AbortSignal.timeout(6500),redirect:"error"
  })}catch{return {images:[],error:new SearchProviderError("Image search temporarily unavailable.",503)}}
  if(response.status===429)return {images:[],error:new SearchProviderError("Image search is busy. Try again shortly.",429)};
+ if(response.status===402){
+  braveImagesPaymentBlockedUntil=Date.now()+300_000;
+  console.warn("[HudHud images] Brave Image Search returned HTTP 402 (billing/credits required); using licensed/official fallbacks.");
+  return {images:[],error:new SearchProviderError("Brave image search requires an account billing update.",503)};
+ }
  if(!response.ok){
   // Diagnostic contains only a provider status, NEVER token or request URL.
   if(/\b(?:avengers|iron[ -]?man)\b/i.test(subject))
