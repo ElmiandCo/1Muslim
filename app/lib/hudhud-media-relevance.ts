@@ -83,7 +83,7 @@ export function hudHudPresentationSubject(question:string):string|null{
  if(/\b(?:baseball|cricket|softball|batting)\b/i.test(q)&&/\bbats?\b/i.test(q))return null;
  if(SAVANNAH_CAT.test(q))return "savannah-cat";
  if(SEA_LION.test(q))return "sea-lion";
- if(MOUNTAIN_LION.test(q))return "mountain-lion";
+ if(MOUNTAIN_LION.test(q)&&(!/\bpumas?\b/i.test(q)||!PUMA_BRAND.test(q)))return "mountain-lion";
  if(/\bfastest land animal\b/i.test(q))return "cheetah";
  for(const animal of animalOrder)if(animals[animal].test(q))return animal;
  if(constitution.test(q)&&(/\b(?:american|united states|usa|1787|1789)\b/i.test(question)||/\bUS\b|\bU\.S\./.test(question)))return "us-constitution";
