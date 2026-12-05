@@ -5,6 +5,7 @@ import {
 import {rankHudHudImageResults} from "./hudhud-image-rank";
 import {hudHudOfficialScreenQuery} from "../../app/lib/hudhud-official-screen-visual.mjs";
 import {searchOfficialMarvelArtwork} from "./one-muslim-marvel-official-artwork";
+import {searchMarvelOfficialTrailerPreviews} from "./one-muslim-marvel-trailer-previews";
 import {moderateHudHudPublicImages} from "./hudhud-family-image-moderation.ts";
 import {hudHudConversationNeedsNoWebPhotos} from "../../app/lib/hudhud-family-visual-safety.ts";
 import {normalizeQuery,SearchProviderError} from "./one-muslim-web-search";
@@ -115,15 +116,16 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  // Concurrent studio-targeted search for public Marvel screen subjects.
  // This is additional verified SOURCE discovery, not a copyright license.
  const officialQuery=hudHudOfficialScreenQuery(normalized);
- const [{images:brave,error:braveFailure},openverse,preloadedCommons,{images:studio},studioArtwork]=await Promise.all([
+ const [{images:brave,error:braveFailure},openverse,preloadedCommons,{images:studio},studioArtwork,trailerPreviews]=await Promise.all([
   searchBravePhotos(normalized),
   searchOpenversePhotos(normalized),
   searchCommonsImages(normalized),
   officialQuery?searchBravePhotos(officialQuery):Promise.resolve({images:[],error:null}),
-  officialQuery?searchOfficialMarvelArtwork(normalized):Promise.resolve([])
+  officialQuery?searchOfficialMarvelArtwork(normalized):Promise.resolve([]),
+  officialQuery?searchMarvelOfficialTrailerPreviews(normalized):Promise.resolve([])
  ]);
- const relevantBrave=countRelevant([...studioArtwork,...studio,...brave],normalized);
- const local=unique([studioArtwork,studio,brave,openverse,preloadedCommons]);
+ const relevantBrave=countRelevant([...studioArtwork,...trailerPreviews,...studio,...brave],normalized);
+ const local=unique([studioArtwork,trailerPreviews,studio,brave,openverse,preloadedCommons]);
  const stillMissing=countRelevant(local,normalized)<10;
  // Optional keyed APIs run only when the independent no-key source and Brave
  // cannot find enough relevant images. All three providers are independent;
@@ -139,20 +141,20 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  const needsCommons=relevantBrave<6&&isPublicCommonsImageQuery(normalized);
  const commons=needsCommons||countRelevant(unique([brave,openverse,pexels,unsplash,google]),normalized)<6?
   preloadedCommons:[];
- const candidates=unique([studioArtwork,studio,brave,openverse,pexels,unsplash,commons,google]);
+ const candidates=unique([studioArtwork,trailerPreviews,studio,brave,openverse,pexels,unsplash,commons,google]);
  // The full-resolution picture, not only its caption or Brave SafeSearch
  // metadata, must pass family moderation before entering the response cache.
  const ranked=rankHudHudImageResults(candidates,normalized);
  const results=await moderateHudHudPublicImages(ranked);
  if(officialQuery)console.info("[HudHud film source] candidate counts",{
-  official:studioArtwork.length,studio:studio.length,brave:brave.length,openverse:openverse.length,
+  official:studioArtwork.length,trailers:trailerPreviews.length,studio:studio.length,brave:brave.length,openverse:openverse.length,
   commons:commons.length,ranked:ranked.length,approved:results.length
  });
  if(!results.length&&braveFailure&&
-    !studioArtwork.length&&!studio.length&&!openverse.length&&!commons.length&&!pexels.length&&!unsplash.length&&!google.length)
+    !trailerPreviews.length&&!studioArtwork.length&&!studio.length&&!openverse.length&&!commons.length&&!pexels.length&&!unsplash.length&&!google.length)
   throw braveFailure;
  const providers=[
-  ["Marvel.com official media",studioArtwork],["Brave Studio Media",studio],["Brave Search",brave],["Openverse",openverse],["Pexels",pexels],
+  ["Marvel.com official media",studioArtwork],["Marvel official YouTube previews",trailerPreviews],["Brave Studio Media",studio],["Brave Search",brave],["Openverse",openverse],["Pexels",pexels],
   ["Unsplash",unsplash],["Wikimedia Commons",commons],["Google Custom Search (legacy)",google]
  ] as const;
  // Provider labels reflect actual USED image sources, not configured services.
