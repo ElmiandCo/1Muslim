@@ -85,5 +85,5 @@ test("private interest data remains scoped but Home uses editorial ambient image
  assert.match(stack,/if\(hasReply\|\|preparing\|\|speaking\|\|\(listening&&Boolean\(liveTranscript\.trim\(\)\)\)\|\|playbackPaused\)return/);
  assert.match(stack,/prefers-reduced-motion: reduce/);
  assert.match(stack,/onIdlePhotoQuery\(galleryPhoto\.query\)/);
- assert.match(stack,/const imageUrl=displayedPreview\?/);
+ assert.match(stack,/const basePhotoUrl=displayedPreview\?/);
 });
