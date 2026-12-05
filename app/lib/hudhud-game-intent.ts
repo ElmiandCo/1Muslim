@@ -34,7 +34,7 @@ export function isHudHudGameLaunchRequest(raw:string):boolean{
  // Requests to explain a phrase, discuss the product or recommend a game
  // remain conversational questions; they must not switch the live media.
  if(/^(?:(?:hey|hi|hudhud|okay|ok)\s+)*(?:what|why|how|when|where|who|tell me|explain|describe|is there|are there|which|what if|if i say|when i say|i said|what happens|i wonder|i want to know|i was wondering)\b/.test(text)||
-    /\b(?:if i say|when i say|how do i say|keyword to|phrase to|what does|what would happen if|how to open|how to play|how can i play)\b/.test(text))return false;
+    /\b(?:if i say|when i say|how do i say|keyword to|phrase to|what does|what would happen if|how to open|how to play|how can i play|(?:can|could|would|will) you (?:please )?(?:tell|explain|describe|teach)(?: me)?(?: if| how| what| about)?)\b/.test(text))return false;
 
  // "One Muslim game", "the 1Muslim game" and Keemy's Adventure work alone.
  // Do not treat a bare brand mention as a command to leave HudHud.
