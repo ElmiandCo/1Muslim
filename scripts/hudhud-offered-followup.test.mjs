@@ -70,3 +70,14 @@ test("studio posters are not blanket-rejected, but orphan yes cannot search",()=
  assert.equal(hudHudOfferedFollowup("show me my private account",
   "Would you like more photos?", "account",1200),null);
 });
+
+
+test("actual answer policy neither invents copyright refusal nor pads yes with thanks",()=>{
+ const route=src("app/api/discover/ask/route.ts");
+ assert.match(route,/Disney, Pixar, Marvel, Iron Man/);
+ assert.match(route,/do NOT create a blanket copyright ban/);
+ assert.match(route,/provider, rights\/terms, attribution, exact-title relevance/);
+ assert.match(route,/Never say 'I cannot display copyrighted images' as a universal rule/);
+ assert.match(route,/An affirmative answer to a concrete prior offer should result in the specified action/);
+ assert.match(route,/thank you for the response/);
+});
