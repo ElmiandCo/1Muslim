@@ -49,6 +49,15 @@ test("Buy Now opens ONLY a verified HTTPS retailer product page; never guesses c
   assert.equal(hudHudShopFromWeb({title:"Sony Wireless Headphones",url,description:"$50"},"wireless headphones"),null,url);
  }
 });
+test("a model-specific request cannot show another generation or unrelated headphones",()=>{
+ const listing=(title,url)=>({title,url,description:"Available in store"});
+ assert.equal(hudHudShopFromWeb(listing("Apple iPhone 16 Pro 256GB",
+  "https://www.apple.com/shop/buy-iphone/iphone-16-pro"),"iPhone 17 Pro"),null);
+ assert.equal(hudHudShopFromWeb(listing("Bose Wireless Bluetooth Speaker",
+  "https://www.bose.com/p/wireless-speaker"),"wireless headphones"),null);
+ assert.ok(hudHudShopFromWeb(listing("Apple iPhone 17 Pro 256GB",
+  "https://www.apple.com/shop/buy-iphone/iphone-17-pro"),"iPhone 17 Pro"));
+});
 test("shop hero and Buy/Compare/More Stores replace the existing tier row only for shopping",()=>{
  const home=source("app/search/SearchHudHudCardStack.tsx");
  const hook=source("app/search/useHudHudShopResults.ts");
