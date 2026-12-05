@@ -227,3 +227,59 @@
 @media(forced-colors:active){
  .smhPage.smhEditorialFit .shcMicTypewriterNotice,.shcPhotoFloat .shcSpeakerTypeNotice{color:CanvasText;background:Canvas!important}
 }
+
+/* Keep the ONE native Messenger dock; just extend its existing action rail
+   to the user's 4-reaction + HudHud AI / Qur'an reference. Never create a
+   second box or move Home image, pricing or Command Center out of position. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcMessengerReactions{
+ overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:none;
+ overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;
+ justify-content:flex-start!important;flex-wrap:nowrap!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcMessengerReactions::-webkit-scrollbar{display:none}
+.smhPage.smhEditorialFit .shcMessengerReactionChoices{flex:0 0 auto!important;min-width:max-content;white-space:nowrap;}
+.smhPage.smhEditorialFit .shcMessengerActionChoices{display:flex;align-items:center;gap:5px;flex:0 0 auto!important;white-space:nowrap}
+.smhPage.smhEditorialFit .shcMessengerActionChoices .shcMessengerAction{
+ display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;
+ gap:4px;white-space:nowrap;text-decoration:none;min-height:31px;
+}
+.smhPage.smhEditorialFit .shcMessengerActionChoices .shcMessengerAction.isCurrent{
+ background:#e8f6ef;color:#21674b;
+}
+.smhPage.smhEditorialFit .shcMessengerLanguage{background:#e4f0f1!important;color:#1e6070!important;padding:0 10px!important}
+.smhPage.smhEditorialFit .shcMessengerMore{display:flex;align-items:center;position:relative;flex:0 0 auto}
+.smhPage.smhEditorialFit .shcMessengerMore summary{
+ display:grid;place-items:center;min-width:32px;height:32px;border:0;border-radius:50%;
+ background:#f2f4f7;color:#374c58;list-style:none;cursor:pointer;
+ font-size:22px;line-height:1;
+}
+.smhPage.smhEditorialFit .shcMessengerMore summary::-webkit-details-marker{display:none}
+.smhPage.smhEditorialFit .shcMessengerMoreActions{display:inline-flex;align-items:center;gap:5px;margin-left:6px}
+.smhPage.smhEditorialFit .shcMessengerMore:not([open]) .shcMessengerMoreActions{display:none}
+.smhPage.smhEditorialFit .shcMessengerActionChoices a:focus-visible,
+.smhPage.smhEditorialFit .shcMessengerLanguage:focus-visible,
+.smhPage.smhEditorialFit .shcMessengerMore summary:focus-visible{
+ outline:2px solid #328bcd!important;outline-offset:2px!important;
+}
+.smhPage.smhEditorialFit .shcMessengerEmojiChoices{
+ position:absolute;right:2px;bottom:59px;z-index:99;display:flex;gap:6px;
+ padding:7px 8px;border:1px solid #dce6e7;border-radius:18px;
+ background:#fff;box-shadow:0 12px 29px rgba(14,44,68,.18);
+}
+.smhPage.smhEditorialFit .shcMessengerEmojiChoices button{
+ display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:50%;
+ background:#f3f5f6;color:#1f3440;font-size:19px;cursor:pointer;
+}
+@media(max-width:400px){
+ .smhPage.smhEditorialFit .shcMessengerReactionChoices button{
+  width:29px;height:29px;font-size:19px;
+ }
+ .smhPage.smhEditorialFit .shcMessengerActionChoices .shcMessengerAction{font-size:11px}
+ .smhPage.smhEditorialFit .shcMessengerInputRow{gap:4px}
+ .smhPage.smhEditorialFit .shcMessengerIcon,
+ .smhPage.smhEditorialFit .shcMessengerSend{width:33px;height:33px}
+}
+@media(prefers-reduced-motion:reduce){
+ .smhPage.smhEditorialFit .shcMessengerReactionChoices button,
+ .smhPage.smhEditorialFit .shcMessengerActionChoices .shcMessengerAction{transition:none!important}
+}
