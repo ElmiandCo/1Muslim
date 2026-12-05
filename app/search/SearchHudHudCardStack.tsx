@@ -72,6 +72,7 @@ const hudHudHeadingCardinal=(degrees:number)=>
  ["N","NE","E","SE","S","SW","W","NW"][Math.round((((degrees%360)+360)%360)/45)%8];
 import "./search-hudhud-tight-photo-pricing.css";
 import "./search-hudhud-speech-shelf.css";
+import "./search-hudhud-idle-motion.css";
 
 type Props={
   line?:HudHudLine|null;
@@ -773,6 +774,7 @@ export default function SearchHudHudCardStack({
  const idleMotionActive=Boolean(!hasReply&&!preparing&&!question.trim()&&!liveTranscript.trim()&&
   !showingOffer&&!requestedVerseKey&&!directionMode&&gamePhase==="off"&&
   postStoryAdAt===null);
+ useEffect(()=>{if(!idleMotionActive)idleClipStarted.current=false},[idleMotionActive]);
  const previousGalleryUrl=galleryCycle.previous?.imageUrl||null;
  // A newly hydrated search photo should dissolve rather than flash.
  useEffect(()=>{
@@ -1572,7 +1574,7 @@ export default function SearchHudHudCardStack({
          a paused/failed/aborted presentation, never over an active query. */}
      {postStoryAdAt!==null&&!hasReply&&!preparing&&!question.trim()&&
       !liveTranscript.trim()&&<SearchLandingVideoIntro key={postStoryAdAt}
-       permissionReady={introPermissionReady} onComplete={()=>setPostStoryAdAt(null)}/>}
+       permissionReady={true} onComplete={()=>setPostStoryAdAt(null)}/>}
 
      {/* Solid swatches live inside the clipped hero image, never as a page overlay. */}
      {!directionMode&&!privateConversation&&gamePhase==="off"&&!requestedVerseKey&&onIdlePhotoQuery&&
