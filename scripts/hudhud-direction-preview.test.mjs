@@ -33,7 +33,7 @@ test("HudHud Qibla scene has no controls inside the top photo region",()=>{
  assert.match(source,/<div className="qcnCompass qcnCompassDisplay">\{compassVisual\}<\/div>/);
  assert.match(source, /\{!embedded&&<button type="button" className="qcnInfo"/);
  assert.match(source, /\{embedded\?<p className="qcnEmbeddedBearing"/);
- assert.match(source, /:<div className="qcnCockpit"/);
+ assert.match(source, /:\s*<div className="qcnCockpit"/);
  // Profile's stand-alone Qibla tools must remain available there.
  assert.match(source, /\{!embedded&&<nav className="qcnControls"/);
  // Only the separate lower Search Home button row handles compass/location actions.
