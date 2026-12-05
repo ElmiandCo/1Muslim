@@ -9,6 +9,8 @@ import {hudHudCommandFocusedPassage,hudHudCommandScrollDelta} from "../lib/hudhu
 import {hudHudTwoWordCaption} from "../lib/hudhud-visual-confirmation";
 import {hudHudCinematicSpeech} from "../lib/hudhud-cinematic-speech.mjs";
 import {hudHudMessengerCaptionWords} from "../lib/hudhud-messenger-caption-trail";
+import {hudHudMessengerSpokenWords} from "../lib/hudhud-messenger-spoken-words";
+import HudHudMessengerComposer from "./HudHudMessengerComposer";
 import {hudHudSpeechReviewNext,type HudHudSpeechEntry,hudHudSpeechPauseLabel,hudHudUnexpiredTopWords} from "../lib/hudhud-command-speech-review";
 import {hudHudQuietNudgeAt,hudHudQuietNudgeText,type HudHudQuietNudge} from "../lib/hudhud-quiet-command-nudge";
 import {hudHudLiveWords} from "../lib/hudhud-live-words";
@@ -50,6 +52,7 @@ import "./hudhud-live-voice-command.css";
 import "./search-hudhud-stable-presentation.css";
 import "./hudhud-transparent-command-captions.css";
 import "./hudhud-cinematic-speech-info.css";
+import "./hudhud-messenger-home.css";
 
 type Props={
   line?:HudHudLine|null;
@@ -102,6 +105,10 @@ type Props={
   onIdlePhotoQuery?:(query:string)=>void;
   /** Starts the existing speech recognizer from the user's tap gesture. */
   onCommandCenterTap?:()=>void;
+  /** Send typed Home Messenger text through the existing search pipeline. */
+  onMessengerSend?:(text:string)=>void;
+  /** Composer mic is deliberate and may stop or start the existing recognizer. */
+  onMessengerMicrophone?:()=>void;
 };
 
 /** The three intended tiers are informational until verified Stripe checkout
@@ -139,7 +146,7 @@ function sceneIllustration(text:string){
  */
 export default function SearchHudHudCardStack({
  line=null,errorMessage="",freeLimitReached=false,voicePending=false,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",visualConfirmation="",visualConfirmationChar=-1,liveSecondWait=false,heardText="",playbackPaused=false,
- introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia,onIdlePhotoQuery,onCommandCenterTap
+ introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia,onIdlePhotoQuery,onCommandCenterTap,onMessengerSend,onMessengerMicrophone
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
  // A request for Qur’an first verse is 1:1, not the visual example 25:1.
@@ -327,6 +334,11 @@ export default function SearchHudHudCardStack({
  const topWordFirstSeen=useRef<Map<string,number>>(new Map());
  const [topWordPulse,setTopWordPulse]=useState(0);
  const [liveTopWords,setLiveTopWords]=useState<ReturnType<typeof hudHudMessengerCaptionWords>>([]);
+ const [gridViewRequest,setGridViewRequest]=useState(0);
+ const captionWordBirths=useRef<Map<string,number>>(new Map());
+ const captionOwner=useRef<{line:HudHudLine|null;scene:number}>({line:null,scene:-1});
+ const captionProgress=useRef(-1);
+ const [captionClock,setCaptionClock]=useState(0);
  const speechReviewGesture=useRef<{x:number;y:number}|null>(null);
  const [speechEchoVisible,setSpeechEchoVisible]=useState(false);
  // Temporary mic-state handoffs do not change the true user-inactivity clock.
@@ -510,7 +522,7 @@ export default function SearchHudHudCardStack({
  const [commandGrowthUnlocked,setCommandGrowthUnlocked]=useState(false);
  useEffect(()=>{if(Boolean(liveTranscript.trim())||hasReply)setCommandGrowthUnlocked(true)},
   [liveTranscript,hasReply]);
- const commandResizable=Boolean(commandCenter&&!showingOffer&&(hasReply||commandGrowthUnlocked));
+ const commandResizable=Boolean(commandCenter&&!showingOffer&&(editorial||hasReply||commandGrowthUnlocked));
  const narration=(scene?.narration?.trim()||line?.content?.trim()||introText).slice(0,620);
  const activeChar=scene&&(speaking||playbackPaused||Boolean(storyboard?.playing))
   ?Math.max(0,Math.min(scene.narration.length,storyboard?.activeChar??0)):0;
@@ -627,7 +639,7 @@ export default function SearchHudHudCardStack({
  const mediaInfoSource=(displayedPreview?.source||
   creditedHeroPhoto?.source||activeDirectedPhoto?.source||"Image source").trim().slice(0,75);
  const mediaInfoMode=Boolean(!requestedVerseKey&&hasReply&&presentationVisible&&!preparing&&!resetFading&&
-  imageUrl&&mediaInfoTitle&&!showingMembership);
+  imageUrl&&mediaInfoTitle&&!showingMembership&&!editorial); // Messenger Home keeps the 3 pricing buttons.
  const imageLabel=displayedPreview?"HudHud source image · "+displayedPreview.source:
   hasReply?(imageUrl?"HudHud source image · "+(creditedHeroPhoto?.source||activeDirectedPhoto?.source||"Web image"):""):
   preparing&&question.trim()?"":"Illustrative · "+galleryPhoto.source;
@@ -722,12 +734,29 @@ export default function SearchHudHudCardStack({
  const liveCaption=Boolean(storyboard&&scene?.narration.trim()&&hasReply&&presentationVisible&&
   !preparing&&!showingOffer&&!errorMessage.trim());
  const captionFinished=Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking);
- const spokenWordProgress=captionFinished?displayNarration.length:
-  (storyboard?.activeChar??-1)<0?-1:displayActiveChar;
+  // Freeze the genuine TTS position on completion; ending never reveals
+  // previously unheard words just to fill the panel.
+  if(captionOwner.current.line!==line||captionOwner.current.scene!==sceneIndex){
+   captionOwner.current={line,scene:sceneIndex};
+   captionWordBirths.current.clear();
+   captionProgress.current=-1;
+  }
+  if((storyboard?.playing||speaking||playbackPaused)&&displayActiveChar>captionProgress.current)
+   captionProgress.current=displayActiveChar;
+  const spokenWordProgress=captionProgress.current;
  const captionWords=useMemo(()=>hudHudLiveWords(displayNarration,spokenWordProgress,captionFinished),
   [displayNarration,spokenWordProgress,captionFinished]);
- const captionPhrase=useMemo(()=>hudHudTwoWordCaption(displayNarration,spokenWordProgress,captionFinished),
+  const captionPhrase=useMemo(()=>hudHudTwoWordCaption(displayNarration,spokenWordProgress,captionFinished),
   [displayNarration,spokenWordProgress,captionFinished]);
+  const floatingSpokenWords=liveCaption?hudHudMessengerSpokenWords(
+   displayNarration,spokenWordProgress,captionWordBirths.current,Date.now(),9,4000):[];
+  // Reap faded words without changing the narration clock, mic or media director.
+  useEffect(()=>{
+   if(!liveCaption)return;
+   const interval=window.setInterval(()=>setCaptionClock(t=>(t+1)%10000),260);
+   return()=>window.clearInterval(interval);
+  },[liveCaption]);
+  void captionClock;
  // Five-or-fewer words, paced ONLY by actual TTS character progress.
  // The scene body remains fully readable from Read full answer below.
  const cinematic=useMemo(()=>hudHudCinematicSpeech(
@@ -991,7 +1020,7 @@ export default function SearchHudHudCardStack({
      onClick={event=>{
       if(!onCommandCenterTap||(listening&&!narratorHasFloor))return;
       const target=event.target;
-      if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true],.shcSpeechHistory"))return;
+      if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true],.shcSpeechHistory,.shcMessengerComposer"))return;
       tapToStartSpeaking();
      }}
      onKeyDown={event=>{
@@ -1087,6 +1116,11 @@ export default function SearchHudHudCardStack({
            data-density={cinematic.density} data-motion={cinematic.motion}
            data-finished={captionFinished?"true":"false"}
            aria-hidden="true">{resetFading?renderedCaptionPhrase:cinematic.phrase}</span>
+           <span className="shcMessengerSpokenWords" data-live-words={floatingSpokenWords.length}
+            aria-hidden="true">{floatingSpokenWords.map(word=><span
+             key={sceneIndex+":"+word.key} data-word-index={word.index}
+             className="shcMessengerSpokenWord" style={{animationDelay:"-"+word.ageMs+"ms"}}
+            >{word.text}</span>)}</span>
          </span>
          <span className="shcCommandResizeSr">{displayNarration}</span>
         </p>
@@ -1135,6 +1169,16 @@ export default function SearchHudHudCardStack({
        <p className="shcMemberSummary">{plan.summary}</p>
       </div>}
      {!commandCenter&&<span className="shcVoiceHint">Explore our membership options</span>}
+     {editorial&&commandCenter&&<HudHudMessengerComposer
+      onSendMessage={text=>(onMessengerSend??onIdlePhotoQuery)?.(text)}
+      onReset={()=>requestPresentationReset()}
+      onGridView={()=>{
+       if(hasReply)setGridViewRequest(index=>index+1);
+       else if(pageCount>1)setGalleryPage(page=>page===0?1:0);
+      }}
+      onMicrophone={()=>{if(onMessengerMicrophone)onMessengerMicrophone();else onCommandCenterTap?.()}}
+      listening={listening} gridAvailable={Boolean(hasReply||pageCount>1)}
+     />}
      {commandResizable&&<button type="button" className="shcCommandResizeHandle"
       aria-label="Resize HudHud; drag down for more words"
       aria-describedby="shcCommandResizeHint"
@@ -1144,7 +1188,7 @@ export default function SearchHudHudCardStack({
       onLostPointerCapture={()=>{resizeGesture.current=null;setCommandResizing(false)}}
       onClick={event=>{event.stopPropagation();if(event.detail===0)toggleCommandHeight()}}
       onKeyDown={resizeKey}>
-       <span aria-hidden="true"><i/><i/><i/></span>
+       <span aria-hidden="true" className="shcResizeDownArrow">↓</span>
      </button>}
      {commandResizable&&<span id="shcCommandResizeHint" className="shcCommandResizeSr">
        Drag the lower-right handle down to expand; use arrow keys or tap to toggle.
@@ -1298,6 +1342,7 @@ export default function SearchHudHudCardStack({
    aria-hidden={!presentationVisible}>
    <HudHudLayeredPresentation line={line} question={question} privateConversation={privateConversation} storyboard={storyboard} closingIllustration={closingIllustration} cardDrag={drag} allowCardDrag={allowCardDrag}
     speaking={speaking} listening={listening} playbackPaused={playbackPaused}
+    gridViewRequest={gridViewRequest}
     fallbackPhoto={photoUrl?{src:photoUrl,title:currentPhoto?.title||"Related photograph",source:currentPhoto?.source}:null}
     onPause={onPause} onSelectSlide={onSelectSlide} onReset={requestPresentationReset}
     onPlayFrom={index=>{setMembershipChoice({line,open:false});onPlayFrom?.(index)}}
@@ -1321,7 +1366,8 @@ export default function SearchHudHudCardStack({
  {dockedCommand&&<div className="shcPreviewFlowClearance"
    data-preview-clearance={previewRailClearance>0?"reserved":"none"}
    style={{height:previewRailClearance+"px"}} aria-hidden="true"/>}
- {dockedCommand&&<section className="shcRestoredCommandDock" data-command-resizing={commandResizing?"true":"false"}
+  {dockedCommand&&<section className="shcRestoredCommandDock" data-messenger-dock={editorial&&commandCenter?"true":"false"}
+    data-command-resizing={commandResizing?"true":"false"}
    style={{"--shc-command-height":commandHeight+"px"} as CSSProperties}
    aria-label="HudHud Command Center, spoken words and your microphone transcript">
    {voiceCard}

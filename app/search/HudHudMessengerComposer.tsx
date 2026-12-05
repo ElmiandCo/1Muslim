@@ -1,0 +1,113 @@
+"use client";
+import Link from "next/link";
+import {useEffect,useRef,useState,type ChangeEvent,type DragEvent,type FormEvent} from "react";
+
+type Props={
+ onSendMessage:(text:string)=>void;
+ onReset:()=>void;
+ onGridView:()=>void;
+ onMicrophone:()=>void;
+ listening:boolean;
+ gridAvailable:boolean;
+};
+const REACTIONS=[
+ {emoji:"❤️",label:"Heart"},
+ {emoji:"😂",label:"Laugh"},
+ {emoji:"👍",label:"Thumbs up"},
+ {emoji:"👎",label:"Thumbs down"},
+ {emoji:"☝️",label:"Point up"},
+] as const;
+const MAX_LOCAL_IMAGE_SIZE=10*1024*1024;
+
+/** The selected photo is kept only in this browser component. No silent upload. */
+export default function HudHudMessengerComposer({
+ onSendMessage,onReset,onGridView,onMicrophone,listening,gridAvailable
+}:Props){
+ const [draft,setDraft]=useState("");
+ const [file,setFile]=useState<File|null>(null);
+ const [filePreview,setFilePreview]=useState("");
+ const [notice,setNotice]=useState("");
+ const input=useRef<HTMLTextAreaElement>(null);
+ const fileInput=useRef<HTMLInputElement>(null);
+ useEffect(()=>{
+  if(!file){setFilePreview("");return;}
+  const objectUrl=URL.createObjectURL(file);
+  setFilePreview(objectUrl);
+  return()=>URL.revokeObjectURL(objectUrl);
+ },[file]);
+ const chooseFile=(selected:File|undefined)=>{
+  if(!selected)return;
+  if(!selected.type.startsWith("image/")||selected.size>MAX_LOCAL_IMAGE_SIZE){
+   setNotice("Choose an image under 10 MB.");return;
+  }
+  setFile(selected);setNotice("Photo ready on this device. No image was uploaded.");
+ };
+ const attach=(event:ChangeEvent<HTMLInputElement>)=>{
+  chooseFile(event.target.files?.[0]);
+  event.target.value="";
+ };
+ const send=(event?:FormEvent)=>{
+  event?.preventDefault();
+  // Existing HudHud search accepts text only. Never pretend the image reached AI.
+  if(file){
+   setNotice("Image preview only. Remove it to send text, or open Creator Studio using the camera.");
+   return;
+  }
+  const value=draft.trim().slice(0,1200);
+  if(!value)return;
+  onSendMessage(value);
+  setDraft("");setNotice("");
+ };
+ const drop=(event:DragEvent)=>{
+  if(!event.dataTransfer.files?.length)return;
+  event.preventDefault();chooseFile(event.dataTransfer.files[0]);
+ };
+ return <section className="shcMessengerComposer" aria-label="HudHud Messenger controls"
+  onDragOver={event=>{if(event.dataTransfer.types.includes("Files"))event.preventDefault()}}
+  onDrop={drop}>
+  <div className="shcMessengerReactions" aria-label="Insert a reaction or open HudHud controls">
+   <div className="shcMessengerReactionChoices">{REACTIONS.map(reaction=>
+    <button type="button" key={reaction.label} aria-label={"Insert "+reaction.label+" reaction"}
+     onClick={()=>{setDraft(old=>(old+" "+reaction.emoji).trim());input.current?.focus()}}>
+     <span aria-hidden="true">{reaction.emoji}</span>
+    </button>)}</div>
+   <div className="shcMessengerActionChoices">
+    <button type="button" className="shcMessengerAction" onClick={onReset}
+     aria-label="Reset HudHud presentation">↶ <span>Reset</span></button>
+    <button type="button" className="shcMessengerAction" onClick={onGridView}
+     disabled={!gridAvailable} aria-label="Toggle presentation photo grid view"
+     title={gridAvailable?"Show or close the presentation photo grid":"Available when images are presented"}>
+     <span aria-hidden="true">▦</span> <span>Grid View</span>
+    </button>
+   </div>
+  </div>
+  {file&&<div className="shcMessengerImageAttachment">
+   {filePreview&&<img src={filePreview} alt={"Selected image: "+file.name}/>}
+   <span>{file.name}</span>
+   <button type="button" onClick={()=>{setFile(null);setNotice("")}} aria-label="Remove attached image">×</button>
+  </div>}
+  <form className="shcMessengerInputRow" onSubmit={send}>
+   <Link href="/create" aria-label="Open Posts Creator Studio" title="Open Posts Creator Studio" className="shcMessengerIcon">
+    <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h4l2-3h5l2 3h3v13H4z"/><circle cx="12" cy="13" r="3.6"/></svg>
+   </Link>
+   <textarea ref={input} className="shcMessengerInput" rows={1} value={draft}
+    placeholder="Message…" aria-label="Message HudHud"
+    onChange={e=>setDraft(e.target.value.slice(0,1200))}
+    onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing){
+     event.preventDefault();send();
+    }}}/>
+   <input ref={fileInput} className="shcMessengerFileInput" type="file" accept="image/*"
+    onChange={attach} aria-label="Choose an image to attach" tabIndex={-1}/>
+   <button type="button" className="shcMessengerIcon" aria-label="Attach an image" title="Attach an image"
+    onClick={()=>fileInput.current?.click()}>＋</button>
+   <button type="button" className="shcMessengerIcon" aria-label={listening?"Microphone listening":"Start microphone"}
+    aria-pressed={listening} title="HudHud microphone" onClick={onMicrophone}>
+    <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v4m-4 0h8"/></svg>
+   </button>
+   <button type="submit" className="shcMessengerSend" aria-label="Send message" disabled={!draft.trim()&&!file}>
+    ➤
+   </button>
+  </form>
+  {notice&&<p className="shcMessengerAttachmentNotice" role="status">{notice}</p>}
+ </section>;
+}

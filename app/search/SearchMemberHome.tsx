@@ -1292,6 +1292,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      question={request?.mode==="chat"?"":thinking&&cardReply?presentationQuestion:request?.query||""}
      visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar} onPause={toggleHomeStory} playbackPaused={storyPaused} onStopForReset={()=>{stopAudio()}} onDescribeMedia={description=>say(description)}
       onIdlePhotoQuery={topic=>runQuestion(topic,"hudhud")}
+      onMessengerSend={text=>runQuestion(text,"hudhud")}
+      onMessengerMicrophone={()=>{if(!listening)stopAudio();toggleMic()}}
       onCommandCenterTap={()=>{
        if(listening)return;
        // The existing mic gets the floor; do not speak over dictation.
