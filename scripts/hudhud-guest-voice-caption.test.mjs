@@ -48,11 +48,11 @@ test("guest voice works in the same HudHud Command Center without a second text 
  assert.match(home,/liveTranscript=\{dictation\.caption\.visible\?dictation\.caption\.text:""\}/);
  // A shared gesture handler replaced the brittle inline callback. Validate the
  // wiring AND the original stop-before-toggle behavior, not its formatting.
- assert.match(home,/const activateCommandMic=\\(\\)=>\\{/);
- assert.match(home,/if\\(speaking\\|\\|storyboard\\?\\.playing\\)stop\\(\\)/);
- assert.match(home,/dictation\\.toggle\\(\\)/);
- assert.match(home,/onCommandCenterTap=\\{activateCommandMic\\}/);
- assert.match(home,/onClick=\\{activateCommandMic\\}/);
+ assert.ok(home.includes("const activateCommandMic=()=>{"));
+ assert.ok(home.includes("if(speaking||storyboard?.playing)stop();"));
+ assert.ok(home.includes("dictation.toggle();"));
+ assert.ok(home.includes("onCommandCenterTap={activateCommandMic}"));
+ assert.ok(home.includes("onClick={activateCommandMic}"));
  assert.match(card,/hudHudGuestSecondWaitParts\(inlineVoiceText\)/);
  assert.doesNotMatch(home,/dsGuestLiveWords/);
  assert.match(home,/activeQuestion&&!isPersonalChat&&webData\?\.results\?\.length/);
