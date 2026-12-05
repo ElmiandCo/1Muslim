@@ -82,7 +82,8 @@ test("private interest data remains scoped but Home uses editorial ambient image
  assert.match(hook,/if\(!idle\|\|!isEnabled\(scope\)/);
  assert.match(stack,/HOME_AMBIENT_PHOTOS\.map\(photo=>/);
  assert.doesNotMatch(stack,/useHomeInterestReel\(/);
- assert.match(stack,/if\(hasReply\|\|preparing\|\|speaking\|\|\(listening&&Boolean\(liveTranscript\.trim\(\)\)\)\|\|playbackPaused\)return/);
+ assert.match(stack,/if\(!idleMotionActive\)return/);
+ assert.match(stack,/idleClipStarted\.current\|\|Date\.now\(\)-shownAt<12000/);
  assert.match(stack,/prefers-reduced-motion: reduce/);
  assert.match(stack,/onIdlePhotoQuery\(galleryPhoto\.query\)/);
  assert.match(stack,/const basePhotoUrl=displayedPreview\?/);
