@@ -34,6 +34,10 @@ const animals:Record<string,RegExp>={
  wolf:/\b(?:wolves|wolf)\b/i,
 };
 const animalOrder=["cheetah","leopard","jaguar","lion","tiger","elephant","giraffe","bat","hyena","shark","turtle","zebra","horse","wolf","dog","cat"] as const;
+// Sea lions and mountain lions are entirely different mammals from true lions.
+const SEA_LION=/\bsea\s+lions?\b/i;
+const MOUNTAIN_LION=/\b(?:mountain\s+lions?|cougars?|pumas?)\b/i;
+const PUMA_BRAND=/\b(?:shoes?|sneakers?|trainers?|clothing|sportswear|store|logo|jersey|football|soccer|apparel|brand)\b/i;
 const NAMED_CAR_MODEL=/\b(?:Toyota\s+(?:Supra|Corolla|Camry|GR86|Prius|Land\s+Cruiser)|Porsche\s+(?:911|Cayenne|Taycan)|BMW\s+(?:M3|M4|M5|i8)|Honda\s+(?:Civic|Accord)|Ford\s+(?:Mustang|F-150)|Nissan\s+(?:GT-R|Skyline|370Z)|Tesla\s+Model\s+[3SXY])\b/i;
 const meaningful=(value:string)=>clean(value).split(" ").filter(Boolean);
 export const hudHudNamedCarModel=(text:string)=>text.match(NAMED_CAR_MODEL)?.[0]||null;
@@ -78,6 +82,8 @@ export function hudHudPresentationSubject(question:string):string|null{
  // "Baseball bats" and "cricket bats" are equipment, not mammals.
  if(/\b(?:baseball|cricket|softball|batting)\b/i.test(q)&&/\bbats?\b/i.test(q))return null;
  if(SAVANNAH_CAT.test(q))return "savannah-cat";
+ if(SEA_LION.test(q))return "sea-lion";
+ if(MOUNTAIN_LION.test(q)&&(!/\bpumas?\b/i.test(q)||!PUMA_BRAND.test(q)))return "mountain-lion";
  if(/\bfastest land animal\b/i.test(q))return "cheetah";
  for(const animal of animalOrder)if(animals[animal].test(q))return animal;
  if(constitution.test(q)&&(/\b(?:american|united states|usa|1787|1789)\b/i.test(question)||/\bUS\b|\bU\.S\./.test(question)))return "us-constitution";
@@ -102,6 +108,11 @@ export function hudHudSourceMatchesSubject(title:string,question:string):boolean
  if(!hudHudCarBrandMatches(title,question))return false;
  const name=clean(title);
  if(!name.trim())return false;
+ // A lion alone never proves a sea lion or cougar; reject mislabeled scenes.
+ if(subject==="sea-lion")return SEA_LION.test(name)&&!MOUNTAIN_LION.test(name);
+ if(subject==="mountain-lion")return MOUNTAIN_LION.test(name)&&!SEA_LION.test(name)&&
+   !(PUMA_BRAND.test(name)&&!/\b(?:mountain\s+lion|cougar)\b/i.test(name));
+ if(subject==="lion"&&(SEA_LION.test(name)||MOUNTAIN_LION.test(name)))return false;
  const namedModel=hudHudNamedCarModel(question);
  if(namedModel)return meaningful(namedModel).every(term=>meaningful(title).includes(term));
  // A composite image request must match its specific PUBLIC ingredients and

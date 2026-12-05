@@ -44,6 +44,10 @@ export const HUDHUD_PUBLIC_PHOTO_TOPICS:readonly HudHudPublicPhotoTopic[]=[
   caption:/\b(?:dogs?|pupp(?:y|ies)|canines?|retrievers?|poodles?|huskies|husky|greyhounds?|beagles?)\b/i},
  {id:"cats",query:"domestic cat animal",spoken:/\b(?:cats?|kittens?|kitties|kitty|tabbies|tabby)\b/i,
   caption:/\b(?:cats?|kittens?|kitties|kitty|tabbies|tabby)\b/i},
+ {id:"sea-lions",query:"sea lion marine mammal",
+  spoken:/\bsea\s+lions?\b/i,caption:/\bsea\s+lions?\b/i},
+ {id:"mountain-lions",query:"mountain lion cougar",
+  spoken:/\bmountain\s+lions?\b/i,caption:/\b(?:mountain\s+lions?|cougars?|pumas?)\b/i},
  {id:"lions",query:"lion wildlife safari",spoken:/\blions?\b/i,caption:/\blions?\b/i},
  {id:"leopards",query:"leopard wildlife safari",spoken:/\bleopards?\b/i,caption:/\bleopards?\b/i},
  {id:"jaguars",query:"jaguar wildlife nature",spoken:/\bjaguars?\b/i,caption:/\bjaguars?\b/i},
@@ -87,7 +91,7 @@ export function hudHudPublicTopicsInAnswer(answer:string,limit=12):HudHudPublicP
 }
 /** The current exact narration beat (not the original whole question). */
 const ANIMAL_SCENE_IDS=new Set([
- "ants","birds","dinosaurs","chickens","greyhounds","dogs","cats","lions","leopards","jaguars",
+ "ants","birds","dinosaurs","chickens","greyhounds","dogs","cats","sea-lions","mountain-lions","lions","leopards","jaguars",
  "zebras","bears","deer","elephants","hyenas","giraffes","horses","cheetahs",
  "tigers","camels","wolves","penguins","whales","dolphins","bees",
  "butterflies"

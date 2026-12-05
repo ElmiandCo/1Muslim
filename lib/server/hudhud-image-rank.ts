@@ -1,6 +1,6 @@
 import type {ImageSearchResult} from "./one-muslim-image-search";
 import {hudHudPublicPersonMention,hudHudPublicPersonCaptionMatches} from "../../app/lib/hudhud-live-followup";
-import {hudHudPhotoRespectsUserSpecifications,hudHudCarBrandMatches,hudHudPublicMediaSubject,hudHudMediaTitleMatchesCaption} from "../../app/lib/hudhud-media-relevance";
+import {hudHudPhotoRespectsUserSpecifications,hudHudCarBrandMatches,hudHudPublicMediaSubject,hudHudMediaTitleMatchesCaption,hudHudPresentationSubject,hudHudSourceMatchesSubject} from "../../app/lib/hudhud-media-relevance";
 import {hudHudFootwearPhotoMatches} from "../../app/lib/hudhud-footwear-visuals";
 import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "../../app/lib/hudhud-public-scene-topics";
 import {hudHudPandasSourceMatches} from "../../app/lib/hudhud-pandas-sense";
@@ -76,6 +76,8 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
  // Only exact, in-source PUBLIC allowlisted queries can use the specific
  // caption alias instead of vague multi-token overlap requirements.
  const publicTopic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(topic=>topic.query===query);
+ const requestedAnimal=hudHudPresentationSubject(query);
+ const lionKind=requestedAnimal==="sea-lion"||requestedAnimal==="mountain-lion"||requestedAnimal==="lion";
  if(!terms.length)return items.slice(0,15);
  const specific=terms.some(t=>/^\d{4}$/.test(t))||terms.length>=3;
  // A precise public model or unusual multi-object composition must not
@@ -121,7 +123,8 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
    hudHudPhotoRespectsUserSpecifications(x.item.title,query)&&
    hudHudCarBrandMatches(x.item.title,query)&&
    hudHudFootwearPhotoMatches(x.item.title,query)&&
-   hudHudPandasSourceMatches(x.item.title,query)!==false)
+   hudHudPandasSourceMatches(x.item.title,query)!==false&&
+   (!lionKind||hudHudSourceMatchesSubject(x.item.title,query)))
   .sort((a,b)=>b.score-a.score);
  const seen=new Set<string>();
  return candidates.map(x=>x.item).filter(item=>{

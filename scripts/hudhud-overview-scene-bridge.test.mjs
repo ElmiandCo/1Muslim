@@ -159,7 +159,7 @@ test("named leopards and horses outrank generic forests and mountains without lo
   ["Leopards live in forests.","leopards","Leopard wildlife portrait","Forest trees"],
   ["Forests provide homes to leopards.","leopards","Leopard portrait","Forest leaves"],
   ["Horses near mountains.","horses","Wild horse photograph","Mountain landscape"],
-  ["Mountain lions roam the forests.","lions","Mountain lion in forest","Mountain landscape"]
+  ["Mountain lions roam the forests.","mountain-lions","Mountain lion in forest","Mountain landscape"]
  ];
  for(const [beat,subject,good,bad] of examples){
   assert.equal(hudHudPublicBeatFocus(beat)?.id,subject);

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
-const {subject,rank,relevance,director,pandas}=hudHudMediaTestModules();
+const {subject,rank,relevance,director,pandas,publicTopics}=hudHudMediaTestModules();
 const {hudHudPandasSense,hudHudPandasImageSubject,hudHudPandasSourceMatches}=pandas;
 const question="explain pandas to me with images";
 const pythonAnswer="Certainly! Since you asked for an explanation of pandas (the Python data analysis library) with images, here is a simple overview.";
@@ -75,4 +75,59 @@ test("Voice/photo display preserves the same source-backed pipeline",()=>{
  assert.match(layered,/hudHudPhotoIsRelevant\(photo.title,visualQuestion,line.content\)/);
  assert.match(layered,/onLoad=\{\(\)=>\{lastSettledPicture\.current=photo;setLoadedPhotoSrc\(photo\.src\)\}\}/);
  assert.match(layered,/useHudHudSinglePhotoDirector\(\{/);
+});
+
+
+test("Sea lions receive only source-described marine mammals, not African lions",()=>{
+ const q="Tell me how sea lions sleep";
+ assert.equal(subject.hudHudImageSubject(q,"Sea lions are marine mammals"),"sea lion");
+ assert.equal(relevance.hudHudPresentationSubject(q),"sea-lion");
+ assert.equal(relevance.hudHudSourceMatchesSubject("California sea lions resting on rocks",q),true);
+ for(const title of ["African lion on safari","Mountain lion cougar in forest","Puma sportswear logo"]){
+  assert.equal(relevance.hudHudSourceMatchesSubject(title,q),false,title);
+  assert.equal(relevance.hudHudPhotoIsRelevant(title,q,"Sea lions rest together"),false,title);
+ }
+ assert.equal(relevance.hudHudPhotoIsRelevant("Sea lion hauled out on rocks",q,"Sea lions rest together"),true);
+});
+test("Mountain lion captions accept cougars, reject true lion and brand shoes",()=>{
+ const q="Explain mountain lions";
+ assert.equal(subject.hudHudImageSubject(q,"Mountain lions are pumas"),"mountain lion");
+ assert.equal(relevance.hudHudPresentationSubject(q),"mountain-lion");
+ for(const title of ["Mountain lion in forest","Cougar in wilderness","Puma wildlife photograph"]){
+  assert.equal(relevance.hudHudSourceMatchesSubject(title,q),true,title);
+ }
+ for(const title of ["African lion in grassland","Sea lions swimming","Puma sportswear running shoes"]){
+  assert.equal(relevance.hudHudSourceMatchesSubject(title,q),false,title);
+ }
+ assert.equal(relevance.hudHudSourceMatchesSubject("Mountain lion in forest","African lions"),false);
+ assert.equal(relevance.hudHudSourceMatchesSubject("Sea lion on shore","Lions hunting in Africa"),false);
+ assert.equal(relevance.hudHudSourceMatchesSubject("African lion pride","Lions hunting in Africa"),true);
+});
+test("compound species retain separate narration cues; true lions unchanged",()=>{
+ const names=publicTopics.hudHudPublicTopicsInAnswer("Sea lions swim. Mountain lions stalk. African lions rest.").map(x=>x.id);
+ assert.ok(names.includes("sea-lions"));
+ assert.ok(names.includes("mountain-lions"));
+ assert.ok(names.includes("lions"));
+ assert.equal(publicTopics.hudHudPublicBeatFocus("Sea lions rest on rocks")?.id,"sea-lions");
+ assert.equal(publicTopics.hudHudPublicBeatFocus("Mountain lions hide in forest")?.id,"mountain-lions");
+ assert.equal(publicTopics.hudHudPublicBeatFocus("Lions hunt in savannah")?.id,"lions");
+});
+test("image search ranking rejects false compound-lion lookalikes",()=>{
+ const pic=(title,slug)=>({title,imageUrl:"https://images.example.org/"+slug+".jpg",
+  pageUrl:"https://example.org/"+slug,source:"example.org",width:1400,height:1000});
+ const items=[pic("African lions wildlife safari","lion"),
+  pic("Sea lions marine mammal on coast","sealions"),
+  pic("Mountain lion cougar in forest","mountainlion"),
+  pic("Puma brand sneakers","shoes")];
+ const sea=rank.rankHudHudImageResults(items,"sea lion marine mammal");
+ assert.ok(sea.length>0);assert.ok(sea.every(x=>/sea lions?/i.test(x.title)));
+ const mountain=rank.rankHudHudImageResults(items,"mountain lion cougar");
+ assert.ok(mountain.length>0);assert.ok(mountain.every(x=>/mountain lion|cougar/i.test(x.title)));
+ const lion=rank.rankHudHudImageResults(items,"lion wildlife safari");
+ assert.ok(lion.length>0);assert.ok(lion.every(x=>!/sea lion|mountain lion/i.test(x.title)));
+});
+
+test("Puma running footwear remains a brand query, not mountain-lion wildlife",()=>{
+ assert.notEqual(relevance.hudHudPresentationSubject("Show Puma running shoes"),"mountain-lion");
+ assert.equal(subject.hudHudImageSubject("Tell me about Puma running shoes",""),"Puma running shoes");
 });

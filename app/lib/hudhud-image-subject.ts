@@ -59,6 +59,9 @@ export function hudHudImageSubject(question:string,answer=""):string|null{
    .replace(/\bferraris\b/gi,"Ferrari").trim().slice(0,95);
   if(exact.length>=2)return exact;
  }
+ // Named public wildlife compounds outrank the generic "lion" photo vocabulary.
+ if(/\bsea\s+lions?\b/i.test(q))return "sea lion";
+ if(/\bmountain\s+lions?\b/i.test(q))return "mountain lion";
  // Product families such as Adidas, Nike, and athletic footwear were absent
  // from the original image vocabulary, causing text-only sport explanations.
  const footwear=hudHudFootwearQuery(q);
