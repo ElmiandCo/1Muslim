@@ -5,75 +5,102 @@ import "./hudhud-instant-idle-gif.css";
 
 type Props={clip:HudHudTrustedIdleGif;onStart:()=>void;onComplete:()=>void};
 
-/** Genuinely animated GIF as the FIRST Home media, not a still photo that
- * depends on an API lookup. An optional silent MP4 supplies clean one-pass
- * timing on browsers that allow autoplay. On restrictive iPhones the GIF
- * still moves. Never creates a microphone, ad, slideshow or extra UI card. */
+/** Direct source-credited motion, inside the existing Home media stage.
+ * A GIF works even if iOS blocks video autoplay. Data saver and reduced-motion
+ * visitors retain the established still photo, with no media downloads. */
 export default function HudHudInstantIdleGif({clip,onStart,onComplete}:Props){
+ const [allowMotion,setAllowMotion]=useState(false);
  const [phase,setPhase]=useState<"loading"|"gif"|"video"|"fading">("loading");
  const video=useRef<HTMLVideoElement|null>(null);
  const done=useRef(false);
  const playing=useRef(false);
- const timeouts=useRef<number[]>([]);
+ const timer=useRef<number|null>(null);
  const startCallback=useRef(onStart),endCallback=useRef(onComplete);
  startCallback.current=onStart;endCallback.current=onComplete;
  const clear=()=>{
-  timeouts.current.forEach(id=>window.clearTimeout(id));
-  timeouts.current=[];
+  if(timer.current!==null)window.clearTimeout(timer.current);
+  timer.current=null;
  };
  const later=(fn:()=>void,ms:number)=>{
-  timeouts.current.push(window.setTimeout(fn,Math.max(0,ms)));
+  clear();
+  if(!document.hidden)timer.current=window.setTimeout(fn,Math.max(0,ms));
+ };
+ const finish=()=>{
+  if(document.hidden)return; // Never drop a scene while the parent is hidden.
+  clear();video.current?.pause();endCallback.current();
  };
  const fade=()=>{
-  if(done.current)return;
+  if(done.current||document.hidden)return;
   done.current=true;clear();setPhase("fading");
-  // The actual frames continue playing WHILE the stage dissolves.
-  later(()=>{video.current?.pause();endCallback.current()},1000);
+  // Dissolve the rendition that actually started, never an unplayed MP4.
+  later(finish,1000);
  };
- const startVideo=()=>{
-  if(playing.current||done.current)return;
-  playing.current=true;clear();
-  setPhase("video");
+ const armVideoTimer=()=>{
   const node=video.current;
-  const seconds=node&&Number.isFinite(node.duration)&&node.duration>0?
+  if(!node||document.hidden||done.current)return;
+  const seconds=Number.isFinite(node.duration)&&node.duration>0?
    Math.max(.5,node.duration-node.currentTime):7;
   const playMs=Math.min(seconds*1000,15000);
-  // The last full second is reserved for fading to the next topic.
+  // The final second is reserved for a smooth cross-fade.
   later(fade,Math.max(150,playMs-1000));
+ };
+ const startVideo=()=>{
+  if(done.current)return;
+  if(!playing.current){playing.current=true;setPhase("video");}
+  armVideoTimer();
  };
  const gifLoaded=()=>{
   if(done.current||playing.current)return;
   setPhase("gif");
-  // GIF is reliable even when muted MP4 is blocked by iOS Low Power Mode.
-  // A fallback GIF has one bounded display period; it cannot loop forever.
-  clear();later(fade,9000);
+  // Bounded fallback: the GIF itself may loop, but the scene does not.
+  later(fade,9000);
  };
  useEffect(()=>{
-  // Reserve the media director immediately so the older 12s still-photo
-  // clock never races the current clip while network media decodes.
+  // Do not render either eager GIF or preload MP4 until preferences are known.
+  const saver=Boolean((navigator as Navigator&{connection?:{saveData?:boolean}}).connection?.saveData);
+  if(!saver&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+   setAllowMotion(true);
+ },[]);
+ useEffect(()=>{
+  if(!allowMotion)return;
   startCallback.current();
   later(fade,16000); // no-network/no-autoplay watchdog
   const onVisibility=()=>{
-   if(document.hidden){video.current?.pause();}
-   else if(playing.current&&!done.current)void video.current?.play().catch(()=>{});
+   if(document.hidden){clear();video.current?.pause();return;}
+   // A fade paused by backgrounding must finish on return, otherwise the
+   // parent's idleClipStarted flag prevents the still carousel advancing.
+   if(done.current){finish();return;}
+   if(playing.current){
+    const node=video.current;
+    if(!node){playing.current=false;setPhase("gif");later(fade,9000);return;}
+    void node.play().then(armVideoTimer).catch(()=>{
+     // iOS may reject resume: retain the real moving GIF for its bounded pass.
+     playing.current=false;setPhase("gif");later(fade,9000);
+    });
+   }else{
+    // Start a fresh, visible-only deadline; never complete while backgrounded.
+    later(fade,phase==="loading"?16000:9000);
+   }
   };
   document.addEventListener("visibilitychange",onVisibility);
   return()=>{
    document.removeEventListener("visibilitychange",onVisibility);
    clear();video.current?.pause();
   };
- },[]);
+ },[allowMotion]);
+ if(!allowMotion)return null;
  return <div className="hudInstantIdleMotion" data-phase={phase}
+  data-video-started={playing.current?"true":"false"}
   role="group" aria-label={"Animated educational scene: "+clip.title}>
   <span className="hudInstantIdleLoading" aria-hidden="true"/>
   <img className="hudInstantIdleGif" src={clip.gifUrl} alt={clip.title+" (animated GIF)"}
    loading="eager" fetchPriority="high" decoding="async"
-   onLoad={gifLoaded} onError={()=>{if(!playing.current){clear();later(fade,2400)}}}/>
+   onLoad={gifLoaded} onError={()=>{if(!playing.current)later(fade,2400)}}/>
   <video ref={video} src={clip.videoUrl} preload="auto" muted autoPlay playsInline
    controls={false} disablePictureInPicture aria-hidden="true"
    onPlaying={startVideo} onEnded={fade} onError={()=>{}}
    onTimeUpdate={e=>{
-    if(!playing.current||done.current)return;
+    if(!playing.current||done.current||document.hidden)return;
     const node=e.currentTarget;
     if(Number.isFinite(node.duration)&&node.duration-node.currentTime<1)fade();
    }}/>
