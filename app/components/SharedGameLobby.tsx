@@ -540,7 +540,9 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
    const nearWorker=!futureWorldRef.current&&!propheticWorldRef.current&&!lunar&&distance(p,{x:152,z:0})<5;if(nearWorker&&!workerNotice.current){workerNotice.current=true;setWorkerMessage(true)}if(!nearWorker)workerNotice.current=false;
    const inMainPortal=!futureWorldRef.current&&!propheticWorldRef.current&&!jurassicWorldRef.current&&!lunar&&distance(p,{x:95,z:0})<4.8;
    const inFuturePortal=futureWorldRef.current&&distance(p,FUTURE_PORTAL)<5.6;
-   const near=inMainPortal||inFuturePortal;
+   const inJurassicPortal=jurassicWorldRef.current&&distance(p,{x:24,z:0})<5.6;
+   const inMakkahPortal=propheticWorldRef.current&&distance(p,{x:28,z:115})<5.6;
+   const near=inMainPortal||inFuturePortal||inJurassicPortal||inMakkahPortal;
    if(near&&!wasNear&&now>portalLockUntil.current&&!portalTransition)setPicker(true);
    wasNear=near;
    const w=node.clientWidth,h=node.clientHeight,dpr=Math.min(window.devicePixelRatio||1,1.5);
@@ -1245,6 +1247,20 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
       sphere(vp,cx+13,cy+4,cz+4,28,13,22,tint,opacity);
       sphere(vp,cx-15,cy+1,cz-6,26,9,18,tint,opacity*.85);
      }
+    }
+    // Every connected world has a visually marked, walk-through return portal.
+    // Players can switch connected universes without searching for old UI menus.
+    const exitGate=jurassicWorldRef.current?{x:24,z:0}:
+     propheticWorldRef.current?{x:28,z:115}:null;
+    if(exitGate&&distance(p,exitGate)<190){
+     const radius=4.3;
+     for(let q=0;q<28;q++){
+      const a=q*Math.PI*2/28+now*.00042;
+      sphere(vp,exitGate.x+Math.cos(a)*radius,3.7+Math.sin(a)*radius,exitGate.z,
+       .52,.52,.52,q%2?[.22,.88,.8]:[.97,.8,.43],.85);
+     }
+     sphere(vp,exitGate.x,3.6,exitGate.z,6.4,6.8,.4,[.16,.91,.81],.18);
+     draw(vp,exitGate.x,.17,exitGate.z,10,.25,10,[.85,.7,.34],.8);
     }
     // Light-core pulse projectiles, motion-blurred trails, muzzle flashes,
     // directionally scattered sparks and larger building crumble bursts.
