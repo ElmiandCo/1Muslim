@@ -27,8 +27,12 @@ export default function HudHudLiveColorStage({cue,onExplore}:Props){
   return()=>window.clearTimeout(timer);
  },[cue?.hex]);
  if(!shown)return null;
+ // Inline containment is a second safety boundary if Safari retains a
+ // stale pre-fix full-screen stylesheet during an in-page voice session.
  const style={"--hud-live-color":shown.hex,
-  "--hud-live-previous":previous?.hex||shown.hex} as CSSProperties;
+  "--hud-live-previous":previous?.hex||shown.hex,
+  position:"absolute",inset:0,width:"100%",height:"100%",
+  maxWidth:"100%",maxHeight:"100%",borderRadius:"inherit"} as CSSProperties;
  return <button type="button"
   className="hudLiveColorStage"
   style={style}
