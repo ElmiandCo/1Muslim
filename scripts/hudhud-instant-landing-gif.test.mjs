@@ -65,7 +65,7 @@ test("vetted media is family-friendly, subject-specific and has direct GIPHY cre
  for(const producer of ["Sunshine Village","Earth Hour","Hallmark Channel",
   "Nat Geo Wild","Shelter Pet Project"])assert.ok(c.includes(producer));
  assert.match(c,/https:\/\/giphy\.com\/gifs\//);
- assert.match(c,/https:\/\/.*\.giphy\.com\/media\//);
+ assert.match(c,/"https:\/\/"+server+"\\.giphy\\.com\/media\/"+id+"\/"?/);
  const component=read("app/components/HudHudInstantIdleGif.tsx");
  assert.match(component,/Powered by GIPHY/);
  assert.match(component,/rel="noopener noreferrer"/);
