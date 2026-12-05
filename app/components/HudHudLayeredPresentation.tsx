@@ -804,7 +804,8 @@ export default function HudHudLayeredPresentation({
  const alwaysVisualStage=mediaKind==="none"&&!explicitTextOnly&&Boolean(line.content.trim());
  // Prefer genuine public moving footage for the CURRENT named spoken beat,
  // never a different scene, Qur'an citation, user-pinned photo or DeepWatch.
- const activeMotionSubject=hudHudNamedSceneSubject(scene?.narration||"")||
+ const activeMotionSubject=syncedCue?.query||
+  hudHudNamedSceneSubject(scene?.narration||"")||
   hudHudPublicBeatFocus(scene?.narration||"")?.query||mediaPlan.subject;
  const motionActive=Boolean(motionEnabled&&!privateConversation&&!explicitTextOnly&&
   hudHudMayPresentPublicMotion(question)&&
