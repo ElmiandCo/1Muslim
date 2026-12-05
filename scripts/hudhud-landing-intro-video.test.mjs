@@ -10,7 +10,7 @@ test("the owner-approved five-second MP4 still ships unchanged",()=>{
  assert.match(buf.toString("latin1",0,70),/isom|mp4/);
 });
 
-test("the film stays in the fixed Home picture slot, not the page or permission dialog",()=>{
+test("the brand film stays only in the fixed Home picture slot AFTER a full story",()=>{
  const layout=read("app/search/layout.tsx");
  const search=read("app/search/page.tsx");
  const guest=read("app/search/SearchGuestLanding.tsx");
@@ -24,9 +24,12 @@ test("the film stays in the fixed Home picture slot, not the page or permission 
  assert.match(guest,/<AnimatedMuslimBrand\/>/);
  assert.match(member,/<AnimatedMuslimBrand\/>/);
  assert.match(card,/import SearchLandingVideoIntro/);
- assert.match(card,/!hasReply&&!question\.trim\(\)&&!liveTranscript\.trim\(\)&&<SearchLandingVideoIntro permissionReady=\{introPermissionReady\}\/>/);
+ assert.match(card,/postStoryAdAt!==null&&!hasReply&&!preparing&&!question\.trim\(\)/);
+ assert.match(card,/SearchLandingVideoIntro key=\{postStoryAdAt\}/);
+ assert.doesNotMatch(card,/!hasReply&&!question\.trim\(\)&&!liveTranscript\.trim\(\)&&<SearchLandingVideoIntro/);
  const inPhoto=card.slice(card.indexOf('className="shcPhotoFloat"'),card.indexOf('{!dockedCommand&&voiceCard}'));
- assert.match(inPhoto,/<SearchLandingVideoIntro permissionReady=\{introPermissionReady\}\/>/);
+ assert.match(inPhoto,/<SearchLandingVideoIntro key=\{postStoryAdAt\}/);
+ assert.match(inPhoto,/onComplete=\{\(\)=>setPostStoryAdAt\(null\)\}/);
  assert.match(inPhoto,/shcImageCredit/);
  assert.doesNotMatch(comp,/createPortal|document\.body|position:fixed/);
  assert.match(comp,/data-hudhud-photo-intro/);
@@ -35,7 +38,7 @@ test("the film stays in the fixed Home picture slot, not the page or permission 
  assert.doesNotMatch(css,/100vw|100dvh|position:fixed/);
 });
 
-test("Allow or Cancel resolves native mic permission BEFORE the film starts",()=>{
+test("Allow or Cancel still controls the mic; post-story ad requires no new permission",()=>{
  const member=read("app/search/SearchMemberHome.tsx");
  const guest=read("app/search/SearchGuestHudHudHome.tsx");
  const guestHook=read("app/lib/use-hudhud-guest-voice-caption.ts");
@@ -50,6 +53,7 @@ test("Allow or Cancel resolves native mic permission BEFORE the film starts",()=
  assert.match(guestHook,/navigator\.permissions\.query/);
  assert.match(guest,/introPermissionReady=\{dictation\.permissionResolved\}/);
  assert.match(comp,/if\(!permissionReady\|\|finished\.current\)return/);
+ assert.match(read("app/search/SearchHudHudCardStack.tsx"),/permissionReady=\{true\} onComplete=/);
  assert.match(comp,/if\(!permissionReady\|\|!ready\|\|phase==="done"\)return null/);
  assert.doesNotMatch(comp,/window\.addEventListener\("pointerdown",dismiss/);
 });
