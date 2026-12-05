@@ -16,7 +16,8 @@ export function hudHudPublicMotionQuery(raw:string):string|null{
  if(q.length<2||q.length>80||q.split(" ").length>8||!/[a-z]{2}/i.test(q)||
   /[@<>\\\/]|(?:https?:|www\.)/i.test(q)||/\b\d{5,}\b/.test(q)||
   /\b(?:my|mine|our|private|confidential|password|passcode|secret|ssn|address|phone|account|billing|patient|medical|diagnosis|child's|daughter|son|family photo|personal|email|login|no images|no video|text.only)\b/i.test(q)||
-  /\b(?:sex|nude|porn|gore|gory|blood|murder|violence|weapon|horror|nightmare|self.harm|suicide)\b/i.test(q))return null;
+  /\b(?:sex|nude|porn|gore|gory|blood|murder|violence|weapon|horror|nightmare|self.harm|suicide)\b/i.test(q)||
+  /\b(?:allah|prophet|muhammad|mohammed|moses|musa|isa|ibrahim|qur.?an|quran|surah|ayah|hadith|seerah|sirah)\b/i.test(q))return null;
  return /^[a-z0-9][a-z0-9 ,.'’\-()]{1,79}$/i.test(q)?q:null;
 }
 /** Image-catalog subjects contain photo-only modifiers that make Commons and
