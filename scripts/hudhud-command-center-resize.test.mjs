@@ -9,7 +9,7 @@ const legacy=read("app/search/search-fixed-home-media.css");
 const guest=read("app/search/search-guest-member-parity.css");
 
 test("answered guest and member Home get expandable speech, while old photo and pricing remain untouched",()=>{
- assert.match(home,/const commandResizable=Boolean\(commandCenter&&!showingOffer&&\(hasReply\|\|commandGrowthUnlocked\)\)/);
+ assert.match(home,/const commandResizable=Boolean\(commandCenter&&!showingOffer&&\(editorial\|\|hasReply\|\|commandGrowthUnlocked\)\)/);
  assert.match(home,/setCommandHeight\(current=>Math.max\(current,clampResize\(COMMAND_HEIGHT_DEFAULT\*2\)\)\)/);
  assert.match(home,/data-command-resizable=\{commandResizable&&!dockedCommand\?"true":"false"\}/);
  assert.match(home,/data-docked-command=\{dockedCommand\?"true":"false"\}/);

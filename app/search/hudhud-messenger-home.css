@@ -1,0 +1,173 @@
+/* Owner-reviewed Messenger replacement inside the existing HudHud Home dock.
+ * This is NOT the Messenger app: it reuses the real Home voice, search,
+ * photo-grid and presentation reset handlers. Never moves pricing/hero media.
+ */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]>.shcVoiceEntrance>.shcVoiceFloat{
+ display:flex!important;flex-direction:column!important;
+ border:1px solid rgba(218,226,229,.72)!important;
+ background:rgba(255,255,255,.96)!important;
+ border-radius:25px!important;overflow:hidden!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcCommandCopy{
+ display:flex!important;flex-direction:column!important;
+ box-sizing:border-box!important;
+ min-height:0!important;max-height:none!important;
+ flex:1 1 auto!important;overflow-x:hidden!important;
+ overflow-y:auto!important;
+ padding:6px 12px 0!important;
+ background:transparent!important;border:0!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechNow{
+ position:relative!important;isolation:isolate!important;
+ flex:1 0 auto!important;min-height:155px!important;
+ width:100%!important;padding:10px 3px 6px!important;
+ overflow:visible!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechNow>.shcInlineSpeech[data-messenger-speaker="user"]{
+ position:absolute!important;top:16%!important;right:0!important;left:auto!important;
+ z-index:1!important;width:min(95%,550px)!important;max-width:95%!important;
+ padding:0!important;margin:0!important;pointer-events:none!important;
+ border:0!important;background:transparent!important;box-shadow:none!important;
+ opacity:.4!important;transform:none!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechNow>.shcInlineSpeech[data-messenger-speaker="user"] p,
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechNow>.shcInlineSpeech[data-messenger-speaker="user"] .shcInlineSpeechLabel{
+ color:#418bbd!important;font-size:clamp(17px,4.4vw,25px)!important;
+ font-weight:600!important;text-align:right!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechNow>.shcLiveCaption[data-messenger-speaker="hudhud"]{
+ position:relative!important;z-index:2!important;
+ align-self:stretch!important;display:flex!important;justify-content:center!important;
+ align-items:center!important;min-height:clamp(155px,22svh,270px)!important;
+ width:100%!important;max-width:100%!important;
+ margin:0!important;padding:0!important;border:0!important;
+ border-radius:0!important;box-shadow:none!important;
+ background:transparent!important;overflow:visible!important;
+ pointer-events:none!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcLiveCaption .shcLiveNarratedText,
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcCinemaStage{
+ display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:center!important;
+ width:100%!important;min-width:0!important;
+ min-height:0!important;height:auto!important;
+ text-align:center!important;margin:0!important;padding:0!important;
+ overflow:visible!important;isolation:auto!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcCinemaNow,
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcCinemaOutgoing{
+ display:none!important;visibility:hidden!important;animation:none!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcMessengerSpokenWords{
+ display:flex!important;flex-flow:row wrap!important;align-items:center!important;
+ justify-content:center!important;align-content:center!important;
+ width:100%!important;max-width:100%!important;min-height:100px!important;
+ column-gap:.25em!important;row-gap:.12em!important;
+ padding:4px 5px!important;box-sizing:border-box!important;
+ pointer-events:none!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcMessengerSpokenWord{
+ display:inline-block!important;position:relative!important;inset:auto!important;
+ white-space:normal!important;overflow-wrap:anywhere!important;
+ font:740 clamp(25px,6.4vw,48px)/1.21 ui-sans-serif,system-ui,-apple-system,sans-serif!important;
+ letter-spacing:-.035em!important;color:#181c1b!important;
+ opacity:0;transform:translateY(-44px);
+ animation:shcMessengerSpeechFloat 4s cubic-bezier(.22,.68,.2,1) both!important;
+ will-change:opacity,transform;
+}
+@keyframes shcMessengerSpeechFloat{
+ 0%{opacity:0;transform:translateY(24px) scale(.94)}
+ 12%{opacity:1;transform:translateY(0) scale(1)}
+ 47%{opacity:1;transform:translateY(-5px) scale(1)}
+ 100%{opacity:0;transform:translateY(-44px) scale(1.025)}
+}
+/* Visible controls live INSIDE the same white panel, never in the media hero. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcMessengerComposer{
+ position:relative;z-index:25;box-sizing:border-box;
+ flex:0 0 auto!important;width:100%;min-width:0;
+ padding:8px 10px 10px;
+ border-top:1px solid rgba(211,219,225,.5);
+ background:rgba(255,255,255,.98);
+}
+.shcMessengerReactions,.shcMessengerReactionChoices,.shcMessengerActionChoices,
+.shcMessengerInputRow{display:flex;align-items:center;}
+.shcMessengerReactions{justify-content:space-between;gap:4px;margin-bottom:9px;min-width:0;}
+.shcMessengerReactionChoices{gap:clamp(2px,.8vw,7px);flex:0 1 auto;}
+.shcMessengerReactionChoices button{
+ display:grid;place-items:center;flex:0 0 auto;
+ width:clamp(27px,7.5vw,40px);height:clamp(27px,7.5vw,40px);
+ padding:0;border:0;border-radius:50%;background:#f3f4f6;
+ cursor:pointer;font-size:clamp(17px,4.6vw,25px);line-height:1;
+}
+.shcMessengerActionChoices{gap:5px;flex:0 0 auto;}
+.shcMessengerAction{
+ display:flex;align-items:center;justify-content:center;gap:4px;
+ min-height:33px;padding:0 clamp(5px,1.5vw,12px);
+ border:0;border-radius:30px;white-space:nowrap;
+ background:#f1eefa;color:#4e4082;font-weight:740;
+ font-size:clamp(11px,2.9vw,14px);cursor:pointer;
+}
+.shcMessengerAction:disabled{opacity:.4;cursor:not-allowed;}
+.shcMessengerInputRow{gap:clamp(5px,1.2vw,10px);margin:0;min-width:0;}
+.shcMessengerIcon,.shcMessengerSend{
+ display:grid;place-items:center;flex:0 0 auto;
+ width:clamp(32px,8.2vw,43px);height:clamp(32px,8.2vw,43px);
+ box-sizing:border-box;padding:0;border:0;border-radius:50%;
+ font-size:clamp(19px,5.3vw,28px);line-height:1;text-decoration:none;
+ background:#f2f3f5;color:#21252e;cursor:pointer;
+}
+.shcMessengerInput{
+ box-sizing:border-box;flex:1 1 auto;
+ min-width:0;min-height:38px;max-height:95px;
+ resize:vertical;overflow-y:auto;
+ padding:8px 12px;border:0;border-radius:23px;
+ background:#f2f3f5;color:#24352e;
+ font:500 clamp(14px,3.7vw,17px)/1.3 system-ui,-apple-system,sans-serif;
+ outline-offset:3px;
+}
+.shcMessengerInput::placeholder{color:#87948e;}
+.shcMessengerSend{color:white;background:#90b7fb;font-size:24px;}
+.shcMessengerSend:disabled{opacity:.48;cursor:not-allowed;}
+.shcMessengerFileInput{display:none;}
+.shcMessengerImageAttachment{display:flex;align-items:center;gap:8px;min-width:0;margin:0 0 8px;
+ padding:5px 7px;border-radius:13px;background:#f5f7f8;color:#33454a;font-size:12px;}
+.shcMessengerImageAttachment img{max-width:48px;max-height:48px;border-radius:8px;object-fit:cover;}
+.shcMessengerImageAttachment span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.shcMessengerImageAttachment button{border:0;background:none;font-size:22px;cursor:pointer;color:#33454a;}
+.shcMessengerAttachmentNotice{font-size:11px;line-height:1.3;margin:5px 2px 0;color:#55646d;}
+.shcMessengerComposer button:focus-visible,.shcMessengerComposer a:focus-visible,
+.shcMessengerComposer textarea:focus-visible{outline:2px solid #438bd1;outline-offset:2px;}
+/* The user's expand/drag handle remains functional, but becomes a borderless ↓. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcCommandResizeHandle{
+ display:grid!important;place-items:center!important;
+ position:absolute!important;z-index:30!important;bottom:133px!important;right:7px!important;
+ width:36px!important;height:38px!important;min-height:38px!important;
+ padding:0!important;border:0!important;border-radius:0!important;
+ background:transparent!important;box-shadow:none!important;
+ color:#206f5c!important;font-size:30px!important;
+ cursor:ns-resize!important;touch-action:none!important;
+}
+.shcResizeDownArrow{display:block!important;line-height:1!important;pointer-events:none!important;}
+/* Old floating movie transport is replaced with Grid View / Reset above the input. */
+.smhPage.smhEditorialFit .shcStableRoot[data-docked-command="true"] .hldSlideNavigator{
+ display:none!important;visibility:hidden!important;pointer-events:none!important;
+}
+@media(max-width:400px){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcMessengerComposer{
+  padding:7px 7px 9px;
+ }
+ .shcMessengerReactions{gap:2px;}
+ .shcMessengerAction{padding:0 5px;}
+ .shcMessengerInput{padding:7px 9px;}
+}
+@media(prefers-reduced-motion:reduce){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcMessengerSpokenWord{
+  animation:shcMessengerSpeechAccessible 4s linear both!important;
+  transform:none!important;will-change:auto;
+ }
+}
+@keyframes shcMessengerSpeechAccessible{0%,90%{opacity:1}100%{opacity:0}}
+@media(forced-colors:active){
+ .shcMessengerReactionChoices button,.shcMessengerAction,.shcMessengerIcon,
+ .shcMessengerSend,.shcMessengerInput{color:CanvasText!important;background:Canvas!important;border:1px solid CanvasText!important;}
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcMessengerSpokenWord{color:CanvasText!important;}
+}
