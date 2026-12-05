@@ -38,7 +38,7 @@ function safeMotion(item:HudHudPublicMotion,subject:string):boolean{
    pageUrl:item.sourceUrl,imageUrl:item.poster}));
 }
 const PEXELS=["pexels.com","videos.pexels.com"],PIXABAY=["pixabay.com","cdn.pixabay.com"];
-const GIPHY=["giphy.com","giphyusercontent.com"],COMMONS=["wikimedia.org"];
+const GIPHY=["giphy.com","giphyusercontent.com"];
 const VIDEO_HOSTS=["videos.pexels.com","cdn.pixabay.com","upload.wikimedia.org","media.giphy.com","giphy.com"];
 type PexelsClip={url?:string;image?:string;duration?:number;video_files?:Array<{
  link?:string;file_type?:string;width?:number;height?:number
