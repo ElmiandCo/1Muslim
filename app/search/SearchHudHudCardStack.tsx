@@ -1452,7 +1452,8 @@ export default function SearchHudHudCardStack({
         src={imageUrl} alt={displayedPreview?.title||(hasReply?(manualPhoto?.title||activeDirectedPhoto?.title||currentPhoto?.title||""):galleryPhoto.title)}
         loading="eager" referrerPolicy="no-referrer"
         onLoad={()=>{
-         fastPhoto.onPhotoLoaded(imageUrl);
+         // Ignore an underlying image while the narrated overlay is on top.
+         if(!presentationVisible)fastPhoto.onPhotoLoaded(imageUrl);
          if(hasReply)homePhotoReady(imageUrl);
         }}
         onError={event=>{
