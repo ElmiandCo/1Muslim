@@ -23,7 +23,7 @@ type SensorEvent=DeviceOrientationEvent&{webkitCompassHeading?:number;webkitComp
 type PermissionEvent=typeof DeviceOrientationEvent&{requestPermission?:(absolute?:boolean)=>Promise<"granted"|"denied">};
 type GeoCoords={latitude:number;longitude:number;accuracy:number};
 
-export default function ProfileQiblaCompass({motionPermission=null,embedded=false,mode="qibla"}:{motionPermission?:boolean|null;embedded?:boolean;mode?:"qibla"|"compass"}){
+export default function ProfileQiblaCompass({motionPermission=null,embedded=false,mode="qibla",onHeadingUpdate}:{motionPermission?:boolean|null;embedded?:boolean;mode?:"qibla"|"compass";onHeadingUpdate?:(heading:number|null)=>void}){
  const [coords,setCoords]=useState<GeoCoords|null>(null);
  const [locationError,setLocationError]=useState("");
  const [locationBusy,setLocationBusy]=useState(false);
@@ -39,7 +39,9 @@ export default function ProfileQiblaCompass({motionPermission=null,embedded=fals
  const lastSensorTick=useRef(0);
  const lastPaint=useRef(0);
 
- const bearing=useMemo(()=>mode==="qibla"&&coords?bearingToKaaba(coords.latitude,coords.longitude):null,[coords,mode]);
+ // Keep a true-north Kaaba marker in BOTH the generic compass and Qibla modes.
+ // The destination marker is never a hardcoded angle; it uses live geolocation.
+ const bearing=useMemo(()=>coords?bearingToKaaba(coords.latitude,coords.longitude):null,[coords]);
  const geomagnetic=useMemo(()=>{
   if(!coords)return null;
   const currentYear=new Date().getUTCFullYear();
@@ -64,11 +66,16 @@ export default function ProfileQiblaCompass({motionPermission=null,embedded=fals
  const approximate=delta!==null&&delta<=10&&!aligned;
  const northOffset=trueHeading??(live?heading!:0);
  const kaabaAngle=bearing===null?null:wrap(bearing-northOffset);
- const marker=kaabaAngle===null?null:point(kaabaAngle,126);
+ const marker=kaabaAngle===null?null:point(kaabaAngle,125);
  const ray=kaabaAngle===null?null:point(kaabaAngle,103);
  const sector=kaabaAngle===null?null:[point(kaabaAngle-8,108),point(kaabaAngle+8,108)];
  const turnLabel=mode==="compass"?(trueHeading===null?"Enable compass for live directions":`Facing ${Math.round(trueHeading)}° ${compassPoint(trueHeading)}`):turn===null?live?"Calibrating north reference":"Enable compass for live guidance":aligned?"Aligned toward Qibla":approximate?"Nearly aligned":turn>0?`Turn ~${Math.round(turn)}° clockwise`:`Turn ~${Math.round(-turn)}° counterclockwise`;
  const locationHint=coords?.accuracy!==undefined?coords.accuracy>=1500?`Location is approximate (±${Math.round(coords.accuracy/1000)} km).`:`Location accuracy ±${Math.round(coords.accuracy)} m`:"";
+ // The heading tile lives BELOW HudHud's media stage and follows the same
+ // sensor-derived true-north value as the compass dial. Never invent a fallback.
+ useEffect(()=>{
+  if(embedded)onHeadingUpdate?.(trueHeading);
+ },[embedded,trueHeading,onHeadingUpdate]);
 
  const locate=()=>{
   if(!navigator.geolocation){setLocationError("Your browser does not support location. Enable location services to calculate Qibla.");return}
@@ -177,7 +184,7 @@ export default function ProfileQiblaCompass({motionPermission=null,embedded=fals
  // The compact HudHud stage is purely visual: tapping the dial cannot
  // request permissions or act like a hidden fourth button.
  const compassVisual=<>
-     <svg className="qcnDial" viewBox="0 0 320 320" role="img" aria-label={mode==="qibla"?"Compass dial with Kaaba direction and fixed phone-forward pointer":"Compass dial with cardinal directions and fixed phone-forward pointer"}>
+     <svg className="qcnDial" viewBox="0 0 320 320" role="img" aria-label={bearing===null?"Compass dial; allow location to show the Kaaba marker":`Compass dial with Kaaba at ${Math.round(bearing)} degrees from true north and a fixed forward pointer`}>
       <defs>
        <radialGradient id="qcnDialFill" cx="43%" cy="34%" r="75%">
         <stop offset="0%" stopColor="#ffffff" stopOpacity=".8"/>
@@ -209,11 +216,13 @@ export default function ProfileQiblaCompass({motionPermission=null,embedded=fals
       <line x1="53" y1="160" x2="267" y2="160" stroke="var(--qcn-color)" strokeOpacity=".17" strokeDasharray="4 5"/>
       {ray&&sector&&<path d={`M160 160 L${sector[0].x.toFixed(1)} ${sector[0].y.toFixed(1)} A108 108 0 0 1 ${sector[1].x.toFixed(1)} ${sector[1].y.toFixed(1)} Z`} fill="var(--qcn-color)" fillOpacity=".16"/>}
       {ray&&<line x1="160" y1="160" x2={ray.x} y2={ray.y} stroke="var(--qcn-color)" strokeWidth="2.6" strokeLinecap="round" opacity=".92"/>}
-      {marker&&<g transform={`translate(${marker.x.toFixed(2)},${marker.y.toFixed(2)})`} filter="url(#qcnSoftShadow)">
-       <circle r="18.5" fill="var(--qcn-badge)" stroke="var(--qcn-color)" strokeWidth="1.8"/>
-       <path d="M-9 -5h18v15H-9z" fill="#202832" rx="1"/>
-       <path d="M-9 -5h18v4H-9z" fill="var(--qcn-color)" />
-       <path d="M-9 1h18M-9 7h18" stroke="#d7d9da" strokeWidth=".85" strokeOpacity=".55"/>
+      {marker&&<g transform={`translate(${marker.x.toFixed(2)},${marker.y.toFixed(2)})`} filter="url(#qcnSoftShadow)" aria-label="Kaaba Qibla marker">
+       <rect x="-26" y="-27" width="52" height="54" rx="13" fill="#fff" stroke="var(--qcn-color)" strokeWidth="2.3"/>
+       <path d="M-12 -17h24v19h-24z" fill="#181f2b"/>
+       <path d="M-12 -13h24v4h-24z" fill="#d1ae6c"/>
+       <path d="M-12 -9h24" stroke="#f2d393" strokeWidth=".7"/>
+       <path d="M-12 -1h24" stroke="#a9adb4" strokeWidth=".65" strokeOpacity=".75"/>
+       <text x="0" y="18" textAnchor="middle" fontSize="9" fontWeight="850" letterSpacing=".55" fill="#1f527e">KAABA</text>
       </g>}
       <g filter="url(#qcnSoftShadow)">
        <path d="M160 117 L145 191 L160 181 L175 191 Z" fill="#ffffff" stroke="var(--qcn-color)" strokeWidth="2.1" strokeLinejoin="round"/>
@@ -221,7 +230,7 @@ export default function ProfileQiblaCompass({motionPermission=null,embedded=fals
        <circle cx="160" cy="160" r="5" fill="var(--qcn-color)" stroke="#fff" strokeWidth="1.9"/>
       </g>
      </svg>
-     <span className="qcnForward">YOUR PHONE</span>
+     {!embedded&&<span className="qcnForward">YOUR PHONE</span>}
  </>;
 
  return <section className={"qcnRoot"+(embedded?" qcnEmbedded":"")} data-mode={mode} data-aligned={aligned?"yes":"no"} aria-label={mode==="qibla"?"Qibla navigation compass":"Geographic direction compass"}>
@@ -241,13 +250,12 @@ export default function ProfileQiblaCompass({motionPermission=null,embedded=fals
        {compassVisual}
      </button>}
    </div>
-   <div className="qcnGuidance" role="status">
+   {!embedded&&<div className="qcnGuidance" role="status">
     <span className="qcnInstructionTag">{mode==="compass"?(live?"LIVE COMPASS":"NORTH REFERENCE"):aligned?"✓ ON COURSE":live?"REAL-TIME GUIDANCE":"LOCATION QIBLA BEARING"}</span>
     <strong className="qcnInstruction">{mode==="compass"?(poorAccuracy?"Calibrate your compass":turnLabel):bearing===null?"Set your location":poorAccuracy?"Calibrate your compass":turnLabel}</strong>
     <p>{mode==="compass"?(live?"The dial follows your device orientation; keep clear of magnets for accurate north.":"Allow location and tap Compass for live orientation. No destination bearing is assumed."):bearing===null?"Allow location to calculate the direction to the Kaaba.":aligned?"Your phone is pointing near Makkah. Recheck if you move.":live?poorAccuracy?"Accuracy is limited. Move your phone in a figure eight away from nearby metal.":"Keep the top of your phone pointing forward; the Kaaba marker guides your turn.":"The Kaaba marker shows the bearing from geographic north. Enable your compass to see how far to turn."}</p>
-   </div>
-   {embedded?<p className="qcnEmbeddedBearing" aria-label={mode==="qibla"?"Qibla bearing from true north":"Phone direction"}>{mode==="qibla"?(bearing===null?"Allow location to calculate Qibla":`Qibla · ${Math.round(bearing)}° ${compassPoint(bearing)} from true north`):(trueHeading===null?"Tap Compass below for live heading":`Phone heading · ${Math.round(trueHeading)}° ${compassPoint(trueHeading)}`)}</p>:
-   <div className="qcnCockpit" aria-label="Qibla navigation dashboard">
+   </div>}
+   {!embedded&&<div className="qcnCockpit" aria-label="Qibla navigation dashboard">
     <div className="qcnReadouts" role="group" aria-label="Navigation measurements">
      <div className="qcnReadoutQibla">
       <span className="qcnMetricLabel"><i aria-hidden="true"/>{mode==="qibla"?"QIBLA":"HEADING"}</span>
