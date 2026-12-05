@@ -6,6 +6,8 @@ const src=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 test("An explicit photo offer converts a final yes into the previous public subject",()=>{
  const pending=hudHudOfferedFollowup("Show me photos of Savannah cats","Here are Savannah cats. Would you like me to show you more photos?","Savannah cat",1000);
  assert.equal(pending?.kind,"photos");
+ const extra=hudHudOfferedFollowup("Show me cats","Would you like to see more photos of cats? If you say yes, I will show them.","cat",1000);
+ assert.equal(extra?.kind,"photos","Last trailing say-yes sentence must not hide the real offered action");
  assert.equal(hudHudResolveOfferedFollowup(pending,"yes",2000).query,"Show me more real photographs of Savannah cat.");
  for(const answer of ["yeah","yep","yes please","sure go ahead","okay","do it","Hey HudHud, yes"]){
   assert.equal(hudHudResolveOfferedFollowup(pending,answer,2000).kind,"submit",answer);
