@@ -58,6 +58,7 @@ import "./search-hudhud-stable-presentation.css";
 import "./hudhud-transparent-command-captions.css";
 import "./hudhud-cinematic-speech-info.css";
 import "./hudhud-messenger-home.css";
+import "./search-hudhud-tight-photo-pricing.css";
 
 type Props={
   line?:HudHudLine|null;
@@ -238,6 +239,13 @@ export default function SearchHudHudCardStack({
   },expectedMicState.current===true?2600:2200);
   return()=>window.clearTimeout(timer);
  },[micTapNotice,micNoticeEpoch,listening]);
+ // The first actual interim result supersedes the one-shot mic notice.
+ // It must never reappear behind/above the user's live spoken words.
+ useEffect(()=>{
+  if(!liveTranscript.trim())return;
+  expectedMicState.current=null;
+  setMicTapNotice("");
+ },[liveTranscript]);
  useEffect(()=>{
   if(!speakerTapNotice)return;
   const timer=window.setTimeout(()=>setSpeakerTapNotice(""),1600);
@@ -1176,7 +1184,7 @@ export default function SearchHudHudCardStack({
        <div className="shcSpeechNow">
         {!hasReply&&!listening&&!showInlineVoice&&!micTapNotice&&!visualConfirmation.trim()&&!showingOffer&&!freeLimitReached&&
          <p className="shcTapHereToTalk">Tap here to talk</p>}
-        {micTapNotice&&!showInlineVoice&&<div key={micNoticeEpoch} className="shcMicTypewriterNotice" role="status" aria-live="polite" aria-atomic="true"><span>{micTapNotice}</span></div>}
+        {micTapNotice&&!showInlineVoice&&!liveTranscript.trim()&&<div key={micNoticeEpoch} className="shcMicTypewriterNotice" role="status" aria-live="polite" aria-atomic="true"><span>{micTapNotice}</span></div>}
        {canShowQuietNudge&&quietNudge!=="none"&&hasReply&&!showInlineVoice&&!micTapNotice&&!listening&&<div className="shcQuietNudge" data-nudge={quietNudge} role="status" aria-live="polite" aria-atomic="true">
         <span className="shcQuietNudgeSpeaker">HudHud</span>
         <p>{hudHudQuietNudgeText(quietNudge)}</p>
