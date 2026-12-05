@@ -26,7 +26,7 @@ export function hudHudOfferedFollowup(userQuestion,assistantAnswer,publicPhotoSu
  const answer=String(assistantAnswer||"").trim();
  if(!prior||!answer||privateContext.test(prior))return null;
  const tail=answer.slice(-420);
- const hits=[...tail.matchAll(/\b(?:would you like|do you want|want me to|shall i|should i|can i show|i can show|if you(?:'d| would)? like|let me know if you|say yes|just say yes)\b/gi)];
+ const hits=[...tail.matchAll(/\b(?:would you like|do you want|want me to|shall i|should i|can i show|i can show|if you(?:'d| would)? like|let me know if you)\b/gi)];
  const last=hits.at(-1);
  if(!last||last.index===undefined)return null;
  const offer=tail.slice(last.index);
