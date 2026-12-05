@@ -22,7 +22,7 @@ export function hudHudPublicMotionQuery(raw:string):string|null{
  * stock-motion search overly restrictive. Strip only those generic modifiers:
  * "blue jay bird wildlife" must search for the SPECIES "blue jay". */
 export function hudHudMotionProviderTerms(subject:string):string{
- const stripped=subject.replace(/\b(?:wildlife|photography|photograph|photos?|pictures?|nature|landscape|stock|illustration|high quality|safari|macro|cinematic|documentary)\b/gi," ")
+ const stripped=subject.replace(/\b(?:wildlife|photography|photograph|photos?|pictures?|birds?|animals?|nature|landscape|stock|illustration|high quality|safari|macro|cinematic|documentary)\b/gi," ")
   .replace(/\s+/g," ").trim();
  return stripped||subject;
 }
