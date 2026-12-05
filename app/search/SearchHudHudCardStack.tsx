@@ -787,7 +787,8 @@ export default function SearchHudHudCardStack({
  // Only the image changes when the verified next frame is ready and timed.
  const motionSubject=hasReply?(activeCue?.query||motionPlan.subject):galleryPhoto.topic;
  const motionAllowed=Boolean(!privateConversation&&!directionMode&&!requestedVerseKey&&
-  !heldColorCue&&gamePhase==="off"&&!preparing&&!resetFading&&
+  !hudHudLiveColorCue(liveTranscript)&&!hudHudLiveColorCue(question)&&
+  gamePhase==="off"&&!preparing&&!resetFading&&
   !hudHudConversationNeedsNoWebPhotos(question)&&
   !/\b(?:no\s+(?:images?|photos?|videos?)|text[- ]only|without\s+(?:images?|photos?|videos?))\b/i.test(question));
  const imageUrl=!directionMode&&!fastPhoto.photo&&rapidPhotoSubject&&fastPhoto.holdUrl?
