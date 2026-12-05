@@ -26,6 +26,7 @@ import {chooseHudHudAmbientVisual} from "../lib/hudhud-presenter-plan";
 import {HOME_GALLERY_PHOTOS,HOME_AMBIENT_PHOTOS,photoQuickHudHudQuery,safeGalleryUrl} from "./search-home-gallery-data";
 import type {InterestSlide} from "./home-interest-engine";
 import {useHudHudTopicImages} from "./useHudHudTopicImages";
+import {useHudHudLiveVoicePhotos} from "./useHudHudLiveVoicePhotos";
 import {selectHudHudNarratedPhoto} from "../lib/hudhud-narrated-scene-photo";
 import {hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
 import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
@@ -487,12 +488,19 @@ export default function SearchHudHudCardStack({
  },[liveTranscript,heardText]);
  useEffect(()=>()=>{if(speechEchoTimer.current!==null)clearTimeout(speechEchoTimer.current)},[]);
  const hasReply=Boolean(line?.content.trim());
+ // The real image provider runs concurrently with live "show me photos of"
+ // speech, before the search is submitted or the caption clears.
+ const fastPhoto=useHudHudLiveVoicePhotos({
+  liveTranscript,question,
+  enabled:Boolean(editorial&&!allowCardDrag&&!privateConversation&&!requestedVerseKey&&!visualConfirmation.trim())
+ });
+ const rapidPhotoSubject=fastPhoto.subject;
  // Opportunistic, PUBLIC-person photo discovery while a user is still speaking.
  // Only the named public subject leaves the browser, never their raw voice or
  // previous chat. The actual AI question commits later, after speech settles.
- const livePerson=(!speaking&&listening&&liveTranscript.trim()
+ const livePerson=(!rapidPhotoSubject&&!speaking&&listening&&liveTranscript.trim()
    ?hudHudPublicPersonMention(liveTranscript):null)||
-  (preparing?hudHudPublicPersonMention(question):null);
+  (!rapidPhotoSubject&&preparing?hudHudPublicPersonMention(question):null);
  const [personPreview,setPersonPreview]=useState<{subject:string;photo:HudHudImage|null}|null>(null);
  useEffect(()=>{
   if(!livePerson)return;
@@ -630,7 +638,7 @@ export default function SearchHudHudCardStack({
  // Never keep showing an unrelated idle photo for "invention of computers".
  // Use the exact source-backed image from the already running topic search
  // as soon as it resolves, without waiting for the AI narration response.
- const pendingPhoto=preparing&&!requestedVerseKey&&!directionMode&&!hudHudConversationNeedsNoWebPhotos(question)?topicImages.find(photo=>
+ const pendingPhoto=preparing&&!rapidPhotoSubject&&!requestedVerseKey&&!directionMode&&!hudHudConversationNeedsNoWebPhotos(question)?topicImages.find(photo=>
   hudHudFamilyPhotoMetadataAllowed(photo)&&hudHudPhotoIsSuitableDisplayFormat(photo,question)&&hudHudPhotoIsRelevant(photo.title,question,"")&&safeGalleryUrl(photo.imageUrl))||null:null;
  const presentationVisible=hasReply&&!showingMembership&&!quickPersonActive&&!pendingPhoto;
  const queryVerseVisible=Boolean(requestedVerseKey&&homeVerse?.key===requestedVerseKey&&editorial&&!allowCardDrag);
@@ -744,7 +752,7 @@ export default function SearchHudHudCardStack({
  },[hasReply,preparing,speaking,listening,playbackPaused,gallerySlides]);
  // While HudHud explains a response, NEVER return to the idle carousel.
  // The car shown during a rocket story was a stale unrelated idle photo.
- const displayedPreview=quickPersonPhoto||pendingPhoto;
+ const displayedPreview=(!directionMode&&fastPhoto.photo)||quickPersonPhoto||pendingPhoto;
  const requestedDirectedUrl=hasReply?safeGalleryUrl(activeDirectedPhoto?.src):null;
  const directedSourceImage=requestedDirectedUrl?sourceImages.find(item=>
   safeGalleryUrl(item.thumbnailUrl)===requestedDirectedUrl||
@@ -759,8 +767,12 @@ export default function SearchHudHudCardStack({
  // The photo credit MUST follow the exact displayed director frame, not a
  // different answer/beat that happened to be in the Search image list.
  const creditedHeroPhoto=manualPhoto||(directedUrl?directedSourceImage:null)||currentPhoto;
- const imageUrl=displayedPreview?(safeGalleryUrl(displayedPreview.imageUrl)||safeGalleryUrl(displayedPreview.thumbnailUrl)||directedUrl||photoUrl):
-  hasReply?(manualPhoto?photoUrl:directedUrl||photoUrl):preparing&&question.trim()?null:galleryPhoto.imageUrl;
+ const basePhotoUrl=displayedPreview?(safeGalleryUrl(displayedPreview.imageUrl)||safeGalleryUrl(displayedPreview.thumbnailUrl)||directedUrl||photoUrl):
+  hasReply?(manualPhoto?photoUrl:directedUrl||photoUrl):preparing&&question.trim()&&!rapidPhotoSubject?null:galleryPhoto.imageUrl;
+ // Hold the ACTUALLY LOADED prior image during a new unsubmitted request.
+ // Only the image changes when the verified next frame is ready and timed.
+ const imageUrl=!directionMode&&!fastPhoto.photo&&rapidPhotoSubject&&fastPhoto.holdUrl?
+  fastPhoto.holdUrl:basePhotoUrl;
  const lastPainted=paintedHomePhoto.current.line===line?paintedHomePhoto.current.src:null;
  const previousPresentedUrl=hasReply&&galleryPage===0?
   (imageUrl!==lastPainted?lastPainted:
@@ -1430,7 +1442,10 @@ export default function SearchHudHudCardStack({
         data-transition={hasReply?hudHudCinematicTransitionFor(imageUrl,sceneIndex):undefined}
         src={imageUrl} alt={displayedPreview?.title||(hasReply?(manualPhoto?.title||activeDirectedPhoto?.title||currentPhoto?.title||""):galleryPhoto.title)}
         loading="eager" referrerPolicy="no-referrer"
-        onLoad={hasReply?()=>homePhotoReady(imageUrl):undefined}
+        onLoad={()=>{
+         fastPhoto.onPhotoLoaded(imageUrl);
+         if(hasReply)homePhotoReady(imageUrl);
+        }}
         onError={event=>{
          const fallback=hasReply?safeGalleryUrl(creditedHeroPhoto?.thumbnailUrl):null;
          if(fallback&&event.currentTarget.src!==fallback)event.currentTarget.src=fallback;
