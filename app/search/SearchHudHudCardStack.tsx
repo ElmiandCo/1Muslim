@@ -583,23 +583,23 @@ export default function SearchHudHudCardStack({
  // A three-photo initial response must NOT suppress gathering more verified
  // choices. Narration may use up to eight unique relevant photos per search.
  const hasMatchingPrimaryImage=usablePrimaryImageCount>=8;
- const topicImages=useHudHudTopicImages(privateConversation||requestedVerseKey?"private":question,
-  privateConversation||requestedVerseKey?"":line?.content||"",
+ // Direction visuals replace only Home media and the three offer buttons.
+ // The narration, voice recognizer and Command Center remain mounted.
+ const directionMode=editorial&&!allowCardDrag&&!privateConversation&&!requestedVerseKey&&gamePhase==="off"
+  ?hudHudDirectionScene(question,line?.content||""):null;
+ const topicImages=useHudHudTopicImages(privateConversation||requestedVerseKey||directionMode?"private":question,
+  privateConversation||requestedVerseKey||directionMode?"":line?.content||"",
   Boolean(privateConversation||requestedVerseKey||directionMode)||hasMatchingPrimaryImage&&!hasSceneBeats&&!multiKeywordSpeech);
  // Never keep showing an unrelated idle photo for "invention of computers".
  // Use the exact source-backed image from the already running topic search
  // as soon as it resolves, without waiting for the AI narration response.
- const pendingPhoto=preparing&&!requestedVerseKey&&!hudHudConversationNeedsNoWebPhotos(question)?topicImages.find(photo=>
+ const pendingPhoto=preparing&&!requestedVerseKey&&!directionMode&&!hudHudConversationNeedsNoWebPhotos(question)?topicImages.find(photo=>
   hudHudFamilyPhotoMetadataAllowed(photo)&&hudHudPhotoIsSuitableDisplayFormat(photo,question)&&hudHudPhotoIsRelevant(photo.title,question,"")&&safeGalleryUrl(photo.imageUrl))||null:null;
  const presentationVisible=hasReply&&!showingMembership&&!quickPersonActive&&!pendingPhoto;
  const queryVerseVisible=Boolean(requestedVerseKey&&homeVerse?.key===requestedVerseKey&&editorial&&!allowCardDrag);
  useEffect(()=>{setGalleryPage(0);setPromotedPhoto(null)},[question,line]);
  const sceneIndex=storyboard&&hasReply?Math.max(0,Math.min(storyboard.sceneIndex,scenes.length-1)):-1;
  const scene=sceneIndex>=0?scenes[sceneIndex]:null;
- // Direction visuals replace only Home media and the three offer buttons.
- // The narration, voice recognizer and Command Center remain mounted.
- const directionMode=editorial&&!allowCardDrag&&!privateConversation&&!requestedVerseKey&&gamePhase==="off"
-  ?hudHudDirectionScene(question,line?.content||""):null;
  // Source-verified Qur’an: keep the original Arabic in the top media stage
  // and move its EXACT English translation to the existing HudHud speech dock.
  const activeHomeVerse=editorial&&!allowCardDrag&&hasReply&&!requestedVerseKey&&scene?.kind==="verse"?scene.verse:null;
