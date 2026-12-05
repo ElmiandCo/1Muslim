@@ -475,6 +475,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   }
   if(!voiceYieldingRef.current||voiceLastInterim.current===words)return;
   voiceLastInterim.current=words;
+  // A listener who resumes must immediately reclaim the floor from a
+  // queued/in-progress "Mm-hmm", not hear the cue spoken over their next words.
+  if(voiceAckSent.current)voicePlayer.current?.fadeOut(190);
   cancelVoiceAck();
   const heardAt=Date.now(),snapshot=words;
   voiceAckTimer.current=window.setTimeout(()=>{
