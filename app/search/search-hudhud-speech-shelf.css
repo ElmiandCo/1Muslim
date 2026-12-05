@@ -1,0 +1,98 @@
+/* Owner-approved screenshot: the EXISTING previous-speech area becomes a
+ * three-detent bottom shelf INSIDE the white Command Center. Do not resize
+ * or move the hero photo, membership row, composer or live microphone. */
+.shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechWindow{
+ position:relative!important;isolation:isolate;
+ display:flex!important;flex-direction:column!important;
+ flex:1 1 auto!important;min-height:0!important;max-height:100%!important;
+ box-sizing:border-box!important;overflow:hidden!important;
+}
+.shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechWindow>.shcCommandCopy{
+ flex:1 1 auto!important;min-height:0!important;max-height:100%!important;
+ box-sizing:border-box!important;
+}
+.shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf{
+ --shc-shelf-half-height:clamp(132px,32%,198px);
+ position:absolute!important;z-index:31!important;
+ left:5px;right:5px;bottom:0;
+ display:flex!important;flex-direction:column!important;
+ box-sizing:border-box!important;
+ height:var(--shc-shelf-half-height);
+ max-height:100%!important;min-height:28px!important;
+ overflow:hidden!important;
+ background:#fff!important;
+ border-top:1px solid rgba(112,142,155,.18)!important;
+ border-radius:18px 18px 0 0!important;
+ box-shadow:0 -8px 28px rgba(36,62,74,.06)!important;
+ transition:height .42s cubic-bezier(.22,.78,.18,1),box-shadow .42s ease;
+ contain:layout style; /* History words cannot reflow the live transcript. */
+}
+.shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf[data-mode="full"]{
+ height:100%!important;
+}
+.shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf[data-mode="hidden"]{
+ height:28px!important;
+ border-color:transparent!important;border-radius:0!important;
+ box-shadow:none!important;background:#fff!important;
+}
+.shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf[data-dragging="true"]{
+ height:var(--shc-shelf-drag-height)!important;
+ transition:none!important;
+}
+.shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelfGrip{
+ position:relative;display:flex;flex:0 0 29px;
+ align-items:center;justify-content:center;
+ width:100%;min-height:29px;
+ padding:0;margin:0;border:0;background:transparent;
+ outline-offset:-2px;cursor:ns-resize;
+ touch-action:none!important;-webkit-user-select:none;user-select:none;
+ overscroll-behavior:contain;
+}
+.shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelfGripLine{
+ display:block;width:42px;height:3px;border-radius:999px;
+ background:rgba(98,141,150,.32);
+ transition:opacity .2s ease;
+}
+.shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf[data-mode="hidden"] .shcSpeechShelfGripLine{
+ opacity:0; /* Completely blank white area when hidden; still swipeable. */
+}
+.shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelfGrip:focus-visible{
+ outline:2px solid #227db9;
+}
+.shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf>.shcSpeechHistory{
+ display:flex!important;flex-direction:column!important;
+ flex:1 1 auto!important;min-height:0!important;max-height:none!important;
+ height:auto!important;
+ margin:0!important;padding:5px 8px 14px!important;
+ overflow-x:hidden!important;overflow-y:auto!important;
+ overscroll-behavior-y:contain!important;
+ -webkit-overflow-scrolling:touch;touch-action:pan-y;
+ scroll-padding-top:8px;
+}
+.shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf:not([data-mode="full"])>.shcSpeechHistory{
+ overflow-y:hidden!important;touch-action:pan-y;
+}
+.shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf[data-mode="hidden"]>.shcSpeechHistory{
+ visibility:hidden!important;opacity:0!important;pointer-events:none!important;
+}
+@media(max-width:650px){
+ .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf{
+  --shc-shelf-half-height:clamp(125px,31%,176px);
+  left:4px;right:4px;
+ }
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf,
+ .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelfGripLine{
+  transition:none!important;
+ }
+}
+@media(forced-colors:active){
+ .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf{
+  background:Canvas!important;color:CanvasText!important;
+  border-top:1px solid CanvasText!important;
+ }
+ .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelfGripLine{
+  background:CanvasText!important;
+ }
+}

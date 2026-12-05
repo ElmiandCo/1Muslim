@@ -1,0 +1,92 @@
+"use client";
+
+import {useRef,useState,type CSSProperties,type ReactNode,type PointerEvent as ReactPointerEvent,type TouchEvent as ReactTouchEvent,type KeyboardEvent as ReactKeyboardEvent} from "react";
+import {hudHudSpeechShelfNext,hudHudSpeechShelfHeight,type HudHudShelfMode} from "../lib/hudhud-speech-shelf.mjs";
+
+type Props={children:ReactNode;onReviewSwipe?:(direction:number)=>void};
+type Grip={id:number;startY:number;startHeight:number;parentHeight:number;from:HudHudShelfMode};
+type Touch={x:number;y:number;scrollTop:number;from:HudHudShelfMode};
+
+/** Bottom sheet OVER existing live speech, not a new Home panel.
+ * It moves only inside the Command Center speech viewport. The photo,
+ * prices, mic, composer, and the Command Center itself never shift.
+ */
+export default function HudHudSpeechShelf({children,onReviewSwipe}:Props){
+ const [mode,setMode]=useState<HudHudShelfMode>("half");
+ const [dragHeight,setDragHeight]=useState<number|null>(null);
+ const grip=useRef<Grip|null>(null);
+ const touch=useRef<Touch|null>(null);
+ const move=(deltaY:number)=>setMode(current=>hudHudSpeechShelfNext(current,deltaY));
+ const pointerDown=(event:ReactPointerEvent<HTMLDivElement>)=>{
+  if(event.pointerType==="mouse"&&event.button!==0)return;
+  event.preventDefault();event.stopPropagation();
+  const shelf=event.currentTarget.parentElement;
+  if(!shelf)return;
+  grip.current={id:event.pointerId,startY:event.clientY,
+   startHeight:shelf.getBoundingClientRect().height,
+   parentHeight:shelf.parentElement?.getBoundingClientRect().height||shelf.clientHeight,
+   from:mode};
+  try{event.currentTarget.setPointerCapture(event.pointerId)}catch{}
+ };
+ const pointerMove=(event:ReactPointerEvent<HTMLDivElement>)=>{
+  const current=grip.current;
+  if(!current||event.pointerId!==current.id)return;
+  event.stopPropagation();
+  setDragHeight(hudHudSpeechShelfHeight(current.startHeight,event.clientY-current.startY,current.parentHeight));
+ };
+ const pointerUp=(event:ReactPointerEvent<HTMLDivElement>)=>{
+  const current=grip.current;
+  if(!current||event.pointerId!==current.id)return;
+  grip.current=null;setDragHeight(null);
+  setMode(hudHudSpeechShelfNext(current.from,event.clientY-current.startY));
+  try{event.currentTarget.releasePointerCapture(event.pointerId)}catch{}
+  event.stopPropagation();
+ };
+ const pointerCancel=()=>{grip.current=null;setDragHeight(null)};
+ const touchStart=(event:ReactTouchEvent<HTMLElement>)=>{
+  const target=event.target;
+  // The grip owns its pointer gesture; do not process it twice via touch.
+  if(target instanceof Element&&target.closest(".shcSpeechShelfGrip"))return;
+  const first=event.touches[0];if(!first)return;
+  const history=event.currentTarget.querySelector<HTMLElement>(".shcSpeechHistory");
+  touch.current={x:first.clientX,y:first.clientY,scrollTop:history?.scrollTop||0,from:mode};
+ };
+ const touchEnd=(event:ReactTouchEvent<HTMLElement>)=>{
+  const first=touch.current,point=event.changedTouches[0];touch.current=null;
+  const target=event.target;
+  if(target instanceof Element&&target.closest(".shcSpeechShelfGrip"))return;
+  if(!first||!point)return;
+  const deltaY=point.clientY-first.y,deltaX=point.clientX-first.x;
+  if(Math.abs(deltaX)>58&&Math.abs(deltaX)>Math.abs(deltaY)*1.35){
+   onReviewSwipe?.(deltaX<0?1:-1);return;
+  }
+  if(Math.abs(deltaY)<52||Math.abs(deltaY)<Math.abs(deltaX)*1.3)return;
+  // If reviewing older messages, a downward swipe scrolls history first.
+  // Only a swipe starting at its top is allowed to collapse the shelf.
+  if(first.from==="full"&&deltaY>0&&first.scrollTop>4)return;
+  move(deltaY);
+ };
+ const keyDown=(event:ReactKeyboardEvent<HTMLDivElement>)=>{
+  if(event.key==="ArrowUp"){event.preventDefault();event.stopPropagation();move(-70)}
+  else if(event.key==="ArrowDown"){event.preventDefault();event.stopPropagation();move(70)}
+  else if(event.key==="Home"){event.preventDefault();event.stopPropagation();setMode("hidden")}
+  else if(event.key==="End"){event.preventDefault();event.stopPropagation();setMode("full")}
+ };
+ return <section className="shcSpeechShelf" data-mode={mode}
+   data-dragging={dragHeight!==null?"true":"false"}
+   style={dragHeight!==null?({"--shc-shelf-drag-height":dragHeight+"px"} as CSSProperties):undefined}
+   role="region" aria-label="Earlier speech history. Swipe up to expand or down to hide."
+   onTouchStart={touchStart} onTouchEnd={touchEnd} onTouchCancel={()=>{touch.current=null}}>
+   <div className="shcSpeechShelfGrip" role="slider" tabIndex={0}
+    aria-label="Earlier speech shelf position" aria-orientation="vertical"
+    aria-valuemin={0} aria-valuemax={2}
+    aria-valuenow={mode==="hidden"?0:mode==="half"?1:2}
+    aria-valuetext={mode==="hidden"?"Hidden":mode==="half"?"Half open":"Expanded"}
+    onPointerDown={pointerDown} onPointerMove={pointerMove}
+    onPointerUp={pointerUp} onPointerCancel={pointerCancel}
+    onLostPointerCapture={pointerCancel} onKeyDown={keyDown}>
+    <span className="shcSpeechShelfGripLine" aria-hidden="true"/>
+   </div>
+   {children}
+  </section>;
+}
