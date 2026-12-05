@@ -23,6 +23,8 @@ test("a verified Marvel Entertainment uploader yields a REAL linked video thumbn
    {id:{videoId:"aBcDefGh222"},snippet:{channelId:"imposter-channel",
     title:"Iron Man | Official Trailer",
     thumbnails:{high:{url:"https://i.ytimg.com/vi/aBcDefGh222/hqdefault.jpg"}}}},
+   {...example("aBcDefGh111"),snippet:{...example("aBcDefGh111").snippet,
+    title:"Marvel's Iron Man | Official Reveal Trailer"}},
    {...example(vid)},
    {...example("aBcDefGh444"),snippet:{...example("aBcDefGh444").snippet,
     title:"Iron Man LEGO action figure official review"}},
