@@ -3,6 +3,7 @@ import {hudHudComputerInventionSubject,hudHudHistoricalComputerCaptionMatches,hu
 import {hudHudNamedSceneSubject,hudHudPublicMediaSubject,hudHudMediaTitleMatchesCaption} from "./hudhud-scene-topics";
 export {hudHudPublicMediaSubject,hudHudMediaTitleMatchesCaption};
 import {hudHudFootwearPhotoMatches} from "./hudhud-footwear-visuals";
+import {hudHudCellScienceCaptionMatches} from "./hudhud-cell-science-media";
 import {hudHudPublicBeatFocus,hudHudDomesticBeatFocus,hudHudNamedBirdCaption} from "./hudhud-public-scene-topics";
 import {hudHudPandasSourceMatches,hudHudPandasSense} from "./hudhud-pandas-sense";
 import {hudHudScreenMediaSeries,hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches,hudHudScreenTitles,hudHudScreenPortraitSubject,hudHudScreenPortraitCaptionMatches,hudHudScreenCastActors} from "./hudhud-screen-media";
@@ -86,6 +87,8 @@ export function hudHudPresentationSubject(question:string):string|null{
 /** Does source metadata actually describe the named object? E.g. dog ≠ cheetah.
  * Do not accept a generic wildlife/gallery caption as proof. */
 export function hudHudSourceMatchesSubject(title:string,question:string):boolean{
+ const biology=hudHudCellScienceCaptionMatches(title,question);
+ if(biology!==null)return biology;
  // Screen cover images must describe the precise public movie/poster title.
  const poster=hudHudScreenPosterSubject(question);
  if(poster)return hudHudScreenPosterCaptionMatches(title,poster);
@@ -155,6 +158,8 @@ export function hudHudPhotoRespectsUserSpecifications(title:string,question:stri
 }
 
 export function hudHudPhotoIsRelevant(title:string,question:string,passage:string):boolean{
+ const biology=hudHudCellScienceCaptionMatches(title,question);
+ if(biology!==null)return biology;
  // Computer invention has a precise historical subject. A stock family
  // photograph with a laptop is not proof of the invention of computing.
  // A genuinely named PERSON in the current narrated beat may be shown, but
