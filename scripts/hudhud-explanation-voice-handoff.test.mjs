@@ -132,6 +132,10 @@ test("new voice-to-text makes HudHud duck narration while preserving one active 
  assert.match(member,/onInterim:words=>\{[\s\S]{0,200}yieldVoiceForUser\(words\)/);
  assert.match(member,/voiceYielding\)\&\&\!thinking\&\&\!nameEditor/);
  assert.match(guest,/player\.current\?\.fadeOut\(420\)/);
+ assert.ok(member.includes("if(voiceAckSent.current)voicePlayer.current?.fadeOut(190)"));
+ assert.ok(guest.includes("if(voiceAckSent.current)player.current?.fadeOut(190)"));
+ const barge=src("app/lib/use-hudhud-barge-in.ts");
+ assert.ok(barge.includes("if(actual===output&&/^(?:uh huh|mm hmm|mmm|oh|okay)$/.test(actual))return true;"));
  assert.match(guest,/onInterim:words=>\{/);
  assert.match(recognizer,/callbacks\.current\.onInterim\?\.\(full\)/);
  assert.match(card,/className="shcVoiceYieldGhost"/);
