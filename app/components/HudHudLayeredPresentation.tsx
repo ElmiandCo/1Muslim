@@ -16,6 +16,7 @@ import {useHudHudTopicImages} from "../search/useHudHudTopicImages";
 import {useHudHudApprovedVideos} from "../search/useHudHudApprovedVideos";
 import HudHudClipPlayer,{type HudHudSceneClip} from "./HudHudClipPlayer";
 import HudHudMotionOverlay from "./HudHudMotionOverlay";
+import {hudHudMayPresentPublicMotion} from "../lib/hudhud-motion-policy";
 import HudHudPillarStage from "./HudHudPillarStage";
 import {hudHudPillarCard} from "../lib/hudhud-pillar-card";
 import {planHudHudMedia,describeHudHudMedia} from "../lib/hudhud-media-director";
@@ -806,6 +807,7 @@ export default function HudHudLayeredPresentation({
  const activeMotionSubject=hudHudNamedSceneSubject(scene?.narration||"")||
   hudHudPublicBeatFocus(scene?.narration||"")?.query||mediaPlan.subject;
  const motionActive=Boolean(motionEnabled&&!privateConversation&&!explicitTextOnly&&
+  hudHudMayPresentPublicMotion(question)&&
   !hudHudConversationNeedsNoWebPhotos(question)&&!verseData&&!qibla&&!map&&
   !line.profileAvatar&&!pinnedPhoto&&!browsing&&!mediaExpanded&&!showGenerated&&
   !showVideo&&!videoPlaying&&!videoMode&&
