@@ -1303,9 +1303,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       onMessengerSend={text=>runQuestion(text,"hudhud")}
       onMessengerMicrophone={toggleMic} speakerOn={voiceOn} onSpeakerToggle={toggleVoice}
       onCommandCenterTap={()=>{
-       if(listening)return;
-       // The existing mic gets the floor; do not speak over dictation.
-       stopAudio();toggleMic();
+       // First canvas tap is idempotent upstream; subsequent taps really
+       // alternate mic on/off, including after automatic page listening.
+       if(!listening)stopAudio();
+       toggleMic();
       }}
      onReset={()=>{
        // Reset clears this presentation without deleting chat history, changing
