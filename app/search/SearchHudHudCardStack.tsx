@@ -1341,7 +1341,7 @@ export default function SearchHudHudCardStack({
        </div>
        {!(dockedCommand&&editorial)&&speechHistoryContent}
       </div>
-      {dockedCommand&&editorial&&speechHistory.length>0&&<HudHudSpeechShelf onReviewSwipe={scrollSpeechReview}>
+      {dockedCommand&&editorial&&speechHistory.length>0&&<HudHudSpeechShelf historyRef={speechHistoryScroll} onReviewSwipe={scrollSpeechReview}>
        {speechHistoryContent}
       </HudHudSpeechShelf>}
      </div>:
