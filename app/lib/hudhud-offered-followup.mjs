@@ -5,7 +5,7 @@
  */
 const privateContext=/\b(?:my|mine|our|ours|private|password|passcode|account|profile|home address|email|phone number|medical|diagnosis|bank|credit card|ssn|social security|secret|confidential)\b/i;
 const hasOffer=/\b(?:would you like|do you want|want me to|shall i|should i|can i show|i can show|if you(?:'d| would)? like|let me know if you|say yes|just say yes|want to see|would it help if i|interested in seeing)\b/i;
-const followupNoun=/\b(?:more|additional|photos?|pictures?|images?|gallery|visuals?|details?|explain|continue|story|deeper|next|examples?)\b/i;
+const followupNoun=/\b(?:more|additional|photos?|pictures?|images?|gallery|visuals?|posters?|stills?|details?|explain|continue|story|deeper|next|examples?)\b/i;
 const pictureNoun=/\b(?:photos?|pictures?|images?|gallery|visuals?|posters?|stills?)\b/i;
 const impliedPhotoOffer=/\b(?:see|show|view|pull up|bring up)\b[\s\S]{0,65}\b(?:more|another|additional|some)\b/i;
 const choiceYes=/^(?:yes|yeah|yep|yup|sure|okay|ok|absolutely|definitely|please do|do it|go ahead|show me|sounds good|i do|of course)(?:\s+(?:please|thanks|thank you|go ahead|do it|show me|show them|i do|now))?$/i;
