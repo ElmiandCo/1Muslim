@@ -27,8 +27,8 @@ export default function HudHudInstantIdleGif({clip,onStart,onComplete}:Props){
  const fade=()=>{
   if(done.current)return;
   done.current=true;clear();setPhase("fading");
-  video.current?.pause();
-  later(()=>endCallback.current(),1000);
+  // The actual frames continue playing WHILE the stage dissolves.
+  later(()=>{video.current?.pause();endCallback.current()},1000);
  };
  const startVideo=()=>{
   if(playing.current||done.current)return;
