@@ -174,18 +174,10 @@ export default function ProfileQiblaCompass({motionPermission=null,embedded=fals
   return()=>window.removeEventListener("1muslim:search-direction-action",action);
  });
  
- return <section className={"qcnRoot"+(embedded?" qcnEmbedded":"")} data-mode={mode} data-aligned={aligned?"yes":"no"} aria-label={mode==="qibla"?"Qibla navigation compass":"Geographic direction compass"}>
-   <div className="qcnHeader">
-    <div><span className="qcnKicker">1MUSLIM · {mode==="qibla"?"PRAYER DIRECTION":"LIVE DIRECTIONS"}</span><h3>{mode==="qibla"?"Qibla":"Compass"}</h3><p>{mode==="qibla"?"Find the direction of the Kaaba.":"Find geographic directions using your phone."}</p></div>
-    <button type="button" className="qcnInfo" aria-label={detailsOpen?"Hide compass guidance":"Show compass guidance"} aria-expanded={detailsOpen} onClick={()=>setDetailsOpen(v=>!v)}>i</button>
-   </div>
-   <div className="qcnStatusRow">
-    <span className={"qcnLivePill"+(live?" is-live":"")}><i aria-hidden="true"/>{live?(declination!==null?"TRUE NORTH · LIVE":"MAGNETIC · LIVE"):sensorWaiting?"CONNECTING":"NORTH REFERENCE"}</span>
-    <span className="qcnLocationPill" title={locationHint}>{coords?"⌖ Device location":"⌖ Location needed"}</span>
-   </div>
-   <div className="qcnCompassWrap">
-    <button type="button" className="qcnCompass" onClick={()=>void activate()} aria-label={mode==="compass"?"Tap to activate or recalibrate the orientation compass":bearing===null?"Update your location for Qibla navigation":`Qibla bearing ${Math.round(bearing)} degrees from true north. Tap to activate or recalibrate compass.`}>
-     <svg className="qcnDial" viewBox="0 0 320 320" role="img" aria-label="Compass dial with Kaaba direction and fixed phone-forward pointer">
+ // The compact HudHud stage is purely visual: tapping the dial cannot
+ // request permissions or act like a hidden fourth button.
+ const compassVisual=<>
+     <svg className="qcnDial" viewBox="0 0 320 320" role="img" aria-label={mode==="qibla"?"Compass dial with Kaaba direction and fixed phone-forward pointer":"Compass dial with cardinal directions and fixed phone-forward pointer"}>
       <defs>
        <radialGradient id="qcnDialFill" cx="43%" cy="34%" r="75%">
         <stop offset="0%" stopColor="#ffffff" stopOpacity=".8"/>
@@ -230,13 +222,31 @@ export default function ProfileQiblaCompass({motionPermission=null,embedded=fals
       </g>
      </svg>
      <span className="qcnForward">YOUR PHONE</span>
-    </button>
+ </>;
+
+ return <section className={"qcnRoot"+(embedded?" qcnEmbedded":"")} data-mode={mode} data-aligned={aligned?"yes":"no"} aria-label={mode==="qibla"?"Qibla navigation compass":"Geographic direction compass"}>
+   <div className="qcnHeader">
+    <div><span className="qcnKicker">1MUSLIM · {mode==="qibla"?"PRAYER DIRECTION":"LIVE DIRECTIONS"}</span><h3>{mode==="qibla"?"Qibla":"Compass"}</h3><p>{mode==="qibla"?"Find the direction of the Kaaba.":"Find geographic directions using your phone."}</p></div>
+    {!embedded&&<button type="button" className="qcnInfo" aria-label={detailsOpen?"Hide compass guidance":"Show compass guidance"} aria-expanded={detailsOpen} onClick={()=>setDetailsOpen(v=>!v)}>i</button>}
+   </div>
+   <div className="qcnStatusRow">
+    <span className={"qcnLivePill"+(live?" is-live":"")}><i aria-hidden="true"/>{live?(declination!==null?"TRUE NORTH · LIVE":"MAGNETIC · LIVE"):sensorWaiting?"CONNECTING":"NORTH REFERENCE"}</span>
+    <span className="qcnLocationPill" title={locationHint}>{coords?"⌖ Device location":"⌖ Location needed"}</span>
+   </div>
+   <div className="qcnCompassWrap">
+    {embedded?
+     <div className="qcnCompass qcnCompassDisplay">{compassVisual}</div>:
+     <button type="button" className="qcnCompass" onClick={()=>void activate()}
+      aria-label={mode==="compass"?"Tap to activate or recalibrate the orientation compass":bearing===null?"Update your location for Qibla navigation":`Qibla bearing ${Math.round(bearing)} degrees from true north. Tap to activate or recalibrate compass.`}>
+       {compassVisual}
+     </button>}
    </div>
    <div className="qcnGuidance" role="status">
     <span className="qcnInstructionTag">{mode==="compass"?(live?"LIVE COMPASS":"NORTH REFERENCE"):aligned?"✓ ON COURSE":live?"REAL-TIME GUIDANCE":"LOCATION QIBLA BEARING"}</span>
     <strong className="qcnInstruction">{mode==="compass"?(poorAccuracy?"Calibrate your compass":turnLabel):bearing===null?"Set your location":poorAccuracy?"Calibrate your compass":turnLabel}</strong>
     <p>{mode==="compass"?(live?"The dial follows your device orientation; keep clear of magnets for accurate north.":"Allow location and tap Compass for live orientation. No destination bearing is assumed."):bearing===null?"Allow location to calculate the direction to the Kaaba.":aligned?"Your phone is pointing near Makkah. Recheck if you move.":live?poorAccuracy?"Accuracy is limited. Move your phone in a figure eight away from nearby metal.":"Keep the top of your phone pointing forward; the Kaaba marker guides your turn.":"The Kaaba marker shows the bearing from geographic north. Enable your compass to see how far to turn."}</p>
    </div>
+   {embedded?<p className="qcnEmbeddedBearing" aria-label={mode==="qibla"?"Qibla bearing from true north":"Phone direction"}>{mode==="qibla"?(bearing===null?"Allow location to calculate Qibla":`Qibla · ${Math.round(bearing)}° ${compassPoint(bearing)} from true north`):(trueHeading===null?"Tap Compass below for live heading":`Phone heading · ${Math.round(trueHeading)}° ${compassPoint(trueHeading)}`)}</p>:
    <div className="qcnCockpit" aria-label="Qibla navigation dashboard">
     <div className="qcnReadouts" role="group" aria-label="Navigation measurements">
      <div className="qcnReadoutQibla">
@@ -269,10 +279,10 @@ export default function ProfileQiblaCompass({motionPermission=null,embedded=fals
       <span>Prayer times</span><span className="qcnActionArrow" aria-hidden="true">↗</span>
      </Link>
     </nav>}
-   </div>
+   </div>}
    {locationError&&<p className="qcnAlert" role="alert">{locationError}</p>}
    {sensorError&&<p className="qcnAlert" role="status">{sensorError}</p>}
-   {detailsOpen&&<div className="qcnDetails">
+   {!embedded&&detailsOpen&&<div className="qcnDetails">
     <strong>{mode==="qibla"?"About Qibla direction accuracy":"About compass accuracy"}</strong>
     <p>The Qibla bearing follows the great-circle route from the browser-reported location to the Kaaba. WMM2025 converts magnetic device heading to true north using magnetic declination for your current location and date. Hardware interference, permission and sensor calibration can still affect alignment accuracy.</p>
     {declination!==null&&<p>Local magnetic variation: {declination>=0?"+":""}{declination.toFixed(1)}° ({declination>=0?"east":"west"}). Source: NOAA/UK World Magnetic Model 2025–2030. Sensor: {sensorSource==="magnetic"?"iOS magnetic heading":sensorSource==="absolute"?"absolute device orientation":"not connected"}.</p>}
