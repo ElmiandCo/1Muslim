@@ -91,7 +91,8 @@ test("signed-in Search Home gets the exact same sourced slideshow, per-scene aud
  assert.match(provider,/onStoryboardReplay=\{onStoryboardReplay\}/);
  assert.match(provider,/ai\.images/);
  const route=read("app/api/discover/ask/route.ts");
- assert.match(route,/rankHudHudImageResults\(found\.results,presentation\.query\)/);
+ assert.match(route,/rankHudHudImageResults\(found\.results,mediaQuery\)/);
+ assert.match(route,/const mediaQuery=scienceQuery\|\|presentation\.query/);
  assert.match(route,/const images=ranked\.filter/);
  assert.doesNotMatch(route,/Swipe to see more, or tap one for details/);
 });
