@@ -8,6 +8,8 @@ import {HUDHUD_GAME_CONTROL_EVENT,type HudHudGameControl} from "../lib/hudhud-ga
 import {drawGameMan,gameAvatarPose} from "../lib/game-avatar-rig";
 import {drawNabawiLandmark,NABAWI_SOLIDS,NABAWI_CENTER,NABAWI_GATES} from "../lib/game-nabawi-landmark";
 import {gameTouchIsSecondTap,gameTouchWasDrag,GAME_TOUCH_HOLD_MS,gameFlightVerticalSpeed} from "../lib/game-touch-flight";
+import {groundVelocity as approachGroundVelocity} from "../lib/game-ground-motion";
+import {cadence,playCue} from "../lib/game-audio-cues";
 import {drawJurassic,updateJurassicDinos,jurassicBlocked,jurassicTerrain,JURASSIC_LIMIT,hitJurassicApex} from "./JurassicScene";
 import {FUTURE_BOUNDS,FUTURE_PORTAL,FUTURE_TOWERS,futureSkywayFloor,renderFutureWorld} from "./FutureCityScene";
 
@@ -54,8 +56,8 @@ const validSuit=(v:unknown):Suit=>typeof v==="string"&&SUITS.includes(v as Suit)
 function makeRenderer(canvas:HTMLCanvasElement){
  const gl=canvas.getContext("webgl",{alpha:false,antialias:true,powerPreference:"low-power"});
  if(!gl)return null;
- const vertex='attribute vec3 p;attribute vec3 n;uniform mat4 vp;uniform mat4 model;varying float light;void main(){vec3 normal=normalize((model*vec4(n,0.0)).xyz);light=0.68+0.32*max(0.0,dot(normal,normalize(vec3(0.35,1.0,0.5))));gl_Position=vp*model*vec4(p,1.0);}';
- const fragment='precision mediump float;uniform vec4 color;varying float light;void main(){gl_FragColor=vec4(color.rgb*light,color.a);}';
+ const vertex='attribute vec3 p;attribute vec3 n;uniform mat4 vp;uniform mat4 model;varying vec3 N;varying vec3 world;void main(){vec4 w=model*vec4(p,1.0);world=w.xyz;N=normalize((model*vec4(n,0.0)).xyz);gl_Position=vp*w;}';
+ const fragment='precision highp float;uniform vec4 color;uniform vec3 cameraPos;uniform vec3 mist;uniform float density;varying vec3 N;varying vec3 world;void main(){vec3 n=normalize(N),l=normalize(vec3(.4,.86,.25)),v=normalize(cameraPos-world);float sun=max(dot(n,l),0.0);float ambient=.47+.17*max(n.y,0.0);float spec=pow(max(dot(reflect(-l,n),v),0.0),34.0)*.13;vec3 lit=color.rgb*(ambient+.51*sun)+vec3(spec);float haze=min(.65,1.0-exp(-distance(world,cameraPos)*density));gl_FragColor=vec4(mix(lit,mist,haze),color.a);}';
  const shader=(kind:number,src:string)=>{const s=gl.createShader(kind);if(!s)throw Error("WebGL shader");gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s)||"Shader compile");return s};
  const program=gl.createProgram();if(!program)return null;gl.attachShader(program,shader(gl.VERTEX_SHADER,vertex));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error("WebGL link");gl.useProgram(program);
  const faces:[number[][],number[]][]=[
@@ -98,6 +100,8 @@ function makeRenderer(canvas:HTMLCanvasElement){
  const ap=gl.getAttribLocation(program,"p"),an=gl.getAttribLocation(program,"n");
  gl.enableVertexAttribArray(ap);gl.enableVertexAttribArray(an);
  const vpLoc=gl.getUniformLocation(program,"vp"),modelLoc=gl.getUniformLocation(program,"model"),colorLoc=gl.getUniformLocation(program,"color");
+ const eyeLoc=gl.getUniformLocation(program,"cameraPos"),mistLoc=gl.getUniformLocation(program,"mist"),densityLoc=gl.getUniformLocation(program,"density");
+ const setAtmosphere=(eye:number[],sky:number[],fog:number)=>{gl.uniform3f(eyeLoc,eye[0],eye[1],eye[2]);gl.uniform3f(mistLoc,sky[0],sky[1],sky[2]);gl.uniform1f(densityLoc,fog)};
  gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
  let currentMesh:"cube"|"sphere"|"cylinder"|null=null;
  const paint=(vp:M,model:M,col:number[],alpha:number,kind:"cube"|"sphere"|"cylinder")=>{
@@ -130,7 +134,7 @@ function makeRenderer(canvas:HTMLCanvasElement){
   const center=start.map((v,i)=>(v+end[i])*.5);
   paint(vp,mul(mul(translate(center[0],center[1],center[2]),basis),scale(width,length,width)),col,alpha,"cylinder");
  };
- return {gl,draw,sphere,limb};
+ return {gl,draw,sphere,limb,setAtmosphere};
 }
 export default function SharedGameLobby({embedded=false,onSceneReady,onSceneError,onFlightTutorialStep}:{embedded?:boolean;onSceneReady?:()=>void;onSceneError?:(message:string)=>void;onFlightTutorialStep?:(step:"takeoff"|"hover"|"descend")=>void}={}){
  const sceneReadyCallback=useRef(onSceneReady),sceneErrorCallback=useRef(onSceneError),flightTutorialCallback=useRef(onFlightTutorialStep);
@@ -151,8 +155,10 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
  const projectiles=useRef<Array<{id:string;owner:string;x:number;y:number;z:number;vx:number;vy?:number;vz:number;life:number;power:number}>>([]);
  const shotFx=useRef<Array<{x:number;y:number;z:number;at:number;kind:"muzzle"|"impact"|"break";seed:number}>>([]);
  const shotAudio=useRef<AudioContext|null>(null);
+ const enableGameAudio=()=>{try{if(typeof AudioContext==="undefined")return;shotAudio.current??=new AudioContext();if(shotAudio.current.state==="suspended")void shotAudio.current.resume().catch(()=>{});}catch{/* browser restrictions: silent fallback */}};
  useEffect(()=>()=>{void shotAudio.current?.close();shotAudio.current=null},[]);
  const playShotSound=()=>{
+  if(!gameSoundRef.current)return;
   try{
    const audio=shotAudio.current??new AudioContext();
    shotAudio.current=audio;
@@ -241,7 +247,7 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
  const plane=useRef({active:false,speed:0}); const ship=useRef({active:false,boostUntil:0,x:155,y:145,z:-27,inSpace:false,launchedAt:0,heading:Math.PI/2}); const moonModeRef=useRef({landed:false,walking:false});const [moonLanded,setMoonLanded]=useState(false);const [moonWalk,setMoonWalk]=useState(false);const [moonArrivalPrompt,setMoonArrivalPrompt]=useState(false); const [eva,setEva]=useState(false); const [shipOn,setShipOn]=useState(false); const [flightPhase,setFlightPhase]=useState("EARTH"); const [shipSettings,setShipSettings]=useState(false); const [missionControl,setMissionControl]=useState(false); const [missionMessage,setMissionMessage]=useState("");
  // The info timeout must read missionMessage only after its state declaration.
  useEffect(()=>{setShowInfo(true);const t=window.setTimeout(()=>setShowInfo(false),3000);return()=>window.clearTimeout(t)},[hint,missionMessage]); const evaFall=useRef({active:false,speed:0}); const [nearVehicle,setNearVehicle]=useState<"plane"|"car"|"helicopter"|"ship"|null>(null); const [shipMedia,setShipMedia]=useState(false); const [shipCamera,setShipCamera]=useState(false); const shipRoom=useRef<import("livekit-client").Room|null>(null); const [shipConnected,setShipConnected]=useState(false); const [shipCaptain,setShipCaptain]=useState(false); const [shipMuted,setShipMuted]=useState(false); const [shipPassengers,setShipPassengers]=useState(0); const [remoteShipMedia,setRemoteShipMedia]=useState(false); const shipRemoteVideo=useRef<HTMLVideoElement>(null); const shipVideo=useRef<HTMLVideoElement>(null); const shipStream=useRef<MediaStream|null>(null); const [piloting,setPiloting]=useState(false); const spaceEdgeSince=useRef<number|null>(null);const [spaceEdgeWarning,setSpaceEdgeWarning]=useState(false); const [flying,setFlying]=useState(false); const [boostActive,setBoostActive]=useState(false); const boostUntil=useRef(0); const boostEnabled=useRef(false); const [workerMessage,setWorkerMessage]=useState(false); const [showFlyTutorial,setShowFlyTutorial]=useState(false); const voiceRoom=useRef<import("livekit-client").Room|null>(null); const voiceTracks=useRef<Map<string,HTMLAudioElement>>(new Map()); const [audioMode,setAudioMode]=useState<"off"|"proximity"|"all">("off"); const [voiceOn,setVoiceOn]=useState(false); const [proximityMicEnabled,setProximityMicEnabled]=useState(false); const [proximitySpeaking,setProximitySpeaking]=useState(false); const [audioRoomLocked,setAudioRoomLocked]=useState(false);
- useEffect(()=>{try{localStorage.setItem("1muslim:game-audio-room-active",audioRoomLocked&&voiceOn?"1":"0");window.dispatchEvent(new Event("1muslim:game-audio-room-change"))}catch{}return()=>{try{localStorage.setItem("1muslim:game-audio-room-active","0");window.dispatchEvent(new Event("1muslim:game-audio-room-change"))}catch{}}},[audioRoomLocked,voiceOn]); const [voiceBusy,setVoiceBusy]=useState(false); const [speakerEnabled,setSpeakerEnabled]=useState(true); const [micPermissionError,setMicPermissionError]=useState(""); const [voicePreference,setVoicePreference]=useState(false); useEffect(()=>{try{setVoicePreference(localStorage.getItem("1muslim:game-voice-opt-in")==="1")}catch{}},[]); const gesture=useRef({lastTap:0,downAt:0,hold:false}); const [crashed,setCrashed]=useState(false); const flightPose=useRef({takeoff:0,landing:0}); const [emote,setEmote]=useState<"none"|"wave"|"pose"|"celebrate"|"hand">("none"); const emoteUntil=useRef(0);
+ useEffect(()=>{try{localStorage.setItem("1muslim:game-audio-room-active",audioRoomLocked&&voiceOn?"1":"0");window.dispatchEvent(new Event("1muslim:game-audio-room-change"))}catch{}return()=>{try{localStorage.setItem("1muslim:game-audio-room-active","0");window.dispatchEvent(new Event("1muslim:game-audio-room-change"))}catch{}}},[audioRoomLocked,voiceOn]); const [voiceBusy,setVoiceBusy]=useState(false); const [speakerEnabled,setSpeakerEnabled]=useState(true);const gameSoundRef=useRef(true);useEffect(()=>{gameSoundRef.current=speakerEnabled},[speakerEnabled]); const [micPermissionError,setMicPermissionError]=useState(""); const [voicePreference,setVoicePreference]=useState(false); useEffect(()=>{try{setVoicePreference(localStorage.getItem("1muslim:game-voice-opt-in")==="1")}catch{}},[]); const gesture=useRef({lastTap:0,downAt:0,hold:false}); const [crashed,setCrashed]=useState(false); const flightPose=useRef({takeoff:0,landing:0}); const [emote,setEmote]=useState<"none"|"wave"|"pose"|"celebrate"|"hand">("none"); const emoteUntil=useRef(0);
  const [stickPosition,setStickPosition]=useState({x:0,y:0});
  const stickPointer=useRef<number|null>(null);
  const analogMovement=useRef({x:0,y:0});
@@ -348,7 +354,8 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
   let renderer:ReturnType<typeof makeRenderer>;
   try{renderer=makeRenderer(node)}catch(e){const message=e instanceof Error?e.message:"WebGL initialization failed";setError(message);sceneErrorCallback.current?.(message);return}
   if(!renderer){const message="WebGL is unavailable on this device.";setError(message);sceneErrorCallback.current?.(message);return}
-  const {gl,draw,sphere,limb}=renderer;let frame=0,prev=performance.now(),velocity=0,wasNear=false,crashUntil=0;
+  const {gl,draw,sphere,limb,setAtmosphere}=renderer;let frame=0,prev=performance.now(),velocity=0,wasNear=false,crashUntil=0;
+   let groundDrift={x:0,z:0},lastFootstep=0,wasGrounded=true;
   let chaseCamera:[number,number,number]|null=null;
   const avatarSamples=new Map<string,{x:number;y:number;z:number;yaw:number;at:number;moving:number}>();
   let firstGameFrameDrawn=false;
@@ -422,7 +429,10 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
    const dz=(Math.cos(p.yaw)*moving-Math.sin(p.yaw)*strafing)/mag;
    const previousX=p.x,previousZ=p.z;
    const travelBounds=lunar?MOON_BOUNDS:jurassicWorldRef.current?{minX:-JURASSIC_LIMIT,maxX:JURASSIC_LIMIT,minZ:-JURASSIC_LIMIT,maxZ:JURASSIC_LIMIT}:futureWorldRef.current?FUTURE_BOUNDS:propheticWorldRef.current?{minX:-700,maxX:700,minZ:-700,maxZ:700}:EXPLORATION_BOUNDS;
-   const proposedX=eva?p.x+dx*speed*dt:clamp(p.x+dx*speed*dt,travelBounds.minX,travelBounds.maxX),proposedZ=eva?p.z+dz*speed*dt:clamp(p.z+dz*speed*dt,travelBounds.minZ,travelBounds.maxZ);
+   const groundedMovement=!p.flying&&!lunar&&!eva&&!plane.current.active&&!ship.current.active&&meetingSeatRef.current===null;
+    groundDrift=groundedMovement?approachGroundVelocity(groundDrift,{x:dx*speed,z:dz*speed},dt):{x:0,z:0};
+    const vx=groundedMovement?groundDrift.x:dx*speed,vz=groundedMovement?groundDrift.z:dz*speed;
+    const proposedX=eva?p.x+vx*dt:clamp(p.x+vx*dt,travelBounds.minX,travelBounds.maxX),proposedZ=eva?p.z+vz*dt:clamp(p.z+vz*dt,travelBounds.minZ,travelBounds.maxZ);
    // Physical collision volumes mirror the town, tunnels and distant showroom.
    // A player's feet are p.y; their body extends about 1.8 world units upward.
    const solids:{x:number;z:number;hx:number;hz:number;bottom:number;top:number}[]=[]; 
@@ -492,7 +502,8 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
      struck=true;break;
    }
    if(!struck&&!plane.current.active&&!ship.current.active){p.x=proposedX;p.z=proposedZ}
-   else if(struck){ // Small, damped rebound rather than teleporting or sticking to a wall.
+   else if(struck){ // Cancel momentum at walls; retain existing damped collision rebound.
+      groundDrift={x:0,z:0};
      p.x=clamp(p.x-dx*Math.min(.6,speed*dt*.45),travelBounds.minX,travelBounds.maxX);
      p.z=clamp(p.z-dz*Math.min(.6,speed*dt*.45),travelBounds.minZ,travelBounds.maxZ);
      crashUntil=now+260;setCrashed(true);
@@ -533,8 +544,15 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
      if(p.y<=floor+.03){if(velocity< -11){crashUntil=now+1300;setCrashed(true)}p.y=floor;p.flying=false;setFlying(false);flightPose.current.landing=now;velocity=0}
     }
    }
-   else{if(crashUntil&&now>crashUntil){crashUntil=0;setCrashed(false)}velocity-=17*dt;if(k.Space&&p.y<=floor+.07){velocity=7.2;k.Space=false}p.y+=velocity*dt;if(p.y<floor){p.y=floor;velocity=0}}
-   if(!embedded&&!lunar&&!ship.current.active&&!plane.current.active&&!eva&&p.flying&&p.y>=169.8){if(spaceEdgeSince.current===null){spaceEdgeSince.current=now;setSpaceEdgeWarning(true);setHint("⚠️ EDGE OF SPACE — return below the boundary within 2 seconds!");}else if(now-spaceEdgeSince.current>=2000){p.x=0;p.z=0;p.y=Math.max(terrain(0,0),0)+2;p.flying=false;velocity=0;boostUntil.current=0;spaceEdgeSince.current=null;setSpaceEdgeWarning(false);setFlying(false);setHint("🌍 Space boundary reached. Respawned safely.");}}else if(spaceEdgeSince.current!==null){spaceEdgeSince.current=null;setSpaceEdgeWarning(false);}
+   else{if(crashUntil&&now>crashUntil){crashUntil=0;setCrashed(false)}velocity-=17*dt;if(k.Space&&p.y<=floor+.07){velocity=7.2;k.Space=false;if(gameSoundRef.current)playCue(shotAudio.current,"jump")}p.y+=velocity*dt;if(p.y<floor){p.y=floor;velocity=0}}
+   const grounded=!p.flying&&!eva&&!ship.current.active&&!plane.current.active&&p.y<=floor+.08;
+    if(grounded&&!wasGrounded&&gameSoundRef.current)playCue(shotAudio.current,"land");
+    const gait=Math.hypot(groundDrift.x,groundDrift.z);
+    if(grounded&&groundedMovement&&gait>1.3&&now-lastFootstep>cadence(gait)){
+      lastFootstep=now;if(gameSoundRef.current)playCue(shotAudio.current,"step",jurassicWorldRef.current?"earth":propheticWorldRef.current?"stone":"road");
+    }
+    wasGrounded=grounded;
+    if(!embedded&&!lunar&&!ship.current.active&&!plane.current.active&&!eva&&p.flying&&p.y>=169.8){if(spaceEdgeSince.current===null){spaceEdgeSince.current=now;setSpaceEdgeWarning(true);setHint("⚠️ EDGE OF SPACE — return below the boundary within 2 seconds!");}else if(now-spaceEdgeSince.current>=2000){p.x=0;p.z=0;p.y=Math.max(terrain(0,0),0)+2;p.flying=false;velocity=0;boostUntil.current=0;spaceEdgeSince.current=null;setSpaceEdgeWarning(false);setFlying(false);setHint("🌍 Space boundary reached. Respawned safely.");}}else if(spaceEdgeSince.current!==null){spaceEdgeSince.current=null;setSpaceEdgeWarning(false);}
    const nearest=futureWorldRef.current||propheticWorldRef.current||lunar||ship.current.inSpace||plane.current.active?null:distance(p,{x:155,z:-27})<23?"ship":distance(p,{x:110,z:-345})<19?"plane":distance(p,{x:155,z:-27})<30?"helicopter":distance(p,{x:15,z:7.5})<13?"car":null;
    if(nearVehicle!==nearest)setNearVehicle(nearest);
    const nearWorker=!futureWorldRef.current&&!propheticWorldRef.current&&!lunar&&distance(p,{x:152,z:0})<5;if(nearWorker&&!workerNotice.current){workerNotice.current=true;setWorkerMessage(true)}if(!nearWorker)workerNotice.current=false;
@@ -563,6 +581,8 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
     if(!chaseCamera||cameraGap>80)chaseCamera=targetCam;
     else{const blend=1-Math.exp(-12*dt);for(let axis=0;axis<3;axis++)chaseCamera[axis]+=(targetCam[axis]-chaseCamera[axis])*blend;}
     const meetingView=meetingSeatRef.current!==null; const orbit=meetingCamera.current;const cam=meetingView?[ -125+Math.sin(orbit.angle)*orbit.distance,45+orbit.height,-120+Math.cos(orbit.angle)*orbit.distance ]:(chaseCamera??targetCam),at=meetingView?[-125,47.4,-120]:[p.x,p.y+1.3+Math.sin(lookPitch.current)*6,p.z];
+     const skyColor=futureWorldRef.current?[.014,.024,.09]:jurassicWorldRef.current?[.65,.82,.85]:propheticWorldRef.current?[.58,.82,.98]:[.91-darkness*.87-atmosphere*.9,.96-darkness*.92-atmosphere*.95,.97-darkness*.85-atmosphere*.95];
+     setAtmosphere(cam,skyColor,futureWorldRef.current?0.0005:0.0011);
     const vp=mul(perspective(Math.PI/3,w/h,.1,200000),lookAt(cam,at));
     if(jurassicWorldRef.current){drawJurassic((x,y,z,sx,sy,sz,color,alpha=1,angle=0)=>draw(vp,x,y,z,sx,sy,sz,color,alpha,angle),now,p.x,p.z);}else if(futureWorldRef.current){
       renderFutureWorld(vp,draw,p.x,p.z,now);
@@ -1442,7 +1462,7 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
   if(embedded){finishEmbeddedTouch(e,true);return}
   drag.current=null;keys.current.ascend=false;gesture.current.hold=false;
  };
- return <section onPointerDown={wakeHud} ref={gameRoot} className={styles.root} data-embedded={embedded?"true":"false"} style={gameFullscreen?{position:"fixed",inset:0,width:"100vw",height:"100dvh",zIndex:2147483647,borderRadius:0,margin:0}:undefined} aria-label={embedded?"1Muslim playable game world":"1Muslim shared 3D game lobby"}>
+ return <section onPointerDown={()=>{wakeHud();enableGameAudio()}} ref={gameRoot} className={styles.root} data-embedded={embedded?"true":"false"} style={gameFullscreen?{position:"fixed",inset:0,width:"100vw",height:"100dvh",zIndex:2147483647,borderRadius:0,margin:0}:undefined} aria-label={embedded?"1Muslim playable game world":"1Muslim shared 3D game lobby"}>
   {voiceInvite&&<div role="dialog" aria-modal="true" aria-label="Voice connection request" style={{position:"absolute",zIndex:65,top:"30%",left:"10%",width:"80%",borderRadius:18,padding:18,background:"rgba(4,38,34,.94)",color:"white",border:"1px solid #69e2af"}}><strong>🎙️ Voice request from {voiceInvite.name}</strong><p>Connect microphones in a private game voice room?</p><div style={{display:"flex",gap:10}}><button type="button" onClick={()=>{void combatChannel.current?.send({type:"broadcast",event:"voice-reply",payload:{toId:voiceInvite.fromId,fromUserId:local.current.userId,accepted:true}});peerVoiceTarget.current=voiceInvite.fromUserId;setVoiceInvite(null);setHint("Request accepted. Tap the top microphone to connect.")}}>Yes</button><button type="button" onClick={()=>{void combatChannel.current?.send({type:"broadcast",event:"voice-reply",payload:{toId:voiceInvite.fromId,accepted:false}});setVoiceInvite(null)}}>No</button></div></div>}
   {guestListOpen&&<aside aria-label="Players online" style={{position:"absolute",zIndex:45,top:"calc(max(8px,env(safe-area-inset-top)) + 54px)",left:8,width:"min(240px,calc(100% - 16px))",maxHeight:"min(300px,55dvh)",overflowY:"auto",border:"1px solid rgba(173,241,206,.38)",borderRadius:16,background:"rgba(6,36,37,.72)",backdropFilter:"blur(18px)",WebkitBackdropFilter:"blur(18px)",color:"#fff",padding:12,boxShadow:"0 12px 32px #0005"}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:9}}><strong>👥 Players Online · {peerCount+1}</strong><button type="button" aria-label="Close player list" onClick={()=>setGuestListOpen(false)} style={{background:"transparent",color:"white",border:0,fontSize:20,cursor:"pointer"}}>×</button></div><div role="group" aria-label="Filter players by world" style={{display:"flex",gap:6,marginBottom:10}}>{(["here","all"] as const).map(filter=><button key={filter} type="button" aria-pressed={guestFilter===filter} onClick={()=>setGuestFilter(filter)} style={{flex:1,borderRadius:10,padding:"5px 8px",border:"1px solid #6eaf9a",background:guestFilter===filter?"#16785d":"#103e3b",color:"white"}}>{filter==="here"?"My World":"All Worlds"}</button>)}</div><div style={{display:"grid",gap:8,fontSize:13}}><span>🟢 {local.current.name&&local.current.name!=="Explorer"?local.current.name:"Guest"} (You) · {local.current.world||"Today"}</span>{lobbyGuests.filter(guest=>guestFilter==="all"||guest.world===(local.current.world||"Today")).map(guest=><span key={guest.id}>🟢 {guest.name} <small style={{opacity:.75}}>· {guest.world}</small>{guest.userId&&local.current.userId&&<button type="button" disabled={voiceRequestTo===guest.id} aria-label={"Request voice with "+guest.name} onClick={()=>{setVoiceRequestTo(guest.id);void combatChannel.current?.send({type:"broadcast",event:"voice-invite",payload:{fromId:local.current.id,fromUserId:local.current.userId,toId:guest.id,name:local.current.name||"Guest"}});window.setTimeout(()=>setVoiceRequestTo(v=>v===guest.id?null:v),30000)}} style={{marginLeft:8,border:0,borderRadius:8,background:"#165b4a",color:"white",padding:"3px 6px"}}>🎙️ {voiceRequestTo===guest.id?"Waiting":"Ask"}</button>}</span>)}</div></aside>}
   <div aria-label="Game lobby and voice toolbar" style={{position:"absolute",top:"max(8px,env(safe-area-inset-top))",left:8,right:8,zIndex:35,display:"flex",alignItems:"center",gap:6,pointerEvents:"none",maxWidth:"calc(100% - 16px)"}}>
@@ -1450,7 +1470,7 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
     <div style={{pointerEvents:"auto",display:"flex",alignItems:"center",gap:5,padding:"5px 8px",border:"1px solid rgba(177,211,226,.36)",borderRadius:22,background:"rgba(7,30,44,.44)",backdropFilter:"blur(18px)",WebkitBackdropFilter:"blur(18px)",color:"#fff",fontSize:11,minWidth:0,flex:"1 1 90px",maxWidth:220}}><span aria-hidden="true" style={{fontSize:18}}>🌐</span><span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>Lobby · Madinah Plaza</span></div>
     <div style={{display:"flex",gap:5,marginLeft:"auto",pointerEvents:"auto",flexShrink:0}}>
      <button type="button" disabled={voiceBusy} aria-label={voiceOn?"Mute microphone":"Turn on microphone"} aria-pressed={voiceOn} onClick={()=>{if(voiceOn){void stopVoice()}else{setSpeakerEnabled(true);void startVoice()}}} style={{width:39,height:39,borderRadius:"50%",border:"1px solid rgba(255,255,255,.52)",background:voiceOn?"rgba(0,171,98,.88)":"rgba(9,30,40,.5)",backdropFilter:"blur(16px)",color:"#fff",fontSize:19,boxShadow:voiceOn?"0 0 13px rgba(0,220,110,.48)":"none"}}>{voiceBusy?"…":voiceOn?"🎙️":"🎤"}</button>
-     <button type="button" aria-label={speakerEnabled?"Mute other players":"Hear other players"} aria-pressed={speakerEnabled} onClick={()=>{setSpeakerEnabled(v=>!v);if(!speakerEnabled){void voiceRoom.current?.startAudio();for(const el of voiceTracks.current.values())void el.play().catch(()=>{})}}} style={{width:39,height:39,borderRadius:"50%",border:"1px solid rgba(255,255,255,.52)",background:speakerEnabled?"rgba(0,111,84,.65)":"rgba(9,30,40,.5)",backdropFilter:"blur(16px)",color:"#fff",fontSize:19}}>{speakerEnabled?"🔊":"🔇"}</button>
+     <button type="button" aria-label={speakerEnabled?"Mute game sounds and other players":"Hear game sounds and other players"} aria-pressed={speakerEnabled} onClick={()=>{setSpeakerEnabled(v=>!v);if(!speakerEnabled){void voiceRoom.current?.startAudio();for(const el of voiceTracks.current.values())void el.play().catch(()=>{})}}} style={{width:39,height:39,borderRadius:"50%",border:"1px solid rgba(255,255,255,.52)",background:speakerEnabled?"rgba(0,111,84,.65)":"rgba(9,30,40,.5)",backdropFilter:"blur(16px)",color:"#fff",fontSize:19}}>{speakerEnabled?"🔊":"🔇"}</button>
      <button type="button" aria-label="Open game chat" onClick={()=>{setChatAutoVisible(false);if(chatAutoTimer.current)clearTimeout(chatAutoTimer.current);setGameSettingsOpen(v=>!v)}} style={{width:39,height:39,borderRadius:"50%",border:"1px solid rgba(255,255,255,.52)",background:gameSettingsOpen?"rgba(0,161,105,.75)":"rgba(9,30,40,.5)",backdropFilter:"blur(16px)",color:"#fff",fontSize:19}}>💬</button>
     </div>
    </div>
