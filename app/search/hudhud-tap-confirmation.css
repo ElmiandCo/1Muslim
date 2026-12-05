@@ -1,0 +1,53 @@
+/* One-second visual confirmation for the EXISTING Home photo speaker
+   and Command Center mic. No layout shift or extra hit target. */
+.shcPhotoFloat>.shcTapConfirmation,
+.shcVoiceFloat>.shcTapConfirmation{
+ position:absolute!important;inset:0!important;
+ z-index:250!important;display:flex!important;align-items:center;justify-content:center;
+ pointer-events:none!important;user-select:none!important;-webkit-user-select:none!important;
+ background:transparent!important;overflow:visible!important;
+}
+.shcTapConfirmationBadge{
+ width:54px;height:54px;flex:0 0 54px;border-radius:17px;
+ display:flex;align-items:center;justify-content:center;box-sizing:border-box;
+ color:#fff;background:rgba(9,28,43,.79);border:1px solid rgba(255,255,255,.31);
+ box-shadow:0 10px 30px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.17);
+ -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+ transform-origin:center;will-change:transform,opacity;
+}
+.shcTapConfirmation--microphone .shcTapConfirmationBadge{
+ color:#f4fff9;background:rgba(15,95,72,.87);border-color:rgba(202,255,227,.42);
+ box-shadow:0 10px 30px rgba(7,51,38,.17),inset 0 1px 0 rgba(255,255,255,.18);
+}
+.shcTapConfirmationBadge svg{display:block;width:31px;height:31px;overflow:visible}
+.shcTapConfirmation--speaker .shcTapConfirmationBadge{
+ animation:shcSpeakerIconSweep 1000ms cubic-bezier(.22,.7,.26,1) both;
+}
+.shcTapConfirmation--microphone .shcTapConfirmationBadge{
+ animation:shcMicrophoneIconSweep 1000ms cubic-bezier(.22,.7,.26,1) both;
+}
+@keyframes shcSpeakerIconSweep{
+ 0%{opacity:0;transform:translate3d(0,-12px,0) scale(.73)}
+ 24%{opacity:1;transform:translate3d(0,-2px,0) scale(1)}
+ 58%{opacity:1;transform:translate3d(0,3px,0) scale(1.06)}
+ 100%{opacity:0;transform:translate3d(0,12px,0) scale(1.17)}
+}
+@keyframes shcMicrophoneIconSweep{
+ 0%{opacity:0;transform:translate3d(0,12px,0) scale(.73)}
+ 24%{opacity:1;transform:translate3d(0,2px,0) scale(1)}
+ 58%{opacity:1;transform:translate3d(0,-3px,0) scale(1.06)}
+ 100%{opacity:0;transform:translate3d(0,-12px,0) scale(1.17)}
+}
+@media(prefers-reduced-motion:reduce){
+ .shcTapConfirmationBadge{will-change:auto}
+ .shcTapConfirmation--speaker .shcTapConfirmationBadge,
+ .shcTapConfirmation--microphone .shcTapConfirmationBadge{
+  animation:shcTapConfirmAccessible 1000ms linear both!important;
+ }
+ @keyframes shcTapConfirmAccessible{
+  0%{opacity:0;transform:none}15%,70%{opacity:1;transform:none}100%{opacity:0;transform:none}
+ }
+}
+@media(forced-colors:active){
+ .shcTapConfirmationBadge{background:Canvas!important;color:CanvasText!important;border:2px solid CanvasText!important}
+}
