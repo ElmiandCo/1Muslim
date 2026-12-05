@@ -73,7 +73,7 @@ test("three current membership options render in the real Search Home paired-car
  assert.match(card,/MEMBERSHIPS\.map\(\(tier,index\)=>/);
  assert.match(card,/aria-pressed=\{index===selectedPlan\}/);
  assert.match(card,/setSelectedPlan\(index\)/);
- assert.match(card,/!isAnswerMode&&<nav className="shcTierChooser"/);
+ assert.match(card,/!isAnswerMode&&\(directionMode\?<nav className="shcTierChooser shcDirectionActions"/); // Tiers survive on ordinary Home; directions temporarily take their slot.
  assert.match(card,/data-membership=\{isAnswerMode\?"none":plan\.id\}/);
  assert.ok(style.includes(".shcTierChooser{"));
  assert.ok(style.includes(".shcMemberRate{"));
@@ -105,7 +105,7 @@ test("Home replaces the old giant passage pane with the speaking two-card scene"
  assert.match(style,/\.shcStack\[data-has-reply="true"\]/);
  assert.match(style,/\.shcStack\[data-has-reply="true"\] \.shcVoiceEntrance/);
  assert.match(style,/\.shcCitedScene/);
- assert.match(card,/key=\{isAnswerMode\?"scene-media-"/);
+ assert.match(card,/key=\{directionMode\?"direction-"\+directionMode:isAnswerMode\?"scene-media-"/);
  assert.match(card,/key="tier-copy"/);
  assert.match(card,/scene\?\.kind==="verse"/);
  assert.match(card,/scene\?\.kind==="hadith"/);
@@ -121,10 +121,10 @@ test("topic visual results match question and never substitute unrelated Nature 
  const hook=read("app/search/useHudHudTopicImages.ts");
  const extractor=read("app/lib/hudhud-image-subject.ts");
  assert.match(member,/question=\{request\?\.mode==="chat"\?""\:thinking&&cardReply\?presentationQuestion:request\?\.query\|\|""\}/);
- assert.match(card,/useHudHudTopicImages\(privateConversation\|\|requestedVerseKey\?"private":question/);
- assert.match(card,/privateConversation\|\|requestedVerseKey\?"":line\?\.content\|\|""/);
+ assert.match(card,/useHudHudTopicImages\(privateConversation\|\|requestedVerseKey\|\|directionMode\?"private":question/);
+ assert.match(card,/privateConversation\|\|requestedVerseKey\|\|directionMode\?"":line\?\.content\|\|""/);
  assert.match(card,/const imageUrl=displayedPreview\?/);
- assert.match(card,/style=\{\{backgroundImage:isAnswerMode\?"none"/);
+ assert.match(card,/style=\{\{backgroundImage:directionMode\|\|isAnswerMode\?"none"/);
  assert.match(card,/shcPhotoFallback/);
  assert.match(hook,/fetch\("\/api\/web-search\/images\?q="/);
  assert.match(hook,/rankHudHudImageResults\(payload\.results,subject\)/);
