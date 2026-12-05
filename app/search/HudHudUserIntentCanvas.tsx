@@ -114,7 +114,8 @@ export default function HudHudUserIntentCanvas({text,active}:Props){
    if(landedIds.has(token.id)||inFlight.current.has(token.id))continue;
    const startNode=originNodes.current.get(token.id);
    const targetNode=dockNodes.current.get(token.id);
-   if(!startNode||!targetNode||typeof document==="undefined"){
+   if(!startNode||!targetNode||typeof document==="undefined"||
+     window.matchMedia("(prefers-reduced-motion: reduce)").matches){
     finishFlight(token.id);continue;
    }
    const from=startNode.getBoundingClientRect(),to=targetNode.getBoundingClientRect();
@@ -154,6 +155,7 @@ export default function HudHudUserIntentCanvas({text,active}:Props){
 
  if(!active||!text.trim())return null;
  return <section className="shcIntentCanvas" aria-label="Live words and organized request keywords">
+  <span className="shcIntentScreenReader">{text}</span>
   <div className="shcIntentDock" aria-label="Current request keywords, in spoken order">
    {[...byGroup.entries()].map(([group,words])=><div className="shcIntentGroup" key={group}
       role="group" aria-label={"Request "+(group+1)}>
