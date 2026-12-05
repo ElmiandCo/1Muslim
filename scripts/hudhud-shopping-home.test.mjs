@@ -8,6 +8,7 @@ test("explicit shopping turns do not hijack Marvel image, prayer, animal or priv
   ["images of Iron Man",null],
   ["HudHud, images of Iron Man",null],
   ["Show me a blue jay",null],
+  ["Show me an iPhone 17 Pro",null],
   ["find me a mosque",null],
   ["Buy some noise cancelling headphones","noise cancelling headphones"],
   ["Shop for an iPhone 17 Pro","iPhone 17 Pro"],
