@@ -78,7 +78,7 @@ test("guest and member speech trigger existing search automatically and public p
  assert.match(guest,/hudHudResolveSpokenFollowup\(fresh,context\.current\)/);
  assert.match(guest,/hudHudAdaptiveSubmitPauseMs\(/);
  assert.match(guest,/smart\.silenceMs\+\(stable\?0:500\)/);
- assert.match(guestUI,/kind!=="chat"\)onVoiceQuestion\?\.\("")/);
+ assert.match(guestUI,/kind!=="chat"\)onVoiceQuestion\?\.\(""\)/);
  assert.match(landing,/onVoiceQuestion=\{onValueChange\}/);
  assert.match(stage,/hudHudPublicPersonCaptionMatches\(item\.title,livePerson\)/);
  assert.match(stage,/!quickPersonActive/);
