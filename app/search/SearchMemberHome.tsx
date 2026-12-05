@@ -20,6 +20,7 @@ import {useHudHudBargeIn,hudHudSoundsLikeOwnVoice} from "../lib/use-hudhud-barge
 import {hudHudSpeechDecision} from "../lib/hudhud-speech-decision";
 import {hudHudLanguageCommand,hudHudLanguageAck,hudHudRecognitionLang,setHudHudLanguage,HUDHUD_LANGUAGE_EVENT} from "../lib/hudhud-language-preference";
 import {hudHudVoiceFloorAction,hudHudAdaptiveSubmitPauseMs,hudHudSpokenSentenceEnded} from "../lib/hudhud-natural-voice-guidance";
+import {hudHudMeaningfulInterim,hudHudListeningCue} from "../lib/hudhud-listening-yield";
 import {hudHudSmartSpeechPlan} from "../lib/hudhud-smart-speech.mjs";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
@@ -243,6 +244,16 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const voicePlayer=useRef<ReturnType<typeof createHudHudAiVoicePlayer>|null>(null);
  const initialised=useRef(false);
  const speechActive=useRef(false);
+ // One existing consented recognizer remains active while the narrator yields.
+ const [voiceYielding,setVoiceYielding]=useState(false);
+ const voiceYieldingRef=useRef(false);
+ const [voiceAckWord,setVoiceAckWord]=useState("");
+ const voiceAckSent=useRef(false);
+ const voiceAckTimer=useRef<number|null>(null);
+ const cancelVoiceAck=()=>{
+  if(voiceAckTimer.current!==null)window.clearTimeout(voiceAckTimer.current);
+  voiceAckTimer.current=null;
+ };
  const voiceOnRef=useRef(voiceOn);voiceOnRef.current=voiceOn;
  const lastSpokenText=useRef("");
  // Prime WebAudio on a real user gesture before any asynchronous TTS request.
@@ -437,6 +448,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   setListening(false);
  };
  const stopAudio=()=>{
+  cancelVoiceAck();
+  voiceYieldingRef.current=false;setVoiceYielding(false);
+  voiceAckSent.current=false;setVoiceAckWord("");
   queuedVoiceTurn.current=null;
   setCompletedPresentation(null);
   storyPausedRef.current=false;setStoryPaused(false);
@@ -447,6 +461,30 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   voicePlayer.current?.stop();
   if(resumeTimer.current){window.clearTimeout(resumeTimer.current);resumeTimer.current=null}
   speechActive.current=false;setSpeaking(false);setSpeechPending(false);setMicCooldown(false);
+ };
+ /** Start a soft fade on real interim ASR, not an artificial mic restart.
+  * Keep the barge-in recognizer alive until it finishes the entire user turn.
+  * One neutral static cue may speak after a real pause, never their transcript.
+  */
+ const yieldVoiceForUser=(words:string)=>{
+  if(!hudHudMeaningfulInterim(words))return;
+  if(!voiceYieldingRef.current&&speechActive.current){
+   voiceYieldingRef.current=true;setVoiceYielding(true);
+   voicePlayer.current?.fadeOut(420);
+  }
+  if(!voiceYieldingRef.current)return;
+  cancelVoiceAck();
+  const heardAt=Date.now(),snapshot=words;
+  voiceAckTimer.current=window.setTimeout(()=>{
+   voiceAckTimer.current=null;
+   if(!voiceYieldingRef.current||voiceAckSent.current||document.hidden||paused)return;
+   const cue=hudHudListeningCue(snapshot,{quietMs:Date.now()-heardAt,
+    voiceEnabled:voiceOnRef.current,alreadyAcknowledged:voiceAckSent.current,visible:!document.hidden});
+   if(!cue)return;
+   voiceAckSent.current=true;
+   lastSpokenText.current=cue;setVoiceAckWord(cue);
+   if(voicePlayer.current)void voicePlayer.current.play(cue);
+  },830);
  };
  const flushQueuedVoice=():boolean=>{
   const pending=queuedVoiceTurn.current;
@@ -517,6 +555,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
   void player.play(words,()=>{if(epoch!==audioEpoch.current)return;setSpeechPending(false);setSpeaking(true)},onProgress?{onProgress}:undefined).then(played=>{
    if(epoch!==audioEpoch.current)return;
+   if(voiceYieldingRef.current){speechActive.current=false;setSpeaking(false);setSpeechPending(false);return}
    speechActive.current=false;setSpeaking(false);setSpeechPending(false);setSpokenChars(words.length);
    if(flushQueuedVoice())return;
    if(!played){setVoiceNeedsTap(true);setVoiceError("Tap to hear HudHud. If silent, check iPhone volume or Silent Mode.");}
@@ -775,6 +814,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      }
     });
     if(epoch!==audioEpoch.current)return;
+    if(voiceYieldingRef.current)return; // Real mic speech is not a TTS failure.
     if(flushQueuedVoice())return;
     await awaitUnpaused();
     if(epoch!==audioEpoch.current)return;
@@ -823,6 +863,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       }
      });
      if(epoch!==audioEpoch.current)return;
+     if(voiceYieldingRef.current)return; // Never continue a scene over captured words.
      if(flushQueuedVoice())return;
      await awaitUnpaused();
      if(epoch!==audioEpoch.current)return;
@@ -1058,6 +1099,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     spoken=normalizeSpokenHudHudQuestion(carried?carried+" "+fresh:fresh);
     landingVoiceInterrupted.current=true;
     speechTranscribing.current=true;setLiveTranscript(spoken);
+    if(speechActive.current)yieldVoiceForUser(spoken);
     const smartInterim=hudHudSmartSpeechPlan(spoken);
     // Corrected interim words enter the existing keyboard as a TOPIC,
     // while the full in-progress voice context stays in memory.
@@ -1210,14 +1252,17 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   // Preserve one consented barge-in session across narrated scene boundaries.
   // Keep existing visible mic controls, tab-hide cleanup and explicit pause.
   enabled:autoMicEnabled&&micPermission==="granted"&&!paused&&!listening&&pageVisible&&
-   (speaking||Boolean(homeStoryboard?.playing)||speechPending)&&!thinking&&!nameEditor,
-  spokenText:lastSpokenText.current||"",
+   (speaking||Boolean(homeStoryboard?.playing)||speechPending||voiceYielding)&&!thinking&&!nameEditor,
+  spokenText:voiceAckWord||lastSpokenText.current||"",
   acceptShortReply:Boolean(pendingAssistantOffer.current),
   onInterim:words=>{
    speechTranscribing.current=true;
    setLiveTranscript(words); // Raw transcript is NEVER the search query.
+   yieldVoiceForUser(words);
   },
   onUtterance:words=>{
+   // Complete the audio handoff AFTER the recognizer captures the full turn.
+   if(voiceYieldingRef.current)stopAudio();
    const utterance=hudHudStripWaitFromRequest(words);
    if(handleLanguageSwitch(utterance||words))return;
    rememberHeard(utterance||words,"interruption");setLiveTranscript("");
