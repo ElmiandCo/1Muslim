@@ -100,7 +100,7 @@ test("always-on visual stage never impersonates a source photo and preserves use
  assert.doesNotMatch(home,/window\.setTimeout\(\(\)=>setMembershipChoice\(\{line,open:true\}\),1700\)/);
  assert.match(home,/View memberships/);
  assert.match(home,/Review HudHud's story/);
- assert.match(home,/presentationVisible=hasReply&&!showingMembership/);
+ assert.match(home,/presentationVisible=hasReply&&!shopMode&&!showingMembership/);
  // Never invent or persist topic photos solely to satisfy the owner's
  // visual-first presentation preference.
  assert.doesNotMatch(stage,/fake photo|new MediaRecorder\(|localStorage\.setItem\(.*visual/);

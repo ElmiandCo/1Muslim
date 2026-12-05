@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+// The live CardStack CI suite also verifies its optional, source-backed shop mode.
+import "./hudhud-shopping-home.test.mjs";
 import {readFileSync} from "node:fs";
 import {chooseHudHudAmbientVisual} from "../app/lib/hudhud-presenter-plan.ts";
 import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
@@ -73,7 +75,7 @@ test("three current membership options render in the real Search Home paired-car
  assert.match(card,/MEMBERSHIPS\.map\(\(tier,index\)=>/);
  assert.match(card,/aria-pressed=\{index===selectedPlan\}/);
  assert.match(card,/setSelectedPlan\(index\)/);
- assert.match(card,/!isAnswerMode&&\(directionMode\?<nav className="shcTierChooser shcDirectionActions"/); // Tiers survive on ordinary Home; directions temporarily take their slot.
+ assert.match(card,/!isAnswerMode&&\(shopMode\?<nav className="shcTierChooser shcShopActions"/); // Tiers survive on ordinary Home; directions temporarily take their slot.
  assert.match(card,/data-membership=\{isAnswerMode\?"none":plan\.id\}/);
  assert.ok(style.includes(".shcTierChooser{"));
  assert.ok(style.includes(".shcMemberRate{"));
@@ -121,8 +123,8 @@ test("topic visual results match question and never substitute unrelated Nature 
  const hook=read("app/search/useHudHudTopicImages.ts");
  const extractor=read("app/lib/hudhud-image-subject.ts");
  assert.match(member,/question=\{request\?\.mode==="chat"\?""\:thinking&&cardReply\?presentationQuestion:request\?\.query\|\|""\}/);
- assert.match(card,/useHudHudTopicImages\(privateConversation\|\|requestedVerseKey\|\|directionMode\?"private":question/);
- assert.match(card,/privateConversation\|\|requestedVerseKey\|\|directionMode\?"":line\?\.content\|\|""/);
+ assert.match(card,/useHudHudTopicImages\(privateConversation\|\|requestedVerseKey\|\|directionMode\|\|shopMode\?"private":question/);
+ assert.match(card,/privateConversation\|\|requestedVerseKey\|\|directionMode\|\|shopMode\?"":line\?\.content\|\|""/);
  assert.match(card,/const basePhotoUrl=displayedPreview\?/);
  assert.match(card,/style=\{\{backgroundImage:directionMode\|\|isAnswerMode\?"none"/);
  assert.match(card,/shcPhotoFallback/);

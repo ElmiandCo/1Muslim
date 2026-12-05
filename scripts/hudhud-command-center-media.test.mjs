@@ -12,7 +12,7 @@ test("After first submitted query the original membership speech card becomes a 
  assert.match(home,/const commandText=\(preparing/);
  assert.match(home,/status=commandCenter\?"HudHud":/);
  assert.match(home,/shcTierChooser/,"membership buttons remain in original location");
- assert.match(home,/const presentationVisible=hasReply&&!showingMembership/);
+ assert.match(home,/const presentationVisible=hasReply&&!shopMode&&!showingMembership/);
  const speech=read("app/components/HudHudLayeredPresentation.tsx");
  assert.match(speech,/const displayText=cleanHudHudPresentationText/);
  assert.match(speech,/const spokenChars=activeChar\?/);
