@@ -79,7 +79,7 @@ function hudHudBriefSocialTurn(raw){
  const text=value.replace(/^(?:(?:look|guess what|listen)[,!:;\s]+)+/i,"").trim();
  // Browser ASR frequently emits these prefixes as "final"; that is NOT
  // evidence the person has completed their thought.
- if(/\b(?:a|an|the|my|our|to|about|that|of|with|for|on|when|because|and|but|so|i|we|he|she|they)\s*$/i.test(text))return false;
+ if(/\b(?:a|an|the|my|our|to|about|that|of|with|for|on|in|from|as|during|before|after|while|until|when|because|and|but|so|i|we|he|she|they)\s*$/i.test(text))return false;
  return /^(?:i|we)\s+(?:got|won|earned|received|finished|passed|scored|saved|played|practiced|practised|tried|learned|helped|made|built|kept)\s+\S+(?:\s+\S+){0,38}$/i.test(text)
   ||/^i(?:'m| am)\s+(?:proud|happy|excited|brave|responsible|kind|grateful|confident|getting better|the goalie)\b(?:\s+\S+){0,15}$/i.test(text)
   ||/^(?:he|she|they|we)\s+(?:was|were|played|kept|saved|scored|learned|got|won|tried|came|did)\s+\S+(?:\s+\S+){0,36}$/i.test(text)
