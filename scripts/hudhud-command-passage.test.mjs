@@ -174,7 +174,7 @@ test("Qur'an verse requests use first-party verified text; no unrelated photo, m
  const card=read("app/search/SearchHudHudCardStack.tsx");
  assert.match(card,/requestedVerseKey=editorial&&!allowCardDrag&&!privateConversation/);
  assert.match(card,/verseLookupKey=requestedVerseKey;/);
- assert.match(card,/useHudHudTopicImages\(privateConversation\|\|requestedVerseKey\?"private":question/);
+ assert.match(card,/useHudHudTopicImages\(privateConversation\|\|requestedVerseKey\?"private":visualQuestion/);
  assert.match(card,/return requestedVerseKey\|\|hudHudConversationNeedsNoWebPhotos\(question\)\?\[\]/);
  assert.match(card,/hasReply&&line&&!requestedVerseKey&&<div className="shcStoryOverlay"/);
  assert.match(card,/!requestedVerseKey&&imageUrl\?</);
