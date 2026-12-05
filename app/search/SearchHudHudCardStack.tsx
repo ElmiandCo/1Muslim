@@ -844,8 +844,8 @@ export default function SearchHudHudCardStack({
   ...illustration,query:"Tell me about "+illustration.topic.toLowerCase(),origin:"original" as const,\n  idleType:"still" as const,assetId:"still:"+illustration.imageUrl.split("?")[0]};
  // Idle is a dedicated silent set of curated educational subjects.
  // Never search the visitor's previous prompts, nor play the brand ad here.
- const idleMotionActive=Boolean(idleHistoryReady&&!hasReply&&!preparing&&
-  !question.trim()&&!liveTranscript.trim()&&!showingOffer&&!requestedVerseKey&&
+ const idleMotionActive=Boolean(!hasReply&&!preparing&&!question.trim()&&!liveTranscript.trim()&&
+  idleHistoryReady&&!showingOffer&&!requestedVerseKey&&
   !directionMode&&gamePhase==="off"&&postStoryAdAt===null);
  // A verified local manifest lets the very FIRST Home frame be an actual
  // animated GIF even before a public search API could respond. The same
