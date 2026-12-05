@@ -9,6 +9,7 @@ import {hudHudVoiceCommitPending} from "./hudhud-voice-turn";
 import {hudHudAdaptiveSubmitPauseMs} from "./hudhud-natural-voice-guidance";
 import {hudHudSmartSpeechPlan} from "./hudhud-smart-speech.mjs";
 import {hudHudGuestCleanCaption} from "./hudhud-guest-voice-caption";
+import {hudHudChoiceReply} from "./hudhud-offered-followup.mjs";
 import {hudHudVisualConfirmationProposal,hudHudVisualConfirmationFollowup,type HudHudPendingVisual} from "./hudhud-visual-confirmation";
 
 type SpeechResult={isFinal:boolean;0:{transcript:string}};
@@ -23,7 +24,7 @@ type Recognizer={
 };
 type VoiceWindow=Window&{SpeechRecognition?:new()=>Recognizer;webkitSpeechRecognition?:new()=>Recognizer};
 type Caption={text:string;secondWait:boolean;visible:boolean};
-type Options={onQuestion:(text:string,kind?:"search"|"chat",topic?:string)=>void;onPreview?:(topic:string)=>void;onVisualPrompt?:(message:string)=>void;onStop:()=>void;onEnd?:()=>void;onSlide?:(step:-1|1)=>void;onLanguageCommand?:(reply:string)=>void;spokenText:string;priorQuestion?:string};
+type Options={onQuestion:(text:string,kind?:"search"|"chat",topic?:string)=>void;onPreview?:(topic:string)=>void;onVisualPrompt?:(message:string)=>void;onStop:()=>void;onEnd?:()=>void;onSlide?:(step:-1|1)=>void;onLanguageCommand?:(reply:string)=>void;spokenText:string;priorQuestion?:string;followupExpected?:boolean};
 
 /**
  * Explicitly activated, guest-safe speech transcription.
@@ -31,8 +32,9 @@ type Options={onQuestion:(text:string,kind?:"search"|"chat",topic?:string)=>void
  * browser/OS recognition service may process microphone input itself.
  * Only final text deliberately recognized as a question is sent to HudHud.
  */
-export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand,spokenText,priorQuestion=""}:Options){
+export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand,spokenText,priorQuestion="",followupExpected=false}:Options){
  const context=useRef(priorQuestion);context.current=priorQuestion;
+ const followup=useRef(followupExpected);followup.current=followupExpected;
  const callbacks=useRef({onQuestion,onPreview,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand});
  callbacks.current={onQuestion,onPreview,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand};
  const spoken=useRef(spokenText);
@@ -181,6 +183,19 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,
        callbacks.current.onVisualPrompt?.(proposed.prompt);
       }
      },Math.max(1250,stable?1300:1650));
+     return;
+    }
+    // Final Yes/No to a real HudHud question must not die in the normal
+    // "filler" filter. Still require the existing speech-silence boundary.
+    if(followup.current&&hudHudChoiceReply(full)){
+     pending=null;
+     const snapshot=raw,stable=finals.join(" ").trim()===raw;
+     submit.current=setTimeout(()=>{
+      if(!wanted.current||document.hidden||consumed===snapshot)return;
+      consumed=snapshot;unfinishedVoice.current="";
+      setCaption(old=>({...old,visible:false}));
+      callbacks.current.onQuestion(full,"chat");
+     },Math.max(1200,stable?1300:1650));
      return;
     }
     const smart=hudHudSmartSpeechPlan(full);

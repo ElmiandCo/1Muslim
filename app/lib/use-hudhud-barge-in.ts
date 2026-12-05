@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState} from "react";
 import {normalizeSpokenHudHudQuestion} from "./hudhud-speech";
 import {hudHudQuietInterrupt,hudHudVoiceSlideStep} from "./hudhud-voice-turn";
+import {hudHudChoiceReply} from "./hudhud-offered-followup.mjs";
 
 type Result={isFinal:boolean;0:{transcript:string}};
 type RecognitionEvent={results:ArrayLike<Result>};
@@ -29,9 +30,11 @@ export function hudHudSoundsLikeOwnVoice(heard:string,spoken:string):boolean{
  return matched/h.size>=.75;
 }
 const commands=/^(?:hud\s?hud[,.:! ]+)?(?:wait|stop|hold on|pause|actually|no|also|but|one more|add|correct|what about)\b/i;
-export function hudHudValidBargeIn(heard:string,spoken:string):boolean{
+export function hudHudValidBargeIn(heard:string,spoken:string,acceptShortReply=false):boolean{
  const text=normalizeSpokenHudHudQuestion(heard.trim()).slice(0,1300);
  if(hudHudSoundsLikeOwnVoice(text,spoken))return false;
+ // Only a genuine, current HudHud offer authorizes a one-word reply mid-TTS.
+ if(acceptShortReply&&hudHudChoiceReply(text))return true;
  if(hudHudQuietInterrupt(text)||hudHudVoiceSlideStep(text)!==null)return true;
  const words=text.match(/\S+/gu)?.length||0;
  if(commands.test(text))return words>=1;
@@ -44,13 +47,15 @@ export function hudHudValidBargeIn(heard:string,spoken:string):boolean{
  * Only transcript, not raw audio, is retained briefly in memory. The existing
  * microphone permission and off switch ALWAYS control enabled.
  */
-export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim}:{
- enabled:boolean;spokenText:string;onUtterance:(text:string)=>void;
+export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,acceptShortReply=false}:{
+ enabled:boolean;spokenText:string;acceptShortReply?:boolean;onUtterance:(text:string)=>void;
  onInterim?:(text:string)=>void;
 }):boolean{
  const callback=useRef(onUtterance);callback.current=onUtterance;
  const partialCallback=useRef(onInterim);partialCallback.current=onInterim;
  const output=useRef(spokenText);output.current=spokenText;
+ // No recorder restart when a spoken offer is created/consumed.
+ const shortReply=useRef(acceptShortReply);shortReply.current=acceptShortReply;
  const [active,setActive]=useState(false);
  useEffect(()=>{
   if(!enabled){setActive(false);return}
@@ -66,7 +71,7 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim}:{
   const deliver=()=>{
    if(closed||finished)return;
    const text=normalizeSpokenHudHudQuestion(heard.trim()).slice(0,1300);
-   if(!hudHudValidBargeIn(text,output.current))return;
+   if(!hudHudValidBargeIn(text,output.current,shortReply.current))return;
    finished=true;setActive(false);cleanTimers();
    const previous=rec;rec=null;
    if(previous){previous.onresult=null;previous.onerror=null;previous.onend=null;try{previous.abort()}catch{}}
@@ -116,7 +121,7 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim}:{
     next.onend=()=>{
      if(closed||rec!==next)return;
      rec=null;
-     if(heard&&hudHudValidBargeIn(heard,output.current)){deliver();return}
+     if(heard&&hudHudValidBargeIn(heard,output.current,shortReply.current)){deliver();return}
      // Browsers frequently end an otherwise healthy microphone recognition
      // chunk. Restart ONLY while the explicit session remains enabled and
      // visible; hard permission failures still close it immediately.

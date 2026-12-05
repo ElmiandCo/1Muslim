@@ -51,7 +51,7 @@ test("reset stops existing audio and clears only this presentation on both Home 
  assert.match(member,/stopAudio\(\);homeImageReply.current=null/);
  assert.doesNotMatch(member,/stopRecognition\(\);stopAudio\(\);homeImageReply.current=null/);
  assert.match(member,/setHomeStoryboard\(null\);setCardReply\(null\);setRequest\(null\)/);
- assert.match(guest,/stop\(\);lastLine.current=null;setLine\(null\);setStoryboard\(null\)/);
+ assert.match(guest,/stop\(\);lastLine.current=null;(?:pendingAssistantOffer.current=null;)?setLine\(null\);setStoryboard\(null\)/);
  assert.match(stack,/onReset=\{requestPresentationReset\}/);
  assert.match(stack,/onStopForReset\?\.\(\)/);
  assert.match(focus,/onReset=\{onStoryboardInterrupt\}/);

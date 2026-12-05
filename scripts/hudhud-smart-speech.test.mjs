@@ -72,7 +72,7 @@ test("one mic continues a long turn; only deliberate end-of-thought auto-submits
  assert.match(member,/unfinishedVoice=useRef\(""\)/);
  assert.match(member,/const deferBrowserChunk=\(\)=>/);
  assert.match(member,/setSearch\(correctedPreview\)/);
- assert.match(member,/if\(!plan\.autoSubmit\)return/);
+ assert.match(member,/if\(!plan\.autoSubmit&&\!\(pendingAssistantOffer\.current&&hudHudChoiceReply\(snapshot\)\)\)return/);
  assert.match(member,/plan\.silenceMs\+\(allFinal\?0:500\)/);
  assert.match(guest,/rec\.continuous=true/);
  assert.match(guest,/unfinishedVoice\.current=full/);
