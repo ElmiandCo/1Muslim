@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+// The live CardStack CI suite also verifies its optional, source-backed shop mode.
+import "./hudhud-shopping-home.test.mjs";
 import {readFileSync} from "node:fs";
 import {chooseHudHudAmbientVisual} from "../app/lib/hudhud-presenter-plan.ts";
 import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
