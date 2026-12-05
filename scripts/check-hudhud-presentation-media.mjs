@@ -10,7 +10,9 @@ function load(path){
  const absolute=resolve(path.endsWith(".ts")||path.endsWith(".mjs")?path:path+".ts");
  if(modules.has(absolute))return modules.get(absolute).exports;
  const source=readFileSync(absolute,"utf8");
- const code=ts.transpileModule(source,{fileName:absolute,compilerOptions:{
+ // The test harness executes CJS functions. Treat a public .mjs dependency
+ // as TypeScript source for transpilation; the filename does not change on disk.
+ const code=ts.transpileModule(source,{fileName:absolute.endsWith(".mjs")?absolute+".ts":absolute,compilerOptions:{
   module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true
  }}).outputText;
  const module={exports:{}};modules.set(absolute,module);
