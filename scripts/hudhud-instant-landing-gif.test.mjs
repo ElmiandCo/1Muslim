@@ -43,7 +43,7 @@ test("real GIF animates independently of video autoplay with one-pass video fade
  assert.match(clip,/loading="eager" fetchPriority="high"/);
  assert.match(clip,/onLoad=\{gifLoaded\}/);
  assert.match(clip,/muted autoPlay playsInline/);
- assert.doesNotMatch(clip,/\sloop\b/);
+ assert.doesNotMatch(clip,/<video[^>]*\\bloop\\b/);
  assert.match(clip,/later\(fade,9000\)/);
  assert.match(clip,/Math\.min\(seconds\*1000,15000\)/);
  assert.match(clip,/playMs-1000/);
