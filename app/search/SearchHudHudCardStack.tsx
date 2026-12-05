@@ -841,7 +841,8 @@ export default function SearchHudHudCardStack({
  },[gallerySlides]);
 
  const galleryPhoto=gallerySlides[galleryCycle.current%gallerySlides.length]||{
-  ...illustration,query:"Tell me about "+illustration.topic.toLowerCase(),origin:"original" as const,\n  idleType:"still" as const,assetId:"still:"+illustration.imageUrl.split("?")[0]};
+  ...illustration,query:"Tell me about "+illustration.topic.toLowerCase(),origin:"original" as const,
+  idleType:"still" as const,assetId:"still:"+illustration.imageUrl.split("?")[0]};
  // Idle is a dedicated silent set of curated educational subjects.
  // Never search the visitor's previous prompts, nor play the brand ad here.
  const idleMotionActive=Boolean(!hasReply&&!preparing&&!question.trim()&&!liveTranscript.trim()&&
@@ -1344,7 +1345,9 @@ export default function SearchHudHudCardStack({
      onClick={event=>{
       if(!(onMessengerMicrophone||onCommandCenterTap))return;
       const target=event.target;
-      // The owner\'s lower strip is tap-to-talk even on blank composer space.\n      // Individual buttons, fields, links, shelf and handle still own clicks.\n      if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true],.shcSpeechHistory,.shcSpeechShelf,.shcCommandResizeHandle"))return;
+      // The owner\'s lower strip is tap-to-talk even on blank composer space.
+      // Individual buttons, fields, links, shelf and handle still own clicks.
+      if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true],.shcSpeechHistory,.shcSpeechShelf,.shcCommandResizeHandle"))return;
       event.stopPropagation();togglePanelMicrophone(true);
      }}
      onKeyDown={event=>{
