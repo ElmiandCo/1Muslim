@@ -65,7 +65,7 @@ test("member TTS yields at a sentence boundary, but urgent stop stays immediate"
 test("specific sourced requested photo persists until user taps for context",()=>{
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/search/hudhud-live-voice-command.css");
- assert.match(card,/hudHudProvisionalVisualSubject\(question\)\)return/);
+ assert.match(card,/hudHudProvisionalVisualSubject\(question\)&&/);
  assert.match(card,/className="shcRequestedPhotoTap"/);
  assert.match(card,/onIdlePhotoQuery\("Tell me about "\+subject\)/);
  assert.match(card,/galleryPage===0&&selectedGallery\.length===0/);
