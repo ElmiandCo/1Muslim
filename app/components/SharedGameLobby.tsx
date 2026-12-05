@@ -1266,6 +1266,9 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
     };
     const avatar=(a:Player)=>{
      const c=SUIT_COLORS[a.suit],self=a.id===p.id,prev=avatarSamples.get(a.id);
+     // Preserve the existing respectful prayer positions in the historical world.
+     const praying=a.id===p.id&&propheticWorldRef.current&&Math.hypot(a.x,a.z+475)<125?prayerPosture:null;if(praying){const cs=Math.cos(a.yaw),sn=Math.sin(a.yaw),forward=(d:number)=>({x:a.x+sn*d,z:a.z+cs*d});const body=praying==="ruku"?{y:1.18,h:.56,forward:.34}:praying==="sujud"?{y:.53,h:.42,forward:.65}:{y:.72,h:.8,forward:0};const at=forward(body.forward);draw(vp,at.x,a.y+body.y,at.z,.83,body.h,.52,c,1,a.yaw);const head=forward(praying==="sujud"?1.1:praying==="ruku"?.83:.04);draw(vp,head.x,a.y+(praying==="sujud"?.27:praying==="ruku"?1.2:1.45),head.z,.5,.5,.5,c,1,a.yaw);for(const side of [-1,1]){const ox=cs*side*.28,oz=-sn*side*.28;const knee=forward(praying==="sujud"?.05:praying==="ruku"?-.05:-.2);draw(vp,knee.x+ox,a.y+.27,knee.z+oz,.3,.54,.38,c,1,a.yaw);const hands=forward(praying==="sujud"?.93:praying==="ruku"?.73:.28);draw(vp,hands.x+cs*side*.47,a.y+(praying==="sujud"?.18:praying==="ruku"?.88:.73),hands.z-sn*side*.47,.23,.35,.26,c,1,a.yaw)}return;}
+
      const elapsed=Math.max(.016,(now-(prev?.at??now-16))/1000);
      const distanceMoved=prev?Math.hypot(a.x-prev.x,a.z-prev.z):0;
      const yawDelta=prev?Math.atan2(Math.sin(a.yaw-prev.yaw),Math.cos(a.yaw-prev.yaw)):0;
