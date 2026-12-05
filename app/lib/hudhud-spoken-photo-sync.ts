@@ -12,7 +12,7 @@ export type HudHudCueImage={title:string;imageUrl:string;thumbnailUrl?:string;so
 export type HudHudSpokenPhoto<T extends HudHudCueImage>={cue:HudHudKeywordCue;photo:T};
 const strictWildlife=new Set([
  "cheetahs","leopards","jaguars","lions","tigers","hyenas","elephants",
- "giraffes","zebras","wolves","horses"
+ "giraffes","zebras","wolves","horses","greyhounds","dogs","cats"
 ]);
 
 export function hudHudPhotoMatchesSpokenCue(title:string,cue:HudHudKeywordCue):boolean{

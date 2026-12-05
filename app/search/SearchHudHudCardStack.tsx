@@ -701,13 +701,20 @@ export default function SearchHudHudCardStack({
  // While HudHud explains a response, NEVER return to the idle carousel.
  // The car shown during a rocket story was a stale unrelated idle photo.
  const displayedPreview=quickPersonPhoto||pendingPhoto;
- const directedUrl=hasReply?safeGalleryUrl(activeDirectedPhoto?.src):null;
- const directedSourceImage=directedUrl?sourceImages.find(item=>
-  safeGalleryUrl(item.thumbnailUrl)===directedUrl||
-  safeGalleryUrl(item.imageUrl)===directedUrl)||null:null;
+ const requestedDirectedUrl=hasReply?safeGalleryUrl(activeDirectedPhoto?.src):null;
+ const directedSourceImage=requestedDirectedUrl?sourceImages.find(item=>
+  safeGalleryUrl(item.thumbnailUrl)===requestedDirectedUrl||
+  safeGalleryUrl(item.imageUrl)===requestedDirectedUrl)||null:null;
+ // Do not let a stale director frame override the exact active spoken
+ // species/beat. The existing sourced-photo list and current narration
+ // must both agree; a missing exact image uses the neutral fallback stage.
+ const directedUrl=requestedDirectedUrl&&directedSourceImage&&
+  (activeCue?hudHudPhotoMatchesSpokenCue(directedSourceImage.title,activeCue):
+   !scene?.narration||hudHudPhotoIsRelevant(directedSourceImage.title,question,scene.narration))
+  ?requestedDirectedUrl:null;
  // The photo credit MUST follow the exact displayed director frame, not a
  // different answer/beat that happened to be in the Search image list.
- const creditedHeroPhoto=manualPhoto||directedSourceImage||currentPhoto;
+ const creditedHeroPhoto=manualPhoto||(directedUrl?directedSourceImage:null)||currentPhoto;
  const imageUrl=displayedPreview?(safeGalleryUrl(displayedPreview.imageUrl)||safeGalleryUrl(displayedPreview.thumbnailUrl)||directedUrl||photoUrl):
   hasReply?(manualPhoto?photoUrl:directedUrl||photoUrl):preparing&&question.trim()?null:galleryPhoto.imageUrl;
  const lastPainted=paintedHomePhoto.current.line===line?paintedHomePhoto.current.src:null;

@@ -39,6 +39,11 @@ export const HUDHUD_PUBLIC_PHOTO_TOPICS:readonly HudHudPublicPhotoTopic[]=[
  {id:"birds",query:"birds wildlife photography",spoken:/\bbirds?\b/i,caption:/\b(?:birds?|hoopoes?|eagles?|sparrows?|pigeons?|falcons?|owls?|parrots?|hawks?|peacocks?|swallows?|robins?|hummingbirds?|ducks?|geese|goose|swans?|ravens?|crows?|storks?|herons?)\b/i},
  {id:"dinosaurs",query:"dinosaur fossils museum",spoken:/\bdinosaurs?\b/i,caption:/\bdinosaurs?|fossils?\b/i},
  {id:"chickens",query:"chicken farm poultry",spoken:/\bchickens?\b/i,caption:/\bchickens?|poultry\b/i},
+ {id:"greyhounds",query:"greyhound dog running",spoken:/\bgreyhounds?\b/i,caption:/\bgreyhounds?\b/i},
+ {id:"dogs",query:"dog running animal",spoken:/\b(?:dogs?|pupp(?:y|ies)|canines?|retrievers?|poodles?|huskies|husky|beagles?)\b/i,
+  caption:/\b(?:dogs?|pupp(?:y|ies)|canines?|retrievers?|poodles?|huskies|husky|greyhounds?|beagles?)\b/i},
+ {id:"cats",query:"domestic cat animal",spoken:/\b(?:cats?|kittens?|kitties|kitty|tabbies|tabby)\b/i,
+  caption:/\b(?:cats?|kittens?|kitties|kitty|tabbies|tabby)\b/i},
  {id:"lions",query:"lion wildlife safari",spoken:/\blions?\b/i,caption:/\blions?\b/i},
  {id:"leopards",query:"leopard wildlife safari",spoken:/\bleopards?\b/i,caption:/\bleopards?\b/i},
  {id:"jaguars",query:"jaguar wildlife nature",spoken:/\bjaguars?\b/i,caption:/\bjaguars?\b/i},
@@ -82,7 +87,7 @@ export function hudHudPublicTopicsInAnswer(answer:string,limit=12):HudHudPublicP
 }
 /** The current exact narration beat (not the original whole question). */
 const ANIMAL_SCENE_IDS=new Set([
- "ants","birds","dinosaurs","chickens","lions","leopards","jaguars",
+ "ants","birds","dinosaurs","chickens","greyhounds","dogs","cats","lions","leopards","jaguars",
  "zebras","bears","deer","elephants","hyenas","giraffes","horses","cheetahs",
  "tigers","camels","wolves","penguins","whales","dolphins","bees",
  "butterflies"
@@ -105,9 +110,12 @@ export function hudHudPublicBeatFocus(passage:string):HudHudPublicPhotoTopic|nul
 /** Domestic species take precedence over incidental wild-species contrasts.
  * Shared by the narrated source relevance gate and visual scene category. */
 export function hudHudDomesticBeatFocus(passage:string):"cats"|"dogs"|null{
- if(/\b(?:cats?|kittens?|kitties|kitty|felines?|tabby|muezza)\b/i.test(passage))return "cats";
- if(/\b(?:dogs?|puppies|puppy|canines?|retrievers?|poodles?|huskies|husky)\b/i.test(passage))return "dogs";
- return null;
+ const cat=/\b(?:cats?|kittens?|kitties|kitty|felines?|tabby|muezza)\b/i.exec(passage);
+ const dog=/\b(?:dogs?|puppies|puppy|canines?|retrievers?|poodles?|huskies|husky|greyhounds?|beagles?)\b/i.exec(passage);
+ if(!cat)return dog?"dogs":null;
+ if(!dog)return "cats";
+ // The first mentioned species owns the beat, not a later comparison.
+ return (cat.index??0)<(dog.index??0)?"cats":"dogs";
 }
 
 /** Bird species in narrated facts must not be illustrated by a different bird.
