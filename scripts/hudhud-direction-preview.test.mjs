@@ -50,7 +50,7 @@ test("HudHud Qibla scene has no controls inside the top photo region",()=>{
  assert.match(source,/\{!embedded&&<span className="qcnForward">YOUR PHONE<\/span>\}/);
  assert.match(css,/\.qcnEmbedded \.qcnCompassWrap\{/);
  assert.match(css,/container-type:size/);
- assert.match(css,/\.qcnEmbedded \.qcnCockpit,\.qcnEmbedded \.qcnControls\{display:none!important\}/);
+ assert.match(css,/\.qcnEmbedded \.qcnCockpit,\s*\.qcnEmbedded \.qcnControls\{display:none!important\}/);
  assert.match(css,/grid-template-rows:auto auto minmax\(0,1fr\)/);
  assert.match(css,/\.qcnEmbedded \.qcnGuidance,/);
  assert.match(css,/\.shcDirectionHeading strong\{/);
