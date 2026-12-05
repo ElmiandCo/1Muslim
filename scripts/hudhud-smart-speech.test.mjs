@@ -88,7 +88,7 @@ test("concise public discovery and full private-in-session HudHud context are se
  assert.match(stage,/const voiceMessage=request\.voiceContext\?\.trim\(\)\.slice\(0,1800\)\|\|q/);
  assert.match(stage,/JSON\.stringify\(\{query:q\.slice\(0,90\),message:voiceMessage,history:previous,responseLanguage:hudHudResponseLanguage\(\)\}\)/);
  assert.match(guest,/body:JSON\.stringify\(\{message:q\.slice\(0,1800\),query:shortQuery,history:\[\],responseLanguage:hudHudResponseLanguage\(\)\}\)/);
- assert.match(guest,/onVoiceQuestion\?\.\(topic\|\|text\)/);
+ assert.match(guest,/onVoiceQuestion\?\.\("")/);
  assert.match(guest,/onOpenResults\(visualQuestion\)/);
 });
 
