@@ -69,9 +69,9 @@ test("Unrelated subjects and existing privacy guard remain intact",()=>{
 });
 test("Voice/photo display preserves the same source-backed pipeline",()=>{
  const layered=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
- assert.match(layered,/const mediaPlan=useMemo\(\(\)=>planHudHudMedia\(privateConversation\?"private":question/);
+ assert.match(layered,/const mediaPlan=useMemo\(\(\)=>planHudHudMedia\(privateConversation\?"private":factualAnimal\|\|question/);
  assert.match(layered,/privateConversation\?"":line\.content/);
- assert.match(layered,/const searchedPhotos=useHudHudTopicImages\(privateConversation\?"private":question/);
+ assert.match(layered,/const searchedPhotos=useHudHudTopicImages\(privateConversation\?"private":factualAnimal\|\|question/);
  assert.match(layered,/hudHudPhotoIsRelevant\(photo.title,visualQuestion,line.content\)/);
  assert.match(layered,/onLoad=\{\(\)=>\{lastSettledPicture\.current=photo;setLoadedPhotoSrc\(photo\.src\)\}\}/);
  assert.match(layered,/useHudHudSinglePhotoDirector\(\{/);
