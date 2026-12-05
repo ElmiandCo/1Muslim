@@ -5,6 +5,7 @@ import {planHudHudConversationalIntent} from "./hudhud-conversational-intent.mjs
  * transcript persistence, microphone activity or speculative AI searches.
  */
 const incomplete=/\b(?:and|or|but|because|so|if|then|also|wait|actually|i mean|let me think|one second|hold on|um|uh|erm|hmm)\s*[,.!?]*$/i;
+const unfinishedInquiry=/^(?:i\s+(?:wanna|want\s+to|would\s+like\s+to|need\s+to)\s+(?:know|learn|understand|find\s+out)|i(?:'m| am)\s+curious|i\s+(?:wonder|was\s+wondering)|(?:let'?s|let\s+us)\s+(?:see|check|find\s+out)|(?:do|does|did|are|is|was|were|can|could|what|why|how|where|when|who|which))\s*(?:(?:if|whether|about|how|why|what|where|when)\s*)?[.!?,]*$/i;
 const greetings=/^(?:hi|hello|hey|salam|assalamu alaikum|okay|ok|yeah|yes|no|mm hmm|uh huh|thanks|thank you|hud\s?hud)[\s.!?]*$/i;
 const privateContent=/\b(?:my (?:password|account|address|phone|email|bank|medical|health|ssn|social security)|our (?:account|password)|private|confidential|secret|medical records|personal information|security code|pin number)\b/i;
 const privateOpening=/^(?:i(?:'m| am) (?:feeling|worried|scared|sad|lonely|anxious|stressed|struggling)|i feel |please listen to me|can (?:we|you) (?:talk|chat)|i have something personal)/i;
@@ -16,6 +17,7 @@ function compactTopic(value){
  let text=value.trim().replace(/^[\s,.:;!?-]+/,"")
   .replace(/^(?:(?:hey|hi|okay|ok)[\s,.:;!?]+)?(?:hud\s?hud[\s,.:;!?]+)?/i,"")
   .replace(/^(?:please\s+)?(?:show me|tell me|explain to me|explain|search for|look up|find me|find|describe|compare|give me|help me (?:understand|with)|i (?:want|need|would like) to (?:know|understand|learn about|see|find out)|what i (?:really |actually )?(?:want|need) to (?:know|see|understand)(?: is| about)?|my (?:actual )?(?:question|search) is|can you (?:tell me|show me|explain|find)|could you (?:tell me|show me|explain)|what (?:is|are)|how (?:do|did)|why (?:did|do))\s+/i,"");
+ text=text.replace(/^(?:i\s+(?:wanna|want\s+to|would\s+like\s+to|need\s+to)\s+(?:know|learn|understand|find\s+out)|i(?:'m| am)\s+curious|i\s+(?:wonder|was\s+wondering)|(?:let'?s|let us)\s+(?:see|check|find\s+out))\s+(?:if|whether|why|how|what|where|when|about)\s+/i,"");
  text=text.replace(/\s+/g," ").replace(/[.!?]+$/,"").trim()
   .replace(/^(?:about|whether|if)\s+/i,"");
  if(!text)return "";
@@ -66,7 +68,7 @@ function hudHudSmartSpeechPlan(raw,options={}){
  const short=(kind="wait")=>({
   kind,topic:"",context,confidence:"low",autoSubmit:false,silenceMs:2200
  });
- if(context.length<3||greetings.test(context))return short();
+ if(context.length<3||greetings.test(context)||unfinishedInquiry.test(context))return short();
  // Never guess the end of a thought from a browser final-result flag alone.
  if(incomplete.test(context))return short();
  const privateChat=privateOpening.test(context)||privateContent.test(context);
