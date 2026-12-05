@@ -21,6 +21,10 @@ test("an unrelated Chrome settings screenshot can never become the HudHud Arabic
   imageUrl:"https://example.org/elephant-infographic.png"
  },"Tell me about elephants"),false);
  assert.equal(hudHudPhotoIsSuitableDisplayFormat({
+  title:"Infographic comparing five elephant species",source:"Science Blog",
+  imageUrl:"https://example.org/elephant-infographic.png"
+ },"Show me elephants"),false);
+ assert.equal(hudHudPhotoIsSuitableDisplayFormat({
   title:"Wild elephants crossing a stream",source:"Unsplash",
   imageUrl:"https://images.unsplash.com/photo-elephant.jpg"
  },"Show me elephants"),true);
