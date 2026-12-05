@@ -889,7 +889,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const liveVoiceTopic=useRef("");
  liveVoiceTopic.current=presentationQuestion||request?.query||"";
  const startRecognition=(fromTap=false)=>{
-  if(recognition.current||document.hidden||paused||(!fromTap&&!autoMicEnabled))return;
+  if(recognition.current||document.hidden||(!fromTap&&paused)||(!fromTap&&!autoMicEnabled))return;
   const host=window as SpeechWindow;
   const Voice=host.SpeechRecognition||host.webkitSpeechRecognition;
   if(!Voice){setMicPermission("unsupported");setVoiceError("Voice recognition is unavailable here. You can type.");return}

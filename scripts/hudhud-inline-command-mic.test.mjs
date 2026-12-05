@@ -18,6 +18,7 @@ test("the entire existing HudHud Command Center activates the same mic from a ta
  assert.match(member,/stopAudio\(\);toggleMic\(\)/);
  assert.match(member,/const startRecognition=\(fromTap=false\)=>/);
  assert.match(member,/startRecognition\(true\)/);
+ assert.match(member,/\(!fromTap&&paused\)/); // Explicit user tap resumes a previously paused mic.
  assert.match(guest,/onCommandCenterTap=\{\(\)=>\{if\(speaking\|\|storyboard\?\.playing\)stop\(\);if\(!dictation\.active\)dictation\.toggle\(\)\}\}/);
  assert.match(guest,/onIdlePhotoQuery=/);
 });
