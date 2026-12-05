@@ -26,7 +26,9 @@ export function hudHudMarvelScreenSubject(query){
  if(!input||PRIVATE.test(input)||MERCH_INTENT.test(input))return null;
  if(/\b(?:norse|greek|roman|mythology|mythological|ancient gods?)\b/i.test(input)&&
   !/\b(?:marvel|film|movie)\b/i.test(input))return null;
- const match=MARVEL.exec(input);
+ const matches=[...input.matchAll(new RegExp(MARVEL.source,"gi"))];
+ // A specific character/title wins over a generic "Marvel Studios" prefix.
+ const match=matches.find(hit=>!/^marvel studios$/i.test(hit[0]))||matches[0];
  if(!match)return null;
  if(/^marvel studios$/i.test(match[0]))return "Marvel Studios";
  const name=match[0].replace(/^the\s+/i,"");
@@ -61,7 +63,7 @@ export function hudHudScreenVisualPriority(photo,query){
  const host=hostFrom(url);
  if(!title.trim()||!host||!hostFrom(imageUrl))return -1;
  const srcText=[title,url,source,imageUrl].join(" ").replace(/[/%_+.-]+/g," ");
- if(TOY.test(srcText))return -1;
+ if(TOY.test(srcText)||/\/(?:shop|shops|store|stores|product|products|merch|merchandise|toys)\//i.test(url))return -1;
  const subjectWords=normalize(subject);
  const evidence=normalize([title,url].join(" "));
  if(!(" "+evidence+" ").includes(" "+subjectWords+" "))return -1;
@@ -78,6 +80,11 @@ export function hudHudScreenVisualPriority(photo,query){
  // licensed promotional stills, not arbitrary fan illustrations or toys.
  if(editorial&&SCREEN_EVIDENCE.test(srcText))return 95;
  return -1;
+}
+/** Strict merchandise veto also applies to explicit cinematic poster queries. */
+export function hudHudScreenMerchandisePhoto(photo){
+ const text=[photo?.title,photo?.source,photo?.pageUrl,photo?.imageUrl].join(" ").replace(/[/%_+.-]+/g," ");
+ return TOY.test(text)||/\/(?:shop|shops|store|stores|product|products|merch|merchandise|toys)\//i.test(String(photo?.pageUrl||""));
 }
 export function hudHudScreenVisualAllowed(photo,query){
  return hudHudScreenVisualPriority(photo,query)>=0;
