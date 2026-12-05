@@ -12,7 +12,8 @@ import {hudHudExactPublicEntityCues} from "./hudhud-exact-public-entities.ts";
 export type HudHudKeywordCue={
  start:number;end:number;spoken:string;query:string;kind:"place"|"landmark"|"topic"|"person"|"vehicle";
 };
-const PRIVATE_PERSONAL=/\b(?:my|our|your)\s+(?:(?:child|children|daughter|son|spouse|family|friend|relative|patient|account|profile|address|email|phone|pictures?|photos?)(?:\b|\b[^.?!]{0,15}\b(?:pictures?|photos?)))/i;\nconst PRIVATE=/\b(?:private|confidential|password|passphrase|secret|account|address|email|phone\s+number|medical|diagnosis|patient|bank\s+account|credit\s+card|ssn|social\s+security|checkout|billing|personal\s+data)\b/i;
+const PRIVATE_PERSONAL=/\b(?:my|our|your)\s+(?:child|children|daughter|son|spouse|family|friend|relative|patient|account|profile|address|email|phone|pictures?|photos?)\b/i;
+const PRIVATE=/\b(?:private|confidential|password|passphrase|secret|account|address|email|phone\s+number|medical|diagnosis|patient|bank\s+account|credit\s+card|ssn|social\s+security|checkout|billing|personal\s+data)\b/i;
 const NO_MEDIA=/\b(?:no\s+(?:images?|photos?|pictures?)|text[- ]only|without\s+(?:images?|photos?|pictures?))\b/i;
 const VERSE_ONLY=/\b(?:recite|quote)\b[^.!?]{0,80}\b(?:qur['’]?an|quran|surah|sura|ayah|verse)\b/i;
 const GENERIC_NONVISUAL=/^(?:and|or|but|the|a|an|because|therefore|then|also|however)$/i;
