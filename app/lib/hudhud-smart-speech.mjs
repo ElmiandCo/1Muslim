@@ -72,18 +72,18 @@ function hudHudLatestVoiceIntent(raw){
  */
 function hudHudBriefSocialTurn(raw){
  const value=typeof raw==="string"?
-  raw.replace(/\\s+/gu," ").trim().replace(/[.!]+$/g,"").trim():"";
+  raw.replace(/\s+/gu," ").trim().replace(/[.!]+$/g,"").trim():"";
  if(!value||value.length>260||/[?]/.test(value)||
-  /\\b(?:show me|tell me|find me|search for|look up|what is|who is|why|how do|can you|could you)\\b/i.test(value)||
-  /\\b(?:password|passcode|bank|account|email|address|medical|health|social security|ssn|secret|api key|private)\\b/i.test(value))return false;
- const text=value.replace(/^(?:(?:look|guess what|listen)[,!:;\\s]+)+/i,"").trim();
+  /\b(?:show me|tell me|find me|search for|look up|what is|who is|why|how do|can you|could you)\b/i.test(value)||
+  /\b(?:password|passcode|bank|account|email|address|medical|health|social security|ssn|secret|api key|private)\b/i.test(value))return false;
+ const text=value.replace(/^(?:(?:look|guess what|listen)[,!:;\s]+)+/i,"").trim();
  // Browser ASR frequently emits these prefixes as "final"; that is NOT
  // evidence the person has completed their thought.
- if(/\\b(?:a|an|the|my|our|to|about|that|of|with|for|on|when|because|and|but|so|i|we|he|she|they)\\s*$/i.test(text))return false;
- return /^(?:i|we)\\s+(?:got|won|earned|received|finished|passed|scored|saved|played|practiced|practised|tried|learned|helped|made|built|kept)\\s+\\S+(?:\\s+\\S+){0,38}$/i.test(text)
-  ||/^i(?:'m| am)\\s+(?:proud|happy|excited|brave|responsible|kind|grateful|confident|getting better|the goalie)\\b(?:\\s+\\S+){0,15}$/i.test(text)
-  ||/^(?:he|she|they|we)\\s+(?:was|were|played|kept|saved|scored|learned|got|won|tried|came|did)\\s+\\S+(?:\\s+\\S+){0,36}$/i.test(text)
-  ||/^(?:(?:for|by|because of)\\s+(?:playing|being|practicing|practising|helping|trying|saving|scoring)\\s+\\S+(?:\\s+\\S+){0,9}|and\\s+being\\s+(?:brave|kind|responsible|patient)|(?:pretty|really|so)\\s+(?:cool|fun|great|awesome|exciting|amazing))$/i.test(text);
+ if(/\b(?:a|an|the|my|our|to|about|that|of|with|for|on|when|because|and|but|so|i|we|he|she|they)\s*$/i.test(text))return false;
+ return /^(?:i|we)\s+(?:got|won|earned|received|finished|passed|scored|saved|played|practiced|practised|tried|learned|helped|made|built|kept)\s+\S+(?:\s+\S+){0,38}$/i.test(text)
+  ||/^i(?:'m| am)\s+(?:proud|happy|excited|brave|responsible|kind|grateful|confident|getting better|the goalie)\b(?:\s+\S+){0,15}$/i.test(text)
+  ||/^(?:he|she|they|we)\s+(?:was|were|played|kept|saved|scored|learned|got|won|tried|came|did)\s+\S+(?:\s+\S+){0,36}$/i.test(text)
+  ||/^(?:(?:for|by|because of)\s+(?:playing|being|practicing|practising|helping|trying|saving|scoring)\s+\S+(?:\s+\S+){0,9}|and\s+being\s+(?:brave|kind|responsible|patient)|(?:pretty|really|so)\s+(?:cool|fun|great|awesome|exciting|amazing))$/i.test(text);
 }
 
 function hudHudSmartSpeechPlan(raw,options={}){
