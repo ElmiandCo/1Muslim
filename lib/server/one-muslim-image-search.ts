@@ -4,6 +4,8 @@ import {
 } from "./one-muslim-image-providers";
 import {rankHudHudImageResults} from "./hudhud-image-rank";
 import {hudHudOfficialScreenQuery} from "../../app/lib/hudhud-official-screen-visual.mjs";
+import {searchOfficialMarvelArtwork} from "./one-muslim-marvel-official-artwork";
+import {searchMarvelOfficialTrailerPreviews} from "./one-muslim-marvel-trailer-previews";
 import {moderateHudHudPublicImages} from "./hudhud-family-image-moderation.ts";
 import {hudHudConversationNeedsNoWebPhotos} from "../../app/lib/hudhud-family-visual-safety.ts";
 import {normalizeQuery,SearchProviderError} from "./one-muslim-web-search";
@@ -13,6 +15,9 @@ export type ImageSearchResponse={query:string;results:ImageSearchResult[];total:
 type BraveImageResult={title?:unknown;url?:unknown;thumbnail?:{src?:unknown};properties?:{url?:unknown;width?:unknown;height?:unknown};meta_url?:{hostname?:unknown}};
 const cache=new Map<string,{expires:number;response:ImageSearchResponse}>();
 const inflight=new Map<string,Promise<ImageSearchResponse>>();
+// A 402 is an account/billing state, not an image relevance failure.
+// Avoid repeatedly spending latency on the same unavailable Brave service.
+let braveImagesPaymentBlockedUntil=0;
 /** Cached PUBLIC results do not consume additional provider requests.
  * A fresh paid Brave lookup happens at most once per warm Vercel instance.
  */
@@ -54,6 +59,8 @@ function parseBravePhotos(raw:unknown):ImageSearchResult[]{
 async function searchBravePhotos(subject:string):Promise<{images:ImageSearchResult[];error:SearchProviderError|null}>{
  const key=process.env.BRAVE_SEARCH_API_KEY;
  if(!key)return {images:[],error:new SearchProviderError("Brave Search is not configured.",503)};
+ if(Date.now()<braveImagesPaymentBlockedUntil)
+  return {images:[],error:new SearchProviderError("Brave image access requires a billing update.",503)};
  const endpoint=new URL("https://api.search.brave.com/res/v1/images/search");
  endpoint.searchParams.set("q",subject);
  // The image search API isn't paginated. A larger count costs ONE request
@@ -66,7 +73,17 @@ async function searchBravePhotos(subject:string):Promise<{images:ImageSearchResu
   cache:"no-store",signal:AbortSignal.timeout(6500),redirect:"error"
  })}catch{return {images:[],error:new SearchProviderError("Image search temporarily unavailable.",503)}}
  if(response.status===429)return {images:[],error:new SearchProviderError("Image search is busy. Try again shortly.",429)};
- if(!response.ok)return {images:[],error:new SearchProviderError("Image search temporarily unavailable.",503)};
+ if(response.status===402){
+  braveImagesPaymentBlockedUntil=Date.now()+300_000;
+  console.warn("[HudHud images] Brave Image Search returned HTTP 402 (billing/credits required); using licensed/official fallbacks.");
+  return {images:[],error:new SearchProviderError("Brave image search requires an account billing update.",503)};
+ }
+ if(!response.ok){
+  // Diagnostic contains only a provider status, NEVER token or request URL.
+  if(/\b(?:avengers|iron[ -]?man)\b/i.test(subject))
+   console.info("[HudHud film source] Brave image endpoint status",response.status);
+  return {images:[],error:new SearchProviderError("Image search temporarily unavailable.",503)};
+ }
  try{return {images:parseBravePhotos(await response.json()),error:null}}
  catch{return {images:[],error:new SearchProviderError("Image search response unavailable.",503)}}
 }
@@ -99,14 +116,16 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  // Concurrent studio-targeted search for public Marvel screen subjects.
  // This is additional verified SOURCE discovery, not a copyright license.
  const officialQuery=hudHudOfficialScreenQuery(normalized);
- const [{images:brave,error:braveFailure},openverse,preloadedCommons,{images:studio}]=await Promise.all([
+ const [{images:brave,error:braveFailure},openverse,preloadedCommons,{images:studio},studioArtwork,trailerPreviews]=await Promise.all([
   searchBravePhotos(normalized),
   searchOpenversePhotos(normalized),
   searchCommonsImages(normalized),
-  officialQuery?searchBravePhotos(officialQuery):Promise.resolve({images:[],error:null})
+  officialQuery?searchBravePhotos(officialQuery):Promise.resolve({images:[],error:null}),
+  officialQuery?searchOfficialMarvelArtwork(normalized):Promise.resolve([]),
+  officialQuery?searchMarvelOfficialTrailerPreviews(normalized):Promise.resolve([])
  ]);
- const relevantBrave=countRelevant([...studio,...brave],normalized);
- const local=unique([studio,brave,openverse,preloadedCommons]);
+ const relevantBrave=countRelevant([...studioArtwork,...trailerPreviews,...studio,...brave],normalized);
+ const local=unique([studioArtwork,trailerPreviews,studio,brave,openverse,preloadedCommons]);
  const stillMissing=countRelevant(local,normalized)<10;
  // Optional keyed APIs run only when the independent no-key source and Brave
  // cannot find enough relevant images. All three providers are independent;
@@ -122,15 +141,20 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  const needsCommons=relevantBrave<6&&isPublicCommonsImageQuery(normalized);
  const commons=needsCommons||countRelevant(unique([brave,openverse,pexels,unsplash,google]),normalized)<6?
   preloadedCommons:[];
- const candidates=unique([studio,brave,openverse,pexels,unsplash,commons,google]);
+ const candidates=unique([studioArtwork,trailerPreviews,studio,brave,openverse,pexels,unsplash,commons,google]);
  // The full-resolution picture, not only its caption or Brave SafeSearch
  // metadata, must pass family moderation before entering the response cache.
- const results=await moderateHudHudPublicImages(rankHudHudImageResults(candidates,normalized));
+ const ranked=rankHudHudImageResults(candidates,normalized);
+ const results=await moderateHudHudPublicImages(ranked);
+ if(officialQuery)console.info("[HudHud film source] candidate counts",{
+  official:studioArtwork.length,trailers:trailerPreviews.length,studio:studio.length,brave:brave.length,openverse:openverse.length,
+  commons:commons.length,ranked:ranked.length,approved:results.length
+ });
  if(!results.length&&braveFailure&&
-    !studio.length&&!openverse.length&&!commons.length&&!pexels.length&&!unsplash.length&&!google.length)
+    !trailerPreviews.length&&!studioArtwork.length&&!studio.length&&!openverse.length&&!commons.length&&!pexels.length&&!unsplash.length&&!google.length)
   throw braveFailure;
  const providers=[
-  ["Brave Studio Media",studio],["Brave Search",brave],["Openverse",openverse],["Pexels",pexels],
+  ["Marvel.com official media",studioArtwork],["Marvel official YouTube previews",trailerPreviews],["Brave Studio Media",studio],["Brave Search",brave],["Openverse",openverse],["Pexels",pexels],
   ["Unsplash",unsplash],["Wikimedia Commons",commons],["Google Custom Search (legacy)",google]
  ] as const;
  // Provider labels reflect actual USED image sources, not configured services.

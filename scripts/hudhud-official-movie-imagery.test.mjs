@@ -84,7 +84,8 @@ test("studio search gets a dedicated bounded parallel lookup and retains all saf
  assert.match(backend,/hudHudOfficialScreenQuery\(normalized\)/);
  assert.match(backend,/officialQuery\?searchBravePhotos\(officialQuery\)/);
  assert.match(backend,/safesearch","strict"/);
- assert.match(backend,/moderateHudHudPublicImages\(rankHudHudImageResults/);
+ assert.match(backend,/const ranked=rankHudHudImageResults\(candidates,normalized\)/);
+ assert.match(backend,/moderateHudHudPublicImages\(ranked\)/);
  assert.match(rank,/hudHudScreenVisualPriority\(item,query\)/);
  assert.match(hook,/rankHudHudImageResults\(payload.results,subject\)/);
  assert.match(live,/hudHudPhotoIsSuitableDisplayFormat\(photo,subject\)/);
