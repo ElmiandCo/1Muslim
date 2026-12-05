@@ -1272,7 +1272,7 @@ export default function SearchHudHudCardStack({
      onClick={event=>{
       if(!(onMessengerMicrophone||onCommandCenterTap))return;
       const target=event.target;
-      if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true],.shcSpeechHistory,.shcSpeechShelf,.shcMessengerComposer,.shcCommandResizeHandle"))return;
+      // The owner\'s lower strip is tap-to-talk even on blank composer space.\n      // Individual buttons, fields, links, shelf and handle still own clicks.\n      if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true],.shcSpeechHistory,.shcSpeechShelf,.shcCommandResizeHandle"))return;
       event.stopPropagation();togglePanelMicrophone(true);
      }}
      onKeyDown={event=>{
