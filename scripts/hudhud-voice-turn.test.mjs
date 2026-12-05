@@ -120,7 +120,8 @@ test("English/Arabic language switches are local settings, not billable searches
   globalThis.window={dispatchEvent:e=>events.push(e.type)};
   globalThis.localStorage={getItem:x=>storage.get(x)??null,setItem:(x,v)=>storage.set(x,v)};
   globalThis.CustomEvent=class{constructor(type){this.type=type}};
-  assert.equal(hudHudLanguage(),"auto");
+  assert.equal(hudHudLanguage(),"en");
+  assert.equal(hudHudRecognitionLang(),"en-US");
   setHudHudLanguage("ar");assert.equal(hudHudLanguage(),"ar");assert.equal(hudHudRecognitionLang(),"ar-SA");
   setHudHudLanguage("en");assert.equal(hudHudRecognitionLang(),"en-US");
   assert.deepEqual(events,[HUDHUD_LANGUAGE_EVENT,HUDHUD_LANGUAGE_EVENT]);
