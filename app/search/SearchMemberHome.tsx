@@ -660,7 +660,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   stopAudio();
   // Leave the last visual scene visible during the next request (but stop its audio).
   if(!revising){homeImageReply.current=null;}
-  userInput.current?.blur();setFocused(false);setSearch(displayTopic||"");
+  // Keep the full committed query in request; clear the input for the next turn.
+  userInput.current?.blur();setFocused(false);setSearch("");
   setVoiceError("");setThinking(true);
   // Preserve the previous glass presentation while HudHud researches.
   // The next sourced answer replaces it; never flash back to membership.
@@ -909,6 +910,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    const carried=unfinishedVoice.current;
    const voiceStart=performance.now();let lastBackchannel=voiceStart;
    rec.lang=hudHudRecognitionLang();rec.interimResults=true;rec.continuous=true;
+   rec.onstart=()=>{if(recognition.current===rec){setListening(true);setMicPermission("granted");setVoiceError("");}};
    const finishRecognized=()=>{
     const raw=normalizeSpokenHudHudQuestion(spoken.trim());
     if(!raw)return;
@@ -1070,7 +1072,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    };
    // Claim the recognizer before Safari may synchronously deliver callbacks.
    // Otherwise a second recognizer can start while the first is opening.
-   recognition.current=rec;rec.start();setListening(true);setVoiceError("");
+   recognition.current=rec;rec.start();setVoiceError("");
   }catch{recognition.current=null;setListening(false);setMicPermission("needs-tap");setVoiceError("Tap the microphone to resume listening.");}
  };
  useEffect(()=>{
@@ -1140,11 +1142,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(listening){setPaused(true);stopRecognition();return}
   micEnabledByTap.current=true;
   setLiveTranscript("");setPaused(false);
-  // SpeechRecognition.start() stays in the tap when permission exists.
-  if(micPermission!=="granted"){
-   void askMicPermission().then(granted=>{if(granted)startRecognition(true)});
-   return;
-  }
+  // Safari requires SpeechRecognition.start() within the gesture, not
+  // after a separate getUserMedia permission promise has consumed it.
   startRecognition(true);
  };
  const bargeInActive=useHudHudBargeIn({
@@ -1191,9 +1190,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    setSearch(query);
    // Spoken scene changes can preview visuals during the sentence, but must
    // never chop HudHud mid-sentence unless the person explicitly says stop.
-   if(speechActive.current&&action==="finish-sentence"){
-    queuedVoiceTurn.current={question:query,mode:"hudhud"};return;
-   }
+   // Yield when the complete user phrase is recognized (~one second),
+   // rather than waiting through an entire narrated sentence.
    stopAudio();triggerSubmitPulse();runQuestion(query,"hudhud");
   }
  });
