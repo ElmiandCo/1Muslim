@@ -40,8 +40,8 @@ const stores=[
  ["Nike",/^(?:www\.)?nike\.com$/i,/\/t\//i],
  ["adidas",/^(?:www\.)?adidas\.com$/i,/\.html$/i]
 ] as const;
-const tokens=(s:string)=>s.toLowerCase().match(/[a-z0-9]{3,}/g)||[];
-const discard=new Set(["and","the","for","with","buy","new","shop","product","price","online","from","some","good","best"]);
+const tokens=(s:string)=>s.toLowerCase().match(/[a-z0-9]{2,}/g)||[];
+const discard=new Set(["and","the","for","with","buy","new","shop","product","price","online","from","some","good","best","on","in","to","of"]);
 export function hudHudShopFromWeb(item:HudHudWebProduct,subject:string):HudHudShopProduct|null{
  let url:URL;
  try{url=new URL(item.url)}catch{return null}
@@ -51,7 +51,12 @@ export function hudHudShopFromWeb(item:HudHudWebProduct,subject:string):HudHudSh
  const title=String(item.title||"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim().slice(0,150);
  if(title.length<5||/\b(?:review|unboxing|guide|manual|support|returns|login|gift\s+card|coupon\s+codes?)\b/i.test(title))return null;
  const requested=tokens(subject).filter(x=>!discard.has(x));
- if(!requested.length||!requested.some(x=>tokens(title).some(y=>y===x||y.startsWith(x)||x.startsWith(y))))return null;
+ // Match the MODEL and major product terms, not a generic shared brand
+ // word. For example, iPhone 16 Pro must not stand in for iPhone 17 Pro.
+ const titleWords=tokens(title);
+ const hits=requested.filter(x=>titleWords.some(y=>y===x||
+  (x.length>=4&&y.length>=4&&(y.startsWith(x)||x.startsWith(y))))).length;
+ if(!requested.length||hits<Math.max(1,Math.ceil(requested.length*.7)))return null;
  let imageUrl:string|null=null;
  try{const img=new URL(item.thumbnailUrl||"");if(img.protocol==="https:"&&!img.username&&!img.password)imageUrl=img.href}catch{}
  const description=String(item.description||"").slice(0,550);
@@ -70,5 +75,5 @@ export function hudHudShopRankedProducts(items:HudHudWebProduct[],subject:string
   byStore.set(product.merchant,(byStore.get(product.merchant)||0)+1);
   products.push(product);if(products.length>=9)break;
  }
- return products;
+ return products.sort((a,b)=>Number(Boolean(b.imageUrl))-Number(Boolean(a.imageUrl)));
 }
