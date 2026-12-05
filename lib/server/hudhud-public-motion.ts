@@ -1,5 +1,6 @@
 import {hudHudFamilyPhotoMetadataAllowed} from "../../app/lib/hudhud-family-visual-safety.ts";
 import {hudHudSourceMatchesSubject} from "../../app/lib/hudhud-media-relevance";
+import {hudHudNamedBirdCaption} from "../../app/lib/hudhud-public-scene-topics";
 import {moderateHudHudPublicImages} from "./hudhud-family-image-moderation.ts";
 import type {ImageSearchResult} from "./one-muslim-image-search";
 
@@ -40,6 +41,8 @@ const clean=(text:unknown)=>typeof text==="string"?
  .replace(/\s+/g," ").trim().slice(0,180):"";
 const unsuitable=/\b(?:horror|scary|monster|demon|devil|nightmare|war|battle|shoot|kill|death|gore|blood|injury|sexy|nude|bikini|lingerie|adult|erotic|anime|meme|prank|fail|reaction|celebrity lookalike)\b/i;
 function safeMotion(item:HudHudPublicMotion,subject:string):boolean{
+ const exactBird=hudHudNamedBirdCaption(subject);
+ if(exactBird&&!exactBird.test(item.title))return false;
  return Boolean(item.title&&item.credit&&!unsuitable.test(item.title+" "+item.credit)&&
   hudHudSourceMatchesSubject(item.title,subject)&&
   hudHudFamilyPhotoMetadataAllowed({title:item.title,source:item.source,
