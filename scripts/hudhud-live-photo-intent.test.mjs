@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {hudHudLivePhotoSubject,HUDHUD_FAST_PHOTO_MIN_VIEW_MS} from "../app/lib/hudhud-live-photo-intent.mjs";
+import {hudHudLivePhotoSubject,HUDHUD_FAST_PHOTO_MIN_VIEW_MS,hudHudPhotoHoldRemaining} from "../app/lib/hudhud-live-photo-intent.mjs";
 const file=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 test("explicit photo speech exposes the subject before Search submits",()=>{
  for(const [utterance,subject] of [
@@ -44,4 +44,13 @@ test("speculative sources reuse the photo pipeline, a source-verified minimum fr
  assert.match(fast,/!hudHudFamilyPhotoMetadataAllowed\(photo\)/);
  assert.match(fast,/setTimeout\(\(\)=>\{if\(!canceled\)setActive\(\{subject,photo:approved\}\)\},remain\)/);
  assert.doesNotMatch(fast,/hudHudLivePhotoSubject\(line\?\.content/);
+});
+
+test("a fresh image remains up for its full viewing window, an older image can switch instantly",()=>{
+ const start=100000;
+ assert.equal(hudHudPhotoHoldRemaining(start,start+1000),HUDHUD_FAST_PHOTO_MIN_VIEW_MS-1000);
+ assert.equal(hudHudPhotoHoldRemaining(start,start+HUDHUD_FAST_PHOTO_MIN_VIEW_MS),0);
+ assert.equal(hudHudPhotoHoldRemaining(start,start+10000),0);
+ assert.equal(hudHudPhotoHoldRemaining(0,start),0);
+ assert.equal(hudHudPhotoHoldRemaining(start,start-100),HUDHUD_FAST_PHOTO_MIN_VIEW_MS);
 });

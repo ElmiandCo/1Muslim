@@ -2,7 +2,7 @@
 
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
-import {hudHudLivePhotoSubject,HUDHUD_FAST_PHOTO_MIN_VIEW_MS} from "../lib/hudhud-live-photo-intent.mjs";
+import {hudHudLivePhotoSubject,hudHudPhotoHoldRemaining} from "../lib/hudhud-live-photo-intent.mjs";
 import {prefetchHudHudTopicPhotos} from "./useHudHudTopicImages";
 import {hudHudPhotoIsRelevant} from "../lib/hudhud-media-relevance";
 import {hudHudFamilyPhotoMetadataAllowed,hudHudPhotoIsSuitableDisplayFormat} from "../lib/hudhud-family-visual-safety.ts";
@@ -75,8 +75,7 @@ export function useHudHudLiveVoicePhotos({
     if(canceled)return;
     // A freshly displayed photo stays visible for >=2.1 seconds even if
     // a newer voice request has already fetched the next picture.
-    const remain=Math.max(0,HUDHUD_FAST_PHOTO_MIN_VIEW_MS-
-     (Date.now()-lastVisiblePhoto.current.shownAt));
+    const remain=hudHudPhotoHoldRemaining(lastVisiblePhoto.current.shownAt);
     timer=setTimeout(()=>{if(!canceled)setActive({subject,photo:approved})},remain);
    }).catch(()=>{/* Keep the current frame if sources fail. */});
   },110);

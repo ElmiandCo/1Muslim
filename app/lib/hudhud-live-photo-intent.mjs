@@ -26,3 +26,9 @@ export function hudHudLivePhotoSubject(raw){
  return subject;
 }
 export const HUDHUD_FAST_PHOTO_MIN_VIEW_MS=2100;
+
+/** Remaining minimum display time for the LAST image actually seen. */
+export function hudHudPhotoHoldRemaining(shownAt,now=Date.now()){
+ if(!Number.isFinite(shownAt)||shownAt<=0)return 0;
+ return Math.max(0,HUDHUD_FAST_PHOTO_MIN_VIEW_MS-Math.max(0,now-shownAt));
+}
