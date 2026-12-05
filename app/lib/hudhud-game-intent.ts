@@ -46,9 +46,11 @@ export function isHudHudGameLaunchRequest(raw:string):boolean{
  // The user has requested that a generic play request open the ONE available
  // game; "play music", "play Qur'an" and a specific unrelated title are not
  // game launch commands. The object must be game, something, or the brand.
- const object=String.raw`(?:(?:(?:a|an|the|some|any|our|your|this|that|one|another)\s+)?(?:video\s+)?games?\b|something\b(?:\s+(?:fun|interactive|with\s+(?:me|you|us)))?|(?:${namedGame})\b)`;
- const verb=String.raw`(?:open(?:\s+up)?|launch|start(?:\s+up)?|load(?:\s+up)?|play|try|enter|run|pull\s+up|bring\s+up|show\s+me)`;
- if(new RegExp(String.raw`\b${verb}\s+${object}`).test(text))return true;
+ const gameObject=String.raw`(?:(?:(?:a|an|the|some|any|our|your|this|that|one|another)\s+)?(?:video\s+)?games?\b|(?:(?:the|our|a)\s+)?${namedGame}\b)`;
+ const playfulObject=String.raw`(?:${gameObject}|something\b(?:\s+(?:fun|interactive|with\s+(?:me|you|us)))?)`;
+ const gameVerb=String.raw`(?:open(?:\s+up)?|launch|start(?:\s+up)?|load(?:\s+up)?|enter|run|pull\s+up|bring\s+up|show\s+me)`;
+ if(new RegExp(String.raw`\b${gameVerb}\s+${gameObject}`).test(text)||
+    new RegExp(String.raw`\b(?:play|playing|try)\s+${playfulObject}`).test(text))return true;
  if(new RegExp(String.raw`\b(?:take|bring|send)\s+me\s+(?:to|into)\s+(?:(?:the|our|a)\s+)?(?:games?\b|${namedGame})`).test(text))return true;
 
  // "Let's play", "Can I play?", "I wanna play" and "Let me play"
