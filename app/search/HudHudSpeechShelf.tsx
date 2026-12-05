@@ -1,9 +1,9 @@
 "use client";
 
-import {useRef,useState,type CSSProperties,type ReactNode,type PointerEvent as ReactPointerEvent,type TouchEvent as ReactTouchEvent,type KeyboardEvent as ReactKeyboardEvent} from "react";
+import {useEffect,useRef,useState,type RefObject,type CSSProperties,type ReactNode,type PointerEvent as ReactPointerEvent,type TouchEvent as ReactTouchEvent,type KeyboardEvent as ReactKeyboardEvent} from "react";
 import {hudHudSpeechShelfNext,hudHudSpeechShelfHeight,type HudHudShelfMode} from "../lib/hudhud-speech-shelf.mjs";
 
-type Props={children:ReactNode;onReviewSwipe?:(direction:number)=>void};
+type Props={children:ReactNode;historyRef:RefObject<HTMLElement|null>;onReviewSwipe?:(direction:number)=>void};
 type Grip={id:number;startY:number;startHeight:number;parentHeight:number;from:HudHudShelfMode};
 type Touch={x:number;y:number;scrollTop:number;from:HudHudShelfMode};
 
@@ -11,11 +11,23 @@ type Touch={x:number;y:number;scrollTop:number;from:HudHudShelfMode};
  * It moves only inside the Command Center speech viewport. The photo,
  * prices, mic, composer, and the Command Center itself never shift.
  */
-export default function HudHudSpeechShelf({children,onReviewSwipe}:Props){
+export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Props){
  const [mode,setMode]=useState<HudHudShelfMode>("half");
  const [dragHeight,setDragHeight]=useState<number|null>(null);
  const grip=useRef<Grip|null>(null);
  const touch=useRef<Touch|null>(null);
+ // The existing history DOM node remains the ONLY scroll owner.
+ // Reset it to the newest complete message when the sheet changes detents,
+ // preventing a partially scrolled bubble from reopening underneath the grip.
+ useEffect(()=>{
+  const scroller=historyRef.current;
+  if(!scroller)return;
+  scroller.scrollTop=0;
+  const frame=window.requestAnimationFrame(()=>{
+   scroller.scrollTo({top:0,behavior:"instant"});
+  });
+  return()=>window.cancelAnimationFrame(frame);
+ },[mode,historyRef]);
  const move=(deltaY:number)=>setMode(current=>hudHudSpeechShelfNext(current,deltaY));
  const pointerDown=(event:ReactPointerEvent<HTMLDivElement>)=>{
   if(event.pointerType==="mouse"&&event.button!==0)return;
@@ -48,8 +60,7 @@ export default function HudHudSpeechShelf({children,onReviewSwipe}:Props){
   // The grip owns its pointer gesture; do not process it twice via touch.
   if(target instanceof Element&&target.closest(".shcSpeechShelfGrip"))return;
   const first=event.touches[0];if(!first)return;
-  const history=event.currentTarget.querySelector<HTMLElement>(".shcSpeechHistory");
-  touch.current={x:first.clientX,y:first.clientY,scrollTop:history?.scrollTop||0,from:mode};
+  touch.current={x:first.clientX,y:first.clientY,scrollTop:historyRef.current?.scrollTop||0,from:mode};
  };
  const touchEnd=(event:ReactTouchEvent<HTMLElement>)=>{
   const first=touch.current,point=event.changedTouches[0];touch.current=null;
