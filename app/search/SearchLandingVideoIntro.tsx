@@ -21,6 +21,8 @@ export default function SearchLandingVideoIntro({permissionReady=true,onComplete
   finished.current=true;
   video.current?.pause();
   setPhase("done");
+  // Preserve the existing speaker-tip handoff, now AFTER a real completed story.
+  window.dispatchEvent(new Event("1muslim:landing-film-finished"));
   complete.current?.();
  },[]);
 
