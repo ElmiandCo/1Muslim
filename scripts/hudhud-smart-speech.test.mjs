@@ -203,7 +203,7 @@ test("brief social voice turns use the existing quiet chat lane without public i
 test("thinking noises, uncertain clauses, controls, private data and requests stay out of social chat",()=>{
  for(const utterance of [
   "mm-hmm","okay","uh huh","wait wait","stop right there",
-  "I earned","I earned a","I learned I","I was watching a video",
+  "I earned","I earned a","I learned I","I played soccer in","I was watching a video",
   "I got a certificate but","Show me a kite","I got my password",
   "Are you listening?"
  ]){
