@@ -272,13 +272,18 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
   };
  },[voiceOn]);
  useEffect(()=>()=>{++epoch.current;player.current?.dispose()},[]);
+ // Reuse the ONE existing microphone for the extra blank touch surface.
+ const activateCommandMic=()=>{
+  if(speaking||storyboard?.playing)stop();
+  dictation.toggle();
+ };
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
   <SearchHudHudCardStack line={line} freeLimitReached={freeLimitReached} privateConversation={isPersonalChat} question={!isPersonalChat&&(line||thinking||error)?visualQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
     speaking={speaking} preparing={thinking} playbackPaused={paused}
     listening={dictation.active} liveTranscript={dictation.caption.visible?dictation.caption.text:""} heardText={activeVoice?.text||""} introPermissionReady={dictation.permissionResolved}
     liveSecondWait={dictation.caption.secondWait}
     speakerOn={voiceOn} onSpeakerToggle={onSpeakerToggle} onMessengerMicrophone={dictation.toggle}
-    onCommandCenterTap={()=>{if(speaking||storyboard?.playing)stop();dictation.toggle()}}
+    onCommandCenterTap={activateCommandMic}
     forceCommandCenter allowCardDrag={false}
     editorial onPause={toggle} onStopForReset={stop} onReset={()=>{
      stop();lastLine.current=null;pendingAssistantOffer.current=null;setLine(null);setStoryboard(null);
@@ -297,7 +302,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
     visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar}
     onDescribeMedia={summary=>{if(voiceOn){const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));void voice.play(summary)}}}
     onIdlePhotoQuery={topic=>setVoiceRequest({text:topic,id:++voiceSequence.current,origin:requestId,kind:"search"})}
-    introText="As-salamu alaykum! Hey, good to have you here. I'm HudHud. What's on your mind today?"/>
+    introText="Hello! As-salamu alaykum! Hey, good to have you here. I'm HudHud. What's on your mind today?"/>
   <div className="dsGuestLiveVoice" role="group" aria-label="HudHud live speech input">
    <button type="button" className={"dsGuestLiveMic"+(dictation.active?" isListening":"")}
     onClick={dictation.toggle} aria-pressed={dictation.active}
@@ -307,6 +312,10 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
    </button>
    {dictation.status&&<span className="dsGuestLiveVoiceStatus" role="status">{dictation.status}</span>}
   </div>
+  {!line&&!thinking&&!error&&!dictation.active&&
+   <button type="button" className="dsGuestExtendedTalkSurface"
+    aria-label="Tap the lower HudHud area to enable the microphone"
+    title="Tap here to talk" onClick={activateCommandMic}/>}
   {thinking&&<p className="dsGuestStatus" role="status">HudHud is finding your answer…</p>}
   {error&&<p className="dsGuestStatus dsGuestError" role="alert">{error}</p>}
   {line&&<details className="dsGuestSources">

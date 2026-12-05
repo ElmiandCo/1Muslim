@@ -1390,7 +1390,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
        const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));player.prime();
        playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index,sceneIndex);
      }}
-     introText="As-salamu alaykum. I'm HudHud. Welcome back. What can I help you explore today?"/>}
+     introText="Hello! As-salamu alaykum. I'm HudHud. Welcome back. What can I help you explore today?"/>}
    {/* The overlapping two-card presenter is the default answer experience.
        Keep the authoritative complete answer, evidence and media mounted for
        voice synchronization and screen readers; expose it on request instead

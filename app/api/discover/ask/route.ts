@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(()=>null);
     const message = typeof body?.message==="string" ? body.message.trim() : "";
     const query = typeof body?.query==="string" ? body.query.trim().slice(0,90) : "";
-    const responseLanguage: "en"|"ar"|"auto" = body?.responseLanguage==="ar"?"ar":body?.responseLanguage==="en"?"en":"auto";
+    const responseLanguage: "en"|"ar"|"auto" = body?.responseLanguage==="ar"?"ar":body?.responseLanguage==="auto"?"auto":"en";
     if (message.length<1 || message.length>1800 || (message.match(/\S+/gu)?.length||0)>260) return asResponse({ error: "Enter a question of at most 260 words and 1800 characters." }, 400);
     const history: Array<{role:"user"|"assistant";content:string}> = Array.isArray(body?.history)
       ? body.history.slice(-6).filter((item:unknown):item is {role:"user"|"assistant";content:string}=>{

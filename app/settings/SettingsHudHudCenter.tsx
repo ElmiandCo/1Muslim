@@ -16,7 +16,7 @@ export default function SettingsHudHudCenter(){
  const [error,setError]=useState("");
  const [status,setStatus]=useState("");
  const [search,setSearch]=useState("");
- const [language,setLanguage]=useState<HudHudLanguage>("auto");
+ const [language,setLanguage]=useState<HudHudLanguage>("en");
  useEffect(()=>{const sync=()=>setLanguage(hudHudLanguage());sync();window.addEventListener(HUDHUD_LANGUAGE_EVENT,sync);window.addEventListener("storage",sync);return()=>{window.removeEventListener(HUDHUD_LANGUAGE_EVENT,sync);window.removeEventListener("storage",sync)}},[]);
  useEffect(()=>{
   let active=true;

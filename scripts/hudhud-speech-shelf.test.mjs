@@ -27,7 +27,8 @@ test("history is a shelf only inside docked HudHud, not a duplicate history or n
  assert.match(card,/dockedCommand&&editorial&&speechHistory\.length>0&&<HudHudSpeechShelf/);
  assert.match(card,/historyRef=\{speechHistoryScroll\}/);
  assert.match(card,/!\(dockedCommand&&editorial\)&&speechHistoryContent/);
- assert.match(card,/\.shcSpeechShelf,\.shcMessengerComposer/);
+ assert.match(card,/\.shcSpeechShelf,\.shcCommandResizeHandle/);
+ assert.doesNotMatch(card,/\.shcSpeechShelf,\.shcMessengerComposer/);
  assert.match(shelf,/onTouchStart=\{touchStart\}/);
  assert.match(shelf,/onTouchEnd=\{touchEnd\}/);
  assert.match(shelf,/onPointerMove=\{pointerMove\}/);

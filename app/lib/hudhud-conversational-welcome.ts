@@ -25,7 +25,8 @@ export function hudHudConversationalWelcome(name:string,lastVisitAt:number|null,
  const greeting=day%3===0?
   "As-salamu alaykum wa rahmatullahi wa barakatuh":
   "As-salamu alaykum";
- const prefix=greeting+(first?", "+first:"")+".";
+ // First spoken words are English; keep the signature Islamic greeting.
+ const prefix="Hello! "+greeting+(first?", "+first:"")+".";
  const absence=hudHudElapsedWelcome(lastVisitAt,now);
  // Variation is stable for one visit but changes across days and people.
  // There is no repeated "we improved our voice" marketing script.
