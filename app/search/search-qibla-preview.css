@@ -1,0 +1,118 @@
+/* Preview only: show the existing live ProfileQiblaCompass in HudHud's
+   ONE established top-media stage. Nothing on the normal home is changed. */
+.smhPage.smhEditorialFit .shcStableRoot[data-direction-preview="qibla"][data-card-drag-enabled="false"][data-docked-command="true"],
+.smhPage.smhEditorialFit .shcStableRoot[data-direction-preview="compass"][data-card-drag-enabled="false"][data-docked-command="true"]{
+ height:clamp(394px,53svh,520px)!important;
+ --shc-static-bottom:74px!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-direction-preview="qibla"][data-card-drag-enabled="false"][data-docked-command="true"]>.shcStack>.shcPhotoEntrance,
+.smhPage.smhEditorialFit .shcStableRoot[data-direction-preview="compass"][data-card-drag-enabled="false"][data-docked-command="true"]>.shcStack>.shcPhotoEntrance{
+ opacity:1!important;visibility:visible!important;pointer-events:auto!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-direction-preview]:not([data-direction-preview="none"]) .shcPhotoFloat{
+ box-shadow:none!important;background:#f9fbfe!important;overflow:hidden!important;
+ border:1px solid #c9dced;border-radius:23px!important;animation:none!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-direction-preview]:not([data-direction-preview="none"]) .shcPhotoFloat::after{display:none!important}
+.smhPage.smhEditorialFit .shcStableRoot[data-direction-preview]:not([data-direction-preview="none"]) .qcnRoot.qcnEmbedded{
+ --qcn-color:#347cc4;--qcn-ring:#a9c9ed;--qcn-ink:#203c51;
+ width:100%;height:100%;max-height:100%;margin:0!important;
+ padding:10px 12px 9px!important;border:none!important;border-radius:22px!important;
+ box-shadow:none!important;background:linear-gradient(160deg,#fff,#f1f7ff)!important;
+ /* Fixed rows prevent the compass, its direction, and the heading from
+    overlapping on small iPhones. Removing the 3 telemetry cards gives the
+    circular live dial its entire central region. */
+ display:grid!important;grid-template-rows:auto auto minmax(0,1fr) auto auto;
+ align-content:stretch;justify-items:stretch;
+ gap:5px!important;animation:none!important;overflow-y:auto;overscroll-behavior:contain;
+ -webkit-overflow-scrolling:touch;touch-action:pan-y;
+}
+.qcnEmbedded .qcnHeader{flex-shrink:0;align-items:center}
+.qcnEmbedded .qcnHeader h3{font-size:clamp(18px,3vw,21px)!important;letter-spacing:-.03em;margin:3px 0 0}
+.qcnEmbedded .qcnHeader p{font-size:10px}
+.qcnEmbedded .qcnKicker{font-size:8px;letter-spacing:.12em}
+.qcnEmbedded .qcnStatusRow{margin:3px 0 0;gap:5px}
+.qcnEmbedded .qcnLivePill{font-size:7px;letter-spacing:.06em;padding:3px 6px}
+.qcnEmbedded .qcnLocationPill{font-size:8px}
+/* One inert compass image: all permission and navigation controls belong
+   to Location / Compass / Prayer times in the separate lower button row. */
+.qcnEmbedded .qcnCompassWrap{
+ container-type:size;min-height:0;min-width:0;margin:0 auto;width:100%;height:100%;
+ display:grid;place-items:center;overflow:hidden;isolation:isolate;
+}
+.qcnEmbedded .qcnCompassDisplay{
+ width:min(100%,26svh,265px)!important;max-width:100%!important;
+ max-height:100%;aspect-ratio:1;cursor:default!important;pointer-events:none!important;
+ border:0;background:transparent;
+ filter:drop-shadow(0 4px 11px rgba(45,89,136,.11));
+ animation:none!important;transition:none!important;
+}
+@supports(width:1cqh){
+ .qcnEmbedded .qcnCompassDisplay{width:min(100%,96cqh,300px)!important}
+}
+.qcnEmbedded .qcnForward{bottom:26%;font-size:6.5px}
+/* Direction is read-only text, not a row of decorative "buttons".
+   Keep it outside the dial and reserve a dedicated grid row. */
+.qcnEmbedded .qcnGuidance{
+ position:relative;z-index:1;min-height:0;max-width:100%;
+ margin:0 auto;gap:3px;text-align:center;align-self:end;
+}
+.qcnEmbedded .qcnInstructionTag{font-size:8px;letter-spacing:.12em}
+.qcnEmbedded .qcnInstruction{
+ font-size:clamp(14px,3.4vw,18px)!important;line-height:1.25;
+ letter-spacing:-.025em;white-space:normal;
+}
+.qcnEmbedded .qcnGuidance p{display:none}
+.qcnEmbedded .qcnEmbeddedBearing{
+ width:100%;margin:0!important;padding:0 2px 2px;
+ color:#607a94;font-size:clamp(10px,2.4vw,12px);
+ text-align:center;line-height:1.25;letter-spacing:.025em;font-weight:650;
+ font-variant-numeric:tabular-nums;
+}
+.qcnEmbedded .qcnCockpit,.qcnEmbedded .qcnControls{display:none!important}
+.qcnEmbedded .qcnAlert{font-size:10px;padding:6px 7px;margin:3px 0}
+.qcnEmbedded .qcnDetails{font-size:10px;margin:3px 0 0;padding-top:4px}
+.smhPage.smhEditorialFit .shcStableRoot .shcDirectionActions{
+ grid-template-columns:repeat(3,minmax(0,1fr))!important;
+ gap:clamp(5px,1vw,11px)!important;align-items:stretch!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot .shcDirectionActions .shcDirectionAction{
+ display:flex!important;align-items:center;justify-content:center;gap:6px;
+ width:100%;height:100%;min-height:60px;padding:6px 7px;
+ min-width:0;border:1px solid #c3d8ed;border-radius:15px;
+ font:inherit;font-size:clamp(10px,2.7vw,14px);font-weight:750;
+ line-height:1.1;color:#173c63;text-decoration:none;white-space:nowrap;
+ background:linear-gradient(145deg,#fff,#f6fbff);
+ box-shadow:0 1px 5px rgba(33,81,132,.05);cursor:pointer;
+ transition:background-color .2s ease,transform .2s ease;
+ pointer-events:auto!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot .shcDirectionActions .shcDirectionAction:first-child{
+ background:#e7f4ff;border-color:#9ec6ef;
+}
+.smhPage.smhEditorialFit .shcStableRoot .shcDirectionActions .shcDirectionAction>span{
+ color:#2777c6;font-size:clamp(14px,4vw,21px);line-height:1;flex-shrink:0;
+}
+.smhPage.smhEditorialFit .shcStableRoot .shcDirectionActions .shcDirectionAction:hover{
+ background:#e9f5ff;transform:translateY(-1px);
+}
+.smhPage.smhEditorialFit .shcStableRoot .shcDirectionActions .shcDirectionAction:focus-visible{
+ outline:3px solid #347cc4;outline-offset:2px;
+}
+@media(max-width:420px){
+ .smhPage.smhEditorialFit .shcStableRoot[data-direction-preview="qibla"][data-docked-command="true"],
+ .smhPage.smhEditorialFit .shcStableRoot[data-direction-preview="compass"][data-docked-command="true"]{
+  height:clamp(370px,50svh,455px)!important;
+ }
+ .qcnEmbedded .qcnCompassDisplay{width:min(100%,25svh,244px)!important}
+ @supports(width:1cqh){
+  .qcnEmbedded .qcnCompassDisplay{width:min(100%,96cqh,300px)!important}
+ }
+ .qcnEmbedded.qcnRoot{padding:9px 11px!important}
+ .smhPage.smhEditorialFit .shcStableRoot .shcDirectionActions .shcDirectionAction{
+  font-size:10px;gap:4px;padding:5px 3px;
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ .smhPage.smhEditorialFit .shcStableRoot .shcDirectionActions .shcDirectionAction{transition:none!important}
+}
