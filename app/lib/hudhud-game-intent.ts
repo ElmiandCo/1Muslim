@@ -50,7 +50,8 @@ export function isHudHudGameLaunchRequest(raw:string):boolean{
  const playfulObject=String.raw`(?:${gameObject}|something\b(?:\s+(?:fun|interactive|with\s+(?:me|you|us)))?)`;
  const gameVerb=String.raw`(?:open(?:\s+up)?|launch|start(?:\s+up)?|load(?:\s+up)?|enter|run|pull\s+up|bring\s+up|show\s+me)`;
  if(new RegExp(String.raw`\b${gameVerb}\s+${gameObject}`).test(text)||
-    new RegExp(String.raw`\b(?:play|playing|try)\s+${playfulObject}`).test(text))return true;
+    new RegExp(String.raw`\b(?:play|try)\s+${playfulObject}`).test(text)||
+    new RegExp(String.raw`\b(?:i|we)\s+(?:feel\s+like|would\s+like\s+to|want\s+to)\s+playing\s+${playfulObject}`).test(text))return true;
  if(new RegExp(String.raw`\b(?:take|bring|send)\s+me\s+(?:to|into)\s+(?:(?:the|our|a)\s+)?(?:games?\b|${namedGame})`).test(text))return true;
 
  // "Let's play", "Can I play?", "I wanna play" and "Let me play"
