@@ -27,7 +27,7 @@ import {hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
 import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
 import {hudHudPhotoMatchesSpokenCue,hudHudSpokenCueAtChar} from "../lib/hudhud-spoken-photo-sync";
 import {hudHudPhotoIsRelevant} from "../lib/hudhud-media-relevance";
-import {hudHudConversationNeedsNoWebPhotos,hudHudFamilyPhotoMetadataAllowed} from "../lib/hudhud-family-visual-safety.ts";
+import {hudHudConversationNeedsNoWebPhotos,hudHudFamilyPhotoMetadataAllowed,hudHudPhotoIsSuitableDisplayFormat} from "../lib/hudhud-family-visual-safety.ts";
 import {hudHudPublicPersonMention,hudHudPublicPersonCaptionMatches} from "../lib/hudhud-live-followup";
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
@@ -421,7 +421,7 @@ export default function SearchHudHudCardStack({
     if(!active||controller.signal.aborted)return;
     const photo=payload?.results?.find(item=>
      hudHudPublicPersonCaptionMatches(item.title,livePerson)&&
-     hudHudFamilyPhotoMetadataAllowed(item)&&
+     hudHudFamilyPhotoMetadataAllowed(item)&&hudHudPhotoIsSuitableDisplayFormat(item,question)&&
      Boolean(safeGalleryUrl(item.imageUrl)&&safeGalleryUrl(item.pageUrl)))||null;
     setPersonPreview({subject:livePerson,photo});
    }).catch(()=>{/* Keep the existing image if an upstream lookup fails. */});
@@ -531,7 +531,7 @@ export default function SearchHudHudCardStack({
  const multiKeywordSpeech=keywordCues.length>1;
  // Unrelated image-provider thumbnails cannot suppress an exact named title.
  const usablePrimaryImageCount=!hudHudConversationNeedsNoWebPhotos(question)?(line?.images||[]).filter(image=>
-  hudHudFamilyPhotoMetadataAllowed(image)&&hudHudPhotoIsRelevant(image.title,question,"")).length:0;
+  hudHudFamilyPhotoMetadataAllowed(image)&&hudHudPhotoIsSuitableDisplayFormat(image,question)&&hudHudPhotoIsRelevant(image.title,question,"")).length:0;
  // A three-photo initial response must NOT suppress gathering more verified
  // choices. Narration may use up to eight unique relevant photos per search.
  const hasMatchingPrimaryImage=usablePrimaryImageCount>=8;
@@ -542,7 +542,7 @@ export default function SearchHudHudCardStack({
  // Use the exact source-backed image from the already running topic search
  // as soon as it resolves, without waiting for the AI narration response.
  const pendingPhoto=preparing&&!requestedVerseKey&&!hudHudConversationNeedsNoWebPhotos(question)?topicImages.find(photo=>
-  hudHudFamilyPhotoMetadataAllowed(photo)&&hudHudPhotoIsRelevant(photo.title,question,"")&&safeGalleryUrl(photo.imageUrl))||null:null;
+  hudHudFamilyPhotoMetadataAllowed(photo)&&hudHudPhotoIsSuitableDisplayFormat(photo,question)&&hudHudPhotoIsRelevant(photo.title,question,"")&&safeGalleryUrl(photo.imageUrl))||null:null;
  const presentationVisible=hasReply&&!showingMembership&&!quickPersonActive&&!pendingPhoto;
  const queryVerseVisible=Boolean(requestedVerseKey&&homeVerse?.key===requestedVerseKey&&editorial&&!allowCardDrag);
  useEffect(()=>{setGalleryPage(0);setPromotedPhoto(null)},[question,line]);
@@ -574,7 +574,7 @@ export default function SearchHudHudCardStack({
    const relevant=hudHudPhotoIsRelevant(image.title,question,"")||
     keywordCues.some(cue=>hudHudPhotoMatchesSpokenCue(image.title,cue))||
     scenes.some(part=>hudHudPhotoIsRelevant(image.title,question,part.narration));
-   if(!src||!page||!hudHudFamilyPhotoMetadataAllowed(image)||
+   if(!src||!page||!hudHudFamilyPhotoMetadataAllowed(image)||!hudHudPhotoIsSuitableDisplayFormat(image,question)||
     seen.has(src)||!image.title?.trim()||!relevant)return false;
    seen.add(src);return true;
   });

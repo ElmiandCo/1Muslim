@@ -6,7 +6,7 @@ import {planHudHudMedia} from "../lib/hudhud-media-director";
 import {hudHudApprovedPlaceVisual,hudHudCuratedPlacePhotos} from "../lib/hudhud-visual-places";
 import {hudHudPhotoIsRelevant,hudHudSourceMatchesSubject} from "../lib/hudhud-media-relevance";
 import {safeGalleryUrl} from "./search-home-gallery-data";
-import {hudHudConversationNeedsNoWebPhotos,hudHudFamilyPhotoMetadataAllowed} from "../lib/hudhud-family-visual-safety.ts";
+import {hudHudConversationNeedsNoWebPhotos,hudHudFamilyPhotoMetadataAllowed,hudHudPhotoIsSuitableDisplayFormat} from "../lib/hudhud-family-visual-safety.ts";
 import {useHomeSourcedPhotos} from "./hudhud-home-sourced-photos";
 import {rankHudHudImageResults} from "../../lib/server/hudhud-image-rank";
 import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "../lib/hudhud-public-scene-topics";
@@ -60,7 +60,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  const visibleSearchResults=useHomeSourcedPhotos(question);
  const shared=useMemo(()=>visibleSearchResults.filter(photo=>{
   const url=safeGalleryUrl(photo.thumbnailUrl)||safeGalleryUrl(photo.imageUrl);
-  return Boolean(!blockedMedia&&!noWebPhotos&&hudHudFamilyPhotoMetadataAllowed(photo)&&url&&safeGalleryUrl(photo.pageUrl)&&
+  return Boolean(!blockedMedia&&!noWebPhotos&&hudHudFamilyPhotoMetadataAllowed(photo)&&hudHudPhotoIsSuitableDisplayFormat(photo,question)&&url&&safeGalleryUrl(photo.pageUrl)&&
    hudHudPhotoIsRelevant(photo.title,question,answer)&&
    hudHudApprovedPlaceVisual(url,question,answer,photo.pageUrl));
  }),[visibleSearchResults,question,answer,blockedMedia,noWebPhotos]);
@@ -153,7 +153,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  const seen=new Set<string>();
  return combined.filter(photo=>{
   const identity=hudHudPhotoAssetKey(photo.imageUrl);
-  if(noWebPhotos||!hudHudFamilyPhotoMetadataAllowed(photo)||seen.has(identity))return false;
+  if(noWebPhotos||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,question)||seen.has(identity))return false;
   seen.add(identity);return true;
  }).slice(0,Math.max(1,imageLimit));
 }
