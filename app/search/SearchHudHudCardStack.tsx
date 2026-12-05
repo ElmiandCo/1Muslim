@@ -12,6 +12,7 @@ import {hudHudMessengerCaptionWords} from "../lib/hudhud-messenger-caption-trail
 import {hudHudMessengerSpokenWords} from "../lib/hudhud-messenger-spoken-words";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import HudHudMessengerComposer from "./HudHudMessengerComposer";
+import HudHudSpeechShelf from "./HudHudSpeechShelf";
 import HudHudInCardGame from "./HudHudInCardGame";
 import HudHudGameControls from "../components/HudHudGameControls";
 import {HUDHUD_GAME_OPEN_EVENT,isHudHudGameLaunchRequest} from "../lib/hudhud-game-intent";
@@ -66,6 +67,7 @@ import "./search-qibla-preview.css";
 const hudHudHeadingCardinal=(degrees:number)=>
  ["N","NE","E","SE","S","SW","W","NW"][Math.round((((degrees%360)+360)%360)/45)%8];
 import "./search-hudhud-tight-photo-pricing.css";
+import "./search-hudhud-speech-shelf.css";
 
 type Props={
   line?:HudHudLine|null;
@@ -1197,6 +1199,20 @@ export default function SearchHudHudCardStack({
  const verseSpokenChars=dockVerse&&scene?.kind==="verse"&&scene.verse.key===dockVerse.key&&
   (storyboard?.playing||playbackPaused||speaking)
   ?Math.max(0,Math.min(dockVerse.english.length,storyboard?.activeChar??0)):0;
+ const speechHistoryContent=(speechHistory.length>0?(
+       <section className="shcSpeechHistory" ref={speechHistoryScroll} role="log"
+         aria-live="off" aria-label="Previous words, newest first. Scroll down or swipe sideways to review.">
+         <p className="shcSpeechHistoryHint">Earlier speech · scroll down or swipe sideways to review</p>
+         {speechHistory.slice().reverse().map(entry=>
+          <article key={entry.id} className="shcSpeechHistoryEntry"
+           data-messenger-speaker={entry.speaker} data-speech-history-entry="true" tabIndex={0}
+           aria-label={(entry.speaker==="user"?"You":"HudHud")+" at "+new Date(entry.at).toLocaleTimeString()}>
+           {entry.pauseBeforeMs>0&&<span className="shcSpeechPause">{hudHudSpeechPauseLabel(entry.pauseBeforeMs)}</span>}
+           <small>{entry.speaker==="user"?"You":"HudHud"} · <time dateTime={new Date(entry.at).toISOString()}>{new Date(entry.at).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}</time></small>
+           <p dir="auto">{entry.text}</p>
+          </article>)}
+        </section>
+       ):null);
  const voiceCard=(
  <div key="tier-copy" className="shcVoiceEntrance" style={allowCardDrag?drag.style("text"):undefined} data-card-dragged={allowCardDrag&&drag.moved("text")?"true":"false"} data-card-dragging={drag.dragging==="text"?"true":"false"} data-card-landing={drag.landing.text||"none"} onPointerDownCapture={allowCardDrag?()=>drag.setFront("text"):undefined}>
     <div className="shcVoiceFloat" data-mic-bounce={micBounce?"true":"false"} data-tap-to-speak={onCommandCenterTap||onMessengerMicrophone?"true":"false"}
@@ -1206,7 +1222,7 @@ export default function SearchHudHudCardStack({
      onClick={event=>{
       if(!(onMessengerMicrophone||onCommandCenterTap))return;
       const target=event.target;
-      if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true],.shcSpeechHistory,.shcMessengerComposer,.shcCommandResizeHandle"))return;
+      if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true],.shcSpeechHistory,.shcSpeechShelf,.shcMessengerComposer,.shcCommandResizeHandle"))return;
       event.stopPropagation();togglePanelMicrophone(true);
      }}
      onKeyDown={event=>{
@@ -1229,7 +1245,7 @@ export default function SearchHudHudCardStack({
      {welcomeActive&&welcomeText&&!hasReply&&!commandCenter?<div className="shcVoiceCopy shcWelcomeCopy" aria-live="polite">
        <p><mark>{welcomeText.slice(0,Math.min(welcomeText.length,welcomeChars))}</mark><span>{welcomeText.slice(Math.min(welcomeText.length,welcomeChars),Math.min(welcomeText.length,Math.max(12,welcomeChars+32)))}</span></p>
       </div>:
-      commandCenter?<div className="shcVoiceCopy shcCommandCopy" ref={commandScroll}
+      commandCenter?<div className="shcSpeechWindow" data-speech-shelf={dockedCommand&&editorial?"true":"false"}><div className="shcVoiceCopy shcCommandCopy" ref={commandScroll}
         role="region" aria-label="HudHud key passages and complete written answer"
         aria-live="off" tabIndex={0}
         onWheel={readerInteracted}
@@ -1323,19 +1339,12 @@ export default function SearchHudHudCardStack({
         </p>
        </div>:idleCommand||freeLimitReached||!visibleCommandText.trim()?null:<p>{visibleCommandText}</p>)}
        </div>
-       {speechHistory.length>0&&<section className="shcSpeechHistory" ref={speechHistoryScroll} role="log"
-         aria-live="off" aria-label="Previous words, newest first. Scroll down or swipe sideways to review.">
-         <p className="shcSpeechHistoryHint">Earlier speech · scroll down or swipe sideways to review</p>
-         {speechHistory.slice().reverse().map(entry=>
-          <article key={entry.id} className="shcSpeechHistoryEntry"
-           data-messenger-speaker={entry.speaker} data-speech-history-entry="true" tabIndex={0}
-           aria-label={(entry.speaker==="user"?"You":"HudHud")+" at "+new Date(entry.at).toLocaleTimeString()}>
-           {entry.pauseBeforeMs>0&&<span className="shcSpeechPause">{hudHudSpeechPauseLabel(entry.pauseBeforeMs)}</span>}
-           <small>{entry.speaker==="user"?"You":"HudHud"} · <time dateTime={new Date(entry.at).toISOString()}>{new Date(entry.at).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}</time></small>
-           <p dir="auto">{entry.text}</p>
-          </article>)}
-        </section>}
-      </div>:
+       {!(dockedCommand&&editorial)&&speechHistoryContent}
+      </div>
+      {dockedCommand&&editorial&&speechHistory.length>0&&<HudHudSpeechShelf historyRef={speechHistoryScroll} onReviewSwipe={scrollSpeechReview}>
+       {speechHistoryContent}
+      </HudHudSpeechShelf>}
+     </div>:
       isAnswerMode?<div className="shcVoiceCopy shcSceneCopy">
        {preparing?<p>Finding a thoughtful answer for you…</p>:
         scene?.kind==="verse"?<div className="shcCitedScene">

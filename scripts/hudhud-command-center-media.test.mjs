@@ -8,7 +8,7 @@ test("After first submitted query the original membership speech card becomes a 
  assert.match(home,/const commandCenter=searchedBefore\|\|hasReply\|\|preparing\|\|Boolean\(question\.trim\(\)\)/);
  assert.match(home,/localStorage\.setItem\(firstSearchKey,"1"\)/);
  assert.match(home,/data-command-center=\{commandCenter\?"true":"false"\}/);
- assert.match(home,/commandCenter\?<div className="shcVoiceCopy shcCommandCopy"/);
+ assert.match(home,/commandCenter\?<div className="shcSpeechWindow"[^\n]*><div className="shcVoiceCopy shcCommandCopy"/);
  assert.match(home,/const commandText=\(preparing/);
  assert.match(home,/status=commandCenter\?"HudHud":/);
  assert.match(home,/shcTierChooser/,"membership buttons remain in original location");
