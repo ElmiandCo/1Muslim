@@ -1126,7 +1126,7 @@ export default function SearchHudHudCardStack({
  // The next non-color query releases it without changing any Home backdrop.
  const [heldColorCue,setHeldColorCue]=useState<HudHudColorCue|null>(null);
  useEffect(()=>{if(liveColorCue)setHeldColorCue(liveColorCue)},[liveColorCue]);
- useEffect(()=>{if(!privateConversation)setHeldColorCue(hudHudLiveColorCue(question))},[question,privateConversation]);
+ useEffect(()=>{setHeldColorCue(privateConversation?null:hudHudLiveColorCue(question))},[question,privateConversation]);
  useEffect(()=>{
   if(!commandCenter||!commandResizable||!commandScroll.current)return;
   const reader=commandScroll.current,overflow=Math.max(0,reader.scrollHeight-reader.clientHeight);
@@ -1486,7 +1486,7 @@ export default function SearchHudHudCardStack({
       </div>}
       </>}
      {/* Solid swatches live inside the clipped hero image, never as a page overlay. */}
-     {!directionMode&&!requestedVerseKey&&onIdlePhotoQuery&&
+     {!directionMode&&!privateConversation&&gamePhase==="off"&&!requestedVerseKey&&onIdlePhotoQuery&&
       <HudHudLiveColorStage cue={heldColorCue}
        onExplore={name=>onIdlePhotoQuery("Tell me about the color "+name)} />}
     </div>
