@@ -67,7 +67,7 @@ export function hudHudVoiceIntentPlan(raw){
   ORDINALS[name]!==undefined?[ORDINALS[name]]:[]));
  const kept=groups.map((chunk,index)=>({index,words:chunk,
   text:chunk.map(item=>item.text).join(" "),deleted:canceledNumbers.has(index)}));
- const tokens=kept.filter(group=>!group.deleted).flatMap(group=>group.words.map(w=>{
+ const tokens=kept.filter(group=>!group.deleted).flatMap(group=>group.words.filter(w=>tidy(w.text)).map(w=>{
   const importance=hudHudWordImportance(w.text);
   const base=hudHudWordHoldMs(w.text,w.index);
   // Non-keywords leave promptly. Confident subjects take 1–4 seconds;
@@ -97,6 +97,8 @@ export function hudHudVoiceApplySelectiveEdit(raw){
  const input=String(raw||"");
  const result=hudHudVoiceIntentPlan(input);
  if(!result.canceled.length)return input;
- const kept=result.groups.filter(group=>!group.deleted).map(group=>group.text).join(". ").trim();
+ const kept=result.groups.filter(group=>!group.deleted).map(group=>
+  group.text.replace(/^[^\p{L}\p{N}]+/gu,"").replace(/[^\p{L}\p{N}]+$/gu,"")
+   .replace(/\s+/gu," ").trim()).filter(Boolean).join("; ");
  return kept||input;
 }
