@@ -31,6 +31,7 @@ import {hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
 import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
 import {hudHudPhotoMatchesSpokenCue,hudHudSpokenCueAtChar} from "../lib/hudhud-spoken-photo-sync";
 import {hudHudPhotoIsRelevant} from "../lib/hudhud-media-relevance";
+import {hudHudFactualAnimalVisualSubject,hudHudFactualAnimalPhotoMatches} from "../lib/hudhud-factual-animal-photo";
 import {hudHudConversationNeedsNoWebPhotos,hudHudFamilyPhotoMetadataAllowed,hudHudPhotoIsSuitableDisplayFormat} from "../lib/hudhud-family-visual-safety.ts";
 import {hudHudPublicPersonMention,hudHudPublicPersonCaptionMatches} from "../lib/hudhud-live-followup";
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
@@ -603,19 +604,24 @@ export default function SearchHudHudCardStack({
  // earlier result prevent a bounded public topic-specific image fetch.
  const multiKeywordSpeech=keywordCues.length>1;
  // Unrelated image-provider thumbnails cannot suppress an exact named title.
+ const factualAnimal=hudHudFactualAnimalVisualSubject(question,line?.content||"");
+ const visualQuestion=factualAnimal||question;
  const usablePrimaryImageCount=!hudHudConversationNeedsNoWebPhotos(question)?(line?.images||[]).filter(image=>
-  hudHudFamilyPhotoMetadataAllowed(image)&&hudHudPhotoIsSuitableDisplayFormat(image,question)&&hudHudPhotoIsRelevant(image.title,question,"")).length:0;
+  hudHudFamilyPhotoMetadataAllowed(image)&&hudHudPhotoIsSuitableDisplayFormat(image,visualQuestion)&&
+  hudHudFactualAnimalPhotoMatches(image,question,line?.content||"")&&hudHudPhotoIsRelevant(image.title,visualQuestion,"")).length:0;
  // A three-photo initial response must NOT suppress gathering more verified
  // choices. Narration may use up to eight unique relevant photos per search.
  const hasMatchingPrimaryImage=usablePrimaryImageCount>=8;
- const topicImages=useHudHudTopicImages(privateConversation||requestedVerseKey?"private":question,
+ const topicImages=useHudHudTopicImages(privateConversation||requestedVerseKey?"private":visualQuestion,
   privateConversation||requestedVerseKey?"":line?.content||"",
   Boolean(privateConversation||requestedVerseKey)||hasMatchingPrimaryImage&&!hasSceneBeats&&!multiKeywordSpeech);
  // Never keep showing an unrelated idle photo for "invention of computers".
  // Use the exact source-backed image from the already running topic search
  // as soon as it resolves, without waiting for the AI narration response.
  const pendingPhoto=preparing&&!requestedVerseKey&&!hudHudConversationNeedsNoWebPhotos(question)?topicImages.find(photo=>
-  hudHudFamilyPhotoMetadataAllowed(photo)&&hudHudPhotoIsSuitableDisplayFormat(photo,question)&&hudHudPhotoIsRelevant(photo.title,question,"")&&safeGalleryUrl(photo.imageUrl))||null:null;
+  hudHudFamilyPhotoMetadataAllowed(photo)&&hudHudPhotoIsSuitableDisplayFormat(photo,visualQuestion)&&
+  hudHudFactualAnimalPhotoMatches(photo,question,line?.content||"")&&
+  hudHudPhotoIsRelevant(photo.title,visualQuestion,"")&&safeGalleryUrl(photo.imageUrl))||null:null;
  const presentationVisible=hasReply&&!showingMembership&&!quickPersonActive&&!pendingPhoto;
  const queryVerseVisible=Boolean(requestedVerseKey&&homeVerse?.key===requestedVerseKey&&editorial&&!allowCardDrag);
  useEffect(()=>{setGalleryPage(0);setPromotedPhoto(null)},[question,line]);
@@ -644,14 +650,15 @@ export default function SearchHudHudCardStack({
    const page=safeGalleryUrl(image.pageUrl);
    // A precise later beat may not occur in the first words of the full
    // overview. Validate its title against EACH bounded spoken passage.
-   const relevant=hudHudPhotoIsRelevant(image.title,question,"")||
+   const relevant=hudHudPhotoIsRelevant(image.title,visualQuestion,"")||
     keywordCues.some(cue=>hudHudPhotoMatchesSpokenCue(image.title,cue))||
-    scenes.some(part=>hudHudPhotoIsRelevant(image.title,question,part.narration));
-   if(!src||!page||!hudHudFamilyPhotoMetadataAllowed(image)||!hudHudPhotoIsSuitableDisplayFormat(image,question)||
+    scenes.some(part=>hudHudPhotoIsRelevant(image.title,visualQuestion,part.narration));
+   if(!src||!page||!hudHudFamilyPhotoMetadataAllowed(image)||!hudHudPhotoIsSuitableDisplayFormat(image,visualQuestion)||
+    !hudHudFactualAnimalPhotoMatches(image,question,line?.content||"")||
     seen.has(src)||!image.title?.trim()||!relevant)return false;
    seen.add(src);return true;
   });
- },[line?.images,topicImages,question,scenes,keywordCues,requestedVerseKey]);
+ },[line?.images,topicImages,question,visualQuestion,scenes,keywordCues,requestedVerseKey,line?.content]);
  // Each slide has its own source-caption-verified photograph. Never allow
  // the last manual swipe or an old generic result to override the next bullet.
  const scenePhotos=useMemo(()=>{
@@ -661,11 +668,11 @@ export default function SearchHudHudCardStack({
    const preferred=part.kind==="image"||part.kind==="image-expanded"?part.image:
     part.kind==="gallery"?part.images[0]:null;
    const selected=preferred&&sourceImages.some(item=>item.imageUrl===preferred.imageUrl)?
-    preferred:selectHudHudNarratedPhoto(sourceImages,beat,question,used);
+    preferred:selectHudHudNarratedPhoto(sourceImages,beat,visualQuestion,used);
    if(selected)used.add(selected.imageUrl);
    return selected;
   });
- },[scenes,sourceImages,question]);
+ },[scenes,sourceImages,visualQuestion]);
  // First-party TTS/storyboard tracks char offsets from browser speech
  // boundaries when available; its existing fallback is best-effort only.
  // Do not create more slides or audio for visual transitions.
@@ -738,7 +745,7 @@ export default function SearchHudHudCardStack({
  // must both agree; a missing exact image uses the neutral fallback stage.
  const directedUrl=requestedDirectedUrl&&directedSourceImage&&
   (activeCue?hudHudPhotoMatchesSpokenCue(directedSourceImage.title,activeCue):
-   !scene?.narration||hudHudPhotoIsRelevant(directedSourceImage.title,question,scene.narration))
+   !scene?.narration||hudHudPhotoIsRelevant(directedSourceImage.title,visualQuestion,scene.narration))
   ?requestedDirectedUrl:null;
  // The photo credit MUST follow the exact displayed director frame, not a
  // different answer/beat that happened to be in the Search image list.
