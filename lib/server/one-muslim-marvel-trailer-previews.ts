@@ -58,9 +58,15 @@ export async function searchMarvelOfficialTrailerPreviews(
    if(snippet?.channelId!==CHANNEL||typeof videoId!=="string"||
     !/^[a-zA-Z0-9_-]{11}$/.test(videoId)||
     typeof snippet.title!=="string")continue;
-   const title=snippet.title.replace(/&(?:amp|#38);/gi,"&").trim().slice(0,130);
+   const title=snippet.title.replace(/&(?:amp|#38);/gi,"&")
+    .replace(/&#(?:39|x27);/gi,"'").replace(/&quot;|&#34;/gi,'"')
+    .trim().slice(0,130);
+   // "Marvel's Iron Man | Official Reveal Trailer" may be a game
+   // announcement, not the live-action film. Require a film marker.
+   const ambiguousReveal=subject==="Iron Man"&&/\\breveal\\s+trailer\\b/i.test(title)&&
+    !/\\b(?:marvel studios|movie|film|theatrical|2008|iron man [23])\\b/i.test(title);
    if(!title.toLowerCase().includes(matchSubject)||!officialTrailer.test(title)||
-    badTitle.test(title)||titles.has(title.toLowerCase()))continue;
+    badTitle.test(title)||ambiguousReveal||titles.has(title.toLowerCase()))continue;
    const image=safe(snippet.thumbnails?.high?.url||snippet.thumbnails?.medium?.url);
    if(!image||!/(?:^|\.)ytimg\.com$/i.test(image.hostname)||
     !image.pathname.includes("/"+videoId+"/"))continue;
