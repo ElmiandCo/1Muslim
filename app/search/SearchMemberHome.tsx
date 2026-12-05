@@ -1168,6 +1168,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  };
  const toggleMic=()=>{
   if(listening){setPaused(true);stopRecognition();return}
+  // Safari occasionally leaves start() pending with no native onstart.
+  // A fresh deliberate tap must abandon that phantom recognizer and retry.
+  if(recognition.current)stopRecognition();
   micEnabledByTap.current=true;
   setLiveTranscript("");setPaused(false);
   // Safari requires SpeechRecognition.start() within the gesture, not
