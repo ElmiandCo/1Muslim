@@ -44,7 +44,8 @@ test("Allow or Cancel resolves native mic permission BEFORE the film starts",()=
  assert.match(member,/setMicPermission\("granted"\)/);
  assert.match(member,/setMicPermission\(name==="NotAllowedError"\|\|name==="PermissionDeniedError"\?"denied":"needs-tap"\)/);
  assert.match(member,/introPermissionReady=\{micPermission!=="checking"\|\|!autoMicEnabled\}/);
- assert.match(guestHook,/rec\.onstart=\(\)=>setPermissionResolved\(true\)/);
+ assert.match(guestHook,/rec\.onstart=\(\)=>\{/);
+ assert.match(guestHook,/setPermissionResolved\(true\);setActive\(true\);setStatus\("")/);
  assert.match(guestHook,/setPermissionResolved\(true\); \/\/ Native Cancel/);
  assert.match(guestHook,/navigator\.permissions\.query/);
  assert.match(guest,/introPermissionReady=\{dictation\.permissionResolved\}/);
