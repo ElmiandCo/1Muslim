@@ -83,7 +83,7 @@ test("the actually visible Search Home image shares the same director, never its
  assert.match(home,/hasReply\?\(manualPhoto\?photoUrl:directedUrl\|\|photoUrl\)/);
  assert.match(home,/previousPresentedUrl&&<img className="shcPresentPrevious"/);
  assert.match(home,/className=\{hasReply\?"shcPresentCurrent"/);
- assert.match(home,/onLoad=\{hasReply\?\(\)=>homePhotoReady\(imageUrl\):undefined\}/);
+ assert.match(home,/onLoad=\{\(\)=>\{[\s\S]*?if\(!presentationVisible\)fastPhoto\.onPhotoLoaded\(imageUrl\);\s*if\(hasReply\)homePhotoReady\(imageUrl\)/);
  assert.match(css,/shcPresentCurrent\[data-ready="true"\]\{/);
  assert.match(css,/animation:shcPhotoDirectorFade 1500ms/);
  assert.doesNotMatch(home,/setScenePhotoTick|setInterval\(\(\)=>setScenePhotoTick/);

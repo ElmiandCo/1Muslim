@@ -55,8 +55,8 @@ test("Idle Home uses curated cinematic originals, never low-resolution private s
  assert.match(home,/cycleIdlePhoto\(direction\)/);
  assert.match(home,/HOME_AMBIENT_PHOTOS\.map\(photo=>/);
  assert.doesNotMatch(home,/useHomeInterestReel\(/);
- assert.match(home,/const imageUrl=displayedPreview\?/);
- assert.match(home,/hasReply\?\(manualPhoto\?photoUrl:directedUrl\|\|photoUrl\):preparing&&question\.trim\(\)\?null:galleryPhoto\.imageUrl/);
+ assert.match(home,/const basePhotoUrl=displayedPreview\?/);
+ assert.match(home,/hasReply\?\(manualPhoto\?photoUrl:directedUrl\|\|photoUrl\):preparing&&question\.trim\(\)&&!rapidPhotoSubject\?null:galleryPhoto\.imageUrl/);
  assert.match(home,/if\(hasReply\|\|preparing\|\|speaking\|\|\(listening&&Boolean\(liveTranscript\.trim\(\)\)\)\|\|playbackPaused\)return/);
  assert.match(home,/Date\.now\(\)-lastIdleInteraction\.current<14000/);
  assert.match(home,/const onTouchEnd=\(endX:number,endY:number\)=>/);
