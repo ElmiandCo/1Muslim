@@ -70,5 +70,7 @@ test("shop hero and Buy/Compare/More Stores replace the existing tier row only f
  assert.match(hook,/const inflight=new Map/);
  assert.match(api,/searchWholeWeb\(subject\+" buy price online","web"\)/);
  assert.match(api,/claimSearchQuota\(req,"web"\)/);
+ assert.match(api,/moderateHudHudPublicImages\(candidates\)/);
+ assert.match(api,/imageUrl:p\.imageUrl&&safe\.has\(p\.imageUrl\)\?p\.imageUrl:null/);
  assert.doesNotMatch(api,/checkoutUrl|confirmPayment|api\/stripe/);
 });
