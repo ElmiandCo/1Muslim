@@ -217,7 +217,7 @@ export default function HudHudLayeredPresentation({
  // after one second. This is UI-only: neither tap nor fading changes audio.
  const [transportVisible,setTransportVisible]=useState(true);
  const [gridOpen,setGridOpen]=useState(false);
- const lastExternalGridRequest=useRef(0);
+ const lastExternalGridRequest=useRef(gridViewRequest);
  useEffect(()=>{
   if(!gridViewRequest||gridViewRequest===lastExternalGridRequest.current)return;
   lastExternalGridRequest.current=gridViewRequest;

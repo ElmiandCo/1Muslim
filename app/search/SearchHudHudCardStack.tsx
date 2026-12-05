@@ -1020,7 +1020,7 @@ export default function SearchHudHudCardStack({
      onClick={event=>{
       if(!onCommandCenterTap||(listening&&!narratorHasFloor))return;
       const target=event.target;
-      if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true],.shcSpeechHistory"))return;
+      if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true],.shcSpeechHistory,.shcMessengerComposer"))return;
       tapToStartSpeaking();
      }}
      onKeyDown={event=>{

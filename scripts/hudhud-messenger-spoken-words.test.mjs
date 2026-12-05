@@ -37,6 +37,8 @@ test("the new Messenger dock uses existing Home hooks; camera does not capture w
  assert.match(composer,/URL\.revokeObjectURL/);
  assert.match(composer,/onGridView/);
  assert.match(layer,/gridViewRequest/);
+ assert.match(layer,/useRef\(gridViewRequest\)/);
+ assert.match(card,/\.shcMessengerComposer/);
  assert.match(css,/shcMessengerSpokenWord/);
  assert.match(css,/shcCommandResizeHandle/);
  assert.doesNotMatch(composer,/getUserMedia\(|MediaRecorder|localStorage|fetch\(/);
