@@ -44,6 +44,7 @@ import HudHudPillarStage from "../components/HudHudPillarStage";
 import HudHudLiveColorStage from "../components/HudHudLiveColorStage";
 import HudHudMotionOverlay from "../components/HudHudMotionOverlay";
 import {planHudHudMedia} from "../lib/hudhud-media-director";
+import {hudHudMayPresentPublicMotion} from "../lib/hudhud-motion-policy";
 import {hudHudLiveColorCue,type HudHudColorCue} from "../lib/hudhud-live-color-intent";
 import {hudHudProvisionalVisualSubject} from "../lib/hudhud-voice-turn-coordinator";
 import HudHudPhotoBrandOverlay from "../components/HudHudPhotoBrandOverlay";
@@ -789,8 +790,7 @@ export default function SearchHudHudCardStack({
  const motionAllowed=Boolean(!privateConversation&&!directionMode&&!requestedVerseKey&&
   !hudHudLiveColorCue(liveTranscript)&&!hudHudLiveColorCue(question)&&
   gamePhase==="off"&&!preparing&&!resetFading&&
-  !hudHudConversationNeedsNoWebPhotos(question)&&
-  !/\b(?:no\s+(?:images?|photos?|videos?)|text[- ]only|without\s+(?:images?|photos?|videos?))\b/i.test(question));
+  !hudHudConversationNeedsNoWebPhotos(question)&&hudHudMayPresentPublicMotion(question));
  const imageUrl=!directionMode&&!fastPhoto.photo&&rapidPhotoSubject&&fastPhoto.holdUrl?
   fastPhoto.holdUrl:basePhotoUrl;
  const lastPainted=paintedHomePhoto.current.line===line?paintedHomePhoto.current.src:null;
