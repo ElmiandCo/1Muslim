@@ -86,7 +86,7 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
     return()=>window.removeEventListener("1muslim:explore-search-submitted",sync);
   },[]);
   useEffect(()=>{
-    const sourced=hudHudConversationNeedsNoWebPhotos(query.trim()||lastQuery)?[]:galleryPhotosFromSource(images);
+    const sourced=hudHudConversationNeedsNoWebPhotos(query.trim()||lastQuery)?[]:galleryPhotosFromSource(images,query.trim()||lastQuery);
     if(sourced.length){
      setSearchedPhotos(sourced);
      // The narrator can reuse these exact source-linked photos right now.
@@ -106,7 +106,7 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
     void fetch("/api/web-search/images?q="+encodeURIComponent(publicTopic),{signal:controller.signal,cache:"no-store"})
       .then(async response=>response.ok?await response.json():null)
       .then(data=>{if(!controller.signal.aborted){
-       const photos=galleryPhotosFromSource(data?.results);
+       const photos=galleryPhotosFromSource(data?.results,lastQuery);
        setSearchedPhotos(photos);
        if(photos.length)publishHomeSourcedPhotos(lastQuery,photos);
       }})
