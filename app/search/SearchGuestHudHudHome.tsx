@@ -13,6 +13,8 @@ import {hudHudAnswerVisibleScene} from "../lib/hudhud-live-screen-context";
 import {isHudHudFreeLimitError} from "../lib/hudhud-limit-upgrade.mjs";
 import {isHudHudGameLaunchRequest,launchHudHudGame} from "../lib/hudhud-game-intent";
 import {hudHudDirectionScene} from "../lib/hudhud-direction-intent.mjs";
+import {hudHudOfferedFollowup,hudHudResolveOfferedFollowup} from "../lib/hudhud-offered-followup.mjs";
+import {hudHudImageSubject} from "../lib/hudhud-image-subject";
 
 type Props={question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()=>void;onOpenResults:(query:string)=>void;
  onVoiceQuestion?:(text:string)=>void;
@@ -52,6 +54,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
  const pauseRef=useRef(false);
  const resumeGate=useRef<(()=>void)|null>(null);
  const lastLine=useRef<HudHudLine|null>(null);
+ const pendingAssistantOffer=useRef<ReturnType<typeof hudHudOfferedFollowup>>(null);
  const stop=()=>{
   setCompletedPresentation(null);
   ++epoch.current;pauseRef.current=false;resumeGate.current?.();resumeGate.current=null;
@@ -121,6 +124,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
    }).then(()=>{if(run===epoch.current)setVisualConfirmationChar(prompt.length)});
   },
   priorQuestion:activeQuestion,
+  followupExpected:Boolean(pendingAssistantOffer.current),
   onPreview:topic=>{if(topic)onVoiceQuestion?.(topic)},
   onQuestion:(text,kind,topic)=>{
    setVisualConfirmation("");setVisualConfirmationChar(-1);
@@ -176,7 +180,23 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
   }else if(lastLine.current)void play(lastLine.current,storyboard.sceneIndex);
  };
  useEffect(()=>{
-  const q=activeQuestion.trim();
+  const spokenQuestion=activeQuestion.trim();
+  const offered=hudHudResolveOfferedFollowup(pendingAssistantOffer.current,spokenQuestion);
+  if(offered.kind==="submit"){
+   pendingAssistantOffer.current=null;
+   // Submit the offered subject as a real follow-up, with the normal image
+   // provider and its safety/source checks; never search for the word YES.
+   setVoiceRequest({text:offered.query,topic:offered.query,
+    id:++voiceSequence.current,origin:requestId,kind:"search"});
+   return;
+  }
+  if(offered.kind==="decline"){
+   pendingAssistantOffer.current=null;
+   setEndedRequestId(requestId);
+   setWebData(null);languageReply(offered.reply);return;
+  }
+  if(offered.kind==="new-turn")pendingAssistantOffer.current=null;
+  const q=spokenQuestion;
   if(isHudHudGameLaunchRequest(q)){
    stop();setLine(null);setStoryboard(null);setWebData(null);
    setThinking(false);setError("");setFreeLimitReached(false);
@@ -225,6 +245,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
      presentation:data.presentation as HudHudLine["presentation"]
     };
     lastLine.current=next;
+    pendingAssistantOffer.current=hudHudOfferedFollowup(q,answer,hudHudImageSubject(q,answer)||"");
     setLine(next);setFreeLimitReached(data.limitReached===true&&data.unlocked!==true);setThinking(false);
     void play(next);
    }catch(e){
@@ -260,7 +281,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
     onCommandCenterTap={()=>{if(speaking||storyboard?.playing)stop();dictation.toggle()}}
     forceCommandCenter allowCardDrag={false}
     editorial onPause={toggle} onStopForReset={stop} onReset={()=>{
-     stop();lastLine.current=null;setLine(null);setStoryboard(null);
+     stop();lastLine.current=null;pendingAssistantOffer.current=null;setLine(null);setStoryboard(null);
      setWebData(null);setError("");setFreeLimitReached(false);setThinking(false);
      setVoiceRequest(null);setEndedRequestId(requestId);
      onVoiceQuestion?.("");

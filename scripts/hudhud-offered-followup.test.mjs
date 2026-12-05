@@ -1,0 +1,41 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {hudHudChoiceReply,hudHudOfferedFollowup,hudHudResolveOfferedFollowup,HUDHUD_FOLLOWUP_TTL_MS} from "../app/lib/hudhud-offered-followup.mjs";
+const src=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+test("An explicit photo offer converts a final yes into the previous public subject",()=>{
+ const pending=hudHudOfferedFollowup("Show me photos of Savannah cats","Here are Savannah cats. Would you like me to show you more photos?","Savannah cat",1000);
+ assert.equal(pending?.kind,"photos");
+ assert.equal(hudHudResolveOfferedFollowup(pending,"yes",2000).query,"Show me more real photographs of Savannah cat.");
+ for(const answer of ["yeah","yep","yes please","sure go ahead","okay","do it","Hey HudHud, yes"]){
+  assert.equal(hudHudResolveOfferedFollowup(pending,answer,2000).kind,"submit",answer);
+ }
+});
+test("No is a local acknowledgement; new subject, stale offer and no offer are inert",()=>{
+ const offer=hudHudOfferedFollowup("What is a tiger?","Tigers are big cats. Do you want to see more images?","tiger",1000);
+ assert.equal(hudHudResolveOfferedFollowup(offer,"no thanks",2000).kind,"decline");
+ assert.equal(hudHudResolveOfferedFollowup(offer,"tell me about elephants",2000).kind,"new-turn");
+ assert.equal(hudHudResolveOfferedFollowup(offer,"yes",1000+HUDHUD_FOLLOWUP_TTL_MS+1).kind,"new-turn");
+ assert.equal(hudHudResolveOfferedFollowup(null,"yes").kind,"none");
+ assert.equal(hudHudChoiceReply("Yes, I need to talk about my account"),null);
+});
+test("A real offered explanation continues without replaying generic yes",()=>{
+ const offer=hudHudOfferedFollowup("Why do rockets fly?","Rockets generate thrust. Would you like to go deeper and learn more about this?","rocket",100);
+ assert.equal(offer?.kind,"explain");
+ assert.match(hudHudResolveOfferedFollowup(offer,"sure",500).query,/Continue explaining Why do rockets fly/);
+});
+test("No synthetic action when assistant did not actually ask, or when privacy is involved",()=>{
+ assert.equal(hudHudOfferedFollowup("photos of dogs","Dogs love to play.", "dog"),null);
+ assert.equal(hudHudOfferedFollowup("my medical records","Would you like to see more photos?", "medical records"),null);
+ assert.equal(hudHudOfferedFollowup("what is a bird","Would you like to see more photos?", ""),null);
+});
+test("Member, guest and both recognition lanes use the pending offer",()=>{
+ const member=src("app/search/SearchMemberHome.tsx"),guest=src("app/search/SearchGuestHudHudHome.tsx"),hook=src("app/lib/use-hudhud-guest-voice-caption.ts");
+ assert.match(member,/pendingAssistantOffer\.current=hudHudOfferedFollowup/);
+ assert.match(member,/if\(pendingAssistantOffer\.current&&hudHudChoiceReply\(raw\)\)/);
+ assert.match(member,/const offerTurn=Boolean\(pendingAssistantOffer\.current&&hudHudChoiceReply\(spoken\)\)/);
+ assert.match(guest,/followupExpected:Boolean\(pendingAssistantOffer\.current\)/);
+ assert.match(guest,/const offered=hudHudResolveOfferedFollowup/);
+ assert.match(hook,/if\(followup\.current&&hudHudChoiceReply\(full\)\)/);
+ assert.match(hook,/callbacks\.current\.onQuestion\(full,"chat"\)/);
+});
