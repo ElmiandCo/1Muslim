@@ -58,6 +58,20 @@ test("real GIF animates independently of video autoplay with one-pass video fade
  assert.doesNotMatch(clip,/fetch\(|new Audio\(|SpeechRecognition|process\.env/);
 });
 
+test("foreground resume and quiet-mode never strand the idle carousel or display white MP4 frames",()=>{
+ const clip=read("app/components/HudHudInstantIdleGif.tsx");
+ const css=read("app/components/hudhud-instant-idle-gif.css");
+ assert.ok(clip.includes("connection?:{saveData?:boolean}"),"Save Data is checked before media mounts");
+ assert.ok(clip.includes('prefers-reduced-motion: reduce'),"honor reduced motion");
+ assert.ok(clip.includes("if(!allowMotion)return null"),"still photo remains when motion declined");
+ assert.ok(clip.includes("if(document.hidden){clear();video.current?.pause();return;}"),"pause timer and playback on hide");
+ assert.ok(clip.includes("if(done.current){finish();return;}"),"complete deferred faded scene after foreground return");
+ assert.ok(clip.includes("node.play().then(armVideoTimer).catch"),"rebuild timer or GIF fallback on blocked resume");
+ assert.ok(clip.includes('data-video-started={playing.current?"true":"false"}'),"record actual playing rendition");
+ assert.ok(css.includes('[data-phase="fading"][data-video-started="true"]>video'),"only started video renders during fade");
+ assert.ok(!css.includes('[data-phase="fading"]>video{opacity:1}'),"unstarted video cannot flash during dissolve");
+});
+
 test("vetted media is family-friendly, subject-specific and has direct GIPHY credits",()=>{
  const c=read("app/lib/hudhud-trusted-idle-gifs.ts");
  for(const key of ["Mountain landscapes","Architecture and Qibla stories",
