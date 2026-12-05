@@ -7,19 +7,22 @@
  pointer-events:none!important;user-select:none!important;-webkit-user-select:none!important;
  background:transparent!important;overflow:visible!important;
 }
+/* The icon itself is the entire confirmation: black ink, no badge, no color,
+   no fill or shadow. Keep its invisible layout footprint so it never moves
+   the surrounding photo or Command Center. */
 .shcTapConfirmationBadge{
- width:54px;height:54px;flex:0 0 54px;border-radius:17px;
+ width:54px;height:54px;flex:0 0 54px;border-radius:0;
  display:flex;align-items:center;justify-content:center;box-sizing:border-box;
- color:#fff;background:rgba(9,28,43,.79);border:1px solid rgba(255,255,255,.31);
- box-shadow:0 10px 30px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.17);
- -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+ color:#11191a!important;background:transparent!important;border:0!important;
+ box-shadow:none!important;
+ -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
  transform-origin:center;will-change:transform,opacity;
 }
 .shcTapConfirmation--microphone .shcTapConfirmationBadge{
- color:#f4fff9;background:rgba(15,95,72,.87);border-color:rgba(202,255,227,.42);
- box-shadow:0 10px 30px rgba(7,51,38,.17),inset 0 1px 0 rgba(255,255,255,.18);
+ color:#11191a!important;background:transparent!important;border:0!important;
+ box-shadow:none!important;
 }
-.shcTapConfirmationBadge svg{display:block;width:31px;height:31px;overflow:visible}
+.shcTapConfirmationBadge svg{display:block;width:28px;height:28px;overflow:visible}
 .shcTapConfirmation--speaker .shcTapConfirmationBadge{
  animation:shcSpeakerIconSweep 1000ms cubic-bezier(.22,.7,.26,1) both;
 }
@@ -49,7 +52,7 @@
  }
 }
 @media(forced-colors:active){
- .shcTapConfirmationBadge{background:Canvas!important;color:CanvasText!important;border:2px solid CanvasText!important}
+ .shcTapConfirmationBadge{background:transparent!important;color:CanvasText!important;border:0!important}
 }
 
 /* Keep legacy error/help typewriter, not duplicate visual on/off copy. */
