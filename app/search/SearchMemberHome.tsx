@@ -59,6 +59,7 @@ type SpeechEvent={results:ArrayLike<{isFinal:boolean;0:{transcript:string}}>} ;
 type Recognition={
  lang:string;interimResults:boolean;continuous:boolean;
  onresult:((event:SpeechEvent)=>void)|null;
+ onstart:(()=>void)|null;
  onerror:((event:{error:string})=>void)|null;
  onend:(()=>void)|null;
  start:()=>void;stop:()=>void;abort:()=>void;
@@ -429,7 +430,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   unfinishedVoice.current="";
   speechTranscribing.current=false;
   const rec=recognition.current;recognition.current=null;
-  if(rec){rec.onend=null;rec.onerror=null;rec.onresult=null;try{rec.abort()}catch{}}
+  if(rec){rec.onstart=null;rec.onend=null;rec.onerror=null;rec.onresult=null;try{rec.abort()}catch{}}
   setListening(false);
  };
  const stopAudio=()=>{
@@ -909,6 +910,13 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    const carried=unfinishedVoice.current;
    const voiceStart=performance.now();let lastBackchannel=voiceStart;
    rec.lang=hudHudRecognitionLang();rec.interimResults=true;rec.continuous=true;
+   // Browser start() queues a recognition attempt, but does NOT mean that
+   // the OS actually opened the microphone. Show the verified listening
+   // state only after Web Speech acknowledges its native onstart event.
+   rec.onstart=()=>{
+    if(recognition.current!==rec)return;
+    setMicPermission("granted");setListening(true);setVoiceError("");
+   };
    const finishRecognized=()=>{
     const raw=normalizeSpokenHudHudQuestion(spoken.trim());
     if(!raw)return;
@@ -1070,8 +1078,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    };
    // Claim the recognizer before Safari may synchronously deliver callbacks.
    // Otherwise a second recognizer can start while the first is opening.
-   recognition.current=rec;rec.start();setListening(true);setVoiceError("");
-  }catch{recognition.current=null;setListening(false);setMicPermission("needs-tap");setVoiceError("Tap the microphone to resume listening.");}
+   recognition.current=rec;
+   rec.start(); // The native onstart callback — not this line — confirms live audio.
+  }catch{recognition.current=null;setListening(false);setMicPermission("needs-tap");setVoiceError("Microphone could not start. Tap to retry or type your question.");}
  };
  useEffect(()=>{
   const onLanguageChange=()=>{
@@ -1303,7 +1312,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar} onPause={toggleHomeStory} playbackPaused={storyPaused} onStopForReset={()=>{stopAudio()}} onDescribeMedia={description=>say(description)}
       onIdlePhotoQuery={topic=>runQuestion(topic,"hudhud")}
       onMessengerSend={text=>runQuestion(text,"hudhud")}
-      onMessengerMicrophone={toggleMic} speakerOn={voiceOn} onSpeakerToggle={toggleVoice}
+      onMessengerMicrophone={()=>{if(!listening)stopAudio();toggleMic()}} speakerOn={voiceOn} onSpeakerToggle={toggleVoice}
       onCommandCenterTap={()=>{
        if(listening)return;
        // The existing mic gets the floor; do not speak over dictation.
