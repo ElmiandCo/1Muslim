@@ -272,13 +272,19 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
   };
  },[voiceOn]);
  useEffect(()=>()=>{++epoch.current;player.current?.dispose()},[]);
+ // Share the SAME microphone behavior between the main "Tap here" canvas
+ // and the owner's new lower tap area. No extra recorder or permission flow.
+ const activateCommandMic=()=>{
+  if(speaking||storyboard?.playing)stop();
+  dictation.toggle();
+ };
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
   <SearchHudHudCardStack line={line} freeLimitReached={freeLimitReached} privateConversation={isPersonalChat} question={!isPersonalChat&&(line||thinking||error)?visualQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
     speaking={speaking} preparing={thinking} playbackPaused={paused}
     listening={dictation.active} liveTranscript={dictation.caption.visible?dictation.caption.text:""} heardText={activeVoice?.text||""} introPermissionReady={dictation.permissionResolved}
     liveSecondWait={dictation.caption.secondWait}
     speakerOn={voiceOn} onSpeakerToggle={onSpeakerToggle} onMessengerMicrophone={dictation.toggle}
-    onCommandCenterTap={()=>{if(speaking||storyboard?.playing)stop();dictation.toggle()}}
+    onCommandCenterTap={activateCommandMic}
     forceCommandCenter allowCardDrag={false}
     editorial onPause={toggle} onStopForReset={stop} onReset={()=>{
      stop();lastLine.current=null;pendingAssistantOffer.current=null;setLine(null);setStoryboard(null);
@@ -307,6 +313,11 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
    </button>
    {dictation.status&&<span className="dsGuestLiveVoiceStatus" role="status">{dictation.status}</span>}
   </div>
+  {!line&&!thinking&&!error&&!dictation.active&&
+   <button type="button" className="dsGuestExtendedTalkSurface"
+    aria-label="Tap the lower HudHud area to enable the microphone"
+    title="Tap here to talk"
+    onClick={activateCommandMic}/>}
   {thinking&&<p className="dsGuestStatus" role="status">HudHud is finding your answer…</p>}
   {error&&<p className="dsGuestStatus dsGuestError" role="alert">{error}</p>}
   {line&&<details className="dsGuestSources">
