@@ -583,8 +583,8 @@ export default function SearchHudHudCardStack({
  // A three-photo initial response must NOT suppress gathering more verified
  // choices. Narration may use up to eight unique relevant photos per search.
  const hasMatchingPrimaryImage=usablePrimaryImageCount>=8;
- const topicImages=useHudHudTopicImages(privateConversation||requestedVerseKey||directionMode?"private":question,
-  privateConversation||requestedVerseKey||directionMode?"":line?.content||"",
+ const topicImages=useHudHudTopicImages(privateConversation||requestedVerseKey?"private":question,
+  privateConversation||requestedVerseKey?"":line?.content||"",
   Boolean(privateConversation||requestedVerseKey||directionMode)||hasMatchingPrimaryImage&&!hasSceneBeats&&!multiKeywordSpeech);
  // Never keep showing an unrelated idle photo for "invention of computers".
  // Use the exact source-backed image from the already running topic search
