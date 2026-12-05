@@ -71,7 +71,7 @@ test("Home reuses existing mic and narration, has a single heading label, and ke
  assert.match(home,/HudHudUserIntentCanvas text=\{inlineVoiceText\}/);
  assert.match(home,/shcSpeakerTurnStatus/);
  assert.match(home,/HudHud finishing thought/);
- assert.match(canvas,/const duration=hudHudKeywordFlightMs\(distance\)/);
+ assert.match(canvas,/duration=hudHudKeywordFlightMs\(distance\)/);
  assert.match(canvas,/oldDockRects\.current=next/);
  assert.match(canvas,/duration:200/);
  assert.match(css,/\.shcIntentScreenReader/);
