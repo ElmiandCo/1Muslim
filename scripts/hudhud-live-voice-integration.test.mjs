@@ -105,8 +105,8 @@ test("the real narrated barge-in callback never cuts speech for red or benign qu
  assert.match(block,/if\(!query\)\{setSearch\(""\);return\}/);
  // New owner-directed contract: on genuine interim words the player fades,
  // and only after full capture does the ordinary stop/submit path finish.
- assert.match(home,/voicePlayer\\.current\\?\\.fadeOut\\(420\\)/);
- assert.match(block,/if\\(voiceYieldingRef\\.current\\)stopAudio\\(\\)/);
+ assert.ok(home.includes("voicePlayer.current?.fadeOut(420)"));
+ assert.ok(block.includes("if(voiceYieldingRef.current)stopAudio();"));
 });
 
 // Regression from the owner's iPhone volume recording: audio preparation
