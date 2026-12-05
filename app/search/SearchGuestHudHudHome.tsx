@@ -129,6 +129,8 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
    }
    if(!voiceYielding.current||voiceLastInterim.current===words)return;
    voiceLastInterim.current=words;
+   // Never let a synthetic reassurance overlap resumed real user dictation.
+   if(voiceAckSent.current)player.current?.fadeOut(190);
    cancelVoiceAck();
    const snapshot=words,heardAt=Date.now();
    voiceAckTimer.current=window.setTimeout(()=>{
