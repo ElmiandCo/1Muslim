@@ -29,3 +29,22 @@
 @media(prefers-reduced-motion:reduce){
  .dsGuestHudHome .dsGuestLiveMic{transition:none!important}
 }
+
+/* Extended mic hitbox inside the existing white gap, ending before Explore.
+ * Does not alter the underlying HudHud/photo/pricing/composer layout. */
+.smhPage.smhEditorialFit.smhGuestMemberParity .dsGuestHudHome{position:relative}
+.smhPage.smhEditorialFit.smhGuestMemberParity .dsGuestHudHome .dsGuestExtendedTalkSurface{
+ display:block;position:absolute;left:0;right:0;top:100%;z-index:4;
+ box-sizing:border-box;width:100%;height:clamp(43px,6svh,59px);
+ padding:0;margin:0;border:0;border-radius:0;
+ background:transparent;color:inherit;box-shadow:none;
+ appearance:none;-webkit-appearance:none;
+ cursor:pointer;pointer-events:auto;touch-action:manipulation;
+ -webkit-tap-highlight-color:transparent;
+}
+.smhPage.smhEditorialFit.smhGuestMemberParity .dsGuestHudHome .dsGuestExtendedTalkSurface:focus-visible{
+ outline:2px solid #3086bf;outline-offset:-3px;border-radius:12px;
+}
+.smhPage.smhEditorialFit.smhGuestMemberParity .smhExplore{
+ position:relative;z-index:5;
+}
