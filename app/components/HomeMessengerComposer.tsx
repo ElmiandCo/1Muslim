@@ -4,9 +4,9 @@ import {useEffect,useRef,useState,type FormEvent} from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {HUDHUD_LANGUAGE_EVENT,hudHudLanguage,setHudHudLanguage,type HudHudLanguage} from "../lib/hudhud-language-preference";
+import {HOME_MESSENGER_DRAFT_KEY} from "../lib/home-messenger-draft";
 import "./home-messenger-composer.css";
 
-export const HOME_MESSENGER_DRAFT_KEY="1muslim:home-messenger-draft:v1";
 type Props={onAskHudHud?:(text:string)=>void;onStartHudHudVoice?:()=>void};
 const quickReactions=["❤️","😂","👍","☝️"] as const;
 
