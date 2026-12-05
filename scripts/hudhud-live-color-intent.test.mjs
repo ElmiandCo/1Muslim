@@ -73,7 +73,7 @@ test("requested solid colors stay inside the existing photo, preserving Home con
  const composer=read("app/search/HudHudMessengerComposer.tsx");
  assert.match(home,/className="shcPhotoFloat"/);
  assert.match(home,/<HudHudLiveColorStage cue=\{heldColorCue\}/);
- assert.match(home,/setHeldColorCue\(hudHudLiveColorCue\(question\)\)/);
+ assert.match(home,/setHeldColorCue\(privateConversation\?null:hudHudLiveColorCue\(question\)\)/);
  assert.equal((home.match(/<HudHudLiveColorStage/g)||[]).length,1);
  assert.match(home,/className="shcTierChooser"/);
  assert.match(home,/className="shcRestoredCommandDock"/);
