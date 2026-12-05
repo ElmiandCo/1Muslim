@@ -16,8 +16,10 @@ test("FIRST curated hero is a real verified animated mountain GIF, not a delayed
  assert.match(clips,/giphy\.mp4/);
  assert.match(clips,/Sunshine Village/);
  assert.match(home,/hudHudTrustedIdleGif\(galleryPhoto\.title\)/);
- assert.match(home,/\.filter\(photo=>Boolean\(hudHudTrustedIdleGif\(photo\.title\)\)\)/);
- assert.match(home,/HOME_AMBIENT_PHOTOS\.map\(photo=>/);
+ assert.match(home,/original\.filter\(photo=>Boolean\(hudHudTrustedIdleGif\(photo\.title\)\)\)/);
+ assert.match(home,/HOME_AMBIENT_PHOTOS\.filter\(photo=>/);
+ assert.match(home,/HUDHUD_AESTHETIC_STILLS/);
+ assert.match(home,/galleryPhoto\.idleType==="motion"/);
  assert.match(home,/<HudHudInstantIdleGif/);
  assert.match(home,/key=\{galleryPhoto\.imageUrl\} clip=\{immediateIdleClip\}/);
  assert.match(home,/!immediateIdleClip&&!presentationVisible/);
