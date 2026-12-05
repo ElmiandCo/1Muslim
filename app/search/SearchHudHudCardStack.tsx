@@ -765,9 +765,12 @@ export default function SearchHudHudCardStack({
  const ambient=chooseHudHudAmbientVisual(hasReply?(line?.content||narration):plan.atmosphere);
  // Narrated images must match the active question, but idle ambience never
  // replays search history, low-resolution poster snippets or unrelated results.
+ // Do not leave the actual moving intro for a static category 2 seconds
+ // later. Every eligible idle item has an editorially verified, directly
+ // animated GIF/MP4. User searches still use their own unrestricted images.
  const gallerySlides=useMemo<InterestSlide[]>(()=>HOME_AMBIENT_PHOTOS.map(photo=>({
   ...photo,origin:"original" as const,query:photoQuickHudHudQuery(photo)
- })),[]);
+ })).filter(photo=>Boolean(hudHudTrustedIdleGif(photo.title))),[]);
 
  const galleryPhoto=gallerySlides[galleryCycle.current%gallerySlides.length]||{
   ...illustration,query:"Tell me about "+illustration.topic.toLowerCase(),origin:"original" as const};
