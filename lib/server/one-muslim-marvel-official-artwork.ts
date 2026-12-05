@@ -64,6 +64,6 @@ export async function searchOfficialMarvelArtwork(
    }];
   }
  }catch{/* Source unavailable; do not replace with unrelated artwork. */}
- memo.set(subject!,{expires:Date.now()+60*60_000,photos:images});
+ memo.set(subject!,{expires:Date.now()+(images.length?60*60_000:30_000),photos:images});
  return images;
 }
