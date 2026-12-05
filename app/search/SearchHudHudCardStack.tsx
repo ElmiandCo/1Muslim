@@ -1684,7 +1684,19 @@ export default function SearchHudHudCardStack({
     </div>
    </div>}
    {!dockedCommand&&voiceCard}
-   {!isAnswerMode&&(directionMode?<nav className="shcTierChooser shcDirectionActions" aria-label="Direction navigation actions">
+   {!isAnswerMode&&(shopMode?<nav className="shcTierChooser shcShopActions" aria-label="Shop product actions">
+    {shopProduct?<a className="shcTierButton shcShopAction shcShopActionPrimary"
+      href={shopProduct.productUrl} target="_blank" rel="noopener noreferrer"
+      aria-label={"Buy "+shopProduct.title+" at "+shopProduct.merchant+" (opens retailer product page; checkout there)"}>
+       <span aria-hidden="true">🛒</span><span>Buy Now ↗</span></a>:
+     <button type="button" className="shcTierButton shcShopAction shcShopActionPrimary" disabled>Buy Now</button>}
+    <button type="button" className="shcTierButton shcShopAction"
+     disabled={!shop.products.length} aria-expanded={shopPanel==="compare"}
+     onClick={()=>setShopPanel(shopPanel==="compare"?"":"compare")}>⚖ Compare Prices</button>
+    <button type="button" className="shcTierButton shcShopAction"
+     disabled={!shop.products.length} aria-expanded={shopPanel==="stores"}
+     onClick={()=>setShopPanel(shopPanel==="stores"?"":"stores")}>▣ More Stores</button>
+   </nav>:directionMode?<nav className="shcTierChooser shcDirectionActions" aria-label="Direction navigation actions">
     <button type="button" className="shcDirectionAction" onClick={()=>window.dispatchEvent(new CustomEvent("1muslim:search-direction-action",{detail:"location"}))}><span aria-hidden="true">⌖</span>Location</button>
     <button type="button" className="shcDirectionAction" onClick={()=>window.dispatchEvent(new CustomEvent("1muslim:search-direction-action",{detail:"compass"}))}><span aria-hidden="true">↻</span>Compass</button>
     <output className="shcDirectionAction shcDirectionHeading" aria-label="Live true north phone heading">
@@ -1715,7 +1727,18 @@ export default function SearchHudHudCardStack({
    </nav>)}
    {gamePhase!=="off"&&<div className="shcCurrentGameControls"><HudHudGameControls onExit={exitRequestedGame}/></div>}
  </section>
- {hasReply&&line&&!requestedVerseKey&&!directionMode&&<div className="shcStoryOverlay" data-active={presentationVisible?"true":"false"}
+ {shopMode&&shopPanel&&<section className="shcShopAlternatives"
+  aria-label={shopPanel==="compare"?"Retailer price comparison":"Other retailer listings"}>
+  <header><strong>{shopPanel==="compare"?"Compare retailer listings":"More stores for "+shop.subject}</strong>
+   <button type="button" aria-label="Close shopping options" onClick={()=>setShopPanel("")}>✕</button></header>
+  <ul>{shop.products.slice().sort((a,b)=>shopPanel==="compare"?
+   (a.price?0:1)-(b.price?0:1):a.merchant.localeCompare(b.merchant)).map(item=><li key={item.productUrl}>
+    <div><strong>{item.merchant}</strong><span>{item.price||"Check retailer price"}</span></div>
+    <button type="button" onClick={()=>{setShopSelection(shop.products.findIndex(p=>p.productUrl===item.productUrl));setShopPanel("")}}>View Product</button>
+   </li>)}</ul>
+   <p className="shcShopDisclaimer">Prices are retailer search snippets, not live quotes. Buy Now opens the official product page; checkout happens at the store.</p>
+ </section>}
+ {hasReply&&line&&!shopMode&&!requestedVerseKey&&!directionMode&&<div className="shcStoryOverlay" data-active={presentationVisible?"true":"false"}
    onPointerDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
    onKeyDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
    aria-hidden={!presentationVisible}>
