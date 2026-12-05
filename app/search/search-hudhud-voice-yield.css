@@ -1,5 +1,8 @@
 /* Owner Dec 5: voice-to-text takes the floor, old green narration dissolves.
  * Restrict to the existing Command Center. No media, pricing or card geometry. */
+.shcStack[data-user-speaking="true"] .shcSpeechNow{
+ position:relative;
+}
 .shcStack[data-user-speaking="true"] .shcSpeechNow>.shcVoiceYieldGhost{
  position:absolute!important;inset:32% 9px auto 9px!important;
  z-index:0!important;pointer-events:none!important;user-select:none!important;
