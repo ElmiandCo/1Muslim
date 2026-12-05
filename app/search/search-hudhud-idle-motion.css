@@ -7,12 +7,12 @@
  background-position:center;background-repeat:no-repeat;
  background-size:cover;opacity:1;
  transform-origin:center center;
- animation:hudHudIdleMotionDrift 14s ease-in-out both;
+ animation:hudHudIdleMotionDrift 26s ease-in-out infinite alternate;
  will-change:transform;
 }
 @keyframes hudHudIdleMotionDrift{
- 0%{transform:scale(1.01) translate3d(-.6%,.25%,0)}
- 100%{transform:scale(1.075) translate3d(.7%,-.55%,0)}
+ 0%{transform:scale(1.03) translate3d(-.7%,.35%,0)}
+ 100%{transform:scale(1.09) translate3d(.8%,-.65%,0)}
 }
 .shcPhotoFloat[data-idle-motion="true"]>.shcIdleMotionBackdrop~.shcImageCredit{
  z-index:5!important;
