@@ -218,6 +218,14 @@ export default function SearchHudHudCardStack({
   },micTapNotice==="Turning on microphone…"?2600:3500);
   return()=>window.clearTimeout(timer);
  },[micTapNotice,micNoticeEpoch,listening]);
+ // Live recognition replaces any previous microphone confirmation immediately.
+ // Otherwise the stale “I can hear you” notice returns under user words after
+ // the interim caption fades, even though the user already started speaking.
+ useEffect(()=>{
+  if(!liveTranscript.trim())return;
+  expectedMicState.current=null;
+  setMicTapNotice("");
+ },[liveTranscript]);
  useEffect(()=>{
   if(!speakerTapNotice)return;
   const timer=window.setTimeout(()=>setSpeakerTapNotice(""),1600);
@@ -1150,7 +1158,7 @@ export default function SearchHudHudCardStack({
         {/* Status takes priority over idle hints; never display an outdated
             “Tap to start” prompt while the microphone is listening.
             Active speech always wins over transient microphone messages. */}
-        {micTapNotice&&!showInlineVoice&&<div key={micNoticeEpoch} className="shcMicTypewriterNotice" role="status" aria-live="polite" aria-atomic="true"><span>{micTapNotice}</span></div>}
+        {micTapNotice&&!showInlineVoice&&!liveTranscript.trim()&&<div key={micNoticeEpoch} className="shcMicTypewriterNotice" role="status" aria-live="polite" aria-atomic="true"><span>{micTapNotice}</span></div>}
        {canShowQuietNudge&&quietNudge!=="none"&&!showInlineVoice&&!micTapNotice&&!listening&&<div className="shcQuietNudge" data-nudge={quietNudge} role="status" aria-live="polite" aria-atomic="true">
         <span className="shcQuietNudgeSpeaker">HudHud</span>
         <p>{hudHudQuietNudgeText(quietNudge)}</p>
