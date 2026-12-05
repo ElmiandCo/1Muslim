@@ -3,6 +3,8 @@
  * moderation of the actual image pixels. It also rejects old browser caches.
  * Apply identically to the main stage, slides and Explore thumbnails.
  */
+import {hudHudScreenVisualAllowed} from "./hudhud-official-screen-visual.mjs";
+
 export type HudHudPublicPhotoMetadata={
  title?:unknown;
  source?:unknown;
@@ -77,6 +79,7 @@ export function hudHudPhotoIsSuitableDisplayFormat(photo:HudHudPublicPhotoMetada
  const caption=(title+" "+source+" "+urls).toLowerCase();
  const q=question.trim().toLowerCase();
  const expresslyVisual=/(?:\b(?:screenshot|screen\s*shot|screen\s*capture|diagram|infographic|flowchart|chart|graph|visual\s+(?:steps|instructions)|screen\s+recording)\b|\b(?:show|see|open|where\s+is|locate)\b.{0,30}\b(?:settings\s+screen|menu\s+screen|screen\s+menu|interface\s+screenshot)\b)/i.test(q);
+ if(!hudHudScreenVisualAllowed(photo,question))return false;
  if(expresslyVisual)return true;
  // A movie-poster search has a legitimate poster requirement; don't use
  // the poster exclusion for films, shows or a named media release.
