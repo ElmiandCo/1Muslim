@@ -57,9 +57,12 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim}:{
   const host=window as VoiceWindow;
   const Voice=host.SpeechRecognition||host.webkitSpeechRecognition;
   if(!Voice){setActive(false);return}
-  let closed=false,rec:Recognizer|null=null,heard="",finished=false,attempts=0;
+  let closed=false,rec:Recognizer|null=null,heard="",finished=false,attempts=0,restarts=0;
   let silence:ReturnType<typeof setTimeout>|null=null,retry:ReturnType<typeof setTimeout>|null=null;
   const cleanTimers=()=>{if(silence)clearTimeout(silence);silence=null;if(retry)clearTimeout(retry);retry=null};
+  // Repeated Safari idle chunks must not open/close the iPhone audio route
+  // every 650ms. A real recognized phrase resets this bounded backoff.
+  const restartDelay=()=>Math.min(3800,650+(restarts++*550));
   const deliver=()=>{
    if(closed||finished)return;
    const text=normalizeSpokenHudHudQuestion(heard.trim()).slice(0,1300);
@@ -83,7 +86,7 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim}:{
      }
      if(!phrase.trim())return;
      heard=normalizeSpokenHudHudQuestion(phrase.trim()).slice(0,1300);
-     attempts=0; // Actual recognized words mean the current session is healthy.
+     attempts=0;restarts=0; // Real words mean the current audio session recovered.
      // Show what was really heard immediately; never wait until after TTS.
      if(!hudHudSoundsLikeOwnVoice(heard,output.current))partialCallback.current?.(heard);
      if(silence)clearTimeout(silence);
@@ -99,24 +102,25 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim}:{
     };
     next.onerror=event=>{
      if(closed||rec!==next)return;
-     rec=null;setActive(false);
-     if(event.error==="not-allowed"||event.error==="service-not-allowed"||event.error==="audio-capture"){closed=true;return}
+     rec=null;
+     if(event.error==="not-allowed"||event.error==="service-not-allowed"||event.error==="audio-capture"){closed=true;setActive(false);return}
      // Safari may briefly close SpeechRecognition while audio is playing.
      // A recoverable no-speech end must NOT permanently drop the user's
      // already-consented listening session between presentation slides.
      if(!finished&&(event.error==="no-speech"||event.error==="aborted")){
-      retry=setTimeout(start,650);return;
+      retry=setTimeout(start,restartDelay());return;
      }
-     if(!finished&&attempts++<3)retry=setTimeout(start,1100);
+     if(!finished&&attempts++<3)retry=setTimeout(start,restartDelay());
+     else {closed=true;setActive(false);}
     };
     next.onend=()=>{
      if(closed||rec!==next)return;
-     rec=null;setActive(false);
+     rec=null;
      if(heard&&hudHudValidBargeIn(heard,output.current)){deliver();return}
      // Browsers frequently end an otherwise healthy microphone recognition
      // chunk. Restart ONLY while the explicit session remains enabled and
      // visible; hard permission failures still close it immediately.
-     if(!finished)retry=setTimeout(start,650);
+     if(!finished)retry=setTimeout(start,restartDelay());
     };
     next.start();setActive(true);
    }catch{setActive(false);closed=true}

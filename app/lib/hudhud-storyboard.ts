@@ -1,6 +1,7 @@
 import type {HudHudLine,HudHudImage,HudHudMatch} from "../hudhud/HudHudFocusStage";
 import {hudHudFamilyPhotoMetadataAllowed,hudHudConversationNeedsNoWebPhotos} from "./hudhud-family-visual-safety.ts";
 import {hudHudSlideWindow,selectHudHudNarrationBeats} from "./hudhud-slide-timeline.ts";
+import {hudHudNaturalMediaIntro} from "./hudhud-natural-voice-guidance.ts";
 import {planHudHudCinematicPassages,hudHudCinematicRecapImages,
  type HudHudCinematicAct} from "./hudhud-cinematic-acts.ts";
 
@@ -191,8 +192,9 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
   // stock narration. A quiet or unknown subject never needs an extra slide.
   const subject=line.presentation?.kind==="image"?line.presentation.query.trim():"";
   const spokenSubject=storyExcerpt(subject||verifiedImages[0].title,13).replace(/[.!?]+$/,"");
+  const naturalOpening=hudHudNaturalMediaIntro(verifiedImages.length>1?"gallery":"featured",spokenSubject);
   scenes.push({kind:"image",image:verifiedImages[0],
-   narration:"Here is "+spokenSubject+"."});
+   narration:naturalOpening});
   const briefReply=line.content.trim();
   const imageOnly=line.presentation?.kind==="image"&&briefReply.length<=200
    &&(!briefReply||/^(?:Here (?:are real photos|is a photo)(?: of\b|\.)|Let['’]s explore\b)/i.test(briefReply))

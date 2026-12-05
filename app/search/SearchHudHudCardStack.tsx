@@ -30,6 +30,9 @@ import {hudHudPublicPersonMention,hudHudPublicPersonCaptionMatches} from "../lib
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
 import HudHudPillarStage from "../components/HudHudPillarStage";
+import HudHudLiveColorStage from "../components/HudHudLiveColorStage";
+import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
+import {hudHudProvisionalVisualSubject} from "../lib/hudhud-voice-turn-coordinator";
 import HudHudPhotoBrandOverlay from "../components/HudHudPhotoBrandOverlay";
 import {setHudHudVisibleScene} from "../lib/hudhud-live-screen-context";
 import SearchLandingVideoIntro from "./SearchLandingVideoIntro";
@@ -41,6 +44,7 @@ import "./search-fixed-home-media.css";
 import "./search-command-center-resize.css";
 import "./search-hudhud-live-words.css";
 import "./search-hudhud-cinematic-return.css";
+import "./hudhud-live-voice-command.css";
 import "./search-hudhud-stable-presentation.css";
 import "./hudhud-transparent-command-captions.css";
 import "./hudhud-cinematic-speech-info.css";
@@ -61,6 +65,8 @@ type Props={
   speaking?:boolean;
   listening?:boolean;
   preparing?:boolean;
+  /** Voice audio is fetching; keep a readable Command Center without changing image geometry. */
+  voicePending?:boolean;
   /** Exact interim recognition, not generated text or saved audio. */
   liveTranscript?:string;
   /** In-memory unsubmitted picture-request confirmation from the current session. */
@@ -129,7 +135,7 @@ function sceneIllustration(text:string){
  * starts voice, or issues AI requests. Both guest and member Home use it.
  */
 export default function SearchHudHudCardStack({
- line=null,errorMessage="",freeLimitReached=false,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",visualConfirmation="",visualConfirmationChar=-1,liveSecondWait=false,heardText="",playbackPaused=false,
+ line=null,errorMessage="",freeLimitReached=false,voicePending=false,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",visualConfirmation="",visualConfirmationChar=-1,liveSecondWait=false,heardText="",playbackPaused=false,
  introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia,onIdlePhotoQuery,onCommandCenterTap
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
@@ -344,9 +350,12 @@ export default function SearchHudHudCardStack({
  // Keep the same auto-expanded panel for the ENTIRE presentation, including
  // silent slides, pauses, manual navigation and the final held frame. It
  // returns to its original size only when the movie Reset clears the answer.
+ // Owner-approved monotonic expansion: new scenes or transcript growth never
+ // implicitly shrink the Command Center; only the user can manually resize.
  useEffect(()=>{
-  setCommandHeight(hasReply?clampResize(COMMAND_HEIGHT_DEFAULT*2):COMMAND_HEIGHT_DEFAULT);
- },[line,hasReply]);
+  if(hasReply||Boolean(liveTranscript.trim()))
+   setCommandHeight(current=>Math.max(current,clampResize(COMMAND_HEIGHT_DEFAULT*2)));
+ },[line,hasReply,liveTranscript]);
  useEffect(()=>{
   // A NEW spoken query interrupts the old cinematic reset. Do not let an
   // earlier delayed Reset erase a newer chat/search turn mid-presentation.
@@ -380,6 +389,8 @@ export default function SearchHudHudCardStack({
   autoReturnInteracted.current=false;
  },[line,completedPresentation?.at]);
  useEffect(()=>{
+  // A specifically requested source-backed image is pinned until tapped.
+  if(!privateConversation&&hudHudProvisionalVisualSubject(question))return;
   if(!hasReply||!hudHudMayRestoreOriginal({line,completedPresentation,
    preparing,speaking,storyboardPlaying:Boolean(storyboard?.playing),
    playbackPaused,resetFading}))return;
@@ -388,7 +399,7 @@ export default function SearchHudHudCardStack({
    requestPresentationReset();
   },HUDHUD_COMPLETED_STORY_HOLD_MS);
   return()=>window.clearTimeout(timer);
- },[line,completedPresentation?.at,hasReply,preparing,speaking,storyboard?.playing,playbackPaused,resetFading]);
+ },[line,completedPresentation?.at,hasReply,preparing,speaking,storyboard?.playing,playbackPaused,resetFading,question,privateConversation]);
 
  // Real HudHud questions, speech and errors ALWAYS supersede an optional
  // membership explanation. A tab is informational, not a voice command.
@@ -397,7 +408,7 @@ export default function SearchHudHudCardStack({
  // Keep one mounted speech surface from landing through the full presentation.
  // Text changes must never remount the card or push pricing into a second row.
  const commandCenter=searchedBefore||hasReply||preparing||Boolean(question.trim())||
-  Boolean(liveTranscript.trim())||Boolean(visualConfirmation.trim())||listening||Boolean(errorMessage.trim())||forceCommandCenter||showingOffer||
+  Boolean(liveTranscript.trim())||Boolean(visualConfirmation.trim())||listening||Boolean(errorMessage.trim())||forceCommandCenter||voicePending||showingOffer||
   (editorial&&!allowCardDrag);
  useEffect(()=>{
   if(hasReply||preparing||question.trim()||liveTranscript.trim())setOpenedOffer(null);
@@ -459,7 +470,10 @@ export default function SearchHudHudCardStack({
  const pillarCard=hudHudPillarCard(question,scene?.narration||line?.content||"");
  // Only this existing guest Search Home Command Center can grow downward;
  // keep Qur'an/hadith media and the picture/tier geometry unchanged.
- const commandResizable=Boolean(commandCenter&&hasReply&&!showingOffer);
+ const [commandGrowthUnlocked,setCommandGrowthUnlocked]=useState(false);
+ useEffect(()=>{if(Boolean(liveTranscript.trim())||hasReply)setCommandGrowthUnlocked(true)},
+  [liveTranscript,hasReply]);
+ const commandResizable=Boolean(commandCenter&&!showingOffer&&(hasReply||commandGrowthUnlocked));
  const narration=(scene?.narration?.trim()||line?.content?.trim()||introText).slice(0,620);
  const activeChar=scene&&(speaking||playbackPaused||Boolean(storyboard?.playing))
   ?Math.max(0,Math.min(scene.narration.length,storyboard?.activeChar??0)):0;
@@ -555,7 +569,6 @@ export default function SearchHudHudCardStack({
  // While HudHud explains a response, NEVER return to the idle carousel.
  // The car shown during a rocket story was a stale unrelated idle photo.
  const displayedPreview=quickPersonPhoto||pendingPhoto;
- // The director receives photos already filtered by HudHudLayeredPresentation.
  const directedUrl=hasReply?safeGalleryUrl(activeDirectedPhoto?.src):null;
  const directedSourceImage=directedUrl?sourceImages.find(item=>
   safeGalleryUrl(item.thumbnailUrl)===directedUrl||
@@ -616,7 +629,7 @@ export default function SearchHudHudCardStack({
   }
  };
  const status=commandCenter?"HudHud":"Explore memberships";
- const commandText=(preparing?"HudHud is exploring your question…":
+ const commandText=(preparing?"HudHud is exploring your question…":voicePending?"HudHud is preparing the next sentence…":
   (scene?.narration?.trim()||line?.content?.trim()||
    (welcomeActive&&welcomeText?welcomeText:"Choose an access card above to see what is included, or ask HudHud anything.")))
   .replace(/\*\*|__/g,"").slice(0,260);
@@ -743,7 +756,7 @@ export default function SearchHudHudCardStack({
  // Silent listening is still a visually idle state; mic active/ended events
  // must not alternate this Command Center between empty and populated.
  const idleCommand=commandCenter&&!hasReply&&!preparing&&!question.trim()&&
-  !liveTranscript.trim()&&!errorMessage.trim()&&!showingOffer;
+!liveTranscript.trim()&&!errorMessage.trim()&&!showingOffer&&!voicePending;
  // Fade the completed 20–30-word scene away while the next scene starts
  // appearing. The storyboard index—not a timer guessing speech—owns changes.
  useEffect(()=>{
@@ -865,6 +878,68 @@ export default function SearchHudHudCardStack({
  // Narration grows INSIDE this bounded, scrollable panel. Only a deliberate
  // resize gesture changes the outer height; per-word text never reflows Home.
  // The existing resize handle and smooth 900ms manual expansion remain.
+
+ // Preserve the user's manual setting; no automatic collapse on a new line.
+ useEffect(()=>{
+  if(hasReply)setCommandHeight(old=>Math.max(old,COMMAND_HEIGHT_DEFAULT));
+ },[line,hasReply]);
+ useEffect(()=>{
+  if(!dockedCommand||commandHeightManuallySet.current||!commandScroll.current)return;
+  const frame=window.requestAnimationFrame(()=>{
+   const panel=commandScroll.current;
+   if(!panel||commandHeightManuallySet.current)return;
+   const required=clampResize(Math.max(COMMAND_HEIGHT_DEFAULT,
+    Math.ceil(panel.scrollHeight+78)));
+   setCommandHeight(old=>Math.max(old,required));
+  });
+  return()=>window.cancelAnimationFrame(frame);
+ },[dockedCommand,sceneIndex,interimWords,heardText,displayNarration,showInlineVoice,preparing]);
+ const liveColorCue=useMemo(()=>!privateConversation?hudHudLiveColorCue(liveTranscript):null,
+  [privateConversation,liveTranscript]);
+ useEffect(()=>{
+  if(!commandCenter||!commandResizable||!commandScroll.current)return;
+  const reader=commandScroll.current,overflow=Math.max(0,reader.scrollHeight-reader.clientHeight);
+  if(overflow>8)setCommandHeight(current=>Math.max(current,clampResize(current+overflow+28)));
+ },[commandCenter,commandResizable,liveTranscript,displayNarration,sceneIndex,activeChar]);
+ const pageScrollFrame=useRef<number|null>(null);
+ const pageScrollStop=useRef<()=>void>(()=>{});
+ const lastScrollGrowth=useRef(COMMAND_HEIGHT_DEFAULT);
+ useEffect(()=>{
+  if(commandHeight<=lastScrollGrowth.current||!commandCenter||!commandResizable)return;
+  lastScrollGrowth.current=commandHeight;
+  const reader=commandScroll.current;
+  if(!reader||document.hidden||Date.now()<manualReadUntil.current||
+   document.activeElement===reader)return;
+  const delta=reader.getBoundingClientRect().bottom-window.innerHeight+35;
+  if(delta<45||pageScrollFrame.current!==null)return;
+  const scrollRoot=document.scrollingElement||document.documentElement;
+  const from=scrollRoot.scrollTop,to=from+delta;
+  if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+   scrollRoot.scrollTop=to;return;
+  }
+  const started=performance.now(),duration=3200;
+  const stop=()=>{
+   if(pageScrollFrame.current!==null)cancelAnimationFrame(pageScrollFrame.current);
+   pageScrollFrame.current=null;
+   window.removeEventListener("wheel",stop);
+   window.removeEventListener("touchstart",stop);
+   window.removeEventListener("pointerdown",stop);
+   pageScrollStop.current=()=>{};
+  };
+  const tick=(time:number)=>{
+   if(document.hidden||Date.now()<manualReadUntil.current){stop();return}
+   const progress=Math.min(1,(time-started)/duration);
+   scrollRoot.scrollTop=from+(to-from)*(1-Math.pow(1-progress,3));
+   if(progress<1)pageScrollFrame.current=requestAnimationFrame(tick);
+   else stop();
+  };
+  pageScrollStop.current=stop;
+  window.addEventListener("wheel",stop,{once:true,passive:true});
+  window.addEventListener("touchstart",stop,{once:true,passive:true});
+  window.addEventListener("pointerdown",stop,{once:true,passive:true});
+  pageScrollFrame.current=requestAnimationFrame(tick);
+ },[commandHeight,commandCenter,commandResizable]);
+ useEffect(()=>()=>pageScrollStop.current(),[]);
  const voiceCard=(
  <div key="tier-copy" className="shcVoiceEntrance" style={allowCardDrag?drag.style("text"):undefined} data-card-dragged={allowCardDrag&&drag.moved("text")?"true":"false"} data-card-dragging={drag.dragging==="text"?"true":"false"} data-card-landing={drag.landing.text||"none"} onPointerDownCapture={allowCardDrag?()=>drag.setFront("text"):undefined}>
     <div className="shcVoiceFloat" data-tap-to-speak={onCommandCenterTap?"true":"false"}
@@ -1027,6 +1102,8 @@ export default function SearchHudHudCardStack({
  );
 
  return <>
+ {onIdlePhotoQuery&&<HudHudLiveColorStage cue={liveColorCue}
+  onExplore={name=>onIdlePhotoQuery("Tell me about the color "+name)} />}
  <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot"
  onPointerDownCapture={event=>{
   if(completedPresentation?.line!==line)return;
@@ -1099,6 +1176,17 @@ export default function SearchHudHudCardStack({
        src={previousGalleryUrl} fit="auto" outgoing/>}
      {imageUrl&&galleryPage===0&&!resetFading&&<HudHudPhotoBrandOverlay
        key={imageUrl} src={imageUrl} fit="auto"/>}
+     {hasReply&&imageUrl&&galleryPage===0&&selectedGallery.length===0&&
+      completedPresentation?.line===line&&!privateConversation&&onIdlePhotoQuery&&
+      hudHudProvisionalVisualSubject(question)&&
+      <button type="button" className="shcRequestedPhotoTap"
+       aria-label={"Learn about "+hudHudProvisionalVisualSubject(question)}
+       title={"Tap to learn about "+hudHudProvisionalVisualSubject(question)}
+       onClick={event=>{
+        event.stopPropagation();autoReturnInteracted.current=true;
+        const subject=hudHudProvisionalVisualSubject(question);
+        if(subject)onIdlePhotoQuery("Tell me about "+subject);
+       }}/>}
      {!hasReply&&!quickPersonActive&&!preparing&&onIdlePhotoQuery&&<button type="button" className="shcIdleInterestTap"
        aria-label={"Explore "+galleryPhoto.topic+" with HudHud"} title={"Explore "+galleryPhoto.topic}
        onClick={()=>{lastIdleInteraction.current=Date.now();onIdlePhotoQuery(galleryPhoto.query)}}/>}

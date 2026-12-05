@@ -1,0 +1,56 @@
+/* The existing Search pill wraps to at most twice its original height.
+ * It lifts UP, while the draggable display name follows into unused space.
+ * The fixed HudHud media below does not move. */
+.smhPage .smhWelcome{
+ --smh-search-lift:0px;
+}
+.smhPage .smhWelcome[data-search-expanded="true"]> :first-child{
+ transform:translateY(calc(-1 * var(--smh-search-lift)));
+ transition:transform 420ms cubic-bezier(.21,.76,.24,1);
+}
+.smhPage .smhSearchForm{
+ align-items:flex-end;
+ transform:translateY(calc(-1 * var(--smh-search-lift)));
+ transition:transform 420ms cubic-bezier(.21,.76,.24,1),
+  border-color 300ms ease,box-shadow 300ms ease;
+}
+.smhPage .smhSearchForm[data-expanded="true"]{
+ border-radius:23px;
+}
+.smhPage .smhInputWrap{
+ align-items:flex-end;
+}
+.smhPage .smhInputWrap textarea{
+ display:block;box-sizing:border-box;flex:1;
+ width:100%;min-width:0;height:40px;min-height:40px;max-height:80px;
+ overflow-y:hidden;overflow-wrap:anywhere;white-space:pre-wrap;
+ padding:9px 2px;margin:0;border:0!important;border-radius:0;
+ resize:none;outline:0!important;box-shadow:none!important;
+ background:transparent!important;color:inherit;
+ -webkit-appearance:none;appearance:none;
+ font:450 clamp(14px,1.6vw,17px)/22px system-ui,-apple-system,sans-serif;
+ transition:height 420ms cubic-bezier(.21,.76,.24,1);
+ scrollbar-width:thin;overscroll-behavior:contain;
+}
+.smhPage.smhNight .smhInputWrap textarea{color:#fff}
+.smhPage .smhSearchForm[data-expanded="true"] .smhSubmit{
+ margin-bottom:3px;
+}
+.smhPage .smhSearchForm.smhDidSubmit{
+ animation:hudHudSearchSentPulse 750ms cubic-bezier(.2,.75,.2,1) 1 both;
+}
+@keyframes hudHudSearchSentPulse{
+ 0%{box-shadow:0 0 0 0 rgba(24,145,99,.10);filter:brightness(1)}
+ 40%{box-shadow:0 0 0 8px rgba(25,149,99,.14);filter:brightness(1.06)}
+ 100%{box-shadow:0 0 0 0 rgba(25,149,99,0);filter:brightness(1)}
+}
+@media(max-width:650px){
+ .smhPage .smhInputWrap textarea{font-size:16px;line-height:22px;padding:8px 2px}
+}
+@media(prefers-reduced-motion:reduce){
+ .smhPage .smhSearchForm,
+ .smhPage .smhInputWrap textarea,
+ .smhPage .smhWelcome[data-search-expanded="true"]> :first-child{
+  transition:none!important;animation:none!important
+ }
+}

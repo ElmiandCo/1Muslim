@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {
+ HOME_SEARCH_MIN_HEIGHT,HOME_SEARCH_MAX_HEIGHT,homeSearchComposerHeight,
+ homeSearchLift,homeSearchEnterSubmits
+} from "../app/search/home-search-composer.ts";
+const get=(path)=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+test("Search expands upward only to double its original height",()=>{
+ assert.equal(HOME_SEARCH_MIN_HEIGHT,40);
+ assert.equal(HOME_SEARCH_MAX_HEIGHT,80);
+ assert.equal(homeSearchComposerHeight(10),40);
+ assert.equal(homeSearchComposerHeight(75),75);
+ assert.equal(homeSearchComposerHeight(600),80);
+ assert.equal(homeSearchLift(40),0);
+ assert.equal(homeSearchLift(80),40);
+ assert.equal(homeSearchLift(600),40);
+});
+test("desktop Enter submits; Shift+Enter or iPhone Return wraps",()=>{
+ assert.equal(homeSearchEnterSubmits("Enter",false,false,true),true);
+ for(const [key,shift,composing,desktop] of [
+  ["Enter",true,false,true],["Enter",false,true,true],
+  ["Enter",false,false,false],["Escape",false,false,true]
+ ]){
+  assert.equal(homeSearchEnterSubmits(key,shift,composing,desktop),false);
+ }
+});
+test("real member Search textarea wraps with focus and form submission preserved",()=>{
+ const home=get("app/search/SearchMemberHome.tsx"),css=get("app/search/search-home-autogrow.css");
+ assert.match(home,/import "\.\/search-home-autogrow\.css"/);
+ assert.match(home,/const userInput=useRef<HTMLTextAreaElement>\(null\)/);
+ assert.match(home,/<textarea ref=\{userInput\}/);
+ assert.match(home,/rows=\{1\}/);
+ assert.match(home,/onChange=\{e=>\{landingVoiceInterrupted\.current=true;setSearch\(e\.target\.value\)\}\}/);
+ assert.match(home,/data-search-expanded=\{composerHeight>40\?"true":"false"\}/);
+ assert.match(home,/homeSearchLift\(composerHeight\)/);
+ assert.match(home,/\.form\?\.requestSubmit\(\)/);
+ assert.match(home,/const submit=\(e:FormEvent<HTMLFormElement>\)=>\{/);
+ assert.match(home,/triggerSubmitPulse\(\);runQuestion\(search,"search"\)/);
+ assert.doesNotMatch(home,/<input ref=\{userInput\}/);
+ assert.match(css,/max-height:80px/);
+ assert.match(css,/\.smhWelcome\[data-search-expanded="true"\]> :first-child/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
+});
