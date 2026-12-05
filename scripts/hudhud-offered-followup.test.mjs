@@ -49,3 +49,24 @@ test("Member barge-in accepts yes/no only with a live offer without restarting i
  assert.match(barge,/\},\[enabled\]\)/);
  assert.match(member,/acceptShortReply:Boolean\(pendingAssistantOffer\.current\)/);
 });
+
+
+test("a short yes executes a real previously offered public character visual",()=>{
+ const offer=hudHudOfferedFollowup("Tell me about Iron Man",
+  "Iron Man is a Marvel character. Want to see more?","Iron Man",1000);
+ assert.equal(offer?.kind,"photos");
+ assert.equal(hudHudResolveOfferedFollowup(offer,"yeah",1100).kind,"submit");
+ assert.match(hudHudResolveOfferedFollowup(offer,"yes please",1100).query,
+  /photographs of Iron Man/);
+ assert.equal(hudHudResolveOfferedFollowup(offer,"no",1100).reply,"Okay.");
+});
+
+test("studio posters are not blanket-rejected, but orphan yes cannot search",()=>{
+ const offer=hudHudOfferedFollowup("Tell me about Disney films",
+  "Would you like to see more movie posters?","Disney movies",1200);
+ assert.equal(offer?.kind,"photos");
+ assert.match(hudHudResolveOfferedFollowup(offer,"sure",1300).query,/Disney movies/);
+ assert.equal(hudHudResolveOfferedFollowup(null,"yes",1300).kind,"none");
+ assert.equal(hudHudOfferedFollowup("show me my private account",
+  "Would you like more photos?", "account",1200),null);
+});
