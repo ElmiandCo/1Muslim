@@ -23,6 +23,9 @@ test("four real media providers, G-rated verified GIPHY, no client API keys",()=
 test("no private speech, unsafe content or unlicensed Commons sources enter motion",()=>{
  const server=read("lib/server/hudhud-public-motion.ts");
  const route=read("app/api/hudhud/public-motion/route.ts");
+ const policy=read("app/lib/hudhud-motion-policy.ts");
+ assert.match(policy,/my\|mine\|our\|ours\|private/);
+ assert.match(policy,/no\\s\+\(\?:images\?/);
  assert.match(server,/hudHudPublicMotionQuery\(raw:string\)/);
  assert.match(server,/private\|confidential\|password\|passcode/);
  assert.match(server,/horror\|scary\|monster\|demon/);
@@ -43,6 +46,8 @@ test("motion-first replacement never moves Home UI or starts a second slideshow"
  const css=read("app/components/hudhud-motion-overlay.css");
  assert.match(home,/className="shcPhotoFloat"/);
  assert.match(home,/<HudHudMotionOverlay subject=\{motionSubject\}/);
+ assert.match(home,/hudHudMayPresentPublicMotion\(question\)/);
+ assert.match(layered,/hudHudMayPresentPublicMotion\(question\)/);
  assert.match(home,/!presentationVisible&&galleryPage===0/);
  assert.match(home,/motionEnabled=\{motionAllowed&&presentationVisible\}/);
  assert.match(layered,/hudHudPublicBeatFocus\(scene\?\.narration\|\|""\)\?\.query/);
