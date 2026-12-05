@@ -12,7 +12,7 @@ test("the entire existing HudHud Command Center activates the same mic from a ta
  assert.match(card,/role=\{onCommandCenterTap\?"group":undefined\}/);
  assert.match(card,/onClick=\{event=>\{/);
  assert.match(card,/if\(!onCommandCenterTap\|\|\(listening&&!narratorHasFloor\)\)return/);
- assert.match(card,/target\.closest\("button,a,input,textarea,select,summary,\[contenteditable=true\]"\)/);
+ assert.match(card,/target\.closest\("button,a,input,textarea,select,summary,\[contenteditable=true\],\.shcSpeechHistory"\)/);
  assert.match(card,/event\.key==="Enter"\|\|event\.key===" "/);
  assert.match(member,/onCommandCenterTap=\{\(\)=>\{/);
  assert.match(member,/stopAudio\(\);toggleMic\(\)/);
@@ -28,7 +28,8 @@ test("recognized user words and HudHud narration keep separate colors inside the
  assert.match(card,/const interimWords=liveTranscript\.trim\(\)/);
  assert.match(card,/const showInlineVoice=/);
  assert.match(card,/const inlineVoiceText=interimWords\|\|retainedUserWords\|\|/);
- assert.match(card,/showInlineVoice&&<div className="shcInlineSpeech shcSpeakerUser"/);
+ assert.match(card,/showInlineVoice&&liveTopWords\.length>0&&<div className="shcInlineSpeech shcSpeakerUser"/);
+ assert.match(card,/hudHudUnexpiredTopWords\(userWordTrail,topWordFirstSeen\.current,now\)/);
  assert.match(card,/const voiceCard=\(/);
  assert.match(card,/shcRestoredCommandDock/);
  assert.match(card,/liveSecondWait\?hudHudGuestSecondWaitParts\(inlineVoiceText\)/);
@@ -42,8 +43,10 @@ test("recognized user words and HudHud narration keep separate colors inside the
 test("existing narration controls, pricing, resizing and scroll remain separate from the mic tap",()=>{
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const guest=read("app/search/SearchGuestHudHudHome.tsx");
- assert.match(card,/onWheel=\{readerInteracted\} onTouchStart=\{readerInteracted\}/);
- assert.match(card,/onPointerDown=\{readerInteracted\} onKeyDown=\{readerInteracted\}/);
+ assert.match(card,/onWheel=\{readerInteracted\}/);
+ assert.match(card,/onTouchStart=\{event=>\{readerInteracted\(\)/);
+ assert.match(card,/onPointerDown=\{readerInteracted\}/);
+ assert.match(card,/onKeyDown=\{event=>\{/);
  assert.match(card,/className="shcNarrationControl"/);
  assert.match(card,/className="shcCommandResizeHandle"/);
  assert.match(card,/className="shcTierChooser"/);

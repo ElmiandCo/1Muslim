@@ -19,6 +19,7 @@ import HudHudPillarStage from "./HudHudPillarStage";
 import {hudHudPillarCard} from "../lib/hudhud-pillar-card";
 import {planHudHudMedia,describeHudHudMedia} from "../lib/hudhud-media-director";
 import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
+import {rankHudHudBeatPhotos,buildHudHudFilmstrip,hudHudPhotoAssetKey} from "../lib/hudhud-smart-photo-filmstrip";
 import {buildHudHudSceneVisuals,hudHudPhotoMatchesBeatCategory} from "../lib/hudhud-scene-visual";
 import {hudHudNamedSceneSubject,hudHudNamedSceneTopics,hudHudPublicMediaSubject} from "../lib/hudhud-scene-topics";
 import {hudHudScreenMediaSeries} from "../lib/hudhud-screen-media";
@@ -27,6 +28,7 @@ import {hudHudPublicTopicsInAnswer} from "../lib/hudhud-public-scene-topics";
 import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
 import {hudHudPhotoMatchesSpokenCue,hudHudSpokenCueAtChar} from "../lib/hudhud-spoken-photo-sync";
 import {hudHudFamilyPhotoMetadataAllowed,hudHudConversationNeedsNoWebPhotos} from "../lib/hudhud-family-visual-safety.ts";
+import {hudHudDiversePhotoSequence} from "../lib/hudhud-photo-variety.ts";
 import {hudHudPhotoIsRelevant,hudHudVideoIsRelevant,hudHudSourceMatchesSubject,hudHudCarBrandMatches} from "../lib/hudhud-media-relevance";
 import {cleanHudHudPresentationText} from "../lib/hudhud-media-copy";
 import {HUDHUD_CINEMATIC_IMAGE_FADE_MS} from "../lib/hudhud-cinematic-timing";
@@ -58,6 +60,8 @@ type Props={
   onSelectSlide?:(index:number)=>void;
   onReset?:()=>void;
   onDescribeMedia?:(description:string)=>void;
+  /** Second tap on a manually promoted image opens HudHud on THAT subject. */
+  onPhotoSubjectQuery?:(subject:string)=>void;
   /** Search Home foreground reads this one director; never runs a second slideshow. */
   onDirectedPhotoChange?:(photo:Photo|null)=>void;
 };
@@ -101,7 +105,7 @@ const youtubeId=(value:string|null):string|null=>{
 };
 
 export default function HudHudLayeredPresentation({
- line,question="",privateConversation=false,storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onDescribeMedia,onDirectedPhotoChange
+ line,question="",privateConversation=false,storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onDescribeMedia,onPhotoSubjectQuery,onDirectedPhotoChange
 }:Props){
  const ownCardDrag=useHudHudCardPositions("companion");
  const drag=cardDrag||ownCardDrag;
@@ -124,7 +128,8 @@ export default function HudHudLayeredPresentation({
   hudHudPhotoIsRelevant(item.title,question,"")).length;
  const searchedPhotos=useHudHudTopicImages(privateConversation?"private":question,
   privateConversation?"":line.content,
-  privateConversation||matchingProvidedImages>=3&&mediaPlan.keywordCues.length<=1);
+  privateConversation||matchingProvidedImages>=8&&mediaPlan.keywordCues.length<=1,
+  staticHomeMedia?10:0);
  // Personal, local-only "not relevant" feedback; do not upload a user's
  // browsing history or send an unreviewed photo back to image search.
  const [rejectedPhotoUrls,setRejectedPhotoUrls]=useState<string[]>([]);
@@ -162,14 +167,15 @@ export default function HudHudLayeredPresentation({
    .filter(photo=>{
     const src=safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl);
     if(!src||!hudHudFamilyPhotoMetadataAllowed(photo)||
-     seen.has(photo.imageUrl)||blockedPhotos.has(src)||
+     seen.has(hudHudPhotoAssetKey(src))||blockedPhotos.has(src)||
      !(hudHudPhotoIsRelevant(photo.title,visualQuestion,line.content)||
        mediaPlan.keywordCues.some(cue=>hudHudPhotoMatchesSpokenCue(photo.title,cue))||
        sceneTopics.some(topic=>hudHudSourceMatchesSubject(photo.title,topic))||
        scenes.some(part=>hudHudPhotoIsRelevant(photo.title,visualQuestion,part.narration)))||
      !hudHudApprovedPlaceVisual(src,visualQuestion,line.content,photo.pageUrl))return false;
-    seen.add(photo.imageUrl);return true;
-   }).slice(0,Math.max(mediaPlan.photoTarget||3,Math.min(15,line.images?.length||0)));
+    seen.add(hudHudPhotoAssetKey(src));return true;
+   }).slice(0,Math.min(30,Math.max(staticHomeMedia?10:3,mediaPlan.photoTarget||3,
+     Math.min(15,line.images?.length||0))));
  },[line.images,searchedPhotos,mediaPlan.photoTarget,mediaPlan.keywordCues,visualQuestion,line.content,sceneTopics,scenes,rejectedPhotoUrls,failedPhotoUrls]);
  const [photoPage,setPhotoPage]=useState(0);
  const [showMediaInfo,setShowMediaInfo]=useState(false);
@@ -268,7 +274,7 @@ export default function HudHudLayeredPresentation({
  // repeatedly reuse the first mosque image across the narrated storyline.
  const perScenePhotos=useMemo(()=>{
   const used=new Set<string>();
-  const recentlyShown=new Set(recentPresentedPhotos);
+  const recentlyShown=new Set(recentPresentedPhotos.map(hudHudPhotoAssetKey));
   return scenes.map((part,index)=>{
    if(part.kind==="verse")return null; // Scripture has a verified visual.
    const beat=part.narration;
@@ -277,44 +283,41 @@ export default function HudHudLayeredPresentation({
    const first=part.kind==="image"||part.kind==="image-expanded"?part.image:
     part.kind==="gallery"?part.images[0]:null;
    const matching=selectHudHudScenePhoto(mediaPhotos,beat,visualQuestion);
-   const rotated=mediaPhotos.length?
-    [...mediaPhotos.slice(index%mediaPhotos.length),...mediaPhotos.slice(0,index%mediaPhotos.length)]:[];
+   // A picture must match THIS explanation beat; source order and unrelated
+   // category matches never outrank an exact named-topic caption.
+   const ranked=rankHudHudBeatPhotos(mediaPhotos,beat,visualQuestion);
    // Every bullet/passage receives its OWN category. Reject a car during a
    // money bullet, a dog during a cat bullet, or the preceding landmark.
-   const candidates=[first,matching,...rotated].filter(item=>
+   const candidates=rankHudHudBeatPhotos([first,matching,...ranked].filter((item):item is NonNullable<typeof item>=>
     Boolean(item&&hudHudPhotoIsRelevant(item.title,visualQuestion,beat)&&
      hudHudCarBrandMatches(item.title,beat)&&
      (screenPosterStory||hudHudPhotoMatchesBeatCategory(item.title,topical?.topic||"unmatched"))&&
-     (!named||hudHudSourceMatchesSubject(item.title,named))));
+     (!named||hudHudSourceMatchesSubject(item.title,named)))),beat,visualQuestion);
    const fresh=candidates.filter(item=>{
     if(!item)return false;
     const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl("thumbnailUrl" in item?item.thumbnailUrl:null);
     return Boolean(src&&!blockedPhotos.has(src)&&
-     hudHudApprovedPlaceVisual(src,visualQuestion,line.content)&&!recentlyShown.has(src));
+     hudHudApprovedPlaceVisual(src,visualQuestion,line.content)&&!recentlyShown.has(hudHudPhotoAssetKey(src)));
    });
    for(const item of [...fresh,...candidates]){
     if(!item)continue;
     const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl("thumbnailUrl" in item?item.thumbnailUrl:null);
-    if(!src||used.has(src)||blockedPhotos.has(src)||
+    if(!src||used.has(hudHudPhotoAssetKey(src))||blockedPhotos.has(src)||
      !hudHudApprovedPlaceVisual(src,visualQuestion,line.content))continue;
-    used.add(src);
+    used.add(hudHudPhotoAssetKey(src));
     return {src,title:item.title||"Relevant sourced photograph",source:item.source};
    }
-   // If only ONE exact photo exists, reuse it for an adjacent relevant beat
-   // rather than going back to a full-screen empty slide. Prefer fresh above.
-   for(const item of candidates){
-    if(!item)continue;
-    const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl("thumbnailUrl" in item?item.thumbnailUrl:null);
-    if(!src||blockedPhotos.has(src)||
-     !hudHudApprovedPlaceVisual(src,visualQuestion,line.content))continue;
-    return {src,title:item.title||"Relevant sourced photograph",source:item.source};
-   }
+   // Never recycle the same image into another numbered slide. When there
+   // are fewer approved pictures, show fewer distinct pictures instead.
    // Editorial illustration only when a known, relevant sourced photo exists.
    const curated=topical?.photo;
    const url=curated&&safeGalleryUrl(curated.imageUrl);
-   if(url&&!used.has(url)&&!blockedPhotos.has(url)&&
-    (screenPosterStory||hudHudPhotoMatchesBeatCategory(curated.title,topical?.topic||"unmatched"))){
-    used.add(url);
+   if(url&&!used.has(hudHudPhotoAssetKey(url))&&!blockedPhotos.has(url)&&
+    (screenPosterStory||hudHudPhotoMatchesBeatCategory(curated.title,topical?.topic||"unmatched"))&&
+    (!named||hudHudSourceMatchesSubject(curated.title,named))&&
+    hudHudPhotoIsRelevant(curated.title,visualQuestion,beat)&&
+    hudHudCarBrandMatches(curated.title,beat)){
+    used.add(hudHudPhotoAssetKey(url));
     return {src:url,title:curated.title,source:curated.source};
    }
    return null; // An honest missing visual beats a misleading one.
@@ -358,20 +361,23 @@ export default function HudHudLayeredPresentation({
   const named=hudHudNamedSceneSubject(beat);
   const primary=perScenePhotos[visualIndex];
   const beatCategory=sceneVisualTopics[visualIndex]?.topic||"unmatched";
-  const candidates=mediaPhotos.filter(item=>(
+  const candidates=rankHudHudBeatPhotos(mediaPhotos.filter(item=>(
     (!named||hudHudSourceMatchesSubject(item.title,named))&&
     (screenPosterStory||hudHudPhotoMatchesBeatCategory(item.title,beatCategory))&&
     hudHudPhotoIsRelevant(item.title,visualQuestion,beat)&&
-    hudHudCarBrandMatches(item.title,beat)))
+    hudHudCarBrandMatches(item.title,beat))),beat,visualQuestion)
    .map(item=>({src:safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl)||"",
     title:item.title,source:item.source}));
   const seen=new Set<string>();
   const all:Array<Photo|null>=[primary,...candidates];
-  return all.filter((item):item is Photo=>{
-   if(!item?.src||blockedPhotos.has(item.src)||seen.has(item.src))return false;
-   seen.add(item.src);
+  const approved=all.filter((item):item is Photo=>{
+   if(!item?.src||blockedPhotos.has(item.src)||seen.has(hudHudPhotoAssetKey(item.src)))return false;
+   seen.add(hudHudPhotoAssetKey(item.src));
    return true;
-  }).slice(0,12);
+  });
+  // Six-to-eight truly distinct subjects rather than eight near-identical
+  // thumbnails. The first chosen narrated photo keeps its priority.
+  return hudHudDiversePhotoSequence(approved,visualQuestion,8);
  },[mediaPhotos,scenes,visualIndex,perScenePhotos,visualQuestion,rejectedPhotoUrls,failedPhotoUrls,sceneVisualTopics]);
  // The first-party TTS/storyboard owns exact spoken-character progress.
  // Browser speech-boundary events drive this when available; its existing
@@ -413,8 +419,8 @@ export default function HudHudLayeredPresentation({
   const next:HudHudQueuedPhoto[]=[];
   const present=new Set<string>();
   const offer=(candidate:Photo|null|undefined,lane:HudHudPhotoLane)=>{
-   if(!candidate?.src||blockedPhotos.has(candidate.src)||present.has(candidate.src))return;
-   present.add(candidate.src);
+   if(!candidate?.src||blockedPhotos.has(candidate.src)||present.has(hudHudPhotoAssetKey(candidate.src)))return;
+   present.add(hudHudPhotoAssetKey(candidate.src));
    next.push({photo:candidate,lane,order:next.length});
   };
   // A verified spoken keyword leads the editorial queue. The accepted
@@ -614,6 +620,8 @@ export default function HudHudLayeredPresentation({
  const gridEntries=useMemo(()=>{
   type Entry={sceneIndex:number;src:string|null;title:string;source?:string;kind:"image"|"video"|"verse"|"passage"};
   const list:Entry[]=[];
+  // Global, across ALL numbered slides: one actual photograph may appear
+  // only once even if another slide or provider reuses the same image URL.
   const used=new Set<string>();
   scenes.forEach((part,index)=>{
    if(part.kind==="verse"){
@@ -631,8 +639,8 @@ export default function HudHudLayeredPresentation({
      title:image.title,source:image.source}))];
    let added=0;
    for(const item of candidates){
-    if(!item?.src||blockedPhotos.has(item.src)||used.has(index+"|"+item.src))continue;
-    used.add(index+"|"+item.src);
+    if(!item?.src||blockedPhotos.has(item.src)||used.has(hudHudPhotoAssetKey(item.src)))continue;
+    used.add(hudHudPhotoAssetKey(item.src));
     list.push({sceneIndex:index,src:item.src,title:item.title||"Sourced image",
      source:item.source,kind:"image"});
     if(++added>=4)break;
@@ -662,11 +670,13 @@ export default function HudHudLayeredPresentation({
   setShowVideo(entry.kind==="video");
   setVideoPlaying(false);
   if(entry.kind==="video")setVideoMenuOpen(true);
-  // A video thumbnail opens the source menu; it never auto-plays.
+  // The FIRST tap selects this distinct source image on the large stage.
+  // It does not start a new search or restart a narrated answer.
   revealTransport();
-  // The grid must not restart HudHud TTS on a video-thumbnail tap; only
-  // the explicit Play action suspends narration and starts source playback.
-  if(entry.kind!=="video"){
+  if(entry.kind==="image"&&entry.src){
+   if(storyboard?.playing&&!playbackPaused)onPause?.();
+   onSelectSlide?.(entry.sceneIndex);
+  }else if(entry.kind!=="video"){
    if(onPlayFrom)onPlayFrom(entry.sceneIndex);
    else onSelectSlide?.(entry.sceneIndex);
   }
@@ -818,17 +828,36 @@ export default function HudHudLayeredPresentation({
   const seen=new Set<string>();
   return ordered.filter(item=>{
    const url=safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl);
-   if(!url||blockedPhotos.has(url)||seen.has(url))return false;
-   seen.add(url);return true;
+   if(!url||blockedPhotos.has(url)||seen.has(hudHudPhotoAssetKey(url)))return false;
+   seen.add(hudHudPhotoAssetKey(url));return true;
   }).slice(0,3);
  },[mediaPhotos,scenes,chosen,visualQuestion,rejectedPhotoUrls,failedPhotoUrls,sceneVisualTopics]);
- // The director already selected source-matched photographs for every beat.
- // Show the NEXT three actual slides in the Home thumbnail row, rather than
- // repeating three alternatives for the same scene or duplicating speech.
- const upcomingSlidePreviews=useMemo(()=>perScenePhotos
-  .map((item,index)=>item&&index>chosen?{photo:item,index}:null)
-  .filter((item):item is {photo:NonNullable<(typeof perScenePhotos)[number]>;index:number}=>Boolean(item))
-  .slice(0,3),[perScenePhotos,chosen]);
+ // Intelligent ten-photo rail: preview a verified visual for EACH
+ // upcoming narration beat first, then provide distinct, relevant angles.
+ // Existing hard gates protect against wrong animals, brands, places and
+ // suggestive/irrelevant third-party photos.
+ const upcomingSlidePreviews=useMemo(()=>{
+  const alternates=scenes.map((part,index)=>{
+   if(part.kind==="verse"||!part.narration.trim())return [] as Photo[];
+   const beat=part.narration;
+   const category=sceneVisualTopics[index]?.topic||"unmatched";
+   const named=hudHudNamedSceneSubject(beat);
+   const candidates=mediaPhotos.filter(item=>{
+    const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl);
+    return Boolean(src&&!blockedPhotos.has(src)&&
+     (screenPosterStory||hudHudPhotoMatchesBeatCategory(item.title,category))&&
+     (!named||hudHudSourceMatchesSubject(item.title,named))&&
+     hudHudPhotoIsRelevant(item.title,visualQuestion,beat)&&
+     hudHudCarBrandMatches(item.title,beat)&&
+     hudHudApprovedPlaceVisual(src!,visualQuestion,line.content,item.pageUrl));
+   });
+   return rankHudHudBeatPhotos(candidates,beat,visualQuestion)
+    .map(item=>({src:safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl)||"",
+     title:item.title,source:item.source}));
+  });
+  return buildHudHudFilmstrip(perScenePhotos,alternates,chosen,10);
+ },[perScenePhotos,scenes,chosen,sceneVisualTopics,mediaPhotos,visualQuestion,
+    rejectedPhotoUrls,failedPhotoUrls,screenPosterStory,line.content]);
  // Glass card describes the image, never repeats narration or overlays Arabic.
  const imageDescription=photo?.title?.trim()||"";
  const contextText=verseData?(scene?.kind==="verse"?"":plain(verseData.english)):photo?"":(currentNamedPlace||mediaPlan.subject)?
@@ -943,7 +972,23 @@ export default function HudHudLayeredPresentation({
    onKeyDown={keyNav}>
   <div className="hldMedia" style={staticHomeMedia?undefined:drag.style("media")} data-card-dragged={staticHomeMedia?"false":drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"} tabIndex={0} role="group" aria-label={mediaKind==="qibla"?"Live Qibla compass":mediaKind==="map"?"Map card":"HudHud media card"}
     onPointerDownCapture={revealTransport}
-    onKeyDown={event=>{if(allowCardDrag&&(event.key==="Enter"||event.key===" ")){event.preventDefault();drag.toggleMedia()}}}>
+    onClick={event=>{
+     // A gallery/photo-rail tap only PINNED this image. This SECOND explicit
+     // tap on its full-size photo asks HudHud to explain the pictured subject.
+     if(!staticHomeMedia||!pinnedPhoto||mediaKind!=="photo"||
+      !onPhotoSubjectQuery||ignoreSwipeTap.current)return;
+     if((event.target as HTMLElement).closest("a,button,input,textarea,video,iframe,.hldSlideNavigator,.hldMovieGrid"))return;
+     event.stopPropagation();
+     onPhotoSubjectQuery(pinnedPhoto.title?.trim()||question);
+    }}
+    onKeyDown={event=>{
+     if(staticHomeMedia&&pinnedPhoto&&mediaKind==="photo"&&onPhotoSubjectQuery&&
+      event.target===event.currentTarget&&(event.key==="Enter"||event.key===" ")){
+      event.preventDefault();event.stopPropagation();
+      onPhotoSubjectQuery(pinnedPhoto.title?.trim()||question);return;
+     }
+     if(allowCardDrag&&(event.key==="Enter"||event.key===" ")){event.preventDefault();drag.toggleMedia()}
+    }}>
    {mediaKind==="avatar"?<button type="button" className="hldAvatar" aria-label="Edit your profile avatar in Settings" onClick={()=>window.dispatchEvent(new CustomEvent("1muslim:open-settings",{detail:{section:"avatar"}}))}>
      {line.profileAvatar?.src?<img src={line.profileAvatar.src} alt={"Profile picture of "+line.profileAvatar.displayName}/>:
       <span>{line.profileAvatar?.initials||"1M"}</span>}
@@ -1167,22 +1212,39 @@ export default function HudHudLayeredPresentation({
     {scene?.kind==="hadith"&&<small className="hldSource">{scene.hadith.collection} {scene.hadith.number}</small>}
     <p>{displayText?(spokenChars>0?<><mark>{displayText.slice(0,spokenChars)}</mark>{displayText.slice(spokenChars)}</>:displayText):"Your answer is being prepared."}</p>
     {!verseData&&!qibla&&!map&&!videoMode&&
-     (staticHomeMedia?upcomingSlidePreviews.length>0:inlinePhotos.length>0)&&
+     (!staticHomeMedia&&inlinePhotos.length>0)&&
      <div className="hldInlinePhotoSection"
-      aria-label={staticHomeMedia?"Preview and jump to HudHud's next three presentation slides":"Choose a real sourced photo to display behind HudHud"}>
-      <div className="hldInlinePhotoRow">
-       {staticHomeMedia?upcomingSlidePreviews.map(({photo:next,index})=>
-        <button type="button" key={index+"|"+next.src}
+      aria-label={staticHomeMedia?"Browse HudHud’s next ten sourced photo choices":"Choose a real sourced photo to display behind HudHud"}>
+      {staticHomeMedia&&<small className="hldPreviewCount" aria-label={"Photo preview rail has "+upcomingSlidePreviews.length+" sourced images"}>
+       {"NEXT SCENES · "+upcomingSlidePreviews.length+" PHOTOS · SWIPE ↔"}
+      </small>}
+      <div className="hldInlinePhotoRow" data-next-photo-rail={staticHomeMedia?"true":"false"}
+       role={staticHomeMedia?"region":undefined}
+       aria-label={staticHomeMedia?"Swipe through up to ten verified next-slide photo choices":undefined}
+       tabIndex={staticHomeMedia?0:undefined}
+       onKeyDown={event=>{
+        if(!staticHomeMedia||!["ArrowLeft","ArrowRight"].includes(event.key))return;
+        event.preventDefault();event.stopPropagation();
+        event.currentTarget.scrollBy({left:event.key==="ArrowRight"?205:-205,
+         behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+       }}>
+       {staticHomeMedia?upcomingSlidePreviews.map(({photo:next,sceneIndex,option})=>
+        <button type="button" key={sceneIndex+"|"+next.src}
          className="hldInlinePhoto hldNextSlidePreview" data-next-slide-preview="true"
-         aria-label={"Preview slide "+(index+1)+": "+next.title}
-         title={"Slide "+(index+1)+" · "+next.title}
+         aria-label={"Preview slide "+(sceneIndex+1)+(option>1?" alternative "+option:"")+": "+(next.title||"Sourced photograph")}
+         title={"Slide "+(sceneIndex+1)+" · "+(next.title||"Sourced photograph")}
          onClick={event=>{
-          event.stopPropagation();setPinnedPhoto(null);setBrowsing(false);
-          onSelectSlide?.(index);
+          event.stopPropagation();
+          // Selecting a thumbnail never starts another AI turn.
+          if(storyboard?.playing&&!playbackPaused)onPause?.();
+          setViewIndex(sceneIndex);setVisualIndex(sceneIndex);
+          setPinnedPhoto({src:next.src,title:next.title,source:next.source});
+          setBrowsing(true);setInteractionKey(key=>key+1);
+          onSelectSlide?.(sceneIndex);
          }}>
-         <img src={next.src} alt={next.title} loading="lazy" referrerPolicy="no-referrer"
+         <img src={next.src} alt={next.title||"Sourced photograph"} loading="lazy" referrerPolicy="no-referrer"
           onError={()=>imageLoadFailed(next.src)}/>
-         <small>{"Slide "+(index+1)+" · "+next.title.slice(0,34)}</small>
+         <small>{"Slide "+(sceneIndex+1)+(option>1?" · view "+option:"")+" · "+(next.title||"Photo").slice(0,28)}</small>
         </button>
        ):inlinePhotos.map((item,index)=>{
        const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl)||"";

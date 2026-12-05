@@ -13,19 +13,19 @@ const item=(url,title,lane,order)=>({
  lane,order
 });
 
-test("one initial verified photo is held; first three candidates compete, not three slideshows",()=>{
+test("one initial verified photo is held; up to eight candidates share one director",()=>{
  const photoA=item("first","Engine oil in vehicle","scene",0);
  const photoB=item("second","Engine oil lubrication process","rotation",1);
  const photoC=item("third","Engine oil cooling system","spoken",2);
  const photoD=item("fourth","Engine oil scene","spoken",3);
  assert.equal(HUDHUD_SINGLE_DIRECTOR_HOLD_MS,3200);
- assert.equal(HUDHUD_SINGLE_DIRECTOR_FADE_MS,1500);
- assert.equal(HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX,3);
+ assert.equal(HUDHUD_SINGLE_DIRECTOR_FADE_MS,1000);
+ assert.equal(HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX,8);
  assert.equal(hudHudChooseThreeQueuedPhotos([photoA,photoB,photoC,photoD],
   photoA.photo.src,"Engine oil cooling",[])?.photo.src,photoC.photo.src);
  assert.equal(hudHudChooseThreeQueuedPhotos([photoA,photoB,photoC,photoD],
   null,"Engine oil cooling",[])?.photo.src,photoC.photo.src);
- // A fourth arriving search result must not jump the existing 3 contenders.
+ // Later sources join one ranked queue rather than create competing timers.
  assert.equal(hudHudChooseThreeQueuedPhotos([photoA,photoB,photoC,photoD],
   photoA.photo.src,"Engine oil lubrication",[])?.photo.src,photoC.photo.src);
  assert.equal(hudHudChooseThreeQueuedPhotos([photoA],photoA.photo.src,
@@ -37,7 +37,7 @@ test("recently shown frames lose priority to the next relevant contender",()=>{
  assert.equal(hudHudChooseThreeQueuedPhotos([a,b,c],a.photo.src,
   "Cat walking",[b.photo.src])?.photo.src,c.photo.src);
  assert.equal(hudHudChooseThreeQueuedPhotos([a,b,c],a.photo.src,
-  "Cat walking",[b.photo.src,c.photo.src])?.photo.src,c.photo.src);
+  "Cat walking",[b.photo.src,c.photo.src]),null);
  assert.equal(hudHudChooseThreeQueuedPhotos([a,b,c],a.photo.src,
   "Cat walking",[])?.photo.src,c.photo.src);
  assert.equal(hudHudChooseThreeQueuedPhotos([

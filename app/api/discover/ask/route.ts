@@ -15,11 +15,12 @@ import {hudHudAllahQuestionGuidance} from "../../../../lib/server/hudhud-allah-q
 import {getHudHudAccountAuthority} from "../../../../lib/server/hudhud-director-auth";
 import {hudHudPresentationTone,hudHudQuestionXpTier,hudHudRevisionIntent} from "../../../lib/hudhud-interaction-intelligence";
 import {cleanHudHudPresentationText} from "../../../lib/hudhud-media-copy";
+import {HUDHUD_FREE_LIMIT_CODE,HUDHUD_UNLOCKED_MESSAGE,HUDHUD_UNLOCKED_URL} from "../../../lib/hudhud-limit-upgrade.mjs";
 
 export const runtime = "nodejs";
 const COOKIE = "1muslim_discover_hudhud";
 const FREE_TURNS = 100;
-const PROMO = "You've completed your current HudHud exploration. You can still browse and search 1Muslim freely.";
+const PROMO = HUDHUD_UNLOCKED_MESSAGE;
 const headers = { "Cache-Control": "private, no-store" };
 
 function guestKey(req: NextRequest) {
@@ -51,7 +52,7 @@ export async function GET(req: NextRequest) {
     const auth = await account(req);
     const { data, error } = await adminDb().from("discover_hudhud_usage").select("turns_used").eq("usage_key",auth.usageKey).maybeSingle();
     if (error) throw error;
-    return asResponse({ remaining: Math.max(0, FREE_TURNS-(data?.turns_used || 0)), unlocked: auth.premium, signedIn: auth.signedIn }, 200, auth.cookie);
+    return asResponse({ remaining: auth.premium?null:Math.max(0, FREE_TURNS-(data?.turns_used || 0)), unlocked: auth.premium, signedIn: auth.signedIn }, 200, auth.cookie);
   } catch {
     return asResponse({ error: "HudHud is unavailable. Try again shortly." }, 503);
   }
@@ -66,7 +67,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(()=>null);
     const message = typeof body?.message==="string" ? body.message.trim() : "";
     const query = typeof body?.query==="string" ? body.query.trim().slice(0,90) : "";
-    if (message.length<1 || message.length>1600 || (message.match(/\S+/gu)?.length||0)>200) return asResponse({ error: "Enter a question of at most 200 words and 1600 characters." }, 400);
+    if (message.length<1 || message.length>1800 || (message.match(/\S+/gu)?.length||0)>260) return asResponse({ error: "Enter a question of at most 260 words and 1800 characters." }, 400);
     const history: Array<{role:"user"|"assistant";content:string}> = Array.isArray(body?.history)
       ? body.history.slice(-6).filter((item:unknown):item is {role:"user"|"assistant";content:string}=>{
           if(!item||typeof item!=="object")return false;
@@ -94,10 +95,17 @@ export async function POST(req: NextRequest) {
     });
     if(budgetError||!withinDailyBudget)return asResponse({error:"HudHud is taking a short pause. Please try later."},503,guestToken);
     phase="reserve-turn";
-    const { data, error } = await dbAdmin.rpc("reserve_hudhud_v2_turn", { p_key: usageKey });
-    if (error) throw error;
-    if (!data) return asResponse({ limitReached: true, remaining: 0, error: PROMO }, 429, guestToken);
-    reserved = true;
+    // An active Unlocked/Pro member does not spend the free-turn quota.
+    // Global availability, abuse protections, and safety gates still apply.
+    if (!auth.premium) {
+      const { data, error } = await dbAdmin.rpc("reserve_hudhud_v2_turn", { p_key: usageKey });
+      if (error) throw error;
+      if (!data) return asResponse({
+        code: HUDHUD_FREE_LIMIT_CODE,limitReached: true,remaining: 0,
+        upgradeUrl: HUDHUD_UNLOCKED_URL,error: PROMO
+      },429,guestToken);
+      reserved = true;
+    }
     // An exact verse is delivered from independently verified text, not AI-made
     // Arabic, unrelated matches or user-generated content.
     phase="answer";
@@ -107,7 +115,7 @@ export async function POST(req: NextRequest) {
     const memberContext=await loadHudHudMemberSnapshot(auth.db,auth.userId);
     const personalReply=async(reply:string)=>{const {data:usage}=await dbAdmin!.from("discover_hudhud_usage")
      .select("turns_used").eq("usage_key",usageKey).maybeSingle();
-     const remaining=Math.max(0,FREE_TURNS-(usage?.turns_used||FREE_TURNS));
+     const remaining=auth.premium?null:Math.max(0,FREE_TURNS-(usage?.turns_used||FREE_TURNS));
      return asResponse({reply,presentation:{kind:"text"},matches:[],remaining,limitReached:remaining===0,unlocked:auth.premium},200,guestToken);
     };
     const rememberText=parseHudHudRememberRequest(message);
@@ -134,7 +142,7 @@ export async function POST(req: NextRequest) {
     if(presentation.kind==="verse"){
       const verse=await loadVerifiedHudHudVerse(presentation.verseKey);
       const {data:usage}=await dbAdmin.from("discover_hudhud_usage").select("turns_used").eq("usage_key",usageKey).maybeSingle();
-      const remaining=Math.max(0,FREE_TURNS-(usage?.turns_used||FREE_TURNS));
+      const remaining=auth.premium?null:Math.max(0,FREE_TURNS-(usage?.turns_used||FREE_TURNS));
       const reply="In the Qur'an, Allah says, in an English translation: "+verse.english+" Surah "+verse.key.replace(":",", verse ")+". The Arabic text is on screen.";
       return asResponse({reply,verses:[verse],presentation,matches:[],remaining,limitReached:remaining===0,unlocked:auth.premium},200,guestToken);
     }
@@ -158,7 +166,7 @@ export async function POST(req: NextRequest) {
       }).slice(0,15);
       if(!images.length)throw new Error("No verified image results");
       const {data:usage}=await dbAdmin.from("discover_hudhud_usage").select("turns_used").eq("usage_key",usageKey).maybeSingle();
-      const remaining=Math.max(0,FREE_TURNS-(usage?.turns_used||FREE_TURNS));
+      const remaining=auth.premium?null:Math.max(0,FREE_TURNS-(usage?.turns_used||FREE_TURNS));
       return asResponse({
         reply:"Let's explore "+presentation.query+".",
         presentation,images,matches:[],remaining,limitReached:remaining===0,unlocked:auth.premium
@@ -277,7 +285,7 @@ export async function POST(req: NextRequest) {
       }catch{ /* If the migration is unavailable, no XP is claimed. */ }
     }
     const {data:current}=await dbAdmin.from("discover_hudhud_usage").select("turns_used").eq("usage_key",usageKey).maybeSingle();
-    const remaining=Math.max(0,FREE_TURNS-(current?.turns_used||FREE_TURNS));
+    const remaining=auth.premium?null:Math.max(0,FREE_TURNS-(current?.turns_used||FREE_TURNS));
     return asResponse({reply:answer,presentation,matches:presentation.kind==="results"?matches.slice(0,6):[],
       remaining,limitReached:remaining===0,unlocked:auth.premium,modelUsed,
       tone:hudHudPresentationTone(message),

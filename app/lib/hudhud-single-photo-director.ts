@@ -1,10 +1,10 @@
 /** One source-backed cinematic photo director, shared by all HudHud cards.
  * Relevance is checked upstream; ranking never turns a rejected/unsourced
- * image into a visual. All transitions use the existing 1.5s photo dissolve.
+ * image into a visual. The same source queue uses a 1-second photographic dissolve on Home.
  */
-export const HUDHUD_SINGLE_DIRECTOR_FADE_MS=1500;
+export const HUDHUD_SINGLE_DIRECTOR_FADE_MS=1000;
 export const HUDHUD_SINGLE_DIRECTOR_HOLD_MS=3200;
-export const HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX=3;
+export const HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX=8;
 export type HudHudDirectedPhoto={src:string;title?:string;source?:string};
 export type HudHudPhotoLane="spoken"|"scene"|"rotation";
 export type HudHudQueuedPhoto={photo:HudHudDirectedPhoto;lane:HudHudPhotoLane;order:number};
@@ -30,12 +30,16 @@ export function hudHudChooseThreeQueuedPhotos(
   if(!existing||hudHudPhotoQueueScore(entry,spokenContext)>hudHudPhotoQueueScore(existing,spokenContext))
    unique.set(entry.photo.src,entry);
  }
- // Three contenders form an editorial decision window. Never allow an
- // arbitrary last-arriving provider to interrupt the current photo.
- const firstThree=[...unique.values()].sort((a,b)=>a.order-b.order).slice(0,HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX);
- if(!firstThree.length)return null;
- const fresh=firstThree.filter(x=>!recent.includes(x.photo.src));
- const choices=fresh.length?fresh:firstThree;
+ // Rank up to EIGHT distinct provider-approved photographs, not just three.
+ // Once the audience has seen all relevant frames, the clock holds the last
+ // frame instead of bouncing endlessly between the first couple of images.
+ const pool=[...unique.values()].sort((a,b)=>a.order-b.order).slice(0,HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX);
+ if(!pool.length)return null;
+ const fresh=pool.filter(x=>!recent.includes(x.photo.src));
+ // Every unique photo is used at most once per narration. Hold the final
+ // verified frame instead of endlessly recycling four mountain pictures.
+ if(!fresh.length&&recent.length)return null;
+ const choices=fresh.length?fresh:pool;
  return [...choices].sort((a,b)=>
   hudHudPhotoQueueScore(b,spokenContext)-hudHudPhotoQueueScore(a,spokenContext)||
   a.order-b.order)[0];
@@ -46,7 +50,7 @@ const PREMIUM_TRANSITIONS:readonly HudHudCinematicTransition[]=[
  "fade","slide","drop","drop-right","gradient","swipe"
 ];
 /** Stable cinematic variety; never run multiple transitions concurrently.
- * Each selection uses one CSS animation of at least 1.5 seconds.
+ * Each selection dissolves in one second; media layout never animates.
  */
 export function hudHudCinematicTransitionFor(src:string,sceneIndex:number):HudHudCinematicTransition{
  let hash=Math.max(0,sceneIndex);

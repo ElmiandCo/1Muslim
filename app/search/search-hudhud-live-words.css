@@ -88,6 +88,22 @@
   line-height:1.48!important;
  }
 }
+/* The single existing Command Center distinguishes the two voices without
+ * adding another card, row, price button or altering media layout. */
+.smhPage.smhEditorialFit .shcStack[data-command-center="true"] .shcInlineSpeech.shcSpeakerUser{
+ color:#147951!important;
+}
+.smhPage.smhEditorialFit .shcStack[data-command-center="true"] .shcInlineSpeech.shcSpeakerUser p,
+.smhPage.smhEditorialFit .shcStack[data-command-center="true"] .shcInlineSpeech.shcSpeakerUser .shcInlineSpeechLabel{
+ color:#147951!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-live-captions="true"] .shcLiveNarratedText{
+ color:#236a98!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-live-captions="true"] .shcLiveWord.isCurrent{
+ color:#174c78!important;
+ background:#dfecf9!important;
+}
 @media(prefers-reduced-motion:reduce),(update:slow){
  .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"],
  .smhPage.smhEditorialFit .shcStableRoot[data-command-resizable="true"],

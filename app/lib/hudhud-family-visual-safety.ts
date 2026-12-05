@@ -22,6 +22,12 @@ export function hudHudConversationNeedsNoWebPhotos(question:string):boolean{
 
 const unsafeTerms=/\b(?:nsfw|porn(?:ography|ographic)?|xxx|hentai|erotic|fetish|onlyfans|sex(?:ual|ually)?|sexy|seductive|lingerie|underwear|bikini|topless|bottomless|nude|nudity|naked|stripper|striptease|prostitut(?:e|ion)|adult[- ]?only|explicit|gore|gory|blood(?:y|ied)?|bleeding|bleeds?|wounds?|injur(?:y|ies|ed)|mutilat(?:e|ion|ed)|decapitat(?:ed|ion)|corpse|dead body|gunshot|shooting victim|stabbing|murder|suicid(?:e|al)|self[- ]?harm|torture|abuse victim|brutal|graphic violence|disturbing|horror|zombie|evil milk)\b/i;
 const prohibitedHost=/(?:^|\.)(?:evilmilk\.com|pornhub\.com|xvideos\.com|xnxx\.com|redtube\.com|xhamster\.com|onlyfans\.com)$/i;
+/** Third-party preview/paid image watermarks are NOT final presentation art.
+ * Keep regular, freely sourced Unsplash photographs — only Unsplash+ and
+ * stock-preview pages are blocked. Text/URL checks complement pixel safety.
+ */
+const watermarkPreview=/unsplash\s*\+|unsplash\s+plus|\b(?:watermarked?|stock\s+preview|preview\s+only|comp\s+image|sample\s+watermark|istockphoto|shutterstock|getty\s*images?|dreamstime|alamy)\b/i;
+
 function publicUrl(value:unknown):URL|null{
  if(typeof value!=="string"||value.length>2048)return null;
  try{
@@ -51,5 +57,8 @@ export function hudHudFamilyPhotoMetadataAllowed(photo:HudHudPublicPhotoMetadata
  // but the renderer separately demands HTTPS image and attribution URLs.
  const caption=[photo.title,typeof photo.source==="string"?photo.source:"",
   ...parsed.map(descriptivePath)].join(" ");
- return !unsafeTerms.test(caption);
+ return !unsafeTerms.test(caption)&&!watermarkPreview.test(caption)&&
+  !parsed.some(url=>url.hostname==="plus.unsplash.com"||
+   /(?:^|\/)plus(?:\/|$)/i.test(url.pathname)&&
+   /(?:^|\.)unsplash\.com$/i.test(url.hostname));
 }

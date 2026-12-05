@@ -76,7 +76,8 @@ test("HudHud live caption uses exact TTS words, keeps the card doubled until Res
  assert.match(home,/data-live-captions=\{liveCaption\?"true":"false"\}/);
  assert.match(home,/data-reset-fading=\{resetFading\?"true":"false"\}/);
  assert.match(home,/hudHudLiveWords\(displayNarration,spokenWordProgress,captionFinished\)/);
- assert.match(home,/ref=\{part.current\?narratedWord:undefined\}/);
+ assert.match(home,/ref=\{narratedWord\}/);
+ assert.match(home,/hudHudCinematicSpeech\(/);
  assert.match(home,/onReset=\{requestPresentationReset\}/);
  assert.match(home,/onStopForReset\?\.\(\)/);
  assert.match(home,/setDepartingScene\(previous.text\)/);

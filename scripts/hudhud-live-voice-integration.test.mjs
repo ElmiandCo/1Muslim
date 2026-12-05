@@ -20,11 +20,11 @@ test("actual guest/member Home presentation mounts the ONE local, held color sta
 });
 test("member foreground recognizer previews color while speech finishes; explicit stop yields immediately",()=>{
  const home=read("app/search/SearchMemberHome.tsx");
- assert.match(home,/hudHudVoiceFloorAction\(spoken\)==="yield-now"/);
+ assert.match(home,/hudHudVoiceFloorAction\(fresh\)==="yield-now"/);
  assert.doesNotMatch(home,/speechActive\.current&&decision\.kind!=="idle"\)stopAudio\(\)/);
  assert.match(home,/hudHudAdaptiveSubmitPauseMs\(/);
  assert.match(home,/hudHudVoiceCommitPending\(raw,pendingRecognizedDraft\)/);
- assert.match(home,/hudHudVoiceCommitPending\(spoken,pendingRecognizedDraft\)/);
+ assert.match(home,/hudHudVoiceCommitPending\(fresh,pendingRecognizedDraft\)/);
  assert.equal(hudHudVoiceFloorAction("red red red"),"keep-sentence");
  assert.equal(hudHudVoiceFloorAction("wait wait wait"),"yield-now");
  assert.equal(hudHudLiveColorCue("show me the color black")?.hex,"#000000");
@@ -33,7 +33,7 @@ test("member foreground recognizer previews color while speech finishes; explici
 test("narration and captured speech have separate readable colors while both remain visible",()=>{
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/search/hudhud-live-voice-command.css");
- assert.match(card,/showInlineVoice&&<div className="shcInlineSpeech shcSpeakerUser"/);
+ assert.match(card,/showInlineVoice&&liveTopWords.length>0&&<div className="shcInlineSpeech shcSpeakerUser"/);
  assert.match(card,/showingOffer\?<div className="shcAccessGuide"/);
  assert.match(card,/setCommandHeight\(current=>Math\.max\(current,/);
  assert.match(css,/\.shcInlineSpeech p\{[\s\S]*?color:#1765d1!important/);
@@ -56,9 +56,9 @@ test("member TTS yields at a sentence boundary, but urgent stop stays immediate"
  assert.match(home,/yieldWhenSentenceEnds\(continuous\.text,char\)/);
  assert.match(home,/yieldWhenSentenceEnds\(scene\.narration,char\)/);
  assert.match(home,/if\(flushQueuedVoice\(\)\)return/);
- assert.match(home,/const mode=decision\.kind==="chat"\?"chat":"hudhud"/);
+ assert.match(home,/const mode=smart\.autoSubmit\?\(smart\.kind==="chat"\?"chat":"hudhud"\)/);
  assert.match(home,/speechActive\.current&&hudHudVoiceFloorAction\(raw\)==="finish-sentence"/);
- assert.match(home,/hudHudVoiceFloorAction\(spoken\)==="yield-now"/);
+ assert.match(home,/hudHudVoiceFloorAction\(fresh\)==="yield-now"/);
  assert.doesNotMatch(home,/speechActive\.current&&decision\.kind!=="idle"/);
 });
 
@@ -85,7 +85,7 @@ test("Command Center auto grows but never collapses, and scrolls the page not a 
 test("guest recognizer commits 'submit this' from only an uncommitted draft",()=>{
  const guest=read("app/lib/use-hudhud-guest-voice-caption.ts");
  assert.match(guest,/hudHudVoiceCommitPending\(fresh,pending\?\.query\|\|""\)/);
- assert.match(guest,/pending=\{snapshot:raw,query:confirmed,kind:"search"\}/);
+ assert.match(guest,/pending=\{snapshot:raw,query:confirmed,topic:confirmed,kind:"search"\}/);
  assert.match(guest,/flush\(\);return;/);
  assert.match(guest,/hudHudAdaptiveSubmitPauseMs\(/);
  assert.doesNotMatch(guest,/stable\?1100:1600/);

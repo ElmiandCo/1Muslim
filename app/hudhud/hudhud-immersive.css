@@ -310,3 +310,14 @@
  }
  .hudPage.hudImmersive .hudImmersiveHint{opacity:1!important}
 }
+
+/* Honest, steady microphone indicator. The browser may reconnect an ended
+   recognizer; never animate its small status dot or pulse the composer. */
+.hudPage.hudImmersive .hudListeningStatus i{
+ animation:none!important;
+ opacity:1!important;
+ box-shadow:0 0 0 2px rgba(32,187,125,.18)!important;
+}
+.hudPage.hudImmersive .hudInputPill{
+ animation:none!important;
+}

@@ -31,7 +31,7 @@ test("real member Search textarea wraps with focus and form submission preserved
  assert.match(home,/const userInput=useRef<HTMLTextAreaElement>\(null\)/);
  assert.match(home,/<textarea ref=\{userInput\}/);
  assert.match(home,/rows=\{1\}/);
- assert.match(home,/onChange=\{e=>setSearch\(e\.target\.value\)\}/);
+ assert.match(home,/onChange=\{e=>\{landingVoiceInterrupted\.current=true;setSearch\(e\.target\.value\)\}\}/);
  assert.match(home,/data-search-expanded=\{composerHeight>40\?"true":"false"\}/);
  assert.match(home,/homeSearchLift\(composerHeight\)/);
  assert.match(home,/\.form\?\.requestSubmit\(\)/);
