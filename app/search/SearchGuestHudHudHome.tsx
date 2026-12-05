@@ -11,6 +11,7 @@ import SearchHudHudCardStack from "./SearchHudHudCardStack";
 import SearchHomeTopResults from "./SearchHomeTopResults";
 import {hudHudAnswerVisibleScene} from "../lib/hudhud-live-screen-context";
 import {isHudHudFreeLimitError} from "../lib/hudhud-limit-upgrade.mjs";
+import {isHudHudGameLaunchRequest,launchHudHudGame} from "../lib/hudhud-game-intent";
 
 type Props={question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()=>void;onOpenResults:(query:string)=>void;
  onVoiceQuestion?:(text:string)=>void;
@@ -174,6 +175,11 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
  };
  useEffect(()=>{
   const q=activeQuestion.trim();
+  if(isHudHudGameLaunchRequest(q)){
+   stop();setLine(null);setStoryboard(null);setWebData(null);
+   setThinking(false);setError("");setFreeLimitReached(false);
+   launchHudHudGame();return; // No paid request, sign-in or search required.
+  }
   const shortQuery=visualQuestion.trim().slice(0,90);
   const languageCommand=hudHudLanguageCommand(q);
   if(languageCommand){setHudHudLanguage(languageCommand);languageReply(hudHudLanguageAck(languageCommand));setWebData(null);return}
