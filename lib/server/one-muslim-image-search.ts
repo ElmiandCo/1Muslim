@@ -66,7 +66,12 @@ async function searchBravePhotos(subject:string):Promise<{images:ImageSearchResu
   cache:"no-store",signal:AbortSignal.timeout(6500),redirect:"error"
  })}catch{return {images:[],error:new SearchProviderError("Image search temporarily unavailable.",503)}}
  if(response.status===429)return {images:[],error:new SearchProviderError("Image search is busy. Try again shortly.",429)};
- if(!response.ok)return {images:[],error:new SearchProviderError("Image search temporarily unavailable.",503)};
+ if(!response.ok){
+  // Diagnostic contains only a provider status, NEVER token or request URL.
+  if(/\\b(?:avengers|iron[ -]?man)\\b/i.test(subject))
+   console.info("[HudHud film source] Brave image endpoint status",response.status);
+  return {images:[],error:new SearchProviderError("Image search temporarily unavailable.",503)};
+ }
  try{return {images:parseBravePhotos(await response.json()),error:null}}
  catch{return {images:[],error:new SearchProviderError("Image search response unavailable.",503)}}
 }
@@ -125,7 +130,12 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  const candidates=unique([studio,brave,openverse,pexels,unsplash,commons,google]);
  // The full-resolution picture, not only its caption or Brave SafeSearch
  // metadata, must pass family moderation before entering the response cache.
- const results=await moderateHudHudPublicImages(rankHudHudImageResults(candidates,normalized));
+ const ranked=rankHudHudImageResults(candidates,normalized);
+ const results=await moderateHudHudPublicImages(ranked);
+ if(officialQuery)console.info("[HudHud film source] candidate counts",{
+  studio:studio.length,brave:brave.length,openverse:openverse.length,
+  commons:commons.length,ranked:ranked.length,approved:results.length
+ });
  if(!results.length&&braveFailure&&
     !studio.length&&!openverse.length&&!commons.length&&!pexels.length&&!unsplash.length&&!google.length)
   throw braveFailure;
