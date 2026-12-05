@@ -38,7 +38,7 @@ test("500 ms photo debounce retains HudHud stage after speech until user chooses
  assert.match(card,/shcStableRoot/);
  assert.match(card,/data-presenting=\{presentationVisible\?"true":"false"\}/);
  assert.match(card,/const showingMembership=hasReply&&membershipChoice\.open&&membershipChoice\.line===line/);
- assert.match(card,/const presentationVisible=hasReply&&!showingMembership/);
+ assert.match(card,/const presentationVisible=hasReply&&!shopMode&&!showingMembership/);
  assert.match(card,/setMembershipChoice\(\{line,open:true\}\)/);
  assert.match(card,/setMembershipChoice\(\{line,open:false\}\)/);
  assert.match(card,/View memberships/);
