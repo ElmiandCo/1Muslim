@@ -70,6 +70,7 @@ function palmTree(parent:THREE.Object3D,x:number,z:number,seed:number){
  const trunk=cylinder(parent,.19,.29,height,bark,x,height*.5,z,10);
  for(let ring=1;ring<22;ring++)cylinder(parent,.24,.25,.035,ivory(0x94734f,.93),x,ring*height/23,z,10);
  const palmLeaf=ivory(0x3c7a45,.82);
+ const bladeMaterial=new THREE.MeshStandardMaterial({color:0x43804b,side:THREE.DoubleSide,roughness:1});
  for(let n=0;n<11;n++){
   const a=n*Math.PI*2/11,length=3.4+(n%3)*.33;
   const points:THREE.Vector3[]=[];
@@ -81,8 +82,8 @@ function palmTree(parent:THREE.Object3D,x:number,z:number,seed:number){
    const axis=new THREE.Vector3(-Math.sin(a),0,Math.cos(a));
    const geom=new THREE.BufferGeometry();
    const p1=p.clone().addScaledVector(axis,width),p2=p.clone().addScaledVector(axis,-width),tip=curve.getPoint(Math.min(1,t+.105));
-   geom.setAttribute("position",new THREE.Float32BufferAttribute([...p1,...p2,...tip],3));geom.setIndex([0,1,2]);geom.computeVertexNormals();
-   const blade=mesh(parent,geom,new THREE.MeshStandardMaterial({color:n%3===0?0x508c50:0x3e7848,side:THREE.DoubleSide,roughness:1}),0,0,0,false);
+   geom.setAttribute("position",new THREE.Float32BufferAttribute([...p1.toArray(),...p2.toArray(),...tip.toArray()],3));geom.setIndex([0,1,2]);geom.computeVertexNormals();
+   const blade=mesh(parent,geom,bladeMaterial,0,0,0,false);
    blade.castShadow=false;
   }
  }
