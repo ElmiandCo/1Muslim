@@ -44,7 +44,9 @@ const AMBIENT_TITLES=new Set([
  "Mountain landscapes","Architecture and Qibla stories",
  "Ocean and coastline","Flowers and gardens",
  "Reflecting on creation","Stars and galaxies",
- "City skyline at night","The natural world"
+ "City skyline at night","The natural world",
+ "Elephants in the wild","Domestic cat","Cars and road trips",
+ "Sports and movement","Technology and innovation","Wildlife and animals"
 ]);
 export const HOME_AMBIENT_PHOTOS:GalleryPhoto[]=HOME_GALLERY_PHOTOS
  .filter(photo=>AMBIENT_TITLES.has(photo.title))

@@ -5,11 +5,11 @@ import {hudHudConversationNeedsNoWebPhotos} from "../lib/hudhud-family-visual-sa
 
 const cache=new Map<string,{expires:number;motion:HudHudPublicMotion|null}>();
 const pending=new Map<string,Promise<HudHudPublicMotion|null>>();
-async function lookup(subject:string):Promise<HudHudPublicMotion|null>{
+async function lookup(subject:string,idleMode:boolean):Promise<HudHudPublicMotion|null>{
  const key=subject.toLowerCase(),old=cache.get(key);
  if(old&&old.expires>Date.now())return old.motion;
  const running=pending.get(key);if(running)return running;
- const task=fetch("/api/hudhud/public-motion?q="+encodeURIComponent(subject),{
+ const task=fetch("/api/hudhud/public-motion?q="+encodeURIComponent(subject)+(idleMode?"&idle=1":""),{
   cache:"no-store",signal:AbortSignal.timeout(14000)
  }).then(async response=>{
   if(!response.ok)return null;
@@ -28,7 +28,7 @@ async function lookup(subject:string):Promise<HudHudPublicMotion|null>{
 }
 /** Shared cache means Home hero and narrated film don't pay twice.
  * A stale response can NEVER paint a different speaking subject. */
-export function useHudHudPublicMotion(subject:string|null,enabled:boolean){
+export function useHudHudPublicMotion(subject:string|null,enabled:boolean,idleMode=false){
  const clean=(subject||"").trim().slice(0,80);
  const key=enabled&&!hudHudConversationNeedsNoWebPhotos(clean)?clean.toLowerCase():"";
  const [state,setState]=useState<{key:string;motion:HudHudPublicMotion|null}>({key:"",motion:null});
@@ -40,8 +40,8 @@ export function useHudHudPublicMotion(subject:string|null,enabled:boolean){
    setState({key,motion:fresh.motion});return;
   }
   setState({key,motion:null});
-  void lookup(clean).then(motion=>{if(mounted)setState({key,motion})});
+  void lookup(clean,idleMode).then(motion=>{if(mounted)setState({key,motion})});
   return()=>{mounted=false};
- },[key,clean]);
+ },[key,clean,idleMode]);
  return enabled&&state.key===key?state.motion:null;
 }

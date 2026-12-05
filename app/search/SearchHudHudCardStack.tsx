@@ -46,6 +46,7 @@ import HudHudLiveColorStage from "../components/HudHudLiveColorStage";
 import HudHudMotionOverlay from "../components/HudHudMotionOverlay";
 import {planHudHudMedia} from "../lib/hudhud-media-director";
 import {hudHudMayPresentPublicMotion} from "../lib/hudhud-motion-policy";
+import {hudHudIdleMotionSubject} from "../lib/hudhud-idle-motion-deck.mjs";
 import {hudHudLiveColorCue,type HudHudColorCue} from "../lib/hudhud-live-color-intent";
 import {hudHudProvisionalVisualSubject} from "../lib/hudhud-voice-turn-coordinator";
 import HudHudPhotoBrandOverlay from "../components/HudHudPhotoBrandOverlay";
@@ -71,6 +72,7 @@ const hudHudHeadingCardinal=(degrees:number)=>
  ["N","NE","E","SE","S","SW","W","NW"][Math.round((((degrees%360)+360)%360)/45)%8];
 import "./search-hudhud-tight-photo-pricing.css";
 import "./search-hudhud-speech-shelf.css";
+import "./search-hudhud-idle-motion.css";
 
 type Props={
   line?:HudHudLine|null;
@@ -399,6 +401,10 @@ export default function SearchHudHudCardStack({
  const narratedWord=useRef<HTMLSpanElement>(null);
  const manualReadUntil=useRef(0);
  const autoReturnInteracted=useRef(false);
+ // A real completed narration (not Reset, Pause, or a short interruption)
+ // may play the brand film ONCE, after its final frame and fade-out.
+ const [postStoryAdAt,setPostStoryAdAt]=useState<number|null>(null);
+ const lastBrandedStory=useRef<number|null>(null);
  const readerInteracted=()=>{
   manualReadUntil.current=Date.now()+5000;
   // Explicit review/scrolling after a finished story keeps that story
@@ -456,6 +462,7 @@ export default function SearchHudHudCardStack({
  const [galleryCycle,setGalleryCycle]=useState<{current:number;previous:InterestSlide|null}>({current:0,previous:null});
  const previousIdlePhoto=useRef<InterestSlide|null>(null);
  const lastIdleInteraction=useRef(0);
+ const idleClipStarted=useRef(false);
  const touchStart=useRef<{x:number;y:number}|null>(null);
  const [speechEcho,setSpeechEcho]=useState("");
  const [speechHistory,setSpeechHistory]=useState<HudHudSpeechEntry[]>([]);
@@ -575,10 +582,22 @@ export default function SearchHudHudCardStack({
    playbackPaused,resetFading}))return;
   const timer=window.setTimeout(()=>{
    if(document.hidden||autoReturnInteracted.current)return;
+   // The brand film is queued only for a completed full presentation.
+   if(completedPresentation?.at&&lastBrandedStory.current!==completedPresentation.at){
+    lastBrandedStory.current=completedPresentation.at;
+    setPostStoryAdAt(completedPresentation.at);
+   }
    requestPresentationReset();
   },HUDHUD_COMPLETED_STORY_HOLD_MS);
   return()=>window.clearTimeout(timer);
  },[line,completedPresentation?.at,hasReply,preparing,speaking,storyboard?.playing,playbackPaused,resetFading,question,privateConversation]);
+ // A new question/voice command always interrupts a post-story brand film.
+ // During the final 1s Reset fade, the previous question is still mounted:
+ // don't cancel the ad until that answered turn has actually been reset.
+ useEffect(()=>{
+  if(postStoryAdAt!==null&&(preparing||Boolean(liveTranscript.trim())||
+   Boolean(question.trim()&&!resetFading)))setPostStoryAdAt(null);
+ },[postStoryAdAt,preparing,liveTranscript,question,resetFading]);
 
  // Real HudHud questions, speech and errors ALWAYS supersede an optional
  // membership explanation. A tab is informational, not a voice command.
@@ -610,6 +629,7 @@ export default function SearchHudHudCardStack({
  // or payment/access behavior is introduced in this release.
  // Slow auto-rotation and manual swipes share the same sourced deck.
  const cycleIdlePhoto=(direction:number)=>{
+  idleClipStarted.current=false;
   const count=gallerySlides.length;
   if(!count)return;
   setGalleryCycle(old=>({current:(old.current+direction+count)%count,
@@ -749,6 +769,12 @@ export default function SearchHudHudCardStack({
 
  const galleryPhoto=gallerySlides[galleryCycle.current%gallerySlides.length]||{
   ...illustration,query:"Tell me about "+illustration.topic.toLowerCase(),origin:"original" as const};
+ // Idle is a dedicated silent set of curated educational subjects.
+ // Never search the visitor's previous prompts, nor play the brand ad here.
+ const idleMotionActive=Boolean(!hasReply&&!preparing&&!question.trim()&&!liveTranscript.trim()&&
+  !showingOffer&&!requestedVerseKey&&!directionMode&&gamePhase==="off"&&
+  postStoryAdAt===null);
+ useEffect(()=>{if(!idleMotionActive)idleClipStarted.current=false},[idleMotionActive]);
  const previousGalleryUrl=galleryCycle.previous?.imageUrl||null;
  // A newly hydrated search photo should dissolve rather than flash.
  useEffect(()=>{
@@ -759,14 +785,19 @@ export default function SearchHudHudCardStack({
   previousIdlePhoto.current=galleryPhoto;
  },[galleryPhoto.imageUrl]);
  useEffect(()=>{
-  if(hasReply||preparing||speaking||(listening&&Boolean(liveTranscript.trim()))||playbackPaused)return;
+  if(!idleMotionActive)return;
+  const shownAt=Date.now();
+  // A real GIF/video advances the reel after one complete playback.
+  // When no eligible motion is found, the gently moving photograph
+  // advances after 12s instead. Do not cut an active clip mid-loop.
   const timer=window.setInterval(()=>{
    if(document.hidden||window.matchMedia("(prefers-reduced-motion: reduce)").matches||
-    Date.now()-lastIdleInteraction.current<14000)return;
+    Date.now()-lastIdleInteraction.current<14000||
+    idleClipStarted.current||Date.now()-shownAt<12000)return;
    cycleIdlePhoto(1);
-  },11000);
+  },1800);
   return()=>window.clearInterval(timer);
- },[hasReply,preparing,speaking,listening,playbackPaused,gallerySlides]);
+ },[idleMotionActive,galleryCycle.current,gallerySlides]);
  // While HudHud explains a response, NEVER return to the idle carousel.
  // The car shown during a rocket story was a stale unrelated idle photo.
  const displayedPreview=(!directionMode&&fastPhoto.photo)||quickPersonPhoto||pendingPhoto;
@@ -788,10 +819,11 @@ export default function SearchHudHudCardStack({
   hasReply?(manualPhoto?photoUrl:directedUrl||photoUrl):preparing&&question.trim()&&!rapidPhotoSubject?null:galleryPhoto.imageUrl;
  // Hold the ACTUALLY LOADED prior image during a new unsubmitted request.
  // Only the image changes when the verified next frame is ready and timed.
- const motionSubject=hasReply?(activeCue?.query||motionPlan.subject):galleryPhoto.topic;
+ const motionSubject=hasReply?(activeCue?.query||motionPlan.subject):
+  hudHudIdleMotionSubject(galleryPhoto.title);
  const motionAllowed=Boolean(!privateConversation&&!directionMode&&!requestedVerseKey&&
   !hudHudLiveColorCue(liveTranscript)&&!hudHudLiveColorCue(question)&&
-  gamePhase==="off"&&!preparing&&!resetFading&&
+  gamePhase==="off"&&!preparing&&!resetFading&&postStoryAdAt===null&&
   !hudHudConversationNeedsNoWebPhotos(question)&&hudHudMayPresentPublicMotion(question));
  const imageUrl=!directionMode&&!fastPhoto.photo&&rapidPhotoSubject&&fastPhoto.holdUrl?
   fastPhoto.holdUrl:basePhotoUrl;
@@ -1438,7 +1470,7 @@ export default function SearchHudHudCardStack({
     onTouchEnd={event=>{const touch=event.changedTouches[0];if(touch)onTouchEnd(touch.clientX,touch.clientY)}}
     onTouchCancel={()=>{touchStart.current=null}}>
     {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
-    <div className="shcPhotoFloat">
+    <div className="shcPhotoFloat" data-idle-motion={idleMotionActive?"true":"false"}>
      {directionMode?<ProfileQiblaCompass key={directionMode} embedded mode={directionMode} onHeadingUpdate={setLiveCompassHeading}/>:<>
       {speakerTapNotice&&<span className="shcSpeakerTypeNotice" role="status" aria-live="polite">{speakerTapNotice}</span>}
      {requestedVerseKey&&!queryVerseVisible?<div className="shcQuranSourceStatus" data-quran-source-status={verseSourceState} role="status">
@@ -1517,9 +1549,6 @@ export default function SearchHudHudCardStack({
       {!requestedVerseKey&&galleryPage===0&&(displayedPreview||(hasReply?creditedHeroPhoto:galleryPhoto))?.photographerUrl?
        <UnsplashPhotoCredit photo={displayedPreview||(hasReply?creditedHeroPhoto:galleryPhoto)} overlay/>:
        !requestedVerseKey&&galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
-     {/* The film belongs ONLY to the red-highlighted photo stage, above prices.
-         The existing image is already rendered beneath the white clip. */}
-     {!requestedVerseKey&&!hasReply&&!question.trim()&&!liveTranscript.trim()&&<SearchLandingVideoIntro permissionReady={introPermissionReady}/>}
      {gamePhase!=="off"&&<HudHudInCardGame phase={gamePhase}/>}
      {allowCardDrag&&isAnswerMode&&pageCount>1&&<div className="shcGalleryControls">
        <div className="shcGalleryDots" aria-hidden="true">{Array.from({length:pageCount},(_,index)=><i key={index} className={galleryPage===index?"isActive":""}/>)}</div>
@@ -1530,10 +1559,23 @@ export default function SearchHudHudCardStack({
        </div>
       </div>}
       </>}
-     {/* This one silent motion lane replaces a STILL photo only when ready;
-         the narrated overlay takes ownership while the story is visible. */}
+     {/* On landing, gently animate the safe curated photo immediately while
+         a source-verified short motion clip loads. Nothing advertises here. */}
+     {idleMotionActive&&<div key={galleryPhoto.imageUrl} className="shcIdleMotionBackdrop"
+      style={{backgroundImage:'url("'+galleryPhoto.imageUrl+'")'}} aria-hidden="true"/>}
+     {/* The ONE media lane plays GIFs/videos once and dissolves ~1s before
+         their final frame. At completion advance to the NEXT idle subject. */}
      <HudHudMotionOverlay subject={motionSubject}
-      enabled={motionAllowed&&!presentationVisible&&galleryPage===0&&selectedGallery.length===0} />
+      enabled={motionAllowed&&!presentationVisible&&galleryPage===0&&selectedGallery.length===0}
+      idleMode={idleMotionActive} maxVideoSeconds={18}
+      onStart={idleMotionActive?()=>{idleClipStarted.current=true}:undefined}
+      onComplete={idleMotionActive?()=>{if(!document.hidden)cycleIdlePhoto(1)}:undefined}/>
+     {/* The One Muslim film is post-story ONLY: never on arrival, never after
+         a paused/failed/aborted presentation, never over an active query. */}
+     {postStoryAdAt!==null&&!hasReply&&!preparing&&!question.trim()&&
+      !liveTranscript.trim()&&<SearchLandingVideoIntro key={postStoryAdAt}
+       permissionReady={true} onComplete={()=>setPostStoryAdAt(null)}/>}
+
      {/* Solid swatches live inside the clipped hero image, never as a page overlay. */}
      {!directionMode&&!privateConversation&&gamePhase==="off"&&!requestedVerseKey&&onIdlePhotoQuery&&
       <HudHudLiveColorStage cue={heldColorCue}

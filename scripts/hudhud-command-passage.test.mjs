@@ -149,7 +149,9 @@ test("ordinary idle Home keeps its imagery; only an explicitly referenced Qur’
  assert.match(card,/data-quran-arabic="top"/);
  assert.match(card,/verseData=\{homeVerse\}/);
  assert.match(card,/featured arabicOnly/);
- assert.match(card,/!requestedVerseKey&&!hasReply&&!question\.trim\(\)/);
+ assert.match(card,/!requestedVerseKey&&!hasReply&&!quickPersonActive&&!preparing/);
+ assert.match(card,/idleMotionActive/);
+ assert.match(card,/postStoryAdAt===null/);
  assert.match(card,/Translation: \{dockVerse\.translation\}/);
  assert.match(card,/dockVerse\.english\.split\(/);
  assert.match(css,/ON-DEMAND QURAN VERSE LAYOUT/);
