@@ -132,3 +132,50 @@ test('a self-contained public Egypt question stays an information query despite 
  assert.equal(p.autoSubmit,true);
  assert.match(p.context,/ancient Egyptians/);
 });
+
+
+test('owner natural complete inquiries route to the existing explanation/presentation',()=>{
+ const complete=[
+  'I wanna know if cats are faster than dogs',
+  'I want to know whether cats are faster than dogs',
+  'I wonder why cats sleep so much',
+  'I was wondering how rockets reach space',
+  'I am curious about how dolphins communicate',
+  "Let's see if cats are faster than dogs",
+  "Let's check whether dogs see colors",
+  "Let's find out why stars shine",
+  'Does a cat run faster than a dog',
+  'Do cats see better at night',
+  'Did ancient Egyptians worship cats'
+ ];
+ for(const raw of complete){
+  const p=plan({utterance:raw});
+  assert.equal(p.mode,'presentation',raw);
+  assert.equal(p.visual,'storyboard',raw);
+  assert.equal(p.query,raw,raw);
+  const speech=hudHudSmartSpeechPlan(raw);
+  assert.equal(speech.kind,'search',raw);
+  assert.equal(speech.autoSubmit,true,raw);
+  assert.equal(speech.context,raw,raw);
+  assert.ok(speech.topic.length>2&&speech.topic.length<=90,raw);
+ }
+});
+test('unfinished curiosity openings and device checks do not launch presentation',()=>{
+ for(const raw of ['I wanna know','I wanna know if','I want to know','I was wondering',
+   'I wonder','I am curious',"Let's see","Let's see if","Let's find out",'Do','Does','Did']){
+  const speech=hudHudSmartSpeechPlan(raw);
+  assert.equal(speech.autoSubmit,false,raw);
+  assert.equal(speech.kind,'wait',raw);
+  assert.notEqual(plan({utterance:raw}).mode,'presentation',raw);
+ }
+ for(const raw of ["Let's see if I can hear you","Let's check if we can record"]){
+  assert.notEqual(plan({utterance:raw}).mode,'presentation',raw);
+ }
+});
+test('private curiosity and mic checks never become public presentations',()=>{
+ assert.notEqual(hudHudSmartSpeechPlan('I wanna know about my bank account').kind,'search');
+ assert.equal(hudHudSmartSpeechPlan('Show me images of my password').autoSubmit,false);
+ for(const raw of ['Are you listening?','Can you hear me?']){
+  assert.notEqual(plan({utterance:raw}).mode,'presentation',raw);
+ }
+});
