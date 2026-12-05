@@ -121,7 +121,7 @@ test("topic visual results match question and never substitute unrelated Nature 
  const hook=read("app/search/useHudHudTopicImages.ts");
  const extractor=read("app/lib/hudhud-image-subject.ts");
  assert.match(member,/question=\{request\?\.mode==="chat"\?""\:thinking&&cardReply\?presentationQuestion:request\?\.query\|\|""\}/);
- assert.match(card,/useHudHudTopicImages\(privateConversation\|\|requestedVerseKey\?"private":question/);
+ assert.match(card,/useHudHudTopicImages\(privateConversation\|\|requestedVerseKey\?"private":visualQuestion/);
  assert.match(card,/privateConversation\|\|requestedVerseKey\?"":line\?\.content\|\|""/);
  assert.match(card,/const imageUrl=displayedPreview\?/);
  assert.match(card,/style=\{\{backgroundImage:isAnswerMode\?"none"/);
