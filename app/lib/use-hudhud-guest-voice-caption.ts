@@ -1,7 +1,7 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {hudHudSoundsLikeOwnVoice} from "./use-hudhud-barge-in";
-import {hudHudLanguageCommand,hudHudLanguageAck,hudHudRecognitionLang,setHudHudLanguage} from "./hudhud-language-preference";
+import {hudHudLanguageCommand,hudHudLanguageAck,hudHudRecognitionLang,setHudHudLanguage,HUDHUD_LANGUAGE_EVENT} from "./hudhud-language-preference";
 import {normalizeSpokenHudHudQuestion} from "./hudhud-speech";
 import {hudHudResolveSpokenFollowup} from "./hudhud-live-followup";
 import {hudHudSpeechDecision} from "./hudhud-speech-decision";
@@ -251,6 +251,11 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,
   }
   return()=>{live=false;permission?.removeEventListener("change",read)};
  },[startRecognition]);
+ useEffect(()=>{
+  const changeLanguage=()=>{try{recognizer.current?.abort()}catch{}};
+  window.addEventListener(HUDHUD_LANGUAGE_EVENT,changeLanguage);
+  return()=>window.removeEventListener(HUDHUD_LANGUAGE_EVENT,changeLanguage);
+ },[]);
  useEffect(()=>{
   const host=window as VoiceWindow;
   setAvailable(Boolean(host.SpeechRecognition||host.webkitSpeechRecognition));
