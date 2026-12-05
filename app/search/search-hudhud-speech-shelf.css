@@ -59,21 +59,57 @@
 .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelfGrip:focus-visible{
  outline:2px solid #227db9;
 }
-.shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf>.shcSpeechHistory{
+/* CRITICAL CLIPPING FIX: history is its OWN real flex scroll viewport.
+ * The prior half-mode "overflow-y:hidden" and the global
+ * ".shcSpeechHistory{flex:0 0 auto;overflow:visible}" cut off message cards.
+ * Match the editorial class and parent attribute to beat BOTH legacy rules. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf>.shcSpeechHistory{
  display:flex!important;flex-direction:column!important;
- flex:1 1 auto!important;min-height:0!important;max-height:none!important;
- height:auto!important;
- margin:0!important;padding:5px 8px 14px!important;
+ flex:1 1 0%!important;min-height:0!important;max-height:100%!important;
+ height:auto!important;width:100%!important;min-width:0!important;
+ align-items:stretch!important;justify-content:flex-start!important;
+ gap:14px!important;
+ box-sizing:border-box!important;
+ margin:0!important;padding:8px 10px 20px!important;
  overflow-x:hidden!important;overflow-y:auto!important;
  overscroll-behavior-y:contain!important;
- -webkit-overflow-scrolling:touch;touch-action:pan-y;
- scroll-padding-top:8px;
+ -webkit-overflow-scrolling:touch!important;touch-action:pan-y;
+ scroll-padding-top:8px;overflow-anchor:none!important;
 }
-.shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf:not([data-mode="full"])>.shcSpeechHistory{
- overflow-y:hidden!important;touch-action:pan-y;
+/* Both visible detents MUST be scrollable; the shelf, not the page, clips. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf:is([data-mode="half"],[data-mode="full"])>.shcSpeechHistory{
+ overflow-y:auto!important;visibility:visible!important;opacity:1!important;
+ pointer-events:auto!important;
 }
-.shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf[data-mode="hidden"]>.shcSpeechHistory{
- visibility:hidden!important;opacity:0!important;pointer-events:none!important;
+/* Preserve alignment while giving every history message its full layout
+ * box, including the blue "You" bubble highlighted in the screenshot. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf .shcSpeechHistoryEntry{
+ display:flex!important;flex-direction:column!important;
+ position:relative!important;inset:auto!important;
+ flex:0 0 auto!important;
+ box-sizing:border-box!important;
+ width:fit-content!important;min-width:0!important;max-width:96%!important;
+ height:auto!important;min-height:0!important;max-height:none!important;
+ padding:11px 13px!important;margin:0!important;
+ overflow:visible!important;visibility:visible!important;opacity:1!important;
+ transform:none!important;clip-path:none!important;
+ overflow-wrap:anywhere!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf .shcSpeechHistoryEntry[data-messenger-speaker="user"]{
+ align-self:flex-end!important;margin-left:auto!important;margin-right:0!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf .shcSpeechHistoryEntry[data-messenger-speaker="hudhud"]{
+ align-self:flex-start!important;margin-left:0!important;margin-right:auto!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf .shcSpeechHistoryEntry p{
+ display:block!important;
+ height:auto!important;max-height:none!important;min-height:0!important;
+ overflow:visible!important;white-space:pre-wrap!important;
+ overflow-wrap:anywhere!important;word-break:normal!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf[data-mode="hidden"]>.shcSpeechHistory{
+ overflow:hidden!important;visibility:hidden!important;opacity:0!important;
+ pointer-events:none!important;
 }
 @media(max-width:650px){
  .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf{
