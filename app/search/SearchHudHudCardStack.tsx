@@ -1443,10 +1443,15 @@ export default function SearchHudHudCardStack({
           {outgoingCinema&&<span key={"out:"+outgoingCinema.key} className="shcCinemaOutgoing"
             data-motion={outgoingCinema.motion} aria-hidden="true">{outgoingCinema.phrase}</span>}
           <span key={cinemaKey} ref={narratedWord}
-           className="shcSpokenPhrase shcCinemaNow" data-words={cinematic.words}
+           className="shcSpokenPhrase shcCinemaNow" data-words={cinematic.capacity}
+           data-visible-words={cinematic.words}
            data-density={cinematic.density} data-motion={cinematic.motion}
            data-finished={captionFinished?"true":"false"}
-           aria-hidden="true">{resetFading?renderedCaptionPhrase:cinematic.phrase}</span>
+           aria-hidden="true">{resetFading?renderedCaptionPhrase:
+            cinematic.slots.map((slot,index)=><span
+             key={index} className="shcCinemaWord"
+             data-spoken={slot.spoken?"true":"false"}
+             aria-hidden={!slot.spoken?"true":undefined}>{slot.word}{index+1<cinematic.slots.length?" ":""}</span>)}</span>
            <span className="shcMessengerSpokenWords" data-live-words={floatingSpokenWords.length}
             aria-hidden="true">{floatingSpokenWords.map(word=><span
              key={sceneIndex+":"+word.key} data-word-index={word.index}
