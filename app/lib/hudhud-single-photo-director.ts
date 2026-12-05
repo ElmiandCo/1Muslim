@@ -1,4 +1,4 @@
-import {hudHudNamedBirdCaption} from "./hudhud-public-scene-topics";
+import {hudHudNamedBirdCaption} from "./hudhud-public-scene-topics.ts";
 
 /** One source-backed cinematic photo director, shared by all HudHud cards.
  * Relevance is checked upstream; ranking never turns a rejected/unsourced
