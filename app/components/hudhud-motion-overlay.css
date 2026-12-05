@@ -1,0 +1,46 @@
+/* Muted motion is strictly a child of the existing (clipped) photo/media pane.
+   No viewport overlays, no new carousel, and no changes to pricing/search. */
+.shcPhotoFloat:has(>.hudMotionOverlay),
+.hldMedia:has(>.hudMotionOverlay){position:relative;overflow:hidden;isolation:isolate}
+.hudMotionOverlay{
+ position:absolute;inset:0;z-index:24;overflow:hidden;border-radius:inherit;
+ width:100%;height:100%;max-width:100%;max-height:100%;
+ pointer-events:none;background:transparent;opacity:0;
+ transition:opacity 1000ms cubic-bezier(.22,.72,.3,1);
+}
+.hudMotionOverlay[data-active="true"]{opacity:1}
+/* GIPHY GIF motion uses a clean white stage, not a competing photograph. */
+.hudMotionOverlay[data-provider="GIPHY"]{background:#fff}
+.hudMotionOverlay[data-provider="GIPHY"] video{object-fit:contain}
+/* Existing movie transport, manual grid, and speaker controls remain above media. */
+.hldDeck .hldMedia>.hudMotionOverlay{z-index:4}
+.hudMotionOverlay video{
+ display:block;width:100%;height:100%;object-fit:cover;object-position:center;
+ border:0;outline:0;background:transparent;pointer-events:none;
+}
+.hudMotionOverlay .hudMotionCredit{
+ position:absolute;right:8px;bottom:9px;max-width:calc(100% - 16px);
+ display:flex;align-items:center;justify-content:flex-end;gap:4px;
+ padding:4px 7px;border-radius:9px;
+ background:rgba(0,0,0,.62);color:#fff;
+ font:600 10px/1.25 system-ui,-apple-system,sans-serif;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+ pointer-events:auto;
+}
+.hudMotionOverlay .hudMotionCredit span{
+ overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.hudMotionOverlay .hudMotionCredit a{
+ color:#fff;text-decoration:underline;text-underline-offset:2px;
+ flex:none;pointer-events:auto;
+}
+.hudMotionOverlay .hudMotionCredit a:focus-visible{
+ outline:2px solid #fff;outline-offset:2px;
+}
+@media(prefers-reduced-motion:reduce){
+ .hudMotionOverlay{display:none!important;transition:none!important}
+}
+@media(forced-colors:active){
+ .hudMotionOverlay .hudMotionCredit{background:Canvas;color:CanvasText;border:1px solid CanvasText}
+ .hudMotionOverlay .hudMotionCredit a{color:LinkText}
+}

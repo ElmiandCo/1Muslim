@@ -43,6 +43,9 @@ import {hudHudDirectionScene} from "../lib/hudhud-direction-intent.mjs";
 import {hudHudRequestedVerseKey} from "../lib/hudhud-quran-request";
 import HudHudPillarStage from "../components/HudHudPillarStage";
 import HudHudLiveColorStage from "../components/HudHudLiveColorStage";
+import HudHudMotionOverlay from "../components/HudHudMotionOverlay";
+import {planHudHudMedia} from "../lib/hudhud-media-director";
+import {hudHudMayPresentPublicMotion} from "../lib/hudhud-motion-policy";
 import {hudHudLiveColorCue,type HudHudColorCue} from "../lib/hudhud-live-color-intent";
 import {hudHudProvisionalVisualSubject} from "../lib/hudhud-voice-turn-coordinator";
 import HudHudPhotoBrandOverlay from "../components/HudHudPhotoBrandOverlay";
@@ -733,6 +736,9 @@ export default function SearchHudHudCardStack({
  const currentPhoto=hasReply?(manualPhoto||(activeCue?matchedCuePhoto:
   scenePhotos[sceneIndex]||recentBeatPhoto||(beatSubject?null:sourceImages[0]))||null):null;
  const photoUrl=safeGalleryUrl(currentPhoto?.imageUrl)||safeGalleryUrl(currentPhoto?.thumbnailUrl);
+ // One real motion query per public subject; an exact spoken cue wins over
+ // the overview. The Layered director owns motion when it is on-screen.
+ const motionPlan=useMemo(()=>planHudHudMedia(question,line?.content||""),[question,line?.content]);
  const illustration=HOME_GALLERY_PHOTOS.find(photo=>photo.topic===plan.photo)??HOME_GALLERY_PHOTOS[0];
  const ambient=chooseHudHudAmbientVisual(hasReply?(line?.content||narration):plan.atmosphere);
  // Narrated images must match the active question, but idle ambience never
@@ -782,6 +788,11 @@ export default function SearchHudHudCardStack({
   hasReply?(manualPhoto?photoUrl:directedUrl||photoUrl):preparing&&question.trim()&&!rapidPhotoSubject?null:galleryPhoto.imageUrl;
  // Hold the ACTUALLY LOADED prior image during a new unsubmitted request.
  // Only the image changes when the verified next frame is ready and timed.
+ const motionSubject=hasReply?(activeCue?.query||motionPlan.subject):galleryPhoto.topic;
+ const motionAllowed=Boolean(!privateConversation&&!directionMode&&!requestedVerseKey&&
+  !hudHudLiveColorCue(liveTranscript)&&!hudHudLiveColorCue(question)&&
+  gamePhase==="off"&&!preparing&&!resetFading&&
+  !hudHudConversationNeedsNoWebPhotos(question)&&hudHudMayPresentPublicMotion(question));
  const imageUrl=!directionMode&&!fastPhoto.photo&&rapidPhotoSubject&&fastPhoto.holdUrl?
   fastPhoto.holdUrl:basePhotoUrl;
  const lastPainted=paintedHomePhoto.current.line===line?paintedHomePhoto.current.src:null;
@@ -1519,6 +1530,10 @@ export default function SearchHudHudCardStack({
        </div>
       </div>}
       </>}
+     {/* This one silent motion lane replaces a STILL photo only when ready;
+         the narrated overlay takes ownership while the story is visible. */}
+     <HudHudMotionOverlay subject={motionSubject}
+      enabled={motionAllowed&&!presentationVisible&&galleryPage===0&&selectedGallery.length===0} />
      {/* Solid swatches live inside the clipped hero image, never as a page overlay. */}
      {!directionMode&&!privateConversation&&gamePhase==="off"&&!requestedVerseKey&&onIdlePhotoQuery&&
       <HudHudLiveColorStage cue={heldColorCue}
@@ -1561,7 +1576,7 @@ export default function SearchHudHudCardStack({
    onPointerDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
    onKeyDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
    aria-hidden={!presentationVisible}>
-   <HudHudLayeredPresentation line={line} question={question} privateConversation={privateConversation} storyboard={storyboard} onSpeakerToggle={onSpeakerToggle||editorial?togglePhotoSpeaker:undefined} speakerOn={speakerOn} closingIllustration={closingIllustration} cardDrag={drag} allowCardDrag={allowCardDrag}
+   <HudHudLayeredPresentation line={line} question={question} privateConversation={privateConversation} storyboard={storyboard} motionEnabled={motionAllowed&&presentationVisible} onSpeakerToggle={onSpeakerToggle||editorial?togglePhotoSpeaker:undefined} speakerOn={speakerOn} closingIllustration={closingIllustration} cardDrag={drag} allowCardDrag={allowCardDrag}
     speaking={speaking} listening={listening} playbackPaused={playbackPaused}
     gridViewRequest={gridViewRequest}
     fallbackPhoto={photoUrl?{src:photoUrl,title:currentPhoto?.title||"Related photograph",source:currentPhoto?.source}:null}
