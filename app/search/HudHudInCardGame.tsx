@@ -23,7 +23,13 @@ export default function HudHudInCardGame({phase}:{phase:"intro"|"playing"|"closi
  const flight=(step:FlightStep)=>{
   if(step==="takeoff"&&!flown){setFlown(true);setCoach("flight");}
  };
- return <div className="shcCurrentGameFrame" data-phase={phase}>
+ return <div className="shcCurrentGameFrame" data-phase={phase}
+  onTouchStart={event=>event.stopPropagation()}
+  onTouchMove={event=>event.stopPropagation()}
+  onTouchEnd={event=>event.stopPropagation()}
+  onClick={event=>event.stopPropagation()}
+  onPointerDown={event=>event.stopPropagation()}
+  onPointerUp={event=>event.stopPropagation()}>
    <div className="shcCurrentGameCanvas" aria-label="Playable 1Muslim 3D world">
     <GameScene embedded onSceneReady={()=>setReady(true)}
      onSceneError={setError} onFlightTutorialStep={flight}/>
