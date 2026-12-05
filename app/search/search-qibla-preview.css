@@ -19,38 +19,57 @@
  width:100%;height:100%;max-height:100%;margin:0!important;
  padding:10px 12px 9px!important;border:none!important;border-radius:22px!important;
  box-shadow:none!important;background:linear-gradient(160deg,#fff,#f1f7ff)!important;
- display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;
- gap:0;animation:none!important;overflow-y:auto;overscroll-behavior:contain;
+ /* Fixed rows prevent the compass, its direction, and the heading from
+    overlapping on small iPhones. Removing the 3 telemetry cards gives the
+    circular live dial its entire central region. */
+ display:grid!important;grid-template-rows:auto auto minmax(0,1fr) auto auto;
+ align-content:stretch;justify-items:stretch;
+ gap:5px!important;animation:none!important;overflow-y:auto;overscroll-behavior:contain;
  -webkit-overflow-scrolling:touch;touch-action:pan-y;
 }
 .qcnEmbedded .qcnHeader{flex-shrink:0;align-items:center}
 .qcnEmbedded .qcnHeader h3{font-size:clamp(18px,3vw,21px)!important;letter-spacing:-.03em;margin:3px 0 0}
 .qcnEmbedded .qcnHeader p{font-size:10px}
 .qcnEmbedded .qcnKicker{font-size:8px;letter-spacing:.12em}
-.qcnEmbedded .qcnInfo{width:27px;height:27px;min-width:27px;font-size:13px}
 .qcnEmbedded .qcnStatusRow{margin:3px 0 0;gap:5px}
 .qcnEmbedded .qcnLivePill{font-size:7px;letter-spacing:.06em;padding:3px 6px}
 .qcnEmbedded .qcnLocationPill{font-size:8px}
-.qcnEmbedded .qcnCompassWrap{flex:1 1 auto;min-height:0;margin:0 auto;display:flex;justify-content:center;align-items:center;width:100%}
-.qcnEmbedded .qcnCompass{
- width:min(100%,clamp(160px,23svh,232px))!important;
- max-width:min(100%,232px)!important;
- filter:drop-shadow(0 3px 9px rgba(52,75,98,.07));
- flex:0 0 auto;
+/* One inert compass image: all permission and navigation controls belong
+   to Location / Compass / Prayer times in the separate lower button row. */
+.qcnEmbedded .qcnCompassWrap{
+ container-type:size;min-height:0;min-width:0;margin:0 auto;width:100%;height:100%;
+ display:grid;place-items:center;overflow:hidden;isolation:isolate;
+}
+.qcnEmbedded .qcnCompassDisplay{
+ width:min(100%,26svh,265px)!important;max-width:100%!important;
+ max-height:100%;aspect-ratio:1;cursor:default!important;pointer-events:none!important;
+ border:0;background:transparent;
+ filter:drop-shadow(0 4px 11px rgba(45,89,136,.11));
+ animation:none!important;transition:none!important;
+}
+@supports(width:1cqh){
+ .qcnEmbedded .qcnCompassDisplay{width:min(100%,96cqh,300px)!important}
 }
 .qcnEmbedded .qcnForward{bottom:26%;font-size:6.5px}
-.qcnEmbedded .qcnGuidance{min-height:0;flex-shrink:0;margin:0 auto;gap:1px}
-.qcnEmbedded .qcnInstructionTag{font-size:7.5px}
-.qcnEmbedded .qcnInstruction{font-size:12px!important;line-height:1.2}
-.qcnEmbedded .qcnGuidance p{display:none}
-.qcnEmbedded .qcnCockpit{
- flex-shrink:0;width:100%;margin:4px auto 0!important;padding:1px 3px!important;border-radius:14px!important;
+/* Direction is read-only text, not a row of decorative "buttons".
+   Keep it outside the dial and reserve a dedicated grid row. */
+.qcnEmbedded .qcnGuidance{
+ position:relative;z-index:1;min-height:0;max-width:100%;
+ margin:0 auto;gap:3px;text-align:center;align-self:end;
 }
-.qcnEmbedded .qcnReadouts{padding:2px 0!important}
-.qcnEmbedded .qcnReadouts>div{min-height:48px!important;padding:2px 2px!important;gap:0!important}
-.qcnEmbedded .qcnMetricLabel{font-size:8px!important}
-.qcnEmbedded .qcnReadouts strong{font-size:clamp(12px,2.9vw,17px)!important}
-.qcnEmbedded .qcnReadouts small{font-size:7px!important}
+.qcnEmbedded .qcnInstructionTag{font-size:8px;letter-spacing:.12em}
+.qcnEmbedded .qcnInstruction{
+ font-size:clamp(14px,3.4vw,18px)!important;line-height:1.25;
+ letter-spacing:-.025em;white-space:normal;
+}
+.qcnEmbedded .qcnGuidance p{display:none}
+.qcnEmbedded .qcnEmbeddedBearing{
+ width:100%;margin:0!important;padding:0 2px 2px;
+ color:#607a94;font-size:clamp(10px,2.4vw,12px);
+ text-align:center;line-height:1.25;letter-spacing:.025em;font-weight:650;
+ font-variant-numeric:tabular-nums;
+}
+.qcnEmbedded .qcnCockpit,.qcnEmbedded .qcnControls{display:none!important}
 .qcnEmbedded .qcnAlert{font-size:10px;padding:6px 7px;margin:3px 0}
 .qcnEmbedded .qcnDetails{font-size:10px;margin:3px 0 0;padding-top:4px}
 .smhPage.smhEditorialFit .shcStableRoot .shcDirectionActions{
@@ -85,8 +104,11 @@
  .smhPage.smhEditorialFit .shcStableRoot[data-direction-preview="compass"][data-docked-command="true"]{
   height:clamp(370px,50svh,455px)!important;
  }
- .qcnEmbedded .qcnCompass{width:min(100%,clamp(150px,21svh,196px))!important}
- .qcnEmbedded .qcnRoot{padding:6px}
+ .qcnEmbedded .qcnCompassDisplay{width:min(100%,25svh,244px)!important}
+ @supports(width:1cqh){
+  .qcnEmbedded .qcnCompassDisplay{width:min(100%,96cqh,300px)!important}
+ }
+ .qcnEmbedded.qcnRoot{padding:9px 11px!important}
  .smhPage.smhEditorialFit .shcStableRoot .shcDirectionActions .shcDirectionAction{
   font-size:10px;gap:4px;padding:5px 3px;
  }
