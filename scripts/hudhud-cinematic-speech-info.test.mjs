@@ -41,7 +41,7 @@ test("cinematic TTS is only in the existing HudHud green Command Center, not the
  assert.match(home,/key=\{cinemaKey\}/);
  assert.match(home,/ref=\{narratedWord\}/);
  assert.match(home,/className="shcSpokenPhrase shcCinemaNow"/);
- assert.match(home,/data-words=\{cinematic.words\}/);
+ assert.match(home,/data-words=\{cinematic.capacity\}/);
  assert.match(home,/outgoingCinema&&/);
  assert.match(css,/\.shcCinemaNow\[data-words="1"\]/);
  assert.match(css,/\.shcCinemaNow\[data-words="3"\]/);
