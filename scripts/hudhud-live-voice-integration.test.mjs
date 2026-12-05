@@ -9,7 +9,7 @@ test("actual guest/member Home presentation mounts the ONE local, held color sta
  const card=read("app/search/SearchHudHudCardStack.tsx");
  assert.match(card,/import HudHudLiveColorStage from/);
  assert.match(card,/hudHudLiveColorCue\(liveTranscript\)/);
- assert.match(card,/<HudHudLiveColorStage cue=\{liveColorCue\}/);
+ assert.match(card,/<HudHudLiveColorStage cue=\{heldColorCue\}/);
  assert.match(card,/onExplore=\{name=>onIdlePhotoQuery\("Tell me about the color "\+name\)\}/);
  const member=read("app/search/SearchMemberHome.tsx");
  const guest=read("app/search/SearchGuestHudHudHome.tsx");

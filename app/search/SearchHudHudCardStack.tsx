@@ -41,7 +41,7 @@ import {hudHudDirectionScene} from "../lib/hudhud-direction-intent.mjs";
 import {hudHudRequestedVerseKey} from "../lib/hudhud-quran-request";
 import HudHudPillarStage from "../components/HudHudPillarStage";
 import HudHudLiveColorStage from "../components/HudHudLiveColorStage";
-import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
+import {hudHudLiveColorCue,type HudHudColorCue} from "../lib/hudhud-live-color-intent";
 import {hudHudProvisionalVisualSubject} from "../lib/hudhud-voice-turn-coordinator";
 import HudHudPhotoBrandOverlay from "../components/HudHudPhotoBrandOverlay";
 import {setHudHudVisibleScene} from "../lib/hudhud-live-screen-context";
@@ -1122,6 +1122,11 @@ export default function SearchHudHudCardStack({
  },[dockedCommand,sceneIndex,interimWords,heardText,displayNarration,showInlineVoice,preparing]);
  const liveColorCue=useMemo(()=>!privateConversation?hudHudLiveColorCue(liveTranscript):null,
   [privateConversation,liveTranscript]);
+ // Preserve the color through interim transcript clearing and submitted query.
+ // The next non-color query releases it without changing any Home backdrop.
+ const [heldColorCue,setHeldColorCue]=useState<HudHudColorCue|null>(null);
+ useEffect(()=>{if(liveColorCue)setHeldColorCue(liveColorCue)},[liveColorCue]);
+ useEffect(()=>{setHeldColorCue(privateConversation?null:hudHudLiveColorCue(question))},[question,privateConversation]);
  useEffect(()=>{
   if(!commandCenter||!commandResizable||!commandScroll.current)return;
   const reader=commandScroll.current,overflow=Math.max(0,reader.scrollHeight-reader.clientHeight);
@@ -1335,13 +1340,8 @@ export default function SearchHudHudCardStack({
      {!commandCenter&&<span className="shcVoiceHint">Explore our membership options</span>}
      {editorial&&commandCenter&&<HudHudMessengerComposer
       onSendMessage={text=>(onMessengerSend??onIdlePhotoQuery)?.(text)}
-      onReset={()=>requestPresentationReset()}
-      onGridView={()=>{
-       if(hasReply)setGridViewRequest(index=>index+1);
-       else if(pageCount>1)setGalleryPage(page=>page===0?1:0);
-      }}
       onMicrophone={()=>togglePanelMicrophone(false)}
-      listening={listening} gridAvailable={Boolean(hasReply||pageCount>1)}
+      listening={listening}
      />}
      {commandResizable&&<button type="button" className="shcCommandResizeHandle"
       aria-label="Resize HudHud; drag down for more words"
@@ -1362,8 +1362,6 @@ export default function SearchHudHudCardStack({
  );
 
  return <>
- {onIdlePhotoQuery&&<HudHudLiveColorStage cue={liveColorCue}
-  onExplore={name=>onIdlePhotoQuery("Tell me about the color "+name)} />}
  <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot"
  onPointerDownCapture={event=>{
   if(completedPresentation?.line!==line)return;
@@ -1487,6 +1485,10 @@ export default function SearchHudHudCardStack({
        </div>
       </div>}
       </>}
+     {/* Solid swatches live inside the clipped hero image, never as a page overlay. */}
+     {!directionMode&&!privateConversation&&gamePhase==="off"&&!requestedVerseKey&&onIdlePhotoQuery&&
+      <HudHudLiveColorStage cue={heldColorCue}
+       onExplore={name=>onIdlePhotoQuery("Tell me about the color "+name)} />}
     </div>
    </div>}
    {!dockedCommand&&voiceCard}

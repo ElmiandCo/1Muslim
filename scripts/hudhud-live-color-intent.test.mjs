@@ -6,7 +6,7 @@ import {
 } from "../app/lib/hudhud-live-color-intent.ts";
 const read=(file)=>readFileSync(new URL("../"+file,import.meta.url),"utf8");
 
-test("full-screen speech colors use exact CSS swatches without photographs",()=>{
+test("spoken color requests use exact CSS swatches without photographs",()=>{
  for(const [spoken,name,hex] of [
   ["red","red","#ff0000"],["red, red, red, red, red","red","#ff0000"],
   ["show me the color white","white","#ffffff"],
@@ -49,14 +49,29 @@ test("color stage is a user-controlled accessible hold, not a carousel",()=>{
  const stage=read("app/components/HudHudLiveColorStage.tsx");
  const css=read("app/components/hudhud-live-color-stage.css");
  assert.match(stage,/onClick=\{\(\)=>\{const color=shown\.name;setShown\(null\);setPrevious\(null\);onExplore\(color\)\}\}/);
- assert.match(stage,/if\(!cue\)return;/);
- assert.match(stage,/fullscreen=true/);
+ assert.match(stage,/if\(!cue\)\{setShown\(null\);setPrevious\(null\);return;\}/);
+ assert.doesNotMatch(stage,/fullscreen=true|hudLiveColorFullscreen/);
  assert.match(stage,/aria-label=\{"Tap to explore the color "/);
  assert.doesNotMatch(stage,/fetch\(|new Audio|SpeechRecognition|localStorage|sessionStorage/);
- assert.match(css,/position:fixed;inset:0/);
- assert.match(css,/100dvh/);
+ assert.match(css,/position:absolute;inset:0/);
+ assert.match(css,/border-radius:inherit/);
+ assert.match(css,/shcPhotoFloat > \.hudLiveColorStage/);
+ assert.doesNotMatch(css,/position:fixed|100dvh|100vh|100vw/);
  assert.match(css,/1000ms/);
  assert.match(css,/var\(--hud-live-previous\)/);
  assert.match(css,/prefers-reduced-motion:reduce/);
  assert.doesNotMatch(css,/background-image|url\(/);
+});
+
+test("requested solid colors stay inside the existing photo, preserving Home controls",()=>{
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const composer=read("app/search/HudHudMessengerComposer.tsx");
+ assert.match(home,/className="shcPhotoFloat"/);
+ assert.match(home,/<HudHudLiveColorStage cue=\{heldColorCue\}/);
+ assert.match(home,/setHeldColorCue\(hudHudLiveColorCue\(question\)\)/);
+ assert.equal((home.match(/<HudHudLiveColorStage/g)||[]).length,1);
+ assert.match(home,/className="shcTierChooser"/);
+ assert.match(home,/className="shcRestoredCommandDock"/);
+ assert.match(composer,/aria-label="Open member Messenger with your unsent draft"/);
+ assert.match(composer,/Switch HudHud to Arabic/);
 });
