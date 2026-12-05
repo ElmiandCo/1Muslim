@@ -1,0 +1,20 @@
+/* Owner Dec 5: voice-to-text takes the floor, old green narration dissolves.
+ * Restrict to the existing Command Center. No media, pricing or card geometry. */
+.shcStack[data-user-speaking="true"] .shcSpeechNow>.shcVoiceYieldGhost{
+ position:absolute!important;inset:32% 9px auto 9px!important;
+ z-index:0!important;pointer-events:none!important;user-select:none!important;
+ width:calc(100% - 18px)!important;max-width:100%!important;
+ color:#147744!important;text-align:center!important;
+ font-size:clamp(24px,5.8vw,43px)!important;font-weight:650!important;
+ line-height:1.22!important;overflow-wrap:anywhere!important;
+ animation:hudHudVoiceYieldGhost 470ms cubic-bezier(.2,.65,.35,1) both!important;
+}
+@keyframes hudHudVoiceYieldGhost{
+ from{opacity:.86;transform:translateY(0)}
+ to{opacity:0;transform:translateY(-7px)}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .shcStack[data-user-speaking="true"] .shcSpeechNow>.shcVoiceYieldGhost{
+  display:none!important;animation:none!important;
+ }
+}
