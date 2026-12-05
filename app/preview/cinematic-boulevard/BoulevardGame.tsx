@@ -139,12 +139,33 @@ function mosque(parent:THREE.Object3D){
   box(root,3.4,.3,.45,gold,x,7,5.1);
  }
 }
+function makeStonePaverMaterial(){
+ // Original procedural stone grain and veins — avoids unlicensed texture files.
+ const canvas=document.createElement("canvas");canvas.width=canvas.height=256;
+ const ctx=canvas.getContext("2d");
+ if(!ctx)return ivory(0xeae1d3,.73);
+ ctx.fillStyle="#ece4d6";ctx.fillRect(0,0,256,256);
+ let seed=19;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+ for(let i=0;i<3200;i++){
+  const v=158+Math.floor(random()*91),x=random()*256,y=random()*256;
+  ctx.fillStyle=`rgba(${v},${Math.floor(v*.95)},${Math.floor(v*.83)},${.018+random()*.12})`;
+  const size=.25+random()*1.4;ctx.fillRect(x,y,size,size);
+ }
+ for(let vein=0;vein<5;vein++){
+  ctx.beginPath();ctx.moveTo(-15,random()*256);
+  ctx.bezierCurveTo(40,random()*256,145,random()*256,275,random()*256);
+  ctx.strokeStyle=vein%2?"rgba(155,135,112,.10)":"rgba(255,249,232,.23)";
+  ctx.lineWidth=.6+random()*1.8;ctx.stroke();
+ }
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+ texture.anisotropy=4;return new THREE.MeshStandardMaterial({map:texture,roughness:.62,metalness:.015});
+}
 function createCity(scene:THREE.Scene){
  // Procedural PBR-inspired world: no third-party asset licensing or static backdrop.
  const warmRoad=new THREE.MeshStandardMaterial({color:0xe5d7bb,roughness:.78,metalness:.015});
  const road=mesh(scene,new THREE.PlaneGeometry(110,450),warmRoad,0,-.085,-48,false);road.rotation.x=-Math.PI/2;road.receiveShadow=true;
  const paverGeometry=new THREE.BoxGeometry(1.94,.055,2.55);
- const tileA=new THREE.InstancedMesh(paverGeometry,ivory(0xeae1d3,.76),BOULEVARD.paverRows*BOULEVARD.paverColumns);
+ const tileA=new THREE.InstancedMesh(paverGeometry,makeStonePaverMaterial(),BOULEVARD.paverRows*BOULEVARD.paverColumns);
  const dummy=new THREE.Object3D();let index=0;
  for(let row=0;row<BOULEVARD.paverRows;row++)for(let col=0;col<BOULEVARD.paverColumns;col++){
   dummy.position.set((col-7)*2+((row%2)*.6),.018,69-row*2.55);dummy.rotation.y=0;dummy.updateMatrix();
@@ -258,7 +279,7 @@ export default function BoulevardGame(){
    const resize=()=>{const w=Math.max(holder.clientWidth,1),h=Math.max(holder.clientHeight,1);renderer!.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};
    observer=new ResizeObserver(resize);observer.observe(holder);resize();
    raf=requestAnimationFrame(render);
-   return ()=>{cancelAnimationFrame(raf);observer?.disconnect();holder.removeChild(renderer!.domElement);scene.traverse(obj=>{if(obj instanceof THREE.Mesh){obj.geometry.dispose();for(const mat of Array.isArray(obj.material)?obj.material:[obj.material])mat.dispose();}});renderer!.dispose();};
+   return ()=>{cancelAnimationFrame(raf);observer?.disconnect();holder.removeChild(renderer!.domElement);scene.traverse(obj=>{if(obj instanceof THREE.Mesh){obj.geometry.dispose();for(const mat of Array.isArray(obj.material)?obj.material:[obj.material]){if(mat instanceof THREE.MeshStandardMaterial)mat.map?.dispose();mat.dispose();}}});renderer!.dispose();};
   }catch(e){setMessage(e instanceof Error?e.message:"3D graphics are unavailable.");if(renderer){renderer.dispose();renderer.domElement.remove();}}
  },[]);
  useEffect(()=>{
