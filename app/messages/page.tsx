@@ -8,6 +8,7 @@ import ExpressiveText from "../components/ExpressiveText";
 import { ExpressionCelebration, playExpressionSound } from "../components/ExpressionEffects";
 
 import { createClient } from "../../utils/supabase/client";
+import {HOME_MESSENGER_DRAFT_KEY} from "../lib/home-messenger-draft";
 import "./native-conversation.css";
 type Thread = { conversation_id:string; user_id:string };
 type Message = {id:string;conversation_id:string;sender_id:string;body:string;created_at:string;attachment_path:string|null;attachment_type:string|null;reply_to_id:string|null};
@@ -209,6 +210,21 @@ export default function MessagesPage(){
  const [peerReadAt,setPeerReadAt]=useState<string|null>(null);
  const [typingChannel,setTypingChannel]=useState<ReturnType<typeof client.channel>|null>(null);
  useEffect(()=>{const params=new URLSearchParams(window.location.search);if(!params.get("verse"))return;try{const prepared=sessionStorage.getItem("1muslim-verse-dm-draft");if(prepared){setDraft(prepared);sessionStorage.removeItem("1muslim-verse-dm-draft")}}catch{}},[]);
+ // Home does NOT have a recipient: transfer the unsent message text to the
+ // actual Messenger where the person selects a thread before sending.
+ useEffect(()=>{
+  const params=new URLSearchParams(window.location.search);
+  if(!params.get("home"))return;
+  try{
+   const prepared=sessionStorage.getItem(HOME_MESSENGER_DRAFT_KEY);
+   if(prepared){setDraft(prepared.slice(0,600));sessionStorage.removeItem(HOME_MESSENGER_DRAFT_KEY)}
+  }catch{}
+ },[]);
+ useEffect(()=>{
+  const action=new URLSearchParams(window.location.search).get("home");
+  if(selected&&(action==="tools"||action==="photo"||action==="voice"))
+   setShowComposerTools(true);
+ },[selected]);
  useEffect(()=>{const params=new URLSearchParams(window.location.search);const conversation=params.get("conversation");const message=params.get("message");if(conversation&&/^[0-9a-f-]{36}$/i.test(conversation))setSelected(conversation);if(message&&/^[0-9a-f-]{36}$/i.test(message))setTargetMessage(message);const to=params.get("to")||params.get("user");if(to&&/^[0-9a-f-]{36}$/i.test(to)){setRecipient(to);setInitialRecipient(to)}},[]);
  useEffect(()=>{let active=true;client.auth.getUser().then(({data})=>{if(active){setUid(data.user?.id??null);setLoadingAuth(false)}});return()=>{active=false}},[client]);
  useEffect(()=>{if(!uid||!targetMessage||selected)return;let active=true;void client.from("dm_messages").select("conversation_id").eq("id",targetMessage).maybeSingle().then(({data})=>{if(active&&data?.conversation_id)setSelected(data.conversation_id)});return()=>{active=false}},[client,uid,targetMessage,selected]);
