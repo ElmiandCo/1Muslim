@@ -668,7 +668,7 @@ export default function SearchHudHudCardStack({
  const status=commandCenter?"HudHud":"Explore memberships";
  const commandText=(preparing?"HudHud is exploring your question…":voicePending?"HudHud is preparing the next sentence…":
   (scene?.narration?.trim()||line?.content?.trim()||
-   (welcomeActive&&welcomeText?welcomeText:"Choose an access card above to see what is included, or ask HudHud anything.")))
+   (welcomeActive&&welcomeText?welcomeText:"")))
   .replace(/\*\*|__/g,"").slice(0,260);
  const displayNarration=(scene?.narration||narration).replace(/\*\*|__/g,"").replace(/^\s*[-•]\s*/,"");
  const displayActiveChar=activeChar>0?narration.slice(0,activeChar).replace(/\*\*|__/g,"").replace(/^\s*[-•]\s*/,"").length:0;
@@ -1097,7 +1097,7 @@ export default function SearchHudHudCardStack({
          <span ref={narratedWord} className="shcNarrationCursor" aria-hidden="true"/>
          <span>{commandWindow.upcoming}</span><span>{commandWindow.after}</span>
         </p>
-       </div>:idleCommand||freeLimitReached?null:<p>{visibleCommandText}</p>}
+       </div>:idleCommand||freeLimitReached||!visibleCommandText.trim()?null:<p>{visibleCommandText}</p>}
        </div>
        {speechHistory.length>0&&<section className="shcSpeechHistory" role="log"
          aria-live="off" aria-label="Previous words, newest first. Scroll down or swipe sideways to review.">
