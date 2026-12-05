@@ -56,12 +56,14 @@ test("media introductions are grammatical even when the voice model gives noun f
  }
 });
 
-test("a new request can wait for the current TTS sentence boundary",()=>{
+test("user can politely interrupt after the CURRENT word instead of whole sentence",()=>{
  const words="The Higgs boson explains mass. Next we'll discuss other particles.";
- assert.equal(hudHudSpokenSentenceEnded(words,13),false);
- assert.equal(hudHudSpokenSentenceEnded(words,31),true);
- assert.equal(hudHudSpokenSentenceEnded(words,words.indexOf("other")),false);
- assert.equal(hudHudSpokenSentenceEnded("Dr. Smith will explain this.",3),false);
- assert.equal(hudHudSpokenSentenceEnded("Dr. Smith will explain this.",28),true);
+ assert.equal(hudHudSpokenSentenceEnded(words,words.indexOf("Higgs")),true);
+ assert.equal(hudHudSpokenSentenceEnded(words,words.indexOf("boson")+2),false);
+ assert.equal(hudHudSpokenSentenceEnded(words,words.indexOf("Next")),true);
+ assert.equal(hudHudSpokenSentenceEnded(words,words.indexOf("other")),true);
+ assert.equal(hudHudSpokenSentenceEnded("Dr. Smith will explain this.",4),false);
+ assert.equal(hudHudSpokenSentenceEnded("Dr. Smith will explain this.","Dr. Smith will explain this.".indexOf("will")),true);
+ assert.equal(hudHudSpokenSentenceEnded(words,words.length),true);
  assert.equal(hudHudSpokenSentenceEnded(words,-1),false);
 });

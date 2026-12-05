@@ -7,6 +7,7 @@ import { selectHudHudPresentation } from "../../../lib/hudhud-presentation";
 import { loadVerifiedHudHudVerse } from "../../../lib/hudhud-verified-verse";
 import { searchImages,cachedSearchImages } from "../../../../lib/server/one-muslim-image-search";
 import {rankHudHudImageResults} from "../../../../lib/server/hudhud-image-rank";
+import {hudHudCellScienceQuery} from "../../../lib/hudhud-cell-science-media";
 import { claimSearchQuota } from "../../../../lib/server/search-api-quota";
 import {loadHudHudMemberSnapshot,hudHudPersonalPrompt,isHudHudIdentityQuestion,hudHudIdentityAnswer,parseHudHudRememberRequest,cleanHudHudPersonalText} from "../../../lib/hudhud-member-context";
 import {randomUUID as newNoteId} from "node:crypto";
@@ -151,17 +152,19 @@ export async function POST(req: NextRequest) {
       return asResponse({reply,verses:[verse],presentation,matches:[],remaining,limitReached:remaining===0,unlocked:auth.premium},200,guestToken);
     }
     if(presentation.kind==="image"){
+      const scienceQuery=hudHudCellScienceQuery(presentation.query);
+      const mediaQuery=scienceQuery||presentation.query;
       // Search only for an explicitly requested subject. The image provider
       // filters results to valid HTTPS media URLs and strict SafeSearch.
-      const cached=cachedSearchImages(presentation.query);
+      const cached=cachedSearchImages(mediaQuery);
       if(!cached){
         const imageQuota=await claimSearchQuota(req,"images");
         if(imageQuota!=="allowed")throw new Error("Image search quota unavailable");
       }
-      const found=cached||await searchImages(presentation.query);
+      const found=cached||await searchImages(mediaQuery);
       // Rank source-backed results by literal subject agreement first,
       // then original resolution. Never show a different car or location.
-      const ranked=rankHudHudImageResults(found.results,presentation.query);
+      const ranked=rankHudHudImageResults(found.results,mediaQuery);
       const seen=new Set<string>();
       const images=ranked.filter(item=>{
         const key=item.pageUrl+"|"+item.imageUrl;
@@ -172,7 +175,9 @@ export async function POST(req: NextRequest) {
       const {data:usage}=await dbAdmin.from("discover_hudhud_usage").select("turns_used").eq("usage_key",usageKey).maybeSingle();
       const remaining=auth.premium?null:Math.max(0,FREE_TURNS-(usage?.turns_used||FREE_TURNS));
       return asResponse({
-        reply:"Let's explore "+presentation.query+".",
+        reply:scienceQuery?.startsWith("protocell")?
+          "These are scientific illustrations and models, not photographs of the first living cell.":
+          "Let's explore "+presentation.query+".",
         presentation,images,matches:[],remaining,limitReached:remaining===0,unlocked:auth.premium
       },200,guestToken);
     }
@@ -224,6 +229,8 @@ export async function POST(req: NextRequest) {
       "When naturally relevant, help visitors discover their Qur'an journey, Salah, tawakkul (trust in Allah), sabr (patience), the Sahaba, and sincere work. Do not inject religious reminders into unrelated requests.",
       "You are warm, lively and genuinely enthusiastic when discussing Islam, the Qur’an and the prophets; convey sincere curiosity, hope and respect, not theatrical excitement or certainty beyond verified evidence. For sensitive matters such as Shahada, grief or personal struggle, use a gentle reassuring tone. Keep replies concise and spoken-friendly. Use context-appropriate Islamic expressions naturally, never as filler.",
       "When a search card is available explain briefly what it shows and why it is relevant. Never invent images or translations; use only supplied matches.",
+      "Character and film names (including Disney, Pixar, Marvel, Iron Man and movie posters) do NOT create a blanket copyright ban on looking up publicly sourced preview images. HudHud may show source-linked third-party search photos, posters or stills ONLY when the current provider, rights/terms, attribution, exact-title relevance, and family-friendly pixel review permit their display. Do not claim ownership or permission to republish/rehost copyrighted media. Never say 'I cannot display copyrighted images' as a universal rule; instead offer a lawful source-linked image search, or briefly say that no verified displayable image was available. Never invent an image or bypass licensing and safety gates.",
+      "By default respond in one brief, substantive sentence or at most two. Avoid filler such as 'thank you for the response' when the visitor answers your own yes/no offer. An affirmative answer to a concrete prior offer should result in the specified action through the real client flow, not generic small talk; never claim an action occurred unless confirmed by that flow.",
       "HudHud already supports real photo results for image requests on both the Home screen and the full assistant. Never claim you cannot display or show images. Do not invent a picture or claim one was retrieved unless the server actually provided it.",
       "Only claim access to this member's server-verified profile and optional private HudHud context if supplied above. Never claim access to other private accounts, unseen past chats, external live websites or actions you cannot perform.",
       "Present a thoughtful overview in your own words: give the main takeaway first, then explain the reasoning, connective events and meaningful examples in a natural sequence. Avoid skipping what happens between two important steps; say why the transition matters. When referencing an earlier point, connect it explicitly before continuing. Keep simple replies brief, but allow 3–6 spoken-friendly paragraphs when a subject needs fuller explanation. Do not invent facts, citations, historical scenes or religious evidence to fill gaps.",

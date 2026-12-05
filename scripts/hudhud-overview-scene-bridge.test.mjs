@@ -202,3 +202,22 @@ test("owner screenshot regression: greyhound, lion and tiger speech never show a
  assert.match(home,/directedUrl=requestedDirectedUrl&&directedSourceImage&&/);
  assert.match(home,/hudHudPhotoMatchesSpokenCue\(directedSourceImage\.title,activeCue\)/);
 });
+
+
+test("owner screenshot: blue jay narration rejects pelican photos and retains precise species",()=>{
+ const beat="Blue Jays are striking, medium-sized birds.";
+ const relevance=hudHudMediaTestModules().relevance;
+ const spoken=hudHudMediaTestModules().spokenPhotos;
+ const cues=hudHudMediaTestModules().visualTrack.hudHudVisualKeywordCues("Tell me about blue jays",beat);
+ const topic=hudHudPublicBeatFocus(beat);
+ assert.equal(topic?.id,"blue-jays");
+ assert.equal(hudHudNamedBirdCaption(beat)?.test("Blue jay on branch"),true);
+ assert.equal(hudHudNamedBirdCaption(beat)?.test("Pelican beside a lake"),false);
+ assert.equal(relevance.hudHudPhotoIsRelevant("Blue jay on branch","Tell me about blue jays",beat),true);
+ assert.equal(relevance.hudHudPhotoIsRelevant("Pelican beside a lake","Tell me about blue jays",beat),false);
+ assert.ok(cues.some(cue=>cue.query==="blue jay bird wildlife"));
+ for(const cue of cues.filter(cue=>cue.query==="blue jay bird wildlife")){
+  assert.equal(spoken.hudHudPhotoMatchesSpokenCue("Blue jay on branch",cue),true);
+  assert.equal(spoken.hudHudPhotoMatchesSpokenCue("Pelican beside a lake",cue),false);
+ }
+});

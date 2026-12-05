@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
+import {hudHudCellScienceMode,hudHudCellScienceQuery,hudHudCellScienceCaptionMatches} from "../app/lib/hudhud-cell-science-media.ts";
 const {subject,rank,relevance,director,pandas}=hudHudMediaTestModules();
 const {hudHudPandasSense,hudHudPandasImageSubject,hudHudPandasSourceMatches}=pandas;
 const question="explain pandas to me with images";
@@ -75,4 +76,92 @@ test("Voice/photo display preserves the same source-backed pipeline",()=>{
  assert.match(layered,/hudHudPhotoIsRelevant\(photo.title,visualQuestion,line.content\)/);
  assert.match(layered,/onLoad=\{\(\)=>\{lastSettledPicture\.current=photo;setLoadedPhotoSrc\(photo\.src\)\}\}/);
  assert.match(layered,/useHudHudSinglePhotoDirector\(\{/);
+});
+
+
+test("First reproducing cell is early-life science, NOT a soldier / prison / phone image",()=>{
+ const q="Show me how the first cell reproducing worked";
+ const canonical="protocell early life reproduction scientific illustration";
+ assert.equal(hudHudCellScienceMode(q),"early-life");
+ assert.equal(hudHudCellScienceQuery(q),canonical);
+ assert.equal(subject.hudHudImageSubject(q,""),canonical);
+ assert.equal(director.planHudHudMedia(q,"First cells may have used simple membranes.").subject,canonical);
+ const good=["Protocell lipid vesicle scientific diagram","Origin of life early cells illustration",
+   "Abiogenesis origin of life membrane model"];
+ const bad=["Soldiers in military cells marching", "Civil war first cell soldier formation",
+   "Cell phones from history", "Prison cells in old castle", "Solar cell reproduction study",
+   "Actual photograph of the first cell"];
+ for(const title of good){
+  assert.equal(hudHudCellScienceCaptionMatches(title,q),true,title);
+  assert.equal(relevance.hudHudPhotoIsRelevant(title,q,"Early cells were primitive."),true,title);
+ }
+ for(const title of bad){
+  assert.equal(hudHudCellScienceCaptionMatches(title,q),false,title);
+  assert.equal(relevance.hudHudPhotoIsRelevant(title,q,"Early cells were primitive."),false,title);
+ }
+});
+test("Mitosis and bacterial binary fission keep their correct distinct diagram categories",()=>{
+ assert.equal(hudHudCellScienceQuery("How do cells reproduce?"),"cell division mitosis microscope diagram");
+ assert.equal(hudHudCellScienceQuery("Show me bacterial cell division"),"bacterial cell binary fission scientific diagram");
+ assert.equal(hudHudCellScienceCaptionMatches("Cell division mitosis stained micrograph","How do cells reproduce?"),true);
+ assert.equal(hudHudCellScienceCaptionMatches("Battery power cell schematic","How do cells reproduce?"),false);
+ assert.equal(hudHudCellScienceCaptionMatches("Bacterial binary fission microscopy","Show me bacterial cell division"),true);
+ assert.equal(hudHudCellScienceCaptionMatches("Military division of soldiers","Show me bacterial cell division"),false);
+ assert.equal(hudHudCellScienceQuery("How can I check my medical cell results?"),null);
+});
+test("Image provider ranker rejects irrelevant first-cell photos even with word overlap",()=>{
+ const pic=(title,slug)=>({title,imageUrl:"https://images.example.org/"+slug+".jpg",
+  pageUrl:"https://example.org/"+slug,source:"example.org",width:1400,height:1000});
+ const results=[
+  pic("Soldiers in a first cell division exercise","soldier"),
+  pic("Protocell lipid vesicle scientific diagram","protocell"),
+  pic("Cell phone evolution illustration","phone"),
+  pic("Early cells origin of life model","early-life"),
+  pic("Soldiers in battle formation","military")
+ ];
+ const ranked=rank.rankHudHudImageResults(results,hudHudCellScienceQuery("first cell reproducing"));
+ assert.deepEqual(ranked.map(x=>x.title),[
+  "Protocell lipid vesicle scientific diagram","Early cells origin of life model"
+ ]);
+});
+test("Canonical biology provider query reuses the same quota cache and returns real source labels",()=>{
+ const route=readFileSync(new URL("../app/api/web-search/images/route.ts",import.meta.url),"utf8");
+ assert.match(route,/const mediaQuery=hudHudCellScienceQuery\(query\)\|\|query/);
+ assert.match(route,/cachedSearchImages\(mediaQuery\)/);
+ assert.match(route,/searchImages\(mediaQuery\)/);
+ const hook=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
+ assert.match(hook,/const inflight=new Map/);
+ assert.match(hook,/if\(running\)return running/);
+ assert.match(hook,/const cached=cache.get\(key\)/);
+});
+
+
+test("one explicit image command keeps ONE stable source plan as the answer arrives",()=>{
+ const samples=[
+  ["Show me Iron Man","Iron Man is a Marvel character. Thor and Hulk join the Avengers."],
+  ["Show me a red Lamborghini","Lamborghini Urus is an SUV. Ford Mustang is another car."],
+  ["Show me how the first cell reproducing worked",
+   "An early protocell may have used membranes. Modern cells divide by mitosis."]
+ ];
+ for(const [q,answer] of samples){
+  const before=director.planHudHudMedia(q,"");
+  const after=director.planHudHudMedia(q,answer);
+  assert.ok(before.subject,q);
+  assert.deepEqual(after.topics,before.topics,q);
+  assert.equal(after.topics.length,1,q);
+  assert.equal(before.photoTarget,18,q);
+  assert.equal(after.photoTarget,before.photoTarget,q);
+ }
+ const comparison=director.planHudHudMedia("Compare lions and tigers",
+   "Lions live in prides. Tigers usually hunt alone.");
+ assert.ok(comparison.topics.length>=2);
+});
+test("same public science query is used before and after AI narration completes",()=>{
+ const q="Show me how the first cell reproducing worked";
+ const before=director.planHudHudMedia(q,"");
+ const after=director.planHudHudMedia(q,"Scientists model protocell membranes.");
+ assert.equal(before.subject,"protocell early life reproduction scientific illustration");
+ assert.deepEqual(after.topics,before.topics);
+ const server=readFileSync(new URL("../app/api/web-search/images/route.ts",import.meta.url),"utf8");
+ assert.match(server,/const mediaQuery=hudHudCellScienceQuery\(query\)\|\|query/);
 });

@@ -1,3 +1,5 @@
+import {hudHudNamedBirdCaption} from "./hudhud-public-scene-topics.ts";
+
 /** One source-backed cinematic photo director, shared by all HudHud cards.
  * Relevance is checked upstream; ranking never turns a rejected/unsourced
  * image into a visual. The same source queue uses a 1-second photographic dissolve on Home.
@@ -24,7 +26,11 @@ export function hudHudChooseThreeQueuedPhotos(
  recent:readonly string[]=[]
 ):HudHudQueuedPhoto|null{
  const unique=new Map<string,HudHudQueuedPhoto>();
+ const namedBird=hudHudNamedBirdCaption(spokenContext);
  for(const entry of entries){
+  // The exact named species owns the narrated photo beat. "Bird" is not
+  // sufficient evidence for a blue jay; reject a pelican before queueing.
+  if(namedBird&&!namedBird.test(entry.photo.title||""))continue;
   if(!/^https:\/\//i.test(entry.photo.src)||entry.photo.src===activeSrc)continue;
   const existing=unique.get(entry.photo.src);
   if(!existing||hudHudPhotoQueueScore(entry,spokenContext)>hudHudPhotoQueueScore(existing,spokenContext))

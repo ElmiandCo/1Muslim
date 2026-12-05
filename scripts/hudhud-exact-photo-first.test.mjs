@@ -71,10 +71,10 @@ test("real photos hydrate concurrently, but a blank source is never a huge full 
  const imageRoute=read("app/api/web-search/images/route.ts");
  const askRoute=read("app/api/discover/ask/route.ts");
  const provider=read("lib/server/one-muslim-image-search.ts");
- assert.match(imageRoute,/const cached=cachedSearchImages\(query\)/);
- assert.match(askRoute,/const cached=cachedSearchImages\(presentation\.query\)/);
- assert.match(askRoute,/const found=cached\|\|await searchImages\(presentation\.query\)/);
- assert.ok(imageRoute.indexOf("const cached=cachedSearchImages(query)")<imageRoute.indexOf('claimSearchQuota(req,"images")'));
+ assert.match(imageRoute,/const cached=cachedSearchImages\(mediaQuery\)/);
+ assert.match(askRoute,/const cached=cachedSearchImages\(mediaQuery\)/);
+ assert.match(askRoute,/const found=cached\|\|await searchImages\(mediaQuery\)/);
+ assert.ok(imageRoute.indexOf("const cached=cachedSearchImages(mediaQuery)")<imageRoute.indexOf('claimSearchQuota(req,"images")'));
  assert.match(provider,/export function cachedSearchImages\(query:string\):ImageSearchResponse\|null/);
  assert.match(provider,/expires:Date\.now\(\)\+180_000/);
  assert.match(hook,/const inflight=new Map/);

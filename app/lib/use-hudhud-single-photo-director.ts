@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
+import {hudHudNamedBirdCaption} from "./hudhud-public-scene-topics";
 import {hudHudChooseThreeQueuedPhotos,HUDHUD_SINGLE_DIRECTOR_HOLD_MS,
  HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX,
  type HudHudDirectedPhoto,type HudHudQueuedPhoto} from "./hudhud-single-photo-director";
@@ -32,6 +33,10 @@ export function useHudHudSinglePhotoDirector({
  const sendNext=()=>{
   const st=state.current;
   if(!st.playing||st.timer||!st.current||!st.queue.length||document.hidden)return;
+  // Do not rotate away from an accurate named-bird photo during the same beat.
+  // A genuine sceneKey change can still select a different verified subject.
+  const namedBird=hudHudNamedBirdCaption(contextRef.current);
+  if(namedBird&&namedBird.test(st.current.title||""))return;
   const remaining=Math.max(0,HUDHUD_SINGLE_DIRECTOR_HOLD_MS-(Date.now()-st.shownAt));
   st.timer=setTimeout(()=>{
    st.timer=null;

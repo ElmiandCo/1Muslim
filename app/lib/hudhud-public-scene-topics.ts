@@ -36,6 +36,7 @@ export const HUDHUD_PUBLIC_PHOTO_TOPICS:readonly HudHudPublicPhotoTopic[]=[
   spoken:/\bTexas\b(?!\s+(?:Instruments|Hold['’]?em|Rangers|Tech|Longhorns))\b/i,
   caption:/\b(?:Texas\b.{0,40}\b(?:map|outline|state\s+shape)|(?:map|outline)\b.{0,40}\bTexas)\b/i},
  {id:"ants",query:"ants colony nature macro",spoken:/\bants?\b/i,caption:/\bants?\b/i},
+ {id:"blue-jays",query:"blue jay bird wildlife",spoken:/\bblue[\s-]+jays?\b/i,caption:/\bblue[\s-]+jays?\b/i},
  {id:"birds",query:"birds wildlife photography",spoken:/\bbirds?\b/i,caption:/\b(?:birds?|hoopoes?|eagles?|sparrows?|pigeons?|falcons?|owls?|parrots?|hawks?|peacocks?|swallows?|robins?|hummingbirds?|ducks?|geese|goose|swans?|ravens?|crows?|storks?|herons?)\b/i},
  {id:"dinosaurs",query:"dinosaur fossils museum",spoken:/\bdinosaurs?\b/i,caption:/\bdinosaurs?|fossils?\b/i},
  {id:"chickens",query:"chicken farm poultry",spoken:/\bchickens?\b/i,caption:/\bchickens?|poultry\b/i},
@@ -87,7 +88,7 @@ export function hudHudPublicTopicsInAnswer(answer:string,limit=12):HudHudPublicP
 }
 /** The current exact narration beat (not the original whole question). */
 const ANIMAL_SCENE_IDS=new Set([
- "ants","birds","dinosaurs","chickens","greyhounds","dogs","cats","lions","leopards","jaguars",
+ "ants","blue-jays","birds","dinosaurs","chickens","greyhounds","dogs","cats","lions","leopards","jaguars",
  "zebras","bears","deer","elephants","hyenas","giraffes","horses","cheetahs",
  "tigers","camels","wolves","penguins","whales","dolphins","bees",
  "butterflies"
@@ -123,6 +124,7 @@ export function hudHudDomesticBeatFocus(passage:string):"cats"|"dogs"|null{
  * Generic "birds" narration may still use any source-backed named bird.
  */
 const NAMED_BIRD_SPECIES:readonly [RegExp,RegExp][]=[
+ [/\bblue[\s-]+jays?\b/i,/\bblue[\s-]+jays?\b/i],
  [/\bhoopoes?\b/i,/\bhoopoes?\b/i],
  [/\beagles?\b/i,/\beagles?\b/i],
  [/\bsparrows?\b/i,/\bsparrows?\b/i],
