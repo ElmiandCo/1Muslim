@@ -25,7 +25,7 @@ export default function HudHudMessengerComposer({
  const [file,setFile]=useState<File|null>(null);
  const [filePreview,setFilePreview]=useState("");
  const [notice,setNotice]=useState("");
- const [language,setLanguage]=useState<HudHudLanguage>("auto");
+ const [language,setLanguage]=useState<HudHudLanguage>("en");
  const input=useRef<HTMLTextAreaElement>(null);
  const fileInput=useRef<HTMLInputElement>(null);
  useEffect(()=>{

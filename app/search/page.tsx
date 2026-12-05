@@ -457,7 +457,7 @@ export default function SearchHub() {
         <FridayOwnershipCelebration/>
         {account==="guest"?<SearchGuestHudHudHome question={guestQuestion.text} requestId={guestQuestion.id} voiceOn={guestVoice} onSpeakerToggle={switchGuestVoice}
           onVoiceQuestion={setQuery} onOpenResults={term=>commit(term,"push")}/>:
-         <SearchHudHudCardStack introText="As-salamu alaykum. I'm HudHud. Ask me what you would like to explore today."/>}
+         <SearchHudHudCardStack introText="Hello! As-salamu alaykum. I'm HudHud. Ask me what you would like to explore today."/>}
         {recent.length>0&&<section className="dsRecent" aria-labelledby="dsRecentTitle">
           <div className="dsSectionHead"><div><h2 id="dsRecentTitle">Recent searches</h2></div>
             {recent.length>0&&<button type="button" className="dsQuietButton" onClick={()=>{setRecent([]);try{localStorage.removeItem(historyKey)}catch{}}}>Clear all</button>}</div>

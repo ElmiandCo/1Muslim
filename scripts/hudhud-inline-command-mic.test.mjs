@@ -12,14 +12,17 @@ test("the entire existing HudHud Command Center activates the same mic from a ta
  assert.match(card,/role=\{onCommandCenterTap\|\|onMessengerMicrophone\?"group":undefined\}/);
  assert.match(card,/onClick=\{event=>\{/);
  assert.match(card,/if\(!\(onMessengerMicrophone\|\|onCommandCenterTap\)\)return/);
- assert.match(card,/target\.closest\("button,a,input,textarea,select,summary,\[contenteditable=true\],\.shcSpeechHistory,\.shcSpeechShelf,\.shcMessengerComposer,\.shcCommandResizeHandle"\)/);
+ assert.match(card,/target\.closest\("button,a,input,textarea,select,summary,\[contenteditable=true\],\.shcSpeechHistory,\.shcSpeechShelf,\.shcCommandResizeHandle"\)/);
  assert.match(card,/event\.key==="Enter"\|\|event\.key===" "/);
  assert.match(member,/onCommandCenterTap=\{\(\)=>\{/);
  assert.match(member,/if\(!listening\)stopAudio\(\);\s*toggleMic\(\)/);
  assert.match(member,/const startRecognition=\(fromTap=false\)=>/);
  assert.match(member,/startRecognition\(true\)/);
  assert.match(member,/\(!fromTap&&paused\)/); // Explicit user tap resumes a previously paused mic.
- assert.match(guest,/onCommandCenterTap=\{\(\)=>\{if\(speaking\|\|storyboard\?\.playing\)stop\(\);dictation\.toggle\(\)\}\}/);
+ assert.match(guest,/onCommandCenterTap=\{activateCommandMic\}/);
+ assert.match(guest,/const activateCommandMic=\(\)=>\{/);
+ assert.match(guest,/className="dsGuestExtendedTalkSurface"/);
+ assert.match(guest,/onClick=\{activateCommandMic\}/);
  assert.match(guest,/onIdlePhotoQuery=/);
 });
 test("recognized user words and HudHud narration keep separate colors inside the one docked Command Center",()=>{
