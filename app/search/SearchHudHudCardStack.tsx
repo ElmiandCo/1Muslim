@@ -12,6 +12,9 @@ import {hudHudMessengerCaptionWords} from "../lib/hudhud-messenger-caption-trail
 import {hudHudMessengerSpokenWords} from "../lib/hudhud-messenger-spoken-words";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import HudHudMessengerComposer from "./HudHudMessengerComposer";
+import HudHudInCardGame from "./HudHudInCardGame";
+import HudHudGameControls from "../components/HudHudGameControls";
+import {HUDHUD_GAME_OPEN_EVENT,isHudHudGameLaunchRequest} from "../lib/hudhud-game-intent";
 import {hudHudSpeechReviewNext,type HudHudSpeechEntry,hudHudSpeechPauseLabel,hudHudUnexpiredTopWords} from "../lib/hudhud-command-speech-review";
 import {hudHudQuietNudgeAt,hudHudQuietNudgeText,type HudHudQuietNudge} from "../lib/hudhud-quiet-command-nudge";
 import {hudHudLiveWords} from "../lib/hudhud-live-words";
@@ -46,6 +49,7 @@ import {hudHudPillarCard} from "../lib/hudhud-pillar-card";
 import {useHudHudCardPositions} from "../components/useHudHudCardPositions";
 import "./search-magnetic-home.css";
 import "./search-fixed-home-media.css";
+import "./search-hudhud-game-integration.css";
 import "./search-command-center-resize.css";
 import "./search-hudhud-live-words.css";
 import "./search-hudhud-cinematic-return.css";
@@ -152,6 +156,41 @@ export default function SearchHudHudCardStack({
  introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia,onIdlePhotoQuery,onCommandCenterTap,onMessengerSend,onMessengerMicrophone,onSpeakerToggle,speakerOn=true
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
+ // The live production Home remains unchanged until an explicit request.
+ // A game occupies only the existing photo and pricing regions; no old Home
+ // Search, Messenger, Command Center or Explore components get copied.
+ const [gamePhase,setGamePhase]=useState<"off"|"intro"|"playing"|"closing">("off");
+ const gameIsOpen=useRef(false);
+ const gameTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+ const lastGameCommand=useRef("");
+ const openRequestedGame=()=>{
+  if(gameIsOpen.current)return;
+  gameIsOpen.current=true;
+  if(gameTimer.current)window.clearTimeout(gameTimer.current);
+  setGamePhase("intro");
+  gameTimer.current=window.setTimeout(()=>setGamePhase("playing"),1850);
+ };
+ const exitRequestedGame=()=>{
+  if(!gameIsOpen.current)return;
+  gameIsOpen.current=false;
+  if(gameTimer.current)window.clearTimeout(gameTimer.current);
+  setGamePhase("closing");
+  gameTimer.current=window.setTimeout(()=>setGamePhase("off"),1050);
+ };
+ useEffect(()=>{
+  const open=()=>openRequestedGame();
+  window.addEventListener(HUDHUD_GAME_OPEN_EVENT,open);
+  return()=>{window.removeEventListener(HUDHUD_GAME_OPEN_EVENT,open);
+   if(gameTimer.current)window.clearTimeout(gameTimer.current)};
+ },[]);
+ useEffect(()=>{
+  // A final submitted explicit phrase is valid for either guest or member.
+  // An incidental mention or a caption from a lesson is never enough.
+  const final=(question||heardText).trim();
+  if(isHudHudGameLaunchRequest(final)){
+   if(lastGameCommand.current!==final){lastGameCommand.current=final;openRequestedGame();}
+  }else if(!final)lastGameCommand.current="";
+ },[question,heardText]);
  const [micTapNotice,setMicTapNotice]=useState("");
  const [micNoticeEpoch,setMicNoticeEpoch]=useState(0);
  const expectedMicState=useRef<boolean|null>(null);
@@ -1259,6 +1298,7 @@ export default function SearchHudHudCardStack({
    autoReturnInteracted.current=true;
  }}
  style={commandResizable&&!dockedCommand?({"--shc-command-height":commandHeight+"px"} as CSSProperties):undefined}
+ data-hudhud-game={gamePhase}
  data-command-resizable={commandResizable&&!dockedCommand?"true":"false"}
  data-command-resizing={commandResizing?"true":"false"} data-docked-command={dockedCommand?"true":"false"} data-quran-home-layout={requestedVerseKey?"landing":activeHomeVerse&&presentationVisible?"split":"none"} data-live-captions={liveCaption?"true":"false"} data-reset-fading={resetFading?"true":"false"} data-card-drag-enabled={allowCardDrag?"true":"false"} data-magnetic-home={editorial&&allowCardDrag?"true":"false"} data-media-expanded={allowCardDrag&&!drag.mediaCompact?"true":"false"} data-magnet-tour={allowCardDrag&&magnetTour?"running":"idle"} data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={allowCardDrag?drag.front:"text"} data-text-dock={allowCardDrag?drag.textDock:"above"} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"} data-offer-active={showingOffer?"true":"false"}>
  <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
@@ -1270,13 +1310,14 @@ export default function SearchHudHudCardStack({
    {<div key={isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media"} style={allowCardDrag?drag.style("media"):undefined} data-card-dragged={allowCardDrag&&drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"}
     className="shcPhotoEntrance" aria-label={hasReply?"Image for the current HudHud narration point":"Membership illustration"}
     onClick={event=>{
+     if(gamePhase!=="off")return;
      if((!onSpeakerToggle&&!editorial)||!imageUrl||galleryPage>0)return;
      const target=event.target;
      if(target instanceof Element&&target.closest("button,a,input,textarea,select,video,iframe,.shcTripleGallery,.shcQuranLanding"))return;
      event.stopPropagation();togglePhotoSpeaker();
     }}
-    onTouchStart={event=>{const touch=event.touches[0];touchStart.current=touch?{x:touch.clientX,y:touch.clientY}:null}}
-    onTouchEnd={event=>{const touch=event.changedTouches[0];if(touch)onTouchEnd(touch.clientX,touch.clientY)}}
+    onTouchStart={event=>{if(gamePhase!=="off")return;const touch=event.touches[0];touchStart.current=touch?{x:touch.clientX,y:touch.clientY}:null}}
+    onTouchEnd={event=>{if(gamePhase!=="off")return;const touch=event.changedTouches[0];if(touch)onTouchEnd(touch.clientX,touch.clientY)}}
     onTouchCancel={()=>{touchStart.current=null}}>
     {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
     <div className="shcPhotoFloat">
@@ -1356,6 +1397,7 @@ export default function SearchHudHudCardStack({
      {/* The film belongs ONLY to the red-highlighted photo stage, above prices.
          The existing image is already rendered beneath the white clip. */}
      {!requestedVerseKey&&!hasReply&&!question.trim()&&!liveTranscript.trim()&&<SearchLandingVideoIntro permissionReady={introPermissionReady}/>}
+     {gamePhase!=="off"&&<HudHudInCardGame phase={gamePhase}/>}
      {allowCardDrag&&isAnswerMode&&pageCount>1&&<div className="shcGalleryControls">
        <div className="shcGalleryDots" aria-hidden="true">{Array.from({length:pageCount},(_,index)=><i key={index} className={galleryPage===index?"isActive":""}/>)}</div>
        <div className="shcGalleryButtons">
@@ -1390,6 +1432,7 @@ export default function SearchHudHudCardStack({
      <span>{tier.name}</span><strong>{tier.rate}<small> / {tier.period}</small></strong>
     </button>)}
    </nav>}
+   {gamePhase!=="off"&&<div className="shcCurrentGameControls"><HudHudGameControls onExit={exitRequestedGame}/></div>}
  </section>
  {hasReply&&line&&!requestedVerseKey&&<div className="shcStoryOverlay" data-active={presentationVisible?"true":"false"}
    onPointerDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
