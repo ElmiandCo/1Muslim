@@ -12,16 +12,22 @@ export function hudHudVoiceFloorAction(raw:string):HudHudFloorAction{
  if(hudHudLiveColorCue(raw))return "keep-sentence";
  return hudHudVoiceSearchQuery(raw)?"finish-sentence":"keep-sentence";
 }
-/** A request emerging while HudHud speaks yields at the NEXT completed
- * sentence, not in the middle of a word. The TTS owner provides source-exact
- * character boundaries; no timing guess, extra audio or mic restart here.
+/** A nonurgent voice interruption yields at the NEXT completed spoken word,
+ * not at the next sentence (which can be many seconds away). The existing
+ * native TTS boundary or word-cursor estimate supplies its character offset.
+ * Keep the legacy function name so the existing Home remains the one audio
+ * and microphone owner. Explicit STOP continues to interrupt immediately.
  */
 export function hudHudSpokenSentenceEnded(text:string,characterOffset:number):boolean{
  if(!text||!Number.isFinite(characterOffset)||characterOffset<=0)return false;
- const before=text.slice(0,Math.min(text.length,Math.floor(characterOffset))).trimEnd();
- if(!/[.!?]["'’”)]*$/.test(before))return false;
- const word=before.match(/(?:^|\s)([\p{L}]{1,5})\.$/u)?.[1]?.toLowerCase();
- return !word||!["mr","mrs","ms","dr","prof","st","vs","etc","e","g"].includes(word);
+ const pos=Math.min(text.length,Math.floor(characterOffset));
+ if(pos===text.length)return true;
+ // Native word boundary offsets point at the START of the next word.
+ // Never stop in the middle of that word or on an arbitrary elapsed timer.
+ if(!/[\s,.!?;:]/u.test(text[pos-1]||"")||
+    !/[\p{L}\p{N}]/u.test(text[pos]||""))return false;
+ const previous=text.slice(0,pos).trimEnd().match(/\S+$/u)?.[0]?.toLowerCase()||"";
+ return !/^(?:mr|mrs|ms|dr|prof|st|vs|etc)\.$/.test(previous);
 }
 /** Longer speaking turns and corrections deserve breathing room before
  * committing. UI may show provisional visuals during the full window.
