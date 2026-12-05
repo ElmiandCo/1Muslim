@@ -62,3 +62,28 @@ export function hudHudFamilyPhotoMetadataAllowed(photo:HudHudPublicPhotoMetadata
    /(?:^|\/)plus(?:\/|$)/i.test(url.pathname)&&
    /(?:^|\.)unsplash\.com$/i.test(url.hostname));
 }
+
+/** User-centered visual formatting. A UI screenshot, web-settings capture,
+ * chart, or infographic is NOT an ordinary photographic illustration.
+ * Only use these graphics when the question explicitly requests that sort
+ * of visual, or a specific screen/menu walkthrough. Metadata is a fast
+ * defensive check; it does not pretend to inspect the actual image pixels.
+ * Crucially, do not infer this intent from an irrelevant image's caption. */
+export function hudHudPhotoIsSuitableDisplayFormat(photo:HudHudPublicPhotoMetadata,question:string):boolean{
+ const title=typeof photo.title==="string"?photo.title:"";
+ const source=typeof photo.source==="string"?photo.source:"";
+ const urls=[photo.pageUrl,photo.imageUrl,photo.thumbnailUrl]
+  .filter((x):x is string=>typeof x==="string").join(" ");
+ const caption=(title+" "+source+" "+urls).toLowerCase();
+ const q=question.trim().toLowerCase();
+ const expresslyVisual=/(?:\b(?:screenshot|screen\s*shot|screen\s*capture|diagram|infographic|flowchart|chart|graph|visual\s+(?:steps|instructions)|screen\s+recording)\b|\b(?:show|see|open|where\s+is|locate)\b.{0,30}\b(?:settings\s+screen|menu\s+screen|screen\s+menu|interface\s+screenshot)\b)/i.test(q);
+ if(expresslyVisual)return true;
+ // A movie-poster search has a legitimate poster requirement; don't use
+ // the poster exclusion for films, shows or a named media release.
+ const film=/(?:\b(?:movie|film|cinema|show|series|episode|poster\s+for)\b)/i.test(q);
+ if(!film&&/\b(?:infographics?|flowcharts?|slide\s*deck|slide\s*show|slideshare|prezi|text\s*(?:graphic|image)|information\s*card|educational\s*card|annotated\s*screenshot|instructions?\s*chart)\b/i.test(caption))return false;
+ if(/\b(?:screenshot|screen\s*shot|screen\s*capture|screen\s*recording|screen\s*grab|ui\s*snapshot|settings\s*screen|browser\s*settings|param[eè]tres\s*(?:chrome|google)|google\s*chrome\s*(?:language|settings)|how\s*to\s*(?:change|switch|configure|set)\s*(?:the\s*)?(?:google\s*)?(?:chrome|browser)\s*language)\b/i.test(caption))return false;
+ const tutorialHost=/(?:intowindows\.com|windowsreport\.com|thewindowsclub\.com|howtogeek\.com|techwiser\.com|makeuseof\.com)/i.test(caption);
+ if(tutorialHost&&/(?:\b(?:settings|configur(?:ation|e)|menu|preferences|language\s*change|language\s*settings|screen\s*shot|how\s*to\s*change)\b|param[eè]tres)/i.test(caption))return false;
+ return true;
+}
