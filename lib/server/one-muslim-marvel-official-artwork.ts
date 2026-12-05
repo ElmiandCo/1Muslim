@@ -49,11 +49,18 @@ export async function searchOfficialMarvelArtwork(
    headers:{"Accept":"text/html"},
    cache:"no-store",signal:AbortSignal.timeout(3600),redirect:"error"
   });
-  if(!response.ok)return [];
+  if(!response.ok){
+   console.info("[HudHud official studio] Marvel.com status",response.status);
+   return [];
+  }
   const html=(await response.text()).slice(0,900_000);
   const title=meta(html,"og:title")||meta(html,"twitter:title");
   const image=meta(html,"og:image")||meta(html,"twitter:image");
   const imageUrl=https(image);
+  console.info("[HudHud official studio] metadata",{
+   correctTitle:normalized(title).includes(normalized(subject!)),
+   imageHost:imageUrl?.hostname||"none"
+  });
   if(title&&imageUrl&&normalized(title).includes(normalized(subject!))&&
    /(?:^|\.)(?:marvel\.com|marvelstudios\.com)$/i.test(imageUrl.hostname)&&
    !/\b(?:logo|placeholder|icon|comics?|toy|lego|merch)\b/i.test(imageUrl.pathname.replace(/[\/_-]/g," "))){
