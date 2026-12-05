@@ -8,19 +8,17 @@ type Props={
  cue:HudHudColorCue|null;
  /** A deliberate tap asks HudHud for factual context about this color. */
  onExplore:(name:HudHudNamedColor)=>void;
- /** The stage is full-screen by default; existing media director owns mounting. */
- fullscreen?:boolean;
 };
 
 /** Optional one-owner color stage — it cannot start a slideshow.
  * It intentionally holds the last chosen color until the user changes
  * the request or taps the stage to learn more. Speech remains ephemeral.
  */
-export default function HudHudLiveColorStage({cue,onExplore,fullscreen=true}:Props){
+export default function HudHudLiveColorStage({cue,onExplore}:Props){
  const [shown,setShown]=useState<HudHudColorCue|null>(cue);
  const [previous,setPrevious]=useState<HudHudColorCue|null>(null);
  useEffect(()=>{
-  if(!cue)return;
+  if(!cue){setShown(null);setPrevious(null);return;}
   setShown(now=>{
    if(now?.hex===cue.hex)return now;
    setPrevious(now);return cue;
@@ -32,7 +30,7 @@ export default function HudHudLiveColorStage({cue,onExplore,fullscreen=true}:Pro
  const style={"--hud-live-color":shown.hex,
   "--hud-live-previous":previous?.hex||shown.hex} as CSSProperties;
  return <button type="button"
-  className={"hudLiveColorStage"+(fullscreen?" hudLiveColorFullscreen":"")}
+  className="hudLiveColorStage"
   style={style}
   title={"Learn more about "+shown.name}
   aria-label={"Tap to explore the color "+shown.name}
