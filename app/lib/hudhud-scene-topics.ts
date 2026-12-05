@@ -20,7 +20,11 @@ const names=[
  "Buckingham Palace","Colosseum","Leaning Tower of Pisa",
  "Pyramids of Giza","Kaaba","Masjid al Haram",
  "Cave of Hira","Jabal al Nour",
- "International Space Station","James Webb Space Telescope"
+ "International Space Station","James Webb Space Telescope",
+ "Mount Fuji","Mount Kilimanjaro","Machu Picchu","Angkor Wat",
+ "Sagrada Familia","Christ the Redeemer","Hagia Sophia",
+ "Al-Aqsa Mosque","Dome of the Rock","Sheikh Zayed Grand Mosque",
+ "Sultan Ahmed Mosque","Great Mosque of Djenné"
 ] as const;
 const escaped=(s:string)=>s.split("").map(char=>"\\^$.*+?()[]{}|".includes(char)?"\\"+char:char).join("");
 const named=new RegExp("\\b(?:"+names.map(escaped).join("|")+")\\b","gi");

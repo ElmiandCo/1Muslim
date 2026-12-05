@@ -2,6 +2,7 @@ import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "./hudhud-public-scene-topics.ts";
 import {hudHudNamedSceneTopics} from "./hudhud-scene-topics.ts";
 import {hudHudScreenTitles,hudHudScreenPosterQuery,hudHudScreenCastActors,hudHudScreenActorQuery} from "./hudhud-screen-media.ts";
 import {hudHudOpenNarrationPhotoCues} from "./hudhud-open-visual-intent.ts";
+import {hudHudExactPublicEntityCues} from "./hudhud-exact-public-entities.ts";
 
 /** Exact-character anchors for editorial media changes. These are NOT audio
  * timestamps: the TTS player must synchronize its own playback cursor before
@@ -9,8 +10,9 @@ import {hudHudOpenNarrationPhotoCues} from "./hudhud-open-visual-intent.ts";
  * public category, not an arbitrary slice of user or AI prose.
  */
 export type HudHudKeywordCue={
- start:number;end:number;spoken:string;query:string;kind:"place"|"landmark"|"topic";
+ start:number;end:number;spoken:string;query:string;kind:"place"|"landmark"|"topic"|"person"|"vehicle";
 };
+const PRIVATE_PERSONAL=/\b(?:my|our|your)\s+(?:child|children|daughter|son|spouse|family|friend|relative|patient|account|profile|address|email|phone|pictures?|photos?)\b/i;
 const PRIVATE=/\b(?:private|confidential|password|passphrase|secret|account|address|email|phone\s+number|medical|diagnosis|patient|bank\s+account|credit\s+card|ssn|social\s+security|checkout|billing|personal\s+data)\b/i;
 const NO_MEDIA=/\b(?:no\s+(?:images?|photos?|pictures?)|text[- ]only|without\s+(?:images?|photos?|pictures?))\b/i;
 const VERSE_ONLY=/\b(?:recite|quote)\b[^.!?]{0,80}\b(?:qur['’]?an|quran|surah|sura|ayah|verse)\b/i;
@@ -26,7 +28,7 @@ export function hudHudVisualKeywordCues(
  question:string,answer:string,limit=20
 ):HudHudKeywordCue[]{
  if(typeof question!=="string"||typeof answer!=="string"||
-  !answer.trim()||NO_MEDIA.test(question)||PRIVATE.test(question)||VERSE_ONLY.test(question)||
+  !answer.trim()||NO_MEDIA.test(question)||PRIVATE.test(question)||PRIVATE_PERSONAL.test(question)||VERSE_ONLY.test(question)||
   !Number.isFinite(limit)||limit<1)return [];
  const source=answer.slice(0,7000),cues:HudHudKeywordCue[]=[];
  const bounded=Math.min(20,Math.floor(limit));
@@ -50,6 +52,9 @@ export function hudHudVisualKeywordCues(
   cues.push({start:person.start,end:person.start+person.name.length,
    spoken:person.name,query:hudHudScreenActorQuery(person.name),kind:"topic"});
  }
+ // Public names and models are tied to real speech offsets, not invented TTS timecodes.
+ for(const entity of hudHudExactPublicEntityCues(question,source,20))
+  cues.push(entity);
  for(const landmark of hudHudNamedSceneTopics(source,20)){
   const expression=new RegExp("(?<![A-Za-z])"+escapeRegExp(landmark)+"(?![A-Za-z])","gi");
   for(const match of source.matchAll(expression)){
