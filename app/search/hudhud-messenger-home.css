@@ -200,13 +200,21 @@
 .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechNow>.shcInlineSpeech[data-messenger-speaker="user"] .shcMessengerWord{
  color:#16679a!important;animation-duration:4s!important;
 }
-.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcMicTypewriterNotice{
- position:absolute;left:12px;right:12px;top:18px;z-index:6;
- pointer-events:none;text-align:left;max-width:92%;
+/* Status stays in the speech-column FLOW instead of floating at top:18px.
+ * The old absolute notice covered the large idle guidance. A wrapped message
+ * remains completely readable on narrow iPhones without clipping “now.” */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechNow>.shcMicTypewriterNotice{
+ position:relative!important;inset:auto!important;left:auto!important;right:auto!important;top:auto!important;
+ display:block!important;flex:0 0 auto!important;width:100%!important;min-width:0!important;
+ max-width:100%!important;box-sizing:border-box!important;
+ margin:0!important;padding:8px 12px!important;
+ pointer-events:none;text-align:left;
  color:#155b4e;font:650 clamp(16px,4.1vw,20px)/1.35 ui-sans-serif,system-ui,sans-serif;
+ white-space:normal!important;overflow-wrap:break-word!important;
 }
 .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcMicTypewriterNotice>span{
- display:inline-block;max-width:100%;overflow:hidden;white-space:nowrap;
+ display:block!important;max-width:100%!important;overflow:visible!important;
+ white-space:normal!important;overflow-wrap:anywhere!important;
  vertical-align:top;animation:shcMicTypeMessage .75s steps(30,end) both;
 }
 @keyframes shcMicTypeMessage{

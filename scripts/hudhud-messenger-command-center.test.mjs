@@ -120,7 +120,7 @@ test("quiet guidance is text-only and never toggles browser permission, audio or
  const nudge=read("app/lib/hudhud-quiet-command-nudge.ts");
  const card=read("app/search/SearchHudHudCardStack.tsx");
  assert.doesNotMatch(nudge,/fetch\(|localStorage|sessionStorage|MediaRecorder|getUserMedia|speechSynthesis|\.toggle\(/);
- assert.match(card,/canShowQuietNudge&&quietNudge!=="none"&&!showInlineVoice/);
+ assert.match(card,/canShowQuietNudge&&quietNudge!=="none"&&!showInlineVoice&&!micTapNotice&&!listening/);
  assert.match(card,/role="status" aria-live="polite" aria-atomic="true"/);
  assert.match(card,/setQuietEpoch\(epoch=>epoch\+1\)/);
  assert.match(card,/togglePanelMicrophone\(\)/);
@@ -133,3 +133,15 @@ test("quiet guidance is text-only and never toggles browser permission, audio or
 
 // The Messenger dock is tested by the standard production prebuild chain.
 import "./hudhud-messenger-spoken-words.test.mjs";
+
+test("microphone acknowledgement, listening state and idle tap guidance never overlap",()=>{
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const dock=read("app/search/hudhud-messenger-home.css");
+ assert.match(card,/micTapNotice&&!showInlineVoice&&<div key=\{micNoticeEpoch\} className="shcMicTypewriterNotice"/);
+ assert.match(card,/canShowQuietNudge&&quietNudge!=="none"&&!showInlineVoice&&!micTapNotice&&!listening/);
+ assert.match(card,/Okay, microphone on\. I can hear you now\./);
+ assert.match(dock,/\.shcSpeechNow>\.shcMicTypewriterNotice\{/);
+ assert.match(dock,/position:relative!important;inset:auto!important/);
+ assert.match(dock,/white-space:normal!important;overflow-wrap:anywhere!important/);
+ assert.doesNotMatch(dock,/\.shcMicTypewriterNotice\{\s*position:absolute/);
+});
