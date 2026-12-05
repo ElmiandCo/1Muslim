@@ -58,6 +58,7 @@ import "./search-hudhud-stable-presentation.css";
 import "./hudhud-transparent-command-captions.css";
 import "./hudhud-cinematic-speech-info.css";
 import "./hudhud-messenger-home.css";
+import "./search-hudhud-tight-photo-pricing.css";
 
 type Props={
   line?:HudHudLine|null;
