@@ -134,3 +134,34 @@ test("Canonical biology provider query reuses the same quota cache and returns r
  assert.match(hook,/if\(running\)return running/);
  assert.match(hook,/const cached=cache.get\(key\)/);
 });
+
+
+test("one explicit image command keeps ONE stable source plan as the answer arrives",()=>{
+ const samples=[
+  ["Show me Iron Man","Iron Man is a Marvel character. Thor and Hulk join the Avengers."],
+  ["Show me a red Lamborghini","Lamborghini Urus is an SUV. Ford Mustang is another car."],
+  ["Show me how the first cell reproducing worked",
+   "An early protocell may have used membranes. Modern cells divide by mitosis."]
+ ];
+ for(const [q,answer] of samples){
+  const before=director.planHudHudMedia(q,"");
+  const after=director.planHudHudMedia(q,answer);
+  assert.ok(before.subject,q);
+  assert.deepEqual(after.topics,before.topics,q);
+  assert.equal(after.topics.length,1,q);
+  assert.equal(before.photoTarget,18,q);
+  assert.equal(after.photoTarget,before.photoTarget,q);
+ }
+ const comparison=director.planHudHudMedia("Compare lions and tigers",
+   "Lions live in prides. Tigers usually hunt alone.");
+ assert.ok(comparison.topics.length>=2);
+});
+test("same public science query is used before and after AI narration completes",()=>{
+ const q="Show me how the first cell reproducing worked";
+ const before=director.planHudHudMedia(q,"");
+ const after=director.planHudHudMedia(q,"Scientists model protocell membranes.");
+ assert.equal(before.subject,"protocell early life reproduction scientific illustration");
+ assert.deepEqual(after.topics,before.topics);
+ const server=readFileSync(new URL("../app/api/web-search/images/route.ts",import.meta.url),"utf8");
+ assert.match(server,/const mediaQuery=hudHudCellScienceQuery\(query\)\|\|query/);
+});
