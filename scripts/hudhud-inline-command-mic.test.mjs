@@ -9,10 +9,10 @@ test("the entire existing HudHud Command Center activates the same mic from a ta
  const guest=read("app/search/SearchGuestHudHudHome.tsx");
  assert.match(card,/onCommandCenterTap\?:\(\)=>void/);
  assert.match(card,/className="shcVoiceFloat" data-tap-to-speak=/);
- assert.match(card,/role=\{onCommandCenterTap\?"group":undefined\}/);
+ assert.match(card,/role=\{onCommandCenterTap\|\|onMessengerMicrophone\?"group":undefined\}/);
  assert.match(card,/onClick=\{event=>\{/);
- assert.match(card,/if\(!onCommandCenterTap\|\|\(listening&&!narratorHasFloor\)\)return/);
- assert.match(card,/target\.closest\("button,a,input,textarea,select,summary,\[contenteditable=true\],\.shcSpeechHistory,\.shcMessengerComposer"\)/);
+ assert.match(card,/if\(!\(onMessengerMicrophone\|\|onCommandCenterTap\)\)return/);
+ assert.match(card,/target\.closest\("button,a,input,textarea,select,summary,\[contenteditable=true\],\.shcSpeechHistory,\.shcMessengerComposer,\.shcCommandResizeHandle"\)/);
  assert.match(card,/event\.key==="Enter"\|\|event\.key===" "/);
  assert.match(member,/onCommandCenterTap=\{\(\)=>\{/);
  assert.match(member,/stopAudio\(\);toggleMic\(\)/);
