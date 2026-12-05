@@ -29,6 +29,7 @@ import {hudHudConversationNeedsNoWebPhotos,hudHudFamilyPhotoMetadataAllowed} fro
 import {hudHudPublicPersonMention,hudHudPublicPersonCaptionMatches} from "../lib/hudhud-live-followup";
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
+import HomeMessengerComposer from "../components/HomeMessengerComposer";
 import HudHudVerseCard from "../components/HudHudVerseCard";
 import {hudHudRequestedVerseKey} from "../lib/hudhud-quran-request";
 import HudHudPillarStage from "../components/HudHudPillarStage";
@@ -1322,9 +1323,10 @@ export default function SearchHudHudCardStack({
    data-preview-clearance={previewRailClearance>0?"reserved":"none"}
    style={{height:previewRailClearance+"px"}} aria-hidden="true"/>}
  {dockedCommand&&<section className="shcRestoredCommandDock" data-command-resizing={commandResizing?"true":"false"}
-   style={{"--shc-command-height":commandHeight+"px"} as CSSProperties}
+   style={{"--shc-command-height":Math.max(commandHeight,340)+"px"} as CSSProperties}
    aria-label="HudHud Command Center, spoken words and your microphone transcript">
    {voiceCard}
+   <HomeMessengerComposer onAskHudHud={onIdlePhotoQuery} onStartHudHudVoice={onCommandCenterTap}/>
  </section>}
  <div className="shcBelowCardReserve" style={{height:allowCardDrag?drag.belowSpace:0,transitionDuration:allowCardDrag?(drag.landing.text==="reroute"?"700ms":"500ms"):"0ms"}} aria-hidden="true"/>
  </>;
