@@ -11,7 +11,10 @@ function load(path){
  const known={
   "app/lib/hudhud-live-followup.ts":{},
   "app/lib/hudhud-exact-public-entities.ts":{},
-  "app/lib/hudhud-family-visual-safety.ts":{},
+  "app/lib/hudhud-family-visual-safety.ts":{
+   "./hudhud-official-screen-visual.mjs":"app/lib/hudhud-official-screen-visual.mjs"
+  },
+  "app/lib/hudhud-official-screen-visual.mjs":{},
   "app/lib/hudhud-visual-places.ts":{},
   "app/lib/hudhud-scene-topics.ts":{},
   "app/lib/hudhud-media-copy.ts":{},
@@ -83,7 +86,8 @@ function load(path){
    "../../app/lib/hudhud-footwear-visuals":"app/lib/hudhud-footwear-visuals.ts",
    "../../app/lib/hudhud-public-scene-topics":"app/lib/hudhud-public-scene-topics.ts",
    "../../app/lib/hudhud-pandas-sense":"app/lib/hudhud-pandas-sense.ts",
-   "../../app/lib/hudhud-cell-science-media":"app/lib/hudhud-cell-science-media.ts"
+   "../../app/lib/hudhud-cell-science-media":"app/lib/hudhud-cell-science-media.ts",
+   "../../app/lib/hudhud-official-screen-visual.mjs":"app/lib/hudhud-official-screen-visual.mjs"
   }
  };
  if(!(path in known))throw Error("Unapproved test module: "+path);
