@@ -45,7 +45,7 @@ test("HudHud Qibla scene has no controls inside the top photo region",()=>{
  assert.match(stack,/onHeadingUpdate=\{setLiveCompassHeading\}/);
  assert.match(stack,/Math.round\(liveCompassHeading\)\+"° "\+hudHudHeadingCardinal\(liveCompassHeading\)/);
  assert.match(source,/const bearing=useMemo\(\(\)=>coords\?bearingToKaaba\(coords.latitude,coords.longitude\):null,\[coords\]\)/);
- assert.match(source,/onHeadingUpdate\?\.\(trueHeading\)/);
+ assert.match(source,/onHeadingUpdate\(value\)/);
  assert.match(source,/KAABA<\/text>/);
  assert.match(source,/\{!embedded&&<span className="qcnForward">YOUR PHONE<\/span>\}/);
  assert.match(css,/\.qcnEmbedded \.qcnCompassWrap\{/);
