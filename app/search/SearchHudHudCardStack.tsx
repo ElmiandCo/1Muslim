@@ -44,6 +44,8 @@ import {hudHudRequestedVerseKey} from "../lib/hudhud-quran-request";
 import HudHudPillarStage from "../components/HudHudPillarStage";
 import HudHudLiveColorStage from "../components/HudHudLiveColorStage";
 import HudHudMotionOverlay from "../components/HudHudMotionOverlay";
+import HudHudInstantIdleGif from "../components/HudHudInstantIdleGif";
+import {hudHudTrustedIdleGif} from "../lib/hudhud-trusted-idle-gifs";
 import {planHudHudMedia} from "../lib/hudhud-media-director";
 import {hudHudMayPresentPublicMotion} from "../lib/hudhud-motion-policy";
 import {hudHudIdleMotionSubject} from "../lib/hudhud-idle-motion-deck.mjs";
@@ -774,6 +776,11 @@ export default function SearchHudHudCardStack({
  const idleMotionActive=Boolean(!hasReply&&!preparing&&!question.trim()&&!liveTranscript.trim()&&
   !showingOffer&&!requestedVerseKey&&!directionMode&&gamePhase==="off"&&
   postStoryAdAt===null);
+ // A verified local manifest lets the very FIRST Home frame be an actual
+ // animated GIF even before a public search API could respond. The same
+ // familiar photo/pricing geometry is retained. Fallback subject searches
+ // remain enabled for all other educational categories.
+ const immediateIdleClip=idleMotionActive?hudHudTrustedIdleGif(galleryPhoto.title):null;
  useEffect(()=>{if(!idleMotionActive)idleClipStarted.current=false},[idleMotionActive]);
  const previousGalleryUrl=galleryCycle.previous?.imageUrl||null;
  // A newly hydrated search photo should dissolve rather than flash.
@@ -1563,10 +1570,18 @@ export default function SearchHudHudCardStack({
          a source-verified short motion clip loads. Nothing advertises here. */}
      {idleMotionActive&&<div key={galleryPhoto.imageUrl} className="shcIdleMotionBackdrop"
       style={{backgroundImage:'url("'+galleryPhoto.imageUrl+'")'}} aria-hidden="true"/>}
-     {/* The ONE media lane plays GIFs/videos once and dissolves ~1s before
-         their final frame. At completion advance to the NEXT idle subject. */}
+     {/* This vetted animated GIF is already known BEFORE any network search:
+         it starts with motion, not a plain photo, even on iPhone where
+         muted MP4 autoplay is blocked. An MP4 plays once when permitted. */}
+     {immediateIdleClip&&motionAllowed&&!presentationVisible&&galleryPage===0&&
+      selectedGallery.length===0&&<HudHudInstantIdleGif
+       key={galleryPhoto.imageUrl} clip={immediateIdleClip}
+       onStart={()=>{idleClipStarted.current=true}}
+       onComplete={()=>{if(!document.hidden)cycleIdlePhoto(1)}}/>}
+     {/* Continue live public-media discovery for all other topics. Only ONE
+         director owns the stage: no simultaneous GIF/photo swaps. */}
      <HudHudMotionOverlay subject={motionSubject}
-      enabled={motionAllowed&&!presentationVisible&&galleryPage===0&&selectedGallery.length===0}
+      enabled={motionAllowed&&!immediateIdleClip&&!presentationVisible&&galleryPage===0&&selectedGallery.length===0}
       idleMode={idleMotionActive} maxVideoSeconds={18}
       onStart={idleMotionActive?()=>{idleClipStarted.current=true}:undefined}
       onComplete={idleMotionActive?()=>{if(!document.hidden)cycleIdlePhoto(1)}:undefined}/>
