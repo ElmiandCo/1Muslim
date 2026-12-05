@@ -5,6 +5,7 @@ on:
       - "game/hudhud-requested-cinematic-stage-*"
       - "game/hudhud-analog-pricing-preview-*"
       - "game/hudhud-touch-flight-preview-*"
+      - "game/realistic-avatar-nabawi-portals-fx-*"
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,3 +24,6 @@ jobs:
         run: node --experimental-strip-types --test scripts/hudhud-game-intent.test.mjs
       - name: Validate pressure-sensitive analog and pricing-style in-card transitions
         run: node --experimental-strip-types --test scripts/hudhud-game-analog.test.mjs scripts/hudhud-game-pricing-controls.test.mjs scripts/hudhud-game-touch-flight.test.mjs
+
+      - name: Validate adult 3D rig, Nabawi gate geometry, mobile LOD and portal safety
+        run: node --experimental-strip-types --test scripts/game-avatar-nabawi-worlds.test.mjs
