@@ -18,7 +18,7 @@ const SUBJECTS=new Set(("ai ux ui app apps cats dogs love angry happy sad quran 
 const EMOTIONS=new Map([["love","love"],["loved","love"],["loving","love"],
  ["angry","angry"],["anger","angry"],["furious","angry"]]);
 const EDIT=/\b(?:never\s*mind|scratch|forget|delete|erase|remove|cancel)\b(?:[\s,.!?]+(?:that|the|my|just|only|please|whole|particular|previous|earlier|number|of)){0,6}[\s,.!?]+(?:the\s+)?(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|last)\b(?:\s+(?:thing|item|one|point|request|topic|part|instruction))?/gi;
-const GROUP=/\b(?:first(?:ly)?|second(?:ly)?|third(?:ly)?|fourth|fifth|sixth|and\s+then|also|next|finally|another\s+thing)\b/gi;
+const GROUP=/\b(?:first(?:ly)?|second(?:ly)?|third(?:ly)?|fourth|fifth|sixth|and\s+then|and\s+also|also|next|finally|another\s+thing)\b/gi;
 const tidy=t=>String(t||"").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,"");
 const wordHash=s=>{let h=2166136261;for(const c of s){h=Math.imul(h^c.charCodeAt(0),16777619)}return h>>>0};
 export const hudHudWordHoldMs=(word,index=0)=>{
@@ -57,7 +57,7 @@ export function hudHudVoiceIntentPlan(raw){
   const gap=clean.slice(lastEnd,w.start);
   const leading=tidy(w.text).toLocaleLowerCase();
   const grouping=boundaries.some(n=>n>=lastEnd&&n<=w.start) ||
-   (/[\n;!?]/.test(gap)&&current.length>1);
+   ((/[\n;!?]/.test(gap)||/[.!?;]$/.test(current.at(-1)?.text||""))&&current.length>1);
   if(grouping&&current.length){groups.push(current);current=[]}
   current.push(w);lastEnd=w.start+w.text.length;
  }
