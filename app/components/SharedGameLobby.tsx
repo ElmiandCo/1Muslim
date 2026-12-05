@@ -445,7 +445,23 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
     // The sacred landmark has no destructible targets in any gameplay mode.
     if(!propheticWorldRef.current)for(const solid of NABAWI_SOLIDS)solids.push(solid);
     // Satellite district buildings: mirror the actual rendered footprints, including ground-floor walls.
-   for(let i=0;i<46;i++){const row=Math.floor(i/8),col=i%8,x=-90+col*27,z=-625-row*42,h=7+((i*13)%19);solids.push({x,z,hx:7,hz:8,bottom:terrain(x,z)-.5,top:h+.55});}
+   for(let i=0;i<46;i++){
+     const row=Math.floor(i/8),col=i%8,x=-90+col*27,z=-625-row*42,h=7+((i*13)%19);
+     if(i<12&&damagedStructures.current.has("building-"+i))continue;
+     solids.push({x,z,hx:7,hz:8,bottom:terrain(x,z)-.5,top:h+.55});
+    }
+    // Dedicated city structures: projectiles break walls and their real
+    // collision volumes; 5 hits collapse them, repair in 5 minutes.
+    if(!propheticWorldRef.current)for(let i=0;i<12;i++){
+     const row=Math.floor(i/8),col=i%8,x=-90+col*27,z=-625-row*42,h=7+((i*13)%19);
+     const id="building-"+i;
+     if(damagedStructures.current.has(id))continue;
+     for(const shot of projectiles.current){
+      if(shot.life<=0||Math.abs(shot.x-x)>7.5||Math.abs(shot.z-z)>8.6||
+       shot.y<0||shot.y>h+1)continue;
+      hitArchitecture(id,shot);break;
+     }
+    }
    // Outer avenue mountain walls and elevated ridges are physical rather than decorative.
    for(let n=0;n<25;n++){const z=-620-n*34;for(const side of [-1,1]){const x=side*(110+n*6),height=18+Math.abs(Math.sin(n*2.3))*37;solids.push({x,z,hx:26,hz:24,bottom:-1,top:height});}}
    // Trees, trunks and arena occupy real world volumes.
@@ -601,7 +617,7 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
     if(atmosphere<.97){const opacity=(1-atmosphere)*.7;for(let i=0;i<56;i++){const cx=155+Math.sin(i*12.9898)*((i%9)*135+140),cz=-27+Math.cos(i*8.321)*((i%11)*150+120),cy=175+Math.sin(i*3.1)*48;for(let j=0;j<3;j++){draw(vp,cx+Math.sin(j*2.3+i)*45,cy+j*9,cz+Math.cos(j*3.7+i)*55,95-j*15,18+j*6,60+j*12,[.94,.97,1],opacity);}}}
     if(ship.current.active){for(let j=1;j<=6;j++){const d=j*1600;draw(vp,ship.current.x+Math.sin(ship.current.heading)*d,ship.current.y+90,ship.current.z+Math.cos(ship.current.heading)*d,24+j*3,75+j*8,24+j*3,[1,.82,.28],.9);}}
     if(ship.current.inSpace){const elapsed=(now-ship.current.launchedAt)/1000,md=Math.max(110,110000-elapsed*5500),mx=p.x+Math.sin(ship.current.heading)*md,mz=p.z+Math.cos(ship.current.heading)*md;for(let i=0;i<22;i++){const a=i*2.39996,rr=120+((i*71)%1150);draw(vp,mx+Math.cos(a)*rr,p.y+420+Math.sin(a*1.8)*rr,mz-500+Math.sin(a)*120,75+i%5*17,14,75+i%5*17,[.48,.51,.57]);}const sd=Math.max(1800,220000-elapsed*5500),sx=p.x+Math.sin(ship.current.heading)*sd,sz=p.z+Math.cos(ship.current.heading)*sd;for(let i=0;i<16;i++){const a=i*Math.PI/8;draw(vp,sx+Math.cos(a)*5200,p.y+1800+Math.sin(a)*5200,sz,1300,800,1300,[1,.58,.12],.48);}}
-    for(const shot of projectiles.current){draw(vp,shot.x,shot.y,shot.z,.35,.35,.35,shot.power===2?[1,.35,.9]:[.18,1,.75]);draw(vp,shot.x-shot.vx*.014,shot.y,shot.z-shot.vz*.014,.17,.17,.17,[.8,1,.7],.55);}
+    // Projectile and impact FX render after world switch so all destinations show them.
     // Project the permanent BeltBoyz photo onto the table center in council view.
     const centerpiece=councilCenterpiece.current;
     if(centerpiece){const point=project(vp,[-125,46.3,-120],w,h);const nearCouncil=Math.hypot(p.x+125,p.y-46,p.z+120)<150;
@@ -623,7 +639,25 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
     for(let n=0;n<25;n++){const z=-620-n*34;for(const side of [-1,1]){const x=side*(110+n*6);const height=18+Math.abs(Math.sin(n*2.3))*37;draw(vp,x,height/2-1,z,52,height,48,[.36,.42,.4]);draw(vp,x,height*.77,z,28,height*.45,30,[.65,.68,.65]);}}
     for(let n=0;n<9;n++){const z=-890-n*12;for(const side of [-1,1])draw(vp,side*15,5,z,7,10,4,[.48,.52,.49]);draw(vp,0,10,z,38,2,6,[.51,.55,.51]);}
     // HudHud: populated satellite district, neighborhood park, basketball courts and arena.
-    for(let i=0;i<46;i++){const row=Math.floor(i/8),col=i%8,x=-90+col*27,z=-625-row*42;const h=7+((i*13)%19);draw(vp,x,h/2,z,14,h,16,i%3===0?[.17,.36,.34]:[.57,.59,.53]);draw(vp,x,h+.3,z,15,.5,17,[.82,.7,.36]);for(let floor=2;floor<h;floor+=4)draw(vp,x,h-floor,z+8.1,9,.65,.1,[.92,.78,.42],.8);}
+    for(let i=0;i<46;i++){
+      const row=Math.floor(i/8),col=i%8,x=-90+col*27,z=-625-row*42,h=7+((i*13)%19);
+      const id="building-"+i,collapsed=i<12&&damagedStructures.current.has(id);
+      if(Math.hypot(p.x-x,p.z-z)>380)continue; // mobile nearby rendering
+      if(collapsed){
+       for(let piece=0;piece<9;piece++){
+        const ox=((piece*13)%17)-8,oz=((piece*7)%19)-9;
+        draw(vp,x+ox,.3+(piece%3)*.13,z+oz,2.1+(piece%3),.55,2.7,[.42,.45,.43],.94,piece*.42);
+       }
+       continue;
+      }
+      const hits=structureHits.current.get(id)?.count??0;
+      draw(vp,x,h/2,z,14,h,16,
+       i%3===0?[.17+hits*.025,.36-hits*.035,.34]:[.57-hits*.055,.59-hits*.045,.53-hits*.04]);
+      draw(vp,x,h+.3,z,15,.5,17,[.82,.7,.36]);
+      for(let floor=2;floor<h;floor+=4)draw(vp,x,h-floor,z+8.1,9,.65,.1,[.92,.78,.42],.8);
+      if(i<12&&hits>0)for(let crack=0;crack<hits;crack++)
+       draw(vp,x-6.7+(crack%4)*3.3,h*.55,z+8.12,.18,h*.6,.15,[.12,.15,.16]);
+     }
     for(let i=0;i<75;i++){const x=-180+(i*47)%365,z=-580-(i*31)%380;draw(vp,x,.15,z,2.5,.3,2.5,[.21,.56,.22]);draw(vp,x,2.3,z,.65,4.4,.65,[.35,.27,.17]);draw(vp,x,5.3,z,4.5,5,4.5,[.13,.42,.24]);}
     for(let court=0;court<2;court++){const x=65+court*43,z=-700;draw(vp,x,.07,z,30,.15,17,[.13,.48,.45]);draw(vp,x,.17,z,28,.025,.22,[.94,.89,.75]);for(const side of [-1,1]){draw(vp,x+side*13,3,z,.3,6,.3,[.84,.84,.83]);draw(vp,x+side*13,6,z,2.8,1.9,.2,[.92,.92,.89]);}}
     draw(vp,180,5,-780,96,10,78,[.23,.32,.39]);draw(vp,180,12,-780,83,5,66,[.76,.68,.38]);draw(vp,180,16,-780,67,3,48,[.17,.41,.36]);draw(vp,180,19,-780,48,.6,29,[.28,.48,.39]);
@@ -1193,6 +1227,33 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
     for(const z of [-4.6,4.6])draw(vp,-18.3,4,z,.35,5.7,.2,[.65,.94,.83]);
     for(const y of [1.2,6.8])draw(vp,-18.3,y,0,.35,.2,9.4,[.65,.94,.83]);
     }
+    }
+    // Light-core pulse projectiles, motion-blurred trails, muzzle flashes,
+    // directionally scattered sparks and larger building crumble bursts.
+    // FX is culled by distance and memory capped at 32 particles bursts.
+    for(const shot of projectiles.current){
+     if(Math.hypot(shot.x-p.x,shot.y-p.y,shot.z-p.z)>520)continue;
+     const color=shot.power>=4?[1,.65,.18]:shot.power>=2?[.93,.38,1]:[.31,1,.81];
+     sphere(vp,shot.x,shot.y,shot.z,.52,.52,.52,[.97,1,.96],.98);
+     sphere(vp,shot.x,shot.y,shot.z,1,1,1,color,.48);
+     for(let t=1;t<=4;t++)sphere(vp,
+       shot.x-shot.vx*.009*t,shot.y-(shot.vy??0)*.009*t,shot.z-shot.vz*.009*t,
+       .23+t*.09,.23+t*.09,.23+t*.09,color,.54-t*.09);
+    }
+    shotFx.current=shotFx.current.filter(f=>now-f.at<(f.kind==="break"?1150:490));
+    for(const effect of shotFx.current){
+     const age=(now-effect.at)/(effect.kind==="break"?1150:490);
+     if(Math.hypot(effect.x-p.x,effect.z-p.z)>390)continue;
+     const count=effect.kind==="break"?15:effect.kind==="impact"?9:6;
+     for(let i=0;i<count;i++){
+      const angle=i*2.399963+effect.seed*.31,up=(i%5)*.28+.25;
+      const spread=(effect.kind==="break"?6:2.3)*age;
+      const ex=effect.x+Math.cos(angle)*spread,ez=effect.z+Math.sin(angle)*spread;
+      const ey=effect.y+Math.sin(age*Math.PI)*up*2-(age*age*(effect.kind==="break"?3:1));
+      const size=Math.max(.04,(1-age)*(effect.kind==="break"?.85:.42));
+      sphere(vp,ex,ey,ez,size,size,size,
+       effect.kind==="break"?[.94,.77,.42]:[.34,1,.88],Math.max(0,.8-age*.68));
+     }
     }
     // Adult articulated 3D avatar: head, clothing, two-bone shoulders/knees,
     // banked flight, forward cruising, turn, landing, firing and walk cycles.
