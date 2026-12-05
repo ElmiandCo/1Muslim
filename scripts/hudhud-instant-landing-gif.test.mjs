@@ -22,7 +22,7 @@ test("FIRST curated hero is a real verified animated mountain GIF, not a delayed
  assert.match(home,/galleryPhoto\.idleType==="motion"/);
  assert.match(home,/<HudHudInstantIdleGif/);
  assert.match(home,/key=\{galleryPhoto\.imageUrl\} clip=\{immediateIdleClip\}/);
- assert.match(home,/!immediateIdleClip&&!presentationVisible/);
+ assert.match(home,/!idleMotionActive&&!immediateIdleClip&&/);
  assert.match(home,/postStoryAdAt===null/);
 });
 
