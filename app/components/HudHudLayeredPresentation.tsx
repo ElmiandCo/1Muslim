@@ -15,6 +15,7 @@ import {safeGalleryUrl} from "../search/search-home-gallery-data";
 import {useHudHudTopicImages} from "../search/useHudHudTopicImages";
 import {useHudHudApprovedVideos} from "../search/useHudHudApprovedVideos";
 import HudHudClipPlayer,{type HudHudSceneClip} from "./HudHudClipPlayer";
+import HudHudMotionOverlay from "./HudHudMotionOverlay";
 import HudHudPillarStage from "./HudHudPillarStage";
 import {hudHudPillarCard} from "../lib/hudhud-pillar-card";
 import {planHudHudMedia,describeHudHudMedia} from "../lib/hudhud-media-director";
@@ -47,6 +48,8 @@ type Props={
   line:HudHudLine;
   question?:string;
   privateConversation?:boolean;
+  /** Search Home uses one active motion owner: photo hero OR narrated overlay. */
+  motionEnabled?:boolean;
   storyboard?:HudHudStoryboardPlayback|null;
   speaking?:boolean;
   listening?:boolean;
@@ -109,7 +112,7 @@ const youtubeId=(value:string|null):string|null=>{
 };
 
 export default function HudHudLayeredPresentation({
- line,question="",privateConversation=false,storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onSpeakerToggle,speakerOn=true,onDescribeMedia,onPhotoSubjectQuery,onDirectedPhotoChange,gridViewRequest=0
+ line,question="",privateConversation=false,motionEnabled=true,storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onSpeakerToggle,speakerOn=true,onDescribeMedia,onPhotoSubjectQuery,onDirectedPhotoChange,gridViewRequest=0
 }:Props){
  const ownCardDrag=useHudHudCardPositions("companion");
  const drag=cardDrag||ownCardDrag;
@@ -798,6 +801,16 @@ export default function HudHudLayeredPresentation({
  // may opt out of this default, but no new settings/persistence is added now.
  const explicitTextOnly=/\b(?:no images?|no photos?|without (?:images?|photos?|pictures?)|text[- ]only|just text|don't show (?:images?|photos?))\b/i.test(question);
  const alwaysVisualStage=mediaKind==="none"&&!explicitTextOnly&&Boolean(line.content.trim());
+ // Prefer genuine public moving footage for the CURRENT named spoken beat,
+ // never a different scene, Qur'an citation, user-pinned photo or DeepWatch.
+ const activeMotionSubject=hudHudNamedSceneSubject(scene?.narration||"")||
+  (sceneVisualTopics[chosen]?.topic!=="unmatched"?sceneVisualTopics[chosen]?.topic:null)||
+  mediaPlan.subject;
+ const motionActive=Boolean(motionEnabled&&!privateConversation&&!explicitTextOnly&&
+  !hudHudConversationNeedsNoWebPhotos(question)&&!verseData&&!qibla&&!map&&
+  !line.profileAvatar&&!pinnedPhoto&&!browsing&&!mediaExpanded&&!showGenerated&&
+  !showVideo&&!videoPlaying&&!videoMode&&
+  (mediaKind==="photo"||mediaKind==="topic"||mediaKind==="none"));
  const expressionNoVisuals=explicitTextOnly||
   (mediaKind!=="photo"&&!alwaysVisualStage);
  const expressionCue=planHudHudExpressionCue(scene?.narration||"",{
@@ -1084,6 +1097,7 @@ export default function HudHudLayeredPresentation({
       <span>HUDHUD · YOUR VISUAL COMPANION</span>
      </div>:
     null /* Explicit text-only answer: no artificial source photo. */}
+   <HudHudMotionOverlay subject={activeMotionSubject} enabled={motionActive}/>
    <HudHudExpressionOverlay cue={expressionCue} sceneKey={presentationKey+"|"+chosen}
     active={expressionActive&&!expressionNoVisuals}
     paused={playbackPaused||!speaking} userInteracting={expressionInteracting}/>
