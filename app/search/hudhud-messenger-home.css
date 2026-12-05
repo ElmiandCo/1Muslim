@@ -291,3 +291,107 @@
  .smhPage.smhEditorialFit .shcMessengerReactionChoices button,
  .smhPage.smhEditorialFit .shcMessengerActionChoices .shcMessengerAction{transition:none!important}
 }
+
+
+/* Dec 4 owner screenshot: greeting and blue recognition had separate absolute
+ * layers on top of one another. Preserve the existing fonts, colors, white
+ * Command Center and media/tier geometry, but give the LIVE speaker one
+ * exclusive, in-flow viewport. The previous conversation scrolls separately.
+ * This also prevents the active words from scrolling out with history. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcCommandCopy{
+ overflow:hidden!important;
+ scroll-snap-type:none!important;
+ gap:0!important;
+ min-height:0!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechNow{
+ position:relative!important;
+ display:flex!important;flex-direction:column!important;
+ justify-content:center!important;align-items:stretch!important;
+ flex:1 1 0%!important;min-height:0!important;max-height:100%!important;
+ box-sizing:border-box!important;
+ overflow-x:hidden!important;overflow-y:auto!important;
+ overscroll-behavior-y:contain!important;
+ -webkit-overflow-scrolling:touch;
+ scrollbar-width:none;
+ scroll-padding-block:10px;
+ padding:8px 3px 10px!important;
+ isolation:isolate!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechNow::-webkit-scrollbar{display:none}
+/* In-flow, not position:absolute: recognition must never paint over greeting,
+ * HudHud captions, an offer, a verse, or the transcript underneath it. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechNow[data-active-speaker="user"]>.shcInlineSpeech[data-messenger-speaker="user"]{
+ position:relative!important;
+ inset:auto!important;top:auto!important;right:auto!important;bottom:auto!important;left:auto!important;
+ z-index:2!important;
+ display:block!important;
+ flex:0 0 auto!important;min-height:0!important;max-height:none!important;
+ width:min(92%,580px)!important;max-width:92%!important;
+ margin:0 10px 0 auto!important;
+ padding:26px 0 0!important;
+ transform:none!important;
+ overflow:visible!important;
+ opacity:1!important;
+ background:transparent!important;box-shadow:none!important;border:0!important;
+ transition:opacity 220ms ease!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechNow[data-active-speaker="hudhud"]>.shcInlineSpeech[data-messenger-speaker="user"]{
+ display:none!important;
+}
+/* While the mic is still transcribing, a live word stays readable; the old
+ * five-second fading trail only runs after the user finishes. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechNow[data-active-speaker="user"]>.shcInlineSpeech[data-speech-retained="false"] .shcMessengerWord{
+ opacity:1!important;transform:none!important;
+ animation:shcLiveWordArrive 250ms cubic-bezier(.2,.75,.3,1) both!important;
+}
+@keyframes shcLiveWordArrive{
+ from{opacity:.18;transform:translateY(4px)}
+ to{opacity:1;transform:translateY(0)}
+}
+/* Retain every current TTS phrase in the same stage even during a gap in
+ * timed word animation. A fallback is rendered ONLY when no animated words
+ * are present. Never show a second copy on top of active floating words. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcCinemaStage:has(>.shcMessengerSpokenWords[data-live-words="0"])>.shcCinemaNow{
+ display:block!important;visibility:visible!important;
+ position:relative!important;opacity:1!important;
+ flex:0 1 100%!important;
+ font-size:clamp(27px,6.4vw,44px)!important;
+ transform:none!important;animation:shcCinemaFadeIn .7s ease both!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcCinemaStage>.shcMessengerSpokenWords[data-live-words="0"]{
+ display:none!important;
+}
+/* Only HISTORY receives independent scrolling. It can never push, scroll or
+ * cover the current user's blue text or HudHud's green spoken passage. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechHistory{
+ flex:0 1 27%!important;min-height:0!important;
+ max-height:min(27%,135px)!important;
+ width:100%!important;
+ overflow-x:hidden!important;overflow-y:auto!important;
+ overscroll-behavior:contain!important;
+ -webkit-overflow-scrolling:touch;
+ scroll-snap-type:y proximity;
+ border-top:1px solid rgba(105,145,153,.11);
+ padding:9px 3px 10px!important;
+ scrollbar-width:thin;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechNow>.shcLiveCaption[data-messenger-speaker="hudhud"]{
+ flex:0 1 auto!important;min-height:0!important;max-height:100%!important;
+ overflow:visible!important;
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+  .shcSpeechNow[data-active-speaker="user"]>.shcInlineSpeech[data-speech-retained="false"] .shcMessengerWord{
+   animation:none!important;opacity:1!important;transform:none!important;
+  }
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+  .shcCinemaStage:has(>.shcMessengerSpokenWords[data-live-words="0"])>.shcCinemaNow{
+   animation:none!important;opacity:1!important;
+  }
+}

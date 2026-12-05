@@ -167,3 +167,34 @@ test("speech capture confirms only real native start, recovers stalled Safari mi
  assert.match(media,/\.shcStack>\.shcTierChooser\{/);
  assert.doesNotMatch(media,/object-fit:cover|\.hldMedia\{|\.shcPhotoFloat>img\{/);
 });
+
+
+test("annotated iPhone regression: one active blue or green voice with no overlay, scroll escape, or theme changes",()=>{
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const dock=read("app/search/hudhud-messenger-home.css");
+ const transparent=read("app/search/hudhud-transparent-command-captions.css");
+ assert.match(card,/const userOwnsSpeechStage=showInlineVoice&&liveTopWords.length>0/);
+ assert.match(card,/Boolean\(interimWords\)\|\|!\(speaking\|\|storyboard\?\.playing\)/);
+ assert.match(card,/data-active-speaker=\{userOwnsSpeechStage\?"user":"hudhud"\}/);
+ assert.match(card,/\{!userOwnsSpeechStage&&\(visualConfirmation\.trim\(\)\?/);
+ assert.match(card,/!visibleCommandText\.trim\(\)\?null:<p>\{visibleCommandText\}<\/p>\)\}/);
+ assert.match(card,/const activeSpeechScroll=useRef<HTMLDivElement>\(null\)/);
+ assert.match(card,/ref=\{activeSpeechScroll\}/);
+ assert.match(card,/current\.scrollTo\(\{top:bottom,behavior:reduce\?"auto":"smooth"\}\)/);
+ assert.match(card,/const speechHistoryScroll=useRef<HTMLElement>\(null\)/);
+ assert.match(card,/ref=\{speechHistoryScroll\} role="log"/);
+ assert.match(card,/dockedCommand\?\(speechHistoryScroll\.current\|\|commandScroll\.current\)/);
+ assert.match(card,/if\(interimWords\)\{setLiveTopWords\(userWordTrail\);return\}/);
+ assert.match(dock,/\.shcSpeechNow\[data-active-speaker="user"\]>\.shcInlineSpeech/);
+ assert.match(dock,/position:relative!important/);
+ assert.match(dock,/inset:auto!important;top:auto!important;right:auto!important/);
+ assert.match(dock,/overflow:hidden!important;\s*scroll-snap-type:none!important/);
+ assert.match(dock,/\.shcSpeechHistory\{\s*flex:0 1 27%!important/);
+ assert.match(dock,/overflow-x:hidden!important;overflow-y:auto!important/);
+ assert.match(dock,/\.shcCinemaStage:has\(>\.shcMessengerSpokenWords\[data-live-words="0"\]\)>\.shcCinemaNow/);
+ assert.match(dock,/prefers-reduced-motion:reduce/);
+ assert.match(dock,/forced-colors:active/);
+ assert.match(transparent,/color:#1169aa!important/);
+ assert.match(transparent,/color:#136c46!important/);
+ assert.doesNotMatch(dock,/\.shcTierChooser\s*\{|\.shcPhotoFloat>img\s*\{|\.hldMedia\s*\{/);
+});

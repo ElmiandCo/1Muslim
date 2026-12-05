@@ -323,6 +323,10 @@ export default function SearchHudHudCardStack({
  // The original Key Passages reader now lives INSIDE the existing glass
  // Command Center. The photo, membership row and card geometry do not change.
  const commandScroll=useRef<HTMLDivElement>(null);
+ // The currently speaking person owns one permanently visible stage;
+ // history has its own scroll area below, never under their words.
+ const activeSpeechScroll=useRef<HTMLDivElement>(null);
+ const speechHistoryScroll=useRef<HTMLElement>(null);
  const [resetFading,setResetFading]=useState(false);
  const resetFadeTimer=useRef<number|null>(null);
  const [departingScene,setDepartingScene]=useState<string|null>(null);
@@ -829,14 +833,23 @@ export default function SearchHudHudCardStack({
    return;
   }
   const now=Date.now();
-  const visible=hudHudUnexpiredTopWords(userWordTrail,topWordFirstSeen.current,now);
+  const recent=hudHudUnexpiredTopWords(userWordTrail,topWordFirstSeen.current,now);
+  // Never time out the words while the person is STILL speaking. The
+  // post-speech five-second fade remains unchanged for the finished turn.
+  if(interimWords){setLiveTopWords(userWordTrail);return}
+  const visible=recent;
   setLiveTopWords(visible);
   if(!visible.length)return;
   const due=Math.min(...visible.map(word=>(topWordFirstSeen.current.get(word.key)??now)+5000));
   const timer=window.setTimeout(()=>setTopWordPulse(p=>p+1),Math.max(16,due-now+15));
   return()=>window.clearTimeout(timer);
- },[showInlineVoice,userWordTrail,topWordPulse]);
+ },[showInlineVoice,interimWords,userWordTrail,topWordPulse]);
  const liveUserWordsText=liveTopWords.map(word=>word.text).join(" ");
+ // One visible speaker per frame: actual user speech interrupts the welcome
+ // and narration VISUALLY, while TTS ownership is managed separately.
+ // Retained user captions yield when HudHud resumes talking.
+ const userOwnsSpeechStage=showInlineVoice&&liveTopWords.length>0&&
+  (Boolean(interimWords)||!(speaking||storyboard?.playing));
 
  useEffect(()=>{
   const text=(interimWords||retainedUserWords).trim();
@@ -919,7 +932,7 @@ export default function SearchHudHudCardStack({
   scroller.scrollTo({top:0,behavior:reduce?"auto":"smooth"});
  },[interimWords,renderedCaptionPhrase,visualConfirmation,liveCaption]);
  const scrollSpeechReview=(direction:number)=>{
-  const scroller=commandScroll.current;
+  const scroller=dockedCommand?(speechHistoryScroll.current||commandScroll.current):commandScroll.current;
   if(!scroller)return;
   const items=Array.from(scroller.querySelectorAll<HTMLElement>(".shcSpeechHistoryEntry"));
   if(!items.length)return;
@@ -979,6 +992,23 @@ export default function SearchHudHudCardStack({
  // Dock the ONE original Command Center from the landing onward. Switching
  // from inline to docked during narration previously moved the page abruptly.
  const dockedCommand=editorial&&!allowCardDrag;
+ // Only the ACTIVE speech surface follows the latest spoken words. Never
+ // auto-scroll the entire Home page or push the current line into history.
+ useLayoutEffect(()=>{
+  if(!dockedCommand)return;
+  const surface=activeSpeechScroll.current;
+  if(!surface)return;
+  const frame=window.requestAnimationFrame(()=>{
+   const current=activeSpeechScroll.current;
+   if(!current)return;
+   const bottom=Math.max(0,current.scrollHeight-current.clientHeight);
+   if(bottom<=0||Math.abs(current.scrollTop-bottom)<7)return;
+   const reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+   current.scrollTo({top:bottom,behavior:reduce?"auto":"smooth"});
+  });
+  return()=>window.cancelAnimationFrame(frame);
+ },[dockedCommand,userOwnsSpeechStage,liveUserWordsText,renderedCaptionPhrase,
+    visualPhrase,welcomeChars,sceneIndex,floatingSpokenWords.length]);
  // Text-only silent nudges reuse the existing Command Center and its tap
  // handler. Mic restarts never reset the clock, wake TTS, or remount cards.
  const canShowQuietNudge=Boolean(onCommandCenterTap)&&dockedCommand&&idleCommand&&
@@ -1181,7 +1211,8 @@ export default function SearchHudHudCardStack({
           event.preventDefault();scrollSpeechReview(event.key==="ArrowLeft"?1:-1);
          }
         }}>
-       <div className="shcSpeechNow">
+       <div className="shcSpeechNow" ref={activeSpeechScroll}
+        data-active-speaker={userOwnsSpeechStage?"user":"hudhud"}>
         {!hasReply&&!listening&&!showInlineVoice&&!micTapNotice&&!visualConfirmation.trim()&&!showingOffer&&!freeLimitReached&&
          <p className="shcTapHereToTalk">Tap here to talk</p>}
         {micTapNotice&&!showInlineVoice&&!liveTranscript.trim()&&<div key={micNoticeEpoch} className="shcMicTypewriterNotice" role="status" aria-live="polite" aria-atomic="true"><span>{micTapNotice}</span></div>}
@@ -1200,7 +1231,7 @@ export default function SearchHudHudCardStack({
          <Link href={HUDHUD_UNLOCKED_URL} className="shcFreeLimitButton">{HUDHUD_UNLOCKED_CTA}</Link>
          <small>{HUDHUD_UNLOCKED_PRICE} · Subject to fair use and service availability.</small>
        </aside>}
-       {visualConfirmation.trim()?<div className="shcVisualConfirmation" data-messenger-speaker="hudhud" aria-label="HudHud asks whether to search for images">
+       {!userOwnsSpeechStage&&(visualConfirmation.trim()?<div className="shcVisualConfirmation" data-messenger-speaker="hudhud" aria-label="HudHud asks whether to search for images">
          <span className="shcInlineSpeechLabel">HudHud</span>
          <p dir="auto" aria-label={visualConfirmation}>
           <span key={visualPhrase} className="shcSpokenPhrase" aria-hidden="true">{visualPhrase}</span>
@@ -1252,9 +1283,9 @@ export default function SearchHudHudCardStack({
          <span ref={narratedWord} className="shcNarrationCursor" aria-hidden="true"/>
          <span>{commandWindow.upcoming}</span><span>{commandWindow.after}</span>
         </p>
-       </div>:idleCommand||freeLimitReached||!visibleCommandText.trim()?null:<p>{visibleCommandText}</p>}
+       </div>:idleCommand||freeLimitReached||!visibleCommandText.trim()?null:<p>{visibleCommandText}</p>)}
        </div>
-       {speechHistory.length>0&&<section className="shcSpeechHistory" role="log"
+       {speechHistory.length>0&&<section className="shcSpeechHistory" ref={speechHistoryScroll} role="log"
          aria-live="off" aria-label="Previous words, newest first. Scroll down or swipe sideways to review.">
          <p className="shcSpeechHistoryHint">Earlier speech · scroll down or swipe sideways to review</p>
          {speechHistory.slice().reverse().map(entry=>
