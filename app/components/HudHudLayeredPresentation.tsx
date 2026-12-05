@@ -13,6 +13,7 @@ import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
 
 import {safeGalleryUrl} from "../search/search-home-gallery-data";
 import {useHudHudTopicImages} from "../search/useHudHudTopicImages";
+import {hudHudFactualAnimalVisualSubject,hudHudFactualAnimalPhotoMatches} from "../lib/hudhud-factual-animal-photo";
 import {useHudHudApprovedVideos} from "../search/useHudHudApprovedVideos";
 import HudHudClipPlayer,{type HudHudSceneClip} from "./HudHudClipPlayer";
 import HudHudPillarStage from "./HudHudPillarStage";
@@ -118,19 +119,20 @@ export default function HudHudLayeredPresentation({
  const scenes=useMemo(()=>buildHudHudStoryboard(line),[line]);
  const sceneVisualTopics=useMemo(()=>buildHudHudSceneVisuals(scenes),[scenes]);
 
- const mediaPlan=useMemo(()=>planHudHudMedia(privateConversation?"private":question,
-  privateConversation?"":line.content),[privateConversation,question,line.content]);
+ const factualAnimal=hudHudFactualAnimalVisualSubject(question,line.content);
+ const mediaPlan=useMemo(()=>planHudHudMedia(privateConversation?"private":factualAnimal||question,
+  privateConversation?"":line.content),[privateConversation,question,factualAnimal,line.content]);
  const screenPosterStory=Boolean(hudHudScreenMediaSeries(question));
  // A short question may omit the place that HudHud identifies in its answer.
  // Keep the named source-verified site as the media anchor for EVERY scene,
  // including later voice beats that say "there" instead of "Cave of Hira".
- const visualQuestion=mediaPlan.subject||question;
+ const visualQuestion=factualAnimal||mediaPlan.subject||question;
  // Even when HudHud returns one image, supplement it with verified topical
  // photographs instead of showing just that one throughout the presentation.
  const matchingProvidedImages=(line.images||[]).filter(item=>
-  hudHudFamilyPhotoMetadataAllowed(item)&&hudHudPhotoIsSuitableDisplayFormat(item,question)&&!hudHudConversationNeedsNoWebPhotos(question)&&
-  hudHudPhotoIsRelevant(item.title,question,"")).length;
- const searchedPhotos=useHudHudTopicImages(privateConversation?"private":question,
+  hudHudFamilyPhotoMetadataAllowed(item)&&hudHudPhotoIsSuitableDisplayFormat(item,visualQuestion)&&!hudHudConversationNeedsNoWebPhotos(question)&&
+  hudHudFactualAnimalPhotoMatches(item,question,line.content)&&hudHudPhotoIsRelevant(item.title,visualQuestion,"")).length;
+ const searchedPhotos=useHudHudTopicImages(privateConversation?"private":factualAnimal||question,
   privateConversation?"":line.content,
   privateConversation||matchingProvidedImages>=8&&mediaPlan.keywordCues.length<=1,
   staticHomeMedia?10:0);
@@ -170,7 +172,8 @@ export default function HudHudLayeredPresentation({
   return hudHudConversationNeedsNoWebPhotos(question)?[]:[...(line.images||[]),...searchedPhotos]
    .filter(photo=>{
     const src=safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl);
-    if(!src||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,question)||
+    if(!src||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,visualQuestion)||
+     !hudHudFactualAnimalPhotoMatches(photo,question,line.content)||
      seen.has(hudHudPhotoAssetKey(src))||blockedPhotos.has(src)||
      !(hudHudPhotoIsRelevant(photo.title,visualQuestion,line.content)||
        mediaPlan.keywordCues.some(cue=>hudHudPhotoMatchesSpokenCue(photo.title,cue))||
