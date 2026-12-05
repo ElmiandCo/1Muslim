@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {hudHudSmartSpeechPlan,hudHudLatestVoiceIntent} from "../app/lib/hudhud-smart-speech.mjs";
+import {hudHudSmartSpeechPlan,hudHudLatestVoiceIntent,hudHudBriefSocialTurn} from "../app/lib/hudhud-smart-speech.mjs";
 const source=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 
 test("a long narrated question submits its short topic but RETAINS every word for HudHud",()=>{
@@ -175,5 +175,40 @@ test("a corrected private visual subject never enters a public image query",()=>
   const plan=hudHudSmartSpeechPlan(raw);
   assert.equal(plan.autoSubmit,false,raw);
   assert.equal(plan.kind,"wait",raw);
+ }
+});
+
+test("brief social voice turns use the existing quiet chat lane without public image search",()=>{
+ // Entirely synthetic examples: no user's voice, child story, or private
+ // transcript is embedded in regression fixtures.
+ for(const utterance of [
+  "Look, I earned a certificate",
+  "For practicing violin",
+  "And being patient",
+  "Pretty exciting",
+  "I'm proud of my progress",
+  "She kept practicing every day",
+  "I learned to be patient",
+  "We played table tennis"
+ ]){
+  assert.equal(hudHudBriefSocialTurn(utterance),true,utterance);
+  const plan=hudHudSmartSpeechPlan(utterance);
+  assert.equal(plan.kind,"chat",utterance);
+  assert.equal(plan.autoSubmit,true,utterance);
+  assert.equal(plan.context,utterance,utterance);
+  assert.equal(plan.topic,"",utterance);
+  assert.ok(plan.silenceMs>=2100,utterance);
+ }
+});
+test("thinking noises, uncertain clauses, controls, private data and requests stay out of social chat",()=>{
+ for(const utterance of [
+  "mm-hmm","okay","uh huh","wait wait","stop right there",
+  "I earned","I earned a","I learned I","I played soccer in","I was watching a video",
+  "I got a certificate but","Show me a kite","I got my password",
+  "Are you listening?"
+ ]){
+  assert.equal(hudHudBriefSocialTurn(utterance),false,utterance);
+  assert.notEqual(hudHudSmartSpeechPlan(utterance).kind==="chat"&&
+   hudHudSmartSpeechPlan(utterance).autoSubmit,true,utterance);
  }
 });
