@@ -15,6 +15,7 @@ import {hudHudConversationalWelcome} from "../lib/hudhud-conversational-welcome"
 import {hudHudExplicitStyle,hudHudRevisionIntent} from "../lib/hudhud-interaction-intelligence";
 import {useHudHudBargeIn,hudHudSoundsLikeOwnVoice} from "../lib/use-hudhud-barge-in";
 import {hudHudSpeechDecision} from "../lib/hudhud-speech-decision";
+import {hudHudLanguageCommand,hudHudLanguageAck,hudHudRecognitionLang,setHudHudLanguage} from "../lib/hudhud-language-preference";
 import {hudHudVoiceFloorAction,hudHudAdaptiveSubmitPauseMs,hudHudSpokenSentenceEnded} from "../lib/hudhud-natural-voice-guidance";
 import {hudHudSmartSpeechPlan} from "../lib/hudhud-smart-speech.mjs";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
@@ -521,6 +522,20 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    resumeTimer.current=setTimeout(()=>setMicCooldown(false),1400);
   });
  };
+  const handleLanguageSwitch=(spoken:string):boolean=>{
+   const target=hudHudLanguageCommand(spoken);
+   if(!target)return false;
+   const wasListening=Boolean(recognition.current);
+   stopRecognition();stopAudio();
+   setSearch("");setLiveTranscript("");speechTranscribing.current=false;unfinishedVoice.current="";
+   soundIntroGate.current=false;setAudioIntroPhase("hidden");
+   setHudHudLanguage(target);
+   const answer=hudHudLanguageAck(target);
+   setCardReply({role:"assistant",content:answer});
+   // A language command is a local setting, never an AI/search quota request.
+   say(answer,()=>{if(wasListening&&!paused&&!document.hidden)window.setTimeout(()=>startRecognition(true),180)});
+   return true;
+  };
   const greet=()=>{
   if(!member||!voiceOnRef.current||soundIntroGate.current||
    landingVoiceInterrupted.current||speechTranscribing.current||Date.now()<landingSilentUntil.current)return;
@@ -565,6 +580,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    router.push("/admin/hudhud-director?draft="+encodeURIComponent(globalDirective));
    return;
   }
+  if(handleLanguageSwitch(question))return;
   const requestedStyle=hudHudExplicitStyle(question);
   if(requestedStyle){
    stopRecognition();stopAudio();setSearch("");userInput.current?.blur();setFocused(false);
@@ -882,10 +898,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    let spoken="",consumed="",pendingRecognizedDraft="";
    const carried=unfinishedVoice.current;
    const voiceStart=performance.now();let lastBackchannel=voiceStart;
-   rec.lang="en-US";rec.interimResults=true;rec.continuous=true;
+   rec.lang=hudHudRecognitionLang();rec.interimResults=true;rec.continuous=true;
    const finishRecognized=()=>{
     const raw=normalizeSpokenHudHudQuestion(spoken.trim());
     if(!raw)return;
+    if(handleLanguageSwitch(raw)){spoken="";return;}
     // An explicit "submit this" commits the current in-memory draft, not
     // those two literal words. Never resubmit a previously completed query.
     const pending=hudHudVoiceCommitPending(raw,pendingRecognizedDraft);
@@ -990,6 +1007,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     const correctedPreview=smartInterim.autoSubmit&&smartInterim.kind==="search"&&!pendingVisualConfirmation.current&&!hudHudVisualConfirmationProposal(spoken)?
      smartInterim.topic:"";
     setSearch(correctedPreview);
+    if(allFinal&&hudHudLanguageCommand(spoken)){consumed=total;finishRecognized();spoken="";return;}
     const decision=hudHudSpeechDecision(normalizeSpokenHudHudQuestion(fresh));
     const explicitPending=hudHudVoiceCommitPending(fresh,pendingRecognizedDraft);
     if(explicitPending){consumed=total;finishRecognized();spoken="";return;}
@@ -1121,6 +1139,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   },
   onUtterance:words=>{
    const utterance=hudHudStripWaitFromRequest(words);
+   if(handleLanguageSwitch(utterance||words))return;
    rememberHeard(utterance||words,"interruption");setLiveTranscript("");
    const action=hudHudVoiceFloorAction(words);
    if(action==="yield-now"||hudHudQuietInterrupt(words)){
