@@ -1,5 +1,6 @@
 import {NextRequest,NextResponse} from "next/server";
 import {claimSearchQuota} from "../../../../lib/server/search-api-quota";
+import {hudHudIsCuratedIdleMotionSubject} from "../../../lib/hudhud-idle-motion-deck.mjs";
 import {cachedHudHudPublicMotion,hudHudPublicMotionQuery,searchHudHudPublicMotion}
  from "../../../../lib/server/hudhud-public-motion";
 
@@ -15,10 +16,16 @@ export async function GET(req:NextRequest){
  if(cached!==undefined)return NextResponse.json({motion:cached},{
   headers:{"Cache-Control":"public, max-age=0, s-maxage=40"}
  });
- const quota=await claimSearchQuota(req,"images");
- if(quota!=="allowed")return NextResponse.json({motion:null},{
-  status:quota==="limited"?429:503,headers:{"Cache-Control":"no-store"}
- });
+ // These fixed public Home subjects are editorial ambience, not user queries.
+ // Do not spend a visitor's free search allowance during an idle reel.
+ const curatedIdle=req.nextUrl.searchParams.get("idle")==="1"&&
+  hudHudIsCuratedIdleMotionSubject(topic);
+ if(!curatedIdle){
+  const quota=await claimSearchQuota(req,"images");
+  if(quota!=="allowed")return NextResponse.json({motion:null},{
+   status:quota==="limited"?429:503,headers:{"Cache-Control":"no-store"}
+  });
+ }
  const motion=await searchHudHudPublicMotion(topic);
  return NextResponse.json({motion},{headers:{"Cache-Control":"public, max-age=0, s-maxage=40"}});
 }
