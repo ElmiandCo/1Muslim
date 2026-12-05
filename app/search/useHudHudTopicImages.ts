@@ -5,7 +5,8 @@ import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import {planHudHudMedia} from "../lib/hudhud-media-director";
 import {hudHudApprovedPlaceVisual,hudHudCuratedPlacePhotos} from "../lib/hudhud-visual-places";
 import {hudHudPhotoIsRelevant,hudHudSourceMatchesSubject} from "../lib/hudhud-media-relevance";
-import {safeGalleryUrl} from "./search-home-gallery-data";
+import {safeGalleryUrl,homeHeroPhotoUrl,HOME_GALLERY_PHOTOS} from "./search-home-gallery-data";
+import {hudHudFactualAnimalVisualSubject,hudHudFactualAnimalPhotoMatches} from "../lib/hudhud-factual-animal-photo";
 import {hudHudConversationNeedsNoWebPhotos,hudHudFamilyPhotoMetadataAllowed,hudHudPhotoIsSuitableDisplayFormat} from "../lib/hudhud-family-visual-safety.ts";
 import {useHomeSourcedPhotos} from "./hudhud-home-sourced-photos";
 import {rankHudHudImageResults} from "../../lib/server/hudhud-image-rank";
@@ -51,7 +52,9 @@ function sourcePhotos(subject:string):Promise<HudHudImage[]>{
  * start speaking immediately; photographs hydrate in as they are found.
  */
 export function useHudHudTopicImages(question:string,answer:string,hasVerifiedImages:boolean,minimumImageTarget=0):HudHudImage[]{
- const decision=useMemo(()=>planHudHudMedia(question,answer),[question,answer]);
+ const factualAnimal=hudHudFactualAnimalVisualSubject(question,answer);
+ const visualQuestion=factualAnimal||question;
+ const decision=useMemo(()=>planHudHudMedia(visualQuestion,answer),[visualQuestion,answer]);
  const noWebPhotos=hudHudConversationNeedsNoWebPhotos(question);
  const blockedMedia=/\b(?:no\s+(?:images?|photos?|pictures?)|without\s+(?:images?|photos?|pictures?)|text[- ]only|don['’]?t\s+show\s+(?:images?|photos?|pictures?)|my|mine|our|ours|private|confidential|password|account\s+(?:number|details)|medical\s+records?|secret|ssn)\b|@/i.test(question);
  // Explore has already retrieved source-linked Brave / Wikimedia images
@@ -61,13 +64,26 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  const shared=useMemo(()=>visibleSearchResults.filter(photo=>{
   const url=safeGalleryUrl(photo.thumbnailUrl)||safeGalleryUrl(photo.imageUrl);
   return Boolean(!blockedMedia&&!noWebPhotos&&hudHudFamilyPhotoMetadataAllowed(photo)&&hudHudPhotoIsSuitableDisplayFormat(photo,question)&&url&&safeGalleryUrl(photo.pageUrl)&&
-   hudHudPhotoIsRelevant(photo.title,question,answer)&&
+   hudHudPhotoIsRelevant(photo.title,visualQuestion,answer)&&
+   hudHudFactualAnimalPhotoMatches(photo,question,answer)&&
    hudHudApprovedPlaceVisual(url,question,answer,photo.pageUrl));
- }),[visibleSearchResults,question,answer,blockedMedia,noWebPhotos]);
+ }),[visibleSearchResults,question,visualQuestion,answer,blockedMedia,noWebPhotos]);
  // Source-credited real photos of named public places are available on the
  // very first render, regardless of Brave API availability or network delay.
- const curated=useMemo(()=>hasVerifiedImages||blockedMedia||noWebPhotos?[]:hudHudCuratedPlacePhotos(question,answer),
-  [question,answer,hasVerifiedImages,blockedMedia,noWebPhotos]);
+ const curated=useMemo(()=>hasVerifiedImages||blockedMedia||noWebPhotos?[]:hudHudCuratedPlacePhotos(visualQuestion,answer),
+  [visualQuestion,answer,hasVerifiedImages,blockedMedia,noWebPhotos]);
+ // A reviewed existing Home photograph of a genuine domestic cat is the
+ // immediate source-grounded fallback for simple cat-lifespan explanations.
+ // Never leave the hero open to a misclassified Pixabay nightmare illustration
+ // while provider captions/images are hydrated. This is an existing licensed
+ // Search Home asset, not a generated or unlabeled image.
+ const factualAnimalFallback=useMemo(()=>{
+  if(factualAnimal!=="cats"||blockedMedia||noWebPhotos)return [];
+  const source=HOME_GALLERY_PHOTOS.find(photo=>photo.title==="Domestic cat");
+  if(!source)return [];
+  return [{...source,imageUrl:homeHeroPhotoUrl(source.imageUrl)||source.imageUrl,
+   thumbnailUrl:source.imageUrl}];
+ },[factualAnimal,blockedMedia,noWebPhotos]);
  // Reviewed location photos outrank unverified provider captions. When we
  // already have a manually checked Hira catalog, do not mix in loosely
  // matched web results: captions cannot prove an unrelated photo's content.
@@ -88,7 +104,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  // repeated on multiple numbered slides. The public facet catalog includes
  // named Marvel characters, landscape types, etc. Every source result must
  // still pass the existing title relevance and child-safe pixel moderation.
- const facets=useMemo(()=>hudHudVisualFacetQueries(question),[question]);
+ const facets=useMemo(()=>hudHudVisualFacetQueries(visualQuestion),[visualQuestion]);
  const base=shared.length>=3&&decision.topics.length>1?
   decision.topics.slice(1,10):decision.topics.slice(0,10);
  const subjects=blockedMedia||noWebPhotos||skipWeb?[]:
@@ -149,11 +165,12 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  // Only a change to actual subject or the media budget triggers new searches.
  },[key]);
  const searched=key&&data.key===key?data.images:[];
- const combined=[...curated,...shared,...searched];
+ const combined=[...factualAnimalFallback,...curated,...shared,...searched];
  const seen=new Set<string>();
  return combined.filter(photo=>{
   const identity=hudHudPhotoAssetKey(photo.imageUrl);
-  if(noWebPhotos||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,question)||seen.has(identity))return false;
+  if(noWebPhotos||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,visualQuestion)||
+   !hudHudFactualAnimalPhotoMatches(photo,question,answer)||seen.has(identity))return false;
   seen.add(identity);return true;
  }).slice(0,Math.max(1,imageLimit));
 }
