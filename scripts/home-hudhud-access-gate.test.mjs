@@ -32,7 +32,8 @@ test("Search Home reuses the Home-style compact HudHud welcome decision before q
 
 test("unpaid visitors can explore membership or enter free Search without any charge",()=>{
  assert.match(gate,/Explore membership/);
- assert.match(gate,/Continue to Search · free/);
+ assert.match(gate,/Continue to Search/);
+ assert.match(gate,/className="hgeFreePill">Free/);
  assert.match(gate,/onClick=\{\(\)=>choose\(true\)\}/);
  assert.match(gate,/onClick=\{\(\)=>choose\(false\)\}/);
  assert.match(home,/if\(pay\)\{router\.push\("\/membership\?plan=security"\);return\}/);
@@ -82,4 +83,25 @@ test("Home access stays readable while HudHud keeps the image slot above pricing
  assert.match(stack,/data-card-drag-enabled=\{allowCardDrag\?"true":"false"\}/);
  assert.match(fixed,/\.shcPhotoEntrance,\.shcTierChooser,\.shcVoiceEntrance\)\{\s*opacity:1!important;visibility:visible!important/);
  assert.match(fixed,/\.shcEditorialOffers\{\s*display:none!important/);
+});
+
+test("premium choices remain accessible, animated and intentionally non-transactional",()=>{
+ assert.match(gate,/data-busy=\{selectedAction!==null\?"true":"false"\}/);
+ assert.match(gate,/data-selected=\{selectedAction==="membership"/);
+ assert.match(gate,/data-selected=\{selectedAction==="free"/);
+ assert.match(gate,/aria-busy=\{selectedAction==="free"\}/);
+ assert.match(gate,/disabled=\{selectedAction!==null\}/);
+ assert.match(gate,/if\(choiceLock\.current\)return;/);
+ assert.match(gate,/window\.setTimeout\(\(\)=>\{[\s\S]*?if\(pay\)onYes\(\);else onNo\(\);[\s\S]*?\},220\)/);
+ assert.match(gate,/window\.clearTimeout\(choiceTimer\.current\)/);
+ assert.match(css,/\.hgeDecisions>\.hgeChoiceButton\{/);
+ assert.match(css,/\.hgeChoiceIcon/);
+ assert.match(css,/\.hgeChoiceText/);
+ assert.match(css,/\.hgeChoiceArrow/);
+ assert.match(css,/\.hgeFreePill/);
+ assert.match(css,/\.hgeDecisions>\.hgeChoiceButton:active/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
+ assert.match(css,/@media\(forced-colors:active\)/);
+ assert.match(css,/@media\(max-width:415px\)/);
+ assert.doesNotMatch(gate,/fetch\(["']\/api\/stripe\/checkout/);
 });
