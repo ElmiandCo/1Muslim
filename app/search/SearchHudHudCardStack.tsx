@@ -62,6 +62,11 @@ import "./hudhud-cinematic-speech-info.css";
 import "./hudhud-messenger-home.css";
 import "./search-qibla-preview.css";
 
+// True-north heading displayed in the existing third lower navigation slot.
+ // Keep it independent of the Qibla bearing shown by the Kaaba marker.
+ const hudHudHeadingCardinal=(degrees:number)=>
+ ["N","NE","E","SE","S","SW","W","NW"][Math.round((((degrees%360)+360)%360)/45)%8];
+ 
 type Props={
   line?:HudHudLine|null;
   errorMessage?:string;
@@ -265,6 +270,7 @@ export default function SearchHudHudCardStack({
   return()=>controller.abort();
  },[editorial,allowCardDrag,privateConversation,verseLookupKey]);
  const [selectedPlan,setSelectedPlan]=useState(0);
+ const [liveCompassHeading,setLiveCompassHeading]=useState<number|null>(null);
  // Nothing is advertised until someone explicitly taps a membership tab.
  const [openedOffer,setOpenedOffer]=useState<number|null>(null);
  const [magnetTour,setMagnetTour]=useState(false);
@@ -587,6 +593,7 @@ export default function SearchHudHudCardStack({
  // The narration, voice recognizer and Command Center remain mounted.
  const directionMode=editorial&&!allowCardDrag&&!privateConversation&&!requestedVerseKey&&gamePhase==="off"
   ?hudHudDirectionScene(question,line?.content||""):null;
+ useEffect(()=>{setLiveCompassHeading(null)},[directionMode]);
  const topicImages=useHudHudTopicImages(privateConversation||requestedVerseKey||directionMode?"private":question,
   privateConversation||requestedVerseKey||directionMode?"":line?.content||"",
   Boolean(privateConversation||requestedVerseKey||directionMode)||hasMatchingPrimaryImage&&!hasSceneBeats&&!multiKeywordSpeech);
@@ -1327,7 +1334,7 @@ export default function SearchHudHudCardStack({
     onTouchCancel={()=>{touchStart.current=null}}>
     {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
     <div className="shcPhotoFloat">
-     {directionMode?<ProfileQiblaCompass key={directionMode} embedded mode={directionMode}/>:<>
+     {directionMode?<ProfileQiblaCompass key={directionMode} embedded mode={directionMode} onHeadingUpdate={setLiveCompassHeading}/>:<>
       {speakerTapNotice&&<span className="shcSpeakerTypeNotice" role="status" aria-live="polite">{speakerTapNotice}</span>}
      {requestedVerseKey&&!queryVerseVisible?<div className="shcQuranSourceStatus" data-quran-source-status={verseSourceState} role="status">
        <strong>Qur’an {requestedVerseKey}</strong>
@@ -1420,7 +1427,9 @@ export default function SearchHudHudCardStack({
    {!isAnswerMode&&(directionMode?<nav className="shcTierChooser shcDirectionActions" aria-label="Direction navigation actions">
     <button type="button" className="shcDirectionAction" onClick={()=>window.dispatchEvent(new CustomEvent("1muslim:search-direction-action",{detail:"location"}))}><span aria-hidden="true">⌖</span>Location</button>
     <button type="button" className="shcDirectionAction" onClick={()=>window.dispatchEvent(new CustomEvent("1muslim:search-direction-action",{detail:"compass"}))}><span aria-hidden="true">↻</span>Compass</button>
-    <Link className="shcDirectionAction" href="/widget-tools/prayer"><span aria-hidden="true">◷</span>Prayer times ↗</Link>
+    <output className="shcDirectionAction shcDirectionHeading" aria-label="Live true north phone heading">
+     <strong>{liveCompassHeading===null?"—":Math.round(liveCompassHeading)+"° "+hudHudHeadingCardinal(liveCompassHeading)}</strong>
+    </output>
    </nav>:<nav className="shcTierChooser"
     data-media-connected={mediaInfoMode?"true":"false"}
     aria-label={mediaInfoMode?"Current photo information":"Explore 1Muslim membership tiers"}>
