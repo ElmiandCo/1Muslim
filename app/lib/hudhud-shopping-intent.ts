@@ -14,7 +14,7 @@ export function hudHudShoppingIntent(value:string):string|null{
  const direct=text.match(directive);
  let candidate=direct?text.slice(direct[0].length):"";
  if(!direct){
-  const find=text.match(/^(?:please\s+)?(?:find\s+(?:me\s+)?|show\s+me\s+)(.+)$/i);
+  const find=text.match(/^(?:please\s+)?find\s+(?:me\s+)?(.+)$/i);
   if(find&&goods.test(find[1]))candidate=find[1];
  }
  candidate=candidate.replace(/^(?:a|an|the|some|one|new|best|good)\s+/i,"")
