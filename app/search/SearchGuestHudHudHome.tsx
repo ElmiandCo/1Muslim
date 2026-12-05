@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import {useHudHudGuestVoiceCaption} from "../lib/use-hudhud-guest-voice-caption";
 import "./hudhud-guest-live-voice.css";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
+import {hudHudLanguageCommand,hudHudLanguageAck,hudHudResponseLanguage,setHudHudLanguage} from "../lib/hudhud-language-preference";
 import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar} from "../lib/hudhud-storyboard";
 import {getPrefetchedMemberResults,prefetchMemberResults,type MemberWebSearchResults} from "../lib/member-search-handoff";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
@@ -95,8 +96,14 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
    setSpeaking(false);
   }
  };
+ const languageReply=(reply:string)=>{
+  stop();setError("");setThinking(false);setFreeLimitReached(false);
+  const next:HudHudLine={role:"assistant",content:reply};lastLine.current=next;setLine(next);
+  if(voiceOn){const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));void voice.play(reply)}
+ };
  const dictation=useHudHudGuestVoiceCaption({
   spokenText:visualConfirmation||line?.content||"",
+  onLanguageCommand:languageReply,
   onVisualPrompt:prompt=>{
    setVisualConfirmation(prompt);
    setVisualConfirmationChar(prompt?0:-1);
@@ -168,6 +175,8 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  useEffect(()=>{
   const q=activeQuestion.trim();
   const shortQuery=visualQuestion.trim().slice(0,90);
+  const languageCommand=hudHudLanguageCommand(q);
+  if(languageCommand){setHudHudLanguage(languageCommand);languageReply(hudHudLanguageAck(languageCommand));setWebData(null);return}
   if(!q){stop();setLine(null);setStoryboard(null);setWebData(null);setError("");setFreeLimitReached(false);setThinking(false);return}
   // This is an on-screen reference, not a research request. Answer the
   // already displayed source title immediately, while keeping its photo.
@@ -190,7 +199,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
    try{
     const response=await fetch("/api/discover/ask",{
      method:"POST",headers:{"Content-Type":"application/json"},signal:controller.signal,
-     body:JSON.stringify({message:q.slice(0,1800),query:shortQuery,history:[]})
+     body:JSON.stringify({message:q.slice(0,1800),query:shortQuery,history:[],responseLanguage:hudHudResponseLanguage()})
     });
     const data=await response.json() as Record<string,unknown>;
     if(isHudHudFreeLimitError(data,response.status)){
