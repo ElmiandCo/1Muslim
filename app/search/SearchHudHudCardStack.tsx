@@ -12,6 +12,7 @@ import {hudHudMessengerCaptionWords} from "../lib/hudhud-messenger-caption-trail
 import {hudHudMessengerSpokenWords} from "../lib/hudhud-messenger-spoken-words";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import HudHudMessengerComposer from "./HudHudMessengerComposer";
+import HudHudTapStateIcon from "./HudHudTapStateIcon";
 import HudHudSpeechShelf from "./HudHudSpeechShelf";
 import HudHudInCardGame from "./HudHudInCardGame";
 import HudHudGameControls from "../components/HudHudGameControls";
@@ -62,6 +63,7 @@ import {UnsplashPhotoCredit,trackUnsplashPhotoSelection} from "../components/Uns
 import {hudHudPillarCard} from "../lib/hudhud-pillar-card";
 import {useHudHudCardPositions} from "../components/useHudHudCardPositions";
 import "./search-magnetic-home.css";
+import "./hudhud-tap-confirmation.css";
 import "./search-fixed-home-media.css";
 import "./search-hudhud-game-integration.css";
 import "./search-command-center-resize.css";
@@ -226,6 +228,7 @@ export default function SearchHudHudCardStack({
   micBounceTimer.current=window.setTimeout(()=>{setMicBounce(false);micBounceTimer.current=null},430);
  };
  const [speakerTapNotice,setSpeakerTapNotice]=useState("");
+ const [speakerTapEpoch,setSpeakerTapEpoch]=useState(0);
  const announceMic=(message:string)=>{setMicTapNotice(message);setMicNoticeEpoch(epoch=>epoch+1)};
  const togglePanelMicrophone=(canvasTap=false)=>{
   const action=canvasTap?(onCommandCenterTap||onMessengerMicrophone):
@@ -278,6 +281,7 @@ export default function SearchHudHudCardStack({
   if(onSpeakerToggle)onSpeakerToggle();
   else setHudHudVoiceEnabled(!hudHudVoiceEnabled());
   setSpeakerTapNotice(speakerOn?"Speaker off.":"Speaker on.");
+  setSpeakerTapEpoch(epoch=>epoch+1);
  };
 
  // A request for Qur’an first verse is 1:1, not the visual example 25:1.
@@ -1394,7 +1398,7 @@ export default function SearchHudHudCardStack({
         data-active-speaker={userOwnsSpeechStage?"user":"hudhud"}>
         {!hasReply&&!listening&&!showInlineVoice&&!micTapNotice&&!visualConfirmation.trim()&&!showingOffer&&!freeLimitReached&&
          <p className="shcTapHereToTalk">Tap here to talk</p>}
-        {micTapNotice&&!showInlineVoice&&!liveTranscript.trim()&&<div key={micNoticeEpoch} className="shcMicTypewriterNotice" role="status" aria-live="polite" aria-atomic="true"><span>{micTapNotice}</span></div>}
+        {micTapNotice&&micTapNotice!=="Mic on"&&micTapNotice!=="Mic off"&&!showInlineVoice&&!liveTranscript.trim()&&<div key={micNoticeEpoch} className="shcMicTypewriterNotice" role="status" aria-live="polite" aria-atomic="true"><span>{micTapNotice}</span></div>}
        {canShowQuietNudge&&quietNudge!=="none"&&hasReply&&!showInlineVoice&&!micTapNotice&&!listening&&<div className="shcQuietNudge" data-nudge={quietNudge} role="status" aria-live="polite" aria-atomic="true">
         <span className="shcQuietNudgeSpeaker">HudHud</span>
         <p>{hudHudQuietNudgeText(quietNudge)}</p>
@@ -1517,6 +1521,11 @@ export default function SearchHudHudCardStack({
      {commandResizable&&<span id="shcCommandResizeHint" className="shcCommandResizeSr">
        Drag the lower-right handle down to expand; use arrow keys or tap to toggle.
       </span>}
+     {(micTapNotice==="Mic on"||micTapNotice==="Mic off")&&!showInlineVoice&&!liveTranscript.trim()&&
+      <span key={micNoticeEpoch} className="shcTapConfirmation shcTapConfirmation--microphone"
+       role="status" aria-label={micTapNotice}>
+       <span className="shcTapConfirmationBadge"><HudHudTapStateIcon kind="microphone" enabled={micTapNotice==="Mic on"}/></span>
+      </span>}
     </div>
    </div>
  );
@@ -1559,7 +1568,9 @@ export default function SearchHudHudCardStack({
     {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
     <div className="shcPhotoFloat" data-idle-motion={idleMotionActive?"true":"false"}>
      {directionMode?<ProfileQiblaCompass key={directionMode} embedded mode={directionMode} onHeadingUpdate={setLiveCompassHeading}/>:<>
-      {speakerTapNotice&&<span className="shcSpeakerTypeNotice" role="status" aria-live="polite">{speakerTapNotice}</span>}
+      {speakerTapNotice&&<span key={speakerTapEpoch} className="shcTapConfirmation shcTapConfirmation--speaker" role="status" aria-label={speakerTapNotice}>
+       <span className="shcTapConfirmationBadge"><HudHudTapStateIcon kind="speaker" enabled={speakerTapNotice==="Speaker on."}/></span>
+      </span>}
      {requestedVerseKey&&!queryVerseVisible?<div className="shcQuranSourceStatus" data-quran-source-status={verseSourceState} role="status">
        <strong>Qur’an {requestedVerseKey}</strong>
        <span>{verseSourceState==="unavailable"?"Verified verse text is temporarily unavailable.":"Verifying the original Arabic and English translation…"}</span>
