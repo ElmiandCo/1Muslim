@@ -1,5 +1,20 @@
 # Keemy's Adventure World — Game-only Shift Log
 
+## 2026-12-04 · SHIFT A · Adult 3D avatar / Masjid an-Nabawi / blaster destruction / world portals
+- **Start base:** `game/hudhud-touch-flight-preview-20261203` @ `168b55c7fb0001c2bb05abddb7ac6a0e63cc8f26`; **work branch:** `game/realistic-avatar-nabawi-portals-fx-20261204`.
+- **Main examined/read only:** `549382b5b236ff27ef7b37c503232c6975e08544`; historical protected ref `8fa597b` untouched. Do not wholesale-merge older Search Home from preview.
+- **Implemented files:** `app/lib/game-avatar-rig.ts` (new rig and blended gait/takeoff/hover/flight bank/descent/shoot/land), `app/lib/game-nabawi-landmark.ts` (new non-destructible six-gate render + collision plan), `app/components/SharedGameLobby.tsx` (smooth sphere/cylinder meshes, pose state/LOD, portal actions, modern Nabawi, clouds, 5-hit training-building damage, blaster sounds/sparks/explosions, 5m repair, world map), `app/components/SharedGameLobby.module.css` (premium responsive portal chooser and transition), `scripts/game-avatar-nabawi-worlds.test.mjs`, `.github/workflows/game-hudhud-requested-preview.yml`, this handoff.
+- **Verified at game-specific CI `3011941056`:** GitHub Actions **success** including avatar/entrance/LOD/source tests. Vercel code commit `2bdee3cd87` was **READY**. Later map/return-portal commits still require exact current HEAD build confirmation; iPhone gameplay FPS and realistic visuals unverified.
+- **Important realism limitation:** adult character is an articulated 3D **procedural** model, not a photo-scanned skinned GLB/motion-capture asset. Modern Nabawi is a **schematic architectural homage**, not a surveyed blueprint, with genuine walkable collision openings. No claim of server-authoritative destruction.
+- **Per-world:** Today has the new modern mosque, clouds, training buildings, shared adult rig; Future/Jurassic/Makkah preserve their existing scenes and use upgraded avatar/effects; Jurassic/Makkah now have visible return portals. Moses/Judea/Egypt extended worlds on other branches are explicitly marked **not connected** here; Belt Boyz and Masjid 7th-century worlds not overwritten.
+- **Dependencies / integration:** import both new game helper modules; review only game-specific hunks when cherry-picking into then-current site. `main` is 82 commits newer than this game preview base. Never deploy/merge to production without owner approval.
+- **Rollback:** discard this isolated branch; protected website and main are unchanged.
+- **Next:** validate all six entrances, device frame rate, portal travel on mobile, return portal, 5 blaster hits and building regeneration on second browser, then consider real rigged 3D asset in next shift.
+- **Full mandatory handoff:** [2026-12-04 adult avatar / Nabawi / portals / FX](shifts/2026-12-04-realistic-avatar-nabawi-world-portals.md).
+
+---
+
+
 ## 2026-12-03 · Shift: two pricing controls, tap/double-hold flight, smooth Exit
 - **Base:** `game/hudhud-analog-pricing-preview-20261203` @ `17e2b4a5b72e24387add9778e6404f1506fc73ca`; **work:** `game/hudhud-touch-flight-preview-20261203`.
 - **Main/protected reference:** `main` @ `014667308f011c4376cb93db34453c8d9832aee0`; historical protected `8fa597b`, both untouched.
