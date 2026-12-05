@@ -51,3 +51,6 @@
 @media(forced-colors:active){
  .shcTapConfirmationBadge{background:Canvas!important;color:CanvasText!important;border:2px solid CanvasText!important}
 }
+
+/* Keep legacy error/help typewriter, not duplicate visual on/off copy. */
+.shcMicTypewriterNotice[data-state-icon-only="true"]{display:none!important}
