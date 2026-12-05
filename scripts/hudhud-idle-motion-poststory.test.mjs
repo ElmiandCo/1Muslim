@@ -22,7 +22,7 @@ test("landing has real immediate visual movement, not a brand film",()=>{
  assert.match(home,/shcIdleMotionBackdrop/);
  assert.match(home,/hudHudIdleMotionSubject\(galleryPhoto\.title\)/);
  assert.match(home,/idleMode=\{idleMotionActive\}/);
- assert.match(home,/idleClipStarted\.current\|\|Date\.now\(\)-shownAt<12000/);
+ assert.match(home,/idleClipStarted\.current\|\|Date\.now\(\)-shownAt<18000/);
  assert.match(home,/onComplete=\{idleMotionActive\?\(\)=>\{if\(!document\.hidden\)cycleIdlePhoto\(1\)\}/);
  assert.match(css,/@keyframes hudHudIdleMotionDrift/);
  assert.match(css,/prefers-reduced-motion:reduce/);
