@@ -145,3 +145,25 @@ test("microphone acknowledgement, listening state and idle tap guidance never ov
  assert.match(dock,/white-space:normal!important;overflow-wrap:anywhere!important/);
  assert.doesNotMatch(dock,/\.shcMicTypewriterNotice\{\s*position:absolute/);
 });
+
+
+test("speech capture confirms only real native start, recovers stalled Safari mic, and replaces mic notice on first words",()=>{
+ const member=read("app/search/SearchMemberHome.tsx");
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const media=read("app/search/search-hudhud-tight-photo-pricing.css");
+ assert.match(member,/rec\.onstart=\(\)=>\{/);
+ assert.match(member,/nativeStarted=true;clearLaunchTimeout\(\)/);
+ assert.match(member,/launchTimeout=window\.setTimeout\(\(\)=>\{/);
+ assert.match(member,/if\(nativeStarted\|\|recognition\.current!==rec\)return/);
+ assert.match(member,/recognition\.current=null;[\s\S]*?rec\.onstart=null;rec\.onerror=null;rec\.onend=null;rec\.onresult=null/);
+ assert.match(member,/Microphone did not start\. Tap again to allow access/);
+ assert.doesNotMatch(member,/rec\.start\(\);setListening\(true\)/);
+ assert.match(card,/if\(!liveTranscript\.trim\(\)\)return;[\s\S]*?expectedMicState\.current=null;[\s\S]*?setMicTapNotice\(""\)/);
+ assert.match(card,/micTapNotice&&!showInlineVoice&&!liveTranscript\.trim\(\)/);
+ assert.match(card,/import "\.\/search-hudhud-tight-photo-pricing\.css"/);
+ assert.match(media,/\[data-command-passage="false"\]\[data-offer-active="false"\]/);
+ assert.match(media,/--shc-idle-photo-price-lift:clamp\(44px,8svh,70px\)/);
+ assert.match(media,/margin-bottom:calc\(14px - var\(--shc-idle-photo-price-lift\)\)!important/);
+ assert.match(media,/\.shcStack>\.shcTierChooser\{/);
+ assert.doesNotMatch(media,/object-fit:cover|\.hldMedia\{|\.shcPhotoFloat>img\{/);
+});
