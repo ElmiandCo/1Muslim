@@ -1243,10 +1243,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       {voiceError&&!voiceNeedsTap?
        <button type="button" className={"smhMicGuidance smhError smhErrorAction"+(voiceOn?" smhErrorNeutral":"")}
         onClick={()=>{setVoiceError("");if(!voiceOnRef.current)toggleVoice();else toggleMic()}}>{voiceError}</button>:
-       (speechPending||micPermission==="denied"||micPermission==="needs-tap"||paused)&&
+       (!speechPending&&(micPermission==="denied"||micPermission==="needs-tap"||paused))&&
        <span className="smhMicGuidance" role="status" aria-live="polite">
-        {speechPending?"Preparing HudHud voice…":
-         micPermission==="denied"||micPermission==="needs-tap"?
+        {micPermission==="denied"||micPermission==="needs-tap"?
           "Enable microphone to speak from the Say anything menu":
          "Microphone paused. Open Say anything to resume listening."}
        </span>}
