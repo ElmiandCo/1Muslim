@@ -3,6 +3,7 @@ import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {useEffect,useLayoutEffect,useRef,useState,type FormEvent,type CSSProperties} from "react";
 import {createClient} from "../../utils/supabase/client";
+import {isHudHudGameLaunchRequest,launchHudHudGame} from "../lib/hudhud-game-intent";
 import {normalizeSpokenHudHudQuestion} from "../lib/hudhud-speech";
 import {hudHudQuietInterrupt,hudHudVoiceSlideStep,hudHudVoiceSearchQuery,hudHudVoiceCommitPending} from "../lib/hudhud-voice-turn";
 import {hudHudVisualConfirmationProposal,hudHudVisualConfirmationFollowup,type HudHudPendingVisual} from "../lib/hudhud-visual-confirmation";
@@ -562,6 +563,15 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(original)landingVoiceInterrupted.current=true;
   if(original){setWelcomeActive(false);if(welcomeClear.current!==null){clearTimeout(welcomeClear.current);welcomeClear.current=null}}
   if(!original)return;
+  // Launch 1Muslim Games locally for explicit HudHud commands only; avoid a
+  // paid AI/search call and retain current Search, Command Center and pricing.
+  if(isHudHudGameLaunchRequest(original)){
+   stopAudio();setSearch("");setLiveTranscript("");setThinking(false);
+   setAnswerFailure("");setFreeLimitReached(false);
+   setRequest(null);setCardReply(null);setHomeStoryboard(null);
+   userInput.current?.blur();setFocused(false);
+   launchHudHudGame();return;
+  }
   setAnswerFailure("");setFreeLimitReached(false);
   // A deliberate explanation request must NOT inherit the first-visit
   // welcome/intro mute gate after a user actively spoke or submitted it.
