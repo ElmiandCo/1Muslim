@@ -116,7 +116,8 @@ test("one mic owner during voice playback; visible command text while preparing"
  assert.match(home,/preparing=\{thinking\} voicePending=\{speechPending\}/);
  assert.match(home,/editorial forceCommandCenter introPermissionReady/);
  assert.match(card,/voicePending\?:boolean/);
- assert.doesNotMatch(card,/HudHud is preparing the next sentence/);\n assert.match(card,/const commandText=\(preparing\?"":voicePending\?"":/);
+ assert.doesNotMatch(card,/HudHud is preparing the next sentence/);
+ assert.match(card,/const commandText=\(preparing\?"":voicePending\?"":/);
  assert.match(card,/!showingOffer&&!voicePending/);
 });
 
