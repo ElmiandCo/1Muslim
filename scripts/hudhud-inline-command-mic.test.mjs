@@ -56,4 +56,19 @@ test("existing narration controls, pricing, resizing and scroll remain separate 
  assert.match(guest,/role="group" aria-label="HudHud live speech input"/);
 });
 
-test("first canvas tap is idempotent, later taps alternate and do not claim mic before recognition start",()=>{\n const home=read("app/search/SearchMemberHome.tsx");\n const guest=read("app/lib/use-hudhud-guest-voice-caption.ts");\n const card=read("app/search/SearchHudHudCardStack.tsx");\n const css=read("app/search/search-hudhud-cards.css");\n assert.match(card,/const firstCanvasTap=useRef\(true\)/);\n assert.match(card,/if\(listening\)\{announceMic\("Mic on"\);return\}/);\n assert.match(card,/announceMic\(listening\?"Mic on":"Mic off"\)/);\n assert.match(card,/>Tap here to talk<\/p>/);\n assert.match(card,/pulseMicCanvas\(\)/);\n assert.match(css,/@keyframes shcMicCanvasBounce/);\n assert.match(home,/rec\.onstart=\(\)=>\{if\(recognition\.current===rec\)/);\n assert.match(guest,/rec\.onstart=\(\)=>\{/);\n assert.doesNotMatch(guest,/rec\.start\(\);setActive\(true\)/);\n assert.match(home,/setFocused\(false\);setSearch\(" "\.trim\(\)\)/);\n});\n
+test("first canvas tap is idempotent, later taps alternate and do not claim mic before recognition start",()=>{
+ const home=read("app/search/SearchMemberHome.tsx");
+ const guest=read("app/lib/use-hudhud-guest-voice-caption.ts");
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/search-hudhud-cards.css");
+ assert.match(card,/const firstCanvasTap=useRef\(true\)/);
+ assert.match(card,/if\(listening\)\{announceMic\("Mic on"\);return/);
+ assert.match(card,/announceMic\(listening\?"Mic on":"Mic off"\)/);
+ assert.match(card,/>Tap here to talk<\/p>/);
+ assert.match(card,/pulseMicCanvas\(\)/);
+ assert.match(css,/@keyframes shcMicCanvasBounce/);
+ assert.match(home,/rec\.onstart=\(\)=>\{if\(recognition\.current===rec\)/);
+ assert.match(guest,/rec\.onstart=\(\)=>\{/);
+ assert.doesNotMatch(guest,/rec\.start\(\);setActive\(true\)/);
+ assert.match(home,/setFocused\(false\);setSearch\(""\)/);
+});
