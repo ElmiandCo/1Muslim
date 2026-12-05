@@ -1,0 +1,153 @@
+/* 1Muslim.Live / HudHud living transcription, scoped to the existing
+   member/guest Command Center; no new mic, audio, photo or pricing surface. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechNow>.shcInlineSpeech[data-intent-canvas="true"]{
+ position:relative!important;inset:auto!important;
+ display:flex!important;flex-direction:column!important;
+ flex:1 1 auto!important;align-self:stretch!important;
+ width:100%!important;max-width:100%!important;
+ min-height:215px!important;max-height:none!important;
+ box-sizing:border-box!important;margin:0!important;padding:0!important;
+ opacity:1!important;overflow:hidden!important;
+ background:transparent!important;border:0!important;box-shadow:none!important;
+ text-align:center!important;pointer-events:none!important;
+ animation:none!important;transform:none!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechNow>.shcInlineSpeech[data-intent-canvas="true"]>p,
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechNow>.shcInlineSpeech[data-intent-canvas="true"]>.shcInlineSpeechLabel{
+ display:none!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcIntentCanvas{
+ display:flex;flex-direction:column;flex:1 1 auto;
+ min-width:0;width:100%;height:100%;min-height:215px;
+ position:relative;isolation:isolate;pointer-events:none;
+ overflow:hidden;box-sizing:border-box;
+ padding:4px 6px 5px;
+}
+/* Settled keywords are always available at the top-left, in original
+   utterance order. More than three lines scroll inside the dock. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcIntentDock{
+ display:flex;flex-direction:column;align-items:stretch;gap:5px;
+ flex:0 1 auto;min-height:0;max-height:48%;overflow-y:auto;overflow-x:hidden;
+ scrollbar-width:thin;scrollbar-color:rgba(31,49,54,.12) transparent;
+ width:100%;padding:1px 2px 8px;
+ margin:0;pointer-events:auto;box-sizing:border-box;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcIntentGroup{
+ display:flex;flex-wrap:wrap;align-items:baseline;align-content:flex-start;
+ justify-content:flex-start;gap:3px 7px;
+ width:100%;min-width:0;min-height:16px;margin:0;
+ padding:0 0 3px;box-sizing:border-box;
+ border-bottom:1px solid rgba(25,41,48,.075);
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcIntentDockWord{
+ display:inline-block;min-width:0;max-width:100%;overflow-wrap:anywhere;
+ white-space:normal;direction:auto;
+ font:570 clamp(12px,2.55vw,15px)/1.45 system-ui,-apple-system,sans-serif!important;
+ letter-spacing:-.012em;text-align:left;color:#151b1e!important;
+ opacity:1;transform:none;transition:opacity 200ms ease;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcIntentDockWord[data-landed="false"]{visibility:hidden!important;opacity:0!important}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcIntentStage{
+ position:relative!important;flex:1 1 auto;display:block;
+ width:100%;min-height:155px;max-width:100%;overflow:hidden;
+ margin:0!important;padding:0!important;
+ box-sizing:border-box;
+}
+/* Word positions live in nine non-overlapping lanes, with a coordinated
+   visual rhythm rather than unpredictable reshuffling or layout jumping. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcIntentFloatingWord{
+ position:absolute!important;display:block!important;
+ box-sizing:border-box!important;
+ max-width:29.5%!important;min-width:0!important;
+ margin:0!important;padding:0!important;
+ white-space:normal!important;overflow-wrap:anywhere!important;
+ text-align:left!important;line-height:1.2!important;
+ font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;
+ letter-spacing:-.035em!important;color:#16191d!important;
+ font-size:clamp(16px,3.9vw,24px)!important;
+ background:transparent!important;border:0!important;box-shadow:none!important;
+ pointer-events:none!important;
+ opacity:1;transform:none;
+ animation:shcIntentWordAppear 220ms cubic-bezier(.2,.72,.26,1) both;
+ transition:opacity 300ms ease,filter 300ms ease;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcIntentFloatingWord[data-size="large"]{font-size:clamp(19px,4.6vw,28px)!important}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcIntentFloatingWord[data-size="medium"]{font-size:clamp(17px,4.1vw,25px)!important}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcIntentFloatingWord[data-leaving="true"]{
+ opacity:0!important;filter:blur(1px);animation:none!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcIntentFloatingWord[data-emotion="love"]{
+ color:#b43d49!important;animation:shcIntentLove 500ms ease-out both;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcIntentFloatingWord[data-emotion="angry"]{
+ color:#16191d!important;animation:shcIntentAngry 500ms ease-out both;
+}
+@keyframes shcIntentWordAppear{
+ from{opacity:0;transform:translateY(6px) scale(.93)}
+ to{opacity:1;transform:translateY(0) scale(1)}
+}
+@keyframes shcIntentLove{
+ 0%{opacity:0;transform:scale(.92)}
+ 65%{opacity:1;transform:scale(1.065)}
+ 100%{opacity:1;transform:scale(1)}
+}
+@keyframes shcIntentAngry{
+ 0%{opacity:0;transform:translateY(-4px) scale(.97)}
+ 65%{opacity:1;transform:translateY(1px) scale(1.03)}
+ 100%{opacity:1;transform:translateY(0) scale(1)}
+}
+/* The sole speaker indicator occupies the existing heading; no "You" at
+   far right and no labels repeated beside individual history messages. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcVoiceHeading .shcSpeakerTurnStatus{
+ display:inline-flex;align-items:center;min-width:0;
+ font:700 12px/1.3 system-ui,-apple-system,sans-serif!important;
+ color:#273b39!important;letter-spacing:.005em;
+ animation:shcSpeakerTurnCrossfade 200ms ease-out both;
+}
+@keyframes shcSpeakerTurnCrossfade{
+ from{opacity:0;transform:translateY(2px)}
+ to{opacity:1;transform:translateY(0)}
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechHistoryEntry{
+ padding:7px 11px!important;gap:2px!important;
+ border-radius:15px!important;max-width:94%!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechHistoryEntry small{display:none!important}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechHistoryHint{font-size:11px!important;letter-spacing:.005em!important}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechHistoryEntry p{
+ font-size:clamp(13px,3.5vw,16px)!important;line-height:1.4!important;
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+  .shcIntentFloatingWord{animation:none!important;filter:none!important}
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+  .shcVoiceHeading .shcSpeakerTurnStatus{animation:none!important}
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+  .shcIntentDockWord{transition:none!important}
+}
+@media(forced-colors:active){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+  :is(.shcIntentDockWord,.shcIntentFloatingWord,.shcSpeakerTurnStatus){
+  color:CanvasText!important
+ }
+}
