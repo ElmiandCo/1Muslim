@@ -41,12 +41,12 @@ test("cinematic TTS is only in the existing HudHud green Command Center, not the
  assert.match(home,/key=\{cinemaKey\}/);
  assert.match(home,/ref=\{narratedWord\}/);
  assert.match(home,/className="shcSpokenPhrase shcCinemaNow"/);
- assert.match(home,/data-words=\{cinematic.words\}/);
+ assert.match(home,/data-words=\{cinematic.capacity\}/);
  assert.match(home,/outgoingCinema&&/);
  assert.match(css,/\.shcCinemaNow\[data-words="1"\]/);
  assert.match(css,/\.shcCinemaNow\[data-words="3"\]/);
  assert.match(css,/\.shcCinemaNow\[data-words="5"\]/);
- assert.match(css,/animation:shcCinemaDepart 1\.14s/);
+ assert.match(css,/animation:shcCinemaDepart \.52s/);
  assert.match(css,/@keyframes shcCinemaSlideIn/);
  assert.match(css,/@keyframes shcCinemaDropIn/);
  assert.match(css,/prefers-reduced-motion:reduce/);
@@ -82,4 +82,47 @@ test("previous/next only navigate the EXISTING presentation; do not trigger AI o
  assert.doesNotMatch(css,/\.shcPhotoFloat\s*\{/);
  const passage=read("app/search/hudhud-transparent-command-captions.css");
  assert.match(passage,/height:max\(var\(--shc-command-height/);
+});
+test("every spoken word has stable font density, exact line layout and one-way reveal",()=>{
+ const text="African elephants are larger and the Asian elephant is usually smaller. Both are magnificent animals.";
+ const groups=new Map();
+ for(let i=1;i<=text.length;i++){
+  const c=hudHudCinematicSpeech(text,i);
+  if(!c.phrase)continue;
+  assert.equal(c.slots.length,c.capacity);
+  assert.equal(c.words,c.slots.filter(slot=>slot.spoken).length);
+  assert.equal(c.phrase,c.slots.filter(slot=>slot.spoken).map(slot=>slot.word).join(" "));
+  const layout=c.slots.map(slot=>slot.word).join(" ");
+  if(groups.has(c.group)){
+   assert.equal(layout,groups.get(c.group).layout,"words must never alter their reserved geometry");
+   assert.equal(c.capacity,groups.get(c.group).capacity,"font-size selector must remain stable");
+   assert.equal(c.density,groups.get(c.group).density,"compact font must not switch mid-line");
+  }else{
+   groups.set(c.group,{layout,capacity:c.capacity,density:c.density});
+  }
+ }
+ assert.ok(groups.size>=3);
+ assert.equal(hudHudCinematicSpeech("Africa",0).slots.length,0);
+ const first=hudHudCinematicSpeech("African elephants are larger",1);
+ assert.equal(first.slots[0].spoken,true);
+ assert.ok(first.slots.slice(1).every(slot=>!slot.spoken));
+});
+
+test("spelled-out font, size, and weight stay intact; only line-wrap animation changes",()=>{
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/hudhud-cinematic-speech-info.css");
+ assert.match(home,/key=\{cinemaKey\}/);
+ assert.match(home,/data-words=\{cinematic.capacity\}/);
+ assert.match(home,/data-visible-words=\{cinematic.words\}/);
+ assert.match(home,/cinematic.slots.map\(\(slot,index\)=>/);
+ assert.match(home,/className="shcCinemaWord"/);
+ assert.match(home,/data-spoken=\{slot.spoken\?"true":"false"\}/);
+ assert.match(css,/font:780 clamp\(33px,9vw,63px\)\/1\.14/);
+ assert.match(css,/letter-spacing:-\.052em/);
+ assert.match(css,/height:clamp\(152px,18svh,205px\)/);
+ assert.match(css,/\.shcCinemaWord\[data-spoken="true"\]/);
+ assert.match(css,/transition:opacity \.28s/);
+ assert.match(css,/visibility:hidden;opacity:0/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+ assert.doesNotMatch(home,/key=\{cinematic.phrase\}/);
 });

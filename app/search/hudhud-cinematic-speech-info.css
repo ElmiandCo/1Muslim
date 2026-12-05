@@ -26,7 +26,11 @@
 }
 .smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaStage{
  position:relative;display:grid;place-items:center;
- width:100%;min-width:0;min-height:90px;
+ width:100%;min-width:0;
+ /* Fixed caption stage: line additions never move the whole paragraph or
+    vertically re-center previously spoken words in the 1Muslim dock. */
+ height:clamp(152px,18svh,205px);
+ min-height:clamp(152px,18svh,205px);
  isolation:isolate;
 }
 .smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaNow{
@@ -41,7 +45,9 @@
  overflow-wrap:anywhere!important;
  white-space:normal!important;
  text-wrap:balance;
- animation:shcCinemaFadeIn 1.02s cubic-bezier(.18,.76,.25,1) both!important;
+ /* Each TTS chunk has one fixed font size and wrap from its first word
+    (based on its final five-or-fewer words). Never resize/reflow mid-line. */
+ animation:shcCinemaFadeIn .54s cubic-bezier(.18,.76,.25,1) both!important;
  will-change:opacity,transform;
 }
 .smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaNow[data-words="1"]{
@@ -68,13 +74,25 @@
 .smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaNow[data-words="0"]{
  visibility:hidden!important;animation:none!important;
 }
+/* Invisible future slots reserve their line boxes but cannot be read or
+   seen. As TTS reaches a word only THAT word fades in; other positions stay
+   fixed even when a word would previously have triggered a new line. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaNow .shcCinemaWord{
+ display:inline!important;
+ visibility:hidden;opacity:0;
+ transition:opacity .28s cubic-bezier(.18,.72,.2,1),visibility 0s linear .28s;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaNow .shcCinemaWord[data-spoken="true"]{
+ visibility:visible;opacity:1;
+ transition:opacity .28s cubic-bezier(.18,.72,.2,1),visibility 0s linear 0s;
+}
 .smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaOutgoing{
  display:block!important;position:absolute;inset:auto 0;
  width:100%;max-width:100%;z-index:1;pointer-events:none;
  font:760 clamp(35px,9vw,59px)/1.14 ui-sans-serif,system-ui,-apple-system,sans-serif;
  letter-spacing:-.052em;color:#236a55;overflow-wrap:anywhere;
  text-wrap:balance;
- animation:shcCinemaDepart 1.14s cubic-bezier(.2,.68,.25,1) both!important;
+ animation:shcCinemaDepart .52s cubic-bezier(.2,.68,.25,1) both!important;
 }
 .smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaNow[data-motion="slide"]{
  animation-name:shcCinemaSlideIn!important;
@@ -109,8 +127,8 @@
  to{opacity:1;transform:scale(1)}
 }
 @keyframes shcCinemaDepart{
- from{opacity:.75;transform:translateY(0)}
- to{opacity:0;transform:translateY(-13px)}
+ from{opacity:.38;transform:translateY(0)}
+ to{opacity:0;transform:translateY(-7px)}
 }
 /* Do not leave the last green narration phrase frozen after a response ends.
  * Pausing mid-speech still holds the actual spoken words unchanged. */
@@ -233,6 +251,9 @@
   animation:none!important;transform:none!important;opacity:1!important;will-change:auto!important;
  }
  .smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaOutgoing{display:none!important}
+ .smhPage.smhEditorialFit .shcRestoredCommandDock .shcCinemaNow .shcCinemaWord{
+  transition:none!important;
+ }
  .smhPage.smhEditorialFit .shcStableRoot .shcTierChooser :is(.shcTierButton,.shcMediaInfoStrip){
   transition:none!important;transform:none!important;
  }
