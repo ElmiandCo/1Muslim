@@ -300,6 +300,7 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
   if(!renderer){const message="WebGL is unavailable on this device.";setError(message);sceneErrorCallback.current?.(message);return}
   const {gl,draw}=renderer;let frame=0,prev=performance.now(),velocity=0,wasNear=false,crashUntil=0;
   let chaseCamera:[number,number,number]|null=null;
+  const avatarSamples=new Map<string,{x:number;y:number;z:number;yaw:number;at:number;moving:number}>();
   let firstGameFrameDrawn=false;
   const render=(now:number)=>{
    const dt=clamp((now-prev)/1000,0,.05);prev=now;
@@ -1111,10 +1112,34 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
     for(const y of [1.2,6.8])draw(vp,-18.3,y,0,.35,.2,9.4,[.65,.94,.83]);
     }
     }
-    // Avatar primitives: head, torso, arms, legs, glowing flight trails.
-    const avatar=(a:Player)=>{const c=SUIT_COLORS[a.suit];const praying=a.id===p.id&&propheticWorldRef.current&&Math.hypot(a.x,a.z+475)<125?prayerPosture:null;if(praying){const cs=Math.cos(a.yaw),sn=Math.sin(a.yaw),forward=(d:number)=>({x:a.x+sn*d,z:a.z+cs*d});const body=praying==="ruku"?{y:1.18,h:.56,forward:.34}:praying==="sujud"?{y:.53,h:.42,forward:.65}:{y:.72,h:.8,forward:0};const at=forward(body.forward);draw(vp,at.x,a.y+body.y,at.z,.83,body.h,.52,c,1,a.yaw);const head=forward(praying==="sujud"?1.1:praying==="ruku"?.83:.04);draw(vp,head.x,a.y+(praying==="sujud"?.27:praying==="ruku"?1.2:1.45),head.z,.5,.5,.5,c,1,a.yaw);for(const side of [-1,1]){const ox=cs*side*.28,oz=-sn*side*.28;const knee=forward(praying==="sujud"?.05:praying==="ruku"?-.05:-.2);draw(vp,knee.x+ox,a.y+.27,knee.z+oz,.3,.54,.38,c,1,a.yaw);const hands=forward(praying==="sujud"?.93:praying==="ruku"?.73:.28);draw(vp,hands.x+cs*side*.47,a.y+(praying==="sujud"?.18:praying==="ruku"?.88:.73),hands.z-sn*side*.47,.23,.35,.26,c,1,a.yaw)}return;}const self=a.id===p.id;const launch=self&&a.flying?clamp((now-flightPose.current.takeoff)/900,0,1):1;const land=self&&!a.flying?clamp((now-flightPose.current.landing)/1350,0,1):1;const crouch=self&&now<knockdownUntil.current?1.25:self&&!a.flying&&land<.5?(1-land*2)*.65:0;const lean=a.flying?(.15+.65*launch):0;const ay=a.y-crouch+(a.flying?0:.1*Math.sin(now*.006));draw(vp,a.x,ay+1.35,a.z,.8,1.1,.44,c,1,a.yaw+lean*.12);draw(vp,a.x+Math.sin(a.yaw)*lean*.25,ay+2.16+(!a.flying&&land<.8?.18*(1-land):0),a.z+Math.cos(a.yaw)*lean*.25,.52,.52,.52,c,1,a.yaw);const cs=Math.cos(a.yaw),sn=Math.sin(a.yaw);
-      for(const side of [-1,1]){const ox=cs*side*.61,oz=-sn*side*.61;const gesture=self&&now<emoteUntil.current?emote:"none";const firing=self&&now<shootingPoseUntil.current&&side===1;const lift=firing?0:a.flying?(.45+launch*.35):((gesture==="wave"||gesture==="hand")&&side===1?(gesture==="hand"?1.12:.65):gesture==="celebrate"?.65:gesture==="pose"&&side===1?.28:0);if(firing){draw(vp,a.x+ox+sn*.42,ay+1.75,a.z+oz+cs*.42,.27,.28,1.05,c,1,a.yaw);draw(vp,a.x+ox+sn*.83,ay+1.75,a.z+oz+cs*.83,.24,.25,.22,[.35,1,.76],1,a.yaw)}else draw(vp,a.x+ox+sn*lift*.3,ay+1.28+lift,a.z+oz+cs*lift*.3,.26,.94,.3,c,1,a.yaw);draw(vp,a.x+cs*side*.23,ay+.46,a.z-sn*side*.23,.31,.85,.35,c,1,a.yaw)}
-      if(a.flying){for(let i=0;i<7;i++){const tail=i*.7+1;draw(vp,a.x-sn*tail,ay+.4-i*.12,a.z-cs*tail,.13+i*.065,.11+i*.04,.13+i*.065,[.66,.92,1],.6-i*.06)}draw(vp,a.x+sn*.6,ay+1.4,a.z+cs*.6,.48,.2,.32,c,1,a.yaw)}};
+    // Adult articulated 3D avatar: head, clothing, two-bone shoulders/knees,
+    // banked flight, forward cruising, turn, landing, firing and walk cycles.
+    // Spatial/pose LOD preserves mobile frame time at multiplayer scale.
+    const rigDraw={
+     sphere:(x:number,y:number,z:number,sx:number,sy:number,sz:number,color:number[],alpha=1,yaw=0,pitch=0,roll=0)=>
+      sphere(vp,x,y,z,sx,sy,sz,color,alpha,yaw,pitch,roll),
+     limb:(start:[number,number,number],end:[number,number,number],width:number,color:number[],alpha=1)=>
+      limb(vp,start,end,width,color,alpha)
+    };
+    const avatar=(a:Player)=>{
+     const c=SUIT_COLORS[a.suit],self=a.id===p.id,prev=avatarSamples.get(a.id);
+     const elapsed=Math.max(.016,(now-(prev?.at??now-16))/1000);
+     const distanceMoved=prev?Math.hypot(a.x-prev.x,a.z-prev.z):0;
+     const yawDelta=prev?Math.atan2(Math.sin(a.yaw-prev.yaw),Math.cos(a.yaw-prev.yaw)):0;
+     const measuredWalk=clamp(distanceMoved/(elapsed*(a.flying?16.5:5.5)),0,1);
+     const movingAmount=self?clamp(Math.hypot(moving,strafing),0,1):
+      clamp((prev?.moving??0)*.87+measuredWalk*.13,0,1);
+     const turning=clamp(yawDelta/elapsed,-2.2,2.2);
+     avatarSamples.set(a.id,{x:a.x,y:a.y,z:a.z,yaw:a.yaw,at:now,moving:movingAmount});
+     const takeoff=self?clamp((now-flightPose.current.takeoff)/950,0,1):1;
+     const landing=self?clamp((now-flightPose.current.landing)/900,0,1):1;
+     const pose=gameAvatarPose({timeMs:now,moving:movingAmount,turning,
+      flying:a.flying,boost:a.boost,verticalSpeed:self?velocity:prev?(a.y-prev.y)/elapsed:0,
+      takeoffProgress:takeoff,landingProgress:landing,shooting:self&&now<shootingPoseUntil.current});
+     const dist=Math.hypot(a.x-p.x,a.y-p.y,a.z-p.z);
+     drawGameMan(rigDraw,{x:a.x,y:a.y,z:a.z,yaw:a.yaw,suitColor:c},
+      pose,now,dist>85?"low":dist>35?"medium":"full");
+    };
     avatar(p);
     const labelHost=labels.current;if(labelHost)labelHost.replaceChildren();
     for(const other of peerRef.current.values())if(now-other.seen<12000&&(other.world||"Today")===(p.world||"Today")){const age=now-(arrivals.current.get(other.id)??now);if(age<2600){const progress=clamp(age/2600,0,1),drop=(1-progress)*(1-progress)*9;avatar({...other,y:other.y+drop});for(let i=0;i<6;i++){const angle=i*Math.PI/3+now*.002;draw(vp,other.x+Math.cos(angle)*1.4,other.y+2.5+drop,other.z+Math.sin(angle)*1.4,.2,3,.2,[.12,.95,.68],.6)}}else avatar(other);const feet=distance(p,other)*3.28084;if(labelHost&&feet>=5&&feet<=50){const point=project(vp,[other.x,other.y+3,other.z],w,h);if(point?.visible){const tag=document.createElement("span");tag.textContent=(other.name||"Explorer")+(voiceTracks.current.has(other.userId||"")?" 🔊":"");tag.style.cssText="position:absolute;left:"+point.x+"px;top:"+point.y+"px;transform:translate(-50%,-100%);padding:4px 9px;border-radius:12px;background:#052c28df;color:#fff;font-size:12px;font-weight:800;white-space:nowrap;border:1px solid #9bd9bb;pointer-events:none";labelHost.appendChild(tag)}}}
