@@ -643,6 +643,13 @@ export default function SearchHudHudCardStack({
  // One media director at a time: a live explicit photo request temporarily
  // suppresses the old full-story visual overlay, not its audio or Command Center.
  const presentationVisible=hasReply&&!showingMembership&&!quickPersonActive&&!pendingPhoto&&!rapidPhotoSubject;
+ // The narrated overlay was the visible image BEFORE the person spoke.
+ // Snapshot that exact sourced photo as the hold frame, rather than an
+ // unrelated idle image hidden behind the cinematic presentation.
+ useEffect(()=>{
+  const visible=safeGalleryUrl(activeDirectedPhoto?.src);
+  if(presentationVisible&&visible)fastPhoto.onPhotoLoaded(visible);
+ },[presentationVisible,activeDirectedPhoto?.src,fastPhoto.onPhotoLoaded]);
  const queryVerseVisible=Boolean(requestedVerseKey&&homeVerse?.key===requestedVerseKey&&editorial&&!allowCardDrag);
  useEffect(()=>{setGalleryPage(0);setPromotedPhoto(null)},[question,line]);
  const sceneIndex=storyboard&&hasReply?Math.max(0,Math.min(storyboard.sceneIndex,scenes.length-1)):-1;
