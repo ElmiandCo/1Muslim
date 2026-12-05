@@ -79,6 +79,7 @@ const hudHudHeadingCardinal=(degrees:number)=>
 import "./search-hudhud-tight-photo-pricing.css";
 import "./search-hudhud-speech-shelf.css";
 import "./search-hudhud-idle-motion.css";
+import "./search-hudhud-voice-yield.css";
 
 type Props={
   line?:HudHudLine|null;
@@ -1051,6 +1052,31 @@ export default function SearchHudHudCardStack({
  const cinematic=useMemo(()=>hudHudCinematicSpeech(
   displayNarration,spokenWordProgress,captionFinished),
   [displayNarration,spokenWordProgress,captionFinished]);
+ // A single 470ms ghost of the last green spoken phrase bridges the visual
+ // handoff to live blue ASR words. It cannot block taps, history, or Qur'an
+ // source links and never creates another transcript or screen element.
+ const [yieldingNarration,setYieldingNarration]=useState<{phrase:string;id:number}|null>(null);
+ const yieldSeen=useRef(false);
+ const yieldExitTimer=useRef<number|null>(null);
+ useLayoutEffect(()=>{
+  const hasUserWords=Boolean(interimWords);
+  if(hasUserWords&&!yieldSeen.current&&
+    (speaking||Boolean(storyboard?.playing)||welcomeActive)){
+   const phrase=(liveCaption?cinematic.phrase:
+    visualConfirmation.trim()?visualConfirmation.trim():
+    welcomeActive?welcomeText.slice(0,welcomeChars):
+    visibleCommandText).trim().slice(0,130);
+   if(phrase){
+    if(yieldExitTimer.current!==null)window.clearTimeout(yieldExitTimer.current);
+    setYieldingNarration({phrase,id:Date.now()});
+    yieldExitTimer.current=window.setTimeout(()=>{
+     setYieldingNarration(null);yieldExitTimer.current=null;
+    },510);
+   }
+  }
+  yieldSeen.current=hasUserWords;
+ },[interimWords,speaking,storyboard?.playing,welcomeActive,welcomeText,welcomeChars,liveCaption,cinematic.phrase,visualConfirmation,visibleCommandText]);
+ useEffect(()=>()=>{if(yieldExitTimer.current!==null)window.clearTimeout(yieldExitTimer.current)},[]);
  const cinemaKey=sceneIndex+":"+cinematic.group;
  useEffect(()=>{
   if(!liveCaption||!cinematic.phrase||resetFading){
@@ -1399,6 +1425,8 @@ export default function SearchHudHudCardStack({
         <span className="shcQuietNudgeSpeaker">HudHud</span>
         <p>{hudHudQuietNudgeText(quietNudge)}</p>
        </div>}
+       {yieldingNarration&&Boolean(interimWords)&&<span key={yieldingNarration.id}
+        className="shcVoiceYieldGhost" data-speech-yield="fading" aria-hidden="true">{yieldingNarration.phrase}</span>}
        {showInlineVoice&&liveTopWords.length>0&&<div className="shcInlineSpeech shcSpeakerUser" data-messenger-speaker="user" data-speech-retained={!interimWords?"true":"false"} aria-label="Your live and recent words recognized by HudHud" aria-live="off">
         <span className="shcInlineSpeechLabel" aria-hidden="true">You</span>
         <p dir="auto" aria-label={liveUserWordsText}>{markedWait&&liveTopWords.length===userWordTrail.length?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:liveTopWords.map((word,index)=><span className="shcMessengerWord" key={word.key} data-word-index={word.index} aria-hidden="true">{word.text}{index+1===liveTopWords.length?"":" "}</span>)}</p>
