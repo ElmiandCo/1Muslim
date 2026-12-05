@@ -96,7 +96,7 @@ test("vetted media is family-friendly, subject-specific and has direct GIPHY cre
 test("the exact active HudHud subject still owns the scene",()=>{
  const home=read("app/search/SearchHudHudCardStack.tsx");
  const narrator=read("app/components/HudHudLayeredPresentation.tsx");
- assert.match(home,/const immediateIdleClip=idleMotionActive\?/);
+ assert.match(home,/const immediateIdleClip=idleMotionActive&&galleryPhoto\.idleType==="motion"\?/);
  assert.match(home,/!hasReply&&!preparing&&!question\.trim\(\)/);
  assert.match(home,/motionEnabled=\{motionAllowed&&presentationVisible\}/);
  assert.match(narrator,/activeMotionSubject=syncedCue\?\.query/);
