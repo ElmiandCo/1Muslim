@@ -34,9 +34,10 @@ export function hudHudLanguageCommand(input:string):HudHudLanguage|null{
  if(/^(?:(?:switch|change|set)\s+(?:my |the |your )?(?:language|voice)\s+(?:to|into)\s+)(arabic|english)(?: please)?$/u.test(t))
   return t.includes("arabic")?"ar":"en";
  const english=/^(?:(?:can|could|would|will) you (?:please )?(?:speak|talk|respond|reply|answer)|do you (?:know how to |actually )?(?:speak|talk|understand)|(?:let's|let us|we can) (?:speak|talk)|(?:please )?(?:speak|talk|respond|reply|answer|switch|change|go back|return|use|say it))\s+(?:(?:to|in|into|the|back to)\s+)?(arabic|english)(?:\s+(?:please|now|instead|from now on))?$/u;
- const m=t.match(english)||t.match(/^(arabic|english)\s*(?:please|mode)?$/u);
+ const cooperative=t.match(/^(?:(?:let\x27s|let us|can we|could we|why don\x27t we)\s+(?:go back|switch|change|speak|talk|return)\s+(?:to|in)?\s*|i want (?:you|hudhud) to (?:speak|talk)\s+(?:in\s+)?)(arabic|english)(?:\s+please)?$/u);
+ const m=t.match(english)||t.match(/^(arabic|english)\s*(?:please|mode)?$/u)||cooperative;
  if(m)return m[1]==="arabic"?"ar":"en";
- if(/^(?:turn on|enable|switch to|set)\s+(?:automatic|auto)(?: language| detection| mode)?(?: please)?$/u.test(t))return "auto";
+ if(/^(?:turn on|enable|switch to|set)\s+(?:(?:the )?(?:automatic|auto)(?: language| detection| mode)?|(?:automatic|auto) language mode)(?: please)?$/u.test(t))return "auto";
  const ar=t.replace(/[أإآ]/gu,"ا").replace(/ة/gu,"ه");
  if(/(?:انجليزي|الانجليزيه|بالانجليزيه|للانجليزيه|english)/u.test(ar)&&
    /^(?:هل|ممكن|ارجع|عد|عود|تكلم|تحدث|تقدر|تستطيع|غير|حول|بدل|اختار|استخدم|الانجليزيه|بالانجليزيه)/u.test(ar))return "en";
