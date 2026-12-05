@@ -68,7 +68,7 @@ test("Shared HudHud screen has source counts, three-photo gallery, media descrip
  const search=read("app/search/useHudHudApprovedVideos.ts");
  const imageHook=read("app/search/useHudHudTopicImages.ts");
  const route=read("app/api/hudhud/approved-videos/route.ts");
- assert.match(component,/useHudHudTopicImages\(privateConversation\?"private":question/);
+ assert.match(component,/useHudHudTopicImages\(privateConversation\?"private":factualAnimal\|\|question/);
  assert.match(component,/privateConversation\?"":line\.content/);
  assert.match(component,/useHudHudApprovedVideos\(mediaPlan\)/);
  assert.match(component,/describeHudHudMedia\(mediaPlan\.subject/);
