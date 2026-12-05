@@ -62,6 +62,7 @@ import SearchLandingVideoIntro from "./SearchLandingVideoIntro";
 import {UnsplashPhotoCredit,trackUnsplashPhotoSelection} from "../components/UnsplashPhotoCredit";
 import {hudHudPillarCard} from "../lib/hudhud-pillar-card";
 import {useHudHudCardPositions} from "../components/useHudHudCardPositions";
+import HudHudUserIntentCanvas from "./HudHudUserIntentCanvas";
 import "./search-magnetic-home.css";
 import "./hudhud-tap-confirmation.css";
 import "./search-fixed-home-media.css";
@@ -82,6 +83,7 @@ import "./search-hudhud-tight-photo-pricing.css";
 import "./search-hudhud-speech-shelf.css";
 import "./search-hudhud-idle-motion.css";
 import "./search-hudhud-voice-yield.css";
+import "./hudhud-user-intent-canvas.css";
 
 type Props={
   line?:HudHudLine|null;
@@ -1013,6 +1015,20 @@ export default function SearchHudHudCardStack({
  // Retained user captions yield when HudHud resumes talking.
  const userOwnsSpeechStage=showInlineVoice&&liveTopWords.length>0&&
   (Boolean(interimWords)||!(speaking||storyboard?.playing));
+ // The single label follows the existing listening/narrating state.
+ const [speakerHandoff,setSpeakerHandoff]=useState<"idle"|"listening"|"finishing"|"user">("idle");
+ useEffect(()=>{
+  if(!interimWords){setSpeakerHandoff("idle");return}
+  if(!narratorHasFloor&&!welcomeActive){setSpeakerHandoff("user");return}
+  setSpeakerHandoff("listening");
+  const finishing=window.setTimeout(()=>setSpeakerHandoff("finishing"),1000);
+  const yieldToUser=window.setTimeout(()=>setSpeakerHandoff("user"),2000);
+  return()=>{window.clearTimeout(finishing);window.clearTimeout(yieldToUser)};
+ },[Boolean(interimWords),narratorHasFloor,welcomeActive]);
+ const currentSpeakerLabel=commandCenter?(interimWords?
+  speakerHandoff==="listening"?"HudHud listening":
+  speakerHandoff==="finishing"?"HudHud finishing thought":"You":
+  "HudHud"):"Explore memberships";
 
  useEffect(()=>{
   const text=(interimWords||retainedUserWords).trim();
@@ -1389,7 +1405,7 @@ export default function SearchHudHudCardStack({
      {allowCardDrag&&<button {...drag.gripProps("text")}><span aria-hidden="true">⠿</span></button>}
      <div className="shcVoiceHeading">
        <span className="shcBars" aria-hidden="true"><i/><i/><i/><i/><i/></span>
-       <span>{status}</span>
+       <span key={currentSpeakerLabel} className={commandCenter?"shcSpeakerTurnStatus":undefined}>{currentSpeakerLabel}</span>
        {hasReply&&onPause&&onPlayFrom&&<button type="button" className="shcNarrationControl"
         aria-label={playbackPaused?"Resume HudHud speaking":storyboard?.playing?"Pause HudHud speaking":"Play HudHud from this passage"}
         title={playbackPaused?"Resume":storyboard?.playing?"Pause":"Play"}
@@ -1431,9 +1447,12 @@ export default function SearchHudHudCardStack({
        </div>}
        {yieldingNarration&&Boolean(interimWords)&&<span key={yieldingNarration.id}
         className="shcVoiceYieldGhost" data-speech-yield="fading" aria-hidden="true">{yieldingNarration.phrase}</span>}
-       {showInlineVoice&&liveTopWords.length>0&&<div className="shcInlineSpeech shcSpeakerUser" data-messenger-speaker="user" data-speech-retained={!interimWords?"true":"false"} aria-label="Your live and recent words recognized by HudHud" aria-live="off">
+       {showInlineVoice&&liveTopWords.length>0&&<div className="shcInlineSpeech shcSpeakerUser" data-messenger-speaker="user" data-intent-canvas={editorial&&commandCenter?"true":"false"} data-speech-retained={!interimWords?"true":"false"} aria-label="Your live and recent words recognized by HudHud" aria-live="off">
         <span className="shcInlineSpeechLabel" aria-hidden="true">You</span>
         <p dir="auto" aria-label={liveUserWordsText}>{markedWait&&liveTopWords.length===userWordTrail.length?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:liveTopWords.map((word,index)=><span className="shcMessengerWord" key={word.key} data-word-index={word.index} aria-hidden="true">{word.text}{index+1===liveTopWords.length?"":" "}</span>)}</p>
+         {editorial&&commandCenter&&<HudHudUserIntentCanvas text={inlineVoiceText}
+          active={Boolean(interimWords)||speechEchoVisible}/>}
+
        </div>}
        {freeLimitReached&&<aside className="shcFreeLimitUpgrade" role="status" aria-live="polite"
          aria-label="HudHud free access completed">

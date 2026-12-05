@@ -1,4 +1,5 @@
 import {planHudHudConversationalIntent} from "./hudhud-conversational-intent.mjs";
+import {hudHudVoiceApplySelectiveEdit} from "./hudhud-user-intent-typography.mjs";
 /** HudHud's LOCAL, provisional voice-intent planner.
  * The search bar displays only a small topical label; the full recognized
  * request is kept separately in memory for the answer. No network calls,
@@ -41,7 +42,10 @@ function compactTopic(value){
  */
 const explicitVoiceCorrection=/(?:^|[\s,;.!?])(?:actually|no\s+wait|wait\s+no|i\s+mean|instead|on\s+second\s+thought)[\s,:;.!?]+(?=(?:i\s+(?:wanna|want\s+to|would\s+like\s+to|need\s+to)\s+(?:see|find|know|learn|look\s+at)|show\s+me|find\s+me|search\s+for|tell\s+me|photos?\s+of|pictures?\s+of|images?\s+of|(?:can|could|would)\s+(?:you|we)\s+(?:see|view|have|show)(?:\s+me)?)\b)/gi;
 function hudHudLatestVoiceIntent(raw){
- const original=raw.replace(/\s+/gu," ").trim().slice(0,1800);
+ // Apply ONLY explicit enumerated corrections ("forget the second thing")
+ // before the existing conversational search planner sees the final request.
+ // Uncertain speech and ordinary "never mind" remain untouched.
+ const original=hudHudVoiceApplySelectiveEdit(raw).replace(/\s+/gu," ").trim().slice(0,1800);
  if(!original)return "";
  const matches=[...original.matchAll(explicitVoiceCorrection)];
  const last=matches.at(-1);
