@@ -964,7 +964,7 @@ export default function SearchHudHudCardStack({
    setPromotedPhoto({sceneIndex,photo:sourceImages[next]});setGalleryPage(0);
   }
  };
- // Speaker status is derived after recognizing whose words are on-screen.
+ const status=commandCenter?"HudHud":"Explore memberships";
  const commandText=(preparing?"":voicePending?"":
   (scene?.narration?.trim()||line?.content?.trim()||
    (welcomeActive&&welcomeText?welcomeText:"")))
@@ -1025,7 +1025,7 @@ export default function SearchHudHudCardStack({
   const yieldToUser=window.setTimeout(()=>setSpeakerHandoff("user"),2000);
   return()=>{window.clearTimeout(finishing);window.clearTimeout(yieldToUser)};
  },[Boolean(interimWords),narratorHasFloor,welcomeActive]);
- const status=commandCenter?(interimWords?
+ const currentSpeakerLabel=commandCenter?(interimWords?
   speakerHandoff==="listening"?"HudHud listening":
   speakerHandoff==="finishing"?"HudHud finishing thought":"You":
   "HudHud"):"Explore memberships";
@@ -1405,7 +1405,7 @@ export default function SearchHudHudCardStack({
      {allowCardDrag&&<button {...drag.gripProps("text")}><span aria-hidden="true">⠿</span></button>}
      <div className="shcVoiceHeading">
        <span className="shcBars" aria-hidden="true"><i/><i/><i/><i/><i/></span>
-       <span key={status} className={commandCenter?"shcSpeakerTurnStatus":undefined}>{status}</span>
+       <span key={currentSpeakerLabel} className={commandCenter?"shcSpeakerTurnStatus":undefined}>{currentSpeakerLabel}</span>
        {hasReply&&onPause&&onPlayFrom&&<button type="button" className="shcNarrationControl"
         aria-label={playbackPaused?"Resume HudHud speaking":storyboard?.playing?"Pause HudHud speaking":"Play HudHud from this passage"}
         title={playbackPaused?"Resume":storyboard?.playing?"Pause":"Play"}
