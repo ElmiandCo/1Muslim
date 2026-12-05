@@ -40,9 +40,16 @@ export default function HudHudInstantIdleGif({clip,onStart,onComplete}:Props){
   if(!node||document.hidden||done.current)return;
   const seconds=Number.isFinite(node.duration)&&node.duration>0?
    Math.max(.5,node.duration-node.currentTime):7;
-  const playMs=Math.min(seconds*1000,15000);
+  // Real GIPHY scenes can run only 1.8 seconds. When played at 1x,
+  // that first scene nearly vanishes before a visitor can see motion.
+  // Preserve one REAL playback, but slow short source videos so the
+  // moving first-visit visual stays visible ~5.5 wall-clock seconds.
+  const desiredRate=Math.max(.35,Math.min(1,seconds/5.5));
+  try{node.playbackRate=desiredRate}catch{/* Browser may enforce a minimum. */}
+  const effectiveRate=Math.max(.25,node.playbackRate||1);
+  const playMs=Math.min(seconds*1000/effectiveRate,16000);
   // The final second is reserved for a smooth cross-fade.
-  later(fade,Math.max(150,playMs-1000));
+  later(fade,Math.max(300,playMs-1000));
  };
  const startVideo=()=>{
   if(done.current)return;
@@ -102,7 +109,8 @@ export default function HudHudInstantIdleGif({clip,onStart,onComplete}:Props){
    onTimeUpdate={e=>{
     if(!playing.current||done.current||document.hidden)return;
     const node=e.currentTarget;
-    if(Number.isFinite(node.duration)&&node.duration-node.currentTime<1)fade();
+    if(Number.isFinite(node.duration)&&
+     node.duration-node.currentTime<Math.max(.1,node.playbackRate)*1.05)fade();
    }}/>
   <a className="hudInstantIdleCredit" href={clip.pageUrl} target="_blank"
    rel="noopener noreferrer" aria-label={"Original moving image by "+clip.creator+" on GIPHY"}>

@@ -16,6 +16,8 @@ test("FIRST curated hero is a real verified animated mountain GIF, not a delayed
  assert.match(clips,/giphy\.mp4/);
  assert.match(clips,/Sunshine Village/);
  assert.match(home,/hudHudTrustedIdleGif\(galleryPhoto\.title\)/);
+ assert.match(home,/\.filter\(photo=>Boolean\(hudHudTrustedIdleGif\(photo\.title\)\)\)/);
+ assert.match(home,/HOME_AMBIENT_PHOTOS\.map\(photo=>/);
  assert.match(home,/<HudHudInstantIdleGif/);
  assert.match(home,/key=\{galleryPhoto\.imageUrl\} clip=\{immediateIdleClip\}/);
  assert.match(home,/!immediateIdleClip&&!presentationVisible/);
@@ -46,7 +48,10 @@ test("real GIF animates independently of video autoplay with one-pass video fade
  assert.match(clip,/muted autoPlay playsInline/);
  assert.doesNotMatch(clip,/<video[^>]*\\bloop\\b/);
  assert.match(clip,/later\(fade,9000\)/);
- assert.match(clip,/Math\.min\(seconds\*1000,15000\)/);
+ assert.match(clip,/seconds\/5\.5/);
+ assert.match(clip,/node\.playbackRate=desiredRate/);
+ assert.match(clip,/seconds\*1000\/effectiveRate/);
+ assert.match(clip,/node\.duration-node\.currentTime<Math\.max\(\.1,node\.playbackRate\)\*1\.05/);
  assert.match(clip,/playMs-1000/);
  assert.match(clip,/onEnded=\{fade\}/);
  assert.match(clip,/data-phase=\{phase\}/);
