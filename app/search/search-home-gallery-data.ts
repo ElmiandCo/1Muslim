@@ -48,8 +48,12 @@ const AMBIENT_TITLES=new Set([
  "Elephants in the wild","Domestic cat","Cars and road trips",
  "Sports and movement","Technology and innovation","Wildlife and animals"
 ]);
+// A REAL verified moving mountain scene must be the first Home frame.
+// Editorial category additions (for example cars) must never silently
+// displace it and regress landing into a static photograph.
 export const HOME_AMBIENT_PHOTOS:GalleryPhoto[]=HOME_GALLERY_PHOTOS
  .filter(photo=>AMBIENT_TITLES.has(photo.title))
+ .sort((a,b)=>a.title==="Mountain landscapes"?-1:b.title==="Mountain landscapes"?1:0)
  .map(photo=>({...photo,imageUrl:homeHeroPhotoUrl(photo.imageUrl)||photo.imageUrl}));
 
 /** Ask the original photo CDN for a display-sized image rather than stretching
