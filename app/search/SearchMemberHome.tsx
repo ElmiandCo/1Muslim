@@ -911,7 +911,19 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    const carried=unfinishedVoice.current;
    const voiceStart=performance.now();let lastBackchannel=voiceStart;
    rec.lang=hudHudRecognitionLang();rec.interimResults=true;rec.continuous=true;
-   rec.onstart=()=>{if(recognition.current===rec){setListening(true);setMicPermission("granted");setVoiceError("");}};
+   // A queued Web Speech recognizer can silently stall on iPhone without
+   // firing onstart, onerror or onend. Release that abandoned instance so a
+   // fresh user gesture can retry; never announce a microphone as live early.
+   let nativeStarted=false;
+   let launchTimeout:number|null=null;
+   const clearLaunchTimeout=()=>{
+    if(launchTimeout!==null){window.clearTimeout(launchTimeout);launchTimeout=null;}
+   };
+   rec.onstart=()=>{
+    if(recognition.current!==rec)return;
+    nativeStarted=true;clearLaunchTimeout();
+    setListening(true);setMicPermission("granted");setVoiceError("");
+   };
    const finishRecognized=()=>{
     const raw=normalizeSpokenHudHudQuestion(spoken.trim());
     if(!raw)return;
@@ -1002,6 +1014,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    };
    rec.onresult=event=>{
     if(recognition.current!==rec)return;
+    if(!nativeStarted){
+     nativeStarted=true;clearLaunchTimeout();
+     setListening(true);setMicPermission("granted");setVoiceError("");
+    }
     const parts:string[]=[];let allFinal=true;
     for(let i=0;i<event.results.length;i++){
      parts.push(event.results[i][0]?.transcript||"");
@@ -1054,6 +1070,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    };
    rec.onerror=event=>{
     if(recognition.current!==rec)return;
+    clearLaunchTimeout();
     // Some browsers finalize the user's last phrase via an error/end event.
     if(event.error!=="not-allowed"&&event.error!=="service-not-allowed"&&
      event.error!=="audio-capture")deferBrowserChunk();
@@ -1066,6 +1083,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    };
    rec.onend=()=>{
     if(recognition.current!==rec)return;
+    clearLaunchTimeout();
     recognition.current=null;setListening(false);speechTranscribing.current=false;
     if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
     if(spoken.trim())deferBrowserChunk();
@@ -1074,6 +1092,15 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    // Claim the recognizer before Safari may synchronously deliver callbacks.
    // Otherwise a second recognizer can start while the first is opening.
    recognition.current=rec;rec.start();setVoiceError("");
+   launchTimeout=window.setTimeout(()=>{
+    if(nativeStarted||recognition.current!==rec)return;
+    // A stuck mic attempt must never block every future tap.
+    recognition.current=null;
+    rec.onstart=null;rec.onerror=null;rec.onend=null;rec.onresult=null;
+    try{rec.abort()}catch{}
+    setListening(false);setMicPermission("needs-tap");
+    setVoiceError("Microphone did not start. Tap again to allow access or type your question.");
+   },8500);
   }catch{recognition.current=null;setListening(false);setMicPermission("needs-tap");setVoiceError("Tap the microphone to resume listening.");}
  };
  useEffect(()=>{
@@ -1141,6 +1168,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  };
  const toggleMic=()=>{
   if(listening){setPaused(true);stopRecognition();return}
+  // Safari occasionally leaves start() pending with no native onstart.
+  // A fresh deliberate tap must abandon that phantom recognizer and retry.
+  if(recognition.current)stopRecognition();
   micEnabledByTap.current=true;
   setLiveTranscript("");setPaused(false);
   // Safari requires SpeechRecognition.start() within the gesture, not
