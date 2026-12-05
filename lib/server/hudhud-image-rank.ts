@@ -6,6 +6,7 @@ import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "../../app/lib/hudhud-public-scene-topi
 import {hudHudPandasSourceMatches} from "../../app/lib/hudhud-pandas-sense";
 import {hudHudCellScienceMode,hudHudCellScienceCaptionMatches} from "../../app/lib/hudhud-cell-science-media";
 import {hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches,hudHudScreenPortraitSubject,hudHudScreenPortraitCaptionMatches} from "../../app/lib/hudhud-screen-media";
+import {hudHudMarvelScreenSubject,hudHudScreenVisualPriority,hudHudScreenMerchandisePhoto} from "../../app/lib/hudhud-official-screen-visual.mjs";
 
 /** Ranking of actual provider-backed images, never generated approximations.
  * Query-caption agreement wins over stock origin, pixel count or provider order.
@@ -62,13 +63,29 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
   const seen=new Set<string>();
   return items.filter(item=>{
    const source=item.source.replace(/^www\./,"").toLowerCase();
-   if(stock.test(source))return false;
+   if(stock.test(source)||hudHudMarvelScreenSubject(query)&&hudHudScreenMerchandisePhoto(item))return false;
    const caption=item.title+" "+new URL(item.pageUrl).pathname.replace(/[\/_-]/g," ");
    if(!hudHudScreenPosterCaptionMatches(caption,poster))return false;
    const id=item.imageUrl.split("?")[0].toLowerCase();
    if(seen.has(id))return false;
    seen.add(id);return true;
-  }).slice(0,15);
+  }).sort((a,b)=>hudHudScreenVisualPriority(b,query)-hudHudScreenVisualPriority(a,query)).slice(0,15);
+ }
+ // Known cinematic subjects need actual source-backed movie stills/posters,
+ // not Openverse toy photography, LEGO sets or fan-created renders.
+ const screen=hudHudMarvelScreenSubject(query);
+ if(screen){
+  const seen=new Set<string>();
+  return items.map((item,index)=>({
+   item,index,quality:hudHudScreenVisualPriority(item,query),
+   pixels:(item.width||0)*(item.height||0)
+  })).filter(hit=>hit.quality>0)
+   .sort((a,b)=>b.quality-a.quality||
+    Math.min(b.pixels,4_000_000)-Math.min(a.pixels,4_000_000)||a.index-b.index)
+   .map(hit=>hit.item).filter(item=>{
+    const id=item.imageUrl.split("?")[0].toLowerCase();
+    if(seen.has(id))return false;seen.add(id);return true;
+   }).slice(0,15);
  }
  // Biology history has no genuine photo of the first living cell. Search
  // metadata must name the scientific subject, never military "cells".

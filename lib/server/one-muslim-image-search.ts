@@ -3,6 +3,7 @@ import {
  searchOpenversePhotos,searchPexelsPhotos,searchUnsplashPhotos,searchGoogleLegacyPhotos
 } from "./one-muslim-image-providers";
 import {rankHudHudImageResults} from "./hudhud-image-rank";
+import {hudHudOfficialScreenQuery} from "../../app/lib/hudhud-official-screen-visual.mjs";
 import {moderateHudHudPublicImages} from "./hudhud-family-image-moderation.ts";
 import {hudHudConversationNeedsNoWebPhotos} from "../../app/lib/hudhud-family-visual-safety.ts";
 import {normalizeQuery,SearchProviderError} from "./one-muslim-web-search";
@@ -95,13 +96,17 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  // must happen concurrently: serial Brave -> Openverse -> Commons would
  // always time out on a slow API and leave the huge photo stage empty.
  // Only public subjects reach these independent, keyless services.
- const [{images:brave,error:braveFailure},openverse,preloadedCommons]=await Promise.all([
+ // Concurrent studio-targeted search for public Marvel screen subjects.
+ // This is additional verified SOURCE discovery, not a copyright license.
+ const officialQuery=hudHudOfficialScreenQuery(normalized);
+ const [{images:brave,error:braveFailure},openverse,preloadedCommons,{images:studio}]=await Promise.all([
   searchBravePhotos(normalized),
   searchOpenversePhotos(normalized),
-  searchCommonsImages(normalized)
+  searchCommonsImages(normalized),
+  officialQuery?searchBravePhotos(officialQuery):Promise.resolve({images:[],error:null})
  ]);
- const relevantBrave=countRelevant(brave,normalized);
- const local=unique([brave,openverse,preloadedCommons]);
+ const relevantBrave=countRelevant([...studio,...brave],normalized);
+ const local=unique([studio,brave,openverse,preloadedCommons]);
  const stillMissing=countRelevant(local,normalized)<10;
  // Optional keyed APIs run only when the independent no-key source and Brave
  // cannot find enough relevant images. All three providers are independent;
@@ -117,15 +122,15 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  const needsCommons=relevantBrave<6&&isPublicCommonsImageQuery(normalized);
  const commons=needsCommons||countRelevant(unique([brave,openverse,pexels,unsplash,google]),normalized)<6?
   preloadedCommons:[];
- const candidates=unique([brave,openverse,pexels,unsplash,commons,google]);
+ const candidates=unique([studio,brave,openverse,pexels,unsplash,commons,google]);
  // The full-resolution picture, not only its caption or Brave SafeSearch
  // metadata, must pass family moderation before entering the response cache.
  const results=await moderateHudHudPublicImages(rankHudHudImageResults(candidates,normalized));
  if(!results.length&&braveFailure&&
-    !openverse.length&&!commons.length&&!pexels.length&&!unsplash.length&&!google.length)
+    !studio.length&&!openverse.length&&!commons.length&&!pexels.length&&!unsplash.length&&!google.length)
   throw braveFailure;
  const providers=[
-  ["Brave Search",brave],["Openverse",openverse],["Pexels",pexels],
+  ["Brave Studio Media",studio],["Brave Search",brave],["Openverse",openverse],["Pexels",pexels],
   ["Unsplash",unsplash],["Wikimedia Commons",commons],["Google Custom Search (legacy)",google]
  ] as const;
  // Provider labels reflect actual USED image sources, not configured services.
