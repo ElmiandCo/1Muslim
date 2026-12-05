@@ -7,7 +7,7 @@ import {resolve,dirname,extname} from "node:path";
 import ts from "typescript";
 const modules=new Map();
 function load(path){
- const absolute=resolve(path.endsWith(".ts")?path:path+".ts");
+ const absolute=resolve(path.endsWith(".ts")||path.endsWith(".mjs")?path:path+".ts");
  if(modules.has(absolute))return modules.get(absolute).exports;
  const source=readFileSync(absolute,"utf8");
  const code=ts.transpileModule(source,{fileName:absolute,compilerOptions:{
