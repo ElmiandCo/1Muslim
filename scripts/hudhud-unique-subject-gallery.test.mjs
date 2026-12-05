@@ -58,7 +58,7 @@ test("all photo collections use canonical identities and the movie grid is globa
  assert.match(layer,/seen\.has\(hudHudPhotoAssetKey\(src\)\)/);
  assert.match(layer,/seen\.has\(hudHudPhotoAssetKey\(url\)\)/);
  assert.match(hook,/hudHudPhotoAssetKey\(photo\.imageUrl\)/);
- assert.match(hook,/hudHudVisualFacetQueries\(question\)/);
+ assert.match(hook,/hudHudVisualFacetQueries\(visualQuestion\)/);
  assert.match(hook,/facet\?facet\.caption\.test\(photo\.title\)/);
  assert.match(hook,/hudHudFamilyPhotoMetadataAllowed\(photo\)/);
  assert.doesNotMatch(layer,/used\.has\(index\+"\|"\+item\.src\)/);

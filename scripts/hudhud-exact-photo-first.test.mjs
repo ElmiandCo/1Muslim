@@ -133,7 +133,7 @@ test("image source planning retries exact named subject and never uses mascot fo
  const provider=read("lib/server/one-muslim-image-search.ts");
  const css=read("app/search/search-hudhud-cards.css");
  assert.match(home,/hasMatchingPrimaryImage/);
- assert.match(home,/hudHudPhotoIsRelevant\(image\.title,question,""\)/);
+ assert.match(home,/hudHudPhotoIsRelevant\(image\.title,visualQuestion,""\)/);
  assert.match(home,/hasReply\?<div className="shcPhotoFallback shcSourceUnavailable"/);
  assert.doesNotMatch(home,/Finding a matching photo for this point/);
  assert.match(home,/HudHud visual companion/);
