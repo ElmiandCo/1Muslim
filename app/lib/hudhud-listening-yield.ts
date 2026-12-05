@@ -23,7 +23,7 @@ export function hudHudListeningCue(text:string,context:HudHudAckContext):string|
  if(words<3||words>200||speech.length>1300)return null;
  // No extra voice for urgent commands, unfinished clauses, or a bare consent check.
  if(/^(?:hey\s+)?(?:hud\s?hud[, ]+)?(?:stop|wait|pause|hold on|cancel|enough)\b/i.test(speech)||
-    /\b(?:and|or|but|because|if|so|then|to|a|an|the)\s*[.!?]*$/i.test(speech))return null;
+    /\b(?:and|or|but|because|if|so|then|to|about|a|an|the)\s*[.!?]*$/i.test(speech))return null;
  // Rotate only between quiet, noncommittal listening cues; never imply facts.
  return words>=13?"I'm listening.":words>=7?"Uh-huh.":"Mm-hmm.";
 }
