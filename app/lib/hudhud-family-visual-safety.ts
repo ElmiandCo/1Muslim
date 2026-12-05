@@ -80,7 +80,7 @@ export function hudHudPhotoIsSuitableDisplayFormat(photo:HudHudPublicPhotoMetada
  if(expresslyVisual)return true;
  // A movie-poster search has a legitimate poster requirement; don't use
  // the poster exclusion for films, shows or a named media release.
- const film=/(?:\b(?:movie|film|cinema|show|series|episode|poster\s+for)\b)/i.test(q);
+ const film=/(?:\b(?:movie|film|cinema|tv\s+show|television\s+show|series|episode|poster\s+for)\b)/i.test(q);
  if(!film&&/\b(?:infographics?|flowcharts?|slide\s*deck|slide\s*show|slideshare|prezi|text\s*(?:graphic|image)|information\s*card|educational\s*card|annotated\s*screenshot|instructions?\s*chart)\b/i.test(caption))return false;
  if(/\b(?:screenshot|screen\s*shot|screen\s*capture|screen\s*recording|screen\s*grab|ui\s*snapshot|settings\s*screen|browser\s*settings|param[eè]tres\s*(?:chrome|google)|google\s*chrome\s*(?:language|settings)|how\s*to\s*(?:change|switch|configure|set)\s*(?:the\s*)?(?:google\s*)?(?:chrome|browser)\s*language)\b/i.test(caption))return false;
  const tutorialHost=/(?:intowindows\.com|windowsreport\.com|thewindowsclub\.com|howtogeek\.com|techwiser\.com|makeuseof\.com)/i.test(caption);
