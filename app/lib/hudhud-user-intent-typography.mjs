@@ -62,6 +62,8 @@ export function hudHudVoiceIntentPlan(raw){
   current.push(w);lastEnd=w.start+w.text.length;
  }
  if(current.length)groups.push(current);
+ // Punctuation left behind by a masked correction is not an extra request.
+ for(let i=groups.length-1;i>=0;i--)if(!groups[i].some(w=>tidy(w.text)))groups.splice(i,1);
  if(!groups.length)return {tokens:[],groups:[],canceled,signature:""};
  const canceledNumbers=new Set(canceled.flatMap(name=>name==="last"?[groups.length-1]:
   ORDINALS[name]!==undefined?[ORDINALS[name]]:[]));
