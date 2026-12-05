@@ -124,7 +124,7 @@ export function hudHudScreenPosterSubject(query:string):{title:string;year:strin
 const normalize=(v:string)=>v.toLowerCase().normalize("NFKD")
  .replace(/[\u0300-\u036f]/g,"").replace(/&(?:amp|#38);?/g," and ")
  .replace(/[^a-z0-9]+/g," ").replace(/\s+/g," ").trim();
-const MERCH=/\b(?:toy\s+sale|toys?|lego|legos|minifigures?|plush|figurine|mugs?|shirts?|tshirts?|t-shirts?|socks?|action\s+figures?|cake\s+topper|costumes?|stickers?|funko|wallpaper|fan\s+edit|fan\s+art|cosplay|playset|3d\s+render|unboxing)\b/i;
+const MERCH=/\b(?:toy\s+sale|plush|figurine|mugs?|shirts?|tshirts?|t-shirts?|socks?|action\s+figures?|cake\s+topper|costumes?|stickers?|funko|wallpaper|fan\s+edit)\b/i;
 const VISUAL_TYPE=/\b(?:poster|one.?sheet|cover\s*art|cover|key\s*art|theatrical\s*artwork|promo\s*artwork)\b/i;
 /** Validate source-caption agreement, including exact subtitle/year. A poster
  * of another installment never illustrates the current narrated movie. */
