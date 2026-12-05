@@ -1,0 +1,22 @@
+/* One animated idle stage in the ORIGINAL fixed media pane.
+ * The photo drifts immediately while the verified silent video/GIF loads.
+ * No fixed overlay, extra carousel, or movement of pricing or search. */
+.shcPhotoFloat[data-idle-motion="true"]>.shcIdleMotionBackdrop{
+ position:absolute;inset:-3%;z-index:1;
+ width:106%;height:106%;pointer-events:none;
+ background-position:center;background-repeat:no-repeat;
+ background-size:cover;opacity:1;
+ transform-origin:center center;
+ animation:hudHudIdleMotionDrift 14s ease-in-out both;
+ will-change:transform;
+}
+@keyframes hudHudIdleMotionDrift{
+ 0%{transform:scale(1.01) translate3d(-.6%,.25%,0)}
+ 100%{transform:scale(1.075) translate3d(.7%,-.55%,0)}
+}
+.shcPhotoFloat[data-idle-motion="true"]>.shcIdleMotionBackdrop~.shcImageCredit{
+ z-index:5!important;
+}
+@media(prefers-reduced-motion:reduce){
+ .shcPhotoFloat>.shcIdleMotionBackdrop{animation:none!important;transform:none!important}
+}
