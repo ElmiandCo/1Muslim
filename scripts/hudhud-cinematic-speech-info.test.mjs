@@ -59,7 +59,7 @@ test("the existing three offer cells MORPH into ONE image detail bar only for a 
  const css=read("app/search/hudhud-cinematic-speech-info.css");
  assert.equal((home.match(/<nav className="shcTierChooser"/g)||[]).length,1);
  assert.doesNotMatch(home,/<nav className="shcEditorialOffers"/);
- assert.match(home,/const mediaInfoMode=Boolean\(hasReply&&presentationVisible&&!preparing&&!resetFading&&/);
+ assert.match(home,/const mediaInfoMode=Boolean\(!requestedVerseKey&&hasReply&&presentationVisible&&!preparing&&!resetFading&&/);
  assert.match(home,/imageUrl&&mediaInfoTitle&&!showingMembership/);
  assert.match(home,/data-media-connected=\{mediaInfoMode\?"true":"false"\}/);
  assert.match(home,/className="shcMediaInfoStrip"/);

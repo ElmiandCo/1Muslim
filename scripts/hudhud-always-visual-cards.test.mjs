@@ -58,6 +58,10 @@ test("search focus and incidental taps preserve dictated words, with long-pause 
  assert.match(barge,/partialCallback\.current\?\.\(heard\)/);
  assert.match(home,/rec\.continuous=true/);
  assert.match(full,/rec\.continuous=true/);
+ // Owner-approved adaptive pauses replace 1.15/1.65s fixed clause cutoff.
+ assert.match(home,/hudHudAdaptiveSubmitPauseMs\(/);
+ const guidance=read("app/lib/hudhud-natural-voice-guidance.ts");
+ assert.match(guidance,/words>65\?3000:words>24\?2600:words>8\?2100:1800/);
  assert.match(home,/visualTurn\?Math\.max\(1200,plan\.silenceMs\)/);
  assert.match(home,/plan\.silenceMs\+\(allFinal\?0:500\)/);
  assert.doesNotMatch(home,/try\{rec\.stop\(\)\}catch\{\}/);

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import {useEffect,useState} from "react";
 import HudHudPersonalContextPanel from "./HudHudPersonalContextPanel";
+import {hudHudLanguage,setHudHudLanguage,HUDHUD_LANGUAGE_EVENT,type HudHudLanguage} from "../lib/hudhud-language-preference";
 
 type ChatLine={role:"assistant"|"user";content:string};
 type SavedSession={id:string;title:string;lines:ChatLine[]};
@@ -15,6 +16,8 @@ export default function SettingsHudHudCenter(){
  const [error,setError]=useState("");
  const [status,setStatus]=useState("");
  const [search,setSearch]=useState("");
+ const [language,setLanguage]=useState<HudHudLanguage>("auto");
+ useEffect(()=>{const sync=()=>setLanguage(hudHudLanguage());sync();window.addEventListener(HUDHUD_LANGUAGE_EVENT,sync);window.addEventListener("storage",sync);return()=>{window.removeEventListener(HUDHUD_LANGUAGE_EVENT,sync);window.removeEventListener("storage",sync)}},[]);
  useEffect(()=>{
   let active=true;
   void fetch("/api/hudhud/memory",{cache:"no-store"}).then(async response=>{
@@ -82,6 +85,16 @@ export default function SettingsHudHudCenter(){
    <p>Find previous conversations, control what HudHud remembers, and review your memory preferences without leaving Settings.</p></div>
    <Link href="/hudhud?settings=1">Open HudHud ↗</Link>
   </div>
+  <section className="scAiSection" aria-label="HudHud speech language" style={{marginBottom:16}}>
+   <span className="scAiEyebrow">VOICE &amp; LANGUAGE</span>
+   <h3>HudHud speaking language</h3>
+   <p>Say “Can you speak Arabic?” or “Speak English” from Home, or change it here. Arabic uses Modern Standard Arabic. Automatic answers follow the language understood from your question; microphone transcription depends on browser support.</p>
+   <label htmlFor="hudhud-speaking-language" style={{display:"block",maxWidth:360}}><span className="scAiEyebrow">Speaking language</span>
+    <select id="hudhud-speaking-language" className="scAiSearch" value={language} onChange={e=>{const next=e.target.value as HudHudLanguage;setHudHudLanguage(next);setLanguage(next)}}>
+     <option value="auto">Automatic · Match my question</option><option value="en">English</option><option value="ar">العربية · Modern Standard Arabic</option>
+    </select>
+   </label>
+  </section>
   <div className="scAiGrid">
    <section className="scAiSection" aria-label="HudHud conversation history">
     <span className="scAiEyebrow">01 · YOUR CONVERSATIONS</span>

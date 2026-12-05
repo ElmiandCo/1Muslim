@@ -21,6 +21,9 @@ export function hudHudVoiceMood(spokenText:string):HudHudVoiceMood{
  return "conversational";
 }
 export function hudHudVoiceDirection(spokenText:string):string{
+ // Preserve existing gentle/reverent performance safety even in Arabic.
+ const arabicLetters=(spokenText.match(/[\u0600-\u06ff]/gu)||[]).length;
+ const largelyArabic=arabicLetters>spokenText.length*.3;
  const mood=hudHudVoiceMood(spokenText);
  const direction=mood==="gentle"
   ?"Speak gently, with reassuring warmth and unhurried, natural pauses. Keep the emotion sincere, quiet and dignified. This may concern a Shahada, grief or another sensitive moment: never sound gleeful, playful or theatrical. Pronounce Arabic and Islamic terms with care."
@@ -29,5 +32,5 @@ export function hudHudVoiceDirection(spokenText:string):string{
   :mood==="celebratory"
   ?"Speak with natural delight and encouraging energy, smiling through the phrasing but never shouting, laughing at the user or sounding synthetic. Use expressive yet believable pitch changes and sentence-level pauses."
   :"Warm, clear North American feminine speech with exceptionally natural conversational rhythm. Sound responsive, interested and approachable, with lightly varied pitch, meaningful pauses, and emphasis matching the words. Never sound like a scripted corporate announcer.";
- return direction+EXACT_WORDS;
+ return direction+(largelyArabic?" Speak fluent, naturally pronounced Modern Standard Arabic with native pronunciation and conversational pauses.":"")+EXACT_WORDS;
 }

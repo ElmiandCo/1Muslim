@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
  hudHudVoiceFloorAction,hudHudAdaptiveSubmitPauseMs,
- hudHudCheckInDecision,hudHudNaturalMediaIntro
+ hudHudCheckInDecision,hudHudNaturalMediaIntro,hudHudSpokenSentenceEnded
 } from "../app/lib/hudhud-natural-voice-guidance.ts";
 
 test("continue a sentence while real-time color appears; explicit stop yields now",()=>{
@@ -54,4 +54,14 @@ test("media introductions are grammatical even when the voice model gives noun f
   assert.equal(actual,expected,kind+" "+topic);
   assert.doesNotMatch(actual,/here is (?:whale|photos?|a photos?)/i);
  }
+});
+
+test("a new request can wait for the current TTS sentence boundary",()=>{
+ const words="The Higgs boson explains mass. Next we'll discuss other particles.";
+ assert.equal(hudHudSpokenSentenceEnded(words,13),false);
+ assert.equal(hudHudSpokenSentenceEnded(words,31),true);
+ assert.equal(hudHudSpokenSentenceEnded(words,words.indexOf("other")),false);
+ assert.equal(hudHudSpokenSentenceEnded("Dr. Smith will explain this.",3),false);
+ assert.equal(hudHudSpokenSentenceEnded("Dr. Smith will explain this.",28),true);
+ assert.equal(hudHudSpokenSentenceEnded(words,-1),false);
 });

@@ -4,6 +4,10 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {createClient} from "../../utils/supabase/client";
 import LiveHomePreview from "./LiveHomePreview";
 import styles from "./SharedGameLobby.module.css";
+import {HUDHUD_GAME_CONTROL_EVENT,type HudHudGameControl} from "../lib/hudhud-game-intent";
+import {drawGameMan,gameAvatarPose} from "../lib/game-avatar-rig";
+import {drawNabawiLandmark,NABAWI_SOLIDS,NABAWI_CENTER,NABAWI_GATES} from "../lib/game-nabawi-landmark";
+import {gameTouchIsSecondTap,gameTouchWasDrag,GAME_TOUCH_HOLD_MS,gameFlightVerticalSpeed} from "../lib/game-touch-flight";
 import {drawJurassic,updateJurassicDinos,jurassicBlocked,jurassicTerrain,JURASSIC_LIMIT,hitJurassicApex} from "./JurassicScene";
 import {FUTURE_BOUNDS,FUTURE_PORTAL,FUTURE_TOWERS,futureSkywayFloor,renderFutureWorld} from "./FutureCityScene";
 
@@ -11,7 +15,15 @@ type Suit="gold"|"silver"|"cosmic"|"diamond";
 type Player={id:string;userId?:string;name?:string;world?:string;x:number;y:number;z:number;yaw:number;flying:boolean;boost:boolean;suit:Suit;seen:number};
 type Live={id:string;room_name:string|null;title:string};
 const SUITS:Suit[]=["gold","silver","cosmic","diamond"];
-const WORLDS=["Jurassic","Time of Moses","Time of Jesus","Time of Muhammad ﷺ","Today","Future"];
+const WORLDS=["Today","Future","Jurassic","Time of Muhammad ﷺ","Time of Moses","Time of Jesus"] as const;
+const WORLD_TRAVEL={
+ "Today":{label:"1Muslim City",icon:"🏙️",color:"#86dabc",available:true,description:"Your city and shared world hub"},
+ "Future":{label:"Future City",icon:"🌌",color:"#74bbff",available:true,description:"Skyways, neon towers and flight"},
+ "Jurassic":{label:"Jurassic World",icon:"🦖",color:"#b5e781",available:true,description:"Prehistoric rivers and dinosaurs"},
+ "Time of Muhammad ﷺ":{label:"Makkah & Madinah",icon:"🕌",color:"#efce83",available:true,description:"Interpretive historical settlements"},
+ "Time of Moses":{label:"Moses / Ancient Egypt",icon:"🏜️",color:"#f2c37f",available:false,description:"World integration in progress"},
+ "Time of Jesus":{label:"Roman Judea",icon:"🏛️",color:"#c9b2ef",available:false,description:"World integration in progress"}
+} as const;
 // HudHud wayfinding: match the five districts rendered below; this is an informational map, not teleportation.
 const EXPLORATION_BOUNDS={minX:-1900,maxX:1400,minZ:-1350,maxZ:1850} as const;
 const MOON_BOUNDS={minX:-345,maxX:345,minZ:-345,maxZ:345} as const;
@@ -33,6 +45,8 @@ const mul=(a:M,b:M):M=>{const o=Array(16).fill(0);for(let c=0;c<4;c++)for(let r=
 const translate=(x:number,y:number,z:number):M=>[1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1];
 const scale=(x:number,y:number,z:number):M=>[x,0,0,0,0,y,0,0,0,0,z,0,0,0,0,1];
 const rotateY=(a:number):M=>[Math.cos(a),0,-Math.sin(a),0,0,1,0,0,Math.sin(a),0,Math.cos(a),0,0,0,0,1];
+const rotateX=(a:number):M=>[1,0,0,0,0,Math.cos(a),Math.sin(a),0,0,-Math.sin(a),Math.cos(a),0,0,0,0,1];
+const rotateZ=(a:number):M=>[Math.cos(a),Math.sin(a),0,0,-Math.sin(a),Math.cos(a),0,0,0,0,1,0,0,0,0,1];
 const perspective=(fov:number,aspect:number,near:number,far:number):M=>{const f=1/Math.tan(fov/2);return [f/aspect,0,0,0,0,f,0,0,0,0,(far+near)/(near-far),-1,0,0,2*far*near/(near-far),0]};
 const lookAt=(eye:number[],at:number[]):M=>{let z=[eye[0]-at[0],eye[1]-at[1],eye[2]-at[2]];let l=Math.hypot(...z)||1;z=z.map(v=>v/l);let x=[z[2],0,-z[0]];l=Math.hypot(...x)||1;x=x.map(v=>v/l);const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];return [x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-x.reduce((s,v,i)=>s+v*eye[i],0),-y.reduce((s,v,i)=>s+v*eye[i],0),-z.reduce((s,v,i)=>s+v*eye[i],0),1]};
 const project=(m:M,p:number[],w:number,h:number)=>{const a=p[0],b=p[1],c=p[2];const d=m[3]*a+m[7]*b+m[11]*c+m[15];if(d<=.1)return null;const x=(m[0]*a+m[4]*b+m[8]*c+m[12])/d;const y=(m[1]*a+m[5]*b+m[9]*c+m[13])/d;return {x:(x+1)*w/2,y:(1-y)*h/2,visible:Math.abs(x)<1.3&&Math.abs(y)<1.3}};
@@ -53,14 +67,75 @@ function makeRenderer(canvas:HTMLCanvasElement){
  [[[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1]],[0,0,-1]]
  ];
  const data:number[]=[];const idx:number[]=[];faces.forEach(([corners,n],f)=>{corners.forEach(c=>data.push(...c.map(v=>v*.5),...n));idx.push(f*4,f*4+1,f*4+2,f*4,f*4+2,f*4+3)});
- const vb=gl.createBuffer(),ib=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);
- const ap=gl.getAttribLocation(program,"p"),an=gl.getAttribLocation(program,"n");gl.enableVertexAttribArray(ap);gl.enableVertexAttribArray(an);gl.vertexAttribPointer(ap,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(an,3,gl.FLOAT,false,24,12);
+
+ const makeMesh=(vertices:number[],indices:number[])=>{
+  const vertex=gl.createBuffer(),index=gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER,vertex);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),gl.STATIC_DRAW);
+  return {vertex,index,count:indices.length};
+ };
+ const cube=makeMesh(data,idx);
+ // Smooth sphere for actual faces/skin/limbs, 12x16 slices.
+ const sphereVertices:number[]=[],sphereIndices:number[]=[];
+ for(let lat=0;lat<=12;lat++)for(let lon=0;lon<=16;lon++){
+  const polar=lat/12*Math.PI,az=lon/16*Math.PI*2;
+  const nx=Math.sin(polar)*Math.cos(az),ny=Math.cos(polar),nz=Math.sin(polar)*Math.sin(az);
+  sphereVertices.push(nx*.5,ny*.5,nz*.5,nx,ny,nz);
+ }
+ for(let lat=0;lat<12;lat++)for(let lon=0;lon<16;lon++){
+  const a=lat*17+lon,b=a+17;sphereIndices.push(a,b,a+1,b,b+1,a+1);
+ }
+ const smoothSphere=makeMesh(sphereVertices,sphereIndices);
+ const cylinderVertices:number[]=[],cylinderIndices:number[]=[];
+ for(let i=0;i<=16;i++){
+  const angle=i*Math.PI/8,nx=Math.cos(angle),nz=Math.sin(angle);
+  cylinderVertices.push(nx*.5,-.5,nz*.5,nx,0,nz,nx*.5,.5,nz*.5,nx,0,nz);
+ }
+ for(let i=0;i<16;i++)cylinderIndices.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2);
+ const cylinder=makeMesh(cylinderVertices,cylinderIndices);
+ const ap=gl.getAttribLocation(program,"p"),an=gl.getAttribLocation(program,"n");
+ gl.enableVertexAttribArray(ap);gl.enableVertexAttribArray(an);
  const vpLoc=gl.getUniformLocation(program,"vp"),modelLoc=gl.getUniformLocation(program,"model"),colorLoc=gl.getUniformLocation(program,"color");
  gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
- const draw=(vp:M,x:number,y:number,z:number,sx:number,sy:number,sz:number,col:number[],alpha=1,angle=0)=>{const model=mul(mul(translate(x,y,z),rotateY(angle)),scale(sx,sy,sz));gl.uniformMatrix4fv(vpLoc,false,new Float32Array(vp));gl.uniformMatrix4fv(modelLoc,false,new Float32Array(model));gl.uniform4f(colorLoc,col[0],col[1],col[2],alpha);gl.drawElements(gl.TRIANGLES,36,gl.UNSIGNED_SHORT,0)};
- return {gl,draw};
+ let currentMesh:"cube"|"sphere"|"cylinder"|null=null;
+ const paint=(vp:M,model:M,col:number[],alpha:number,kind:"cube"|"sphere"|"cylinder")=>{
+  const mesh=kind==="cube"?cube:kind==="sphere"?smoothSphere:cylinder;
+  if(currentMesh!==kind){
+   gl.bindBuffer(gl.ARRAY_BUFFER,mesh.vertex);
+   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,mesh.index);
+   gl.vertexAttribPointer(ap,3,gl.FLOAT,false,24,0);
+   gl.vertexAttribPointer(an,3,gl.FLOAT,false,24,12);
+   currentMesh=kind;
+  }
+  gl.uniformMatrix4fv(vpLoc,false,new Float32Array(vp));
+  gl.uniformMatrix4fv(modelLoc,false,new Float32Array(model));
+  gl.uniform4f(colorLoc,col[0],col[1],col[2],alpha);
+  gl.drawElements(gl.TRIANGLES,mesh.count,gl.UNSIGNED_SHORT,0);
+ };
+ const draw=(vp:M,x:number,y:number,z:number,sx:number,sy:number,sz:number,col:number[],alpha=1,angle=0)=>{
+  paint(vp,mul(mul(translate(x,y,z),rotateY(angle)),scale(sx,sy,sz)),col,alpha,"cube");
+ };
+ const sphere=(vp:M,x:number,y:number,z:number,sx:number,sy:number,sz:number,col:number[],alpha=1,angle=0,pitch=0,roll=0)=>{
+  paint(vp,mul(mul(translate(x,y,z),mul(mul(rotateY(angle),rotateX(pitch)),rotateZ(roll))),scale(sx,sy,sz)),col,alpha,"sphere");
+ };
+ const limb=(vp:M,start:[number,number,number],end:[number,number,number],width:number,col:number[],alpha=1)=>{
+  const delta=end.map((v,i)=>v-start[i]),length=Math.hypot(...delta);
+  if(length<.0001)return;
+  const y=delta.map(v=>v/length),ref=Math.abs(y[2])>.92?[1,0,0]:[0,0,1];
+  const cross=(a:number[],b:number[])=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const x=cross(y,ref),xl=Math.hypot(...x),xn=x.map(v=>v/xl),z=cross(xn,y);
+  const basis:M=[xn[0],xn[1],xn[2],0,y[0],y[1],y[2],0,z[0],z[1],z[2],0,0,0,0,1];
+  const center=start.map((v,i)=>(v+end[i])*.5);
+  paint(vp,mul(mul(translate(center[0],center[1],center[2]),basis),scale(width,length,width)),col,alpha,"cylinder");
+ };
+ return {gl,draw,sphere,limb};
 }
-export default function SharedGameLobby(){
+export default function SharedGameLobby({embedded=false,onSceneReady,onSceneError,onFlightTutorialStep}:{embedded?:boolean;onSceneReady?:()=>void;onSceneError?:(message:string)=>void;onFlightTutorialStep?:(step:"takeoff"|"hover"|"descend")=>void}={}){
+ const sceneReadyCallback=useRef(onSceneReady),sceneErrorCallback=useRef(onSceneError),flightTutorialCallback=useRef(onFlightTutorialStep);
+ sceneReadyCallback.current=onSceneReady;sceneErrorCallback.current=onSceneError;
+ flightTutorialCallback.current=onFlightTutorialStep;
  const [hudVisible,setHudVisible]=useState(true); const hudTimer=useRef<ReturnType<typeof setTimeout>|null>(null); const wakeHud=useCallback(()=>{setHudVisible(true);if(hudTimer.current)clearTimeout(hudTimer.current);hudTimer.current=setTimeout(()=>setHudVisible(false),3000)},[]); useEffect(()=>{wakeHud();return()=>{if(hudTimer.current)clearTimeout(hudTimer.current)}},[wakeHud]);
  const gameRoot=useRef<HTMLElement>(null); const [gameFullscreen,setGameFullscreen]=useState(false);
  // The WebGL render loop mounts once, so read fullscreen through a live ref.
@@ -73,7 +148,27 @@ export default function SharedGameLobby(){
  const arrivals=useRef<Map<string,number>>(new Map());const keys=useRef<Record<string,boolean>>({}),peerRef=useRef<Map<string,Player>>(new Map()),suitRef=useRef<Suit>("gold");
  const local=useRef<Player>({id:"",x:0,y:terrain(0,0),z:0,yaw:Math.PI/2,flying:false,boost:false,suit:"gold",seen:0});
  const combatChannel=useRef<{send:(args:{type:"broadcast";event:string;payload:unknown})=>Promise<unknown>}|null>(null);
- const projectiles=useRef<Array<{id:string;owner:string;x:number;y:number;z:number;vx:number;vy?:number;vz:number;life:number;power:number}>>([]); const lookPitch=useRef(0); const shootingPoseUntil=useRef(0);
+ const projectiles=useRef<Array<{id:string;owner:string;x:number;y:number;z:number;vx:number;vy?:number;vz:number;life:number;power:number}>>([]);
+ const shotFx=useRef<Array<{x:number;y:number;z:number;at:number;kind:"muzzle"|"impact"|"break";seed:number}>>([]);
+ const shotAudio=useRef<AudioContext|null>(null);
+ useEffect(()=>()=>{void shotAudio.current?.close();shotAudio.current=null},[]);
+ const playShotSound=()=>{
+  try{
+   const audio=shotAudio.current??new AudioContext();
+   shotAudio.current=audio;
+   if(audio.state==="suspended")void audio.resume();
+   const t=audio.currentTime,osc=audio.createOscillator(),vol=audio.createGain();
+   osc.type="sawtooth";osc.frequency.setValueAtTime(680,t);
+   osc.frequency.exponentialRampToValueAtTime(120,t+.15);
+   vol.gain.setValueAtTime(.07,t);vol.gain.exponentialRampToValueAtTime(.001,t+.16);
+   osc.connect(vol);vol.connect(audio.destination);
+   osc.start(t);osc.stop(t+.165);
+  }catch{ /* browser audio restrictions must never block shooting */ }
+ };
+ const showShotFx=(x:number,y:number,z:number,kind:"muzzle"|"impact"|"break")=>{
+  shotFx.current.push({x,y,z,kind,at:performance.now(),seed:shotFx.current.length%23});
+  if(shotFx.current.length>32)shotFx.current.splice(0,shotFx.current.length-32);
+ }; const lookPitch=useRef(0); const shootingPoseUntil=useRef(0);
  const recentDamage=useRef<{kind:"animal"|"blaster";at:number}[]>([]); const animalContact=useRef<Map<number,number>>(new Map()); const knockdownUntil=useRef(0); const damagedStructures=useRef<Map<string,number>>(new Map()); const structureHits=useRef<Map<string,{count:number;until:number}>>(new Map()); const BREAK_REPAIR_MS=300000; const lastShot=useRef(0); const autoFireTimer=useRef<ReturnType<typeof setInterval>|null>(null); const autoFirePointer=useRef<number|null>(null); const [downed,setDowned]=useState(false);
  const [meetingSeat,setMeetingSeat]=useState<number|null>(null); const meetingCamera=useRef({angle:0.65,distance:23,height:11}); const [selectedCouncilPlayer,setSelectedCouncilPlayer]=useState<string|null>(null); const meetingSeatRef=useRef<number|null>(null); const [meetingGesture,setMeetingGesture]=useState<"rest"|"hand"|"lean">("rest"); const [councilMembers,setCouncilMembers]=useState<Record<string,{name:string;gesture:string;joined:number}>>({}); const [councilChat,setCouncilChat]=useState<Array<{id:string;sender:string;text:string}>>([]); const [councilDraft,setCouncilDraft]=useState(""); const [councilChatOpen,setCouncilChatOpen]=useState(false); const [councilPanelOpen,setCouncilPanelOpen]=useState(false); const councilJoined=useRef(false); const meetingGestureRef=useRef<"rest"|"hand"|"lean">("rest"); const [combatShop,setCombatShop]=useState(false); const [nearMainStreetShop,setNearMainStreetShop]=useState(false); useEffect(()=>{const timer=setInterval(()=>{const p=local.current;setNearMainStreetShop(!jurassicWorldRef.current&&!futureWorldRef.current&&!propheticWorldRef.current&&Math.hypot(p.x-20,p.z+590)<35)},450);return()=>clearInterval(timer)},[]); const [storeTab,setStoreTab]=useState<"store"|"loadout">("store"); const [boostLevel,setBoostLevel]=useState(1);const [combatXp,setCombatXp]=useState(5000);const [weapon,setWeapon]=useState("pulse");const [shield,setShield]=useState(false);const [shieldLevel,setShieldLevel]=useState(1);const [blasterLevel,setBlasterLevel]=useState(1);const [gameSettingsOpen,setGameSettingsOpen]=useState(false); const [chatAutoVisible,setChatAutoVisible]=useState(false); const chatAutoTimer=useRef<ReturnType<typeof setTimeout>|null>(null); const [chatClosing,setChatClosing]=useState(false); const showIncomingChat=useCallback(()=>{setChatClosing(false);setChatAutoVisible(true);if(chatAutoTimer.current)clearTimeout(chatAutoTimer.current);chatAutoTimer.current=setTimeout(()=>{setChatClosing(true);chatAutoTimer.current=setTimeout(()=>{setChatAutoVisible(false);setChatClosing(false)},350)},3000)},[]); useEffect(()=>()=>{if(chatAutoTimer.current)clearTimeout(chatAutoTimer.current)},[]);
  const [prayerMenuOpen,setPrayerMenuOpen]=useState(false);
@@ -81,7 +176,7 @@ export default function SharedGameLobby(){
  const nearNabawi=local.current.world==="Time of Muhammad ﷺ"&&Math.hypot(local.current.x,local.current.z+475)<125;
  const togglePrayerPosture=(pose:"ruku"|"sujud"|"sitting")=>setPrayerPosture(current=>current===pose?null:pose);
  const [ownedWeapons,setOwnedWeapons]=useState<string[]>(["pulse"]);
- const fireShot=()=>{if(propheticWorldRef.current&&Math.hypot(local.current.x,local.current.z+475)<125)return;const now=performance.now();if(now-lastShot.current<380||now<knockdownUntil.current)return;lastShot.current=now;shootingPoseUntil.current=now+450;const p=local.current;const power=weapon==="titan"?4:weapon==="nova"||blasterLevel>=2?2:1;const shot={id:p.id+"-"+Math.floor(now),owner:p.id,x:p.x+Math.sin(p.yaw)*.7+Math.cos(p.yaw)*.62,y:p.y+1.75,z:p.z+Math.cos(p.yaw)*.7-Math.sin(p.yaw)*.62,vx:Math.sin(p.yaw)*Math.cos(lookPitch.current)*(weapon==="titan"?165:weapon==="nova"?120:90),vy:Math.sin(lookPitch.current)*(weapon==="titan"?165:weapon==="nova"?120:90),vz:Math.cos(p.yaw)*Math.cos(lookPitch.current)*(weapon==="titan"?165:weapon==="nova"?120:90),life:1.7,power};projectiles.current.push(shot);void combatChannel.current?.send({type:"broadcast",event:"shot",payload:shot});};
+ const fireShot=()=>{if((propheticWorldRef.current&&Math.hypot(local.current.x,local.current.z+475)<125)||(!propheticWorldRef.current&&!futureWorldRef.current&&!jurassicWorldRef.current&&Math.hypot(local.current.x-NABAWI_CENTER.x,local.current.z-NABAWI_CENTER.z)<69))return;const now=performance.now();if(now-lastShot.current<380||now<knockdownUntil.current)return;lastShot.current=now;shootingPoseUntil.current=now+450;const p=local.current;const power=weapon==="titan"?4:weapon==="nova"||blasterLevel>=2?2:1;const shot={id:p.id+"-"+Math.floor(now),owner:p.id,x:p.x+Math.sin(p.yaw)*.7+Math.cos(p.yaw)*.62,y:p.y+1.75,z:p.z+Math.cos(p.yaw)*.7-Math.sin(p.yaw)*.62,vx:Math.sin(p.yaw)*Math.cos(lookPitch.current)*(weapon==="titan"?165:weapon==="nova"?120:90),vy:Math.sin(lookPitch.current)*(weapon==="titan"?165:weapon==="nova"?120:90),vz:Math.cos(p.yaw)*Math.cos(lookPitch.current)*(weapon==="titan"?165:weapon==="nova"?120:90),life:1.7,power};projectiles.current.push(shot);showShotFx(shot.x,shot.y,shot.z,"muzzle");playShotSound();void combatChannel.current?.send({type:"broadcast",event:"shot",payload:shot});};
  const stopAutoFire=()=>{if(autoFireTimer.current!==null){clearInterval(autoFireTimer.current);autoFireTimer.current=null;}autoFirePointer.current=null;};
  useEffect(()=>()=>{if(autoFireTimer.current!==null)clearInterval(autoFireTimer.current)},[]);
  const [worldMapOpen,setWorldMapOpen]=useState(false);
@@ -119,6 +214,27 @@ export default function SharedGameLobby(){
   setHint("↩ Returned from Future City to the shared 1Muslim Games lobby.");
  };
  const [live,setLive]=useState<Live|null>(null),[liveError,setLiveError]=useState(false),[picker,setPicker]=useState(false),[worldMessage,setWorldMessage]=useState("");
+ const [portalTransition,setPortalTransition]=useState<null|{name:string;phase:"depart"|"arrive"}>(null);
+ const portalTimers=useRef<Array<ReturnType<typeof setTimeout>>>([]);
+ const portalLockUntil=useRef(0);
+ useEffect(()=>()=>{for(const timer of portalTimers.current)clearTimeout(timer);portalTimers.current=[]},[]);
+ const travelWorld=(world:typeof WORLDS[number])=>{
+  if(!WORLD_TRAVEL[world].available)return;
+  setPicker(false);portalLockUntil.current=performance.now()+3400;
+  setPortalTransition({name:WORLD_TRAVEL[world].label,phase:"depart"});
+  portalTimers.current.push(setTimeout(()=>{
+   // Keep all the existing world renderers and their saved geometry.
+   if(world==="Today"){
+    if(futureWorldRef.current)exitFutureWorld();
+    else if(jurassicWorldRef.current)exitJurassicWorld();
+    else if(propheticWorldRef.current)exitPropheticWorld();
+   }else if(world==="Future")enterFutureWorld();
+   else if(world==="Jurassic")enterJurassicWorld();
+   else if(world==="Time of Muhammad ﷺ")enterPropheticWorld();
+   setPortalTransition({name:WORLD_TRAVEL[world].label,phase:"arrive"});
+   portalTimers.current.push(setTimeout(()=>setPortalTransition(null),1050));
+  },720));
+ };
  const [error,setError]=useState(""),[hint,setHint]=useState("Explore the market road toward the portal; sky villages float beyond the city.");
  const [showInfo,setShowInfo]=useState(true);
 
@@ -129,6 +245,10 @@ export default function SharedGameLobby(){
  const [stickPosition,setStickPosition]=useState({x:0,y:0});
  const stickPointer=useRef<number|null>(null);
  const analogMovement=useRef({x:0,y:0});
+ const embeddedAnalogActive=useRef(false);
+ // The embedded photo canvas owns touch flight and its hover/controlled-descent state.
+ // Never change the normal full-page game's movement or touch grammar.
+ const embeddedFlightDescending=useRef(false);
  const moveStick=(e:React.PointerEvent<HTMLDivElement>)=>{if(stickPointer.current!==e.pointerId)return;const b=e.currentTarget.getBoundingClientRect();const x=Math.max(-1,Math.min(1,(e.clientX-(b.left+b.width/2))/(b.width*.36)));const y=Math.max(-1,Math.min(1,(e.clientY-(b.top+b.height/2))/(b.height*.36)));const length=Math.hypot(x,y);const nx=length>1?x/length:x,ny=length>1?y/length:y;setStickPosition({x:nx,y:ny});analogMovement.current={x:nx,y:ny};keys.current.w=ny<-.22;keys.current.s=ny>.22;keys.current.a=nx<-.22;keys.current.d=nx>.22;};
  const releaseStick=(e:React.PointerEvent<HTMLDivElement>)=>{if(stickPointer.current!==e.pointerId)return;stickPointer.current=null;analogMovement.current={x:0,y:0};setStickPosition({x:0,y:0});for(const k of ["w","a","s","d"])keys.current[k]=false;try{e.currentTarget.releasePointerCapture(e.pointerId)}catch{}};
  const setKey=(k:string,on:boolean)=>{keys.current[k]=on};
@@ -164,6 +284,38 @@ export default function SharedGameLobby(){
  const startShipMedia=async(kind:"camera"|"screen")=>{try{shipStream.current?.getTracks().forEach(t=>t.stop());const stream=kind==="camera"?await navigator.mediaDevices.getUserMedia({video:true,audio:false}):await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});shipStream.current=stream;if(shipRoom.current){if(kind==="camera"){await shipRoom.current.localParticipant.setCameraEnabled(true);}else{await shipRoom.current.localParticipant.setScreenShareEnabled(true);}}setShipMedia(true);setShipCamera(kind==="camera");if(shipVideo.current){shipVideo.current.srcObject=stream;void shipVideo.current.play().catch(()=>{});}stream.getVideoTracks()[0]?.addEventListener("ended",()=>{setShipMedia(false);setShipCamera(false);shipStream.current=null;});}catch{setHint("Camera or screen sharing permission was not granted.");}};
  const togglePlane=()=>{const p=local.current;if(plane.current.active){plane.current.active=false;plane.current.speed=0;setPiloting(false);p.flying=false;setFlying(false);setHint("You exited the aircraft.");return;}if(Math.hypot(p.x-110,p.z+345)>19||p.y>8){setHint("Approach the aircraft at the airport runway to board.");return;}plane.current.active=true;plane.current.speed=0;p.x=110;p.z=-345;p.y=3;p.yaw=Math.PI/2;p.flying=true;setFlying(true);setPiloting(true);setHint("Aircraft boarded! W/▲ accelerate, S/▼ brake, A/D steer, SPACE climb, C descend, E exit.");};
  const toggleFly=useCallback(()=>{if(moonModeRef.current.walking){setHint("🌕 Lunar exploration uses walking and low-gravity jumps.");return;}const p=local.current;p.flying=!p.flying;setFlying(p.flying);if(p.flying){flightPose.current.takeoff=performance.now();p.y=Math.max(p.y,terrain(p.x,p.z)+1.3)}else flightPose.current.landing=performance.now()},[]);
+
+ // Only the HudHud embedded view listens to the new external action controls.
+ // The normal full-size game keeps all its existing controls and game behavior.
+ useEffect(()=>{
+  if(!embedded)return;
+  const control=(event:Event)=>{
+   const payload=(event as CustomEvent<HudHudGameControl>).detail;
+   if(!payload)return;
+   if(payload.type==="key"){keys.current[payload.key]=payload.down;return;}
+   if(payload.type==="analog"){
+    embeddedAnalogActive.current=payload.active;
+    analogMovement.current={x:Math.max(-1,Math.min(1,payload.x)),y:Math.max(-1,Math.min(1,payload.y))};
+    return;
+   }
+   if(payload.action==="fly")toggleFly();
+   else if(payload.action==="boost")activateBoost();
+   else if(payload.action==="fire")fireShot();
+   else if(payload.action==="shield")setShield(value=>!value);
+   else if(payload.action==="hand"){const raised=emoteUntil.current===Infinity;setEmote(raised?"none":"hand");emoteUntil.current=raised?0:Infinity;}
+  };
+  const reset=()=>{
+   for(const key of ["w","a","s","d","Space","ascend","c"])keys.current[key]=false;
+   embeddedFlightDescending.current=false;
+   embeddedAnalogActive.current=false;
+   analogMovement.current={x:0,y:0};
+  };
+  const visibility=()=>{if(document.hidden)reset()};
+  window.addEventListener(HUDHUD_GAME_CONTROL_EVENT,control);
+  window.addEventListener("blur",reset);
+  document.addEventListener("visibilitychange",visibility);
+  return()=>{window.removeEventListener(HUDHUD_GAME_CONTROL_EVENT,control);window.removeEventListener("blur",reset);document.removeEventListener("visibilitychange",visibility);reset()};
+ },[embedded,toggleFly]);
  useEffect(()=>{try{const stored=localStorage.getItem("1muslim-game-suit");const s=validSuit(stored);suitRef.current=s;local.current.suit=s;setSuit(s)}catch{}},[]);
  useEffect(()=>{try{if(localStorage.getItem("1muslim-fly-gesture-seen-v1"))return;localStorage.setItem("1muslim-fly-gesture-seen-v1","1")}catch{}setShowFlyTutorial(true);const timer=window.setTimeout(()=>setShowFlyTutorial(false),3600);return()=>window.clearTimeout(timer)},[]);
  const changeSuit=(s:Suit)=>{setSuit(s);suitRef.current=s;local.current.suit=s;try{localStorage.setItem("1muslim-game-suit",s)}catch{}};
@@ -184,7 +336,7 @@ export default function SharedGameLobby(){
   channel.on("broadcast",{event:"council-chat"},({payload})=>{const p=payload as {id?:string;sender?:string;text?:string};if(!active||typeof p?.id!=="string"||typeof p.text!=="string"||typeof p.sender!=="string")return;const msg=p.text.trim().slice(0,300);if(!msg)return;setCouncilChat(old=>old.some(m=>m.id===p.id)?old:[...old.slice(-99),{id:p.id!,sender:p.sender!.slice(0,30),text:msg}]);});
   channel.on("broadcast",{event:"council-sync-request"},()=>{if(active&&meetingSeatRef.current!==null)void channel.send({type:"broadcast",event:"council-state",payload:{id,name:local.current.name||"Guest",gesture:meetingGestureRef.current,joined:true}})});
   channel.on("broadcast",{event:"lobby-chat"},({payload})=>{if(!active||!payload||typeof payload.id!=="string"||typeof payload.sender!=="string"||typeof payload.text!=="string")return;const msg=payload.text.trim().slice(0,300);if(!msg||msg.length>300||payload.id.length>120)return;const sender=payload.sender.slice(0,30);setLobbyChatMessages(a=>a.some(m=>m.id===payload.id)?a:[...a.filter(m=>m.time>=Date.now()-15*60*1000).slice(-149),{id:payload.id,sender,text:msg,time:Date.now(),mine:false}]);showIncomingChat();});
-  channel.on("broadcast",{event:"structure-break"},({payload})=>{const data=payload as {id?:string;until?:number;hits?:number};if(!active||!data||typeof data.id!=="string"||!/^prop-([0-9]|[1-7][0-9])$/.test(data.id)||typeof data.until!=="number")return;const expiry=Math.min(Date.now()+300000,Math.max(Date.now(),data.until));const hits=Math.max(1,Math.min(5,Math.floor(data.hits??5)));structureHits.current.set(data.id,{count:hits,until:expiry});if(hits>=5)damagedStructures.current.set(data.id,expiry);});
+  channel.on("broadcast",{event:"structure-break"},({payload})=>{const data=payload as {id?:string;until?:number;hits?:number};if(!active||!data||typeof data.id!=="string"||!(/^(?:prop-(?:[0-9]|[1-7][0-9])|building-(?:[0-9]|1[01]))$/).test(data.id)||typeof data.until!=="number")return;const expiry=Math.min(Date.now()+300000,Math.max(Date.now(),data.until));const hits=Math.max(1,Math.min(5,Math.floor(data.hits??5)));structureHits.current.set(data.id,{count:hits,until:expiry});if(hits>=5)damagedStructures.current.set(data.id,expiry);});
    channel.on("broadcast",{event:"shot"},({payload})=>{const s=payload as {id?:string;owner?:string;x?:number;y?:number;z?:number;vx?:number;vy?:number;vz?:number;life?:number;power?:number};if(!s||typeof s.id!=="string"||typeof s.owner!=="string"||![s.x,s.y,s.z,s.vx,s.vz].every(v=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<1000000))return;if(s.owner===local.current.id)return;projectiles.current.push({id:s.id,owner:s.owner,x:s.x!,y:s.y!,z:s.z!,vx:s.vx!,vy:typeof s.vy==="number"&&Number.isFinite(s.vy)?s.vy:0,vz:s.vz!,life:1.7,power:s.power===2?2:1});});
   channel.on("presence",{event:"sync"},sync).on("broadcast",{event:"move"},({payload})=>{if(!active||!payload||payload.id===id||typeof payload.id!=="string")return;const p=payload as Player;if(![p.x,p.y,p.z,p.yaw].every(v=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<10000))return;if(!peerRef.current.has(p.id))arrivals.current.set(p.id,performance.now());peerRef.current.set(p.id,{id:p.id,x:p.x,y:p.y,z:p.z,yaw:p.yaw,flying:!!p.flying,boost:!!p.boost,suit:validSuit(p.suit),world:typeof p.world==="string"?p.world:"Today",userId:typeof p.userId==="string"?p.userId:undefined,name:typeof p.name==="string"?p.name.slice(0,30):"Explorer",seen:performance.now()})});
   channel.subscribe(status=>{if(!active)return;setOnline(status==="SUBSCRIBED");if(status==="SUBSCRIBED")void channel.track({id,suit:suitRef.current,name:local.current.name,world:local.current.world||"Today"})});
@@ -194,10 +346,12 @@ export default function SharedGameLobby(){
  useEffect(()=>{
   const node=canvas.current;if(!node)return;
   let renderer:ReturnType<typeof makeRenderer>;
-  try{renderer=makeRenderer(node)}catch(e){setError(e instanceof Error?e.message:"WebGL initialization failed");return}
-  if(!renderer){setError("WebGL is unavailable on this device.");return}
-  const {gl,draw}=renderer;let frame=0,prev=performance.now(),velocity=0,wasNear=false,crashUntil=0;
+  try{renderer=makeRenderer(node)}catch(e){const message=e instanceof Error?e.message:"WebGL initialization failed";setError(message);sceneErrorCallback.current?.(message);return}
+  if(!renderer){const message="WebGL is unavailable on this device.";setError(message);sceneErrorCallback.current?.(message);return}
+  const {gl,draw,sphere,limb}=renderer;let frame=0,prev=performance.now(),velocity=0,wasNear=false,crashUntil=0;
   let chaseCamera:[number,number,number]|null=null;
+  const avatarSamples=new Map<string,{x:number;y:number;z:number;yaw:number;at:number;moving:number}>();
+  let firstGameFrameDrawn=false;
   const render=(now:number)=>{
    const dt=clamp((now-prev)/1000,0,.05);prev=now;
    const p=local.current,k=keys.current;
@@ -215,12 +369,26 @@ export default function SharedGameLobby(){
    for(const [id,until] of damagedStructures.current)if(Date.now()>=until)damagedStructures.current.delete(id);for(const [id,damage] of structureHits.current)if(Date.now()>=damage.until)structureHits.current.delete(id);
    for(const shot of projectiles.current){shot.x+=shot.vx*dt;shot.y+=(shot.vy??0)*dt;shot.z+=shot.vz*dt;shot.life-=dt;if(shot.owner!==p.id&&now>knockdownUntil.current&&Math.hypot(shot.x-p.x,shot.z-p.z)<1.3&&Math.abs(shot.y-(p.y+1.4))<2.2){shot.life=0;const incomingYaw=Math.atan2(-shot.vx,-shot.vz);const facingDifference=Math.atan2(Math.sin(incomingYaw-p.yaw),Math.cos(incomingYaw-p.yaw));const guarded=shield&&Math.abs(facingDifference)<=Math.PI*.3&&(shieldLevel>=2||shot.power<2);if(!guarded){damage("blaster");}else setHint("🛡️ Shield absorbed the shot.");}}
    projectiles.current=projectiles.current.filter(s=>s.life>0);
+    // Shared 5-hit damage, restored after five minutes. Only designated
+    // city training buildings can collapse, never a mosque or sacred site.
+    const hitArchitecture=(id:string,shot:{x:number;y:number;z:number;life:number;power:number})=>{
+     if(shot.life<=0)return;
+     shot.life=0;
+     const until=Date.now()+BREAK_REPAIR_MS;
+     const hits=Math.min(5,(structureHits.current.get(id)?.count??0)+(shot.power>=4?3:shot.power>=2?2:1));
+     structureHits.current.set(id,{count:hits,until});
+     if(hits>=5)damagedStructures.current.set(id,until);
+     showShotFx(shot.x,shot.y,shot.z,hits>=5?"break":"impact");
+     if(hits>=5)setHint("Training structure destroyed — rebuilding in five minutes.");
+     void combatChannel.current?.send({type:"broadcast",event:"structure-break",payload:{id,until,hits}});
+    };
+
    // Deterministic dangerous wildlife, shared by all clients without per-frame networking.
    if(!jurassicWorldRef.current&&!futureWorldRef.current&&!propheticWorldRef.current&&!moonModeRef.current.landed&&!ship.current.active&&meetingSeatRef.current===null&&p.y<terrain(p.x,p.z)+3){for(let i=0;i<30;i++){const ax=Math.sin(i*83.17)*650,az=Math.cos(i*41.83)*650;if(Math.hypot(p.x-ax,p.z-az)>2.8||now-(animalContact.current.get(i)??0)<1200)continue;animalContact.current.set(i,now);damage("animal");break;}}
 
    if(downed&&now>=knockdownUntil.current)setDowned(false);
    for(const [identity,el] of voiceTracks.current){const peer=Array.from(peerRef.current.values()).find(other=>other.userId===identity&&now-other.seen<12000&&(other.world||"Today")===(p.world||"Today"));const feet=peer?distance(p,peer)*3.28084:Infinity;el.volume=audioRoomLocked?1:feet<=200?1:feet<=300?1-(feet-200)*.005:feet<=400?.5-(feet-300)*.005:0;}
-   const stick=stickPointer.current!==null?analogMovement.current:null;
+   const stick=stickPointer.current!==null||(embedded&&embeddedAnalogActive.current)?analogMovement.current:null;
    const moving=now<knockdownUntil.current?0:stick?-stick.y:Number(!!(k.w||k.ArrowUp))-Number(!!(k.s||k.ArrowDown));
    const strafing=now<knockdownUntil.current?0:stick?-stick.x:Number(!!(k.a||k.ArrowLeft))-Number(!!(k.d||k.ArrowRight));
    const lunar=moonModeRef.current.walking;
@@ -263,7 +431,7 @@ export default function SharedGameLobby(){
    if(!futureWorldRef.current&&!jurassicWorldRef.current){
    // Destructible plaza props are solid until hit; the same objects restore after five minutes.
    for(let i=0;i<80;i++){const x=12+(i%20)*5,z=(Math.floor(i/20)-1.5)*24;const id="prop-"+i;if(damagedStructures.current.has(id))continue;solids.push({x,z,hx:1.35,hz:1.35,bottom:0,top:2.7});}
-   for(let i=0;i<80;i++){const x=12+(i%20)*5,z=(Math.floor(i/20)-1.5)*24;const id="prop-"+i;if(damagedStructures.current.has(id))continue;for(const shot of projectiles.current){if(shot.life<=0||Math.abs(shot.x-x)>1.6||Math.abs(shot.z-z)>1.6||shot.y>3.5)continue;shot.life=0;const until=Date.now()+BREAK_REPAIR_MS;const hits=Math.min(5,(structureHits.current.get(id)?.count??0)+(shot.power>=4?3:shot.power>=2?2:1));structureHits.current.set(id,{count:hits,until});if(hits>=5)damagedStructures.current.set(id,until);void combatChannel.current?.send({type:"broadcast",event:"structure-break",payload:{id,until,hits}});break;}}
+   for(let i=0;i<80;i++){const x=12+(i%20)*5,z=(Math.floor(i/20)-1.5)*24;const id="prop-"+i;if(damagedStructures.current.has(id))continue;for(const shot of projectiles.current){if(shot.life<=0||Math.abs(shot.x-x)>1.6||Math.abs(shot.z-z)>1.6||shot.y>3.5)continue;hitArchitecture(id,shot);break;}}
  for(const z of [-49,49])solids.push({x:161,z,hx:29,hz:3,bottom:0,top:17});solids.push({x:189,z:0,hx:3,hz:52,bottom:0,top:17});for(const z of [-35,35])solids.push({x:133,z,hx:3,hz:15,bottom:0,top:17});
    for(let x=5;x<85;x+=14)for(const side of [-1,1]){
      const z=side*15,height=5+(Math.floor(x/14)%3)*2;
@@ -273,8 +441,27 @@ export default function SharedGameLobby(){
    for(let x=235;x<=285;x+=12)for(const side of [-1,1])solids.push({x,z:side*5.5,hx:6.1,hz:.48,bottom:0,top:6.1});
    for(let x=1090;x<=1140;x+=12)for(const side of [-1,1])solids.push({x,z:side*5.5,hx:6.1,hz:.48,bottom:25,top:31.1});
    for(const x of [1155,1174,1190])for(const z of [-13,13])solids.push({x,z,hx:3.1,hz:1.8,bottom:25,top:27.6});
-   // Satellite district buildings: mirror the actual rendered footprints, including ground-floor walls.
-   for(let i=0;i<46;i++){const row=Math.floor(i/8),col=i%8,x=-90+col*27,z=-625-row*42,h=7+((i*13)%19);solids.push({x,z,hx:7,hz:8,bottom:terrain(x,z)-.5,top:h+.55});}
+   // Mosque perimeter collision follows each real opening; side roofs allow safe landing.
+    // The sacred landmark has no destructible targets in any gameplay mode.
+    if(!propheticWorldRef.current)for(const solid of NABAWI_SOLIDS)solids.push(solid);
+    // Satellite district buildings: mirror the actual rendered footprints, including ground-floor walls.
+   for(let i=0;i<46;i++){
+     const row=Math.floor(i/8),col=i%8,x=-90+col*27,z=-625-row*42,h=7+((i*13)%19);
+     if(i<12&&damagedStructures.current.has("building-"+i))continue;
+     solids.push({x,z,hx:7,hz:8,bottom:terrain(x,z)-.5,top:h+.55});
+    }
+    // Dedicated city structures: projectiles break walls and their real
+    // collision volumes; 5 hits collapse them, repair in 5 minutes.
+    if(!propheticWorldRef.current)for(let i=0;i<12;i++){
+     const row=Math.floor(i/8),col=i%8,x=-90+col*27,z=-625-row*42,h=7+((i*13)%19);
+     const id="building-"+i;
+     if(damagedStructures.current.has(id))continue;
+     for(const shot of projectiles.current){
+      if(shot.life<=0||Math.abs(shot.x-x)>7.5||Math.abs(shot.z-z)>8.6||
+       shot.y<0||shot.y>h+1)continue;
+      hitArchitecture(id,shot);break;
+     }
+    }
    // Outer avenue mountain walls and elevated ridges are physical rather than decorative.
    for(let n=0;n<25;n++){const z=-620-n*34;for(const side of [-1,1]){const x=side*(110+n*6),height=18+Math.abs(Math.sin(n*2.3))*37;solids.push({x,z,hx:26,hz:24,bottom:-1,top:height});}}
    // Trees, trunks and arena occupy real world volumes.
@@ -326,13 +513,38 @@ export default function SharedGameLobby(){
      velocity-=2.83*dt;
      p.y=Math.max(0,p.y+velocity*dt);
      if(p.y<=0&&velocity<0)velocity=0;
-   }else if(p.flying){const ascend=!!(k.Space||k.ascend);const descend=!!k.c;velocity=clamp(velocity+(ascend?(p.y>85?19.5:13):descend?-19:-5)*dt,-22,p.y>85?10.5:7);p.y=clamp(p.y+velocity*dt,floor,170);if(p.y<=floor+.03){if(velocity< -11){crashUntil=now+1300;setCrashed(true)}p.y=floor;p.flying=false;setFlying(false);flightPose.current.landing=now;velocity=0}}
+   }else if(p.flying){
+    if(embedded){
+     // Holding climbs; release immediately zeroes vertical speed and truly hovers.
+     // Quick tap and quick double-tap both use the SAME steady descent speed.
+     // Ground collision ends flight normally; high altitude never respawns.
+     const ascend=!!(k.Space||k.ascend);
+     const descend=embeddedFlightDescending.current||!!k.c;
+     velocity=gameFlightVerticalSpeed(ascend,descend,p.y);
+     p.y=clamp(p.y+velocity*dt,floor,1200);
+     if(p.y<=floor+.03&&velocity<0){
+      p.y=floor;p.flying=false;setFlying(false);flightPose.current.landing=now;
+      embeddedFlightDescending.current=false;velocity=0;
+     }
+    }else{
+     const ascend=!!(k.Space||k.ascend),descend=!!k.c;
+     velocity=clamp(velocity+(ascend?(p.y>85?19.5:13):descend?-19:-5)*dt,-22,p.y>85?10.5:7);
+     p.y=clamp(p.y+velocity*dt,floor,170);
+     if(p.y<=floor+.03){if(velocity< -11){crashUntil=now+1300;setCrashed(true)}p.y=floor;p.flying=false;setFlying(false);flightPose.current.landing=now;velocity=0}
+    }
+   }
    else{if(crashUntil&&now>crashUntil){crashUntil=0;setCrashed(false)}velocity-=17*dt;if(k.Space&&p.y<=floor+.07){velocity=7.2;k.Space=false}p.y+=velocity*dt;if(p.y<floor){p.y=floor;velocity=0}}
-   if(!lunar&&!ship.current.active&&!plane.current.active&&!eva&&p.flying&&p.y>=169.8){if(spaceEdgeSince.current===null){spaceEdgeSince.current=now;setSpaceEdgeWarning(true);setHint("⚠️ EDGE OF SPACE — return below the boundary within 2 seconds!");}else if(now-spaceEdgeSince.current>=2000){p.x=0;p.z=0;p.y=Math.max(terrain(0,0),0)+2;p.flying=false;velocity=0;boostUntil.current=0;spaceEdgeSince.current=null;setSpaceEdgeWarning(false);setFlying(false);setHint("🌍 Space boundary reached. Respawned safely.");}}else if(spaceEdgeSince.current!==null){spaceEdgeSince.current=null;setSpaceEdgeWarning(false);}
+   if(!embedded&&!lunar&&!ship.current.active&&!plane.current.active&&!eva&&p.flying&&p.y>=169.8){if(spaceEdgeSince.current===null){spaceEdgeSince.current=now;setSpaceEdgeWarning(true);setHint("⚠️ EDGE OF SPACE — return below the boundary within 2 seconds!");}else if(now-spaceEdgeSince.current>=2000){p.x=0;p.z=0;p.y=Math.max(terrain(0,0),0)+2;p.flying=false;velocity=0;boostUntil.current=0;spaceEdgeSince.current=null;setSpaceEdgeWarning(false);setFlying(false);setHint("🌍 Space boundary reached. Respawned safely.");}}else if(spaceEdgeSince.current!==null){spaceEdgeSince.current=null;setSpaceEdgeWarning(false);}
    const nearest=futureWorldRef.current||propheticWorldRef.current||lunar||ship.current.inSpace||plane.current.active?null:distance(p,{x:155,z:-27})<23?"ship":distance(p,{x:110,z:-345})<19?"plane":distance(p,{x:155,z:-27})<30?"helicopter":distance(p,{x:15,z:7.5})<13?"car":null;
    if(nearVehicle!==nearest)setNearVehicle(nearest);
    const nearWorker=!futureWorldRef.current&&!propheticWorldRef.current&&!lunar&&distance(p,{x:152,z:0})<5;if(nearWorker&&!workerNotice.current){workerNotice.current=true;setWorkerMessage(true)}if(!nearWorker)workerNotice.current=false;
-   const near=!futureWorldRef.current&&!propheticWorldRef.current&&!lunar&&distance(p,{x:95,z:0})<5;if(near&&!wasNear)setPicker(true);wasNear=near;
+   const inMainPortal=!futureWorldRef.current&&!propheticWorldRef.current&&!jurassicWorldRef.current&&!lunar&&distance(p,{x:95,z:0})<4.8;
+   const inFuturePortal=futureWorldRef.current&&distance(p,FUTURE_PORTAL)<5.6;
+   const inJurassicPortal=jurassicWorldRef.current&&distance(p,{x:24,z:0})<5.6;
+   const inMakkahPortal=propheticWorldRef.current&&distance(p,{x:28,z:115})<5.6;
+   const near=inMainPortal||inFuturePortal||inJurassicPortal||inMakkahPortal;
+   if(near&&!wasNear&&now>portalLockUntil.current&&!portalTransition)setPicker(true);
+   wasNear=near;
    const w=node.clientWidth,h=node.clientHeight,dpr=Math.min(window.devicePixelRatio||1,1.5);
    if(w>0&&h>0){const rw=Math.floor(w*dpr),rh=Math.floor(h*dpr);if(node.width!==rw||node.height!==rh){node.width=rw;node.height=rh;gl.viewport(0,0,rw,rh)}
     // Shared 6-hour world clock: four hours daylight, two hours night.
@@ -407,7 +619,7 @@ export default function SharedGameLobby(){
     if(atmosphere<.97){const opacity=(1-atmosphere)*.7;for(let i=0;i<56;i++){const cx=155+Math.sin(i*12.9898)*((i%9)*135+140),cz=-27+Math.cos(i*8.321)*((i%11)*150+120),cy=175+Math.sin(i*3.1)*48;for(let j=0;j<3;j++){draw(vp,cx+Math.sin(j*2.3+i)*45,cy+j*9,cz+Math.cos(j*3.7+i)*55,95-j*15,18+j*6,60+j*12,[.94,.97,1],opacity);}}}
     if(ship.current.active){for(let j=1;j<=6;j++){const d=j*1600;draw(vp,ship.current.x+Math.sin(ship.current.heading)*d,ship.current.y+90,ship.current.z+Math.cos(ship.current.heading)*d,24+j*3,75+j*8,24+j*3,[1,.82,.28],.9);}}
     if(ship.current.inSpace){const elapsed=(now-ship.current.launchedAt)/1000,md=Math.max(110,110000-elapsed*5500),mx=p.x+Math.sin(ship.current.heading)*md,mz=p.z+Math.cos(ship.current.heading)*md;for(let i=0;i<22;i++){const a=i*2.39996,rr=120+((i*71)%1150);draw(vp,mx+Math.cos(a)*rr,p.y+420+Math.sin(a*1.8)*rr,mz-500+Math.sin(a)*120,75+i%5*17,14,75+i%5*17,[.48,.51,.57]);}const sd=Math.max(1800,220000-elapsed*5500),sx=p.x+Math.sin(ship.current.heading)*sd,sz=p.z+Math.cos(ship.current.heading)*sd;for(let i=0;i<16;i++){const a=i*Math.PI/8;draw(vp,sx+Math.cos(a)*5200,p.y+1800+Math.sin(a)*5200,sz,1300,800,1300,[1,.58,.12],.48);}}
-    for(const shot of projectiles.current){draw(vp,shot.x,shot.y,shot.z,.35,.35,.35,shot.power===2?[1,.35,.9]:[.18,1,.75]);draw(vp,shot.x-shot.vx*.014,shot.y,shot.z-shot.vz*.014,.17,.17,.17,[.8,1,.7],.55);}
+    // Projectile and impact FX render after world switch so all destinations show them.
     // Project the permanent BeltBoyz photo onto the table center in council view.
     const centerpiece=councilCenterpiece.current;
     if(centerpiece){const point=project(vp,[-125,46.3,-120],w,h);const nearCouncil=Math.hypot(p.x+125,p.y-46,p.z+120)<150;
@@ -429,7 +641,25 @@ export default function SharedGameLobby(){
     for(let n=0;n<25;n++){const z=-620-n*34;for(const side of [-1,1]){const x=side*(110+n*6);const height=18+Math.abs(Math.sin(n*2.3))*37;draw(vp,x,height/2-1,z,52,height,48,[.36,.42,.4]);draw(vp,x,height*.77,z,28,height*.45,30,[.65,.68,.65]);}}
     for(let n=0;n<9;n++){const z=-890-n*12;for(const side of [-1,1])draw(vp,side*15,5,z,7,10,4,[.48,.52,.49]);draw(vp,0,10,z,38,2,6,[.51,.55,.51]);}
     // HudHud: populated satellite district, neighborhood park, basketball courts and arena.
-    for(let i=0;i<46;i++){const row=Math.floor(i/8),col=i%8,x=-90+col*27,z=-625-row*42;const h=7+((i*13)%19);draw(vp,x,h/2,z,14,h,16,i%3===0?[.17,.36,.34]:[.57,.59,.53]);draw(vp,x,h+.3,z,15,.5,17,[.82,.7,.36]);for(let floor=2;floor<h;floor+=4)draw(vp,x,h-floor,z+8.1,9,.65,.1,[.92,.78,.42],.8);}
+    for(let i=0;i<46;i++){
+      const row=Math.floor(i/8),col=i%8,x=-90+col*27,z=-625-row*42,h=7+((i*13)%19);
+      const id="building-"+i,collapsed=i<12&&damagedStructures.current.has(id);
+      if(Math.hypot(p.x-x,p.z-z)>380)continue; // mobile nearby rendering
+      if(collapsed){
+       for(let piece=0;piece<9;piece++){
+        const ox=((piece*13)%17)-8,oz=((piece*7)%19)-9;
+        draw(vp,x+ox,.3+(piece%3)*.13,z+oz,2.1+(piece%3),.55,2.7,[.42,.45,.43],.94,piece*.42);
+       }
+       continue;
+      }
+      const hits=structureHits.current.get(id)?.count??0;
+      draw(vp,x,h/2,z,14,h,16,
+       i%3===0?[.17+hits*.025,.36-hits*.035,.34]:[.57-hits*.055,.59-hits*.045,.53-hits*.04]);
+      draw(vp,x,h+.3,z,15,.5,17,[.82,.7,.36]);
+      for(let floor=2;floor<h;floor+=4)draw(vp,x,h-floor,z+8.1,9,.65,.1,[.92,.78,.42],.8);
+      if(i<12&&hits>0)for(let crack=0;crack<hits;crack++)
+       draw(vp,x-6.7+(crack%4)*3.3,h*.55,z+8.12,.18,h*.6,.15,[.12,.15,.16]);
+     }
     for(let i=0;i<75;i++){const x=-180+(i*47)%365,z=-580-(i*31)%380;draw(vp,x,.15,z,2.5,.3,2.5,[.21,.56,.22]);draw(vp,x,2.3,z,.65,4.4,.65,[.35,.27,.17]);draw(vp,x,5.3,z,4.5,5,4.5,[.13,.42,.24]);}
     for(let court=0;court<2;court++){const x=65+court*43,z=-700;draw(vp,x,.07,z,30,.15,17,[.13,.48,.45]);draw(vp,x,.17,z,28,.025,.22,[.94,.89,.75]);for(const side of [-1,1]){draw(vp,x+side*13,3,z,.3,6,.3,[.84,.84,.83]);draw(vp,x+side*13,6,z,2.8,1.9,.2,[.92,.92,.89]);}}
     draw(vp,180,5,-780,96,10,78,[.23,.32,.39]);draw(vp,180,12,-780,83,5,66,[.76,.68,.38]);draw(vp,180,16,-780,67,3,48,[.17,.41,.36]);draw(vp,180,19,-780,48,.6,29,[.28,.48,.39]);
@@ -968,16 +1198,27 @@ export default function SharedGameLobby(){
     // Meeting stage at the far end of the corridor.
     draw(vp,-125,46,-144,19,2,5,[.48,.31,.2]);draw(vp,-125,49,-147,18,5,.5,[.13,.56,.48]);
     for(let i=0;i<8;i++){const x=-134+(i%4)*6,z=-129+Math.floor(i/4)*9;draw(vp,x,46,z,2,2,2,[.63,.52,.32]);}
-    // Monumental Masjid an-Nabawi-inspired landmark, facing the portal approach.
-    // Wide forecourt and open central entrance; preserve respectful sacred architecture.
-    const mx=163;
-    draw(vp,mx,.08,0,78,.16,124,[.75,.73,.59]);
-    for(const z of [-51,51]){draw(vp,mx,10,z,62,20,5,[.85,.83,.71]);draw(vp,mx,21,z,65,2,7,[.84,.68,.35]);}
-    draw(vp,mx+29,10,0,6,20,106,[.85,.83,.72]);
-    for(const z of [-51,-39,-27,-15,15,27,39,51]){if(Math.abs(z)<17)continue;draw(vp,mx-29,10,z,5,20,9,[.86,.83,.72]);draw(vp,mx-32,16,z,1,8,5,[.26,.5,.42]);}
-    for(let x=142;x<=182;x+=13)for(let z=-34;z<=34;z+=17){draw(vp,x,18,z,9,2,11,[.88,.84,.69]);for(let level=0;level<4;level++)draw(vp,x,20+level*2,z,9-level*1.8,1.4,11-level*2.1,[.18+level*.045,.44+level*.03,.34+level*.025]);draw(vp,x,28,z,.4,3,.4,[.86,.69,.32]);}
-    for(const x of [126,200])for(const z of [-57,57]){draw(vp,x,27,z,5,54,5,[.87,.85,.75]);for(const y of [13,28,43,55])draw(vp,x,y,z,9,1.4,9,[.82,.69,.36]);draw(vp,x,59,z,3,10,3,[.86,.86,.75]);draw(vp,x,65,z,5,1.5,5,[.82,.67,.32]);draw(vp,x,70,z,.55,10,.55,[.89,.73,.32]);}
-    for(const z of [-44,44])draw(vp,119,.5,z,35,.7,1,[.79,.69,.45]);
+    // Modern Masjid an-Nabawi-inspired landmark: six navigable gate approaches,
+    // high-ceiling arcades, green dome, white light and bright open sky.
+    // Same footprint is used for actual wall/roof collision without blocking gates.
+    drawNabawiLandmark(
+     (x,y,z,sx,sy,sz,c,a=1,rot=0)=>draw(vp,x,y,z,sx,sy,sz,c,a,rot),
+     (x,y,z,sx,sy,sz,c,a=1)=>sphere(vp,x,y,z,sx,sy,sz,c,a),
+     p.x,p.z,now
+    );
+    // Premium depth / vortex: the original portal remains fully navigable.
+    // Softly animated rings read clearly in daylight without flashing.
+    if(Math.hypot(p.x-95,p.z)<180)for(let i=0;i<28;i++){
+     const angle=i*Math.PI*2/28+now*.00035;
+     const radius=4.55+.45*Math.sin(now*.001+i*.8);
+     sphere(vp,95+.16*Math.sin(angle),3.5+Math.sin(angle)*radius,
+      Math.cos(angle)*radius,.55,.55,.55,
+      i%2?[.29,.94,.83]:[.96,.8,.4],.67);
+     if(i%4===0){
+      sphere(vp,95+.75*Math.sin(angle*2),3.5+Math.sin(angle+1)*radius*.8,
+       Math.cos(angle+1)*radius*.8,.28,.28,.28,[1,1,.93],.9);
+     }
+    }
     // Portal: glowing arch with a translucent doorway and depth.
     for(let i=0;i<17;i++){const a=i*Math.PI/16;draw(vp,95,2.8+Math.sin(a)*4.1,Math.cos(a)*4.1,.85,.85,.75,[.19,.79,.66],1,-a)}
     draw(vp,95,2.8,0,.2,6.3,7.1,[.23,.85,.76],.28);
@@ -989,18 +1230,105 @@ export default function SharedGameLobby(){
     for(const y of [1.2,6.8])draw(vp,-18.3,y,0,.35,.2,9.4,[.65,.94,.83]);
     }
     }
-    // Avatar primitives: head, torso, arms, legs, glowing flight trails.
-    const avatar=(a:Player)=>{const c=SUIT_COLORS[a.suit];const praying=a.id===p.id&&propheticWorldRef.current&&Math.hypot(a.x,a.z+475)<125?prayerPosture:null;if(praying){const cs=Math.cos(a.yaw),sn=Math.sin(a.yaw),forward=(d:number)=>({x:a.x+sn*d,z:a.z+cs*d});const body=praying==="ruku"?{y:1.18,h:.56,forward:.34}:praying==="sujud"?{y:.53,h:.42,forward:.65}:{y:.72,h:.8,forward:0};const at=forward(body.forward);draw(vp,at.x,a.y+body.y,at.z,.83,body.h,.52,c,1,a.yaw);const head=forward(praying==="sujud"?1.1:praying==="ruku"?.83:.04);draw(vp,head.x,a.y+(praying==="sujud"?.27:praying==="ruku"?1.2:1.45),head.z,.5,.5,.5,c,1,a.yaw);for(const side of [-1,1]){const ox=cs*side*.28,oz=-sn*side*.28;const knee=forward(praying==="sujud"?.05:praying==="ruku"?-.05:-.2);draw(vp,knee.x+ox,a.y+.27,knee.z+oz,.3,.54,.38,c,1,a.yaw);const hands=forward(praying==="sujud"?.93:praying==="ruku"?.73:.28);draw(vp,hands.x+cs*side*.47,a.y+(praying==="sujud"?.18:praying==="ruku"?.88:.73),hands.z-sn*side*.47,.23,.35,.26,c,1,a.yaw)}return;}const self=a.id===p.id;const launch=self&&a.flying?clamp((now-flightPose.current.takeoff)/900,0,1):1;const land=self&&!a.flying?clamp((now-flightPose.current.landing)/1350,0,1):1;const crouch=self&&now<knockdownUntil.current?1.25:self&&!a.flying&&land<.5?(1-land*2)*.65:0;const lean=a.flying?(.15+.65*launch):0;const ay=a.y-crouch+(a.flying?0:.1*Math.sin(now*.006));draw(vp,a.x,ay+1.35,a.z,.8,1.1,.44,c,1,a.yaw+lean*.12);draw(vp,a.x+Math.sin(a.yaw)*lean*.25,ay+2.16+(!a.flying&&land<.8?.18*(1-land):0),a.z+Math.cos(a.yaw)*lean*.25,.52,.52,.52,c,1,a.yaw);const cs=Math.cos(a.yaw),sn=Math.sin(a.yaw);
-      for(const side of [-1,1]){const ox=cs*side*.61,oz=-sn*side*.61;const gesture=self&&now<emoteUntil.current?emote:"none";const firing=self&&now<shootingPoseUntil.current&&side===1;const lift=firing?0:a.flying?(.45+launch*.35):((gesture==="wave"||gesture==="hand")&&side===1?(gesture==="hand"?1.12:.65):gesture==="celebrate"?.65:gesture==="pose"&&side===1?.28:0);if(firing){draw(vp,a.x+ox+sn*.42,ay+1.75,a.z+oz+cs*.42,.27,.28,1.05,c,1,a.yaw);draw(vp,a.x+ox+sn*.83,ay+1.75,a.z+oz+cs*.83,.24,.25,.22,[.35,1,.76],1,a.yaw)}else draw(vp,a.x+ox+sn*lift*.3,ay+1.28+lift,a.z+oz+cs*lift*.3,.26,.94,.3,c,1,a.yaw);draw(vp,a.x+cs*side*.23,ay+.46,a.z-sn*side*.23,.31,.85,.35,c,1,a.yaw)}
-      if(a.flying){for(let i=0;i<7;i++){const tail=i*.7+1;draw(vp,a.x-sn*tail,ay+.4-i*.12,a.z-cs*tail,.13+i*.065,.11+i*.04,.13+i*.065,[.66,.92,1],.6-i*.06)}draw(vp,a.x+sn*.6,ay+1.4,a.z+cs*.6,.48,.2,.32,c,1,a.yaw)}};
+    // Shared high-altitude cumulus elsewhere in the playable worlds. Small,
+    // player-proximate clusters make the sky airy without a heavy particle system.
+    // Skip Moon/EVA/space; preserve original day/night and Future atmosphere.
+    if(!lunar&&!eva&&!ship.current.inSpace&&!ship.current.active&&p.y<950){
+     for(let cluster=0;cluster<6;cluster++){
+      const angle=cluster*2.399963;
+      const radius=85+(cluster%3)*46;
+      const drift=now*.000065*(cluster%2?1:-1);
+      const cx=p.x+Math.cos(angle)*radius+drift%30;
+      const cz=p.z+Math.sin(angle)*radius+drift%30;
+      const cy=Math.max(98,p.y+110)+(cluster%3)*14;
+      const tint=futureWorldRef.current?[.83,.92,1]:[.995,.998,1];
+      const opacity=futureWorldRef.current?.48:.7;
+      sphere(vp,cx,cy,cz,39,10,24,tint,opacity);
+      sphere(vp,cx+13,cy+4,cz+4,28,13,22,tint,opacity);
+      sphere(vp,cx-15,cy+1,cz-6,26,9,18,tint,opacity*.85);
+     }
+    }
+    // Every connected world has a visually marked, walk-through return portal.
+    // Players can switch connected universes without searching for old UI menus.
+    const exitGate=jurassicWorldRef.current?{x:24,z:0}:
+     propheticWorldRef.current?{x:28,z:115}:null;
+    if(exitGate&&distance(p,exitGate)<190){
+     const radius=4.3;
+     for(let q=0;q<28;q++){
+      const a=q*Math.PI*2/28+now*.00042;
+      sphere(vp,exitGate.x+Math.cos(a)*radius,3.7+Math.sin(a)*radius,exitGate.z,
+       .52,.52,.52,q%2?[.22,.88,.8]:[.97,.8,.43],.85);
+     }
+     sphere(vp,exitGate.x,3.6,exitGate.z,6.4,6.8,.4,[.16,.91,.81],.18);
+     draw(vp,exitGate.x,.17,exitGate.z,10,.25,10,[.85,.7,.34],.8);
+    }
+    // Light-core pulse projectiles, motion-blurred trails, muzzle flashes,
+    // directionally scattered sparks and larger building crumble bursts.
+    // FX is culled by distance and memory capped at 32 particles bursts.
+    for(const shot of projectiles.current){
+     if(Math.hypot(shot.x-p.x,shot.y-p.y,shot.z-p.z)>520)continue;
+     const color=shot.power>=4?[1,.65,.18]:shot.power>=2?[.93,.38,1]:[.31,1,.81];
+     sphere(vp,shot.x,shot.y,shot.z,.52,.52,.52,[.97,1,.96],.98);
+     sphere(vp,shot.x,shot.y,shot.z,1,1,1,color,.48);
+     for(let t=1;t<=4;t++)sphere(vp,
+       shot.x-shot.vx*.009*t,shot.y-(shot.vy??0)*.009*t,shot.z-shot.vz*.009*t,
+       .23+t*.09,.23+t*.09,.23+t*.09,color,.54-t*.09);
+    }
+    shotFx.current=shotFx.current.filter(f=>now-f.at<(f.kind==="break"?1150:490));
+    for(const effect of shotFx.current){
+     const age=(now-effect.at)/(effect.kind==="break"?1150:490);
+     if(Math.hypot(effect.x-p.x,effect.z-p.z)>390)continue;
+     const count=effect.kind==="break"?15:effect.kind==="impact"?9:6;
+     for(let i=0;i<count;i++){
+      const angle=i*2.399963+effect.seed*.31,up=(i%5)*.28+.25;
+      const spread=(effect.kind==="break"?6:2.3)*age;
+      const ex=effect.x+Math.cos(angle)*spread,ez=effect.z+Math.sin(angle)*spread;
+      const ey=effect.y+Math.sin(age*Math.PI)*up*2-(age*age*(effect.kind==="break"?3:1));
+      const size=Math.max(.04,(1-age)*(effect.kind==="break"?.85:.42));
+      sphere(vp,ex,ey,ez,size,size,size,
+       effect.kind==="break"?[.94,.77,.42]:[.34,1,.88],Math.max(0,.8-age*.68));
+     }
+    }
+    // Adult articulated 3D avatar: head, clothing, two-bone shoulders/knees,
+    // banked flight, forward cruising, turn, landing, firing and walk cycles.
+    // Spatial/pose LOD preserves mobile frame time at multiplayer scale.
+    const rigDraw={
+     sphere:(x:number,y:number,z:number,sx:number,sy:number,sz:number,color:number[],alpha=1,yaw=0,pitch=0,roll=0)=>
+      sphere(vp,x,y,z,sx,sy,sz,color,alpha,yaw,pitch,roll),
+     limb:(start:[number,number,number],end:[number,number,number],width:number,color:number[],alpha=1)=>
+      limb(vp,start,end,width,color,alpha)
+    };
+    const avatar=(a:Player)=>{
+     const c=SUIT_COLORS[a.suit],self=a.id===p.id,prev=avatarSamples.get(a.id);
+     // Preserve the existing respectful prayer positions in the historical world.
+     const praying=a.id===p.id&&propheticWorldRef.current&&Math.hypot(a.x,a.z+475)<125?prayerPosture:null;if(praying){const cs=Math.cos(a.yaw),sn=Math.sin(a.yaw),forward=(d:number)=>({x:a.x+sn*d,z:a.z+cs*d});const body=praying==="ruku"?{y:1.18,h:.56,forward:.34}:praying==="sujud"?{y:.53,h:.42,forward:.65}:{y:.72,h:.8,forward:0};const at=forward(body.forward);draw(vp,at.x,a.y+body.y,at.z,.83,body.h,.52,c,1,a.yaw);const head=forward(praying==="sujud"?1.1:praying==="ruku"?.83:.04);draw(vp,head.x,a.y+(praying==="sujud"?.27:praying==="ruku"?1.2:1.45),head.z,.5,.5,.5,c,1,a.yaw);for(const side of [-1,1]){const ox=cs*side*.28,oz=-sn*side*.28;const knee=forward(praying==="sujud"?.05:praying==="ruku"?-.05:-.2);draw(vp,knee.x+ox,a.y+.27,knee.z+oz,.3,.54,.38,c,1,a.yaw);const hands=forward(praying==="sujud"?.93:praying==="ruku"?.73:.28);draw(vp,hands.x+cs*side*.47,a.y+(praying==="sujud"?.18:praying==="ruku"?.88:.73),hands.z-sn*side*.47,.23,.35,.26,c,1,a.yaw)}return;}
+
+     const elapsed=Math.max(.016,(now-(prev?.at??now-16))/1000);
+     const distanceMoved=prev?Math.hypot(a.x-prev.x,a.z-prev.z):0;
+     const yawDelta=prev?Math.atan2(Math.sin(a.yaw-prev.yaw),Math.cos(a.yaw-prev.yaw)):0;
+     const measuredWalk=clamp(distanceMoved/(elapsed*(a.flying?16.5:5.5)),0,1);
+     const movingAmount=self?clamp(Math.hypot(moving,strafing),0,1):
+      clamp((prev?.moving??0)*.87+measuredWalk*.13,0,1);
+     const turning=clamp(yawDelta/elapsed,-2.2,2.2);
+     avatarSamples.set(a.id,{x:a.x,y:a.y,z:a.z,yaw:a.yaw,at:now,moving:movingAmount});
+     const takeoff=self?clamp((now-flightPose.current.takeoff)/950,0,1):1;
+     const landing=self?clamp((now-flightPose.current.landing)/900,0,1):1;
+     const pose=gameAvatarPose({timeMs:now,moving:movingAmount,turning,
+      flying:a.flying,boost:a.boost,verticalSpeed:self?velocity:prev?(a.y-prev.y)/elapsed:0,
+      takeoffProgress:takeoff,landingProgress:landing,shooting:self&&now<shootingPoseUntil.current});
+     const dist=Math.hypot(a.x-p.x,a.y-p.y,a.z-p.z);
+     drawGameMan(rigDraw,{x:a.x,y:a.y,z:a.z,yaw:a.yaw,suitColor:c},
+      pose,now,dist>85?"low":dist>35?"medium":"full");
+    };
     avatar(p);
     const labelHost=labels.current;if(labelHost)labelHost.replaceChildren();
-    for(const other of peerRef.current.values())if(now-other.seen<12000&&(other.world||"Today")===(p.world||"Today")){const age=now-(arrivals.current.get(other.id)??now);if(age<2600){const progress=clamp(age/2600,0,1),drop=(1-progress)*(1-progress)*9;avatar({...other,y:other.y+drop});for(let i=0;i<6;i++){const angle=i*Math.PI/3+now*.002;draw(vp,other.x+Math.cos(angle)*1.4,other.y+2.5+drop,other.z+Math.sin(angle)*1.4,.2,3,.2,[.12,.95,.68],.6)}}else avatar(other);const feet=distance(p,other)*3.28084;if(labelHost&&feet>=5&&feet<=50){const point=project(vp,[other.x,other.y+3,other.z],w,h);if(point?.visible){const tag=document.createElement("span");tag.textContent=(other.name||"Explorer")+(voiceTracks.current.has(other.userId||"")?" 🔊":"");tag.style.cssText="position:absolute;left:"+point.x+"px;top:"+point.y+"px;transform:translate(-50%,-100%);padding:4px 9px;border-radius:12px;background:#052c28df;color:#fff;font-size:12px;font-weight:800;white-space:nowrap;border:1px solid #9bd9bb;pointer-events:none";labelHost.appendChild(tag)}}}
+    for(const other of peerRef.current.values())if(now-other.seen<12000&&(other.world||"Today")===(p.world||"Today")){const age=now-(arrivals.current.get(other.id)??now);if(age<2600){const progress=clamp(age/2600,0,1),drop=(1-progress)*(1-progress)*9;avatar({...other,y:other.y+drop});for(let i=0;i<6;i++){const angle=i*Math.PI/3+now*.002;draw(vp,other.x+Math.cos(angle)*1.4,other.y+2.5+drop,other.z+Math.sin(angle)*1.4,.2,3,.2,[.12,.95,.68],.6)}}else if(Math.hypot(other.x-p.x,other.z-p.z)<260)avatar(other);const feet=distance(p,other)*3.28084;if(labelHost&&feet>=5&&feet<=50){const point=project(vp,[other.x,other.y+3,other.z],w,h);if(point?.visible){const tag=document.createElement("span");tag.textContent=(other.name||"Explorer")+(voiceTracks.current.has(other.userId||"")?" 🔊":"");tag.style.cssText="position:absolute;left:"+point.x+"px;top:"+point.y+"px;transform:translate(-50%,-100%);padding:4px 9px;border-radius:12px;background:#052c28df;color:#fff;font-size:12px;font-weight:800;white-space:nowrap;border:1px solid #9bd9bb;pointer-events:none";labelHost.appendChild(tag)}}}
     const projLive=project(vp,[-18.3,4,0],w,h),projPortal=project(vp,[95,9,0],w,h);
     const updateOverlay=(element:HTMLDivElement|null,proj:ReturnType<typeof project>,dist:number,max:number)=>{if(!element)return;const show=!!proj?.visible&&dist<max;element.style.display=show?"block":"none";if(show&&proj){element.style.left=proj.x+"px";element.style.top=proj.y+"px";element.style.transform="translate(-50%,-50%) scale("+clamp(15/(dist+3),.35,1.3)+")"}};
     if(lunar||futureWorldRef.current||propheticWorldRef.current){if(panel.current)panel.current.style.display="none";if(portalLabel.current)portalLabel.current.style.display="none";}
     else{updateOverlay(panel.current,projLive,distance(p,{x:-18.3,z:0}),75);updateOverlay(portalLabel.current,projPortal,distance(p,{x:95,z:0}),160);}
    }
+   if(!firstGameFrameDrawn){firstGameFrameDrawn=true;sceneReadyCallback.current?.()}
    frame=requestAnimationFrame(render);
   };
   frame=requestAnimationFrame(render);return()=>cancelAnimationFrame(frame);
@@ -1024,9 +1352,97 @@ export default function SharedGameLobby(){
  
  useEffect(()=>()=>{void shipRoom.current?.disconnect();void voiceRoom.current?.disconnect();for(const el of voiceTracks.current.values())el.remove();voiceTracks.current.clear()},[]);
  const drag=useRef<{x:number;y:number;id:number}|null>(null);
- const down=(e:React.PointerEvent<HTMLCanvasElement>)=>{canvas.current?.focus();const g=gesture.current;const now=performance.now();if(local.current.flying){g.hold=true;keys.current.ascend=true}else if(local.current.y>(futureWorldRef.current?0:terrain(local.current.x,local.current.z))+.3){toggleFly();g.hold=true;keys.current.ascend=true}else if(now-g.lastTap<340){keys.current.Space=true;g.lastTap=0}else g.lastTap=now;g.downAt=now;drag.current={x:e.clientX,y:e.clientY,id:e.pointerId};e.currentTarget.setPointerCapture(e.pointerId)};
- const move=(e:React.PointerEvent<HTMLCanvasElement>)=>{if(!drag.current||drag.current.id!==e.pointerId)return;const delta=e.clientX-drag.current.x;const deltaY=e.clientY-drag.current.y;drag.current.x=e.clientX;drag.current.y=e.clientY;local.current.yaw-=delta*.008;lookPitch.current=clamp(lookPitch.current-deltaY*.005,-.55,.65)};
- return <section onPointerDown={wakeHud} ref={gameRoot} className={styles.root} style={gameFullscreen?{position:"fixed",inset:0,width:"100vw",height:"100dvh",zIndex:2147483647,borderRadius:0,margin:0}:undefined} aria-label="1Muslim shared 3D game lobby">
+ type EmbeddedTouch={id:number;startX:number;startY:number;lastX:number;lastY:number;second:boolean;dragged:boolean;held:boolean;timer:number|null};
+ const embeddedTouch=useRef<EmbeddedTouch|null>(null);
+ const lastEmbeddedTap=useRef<{at:number;x:number;y:number}|null>(null);
+ const clearEmbeddedTimer=(touch:EmbeddedTouch|null)=>{
+  if(touch?.timer!==null&&touch?.timer!==undefined){window.clearTimeout(touch.timer);touch.timer=null;}
+ };
+ const hoverEmbedded=()=>{
+  keys.current.ascend=false;
+  embeddedFlightDescending.current=false;
+ };
+ const down=(e:React.PointerEvent<HTMLCanvasElement>)=>{
+  canvas.current?.focus();
+  if(embedded){
+   if(embeddedTouch.current)return; // Ignore second fingers; do not steal analog input.
+   e.preventDefault();
+   const now=performance.now();
+   const second=gameTouchIsSecondTap(lastEmbeddedTap.current,now,e.clientX,e.clientY);
+   if(second)lastEmbeddedTap.current=null;
+   const touch:EmbeddedTouch={id:e.pointerId,startX:e.clientX,startY:e.clientY,
+    lastX:e.clientX,lastY:e.clientY,second,dragged:false,held:false,timer:null};
+   embeddedTouch.current=touch;
+   drag.current={x:e.clientX,y:e.clientY,id:e.pointerId};
+   e.currentTarget.setPointerCapture(e.pointerId);
+   touch.timer=window.setTimeout(()=>{
+    const active=embeddedTouch.current;
+    if(active!==touch||touch.dragged)return;
+    if(touch.second||local.current.flying){
+     if(!local.current.flying)toggleFly();
+     if(!local.current.flying)return; // Respect worlds that prohibit flight.
+     touch.held=true;embeddedFlightDescending.current=false;
+     keys.current.ascend=true;
+     if(touch.second)flightTutorialCallback.current?.("takeoff");
+    }
+   },GAME_TOUCH_HOLD_MS);
+   return;
+  }
+  const g=gesture.current;const now=performance.now();
+  if(local.current.flying){g.hold=true;keys.current.ascend=true}
+  else if(local.current.y>(futureWorldRef.current?0:terrain(local.current.x,local.current.z))+.3){toggleFly();g.hold=true;keys.current.ascend=true}
+  else if(now-g.lastTap<340){keys.current.Space=true;g.lastTap=0}else g.lastTap=now;
+  g.downAt=now;drag.current={x:e.clientX,y:e.clientY,id:e.pointerId};
+  e.currentTarget.setPointerCapture(e.pointerId);
+ };
+ const move=(e:React.PointerEvent<HTMLCanvasElement>)=>{
+  if(!drag.current||drag.current.id!==e.pointerId)return;
+  if(embedded){
+   const touch=embeddedTouch.current;
+   if(!touch||touch.id!==e.pointerId)return;
+   if(!touch.dragged&&gameTouchWasDrag(touch.startX,touch.startY,e.clientX,e.clientY)){
+    touch.dragged=true;clearEmbeddedTimer(touch);
+    if(touch.held)hoverEmbedded();
+    lastEmbeddedTap.current=null;
+   }
+   if(!touch.dragged)return;
+  }
+  const delta=e.clientX-drag.current.x,deltaY=e.clientY-drag.current.y;
+  drag.current.x=e.clientX;drag.current.y=e.clientY;
+  local.current.yaw-=delta*.008;
+  lookPitch.current=clamp(lookPitch.current-deltaY*.005,-.55,.65);
+ };
+ const finishEmbeddedTouch=(e:React.PointerEvent<HTMLCanvasElement>,cancelled=false)=>{
+  const touch=embeddedTouch.current;
+  if(!touch||touch.id!==e.pointerId)return;
+  clearEmbeddedTimer(touch);
+  const wasHeld=touch.held,dragged=touch.dragged;
+  hoverEmbedded();
+  if(!cancelled&&!dragged){
+   if(wasHeld){flightTutorialCallback.current?.("hover");lastEmbeddedTap.current=null;}
+   else{
+    // One tap jumps from ground. A short tap at altitude descends at the
+    // same controlled rate as a quick double tap. Hold again to climb.
+    if(local.current.flying){
+     embeddedFlightDescending.current=true;
+     flightTutorialCallback.current?.("descend");
+    }else keys.current.Space=true;
+    lastEmbeddedTap.current=touch.second?null:{at:performance.now(),x:e.clientX,y:e.clientY};
+   }
+  }else lastEmbeddedTap.current=null;
+  embeddedTouch.current=null;drag.current=null;
+  if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);
+ };
+ useEffect(()=>()=>{clearEmbeddedTimer(embeddedTouch.current);keys.current.ascend=false;embeddedFlightDescending.current=false;},[]);
+ const up=(e:React.PointerEvent<HTMLCanvasElement>)=>{
+  if(embedded){finishEmbeddedTouch(e);return}
+  drag.current=null;keys.current.ascend=false;gesture.current.hold=false;
+ };
+ const cancel=(e:React.PointerEvent<HTMLCanvasElement>)=>{
+  if(embedded){finishEmbeddedTouch(e,true);return}
+  drag.current=null;keys.current.ascend=false;gesture.current.hold=false;
+ };
+ return <section onPointerDown={wakeHud} ref={gameRoot} className={styles.root} data-embedded={embedded?"true":"false"} style={gameFullscreen?{position:"fixed",inset:0,width:"100vw",height:"100dvh",zIndex:2147483647,borderRadius:0,margin:0}:undefined} aria-label={embedded?"1Muslim playable game world":"1Muslim shared 3D game lobby"}>
   {voiceInvite&&<div role="dialog" aria-modal="true" aria-label="Voice connection request" style={{position:"absolute",zIndex:65,top:"30%",left:"10%",width:"80%",borderRadius:18,padding:18,background:"rgba(4,38,34,.94)",color:"white",border:"1px solid #69e2af"}}><strong>🎙️ Voice request from {voiceInvite.name}</strong><p>Connect microphones in a private game voice room?</p><div style={{display:"flex",gap:10}}><button type="button" onClick={()=>{void combatChannel.current?.send({type:"broadcast",event:"voice-reply",payload:{toId:voiceInvite.fromId,fromUserId:local.current.userId,accepted:true}});peerVoiceTarget.current=voiceInvite.fromUserId;setVoiceInvite(null);setHint("Request accepted. Tap the top microphone to connect.")}}>Yes</button><button type="button" onClick={()=>{void combatChannel.current?.send({type:"broadcast",event:"voice-reply",payload:{toId:voiceInvite.fromId,accepted:false}});setVoiceInvite(null)}}>No</button></div></div>}
   {guestListOpen&&<aside aria-label="Players online" style={{position:"absolute",zIndex:45,top:"calc(max(8px,env(safe-area-inset-top)) + 54px)",left:8,width:"min(240px,calc(100% - 16px))",maxHeight:"min(300px,55dvh)",overflowY:"auto",border:"1px solid rgba(173,241,206,.38)",borderRadius:16,background:"rgba(6,36,37,.72)",backdropFilter:"blur(18px)",WebkitBackdropFilter:"blur(18px)",color:"#fff",padding:12,boxShadow:"0 12px 32px #0005"}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:9}}><strong>👥 Players Online · {peerCount+1}</strong><button type="button" aria-label="Close player list" onClick={()=>setGuestListOpen(false)} style={{background:"transparent",color:"white",border:0,fontSize:20,cursor:"pointer"}}>×</button></div><div role="group" aria-label="Filter players by world" style={{display:"flex",gap:6,marginBottom:10}}>{(["here","all"] as const).map(filter=><button key={filter} type="button" aria-pressed={guestFilter===filter} onClick={()=>setGuestFilter(filter)} style={{flex:1,borderRadius:10,padding:"5px 8px",border:"1px solid #6eaf9a",background:guestFilter===filter?"#16785d":"#103e3b",color:"white"}}>{filter==="here"?"My World":"All Worlds"}</button>)}</div><div style={{display:"grid",gap:8,fontSize:13}}><span>🟢 {local.current.name&&local.current.name!=="Explorer"?local.current.name:"Guest"} (You) · {local.current.world||"Today"}</span>{lobbyGuests.filter(guest=>guestFilter==="all"||guest.world===(local.current.world||"Today")).map(guest=><span key={guest.id}>🟢 {guest.name} <small style={{opacity:.75}}>· {guest.world}</small>{guest.userId&&local.current.userId&&<button type="button" disabled={voiceRequestTo===guest.id} aria-label={"Request voice with "+guest.name} onClick={()=>{setVoiceRequestTo(guest.id);void combatChannel.current?.send({type:"broadcast",event:"voice-invite",payload:{fromId:local.current.id,fromUserId:local.current.userId,toId:guest.id,name:local.current.name||"Guest"}});window.setTimeout(()=>setVoiceRequestTo(v=>v===guest.id?null:v),30000)}} style={{marginLeft:8,border:0,borderRadius:8,background:"#165b4a",color:"white",padding:"3px 6px"}}>🎙️ {voiceRequestTo===guest.id?"Waiting":"Ask"}</button>}</span>)}</div></aside>}
   <div aria-label="Game lobby and voice toolbar" style={{position:"absolute",top:"max(8px,env(safe-area-inset-top))",left:8,right:8,zIndex:35,display:"flex",alignItems:"center",gap:6,pointerEvents:"none",maxWidth:"calc(100% - 16px)"}}>
@@ -1053,19 +1469,53 @@ export default function SharedGameLobby(){
       {CITY_WAYPOINTS.map(city=><line key={"road-"+city.name} x1={mapX(0)} y1={mapY(0)} x2={mapX(city.x)} y2={mapY(city.z)} stroke="rgba(240,216,150,.36)" strokeWidth="2" strokeDasharray="5 4"/>)}
       <line x1={mapX(-6)} y1={mapY(70)} x2={mapX(-110)} y2={mapY(1580)} stroke="#98ecf2" strokeWidth="3" strokeDasharray="3 3"><title>Glass skywalk to Beach City</title></line>
       <circle cx={mapX(180)} cy={mapY(-780)} r="5" fill="#e6a96a"><title>Sports arena</title></circle>
+      <circle cx={mapX(-90)} cy={mapY(-625)} r="5" fill="#f6d67d">
+       <title>Destructible training buildings · Five confirmed hits, five-minute rebuild</title>
+      </circle>
       <circle cx={mapX(0)} cy={mapY(-890)} r="5" fill="#c8c9cc"><title>Mountain tunnels</title></circle>
       {CITY_WAYPOINTS.map(city=><g key={city.name}><circle cx={mapX(city.x)} cy={mapY(city.z)} r="7" fill={city.color} stroke="#fff" strokeWidth="1.5"><title>{city.name} — {city.description}</title></circle><text x={mapX(city.x)} y={mapY(city.z)-11} fill="#fff" stroke="rgba(0,25,26,.85)" strokeWidth="2.5" paintOrder="stroke" textAnchor="middle" fontSize="10" fontWeight="700">{city.name}</text></g>)}
       <circle cx={mapX(0)} cy={mapY(0)} r="4" fill="#f8e0a1"><title>Home / spawn</title></circle>
+      <circle cx={mapX(NABAWI_CENTER.x)} cy={mapY(NABAWI_CENTER.z)} r="5"
+       fill="#a5ffe1" stroke="#fff9d8" strokeWidth="1.2"><title>Masjid an-Nabawi-inspired landmark · Six entrances</title></circle>
       <circle cx={mapX(mapPlayer.x)} cy={mapY(mapPlayer.z)} r="10" fill="rgba(76,255,186,.18)" stroke="#63ffc5" strokeWidth="1.5"/>
       <circle cx={mapX(mapPlayer.x)} cy={mapY(mapPlayer.z)} r="4" fill="#63ffc5"><title>Your current position</title></circle>
       <text x="302" y="18" textAnchor="end" fill="#c6f3e7" fontSize="11">N ↑</text>
     </svg>
     <div style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:11,marginTop:8,color:"#c6f3e7"}}><span>🟢 You · X {Math.round(mapPlayer.x)}, Z {Math.round(mapPlayer.z)}</span><span>Routes are approximate</span></div>
     <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"6px 12px",marginTop:10,fontSize:11}}>{CITY_WAYPOINTS.map(city=><div key={city.name} style={{display:"flex",alignItems:"center",gap:6,minWidth:0}}><span aria-hidden="true" style={{background:city.color,width:9,height:9,borderRadius:"50%",flexShrink:0}}/><span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{city.name} · {Math.round(Math.hypot(city.x-mapPlayer.x,city.z-mapPlayer.z))}m</span></div>)}</div>
+    <section aria-label="Masjid an-Nabawi interpretive in-game gate map"
+     style={{marginTop:12,padding:11,borderRadius:13,background:"rgba(255,255,255,.07)",border:"1px solid #b4e4d344"}}>
+      <strong style={{fontSize:12}}>🕌 Masjid an-Nabawi · Six entrances</strong>
+      <p style={{fontSize:10,color:"#d5e8dc",lineHeight:1.4,margin:"3px 0 8px"}}>
+       Interpretive game-scale schematic, not a surveyed plan or real-world wayfinding.</p>
+      <svg viewBox="0 0 220 185" role="img"
+       aria-label="Schematic: rectangular mosque hall with separate open gate approaches on west, east, north and south"
+       style={{display:"block",width:"100%",maxWidth:260,margin:"0 auto",background:"#123d39",borderRadius:10}}>
+       <rect x="14" y="9" width="192" height="166" rx="4" fill="#e5e6db"/>
+       <rect x="25" y="18" width="170" height="148" fill="#d4ceb3" stroke="#b69e61" strokeWidth="3"/>
+       <rect x="65" y="38" width="90" height="110" fill="#f4f1e8" stroke="#b7ad8a" strokeWidth="2"/>
+       <circle cx="147" cy="122" r="14" fill="#198764" stroke="#dfd49f" strokeWidth="3"/>
+       <text x="147" y="125" fill="#fff" textAnchor="middle" fontSize="8">DOME</text>
+       {NABAWI_GATES.map((gate,i)=>{
+        const gx=14+(gate.x-120)*2.2,gz=9+(gate.z+62)*1.18;
+        return <g key={gate.name}>
+         <circle cx={gx} cy={gz} r="5.3" fill="#04a47b" stroke="#fff" strokeWidth="1.4">
+          <title>{gate.name}</title>
+         </circle>
+         <text x={gx+7} y={gz+3} fontSize="8" fontWeight="800" fill="#17443b">{i+1}</text>
+        </g>;
+       })}
+       <text x="110" y="14" fontSize="10" fill="#345a56" textAnchor="middle">N ↑</text>
+       <text x="110" y="159" fontSize="9" fill="#345a56" textAnchor="middle">Courtyard</text>
+      </svg>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"5px 9px",marginTop:8,fontSize:10}}>
+       {NABAWI_GATES.map((gate,i)=><span key={gate.name}>{i+1}. {gate.name}</span>)}
+      </div>
+     </section>
     <p style={{fontSize:11,margin:"10px 0 0",color:"#d1e9e3",lineHeight:1.5}}>🏟 Arena · ⛰ Mountain tunnels · 🌊 Lake · ✧ Glass skywalk · 🏖 Beach. Explore on foot or fly; this map does not teleport players.</p>
   </aside>}
   {showFlyTutorial&&<div role="status" aria-live="polite" style={{position:"absolute",top:"18%",left:"50%",transform:"translateX(-50%)",width:"min(330px,calc(100% - 40px))",padding:"18px 22px",borderRadius:22,background:"rgba(5,29,28,.48)",backdropFilter:"blur(15px)",WebkitBackdropFilter:"blur(15px)",border:"1px solid rgba(223,207,138,.32)",boxShadow:"0 12px 35px rgba(0,0,0,.18)",color:"#fff",textAlign:"center",zIndex:28,pointerEvents:"none",animation:"fadeOut .55s ease 3.05s forwards"}}><div style={{fontSize:30,marginBottom:5}}>👆 👆 ✋ ✨</div><div style={{fontSize:22,fontWeight:850,letterSpacing:".02em",textShadow:"0 2px 9px rgba(0,0,0,.7)"}}>TAP · TAP · HOLD</div><div style={{fontSize:16,fontWeight:650,marginTop:6,textShadow:"0 2px 8px rgba(0,0,0,.75)"}}>Take off and fly! 🕊️</div></div>}
-  <canvas ref={canvas} className={styles.canvas} tabIndex={0} aria-label="Third-person 3D world; click to control. WASD move, mouse drag look, Space jump or ascend, F fly, Shift boost, C descend." onPointerDown={down} onPointerMove={move} onPointerUp={()=>{drag.current=null;keys.current.ascend=false;gesture.current.hold=false}} onPointerCancel={()=>{drag.current=null;keys.current.ascend=false;gesture.current.hold=false}}/>
+  <canvas ref={canvas} className={styles.canvas} tabIndex={0} aria-label="Third-person 3D world; click to control. WASD move, mouse drag look, Space jump or ascend, F fly, Shift boost, C descend." onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onLostPointerCapture={cancel}/>
 
   <div ref={councilCenterpiece} aria-label="BeltBoyz photo at the center of the council table" style={{display:"none",position:"absolute",zIndex:4,pointerEvents:"none",borderRadius:"50%",border:"4px solid #dfb85d",background:"rgba(9,30,31,.78)",boxShadow:"0 0 24px rgba(235,187,77,.85),inset 0 0 12px rgba(255,232,153,.45)",overflow:"hidden",transform:"scaleY(.65)",transformOrigin:"center"}}><img src="/assets/game/beltboyz/IMG_1454.jpeg" alt="BeltBoyz Council centerpiece" style={{display:"block",width:"100%",height:"100%",objectFit:"contain"}}/><div style={{position:"absolute",inset:0,borderRadius:"50%",background:"linear-gradient(130deg,rgba(255,255,255,.18),transparent 48%,rgba(8,255,196,.08))"}}/></div>
   <div aria-label="Belt Boyz Council graffiti and Islamic calligraphy" style={{position:"absolute",inset:0,zIndex:3,pointerEvents:"none",overflow:"hidden"}}>
@@ -1110,8 +1560,24 @@ export default function SharedGameLobby(){
   {piloting&&<div style={{position:"absolute",right:12,top:95,zIndex:9,background:"#102f36e8",color:"white",padding:12,borderRadius:12}}><strong>✈️ PILOT MODE</strong><div>▲ Throttle · ▼ Brake · ◀ ▶ Turn</div><div>SPACE Climb · C Descend</div><button type="button" onClick={togglePlane} style={{padding:9,marginTop:6}}>Exit aircraft (E)</button></div>}
   {showInfo&&crashed&&<div className={styles.toast} role="status">💥 Hard landing! Recovering…</div>}
   <div className={styles.controls}><div role="group" aria-label="Analog movement joystick" onTouchStartCapture={e=>e.stopPropagation()} onTouchMoveCapture={e=>{e.stopPropagation();if(e.cancelable)e.preventDefault()}} onPointerDown={e=>{e.preventDefault();e.stopPropagation();stickPointer.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);moveStick(e)}} onPointerMove={e=>{e.stopPropagation();moveStick(e)}} onPointerUp={e=>{e.stopPropagation();releaseStick(e)}} onPointerCancel={releaseStick} onLostPointerCapture={e=>{if(stickPointer.current===e.pointerId)releaseStick(e)}} style={{width:124,height:124,borderRadius:"50%",position:"relative",touchAction:"none",pointerEvents:"auto",background:"radial-gradient(circle,#1a60584d,#092c2a44)",border:"1px solid #b9e6d07a",boxShadow:"inset 0 0 24px #071d1c66",flexShrink:0}}><div style={{position:"absolute",inset:25,borderRadius:"50%",border:"1px solid #c5d6bc44",pointerEvents:"none"}}/>{(["▲", "◀", "▶", "▼"] as const).map((arrow,i)=><span key={arrow} aria-hidden="true" style={{position:"absolute",left:i===1?"14%":i===2?"86%":"50%",top:i===0?"14%":i===3?"86%":"50%",transform:"translate(-50%,-50%)",fontSize:15,fontWeight:800,color:"rgba(230,250,241,.85)",textShadow:"0 1px 4px rgba(0,0,0,.7)",pointerEvents:"none",userSelect:"none"}}>{arrow}</span>)}<div style={{position:"absolute",left:"50%",top:"50%",width:54,height:54,borderRadius:"50%",transform:`translate(calc(-50% + ${stickPosition.x*38}px),calc(-50% + ${stickPosition.y*38}px))`,background:"radial-gradient(circle at 30% 25%,#b7e6d5c9,#176e62dd)",border:"2px solid #d4c28b",boxShadow:"0 4px 15px #0008",pointerEvents:"none",transition:stickPointer.current===null?"transform .14s ease-out":"none"}}/></div><button type="button" aria-label={boostActive?"Disable unlimited boost":"Enable unlimited boost"} aria-pressed={boostActive} onClick={activateBoost} style={{pointerEvents:"auto",alignSelf:"flex-end",minWidth:50,minHeight:34,borderRadius:11,border:"1px solid rgba(255,226,138,.65)",background:boostActive?"linear-gradient(135deg,#ffd36a,#f69e32)":"linear-gradient(135deg,rgba(5,75,58,.92),rgba(13,135,105,.95))",color:boostActive?"#18382b":"#fff",fontWeight:800,fontSize:11,boxShadow:boostActive?"0 0 18px rgba(255,203,75,.55)":"0 4px 14px rgba(0,0,0,.25)",opacity:1}}>⚡ {boostActive?"3× ON":"BOOST"}</button></div>
+  {portalTransition&&<div className={styles.portalTransition}
+   data-phase={portalTransition.phase} role="status" aria-label={"Travelling to "+portalTransition.name}>
+    <div className={styles.portalTunnel}><span className={styles.portalCore}/></div>
+    <strong>{portalTransition.phase==="depart"?"Entering":"Welcome to"} {portalTransition.name}</strong>
+   </div>}
   {error&&<div role="alert" className={styles.error}>{error}</div>}
-  {picker&&<div className={styles.modal}><div className={styles.picker}><button className={styles.close} onClick={()=>setPicker(false)} aria-label="Close world selector">✕</button><h2>Choose Your Universe</h2><p>Explore the worlds of 1Muslim Games</p><div className={styles.worlds}>{WORLDS.map(w=><button key={w} onClick={()=>{if(w==="Jurassic")enterJurassicWorld();else if(w==="Time of Muhammad ﷺ")enterPropheticWorld();else if(w==="Future")enterFutureWorld();else{setWorldMessage(w+" is not yet connected to this lobby build.");setPicker(false)}}}>{w} <small>{w==="Jurassic"||w==="Future"||w==="Time of Muhammad ﷺ"?"Enter world":"Preview pending"}</small></button>)}</div></div></div>}
+  {picker&&<div className={styles.modal}><div className={styles.picker}><button className={styles.close} onClick={()=>setPicker(false)} aria-label="Close world selector">✕</button><h2>Choose your world</h2><p>Walking through a portal opens connected worlds. Unfinished worlds are clearly marked.</p><div className={styles.worlds}>{WORLDS.map(w=>{
+    const target=WORLD_TRAVEL[w];
+    return <button key={w} type="button" className={styles.worldOption}
+     data-available={target.available?"true":"false"} disabled={!target.available}
+     style={{"--portal-color":target.color} as React.CSSProperties}
+     onClick={()=>travelWorld(w)}>
+     <span aria-hidden="true" className={styles.worldIcon}>{target.icon}</span>
+     <strong>{target.label}</strong>
+     <small>{target.description}</small>
+     <span className={styles.worldStatus}>{target.available?"Enter world ↗":"Coming soon"}</span>
+    </button>;
+   })}</div></div></div>}
   {worldMessage&&<div className={styles.toast} role="status" onClick={()=>setWorldMessage("")}>{worldMessage} · Dismiss ✕</div>}
   <span className={styles.srOnly}>Shared presence is an experimental room and does not establish authenticated player identity. Suits are local preview choices.</span>
  </section>;

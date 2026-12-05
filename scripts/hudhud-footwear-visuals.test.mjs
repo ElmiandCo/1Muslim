@@ -62,7 +62,8 @@ test("Media director is already wired for narration-timed photo holds and safe f
  assert.match(layered,/useHudHudSinglePhotoDirector\(\{/);
  assert.doesNotMatch(layered,/setInterval\(\(\)=>setScenePhotoTick/);
  assert.match(layered,/const mediaKind=/);
- assert.match(layered,/const searchedPhotos=useHudHudTopicImages\(question,line\.content/);
+ assert.match(layered,/const searchedPhotos=useHudHudTopicImages\(privateConversation\?"private":question,/);
+  assert.match(layered,/hudHudConversationNeedsNoWebPhotos\(question\)/);
  assert.match(layered,/const next=perScenePhotos\[visualIndex\+1\]/);
  assert.match(hook,/sourcePhotos\(subject\)/);
 });

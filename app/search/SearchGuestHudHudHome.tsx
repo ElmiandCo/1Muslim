@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import {useHudHudGuestVoiceCaption} from "../lib/use-hudhud-guest-voice-caption";
 import "./hudhud-guest-live-voice.css";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
+import {hudHudLanguageCommand,hudHudLanguageAck,hudHudResponseLanguage,setHudHudLanguage} from "../lib/hudhud-language-preference";
 import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar} from "../lib/hudhud-storyboard";
 import {getPrefetchedMemberResults,prefetchMemberResults,type MemberWebSearchResults} from "../lib/member-search-handoff";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
@@ -10,8 +11,9 @@ import SearchHudHudCardStack from "./SearchHudHudCardStack";
 import SearchHomeTopResults from "./SearchHomeTopResults";
 import {hudHudAnswerVisibleScene} from "../lib/hudhud-live-screen-context";
 import {isHudHudFreeLimitError} from "../lib/hudhud-limit-upgrade.mjs";
+import {isHudHudGameLaunchRequest,launchHudHudGame} from "../lib/hudhud-game-intent";
 
-type Props={question:string;requestId:number;voiceOn:boolean;onOpenResults:(query:string)=>void;
+type Props={question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()=>void;onOpenResults:(query:string)=>void;
  onVoiceQuestion?:(text:string)=>void;
  registerMicToggle?:(toggle:(()=>void)|null)=>void;
  onMicStateChange?:(active:boolean,status:string)=>void;};
@@ -22,7 +24,7 @@ type Props={question:string;requestId:number;voiceOn:boolean;onOpenResults:(quer
  * route; the separate classic results view opens only through an explicit
  * "All search results" action. No invented images, links or search results.
  */
-export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpenResults,onVoiceQuestion,registerMicToggle,onMicStateChange}:Props){
+export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,registerMicToggle,onMicStateChange}:Props){
  const [line,setLine]=useState<HudHudLine|null>(null);
  // Voice requests stay in this visit only. The existing Search Home keyboard
  // retains exclusive ownership of typed questions and account navigation.
@@ -95,8 +97,14 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
    setSpeaking(false);
   }
  };
+ const languageReply=(reply:string)=>{
+  stop();setError("");setThinking(false);setFreeLimitReached(false);
+  const next:HudHudLine={role:"assistant",content:reply};lastLine.current=next;setLine(next);
+  if(voiceOn){const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));void voice.play(reply)}
+ };
  const dictation=useHudHudGuestVoiceCaption({
   spokenText:visualConfirmation||line?.content||"",
+  onLanguageCommand:languageReply,
   onVisualPrompt:prompt=>{
    setVisualConfirmation(prompt);
    setVisualConfirmationChar(prompt?0:-1);
@@ -167,7 +175,14 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
  };
  useEffect(()=>{
   const q=activeQuestion.trim();
+  if(isHudHudGameLaunchRequest(q)){
+   stop();setLine(null);setStoryboard(null);setWebData(null);
+   setThinking(false);setError("");setFreeLimitReached(false);
+   launchHudHudGame();return; // No paid request, sign-in or search required.
+  }
   const shortQuery=visualQuestion.trim().slice(0,90);
+  const languageCommand=hudHudLanguageCommand(q);
+  if(languageCommand){setHudHudLanguage(languageCommand);languageReply(hudHudLanguageAck(languageCommand));setWebData(null);return}
   if(!q){stop();setLine(null);setStoryboard(null);setWebData(null);setError("");setFreeLimitReached(false);setThinking(false);return}
   // This is an on-screen reference, not a research request. Answer the
   // already displayed source title immediately, while keeping its photo.
@@ -190,7 +205,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
    try{
     const response=await fetch("/api/discover/ask",{
      method:"POST",headers:{"Content-Type":"application/json"},signal:controller.signal,
-     body:JSON.stringify({message:q.slice(0,1800),query:shortQuery,history:[]})
+     body:JSON.stringify({message:q.slice(0,1800),query:shortQuery,history:[],responseLanguage:hudHudResponseLanguage()})
     });
     const data=await response.json() as Record<string,unknown>;
     if(isHudHudFreeLimitError(data,response.status)){
@@ -239,6 +254,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
     speaking={speaking} preparing={thinking} playbackPaused={paused}
     listening={dictation.active} liveTranscript={dictation.caption.visible?dictation.caption.text:""} heardText={activeVoice?.text||""} introPermissionReady={dictation.permissionResolved}
     liveSecondWait={dictation.caption.secondWait}
+    speakerOn={voiceOn} onSpeakerToggle={onSpeakerToggle} onMessengerMicrophone={dictation.toggle}
     onCommandCenterTap={()=>{if(speaking||storyboard?.playing)stop();if(!dictation.active)dictation.toggle()}}
     forceCommandCenter allowCardDrag={false}
     editorial onPause={toggle} onStopForReset={stop} onReset={()=>{

@@ -1,9 +1,12 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {hudHudSoundsLikeOwnVoice} from "./use-hudhud-barge-in";
+import {hudHudLanguageCommand,hudHudLanguageAck,hudHudRecognitionLang,setHudHudLanguage,HUDHUD_LANGUAGE_EVENT} from "./hudhud-language-preference";
 import {normalizeSpokenHudHudQuestion} from "./hudhud-speech";
 import {hudHudResolveSpokenFollowup} from "./hudhud-live-followup";
 import {hudHudSpeechDecision} from "./hudhud-speech-decision";
+import {hudHudVoiceCommitPending} from "./hudhud-voice-turn";
+import {hudHudAdaptiveSubmitPauseMs} from "./hudhud-natural-voice-guidance";
 import {hudHudSmartSpeechPlan} from "./hudhud-smart-speech.mjs";
 import {hudHudGuestCleanCaption} from "./hudhud-guest-voice-caption";
 import {hudHudVisualConfirmationProposal,hudHudVisualConfirmationFollowup,type HudHudPendingVisual} from "./hudhud-visual-confirmation";
@@ -20,7 +23,7 @@ type Recognizer={
 };
 type VoiceWindow=Window&{SpeechRecognition?:new()=>Recognizer;webkitSpeechRecognition?:new()=>Recognizer};
 type Caption={text:string;secondWait:boolean;visible:boolean};
-type Options={onQuestion:(text:string,kind?:"search"|"chat",topic?:string)=>void;onPreview?:(topic:string)=>void;onVisualPrompt?:(message:string)=>void;onStop:()=>void;onEnd?:()=>void;onSlide?:(step:-1|1)=>void;spokenText:string;priorQuestion?:string};
+type Options={onQuestion:(text:string,kind?:"search"|"chat",topic?:string)=>void;onPreview?:(topic:string)=>void;onVisualPrompt?:(message:string)=>void;onStop:()=>void;onEnd?:()=>void;onSlide?:(step:-1|1)=>void;onLanguageCommand?:(reply:string)=>void;spokenText:string;priorQuestion?:string};
 
 /**
  * Explicitly activated, guest-safe speech transcription.
@@ -28,10 +31,10 @@ type Options={onQuestion:(text:string,kind?:"search"|"chat",topic?:string)=>void
  * browser/OS recognition service may process microphone input itself.
  * Only final text deliberately recognized as a question is sent to HudHud.
  */
-export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,onStop,onEnd,onSlide,spokenText,priorQuestion=""}:Options){
+export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand,spokenText,priorQuestion=""}:Options){
  const context=useRef(priorQuestion);context.current=priorQuestion;
- const callbacks=useRef({onQuestion,onPreview,onVisualPrompt,onStop,onEnd,onSlide});
- callbacks.current={onQuestion,onPreview,onVisualPrompt,onStop,onEnd,onSlide};
+ const callbacks=useRef({onQuestion,onPreview,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand});
+ callbacks.current={onQuestion,onPreview,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand};
  const spoken=useRef(spokenText);
  spoken.current=spokenText;
  const [active,setActive]=useState(false);
@@ -75,7 +78,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,
   try{
    const rec=new Voice();
    recognizer.current=rec;
-   rec.lang="en-US";rec.continuous=true;rec.interimResults=true;
+   rec.lang=hudHudRecognitionLang();rec.continuous=true;rec.interimResults=true;
    // The browser fires start after its microphone permission decision.
    rec.onstart=()=>setPermissionResolved(true);
    let consumed="";
@@ -112,7 +115,24 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,
     unfinishedVoice.current=full;
     showCaption(full);
     clearSubmit();
+    const switchTo=hudHudLanguageCommand(fresh);
+    if(switchTo&&finals.join(" ").trim()===raw){
+     consumed=raw;unfinishedVoice.current="";pending=null;
+     setCaption(old=>({...old,visible:false}));
+     setHudHudLanguage(switchTo);
+     callbacks.current.onLanguageCommand?.(hudHudLanguageAck(switchTo));
+     // Recreate this consented Web Speech session with its new recognition locale.
+     try{rec.abort()}catch{}
+     return;
+    }
     const now=Date.now();
+    // "Submit this" commits only an uncommitted review draft in memory.
+    // It never replays a prior completed query or searches those words.
+    const confirmed=hudHudVoiceCommitPending(fresh,pending?.query||"");
+    if(confirmed){
+     pending={snapshot:raw,query:confirmed,topic:confirmed,kind:"search"};
+     flush();return;
+    }
     const decision=hudHudSpeechDecision(hudHudResolveSpokenFollowup(fresh,context.current));
     if(decision.kind==="end"){
      pendingVisual.current=null;callbacks.current.onVisualPrompt?.("");
@@ -166,7 +186,10 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,
     const finalRaw=finals.join(" ").trim();
     const stable=finalRaw===raw;
     pending={snapshot:raw,query:smart.context,topic:smart.topic,kind:smart.kind==="chat"?"chat":"search"};
-    submit.current=setTimeout(flush,smart.silenceMs+(stable?0:500));
+    submit.current=setTimeout(flush,Math.max(smart.silenceMs+(stable?0:500),hudHudAdaptiveSubmitPauseMs({
+     words:fresh.match(/\S+/gu)?.length||0,
+     corrections:/\b(?:actually|no wait|i mean|instead)\b/i.test(fresh)?1:0
+    })));
    };
    rec.onerror=error=>{
     if(recognizer.current!==rec)return;
@@ -228,6 +251,11 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,
   }
   return()=>{live=false;permission?.removeEventListener("change",read)};
  },[startRecognition]);
+ useEffect(()=>{
+  const changeLanguage=()=>{try{recognizer.current?.abort()}catch{}};
+  window.addEventListener(HUDHUD_LANGUAGE_EVENT,changeLanguage);
+  return()=>window.removeEventListener(HUDHUD_LANGUAGE_EVENT,changeLanguage);
+ },[]);
  useEffect(()=>{
   const host=window as VoiceWindow;
   setAvailable(Boolean(host.SpeechRecognition||host.webkitSpeechRecognition));

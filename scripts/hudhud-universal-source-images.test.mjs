@@ -104,7 +104,7 @@ test("Explore publishes source-credited real images and both narrator cards subs
  assert.match(bridge,/TTL_MS=180_000/);
  assert.match(bridge,/useSyncExternalStore/);
  assert.doesNotMatch(bridge,/fetch\(|localStorage|sessionStorage|navigator\.sendBeacon|postMessage\(/);
- assert.match(stack,/useHudHudTopicImages\(privateConversation\?"private":question/);
+ assert.match(stack,/useHudHudTopicImages\(privateConversation\|\|requestedVerseKey\?"private":question/);
  assert.match(layer,/useHudHudTopicImages\(privateConversation\?"private":question/);
  assert.match(hook,/sourcePhotos\(subject\)/);
  assert.match(hook,/rankHudHudImageResults\(payload\.results,subject\)/);
