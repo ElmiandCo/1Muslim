@@ -33,7 +33,7 @@ test("speculative sources reuse the photo pipeline, a source-verified minimum fr
  assert.match(fast,/hudHudFamilyPhotoMetadataAllowed\(photo\)/);
  assert.match(fast,/hudHudPhotoIsSuitableDisplayFormat\(photo,subject\)/);
  assert.match(fast,/hudHudPublicPersonCaptionMatches\(photo.title,person\)/);
- assert.match(fast,/HUDHUD_FAST_PHOTO_MIN_VIEW_MS/);
+ assert.match(fast,/hudHudPhotoHoldRemaining\(lastVisiblePhoto.current.shownAt\)/);
  assert.match(fast,/setHold\(\{subject,url:held.src\}\)/);
  assert.match(photos,/export function prefetchHudHudTopicPhotos/);
  assert.match(photos,/return sourcePhotos\(publicSubject\)/);
