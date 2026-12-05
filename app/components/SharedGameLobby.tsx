@@ -5,6 +5,7 @@ import {createClient} from "../../utils/supabase/client";
 import LiveHomePreview from "./LiveHomePreview";
 import styles from "./SharedGameLobby.module.css";
 import {HUDHUD_GAME_CONTROL_EVENT,type HudHudGameControl} from "../lib/hudhud-game-intent";
+import {drawGameMan,gameAvatarPose} from "../lib/game-avatar-rig";
 import {gameTouchIsSecondTap,gameTouchWasDrag,GAME_TOUCH_HOLD_MS,gameFlightVerticalSpeed} from "../lib/game-touch-flight";
 import {drawJurassic,updateJurassicDinos,jurassicBlocked,jurassicTerrain,JURASSIC_LIMIT,hitJurassicApex} from "./JurassicScene";
 import {FUTURE_BOUNDS,FUTURE_PORTAL,FUTURE_TOWERS,futureSkywayFloor,renderFutureWorld} from "./FutureCityScene";
@@ -35,6 +36,8 @@ const mul=(a:M,b:M):M=>{const o=Array(16).fill(0);for(let c=0;c<4;c++)for(let r=
 const translate=(x:number,y:number,z:number):M=>[1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1];
 const scale=(x:number,y:number,z:number):M=>[x,0,0,0,0,y,0,0,0,0,z,0,0,0,0,1];
 const rotateY=(a:number):M=>[Math.cos(a),0,-Math.sin(a),0,0,1,0,0,Math.sin(a),0,Math.cos(a),0,0,0,0,1];
+const rotateX=(a:number):M=>[1,0,0,0,0,Math.cos(a),Math.sin(a),0,0,-Math.sin(a),Math.cos(a),0,0,0,0,1];
+const rotateZ=(a:number):M=>[Math.cos(a),Math.sin(a),0,0,-Math.sin(a),Math.cos(a),0,0,0,0,1,0,0,0,0,1];
 const perspective=(fov:number,aspect:number,near:number,far:number):M=>{const f=1/Math.tan(fov/2);return [f/aspect,0,0,0,0,f,0,0,0,0,(far+near)/(near-far),-1,0,0,2*far*near/(near-far),0]};
 const lookAt=(eye:number[],at:number[]):M=>{let z=[eye[0]-at[0],eye[1]-at[1],eye[2]-at[2]];let l=Math.hypot(...z)||1;z=z.map(v=>v/l);let x=[z[2],0,-z[0]];l=Math.hypot(...x)||1;x=x.map(v=>v/l);const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];return [x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-x.reduce((s,v,i)=>s+v*eye[i],0),-y.reduce((s,v,i)=>s+v*eye[i],0),-z.reduce((s,v,i)=>s+v*eye[i],0),1]};
 const project=(m:M,p:number[],w:number,h:number)=>{const a=p[0],b=p[1],c=p[2];const d=m[3]*a+m[7]*b+m[11]*c+m[15];if(d<=.1)return null;const x=(m[0]*a+m[4]*b+m[8]*c+m[12])/d;const y=(m[1]*a+m[5]*b+m[9]*c+m[13])/d;return {x:(x+1)*w/2,y:(1-y)*h/2,visible:Math.abs(x)<1.3&&Math.abs(y)<1.3}};
@@ -55,12 +58,70 @@ function makeRenderer(canvas:HTMLCanvasElement){
  [[[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1]],[0,0,-1]]
  ];
  const data:number[]=[];const idx:number[]=[];faces.forEach(([corners,n],f)=>{corners.forEach(c=>data.push(...c.map(v=>v*.5),...n));idx.push(f*4,f*4+1,f*4+2,f*4,f*4+2,f*4+3)});
- const vb=gl.createBuffer(),ib=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);
- const ap=gl.getAttribLocation(program,"p"),an=gl.getAttribLocation(program,"n");gl.enableVertexAttribArray(ap);gl.enableVertexAttribArray(an);gl.vertexAttribPointer(ap,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(an,3,gl.FLOAT,false,24,12);
+
+ const makeMesh=(vertices:number[],indices:number[])=>{
+  const vertex=gl.createBuffer(),index=gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER,vertex);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),gl.STATIC_DRAW);
+  return {vertex,index,count:indices.length};
+ };
+ const cube=makeMesh(data,idx);
+ // Smooth sphere for actual faces/skin/limbs, 12x16 slices.
+ const sphereVertices:number[]=[],sphereIndices:number[]=[];
+ for(let lat=0;lat<=12;lat++)for(let lon=0;lon<=16;lon++){
+  const polar=lat/12*Math.PI,az=lon/16*Math.PI*2;
+  const nx=Math.sin(polar)*Math.cos(az),ny=Math.cos(polar),nz=Math.sin(polar)*Math.sin(az);
+  sphereVertices.push(nx*.5,ny*.5,nz*.5,nx,ny,nz);
+ }
+ for(let lat=0;lat<12;lat++)for(let lon=0;lon<16;lon++){
+  const a=lat*17+lon,b=a+17;sphereIndices.push(a,b,a+1,b,b+1,a+1);
+ }
+ const smoothSphere=makeMesh(sphereVertices,sphereIndices);
+ const cylinderVertices:number[]=[],cylinderIndices:number[]=[];
+ for(let i=0;i<=16;i++){
+  const angle=i*Math.PI/8,nx=Math.cos(angle),nz=Math.sin(angle);
+  cylinderVertices.push(nx*.5,-.5,nz*.5,nx,0,nz,nx*.5,.5,nz*.5,nx,0,nz);
+ }
+ for(let i=0;i<16;i++)cylinderIndices.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2);
+ const cylinder=makeMesh(cylinderVertices,cylinderIndices);
+ const ap=gl.getAttribLocation(program,"p"),an=gl.getAttribLocation(program,"n");
+ gl.enableVertexAttribArray(ap);gl.enableVertexAttribArray(an);
  const vpLoc=gl.getUniformLocation(program,"vp"),modelLoc=gl.getUniformLocation(program,"model"),colorLoc=gl.getUniformLocation(program,"color");
  gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
- const draw=(vp:M,x:number,y:number,z:number,sx:number,sy:number,sz:number,col:number[],alpha=1,angle=0)=>{const model=mul(mul(translate(x,y,z),rotateY(angle)),scale(sx,sy,sz));gl.uniformMatrix4fv(vpLoc,false,new Float32Array(vp));gl.uniformMatrix4fv(modelLoc,false,new Float32Array(model));gl.uniform4f(colorLoc,col[0],col[1],col[2],alpha);gl.drawElements(gl.TRIANGLES,36,gl.UNSIGNED_SHORT,0)};
- return {gl,draw};
+ let currentMesh:"cube"|"sphere"|"cylinder"|null=null;
+ const paint=(vp:M,model:M,col:number[],alpha:number,kind:"cube"|"sphere"|"cylinder")=>{
+  const mesh=kind==="cube"?cube:kind==="sphere"?smoothSphere:cylinder;
+  if(currentMesh!==kind){
+   gl.bindBuffer(gl.ARRAY_BUFFER,mesh.vertex);
+   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,mesh.index);
+   gl.vertexAttribPointer(ap,3,gl.FLOAT,false,24,0);
+   gl.vertexAttribPointer(an,3,gl.FLOAT,false,24,12);
+   currentMesh=kind;
+  }
+  gl.uniformMatrix4fv(vpLoc,false,new Float32Array(vp));
+  gl.uniformMatrix4fv(modelLoc,false,new Float32Array(model));
+  gl.uniform4f(colorLoc,col[0],col[1],col[2],alpha);
+  gl.drawElements(gl.TRIANGLES,mesh.count,gl.UNSIGNED_SHORT,0);
+ };
+ const draw=(vp:M,x:number,y:number,z:number,sx:number,sy:number,sz:number,col:number[],alpha=1,angle=0)=>{
+  paint(vp,mul(mul(translate(x,y,z),rotateY(angle)),scale(sx,sy,sz)),col,alpha,"cube");
+ };
+ const sphere=(vp:M,x:number,y:number,z:number,sx:number,sy:number,sz:number,col:number[],alpha=1,angle=0,pitch=0,roll=0)=>{
+  paint(vp,mul(mul(translate(x,y,z),mul(mul(rotateY(angle),rotateX(pitch)),rotateZ(roll))),scale(sx,sy,sz)),col,alpha,"sphere");
+ };
+ const limb=(vp:M,start:[number,number,number],end:[number,number,number],width:number,col:number[],alpha=1)=>{
+  const delta=end.map((v,i)=>v-start[i]),length=Math.hypot(...delta);
+  if(length<.0001)return;
+  const y=delta.map(v=>v/length),ref=Math.abs(y[2])>.92?[1,0,0]:[0,0,1];
+  const cross=(a:number[],b:number[])=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const x=cross(y,ref),xl=Math.hypot(...x),xn=x.map(v=>v/xl),z=cross(xn,y);
+  const basis:M=[xn[0],xn[1],xn[2],0,y[0],y[1],y[2],0,z[0],z[1],z[2],0,0,0,0,1];
+  const center=start.map((v,i)=>(v+end[i])*.5);
+  paint(vp,mul(mul(translate(center[0],center[1],center[2]),basis),scale(width,length,width)),col,alpha,"cylinder");
+ };
+ return {gl,draw,sphere,limb};
 }
 export default function SharedGameLobby({embedded=false,onSceneReady,onSceneError,onFlightTutorialStep}:{embedded?:boolean;onSceneReady?:()=>void;onSceneError?:(message:string)=>void;onFlightTutorialStep?:(step:"takeoff"|"hover"|"descend")=>void}={}){
  const sceneReadyCallback=useRef(onSceneReady),sceneErrorCallback=useRef(onSceneError),flightTutorialCallback=useRef(onFlightTutorialStep);
