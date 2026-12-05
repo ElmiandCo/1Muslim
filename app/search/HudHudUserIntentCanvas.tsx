@@ -26,6 +26,9 @@ export default function HudHudUserIntentCanvas({text,active}:Props){
  const originNodes=useRef(new Map<string,HTMLSpanElement>());
  const dockNodes=useRef(new Map<string,HTMLSpanElement>());
  const oldDockRects=useRef(new Map<string,DOMRect>());
+ const oldDockText=useRef(new Map<string,string>());
+ const oldLanded=useRef(new Set<string>());
+ const exitGhosts=useRef(new Set<HTMLElement>());
  const priorTranscript=useRef("");
  const alive=useRef(true);
 
@@ -37,6 +40,8 @@ export default function HudHudUserIntentCanvas({text,active}:Props){
     flight.animation.cancel();flight.element.remove();
    }
    flights.current.clear();
+   for(const ghost of exitGhosts.current)ghost.remove();
+   exitGhosts.current.clear();
   };
  },[]);
 
@@ -95,6 +100,34 @@ export default function HudHudUserIntentCanvas({text,active}:Props){
   // Existing dock entries glide to their new place in 200ms, rather than
   // jumping when a spoken correction erases one particular request group.
   const next=new Map<string,DOMRect>();
+  const canceledIds=[...oldDockRects.current.keys()].filter(id=>
+   !known.has(id)&&oldLanded.current.has(id));
+  const sequentialRemoval=plan.canceled.length>0&&canceledIds.length>0;
+  const reducedMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Phase 1: the exact canceled clause fades out for 200ms.
+  // Its DOM has already been removed from the semantic keyword row, but a
+  // non-interactive visual snapshot occupies the old slot for this phase.
+  if(sequentialRemoval&&!reducedMotion){
+   for(const id of canceledIds){
+    const from=oldDockRects.current.get(id),word=oldDockText.current.get(id);
+    if(!from||!word)continue;
+    const ghost=document.createElement("span");
+    ghost.className="shcIntentDeletionGhost";
+    ghost.textContent=word;ghost.setAttribute("aria-hidden","true");
+    ghost.style.cssText="position:fixed;pointer-events:none;z-index:2147482000;"+
+     "left:"+from.left+"px;top:"+from.top+"px;max-width:"+from.width+"px;"+
+     "font:570 14px/1.45 system-ui,-apple-system,sans-serif;"+
+     "color:#151b1e;background:transparent;white-space:nowrap;";
+    document.body.appendChild(ghost);exitGhosts.current.add(ghost);
+    const animation=ghost.animate([
+      {opacity:1,transform:"scale(1)"},
+      {opacity:0,transform:"scale(.96)"}
+     ],{duration:200,easing:"ease-out",fill:"forwards"});
+    animation.onfinish=()=>{
+     ghost.remove();exitGhosts.current.delete(ghost);
+    };
+   }
+  }
   for(const [id,node] of dockNodes.current){
    if(!known.has(id))continue;
    const rect=node.getBoundingClientRect();
@@ -102,14 +135,22 @@ export default function HudHudUserIntentCanvas({text,active}:Props){
    next.set(id,rect);
    if(!previous||!landedIds.has(id))continue;
    const dx=previous.left-rect.left,dy=previous.top-rect.top;
-   if(Math.abs(dx)+Math.abs(dy)>3&&node.animate){
-    node.animate([
+   if(Math.abs(dx)+Math.abs(dy)>3&&node.animate&&!reducedMotion){
+    // Phase 2: retain the old word position for the first 200ms,
+    // then reorder everything else over another precise 200ms.
+    node.animate(sequentialRemoval?[
+     {offset:0,transform:"translate3d("+dx+"px,"+dy+"px,0)"},
+     {offset:.5,transform:"translate3d("+dx+"px,"+dy+"px,0)"},
+     {offset:1,transform:"translate3d(0,0,0)"}
+    ]:[
      {transform:"translate3d("+dx+"px,"+dy+"px,0)"},
      {transform:"translate3d(0,0,0)"}
-    ],{duration:200,easing:"cubic-bezier(.2,.7,.25,1)"});
+    ],{duration:sequentialRemoval?400:200,easing:"cubic-bezier(.2,.7,.25,1)"});
    }
   }
   oldDockRects.current=next;
+  oldDockText.current=new Map(sourceTokens.map(word=>[word.id,word.text]));
+  oldLanded.current=new Set(landed);
   for(const token of sourceTokens){
    if(landedIds.has(token.id)||inFlight.current.has(token.id))continue;
    const startNode=originNodes.current.get(token.id);
