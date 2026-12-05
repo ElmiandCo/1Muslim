@@ -9,10 +9,10 @@ export const HUDHUD_ENGLISH_ACK="Yes, I can speak English. How can I help?";
 export const HUDHUD_AUTO_ACK="I'll respond in English or Modern Standard Arabic, depending on your question.";
 
 export function hudHudLanguage():HudHudLanguage{
- if(typeof window==="undefined")return "auto";
+ if(typeof window==="undefined")return "en";
  try{const value=localStorage.getItem(HUDHUD_LANGUAGE_KEY);
-  return value==="en"||value==="ar"||value==="auto"?value:"auto";
- }catch{return "auto"}
+  return value==="en"||value==="ar"||value==="auto"?value:"en";
+ }catch{return "en"}
 }
 export function setHudHudLanguage(value:HudHudLanguage):void{
  if(typeof window==="undefined")return;
