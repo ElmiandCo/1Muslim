@@ -219,7 +219,7 @@ export default function BoulevardGame(){
    const camera=new THREE.PerspectiveCamera(67,1,.08,390);
    createCity(scene);
    const rig=createExplorer();scene.add(rig.group);
-   const player={x:BOULEVARD.playerStart.x,z:BOULEVARD.playerStart.z,y:0,vy:0,heading:0,onFloor:true};
+   const player:{x:number;z:number;y:number;vy:number;heading:number;onFloor:boolean}={x:BOULEVARD.playerStart.x,z:BOULEVARD.playerStart.z,y:0,vy:0,heading:0,onFloor:true};
    rig.group.position.set(player.x,0,player.z);
    camera.position.set(0,3.5,player.z+8);
    const clock=new THREE.Clock();let stepAt=0,lastFpsAt=performance.now(),frameCount=0,frameAge=0;
