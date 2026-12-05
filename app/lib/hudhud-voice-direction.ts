@@ -21,6 +21,9 @@ export function hudHudVoiceMood(spokenText:string):HudHudVoiceMood{
  return "conversational";
 }
 export function hudHudVoiceDirection(spokenText:string):string{
+ // Distinct native-sounding MSA pronunciation for Arabic utterances.
+ const arabicLetters=(spokenText.match(/[\u0600-\u06ff]/gu)||[]).length;
+ if(arabicLetters>spokenText.length*.3)return "Speak fluent, naturally pronounced Modern Standard Arabic with a warm, clear feminine voice and expressive but restrained conversational pauses."+EXACT_WORDS;
  const mood=hudHudVoiceMood(spokenText);
  const direction=mood==="gentle"
   ?"Speak gently, with reassuring warmth and unhurried, natural pauses. Keep the emotion sincere, quiet and dignified. This may concern a Shahada, grief or another sensitive moment: never sound gleeful, playful or theatrical. Pronounce Arabic and Islamic terms with care."
