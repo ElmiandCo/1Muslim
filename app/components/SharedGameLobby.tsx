@@ -15,7 +15,15 @@ type Suit="gold"|"silver"|"cosmic"|"diamond";
 type Player={id:string;userId?:string;name?:string;world?:string;x:number;y:number;z:number;yaw:number;flying:boolean;boost:boolean;suit:Suit;seen:number};
 type Live={id:string;room_name:string|null;title:string};
 const SUITS:Suit[]=["gold","silver","cosmic","diamond"];
-const WORLDS=["Jurassic","Time of Moses","Time of Jesus","Time of Muhammad ﷺ","Today","Future"];
+const WORLDS=["Today","Future","Jurassic","Time of Muhammad ﷺ","Time of Moses","Time of Jesus"];
+const WORLD_TRAVEL={
+ "Today":{label:"1Muslim City",icon:"🏙️",color:"#86dabc",available:true,description:"Your city and shared world hub"},
+ "Future":{label:"Future City",icon:"🌌",color:"#74bbff",available:true,description:"Skyways, neon towers and flight"},
+ "Jurassic":{label:"Jurassic World",icon:"🦖",color:"#b5e781",available:true,description:"Prehistoric rivers and dinosaurs"},
+ "Time of Muhammad ﷺ":{label:"Makkah & Madinah",icon:"🕌",color:"#efce83",available:true,description:"Interpretive historical settlements"},
+ "Time of Moses":{label:"Moses / Ancient Egypt",icon:"🏜️",color:"#f2c37f",available:false,description:"World integration in progress"},
+ "Time of Jesus":{label:"Roman Judea",icon:"🏛️",color:"#c9b2ef",available:false,description:"World integration in progress"}
+} as const;
 // HudHud wayfinding: match the five districts rendered below; this is an informational map, not teleportation.
 const EXPLORATION_BOUNDS={minX:-1900,maxX:1400,minZ:-1350,maxZ:1850} as const;
 const MOON_BOUNDS={minX:-345,maxX:345,minZ:-345,maxZ:345} as const;
@@ -186,6 +194,27 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
   setHint("↩ Returned from Future City to the shared 1Muslim Games lobby.");
  };
  const [live,setLive]=useState<Live|null>(null),[liveError,setLiveError]=useState(false),[picker,setPicker]=useState(false),[worldMessage,setWorldMessage]=useState("");
+ const [portalTransition,setPortalTransition]=useState<null|{name:string;phase:"depart"|"arrive"}>(null);
+ const portalTimers=useRef<Array<ReturnType<typeof setTimeout>>>([]);
+ const portalLockUntil=useRef(0);
+ useEffect(()=>()=>{for(const timer of portalTimers.current)clearTimeout(timer);portalTimers.current=[]},[]);
+ const travelWorld=(world:typeof WORLDS[number])=>{
+  if(!WORLD_TRAVEL[world].available)return;
+  setPicker(false);portalLockUntil.current=performance.now()+3400;
+  setPortalTransition({name:WORLD_TRAVEL[world].label,phase:"depart"});
+  portalTimers.current.push(setTimeout(()=>{
+   // Keep all the existing world renderers and their saved geometry.
+   if(world==="Today"){
+    if(futureWorldRef.current)exitFutureWorld();
+    else if(jurassicWorldRef.current)exitJurassicWorld();
+    else if(propheticWorldRef.current)exitPropheticWorld();
+   }else if(world==="Future")enterFutureWorld();
+   else if(world==="Jurassic")enterJurassicWorld();
+   else if(world==="Time of Muhammad ﷺ")enterPropheticWorld();
+   setPortalTransition({name:WORLD_TRAVEL[world].label,phase:"arrive"});
+   portalTimers.current.push(setTimeout(()=>setPortalTransition(null),1050));
+  },720));
+ };
  const [error,setError]=useState(""),[hint,setHint]=useState("Explore the market road toward the portal; sky villages float beyond the city.");
  const [showInfo,setShowInfo]=useState(true);
 
@@ -459,7 +488,11 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
    const nearest=futureWorldRef.current||propheticWorldRef.current||lunar||ship.current.inSpace||plane.current.active?null:distance(p,{x:155,z:-27})<23?"ship":distance(p,{x:110,z:-345})<19?"plane":distance(p,{x:155,z:-27})<30?"helicopter":distance(p,{x:15,z:7.5})<13?"car":null;
    if(nearVehicle!==nearest)setNearVehicle(nearest);
    const nearWorker=!futureWorldRef.current&&!propheticWorldRef.current&&!lunar&&distance(p,{x:152,z:0})<5;if(nearWorker&&!workerNotice.current){workerNotice.current=true;setWorkerMessage(true)}if(!nearWorker)workerNotice.current=false;
-   const near=!futureWorldRef.current&&!propheticWorldRef.current&&!lunar&&distance(p,{x:95,z:0})<5;if(near&&!wasNear)setPicker(true);wasNear=near;
+   const inMainPortal=!futureWorldRef.current&&!propheticWorldRef.current&&!jurassicWorldRef.current&&!lunar&&distance(p,{x:95,z:0})<4.8;
+   const inFuturePortal=futureWorldRef.current&&distance(p,FUTURE_PORTAL)<5.6;
+   const near=inMainPortal||inFuturePortal;
+   if(near&&!wasNear&&now>portalLockUntil.current&&!portalTransition)setPicker(true);
+   wasNear=near;
    const w=node.clientWidth,h=node.clientHeight,dpr=Math.min(window.devicePixelRatio||1,1.5);
    if(w>0&&h>0){const rw=Math.floor(w*dpr),rh=Math.floor(h*dpr);if(node.width!==rw||node.height!==rh){node.width=rw;node.height=rh;gl.viewport(0,0,rw,rh)}
     // Shared 6-hour world clock: four hours daylight, two hours night.
@@ -1103,6 +1136,19 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
      (x,y,z,sx,sy,sz,c,a=1)=>sphere(vp,x,y,z,sx,sy,sz,c,a),
      p.x,p.z,now
     );
+    // Premium depth / vortex: the original portal remains fully navigable.
+    // Softly animated rings read clearly in daylight without flashing.
+    if(Math.hypot(p.x-95,p.z)<180)for(let i=0;i<28;i++){
+     const angle=i*Math.PI*2/28+now*.00035;
+     const radius=4.55+.45*Math.sin(now*.001+i*.8);
+     sphere(vp,95+.16*Math.sin(angle),3.5+Math.sin(angle)*radius,
+      Math.cos(angle)*radius,.55,.55,.55,
+      i%2?[.29,.94,.83]:[.96,.8,.4],.67);
+     if(i%4===0){
+      sphere(vp,95+.75*Math.sin(angle*2),3.5+Math.sin(angle+1)*radius*.8,
+       Math.cos(angle+1)*radius*.8,.28,.28,.28,[1,1,.93],.9);
+     }
+    }
     // Portal: glowing arch with a translucent doorway and depth.
     for(let i=0;i<17;i++){const a=i*Math.PI/16;draw(vp,95,2.8+Math.sin(a)*4.1,Math.cos(a)*4.1,.85,.85,.75,[.19,.79,.66],1,-a)}
     draw(vp,95,2.8,0,.2,6.3,7.1,[.23,.85,.76],.28);
@@ -1348,8 +1394,24 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
   {piloting&&<div style={{position:"absolute",right:12,top:95,zIndex:9,background:"#102f36e8",color:"white",padding:12,borderRadius:12}}><strong>✈️ PILOT MODE</strong><div>▲ Throttle · ▼ Brake · ◀ ▶ Turn</div><div>SPACE Climb · C Descend</div><button type="button" onClick={togglePlane} style={{padding:9,marginTop:6}}>Exit aircraft (E)</button></div>}
   {showInfo&&crashed&&<div className={styles.toast} role="status">💥 Hard landing! Recovering…</div>}
   <div className={styles.controls}><div role="group" aria-label="Analog movement joystick" onTouchStartCapture={e=>e.stopPropagation()} onTouchMoveCapture={e=>{e.stopPropagation();if(e.cancelable)e.preventDefault()}} onPointerDown={e=>{e.preventDefault();e.stopPropagation();stickPointer.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);moveStick(e)}} onPointerMove={e=>{e.stopPropagation();moveStick(e)}} onPointerUp={e=>{e.stopPropagation();releaseStick(e)}} onPointerCancel={releaseStick} onLostPointerCapture={e=>{if(stickPointer.current===e.pointerId)releaseStick(e)}} style={{width:124,height:124,borderRadius:"50%",position:"relative",touchAction:"none",pointerEvents:"auto",background:"radial-gradient(circle,#1a60584d,#092c2a44)",border:"1px solid #b9e6d07a",boxShadow:"inset 0 0 24px #071d1c66",flexShrink:0}}><div style={{position:"absolute",inset:25,borderRadius:"50%",border:"1px solid #c5d6bc44",pointerEvents:"none"}}/>{(["▲", "◀", "▶", "▼"] as const).map((arrow,i)=><span key={arrow} aria-hidden="true" style={{position:"absolute",left:i===1?"14%":i===2?"86%":"50%",top:i===0?"14%":i===3?"86%":"50%",transform:"translate(-50%,-50%)",fontSize:15,fontWeight:800,color:"rgba(230,250,241,.85)",textShadow:"0 1px 4px rgba(0,0,0,.7)",pointerEvents:"none",userSelect:"none"}}>{arrow}</span>)}<div style={{position:"absolute",left:"50%",top:"50%",width:54,height:54,borderRadius:"50%",transform:`translate(calc(-50% + ${stickPosition.x*38}px),calc(-50% + ${stickPosition.y*38}px))`,background:"radial-gradient(circle at 30% 25%,#b7e6d5c9,#176e62dd)",border:"2px solid #d4c28b",boxShadow:"0 4px 15px #0008",pointerEvents:"none",transition:stickPointer.current===null?"transform .14s ease-out":"none"}}/></div><button type="button" aria-label={boostActive?"Disable unlimited boost":"Enable unlimited boost"} aria-pressed={boostActive} onClick={activateBoost} style={{pointerEvents:"auto",alignSelf:"flex-end",minWidth:50,minHeight:34,borderRadius:11,border:"1px solid rgba(255,226,138,.65)",background:boostActive?"linear-gradient(135deg,#ffd36a,#f69e32)":"linear-gradient(135deg,rgba(5,75,58,.92),rgba(13,135,105,.95))",color:boostActive?"#18382b":"#fff",fontWeight:800,fontSize:11,boxShadow:boostActive?"0 0 18px rgba(255,203,75,.55)":"0 4px 14px rgba(0,0,0,.25)",opacity:1}}>⚡ {boostActive?"3× ON":"BOOST"}</button></div>
+  {portalTransition&&<div className={styles.portalTransition}
+   data-phase={portalTransition.phase} role="status" aria-label={"Travelling to "+portalTransition.name}>
+    <div className={styles.portalTunnel}><span className={styles.portalCore}/></div>
+    <strong>{portalTransition.phase==="depart"?"Entering":"Welcome to"} {portalTransition.name}</strong>
+   </div>}
   {error&&<div role="alert" className={styles.error}>{error}</div>}
-  {picker&&<div className={styles.modal}><div className={styles.picker}><button className={styles.close} onClick={()=>setPicker(false)} aria-label="Close world selector">✕</button><h2>Choose Your Universe</h2><p>Explore the worlds of 1Muslim Games</p><div className={styles.worlds}>{WORLDS.map(w=><button key={w} onClick={()=>{if(w==="Jurassic")enterJurassicWorld();else if(w==="Time of Muhammad ﷺ")enterPropheticWorld();else if(w==="Future")enterFutureWorld();else{setWorldMessage(w+" is not yet connected to this lobby build.");setPicker(false)}}}>{w} <small>{w==="Jurassic"||w==="Future"||w==="Time of Muhammad ﷺ"?"Enter world":"Preview pending"}</small></button>)}</div></div></div>}
+  {picker&&<div className={styles.modal}><div className={styles.picker}><button className={styles.close} onClick={()=>setPicker(false)} aria-label="Close world selector">✕</button><h2>Choose your world</h2><p>Walking through a portal opens connected worlds. Unfinished worlds are clearly marked.</p><div className={styles.worlds}>{WORLDS.map(w=>{
+    const target=WORLD_TRAVEL[w];
+    return <button key={w} type="button" className={styles.worldOption}
+     data-available={target.available?"true":"false"} disabled={!target.available}
+     style={{"--portal-color":target.color} as React.CSSProperties}
+     onClick={()=>travelWorld(w)}>
+     <span aria-hidden="true" className={styles.worldIcon}>{target.icon}</span>
+     <strong>{target.label}</strong>
+     <small>{target.description}</small>
+     <span className={styles.worldStatus}>{target.available?"Enter world ↗":"Coming soon"}</span>
+    </button>;
+   })}</div></div></div>}
   {worldMessage&&<div className={styles.toast} role="status" onClick={()=>setWorldMessage("")}>{worldMessage} · Dismiss ✕</div>}
   <span className={styles.srOnly}>Shared presence is an experimental room and does not establish authenticated player identity. Suits are local preview choices.</span>
  </section>;
