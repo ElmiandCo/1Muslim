@@ -67,7 +67,7 @@ test("first canvas tap is idempotent, later taps alternate and do not claim mic 
  assert.match(card,/>Tap here to talk<\/p>/);
  assert.match(card,/pulseMicCanvas\(\)/);
  assert.match(css,/@keyframes shcMicCanvasBounce/);
- assert.match(home,/rec\.onstart=\(\)=>\{if\(recognition\.current===rec\)/);
+ assert.match(home,/rec\.onstart=\(\)=>\{[\s\S]*?if\(recognition\.current!==rec\)return;[\s\S]*?nativeStarted=true;clearLaunchTimeout\(\)/);
  assert.match(guest,/rec\.onstart=\(\)=>\{/);
  assert.doesNotMatch(guest,/rec\.start\(\);setActive\(true\)/);
  assert.match(home,/setFocused\(false\);setSearch\(""\)/);
