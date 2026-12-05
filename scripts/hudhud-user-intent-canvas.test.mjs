@@ -60,6 +60,14 @@ test("far words glide longer, never exceed three seconds or finish under one sec
  assert.ok(hudHudKeywordFlightMs(400)<=3000);
  assert.equal(hudHudKeywordFlightMs(9999),3000);
 });
+test("a targeted deletion fades for 200ms before a 200ms keyword reflow",()=>{
+ const canvas=read("app/search/HudHudUserIntentCanvas.tsx");
+ assert.match(canvas,/const sequentialRemoval=plan\.canceled\.length>0/);
+ assert.match(canvas,/className="shcIntentDeletionGhost"/);
+ assert.match(canvas,/duration:200,easing:"ease-out"/);
+ assert.match(canvas,/offset:\.5,transform/);
+ assert.match(canvas,/duration:sequentialRemoval\?400:200/);
+});
 test("Home reuses existing mic and narration, has a single heading label, and keeps full accessible speech history",()=>{
  const home=read("app/search/SearchHudHudCardStack.tsx");
  const canvas=read("app/search/HudHudUserIntentCanvas.tsx");
