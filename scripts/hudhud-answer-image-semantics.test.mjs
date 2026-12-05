@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
-const {subject,rank,relevance,director,pandas}=hudHudMediaTestModules();
+const {subject,rank,relevance,director,pandas,publicTopics}=hudHudMediaTestModules();
 const {hudHudPandasSense,hudHudPandasImageSubject,hudHudPandasSourceMatches}=pandas;
 const question="explain pandas to me with images";
 const pythonAnswer="Certainly! Since you asked for an explanation of pandas (the Python data analysis library) with images, here is a simple overview.";
