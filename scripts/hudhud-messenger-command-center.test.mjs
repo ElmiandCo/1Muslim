@@ -137,7 +137,7 @@ import "./hudhud-messenger-spoken-words.test.mjs";
 test("microphone acknowledgement, listening state and idle tap guidance never overlap",()=>{
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const dock=read("app/search/hudhud-messenger-home.css");
- assert.match(card,/micTapNotice&&!showInlineVoice&&<div key=\{micNoticeEpoch\} className="shcMicTypewriterNotice"/);
+ assert.match(card,/micTapNotice&&!showInlineVoice&&!liveTranscript\.trim\(\)&&<div key=\{micNoticeEpoch\} className="shcMicTypewriterNotice"/);
  assert.match(card,/canShowQuietNudge&&quietNudge!=="none"&&hasReply&&!showInlineVoice&&!micTapNotice&&!listening/);
  assert.match(card,/Mic on/);
  assert.match(dock,/\.shcSpeechNow>\.shcMicTypewriterNotice\{/);
