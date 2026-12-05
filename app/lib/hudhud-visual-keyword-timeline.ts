@@ -12,7 +12,7 @@ import {hudHudExactPublicEntityCues} from "./hudhud-exact-public-entities.ts";
 export type HudHudKeywordCue={
  start:number;end:number;spoken:string;query:string;kind:"place"|"landmark"|"topic"|"person"|"vehicle";
 };
-const PRIVATE=/\b(?:private|confidential|password|passphrase|secret|account|address|email|phone\s+number|medical|diagnosis|patient|bank\s+account|credit\s+card|ssn|social\s+security|checkout|billing|personal\s+data)\b/i;
+const PRIVATE_PERSONAL=/\b(?:my|our|your)\s+(?:(?:child|children|daughter|son|spouse|family|friend|relative|patient|account|profile|address|email|phone|pictures?|photos?)(?:\b|\b[^.?!]{0,15}\b(?:pictures?|photos?)))/i;\nconst PRIVATE=/\b(?:private|confidential|password|passphrase|secret|account|address|email|phone\s+number|medical|diagnosis|patient|bank\s+account|credit\s+card|ssn|social\s+security|checkout|billing|personal\s+data)\b/i;
 const NO_MEDIA=/\b(?:no\s+(?:images?|photos?|pictures?)|text[- ]only|without\s+(?:images?|photos?|pictures?))\b/i;
 const VERSE_ONLY=/\b(?:recite|quote)\b[^.!?]{0,80}\b(?:qur['’]?an|quran|surah|sura|ayah|verse)\b/i;
 const GENERIC_NONVISUAL=/^(?:and|or|but|the|a|an|because|therefore|then|also|however)$/i;
@@ -27,7 +27,7 @@ export function hudHudVisualKeywordCues(
  question:string,answer:string,limit=20
 ):HudHudKeywordCue[]{
  if(typeof question!=="string"||typeof answer!=="string"||
-  !answer.trim()||NO_MEDIA.test(question)||PRIVATE.test(question)||VERSE_ONLY.test(question)||
+  !answer.trim()||NO_MEDIA.test(question)||PRIVATE.test(question)||PRIVATE_PERSONAL.test(question)||VERSE_ONLY.test(question)||
   !Number.isFinite(limit)||limit<1)return [];
  const source=answer.slice(0,7000),cues:HudHudKeywordCue[]=[];
  const bounded=Math.min(20,Math.floor(limit));
