@@ -15,7 +15,7 @@ type Suit="gold"|"silver"|"cosmic"|"diamond";
 type Player={id:string;userId?:string;name?:string;world?:string;x:number;y:number;z:number;yaw:number;flying:boolean;boost:boolean;suit:Suit;seen:number};
 type Live={id:string;room_name:string|null;title:string};
 const SUITS:Suit[]=["gold","silver","cosmic","diamond"];
-const WORLDS=["Today","Future","Jurassic","Time of Muhammad ﷺ","Time of Moses","Time of Jesus"];
+const WORLDS=["Today","Future","Jurassic","Time of Muhammad ﷺ","Time of Moses","Time of Jesus"] as const;
 const WORLD_TRAVEL={
  "Today":{label:"1Muslim City",icon:"🏙️",color:"#86dabc",available:true,description:"Your city and shared world hub"},
  "Future":{label:"Future City",icon:"🌌",color:"#74bbff",available:true,description:"Skyways, neon towers and flight"},
