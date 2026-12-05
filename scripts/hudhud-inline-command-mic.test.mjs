@@ -15,7 +15,7 @@ test("the entire existing HudHud Command Center activates the same mic from a ta
  assert.match(card,/target\.closest\("button,a,input,textarea,select,summary,\[contenteditable=true\],\.shcSpeechHistory,\.shcMessengerComposer,\.shcCommandResizeHandle"\)/);
  assert.match(card,/event\.key==="Enter"\|\|event\.key===" "/);
  assert.match(member,/onCommandCenterTap=\{\(\)=>\{/);
- assert.match(member,/stopAudio\(\);toggleMic\(\)/);
+ assert.match(member,/if\(!listening\)stopAudio\(\);\s*toggleMic\(\)/);
  assert.match(member,/const startRecognition=\(fromTap=false\)=>/);
  assert.match(member,/startRecognition\(true\)/);
  assert.match(member,/\(!fromTap&&paused\)/); // Explicit user tap resumes a previously paused mic.
