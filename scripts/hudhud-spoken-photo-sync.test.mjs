@@ -87,3 +87,43 @@ test("Both Home and fullscreen use TTS storyboard cursor; no new audio or layout
  assert.match(layers,/HUDHUD_IMAGE_DISSOLVE_MS=HUDHUD_CINEMATIC_IMAGE_FADE_MS/);
  assert.doesNotMatch(read("app/lib/hudhud-spoken-photo-sync.ts"),/localStorage|SpeechSynthesis|process\.env|fetch\(/);
 });
+
+
+test("Exact public scientists get the right caption, not another person's portrait",()=>{
+ const narration="Katherine Johnson calculated space missions. Neil Armstrong flew to the Moon.";
+ const photos=[photo("Neil Armstrong archival portrait","neil"),
+   photo("Katherine Johnson photograph","katherine"),
+   photo("Katherine Johnson and Neil Armstrong collage","collage")];
+ const cues=visualTrack.hudHudVisualKeywordCues("Teach me space history",narration);
+ assert.deepEqual(cues.map(c=>c.query),["Katherine Johnson","Neil Armstrong"]);
+ assert.equal(hudHudPhotoForSpokenChar("Teach me space history",narration,0,photos)?.photo.imageUrl,"https://example.com/katherine.jpg");
+ assert.equal(hudHudPhotoForSpokenChar("Teach me space history",narration,narration.indexOf("Neil Armstrong"),photos)?.photo.imageUrl,"https://example.com/neil.jpg");
+ assert.equal(hudHudPhotoMatchesSpokenCue("Katherine Johnson and Neil Armstrong collage",cues[0]),false);
+});
+test("Exact cars cannot be replaced by another maker or model",()=>{
+ const narration="Lamborghini Urus is an SUV. Ford Mustang is a coupe. Tesla Model 3 is electric.";
+ const cues=visualTrack.hudHudVisualKeywordCues("Compare cars and vehicles",narration);
+ assert.deepEqual(cues.map(c=>c.query),["Lamborghini Urus","Ford Mustang","Tesla Model 3"]);
+ const photos=[photo("Lamborghini Aventador car","wrong"),
+ photo("Lamborghini Urus official photo","urus"),photo("Ford Mustang driving","mustang"),
+ photo("Tesla Model Y photo","modely"),photo("Tesla Model 3 photograph","model3")];
+ for(let i=0;i<cues.length;i++){
+  const match=photos.find(p=>hudHudPhotoMatchesSpokenCue(p.title,cues[i]));
+  assert.equal(match?.imageUrl,"https://example.com/"+["urus","mustang","model3"][i]+".jpg");
+ }
+});
+test("Named mountains keep their full source identity",()=>{
+ const narration="Mount Fuji is in Japan. Mount Everest is in the Himalayas.";
+ const cues=visualTrack.hudHudVisualKeywordCues("Learn iconic mountain geography",narration);
+ assert.deepEqual(cues.map(c=>c.query),["Mount Fuji","Mount Everest"]);
+ assert.equal(hudHudPhotoMatchesSpokenCue("Mount Everest from Nepal",cues[0]),false);
+ assert.equal(hudHudPhotoMatchesSpokenCue("Mount Fuji in Japan",cues[0]),true);
+ assert.equal(hudHudPhotoMatchesSpokenCue("Mount Rushmore monument",cues[1]),false);
+ assert.equal(hudHudPhotoMatchesSpokenCue("Mount Everest from Nepal",cues[1]),true);
+});
+test("Privacy, no-image requests, and scripture remain image-free",()=>{
+ const answer="Neil Armstrong met Katherine Johnson near Mount Fuji in a Ford Mustang.";
+ for(const q of ["My private account and email","Show my child's photo","No images please","Quote a Quran verse about patience"]){
+  assert.deepEqual(visualTrack.hudHudVisualKeywordCues(q,answer),[],q);
+ }
+});

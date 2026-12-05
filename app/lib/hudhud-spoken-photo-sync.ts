@@ -2,6 +2,8 @@ import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "./hudhud-public-scene-topics.ts";
 import {hudHudSourceMatchesSubject} from "./hudhud-media-relevance.ts";
 import {hudHudVisualKeywordCues,type HudHudKeywordCue} from "./hudhud-visual-keyword-timeline.ts";
 import {hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches,hudHudScreenPortraitSubject,hudHudScreenPortraitCaptionMatches} from "./hudhud-screen-media.ts";
+import {hudHudExactPublicEntityCaptionMatches} from "./hudhud-exact-public-entities.ts";
+import {hudHudMediaTitleMatchesCaption} from "./hudhud-scene-topics.ts";
 
 /** This is only an in-memory visual decision. The first-party storyboard's
  * activeChar is a real browser speech boundary where supported, otherwise its
@@ -21,6 +23,12 @@ export function hudHudPhotoMatchesSpokenCue(title:string,cue:HudHudKeywordCue):b
  if(screen)return hudHudScreenPosterCaptionMatches(title,screen);
  const actor=hudHudScreenPortraitSubject(cue.query);
  if(actor)return hudHudScreenPortraitCaptionMatches(title,actor);
+ if(cue.kind==="person"||cue.kind==="vehicle")
+  return hudHudExactPublicEntityCaptionMatches(title,cue);
+ // A different mountain/monument cannot stand in for the named landmark.
+ // Retain Hira's established source-verified alternative titles.
+ if(cue.kind==="landmark"&&!/^(?:Cave of Hira|Jabal al Nour)$/i.test(cue.query))
+  return hudHudMediaTitleMatchesCaption(title,cue.query);
  const topic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(entry=>entry.query===cue.query);
  if(topic){
   if(!topic.caption.test(title))return false;

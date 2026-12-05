@@ -2,6 +2,7 @@ import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "./hudhud-public-scene-topics.ts";
 import {hudHudNamedSceneTopics} from "./hudhud-scene-topics.ts";
 import {hudHudScreenTitles,hudHudScreenPosterQuery,hudHudScreenCastActors,hudHudScreenActorQuery} from "./hudhud-screen-media.ts";
 import {hudHudOpenNarrationPhotoCues} from "./hudhud-open-visual-intent.ts";
+import {hudHudExactPublicEntityCues} from "./hudhud-exact-public-entities.ts";
 
 /** Exact-character anchors for editorial media changes. These are NOT audio
  * timestamps: the TTS player must synchronize its own playback cursor before
@@ -9,7 +10,7 @@ import {hudHudOpenNarrationPhotoCues} from "./hudhud-open-visual-intent.ts";
  * public category, not an arbitrary slice of user or AI prose.
  */
 export type HudHudKeywordCue={
- start:number;end:number;spoken:string;query:string;kind:"place"|"landmark"|"topic";
+ start:number;end:number;spoken:string;query:string;kind:"place"|"landmark"|"topic"|"person"|"vehicle";
 };
 const PRIVATE=/\b(?:private|confidential|password|passphrase|secret|account|address|email|phone\s+number|medical|diagnosis|patient|bank\s+account|credit\s+card|ssn|social\s+security|checkout|billing|personal\s+data)\b/i;
 const NO_MEDIA=/\b(?:no\s+(?:images?|photos?|pictures?)|text[- ]only|without\s+(?:images?|photos?|pictures?))\b/i;
@@ -50,6 +51,9 @@ export function hudHudVisualKeywordCues(
   cues.push({start:person.start,end:person.start+person.name.length,
    spoken:person.name,query:hudHudScreenActorQuery(person.name),kind:"topic"});
  }
+ // Public names and models are tied to real speech offsets, not invented TTS timecodes.
+ for(const entity of hudHudExactPublicEntityCues(question,source,20))
+  cues.push(entity);
  for(const landmark of hudHudNamedSceneTopics(source,20)){
   const expression=new RegExp("(?<![A-Za-z])"+escapeRegExp(landmark)+"(?![A-Za-z])","gi");
   for(const match of source.matchAll(expression)){
