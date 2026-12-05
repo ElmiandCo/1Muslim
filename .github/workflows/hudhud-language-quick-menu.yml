@@ -1,0 +1,25 @@
+name: HudHud compact language popup regression
+
+on:
+  pull_request:
+    paths:
+      - 'app/components/HudHudLanguageQuickMenu.tsx'
+      - 'app/components/hudhud-language-quick-menu.css'
+      - 'app/lib/hudhud-language-quick-menu.ts'
+      - 'scripts/hudhud-language-quick-menu.test.mjs'
+      - '.github/workflows/hudhud-language-quick-menu.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  language-quick-menu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Deterministic bilingual menu placement and keyboard safety
+        run: node --experimental-strip-types --test scripts/hudhud-language-quick-menu.test.mjs
