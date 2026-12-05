@@ -2,6 +2,7 @@ import {NextRequest,NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
 import {loadHudHudGlobalGuidance} from "../../../lib/server/hudhud-global-guidance";
 import {hudHudAllahQuestionGuidance} from "../../../lib/server/hudhud-allah-question";
+import {HUDHUD_COMPASS_CAPABILITY,hudHudCompassFeatureReply} from "../../lib/hudhud-direction-intent.mjs";
 
 export async function POST(request:NextRequest){
  try{
@@ -24,10 +25,12 @@ export async function POST(request:NextRequest){
   const message=typeof body?.message==="string"?body.message.trim():"";
   if(!message||message.length>1200)return NextResponse.json({error:"Message must be between 1 and 1200 characters."},{status:400});
   const allahQuestionGuidance=hudHudAllahQuestionGuidance(message);
+  const compassFeatureReply=hudHudCompassFeatureReply(message);
+  if(compassFeatureReply)return NextResponse.json({reply:compassFeatureReply},{headers:{"Cache-Control":"no-store"}});
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),15000);
   let response:Response;
-  try{response=await fetch("https://api.openai.com/v1/chat/completions",{method:"POST",headers:{Authorization:`Bearer ${key}`,"Content-Type":"application/json"},body:JSON.stringify({model:process.env.HUDHUD_OPENAI_MODEL||"gpt-4o-mini",max_tokens:350,messages:[{role:"system",content:"You are HudHud, the friendly AI assistant in 1Muslim. Help users navigate 1Muslim, learn, and find resources. Do not invent Quran citations or religious rulings. For uncertain religious questions, recommend qualified scholarship. Be concise."},...(globalGuidance?[{role:"system",content:globalGuidance}]:[]),...(allahQuestionGuidance?[{role:"system",content:allahQuestionGuidance}]:[]),{role:"user",content:message}]}),signal:controller.signal})}finally{clearTimeout(timeout)}
+  try{response=await fetch("https://api.openai.com/v1/chat/completions",{method:"POST",headers:{Authorization:`Bearer ${key}`,"Content-Type":"application/json"},body:JSON.stringify({model:process.env.HUDHUD_OPENAI_MODEL||"gpt-4o-mini",max_tokens:350,messages:[{role:"system",content:"You are HudHud, the friendly AI assistant in 1Muslim. Help users navigate 1Muslim, learn, and find resources. Do not invent Quran citations or religious rulings. For uncertain religious questions, recommend qualified scholarship. Be concise."},{role:"system",content:HUDHUD_COMPASS_CAPABILITY},...(globalGuidance?[{role:"system",content:globalGuidance}]:[]),...(allahQuestionGuidance?[{role:"system",content:allahQuestionGuidance}]:[]),{role:"user",content:message}]}),signal:controller.signal})}finally{clearTimeout(timeout)}
   if(!response.ok)return NextResponse.json({error:"AI service temporarily unavailable."},{status:502});
   const result=await response.json();
   const reply=result?.choices?.[0]?.message?.content;

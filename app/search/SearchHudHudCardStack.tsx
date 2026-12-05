@@ -36,6 +36,8 @@ import {hudHudPublicPersonMention,hudHudPublicPersonCaptionMatches} from "../lib
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
 import HudHudVerseCard from "../components/HudHudVerseCard";
+import ProfileQiblaCompass from "../components/ProfileQiblaCompass";
+import {hudHudDirectionScene} from "../lib/hudhud-direction-intent.mjs";
 import {hudHudRequestedVerseKey} from "../lib/hudhud-quran-request";
 import HudHudPillarStage from "../components/HudHudPillarStage";
 import HudHudLiveColorStage from "../components/HudHudLiveColorStage";
@@ -58,6 +60,10 @@ import "./search-hudhud-stable-presentation.css";
 import "./hudhud-transparent-command-captions.css";
 import "./hudhud-cinematic-speech-info.css";
 import "./hudhud-messenger-home.css";
+import "./search-qibla-preview.css";
+
+const hudHudHeadingCardinal=(degrees:number)=>
+ ["N","NE","E","SE","S","SW","W","NW"][Math.round((((degrees%360)+360)%360)/45)%8];
 import "./search-hudhud-tight-photo-pricing.css";
 
 type Props={
@@ -290,6 +296,7 @@ export default function SearchHudHudCardStack({
   return()=>controller.abort();
  },[editorial,allowCardDrag,privateConversation,verseLookupKey]);
  const [selectedPlan,setSelectedPlan]=useState(0);
+ const [liveCompassHeading,setLiveCompassHeading]=useState<number|null>(null);
  // Nothing is advertised until someone explicitly taps a membership tab.
  const [openedOffer,setOpenedOffer]=useState<number|null>(null);
  const [magnetTour,setMagnetTour]=useState(false);
@@ -549,7 +556,7 @@ export default function SearchHudHudCardStack({
  },[line,completedPresentation?.at]);
  useEffect(()=>{
   // A specifically requested source-backed image is pinned until tapped.
-  if(!privateConversation&&hudHudProvisionalVisualSubject(question))return;
+  if(!privateConversation&&(hudHudProvisionalVisualSubject(question)||hudHudDirectionScene(question,line?.content||"")))return;
   if(!hasReply||!hudHudMayRestoreOriginal({line,completedPresentation,
    preparing,speaking,storyboardPlaying:Boolean(storyboard?.playing),
    playbackPaused,resetFading}))return;
@@ -612,13 +619,18 @@ export default function SearchHudHudCardStack({
  // A three-photo initial response must NOT suppress gathering more verified
  // choices. Narration may use up to eight unique relevant photos per search.
  const hasMatchingPrimaryImage=usablePrimaryImageCount>=8;
- const topicImages=useHudHudTopicImages(privateConversation||requestedVerseKey?"private":question,
-  privateConversation||requestedVerseKey?"":line?.content||"",
-  Boolean(privateConversation||requestedVerseKey)||hasMatchingPrimaryImage&&!hasSceneBeats&&!multiKeywordSpeech);
+ // Direction visuals replace only Home media and the three offer buttons.
+ // The narration, voice recognizer and Command Center remain mounted.
+ const directionMode=editorial&&!allowCardDrag&&!privateConversation&&!requestedVerseKey&&gamePhase==="off"
+  ?hudHudDirectionScene(question,line?.content||""):null;
+ useEffect(()=>{setLiveCompassHeading(null)},[directionMode]);
+ const topicImages=useHudHudTopicImages(privateConversation||requestedVerseKey||directionMode?"private":question,
+  privateConversation||requestedVerseKey||directionMode?"":line?.content||"",
+  Boolean(privateConversation||requestedVerseKey||directionMode)||hasMatchingPrimaryImage&&!hasSceneBeats&&!multiKeywordSpeech);
  // Never keep showing an unrelated idle photo for "invention of computers".
  // Use the exact source-backed image from the already running topic search
  // as soon as it resolves, without waiting for the AI narration response.
- const pendingPhoto=preparing&&!requestedVerseKey&&!hudHudConversationNeedsNoWebPhotos(question)?topicImages.find(photo=>
+ const pendingPhoto=preparing&&!requestedVerseKey&&!directionMode&&!hudHudConversationNeedsNoWebPhotos(question)?topicImages.find(photo=>
   hudHudFamilyPhotoMetadataAllowed(photo)&&hudHudPhotoIsSuitableDisplayFormat(photo,question)&&hudHudPhotoIsRelevant(photo.title,question,"")&&safeGalleryUrl(photo.imageUrl))||null:null;
  const presentationVisible=hasReply&&!showingMembership&&!quickPersonActive&&!pendingPhoto;
  const queryVerseVisible=Boolean(requestedVerseKey&&homeVerse?.key===requestedVerseKey&&editorial&&!allowCardDrag);
@@ -760,7 +772,7 @@ export default function SearchHudHudCardStack({
   creditedHeroPhoto?.title||activeDirectedPhoto?.title||"").trim().slice(0,150);
  const mediaInfoSource=(displayedPreview?.source||
   creditedHeroPhoto?.source||activeDirectedPhoto?.source||"Image source").trim().slice(0,75);
- const mediaInfoMode=Boolean(!requestedVerseKey&&hasReply&&presentationVisible&&!preparing&&!resetFading&&
+ const mediaInfoMode=Boolean(!requestedVerseKey&&!directionMode&&hasReply&&presentationVisible&&!preparing&&!resetFading&&
   imageUrl&&mediaInfoTitle&&!showingMembership&&!editorial); // Messenger Home keeps the 3 pricing buttons.
  const imageLabel=displayedPreview?"HudHud source image · "+displayedPreview.source:
   hasReply?(imageUrl?"HudHud source image · "+(creditedHeroPhoto?.source||activeDirectedPhoto?.source||"Web image"):""):
@@ -775,13 +787,13 @@ export default function SearchHudHudCardStack({
   const owner="search-home:"+dragStorageKey;
   const page=safeGalleryUrl(visibleScenePage);
   const media=safeGalleryUrl(imageUrl);
-  if(media&&page&&visibleSceneTitle&&galleryPage===0)
+  if(!directionMode&&media&&page&&visibleSceneTitle&&galleryPage===0)
    setHudHudVisibleScene(owner,{imageUrl:media,pageUrl:page,
     title:visibleSceneTitle,source:hasReply?(creditedHeroPhoto?.source||"Source image"):galleryPhoto.source});
   else setHudHudVisibleScene(owner,null);
   return()=>setHudHudVisibleScene(owner,null);
  },[dragStorageKey,imageUrl,visibleScenePage,visibleSceneTitle,galleryPage,hasReply,
-    creditedHeroPhoto?.source,galleryPhoto.source]);
+    creditedHeroPhoto?.source,galleryPhoto.source,directionMode]);
  const pageCount=sourceImages.length>1?1+Math.ceil((sourceImages.length-1)/3):1;
  const selectedGallery=galleryPage>0?sourceImages.slice(1+(galleryPage-1)*3,1+galleryPage*3):[];
  const goGallery=(direction:number)=>setGalleryPage(old=>Math.min(pageCount-1,Math.max(0,old+direction)));
@@ -1366,7 +1378,7 @@ export default function SearchHudHudCardStack({
    autoReturnInteracted.current=true;
  }}
  style={commandResizable&&!dockedCommand?({"--shc-command-height":commandHeight+"px"} as CSSProperties):undefined}
- data-hudhud-game={gamePhase}
+ data-hudhud-game={gamePhase} data-direction-preview={directionMode||"none"}
  data-command-resizable={commandResizable&&!dockedCommand?"true":"false"}
  data-command-resizing={commandResizing?"true":"false"} data-docked-command={dockedCommand?"true":"false"} data-quran-home-layout={requestedVerseKey?"landing":activeHomeVerse&&presentationVisible?"split":"none"} data-live-captions={liveCaption?"true":"false"} data-reset-fading={resetFading?"true":"false"} data-card-drag-enabled={allowCardDrag?"true":"false"} data-magnetic-home={editorial&&allowCardDrag?"true":"false"} data-media-expanded={allowCardDrag&&!drag.mediaCompact?"true":"false"} data-magnet-tour={allowCardDrag&&magnetTour?"running":"idle"} data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={allowCardDrag?drag.front:"text"} data-text-dock={allowCardDrag?drag.textDock:"above"} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"} data-offer-active={showingOffer?"true":"false"}>
  <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
@@ -1374,11 +1386,11 @@ export default function SearchHudHudCardStack({
    data-preparing={preparing?"true":"false"} data-night={night?"true":"false"}
    data-membership={isAnswerMode?"none":plan.id} data-command-center={commandCenter?"true":"false"} data-scene={scene?.kind||"none"} data-has-photo={imageUrl?"true":"false"}>
    <div className="shcAtmosphere" aria-hidden="true"
-    style={{backgroundImage:isAnswerMode?"none":'linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.86)),url("'+(night?ambient.night:ambient.day)+'")'}}/>
-   {<div key={isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media"} style={allowCardDrag?drag.style("media"):undefined} data-card-dragged={allowCardDrag&&drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"}
-    className="shcPhotoEntrance" aria-label={hasReply?"Image for the current HudHud narration point":"Membership illustration"}
+    style={{backgroundImage:directionMode||isAnswerMode?"none":'linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.86)),url("'+(night?ambient.night:ambient.day)+'")'}}/>
+   {<div key={directionMode?"direction-"+directionMode:isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media"} style={allowCardDrag?drag.style("media"):undefined} data-card-dragged={allowCardDrag&&drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"}
+    className="shcPhotoEntrance" aria-label={directionMode?"Interactive "+(directionMode==="qibla"?"Qibla":"direction")+" compass":hasReply?"Image for the current HudHud narration point":"Membership illustration"}
     onClick={event=>{
-     if((!onSpeakerToggle&&!editorial)||!imageUrl||galleryPage>0)return;
+     if(directionMode||(!onSpeakerToggle&&!editorial)||!imageUrl||galleryPage>0)return;
      const target=event.target;
      if(target instanceof Element&&target.closest("button,a,input,textarea,select,video,iframe,.shcTripleGallery,.shcQuranLanding"))return;
      event.stopPropagation();togglePhotoSpeaker();
@@ -1388,6 +1400,7 @@ export default function SearchHudHudCardStack({
     onTouchCancel={()=>{touchStart.current=null}}>
     {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
     <div className="shcPhotoFloat">
+     {directionMode?<ProfileQiblaCompass key={directionMode} embedded mode={directionMode} onHeadingUpdate={setLiveCompassHeading}/>:<>
       {speakerTapNotice&&<span className="shcSpeakerTypeNotice" role="status" aria-live="polite">{speakerTapNotice}</span>}
      {requestedVerseKey&&!queryVerseVisible?<div className="shcQuranSourceStatus" data-quran-source-status={verseSourceState} role="status">
        <strong>Qur’an {requestedVerseKey}</strong>
@@ -1473,10 +1486,17 @@ export default function SearchHudHudCardStack({
         {galleryPage<pageCount-1&&<button type="button" onClick={()=>goGallery(1)} aria-label="Next photographs">›</button>}
        </div>
       </div>}
+      </>}
     </div>
    </div>}
    {!dockedCommand&&voiceCard}
-   {!isAnswerMode&&<nav className="shcTierChooser"
+   {!isAnswerMode&&(directionMode?<nav className="shcTierChooser shcDirectionActions" aria-label="Direction navigation actions">
+    <button type="button" className="shcDirectionAction" onClick={()=>window.dispatchEvent(new CustomEvent("1muslim:search-direction-action",{detail:"location"}))}><span aria-hidden="true">⌖</span>Location</button>
+    <button type="button" className="shcDirectionAction" onClick={()=>window.dispatchEvent(new CustomEvent("1muslim:search-direction-action",{detail:"compass"}))}><span aria-hidden="true">↻</span>Compass</button>
+    <output className="shcDirectionAction shcDirectionHeading" aria-label="Live true north phone heading">
+     <strong>{liveCompassHeading===null?"—":Math.round(liveCompassHeading)+"° "+hudHudHeadingCardinal(liveCompassHeading)}</strong>
+    </output>
+   </nav>:<nav className="shcTierChooser"
     data-media-connected={mediaInfoMode?"true":"false"}
     aria-label={mediaInfoMode?"Current photo information":"Explore 1Muslim membership tiers"}>
     <div className="shcMediaInfoStrip" aria-hidden={!mediaInfoMode}>
@@ -1498,10 +1518,10 @@ export default function SearchHudHudCardStack({
      aria-pressed={index===selectedPlan} onClick={()=>{setSelectedPlan(index);setOpenedOffer(index)}}>
      <span>{tier.name}</span><strong>{tier.rate}<small> / {tier.period}</small></strong>
     </button>)}
-   </nav>}
+   </nav>)}
    {gamePhase!=="off"&&<div className="shcCurrentGameControls"><HudHudGameControls onExit={exitRequestedGame}/></div>}
  </section>
- {hasReply&&line&&!requestedVerseKey&&<div className="shcStoryOverlay" data-active={presentationVisible?"true":"false"}
+ {hasReply&&line&&!requestedVerseKey&&!directionMode&&<div className="shcStoryOverlay" data-active={presentationVisible?"true":"false"}
    onPointerDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
    onKeyDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
    aria-hidden={!presentationVisible}>

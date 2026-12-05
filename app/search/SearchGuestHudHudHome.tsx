@@ -12,6 +12,7 @@ import SearchHomeTopResults from "./SearchHomeTopResults";
 import {hudHudAnswerVisibleScene} from "../lib/hudhud-live-screen-context";
 import {isHudHudFreeLimitError} from "../lib/hudhud-limit-upgrade.mjs";
 import {isHudHudGameLaunchRequest,launchHudHudGame} from "../lib/hudhud-game-intent";
+import {hudHudDirectionScene} from "../lib/hudhud-direction-intent.mjs";
 
 type Props={question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()=>void;onOpenResults:(query:string)=>void;
  onVoiceQuestion?:(text:string)=>void;
@@ -34,7 +35,8 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
  const activeVoice=voiceRequest?.origin===requestId?voiceRequest:null;
  const activeQuestion=endedRequestId===requestId?"":activeVoice?.text??question;
  const visualQuestion=activeVoice?.topic||activeQuestion;
- const isPersonalChat=activeVoice?.kind==="chat";
+ // Native compass requests remain visual even when a voice planner labels them chat.
+ const isPersonalChat=activeVoice?.kind==="chat"&&!hudHudDirectionScene(activeQuestion);
  const [storyboard,setStoryboard]=useState<HudHudStoryboardPlayback|null>(null);
  const [completedPresentation,setCompletedPresentation]=useState<{line:HudHudLine;at:number}|null>(null);
  const [speaking,setSpeaking]=useState(false);
