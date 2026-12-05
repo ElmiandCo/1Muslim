@@ -56,6 +56,8 @@ import {hudHudIdleMotionSubject} from "../lib/hudhud-idle-motion-deck.mjs";
 import {hudHudLiveColorCue,type HudHudColorCue} from "../lib/hudhud-live-color-intent";
 import {hudHudProvisionalVisualSubject} from "../lib/hudhud-voice-turn-coordinator";
 import HudHudPhotoBrandOverlay from "../components/HudHudPhotoBrandOverlay";
+import {useHudHudShopResults} from "./useHudHudShopResults";
+import HudHudShopHero from "./HudHudShopHero";
 import {setHudHudVisibleScene} from "../lib/hudhud-live-screen-context";
 import SearchLandingVideoIntro from "./SearchLandingVideoIntro";
 import {UnsplashPhotoCredit,trackUnsplashPhotoSelection} from "../components/UnsplashPhotoCredit";
@@ -79,6 +81,7 @@ const hudHudHeadingCardinal=(degrees:number)=>
 import "./search-hudhud-tight-photo-pricing.css";
 import "./search-hudhud-speech-shelf.css";
 import "./search-hudhud-idle-motion.css";
+import "./hudhud-shopping-home.css";
 
 type Props={
   line?:HudHudLine|null;
@@ -284,6 +287,12 @@ export default function SearchHudHudCardStack({
  // Exact verse text comes ONLY from our existing first-party verified route.
  const requestedVerseKey=editorial&&!allowCardDrag&&!privateConversation?
   hudHudRequestedVerseKey(question):null;
+ const shop=useHudHudShopResults(question,Boolean(editorial&&!privateConversation&&!requestedVerseKey&&gamePhase==="off"));
+ const shopMode=Boolean(shop.subject);
+ const [shopSelection,setShopSelection]=useState(0);
+ const [shopPanel,setShopPanel]=useState<""|"compare"|"stores">("");
+ useEffect(()=>{setShopSelection(0);setShopPanel("")},[shop.subject]);
+ const shopProduct=shop.products[shopSelection]||shop.products[0]||null;
  const verseLookupKey=requestedVerseKey;
  // Fetch only an explicitly referenced verse from our first-party provider;
  // never replace normal idle Home imagery with the 25:1 style example.
@@ -514,7 +523,7 @@ export default function SearchHudHudCardStack({
  // speech, before the search is submitted or the caption clears.
  const fastPhoto=useHudHudLiveVoicePhotos({
   liveTranscript,question,
-  enabled:Boolean(editorial&&!allowCardDrag&&!privateConversation&&!requestedVerseKey&&!visualConfirmation.trim())
+  enabled:Boolean(editorial&&!allowCardDrag&&!privateConversation&&!requestedVerseKey&&!shopMode&&!visualConfirmation.trim())
  });
  const rapidPhotoSubject=fastPhoto.subject;
  // Opportunistic, PUBLIC-person photo discovery while a user is still speaking.
@@ -676,17 +685,17 @@ export default function SearchHudHudCardStack({
  const directionMode=editorial&&!allowCardDrag&&!privateConversation&&!requestedVerseKey&&gamePhase==="off"
   ?hudHudDirectionScene(question,line?.content||""):null;
  useEffect(()=>{setLiveCompassHeading(null)},[directionMode]);
- const topicImages=useHudHudTopicImages(privateConversation||requestedVerseKey||directionMode?"private":question,
-  privateConversation||requestedVerseKey||directionMode?"":line?.content||"",
-  Boolean(privateConversation||requestedVerseKey||directionMode)||hasMatchingPrimaryImage&&!hasSceneBeats&&!multiKeywordSpeech);
+ const topicImages=useHudHudTopicImages(privateConversation||requestedVerseKey||directionMode||shopMode?"private":question,
+  privateConversation||requestedVerseKey||directionMode||shopMode?"":line?.content||"",
+  Boolean(privateConversation||requestedVerseKey||directionMode||shopMode)||hasMatchingPrimaryImage&&!hasSceneBeats&&!multiKeywordSpeech);
  // Never keep showing an unrelated idle photo for "invention of computers".
  // Use the exact source-backed image from the already running topic search
  // as soon as it resolves, without waiting for the AI narration response.
- const pendingPhoto=preparing&&!rapidPhotoSubject&&!requestedVerseKey&&!directionMode&&!hudHudConversationNeedsNoWebPhotos(question)?topicImages.find(photo=>
+ const pendingPhoto=preparing&&!shopMode&&!rapidPhotoSubject&&!requestedVerseKey&&!directionMode&&!hudHudConversationNeedsNoWebPhotos(question)?topicImages.find(photo=>
   hudHudFamilyPhotoMetadataAllowed(photo)&&hudHudPhotoIsSuitableDisplayFormat(photo,question)&&hudHudPhotoIsRelevant(photo.title,question,"")&&safeGalleryUrl(photo.imageUrl))||null:null;
  // One media director at a time: a live explicit photo request temporarily
  // suppresses the old full-story visual overlay, not its audio or Command Center.
- const presentationVisible=hasReply&&!showingMembership&&!quickPersonActive&&!pendingPhoto&&!rapidPhotoSubject;
+ const presentationVisible=hasReply&&!shopMode&&!showingMembership&&!quickPersonActive&&!pendingPhoto&&!rapidPhotoSubject;
  // The narrated overlay was the visible image BEFORE the person spoke.
  // Snapshot that exact sourced photo as the hold frame, rather than an
  // unrelated idle image hidden behind the cinematic presentation.
@@ -903,7 +912,7 @@ export default function SearchHudHudCardStack({
   hudHudIdleMotionSubject(galleryPhoto.title);
  const motionAllowed=Boolean(!privateConversation&&!directionMode&&!requestedVerseKey&&
   !hudHudLiveColorCue(liveTranscript)&&!hudHudLiveColorCue(question)&&
-  gamePhase==="off"&&!preparing&&!resetFading&&postStoryAdAt===null&&
+  gamePhase==="off"&&!shopMode&&!preparing&&!resetFading&&postStoryAdAt===null&&
   !hudHudConversationNeedsNoWebPhotos(question)&&hudHudMayPresentPublicMotion(question));
  const imageUrl=!directionMode&&!fastPhoto.photo&&rapidPhotoSubject&&fastPhoto.holdUrl?
   fastPhoto.holdUrl:basePhotoUrl;
