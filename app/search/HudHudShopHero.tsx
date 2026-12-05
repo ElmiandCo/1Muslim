@@ -1,8 +1,10 @@
 "use client";
+import {useState} from "react";
 import type {HudHudShopProduct} from "../lib/hudhud-shopping-intent";
 export default function HudHudShopHero({subject,product,status,error}:{
  subject:string;product:HudHudShopProduct|null;status:string;error?:string
 }){
+ const [failedUrl,setFailedUrl]=useState<string|null>(null);
  return <div className="shcShopHero" role="group" aria-label={"HudHud shopping results for "+subject}>
   <div className="shcShopHeroCopy">
    <span className="shcShopBadge">▣ &nbsp; Shop</span>
@@ -17,9 +19,10 @@ export default function HudHudShopHero({subject,product,status,error}:{
    </div>}
   </div>
   <div className="shcShopImageArea">
-   {product?.imageUrl?<img src={product.imageUrl}
+   {product?.imageUrl&&failedUrl!==product.imageUrl?<img src={product.imageUrl}
     alt={"Retailer-listed product: "+product.title}
-    loading="eager" referrerPolicy="no-referrer"/>:
+    loading="eager" referrerPolicy="no-referrer"
+    onError={()=>setFailedUrl(product.imageUrl)}/>:
     <span className="shcShopImageFallback" aria-hidden="true">▣</span>}
   </div>
   <div className="shcShopPhotoCredit">{product?"Photo: "+product.merchant+" listing":"HudHud Shop"}</div>
