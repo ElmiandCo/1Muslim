@@ -29,8 +29,8 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
  // Do not start a second batch of answer-derived media searches when the
  // narration arrives after the first image is on the stage. Distinct
  // requests for comparisons, types or multiple photos retain their scenes.
- const singlePhotoTurn=/^\\s*(?:(?:hey|hi)\\s+hud[\\s-]?hud[,!]?\\s*)?(?:please\\s+)?(?:show(?:\\s+(?:me|us))?|display|find(?:\\s+me)?|let\\s+me\\s+see|can\\s+i\\s+see|may\\s+i\\s+see|pull\\s+up)\\b/i.test(question)&&
-  !/\\b(?:compare|versus|vs\\.?|different|various|types|several|multiple|many|more|all\\s+the|timeline|in\\s+order)\\b|\\b\\d{1,2}\\s+(?:photos?|images?|pictures?)\\b/i.test(question)&&Boolean(original[0]);
+ const singlePhotoTurn=/^\s*(?:(?:hey|hi)\s+hud[\s-]?hud[,!]?\s*)?(?:please\s+)?(?:show(?:\s+(?:me|us))?|display|find(?:\s+me)?|let\s+me\s+see|can\s+i\s+see|may\s+i\s+see|pull\s+up)\b/i.test(question)&&
+  !/\b(?:compare|versus|vs\.?|different|various|types|several|multiple|many|more|all\s+the|timeline|in\s+order)\b|\b\d{1,2}\s+(?:photos?|images?|pictures?)\b/i.test(question)&&Boolean(original[0]);
 
  // A user can ask about an ordinary object (engine oil, octopuses, a
  // greenhouse) without saying "show images" or adding it to a finite catalog.
