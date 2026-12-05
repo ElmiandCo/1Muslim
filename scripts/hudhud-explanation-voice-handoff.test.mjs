@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {hudHudSpeechDecision} from "../app/lib/hudhud-speech-decision.ts";
+import {hudHudMeaningfulInterim,hudHudListeningCue} from "../app/lib/hudhud-listening-yield.ts";
 import {hudHudExplanationPrompt,hudHudPhotoOnlyPrompt,hudHudReleaseIntroForAnswer,hudHudCommitRecognizedQuestion} from "../app/lib/hudhud-explanation-voice-policy.ts";
 const src=(name)=>readFileSync(new URL("../"+name,import.meta.url),"utf8");
 test("Explanatory questions speak; photos can remain quiet",()=>{
@@ -113,4 +114,53 @@ test("foreground speech routes personal dialogue, research, interruption and end
  assert.match(guest,/consumed=item\.snapshot;submitted\.current=item\.query/);
  assert.match(home,/window\.dispatchEvent\(new Event\("1muslim:hudhud:voice-finish-presentation"\)\)/);
  assert.doesNotMatch(intro,/nasheed\.mp3|audio\.play\(\)|new Audio\(/);
+});
+
+test("new voice-to-text makes HudHud duck narration while preserving one active recognizer",()=>{
+ const player=src("app/lib/hudhud-ai-voice-player.ts");
+ const member=src("app/search/SearchMemberHome.tsx");
+ const guest=src("app/search/SearchGuestHudHudHome.tsx");
+ const recognizer=src("app/lib/use-hudhud-guest-voice-caption.ts");
+ const card=src("app/search/SearchHudHudCardStack.tsx");
+ const style=src("app/search/search-hudhud-voice-yield.css");
+ assert.match(player,/function fadeOut\(durationMs=420\)/);
+ assert.match(player,/pcm\.gain\.linearRampToValueAtTime\(\.0001,now\+duration\/1000\)/);
+ assert.match(player,/html\.volume=Math\.max\(0,startVolume\*/);
+ assert.match(player,/if\(epoch===turn\)stop\(\)/);
+ assert.match(player,/return \{play,stop,fadeOut,pause,resume/);
+ assert.match(member,/voicePlayer\.current\?\.fadeOut\(420\)/);
+ assert.match(member,/onInterim:words=>\{[\s\S]{0,200}yieldVoiceForUser\(words\)/);
+ assert.match(member,/voiceYielding\)\&\&\!thinking\&\&\!nameEditor/);
+ assert.match(guest,/player\.current\?\.fadeOut\(420\)/);
+ assert.match(guest,/onInterim:words=>\{/);
+ assert.match(recognizer,/callbacks\.current\.onInterim\?\.\(full\)/);
+ assert.match(card,/className="shcVoiceYieldGhost"/);
+ assert.match(card,/aria-hidden="true">\{yieldingNarration\.phrase\}/);
+ assert.match(style,/470ms cubic-bezier/);
+ assert.match(style,/prefers-reduced-motion:reduce/);
+ // The static acknowledgment is the ONLY backchannel speech payload; there
+ // is no new user recording, stored transcript or external image request.
+ assert.match(member,/voicePlayer\.current\.play\(cue\)/);
+ assert.match(guest,/player\.current\.play\(cue\)/);
+ assert.doesNotMatch(src("app/lib/hudhud-listening-yield.ts"),/localStorage|sessionStorage|fetch\(|MediaRecorder/);
+});
+
+test("quiet acknowledgement is restrained, non-overlapping and independent of private speech",()=>{
+ for(const word of ["Hello","Wait","Stop right there","I'm telling you"]){
+  assert.equal(hudHudMeaningfulInterim(word),true,word);
+ }
+ for(const filler of ["hmm","um","uh","mm-hmm","uh huh"]){
+  assert.equal(hudHudMeaningfulInterim(filler),false,filler);
+ }
+ const quiet={quietMs:830,voiceEnabled:true,alreadyAcknowledged:false,visible:true};
+ assert.equal(hudHudListeningCue("I found a fascinating book",quiet),"Mm-hmm.");
+ assert.equal(hudHudListeningCue("I was reading a very interesting book and I wanted to share it",quiet),"Uh-huh.");
+ assert.equal(hudHudListeningCue("One two three four five six seven eight nine ten eleven twelve thirteen",quiet),"I'm listening.");
+ for(const context of [
+  {...quiet,quietMs:400},{...quiet,voiceEnabled:false},
+  {...quiet,visible:false},{...quiet,alreadyAcknowledged:true}
+ ])assert.equal(hudHudListeningCue("I found a fascinating book",context),null);
+ for(const unfinished of ["Wait wait", "Stop right there","I was thinking about", "I'm going to the"]){
+  assert.equal(hudHudListeningCue(unfinished,quiet),null,unfinished);
+ }
 });
