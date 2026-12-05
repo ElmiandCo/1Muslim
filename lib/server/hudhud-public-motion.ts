@@ -95,20 +95,21 @@ async function searchPixabay(subject:string):Promise<HudHudPublicMotion[]>{
   }).filter(item=>safeMotion(item,subject)).slice(0,4);
  }catch{return []}
 }
-type CommonsFile={title?:string;imageinfo?:Array<{url?:string;thumburl?:string;mime?:string;
+type CommonsFile={title?:string;imageinfo?:Array<{url?:string;thumburl?:string;mime?:string;size?:number;
  extmetadata?:Record<string,{value?:string}>}>};
 async function searchCommons(subject:string):Promise<HudHudPublicMotion[]>{
  try{
   const url=new URL("https://commons.wikimedia.org/w/api.php");
   for(const [k,v] of Object.entries({action:"query",format:"json",generator:"search",
    gsrsearch:subject+" filetype:video",gsrnamespace:"6",gsrlimit:"12",
-   prop:"imageinfo",iiprop:"url|mime|extmetadata",iiurlwidth:"600"}))url.searchParams.set(k,v);
+   prop:"imageinfo",iiprop:"url|mime|size|extmetadata",iiurlwidth:"600"}))url.searchParams.set(k,v);
   const res=await fetch(url,{signal:AbortSignal.timeout(6000),cache:"no-store",redirect:"error"});
   if(!res.ok)return [];
   const data=await res.json() as {query?:{pages?:Record<string,CommonsFile>}};
   return Object.values(data.query?.pages||{}).flatMap(file=>{
    const meta=file.imageinfo?.[0],attrs=meta?.extmetadata||{};
-   if(!meta||!/video\/(?:mp4|webm|ogg)/.test(meta.mime||""))return [];
+   if(!meta||!/video\/(?:mp4|webm|ogg)/.test(meta.mime||"")||
+    !Number.isFinite(meta.size)||Number(meta.size)>25_000_000)return [];
    const license=clean(attrs.LicenseShortName?.value);
    if(!/\b(?:CC0|CC BY(?:-SA)?|Public domain|PD-)/i.test(license))return [];
    const src=httpsFrom(meta.url,["upload.wikimedia.org"]);
