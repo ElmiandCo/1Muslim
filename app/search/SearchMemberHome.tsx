@@ -15,7 +15,7 @@ import {hudHudConversationalWelcome} from "../lib/hudhud-conversational-welcome"
 import {hudHudExplicitStyle,hudHudRevisionIntent} from "../lib/hudhud-interaction-intelligence";
 import {useHudHudBargeIn,hudHudSoundsLikeOwnVoice} from "../lib/use-hudhud-barge-in";
 import {hudHudSpeechDecision} from "../lib/hudhud-speech-decision";
-import {hudHudLanguageCommand,hudHudLanguageAck,hudHudRecognitionLang,setHudHudLanguage} from "../lib/hudhud-language-preference";
+import {hudHudLanguageCommand,hudHudLanguageAck,hudHudRecognitionLang,setHudHudLanguage,HUDHUD_LANGUAGE_EVENT} from "../lib/hudhud-language-preference";
 import {hudHudVoiceFloorAction,hudHudAdaptiveSubmitPauseMs,hudHudSpokenSentenceEnded} from "../lib/hudhud-natural-voice-guidance";
 import {hudHudSmartSpeechPlan} from "../lib/hudhud-smart-speech.mjs";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
@@ -1063,6 +1063,16 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    recognition.current=rec;rec.start();setListening(true);setVoiceError("");
   }catch{recognition.current=null;setListening(false);setMicPermission("needs-tap");setVoiceError("Tap the microphone to resume listening.");}
  };
+ useEffect(()=>{
+  const onLanguageChange=()=>{
+   if(!recognition.current)return;
+   stopRecognition();
+   // Browser recognition selects a single locale when the session begins.
+   window.setTimeout(()=>{if(!document.hidden&&!paused&&!speechActive.current)startRecognition(true)},230);
+  };
+  window.addEventListener(HUDHUD_LANGUAGE_EVENT,onLanguageChange);
+  return()=>window.removeEventListener(HUDHUD_LANGUAGE_EVENT,onLanguageChange);
+ });
  useEffect(()=>{
   // Only ONE recognizer may own iOS audio input. While the voice player is
   // speaking/preparing or the film is running, barge-in owns mic recovery;
