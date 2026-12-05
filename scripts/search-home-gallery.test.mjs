@@ -87,7 +87,7 @@ test("idle media selects sharp editorial ambience, not the last blurry search-re
  assert.ok(HOME_AMBIENT_PHOTOS.every(photo=>safeGalleryUrl(photo.imageUrl)&&safeGalleryUrl(photo.pageUrl)));
  const card=readFileSync(new URL("../app/search/SearchHudHudCardStack.tsx",import.meta.url),"utf8");
  const layered=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
- assert.match(card,/HOME_AMBIENT_PHOTOS\.map\(photo=>/);
+ assert.match(card,/HOME_AMBIENT_PHOTOS\.filter\(photo=>/);
  assert.doesNotMatch(card,/useHomeInterestReel\(/);
  assert.match(card,/const photoUrl=safeGalleryUrl\(currentPhoto\?\.imageUrl\)\|\|safeGalleryUrl\(currentPhoto\?\.thumbnailUrl\)/);
  assert.match(layered,/safeGalleryUrl\(item\.imageUrl\)\|\|safeGalleryUrl\(item\.thumbnailUrl\)/);
