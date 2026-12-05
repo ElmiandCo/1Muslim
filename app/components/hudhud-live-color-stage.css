@@ -27,3 +27,18 @@
 .shcStableRoot:has(.shcPhotoFloat > .hudLiveColorStage) > .shcStoryOverlay{
  display:none!important;
 }
+
+/* Voice and typed color queries share the SAME contained photo renderer.
+ * Defense in depth against an iOS WebKit tab retaining old fullscreen rules:
+ * this never positions a cue relative to the document or viewport. */
+.shcPhotoFloat:has(> .hudLiveColorStage){
+ position:relative!important;overflow:hidden!important;isolation:isolate;
+ contain:paint;
+}
+.shcPhotoFloat > .hudLiveColorStage,
+.shcPhotoFloat > .hudLiveColorStage.hudLiveColorFullscreen{
+ position:absolute!important;inset:0!important;
+ width:100%!important;height:100%!important;
+ max-width:100%!important;max-height:100%!important;
+ border-radius:inherit!important;transform:none!important;
+}

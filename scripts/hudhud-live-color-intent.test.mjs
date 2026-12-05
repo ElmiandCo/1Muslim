@@ -54,6 +54,11 @@ test("color stage is a user-controlled accessible hold, not a carousel",()=>{
  assert.match(stage,/aria-label=\{"Tap to explore the color "/);
  assert.doesNotMatch(stage,/fetch\(|new Audio|SpeechRecognition|localStorage|sessionStorage/);
  assert.match(css,/position:absolute;inset:0/);
+ assert.match(stage,/position:"absolute",inset:0,width:"100%",height:"100%"/);
+ assert.match(css,/\.shcPhotoFloat:has\(> \.hudLiveColorStage\)/);
+ assert.match(css,/contain:paint/);
+ assert.match(css,/\.shcPhotoFloat > \.hudLiveColorStage\.hudLiveColorFullscreen/);
+ assert.match(css,/position:absolute!important;inset:0!important/);
  assert.match(css,/border-radius:inherit/);
  assert.match(css,/shcPhotoFloat > \.hudLiveColorStage/);
  assert.doesNotMatch(css,/position:fixed|100dvh|100vh|100vw/);
@@ -68,7 +73,7 @@ test("requested solid colors stay inside the existing photo, preserving Home con
  const composer=read("app/search/HudHudMessengerComposer.tsx");
  assert.match(home,/className="shcPhotoFloat"/);
  assert.match(home,/<HudHudLiveColorStage cue=\{heldColorCue\}/);
- assert.match(home,/setHeldColorCue\(hudHudLiveColorCue\(question\)\)/);
+ assert.match(home,/setHeldColorCue\(privateConversation\?null:hudHudLiveColorCue\(question\)\)/);
  assert.equal((home.match(/<HudHudLiveColorStage/g)||[]).length,1);
  assert.match(home,/className="shcTierChooser"/);
  assert.match(home,/className="shcRestoredCommandDock"/);
