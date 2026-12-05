@@ -1212,6 +1212,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   enabled:autoMicEnabled&&micPermission==="granted"&&!paused&&!listening&&pageVisible&&
    (speaking||Boolean(homeStoryboard?.playing)||speechPending)&&!thinking&&!nameEditor,
   spokenText:lastSpokenText.current||"",
+  acceptShortReply:Boolean(pendingAssistantOffer.current),
   onInterim:words=>{
    speechTranscribing.current=true;
    setLiveTranscript(words); // Raw transcript is NEVER the search query.

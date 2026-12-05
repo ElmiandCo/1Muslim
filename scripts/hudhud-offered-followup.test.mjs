@@ -39,3 +39,11 @@ test("Member, guest and both recognition lanes use the pending offer",()=>{
  assert.match(hook,/if\(followup\.current&&hudHudChoiceReply\(full\)\)/);
  assert.match(hook,/callbacks\.current\.onQuestion\(full,"chat"\)/);
 });
+
+test("Member barge-in accepts yes/no only with a live offer without restarting its mic",()=>{
+ const barge=src("app/lib/use-hudhud-barge-in.ts"),member=src("app/search/SearchMemberHome.tsx");
+ assert.match(barge,/acceptShortReply&&hudHudChoiceReply\(text\)/);
+ assert.match(barge,/shortReply\.current=acceptShortReply/);
+ assert.match(barge,/\},\[enabled\]\)/);
+ assert.match(member,/acceptShortReply:Boolean\(pendingAssistantOffer\.current\)/);
+});
