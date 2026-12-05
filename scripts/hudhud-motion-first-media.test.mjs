@@ -61,7 +61,7 @@ test("motion-first replacement never moves Home UI or starts a second slideshow"
  assert.match(home,/className="shcRestoredCommandDock"/);
  assert.match(stage,/muted playsInline autoPlay preload/);
  assert.doesNotMatch(stage,/autoPlay loop/);
- assert.match(stage,/motion.kind==="gif"?duration/);
+ assert.match(stage,/motion\.kind==="gif"\?duration/);
  assert.match(stage,/remaining-1/);
  assert.match(stage,/onPlaying=\{\(\)=>/);
  assert.match(stage,/onEnded=\{finish\}/);
