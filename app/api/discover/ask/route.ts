@@ -67,6 +67,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(()=>null);
     const message = typeof body?.message==="string" ? body.message.trim() : "";
     const query = typeof body?.query==="string" ? body.query.trim().slice(0,90) : "";
+    const responseLanguage: "en"|"ar"|"auto" = body?.responseLanguage==="ar"?"ar":body?.responseLanguage==="en"?"en":"auto";
     if (message.length<1 || message.length>1800 || (message.match(/\S+/gu)?.length||0)>260) return asResponse({ error: "Enter a question of at most 260 words and 1800 characters." }, 400);
     const history: Array<{role:"user"|"assistant";content:string}> = Array.isArray(body?.history)
       ? body.history.slice(-6).filter((item:unknown):item is {role:"user"|"assistant";content:string}=>{
@@ -191,6 +192,7 @@ export async function POST(req: NextRequest) {
     const accountMode=auth.userId?await getHudHudAccountAuthority(auth.userId).then(x=>x.mode).catch(()=>null):null;
     const system = [
       "You are HudHud, the helpful, welcoming Muslim-inspired AI conversation companion inside 1Muslim.",
+      responseLanguage==="ar"?"Reply naturally in Modern Standard Arabic (الفصحى) throughout the answer; do not invent Qur’an verses or hadith; preserve verified quotations and citations.":responseLanguage==="en"?"Reply in English by default, preserving exact verified quotations and citations.":"Match the language of the latest user question: Modern Standard Arabic for Arabic, English for English. Preserve verified quotations and citations.",
       accountMode==="director"?
         "This account has a separate HudHud Director relationship. A conversational request cannot itself publish global instructions; direct the owner to /admin/hudhud-director for explicit preview, password recheck and publish. Never claim the whole platform has changed merely because this account spoke. Personal accounts have distinct private memory.":
         "This HudHud relationship is personal to the current signed-in member. A normal conversation never becomes a global instruction.",

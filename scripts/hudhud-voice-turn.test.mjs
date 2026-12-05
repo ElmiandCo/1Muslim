@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {hudHudQuietInterrupt,hudHudVoiceSlideStep,hudHudVoiceSearchQuery,hudHudVoiceCommitPending} from "../app/lib/hudhud-voice-turn.ts";
+import {hudHudLanguageCommand,hudHudLanguageAck,hudHudRecognitionLang,setHudHudLanguage,hudHudLanguage,HUDHUD_LANGUAGE_EVENT} from "../app/lib/hudhud-language-preference.ts";
 const file=(path)=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 test("wait once, twice, thrice and HudHud itself stop silently",()=>{
  for(const word of ["wait","Wait wait","wait, wait, wait!","HudHud","Hey HudHud","HudHud wait","stop right there","hold on","pause"]){
@@ -97,4 +98,41 @@ test("explicit long topic switches are accepted without using the old response",
  assert.equal(hudHudVoiceSearchQuery("The history of large mammals in Africa is quite interesting"),"");
  assert.equal(hudHudVoiceSearchQuery("Switch to my password and address"),"");
  assert.equal(hudHudVoiceSearchQuery("Move on to how stars are formed"),"how stars are formed");
+});
+
+test("English/Arabic language switches are local settings, not billable searches",()=>{
+ for(const utterance of ["Do you know how to speak Arabic?","Hey can you speak Arabic?","Switch to Arabic",
+  "Arabic please","هل تستطيع التحدث بالعربية؟","تكلم بالعربية"]){
+  assert.equal(hudHudLanguageCommand(utterance),"ar",utterance);
+ }
+ for(const utterance of ["Let's go back to English","Speak English","هل يمكنك التحدث بالإنجليزية؟","ارجع للإنجليزية"]){
+  assert.equal(hudHudLanguageCommand(utterance),"en",utterance);
+ }
+ assert.equal(hudHudLanguageCommand("Enable automatic language mode"),"auto");
+ for(const question of ["How do I learn Arabic?","History of Arabic calligraphy","What is English grammar?"]){
+  assert.equal(hudHudLanguageCommand(question),null,question);
+ }
+ assert.match(hudHudLanguageAck("ar"),/العربية/u);
+ const key="1muslim:hudhud:language", events=[];
+ const originalWindow=globalThis.window,originalStorage=globalThis.localStorage,originalEvent=globalThis.CustomEvent;
+ const storage=new Map();
+ try{
+  globalThis.window={dispatchEvent:e=>events.push(e.type)};
+  globalThis.localStorage={getItem:x=>storage.get(x)??null,setItem:(x,v)=>storage.set(x,v)};
+  globalThis.CustomEvent=class{constructor(type){this.type=type}};
+  assert.equal(hudHudLanguage(),"auto");
+  setHudHudLanguage("ar");assert.equal(hudHudLanguage(),"ar");assert.equal(hudHudRecognitionLang(),"ar-SA");
+  setHudHudLanguage("en");assert.equal(hudHudRecognitionLang(),"en-US");
+  assert.deepEqual(events,[HUDHUD_LANGUAGE_EVENT,HUDHUD_LANGUAGE_EVENT]);
+  assert.equal(storage.get(key),"en");
+ }finally{globalThis.window=originalWindow;globalThis.localStorage=originalStorage;globalThis.CustomEvent=originalEvent}
+});
+test("both guest and member Home wire local language commands to one voice engine",()=>{
+ assert.match(file("app/lib/use-hudhud-guest-voice-caption.ts"),/hudHudRecognitionLang\(\)/);
+ assert.match(file("app/lib/use-hudhud-guest-voice-caption.ts"),/onLanguageCommand/);
+ assert.match(file("app/search/SearchGuestHudHudHome.tsx"),/languageReply/);
+ assert.match(file("app/search/SearchMemberHome.tsx"),/handleLanguageSwitch\(raw\)/);
+ assert.match(file("app/search/SearchMemberHome.tsx"),/hudHudRecognitionLang\(\)/);
+ assert.match(file("app/settings/SettingsHudHudCenter.tsx"),/setHudHudLanguage/);
+ assert.match(file("app/api/discover/ask/route.ts"),/Modern Standard Arabic/);
 });
