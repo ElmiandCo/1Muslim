@@ -24,7 +24,7 @@ export function hudHudPhotoMatchesSpokenCue(title:string,cue:HudHudKeywordCue):b
  const actor=hudHudScreenPortraitSubject(cue.query);
  if(actor)return hudHudScreenPortraitCaptionMatches(title,actor);
  if(cue.kind==="person"||cue.kind==="vehicle")
-  return hudHudExactPublicEntityCaptionMatches(title,cue);
+  return hudHudExactPublicEntityCaptionMatches(title,{kind:cue.kind,query:cue.query});
  // A different mountain/monument cannot stand in for the named landmark.
  // Retain Hira's established source-verified alternative titles.
  if(cue.kind==="landmark"&&!/^(?:Cave of Hira|Jabal al Nour)$/i.test(cue.query))
