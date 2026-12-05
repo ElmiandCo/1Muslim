@@ -93,7 +93,7 @@ export default function HudHudMessengerComposer({
    <textarea ref={input} className="shcMessengerInput" rows={1} value={draft}
     placeholder="Message…" aria-label="Message HudHud"
     onChange={e=>setDraft(e.target.value.slice(0,1200))}
-    onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.isComposing){
+    onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing){
      event.preventDefault();send();
     }}}/>
    <input ref={fileInput} className="shcMessengerFileInput" type="file" accept="image/*"
