@@ -103,8 +103,9 @@ test("a later narration beat reuses only a matching sourced image, never an unre
  assert.match(stack,/const recentBeatPhoto=sceneIndex>=0\?/);
  assert.match(stack,/beatSubject\.caption\.test\(photo\.title\)/);
  assert.match(stack,/beatSubject\?null:sourceImages\[0\]/);
- assert.match(stack,/const imageUrl=displayedPreview\?/);
- assert.match(stack,/hasReply\?\(manualPhoto\?photoUrl:directedUrl\|\|photoUrl\):preparing&&question\.trim\(\)\?null:galleryPhoto\.imageUrl/);
+ assert.match(stack,/const basePhotoUrl=displayedPreview\?/);
+ assert.match(stack,/hasReply\?\(manualPhoto\?photoUrl:directedUrl\|\|photoUrl\):preparing&&question\.trim\(\)&&!rapidPhotoSubject\?null:galleryPhoto\.imageUrl/);
+ assert.match(stack,/const imageUrl=!directionMode&&!fastPhoto\.photo&&rapidPhotoSubject&&fastPhoto\.holdUrl/);
  assert.match(stack,/data-has-reply=\{hasReply\?"true":"false"\}/);
  assert.match(stack,/shcPhotoFallback shcBirdFallback/);
 });
