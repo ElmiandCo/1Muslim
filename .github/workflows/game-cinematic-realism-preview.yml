@@ -1,0 +1,26 @@
+name: Game cinematic realism preview regression
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/components/SharedGameLobby.tsx"
+      - "app/lib/game-ground-motion.ts"
+      - "app/lib/game-audio-cues.ts"
+      - "scripts/game-realism-preview.test.mjs"
+      - "app/preview/cinematic-boulevard/**"
+      - "app/lib/game-boulevard-configuration.ts"
+      - "scripts/game-boulevard-preview.test.mjs"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  game-realism:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Validate deterministic movement, local sounds and game wiring
+        run: node --experimental-strip-types --test scripts/game-realism-preview.test.mjs scripts/game-boulevard-preview.test.mjs
