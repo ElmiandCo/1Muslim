@@ -8,7 +8,7 @@ test("the entire existing HudHud Command Center activates the same mic from a ta
  const member=read("app/search/SearchMemberHome.tsx");
  const guest=read("app/search/SearchGuestHudHudHome.tsx");
  assert.match(card,/onCommandCenterTap\?:\(\)=>void/);
- assert.match(card,/className="shcVoiceFloat" data-tap-to-speak=/);
+ assert.match(card,/className="shcVoiceFloat" data-mic-bounce=\{micBounce\?"true":"false"\} data-tap-to-speak=/);
  assert.match(card,/role=\{onCommandCenterTap\|\|onMessengerMicrophone\?"group":undefined\}/);
  assert.match(card,/onClick=\{event=>\{/);
  assert.match(card,/if\(!\(onMessengerMicrophone\|\|onCommandCenterTap\)\)return/);
@@ -19,7 +19,7 @@ test("the entire existing HudHud Command Center activates the same mic from a ta
  assert.match(member,/const startRecognition=\(fromTap=false\)=>/);
  assert.match(member,/startRecognition\(true\)/);
  assert.match(member,/\(!fromTap&&paused\)/); // Explicit user tap resumes a previously paused mic.
- assert.match(guest,/onCommandCenterTap=\{\(\)=>\{if\(speaking\|\|storyboard\?\.playing\)stop\(\);if\(!dictation\.active\)dictation\.toggle\(\)\}\}/);
+ assert.match(guest,/onCommandCenterTap=\{\(\)=>\{if\(speaking\|\|storyboard\?\.playing\)stop\(\);dictation\.toggle\(\)\}\}/);
  assert.match(guest,/onIdlePhotoQuery=/);
 });
 test("recognized user words and HudHud narration keep separate colors inside the one docked Command Center",()=>{
@@ -55,3 +55,5 @@ test("existing narration controls, pricing, resizing and scroll remain separate 
  assert.match(guest,/dictation\.caption\.secondWait/);
  assert.match(guest,/role="group" aria-label="HudHud live speech input"/);
 });
+
+test("first canvas tap is idempotent, later taps alternate and do not claim mic before recognition start",()=>{\n const home=read("app/search/SearchMemberHome.tsx");\n const guest=read("app/lib/use-hudhud-guest-voice-caption.ts");\n const card=read("app/search/SearchHudHudCardStack.tsx");\n const css=read("app/search/search-hudhud-cards.css");\n assert.match(card,/const firstCanvasTap=useRef\(true\)/);\n assert.match(card,/if\(listening\)\{announceMic\("Mic on"\);return\}/);\n assert.match(card,/announceMic\(listening\?"Mic on":"Mic off"\)/);\n assert.match(card,/>Tap here to talk<\/p>/);\n assert.match(card,/pulseMicCanvas\(\)/);\n assert.match(css,/@keyframes shcMicCanvasBounce/);\n assert.match(home,/rec\.onstart=\(\)=>\{if\(recognition\.current===rec\)/);\n assert.match(guest,/rec\.onstart=\(\)=>\{/);\n assert.doesNotMatch(guest,/rec\.start\(\);setActive\(true\)/);\n assert.match(home,/setFocused\(false\);setSearch\(" "\.trim\(\)\)/);\n});\n
