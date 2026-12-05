@@ -31,3 +31,20 @@ test("thoughtful statements can be answered directly in chat",()=>{
 test("never infer empty requests",()=>{
  assert.equal(hudHudSpeechDecision("").kind,"idle");
 });
+
+test("brief social speech should submit conversational replies but never synthesize a web search",()=>{
+ for(const utterance of [
+  "Look, I earned a certificate",
+  "For practicing violin",
+  "And being patient",
+  "Pretty exciting",
+  "I'm proud of my progress",
+  "She kept practicing every day"
+ ]){
+  const actual=hudHudSpeechDecision(utterance);
+  assert.deepEqual(actual,{kind:"chat",query:utterance},utterance);
+ }
+ for(const utterance of ["mm-hmm","okay","I earned","I earned a","I learned I","stop right there"]){
+  assert.notEqual(hudHudSpeechDecision(utterance).kind,"chat",utterance);
+ }
+});
