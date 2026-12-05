@@ -58,6 +58,8 @@ type Props={
   onPause?:()=>void;
   onPlayFrom?:(index:number)=>void;
   onSelectSlide?:(index:number)=>void;
+  /** Command Center Grid View button, no duplicate gallery or media state. */
+  gridViewRequest?:number;
   onReset?:()=>void;
   onDescribeMedia?:(description:string)=>void;
   /** Second tap on a manually promoted image opens HudHud on THAT subject. */
@@ -105,7 +107,7 @@ const youtubeId=(value:string|null):string|null=>{
 };
 
 export default function HudHudLayeredPresentation({
- line,question="",privateConversation=false,storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onDescribeMedia,onPhotoSubjectQuery,onDirectedPhotoChange
+ line,question="",privateConversation=false,storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onDescribeMedia,onPhotoSubjectQuery,onDirectedPhotoChange,gridViewRequest=0
 }:Props){
  const ownCardDrag=useHudHudCardPositions("companion");
  const drag=cardDrag||ownCardDrag;
@@ -215,6 +217,13 @@ export default function HudHudLayeredPresentation({
  // after one second. This is UI-only: neither tap nor fading changes audio.
  const [transportVisible,setTransportVisible]=useState(true);
  const [gridOpen,setGridOpen]=useState(false);
+ const lastExternalGridRequest=useRef(gridViewRequest);
+ useEffect(()=>{
+  if(!gridViewRequest||gridViewRequest===lastExternalGridRequest.current)return;
+  lastExternalGridRequest.current=gridViewRequest;
+  if(!gridOpen&&storyboard?.playing&&!playbackPaused)onPause?.();
+  setGridOpen(!gridOpen);
+ },[gridViewRequest]);
  const [clearedKey,setClearedKey]=useState<string|null>(null);
  const transportTimer=useRef<number|null>(null);
  const revealTransport=()=>{

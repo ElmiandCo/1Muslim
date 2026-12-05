@@ -129,3 +129,6 @@ test("quiet guidance is text-only and never toggles browser permission, audio or
  const css=read("app/search/hudhud-transparent-command-captions.css");
  assert.doesNotMatch(css,/\.shcPhotoEntrance\s*\{|\.shcTierChooser\s*\{|\.hldMedia\s*\{/);
 });
+
+// The Messenger dock is tested by the standard production prebuild chain.
+import "./hudhud-messenger-spoken-words.test.mjs";
