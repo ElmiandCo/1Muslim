@@ -7,6 +7,7 @@ import { selectHudHudPresentation } from "../../../lib/hudhud-presentation";
 import { loadVerifiedHudHudVerse } from "../../../lib/hudhud-verified-verse";
 import { searchImages,cachedSearchImages } from "../../../../lib/server/one-muslim-image-search";
 import {rankHudHudImageResults} from "../../../../lib/server/hudhud-image-rank";
+import {hudHudCellScienceQuery} from "../../../lib/hudhud-cell-science-media";
 import { claimSearchQuota } from "../../../../lib/server/search-api-quota";
 import {loadHudHudMemberSnapshot,hudHudPersonalPrompt,isHudHudIdentityQuestion,hudHudIdentityAnswer,parseHudHudRememberRequest,cleanHudHudPersonalText} from "../../../lib/hudhud-member-context";
 import {randomUUID as newNoteId} from "node:crypto";
@@ -151,17 +152,19 @@ export async function POST(req: NextRequest) {
       return asResponse({reply,verses:[verse],presentation,matches:[],remaining,limitReached:remaining===0,unlocked:auth.premium},200,guestToken);
     }
     if(presentation.kind==="image"){
+      const scienceQuery=hudHudCellScienceQuery(presentation.query);
+      const mediaQuery=scienceQuery||presentation.query;
       // Search only for an explicitly requested subject. The image provider
       // filters results to valid HTTPS media URLs and strict SafeSearch.
-      const cached=cachedSearchImages(presentation.query);
+      const cached=cachedSearchImages(mediaQuery);
       if(!cached){
         const imageQuota=await claimSearchQuota(req,"images");
         if(imageQuota!=="allowed")throw new Error("Image search quota unavailable");
       }
-      const found=cached||await searchImages(presentation.query);
+      const found=cached||await searchImages(mediaQuery);
       // Rank source-backed results by literal subject agreement first,
       // then original resolution. Never show a different car or location.
-      const ranked=rankHudHudImageResults(found.results,presentation.query);
+      const ranked=rankHudHudImageResults(found.results,mediaQuery);
       const seen=new Set<string>();
       const images=ranked.filter(item=>{
         const key=item.pageUrl+"|"+item.imageUrl;
