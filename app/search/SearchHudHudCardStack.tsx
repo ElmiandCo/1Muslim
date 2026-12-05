@@ -1147,8 +1147,11 @@ export default function SearchHudHudCardStack({
          }
         }}>
        <div className="shcSpeechNow">
-        {micTapNotice&&<div key={micNoticeEpoch} className="shcMicTypewriterNotice" role="status" aria-live="polite" aria-atomic="true"><span>{micTapNotice}</span></div>}
-       {canShowQuietNudge&&quietNudge!=="none"&&!showInlineVoice&&<div className="shcQuietNudge" data-nudge={quietNudge} role="status" aria-live="polite" aria-atomic="true">
+        {/* Status takes priority over idle hints; never display an outdated
+            “Tap to start” prompt while the microphone is listening.
+            Active speech always wins over transient microphone messages. */}
+        {micTapNotice&&!showInlineVoice&&<div key={micNoticeEpoch} className="shcMicTypewriterNotice" role="status" aria-live="polite" aria-atomic="true"><span>{micTapNotice}</span></div>}
+       {canShowQuietNudge&&quietNudge!=="none"&&!showInlineVoice&&!micTapNotice&&!listening&&<div className="shcQuietNudge" data-nudge={quietNudge} role="status" aria-live="polite" aria-atomic="true">
         <span className="shcQuietNudgeSpeaker">HudHud</span>
         <p>{hudHudQuietNudgeText(quietNudge)}</p>
        </div>}
