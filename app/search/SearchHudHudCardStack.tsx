@@ -1174,10 +1174,10 @@ export default function SearchHudHudCardStack({
          }
         }}>
        <div className="shcSpeechNow">
-        {!hasReply&&!showInlineVoice&&!micTapNotice&&!visualConfirmation.trim()&&!showingOffer&&!freeLimitReached&&
+        {!hasReply&&!listening&&!showInlineVoice&&!micTapNotice&&!visualConfirmation.trim()&&!showingOffer&&!freeLimitReached&&
          <p className="shcTapHereToTalk">Tap here to talk</p>}
-        {micTapNotice&&<div key={micNoticeEpoch} className="shcMicTypewriterNotice" role="status" aria-live="polite" aria-atomic="true"><span>{micTapNotice}</span></div>}
-       {canShowQuietNudge&&quietNudge!=="none"&&hasReply&&!showInlineVoice&&<div className="shcQuietNudge" data-nudge={quietNudge} role="status" aria-live="polite" aria-atomic="true">
+        {micTapNotice&&!showInlineVoice&&<div key={micNoticeEpoch} className="shcMicTypewriterNotice" role="status" aria-live="polite" aria-atomic="true"><span>{micTapNotice}</span></div>}
+       {canShowQuietNudge&&quietNudge!=="none"&&hasReply&&!showInlineVoice&&!micTapNotice&&!listening&&<div className="shcQuietNudge" data-nudge={quietNudge} role="status" aria-live="polite" aria-atomic="true">
         <span className="shcQuietNudgeSpeaker">HudHud</span>
         <p>{hudHudQuietNudgeText(quietNudge)}</p>
        </div>}
