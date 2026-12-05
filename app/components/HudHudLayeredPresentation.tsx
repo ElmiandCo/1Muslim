@@ -25,7 +25,7 @@ import {buildHudHudSceneVisuals,hudHudPhotoMatchesBeatCategory} from "../lib/hud
 import {hudHudNamedSceneSubject,hudHudNamedSceneTopics,hudHudPublicMediaSubject} from "../lib/hudhud-scene-topics";
 import {hudHudScreenMediaSeries} from "../lib/hudhud-screen-media";
 import {hudHudImageTopics} from "../lib/hudhud-image-subject";
-import {hudHudPublicTopicsInAnswer} from "../lib/hudhud-public-scene-topics";
+import {hudHudPublicTopicsInAnswer,hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
 import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
 import {hudHudPhotoMatchesSpokenCue,hudHudSpokenCueAtChar} from "../lib/hudhud-spoken-photo-sync";
 import {hudHudFamilyPhotoMetadataAllowed,hudHudConversationNeedsNoWebPhotos,hudHudPhotoIsSuitableDisplayFormat} from "../lib/hudhud-family-visual-safety.ts";
@@ -804,8 +804,7 @@ export default function HudHudLayeredPresentation({
  // Prefer genuine public moving footage for the CURRENT named spoken beat,
  // never a different scene, Qur'an citation, user-pinned photo or DeepWatch.
  const activeMotionSubject=hudHudNamedSceneSubject(scene?.narration||"")||
-  (sceneVisualTopics[chosen]?.topic!=="unmatched"?sceneVisualTopics[chosen]?.topic:null)||
-  mediaPlan.subject;
+  hudHudPublicBeatFocus(scene?.narration||"")?.query||mediaPlan.subject;
  const motionActive=Boolean(motionEnabled&&!privateConversation&&!explicitTextOnly&&
   !hudHudConversationNeedsNoWebPhotos(question)&&!verseData&&!qibla&&!map&&
   !line.profileAvatar&&!pinnedPhoto&&!browsing&&!mediaExpanded&&!showGenerated&&
