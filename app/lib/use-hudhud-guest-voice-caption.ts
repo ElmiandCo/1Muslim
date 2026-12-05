@@ -80,7 +80,10 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,
    recognizer.current=rec;
    rec.lang=hudHudRecognitionLang();rec.continuous=true;rec.interimResults=true;
    // The browser fires start after its microphone permission decision.
-   rec.onstart=()=>setPermissionResolved(true);
+   rec.onstart=()=>{
+    if(recognizer.current!==rec||!wanted.current)return;
+    setPermissionResolved(true);setActive(true);setStatus("");
+   };
    let consumed="";
    const carried=unfinishedVoice.current;
    let dispatchedAt=0;
@@ -217,7 +220,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,
     // listening intention alive, with a short backoff and explicit mic-off.
     retry.current=setTimeout(start,650);
    };
-   rec.start();setActive(true);setStatus("");
+   rec.start(); // Only the real onstart event can report mic-on.
   }catch{
    setPermissionResolved(true); // A rejected microphone attempt has settled.
    wanted.current=false;recognizer.current=null;setActive(false);

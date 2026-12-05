@@ -8,18 +8,18 @@ test("the entire existing HudHud Command Center activates the same mic from a ta
  const member=read("app/search/SearchMemberHome.tsx");
  const guest=read("app/search/SearchGuestHudHudHome.tsx");
  assert.match(card,/onCommandCenterTap\?:\(\)=>void/);
- assert.match(card,/className="shcVoiceFloat" data-tap-to-speak=/);
+ assert.match(card,/className="shcVoiceFloat" data-mic-bounce=\{micBounce\?"true":"false"\} data-tap-to-speak=/);
  assert.match(card,/role=\{onCommandCenterTap\|\|onMessengerMicrophone\?"group":undefined\}/);
  assert.match(card,/onClick=\{event=>\{/);
  assert.match(card,/if\(!\(onMessengerMicrophone\|\|onCommandCenterTap\)\)return/);
  assert.match(card,/target\.closest\("button,a,input,textarea,select,summary,\[contenteditable=true\],\.shcSpeechHistory,\.shcMessengerComposer,\.shcCommandResizeHandle"\)/);
  assert.match(card,/event\.key==="Enter"\|\|event\.key===" "/);
  assert.match(member,/onCommandCenterTap=\{\(\)=>\{/);
- assert.match(member,/stopAudio\(\);toggleMic\(\)/);
+ assert.match(member,/if\(!listening\)stopAudio\(\);\s*toggleMic\(\)/);
  assert.match(member,/const startRecognition=\(fromTap=false\)=>/);
  assert.match(member,/startRecognition\(true\)/);
  assert.match(member,/\(!fromTap&&paused\)/); // Explicit user tap resumes a previously paused mic.
- assert.match(guest,/onCommandCenterTap=\{\(\)=>\{if\(speaking\|\|storyboard\?\.playing\)stop\(\);if\(!dictation\.active\)dictation\.toggle\(\)\}\}/);
+ assert.match(guest,/onCommandCenterTap=\{\(\)=>\{if\(speaking\|\|storyboard\?\.playing\)stop\(\);dictation\.toggle\(\)\}\}/);
  assert.match(guest,/onIdlePhotoQuery=/);
 });
 test("recognized user words and HudHud narration keep separate colors inside the one docked Command Center",()=>{
@@ -54,4 +54,21 @@ test("existing narration controls, pricing, resizing and scroll remain separate 
  assert.match(card,/className="shcInlineSpeechLabel"/);
  assert.match(guest,/dictation\.caption\.secondWait/);
  assert.match(guest,/role="group" aria-label="HudHud live speech input"/);
+});
+
+test("first canvas tap is idempotent, later taps alternate and do not claim mic before recognition start",()=>{
+ const home=read("app/search/SearchMemberHome.tsx");
+ const guest=read("app/lib/use-hudhud-guest-voice-caption.ts");
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/search-hudhud-cards.css");
+ assert.match(card,/const firstCanvasTap=useRef\(true\)/);
+ assert.match(card,/if\(listening\)\{announceMic\("Mic on"\);return/);
+ assert.match(card,/announceMic\(listening\?"Mic on":"Mic off"\)/);
+ assert.match(card,/>Tap here to talk<\/p>/);
+ assert.match(card,/pulseMicCanvas\(\)/);
+ assert.match(css,/@keyframes shcMicCanvasBounce/);
+ assert.match(home,/rec\.onstart=\(\)=>\{if\(recognition\.current===rec\)/);
+ assert.match(guest,/rec\.onstart=\(\)=>\{/);
+ assert.doesNotMatch(guest,/rec\.start\(\);setActive\(true\)/);
+ assert.match(home,/setFocused\(false\);setSearch\(""\)/);
 });

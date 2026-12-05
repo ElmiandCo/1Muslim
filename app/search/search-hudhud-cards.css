@@ -945,3 +945,27 @@
   opacity:1!important;animation:none!important;transform:none!important;clip-path:none!important
  }
 }
+
+
+/* Mic canvas feedback never shifts the price cards, photo or stage geometry. */
+.shcVoiceFloat[data-mic-bounce="true"]{
+ animation:shcMicCanvasBounce 430ms cubic-bezier(.2,.75,.25,1) both;
+ transform-origin:50% 46%;
+}
+@keyframes shcMicCanvasBounce{
+ 0%{transform:scale(1)}
+ 38%{transform:scale(1.009)}
+ 70%{transform:scale(.996)}
+ 100%{transform:scale(1)}
+}
+.shcTapHereToTalk{
+ margin:18px 0 0;text-align:center;pointer-events:none;
+ color:#54756c;font:600 clamp(19px,3vw,24px)/1.35 system-ui,sans-serif;
+}
+.shcStack[data-user-speaking="true"] .shcLiveCaption{
+ opacity:0;transition:opacity 220ms ease;
+}
+@media(prefers-reduced-motion:reduce){
+ .shcVoiceFloat[data-mic-bounce="true"]{animation:none!important;transform:none!important}
+ .shcStack[data-user-speaking="true"] .shcLiveCaption{transition:none!important}
+}

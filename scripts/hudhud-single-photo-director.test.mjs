@@ -78,7 +78,8 @@ test("the actually visible Search Home image shares the same director, never its
  const css=read("app/search/search-hudhud-cards.css");
  assert.match(stage,/onDirectedPhotoChange\?\.\(photo\)/);
  assert.match(home,/onDirectedPhotoChange=\{acceptDirectedPhoto\}/);
- assert.match(home,/const directedUrl=hasReply\?safeGalleryUrl\(activeDirectedPhoto\?\.src\):null/);
+ assert.match(home,/const requestedDirectedUrl=hasReply\?safeGalleryUrl\(activeDirectedPhoto\?\.src\):null/);
+ assert.match(home,/const directedUrl=requestedDirectedUrl&&directedSourceImage&&/);
  assert.match(home,/hasReply\?\(manualPhoto\?photoUrl:directedUrl\|\|photoUrl\)/);
  assert.match(home,/previousPresentedUrl&&<img className="shcPresentPrevious"/);
  assert.match(home,/className=\{hasReply\?"shcPresentCurrent"/);

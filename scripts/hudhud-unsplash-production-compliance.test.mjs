@@ -60,5 +60,6 @@ test("Search Home, image SERP, HudHud movie and gallery all visibly attribute Un
  assert.match(reel,/photographerUrl\?:string;downloadLocation\?:string/);
  assert.match(movie,/creditedPhoto\?\.photographerUrl/);
  assert.match(home,/displayedPreview\|\|\(hasReply\?creditedHeroPhoto:galleryPhoto\)\)\?\.photographerUrl/);
- assert.match(home,/const creditedHeroPhoto=manualPhoto\|\|directedSourceImage\|\|currentPhoto/);
+ assert.match(home,/const creditedHeroPhoto=manualPhoto\|\|\(directedUrl\?directedSourceImage:null\)\|\|currentPhoto/);
+ assert.match(home,/hudHudPhotoMatchesSpokenCue\(directedSourceImage\.title,activeCue\)/);
 });

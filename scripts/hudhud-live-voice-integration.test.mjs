@@ -100,8 +100,8 @@ test("the real narrated barge-in callback never cuts speech for red or benign qu
  const block=member.slice(start,end);
  assert.match(block,/const action=hudHudVoiceFloorAction\(words\)/);
  assert.match(block,/if\(action==="yield-now"\|\|hudHudQuietInterrupt\(words\)\)\{/);
- assert.match(block,/if\(speechActive\.current&&action==="finish-sentence"\)\{/);
- assert.match(block,/queuedVoiceTurn\.current=\{question:query,mode:"hudhud"\};return/);
+ assert.doesNotMatch(block,/if\(speechActive\.current&&action==="finish-sentence"\)\{/);
+ assert.match(block,/stopAudio\(\);triggerSubmitPulse\(\);runQuestion\(query,"hudhud"\)/);
  assert.match(block,/if\(!query\)\{setSearch\(""\);return\}/);
  assert.doesNotMatch(block,/onUtterance:words=>\{[\s\S]{0,140}stopAudio\(\)/);
 });
@@ -116,7 +116,7 @@ test("one mic owner during voice playback; visible command text while preparing"
  assert.match(home,/preparing=\{thinking\} voicePending=\{speechPending\}/);
  assert.match(home,/editorial forceCommandCenter introPermissionReady/);
  assert.match(card,/voicePending\?:boolean/);
- assert.match(card,/voicePending\?"HudHud is preparing the next sentence/);
+ assert.doesNotMatch(card,/HudHud is preparing the next sentence/);\n assert.match(card,/const commandText=\(preparing\?"":voicePending\?"":/);
  assert.match(card,/!showingOffer&&!voicePending/);
 });
 

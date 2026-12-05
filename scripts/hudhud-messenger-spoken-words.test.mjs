@@ -54,11 +54,11 @@ test("Home photo controls speaker, blank panel toggles mic, and blue You caption
  assert.match(member,/onMessengerMicrophone=\{toggleMic\} speakerOn=\{voiceOn\} onSpeakerToggle=\{toggleVoice\}/);
  assert.match(guest,/onMessengerMicrophone=\{dictation\.toggle\}/);
  assert.match(page,/onSpeakerToggle=\{switchGuestVoice\}/);
- assert.match(card,/const togglePanelMicrophone=\(\)=>/);
+ assert.match(card,/const togglePanelMicrophone=\(canvasTap=false\)=>/);
  assert.match(card,/const togglePhotoSpeaker=\(\)=>/);
  assert.match(card,/className="shcMicTypewriterNotice"/);
  assert.match(card,/Microphone not active\. Check browser permission/);
- assert.match(card,/onMicrophone=\{togglePanelMicrophone\}/);
+ assert.match(card,/onMicrophone=\{\(\)=>togglePanelMicrophone\(false\)\}/);
  assert.match(card,/onSpeakerToggle=\{onSpeakerToggle\|\|editorial\?togglePhotoSpeaker:undefined\}/);
  assert.match(layer,/staticHomeMedia&&mediaKind==="photo"&&onSpeakerToggle/);
  assert.match(css,/\.shcMicTypewriterNotice>span/);

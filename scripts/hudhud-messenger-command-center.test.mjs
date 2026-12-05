@@ -120,10 +120,10 @@ test("quiet guidance is text-only and never toggles browser permission, audio or
  const nudge=read("app/lib/hudhud-quiet-command-nudge.ts");
  const card=read("app/search/SearchHudHudCardStack.tsx");
  assert.doesNotMatch(nudge,/fetch\(|localStorage|sessionStorage|MediaRecorder|getUserMedia|speechSynthesis|\.toggle\(/);
- assert.match(card,/canShowQuietNudge&&quietNudge!=="none"&&!showInlineVoice&&!micTapNotice&&!listening/);
+ assert.match(card,/canShowQuietNudge&&quietNudge!=="none"&&hasReply&&!showInlineVoice&&!micTapNotice&&!listening/);
  assert.match(card,/role="status" aria-live="polite" aria-atomic="true"/);
  assert.match(card,/setQuietEpoch\(epoch=>epoch\+1\)/);
- assert.match(card,/togglePanelMicrophone\(\)/);
+ assert.match(card,/togglePanelMicrophone\(true\)/);
  assert.match(card,/const tapToStartSpeaking=\(\)=>/);
  assert.match(card,/const dockedCommand=editorial&&!allowCardDrag/);
  assert.match(card,/className="shcTierChooser"/);
@@ -138,8 +138,8 @@ test("microphone acknowledgement, listening state and idle tap guidance never ov
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const dock=read("app/search/hudhud-messenger-home.css");
  assert.match(card,/micTapNotice&&!showInlineVoice&&<div key=\{micNoticeEpoch\} className="shcMicTypewriterNotice"/);
- assert.match(card,/canShowQuietNudge&&quietNudge!=="none"&&!showInlineVoice&&!micTapNotice&&!listening/);
- assert.match(card,/Okay, microphone on\. I can hear you now\./);
+ assert.match(card,/canShowQuietNudge&&quietNudge!=="none"&&hasReply&&!showInlineVoice&&!micTapNotice&&!listening/);
+ assert.match(card,/Mic on/);
  assert.match(dock,/\.shcSpeechNow>\.shcMicTypewriterNotice\{/);
  assert.match(dock,/position:relative!important;inset:auto!important/);
  assert.match(dock,/white-space:normal!important;overflow-wrap:anywhere!important/);

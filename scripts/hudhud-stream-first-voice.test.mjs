@@ -33,7 +33,7 @@ test("Search Home doesn't lie about speaking until actual audio begins",()=>{
  assert.match(search,/setSpeechPending\(true\);setSpeaking\(false\)/);
  assert.match(search,/player\.play\(words,\(\)=>/);
  assert.match(search,/setSpeechPending\(false\);setSpeaking\(true\)/);
- assert.match(search,/Preparing HudHud voice/);
+ assert.doesNotMatch(search,/Preparing HudHud voice/);
  assert.match(search,/voiceNeedsTap&&voiceOn&&<button/);
  assert.match(search,/Tap to hear HudHud/);
  assert.match(search,/voicePlayer\.current\?\.dispose\(\)/);

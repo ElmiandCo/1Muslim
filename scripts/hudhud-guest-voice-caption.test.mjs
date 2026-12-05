@@ -46,7 +46,7 @@ test("guest voice works in the same HudHud Command Center without a second text 
  assert.match(home,/<SearchHudHudCardStack line=\{line\} freeLimitReached=\{freeLimitReached\} privateConversation=\{isPersonalChat\} question=\{!isPersonalChat/);
  assert.match(home,/dictation\.caption\.secondWait/);
  assert.match(home,/liveTranscript=\{dictation\.caption\.visible\?dictation\.caption\.text:""\}/);
- assert.match(home,/onCommandCenterTap=\{\(\)=>\{if\(speaking\|\|storyboard\?\.playing\)stop\(\);if\(!dictation\.active\)dictation\.toggle\(\)\}\}/);
+ assert.match(home,/onCommandCenterTap=\{\(\)=>\{if\(speaking\|\|storyboard\?\.playing\)stop\(\);dictation\.toggle\(\)\}\}/);
  assert.match(card,/hudHudGuestSecondWaitParts\(inlineVoiceText\)/);
  assert.doesNotMatch(home,/dsGuestLiveWords/);
  assert.match(home,/activeQuestion&&!isPersonalChat&&webData\?\.results\?\.length/);

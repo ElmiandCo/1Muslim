@@ -21,7 +21,7 @@ const animals:Record<string,RegExp>={
  jaguar:/\bjaguars?\b/i,
  lion:/\blions?\b/i,
  tiger:/\btigers?\b/i,
- dog:/\b(?:dogs?|pupp(?:y|ies)|beagles?|retrievers?|canines?|spaniels?|husk(?:y|ies))\b/i,
+ dog:/\b(?:dogs?|pupp(?:y|ies)|beagles?|retrievers?|canines?|spaniels?|husk(?:y|ies)|greyhounds?|poodles?)\b/i,
  cat:/\b(?:cats?|kittens?|felines?|tabby|tabbies)\b/i,
  elephant:/\belephants?\b/i,
  giraffe:/\bgiraffes?\b/i,
@@ -200,8 +200,8 @@ export function hudHudPhotoIsRelevant(title:string,question:string,passage:strin
  // "Savannah cats" must never silently degrade to generic domestic cats.
  if(hudHudPresentationSubject(question)==="savannah-cat")
   return hudHudSourceMatchesSubject(title,question);
- const domestic=hudHudDomesticBeatFocus(passage);
- if(domestic)return hudHudSourceMatchesSubject(title,domestic);
+ // Subject mentioned in THIS narration beat outranks the overview request.
+ // A pet-cat photo cannot illustrate a tiger, lion or greyhound speed fact.
  const beatSubject=hudHudPublicBeatFocus(passage);
  if(beatSubject){
   // A panda is a particular bear: an exact panda caption outranks the generic
@@ -217,6 +217,8 @@ export function hudHudPhotoIsRelevant(title:string,question:string,passage:strin
   if(knownAnimal)return hudHudSourceMatchesSubject(title,beatSubject.query);
   return beatSubject.caption.test(title);
  }
+ const domestic=hudHudDomesticBeatFocus(passage);
+ if(domestic)return hudHudSourceMatchesSubject(title,domestic);
  // The above title alias is the authoritative bounded category: requiring
  // generic query fillers like "nature" or "photograph" rejects real bee,
  // butterfly and volcano titles. Existing user-spec/Hira/car gates precede it.

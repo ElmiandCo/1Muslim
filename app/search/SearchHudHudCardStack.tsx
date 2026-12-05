@@ -194,19 +194,39 @@ export default function SearchHudHudCardStack({
  const [micTapNotice,setMicTapNotice]=useState("");
  const [micNoticeEpoch,setMicNoticeEpoch]=useState(0);
  const expectedMicState=useRef<boolean|null>(null);
+ const firstCanvasTap=useRef(true);
+ const [micBounce,setMicBounce]=useState(false);
+ const micBounceTimer=useRef<number|null>(null);
+ useEffect(()=>()=>{if(micBounceTimer.current!==null)window.clearTimeout(micBounceTimer.current)},[]);
+ const pulseMicCanvas=()=>{
+  if(micBounceTimer.current!==null)window.clearTimeout(micBounceTimer.current);
+  setMicBounce(false);
+  window.requestAnimationFrame(()=>setMicBounce(true));
+  micBounceTimer.current=window.setTimeout(()=>{setMicBounce(false);micBounceTimer.current=null},430);
+ };
  const [speakerTapNotice,setSpeakerTapNotice]=useState("");
  const announceMic=(message:string)=>{setMicTapNotice(message);setMicNoticeEpoch(epoch=>epoch+1)};
- const togglePanelMicrophone=()=>{
-  const action=onMessengerMicrophone||onCommandCenterTap;
-  if(!action||(!onMessengerMicrophone&&listening))return;
+ const togglePanelMicrophone=(canvasTap=false)=>{
+  const action=canvasTap?(onCommandCenterTap||onMessengerMicrophone):
+   (onMessengerMicrophone||onCommandCenterTap);
+  if(!action)return;
+  if(canvasTap){
+   pulseMicCanvas();
+   if(firstCanvasTap.current){
+    firstCanvasTap.current=false;
+    // Landing on an already-listening page must not turn the mic OFF.
+    if(listening){announceMic("Mic on");return;}
+   }
+  }
   expectedMicState.current=!listening;
-  announceMic(listening?"Microphone off.":"Turning on microphone…");
+  if(listening)announceMic("Mic off");
+  else announceMic(""); // Await real recognition onstart.
   action();
  };
  useEffect(()=>{
   if(expectedMicState.current!==null&&expectedMicState.current===listening){
    expectedMicState.current=null;
-   announceMic(listening?"Okay, microphone on. I can hear you now.":"Microphone off.");
+   announceMic(listening?"Mic on":"Mic off");
   }
  },[listening]);
  useEffect(()=>{
@@ -215,7 +235,7 @@ export default function SearchHudHudCardStack({
    if(expectedMicState.current===true&&!listening){
     expectedMicState.current=null;announceMic("Microphone not active. Check browser permission.");
    }else setMicTapNotice("");
-  },micTapNotice==="Turning on microphone…"?2600:3500);
+  },expectedMicState.current===true?2600:2200);
   return()=>window.clearTimeout(timer);
  },[micTapNotice,micNoticeEpoch,listening]);
  useEffect(()=>{
@@ -701,13 +721,20 @@ export default function SearchHudHudCardStack({
  // While HudHud explains a response, NEVER return to the idle carousel.
  // The car shown during a rocket story was a stale unrelated idle photo.
  const displayedPreview=quickPersonPhoto||pendingPhoto;
- const directedUrl=hasReply?safeGalleryUrl(activeDirectedPhoto?.src):null;
- const directedSourceImage=directedUrl?sourceImages.find(item=>
-  safeGalleryUrl(item.thumbnailUrl)===directedUrl||
-  safeGalleryUrl(item.imageUrl)===directedUrl)||null:null;
+ const requestedDirectedUrl=hasReply?safeGalleryUrl(activeDirectedPhoto?.src):null;
+ const directedSourceImage=requestedDirectedUrl?sourceImages.find(item=>
+  safeGalleryUrl(item.thumbnailUrl)===requestedDirectedUrl||
+  safeGalleryUrl(item.imageUrl)===requestedDirectedUrl)||null:null;
+ // Do not let a stale director frame override the exact active spoken
+ // species/beat. The existing sourced-photo list and current narration
+ // must both agree; a missing exact image uses the neutral fallback stage.
+ const directedUrl=requestedDirectedUrl&&directedSourceImage&&
+  (activeCue?hudHudPhotoMatchesSpokenCue(directedSourceImage.title,activeCue):
+   !scene?.narration||hudHudPhotoIsRelevant(directedSourceImage.title,question,scene.narration))
+  ?requestedDirectedUrl:null;
  // The photo credit MUST follow the exact displayed director frame, not a
  // different answer/beat that happened to be in the Search image list.
- const creditedHeroPhoto=manualPhoto||directedSourceImage||currentPhoto;
+ const creditedHeroPhoto=manualPhoto||(directedUrl?directedSourceImage:null)||currentPhoto;
  const imageUrl=displayedPreview?(safeGalleryUrl(displayedPreview.imageUrl)||safeGalleryUrl(displayedPreview.thumbnailUrl)||directedUrl||photoUrl):
   hasReply?(manualPhoto?photoUrl:directedUrl||photoUrl):preparing&&question.trim()?null:galleryPhoto.imageUrl;
  const lastPainted=paintedHomePhoto.current.line===line?paintedHomePhoto.current.src:null;
@@ -761,7 +788,7 @@ export default function SearchHudHudCardStack({
   }
  };
  const status=commandCenter?"HudHud":"Explore memberships";
- const commandText=(preparing?"HudHud is exploring your question…":voicePending?"HudHud is preparing the next sentence…":
+ const commandText=(preparing?"":voicePending?"":
   (scene?.narration?.trim()||line?.content?.trim()||
    (welcomeActive&&welcomeText?welcomeText:"")))
   .replace(/\*\*|__/g,"").slice(0,260);
@@ -1096,7 +1123,7 @@ export default function SearchHudHudCardStack({
   ?Math.max(0,Math.min(dockVerse.english.length,storyboard?.activeChar??0)):0;
  const voiceCard=(
  <div key="tier-copy" className="shcVoiceEntrance" style={allowCardDrag?drag.style("text"):undefined} data-card-dragged={allowCardDrag&&drag.moved("text")?"true":"false"} data-card-dragging={drag.dragging==="text"?"true":"false"} data-card-landing={drag.landing.text||"none"} onPointerDownCapture={allowCardDrag?()=>drag.setFront("text"):undefined}>
-    <div className="shcVoiceFloat" data-tap-to-speak={onCommandCenterTap||onMessengerMicrophone?"true":"false"}
+    <div className="shcVoiceFloat" data-mic-bounce={micBounce?"true":"false"} data-tap-to-speak={onCommandCenterTap||onMessengerMicrophone?"true":"false"}
      role={onCommandCenterTap||onMessengerMicrophone?"group":undefined}
      tabIndex={onCommandCenterTap||onMessengerMicrophone?0:undefined}
      aria-label={onCommandCenterTap||onMessengerMicrophone?("HudHud panel. Tap to "+(listening?"turn off":"turn on")+" the microphone."):undefined}
@@ -1104,12 +1131,12 @@ export default function SearchHudHudCardStack({
       if(!(onMessengerMicrophone||onCommandCenterTap))return;
       const target=event.target;
       if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true],.shcSpeechHistory,.shcMessengerComposer,.shcCommandResizeHandle"))return;
-      event.stopPropagation();togglePanelMicrophone();
+      event.stopPropagation();togglePanelMicrophone(true);
      }}
      onKeyDown={event=>{
       if(!(onMessengerMicrophone||onCommandCenterTap)||event.target!==event.currentTarget)return;
       if(event.key==="Enter"||event.key===" "){
-       event.preventDefault();event.stopPropagation();togglePanelMicrophone();
+       event.preventDefault();event.stopPropagation();togglePanelMicrophone(true);
       }
      }}>
      {allowCardDrag&&<button {...drag.gripProps("text")}><span aria-hidden="true">⠿</span></button>}
@@ -1147,11 +1174,10 @@ export default function SearchHudHudCardStack({
          }
         }}>
        <div className="shcSpeechNow">
-        {/* Status takes priority over idle hints; never display an outdated
-            “Tap to start” prompt while the microphone is listening.
-            Active speech always wins over transient microphone messages. */}
+        {!hasReply&&!listening&&!showInlineVoice&&!micTapNotice&&!visualConfirmation.trim()&&!showingOffer&&!freeLimitReached&&
+         <p className="shcTapHereToTalk">Tap here to talk</p>}
         {micTapNotice&&!showInlineVoice&&<div key={micNoticeEpoch} className="shcMicTypewriterNotice" role="status" aria-live="polite" aria-atomic="true"><span>{micTapNotice}</span></div>}
-       {canShowQuietNudge&&quietNudge!=="none"&&!showInlineVoice&&!micTapNotice&&!listening&&<div className="shcQuietNudge" data-nudge={quietNudge} role="status" aria-live="polite" aria-atomic="true">
+       {canShowQuietNudge&&quietNudge!=="none"&&hasReply&&!showInlineVoice&&!micTapNotice&&!listening&&<div className="shcQuietNudge" data-nudge={quietNudge} role="status" aria-live="polite" aria-atomic="true">
         <span className="shcQuietNudgeSpeaker">HudHud</span>
         <p>{hudHudQuietNudgeText(quietNudge)}</p>
        </div>}
@@ -1263,7 +1289,7 @@ export default function SearchHudHudCardStack({
        if(hasReply)setGridViewRequest(index=>index+1);
        else if(pageCount>1)setGalleryPage(page=>page===0?1:0);
       }}
-      onMicrophone={togglePanelMicrophone}
+      onMicrophone={()=>togglePanelMicrophone(false)}
       listening={listening} gridAvailable={Boolean(hasReply||pageCount>1)}
      />}
      {commandResizable&&<button type="button" className="shcCommandResizeHandle"
@@ -1305,7 +1331,7 @@ export default function SearchHudHudCardStack({
  data-command-resizable={commandResizable&&!dockedCommand?"true":"false"}
  data-command-resizing={commandResizing?"true":"false"} data-docked-command={dockedCommand?"true":"false"} data-quran-home-layout={requestedVerseKey?"landing":activeHomeVerse&&presentationVisible?"split":"none"} data-live-captions={liveCaption?"true":"false"} data-reset-fading={resetFading?"true":"false"} data-card-drag-enabled={allowCardDrag?"true":"false"} data-magnetic-home={editorial&&allowCardDrag?"true":"false"} data-media-expanded={allowCardDrag&&!drag.mediaCompact?"true":"false"} data-magnet-tour={allowCardDrag&&magnetTour?"running":"idle"} data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={allowCardDrag?drag.front:"text"} data-text-dock={allowCardDrag?drag.textDock:"above"} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"} data-offer-active={showingOffer?"true":"false"}>
  <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
-   data-has-reply={hasReply?"true":"false"} data-speaking={speaking?"true":"false"}
+   data-has-reply={hasReply?"true":"false"} data-speaking={speaking?"true":"false"} data-user-speaking={liveTranscript.trim()?"true":"false"}
    data-preparing={preparing?"true":"false"} data-night={night?"true":"false"}
    data-membership={isAnswerMode?"none":plan.id} data-command-center={commandCenter?"true":"false"} data-scene={scene?.kind||"none"} data-has-photo={imageUrl?"true":"false"}>
    <div className="shcAtmosphere" aria-hidden="true"

@@ -168,3 +168,37 @@ test("named leopards and horses outrank generic forests and mountains without lo
   assert.equal(relevant.hudHudPhotoIsRelevant(bad,"Tell me about animals",beat),false);
  }
 });
+
+
+test("owner screenshot regression: greyhound, lion and tiger speech never show a house cat or fishbowl",()=>{
+ const {publicTopics,relevance,narrated,spokenPhotos,visualTrack,director}=hudHudMediaTestModules();
+ const cat={title:"Domestic tabby cat looking into a fish bowl",imageUrl:"https://example.org/cat.jpg",pageUrl:"https://example.org/cat"};
+ const dog={title:"Greyhound dog sprinting on a track",imageUrl:"https://example.org/dog.jpg",pageUrl:"https://example.org/dog"};
+ const tiger={title:"Bengal tiger running across grass",imageUrl:"https://example.org/tiger.jpg",pageUrl:"https://example.org/tiger"};
+ const lion={title:"African lion running in the savannah",imageUrl:"https://example.org/lion.jpg",pageUrl:"https://example.org/lion"};
+ const question="Are cats faster than dogs?";
+ const dogBeat="Greyhounds are much faster. Greyhounds can reach top speeds.";
+ assert.equal(publicTopics.hudHudPublicBeatFocus(dogBeat)?.id,"greyhounds");
+ assert.equal(publicTopics.hudHudDomesticBeatFocus(dogBeat),"dogs");
+ assert.equal(relevance.hudHudPhotoIsRelevant(cat.title,question,dogBeat),false);
+ assert.equal(relevance.hudHudPhotoIsRelevant(dog.title,question,dogBeat),true);
+ assert.equal(narrated.selectHudHudNarratedPhoto([cat,dog],dogBeat,question)?.title,dog.title);
+ const tigers="Tiger's top speed: Tigers can reach speeds of 40 mph.";
+ assert.equal(publicTopics.hudHudPublicBeatFocus(tigers)?.id,"tigers");
+ assert.equal(relevance.hudHudPhotoIsRelevant(cat.title,"Are tigers faster than lions?",tigers),false);
+ assert.equal(relevance.hudHudPhotoIsRelevant(tiger.title,"Are tigers faster than lions?",tigers),true);
+ assert.equal(narrated.selectHudHudNarratedPhoto([cat,tiger,lion],tigers,"Are tigers faster than lions?")?.title,tiger.title);
+ const lionBeat="Lions can reach about 50 mph for short bursts.";
+ assert.equal(relevance.hudHudPhotoIsRelevant(tiger.title,"Are tigers faster than lions?",lionBeat),false);
+ assert.equal(relevance.hudHudPhotoIsRelevant(lion.title,"Are tigers faster than lions?",lionBeat),true);
+ const cue=visualTrack.hudHudVisualKeywordCues("Are cats faster than dogs?",dogBeat).find(x=>x.query==="greyhound dog running");
+ assert.ok(cue,"Narrated greyhound subject must be independently searched");
+ assert.equal(spokenPhotos.hudHudPhotoMatchesSpokenCue(dog.title,cue),true);
+ assert.equal(spokenPhotos.hudHudPhotoMatchesSpokenCue(cat.title,cue),false);
+ const plan=director.planHudHudMedia("Are tigers faster than lions?",tigers+" "+lionBeat);
+ assert.ok(plan.topics.includes("tiger wildlife"));
+ assert.ok(plan.topics.includes("lion wildlife safari"));
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ assert.match(home,/directedUrl=requestedDirectedUrl&&directedSourceImage&&/);
+ assert.match(home,/hudHudPhotoMatchesSpokenCue\(directedSourceImage\.title,activeCue\)/);
+});

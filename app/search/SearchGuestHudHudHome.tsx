@@ -126,7 +126,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
    // Display only the verified short topic in the original search bar.
    // The entire recognized conversation is sent separately to HudHud.
    setEndedRequestId(null);
-   if(kind!=="chat")onVoiceQuestion?.(topic||text);
+   if(kind!=="chat")onVoiceQuestion?.("");
    setVoiceRequest({text,topic:kind==="chat"?undefined:topic,
     id:++voiceSequence.current,origin:requestId,kind:kind==="chat"?"chat":"search"});
   },
@@ -255,7 +255,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
     listening={dictation.active} liveTranscript={dictation.caption.visible?dictation.caption.text:""} heardText={activeVoice?.text||""} introPermissionReady={dictation.permissionResolved}
     liveSecondWait={dictation.caption.secondWait}
     speakerOn={voiceOn} onSpeakerToggle={onSpeakerToggle} onMessengerMicrophone={dictation.toggle}
-    onCommandCenterTap={()=>{if(speaking||storyboard?.playing)stop();if(!dictation.active)dictation.toggle()}}
+    onCommandCenterTap={()=>{if(speaking||storyboard?.playing)stop();dictation.toggle()}}
     forceCommandCenter allowCardDrag={false}
     editorial onPause={toggle} onStopForReset={stop} onReset={()=>{
      stop();lastLine.current=null;setLine(null);setStoryboard(null);
