@@ -12,6 +12,17 @@ export function hudHudVoiceFloorAction(raw:string):HudHudFloorAction{
  if(hudHudLiveColorCue(raw))return "keep-sentence";
  return hudHudVoiceSearchQuery(raw)?"finish-sentence":"keep-sentence";
 }
+/** A request emerging while HudHud speaks yields at the NEXT completed
+ * sentence, not in the middle of a word. The TTS owner provides source-exact
+ * character boundaries; no timing guess, extra audio or mic restart here.
+ */
+export function hudHudSpokenSentenceEnded(text:string,characterOffset:number):boolean{
+ if(!text||!Number.isFinite(characterOffset)||characterOffset<=0)return false;
+ const before=text.slice(0,Math.min(text.length,Math.floor(characterOffset))).trimEnd();
+ if(!/[.!?]["'’”)]*$/.test(before))return false;
+ const word=before.match(/(?:^|\s)([\p{L}]{1,5})\.$/u)?.[1]?.toLowerCase();
+ return !word||!["mr","mrs","ms","dr","prof","st","vs","etc","e","g"].includes(word);
+}
 /** Longer speaking turns and corrections deserve breathing room before
  * committing. UI may show provisional visuals during the full window.
  * No silent auto-submit of an ambiguous rambling transcript.

@@ -36,7 +36,7 @@ export default function HudHudLiveColorStage({cue,onExplore,fullscreen=true}:Pro
   style={style}
   title={"Learn more about "+shown.name}
   aria-label={"Tap to explore the color "+shown.name}
-  onClick={()=>onExplore(shown.name)}>
+  onClick={()=>{const color=shown.name;setShown(null);setPrevious(null);onExplore(color)}}>
   {previous&&previous.hex!==shown.hex&&<span className="hudLiveColorPrevious" aria-hidden="true"/>}
   <span key={shown.hex} className="hudLiveColorSurface" aria-hidden="true"/>
  </button>;

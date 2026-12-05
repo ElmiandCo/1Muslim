@@ -58,7 +58,7 @@ test("image-only assistant answer is hero photo -> same photo expands -> swipeab
  assert.deepEqual(story.map(s=>s.kind),["image","image-expanded","gallery"]);
  assert.equal(story[1].image.imageUrl,more.imageUrl,"the second source image expands");
  assert.deepEqual(story[2].images.map(x=>x.title),[third.title]);
- assert.equal(story[0].narration,"Here is Jerusalem.");
+ assert.equal(story[0].narration,"Here are photos of Jerusalem.");
 });
 test("full HudHud reuses one image DOM while caption slides away and next gallery enters horizontally",()=>{
  const stage=read("app/hudhud/HudHudFocusStage.tsx");
