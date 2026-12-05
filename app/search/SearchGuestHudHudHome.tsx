@@ -58,6 +58,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
  const pendingAssistantOffer=useRef<ReturnType<typeof hudHudOfferedFollowup>>(null);
  const voiceYielding=useRef(false);
  const voiceAckSent=useRef(false);
+ const voiceLastInterim=useRef("");
  const voiceAckTimer=useRef<number|null>(null);
  const [voiceAckWord,setVoiceAckWord]=useState("");
  const cancelVoiceAck=()=>{
@@ -66,7 +67,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
  };
  const stop=()=>{
   cancelVoiceAck();voiceYielding.current=false;
-  voiceAckSent.current=false;setVoiceAckWord("");
+  voiceAckSent.current=false;voiceLastInterim.current="";setVoiceAckWord("");
   setCompletedPresentation(null);
   ++epoch.current;pauseRef.current=false;resumeGate.current?.();resumeGate.current=null;
   player.current?.stop();setPaused(false);setSpeaking(false);
@@ -126,7 +127,8 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
     voiceYielding.current=true;
     player.current?.fadeOut(420);
    }
-   if(!voiceYielding.current)return;
+   if(!voiceYielding.current||voiceLastInterim.current===words)return;
+   voiceLastInterim.current=words;
    cancelVoiceAck();
    const snapshot=words,heardAt=Date.now();
    voiceAckTimer.current=window.setTimeout(()=>{
@@ -157,7 +159,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
   followupExpected:Boolean(pendingAssistantOffer.current),
   onPreview:topic=>{if(topic)onVoiceQuestion?.(topic)},
   onQuestion:(text,kind,topic)=>{
-   cancelVoiceAck();voiceYielding.current=false;voiceAckSent.current=false;setVoiceAckWord("");
+   cancelVoiceAck();voiceYielding.current=false;voiceAckSent.current=false;voiceLastInterim.current="";setVoiceAckWord("");
    setVisualConfirmation("");setVisualConfirmationChar(-1);
    player.current?.stop();
    // Display only the verified short topic in the original search bar.
@@ -288,7 +290,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
  // Each explicitly submitted query is one request, including a repeated
  // identical query. Typing only edits the pill and never sends a turn.
  },[requestId,activeVoice?.id]);
- useEffect(()=>{if(!voiceOn){cancelVoiceAck();voiceYielding.current=false;voiceAckSent.current=false;setVoiceAckWord("");player.current?.stop();setSpeaking(false);setPaused(false);pauseRef.current=false;resumeGate.current?.();resumeGate.current=null}},[voiceOn]);
+ useEffect(()=>{if(!voiceOn){cancelVoiceAck();voiceYielding.current=false;voiceAckSent.current=false;voiceLastInterim.current="";setVoiceAckWord("");player.current?.stop();setSpeaking(false);setPaused(false);pauseRef.current=false;resumeGate.current?.();resumeGate.current=null}},[voiceOn]);
  useEffect(()=>{
   const prime=()=>{
    if(!voiceOn)return;
