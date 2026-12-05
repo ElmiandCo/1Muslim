@@ -9,6 +9,7 @@ test("FIRST curated hero is a real verified animated mountain GIF, not a delayed
  const home=read("app/search/SearchHudHudCardStack.tsx");
  assert.match(gallery,/title:"Mountain landscapes"/);
  assert.match(gallery,/export const HOME_AMBIENT_PHOTOS/);
+ assert.match(gallery,/\.sort\(\(a,b\)=>a\.title==="Mountain landscapes"\?-1/);
  assert.match(clips,/"Mountain landscapes":\{/);
  assert.match(clips,/RYBNrav8JrTMcgLoHV/);
  assert.match(clips,/giphy\.gif/);
