@@ -38,6 +38,8 @@ export default function ProfileQiblaCompass({motionPermission=null,embedded=fals
  const previousHeading=useRef<number|null>(null);
  const lastSensorTick=useRef(0);
  const lastPaint=useRef(0);
+ const headingPublished=useRef<number|null>(null);
+ const lastHeadingPublishAt=useRef(0);
 
  // Keep a true-north Kaaba marker in BOTH the generic compass and Qibla modes.
  // The destination marker is never a hardcoded angle; it uses live geolocation.
@@ -74,7 +76,15 @@ export default function ProfileQiblaCompass({motionPermission=null,embedded=fals
  // The heading tile lives BELOW HudHud's media stage and follows the same
  // sensor-derived true-north value as the compass dial. Never invent a fallback.
  useEffect(()=>{
-  if(embedded)onHeadingUpdate?.(trueHeading);
+  if(!embedded||!onHeadingUpdate)return;
+  // Keep the animated SVG smooth while updating the large HudHud Home only
+  // about five times per second. Never lag when permissions drop or reconnect.
+  const value=trueHeading===null?null:Math.round(trueHeading)%360;
+  const now=Date.now();
+  if(value===headingPublished.current)return;
+  if(value!==null&&now-lastHeadingPublishAt.current<180)return;
+  headingPublished.current=value;lastHeadingPublishAt.current=now;
+  onHeadingUpdate(value);
  },[embedded,trueHeading,onHeadingUpdate]);
 
  const locate=()=>{
