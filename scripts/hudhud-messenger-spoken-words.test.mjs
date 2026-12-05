@@ -59,7 +59,7 @@ test("Home photo controls speaker, blank panel toggles mic, and blue You caption
  assert.match(card,/className="shcMicTypewriterNotice"/);
  assert.match(card,/Microphone not active\. Check browser permission/);
  assert.match(card,/onMicrophone=\{togglePanelMicrophone\}/);
- assert.match(card,/onSpeakerToggle=\{onSpeakerToggle\?togglePhotoSpeaker:undefined\}/);
+ assert.match(card,/onSpeakerToggle=\{onSpeakerToggle\|\|editorial\?togglePhotoSpeaker:undefined\}/);
  assert.match(layer,/staticHomeMedia&&mediaKind==="photo"&&onSpeakerToggle/);
  assert.match(css,/\.shcMicTypewriterNotice>span/);
  assert.match(css,/shcMicTypeMessage/);
@@ -69,4 +69,13 @@ test("Home photo controls speaker, blank panel toggles mic, and blue You caption
  assert.match(css,/prefers-reduced-motion:reduce/);
  // Input and output must not be coupled by a deliberate call to stopAudio.
  assert.doesNotMatch(member,/onMessengerMicrophone=\{\(\)=>\{if\(!listening\)stopAudio\(\);toggleMic\(\)\}\}/);
+});
+
+test("guest photo speaker works even when a parent Home route omits the callback",()=>{
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ assert.match(card,/import \{hudHudVoiceEnabled,setHudHudVoiceEnabled\} from/);
+ assert.match(card,/if\(!onSpeakerToggle&&!editorial\)return/);
+ assert.match(card,/else setHudHudVoiceEnabled\(!hudHudVoiceEnabled\(\)\)/);
+ assert.match(card,/if\(onSpeakerToggle\|\|editorial\)togglePhotoSpeaker\(\)/);
+ assert.match(card,/onSpeakerToggle=\{onSpeakerToggle\|\|editorial\?togglePhotoSpeaker:undefined\}/);
 });
