@@ -154,7 +154,7 @@ test("quiet acknowledgement is restrained, non-overlapping and independent of pr
  }
  const quiet={quietMs:830,voiceEnabled:true,alreadyAcknowledged:false,visible:true};
  assert.equal(hudHudListeningCue("I found a fascinating book",quiet),"Mm-hmm.");
- assert.equal(hudHudListeningCue("I was reading a very interesting book and I wanted to share it",quiet),"Uh-huh.");
+ assert.equal(hudHudListeningCue("I was reading a very interesting book today",quiet),"Uh-huh.");
  assert.equal(hudHudListeningCue("One two three four five six seven eight nine ten eleven twelve thirteen",quiet),"I'm listening.");
  for(const context of [
   {...quiet,quietMs:400},{...quiet,voiceEnabled:false},
