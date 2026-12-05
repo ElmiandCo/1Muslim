@@ -10,6 +10,7 @@ import {hudHudTwoWordCaption} from "../lib/hudhud-visual-confirmation";
 import {hudHudCinematicSpeech} from "../lib/hudhud-cinematic-speech.mjs";
 import {hudHudMessengerCaptionWords} from "../lib/hudhud-messenger-caption-trail";
 import {hudHudMessengerSpokenWords} from "../lib/hudhud-messenger-spoken-words";
+import {hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import HudHudMessengerComposer from "./HudHudMessengerComposer";
 import {hudHudSpeechReviewNext,type HudHudSpeechEntry,hudHudSpeechPauseLabel,hudHudUnexpiredTopWords} from "../lib/hudhud-command-speech-review";
 import {hudHudQuietNudgeAt,hudHudQuietNudgeText,type HudHudQuietNudge} from "../lib/hudhud-quiet-command-nudge";
@@ -183,8 +184,13 @@ export default function SearchHudHudCardStack({
   const timer=window.setTimeout(()=>setSpeakerTapNotice(""),1600);
   return()=>window.clearTimeout(timer);
  },[speakerTapNotice]);
- const togglePhotoSpeaker=()=>{if(!onSpeakerToggle)return;
-  onSpeakerToggle();setSpeakerTapNotice(speakerOn?"Speaker off.":"Speaker on.");
+ const togglePhotoSpeaker=()=>{
+  if(!onSpeakerToggle&&!editorial)return;
+  // In guest/unauthenticated Home the shared voice preference is an
+  // independent, safe fallback even if an upper route omits the callback.
+  if(onSpeakerToggle)onSpeakerToggle();
+  else setHudHudVoiceEnabled(!hudHudVoiceEnabled());
+  setSpeakerTapNotice(speakerOn?"Speaker off.":"Speaker on.");
  };
 
  // A request for Qur’an first verse is 1:1, not the visual example 25:1.
@@ -1264,7 +1270,7 @@ export default function SearchHudHudCardStack({
    {<div key={isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media"} style={allowCardDrag?drag.style("media"):undefined} data-card-dragged={allowCardDrag&&drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"}
     className="shcPhotoEntrance" aria-label={hasReply?"Image for the current HudHud narration point":"Membership illustration"}
     onClick={event=>{
-     if(!onSpeakerToggle||!imageUrl||galleryPage>0)return;
+     if((!onSpeakerToggle&&!editorial)||!imageUrl||galleryPage>0)return;
      const target=event.target;
      if(target instanceof Element&&target.closest("button,a,input,textarea,select,video,iframe,.shcTripleGallery,.shcQuranLanding"))return;
      event.stopPropagation();togglePhotoSpeaker();
@@ -1335,15 +1341,15 @@ export default function SearchHudHudCardStack({
        title={"Tap to learn about "+hudHudProvisionalVisualSubject(question)}
        onClick={event=>{
         event.stopPropagation();autoReturnInteracted.current=true;
-        if(onSpeakerToggle){togglePhotoSpeaker();return}
+        if(onSpeakerToggle||editorial){togglePhotoSpeaker();return}
         const subject=hudHudProvisionalVisualSubject(question);
         if(subject)onIdlePhotoQuery("Tell me about "+subject);
        }}/>}
      {!requestedVerseKey&&!hasReply&&!quickPersonActive&&!preparing&&onIdlePhotoQuery&&<button type="button" className="shcIdleInterestTap"
-       aria-label={onSpeakerToggle?(speakerOn?"Mute HudHud speaker":"Enable HudHud speaker"):"Explore "+galleryPhoto.topic+" with HudHud"}
-       title={onSpeakerToggle?"Tap photo to toggle HudHud sound":"Explore "+galleryPhoto.topic}
+       aria-label={onSpeakerToggle||editorial?(speakerOn?"Mute HudHud speaker":"Enable HudHud speaker"):"Explore "+galleryPhoto.topic+" with HudHud"}
+       title={onSpeakerToggle||editorial?"Tap photo to toggle HudHud sound":"Explore "+galleryPhoto.topic}
        onClick={event=>{event.stopPropagation();lastIdleInteraction.current=Date.now();
-        if(onSpeakerToggle)togglePhotoSpeaker();else onIdlePhotoQuery(galleryPhoto.query)}}/>}
+        if(onSpeakerToggle||editorial)togglePhotoSpeaker();else onIdlePhotoQuery(galleryPhoto.query)}}/>}
       {!requestedVerseKey&&galleryPage===0&&(displayedPreview||(hasReply?creditedHeroPhoto:galleryPhoto))?.photographerUrl?
        <UnsplashPhotoCredit photo={displayedPreview||(hasReply?creditedHeroPhoto:galleryPhoto)} overlay/>:
        !requestedVerseKey&&galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
@@ -1389,7 +1395,7 @@ export default function SearchHudHudCardStack({
    onPointerDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
    onKeyDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
    aria-hidden={!presentationVisible}>
-   <HudHudLayeredPresentation line={line} question={question} privateConversation={privateConversation} storyboard={storyboard} onSpeakerToggle={onSpeakerToggle?togglePhotoSpeaker:undefined} speakerOn={speakerOn} closingIllustration={closingIllustration} cardDrag={drag} allowCardDrag={allowCardDrag}
+   <HudHudLayeredPresentation line={line} question={question} privateConversation={privateConversation} storyboard={storyboard} onSpeakerToggle={onSpeakerToggle||editorial?togglePhotoSpeaker:undefined} speakerOn={speakerOn} closingIllustration={closingIllustration} cardDrag={drag} allowCardDrag={allowCardDrag}
     speaking={speaking} listening={listening} playbackPaused={playbackPaused}
     gridViewRequest={gridViewRequest}
     fallbackPhoto={photoUrl?{src:photoUrl,title:currentPhoto?.title||"Related photograph",source:currentPhoto?.source}:null}
