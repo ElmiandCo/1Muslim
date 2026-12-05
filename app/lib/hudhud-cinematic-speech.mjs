@@ -7,14 +7,14 @@ export function hudHudCinematicSpeech(text,spokenChar,complete=false){
   word:match[0],start:match.index
  }));
  if(!tokens.length||(!complete&&(!Number.isFinite(spokenChar)||spokenChar<=0)))
-  return {phrase:"",words:0,group:0,motion:"fade",density:"normal"};
+  return {phrase:"",words:0,group:0,motion:"fade",density:"normal",capacity:0,slots:[]};
  const offset=complete?text.length:Math.max(0,Math.min(text.length,spokenChar));
  let current=-1;
  for(let i=0;i<tokens.length;i++){
   if(tokens[i].start<offset||complete)current=i;
   else break;
  }
- if(current<0)return {phrase:"",words:0,group:0,motion:"fade",density:"normal"};
+ if(current<0)return {phrase:"",words:0,group:0,motion:"fade",density:"normal",capacity:0,slots:[]};
  const chunks=[];
  for(let i=0;i<tokens.length;){
   let end=i,length=0;
@@ -39,7 +39,17 @@ export function hudHudCinematicSpeech(text,spokenChar,complete=false){
  const visible=tokens.slice(chunk.start,Math.min(chunk.end,current+1));
  const phrase=visible.map(item=>item.word).join(" ");
  const words=visible.length;
- const longest=Math.max(0,...visible.map(item=>item.word.length));
- return {phrase,words,group,motion:["fade","slide","drop","lift","soft"][group%5],
-  density:longest>12||phrase.length>25?"compact":"normal"};
+ // Reserve the COMPLETE chunk's exact word layout before the first word
+ // appears. Unspoken tokens are invisible, not spoken early or revealed.
+ // This keeps line breaks, line count, font size and center fixed as the
+ // narrator adds words. Only each individual word fades into view.
+ const full=tokens.slice(chunk.start,chunk.end);
+ const fullPhrase=full.map(item=>item.word).join(" ");
+ const longest=Math.max(0,...full.map(item=>item.word.length));
+ const slots=full.map((item,index)=>({
+  word:item.word,spoken:chunk.start+index<=current
+ }));
+ return {phrase,words,group,capacity:full.length,slots,
+  motion:["fade","slide","drop","lift","soft"][group%5],
+  density:longest>12||fullPhrase.length>25?"compact":"normal"};
 }
