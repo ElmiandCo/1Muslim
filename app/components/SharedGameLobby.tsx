@@ -1228,6 +1228,24 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
     for(const y of [1.2,6.8])draw(vp,-18.3,y,0,.35,.2,9.4,[.65,.94,.83]);
     }
     }
+    // Shared high-altitude cumulus elsewhere in the playable worlds. Small,
+    // player-proximate clusters make the sky airy without a heavy particle system.
+    // Skip Moon/EVA/space; preserve original day/night and Future atmosphere.
+    if(!lunar&&!eva&&!ship.current.inSpace&&!ship.current.active&&p.y<950){
+     for(let cluster=0;cluster<6;cluster++){
+      const angle=cluster*2.399963;
+      const radius=85+(cluster%3)*46;
+      const drift=now*.000065*(cluster%2?1:-1);
+      const cx=p.x+Math.cos(angle)*radius+drift%30;
+      const cz=p.z+Math.sin(angle)*radius+drift%30;
+      const cy=Math.max(98,p.y+110)+(cluster%3)*14;
+      const tint=futureWorldRef.current?[.83,.92,1]:[.995,.998,1];
+      const opacity=futureWorldRef.current?.48:.7;
+      sphere(vp,cx,cy,cz,39,10,24,tint,opacity);
+      sphere(vp,cx+13,cy+4,cz+4,28,13,22,tint,opacity);
+      sphere(vp,cx-15,cy+1,cz-6,26,9,18,tint,opacity*.85);
+     }
+    }
     // Light-core pulse projectiles, motion-blurred trails, muzzle flashes,
     // directionally scattered sparks and larger building crumble bursts.
     // FX is culled by distance and memory capped at 32 particles bursts.
