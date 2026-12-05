@@ -249,6 +249,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const voiceYieldingRef=useRef(false);
  const [voiceAckWord,setVoiceAckWord]=useState("");
  const voiceAckSent=useRef(false);
+ const voiceLastInterim=useRef("");
  const voiceAckTimer=useRef<number|null>(null);
  const cancelVoiceAck=()=>{
   if(voiceAckTimer.current!==null)window.clearTimeout(voiceAckTimer.current);
@@ -450,7 +451,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const stopAudio=()=>{
   cancelVoiceAck();
   voiceYieldingRef.current=false;setVoiceYielding(false);
-  voiceAckSent.current=false;setVoiceAckWord("");
+  voiceAckSent.current=false;voiceLastInterim.current="";setVoiceAckWord("");
   queuedVoiceTurn.current=null;
   setCompletedPresentation(null);
   storyPausedRef.current=false;setStoryPaused(false);
@@ -472,7 +473,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    voiceYieldingRef.current=true;setVoiceYielding(true);
    voicePlayer.current?.fadeOut(420);
   }
-  if(!voiceYieldingRef.current)return;
+  if(!voiceYieldingRef.current||voiceLastInterim.current===words)return;
+  voiceLastInterim.current=words;
   cancelVoiceAck();
   const heardAt=Date.now(),snapshot=words;
   voiceAckTimer.current=window.setTimeout(()=>{
