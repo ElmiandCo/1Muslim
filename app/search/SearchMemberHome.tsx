@@ -59,6 +59,7 @@ type SpeechEvent={results:ArrayLike<{isFinal:boolean;0:{transcript:string}}>} ;
 type Recognition={
  lang:string;interimResults:boolean;continuous:boolean;
  onresult:((event:SpeechEvent)=>void)|null;
+ onstart:(()=>void)|null;
  onerror:((event:{error:string})=>void)|null;
  onend:(()=>void)|null;
  start:()=>void;stop:()=>void;abort:()=>void;
