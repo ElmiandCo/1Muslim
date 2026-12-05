@@ -36,6 +36,7 @@ function load(path){
    "./hudhud-scene-topics.ts":"app/lib/hudhud-scene-topics.ts"
   },
   "app/lib/hudhud-pandas-sense.ts":{},
+  "app/lib/hudhud-cell-science-media.ts":{},
   "app/lib/hudhud-image-subject.ts":{
    "./hudhud-live-followup":"app/lib/hudhud-live-followup.ts",
    "./hudhud-screen-media":"app/lib/hudhud-screen-media.ts",
@@ -44,7 +45,8 @@ function load(path){
    "./hudhud-presentation":"app/lib/hudhud-presentation.ts",
    "./hudhud-footwear-visuals":"app/lib/hudhud-footwear-visuals.ts",
    "./hudhud-narrated-scene-photo":"app/lib/hudhud-narrated-scene-photo.ts",
-   "./hudhud-pandas-sense":"app/lib/hudhud-pandas-sense.ts"
+   "./hudhud-pandas-sense":"app/lib/hudhud-pandas-sense.ts",
+   "./hudhud-cell-science-media":"app/lib/hudhud-cell-science-media.ts"
   },
   "app/lib/hudhud-narrated-scene-photo.ts":{
    "./hudhud-media-relevance":"app/lib/hudhud-media-relevance.ts",
@@ -57,7 +59,8 @@ function load(path){
    "./hudhud-scene-topics":"app/lib/hudhud-scene-topics.ts",
    "./hudhud-footwear-visuals":"app/lib/hudhud-footwear-visuals.ts",
    "./hudhud-public-scene-topics":"app/lib/hudhud-public-scene-topics.ts",
-   "./hudhud-pandas-sense":"app/lib/hudhud-pandas-sense.ts"
+   "./hudhud-pandas-sense":"app/lib/hudhud-pandas-sense.ts",
+   "./hudhud-cell-science-media":"app/lib/hudhud-cell-science-media.ts"
   },
   "app/lib/hudhud-scene-photo.ts":{
    "./hudhud-image-subject":"app/lib/hudhud-image-subject.ts",
@@ -79,7 +82,8 @@ function load(path){
    "../../app/lib/hudhud-media-relevance":"app/lib/hudhud-media-relevance.ts",
    "../../app/lib/hudhud-footwear-visuals":"app/lib/hudhud-footwear-visuals.ts",
    "../../app/lib/hudhud-public-scene-topics":"app/lib/hudhud-public-scene-topics.ts",
-   "../../app/lib/hudhud-pandas-sense":"app/lib/hudhud-pandas-sense.ts"
+   "../../app/lib/hudhud-pandas-sense":"app/lib/hudhud-pandas-sense.ts",
+   "../../app/lib/hudhud-cell-science-media":"app/lib/hudhud-cell-science-media.ts"
   }
  };
  if(!(path in known))throw Error("Unapproved test module: "+path);
