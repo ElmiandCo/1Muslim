@@ -108,3 +108,16 @@ test("greetings are warm, Islamically grounded, varied and never claim secretly 
  assert.ok(six.some(s=>/hey|what's going on|good to see/i.test(s)));
  assert.ok(six.every(s=>!/I'm recording|always listening|phone control/i.test(s)));
 });
+
+
+test("owner screenshot: correct blue jay is never replaced by a pelican in the same spoken beat",()=>{
+ const blue=item("blue-jay","Blue jay perched in a tree","scene",0);
+ const pelican=item("pelican","Australian pelican on water","spoken",1);
+ const context="Blue Jays are striking, medium-sized birds.";
+ assert.equal(hudHudChooseThreeQueuedPhotos([pelican,blue],null,context,[])?.photo.src,blue.photo.src);
+ assert.equal(hudHudChooseThreeQueuedPhotos([pelican],null,context,[]),null);
+ assert.equal(hudHudChooseThreeQueuedPhotos([pelican],blue.photo.src,context,[blue.photo.src]),null);
+ const hook=read("app/lib/use-hudhud-single-photo-director.ts");
+ assert.match(hook,/hudHudNamedBirdCaption\(contextRef\.current\)/);
+ assert.match(hook,/namedBird\.test\(st\.current\.title\|\|""\)\)return/);
+});
