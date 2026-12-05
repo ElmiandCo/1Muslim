@@ -53,6 +53,7 @@ test("motion-first replacement never moves Home UI or starts a second slideshow"
  assert.match(home,/!presentationVisible&&galleryPage===0/);
  assert.match(home,/motionEnabled=\{motionAllowed&&presentationVisible\}/);
  assert.match(layered,/hudHudPublicBeatFocus\(scene\?\.narration\|\|""\)\?\.query/);
+ assert.match(layered,/activeMotionSubject=syncedCue\?\.query/);
  assert.match(layered,/<HudHudMotionOverlay subject=\{activeMotionSubject\} enabled=\{motionActive\}/);
  assert.match(layered,/!pinnedPhoto&&!browsing&&!mediaExpanded/);
  assert.match(layered,/!showVideo&&!videoPlaying&&!videoMode/);
