@@ -29,7 +29,8 @@ export async function searchMarvelOfficialTrailerPreviews(
  accessKey=process.env.YOUTUBE_DATA_API_KEY
 ):Promise<ImageSearchResult[]>{
  const subject=hudHudMarvelScreenSubject(query);
- if(!subject||!accessKey)return [];
+ // Bound the expensive 100-unit YouTube search to the two failing film topics.
+ if(!subject||!["Iron Man","Avengers"].includes(subject)||!accessKey)return [];
  const cached=memo.get(subject);
  if(cached&&cached.expires>Date.now())return cached.results;
  let found:ImageSearchResult[]=[];
@@ -72,6 +73,6 @@ export async function searchMarvelOfficialTrailerPreviews(
    if(found.length>=4)break;
   }
  }catch{/* Fail closed: unavailable YouTube source is never a toy substitute. */}
- memo.set(subject,{expires:Date.now()+(found.length?15*60_000:35_000),results:found});
+ memo.set(subject,{expires:Date.now()+(found.length?6*60*60_000:5*60_000),results:found});
  return found;
 }
