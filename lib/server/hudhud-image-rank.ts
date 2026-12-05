@@ -6,7 +6,7 @@ import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "../../app/lib/hudhud-public-scene-topi
 import {hudHudPandasSourceMatches} from "../../app/lib/hudhud-pandas-sense";
 import {hudHudCellScienceMode,hudHudCellScienceCaptionMatches} from "../../app/lib/hudhud-cell-science-media";
 import {hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches,hudHudScreenPortraitSubject,hudHudScreenPortraitCaptionMatches} from "../../app/lib/hudhud-screen-media";
-import {hudHudMarvelScreenSubject,hudHudScreenVisualPriority} from "../../app/lib/hudhud-official-screen-visual.mjs";
+import {hudHudMarvelScreenSubject,hudHudScreenVisualPriority,hudHudScreenMerchandisePhoto} from "../../app/lib/hudhud-official-screen-visual.mjs";
 
 /** Ranking of actual provider-backed images, never generated approximations.
  * Query-caption agreement wins over stock origin, pixel count or provider order.
@@ -63,13 +63,13 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
   const seen=new Set<string>();
   return items.filter(item=>{
    const source=item.source.replace(/^www\./,"").toLowerCase();
-   if(stock.test(source))return false;
+   if(stock.test(source)||hudHudMarvelScreenSubject(query)&&hudHudScreenMerchandisePhoto(item))return false;
    const caption=item.title+" "+new URL(item.pageUrl).pathname.replace(/[\/_-]/g," ");
    if(!hudHudScreenPosterCaptionMatches(caption,poster))return false;
    const id=item.imageUrl.split("?")[0].toLowerCase();
    if(seen.has(id))return false;
    seen.add(id);return true;
-  }).slice(0,15);
+  }).sort((a,b)=>hudHudScreenVisualPriority(b,query)-hudHudScreenVisualPriority(a,query)).slice(0,15);
  }
  // Known cinematic subjects need actual source-backed movie stills/posters,
  // not Openverse toy photography, LEGO sets or fan-created renders.
