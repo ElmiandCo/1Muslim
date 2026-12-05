@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import {useHudHudGuestVoiceCaption} from "../lib/use-hudhud-guest-voice-caption";
 import "./hudhud-guest-live-voice.css";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
+import {hudHudMeaningfulInterim,hudHudListeningCue} from "../lib/hudhud-listening-yield";
 import {hudHudLanguageCommand,hudHudLanguageAck,hudHudResponseLanguage,setHudHudLanguage} from "../lib/hudhud-language-preference";
 import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar} from "../lib/hudhud-storyboard";
 import {getPrefetchedMemberResults,prefetchMemberResults,type MemberWebSearchResults} from "../lib/member-search-handoff";
@@ -55,7 +56,18 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
  const resumeGate=useRef<(()=>void)|null>(null);
  const lastLine=useRef<HudHudLine|null>(null);
  const pendingAssistantOffer=useRef<ReturnType<typeof hudHudOfferedFollowup>>(null);
+ const voiceYielding=useRef(false);
+ const voiceAckSent=useRef(false);
+ const voiceLastInterim=useRef("");
+ const voiceAckTimer=useRef<number|null>(null);
+ const [voiceAckWord,setVoiceAckWord]=useState("");
+ const cancelVoiceAck=()=>{
+  if(voiceAckTimer.current!==null)window.clearTimeout(voiceAckTimer.current);
+  voiceAckTimer.current=null;
+ };
  const stop=()=>{
+  cancelVoiceAck();voiceYielding.current=false;
+  voiceAckSent.current=false;voiceLastInterim.current="";setVoiceAckWord("");
   setCompletedPresentation(null);
   ++epoch.current;pauseRef.current=false;resumeGate.current?.();resumeGate.current=null;
   player.current?.stop();setPaused(false);setSpeaking(false);
@@ -108,7 +120,29 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
   if(voiceOn){const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));void voice.play(reply)}
  };
  const dictation=useHudHudGuestVoiceCaption({
-  spokenText:visualConfirmation||line?.content||"",
+  spokenText:voiceAckWord||visualConfirmation||line?.content||"",
+  onInterim:words=>{
+   if(!hudHudMeaningfulInterim(words))return;
+   if(!voiceYielding.current&&(speaking||Boolean(storyboard?.playing))){
+    voiceYielding.current=true;
+    player.current?.fadeOut(420);
+   }
+   if(!voiceYielding.current||voiceLastInterim.current===words)return;
+   voiceLastInterim.current=words;
+   // Never let a synthetic reassurance overlap resumed real user dictation.
+   if(voiceAckSent.current)player.current?.fadeOut(190);
+   cancelVoiceAck();
+   const snapshot=words,heardAt=Date.now();
+   voiceAckTimer.current=window.setTimeout(()=>{
+    voiceAckTimer.current=null;
+    if(!voiceYielding.current||voiceAckSent.current||document.hidden)return;
+    const cue=hudHudListeningCue(snapshot,{quietMs:Date.now()-heardAt,
+     voiceEnabled:voiceOn,alreadyAcknowledged:voiceAckSent.current,visible:!document.hidden});
+    if(!cue)return;
+    voiceAckSent.current=true;setVoiceAckWord(cue);
+    if(player.current)void player.current.play(cue);
+   },830);
+  },
   onLanguageCommand:languageReply,
   onVisualPrompt:prompt=>{
    setVisualConfirmation(prompt);
@@ -127,6 +161,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
   followupExpected:Boolean(pendingAssistantOffer.current),
   onPreview:topic=>{if(topic)onVoiceQuestion?.(topic)},
   onQuestion:(text,kind,topic)=>{
+   cancelVoiceAck();voiceYielding.current=false;voiceAckSent.current=false;voiceLastInterim.current="";setVoiceAckWord("");
    setVisualConfirmation("");setVisualConfirmationChar(-1);
    player.current?.stop();
    // Display only the verified short topic in the original search bar.
@@ -257,7 +292,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
  // Each explicitly submitted query is one request, including a repeated
  // identical query. Typing only edits the pill and never sends a turn.
  },[requestId,activeVoice?.id]);
- useEffect(()=>{if(!voiceOn){player.current?.stop();setSpeaking(false);setPaused(false);pauseRef.current=false;resumeGate.current?.();resumeGate.current=null}},[voiceOn]);
+ useEffect(()=>{if(!voiceOn){cancelVoiceAck();voiceYielding.current=false;voiceAckSent.current=false;voiceLastInterim.current="";setVoiceAckWord("");player.current?.stop();setSpeaking(false);setPaused(false);pauseRef.current=false;resumeGate.current?.();resumeGate.current=null}},[voiceOn]);
  useEffect(()=>{
   const prime=()=>{
    if(!voiceOn)return;

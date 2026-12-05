@@ -24,7 +24,7 @@ type Recognizer={
 };
 type VoiceWindow=Window&{SpeechRecognition?:new()=>Recognizer;webkitSpeechRecognition?:new()=>Recognizer};
 type Caption={text:string;secondWait:boolean;visible:boolean};
-type Options={onQuestion:(text:string,kind?:"search"|"chat",topic?:string)=>void;onPreview?:(topic:string)=>void;onVisualPrompt?:(message:string)=>void;onStop:()=>void;onEnd?:()=>void;onSlide?:(step:-1|1)=>void;onLanguageCommand?:(reply:string)=>void;spokenText:string;priorQuestion?:string;followupExpected?:boolean};
+type Options={onQuestion:(text:string,kind?:"search"|"chat",topic?:string)=>void;onPreview?:(topic:string)=>void;onInterim?:(text:string)=>void;onVisualPrompt?:(message:string)=>void;onStop:()=>void;onEnd?:()=>void;onSlide?:(step:-1|1)=>void;onLanguageCommand?:(reply:string)=>void;spokenText:string;priorQuestion?:string;followupExpected?:boolean};
 
 /**
  * Explicitly activated, guest-safe speech transcription.
@@ -32,11 +32,11 @@ type Options={onQuestion:(text:string,kind?:"search"|"chat",topic?:string)=>void
  * browser/OS recognition service may process microphone input itself.
  * Only final text deliberately recognized as a question is sent to HudHud.
  */
-export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand,spokenText,priorQuestion="",followupExpected=false}:Options){
+export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand,spokenText,priorQuestion="",followupExpected=false}:Options){
  const context=useRef(priorQuestion);context.current=priorQuestion;
  const followup=useRef(followupExpected);followup.current=followupExpected;
- const callbacks=useRef({onQuestion,onPreview,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand});
- callbacks.current={onQuestion,onPreview,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand};
+ const callbacks=useRef({onQuestion,onPreview,onInterim,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand});
+ callbacks.current={onQuestion,onPreview,onInterim,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand};
  const spoken=useRef(spokenText);
  spoken.current=spokenText;
  const [active,setActive]=useState(false);
@@ -119,6 +119,9 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,
     const full=normalizeSpokenHudHudQuestion(carried?carried+" "+fresh:fresh);
     unfinishedVoice.current=full;
     showCaption(full);
+    // The same consented Web Speech result that paints user words yields
+    // the narrator's audio/text floor; this is never a new mic or request.
+    callbacks.current.onInterim?.(full);
     clearSubmit();
     const switchTo=hudHudLanguageCommand(fresh);
     if(switchTo&&finals.join(" ").trim()===raw){

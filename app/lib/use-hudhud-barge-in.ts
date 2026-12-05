@@ -21,6 +21,10 @@ const tidy=(text:string)=>text.toLocaleLowerCase().replace(/[^\p{L}\p{N}\s]/gu,"
 export function hudHudSoundsLikeOwnVoice(heard:string,spoken:string):boolean{
  const actual=tidy(heard),output=tidy(spoken);
  if(!actual||!output)return false;
+ // Cloud/native TTS may leak a tiny "Uh-huh" back into Web Speech.
+ // Suppress it ONLY when it is the EXACT current assistant cue, not when
+ // the person gives an unrelated short reply of their own.
+ if(actual===output&&/^(?:uh huh|mm hmm|mmm|oh|okay)$/.test(actual))return true;
  if(output.includes(actual)&&actual.length>=7)return true;
  const h=new Set(actual.split(" ").filter(w=>w.length>2));
  const s=new Set(output.split(" ").filter(w=>w.length>2));

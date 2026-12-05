@@ -25,6 +25,13 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
  let pcmGain:GainNode|null=null;
  let primed=false;
  let playbackPaused=false;
+ let voiceFadeTimeout:ReturnType<typeof setTimeout>|null=null;
+ let voiceFadeTick:ReturnType<typeof setInterval>|null=null;
+ const cancelVoiceFade=()=>{
+  if(voiceFadeTimeout!==null)clearTimeout(voiceFadeTimeout);
+  if(voiceFadeTick!==null)clearInterval(voiceFadeTick);
+  voiceFadeTimeout=null;voiceFadeTick=null;
+ };
 
  function prime(){
   if(typeof window==="undefined")return;
@@ -45,6 +52,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
  }
 
  function stop(){
+  cancelVoiceFade();
   playbackPaused=false;
   epoch++;
   request?.abort();request=null;
@@ -71,6 +79,38 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
   if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null}
   if(fallback&&typeof window!=="undefined"&&"speechSynthesis" in window){window.speechSynthesis.cancel();fallback=null}
   const done=settle;settle=null;done?.(false);
+ }
+
+ /** Subtle user-floor handoff on real interim recognition. The active WebAudio
+  * waveform or HTMLAudio volume fades for ~420 ms, with no new permission,
+  * network request or competing player. Native speech has no trustworthy
+  * runtime gain control, so it stops immediately instead of talking over
+  * the user. A newer play() invalidates this timer through stop().
+  */
+ function fadeOut(durationMs=420){
+  if(voiceFadeTimeout!==null)return;
+  const duration=Math.max(150,Math.min(650,Math.round(durationMs)));
+  const turn=epoch;
+  const pcm=pcmGain&&context?.state==="running"?pcmGain:null;
+  const html=audio&&!audio.paused?audio:null;
+  if(!pcm&&!html){stop();return}
+  if(pcm&&context){
+   const now=context.currentTime;
+   pcm.gain.cancelScheduledValues(now);
+   pcm.gain.setValueAtTime(Math.max(.0001,pcm.gain.value),now);
+   pcm.gain.linearRampToValueAtTime(.0001,now+duration/1000);
+  }
+  if(html){
+   const startVolume=html.volume,started=Date.now();
+   voiceFadeTick=setInterval(()=>{
+    if(epoch!==turn||audio!==html)return;
+    html.volume=Math.max(0,startVolume*(1-(Date.now()-started)/duration));
+   },30);
+  }
+  voiceFadeTimeout=setTimeout(()=>{
+   voiceFadeTimeout=null;
+   if(epoch===turn)stop();
+  },duration);
  }
 
  /** Pause the actual audio transport, not merely its visual highlighter.
@@ -348,5 +388,5 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
   const ctx=context;context=null;
   if(ctx)void ctx.close().catch(()=>{});
  }
- return {play,stop,pause,resume,prime,playTransitionWhoosh,playExcitedChirp,dispose};
+ return {play,stop,fadeOut,pause,resume,prime,playTransitionWhoosh,playExcitedChirp,dispose};
 }

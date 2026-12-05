@@ -103,7 +103,10 @@ test("the real narrated barge-in callback never cuts speech for red or benign qu
  assert.doesNotMatch(block,/if\(speechActive\.current&&action==="finish-sentence"\)\{/);
  assert.match(block,/stopAudio\(\);triggerSubmitPulse\(\);runQuestion\(query,"hudhud"\)/);
  assert.match(block,/if\(!query\)\{setSearch\(""\);return\}/);
- assert.doesNotMatch(block,/onUtterance:words=>\{[\s\S]{0,140}stopAudio\(\)/);
+ // New owner-directed contract: on genuine interim words the player fades,
+ // and only after full capture does the ordinary stop/submit path finish.
+ assert.ok(member.includes("voicePlayer.current?.fadeOut(420)"));
+ assert.ok(block.includes("if(voiceYieldingRef.current)stopAudio();"));
 });
 
 // Regression from the owner's iPhone volume recording: audio preparation
