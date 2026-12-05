@@ -12,14 +12,18 @@ test("the entire existing HudHud Command Center activates the same mic from a ta
  assert.match(card,/role=\{onCommandCenterTap\|\|onMessengerMicrophone\?"group":undefined\}/);
  assert.match(card,/onClick=\{event=>\{/);
  assert.match(card,/if\(!\(onMessengerMicrophone\|\|onCommandCenterTap\)\)return/);
- assert.match(card,/target\.closest\("button,a,input,textarea,select,summary,\[contenteditable=true\],\.shcSpeechHistory,\.shcSpeechShelf,\.shcMessengerComposer,\.shcCommandResizeHandle"\)/);
+ assert.match(card,/target\.closest\("button,a,input,textarea,select,summary,\[contenteditable=true\],\.shcSpeechHistory,\.shcSpeechShelf,\.shcCommandResizeHandle"\)/);
+ assert.doesNotMatch(card,/\.shcSpeechShelf,\.shcMessengerComposer,\.shcCommandResizeHandle/);
  assert.match(card,/event\.key==="Enter"\|\|event\.key===" "/);
  assert.match(member,/onCommandCenterTap=\{\(\)=>\{/);
  assert.match(member,/if\(!listening\)stopAudio\(\);\s*toggleMic\(\)/);
  assert.match(member,/const startRecognition=\(fromTap=false\)=>/);
  assert.match(member,/startRecognition\(true\)/);
  assert.match(member,/\(!fromTap&&paused\)/); // Explicit user tap resumes a previously paused mic.
- assert.match(guest,/onCommandCenterTap=\{\(\)=>\{if\(speaking\|\|storyboard\?\.playing\)stop\(\);dictation\.toggle\(\)\}\}/);
+ assert.match(guest,/onCommandCenterTap=\{activateCommandMic\}/);
+ assert.match(guest,/const activateCommandMic=\(\)=>\{/);
+ assert.match(guest,/className="dsGuestExtendedTalkSurface"/);
+ assert.match(guest,/onClick=\{activateCommandMic\}/);
  assert.match(guest,/onIdlePhotoQuery=/);
 });
 test("recognized user words and HudHud narration keep separate colors inside the one docked Command Center",()=>{
@@ -71,4 +75,21 @@ test("first canvas tap is idempotent, later taps alternate and do not claim mic 
  assert.match(guest,/rec\.onstart=\(\)=>\{/);
  assert.doesNotMatch(guest,/rec\.start\(\);setActive\(true\)/);
  assert.match(home,/setFocused\(false\);setSearch\(""\)/);
+});
+
+test("the owner's red-line lower tap zone shares the microphone, without stealing actual controls",()=>{
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const guest=read("app/search/SearchGuestHudHudHome.tsx");
+ const css=read("app/search/hudhud-guest-live-voice.css");
+ assert.match(card,/Lower Home rectangle is a true tap-to-talk surface/);
+ assert.match(card,/target\.closest\("button,a,input,textarea,select,summary,/);
+ assert.doesNotMatch(card,/target\.closest\("[^"]*\.shcMessengerComposer/);
+ assert.match(guest,/!line&&!thinking&&!error&&!dictation\.active&&/);
+ assert.match(guest,/onCommandCenterTap=\{activateCommandMic\}/);
+ assert.match(guest,/onClick=\{activateCommandMic\}/);
+ assert.match(css,/\.dsGuestExtendedTalkSurface\{/);
+ assert.match(css,/position:absolute;left:0;right:0;top:100%;z-index:4/);
+ assert.match(css,/height:clamp\(43px,6svh,59px\)/);
+ assert.match(css,/\.smhExplore\{/);
+ assert.doesNotMatch(css,/padding-bottom:100px|margin-bottom:100px/);
 });
