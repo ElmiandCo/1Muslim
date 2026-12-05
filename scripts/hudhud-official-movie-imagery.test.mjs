@@ -34,6 +34,7 @@ test("detect cinematic Avengers and Iron Man public requests, excluding private 
  assert.equal(hudHudMarvelScreenSubject("Show me photos of Avengers"),"Avengers");
  assert.equal(hudHudMarvelScreenSubject("photos of iron man"),"Iron Man");
  assert.equal(hudHudMarvelScreenSubject("Marvel Iron Man character"),"Iron Man");
+ assert.equal(hudHudMarvelScreenSubject("Marvel Studios Iron Man movie"),"Iron Man");
  assert.equal(hudHudMarvelScreenSubject("What about the Avengers films?"),"Avengers");
  assert.equal(hudHudMarvelScreenSubject("Show me LEGO Iron Man sets"),null);
  assert.equal(hudHudMarvelScreenSubject("Avengers comic book covers"),null);
@@ -70,6 +71,9 @@ test("the same real ranking rejects Openverse plastic toys for both raw and spee
  assert.equal(familySafety.hudHudPhotoIsSuitableDisplayFormat(actual[1],"photos of Iron Man"),true);
  assert.equal(familySafety.hudHudPhotoIsSuitableDisplayFormat(toy[1],"photos of Avengers"),false);
  assert.equal(familySafety.hudHudPhotoIsSuitableDisplayFormat(actual[0],"photos of Avengers"),true);
+ const classic=photo("Toy Story 1995 official movie poster","https://example.org/film/toy-story",12);
+ assert.equal(familySafety.hudHudPhotoIsSuitableDisplayFormat(classic,"Toy Story 1995 movie poster"),true);
+ assert.deepEqual(rank.rankHudHudImageResults([classic],"Toy Story 1995 movie poster").map(x=>x.title),[classic.title]);
 });
 test("studio search gets a dedicated bounded parallel lookup and retains all safety/rights checks",()=>{
  const backend=read("lib/server/one-muslim-image-search.ts");
