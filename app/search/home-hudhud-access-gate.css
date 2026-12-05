@@ -315,7 +315,7 @@
 @keyframes hgeChoiceSpin{to{transform:rotate(360deg)}}
 @media(max-width:560px){
  .hgeDecisions{gap:7px}
- .hgeDecisions>.hgeChoiceButton{min-height:55px;padding:7px 8px;gap:6px;border-radius:14px}
+ .hgeDecisions>.hgeChoiceButton{min-height:50px;padding:5px 8px;gap:6px;border-radius:14px}
  .hgeChoiceIcon{flex-basis:27px;width:27px;height:29px;border-radius:9px}
  .hgeChoiceIcon svg{width:17px;height:17px}
  .hgeChoiceText strong{font-size:clamp(11px,3.2vw,13px)}
