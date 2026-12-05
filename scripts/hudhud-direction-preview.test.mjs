@@ -32,16 +32,26 @@ test("HudHud Qibla scene has no controls inside the top photo region",()=>{
  // The embedded visual is a div rather than a disguised click-to-permit button.
  assert.match(source,/<div className="qcnCompass qcnCompassDisplay">\{compassVisual\}<\/div>/);
  assert.match(source, /\{!embedded&&<button type="button" className="qcnInfo"/);
- assert.match(source, /\{embedded\?<p className="qcnEmbeddedBearing"/);
- assert.match(source, /:\s*<div className="qcnCockpit"/);
+ assert.match(source, /\{!embedded&&<div className="qcnGuidance"/);
+ assert.match(source, /\{!embedded&&<div className="qcnCockpit"/);
+ assert.doesNotMatch(source, /qcnEmbeddedBearing/);
  // Profile's stand-alone Qibla tools must remain available there.
  assert.match(source, /\{!embedded&&<nav className="qcnControls"/);
  // Only the separate lower Search Home button row handles compass/location actions.
  assert.match(stack, /directionMode\?<nav className="shcTierChooser shcDirectionActions"/);
- for(const item of [">Location</button>",">Compass</button>","Prayer times ↗</Link>"])
+ for(const item of [">Location</button>",">Compass</button>",'className="shcDirectionAction shcDirectionHeading"'])
    assert.ok(stack.includes(item),item);
+ assert.doesNotMatch(stack,/Prayer times ↗<\/Link>/);
+ assert.match(stack,/onHeadingUpdate=\{setLiveCompassHeading\}/);
+ assert.match(stack,/Math.round\(liveCompassHeading\)\+"° "\+hudHudHeadingCardinal\(liveCompassHeading\)/);
+ assert.match(source,/const bearing=useMemo\(\(\)=>coords\?bearingToKaaba\(coords.latitude,coords.longitude\):null,\[coords\]\)/);
+ assert.match(source,/onHeadingUpdate\?\.\(trueHeading\)/);
+ assert.match(source,/KAABA<\/text>/);
+ assert.match(source,/\{!embedded&&<span className="qcnForward">YOUR PHONE<\/span>\}/);
  assert.match(css,/\.qcnEmbedded \.qcnCompassWrap\{/);
  assert.match(css,/container-type:size/);
  assert.match(css,/\.qcnEmbedded \.qcnCockpit,\.qcnEmbedded \.qcnControls\{display:none!important\}/);
- assert.match(css,/grid-template-rows:auto auto minmax\(0,1fr\) auto auto/);
+ assert.match(css,/grid-template-rows:auto auto minmax\(0,1fr\)/);
+ assert.match(css,/\.qcnEmbedded \.qcnGuidance,/);
+ assert.match(css,/\.shcDirectionHeading strong\{/);
 });
