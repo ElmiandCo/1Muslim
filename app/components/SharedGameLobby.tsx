@@ -1469,6 +1469,9 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
       {CITY_WAYPOINTS.map(city=><line key={"road-"+city.name} x1={mapX(0)} y1={mapY(0)} x2={mapX(city.x)} y2={mapY(city.z)} stroke="rgba(240,216,150,.36)" strokeWidth="2" strokeDasharray="5 4"/>)}
       <line x1={mapX(-6)} y1={mapY(70)} x2={mapX(-110)} y2={mapY(1580)} stroke="#98ecf2" strokeWidth="3" strokeDasharray="3 3"><title>Glass skywalk to Beach City</title></line>
       <circle cx={mapX(180)} cy={mapY(-780)} r="5" fill="#e6a96a"><title>Sports arena</title></circle>
+      <circle cx={mapX(-90)} cy={mapY(-625)} r="5" fill="#f6d67d">
+       <title>Destructible training buildings · Five confirmed hits, five-minute rebuild</title>
+      </circle>
       <circle cx={mapX(0)} cy={mapY(-890)} r="5" fill="#c8c9cc"><title>Mountain tunnels</title></circle>
       {CITY_WAYPOINTS.map(city=><g key={city.name}><circle cx={mapX(city.x)} cy={mapY(city.z)} r="7" fill={city.color} stroke="#fff" strokeWidth="1.5"><title>{city.name} — {city.description}</title></circle><text x={mapX(city.x)} y={mapY(city.z)-11} fill="#fff" stroke="rgba(0,25,26,.85)" strokeWidth="2.5" paintOrder="stroke" textAnchor="middle" fontSize="10" fontWeight="700">{city.name}</text></g>)}
       <circle cx={mapX(0)} cy={mapY(0)} r="4" fill="#f8e0a1"><title>Home / spawn</title></circle>
