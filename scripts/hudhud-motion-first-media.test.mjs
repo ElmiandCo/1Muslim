@@ -14,6 +14,8 @@ test("four real media providers, G-rated verified GIPHY, no client API keys",()=
  assert.match(server,/rating:"g"/);
  assert.match(server,/v\.user\?\.is_verified/);
  assert.match(server,/hudHudSourceMatchesSubject\(item.title,subject\)/);
+ assert.match(server,/hudHudNamedBirdCaption\(subject\)/);
+ assert.match(server,/exactBird&&!exactBird.test\(item.title\)/);
  assert.match(server,/moderateHudHudPublicImages\(imageInputs\)/);
  assert.match(server,/cachedHudHudPublicMotion/);
  assert.match(client,/useHudHudPublicMotion/);
