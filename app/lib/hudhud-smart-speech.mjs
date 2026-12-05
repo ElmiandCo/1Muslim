@@ -1,9 +1,11 @@
+import {planHudHudConversationalIntent} from "./hudhud-conversational-intent.mjs";
 /** HudHud's LOCAL, provisional voice-intent planner.
  * The search bar displays only a small topical label; the full recognized
  * request is kept separately in memory for the answer. No network calls,
  * transcript persistence, microphone activity or speculative AI searches.
  */
 const incomplete=/\b(?:and|or|but|because|so|if|then|also|wait|actually|i mean|let me think|one second|hold on|um|uh|erm|hmm)\s*[,.!?]*$/i;
+const unfinishedInquiry=/^(?:i\s+(?:wanna|want\s+to|would\s+like\s+to|need\s+to)\s+(?:know|learn|understand|find\s+out)|i(?:'m| am)\s+curious|i\s+(?:wonder|was\s+wondering)|(?:let'?s|let\s+us)\s+(?:see|check|find\s+out)|(?:do|does|did|are|is|was|were|can|could|what|why|how|where|when|who|which))\s*(?:(?:if|whether|about|how|why|what|where|when)\s*)?[.!?,]*$/i;
 const greetings=/^(?:hi|hello|hey|salam|assalamu alaikum|okay|ok|yeah|yes|no|mm hmm|uh huh|thanks|thank you|hud\s?hud)[\s.!?]*$/i;
 const privateContent=/\b(?:my (?:password|account|address|phone|email|bank|medical|health|ssn|social security)|our (?:account|password)|private|confidential|secret|medical records|personal information|security code|pin number)\b/i;
 const privateOpening=/^(?:i(?:'m| am) (?:feeling|worried|scared|sad|lonely|anxious|stressed|struggling)|i feel |please listen to me|can (?:we|you) (?:talk|chat)|i have something personal)/i;
@@ -15,6 +17,7 @@ function compactTopic(value){
  let text=value.trim().replace(/^[\s,.:;!?-]+/,"")
   .replace(/^(?:(?:hey|hi|okay|ok)[\s,.:;!?]+)?(?:hud\s?hud[\s,.:;!?]+)?/i,"")
   .replace(/^(?:please\s+)?(?:show me|tell me|explain to me|explain|search for|look up|find me|find|describe|compare|give me|help me (?:understand|with)|i (?:want|need|would like) to (?:know|understand|learn about|see|find out)|what i (?:really |actually )?(?:want|need) to (?:know|see|understand)(?: is| about)?|my (?:actual )?(?:question|search) is|can you (?:tell me|show me|explain|find)|could you (?:tell me|show me|explain)|what (?:is|are)|how (?:do|did)|why (?:did|do))\s+/i,"");
+ text=text.replace(/^(?:i\s+(?:wanna|want\s+to|would\s+like\s+to|need\s+to)\s+(?:know|learn|understand|find\s+out)|i(?:'m| am)\s+curious|i\s+(?:wonder|was\s+wondering)|(?:let'?s|let us)\s+(?:see|check|find\s+out))\s+(?:if|whether|why|how|what|where|when|about)\s+/i,"");
  text=text.replace(/\s+/g," ").replace(/[.!?]+$/,"").trim()
   .replace(/^(?:about|whether|if)\s+/i,"");
  if(!text)return "";
@@ -59,16 +62,25 @@ function hudHudLatestVoiceIntent(raw){
  return newest||original;
 }
 
-function hudHudSmartSpeechPlan(raw){
+function hudHudSmartSpeechPlan(raw,options={}){
  const context=hudHudLatestVoiceIntent(raw);
  const words=context.split(/\s+/u);
  const short=(kind="wait")=>({
   kind,topic:"",context,confidence:"low",autoSubmit:false,silenceMs:2200
  });
- if(context.length<3||greetings.test(context))return short();
+ if(context.length<3||greetings.test(context)||unfinishedInquiry.test(context))return short();
  // Never guess the end of a thought from a browser final-result flag alone.
  if(incomplete.test(context))return short();
  const privateChat=privateOpening.test(context)||privateContent.test(context);
+ // Both existing guest/member consented recognizers already call this shared
+ // finalized-turn planner. Reuse the new decision engine here without adding
+ // a competing microphone, page listener or visual director. A verified
+ // current PUBLIC topic can be passed by the caller when available.
+ const conversational=planHudHudConversationalIntent({
+  utterance:context,activeSubject:options.activeSubject,
+  subjectVerified:options.subjectVerified===true,privateContext:privateChat
+ });
+
  // A named, PUBLIC photo request may arrive as several ASR fragments:
  // "Egypt ... I'm interested in Egypt ... photos of Egypt". Recognition
  // finalization still belongs to the existing guest/member silence gate.
@@ -91,6 +103,27 @@ function hudHudSmartSpeechPlan(raw){
   if(requested&&!denied&&!incompleteSubject&&subject.length<=85){
    const topic="images of "+subject;
    return {kind:"search",topic,context,confidence:"high",autoSubmit:true,
+    silenceMs:words.length>=12?1750:1300};
+  }
+ }
+ // Pronoun-only requests without verified public context are conversation,
+ // not a fabricated topical image search. Let HudHud ask a clarification.
+ if(conversational.mode==="clarify"&&/[?]\s*$/.test(context)&&
+    /^(?:(?:hey|wow|okay|ok|hud\s?hud)[,\s]+)*(?:what(?:'s| is) (?:the )?(?:deal|story|history) (?:with|about|of)|what happened to|tell me about|who are|show me (?:photos|pictures|images) of|can you show me (?:photos|pictures|images) of)\s+(?:them|they|it|those|these|that|this)\s*\?$/i.test(context))
+  return {kind:"chat",topic:"",context,confidence:"low",autoSubmit:true,silenceMs:1300};
+ // Conversational information requests should work without the literal
+ // "explain", "photo" or even a question mark. This chooses the existing
+ // search/answer path; the existing authorized silence gate still commits.
+ // A supplied verified subject is never persisted or inferred from images.
+ if(conversational.mode==="presentation"&&conversational.query&&
+    !privateChat&&!/\b(?:don't|do not|never|avoid|without)\b.{0,45}\b(?:images?|photos?|pictures?)\b/i.test(context)){
+  const inferredQuestion=conversational.query.trim();
+  const inferredTopic=compactTopic(inferredQuestion);
+  if(inferredTopic&&inferredTopic.length>=2&&
+     (conversational.subject||!/[?]\s*$/.test(context)||
+      /\b(?:photos?|pictures?|images?)\s+(?:of|from)\s+(?:they|them|it|these|those|this|that)\b/i.test(context))){
+   return {kind:"search",topic:inferredTopic,context:inferredQuestion,
+    confidence:"high",autoSubmit:true,
     silenceMs:words.length>=12?1750:1300};
   }
  }
