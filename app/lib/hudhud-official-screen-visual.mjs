@@ -73,11 +73,11 @@ export function hudHudScreenVisualPriority(photo,query){
  const videoId=new URL(url).searchParams.get("v");
  const thumbHost=hostFrom(imageUrl);
  const officialTrailer=source==="Marvel Entertainment (official) · YouTube"&&
-  /^(?:www\\.)?youtube\\.com$/.test(host)&&
+  /^(?:www\.)?youtube\.com$/.test(host)&&
   typeof videoId==="string"&&/^[A-Za-z0-9_-]{11}$/.test(videoId)&&
-  Boolean(thumbHost&&/(?:^|\\.)ytimg\\.com$/.test(thumbHost))&&
+  Boolean(thumbHost&&/(?:^|\.)ytimg\.com$/.test(thumbHost))&&
   new URL(imageUrl).pathname.includes("/"+videoId+"/")&&
-  /\\b(?:official|trailer|clip|teaser|marvel studios)\\b/i.test(title);
+  /\b(?:official|trailer|clip|teaser|marvel studios)\b/i.test(title);
  if(officialTrailer)return 115;
  const official=OFFICIAL_HOST.test(host),editorial=EDITORIAL_HOST.test(host);
  // Official film pages or credited Marvel Studios photos have primary priority.
