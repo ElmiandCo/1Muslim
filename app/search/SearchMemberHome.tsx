@@ -889,7 +889,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const liveVoiceTopic=useRef("");
  liveVoiceTopic.current=presentationQuestion||request?.query||"";
  const startRecognition=(fromTap=false)=>{
-  if(recognition.current||document.hidden||paused||(!fromTap&&!autoMicEnabled))return;
+  if(recognition.current||document.hidden||(!fromTap&&paused)||(!fromTap&&!autoMicEnabled))return;
   const host=window as SpeechWindow;
   const Voice=host.SpeechRecognition||host.webkitSpeechRecognition;
   if(!Voice){setMicPermission("unsupported");setVoiceError("Voice recognition is unavailable here. You can type.");return}
@@ -1292,6 +1292,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      question={request?.mode==="chat"?"":thinking&&cardReply?presentationQuestion:request?.query||""}
      visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar} onPause={toggleHomeStory} playbackPaused={storyPaused} onStopForReset={()=>{stopAudio()}} onDescribeMedia={description=>say(description)}
       onIdlePhotoQuery={topic=>runQuestion(topic,"hudhud")}
+      onMessengerSend={text=>runQuestion(text,"hudhud")}
+      onMessengerMicrophone={toggleMic} speakerOn={voiceOn} onSpeakerToggle={toggleVoice}
       onCommandCenterTap={()=>{
        if(listening)return;
        // The existing mic gets the floor; do not speak over dictation.
