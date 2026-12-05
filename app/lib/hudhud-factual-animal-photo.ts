@@ -1,4 +1,3 @@
-import {hudHudSourceMatchesSubject} from "./hudhud-media-relevance";
 import type {HudHudPublicPhotoMetadata} from "./hudhud-family-visual-safety.ts";
 
 /**
@@ -40,5 +39,8 @@ export function hudHudFactualAnimalPhotoMatches(
   .filter((value):value is string=>typeof value==="string").join(" ");
  if(ART_NOT_DOCUMENTARY.test(source)||PIXABAY.test(source))return false;
  // A caption saying "sleep" or "average lifespan" is not a cat photo.
- return hudHudSourceMatchesSubject(photo.title,animal);
+ const exact=animal==="cats"?CATS:DOGS;
+ const different=animal==="cats"?DOGS:CATS;
+ return exact.test(photo.title)&&!different.test(photo.title)&&
+  !OTHER_ANIMALS.test(photo.title);
 }
