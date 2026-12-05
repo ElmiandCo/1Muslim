@@ -25,6 +25,13 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
  const exactVerse=/\b(?:recite|quote)\b.*\b(?:verse|ayah|surah|qur.?an)\b/i.test(question);
  const privateInfo=/\b(?:private|confidential|password|account\s+(?:number|details)|medical\s+records?)\b/i.test(question);
  const original=noImages||privateInfo?[]:hudHudImageTopics(question,answer);
+ // An explicit ONE-subject "show me" already has a clear visual target.
+ // Do not start a second batch of answer-derived media searches when the
+ // narration arrives after the first image is on the stage. Distinct
+ // requests for comparisons, types or multiple photos retain their scenes.
+ const singlePhotoTurn=/^\\s*(?:(?:hey|hi)\\s+hud[\\s-]?hud[,!]?\\s*)?(?:please\\s+)?(?:show(?:\\s+(?:me|us))?|display|find(?:\\s+me)?|let\\s+me\\s+see|can\\s+i\\s+see|may\\s+i\\s+see|pull\\s+up)\\b/i.test(question)&&
+  !/\\b(?:compare|versus|vs\\.?|different|various|types|several|multiple|many|more|all\\s+the|timeline|in\\s+order)\\b|\\b\\d{1,2}\\s+(?:photos?|images?|pictures?)\\b/i.test(question)&&Boolean(original[0]);
+
  // A user can ask about an ordinary object (engine oil, octopuses, a
  // greenhouse) without saying "show images" or adding it to a finite catalog.
  // Existing exact subject/movie/species/prophet directors keep priority.
@@ -39,7 +46,8 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
  const keywordCues=noImages||exactVerse||privateInfo?[]:
   hudHudVisualKeywordCues(question,answer,20);
  const keywordTopics=keywordCues.length?hudHudKeywordImageTopics(question,answer,10):[];
- const topics=[...new Set([...original,...openTopics,...publicTopics,...keywordTopics])].slice(0,12);
+ const topics=singlePhotoTurn?[original[0]]:
+  [...new Set([...original,...openTopics,...publicTopics,...keywordTopics])].slice(0,12);
  const subject=topics[0]||null;
  const wordCount=answer.trim().split(/\s+/).filter(Boolean).length;
  const narrative=(question+" "+answer).slice(0,1800);
@@ -109,8 +117,8 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
  const explicitCount=question.match(/\b(\d{1,2})\s*(?:images?|photos?|pictures?)\b/i);
  const requested=explicitCount?Number(explicitCount[1]):null;
  const base=wordCount<=35?6:wordCount<=90?12:wordCount<=160?18:30;
- const photoTarget=subject?Math.min(30,Math.max(1,
-  requested!==null?requested:imageRequested?Math.max(base,9):complex?Math.max(base,9):base)):0;
+ const photoTarget=subject?(singlePhotoTurn?18:Math.min(30,Math.max(1,
+  requested!==null?requested:imageRequested?Math.max(base,9):complex?Math.max(base,9):base))):0;
  // Long answers no longer cause unrelated autoplay-looking video thumbnails.
  // A video must be requested explicitly or grounded in a named Prophet story.
  const videoTarget=namedPlace===HIRA_VISUAL_SUBJECT&&!videoRequested?0:
