@@ -46,6 +46,10 @@ import HudHudLiveColorStage from "../components/HudHudLiveColorStage";
 import HudHudMotionOverlay from "../components/HudHudMotionOverlay";
 import HudHudInstantIdleGif from "../components/HudHudInstantIdleGif";
 import {hudHudTrustedIdleGif} from "../lib/hudhud-trusted-idle-gifs";
+import {HUDHUD_AESTHETIC_STILLS} from "../lib/hudhud-aesthetic-stills.mjs";
+import {HUDHUD_IDLE_HISTORY_KEY,HUDHUD_IDLE_TAB_KEY,
+ beginHudHudIdleSession,readHudHudIdleHistory,recordHudHudIdleArtwork,
+ chooseHudHudIdleArtwork} from "../lib/hudhud-idle-history.mjs";
 import {planHudHudMedia} from "../lib/hudhud-media-director";
 import {hudHudMayPresentPublicMotion} from "../lib/hudhud-motion-policy";
 import {hudHudIdleMotionSubject} from "../lib/hudhud-idle-motion-deck.mjs";
@@ -465,6 +469,10 @@ export default function SearchHudHudCardStack({
  const previousIdlePhoto=useRef<InterestSlide|null>(null);
  const lastIdleInteraction=useRef(0);
  const idleClipStarted=useRef(false);
+ const idleSessionId=useRef("");
+ const idleHistoryRef=useRef<ReturnType<typeof readHudHudIdleHistory>>([]);
+ const idleDeckExhausted=useRef(false);
+ const [idleHistoryReady,setIdleHistoryReady]=useState(false);
  const touchStart=useRef<{x:number;y:number}|null>(null);
  const [speechEcho,setSpeechEcho]=useState("");
  const [speechHistory,setSpeechHistory]=useState<HudHudSpeechEntry[]>([]);
@@ -629,13 +637,22 @@ export default function SearchHudHudCardStack({
  // the choice can still be reversed with "Review HudHud's story".
  // A future Settings preference can make this optional; no persisted toggle
  // or payment/access behavior is introduced in this release.
- // Slow auto-rotation and manual swipes share the same sourced deck.
+ // Automated transitions and manual swipes use ONE two-session exclusion
+ // ledger. On exhaustion, hold a beautiful breathing still rather than
+ // quietly repeating a photo or GIF from this or the last two visits.
  const cycleIdlePhoto=(direction:number)=>{
-  idleClipStarted.current=false;
   const count=gallerySlides.length;
-  if(!count)return;
-  setGalleryCycle(old=>({current:(old.current+direction+count)%count,
-   previous:gallerySlides[old.current%count]||null}));
+  if(!count||idleDeckExhausted.current)return;
+  const session=idleSessionId.current;
+  const oldIndex=galleryCycle.current%count;
+  const next=chooseHudHudIdleArtwork(gallerySlides,idleHistoryRef.current,session,
+   {current:oldIndex,direction});
+  if(next<0){idleDeckExhausted.current=true;idleClipStarted.current=true;return;}
+  idleClipStarted.current=false;
+  idleHistoryRef.current=recordHudHudIdleArtwork(idleHistoryRef.current,session,
+   gallerySlides[next].assetId);
+  try{localStorage.setItem(HUDHUD_IDLE_HISTORY_KEY,JSON.stringify(idleHistoryRef.current))}catch{}
+  setGalleryCycle({current:next,previous:gallerySlides[oldIndex]||null});
  };
  const plan=MEMBERSHIPS[selectedPlan]??MEMBERSHIPS[0];
  useEffect(()=>{if(commandScroll.current)commandScroll.current.scrollTop=0},[openedOffer]);
@@ -763,27 +780,79 @@ export default function SearchHudHudCardStack({
  const motionPlan=useMemo(()=>planHudHudMedia(question,line?.content||""),[question,line?.content]);
  const illustration=HOME_GALLERY_PHOTOS.find(photo=>photo.topic===plan.photo)??HOME_GALLERY_PHOTOS[0];
  const ambient=chooseHudHudAmbientVisual(hasReply?(line?.content||narration):plan.atmosphere);
- // Narrated images must match the active question, but idle ambience never
- // replays search history, low-resolution poster snippets or unrelated results.
- // Do not leave the actual moving intro for a static category 2 seconds
- // later. Every eligible idle item has an editorially verified, directly
- // animated GIF/MP4. User searches still use their own unrestricted images.
- const gallerySlides=useMemo<InterestSlide[]>(()=>HOME_AMBIENT_PHOTOS.map(photo=>({
-  ...photo,origin:"original" as const,query:photoQuickHudHudQuery(photo)
- })).filter(photo=>Boolean(hudHudTrustedIdleGif(photo.title))),[]);
+ // One carefully ranked ambient film, alternating genuinely moving
+ // photography with long, beautifully panned, verified full-resolution
+ // stills. Never reuse personal search history as public idle imagery.
+ const gallerySlides=useMemo(()=>{
+  const original=HOME_AMBIENT_PHOTOS.filter(photo=>![
+   "Cars","Sports","Technology"].includes(photo.topic));
+  const stills=[...original,...HUDHUD_AESTHETIC_STILLS].map(photo=>({
+   ...photo,origin:"original" as const,query:photoQuickHudHudQuery(photo),
+   idleType:"still" as const,assetId:"still:"+photo.imageUrl.split("?")[0]
+  }));
+  const motion=original.filter(photo=>Boolean(hudHudTrustedIdleGif(photo.title)))
+   .map(photo=>({
+    ...photo,origin:"original" as const,query:photoQuickHudHudQuery(photo),
+    idleType:"motion" as const,
+    assetId:"motion:"+hudHudTrustedIdleGif(photo.title)!.videoUrl
+   }));
+  const playlist:(typeof stills[number]|typeof motion[number])[]=[];
+  const seen=new Set<string>();
+  // One film motion scene between each three beautiful editorial photos.
+  // After motion sources are used, the high-res scenic film can keep
+  // going without loops or distracting GIFs repeated in the same visit.
+  let motionIndex=0;
+  for(let i=0;i<stills.length;i++){
+   if(i%3===0&&motionIndex<motion.length){
+    const clip=motion[motionIndex++];
+    if(!seen.has(clip.assetId)){playlist.push(clip);seen.add(clip.assetId)}
+   }
+   const photo=stills[i];
+   if(!seen.has(photo.assetId)){playlist.push(photo);seen.add(photo.assetId)}
+  }
+  return playlist;
+ },[]);
+
+ // Select the first UNSEEN GIPHY clip of this browser visit, and remember
+ // every displayed asset across this tab and the previous two tabs/visits.
+ useEffect(()=>{
+  let session="";
+  try{
+   session=sessionStorage.getItem(HUDHUD_IDLE_TAB_KEY)||"";
+   if(!session){
+    session=typeof crypto!=="undefined"&&"randomUUID" in crypto?
+     crypto.randomUUID():"hudhud-"+Date.now()+"-"+Math.random().toString(36).slice(2);
+    sessionStorage.setItem(HUDHUD_IDLE_TAB_KEY,session);
+   }
+  }catch{session="private-"+Date.now()}
+  idleSessionId.current=session;
+  let records:ReturnType<typeof readHudHudIdleHistory>=[];
+  try{records=readHudHudIdleHistory(localStorage.getItem(HUDHUD_IDLE_HISTORY_KEY))}catch{}
+  records=beginHudHudIdleSession(records,session);
+  const first=chooseHudHudIdleArtwork(gallerySlides,records,session,
+   {current:-1,preferMotion:true});
+  if(first>=0){
+   records=recordHudHudIdleArtwork(records,session,gallerySlides[first].assetId);
+   setGalleryCycle({current:first,previous:null});
+  }else idleDeckExhausted.current=true;
+  idleHistoryRef.current=records;
+  try{localStorage.setItem(HUDHUD_IDLE_HISTORY_KEY,JSON.stringify(records))}catch{}
+  setIdleHistoryReady(true);
+ },[gallerySlides]);
 
  const galleryPhoto=gallerySlides[galleryCycle.current%gallerySlides.length]||{
   ...illustration,query:"Tell me about "+illustration.topic.toLowerCase(),origin:"original" as const};
  // Idle is a dedicated silent set of curated educational subjects.
  // Never search the visitor's previous prompts, nor play the brand ad here.
- const idleMotionActive=Boolean(!hasReply&&!preparing&&!question.trim()&&!liveTranscript.trim()&&
-  !showingOffer&&!requestedVerseKey&&!directionMode&&gamePhase==="off"&&
-  postStoryAdAt===null);
+ const idleMotionActive=Boolean(idleHistoryReady&&!hasReply&&!preparing&&
+  !question.trim()&&!liveTranscript.trim()&&!showingOffer&&!requestedVerseKey&&
+  !directionMode&&gamePhase==="off"&&postStoryAdAt===null);
  // A verified local manifest lets the very FIRST Home frame be an actual
  // animated GIF even before a public search API could respond. The same
  // familiar photo/pricing geometry is retained. Fallback subject searches
  // remain enabled for all other educational categories.
- const immediateIdleClip=idleMotionActive?hudHudTrustedIdleGif(galleryPhoto.title):null;
+ const immediateIdleClip=idleMotionActive&&galleryPhoto.idleType==="motion"?
+  hudHudTrustedIdleGif(galleryPhoto.title):null;
  useEffect(()=>{if(!idleMotionActive)idleClipStarted.current=false},[idleMotionActive]);
  const previousGalleryUrl=galleryCycle.previous?.imageUrl||null;
  // A newly hydrated search photo should dissolve rather than flash.
@@ -803,7 +872,7 @@ export default function SearchHudHudCardStack({
   const timer=window.setInterval(()=>{
    if(document.hidden||window.matchMedia("(prefers-reduced-motion: reduce)").matches||
     Date.now()-lastIdleInteraction.current<14000||
-    idleClipStarted.current||Date.now()-shownAt<12000)return;
+    idleClipStarted.current||Date.now()-shownAt<18000)return;
    cycleIdlePhoto(1);
   },1800);
   return()=>window.clearInterval(timer);
@@ -1584,7 +1653,8 @@ export default function SearchHudHudCardStack({
      {/* Continue live public-media discovery for all other topics. Only ONE
          director owns the stage: no simultaneous GIF/photo swaps. */}
      <HudHudMotionOverlay subject={motionSubject}
-      enabled={motionAllowed&&!immediateIdleClip&&!presentationVisible&&galleryPage===0&&selectedGallery.length===0}
+      enabled={motionAllowed&&!idleMotionActive&&!immediateIdleClip&&
+       !presentationVisible&&galleryPage===0&&selectedGallery.length===0}
       idleMode={idleMotionActive} maxVideoSeconds={18}
       onStart={idleMotionActive?()=>{idleClipStarted.current=true}:undefined}
       onComplete={idleMotionActive?()=>{if(!document.hidden)cycleIdlePhoto(1)}:undefined}/>
