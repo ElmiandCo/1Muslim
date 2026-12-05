@@ -4,6 +4,7 @@ import {hudHudPhotoRespectsUserSpecifications,hudHudCarBrandMatches,hudHudPublic
 import {hudHudFootwearPhotoMatches} from "../../app/lib/hudhud-footwear-visuals";
 import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "../../app/lib/hudhud-public-scene-topics";
 import {hudHudPandasSourceMatches} from "../../app/lib/hudhud-pandas-sense";
+import {hudHudCellScienceMode,hudHudCellScienceCaptionMatches} from "../../app/lib/hudhud-cell-science-media";
 import {hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches,hudHudScreenPortraitSubject,hudHudScreenPortraitCaptionMatches} from "../../app/lib/hudhud-screen-media";
 
 /** Ranking of actual provider-backed images, never generated approximations.
@@ -64,6 +65,18 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
    if(stock.test(source))return false;
    const caption=item.title+" "+new URL(item.pageUrl).pathname.replace(/[\/_-]/g," ");
    if(!hudHudScreenPosterCaptionMatches(caption,poster))return false;
+   const id=item.imageUrl.split("?")[0].toLowerCase();
+   if(seen.has(id))return false;
+   seen.add(id);return true;
+  }).slice(0,15);
+ }
+ // Biology history has no genuine photo of the first living cell. Search
+ // metadata must name the scientific subject, never military "cells".
+ // Existing upstream rights, family safety and image validation still apply.
+ if(hudHudCellScienceMode(query)){
+  const seen=new Set<string>();
+  return items.filter(item=>{
+   if(stock.test(item.source)||hudHudCellScienceCaptionMatches(item.title,query)!==true)return false;
    const id=item.imageUrl.split("?")[0].toLowerCase();
    if(seen.has(id))return false;
    seen.add(id);return true;
