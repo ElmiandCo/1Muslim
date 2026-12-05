@@ -1222,7 +1222,10 @@ export default function SearchHudHudCardStack({
      onClick={event=>{
       if(!(onMessengerMicrophone||onCommandCenterTap))return;
       const target=event.target;
-      if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true],.shcSpeechHistory,.shcSpeechShelf,.shcMessengerComposer,.shcCommandResizeHandle"))return;
+      // Lower Home rectangle is a true tap-to-talk surface, including empty
+      // space in the reactions/composer strip. Its actual controls still own
+      // their clicks (buttons, input, links, history and resize handle).
+      if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true],.shcSpeechHistory,.shcSpeechShelf,.shcCommandResizeHandle"))return;
       event.stopPropagation();togglePanelMicrophone(true);
      }}
      onKeyDown={event=>{
