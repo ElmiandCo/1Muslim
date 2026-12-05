@@ -18,6 +18,14 @@ export function hudHudPublicMotionQuery(raw:string):string|null{
   /\b(?:sex|nude|porn|gore|gory|blood|murder|violence|weapon|horror|nightmare|self.harm|suicide)\b/i.test(q))return null;
  return /^[a-z0-9][a-z0-9 ,.'’\-()]{1,79}$/i.test(q)?q:null;
 }
+/** Image-catalog subjects contain photo-only modifiers that make Commons and
+ * stock-motion search overly restrictive. Strip only those generic modifiers:
+ * "blue jay bird wildlife" must search for the SPECIES "blue jay". */
+export function hudHudMotionProviderTerms(subject:string):string{
+ const stripped=subject.replace(/\b(?:wildlife|photography|photograph|photos?|pictures?|nature|landscape|stock|illustration|high quality|safari|macro|cinematic|documentary)\b/gi," ")
+  .replace(/\s+/g," ").trim();
+ return stripped||subject;
+}
 const httpsFrom=(value:unknown,hosts:readonly string[]):string|null=>{
  if(typeof value!=="string"||value.length>1800)return null;
  try{
@@ -163,9 +171,12 @@ export async function searchHudHudPublicMotion(raw:string):Promise<HudHudPublicM
  if(hit!==undefined)return hit;
  const running=inflight.get(key);if(running)return running;
  const task=(async()=>{
-  const groups=await Promise.all([searchPexels(subject),searchPixabay(subject),
-   searchCommons(subject),searchGiphy(subject)]);
-  const choices=groups.flat().filter((m,i,a)=>a.findIndex(x=>x.src===m.src)===i).slice(0,9);
+  const lookup=hudHudMotionProviderTerms(subject);
+  const groups=await Promise.all([searchPexels(lookup),searchPixabay(lookup),
+   searchCommons(lookup),searchGiphy(lookup)]);
+  // Search refinements don't relax the exact original subject-species gate.
+  const exact=groups.map(items=>items.filter(item=>safeMotion(item,subject)));
+  const choices=exact.flat().filter((m,i,a)=>a.findIndex(x=>x.src===m.src)===i).slice(0,9);
   if(!choices.length)return null;
   const imageInputs:ImageSearchResult[]=choices.map(m=>({
    title:m.title,source:m.source,pageUrl:m.sourceUrl,imageUrl:m.poster,thumbnailUrl:m.poster
