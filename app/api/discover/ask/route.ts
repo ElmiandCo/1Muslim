@@ -175,7 +175,9 @@ export async function POST(req: NextRequest) {
       const {data:usage}=await dbAdmin.from("discover_hudhud_usage").select("turns_used").eq("usage_key",usageKey).maybeSingle();
       const remaining=auth.premium?null:Math.max(0,FREE_TURNS-(usage?.turns_used||FREE_TURNS));
       return asResponse({
-        reply:"Let's explore "+presentation.query+".",
+        reply:scienceQuery?.startsWith("protocell")?
+          "These are scientific illustrations and models, not photographs of the first living cell.":
+          "Let's explore "+presentation.query+".",
         presentation,images,matches:[],remaining,limitReached:remaining===0,unlocked:auth.premium
       },200,guestToken);
     }
