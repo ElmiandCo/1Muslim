@@ -8,29 +8,26 @@ const INTRO_MS=5000;
 const FADE_MS=1000;
 type Phase="checking"|"playing"|"fading"|"done";
 
-/** The clip fills ONLY HudHud's existing Home media slot. The browser's
- * microphone decision (Allow or Cancel) unlocks playback; the native
- * permission sheet must never be covered or pre-empted by the intro.
- */
-export default function SearchLandingVideoIntro({permissionReady=true}:{permissionReady?:boolean}){
+/** One post-presentation brand card in the EXISTING hero media slot.
+ * Never mount on entry/landing; the parent gates it on real story completion. */
+export default function SearchLandingVideoIntro({permissionReady=true,onComplete}:{permissionReady?:boolean;onComplete?:()=>void}){
  const [phase,setPhase]=useState<Phase>("checking");
  const [ready,setReady]=useState(false);
  const video=useRef<HTMLVideoElement|null>(null);
+ const complete=useRef(onComplete);complete.current=onComplete;
  const finished=useRef(false);
  const finish=useCallback(()=>{
   if(finished.current)return;
   finished.current=true;
   video.current?.pause();
   setPhase("done");
-  window.dispatchEvent(new Event("1muslim:landing-film-finished"));
+  complete.current?.();
  },[]);
 
  useEffect(()=>{
   if(!permissionReady||finished.current)return;
-  const params=new URLSearchParams(window.location.search);
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const deepLink=Boolean(params.get("q")?.trim()||params.get("auth")||params.get("intro"));
-  if(reduced||deepLink){finish();return;}
+  if(reduced){finish();return;}
 
   let begun=false;
   let watchdog:number|undefined;
@@ -67,7 +64,7 @@ export default function SearchLandingVideoIntro({permissionReady=true}:{permissi
 
  if(!permissionReady||!ready||phase==="done")return null;
  return <div className={styles.overlay+(phase==="fading"?" "+styles.fading:"")}
-   aria-hidden="true" data-hudhud-photo-intro="1muslim-live-white-v2">
+   aria-hidden="true" data-hudhud-post-story-ad="1muslim-live-white-v2">
    <video ref={video} className={styles.video} src={VIDEO_SRC}
     muted autoPlay playsInline preload="auto" disablePictureInPicture
     controls={false} aria-hidden="true"
