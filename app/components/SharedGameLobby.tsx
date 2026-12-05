@@ -6,6 +6,7 @@ import LiveHomePreview from "./LiveHomePreview";
 import styles from "./SharedGameLobby.module.css";
 import {HUDHUD_GAME_CONTROL_EVENT,type HudHudGameControl} from "../lib/hudhud-game-intent";
 import {drawGameMan,gameAvatarPose} from "../lib/game-avatar-rig";
+import {drawNabawiLandmark,NABAWI_SOLIDS,NABAWI_CENTER} from "../lib/game-nabawi-landmark";
 import {gameTouchIsSecondTap,gameTouchWasDrag,GAME_TOUCH_HOLD_MS,gameFlightVerticalSpeed} from "../lib/game-touch-flight";
 import {drawJurassic,updateJurassicDinos,jurassicBlocked,jurassicTerrain,JURASSIC_LIMIT,hitJurassicApex} from "./JurassicScene";
 import {FUTURE_BOUNDS,FUTURE_PORTAL,FUTURE_TOWERS,futureSkywayFloor,renderFutureWorld} from "./FutureCityScene";
@@ -147,7 +148,7 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
  const nearNabawi=local.current.world==="Time of Muhammad ﷺ"&&Math.hypot(local.current.x,local.current.z+475)<125;
  const togglePrayerPosture=(pose:"ruku"|"sujud"|"sitting")=>setPrayerPosture(current=>current===pose?null:pose);
  const [ownedWeapons,setOwnedWeapons]=useState<string[]>(["pulse"]);
- const fireShot=()=>{if(propheticWorldRef.current&&Math.hypot(local.current.x,local.current.z+475)<125)return;const now=performance.now();if(now-lastShot.current<380||now<knockdownUntil.current)return;lastShot.current=now;shootingPoseUntil.current=now+450;const p=local.current;const power=weapon==="titan"?4:weapon==="nova"||blasterLevel>=2?2:1;const shot={id:p.id+"-"+Math.floor(now),owner:p.id,x:p.x+Math.sin(p.yaw)*.7+Math.cos(p.yaw)*.62,y:p.y+1.75,z:p.z+Math.cos(p.yaw)*.7-Math.sin(p.yaw)*.62,vx:Math.sin(p.yaw)*Math.cos(lookPitch.current)*(weapon==="titan"?165:weapon==="nova"?120:90),vy:Math.sin(lookPitch.current)*(weapon==="titan"?165:weapon==="nova"?120:90),vz:Math.cos(p.yaw)*Math.cos(lookPitch.current)*(weapon==="titan"?165:weapon==="nova"?120:90),life:1.7,power};projectiles.current.push(shot);void combatChannel.current?.send({type:"broadcast",event:"shot",payload:shot});};
+ const fireShot=()=>{if((propheticWorldRef.current&&Math.hypot(local.current.x,local.current.z+475)<125)||(!propheticWorldRef.current&&!futureWorldRef.current&&!jurassicWorldRef.current&&Math.hypot(local.current.x-NABAWI_CENTER.x,local.current.z-NABAWI_CENTER.z)<69))return;const now=performance.now();if(now-lastShot.current<380||now<knockdownUntil.current)return;lastShot.current=now;shootingPoseUntil.current=now+450;const p=local.current;const power=weapon==="titan"?4:weapon==="nova"||blasterLevel>=2?2:1;const shot={id:p.id+"-"+Math.floor(now),owner:p.id,x:p.x+Math.sin(p.yaw)*.7+Math.cos(p.yaw)*.62,y:p.y+1.75,z:p.z+Math.cos(p.yaw)*.7-Math.sin(p.yaw)*.62,vx:Math.sin(p.yaw)*Math.cos(lookPitch.current)*(weapon==="titan"?165:weapon==="nova"?120:90),vy:Math.sin(lookPitch.current)*(weapon==="titan"?165:weapon==="nova"?120:90),vz:Math.cos(p.yaw)*Math.cos(lookPitch.current)*(weapon==="titan"?165:weapon==="nova"?120:90),life:1.7,power};projectiles.current.push(shot);void combatChannel.current?.send({type:"broadcast",event:"shot",payload:shot});};
  const stopAutoFire=()=>{if(autoFireTimer.current!==null){clearInterval(autoFireTimer.current);autoFireTimer.current=null;}autoFirePointer.current=null;};
  useEffect(()=>()=>{if(autoFireTimer.current!==null)clearInterval(autoFireTimer.current)},[]);
  const [worldMapOpen,setWorldMapOpen]=useState(false);
@@ -377,7 +378,10 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
    for(let x=235;x<=285;x+=12)for(const side of [-1,1])solids.push({x,z:side*5.5,hx:6.1,hz:.48,bottom:0,top:6.1});
    for(let x=1090;x<=1140;x+=12)for(const side of [-1,1])solids.push({x,z:side*5.5,hx:6.1,hz:.48,bottom:25,top:31.1});
    for(const x of [1155,1174,1190])for(const z of [-13,13])solids.push({x,z,hx:3.1,hz:1.8,bottom:25,top:27.6});
-   // Satellite district buildings: mirror the actual rendered footprints, including ground-floor walls.
+   // Mosque perimeter collision follows each real opening; side roofs allow safe landing.
+    // The sacred landmark has no destructible targets in any gameplay mode.
+    if(!propheticWorldRef.current)for(const solid of NABAWI_SOLIDS)solids.push(solid);
+    // Satellite district buildings: mirror the actual rendered footprints, including ground-floor walls.
    for(let i=0;i<46;i++){const row=Math.floor(i/8),col=i%8,x=-90+col*27,z=-625-row*42,h=7+((i*13)%19);solids.push({x,z,hx:7,hz:8,bottom:terrain(x,z)-.5,top:h+.55});}
    // Outer avenue mountain walls and elevated ridges are physical rather than decorative.
    for(let n=0;n<25;n++){const z=-620-n*34;for(const side of [-1,1]){const x=side*(110+n*6),height=18+Math.abs(Math.sin(n*2.3))*37;solids.push({x,z,hx:26,hz:24,bottom:-1,top:height});}}
@@ -1091,16 +1095,14 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
     // Meeting stage at the far end of the corridor.
     draw(vp,-125,46,-144,19,2,5,[.48,.31,.2]);draw(vp,-125,49,-147,18,5,.5,[.13,.56,.48]);
     for(let i=0;i<8;i++){const x=-134+(i%4)*6,z=-129+Math.floor(i/4)*9;draw(vp,x,46,z,2,2,2,[.63,.52,.32]);}
-    // Monumental Masjid an-Nabawi-inspired landmark, facing the portal approach.
-    // Wide forecourt and open central entrance; preserve respectful sacred architecture.
-    const mx=163;
-    draw(vp,mx,.08,0,78,.16,124,[.75,.73,.59]);
-    for(const z of [-51,51]){draw(vp,mx,10,z,62,20,5,[.85,.83,.71]);draw(vp,mx,21,z,65,2,7,[.84,.68,.35]);}
-    draw(vp,mx+29,10,0,6,20,106,[.85,.83,.72]);
-    for(const z of [-51,-39,-27,-15,15,27,39,51]){if(Math.abs(z)<17)continue;draw(vp,mx-29,10,z,5,20,9,[.86,.83,.72]);draw(vp,mx-32,16,z,1,8,5,[.26,.5,.42]);}
-    for(let x=142;x<=182;x+=13)for(let z=-34;z<=34;z+=17){draw(vp,x,18,z,9,2,11,[.88,.84,.69]);for(let level=0;level<4;level++)draw(vp,x,20+level*2,z,9-level*1.8,1.4,11-level*2.1,[.18+level*.045,.44+level*.03,.34+level*.025]);draw(vp,x,28,z,.4,3,.4,[.86,.69,.32]);}
-    for(const x of [126,200])for(const z of [-57,57]){draw(vp,x,27,z,5,54,5,[.87,.85,.75]);for(const y of [13,28,43,55])draw(vp,x,y,z,9,1.4,9,[.82,.69,.36]);draw(vp,x,59,z,3,10,3,[.86,.86,.75]);draw(vp,x,65,z,5,1.5,5,[.82,.67,.32]);draw(vp,x,70,z,.55,10,.55,[.89,.73,.32]);}
-    for(const z of [-44,44])draw(vp,119,.5,z,35,.7,1,[.79,.69,.45]);
+    // Modern Masjid an-Nabawi-inspired landmark: six navigable gate approaches,
+    // high-ceiling arcades, green dome, white light and bright open sky.
+    // Same footprint is used for actual wall/roof collision without blocking gates.
+    drawNabawiLandmark(
+     (x,y,z,sx,sy,sz,c,a=1,rot=0)=>draw(vp,x,y,z,sx,sy,sz,c,a,rot),
+     (x,y,z,sx,sy,sz,c,a=1)=>sphere(vp,x,y,z,sx,sy,sz,c,a),
+     p.x,p.z,now
+    );
     // Portal: glowing arch with a translucent doorway and depth.
     for(let i=0;i<17;i++){const a=i*Math.PI/16;draw(vp,95,2.8+Math.sin(a)*4.1,Math.cos(a)*4.1,.85,.85,.75,[.19,.79,.66],1,-a)}
     draw(vp,95,2.8,0,.2,6.3,7.1,[.23,.85,.76],.28);
