@@ -64,7 +64,7 @@ export default function SearchLandingVideoIntro({permissionReady=true,onComplete
 
  if(!permissionReady||!ready||phase==="done")return null;
  return <div className={styles.overlay+(phase==="fading"?" "+styles.fading:"")}
-   aria-hidden="true" data-hudhud-post-story-ad="1muslim-live-white-v2">
+   aria-hidden="true" data-hudhud-post-story-ad="1muslim-live-white-v2" data-hudhud-photo-intro="1muslim-live-white-v2">
    <video ref={video} className={styles.video} src={VIDEO_SRC}
     muted autoPlay playsInline preload="auto" disablePictureInPicture
     controls={false} aria-hidden="true"
