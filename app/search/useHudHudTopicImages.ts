@@ -45,6 +45,12 @@ function sourcePhotos(subject:string):Promise<HudHudImage[]>{
  return promise;
 }
 
+/** Reuse the exact SAME provider cache for silent speech-time photo lookups.
+ * Regular submitted queries will reuse the in-flight/cached result. */
+export function prefetchHudHudTopicPhotos(publicSubject:string):Promise<HudHudImage[]>{
+ return sourcePhotos(publicSubject);
+}
+
 /** Give each public response subject-grounded photos, not a generic Nature photo.
  * Uses the existing Brave API through our rate-limited strict SafeSearch route.
  * Never transmits the full question or answer to image providers. Responses
