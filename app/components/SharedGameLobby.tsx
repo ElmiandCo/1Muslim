@@ -328,7 +328,7 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
   let renderer:ReturnType<typeof makeRenderer>;
   try{renderer=makeRenderer(node)}catch(e){const message=e instanceof Error?e.message:"WebGL initialization failed";setError(message);sceneErrorCallback.current?.(message);return}
   if(!renderer){const message="WebGL is unavailable on this device.";setError(message);sceneErrorCallback.current?.(message);return}
-  const {gl,draw}=renderer;let frame=0,prev=performance.now(),velocity=0,wasNear=false,crashUntil=0;
+  const {gl,draw,sphere,limb}=renderer;let frame=0,prev=performance.now(),velocity=0,wasNear=false,crashUntil=0;
   let chaseCamera:[number,number,number]|null=null;
   const avatarSamples=new Map<string,{x:number;y:number;z:number;yaw:number;at:number;moving:number}>();
   let firstGameFrameDrawn=false;
