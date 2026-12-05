@@ -6,6 +6,7 @@ import {getHudHudTopWebResult} from "../lib/hudhud-top-web";
 import {loadHudHudOwnAvatar} from "../lib/hudhud-own-avatar-client";
 import {announceHudHudAnswerMoment,type HudHudAnswerMoment} from "../lib/hudhud-answer-moment";
 import {hudHudRevisionIntent} from "../lib/hudhud-interaction-intelligence";
+import {hudHudResponseLanguage} from "../lib/hudhud-language-preference";
 import {hudHudExplanationPrompt} from "../lib/hudhud-explanation-voice-policy";
 import {isHudHudFreeLimitError,HUDHUD_UNLOCKED_MESSAGE} from "../lib/hudhud-limit-upgrade.mjs";
 
@@ -57,7 +58,7 @@ export default function ProfileImmersiveStage({request,onReply,onError,onSettled
    let ai:HudHudPayload|null=null,aiError="";
    try{
     const response=await fetch("/api/discover/ask",{method:"POST",headers:{"Content-Type":"application/json"},
-     body:JSON.stringify({query:q.slice(0,90),message:voiceMessage,history:previous}),
+     body:JSON.stringify({query:q.slice(0,90),message:voiceMessage,history:previous,responseLanguage:hudHudResponseLanguage()}),
      signal:controller.signal,cache:"no-store"});
     const payload=await response.json() as HudHudPayload;
     // Only the server's explicit personal-quota 429 is an upgrade moment.
