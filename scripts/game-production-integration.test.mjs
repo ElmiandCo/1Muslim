@@ -10,11 +10,84 @@ const guest=read("app/search/SearchGuestHudHudHome.tsx");
 const member=read("app/search/SearchMemberHome.tsx");
 const scene=read("app/components/SharedGameLobby.tsx");
 const css=read("app/search/search-hudhud-game-integration.css");
-test("named user request starts game; questions and negative commands do not",()=>{
- for(const q of ["I want to play the One Muslim game","Open 1Muslim game","Let's play 1Muslim game","One Muslim adventure","Start Keemy's Adventure World"])
-  assert.equal(isHudHudGameLaunchRequest(q),true,q);
- for(const q of ["What is a game?","Tell me about One Muslim Games","Don't open the One Muslim game","Can you explain the game?","Launch a game"])
-  assert.equal(isHudHudGameLaunchRequest(q),false,q);
+test("natural typed or spoken requests launch the single available game",()=>{
+ const launch=[
+  "I want to play the One Muslim game",
+  "Open 1Muslim game",
+  "Let's play 1Muslim game",
+  "One Muslim adventure",
+  "Start Keemy's Adventure World",
+  "Can you open a game?",
+  "Can you open up the game for me, please?",
+  "Open a game",
+  "Open the game",
+  "Can I play a game?",
+  "Could we play some games?",
+  "I wanna play a game",
+  "I want to play something",
+  "Can I play something?",
+  "Can we play something fun?",
+  "Let's play",
+  "Hey HudHud, let's play!",
+  "Let's play something",
+  "I'd like to play a game", // variant approved below in helper
+  "I wanna play",
+  "I want to play now",
+  "Let me play",
+  "Can I play?",
+  "Would you play with me?",
+  "Let's play some games",
+  "Play the game",
+  "Launch a game",
+  "Start the game",
+  "Take me to the game",
+  "Bring me into the game",
+  "I want a game",
+  "I need a game",
+  "Show me the One Muslim game",
+  "Please start the 1 Muslim world",
+  "One Muslim game",
+  "the 1Muslim game",
+  "I would love to play a game",
+  "Can you load the game?",
+  "I feel like playing a game"
+ ];
+ for(const q of launch)assert.equal(isHudHudGameLaunchRequest(q),true,"should launch: "+q);
+});
+test("a game noun alone, explanations, negatives and other media never launch",()=>{
+ const shouldNot=[
+  "What is a game?",
+  "Tell me about One Muslim Games",
+  "Don't open the One Muslim game",
+  "Can you explain the game?",
+  "How do I play the One Muslim game?",
+  "What's the keyword to open the game?",
+  "I want to know how to play the game",
+  "Please don't play a game",
+  "I don't want to play the game",
+  "Can we not play the game?",
+  "Let's not play",
+  "I'd like to play a game tomorrow",
+  "Maybe later I want to play a game",
+  "When I say open a game, what happens?",
+  "If I say let's play, what happens?",
+  "I played a game earlier",
+  "We were playing some games yesterday",
+  "Can you open something?",
+  "Open something",
+  "Play some music",
+  "Let's play music",
+  "Can you play a song?",
+  "Play the Qur'an recitation",
+  "Do you know any good games?",
+  "Are there any games for children?",
+  "I want to see pictures of games",
+  "What did you call the One Muslim game?",
+  "One Muslim Live",
+  "I want to play chess",
+  "Can you tell me if I can play a game?"
+ ];
+ for(const q of shouldNot)assert.equal(isHudHudGameLaunchRequest(q),false,"should not launch: "+q);
 });
 test("actual 3D avatar has distinct motion blends and articulated limbs",()=>{
  const base={timeMs:990,moving:0,turning:0,flying:false,boost:false,verticalSpeed:0,takeoffProgress:1,landingProgress:1,shooting:false};

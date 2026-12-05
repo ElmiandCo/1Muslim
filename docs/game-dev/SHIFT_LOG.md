@@ -1,5 +1,19 @@
 # 1Muslim.Live game — verified integration handoff
 
+## 2026-12-04 · Natural voice/typed requests to open the single 1Muslim game
+- **Shift:** HudHud game intent repair, America/Chicago (CST); **starting production main:** `de95d29958d025727a2720bf75aa0baffc3b7377` (previous 3D game merge), **working branch:** `game/hudhud-natural-play-intents-20261204` (fetch current branch SHA before selective merge).
+- **Before:** Shared `isHudHudGameLaunchRequest` required the literal “One Muslim”/“1Muslim”/“Keemy's Adventure” name. Conversational “Can I play a game?”, “Could you open the game?”, “Let's play” and “Can I play something?” went to AI/search instead of opening existing in-card WebGL game.
+- **After:** The same single predicate recognizes explicit, object-grounded natural commands: open/start/load/launch/play a/the game, named world, `wanna/want to play`, “let's play”, “can I/we play”, “can you play with me”, “can I play something”, “I need a game”, and some game availability requests that ask to play. Generic requests open the *one available 1Muslim game*, not an invented game catalog.
+- **Safety and specificity:** “Don't open/play”, “not now”, “tomorrow/later”, questions about why/how to play or what the game is, quoted commands, past-tense “we were playing”, and unrelated “play music/Qur'an/chess” remain in the normal HudHud conversation. Does not launch merely for the word `game` or a brand mention.
+- **Exact files:** `app/lib/hudhud-game-intent.ts` (`isHudHudGameLaunchRequest`, normalizer/intent patterns, no event/wiring changes); `scripts/game-production-integration.test.mjs` (expanded positive/negative test inputs). No engine, gameplay, pricing, Qur'an, Messenger, profile, feed, Home CSS, or guest/member component modifications.
+- **Integration:** Both `SearchMemberHome.tsx` and `SearchGuestHudHudHome.tsx` call the shared matcher before AI, and `SearchHudHudCardStack.tsx` also honors explicit game commands. Game stage and Exit remain as production currently. Branch created directly from then-current main; merge ONLY these two game-specific files and this game-dev handoff.
+- **Verification:** First PR smoke detected the false-positive “We were playing some games yesterday”, which was corrected by requiring a present-tense `play/try` game object or an explicit “I feel like playing” desire. Latest GitHub Actions game smoke and Vercel deployment must both pass before reporting READY. Full iPhone microphone recognition and gameplay smoke still unverified.
+- **Rollback:** Revert this specific intent-only PR/merge to restore exact old activation phrase; 3D gameplay and Home remain unaffected. **Next shift:** test guest and signed-in live voice on actual Safari, including “can you open a game”, “I wanna play”, “can I play something” and “don't launch”.
+- **Related:** [Game engine / current site integration handoff](#2026-12-04--shift-a-production-integration-from-current-main).
+
+---
+
+
 ## 2026-12-04 · SHIFT A production integration from current main
 **Time:** Friday, December 4, 2026, America/Chicago (CST)  
 **Owner instruction:** Bring the approved advanced 3D game into **current production**, preserving latest HudHud Home and all other site updates.  
