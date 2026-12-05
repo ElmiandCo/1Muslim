@@ -1293,7 +1293,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar} onPause={toggleHomeStory} playbackPaused={storyPaused} onStopForReset={()=>{stopAudio()}} onDescribeMedia={description=>say(description)}
       onIdlePhotoQuery={topic=>runQuestion(topic,"hudhud")}
       onMessengerSend={text=>runQuestion(text,"hudhud")}
-      onMessengerMicrophone={()=>{if(!listening)stopAudio();toggleMic()}}
+      onMessengerMicrophone={toggleMic} speakerOn={voiceOn} onSpeakerToggle={toggleVoice}
       onCommandCenterTap={()=>{
        if(listening)return;
        // The existing mic gets the floor; do not speak over dictation.

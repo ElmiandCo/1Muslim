@@ -43,3 +43,30 @@ test("the new Messenger dock uses existing Home hooks; camera does not capture w
  assert.match(css,/shcCommandResizeHandle/);
  assert.doesNotMatch(composer,/getUserMedia\(|MediaRecorder|localStorage|fetch\(/);
 });
+
+test("Home photo controls speaker, blank panel toggles mic, and blue You caption remains readable",()=>{
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const member=read("app/search/SearchMemberHome.tsx");
+ const guest=read("app/search/SearchGuestHudHudHome.tsx");
+ const page=read("app/search/page.tsx");
+ const layer=read("app/components/HudHudLayeredPresentation.tsx");
+ const css=read("app/search/hudhud-messenger-home.css");
+ assert.match(member,/onMessengerMicrophone=\{toggleMic\} speakerOn=\{voiceOn\} onSpeakerToggle=\{toggleVoice\}/);
+ assert.match(guest,/onMessengerMicrophone=\{dictation\.toggle\}/);
+ assert.match(page,/onSpeakerToggle=\{switchGuestVoice\}/);
+ assert.match(card,/const togglePanelMicrophone=\(\)=>/);
+ assert.match(card,/const togglePhotoSpeaker=\(\)=>/);
+ assert.match(card,/className="shcMicTypewriterNotice"/);
+ assert.match(card,/Microphone not active\. Check browser permission/);
+ assert.match(card,/onMicrophone=\{togglePanelMicrophone\}/);
+ assert.match(card,/onSpeakerToggle=\{onSpeakerToggle\?togglePhotoSpeaker:undefined\}/);
+ assert.match(layer,/staticHomeMedia&&mediaKind==="photo"&&onSpeakerToggle/);
+ assert.match(css,/\.shcMicTypewriterNotice>span/);
+ assert.match(css,/shcMicTypeMessage/);
+ assert.match(css,/\.shcInlineSpeechLabel/);
+ assert.match(css,/color:#16679a!important/);
+ assert.match(css,/opacity:\.92!important/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+ // Input and output must not be coupled by a deliberate call to stopAudio.
+ assert.doesNotMatch(member,/onMessengerMicrophone=\{\(\)=>\{if\(!listening\)stopAudio\(\);toggleMic\(\)\}\}/);
+});

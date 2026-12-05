@@ -109,6 +109,8 @@ type Props={
   onMessengerSend?:(text:string)=>void;
   /** Composer mic is deliberate and may stop or start the existing recognizer. */
   onMessengerMicrophone?:()=>void;
+  onSpeakerToggle?:()=>void;
+  speakerOn?:boolean;
 };
 
 /** The three intended tiers are informational until verified Stripe checkout
@@ -146,9 +148,45 @@ function sceneIllustration(text:string){
  */
 export default function SearchHudHudCardStack({
  line=null,errorMessage="",freeLimitReached=false,voicePending=false,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",visualConfirmation="",visualConfirmationChar=-1,liveSecondWait=false,heardText="",playbackPaused=false,
- introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia,onIdlePhotoQuery,onCommandCenterTap,onMessengerSend,onMessengerMicrophone
+ introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia,onIdlePhotoQuery,onCommandCenterTap,onMessengerSend,onMessengerMicrophone,onSpeakerToggle,speakerOn=true
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
+ const [micTapNotice,setMicTapNotice]=useState("");
+ const [micNoticeEpoch,setMicNoticeEpoch]=useState(0);
+ const expectedMicState=useRef<boolean|null>(null);
+ const [speakerTapNotice,setSpeakerTapNotice]=useState("");
+ const announceMic=(message:string)=>{setMicTapNotice(message);setMicNoticeEpoch(epoch=>epoch+1)};
+ const togglePanelMicrophone=()=>{
+  const action=onMessengerMicrophone||onCommandCenterTap;
+  if(!action||(!onMessengerMicrophone&&listening))return;
+  expectedMicState.current=!listening;
+  announceMic(listening?"Microphone off.":"Turning on microphone…");
+  action();
+ };
+ useEffect(()=>{
+  if(expectedMicState.current!==null&&expectedMicState.current===listening){
+   expectedMicState.current=null;
+   announceMic(listening?"Okay, microphone on. I can hear you now.":"Microphone off.");
+  }
+ },[listening]);
+ useEffect(()=>{
+  if(!micTapNotice)return;
+  const timer=window.setTimeout(()=>{
+   if(expectedMicState.current===true&&!listening){
+    expectedMicState.current=null;announceMic("Microphone not active. Check browser permission.");
+   }else setMicTapNotice("");
+  },micTapNotice==="Turning on microphone…"?2600:3500);
+  return()=>window.clearTimeout(timer);
+ },[micTapNotice,micNoticeEpoch,listening]);
+ useEffect(()=>{
+  if(!speakerTapNotice)return;
+  const timer=window.setTimeout(()=>setSpeakerTapNotice(""),1600);
+  return()=>window.clearTimeout(timer);
+ },[speakerTapNotice]);
+ const togglePhotoSpeaker=()=>{if(!onSpeakerToggle)return;
+  onSpeakerToggle();setSpeakerTapNotice(speakerOn?"Speaker off.":"Speaker on.");
+ };
+
  // A request for Qur’an first verse is 1:1, not the visual example 25:1.
  // Exact verse text comes ONLY from our existing first-party verified route.
  const requestedVerseKey=editorial&&!allowCardDrag&&!privateConversation?
@@ -1013,20 +1051,20 @@ export default function SearchHudHudCardStack({
   ?Math.max(0,Math.min(dockVerse.english.length,storyboard?.activeChar??0)):0;
  const voiceCard=(
  <div key="tier-copy" className="shcVoiceEntrance" style={allowCardDrag?drag.style("text"):undefined} data-card-dragged={allowCardDrag&&drag.moved("text")?"true":"false"} data-card-dragging={drag.dragging==="text"?"true":"false"} data-card-landing={drag.landing.text||"none"} onPointerDownCapture={allowCardDrag?()=>drag.setFront("text"):undefined}>
-    <div className="shcVoiceFloat" data-tap-to-speak={onCommandCenterTap?"true":"false"}
-     role={onCommandCenterTap?"group":undefined}
-     tabIndex={onCommandCenterTap?0:undefined}
-     aria-label={onCommandCenterTap?"HudHud Command Center. Tap or press Enter to speak.":undefined}
+    <div className="shcVoiceFloat" data-tap-to-speak={onCommandCenterTap||onMessengerMicrophone?"true":"false"}
+     role={onCommandCenterTap||onMessengerMicrophone?"group":undefined}
+     tabIndex={onCommandCenterTap||onMessengerMicrophone?0:undefined}
+     aria-label={onCommandCenterTap||onMessengerMicrophone?("HudHud panel. Tap to "+(listening?"turn off":"turn on")+" the microphone."):undefined}
      onClick={event=>{
-      if(!onCommandCenterTap||(listening&&!narratorHasFloor))return;
+      if(!(onMessengerMicrophone||onCommandCenterTap))return;
       const target=event.target;
-      if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true],.shcSpeechHistory,.shcMessengerComposer"))return;
-      tapToStartSpeaking();
+      if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true],.shcSpeechHistory,.shcMessengerComposer,.shcCommandResizeHandle"))return;
+      event.stopPropagation();togglePanelMicrophone();
      }}
      onKeyDown={event=>{
-      if(!onCommandCenterTap||(listening&&!narratorHasFloor)||event.target!==event.currentTarget)return;
+      if(!(onMessengerMicrophone||onCommandCenterTap)||event.target!==event.currentTarget)return;
       if(event.key==="Enter"||event.key===" "){
-       event.preventDefault();event.stopPropagation();tapToStartSpeaking();
+       event.preventDefault();event.stopPropagation();togglePanelMicrophone();
       }
      }}>
      {allowCardDrag&&<button {...drag.gripProps("text")}><span aria-hidden="true">⠿</span></button>}
@@ -1064,6 +1102,7 @@ export default function SearchHudHudCardStack({
          }
         }}>
        <div className="shcSpeechNow">
+        {micTapNotice&&<div key={micNoticeEpoch} className="shcMicTypewriterNotice" role="status" aria-live="polite" aria-atomic="true"><span>{micTapNotice}</span></div>}
        {canShowQuietNudge&&quietNudge!=="none"&&!showInlineVoice&&<div className="shcQuietNudge" data-nudge={quietNudge} role="status" aria-live="polite" aria-atomic="true">
         <span className="shcQuietNudgeSpeaker">HudHud</span>
         <p>{hudHudQuietNudgeText(quietNudge)}</p>
@@ -1176,7 +1215,7 @@ export default function SearchHudHudCardStack({
        if(hasReply)setGridViewRequest(index=>index+1);
        else if(pageCount>1)setGalleryPage(page=>page===0?1:0);
       }}
-      onMicrophone={()=>{if(onMessengerMicrophone)onMessengerMicrophone();else onCommandCenterTap?.()}}
+      onMicrophone={togglePanelMicrophone}
       listening={listening} gridAvailable={Boolean(hasReply||pageCount>1)}
      />}
      {commandResizable&&<button type="button" className="shcCommandResizeHandle"
@@ -1224,11 +1263,18 @@ export default function SearchHudHudCardStack({
     style={{backgroundImage:isAnswerMode?"none":'linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.86)),url("'+(night?ambient.night:ambient.day)+'")'}}/>
    {<div key={isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media"} style={allowCardDrag?drag.style("media"):undefined} data-card-dragged={allowCardDrag&&drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"}
     className="shcPhotoEntrance" aria-label={hasReply?"Image for the current HudHud narration point":"Membership illustration"}
+    onClick={event=>{
+     if(!onSpeakerToggle||!imageUrl||galleryPage>0)return;
+     const target=event.target;
+     if(target instanceof Element&&target.closest("button,a,input,textarea,select,video,iframe,.shcTripleGallery,.shcQuranLanding"))return;
+     event.stopPropagation();togglePhotoSpeaker();
+    }}
     onTouchStart={event=>{const touch=event.touches[0];touchStart.current=touch?{x:touch.clientX,y:touch.clientY}:null}}
     onTouchEnd={event=>{const touch=event.changedTouches[0];if(touch)onTouchEnd(touch.clientX,touch.clientY)}}
     onTouchCancel={()=>{touchStart.current=null}}>
     {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
     <div className="shcPhotoFloat">
+      {speakerTapNotice&&<span className="shcSpeakerTypeNotice" role="status" aria-live="polite">{speakerTapNotice}</span>}
      {requestedVerseKey&&!queryVerseVisible?<div className="shcQuranSourceStatus" data-quran-source-status={verseSourceState} role="status">
        <strong>Qur’an {requestedVerseKey}</strong>
        <span>{verseSourceState==="unavailable"?"Verified verse text is temporarily unavailable.":"Verifying the original Arabic and English translation…"}</span>
@@ -1289,12 +1335,15 @@ export default function SearchHudHudCardStack({
        title={"Tap to learn about "+hudHudProvisionalVisualSubject(question)}
        onClick={event=>{
         event.stopPropagation();autoReturnInteracted.current=true;
+        if(onSpeakerToggle){togglePhotoSpeaker();return}
         const subject=hudHudProvisionalVisualSubject(question);
         if(subject)onIdlePhotoQuery("Tell me about "+subject);
        }}/>}
      {!requestedVerseKey&&!hasReply&&!quickPersonActive&&!preparing&&onIdlePhotoQuery&&<button type="button" className="shcIdleInterestTap"
-       aria-label={"Explore "+galleryPhoto.topic+" with HudHud"} title={"Explore "+galleryPhoto.topic}
-       onClick={()=>{lastIdleInteraction.current=Date.now();onIdlePhotoQuery(galleryPhoto.query)}}/>}
+       aria-label={onSpeakerToggle?(speakerOn?"Mute HudHud speaker":"Enable HudHud speaker"):"Explore "+galleryPhoto.topic+" with HudHud"}
+       title={onSpeakerToggle?"Tap photo to toggle HudHud sound":"Explore "+galleryPhoto.topic}
+       onClick={event=>{event.stopPropagation();lastIdleInteraction.current=Date.now();
+        if(onSpeakerToggle)togglePhotoSpeaker();else onIdlePhotoQuery(galleryPhoto.query)}}/>}
       {!requestedVerseKey&&galleryPage===0&&(displayedPreview||(hasReply?creditedHeroPhoto:galleryPhoto))?.photographerUrl?
        <UnsplashPhotoCredit photo={displayedPreview||(hasReply?creditedHeroPhoto:galleryPhoto)} overlay/>:
        !requestedVerseKey&&galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
@@ -1340,7 +1389,7 @@ export default function SearchHudHudCardStack({
    onPointerDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
    onKeyDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
    aria-hidden={!presentationVisible}>
-   <HudHudLayeredPresentation line={line} question={question} privateConversation={privateConversation} storyboard={storyboard} closingIllustration={closingIllustration} cardDrag={drag} allowCardDrag={allowCardDrag}
+   <HudHudLayeredPresentation line={line} question={question} privateConversation={privateConversation} storyboard={storyboard} onSpeakerToggle={onSpeakerToggle?togglePhotoSpeaker:undefined} speakerOn={speakerOn} closingIllustration={closingIllustration} cardDrag={drag} allowCardDrag={allowCardDrag}
     speaking={speaking} listening={listening} playbackPaused={playbackPaused}
     gridViewRequest={gridViewRequest}
     fallbackPhoto={photoUrl?{src:photoUrl,title:currentPhoto?.title||"Related photograph",source:currentPhoto?.source}:null}

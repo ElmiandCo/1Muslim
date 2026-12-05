@@ -12,7 +12,7 @@ import SearchHomeTopResults from "./SearchHomeTopResults";
 import {hudHudAnswerVisibleScene} from "../lib/hudhud-live-screen-context";
 import {isHudHudFreeLimitError} from "../lib/hudhud-limit-upgrade.mjs";
 
-type Props={question:string;requestId:number;voiceOn:boolean;onOpenResults:(query:string)=>void;
+type Props={question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()=>void;onOpenResults:(query:string)=>void;
  onVoiceQuestion?:(text:string)=>void;
  registerMicToggle?:(toggle:(()=>void)|null)=>void;
  onMicStateChange?:(active:boolean,status:string)=>void;};
@@ -23,7 +23,7 @@ type Props={question:string;requestId:number;voiceOn:boolean;onOpenResults:(quer
  * route; the separate classic results view opens only through an explicit
  * "All search results" action. No invented images, links or search results.
  */
-export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpenResults,onVoiceQuestion,registerMicToggle,onMicStateChange}:Props){
+export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,registerMicToggle,onMicStateChange}:Props){
  const [line,setLine]=useState<HudHudLine|null>(null);
  // Voice requests stay in this visit only. The existing Search Home keyboard
  // retains exclusive ownership of typed questions and account navigation.
@@ -248,6 +248,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onOpen
     speaking={speaking} preparing={thinking} playbackPaused={paused}
     listening={dictation.active} liveTranscript={dictation.caption.visible?dictation.caption.text:""} heardText={activeVoice?.text||""} introPermissionReady={dictation.permissionResolved}
     liveSecondWait={dictation.caption.secondWait}
+    speakerOn={voiceOn} onSpeakerToggle={onSpeakerToggle} onMessengerMicrophone={dictation.toggle}
     onCommandCenterTap={()=>{if(speaking||storyboard?.playing)stop();if(!dictation.active)dictation.toggle()}}
     forceCommandCenter allowCardDrag={false}
     editorial onPause={toggle} onStopForReset={stop} onReset={()=>{

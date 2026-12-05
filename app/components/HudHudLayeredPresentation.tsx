@@ -61,6 +61,8 @@ type Props={
   /** Command Center Grid View button, no duplicate gallery or media state. */
   gridViewRequest?:number;
   onReset?:()=>void;
+  onSpeakerToggle?:()=>void;
+  speakerOn?:boolean;
   onDescribeMedia?:(description:string)=>void;
   /** Second tap on a manually promoted image opens HudHud on THAT subject. */
   onPhotoSubjectQuery?:(subject:string)=>void;
@@ -107,7 +109,7 @@ const youtubeId=(value:string|null):string|null=>{
 };
 
 export default function HudHudLayeredPresentation({
- line,question="",privateConversation=false,storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onDescribeMedia,onPhotoSubjectQuery,onDirectedPhotoChange,gridViewRequest=0
+ line,question="",privateConversation=false,storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onSpeakerToggle,speakerOn=true,onDescribeMedia,onPhotoSubjectQuery,onDirectedPhotoChange,gridViewRequest=0
 }:Props){
  const ownCardDrag=useHudHudCardPositions("companion");
  const drag=cardDrag||ownCardDrag;
@@ -979,9 +981,14 @@ export default function HudHudLayeredPresentation({
   data-resting={Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking)} data-visual-always={alwaysVisualStage?"true":"false"} aria-label="HudHud floating image, context and narration cards"
    onTouchStart={touchBegin} onTouchEnd={touchFinish} onTouchCancel={()=>{touchStart.current=null}}
    onKeyDown={keyNav}>
-  <div className="hldMedia" style={staticHomeMedia?undefined:drag.style("media")} data-card-dragged={staticHomeMedia?"false":drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"} tabIndex={0} role="group" aria-label={mediaKind==="qibla"?"Live Qibla compass":mediaKind==="map"?"Map card":"HudHud media card"}
+  <div className="hldMedia" style={staticHomeMedia?undefined:drag.style("media")} data-card-dragged={staticHomeMedia?"false":drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"} tabIndex={0} role="group" aria-label={staticHomeMedia&&onSpeakerToggle?(speakerOn?"Photo: tap to turn speaker off":"Photo: tap to turn speaker on"):mediaKind==="qibla"?"Live Qibla compass":mediaKind==="map"?"Map card":"HudHud media card"}
     onPointerDownCapture={revealTransport}
     onClick={event=>{
+     if(staticHomeMedia&&mediaKind==="photo"&&onSpeakerToggle&&!ignoreSwipeTap.current){
+      if(!(event.target as HTMLElement).closest("a,button,input,textarea,video,iframe,.hldSlideNavigator,.hldMovieGrid")){
+       event.stopPropagation();onSpeakerToggle();return;
+      }
+     }
      // A gallery/photo-rail tap only PINNED this image. This SECOND explicit
      // tap on its full-size photo asks HudHud to explain the pictured subject.
      if(!staticHomeMedia||!pinnedPhoto||mediaKind!=="photo"||
@@ -991,6 +998,9 @@ export default function HudHudLayeredPresentation({
      onPhotoSubjectQuery(pinnedPhoto.title?.trim()||question);
     }}
     onKeyDown={event=>{
+     if(staticHomeMedia&&mediaKind==="photo"&&onSpeakerToggle&&event.target===event.currentTarget&&(event.key==="Enter"||event.key===" ")){
+      event.preventDefault();event.stopPropagation();onSpeakerToggle();return;
+     }
      if(staticHomeMedia&&pinnedPhoto&&mediaKind==="photo"&&onPhotoSubjectQuery&&
       event.target===event.currentTarget&&(event.key==="Enter"||event.key===" ")){
       event.preventDefault();event.stopPropagation();

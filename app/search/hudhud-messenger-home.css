@@ -171,3 +171,59 @@
  .shcMessengerSend,.shcMessengerInput{color:CanvasText!important;background:Canvas!important;border:1px solid CanvasText!important;}
  .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcMessengerSpokenWord{color:CanvasText!important;}
 }
+
+
+/* Owner's annotated 8:02–8:07 preview: independent photo speaker, blank
+   Command Center mic tap, and readable blue user text with an isolated You. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechNow>.shcInlineSpeech[data-messenger-speaker="user"]{
+ opacity:.92!important;z-index:3!important;top:12px!important;right:10px!important;
+ left:auto!important;width:min(92%,580px)!important;max-width:92%!important;
+ padding:26px 0 0!important;min-height:0!important;box-shadow:none!important;
+ background:transparent!important;border:0!important;pointer-events:none!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechNow>.shcInlineSpeech[data-messenger-speaker="user"]>.shcInlineSpeechLabel{
+ position:absolute!important;top:0!important;right:0!important;left:auto!important;
+ width:max-content!important;margin:0!important;padding:0!important;
+ color:#126a9e!important;opacity:1!important;font-size:16px!important;
+ font-weight:750!important;line-height:1.12!important;
+ text-align:right!important;white-space:nowrap!important;z-index:4!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechNow>.shcInlineSpeech[data-messenger-speaker="user"]>p{
+ display:block!important;position:relative!important;
+ margin:0!important;padding:1px 0 0!important;max-width:100%!important;
+ color:#16679a!important;opacity:1!important;
+ font-size:clamp(20px,5.5vw,29px)!important;font-weight:660!important;
+ line-height:1.28!important;letter-spacing:-.025em!important;
+ white-space:normal!important;overflow-wrap:anywhere!important;
+ text-align:right!important;animation:none!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechNow>.shcInlineSpeech[data-messenger-speaker="user"] .shcMessengerWord{
+ color:#16679a!important;animation-duration:4s!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcMicTypewriterNotice{
+ position:absolute;left:12px;right:12px;top:18px;z-index:6;
+ pointer-events:none;text-align:left;max-width:92%;
+ color:#155b4e;font:650 clamp(16px,4.1vw,20px)/1.35 ui-sans-serif,system-ui,sans-serif;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcMicTypewriterNotice>span{
+ display:inline-block;max-width:100%;overflow:hidden;white-space:nowrap;
+ vertical-align:top;animation:shcMicTypeMessage .75s steps(30,end) both;
+}
+@keyframes shcMicTypeMessage{
+ from{clip-path:inset(0 100% 0 0)}
+ to{clip-path:inset(0)}
+}
+.shcPhotoFloat .shcSpeakerTypeNotice{
+ position:absolute;bottom:12px;left:50%;transform:translateX(-50%);
+ z-index:35;pointer-events:none;
+ padding:7px 13px;border-radius:16px;
+ background:rgba(255,255,255,.88);color:#1a4a42;
+ font:650 13px/1.25 ui-sans-serif,system-ui,sans-serif;
+ box-shadow:0 2px 12px rgba(0,0,0,.08);
+}
+@media(prefers-reduced-motion:reduce){
+ .smhPage.smhEditorialFit .shcMicTypewriterNotice>span{animation:none!important}
+}
+@media(forced-colors:active){
+ .smhPage.smhEditorialFit .shcMicTypewriterNotice,.shcPhotoFloat .shcSpeakerTypeNotice{color:CanvasText;background:Canvas!important}
+}
