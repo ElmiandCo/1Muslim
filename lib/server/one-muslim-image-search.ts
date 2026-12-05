@@ -68,7 +68,7 @@ async function searchBravePhotos(subject:string):Promise<{images:ImageSearchResu
  if(response.status===429)return {images:[],error:new SearchProviderError("Image search is busy. Try again shortly.",429)};
  if(!response.ok){
   // Diagnostic contains only a provider status, NEVER token or request URL.
-  if(/\\b(?:avengers|iron[ -]?man)\\b/i.test(subject))
+  if(/\b(?:avengers|iron[ -]?man)\b/i.test(subject))
    console.info("[HudHud film source] Brave image endpoint status",response.status);
   return {images:[],error:new SearchProviderError("Image search temporarily unavailable.",503)};
  }
