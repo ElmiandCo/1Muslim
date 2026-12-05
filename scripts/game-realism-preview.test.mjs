@@ -36,5 +36,5 @@ test("procedural cue schedules and ends one oscillator",()=>{
 });
 test("game movement, visuals and sfx are wired while original touch flight stays",()=>{
  const s=readFileSync(new URL("../app/components/SharedGameLobby.tsx",import.meta.url),"utf8");
- for(const term of ["groundVelocity(","playCue(","setAtmosphere(","gameFlightVerticalSpeed","drawGameMan"]) assert.ok(s.includes(term),term);
+ for(const term of ["approachGroundVelocity(","playCue(","setAtmosphere(","gameFlightVerticalSpeed","drawGameMan"]) assert.ok(s.includes(term),term);
 });
