@@ -55,7 +55,8 @@ export default function HomeMessengerComposer({onAskHudHud,onStartHudHudVoice}:P
    </div>
    <span className="hmcDivider" aria-hidden="true"/>
    <button type="button" className={"hmcShortcut"+(mode==="hudhud"?" isSelected":"")}
-    aria-pressed={mode==="hudhud"} onClick={()=>{setMode("hudhud");input.current?.focus()}}>
+    aria-pressed={mode==="hudhud"} title={mode==="hudhud"?"Tap again to return to Messenger":"Ask HudHud instead of a member"}
+    onClick={()=>{setMode(value=>value==="hudhud"?"message":"hudhud");input.current?.focus()}}>
     ✦ HudHud AI
    </button>
    <Link className="hmcShortcut" href="/quran-library" aria-label="Open Qur’an reader">📖 Qur’an</Link>
