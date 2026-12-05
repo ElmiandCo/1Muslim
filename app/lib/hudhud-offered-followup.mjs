@@ -4,9 +4,10 @@
  * No persistent history, microphone permission changes, or remote actions.
  */
 const privateContext=/\b(?:my|mine|our|ours|private|password|passcode|account|profile|home address|email|phone number|medical|diagnosis|bank|credit card|ssn|social security|secret|confidential)\b/i;
-const hasOffer=/\b(?:would you like|do you want|want me to|shall i|should i|can i show|i can show|if you(?:'d| would)? like|let me know if you|say yes|just say yes)\b/i;
+const hasOffer=/\b(?:would you like|do you want|want me to|shall i|should i|can i show|i can show|if you(?:'d| would)? like|let me know if you|say yes|just say yes|want to see|would it help if i|interested in seeing)\b/i;
 const followupNoun=/\b(?:more|additional|photos?|pictures?|images?|gallery|visuals?|details?|explain|continue|story|deeper|next|examples?)\b/i;
-const pictureNoun=/\b(?:photos?|pictures?|images?|gallery|visuals?)\b/i;
+const pictureNoun=/\b(?:photos?|pictures?|images?|gallery|visuals?|posters?|stills?)\b/i;
+const impliedPhotoOffer=/\b(?:see|show|view|pull up|bring up)\b[\s\S]{0,65}\b(?:more|another|additional|some)\b/i;
 const choiceYes=/^(?:yes|yeah|yep|yup|sure|okay|ok|absolutely|definitely|please do|do it|go ahead|show me|sounds good|i do|of course)(?:\s+(?:please|thanks|thank you|go ahead|do it|show me|show them|i do|now))?$/i;
 const choiceNo=/^(?:no|nope|nah|not now|not yet|no thanks|no thank you|maybe later|never mind|don't|do not|i don't|i do not)(?:\s+(?:please|thanks|thank you|not now|not yet))?$/i;
 const normalize=s=>String(s||"").trim().replace(/^(?:(?:hey|hi)[\s,]+)?hud\s?hud[\s,:]+/i,"").replace(/[.!?,;:]+$/g,"").replace(/\s+/gu," ").trim();
@@ -26,12 +27,12 @@ export function hudHudOfferedFollowup(userQuestion,assistantAnswer,publicPhotoSu
  const answer=String(assistantAnswer||"").trim();
  if(!prior||!answer||privateContext.test(prior))return null;
  const tail=answer.slice(-420);
- const hits=[...tail.matchAll(/\b(?:would you like|do you want|want me to|shall i|should i|can i show|i can show|if you(?:'d| would)? like|let me know if you)\b/gi)];
+ const hits=[...tail.matchAll(/\b(?:would you like|do you want|want me to|shall i|should i|can i show|i can show|if you(?:'d| would)? like|let me know if you|want to see|would it help if i|interested in seeing)\b/gi)];
  const last=hits.at(-1);
  if(!last||last.index===undefined)return null;
  const offer=tail.slice(last.index);
  if(offer.length>290||!hasOffer.test(offer)||!followupNoun.test(offer))return null;
- const photo=pictureNoun.test(offer);
+ const photo=pictureNoun.test(offer)||(impliedPhotoOffer.test(offer)&&Boolean(publicPhotoSubject));
  const subject=String(publicPhotoSubject||"").trim().slice(0,100);
  if(photo&&(!subject||privateContext.test(subject)))return null;
  const query=photo
@@ -47,6 +48,6 @@ export function hudHudResolveOfferedFollowup(pending,utterance,now=Date.now()){
  if(now-pending.askedAt>HUDHUD_FOLLOWUP_TTL_MS||now<pending.askedAt)return {kind:"new-turn"};
  const choice=hudHudChoiceReply(text);
  if(choice==="yes")return {kind:"submit",query:pending.query};
- if(choice==="no")return {kind:"decline",reply:"Okay, no problem. We can leave that for now."};
+ if(choice==="no")return {kind:"decline",reply:"Okay."};
  return {kind:"new-turn"};
 }
