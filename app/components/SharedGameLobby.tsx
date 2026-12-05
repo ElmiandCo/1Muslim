@@ -6,7 +6,7 @@ import LiveHomePreview from "./LiveHomePreview";
 import styles from "./SharedGameLobby.module.css";
 import {HUDHUD_GAME_CONTROL_EVENT,type HudHudGameControl} from "../lib/hudhud-game-intent";
 import {drawGameMan,gameAvatarPose} from "../lib/game-avatar-rig";
-import {drawNabawiLandmark,NABAWI_SOLIDS,NABAWI_CENTER} from "../lib/game-nabawi-landmark";
+import {drawNabawiLandmark,NABAWI_SOLIDS,NABAWI_CENTER,NABAWI_GATES} from "../lib/game-nabawi-landmark";
 import {gameTouchIsSecondTap,gameTouchWasDrag,GAME_TOUCH_HOLD_MS,gameFlightVerticalSpeed} from "../lib/game-touch-flight";
 import {drawJurassic,updateJurassicDinos,jurassicBlocked,jurassicTerrain,JURASSIC_LIMIT,hitJurassicApex} from "./JurassicScene";
 import {FUTURE_BOUNDS,FUTURE_PORTAL,FUTURE_TOWERS,futureSkywayFloor,renderFutureWorld} from "./FutureCityScene";
@@ -1456,12 +1456,43 @@ export default function SharedGameLobby({embedded=false,onSceneReady,onSceneErro
       <circle cx={mapX(0)} cy={mapY(-890)} r="5" fill="#c8c9cc"><title>Mountain tunnels</title></circle>
       {CITY_WAYPOINTS.map(city=><g key={city.name}><circle cx={mapX(city.x)} cy={mapY(city.z)} r="7" fill={city.color} stroke="#fff" strokeWidth="1.5"><title>{city.name} — {city.description}</title></circle><text x={mapX(city.x)} y={mapY(city.z)-11} fill="#fff" stroke="rgba(0,25,26,.85)" strokeWidth="2.5" paintOrder="stroke" textAnchor="middle" fontSize="10" fontWeight="700">{city.name}</text></g>)}
       <circle cx={mapX(0)} cy={mapY(0)} r="4" fill="#f8e0a1"><title>Home / spawn</title></circle>
+      <circle cx={mapX(NABAWI_CENTER.x)} cy={mapY(NABAWI_CENTER.z)} r="5"
+       fill="#a5ffe1" stroke="#fff9d8" strokeWidth="1.2"><title>Masjid an-Nabawi-inspired landmark · Six entrances</title></circle>
       <circle cx={mapX(mapPlayer.x)} cy={mapY(mapPlayer.z)} r="10" fill="rgba(76,255,186,.18)" stroke="#63ffc5" strokeWidth="1.5"/>
       <circle cx={mapX(mapPlayer.x)} cy={mapY(mapPlayer.z)} r="4" fill="#63ffc5"><title>Your current position</title></circle>
       <text x="302" y="18" textAnchor="end" fill="#c6f3e7" fontSize="11">N ↑</text>
     </svg>
     <div style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:11,marginTop:8,color:"#c6f3e7"}}><span>🟢 You · X {Math.round(mapPlayer.x)}, Z {Math.round(mapPlayer.z)}</span><span>Routes are approximate</span></div>
     <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"6px 12px",marginTop:10,fontSize:11}}>{CITY_WAYPOINTS.map(city=><div key={city.name} style={{display:"flex",alignItems:"center",gap:6,minWidth:0}}><span aria-hidden="true" style={{background:city.color,width:9,height:9,borderRadius:"50%",flexShrink:0}}/><span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{city.name} · {Math.round(Math.hypot(city.x-mapPlayer.x,city.z-mapPlayer.z))}m</span></div>)}</div>
+    <section aria-label="Masjid an-Nabawi interpretive in-game gate map"
+     style={{marginTop:12,padding:11,borderRadius:13,background:"rgba(255,255,255,.07)",border:"1px solid #b4e4d344"}}>
+      <strong style={{fontSize:12}}>🕌 Masjid an-Nabawi · Six entrances</strong>
+      <p style={{fontSize:10,color:"#d5e8dc",lineHeight:1.4,margin:"3px 0 8px"}}>
+       Interpretive game-scale schematic, not a surveyed plan or real-world wayfinding.</p>
+      <svg viewBox="0 0 220 185" role="img"
+       aria-label="Schematic: rectangular mosque hall with separate open gate approaches on west, east, north and south"
+       style={{display:"block",width:"100%",maxWidth:260,margin:"0 auto",background:"#123d39",borderRadius:10}}>
+       <rect x="14" y="9" width="192" height="166" rx="4" fill="#e5e6db"/>
+       <rect x="25" y="18" width="170" height="148" fill="#d4ceb3" stroke="#b69e61" strokeWidth="3"/>
+       <rect x="65" y="38" width="90" height="110" fill="#f4f1e8" stroke="#b7ad8a" strokeWidth="2"/>
+       <circle cx="147" cy="122" r="14" fill="#198764" stroke="#dfd49f" strokeWidth="3"/>
+       <text x="147" y="125" fill="#fff" textAnchor="middle" fontSize="8">DOME</text>
+       {NABAWI_GATES.map((gate,i)=>{
+        const gx=14+(gate.x-120)*2.2,gz=9+(gate.z+62)*1.18;
+        return <g key={gate.name}>
+         <circle cx={gx} cy={gz} r="5.3" fill="#04a47b" stroke="#fff" strokeWidth="1.4">
+          <title>{gate.name}</title>
+         </circle>
+         <text x={gx+7} y={gz+3} fontSize="8" fontWeight="800" fill="#17443b">{i+1}</text>
+        </g>;
+       })}
+       <text x="110" y="14" fontSize="10" fill="#345a56" textAnchor="middle">N ↑</text>
+       <text x="110" y="159" fontSize="9" fill="#345a56" textAnchor="middle">Courtyard</text>
+      </svg>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"5px 9px",marginTop:8,fontSize:10}}>
+       {NABAWI_GATES.map((gate,i)=><span key={gate.name}>{i+1}. {gate.name}</span>)}
+      </div>
+     </section>
     <p style={{fontSize:11,margin:"10px 0 0",color:"#d1e9e3",lineHeight:1.5}}>🏟 Arena · ⛰ Mountain tunnels · 🌊 Lake · ✧ Glass skywalk · 🏖 Beach. Explore on foot or fly; this map does not teleport players.</p>
   </aside>}
   {showFlyTutorial&&<div role="status" aria-live="polite" style={{position:"absolute",top:"18%",left:"50%",transform:"translateX(-50%)",width:"min(330px,calc(100% - 40px))",padding:"18px 22px",borderRadius:22,background:"rgba(5,29,28,.48)",backdropFilter:"blur(15px)",WebkitBackdropFilter:"blur(15px)",border:"1px solid rgba(223,207,138,.32)",boxShadow:"0 12px 35px rgba(0,0,0,.18)",color:"#fff",textAlign:"center",zIndex:28,pointerEvents:"none",animation:"fadeOut .55s ease 3.05s forwards"}}><div style={{fontSize:30,marginBottom:5}}>👆 👆 ✋ ✨</div><div style={{fontSize:22,fontWeight:850,letterSpacing:".02em",textShadow:"0 2px 9px rgba(0,0,0,.7)"}}>TAP · TAP · HOLD</div><div style={{fontSize:16,fontWeight:650,marginTop:6,textShadow:"0 2px 8px rgba(0,0,0,.75)"}}>Take off and fly! 🕊️</div></div>}
