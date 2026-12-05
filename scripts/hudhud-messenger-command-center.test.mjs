@@ -123,7 +123,7 @@ test("quiet guidance is text-only and never toggles browser permission, audio or
  assert.match(card,/canShowQuietNudge&&quietNudge!=="none"&&!showInlineVoice/);
  assert.match(card,/role="status" aria-live="polite" aria-atomic="true"/);
  assert.match(card,/setQuietEpoch\(epoch=>epoch\+1\)/);
- assert.match(card,/tapToStartSpeaking\(\)/);
+ assert.match(card,/togglePanelMicrophone\(\)/);\n assert.match(card,/const tapToStartSpeaking=\(\)=>/);
  assert.match(card,/const dockedCommand=editorial&&!allowCardDrag/);
  assert.match(card,/className="shcTierChooser"/);
  const css=read("app/search/hudhud-transparent-command-captions.css");
