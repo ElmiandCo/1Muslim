@@ -229,7 +229,7 @@ export default function SearchHudHudCardStack({
   if(!onMessengerSend)return;
   if(!speakerOn)onSpeakerToggle?.();
   setGameTrialPrompt(false);
-  onMessengerSend("HudHud, my one-minute game preview ended. Can I play again? If you mention supporting One Muslim, please make it completely optional and reassuring.");
+  onMessengerSend("Tell me briefly about optional one-dollar lifetime One Muslim access or donating for the sake of Allah. Please reassure me there is no obligation to contribute.");
  };
  useEffect(()=>{
   const open=()=>openRequestedGame();
