@@ -1346,6 +1346,31 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    }
    const step=hudHudVoiceSlideStep(utterance||words);
    if(step!==null){moveHomeSlide(step);setSearch("");return}
+   // Barge-in uses the same yes/no Search confirmation as ordinary speech.
+   const searchReview=hudHudVoiceSearchReview(utterance||words,pendingSearchReview.current,searchHabit.current);
+   if(searchReview.kind==="clear"){
+    pendingSearchReview.current="";noteSearchChoice("decline");
+    stopAudio();setSearch("");setVisualConfirmation("");setVisualConfirmationChar(-1);
+    showVisualConfirmation("Okay, cleared. What should I search for instead?");
+    return;
+   }
+   if(searchReview.kind==="confirm"){
+    pendingSearchReview.current=searchReview.query;
+    stopAudio();setSearch(searchReview.query);
+    showVisualConfirmation(hudHudSearchReviewPrompt(searchReview.query));
+    return;
+   }
+   if(searchReview.kind==="submit"){
+    if(searchReview.confirmed)noteSearchChoice("confirm");
+    pendingSearchReview.current="";
+    stopAudio();setVisualConfirmation("");setVisualConfirmationChar(-1);
+    setSearch(hudHudVoiceLiveDraft(searchReview.query));
+    triggerSubmitPulse();runQuestion(searchReview.query,"hudhud");
+    return;
+   }
+   if(searchReview.dismissPending){
+    pendingSearchReview.current="";setVisualConfirmation("");setVisualConfirmationChar(-1);
+   }
    if(pendingVisualConfirmation.current){
      const resolved=hudHudVisualConfirmationFollowup(pendingVisualConfirmation.current,utterance||words);
      if(resolved.kind==="await")return;
@@ -1378,6 +1403,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const submit=(e:FormEvent<HTMLFormElement>)=>{
   e.preventDefault();
   if(!search.trim()||thinking)return;
+  // A deliberate green-arrow tap also teaches the preferred Search behavior.
+  if(pendingSearchReview.current){
+   if(search.trim()===pendingSearchReview.current)noteSearchChoice("confirm");
+   pendingSearchReview.current="";
+   setVisualConfirmation("");setVisualConfirmationChar(-1);
+  }
   triggerSubmitPulse();runQuestion(search,"search");
  };
  const awaitingConfirmation=Boolean(hudHudBriefChoice(search));
