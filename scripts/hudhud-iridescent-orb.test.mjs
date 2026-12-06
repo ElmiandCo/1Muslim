@@ -15,12 +15,15 @@ test("Home uses the referenced liquid-glass pearl, not the dark solid planet",()
  assert.doesNotMatch(fallback,/context\.ellipse\(0,0,radius\*\(\.91/);
  assert.match(css,/iridescent glass/);
 });
-test("the user-speaking bird still returns after 500ms without blocking voice",()=>{
- assert.match(gpu,/now-textChangedAt\.current<500/);
- assert.match(fallback,/now-textChangedAt\.current<500/);
- assert.match(gpu,/dt\/1600:-dt\/700/);
- assert.match(fallback,/dt\/1700:-dt\/700/);
- assert.match(gpu,/uEnergy/);
+test("the user-speaking bird returns smoothly after the shared 500ms transcript gate",()=>{
+ const motion=read("app/lib/hudhud-orb-motion.mjs");
+ assert.match(motion,/transcriptAgeMs<500/);
+ assert.match(motion,/mode=fresh\?"user":speaking\?"hudhud"/);
+ assert.match(fallback,/hudHudOrbMotionScene/);
+ assert.match(fallback,/hudHudOrbEase/);
+ assert.match(gpu,/motion\.current/);
+ assert.match(gpu,/uNarrator/);
+ assert.match(gpu,/uUser/);
  assert.match(gpu,/onUnavailable/);
 });
 test("celebration description matches actual behavior and removes visual clutter",()=>{
