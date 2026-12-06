@@ -174,7 +174,7 @@ test("iPhone regression: the large HudHud panel never shows prior blue user word
  const dock=read("app/search/hudhud-messenger-home.css");
  const transparent=read("app/search/hudhud-transparent-command-captions.css");
  assert.match(card,/const userOwnsSpeechStage=Boolean\(interimWords\)/);
- assert.match(card,/Boolean\(interimWords\)\|\|!\(speaking\|\|storyboard\?\.playing\)/);
+ assert.match(card,/Boolean\(speechEchoVisible&&retainedUserWords&&!speaking&&!storyboard\?\.playing\)/);
  assert.match(card,/data-active-speaker=\{userOwnsSpeechStage\?"user":"hudhud"\}/);
  assert.match(card,/const currentSpeakerLabel=userOwnsSpeechStage\?"You":commandCenter\?"HudHud"/);
  assert.match(card,/userOwnsSpeechStage&&<div/);
