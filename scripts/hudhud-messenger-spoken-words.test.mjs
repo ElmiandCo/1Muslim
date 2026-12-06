@@ -61,7 +61,9 @@ test("Home photo controls speaker, blank panel toggles mic, and blue You caption
  assert.match(card,/Microphone not active\. Check browser permission/);
  assert.match(card,/onMicrophone=\{\(\)=>togglePanelMicrophone\(false\)\}/);
  assert.match(card,/onSpeakerToggle=\{onSpeakerToggle\|\|editorial\?togglePhotoSpeaker:undefined\}/);
- assert.match(layer,/staticHomeMedia&&mediaKind==="photo"&&onSpeakerToggle/);
+ // Photo canvas now pauses/resumes the existing spoken presentation.
+ assert.match(layer,/const canvasPlaybackAvailable=Boolean\(staticHomeMedia&&storyboard&&onPause/);
+ assert.match(layer,/if\(toggleCanvasPlayback\(\)\)\{event\.stopPropagation\(\);return;\}/);
  assert.match(css,/\.shcMicTypewriterNotice>span/);
  assert.match(css,/shcMicTypeMessage/);
  assert.match(css,/\.shcInlineSpeechLabel/);
@@ -104,5 +106,5 @@ test("HudHud floating words rise continuously until gone; fade and entrance neve
  assert.match(css,/font:740 clamp\(25px,6\.4vw,48px\)\/1\.21/);
  assert.match(css,/column-gap:\.25em!important;row-gap:\.12em!important/);
  const card=read("app/search/SearchHudHudCardStack.tsx");
- assert.match(card,/Date\.now\(\),3,6200/);
+ assert.match(card,/captionLineBirths\.current,captionNow,3,6200/);
 });
