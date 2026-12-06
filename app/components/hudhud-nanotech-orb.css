@@ -66,3 +66,59 @@
  .hnOrbCanvas{transform:none!important;filter:blur(1px) saturate(1.03)!important;}
  .hnOrbWebGL{display:none!important}
 }
+
+
+/* Functional speech motion: a breathing halo enters when actual recognized
+   words arrive, then releases after the final word. HudHud uses the already
+   measured TTS output energy; neither mode requests microphone permission. */
+.hnOrbStage{background:transparent!important;}
+.hnOrbField{isolation:isolate}
+.hnOrbVoiceRings{position:absolute;inset:5%;z-index:1;pointer-events:none;isolation:isolate}
+.hnOrbVoiceRings i{position:absolute;display:block;inset:5%;border-radius:50%;opacity:0;
+ background:conic-gradient(from 75deg,rgba(90,213,245,.18),rgba(129,106,244,.48),
+ rgba(232,131,236,.38),rgba(106,233,244,.25),rgba(90,213,245,.18));
+ -webkit-mask-image:radial-gradient(circle,transparent 55%,#000 65%,transparent 82%);
+ mask-image:radial-gradient(circle,transparent 55%,#000 65%,transparent 82%);
+ filter:blur(9px);transition:opacity .42s cubic-bezier(.23,.65,.32,1);
+ will-change:transform,opacity}
+.hnOrbVoiceRings i:nth-child(2){inset:2%;animation-delay:-.26s!important}
+.hnOrbVoiceRings i:nth-child(3){inset:-1%;animation-delay:-.5s!important}
+.hnOrbStage[data-voice-mode="user"] .hnOrbVoiceRings i{
+ opacity:calc(var(--hn-user,0)*.68);
+ background:conic-gradient(from 70deg,rgba(113,140,250,.23),rgba(136,84,243,.58),
+ rgba(238,151,246,.47),rgba(80,191,251,.45),rgba(113,140,250,.23));
+ animation:hnUserWave 1.15s cubic-bezier(.38,.12,.64,.95) infinite alternate}
+.hnOrbStage[data-voice-mode="hudhud"] .hnOrbVoiceRings i{
+ opacity:calc(var(--hn-hudhud,0)*.68);
+ background:conic-gradient(from 130deg,rgba(63,216,250,.3),rgba(66,215,236,.6),
+ rgba(252,153,220,.47),rgba(105,177,244,.5),rgba(63,216,250,.3));
+ animation:hnHudWave .93s cubic-bezier(.3,.08,.66,.94) infinite alternate}
+.hnOrbStage[data-voice-mode="processing"] .hnOrbVoiceRings i{
+ opacity:calc(var(--hn-processing,0)*.26);
+ animation:hnThinkingWave 2.2s ease-in-out infinite alternate}
+@keyframes hnUserWave{
+ from{transform:translate3d(0,7px,0) scaleX(.89) scaleY(1.07) rotate(-5deg);filter:blur(11px)}
+ to{transform:translate3d(0,-10px,0) scaleX(1.07) scaleY(.91) rotate(5deg);filter:blur(6px)}
+}
+@keyframes hnHudWave{
+ from{transform:translate3d(0,2px,0) scale(.91) rotate(-7deg);filter:blur(9px)}
+ to{transform:translate3d(0,-2px,0) scale(1.11) rotate(7deg);filter:blur(6px)}
+}
+@keyframes hnThinkingWave{
+ from{transform:scale(.94) rotate(-5deg);filter:blur(13px)}
+ to{transform:scale(1.03) rotate(5deg);filter:blur(9px)}
+}
+/* Keep the Dribbble-like pearl distinct and crisp enough to visibly flow on
+   an actual iPhone. The former 2.3px GPU blur washed the movement out. */
+.hnOrbWebGL{filter:blur(.7px) saturate(1.2) drop-shadow(0 7px 16px rgba(169,192,243,.16))!important;
+ transform:scale(calc(1 + var(--hn-hudhud,0)*.07 + var(--hn-user,0)*.015))!important;
+ transition:opacity .6s ease,transform .11s ease-out!important}
+.hnOrbCanvas{filter:blur(.7px) saturate(1.14)!important;
+ transform:scale(calc(1 + var(--hn-hudhud,0)*.07 + var(--hn-user,0)*.016))!important;
+ transition:opacity .45s ease,transform .11s ease-out!important}
+.hnOrbStage[data-voice-mode="processing"] .hnOrbField::before{opacity:.92}
+@media(prefers-reduced-motion:reduce){
+ .hnOrbVoiceRings{display:none!important}
+ .hnOrbWebGL{display:none!important}
+ .hnOrbCanvas{filter:none!important;transform:none!important}
+}
