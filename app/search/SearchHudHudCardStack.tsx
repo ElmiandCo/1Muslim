@@ -15,7 +15,7 @@ import HudHudMessengerComposer from "./HudHudMessengerComposer";
 import HudHudTapStateIcon from "./HudHudTapStateIcon";
 import HudHudSpeechShelf from "./HudHudSpeechShelf";
 import HudHudInCardGame from "./HudHudInCardGame";
-import {hudHudAdmitGame,HUDHUD_GAME_TRIAL_INVITATION,type HudHudGameAccess} from "../lib/hudhud-game-session";
+import {hudHudAdmitGame,type HudHudGameAccess} from "../lib/hudhud-game-session";
 import HudHudGameControls from "../components/HudHudGameControls";
 import {HUDHUD_GAME_OPEN_EVENT,isHudHudGameLaunchRequest} from "../lib/hudhud-game-intent";
 import {hudHudSpeechReviewNext,type HudHudSpeechEntry,hudHudSpeechPauseLabel,hudHudUnexpiredTopWords} from "../lib/hudhud-command-speech-review";
@@ -218,16 +218,12 @@ export default function SearchHudHudCardStack({
   exitRequestedGame();
  };
  const hearGameInvitation=()=>{
-  // User tap is an intentional sound gesture, not an automatic TTS or mic start.
+  // Route the opt-in tap through the EXISTING HudHud response/voice path.
+  // Never create a parallel browser speech engine or enable microphone.
+  if(!onMessengerSend)return;
+  if(!speakerOn)onSpeakerToggle?.();
   setGameTrialPrompt(false);
-  if(!("speechSynthesis" in window))return;
-  try{
-   window.dispatchEvent(new Event("1muslim:audio-focus"));
-   window.speechSynthesis.cancel();
-   const utterance=new SpeechSynthesisUtterance(HUDHUD_GAME_TRIAL_INVITATION);
-   utterance.rate=.94;utterance.pitch=1;
-   window.speechSynthesis.speak(utterance);
-  }catch{/* No unconsented audio fallback. */}
+  onMessengerSend("HudHud, my one-minute game preview ended. Can I play again? If you mention supporting One Muslim, please make it completely optional and reassuring.");
  };
  useEffect(()=>{
   const open=()=>openRequestedGame();

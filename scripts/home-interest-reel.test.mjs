@@ -84,7 +84,7 @@ test("private interest data remains scoped but Home uses editorial ambient image
  assert.match(stack,/HUDHUD_AESTHETIC_STILLS/);
  assert.doesNotMatch(stack,/useHomeInterestReel\(/);
  assert.match(stack,/if\(!idleMotionActive\)return/);
- assert.match(stack,/idleClipStarted\.current\|\|Date\.now\(\)-shownAt<18000/);
+ assert.match(stack,/if\(elapsed>=30_000\)/);
  assert.match(stack,/prefers-reduced-motion: reduce/);
  assert.match(stack,/onIdlePhotoQuery\(galleryPhoto\.query\)/);
  assert.match(stack,/const basePhotoUrl=displayedPreview\?/);
