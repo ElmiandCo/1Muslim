@@ -38,7 +38,7 @@ export default function HudHudSpectralWaves({bands,hasText,wordCount=0}:{
    <div className={"hswBand hswBand-"+frequency} key={frequency}
     style={{"--hsw-level":loud?bands[frequency]:0,"--hsw-index":i} as CSSProperties}>
     {Array.from({length:9},(_,n)=><i key={n}
-      style={{"--hsw-n":n} as CSSProperties}/>)}
+      style={{"--hsw-n":n,"--hsw-falloff":(1-Math.abs(n-4)*.12).toFixed(2)} as CSSProperties}/>)}
    </div>)}
  </div>;
 }
