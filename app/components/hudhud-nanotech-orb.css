@@ -8,3 +8,12 @@
 @keyframes hnOrbReveal{from{opacity:0;transform:translate3d(0,24px,0) scale(.87);filter:blur(13px)}to{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}}
 @keyframes hnEmojiPop{0%{opacity:0;transform:translate3d(0,38px,0) scale(.2) rotate(-12deg)}20%{opacity:.9;transform:translate3d(0,-7px,0) scale(1.1)}45%{opacity:.85;transform:translate3d(0,-15px,0) scale(1)}85%{opacity:.8;transform:translate3d(0,-19px,0) scale(.95)}100%{opacity:0;transform:translate3d(0,-28px,0) scale(.75)}}
 @media(prefers-reduced-motion:reduce){.hnOrbField{animation:none;opacity:1}.hnOrbReactions span{animation:none;opacity:0}.hnOrbCanvas{filter:none!important}}
+
+
+/* The exact small HudHud logo becomes the bird's transparent core.
+   Holographic particles remain independent and orbit in front of it. */
+.hnOrbField{perspective:780px;transform-style:preserve-3d}
+.hnOrbCanvas{filter:drop-shadow(0 4px calc(19px + var(--hn-sound,0)*27px) rgba(102,117,242,.21));transform:scale(calc(1 + var(--hn-sound,0)*.07));transition:filter .13s linear,transform .14s ease-out}
+.hnOrbBird{position:absolute;z-index:3;pointer-events:none;user-select:none;left:30%;top:22%;width:41%;height:53%;object-fit:contain;opacity:0;transform-origin:50% 50%;-webkit-backface-visibility:hidden;backface-visibility:hidden;will-change:transform,opacity;filter:drop-shadow(0 2px 14px rgba(109,90,208,.3)) drop-shadow(0 5px 28px rgba(106,184,241,.28));mask-image:radial-gradient(ellipse 73% 74% at 50% 50%,#000 57%,transparent 100%)}
+.hnOrbField::before{content:"";position:absolute;inset:16%;z-index:0;border-radius:50%;background:radial-gradient(circle at 30% 25%,rgba(239,248,255,.85),rgba(101,135,255,.15) 35%,rgba(70,47,178,.04) 61%,transparent 76%);filter:blur(17px);transform:translateY(12px);pointer-events:none}
+@media(prefers-reduced-motion:reduce){.hnOrbBird{will-change:auto;transform:none!important}.hnOrbCanvas{transition:none;transform:none!important}}
