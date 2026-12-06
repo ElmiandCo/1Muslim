@@ -237,6 +237,19 @@
   box-shadow:0 5px 12px rgba(45,57,96,.09)!important;
  }
 }
+/* The existing composer remains in the same row; native emoji glyphs in
+ * the draft field get a subtle inset paper surface, not a fake emoji picker. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcMessengerInput{
+ background:linear-gradient(180deg,#f4f7fa,#f0f4f7)!important;
+ border:1px solid rgba(65,104,137,.075)!important;
+ box-shadow:inset 0 1px 2px rgba(34,61,80,.035)!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcMessengerActionChoices .shcMessengerAction{
+ min-height:36px!important;
+ background:linear-gradient(155deg,#f7f5ff,#eceafa)!important;
+}
 .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
  .shcMessengerReactionChoices button:active{
  transform:scale(.94)!important;
@@ -259,6 +272,14 @@
  .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
   .shcMessengerActionChoices .shcMessengerAction{
   transition:none!important;transform:none!important;
+ }
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+  .shcMessengerReactionChoices button:is(:hover,:active),
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+  .shcMessengerActionChoices .shcMessengerAction:hover{
+  transform:none!important;transition:none!important;
  }
 }
 @media(forced-colors:active){
