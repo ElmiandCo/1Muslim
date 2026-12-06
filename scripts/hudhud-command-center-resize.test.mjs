@@ -67,7 +67,7 @@ test("pointer and keyboard gestures resize only the text, with stable touch beha
   "onPointerCancel={resizeCancel}","onLostPointerCapture",
   "onKeyDown={resizeKey}","ArrowDown","ArrowUp","Home","End",
   "toggleCommandHeight","aria-describedby=\"shcCommandResizeHint\"",
-  "aria-label=\"Resize HudHud; drag down for more words\""
+  "aria-label=\"Expand or collapse HudHud words; drag to resize\""
  ])assert.ok(home.includes(marker),marker);
  assert.match(css,/touch-action:none!important/);
  assert.match(css,/pointer-events:auto!important/);

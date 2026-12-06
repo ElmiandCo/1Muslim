@@ -168,7 +168,8 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
    // Display only the verified short topic in the original search bar.
    // The entire recognized conversation is sent separately to HudHud.
    setEndedRequestId(null);
-   if(kind!=="chat")onVoiceQuestion?.("");
+   // Leave the final corrected phrase in Search while HudHud answers.
+   onVoiceQuestion?.((topic||text).slice(0,900));
    setVoiceRequest({text,topic:kind==="chat"?undefined:topic,
     id:++voiceSequence.current,origin:requestId,kind:kind==="chat"?"chat":"search"});
   },

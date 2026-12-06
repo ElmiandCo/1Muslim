@@ -28,7 +28,7 @@ test("user and HudHud speakers show distinct color/alignment and word-fade behav
  assert.match(jsx,/data-messenger-speaker="hudhud"/);
  assert.match(jsx,/className="shcMessengerWord shcUserTopWord"/);
  assert.match(jsx,/aria-label=\{liveUserWordsText\}/);
- assert.match(jsx,/const userOwnsSpeechStage=Boolean\(interimWords\)/);
+ assert.match(jsx,/const liveUserSpeaking=commandCenter&&Boolean\(interimWords\)/);
  assert.match(jsx,/hudHudUnexpiredTopWords\(userWordTrail,topWordFirstSeen.current,now\)/);
  assert.match(jsx,/aria-hidden="true"\>\{word\.text\}/);
  assert.match(css,/background:rgba\(35,137,221,\.075\)!important/);
@@ -173,7 +173,7 @@ test("iPhone regression: the large HudHud panel never shows prior blue user word
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const dock=read("app/search/hudhud-messenger-home.css");
  const transparent=read("app/search/hudhud-transparent-command-captions.css");
- assert.match(card,/const userOwnsSpeechStage=Boolean\(interimWords\)/);
+ assert.match(card,/const liveUserSpeaking=commandCenter&&Boolean\(interimWords\)/);
  assert.match(card,/Boolean\(speechEchoVisible&&retainedUserWords&&!speaking&&!storyboard\?\.playing\)/);
  assert.match(card,/data-active-speaker=\{userOwnsSpeechStage\?"user":"hudhud"\}/);
  assert.match(card,/const currentSpeakerLabel=userOwnsSpeechStage\?"You":commandCenter\?"HudHud"/);

@@ -22,7 +22,7 @@ test("original live speech controls mount once beneath actual membership pricing
 });
 test("user and HudHud voices occupy independent colored lanes and reuse live words",()=>{
  assert.match(home,/const retainedUserWords=heardText\.trim\(\)/);
- assert.match(home,/!commandCenter&&showInlineVoice&&liveTopWords.length>0&&<div className="shcInlineSpeech shcSpeakerUser"/);
+ assert.match(home,/liveUserSpeaking\|\|\(!commandCenter&&showInlineVoice&&liveTopWords.length>0\)/);
  assert.match(home,/\{showingOffer\?/);
  assert.match(home,/\{renderedCaptionWords\.map\(/);
  assert.match(home,/shcLiveWord/);

@@ -405,3 +405,14 @@
    animation:none!important;opacity:1!important;
   }
 }
+
+/* Only user-directed resize animates; word changes never resize the dock. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-command-resizing="false"]{
+ transition:height .68s cubic-bezier(.2,.8,.22,1)!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-command-resizing="true"]{
+ transition:none!important;
+}
+@media(prefers-reduced-motion:reduce){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock{transition:none!important}
+}

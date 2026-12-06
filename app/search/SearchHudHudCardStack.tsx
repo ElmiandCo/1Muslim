@@ -399,7 +399,7 @@ export default function SearchHudHudCardStack({
  const resizeGesture=useRef<{id:number;y:number;height:number;moved:boolean}|null>(null);
  const resizeMax=()=>typeof window==="undefined"?510:Math.max(310,Math.min(510,Math.floor(window.innerHeight*.68)));
  const clampResize=(height:number)=>Math.max(175,Math.min(resizeMax(),Math.round(height)));
- const toggleCommandHeight=()=>{commandHeightManuallySet.current=true;setCommandHeight(old=>old>=305?COMMAND_HEIGHT_DEFAULT:clampResize(365))};
+ const toggleCommandHeight=()=>{commandHeightManuallySet.current=true;setCommandHeight(old=>old>=390?COMMAND_HEIGHT_DEFAULT:resizeMax())};
  const resizeStart=(event:ReactPointerEvent<HTMLButtonElement>)=>{
   if(event.button!==0&&event.pointerType==="mouse")return;
   event.preventDefault();event.stopPropagation();
@@ -1018,7 +1018,17 @@ export default function SearchHudHudCardStack({
  // Display the first ASR update immediately, before any post-paint effect.
  const displayedUserWords=interimWords?userWordTrail:liveTopWords;
  const liveUserWordsText=displayedUserWords.map(word=>word.text).join(" ");
- const userOwnsSpeechStage=Boolean(interimWords)||
+ // Preserve the iPhone stale-caption watchdog without delaying FIRST speech.
+ const [liveSpeechFresh,setLiveSpeechFresh]=useState(true);
+ useEffect(()=>{
+  if(!interimWords){setLiveSpeechFresh(true);return}
+  setLiveSpeechFresh(true);
+  const watchdog=window.setTimeout(()=>setLiveSpeechFresh(false),4400);
+  return()=>window.clearTimeout(watchdog);
+ },[interimWords]);
+ const liveUserSpeaking=commandCenter&&Boolean(interimWords)&&liveSpeechFresh;
+ const userOwnsSpeechStage=liveUserSpeaking||
+  Boolean(interimWords&&!commandCenter)||
   Boolean(speechEchoVisible&&retainedUserWords&&!speaking&&!storyboard?.playing);
  const currentSpeakerLabel=userOwnsSpeechStage?"You":commandCenter?"HudHud":"Explore memberships";
  // Interim ASR is never a new chat bubble. Only a complete recognized turn
@@ -1037,7 +1047,8 @@ export default function SearchHudHudCardStack({
   !preparing&&!showingOffer&&!errorMessage.trim());
  const captionFinished=Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking);
  // If muted, show genuine current HudHud words as TEXT (no fake TTS timing).
- const silentHudHudText=Boolean(liveCaption&&!speakerOn&&!speaking);
+ const silentHudHudText=Boolean(liveCaption&&
+  (!speakerOn||(!speaking&&!voicePending)));
   // Freeze the genuine TTS position on completion; ending never reveals
   // previously unheard words just to fill the panel.
   if(captionOwner.current.line!==line||captionOwner.current.scene!==sceneIndex){
@@ -1555,7 +1566,7 @@ export default function SearchHudHudCardStack({
       listening={listening}
      />}
      {commandResizable&&<button type="button" className="shcCommandResizeHandle"
-      aria-label="Resize HudHud; drag down for more words"
+      aria-label="Expand or collapse HudHud words; drag to resize" aria-expanded={commandHeight>=390}
       aria-describedby="shcCommandResizeHint"
       title="Drag down to expand · tap to toggle · arrow keys to resize"
       onPointerDown={resizeStart} onPointerMove={resizeMove}
@@ -1563,7 +1574,7 @@ export default function SearchHudHudCardStack({
       onLostPointerCapture={()=>{resizeGesture.current=null;setCommandResizing(false)}}
       onClick={event=>{event.stopPropagation();if(event.detail===0)toggleCommandHeight()}}
       onKeyDown={resizeKey}>
-       <span aria-hidden="true" className="shcResizeDownArrow">↓</span>
+       <span aria-hidden="true" className="shcResizeDownArrow">{commandHeight>=390?"↑":"↓"}</span>
      </button>}
      {commandResizable&&<span id="shcCommandResizeHint" className="shcCommandResizeSr">
        Drag the lower-right handle down to expand; use arrow keys or tap to toggle.

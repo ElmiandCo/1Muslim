@@ -63,6 +63,8 @@ jobs:
           scripts/hudhud-living-orb-helix.test.mjs
           scripts/hudhud-calm-home-20261205.test.mjs
           scripts/hudhud-curated-muslim-photos.test.mjs
+      - name: HudHud live voice transcription and premium typography regression
+        run: node --experimental-strip-types --test scripts/hudhud-voice-instant-search-20261205.test.mjs
       - name: TypeScript validation
         run: npx tsc --noEmit
       - name: Production build

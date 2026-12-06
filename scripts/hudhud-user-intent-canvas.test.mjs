@@ -121,7 +121,7 @@ test("on landing, the first interim user words own the exact editorial typograph
  const canvas=read("app/search/hudhud-user-intent-canvas.css");
  assert.match(card,/const interimWords=liveTranscript\.trim\(\)/);
  assert.match(card,/const displayedUserWords=interimWords\?userWordTrail:liveTopWords/);
- assert.match(card,/const userOwnsSpeechStage=Boolean\(interimWords\)/);
+ assert.match(card,/const liveUserSpeaking=commandCenter&&Boolean\(interimWords\)/);
  assert.match(card,/userOwnsSpeechStage&&<div className="shcInlineSpeech shcSpeakerUser shcUserTopSpeech"/);
  assert.match(card,/HudHudUserIntentCanvas text=\{inlineVoiceText\}/);
  assert.match(card,/active=\{Boolean\(interimWords\)\|\|speechEchoVisible\}/);
