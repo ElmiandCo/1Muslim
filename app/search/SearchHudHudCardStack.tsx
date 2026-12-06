@@ -64,6 +64,8 @@ import {UnsplashPhotoCredit,trackUnsplashPhotoSelection} from "../components/Uns
 import {hudHudPillarCard} from "../lib/hudhud-pillar-card";
 import {useHudHudCardPositions} from "../components/useHudHudCardPositions";
 import HudHudUserIntentCanvas from "./HudHudUserIntentCanvas";
+import HudHudNumberedBeat,{HudHudPresentationOrb} from "./HudHudNumberedBeat";
+import {hudHudSpokenListCue} from "../lib/hudhud-spoken-list-cue.mjs";
 import "./search-magnetic-home.css";
 import "./hudhud-tap-confirmation.css";
 import "./search-fixed-home-media.css";
@@ -87,6 +89,7 @@ import "./search-hudhud-voice-yield.css";
 import "./hudhud-user-intent-canvas.css";
 import "./hudhud-mic-waterbed.css";
 import "./hudhud-calm-game.css";
+import "./hudhud-extended-spoken-3d-beats.css";
 
 type Props={
   line?:HudHudLine|null;
@@ -732,6 +735,8 @@ export default function SearchHudHudCardStack({
  useEffect(()=>{setGalleryPage(0);setPromotedPhoto(null)},[question,line]);
  const sceneIndex=storyboard&&hasReply?Math.max(0,Math.min(storyboard.sceneIndex,scenes.length-1)):-1;
  const scene=sceneIndex>=0?scenes[sceneIndex]:null;
+ // Only actual spoken numbered/bulleted passages get a matching 3D beat.
+ const spokenBeat=scene?hudHudSpokenListCue(scene.narration,scene.kind):null;
  // Source-verified Qur’an: keep the original Arabic in the top media stage
  // and move its EXACT English translation to the existing HudHud speech dock.
  const activeHomeVerse=editorial&&!allowCardDrag&&hasReply&&!requestedVerseKey&&scene?.kind==="verse"?scene.verse:null;
@@ -1067,7 +1072,7 @@ export default function SearchHudHudCardStack({
   const captionPhrase=useMemo(()=>hudHudTwoWordCaption(displayNarration,spokenWordProgress,captionFinished),
   [displayNarration,spokenWordProgress,captionFinished]);
   const floatingSpokenWords=liveCaption?hudHudMessengerSpokenWords(
-   displayNarration,spokenWordProgress,captionWordBirths.current,Date.now(),9,4000):[];
+   displayNarration,spokenWordProgress,captionWordBirths.current,Date.now(),9,6200):[];
   // Reap faded words without changing the narration clock, mic or media director.
   useEffect(()=>{
    if(!liveCaption)return;
@@ -1681,9 +1686,9 @@ export default function SearchHudHudCardStack({
         alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}</>:
       resetFading?<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}
        alt="" aria-hidden="true" referrerPolicy="no-referrer"/>:
-      hasReply?<div className="shcPhotoFallback shcSourceUnavailable" role={pillarCard?"group":"status"}
-       aria-label={pillarCard?"HudHud educational title card":"No matching source image for this point"}>
-        {pillarCard?<HudHudPillarStage card={pillarCard}/>:<span>No matching source image available</span>}
+      hasReply?<div className="shcPhotoFallback shcSourceUnavailable" role="group"
+       aria-label={pillarCard?"HudHud educational title card":"HudHud animated orb until a verified image is available"}>
+        {pillarCard?<HudHudPillarStage card={pillarCard}/>:null}
        </div>:
       <div className="shcPhotoFallback shcBirdFallback" aria-label="HudHud visual companion">
        <img src="/assets/hudhud-logo.PNG" alt="HudHud white bird with purple accent" loading="eager"/>
@@ -1714,6 +1719,12 @@ export default function SearchHudHudCardStack({
       {!requestedVerseKey&&galleryPage===0&&(displayedPreview||(hasReply?creditedHeroPhoto:galleryPhoto))?.photographerUrl?
        <UnsplashPhotoCredit photo={displayedPreview||(hasReply?creditedHeroPhoto:galleryPhoto)} overlay/>:
        !requestedVerseKey&&galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
+     {/* Keep the layered orb mounted; ease it away when sourced media arrives. */}
+     <HudHudPresentationOrb visible={Boolean(hasReply&&!imageUrl&&!pillarCard&&!selectedGallery.length&&!requestedVerseKey)}/>
+     {/* Source-exact list markers get one 3.8s rising white / 3D numbered beat. */}
+     {spokenBeat&&hasReply&&presentationVisible&&!directionMode&&!requestedVerseKey&&gamePhase==="off"&&
+      <HudHudNumberedBeat key={sceneIndex+":"+spokenBeat.order} cue={spokenBeat}
+       hasPhoto={Boolean(imageUrl||selectedGallery.length)}/>}
      {gamePhase!=="off"&&<HudHudInCardGame phase={gamePhase} access={gameAccess} onTrialEnd={finishGameTrial}/>}
      {allowCardDrag&&isAnswerMode&&pageCount>1&&<div className="shcGalleryControls">
        <div className="shcGalleryDots" aria-hidden="true">{Array.from({length:pageCount},(_,index)=><i key={index} className={galleryPage===index?"isActive":""}/>)}</div>
