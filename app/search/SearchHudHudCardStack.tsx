@@ -89,6 +89,7 @@ import "./search-hudhud-voice-yield.css";
 import "./hudhud-user-intent-canvas.css";
 import "./hudhud-mic-waterbed.css";
 import "./hudhud-calm-game.css";
+import "./hudhud-voice-magnetic-upgrade.css";
 
 type Props={
   line?:HudHudLine|null;
