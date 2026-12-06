@@ -1728,7 +1728,7 @@ export default function SearchHudHudCardStack({
        <UnsplashPhotoCredit photo={displayedPreview||(hasReply?creditedHeroPhoto:galleryPhoto)} overlay/>:
        !requestedVerseKey&&galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
      {/* Keep the layered orb mounted; ease it away when sourced media arrives. */}
-     <HudHudPresentationOrb visible={Boolean(!editorial&&hasReply&&!imageUrl&&!pillarCard&&!selectedGallery.length&&!requestedVerseKey)}/>
+     <HudHudPresentationOrb visible={Boolean(hasReply&&!imageUrl&&!pillarCard&&!selectedGallery.length&&!requestedVerseKey)}/>
      {/* Source-exact list markers get one 3.8s rising white / 3D numbered beat. */}
      {spokenBeat&&hasReply&&presentationVisible&&!directionMode&&!requestedVerseKey&&gamePhase==="off"&&
       <HudHudNumberedBeat key={sceneIndex+":"+spokenBeat.order} cue={spokenBeat}
