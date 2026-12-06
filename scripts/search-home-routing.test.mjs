@@ -491,8 +491,9 @@ test("member Home shows one Say anything menu and retains the live green pause b
  assert.match(home,/className="smhListening smhListenControl" type="button" onClick=\{toggleMic\}/);
  assert.match(home,/aria-label="Pause HudHud microphone listening"/);
  assert.doesNotMatch(home,/<button className="smhResumeListening"|SearchHudHudIdleHint/);
- assert.match(home,/className="smhMicGuidance" role="status" aria-live="polite"/);
- assert.match(home,/Enable microphone to speak from the Say anything menu/);
+ assert.match(home,/className="smhMicGuidance"/);
+  assert.match(home,/onClick=\{ensureMicListening\}/);
+ assert.match(home,/Yes, enable HudHud microphone/);
  assert.match(home,/className="smhHeaderSpeaker"/);
  assert.match(home,/onClick=\{toggleVoice\}/);
  assert.match(css,/\.smhListeningControls\{/);
