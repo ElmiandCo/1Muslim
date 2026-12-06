@@ -20,7 +20,7 @@ test("tapping the actual upper Home photo toggles the existing audio timeline, n
 test("pause is immediate; on-photo visual feedback fades out smoothly within one second",()=>{
  const layer=read("app/components/HudHudLayeredPresentation.tsx");
  const css=read("app/components/hudhud-photo-canvas-playback.css");
- assert.match(layer,/showCanvasTransportSignal\(signal:"pause"\|"play"\)/);
+ assert.match(layer,/const showCanvasTransportSignal=\(signal:"pause"\|"play"\)/);
  assert.match(layer,/\},950\)/);
  assert.match(css,/@keyframes hldCanvasPlaybackSignal/);
  assert.match(css,/animation:hldCanvasPlaybackSignal 950ms/);
