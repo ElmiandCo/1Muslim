@@ -22,6 +22,7 @@ import {hudHudLanguageCommand,hudHudLanguageAck,hudHudRecognitionLang,setHudHudL
 import {hudHudVoiceFloorAction,hudHudAdaptiveSubmitPauseMs,hudHudSpokenSentenceEnded} from "../lib/hudhud-natural-voice-guidance";
 import {hudHudMeaningfulInterim,hudHudListeningCue} from "../lib/hudhud-listening-yield";
 import {hudHudSmartSpeechPlan} from "../lib/hudhud-smart-speech.mjs";
+import {hudHudVoiceLiveDraft,hudHudVoiceMergeRestart,hudHudVoiceSettledPlan} from "../lib/hudhud-voice-live-draft.mjs";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import SearchFeatureRails from "./SearchFeatureRails";
@@ -1036,7 +1037,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      showVisualConfirmation(proposed.prompt);
      return; // Wait for explicit Yes, no automatic image request.
     }
-    const smart=hudHudSmartSpeechPlan(raw);
+    const smart=hudHudVoiceSettledPlan(raw);
     const decision=hudHudSpeechDecision(raw);
     if(smart.kind==="wait"&&decision.kind!=="end"&&decision.kind!=="pause"&&decision.kind!=="slide"){
      unfinishedVoice.current=raw;
@@ -1044,7 +1045,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     }
     unfinishedVoice.current="";
     setLiveTranscript("");speechTranscribing.current=false;
-    if(decision.kind==="idle")return;
+    if(decision.kind==="idle"&&!smart.autoSubmit)return;
     pendingRecognizedDraft="";
     if(decision.kind==="end"){
      stopAudio();setLiveTranscript("");setSearch("");
@@ -1064,7 +1065,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     const mode=smart.autoSubmit?(smart.kind==="chat"?"chat":"hudhud"):
      decision.kind==="chat"?"chat":"hudhud";
     const topic=mode==="chat"?"":smart.topic;
-    setSearch(topic);
+    setSearch(hudHudVoiceLiveDraft(question));
     if(speechActive.current&&hudHudVoiceFloorAction(raw)==="finish-sentence"){
      queuedVoiceTurn.current={question,mode};return;
     }
@@ -1078,7 +1079,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     const snapshot=spoken.trim();
     if(!snapshot)return;
     unfinishedVoice.current=snapshot;
-    const plan=hudHudSmartSpeechPlan(snapshot);
+    const plan=hudHudVoiceSettledPlan(snapshot);
     if(!plan.autoSubmit&&!(pendingAssistantOffer.current&&hudHudChoiceReply(snapshot)))return;
     if(dictationSilence.current)clearTimeout(dictationSilence.current);
     dictationSilence.current=setTimeout(()=>{
@@ -1101,15 +1102,14 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     if(!total||consumed===total)return;
     const fresh=total.startsWith(consumed)?total.slice(consumed.length).trim():total;
     if(!fresh||hudHudSoundsLikeOwnVoice(fresh,lastSpokenText.current||""))return;
-    spoken=normalizeSpokenHudHudQuestion(carried?carried+" "+fresh:fresh);
+    spoken=normalizeSpokenHudHudQuestion(hudHudVoiceMergeRestart(carried,fresh));
     landingVoiceInterrupted.current=true;
     speechTranscribing.current=true;setLiveTranscript(spoken);
     if(speechActive.current)yieldVoiceForUser(spoken);
     const smartInterim=hudHudSmartSpeechPlan(spoken);
-    // Corrected interim words enter the existing keyboard as a TOPIC,
-    // while the full in-progress voice context stays in memory.
-    const correctedPreview=smartInterim.autoSubmit&&smartInterim.kind==="search"&&!pendingVisualConfirmation.current&&!hudHudVisualConfirmationProposal(spoken)?
-     smartInterim.topic:"";
+    // Render the actual corrected words in the existing expanding Search pill.
+    // No network request happens here; silence/intent still controls commit.
+    const correctedPreview=hudHudVoiceLiveDraft(smartInterim.context||spoken);
     setSearch(correctedPreview);
     if(allFinal&&hudHudLanguageCommand(spoken)){consumed=total;finishRecognized();spoken="";return;}
     const decision=hudHudSpeechDecision(normalizeSpokenHudHudQuestion(fresh));
@@ -1131,13 +1131,13 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     }
     const visualTurn=Boolean(pendingVisualConfirmation.current)||Boolean(hudHudVisualConfirmationProposal(spoken));
     const offerTurn=Boolean(pendingAssistantOffer.current&&hudHudChoiceReply(spoken));
-     if(decision.kind==="idle"&&!visualTurn&&!offerTurn)return;
+     if(decision.kind==="idle"&&!visualTurn&&!offerTurn&&!hudHudVoiceSettledPlan(spoken).autoSubmit)return;
      // Do not speak filler while the person is formulating a long request.
     // Listening and topic classification are silent, including the intro.
     // Final speech recognition often means a clause, not the whole thought.
     // There is no rec.stop(): the next utterance reuses the same session.
     const snapshot=total;
-    const plan=hudHudSmartSpeechPlan(spoken);
+    const plan=hudHudVoiceSettledPlan(spoken);
     if(!plan.autoSubmit&&!visualTurn&&!offerTurn)return; // Except a reply to HudHud’s explicit question.
     dictationSilence.current=setTimeout(()=>{
      if(recognition.current!==rec||snapshot===consumed)return;
