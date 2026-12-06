@@ -3,6 +3,7 @@
 import {useEffect,useRef} from "react";
 import type {PointerEvent as ReactPointerEvent} from "react";
 import "./hudhud-nanotech-orb.css";
+import HudHudNanoWebGL from "./HudHudNanoWebGL";
 
 type Particle={x:number;y:number;z:number;vx:number;vy:number;vz:number;ox:number;oy:number;oz:number;bx:number;by:number;bz:number;size:number;phase:number;layer:number};
 export type HudHudNanoOrbProps={
@@ -49,6 +50,7 @@ export default function HudHudNanoOrb({
  hasSearchText=false,reactions=[],className=""
 }:HudHudNanoOrbProps){
  const canvasRef=useRef<HTMLCanvasElement>(null);
+ const gpuReadyRef=useRef(false);
  const birdRef=useRef<HTMLImageElement>(null);
  const fieldRef=useRef<HTMLDivElement>(null);
  const props=useRef({listening,userSpeaking,transcript,soundLevel,speaking,processing,hasSearchText});
@@ -96,7 +98,7 @@ export default function HudHudNanoOrb({
   const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(resize):null;
   observer?.observe(canvas);resize();
   const render=(now:number)=>{
-   if(!alive||!context)return;
+   if(!alive||!context||gpuReadyRef.current)return;
    const dt=Math.min(40,Math.max(0,now-last));last=now;
    const state=props.current;
    const freshWords=state.userSpeaking&&
@@ -201,6 +203,11 @@ export default function HudHudNanoOrb({
     <div className="hnOrbReactions" aria-hidden="true">{reactions.slice(0,3).map((emoji,index)=>
      <span key={index} style={{"--hn-emoji-index":index} as React.CSSProperties}>{emoji}</span>)}</div>
     <canvas ref={canvasRef} className="hnOrbCanvas" role="img" aria-label="HudHud magnetic light orb. While words arrive, its particles briefly form HudHud's recognizable bird, then return to an orb after half a second without new words."/>
+    <HudHudNanoWebGL activity={props} textChangedAt={textChangedAt} magneticField={field}
+     birdRef={birdRef} onReady={()=>{
+      gpuReadyRef.current=true;
+      if(canvasRef.current)canvasRef.current.style.opacity="0";
+     }}/>
     <img ref={birdRef} className="hnOrbBird" src="/assets/hudhud-logo.PNG"
      alt="" aria-hidden="true" draggable={false}/>
    </div>
