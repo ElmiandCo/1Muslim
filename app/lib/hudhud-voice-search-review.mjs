@@ -31,8 +31,11 @@ export function hudHudSearchPreferenceRecord(storage,memberId,choice){
  const next={confirmations:clamp(pref.confirmations+(choice==="confirm"?1:0)),
   declines:clamp(pref.declines+(choice==="decline"?1:0))};
  if(!storage||!memberId)return next;
- try{if(storage.getItem("1muslim:hudhud:learn-search")!=="off")
-  storage.setItem(PREF_PREFIX+memberId,JSON.stringify(next))}catch{}
+ try{
+  // An explicit opt-out disables learning even for this browser session.
+  if(storage.getItem("1muslim:hudhud:learn-search")==="off")return pref;
+  storage.setItem(PREF_PREFIX+memberId,JSON.stringify(next));
+ }catch{}
  return next;
 }
 export function hudHudVoiceSearchReview(raw,pendingQuery="",preference={confirmations:0,declines:0}){
