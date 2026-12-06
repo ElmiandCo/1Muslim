@@ -15,7 +15,8 @@ test("the entire existing HudHud Command Center activates the same mic from a ta
  assert.match(card,/target\.closest\("button,a,input,textarea,select,summary,\[contenteditable=true\],\.shcSpeechHistory,\.shcSpeechShelf,\.shcCommandResizeHandle"\)/);
  assert.match(card,/event\.key==="Enter"\|\|event\.key===" "/);
  assert.match(member,/onCommandCenterTap=\{ensureMicListening\}/);
- assert.match(member,/const ensureMicListening=\(\)=>\{/);\n assert.match(member,/if\(listening\)return;/);
+ assert.match(member,/const ensureMicListening=\(\)=>\{/);
+ assert.match(member,/if\(listening\)return;/);
  assert.match(member,/const startRecognition=\(fromTap=false\)=>/);
  assert.match(member,/startRecognition\(true\)/);
  assert.match(member,/\(!fromTap&&paused\)/); // Explicit user tap resumes a previously paused mic.
@@ -66,7 +67,8 @@ test("all Command Center taps only re-arm recognition and do not claim mic befor
  const css=read("app/search/search-hudhud-cards.css");
  assert.match(card,/const firstCanvasTap=useRef\(true\)/);
  assert.match(card,/if\(listening\)\{announceMic\("Mic on"\);return/);
- assert.match(card,/expectedMicState\.current=true/);\n assert.match(card,/pulseMicCanvas\(\);playMicClick\(\)/);
+ assert.match(card,/expectedMicState\.current=true/);
+ assert.match(card,/pulseMicCanvas\(\);playMicClick\(\)/);
  assert.match(card,/>Tap here to talk<\/p>/);
  assert.match(card,/pulseMicCanvas\(\)/);
  assert.match(css,/@keyframes shcMicCanvasBounce/);
