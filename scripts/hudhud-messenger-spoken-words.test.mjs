@@ -106,5 +106,5 @@ test("HudHud floating words rise continuously until gone; fade and entrance neve
  assert.match(css,/font:740 clamp\(25px,6\.4vw,48px\)\/1\.21/);
  assert.match(css,/column-gap:\.25em!important;row-gap:\.12em!important/);
  const card=read("app/search/SearchHudHudCardStack.tsx");
- assert.match(card,/Date\.now\(\),3,6200/);
+ assert.match(card,/captionLineBirths\.current,captionNow,3,6200/);
 });
