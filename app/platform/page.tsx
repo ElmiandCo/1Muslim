@@ -5,18 +5,18 @@ import styles from "./platform.module.css";
 const origin="https://1muslim.live";
 
 export const metadata:Metadata={
- title:"1Muslim | Full Muslim Social Network, Messenger, Live & HudHud AI",
- description:"1Muslim is a full-featured Muslim social network with posts, short videos, Messenger, notifications, Live, profiles, Qur'an progress, XP rewards and HudHud, a Muslim-Inspired AI Companion.",
+ title:"1Muslim.Live | AI-Powered Muslim Social Media Platform",
+ description:"1Muslim.Live is an AI-powered Muslim social media platform connecting profiles, creators, posts, videos, Messenger and Live with HudHud AI, Qur'an learning and community tools.",
  alternates:{canonical:"/platform"},
  openGraph:{
-  title:"1Muslim — More Than a Community. A Real Muslim Social Network.",
-  description:"Full Muslim social media: profiles, TikTok-style posting, Messenger, followers, notifications, live broadcasts, Qur'an tracking, XP rewards and OpenAI-powered HudHud AI. Join with Shahada-centered onboarding.",
-  url:origin+"/platform",siteName:"1Muslim",type:"website",locale:"en_US"
+  title:"1Muslim.Live — Muslim Social Media, Powered by AI",
+  description:"Muslim social media built for the Ummah: profiles, creators, posts, videos, messaging, live broadcasts, Qur'an progress and HudHud AI in one platform.",
+  url:origin+"/platform",siteName:"1Muslim.Live",type:"website",locale:"en_US"
  },
  twitter:{
   card:"summary",
-  title:"1Muslim — Muslim Social Media + HudHud AI",
-  description:"A Muslim-first social network combining social video, messaging, live streams, Shahada-centered signup, Qur'an learning and OpenAI-powered HudHud."
+  title:"1Muslim.Live — AI-Powered Muslim Social Media",
+  description:"An AI-powered Muslim social media platform combining creators, posts, videos, messaging, Live, Qur'an learning and HudHud AI."
  }
 };
 
@@ -31,7 +31,7 @@ const features=[
  {label:"XP & personal growth",icon:"◆",detail:"Explore learning, achievements and progress tools that make your journey more connected.",href:"/profile"}
 ] as const;
 const questions=[
- {q:"What is 1Muslim?",a:"1Muslim (also called One Muslim, OneMuslim, One Muslim Live or 1Muslim Live) is a complete Muslim-focused social networking website, not just a forum or online community. It has personal profiles, follows, user-created posts and videos, reactions, direct messaging, notifications, audio/video calling and live streams, alongside Qur'an tracking, XP and HudHud AI."},
+ {q:"What is 1Muslim.Live?",a:"1Muslim.Live is an AI-powered Muslim social media platform, not just a forum or religious utility. Members can create profiles, follow one another, share posts and videos, react, message and go Live. HudHud AI, Qur'an tracking, learning tools and DeepWatch are integrated into that same social experience."},
  {q:"How is 1Muslim like Facebook, TikTok or Snapchat?",a:"1Muslim brings social profiles and follower connections, short-video discovery and interactive posting, and direct messaging together on one Muslim-focused platform. Those comparisons describe familiar interaction patterns; 1Muslim is not affiliated with Meta, TikTok or Snap."},
  {q:"Does 1Muslim use AI?",a:"Yes. HudHud is an AI-assisted guide for on-site discovery, helping visitors search the platform and navigate learning content. The website integrates OpenAI APIs. 1Muslim Unlocked HudHud requests are configured to prefer GPT-6 Sol; if the API cannot serve that model, HudHud transparently falls back to the standard OpenAI model. Free users use the standard AI experience."},
  {q:"What is free, and what is 1Muslim Unlocked?",a:"There is a free member experience. HudHud's conversational site search has a three-response free allowance, while an active 1Muslim Unlocked subscription removes that free-turn cap. Membership options are $1 lifetime Security Access, $5.99 for the first month of Unlocked (then $9.99 per month), and $100 per year Pro. Membership activates only after a verified Stripe payment."},
@@ -39,30 +39,30 @@ const questions=[
  {q:"How is 1Muslim different from a Muslim forum or community group?",a:"Members have their own profiles, posting identities, following relationships, social feeds, private Messenger, notifications, live broadcasting, Qur'an progress and XP. HudHud is an OpenAI-powered Muslim-Inspired AI Companion built into that same social network. The integrated experience, rather than a standalone group or religious utility, defines the product."}
 ] as const;
 const jsonLd=[
- {"@context":"https://schema.org","@type":"Organization","@id":origin+"/#organization",name:"1Muslim",alternateName:["OneMuslim","One Muslim","One Muslim Live","1Muslim Live"],url:origin,description:"A Muslim-focused social networking and learning platform bringing together community, media, live streaming and AI-assisted discovery."},
- {"@context":"https://schema.org","@type":"WebSite","@id":origin+"/#website",url:origin,name:"1Muslim",alternateName:"OneMuslim",publisher:{"@id":origin+"/#organization"},inLanguage:"en"},
- {"@context":"https://schema.org","@type":"SoftwareApplication","@id":origin+"/platform#app",name:"1Muslim",alternateName:"OneMuslim",url:origin+"/platform",applicationCategory:"SocialNetworkingApplication",operatingSystem:"Web",description:"Muslim social media with short-form videos, posts, messaging, live streams, member profiles, Qur'an learning, Shahada-centered onboarding and HudHud AI-assisted search.",featureList:["Short-form social video, text posts and Ummah comments","Individual Muslim profiles, followers and following","In-platform Messenger, group messages and voice/video calling","Notifications for social interaction and activity","Live video and audio broadcasting","Qur'an reading, verse tracking and reading analytics","XP points, levels, learning rewards and member progress","DeepWatch media and Qibla editorial","Optional voice or self-attested Shahada-centered onboarding","HudHud Muslim-themed OpenAI assistant integrated into 1Muslim, with free and Unlocked tiers"],audience:{"@type":"Audience",audienceType:"Muslim community members and visitors"},publisher:{"@id":origin+"/#organization"},offers:{"@type":"Offer",price:"0",priceCurrency:"USD",description:"Free membership experience; optional paid 1Muslim Unlocked subscription."}}
+ {"@context":"https://schema.org","@type":"Organization","@id":origin+"/#organization",name:"1Muslim.Live",alternateName:["1Muslim","OneMuslim","One Muslim","One Muslim Live","1Muslim Live"],url:origin,description:"An AI-powered Muslim social media platform with community posts, video, messaging, Live, Qur'an learning and HudHud AI."},
+ {"@context":"https://schema.org","@type":"WebSite","@id":origin+"/#website",url:origin,name:"1Muslim.Live",alternateName:"OneMuslim",publisher:{"@id":origin+"/#organization"},inLanguage:"en"},
+ {"@context":"https://schema.org","@type":"SoftwareApplication","@id":origin+"/platform#app",name:"1Muslim.Live",alternateName:"OneMuslim",url:origin+"/platform",applicationCategory:"SocialNetworkingApplication",operatingSystem:"Web",description:"AI-powered Muslim social media with posts, short-form videos, messaging, live streams, profiles, Qur'an learning and HudHud AI-assisted discovery.",featureList:["Short-form social video, text posts and Ummah comments","Individual Muslim profiles, followers and following","In-platform Messenger, group messages and voice/video calling","Notifications for social interaction and activity","Live video and audio broadcasting","Qur'an reading, verse tracking and reading analytics","XP points, levels, learning rewards and member progress","DeepWatch media and Qibla editorial","Optional voice or self-attested Shahada-centered onboarding","HudHud Muslim-themed OpenAI assistant integrated into 1Muslim, with free and Unlocked tiers"],audience:{"@type":"Audience",audienceType:"Muslim community members and visitors"},publisher:{"@id":origin+"/#organization"},offers:{"@type":"Offer",price:"0",priceCurrency:"USD",description:"Free membership experience; optional paid 1Muslim Unlocked subscription."}}
 ];
 
 export default function PlatformPage(){
  return <main className={styles.page}>
   <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(jsonLd).replace(/</g,"\\u003c")}}/>
   <div className={styles.shell}>
-   <header className={styles.nav}><Link href="/">← 1Muslim Home</Link><span>ONE UMMAH · ONE PLATFORM</span><Link href="/auth">Join free ↗</Link></header>
+   <header className={styles.nav}><Link href="/">← 1Muslim Home</Link><span>ONE UMMAH · ONE AI-POWERED PLATFORM</span><Link href="/auth">Join free ↗</Link></header>
    <section className={styles.hero}>
-    <span className={styles.eyebrow}>MUSLIM SOCIAL NETWORK · AI-ASSISTED DISCOVERY</span>
-    <h1>More than an online community. <em>A real Muslim social network.</em></h1>
-    <p>1Muslim is a full social network where members have profiles, followers, posts, videos, private Messenger, notifications, calls and Live — the familiar social experiences people know from Facebook, Myspace, TikTok and Snapchat. What makes our product distinct is the same network also connects Qur'an progress, XP achievements, Shahada-centered membership and HudHud, a Muslim-Inspired AI Companion powered by OpenAI.</p>
+    <span className={styles.eyebrow}>AI-POWERED MUSLIM SOCIAL MEDIA PLATFORM</span>
+    <h1>A new era of Muslim social media. <em>Powered by AI. Built for the Ummah.</em></h1>
+    <p>1Muslim.Live brings the experiences of a social media platform together in one Muslim-focused space: personal profiles, followers, creator posts, videos, Messenger, calls and live broadcasts. HudHud AI helps people explore the platform alongside Qur'an learning, DeepWatch and personal progress tools. It's social connection and useful AI in the same place.</p>
     <div className={styles.actions}><Link className={styles.primary} href="/auth">Join 1Muslim · Free →</Link><Link className={styles.secondary} href="/unlocked">Explore 1Muslim Unlocked ↗</Link></div>
-    <span className={styles.hint}>Sincere Shahada affirmation is part of member onboarding · Guests can explore selected public content.</span>
+    <span className={styles.hint}>Our ambition: grow the world's largest AI-powered Muslim social community. Sincere Shahada affirmation is part of member onboarding; guests can explore selected public content.</span>
    </section>
    <section className={styles.intro} aria-label="What makes 1Muslim different">
     <div><strong>Real social media mechanics</strong><p>Personal profiles, follower networks, media posts, Messenger, notifications and live rooms — not just topical discussions.</p></div>
     <div><strong>Qur'an tracking and XP</strong><p>Reading progress, Arabic and Salah lessons, member XP and personal learning analytics connect to the profile.</p></div>
-    <div><strong>HudHud is your AI</strong><p>The Muslim-inspired, OpenAI-powered companion is available within 1Muslim, with a free allowance and 1Muslim Unlocked access.</p></div>
+    <div><strong>AI is part of the social platform</strong><p>HudHud connects conversational discovery with posts, videos, Qur'an learning and other tools available inside 1Muslim.Live.</p></div>
    </section>
    <section className={styles.section}>
-    <div className={styles.sectionHead}><span className={styles.eyebrow}>FULL-SERVICE SOCIAL MEDIA</span><h2>Profiles. Posts. Messenger. Live. Qur'an. XP. AI.</h2><p>Real social relationships, member-generated content and Muslim learning — connected in the same network.</p></div>
+    <div className={styles.sectionHead}><span className={styles.eyebrow}>ONE SOCIAL PLATFORM · AI AT ITS HEART</span><h2>Profiles. Posts. Messenger. Live. Qur'an. HudHud AI.</h2><p>Muslim creators, genuine social connections, learning and AI-assisted discovery — all on 1Muslim.Live.</p></div>
     <div className={styles.grid}>{features.map(f=><Link className={styles.card} href={f.href} key={f.label}><span className={styles.icon}>{f.icon}</span><h3>{f.label}</h3><p>{f.detail}</p><b>Explore ↗</b></Link>)}</div>
    </section>
    <section className={styles.section} aria-labelledby="technology-stories">
@@ -88,13 +88,13 @@ export default function PlatformPage(){
     <div className={styles.sectionHead}><span className={styles.eyebrow}>OUR IDENTITY</span><h2 id="community-identity">Shahada-centered membership. Public exploration for guests.</h2><p>Our onboarding integrates Shahada affirmation into member admission. People can use an optional voice-recognition recording flow or a self-attested declaration, then complete their profile and earn a Shahada badge. This is part of the 1Muslim experience, not merely a marketing statement. Technology cannot verify the sincerity of faith.</p></div>
    </section>
    <section className={styles.growth}>
-    <div><span className={styles.eyebrow}>LAUNCH MOMENTUM · PUBLIC ANALYTICS</span><h2>Our growth story is public.</h2><p>The 1Muslim team reports an unusual increase in traffic around launch in our Google Analytics dashboard. We publish rolling registration counts directly from first-party profile records and are preparing dated launch-period traffic evidence. A traffic spike is not the same as an independently verified worldwide growth ranking.</p></div>
+    <div><span className={styles.eyebrow}>LAUNCH MOMENTUM · PUBLIC ANALYTICS</span><h2>Building toward the largest AI-powered Muslim social community.</h2><p>That's our mission, not an independently verified size ranking. We share public growth measures as available; comparisons such as “first” or “largest” require dated, independently comparable platform metrics.</p></div>
     <Link href="/growth">View public growth measures →</Link>
    </section>
    <section className={styles.section} aria-labelledby="answers-title"><div className={styles.sectionHead}><span className={styles.eyebrow}>PLATFORM FACTS</span><h2 id="answers-title">Questions people ask about 1Muslim</h2></div>
     <div className={styles.faq}>{questions.map(item=><article key={item.q}><h3>{item.q}</h3><p>{item.a}</p></article>)}</div>
    </section>
-   <footer className={styles.footer}><div><strong>One Ummah. One Platform. One Muslim.</strong><p>Learn. Connect. Create. Grow.</p></div><Link href="/about">Our mission</Link><Link href="/growth">Public metrics</Link><Link href="/features">All features</Link><Link href="/auth">Join free ↗</Link></footer>
+   <footer className={styles.footer}><div><strong>One Ummah. One Platform. 1Muslim.Live.</strong><p>Learn. Connect. Create. Grow.</p></div><Link href="/about">Our mission</Link><Link href="/growth">Public metrics</Link><Link href="/features">All features</Link><Link href="/auth">Join free ↗</Link></footer>
   </div>
  </main>;
 }
