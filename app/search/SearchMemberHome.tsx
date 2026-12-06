@@ -977,8 +977,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const onAnswerError=(error:string,question:string,access?:{freeLimitReached:boolean})=>{
   const exhausted=access?.freeLimitReached===true;
   const reason=error.trim()||"HudHud's explanation is unavailable right now.";
+  if(exhausted)fillerGate.current=null; // Preserve verified free-limit messaging.
   const gate=fillerGate.current;
-  if(gate&&gate.token===request?.token){
+  if(!exhausted&&gate&&gate.token===request?.token){
    const announceFailure=()=>{if(voiceOnRef.current)say("I couldn't load that result just yet. Please try again.");};
    gate.ready=announceFailure;
    if(gate.done){fillerGate.current=null;announceFailure();}
