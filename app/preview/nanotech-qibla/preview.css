@@ -47,3 +47,24 @@
 .hqpLevel input{width:min(100%,340px);accent-color:#7354cc}
 .hqpLevel small{font-size:10px;line-height:1.5;max-width:510px}
 @media(max-width:420px){.hqpSpeechLab{padding:36px 0 8px}.hqpSpeechViewport{padding:8px 10px;border-radius:20px}.hqpSpeechLab>p{font-size:12px}}
+
+
+/* Demo buttons now execute an actual, timed voice-driven transition, not a
+   static state toggle. The status follows exactly what the orb is doing. */
+.hqpVoiceMotionStatus{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;
+ gap:7px 10px;max-width:680px;margin:10px auto 6px;padding:10px 12px;
+ border-radius:15px;background:linear-gradient(90deg,#f6f7ff,#f3fbff);color:#43577f;font-size:11px}
+.hqpVoiceMotionStatus strong{font-weight:800;letter-spacing:.01em}
+.hqpVoiceStatusLight{display:inline-block;flex:0 0 8px;width:8px;height:8px;
+ border-radius:50%;background:#96aac0;box-shadow:0 0 0 3px #ebeff3;
+ transition:background .35s ease,box-shadow .35s ease}
+.hqpVoiceStatusLight[data-mode="user"]{background:#805be1;box-shadow:0 0 0 4px #e4d5fb}
+.hqpVoiceStatusLight[data-mode="hudhud"]{background:#2ed2cf;box-shadow:0 0 0 4px #cef3f3}
+.hqpVoiceStatusLight[data-mode="processing"]{background:#93a5da;box-shadow:0 0 0 4px #e0e7ff}
+.hqpVoiceCaption{flex-basis:100%;display:block;max-width:100%;text-align:center;
+ font-size:11px;line-height:1.35;color:#7383a0;overflow-wrap:anywhere;min-height:15px}
+.hqpControls button.hqpPlaySequence{background:linear-gradient(105deg,#7465d2,#4e9ecf);
+ color:#fff;border-color:transparent;box-shadow:0 5px 16px rgba(91,106,190,.2);font-size:12px}
+.hqpControls button:focus-visible{outline:2px solid #428fe2;outline-offset:3px}
+@media(max-width:550px){.hqpControls button.hqpPlaySequence{flex:1 1 100%}}
+@media(prefers-reduced-motion:reduce){.hqpVoiceStatusLight{transition:none}}
