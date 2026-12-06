@@ -20,7 +20,7 @@ test("visual API only accepts bounded JPEG image or sampled video frames",()=>{
  assert.equal(video?.kind,"video");
  assert.equal(video?.durationSeconds,12);
  assert.equal(hudHudVisionUserContent("What is this?",image)[1].type,"image_url");
- assert.match(hudHudVisionUserContent("Analyze",video)[0].text,/cannot hear/i);
+ assert.match(hudHudVisionUserContent("Analyze",video)[0].text,/do not claim you heard audio/i);
  assert.ok(HUDHUD_MAX_IMAGE_FRAME_CHARS<1_000_000);
  assert.ok(HUDHUD_MAX_VISUAL_CHARS<3_000_000);
 });
@@ -49,7 +49,7 @@ test("existing verified first-party usage and approval gates precede visual answ
  assert.match(route,/HUDHUD_DAILY_AI_LIMIT=100/);
  assert.match(route,/if\(!media&&isHudHudIdentityQuestion\(message\)\)/);
  assert.match(route,/xpCandidate=!media&&auth\.userId/);
- assert.doesNotMatch(route,/searchImages\(media/);
+ assert.match(route,/const presentation=media\?\(\{kind:"text"\} as const\)/);
 });
 test("the existing lower Messenger media picker actually sends and private guest/member actions consume it",()=>{
  const composer=read("app/search/HudHudMessengerComposer.tsx");
