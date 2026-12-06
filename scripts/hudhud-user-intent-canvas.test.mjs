@@ -109,7 +109,7 @@ test("existing Home microphone, narration, search and history own this one text 
  assert.match(home,/HudHudUserIntentCanvas text=\{inlineVoiceText\}/);
  assert.match(home,/shcSpeakerTurnStatus/);
  assert.doesNotMatch(home,/HudHud finishing thought/);
-  assert.match(home,/currentSpeakerLabel=commandCenter\?"HudHud"/);
+  assert.match(home,/const currentSpeakerLabel=liveUserSpeaking\?"You":commandCenter\?"HudHud"/);
  assert.match(canvas,/hudHudVoiceIntentPlan\(text\)/);
  assert.match(search,/hudHudVoiceApplySelectiveEdit\(raw\)/);
 });
