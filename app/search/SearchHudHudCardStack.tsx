@@ -1752,7 +1752,7 @@ export default function SearchHudHudCardStack({
          removed before answers/directions/verified Scripture take the stage.
          It doesn't create another mic, search field or extra card. */}
      {editorial&&!hasReply&&!directionMode&&!requestedVerseKey&&
-      gamePhase==="off"&&!privateConversation&&!quickPersonActive&&
+      gamePhase==="off"&&!privateConversation&&!quickPersonActive&&postStoryAdAt===null&&
       <div className="shcNanoIdleLayer"
        style={{backgroundColor:heldColorCue?.hex||"#ffffff"}}>
        <HudHudNanoOrb listening={listening} userSpeaking={Boolean(liveTranscript.trim())}
