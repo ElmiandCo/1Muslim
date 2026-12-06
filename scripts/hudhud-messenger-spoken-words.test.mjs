@@ -52,8 +52,8 @@ test("Home photo controls speaker, blank panel toggles mic, and blue You caption
  const page=read("app/search/page.tsx");
  const layer=read("app/components/HudHudLayeredPresentation.tsx");
  const css=read("app/search/hudhud-messenger-home.css");
- assert.match(member,/onMessengerMicrophone=\{toggleMic\} speakerOn=\{voiceOn\} onSpeakerToggle=\{toggleVoice\}/);
- assert.match(guest,/onMessengerMicrophone=\{dictation\.toggle\}/);
+ assert.match(member,/onMessengerMicrophone=\{ensureMicListening\} speakerOn=\{voiceOn\} onSpeakerToggle=\{toggleVoice\}/);
+ assert.match(guest,/onMessengerMicrophone=\{activateCommandMic\}/);
  assert.match(page,/onSpeakerToggle=\{switchGuestVoice\}/);
  assert.match(card,/const togglePanelMicrophone=\(canvasTap=false\)=>/);
  assert.match(card,/const togglePhotoSpeaker=\(\)=>/);

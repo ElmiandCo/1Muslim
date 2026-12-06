@@ -245,6 +245,19 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
    setStatus("Tap the microphone again or type your question.");
   }
  },[]);
+ const ensureListening=useCallback(()=>{
+  // An intentional tap is a recovery/ON gesture, not an implicit OFF switch.
+  if(active&&recognizer.current)return;
+  if(retry.current){clearTimeout(retry.current);retry.current=null}
+  const pending=recognizer.current;
+  if(pending){
+   recognizer.current=null;
+   pending.onstart=null;pending.onend=null;pending.onerror=null;pending.onresult=null;
+   try{pending.abort()}catch{}
+  }
+  wanted.current=true;submitted.current="";failures.current=0;
+  startRecognition(); // iOS user activation stays inside the click handler
+ },[active,startRecognition]);
  const toggle=useCallback(()=>{
   if(wanted.current){stopListening();return}
   wanted.current=true;submitted.current="";
@@ -288,5 +301,5 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
    if(hide.current)clearTimeout(hide.current);
   };
  },[stopListening]);
- return {caption,active,available,status,toggle,permissionResolved};
+ return {caption,active,available,status,toggle,ensureListening,permissionResolved};
 }
