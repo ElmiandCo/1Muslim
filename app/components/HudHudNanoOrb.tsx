@@ -50,6 +50,20 @@ export default function HudHudNanoOrb({
  const props=useRef({listening,userSpeaking,speaking,processing,hasSearchText});
  const wakeAt=useRef(0);
  const field=useRef({x:0,y:0});
+ // Boolean only: never record a search draft, but respond the moment typing begins.
+ const liveSearchDraft=useRef(false);
+ useEffect(()=>{
+  const check=(event?:Event)=>{
+   if(event?.target instanceof Element&&!event.target.closest(".smhSearchForm"))return;
+   const field=document.querySelector<HTMLInputElement|HTMLTextAreaElement>(".smhSearchForm textarea,.smhSearchForm input[type='search']");
+   const active=Boolean(field?.value.trim());
+   if(active!==liveSearchDraft.current)wakeAt.current=performance.now();
+   liveSearchDraft.current=active;
+  };
+  check();
+  document.addEventListener("input",check,true);
+  return()=>document.removeEventListener("input",check,true);
+ },[]);
  useEffect(()=>{
   const previous=props.current;
   props.current={listening,userSpeaking,speaking,processing,hasSearchText};
@@ -79,7 +93,7 @@ export default function HudHudNanoOrb({
    if(!alive||!context)return;
    const dt=Math.min(40,Math.max(0,now-last));last=now;
    const state=props.current;
-   const active=state.userSpeaking||state.speaking||state.processing||state.hasSearchText;
+   const active=state.userSpeaking||state.speaking||state.processing||state.hasSearchText||liveSearchDraft.current;
    const bird=!active&&now-wakeAt.current>=5000;
    morph=bounded(morph+(bird?dt/3000:-dt/900),0,1);
    const mix=smooth(morph);
