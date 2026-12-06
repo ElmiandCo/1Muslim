@@ -12,7 +12,7 @@ const unsplash=(id:string)=>"https://images.unsplash.com/"+id+"?auto=format&fit=
 export const HOME_GALLERY_PHOTOS:GalleryPhoto[]=[
  // Reuse the source-backed hijabi portrait already approved for the 1Muslim
  // onboarding visual; the rest of the reel also includes secular discoveries.
- {topic:"Community",title:"Muslim women and community",imageUrl:"https://images.pexels.com/photos/8070602/pexels-photo-8070602.jpeg?auto=compress&cs=tinysrgb&w=1280",pageUrl:"https://www.pexels.com/search/muslim%20women/",source:"Pexels"},
+ {topic:"Community",title:"Muslim women and community",imageUrl:"https://images.pexels.com/photos/8122043/pexels-photo-8122043.jpeg?auto=compress&cs=tinysrgb&w=1280",pageUrl:"https://www.pexels.com/photo/woman-taking-photo-of-her-friend-8122043/",source:"Pexels",attribution:"MART PRODUCTION"},
  {topic:"Community",title:"Muslim women praying together outdoors",imageUrl:"https://images.pexels.com/photos/31412912/pexels-photo-31412912.jpeg?auto=compress&cs=tinysrgb&w=1280",pageUrl:"https://www.pexels.com/photo/muslim-women-praying-outdoors-in-colorful-attire-31412912/",source:"Pexels",attribution:"Bigshow Lamar Campton"},
  {topic:"Community",title:"Muslim men praying together at a mosque",imageUrl:"https://images.pexels.com/photos/5226156/pexels-photo-5226156.jpeg?auto=compress&cs=tinysrgb&w=1280",pageUrl:"https://www.pexels.com/photo/muslim-men-praying-5226156/",source:"Pexels",attribution:"Ahmet Polat"},
  {topic:"Community",title:"Muslim women working together",imageUrl:"https://images.pexels.com/photos/8938353/pexels-photo-8938353.jpeg?auto=compress&cs=tinysrgb&w=1280",pageUrl:"https://www.pexels.com/photo/women-working-on-their-laptops-8938353/",source:"Pexels",attribution:"Mikhail Nilov"},
