@@ -206,8 +206,8 @@ export default function HudHudNanoWebGL({activity,textChangedAt,magneticField,bi
     if(disposed||lost)return;
     const dt=Math.min(40,Math.max(0,now-previous));previous=now;
     const state=activity.current,energy=clamp01(state.soundLevel);
-    const freshWords=state.userSpeaking&&
-     (state.transcript.trim()?now-textChangedAt.current<500:true);
+    const freshWords=state.userSpeaking&&Boolean(state.transcript.trim())&&
+     now-textChangedAt.current<500;
     morph=clamp01(morph+(freshWords&&!state.processing?dt/1600:-dt/700));
     const mix=morph*morph*(3-2*morph);
     const f=magneticField.current,spin=now*.00011,c=Math.cos(spin),si=Math.sin(spin);
