@@ -60,8 +60,8 @@ test("user words stay in history; HudHud current response owns the large stage",
  assert.match(card,/const showInlineVoice=/);
  assert.match(card,/className="shcInlineSpeech shcSpeakerUser"/);
  // Only UNEXPIRED current speech renders; archival words stay in the lower review.
- assert.match(card,/!commandCenter&&showInlineVoice&&liveTopWords.length>0&&<div className="shcInlineSpeech shcSpeakerUser"/);
- assert.match(card,/const currentSpeakerLabel=commandCenter\?"HudHud"/);
+ assert.match(card,/liveUserSpeaking\|\|\(!commandCenter&&showInlineVoice&&liveTopWords.length>0\)/);
+ assert.match(card,/const currentSpeakerLabel=liveUserSpeaking\?"You":commandCenter\?"HudHud"/);
  assert.doesNotMatch(card,/HudHud finishing thought/);
  assert.match(card,/hudHudUnexpiredTopWords\(userWordTrail,topWordFirstSeen.current,now\)/);
  assert.match(card,/\{showingOffer\?/);

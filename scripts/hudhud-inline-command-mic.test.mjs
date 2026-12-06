@@ -33,7 +33,7 @@ test("recognized user words and HudHud narration keep separate colors inside the
  assert.match(card,/const interimWords=liveTranscript\.trim\(\)/);
  assert.match(card,/const showInlineVoice=/);
  assert.match(card,/const inlineVoiceText=interimWords\|\|retainedUserWords\|\|/);
- assert.match(card,/showInlineVoice&&liveTopWords\.length>0&&<div className="shcInlineSpeech shcSpeakerUser"/);
+ assert.match(card,/liveUserSpeaking\|\|\(!commandCenter&&showInlineVoice&&liveTopWords.length>0\)/);
  assert.match(card,/hudHudUnexpiredTopWords\(userWordTrail,topWordFirstSeen\.current,now\)/);
  assert.match(card,/const voiceCard=\(/);
  assert.match(card,/shcRestoredCommandDock/);
