@@ -66,6 +66,8 @@ type Recognition={
  lang:string;interimResults:boolean;continuous:boolean;
  onresult:((event:SpeechEvent)=>void)|null;
  onstart:(()=>void)|null;
+ onspeechstart?:(()=>void)|null;
+ onspeechend?:(()=>void)|null;
  onerror:((event:{error:string})=>void)|null;
  onend:(()=>void)|null;
  start:()=>void;stop:()=>void;abort:()=>void;
@@ -463,7 +465,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   unfinishedVoice.current="";
   speechTranscribing.current=false;
   const rec=recognition.current;recognition.current=null;
-  if(rec){rec.onend=null;rec.onerror=null;rec.onresult=null;try{rec.abort()}catch{}}
+  window.dispatchEvent(new Event("1muslim:hudhud:user-sound-end"));
+  if(rec){rec.onend=null;rec.onerror=null;rec.onresult=null;
+   rec.onspeechstart=null;rec.onspeechend=null;try{rec.abort()}catch{}}
   setListening(false);
  };
  const stopAudio=()=>{
@@ -1048,6 +1052,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     nativeStarted=true;clearLaunchTimeout();
     setListening(true);setMicPermission("granted");setVoiceError("");
    };
+   rec.onspeechstart=()=>{
+    if(recognition.current===rec)window.dispatchEvent(new Event("1muslim:hudhud:user-sound-start"));
+   };
+   rec.onspeechend=()=>{
+    if(recognition.current===rec)window.dispatchEvent(new Event("1muslim:hudhud:user-sound-end"));
+   };
    const finishRecognized=()=>{
     const raw=normalizeSpokenHudHudQuestion(spoken.trim());
     if(!raw)return;
@@ -1247,6 +1257,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    };
    rec.onerror=event=>{
     if(recognition.current!==rec)return;
+    window.dispatchEvent(new Event("1muslim:hudhud:user-sound-end"));
     clearLaunchTimeout();
     // Safari sometimes emits onerror instead of onend after a completed
     // phrase. Never schedule the recovery commit and instantly cancel it.
@@ -1262,6 +1273,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    };
    rec.onend=()=>{
     if(recognition.current!==rec)return;
+    window.dispatchEvent(new Event("1muslim:hudhud:user-sound-end"));
     clearLaunchTimeout();
     recognition.current=null;setListening(false);speechTranscribing.current=false;
     if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
