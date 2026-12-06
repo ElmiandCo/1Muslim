@@ -16,6 +16,8 @@ import {isHudHudGameLaunchRequest,launchHudHudGame} from "../lib/hudhud-game-int
 import {hudHudDirectionScene} from "../lib/hudhud-direction-intent.mjs";
 import {hudHudOfferedFollowup,hudHudResolveOfferedFollowup} from "../lib/hudhud-offered-followup.mjs";
 import {hudHudImageSubject} from "../lib/hudhud-image-subject";
+import {useRouter} from "next/navigation";
+import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
 
 type Props={question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()=>void;onOpenResults:(query:string)=>void;
  onVoiceQuestion?:(text:string)=>void;
@@ -29,6 +31,7 @@ type Props={question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()
  * "All search results" action. No invented images, links or search results.
  */
 export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,registerMicToggle,onMicStateChange}:Props){
+ const router=useRouter();
  const [line,setLine]=useState<HudHudLine|null>(null);
  // Voice requests stay in this visit only. The existing Search Home keyboard
  // retains exclusive ownership of typed questions and account navigation.
@@ -232,6 +235,15 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
   }
   if(offered.kind==="new-turn")pendingAssistantOffer.current=null;
   const q=spokenQuestion;
+  // App pages are real allowlisted actions, not keyword-only web searches.
+  // A natural "Can you open Analytics?" navigates immediately, while a
+  // general question "What is Analytics?" remains an ordinary AI answer.
+  const localAction=parseHudHudLocalAction(q);
+  if(localAction?.kind==="navigate"){
+   stop();setError("");setThinking(false);setWebData(null);
+   router.push(localAction.href);
+   return;
+  }
   if(isHudHudGameLaunchRequest(q)){
    stop();setLine(null);setStoryboard(null);setWebData(null);
    setThinking(false);setError("");setFreeLimitReached(false);
