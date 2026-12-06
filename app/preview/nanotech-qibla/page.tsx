@@ -73,7 +73,7 @@ export default function HudHudNanotechQiblaPreview(){
    if(fullCycle){
     setProcessing(true);
     setDemoPhase("THINKING · gentle pearl motion, preparing the response");
-   }else setDemoPhase("YOU FINISHED · the bird melts back into the orb");
+   }else setDemoPhase("YOU FINISHED · the same pearl orb settles smoothly");
   },finish);
   if(fullCycle){
    queue(()=>{
@@ -105,7 +105,7 @@ export default function HudHudNanotechQiblaPreview(){
   <section className="hqpIntro">
    <span className="hqpEyebrow">✦ PEARLESCENT ORB · LIQUID-GLASS REFERENCE ✦</span>
    <h1>Meet HudHud <em>in motion.</em></h1>
-   <p>A new pearlescent liquid-glass AI orb inspired by the soft cyan, pink, lavender and white reference. No dark planet or sharp orbit wires. While new words arrive, nanotech particles form HudHud’s bird; half a second after the words stop changing, the bird melts gracefully back into the floating orb.</p>
+   <p>A new pearlescent liquid-glass AI orb inspired by the soft cyan, pink, lavender and white reference. No dark planet or sharp orbit wires. Your voice produces strong purple-and-blue pulses; HudHud's voice produces aqua-and-pink waves. The liquid-glass orb stays a sphere at all times, even after extended silence. No bird transformation or idle timeout.</p>
    {celebrate&&<button type="button" className="hqpCelebrate" onClick={()=>setCelebrate(false)} aria-label="Dismiss the celebration announcement">🎉 A new chapter for 1Muslim.Live · ✕</button>}
   </section>
   <section className="hqpStage" aria-label="HudHud nanotech home preview">
@@ -128,7 +128,7 @@ export default function HudHudNanotechQiblaPreview(){
    <div className="hqpVoiceMotionStatus" role="status" aria-live="polite">
     <span className="hqpVoiceStatusLight" data-mode={userSpeaking?"user":hudhudSpeaking?"hudhud":processing?"processing":"idle"}/>
     <strong>{demoPhase}</strong>
-    <span className="hqpVoiceCaption" aria-hidden="true">{demoTranscript||"Tap Play full voice exchange to see the entry, interaction and return."}</span>
+    <span className="hqpVoiceCaption" aria-hidden="true">{demoTranscript||"Tap Play full voice exchange to see the orb react to speaking, thinking, and answering."}</span>
    </div>
    <div className="hqpControls" role="group" aria-label="Interactive user and HudHud voice motion demonstration">
     <button type="button" className="hqpPlaySequence" onClick={()=>beginUser(true)}>▶ Play full voice exchange</button>
