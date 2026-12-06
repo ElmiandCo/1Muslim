@@ -55,6 +55,7 @@ test("actual interim words animate only while listening, then yield to HudHud te
  assert.match(canvas,/node.animate\(/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
  assert.match(card,/silentHudHudText\?displayNarration/);
+ assert.match(card,/!speakerOn\|\|\(!speaking&&!voicePending\)/);
 });
 test("green lower-right arrow expands actual white card, with touch drag and keyboard",()=>{
  const card=read("app/search/SearchHudHudCardStack.tsx");

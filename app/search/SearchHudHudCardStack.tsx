@@ -1045,7 +1045,8 @@ export default function SearchHudHudCardStack({
   !preparing&&!showingOffer&&!errorMessage.trim());
  const captionFinished=Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking);
  // If muted, show genuine current HudHud words as TEXT (no fake TTS timing).
- const silentHudHudText=Boolean(liveCaption&&!speakerOn&&!speaking);
+ const silentHudHudText=Boolean(liveCaption&&
+  (!speakerOn||(!speaking&&!voicePending)));
   // Freeze the genuine TTS position on completion; ending never reveals
   // previously unheard words just to fill the panel.
   if(captionOwner.current.line!==line||captionOwner.current.scene!==sceneIndex){
