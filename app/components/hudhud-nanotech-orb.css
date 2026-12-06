@@ -158,6 +158,6 @@
 .hnOrbStage{background:transparent!important;}
 .hnOrbWebGL,.hnOrbCanvas{background:transparent!important;}
 .hnOrbStage[role="button"]{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.hnOrbStage[data-mic-bounce="true"]{animation:hnOrbTapBounce .5s cubic-bezier(.2,.85,.25,1)}
+.shcNanoIdleLayer[data-mic-bounce="true"] .hnOrbStage{animation:hnOrbTapBounce .5s cubic-bezier(.2,.85,.25,1)}
 @keyframes hnOrbTapBounce{0%{transform:scale(1)}28%{transform:scale(1.045, .965)}55%{transform:scale(.985,1.025)}78%{transform:scale(1.012,.995)}100%{transform:scale(1)}}
-@media(prefers-reduced-motion:reduce){.hnOrbStage[data-mic-bounce="true"]{animation:none}}
+@media(prefers-reduced-motion:reduce){.shcNanoIdleLayer[data-mic-bounce="true"] .hnOrbStage{animation:none}}
