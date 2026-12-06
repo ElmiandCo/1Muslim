@@ -1759,10 +1759,12 @@ export default function SearchHudHudCardStack({
      {/* Native white nanotech sphere on first Home arrival. The visual is
          removed before answers/directions/verified Scripture take the stage.
          It doesn't create another mic, search field or extra card. */}
-     {editorial&&!hasReply&&!directionMode&&!requestedVerseKey&&
+     {editorial&&!directionMode&&!requestedVerseKey&&
       gamePhase==="off"&&!privateConversation&&!quickPersonActive&&postStoryAdAt===null&&
       <div className="shcNanoIdleLayer"
-       style={{backgroundColor:heldColorCue?.hex||"#ffffff"}}>
+       data-has-reply={hasReply?"true":"false"}
+       data-narrating={speaking?"true":"false"}
+       style={{backgroundColor:hasReply?"transparent":heldColorCue?.hex||"#ffffff"}}>
        <HudHudNanoOrb listening={listening} userSpeaking={Boolean(liveTranscript.trim())}
         transcript={liveTranscript} soundLevel={speaking?audioBands.peak:0}
         speaking={speaking} processing={preparing}
