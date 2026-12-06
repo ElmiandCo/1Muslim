@@ -1,5 +1,5 @@
 "use client";
-import {useState,type FormEvent} from "react";
+import {useEffect,useRef,useState,type FormEvent} from "react";
 import Link from "next/link";
 import HudHudNanoOrb from "../../components/HudHudNanoOrb";
 import ProfileQiblaCompass from "../../components/ProfileQiblaCompass";
@@ -20,16 +20,82 @@ export default function HudHudNanotechQiblaPreview(){
  const [celebrate,setCelebrate]=useState(true);
  const [demoText,setDemoText]=useState("I'm good. Hey, can you tell me a story about cats?");
  const [demoVolume,setDemoVolume]=useState(72);
+ const [demoTranscript,setDemoTranscript]=useState("");
+ const [demoEnergy,setDemoEnergy]=useState(0);
+ const [demoPhase,setDemoPhase]=useState("Orb resting · soft liquid-glass motion");
+ const demoTimers=useRef<Array<ReturnType<typeof setTimeout>>>([]);
+ const clearSequence=()=>{
+  for(const timer of demoTimers.current)clearTimeout(timer);
+  demoTimers.current=[];
+ };
+ useEffect(()=>()=>{for(const timer of demoTimers.current)clearTimeout(timer)},[]);
+ useEffect(()=>{
+  if(!hudhudSpeaking){setDemoEnergy(0);return}
+  let tick=0;
+  const interval=window.setInterval(()=>{
+   tick+=.17;
+   // The preview uses a scripted audio envelope; the real Home uses its
+   // existing measured HudHud TTS meter, never this simulation.
+   const waveform=.36+.24*Math.sin(tick*1.8)+.19*Math.sin(tick*3.9)+.14*Math.sin(tick*6.1);
+   setDemoEnergy(Math.min(1,Math.max(.09,waveform*demoVolume/72)));
+  },86);
+  return()=>window.clearInterval(interval);
+ },[hudhudSpeaking,demoVolume]);
+ const queue=(callback:()=>void,delay:number)=>{
+  demoTimers.current.push(window.setTimeout(callback,delay));
+ };
+ const resetMotion=()=>{
+  clearSequence();
+  setUserSpeaking(false);setHudhudSpeaking(false);setProcessing(false);
+  setDemoTranscript("");setDemoEnergy(0);
+  setDemoPhase("Orb resting · soft liquid-glass motion");
+ };
+ const beginNarrator=()=>{
+  resetMotion();setSlide(null);
+  setHudhudSpeaking(true);
+  setDemoPhase("HUDHUD SPEAKING · cyan and pink audio-responsive waves");
+  queue(()=>{
+   setHudhudSpeaking(false);
+   setDemoPhase("HUDHUD FINISHED · pearl orb returns smoothly");
+  },5200);
+ };
+ const beginUser=(fullCycle=false)=>{
+  resetMotion();setSlide(null);
+  setUserSpeaking(true);
+  setDemoPhase("YOU SPEAKING · purple and blue word-reactive motion");
+  const utterance=["Hey,","HudHud,","show","me","photos","of","cats","and","tell","me","about","them."];
+  for(let i=0;i<utterance.length;i++){
+   queue(()=>setDemoTranscript(utterance.slice(0,i+1).join(" ")),i*280+120);
+  }
+  const finish=utterance.length*280+760;
+  queue(()=>{
+   setUserSpeaking(false);
+   if(fullCycle){
+    setProcessing(true);
+    setDemoPhase("THINKING · gentle pearl motion, preparing the response");
+   }else setDemoPhase("YOU FINISHED · the bird melts back into the orb");
+  },finish);
+  if(fullCycle){
+   queue(()=>{
+    setProcessing(false);setHudhudSpeaking(true);
+    setDemoPhase("HUDHUD ANSWERING · acoustic glass expands and releases");
+   },finish+850);
+   queue(()=>{
+    setHudhudSpeaking(false);
+    setDemoPhase("CONVERSATION COMPLETE · orb floats at rest");
+   },finish+5800);
+  }
+ };
  const demoPeak=demoVolume/100;
  const onSubmit=(event:FormEvent<HTMLFormElement>)=>{
   event.preventDefault();
   const clean=text.trim();
   if(!clean)return;
   const color=Object.keys(palette).find(name=>new RegExp("\\b"+name+"\\b","i").test(clean));
-  setUserSpeaking(false);setHudhudSpeaking(false);setProcessing(false);
+  resetMotion();
   setSlide(clean);setSlideColor(color?palette[color]:null);
  };
- const reset=()=>{setText("");setSlide(null);setSlideColor(null);setUserSpeaking(false);setHudhudSpeaking(false);setProcessing(false)};
+ const reset=()=>{resetMotion();setText("");setSlide(null);setSlideColor(null)};
  return <main className="hqpPage">
   <header className="hqpHeader">
    <Link href="/search" className="hqpLogo">1Muslim<span>.Live</span></Link>
@@ -55,17 +121,26 @@ export default function HudHudNanotechQiblaPreview(){
       <><span>SEARCH PREVIEW SUBMITTED</span><strong>{slide}</strong><Link href={"/search?q="+encodeURIComponent(slide)}>Open full HudHud results ↗</Link></>}
      </div>:
      <HudHudNanoOrb className="hqpOrb" listening={true} userSpeaking={userSpeaking}
-      transcript={userSpeaking?text:""} soundLevel={hudhudSpeaking?demoPeak:0}
+      transcript={userSpeaking?demoTranscript:""} soundLevel={hudhudSpeaking?demoEnergy:0}
       speaking={hudhudSpeaking} processing={processing} hasSearchText={Boolean(text.trim())}
       reactions={[]}/>}
    </div>
-   <div className="hqpControls" role="group" aria-label="Simulated voice events for testing animation">
-    <button type="button" aria-pressed={userSpeaking} onClick={()=>{setUserSpeaking(v=>!v);setHudhudSpeaking(false);setProcessing(false);setSlide(null)}}>{userSpeaking?"■ Stop speaking":"◉ Simulate your voice"}</button>
-    <button type="button" aria-pressed={processing} onClick={()=>{setProcessing(v=>!v);setUserSpeaking(false);setHudhudSpeaking(false);setSlide(null)}}>{processing?"✓ Finish processing":"◌ Processing"}</button>
-    <button type="button" aria-pressed={hudhudSpeaking} onClick={()=>{setHudhudSpeaking(v=>!v);setUserSpeaking(false);setProcessing(false);setSlide(null)}}>{hudhudSpeaking?"Ⅱ Quiet HudHud":"♫ Simulate HudHud speaking"}</button>
-    <button type="button" onClick={reset}>↺ Reset arrival</button>
+   <div className="hqpVoiceMotionStatus" role="status" aria-live="polite">
+    <span className="hqpVoiceStatusLight" data-mode={userSpeaking?"user":hudhudSpeaking?"hudhud":processing?"processing":"idle"}/>
+    <strong>{demoPhase}</strong>
+    <span className="hqpVoiceCaption" aria-hidden="true">{demoTranscript||"Tap Play full voice exchange to see the entry, interaction and return."}</span>
    </div>
-   <p className="hqpNote">Preview controls simulate the visual state only. The live Search Home retains its existing microphone, recognition, answer, and submission systems.</p>
+   <div className="hqpControls" role="group" aria-label="Interactive user and HudHud voice motion demonstration">
+    <button type="button" className="hqpPlaySequence" onClick={()=>beginUser(true)}>▶ Play full voice exchange</button>
+    <button type="button" aria-pressed={userSpeaking} onClick={()=>beginUser(false)}>◉ Animate your voice</button>
+    <button type="button" aria-pressed={processing} onClick={()=>{
+      resetMotion();setSlide(null);setProcessing(true);setDemoPhase("THINKING · quiet pearl, no fake audio");
+      queue(()=>{setProcessing(false);setDemoPhase("Orb resting · thoughts complete")},2400);
+    }}>◌ Animate thinking</button>
+    <button type="button" aria-pressed={hudhudSpeaking} onClick={beginNarrator}>♫ Animate HudHud's voice</button>
+    <button type="button" onClick={reset}>↺ Reset orb</button>
+   </div>
+   <p className="hqpNote">These buttons run a complete simulated animation, including spoken-word arrival and a changing voice envelope. On the real Home, your recognized word cadence and HudHud's measured audio drive the effects; no additional microphone is requested.</p>
   </section>
   <section className="hqpSpeechLab" aria-label="Extended cinematic speech preview">
    <span className="hqpEyebrow">LIVE WORDS · MORE SPACE · NO FONT REPLACEMENT</span>
