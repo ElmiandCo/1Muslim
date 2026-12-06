@@ -4,8 +4,10 @@ import {useEffect,useRef} from "react";
 import type {PointerEvent as ReactPointerEvent} from "react";
 import "./hudhud-nanotech-orb.css";
 import HudHudNanoWebGL from "./HudHudNanoWebGL";
+import {hudHudOrbMotionScene,hudHudOrbEase} from "../lib/hudhud-orb-motion.mjs";
 
 type Particle={x:number;y:number;z:number;vx:number;vy:number;vz:number;ox:number;oy:number;oz:number;bx:number;by:number;bz:number;size:number;phase:number;layer:number};
+export type HudHudOrbMotion={mode:"idle"|"user"|"hudhud"|"processing";user:number;hud:number;morph:number;processing:number};
 export type HudHudNanoOrbProps={
  listening?:boolean;
  userSpeaking?:boolean;
@@ -53,6 +55,8 @@ export default function HudHudNanoOrb({
  const gpuReadyRef=useRef(false);
  const birdRef=useRef<HTMLImageElement>(null);
  const fieldRef=useRef<HTMLDivElement>(null);
+ const stageRef=useRef<HTMLDivElement>(null);
+ const motion=useRef<HudHudOrbMotion>({mode:"idle",user:0,hud:0,morph:0,processing:0});
  const props=useRef({listening,userSpeaking,transcript,soundLevel,speaking,processing,hasSearchText});
  const wakeAt=useRef(0);
  const textChangedAt=useRef(0);
@@ -80,12 +84,44 @@ export default function HudHudNanoOrb({
    previous.processing!==processing||previous.hasSearchText!==hasSearchText)wakeAt.current=now;
  },[listening,userSpeaking,transcript,soundLevel,speaking,processing,hasSearchText]);
  useEffect(()=>{
+  // One common motion clock drives the physical orb, glass, holographic bird
+  // and external light ripples. Switching modes cannot remount the stage.
+  let frame=0,last=performance.now(),lastMode="idle";
+  const tick=(now:number)=>{
+   const elapsed=Math.min(50,Math.max(0,now-last));last=now;
+   const state=props.current;
+   const next=hudHudOrbMotionScene({
+    userSpeaking:state.userSpeaking,transcript:state.transcript,
+    transcriptAgeMs:now-textChangedAt.current,
+    speaking:state.speaking,soundLevel:state.soundLevel,processing:state.processing
+   });
+   const value=motion.current;
+   value.user=hudHudOrbEase(value.user,next.user,elapsed,85,310);
+   value.hud=hudHudOrbEase(value.hud,next.hud,elapsed,110,350);
+   value.processing=hudHudOrbEase(value.processing,next.processing,elapsed,180,220);
+   value.morph=hudHudOrbEase(value.morph,next.bird,elapsed,220,260);
+   value.mode=next.mode;
+   const stage=stageRef.current,field=fieldRef.current;
+   if(stage&&next.mode!==lastMode)stage.dataset.voiceMode=next.mode;
+   lastMode=next.mode;
+   if(field){
+    field.style.setProperty("--hn-user",value.user.toFixed(3));
+    field.style.setProperty("--hn-hudhud",value.hud.toFixed(3));
+    field.style.setProperty("--hn-processing",value.processing.toFixed(3));
+    field.style.setProperty("--hn-morph",value.morph.toFixed(3));
+   }
+   frame=requestAnimationFrame(tick);
+  };
+  frame=requestAnimationFrame(tick);
+  return()=>cancelAnimationFrame(frame);
+ },[]);
+ useEffect(()=>{
   const canvas=canvasRef.current;
   const context=canvas?.getContext("2d",{alpha:true});
   if(!canvas||!context)return;
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const particles=makeParticles(reduced?64:window.innerWidth<460?96:144);
-  let alive=true,frame=0,last=performance.now(),morph=0;
+  let alive=true,frame=0,last=performance.now();
   wakeAt.current=performance.now();
   let width=320,height=320,dpr=1;
   function resize(){
@@ -105,14 +141,13 @@ export default function HudHudNanoOrb({
    }
    const dt=Math.min(40,Math.max(0,now-last));last=now;
    const state=props.current;
-   const freshWords=state.userSpeaking&&Boolean(state.transcript.trim())&&
-    now-textChangedAt.current<500;
-   // A paused transcript is no longer a speaking turn after 500 ms.
-   // This visual clock NEVER delays the search request or speech playback.
-   const bird=freshWords&&!state.processing;
-   morph=bounded(morph+(bird?dt/1700:-dt/700),0,1);
-   const mix=smooth(morph);
-   const voiceEnergy=bounded(state.soundLevel,0,1);
+   const activity=motion.current;
+   // User utterances reshape into the holographic bird. HudHud's measured
+   // voice instead excites the liquid glass and its outer acoustic aura.
+   const mix=smooth(activity.morph);
+   const userEnergy=activity.user;
+   const hudEnergy=activity.hud;
+   const voiceEnergy=bounded(hudEnergy+userEnergy*.57,0,1);
    if(fieldRef.current)fieldRef.current.style.setProperty("--hn-bird-morph",mix.toFixed(3));
    if(birdRef.current){
     birdRef.current.style.opacity=String(Math.max(0,(mix-.18)/.82));
@@ -122,8 +157,13 @@ export default function HudHudNanoOrb({
      Math.sin(now/1660)*2.4+"deg) scale("+(1+voiceEnergy*.05)+")";
    }
    const s=Math.min(width,height),energy=bounded(voiceEnergy,0,1);
-   const radius=s*(.345+energy*.026),cx=width*.5,cy=height*.5+Math.sin(now/1330)*s*.013;
+   const radius=s*(.345+energy*.033),cx=width*.5,cy=height*.5+Math.sin(now/1330)*s*.013;
    context.clearRect(0,0,width,height);
+   // User syllables elongate the pearl. HudHud's real output inflates it.
+   context.save();
+   context.translate(cx,cy);
+   context.scale(1+hudEnergy*.06-userEnergy*.022,1+userEnergy*.095+hudEnergy*.045);
+   context.translate(-cx,-cy);
    context.save();context.globalAlpha=1-mix*.88;
    // Out-of-focus iridescent aura. There are no wires, hard circular strokes,
    // dark centers, or bead wreaths in the requested liquid-glass reference.
@@ -225,6 +265,7 @@ export default function HudHudNanoOrb({
     context.fill();
     context.globalAlpha=1;
    }
+   context.restore();
    if(!reduced)frame=requestAnimationFrame(render);
   };
   frame=requestAnimationFrame(render);
@@ -237,14 +278,16 @@ export default function HudHudNanoOrb({
   field.current={x:bounded((event.clientX-(rect.left+rect.width/2))/(rect.width/2),-1,1),
    y:bounded((event.clientY-(rect.top+rect.height/2))/(rect.height/2),-1,1)};
  };
- return <div className={"hnOrbStage "+className} data-listening={listening?"true":"false"}
+ return <div ref={stageRef} className={"hnOrbStage "+className}
+  data-voice-mode="idle" data-listening={listening?"true":"false"}
   data-processing={processing?"true":"false"} data-speaking={speaking||userSpeaking?"true":"false"}
   onPointerMove={move} onPointerLeave={()=>{field.current={x:0,y:0}}}>
    <div className="hnOrbField" ref={fieldRef} style={{"--hn-sound":String(bounded(soundLevel,0,1))} as React.CSSProperties}>
     <div className="hnOrbReactions" aria-hidden="true">{reactions.slice(0,3).map((emoji,index)=>
      <span key={index} style={{"--hn-emoji-index":index} as React.CSSProperties}>{emoji}</span>)}</div>
+    <div className="hnOrbVoiceRings" aria-hidden="true"><i/><i/><i/></div>
     <canvas ref={canvasRef} className="hnOrbCanvas" role="img" aria-label="HudHud magnetic light orb. While words arrive, its particles briefly form HudHud's recognizable bird, then return to an orb after half a second without new words."/>
-    <HudHudNanoWebGL activity={props} textChangedAt={textChangedAt} magneticField={field}
+    <HudHudNanoWebGL activity={props} motion={motion} textChangedAt={textChangedAt} magneticField={field}
      birdRef={birdRef} onReady={()=>{
       gpuReadyRef.current=true;
       if(canvasRef.current)canvasRef.current.style.opacity="0";
