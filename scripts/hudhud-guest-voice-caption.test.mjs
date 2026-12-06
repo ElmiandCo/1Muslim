@@ -50,7 +50,7 @@ test("guest voice works in the same HudHud Command Center without a second text 
  // wiring AND the original stop-before-toggle behavior, not its formatting.
  assert.ok(home.includes("const activateCommandMic=()=>{"));
  assert.ok(home.includes("if(speaking||storyboard?.playing)stop();"));
- assert.ok(home.includes("dictation.toggle();"));
+ assert.ok(home.includes("dictation.ensureListening();"));
  assert.ok(home.includes("onCommandCenterTap={activateCommandMic}"));
  assert.ok(home.includes("onClick={activateCommandMic}"));
  assert.match(card,/hudHudGuestSecondWaitParts\(inlineVoiceText\)/);

@@ -15,7 +15,7 @@ test("photo still invokes existing sound preference and feedback uses an inline 
 });
 test("Command Center keeps existing mic toggle and confirms only actual on-off state",()=>{
  assert.match(card,/if\(listening\)\{announceMic\("Mic on"\);return;/);
- assert.match(card,/expectedMicState\.current=!listening/);
+ assert.match(card,/expectedMicState\.current=true/);
  assert.match(card,/onClick=\{event=>\{[\s\S]*?togglePanelMicrophone\(true\)/);
  assert.match(card,/kind="microphone" enabled=\{micTapNotice==="Mic on"\}/);
  assert.match(card,/micTapNotice!=="Mic on"&&micTapNotice!=="Mic off"/);

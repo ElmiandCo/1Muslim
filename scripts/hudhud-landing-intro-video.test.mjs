@@ -18,7 +18,7 @@ test("the brand film stays only in the fixed Home picture slot AFTER a full stor
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const comp=read("app/search/SearchLandingVideoIntro.tsx");
  const css=read("app/search/SearchLandingVideoIntro.module.css");
- assert.match(layout,/return children/);
+ assert.match(layout,/return <><HudHudSwipeNavigator mode="search"\/>\{children\}<\/>/);
  assert.doesNotMatch(layout,/SearchLandingVideoIntro/);
  assert.match(search,/const \[introStage,setIntroStage\]/);
  assert.match(guest,/<AnimatedMuslimBrand\/>/);
