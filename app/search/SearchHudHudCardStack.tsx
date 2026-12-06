@@ -43,6 +43,8 @@ import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
 import HudHudVerseCard from "../components/HudHudVerseCard";
 import ProfileQiblaCompass from "../components/ProfileQiblaCompass";
+import HudHudNanoOrb from "../components/HudHudNanoOrb";
+import HudHudSpectralWaves,{useHudHudAudioBands} from "../components/HudHudSpectralWaves";
 import {hudHudDirectionScene} from "../lib/hudhud-direction-intent.mjs";
 import {hudHudRequestedVerseKey} from "../lib/hudhud-quran-request";
 import HudHudPillarStage from "../components/HudHudPillarStage";
@@ -92,6 +94,7 @@ import "./hudhud-mic-waterbed.css";
 import "./hudhud-calm-game.css";
 import "./hudhud-extended-spoken-3d-beats.css";
 import "./hudhud-spoken-full-lines.css";
+import "./hudhud-voice-magnetic-upgrade.css";
 
 type Props={
   line?:HudHudLine|null;
@@ -190,6 +193,7 @@ export default function SearchHudHudCardStack({
  introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia,onIdlePhotoQuery,onCommandCenterTap,onMessengerSend,onMessengerMicrophone,onSpeakerToggle,speakerOn=true
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
+ const audioBands=useHudHudAudioBands();
  // The live production Home remains unchanged until an explicit request.
  // A game occupies only the existing photo and pricing regions; no old Home
  // Search, Messenger, Command Center or Explore components get copied.
@@ -1455,6 +1459,7 @@ export default function SearchHudHudCardStack({
         }}>
        <div className="shcSpeechNow" ref={activeSpeechScroll}
         data-active-speaker={userOwnsSpeechStage?"user":"hudhud"}>
+        <HudHudSpectralWaves bands={audioBands} hasText={Boolean(liveCaption&&speaking)} wordCount={scene?.narration.trim().split(/\s+/u).length||0}/>
         {!hasReply&&!introPermissionReady&&!listening&&!showInlineVoice&&!micTapNotice&&!visualConfirmation.trim()&&!showingOffer&&!freeLimitReached&&
          <p className="shcTapHereToTalk">Tap here to talk</p>}
         {micTapNotice&&!showInlineVoice&&!liveTranscript.trim()&&<div key={micNoticeEpoch} className="shcMicTypewriterNotice" data-state-icon-only={micTapNotice!=="Mic on"&&micTapNotice!=="Mic off"?"false":"true"} aria-hidden={micTapNotice==="Mic on"||micTapNotice==="Mic off"} role="status" aria-live="polite" aria-atomic="true"><span>{micTapNotice}</span></div>}
@@ -1466,7 +1471,7 @@ export default function SearchHudHudCardStack({
         className="shcVoiceYieldGhost" data-speech-yield="fading" aria-hidden="true">{yieldingNarration.phrase}</span>}
        {userOwnsSpeechStage&&<div className="shcInlineSpeech shcSpeakerUser shcUserTopSpeech" data-messenger-speaker="user" data-intent-canvas={editorial&&commandCenter?"true":"false"} data-speech-retained={!interimWords?"true":"false"} aria-label="Your spoken words shown live in the HudHud presentation" aria-live="off">
         <span className="shcInlineSpeechLabel" aria-hidden="true">You</span>
-        <p dir="auto" aria-label={liveUserWordsText}>{markedWait&&!editorial?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:displayedUserWords.map((word,index)=><span className="shcMessengerWord shcUserTopWord" key={word.key} data-word-index={word.index} aria-hidden="true">{word.text}{index+1===displayedUserWords.length?"":" "}</span>)}</p>
+        {!(editorial&&commandCenter)&&<p dir="auto" aria-label={liveUserWordsText}>{markedWait&&!editorial?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:displayedUserWords.map((word,index)=><span className="shcMessengerWord shcUserTopWord" key={word.key} data-word-index={word.index} aria-hidden="true">{word.text}{index+1===displayedUserWords.length?"":" "}</span>)}</p>}
         {editorial&&commandCenter&&<HudHudUserIntentCanvas text={inlineVoiceText}
          active={Boolean(interimWords)||speechEchoVisible}/>}
        </div>}
@@ -1624,7 +1629,7 @@ export default function SearchHudHudCardStack({
    <div className="shcAtmosphere" aria-hidden="true"
     style={{backgroundImage:directionMode||isAnswerMode?"none":'linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.86)),url("'+(night?ambient.night:ambient.day)+'")'}}/>
    {<div key={directionMode?"direction-"+directionMode:isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media"} style={allowCardDrag?drag.style("media"):undefined} data-card-dragged={allowCardDrag&&drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"}
-    className="shcPhotoEntrance" aria-label={directionMode?"Interactive "+(directionMode==="qibla"?"Qibla":"direction")+" compass":hasReply?"Image for the current HudHud narration point":"Membership illustration"}
+    className="shcPhotoEntrance" data-nano-transparent={editorial&&!hasReply&&!heldColorCue&&!directionMode&&!requestedVerseKey&&gamePhase==="off"&&!privateConversation&&!quickPersonActive&&postStoryAdAt===null?"true":"false"} aria-label={directionMode?"Interactive "+(directionMode==="qibla"?"Qibla":"direction")+" compass":hasReply?"Image for the current HudHud narration point":"Membership illustration"}
     onClick={event=>{
      if(directionMode||(!onSpeakerToggle&&!editorial)||!imageUrl||galleryPage>0)return;
      const target=event.target;
@@ -1641,7 +1646,7 @@ export default function SearchHudHudCardStack({
     onTouchEnd={event=>{const touch=event.changedTouches[0];if(touch)onTouchEnd(touch.clientX,touch.clientY)}}
     onTouchCancel={()=>{touchStart.current=null}}>
     {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
-    <div className="shcPhotoFloat" data-idle-motion={idleMotionActive?"true":"false"}>
+    <div className="shcPhotoFloat" data-nano-transparent={editorial&&!hasReply&&!heldColorCue&&!directionMode&&!requestedVerseKey&&gamePhase==="off"&&!privateConversation&&!quickPersonActive&&postStoryAdAt===null?"true":"false"} data-idle-motion={idleMotionActive?"true":"false"}>
      {directionMode?<ProfileQiblaCompass key={directionMode} embedded mode={directionMode} onHeadingUpdate={setLiveCompassHeading}/>:<>
       {speakerTapNotice&&<span key={speakerTapEpoch} className="shcTapConfirmation shcTapConfirmation--speaker" role="status" aria-label={speakerTapNotice}>
        <span className="shcTapConfirmationBadge"><HudHudTapStateIcon kind="speaker" enabled={speakerTapNotice==="Speaker on."}/></span>
@@ -1723,7 +1728,7 @@ export default function SearchHudHudCardStack({
        <UnsplashPhotoCredit photo={displayedPreview||(hasReply?creditedHeroPhoto:galleryPhoto)} overlay/>:
        !requestedVerseKey&&galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
      {/* Keep the layered orb mounted; ease it away when sourced media arrives. */}
-     <HudHudPresentationOrb visible={Boolean(hasReply&&!imageUrl&&!pillarCard&&!selectedGallery.length&&!requestedVerseKey)}/>
+     <HudHudPresentationOrb visible={Boolean(!editorial&&hasReply&&!imageUrl&&!pillarCard&&!selectedGallery.length&&!requestedVerseKey)}/>
      {/* Source-exact list markers get one 3.8s rising white / 3D numbered beat. */}
      {spokenBeat&&hasReply&&presentationVisible&&!directionMode&&!requestedVerseKey&&gamePhase==="off"&&
       <HudHudNumberedBeat key={sceneIndex+":"+spokenBeat.order} cue={spokenBeat}
@@ -1761,6 +1766,17 @@ export default function SearchHudHudCardStack({
      {!directionMode&&!privateConversation&&gamePhase==="off"&&!requestedVerseKey&&onIdlePhotoQuery&&
       <HudHudLiveColorStage cue={heldColorCue}
        onExplore={name=>onIdlePhotoQuery("Tell me about the color "+name)} />}
+     {/* Permanent pearl orb: sourced photos, full-color slides, Qur’an, games,
+         and legitimate ad transitions always retain priority. */}
+     {editorial&&!heldColorCue&&!directionMode&&!requestedVerseKey&&
+      gamePhase==="off"&&!privateConversation&&!quickPersonActive&&postStoryAdAt===null&&
+      <div className="shcNanoIdleLayer" data-has-reply={hasReply?"true":"false"}
+       data-narrating={speaking?"true":"false"} style={{backgroundColor:"transparent"}}>
+       <HudHudNanoOrb listening={listening} userSpeaking={Boolean(liveTranscript.trim())}
+        transcript={liveTranscript} soundLevel={speaking?audioBands.peak:0}
+        speaking={speaking} processing={preparing}
+        hasSearchText={Boolean(question.trim()||heardText.trim())}/>
+      </div>}
     </div>
    </div>}
    {!dockedCommand&&voiceCard}

@@ -70,8 +70,9 @@ export default function HudHudUserIntentCanvas({text,active}:Props){
    ghost.setAttribute("aria-hidden","true");
    stage.appendChild(ghost);
    const motion=ghost.animate([
-    {opacity:0.85,filter:"blur(0px)",transform:"translate3d(0,0,0)"},
-    {opacity:0,filter:"blur(1.5px)",transform:"translate3d(0,-10px,0)"}
+    {opacity:.88,filter:"blur(0px)",transform:"translate3d(0,0,0)"},
+    {opacity:.72,filter:"blur(.4px)",transform:"translate3d(0,-24px,0)",offset:.45},
+    {opacity:0,filter:"blur(2px)",transform:"translate3d(0,-76px,0)"}
    ],{duration:fadeMs,easing:"cubic-bezier(.22,.72,.23,1)",fill:"forwards"});
    motion.onfinish=()=>ghost.remove();
    motion.oncancel=()=>ghost.remove();
@@ -128,7 +129,9 @@ export default function HudHudUserIntentCanvas({text,active}:Props){
       const tier=hero?(single?"hero":"feature"):initial?"initial":
        word.importance>=2?"strong":value.length<=3?"small":"regular";
       return <span className="shcEditorialWord" key={word.id}
-       data-tier={tier} data-long={value.length>=13?"true":"false"}
+       data-tier={tier}
+       data-chroma={(rowIndex+index)%4===0?"violet":(rowIndex+index)%2===0?"blue":"original"}
+       data-long={value.length>=13?"true":"false"}
        data-italic={hero&&rowIndex%2===1?"true":"false"}
        ref={node=>{if(node)wordNodes.current.set(word.id,node);else wordNodes.current.delete(word.id)}}>
        {word.text}

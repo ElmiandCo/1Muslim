@@ -969,3 +969,110 @@
  .shcVoiceFloat[data-mic-bounce="true"]{animation:none!important;transform:none!important}
  .shcStack[data-user-speaking="true"] .shcLiveCaption{transition:none!important}
 }
+
+
+/* HudHud nanotech landing: one white media layer only; existing Search Home
+   remains owner of voice, search, pricing and live presentation. */
+.shcPhotoFloat>.shcNanoIdleLayer{position:absolute;inset:0;z-index:51;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:inherit;pointer-events:none;isolation:isolate;transition:background-color .7s ease}
+.shcPhotoFloat>.shcNanoIdleLayer .hnOrbStage{background:transparent;min-height:0;pointer-events:none}
+.shcPhotoFloat>.shcNanoIdleLayer .hnOrbField{width:auto;height:min(94%,470px);max-width:100%;aspect-ratio:1}
+@media(prefers-reduced-motion:reduce){.shcPhotoFloat>.shcNanoIdleLayer{transition:none}}
+
+
+/* One orb, never a duplicate avatar. When a source image takes over the
+   presentation, the orb retreats to a small passive narrator companion.
+   It continues following actual TTS energy while keeping the photo visible. */
+.shcPhotoFloat>.shcNanoIdleLayer{
+ transition:background-color .65s ease,opacity .65s ease,padding .7s ease!important
+}
+.shcPhotoFloat>.shcNanoIdleLayer .hnOrbStage{
+ transition:width .72s cubic-bezier(.18,.68,.26,1),
+ height .72s cubic-bezier(.18,.68,.26,1),
+ transform .72s cubic-bezier(.18,.68,.26,1),
+ opacity .4s ease;
+}
+.shcPhotoFloat>.shcNanoIdleLayer[data-has-reply="true"]{
+ align-items:flex-end;justify-content:flex-end;
+ padding:0 clamp(8px,2vw,17px) clamp(9px,2.2vw,18px) 0;
+ background:transparent!important;
+ opacity:.91;
+}
+.shcPhotoFloat>.shcNanoIdleLayer[data-has-reply="true"] .hnOrbStage{
+ flex:0 0 auto;width:clamp(78px,17vw,116px)!important;
+ height:clamp(78px,17vw,116px)!important;
+ min-height:0!important;border-radius:50%;background:transparent!important;
+}
+.shcPhotoFloat>.shcNanoIdleLayer[data-has-reply="true"] .hnOrbField{
+ width:94%!important;height:94%!important;aspect-ratio:1!important
+}
+.shcPhotoFloat>.shcNanoIdleLayer[data-has-reply="true"][data-narrating="false"]{
+ opacity:0;visibility:visible
+}
+@media(max-width:430px){
+ .shcPhotoFloat>.shcNanoIdleLayer[data-has-reply="true"] .hnOrbStage{
+  width:80px!important;height:80px!important
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ .shcPhotoFloat>.shcNanoIdleLayer,
+ .shcPhotoFloat>.shcNanoIdleLayer .hnOrbStage{transition:none!important}
+}
+
+
+/* ORB-ONLY LANDING — owner-circled rectangle in 11:39 screenshot.
+   The video/photo surface must be genuinely TRANSPARENT; painting it #fff
+   still creates a visible square against the page's naturally white canvas.
+   Only the floating orb remains; no new border, fill, shadow or backing card.
+   Explicit color requests and sourced answer photos retain their own stages. */
+.shcPhotoEntrance[data-nano-transparent="true"],
+.shcPhotoFloat[data-nano-transparent="true"]{
+ background:none!important;
+ background-color:transparent!important;
+ background-image:none!important;
+ border:0!important;
+ box-shadow:none!important;
+ outline:0!important;
+ -webkit-backdrop-filter:none!important;
+ backdrop-filter:none!important;
+}
+.shcPhotoFloat[data-nano-transparent="true"]::before,
+.shcPhotoFloat[data-nano-transparent="true"]::after{
+ display:none!important;
+ content:none!important;
+}
+/* Don't show an underlying still, credit, video or gallery through the now
+   transparent overlay. Preserve the existing invisible speaker tap target. */
+.shcPhotoFloat[data-nano-transparent="true"] >
+  :not(.shcNanoIdleLayer):not(.shcIdleInterestTap):not(.shcTapConfirmation--speaker){
+ visibility:hidden!important;
+ opacity:0!important;
+ pointer-events:none!important;
+}
+.shcPhotoFloat[data-nano-transparent="true"] > .shcNanoIdleLayer{
+ background:none!important;
+ background-color:transparent!important;
+ background-image:none!important;
+ border:none!important;
+ box-shadow:none!important;
+ -webkit-backdrop-filter:none!important;
+ backdrop-filter:none!important;
+}
+.shcPhotoFloat[data-nano-transparent="true"] .hnOrbStage,
+.shcPhotoFloat[data-nano-transparent="true"] .hnOrbField,
+.shcPhotoFloat[data-nano-transparent="true"] .hnOrbCanvas,
+.shcPhotoFloat[data-nano-transparent="true"] .hnOrbWebGL{
+ background:none!important;
+ background-color:transparent!important;
+ background-image:none!important;
+ border:none!important;
+ box-shadow:none!important;
+}
+/* Ambient halo was drawn as another visual backdrop. Keep the liquid-glass
+   illumination INSIDE the sphere, not behind it as an oversized rectangle. */
+.shcPhotoFloat[data-nano-transparent="true"] .hnOrbField::before{
+ display:none!important;
+ content:none!important;
+}
+@media(forced-colors:active){
+ .shcPhotoFloat[data-nano-transparent="true"] > .shcNanoIdleLayer{background:none!important}
+}

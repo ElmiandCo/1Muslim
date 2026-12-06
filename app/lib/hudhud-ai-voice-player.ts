@@ -23,7 +23,43 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
  let context:AudioContext|null=null;
  const sources=new Set<AudioBufferSourceNode>();
  let pcmGain:GainNode|null=null;
+ let spectrum:AnalyserNode|null=null;
+ let silenceTap:GainNode|null=null;
+ let spectrumClock:ReturnType<typeof setInterval>|null=null;
  let primed=false;
+ const stopSpectrum=()=>{
+  if(spectrumClock!==null){clearInterval(spectrumClock);spectrumClock=null}
+  try{spectrum?.disconnect()}catch{}
+  try{silenceTap?.disconnect()}catch{}
+  spectrum=null;silenceTap=null;
+  if(typeof window!=="undefined")window.dispatchEvent(
+   new CustomEvent("1muslim:hudhud:audio-bands",{detail:{bass:0,mid:0,treble:0,peak:0}}));
+ };
+ const attachSpectrum=(ctx:AudioContext,source:GainNode)=>{
+  stopSpectrum();
+  try{
+   const analyser=ctx.createAnalyser();analyser.fftSize=1024;analyser.smoothingTimeConstant=.74;
+   const silent=ctx.createGain();silent.gain.value=0;
+   source.connect(analyser);analyser.connect(silent);silent.connect(ctx.destination);
+   spectrum=analyser;silenceTap=silent;
+   const values=new Uint8Array(analyser.frequencyBinCount),step=ctx.sampleRate/analyser.fftSize;
+   const band=(low:number,high:number)=>{
+    const a=Math.min(values.length-1,Math.max(0,Math.floor(low/step)));
+    const b=Math.min(values.length,Math.ceil(high/step));
+    let sum=0;for(let i=a;i<b;i++)sum+=values[i];
+    return Math.min(1,(sum/Math.max(1,b-a))/118);
+   };
+   spectrumClock=setInterval(()=>{
+    if(document.hidden||ctx.state!=="running")return;
+    analyser.getByteFrequencyData(values);
+    const bass=band(75,280),mid=band(280,2100),treble=band(2100,6400);
+    // Only real measured frequencies leave the PCM node. Never send audio
+    // samples, transcript text, or personal data in visualizer events.
+    window.dispatchEvent(new CustomEvent("1muslim:hudhud:audio-bands",
+     {detail:{bass,mid,treble,peak:Math.max(bass,mid,treble)}}));
+   },110);
+  }catch{stopSpectrum()}
+ };
  let playbackPaused=false;
  let voiceFadeTimeout:ReturnType<typeof setTimeout>|null=null;
  let voiceFadeTick:ReturnType<typeof setInterval>|null=null;
@@ -53,6 +89,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
 
  function stop(){
   cancelVoiceFade();
+  stopSpectrum();
   playbackPaused=false;
   epoch++;
   request?.abort();request=null;
@@ -186,6 +223,8 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    const output=ctx.createGain();output.gain.setValueAtTime(0,ctx.currentTime);
    output.gain.linearRampToValueAtTime(1,nextAt+.025);
    output.connect(ctx.destination);pcmGain=output;
+    // Passive tap of the *existing* TTS PCM graph; no new microphone or player.
+    attachSpectrum(ctx,output);
    const schedule=(bytes:Uint8Array)=>{
     if(bytes.byteLength<2||epoch!==turn)return;
     const samples=Math.floor(bytes.byteLength/2);

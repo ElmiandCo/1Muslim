@@ -1,0 +1,124 @@
+/* Owner's live-speech upper green guide: expand the EXISTING reading canvas,
+   not a second card. Preserve its font families, stable FLIP layout and controls. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechNow[data-active-speaker="user"]{
+ position:relative!important;
+ min-height:clamp(285px,42svh,500px)!important;
+ height:auto!important;
+ justify-content:flex-start!important;
+ align-items:stretch!important;
+ padding-top:3px!important;padding-bottom:7px!important;
+ overflow:hidden!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechNow>.shcInlineSpeech[data-intent-canvas="true"]{
+ flex:1 1 auto!important;min-height:clamp(280px,41svh,480px)!important;
+ max-height:none!important;align-self:stretch!important;
+ justify-content:flex-start!important;
+ padding:0!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcIntentCanvas{
+ min-height:clamp(270px,40svh,470px)!important;
+ padding:7px clamp(8px,2.8vw,21px) 12px!important;
+ z-index:2;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcIntentEditorial{
+ justify-content:flex-start!important;
+ align-content:start!important;
+ min-height:100%!important;
+ gap:clamp(5px,1svh,13px)!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcEditorialWord[data-chroma="blue"]{
+ color:#216fc4!important;-webkit-text-fill-color:#216fc4!important;
+ text-shadow:0 2px 18px rgba(62,144,221,.07)!important;
+ font-weight:760!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcEditorialWord[data-chroma="violet"]{
+ color:#7354cc!important;-webkit-text-fill-color:#7354cc!important;
+ text-shadow:0 2px 16px rgba(99,80,193,.09)!important;
+ font-weight:760!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcEditorialWord[data-chroma="original"]{
+ color:#141b27!important;-webkit-text-fill-color:#141b27!important;
+}
+/* The source's serif initial and oversized story emphasis stay intact. Only
+   existing sans regular/small terms receive a restrained size lift. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcEditorialWord[data-chroma="blue"][data-tier="regular"]{
+ font-size:clamp(24px,6.7vw,42px)!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcEditorialWord[data-chroma="violet"][data-tier="small"]{
+ font-size:clamp(19px,4.6vw,30px)!important;
+}
+/* The measured bands sit BEHIND verified current speech and cannot steal a
+   microphone gesture or extend past the new top speech guide. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechNow{
+ isolation:isolate;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechNow>.hswRoot{
+ position:absolute!important;inset:0!important;z-index:0!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechNow>.shcInlineSpeech,
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechNow>.shcLiveCaption{
+ z-index:2!important;
+}
+@media(max-width:420px){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechNow[data-active-speaker="user"]{
+  min-height:clamp(250px,37svh,425px)!important;
+ }
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+  .shcSpeechNow>.shcInlineSpeech[data-intent-canvas="true"]{
+  min-height:clamp(250px,37svh,415px)!important;
+ }
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcIntentCanvas{
+  min-height:clamp(240px,35svh,400px)!important;
+ }
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcEditorialWord{
+  will-change:auto!important;
+ }
+}
+@media(forced-colors:active){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcEditorialWord[data-chroma]{
+  color:CanvasText!important;-webkit-text-fill-color:CanvasText!important;text-shadow:none!important;
+ }
+}
+
+
+/* Owner's marked screenshot: physically remove old blue transcript in JSX,
+   then bring the ONE remaining colorful editorial transcript into that space.
+   Keep original font mix/weight, top-to-bottom flow, swipe/arrow controls. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechNow[data-active-speaker="user"]{
+ display:flex!important;flex-direction:column!important;
+ justify-content:flex-start!important;align-items:stretch!important;
+ padding-top:0!important;margin-top:0!important;
+ overflow:hidden!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechNow>.shcInlineSpeech[data-intent-canvas="true"]{
+ position:relative!important;inset:auto!important;top:auto!important;
+ left:auto!important;right:auto!important;bottom:auto!important;
+ flex:1 1 auto!important;align-self:stretch!important;
+ width:100%!important;max-width:100%!important;height:auto!important;
+ margin:0!important;padding:0!important;
+ opacity:1!important;transform:none!important;
+ display:flex!important;flex-direction:column!important;
+ justify-content:flex-start!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechNow>.shcInlineSpeech[data-intent-canvas="true"]>.shcIntentCanvas{
+ display:flex!important;flex:1 1 auto!important;
+ margin:0!important;padding-top:2px!important;
+ justify-content:flex-start!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechNow .shcIntentEditorial{
+ justify-content:flex-start!important;align-content:flex-start!important;
+ min-height:100%!important;
+}
