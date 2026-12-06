@@ -224,11 +224,29 @@ export default function SearchHudHudCardStack({
  const [micBounce,setMicBounce]=useState(false);
  const micBounceTimer=useRef<number|null>(null);
  useEffect(()=>()=>{if(micBounceTimer.current!==null)window.clearTimeout(micBounceTimer.current)},[]);
+ const playMicClick=()=>{
+  // A soft 35ms tactile click happens ONLY on deliberate interaction.
+  // No downloaded sound, background music or permission-independent audio.
+  if(!speakerOn||typeof window==="undefined"||!window.AudioContext)return;
+  try{
+   const context=new AudioContext();
+   const oscillator=context.createOscillator(),gain=context.createGain();
+   oscillator.type="triangle";oscillator.frequency.setValueAtTime(380,context.currentTime);
+   oscillator.frequency.exponentialRampToValueAtTime(175,context.currentTime+.037);
+   gain.gain.setValueAtTime(.0001,context.currentTime);
+   gain.gain.exponentialRampToValueAtTime(.018,context.currentTime+.004);
+   gain.gain.exponentialRampToValueAtTime(.0001,context.currentTime+.039);
+   oscillator.connect(gain);gain.connect(context.destination);
+   oscillator.start();oscillator.stop(context.currentTime+.042);
+   oscillator.onended=()=>{void context.close().catch(()=>{})};
+  }catch{/* The microphone must function even when WebAudio is blocked. */}
+ };
  const pulseMicCanvas=()=>{
   if(micBounceTimer.current!==null)window.clearTimeout(micBounceTimer.current);
   setMicBounce(false);
+  // Restart the soft waterbed impulse without reflowing the white panel.
   window.requestAnimationFrame(()=>setMicBounce(true));
-  micBounceTimer.current=window.setTimeout(()=>{setMicBounce(false);micBounceTimer.current=null},430);
+  micBounceTimer.current=window.setTimeout(()=>{setMicBounce(false);micBounceTimer.current=null},1040);
  };
  const [speakerTapNotice,setSpeakerTapNotice]=useState("");
  const [speakerTapEpoch,setSpeakerTapEpoch]=useState(0);
@@ -237,17 +255,13 @@ export default function SearchHudHudCardStack({
   const action=canvasTap?(onCommandCenterTap||onMessengerMicrophone):
    (onMessengerMicrophone||onCommandCenterTap);
   if(!action)return;
-  if(canvasTap){
-   pulseMicCanvas();
-   if(firstCanvasTap.current){
-    firstCanvasTap.current=false;
-    // Landing on an already-listening page must not turn the mic OFF.
-    if(listening){announceMic("Mic on");return;}
-   }
-  }
-  expectedMicState.current=!listening;
-  if(listening)announceMic("Mic off");
-  else announceMic(""); // Await real recognition onstart.
+  firstCanvasTap.current=false;
+  pulseMicCanvas();playMicClick();
+  // A tap inside the Command Center is a SAFE re-arm, not a toggle-off.
+  // The mic's explicit pause/off control still turns recognition off.
+  expectedMicState.current=true;
+  if(listening){announceMic("Mic on");return}
+  announceMic(""); // Tell the truth: only native recognition onstart means ON.
   action();
  };
  useEffect(()=>{
@@ -1387,7 +1401,7 @@ export default function SearchHudHudCardStack({
     <div className="shcVoiceFloat" data-mic-bounce={micBounce?"true":"false"} data-tap-to-speak={onCommandCenterTap||onMessengerMicrophone?"true":"false"}
      role={onCommandCenterTap||onMessengerMicrophone?"group":undefined}
      tabIndex={onCommandCenterTap||onMessengerMicrophone?0:undefined}
-     aria-label={onCommandCenterTap||onMessengerMicrophone?("HudHud panel. Tap to "+(listening?"turn off":"turn on")+" the microphone."):undefined}
+     aria-label={onCommandCenterTap||onMessengerMicrophone?"HudHud panel. Tap to confirm or resume microphone listening.":undefined}
      onClick={event=>{
       if(!(onMessengerMicrophone||onCommandCenterTap))return;
       const target=event.target;
@@ -1438,7 +1452,7 @@ export default function SearchHudHudCardStack({
         }}>
        <div className="shcSpeechNow" ref={activeSpeechScroll}
         data-active-speaker={userOwnsSpeechStage?"user":"hudhud"}>
-        {!hasReply&&!listening&&!showInlineVoice&&!micTapNotice&&!visualConfirmation.trim()&&!showingOffer&&!freeLimitReached&&
+        {!hasReply&&!introPermissionReady&&!listening&&!showInlineVoice&&!micTapNotice&&!visualConfirmation.trim()&&!showingOffer&&!freeLimitReached&&
          <p className="shcTapHereToTalk">Tap here to talk</p>}
         {micTapNotice&&!showInlineVoice&&!liveTranscript.trim()&&<div key={micNoticeEpoch} className="shcMicTypewriterNotice" data-state-icon-only={micTapNotice!=="Mic on"&&micTapNotice!=="Mic off"?"false":"true"} aria-hidden={micTapNotice==="Mic on"||micTapNotice==="Mic off"} role="status" aria-live="polite" aria-atomic="true"><span>{micTapNotice}</span></div>}
        {canShowQuietNudge&&quietNudge!=="none"&&hasReply&&!showInlineVoice&&!micTapNotice&&!listening&&<div className="shcQuietNudge" data-nudge={quietNudge} role="status" aria-live="polite" aria-atomic="true">
