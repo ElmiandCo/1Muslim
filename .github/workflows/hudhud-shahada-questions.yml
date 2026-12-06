@@ -1,0 +1,37 @@
+name: HudHud Shahada On-Demand Guidance
+on:
+  push:
+    branches: [feat/hudhud-shahada-on-demand-guidance-20261201]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'app/lib/hudhud-shahada-quick-guidance.ts'
+      - 'app/components/HudHudShahadaV2.tsx'
+      - 'app/components/hudhud-shahada-v2.css'
+      - 'scripts/hudhud-shahada-questions.test.mjs'
+      - '.github/workflows/hudhud-shahada-questions.yml'
+permissions:
+  contents: read
+jobs:
+  shahada-guidance-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Bounded Shahada questions, privacy and mobile source contracts
+        run: node --experimental-strip-types --test scripts/hudhud-shahada-questions.test.mjs
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: TypeScript validation (same head)
+        run: npx tsc --noEmit
+      - name: Next.js build (same head)
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'ci-placeholder-anon-key' }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-publishable-key' }}
