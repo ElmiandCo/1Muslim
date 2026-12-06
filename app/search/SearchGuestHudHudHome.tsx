@@ -309,15 +309,16 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
  useEffect(()=>()=>{++epoch.current;player.current?.dispose()},[]);
  // Reuse the ONE existing microphone for the extra blank touch surface.
  const activateCommandMic=()=>{
+  if(dictation.active)return;
   if(speaking||storyboard?.playing)stop();
-  dictation.toggle();
+  dictation.ensureListening();
  };
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
   <SearchHudHudCardStack line={line} freeLimitReached={freeLimitReached} privateConversation={isPersonalChat} question={!isPersonalChat&&(line||thinking||error)?visualQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
     speaking={speaking} preparing={thinking} playbackPaused={paused}
     listening={dictation.active} liveTranscript={dictation.caption.visible?dictation.caption.text:""} heardText={activeVoice?.text||""} introPermissionReady={dictation.permissionResolved}
     liveSecondWait={dictation.caption.secondWait}
-    speakerOn={voiceOn} onSpeakerToggle={onSpeakerToggle} onMessengerMicrophone={dictation.toggle}
+    speakerOn={voiceOn} onSpeakerToggle={onSpeakerToggle} onMessengerMicrophone={activateCommandMic}
     onCommandCenterTap={activateCommandMic}
     forceCommandCenter allowCardDrag={false}
     editorial onPause={toggle} onStopForReset={stop} onReset={()=>{
