@@ -48,3 +48,7 @@
 .smhPage.smhEditorialFit.smhGuestMemberParity .smhExplore{
  position:relative;z-index:5;
 }
+
+/* Explicit voice consent: the browser prompts only after Yes. */
+.smhPage.smhGuestMemberParity .smhGuestMicLater{background:transparent;border:0;border-radius:999px;color:#637b7a;padding:5px 9px;min-height:34px;white-space:nowrap;font:600 12px/1.1 system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+.smhPage.smhGuestMemberParity .smhGuestMicLater:focus-visible{outline:2px solid #168e63;outline-offset:2px}

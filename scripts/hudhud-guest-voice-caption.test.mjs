@@ -63,3 +63,18 @@ test("guest voice works in the same HudHud Command Center without a second text 
  assert.doesNotMatch(css,/\.dsGuestHudHome \.dsGuestLiveWords/);
  assert.match(css,/prefers-reduced-motion:reduce/);
 });
+
+test("guest Yes uses native recognizer on the original tap; No never opens a microphone",()=>{
+ const landing=file("app/search/SearchGuestLanding.tsx");
+ const guest=file("app/search/SearchGuestHudHudHome.tsx");
+ const hook=file("app/lib/use-hudhud-guest-voice-caption.ts");
+ assert.match(landing,/Yes, enable microphone/);
+ assert.match(landing,/Not now, continue without microphone/);
+ assert.match(landing,/registerMicDecline=\{registerMicDecline\}/);
+ assert.match(guest,/dictation.active\?dictation.toggle:dictation.ensureListening/);
+ assert.match(guest,/registerMicDecline\?\.\(dictation.deferPermission\)/);
+ assert.match(hook,/startRecognition\(\); \/\/ iOS user activation stays inside the click handler/);
+ assert.match(hook,/const deferPermission=useCallback/);
+ assert.match(hook,/stopListening\(\);setPermissionResolved\(true\)/);
+ assert.doesNotMatch(hook,/getUserMedia\(|MediaRecorder|localStorage|sessionStorage/);
+});

@@ -21,7 +21,8 @@ test("One accessible header speaker controls spoken replies",()=>{
  assert.match(styles,/\.smhHeaderSpeaker\[aria-pressed="true"\]:after/);
 });
 test("Microphone permission recovery and reduced-motion remain functional",()=>{
- assert.match(memberHome,/Enable microphone to speak/);
+ assert.match(memberHome,/Yes, enable HudHud microphone/);
+ assert.match(memberHome,/onClick=\{ensureMicListening\}/);
  assert.match(memberHome,/onClick=\{toggleMic\}/);
  assert.match(styles,/@media\(prefers-reduced-motion:reduce\)\{\.smhHeaderSpeaker/);
 });

@@ -169,13 +169,17 @@ test("speech capture confirms only real native start, recovers stalled Safari mi
 });
 
 
-test("annotated iPhone regression: one active blue or green voice with no overlay, scroll escape, or theme changes",()=>{
+test("iPhone regression: the large HudHud panel never shows prior blue user words; history stays separate",()=>{
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const dock=read("app/search/hudhud-messenger-home.css");
  const transparent=read("app/search/hudhud-transparent-command-captions.css");
- assert.match(card,/const userOwnsSpeechStage=showInlineVoice&&liveTopWords.length>0/);
+ assert.match(card,/const userOwnsSpeechStage=!commandCenter&&showInlineVoice&&liveTopWords.length>0/);
  assert.match(card,/Boolean\(interimWords\)\|\|!\(speaking\|\|storyboard\?\.playing\)/);
  assert.match(card,/data-active-speaker=\{userOwnsSpeechStage\?"user":"hudhud"\}/);
+  assert.match(card,/const currentSpeakerLabel=commandCenter\?"HudHud":"Explore memberships"/);
+  assert.match(card,/!commandCenter&&showInlineVoice&&liveTopWords.length>0&&<div/);
+  assert.match(card,/silentHudHudText\?displayNarration.trim\(\).split/);
+  assert.doesNotMatch(card,/HudHud finishing thought/);
  assert.match(card,/\{!userOwnsSpeechStage&&\(visualConfirmation\.trim\(\)\?/);
  assert.match(card,/!visibleCommandText\.trim\(\)\?null:<p>\{visibleCommandText\}<\/p>\)\}/);
  assert.match(card,/const activeSpeechScroll=useRef<HTMLDivElement>\(null\)/);

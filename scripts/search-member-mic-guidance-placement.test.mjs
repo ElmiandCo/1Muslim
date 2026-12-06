@@ -6,12 +6,14 @@ const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 test("member microphone instruction is rendered above search, beside Say anything",()=>{
  const home=read("app/search/SearchMemberHome.tsx");
  const row=home.indexOf('<div className="smhHeardRow">');
- const guidance=home.indexOf('className="smhMicGuidance" role="status" aria-live="polite"');
+ const guidance=home.indexOf('className="smhMicGuidance"');
  const menu=home.indexOf("<HudHudHeardReview compactHomeMenu");
  const search=home.indexOf('<form className={"smhSearchForm"');
  assert.ok(row>=0&&guidance>row&&menu>guidance&&search>menu,"instruction and menu precede Search");
  const below=home.slice(search);
- assert.doesNotMatch(below,/Enable microphone to speak from the Say anything menu/);
+ assert.doesNotMatch(below,/Yes, enable HudHud microphone/);
+  assert.match(home,/onClick=\{ensureMicListening\}/);
+  assert.match(home,/Yes, enable HudHud microphone/);
  assert.match(home,/voiceError&&!voiceNeedsTap\?/);
  assert.ok(home.indexOf('button type="button" className={"smhMicGuidance smhError')<search,"actionable voice error above Search");
 });

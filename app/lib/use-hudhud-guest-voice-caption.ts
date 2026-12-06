@@ -76,7 +76,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
   if(!wanted.current||document.hidden)return;
   const host=window as VoiceWindow;
   const Voice=host.SpeechRecognition||host.webkitSpeechRecognition;
-  if(!Voice){wanted.current=false;setAvailable(false);setStatus("Microphone transcription unavailable on this browser.");return}
+  if(!Voice){wanted.current=false;setAvailable(false);setPermissionResolved(true);setStatus("Microphone transcription unavailable on this browser.");return}
   try{
    const rec=new Voice();
    recognizer.current=rec;
@@ -245,6 +245,11 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
    setStatus("Tap the microphone again or type your question.");
   }
  },[]);
+ const deferPermission=useCallback(()=>{
+  // "Not now" never activates recording or stores the decision.
+  stopListening();setPermissionResolved(true);
+  setStatus("Microphone off. Tap to enable whenever you're ready.");
+ },[stopListening]);
  const ensureListening=useCallback(()=>{
   // An intentional tap is a recovery/ON gesture, not an implicit OFF switch.
   if(active&&recognizer.current)return;
@@ -301,5 +306,5 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
    if(hide.current)clearTimeout(hide.current);
   };
  },[stopListening]);
- return {caption,active,available,status,toggle,ensureListening,permissionResolved};
+ return {caption,active,available,status,toggle,ensureListening,deferPermission,permissionResolved};
 }
