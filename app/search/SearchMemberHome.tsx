@@ -213,13 +213,16 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const dictationSilence=useRef<ReturnType<typeof setTimeout>|null>(null);
  const requestSequence=useRef(0);
  const userInput=useRef<HTMLTextAreaElement>(null);
+ const userInputMeasure=useRef<HTMLSpanElement>(null);
  useLayoutEffect(()=>{
-  const node=userInput.current;if(!node)return;
+  const node=userInput.current,measure=userInputMeasure.current;if(!node||!measure)return;
   const resize=()=>{
-   node.style.height="auto";
-   const height=homeSearchComposerHeight(node.scrollHeight);
-   node.style.height=height+"px";
-   node.style.overflowY=node.scrollHeight>height+1?"auto":"hidden";
+   // Hidden size mirror avoids collapsing the real textarea between words.
+   const desired=measure.scrollHeight;
+   const height=homeSearchComposerHeight(desired);
+   if(node.style.height!==height+"px")node.style.height=height+"px";
+   node.style.overflowY=desired>height+1?"auto":"hidden";
+   node.scrollTop=node.scrollHeight;
    setComposerHeight(current=>current===height?current:height);
   };
   resize();
@@ -1396,6 +1399,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
         }}
         onFocus={()=>{setFocused(true);if(autoMicEnabled&&!paused&&micPermission==="granted")window.setTimeout(startRecognition,0)}}
         onBlur={()=>setFocused(false)} autoComplete="off" spellCheck maxLength={900}/>
+       <span className="smhSearchSizeMirror" ref={userInputMeasure} aria-hidden="true">{search||" "}</span>
        {!search&&!focused&&<span aria-hidden="true" className="smhTypewriter"><span>{cursor.text.slice(0,cursor.caret)}</span><i className={cursor.visible?"":"smhCaretOff"}/><span>{cursor.text.slice(cursor.caret)}</span></span>}
       </div>
       <button className="smhSubmit" type="submit" disabled={!search.trim()||thinking}
