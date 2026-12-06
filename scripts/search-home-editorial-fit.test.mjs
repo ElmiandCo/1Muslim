@@ -105,8 +105,10 @@ test("shared guest microphone remains synchronous with a real user gesture",()=>
  const presenter=read("app/search/SearchGuestHudHudHome.tsx");
  assert.match(guest,/onClick=\{\(\)=>micToggle\.current\?\.\(\)\}/);
  assert.match(guest,/registerMicToggle=\{registerMicToggle\}/);
- assert.match(presenter,/registerMicToggle\?\.\(dictation\.toggle\)/);
- assert.match(presenter,/onMicStateChange\?\.\(dictation\.active,dictation\.status\)/);
+ assert.match(presenter,/registerMicToggle\?\.\(dictation\.active\?dictation\.toggle:dictation\.ensureListening\)/);
+ assert.match(presenter,/onMicStateChange\?\.\(dictation\.active,dictation\.status,dictation\.permissionResolved\)/);
+ assert.match(guest,/registerMicDecline=\{registerMicDecline\}/);
+ assert.match(guest,/Not now, continue without microphone/);
  assert.doesNotMatch(guest,/micToggleRequest/);
 });
 
