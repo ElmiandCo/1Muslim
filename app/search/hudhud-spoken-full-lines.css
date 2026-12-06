@@ -82,3 +82,10 @@
   color:CanvasText!important;
  }
 }
+
+/* Freeze the current TypeX line at its exact on-screen position while the
+   top photo pauses narration. A second tap resumes the SAME animation clock. */
+.shcStableRoot[data-playback-paused="true"]
+ .shcMessengerSpokenWords[data-line-mode="true"]>.shcSpokenLine{
+ animation-play-state:paused!important;
+}

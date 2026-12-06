@@ -523,6 +523,9 @@ export default function SearchHudHudCardStack({
  const captionOwner=useRef<{line:HudHudLine|null;scene:number}>({line:null,scene:-1});
  const captionProgress=useRef(-1);
  const [captionClock,setCaptionClock]=useState(0);
+ // TypeX movement uses an elapsed-time clock that excludes presentation pause.
+ // CSS animation is also paused, so a long photo tap never ages out captions.
+ const captionPauseClock=useRef({pausedAt:0,totalPaused:0});
  const speechReviewGesture=useRef<{x:number;y:number}|null>(null);
  const [speechEchoVisible,setSpeechEchoVisible]=useState(false);
  // Temporary mic-state handoffs do not change the true user-inactivity clock.
@@ -1075,8 +1078,17 @@ export default function SearchHudHudCardStack({
   [displayNarration,spokenWordProgress,captionFinished]);
   // Allocate the FULL caption line first; reveal the actually spoken slots
   // without re-centering older words. Only the entire line floats upward.
+  const rawCaptionNow=Date.now();
+  const heldClock=captionPauseClock.current;
+  if(playbackPaused){
+   if(!heldClock.pausedAt)heldClock.pausedAt=rawCaptionNow;
+  }else if(heldClock.pausedAt){
+   heldClock.totalPaused+=rawCaptionNow-heldClock.pausedAt;
+   heldClock.pausedAt=0;
+  }
+  const captionNow=(heldClock.pausedAt||rawCaptionNow)-heldClock.totalPaused;
   const floatingSpokenLines=liveCaption?hudHudMessengerSpokenLines(
-   displayNarration,spokenWordProgress,captionLineBirths.current,Date.now(),3,6200):[];
+   displayNarration,spokenWordProgress,captionLineBirths.current,captionNow,3,6200):[];
   // Reap faded words without changing the narration clock, mic or media director.
   useEffect(()=>{
    if(!liveCaption)return;
@@ -1616,7 +1628,7 @@ export default function SearchHudHudCardStack({
  style={commandResizable&&!dockedCommand?({"--shc-command-height":commandHeight+"px"} as CSSProperties):undefined}
  data-hudhud-game={gamePhase} data-calm-stage={idleCalmExpanded?"expanded":"rest"} data-direction-preview={directionMode||"none"}
  data-command-resizable={commandResizable&&!dockedCommand?"true":"false"}
- data-command-resizing={commandResizing?"true":"false"} data-docked-command={dockedCommand?"true":"false"} data-quran-home-layout={requestedVerseKey?"landing":activeHomeVerse&&presentationVisible?"split":"none"} data-live-captions={liveCaption?"true":"false"} data-reset-fading={resetFading?"true":"false"} data-card-drag-enabled={allowCardDrag?"true":"false"} data-magnetic-home={editorial&&allowCardDrag?"true":"false"} data-media-expanded={allowCardDrag&&!drag.mediaCompact?"true":"false"} data-magnet-tour={allowCardDrag&&magnetTour?"running":"idle"} data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={allowCardDrag?drag.front:"text"} data-text-dock={allowCardDrag?drag.textDock:"above"} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"} data-offer-active={showingOffer?"true":"false"}>
+ data-command-resizing={commandResizing?"true":"false"} data-docked-command={dockedCommand?"true":"false"} data-playback-paused={playbackPaused?"true":"false"} data-quran-home-layout={requestedVerseKey?"landing":activeHomeVerse&&presentationVisible?"split":"none"} data-live-captions={liveCaption?"true":"false"} data-reset-fading={resetFading?"true":"false"} data-card-drag-enabled={allowCardDrag?"true":"false"} data-magnetic-home={editorial&&allowCardDrag?"true":"false"} data-media-expanded={allowCardDrag&&!drag.mediaCompact?"true":"false"} data-magnet-tour={allowCardDrag&&magnetTour?"running":"idle"} data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={allowCardDrag?drag.front:"text"} data-text-dock={allowCardDrag?drag.textDock:"above"} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"} data-offer-active={showingOffer?"true":"false"}>
  <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
    data-has-reply={hasReply?"true":"false"} data-speaking={speaking?"true":"false"} data-user-speaking={liveTranscript.trim()?"true":"false"}
    data-preparing={preparing?"true":"false"} data-night={night?"true":"false"}

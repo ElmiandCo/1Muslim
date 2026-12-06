@@ -82,12 +82,23 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
   if(!scenes.length)return;
   const base={sessionId:"guest-home",index:0};
   const enabled=voiceOn;
+  const holdScene=async(ms:number)=>{
+   let remaining=ms;
+   while(remaining>0&&run===epoch.current){
+    await unpause();
+    if(run!==epoch.current||document.hidden)return;
+    const portion=Math.min(remaining,150);
+    const start=performance.now();
+    await new Promise<void>(resolve=>setTimeout(resolve,portion));
+    remaining-=Math.max(0,performance.now()-start);
+   }
+  };
   for(let i=startAt;i<scenes.length;i++){
    await unpause();
    if(run!==epoch.current||document.hidden)return;
    const scene=scenes[i];
    setStoryboard({...base,sceneIndex:i,activeChar:-1,playing:true});
-   if(!scene.narration.trim()){await new Promise(resolve=>setTimeout(resolve,storySceneHoldMs(scene)));continue}
+   if(!scene.narration.trim()){await holdScene(storySceneHoldMs(scene));continue}
    if(enabled){
     const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
     const played=await voice.play(scene.narration,()=>{if(run===epoch.current)setSpeaking(true)},{
@@ -107,7 +118,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
     setSpeaking(false);
     return;
    }
-   await new Promise(resolve=>setTimeout(resolve,storySceneHoldMs(scene)));
+   await holdScene(storySceneHoldMs(scene));
   }
   if(run===epoch.current){
    setStoryboard({...base,sceneIndex:scenes.length-1,activeChar:-1,playing:false});
