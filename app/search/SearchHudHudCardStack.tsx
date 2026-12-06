@@ -984,10 +984,8 @@ export default function SearchHudHudCardStack({
  // displaces the welcome text while recording; it is never submitted until
  // the existing speech recognizer decides the question is complete.
  const interimWords=liveTranscript.trim();
- // Active narration owns this panel until the user explicitly interrupts.
- const narratorHasFloor=hasReply&&Boolean(speaking||storyboard?.playing);
- // During simultaneous mic and narration, both speakers retain their own
- // synchronized lines and colors. Raw speech is ephemeral and stays in memory.
+ // Live ASR remains in the small history shelf. The large presentation
+ // belongs only to HudHud; no old user transcript can reclaim it.
  const retainedUserWords=heardText.trim();
  // Silent mic reconnection is NOT a spoken user turn. The old synthetic
  // "Listening..." bubble blinked whenever Web Speech restarted.
@@ -1018,26 +1016,11 @@ export default function SearchHudHudCardStack({
   return()=>window.clearTimeout(timer);
  },[showInlineVoice,interimWords,userWordTrail,topWordPulse]);
  const liveUserWordsText=liveTopWords.map(word=>word.text).join(" ");
- // One visible speaker per frame: actual user speech interrupts the welcome
- // and narration VISUALLY, while TTS ownership is managed separately.
- // Retained user captions yield when HudHud resumes talking.
- const userOwnsSpeechStage=showInlineVoice&&liveTopWords.length>0&&
+ // The primary stage is HudHud-only on Search Home. The user's blue text
+ // remains in the existing bounded history shelf, not the current answer.
+ const userOwnsSpeechStage=!commandCenter&&showInlineVoice&&liveTopWords.length>0&&
   (Boolean(interimWords)||!(speaking||storyboard?.playing));
- // The single label follows the existing listening/narrating state.
- const [speakerHandoff,setSpeakerHandoff]=useState<"idle"|"listening"|"finishing"|"user">("idle");
- useEffect(()=>{
-  if(!interimWords){setSpeakerHandoff("idle");return}
-  if(!narratorHasFloor&&!welcomeActive){setSpeakerHandoff("user");return}
-  setSpeakerHandoff("listening");
-  const finishing=window.setTimeout(()=>setSpeakerHandoff("finishing"),1000);
-  const yieldToUser=window.setTimeout(()=>setSpeakerHandoff("user"),2000);
-  return()=>{window.clearTimeout(finishing);window.clearTimeout(yieldToUser)};
- },[Boolean(interimWords),narratorHasFloor,welcomeActive]);
- const currentSpeakerLabel=commandCenter?(interimWords?
-  speakerHandoff==="listening"?"HudHud listening":
-  speakerHandoff==="finishing"?"HudHud finishing thought":"You":
-  "HudHud"):"Explore memberships";
-
+ const currentSpeakerLabel=commandCenter?"HudHud":"Explore memberships";
  useEffect(()=>{
   const text=(interimWords||retainedUserWords).trim();
   if(!text)return;
@@ -1047,11 +1030,13 @@ export default function SearchHudHudCardStack({
  // Home is a spoken visual presentation, not a full-page article.
  // Show just the current 260-character narration window. The complete
  // answer remains in "Read full answer & verified sources" below.
- const commandWindow=!errorMessage.trim()&&hasReply&&scene?.narration.trim()?
+ const commandWindow=!preparing&&!errorMessage.trim()&&hasReply&&scene?.narration.trim()?
   hudHudCommandFocusedPassage(scene,activeChar):null;
  const liveCaption=Boolean(storyboard&&scene?.narration.trim()&&hasReply&&presentationVisible&&
   !preparing&&!showingOffer&&!errorMessage.trim());
  const captionFinished=Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking);
+ // If muted, show genuine current HudHud words as TEXT (no fake TTS timing).
+ const silentHudHudText=Boolean(liveCaption&&!speakerOn&&!speaking);
   // Freeze the genuine TTS position on completion; ending never reveals
   // previously unheard words just to fill the panel.
   if(captionOwner.current.line!==line||captionOwner.current.scene!==sceneIndex){
@@ -1455,7 +1440,7 @@ export default function SearchHudHudCardStack({
        </div>}
        {yieldingNarration&&Boolean(interimWords)&&<span key={yieldingNarration.id}
         className="shcVoiceYieldGhost" data-speech-yield="fading" aria-hidden="true">{yieldingNarration.phrase}</span>}
-       {showInlineVoice&&liveTopWords.length>0&&<div className="shcInlineSpeech shcSpeakerUser" data-messenger-speaker="user" data-intent-canvas={editorial&&commandCenter?"true":"false"} data-speech-retained={!interimWords?"true":"false"} aria-label="Your live and recent words recognized by HudHud" aria-live="off">
+       {!commandCenter&&showInlineVoice&&liveTopWords.length>0&&<div className="shcInlineSpeech shcSpeakerUser" data-messenger-speaker="user" data-intent-canvas={editorial&&commandCenter?"true":"false"} data-speech-retained={!interimWords?"true":"false"} aria-label="Your live and recent words recognized by HudHud" aria-live="off">
         <span className="shcInlineSpeechLabel" aria-hidden="true">You</span>
         <p dir="auto" aria-label={liveUserWordsText}>{markedWait&&liveTopWords.length===userWordTrail.length?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:liveTopWords.map((word,index)=><span className="shcMessengerWord" key={word.key} data-word-index={word.index} aria-hidden="true">{word.text}{index+1===liveTopWords.length?"":" "}</span>)}</p>
          {editorial&&commandCenter&&<HudHudUserIntentCanvas text={inlineVoiceText}
@@ -1506,7 +1491,9 @@ export default function SearchHudHudCardStack({
            data-visible-words={cinematic.words}
            data-density={cinematic.density} data-motion={cinematic.motion}
            data-finished={captionFinished?"true":"false"}
+           data-text-only={silentHudHudText?"true":"false"}
            aria-hidden="true">{resetFading?renderedCaptionPhrase:
+            silentHudHudText?displayNarration.trim().split(/\s+/u).slice(0,18).join(" "):
             cinematic.slots.map((slot,index)=><span
              key={index} className="shcCinemaWord"
              data-spoken={slot.spoken?"true":"false"}
