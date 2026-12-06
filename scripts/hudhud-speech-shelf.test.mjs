@@ -52,3 +52,38 @@ test("history is a shelf only inside docked HudHud, not a duplicate history or n
  assert.match(css,/\.shcSpeechShelf \.shcSpeechHistoryEntry p\{/);
  assert.doesNotMatch(css,/\.shcPhotoEntrance|\.shcTierChooser/);
 });
+
+test("premium history and reactions stay scoped to the existing Home shelf",()=>{
+ const css=read("app/search/search-hudhud-speech-shelf.css");
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ assert.match(css,/PREMIUM CHAT HISTORY & EXPRESSIONS/);
+ assert.match(css,/\.shcSpeechShelf \.shcSpeechHistoryEntry\[data-messenger-speaker="user"\]/);
+ assert.match(css,/\.shcSpeechShelf \.shcSpeechHistoryEntry\[data-messenger-speaker="hudhud"\]/);
+ assert.match(css,/\.shcSpeechShelf \.shcSpeechHistoryEntry small\{/);
+ assert.match(css,/\.shcSpeechShelf \.shcSpeechHistoryEntry p\{/);
+ assert.match(css,/\.shcMessengerReactionChoices button\{/);
+ assert.match(css,/\.shcMessengerReactionChoices button:focus-visible\{/);
+ assert.match(css,/@media\(max-width:390px\)/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+ assert.match(css,/forced-colors:active/);
+ // Existing transcript is still isolated from voice, photos, and membership.
+ assert.match(css,/\.shcSpeechShelf>\.shcSpeechHistory/);
+ assert.match(css,/overflow-y:auto!important/);
+ assert.match(card,/data-speech-history-entry="true"/);
+ assert.match(card,/<HudHudSpeechShelf/);
+ assert.doesNotMatch(css,/\.shcPhotoEntrance|\.shcTierChooser/);
+});
+test("premium native emoji buttons still insert into a local unsent draft",()=>{
+ const composer=read("app/search/HudHudMessengerComposer.tsx");
+ for(const emoji of ["❤️","😂","👍","☝️"]){
+  assert.ok(composer.includes('emoji:"'+emoji+'"'),emoji);
+ }
+ assert.match(composer,/\.map\(reaction=>/);
+ assert.match(composer,/setDraft\(old=>\(old\+" "\+reaction\.emoji\)\.trim\(\)\)/);
+ assert.match(composer,/input\.current\?\.focus\(\)/);
+ assert.match(composer,/href="\/messages\?home=draft"/);
+ assert.match(composer,/💬 <span>Messages<\/span>/);
+ assert.match(composer,/onSendMessage\(value\)/);
+ // Native reactions must remain insert-only, never auto-submit or network send.
+ assert.doesNotMatch(composer,/onClick=\{\(\)=>onSendMessage\(reaction\.emoji\)/);
+});
