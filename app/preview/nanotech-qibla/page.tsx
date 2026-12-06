@@ -37,9 +37,9 @@ export default function HudHudNanotechQiblaPreview(){
    <Link href="/search" className="hqpHome">← Search Home</Link>
   </header>
   <section className="hqpIntro">
-   <span className="hqpEyebrow">✦ FIRST FLIGHT · INTERACTIVE PREVIEW ✦</span>
+   <span className="hqpEyebrow">✦ PEARLESCENT ORB · LIQUID-GLASS REFERENCE ✦</span>
    <h1>Meet HudHud <em>in motion.</em></h1>
-   <p>One living light sphere. Magnetic layers. After five seconds of silence, the nanotech particles naturally become HudHud’s translucent bird silhouette, then return to the orb as soon as you speak or type.</p>
+   <p>A new pearlescent liquid-glass AI orb inspired by the soft cyan, pink, lavender and white reference. No dark planet or sharp orbit wires. While new words arrive, nanotech particles form HudHud’s bird; half a second after the words stop changing, the bird melts gracefully back into the floating orb.</p>
    {celebrate&&<button type="button" className="hqpCelebrate" onClick={()=>setCelebrate(false)} aria-label="Dismiss the celebration announcement">🎉 A new chapter for 1Muslim.Live · ✕</button>}
   </section>
   <section className="hqpStage" aria-label="HudHud nanotech home preview">
@@ -57,7 +57,7 @@ export default function HudHudNanotechQiblaPreview(){
      <HudHudNanoOrb className="hqpOrb" listening={true} userSpeaking={userSpeaking}
       transcript={userSpeaking?text:""} soundLevel={hudhudSpeaking?demoPeak:0}
       speaking={hudhudSpeaking} processing={processing} hasSearchText={Boolean(text.trim())}
-      reactions={["🔥","😂","👍"]}/>}
+      reactions={[]}/>}
    </div>
    <div className="hqpControls" role="group" aria-label="Simulated voice events for testing animation">
     <button type="button" aria-pressed={userSpeaking} onClick={()=>{setUserSpeaking(v=>!v);setHudhudSpeaking(false);setProcessing(false);setSlide(null)}}>{userSpeaking?"■ Stop speaking":"◉ Simulate your voice"}</button>
