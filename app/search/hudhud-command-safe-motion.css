@@ -1,0 +1,144 @@
+/* Signed-in Search Home: non-destructive Command Center safety layer.
+ * The existing card, saved drag coordinates, pricing, source evidence, and
+ * voice handlers remain authoritative. See HudHud Lab #1734. */
+
+/* Keep the outer draggable element at its final magnetic position.
+ * The old first-arrival transform keyframes compete with persisted drag and
+ * the late smhArriving page animation. Only the INNER glass animates. */
+.smhPage.dsPage.dsHomeMode.smhEditorialFit
+ .shcStableRoot .shcStack[data-has-reply="false"] .shcVoiceEntrance {
+ animation:none!important;
+}
+.smhPage.dsPage.dsHomeMode.smhEditorialFit
+ .shcStableRoot .shcStack[data-has-reply="false"] .shcVoiceFloat {
+ animation:shcSafeGlassIntro 1050ms cubic-bezier(.18,.82,.24,1) 280ms both!important;
+}
+@keyframes shcSafeGlassIntro {
+ 0% { opacity:0;transform:translate3d(0,10px,0); }
+ 86% { opacity:1;transform:translate3d(0,-2px,0); }
+ 100% { opacity:1;transform:translate3d(0,0,0); }
+}
+
+/* The storyboard's former data-has-reply="true" scroll rules never apply
+ * to the membership/Command Center stack, which deliberately stays "false".
+ * Bound the ACTUAL command-center plane, independently of answer length.
+ * It can enlarge as an answer replaces the compact thinking state, but
+ * unlimited content must scroll internally, never paint over Explore. */
+.smhPage.dsPage.dsHomeMode.smhEditorialFit
+ .shcStableRoot .shcStack[data-command-center="true"] .shcVoiceEntrance {
+ height:clamp(170px,30dvh,310px)!important;
+ min-height:0!important;
+ max-height:clamp(170px,30dvh,310px)!important;
+ overflow:hidden!important;
+ transition:height 1000ms cubic-bezier(.2,.76,.2,1),
+  max-height 1000ms cubic-bezier(.2,.76,.2,1);
+}
+.smhPage.dsPage.dsHomeMode.smhEditorialFit
+ .shcStableRoot .shcStack[data-command-center="true"][data-preparing="true"] .shcVoiceEntrance {
+ height:clamp(142px,17dvh,176px)!important;
+ max-height:clamp(142px,17dvh,176px)!important;
+}
+.smhPage.dsPage.dsHomeMode.smhEditorialFit
+ .shcStableRoot .shcStack[data-command-center="true"] .shcVoiceFloat {
+ display:flex;
+ flex-direction:column;
+ height:100%!important;
+ min-height:0!important;
+ max-height:100%!important;
+ overflow:hidden!important;
+}
+.smhPage.dsPage.dsHomeMode.smhEditorialFit
+ .shcStableRoot .shcStack[data-command-center="true"] .shcVoiceHeading,
+.smhPage.dsPage.dsHomeMode.smhEditorialFit
+ .shcStableRoot .shcStack[data-command-center="true"] .shcVoiceHint {
+ flex:0 0 auto;
+}
+.smhPage.dsPage.dsHomeMode.smhEditorialFit
+ .shcStableRoot .shcStack[data-command-center="true"] .shcCommandCopy {
+ flex:1 1 auto!important;
+ min-height:0!important;
+ height:auto!important;
+ max-height:none!important;
+ overflow-x:hidden!important;
+ overflow-y:auto!important;
+ overscroll-behavior:contain;
+ -webkit-overflow-scrolling:touch;
+ touch-action:pan-y;
+ scrollbar-width:thin;
+ scrollbar-gutter:stable;
+ margin-block:9px 6px;
+ animation:none!important; /* no answer-text flash on response updates */
+}
+.smhPage.dsPage.dsHomeMode.smhEditorialFit
+ .shcStableRoot .shcStack[data-command-center="true"] .shcCommandCopy :is(p,.shcNarratedFullText) {
+ display:block;
+ max-height:none;
+ overflow:visible!important;
+ -webkit-line-clamp:unset!important;
+ font-size:clamp(17px,2.0vw,21px)!important;
+ line-height:1.48!important;
+ overflow-wrap:anywhere;
+}
+.smhPage.dsPage.dsHomeMode.smhEditorialFit
+ .shcStableRoot .shcStack[data-command-center="true"] .shcCommandCopy:focus-visible {
+ outline:2px solid #367f74;
+ outline-offset:-3px;
+ border-radius:6px;
+}
+
+/* The personal speech receipt is a separate in-flow, distinguishable
+ * region. Its entrance expands the available space gently; never overlay
+ * the Command Center, membership row or Explore. Text itself remains real
+ * transient recognition, and no audio/transcript is persisted here. */
+.smhPage.dsPage.dsHomeMode.smhEditorialFit .shcSpeechTether {
+ width:min(calc(100% - 20px),760px);
+ max-height:210px;
+ overflow:hidden;
+ margin:11px auto 14px;
+ animation:shcHeardFlowIn 1000ms cubic-bezier(.20,.8,.22,1) both;
+}
+.smhPage.dsPage.dsHomeMode.smhEditorialFit .shcSpeechTetherBubble {
+ max-height:180px;
+ min-height:0;
+ overflow:auto;
+ background:rgba(234,247,244,.97);
+ border-color:rgba(58,137,122,.34);
+ box-shadow:0 7px 22px rgba(21,85,74,.08);
+}
+.smhPage.dsPage.dsHomeMode.smhEditorialFit .shcSpeechTetherLabel {
+ color:#327f72;
+ font-size:12px;
+}
+.smhPage.dsPage.dsHomeMode.smhEditorialFit .shcSpeechTetherBubble p {
+ font-size:clamp(16px,1.9vw,19px);
+ line-height:1.48;
+ color:#234b43;
+}
+@keyframes shcHeardFlowIn {
+ from { opacity:0;max-height:0;margin-top:0;margin-bottom:0;transform:translateY(-7px); }
+ to { opacity:1;max-height:210px;margin-top:11px;margin-bottom:14px;transform:translateY(0); }
+}
+@media (max-width:360px) {
+ .smhPage.dsPage.dsHomeMode.smhEditorialFit
+  .shcStableRoot .shcStack[data-command-center="true"] .shcVoiceEntrance {
+   height:clamp(160px,30dvh,270px)!important;
+   max-height:clamp(160px,30dvh,270px)!important;
+ }
+ .smhPage.dsPage.dsHomeMode.smhEditorialFit
+  .shcStableRoot .shcStack[data-command-center="true"] .shcCommandCopy :is(p,.shcNarratedFullText) {
+   font-size:16px!important;
+ }
+}
+@media (prefers-reduced-motion:reduce),(update:slow) {
+ .smhPage.dsPage.dsHomeMode.smhEditorialFit .shcStableRoot .shcStack[data-command-center="true"] .shcVoiceEntrance { transition:none!important; }
+ .smhPage.dsPage.dsHomeMode.smhEditorialFit .shcStableRoot .shcStack[data-has-reply="false"] .shcVoiceFloat,
+ .smhPage.dsPage.dsHomeMode.smhEditorialFit .shcSpeechTether {
+   animation:none!important;
+   transition:none!important;
+   opacity:1!important;
+   transform:none!important;
+ }
+ .smhPage.dsPage.dsHomeMode.smhEditorialFit .shcStack[data-command-center="true"] .shcCommandCopy {
+   scroll-behavior:auto!important;
+ }
+}
