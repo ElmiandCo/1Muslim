@@ -18,6 +18,8 @@ import HudHudClipPlayer,{type HudHudSceneClip} from "./HudHudClipPlayer";
 import HudHudMotionOverlay from "./HudHudMotionOverlay";
 import {hudHudMayPresentPublicMotion} from "../lib/hudhud-motion-policy";
 import HudHudPillarStage from "./HudHudPillarStage";
+import HudHudNumberedBeat,{HudHudPresentationOrb} from "../search/HudHudNumberedBeat";
+import {hudHudSpokenListCue} from "../lib/hudhud-spoken-list-cue.mjs";
 import {hudHudPillarCard} from "../lib/hudhud-pillar-card";
 import {planHudHudMedia,describeHudHudMedia} from "../lib/hudhud-media-director";
 import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
@@ -270,6 +272,8 @@ export default function HudHudLayeredPresentation({
  },[browsing,staticHomeMedia,interactionKey,liveIndex,videoPlaying,showMediaInfo]);
  const chosen=Math.min(Math.max(0,viewIndex),Math.max(0,scenes.length-1));
  const scene=scenes[chosen];
+ // One visual count per actual narration list item; never invent numbering.
+ const spokenBeat=scene?hudHudSpokenListCue(scene.narration,scene.kind):null;
  // Swipe gestures may arrive faster than the photographs can settle.
  // Debounce PHOTO replacement for 500 ms; voice text remains immediate.
  const [visualIndex,setVisualIndex]=useState(0);
@@ -1088,17 +1092,16 @@ export default function HudHudLayeredPresentation({
        <UnsplashPhotoCredit photo={creditedPhoto} overlay/>:
        photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
     pillarCard?<HudHudPillarStage card={pillarCard}/>:
-    alwaysVisualStage&&hudHudPublicMediaSubject(question)?
-    <div className="hldBirdCanvas hldSourceUnavailable" role="status"
-     aria-label="No matching source image for this named subject">
-      <span>No matching source image available</span>
-    </div>:
-    alwaysVisualStage?<div className="hldBirdCanvas hldAlwaysVisualHudHud" role="img"
-     aria-label="HudHud's decorative identity while a relevant source photo is unavailable">
-      <img src="/assets/hudhud-logo.PNG" alt="" loading="eager"/>
-      <span>HUDHUD · YOUR VISUAL COMPANION</span>
-     </div>:
+    alwaysVisualStage?<div className="hldBirdCanvas hldSourceUnavailable" role="group"
+     aria-label="HudHud 3D orb while a verified photograph is unavailable"/>:
     null /* Explicit text-only answer: no artificial source photo. */}
+   {/* Keep the same layered orb mounted throughout image arrivals and
+       departures; only opacity/scale changes, never a hard jump. */}
+   <HudHudPresentationOrb visible={Boolean(alwaysVisualStage&&mediaKind==="none")}/>
+   {/* The SOURCE media layer is the one actually visible during narration.
+       One real numbered/bulleted passage owns one diagonal white-rise beat. */}
+   {spokenBeat&&<HudHudNumberedBeat key={chosen+":"+spokenBeat.order}
+    cue={spokenBeat} hasPhoto={Boolean(mediaKind==="photo"||galleryPhotos.length>0)}/>}
    <HudHudMotionOverlay subject={activeMotionSubject} enabled={motionActive}/>
    <HudHudExpressionOverlay cue={expressionCue} sceneKey={presentationKey+"|"+chosen}
     active={expressionActive&&!expressionNoVisuals}
