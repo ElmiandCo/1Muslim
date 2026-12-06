@@ -57,7 +57,7 @@ export function hudHudVoiceSearchReview(raw,pendingQuery="",preference={confirma
  const topicOnly=tokens.length>=2&&tokens.length<=7&&spoken.length<=85&&
   !/[?]/.test(spoken)&&MEDIA_NOUN.test(spoken)&&
   !/\b(?:don't|do not|not|never|without|hate|avoid)\b/i.test(spoken)&&
-  !/^(?:i|you|we|they|what|why|how|when|where|who|is|are|can|could|should|would|did|do|does)\b/i.test(spoken);
+  !/^(?:i|you|we|they|what|why|how|when|where|who|is|are|can|could|should|would|did|do|does|tell|explain|search|find|show|let|please)\b/i.test(spoken);
  if(!topicOnly)return {kind:"pass",query:""};
  const accepted=clamp(preference.confirmations),declined=clamp(preference.declines);
  if(accepted>=2&&accepted>=declined+2)
