@@ -48,6 +48,17 @@ test("member and guest voices pause their existing audio transport and resume at
  assert.match(player,/context\.suspend\(\)/);
  assert.match(player,/context\.resume\(\)/);
 });
+test("verified upper motion footage pauses at its real video time without reloading the clip",()=>{
+ const motion=read("app/components/HudHudMotionOverlay.tsx");
+ const layer=read("app/components/HudHudLayeredPresentation.tsx");
+ assert.match(motion,/paused\?:boolean/);
+ assert.match(motion,/if\(paused\)\{node.pause\(\);cancelTimers\(\);\}/);
+ assert.match(motion,/else if\(!document.hidden\)void node.play\(\)\.catch/);
+ assert.match(motion,/!node\|\|node.paused\|\|document.hidden\|\|ended.current\|\|pausedNow.current/);
+ assert.match(motion,/else if\(!pausedNow.current\)void node.play/);
+ assert.match(motion,/motion=\{motion\} paused=\{paused\}/);
+ assert.match(layer,/enabled=\{motionActive\} paused=\{playbackPaused\}/);
+});
 test("TypeX line animation and word-expiry clock freeze while top photo is paused",()=>{
  const stack=read("app/search/SearchHudHudCardStack.tsx");
  const style=read("app/search/hudhud-spoken-full-lines.css");
