@@ -98,7 +98,11 @@ export default function HudHudNanoOrb({
   const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(resize):null;
   observer?.observe(canvas);resize();
   const render=(now:number)=>{
-   if(!alive||!context||gpuReadyRef.current)return;
+   if(!alive||!context)return;
+   if(gpuReadyRef.current){
+    if(!reduced)frame=requestAnimationFrame(render);
+    return;
+   }
    const dt=Math.min(40,Math.max(0,now-last));last=now;
    const state=props.current;
    const freshWords=state.userSpeaking&&
@@ -244,6 +248,9 @@ export default function HudHudNanoOrb({
      birdRef={birdRef} onReady={()=>{
       gpuReadyRef.current=true;
       if(canvasRef.current)canvasRef.current.style.opacity="0";
+     }} onUnavailable={()=>{
+      gpuReadyRef.current=false;
+      if(canvasRef.current)canvasRef.current.style.opacity="1";
      }}/>
     <img ref={birdRef} className="hnOrbBird" src="/assets/hudhud-logo.PNG"
      alt="" aria-hidden="true" draggable={false}/>
