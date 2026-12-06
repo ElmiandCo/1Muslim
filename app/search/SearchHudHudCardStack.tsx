@@ -43,6 +43,7 @@ import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
 import HudHudVerseCard from "../components/HudHudVerseCard";
 import ProfileQiblaCompass from "../components/ProfileQiblaCompass";
 import HudHudNanoOrb from "../components/HudHudNanoOrb";
+import HudHudSpectralWaves,{useHudHudAudioBands} from "../components/HudHudSpectralWaves";
 import {hudHudDirectionScene} from "../lib/hudhud-direction-intent.mjs";
 import {hudHudRequestedVerseKey} from "../lib/hudhud-quran-request";
 import HudHudPillarStage from "../components/HudHudPillarStage";
@@ -186,6 +187,7 @@ export default function SearchHudHudCardStack({
  introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia,onIdlePhotoQuery,onCommandCenterTap,onMessengerSend,onMessengerMicrophone,onSpeakerToggle,speakerOn=true
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
+ const audioBands=useHudHudAudioBands();
  // The live production Home remains unchanged until an explicit request.
  // A game occupies only the existing photo and pricing regions; no old Home
  // Search, Messenger, Command Center or Explore components get copied.
@@ -1447,6 +1449,9 @@ export default function SearchHudHudCardStack({
         }}>
        <div className="shcSpeechNow" ref={activeSpeechScroll}
         data-active-speaker={userOwnsSpeechStage?"user":"hudhud"}>
+        <HudHudSpectralWaves bands={audioBands}
+         hasText={Boolean(liveCaption&&floatingSpokenWords.length>0&&speaking)}
+         wordCount={floatingSpokenWords.length}/>
         {!hasReply&&!introPermissionReady&&!listening&&!showInlineVoice&&!micTapNotice&&!visualConfirmation.trim()&&!showingOffer&&!freeLimitReached&&
          <p className="shcTapHereToTalk">Tap here to talk</p>}
         {micTapNotice&&!showInlineVoice&&!liveTranscript.trim()&&<div key={micNoticeEpoch} className="shcMicTypewriterNotice" data-state-icon-only={micTapNotice!=="Mic on"&&micTapNotice!=="Mic off"?"false":"true"} aria-hidden={micTapNotice==="Mic on"||micTapNotice==="Mic off"} role="status" aria-live="polite" aria-atomic="true"><span>{micTapNotice}</span></div>}
@@ -1456,9 +1461,13 @@ export default function SearchHudHudCardStack({
        </div>}
        {yieldingNarration&&Boolean(interimWords)&&<span key={yieldingNarration.id}
         className="shcVoiceYieldGhost" data-speech-yield="fading" aria-hidden="true">{yieldingNarration.phrase}</span>}
-       {userOwnsSpeechStage&&<div className="shcInlineSpeech shcSpeakerUser shcUserTopSpeech" data-messenger-speaker="user" data-intent-canvas={editorial&&commandCenter?"true":"false"} data-speech-retained={!interimWords?"true":"false"} aria-label="Your spoken words shown live in the HudHud presentation" aria-live="off">
+       {userOwnsSpeechStage&&<div className="shcInlineSpeech shcSpeakerUser shcUserTopSpeech" data-messenger-speaker="user"
+        data-caption-density={displayedUserWords.length>=7?"long":"short"}
+        data-intent-canvas={editorial&&commandCenter?"true":"false"} data-speech-retained={!interimWords?"true":"false"} aria-label="Your spoken words shown live in the HudHud presentation" aria-live="off">
         <span className="shcInlineSpeechLabel" aria-hidden="true">You</span>
-        <p dir="auto" aria-label={liveUserWordsText}>{markedWait&&!editorial?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:displayedUserWords.map((word,index)=><span className="shcMessengerWord shcUserTopWord" key={word.key} data-word-index={word.index} aria-hidden="true">{word.text}{index+1===displayedUserWords.length?"":" "}</span>)}</p>
+        <p dir="auto" aria-label={liveUserWordsText}>{markedWait&&!editorial?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:displayedUserWords.map((word,index)=><span className={"shcMessengerWord shcUserTopWord"+(index%2===0?" shcWordIridescent":"")+
+         (/^(?:story|cats?|really|show|photo|love|thank|amazing|important|search|blue|purple)$/i.test(word.text.replace(/[^a-z]/gi,""))?" shcWordEmphasis":"")}
+         key={word.key} data-word-index={word.index} aria-hidden="true">{word.text}{index+1===displayedUserWords.length?"":" "}</span>)}</p>
         {editorial&&commandCenter&&<HudHudUserIntentCanvas text={inlineVoiceText}
          active={Boolean(interimWords)||speechEchoVisible}/>}
        </div>}
@@ -1756,6 +1765,7 @@ export default function SearchHudHudCardStack({
       <div className="shcNanoIdleLayer"
        style={{backgroundColor:heldColorCue?.hex||"#ffffff"}}>
        <HudHudNanoOrb listening={listening} userSpeaking={Boolean(liveTranscript.trim())}
+        transcript={liveTranscript} soundLevel={speaking?audioBands.peak:0}
         speaking={speaking} processing={preparing}
         hasSearchText={Boolean(question.trim()||heardText.trim())}
         reactions={/\b(?:thank|awesome|amazing|great)\b/i.test(question)?["👍","✨"]:[]}/>
