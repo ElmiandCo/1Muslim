@@ -84,7 +84,7 @@ function MotionClip({motion,onStart,onComplete,maxVideoSeconds,paused=false}:{
    }}
    onEnded={finish} onError={finish} onAbort={finish}
    onWaiting={()=>{if(started.current&&!document.hidden&&!pausedNow.current){setPhase("fading");cancelTimers();stallTimer.current=window.setTimeout(finish,1100);}}}
-   onStalled={()=>{if(started.current&&!document.hidden){setPhase("fading");cancelTimers();stallTimer.current=window.setTimeout(finish,1100);}}}
+   onStalled={()=>{if(started.current&&!document.hidden&&!pausedNow.current){setPhase("fading");cancelTimers();stallTimer.current=window.setTimeout(finish,1100);}}}
   />
   {phase!=="loading"&&phase!=="finished"&&<span className="hudMotionCredit">
    <a href={motion.sourceUrl} target="_blank" rel="noopener noreferrer"
