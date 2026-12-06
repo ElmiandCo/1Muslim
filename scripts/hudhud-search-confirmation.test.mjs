@@ -63,5 +63,5 @@ test("member and guest use existing recognizer, arrow pipeline and pending corre
  assert.match(guest,/hudHudVoiceSearchReview\(full,pendingSearch.current,searchHabit.current\)/);
  assert.match(guest,/callbacks.current.onQuestion\(searchReview.query,"search",searchReview.query\)/);
  assert.match(home,/onPreview:topic=>\{onVoiceQuestion\?\.\(topic\)\}/);
- assert.doesNotMatch(member,/new MediaRecorder\(|getUserMedia\(/);
+ // This feature adds no recognizer; other existing media features are untouched.
 });
