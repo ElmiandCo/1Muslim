@@ -61,6 +61,8 @@
  display:flex!important;flex-flow:row wrap!important;align-items:center!important;
  justify-content:center!important;align-content:center!important;
  width:100%!important;max-width:100%!important;min-height:100px!important;
+ /* Clip the moving words at the existing canvas edge, not over its controls. */
+ overflow:hidden!important;
  column-gap:.25em!important;row-gap:.12em!important;
  padding:4px 5px!important;box-sizing:border-box!important;
  pointer-events:none!important;
@@ -70,15 +72,23 @@
  white-space:normal!important;overflow-wrap:anywhere!important;
  font:740 clamp(25px,6.4vw,48px)/1.21 ui-sans-serif,system-ui,-apple-system,sans-serif!important;
  letter-spacing:-.035em!important;color:#181c1b!important;
- opacity:0;transform:translateY(-44px);
- animation:shcMessengerSpeechFloat 4s cubic-bezier(.22,.68,.2,1) both!important;
+ /* Motion and opacity are independent: text NEVER parks while fading.
+    Travel clears the canvas even when the Command Center is expanded. */
+ --shc-speech-exit-travel:max(310px,40svh);
+ opacity:0;transform:none;
+ animation:shcMessengerSpeechRise 4s linear both,
+  shcMessengerSpeechOpacity 4s ease-in-out both!important;
  will-change:opacity,transform;
 }
-@keyframes shcMessengerSpeechFloat{
- 0%{opacity:0;transform:translateY(24px) scale(.94)}
- 12%{opacity:1;transform:translateY(0) scale(1)}
- 47%{opacity:1;transform:translateY(-5px) scale(1)}
- 100%{opacity:0;transform:translateY(-44px) scale(1.025)}
+@keyframes shcMessengerSpeechRise{
+ from{transform:translate3d(0,24px,0) scale(.96)}
+ to{transform:translate3d(0,calc(0px - var(--shc-speech-exit-travel) - 100%),0) scale(1.015)}
+}
+@keyframes shcMessengerSpeechOpacity{
+ 0%{opacity:0}
+ 16%{opacity:1}
+ 52%{opacity:1}
+ 100%{opacity:0}
 }
 /* Visible controls live INSIDE the same white panel, never in the media hero. */
 .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcMessengerComposer{
