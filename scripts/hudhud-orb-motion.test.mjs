@@ -23,3 +23,12 @@ test("user speech takes visual priority while HudHud yields; energy exits smooth
  assert.ok(hudHudOrbEase(.1,1,16)>.1);
  assert.equal(hudHudOrbClamp(NaN),0);
 });
+
+
+test("browser-detected speech creates a subtle user wave before words without showing an invented bird",()=>{
+ const speechStart=hudHudOrbMotionScene({soundActive:true,transcript:"",transcriptAgeMs:Infinity,listening:true});
+ assert.equal(speechStart.mode,"user");
+ assert.ok(speechStart.user>.2);
+ assert.equal(speechStart.bird,0);
+ assert.equal(hudHudOrbMotionScene({soundActive:false,transcript:""}).mode,"idle");
+});
