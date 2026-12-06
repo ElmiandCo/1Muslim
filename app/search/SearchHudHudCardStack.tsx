@@ -1625,7 +1625,7 @@ export default function SearchHudHudCardStack({
    <div className="shcAtmosphere" aria-hidden="true"
     style={{backgroundImage:directionMode||isAnswerMode?"none":'linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.86)),url("'+(night?ambient.night:ambient.day)+'")'}}/>
    {<div key={directionMode?"direction-"+directionMode:isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media"} style={allowCardDrag?drag.style("media"):undefined} data-card-dragged={allowCardDrag&&drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"}
-    className="shcPhotoEntrance" aria-label={directionMode?"Interactive "+(directionMode==="qibla"?"Qibla":"direction")+" compass":hasReply?"Image for the current HudHud narration point":"Membership illustration"}
+    className="shcPhotoEntrance" data-nano-transparent={editorial&&!hasReply&&!directionMode&&!requestedVerseKey&&gamePhase==="off"&&!privateConversation&&!quickPersonActive&&postStoryAdAt===null?"true":"false"} aria-label={directionMode?"Interactive "+(directionMode==="qibla"?"Qibla":"direction")+" compass":hasReply?"Image for the current HudHud narration point":"Membership illustration"}
     onClick={event=>{
      if(directionMode||(!onSpeakerToggle&&!editorial)||!imageUrl||galleryPage>0)return;
      const target=event.target;
@@ -1642,7 +1642,7 @@ export default function SearchHudHudCardStack({
     onTouchEnd={event=>{const touch=event.changedTouches[0];if(touch)onTouchEnd(touch.clientX,touch.clientY)}}
     onTouchCancel={()=>{touchStart.current=null}}>
     {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
-    <div className="shcPhotoFloat" data-idle-motion={idleMotionActive?"true":"false"}>
+    <div className="shcPhotoFloat" data-nano-transparent={editorial&&!hasReply&&!directionMode&&!requestedVerseKey&&gamePhase==="off"&&!privateConversation&&!quickPersonActive&&postStoryAdAt===null?"true":"false"} data-idle-motion={idleMotionActive?"true":"false"}>
      {directionMode?<ProfileQiblaCompass key={directionMode} embedded mode={directionMode} onHeadingUpdate={setLiveCompassHeading}/>:<>
       {speakerTapNotice&&<span key={speakerTapEpoch} className="shcTapConfirmation shcTapConfirmation--speaker" role="status" aria-label={speakerTapNotice}>
        <span className="shcTapConfirmationBadge"><HudHudTapStateIcon kind="speaker" enabled={speakerTapNotice==="Speaker on."}/></span>
@@ -1764,7 +1764,7 @@ export default function SearchHudHudCardStack({
       <div className="shcNanoIdleLayer"
        data-has-reply={hasReply?"true":"false"}
        data-narrating={speaking?"true":"false"}
-       style={{backgroundColor:hasReply?"transparent":heldColorCue?.hex||"#ffffff"}}>
+       style={{backgroundColor:"transparent"}}>
        <HudHudNanoOrb listening={listening} userSpeaking={Boolean(liveTranscript.trim())}
         transcript={liveTranscript} soundLevel={speaking?audioBands.peak:0}
         speaking={speaking} processing={preparing}
