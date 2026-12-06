@@ -130,3 +130,17 @@
   color:CanvasText!important;-webkit-text-fill-color:CanvasText!important;
  }
 }
+
+/* Preserve the original post-speech fade. The user explicitly wants the
+   elegant exit after a completed utterance, even though active live words
+   are now managed as an editorial page rather than scattered captions. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcInlineSpeech[data-intent-canvas="true"][data-speech-retained="true"] .shcIntentCanvas{
+ animation:hudhudUserCaptionExit .84s ease-in 4.1s both!important;
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+  .shcInlineSpeech[data-intent-canvas="true"][data-speech-retained="true"] .shcIntentCanvas{
+  animation:none!important;
+ }
+}
