@@ -84,7 +84,7 @@ export default function HudHudNanoOrb({
   const context=canvas?.getContext("2d",{alpha:true});
   if(!canvas||!context)return;
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const particles=makeParticles(reduced?86:Math.min(620,window.innerWidth<460?340:520));
+  const particles=makeParticles(reduced?64:window.innerWidth<460?96:144);
   let alive=true,frame=0,last=performance.now(),morph=0;
   wakeAt.current=performance.now();
   let width=320,height=320,dpr=1;
@@ -117,33 +117,70 @@ export default function HudHudNanoOrb({
      (Math.sin(now/1450)*8+field.current.x*9)+"deg) rotateZ("+
      Math.sin(now/1660)*2.4+"deg) scale("+(1+voiceEnergy*.05)+")";
    }
-   const s=Math.min(width,height),radius=s*(.302+voiceEnergy*.027),cx=width/2,
-    cy=height/2+Math.sin(now/1350)*s*.018;
+   const s=Math.min(width,height),energy=bounded(voiceEnergy,0,1);
+   const radius=s*(.345+energy*.026),cx=width*.5,cy=height*.5+Math.sin(now/1330)*s*.013;
    context.clearRect(0,0,width,height);
-   const coreOpacity=1-mix*.79;
-   context.save();
-   context.globalAlpha=coreOpacity;
-   const halo=context.createRadialGradient(cx,cy,s*.01,cx,cy,radius*1.7);
-   halo.addColorStop(0,"rgba(136,207,255,.14)");
-   halo.addColorStop(.35,"rgba(141,150,245,.12)");
-   halo.addColorStop(1,"rgba(144,163,255,0)");
-   context.fillStyle=halo;context.beginPath();context.arc(cx,cy,radius*1.7,0,Math.PI*2);context.fill();
-   const globe=context.createRadialGradient(cx-radius*.36,cy-radius*.44,radius*.04,cx,cy,radius*1.05);
-   globe.addColorStop(0,"rgba(247,254,255,.98)");
-   globe.addColorStop(.24,"rgba(174,224,255,.88)");
-   globe.addColorStop(.49,"rgba(117,110,230,.9)");
-   globe.addColorStop(.76,"rgba(41,34,123,.96)");
-   globe.addColorStop(1,"rgba(19,20,72,.97)");
-   context.fillStyle=globe;context.beginPath();context.arc(cx,cy,radius*.79,0,Math.PI*2);context.fill();
-   context.lineWidth=1.15;
-   for(let i=0;i<4;i++){
-    const angle=now/(5200+i*1600)+(i*Math.PI/4);
-    context.save();context.translate(cx,cy);context.rotate(angle);
-    context.scale(.66+(i%2)*.2,1);
-    context.strokeStyle=i%2?"rgba(190,242,255,.6)":"rgba(151,148,255,.55)";
-    context.beginPath();context.ellipse(0,0,radius*(.91+i*.07),radius*.32,0,0,Math.PI*2);context.stroke();
-    context.restore();
-   }
+   context.save();context.globalAlpha=1-mix*.88;
+   // Out-of-focus iridescent aura. There are no wires, hard circular strokes,
+   // dark centers, or bead wreaths in the requested liquid-glass reference.
+   const aura=context.createRadialGradient(cx,cy,radius*.18,cx,cy,radius*1.42);
+   aura.addColorStop(0,"rgba(255,255,255,0)");
+   aura.addColorStop(.47,"rgba(169,242,250,.07)");
+   aura.addColorStop(.71,"rgba(221,172,249,.12)");
+   aura.addColorStop(1,"rgba(160,230,255,0)");
+   context.fillStyle=aura;context.beginPath();context.arc(cx,cy,radius*1.42,0,Math.PI*2);context.fill();
+   const coreR=radius*.92;
+   const pearl=context.createRadialGradient(cx-coreR*.16,cy-coreR*.13,coreR*.035,cx,cy,coreR*1.12);
+   pearl.addColorStop(0,"rgba(255,255,255,.99)");
+   pearl.addColorStop(.29,"rgba(246,253,255,.99)");
+   pearl.addColorStop(.52,"rgba(229,245,255,.94)");
+   pearl.addColorStop(.73,"rgba(198,228,254,.88)");
+   pearl.addColorStop(.90,"rgba(206,215,251,.68)");
+   pearl.addColorStop(1,"rgba(224,240,255,.06)");
+   context.fillStyle=pearl;context.beginPath();context.arc(cx,cy,coreR,0,Math.PI*2);context.fill();
+   // Broad, diffused moving gradients create the glassy liquid swirl.
+   context.save();context.beginPath();context.arc(cx,cy,coreR*.98,0,Math.PI*2);context.clip();
+   const drift=Math.sin(now/4100),flow=Math.cos(now/5200);
+   context.filter="blur("+Math.round(s*.026)+"px)";
+   context.globalAlpha=.63;
+   context.lineCap="round";
+   context.lineWidth=coreR*.29;
+   context.strokeStyle="rgba(32,215,238,.59)";
+   context.beginPath();
+   context.moveTo(cx+coreR*.67,cy-coreR*.78);
+   context.bezierCurveTo(cx+coreR*(.79+flow*.07),cy-coreR*.31,
+     cx+coreR*(.38+drift*.1),cy+coreR*.11,cx+coreR*.58,cy+coreR*.86);
+   context.stroke();
+   context.strokeStyle="rgba(227,85,225,.59)";
+   context.lineWidth=coreR*.31;
+   context.beginPath();
+   context.moveTo(cx-coreR*.72,cy-coreR*.64);
+   context.bezierCurveTo(cx-coreR*.34,cy-coreR*(.99+drift*.05),
+     cx+coreR*(.21+flow*.11),cy-coreR*.80,cx+coreR*.55,cy-coreR*.45);
+   context.stroke();
+   context.strokeStyle="rgba(69,115,248,.52)";
+   context.lineWidth=coreR*.22;
+   context.beginPath();
+   context.moveTo(cx-coreR*.9,cy+coreR*.27);
+   context.bezierCurveTo(cx-coreR*(.8+drift*.09),cy-coreR*.18,
+     cx-coreR*.38,cy-coreR*.61,cx+coreR*.19,cy-coreR*.72);
+   context.stroke();
+   context.strokeStyle="rgba(229,117,224,.48)";
+   context.lineWidth=coreR*.29;
+   context.beginPath();
+   context.moveTo(cx-coreR*.55,cy+coreR*.76);
+   context.bezierCurveTo(cx+coreR*.09,cy+coreR*(.98+flow*.06),
+     cx+coreR*.56,cy+coreR*.52,cx+coreR*.75,cy+coreR*.16);
+   context.stroke();
+   context.restore();
+   // A softly luminous center dissolves into the tinted ribbon layers.
+   const milk=context.createRadialGradient(cx-coreR*.08,cy+coreR*.03,coreR*.05,
+    cx,cy,coreR*.71);
+   milk.addColorStop(0,"rgba(255,255,255,.94)");
+   milk.addColorStop(.42,"rgba(255,255,255,.74)");
+   milk.addColorStop(.85,"rgba(251,253,255,.09)");
+   milk.addColorStop(1,"rgba(255,255,255,0)");
+   context.fillStyle=milk;context.beginPath();context.arc(cx,cy,coreR*.79,0,Math.PI*2);context.fill();
    context.restore();
    const spin=now/6900,c=Math.cos(spin),sin=Math.sin(spin);
    const mx=field.current.x*.13,my=field.current.y*.12;
@@ -165,20 +202,20 @@ export default function HudHudNanoOrb({
    for(const p of particles){
     const depth=(p.z+1)*.5;
     const px=cx+p.x*radius*.9,py=cy+p.y*radius*.98;
-    const glow=(1+depth*.72)*(state.userSpeaking?1.12:1)*(1+voiceEnergy*.32);
+    const glow=(.65+depth*.4)*(1+voiceEnergy*.24);
     context.beginPath();
     context.arc(px,py,p.size*glow,0,Math.PI*2);
-    const alpha=bounded(.4+depth*.48,0,1);
-    context.fillStyle=p.layer===0?"rgba(115,218,255,"+alpha+")":p.layer===1?
-     "rgba(164,132,255,"+alpha+")":"rgba(255,238,197,"+alpha+")";
-    context.shadowBlur=reduced?0:7+p.size*2;
-    context.shadowColor=p.layer===1?"rgba(99,61,221,.7)":"rgba(69,172,250,.7)";
+    const alpha=bounded(.08+mix*.52+depth*.09,0,1);
+    context.fillStyle=p.layer===0?"rgba(110,224,245,"+alpha+")":p.layer===1?
+     "rgba(177,156,244,"+alpha+")":"rgba(251,240,253,"+alpha+")";
+    context.shadowBlur=reduced?0:3+p.size*1.1;
+    context.shadowColor=p.layer===1?"rgba(192,160,243,.32)":"rgba(118,220,244,.30)";
     context.fill();
    }
    context.shadowBlur=0;
    if(mix>.46){
-    context.globalAlpha=(mix-.46)/.54*.3;
-    context.fillStyle="rgba(236,246,255,.75)";
+    context.globalAlpha=(mix-.46)/.54*.12;
+    context.fillStyle="rgba(254,255,255,.79)";
     context.beginPath();
     context.ellipse(cx-radius*.12,cy-radius*.15,radius*.32,radius*.27,-.2,0,Math.PI*2);
     context.fill();
