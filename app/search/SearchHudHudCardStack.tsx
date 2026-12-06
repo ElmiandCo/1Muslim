@@ -815,10 +815,17 @@ export default function SearchHudHudCardStack({
  const ambient=chooseHudHudAmbientVisual(hasReply?(line?.content||narration):plan.atmosphere);
  // Calm Home: hold one accurate, family-friendly still. Only a deliberate
  // user swipe/scroll changes the idle photo; spoken scene changes stay distinct.
- const gallerySlides=useMemo(()=>[...HOME_AMBIENT_PHOTOS,...HUDHUD_AESTHETIC_STILLS]
-  .filter(photo=>!["Cars","Sports","Technology"].includes(photo.topic))
-  .map(photo=>({...photo,origin:"original" as const,query:photoQuickHudHudQuery(photo),
-   idleType:"still" as const,assetId:"still:"+photo.imageUrl.split("?")[0]})),[]);
+ const gallerySlides=useMemo(()=>{
+  // Public Muslim community images have individually verified licensed pages.
+  // Do not infer religion from appearance or pull anyone's private pictures.
+  const community=HOME_GALLERY_PHOTOS.filter(photo=>photo.topic==="Community"&&
+   /\bMuslim\b/i.test(photo.title)&&/\/photo\//.test(photo.pageUrl));
+  const original=HOME_AMBIENT_PHOTOS.filter(photo=>!["Cars","Sports","Technology"].includes(photo.topic));
+  return [...community,...original,...HUDHUD_AESTHETIC_STILLS].map(photo=>({
+   ...photo,origin:"original" as const,query:photoQuickHudHudQuery(photo),
+   idleType:"still" as const,assetId:"still:"+photo.imageUrl.split("?")[0]
+  }));
+ },[]);
 
  // Select the first UNSEEN GIPHY clip of this browser visit, and remember
  // every displayed asset across this tab and the previous two tabs/visits.

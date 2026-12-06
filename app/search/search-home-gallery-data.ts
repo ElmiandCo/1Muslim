@@ -45,8 +45,6 @@ export const HOME_GALLERY_PHOTOS:GalleryPhoto[]=[
  * search-history thumbnail. Keep the searchable Explore rail independent. */
 const AMBIENT_TITLES=new Set([
  "Mountain landscapes","Architecture and Qibla stories",
- "Muslim women and community","Muslim women praying together outdoors",
- "Muslim men praying together at a mosque","Muslim women working together",
  "Ocean and coastline","Flowers and gardens",
  "Reflecting on creation","Stars and galaxies",
  "City skyline at night","The natural world",
