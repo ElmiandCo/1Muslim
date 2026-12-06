@@ -1141,7 +1141,7 @@ export default function HudHudLayeredPresentation({
     data-action={canvasTapSignal} aria-hidden="true">
     <HudHudMovieIcon name={canvasTapSignal==="pause"?"pause":"play"}/>
    </span>}
-   <HudHudMotionOverlay subject={activeMotionSubject} enabled={motionActive&&!playbackPaused}/>
+   <HudHudMotionOverlay subject={activeMotionSubject} enabled={motionActive}/>
    <HudHudExpressionOverlay cue={expressionCue} sceneKey={presentationKey+"|"+chosen}
     active={expressionActive&&!expressionNoVisuals}
     paused={playbackPaused||!speaking} userInteracting={expressionInteracting}/>
