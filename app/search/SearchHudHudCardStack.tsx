@@ -9,7 +9,8 @@ import {hudHudCommandFocusedPassage,hudHudCommandScrollDelta} from "../lib/hudhu
 import {hudHudTwoWordCaption} from "../lib/hudhud-visual-confirmation";
 import {hudHudCinematicSpeech} from "../lib/hudhud-cinematic-speech.mjs";
 import {hudHudMessengerCaptionWords} from "../lib/hudhud-messenger-caption-trail";
-import {hudHudMessengerSpokenWords} from "../lib/hudhud-messenger-spoken-words";
+import {hudHudMessengerSpokenLines} from "../lib/hudhud-messenger-spoken-lines.mjs";
+import HudHudSpokenLine from "./HudHudSpokenLine";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import HudHudMessengerComposer from "./HudHudMessengerComposer";
 import {hudHudTapClick} from "../lib/hudhud-tap-click.mjs";
@@ -90,6 +91,7 @@ import "./hudhud-user-intent-canvas.css";
 import "./hudhud-mic-waterbed.css";
 import "./hudhud-calm-game.css";
 import "./hudhud-extended-spoken-3d-beats.css";
+import "./hudhud-spoken-full-lines.css";
 
 type Props={
   line?:HudHudLine|null;
@@ -517,7 +519,7 @@ export default function SearchHudHudCardStack({
  const [topWordPulse,setTopWordPulse]=useState(0);
  const [liveTopWords,setLiveTopWords]=useState<ReturnType<typeof hudHudMessengerCaptionWords>>([]);
  const [gridViewRequest,setGridViewRequest]=useState(0);
- const captionWordBirths=useRef<Map<string,number>>(new Map());
+ const captionLineBirths=useRef<Map<string,number>>(new Map());
  const captionOwner=useRef<{line:HudHudLine|null;scene:number}>({line:null,scene:-1});
  const captionProgress=useRef(-1);
  const [captionClock,setCaptionClock]=useState(0);
@@ -1061,7 +1063,7 @@ export default function SearchHudHudCardStack({
   // previously unheard words just to fill the panel.
   if(captionOwner.current.line!==line||captionOwner.current.scene!==sceneIndex){
    captionOwner.current={line,scene:sceneIndex};
-   captionWordBirths.current.clear();
+   captionLineBirths.current.clear();
    captionProgress.current=-1;
   }
   if((storyboard?.playing||speaking||playbackPaused)&&displayActiveChar>captionProgress.current)
@@ -1071,8 +1073,10 @@ export default function SearchHudHudCardStack({
   [displayNarration,spokenWordProgress,captionFinished]);
   const captionPhrase=useMemo(()=>hudHudTwoWordCaption(displayNarration,spokenWordProgress,captionFinished),
   [displayNarration,spokenWordProgress,captionFinished]);
-  const floatingSpokenWords=liveCaption?hudHudMessengerSpokenWords(
-   displayNarration,spokenWordProgress,captionWordBirths.current,Date.now(),9,6200):[];
+  // Allocate the FULL caption line first; reveal the actually spoken slots
+  // without re-centering older words. Only the entire line floats upward.
+  const floatingSpokenLines=liveCaption?hudHudMessengerSpokenLines(
+   displayNarration,spokenWordProgress,captionLineBirths.current,Date.now(),3,6200):[];
   // Reap faded words without changing the narration clock, mic or media director.
   useEffect(()=>{
    if(!liveCaption)return;
@@ -1225,7 +1229,7 @@ export default function SearchHudHudCardStack({
   });
   return()=>window.cancelAnimationFrame(frame);
  },[dockedCommand,userOwnsSpeechStage,liveUserWordsText,renderedCaptionPhrase,
-    visualPhrase,welcomeChars,sceneIndex,floatingSpokenWords.length]);
+    visualPhrase,welcomeChars,sceneIndex,floatingSpokenLines.length]);
  // Text-only silent nudges reuse the existing Command Center and its tap
  // handler. Mic restarts never reset the clock, wake TTS, or remount cards.
  const canShowQuietNudge=Boolean(onCommandCenterTap)&&dockedCommand&&idleCommand&&
@@ -1517,11 +1521,10 @@ export default function SearchHudHudCardStack({
              key={index} className="shcCinemaWord"
              data-spoken={slot.spoken?"true":"false"}
              aria-hidden={!slot.spoken?"true":undefined}>{slot.word}{index+1<cinematic.slots.length?" ":""}</span>)}</span>
-           <span className="shcMessengerSpokenWords" data-live-words={floatingSpokenWords.length}
-            aria-hidden="true">{floatingSpokenWords.map(word=><span
-             key={sceneIndex+":"+word.key} data-word-index={word.index}
-             className="shcMessengerSpokenWord" style={{animationDelay:"-"+word.ageMs+"ms"}}
-            >{word.text}</span>)}</span>
+           <span className="shcMessengerSpokenWords" data-line-mode="true"
+            data-live-words={floatingSpokenLines.length} aria-hidden="true">
+            {floatingSpokenLines.map(line=><HudHudSpokenLine key={sceneIndex+":"+line.key} line={line}/>)}
+           </span>
          </span>
          <span className="shcCommandResizeSr">{displayNarration}</span>
         </p>

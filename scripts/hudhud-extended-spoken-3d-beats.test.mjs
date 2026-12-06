@@ -28,7 +28,7 @@ test("Narrated words rise from their existing lower baseline to the heading with
  assert.match(css,/padding:0 9px clamp\(67px,15%,115px\)/);
  assert.match(css,/@keyframes shcUnbrokenSpeechRise\{[\s\S]*?100%\{transform:translate3d/);
  assert.match(css,/@keyframes shcUnbrokenSpeechRead\{[\s\S]*?72%\{opacity:1\}[\s\S]*?100%\{opacity:0\}/);
- assert.match(card,/Date\.now\(\),9,6200/);
+ assert.match(card,/Date\.now\(\),3,6200/);
  assert.match(card,/className="shcNarrationControl"/);
  assert.match(card,/className="shcCommandResizeHandle"/);
 });
