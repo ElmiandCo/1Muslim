@@ -17,6 +17,22 @@ test("Each genuine numbered or bullet speech passage owns just one precise 3D cu
  assert.equal(hudHudSpokenListCue("1. A verse is verified","verse"),null);
  assert.equal(hudHudSpokenListCue("No matching source image available","passage"),null);
 });
+test("A numbered Command Center narration is also a complete upper slide heading",()=>{
+ const cases=[
+  ["1. Dr. Jane studies cells",{order:"1",title:"Dr. Jane studies cells"}],
+  ["1. Prof. Ahmed explains geometry",{order:"1",title:"Prof. Ahmed explains geometry"}],
+  ["١. الخطوة الأولى",{order:"١",title:"الخطوة الأولى"}],
+  ["۲) گام دوم",{order:"۲",title:"گام دوم"}],
+  ["1. X",{order:"1",title:"X"}],
+  ["1. **[Dr. Jane](https://example.org) studies cells**",{order:"1",title:"Dr. Jane studies cells"}],
+  ["2) The next step\\nExplain it further",{order:"2",title:"The next step"}],
+ ];
+ for(const [spoken,expected] of cases)
+  assert.deepEqual(hudHudSpokenListCue(spoken,"passage"),expected,spoken);
+ assert.equal(hudHudSpokenListCue("1. Dr. Jane studies cells","verse"),null);
+ assert.equal(hudHudSpokenListCue("An ordinary paragraph","passage"),null);
+});
+
 test("Narrated words rise from their existing lower baseline to the heading with readable timing",()=>{
  const css=read("app/search/hudhud-extended-spoken-3d-beats.css");
  const card=read("app/search/SearchHudHudCardStack.tsx");
