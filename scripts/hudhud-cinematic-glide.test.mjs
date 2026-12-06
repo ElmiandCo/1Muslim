@@ -32,12 +32,12 @@ test("narrated explanation preserves causal middle points in original source ord
 
 test("English, Arabic and one-letter numbered speech each receive exact narration slides",()=>{
  for(const source of [
-  "1. Dr. Jane studies cells\\n2. Prof. Ahmed shares findings",
-  "١. الخطوة الأولى\\n٢. الخطوة الثانية",
+  "1. Dr. Jane studies cells\n2. Prof. Ahmed shares findings",
+  "١. الخطوة الأولى\n٢. الخطوة الثانية",
   "1. X",
  ]){
   const passages=planHudHudSpokenPassages(source);
-  const expected=source.split("\\n");
+  const expected=source.split("\n");
   assert.deepEqual(passages.map(item=>item.text),expected);
   const scenes=buildHudHudStoryboard({role:"assistant",content:source});
   const narrated=scenes.filter(item=>item.kind==="passage");
