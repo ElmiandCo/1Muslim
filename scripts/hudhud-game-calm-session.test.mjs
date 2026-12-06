@@ -23,7 +23,7 @@ test("optional charitable pitch, not a $5 paid entitlement or an automatic sound
  assert.match(home,/onClick=\{hearGameInvitation\}/);
  assert.doesNotMatch(home,/setTimeout\(\(\)=>hearGameInvitation/);
  assert.match(home,/HudHudGameControls onExit=\{exitRequestedGame\}/);
- assert.match(home,/onMessengerSend\("HudHud, my one-minute game preview ended/);
+ assert.match(home,/onMessengerSend\("Tell me briefly about optional one-dollar lifetime/);
  assert.doesNotMatch(home,/new SpeechSynthesisUtterance|speechSynthesis\.speak/);
 });
 test("game starts countdown only after interactive ready and pauses when tab hidden",()=>{
