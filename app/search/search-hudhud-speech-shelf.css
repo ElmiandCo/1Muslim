@@ -293,3 +293,113 @@
   border:1px solid CanvasText!important;box-shadow:none!important;
  }
 }
+
+/* Owner Dec 5: speech goes to the ORIGINAL upper cinematic canvas immediately.
+ * The existing history and message composer stay under ONE collapsed swipe tab.
+ * Nothing here touches the hero, prices, presentation typography, or ASR engine. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf{
+ --shc-shelf-half-height:clamp(232px,54%,340px);
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf[data-mode="hidden"]{
+ height:28px!important;
+ background:transparent!important;
+ border-radius:18px 18px 0 0!important;
+}
+/* A tiny, discoverable tab remains; the drawer never expands itself on speech. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf[data-mode="hidden"] .shcSpeechShelfGripLine{
+ opacity:.8!important;
+ width:45px;height:4px;
+ background:rgba(95,137,149,.43);
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf>.shcMessengerComposer{
+ position:relative!important;
+ display:block!important;
+ flex:0 0 auto!important;
+ width:100%!important;
+ min-width:0!important;
+ max-width:100%!important;
+ box-sizing:border-box!important;
+ margin:0!important;
+ padding:10px 8px 12px!important;
+ background:rgba(255,255,255,.99)!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf[data-mode="hidden"]>.shcMessengerComposer{
+ display:none!important; /* Hidden from sight, pointer and keyboard. */
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf[data-mode="hidden"]>.shcSpeechHistory{
+ display:none!important;
+}
+@media(max-width:650px){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf{
+  --shc-shelf-half-height:clamp(215px,55%,295px);
+ }
+}
+/* On the first recognized syllable, the USER takes the upper speech stage.
+ * The narrator has no duplicate transcript and the lower chat stays shut. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechNow[data-active-speaker="user"]>.shcInlineSpeech.shcUserTopSpeech[data-intent-canvas="false"]{
+ display:flex!important;flex-direction:column!important;
+ align-items:center!important;justify-content:center!important;
+ position:relative!important;inset:auto!important;
+ flex:1 1 auto!important;
+ box-sizing:border-box!important;
+ width:100%!important;max-width:100%!important;
+ min-height:150px!important;max-height:100%!important;
+ padding:12px 8px!important;margin:0!important;
+ overflow:hidden!important;isolation:isolate!important;
+ opacity:1!important;transform:none!important;
+ border:0!important;background:transparent!important;
+ pointer-events:none!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechNow[data-active-speaker="user"]>.shcUserTopSpeech[data-intent-canvas="false"]>.shcInlineSpeechLabel{
+ display:none!important; /* "You" already appears in the permanent heading. */
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechNow[data-active-speaker="user"]>.shcUserTopSpeech[data-intent-canvas="false"]>p{
+ display:flex!important;flex-wrap:wrap!important;
+ align-items:center!important;align-content:center!important;justify-content:center!important;
+ box-sizing:border-box!important;
+ width:100%!important;min-width:0!important;
+ min-height:130px!important;max-height:100%!important;
+ gap:.12em .24em!important;
+ margin:0!important;padding:5px 2px!important;
+ color:#181c1b!important;
+ text-align:center!important;line-height:1.21!important;
+ white-space:normal!important;overflow-wrap:anywhere!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechNow[data-active-speaker="user"]>.shcUserTopSpeech[data-intent-canvas="false"] .shcMessengerWord.shcUserTopWord{
+ display:inline-block!important;position:relative!important;inset:auto!important;
+ flex:0 0 auto!important;
+ font:740 clamp(25px,6.4vw,48px)/1.21 ui-sans-serif,system-ui,-apple-system,sans-serif!important;
+ letter-spacing:-.035em!important;
+ color:#181c1b!important;
+ white-space:nowrap!important;
+ opacity:0;transform:none;
+ /* New ASR words enter gently; all departures KEEP floating above the canvas. */
+ animation:shcUserTopRise 5s linear both,shcUserTopOpacity 5s ease-in-out both!important;
+ will-change:transform,opacity;
+}
+@keyframes shcUserTopRise{
+ from{transform:translate3d(0,16px,0) scale(.96)}
+ to{transform:translate3d(0,calc(0px - max(310px,40svh) - 100%),0) scale(1.01)}
+}
+@keyframes shcUserTopOpacity{
+ 0%{opacity:0}
+ 12%{opacity:1}
+ 50%{opacity:1}
+ 100%{opacity:0}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+  .shcSpeechNow[data-active-speaker="user"]>.shcUserTopSpeech[data-intent-canvas="false"] .shcMessengerWord.shcUserTopWord{
+  animation:none!important;opacity:1!important;transform:none!important;will-change:auto!important;
+ }
+}
+@media(forced-colors:active){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+  .shcSpeechNow[data-active-speaker="user"]>.shcUserTopSpeech[data-intent-canvas="false"] .shcMessengerWord.shcUserTopWord{
+  color:CanvasText!important;
+ }
+}

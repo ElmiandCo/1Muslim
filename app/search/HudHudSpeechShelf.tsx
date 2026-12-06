@@ -12,7 +12,8 @@ type Touch={x:number;y:number;scrollTop:number;from:HudHudShelfMode};
  * prices, mic, composer, and the Command Center itself never shift.
  */
 export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Props){
- const [mode,setMode]=useState<HudHudShelfMode>("half");
+ // Never reveal live speech or chat on landing. Only a deliberate gesture opens it.
+ const [mode,setMode]=useState<HudHudShelfMode>("hidden");
  const [dragHeight,setDragHeight]=useState<number|null>(null);
  const grip=useRef<Grip|null>(null);
  const touch=useRef<Touch|null>(null);
@@ -50,7 +51,10 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
   const current=grip.current;
   if(!current||event.pointerId!==current.id)return;
   grip.current=null;setDragHeight(null);
-  setMode(hudHudSpeechShelfNext(current.from,event.clientY-current.startY));
+  const delta=event.clientY-current.startY;
+  // A short tap on the tiny visible tab also reveals the drawer.
+  if(Math.abs(delta)<7)setMode(current.from==="hidden"?"half":current.from==="half"?"full":"hidden");
+  else setMode(hudHudSpeechShelfNext(current.from,delta));
   try{event.currentTarget.releasePointerCapture(event.pointerId)}catch{}
   event.stopPropagation();
  };
@@ -80,6 +84,10 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
  const keyDown=(event:ReactKeyboardEvent<HTMLDivElement>)=>{
   if(event.key==="ArrowUp"){event.preventDefault();event.stopPropagation();move(-70)}
   else if(event.key==="ArrowDown"){event.preventDefault();event.stopPropagation();move(70)}
+  else if(event.key==="Enter"||event.key===" "){
+   event.preventDefault();event.stopPropagation();
+   setMode(current=>current==="hidden"?"half":current==="half"?"full":"hidden");
+  }
   else if(event.key==="Home"){event.preventDefault();event.stopPropagation();setMode("hidden")}
   else if(event.key==="End"){event.preventDefault();event.stopPropagation();setMode("full")}
  };
@@ -89,7 +97,7 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
    role="region" aria-label="Earlier speech history. Swipe up to expand or down to hide."
    onTouchStart={touchStart} onTouchEnd={touchEnd} onTouchCancel={()=>{touch.current=null}}>
    <div className="shcSpeechShelfGrip" role="slider" tabIndex={0}
-    aria-label="Earlier speech shelf position" aria-orientation="vertical"
+    aria-label="Open or close message history and controls" aria-orientation="vertical"
     aria-valuemin={0} aria-valuemax={2}
     aria-valuenow={mode==="hidden"?0:mode==="half"?1:2}
     aria-valuetext={mode==="hidden"?"Hidden":mode==="half"?"Half open":"Expanded"}

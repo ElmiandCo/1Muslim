@@ -52,7 +52,7 @@ test("cinematic TTS is only in the existing HudHud green Command Center, not the
  assert.match(css,/prefers-reduced-motion:reduce/);
  assert.match(home,/shcInlineSpeech shcSpeakerUser/);
  assert.match(home,/aria-label=\{liveUserWordsText\}/);
- assert.match(home,/showInlineVoice&&liveTopWords.length>0/);
+ assert.match(home,/const liveUserSpeaking=commandCenter&&Boolean\(interimWords\)/);
 });
 test("the existing three offer cells MORPH into ONE image detail bar only for a sourced image",()=>{
  const home=read("app/search/SearchHudHudCardStack.tsx");

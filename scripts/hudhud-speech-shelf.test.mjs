@@ -24,11 +24,13 @@ test("history is a shelf only inside docked HudHud, not a duplicate history or n
  const shelf=read("app/search/HudHudSpeechShelf.tsx");
  const css=read("app/search/search-hudhud-speech-shelf.css");
  assert.match(card,/commandCenter\?<div className="shcSpeechWindow"/);
- assert.match(card,/dockedCommand&&editorial&&speechHistory\.length>0&&<HudHudSpeechShelf/);
+ assert.match(card,/dockedCommand&&editorial&&<HudHudSpeechShelf/);
  assert.match(card,/historyRef=\{speechHistoryScroll\}/);
+ assert.match(card,/<HudHudMessengerComposer[\s\S]*?<\/HudHudSpeechShelf>/);
  assert.match(card,/!\(dockedCommand&&editorial\)&&speechHistoryContent/);
  assert.match(card,/\.shcSpeechShelf,\.shcCommandResizeHandle/);
  assert.doesNotMatch(card,/\.shcSpeechShelf,\.shcMessengerComposer/);
+ assert.match(shelf,/const \[mode,setMode\]=useState<HudHudShelfMode>\("hidden"\)/);
  assert.match(shelf,/onTouchStart=\{touchStart\}/);
  assert.match(shelf,/onTouchEnd=\{touchEnd\}/);
  assert.match(shelf,/onPointerMove=\{pointerMove\}/);
