@@ -8,6 +8,8 @@ type Particle={x:number;y:number;z:number;vx:number;vy:number;vz:number;ox:numbe
 export type HudHudNanoOrbProps={
  listening?:boolean;
  userSpeaking?:boolean;
+ transcript?:string;
+ soundLevel?:number;
  speaking?:boolean;
  processing?:boolean;
  hasSearchText?:boolean;
@@ -43,12 +45,15 @@ function makeParticles(count:number):Particle[]{
  });
 }
 export default function HudHudNanoOrb({
- listening=false,userSpeaking=false,speaking=false,processing=false,
+ listening=false,userSpeaking=false,transcript="",soundLevel=0,speaking=false,processing=false,
  hasSearchText=false,reactions=[],className=""
 }:HudHudNanoOrbProps){
  const canvasRef=useRef<HTMLCanvasElement>(null);
- const props=useRef({listening,userSpeaking,speaking,processing,hasSearchText});
+ const birdRef=useRef<HTMLImageElement>(null);
+ const fieldRef=useRef<HTMLDivElement>(null);
+ const props=useRef({listening,userSpeaking,transcript,soundLevel,speaking,processing,hasSearchText});
  const wakeAt=useRef(0);
+ const textChangedAt=useRef(0);
  const field=useRef({x:0,y:0});
  // Boolean only: never record a search draft, but respond the moment typing begins.
  const liveSearchDraft=useRef(false);
@@ -66,17 +71,18 @@ export default function HudHudNanoOrb({
  },[]);
  useEffect(()=>{
   const previous=props.current;
-  props.current={listening,userSpeaking,speaking,processing,hasSearchText};
+  const now=performance.now();
+  props.current={listening,userSpeaking,transcript,soundLevel,speaking,processing,hasSearchText};
+  if(previous.transcript!==transcript||previous.userSpeaking!==userSpeaking)textChangedAt.current=now;
   if(userSpeaking||speaking||processing||hasSearchText||
-   previous.userSpeaking!==userSpeaking||previous.processing!==processing||
-   previous.hasSearchText!==hasSearchText)wakeAt.current=performance.now();
- },[listening,userSpeaking,speaking,processing,hasSearchText]);
+   previous.processing!==processing||previous.hasSearchText!==hasSearchText)wakeAt.current=now;
+ },[listening,userSpeaking,transcript,soundLevel,speaking,processing,hasSearchText]);
  useEffect(()=>{
   const canvas=canvasRef.current;
   const context=canvas?.getContext("2d",{alpha:true});
   if(!canvas||!context)return;
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const particles=makeParticles(reduced?86:210);
+  const particles=makeParticles(reduced?86:Math.min(620,window.innerWidth<460?340:520));
   let alive=true,frame=0,last=performance.now(),morph=0;
   wakeAt.current=performance.now();
   let width=320,height=320,dpr=1;
@@ -93,13 +99,26 @@ export default function HudHudNanoOrb({
    if(!alive||!context)return;
    const dt=Math.min(40,Math.max(0,now-last));last=now;
    const state=props.current;
-   const active=state.userSpeaking||state.speaking||state.processing||state.hasSearchText||liveSearchDraft.current;
-   const bird=!active&&now-wakeAt.current>=5000;
-   morph=bounded(morph+(bird?dt/3000:-dt/900),0,1);
+   const freshWords=state.userSpeaking&&
+    (state.transcript.trim()?now-textChangedAt.current<500:true);
+   // A paused transcript is no longer a speaking turn after 500 ms.
+   // This visual clock NEVER delays the search request or speech playback.
+   const bird=freshWords&&!state.processing;
+   morph=bounded(morph+(bird?dt/1700:-dt/700),0,1);
    const mix=smooth(morph);
-   const s=Math.min(width,height),radius=s*.302,cx=width/2,cy=height/2+Math.sin(now/1350)*s*.014;
+   const voiceEnergy=bounded(state.soundLevel,0,1);
+   if(fieldRef.current)fieldRef.current.style.setProperty("--hn-bird-morph",mix.toFixed(3));
+   if(birdRef.current){
+    birdRef.current.style.opacity=String(Math.max(0,(mix-.18)/.82));
+    birdRef.current.style.transform=
+     "translate3d(0,"+(Math.sin(now/950)*3)+"px,0) rotateY("+
+     (Math.sin(now/1450)*8+field.current.x*9)+"deg) rotateZ("+
+     Math.sin(now/1660)*2.4+"deg) scale("+(1+voiceEnergy*.05)+")";
+   }
+   const s=Math.min(width,height),radius=s*(.302+voiceEnergy*.027),cx=width/2,
+    cy=height/2+Math.sin(now/1350)*s*.018;
    context.clearRect(0,0,width,height);
-   const coreOpacity=1-mix*.76;
+   const coreOpacity=1-mix*.79;
    context.save();
    context.globalAlpha=coreOpacity;
    const halo=context.createRadialGradient(cx,cy,s*.01,cx,cy,radius*1.7);
@@ -144,7 +163,7 @@ export default function HudHudNanoOrb({
    for(const p of particles){
     const depth=(p.z+1)*.5;
     const px=cx+p.x*radius*.9,py=cy+p.y*radius*.98;
-    const glow=(1+depth*.7)*(state.userSpeaking?1.18:1);
+    const glow=(1+depth*.72)*(state.userSpeaking?1.12:1)*(1+voiceEnergy*.32);
     context.beginPath();
     context.arc(px,py,p.size*glow,0,Math.PI*2);
     const alpha=bounded(.4+depth*.48,0,1);
@@ -155,8 +174,8 @@ export default function HudHudNanoOrb({
     context.fill();
    }
    context.shadowBlur=0;
-   if(mix>.35){
-    context.globalAlpha=(mix-.35)/.65*.52;
+   if(mix>.46){
+    context.globalAlpha=(mix-.46)/.54*.3;
     context.fillStyle="rgba(236,246,255,.75)";
     context.beginPath();
     context.ellipse(cx-radius*.12,cy-radius*.15,radius*.32,radius*.27,-.2,0,Math.PI*2);
@@ -178,10 +197,12 @@ export default function HudHudNanoOrb({
  return <div className={"hnOrbStage "+className} data-listening={listening?"true":"false"}
   data-processing={processing?"true":"false"} data-speaking={speaking||userSpeaking?"true":"false"}
   onPointerMove={move} onPointerLeave={()=>{field.current={x:0,y:0}}}>
-   <div className="hnOrbField">
+   <div className="hnOrbField" ref={fieldRef} style={{"--hn-sound":String(bounded(soundLevel,0,1))} as React.CSSProperties}>
     <div className="hnOrbReactions" aria-hidden="true">{reactions.slice(0,3).map((emoji,index)=>
      <span key={index} style={{"--hn-emoji-index":index} as React.CSSProperties}>{emoji}</span>)}</div>
-    <canvas ref={canvasRef} className="hnOrbCanvas" role="img" aria-label="HudHud nanotechnology light sphere: magnetic orbits softly rearrange into a transparent hoopoe bird after five seconds of quiet."/>
+    <canvas ref={canvasRef} className="hnOrbCanvas" role="img" aria-label="HudHud magnetic light orb. While words arrive, its particles briefly form HudHud's recognizable bird, then return to an orb after half a second without new words."/>
+    <img ref={birdRef} className="hnOrbBird" src="/assets/hudhud-logo.PNG"
+     alt="" aria-hidden="true" draggable={false}/>
    </div>
  </div>;
 }
