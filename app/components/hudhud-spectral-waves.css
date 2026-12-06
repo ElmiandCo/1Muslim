@@ -1,0 +1,11 @@
+/* Real measured TTS frequencies, not a permanent fake listening waveform. */
+.hswRoot{position:absolute;inset:0;z-index:0;display:flex;justify-content:space-around;align-items:flex-end;overflow:hidden;isolation:isolate;pointer-events:none;opacity:0;transition:opacity .22s ease;mask-image:linear-gradient(to top,#000 13%,#000 52%,transparent 92%)}
+.hswRoot[data-loud="true"]{opacity:.62}
+.hswBand{position:relative;display:flex;justify-content:center;align-items:center;gap:3px;flex:0 1 31%;height:38%;max-height:165px;transform:translate3d(0,calc(-1*var(--hsw-rise,0px)),0);transition:transform .45s cubic-bezier(.16,.76,.25,1)}
+.hswBand i{width:clamp(2px,.9vw,5px);height:var(--hsw-height,9px);min-height:3px;border-radius:99px;opacity:.7;transform:scaleY(calc(.3 + var(--hsw-level,0)*.8));transform-origin:bottom center;transition:height .16s,transform .2s;animation:hswBuoyancy calc(1s + var(--hsw-n)*.09s) ease-in-out infinite alternate}
+.hswBand-bass i{background:linear-gradient(to top,rgba(124,83,231,.06),rgba(135,88,238,.65),rgba(100,86,228,.8));box-shadow:0 0 14px #7664ed29}
+.hswBand-mid i{background:linear-gradient(to top,rgba(75,158,241,.05),rgba(87,171,244,.55),rgba(160,211,255,.9));box-shadow:0 0 14px #6cb9f029}
+.hswBand-treble i{background:linear-gradient(to top,rgba(209,223,255,.05),rgba(226,232,255,.8),rgba(133,135,249,.9));box-shadow:0 0 11px #b2c4fc44}
+@keyframes hswBuoyancy{from{translate:0 4px;opacity:.48}to{translate:0 -7px;opacity:.78}}
+@media(prefers-reduced-motion:reduce){.hswRoot{transition:none}.hswBand{transition:none}.hswBand i{animation:none;transition:none}}
+@media(forced-colors:active){.hswRoot{display:none}}
