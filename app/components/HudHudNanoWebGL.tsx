@@ -8,6 +8,7 @@ type NanoActivity={
 };
 type Props={
  activity:React.MutableRefObject<NanoActivity>;
+ motion:React.MutableRefObject<{mode:"idle"|"user"|"hudhud"|"processing";user:number;hud:number;morph:number;processing:number}>;
  textChangedAt:React.MutableRefObject<number>;
  magneticField:React.MutableRefObject<{x:number;y:number}>;
  birdRef:React.RefObject<HTMLImageElement|null>;
@@ -31,7 +32,7 @@ function birdTarget(i:number):[number,number,number]{
  * and NO opaque midnight-blue sphere, wires or hard orbit rings.
  * Real 3D geometry and a low-power 2D fallback share the same art direction.
  */
-export default function HudHudNanoWebGL({activity,textChangedAt,magneticField,birdRef,onReady,onUnavailable}:Props){
+export default function HudHudNanoWebGL({activity,motion,textChangedAt,magneticField,birdRef,onReady,onUnavailable}:Props){
  const canvasRef=useRef<HTMLCanvasElement>(null);
  const ready=useRef(onReady);ready.current=onReady;
  const unavailable=useRef(onUnavailable);unavailable.current=onUnavailable;
@@ -54,25 +55,30 @@ export default function HudHudNanoWebGL({activity,textChangedAt,magneticField,bi
    const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(39,1,.1,30);
    camera.position.set(0,0,4.35);
    const orbUniforms={
-    uTime:{value:0},uEnergy:{value:0},uMorph:{value:0}
+    uTime:{value:0},uEnergy:{value:0},uMorph:{value:0},uUser:{value:0},uNarrator:{value:0}
    };
    const orbMaterial=new THREE.ShaderMaterial({
     uniforms:orbUniforms,transparent:true,depthWrite:false,
     side:THREE.FrontSide,
     vertexShader:`
-      uniform float uTime;
+      uniform float uTime;uniform float uUser;uniform float uNarrator;
       varying vec3 vPosition;varying vec3 vViewNormal;
       void main(){
        vPosition=position;
        vViewNormal=normalize(normalMatrix*normal);
        float breathe=1.0+0.008*sin(uTime*1.5+position.y*5.4);
-       vec4 mv=modelViewMatrix*vec4(position*breathe,1.0);
+       vec3 p=position*breathe;
+       p+=normal*(uUser*.027*sin(uTime*14.0+position.y*7.0)
+          +uNarrator*.026*sin(uTime*11.0+position.x*8.0));
+       p.y*=1.0+uUser*.055;
+       vec4 mv=modelViewMatrix*vec4(p,1.0);
        gl_Position=projectionMatrix*mv;
       }
     `,
     fragmentShader:`
       precision highp float;
       uniform float uTime;uniform float uEnergy;uniform float uMorph;
+      uniform float uUser;uniform float uNarrator;
       varying vec3 vPosition;varying vec3 vViewNormal;
       float bell(float x,float width){float a=x/width;return exp(-a*a*1.6);}
       void main(){
@@ -112,7 +118,10 @@ export default function HudHudNanoWebGL({activity,textChangedAt,magneticField,bi
        color=mix(color,vec3(1.0),center*.67);
        float glint=bell(p.x+.21,.11)*bell(p.y-.54,.17);
        color+=vec3(glint*.16);
-       color=mix(color,vec3(1.0),uEnergy*.07);
+       float voiceWave=.5+.5*sin(radius*16.0-uTime*16.0+swirl*2.0);
+       color=mix(color,vec3(.42,.59,.98),uUser*voiceWave*.28);
+       color=mix(color,vec3(.32,.92,.96),uNarrator*voiceWave*.25);
+       color=mix(color,vec3(1.0),uEnergy*.045);
        float alpha=(.93-edge*.2)*(1.0-uMorph*.88);
        gl_FragColor=vec4(clamp(color,0.0,1.0),alpha);
       }
@@ -182,7 +191,7 @@ export default function HudHudNanoWebGL({activity,textChangedAt,magneticField,bi
     `
    });
    const particles=new THREE.Points(particleGeometry,particleMaterial);scene.add(particles);
-   let previous=performance.now(),morph=0,lost=false;
+   let previous=performance.now(),lost=false;
    const resize=()=>{
     if(disposed)return;
     const width=Math.max(1,canvas.clientWidth),height=Math.max(1,canvas.clientHeight);
@@ -205,11 +214,9 @@ export default function HudHudNanoWebGL({activity,textChangedAt,magneticField,bi
    const render=(now:number)=>{
     if(disposed||lost)return;
     const dt=Math.min(40,Math.max(0,now-previous));previous=now;
-    const state=activity.current,energy=clamp01(state.soundLevel);
-    const freshWords=state.userSpeaking&&Boolean(state.transcript.trim())&&
-     now-textChangedAt.current<500;
-    morph=clamp01(morph+(freshWords&&!state.processing?dt/1600:-dt/700));
-    const mix=morph*morph*(3-2*morph);
+    const {user,hud,morph:rawMorph}=motion.current;
+    const energy=clamp01(hud+user*.5);
+    const mix=rawMorph*rawMorph*(3-2*rawMorph);
     const f=magneticField.current,spin=now*.00011,c=Math.cos(spin),si=Math.sin(spin);
     for(let i=0;i<count;i++){
      const o=i*3,t=now*.0012+i*.009;
@@ -227,11 +234,12 @@ export default function HudHudNanoWebGL({activity,textChangedAt,magneticField,bi
     particleGeometry.attributes.position.needsUpdate=true;
     orbUniforms.uTime.value=now*.001;
     orbUniforms.uEnergy.value=energy;orbUniforms.uMorph.value=mix;
+    orbUniforms.uUser.value=user;orbUniforms.uNarrator.value=hud;
     const buoy=Math.sin(now*.00115)*.045;
     sphere.position.y=buoy;shell.position.y=buoy;particles.position.y=buoy;
     sphere.rotation.y=now*.00015;shell.rotation.y=-now*.00009;
-    sphere.scale.setScalar(1+energy*.085);
-    shell.scale.setScalar(1+energy*.085);
+    sphere.scale.set(1+hud*.08-user*.025,1+user*.105+hud*.08,1+hud*.05);
+    shell.scale.copy(sphere.scale);
     if(birdRef.current){
      birdRef.current.style.opacity=String(Math.max(0,(mix-.15)/.85));
      birdRef.current.style.transform="translate3d(0,"+(buoy*10)+"px,0) rotateY("+
