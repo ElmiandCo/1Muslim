@@ -57,6 +57,7 @@ export default function HudHudNanoOrb({
  const fieldRef=useRef<HTMLDivElement>(null);
  const stageRef=useRef<HTMLDivElement>(null);
  const userSoundActive=useRef(false);
+ const userSoundAt=useRef(0);
  const motion=useRef<HudHudOrbMotion>({mode:"idle",user:0,hud:0,morph:0,processing:0});
  const props=useRef({listening,userSpeaking,transcript,soundLevel,speaking,processing,hasSearchText});
  const wakeAt=useRef(0);
@@ -80,14 +81,17 @@ export default function HudHudNanoOrb({
   const previous=props.current;
   const now=performance.now();
   props.current={listening,userSpeaking,transcript,soundLevel,speaking,processing,hasSearchText};
-  if(previous.transcript!==transcript||previous.userSpeaking!==userSpeaking)textChangedAt.current=now;
+  if(previous.transcript!==transcript||previous.userSpeaking!==userSpeaking){
+   textChangedAt.current=now;
+   if(userSoundActive.current&&transcript.trim())userSoundAt.current=now;
+  }
   if(userSpeaking||speaking||processing||hasSearchText||
    previous.processing!==processing||previous.hasSearchText!==hasSearchText)wakeAt.current=now;
  },[listening,userSpeaking,transcript,soundLevel,speaking,processing,hasSearchText]);
  useEffect(()=>{
   // Web Speech supplies actual speech start/stop without a second microphone.
   // Browser engines that omit these events still get word-cadence animation.
-  const begin=()=>{userSoundActive.current=true};
+  const begin=()=>{userSoundActive.current=true;userSoundAt.current=performance.now()};
   const finish=()=>{userSoundActive.current=false};
   window.addEventListener("1muslim:hudhud:user-sound-start",begin);
   window.addEventListener("1muslim:hudhud:user-sound-end",finish);
@@ -106,7 +110,8 @@ export default function HudHudNanoOrb({
    const next=hudHudOrbMotionScene({
     userSpeaking:state.userSpeaking,transcript:state.transcript,
     transcriptAgeMs:now-textChangedAt.current,
-    speaking:state.speaking,soundLevel:state.soundLevel,processing:state.processing,soundActive:userSoundActive.current&&state.listening
+    speaking:state.speaking,soundLevel:state.soundLevel,processing:state.processing,
+    soundActive:userSoundActive.current&&state.listening&&now-userSoundAt.current<4200
    });
    const value=motion.current;
    value.user=hudHudOrbEase(value.user,next.user,elapsed,85,310);
