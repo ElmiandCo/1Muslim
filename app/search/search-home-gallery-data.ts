@@ -12,7 +12,7 @@ const unsplash=(id:string)=>"https://images.unsplash.com/"+id+"?auto=format&fit=
 export const HOME_GALLERY_PHOTOS:GalleryPhoto[]=[
  // Reuse the source-backed hijabi portrait already approved for the 1Muslim
  // onboarding visual; the rest of the reel also includes secular discoveries.
- {topic:"Community",title:"Muslim women and community",imageUrl:"https://images.pexels.com/photos/8070602/pexels-photo-8070602.jpeg?auto=compress&cs=tinysrgb&w=1280",pageUrl:"https://www.pexels.com/search/muslim%20women/",source:"Pexels"},
+ {topic:"Community",title:"Muslim women and community",imageUrl:"https://images.pexels.com/photos/8122043/pexels-photo-8122043.jpeg?auto=compress&cs=tinysrgb&w=1280",pageUrl:"https://www.pexels.com/photo/woman-taking-photo-of-her-friend-8122043/",source:"Pexels",attribution:"MART PRODUCTION"},
  {topic:"Cars",title:"Cars and road trips",imageUrl:unsplash("photo-1494976388531-d1058494cdd8"),pageUrl:"https://unsplash.com/s/photos/sports-car",source:"Unsplash"},
  {topic:"Wildlife",title:"Wildlife and animals",imageUrl:unsplash("photo-1549366021-9f761d450615"),pageUrl:"https://unsplash.com/s/photos/wildlife",source:"Unsplash"},
  {topic:"Nature",title:"Mountain landscapes",imageUrl:unsplash("photo-1464822759023-fed622ff2c3b"),pageUrl:"https://unsplash.com/s/photos/mountains",source:"Unsplash"},
@@ -34,7 +34,10 @@ export const HOME_GALLERY_PHOTOS:GalleryPhoto[]=[
  {topic:"Animals",title:"Domestic cat",imageUrl:unsplash("photo-1514888286974-6c03e2ca1dba"),pageUrl:"https://unsplash.com/s/photos/cat",source:"Unsplash"},
  {topic:"Cities",title:"City skyline at night",imageUrl:unsplash("photo-1519501025264-65ba15a82390"),pageUrl:"https://unsplash.com/s/photos/city-skyline",source:"Unsplash"},
  {topic:"Astronomy",title:"Stars and galaxies",imageUrl:unsplash("photo-1462331940025-496dfbfc7564"),pageUrl:"https://unsplash.com/s/photos/galaxy",source:"Unsplash"},
- {topic:"Qur’an",title:"The natural world",imageUrl:unsplash("photo-1500530855697-b586d89ba3ee"),pageUrl:"https://unsplash.com/s/photos/nature",source:"Unsplash"}
+ {topic:"Qur’an",title:"The natural world",imageUrl:unsplash("photo-1500530855697-b586d89ba3ee"),pageUrl:"https://unsplash.com/s/photos/nature",source:"Unsplash"},
+ {topic:"Community",title:"Muslim women praying together outdoors",imageUrl:"https://images.pexels.com/photos/31412912/pexels-photo-31412912.jpeg?auto=compress&cs=tinysrgb&w=1280",pageUrl:"https://www.pexels.com/photo/muslim-women-praying-outdoors-in-colorful-attire-31412912/",source:"Pexels",attribution:"Bigshow Lamar Campton"},
+ {topic:"Community",title:"Muslim men praying together at a mosque",imageUrl:"https://images.pexels.com/photos/5226156/pexels-photo-5226156.jpeg?auto=compress&cs=tinysrgb&w=1280",pageUrl:"https://www.pexels.com/photo/muslim-men-praying-5226156/",source:"Pexels",attribution:"Ahmet Polat"},
+ {topic:"Community",title:"Muslim women working together",imageUrl:"https://images.pexels.com/photos/8938353/pexels-photo-8938353.jpeg?auto=compress&cs=tinysrgb&w=1280",pageUrl:"https://www.pexels.com/photo/women-working-on-their-laptops-8938353/",source:"Pexels",attribution:"Mikhail Nilov"},
 ];
 
 

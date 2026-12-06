@@ -12,17 +12,17 @@ test("Home retains black night but switches to pure white day for signed-in and 
  assert.match(css,/smhCinematicDay[^{]*\{[\s\S]*?background:#fff!important/);
  assert.match(css,/\.smhCinematicNight>\.smhCinematicBackdrop::before/);
 });
-test("five-step subtle ambience retains legacy shapes and reacts to touch",()=>{
+test("one quiet double helix remains visible with subtle parallax orbs, without alternate shapes",()=>{
  const component=read("app/search/SearchCinematicRipples.tsx");
  const css=read("app/search/search-cinematic-black.css");
- for(const shape of ["smhFormHelix","smhFormInfinity","smhFormFlower","smhFormOrbit"]){
-  assert.match(component,new RegExp(shape));
-  assert.match(css,new RegExp(shape));
- }
+ assert.match(component,/smhFormHelix/);
+ for(const alternate of ["smhFormInfinity","smhFormFlower","smhFormOrbit"])assert.doesNotMatch(component,new RegExp(alternate));
+ for(const orb of ["smhDepthOrbNear","smhDepthOrbMiddle","smhDepthOrbFar"])assert.match(component,new RegExp(orb));
  assert.match(component,/className="smhCinematicBackdrop"/);
- assert.match(css,/smhAmbientShapeCycle 50s/);
+ assert.match(css,/hhHelixPerspective/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
 });
+
 test("appearance sun/moon toggle updates the existing global theme event",()=>{
  const settings=read("app/components/GlobalSettingsCanvas.tsx");
  assert.match(settings,/gscThemeSwitch/);

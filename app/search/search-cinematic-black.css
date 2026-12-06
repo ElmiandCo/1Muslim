@@ -552,3 +552,29 @@
  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));
  gap:7px;width:100%;margin:11px auto 3px;
 }
+
+/* Owner's barely perceptible constant double-helix and transparent depth orbs. */
+:is(.smhCinematicDay,.smhCinematicNight)>.smhCinematicBackdrop>.smhFormHelix{
+ display:block!important;opacity:.22!important;animation:hhHelixPerspective 36s ease-in-out infinite alternate!important;
+ transform-origin:50% 50%;will-change:transform;
+}
+.smhCinematicNight>.smhCinematicBackdrop>.smhFormHelix{opacity:.18!important}
+.smhCinematicBackdrop>.smhCinematicDepthOrb{
+ position:absolute;display:block;width:clamp(12px,4vw,40px);aspect-ratio:1;border-radius:50%;
+ pointer-events:none;box-shadow:inset -3px -4px 8px rgba(22,104,115,.07),0 2px 12px rgba(56,164,174,.025);
+ background:radial-gradient(circle at 28% 25%,rgba(255,255,255,.75),rgba(115,189,206,.09) 48%,rgba(85,163,172,.04) 76%,transparent);
+ border:1px solid rgba(113,190,205,.1);opacity:.35;filter:blur(.4px);
+ transform:translate3d(0,var(--hh-scroll-depth,0px),0);
+}
+.smhCinematicBackdrop>.smhDepthOrbNear{left:12%;top:23%;width:32px;opacity:.21}
+.smhCinematicBackdrop>.smhDepthOrbMiddle{left:84%;top:58%;width:19px;opacity:.19}
+.smhCinematicBackdrop>.smhDepthOrbFar{left:66%;top:82%;width:12px;opacity:.12}
+@keyframes hhHelixPerspective{
+ 0%{transform:translate3d(0,var(--hh-scroll-depth,0px),0) rotate(-2deg) scale(.99)}
+ 100%{transform:translate3d(0,var(--hh-scroll-depth,0px),0) rotate(2deg) scale(1.015)}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ :is(.smhCinematicDay,.smhCinematicNight)>.smhCinematicBackdrop>.smhFormHelix{
+  display:block!important;opacity:.14!important;animation:none!important;transform:none!important}
+ .smhCinematicBackdrop>.smhCinematicDepthOrb{transform:none!important;filter:none}
+}

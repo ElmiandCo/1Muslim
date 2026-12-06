@@ -16,6 +16,7 @@ import {hudHudTapClick} from "../lib/hudhud-tap-click.mjs";
 import HudHudTapStateIcon from "./HudHudTapStateIcon";
 import HudHudSpeechShelf from "./HudHudSpeechShelf";
 import HudHudInCardGame from "./HudHudInCardGame";
+import {hudHudAdmitGame,type HudHudGameAccess} from "../lib/hudhud-game-session";
 import HudHudGameControls from "../components/HudHudGameControls";
 import {HUDHUD_GAME_OPEN_EVENT,isHudHudGameLaunchRequest} from "../lib/hudhud-game-intent";
 import {hudHudSpeechReviewNext,type HudHudSpeechEntry,hudHudSpeechPauseLabel,hudHudUnexpiredTopWords} from "../lib/hudhud-command-speech-review";
@@ -46,7 +47,6 @@ import {hudHudRequestedVerseKey} from "../lib/hudhud-quran-request";
 import HudHudPillarStage from "../components/HudHudPillarStage";
 import HudHudLiveColorStage from "../components/HudHudLiveColorStage";
 import HudHudMotionOverlay from "../components/HudHudMotionOverlay";
-import HudHudInstantIdleGif from "../components/HudHudInstantIdleGif";
 import {hudHudTrustedIdleGif} from "../lib/hudhud-trusted-idle-gifs";
 import {HUDHUD_AESTHETIC_STILLS} from "../lib/hudhud-aesthetic-stills.mjs";
 import {HUDHUD_IDLE_HISTORY_KEY,HUDHUD_IDLE_TAB_KEY,
@@ -86,6 +86,7 @@ import "./search-hudhud-idle-motion.css";
 import "./search-hudhud-voice-yield.css";
 import "./hudhud-user-intent-canvas.css";
 import "./hudhud-mic-waterbed.css";
+import "./hudhud-calm-game.css";
 
 type Props={
   line?:HudHudLine|null;
@@ -188,12 +189,21 @@ export default function SearchHudHudCardStack({
  // A game occupies only the existing photo and pricing regions; no old Home
  // Search, Messenger, Command Center or Explore components get copied.
  const [gamePhase,setGamePhase]=useState<"off"|"intro"|"playing"|"closing">("off");
+ const [gameAccess,setGameAccess]=useState<HudHudGameAccess>("preview");
+ const [gameTrialPrompt,setGameTrialPrompt]=useState(false);
+ const gameSeenThisMount=useRef(false);
  const gameIsOpen=useRef(false);
  const gameTimer=useRef<number|null>(null);
  const lastGameCommand=useRef("");
  const openRequestedGame=()=>{
   if(gameIsOpen.current)return;
   gameIsOpen.current=true;
+  let store:Storage|null=null;
+  try{store=window.sessionStorage}catch{}
+  const access=hudHudAdmitGame(store,gameSeenThisMount.current);
+  gameSeenThisMount.current=true;
+  setGameAccess(access);
+  setGameTrialPrompt(false);
   if(gameTimer.current)window.clearTimeout(gameTimer.current);
   setGamePhase("intro");
   gameTimer.current=window.setTimeout(()=>setGamePhase("playing"),1850);
@@ -204,6 +214,24 @@ export default function SearchHudHudCardStack({
   if(gameTimer.current)window.clearTimeout(gameTimer.current);
   setGamePhase("closing");
   gameTimer.current=window.setTimeout(()=>setGamePhase("off"),1050);
+ };
+ const finishGameTrial=()=>{
+  setGameTrialPrompt(true);
+  exitRequestedGame();
+ };
+ // The optional post-game invitation gently disappears if not tapped.
+ useEffect(()=>{
+  if(!gameTrialPrompt)return;
+  const timer=window.setTimeout(()=>setGameTrialPrompt(false),9_000);
+  return()=>window.clearTimeout(timer);
+ },[gameTrialPrompt]);
+ const hearGameInvitation=()=>{
+  // Route the opt-in tap through the EXISTING HudHud response/voice path.
+  // Never create a parallel browser speech engine or enable microphone.
+  if(!onMessengerSend)return;
+  if(!speakerOn)onSpeakerToggle?.();
+  setGameTrialPrompt(false);
+  onMessengerSend("Tell me briefly about optional one-dollar lifetime One Muslim access or donating for the sake of Allah. Please reassure me there is no obligation to contribute.");
  };
  useEffect(()=>{
   const open=()=>openRequestedGame();
@@ -786,37 +814,18 @@ export default function SearchHudHudCardStack({
  const motionPlan=useMemo(()=>planHudHudMedia(question,line?.content||""),[question,line?.content]);
  const illustration=HOME_GALLERY_PHOTOS.find(photo=>photo.topic===plan.photo)??HOME_GALLERY_PHOTOS[0];
  const ambient=chooseHudHudAmbientVisual(hasReply?(line?.content||narration):plan.atmosphere);
- // One carefully ranked ambient film, alternating genuinely moving
- // photography with long, beautifully panned, verified full-resolution
- // stills. Never reuse personal search history as public idle imagery.
+ // Calm Home: hold one accurate, family-friendly still. Only a deliberate
+ // user swipe/scroll changes the idle photo; spoken scene changes stay distinct.
  const gallerySlides=useMemo(()=>{
-  const original=HOME_AMBIENT_PHOTOS.filter(photo=>![
-   "Cars","Sports","Technology"].includes(photo.topic));
-  const stills=[...original,...HUDHUD_AESTHETIC_STILLS].map(photo=>({
+  // Public Muslim community images have individually verified licensed pages.
+  // Do not infer religion from appearance or pull anyone's private pictures.
+  const community=HOME_GALLERY_PHOTOS.filter(photo=>photo.topic==="Community"&&
+   /\bMuslim\b/i.test(photo.title)&&/\/photo\//.test(photo.pageUrl));
+  const original=HOME_AMBIENT_PHOTOS.filter(photo=>!["Cars","Sports","Technology"].includes(photo.topic));
+  return [...community,...original,...HUDHUD_AESTHETIC_STILLS].map(photo=>({
    ...photo,origin:"original" as const,query:photoQuickHudHudQuery(photo),
    idleType:"still" as const,assetId:"still:"+photo.imageUrl.split("?")[0]
   }));
-  const motion=original.filter(photo=>Boolean(hudHudTrustedIdleGif(photo.title)))
-   .map(photo=>({
-    ...photo,origin:"original" as const,query:photoQuickHudHudQuery(photo),
-    idleType:"motion" as const,
-    assetId:"motion:"+hudHudTrustedIdleGif(photo.title)!.videoUrl
-   }));
-  const playlist:(typeof stills[number]|typeof motion[number])[]=[];
-  const seen=new Set<string>();
-  // One film motion scene between each three beautiful editorial photos.
-  // After motion sources are used, the high-res scenic film can keep
-  // going without loops or distracting GIFs repeated in the same visit.
-  let motionIndex=0;
-  for(let i=0;i<stills.length;i++){
-   if(i%3===0&&motionIndex<motion.length){
-    const clip=motion[motionIndex++];
-    if(!seen.has(clip.assetId)){playlist.push(clip);seen.add(clip.assetId)}
-   }
-   const photo=stills[i];
-   if(!seen.has(photo.assetId)){playlist.push(photo);seen.add(photo.assetId)}
-  }
-  return playlist;
  },[]);
 
  // Select the first UNSEEN GIPHY clip of this browser visit, and remember
@@ -836,7 +845,7 @@ export default function SearchHudHudCardStack({
   try{records=readHudHudIdleHistory(localStorage.getItem(HUDHUD_IDLE_HISTORY_KEY))}catch{}
   records=beginHudHudIdleSession(records,session);
   const first=chooseHudHudIdleArtwork(gallerySlides,records,session,
-   {current:-1,preferMotion:true});
+   {current:-1,preferMotion:false});
   if(first>=0){
    records=recordHudHudIdleArtwork(records,session,gallerySlides[first].assetId);
    setGalleryCycle({current:first,previous:null});
@@ -858,8 +867,6 @@ export default function SearchHudHudCardStack({
  // animated GIF even before a public search API could respond. The same
  // familiar photo/pricing geometry is retained. Fallback subject searches
  // remain enabled for all other educational categories.
- const immediateIdleClip=idleMotionActive&&galleryPhoto.idleType==="motion"?
-  hudHudTrustedIdleGif(galleryPhoto.title):null;
  useEffect(()=>{if(!idleMotionActive)idleClipStarted.current=false},[idleMotionActive]);
  const previousGalleryUrl=galleryCycle.previous?.imageUrl||null;
  // A newly hydrated search photo should dissolve rather than flash.
@@ -870,20 +877,22 @@ export default function SearchHudHudCardStack({
   }
   previousIdlePhoto.current=galleryPhoto;
  },[galleryPhoto.imageUrl]);
+ // No automatic carousel: one photo until the visitor scrolls.
+ // The first layout transform is after 30s of foreground quiet for EVERY tier.
+ const [idleCalmExpanded,setIdleCalmExpanded]=useState(false);
  useEffect(()=>{
+  setIdleCalmExpanded(false);
   if(!idleMotionActive)return;
-  const shownAt=Date.now();
-  // A real GIF/video advances the reel after one complete playback.
-  // When no eligible motion is found, the gently moving photograph
-  // advances after 12s instead. Do not cut an active clip mid-loop.
+  let elapsed=0,last=performance.now();
   const timer=window.setInterval(()=>{
-   if(document.hidden||window.matchMedia("(prefers-reduced-motion: reduce)").matches||
-    Date.now()-lastIdleInteraction.current<14000||
-    idleClipStarted.current||Date.now()-shownAt<18000)return;
-   cycleIdlePhoto(1);
-  },1800);
+   const now=performance.now();
+   if(!document.hidden)elapsed+=now-last;
+   last=now;
+   if(elapsed>=30_000){setIdleCalmExpanded(true);window.clearInterval(timer)}
+  },250);
   return()=>window.clearInterval(timer);
- },[idleMotionActive,galleryCycle.current,gallerySlides]);
+ },[idleMotionActive]);
+ const lastIdleWheelAt=useRef(0);
  // While HudHud explains a response, NEVER return to the idle carousel.
  // The car shown during a rocket story was a stale unrelated idle photo.
  const displayedPreview=(!directionMode&&fastPhoto.photo)||quickPersonPhoto||pendingPhoto;
@@ -1591,7 +1600,7 @@ export default function SearchHudHudCardStack({
    autoReturnInteracted.current=true;
  }}
  style={commandResizable&&!dockedCommand?({"--shc-command-height":commandHeight+"px"} as CSSProperties):undefined}
- data-hudhud-game={gamePhase} data-direction-preview={directionMode||"none"}
+ data-hudhud-game={gamePhase} data-calm-stage={idleCalmExpanded?"expanded":"rest"} data-direction-preview={directionMode||"none"}
  data-command-resizable={commandResizable&&!dockedCommand?"true":"false"}
  data-command-resizing={commandResizing?"true":"false"} data-docked-command={dockedCommand?"true":"false"} data-quran-home-layout={requestedVerseKey?"landing":activeHomeVerse&&presentationVisible?"split":"none"} data-live-captions={liveCaption?"true":"false"} data-reset-fading={resetFading?"true":"false"} data-card-drag-enabled={allowCardDrag?"true":"false"} data-magnetic-home={editorial&&allowCardDrag?"true":"false"} data-media-expanded={allowCardDrag&&!drag.mediaCompact?"true":"false"} data-magnet-tour={allowCardDrag&&magnetTour?"running":"idle"} data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={allowCardDrag?drag.front:"text"} data-text-dock={allowCardDrag?drag.textDock:"above"} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"} data-offer-active={showingOffer?"true":"false"}>
  <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
@@ -1608,7 +1617,13 @@ export default function SearchHudHudCardStack({
      if(target instanceof Element&&target.closest("button,a,input,textarea,select,video,iframe,.shcTripleGallery,.shcQuranLanding"))return;
      event.stopPropagation();togglePhotoSpeaker();
     }}
-    onTouchStart={event=>{const touch=event.touches[0];touchStart.current=touch?{x:touch.clientX,y:touch.clientY}:null}}
+    onWheel={event=>{
+      if(hasReply||!idleMotionActive||gamePhase!=="off"||Math.abs(event.deltaY)<8)return;
+      const now=Date.now();if(now-lastIdleWheelAt.current<650)return;
+      lastIdleWheelAt.current=now;lastIdleInteraction.current=now;
+      cycleIdlePhoto(event.deltaY>0?1:-1);
+     }}
+     onTouchStart={event=>{const touch=event.touches[0];touchStart.current=touch?{x:touch.clientX,y:touch.clientY}:null}}
     onTouchEnd={event=>{const touch=event.changedTouches[0];if(touch)onTouchEnd(touch.clientX,touch.clientY)}}
     onTouchCancel={()=>{touchStart.current=null}}>
     {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
@@ -1693,7 +1708,7 @@ export default function SearchHudHudCardStack({
       {!requestedVerseKey&&galleryPage===0&&(displayedPreview||(hasReply?creditedHeroPhoto:galleryPhoto))?.photographerUrl?
        <UnsplashPhotoCredit photo={displayedPreview||(hasReply?creditedHeroPhoto:galleryPhoto)} overlay/>:
        !requestedVerseKey&&galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
-     {gamePhase!=="off"&&<HudHudInCardGame phase={gamePhase}/>}
+     {gamePhase!=="off"&&<HudHudInCardGame phase={gamePhase} access={gameAccess} onTrialEnd={finishGameTrial}/>}
      {allowCardDrag&&isAnswerMode&&pageCount>1&&<div className="shcGalleryControls">
        <div className="shcGalleryDots" aria-hidden="true">{Array.from({length:pageCount},(_,index)=><i key={index} className={galleryPage===index?"isActive":""}/>)}</div>
        <div className="shcGalleryButtons">
@@ -1707,22 +1722,15 @@ export default function SearchHudHudCardStack({
          a source-verified short motion clip loads. Nothing advertises here. */}
      {idleMotionActive&&<div key={galleryPhoto.imageUrl} className="shcIdleMotionBackdrop"
       style={{backgroundImage:'url("'+galleryPhoto.imageUrl+'")'}} aria-hidden="true"/>}
-     {/* This vetted animated GIF is already known BEFORE any network search:
-         it starts with motion, not a plain photo, even on iPhone where
-         muted MP4 autoplay is blocked. An MP4 plays once when permitted. */}
-     {immediateIdleClip&&motionAllowed&&!presentationVisible&&galleryPage===0&&
-      selectedGallery.length===0&&<HudHudInstantIdleGif
-       key={galleryPhoto.imageUrl} clip={immediateIdleClip}
-       onStart={()=>{idleClipStarted.current=true}}
-       onComplete={()=>{if(!document.hidden)cycleIdlePhoto(1)}}/>}
+     {/* No automatic GIF; a settled image stays here until manual browsing. */}
      {/* Continue live public-media discovery for all other topics. Only ONE
          director owns the stage: no simultaneous GIF/photo swaps. */}
      <HudHudMotionOverlay subject={motionSubject}
-      enabled={motionAllowed&&!idleMotionActive&&!immediateIdleClip&&
+      enabled={motionAllowed&&!idleMotionActive&&
        !presentationVisible&&galleryPage===0&&selectedGallery.length===0}
       idleMode={idleMotionActive} maxVideoSeconds={18}
       onStart={idleMotionActive?()=>{idleClipStarted.current=true}:undefined}
-      onComplete={idleMotionActive?()=>{if(!document.hidden)cycleIdlePhoto(1)}:undefined}/>
+      onComplete={undefined}/>
      {/* The One Muslim film is post-story ONLY: never on arrival, never after
          a paused/failed/aborted presentation, never over an active query. */}
      {postStoryAdAt!==null&&!hasReply&&!preparing&&!question.trim()&&
@@ -1766,6 +1774,10 @@ export default function SearchHudHudCardStack({
     </button>)}
    </nav>)}
    {gamePhase!=="off"&&<div className="shcCurrentGameControls"><HudHudGameControls onExit={exitRequestedGame}/></div>}
+   {gameTrialPrompt&&gamePhase==="off"&&<button type="button" className="shcGameTrialHear"
+    onClick={hearGameInvitation} aria-label="Tap to hear HudHud after your one-minute adventure preview">
+    <HudHudTapStateIcon kind="microphone" enabled={true}/><span>Tap to hear HudHud</span>
+   </button>}
  </section>
  {hasReply&&line&&!requestedVerseKey&&!directionMode&&<div className="shcStoryOverlay" data-active={presentationVisible?"true":"false"}
    onPointerDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}

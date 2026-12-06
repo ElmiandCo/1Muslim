@@ -59,8 +59,8 @@ test("Idle Home uses curated cinematic originals, never low-resolution private s
  assert.match(home,/const basePhotoUrl=displayedPreview\?/);
  assert.match(home,/hasReply\?\(manualPhoto\?photoUrl:directedUrl\|\|photoUrl\):preparing&&question\.trim\(\)&&!rapidPhotoSubject\?null:galleryPhoto\.imageUrl/);
  assert.match(home,/if\(!idleMotionActive\)return/);
- assert.match(home,/idleClipStarted\.current\|\|Date\.now\(\)-shownAt<18000/);
- assert.match(home,/Date\.now\(\)-lastIdleInteraction\.current<14000/);
+ assert.match(home,/if\(elapsed>=30_000\)/);
+ assert.match(home,/lastIdleInteraction.current=now/);
  assert.match(home,/const onTouchEnd=\(endX:number,endY:number\)=>/);
  assert.match(photos,/topic:"Community".*Muslim women and community/);
  assert.match(photos,/topic:"Qibla".*Architecture and Qibla stories/);
