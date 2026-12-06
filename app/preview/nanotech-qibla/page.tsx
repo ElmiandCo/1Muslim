@@ -23,7 +23,7 @@ export default function HudHudNanotechQiblaPreview(){
  const [demoTranscript,setDemoTranscript]=useState("");
  const [demoEnergy,setDemoEnergy]=useState(0);
  const [demoPhase,setDemoPhase]=useState("Orb resting · soft liquid-glass motion");
- const demoTimers=useRef<Array<ReturnType<typeof setTimeout>>>([]);
+ const demoTimers=useRef<number[]>([]);
  const clearSequence=()=>{
   for(const timer of demoTimers.current)clearTimeout(timer);
   demoTimers.current=[];
