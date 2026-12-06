@@ -9,14 +9,16 @@ const followupNoun=/\b(?:more|additional|photos?|pictures?|images?|gallery|visua
 const pictureNoun=/\b(?:photos?|pictures?|images?|gallery|visuals?|posters?|stills?)\b/i;
 const impliedPhotoOffer=/\b(?:see|show|view|pull up|bring up)\b[\s\S]{0,65}\b(?:more|another|additional|some)\b/i;
 const choiceYes=/^(?:yes|yeah|yep|yup|sure|okay|ok|absolutely|definitely|please do|do it|go ahead|show me|sounds good|i do|of course)(?:\s+(?:please|thanks|thank you|go ahead|do it|show me|show them|i do|now))?$/i;
+const naturalYes=/^(?:yes|yeah|yep|yup|sure|okay|ok|absolutely|definitely)(?:\s+(?:okay|ok|sure|yes|yeah|yep))?\s+(?:that's what i want|that is what i want|that's right|that is right|i want that|let's do it|let us do it|do it|do that|go ahead|go for it|please do|please do it|please show them|show me|sounds good)(?:\s+(?:please|now|thanks|thank you))?$/i;
 const choiceNo=/^(?:no|nope|nah|not now|not yet|no thanks|no thank you|maybe later|never mind|don't|do not|i don't|i do not)(?:\s+(?:please|thanks|thank you|not now|not yet))?$/i;
 const normalize=s=>String(s||"").trim().replace(/^(?:(?:hey|hi)[\s,]+)?hud\s?hud[\s,:]+/i,"").replace(/[.!?,;:]+$/g,"").replace(/\s+/gu," ").trim();
 export const HUDHUD_FOLLOWUP_TTL_MS=180000;
 
 export function hudHudChoiceReply(raw){
  const q=normalize(raw);
- if(q.length>80||!q)return null;
- if(choiceYes.test(q))return "yes";
+ if(q.length>100||!q)return null;
+ const natural=q.toLocaleLowerCase().replace(/[.!?,;:]+/g," ").replace(/\s+/gu," ").trim();
+ if(choiceYes.test(q)||naturalYes.test(natural))return "yes";
  if(choiceNo.test(q))return "no";
  return null;
 }
