@@ -1,9 +1,10 @@
 "use client";
+
 import {useEffect,useRef} from "react";
 
 type NanoActivity={
  listening:boolean;userSpeaking:boolean;transcript:string;soundLevel:number;
- speaking:boolean;processing:boolean;hasSearchText:boolean
+ speaking:boolean;processing:boolean;hasSearchText:boolean;
 };
 type Props={
  activity:React.MutableRefObject<NanoActivity>;
@@ -12,177 +13,240 @@ type Props={
  birdRef:React.RefObject<HTMLImageElement|null>;
  onReady:()=>void;
 };
-const saturate=(n:number)=>Math.max(0,Math.min(1,n));
-const unit=(n:number)=>n-Math.floor(n);
-const rand=(n:number)=>unit(Math.sin(n*52.38+24.81)*21573.189);
-const eagle=(i:number):[number,number,number]=>{
- const t=rand(i*3+7)*Math.PI*2,r=Math.sqrt(rand(i*3+4));
- if(i%20<11)return[-.15+Math.cos(t)*r*.49,-.1+Math.sin(t)*r*.45,(rand(i+18)-.5)*.34];
- if(i%20<15){
-  const k=(i%7)/6;
-  return[-.52+k*.7+Math.cos(t)*.07,-.42-r*(.45+Math.sin(k*Math.PI)*.3),(rand(i+18)-.5)*.21];
- }
- if(i%20<18){
-  const f=rand(i*3+1);
-  return[.23+f*.92,-.16+f*.11+(rand(i+8)-.5)*.09,(rand(i+18)-.5)*.15];
- }
+const clamp01=(x:number)=>Math.max(0,Math.min(1,x));
+const fract=(x:number)=>x-Math.floor(x);
+const rand=(x:number)=>fract(Math.sin(x*52.38+24.81)*21573.189);
+function birdTarget(i:number):[number,number,number]{
+ const a=rand(i*3+7)*Math.PI*2,r=Math.sqrt(rand(i*3+4));
+ if(i%20<11)return[-.15+Math.cos(a)*r*.49,-.1+Math.sin(a)*r*.45,(rand(i+18)-.5)*.34];
+ if(i%20<15){const k=(i%7)/6;return[-.52+k*.7+Math.cos(a)*.07,
+  -.42-r*(.45+Math.sin(k*Math.PI)*.3),(rand(i+18)-.5)*.21]}
+ if(i%20<18){const f=rand(i*3+1);return[.23+f*.92,-.16+f*.11,(rand(i+18)-.5)*.15]}
  return[-.26+rand(i*3+4)*.35,.26+rand(i*3+6)*.58,(rand(i+18)-.5)*.24];
-};
-/**
- * GPU scene, with a strict low-memory/2D fallback in the parent component.
- * Real 3D geometry, per-particle magnetic springs and multiple orbit layers.
- * The feather colors are a visual treatment, not a claim of real bird footage.
+}
+
+/** The intended visual reference is a milky iridescent LIQUID-GLASS orb:
+ * cyan, orchid, blue and pink diffuse ribbons, an almost-white open center,
+ * and NO opaque midnight-blue sphere, wires or hard orbit rings.
+ * Real 3D geometry and a low-power 2D fallback share the same art direction.
  */
 export default function HudHudNanoWebGL({activity,textChangedAt,magneticField,birdRef,onReady}:Props){
  const canvasRef=useRef<HTMLCanvasElement>(null);
- const readyRef=useRef(onReady);readyRef.current=onReady;
+ const ready=useRef(onReady);ready.current=onReady;
  useEffect(()=>{
   const canvas=canvasRef.current;
   if(!canvas||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
-  let disposed=false,frame=0,observer:ResizeObserver|null=null;
-  let rendererCleanup=()=>{};
+  let disposed=false,frame=0,clean=()=>{};
   void import("three").then(THREE=>{
    if(disposed||!canvas)return;
    const gl=canvas.getContext("webgl2",{alpha:true,antialias:true,powerPreference:"high-performance"});
-   if(!gl)return; // Never flash a blank stage on a device without WebGL2.
+   if(!gl)return;
    let renderer:InstanceType<typeof THREE.WebGLRenderer>;
-   try{renderer=new THREE.WebGLRenderer({canvas,context:gl,alpha:true,antialias:true,powerPreference:"high-performance"});}
-   catch{return}
-   renderer.setClearColor(0x000000,0);
-   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));
+   try{
+    renderer=new THREE.WebGLRenderer({canvas,context:gl,alpha:true,antialias:true,
+     powerPreference:"high-performance",premultipliedAlpha:false});
+   }catch{return}
+   renderer.setClearColor(0xffffff,0);
+   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.6));
    renderer.outputColorSpace=THREE.SRGBColorSpace;
-   const scene=new THREE.Scene();
-   const camera=new THREE.PerspectiveCamera(40,1,.1,30);camera.position.set(0,0,4.7);
-   scene.add(new THREE.AmbientLight(0xc7d8ff,1.4));
-   const blueLight=new THREE.PointLight(0x6ddaff,27,8);blueLight.position.set(-1.8,-1.5,2.9);scene.add(blueLight);
-   const lilacLight=new THREE.PointLight(0xae7df2,24,8);lilacLight.position.set(2.3,1.5,2);scene.add(lilacLight);
-   const nucleusMaterial=new THREE.MeshPhysicalMaterial({
-    color:0x263c99,metalness:.48,roughness:.21,clearcoat:1,clearcoatRoughness:.13,
-    transparent:true,opacity:.89,depthWrite:false
+   const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(39,1,.1,30);
+   camera.position.set(0,0,4.35);
+   const orbUniforms={
+    uTime:{value:0},uEnergy:{value:0},uMorph:{value:0}
+   };
+   const orbMaterial=new THREE.ShaderMaterial({
+    uniforms:orbUniforms,transparent:true,depthWrite:false,
+    side:THREE.FrontSide,
+    vertexShader:`
+      uniform float uTime;
+      varying vec3 vPosition;varying vec3 vViewNormal;
+      void main(){
+       vPosition=position;
+       vViewNormal=normalize(normalMatrix*normal);
+       float breathe=1.0+0.008*sin(uTime*1.5+position.y*5.4);
+       vec4 mv=modelViewMatrix*vec4(position*breathe,1.0);
+       gl_Position=projectionMatrix*mv;
+      }
+    `,
+    fragmentShader:`
+      precision highp float;
+      uniform float uTime;uniform float uEnergy;uniform float uMorph;
+      varying vec3 vPosition;varying vec3 vViewNormal;
+      float bell(float x,float width){float a=x/width;return exp(-a*a*1.6);}
+      void main(){
+       vec2 p=vPosition.xy/0.91;
+       float radius=length(p);
+       float a=atan(p.y,p.x);
+       float t=uTime*0.32;
+       float warp=0.18*sin(3.1*p.y+t)+0.12*sin(4.3*p.x-t*.71);
+       float swirl=a+0.48*sin(radius*4.0-t)+warp;
+       // Wide, feathered organic color streams rather than orbital strokes.
+       float stream1=bell(sin(swirl*1.15+radius*2.7-t*.8),0.72);
+       float stream2=bell(sin(swirl*1.43-radius*3.2+t*.65+1.8),0.68);
+       float stream3=bell(sin(swirl*1.23+radius*3.7+t*.48+3.7),0.84);
+       float cyanPatch=bell(p.x-.43-.11*sin(p.y*3.8+t),.63);
+       float orchidPatch=bell(p.y-.57+.15*sin(p.x*4.2-t*.65),.53);
+       float violetPatch=bell(p.x+.59-.15*sin(p.y*4.5+t*.57),.48);
+       float lowerPink=bell(p.y+.72-.18*sin(p.x*4.3+t),.5);
+       // A bright open pearlescent center is essential to the reference.
+       float center=smoothstep(.77,.15,radius);
+       float edge=pow(1.0-abs(normalize(vViewNormal).z),1.35);
+       vec3 pearl=vec3(.983,.989,1.0);
+       vec3 cyan=vec3(.21,.85,.92);
+       vec3 electric=vec3(.31,.51,.99);
+       vec3 pink=vec3(.97,.54,.85);
+       vec3 lilac=vec3(.75,.59,.95);
+       vec3 color=pearl;
+       float aqua=clamp(cyanPatch*.32+stream1*.31,0.0,.66);
+       float blue=clamp(violetPatch*.32+stream2*.31,0.0,.57);
+       float rose=clamp(orchidPatch*.32+lowerPink*.17+stream3*.19,0.0,.56);
+       color=mix(color,cyan,aqua);
+       color=mix(color,electric,blue);
+       color=mix(color,pink,rose);
+       color=mix(color,lilac,stream2*stream3*.14);
+       // The rim carries reflected rainbow light; never a dark boundary.
+       vec3 iridescence=mix(cyan,pink,.5+.5*sin(a*2.4+t*.7));
+       color=mix(color,iridescence,edge*.32);
+       color=mix(color,vec3(1.0),center*.67);
+       float glint=bell(p.x+.21,.11)*bell(p.y-.54,.17);
+       color+=vec3(glint*.16);
+       color=mix(color,vec3(1.0),uEnergy*.07);
+       float alpha=(.93-edge*.2)*(1.0-uMorph*.88);
+       gl_FragColor=vec4(clamp(color,0.0,1.0),alpha);
+      }
+    `
    });
-   const nucleus=new THREE.Mesh(new THREE.SphereGeometry(.84,48,32),nucleusMaterial);
-   scene.add(nucleus);
-   const innerMaterial=new THREE.MeshPhysicalMaterial({color:0x9bb8ff,metalness:.35,
-    roughness:.28,transparent:true,opacity:.15,depthWrite:false});
-   const inner=new THREE.Mesh(new THREE.IcosahedronGeometry(.93,2),innerMaterial);scene.add(inner);
-   const rings:Array<InstanceType<typeof THREE.Mesh>>=[];
-   for(let i=0;i<5;i++){
-    const geometry=new THREE.TorusGeometry(1.03+i*.067,.011-i*.001,6,160);
-    const material=new THREE.MeshBasicMaterial({color:[0x69e2fc,0xa09bfd,0xffffff,0x9c7eef,0x88cdff][i],
-     transparent:true,opacity:.24+i*.07,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending});
-    const ring=new THREE.Mesh(geometry,material);
-    ring.rotation.set(.52+i*.43,.2+i*.48,.15+i*.18);rings.push(ring);scene.add(ring);
-   }
-   const count=window.innerWidth<460?1550:2450;
-   const points=new Float32Array(count*3),base=new Float32Array(count*3),
+   const sphereGeometry=new THREE.SphereGeometry(.91,64,48);
+   const sphere=new THREE.Mesh(sphereGeometry,orbMaterial);
+   scene.add(sphere);
+   // A broad translucent shell softens the silhouette: no wireframe torus.
+   const shellMaterial=new THREE.ShaderMaterial({
+    uniforms:orbUniforms,transparent:true,depthWrite:false,
+    side:THREE.BackSide,blending:THREE.NormalBlending,
+    vertexShader:`
+      varying vec3 vNormal;varying vec3 vPosition;
+      void main(){vNormal=normalize(normalMatrix*normal);vPosition=position;
+       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}
+    `,
+    fragmentShader:`
+      precision mediump float;
+      uniform float uTime;uniform float uMorph;
+      varying vec3 vNormal;varying vec3 vPosition;
+      void main(){
+       float rim=pow(1.0-abs(vNormal.z),2.2);
+       float tint=.5+.5*sin(atan(vPosition.y,vPosition.x)*2.0+uTime*.22);
+       vec3 color=mix(vec3(.34,.9,.95),vec3(.96,.64,.96),tint);
+       gl_FragColor=vec4(color,rim*.17*(1.0-uMorph*.85));
+      }
+    `
+   });
+   const shellGeometry=new THREE.SphereGeometry(.995,48,36);
+   const shell=new THREE.Mesh(shellGeometry,shellMaterial);scene.add(shell);
+   // Magnetic nanoparticles remain, but only as quiet light specks around
+   // the liquid surface: no bright wreath or distracting orbital line work.
+   const count=window.innerWidth<460?340:610;
+   const positions=new Float32Array(count*3),home=new Float32Array(count*3),
     targets=new Float32Array(count*3),velocity=new Float32Array(count*3),
     colors=new Float32Array(count*3),sizes=new Float32Array(count);
    for(let i=0;i<count;i++){
-    const y=1-2*(i+.5)/count,angle=i*2.3999632297,radius=Math.sqrt(Math.max(0,1-y*y));
-    const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
-    base.set([x,y,z],i*3);
-    points.set([x,y,z],i*3);
-    const bird=eagle(i);targets.set([bird[0],bird[1],bird[2]],i*3);
-    const color=new THREE.Color(["#6ec8ff","#9d86f6","#effaff","#bbc7ff","#dfbaf4"][i%5]);
+    const y=1-2*(i+.5)/count,angle=i*2.3999632297;
+    const rad=Math.sqrt(Math.max(0,1-y*y)),r=.98+rand(i+5)*.1;
+    const x=Math.cos(angle)*rad*r,z=Math.sin(angle)*rad*r;
+    home.set([x,y*r,z],i*3);positions.set([x,y*r,z],i*3);
+    targets.set(birdTarget(i),i*3);
+    const color=new THREE.Color(["#9ceff7","#bdabfa","#ffffff","#f4b8ee"][i%4]);
     colors.set([color.r,color.g,color.b],i*3);
-    sizes[i]=4.4+rand(i+68)*6.7;
+    sizes[i]=2.1+rand(i+65)*2.7;
    }
-   const geometry=new THREE.BufferGeometry();
-   geometry.setAttribute("position",new THREE.BufferAttribute(points,3).setUsage(THREE.DynamicDrawUsage));
-   geometry.setAttribute("color",new THREE.BufferAttribute(colors,3));
-   geometry.setAttribute("size",new THREE.BufferAttribute(sizes,1));
-   const shader=new THREE.ShaderMaterial({
+   const particleGeometry=new THREE.BufferGeometry();
+   particleGeometry.setAttribute("position",new THREE.BufferAttribute(positions,3).setUsage(THREE.DynamicDrawUsage));
+   particleGeometry.setAttribute("color",new THREE.BufferAttribute(colors,3));
+   particleGeometry.setAttribute("size",new THREE.BufferAttribute(sizes,1));
+   const particleMaterial=new THREE.ShaderMaterial({
     transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    uniforms:orbUniforms,
     vertexShader:`
-      attribute float size;attribute vec3 color;varying vec3 vColor;
+      attribute float size;attribute vec3 color;
+      varying vec3 vColor;
       void main(){vColor=color;vec4 view=modelViewMatrix*vec4(position,1.);
-       gl_PointSize=clamp(size*6.6/-view.z,1.0,11.0);
+       gl_PointSize=clamp(size*5.8/-view.z,1.0,6.4);
        gl_Position=projectionMatrix*view;}
     `,
     fragmentShader:`
-      precision mediump float;varying vec3 vColor;
+      precision mediump float;uniform float uMorph;varying vec3 vColor;
       void main(){float d=length(gl_PointCoord-vec2(.5));
-       float a=smoothstep(.52,.09,d)*.86;
-       gl_FragColor=vec4(vColor,a);}
+       float alpha=smoothstep(.5,.08,d)*(.13+uMorph*.6);
+       gl_FragColor=vec4(vColor,alpha);}
     `
    });
-   const cloud=new THREE.Points(geometry,shader);scene.add(cloud);
-   let prev=performance.now(),morph=0;
+   const particles=new THREE.Points(particleGeometry,particleMaterial);scene.add(particles);
+   let previous=performance.now(),morph=0,lost=false;
    const resize=()=>{
+    if(disposed)return;
     const width=Math.max(1,canvas.clientWidth),height=Math.max(1,canvas.clientHeight);
     camera.aspect=width/height;camera.updateProjectionMatrix();
     renderer.setSize(width,height,false);
    };
-   observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(resize):null;
+   const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(resize):null;
    observer?.observe(canvas);resize();
-   let lost=false;
    const contextLost=(event:Event)=>{event.preventDefault();lost=true;cancelAnimationFrame(frame)};
    canvas.addEventListener("webglcontextlost",contextLost);
-   rendererCleanup=()=>{
+   clean=()=>{
     cancelAnimationFrame(frame);observer?.disconnect();
     canvas.removeEventListener("webglcontextlost",contextLost);
-    geometry.dispose();shader.dispose();nucleus.geometry.dispose();nucleusMaterial.dispose();
-    inner.geometry.dispose();innerMaterial.dispose();
-    rings.forEach(ring=>{ring.geometry.dispose();(ring.material as InstanceType<typeof THREE.MeshBasicMaterial>).dispose()});
-    renderer.dispose();
+    sphereGeometry.dispose();shellGeometry.dispose();orbMaterial.dispose();shellMaterial.dispose();
+    particleGeometry.dispose();particleMaterial.dispose();renderer.dispose();
    };
    const render=(now:number)=>{
     if(disposed||lost)return;
-    const dt=Math.min(35,Math.max(0,now-prev));prev=now;
-    const state=activity.current,energy=saturate(state.soundLevel);
-    const wordsFresh=state.userSpeaking&&
+    const dt=Math.min(40,Math.max(0,now-previous));previous=now;
+    const state=activity.current,energy=clamp01(state.soundLevel);
+    const freshWords=state.userSpeaking&&
      (state.transcript.trim()?now-textChangedAt.current<500:true);
-    morph=saturate(morph+(wordsFresh&&!state.processing?dt/1700:-dt/700));
+    morph=clamp01(morph+(freshWords&&!state.processing?dt/1600:-dt/700));
     const mix=morph*morph*(3-2*morph);
-    const spin=now*.00012,rotCos=Math.cos(spin),rotSin=Math.sin(spin);
-    const field=magneticField.current;
-    const spring=.022,damping=.81;
+    const f=magneticField.current,spin=now*.00011,c=Math.cos(spin),si=Math.sin(spin);
     for(let i=0;i<count;i++){
-     const o=i*3,depth=i%5,t=now*.0014+i*.008;
-     const xr=base[o]*rotCos-base[o+2]*rotSin,
-      zr=base[o]*rotSin+base[o+2]*rotCos;
-     const bx=targets[o],by=targets[o+1],bz=targets[o+2];
-     const wobble=Math.sin(t)*.019*(1+depth*.15);
-     const destX=(xr*(1-mix)+bx*mix)*(1+depth*.026)+field.x*.16;
-     const destY=(base[o+1]*(1-mix)+by*mix)+wobble+field.y*.16;
-     const destZ=(zr*(1-mix)+bz*mix)+Math.cos(t)*.016;
-     const dx=destX-points[o],dy=destY-points[o+1],dz=destZ-points[o+2];
-     velocity[o]=(velocity[o]+dx*spring)*damping;
-     velocity[o+1]=(velocity[o+1]+dy*spring)*damping;
-     velocity[o+2]=(velocity[o+2]+dz*spring)*damping;
-     points[o]+=velocity[o];points[o+1]+=velocity[o+1];points[o+2]+=velocity[o+2];
+     const o=i*3,t=now*.0012+i*.009;
+     const x=home[o]*c-home[o+2]*si,z=home[o]*si+home[o+2]*c;
+     const destX=(x*(1-mix)+targets[o]*mix)+f.x*.12;
+     const destY=(home[o+1]*(1-mix)+targets[o+1]*mix)+
+      Math.sin(t)*.012+f.y*.12;
+     const destZ=z*(1-mix)+targets[o+2]*mix;
+     const k=dt/16.7; // bounded per-frame spring for 60/120Hz mobile screens
+     velocity[o]=(velocity[o]+(destX-positions[o])*.024*k)*Math.pow(.78,k);
+     velocity[o+1]=(velocity[o+1]+(destY-positions[o+1])*.024*k)*Math.pow(.78,k);
+     velocity[o+2]=(velocity[o+2]+(destZ-positions[o+2])*.024*k)*Math.pow(.78,k);
+     positions[o]+=velocity[o];positions[o+1]+=velocity[o+1];positions[o+2]+=velocity[o+2];
     }
-    geometry.attributes.position.needsUpdate=true;
-    const buoy=Math.sin(now*.0013)*.075;
-    cloud.position.y=buoy;nucleus.position.y=buoy;inner.position.y=buoy;
-    nucleus.rotation.y+=dt*.00018;inner.rotation.set(now*.00011,now*.0002,now*.00005);
-    nucleus.scale.setScalar((1+energy*.13)*(1-mix*.2));
-    nucleusMaterial.opacity=.89-mix*.79;
-    innerMaterial.opacity=.16-mix*.12;
-    for(let i=0;i<rings.length;i++){
-     const ring=rings[i];ring.position.y=buoy;
-     ring.rotation.y+=dt*(.00019+i*.00004);
-     ring.rotation.z+=dt*(i%2?-.00011:.00013);
-     (ring.material as InstanceType<typeof THREE.MeshBasicMaterial>).opacity=(.23+i*.065)*(1-mix*.58);
-    }
+    particleGeometry.attributes.position.needsUpdate=true;
+    orbUniforms.uTime.value=now*.001;
+    orbUniforms.uEnergy.value=energy;orbUniforms.uMorph.value=mix;
+    const buoy=Math.sin(now*.00115)*.045;
+    sphere.position.y=buoy;shell.position.y=buoy;particles.position.y=buoy;
+    sphere.rotation.y=now*.00015;shell.rotation.y=-now*.00009;
+    sphere.scale.setScalar(1+energy*.085);
+    shell.scale.setScalar(1+energy*.085);
     if(birdRef.current){
      birdRef.current.style.opacity=String(Math.max(0,(mix-.15)/.85));
      birdRef.current.style.transform="translate3d(0,"+(buoy*10)+"px,0) rotateY("+
-      (Math.sin(now*.00075)*10+field.x*7)+"deg) rotateZ("+
+      (Math.sin(now*.00075)*10+f.x*7)+"deg) rotateZ("+
       (Math.sin(now*.0005)*2.6)+"deg) scale("+(1+energy*.05)+")";
     }
     renderer.render(scene,camera);
     if(!document.hidden)frame=requestAnimationFrame(render);
    };
    render(performance.now());
-   canvas.style.opacity="1";
-   readyRef.current();
-   const show=()=>{if(!document.hidden&&!disposed&&!lost){prev=performance.now();frame=requestAnimationFrame(render)}};
-   document.addEventListener("visibilitychange",show);
-   const priorCleanup=rendererCleanup;
-   rendererCleanup=()=>{document.removeEventListener("visibilitychange",show);priorCleanup()};
-  }).catch(()=>{/* Canvas-2D fallback remains available. */});
-  return()=>{disposed=true;cancelAnimationFrame(frame);rendererCleanup()};
- },[activity,birdRef,magneticField,textChangedAt]);
+   canvas.style.opacity="1";ready.current();
+   const visible=()=>{if(!document.hidden&&!disposed&&!lost){
+    previous=performance.now();cancelAnimationFrame(frame);frame=requestAnimationFrame(render);
+   }};
+   document.addEventListener("visibilitychange",visible);
+   const previousClean=clean;clean=()=>{
+    document.removeEventListener("visibilitychange",visible);previousClean();
+   };
+  }).catch(()=>{/* The parent's Canvas 2D pearl orb remains visible. */});
+  return()=>{disposed=true;cancelAnimationFrame(frame);clean()};
+ },[activity,textChangedAt,magneticField,birdRef]);
  return <canvas ref={canvasRef} className="hnOrbWebGL" aria-hidden="true"/>;
 }
