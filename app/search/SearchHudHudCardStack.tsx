@@ -46,7 +46,6 @@ import {hudHudRequestedVerseKey} from "../lib/hudhud-quran-request";
 import HudHudPillarStage from "../components/HudHudPillarStage";
 import HudHudLiveColorStage from "../components/HudHudLiveColorStage";
 import HudHudMotionOverlay from "../components/HudHudMotionOverlay";
-import HudHudInstantIdleGif from "../components/HudHudInstantIdleGif";
 import {hudHudTrustedIdleGif} from "../lib/hudhud-trusted-idle-gifs";
 import {HUDHUD_AESTHETIC_STILLS} from "../lib/hudhud-aesthetic-stills.mjs";
 import {HUDHUD_IDLE_HISTORY_KEY,HUDHUD_IDLE_TAB_KEY,
@@ -860,8 +859,6 @@ export default function SearchHudHudCardStack({
  // animated GIF even before a public search API could respond. The same
  // familiar photo/pricing geometry is retained. Fallback subject searches
  // remain enabled for all other educational categories.
- const immediateIdleClip=idleMotionActive&&galleryPhoto.idleType==="motion"?
-  hudHudTrustedIdleGif(galleryPhoto.title):null;
  useEffect(()=>{if(!idleMotionActive)idleClipStarted.current=false},[idleMotionActive]);
  const previousGalleryUrl=galleryCycle.previous?.imageUrl||null;
  // A newly hydrated search photo should dissolve rather than flash.
@@ -1717,22 +1714,15 @@ export default function SearchHudHudCardStack({
          a source-verified short motion clip loads. Nothing advertises here. */}
      {idleMotionActive&&<div key={galleryPhoto.imageUrl} className="shcIdleMotionBackdrop"
       style={{backgroundImage:'url("'+galleryPhoto.imageUrl+'")'}} aria-hidden="true"/>}
-     {/* This vetted animated GIF is already known BEFORE any network search:
-         it starts with motion, not a plain photo, even on iPhone where
-         muted MP4 autoplay is blocked. An MP4 plays once when permitted. */}
-     {immediateIdleClip&&motionAllowed&&!presentationVisible&&galleryPage===0&&
-      selectedGallery.length===0&&<HudHudInstantIdleGif
-       key={galleryPhoto.imageUrl} clip={immediateIdleClip}
-       onStart={()=>{idleClipStarted.current=true}}
-       onComplete={()=>{if(!document.hidden)cycleIdlePhoto(1)}}/>}
+     {/* No automatic GIF; a settled image stays here until manual browsing. */}
      {/* Continue live public-media discovery for all other topics. Only ONE
          director owns the stage: no simultaneous GIF/photo swaps. */}
      <HudHudMotionOverlay subject={motionSubject}
-      enabled={motionAllowed&&!idleMotionActive&&!immediateIdleClip&&
+      enabled={motionAllowed&&!idleMotionActive&&
        !presentationVisible&&galleryPage===0&&selectedGallery.length===0}
       idleMode={idleMotionActive} maxVideoSeconds={18}
       onStart={idleMotionActive?()=>{idleClipStarted.current=true}:undefined}
-      onComplete={idleMotionActive?()=>{if(!document.hidden)cycleIdlePhoto(1)}:undefined}/>
+      onComplete={undefined}/>
      {/* The One Muslim film is post-story ONLY: never on arrival, never after
          a paused/failed/aborted presentation, never over an active query. */}
      {postStoryAdAt!==null&&!hasReply&&!preparing&&!question.trim()&&

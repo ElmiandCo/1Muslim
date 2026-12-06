@@ -3,35 +3,21 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 
-test("FIRST curated hero is a real verified animated mountain GIF, not a delayed photo lookup",()=>{
- const gallery=read("app/search/search-home-gallery-data.ts");
- const clips=read("app/lib/hudhud-trusted-idle-gifs.ts");
- const home=read("app/search/SearchHudHudCardStack.tsx");
- assert.match(gallery,/title:"Mountain landscapes"/);
- assert.match(gallery,/export const HOME_AMBIENT_PHOTOS/);
- assert.match(gallery,/\.sort\(\(a,b\)=>a\.title==="Mountain landscapes"\?-1/);
- assert.match(clips,/"Mountain landscapes":\{/);
- assert.match(clips,/RYBNrav8JrTMcgLoHV/);
- assert.match(clips,/giphy\.gif/);
- assert.match(clips,/giphy\.mp4/);
- assert.match(clips,/Sunshine Village/);
- assert.match(home,/hudHudTrustedIdleGif\(galleryPhoto\.title\)/);
- assert.match(home,/original\.filter\(photo=>Boolean\(hudHudTrustedIdleGif\(photo\.title\)\)\)/);
- assert.match(home,/HOME_AMBIENT_PHOTOS\.filter\(photo=>/);
- assert.match(home,/HUDHUD_AESTHETIC_STILLS/);
- assert.match(home,/galleryPhoto\.idleType==="motion"/);
- assert.match(home,/<HudHudInstantIdleGif/);
- assert.match(home,/key=\{galleryPhoto\.imageUrl\} clip=\{immediateIdleClip\}/);
- assert.match(home,/!idleMotionActive&&!immediateIdleClip&&/);
- assert.match(home,/postStoryAdAt===null/);
+test("verified motion assets remain available separately; idle is a peaceful still",()=>{
+ const catalog=read("app/lib/hudhud-trusted-idle-gifs.ts"),home=read("app/search/SearchHudHudCardStack.tsx");
+ assert.match(catalog,/"Mountain landscapes":\{/);
+ assert.match(catalog,/giphy\.gif/);
+ assert.match(home,/idleType:"still" as const/);
+ assert.match(home,/preferMotion:false/);
+ assert.doesNotMatch(home,/<HudHudInstantIdleGif/);
 });
 
-test("original image slot contains the motion and no new panel or homepage intro ad",()=>{
+test("the calm photo uses the existing slot without an automatic intro ad",()=>{
  const home=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/components/hudhud-instant-idle-gif.css");
  assert.match(home,/className="shcPhotoFloat"/);
  const media=home.slice(home.indexOf('className="shcPhotoFloat"'),home.indexOf('{!dockedCommand&&voiceCard}'));
- assert.match(media,/<HudHudInstantIdleGif/);
+ assert.doesNotMatch(media,/<HudHudInstantIdleGif/);
  assert.match(media,/className="shcIdleMotionBackdrop"/);
  assert.match(media,/SearchLandingVideoIntro key=\{postStoryAdAt\}/);
  assert.match(media,/postStoryAdAt!==null&&!hasReply&&!preparing/);
@@ -96,7 +82,7 @@ test("vetted media is family-friendly, subject-specific and has direct GIPHY cre
 test("the exact active HudHud subject still owns the scene",()=>{
  const home=read("app/search/SearchHudHudCardStack.tsx");
  const narrator=read("app/components/HudHudLayeredPresentation.tsx");
- assert.match(home,/const immediateIdleClip=idleMotionActive&&galleryPhoto\.idleType==="motion"\?/);
+ assert.match(home,/idleCalmExpanded/);
  assert.match(home,/!hasReply&&!preparing&&!question\.trim\(\)/);
  assert.match(home,/motionEnabled=\{motionAllowed&&presentationVisible\}/);
  assert.match(narrator,/activeMotionSubject=syncedCue\?\.query/);

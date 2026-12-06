@@ -54,7 +54,7 @@ test("invalid and hostile storage records fail closed without breaking the Home 
  const seen=recordHudHudIdleArtwork([],"tab","one");
  assert.equal(chooseHudHudIdleArtwork(single,seen,"tab"),-1);
 });
-test("cinematic reel mixes motion and many independently verified scenic photos",()=>{
+test("calm photo gallery maintains verified stills and deduplicated browsing",()=>{
  const home=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/search/search-hudhud-idle-motion.css");
  assert.ok(HUDHUD_AESTHETIC_STILLS.length>=20);
@@ -62,13 +62,13 @@ test("cinematic reel mixes motion and many independently verified scenic photos"
  assert.ok(HUDHUD_AESTHETIC_STILLS.every(photo=>photo.imageUrl.startsWith("https://images.unsplash.com/")));
  assert.match(home,/HUDHUD_AESTHETIC_STILLS/);
  assert.match(home,/idleType:"still" as const/);
- assert.match(home,/idleType:"motion" as const/);
+ assert.doesNotMatch(home,/idleType:"motion" as const/);
  assert.match(home,/chooseHudHudIdleArtwork\(gallerySlides,idleHistoryRef\.current,session/);
  assert.match(home,/recordHudHudIdleArtwork\(idleHistoryRef\.current,session/);
  assert.match(home,/HUDHUD_IDLE_TAB_KEY/);
  assert.match(home,/HUDHUD_IDLE_HISTORY_KEY/);
  assert.match(home,/idleDeckExhausted\.current=true/);
- assert.match(home,/Date\.now\(\)-shownAt<18000/);
+ assert.match(home,/preferMotion:false/);
  assert.match(css,/@keyframes hudHudIdleMotionDrift/);
 });
 test("visual author attribution stays on stage but bulky black badge does not",()=>{
