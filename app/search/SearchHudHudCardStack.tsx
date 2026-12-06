@@ -15,6 +15,7 @@ import HudHudMessengerComposer from "./HudHudMessengerComposer";
 import HudHudTapStateIcon from "./HudHudTapStateIcon";
 import HudHudSpeechShelf from "./HudHudSpeechShelf";
 import HudHudInCardGame from "./HudHudInCardGame";
+import {hudHudAdmitGame,HUDHUD_GAME_TRIAL_INVITATION,type HudHudGameAccess} from "../lib/hudhud-game-session";
 import HudHudGameControls from "../components/HudHudGameControls";
 import {HUDHUD_GAME_OPEN_EVENT,isHudHudGameLaunchRequest} from "../lib/hudhud-game-intent";
 import {hudHudSpeechReviewNext,type HudHudSpeechEntry,hudHudSpeechPauseLabel,hudHudUnexpiredTopWords} from "../lib/hudhud-command-speech-review";
@@ -84,6 +85,7 @@ import "./search-hudhud-speech-shelf.css";
 import "./search-hudhud-idle-motion.css";
 import "./search-hudhud-voice-yield.css";
 import "./hudhud-user-intent-canvas.css";
+import "./hudhud-calm-game.css";
 
 type Props={
   line?:HudHudLine|null;
@@ -186,12 +188,21 @@ export default function SearchHudHudCardStack({
  // A game occupies only the existing photo and pricing regions; no old Home
  // Search, Messenger, Command Center or Explore components get copied.
  const [gamePhase,setGamePhase]=useState<"off"|"intro"|"playing"|"closing">("off");
+ const [gameAccess,setGameAccess]=useState<HudHudGameAccess>("preview");
+ const [gameTrialPrompt,setGameTrialPrompt]=useState(false);
+ const gameSeenThisMount=useRef(false);
  const gameIsOpen=useRef(false);
  const gameTimer=useRef<number|null>(null);
  const lastGameCommand=useRef("");
  const openRequestedGame=()=>{
   if(gameIsOpen.current)return;
   gameIsOpen.current=true;
+  let store:Storage|null=null;
+  try{store=window.sessionStorage}catch{}
+  const access=hudHudAdmitGame(store,gameSeenThisMount.current);
+  gameSeenThisMount.current=true;
+  setGameAccess(access);
+  setGameTrialPrompt(false);
   if(gameTimer.current)window.clearTimeout(gameTimer.current);
   setGamePhase("intro");
   gameTimer.current=window.setTimeout(()=>setGamePhase("playing"),1850);
@@ -202,6 +213,22 @@ export default function SearchHudHudCardStack({
   if(gameTimer.current)window.clearTimeout(gameTimer.current);
   setGamePhase("closing");
   gameTimer.current=window.setTimeout(()=>setGamePhase("off"),1050);
+ };
+ const finishGameTrial=()=>{
+  setGameTrialPrompt(true);
+  exitRequestedGame();
+ };
+ const hearGameInvitation=()=>{
+  // User tap is an intentional sound gesture, not an automatic TTS or mic start.
+  setGameTrialPrompt(false);
+  if(!("speechSynthesis" in window))return;
+  try{
+   window.dispatchEvent(new Event("1muslim:audio-focus"));
+   window.speechSynthesis.cancel();
+   const utterance=new SpeechSynthesisUtterance(HUDHUD_GAME_TRIAL_INVITATION);
+   utterance.rate=.94;utterance.pitch=1;
+   window.speechSynthesis.speak(utterance);
+  }catch{/* No unconsented audio fallback. */}
  };
  useEffect(()=>{
   const open=()=>openRequestedGame();
@@ -1694,7 +1721,7 @@ export default function SearchHudHudCardStack({
       {!requestedVerseKey&&galleryPage===0&&(displayedPreview||(hasReply?creditedHeroPhoto:galleryPhoto))?.photographerUrl?
        <UnsplashPhotoCredit photo={displayedPreview||(hasReply?creditedHeroPhoto:galleryPhoto)} overlay/>:
        !requestedVerseKey&&galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
-     {gamePhase!=="off"&&<HudHudInCardGame phase={gamePhase}/>}
+     {gamePhase!=="off"&&<HudHudInCardGame phase={gamePhase} access={gameAccess} onTrialEnd={finishGameTrial}/>}
      {allowCardDrag&&isAnswerMode&&pageCount>1&&<div className="shcGalleryControls">
        <div className="shcGalleryDots" aria-hidden="true">{Array.from({length:pageCount},(_,index)=><i key={index} className={galleryPage===index?"isActive":""}/>)}</div>
        <div className="shcGalleryButtons">
@@ -1767,6 +1794,10 @@ export default function SearchHudHudCardStack({
     </button>)}
    </nav>)}
    {gamePhase!=="off"&&<div className="shcCurrentGameControls"><HudHudGameControls onExit={exitRequestedGame}/></div>}
+   {gameTrialPrompt&&gamePhase==="off"&&<button type="button" className="shcGameTrialHear"
+    onClick={hearGameInvitation} aria-label="Tap to hear HudHud after your one-minute adventure preview">
+    <HudHudTapStateIcon kind="microphone" enabled={true}/><span>Tap to hear HudHud</span>
+   </button>}
  </section>
  {hasReply&&line&&!requestedVerseKey&&!directionMode&&<div className="shcStoryOverlay" data-active={presentationVisible?"true":"false"}
    onPointerDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
