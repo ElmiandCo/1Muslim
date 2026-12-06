@@ -5,11 +5,13 @@
 export function hudHudSpokenListCue(narration,kind="passage"){
  if(kind!=="passage"&&kind!=="answer")return null;
  const text=String(narration||"").trim();
- const found=text.match(/^(?:\*\*\s*)?(?:(\d{1,2})[.)]|([-•*]))(?:\*\*)?[ \t]+([\s\S]{2,})$/u);
+ const found=text.match(/^(?:\*\*\s*)?(?:([0-9\u0660-\u0669\u06f0-\u06f9]{1,2})[.)]|([-•*]))(?:\*\*)?[ \t]+([\s\S]+)$/u);
  if(!found)return null;
  const order=found[1]||"•";
  const raw=found[3].replace(/\*\*|__|\[(.*?)\]\([^)]+\)/g,"$1").replace(/[ \t]+/g," ").trim();
- const first=raw.split(/(?:\n|(?<=[.!?])\s+)/u)[0].trim().replace(/[:;.,]+$/u,"");
+ // The Command Center already narrates this exact source line. Keep the same
+ // heading in its upper presentation card: "Dr." is not a sentence boundary.
+ const first=raw.split(/\r?\n/u)[0].trim().replace(/[:;.,]+$/u,"");
  const title=(first.length>114?first.slice(0,110).replace(/\s+\S*$/u,"")+"…":first).trim();
  if(!title)return null;
  return {order,title};

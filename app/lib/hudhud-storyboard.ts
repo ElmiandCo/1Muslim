@@ -88,8 +88,8 @@ export function planHudHudSpokenPassages(fullText:string):HudHudSelectedPassage[
  // Numbered point headings each introduce an independently illustrated beat.
  // Keep every original character in order; never truncate or paraphrase a list
  // just to satisfy a fixed three-slide template.
- const itemMarkers=[...source.matchAll(/(?:^|\n)\s*(?:[-*]\s*)?(?:\*{1,2})?(\d{1,2})[.)]\s+/gm)];
- if(itemMarkers.length>=2&&itemMarkers.length<=40){
+ const itemMarkers=[...source.matchAll(/(?:^|\n)\s*(?:[-*]\s*)?(?:\*{1,2})?([0-9\u0660-\u0669\u06f0-\u06f9]{1,2})[.)]\s+/gm)];
+ if(itemMarkers.length>=1&&itemMarkers.length<=40){
   const starts=itemMarkers.map(match=>(match.index||0)+(match[0].startsWith("\n")?1:0));
   if(starts[0]>0)starts.unshift(0);
   const points:HudHudSelectedPassage[]=[];
@@ -100,7 +100,7 @@ export function planHudHudSpokenPassages(fullText:string):HudHudSelectedPassage[
    const end=rawEnd-(raw.length-raw.trimEnd().length);
    if(end>start)points.push({start,end,text:source.slice(start,end)});
   }
-  if(points.length>=2)return points;
+  if(points.length>=1)return points;
  }
  // Unnumbered bullet points and distinct paragraphs are equally valid
  // subject changes. Preserve exact spoken ranges and show their own imagery.
