@@ -10,7 +10,8 @@ test("both guests and members share one fixed Command Center and its private ses
  assert.match(home,/<SearchHudHudCardStack/);
  assert.match(guest,/<SearchHudHudCardStack/);
  assert.match(card,/useState<HudHudSpeechEntry\[\]>\(\[\]\)/);
- assert.match(card,/speaker:"user",text,at:Date\.now\(\),mode:"progressive"/);
+ assert.match(card,/speaker:"user",text:retainedUserWords,at:Date\.now\(\),mode:"progressive"/);
+ assert.doesNotMatch(card,/speaker:"user",text:interimWords/);
  assert.match(card,/speaker:"hudhud",text,at:Date\.now\(\)/);
  assert.match(card,/fromConfirmation\?"progressive":"chunk"/);
  assert.match(card,/hudHudSpeechPauseLabel\(entry\.pauseBeforeMs\)/);
