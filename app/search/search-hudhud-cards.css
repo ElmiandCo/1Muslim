@@ -977,3 +977,43 @@
 .shcPhotoFloat>.shcNanoIdleLayer .hnOrbStage{background:transparent;min-height:0;pointer-events:none}
 .shcPhotoFloat>.shcNanoIdleLayer .hnOrbField{width:auto;height:min(94%,470px);max-width:100%;aspect-ratio:1}
 @media(prefers-reduced-motion:reduce){.shcPhotoFloat>.shcNanoIdleLayer{transition:none}}
+
+
+/* One orb, never a duplicate avatar. When a source image takes over the
+   presentation, the orb retreats to a small passive narrator companion.
+   It continues following actual TTS energy while keeping the photo visible. */
+.shcPhotoFloat>.shcNanoIdleLayer{
+ transition:background-color .65s ease,opacity .65s ease,padding .7s ease!important
+}
+.shcPhotoFloat>.shcNanoIdleLayer .hnOrbStage{
+ transition:width .72s cubic-bezier(.18,.68,.26,1),
+ height .72s cubic-bezier(.18,.68,.26,1),
+ transform .72s cubic-bezier(.18,.68,.26,1),
+ opacity .4s ease;
+}
+.shcPhotoFloat>.shcNanoIdleLayer[data-has-reply="true"]{
+ align-items:flex-end;justify-content:flex-end;
+ padding:0 clamp(8px,2vw,17px) clamp(9px,2.2vw,18px) 0;
+ background:transparent!important;
+ opacity:.91;
+}
+.shcPhotoFloat>.shcNanoIdleLayer[data-has-reply="true"] .hnOrbStage{
+ flex:0 0 auto;width:clamp(78px,17vw,116px)!important;
+ height:clamp(78px,17vw,116px)!important;
+ min-height:0!important;border-radius:50%;background:transparent!important;
+}
+.shcPhotoFloat>.shcNanoIdleLayer[data-has-reply="true"] .hnOrbField{
+ width:94%!important;height:94%!important;aspect-ratio:1!important
+}
+.shcPhotoFloat>.shcNanoIdleLayer[data-has-reply="true"][data-narrating="false"]{
+ opacity:0;visibility:visible
+}
+@media(max-width:430px){
+ .shcPhotoFloat>.shcNanoIdleLayer[data-has-reply="true"] .hnOrbStage{
+  width:80px!important;height:80px!important
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ .shcPhotoFloat>.shcNanoIdleLayer,
+ .shcPhotoFloat>.shcNanoIdleLayer .hnOrbStage{transition:none!important}
+}
