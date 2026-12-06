@@ -984,8 +984,8 @@ export default function SearchHudHudCardStack({
  // displaces the welcome text while recording; it is never submitted until
  // the existing speech recognizer decides the question is complete.
  const interimWords=liveTranscript.trim();
- // Live ASR remains in the small history shelf. The large presentation
- // belongs only to HudHud; no old user transcript can reclaim it.
+ // Live ASR owns the large cinematic Command Center immediately.
+ // The lower chat shelf stays collapsed, retaining only completed utterances.
  const retainedUserWords=heardText.trim();
  // Silent mic reconnection is NOT a spoken user turn. The old synthetic
  // "Listening..." bubble blinked whenever Web Speech restarted.
@@ -1015,18 +1015,19 @@ export default function SearchHudHudCardStack({
   const timer=window.setTimeout(()=>setTopWordPulse(p=>p+1),Math.max(16,due-now+15));
   return()=>window.clearTimeout(timer);
  },[showInlineVoice,interimWords,userWordTrail,topWordPulse]);
- const liveUserWordsText=liveTopWords.map(word=>word.text).join(" ");
- // The primary stage is HudHud-only on Search Home. The user's blue text
- // remains in the existing bounded history shelf, not the current answer.
- const userOwnsSpeechStage=!commandCenter&&showInlineVoice&&liveTopWords.length>0&&
-  (Boolean(interimWords)||!(speaking||storyboard?.playing));
- const currentSpeakerLabel=commandCenter?"HudHud":"Explore memberships";
+ // Display the first ASR update immediately, before any post-paint effect.
+ const displayedUserWords=interimWords?userWordTrail:liveTopWords;
+ const liveUserWordsText=displayedUserWords.map(word=>word.text).join(" ");
+ const userOwnsSpeechStage=Boolean(interimWords)||
+  Boolean(speechEchoVisible&&retainedUserWords&&!speaking&&!storyboard?.playing);
+ const currentSpeakerLabel=userOwnsSpeechStage?"You":commandCenter?"HudHud":"Explore memberships";
+ // Interim ASR is never a new chat bubble. Only a complete recognized turn
+ // may enter the history shelf, quietly, without revealing that shelf.
  useEffect(()=>{
-  const text=(interimWords||retainedUserWords).trim();
-  if(!text)return;
+  if(!retainedUserWords)return;
   setSpeechHistory(prior=>hudHudSpeechReviewNext(prior,
-   {speaker:"user",text,at:Date.now(),mode:"progressive"}));
- },[interimWords,retainedUserWords]);
+   {speaker:"user",text:retainedUserWords,at:Date.now(),mode:"progressive"}));
+ },[retainedUserWords]);
  // Home is a spoken visual presentation, not a full-page article.
  // Show just the current 260-character narration window. The complete
  // answer remains in "Read full answer & verified sources" below.
@@ -1440,12 +1441,9 @@ export default function SearchHudHudCardStack({
        </div>}
        {yieldingNarration&&Boolean(interimWords)&&<span key={yieldingNarration.id}
         className="shcVoiceYieldGhost" data-speech-yield="fading" aria-hidden="true">{yieldingNarration.phrase}</span>}
-       {!commandCenter&&showInlineVoice&&liveTopWords.length>0&&<div className="shcInlineSpeech shcSpeakerUser" data-messenger-speaker="user" data-intent-canvas={editorial&&commandCenter?"true":"false"} data-speech-retained={!interimWords?"true":"false"} aria-label="Your live and recent words recognized by HudHud" aria-live="off">
+       {userOwnsSpeechStage&&<div className="shcInlineSpeech shcSpeakerUser shcUserTopSpeech" data-messenger-speaker="user" data-intent-canvas={editorial&&commandCenter?"true":"false"} data-speech-retained={!interimWords?"true":"false"} aria-label="Your spoken words shown live in the HudHud presentation" aria-live="off">
         <span className="shcInlineSpeechLabel" aria-hidden="true">You</span>
-        <p dir="auto" aria-label={liveUserWordsText}>{markedWait&&liveTopWords.length===userWordTrail.length?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:liveTopWords.map((word,index)=><span className="shcMessengerWord" key={word.key} data-word-index={word.index} aria-hidden="true">{word.text}{index+1===liveTopWords.length?"":" "}</span>)}</p>
-         {editorial&&commandCenter&&<HudHudUserIntentCanvas text={inlineVoiceText}
-          active={Boolean(interimWords)||speechEchoVisible}/>}
-
+        <p dir="auto" aria-label={liveUserWordsText}>{markedWait&&!editorial?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:displayedUserWords.map((word,index)=><span className="shcMessengerWord shcUserTopWord" key={word.key} data-word-index={word.index} aria-hidden="true">{word.text}{index+1===displayedUserWords.length?"":" "}</span>)}</p>
        </div>}
        {freeLimitReached&&<aside className="shcFreeLimitUpgrade" role="status" aria-live="polite"
          aria-label="HudHud free access completed">
@@ -1517,8 +1515,13 @@ export default function SearchHudHudCardStack({
        </div>
        {!(dockedCommand&&editorial)&&speechHistoryContent}
       </div>
-      {dockedCommand&&editorial&&speechHistory.length>0&&<HudHudSpeechShelf historyRef={speechHistoryScroll} onReviewSwipe={scrollSpeechReview}>
+      {dockedCommand&&editorial&&<HudHudSpeechShelf historyRef={speechHistoryScroll} onReviewSwipe={scrollSpeechReview}>
        {speechHistoryContent}
+       <HudHudMessengerComposer
+        onSendMessage={text=>(onMessengerSend??onIdlePhotoQuery)?.(text)}
+        onMicrophone={()=>togglePanelMicrophone(false)}
+        listening={listening}
+       />
       </HudHudSpeechShelf>}
      </div>:
       isAnswerMode?<div className="shcVoiceCopy shcSceneCopy">
@@ -1544,7 +1547,7 @@ export default function SearchHudHudCardStack({
        <p className="shcMemberSummary">{plan.summary}</p>
       </div>}
      {!commandCenter&&<span className="shcVoiceHint">Explore our membership options</span>}
-     {editorial&&commandCenter&&<HudHudMessengerComposer
+     {editorial&&commandCenter&&!dockedCommand&&<HudHudMessengerComposer
       onSendMessage={text=>(onMessengerSend??onIdlePhotoQuery)?.(text)}
       onMicrophone={()=>togglePanelMicrophone(false)}
       listening={listening}
