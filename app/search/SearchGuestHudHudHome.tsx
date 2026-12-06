@@ -20,7 +20,8 @@ import {hudHudImageSubject} from "../lib/hudhud-image-subject";
 type Props={question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()=>void;onOpenResults:(query:string)=>void;
  onVoiceQuestion?:(text:string)=>void;
  registerMicToggle?:(toggle:(()=>void)|null)=>void;
- onMicStateChange?:(active:boolean,status:string)=>void;};
+ registerMicDecline?:(decline:(()=>void)|null)=>void;
+ onMicStateChange?:(active:boolean,status:string,resolved:boolean)=>void;};
 
 /**
  * Guest Search stays on the same Mustang Home canvas. A submitted question
@@ -28,7 +29,7 @@ type Props={question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()
  * route; the separate classic results view opens only through an explicit
  * "All search results" action. No invented images, links or search results.
  */
-export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,registerMicToggle,onMicStateChange}:Props){
+export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,registerMicToggle,registerMicDecline,onMicStateChange}:Props){
  const [line,setLine]=useState<HudHudLine|null>(null);
  // Voice requests stay in this visit only. The existing Search Home keyboard
  // retains exclusive ownership of typed questions and account navigation.
@@ -192,12 +193,16 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
  // requires recognition.start() to run synchronously during the tap gesture,
  // not from an effect after a state update.
  useEffect(()=>{
-  registerMicToggle?.(dictation.toggle);
+  registerMicToggle?.(dictation.active?dictation.toggle:dictation.ensureListening);
   return()=>registerMicToggle?.(null);
- },[registerMicToggle,dictation.toggle]);
+ },[registerMicToggle,dictation.active,dictation.toggle,dictation.ensureListening]);
  useEffect(()=>{
-  onMicStateChange?.(dictation.active,dictation.status);
- },[dictation.active,dictation.status,onMicStateChange]);
+  registerMicDecline?.(dictation.deferPermission);
+  return()=>registerMicDecline?.(null);
+ },[registerMicDecline,dictation.deferPermission]);
+ useEffect(()=>{
+  onMicStateChange?.(dictation.active,dictation.status,dictation.permissionResolved);
+ },[dictation.active,dictation.status,dictation.permissionResolved,onMicStateChange]);
  const clearVoiceRequest=()=>{
   setVoiceRequest(null);
  };

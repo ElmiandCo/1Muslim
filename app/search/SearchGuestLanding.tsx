@@ -39,7 +39,10 @@ export default function SearchGuestLanding({
  voiceNotice="",onSignIn,onJoin,onOpenResults,onOpenHudHud,onPhotoQuery
 }:Props){
  const micToggle=useRef<(()=>void)|null>(null);
+ const micDecline=useRef<(()=>void)|null>(null);
  const registerMicToggle=useCallback((toggle:(()=>void)|null)=>{micToggle.current=toggle},[]);
+ const registerMicDecline=useCallback((decline:(()=>void)|null)=>{micDecline.current=decline},[]);
+ const [micPermissionResolved,setMicPermissionResolved]=useState(false);
  const [micActive,setMicActive]=useState(false);
  const [micStatus,setMicStatus]=useState("");
  const [night,setNight]=useState(false);
@@ -55,8 +58,8 @@ export default function SearchGuestLanding({
   return()=>{window.removeEventListener("1muslim:theme-changed",sync);device.removeEventListener("change",sync)};
  },[]);
 
- const onMicStateChange=useCallback((active:boolean,status:string)=>{
-  setMicActive(active);setMicStatus(status);
+ const onMicStateChange=useCallback((active:boolean,status:string,resolved:boolean)=>{
+  setMicActive(active);setMicStatus(status);setMicPermissionResolved(resolved);
  },[]);
  const submit=(event:FormEvent<HTMLFormElement>)=>{
   event.preventDefault();
@@ -96,11 +99,13 @@ export default function SearchGuestLanding({
    <div className="smhHeardRow smhGuestHeardRow">
     <span className="smhGuestListenDot" data-active={micActive?"true":"false"} aria-hidden="true"/>
     <button className="smhGuestListenControl" type="button" aria-pressed={micActive}
-     aria-label={micActive?"Pause HudHud guest microphone":"Enable HudHud guest microphone"}
-     title={micActive?"Pause microphone":"Tap to speak with HudHud"}
+     aria-label={micActive?"Pause HudHud guest microphone":!micPermissionResolved?"Yes, enable HudHud microphone":"Enable HudHud guest microphone"}
+     title={micActive?"Pause microphone":!micPermissionResolved?"Yes, request microphone access":"Tap to speak with HudHud"}
      onClick={()=>micToggle.current?.()}>
-     <span>{micActive?"Listening · ask anything":"Tap to speak with HudHud"}</span><span aria-hidden="true">⌄</span>
+     <span>{micActive?"Listening · ask anything":!micPermissionResolved?"Yes, enable microphone":"Tap to speak with HudHud"}</span><span aria-hidden="true">⌄</span>
     </button>
+    {!micPermissionResolved&&<button type="button" className="smhGuestMicLater"
+     onClick={()=>micDecline.current?.()} aria-label="Not now, continue without microphone">Not now</button>}
    </div>
    <form className="smhSearchForm" role="search" aria-label="Search with HudHud" onSubmit={submit}>
     <span className="smhGuestSearchGlyph" aria-hidden="true">
@@ -123,7 +128,7 @@ export default function SearchGuestLanding({
   <div className="smhResponseSpace smhGuestResponseSpace">
    <FridayOwnershipCelebration/>
    <SearchGuestHudHudHome question={question} requestId={requestId} voiceOn={voiceOn}
-    onVoiceQuestion={onValueChange} registerMicToggle={registerMicToggle} onMicStateChange={onMicStateChange}
+    onVoiceQuestion={onValueChange} registerMicToggle={registerMicToggle} registerMicDecline={registerMicDecline} onMicStateChange={onMicStateChange}
     onOpenResults={onOpenResults}/>
   </div>
   <div className="smhExplore">
