@@ -89,7 +89,7 @@ export default function HudHudNanoWebGL({activity,textChangedAt,magneticField,bi
        float violetPatch=bell(p.x+.59-.15*sin(p.y*4.5+t*.57),.48);
        float lowerPink=bell(p.y+.72-.18*sin(p.x*4.3+t),.5);
        // A bright open pearlescent center is essential to the reference.
-       float center=smoothstep(.77,.15,radius);
+       float center=1.0-smoothstep(.15,.77,radius);
        float edge=pow(1.0-abs(normalize(vViewNormal).z),1.35);
        vec3 pearl=vec3(.983,.989,1.0);
        vec3 cyan=vec3(.21,.85,.92);
@@ -175,7 +175,7 @@ export default function HudHudNanoWebGL({activity,textChangedAt,magneticField,bi
     fragmentShader:`
       precision mediump float;uniform float uMorph;varying vec3 vColor;
       void main(){float d=length(gl_PointCoord-vec2(.5));
-       float alpha=smoothstep(.5,.08,d)*(.13+uMorph*.6);
+       float alpha=(1.0-smoothstep(.08,.5,d))*(.13+uMorph*.6);
        gl_FragColor=vec4(vColor,alpha);}
     `
    });
