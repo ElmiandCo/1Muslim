@@ -1016,6 +1016,8 @@ export default function SearchHudHudCardStack({
   return()=>window.clearTimeout(timer);
  },[showInlineVoice,interimWords,userWordTrail,topWordPulse]);
  const liveUserWordsText=liveTopWords.map(word=>word.text).join(" ");
+ // Live recognition is the trigger, including the existing narrator barge-in
+ // mic where listening state is owned by another hook. No new recognizer.
  // Actual live speech can temporarily own the big stage, but cached speech
  // cannot: history shelf retains older turns. iOS stall safety is 4.4s.
  const [liveSpeechFresh,setLiveSpeechFresh]=useState(false);
@@ -1025,7 +1027,7 @@ export default function SearchHudHudCardStack({
   const watchdog=window.setTimeout(()=>setLiveSpeechFresh(false),4400);
   return()=>window.clearTimeout(watchdog);
  },[interimWords]);
- const liveUserSpeaking=commandCenter&&listening&&Boolean(interimWords)&&liveSpeechFresh&&!preparing;
+ const liveUserSpeaking=commandCenter&&Boolean(interimWords)&&liveSpeechFresh&&!preparing;
  const userOwnsSpeechStage=liveUserSpeaking||
   (!commandCenter&&showInlineVoice&&liveTopWords.length>0&&
    (Boolean(interimWords)||!(speaking||storyboard?.playing)));

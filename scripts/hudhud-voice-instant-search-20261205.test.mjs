@@ -46,7 +46,7 @@ test("actual interim words animate only while listening, then yield to HudHud te
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const canvas=read("app/search/HudHudUserIntentCanvas.tsx");
  const css=read("app/search/hudhud-user-intent-canvas.css");
- assert.match(card,/const liveUserSpeaking=commandCenter&&listening&&Boolean\(interimWords\)/);
+ assert.match(card,/const liveUserSpeaking=commandCenter&&Boolean\(interimWords\)/);
  assert.match(card,/setTimeout\(\(\)=>setLiveSpeechFresh\(false\),4400\)/);
  assert.match(card,/const userOwnsSpeechStage=liveUserSpeaking\|\|/);
  assert.match(card,/liveUserSpeaking&&<HudHudUserIntentCanvas text=\{inlineVoiceText\}/);
