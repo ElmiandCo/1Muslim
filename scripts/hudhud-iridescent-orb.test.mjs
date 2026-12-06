@@ -18,7 +18,7 @@ test("Home uses the referenced liquid-glass pearl, not the dark solid planet",()
 test("the user-speaking bird returns smoothly after the shared 500ms transcript gate",()=>{
  const motion=read("app/lib/hudhud-orb-motion.mjs");
  assert.match(motion,/transcriptAgeMs<500/);
- assert.match(motion,/mode=fresh\?"user":speaking\?"hudhud"/);
+ assert.match(motion,/mode=fresh\|\|soundActive\?"user":speaking\?"hudhud"/);
  assert.match(fallback,/hudHudOrbMotionScene/);
  assert.match(fallback,/hudHudOrbEase/);
  assert.match(gpu,/motion\.current/);
