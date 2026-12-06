@@ -58,7 +58,7 @@ export default function SearchGuestLanding({
    const height=homeSearchComposerHeight(measure.scrollHeight);
    if(editor.style.height!==height+"px")editor.style.height=height+"px";
    editor.style.overflowY=measure.scrollHeight>height+1?"auto":"hidden";
-   editor.scrollTop=editor.scrollHeight;
+   if(document.activeElement!==editor)editor.scrollTop=editor.scrollHeight;
    setComposerHeight(current=>current===height?current:height);
   };
   sync();window.addEventListener("resize",sync);

@@ -77,3 +77,13 @@ test("mic Yes and speaker are independent; only a real listener starts capture",
  assert.match(hook,/rec.interimResults=true/);
  assert.doesNotMatch(hook,/getUserMedia\(|MediaRecorder|localStorage|sessionStorage/);
 });
+
+test("Safari recoverable recognition errors preserve pending full utterance",()=>{
+ const member=read("app/search/SearchMemberHome.tsx");
+ assert.match(member,/const recoverable=event.error!=="not-allowed"/);
+ assert.match(member,/if\(recoverable&&spoken.trim\(\)\)deferBrowserChunk\(\)/);
+ assert.match(member,/if\(dictationSilence.current\)\{clearTimeout\(dictationSilence.current\);dictationSilence.current=null\}/);
+ // The pending-voice timer is scheduled AFTER clearing an obsolete one.
+ const body=member.slice(member.indexOf("rec.onerror=event=>"),member.indexOf("rec.onend=()=>"));
+ assert.ok(body.indexOf("if(dictationSilence.current)")<body.indexOf("if(recoverable&&spoken.trim())"));
+});

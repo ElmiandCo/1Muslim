@@ -222,7 +222,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    const height=homeSearchComposerHeight(desired);
    if(node.style.height!==height+"px")node.style.height=height+"px";
    node.style.overflowY=desired>height+1?"auto":"hidden";
-   node.scrollTop=node.scrollHeight;
+   if(document.activeElement!==node)node.scrollTop=node.scrollHeight;
    setComposerHeight(current=>current===height?current:height);
   };
   resize();
@@ -1150,11 +1150,13 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    rec.onerror=event=>{
     if(recognition.current!==rec)return;
     clearLaunchTimeout();
-    // Some browsers finalize the user's last phrase via an error/end event.
-    if(event.error!=="not-allowed"&&event.error!=="service-not-allowed"&&
-     event.error!=="audio-capture")deferBrowserChunk();
+    // Safari sometimes emits onerror instead of onend after a completed
+    // phrase. Never schedule the recovery commit and instantly cancel it.
+    const recoverable=event.error!=="not-allowed"&&event.error!=="service-not-allowed"&&
+     event.error!=="audio-capture"&&event.error!=="aborted";
     recognition.current=null;setListening(false);speechTranscribing.current=false;setLiveTranscript("");
     if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
+    if(recoverable&&spoken.trim())deferBrowserChunk();
     if(event.error==="aborted"||event.error==="no-speech")return;
     if(event.error==="not-allowed"||event.error==="service-not-allowed"||event.error==="audio-capture"){
      setPaused(true);setMicPermission("needs-tap");setVoiceError("Tap the mic to allow listening.");
