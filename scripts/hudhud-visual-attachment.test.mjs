@@ -48,7 +48,7 @@ test("existing verified first-party usage and approval gates precede visual answ
  assert.match(route,/reserve_hudhud_v2_turn/);
  assert.match(route,/HUDHUD_DAILY_AI_LIMIT=100/);
  assert.match(route,/if\(!media&&isHudHudIdentityQuestion\(message\)\)/);
- assert.match(route,/if\(!media&&auth\.userId/);
+ assert.match(route,/xpCandidate=!media&&auth\.userId/);
  assert.doesNotMatch(route,/searchImages\(media/);
 });
 test("the existing lower Messenger media picker actually sends and private guest/member actions consume it",()=>{
