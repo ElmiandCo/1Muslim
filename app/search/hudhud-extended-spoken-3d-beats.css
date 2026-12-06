@@ -1,0 +1,152 @@
+/* Dec 5 owner delivery: FULL SPEECH TRAVEL within the SAME fixed dock.
+ * Keep hero, pricing, heading/pause and arrow where they already sit.
+ * Extend text toward the heading; the first baseline stays above the arrow.
+ * Narrow selectors only touch live narrated text (not user ASR).
+ */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechNow[data-active-speaker="hudhud"]:has(>.shcLiveCaption){
+ --shc-rise-height:max(260px,calc(max(var(--shc-command-height,218px),clamp(355px,43svh,495px)) - 106px));
+ display:flex!important;flex-direction:column!important;
+ align-items:stretch!important;justify-content:stretch!important;
+ padding:0 4px 0!important;min-height:0!important;
+ overflow:hidden!important; /* Clip ONLY at top beneath HudHud / pause. */
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechNow[data-active-speaker="hudhud"]>.shcLiveCaption[data-messenger-speaker="hudhud"]{
+ display:flex!important;flex:1 1 100%!important;
+ align-items:stretch!important;justify-content:stretch!important;
+ box-sizing:border-box!important;
+ width:100%!important;height:100%!important;max-height:none!important;
+ min-height:100%!important;margin:0!important;padding:0!important;
+ overflow:visible!important;transform:none!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechNow[data-active-speaker="hudhud"] .shcLiveNarratedText{
+ position:relative!important;display:block!important;flex:1 1 100%!important;
+ width:100%!important;height:100%!important;min-height:100%!important;
+ max-height:none!important;overflow:visible!important;padding:0!important;margin:0!important;
+ line-height:1.21!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechNow[data-active-speaker="hudhud"] .shcCinemaStage{
+ display:block!important;position:relative!important;
+ width:100%!important;height:100%!important;min-height:100%!important;
+ max-height:none!important;overflow:visible!important;
+ padding:0!important;margin:0!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechNow[data-active-speaker="hudhud"] .shcMessengerSpokenWords[data-live-words]:not([data-live-words="0"]){
+ display:flex!important;position:absolute!important;inset:0!important;
+ flex-flow:row wrap!important;align-items:flex-end!important;
+ align-content:flex-end!important;justify-content:center!important;
+ width:100%!important;height:100%!important;max-height:none!important;
+ min-height:0!important;box-sizing:border-box!important;
+ padding:0 9px clamp(67px,15%,115px)!important;
+ gap:.14em .27em!important;
+ overflow:visible!important; /* The old 100px word box chopped off tall words. */
+ pointer-events:none!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechNow[data-active-speaker="hudhud"] .shcMessengerSpokenWord{
+ --shc-speech-exit-travel:var(--shc-rise-height);
+ position:relative!important;inset:auto!important;overflow:visible!important;
+ flex:0 0 auto!important;white-space:normal!important;
+ animation:shcUnbrokenSpeechRise 6.2s linear both,
+  shcUnbrokenSpeechRead 6.2s ease-in-out both!important;
+ will-change:opacity,transform;
+}
+@keyframes shcUnbrokenSpeechRise{
+ 0%{transform:translate3d(0,24px,0) scale(.96)}
+ 100%{transform:translate3d(0,calc(0px - var(--shc-speech-exit-travel)),0) scale(1.015)}
+}
+@keyframes shcUnbrokenSpeechRead{
+ 0%{opacity:0}
+ 11%{opacity:1}
+ 72%{opacity:1}
+ 100%{opacity:0}
+}
+/* Orb remains mounted while photo sources resolve; no abrupt disappearance.
+ * Visual is passive, family-safe, and uses the project's existing 3D layers.
+ */
+:is(.shcPhotoFloat,.hldMedia){isolation:isolate}
+:is(.shcPhotoFloat,.hldMedia) .shcPresentationOrb{
+ position:absolute;inset:0;z-index:13;
+ display:grid;place-items:center;pointer-events:none;
+ opacity:0;transform:translate3d(0,13px,0) scale(.92);
+ transition:opacity 1100ms ease,transform 1100ms cubic-bezier(.22,.7,.18,1);
+}
+:is(.shcPhotoFloat,.hldMedia) .shcPresentationOrb[data-visible="true"]{
+ opacity:1;transform:translate3d(0,0,0) scale(1);
+}
+:is(.shcPhotoFloat,.hldMedia) .shcPresentationOrb .hudV2Orb{pointer-events:none!important}
+:is(.shcPhotoFloat,.hldMedia) .shcPresentationOrb .hudV2OrbCompact{
+ width:clamp(142px,33vw,230px);height:clamp(142px,33vw,230px);
+}
+/* Exactly one cinematic beat for each real source-numbered or bulleted
+ * passage. Its glass-white diagonal rises over 3.8 seconds from BELOW.
+ * With a sourced image, roughly the upper half stays photographic.
+ * Without an image, it becomes soft white above the orb, never an error label.
+ */
+:is(.shcPhotoFloat,.hldMedia) .shcNumberedBeat{
+ position:absolute;inset:0;z-index:15;isolation:isolate;
+ overflow:hidden;border-radius:inherit;pointer-events:none;
+}
+:is(.shcPhotoFloat,.hldMedia) .shcNumberedBeatWhite{
+ position:absolute;left:-10%;right:-10%;bottom:-5%;height:78%;
+ background:linear-gradient(154deg,rgba(255,255,255,0) 3%,rgba(255,255,255,.88) 30%,#fff 58%);
+ transform:translate3d(0,112%,0) rotate(-3deg);
+ transform-origin:bottom left;
+ animation:shcNumberedWhiteLift 3.8s cubic-bezier(.19,.79,.19,1) both;
+}
+:is(.shcPhotoFloat,.hldMedia) .shcNumberedBeat[data-has-photo="false"] .shcNumberedBeatWhite{
+ height:125%;
+ background:linear-gradient(147deg,rgba(255,255,255,.18),rgba(255,255,255,.62) 47%,rgba(255,255,255,.78));
+}
+:is(.shcPhotoFloat,.hldMedia) .shcNumberedBeatWords{
+ position:absolute;inset:auto 6% 12% 6%;z-index:1;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+ text-align:center;color:#17352e;
+ text-shadow:0 2px 12px rgba(255,255,255,.88);
+ transform:translate3d(0,130px,0) rotateX(17deg) scale(.88);
+ transform-origin:bottom center;
+ animation:shcNumberedWordsRise 3.8s cubic-bezier(.15,.75,.18,1) both;
+}
+:is(.shcPhotoFloat,.hldMedia) .shcNumberedBeatDigit{
+ display:block;font:850 clamp(68px,20vw,128px)/1 ui-sans-serif,system-ui,sans-serif;
+ letter-spacing:-.07em;
+ filter:drop-shadow(0 9px 11px rgba(18,62,46,.16));
+}
+:is(.shcPhotoFloat,.hldMedia) .shcNumberedBeatTitle{
+ display:block;max-width:100%;
+ font:760 clamp(19px,4.5vw,31px)/1.18 ui-sans-serif,system-ui,sans-serif;
+ letter-spacing:-.035em;text-wrap:balance;overflow-wrap:anywhere;
+}
+@keyframes shcNumberedWhiteLift{
+ from{transform:translate3d(0,112%,0) rotate(-3deg);opacity:.65}
+ to{transform:translate3d(0,0,0) rotate(-3deg);opacity:1}
+}
+@keyframes shcNumberedWordsRise{
+ 0%{opacity:0;transform:translate3d(0,130px,0) rotateX(17deg) scale(.88)}
+ 31%{opacity:1}
+ 100%{opacity:1;transform:translate3d(0,-18px,0) rotateX(0) scale(1)}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+  .shcSpeechNow[data-active-speaker="hudhud"] .shcMessengerSpokenWord{
+  animation:none!important;opacity:1!important;transform:none!important;will-change:auto!important;
+ }
+ :is(.shcPhotoFloat,.hldMedia) .shcNumberedBeatWhite,:is(.shcPhotoFloat,.hldMedia) .shcNumberedBeatWords{
+  animation:none!important;transform:none!important;opacity:1!important;
+ }
+ :is(.shcPhotoFloat,.hldMedia) .shcPresentationOrb{transition:none!important}
+}
+@media(forced-colors:active){
+ :is(.shcPhotoFloat,.hldMedia) .shcNumberedBeatWords{color:CanvasText;text-shadow:none}
+ :is(.shcPhotoFloat,.hldMedia) .shcNumberedBeatWhite{background:Canvas}
+}
+
+/* The active HudHud layered presentation is the visible media owner; the
+   same passive orb and numbered gradient must appear there as on the base
+   media panel, without moving either stage or masking source attribution. */
+.hldMedia>.shcPresentationOrb{z-index:13;}
+.hldMedia>.shcNumberedBeat{z-index:15;}

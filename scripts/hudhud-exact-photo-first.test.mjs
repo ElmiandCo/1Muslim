@@ -138,7 +138,8 @@ test("image source planning retries exact named subject and never uses mascot fo
  assert.doesNotMatch(home,/Finding a matching photo for this point/);
  assert.match(home,/HudHud visual companion/);
  assert.match(full,/matchingProvidedImages/);
- assert.match(full,/alwaysVisualStage&&hudHudPublicMediaSubject\(question\)/);
+ assert.match(full,/alwaysVisualStage\?<div className="hldBirdCanvas hldSourceUnavailable"/);
+ assert.match(full,/HudHudPresentationOrb visible=\{Boolean\(alwaysVisualStage&&mediaKind==="none"\)\}/);
  assert.match(provider,/relevantBrave<6&&isPublicCommonsImageQuery\(normalized\)/);
  assert.match(css,/\.shcSourceUnavailable/);
 });
