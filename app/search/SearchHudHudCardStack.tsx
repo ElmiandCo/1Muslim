@@ -399,7 +399,7 @@ export default function SearchHudHudCardStack({
  const resizeGesture=useRef<{id:number;y:number;height:number;moved:boolean}|null>(null);
  const resizeMax=()=>typeof window==="undefined"?510:Math.max(310,Math.min(510,Math.floor(window.innerHeight*.68)));
  const clampResize=(height:number)=>Math.max(175,Math.min(resizeMax(),Math.round(height)));
- const toggleCommandHeight=()=>{commandHeightManuallySet.current=true;setCommandHeight(old=>old>=305?COMMAND_HEIGHT_DEFAULT:clampResize(365))};
+ const toggleCommandHeight=()=>{commandHeightManuallySet.current=true;setCommandHeight(old=>old>=390?COMMAND_HEIGHT_DEFAULT:resizeMax())};
  const resizeStart=(event:ReactPointerEvent<HTMLButtonElement>)=>{
   if(event.button!==0&&event.pointerType==="mouse")return;
   event.preventDefault();event.stopPropagation();
@@ -1016,11 +1016,22 @@ export default function SearchHudHudCardStack({
   return()=>window.clearTimeout(timer);
  },[showInlineVoice,interimWords,userWordTrail,topWordPulse]);
  const liveUserWordsText=liveTopWords.map(word=>word.text).join(" ");
- // The primary stage is HudHud-only on Search Home. The user's blue text
- // remains in the existing bounded history shelf, not the current answer.
- const userOwnsSpeechStage=!commandCenter&&showInlineVoice&&liveTopWords.length>0&&
-  (Boolean(interimWords)||!(speaking||storyboard?.playing));
- const currentSpeakerLabel=commandCenter?"HudHud":"Explore memberships";
+ // Live recognition is the trigger, including the existing narrator barge-in
+ // mic where listening state is owned by another hook. No new recognizer.
+ // Actual live speech can temporarily own the big stage, but cached speech
+ // cannot: history shelf retains older turns. iOS stall safety is 4.4s.
+ const [liveSpeechFresh,setLiveSpeechFresh]=useState(false);
+ useEffect(()=>{
+  if(!interimWords){setLiveSpeechFresh(false);return}
+  setLiveSpeechFresh(true);
+  const watchdog=window.setTimeout(()=>setLiveSpeechFresh(false),4400);
+  return()=>window.clearTimeout(watchdog);
+ },[interimWords]);
+ const liveUserSpeaking=commandCenter&&Boolean(interimWords)&&liveSpeechFresh&&!preparing;
+ const userOwnsSpeechStage=liveUserSpeaking||
+  (!commandCenter&&showInlineVoice&&liveTopWords.length>0&&
+   (Boolean(interimWords)||!(speaking||storyboard?.playing)));
+ const currentSpeakerLabel=liveUserSpeaking?"You":commandCenter?"HudHud":"Explore memberships";
  useEffect(()=>{
   const text=(interimWords||retainedUserWords).trim();
   if(!text)return;
@@ -1036,7 +1047,8 @@ export default function SearchHudHudCardStack({
   !preparing&&!showingOffer&&!errorMessage.trim());
  const captionFinished=Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking);
  // If muted, show genuine current HudHud words as TEXT (no fake TTS timing).
- const silentHudHudText=Boolean(liveCaption&&!speakerOn&&!speaking);
+ const silentHudHudText=Boolean(liveCaption&&
+  (!speakerOn||(!speaking&&!voicePending)));
   // Freeze the genuine TTS position on completion; ending never reveals
   // previously unheard words just to fill the panel.
   if(captionOwner.current.line!==line||captionOwner.current.scene!==sceneIndex){
@@ -1440,11 +1452,11 @@ export default function SearchHudHudCardStack({
        </div>}
        {yieldingNarration&&Boolean(interimWords)&&<span key={yieldingNarration.id}
         className="shcVoiceYieldGhost" data-speech-yield="fading" aria-hidden="true">{yieldingNarration.phrase}</span>}
-       {!commandCenter&&showInlineVoice&&liveTopWords.length>0&&<div className="shcInlineSpeech shcSpeakerUser" data-messenger-speaker="user" data-intent-canvas={editorial&&commandCenter?"true":"false"} data-speech-retained={!interimWords?"true":"false"} aria-label="Your live and recent words recognized by HudHud" aria-live="off">
+       {(liveUserSpeaking||(!commandCenter&&showInlineVoice&&liveTopWords.length>0))&&<div className="shcInlineSpeech shcSpeakerUser" data-messenger-speaker="user" data-intent-canvas={editorial&&commandCenter?"true":"false"} data-speech-retained={!interimWords?"true":"false"} aria-label="Your live and recent words recognized by HudHud" aria-live="off">
         <span className="shcInlineSpeechLabel" aria-hidden="true">You</span>
-        <p dir="auto" aria-label={liveUserWordsText}>{markedWait&&liveTopWords.length===userWordTrail.length?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:liveTopWords.map((word,index)=><span className="shcMessengerWord" key={word.key} data-word-index={word.index} aria-hidden="true">{word.text}{index+1===liveTopWords.length?"":" "}</span>)}</p>
-         {editorial&&commandCenter&&<HudHudUserIntentCanvas text={inlineVoiceText}
-          active={Boolean(interimWords)||speechEchoVisible}/>}
+        {!liveUserSpeaking&&<p dir="auto" aria-label={liveUserWordsText}>{markedWait&&liveTopWords.length===userWordTrail.length?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:liveTopWords.map((word,index)=><span className="shcMessengerWord" key={word.key} data-word-index={word.index} aria-hidden="true">{word.text}{index+1===liveTopWords.length?"":" "}</span>)}</p>}
+         {editorial&&commandCenter&&liveUserSpeaking&&<HudHudUserIntentCanvas text={inlineVoiceText}
+          active={liveUserSpeaking}/>}
 
        </div>}
        {freeLimitReached&&<aside className="shcFreeLimitUpgrade" role="status" aria-live="polite"
@@ -1550,7 +1562,7 @@ export default function SearchHudHudCardStack({
       listening={listening}
      />}
      {commandResizable&&<button type="button" className="shcCommandResizeHandle"
-      aria-label="Resize HudHud; drag down for more words"
+      aria-label="Expand or collapse HudHud words; drag to resize" aria-expanded={commandHeight>=390}
       aria-describedby="shcCommandResizeHint"
       title="Drag down to expand · tap to toggle · arrow keys to resize"
       onPointerDown={resizeStart} onPointerMove={resizeMove}
@@ -1558,7 +1570,7 @@ export default function SearchHudHudCardStack({
       onLostPointerCapture={()=>{resizeGesture.current=null;setCommandResizing(false)}}
       onClick={event=>{event.stopPropagation();if(event.detail===0)toggleCommandHeight()}}
       onKeyDown={resizeKey}>
-       <span aria-hidden="true" className="shcResizeDownArrow">↓</span>
+       <span aria-hidden="true" className="shcResizeDownArrow">{commandHeight>=390?"↑":"↓"}</span>
      </button>}
      {commandResizable&&<span id="shcCommandResizeHint" className="shcCommandResizeSr">
        Drag the lower-right handle down to expand; use arrow keys or tap to toggle.

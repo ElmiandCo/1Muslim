@@ -53,14 +53,15 @@ test("touching or swiping photos resets the countdown and interrupts the fade if
  assert.match(stage,/photoEngagement\]\);/);
  assert.match(stage,/historyOpen\|\|imageInfoOpen\|\|photoFading/);
 });
-test("green microphone interim speech dismisses photos while query-only input stays clean",()=>{
+test("green microphone interim speech dismisses photos and previews recognized words in Search",()=>{
  assert.equal(HUDHUD_VOICE_INPUT_EVENT,"1muslim:hudhud-voice-input");
  const stage=read("app/hudhud/HudHudFocusStage.tsx");
  const home=read("app/search/SearchMemberHome.tsx");
  const chat=read("app/hudhud/page.tsx");
  assert.match(home,/rec\.interimResults=true/);
  assert.match(home,/setLiveTranscript\(spoken\)/);
- assert.match(home,/setSearch\(topic\)/);
+ assert.match(home,/setSearch\(correctedPreview\)/);
+  assert.match(home,/const correctedPreview=hudHudVoiceLiveDraft\(smartInterim.context\|\|spoken\)/);
  assert.match(home,/if\(spoken\)window\.dispatchEvent\(new CustomEvent\(HUDHUD_VOICE_INPUT_EVENT/);
  assert.match(home,/rec\.continuous=true/);
  assert.match(home,/hudHudAdaptiveSubmitPauseMs\(/);

@@ -78,7 +78,7 @@ test("one mic continues a long turn; only deliberate end-of-thought auto-submits
  assert.match(guest,/unfinishedVoice\.current=full/);
  assert.match(guest,/if\(!smart\.autoSubmit\)\{pending=null/);
  assert.match(guest,/smart\.silenceMs\+\(stable\?0:500\)/);
- assert.match(guest,/callbacks\.current\.onPreview\?\.\(smart\.topic\)/);
+ assert.match(guest,/callbacks\.current\.onPreview\?\.\(hudHudVoiceLiveDraft\(full\)\)/);
 });
 test("concise public discovery and full private-in-session HudHud context are separate",()=>{
  const member=source("app/search/SearchMemberHome.tsx");
@@ -88,7 +88,7 @@ test("concise public discovery and full private-in-session HudHud context are se
  assert.match(stage,/const voiceMessage=request\.voiceContext\?\.trim\(\)\.slice\(0,1800\)\|\|q/);
  assert.match(stage,/JSON\.stringify\(\{query:q\.slice\(0,90\),message:voiceMessage,history:previous,responseLanguage:hudHudResponseLanguage\(\)\}\)/);
  assert.match(guest,/body:JSON\.stringify\(\{message:q\.slice\(0,1800\),query:shortQuery,history:\[\],responseLanguage:hudHudResponseLanguage\(\)\}\)/);
- assert.match(guest,/onVoiceQuestion\?\.\(""\)/);
+ assert.match(guest,/onVoiceQuestion\?\.\(\(topic\|\|text\)\.slice\(0,900\)\)/);
  assert.match(guest,/onOpenResults\(visualQuestion\)/);
 });
 
