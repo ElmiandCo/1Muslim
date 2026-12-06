@@ -1341,7 +1341,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    window.dispatchEvent(new CustomEvent("1muslim:media-audio-gesture",{detail:{source:"hudhud-member-speaker"}}));
   }
   voiceOnRef.current=next;setHudHudVoiceEnabled(next);setVoiceOn(next);
-  if(!next){stopAudio();setVoiceNeedsTap(false);setVoiceError(firstHudHudMuteNotice()?"HudHud voice is off. Tap the speaker to enable.":"");}
+  if(!next){
+   // Muting must never strand an already-fetched answer behind an inaudible cue.
+   const pending=fillerGate.current;fillerGate.current=null;
+   stopAudio();pending?.ready?.();
+   setVoiceNeedsTap(false);setVoiceError(firstHudHudMuteNotice()?"HudHud voice is off. Tap the speaker to enable.":"");
+  }
   else {setVoiceError("");if(lastSpokenText.current)window.setTimeout(()=>say(lastSpokenText.current),0)}
  };
  const toggleMic=()=>{
