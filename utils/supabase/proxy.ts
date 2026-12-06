@@ -50,7 +50,7 @@ export async function updateSession(request: NextRequest) {
     pathname === "/platform" || pathname === "/features" ||
     pathname.startsWith("/features/") || pathname === "/growth" ||
     pathname === "/data-policy" || pathname === "/llms.txt";
-  const guestAllowed = publicInformationPage || pathname === "/" || pathname === "/search" || pathname.startsWith("/quran-recitals") || pathname === "/messages" || pathname.startsWith("/messages/call/") || pathname === "/messenger-design" || pathname.startsWith("/auth") ||
+  const guestAllowed = publicInformationPage || pathname === "/preview/nanotech-qibla" || pathname === "/" || pathname === "/search" || pathname.startsWith("/quran-recitals") || pathname === "/messages" || pathname.startsWith("/messages/call/") || pathname === "/messenger-design" || pathname.startsWith("/auth") ||
     pathname.startsWith("/terms") || pathname.startsWith("/privacy") ||
     pathname.startsWith("/api/") || pathname.startsWith("/_next/") ||
     pathname.startsWith("/assets/") || pathname.startsWith("/videos/") ||

@@ -1,0 +1,68 @@
+.hnOrbStage{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;isolation:isolate;background:#fff;width:100%;height:100%;min-height:240px}
+.hnOrbField{position:relative;width:min(100%,min(82vh,470px));aspect-ratio:1;display:grid;place-items:center;opacity:0;animation:hnOrbReveal 1.15s cubic-bezier(.17,.67,.24,1) 1s both;contain:layout paint}
+.hnOrbCanvas{position:relative;z-index:2;display:block;width:100%;height:100%;background:transparent}
+.hnOrbReactions{position:absolute;inset:0;z-index:1;pointer-events:none}
+.hnOrbReactions span{position:absolute;display:grid;place-items:center;left:calc(15% + var(--hn-emoji-index)*27%);top:calc(30% + var(--hn-emoji-index)*18%);font-size:clamp(30px,7.6vw,58px);filter:drop-shadow(0 6px 12px #56678d40);animation:hnEmojiPop 2.7s cubic-bezier(.2,.9,.26,1) calc(2.4s + var(--hn-emoji-index)*.35s) both}
+.hnOrbStage[data-speaking="true"] .hnOrbCanvas{filter:brightness(1.11)}
+.hnOrbStage[data-processing="true"] .hnOrbCanvas{filter:saturate(1.22)}
+@keyframes hnOrbReveal{from{opacity:0;transform:translate3d(0,24px,0) scale(.87);filter:blur(13px)}to{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}}
+@keyframes hnEmojiPop{0%{opacity:0;transform:translate3d(0,38px,0) scale(.2) rotate(-12deg)}20%{opacity:.9;transform:translate3d(0,-7px,0) scale(1.1)}45%{opacity:.85;transform:translate3d(0,-15px,0) scale(1)}85%{opacity:.8;transform:translate3d(0,-19px,0) scale(.95)}100%{opacity:0;transform:translate3d(0,-28px,0) scale(.75)}}
+@media(prefers-reduced-motion:reduce){.hnOrbField{animation:none;opacity:1}.hnOrbReactions span{animation:none;opacity:0}.hnOrbCanvas{filter:none!important}}
+
+
+/* The exact small HudHud logo becomes the bird's transparent core.
+   Holographic particles remain independent and orbit in front of it. */
+.hnOrbField{perspective:780px;transform-style:preserve-3d}
+.hnOrbCanvas{filter:drop-shadow(0 4px calc(19px + var(--hn-sound,0)*27px) rgba(102,117,242,.21));transform:scale(calc(1 + var(--hn-sound,0)*.07));transition:filter .13s linear,transform .14s ease-out}
+.hnOrbBird{position:absolute;z-index:3;pointer-events:none;user-select:none;left:30%;top:22%;width:41%;height:53%;object-fit:contain;opacity:0;transform-origin:50% 50%;-webkit-backface-visibility:hidden;backface-visibility:hidden;will-change:transform,opacity;filter:drop-shadow(0 2px 14px rgba(109,90,208,.3)) drop-shadow(0 5px 28px rgba(106,184,241,.28));mask-image:radial-gradient(ellipse 73% 74% at 50% 50%,#000 57%,transparent 100%)}
+.hnOrbField::before{content:"";position:absolute;inset:16%;z-index:0;border-radius:50%;background:radial-gradient(circle at 30% 25%,rgba(239,248,255,.85),rgba(101,135,255,.15) 35%,rgba(70,47,178,.04) 61%,transparent 76%);filter:blur(17px);transform:translateY(12px);pointer-events:none}
+@media(prefers-reduced-motion:reduce){.hnOrbBird{will-change:auto;transform:none!important}.hnOrbCanvas{transition:none;transform:none!important}}
+
+
+/* The GPU can render thousands of truly 3D magnetic points; keep the
+   original 2D engine as the accessible low-power/WebGL-unavailable fallback. */
+.hnOrbWebGL{position:absolute;inset:0;z-index:2;display:block;width:100%;height:100%;opacity:0;pointer-events:none;transition:opacity .55s ease}
+.hnOrbCanvas{transition:opacity .45s ease}
+@media(prefers-reduced-motion:reduce){.hnOrbWebGL{display:none!important}.hnOrbCanvas{opacity:1!important;transition:none}}
+
+/* Dec 5 owner reference: pale iridescent glass like the supplied Dribbble
+   still. This is NOT the earlier blue planet with thin orbital wire rings.
+   Gradients here are optical atmosphere, never an additional UI panel. */
+.hnOrbStage{
+ background:radial-gradient(ellipse 48% 53% at 50% 50%,
+  #f6faff 0%,#f8f9fc 43%,#fff 91%);
+}
+.hnOrbField::before{
+ inset:17%;
+ background:conic-gradient(from 50deg at 50% 50%,
+  rgba(105,234,243,.24),rgba(236,145,240,.19),
+  rgba(117,158,248,.18),rgba(243,173,233,.19),
+  rgba(105,234,243,.24));
+ filter:blur(35px);
+ opacity:.65;
+ transform:none;
+ border-radius:50%;
+}
+.hnOrbCanvas{
+ filter:blur(1.5px) saturate(1.03);
+ transform:scale(calc(1 + var(--hn-sound,0)*.055));
+ transition:opacity .45s ease,transform .13s ease;
+}
+.hnOrbWebGL{
+ filter:blur(2.3px) saturate(1.08) drop-shadow(0 5px 12px rgba(169,192,243,.15));
+ transform:scale(calc(1 + var(--hn-sound,0)*.038));
+ transition:opacity .6s ease,transform .15s ease;
+}
+.hnOrbStage[data-processing="true"] .hnOrbCanvas{
+ filter:blur(1.2px) saturate(1.09);
+}
+.hnOrbStage[data-speaking="true"] .hnOrbCanvas{
+ filter:blur(1.3px) saturate(1.08);
+}
+.hnOrbBird{
+ filter:drop-shadow(0 5px 15px rgba(156,163,226,.18));
+}
+@media(prefers-reduced-motion:reduce){
+ .hnOrbCanvas{transform:none!important;filter:blur(1px) saturate(1.03)!important;}
+ .hnOrbWebGL{display:none!important}
+}

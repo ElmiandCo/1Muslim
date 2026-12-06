@@ -7,6 +7,7 @@ import {hudHudResolveSpokenFollowup} from "./hudhud-live-followup";
 import {hudHudSpeechDecision} from "./hudhud-speech-decision";
 import {hudHudVoiceCommitPending} from "./hudhud-voice-turn";
 import {hudHudAdaptiveSubmitPauseMs} from "./hudhud-natural-voice-guidance";
+import {hudHudVoiceCommitDelay} from "./hudhud-response-handoff.mjs";
 
 import {hudHudVoiceLiveDraft,hudHudVoiceMergeRestart,hudHudVoiceSettledPlan} from "./hudhud-voice-live-draft.mjs";
 import {hudHudVoiceSearchReview,hudHudSearchReviewPrompt} from "./hudhud-voice-search-review.mjs";
@@ -250,10 +251,15 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
     const finalRaw=finals.join(" ").trim();
     const stable=finalRaw===raw;
     pending={snapshot:raw,query:smart.context,topic:smart.topic,kind:smart.kind==="chat"?"chat":"search"};
-    submit.current=setTimeout(flush,Math.max(smart.silenceMs+(stable?0:500),hudHudAdaptiveSubmitPauseMs({
+    submit.current=setTimeout(flush,hudHudVoiceCommitDelay({
+     confidence:smart.confidence,autoSubmit:smart.autoSubmit,
      words:fresh.match(/\S+/gu)?.length||0,
-     corrections:/\b(?:actually|no wait|i mean|instead)\b/i.test(fresh)?1:0
-    })));
+     corrected:/\b(?:actually|no wait|i mean|instead)\b/i.test(fresh),
+     baseMs:Math.max(smart.silenceMs+(stable?0:500),hudHudAdaptiveSubmitPauseMs({
+      words:fresh.match(/\S+/gu)?.length||0,
+      corrections:/\b(?:actually|no wait|i mean|instead)\b/i.test(fresh)?1:0
+     }))
+    }));
    };
    rec.onerror=error=>{
     if(recognizer.current!==rec)return;

@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import {useHudHudGuestVoiceCaption} from "../lib/use-hudhud-guest-voice-caption";
 import "./hudhud-guest-live-voice.css";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
+import {hudHudSearchAcknowledgement,hudHudReadyCue} from "../lib/hudhud-response-handoff.mjs";
 import {hudHudMeaningfulInterim,hudHudListeningCue} from "../lib/hudhud-listening-yield";
 import {hudHudLanguageCommand,hudHudLanguageAck,hudHudResponseLanguage,setHudHudLanguage} from "../lib/hudhud-language-preference";
 import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar} from "../lib/hudhud-storyboard";
@@ -52,6 +53,9 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
  const [visualConfirmationChar,setVisualConfirmationChar]=useState(-1);
  const [webData,setWebData]=useState<MemberWebSearchResults|null>(null);
  const player=useRef<ReturnType<typeof createHudHudAiVoicePlayer>|null>(null);
+ const voiceOnRef=useRef(voiceOn);voiceOnRef.current=voiceOn;
+ const voiceSubmitPending=useRef("");
+ const fillerGate=useRef<{epoch:number;done:boolean;ready:(()=>void)|null}|null>(null);
  const epoch=useRef(0);
  const pauseRef=useRef(false);
  const resumeGate=useRef<(()=>void)|null>(null);
@@ -67,6 +71,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
   voiceAckTimer.current=null;
  };
  const stop=()=>{
+  fillerGate.current=null;
   cancelVoiceAck();voiceYielding.current=false;
   voiceAckSent.current=false;voiceLastInterim.current="";setVoiceAckWord("");
   setCompletedPresentation(null);
@@ -81,7 +86,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
   const scenes=buildHudHudStoryboard(answer);
   if(!scenes.length)return;
   const base={sessionId:"guest-home",index:0};
-  const enabled=voiceOn;
+  const enabled=voiceOnRef.current;
   for(let i=startAt;i<scenes.length;i++){
    await unpause();
    if(run!==epoch.current||document.hidden)return;
@@ -170,6 +175,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
    setEndedRequestId(null);
    // Leave the final corrected phrase in Search while HudHud answers.
    onVoiceQuestion?.((topic||text).slice(0,900));
+   voiceSubmitPending.current=text;
    setVoiceRequest({text,topic:kind==="chat"?undefined:topic,
     id:++voiceSequence.current,origin:requestId,kind:kind==="chat"?"chat":"search"});
   },
@@ -262,6 +268,22 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
   const controller=new AbortController();
   let active=true;
   stop();setError("");setFreeLimitReached(false);setThinking(true);setWebData(null);
+  const intro=activeVoice&&voiceSubmitPending.current===q&&voiceOnRef.current&&!isPersonalChat
+   ?hudHudSearchAcknowledgement(q,"hudhud"):"";
+  voiceSubmitPending.current="";
+  if(intro){
+   const gate:{epoch:number;done:boolean;ready:(()=>void)|null}={epoch:epoch.current,done:false,ready:null};
+   fillerGate.current=gate;
+   const tts=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
+   void tts.play(intro).then(()=>{
+    if(fillerGate.current!==gate)return;
+    gate.done=true;
+    if(gate.ready){
+     fillerGate.current=null;
+     void tts.play(hudHudReadyCue()).then(gate.ready);
+    }
+   });
+  }
   const result=isPersonalChat?null:getPrefetchedMemberResults(shortQuery)||prefetchMemberResults(shortQuery);
   void result?.then(data=>{if(active&&data?.query.toLowerCase()===shortQuery.toLowerCase())setWebData(data)}).catch(()=>{});
   void (async()=>{
@@ -288,9 +310,27 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
     lastLine.current=next;
     pendingAssistantOffer.current=hudHudOfferedFollowup(q,answer,hudHudImageSubject(q,answer)||"");
     setLine(next);setFreeLimitReached(data.limitReached===true&&data.unlocked!==true);setThinking(false);
-    void play(next);
+    const present=()=>{void play(next)};
+    const gate=fillerGate.current;
+    if(gate&&gate.epoch===epoch.current){
+     gate.ready=present;
+     if(gate.done){
+      fillerGate.current=null;
+      const tts=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
+      void tts.play(hudHudReadyCue()).then(present);
+     }
+    }else present();
    }catch(e){
     if(!active||controller.signal.aborted)return;
+    const gate=fillerGate.current;
+    if(gate){
+     const failure=()=>{if(voiceOnRef.current){
+      const tts=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
+      void tts.play("I couldn't load that result yet. Please try again.");
+     }};
+     gate.ready=failure;
+     if(gate.done){fillerGate.current=null;failure();}
+    }
     setError(e instanceof Error?e.message:"HudHud is unavailable.");setThinking(false);
    }
   })();
@@ -298,7 +338,9 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
  // Each explicitly submitted query is one request, including a repeated
  // identical query. Typing only edits the pill and never sends a turn.
  },[requestId,activeVoice?.id]);
- useEffect(()=>{if(!voiceOn){cancelVoiceAck();voiceYielding.current=false;voiceAckSent.current=false;voiceLastInterim.current="";setVoiceAckWord("");player.current?.stop();setSpeaking(false);setPaused(false);pauseRef.current=false;resumeGate.current?.();resumeGate.current=null}},[voiceOn]);
+ useEffect(()=>{if(!voiceOn){
+   const pending=fillerGate.current;fillerGate.current=null;
+   cancelVoiceAck();voiceYielding.current=false;voiceAckSent.current=false;voiceLastInterim.current="";setVoiceAckWord("");player.current?.stop();pending?.ready?.();setSpeaking(false);setPaused(false);pauseRef.current=false;resumeGate.current?.();resumeGate.current=null}},[voiceOn]);
  useEffect(()=>{
   const prime=()=>{
    if(!voiceOn)return;

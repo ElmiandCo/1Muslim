@@ -24,6 +24,7 @@ import {hudHudMeaningfulInterim,hudHudListeningCue} from "../lib/hudhud-listenin
 import {hudHudSmartSpeechPlan} from "../lib/hudhud-smart-speech.mjs";
 import {hudHudVoiceLiveDraft,hudHudVoiceMergeRestart,hudHudVoiceSettledPlan} from "../lib/hudhud-voice-live-draft.mjs";
 import {hudHudVoiceSearchReview,hudHudSearchReviewPrompt,hudHudSearchPreferenceRead,hudHudSearchPreferenceRecord} from "../lib/hudhud-voice-search-review.mjs";
+import {hudHudSearchAcknowledgement,hudHudReadyCue,hudHudVoiceCommitDelay} from "../lib/hudhud-response-handoff.mjs";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import SearchFeatureRails from "./SearchFeatureRails";
@@ -220,6 +221,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  // Single current foreground voice destination, never a second TTS engine.
  const liveVoiceSubmit=useRef<(query:string,mode:"search"|"hudhud"|"chat",displayTopic?:string)=>void>(()=>{});
  const queuedVoiceTurn=useRef<{question:string;mode:"hudhud"|"chat"}|null>(null);
+ const committedVoiceRef=useRef(false);
+ const fillerGate=useRef<{token:number;done:boolean;ready:(()=>void)|null}|null>(null);
  const speechTranscribing=useRef(false);
  const dictationSilence=useRef<ReturnType<typeof setTimeout>|null>(null);
  const requestSequence=useRef(0);
@@ -621,6 +624,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   return()=>clearTimeout(timer);
  },[member?.id]);
  const runQuestion=(text:string,mode:"search"|"hudhud"|"chat",displayTopic="")=>{
+  const voiceCommitted=committedVoiceRef.current;
+  committedVoiceRef.current=false;
+  fillerGate.current=null; // A new voice turn supersedes an older filler.
   pendingVisualConfirmation.current=null;setVisualConfirmation("");setVisualConfirmationChar(-1);
   let original=text.trim().slice(0,1800);
   // One-turn answer to HudHud's last actual question: an affirmative runs
@@ -752,8 +758,25 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   }
   const shortQuery=displayTopic.trim().slice(0,90)||question;
   if(mode!=="chat")void prefetchMemberResults(shortQuery);
+  const token=++requestSequence.current;
   setRequest({query:shortQuery,voiceContext:displayTopic?question:undefined,
-   mode,token:++requestSequence.current});
+   mode,token});
+  // Research begins immediately. The existing TTS finishes its short cue
+  // even if the answer returns faster than this spoken acknowledgment.
+  const intro=voiceCommitted&&voiceOnRef.current&&!soundIntroGate.current
+   ?hudHudSearchAcknowledgement(question,mode):"";
+  if(intro){
+   const gate:{token:number;done:boolean;ready:(()=>void)|null}={token,done:false,ready:null};
+   say(intro,()=>{
+    if(fillerGate.current!==gate)return;
+    gate.done=true;
+    if(gate.ready){
+     fillerGate.current=null;
+     say(hudHudReadyCue(),gate.ready);
+    }
+   });
+   fillerGate.current=gate;
+  }
  };
  /** Pause/resume the real audio engine at its current sample or media time;
   * never restart the narration from the beginning for a normal card tap. */
@@ -938,15 +961,32 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   setClosingIllustration(null);setCardReply(line);
   setGalleryReplyImages(Array.isArray(line.images)?line.images:[]);
   // A single TTS/storyboard controls both the image and spoken words.
-  if(buildHudHudStoryboard(line).length)playHomeImageStory(line,index);
-  else{
-   homeImageReply.current=null;setHomeStoryboard(null);
-   if(voiceOnRef.current)say(answer);
-  }
+  const presentAnswer=()=>{
+   if(buildHudHudStoryboard(line).length)playHomeImageStory(line,index);
+   else{
+    homeImageReply.current=null;setHomeStoryboard(null);
+    if(voiceOnRef.current)say(answer);
+   }
+  };
+  const gate=fillerGate.current;
+  if(gate&&gate.token===request?.token){
+   gate.ready=presentAnswer;
+   if(gate.done){fillerGate.current=null;say(hudHudReadyCue(),presentAnswer);}
+  }else presentAnswer();
  };
  const onAnswerError=(error:string,question:string,access?:{freeLimitReached:boolean})=>{
   const exhausted=access?.freeLimitReached===true;
   const reason=error.trim()||"HudHud's explanation is unavailable right now.";
+  if(exhausted)fillerGate.current=null; // Preserve verified free-limit messaging.
+  const gate=fillerGate.current;
+  if(!exhausted&&gate&&gate.token===request?.token){
+   const announceFailure=()=>{if(voiceOnRef.current)say("I couldn't load that result just yet. Please try again.");};
+   gate.ready=announceFailure;
+   if(gate.done){fillerGate.current=null;announceFailure();}
+   setFreeLimitReached(exhausted);setAnswerFailure(exhausted?"":reason);
+   setThinking(false);setRevisionPending(false);
+   return;
+  }
   // A verified 100-turn exhaustion is a membership message; don't show
   // the generic retry error or narrate a provider failure over the offer.
   setFreeLimitReached(exhausted);
@@ -978,7 +1018,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   say(prompt,()=>setVisualConfirmationChar(prompt.length),
    (elapsed,duration)=>setVisualConfirmationChar(approximateStoryWordChar(prompt,elapsed,duration)));
  };
- liveVoiceSubmit.current=runQuestion;
+ liveVoiceSubmit.current=(query,mode,topic)=>{
+  committedVoiceRef.current=true;
+  runQuestion(query,mode,topic);
+ };
  const liveVoiceTopic=useRef("");
  liveVoiceTopic.current=presentationQuestion||request?.query||"";
  const startRecognition=(fromTap=false)=>{
@@ -1194,7 +1237,13 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     dictationSilence.current=setTimeout(()=>{
      if(recognition.current!==rec||snapshot===consumed)return;
      consumed=snapshot;finishRecognized();spoken="";
-    },Math.max(visualTurn?Math.max(1200,plan.silenceMs)+(allFinal?0:300):plan.silenceMs+(allFinal?0:500),hudHudAdaptiveSubmitPauseMs({words:spoken.match(/\S+/gu)?.length||0,corrections:/\b(?:actually|no wait|i mean|instead)\b/i.test(spoken)?1:0})));
+    },hudHudVoiceCommitDelay({confidence:plan.confidence,
+      autoSubmit:plan.autoSubmit,words:spoken.match(/\S+/gu)?.length||0,
+      corrected:/\b(?:actually|no wait|i mean|instead)\b/i.test(spoken),
+      baseMs:Math.max(visualTurn?Math.max(1200,plan.silenceMs)+(allFinal?0:300):
+       plan.silenceMs+(allFinal?0:500),
+       hudHudAdaptiveSubmitPauseMs({words:spoken.match(/\S+/gu)?.length||0,
+        corrections:/\b(?:actually|no wait|i mean|instead)\b/i.test(spoken)?1:0}))}));
    };
    rec.onerror=event=>{
     if(recognition.current!==rec)return;
@@ -1293,7 +1342,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    window.dispatchEvent(new CustomEvent("1muslim:media-audio-gesture",{detail:{source:"hudhud-member-speaker"}}));
   }
   voiceOnRef.current=next;setHudHudVoiceEnabled(next);setVoiceOn(next);
-  if(!next){stopAudio();setVoiceNeedsTap(false);setVoiceError(firstHudHudMuteNotice()?"HudHud voice is off. Tap the speaker to enable.":"");}
+  if(!next){
+   // Muting must never strand an already-fetched answer behind an inaudible cue.
+   const pending=fillerGate.current;fillerGate.current=null;
+   stopAudio();pending?.ready?.();
+   setVoiceNeedsTap(false);setVoiceError(firstHudHudMuteNotice()?"HudHud voice is off. Tap the speaker to enable.":"");
+  }
   else {setVoiceError("");if(lastSpokenText.current)window.setTimeout(()=>say(lastSpokenText.current),0)}
  };
  const toggleMic=()=>{

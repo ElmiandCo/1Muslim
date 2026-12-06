@@ -969,3 +969,11 @@
  .shcVoiceFloat[data-mic-bounce="true"]{animation:none!important;transform:none!important}
  .shcStack[data-user-speaking="true"] .shcLiveCaption{transition:none!important}
 }
+
+
+/* HudHud nanotech landing: one white media layer only; existing Search Home
+   remains owner of voice, search, pricing and live presentation. */
+.shcPhotoFloat>.shcNanoIdleLayer{position:absolute;inset:0;z-index:51;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:inherit;pointer-events:none;isolation:isolate;transition:background-color .7s ease}
+.shcPhotoFloat>.shcNanoIdleLayer .hnOrbStage{background:transparent;min-height:0;pointer-events:none}
+.shcPhotoFloat>.shcNanoIdleLayer .hnOrbField{width:auto;height:min(94%,470px);max-width:100%;aspect-ratio:1}
+@media(prefers-reduced-motion:reduce){.shcPhotoFloat>.shcNanoIdleLayer{transition:none}}
