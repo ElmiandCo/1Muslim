@@ -38,3 +38,11 @@
  .hldMedia>.hldCanvasPlaybackSignal::before{background:Canvas;border:2px solid CanvasText}
  .hldMedia>.hldCanvasPlaybackSignal{color:CanvasText}
 }
+
+/* The current numbered/bullet white-rise stays at the exact visual frame
+   during narration pause. Resume continues the same animation, not a reset.
+   The passive HudHud orb retains its own unrelated animation lifecycle. */
+.hldDeck[data-static-home-media="true"] .hldMedia[data-playback-paused="true"]
+ :is(.shcNumberedBeatWhite,.shcNumberedBeatWords){
+ animation-play-state:paused!important;
+}
