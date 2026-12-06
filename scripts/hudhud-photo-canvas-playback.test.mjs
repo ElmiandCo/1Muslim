@@ -1,0 +1,61 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+
+test("tapping the actual upper Home photo toggles the existing audio timeline, not the speaker preference",()=>{
+ const layer=read("app/components/HudHudLayeredPresentation.tsx");
+ assert.match(layer,/const canvasPlaybackAvailable=Boolean\(staticHomeMedia&&storyboard&&onPause/);
+ assert.match(layer,/!\["avatar","verse","qibla","map","video"\]\.includes\(mediaKind\)/);
+ assert.match(layer,/const toggleCanvasPlayback=\(\)=>/);
+ assert.match(layer,/onPause\?\.\(\); \/\/ audio and narrator timeline freeze immediately/);
+ assert.match(layer,/showCanvasTransportSignal\(wasPaused\?"play":"pause"\)/);
+ assert.match(layer,/if\(onPlayFrom\)\{/);
+ assert.match(layer,/onPlayFrom\(chosen\);showCanvasTransportSignal\("play"\)/);
+ assert.match(layer,/if\(toggleCanvasPlayback\(\)\)\{event\.stopPropagation\(\);return;\}/);
+ assert.doesNotMatch(layer,/onClick=\{event=>\{[\s\S]*?event\.stopPropagation\(\);onSpeakerToggle\(\);return;/);
+ assert.match(layer,/canvasInteractiveTarget\(event\.target\)\|\|ignoreSwipeTap\.current/);
+ assert.match(layer,/canvasPlaybackAvailable&&\(event\.key==="Enter"\|\|event\.key===" "\)/);
+});
+test("pause is immediate; on-photo visual feedback fades out smoothly within one second",()=>{
+ const layer=read("app/components/HudHudLayeredPresentation.tsx");
+ const css=read("app/components/hudhud-photo-canvas-playback.css");
+ assert.match(layer,/showCanvasTransportSignal\(signal:"pause"\|"play"\)/);
+ assert.match(layer,/\},950\)/);
+ assert.match(css,/@keyframes hldCanvasPlaybackSignal/);
+ assert.match(css,/animation:hldCanvasPlaybackSignal 950ms/);
+ assert.match(css,/pointer-events:none/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+ assert.match(css,/\.shcNumberedBeatWhite,\.shcNumberedBeatWords/);
+ assert.match(css,/animation-play-state:paused!important/);
+ assert.doesNotMatch(css,/hudV2Orb|shcPresentationOrb|transform.*shcRestoredCommandDock/);
+});
+test("member and guest voices pause their existing audio transport and resume at the same clock",()=>{
+ const member=read("app/search/SearchMemberHome.tsx");
+ const guest=read("app/search/SearchGuestHudHudHome.tsx");
+ const player=read("app/lib/hudhud-ai-voice-player.ts");
+ assert.match(member,/if\(storyPausedRef\.current\)\{/);
+ assert.match(member,/void voicePlayer\.current\?\.resume\(\)/);
+ assert.match(member,/voicePlayer\.current\?\.pause\(\)/);
+ assert.match(member,/onPause=\{toggleHomeStory\} playbackPaused=\{storyPaused\}/);
+ assert.match(guest,/const toggle=\(\)=>\{/);
+ assert.match(guest,/if\(pauseRef\.current\)\{/);
+ assert.match(guest,/void player\.current\?\.resume\(\)/);
+ assert.match(guest,/player\.current\?\.pause\(\)/);
+ assert.match(guest,/await holdScene\(storySceneHoldMs\(scene\)\)/);
+ assert.match(player,/function pause\(\)/);
+ assert.match(player,/function resume\(\)/);
+ assert.match(player,/context\.suspend\(\)/);
+ assert.match(player,/context\.resume\(\)/);
+});
+test("TypeX line animation and word-expiry clock freeze while top photo is paused",()=>{
+ const stack=read("app/search/SearchHudHudCardStack.tsx");
+ const style=read("app/search/hudhud-spoken-full-lines.css");
+ assert.match(stack,/data-playback-paused=\{playbackPaused\?"true":"false"\}/);
+ assert.match(stack,/const captionPauseClock=useRef\(\{pausedAt:0,totalPaused:0\}\)/);
+ assert.match(stack,/const captionNow=\(heldClock\.pausedAt\|\|rawCaptionNow\)-heldClock\.totalPaused/);
+ assert.match(stack,/captionLineBirths\.current,captionNow,3,6200/);
+ assert.match(style,/\.shcStableRoot\[data-playback-paused="true"\]/);
+ assert.match(style,/animation-play-state:paused!important/);
+ assert.doesNotMatch(style,/\.hudV2Orb/);
+});
