@@ -105,8 +105,8 @@ export default function HudHudNanoOrb({
    }
    const dt=Math.min(40,Math.max(0,now-last));last=now;
    const state=props.current;
-   const freshWords=state.userSpeaking&&
-    (state.transcript.trim()?now-textChangedAt.current<500:true);
+   const freshWords=state.userSpeaking&&Boolean(state.transcript.trim())&&
+    now-textChangedAt.current<500;
    // A paused transcript is no longer a speaking turn after 500 ms.
    // This visual clock NEVER delays the search request or speech playback.
    const bird=freshWords&&!state.processing;
