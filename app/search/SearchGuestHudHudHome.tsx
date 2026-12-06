@@ -160,7 +160,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
   },
   priorQuestion:activeQuestion,
   followupExpected:Boolean(pendingAssistantOffer.current),
-  onPreview:topic=>{if(topic)onVoiceQuestion?.(topic)},
+  onPreview:topic=>{onVoiceQuestion?.(topic)},
   onQuestion:(text,kind,topic)=>{
    cancelVoiceAck();voiceYielding.current=false;voiceAckSent.current=false;voiceLastInterim.current="";setVoiceAckWord("");
    setVisualConfirmation("");setVisualConfirmationChar(-1);

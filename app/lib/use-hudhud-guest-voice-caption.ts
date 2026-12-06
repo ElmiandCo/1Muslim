@@ -9,6 +9,7 @@ import {hudHudVoiceCommitPending} from "./hudhud-voice-turn";
 import {hudHudAdaptiveSubmitPauseMs} from "./hudhud-natural-voice-guidance";
 
 import {hudHudVoiceLiveDraft,hudHudVoiceMergeRestart,hudHudVoiceSettledPlan} from "./hudhud-voice-live-draft.mjs";
+import {hudHudVoiceSearchReview,hudHudSearchReviewPrompt} from "./hudhud-voice-search-review.mjs";
 import {hudHudGuestCleanCaption} from "./hudhud-guest-voice-caption";
 import {hudHudChoiceReply} from "./hudhud-offered-followup.mjs";
 import {hudHudVisualConfirmationProposal,hudHudVisualConfirmationFollowup,type HudHudPendingVisual} from "./hudhud-visual-confirmation";
@@ -49,6 +50,10 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
  const wanted=useRef(false);
  const submitted=useRef("");
  const pendingVisual=useRef<HudHudPendingVisual|null>(null);
+ // Guest confirmation habits stay ephemeral in this visit. Never save the
+ // transcript, audio, or a guest identity to browser storage.
+ const pendingSearch=useRef("");
+ const searchHabit=useRef({confirmations:0,declines:0});
  const unfinishedVoice=useRef("");
  const lastQuiet=useRef<{text:string;at:number}>({text:"",at:0});
  const hide=useRef<ReturnType<typeof setTimeout>|null>(null);
@@ -64,7 +69,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
  };
  const stopListening=useCallback(()=>{
   wanted.current=false;
-  pendingVisual.current=null;callbacks.current.onVisualPrompt?.("");
+  pendingVisual.current=null;pendingSearch.current="";callbacks.current.onVisualPrompt?.("");
   if(retry.current)clearTimeout(retry.current);
   retry.current=null;
   clearSubmit();unfinishedVoice.current="";
@@ -125,7 +130,10 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
     callbacks.current.onInterim?.(full);
     // The corrected words appear in the original search field immediately,
     // never as a second recorder or an early AI network request.
-    callbacks.current.onPreview?.(hudHudVoiceLiveDraft(full));
+    if(pendingSearch.current&&/^\\s*(?:no|nope|nah|not that)\\b/i.test(full))callbacks.current.onPreview?.("");
+    else if(pendingSearch.current&&/^(?:yes|yeah|yep|correct|okay|ok|sure|go ahead|submit|click)/i.test(full))
+     callbacks.current.onPreview?.(pendingSearch.current);
+    else callbacks.current.onPreview?.(hudHudVoiceLiveDraft(full));
     clearSubmit();
     const switchTo=hudHudLanguageCommand(fresh);
     if(switchTo&&finals.join(" ").trim()===raw){
@@ -140,6 +148,37 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
     const now=Date.now();
     // "Submit this" commits only an uncommitted review draft in memory.
     // It never replays a prior completed query or searches those words.
+    const searchReview=hudHudVoiceSearchReview(full,pendingSearch.current,searchHabit.current);
+    if(searchReview.kind!=="pass"){
+     pending=null;
+     const snapshot=raw,stable=finals.join(" ").trim()===raw;
+     submit.current=setTimeout(()=>{
+      if(!wanted.current||document.hidden||consumed===snapshot)return;
+      consumed=snapshot;unfinishedVoice.current="";
+      setCaption(old=>({...old,visible:false}));
+      if(searchReview.kind==="clear"){
+       pendingSearch.current="";searchHabit.current.declines=Math.min(20,searchHabit.current.declines+1);
+       callbacks.current.onPreview?.("");
+       callbacks.current.onVisualPrompt?.("Okay, cleared. What would you like to search for instead?");
+       return;
+      }
+      if(searchReview.kind==="confirm"){
+       pendingSearch.current=searchReview.query;
+       callbacks.current.onPreview?.(searchReview.query);
+       callbacks.current.onVisualPrompt?.(hudHudSearchReviewPrompt(searchReview.query));
+       return;
+      }
+      if(searchReview.kind==="submit"){
+       if(searchReview.confirmed)searchHabit.current.confirmations=Math.min(20,searchHabit.current.confirmations+1);
+       pendingSearch.current="";callbacks.current.onVisualPrompt?.("");
+       callbacks.current.onQuestion(searchReview.query,"search",searchReview.query);
+      }
+     },Math.max(1100,stable?1300:1650));
+     return;
+    }
+    if(searchReview.dismissPending){
+     pendingSearch.current="";callbacks.current.onVisualPrompt?.("");
+    }
     const confirmed=hudHudVoiceCommitPending(fresh,pending?.query||"");
     if(confirmed){
      pending={snapshot:raw,query:confirmed,topic:confirmed,kind:"search"};

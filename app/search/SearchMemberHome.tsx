@@ -23,6 +23,7 @@ import {hudHudVoiceFloorAction,hudHudAdaptiveSubmitPauseMs,hudHudSpokenSentenceE
 import {hudHudMeaningfulInterim,hudHudListeningCue} from "../lib/hudhud-listening-yield";
 import {hudHudSmartSpeechPlan} from "../lib/hudhud-smart-speech.mjs";
 import {hudHudVoiceLiveDraft,hudHudVoiceMergeRestart,hudHudVoiceSettledPlan} from "../lib/hudhud-voice-live-draft.mjs";
+import {hudHudVoiceSearchReview,hudHudSearchReviewPrompt,hudHudSearchPreferenceRead,hudHudSearchPreferenceRecord} from "../lib/hudhud-voice-search-review.mjs";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import SearchFeatureRails from "./SearchFeatureRails";
@@ -99,6 +100,16 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  },[member?.id]);
  const [night,setNight]=useState(false);
  const [search,setSearch]=useState("");
+ // Each signed-in member teaches HudHud whether they prefer quick automatic
+ // searches or a confirmation first. Store only small habit counters, not text.
+ const pendingSearchReview=useRef("");
+ const searchHabit=useRef({confirmations:0,declines:0});
+ useEffect(()=>{
+  searchHabit.current=hudHudSearchPreferenceRead(window.localStorage,member?.id||"");
+ },[member?.id]);
+ const noteSearchChoice=(choice:"confirm"|"decline")=>{
+  searchHabit.current=hudHudSearchPreferenceRecord(window.localStorage,member?.id||"",choice);
+ };
  const [composerHeight,setComposerHeight]=useState(40);
  const [submitPulse,setSubmitPulse]=useState(false);
  const submitPulseTimer=useRef<number|null>(null);
@@ -1024,6 +1035,39 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       setSearch("");return;
      }
     }
+    // A compact recognized subject is an actionable Search suggestion, not
+    // a dead-end in the pill. The existing green-arrow request path owns send.
+    // While uncertain, ask once; a yes submits and a no clears immediately.
+    const review=hudHudVoiceSearchReview(raw,pendingSearchReview.current,searchHabit.current);
+    if(review.kind==="clear"){
+     pendingSearchReview.current="";unfinishedVoice.current="";
+     setLiveTranscript("");speechTranscribing.current=false;setSearch("");
+     setVisualConfirmation("");setVisualConfirmationChar(-1);
+     noteSearchChoice("decline");showVisualConfirmation("Okay, cleared. What should I search for instead?");
+     return;
+    }
+    if(review.kind==="confirm"){
+     pendingSearchReview.current=review.query;unfinishedVoice.current="";
+     setLiveTranscript("");speechTranscribing.current=false;
+     rememberHeard(raw,"voice");setSearch(review.query);
+     showVisualConfirmation(hudHudSearchReviewPrompt(review.query));
+     return;
+    }
+    if(review.kind==="submit"){
+     const query=review.query;
+     if(review.confirmed)noteSearchChoice("confirm");
+     pendingSearchReview.current="";unfinishedVoice.current="";
+     setVisualConfirmation("");setVisualConfirmationChar(-1);
+     setLiveTranscript("");speechTranscribing.current=false;
+     rememberHeard(raw,"voice");setSearch(hudHudVoiceLiveDraft(query));
+     triggerSubmitPulse();
+     window.setTimeout(()=>liveVoiceSubmit.current(query,"hudhud"),80);
+     return;
+    }
+    if(review.dismissPending){
+     pendingSearchReview.current="";
+     setVisualConfirmation("");setVisualConfirmationChar(-1);
+    }
     // Reply words are commands ONLY while an actual assistant offer is pending.
     // Interpret them from completed speech rather than a topic-only planner.
     if(pendingAssistantOffer.current&&hudHudChoiceReply(raw)){
@@ -1083,7 +1127,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     if(!snapshot)return;
     unfinishedVoice.current=snapshot;
     const plan=hudHudVoiceSettledPlan(snapshot);
-    if(!plan.autoSubmit&&!(pendingAssistantOffer.current&&hudHudChoiceReply(snapshot)))return;
+    const review=hudHudVoiceSearchReview(snapshot,pendingSearchReview.current,searchHabit.current);
+    if(!plan.autoSubmit&&review.kind==="pass"&&!(pendingAssistantOffer.current&&hudHudChoiceReply(snapshot)))return;
     if(dictationSilence.current)clearTimeout(dictationSilence.current);
     dictationSilence.current=setTimeout(()=>{
      if(document.hidden||unfinishedVoice.current!==snapshot)return;
@@ -1113,7 +1158,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     // Render the actual corrected words in the existing expanding Search pill.
     // No network request happens here; silence/intent still controls commit.
     const correctedPreview=hudHudVoiceLiveDraft(smartInterim.context||spoken);
-    setSearch(correctedPreview);
+    if(pendingSearchReview.current&&/^\\s*(?:no|nope|nah|not that)\\b/i.test(spoken))setSearch("");
+    else if(pendingSearchReview.current&&/^(?:yes|yeah|yep|correct|okay|ok|sure|go ahead|submit|click)/i.test(spoken))
+     setSearch(pendingSearchReview.current);
+    else setSearch(correctedPreview);
     if(allFinal&&hudHudLanguageCommand(spoken)){consumed=total;finishRecognized();spoken="";return;}
     const decision=hudHudSpeechDecision(normalizeSpokenHudHudQuestion(fresh));
     const explicitPending=hudHudVoiceCommitPending(fresh,pendingRecognizedDraft);
@@ -1134,14 +1182,15 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     }
     const visualTurn=Boolean(pendingVisualConfirmation.current)||Boolean(hudHudVisualConfirmationProposal(spoken));
     const offerTurn=Boolean(pendingAssistantOffer.current&&hudHudChoiceReply(spoken));
-     if(decision.kind==="idle"&&!visualTurn&&!offerTurn&&!hudHudVoiceSettledPlan(spoken).autoSubmit)return;
+    const searchReviewTurn=hudHudVoiceSearchReview(spoken,pendingSearchReview.current,searchHabit.current).kind!=="pass";
+     if(decision.kind==="idle"&&!visualTurn&&!offerTurn&&!searchReviewTurn&&!hudHudVoiceSettledPlan(spoken).autoSubmit)return;
      // Do not speak filler while the person is formulating a long request.
     // Listening and topic classification are silent, including the intro.
     // Final speech recognition often means a clause, not the whole thought.
     // There is no rec.stop(): the next utterance reuses the same session.
     const snapshot=total;
     const plan=hudHudVoiceSettledPlan(spoken);
-    if(!plan.autoSubmit&&!visualTurn&&!offerTurn)return; // Except a reply to HudHud’s explicit question.
+    if(!plan.autoSubmit&&!visualTurn&&!offerTurn&&!searchReviewTurn)return; // Search suggestions and yes/no also need the normal silence boundary.
     dictationSilence.current=setTimeout(()=>{
      if(recognition.current!==rec||snapshot===consumed)return;
      consumed=snapshot;finishRecognized();spoken="";
@@ -1297,6 +1346,31 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    }
    const step=hudHudVoiceSlideStep(utterance||words);
    if(step!==null){moveHomeSlide(step);setSearch("");return}
+   // Barge-in uses the same yes/no Search confirmation as ordinary speech.
+   const searchReview=hudHudVoiceSearchReview(utterance||words,pendingSearchReview.current,searchHabit.current);
+   if(searchReview.kind==="clear"){
+    pendingSearchReview.current="";noteSearchChoice("decline");
+    stopAudio();setSearch("");setVisualConfirmation("");setVisualConfirmationChar(-1);
+    showVisualConfirmation("Okay, cleared. What should I search for instead?");
+    return;
+   }
+   if(searchReview.kind==="confirm"){
+    pendingSearchReview.current=searchReview.query;
+    stopAudio();setSearch(searchReview.query);
+    showVisualConfirmation(hudHudSearchReviewPrompt(searchReview.query));
+    return;
+   }
+   if(searchReview.kind==="submit"){
+    if(searchReview.confirmed)noteSearchChoice("confirm");
+    pendingSearchReview.current="";
+    stopAudio();setVisualConfirmation("");setVisualConfirmationChar(-1);
+    setSearch(hudHudVoiceLiveDraft(searchReview.query));
+    triggerSubmitPulse();runQuestion(searchReview.query,"hudhud");
+    return;
+   }
+   if(searchReview.dismissPending){
+    pendingSearchReview.current="";setVisualConfirmation("");setVisualConfirmationChar(-1);
+   }
    if(pendingVisualConfirmation.current){
      const resolved=hudHudVisualConfirmationFollowup(pendingVisualConfirmation.current,utterance||words);
      if(resolved.kind==="await")return;
@@ -1329,6 +1403,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const submit=(e:FormEvent<HTMLFormElement>)=>{
   e.preventDefault();
   if(!search.trim()||thinking)return;
+  // A deliberate green-arrow tap also teaches the preferred Search behavior.
+  if(pendingSearchReview.current){
+   if(search.trim()===pendingSearchReview.current)noteSearchChoice("confirm");
+   pendingSearchReview.current="";
+   setVisualConfirmation("");setVisualConfirmationChar(-1);
+  }
   triggerSubmitPulse();runQuestion(search,"search");
  };
  const awaitingConfirmation=Boolean(hudHudBriefChoice(search));

@@ -106,6 +106,8 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
     onLostPointerCapture={pointerCancel} onKeyDown={keyDown}>
     <span className="shcSpeechShelfGripLine" aria-hidden="true"/>
    </div>
-   {children}
+   {/* Do not merely clip the chat with CSS: remove its entire DOM while
+        closed. Browser ASR and streaming React renders cannot expose it. */}
+   {mode==="hidden"?null:children}
   </section>;
 }

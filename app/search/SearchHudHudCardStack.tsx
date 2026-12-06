@@ -1031,6 +1031,9 @@ export default function SearchHudHudCardStack({
   Boolean(interimWords&&!commandCenter)||
   Boolean(speechEchoVisible&&retainedUserWords&&!speaking&&!storyboard?.playing);
  const currentSpeakerLabel=userOwnsSpeechStage?"You":commandCenter?"HudHud":"Explore memberships";
+ // The voice identity/visualizer is only visible during actual spoken activity.
+ // A silent mic alone must not leave a permanent HudHud voice tag onscreen.
+ const voiceIndicatorActive=Boolean(interimWords||speaking);
  // Interim ASR is never a new chat bubble. Only a complete recognized turn
  // may enter the history shelf, quietly, without revealing that shelf.
  useEffect(()=>{
@@ -1408,9 +1411,9 @@ export default function SearchHudHudCardStack({
       }
      }}>
      {allowCardDrag&&<button {...drag.gripProps("text")}><span aria-hidden="true">⠿</span></button>}
-     <div className="shcVoiceHeading">
+     <div className="shcVoiceHeading" data-voice-active={voiceIndicatorActive?"true":"false"}>
        <span className="shcBars" aria-hidden="true"><i/><i/><i/><i/><i/></span>
-       <span key={currentSpeakerLabel} className={commandCenter?"shcSpeakerTurnStatus":undefined}>{currentSpeakerLabel}</span>
+       <span key={currentSpeakerLabel} aria-hidden={!voiceIndicatorActive} className={commandCenter?"shcSpeakerTurnStatus":undefined}>{currentSpeakerLabel}</span>
        {hasReply&&onPause&&onPlayFrom&&<button type="button" className="shcNarrationControl"
         aria-label={playbackPaused?"Resume HudHud speaking":storyboard?.playing?"Pause HudHud speaking":"Play HudHud from this passage"}
         title={playbackPaused?"Resume":storyboard?.playing?"Pause":"Play"}

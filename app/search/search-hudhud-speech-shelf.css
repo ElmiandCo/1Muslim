@@ -403,3 +403,22 @@
   color:CanvasText!important;
  }
 }
+
+/* Voice identity is a transient speaking indicator, never a permanent label.
+ * Fade the waveform and name only, leaving narration controls and geometry.
+ */
+.shcRestoredCommandDock .shcVoiceHeading>.shcBars,
+.shcRestoredCommandDock .shcVoiceHeading>.shcSpeakerTurnStatus{
+ transition:opacity .35s ease!important;
+}
+.shcRestoredCommandDock .shcVoiceHeading[data-voice-active="false"]>.shcBars,
+.shcRestoredCommandDock .shcVoiceHeading[data-voice-active="false"]>.shcSpeakerTurnStatus{
+ opacity:0!important;visibility:hidden!important;
+ pointer-events:none!important;
+}
+@media(prefers-reduced-motion:reduce){
+ .shcRestoredCommandDock .shcVoiceHeading>.shcBars,
+ .shcRestoredCommandDock .shcVoiceHeading>.shcSpeakerTurnStatus{
+  transition:none!important;
+ }
+}
