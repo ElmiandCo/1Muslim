@@ -12,6 +12,7 @@ type Props={
  magneticField:React.MutableRefObject<{x:number;y:number}>;
  birdRef:React.RefObject<HTMLImageElement|null>;
  onReady:()=>void;
+ onUnavailable?:()=>void;
 };
 const clamp01=(x:number)=>Math.max(0,Math.min(1,x));
 const fract=(x:number)=>x-Math.floor(x);
@@ -30,9 +31,10 @@ function birdTarget(i:number):[number,number,number]{
  * and NO opaque midnight-blue sphere, wires or hard orbit rings.
  * Real 3D geometry and a low-power 2D fallback share the same art direction.
  */
-export default function HudHudNanoWebGL({activity,textChangedAt,magneticField,birdRef,onReady}:Props){
+export default function HudHudNanoWebGL({activity,textChangedAt,magneticField,birdRef,onReady,onUnavailable}:Props){
  const canvasRef=useRef<HTMLCanvasElement>(null);
  const ready=useRef(onReady);ready.current=onReady;
+ const unavailable=useRef(onUnavailable);unavailable.current=onUnavailable;
  useEffect(()=>{
   const canvas=canvasRef.current;
   if(!canvas||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
@@ -189,7 +191,10 @@ export default function HudHudNanoWebGL({activity,textChangedAt,magneticField,bi
    };
    const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(resize):null;
    observer?.observe(canvas);resize();
-   const contextLost=(event:Event)=>{event.preventDefault();lost=true;cancelAnimationFrame(frame)};
+   const contextLost=(event:Event)=>{
+    event.preventDefault();lost=true;cancelAnimationFrame(frame);
+    canvas.style.opacity="0";unavailable.current?.();
+   };
    canvas.addEventListener("webglcontextlost",contextLost);
    clean=()=>{
     cancelAnimationFrame(frame);observer?.disconnect();
