@@ -12,6 +12,7 @@ import {hudHudMessengerCaptionWords} from "../lib/hudhud-messenger-caption-trail
 import {hudHudMessengerSpokenWords} from "../lib/hudhud-messenger-spoken-words";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import HudHudMessengerComposer from "./HudHudMessengerComposer";
+import {hudHudTapClick} from "../lib/hudhud-tap-click.mjs";
 import HudHudTapStateIcon from "./HudHudTapStateIcon";
 import HudHudSpeechShelf from "./HudHudSpeechShelf";
 import HudHudInCardGame from "./HudHudInCardGame";
@@ -225,23 +226,6 @@ export default function SearchHudHudCardStack({
  const [micBounce,setMicBounce]=useState(false);
  const micBounceTimer=useRef<number|null>(null);
  useEffect(()=>()=>{if(micBounceTimer.current!==null)window.clearTimeout(micBounceTimer.current)},[]);
- const playMicClick=()=>{
-  // A soft 35ms tactile click happens ONLY on deliberate interaction.
-  // No downloaded sound, background music or permission-independent audio.
-  if(!speakerOn||typeof window==="undefined"||!window.AudioContext)return;
-  try{
-   const context=new AudioContext();
-   const oscillator=context.createOscillator(),gain=context.createGain();
-   oscillator.type="triangle";oscillator.frequency.setValueAtTime(380,context.currentTime);
-   oscillator.frequency.exponentialRampToValueAtTime(175,context.currentTime+.037);
-   gain.gain.setValueAtTime(.0001,context.currentTime);
-   gain.gain.exponentialRampToValueAtTime(.018,context.currentTime+.004);
-   gain.gain.exponentialRampToValueAtTime(.0001,context.currentTime+.039);
-   oscillator.connect(gain);gain.connect(context.destination);
-   oscillator.start();oscillator.stop(context.currentTime+.042);
-   oscillator.onended=()=>{void context.close().catch(()=>{})};
-  }catch{/* The microphone must function even when WebAudio is blocked. */}
- };
  const pulseMicCanvas=()=>{
   if(micBounceTimer.current!==null)window.clearTimeout(micBounceTimer.current);
   setMicBounce(false);
@@ -257,7 +241,7 @@ export default function SearchHudHudCardStack({
    (onMessengerMicrophone||onCommandCenterTap);
   if(!action)return;
   firstCanvasTap.current=false;
-  pulseMicCanvas();playMicClick();
+  pulseMicCanvas();hudHudTapClick(speakerOn);
   // A tap inside the Command Center is a SAFE re-arm, not a toggle-off.
   // The mic's explicit pause/off control still turns recognition off.
   expectedMicState.current=true;
