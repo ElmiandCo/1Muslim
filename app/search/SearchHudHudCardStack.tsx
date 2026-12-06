@@ -217,6 +217,12 @@ export default function SearchHudHudCardStack({
   setGameTrialPrompt(true);
   exitRequestedGame();
  };
+ // The optional post-game invitation gently disappears if not tapped.
+ useEffect(()=>{
+  if(!gameTrialPrompt)return;
+  const timer=window.setTimeout(()=>setGameTrialPrompt(false),9_000);
+  return()=>window.clearTimeout(timer);
+ },[gameTrialPrompt]);
  const hearGameInvitation=()=>{
   // Route the opt-in tap through the EXISTING HudHud response/voice path.
   // Never create a parallel browser speech engine or enable microphone.
