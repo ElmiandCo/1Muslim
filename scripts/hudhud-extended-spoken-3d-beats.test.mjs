@@ -49,8 +49,13 @@ test("Source-accurate 3D point appears on upper photo with diagonal 3.8s white a
 test("No stock 'no matching image' text; quiet layered orb persists and fades on source arrival",()=>{
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const comp=read("app/search/HudHudNumberedBeat.tsx");
+ const layer=read("app/components/HudHudLayeredPresentation.tsx");
  const css=read("app/search/hudhud-extended-spoken-3d-beats.css");
  assert.doesNotMatch(card,/<span>No matching source image available<\/span>/);
+ assert.doesNotMatch(layer,/<span>No matching source image available<\/span>/);
+ assert.match(layer,/HudHudPresentationOrb visible=\{Boolean\(alwaysVisualStage&&mediaKind==="none"\)\}/);
+ assert.match(layer,/HudHudNumberedBeat key=\{chosen\+":"\+spokenBeat.order\}/);
+ assert.match(css,/:is\(\.shcPhotoFloat,\.hldMedia\) \.shcNumberedBeatWords/);
  assert.match(card,/HudHudPresentationOrb visible=\{Boolean\(hasReply&&!imageUrl&&!pillarCard&&!selectedGallery\.length/);
  assert.match(comp,/hudV2Sphere/);
  assert.match(comp,/hudV2OrbitSwarm/);
