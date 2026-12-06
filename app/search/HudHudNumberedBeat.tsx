@@ -1,5 +1,5 @@
 "use client";
-import type {ReactNode} from "react";
+import type {CSSProperties} from "react";
 import "../components/hudhud-orb.css";
 import type {HudHudSpokenListCue} from "../lib/hudhud-spoken-list-cue.mjs";
 
@@ -13,7 +13,7 @@ export function HudHudPresentationOrb({visible}:{visible:boolean}){
    <span className="hudV2MagneticField"/>
    <span className="hudV2Sphere"><i className="hudV2Layer hudV2LayerA"/><i className="hudV2Layer hudV2LayerB"/><i className="hudV2Layer hudV2LayerC"/><i className="hudV2Core"/><i className="hudV2Highlight"/><i className="hudV2Noise"/></span>
    <span className="hudV2OrbitSwarm"><i className="hudV2OrbitNear"/><i className="hudV2OrbitFar"/><i className="hudV2Satellite hudV2SatelliteA"/><i className="hudV2Satellite hudV2SatelliteB"/><i className="hudV2Satellite hudV2SatelliteC"/></span>
-   <span className="hudV2Particles">{Array.from({length:9},(_,i)=><i key={i} style={{"--i":i} as React.CSSProperties}/>)}</span>
+   <span className="hudV2Particles">{Array.from({length:9},(_,i)=><i key={i} style={{"--i":i} as CSSProperties}/>)}</span>
   </div>
  </div>;
 }
