@@ -62,6 +62,7 @@ jobs:
           scripts/hudhud-game-calm-session.test.mjs
           scripts/hudhud-living-orb-helix.test.mjs
           scripts/hudhud-calm-home-20261205.test.mjs
+          scripts/hudhud-curated-muslim-photos.test.mjs
       - name: TypeScript validation
         run: npx tsc --noEmit
       - name: Production build
