@@ -30,6 +30,25 @@ test("narrated explanation preserves causal middle points in original source ord
  assert.ok(scenes.some(scene=>scene.narration.includes("additional background")),"spoken overview retains connecting details");
 });
 
+test("English, Arabic and one-letter numbered speech each receive exact narration slides",()=>{
+ for(const source of [
+  "1. Dr. Jane studies cells\\n2. Prof. Ahmed shares findings",
+  "١. الخطوة الأولى\\n٢. الخطوة الثانية",
+  "1. X",
+ ]){
+  const passages=planHudHudSpokenPassages(source);
+  const expected=source.split("\\n");
+  assert.deepEqual(passages.map(item=>item.text),expected);
+  const scenes=buildHudHudStoryboard({role:"assistant",content:source});
+  const narrated=scenes.filter(item=>item.kind==="passage");
+  assert.equal(narrated.length,expected.length);
+  for(let i=0;i<narrated.length;i++){
+   assert.equal(narrated[i].narration,expected[i]);
+   assert.equal(source.slice(narrated[i].range.start,narrated[i].range.end),expected[i]);
+  }
+ }
+});
+
 test("brief answers remain their existing large concise single-slide replies",()=>{
  const scene=buildHudHudStoryboard({role:"assistant",content:"Salaam! How may I help you today?"});
  assert.deepEqual(scene.map(s=>s.kind),["answer"]);
