@@ -31,3 +31,19 @@ test("celebration description matches actual behavior and removes visual clutter
  assert.match(preview,/No dark planet or sharp orbit wires/);
  assert.match(preview,/reactions=\{\[\]\}/);
 });
+
+
+test("Home idle pearl orb has NO white rectangular backing or border",()=>{
+ const stage=read("app/search/SearchHudHudCardStack.tsx");
+ const media=read("app/search/search-hudhud-cards.css");
+ assert.match(stage,/data-nano-transparent=\{/);
+ assert.match(stage,/backgroundColor:"transparent"/);
+ assert.match(media,/\.shcPhotoFloat\[data-nano-transparent="true"\]\{/);
+ assert.match(media,/background:none!important/);
+ assert.match(media,/box-shadow:none!important/);
+ assert.match(media,/\.hnOrbStage,/);
+ assert.match(media,/\.hnOrbField::before\{/);
+ // Explicit color request and answer media keep their own existing surfaces.
+ assert.match(stage,/!hasReply&&!heldColorCue&&!directionMode/);
+ assert.match(media,/not\(\.shcNanoIdleLayer\)/);
+});
