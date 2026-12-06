@@ -53,7 +53,8 @@ test("member's interim words appear IN the Command Center without a second bubbl
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/search/search-hudhud-cards.css");
  assert.match(home,/liveTranscript=\{liveTranscript\} heardText=\{heardTurns\[0\]\?\.text\|\|""\}/);
- assert.match(home,/onCommandCenterTap=\{\(\)=>\{/);
+ assert.match(home,/onCommandCenterTap=\{ensureMicListening\}/);
+ assert.match(home,/const ensureMicListening=\(\)=>\{/);
  assert.match(card,/liveTranscript\?:string/);
  assert.match(card,/const interimWords=liveTranscript\.trim\(\)/);
  assert.match(card,/const showInlineVoice=/);
