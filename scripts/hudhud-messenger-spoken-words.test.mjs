@@ -61,7 +61,9 @@ test("Home photo controls speaker, blank panel toggles mic, and blue You caption
  assert.match(card,/Microphone not active\. Check browser permission/);
  assert.match(card,/onMicrophone=\{\(\)=>togglePanelMicrophone\(false\)\}/);
  assert.match(card,/onSpeakerToggle=\{onSpeakerToggle\|\|editorial\?togglePhotoSpeaker:undefined\}/);
- assert.match(layer,/staticHomeMedia&&mediaKind==="photo"&&onSpeakerToggle/);
+ // Photo canvas now pauses/resumes the existing spoken presentation.
+ assert.match(layer,/const canvasPlaybackAvailable=Boolean\(staticHomeMedia&&storyboard&&onPause/);
+ assert.match(layer,/if\(toggleCanvasPlayback\(\)\)\{event\.stopPropagation\(\);return;\}/);
  assert.match(css,/\.shcMicTypewriterNotice>span/);
  assert.match(css,/shcMicTypeMessage/);
  assert.match(css,/\.shcInlineSpeechLabel/);
