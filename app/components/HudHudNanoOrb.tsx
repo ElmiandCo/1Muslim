@@ -56,6 +56,7 @@ export default function HudHudNanoOrb({
  const birdRef=useRef<HTMLImageElement>(null);
  const fieldRef=useRef<HTMLDivElement>(null);
  const stageRef=useRef<HTMLDivElement>(null);
+ const userSoundActive=useRef(false);
  const motion=useRef<HudHudOrbMotion>({mode:"idle",user:0,hud:0,morph:0,processing:0});
  const props=useRef({listening,userSpeaking,transcript,soundLevel,speaking,processing,hasSearchText});
  const wakeAt=useRef(0);
@@ -84,6 +85,18 @@ export default function HudHudNanoOrb({
    previous.processing!==processing||previous.hasSearchText!==hasSearchText)wakeAt.current=now;
  },[listening,userSpeaking,transcript,soundLevel,speaking,processing,hasSearchText]);
  useEffect(()=>{
+  // Web Speech supplies actual speech start/stop without a second microphone.
+  // Browser engines that omit these events still get word-cadence animation.
+  const begin=()=>{userSoundActive.current=true};
+  const finish=()=>{userSoundActive.current=false};
+  window.addEventListener("1muslim:hudhud:user-sound-start",begin);
+  window.addEventListener("1muslim:hudhud:user-sound-end",finish);
+  return()=>{
+   window.removeEventListener("1muslim:hudhud:user-sound-start",begin);
+   window.removeEventListener("1muslim:hudhud:user-sound-end",finish);
+  };
+ },[]);
+ useEffect(()=>{
   // One common motion clock drives the physical orb, glass, holographic bird
   // and external light ripples. Switching modes cannot remount the stage.
   let frame=0,last=performance.now(),lastMode="idle";
@@ -93,7 +106,7 @@ export default function HudHudNanoOrb({
    const next=hudHudOrbMotionScene({
     userSpeaking:state.userSpeaking,transcript:state.transcript,
     transcriptAgeMs:now-textChangedAt.current,
-    speaking:state.speaking,soundLevel:state.soundLevel,processing:state.processing
+    speaking:state.speaking,soundLevel:state.soundLevel,processing:state.processing,soundActive:userSoundActive.current&&state.listening
    });
    const value=motion.current;
    value.user=hudHudOrbEase(value.user,next.user,elapsed,85,310);
