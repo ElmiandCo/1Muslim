@@ -56,6 +56,12 @@ jobs:
           scripts/hudhud-member-voice-actions.test.mjs
           scripts/ai-app-hudhud-metadata.test.mjs
           scripts/release-receipt.test.mjs
+      - name: HudHud owner-approved calm photo, game and living orb regressions
+        run: >-
+          node --experimental-strip-types --test
+          scripts/hudhud-game-calm-session.test.mjs
+          scripts/hudhud-living-orb-helix.test.mjs
+          scripts/hudhud-calm-home-20261205.test.mjs
       - name: TypeScript validation
         run: npx tsc --noEmit
       - name: Production build
