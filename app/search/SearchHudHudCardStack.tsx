@@ -1466,7 +1466,10 @@ export default function SearchHudHudCardStack({
         data-caption-density={displayedUserWords.length>=7?"long":"short"}
         data-intent-canvas={editorial&&commandCenter?"true":"false"} data-speech-retained={!interimWords?"true":"false"} aria-label="Your spoken words shown live in the HudHud presentation" aria-live="off">
         <span className="shcInlineSpeechLabel" aria-hidden="true">You</span>
-        <p dir="auto" aria-label={liveUserWordsText}>{markedWait&&!editorial?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:displayedUserWords.map((word,index)=><span className="shcMessengerWord shcUserTopWord" key={word.key} data-word-index={word.index} aria-hidden="true">{word.text}{index+1===displayedUserWords.length?"":" "}</span>)}</p>
+        {/* Exactly ONE visual transcript in editorial Home: the kinetic
+             HudHudUserIntentCanvas below. Keep the legacy words only for
+             other layouts where that canvas is not mounted. */}
+        {!(editorial&&commandCenter)&&<p dir="auto" aria-label={liveUserWordsText}>{markedWait&&!editorial?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:displayedUserWords.map((word,index)=><span className="shcMessengerWord shcUserTopWord" key={word.key} data-word-index={word.index} aria-hidden="true">{word.text}{index+1===displayedUserWords.length?"":" "}</span>)}</p>}
         {editorial&&commandCenter&&<HudHudUserIntentCanvas text={inlineVoiceText}
          active={Boolean(interimWords)||speechEchoVisible}/>}
        </div>}
