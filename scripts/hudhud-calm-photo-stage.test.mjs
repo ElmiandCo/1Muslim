@@ -32,7 +32,12 @@ test("still and silent slide durations are not one-second flashes",()=>{
  const guest=read("app/search/SearchGuestHudHudHome.tsx");
  assert.match(layer,/useHudHudSinglePhotoDirector\(\{/);
  assert.match(layer,/!browsing&&!mediaExpanded&&!videoPlaying/);
- assert.match(guest,/setTimeout\(resolve,storySceneHoldMs\(scene\)\)/);
+ // Guest now uses pause/resume-safe holdScene() in 150ms chunks rather than
+ // one uninterruptible timeout. Both silent and still scenes keep their
+ // planned minimum duration, but pause no longer burns through the hold.
+ assert.match(guest,/await holdScene\(storySceneHoldMs\(scene\)\)/);
+ assert.match(guest,/const portion=Math\.min\(remaining,150\)/);
+ assert.match(guest,/await new Promise<void>\(resolve=>setTimeout\(resolve,portion\)\)/);
  assert.doesNotMatch(layer,/setScenePhotoTick\(tick=>tick\+1\),1000/);
 });
 test("source images are contained in white matte with load-triggered crossfade, not white flicker",()=>{
