@@ -8,6 +8,7 @@ import {hudHudSpeechDecision} from "./hudhud-speech-decision";
 import {hudHudVoiceCommitPending} from "./hudhud-voice-turn";
 import {hudHudAdaptiveSubmitPauseMs} from "./hudhud-natural-voice-guidance";
 import {hudHudSmartSpeechPlan} from "./hudhud-smart-speech.mjs";
+import {hudHudVoiceLiveDraft,hudHudVoiceMergeRestart,hudHudVoiceSettledPlan} from "./hudhud-voice-live-draft.mjs";
 import {hudHudGuestCleanCaption} from "./hudhud-guest-voice-caption";
 import {hudHudChoiceReply} from "./hudhud-offered-followup.mjs";
 import {hudHudVisualConfirmationProposal,hudHudVisualConfirmationFollowup,type HudHudPendingVisual} from "./hudhud-visual-confirmation";
@@ -116,12 +117,15 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
     const fresh=raw.startsWith(consumed)?raw.slice(consumed.length).trim():raw;
     if(!fresh||hudHudSoundsLikeOwnVoice(fresh,spoken.current))return;
     failures.current=0;
-    const full=normalizeSpokenHudHudQuestion(carried?carried+" "+fresh:fresh);
+    const full=normalizeSpokenHudHudQuestion(hudHudVoiceMergeRestart(carried,fresh));
     unfinishedVoice.current=full;
     showCaption(full);
     // The same consented Web Speech result that paints user words yields
     // the narrator's audio/text floor; this is never a new mic or request.
     callbacks.current.onInterim?.(full);
+    // The corrected words appear in the original search field immediately,
+    // never as a second recorder or an early AI network request.
+    callbacks.current.onPreview?.(hudHudVoiceLiveDraft(full));
     clearSubmit();
     const switchTo=hudHudLanguageCommand(fresh);
     if(switchTo&&finals.join(" ").trim()===raw){
@@ -201,8 +205,8 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
      },Math.max(1200,stable?1300:1650));
      return;
     }
-    const smart=hudHudSmartSpeechPlan(full);
-    if(smart.autoSubmit&&smart.kind==="search")callbacks.current.onPreview?.(smart.topic);
+    const smart=hudHudVoiceSettledPlan(full);
+    // Keep original spoken words in the pill rather than replacing with a guessed topic.
     if(!smart.autoSubmit){pending=null;unfinishedVoice.current=full;return}
     const finalRaw=finals.join(" ").trim();
     const stable=finalRaw===raw;
