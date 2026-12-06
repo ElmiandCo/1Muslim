@@ -16,6 +16,7 @@ import {isHudHudGameLaunchRequest,launchHudHudGame} from "../lib/hudhud-game-int
 import {hudHudDirectionScene} from "../lib/hudhud-direction-intent.mjs";
 import {hudHudOfferedFollowup,hudHudResolveOfferedFollowup} from "../lib/hudhud-offered-followup.mjs";
 import {hudHudImageSubject} from "../lib/hudhud-image-subject";
+import type {HudHudVisualAttachment} from "../lib/hudhud-visual-media";
 
 type Props={question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()=>void;onOpenResults:(query:string)=>void;
  onVoiceQuestion?:(text:string)=>void;
@@ -34,12 +35,14 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
  // retains exclusive ownership of typed questions and account navigation.
  const [voiceRequest,setVoiceRequest]=useState<{text:string;topic?:string;id:number;origin:number;kind:"search"|"chat"}|null>(null);
  const [endedRequestId,setEndedRequestId]=useState<number|null>(null);
+ const [mediaRequest,setMediaRequest]=useState<{text:string;media:HudHudVisualAttachment;id:number;origin:number}|null>(null);
  const voiceSequence=useRef(0);
  const activeVoice=voiceRequest?.origin===requestId?voiceRequest:null;
- const activeQuestion=endedRequestId===requestId?"":activeVoice?.text??question;
+ const activeMedia=mediaRequest?.origin===requestId?mediaRequest:null;
+ const activeQuestion=endedRequestId===requestId?"":activeMedia?.text??activeVoice?.text??question;
  const visualQuestion=activeVoice?.topic||activeQuestion;
  // Native compass requests remain visual even when a voice planner labels them chat.
- const isPersonalChat=activeVoice?.kind==="chat"&&!hudHudDirectionScene(activeQuestion);
+ const isPersonalChat=Boolean(activeMedia)||(activeVoice?.kind==="chat"&&!hudHudDirectionScene(activeQuestion));
  const [storyboard,setStoryboard]=useState<HudHudStoryboardPlayback|null>(null);
  const [completedPresentation,setCompletedPresentation]=useState<{line:HudHudLine;at:number}|null>(null);
  const [speaking,setSpeaking]=useState(false);
@@ -166,7 +169,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
    player.current?.stop();
    // Display only the verified short topic in the original search bar.
    // The entire recognized conversation is sent separately to HudHud.
-   setEndedRequestId(null);
+   setEndedRequestId(null);setMediaRequest(null);
    if(kind!=="chat")onVoiceQuestion?.("");
    setVoiceRequest({text,topic:kind==="chat"?undefined:topic,
     id:++voiceSequence.current,origin:requestId,kind:kind==="chat"?"chat":"search"});
@@ -199,7 +202,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
   onMicStateChange?.(dictation.active,dictation.status);
  },[dictation.active,dictation.status,onMicStateChange]);
  const clearVoiceRequest=()=>{
-  setVoiceRequest(null);
+  setVoiceRequest(null);setMediaRequest(null);
  };
  useEffect(()=>{clearVoiceRequest();setEndedRequestId(null)},[requestId]);
  const toggle=()=>{
@@ -232,18 +235,18 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
   }
   if(offered.kind==="new-turn")pendingAssistantOffer.current=null;
   const q=spokenQuestion;
-  if(isHudHudGameLaunchRequest(q)){
+  if(!activeMedia&&isHudHudGameLaunchRequest(q)){
    stop();setLine(null);setStoryboard(null);setWebData(null);
    setThinking(false);setError("");setFreeLimitReached(false);
    launchHudHudGame();return; // No paid request, sign-in or search required.
   }
   const shortQuery=visualQuestion.trim().slice(0,90);
   const languageCommand=hudHudLanguageCommand(q);
-  if(languageCommand){setHudHudLanguage(languageCommand);languageReply(hudHudLanguageAck(languageCommand));setWebData(null);return}
+  if(!activeMedia&&languageCommand){setHudHudLanguage(languageCommand);languageReply(hudHudLanguageAck(languageCommand));setWebData(null);return}
   if(!q){stop();setLine(null);setStoryboard(null);setWebData(null);setError("");setFreeLimitReached(false);setThinking(false);return}
   // This is an on-screen reference, not a research request. Answer the
   // already displayed source title immediately, while keeping its photo.
-  const shown=hudHudAnswerVisibleScene(q);
+  const shown=activeMedia?null:hudHudAnswerVisibleScene(q);
   if(shown){
    stop();setError("");setThinking(false);setWebData(null);
    const photo=shown.photo;
@@ -262,7 +265,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
    try{
     const response=await fetch("/api/discover/ask",{
      method:"POST",headers:{"Content-Type":"application/json"},signal:controller.signal,
-     body:JSON.stringify({message:q.slice(0,1800),query:shortQuery,history:[],responseLanguage:hudHudResponseLanguage()})
+     body:JSON.stringify({message:q.slice(0,1800),query:shortQuery,media:activeMedia?.media,history:[],responseLanguage:hudHudResponseLanguage()})
     });
     const data=await response.json() as Record<string,unknown>;
     if(isHudHudFreeLimitError(data,response.status)){
@@ -280,7 +283,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
      presentation:data.presentation as HudHudLine["presentation"]
     };
     lastLine.current=next;
-    pendingAssistantOffer.current=hudHudOfferedFollowup(q,answer,hudHudImageSubject(q,answer)||"");
+    pendingAssistantOffer.current=activeMedia?null:hudHudOfferedFollowup(q,answer,hudHudImageSubject(q,answer)||"");
     setLine(next);setFreeLimitReached(data.limitReached===true&&data.unlocked!==true);setThinking(false);
     void play(next);
    }catch(e){
@@ -291,7 +294,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
   return()=>{active=false;controller.abort();stop()};
  // Each explicitly submitted query is one request, including a repeated
  // identical query. Typing only edits the pill and never sends a turn.
- },[requestId,activeVoice?.id]);
+ },[requestId,activeVoice?.id,activeMedia?.id]);
  useEffect(()=>{if(!voiceOn){cancelVoiceAck();voiceYielding.current=false;voiceAckSent.current=false;voiceLastInterim.current="";setVoiceAckWord("");player.current?.stop();setSpeaking(false);setPaused(false);pauseRef.current=false;resumeGate.current?.();resumeGate.current=null}},[voiceOn]);
  useEffect(()=>{
   const prime=()=>{
@@ -317,13 +320,18 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
     speaking={speaking} preparing={thinking} playbackPaused={paused}
     listening={dictation.active} liveTranscript={dictation.caption.visible?dictation.caption.text:""} heardText={activeVoice?.text||""} introPermissionReady={dictation.permissionResolved}
     liveSecondWait={dictation.caption.secondWait}
-    speakerOn={voiceOn} onSpeakerToggle={onSpeakerToggle} onMessengerMicrophone={dictation.toggle}
+    speakerOn={voiceOn} onSpeakerToggle={onSpeakerToggle} onMessengerMedia={(text,media)=>{
+      // Only the visitor's explicit Send transmits sampled JPEG frames.
+      setVoiceRequest(null);setEndedRequestId(null);
+      setMediaRequest({text,media,id:++voiceSequence.current,origin:requestId});
+     }}
+    onMessengerMicrophone={dictation.toggle}
     onCommandCenterTap={activateCommandMic}
     forceCommandCenter allowCardDrag={false}
     editorial onPause={toggle} onStopForReset={stop} onReset={()=>{
      stop();lastLine.current=null;pendingAssistantOffer.current=null;setLine(null);setStoryboard(null);
      setWebData(null);setError("");setFreeLimitReached(false);setThinking(false);
-     setVoiceRequest(null);setEndedRequestId(requestId);
+     setVoiceRequest(null);setMediaRequest(null);setEndedRequestId(requestId);
      onVoiceQuestion?.("");
      setVisualConfirmation("");setVisualConfirmationChar(-1);
     }} onSelectSlide={index=>{
