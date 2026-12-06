@@ -337,7 +337,7 @@
 /* On the first recognized syllable, the USER takes the upper speech stage.
  * The narrator has no duplicate transcript and the lower chat stays shut. */
 .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
- .shcSpeechNow[data-active-speaker="user"]>.shcInlineSpeech.shcUserTopSpeech{
+ .shcSpeechNow[data-active-speaker="user"]>.shcInlineSpeech.shcUserTopSpeech[data-intent-canvas="false"]{
  display:flex!important;flex-direction:column!important;
  align-items:center!important;justify-content:center!important;
  position:relative!important;inset:auto!important;
@@ -352,11 +352,11 @@
  pointer-events:none!important;
 }
 .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
- .shcSpeechNow[data-active-speaker="user"]>.shcUserTopSpeech>.shcInlineSpeechLabel{
+ .shcSpeechNow[data-active-speaker="user"]>.shcUserTopSpeech[data-intent-canvas="false"]>.shcInlineSpeechLabel{
  display:none!important; /* "You" already appears in the permanent heading. */
 }
 .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
- .shcSpeechNow[data-active-speaker="user"]>.shcUserTopSpeech>p{
+ .shcSpeechNow[data-active-speaker="user"]>.shcUserTopSpeech[data-intent-canvas="false"]>p{
  display:flex!important;flex-wrap:wrap!important;
  align-items:center!important;align-content:center!important;justify-content:center!important;
  box-sizing:border-box!important;
@@ -369,7 +369,7 @@
  white-space:normal!important;overflow-wrap:anywhere!important;
 }
 .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
- .shcSpeechNow[data-active-speaker="user"]>.shcUserTopSpeech .shcMessengerWord.shcUserTopWord{
+ .shcSpeechNow[data-active-speaker="user"]>.shcUserTopSpeech[data-intent-canvas="false"] .shcMessengerWord.shcUserTopWord{
  display:inline-block!important;position:relative!important;inset:auto!important;
  flex:0 0 auto!important;
  font:740 clamp(25px,6.4vw,48px)/1.21 ui-sans-serif,system-ui,-apple-system,sans-serif!important;
@@ -393,13 +393,13 @@
 }
 @media(prefers-reduced-motion:reduce),(update:slow){
  .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
-  .shcSpeechNow[data-active-speaker="user"]>.shcUserTopSpeech .shcMessengerWord.shcUserTopWord{
+  .shcSpeechNow[data-active-speaker="user"]>.shcUserTopSpeech[data-intent-canvas="false"] .shcMessengerWord.shcUserTopWord{
   animation:none!important;opacity:1!important;transform:none!important;will-change:auto!important;
  }
 }
 @media(forced-colors:active){
  .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
-  .shcSpeechNow[data-active-speaker="user"]>.shcUserTopSpeech .shcMessengerWord.shcUserTopWord{
+  .shcSpeechNow[data-active-speaker="user"]>.shcUserTopSpeech[data-intent-canvas="false"] .shcMessengerWord.shcUserTopWord{
   color:CanvasText!important;
  }
 }
