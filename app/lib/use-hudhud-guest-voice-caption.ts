@@ -21,6 +21,8 @@ type Recognizer={
  lang:string;continuous:boolean;interimResults:boolean;
  onresult:((event:SpeechEvent)=>void)|null;
  onstart:(()=>void)|null;
+ onspeechstart?:(()=>void)|null;
+ onspeechend?:(()=>void)|null;
  onerror:((event:{error:string})=>void)|null;
  onend:(()=>void)|null;
  start:()=>void;abort:()=>void;
@@ -76,7 +78,9 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
   clearSubmit();unfinishedVoice.current="";
   const old=recognizer.current;
   recognizer.current=null;
-  if(old){old.onstart=null;old.onend=null;old.onerror=null;old.onresult=null;try{old.abort()}catch{}}
+  window.dispatchEvent(new Event("1muslim:hudhud:user-sound-end"));
+  if(old){old.onstart=null;old.onend=null;old.onerror=null;old.onresult=null;
+   old.onspeechstart=null;old.onspeechend=null;try{old.abort()}catch{}}
   setActive(false);
  },[]);
  const startRecognition=useCallback(function start(){
@@ -92,6 +96,14 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
    rec.onstart=()=>{
     if(recognizer.current!==rec||!wanted.current)return;
     setPermissionResolved(true);setActive(true);setStatus("");
+   };
+   rec.onspeechstart=()=>{
+    if(recognizer.current===rec&&wanted.current)
+     window.dispatchEvent(new Event("1muslim:hudhud:user-sound-start"));
+   };
+   rec.onspeechend=()=>{
+    if(recognizer.current===rec)
+     window.dispatchEvent(new Event("1muslim:hudhud:user-sound-end"));
    };
    let consumed="";
    const carried=unfinishedVoice.current;
@@ -263,6 +275,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
    };
    rec.onerror=error=>{
     if(recognizer.current!==rec)return;
+    window.dispatchEvent(new Event("1muslim:hudhud:user-sound-end"));
     // Browser no-speech/chunk endings are not proof the person finished.
     // Keep the ordinary silence window; no surprise early submission.
     recognizer.current=null;setActive(false);
@@ -278,6 +291,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
    };
    rec.onend=()=>{
     if(recognizer.current!==rec)return;
+    window.dispatchEvent(new Event("1muslim:hudhud:user-sound-end"));
     // A browser-forced restart cannot cut a long thought in half.
     // A pending query still needs the FULL silence timer to complete.
     if(!pending&&unfinishedVoice.current)unfinishedVoice.current=unfinishedVoice.current.slice(-1800);
