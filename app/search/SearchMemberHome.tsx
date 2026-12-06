@@ -1253,6 +1253,17 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   // after a separate getUserMedia permission promise has consumed it.
   startRecognition(true);
  };
+ // Panel and inline mic are deliberate ON/recovery gestures. A second
+ // touch must NEVER silently turn off a previously authorized microphone.
+ // The separate explicit pause control remains available in HeardReview.
+ const ensureMicListening=()=>{
+  if(listening)return;
+  if(recognition.current)stopRecognition(); // reset a Safari phantom start
+  micEnabledByTap.current=true;
+  setPaused(false);setVoiceError("");
+  if(speechActive.current)stopAudio();
+  startRecognition(true); // browser gesture stays synchronous
+ };
  const bargeInActive=useHudHudBargeIn({
   // Preserve one consented barge-in session across narrated scene boundaries.
   // Keep existing visible mic controls, tab-hide cleanup and explicit pause.
@@ -1415,13 +1426,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar} onPause={toggleHomeStory} playbackPaused={storyPaused} onStopForReset={()=>{stopAudio()}} onDescribeMedia={description=>say(description)}
       onIdlePhotoQuery={topic=>runQuestion(topic,"hudhud")}
       onMessengerSend={text=>runQuestion(text,"hudhud")}
-      onMessengerMicrophone={toggleMic} speakerOn={voiceOn} onSpeakerToggle={toggleVoice}
-      onCommandCenterTap={()=>{
-       // First canvas tap is idempotent upstream; subsequent taps really
-       // alternate mic on/off, including after automatic page listening.
-       if(!listening)stopAudio();
-       toggleMic();
-      }}
+      onMessengerMicrophone={ensureMicListening} speakerOn={voiceOn} onSpeakerToggle={toggleVoice}
+      onCommandCenterTap={ensureMicListening}
      onReset={()=>{
        // Reset clears this presentation without deleting chat history, changing
        // account state, or making a paid AI request.
