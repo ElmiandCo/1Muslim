@@ -17,3 +17,10 @@
 .hnOrbBird{position:absolute;z-index:3;pointer-events:none;user-select:none;left:30%;top:22%;width:41%;height:53%;object-fit:contain;opacity:0;transform-origin:50% 50%;-webkit-backface-visibility:hidden;backface-visibility:hidden;will-change:transform,opacity;filter:drop-shadow(0 2px 14px rgba(109,90,208,.3)) drop-shadow(0 5px 28px rgba(106,184,241,.28));mask-image:radial-gradient(ellipse 73% 74% at 50% 50%,#000 57%,transparent 100%)}
 .hnOrbField::before{content:"";position:absolute;inset:16%;z-index:0;border-radius:50%;background:radial-gradient(circle at 30% 25%,rgba(239,248,255,.85),rgba(101,135,255,.15) 35%,rgba(70,47,178,.04) 61%,transparent 76%);filter:blur(17px);transform:translateY(12px);pointer-events:none}
 @media(prefers-reduced-motion:reduce){.hnOrbBird{will-change:auto;transform:none!important}.hnOrbCanvas{transition:none;transform:none!important}}
+
+
+/* The GPU can render thousands of truly 3D magnetic points; keep the
+   original 2D engine as the accessible low-power/WebGL-unavailable fallback. */
+.hnOrbWebGL{position:absolute;inset:0;z-index:2;display:block;width:100%;height:100%;opacity:0;pointer-events:none;transition:opacity .55s ease}
+.hnOrbCanvas{transition:opacity .45s ease}
+@media(prefers-reduced-motion:reduce){.hnOrbWebGL{display:none!important}.hnOrbCanvas{opacity:1!important;transition:none}}
