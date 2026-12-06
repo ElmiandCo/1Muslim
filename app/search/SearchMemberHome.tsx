@@ -1369,11 +1369,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
        <button type="button" className={"smhMicGuidance smhError smhErrorAction"+(voiceOn?" smhErrorNeutral":"")}
         onClick={()=>{setVoiceError("");if(!voiceOnRef.current)toggleVoice();else toggleMic()}}>{voiceError}</button>:
        (!speechPending&&(micPermission==="denied"||micPermission==="needs-tap"||paused))&&
-       <span className="smhMicGuidance" role="status" aria-live="polite">
+       <button type="button" className="smhMicGuidance"
+        aria-label="Yes, enable HudHud microphone" onClick={ensureMicListening}>
         {micPermission==="denied"||micPermission==="needs-tap"?
-          "Enable microphone to speak from the Say anything menu":
-         "Microphone paused. Open Say anything to resume listening."}
-       </span>}
+          "Yes, enable HudHud microphone":
+         "Microphone paused. Tap to resume listening."}
+       </button>}
       <HudHudHeardReview compactHomeMenu listening={listening||bargeInActive}
       state={speaking?"speaking":thinking?"thinking":listening?"listening":paused?"paused":
        micPermission==="unsupported"?"unsupported":micPermission!=="granted"?"permission":"ready"}
