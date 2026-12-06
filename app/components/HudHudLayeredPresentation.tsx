@@ -45,6 +45,7 @@ import "./hudhud-always-visual-stage.css";
 import "./hudhud-slide-transport.css";
 import "./hudhud-movie-editor.css";
 import "./hudhud-deepwatch-clips.css";
+import "./hudhud-photo-canvas-playback.css";
 
 type Photo={src:string;title?:string;source?:string};
 type Props={
@@ -220,6 +221,19 @@ export default function HudHudLayeredPresentation({
  const [interactionKey,setInteractionKey]=useState(0);
  const touchStart=useRef<{x:number;y:number}|null>(null);
  const ignoreSwipeTap=useRef(false);
+ // Passive on-canvas feedback; speech is paused synchronously, not after a delay.
+ const [canvasTapSignal,setCanvasTapSignal]=useState<"pause"|"play"|null>(null);
+ const [canvasTapEpoch,setCanvasTapEpoch]=useState(0);
+ const canvasSignalTimer=useRef<number|null>(null);
+ const showCanvasTransportSignal=(signal:"pause"|"play")=>{
+  if(canvasSignalTimer.current!==null)window.clearTimeout(canvasSignalTimer.current);
+  setCanvasTapSignal(signal);setCanvasTapEpoch(epoch=>epoch+1);
+  canvasSignalTimer.current=window.setTimeout(()=>{
+   setCanvasTapSignal(null);canvasSignalTimer.current=null;
+  },950);
+ };
+ useEffect(()=>()=>{if(canvasSignalTimer.current!==null)window.clearTimeout(canvasSignalTimer.current)},[]);
+
  const presentationKey=line.content+"|"+(line.images?.[0]?.imageUrl||"");
  // The existing Home movie controls appear with one tap and quietly retreat
  // after one second. This is UI-only: neither tap nor fading changes audio.
@@ -956,6 +970,31 @@ export default function HudHudLayeredPresentation({
    }
  };
  const bringForward=(layer:"text"|"media")=>{if(staticHomeMedia)return;setFront(layer);drag.setFront(layer)};
+ // The source photo is a Netflix-style transport ONLY while Home is presenting.
+ // The existing voice player suspends/resumes at its true audio sample position.
+ const canvasPlaybackAvailable=Boolean(staticHomeMedia&&storyboard&&onPause&&!videoMode&&
+  !videoPlaying&&!mediaExpanded&&!gridOpen&&!showMediaInfo&&
+  !["avatar","verse","qibla","map","video"].includes(mediaKind));
+ const toggleCanvasPlayback=()=>{
+  if(!canvasPlaybackAvailable||ignoreSwipeTap.current)return false;
+  if(playbackPaused||storyboard?.playing){
+   const wasPaused=playbackPausedNow.current;
+   playbackPausedNow.current=!wasPaused; // quick repeated taps show correct icon
+   onPause?.(); // audio and narrator timeline freeze immediately
+   showCanvasTransportSignal(wasPaused?"play":"pause");
+   return true;
+  }
+  if(onPlayFrom){
+   setPinnedPhoto(null);setMediaExpanded(false);setBrowsing(false);
+   onPlayFrom(chosen);showCanvasTransportSignal("play");
+   return true;
+  }
+  return false;
+ };
+ const canvasInteractiveTarget=(target:EventTarget|null)=>
+  target instanceof Element&&Boolean(target.closest(
+   "a,button,input,textarea,select,video,iframe,.hldSlideNavigator,.hldMovieGrid,.hldDeepWatchClipMenu,.hldMediaInfo,.hldCompass,.qcnRoot"
+  ));
  if(clearedKey===presentationKey)return null;
  const movieTransport=scenes.length>0?(<nav className="hldSlideNavigator"
      data-visible={transportVisible||gridOpen?"true":"false"}
@@ -1000,28 +1039,23 @@ export default function HudHudLayeredPresentation({
   data-resting={Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking)} data-visual-always={alwaysVisualStage?"true":"false"} aria-label="HudHud floating image, context and narration cards"
    onTouchStart={touchBegin} onTouchEnd={touchFinish} onTouchCancel={()=>{touchStart.current=null}}
    onKeyDown={keyNav}>
-  <div className="hldMedia" style={staticHomeMedia?undefined:drag.style("media")} data-card-dragged={staticHomeMedia?"false":drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"} tabIndex={0} role="group" aria-label={staticHomeMedia&&onSpeakerToggle?(speakerOn?"Photo: tap to turn speaker off":"Photo: tap to turn speaker on"):mediaKind==="qibla"?"Live Qibla compass":mediaKind==="map"?"Map card":"HudHud media card"}
+  <div className="hldMedia" style={staticHomeMedia?undefined:drag.style("media")} data-card-dragged={staticHomeMedia?"false":drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"} data-canvas-playback={canvasPlaybackAvailable?"true":"false"} data-playback-paused={playbackPaused?"true":"false"} tabIndex={0} role="group"
+    aria-label={canvasPlaybackAvailable?(playbackPaused?"Photo presentation paused. Tap to resume at this point.":storyboard?.playing?"Photo presentation playing. Tap to pause at this point.":"Tap photo to play this presentation."):mediaKind==="qibla"?"Live Qibla compass":mediaKind==="map"?"Map card":"HudHud media card"}
     onPointerDownCapture={revealTransport}
     onClick={event=>{
-     if(staticHomeMedia&&mediaKind==="photo"&&onSpeakerToggle&&!ignoreSwipeTap.current){
-      if(!(event.target as HTMLElement).closest("a,button,input,textarea,video,iframe,.hldSlideNavigator,.hldMovieGrid")){
-       event.stopPropagation();onSpeakerToggle();return;
-      }
-     }
-     // A gallery/photo-rail tap only PINNED this image. This SECOND explicit
-     // tap on its full-size photo asks HudHud to explain the pictured subject.
-     if(!staticHomeMedia||!pinnedPhoto||mediaKind!=="photo"||
-      !onPhotoSubjectQuery||ignoreSwipeTap.current)return;
-     if((event.target as HTMLElement).closest("a,button,input,textarea,video,iframe,.hldSlideNavigator,.hldMovieGrid"))return;
-     event.stopPropagation();
-     onPhotoSubjectQuery(pinnedPhoto.title?.trim()||question);
+     if(canvasInteractiveTarget(event.target)||ignoreSwipeTap.current)return;
+     if(toggleCanvasPlayback()){event.stopPropagation();return;}
+     // Outside active narration, preserve user-selected source-image lookup.
+     if(!staticHomeMedia||!pinnedPhoto||mediaKind!=="photo"||!onPhotoSubjectQuery)return;
+     event.stopPropagation();onPhotoSubjectQuery(pinnedPhoto.title?.trim()||question);
     }}
     onKeyDown={event=>{
-     if(staticHomeMedia&&mediaKind==="photo"&&onSpeakerToggle&&event.target===event.currentTarget&&(event.key==="Enter"||event.key===" ")){
-      event.preventDefault();event.stopPropagation();onSpeakerToggle();return;
+     if(event.target!==event.currentTarget)return;
+     if(canvasPlaybackAvailable&&(event.key==="Enter"||event.key===" ")){
+      event.preventDefault();event.stopPropagation();toggleCanvasPlayback();return;
      }
      if(staticHomeMedia&&pinnedPhoto&&mediaKind==="photo"&&onPhotoSubjectQuery&&
-      event.target===event.currentTarget&&(event.key==="Enter"||event.key===" ")){
+       (event.key==="Enter"||event.key===" ")){
       event.preventDefault();event.stopPropagation();
       onPhotoSubjectQuery(pinnedPhoto.title?.trim()||question);return;
      }
@@ -1102,7 +1136,12 @@ export default function HudHudLayeredPresentation({
        One real numbered/bulleted passage owns one diagonal white-rise beat. */}
    {spokenBeat&&<HudHudNumberedBeat key={chosen+":"+spokenBeat.order}
     cue={spokenBeat} hasPhoto={Boolean(mediaKind==="photo"||galleryPhotos.length>0)}/>}
-   <HudHudMotionOverlay subject={activeMotionSubject} enabled={motionActive}/>
+   {/* A gentle one-second cue is visual-only. TTS pauses/resumes at once. */}
+   {canvasTapSignal&&<span key={canvasTapEpoch} className="hldCanvasPlaybackSignal"
+    data-action={canvasTapSignal} aria-hidden="true">
+    <HudHudMovieIcon name={canvasTapSignal==="pause"?"pause":"play"}/>
+   </span>}
+   <HudHudMotionOverlay subject={activeMotionSubject} enabled={motionActive&&!playbackPaused}/>
    <HudHudExpressionOverlay cue={expressionCue} sceneKey={presentationKey+"|"+chosen}
     active={expressionActive&&!expressionNoVisuals}
     paused={playbackPaused||!speaking} userInteracting={expressionInteracting}/>
