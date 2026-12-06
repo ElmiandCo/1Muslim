@@ -34,6 +34,10 @@ export default function ProfileQiblaCompass({motionPermission=null,embedded=fals
  const [sensorActive,setSensorActive]=useState(false);
  const [sensorWaiting,setSensorWaiting]=useState(false);
  const [detailsOpen,setDetailsOpen]=useState(false);
+ const [tiltEnabled,setTiltEnabled]=useState(false);
+ const [reverseView,setReverseView]=useState(false);
+ const [viewTilt,setViewTilt]=useState({pitch:16,yaw:-8});
+ const tiltDrag=useRef<{id:number;x:number;y:number;pitch:number;yaw:number}|null>(null);
  const [session,setSession]=useState(0);
  const previousHeading=useRef<number|null>(null);
  const lastSensorTick=useRef(0);
@@ -253,13 +257,47 @@ export default function ProfileQiblaCompass({motionPermission=null,embedded=fals
     <span className="qcnLocationPill" title={locationHint}>{coords?"⌖ Device location":"⌖ Location needed"}</span>
    </div>
    <div className="qcnCompassWrap">
-    {embedded?
-     <div className="qcnCompass qcnCompassDisplay">{compassVisual}</div>:
-     <button type="button" className="qcnCompass" onClick={()=>void activate()}
-      aria-label={mode==="compass"?"Tap to activate or recalibrate the orientation compass":bearing===null?"Update your location for Qibla navigation":`Qibla bearing ${Math.round(bearing)} degrees from true north. Tap to activate or recalibrate compass.`}>
-       {compassVisual}
-     </button>}
+    <div className={"qcn3dScene"+(tiltEnabled&&!embedded?" isDraggable":"")}
+     style={{"--qcn-pitch":viewTilt.pitch+"deg","--qcn-yaw":(viewTilt.yaw+(reverseView?180:0))+"deg"} as React.CSSProperties}
+     onPointerDown={event=>{
+      if(embedded||!tiltEnabled)return;
+      tiltDrag.current={id:event.pointerId,x:event.clientX,y:event.clientY,pitch:viewTilt.pitch,yaw:viewTilt.yaw};
+      event.currentTarget.setPointerCapture(event.pointerId);
+     }}
+     onPointerMove={event=>{
+      const start=tiltDrag.current;
+      if(!start||start.id!==event.pointerId)return;
+      setViewTilt({pitch:Math.max(-48,Math.min(48,start.pitch-(event.clientY-start.y)*.3)),
+       yaw:Math.max(-65,Math.min(65,start.yaw+(event.clientX-start.x)*.36))});
+     }}
+     onPointerUp={event=>{if(tiltDrag.current?.id===event.pointerId)tiltDrag.current=null}}
+     onPointerCancel={()=>{tiltDrag.current=null}}
+     onLostPointerCapture={()=>{tiltDrag.current=null}}>
+     <div className="qcn3dRotator">
+      <div className="qcn3dFront">
+       {embedded?
+        <div className="qcnCompass qcnCompassDisplay">{compassVisual}</div>:
+        <button type="button" className="qcnCompass" onClick={()=>{if(!tiltEnabled)void activate()}}
+         aria-label={mode==="compass"?"Tap to activate or recalibrate the orientation compass":bearing===null?"Update your location for Qibla navigation":
+          "Qibla bearing "+Math.round(bearing)+" degrees from true north. Tap to activate or recalibrate compass."}>
+         {compassVisual}
+        </button>}
+      </div>
+      <div className="qcn3dBack" aria-label="Actual photograph of the Kaaba and Masjid al-Haram in Makkah">
+       <img src="https://upload.wikimedia.org/wikipedia/commons/8/81/The_Holy_Mosque_in_Mecca.jpg"
+        loading="lazy" alt="Real daylight photograph of the Kaaba surrounded by the Grand Mosque in Makkah" referrerPolicy="no-referrer"/>
+       <span>MASJID AL-HARAM · MAKKAH <small>Photo: Meshal Obeidallah · public domain</small></span>
+      </div>
+     </div>
+    </div>
    </div>
+   {!embedded&&<div className="qcn3dControls" aria-label="3D compass view controls">
+    <button type="button" aria-pressed={reverseView} onClick={()=>setReverseView(value=>!value)}>
+     {reverseView?"↺ Return to compass":"↻ View real Makkah photo"}</button>
+    <button type="button" aria-pressed={tiltEnabled} onClick={()=>setTiltEnabled(value=>!value)}>
+     {tiltEnabled?"✓ Drag to tilt":"✧ 3D tilt"}</button>
+    <button type="button" onClick={()=>{setViewTilt({pitch:16,yaw:-8});setTiltEnabled(false);setReverseView(false)}}>Reset view</button>
+   </div>}
    {!embedded&&<div className="qcnGuidance" role="status">
     <span className="qcnInstructionTag">{mode==="compass"?(live?"LIVE COMPASS":"NORTH REFERENCE"):aligned?"✓ ON COURSE":live?"REAL-TIME GUIDANCE":"LOCATION QIBLA BEARING"}</span>
     <strong className="qcnInstruction">{mode==="compass"?(poorAccuracy?"Calibrate your compass":turnLabel):bearing===null?"Set your location":poorAccuracy?"Calibrate your compass":turnLabel}</strong>
