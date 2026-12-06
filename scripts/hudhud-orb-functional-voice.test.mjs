@@ -37,3 +37,21 @@ test("preview buttons actually animate incoming user words and narrator audio ch
  assert.match(preview,/aria-live="polite"/);
  assert.match(preview,/clearSequence\(\)/);
 });
+
+test("the Home never duplicates the top blue user transcript over editorial typography",()=>{
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/hudhud-voice-magnetic-upgrade.css");
+ assert.match(home,/\{!\(editorial&&commandCenter\)&&<p dir="auto"/);
+ assert.match(home,/editorial&&commandCenter&&<HudHudUserIntentCanvas/);
+ assert.match(css,/physically remove old blue transcript/);
+ assert.match(css,/padding-top:0!important/);
+});
+test("permanent orb has no idle bird morph or hidden animal image",()=>{
+ const orb=read("app/components/HudHudNanoOrb.tsx");
+ const gpu=read("app/components/HudHudNanoWebGL.tsx");
+ const motion=read("app/lib/hudhud-orb-motion.mjs");
+ assert.doesNotMatch(orb,/birdRef|hnOrbBird|birdPoint|wakeAt/);
+ assert.doesNotMatch(gpu,/birdTarget|uMorph|birdRef/);
+ assert.doesNotMatch(motion,/bird\s*:/);
+ assert.match(orb,/voice-mode="idle"/);
+});
