@@ -68,7 +68,7 @@ test("all Command Center taps only re-arm recognition and do not claim mic befor
  assert.match(card,/const firstCanvasTap=useRef\(true\)/);
  assert.match(card,/if\(listening\)\{announceMic\("Mic on"\);return/);
  assert.match(card,/expectedMicState\.current=true/);
- assert.match(card,/pulseMicCanvas\(\);playMicClick\(\)/);
+ assert.match(card,/pulseMicCanvas\(\);hudHudTapClick\(speakerOn\)/);
  assert.match(card,/>Tap here to talk<\/p>/);
  assert.match(card,/pulseMicCanvas\(\)/);
  assert.match(css,/@keyframes shcMicCanvasBounce/);
@@ -104,9 +104,9 @@ test("microphone tap is a 1-second waterbed with a soft user-gesture click",()=>
  const guest=read("app/search/SearchGuestHudHudHome.tsx");
  const hook=read("app/lib/use-hudhud-guest-voice-caption.ts");
  assert.match(card,/micBounceTimer\.current=null\},1040/);
- assert.match(card,/const playMicClick=\(\)=>/);
+ assert.match(card,/hudHudTapClick\(speakerOn\)/);
  assert.match(card,/if\(listening\)\{announceMic\("Mic on"\);return/);
- assert.match(card,/if\(!speakerOn/);
+ assert.match(read("app/lib/hudhud-tap-click.mjs"),/if\(!allowed/);
  assert.match(css,/animation:shcMicWaterbedTap 1040ms/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
  assert.match(guest,/onMessengerMicrophone=\{activateCommandMic\}/);
