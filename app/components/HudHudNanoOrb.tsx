@@ -18,6 +18,7 @@ export type HudHudNanoOrbProps={
  hasSearchText?:boolean;
  reactions?:string[];
  className?:string;
+ onActivate?:()=>void;
 };
 const bounded=(value:number,min:number,max:number)=>Math.max(min,Math.min(max,value));
 const fractional=(n:number)=>n-Math.floor(n);
@@ -33,7 +34,7 @@ function makeParticles(count:number):Particle[]{
 }
 export default function HudHudNanoOrb({
  listening=false,userSpeaking=false,transcript="",soundLevel=0,speaking=false,processing=false,
- hasSearchText=false,reactions=[],className=""
+ hasSearchText=false,reactions=[],className="",onActivate
 }:HudHudNanoOrbProps){
  const canvasRef=useRef<HTMLCanvasElement>(null);
  const gpuReadyRef=useRef(false);
@@ -241,6 +242,10 @@ export default function HudHudNanoOrb({
    y:bounded((event.clientY-(rect.top+rect.height/2))/(rect.height/2),-1,1)};
  };
  return <div ref={stageRef} className={"hnOrbStage "+className}
+  role={onActivate?"button":undefined} tabIndex={onActivate?0:undefined}
+  aria-label={onActivate?"Tap HudHud orb to activate the microphone":"HudHud voice-reactive liquid-glass orb"}
+  onClick={onActivate}
+  onKeyDown={event=>{if(onActivate&&(event.key==="Enter"||event.key===" ")){event.preventDefault();onActivate()}}}
   data-voice-mode="idle" data-listening={listening?"true":"false"}
   data-processing={processing?"true":"false"} data-speaking={speaking||userSpeaking?"true":"false"}
   onPointerMove={move} onPointerLeave={()=>{field.current={x:0,y:0}}}>

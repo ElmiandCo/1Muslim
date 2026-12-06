@@ -150,3 +150,14 @@
  .hnOrbStage[data-voice-mode] .hnOrbCanvas{filter:none!important;transform:none!important}
  .hnOrbVoiceRings{display:none!important}
 }
+
+
+/* Transparent liquid-glass orb: remove the blurred pseudo-panel completely.
+   The clipped conic halo was painting a faint square behind the orb on iOS. */
+.hnOrbField::before{content:none!important;display:none!important;background:none!important;filter:none!important}
+.hnOrbStage{background:transparent!important;}
+.hnOrbWebGL,.hnOrbCanvas{background:transparent!important;}
+.hnOrbStage[role="button"]{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.shcNanoIdleLayer[data-mic-bounce="true"] .hnOrbStage{animation:hnOrbTapBounce .5s cubic-bezier(.2,.85,.25,1)}
+@keyframes hnOrbTapBounce{0%{transform:scale(1)}28%{transform:scale(1.045, .965)}55%{transform:scale(.985,1.025)}78%{transform:scale(1.012,.995)}100%{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.shcNanoIdleLayer[data-mic-bounce="true"] .hnOrbStage{animation:none}}

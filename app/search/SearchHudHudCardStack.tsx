@@ -1783,11 +1783,12 @@ export default function SearchHudHudCardStack({
      {editorial&&!heldColorCue&&!directionMode&&!requestedVerseKey&&
       gamePhase==="off"&&!privateConversation&&!quickPersonActive&&postStoryAdAt===null&&
       <div className="shcNanoIdleLayer" data-has-reply={hasReply?"true":"false"}
-       data-narrating={speaking?"true":"false"} style={{backgroundColor:"transparent"}}>
+       data-narrating={speaking?"true":"false"} data-mic-bounce={micBounce?"true":"false"} style={{backgroundColor:"transparent"}}>
        <HudHudNanoOrb listening={listening} userSpeaking={Boolean(liveTranscript.trim())}
         transcript={liveTranscript} soundLevel={speaking?audioBands.peak:0}
         speaking={speaking} processing={preparing}
-        hasSearchText={Boolean(question.trim()||heardText.trim())}/>
+        hasSearchText={Boolean(question.trim()||heardText.trim())}
+        onActivate={()=>togglePanelMicrophone(true)}/>
       </div>}
     </div>
    </div>}
