@@ -814,38 +814,12 @@ export default function SearchHudHudCardStack({
  const motionPlan=useMemo(()=>planHudHudMedia(question,line?.content||""),[question,line?.content]);
  const illustration=HOME_GALLERY_PHOTOS.find(photo=>photo.topic===plan.photo)??HOME_GALLERY_PHOTOS[0];
  const ambient=chooseHudHudAmbientVisual(hasReply?(line?.content||narration):plan.atmosphere);
- // One carefully ranked ambient film, alternating genuinely moving
- // photography with long, beautifully panned, verified full-resolution
- // stills. Never reuse personal search history as public idle imagery.
- const gallerySlides=useMemo(()=>{
-  const original=HOME_AMBIENT_PHOTOS.filter(photo=>![
-   "Cars","Sports","Technology"].includes(photo.topic));
-  const stills=[...original,...HUDHUD_AESTHETIC_STILLS].map(photo=>({
-   ...photo,origin:"original" as const,query:photoQuickHudHudQuery(photo),
-   idleType:"still" as const,assetId:"still:"+photo.imageUrl.split("?")[0]
-  }));
-  const motion=original.filter(photo=>Boolean(hudHudTrustedIdleGif(photo.title)))
-   .map(photo=>({
-    ...photo,origin:"original" as const,query:photoQuickHudHudQuery(photo),
-    idleType:"motion" as const,
-    assetId:"motion:"+hudHudTrustedIdleGif(photo.title)!.videoUrl
-   }));
-  const playlist:(typeof stills[number]|typeof motion[number])[]=[];
-  const seen=new Set<string>();
-  // One film motion scene between each three beautiful editorial photos.
-  // After motion sources are used, the high-res scenic film can keep
-  // going without loops or distracting GIFs repeated in the same visit.
-  let motionIndex=0;
-  for(let i=0;i<stills.length;i++){
-   if(i%3===0&&motionIndex<motion.length){
-    const clip=motion[motionIndex++];
-    if(!seen.has(clip.assetId)){playlist.push(clip);seen.add(clip.assetId)}
-   }
-   const photo=stills[i];
-   if(!seen.has(photo.assetId)){playlist.push(photo);seen.add(photo.assetId)}
-  }
-  return playlist;
- },[]);
+ // Calm Home: hold one accurate, family-friendly still. Only a deliberate
+ // user swipe/scroll changes the idle photo; spoken scene changes stay distinct.
+ const gallerySlides=useMemo(()=>[...HOME_AMBIENT_PHOTOS,...HUDHUD_AESTHETIC_STILLS]
+  .filter(photo=>!["Cars","Sports","Technology"].includes(photo.topic))
+  .map(photo=>({...photo,origin:"original" as const,query:photoQuickHudHudQuery(photo),
+   idleType:"still" as const,assetId:"still:"+photo.imageUrl.split("?")[0]})),[]);
 
  // Select the first UNSEEN GIPHY clip of this browser visit, and remember
  // every displayed asset across this tab and the previous two tabs/visits.
@@ -864,7 +838,7 @@ export default function SearchHudHudCardStack({
   try{records=readHudHudIdleHistory(localStorage.getItem(HUDHUD_IDLE_HISTORY_KEY))}catch{}
   records=beginHudHudIdleSession(records,session);
   const first=chooseHudHudIdleArtwork(gallerySlides,records,session,
-   {current:-1,preferMotion:true});
+   {current:-1,preferMotion:false});
   if(first>=0){
    records=recordHudHudIdleArtwork(records,session,gallerySlides[first].assetId);
    setGalleryCycle({current:first,previous:null});
@@ -898,20 +872,22 @@ export default function SearchHudHudCardStack({
   }
   previousIdlePhoto.current=galleryPhoto;
  },[galleryPhoto.imageUrl]);
+ // No automatic carousel: one photo until the visitor scrolls.
+ // The first layout transform is after 30s of foreground quiet for EVERY tier.
+ const [idleCalmExpanded,setIdleCalmExpanded]=useState(false);
  useEffect(()=>{
+  setIdleCalmExpanded(false);
   if(!idleMotionActive)return;
-  const shownAt=Date.now();
-  // A real GIF/video advances the reel after one complete playback.
-  // When no eligible motion is found, the gently moving photograph
-  // advances after 12s instead. Do not cut an active clip mid-loop.
+  let elapsed=0,last=performance.now();
   const timer=window.setInterval(()=>{
-   if(document.hidden||window.matchMedia("(prefers-reduced-motion: reduce)").matches||
-    Date.now()-lastIdleInteraction.current<14000||
-    idleClipStarted.current||Date.now()-shownAt<18000)return;
-   cycleIdlePhoto(1);
-  },1800);
+   const now=performance.now();
+   if(!document.hidden)elapsed+=now-last;
+   last=now;
+   if(elapsed>=30_000){setIdleCalmExpanded(true);window.clearInterval(timer)}
+  },250);
   return()=>window.clearInterval(timer);
- },[idleMotionActive,galleryCycle.current,gallerySlides]);
+ },[idleMotionActive]);
+ const lastIdleWheelAt=useRef(0);
  // While HudHud explains a response, NEVER return to the idle carousel.
  // The car shown during a rocket story was a stale unrelated idle photo.
  const displayedPreview=(!directionMode&&fastPhoto.photo)||quickPersonPhoto||pendingPhoto;
@@ -1619,7 +1595,7 @@ export default function SearchHudHudCardStack({
    autoReturnInteracted.current=true;
  }}
  style={commandResizable&&!dockedCommand?({"--shc-command-height":commandHeight+"px"} as CSSProperties):undefined}
- data-hudhud-game={gamePhase} data-direction-preview={directionMode||"none"}
+ data-hudhud-game={gamePhase} data-calm-stage={idleCalmExpanded?"expanded":"rest"} data-direction-preview={directionMode||"none"}
  data-command-resizable={commandResizable&&!dockedCommand?"true":"false"}
  data-command-resizing={commandResizing?"true":"false"} data-docked-command={dockedCommand?"true":"false"} data-quran-home-layout={requestedVerseKey?"landing":activeHomeVerse&&presentationVisible?"split":"none"} data-live-captions={liveCaption?"true":"false"} data-reset-fading={resetFading?"true":"false"} data-card-drag-enabled={allowCardDrag?"true":"false"} data-magnetic-home={editorial&&allowCardDrag?"true":"false"} data-media-expanded={allowCardDrag&&!drag.mediaCompact?"true":"false"} data-magnet-tour={allowCardDrag&&magnetTour?"running":"idle"} data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={allowCardDrag?drag.front:"text"} data-text-dock={allowCardDrag?drag.textDock:"above"} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"} data-offer-active={showingOffer?"true":"false"}>
  <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
@@ -1636,7 +1612,13 @@ export default function SearchHudHudCardStack({
      if(target instanceof Element&&target.closest("button,a,input,textarea,select,video,iframe,.shcTripleGallery,.shcQuranLanding"))return;
      event.stopPropagation();togglePhotoSpeaker();
     }}
-    onTouchStart={event=>{const touch=event.touches[0];touchStart.current=touch?{x:touch.clientX,y:touch.clientY}:null}}
+    onWheel={event=>{
+      if(hasReply||!idleMotionActive||gamePhase!=="off"||Math.abs(event.deltaY)<8)return;
+      const now=Date.now();if(now-lastIdleWheelAt.current<650)return;
+      lastIdleWheelAt.current=now;lastIdleInteraction.current=now;
+      cycleIdlePhoto(event.deltaY>0?1:-1);
+     }}
+     onTouchStart={event=>{const touch=event.touches[0];touchStart.current=touch?{x:touch.clientX,y:touch.clientY}:null}}
     onTouchEnd={event=>{const touch=event.changedTouches[0];if(touch)onTouchEnd(touch.clientX,touch.clientY)}}
     onTouchCancel={()=>{touchStart.current=null}}>
     {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}

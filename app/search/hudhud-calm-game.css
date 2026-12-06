@@ -4,7 +4,7 @@
  display:flex;align-items:center;justify-content:center;gap:10px;
  max-width:calc(100% - 30px);min-height:45px;padding:8px 15px;
  border:1px solid #caa95e;border-radius:999px;
- background:rgba(255,255,255,.96);color:#3d554e;font:600 14px/1.3 inherit;
+ background:rgba(255,255,255,.96);color:#3d554e;font-family:inherit;font-weight:600;font-size:14px;line-height:1.3;
  box-shadow:0 8px 25px #192a2533;cursor:pointer;
  animation:shcGameInvitation 1s cubic-bezier(.2,.75,.3,1) both;
 }
@@ -18,3 +18,22 @@
 }
 @keyframes shcGameInvitation{from{opacity:0;transform:translate(-50%,-44%) scale(.96)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
 @media(prefers-reduced-motion:reduce){.shcGameTrialHear{animation:none!important}}
+
+/* Single source-backed image breathes after a 30s quiet window, not a GIF swap. */
+.smhPage.smhEditorialFit .shcStableRoot{transition:height 4500ms cubic-bezier(.22,.75,.27,1)!important}
+.smhPage.smhEditorialFit .shcStableRoot[data-calm-stage="expanded"]:not([data-presenting="true"]){
+ height:clamp(360px,53dvh,490px)}
+.smhPage.smhEditorialFit .shcStableRoot[data-calm-stage="expanded"] .shcPhotoEntrance{
+ height:80%;transition:height 4500ms cubic-bezier(.22,.75,.27,1);
+ animation:shcCalmIdleReframe 15s ease-in-out infinite}
+.smhPage.smhEditorialFit .shcStableRoot[data-calm-stage="expanded"] .shcPhotoFloat>img{object-fit:cover;object-position:center}
+@keyframes shcCalmIdleReframe{
+ 0%,72%,100%{transform:translate3d(0,0,0)}
+ 80%{transform:translate3d(-.3%,0,0)}
+ 88%{transform:translate3d(.3%,-.2%,0)}
+ 96%{transform:translate3d(0,0,0)}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhEditorialFit .shcStableRoot,
+ .smhPage.smhEditorialFit .shcStableRoot .shcPhotoEntrance{animation:none!important;transition:none!important}
+}
