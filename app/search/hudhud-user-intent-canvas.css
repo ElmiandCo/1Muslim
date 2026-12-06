@@ -1,17 +1,17 @@
-/* 1Muslim.Live / HudHud living transcription, scoped to the existing
-   member/guest Command Center; no new mic, audio, photo or pricing surface. */
+/* Owner-approved editorial kinetic speech: the ORIGINAL white Home Command
+   Center is the canvas. One coherent sentence, no scatter, second card, added
+   controls, source overlays, or changes to search / photo / memberships. */
 .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
  .shcSpeechNow>.shcInlineSpeech[data-intent-canvas="true"]{
- position:relative!important;inset:auto!important;
- display:flex!important;flex-direction:column!important;
- flex:1 1 auto!important;align-self:stretch!important;
- width:100%!important;max-width:100%!important;
- min-height:215px!important;max-height:none!important;
- box-sizing:border-box!important;margin:0!important;padding:0!important;
- opacity:1!important;overflow:hidden!important;
+ position:relative!important;inset:auto!important;top:auto!important;left:auto!important;right:auto!important;
+ display:flex!important;flex-direction:column!important;flex:1 1 auto!important;
+ align-self:stretch!important;width:100%!important;max-width:100%!important;
+ height:auto!important;min-height:215px!important;max-height:none!important;
+ margin:0!important;padding:0!important;box-sizing:border-box!important;
+ opacity:1!important;transform:none!important;animation:none!important;
+ overflow:hidden!important;pointer-events:none!important;
  background:transparent!important;border:0!important;box-shadow:none!important;
- text-align:center!important;pointer-events:none!important;
- animation:none!important;transform:none!important;
+ text-align:left!important;
 }
 .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
  .shcSpeechNow>.shcInlineSpeech[data-intent-canvas="true"]>p,
@@ -19,141 +19,143 @@
  .shcSpeechNow>.shcInlineSpeech[data-intent-canvas="true"]>.shcInlineSpeechLabel{
  display:none!important;
 }
-.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
- .shcIntentCanvas{
- display:flex;flex-direction:column;flex:1 1 auto;
- min-width:0;width:100%;height:100%;min-height:215px;
- position:relative;isolation:isolate;pointer-events:none;
- overflow:hidden;box-sizing:border-box;
- padding:4px 6px 5px;
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcIntentCanvas{
+ position:relative;isolation:isolate;display:flex;flex-direction:column;
+ flex:1 1 auto;align-self:stretch;width:100%;min-width:0;min-height:215px;
+ height:100%;box-sizing:border-box;overflow:hidden;pointer-events:none;
+ padding:clamp(5px,1.4svh,13px) clamp(6px,2.7vw,19px) 10px;
+ color:#111111!important;background:transparent!important;
 }
-/* Settled keywords are always available at the top-left, in original
-   utterance order. More than three lines scroll inside the dock. */
-.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
- .shcIntentDock{
- display:flex;flex-direction:column;align-items:stretch;gap:5px;
- flex:0 1 auto;min-height:0;max-height:48%;overflow-y:auto;overflow-x:hidden;
- scrollbar-width:thin;scrollbar-color:rgba(31,49,54,.12) transparent;
- width:100%;padding:1px 2px 8px;
- margin:0;pointer-events:auto;box-sizing:border-box;
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcIntentEditorial{
+ position:relative;display:flex;flex-direction:column;
+ justify-content:flex-start;align-items:stretch;
+ flex:1 1 auto;min-width:0;width:100%;height:100%;
+ gap:clamp(3px,.9svh,11px);overflow:hidden;
+ color:#111!important;contain:layout style;
 }
-.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
- .shcIntentGroup{
- display:flex;flex-wrap:wrap;align-items:baseline;align-content:flex-start;
- justify-content:flex-start;gap:3px 7px;
- width:100%;min-width:0;min-height:16px;margin:0;
- padding:0 0 3px;box-sizing:border-box;
- border-bottom:1px solid rgba(25,41,48,.075);
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcEditorialLine{
+ position:relative;display:flex;flex-wrap:nowrap;flex:0 0 auto;
+ justify-content:flex-start;align-items:baseline;align-content:center;
+ min-width:0;width:100%;max-width:100%;
+ gap:clamp(5px,1.5vw,13px);margin:0;padding:0;
+ white-space:nowrap;line-height:1.03!important;
+ overflow:visible;will-change:auto;
 }
-.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
- .shcIntentDockWord{
- display:inline-block;min-width:0;max-width:100%;overflow-wrap:anywhere;
- white-space:normal;direction:auto;
- font:570 clamp(12px,2.55vw,15px)/1.45 system-ui,-apple-system,sans-serif!important;
- letter-spacing:-.012em;text-align:left;color:#151b1e!important;
- opacity:1;transform:none;transition:opacity 200ms ease;
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcEditorialWord{
+ position:relative;display:inline-block;vertical-align:baseline;
+ flex:0 1 auto;max-width:100%;min-width:0;
+ font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;
+ font-size:clamp(22px,5.8vw,37px)!important;line-height:1.05!important;
+ font-weight:590!important;font-style:normal;
+ letter-spacing:-.045em;white-space:nowrap;overflow-wrap:normal;
+ color:#111!important;-webkit-text-fill-color:#111!important;
+ background:none!important;text-shadow:none!important;
+ transform-origin:50% 70%;backface-visibility:hidden;
 }
-.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
- .shcIntentDockWord[data-landed="false"]{visibility:hidden!important;opacity:0!important}
-.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
- .shcIntentStage{
- position:relative!important;flex:1 1 auto;display:block;
- width:100%;min-height:155px;max-width:100%;overflow:hidden;
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcEditorialWord[data-tier="small"]{
+ font-size:clamp(18px,4.2vw,27px)!important;font-weight:520!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcEditorialWord[data-tier="regular"]{
+ font-size:clamp(23px,6.4vw,39px)!important;font-weight:580!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcEditorialWord[data-tier="strong"]{
+ font-size:clamp(25px,7.2vw,46px)!important;font-weight:780!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcEditorialWord[data-tier="initial"]{
+ font-family:Georgia,"Times New Roman",serif!important;
+ font-size:clamp(39px,10vw,64px)!important;font-weight:650!important;
+ letter-spacing:-.08em;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcEditorialWord[data-tier="hero"]{
+ font-family:Georgia,"Times New Roman",serif!important;font-style:italic!important;
+ font-size:clamp(36px,10.7vw,70px)!important;font-weight:630!important;
+ letter-spacing:-.074em;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcEditorialWord[data-tier="feature"]{
+ font-family:Georgia,"Times New Roman",serif!important;
+ font-size:clamp(32px,9vw,60px)!important;font-weight:650!important;
+ letter-spacing:-.068em;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcEditorialWord[data-italic="true"]{
+ font-style:italic!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcEditorialWord[data-long="true"]{
+ font-size:clamp(22px,6vw,42px)!important;letter-spacing:-.06em;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcEditorialPrevious{
+ position:absolute!important;inset:0!important;
+ width:100%!important;height:100%!important;
+ display:flex!important;flex-direction:column!important;
+ gap:clamp(3px,.9svh,11px)!important;
  margin:0!important;padding:0!important;
- box-sizing:border-box;
+ pointer-events:none!important;z-index:2!important;
+ opacity:0;overflow:hidden!important;
 }
-/* Word positions live in nine non-overlapping lanes, with a coordinated
-   visual rhythm rather than unpredictable reshuffling or layout jumping. */
-.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
- .shcIntentFloatingWord{
- position:absolute!important;display:block!important;
- box-sizing:border-box!important;
- max-width:29.5%!important;min-width:0!important;
- margin:0!important;padding:0!important;
- white-space:normal!important;overflow-wrap:anywhere!important;
- text-align:left!important;line-height:1.2!important;
- font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;
- letter-spacing:-.035em!important;color:#16191d!important;
- font-size:clamp(16px,3.9vw,24px)!important;
- background:transparent!important;border:0!important;box-shadow:none!important;
- pointer-events:none!important;
- opacity:1;transform:none;
- animation:shcIntentWordAppear 220ms cubic-bezier(.2,.72,.26,1) both;
- transition:opacity 300ms ease,filter 300ms ease;
-}
-.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
- .shcIntentFloatingWord[data-size="large"]{font-size:clamp(19px,4.6vw,28px)!important}
-.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
- .shcIntentFloatingWord[data-size="medium"]{font-size:clamp(17px,4.1vw,25px)!important}
-.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
- .shcIntentFloatingWord[data-leaving="true"]{
- opacity:0!important;filter:blur(1px);animation:none!important;
-}
-.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
- .shcIntentFloatingWord[data-emotion="love"]{
- color:#b43d49!important;animation:shcIntentLove 500ms ease-out both;
-}
-.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
- .shcIntentFloatingWord[data-emotion="angry"]{
- color:#16191d!important;animation:shcIntentAngry 500ms ease-out both;
-}
-@keyframes shcIntentWordAppear{
- from{opacity:0;transform:translateY(6px) scale(.93)}
- to{opacity:1;transform:translateY(0) scale(1)}
-}
-@keyframes shcIntentLove{
- 0%{opacity:0;transform:scale(.92)}
- 65%{opacity:1;transform:scale(1.065)}
- 100%{opacity:1;transform:scale(1)}
-}
-@keyframes shcIntentAngry{
- 0%{opacity:0;transform:translateY(-4px) scale(.97)}
- 65%{opacity:1;transform:translateY(1px) scale(1.03)}
- 100%{opacity:1;transform:translateY(0) scale(1)}
-}
-/* The sole speaker indicator occupies the existing heading; no "You" at
-   far right and no labels repeated beside individual history messages. */
-.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
- .shcVoiceHeading .shcSpeakerTurnStatus{
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcVoiceHeading .shcSpeakerTurnStatus{
  display:inline-flex;align-items:center;min-width:0;
  font:700 12px/1.3 system-ui,-apple-system,sans-serif!important;
  color:#273b39!important;letter-spacing:.005em;
- animation:shcSpeakerTurnCrossfade 200ms ease-out both;
+ transition:opacity .22s ease,transform .22s ease;
 }
-@keyframes shcSpeakerTurnCrossfade{
- from{opacity:0;transform:translateY(2px)}
- to{opacity:1;transform:translateY(0)}
-}
-.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
- .shcSpeechHistoryEntry{
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechHistoryEntry{
  padding:7px 11px!important;gap:2px!important;
  border-radius:15px!important;max-width:94%!important;
 }
-.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
- .shcSpeechHistoryEntry small{display:none!important}
-.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
- .shcSpeechHistoryHint{font-size:11px!important;letter-spacing:.005em!important}
-.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
- .shcSpeechHistoryEntry p{
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechHistoryEntry small{display:none!important}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechHistoryEntry p{
  font-size:clamp(13px,3.5vw,16px)!important;line-height:1.4!important;
 }
-@media(prefers-reduced-motion:reduce),(update:slow){
- .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
-  .shcIntentFloatingWord{animation:none!important;filter:none!important}
- .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
-  .shcVoiceHeading .shcSpeakerTurnStatus{animation:none!important}
- .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
-  .shcIntentDockWord{transition:none!important}
-}
-@media(forced-colors:active){
- .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
-  :is(.shcIntentDockWord,.shcIntentFloatingWord,.shcSpeakerTurnStatus){
-  color:CanvasText!important
- }
-}
-
 .shcIntentScreenReader{
  position:absolute!important;width:1px!important;height:1px!important;
  margin:-1px!important;padding:0!important;overflow:hidden!important;
  clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important;
+}
+@media(max-width:390px){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcIntentCanvas{
+  padding-left:5px;padding-right:5px;
+ }
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcEditorialLine{gap:5px}
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcEditorialWord[data-tier="hero"]{
+  font-size:clamp(30px,9.7vw,43px)!important;
+ }
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcEditorialWord{
+  animation:none!important;transition:none!important;filter:none!important;transform:none!important;
+ }
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcEditorialPrevious{display:none!important}
+}
+@media(forced-colors:active){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcEditorialWord{
+  color:CanvasText!important;-webkit-text-fill-color:CanvasText!important;
+ }
+}
+
+/* Preserve the original post-speech fade. The user explicitly wants the
+   elegant exit after a completed utterance, even though active live words
+   are now managed as an editorial page rather than scattered captions. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcInlineSpeech[data-intent-canvas="true"][data-speech-retained="true"] .shcIntentCanvas{
+ animation:hudhudUserCaptionExit .84s ease-in 4.1s both!important;
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+  .shcInlineSpeech[data-intent-canvas="true"][data-speech-retained="true"] .shcIntentCanvas{
+  animation:none!important;
+ }
+}
+
+/* A deliberate three-beat editorial rhythm: oversized serif phrase,
+   then a punchy cinematic sans headline, then serif again. All black. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcEditorialLine[data-line="3"] .shcEditorialWord[data-tier="hero"]{
+ font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;
+ font-style:normal!important;font-weight:860!important;
+ font-size:clamp(38px,11vw,74px)!important;letter-spacing:-.075em;
+}
+@media(max-width:390px){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+  .shcEditorialLine[data-line="3"] .shcEditorialWord[data-tier="hero"]{
+  font-size:clamp(34px,10vw,47px)!important;
+ }
 }

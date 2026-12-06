@@ -5,29 +5,33 @@ import {
  HUDHUD_WORD_HOLDS_MS,hudHudVoiceIntentPlan,hudHudVoiceApplySelectiveEdit,
  hudHudWordImportance,hudHudWordEmotion,hudHudKeywordFlightMs
 } from "../app/lib/hudhud-user-intent-typography.mjs";
+import {
+ hudHudEditorialRows,hudHudEditorialTempo,hudHudEditorialFadeMs
+} from "../app/lib/hudhud-editorial-speech-layout.mjs";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 
-test("living words use 8 predictable 0.5–4 second holds and a fifth second only for uncertain keywords",()=>{
+test("living words retain selective keyword interpretation without changing submitted speech",()=>{
  assert.deepEqual(HUDHUD_WORD_HOLDS_MS,[500,1000,1500,2000,2500,3000,3500,4000]);
  const plan=hudHudVoiceIntentPlan("Please show photos of cats and compare their lifespan");
- assert.equal(plan.tokens.some(t=>t.promote&&t.holdMs>=5000),true);
- assert.equal(plan.tokens.every(t=>t.holdMs>=500&&t.holdMs<=5000),true);
- assert.equal(plan.tokens.some(t=>t.text==="cats"&&t.promote),true);
+ assert.ok(plan.tokens.some(t=>t.promote&&t.holdMs>=5000));
+ assert.ok(plan.tokens.every(t=>t.holdMs>=500&&t.holdMs<=5000));
+ assert.ok(plan.tokens.some(t=>t.text==="cats"&&t.promote));
  assert.equal(hudHudWordImportance("and"),0);
  assert.equal(hudHudWordImportance("photos"),3);
-});
-test("emotion signatures affect only specific spoken words; the final dock is monochrome",()=>{
  assert.equal(hudHudWordEmotion("love"),"love");
  assert.equal(hudHudWordEmotion("ANGRY!"),"angry");
- assert.equal(hudHudWordEmotion("cat"),"none");
- const css=read("app/search/hudhud-user-intent-canvas.css");
- assert.match(css,/data-emotion="love"/);
- assert.match(css,/color:#b43d49!important/);
- assert.match(css,/data-emotion="angry"/);
- assert.match(css,/\.shcIntentDockWord\{/);
- assert.match(css,/color:#151b1e!important/);
 });
-test("explicit second-item correction preserves the first and third requests",()=>{
+test("voice design is monochrome in the actual white Command Center, no colored emotion bubbles",()=>{
+ const css=read("app/search/hudhud-user-intent-canvas.css");
+ assert.match(css,/\.shcEditorialWord\[data-tier="hero"\]/);
+ assert.match(css,/\.shcEditorialWord\[data-tier="feature"\]/);
+ assert.match(css,/\.shcEditorialWord\[data-tier="small"\]/);
+ assert.match(css,/color:#111!important/);
+ assert.doesNotMatch(css,/#b43d49|\.shcIntentFloatingWord/);
+ assert.match(css,/\.shcIntentScreenReader/);
+ assert.match(css,/\.shcSpeechHistoryEntry small\{display:none!important\}/);
+});
+test("explicit second-item correction preserves first and third requests",()=>{
  const phrase="First find cats. Second show dogs. Third compare lions and tigers. Never mind that second thing.";
  const plan=hudHudVoiceIntentPlan(phrase);
  assert.deepEqual(plan.canceled,["second"]);
@@ -39,12 +43,12 @@ test("explicit second-item correction preserves the first and third requests",()
  assert.match(edited,/cats/);assert.match(edited,/tigers/);
  assert.doesNotMatch(edited,/dogs/);assert.doesNotMatch(edited,/never mind/);
 });
-test("ordinary speech is never silently rewritten, even when discussing 'never mind'",()=>{
- for(const words of ["Tell me about birds","Never mind the weather.","I loved watching the lions", "I am angry about this"]){
+test("ordinary speech remains literal, even if the speaker says never mind",()=>{
+ for(const words of ["Tell me about birds","Never mind the weather.","I loved watching the lions","I am angry about this"]){
   assert.equal(hudHudVoiceApplySelectiveEdit(words),words);
  }
 });
-test("long multi-item requests support more than three ordered groups",()=>{
+test("long multi-item requests retain spoken order even across page transitions",()=>{
  const phrase=["First tell me about AI","Second explain history of computers",
   "Third describe space","Fourth compare lions and tigers",
   "Fifth explain ocean ecosystems","Sixth discuss architecture"].join(". ");
@@ -53,25 +57,51 @@ test("long multi-item requests support more than three ordered groups",()=>{
  assert.ok(plan.tokens.length>20);
  const originalOrder=plan.tokens.map(t=>t.index);
  assert.deepEqual(originalOrder,[...originalOrder].sort((a,b)=>a-b));
+ const rows=hudHudEditorialRows(plan.tokens,5);
+ assert.ok(rows.page>0);
+ assert.ok(rows.rows.length<=5);
 });
-test("far words glide longer, never exceed three seconds or finish under one second",()=>{
+test("example phrase builds top down as five organized magazine-like lines",()=>{
+ const phrase="I really want everything to be smoother and smarter.";
+ const plan=hudHudVoiceIntentPlan(phrase);
+ const result=hudHudEditorialRows(plan.tokens,5);
+ assert.equal(result.page,0);
+ assert.deepEqual(result.rows.map(row=>row.words.map(w=>w.text).join(" ")),[
+  "I really want","everything","to be","smoother","and smarter."
+ ]);
+ assert.equal(result.rows.flatMap(row=>row.words).map(w=>w.text).join(" "),phrase);
+});
+test("fast dictated words clear earlier page faster without using timers to delay recognition",()=>{
+ assert.equal(hudHudEditorialTempo(5,500),"fast");
+ assert.equal(hudHudEditorialTempo(2,750),"medium");
+ assert.equal(hudHudEditorialTempo(1,1000),"slow");
+ assert.equal(hudHudEditorialFadeMs("fast"),190);
+ assert.equal(hudHudEditorialFadeMs("medium"),300);
+ assert.equal(hudHudEditorialFadeMs("slow"),470);
+ assert.equal(hudHudEditorialRows([],5).pageCount,0);
+});
+test("existing one-to-three second flight helper stays available for other voice visual contexts",()=>{
  assert.equal(hudHudKeywordFlightMs(0),1000);
  assert.ok(hudHudKeywordFlightMs(100)>hudHudKeywordFlightMs(0));
  assert.ok(hudHudKeywordFlightMs(400)<=3000);
  assert.equal(hudHudKeywordFlightMs(9999),3000);
 });
-test("a targeted deletion fades for 200ms before a 200ms keyword reflow",()=>{
- const canvas=read("app/search/HudHudUserIntentCanvas.tsx");
- assert.match(canvas,/const sequentialRemoval=plan\.canceled\.length>0/);
- assert.match(canvas,/className="shcIntentDeletionGhost"/);
- assert.match(canvas,/duration:200,easing:"ease-out"/);
- assert.match(canvas,/offset:\.5,transform/);
- assert.match(canvas,/duration:sequentialRemoval\?400:200/);
+test("editorial live speech uses FLIP/WAAPI reflow, page dissolve, resize safety and reduced motion",()=>{
+ const component=read("app/search/HudHudUserIntentCanvas.tsx");
+ const css=read("app/search/hudhud-user-intent-canvas.css");
+ assert.match(component,/hudHudEditorialRows\(plan\.tokens,rowsPerPage\)/);
+ assert.match(component,/new ResizeObserver/);
+ assert.match(component,/priorRects\.current/);
+ assert.match(component,/ghost\.animate\(/);
+ assert.match(component,/duration:tempo==="fast"\?190:320/);
+ assert.match(component,/snapshot\.current=\{pageKey,node:copy\}/);
+ assert.match(component,/aria-hidden="true"/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
+ assert.doesNotMatch(component,/const POSITIONS=|shcIntentFloatingWord|localStorage|sessionStorage|speechSynthesis/);
 });
-test("Home reuses existing mic and narration, has a single heading label, and keeps full accessible speech history",()=>{
+test("existing Home microphone, narration, search and history own this one text surface",()=>{
  const home=read("app/search/SearchHudHudCardStack.tsx");
  const canvas=read("app/search/HudHudUserIntentCanvas.tsx");
- const css=read("app/search/hudhud-user-intent-canvas.css");
  const search=read("app/lib/hudhud-smart-speech.mjs");
  assert.match(home,/const firstCanvasTap=useRef\(true\)/);
  assert.match(home,/const togglePanelMicrophone=\(canvasTap=false\)=>/);
@@ -79,10 +109,6 @@ test("Home reuses existing mic and narration, has a single heading label, and ke
  assert.match(home,/HudHudUserIntentCanvas text=\{inlineVoiceText\}/);
  assert.match(home,/shcSpeakerTurnStatus/);
  assert.match(home,/HudHud finishing thought/);
- assert.match(canvas,/duration=hudHudKeywordFlightMs\(distance\)/);
- assert.match(canvas,/oldDockRects\.current=next/);
- assert.match(canvas,/duration:200/);
- assert.match(css,/\.shcIntentScreenReader/);
- assert.match(css,/\.shcSpeechHistoryEntry small\{display:none!important\}/);
+ assert.match(canvas,/hudHudVoiceIntentPlan\(text\)/);
  assert.match(search,/hudHudVoiceApplySelectiveEdit\(raw\)/);
 });
