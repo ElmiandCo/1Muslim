@@ -12,6 +12,7 @@ import {hudHudMessengerCaptionWords} from "../lib/hudhud-messenger-caption-trail
 import {hudHudMessengerSpokenWords} from "../lib/hudhud-messenger-spoken-words";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import HudHudMessengerComposer from "./HudHudMessengerComposer";
+import type {HudHudVisualAttachment} from "../lib/hudhud-visual-media";
 import HudHudTapStateIcon from "./HudHudTapStateIcon";
 import HudHudSpeechShelf from "./HudHudSpeechShelf";
 import HudHudInCardGame from "./HudHudInCardGame";
@@ -138,6 +139,7 @@ type Props={
   onCommandCenterTap?:()=>void;
   /** Send typed Home Messenger text through the existing search pipeline. */
   onMessengerSend?:(text:string)=>void;
+  onMessengerMedia?:(text:string,media:HudHudVisualAttachment)=>void;
   /** Composer mic is deliberate and may stop or start the existing recognizer. */
   onMessengerMicrophone?:()=>void;
   onSpeakerToggle?:()=>void;
@@ -179,7 +181,7 @@ function sceneIllustration(text:string){
  */
 export default function SearchHudHudCardStack({
  line=null,errorMessage="",freeLimitReached=false,voicePending=false,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",visualConfirmation="",visualConfirmationChar=-1,liveSecondWait=false,heardText="",playbackPaused=false,
- introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia,onIdlePhotoQuery,onCommandCenterTap,onMessengerSend,onMessengerMicrophone,onSpeakerToggle,speakerOn=true
+ introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia,onIdlePhotoQuery,onCommandCenterTap,onMessengerSend,onMessengerMedia,onMessengerMicrophone,onSpeakerToggle,speakerOn=true
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
  // The live production Home remains unchanged until an explicit request.
@@ -1551,6 +1553,7 @@ export default function SearchHudHudCardStack({
      {!commandCenter&&<span className="shcVoiceHint">Explore our membership options</span>}
      {editorial&&commandCenter&&<HudHudMessengerComposer
       onSendMessage={text=>(onMessengerSend??onIdlePhotoQuery)?.(text)}
+      onSendAttachment={onMessengerMedia}
       onMicrophone={()=>togglePanelMicrophone(false)}
       listening={listening}
      />}

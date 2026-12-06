@@ -1415,6 +1415,18 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar} onPause={toggleHomeStory} playbackPaused={storyPaused} onStopForReset={()=>{stopAudio()}} onDescribeMedia={description=>say(description)}
       onIdlePhotoQuery={topic=>runQuestion(topic,"hudhud")}
       onMessengerSend={text=>runQuestion(text,"hudhud")}
+      onMessengerMedia={(text,media)=>{
+       // The visitor explicitly pressed Send on an attached file. Use the
+       // existing quota-bound private chat route, not public image search.
+       const message=text.trim().slice(0,1200);
+       if(!message)return;
+       stopAudio();
+       setThinking(true);setAnswerFailure("");setFreeLimitReached(false);
+       setCreatedImage(null);setGalleryReplyImages([]);
+       setPresentationQuestion(message);setSearch("");
+       setRequest({query:message.slice(0,90),voiceContext:message,
+        mode:"chat",media,token:++requestSequence.current});
+      }}
       onMessengerMicrophone={toggleMic} speakerOn={voiceOn} onSpeakerToggle={toggleVoice}
       onCommandCenterTap={()=>{
        // First canvas tap is idempotent upstream; subsequent taps really

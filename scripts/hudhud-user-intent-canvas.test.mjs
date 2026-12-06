@@ -112,3 +112,6 @@ test("existing Home microphone, narration, search and history own this one text 
  assert.match(canvas,/hudHudVoiceIntentPlan\(text\)/);
  assert.match(search,/hudHudVoiceApplySelectiveEdit\(raw\)/);
 });
+
+// Included in the existing production prebuild without touching npm scripts.
+import "./hudhud-visual-attachment.test.mjs";
