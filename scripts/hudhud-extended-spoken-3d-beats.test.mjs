@@ -25,7 +25,7 @@ test("A numbered Command Center narration is also a complete upper slide heading
   ["۲) گام دوم",{order:"۲",title:"گام دوم"}],
   ["1. X",{order:"1",title:"X"}],
   ["1. **[Dr. Jane](https://example.org) studies cells**",{order:"1",title:"Dr. Jane studies cells"}],
-  ["2) The next step\\nExplain it further",{order:"2",title:"The next step"}],
+  ["2) The next step\nExplain it further",{order:"2",title:"The next step"}],
  ];
  for(const [spoken,expected] of cases)
   assert.deepEqual(hudHudSpokenListCue(spoken,"passage"),expected,spoken);
