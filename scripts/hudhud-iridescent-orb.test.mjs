@@ -15,20 +15,23 @@ test("Home uses the referenced liquid-glass pearl, not the dark solid planet",()
  assert.doesNotMatch(fallback,/context\.ellipse\(0,0,radius\*\(\.91/);
  assert.match(css,/iridescent glass/);
 });
-test("the user-speaking bird returns smoothly after the shared 500ms transcript gate",()=>{
+test("one spherical orb responds instantly to user and HudHud voice with NO bird mode",()=>{
  const motion=read("app/lib/hudhud-orb-motion.mjs");
- assert.match(motion,/transcriptAgeMs<500/);
- assert.match(motion,/mode=fresh\|\|soundActive\?"user":speaking\?"hudhud"/);
+ assert.match(motion,/transcriptAgeMs<550/);
+ assert.match(motion,/mode=userDetected\?"user":speaking\?"hudhud"/);
  assert.match(fallback,/hudHudOrbMotionScene/);
  assert.match(fallback,/hudHudOrbEase/);
  assert.match(gpu,/motion\.current/);
  assert.match(gpu,/uNarrator/);
  assert.match(gpu,/uUser/);
  assert.match(gpu,/onUnavailable/);
+ assert.doesNotMatch(gpu,/birdRef|birdTarget|uMorph|targets\.set\(/);
+ assert.doesNotMatch(fallback,/birdPoint|hnOrbBird|birdRef|wakeAt/);
+ assert.doesNotMatch(motion,/bird\s*:/);
 });
 test("celebration description matches actual behavior and removes visual clutter",()=>{
- assert.match(preview,/half a second after the words stop changing/);
- assert.match(preview,/No dark planet or sharp orbit wires/);
+ assert.match(preview,/stays a sphere at all times/);
+ assert.match(preview,/No bird transformation or idle timeout/);
  assert.match(preview,/reactions=\{\[\]\}/);
 });
 
