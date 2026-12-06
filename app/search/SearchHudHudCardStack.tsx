@@ -42,6 +42,7 @@ import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
 import HudHudVerseCard from "../components/HudHudVerseCard";
 import ProfileQiblaCompass from "../components/ProfileQiblaCompass";
+import HudHudNanoOrb from "../components/HudHudNanoOrb";
 import {hudHudDirectionScene} from "../lib/hudhud-direction-intent.mjs";
 import {hudHudRequestedVerseKey} from "../lib/hudhud-quran-request";
 import HudHudPillarStage from "../components/HudHudPillarStage";
@@ -1747,6 +1748,18 @@ export default function SearchHudHudCardStack({
      {!directionMode&&!privateConversation&&gamePhase==="off"&&!requestedVerseKey&&onIdlePhotoQuery&&
       <HudHudLiveColorStage cue={heldColorCue}
        onExplore={name=>onIdlePhotoQuery("Tell me about the color "+name)} />}
+     {/* Native white nanotech sphere on first Home arrival. The visual is
+         removed before answers/directions/verified Scripture take the stage.
+         It doesn't create another mic, search field or extra card. */}
+     {editorial&&!hasReply&&!directionMode&&!requestedVerseKey&&
+      gamePhase==="off"&&!privateConversation&&!quickPersonActive&&
+      <div className="shcNanoIdleLayer"
+       style={{backgroundColor:heldColorCue?.hex||"#ffffff"}}>
+       <HudHudNanoOrb listening={listening} userSpeaking={Boolean(liveTranscript.trim())}
+        speaking={speaking} processing={preparing}
+        hasSearchText={Boolean(question.trim()||heardText.trim())}
+        reactions={/\b(?:thank|awesome|amazing|great)\b/i.test(question)?["👍","✨"]:[]}/>
+      </div>}
     </div>
    </div>}
    {!dockedCommand&&voiceCard}
