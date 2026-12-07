@@ -40,7 +40,8 @@ test("speculative sources reuse the photo pipeline, a source-verified minimum fr
  assert.match(stage,/const fastPhoto=useHudHudLiveVoicePhotos\(/);
  assert.match(stage,/const displayedPreview=\(!directionMode&&fastPhoto.photo\)/);
  assert.match(stage,/fastPhoto.onPhotoLoaded\(imageUrl\)/);
- assert.match(stage,/fastPhoto.holdUrl/);
+ assert.doesNotMatch(stage,/fastPhoto\.holdUrl:basePhotoUrl/,"a previous subject must not stay visible over a new request");
+ assert.match(stage,/awaitingVisual\?null:galleryPhoto\.imageUrl/,"the loader covers a pending voice request without a matching photograph");
  assert.match(fast,/!hudHudFamilyPhotoMetadataAllowed\(photo\)/);
  assert.match(fast,/setTimeout\(\(\)=>\{if\(!canceled\)setActive\(\{subject,photo:approved\}\)\},remain\)/);
  assert.doesNotMatch(fast,/hudHudLivePhotoSubject\(line\?\.content/);

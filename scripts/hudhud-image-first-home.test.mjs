@@ -104,9 +104,9 @@ test("a later narration beat reuses only a matching sourced image, never an unre
  assert.match(stack,/beatSubject\.caption\.test\(photo\.title\)/);
  assert.match(stack,/beatSubject\?null:sourceImages\[0\]/);
  assert.match(stack,/const basePhotoUrl=displayedPreview\?/);
- assert.match(stack,/hasReply\?\(manualPhoto\?photoUrl:directedUrl\|\|photoUrl\):preparing&&question\.trim\(\)&&!rapidPhotoSubject\?null:galleryPhoto\.imageUrl/);
- assert.match(stack,/const imageUrl=!directionMode&&!fastPhoto\.photo&&rapidPhotoSubject&&fastPhoto\.holdUrl/);
- assert.match(stack,/data-has-reply=\{hasReply\?"true":"false"\}/);
+ assert.match(stack,/hasReply\?\(manualPhoto\?photoUrl:directedUrl\|\|photoUrl\):awaitingVisual\?null:galleryPhoto\.imageUrl/);
+ assert.match(stack,/const imageUrl=basePhotoUrl/);
+ assert.match(stack,/data-has-reply=\{hasReply\|\|awaitingVisual\?"true":"false"\}/);
  assert.match(stack,/shcPhotoFallback shcBirdFallback/);
 });
 test("unavailable scene photographs retain the top image slot, three pricing options and bounded talk box",()=>{

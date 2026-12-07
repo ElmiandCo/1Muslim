@@ -36,7 +36,7 @@ import {selectHudHudNarratedPhoto} from "../lib/hudhud-narrated-scene-photo";
 import {hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
 import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
 import {hudHudPhotoMatchesSpokenCue,hudHudSpokenCueAtChar} from "../lib/hudhud-spoken-photo-sync";
-import {hudHudPhotoIsRelevant} from "../lib/hudhud-media-relevance";
+import {hudHudPhotoIsRelevant,hudHudSourceMatchesSubject} from "../lib/hudhud-media-relevance";
 import {hudHudConversationNeedsNoWebPhotos,hudHudFamilyPhotoMetadataAllowed,hudHudPhotoIsSuitableDisplayFormat} from "../lib/hudhud-family-visual-safety.ts";
 import {hudHudPublicPersonMention,hudHudPublicPersonCaptionMatches} from "../lib/hudhud-live-followup";
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
@@ -783,6 +783,7 @@ export default function SearchHudHudCardStack({
   return requestedVerseKey||hudHudConversationNeedsNoWebPhotos(question)?[]:[...(line?.images||[]),...topicImages].filter(image=>{
    const src=safeGalleryUrl(image.imageUrl)||safeGalleryUrl(image.thumbnailUrl);
    const page=safeGalleryUrl(image.pageUrl);
+   if(/\bblack holes?\b/i.test(question)&&!hudHudSourceMatchesSubject(image.title,question))return false;
    // A precise later beat may not occur in the first words of the full
    // overview. Validate its title against EACH bounded spoken passage.
    const relevant=hudHudPhotoIsRelevant(image.title,question,"")||
@@ -940,18 +941,19 @@ export default function SearchHudHudCardStack({
  // The photo credit MUST follow the exact displayed director frame, not a
  // different answer/beat that happened to be in the Search image list.
  const creditedHeroPhoto=manualPhoto||(directedUrl?directedSourceImage:null)||currentPhoto;
+ const awaitingVisual=Boolean(!privateConversation&&!directionMode&&!requestedVerseKey&&
+  (rapidPhotoSubject||liveTranscript.trim()||!hasReply&&heardText.trim()||preparing&&question.trim()));
  const basePhotoUrl=displayedPreview?(safeGalleryUrl(displayedPreview.imageUrl)||safeGalleryUrl(displayedPreview.thumbnailUrl)||directedUrl||photoUrl):
-  hasReply?(manualPhoto?photoUrl:directedUrl||photoUrl):preparing&&question.trim()&&!rapidPhotoSubject?null:galleryPhoto.imageUrl;
- // Hold the ACTUALLY LOADED prior image during a new unsubmitted request.
- // Only the image changes when the verified next frame is ready and timed.
+  hasReply?(manualPhoto?photoUrl:directedUrl||photoUrl):awaitingVisual?null:galleryPhoto.imageUrl;
+ // While a new subject is spoken or researched, do not show the unrelated
+ // idle photo as if it depicted the answer. The orbital loader fills the gap.
  const motionSubject=hasReply?(activeCue?.query||motionPlan.subject):
   hudHudIdleMotionSubject(galleryPhoto.title);
  const motionAllowed=Boolean(!privateConversation&&!directionMode&&!requestedVerseKey&&
   !hudHudLiveColorCue(liveTranscript)&&!hudHudLiveColorCue(question)&&
   gamePhase==="off"&&!preparing&&!resetFading&&postStoryAdAt===null&&
   !hudHudConversationNeedsNoWebPhotos(question)&&hudHudMayPresentPublicMotion(question));
- const imageUrl=!directionMode&&!fastPhoto.photo&&rapidPhotoSubject&&fastPhoto.holdUrl?
-  fastPhoto.holdUrl:basePhotoUrl;
+ const imageUrl=basePhotoUrl;
  const lastPainted=paintedHomePhoto.current.line===line?paintedHomePhoto.current.src:null;
  const previousPresentedUrl=hasReply&&galleryPage===0?
   (imageUrl!==lastPainted?lastPainted:
@@ -1665,7 +1667,7 @@ export default function SearchHudHudCardStack({
    <div className="shcAtmosphere" aria-hidden="true"
     style={{backgroundImage:directionMode||isAnswerMode?"none":'linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.86)),url("'+(night?ambient.night:ambient.day)+'")'}}/>
    {<div key={directionMode?"direction-"+directionMode:isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media"} style={allowCardDrag?drag.style("media"):undefined} data-card-dragged={allowCardDrag&&drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"}
-    className="shcPhotoEntrance" data-nano-transparent={editorial&&!hasReply&&!heldColorCue&&!directionMode&&!requestedVerseKey&&gamePhase==="off"&&!privateConversation&&!quickPersonActive&&postStoryAdAt===null?"true":"false"} aria-label={directionMode?"Interactive "+(directionMode==="qibla"?"Qibla":"direction")+" compass":hasReply?"Image for the current HudHud narration point":"Membership illustration"}
+    className="shcPhotoEntrance" data-nano-transparent={editorial&&!hasReply&&!awaitingVisual&&!heldColorCue&&!directionMode&&!requestedVerseKey&&gamePhase==="off"&&!privateConversation&&!quickPersonActive&&postStoryAdAt===null?"true":"false"} aria-label={directionMode?"Interactive "+(directionMode==="qibla"?"Qibla":"direction")+" compass":hasReply?"Image for the current HudHud narration point":"Membership illustration"}
     onClick={event=>{
      if(directionMode||(!onSpeakerToggle&&!editorial)||!imageUrl||galleryPage>0)return;
      const target=event.target;
@@ -1682,7 +1684,7 @@ export default function SearchHudHudCardStack({
     onTouchEnd={event=>{const touch=event.changedTouches[0];if(touch)onTouchEnd(touch.clientX,touch.clientY)}}
     onTouchCancel={()=>{touchStart.current=null}}>
     {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
-    <div className="shcPhotoFloat" data-nano-transparent={editorial&&!hasReply&&!heldColorCue&&!directionMode&&!requestedVerseKey&&gamePhase==="off"&&!privateConversation&&!quickPersonActive&&postStoryAdAt===null?"true":"false"} data-idle-motion={idleMotionActive?"true":"false"}>
+    <div className="shcPhotoFloat" data-nano-transparent={editorial&&!hasReply&&!awaitingVisual&&!heldColorCue&&!directionMode&&!requestedVerseKey&&gamePhase==="off"&&!privateConversation&&!quickPersonActive&&postStoryAdAt===null?"true":"false"} data-idle-motion={idleMotionActive?"true":"false"}>
      {directionMode?<ProfileQiblaCompass key={directionMode} embedded mode={directionMode} onHeadingUpdate={setLiveCompassHeading}/>:<>
       {speakerTapNotice&&<span key={speakerTapEpoch} className="shcTapConfirmation shcTapConfirmation--speaker" role="status" aria-label={speakerTapNotice}>
        <span className="shcTapConfirmationBadge"><HudHudTapStateIcon kind="speaker" enabled={speakerTapNotice==="Speaker on."}/></span>
@@ -1746,8 +1748,8 @@ export default function SearchHudHudCardStack({
         alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}</>:
       resetFading?<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}
        alt="" aria-hidden="true" referrerPolicy="no-referrer"/>:
-      hasReply?<div className="shcPhotoFallback shcSourceUnavailable" role="group"
-       aria-label={pillarCard?"HudHud educational title card":"HudHud animated orb until a verified image is available"}>
+       hasReply||awaitingVisual?<div className="shcPhotoFallback shcSourceUnavailable" role="group"
+       aria-label={pillarCard?"HudHud educational title card":"HudHud visual while a verified image is unavailable"}>
         {pillarCard?<HudHudPillarStage card={pillarCard}/>:null}
        </div>:
       <div className="shcPhotoFallback shcBirdFallback" aria-label="HudHud visual companion">
@@ -1779,8 +1781,8 @@ export default function SearchHudHudCardStack({
       {!requestedVerseKey&&galleryPage===0&&(displayedPreview||(hasReply?creditedHeroPhoto:galleryPhoto))?.photographerUrl?
        <UnsplashPhotoCredit photo={displayedPreview||(hasReply?creditedHeroPhoto:galleryPhoto)} overlay/>:
        !requestedVerseKey&&galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
-     {/* Keep the layered orb mounted; ease it away when sourced media arrives. */}
-     <HudHudPresentationOrb visible={Boolean(hasReply&&!imageUrl&&!pillarCard&&!selectedGallery.length&&!requestedVerseKey)}/>
+      {/* The orbital loader replaces unrelated idle media until a matching source arrives. */}
+      <HudHudPresentationOrb visible={Boolean((hasReply||awaitingVisual)&&!imageUrl&&!pillarCard&&!selectedGallery.length&&!requestedVerseKey)}/>
      {/* Source-exact list markers get one 3.8s rising white / 3D numbered beat. */}
      {spokenBeat&&hasReply&&presentationVisible&&!directionMode&&!requestedVerseKey&&gamePhase==="off"&&
       <HudHudNumberedBeat key={sceneIndex+":"+spokenBeat.order} cue={spokenBeat}
@@ -1822,8 +1824,8 @@ export default function SearchHudHudCardStack({
          Keep the latest tap-to-pause photo canvas, verified images and media. */}
      {editorial&&!heldColorCue&&!directionMode&&!requestedVerseKey&&
       gamePhase==="off"&&!privateConversation&&!quickPersonActive&&postStoryAdAt===null&&
-      <div className="shcNanoIdleLayer" data-has-reply={hasReply?"true":"false"}
-       data-narrating={speaking?"true":"false"} data-mic-bounce={micBounce?"true":"false"} style={{backgroundColor:"transparent"}}>
+       <div className="shcNanoIdleLayer" data-has-reply={hasReply||awaitingVisual?"true":"false"}
+        data-narrating={speaking||awaitingVisual?"true":"false"} data-mic-bounce={micBounce?"true":"false"} style={{backgroundColor:"transparent"}}>
        <HudHudNanoOrb listening={listening} userSpeaking={Boolean(liveTranscript.trim())}
         transcript={liveTranscript} soundLevel={speaking?audioBands.peak:0}
         speaking={speaking} processing={preparing}

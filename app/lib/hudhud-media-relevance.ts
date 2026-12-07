@@ -105,6 +105,9 @@ export function hudHudSourceMatchesSubject(title:string,question:string):boolean
  if(!hudHudCarBrandMatches(title,question))return false;
  const name=clean(title);
  if(!name.trim())return false;
+ // The adjective alone cannot identify a compound subject. A black bird or
+ // black landscape is not an image of a black hole, even if Search returned it.
+ if(/\bblack holes?\b/i.test(question)&&!/\bblack holes?\b/i.test(title))return false;
  const namedModel=hudHudNamedCarModel(question);
  if(namedModel)return meaningful(namedModel).every(term=>meaningful(title).includes(term));
  // A composite image request must match its specific PUBLIC ingredients and
@@ -158,6 +161,9 @@ export function hudHudPhotoRespectsUserSpecifications(title:string,question:stri
 }
 
 export function hudHudPhotoIsRelevant(title:string,question:string,passage:string):boolean{
+ // The entire named subject must be present in the source caption. Later
+ // narration keywords must never turn a blue jay or landscape into a black hole.
+ if(/\bblack holes?\b/i.test(question)&&!/\bblack holes?\b/i.test(title))return false;
  const biology=hudHudCellScienceCaptionMatches(title,question);
  if(biology!==null)return biology;
  // Computer invention has a precise historical subject. A stock family

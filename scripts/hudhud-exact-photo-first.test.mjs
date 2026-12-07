@@ -51,6 +51,21 @@ test("Toyota Supra images match the spoken Supra beat, not merely its brand",()=
  assert.deepEqual(ranked.map(item=>item.title),["Toyota Supra"]);
 });
 
+test("black hole sources cannot be a black bird or an unrelated landscape",()=>{
+ const question="Can you show me how black holes formed?";
+ assert.equal(relevance.hudHudPhotoIsRelevant("Black hole accretion disk",question,""),true);
+ assert.equal(relevance.hudHudPhotoIsRelevant("Black blue jay on a branch",question,""),false);
+ assert.equal(relevance.hudHudPhotoIsRelevant("Cabin by the alligator farm",question,""),false);
+ assert.equal(relevance.hudHudPhotoIsRelevant("Black blue jay on a branch",question,"Black holes form when a massive star collapses."),false);
+ assert.equal(relevance.hudHudPhotoIsRelevant("Black hole accretion disk",question,"A massive star collapses."),true);
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const layered=read("app/components/HudHudLayeredPresentation.tsx");
+ assert.match(home,/if\(\/\\bblack holes\?\\b\/i\.test\(question\)&&!hudHudSourceMatchesSubject\(image\.title,question\)\)return false/);
+ assert.match(layered,/if\(\/\\bblack holes\?\\b\/i\.test\(question\)&&!hudHudSourceMatchesSubject\(photo\.title,question\)\)return false/);
+ assert.match(home,/awaitingVisual\?null:galleryPhoto\.imageUrl/);
+ assert.doesNotMatch(home,/fastPhoto\.holdUrl:basePhotoUrl/);
+});
+
 test("composite fruit/action queries never substitute an unrelated partial-match photo",()=>{
  const mix=rank.rankHudHudImageResults([
   result("Purple mango",0),result("Purple mango watermelon art",1),
@@ -134,7 +149,7 @@ test("image source planning retries exact named subject and never uses mascot fo
  const css=read("app/search/search-hudhud-cards.css");
  assert.match(home,/hasMatchingPrimaryImage/);
  assert.match(home,/hudHudPhotoIsRelevant\(image\.title,question,""\)/);
- assert.match(home,/hasReply\?<div className="shcPhotoFallback shcSourceUnavailable"/);
+ assert.match(home,/hasReply\|\|awaitingVisual\?<div className="shcPhotoFallback shcSourceUnavailable"/);
  assert.doesNotMatch(home,/Finding a matching photo for this point/);
  assert.match(home,/HudHud visual companion/);
  assert.match(full,/matchingProvidedImages/);

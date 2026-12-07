@@ -1,19 +1,21 @@
 "use client";
-import type {CSSProperties} from "react";
-import "../components/hudhud-orb.css";
+import "./hudhud-presentation-loader.css";
 import type {HudHudSpokenListCue} from "../lib/hudhud-spoken-list-cue.mjs";
 
-/** Passive version of HudHud's existing layered emerald 3D orb.
- * It stays mounted across media transitions and never steals a mic or tap.
+/** Passive presentation placeholder for a pending source image.
+ * Separate from the voice-reactive HudHud Nano orb; it never takes input.
  */
 export function HudHudPresentationOrb({visible}:{visible:boolean}){
  return <div className="shcPresentationOrb" data-visible={visible?"true":"false"}
   aria-hidden="true">
-  <div className="hudV2Orb hudV2OrbCompact isQuiet">
-   <span className="hudV2MagneticField"/>
-   <span className="hudV2Sphere"><i className="hudV2Layer hudV2LayerA"/><i className="hudV2Layer hudV2LayerB"/><i className="hudV2Layer hudV2LayerC"/><i className="hudV2Core"/><i className="hudV2Highlight"/><i className="hudV2Noise"/></span>
-   <span className="hudV2OrbitSwarm"><i className="hudV2OrbitNear"/><i className="hudV2OrbitFar"/><i className="hudV2Satellite hudV2SatelliteA"/><i className="hudV2Satellite hudV2SatelliteB"/><i className="hudV2Satellite hudV2SatelliteC"/></span>
-   <span className="hudV2Particles">{Array.from({length:9},(_,i)=><i key={i} style={{"--i":i} as CSSProperties}/>)}</span>
+  <div className="hplLoader">
+   <span className="hplHalo"/>
+   <span className="hplGimbal">
+    <i className="hplRing hplRingOuter"/>
+    <i className="hplRing hplRingMiddle"/>
+    <i className="hplRing hplRingInner"/>
+    <i className="hplPearl"/>
+   </span>
   </div>
  </div>;
 }

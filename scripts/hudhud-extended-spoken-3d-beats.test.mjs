@@ -46,7 +46,7 @@ test("Source-accurate 3D point appears on upper photo with diagonal 3.8s white a
  assert.match(css,/animation:shcNumberedWordsRise 3\.8s/);
  assert.match(css,/height:78%/); // upper real-photo half remains
 });
-test("No stock 'no matching image' text; quiet layered orb persists and fades on source arrival",()=>{
+test("No stock 'no matching image' text; pearl orbital loader persists and fades on source arrival",()=>{
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const comp=read("app/search/HudHudNumberedBeat.tsx");
  const layer=read("app/components/HudHudLayeredPresentation.tsx");
@@ -56,9 +56,15 @@ test("No stock 'no matching image' text; quiet layered orb persists and fades on
  assert.match(layer,/HudHudPresentationOrb visible=\{Boolean\(alwaysVisualStage&&mediaKind==="none"\)\}/);
  assert.match(layer,/HudHudNumberedBeat key=\{chosen\+":"\+spokenBeat.order\}/);
  assert.match(css,/:is\(\.shcPhotoFloat,\.hldMedia\) \.shcNumberedBeatWords/);
- assert.match(card,/HudHudPresentationOrb visible=\{Boolean\(hasReply&&!imageUrl&&!pillarCard&&!selectedGallery\.length/);
- assert.match(comp,/hudV2Sphere/);
- assert.match(comp,/hudV2OrbitSwarm/);
+ assert.match(card,/HudHudPresentationOrb visible=\{Boolean\(\(hasReply\|\|awaitingVisual\)&&!imageUrl&&!pillarCard&&!selectedGallery\.length/);
+ assert.match(comp,/hplRingOuter/);
+ assert.match(comp,/hplRingMiddle/);
+ assert.match(comp,/hplRingInner/);
+ assert.doesNotMatch(comp,/hudV2Sphere|hudV2OrbitSwarm|hudhud-orb\.css/);
+ const loaderCss=read("app/search/hudhud-presentation-loader.css");
+ assert.match(loaderCss,/@keyframes hplAxis/);
+ assert.match(loaderCss,/@media\(prefers-reduced-motion:reduce\)/);
+ assert.doesNotMatch(loaderCss,/#(?:03[0-9a-f]{4}|0c7743|3aaf83|74edc6)/i);
  assert.match(css,/transition:opacity 1100ms ease,transform 1100ms/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
  assert.match(card,/pillarCard\?<HudHudPillarStage card=\{pillarCard\}/);

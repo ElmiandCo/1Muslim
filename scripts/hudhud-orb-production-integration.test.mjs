@@ -24,6 +24,6 @@ test("no opaque rectangular orb backing; keep sourced photos, color, Qur'an and 
  const home=read("app/search/SearchHudHudCardStack.tsx");
  assert.match(home,/!heldColorCue&&!directionMode&&!requestedVerseKey/);
  assert.match(home,/data-nano-transparent=\{/);
- assert.match(home,/HudHudPresentationOrb visible=\{Boolean\(hasReply/);
+ assert.match(home,/HudHudPresentationOrb visible=\{Boolean\(\(hasReply\|\|awaitingVisual\)/);
  assert.match(read("app/search/search-hudhud-cards.css"),/ORB-ONLY LANDING/);
 });
