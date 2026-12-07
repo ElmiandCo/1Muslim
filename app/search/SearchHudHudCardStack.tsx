@@ -42,6 +42,7 @@ import {hudHudPublicPersonMention,hudHudPublicPersonCaptionMatches} from "../lib
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
 import HudHudVerseCard from "../components/HudHudVerseCard";
+import HudHudQuranAnalyticsSlideshow from "../components/HudHudQuranAnalyticsSlideshow";
 import ProfileQiblaCompass from "../components/ProfileQiblaCompass";
 import HudHudNanoOrb from "../components/HudHudNanoOrb";
 import HudHudProphetCalligraphy from "../components/HudHudProphetCalligraphy";
@@ -104,8 +105,13 @@ import "./hudhud-voice-magnetic-upgrade.css";
 import "./search-hudhud-quran-reader.css";
 import "./search-hudhud-quran-layout.css";
 import "./hudhud-voice-visual-refresh.css";
+import "./search-hudhud-quran-analytics.css";
 
 type Props={
+  quranAnalytics?:boolean;
+  quranAnalyticsUserId?:string|null;
+  quranAnalyticsExpanded?:boolean;
+  onQuranAnalyticsExpandedChange?:(expanded:boolean)=>void;
   line?:HudHudLine|null;
   errorMessage?:string;
   /** True only after server-verified 100 free replies, never after a 503. */
@@ -199,7 +205,7 @@ function sceneIllustration(text:string){
  */
 export default function SearchHudHudCardStack({
  line=null,errorMessage="",freeLimitReached=false,voicePending=false,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",visualConfirmation="",visualConfirmationChar=-1,liveSecondWait=false,heardText="",playbackPaused=false,
- introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia,onIdlePhotoQuery,onCommandCenterTap,onMessengerSend,onMessengerMicrophone,onSpeakerToggle,speakerOn=true
+ introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia,onIdlePhotoQuery,onCommandCenterTap,onMessengerSend,onMessengerMicrophone,onSpeakerToggle,speakerOn=true,quranAnalytics=false,quranAnalyticsUserId=null,quranAnalyticsExpanded=false,onQuranAnalyticsExpandedChange
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
  const audioBands=useHudHudAudioBands();
@@ -1680,15 +1686,15 @@ export default function SearchHudHudCardStack({
  style={commandResizable&&!dockedCommand?({"--shc-command-height":commandHeight+"px"} as CSSProperties):undefined}
  data-hudhud-game={gamePhase} data-calm-stage={idleCalmExpanded?"expanded":"rest"} data-direction-preview={directionMode||"none"}
  data-command-resizable={commandResizable&&!dockedCommand?"true":"false"}
- data-command-resizing={commandResizing?"true":"false"} data-docked-command={dockedCommand?"true":"false"} data-playback-paused={playbackPaused?"true":"false"} data-quran-home-layout={requestedVerseKey?"landing":"none"} data-live-captions={liveCaption?"true":"false"} data-reset-fading={resetFading?"true":"false"} data-card-drag-enabled={allowCardDrag?"true":"false"} data-magnetic-home={editorial&&allowCardDrag?"true":"false"} data-media-expanded={allowCardDrag&&!drag.mediaCompact?"true":"false"} data-magnet-tour={allowCardDrag&&magnetTour?"running":"idle"} data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={allowCardDrag?drag.front:"text"} data-text-dock={allowCardDrag?drag.textDock:"above"} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"} data-offer-active={showingOffer?"true":"false"}>
- <section className="shcStack" aria-label={hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"}
+ data-command-resizing={commandResizing?"true":"false"} data-docked-command={dockedCommand?"true":"false"} data-playback-paused={playbackPaused?"true":"false"} data-quran-home-layout={requestedVerseKey?"landing":"none"} data-quran-analytics={quranAnalytics?"true":"false"} data-quran-analytics-expanded={quranAnalytics&&quranAnalyticsExpanded?"true":"false"} data-live-captions={liveCaption?"true":"false"} data-reset-fading={resetFading?"true":"false"} data-card-drag-enabled={allowCardDrag?"true":"false"} data-magnetic-home={editorial&&allowCardDrag?"true":"false"} data-media-expanded={allowCardDrag&&!drag.mediaCompact?"true":"false"} data-magnet-tour={allowCardDrag&&magnetTour?"running":"idle"} data-media-pulse={drag.mediaTapActive?(drag.mediaPulse%2?"odd":"even"):"none"} data-front={allowCardDrag?drag.front:"text"} data-text-dock={allowCardDrag?drag.textDock:"above"} data-presenting={presentationVisible?"true":"false"} data-command-passage={hasReply&&commandCenter?"true":"false"} data-offer-active={showingOffer?"true":"false"}>
+ <section className="shcStack" aria-label={quranAnalytics?"Qur’an analytics slideshow":hasReply?"HudHud layered visual presentation":"1Muslim membership presentations"} data-quran-analytics={quranAnalytics?"true":"false"} data-quran-analytics-expanded={quranAnalytics&&quranAnalyticsExpanded?"true":"false"}
    data-has-reply={hasReply?"true":"false"} data-speaking={speaking?"true":"false"} data-user-speaking={liveTranscript.trim()?"true":"false"}
    data-preparing={preparing?"true":"false"} data-night={night?"true":"false"}
    data-membership={isAnswerMode?"none":plan.id} data-command-center={commandCenter?"true":"false"} data-scene={scene?.kind||"none"} data-has-photo={imageUrl?"true":"false"}>
    <div className="shcAtmosphere" data-nano-transparent={techOrbOnly?"true":"false"} aria-hidden="true"
     style={{backgroundImage:directionMode||isAnswerMode?"none":'linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.86)),url("'+(night?ambient.night:ambient.day)+'")'}}/>
    {<div key={directionMode?"direction-"+directionMode:isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media"} style={allowCardDrag?drag.style("media"):undefined} data-card-dragged={allowCardDrag&&drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"}
-    className="shcPhotoEntrance" data-nano-transparent={techOrbOnly?"true":"false"} aria-label={directionMode?"Interactive "+(directionMode==="qibla"?"Qibla":"direction")+" compass":hasReply?"Image for the current HudHud narration point":"Membership illustration"}
+    className="shcPhotoEntrance" data-nano-transparent={techOrbOnly?"true":"false"} aria-label={quranAnalytics?"Qur’an analytics visual":directionMode?"Interactive "+(directionMode==="qibla"?"Qibla":"direction")+" compass":hasReply?"Image for the current HudHud narration point":"Membership illustration"}
     onClick={event=>{
      if(canToggleNarration){
       const target=event.target;
@@ -1711,9 +1717,9 @@ export default function SearchHudHudCardStack({
     onTouchEnd={event=>{const touch=event.changedTouches[0];if(touch)onTouchEnd(touch.clientX,touch.clientY)}}
     onTouchCancel={()=>{touchStart.current=null}}>
     {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
-    <div className="shcPhotoFloat" data-prophet-active={prophetVisual?"true":"false"} data-nano-transparent={techOrbOnly?"true":"false"} data-idle-motion={idleMotionActive?"true":"false"}>
-     {prophetVisual&&<HudHudProphetCalligraphy prophet={prophetVisual} speaking={speaking} voiceLevel={audioBands.peak}/>}
-     {directionMode?<ProfileQiblaCompass key={directionMode} embedded mode={directionMode} onHeadingUpdate={setLiveCompassHeading}/>:<>
+    <div className="shcPhotoFloat" data-prophet-active={prophetVisual?"true":"false"} data-nano-transparent={techOrbOnly?"true":"false"} data-idle-motion={idleMotionActive?"true":"false"} data-quran-analytics={quranAnalytics?"true":"false"}>
+     {!quranAnalytics&&prophetVisual&&<HudHudProphetCalligraphy prophet={prophetVisual} speaking={speaking} voiceLevel={audioBands.peak}/>}
+     {quranAnalytics?<HudHudQuranAnalyticsSlideshow userId={quranAnalyticsUserId} expanded={quranAnalyticsExpanded} onExpandedChange={onQuranAnalyticsExpandedChange}/>:directionMode?<ProfileQiblaCompass key={directionMode} embedded mode={directionMode} onHeadingUpdate={setLiveCompassHeading}/>:<>
       {speakerTapNotice&&<span key={speakerTapEpoch} className="shcTapConfirmation shcTapConfirmation--speaker" role="status" aria-label={speakerTapNotice}>
        <span className="shcTapConfirmationBadge"><HudHudTapStateIcon kind="speaker" enabled={speakerTapNotice==="Speaker on."}/></span>
       </span>}
@@ -1826,30 +1832,30 @@ export default function SearchHudHudCardStack({
       </>}
      {/* On landing, gently animate the safe curated photo immediately while
          a source-verified short motion clip loads. Nothing advertises here. */}
-     {idleMotionActive&&<div key={galleryPhoto.imageUrl} className="shcIdleMotionBackdrop"
+     {!quranAnalytics&&idleMotionActive&&<div key={galleryPhoto.imageUrl} className="shcIdleMotionBackdrop"
       style={{backgroundImage:'url("'+galleryPhoto.imageUrl+'")'}} aria-hidden="true"/>}
      {/* No automatic GIF; a settled image stays here until manual browsing. */}
      {/* Continue live public-media discovery for all other topics. Only ONE
          director owns the stage: no simultaneous GIF/photo swaps. */}
-     <HudHudMotionOverlay subject={motionSubject}
+     {!quranAnalytics&&<HudHudMotionOverlay subject={motionSubject}
       enabled={motionAllowed&&!idleMotionActive&&
        !presentationVisible&&galleryPage===0&&selectedGallery.length===0}
       idleMode={idleMotionActive} maxVideoSeconds={18}
       onStart={idleMotionActive?()=>{idleClipStarted.current=true}:undefined}
-      onComplete={undefined}/>
+      onComplete={undefined}/>} 
      {/* The One Muslim film is post-story ONLY: never on arrival, never after
          a paused/failed/aborted presentation, never over an active query. */}
-     {postStoryAdAt!==null&&!hasReply&&!preparing&&!question.trim()&&
+     {!quranAnalytics&&postStoryAdAt!==null&&!hasReply&&!preparing&&!question.trim()&&
       !liveTranscript.trim()&&<SearchLandingVideoIntro key={postStoryAdAt}
        permissionReady={true} onComplete={()=>setPostStoryAdAt(null)}/>}
 
      {/* Solid swatches live inside the clipped hero image, never as a page overlay. */}
-     {!directionMode&&!privateConversation&&gamePhase==="off"&&!requestedVerseKey&&onIdlePhotoQuery&&
+     {!quranAnalytics&&!directionMode&&!privateConversation&&gamePhase==="off"&&!requestedVerseKey&&onIdlePhotoQuery&&
       <HudHudLiveColorStage cue={heldColorCue}
        onExplore={name=>onIdlePhotoQuery("Tell me about the color "+name)} />}
      {/* Permanent tech orb with real voice energy. No bird, no timeout.
          Keep the latest tap-to-pause photo canvas, verified images and media. */}
-     {techOrbVisible&&
+     {!quranAnalytics&&techOrbVisible&&
       <div className="shcNanoIdleLayer" data-has-reply={hasReply?"true":"false"} data-nano-transparent={techOrbOnly?"true":"false"}
        data-orb-only={techOrbOnly?"true":"false"}
        data-narrating={speaking?"true":"false"} data-mic-bounce={micBounce?"true":"false"} style={{backgroundColor:"transparent"}}>
@@ -1861,7 +1867,7 @@ export default function SearchHudHudCardStack({
       </div>}
     </div>
    </div>}
-   {!dockedCommand&&voiceCard}
+   {!dockedCommand&&!quranAnalytics&&voiceCard}
    {!isAnswerMode&&(directionMode?<nav className="shcTierChooser shcDirectionActions" aria-label="Direction navigation actions">
     <button type="button" className="shcDirectionAction" onClick={()=>window.dispatchEvent(new CustomEvent("1muslim:search-direction-action",{detail:"location"}))}><span aria-hidden="true">⌖</span>Location</button>
     <button type="button" className="shcDirectionAction" onClick={()=>window.dispatchEvent(new CustomEvent("1muslim:search-direction-action",{detail:"compass"}))}><span aria-hidden="true">↻</span>Compass</button>
