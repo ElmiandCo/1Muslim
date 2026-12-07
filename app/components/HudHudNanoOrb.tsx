@@ -117,6 +117,14 @@ export default function HudHudNanoOrb({
   const context=canvas?.getContext("2d",{alpha:true});
   if(!canvas||!context)return;
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const tile=document.createElement("canvas");
+  tile.width=tile.height=8;
+  const weave=tile.getContext("2d");
+  if(weave){
+   weave.fillStyle="rgba(78,91,157,.095)";
+   weave.fillRect(0,0,4,4);weave.fillRect(4,4,4,4);
+  }
+  const twill=context.createPattern(tile,"repeat");
   const particles=makeParticles(reduced?64:window.innerWidth<460?96:144);
   let alive=true,frame=0,last=performance.now();
   let width=320,height=320,dpr=1;
@@ -143,7 +151,7 @@ export default function HudHudNanoOrb({
    const hudEnergy=activity.hud;
    const voiceEnergy=bounded(hudEnergy+userEnergy*.57,0,1);
    const s=Math.min(width,height),energy=bounded(voiceEnergy,0,1);
-   const radius=s*(.345+energy*.014),cx=width*.5,cy=height*.5+Math.sin(now/1800)*s*.009;
+   const radius=s*(.345+energy*.014),cx=width*.5,cy=height*.5+Math.sin(now/1800)*s*.009-energy*s*.014;
    context.clearRect(0,0,width,height);
    // Small, damped deformations preserve the sphere's silhouette while speaking.
    context.save();
@@ -160,12 +168,16 @@ export default function HudHudNanoOrb({
    context.fillStyle=aura;context.beginPath();context.arc(cx,cy,radius*1.42,0,Math.PI*2);context.fill();
    const coreR=radius*.92;
    const glass=context.createRadialGradient(cx-coreR*.25,cy-coreR*.32,coreR*.02,cx,cy,coreR);
-   glass.addColorStop(0,"#183059");
-   glass.addColorStop(.27,"#0c1136");
-   glass.addColorStop(.72,"#130724");
-   glass.addColorStop(1,"#322067");
+   glass.addColorStop(0,"#ffffff");
+   glass.addColorStop(.27,"#f6faff");
+   glass.addColorStop(.72,"#e2e8fa");
+   glass.addColorStop(1,"#aebade");
    context.fillStyle=glass;context.beginPath();context.arc(cx,cy,coreR,0,Math.PI*2);context.fill();
    context.save();context.beginPath();context.arc(cx,cy,coreR*.99,0,Math.PI*2);context.clip();
+   if(twill){
+    context.save();context.translate(cx,cy);context.rotate(Math.PI/4);
+    context.fillStyle=twill;context.fillRect(-coreR,-coreR,2*coreR,2*coreR);context.restore();
+   }
    const t=reduced?0:now*.0004;
    const filament=context.createLinearGradient(cx-coreR,cy-coreR*.4,cx+coreR,cy+coreR*.5);
    filament.addColorStop(0,"rgba(97,248,250,.83)");
