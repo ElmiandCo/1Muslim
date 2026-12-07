@@ -1018,6 +1018,11 @@
 .shcPhotoFloat>.shcNanoIdleLayer[data-orb-only="true"]{
  align-items:center;justify-content:center;padding:0;opacity:1;
 }
+/* Narration may end while a text-only answer stays on screen. Its centered
+   orb must remain visible instead of inheriting the photo companion fade. */
+.shcPhotoFloat>.shcNanoIdleLayer[data-has-reply="true"][data-orb-only="true"][data-narrating="false"]{
+ opacity:1;
+}
 .shcPhotoFloat>.shcNanoIdleLayer[data-orb-only="true"] .hnOrbStage{
  width:100%!important;height:100%!important;border-radius:0;
 }
