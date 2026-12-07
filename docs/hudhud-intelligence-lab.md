@@ -12,7 +12,7 @@ HUDHUD_LAB_BUDGET_USD=5
 HUDHUD_LAB_BASELINE_SHA=<40-character production commit SHA>
 ```
 
-Set these only in an isolated Vercel Preview deployment or local development. Paid runs are rejected in Production, and a preview run's pipeline URL must match that preview deployment. Keep `HUDHUD_LAB_ENABLED` unset in Production.
+Set these only in an isolated Vercel Preview deployment or local development. Paid runs are rejected in Production. In Preview, the runner targets that exact deployment URL (or an explicitly configured matching `HUDHUD_LAB_PIPELINE_URL`). Keep `HUDHUD_LAB_ENABLED` unset in Production.
 
 The run uses the existing `OPENAI_API_KEY`; credentials are never returned to the browser. `HUDHUD_SESSION_SECRET` (or the existing `SUPABASE_SERVICE_ROLE_KEY` fallback) signs internal requests and synthetic guest cookies. Do not copy secrets into the dashboard or source tree. The baseline SHA must identify the production commit being compared; the candidate SHA is recorded from the Preview deployment.
 

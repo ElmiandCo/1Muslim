@@ -163,7 +163,7 @@ export async function POST(req: NextRequest) {
     const localCompassReply=hudHudCompassFeatureReply(message);
     if(localCompassReply)return await personalReply(localCompassReply);
     const presentation = offeredAction
-      ? { kind: offeredAction.kind === "image" ? "image" : "results", query: offeredAction.query }
+      ? ({ kind: offeredAction.kind === "image" ? "image" : "results", query: offeredAction.query } as const)
       : selectHudHudPresentation(message);
     if(presentation.kind==="verse"){
       const verse=await loadVerifiedHudHudVerse(presentation.verseKey);

@@ -130,9 +130,13 @@ function syntheticGuestCookie(runId: string, variant: Variant) {
 }
 
 function pipelineOrigin(request: NextRequest) {
-  const raw = process.env.HUDHUD_LAB_PIPELINE_URL || request.nextUrl.origin;
+  const previewUrl = process.env.VERCEL_ENV === "preview" && process.env.VERCEL_URL
+    ? `https://${process.env.VERCEL_URL}`
+    : null;
+  const raw = process.env.HUDHUD_LAB_PIPELINE_URL || previewUrl || request.nextUrl.origin;
   const url = new URL(raw);
-  if (url.protocol !== "https:" && !(process.env.NODE_ENV !== "production" && url.hostname === "localhost")) {
+  const localHost = ["localhost", "127.0.0.1", "::1"].includes(url.hostname);
+  if (url.protocol !== "https:" && !(process.env.NODE_ENV !== "production" && localHost)) {
     throw new Error("LAB_PIPELINE_URL_INVALID");
   }
   if (url.username || url.password) throw new Error("LAB_PIPELINE_URL_INVALID");
