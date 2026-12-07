@@ -23,6 +23,17 @@ export type HudHudNanoOrbProps={
 const bounded=(value:number,min:number,max:number)=>Math.max(min,Math.min(max,value));
 const fractional=(n:number)=>n-Math.floor(n);
 const noise=(n:number)=>fractional(Math.sin(n*78.233+14.821)*43758.5453);
+// Wide light filaments stay behind the transparent pearl and fade at the
+// canvas edges. No extra bitmap or opaque rectangle is painted on Home.
+const horizonPaths=Array.from({length:17},(_,line)=>{
+ const points=Array.from({length:49},(_,step)=>{
+  const x=step*800/48;
+  const envelope=Math.pow(Math.max(0,1-Math.abs(x-400)/410),1.3);
+  const y=130+(line-8)*2.15+envelope*(Math.sin(x/91+line*.19)*22+Math.sin(x/41-line*.12)*5);
+  return (step?"L":"M")+x.toFixed(1)+" "+y.toFixed(1);
+ });
+ return points.join(" ");
+});
 
 function makeParticles(count:number):Particle[]{
  return Array.from({length:count},(_,i)=>{
@@ -80,12 +91,16 @@ export default function HudHudNanoOrb({
     soundActive:userSoundActive.current&&state.listening&&now-userSoundAt.current<4200
    });
    const value=motion.current;
-   value.user=hudHudOrbEase(value.user,next.user,elapsed,150,420);
-   value.hud=hudHudOrbEase(value.hud,next.hud,elapsed,180,480);
+   value.user=hudHudOrbEase(value.user,next.user,elapsed,60,75);
+   value.hud=hudHudOrbEase(value.hud,next.hud,elapsed,65,80);
    value.processing=hudHudOrbEase(value.processing,next.processing,elapsed,180,220);
    value.mode=next.mode;
    const stage=stageRef.current,field=fieldRef.current;
-   if(stage&&next.mode!==lastMode)stage.dataset.voiceMode=next.mode;
+   if(stage){
+    if(next.mode!==lastMode)stage.dataset.voiceMode=next.mode;
+    stage.style.setProperty("--hn-user",value.user.toFixed(3));
+    stage.style.setProperty("--hn-hudhud",value.hud.toFixed(3));
+   }
    lastMode=next.mode;
    if(field){
     field.style.setProperty("--hn-user",value.user.toFixed(3));
@@ -251,6 +266,12 @@ export default function HudHudNanoOrb({
   data-voice-mode="idle" data-listening={listening?"true":"false"}
   data-processing={processing?"true":"false"} data-speaking={speaking||userSpeaking?"true":"false"}
   onPointerMove={move} onPointerLeave={()=>{field.current={x:0,y:0}}}>
+   <svg className="hnOrbHorizon" viewBox="0 0 800 260" preserveAspectRatio="none" aria-hidden="true">
+    <defs><linearGradient id="hnOrbHorizonSpectrum"><stop offset="0%" stopColor="#67edfa" stopOpacity="0"/>
+     <stop offset="21%" stopColor="#68dcfa"/><stop offset="48%" stopColor="#786bf5"/>
+     <stop offset="76%" stopColor="#b970f2"/><stop offset="100%" stopColor="#e88aee" stopOpacity="0"/></linearGradient></defs>
+    {horizonPaths.map((path,i)=><path key={i} d={path} stroke="url(#hnOrbHorizonSpectrum)" strokeWidth=".75" fill="none" opacity={.15+(1-Math.abs(i-8)/9)*.25}/>)}
+   </svg>
    <div className="hnOrbField" ref={fieldRef} style={{"--hn-sound":String(bounded(soundLevel,0,1))} as React.CSSProperties}>
     <div className="hnOrbReactions" aria-hidden="true">{reactions.slice(0,3).map((emoji,index)=>
      <span key={index} style={{"--hn-emoji-index":index} as React.CSSProperties}>{emoji}</span>)}</div>

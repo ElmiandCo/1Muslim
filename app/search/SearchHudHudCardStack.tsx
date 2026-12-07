@@ -24,7 +24,7 @@ import {hudHudSpeechReviewNext,type HudHudSpeechEntry,hudHudSpeechPauseLabel,hud
 import {hudHudQuietNudgeAt,hudHudQuietNudgeText,type HudHudQuietNudge} from "../lib/hudhud-quiet-command-nudge";
 import {hudHudLiveWords} from "../lib/hudhud-live-words";
 import {hudHudGuestSecondWaitParts} from "../lib/hudhud-guest-voice-caption";
-import {HUDHUD_COMPLETED_STORY_HOLD_MS,HUDHUD_CINEMATIC_IMAGE_FADE_MS,hudHudMayRestoreOriginal} from "../lib/hudhud-cinematic-timing";
+import {HUDHUD_COMPLETED_STORY_HOLD_MS,HUDHUD_CINEMATIC_IMAGE_FADE_MS,HUDHUD_HOME_TOPIC_IMAGE_FADE_MS,hudHudMayRestoreOriginal} from "../lib/hudhud-cinematic-timing";
 import {hudHudCinematicTransitionFor} from "../lib/hudhud-single-photo-director";
 import {hudHudPreviewRailClearance} from "../lib/hudhud-preview-rail-clearance.mjs";
 import {chooseHudHudAmbientVisual} from "../lib/hudhud-presenter-plan";
@@ -46,7 +46,8 @@ import ProfileQiblaCompass from "../components/ProfileQiblaCompass";
 import HudHudNanoOrb from "../components/HudHudNanoOrb";
 import HudHudProphetCalligraphy from "../components/HudHudProphetCalligraphy";
 import {hudHudProphetVisual} from "../lib/hudhud-prophet-visual";
-import HudHudSpectralWaves,{useHudHudAudioBands} from "../components/HudHudSpectralWaves";
+import {useHudHudAudioBands} from "../components/HudHudSpectralWaves";
+import HudHudVoiceRibbon from "../components/HudHudVoiceRibbon";
 import {hudHudDirectionScene} from "../lib/hudhud-direction-intent.mjs";
 import {hudHudCitedVerseKey,hudHudRequestedVerseKey} from "../lib/hudhud-quran-request";
 import {adjacentQuranVerseKey,parseQuranVerseKey,quranSwipeDirection} from "../lib/quran-verse-navigation";
@@ -102,6 +103,7 @@ import "./hudhud-spoken-full-lines.css";
 import "./hudhud-voice-magnetic-upgrade.css";
 import "./search-hudhud-quran-reader.css";
 import "./search-hudhud-quran-layout.css";
+import "./hudhud-voice-visual-refresh.css";
 
 type Props={
   line?:HudHudLine|null;
@@ -339,6 +341,8 @@ export default function SearchHudHudCardStack({
  const quranScene=scene||(hasReply?scenes[0]:null);
  const requestedVerseKey=editorial&&!allowCardDrag&&!privateConversation?
   hudHudRequestedVerseKey(question)||(quranScene?.kind==="verse"?quranScene.verse.key:hudHudCitedVerseKey(quranScene?.narration||"")):null;
+ const canToggleNarration=Boolean(hasReply&&!requestedVerseKey&&onPause&&
+  (storyboard?.playing||playbackPaused));
  const [verseSelection,setVerseSelection]=useState<{question:string;origin:string;key:string;direction?:1|-1}|null>(null);
  const selectedVerse=verseSelection?.question===question&&verseSelection.origin===requestedVerseKey?verseSelection:null;
  const verseLookupKey=selectedVerse?.key||requestedVerseKey;
@@ -531,7 +535,7 @@ export default function SearchHudHudCardStack({
   if(homeFadeTimer.current!==null)clearTimeout(homeFadeTimer.current);
   homeFadeTimer.current=window.setTimeout(()=>{
    setDepartingHomePhoto(null);homeFadeTimer.current=null;
-  },HUDHUD_CINEMATIC_IMAGE_FADE_MS+100);
+  },HUDHUD_HOME_TOPIC_IMAGE_FADE_MS+100);
  };
  // The ambient reel replaces ONLY idle imagery: narration, tier cards, and
  // Command Center keep their existing geometry and behavior.
@@ -751,9 +755,10 @@ export default function SearchHudHudCardStack({
  const prophetVisual=!requestedVerseKey&&!directionMode?
   hudHudProphetVisual(question,preparing?"":scene?.narration||"",storyboard?.activeChar??-1):null;
  useEffect(()=>{setLiveCompassHeading(null)},[directionMode]);
- const topicImages=useHudHudTopicImages(privateConversation||requestedVerseKey||directionMode?"private":question,
-  privateConversation||requestedVerseKey||directionMode?"":line?.content||"",
-  Boolean(privateConversation||requestedVerseKey||directionMode)||hasMatchingPrimaryImage&&!hasSceneBeats&&!multiKeywordSpeech);
+ const noWebPhotos=hudHudConversationNeedsNoWebPhotos(question);
+ const topicImages=useHudHudTopicImages(privateConversation||requestedVerseKey||directionMode||noWebPhotos?"private":question,
+  privateConversation||requestedVerseKey||directionMode||noWebPhotos?"":line?.content||"",
+  Boolean(privateConversation||requestedVerseKey||directionMode||noWebPhotos)||hasMatchingPrimaryImage&&!hasSceneBeats&&!multiKeywordSpeech);
  // Never keep showing an unrelated idle photo for "invention of computers".
  // Use the exact source-backed image from the already running topic search
  // as soon as it resolves, without waiting for the AI narration response.
@@ -1447,19 +1452,23 @@ export default function SearchHudHudCardStack({
     <div className="shcVoiceFloat" data-mic-bounce={micBounce?"true":"false"} data-tap-to-speak={onCommandCenterTap||onMessengerMicrophone?"true":"false"}
      role={onCommandCenterTap||onMessengerMicrophone?"group":undefined}
      tabIndex={onCommandCenterTap||onMessengerMicrophone?0:undefined}
-     aria-label={onCommandCenterTap||onMessengerMicrophone?"HudHud panel. Tap to confirm or resume microphone listening.":undefined}
+     aria-label={canToggleNarration?(playbackPaused?"HudHud paused. Tap to resume presentation.":"HudHud playing. Tap to pause presentation."):
+      onCommandCenterTap||onMessengerMicrophone?"HudHud panel. Tap to confirm or resume microphone listening.":undefined}
      onClick={event=>{
-      if(!(onMessengerMicrophone||onCommandCenterTap))return;
+      if(!(onMessengerMicrophone||onCommandCenterTap||canToggleNarration))return;
       const target=event.target;
       // The owner\'s lower strip is tap-to-talk even on blank composer space.
       // Individual buttons, fields, links, shelf and handle still own clicks.
       if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true],.shcSpeechHistory,.shcSpeechShelf,.shcCommandResizeHandle"))return;
-      event.stopPropagation();togglePanelMicrophone(true);
+      event.stopPropagation();
+      if(canToggleNarration){onPause?.();return}
+      togglePanelMicrophone(true);
      }}
      onKeyDown={event=>{
-      if(!(onMessengerMicrophone||onCommandCenterTap)||event.target!==event.currentTarget)return;
+      if(!(onMessengerMicrophone||onCommandCenterTap||canToggleNarration)||event.target!==event.currentTarget)return;
       if(event.key==="Enter"||event.key===" "){
-       event.preventDefault();event.stopPropagation();togglePanelMicrophone(true);
+       event.preventDefault();event.stopPropagation();
+       if(canToggleNarration)onPause?.();else togglePanelMicrophone(true);
       }
      }}>
      {allowCardDrag&&<button {...drag.gripProps("text")}><span aria-hidden="true">⠿</span></button>}
@@ -1502,7 +1511,7 @@ export default function SearchHudHudCardStack({
         }}>
        <div className="shcSpeechNow" ref={activeSpeechScroll}
         data-active-speaker={userOwnsSpeechStage?"user":"hudhud"}>
-        <HudHudSpectralWaves bands={audioBands} hasText={Boolean(liveCaption&&speaking)} wordCount={scene?.narration.trim().split(/\s+/u).length||0}/>
+        <HudHudVoiceRibbon bands={audioBands} speaking={speaking} listening={listening} userWords={liveTranscript} paused={playbackPaused}/>
         {!hasReply&&!introPermissionReady&&!listening&&!showInlineVoice&&!micTapNotice&&!visualConfirmation.trim()&&!showingOffer&&!freeLimitReached&&
          <p className="shcTapHereToTalk">Tap here to talk</p>}
         {micTapNotice&&!showInlineVoice&&!liveTranscript.trim()&&<div key={micNoticeEpoch} className="shcMicTypewriterNotice" data-state-icon-only={micTapNotice!=="Mic on"&&micTapNotice!=="Mic off"?"false":"true"} aria-hidden={micTapNotice==="Mic on"||micTapNotice==="Mic off"} role="status" aria-live="polite" aria-atomic="true"><span>{micTapNotice}</span></div>}
@@ -1681,6 +1690,12 @@ export default function SearchHudHudCardStack({
    {<div key={directionMode?"direction-"+directionMode:isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media"} style={allowCardDrag?drag.style("media"):undefined} data-card-dragged={allowCardDrag&&drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"}
     className="shcPhotoEntrance" data-nano-transparent={techOrbOnly?"true":"false"} aria-label={directionMode?"Interactive "+(directionMode==="qibla"?"Qibla":"direction")+" compass":hasReply?"Image for the current HudHud narration point":"Membership illustration"}
     onClick={event=>{
+     if(canToggleNarration){
+      const target=event.target;
+      if(!(target instanceof Element&&target.closest("button,a,input,textarea,select,video,iframe,.shcTripleGallery,.shcQuranLanding"))){
+       event.stopPropagation();onPause?.();return;
+      }
+     }
      if(directionMode||(!onSpeakerToggle&&!editorial)||!imageUrl||galleryPage>0)return;
      const target=event.target;
      if(target instanceof Element&&target.closest("button,a,input,textarea,select,video,iframe,.shcTripleGallery,.shcQuranLanding"))return;

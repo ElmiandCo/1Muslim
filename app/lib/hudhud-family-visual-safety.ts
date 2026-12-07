@@ -19,7 +19,7 @@ export function hudHudConversationNeedsNoWebPhotos(question:string):boolean{
  const q=question.toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim().replace(/\s+/g," ");
  if(!q||q.length>90||/\b(?:picture|pictures|photo|photos|image|images|show|draw|visual)\b/.test(q))
   return false;
- return /^(?:(?:hey|hi|hello|salam|salaam|assalamu alaikum|as salamu alaikum)(?: (?:there|hudhud|hoodhood|hud hud))?|(?:hey |hi |hello )?(?:hudhud |hoodhood |hud hud )?(?:can you hear (?:me|us)|do you hear (?:me|us)|are you (?:there|listening)|can you listen to me|is (?:my|the) (?:mic|microphone) (?:on|working))|(?:okay|ok|thanks|thank you|stop|pause|go ahead|continue|yes|no)(?: hudhud)?)$/.test(q);
+ return /^(?:(?:hey|hi|hello|salam|salaam|assalamu alaikum|as salamu alaikum)(?: (?:there|hudhud|hoodhood|hud hud))?|(?:hey |hi |hello )?(?:hudhud |hoodhood |hud hud )?(?:can you hear (?:me|us)|do you hear (?:me|us)|are you (?:there|listening)|can you listen to me|is (?:my|the) (?:mic|microphone) (?:on|working))|(?:(?:hey|hi|hello) )?(?:(?:hudhud|hoodhood|hud hud) )?(?:how are you(?: doing)?|how you doing|how s it going)|(?:okay|ok|thanks|thank you|stop|pause|go ahead|continue|yes|no)(?: hudhud)?)$/.test(q);
 }
 
 const unsafeTerms=/\b(?:nsfw|porn(?:ography|ographic)?|xxx|hentai|erotic|fetish|onlyfans|sex(?:ual|ually)?|sexy|seductive|lingerie|underwear|bikini|topless|bottomless|nude|nudity|naked|stripper|striptease|prostitut(?:e|ion)|adult[- ]?only|explicit|gore|gory|blood(?:y|ied)?|bleeding|bleeds?|wounds?|injur(?:y|ies|ed)|mutilat(?:e|ion|ed)|decapitat(?:ed|ion)|corpse|dead body|gunshot|shooting victim|stabbing|murder|suicid(?:e|al)|self[- ]?harm|torture|abuse victim|brutal|graphic violence|disturbing|horror|zombie|evil milk)\b/i;

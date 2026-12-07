@@ -30,3 +30,16 @@ export function quranSwipeDirection(dx:number,dy:number,atTop:boolean,atBottom:b
  if(Math.abs(dy)<52||Math.abs(dy)<Math.abs(dx)*1.3)return null;
  return dy<0&&atBottom?1:dy>0&&atTop?-1:null;
 }
+
+// Home browsing never leaves the requested surah. Full-reader navigation
+// intentionally retains adjacentQuranVerseKey's cross-surah behavior.
+export function adjacentHomeQuranVerseKey(key:string|null,direction:1|-1):string|null{
+ const ref=parseQuranVerseKey(key);
+ return ref?quranVerseKey(ref.chapter,ref.verse+direction):null;
+}
+// Canonical ordered keys for the Home viewport; callers fetch verified text
+// separately and may window this list without changing the chapter boundary.
+export function homeQuranVerseKeys(key:string|null):string[]{
+ const ref=parseQuranVerseKey(key);
+ return ref?Array.from({length:QURAN_VERSE_COUNTS[ref.chapter-1]},(_,i)=>`${ref.chapter}:${i+1}`):[];
+}

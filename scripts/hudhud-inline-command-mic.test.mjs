@@ -11,7 +11,8 @@ test("the entire existing HudHud Command Center activates the same mic from a ta
  assert.match(card,/className="shcVoiceFloat" data-mic-bounce=\{micBounce\?"true":"false"\} data-tap-to-speak=/);
  assert.match(card,/role=\{onCommandCenterTap\|\|onMessengerMicrophone\?"group":undefined\}/);
  assert.match(card,/onClick=\{event=>\{/);
- assert.match(card,/if\(!\(onMessengerMicrophone\|\|onCommandCenterTap\)\)return/);
+ assert.match(card,/if\(!\(onMessengerMicrophone\|\|onCommandCenterTap\|\|canToggleNarration\)\)return/);
+ assert.match(card,/if\(canToggleNarration\)\{onPause\?\.\(\);return\}/);
  assert.match(card,/target\.closest\("button,a,input,textarea,select,summary,\[contenteditable=true\],\.shcSpeechHistory,\.shcSpeechShelf,\.shcCommandResizeHandle"\)/);
  assert.match(card,/event\.key==="Enter"\|\|event\.key===" "/);
  assert.match(member,/onCommandCenterTap=\{ensureMicListening\}/);

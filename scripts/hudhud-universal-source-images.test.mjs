@@ -104,7 +104,7 @@ test("Explore publishes source-credited real images and both narrator cards subs
  assert.match(bridge,/TTL_MS=180_000/);
  assert.match(bridge,/useSyncExternalStore/);
  assert.doesNotMatch(bridge,/fetch\(|localStorage|sessionStorage|navigator\.sendBeacon|postMessage\(/);
- assert.match(stack,/useHudHudTopicImages\(privateConversation\|\|requestedVerseKey\|\|directionMode\?"private":question/); // Qibla/live compass are native visuals, not third-party image searches.
+ assert.match(stack,/useHudHudTopicImages\(privateConversation\|\|requestedVerseKey\|\|directionMode\|\|noWebPhotos\?"private":question/); // Qibla/live compass and greetings skip unrelated third-party image searches.
  assert.match(layer,/useHudHudTopicImages\(privateConversation\?"private":question/);
  assert.match(hook,/sourcePhotos\(subject\)/);
  assert.match(hook,/rankHudHudImageResults\(payload\.results,subject\)/);

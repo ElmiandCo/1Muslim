@@ -1,0 +1,30 @@
+/* Ordinary voice topics cut in when their source photo has decoded. The
+   previous verified frame stays mounted through the 200 ms transition. */
+.smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="none"]:not(:has(.hudhudProphetCalligraphy))
+ .shcPhotoFloat[data-prophet-active="false"]>img.shcPresentCurrent[data-ready="true"],
+.dsGuestEditorialFit .shcStableRoot[data-quran-home-layout="none"]:not(:has(.hudhudProphetCalligraphy))
+ .shcPhotoFloat[data-prophet-active="false"]>img.shcPresentCurrent[data-ready="true"]{
+ animation-name:shcPhotoDirectorFade!important;animation-duration:200ms!important;
+ animation-timing-function:ease-out!important}
+.smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="none"]:not(:has(.hudhudProphetCalligraphy))
+ .hldMedia[data-prophet-active="false"] .hldPhotoCrossfade :is(.hldPhotoCurrent,.hldPhotoPrevious),
+.dsGuestEditorialFit .shcStableRoot[data-quran-home-layout="none"]:not(:has(.hudhudProphetCalligraphy))
+ .hldMedia[data-prophet-active="false"] .hldPhotoCrossfade :is(.hldPhotoCurrent,.hldPhotoPrevious){
+ transition:opacity 200ms ease-out!important}
+.smhPage.smhEditorialFit .shcStableRoot[data-presenting="true"][data-quran-home-layout="none"]:not(:has(.hudhudProphetCalligraphy))>.shcStoryOverlay,
+.dsGuestEditorialFit .shcStableRoot[data-presenting="true"][data-quran-home-layout="none"]:not(:has(.hudhudProphetCalligraphy))>.shcStoryOverlay{
+ transition:opacity 200ms ease-out,visibility 0s linear 0s!important}
+/* The play control remains visible until the same narration resumes. */
+.hldMedia>.hldCanvasResume{position:absolute;z-index:52;top:50%;left:50%;
+ translate:-50% -50%;display:grid;place-items:center;width:54px;height:54px;
+ border:1px solid rgba(255,255,255,.7);border-radius:50%;
+ background:rgba(12,16,45,.52);backdrop-filter:blur(10px);color:white;
+ cursor:pointer;touch-action:manipulation;box-shadow:0 6px 24px rgba(17,12,51,.2)}
+.hldMedia>.hldCanvasResume svg{width:21px;height:21px}
+.hldMedia>.hldCanvasResume:focus-visible{outline:3px solid #72dcf3;outline-offset:3px}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhEditorialFit .shcStableRoot .shcPhotoFloat>img.shcPresentCurrent[data-ready="true"],
+ .dsGuestEditorialFit .shcStableRoot .shcPhotoFloat>img.shcPresentCurrent[data-ready="true"]{animation:none!important;opacity:1!important}
+ .hldMedia .hldPhotoCrossfade :is(.hldPhotoCurrent,.hldPhotoPrevious){transition:none!important}
+ .hldMedia>.hldCanvasResume{backdrop-filter:none}
+}
