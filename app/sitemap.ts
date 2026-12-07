@@ -5,12 +5,12 @@ const ORIGIN = "https://1muslim.live";
 // Every URL listed here is intentionally readable without authentication.
 // Do not include member profiles, messages, feeds or other private app routes.
 const publicPages = [
-  { path: "/", priority: 1.0, frequency: "weekly" },
+  { path: "/search", priority: 1.0, frequency: "weekly" },
+  { path: "/features/hudhud-ai", priority: 0.98, frequency: "weekly" },
   { path: "/platform", priority: 0.98, frequency: "monthly" },
   { path: "/features", priority: 0.95, frequency: "monthly" },
   { path: "/features/muslim-social-network", priority: 0.92, frequency: "monthly" },
   { path: "/features/messenger-and-live", priority: 0.9, frequency: "monthly" },
-  { path: "/features/hudhud-ai", priority: 0.9, frequency: "monthly" },
   { path: "/features/shahada-membership", priority: 0.86, frequency: "monthly" },
   { path: "/features/quran-progress-xp", priority: 0.9, frequency: "monthly" },
   { path: "/about", priority: 0.84, frequency: "monthly" },
