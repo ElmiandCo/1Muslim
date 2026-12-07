@@ -225,6 +225,8 @@ test("Qur'an closes locally on explicit Done or voice exit and restores the pric
  assert.match(css,/grid-row:2!important/);
  assert.match(css,/grid-template-rows:minmax\(190px,1fr\) 0px!important/);
  assert.match(css,/height:0!important;min-height:0!important;opacity:0!important/);
+ assert.match(css,/data-offer-active="false"\]:not\(\[data-quran-home-layout="landing"\]\):not\(:has\(\.hldDeck\)\)\{\s*margin-bottom:0!important/);
+ assert.match(css,/data-offer-active="false"\]:not\(\[data-quran-home-layout="landing"\]\):not\(:has\(\.hldDeck\)\)>\.shcStack>\.shcTierChooser\{\s*transform:none!important/);
  assert.match(css,/prefers-reduced-motion:reduce/);
  const guest=read("app/search/SearchGuestHudHudHome.tsx"),member=read("app/search/SearchMemberHome.tsx");
  assert.match(guest,/quranActive,/);assert.match(member,/quranReaderOpen&&hudHudQuranCloseIntent/);
