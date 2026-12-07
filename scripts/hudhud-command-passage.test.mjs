@@ -194,6 +194,31 @@ test("Qur'an verse requests use first-party verified text; no unrelated photo, m
  assert.match(css,/\.shcQuranSourceStatus\{/);
 });
 
+
+test("Explicit canonical named and numeric Qur'an requests resolve only valid ayahs in all 114 surahs",()=>{
+ // Read the independent existing dashboard names, not the request parser's list.
+ const source=read("app/components/QuranIntelligenceDashboard.tsx");
+ const literal=source.match(/const SURAHS\s*=\s*(\[[\s\S]*?\]);/);
+ assert.ok(literal,"canonical dashboard surah names");
+ const names=JSON.parse(literal[1]);
+ assert.equal(names.length,114);
+ assert.equal(names.length,QURAN_VERSE_COUNTS.length);
+ for(const [index,name] of names.entries()){
+  const chapter=index+1,count=QURAN_VERSE_COUNTS[index];
+  for(const verse of [1,count,count+1]){
+   const expected=verse<=count?`${chapter}:${verse}`:null;
+   for(const phrase of [`Surah ${name} verse ${verse}`,`Ayah ${verse} of Surah ${name}`,`Qur'an ${chapter}:${verse}`]){
+    assert.equal(hudHudRequestedVerseKey(phrase),expected,phrase);
+    assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
+   }
+  }
+ }
+ for(const phrase of ["Tell me about Yusuf","Surah made-up verse 1","Surah Al-Baqarah verse 0","Quran 115:1","Quran 2:287"]){
+  assert.equal(hudHudRequestedVerseKey(phrase),null,phrase);
+  assert.equal(hudHudCitedVerseKey(phrase),null,phrase);
+ }
+});
+
 test("Full Quran reader navigation preserves exact verse order and cross-surah boundaries",()=>{
  assert.equal(adjacentQuranVerseKey("2:227",1),"2:228");
  assert.equal(adjacentQuranVerseKey("2:228",-1),"2:227");
