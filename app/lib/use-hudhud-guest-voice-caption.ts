@@ -1,4 +1,5 @@
 "use client";
+import {fusionIntent} from "./hudhud-fusion";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {hudHudSoundsLikeOwnVoice} from "./use-hudhud-barge-in";
 import {hudHudLanguageCommand,hudHudLanguageAck,hudHudRecognitionLang,setHudHudLanguage,HUDHUD_LANGUAGE_EVENT} from "./hudhud-language-preference";
@@ -159,6 +160,10 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
      return;
     }
     const now=Date.now();
+    if(finals.join(" ").trim()===raw&&fusionIntent(full)){
+     consumed=raw;unfinishedVoice.current="";pending=null;
+     callbacks.current.onQuestion(full,"search");return;
+    }
     // "Submit this" commits only an uncommitted review draft in memory.
     // It never replays a prior completed query or searches those words.
     const searchReview=hudHudVoiceSearchReview(full,pendingSearch.current,searchHabit.current);

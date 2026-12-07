@@ -1,4 +1,5 @@
 import {hudHudQuietInterrupt,hudHudVoiceSearchQuery,hudHudVoiceSlideStep} from "./hudhud-voice-turn.ts";
+import {hudHudBriefSocialTurn} from "./hudhud-smart-speech.mjs";
 
 export type HudHudSpeechDecision=
  |{kind:"end"|"pause"|"idle";query:""}
@@ -21,6 +22,9 @@ export function hudHudSpeechDecision(raw:string):HudHudSpeechDecision{
  if(hudHudQuietInterrupt(speech))return {kind:"pause",query:""};
  if(/^(?:ok(?:ay)?|yes|no|yeah|yep|right|mhm|mm hmm|uh huh|thanks|thank you|you know|uh|um|hmm|hello|hi|hey)(?:\s+(?:hud\s?hud))?$/.test(simple))
   return {kind:"idle",query:""};
+ // A short completed social story belongs to chat, too. Single "mm-hmm",
+ // "okay" and actual pause commands were already excluded above.
+ if(hudHudBriefSocialTurn(simple))return {kind:"chat",query:speech.slice(0,900)};
  // Personal feelings, mentoring, and open-ended conversation belong to chat.
  // Do not rewrite "I'm worried about ..." into an impersonal search request.
  const personal=/^(?:i(?:'m| am) (?:feeling|scared|worried|stressed|sad|lonely|anxious|struggling|confused)|i feel\b|i (?:need|want) (?:someone|you) to (?:talk|listen)|can (?:we|you) (?:talk|chat)\b|talk (?:with|to) me\b|i don'?t know what to do\b|please (?:hear|listen to) me\b|i have something (?:personal|on my mind)\b)/i;

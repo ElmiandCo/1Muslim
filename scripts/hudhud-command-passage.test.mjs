@@ -1,3 +1,4 @@
+import {QURAN_SURAH_NAMES} from "../app/lib/quran-analytics-data.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -197,10 +198,7 @@ test("Qur'an verse requests use first-party verified text; no unrelated photo, m
 
 test("Explicit canonical named and numeric Qur'an requests resolve only valid ayahs in all 114 surahs",()=>{
  // Read the independent existing dashboard names, not the request parser's list.
- const source=read("app/components/QuranIntelligenceDashboard.tsx");
- const literal=source.match(/const SURAHS\s*=\s*(\[[\s\S]*?\]);/);
- assert.ok(literal,"canonical dashboard surah names");
- const names=JSON.parse(literal[1]);
+ const names=QURAN_SURAH_NAMES;
  assert.equal(names.length,114);
  assert.equal(names.length,QURAN_VERSE_COUNTS.length);
  for(const [index,name] of names.entries()){

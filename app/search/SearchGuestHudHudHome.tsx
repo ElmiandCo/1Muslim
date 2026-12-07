@@ -1,4 +1,5 @@
 "use client";
+import {hudHudTitle,type FusionPort} from "../lib/hudhud-fusion";
 import {useEffect,useRef,useState} from "react";
 import {useHudHudGuestVoiceCaption} from "../lib/use-hudhud-guest-voice-caption";
 import "./hudhud-guest-live-voice.css";
@@ -18,6 +19,8 @@ import {hudHudDirectionScene} from "../lib/hudhud-direction-intent.mjs";
 import {hudHudOfferedFollowup,hudHudResolveOfferedFollowup} from "../lib/hudhud-offered-followup.mjs";
 import {hudHudImageSubject} from "../lib/hudhud-image-subject";
 import {hudHudCitedVerseKey,hudHudQuranCloseIntent,hudHudRequestedVerseKey} from "../lib/hudhud-quran-request";
+import {useRouter} from "next/navigation";
+import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
 
 type Props={question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()=>void;onOpenResults:(query:string)=>void;
  onVoiceQuestion?:(text:string)=>void;
@@ -32,6 +35,8 @@ type Props={question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()
  * "All search results" action. No invented images, links or search results.
  */
 export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,registerMicToggle,registerMicDecline,onMicStateChange}:Props){
+ const router=useRouter();
+ const fusionPort:FusionPort=useRef(null);
  const [line,setLine]=useState<HudHudLine|null>(null);
  // Voice requests stay in this visit only. The existing Search Home keyboard
  // retains exclusive ownership of typed questions and account navigation.
@@ -184,7 +189,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
   priorQuestion:activeQuestion,
   quranActive,
   followupExpected:Boolean(pendingAssistantOffer.current),
-  onPreview:topic=>{onVoiceQuestion?.(topic)},
+
   onQuestion:(text,kind,topic)=>{
    cancelVoiceAck();voiceYielding.current=false;voiceAckSent.current=false;voiceLastInterim.current="";setVoiceAckWord("");
    setVisualConfirmation("");setVisualConfirmationChar(-1);
@@ -192,8 +197,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
    // Display only the verified short topic in the original search bar.
    // The entire recognized conversation is sent separately to HudHud.
    setEndedRequestId(null);
-   // Leave the final corrected phrase in Search while HudHud answers.
-   onVoiceQuestion?.((topic||text).slice(0,900));
+   if(fusionPort.current?.(text))return;
    setVoiceRequest({text,topic:kind==="chat"?undefined:topic,
     id:++voiceSequence.current,origin:requestId,kind:kind==="chat"?"chat":"search"});
   },
@@ -265,6 +269,15 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
   }
   if(offered.kind==="new-turn")pendingAssistantOffer.current=null;
   const q=spokenQuestion;
+  // App pages are real allowlisted actions, not keyword-only web searches.
+  // A natural "Can you open Analytics?" navigates immediately, while a
+  // general question "What is Analytics?" remains an ordinary AI answer.
+  const localAction=parseHudHudLocalAction(q);
+  if(localAction?.kind==="navigate"){
+   stop();setError("");setThinking(false);setWebData(null);
+   router.push(localAction.href);
+   return;
+  }
   if(isHudHudGameLaunchRequest(q)){
    stop();setLine(null);setStoryboard(null);setWebData(null);
    setThinking(false);setError("");setFreeLimitReached(false);
@@ -314,6 +327,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
      matches:Array.isArray(data.matches)?data.matches as HudHudLine["matches"]:[],
      presentation:data.presentation as HudHudLine["presentation"]
     };
+    if(activeVoice&&!isPersonalChat)onVoiceQuestion?.(hudHudTitle(shortQuery));
     lastLine.current=next;
     pendingAssistantOffer.current=hudHudOfferedFollowup(q,answer,hudHudImageSubject(q,answer)||"");
     setLine(next);setFreeLimitReached(data.limitReached===true&&data.unlocked!==true);setThinking(false);
@@ -366,7 +380,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
     }}
     visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar}
     onDescribeMedia={summary=>{if(voiceOn){const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));void voice.play(summary)}}}
-    onIdlePhotoQuery={topic=>setVoiceRequest({text:topic,id:++voiceSequence.current,origin:requestId,kind:"search"})}
+    fusionPort={fusionPort} onIdlePhotoQuery={topic=>setVoiceRequest({text:topic,id:++voiceSequence.current,origin:requestId,kind:"search"})}
     introText="Hello! As-salamu alaykum! Hey, good to have you here. I'm HudHud. What's on your mind today?"/>
   <div className="dsGuestLiveVoice" role="group" aria-label="HudHud live speech input">
    <button type="button" className={"dsGuestLiveMic"+(dictation.active?" isListening":"")}

@@ -81,3 +81,16 @@ test("actual answer policy neither invents copyright refusal nor pads yes with t
  assert.match(route,/An affirmative answer to a concrete prior offer should result in the specified action/);
  assert.match(route,/thank you for the response/);
 });
+
+test("natural confirmations execute the actual offered task, without unrelated keyword searches",()=>{
+ const offered=hudHudOfferedFollowup("Show me elephants",
+  "Elephants communicate through low rumbles. Would you like to see more real photos?", "elephant",1000);
+ for(const phrase of ["Yeah, okay, do it.","Yes, that's what I want!","Okay, go for it.",
+  "Yeah please show them","Sure, let's do it","Yes, go ahead now"]){
+  assert.equal(hudHudResolveOfferedFollowup(offered,phrase,1100).kind,"submit",phrase);
+ }
+ for(const phrase of ["Yeah, I guess maybe something else","I'm going to do it","Yes I want your password",
+  "Yes, but open my bank account","No, do it","Maybe that's it"]){
+  assert.notEqual(hudHudResolveOfferedFollowup(offered,phrase,1100).kind,"submit",phrase);
+ }
+});

@@ -1127,3 +1127,15 @@
 .shcStableRoot[data-front] .shcStack:is([data-user-speaking="true"],[data-speaking="true"]):has(.shcNanoIdleLayer) .shcVoiceEntrance{
  z-index:7!important
 }
+.shcStableRoot[data-fusion-zoom="true"] :is(.shcPhotoFloat>img,.hldPhotoCrossfade,.hudhudProphetHeading){
+ scale:1.22;transform-origin:center;transition:scale 180ms ease-out
+}
+.shcStableRoot .shcQuranReadingBody>.shcExplainVerse{
+ position:relative;z-index:3;padding:.45rem .85rem;border:1px solid #c6d8d2;border-radius:2rem;
+ background:white;color:#174838;font:600 .82rem/1.3 system-ui;cursor:pointer
+}
+@media(prefers-reduced-motion:reduce){.shcStableRoot[data-fusion-zoom="true"] *{transition:none!important}}
+
+.smhPage.smhEditorialFit .shcStableRoot[data-fusion-zoom="true"][data-quran-home-layout="landing"] .shcQuranLanding .shcQuranReadingBody .hudVerseArabic{
+ font-size:clamp(38px,6.6vw,70px)!important
+}
