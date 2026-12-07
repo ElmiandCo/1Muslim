@@ -104,8 +104,8 @@ import "./hudhud-spoken-full-lines.css";
 import "./hudhud-voice-magnetic-upgrade.css";
 import "./search-hudhud-quran-reader.css";
 import "./search-hudhud-quran-layout.css";
-import "./search-hudhud-quran-analytics.css";
 import "./hudhud-voice-visual-refresh.css";
+import "./search-hudhud-quran-analytics.css";
 
 type Props={
   quranAnalytics?:boolean;
