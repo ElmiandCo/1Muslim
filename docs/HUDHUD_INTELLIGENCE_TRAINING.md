@@ -46,7 +46,7 @@ The grader returns `pass`, `fail`, or `needs_review`. It must mark client-side a
 ## Improvement cycle
 
 1. Run the benchmark only against a Vercel preview or approved staging URL. Never point it at the production domain.
-2. Preserve the run report, including the model and prompt/config version, case ID, observed response, expected action, and grade.
+2. Preserve the run report, including the preview URL, target revision when supplied, dataset version, grader model, case ID, rubric, observed response, and grade.
 3. Treat the grader as an assistant. Human review is required for ambiguous language, Islamic claims, access control, purchases, deletions, and actions the API response cannot prove occurred in the UI.
 4. Classify each miss: speech/intent parsing, missing context, unnecessary confirmation, unsupported claim, wrong tool/action, presentation selection, latency, or permission failure.
 5. Fix the narrow source of the miss. Add a regression case. Rerun development cases and then the holdout set.
