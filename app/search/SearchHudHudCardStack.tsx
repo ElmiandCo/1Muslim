@@ -15,6 +15,7 @@ import HudHudSpokenLine from "./HudHudSpokenLine";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import HudHudMessengerComposer from "./HudHudMessengerComposer";
 import {hudHudTapClick} from "../lib/hudhud-tap-click.mjs";
+import type {HudHudVisualAttachment} from "../lib/hudhud-visual-media";
 import HudHudTapStateIcon from "./HudHudTapStateIcon";
 import HudHudSpeechShelf from "./HudHudSpeechShelf";
 import HudHudInCardGame from "./HudHudInCardGame";
@@ -166,6 +167,7 @@ type Props={
   onCommandCenterTap?:()=>void;
   /** Send typed Home Messenger text through the existing search pipeline. */
   onMessengerSend?:(text:string)=>void;
+  onMessengerMedia?:(text:string,media:HudHudVisualAttachment)=>void;
   /** Composer mic is deliberate and may stop or start the existing recognizer. */
   onMessengerMicrophone?:()=>void;
   onSpeakerToggle?:()=>void;
@@ -207,7 +209,7 @@ function sceneIllustration(text:string){
  */
 export default function SearchHudHudCardStack({
  line=null,errorMessage="",freeLimitReached=false,voicePending=false,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",visualConfirmation="",visualConfirmationChar=-1,liveSecondWait=false,heardText="",playbackPaused=false,
- introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia,onIdlePhotoQuery,fusionPort,onCommandCenterTap,onMessengerSend,onMessengerMicrophone,onSpeakerToggle,speakerOn=true,quranAnalytics=false,quranAnalyticsUserId=null,quranAnalyticsExpanded=false,onQuranAnalyticsExpandedChange
+ introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia,onIdlePhotoQuery,fusionPort,onCommandCenterTap,onMessengerSend,onMessengerMedia,onMessengerMicrophone,onSpeakerToggle,speakerOn=true,quranAnalytics=false,quranAnalyticsUserId=null,quranAnalyticsExpanded=false,onQuranAnalyticsExpandedChange
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
  const audioBands=useHudHudAudioBands();
@@ -1654,7 +1656,7 @@ export default function SearchHudHudCardStack({
       {dockedCommand&&editorial&&<HudHudSpeechShelf historyRef={speechHistoryScroll} onReviewSwipe={scrollSpeechReview}>
        {speechHistoryContent}
        <HudHudMessengerComposer
-        onSendMessage={text=>(onMessengerSend??onIdlePhotoQuery)?.(text)}
+        onSendMessage={text=>(onMessengerSend??onIdlePhotoQuery)?.(text)} onSendAttachment={onMessengerMedia}
         onMicrophone={()=>togglePanelMicrophone(false)}
         listening={listening}
        />
@@ -1685,6 +1687,7 @@ export default function SearchHudHudCardStack({
      {!commandCenter&&<span className="shcVoiceHint">Explore our membership options</span>}
      {editorial&&commandCenter&&!dockedCommand&&<HudHudMessengerComposer
       onSendMessage={text=>(onMessengerSend??onIdlePhotoQuery)?.(text)}
+      onSendAttachment={onMessengerMedia}
       onMicrophone={()=>togglePanelMicrophone(false)}
       listening={listening}
      />}

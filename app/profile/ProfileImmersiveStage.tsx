@@ -9,8 +9,9 @@ import {hudHudRevisionIntent} from "../lib/hudhud-interaction-intelligence";
 import {hudHudResponseLanguage} from "../lib/hudhud-language-preference";
 import {hudHudExplanationPrompt} from "../lib/hudhud-explanation-voice-policy";
 import {isHudHudFreeLimitError,HUDHUD_UNLOCKED_MESSAGE} from "../lib/hudhud-limit-upgrade.mjs";
+import type {HudHudVisualAttachment} from "../lib/hudhud-visual-media";
 
-export type ProfileSearchRequest={token:number;query:string;mode:"search"|"hudhud"|"chat"|"profile-avatar";voiceContext?:string};
+export type ProfileSearchRequest={token:number;query:string;mode:"search"|"hudhud"|"chat"|"profile-avatar";voiceContext?:string;media?:HudHudVisualAttachment};
 type HudHudPayload=HudHudAnswerMoment&{reply?:string;presentation?:HudHudLine["presentation"];verses?:HudHudLine["verses"];images?:HudHudLine["images"];matches?:HudHudLine["matches"];error?:string;code?:string;remaining?:number|null;limitReached?:boolean;unlocked?:boolean};
 type HudHudAccessState={freeLimitReached:boolean};
 
@@ -51,14 +52,14 @@ export default function ProfileImmersiveStage({request,onReply,onError,onSettled
     }
     return;
    }
-   const isPersonalChat=request.mode==="chat";
+   const isPersonalChat=request.mode==="chat"||Boolean(request.media);
    const isPhoto=/\b(photo|photos|picture|pictures|image|images)\b/i.test(q);
    // The web provider remains independent. No first-party or religious-domain boost.
    const webPromise=isPersonalChat||isPhoto?Promise.resolve(undefined):getHudHudTopWebResult(q,controller.signal).catch(()=>undefined);
    let ai:HudHudPayload|null=null,aiError="";
    try{
     const response=await fetch("/api/discover/ask",{method:"POST",headers:{"Content-Type":"application/json"},
-     body:JSON.stringify({query:q.slice(0,90),message:voiceMessage,history:previous,responseLanguage:hudHudResponseLanguage()}),
+     body:JSON.stringify({query:q.slice(0,90),message:voiceMessage,media:request.media,history:previous,responseLanguage:hudHudResponseLanguage()}),
      signal:controller.signal,cache:"no-store"});
     const payload=await response.json() as HudHudPayload;
     // Only the server's explicit personal-quota 429 is an upgrade moment.
