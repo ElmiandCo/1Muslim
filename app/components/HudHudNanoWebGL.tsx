@@ -30,7 +30,7 @@ export default function HudHudNanoWebGL({motion,magneticField,onReady,onUnavaila
     renderer=new THREE.WebGLRenderer({canvas,context:gl,alpha:true,antialias:true,
      powerPreference:"high-performance",premultipliedAlpha:false});
    }catch{return}
-   renderer.setClearColor(0xffffff,0);
+   renderer.setClearColor(0x000000,0);
    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.6));
    renderer.outputColorSpace=THREE.SRGBColorSpace;
    const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(39,1,.1,30);

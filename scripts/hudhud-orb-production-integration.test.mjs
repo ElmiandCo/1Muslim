@@ -28,5 +28,16 @@ test("no opaque rectangular orb backing; keep sourced photos, color, Qur'an and 
  assert.match(home,/const techOrbOnly=techOrbVisible&&\(!hasReply\|\|/);
  assert.match(home,/data-nano-transparent=\{techOrbOnly\?"true":"false"\}/);
  assert.match(read("app/search/HudHudNumberedBeat.tsx"),/<HudHudNanoOrb speaking=\{speaking\}/);
- assert.match(read("app/search/search-hudhud-cards.css"),/ORB-ONLY LANDING/);
+ const styles=read("app/search/search-hudhud-cards.css");
+ assert.match(styles,/ORB-ONLY LANDING/);
+ assert.match(home,/<div className="shcAtmosphere" data-nano-transparent=\{techOrbOnly\?/);
+ assert.match(home,/className="shcNanoIdleLayer" data-has-reply=\{hasReply\?"true":"false"\} data-nano-transparent=\{techOrbOnly\?/);
+ assert.match(styles,/\.shcAtmosphere\[data-nano-transparent="true"\]\{[\s\S]*?display:none!important/);
+ assert.match(styles,/\.shcPhotoEntrance\[data-nano-transparent="true"\]\{[\s\S]*?width:100%!important/);
+ assert.match(styles,/data-orb-only="true"\]\s*\.hnOrbField\{[\s\S]*?width:100%!important;height:100%!important;[\s\S]*?aspect-ratio:auto!important/);
+ assert.match(styles,/\.shcNanoIdleLayer\[data-nano-transparent="true"\] \.hnOrbVoiceRings\{[\s\S]*?mask-image:linear-gradient\(90deg,transparent/);
+ const gpu=read("app/components/HudHudNanoWebGL.tsx");
+ assert.match(gpu,/getContext\("webgl2",\{alpha:true/);
+ assert.match(gpu,/setClearColor\(0x000000,0\)/);
+ assert.match(read("app/components/HudHudNanoOrb.tsx"),/getContext\("2d",\{alpha:true\}\)/);
 });
