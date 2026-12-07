@@ -104,10 +104,9 @@ jobs:
           safety-strategy: drop-sudo
           prompt-file: .codex-engineering-task.md
 
-      - name: Validate, commit, and open a draft pull request
+      - name: Validate and commit without GitHub credentials
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co' }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'ci-placeholder-anon-key' }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-publishable-key' }}
@@ -129,6 +128,47 @@ jobs:
             exit 1
           fi
           changed="$(git diff --cached --name-only)"
+          if printf '%s\\n' "$changed" | grep -Eq '(^\\.github/|^\\.env|(^|/)package(-lock)?\\.json$|^AGENTS\\.md$|^vercel\\.json$|^next\\.config\\.|\\.pem$|\\.key$|\\.p12$|^supabase/migrations/)'; then
+            echo "::error::A protected workflow, manifest, credential, deployment, or migration file was modified."
+            exit 1
+          fi
+          echo "### Proposed files" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\\n' "$changed" >> "$GITHUB_STEP_SUMMARY"
+          if npx tsc --noEmit && npm run build; then
+            test_result="passed"
+          else
+            test_result="failed"
+            echo "::warning::Validation failed. The draft PR will remain unready for review."
+          fi
+          echo "TEST_RESULT=$test_result" >> "$GITHUB_ENV"
+          git commit -m "feat: implement engineering task #${ISSUE_NUMBER}"
+
+      - name: Push branch and open a draft pull request
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh auth setup-git
+          git push -u origin "$ENGINEERING_BRANCH"
+          cat > /tmp/engineering-pr-body.md <<EOF
+          Bismillah.
+
+          Implements the owner-requested task from #${ISSUE_NUMBER}.
+
+          - Branch: `$ENGINEERING_BRANCH`
+          - Local TypeScript/build checks: **$TEST_RESULT**
+          - Production: unchanged
+          - Review status: draft; the existing CI, Vercel preview, and release gates still apply
+          EOF
+          if pr_url="$(gh pr create --repo "$REPOSITORY" --base "$BASE_BRANCH" --head "$ENGINEERING_BRANCH" --draft --title "Engineering task #$ISSUE_NUMBER" --body-file /tmp/engineering-pr-body.md)"; then
+            echo "### Draft pull request" >> "$GITHUB_STEP_SUMMARY"
+            echo "$pr_url" >> "$GITHUB_STEP_SUMMARY"
+            gh api "repos/$REPOSITORY/issues/$ISSUE_NUMBER/comments" -f body="Engineering run finished. Draft PR: $pr_url. Local checks: $TEST_RESULT. Production was not changed."
+          else
+            echo "::warning::Branch pushed, but this repository did not allow the workflow to open a pull request."
+            echo "Compare branch: https://github.com/$REPOSITORY/compare/$BASE_BRANCH...$ENGINEERING_BRANCH?expand=1" >> "$GITHUB_STEP_SUMMARY"
+          fi
           if printf '%s\n' "$changed" | grep -Eq '(^\.github/|^\.env|(^|/)package(-lock)?\.json$|^AGENTS\.md$|^vercel\.json$|^next\.config\.|\.pem$|\.key$|\.p12$|^supabase/migrations/)'; then
             echo "::error::A protected workflow, manifest, credential, deployment, or migration file was modified."
             exit 1
