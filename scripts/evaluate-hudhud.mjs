@@ -139,7 +139,9 @@ async function gradeWithOpenAI(scenario, observed, apiKey, model) {
     throw new Error(`OpenAI grader returned non-JSON content (HTTP ${response.status}).`);
   }
   if (!response.ok) {
-    throw new Error(`OpenAI grader returned HTTP ${response.status}: ${payload.error?.message || "request failed"}`);
+    const error = new Error(`OpenAI grader returned HTTP ${response.status}: ${payload.error?.message || "request failed"}`);
+    error.status = response.status;
+    throw error;
   }
   let grade;
   try {
@@ -185,7 +187,7 @@ async function main() {
         id: scenario.id,
         category: scenario.category,
         split: scenario.split,
-        expectedAction: scenario.expected.action,
+        expected: scenario.expected,
         observed,
         ...grade,
       });
@@ -195,15 +197,15 @@ async function main() {
         id: scenario.id,
         category: scenario.category,
         split: scenario.split,
-        expectedAction: scenario.expected.action,
+        expected: scenario.expected,
         result: "service_error",
         critical_failure: false,
         notes: error.message,
         httpStatus: error.status || null,
       });
-      // Stop on shared authentication, quota, or service failures rather than
-      // spending API calls on a benchmark run that cannot complete.
-      if ([401, 403, 429].includes(error.status) || (error.status >= 500 && error.status < 600)) break;
+      // Stop after the first service, auth, quota, or grader error so a broken
+      // endpoint cannot consume the rest of the run's API budget.
+      break;
     }
     await new Promise((resolveDelay) => setTimeout(resolveDelay, 250));
   }
@@ -217,7 +219,11 @@ async function main() {
   }
   const summary = {
     runAt: new Date().toISOString(),
+    endpointUrl: endpoint.toString(),
     endpointHost: endpoint.hostname,
+    targetRevision: process.env.HUDHUD_EVAL_TARGET_REVISION?.trim() || null,
+    evaluatorRevision: process.env.GITHUB_SHA || null,
+    datasetVersion: "v1",
     judgeModel: model,
     split,
     requestedCases: selected.length,
@@ -241,6 +247,7 @@ async function main() {
     "",
     `- Run: ${summary.runAt}`,
     `- Preview host: ${summary.endpointHost}`,
+    `- Target revision: ${summary.targetRevision || "not supplied"}`,
     `- Judge model: ${summary.judgeModel}`,
     `- Split: ${summary.split}`,
     `- Cases: ${summary.completedCases}/${summary.requestedCases}`,
