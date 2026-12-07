@@ -44,3 +44,10 @@ test("no opaque rectangular orb backing; keep sourced photos, color, Qur'an and 
  assert.match(gpu,/setClearColor\(0x000000,0\)/);
  assert.match(read("app/components/HudHudNanoOrb.tsx"),/getContext\("2d",\{alpha:true\}\)/);
 });
+test("a photo-free Prophet or analytics scene never inherits the transparent idle mask",()=>{
+ const home=read("app/search/SearchHudHudCardStack.tsx");
+ const guard=home.match(/const techOrbVisible=([^;]+);/)[1];
+ assert.match(guard,/!prophetVisual/);
+ assert.match(guard,/!quranAnalytics/);
+ assert.match(home,/data-nano-transparent=\{techOrbOnly\?/);
+});

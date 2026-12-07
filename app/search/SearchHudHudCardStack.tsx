@@ -1714,7 +1714,7 @@ export default function SearchHudHudCardStack({
    </div>
  );
 
- const techOrbVisible=editorial&&!heldColorCue&&!directionMode&&!requestedVerseKey&&
+ const techOrbVisible=editorial&&!heldColorCue&&!directionMode&&!requestedVerseKey&&!prophetVisual&&!quranAnalytics&&
   gamePhase==="off"&&!privateConversation&&!quickPersonActive&&postStoryAdAt===null;
  const techOrbOnly=techOrbVisible&&(!hasReply||
   (!imageUrl&&!pillarCard&&!selectedGallery.length));
