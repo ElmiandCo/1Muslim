@@ -341,3 +341,27 @@ test("Explicit Arabic and reverse-order English numeric verse requests preserve 
   assert.equal(hudHudCitedVerseKey(phrase),null,phrase);
  }
 });
+
+
+test("Explicit Arabic named surahs support both word orders without guessing verses",()=>{
+ const names=["الفاتحة","البقرة","آل عمران","النساء","المائدة","الأنعام","الأعراف","الأنفال","التوبة","يونس","هود","يوسف","الرعد","إبراهيم","الحجر","النحل","الإسراء","الكهف","مريم","طه","الأنبياء","الحج","المؤمنون","النور","الفرقان","الشعراء","النمل","القصص","العنكبوت","الروم","لقمان","السجدة","الأحزاب","سبأ","فاطر","يس","الصافات","ص","الزمر","غافر","فصلت","الشورى","الزخرف","الدخان","الجاثية","الأحقاف","محمد","الفتح","الحجرات","ق","الذاريات","الطور","النجم","القمر","الرحمن","الواقعة","الحديد","المجادلة","الحشر","الممتحنة","الصف","الجمعة","المنافقون","التغابن","الطلاق","التحريم","الملك","القلم","الحاقة","المعارج","نوح","الجن","المزمل","المدثر","القيامة","الإنسان","المرسلات","النبأ","النازعات","عبس","التكوير","الانفطار","المطففين","الانشقاق","البروج","الطارق","الأعلى","الغاشية","الفجر","البلد","الشمس","الليل","الضحى","الشرح","التين","العلق","القدر","البينة","الزلزلة","العاديات","القارعة","التكاثر","العصر","الهمزة","الفيل","قريش","الماعون","الكوثر","الكافرون","النصر","المسد","الإخلاص","الفلق","الناس"];
+ assert.equal(names.length,QURAN_VERSE_COUNTS.length);
+ const local=(n,digits)=>String(n).replace(/[0-9]/g,d=>digits[Number(d)]);
+ for(const [i,name] of names.entries()){
+  const count=QURAN_VERSE_COUNTS[i];
+  for(const verse of [1,count,count+1]){
+   const expected=verse<=count?(i+1)+":"+verse:null;
+   for(const digits of ["0123456789","٠١٢٣٤٥٦٧٨٩","۰۱۲۳۴۵۶۷۸۹"]){
+    const v=local(verse,digits);
+    for(const phrase of ["سُورَة "+name+"، الآيَة "+v,"الآية رقم "+v+" من سورة "+name,"سورة "+name+" الآية "+v]){
+     assert.equal(hudHudRequestedVerseKey(phrase),expected,phrase);
+     assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
+    }
+   }
+  }
+ }
+ for(const [phrase,expected] of [["سورة آل عمران الآية 200","3:200"],["الآية ٢٢٧ من سورة البقرة","2:227"],["سورة الإخلاص،الآية ٤","112:4"],["سورة الفاتحه الآية ٧","1:7"],["حدثني عن يوسف",null],["سورة البقرة",null],["سورة مجهولة الآية 1",null],["سورة البقرة الآية 2278",null],["الآية 1 من سورة البقرة الأخرى",null],["سورة البقرة الآية 0",null],["موعد الساعة ٢:٢٧",null]]){
+  assert.equal(hudHudRequestedVerseKey(phrase),expected,phrase);
+  assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
+ }
+});
