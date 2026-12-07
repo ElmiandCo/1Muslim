@@ -1,14 +1,15 @@
-.hudhudProphetCalligraphy{position:absolute;inset:0;z-index:100;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(6px,2vw,17px);background:radial-gradient(ellipse at 50% 38%,#ffffff 0%,#f8fbf8 58%,#eef6f0 100%);color:#66501e;isolation:isolate;pointer-events:auto;text-align:center}
+.hudhudProphetCalligraphy{position:absolute;inset:0;z-index:100;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;container-type:size;gap:clamp(2px,2cqh,12px);background:radial-gradient(ellipse at 50% 38%,#ffffff 0%,#f8fbf8 58%,#eef6f0 100%);color:#66501e;isolation:isolate;pointer-events:auto;text-align:center}
 .shcPhotoFloat[data-prophet-active="true"]>:not(.hudhudProphetCalligraphy),.hldMedia[data-prophet-active="true"]>:not(.hudhudProphetCalligraphy){visibility:hidden!important;pointer-events:none!important}
 .hudhudProphetGlow{position:absolute;inset:12% 14%;border:1px solid rgba(167,128,42,.34);border-radius:48%;box-shadow:0 0 34px rgba(177,138,55,.12),inset 0 0 45px rgba(42,115,89,.07);animation:hudhudProphetBreathe 6s ease-in-out infinite;pointer-events:none}
 .hudhudProphetCalligraphy[data-speaking="true"] .hudhudProphetGlow{filter:brightness(var(--prophet-brightness));opacity:var(--prophet-glow)}
-.hudhudProphetName{position:relative;font-family:"Amiri","Noto Naskh Arabic",serif;font-size:clamp(3rem,11vw,6.5rem);font-weight:700;line-height:1.4;white-space:nowrap;max-width:96%;text-shadow:0 2px 0 #fff,0 8px 23px rgba(155,110,28,.23);background:linear-gradient(120deg,#72531d,#c9a451 48%,#9a782f 75%,#5c8b69);background-clip:text;-webkit-text-fill-color:transparent;animation:hudhudProphetForm 1.2s cubic-bezier(.2,.7,.2,1) both}
-.hudhudProphetKicker,.hudhudProphetHonorific{position:relative;color:#407357;font-family:"Amiri","Noto Naskh Arabic",serif;font-size:clamp(.9rem,2.6vw,1.4rem);line-height:1.5}
-.hudhudProphetKicker{letter-spacing:.03em;color:#8b773f}
+.hudhudProphetHeading{position:relative;display:grid;justify-items:center;animation:hudhudProphetForm 240ms ease-out both}
+.hudhudProphetName{font:700 clamp(1.5rem,min(16cqw,32cqh),6.5rem)/1.35 "Amiri","Noto Naskh Arabic",serif;color:#382b16}
+.hudhudProphetEnglish{font:600 clamp(1rem,min(7cqw,13cqh),2rem)/1.2 Georgia,serif;color:#122e33;letter-spacing:.015em}
+.hudhudProphetHonorific{position:relative;color:#245341;font:clamp(.85rem,min(5cqw,10cqh),1.4rem)/1.5 "Amiri","Noto Naskh Arabic",serif}
 .hudhudProphetSparks{position:absolute;inset:0;pointer-events:none}
 .hudhudProphetSparks i{position:absolute;left:calc(14% + (var(--spark, 0) * 6%));top:calc(20% + (var(--spark, 0) * 5%));width:3px;height:3px;border-radius:50%;background:#bf9c49;box-shadow:0 0 8px #ccad61;animation:hudhudProphetSpark 4s ease-in-out infinite;animation-delay:calc(var(--spark, 0) * -260ms)}
 .hudhudProphetSparks i:nth-child(1){--spark:1}.hudhudProphetSparks i:nth-child(2){--spark:2}.hudhudProphetSparks i:nth-child(3){--spark:3}.hudhudProphetSparks i:nth-child(4){--spark:4}.hudhudProphetSparks i:nth-child(5){--spark:5}.hudhudProphetSparks i:nth-child(6){--spark:6}.hudhudProphetSparks i:nth-child(7){--spark:7}.hudhudProphetSparks i:nth-child(8){--spark:8}.hudhudProphetSparks i:nth-child(9){--spark:9}.hudhudProphetSparks i:nth-child(10){--spark:10}.hudhudProphetSparks i:nth-child(11){--spark:11}.hudhudProphetSparks i:nth-child(12){--spark:12}
-@keyframes hudhudProphetForm{from{opacity:.35;filter:blur(11px);transform:scale(.96)}to{opacity:1;filter:blur(0);transform:scale(1)}}
+@keyframes hudhudProphetForm{from{opacity:.65;transform:translateY(3px)}to{opacity:1;filter:blur(0);transform:scale(1)}}
 @keyframes hudhudProphetBreathe{50%{transform:scale(1.025);box-shadow:0 0 55px rgba(177,138,55,.22),inset 0 0 45px rgba(42,115,89,.1)}}
 @keyframes hudhudProphetSpark{0%,100%{opacity:0;transform:translateY(9px)}45%{opacity:.7;transform:translateY(-10px)}}
 @media(prefers-reduced-motion:reduce){.hudhudProphetCalligraphy *{animation:none!important;transition:none!important}}

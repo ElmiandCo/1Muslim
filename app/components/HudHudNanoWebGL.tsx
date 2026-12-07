@@ -49,8 +49,8 @@ export default function HudHudNanoWebGL({motion,magneticField,onReady,onUnavaila
        vViewNormal=normalize(normalMatrix*normal);
        float breathe=1.0+0.006*sin(uTime*1.1+position.y*5.4);
        vec3 p=position*breathe;
-       p+=normal*(uUser*.021*sin(uTime*9.0+position.y*7.0)
-          +uNarrator*.025*sin(uTime*8.0+position.x*8.0));
+       p+=normal*(uUser*.009*sin(uTime*4.0+position.y*7.0)
+          +uNarrator*.011*sin(uTime*4.5+position.x*8.0));
        p.y*=1.0+uUser*.035;
        vec4 mv=modelViewMatrix*vec4(p,1.0);
        gl_Position=projectionMatrix*mv;
@@ -79,19 +79,25 @@ export default function HudHudNanoWebGL({motion,magneticField,onReady,onUnavaila
        vec3 cyan=vec3(.25,.96,1.0);
        vec3 violet=vec3(.67,.35,.99);
        vec3 pink=vec3(1.0,.43,.83);
-       vec3 ink=vec3(.018,.013,.071);
-       ink+=mix(vec3(.023,.052,.14),vec3(.087,.024,.16),.5+.5*sin(a*1.7+t*.6));
+       // Antialiased twill over a softly reflective white shell.
+       vec3 n=normalize(vViewNormal);
+       vec2 uv=vec2(n.x+n.y,n.y-n.x)*29.0+vec2(t*.24,0.0);
+       vec2 yarn=cos(uv*3.14159);
+       float weave=yarn.x*yarn.y*(1.0-smoothstep(.25,.85,length(fwidth(uv))));
+       float light=max(0.0,dot(n,normalize(vec3(-.46,.65,.77))));
+       vec3 pearl=mix(vec3(.71,.75,.88),vec3(.99,1.0,1.0),light)+.032*weave;
+       pearl+=.10*pow(light,18.0);
        vec3 spectral=mix(pink,cyan,cool);
        spectral=mix(spectral,violet,.28+.2*sin(p.y*3.0+t));
        float contour=filament*(.28+1.07*clamp(band,0.0,1.0)+.3*edge);
-       vec3 color=ink+spectral*(contour+band*.11);
+       vec3 color=mix(pearl,spectral,min(.72,contour*.54+band*.09));
        // Broad light paths frame the moving threads without adding geometry.
        float cyanRibbon=bell(p.x+.73-.10*sin(p.y*3.0+t),.19)
                         *smoothstep(-.85,.12,p.y);
        float roseRibbon=bell(p.y+.72+.12*sin(p.x*4.0-t),.14)
                         *smoothstep(-.85,.7,p.x);
-       color+=cyan*cyanRibbon*.58+pink*roseRibbon*.56;
-       color+=spectral*edge*(.56+.42*sin(a*3.0-t)*sin(a*3.0-t));
+       color=mix(mix(color,cyan,cyanRibbon*.60),pink,roseRibbon*.54);
+       color=mix(color,spectral,edge*(.56+.42*sin(a*3.0-t)*sin(a*3.0-t)));
        color+=mix(cyan,pink,.5+.5*sin(a*2.0+t))*pow(edge,4.0)*.32;
        float sweep=bell(p.y-.63-.12*sin(p.x*3.0+t*1.4),.08)
                    *bell(p.x+.2,.66);
@@ -208,7 +214,7 @@ export default function HudHudNanoWebGL({motion,magneticField,onReady,onUnavaila
     orbUniforms.uTime.value=now*.001;
     orbUniforms.uEnergy.value=energy;
     orbUniforms.uUser.value=user;orbUniforms.uNarrator.value=hud;
-    const buoy=Math.sin(now*.00115)*.045;
+    const buoy=Math.sin(now*.00115)*.035+energy*.052;
     sphere.position.y=buoy;shell.position.y=buoy;particles.position.y=buoy;
     sphere.rotation.y=now*.00015;shell.rotation.y=-now*.00009;
     sphere.scale.set(1+hud*.042+user*.03,1+user*.045+hud*.04,1+hud*.03+user*.025);
