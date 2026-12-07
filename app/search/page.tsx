@@ -363,7 +363,7 @@ export default function SearchHub() {
   if(entryIntro==="open"&&!showAuth&&!submitted.trim()&&!query.trim())
     return <HudHudShutdownScene onExit={dismissEntryIntro} celebration={entryCelebration}/>;
   if(account!=="guest"&&!showAuth&&!submitted.trim()&&!query.trim()&&(accessChoice==="checking"||choiceForAccount!==account))
-    return <main className="hgeChecking" role="status" aria-label="Checking HudHud access"><span>1Muslim<small>.Live</small></span><p>Preparing your welcome…</p></main>;
+    return <main className="hgeChecking" role="status" aria-label="Checking HudHud access"><span>1Muslim<small>.Live</small></span><p style={{textAlign:"center",letterSpacing:"normal",color:"#405d55"}}><Link href="/features/hudhud-ai" style={{color:"inherit"}}>Meet HudHud, your Muslim AI voice assistant</Link></p></main>;
   if(account==="member"&&!showAuth&&!submitted.trim()&&!query.trim()&&accessChoice==="show")
     return <HomeHudHudAccessGate onYes={()=>chooseHomeAccess(true)} onNo={()=>chooseHomeAccess(false)}/>;
   if(account==="member"&&!showAuth&&!fullResultsOpen)return <SearchMemberHome onSignOut={signOut} onOpenResults={term=>commit(term,"push")}/>;

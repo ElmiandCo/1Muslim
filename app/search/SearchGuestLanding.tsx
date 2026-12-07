@@ -162,6 +162,9 @@ export default function SearchGuestLanding({
   </div>
   <div className="smhExplore">
    <SearchFeatureRails layout="editorial" query={question} onPhotoQuery={onPhotoQuery}/>
+   <footer style={{textAlign:"center",fontSize:14,lineHeight:1.6,padding:"20px 12px"}}>
+    <Link href="/features/hudhud-ai" style={{color:"inherit",textUnderlineOffset:4}}>Meet HudHud, your Muslim AI voice assistant</Link>
+   </footer>
   </div>
  </main>;
 }
