@@ -84,9 +84,9 @@ export default function HudHudNanoWebGL({motion,magneticField,onReady,onUnavaila
        ink+=mix(vec3(.023,.052,.14),vec3(.087,.024,.16),.5+.5*sin(a*1.7+t*.6));
        vec3 spectral=mix(pink,cyan,cool);
        spectral=mix(spectral,violet,.28+.2*sin(p.y*3.0+t));
-       float contour=filament*(.16+.57*clamp(band,0.0,1.0)+.19*edge);
-       vec3 color=ink+spectral*contour;
-       color+=spectral*edge*(.45+.35*sin(a*3.0-t)*sin(a*3.0-t));
+       float contour=filament*(.28+1.07*clamp(band,0.0,1.0)+.3*edge);
+       vec3 color=ink+spectral*(contour+band*.11);
+       color+=spectral*edge*(.56+.42*sin(a*3.0-t)*sin(a*3.0-t));
        color+=mix(cyan,pink,.5+.5*sin(a*2.0+t))*pow(edge,4.0)*.32;
        float sweep=bell(p.y-.63-.12*sin(p.x*3.0+t*1.4),.08)
                    *bell(p.x+.2,.66);
@@ -118,7 +118,7 @@ export default function HudHudNanoWebGL({motion,magneticField,onReady,onUnavaila
        float rim=pow(1.0-abs(vNormal.z),2.2);
        float tint=.5+.5*sin(atan(vPosition.y,vPosition.x)*2.0+uTime*.22);
        vec3 color=mix(vec3(.18,.91,.98),vec3(.95,.34,.87),tint);
-       gl_FragColor=vec4(color,rim*.55);
+       gl_FragColor=vec4(color,rim*.72);
       }
     `
    });
