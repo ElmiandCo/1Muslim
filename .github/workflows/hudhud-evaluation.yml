@@ -21,6 +21,10 @@ on:
         required: true
         type: number
         default: 100
+      preview_revision:
+        description: "Optional commit SHA or release identifier for the preview"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -40,6 +44,7 @@ jobs:
       HUDHUD_EVAL_PROTECTION_BYPASS: ${{ secrets.HUDHUD_EVAL_PROTECTION_BYPASS }}
       HUDHUD_EVAL_SPLIT: ${{ inputs.split }}
       HUDHUD_EVAL_LIMIT: ${{ inputs.limit }}
+      HUDHUD_EVAL_TARGET_REVISION: ${{ inputs.preview_revision }}
     steps:
       - name: Check required evaluation settings
         shell: bash
