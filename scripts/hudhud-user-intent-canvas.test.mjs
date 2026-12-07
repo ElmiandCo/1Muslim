@@ -106,7 +106,10 @@ test("existing Home microphone, narration, search and history own this one text 
  assert.match(home,/const firstCanvasTap=useRef\(true\)/);
  assert.match(home,/const togglePanelMicrophone=\(canvasTap=false\)=>/);
  assert.match(home,/data-intent-canvas=\{editorial&&commandCenter\?"true":"false"\}/);
- assert.match(home,/HudHudUserIntentCanvas text=\{inlineVoiceText\}/);
+ assert.match(home,/hudHudMessengerCaptionWords\(inlineVoiceText,9\)/);
+ assert.match(home,/const liveUserWordsText=displayedUserWords\.map\(word=>word\.text\)\.join\(" "\);/);
+ assert.match(home,/HudHudUserIntentCanvas\s+text=\{liveUserWordsText\}\s+active=\{Boolean\(interimWords\)&&liveSpeechFresh\}/);
+ assert.doesNotMatch(home,/HudHudUserIntentCanvas\s+text=\{(?:inlineVoiceText|retainedUserWords|speechEcho)\}/);
  assert.match(home,/shcSpeakerTurnStatus/);
  assert.doesNotMatch(home,/HudHud finishing thought/);
   assert.match(home,/currentSpeakerLabel=userOwnsSpeechStage\?"You":commandCenter\?"HudHud"/);
@@ -121,10 +124,11 @@ test("on landing, the first interim user words own the exact editorial typograph
  const canvas=read("app/search/hudhud-user-intent-canvas.css");
  assert.match(card,/const interimWords=liveTranscript\.trim\(\)/);
  assert.match(card,/const displayedUserWords=interimWords\?userWordTrail:liveTopWords/);
- assert.match(card,/const liveUserSpeaking=commandCenter&&Boolean\(interimWords\)/);
+ assert.match(card,/const liveUserSpeaking=commandCenter&&Boolean\(interimWords\)&&liveSpeechFresh;/);
+ assert.match(card,/setTimeout\(\(\)=>setLiveSpeechFresh\(false\),4400\)/);
  assert.match(card,/userOwnsSpeechStage&&<div className="shcInlineSpeech shcSpeakerUser shcUserTopSpeech"/);
- assert.match(card,/HudHudUserIntentCanvas text=\{inlineVoiceText\}/);
- assert.match(card,/active=\{Boolean\(interimWords\)\|\|speechEchoVisible\}/);
+ assert.match(card,/HudHudUserIntentCanvas\s+text=\{liveUserWordsText\}\s+active=\{Boolean\(interimWords\)&&liveSpeechFresh\}/);
+ assert.doesNotMatch(card,/active=\{Boolean\(interimWords\)\|\|speechEchoVisible\}/);
  assert.match(card,/data-active-speaker=\{userOwnsSpeechStage\?"user":"hudhud"\}/);
  assert.match(member,/liveTranscript=\{liveTranscript\} heardText=\{heardTurns\[0\]\?\.text\|\|""\}/);
  assert.match(guest,/liveTranscript=\{dictation\.caption\.visible\?dictation\.caption\.text:""\}/);
