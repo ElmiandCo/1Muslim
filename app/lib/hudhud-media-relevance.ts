@@ -161,6 +161,9 @@ export function hudHudPhotoRespectsUserSpecifications(title:string,question:stri
 }
 
 export function hudHudPhotoIsRelevant(title:string,question:string,passage:string):boolean{
+ // The entire named subject must be present in the source caption. Later
+ // narration keywords must never turn a blue jay or landscape into a black hole.
+ if(/\bblack holes?\b/i.test(question)&&!/\bblack holes?\b/i.test(title))return false;
  const biology=hudHudCellScienceCaptionMatches(title,question);
  if(biology!==null)return biology;
  // Computer invention has a precise historical subject. A stock family

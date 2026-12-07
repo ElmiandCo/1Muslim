@@ -58,5 +58,5 @@ test("Unverified scene imagery never replaces a named car with a different one",
  assert.match(tier,/HOME_AMBIENT_PHOTOS\.filter\(photo=>/);
  assert.doesNotMatch(tier,/useHomeInterestReel\(/);
   assert.match(tier,/const basePhotoUrl=displayedPreview\?/);
-  assert.match(tier,/hasReply\?\(manualPhoto\?photoUrl:directedUrl\|\|photoUrl\):preparing&&question\.trim\(\)&&!rapidPhotoSubject\?null:galleryPhoto\.imageUrl/);
+  assert.match(tier,/hasReply\?\(manualPhoto\?photoUrl:directedUrl\|\|photoUrl\):awaitingVisual\?null:galleryPhoto\.imageUrl/);
 });

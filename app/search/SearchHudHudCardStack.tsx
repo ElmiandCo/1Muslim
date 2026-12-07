@@ -36,7 +36,7 @@ import {selectHudHudNarratedPhoto} from "../lib/hudhud-narrated-scene-photo";
 import {hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
 import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
 import {hudHudPhotoMatchesSpokenCue,hudHudSpokenCueAtChar} from "../lib/hudhud-spoken-photo-sync";
-import {hudHudPhotoIsRelevant} from "../lib/hudhud-media-relevance";
+import {hudHudPhotoIsRelevant,hudHudSourceMatchesSubject} from "../lib/hudhud-media-relevance";
 import {hudHudConversationNeedsNoWebPhotos,hudHudFamilyPhotoMetadataAllowed,hudHudPhotoIsSuitableDisplayFormat} from "../lib/hudhud-family-visual-safety.ts";
 import {hudHudPublicPersonMention,hudHudPublicPersonCaptionMatches} from "../lib/hudhud-live-followup";
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
@@ -767,6 +767,7 @@ export default function SearchHudHudCardStack({
   return requestedVerseKey||hudHudConversationNeedsNoWebPhotos(question)?[]:[...(line?.images||[]),...topicImages].filter(image=>{
    const src=safeGalleryUrl(image.imageUrl)||safeGalleryUrl(image.thumbnailUrl);
    const page=safeGalleryUrl(image.pageUrl);
+   if(/\bblack holes?\b/i.test(question)&&!hudHudSourceMatchesSubject(image.title,question))return false;
    // A precise later beat may not occur in the first words of the full
    // overview. Validate its title against EACH bounded spoken passage.
    const relevant=hudHudPhotoIsRelevant(image.title,question,"")||
@@ -1707,7 +1708,7 @@ export default function SearchHudHudCardStack({
         alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}</>:
       resetFading?<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}
        alt="" aria-hidden="true" referrerPolicy="no-referrer"/>:
-      hasReply||awaitingVisual?<div className="shcPhotoFallback shcSourceUnavailable" role="group"
+       hasReply||awaitingVisual?<div className="shcPhotoFallback shcSourceUnavailable" role="group"
        aria-label={pillarCard?"HudHud educational title card":"HudHud visual while a verified image is unavailable"}>
         {pillarCard?<HudHudPillarStage card={pillarCard}/>:null}
        </div>:
@@ -1740,8 +1741,8 @@ export default function SearchHudHudCardStack({
       {!requestedVerseKey&&galleryPage===0&&(displayedPreview||(hasReply?creditedHeroPhoto:galleryPhoto))?.photographerUrl?
        <UnsplashPhotoCredit photo={displayedPreview||(hasReply?creditedHeroPhoto:galleryPhoto)} overlay/>:
        !requestedVerseKey&&galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
-     {/* The orbital loader replaces unrelated idle media until a matching source arrives. */}
-     <HudHudPresentationOrb visible={Boolean((hasReply||awaitingVisual)&&!imageUrl&&!pillarCard&&!selectedGallery.length&&!requestedVerseKey)}/>
+      {/* The orbital loader replaces unrelated idle media until a matching source arrives. */}
+      <HudHudPresentationOrb visible={Boolean((hasReply||awaitingVisual)&&!imageUrl&&!pillarCard&&!selectedGallery.length&&!requestedVerseKey)}/>
      {/* Source-exact list markers get one 3.8s rising white / 3D numbered beat. */}
      {spokenBeat&&hasReply&&presentationVisible&&!directionMode&&!requestedVerseKey&&gamePhase==="off"&&
       <HudHudNumberedBeat key={sceneIndex+":"+spokenBeat.order} cue={spokenBeat}
@@ -1783,8 +1784,8 @@ export default function SearchHudHudCardStack({
          Keep the latest tap-to-pause photo canvas, verified images and media. */}
      {editorial&&!heldColorCue&&!directionMode&&!requestedVerseKey&&
       gamePhase==="off"&&!privateConversation&&!quickPersonActive&&postStoryAdAt===null&&
-      <div className="shcNanoIdleLayer" data-has-reply={hasReply||awaitingVisual?"true":"false"}
-       data-narrating={speaking||awaitingVisual?"true":"false"} data-mic-bounce={micBounce?"true":"false"} style={{backgroundColor:"transparent"}}>
+       <div className="shcNanoIdleLayer" data-has-reply={hasReply||awaitingVisual?"true":"false"}
+        data-narrating={speaking||awaitingVisual?"true":"false"} data-mic-bounce={micBounce?"true":"false"} style={{backgroundColor:"transparent"}}>
        <HudHudNanoOrb listening={listening} userSpeaking={Boolean(liveTranscript.trim())}
         transcript={liveTranscript} soundLevel={speaking?audioBands.peak:0}
         speaking={speaking} processing={preparing}

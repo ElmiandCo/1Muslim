@@ -177,6 +177,7 @@ export default function HudHudLayeredPresentation({
   return hudHudConversationNeedsNoWebPhotos(question)?[]:[...(line.images||[]),...searchedPhotos]
    .filter(photo=>{
     const src=safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl);
+    if(/\bblack holes?\b/i.test(question)&&!hudHudSourceMatchesSubject(photo.title,question))return false;
     if(!src||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,question)||
      seen.has(hudHudPhotoAssetKey(src))||blockedPhotos.has(src)||
      !(hudHudPhotoIsRelevant(photo.title,visualQuestion,line.content)||
@@ -1127,7 +1128,7 @@ export default function HudHudLayeredPresentation({
        photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
     pillarCard?<HudHudPillarStage card={pillarCard}/>:
     alwaysVisualStage?<div className="hldBirdCanvas hldSourceUnavailable" role="group"
-     aria-label="HudHud visual while a verified photograph is unavailable"/>:
+      aria-label="HudHud visual while a verified photograph is unavailable"/>:
     null /* Explicit text-only answer: no artificial source photo. */}
    {/* Keep the same layered orb mounted throughout image arrivals and
        departures; only opacity/scale changes, never a hard jump. */}

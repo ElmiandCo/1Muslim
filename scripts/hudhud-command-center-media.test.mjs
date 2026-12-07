@@ -57,7 +57,8 @@ test("Idle Home uses curated cinematic originals, never low-resolution private s
  assert.match(home,/HUDHUD_AESTHETIC_STILLS/);
  assert.doesNotMatch(home,/useHomeInterestReel\(/);
  assert.match(home,/const basePhotoUrl=displayedPreview\?/);
- assert.match(home,/hasReply\?\(manualPhoto\?photoUrl:directedUrl\|\|photoUrl\):preparing&&question\.trim\(\)&&!rapidPhotoSubject\?null:galleryPhoto\.imageUrl/);
+ assert.match(home,/hasReply\?\(manualPhoto\?photoUrl:directedUrl\|\|photoUrl\):awaitingVisual\?null:galleryPhoto\.imageUrl/);
+ assert.match(home,/const awaitingVisual=Boolean\(!privateConversation&&!directionMode&&!requestedVerseKey/);
  assert.match(home,/if\(!idleMotionActive\)return/);
  assert.match(home,/if\(elapsed>=30_000\)/);
  assert.match(home,/lastIdleInteraction.current=now/);

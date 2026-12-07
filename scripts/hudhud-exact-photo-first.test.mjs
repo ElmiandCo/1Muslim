@@ -56,7 +56,12 @@ test("black hole sources cannot be a black bird or an unrelated landscape",()=>{
  assert.equal(relevance.hudHudPhotoIsRelevant("Black hole accretion disk",question,""),true);
  assert.equal(relevance.hudHudPhotoIsRelevant("Black blue jay on a branch",question,""),false);
  assert.equal(relevance.hudHudPhotoIsRelevant("Cabin by the alligator farm",question,""),false);
+ assert.equal(relevance.hudHudPhotoIsRelevant("Black blue jay on a branch",question,"Black holes form when a massive star collapses."),false);
+ assert.equal(relevance.hudHudPhotoIsRelevant("Black hole accretion disk",question,"A massive star collapses."),true);
  const home=read("app/search/SearchHudHudCardStack.tsx");
+ const layered=read("app/components/HudHudLayeredPresentation.tsx");
+ assert.match(home,/if\(\/\\bblack holes\?\\b\/i\.test\(question\)&&!hudHudSourceMatchesSubject\(image\.title,question\)\)return false/);
+ assert.match(layered,/if\(\/\\bblack holes\?\\b\/i\.test\(question\)&&!hudHudSourceMatchesSubject\(photo\.title,question\)\)return false/);
  assert.match(home,/awaitingVisual\?null:galleryPhoto\.imageUrl/);
  assert.doesNotMatch(home,/fastPhoto\.holdUrl:basePhotoUrl/);
 });
