@@ -12,10 +12,10 @@ export function hudHudElapsedWelcome(lastVisitAt:number|null,now=Date.now()):str
  return "";
 }
 const WELCOMES=[
- " Hey, what's going on? I'm HudHud. Got something interesting on your mind?",
- " Good to see you! What's the story today? Let's hear it.",
+ " I'm HudHud. I'm learning to be more helpful. Challenge me with a question, or tell me what you'd like to explore.",
+ " Good to see you! Ask me anything, or challenge me with a new perspective.",
  " MashaAllah, you're here! What's one thing you're curious about?",
- " Hey, welcome back. Tell me what you're thinking; I'm listening when you turn on the mic.",
+ " Welcome back. Turn on the mic whenever you're ready to talk. You can challenge my answers, too.",
  " MashaAllah, a fresh day and a fresh question. What should we dive into?",
  " Hey there! Want to explore something surprising together?"
 ] as const;
