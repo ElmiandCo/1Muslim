@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {hudHudCommandPassage,hudHudCommandFocusedPassage,hudHudCommandScrollDelta} from "../app/lib/hudhud-command-passage.ts";
 import {hudHudCitedVerseKey,hudHudQuranCloseIntent,hudHudRequestedVerseKey} from "../app/lib/hudhud-quran-request.ts";
-import {adjacentQuranVerseKey,parseQuranVerseKey,quranGlobalAyah,quranSwipeDirection,quranVerseKey} from "../app/lib/quran-verse-navigation.ts";
+import {QURAN_VERSE_COUNTS,adjacentHomeQuranVerseKey,homeQuranVerseKeys,adjacentQuranVerseKey,parseQuranVerseKey,quranGlobalAyah,quranSwipeDirection,quranVerseKey} from "../app/lib/quran-verse-navigation.ts";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 
 test("Key Passages displays the COMPLETE real answer and highlights only the current sourced word",()=>{
@@ -194,7 +194,7 @@ test("Qur'an verse requests use first-party verified text; no unrelated photo, m
  assert.match(css,/\.shcQuranSourceStatus\{/);
 });
 
-test("Home's Quran player moves in exact verse order and crosses surah boundaries safely",()=>{
+test("Full Quran reader navigation preserves exact verse order and cross-surah boundaries",()=>{
  assert.equal(adjacentQuranVerseKey("2:227",1),"2:228");
  assert.equal(adjacentQuranVerseKey("2:228",-1),"2:227");
  assert.equal(adjacentQuranVerseKey("2:286",1),"3:1");
@@ -211,6 +211,27 @@ test("Home's Quran player moves in exact verse order and crosses surah boundarie
  assert.equal(quranSwipeDirection(2,90,true,true),-1);
  assert.equal(quranSwipeDirection(90,10,true,true),null);
  assert.equal(quranSwipeDirection(2,-90,true,false),null,"long verses remain scrollable until their bottom");
+});
+test("Home ayah controls stay inside every surah and preserve ascending verse order",()=>{
+ for(const [index,count] of QURAN_VERSE_COUNTS.entries()){
+  const chapter=index+1,first=`${chapter}:1`,last=`${chapter}:${count}`;
+  assert.equal(adjacentHomeQuranVerseKey(first,-1),null);
+  assert.equal(adjacentHomeQuranVerseKey(last,1),null);
+  assert.deepEqual(homeQuranVerseKeys(last),Array.from({length:count},(_,i)=>`${chapter}:${i+1}`));
+  for(let verse=1;verse<count;verse++){
+   assert.equal(adjacentHomeQuranVerseKey(`${chapter}:${verse}`,1),`${chapter}:${verse+1}`);
+   assert.equal(adjacentHomeQuranVerseKey(`${chapter}:${verse+1}`,-1),`${chapter}:${verse}`);
+  }
+ }
+ assert.equal(adjacentHomeQuranVerseKey("2:227",1),"2:228");
+ assert.deepEqual(homeQuranVerseKeys("2:287"),[]);
+ assert.equal(adjacentHomeQuranVerseKey("115:1",1),null);
+ const controls=read("app/search/HudHudQuranPlayerControls.tsx");
+ assert.match(controls,/adjacentHomeQuranVerseKey\(verseKey,-1\)/);
+ assert.match(controls,/adjacentHomeQuranVerseKey\(verseKey,1\)/);
+ assert.doesNotMatch(controls,/adjacentQuranVerseKey\(|aria-label="Surah"/);
+ assert.match(controls,/href=\{"\/quran-library\?verse="\+encodeURIComponent\(verseKey\)\}/);
+ assert.match(controls,/disabled=\{!previous\}/);assert.match(controls,/disabled=\{!next\}/);
 });
 test("Qur'an closes locally on explicit Done or voice exit and restores the price row",()=>{
  for(const phrase of ["Done","HudHud close the Quran","I'm done","go back to the original screen"])
@@ -239,7 +260,7 @@ test("both Quran play buttons control the same current verse and the player sits
  assert.match(card,/onClick=\{event=>\{event\.stopPropagation\(\);playQuranVerse\(\)\}\}/);
  assert.match(card,/<HudHudQuranPlayerControls verseKey=\{verseLookupKey\} ready=\{queryVerseVisible\} playing=\{recitation\.playing\} onPlay=\{playQuranVerse\}/);
  assert.match(controls,/aria-label="Previous verse"/);assert.match(controls,/aria-label="Next verse"/);
- assert.match(controls,/aria-label="Surah"/);assert.match(controls,/aria-label="Ayah"/);
+ assert.match(controls,/Surah \{ref\.chapter\}/);assert.match(controls,/aria-label="Ayah"/);
  assert.match(audio,/quranGlobalAyah\(verseKey\)/);
  assert.match(audio,/source\?\.key===verseKey\?source\.url:/);
  assert.match(audio,/old\.clip\.pause\(\)/);
