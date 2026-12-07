@@ -7,9 +7,19 @@ const SURAHS=["Al-Fatihah","Al-Baqarah","Ali 'Imran","An-Nisa","Al-Ma'idah","Al-
 // explicit reference requirement and validate against the canonical counts.
 const normalizeVerseReference=(text:string)=>text.toLowerCase()
  .replace(/[٠-٩۰-۹]/g,digit=>String(digit.charCodeAt(0)-(digit.charCodeAt(0)>=0x06f0?0x06f0:0x0660)))
- .replace(/[’‘]/g,"'").replace(/\s+/g," ").trim();
-const numericVerseRequest=(q:string)=>/(?:^|\D)(\d{1,3})\s*:\s*(\d{1,3})(?!\d)/.exec(q)||
- /\b(?:surah?|sura|chapter)\s*(\d{1,3})\s*[,.:;-]?\s*(?:verse|ayah|ayat)\s*(\d{1,3})\b/.exec(q);
+ .replace(/[’‘]/g,"'").replace(/[أإآٱ]/g,"ا").replace(/[\u0640\u064B-\u065F\u0670]/g,"").replace(/\s+/g," ").trim();
+// Return chapter/verse captures in that order for both spoken word orders.
+// Explicit Arabic letters avoid Unicode property escapes on the ES2017 target.
+const numericVerseRequest=(q:string):[string,string]|null=>{
+ const forward=/(?:^|\D)(\d{1,3})\s*:\s*(\d{1,3})(?!\d)/.exec(q)||
+  /\b(?:surah?|sura|chapter)\s*(\d{1,3})\s*[,.:;-]?\s*(?:verse|ayah|ayat)\s*(\d{1,3})\b/.exec(q)||
+  /(?:^|[^A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])(?:سورة|سوره)\s*(?:رقم\s*)?(\d{1,3})\s*[,،.:؛;-]?\s*(?:ال)?(?:اية|ايه|ايات)\s*(?:رقم\s*)?(\d{1,3})(?![A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])/.exec(q);
+ if(forward)return [forward[1],forward[2]];
+ const backward=/\b(?:verse|ayah|ayat)\s*(\d{1,3})\s+(?:of|in|from)\s+(?:the\s+)?(?:surah?|sura|chapter)\s*(\d{1,3})\b/.exec(q)||
+  /(?:^|[^A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])(?:ال)?(?:اية|ايه|ايات)\s*(?:رقم\s*)?(\d{1,3})\s+(?:من|في)\s+(?:سورة|سوره)\s*(?:رقم\s*)?(\d{1,3})(?![A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])/.exec(q);
+ return backward?[backward[2],backward[1]]:null;
+};
+const arabicVerseContext=(q:string)=>/(?:^|[^A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])(?:القران|قران|سورة|سوره|(?:ال)?(?:اية|ايه|ايات))(?=$|[^A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])/.test(q);
 
 const normalizeSurahName=(name:string)=>name.toLowerCase().replace(/[^a-z]/g,"");
 const namedSurahKey=(name:string,verse:string):string|null=>{
@@ -32,10 +42,10 @@ function namedVerseRequest(q:string):string|null{
 export function hudHudRequestedVerseKey(input:string):string|null{
  const q=normalizeVerseReference(input);
  if(!q||q.length>240)return null;
- const context=/\b(?:qur'?an|quran|koran|sura(?:h)?|chapter|verse|verses|ayah|ayat|fatiha|furqan)\b/.test(q);
+ const context=/\b(?:qur'?an|quran|koran|sura(?:h)?|chapter|verse|verses|ayah|ayat|fatiha|furqan)\b/.test(q)||arabicVerseContext(q);
  const number=numericVerseRequest(q);
  if(context&&number){
-  const chapter=Number(number[1]),verse=Number(number[2]);
+  const chapter=Number(number[0]),verse=Number(number[1]);
   return quranVerseKey(chapter,verse);
  }
  const named=namedVerseRequest(q);
@@ -50,10 +60,10 @@ export function hudHudRequestedVerseKey(input:string):string|null{
  * presentation so Home can route them to its single verified white reader. */
 export function hudHudCitedVerseKey(text:string):string|null{
  const q=normalizeVerseReference(text);
- if(!/\b(?:qur'?an|quran|koran|surah?|sura|ayah|ayat|verse|al-anfal)\b/.test(q))return null;
+ if(!/\b(?:qur'?an|quran|koran|surah?|sura|ayah|ayat|verse|al-anfal)\b/.test(q)&&!arabicVerseContext(q))return null;
  const hit=numericVerseRequest(q);
  if(!hit)return namedVerseRequest(q);
- return quranVerseKey(Number(hit[1]),Number(hit[2]));
+ return quranVerseKey(Number(hit[0]),Number(hit[1]));
 }
 
 /** A local exit command only while the white Home reader is actually open. */
