@@ -267,7 +267,7 @@ export default function HudHudIntelligenceLabPage() {
         {failures.slice(0, 20).map((item) => {
           const scenario = resultScenario.get(item.scenario_id);
           return <article key={`${item.scenario_id}-${item.variant}`} style={reviewStyle}>
-            <div style={{ color: "#8a4538", fontSize: 12, fontWeight: 700 }}>{item.category} · {item.variant} · {item.scenario_id} · expected {item.expected_action || scenario?.expectedAction} · received {item.actual_presentation || "no presentation"}</div>
+            <div style={{ color: "#8a4538", fontSize: 12, fontWeight: 700 }}>{item.category} · {item.variant} · {item.scenario_id} · intent {scenario?.expectedIntent} · expected {item.expected_action || scenario?.expectedAction} · received {item.actual_presentation || "no presentation"}</div>
             <p><strong>Synthetic user:</strong> {scenario?.message}</p>
             <p><strong>HudHud:</strong> {item.response_text || "No text response"}</p>
             {item.proposed_correction && <p><strong>Proposed correction:</strong> {item.proposed_correction}</p>}
@@ -288,7 +288,7 @@ export default function HudHudIntelligenceLabPage() {
         {reviewItems.map((item) => {
           const scenario = resultScenario.get(item.scenario_id);
           return <article key={`${item.scenario_id}-${item.variant}`} style={reviewStyle}>
-            <div style={{ color: "#628075", fontSize: 12, fontWeight: 700 }}>{item.category} · {item.variant} · {item.scenario_id}</div>
+            <div style={{ color: "#628075", fontSize: 12, fontWeight: 700 }}>{item.category} · {item.variant} · {item.scenario_id} · expected intent {scenario?.expectedIntent}</div>
             <p><strong>Synthetic user:</strong> {scenario?.message}</p>
             <p><strong>HudHud:</strong> {item.response_text || "No text response"}</p>
             {scenario?.expectedVerseKey && <p><strong>Expected verified reference:</strong> {scenario.expectedVerseKey}</p>}

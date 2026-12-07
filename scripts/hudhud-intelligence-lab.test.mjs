@@ -21,6 +21,7 @@ test("the fixed pilot has exactly 100 synthetic scenarios in curriculum proporti
   for (const category of HUDHUD_LAB_CURRICULUM) {
     assert.equal(scenarios.filter((item) => item.category === category.category).length, category.pilot);
   }
+  assert.ok(scenarios.filter((item) => item.category === "conversation").every((item) => item.manualReviewRequired));
   assert.equal(HUDHUD_LAB_CURRICULUM.reduce((sum, item) => sum + item.target, 0), 10000);
 });
 

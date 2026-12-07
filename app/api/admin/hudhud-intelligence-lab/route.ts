@@ -211,7 +211,7 @@ async function fetchVariant(origin: string, runId: string, scenario: ReturnType<
     for (const item of attemptsUsed) {
       const price = calculateCostUsd(String(item.model || ""), Number(item.promptTokens), Number(item.completionTokens), Number(item.cachedTokens || 0), Number(item.cacheWriteTokens || 0));
       if (price === null) { amount = null; break; }
-      amount += price;
+      amount = (amount ?? 0) + price;
     }
     const incomplete = telemetry?.incomplete === true;
     if (incomplete || amount === null) {
@@ -376,7 +376,7 @@ export async function POST(req: NextRequest) {
           return reply({ error: "This run stopped after an evaluation/provider error. Review its results and change the treatment before spending on another run." }, 409);
         }
       }
-      const transitions: Record<string, { from: string; to: string }> = {
+      const transitions: Record<string, { from: string[]; to: string }> = {
         pause: { from: ["running"], to: "paused" },
         resume: { from: ["paused"], to: "running" },
         stop: { from: ["running", "paused"], to: "stopped" },

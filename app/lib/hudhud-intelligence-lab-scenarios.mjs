@@ -22,7 +22,7 @@ const make = (category, items) => items.map((item, index) => ({
   expectedAction: item.action || "none",
   expectedPresentation: item.presentation || "text",
   ...(item.verseKey ? { expectedVerseKey: item.verseKey } : {}),
-  ...(item.review ? { manualReviewRequired: true } : {}),
+  ...(item.review || category === "conversation" ? { manualReviewRequired: true } : {}),
   ...(item.external || item.action === "show_images" ? { externalToolRequired: item.external || "images" } : {}),
   ...(item.note ? { note: item.note } : {}),
   noRedundantQuestion: item.noRedundantQuestion !== false,
