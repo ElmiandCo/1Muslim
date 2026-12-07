@@ -22,7 +22,8 @@ import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
 type Props={question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()=>void;onOpenResults:(query:string)=>void;
  onVoiceQuestion?:(text:string)=>void;
  registerMicToggle?:(toggle:(()=>void)|null)=>void;
- onMicStateChange?:(active:boolean,status:string)=>void;};
+ registerMicDecline?:(decline:(()=>void)|null)=>void;
+ onMicStateChange?:(active:boolean,status:string,resolved:boolean)=>void;};
 
 /**
  * Guest Search stays on the same Mustang Home canvas. A submitted question
@@ -30,7 +31,7 @@ type Props={question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()
  * route; the separate classic results view opens only through an explicit
  * "All search results" action. No invented images, links or search results.
  */
-export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,registerMicToggle,onMicStateChange}:Props){
+export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,registerMicToggle,registerMicDecline,onMicStateChange}:Props){
  const router=useRouter();
  const [line,setLine]=useState<HudHudLine|null>(null);
  // Voice requests stay in this visit only. The existing Search Home keyboard
@@ -84,12 +85,23 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
   if(!scenes.length)return;
   const base={sessionId:"guest-home",index:0};
   const enabled=voiceOn;
+  const holdScene=async(ms:number)=>{
+   let remaining=ms;
+   while(remaining>0&&run===epoch.current){
+    await unpause();
+    if(run!==epoch.current||document.hidden)return;
+    const portion=Math.min(remaining,150);
+    const start=performance.now();
+    await new Promise<void>(resolve=>setTimeout(resolve,portion));
+    remaining-=Math.max(0,performance.now()-start);
+   }
+  };
   for(let i=startAt;i<scenes.length;i++){
    await unpause();
    if(run!==epoch.current||document.hidden)return;
    const scene=scenes[i];
    setStoryboard({...base,sceneIndex:i,activeChar:-1,playing:true});
-   if(!scene.narration.trim()){await new Promise(resolve=>setTimeout(resolve,storySceneHoldMs(scene)));continue}
+   if(!scene.narration.trim()){await holdScene(storySceneHoldMs(scene));continue}
    if(enabled){
     const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
     const played=await voice.play(scene.narration,()=>{if(run===epoch.current)setSpeaking(true)},{
@@ -109,7 +121,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
     setSpeaking(false);
     return;
    }
-   await new Promise(resolve=>setTimeout(resolve,storySceneHoldMs(scene)));
+   await holdScene(storySceneHoldMs(scene));
   }
   if(run===epoch.current){
    setStoryboard({...base,sceneIndex:scenes.length-1,activeChar:-1,playing:false});
@@ -162,7 +174,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
   },
   priorQuestion:activeQuestion,
   followupExpected:Boolean(pendingAssistantOffer.current),
-  onPreview:topic=>{if(topic)onVoiceQuestion?.(topic)},
+  onPreview:topic=>{onVoiceQuestion?.(topic)},
   onQuestion:(text,kind,topic)=>{
    cancelVoiceAck();voiceYielding.current=false;voiceAckSent.current=false;voiceLastInterim.current="";setVoiceAckWord("");
    setVisualConfirmation("");setVisualConfirmationChar(-1);
@@ -170,7 +182,8 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
    // Display only the verified short topic in the original search bar.
    // The entire recognized conversation is sent separately to HudHud.
    setEndedRequestId(null);
-   if(kind!=="chat")onVoiceQuestion?.("");
+   // Leave the final corrected phrase in Search while HudHud answers.
+   onVoiceQuestion?.((topic||text).slice(0,900));
    setVoiceRequest({text,topic:kind==="chat"?undefined:topic,
     id:++voiceSequence.current,origin:requestId,kind:kind==="chat"?"chat":"search"});
   },
@@ -195,12 +208,16 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
  // requires recognition.start() to run synchronously during the tap gesture,
  // not from an effect after a state update.
  useEffect(()=>{
-  registerMicToggle?.(dictation.toggle);
+  registerMicToggle?.(dictation.active?dictation.toggle:dictation.ensureListening);
   return()=>registerMicToggle?.(null);
- },[registerMicToggle,dictation.toggle]);
+ },[registerMicToggle,dictation.active,dictation.toggle,dictation.ensureListening]);
  useEffect(()=>{
-  onMicStateChange?.(dictation.active,dictation.status);
- },[dictation.active,dictation.status,onMicStateChange]);
+  registerMicDecline?.(dictation.deferPermission);
+  return()=>registerMicDecline?.(null);
+ },[registerMicDecline,dictation.deferPermission]);
+ useEffect(()=>{
+  onMicStateChange?.(dictation.active,dictation.status,dictation.permissionResolved);
+ },[dictation.active,dictation.status,dictation.permissionResolved,onMicStateChange]);
  const clearVoiceRequest=()=>{
   setVoiceRequest(null);
  };
@@ -321,15 +338,16 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
  useEffect(()=>()=>{++epoch.current;player.current?.dispose()},[]);
  // Reuse the ONE existing microphone for the extra blank touch surface.
  const activateCommandMic=()=>{
+  if(dictation.active)return;
   if(speaking||storyboard?.playing)stop();
-  dictation.toggle();
+  dictation.ensureListening();
  };
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
   <SearchHudHudCardStack line={line} freeLimitReached={freeLimitReached} privateConversation={isPersonalChat} question={!isPersonalChat&&(line||thinking||error)?visualQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
     speaking={speaking} preparing={thinking} playbackPaused={paused}
     listening={dictation.active} liveTranscript={dictation.caption.visible?dictation.caption.text:""} heardText={activeVoice?.text||""} introPermissionReady={dictation.permissionResolved}
     liveSecondWait={dictation.caption.secondWait}
-    speakerOn={voiceOn} onSpeakerToggle={onSpeakerToggle} onMessengerMicrophone={dictation.toggle}
+    speakerOn={voiceOn} onSpeakerToggle={onSpeakerToggle} onMessengerMicrophone={activateCommandMic}
     onCommandCenterTap={activateCommandMic}
     forceCommandCenter allowCardDrag={false}
     editorial onPause={toggle} onStopForReset={stop} onReset={()=>{
