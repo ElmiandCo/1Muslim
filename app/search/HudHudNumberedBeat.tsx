@@ -1,20 +1,12 @@
 "use client";
-import type {CSSProperties} from "react";
-import "../components/hudhud-orb.css";
+import HudHudNanoOrb from "../components/HudHudNanoOrb";
 import type {HudHudSpokenListCue} from "../lib/hudhud-spoken-list-cue.mjs";
 
-/** Passive version of HudHud's existing layered emerald 3D orb.
- * It stays mounted across media transitions and never steals a mic or tap.
- */
-export function HudHudPresentationOrb({visible}:{visible:boolean}){
+/** Passive tech orb for presentation routes without a verified image. */
+export function HudHudPresentationOrb({visible,speaking=false}:{visible:boolean;speaking?:boolean}){
  return <div className="shcPresentationOrb" data-visible={visible?"true":"false"}
   aria-hidden="true">
-  <div className="hudV2Orb hudV2OrbCompact isQuiet">
-   <span className="hudV2MagneticField"/>
-   <span className="hudV2Sphere"><i className="hudV2Layer hudV2LayerA"/><i className="hudV2Layer hudV2LayerB"/><i className="hudV2Layer hudV2LayerC"/><i className="hudV2Core"/><i className="hudV2Highlight"/><i className="hudV2Noise"/></span>
-   <span className="hudV2OrbitSwarm"><i className="hudV2OrbitNear"/><i className="hudV2OrbitFar"/><i className="hudV2Satellite hudV2SatelliteA"/><i className="hudV2Satellite hudV2SatelliteB"/><i className="hudV2Satellite hudV2SatelliteC"/></span>
-   <span className="hudV2Particles">{Array.from({length:9},(_,i)=><i key={i} style={{"--i":i} as CSSProperties}/>)}</span>
-  </div>
+  {visible&&<HudHudNanoOrb speaking={speaking}/>}
  </div>;
 }
 /** One count or bullet in each real narrated passage. The current sourced

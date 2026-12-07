@@ -1,5 +1,5 @@
 .hnOrbStage{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;isolation:isolate;background:#fff;width:100%;height:100%;min-height:240px}
-.hnOrbField{position:relative;width:min(100%,min(82vh,470px));aspect-ratio:1;display:grid;place-items:center;opacity:0;animation:hnOrbReveal 1.15s cubic-bezier(.17,.67,.24,1) 1s both;contain:layout paint}
+.hnOrbField{position:relative;width:min(100%,min(82vh,470px));aspect-ratio:1;display:grid;place-items:center;opacity:0;animation:hnOrbReveal .65s cubic-bezier(.17,.67,.24,1) .05s both;contain:layout paint}
 .hnOrbCanvas{position:relative;z-index:2;display:block;width:100%;height:100%;background:transparent}
 .hnOrbReactions{position:absolute;inset:0;z-index:1;pointer-events:none}
 .hnOrbReactions span{position:absolute;display:grid;place-items:center;left:calc(15% + var(--hn-emoji-index)*27%);top:calc(30% + var(--hn-emoji-index)*18%);font-size:clamp(30px,7.6vw,58px);filter:drop-shadow(0 6px 12px #56678d40);animation:hnEmojiPop 2.7s cubic-bezier(.2,.9,.26,1) calc(2.4s + var(--hn-emoji-index)*.35s) both}
@@ -10,8 +10,7 @@
 @media(prefers-reduced-motion:reduce){.hnOrbField{animation:none;opacity:1}.hnOrbReactions span{animation:none;opacity:0}.hnOrbCanvas{filter:none!important}}
 
 
-/* The exact small HudHud logo becomes the bird's transparent core.
-   Holographic particles remain independent and orbit in front of it. */
+/* The orb and its light particles share one transparent field. */
 .hnOrbField{perspective:780px;transform-style:preserve-3d}
 .hnOrbCanvas{filter:drop-shadow(0 4px calc(19px + var(--hn-sound,0)*27px) rgba(102,117,242,.21));transform:scale(calc(1 + var(--hn-sound,0)*.07));transition:filter .13s linear,transform .14s ease-out}
 .hnOrbField::before{content:"";position:absolute;inset:16%;z-index:0;border-radius:50%;background:radial-gradient(circle at 30% 25%,rgba(239,248,255,.85),rgba(101,135,255,.15) 35%,rgba(70,47,178,.04) 61%,transparent 76%);filter:blur(17px);transform:translateY(12px);pointer-events:none}
@@ -24,9 +23,7 @@
 .hnOrbCanvas{transition:opacity .45s ease}
 @media(prefers-reduced-motion:reduce){.hnOrbWebGL{display:none!important}.hnOrbCanvas{opacity:1!important;transition:none}}
 
-/* Dec 5 owner reference: pale iridescent glass like the supplied Dribbble
-   still. This is NOT the earlier blue planet with thin orbital wire rings.
-   Gradients here are optical atmosphere, never an additional UI panel. */
+/* The presentation stage inherits the white page behind the clear canvas. */
 .hnOrbStage{
  background:radial-gradient(ellipse 48% 53% at 50% 50%,
   #f6faff 0%,#f8f9fc 43%,#fff 91%);
@@ -104,8 +101,7 @@
  from{transform:scale(.94) rotate(-5deg);filter:blur(13px)}
  to{transform:scale(1.03) rotate(5deg);filter:blur(9px)}
 }
-/* Keep the Dribbble-like pearl distinct and crisp enough to visibly flow on
-   an actual iPhone. The former 2.3px GPU blur washed the movement out. */
+/* Keep the filaments sharp enough to read on an actual phone. */
 .hnOrbWebGL{filter:blur(.7px) saturate(1.2) drop-shadow(0 7px 16px rgba(169,192,243,.16))!important;
  transform:scale(calc(1 + var(--hn-hudhud,0)*.07 + var(--hn-user,0)*.015))!important;
  transition:opacity .6s ease,transform .11s ease-out!important}
@@ -166,6 +162,11 @@
 .hnOrbStage{min-height:0}
 .hnOrbField{width:100%;height:100%;min-height:0;aspect-ratio:auto;grid-template:minmax(0,1fr)/minmax(0,1fr)}
 .hnOrbCanvas,.hnOrbWebGL{transform:none!important}
+.hnOrbWebGL,.hnOrbCanvas{filter:drop-shadow(0 6px 15px rgba(99,77,194,.25))!important}
+.hnOrbStage[data-voice-mode="user"] .hnOrbWebGL,
+.hnOrbStage[data-voice-mode="user"] .hnOrbCanvas,
+.hnOrbStage[data-voice-mode="hudhud"] .hnOrbWebGL,
+.hnOrbStage[data-voice-mode="hudhud"] .hnOrbCanvas{filter:drop-shadow(0 7px 21px rgba(92,105,233,.4))!important}
 .hnOrbStage[data-voice-mode="user"] .hnOrbVoiceRings i,
 .hnOrbStage[data-voice-mode="hudhud"] .hnOrbVoiceRings i{animation-duration:2.4s!important;opacity:calc((var(--hn-user,0) + var(--hn-hudhud,0))*.48)!important}
 @keyframes hnUserWave{from{transform:scale(.97)}to{transform:scale(1.035)}}
@@ -173,4 +174,4 @@
 .hnOrbSideParticles{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);opacity:calc(var(--hn-hudhud,0)*.85);transition:opacity .35s ease}
 .hnOrbSideParticles i{position:absolute;left:50%;top:var(--particle-y);width:4px;height:4px;border-radius:50%;background:#8a9cf5;box-shadow:0 0 8px #9e83ef;animation:hnSideDrift 2.8s linear infinite;animation-delay:var(--particle-delay)}
 @keyframes hnSideDrift{0%{transform:translateX(0) scale(.5);opacity:0}20%{opacity:.8}100%{transform:translateX(var(--particle-travel)) scale(.25);opacity:0}}
-@media(prefers-reduced-motion:reduce){.hnOrbSideParticles{display:none}}
+@media(prefers-reduced-motion:reduce){.hnOrbSideParticles{display:none}.hnOrbCanvas{filter:none!important}}

@@ -1122,9 +1122,9 @@ export default function HudHudLayeredPresentation({
     alwaysVisualStage?<div className="hldBirdCanvas hldSourceUnavailable" role="group"
      aria-label="HudHud 3D orb while a verified photograph is unavailable"/>:
     null /* Explicit text-only answer: no artificial source photo. */}
-   {/* Keep the same layered orb mounted throughout image arrivals and
-       departures; only opacity/scale changes, never a hard jump. */}
-   <HudHudPresentationOrb visible={Boolean(alwaysVisualStage&&mediaKind==="none")}/>
+   {/* Show the same tech orb when a verified image is unavailable. */}
+   <HudHudPresentationOrb visible={Boolean(alwaysVisualStage&&mediaKind==="none")}
+    speaking={speaking&&!playbackPaused}/>
    {/* The SOURCE media layer is the one actually visible during narration.
        One real numbered/bulleted passage owns one diagonal white-rise beat. */}
    {spokenBeat&&<HudHudNumberedBeat key={chosen+":"+spokenBeat.order}
