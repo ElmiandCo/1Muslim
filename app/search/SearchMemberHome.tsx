@@ -1,4 +1,5 @@
 "use client";
+import {fusionIntent,hudHudTitle,type FusionPort} from "../lib/hudhud-fusion";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {useEffect,useLayoutEffect,useRef,useState,type FormEvent,type CSSProperties} from "react";
@@ -22,6 +23,7 @@ import {beginHudHudGreeting,endHudHudGreeting,newHudHudGreetingGuard,suppressHud
 import {hudHudProphetVisual} from "../lib/hudhud-prophet-visual";
 import {hudHudSpeechDecision} from "../lib/hudhud-speech-decision";
 import {hudHudCitedVerseKey,hudHudQuranCloseIntent,hudHudRequestedVerseKey} from "../lib/hudhud-quran-request";
+import {hudHudQuranAnalyticsIntent} from "../lib/hudhud-quran-analytics-intent";
 import {hudHudLanguageCommand,hudHudLanguageAck,hudHudRecognitionLang,setHudHudLanguage,HUDHUD_LANGUAGE_EVENT} from "../lib/hudhud-language-preference";
 import {hudHudVoiceFloorAction,hudHudAdaptiveSubmitPauseMs,hudHudSpokenSentenceEnded} from "../lib/hudhud-natural-voice-guidance";
 import {hudHudMeaningfulInterim,hudHudListeningCue} from "../lib/hudhud-listening-yield";
@@ -105,7 +107,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   return()=>{live=false;controller.abort()}
  },[member?.id]);
  const [night,setNight]=useState(false);
+ const fusionPort:FusionPort=useRef(null);
  const [search,setSearch]=useState("");
+ const [manualDraft,setManualDraft]=useState("");
  // Each signed-in member teaches HudHud whether they prefer quick automatic
  // searches or a confirmation first. Store only small habit counters, not text.
  const pendingSearchReview=useRef("");
@@ -175,6 +179,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const homeImageReply=useRef<{line:HudHudLine;index:number}|null>(null);
  const [galleryReplyImages,setGalleryReplyImages]=useState<HudHudLine["images"]>([]);
  const [cardReply,setCardReply]=useState<HudHudLine|null>(null);
+ const [quranAnalytics,setQuranAnalytics]=useState(false);
+ const [quranAnalyticsExpanded,setQuranAnalyticsExpanded]=useState(false);
  const [presentationQuestion,setPresentationQuestion]=useState("");
  const pendingVisualConfirmation=useRef<HudHudPendingVisual|null>(null);
  const pendingAssistantOffer=useRef<ReturnType<typeof hudHudOfferedFollowup>>(null);
@@ -247,7 +253,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   window.addEventListener("resize",resize);
   return()=>{window.visualViewport?.removeEventListener("resize",resize);
    window.removeEventListener("resize",resize)};
- },[search]);
+ },[manualDraft]);
  const pendingGreeting=useRef(false);
  // Silence starts at page mount, NOT at the end of an authentication fetch.
  const landingSilentUntil=useRef(Date.now()+4000);
@@ -651,13 +657,16 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const closeQuranPresentation=()=>{
   stopAudio();homeImageReply.current=null;setHomeStoryboard(null);setCardReply(null);setRequest(null);
   setPresentationQuestion("");setGalleryReplyImages([]);setClosingIllustration(null);
+  setQuranAnalytics(false);setQuranAnalyticsExpanded(false);
   pendingAssistantOffer.current=null;setAnswerFailure("");setFreeLimitReached(false);
   setThinking(false);setSearch("");setLiveTranscript("");
  };
  const runQuestion=(text:string,mode:"search"|"hudhud"|"chat",displayTopic="")=>{
   pendingVisualConfirmation.current=null;setVisualConfirmation("");setVisualConfirmationChar(-1);
   let original=text.trim().slice(0,1800);
-  if(quranReaderOpen&&hudHudQuranCloseIntent(original)){
+  if(mode==="search")setManualDraft("");
+  if(fusionPort.current?.(original)){setSearch("");setLiveTranscript("");return}
+  if((quranReaderOpen||quranAnalytics)&&hudHudQuranCloseIntent(original)){
    closeQuranPresentation();return; // local exit; never a paid search
   }
   // One-turn answer to HudHud's last actual question: an affirmative runs
@@ -698,6 +707,18 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   // A bare Yes follows the actual previous subject, never a loosely worded
   // answer that accidentally asks for "savannas" instead of Savannah cats.
   const question=hudHudPhotoFollowup(original,presentationQuestion,cardReply?.content||"")||original;
+  if(hudHudQuranAnalyticsIntent(question)){
+   stopAudio();requestSequence.current++;
+   homeImageReply.current=null;setHomeStoryboard(null);setCardReply(null);
+   setGalleryReplyImages([]);setHomeWebResults(null);setClosingIllustration(null);
+   setCreatedImage(null);setRequest(null);setThinking(false);setRevisionPending(false);
+   setAnswerFailure("");setFreeLimitReached(false);setQuranAnalytics(true);setQuranAnalyticsExpanded(false);
+   setPresentationQuestion(question);setSearch("");setLiveTranscript("");
+   userInput.current?.blur();setFocused(false);
+   if(voiceOnRef.current)say("Here is your Qur’an Journey. Swipe through your reading analytics.");
+   return;
+  }
+  setQuranAnalytics(false);setQuranAnalyticsExpanded(false);
   const greeting=hudHudQuickGreeting(question);
   if(greeting){
    stopAudio();setThinking(false);setAnswerFailure("");setRequest(null);
@@ -1060,6 +1081,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    const finishRecognized=()=>{
     const raw=normalizeSpokenHudHudQuestion(spoken.trim());
     if(!raw)return;
+    if(fusionIntent(raw)||hudHudQuranAnalyticsIntent(raw)){
+     unfinishedVoice.current="";setLiveTranscript("");rememberHeard(raw,"voice");
+     liveVoiceSubmit.current(raw,"hudhud");return;
+    }
    if(quranReaderOpen&&hudHudQuranCloseIntent(raw)){
     unfinishedVoice.current="";setLiveTranscript("");setSearch("");
     window.dispatchEvent(new Event("1muslim:hudhud:voice-finish-presentation"));return;
@@ -1217,13 +1242,14 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     speechTranscribing.current=true;setLiveTranscript(spoken);
     if(speechActive.current)yieldVoiceForUser(spoken);
     const smartInterim=hudHudSmartSpeechPlan(spoken);
-    // Render the actual corrected words in the existing expanding Search pill.
+    // Keep voice drafts internal for confirmation and corrections. Only typed text is editable.
     // No network request happens here; silence/intent still controls commit.
     const correctedPreview=hudHudVoiceLiveDraft(smartInterim.context||spoken);
     if(pendingSearchReview.current&&/^\\s*(?:no|nope|nah|not that)\\b/i.test(spoken))setSearch("");
     else if(pendingSearchReview.current&&/^(?:yes|yeah|yep|correct|okay|ok|sure|go ahead|submit|click)/i.test(spoken))
      setSearch(pendingSearchReview.current);
     else setSearch(correctedPreview);
+    if(allFinal&&(fusionIntent(spoken)||hudHudQuranAnalyticsIntent(spoken))){consumed=total;finishRecognized();spoken="";return;}
     if(allFinal&&hudHudLanguageCommand(spoken)){consumed=total;finishRecognized();spoken="";return;}
     if(allFinal&&quranReaderOpen&&hudHudQuranCloseIntent(spoken)){
      consumed=total;finishRecognized();spoken="";return;
@@ -1408,6 +1434,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    }
    if(handleLanguageSwitch(utterance||words))return;
    rememberHeard(utterance||words,"interruption");setLiveTranscript("");
+   if(fusionIntent(utterance||words)||hudHudQuranAnalyticsIntent(utterance||words)){
+    runQuestion(utterance||words,"hudhud");return;
+   }
    const action=hudHudVoiceFloorAction(words);
    if(action==="yield-now"||hudHudQuietInterrupt(words)){
     stopAudio();setSearch("");
@@ -1474,17 +1503,19 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  });
  const submit=(e:FormEvent<HTMLFormElement>)=>{
   e.preventDefault();
-  if(!search.trim()||thinking)return;
+  if(!(manualDraft.trim()||pendingSearchReview.current)||thinking)return;
+  const submitted=manualDraft.trim()||pendingSearchReview.current;
   // A deliberate green-arrow tap also teaches the preferred Search behavior.
   if(pendingSearchReview.current){
    if(search.trim()===pendingSearchReview.current)noteSearchChoice("confirm");
    pendingSearchReview.current="";
    setVisualConfirmation("");setVisualConfirmationChar(-1);
   }
-  triggerSubmitPulse();runQuestion(search,"search");
+  triggerSubmitPulse();runQuestion(submitted,"search");
  };
  const awaitingConfirmation=Boolean(hudHudBriefChoice(search));
- const showQuerySendCue=Boolean(search.trim())&&!thinking&&!speaking;
+ const title=quranAnalytics?"Qur’an Journey":cardReply&&!thinking&&request?.mode!=="chat"?hudHudTitle(presentationQuestion):"";
+ const showQuerySendCue=Boolean(manualDraft.trim()||pendingSearchReview.current)&&!thinking&&!speaking;
  const gentleSearchMotion=!search.trim()&&!focused&&!thinking&&!speaking&&!speechPending&&!listening;
  const saveName=async(e:FormEvent<HTMLFormElement>)=>{
   e.preventDefault();if(!member||nameSaving)return;
@@ -1543,20 +1574,20 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       data-expanded={composerHeight>58?"true":"false"} onSubmit={submit} role="search" aria-label="Search with HudHud">
       <span className="smhAvatar" aria-label="Your profile avatar"><img src={avatar(member)} alt=""/></span>
       <div className="smhInputWrap">
-       <textarea ref={userInput} aria-label="Search 1Muslim with HudHud" value={search} rows={1}
-        onChange={e=>{landingVoiceInterrupted.current=true;setSearch(e.target.value)}}
+       <textarea ref={userInput} aria-label="Search 1Muslim with HudHud" value={manualDraft} placeholder={!focused?title:""} rows={1}
+        onChange={e=>{landingVoiceInterrupted.current=true;setManualDraft(e.target.value);setSearch(e.target.value)}}
         onKeyDown={e=>{
          if(homeSearchEnterSubmits(e.key,e.shiftKey,e.nativeEvent.isComposing,
           window.matchMedia("(pointer:fine)").matches)){
-          e.preventDefault();if(search.trim()&&!thinking)e.currentTarget.form?.requestSubmit();
+          e.preventDefault();if(manualDraft.trim()&&!thinking)e.currentTarget.form?.requestSubmit();
          }
         }}
         onFocus={()=>{setFocused(true);if(autoMicEnabled&&!paused&&micPermission==="granted")window.setTimeout(startRecognition,0)}}
         onBlur={()=>setFocused(false)} autoComplete="off" spellCheck maxLength={900}/>
-       <span className="smhSearchSizeMirror" ref={userInputMeasure} aria-hidden="true">{search||" "}</span>
-       {!search&&!focused&&<span aria-hidden="true" className="smhTypewriter"><span>{cursor.text.slice(0,cursor.caret)}</span><i className={cursor.visible?"":"smhCaretOff"}/><span>{cursor.text.slice(cursor.caret)}</span></span>}
+       <span className="smhSearchSizeMirror" ref={userInputMeasure} aria-hidden="true">{manualDraft||" "}</span>
+       {!title&&!manualDraft&&!liveTranscript&&!thinking&&!focused&&<span aria-hidden="true" className="smhTypewriter"><span>{cursor.text.slice(0,cursor.caret)}</span><i className={cursor.visible?"":"smhCaretOff"}/><span>{cursor.text.slice(cursor.caret)}</span></span>}
       </div>
-      <button className="smhSubmit" type="submit" disabled={!search.trim()||thinking}
+      <button className="smhSubmit" type="submit" disabled={!(manualDraft.trim()||pendingSearchReview.current)||thinking}
        aria-label={awaitingConfirmation?"Confirm your spoken answer and send to HudHud":"Ask HudHud"}
        title={awaitingConfirmation?"Tap to confirm, or say HudHud confirm it":"Send to HudHud"}>↗</button>
     </form>
@@ -1579,11 +1610,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    <div className="smhResponseSpace" data-has-request={request||createdImage?"true":"false"}
    >
    {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
-   {!createdImage&&<SearchHudHudCardStack line={cardReply} privateConversation={request?.mode==="chat"} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} errorMessage={answerFailure} freeLimitReached={freeLimitReached} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening}
+   {!createdImage&&<SearchHudHudCardStack line={cardReply} privateConversation={request?.mode==="chat"} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} quranAnalytics={quranAnalytics} quranAnalyticsUserId={member?.id??null} quranAnalyticsExpanded={quranAnalyticsExpanded} onQuranAnalyticsExpandedChange={setQuranAnalyticsExpanded} errorMessage={answerFailure} freeLimitReached={freeLimitReached} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening}
      preparing={thinking} voicePending={speechPending} night={night} editorial forceCommandCenter introPermissionReady={micPermission!=="checking"||!autoMicEnabled}
      question={request?.mode==="chat"?"":thinking&&cardReply?presentationQuestion:request?.query||""}
      visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar} onPause={toggleHomeStory} playbackPaused={storyPaused} onStopForReset={()=>{stopAudio()}} onDescribeMedia={description=>say(description)}
-      onIdlePhotoQuery={topic=>runQuestion(topic,"hudhud")}
+      fusionPort={fusionPort} onIdlePhotoQuery={topic=>runQuestion(topic,"hudhud")}
       onMessengerSend={text=>runQuestion(text,"hudhud")}
       onMessengerMicrophone={ensureMicListening} speakerOn={voiceOn} onSpeakerToggle={toggleVoice}
       onCommandCenterTap={ensureMicListening}

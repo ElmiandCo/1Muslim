@@ -30,13 +30,16 @@ test("real member Search textarea wraps with focus and form submission preserved
  assert.match(home,/import "\.\/search-home-autogrow\.css"/);
  assert.match(home,/const userInput=useRef<HTMLTextAreaElement>\(null\)/);
  assert.match(home,/<textarea ref=\{userInput\}/);
+ assert.match(home,/value=\{manualDraft\}/);
+ assert.match(home,/const submitted=manualDraft\.trim\(\)\|\|pendingSearchReview\.current/);
+ assert.doesNotMatch(home,/setManualDraft\((spoken|correctedPreview|raw)\)/);
  assert.match(home,/rows=\{1\}/);
- assert.match(home,/onChange=\{e=>\{landingVoiceInterrupted\.current=true;setSearch\(e\.target\.value\)\}\}/);
+ assert.match(home,/onChange=\{e=>\{landingVoiceInterrupted\.current=true;setManualDraft\(e\.target\.value\);setSearch\(e\.target\.value\)\}\}/);
  assert.match(home,/data-search-expanded=\{composerHeight>40\?"true":"false"\}/);
  assert.match(home,/homeSearchLift\(composerHeight\)/);
  assert.match(home,/\.form\?\.requestSubmit\(\)/);
  assert.match(home,/const submit=\(e:FormEvent<HTMLFormElement>\)=>\{/);
- assert.match(home,/triggerSubmitPulse\(\);runQuestion\(search,"search"\)/);
+ assert.match(home,/triggerSubmitPulse\(\);runQuestion\(submitted,"search"\)/);
  assert.doesNotMatch(home,/<input ref=\{userInput\}/);
  assert.match(css,/max-height:80px/);
  assert.match(css,/\.smhWelcome\[data-search-expanded="true"\]> :first-child/);
