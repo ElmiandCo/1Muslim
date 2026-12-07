@@ -4,6 +4,9 @@
 .shcPhotoFloat:has(.shcPresentationOrb[data-visible="true"]) .shcSourceUnavailable{
  background:#fff!important;border:0!important;
 }
+.hldDeck[data-media="none"] .hldMedia:has(.shcPresentationOrb[data-visible="true"]){
+ background:#fff!important;border:0!important;
+}
 .shcPresentationOrb .hplLoader{
  position:relative;width:clamp(142px,33vw,230px);aspect-ratio:1;
  display:grid;place-items:center;perspective:720px;transform-style:preserve-3d;
