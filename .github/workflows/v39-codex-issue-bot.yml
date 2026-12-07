@@ -9,7 +9,7 @@ permissions:
   issues: read
 
 concurrency:
-  group: v39-issue-bot-${{ github.event.issue.number }}
+  group: one-muslim-engineering-agent
   cancel-in-progress: false
 
 jobs:
