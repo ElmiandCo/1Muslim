@@ -319,3 +319,25 @@ test("both Quran play buttons control the same current verse and the player sits
  assert.doesNotMatch(css,/@keyframes.*translate[XY]/);
  assert.doesNotMatch(card,/activeHomeVerse/);
 });
+
+
+test("Explicit Arabic and reverse-order English numeric verse requests preserve exact chapter bounds",()=>{
+ const localized=(n,digits)=>String(n).replace(/[0-9]/g,d=>digits[Number(d)]);
+ for(const [index,count] of QURAN_VERSE_COUNTS.entries()){
+  const chapter=index+1;
+  for(const verse of [1,count,count+1]){
+   const expected=verse<=count?chapter+":"+verse:null;
+   for(const digits of ["0123456789","٠١٢٣٤٥٦٧٨٩","۰۱۲۳۴۵۶۷۸۹"]){
+    const c=localized(chapter,digits),v=localized(verse,digits);
+    for(const phrase of ["القرآن "+c+":"+v,"سُورَة "+c+"، الآيَة "+v,"الآية رقم "+v+" من سورة رقم "+c,"verse "+v+" of chapter "+c,"Quran "+c+":"+v,"Surah "+c+" verse "+v]){
+     assert.equal(hudHudRequestedVerseKey(phrase),expected,phrase);
+     assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
+    }
+   }
+  }
+ }
+ for(const phrase of ["موعد الساعة ٢:٢٧","النتيجة ۲:۲۷","٢:٢٧","Quran 2:287","سورة ١١٥ الآية ١","الآية ٠ من سورة ١","سورة ٢ الآية ٢٢٧٨","الاية ١ من سورة ١١٥٠","x2:227"]){
+  assert.equal(hudHudRequestedVerseKey(phrase),null,phrase);
+  assert.equal(hudHudCitedVerseKey(phrase),null,phrase);
+ }
+});
