@@ -3,6 +3,8 @@ import {useEffect,useRef,useState,type CSSProperties,type TouchEvent} from "reac
 import Link from "next/link";
 import HudHudVerseCard from "../components/HudHudVerseCard";
 import HudHudLayeredPresentation from "../components/HudHudLayeredPresentation";
+import HudHudProphetCalligraphy from "../components/HudHudProphetCalligraphy";
+import {hudHudProphetVisual} from "../lib/hudhud-prophet-visual";
 import {UnsplashPhotoCredit,trackUnsplashPhotoSelection} from "../components/UnsplashPhotoCredit";
 import type {HudHudPresentation} from "../lib/hudhud-presentation";
 import {buildHudHudStoryboard,type HudHudStoryScene} from "../lib/hudhud-storyboard";
@@ -410,6 +412,7 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
   if(dy<0&&historyOpen&&(event.target as HTMLElement).closest(".hudHistoryTop"))setHistoryOpen(false);
  };
  const latestQuestion=lines.slice(0,latestIndex).reverse().find(line=>line.role==="user")?.content||"";
+ const prophetVisual=hudHudProphetVisual(latestQuestion,currentScene?.narration||latest?.content||"",storyboard?.activeChar??-1);
  const image=(currentScene?.kind==="image"||currentScene?.kind==="image-expanded"?currentScene.image:undefined)
   ||(latest?.presentation?.kind==="image"?latest.images?.[activeImageIndex]:undefined);
  return <div className={"hudFocusSurface"+(historyOpen?" hudHistoryIsOpen":"")+(welcomeStyleCards?" hudWelcomeDeckLayout":"")} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}onClick={event=>{markActivity();if((idle||!visible)&&!busy&&!(photoOnScreen&&photoWasDismissed.current)&&event.target===event.currentTarget)reveal()}} aria-label="HudHud current answer. Swipe down to view previous answers.">
@@ -428,13 +431,16 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
     <span className="hudDeckPhotoLabel">HUDHUD · {displayPhoto.label.toUpperCase()}</span>
     <small className="hudDeckPhotoCredit">Related visual · {displayPhoto.credit}</small>
    </div>}
-   {!welcomeStyleCards&&ambient&&<div className="hudAmbientVisual" aria-hidden="true"
+   {!welcomeStyleCards&&ambient&&!prophetVisual&&<div className="hudAmbientVisual" aria-hidden="true"
      style={{"--hudAmbientDay":'url("'+ambient.day+'")',"--hudAmbientNight":'url("'+ambient.night+'")'} as CSSProperties}/>}
 
 
    <div className="hudFocusContent" onClickCapture={event=>{
      if(!photoOnScreen&&storyboardActive&&storyboard?.playing&&(event.target as HTMLElement).closest(".hudStoryScene")&&!(event.target as HTMLElement).closest(".hudStoryAvatarPreview"))onStoryboardInterrupt?.();
-    }}>{currentScene
+    }}>{prophetVisual?<div className="hudProphetFocusScene">
+      <div className="hudProphetFocusArt"><HudHudProphetCalligraphy prophet={prophetVisual} speaking={Boolean(speakingAt?.sessionId===sessionId&&speakingAt?.index===latestIndex)}/></div>
+      <p><HudHudStoryCaption text={currentScene?.narration||latest.content} activeChar={storyboard?.activeChar??-1}/></p>
+     </div>:currentScene
      ?<><HudHudStorySceneView key={answerKey+":"+(currentScene.kind==="passage"?"passage":currentScene.kind==="image"||currentScene.kind==="image-expanded"?"hero":sceneIndex)} scene={currentScene} activeChar={storyboard?.activeChar??-1}
        onImageOpen={photoIndex=>{
         if(currentScene?.kind==="image"||currentScene?.kind==="image-expanded")
@@ -454,10 +460,10 @@ export default function HudHudFocusStage({lines,sessionId,busy,speakingAt,speech
    <div className="hudHistoryList">{lines.map((line,index)=><article className={"hudHistoryItem "+(line.role==="user"?"hudHistoryQuestion":"hudHistoryAnswer")} key={sessionId+":"+index}><small>{line.role==="user"?"YOU":"HUDHUD"}</small>
     <p>{line.presentation?.kind==="verse"&&line.verses?.[0]?line.verses[0].english:line.content}</p>
     {line.presentation?.kind==="verse"&&line.verses?.[0]&&<span>Qur’an · {line.verses[0].key}</span>}
-    {line.images?.[0]&&<img src={line.images[0].thumbnailUrl} alt={line.images[0].title} loading="lazy"/>}
+    {line.images?.[0]&&!hudHudProphetVisual(line.content)&&<img src={line.images[0].thumbnailUrl} alt={line.images[0].title} loading="lazy"/>}
    </article>)}</div>
   </div>}
-  {imageInfoOpen&&image&&<div className="hudImageInfoBackdrop" onClick={()=>setImageInfoOpen(false)}><section className="hudImageInfoPanel" role="dialog" aria-modal="true" aria-label="Image information" onClick={event=>event.stopPropagation()}>
+  {imageInfoOpen&&image&&!prophetVisual&&<div className="hudImageInfoBackdrop" onClick={()=>setImageInfoOpen(false)}><section className="hudImageInfoPanel" role="dialog" aria-modal="true" aria-label="Image information" onClick={event=>event.stopPropagation()}>
    <button className="hudImageInfoClose" type="button" onClick={()=>setImageInfoOpen(false)} aria-label="Close image information">×</button>
    <img src={image.thumbnailUrl} alt={image.title} loading="eager"/><h2>{image.title}</h2><p>Image source: {image.source}</p>
    {image.width&&image.height&&<p>Original dimensions: {image.width} × {image.height}</p>}

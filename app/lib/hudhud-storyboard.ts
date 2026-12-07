@@ -1,4 +1,5 @@
 import type {HudHudLine,HudHudImage,HudHudMatch} from "../hudhud/HudHudFocusStage";
+import {hudHudProphetVisual} from "./hudhud-prophet-visual.ts";
 import {hudHudFamilyPhotoMetadataAllowed,hudHudConversationNeedsNoWebPhotos} from "./hudhud-family-visual-safety.ts";
 import {hudHudSlideWindow,selectHudHudNarrationBeats} from "./hudhud-slide-timeline.ts";
 import {hudHudNaturalMediaIntro} from "./hudhud-natural-voice-guidance.ts";
@@ -181,7 +182,8 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
  // provider are displayed. One featured photo opens the response; the final
  // gallery stays on screen instead of a large, redundant "Swipe to see more"
  // text scene. No invented or AI-generated replacement images.
- const verifiedImages=(hudHudConversationNeedsNoWebPhotos(
+ const verifiedImages=(hudHudProphetVisual(
+  line.presentation?.kind==="image"?line.presentation.query:line.content)||hudHudConversationNeedsNoWebPhotos(
   line.presentation?.kind==="image"?line.presentation.query:line.content)?[]:line.images||[])
   .slice(0,15).filter((image):image is HudHudImage=>
   Boolean(image&&https(image.imageUrl)&&https(image.thumbnailUrl)&&https(image.pageUrl)
