@@ -1003,8 +1003,8 @@ export default function SearchHudHudCardStack({
  const retainedUserWords=heardText.trim();
  // Silent mic reconnection is NOT a spoken user turn. The old synthetic
  // "Listening..." bubble blinked whenever Web Speech restarted.
- const showInlineVoice=Boolean(interimWords)||(speechEchoVisible&&Boolean(retainedUserWords||speechEcho));
- const inlineVoiceText=interimWords||retainedUserWords||(speechEchoVisible?speechEcho:"");
+ const showInlineVoice=Boolean(interimWords);
+ const inlineVoiceText=interimWords;
  const markedWait=liveSecondWait?hudHudGuestSecondWaitParts(inlineVoiceText):null;
  // The LIVE view contains only the latest one or two lines. The complete
  // recognized phrase stays in a bounded, in-memory transcript below the fold.
@@ -1484,8 +1484,8 @@ export default function SearchHudHudCardStack({
        {userOwnsSpeechStage&&<div className="shcInlineSpeech shcSpeakerUser shcUserTopSpeech" data-messenger-speaker="user" data-intent-canvas={editorial&&commandCenter?"true":"false"} data-speech-retained={!interimWords?"true":"false"} aria-label="Your spoken words shown live in the HudHud presentation" aria-live="off">
         <span className="shcInlineSpeechLabel" aria-hidden="true">You</span>
         {!(editorial&&commandCenter)&&<p dir="auto" aria-label={liveUserWordsText}>{markedWait&&!editorial?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:displayedUserWords.map((word,index)=><span className="shcMessengerWord shcUserTopWord" key={word.key} data-word-index={word.index} aria-hidden="true">{word.text}{index+1===displayedUserWords.length?"":" "}</span>)}</p>}
-        {editorial&&commandCenter&&<HudHudUserIntentCanvas text={inlineVoiceText}
-         active={Boolean(interimWords)||speechEchoVisible}/>}
+        {editorial&&commandCenter&&<HudHudUserIntentCanvas text={liveUserWordsText}
+         active={Boolean(interimWords)&&liveSpeechFresh}/>}
        </div>}
        {freeLimitReached&&<aside className="shcFreeLimitUpgrade" role="status" aria-live="polite"
          aria-label="HudHud free access completed">
