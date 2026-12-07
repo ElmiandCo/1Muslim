@@ -1707,7 +1707,7 @@ export default function SearchHudHudCardStack({
       resetFading?<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}
        alt="" aria-hidden="true" referrerPolicy="no-referrer"/>:
       hasReply?<div className="shcPhotoFallback shcSourceUnavailable" role="group"
-       aria-label={pillarCard?"HudHud educational title card":"HudHud animated orb until a verified image is available"}>
+       aria-label={pillarCard?"HudHud educational title card":"HudHud visual while a verified image is unavailable"}>
         {pillarCard?<HudHudPillarStage card={pillarCard}/>:null}
        </div>:
       <div className="shcPhotoFallback shcBirdFallback" aria-label="HudHud visual companion">

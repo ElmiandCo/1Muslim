@@ -1127,7 +1127,7 @@ export default function HudHudLayeredPresentation({
        photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
     pillarCard?<HudHudPillarStage card={pillarCard}/>:
     alwaysVisualStage?<div className="hldBirdCanvas hldSourceUnavailable" role="group"
-     aria-label="HudHud 3D orb while a verified photograph is unavailable"/>:
+     aria-label="HudHud visual while a verified photograph is unavailable"/>:
     null /* Explicit text-only answer: no artificial source photo. */}
    {/* Keep the same layered orb mounted throughout image arrivals and
        departures; only opacity/scale changes, never a hard jump. */}

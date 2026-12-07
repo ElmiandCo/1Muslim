@@ -1,0 +1,74 @@
+/* Transparent orbital loader, made from the same pearl, cyan and violet
+   liquid-glass palette as HudHud Nano. Only the source-less media fallback
+   uses these selectors; the voice orb and verified photos remain independent. */
+.shcPresentationOrb .hplLoader{
+ position:relative;width:clamp(142px,33vw,230px);aspect-ratio:1;
+ display:grid;place-items:center;perspective:720px;transform-style:preserve-3d;
+ background:transparent;pointer-events:none;
+ animation:hplFloat 5.2s ease-in-out infinite;
+}
+.shcPresentationOrb .hplHalo{
+ position:absolute;inset:18%;border-radius:50%;pointer-events:none;
+ background:radial-gradient(circle,rgba(230,244,255,.40),rgba(184,219,255,.13) 42%,transparent 72%);
+ filter:blur(12px);
+}
+.shcPresentationOrb .hplGimbal{
+ position:absolute;inset:6%;border-radius:50%;transform-style:preserve-3d;
+ animation:hplAxis 6.4s linear infinite;
+}
+.shcPresentationOrb .hplRing{
+ position:absolute;display:block;border-radius:50%;transform-style:preserve-3d;
+ /* The radial mask leaves a real opening: the legacy filled sphere is gone. */
+ -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 9px),#000 calc(100% - 8px));
+ mask:radial-gradient(farthest-side,transparent calc(100% - 9px),#000 calc(100% - 8px));
+ filter:drop-shadow(0 0 6px rgba(100,169,241,.3));
+}
+.shcPresentationOrb .hplRing::after{
+ content:"";position:absolute;top:0;left:49%;width:8px;height:8px;border-radius:50%;
+ background:#fff;box-shadow:0 0 7px #91e9ff,0 0 15px #ae9cf2;
+}
+.shcPresentationOrb .hplRingOuter{
+ inset:1%;background:conic-gradient(from 30deg,transparent 0deg,#abddff 42deg,#fff 81deg,
+  #a797ee 118deg,transparent 158deg,transparent 193deg,#8fe6ef 250deg,#d9bbf9 298deg,transparent 350deg);
+ animation:hplOuter 3.2s linear infinite;
+}
+.shcPresentationOrb .hplRingMiddle{
+ inset:15%;background:conic-gradient(from 116deg,transparent 0deg,#c49df5 60deg,#fff 112deg,
+  transparent 157deg,transparent 203deg,#7bcfe8 243deg,#e5ecff 300deg,transparent 345deg);
+ animation:hplMiddle 2.65s linear infinite reverse;
+}
+.shcPresentationOrb .hplRingInner{
+ inset:29%;background:conic-gradient(from 250deg,transparent 0deg,#8ed9f3 65deg,#fff 115deg,
+  #ad9be9 165deg,transparent 203deg,transparent 246deg,#d7c6ff 300deg,transparent 350deg);
+ animation:hplInner 2.05s linear infinite;
+}
+.shcPresentationOrb .hplPearl{
+ position:absolute;left:50%;top:50%;width:11%;aspect-ratio:1;border-radius:50%;
+ transform:translate(-50%,-50%) translateZ(26px);
+ background:radial-gradient(circle at 30% 25%,#fff 5%,#e1f9ff 38%,#aaa8e6 72%,#789bd2 100%);
+ box-shadow:0 0 13px rgba(122,189,246,.5),0 0 28px rgba(189,152,245,.25);
+}
+@keyframes hplFloat{
+ 0%,100%{transform:translate3d(0,3px,0)}50%{transform:translate3d(0,-7px,0)}
+}
+@keyframes hplAxis{
+ from{transform:rotateX(61deg) rotateY(-22deg) rotateZ(-14deg)}
+ to{transform:rotateX(61deg) rotateY(338deg) rotateZ(346deg)}
+}
+@keyframes hplOuter{
+ from{transform:rotateX(18deg) rotateZ(0deg)}to{transform:rotateX(18deg) rotateZ(360deg)}
+}
+@keyframes hplMiddle{
+ from{transform:rotateY(71deg) rotateZ(0deg)}to{transform:rotateY(71deg) rotateZ(360deg)}
+}
+@keyframes hplInner{
+ from{transform:rotateX(-63deg) rotateZ(0deg)}to{transform:rotateX(-63deg) rotateZ(360deg)}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .shcPresentationOrb .hplLoader,.shcPresentationOrb .hplGimbal,
+ .shcPresentationOrb .hplRing{animation:none!important}
+ .shcPresentationOrb .hplGimbal{transform:rotateX(42deg) rotateY(-18deg)}
+ .shcPresentationOrb .hplRingOuter{transform:rotateX(18deg)}
+ .shcPresentationOrb .hplRingMiddle{transform:rotateY(71deg)}
+ .shcPresentationOrb .hplRingInner{transform:rotateX(-63deg)}
+}
