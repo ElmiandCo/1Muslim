@@ -30,3 +30,10 @@ export function hudHudCitedVerseKey(text:string):string|null{
  const chapter=Number(hit[1]),ayah=Number(hit[2]);
  return chapter>0&&chapter<=114&&ayah>0&&ayah<=286?chapter+":"+ayah:null;
 }
+
+/** A local exit command only while the white Home reader is actually open. */
+export function hudHudQuranCloseIntent(input:string):boolean{
+ const spoken=input.toLowerCase().replace(/[’‘]/g,"'").replace(/[.!?,;:]+/g," ")
+  .replace(/\s+/g," ").trim().replace(/^(?:hey|okay|ok)\s+/,"").replace(/^hud\s?hud\s+/,"");
+ return /^(?:done|i'm done|we're done|close (?:the |this )?(?:qur'?an|quran|reader)|exit (?:the |this )?(?:qur'?an|quran|reader)|go back to (?:the )?(?:original|home) screen)(?: please| thanks| thank you)?$/.test(spoken);
+}

@@ -64,7 +64,7 @@ test("the existing three offer cells MORPH into ONE image detail bar only for a 
  assert.match(home,/data-media-connected=\{mediaInfoMode\?"true":"false"\}/);
  assert.match(home,/className="shcMediaInfoStrip"/);
  assert.match(home,/mediaInfoSource/);
- assert.match(home,/disabled=\{mediaInfoMode\}/);
+ assert.match(home,/disabled=\{mediaInfoMode\|\|Boolean\(requestedVerseKey\)\}/);
  assert.match(css,/\.shcTierChooser\[data-media-connected="true"\]>\.shcTierButton/);
  assert.match(css,/\.shcTierChooser\[data-media-connected="true"\]>\.shcMediaInfoStrip/);
  assert.match(css,/transition:opacity 1s ease,transform 1s/);

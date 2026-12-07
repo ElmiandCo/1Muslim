@@ -99,6 +99,7 @@ import "./hudhud-extended-spoken-3d-beats.css";
 import "./hudhud-spoken-full-lines.css";
 import "./hudhud-voice-magnetic-upgrade.css";
 import "./search-hudhud-quran-reader.css";
+import "./search-hudhud-quran-layout.css";
 
 type Props={
   line?:HudHudLine|null;
@@ -347,6 +348,9 @@ export default function SearchHudHudCardStack({
   setVerseSelection({question,origin:requestedVerseKey,key,direction});
  };
  const playQuranVerse=()=>recitation.toggle(()=>onStopForReset?.());
+ const closeQuranReader=()=>{
+  recitation.stop();onStopForReset?.();onReset?.();
+ };
  useEffect(()=>{setVerseSelection(previous=>previous&&(previous.question!==question||previous.origin!==requestedVerseKey)?null:previous)},[question,requestedVerseKey]);
  useEffect(()=>{if(speaking)recitation.stop()},[speaking,recitation.stop]);
  // Fetch only explicitly requested or cited verses from our first-party provider;
@@ -628,6 +632,7 @@ export default function SearchHudHudCardStack({
   if(departingTimer.current!==null)window.clearTimeout(departingTimer.current)},[]);
  const requestPresentationReset=()=>{
   if(resetFadeTimer.current!==null)return;
+  recitation.stop();
   onStopForReset?.(); // Stop audio immediately, not after the visual fade.
   setResetFading(true);
   resetFadeTimer.current=window.setTimeout(()=>{
@@ -638,11 +643,12 @@ export default function SearchHudHudCardStack({
  // Voice exit and on-screen Reset share one film fade; voice does NOT turn
  // the microphone off. The parent handles clearing its own conversation.
  useEffect(()=>{
-  const finish=()=>{if(hasReply)requestPresentationReset();
+  const finish=()=>{if(requestedVerseKey)closeQuranReader();
+   else if(hasReply)requestPresentationReset();
    else {onStopForReset?.();onReset?.()}};
   window.addEventListener("1muslim:hudhud:voice-finish-presentation",finish);
   return()=>window.removeEventListener("1muslim:hudhud:voice-finish-presentation",finish);
- },[hasReply,line,onStopForReset,onReset]);
+ },[hasReply,line,onStopForReset,onReset,requestedVerseKey,recitation.stop]);
  // Do not guess completion from playing=false (also used by Pause, Next,
  // failed TTS and background tabs). Only the owner audio engine emits this
  // marker after finishing the actual last narration scene. Leave the final
@@ -1692,6 +1698,7 @@ export default function SearchHudHudCardStack({
        <span className="shcTapConfirmationBadge"><HudHudTapStateIcon kind="speaker" enabled={speakerTapNotice==="Speaker on."}/></span>
       </span>}
      {requestedVerseKey&&verseLookupKey?<div className="shcQuranLanding" data-quran-arabic="top" role="group" aria-label={"Verified Arabic Qur’an "+verseLookupKey}>
+       <button type="button" className="shcQuranDone" onClick={event=>{event.stopPropagation();closeQuranReader()}} aria-label="Done reading Qur’an and return to Home">Done</button>
        <div className="shcQuranReadingBody" key={verseLookupKey} data-quran-direction={queryVerseVisible?(selectedVerse?.direction===1?"forward":selectedVerse?.direction===-1?"backward":"none"):"none"}
         onTouchStart={event=>{
          event.stopPropagation();const t=event.touches[0],el=event.currentTarget;
@@ -1843,6 +1850,7 @@ export default function SearchHudHudCardStack({
     </output>
    </nav>:<nav className="shcTierChooser"
     data-media-connected={mediaInfoMode?"true":"false"}
+    data-quran-suppressed={requestedVerseKey?"true":"false"} aria-hidden={Boolean(requestedVerseKey)}
     aria-label={mediaInfoMode?"Current photo information":"Explore 1Muslim membership tiers"}>
     <div className="shcMediaInfoStrip" aria-hidden={!mediaInfoMode}>
      {Boolean(storyboard&&scenes.length>1&&onSelectSlide)&&<button type="button" className="shcMediaStep"
@@ -1858,8 +1866,8 @@ export default function SearchHudHudCardStack({
     </div>
     {MEMBERSHIPS.map((tier,index)=><button type="button" key={tier.id}
      className={"shcTierButton"+(index===selectedPlan?" shcTierActive":"")}
-     disabled={mediaInfoMode} tabIndex={mediaInfoMode?-1:0}
-     aria-hidden={mediaInfoMode}
+     disabled={mediaInfoMode||Boolean(requestedVerseKey)} tabIndex={mediaInfoMode||requestedVerseKey?-1:0}
+     aria-hidden={mediaInfoMode||Boolean(requestedVerseKey)}
      aria-pressed={index===selectedPlan} onClick={()=>{setSelectedPlan(index);setOpenedOffer(index)}}>
      <span>{tier.name}</span><strong>{tier.rate}<small> / {tier.period}</small></strong>
     </button>)}

@@ -18,6 +18,7 @@ import {hudHudConversationalWelcome} from "../lib/hudhud-conversational-welcome"
 import {hudHudExplicitStyle,hudHudRevisionIntent} from "../lib/hudhud-interaction-intelligence";
 import {useHudHudBargeIn,hudHudSoundsLikeOwnVoice} from "../lib/use-hudhud-barge-in";
 import {hudHudSpeechDecision} from "../lib/hudhud-speech-decision";
+import {hudHudCitedVerseKey,hudHudQuranCloseIntent,hudHudRequestedVerseKey} from "../lib/hudhud-quran-request";
 import {hudHudLanguageCommand,hudHudLanguageAck,hudHudRecognitionLang,setHudHudLanguage,HUDHUD_LANGUAGE_EVENT} from "../lib/hudhud-language-preference";
 import {hudHudVoiceFloorAction,hudHudAdaptiveSubmitPauseMs,hudHudSpokenSentenceEnded} from "../lib/hudhud-natural-voice-guidance";
 import {hudHudMeaningfulInterim,hudHudListeningCue} from "../lib/hudhud-listening-yield";
@@ -623,9 +624,19 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   const timer=setTimeout(greet,Math.max(0,landingSilentUntil.current-Date.now()));
   return()=>clearTimeout(timer);
  },[member?.id]);
+ const quranReaderOpen=Boolean(hudHudRequestedVerseKey(request?.query||presentationQuestion)||hudHudCitedVerseKey(cardReply?.content||""));
+ const closeQuranPresentation=()=>{
+  stopAudio();homeImageReply.current=null;setHomeStoryboard(null);setCardReply(null);setRequest(null);
+  setPresentationQuestion("");setGalleryReplyImages([]);setClosingIllustration(null);
+  pendingAssistantOffer.current=null;setAnswerFailure("");setFreeLimitReached(false);
+  setThinking(false);setSearch("");setLiveTranscript("");
+ };
  const runQuestion=(text:string,mode:"search"|"hudhud"|"chat",displayTopic="")=>{
   pendingVisualConfirmation.current=null;setVisualConfirmation("");setVisualConfirmationChar(-1);
   let original=text.trim().slice(0,1800);
+  if(quranReaderOpen&&hudHudQuranCloseIntent(original)){
+   closeQuranPresentation();return; // local exit; never a paid search
+  }
   // One-turn answer to HudHud's last actual question: an affirmative runs
   // the previously offered action, not a meaningless "yes" search.
   const followup=hudHudResolveOfferedFollowup(pendingAssistantOffer.current,original);
@@ -1017,6 +1028,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    const finishRecognized=()=>{
     const raw=normalizeSpokenHudHudQuestion(spoken.trim());
     if(!raw)return;
+   if(quranReaderOpen&&hudHudQuranCloseIntent(raw)){
+    unfinishedVoice.current="";setLiveTranscript("");setSearch("");
+    window.dispatchEvent(new Event("1muslim:hudhud:voice-finish-presentation"));return;
+   }
     if(handleLanguageSwitch(raw)){spoken="";return;}
     // An explicit "submit this" commits the current in-memory draft, not
     // those two literal words. Never resubmit a previously completed query.
@@ -1172,6 +1187,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      setSearch(pendingSearchReview.current);
     else setSearch(correctedPreview);
     if(allFinal&&hudHudLanguageCommand(spoken)){consumed=total;finishRecognized();spoken="";return;}
+    if(allFinal&&quranReaderOpen&&hudHudQuranCloseIntent(spoken)){
+     consumed=total;finishRecognized();spoken="";return;
+    }
     const decision=hudHudSpeechDecision(normalizeSpokenHudHudQuestion(fresh));
     const explicitPending=hudHudVoiceCommitPending(fresh,pendingRecognizedDraft);
     if(explicitPending){consumed=total;finishRecognized();spoken="";return;}
@@ -1345,6 +1363,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    // Complete the audio handoff AFTER the recognizer captures the full turn.
    if(voiceYieldingRef.current)stopAudio();
    const utterance=hudHudStripWaitFromRequest(words);
+   if(quranReaderOpen&&hudHudQuranCloseIntent(utterance||words)){
+    setLiveTranscript("");setSearch("");
+    window.dispatchEvent(new Event("1muslim:hudhud:voice-finish-presentation"));return;
+   }
    if(handleLanguageSwitch(utterance||words))return;
    rememberHeard(utterance||words,"interruption");setLiveTranscript("");
    const action=hudHudVoiceFloorAction(words);
@@ -1526,14 +1548,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       onMessengerSend={text=>runQuestion(text,"hudhud")}
       onMessengerMicrophone={ensureMicListening} speakerOn={voiceOn} onSpeakerToggle={toggleVoice}
       onCommandCenterTap={ensureMicListening}
-     onReset={()=>{
-       // Reset clears this presentation without deleting chat history, changing
-       // account state, or making a paid AI request.
-       stopAudio();homeImageReply.current=null;
-       setHomeStoryboard(null);setCardReply(null);setRequest(null);
-       setPresentationQuestion("");setGalleryReplyImages([]);
-       setClosingIllustration(null);pendingAssistantOffer.current=null;setAnswerFailure("");setFreeLimitReached(false);setSearch("");
-     }}
+     onReset={closeQuranPresentation}
      onSelectSlide={sceneIndex=>{
        stopAudio();
        setHomeStoryboard(previous=>previous?{...previous,sceneIndex,activeChar:-1,playing:false}:previous);

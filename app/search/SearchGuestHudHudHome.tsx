@@ -16,6 +16,7 @@ import {isHudHudGameLaunchRequest,launchHudHudGame} from "../lib/hudhud-game-int
 import {hudHudDirectionScene} from "../lib/hudhud-direction-intent.mjs";
 import {hudHudOfferedFollowup,hudHudResolveOfferedFollowup} from "../lib/hudhud-offered-followup.mjs";
 import {hudHudImageSubject} from "../lib/hudhud-image-subject";
+import {hudHudCitedVerseKey,hudHudQuranCloseIntent,hudHudRequestedVerseKey} from "../lib/hudhud-quran-request";
 
 type Props={question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()=>void;onOpenResults:(query:string)=>void;
  onVoiceQuestion?:(text:string)=>void;
@@ -39,6 +40,9 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
  const activeVoice=voiceRequest?.origin===requestId?voiceRequest:null;
  const activeQuestion=endedRequestId===requestId?"":activeVoice?.text??question;
  const visualQuestion=activeVoice?.topic||activeQuestion;
+ const quranActive=Boolean(hudHudRequestedVerseKey(visualQuestion)||hudHudCitedVerseKey(line?.content||""));
+ const wasQuranOpen=useRef(false);
+ if(!hudHudQuranCloseIntent(visualQuestion))wasQuranOpen.current=quranActive;
  // Native compass requests remain visual even when a voice planner labels them chat.
  const isPersonalChat=activeVoice?.kind==="chat"&&!hudHudDirectionScene(activeQuestion);
  const [storyboard,setStoryboard]=useState<HudHudStoryboardPlayback|null>(null);
@@ -73,6 +77,13 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
   ++epoch.current;pauseRef.current=false;resumeGate.current?.();resumeGate.current=null;
   player.current?.stop();setPaused(false);setSpeaking(false);
   setStoryboard(previous=>previous?{...previous,playing:false,activeChar:-1}:previous);
+ };
+ const resetGuestPresentation=()=>{
+  stop();lastLine.current=null;pendingAssistantOffer.current=null;setLine(null);setStoryboard(null);
+  setWebData(null);setError("");setFreeLimitReached(false);setThinking(false);
+  setVoiceRequest(null);setEndedRequestId(requestId);
+  onVoiceQuestion?.("");setVisualConfirmation("");setVisualConfirmationChar(-1);
+  wasQuranOpen.current=false;
  };
  const unpause=()=>pauseRef.current?new Promise<void>(resolve=>{resumeGate.current=resolve}):Promise.resolve();
  const play=async(answer:HudHudLine,startAt=0)=>{
@@ -170,6 +181,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
    }).then(()=>{if(run===epoch.current)setVisualConfirmationChar(prompt.length)});
   },
   priorQuestion:activeQuestion,
+  quranActive,
   followupExpected:Boolean(pendingAssistantOffer.current),
   onPreview:topic=>{onVoiceQuestion?.(topic)},
   onQuestion:(text,kind,topic)=>{
@@ -233,6 +245,9 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
  };
  useEffect(()=>{
   const spokenQuestion=activeQuestion.trim();
+  if(wasQuranOpen.current&&hudHudQuranCloseIntent(spokenQuestion)){
+   resetGuestPresentation();return; // local close, no new AI request
+  }
   const offered=hudHudResolveOfferedFollowup(pendingAssistantOffer.current,spokenQuestion);
   if(offered.kind==="submit"){
    pendingAssistantOffer.current=null;
@@ -338,13 +353,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
     speakerOn={voiceOn} onSpeakerToggle={onSpeakerToggle} onMessengerMicrophone={activateCommandMic}
     onCommandCenterTap={activateCommandMic}
     forceCommandCenter allowCardDrag={false}
-    editorial onPause={toggle} onStopForReset={stop} onReset={()=>{
-     stop();lastLine.current=null;pendingAssistantOffer.current=null;setLine(null);setStoryboard(null);
-     setWebData(null);setError("");setFreeLimitReached(false);setThinking(false);
-     setVoiceRequest(null);setEndedRequestId(requestId);
-     onVoiceQuestion?.("");
-     setVisualConfirmation("");setVisualConfirmationChar(-1);
-    }} onSelectSlide={index=>{
+    editorial onPause={toggle} onStopForReset={stop} onReset={resetGuestPresentation} onSelectSlide={index=>{
      stop();
      setStoryboard(previous=>previous?{...previous,sceneIndex:index,activeChar:-1,playing:false}:previous);
     }} onPlayFrom={index=>{

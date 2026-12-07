@@ -30,10 +30,11 @@ export default function HudHudSpectralWaves({bands,hasText,wordCount=0}:{
 }){
  // The on-screen real narrator words and a genuinely strong PCM signal are
  // both mandatory. Ambient idle waves would misrepresent mic/listening state.
- const loud=hasText&&bands.peak>.54;
- const rise=Math.min(74,Math.max(0,wordCount)*3.5);
+ const loud=hasText&&bands.peak>.28;
+ // Rise follows actual PCM energy. A long sentence cannot create idle motion.
+ const rise=loud?Math.min(46,Math.round(bands.peak*35+Math.min(wordCount,12))):0;
  return <div className="hswRoot" data-loud={loud?"true":"false"}
-  style={{"--hsw-rise":rise+"px"} as CSSProperties} aria-hidden="true">
+  style={{"--hsw-rise":rise+"px","--hsw-energy":loud?bands.peak:0} as CSSProperties} aria-hidden="true">
   {(["bass","mid","treble"] as const).map((frequency,i)=>
    <div className={"hswBand hswBand-"+frequency} key={frequency}
     style={{"--hsw-level":loud?bands[frequency]:0,"--hsw-index":i} as CSSProperties}>
