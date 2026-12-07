@@ -37,7 +37,7 @@ The workflow starts only for the authenticated GitHub account `ElmiandCo`, on a 
 2. It checks out `main`, creates one task branch, and gives the coding worker the issue and repository instructions.
 3. The worker has no GitHub token and no network access.
 4. A trusted runner rejects edits to workflows, credentials, deployment settings, manifests, and migrations.
-5. The runner runs TypeScript and the existing build checks, pushes the branch, and opens a draft PR.
+5. Validation runs without GitHub credentials. A separate trusted step pushes the branch and opens a draft PR.
 6. Existing CI and Vercel preview checks continue to run. A person reviews the draft and marks it ready; the repository's verified production workflow remains responsible for any merge to `main`.
 
 A failed check can still produce a draft PR for diagnosis, but it is never marked ready by this workflow. The agent does not deploy or claim production changed.
