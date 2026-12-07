@@ -36,7 +36,7 @@ export default function HudHudQuranAnalyticsSlideshow({userId,expanded=false,onE
 
  useEffect(()=>{
   let active=true;
-  setLoading(true);setError(false);
+  setLoading(true);setError(false);setRows([]);
   if(!userId){setRows([]);setLoading(false);return()=>{active=false}};
   const client=createClient();
   void (async()=>{
@@ -155,7 +155,7 @@ export default function HudHudQuranAnalyticsSlideshow({userId,expanded=false,onE
    if(event.key==="ArrowLeft"){event.preventDefault();moveSlide(-1)}
   }}>
    {loading?<div className="hqaMessage" role="status">Loading your saved reading history…</div>:
-    error?<div className="hqaMessage" role="status">Your Qur’an analytics could not load right now. Please try again.</div>:
+    error?<div className="hqaMessage" role="status">Your Qur’an analytics could not load right now.</div>:
     !userId?<div className="hqaMessage" role="status">Sign in to view your saved Qur’an reading history.</div>:
     validRows.length===0?<div className="hqaMessage" role="status">Your reading history will appear here after you save verses in the Qur’an Reader.</div>:
     slide===0?<div className="hqaVisual">
