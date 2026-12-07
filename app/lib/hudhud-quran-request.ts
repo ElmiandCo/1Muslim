@@ -20,3 +20,13 @@ export function hudHudRequestedVerseKey(input:string):string|null{
  if(/\b(?:surah?|sura)\s+(?:al[ -]?)?fatiha(?:h)?\s+(?:(?:verse|ayah|ayat)\s+(?:one|1)|(?:first|1st)\s+(?:verse|ayah|ayat))\b/.test(q))return "1:1";
  return null;
 }
+
+/** Recognize the same explicit numbered citations as the original layered
+ * presentation so Home can route them to its single verified white reader. */
+export function hudHudCitedVerseKey(text:string):string|null{
+ if(!/qur[’\x27]?an|quran|surah|sura|ayah|verse|al-anfal/i.test(text))return null;
+ const hit=text.match(/\b(\d{1,3}):(\d{1,3})\b/);
+ if(!hit)return null;
+ const chapter=Number(hit[1]),ayah=Number(hit[2]);
+ return chapter>0&&chapter<=114&&ayah>0&&ayah<=286?chapter+":"+ayah:null;
+}

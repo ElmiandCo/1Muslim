@@ -1,0 +1,48 @@
+"use client";
+import {useCallback,useEffect,useRef,useState} from "react";
+import {parseQuranVerseKey,quranGlobalAyah} from "../lib/quran-verse-navigation";
+
+/** One real, user-initiated recitation player for both white reader controls. */
+export function useHudHudQuranRecitation(verseKey:string|null){
+ const audio=useRef<{key:string;clip:HTMLAudioElement}|null>(null);
+ const [source,setSource]=useState<{key:string;url:string}|null>(null);
+ const [playing,setPlaying]=useState(false),[error,setError]=useState(false);
+ const stop=useCallback(()=>{
+  const old=audio.current;audio.current=null;
+  if(old){old.clip.onended=null;old.clip.onerror=null;old.clip.pause()}
+  setPlaying(false);setError(false);
+ },[]);
+ useEffect(()=>{
+  stop();setSource(null);
+  const ref=parseQuranVerseKey(verseKey);
+  if(!ref||!verseKey)return;
+  const controller=new AbortController();
+  const params=new URLSearchParams({reciter:"ar.alafasy",chapter:String(ref.chapter),verse:String(ref.verse)});
+  void fetch("/api/quran-audio?"+params,{signal:controller.signal})
+   .then(async response=>response.ok?await response.json() as {available?:boolean;url?:string}:null)
+   .then(data=>{if(!controller.signal.aborted&&data?.available&&data.url?.startsWith("https://"))setSource({key:verseKey,url:data.url})})
+   .catch(()=>{});
+  return()=>{controller.abort();stop()};
+ },[verseKey,stop]);
+ const toggle=useCallback((beforePlay?:()=>void)=>{
+  const globalAyah=quranGlobalAyah(verseKey);
+  if(!verseKey||!globalAyah)return;
+  let current=audio.current;
+  if(current?.key===verseKey&&!current.clip.paused){current.clip.pause();setPlaying(false);return}
+  beforePlay?.();window.dispatchEvent(new Event("1muslim:audio-focus"));
+  if(current?.key!==verseKey){
+   stop();
+   // Profile's reciter CDN uses the global ayah number, independently of
+   // the optional approved first-party recording manifest.
+   const url=source?.key===verseKey?source.url:"https://cdn.islamic.network/quran/audio/128/ar.alafasy/"+globalAyah+".mp3";
+   const clip=new Audio(url);clip.preload="auto";current={key:verseKey,clip};audio.current=current;
+   clip.onended=()=>{if(audio.current===current)stop()};
+   clip.onerror=()=>{if(audio.current===current){stop();setError(true)}};
+  }
+  const active=current;setError(false);
+  // Keep the native play call in the original tap for iOS Safari.
+  void active.clip.play().then(()=>{if(audio.current===active&&!active.clip.paused)setPlaying(true)})
+   .catch(()=>{if(audio.current===active){stop();setError(true)}});
+ },[verseKey,source,stop]);
+ return {playing:playing&&audio.current?.key===verseKey,error,stop,toggle};
+}

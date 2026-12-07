@@ -1013,6 +1013,17 @@
   width:80px!important;height:80px!important
  }
 }
+/* An answer without a verified photo keeps the ONE tech orb centered.
+   The small companion is reserved for answers that actually show media. */
+.shcPhotoFloat>.shcNanoIdleLayer[data-orb-only="true"]{
+ align-items:center;justify-content:center;padding:0;opacity:1;
+}
+.shcPhotoFloat>.shcNanoIdleLayer[data-orb-only="true"] .hnOrbStage{
+ width:100%!important;height:100%!important;border-radius:0;
+}
+.shcPhotoFloat>.shcNanoIdleLayer[data-orb-only="true"] .hnOrbField{
+ width:auto!important;height:min(94%,470px)!important;max-width:100%;aspect-ratio:1!important;
+}
 @media(prefers-reduced-motion:reduce){
  .shcPhotoFloat>.shcNanoIdleLayer,
  .shcPhotoFloat>.shcNanoIdleLayer .hnOrbStage{transition:none!important}
@@ -1043,7 +1054,7 @@
 /* Don't show an underlying still, credit, video or gallery through the now
    transparent overlay. Preserve the existing invisible speaker tap target. */
 .shcPhotoFloat[data-nano-transparent="true"] >
-  :not(.shcNanoIdleLayer):not(.shcIdleInterestTap):not(.shcTapConfirmation--speaker){
+  :not(.shcNanoIdleLayer):not(.shcIdleInterestTap):not(.shcTapConfirmation--speaker):not(.shcNumberedBeat){
  visibility:hidden!important;
  opacity:0!important;
  pointer-events:none!important;

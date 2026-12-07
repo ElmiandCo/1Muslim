@@ -10,6 +10,7 @@ import {planHudHudExpressionCue} from "../lib/hudhud-expression-cues";
 import {useHudHudCardPositions,type HudHudCardPositions} from "./useHudHudCardPositions";
 import HudHudVerseCard from "./HudHudVerseCard";
 import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
+import {hudHudCitedVerseKey as citedVerseKey} from "../lib/hudhud-quran-request";
 
 import {safeGalleryUrl} from "../search/search-home-gallery-data";
 import {useHudHudTopicImages} from "../search/useHudHudTopicImages";
@@ -96,14 +97,6 @@ const PHOTO_FEEDBACK_KEY="1muslim:hudhud:incorrect-photo-urls:v1";
 const feedbackLimit=60;
 // Autoplay dwell is centrally owned by useHudHudSinglePhotoDirector.
 const HUDHUD_IMAGE_DISSOLVE_MS=HUDHUD_CINEMATIC_IMAGE_FADE_MS;
-/** Only explicit, verse-numbered Qur’an citations qualify for first-party verified art. */
-const citedVerseKey=(text:string)=>{
- if(!/qur[’\x27]?an|quran|surah|sura|ayah|verse|al-anfal/i.test(text))return null;
- const hit=text.match(/\b(\d{1,3}):(\d{1,3})\b/);
- if(!hit)return null;
- const chapter=Number(hit[1]),ayah=Number(hit[2]);
- return chapter>0&&chapter<=114&&ayah>0&&ayah<=286?chapter+":"+ayah:null;
-};
 const youtubeId=(value:string|null):string|null=>{
  if(!value)return null;
  try{
@@ -1129,9 +1122,9 @@ export default function HudHudLayeredPresentation({
     alwaysVisualStage?<div className="hldBirdCanvas hldSourceUnavailable" role="group"
      aria-label="HudHud 3D orb while a verified photograph is unavailable"/>:
     null /* Explicit text-only answer: no artificial source photo. */}
-   {/* Keep the same layered orb mounted throughout image arrivals and
-       departures; only opacity/scale changes, never a hard jump. */}
-   <HudHudPresentationOrb visible={Boolean(alwaysVisualStage&&mediaKind==="none")}/>
+   {/* Show the same tech orb when a verified image is unavailable. */}
+   <HudHudPresentationOrb visible={Boolean(alwaysVisualStage&&mediaKind==="none")}
+    speaking={speaking&&!playbackPaused}/>
    {/* The SOURCE media layer is the one actually visible during narration.
        One real numbered/bulleted passage owns one diagonal white-rise beat. */}
    {spokenBeat&&<HudHudNumberedBeat key={chosen+":"+spokenBeat.order}
