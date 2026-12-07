@@ -2,7 +2,7 @@
 
 import {useEffect,useMemo,useRef,useState,type TouchEvent as ReactTouchEvent} from "react";
 import {createClient} from "../../utils/supabase/client";
-import {QURAN_SURAH_NAMES,QURAN_TOTAL_VERSES,QURAN_VERSE_COUNTS,type QuranReading} from "./QuranIntelligenceDashboard";
+import {QURAN_SURAH_NAMES,QURAN_TOTAL_VERSES,QURAN_VERSE_COUNTS,type QuranReading} from "../lib/quran-analytics-data";
 
 type Period="7D"|"30D"|"90D"|"1Y"|"ALL";
 type JourneyPoint={date:string;count:number;percent:number};
