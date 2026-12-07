@@ -84,7 +84,9 @@ test("live user speaker is a stationary right-edge You label on a transparent ba
 test("silent microphone on/off handoff never produces a blue synthetic user caption or a toggling empty panel",()=>{
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/search/hudhud-transparent-command-captions.css");
- assert.match(card,/const showInlineVoice=Boolean\(interimWords\)\|\|\(speechEchoVisible&&Boolean\(retainedUserWords\|\|speechEcho\)\)/);
+ assert.match(card,/const showInlineVoice=Boolean\(interimWords\);/);
+ assert.match(card,/const inlineVoiceText=interimWords;/);
+ assert.match(card,/HudHudUserIntentCanvas\s+text=\{liveUserWordsText\}\s+active=\{Boolean\(interimWords\)&&liveSpeechFresh\}/);
  assert.doesNotMatch(card,/"Listening… speak now"/);
  assert.doesNotMatch(card,/!liveTranscript\.trim\(\)&&!listening&&!errorMessage/);
  assert.match(card,/const idleCommand=commandCenter&&!hasReply/);

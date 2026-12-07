@@ -29,6 +29,13 @@ test("long utterances show only the latest bounded words but retain indices",()=
   assert.equal(rendered.at(-1).key,extended.at(-2).key);
 });
 
+test("the Home live canvas keeps only the latest nine words from the current utterance",()=>{
+  const input="one two three four five six seven eight nine ten eleven";
+  const rendered=hudHudMessengerCaptionWords(input,9);
+  assert.deepEqual(rendered.map(word=>word.text),["three","four","five","six","seven","eight","nine","ten","eleven"]);
+  assert.deepEqual(hudHudMessengerCaptionWords("",9),[]);
+});
+
 test("empty, huge and malformed durations produce safe bounded output",()=>{
   assert.deepEqual(hudHudMessengerCaptionWords("  " ),[]);
   assert.equal(hudHudMessengerCaptionWords("one two three",Infinity).length,3);

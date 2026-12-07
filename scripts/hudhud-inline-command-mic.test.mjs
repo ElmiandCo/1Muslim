@@ -26,13 +26,14 @@ test("the entire existing HudHud Command Center activates the same mic from a ta
  assert.match(guest,/onClick=\{activateCommandMic\}/);
  assert.match(guest,/onIdlePhotoQuery=/);
 });
-test("recognized user words and HudHud narration keep separate colors inside the one docked Command Center",()=>{
+test("recognized live user words and HudHud narration stay distinct in the one docked Command Center",()=>{
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const guest=read("app/search/SearchGuestHudHudHome.tsx");
  const css=read("app/search/search-hudhud-cards.css");
  assert.match(card,/const interimWords=liveTranscript\.trim\(\)/);
- assert.match(card,/const showInlineVoice=/);
- assert.match(card,/const inlineVoiceText=interimWords\|\|retainedUserWords\|\|/);
+ assert.match(card,/const showInlineVoice=Boolean\(interimWords\);/);
+ assert.match(card,/const inlineVoiceText=interimWords;/);
+ assert.doesNotMatch(card,/const inlineVoiceText=[^;]*(?:retainedUserWords|speechEcho)/);
  assert.match(card,/userOwnsSpeechStage&&<div className="shcInlineSpeech shcSpeakerUser shcUserTopSpeech"/);
  assert.match(card,/hudHudUnexpiredTopWords\(userWordTrail,topWordFirstSeen\.current,now\)/);
  assert.match(card,/const voiceCard=\(/);
