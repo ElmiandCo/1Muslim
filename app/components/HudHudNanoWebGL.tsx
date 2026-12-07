@@ -11,11 +11,8 @@ type Props={
 const clamp01=(x:number)=>Math.max(0,Math.min(1,x));
 const fract=(x:number)=>x-Math.floor(x);
 const rand=(x:number)=>fract(Math.sin(x*52.38+24.81)*21573.189);
-/** The intended visual reference is a milky iridescent LIQUID-GLASS orb:
- * cyan, orchid, blue and pink diffuse ribbons, an almost-white open center,
- * and NO opaque midnight-blue sphere, wires or hard orbit rings.
- * Real 3D geometry and a low-power 2D fallback share the same art direction.
- */
+/** An illuminated spectral sphere on a transparent canvas. The same voice
+ * motion drives the GPU and the low-power Canvas2D fallback. */
 export default function HudHudNanoWebGL({motion,magneticField,onReady,onUnavailable}:Props){
  const canvasRef=useRef<HTMLCanvasElement>(null);
  const ready=useRef(onReady);ready.current=onReady;
@@ -50,11 +47,11 @@ export default function HudHudNanoWebGL({motion,magneticField,onReady,onUnavaila
       void main(){
        vPosition=position;
        vViewNormal=normalize(normalMatrix*normal);
-       float breathe=1.0+0.008*sin(uTime*1.5+position.y*5.4);
+       float breathe=1.0+0.006*sin(uTime*1.1+position.y*5.4);
        vec3 p=position*breathe;
-       p+=normal*(uUser*.075*sin(uTime*14.0+position.y*7.0)
-          +uNarrator*.06*sin(uTime*11.0+position.x*8.0));
-       p.y*=1.0+uUser*.13;
+       p+=normal*(uUser*.021*sin(uTime*9.0+position.y*7.0)
+          +uNarrator*.025*sin(uTime*8.0+position.x*8.0));
+       p.y*=1.0+uUser*.035;
        vec4 mv=modelViewMatrix*vec4(p,1.0);
        gl_Position=projectionMatrix*mv;
       }
@@ -69,52 +66,42 @@ export default function HudHudNanoWebGL({motion,magneticField,onReady,onUnavaila
        vec2 p=vPosition.xy/0.91;
        float radius=length(p);
        float a=atan(p.y,p.x);
-       float t=uTime*0.32;
-       float warp=0.18*sin(3.1*p.y+t)+0.12*sin(4.3*p.x-t*.71);
-       float swirl=a+0.48*sin(radius*4.0-t)+warp;
-       // Wide, feathered organic color streams rather than orbital strokes.
-       float stream1=bell(sin(swirl*1.15+radius*2.7-t*.8),0.72);
-       float stream2=bell(sin(swirl*1.43-radius*3.2+t*.65+1.8),0.68);
-       float stream3=bell(sin(swirl*1.23+radius*3.7+t*.48+3.7),0.84);
-       float cyanPatch=bell(p.x-.43-.11*sin(p.y*3.8+t),.63);
-       float orchidPatch=bell(p.y-.57+.15*sin(p.x*4.2-t*.65),.53);
-       float violetPatch=bell(p.x+.59-.15*sin(p.y*4.5+t*.57),.48);
-       float lowerPink=bell(p.y+.72-.18*sin(p.x*4.3+t),.5);
-       // A bright open pearlescent center is essential to the reference.
-       float center=1.0-smoothstep(.15,.77,radius);
-       float edge=pow(1.0-abs(normalize(vViewNormal).z),1.35);
-       vec3 pearl=vec3(.983,.989,1.0);
-       vec3 cyan=vec3(.21,.85,.92);
-       vec3 electric=vec3(.31,.51,.99);
-       vec3 pink=vec3(.97,.54,.85);
-       vec3 lilac=vec3(.75,.59,.95);
-       vec3 color=pearl;
-       float aqua=clamp(cyanPatch*.32+stream1*.31,0.0,.66);
-       float blue=clamp(violetPatch*.32+stream2*.31,0.0,.57);
-       float rose=clamp(orchidPatch*.32+lowerPink*.17+stream3*.19,0.0,.56);
-       color=mix(color,cyan,aqua);
-       color=mix(color,electric,blue);
-       color=mix(color,pink,rose);
-       color=mix(color,lilac,stream2*stream3*.14);
-       // The rim carries reflected rainbow light; never a dark boundary.
-       vec3 iridescence=mix(cyan,pink,.5+.5*sin(a*2.4+t*.7));
-       color=mix(color,iridescence,edge*.32);
-       color=mix(color,vec3(1.0),center*.67);
-       float glint=bell(p.x+.21,.11)*bell(p.y-.54,.17);
-       color+=vec3(glint*.16);
-       float voiceWave=.5+.5*sin(radius*16.0-uTime*16.0+swirl*2.0);
-       color=mix(color,vec3(.42,.59,.98),uUser*voiceWave*.28);
-       color=mix(color,vec3(.32,.92,.96),uNarrator*voiceWave*.25);
-       color=mix(color,vec3(1.0),uEnergy*.045);
-       float alpha=(.93-edge*.2);
-       gl_FragColor=vec4(clamp(color,0.0,1.0),alpha);
+       float t=uTime*.42;
+       float edge=pow(1.0-abs(normalize(vViewNormal).z),1.7);
+       // Narrow traveling isobars follow the sphere rather than floating as
+       // flat stripes. Derivative smoothing keeps their width stable on iOS.
+       float flow=p.y+.14*sin(p.x*5.0+t)+.065*sin(p.x*11.0-p.y*3.0-t*.7);
+       float phase=flow*102.0+3.0*sin(p.x*3.0+t*.65);
+       float lineWidth=max(fwidth(phase)*1.2,.11);
+       float filament=1.0-smoothstep(.03,.03+lineWidth,abs(sin(phase)));
+       float band=bell(p.x+.39+.12*sin(t+p.y*2.0),.43)
+                 +bell(p.y+.65-.11*sin(t*.7),.25);
+       float cool=clamp(.51-.43*p.x+.16*sin(t+p.y*2.0),0.0,1.0);
+       vec3 cyan=vec3(.25,.96,1.0);
+       vec3 violet=vec3(.67,.35,.99);
+       vec3 pink=vec3(1.0,.43,.83);
+       vec3 ink=vec3(.018,.013,.071);
+       ink+=mix(vec3(.023,.052,.14),vec3(.087,.024,.16),.5+.5*sin(a*1.7+t*.6));
+       vec3 spectral=mix(pink,cyan,cool);
+       spectral=mix(spectral,violet,.28+.2*sin(p.y*3.0+t));
+       float contour=filament*(.16+.57*clamp(band,0.0,1.0)+.19*edge);
+       vec3 color=ink+spectral*contour;
+       color+=spectral*edge*(.45+.35*sin(a*3.0-t)*sin(a*3.0-t));
+       color+=mix(cyan,pink,.5+.5*sin(a*2.0+t))*pow(edge,4.0)*.32;
+       float sweep=bell(p.y-.63-.12*sin(p.x*3.0+t*1.4),.08)
+                   *bell(p.x+.2,.66);
+       color+=mix(cyan,pink,.5+.5*sin(t+p.x*2.0))*sweep*.3;
+       float voiceWave=.5+.5*sin(flow*18.0-uTime*12.0);
+       color+=mix(violet,cyan,uNarrator)*voiceWave*(uUser+uNarrator)*.13;
+       color+=spectral*uEnergy*.08;
+       gl_FragColor=vec4(clamp(color,0.0,1.0),.98);
       }
     `
    });
    const sphereGeometry=new THREE.SphereGeometry(.91,64,48);
    const sphere=new THREE.Mesh(sphereGeometry,orbMaterial);
    scene.add(sphere);
-   // A broad translucent shell softens the silhouette: no wireframe torus.
+   // A spectral shell provides dimensional rim light without a UI backdrop.
    const shellMaterial=new THREE.ShaderMaterial({
     uniforms:orbUniforms,transparent:true,depthWrite:false,
     side:THREE.BackSide,blending:THREE.NormalBlending,
@@ -130,22 +117,21 @@ export default function HudHudNanoWebGL({motion,magneticField,onReady,onUnavaila
       void main(){
        float rim=pow(1.0-abs(vNormal.z),2.2);
        float tint=.5+.5*sin(atan(vPosition.y,vPosition.x)*2.0+uTime*.22);
-       vec3 color=mix(vec3(.34,.9,.95),vec3(.96,.64,.96),tint);
-       gl_FragColor=vec4(color,rim*.17);
+       vec3 color=mix(vec3(.18,.91,.98),vec3(.95,.34,.87),tint);
+       gl_FragColor=vec4(color,rim*.55);
       }
     `
    });
    const shellGeometry=new THREE.SphereGeometry(.995,48,36);
    const shell=new THREE.Mesh(shellGeometry,shellMaterial);scene.add(shell);
-   // Magnetic nanoparticles remain, but only as quiet light specks around
-   // the liquid surface: no bright wreath or distracting orbital line work.
-   const count=window.innerWidth<460?340:610;
+   // Sparse satellites give depth while the fine filaments stay on the orb.
+   const count=window.innerWidth<460?190:340;
    const positions=new Float32Array(count*3),home=new Float32Array(count*3),
     velocity=new Float32Array(count*3),
     colors=new Float32Array(count*3),sizes=new Float32Array(count);
    for(let i=0;i<count;i++){
     const y=1-2*(i+.5)/count,angle=i*2.3999632297;
-    const rad=Math.sqrt(Math.max(0,1-y*y)),r=.98+rand(i+5)*.1;
+    const rad=Math.sqrt(Math.max(0,1-y*y)),r=1.01+rand(i+5)*.11;
     const x=Math.cos(angle)*rad*r,z=Math.sin(angle)*rad*r;
     home.set([x,y*r,z],i*3);positions.set([x,y*r,z],i*3);
     const color=new THREE.Color(["#9ceff7","#bdabfa","#ffffff","#f4b8ee"][i%4]);
@@ -169,7 +155,7 @@ export default function HudHudNanoWebGL({motion,magneticField,onReady,onUnavaila
     fragmentShader:`
       precision mediump float;uniform float uEnergy;varying vec3 vColor;
       void main(){float d=length(gl_PointCoord-vec2(.5));
-       float alpha=(1.0-smoothstep(.08,.5,d))*(.14+uEnergy*.36);
+       float alpha=(1.0-smoothstep(.08,.5,d))*(.11+uEnergy*.28);
        gl_FragColor=vec4(vColor,alpha);}
     `
    });
@@ -220,7 +206,7 @@ export default function HudHudNanoWebGL({motion,magneticField,onReady,onUnavaila
     const buoy=Math.sin(now*.00115)*.045;
     sphere.position.y=buoy;shell.position.y=buoy;particles.position.y=buoy;
     sphere.rotation.y=now*.00015;shell.rotation.y=-now*.00009;
-    sphere.scale.set(1+hud*.13+user*.10,1+user*.20+hud*.14,1+hud*.08+user*.05);
+    sphere.scale.set(1+hud*.042+user*.03,1+user*.045+hud*.04,1+hud*.03+user*.025);
     shell.scale.copy(sphere.scale);
     renderer.render(scene,camera);
     if(!document.hidden)frame=requestAnimationFrame(render);
