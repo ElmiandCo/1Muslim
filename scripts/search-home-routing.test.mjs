@@ -348,7 +348,11 @@ test("HudHud maintains a 100-response individual limit with a reasoning tier",()
  assert.match(api,/reserve_hudhud_v2_turn/);
  assert.match(api,/HUDHUD_REASONING_MODEL/);
  assert.match(api,/HUDHUD_DAILY_AI_LIMIT/);
- assert.doesNotMatch(api,/gpt-4o-mini/);
+ // The signed lab experiment added in #2018 is the only allowed fast-model default.
+ assert.match(api,/const labProfile = signedHudHudLabProfile\(req\);/);
+ assert.match(api,/const selectedRoute = labProfile\s*\? hudHudModelAttempts\(labProfile, message, \{[^}]*fastModel: process\.env\.HUDHUD_LAB_FAST_MODEL \|\| "gpt-4o-mini",[^}]*\}\)\s*: null;/);
+ assert.match(api,/const preferredModel=selectedRoute\?\.primary\|\|process\.env\.HUDHUD_REASONING_MODEL\|\|"gpt-4\.1";/);
+ assert.doesNotMatch(api.replace('fastModel: process.env.HUDHUD_LAB_FAST_MODEL || "gpt-4o-mini",',""),/gpt-4o-mini/);
  assert.match(sql,/turns_used < 100/);
  assert.match(sql,/REVOKE ALL/);
  assert.doesNotMatch(page,/HudHudOrb/);
