@@ -20,6 +20,29 @@ Use an evaluation-led improvement loop. Keep shared instructions, intent rules, 
 
 Each case has a stable ID, conversation turns, expected action, and a grading rubric. The cases are split into 80 development examples and 20 holdout examples. Do not use the holdout split to tune instructions; use it only to check that a fix generalizes.
 
+Validate the dataset locally with:
+
+```sh
+node --test scripts/hudhud-eval-data.test.mjs
+```
+
+## Running the actual pipeline
+
+The manual, owner-only GitHub Actions workflow `HudHud 100-Case Evaluation` posts the synthetic turns to the real HudHud `/api/discover/ask` route, grades the returned behavior, and stores a JSON report as a workflow artifact.
+
+Configure these repository settings before the first run:
+
+- Secret `OPENAI_API_KEY`: used only by the evaluation grader.
+- Variable `HUDHUD_EVAL_ALLOWED_HOST`: the exact approved preview hostname, without scheme or path.
+- Variable `HUDHUD_EVAL_JUDGE_MODEL`: an available OpenAI Responses API model.
+- Optional secret `HUDHUD_EVAL_PROTECTION_BYPASS`: only if the Vercel preview uses Deployment Protection.
+
+Then run the workflow manually with the full preview URL ending in `/api/discover/ask`. The code rejects the known production domains and requires the URL hostname to exactly match the approved host variable. The workflow is manual and owner-only; it is not scheduled.
+
+A full run makes up to 100 HudHud preview requests and 100 grader requests. It uses synthetic prompts and a throwaway guest cookie, so it can consume the preview's API budget and up to 100 guest turns. Begin with a small limit such as 5, inspect the report, then run all 100 when the preview is configured. Service/auth/quota errors stop the run early.
+
+The grader returns `pass`, `fail`, or `needs_review`. It must mark client-side actions as `needs_review` unless the API response proves they happened. The initial workflow is report-only: scores never change a prompt, model, branch, or deployment. Religious accuracy, destructive actions, purchases, permissions, and UI actions need human review.
+
 ## Improvement cycle
 
 1. Run the benchmark only against a Vercel preview or approved staging URL. Never point it at the production domain.
