@@ -9,6 +9,8 @@ import HudHudMovieIcon from "./HudHudMovieIcon";
 import {planHudHudExpressionCue} from "../lib/hudhud-expression-cues";
 import {useHudHudCardPositions,type HudHudCardPositions} from "./useHudHudCardPositions";
 import HudHudVerseCard from "./HudHudVerseCard";
+import HudHudProphetCalligraphy from "./HudHudProphetCalligraphy";
+import {hudHudProphetVisual} from "../lib/hudhud-prophet-visual";
 import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
 import {hudHudCitedVerseKey as citedVerseKey} from "../lib/hudhud-quran-request";
 
@@ -279,6 +281,11 @@ export default function HudHudLayeredPresentation({
  },[browsing,staticHomeMedia,interactionKey,liveIndex,videoPlaying,showMediaInfo]);
  const chosen=Math.min(Math.max(0,viewIndex),Math.max(0,scenes.length-1));
  const scene=scenes[chosen];
+ const prophetSubject=hudHudProphetVisual(question,scene?.narration||"",storyboard?.activeChar??-1);
+ useEffect(()=>{
+  if(!prophetSubject)return;
+  setVideoPlaying(false);setShowVideo(false);
+ },[prophetSubject?.id]);
  // One visual count per actual narration list item; never invent numbering.
  const spokenBeat=scene?hudHudSpokenListCue(scene.narration,scene.kind):null;
  // Swipe gestures may arrive faster than the photographs can settle.
@@ -534,7 +541,7 @@ export default function HudHudLayeredPresentation({
  const videoSource=videoLink?directVideo(videoLink):null;
  const embeddedId=videoCandidate?.videoId||youtubeId(videoLink);
  const videoPoster=safeGalleryUrl(videoCandidate?.thumbnail)||safeGalleryUrl(video?.image);
- const hasVideo=Boolean(videoCandidate||video);
+ const hasVideo=Boolean(!prophetSubject&&(videoCandidate||video));
  const mediaTopic=mediaPlan.videoSubject?.includes("hijrah")?"hijrah":
   mediaPlan.subject?.toLowerCase()||"";
  const beatWords=mediaTopic.split(/\W+/).filter(t=>t.length>=4);
@@ -818,7 +825,7 @@ export default function HudHudLayeredPresentation({
  const activeMotionSubject=syncedCue?.query||
   hudHudNamedSceneSubject(scene?.narration||"")||
   hudHudPublicBeatFocus(scene?.narration||"")?.query||mediaPlan.subject;
- const motionActive=Boolean(motionEnabled&&!privateConversation&&!explicitTextOnly&&
+ const motionActive=Boolean(motionEnabled&&!prophetSubject&&!privateConversation&&!explicitTextOnly&&
   hudHudMayPresentPublicMotion(question)&&
   !hudHudConversationNeedsNoWebPhotos(question)&&!verseData&&!qibla&&!map&&
   !line.profileAvatar&&!pinnedPhoto&&!browsing&&!mediaExpanded&&!showGenerated&&
@@ -901,6 +908,7 @@ export default function HudHudLayeredPresentation({
   "Finding a relevant sourced photograph of "+(currentNamedPlace||mediaPlan.subject):"";
  const contextLabel=verseData?"QUR’AN · "+verseData.key:photo?"SOURCE IMAGE · "+(photo.source||"WEB SOURCE"):mediaPlan.subject?"TOPIC · "+mediaPlan.subject:"HUDHUD · STORY";
  const activeChar=(storyboard?.playing||playbackPaused)&&chosen===liveIndex?Math.min(Math.max(storyboard?.activeChar??0,0),activeText.length):0;
+ const prophetVisual=!verseData?prophetSubject:null;
  const spokenChars=activeChar?cleanHudHudPresentationText(plain(activeText.slice(0,activeChar))).length:0;
  const swipePhoto=(direction:number)=>{
   const pool=scenePhotoPool.length>1?scenePhotoPool:
@@ -1032,7 +1040,7 @@ export default function HudHudLayeredPresentation({
   data-resting={Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking)} data-visual-always={alwaysVisualStage?"true":"false"} aria-label="HudHud floating image, context and narration cards"
    onTouchStart={touchBegin} onTouchEnd={touchFinish} onTouchCancel={()=>{touchStart.current=null}}
    onKeyDown={keyNav}>
-  <div className="hldMedia" style={staticHomeMedia?undefined:drag.style("media")} data-card-dragged={staticHomeMedia?"false":drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"} data-canvas-playback={canvasPlaybackAvailable?"true":"false"} data-playback-paused={playbackPaused?"true":"false"} tabIndex={0} role="group"
+  <div className="hldMedia" style={staticHomeMedia?undefined:drag.style("media")} data-prophet-active={prophetVisual?"true":"false"} data-card-dragged={staticHomeMedia?"false":drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"} data-canvas-playback={canvasPlaybackAvailable?"true":"false"} data-playback-paused={playbackPaused?"true":"false"} tabIndex={0} role="group"
     aria-label={canvasPlaybackAvailable?(playbackPaused?"Photo presentation paused. Tap to resume at this point.":storyboard?.playing?"Photo presentation playing. Tap to pause at this point.":"Tap photo to play this presentation."):mediaKind==="qibla"?"Live Qibla compass":mediaKind==="map"?"Map card":"HudHud media card"}
     onPointerDownCapture={revealTransport}
     onClick={event=>{
@@ -1054,6 +1062,7 @@ export default function HudHudLayeredPresentation({
      }
      if(allowCardDrag&&(event.key==="Enter"||event.key===" ")){event.preventDefault();drag.toggleMedia()}
     }}>
+   {prophetVisual&&<HudHudProphetCalligraphy prophet={prophetVisual} speaking={speaking}/>}
    {mediaKind==="avatar"?<button type="button" className="hldAvatar" aria-label="Edit your profile avatar in Settings" onClick={()=>window.dispatchEvent(new CustomEvent("1muslim:open-settings",{detail:{section:"avatar"}}))}>
      {line.profileAvatar?.src?<img src={line.profileAvatar.src} alt={"Profile picture of "+line.profileAvatar.displayName}/>:
       <span>{line.profileAvatar?.initials||"1M"}</span>}

@@ -17,6 +17,8 @@ import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {hudHudConversationalWelcome} from "../lib/hudhud-conversational-welcome";
 import {hudHudExplicitStyle,hudHudRevisionIntent} from "../lib/hudhud-interaction-intelligence";
 import {useHudHudBargeIn,hudHudSoundsLikeOwnVoice} from "../lib/use-hudhud-barge-in";
+import {beginHudHudGreeting,endHudHudGreeting,newHudHudGreetingGuard,suppressHudHudGreetingResult} from "../lib/hudhud-startup-greeting-guard";
+import {hudHudProphetVisual} from "../lib/hudhud-prophet-visual";
 import {hudHudSpeechDecision} from "../lib/hudhud-speech-decision";
 import {hudHudCitedVerseKey,hudHudQuranCloseIntent,hudHudRequestedVerseKey} from "../lib/hudhud-quran-request";
 import {hudHudLanguageCommand,hudHudLanguageAck,hudHudRecognitionLang,setHudHudLanguage,HUDHUD_LANGUAGE_EVENT} from "../lib/hudhud-language-preference";
@@ -275,6 +277,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  };
  const voiceOnRef=useRef(voiceOn);voiceOnRef.current=voiceOn;
  const lastSpokenText=useRef("");
+ const greetingGuard=useRef(newHudHudGreetingGuard());
  // Prime WebAudio on a real user gesture before any asynchronous TTS request.
  useEffect(()=>{
   const prime=()=>{if(hudHudVoiceEnabled()){const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));player.prime()}};
@@ -468,6 +471,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   setListening(false);
  };
  const stopAudio=()=>{
+  endHudHudGreeting(greetingGuard.current);
   cancelVoiceAck();
   voiceYieldingRef.current=false;setVoiceYielding(false);
   voiceAckSent.current=false;voiceLastInterim.current="";setVoiceAckWord("");
@@ -482,6 +486,18 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(resumeTimer.current){window.clearTimeout(resumeTimer.current);resumeTimer.current=null}
   speechActive.current=false;setSpeaking(false);setSpeechPending(false);setMicCooldown(false);
  };
+ useEffect(()=>{
+  const interruptGreeting=()=>{
+   if(!greetingGuard.current.active)return;
+   landingVoiceInterrupted.current=true;
+   stopAudio();
+   setWelcomeActive(false);setLiveTranscript("");setSearch("");
+  };
+  // An intentional screen gesture cancels the opening greeting immediately;
+  // the existing recognizer keeps its permission and discards late echo.
+  document.addEventListener("pointerdown",interruptGreeting,true);
+  return()=>document.removeEventListener("pointerdown",interruptGreeting,true);
+ });
  /** Start a soft fade on real interim ASR, not an artificial mic restart.
   * Keep the barge-in recognizer alive until it finishes the entire user turn.
   * One neutral static cue may speak after a real pause, never their transcript.
@@ -566,19 +582,21 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   }:current);
   return true;
  };
- const say=(text:string,onEnd?:()=>void,onProgress?:(elapsedMs:number,durationMs:number|null)=>void)=>{
+ const say=(text:string,onEnd?:()=>void,onProgress?:(elapsedMs:number,durationMs:number|null)=>void,startupGreeting=false)=>{
   if(!voiceOnRef.current){onEnd?.();return}
   lastSpokenText.current=text;
   if(soundIntroGate.current){onEnd?.();return}
   // Half duplex: the same microphone must NEVER recognize HudHud's own output.
   // Keep the foreground listener mounted during HudHud narration.
   stopAudio();
+  if(startupGreeting)beginHudHudGreeting(greetingGuard.current,text);
   const epoch=++audioEpoch.current;
   const words=text.trim().slice(0,1800);
   speechActive.current=true;setSpeechPending(true);setSpeaking(false);setVoiceNeedsTap(false);setSpokenChars(0);
   const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
   void player.play(words,()=>{if(epoch!==audioEpoch.current)return;setSpeechPending(false);setSpeaking(true)},onProgress?{onProgress}:undefined).then(played=>{
    if(epoch!==audioEpoch.current)return;
+   if(startupGreeting)endHudHudGreeting(greetingGuard.current);
    if(voiceYieldingRef.current){speechActive.current=false;setSpeaking(false);setSpeechPending(false);return}
    speechActive.current=false;setSpeaking(false);setSpeechPending(false);setSpokenChars(words.length);
    if(flushQueuedVoice())return;
@@ -588,6 +606,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    // Give iPhone speakers and microphone hardware time to settle after audio.
    setMicCooldown(true);
    resumeTimer.current=setTimeout(()=>setMicCooldown(false),1400);
+  }).catch(()=>{
+   if(epoch!==audioEpoch.current)return;
+   if(startupGreeting)endHudHudGreeting(greetingGuard.current);
+   speechActive.current=false;setSpeaking(false);setSpeechPending(false);onEnd?.();
   });
  };
   const handleLanguageSwitch=(spoken:string):boolean=>{
@@ -614,7 +636,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   say(text,()=>{
    setWelcomeChars(text.length);
    welcomeClear.current=window.setTimeout(()=>{setWelcomeActive(false);welcomeClear.current=null},1100);
-  },(elapsed,duration)=>setWelcomeChars(approximateStoryWordChar(text,elapsed,duration)));
+  },(elapsed,duration)=>setWelcomeChars(approximateStoryWordChar(text,elapsed,duration)),true);
  };
  useEffect(()=>{
   if(!member||!pendingGreeting.current)return;
@@ -950,7 +972,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   const prior=request?.voiceContext||request?.query||"";
   pendingAssistantOffer.current=hudHudOfferedFollowup(prior,answer,hudHudImageSubject(prior,answer)||"");
   setClosingIllustration(null);setCardReply(line);
-  setGalleryReplyImages(Array.isArray(line.images)?line.images:[]);
+  setGalleryReplyImages(hudHudProphetVisual(request?.query||"",answer)?[]:Array.isArray(line.images)?line.images:[]);
   // A single TTS/storyboard controls both the image and spoken words.
   if(buildHudHudStoryboard(line).length)playHomeImageStory(line,index);
   else{
@@ -1020,10 +1042,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     setListening(true);setMicPermission("granted");setVoiceError("");
    };
    rec.onspeechstart=()=>{
-    if(recognition.current===rec)window.dispatchEvent(new Event("1muslim:hudhud:user-sound-start"));
+    if(recognition.current===rec&&!greetingGuard.current.active)window.dispatchEvent(new Event("1muslim:hudhud:user-sound-start"));
    };
    rec.onspeechend=()=>{
-    if(recognition.current===rec)window.dispatchEvent(new Event("1muslim:hudhud:user-sound-end"));
+    if(recognition.current===rec&&!greetingGuard.current.active)window.dispatchEvent(new Event("1muslim:hudhud:user-sound-end"));
    };
    const finishRecognized=()=>{
     const raw=normalizeSpokenHudHudQuestion(spoken.trim());
@@ -1173,7 +1195,13 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     const total=parts.join(" ").trim();
     if(!total||consumed===total)return;
     const fresh=total.startsWith(consumed)?total.slice(consumed.length).trim():total;
-    if(!fresh||hudHudSoundsLikeOwnVoice(fresh,lastSpokenText.current||""))return;
+    if(!fresh)return;
+    if(suppressHudHudGreetingResult(greetingGuard.current,fresh)){
+     consumed=total;spoken="";unfinishedVoice.current="";
+     if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
+     return;
+    }
+    if(hudHudSoundsLikeOwnVoice(fresh,lastSpokenText.current||""))return;
     spoken=normalizeSpokenHudHudQuestion(hudHudVoiceMergeRestart(carried,fresh));
     landingVoiceInterrupted.current=true;
     speechTranscribing.current=true;setLiveTranscript(spoken);
@@ -1351,6 +1379,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   // Preserve one consented barge-in session across narrated scene boundaries.
   // Keep existing visible mic controls, tab-hide cleanup and explicit pause.
   enabled:autoMicEnabled&&micPermission==="granted"&&!paused&&!listening&&pageVisible&&
+   !greetingGuard.current.active&&
    (speaking||Boolean(homeStoryboard?.playing)||speechPending||voiceYielding)&&!thinking&&!nameEditor,
   spokenText:voiceAckWord||lastSpokenText.current||"",
   acceptShortReply:Boolean(pendingAssistantOffer.current),
