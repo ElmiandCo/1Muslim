@@ -29,7 +29,10 @@ test("no opaque rectangular orb backing; keep sourced photos, color, Qur'an and 
  assert.match(home,/data-nano-transparent=\{techOrbOnly\?"true":"false"\}/);
  assert.match(read("app/search/HudHudNumberedBeat.tsx"),/<HudHudNanoOrb speaking=\{speaking\}/);
  const styles=read("app/search/search-hudhud-cards.css");
+ const fixedMedia=read("app/search/search-fixed-home-media.css");
  assert.match(styles,/ORB-ONLY LANDING/);
+ assert.match(fixedMedia,/\\.shcPhotoEntrance:not\\(\\[data-nano-transparent="true"\\]\\)/);
+ assert.match(fixedMedia,/\\.shcPhotoFloat:not\\(\\[data-nano-transparent="true"\\]\\)/);
  assert.match(home,/<div className="shcAtmosphere" data-nano-transparent=\{techOrbOnly\?/);
  assert.match(home,/className="shcNanoIdleLayer" data-has-reply=\{hasReply\?"true":"false"\} data-nano-transparent=\{techOrbOnly\?/);
  assert.match(styles,/\.shcAtmosphere\[data-nano-transparent="true"\]\{[\s\S]*?display:none!important/);
