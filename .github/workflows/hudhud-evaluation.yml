@@ -1,0 +1,83 @@
+name: HudHud 100-Case Evaluation
+
+on:
+  workflow_dispatch:
+    inputs:
+      preview_url:
+        description: "Full preview URL ending in /api/discover/ask"
+        required: true
+        type: string
+      split:
+        description: "Cases to run"
+        required: true
+        type: choice
+        options:
+          - all
+          - development
+          - holdout
+        default: all
+      limit:
+        description: "Maximum cases (1–100)"
+        required: true
+        type: number
+        default: 100
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    if: github.actor == 'ElmiandCo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      HUDHUD_EVAL_URL: ${{ inputs.preview_url }}
+      HUDHUD_EVAL_ALLOWED_HOST: ${{ vars.HUDHUD_EVAL_ALLOWED_HOST }}
+      HUDHUD_EVAL_JUDGE_MODEL: ${{ vars.HUDHUD_EVAL_JUDGE_MODEL }}
+      HUDHUD_EVAL_PROTECTION_BYPASS: ${{ secrets.HUDHUD_EVAL_PROTECTION_BYPASS }}
+      HUDHUD_EVAL_SPLIT: ${{ inputs.split }}
+      HUDHUD_EVAL_LIMIT: ${{ inputs.limit }}
+    steps:
+      - name: Check required evaluation settings
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$OPENAI_API_KEY" || { echo "::error::Missing Actions secret OPENAI_API_KEY."; exit 1; }
+          test -n "$HUDHUD_EVAL_ALLOWED_HOST" || { echo "::error::Set repository variable HUDHUD_EVAL_ALLOWED_HOST to the exact approved preview hostname."; exit 1; }
+          test -n "$HUDHUD_EVAL_JUDGE_MODEL" || { echo "::error::Set repository variable HUDHUD_EVAL_JUDGE_MODEL to an available Responses API model."; exit 1; }
+
+      - name: Checkout evaluation dataset and runner
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate the seed dataset
+        run: node --test scripts/hudhud-eval-data.test.mjs
+
+      - name: Run against the approved preview
+        run: node scripts/evaluate-hudhud.mjs
+
+      - name: Add summary to the Actions run
+        if: always()
+        run: |
+          if [ -f artifacts/hudhud-eval-summary.md ]; then
+            cat artifacts/hudhud-eval-summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Save full report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hudhud-eval-report
+          path: artifacts/hudhud-eval-*
+          if-no-files-found: ignore
+          retention-days: 30
