@@ -3,6 +3,7 @@
  * These constants alter presentation UI only, not voice or media rights.
  */
 export const HUDHUD_CINEMATIC_IMAGE_FADE_MS=1500;
+export const HUDHUD_HOME_TOPIC_IMAGE_FADE_MS=200;
 export const HUDHUD_CINEMATIC_TEXT_FADE_MS=1150;
 export const HUDHUD_COMPLETED_STORY_HOLD_MS=6000;
 

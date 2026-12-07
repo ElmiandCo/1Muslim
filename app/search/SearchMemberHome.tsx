@@ -15,6 +15,7 @@ import {hudHudOfferedFollowup,hudHudResolveOfferedFollowup,hudHudChoiceReply} fr
 import {hudHudImageSubject} from "../lib/hudhud-image-subject";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {hudHudConversationalWelcome} from "../lib/hudhud-conversational-welcome";
+import {hudHudQuickGreeting} from "../lib/hudhud-quick-greeting";
 import {hudHudExplicitStyle,hudHudRevisionIntent} from "../lib/hudhud-interaction-intelligence";
 import {useHudHudBargeIn,hudHudSoundsLikeOwnVoice} from "../lib/use-hudhud-barge-in";
 import {beginHudHudGreeting,endHudHudGreeting,newHudHudGreetingGuard,suppressHudHudGreetingResult} from "../lib/hudhud-startup-greeting-guard";
@@ -697,6 +698,15 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   // A bare Yes follows the actual previous subject, never a loosely worded
   // answer that accidentally asks for "savannas" instead of Savannah cats.
   const question=hudHudPhotoFollowup(original,presentationQuestion,cardReply?.content||"")||original;
+  const greeting=hudHudQuickGreeting(question);
+  if(greeting){
+   stopAudio();setThinking(false);setAnswerFailure("");setRequest(null);
+   setHomeWebResults(null);setGalleryReplyImages([]);setHomeStoryboard(null);
+   homeImageReply.current=null;setCardReply({role:"assistant",content:greeting});
+   setPresentationQuestion("");setSearch("");setLiveTranscript("");
+   if(voiceOnRef.current)say(greeting);
+   return;
+  }
   const globalDirective=hudhudAuthority.mode==="director"?parseHudHudDirectorDirective(question):null;
   if(globalDirective){
    stopRecognition();stopAudio();setSearch("");userInput.current?.blur();

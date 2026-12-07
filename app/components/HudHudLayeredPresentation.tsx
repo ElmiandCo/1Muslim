@@ -1143,6 +1143,11 @@ export default function HudHudLayeredPresentation({
     data-action={canvasTapSignal} aria-hidden="true">
     <HudHudMovieIcon name={canvasTapSignal==="pause"?"pause":"play"}/>
    </span>}
+   {canvasPlaybackAvailable&&playbackPaused&&<button type="button"
+    className="hldCanvasResume" aria-label="Resume HudHud presentation"
+    onClick={event=>{event.stopPropagation();toggleCanvasPlayback()}}>
+    <HudHudMovieIcon name="play"/>
+   </button>}
    <HudHudMotionOverlay subject={activeMotionSubject} enabled={motionActive} paused={playbackPaused}/>
    <HudHudExpressionOverlay cue={expressionCue} sceneKey={presentationKey+"|"+chosen}
     active={expressionActive&&!expressionNoVisuals}
@@ -1266,7 +1271,7 @@ export default function HudHudLayeredPresentation({
       {verseAudioError&&<small role="status">Recitation unavailable. Open Qur'an Library to read.</small>}
      </div>:null}
    </aside>
-  <article className="hldText" style={staticHomeMedia?undefined:drag.style("text")} data-card-dragged={staticHomeMedia?"false":drag.moved("text")?"true":"false"} data-card-dragging={drag.dragging==="text"?"true":"false"} data-card-landing={drag.landing.text||"none"} tabIndex={0} role="button"
+  {(!staticHomeMedia||mediaKind==="verse")&&<article className="hldText" style={staticHomeMedia?undefined:drag.style("text")} data-card-dragged={staticHomeMedia?"false":drag.moved("text")?"true":"false"} data-card-dragging={drag.dragging==="text"?"true":"false"} data-card-landing={drag.landing.text||"none"} tabIndex={0} role="button"
     aria-label={playbackPaused?"Resume HudHud narration":storyboard?.playing?"Pause HudHud narration":"Play HudHud narration from this slide"}
     aria-pressed={Boolean(playbackPaused)}
     onPointerDownCapture={()=>bringForward("text")} onFocus={()=>bringForward("text")}
@@ -1350,7 +1355,7 @@ export default function HudHudLayeredPresentation({
      </div>}
     {scene?.kind==="hadith"&&<a href={scene.hadith.sourceUrl} target="_blank" rel="noopener noreferrer">Verify hadith ↗</a>}
    </div>
-  </article>
+  </article>}
   <span className="hldSrOnly">Swipe left or right to explore previous or upcoming presentation slides. HudHud automatically returns to the live slide after a short pause.</span>
   <span className="hldSrOnly" aria-live="polite">{browsing?"Selected presentation slide "+(chosen+1):speaking?"HudHud is speaking":""}</span>
  </section>;

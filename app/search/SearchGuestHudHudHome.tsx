@@ -4,6 +4,7 @@ import {useHudHudGuestVoiceCaption} from "../lib/use-hudhud-guest-voice-caption"
 import "./hudhud-guest-live-voice.css";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {hudHudMeaningfulInterim,hudHudListeningCue} from "../lib/hudhud-listening-yield";
+import {hudHudQuickGreeting} from "../lib/hudhud-quick-greeting";
 import {hudHudLanguageCommand,hudHudLanguageAck,hudHudResponseLanguage,setHudHudLanguage} from "../lib/hudhud-language-preference";
 import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar} from "../lib/hudhud-storyboard";
 import {getPrefetchedMemberResults,prefetchMemberResults,type MemberWebSearchResults} from "../lib/member-search-handoff";
@@ -273,6 +274,8 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
   const languageCommand=hudHudLanguageCommand(q);
   if(languageCommand){setHudHudLanguage(languageCommand);languageReply(hudHudLanguageAck(languageCommand));setWebData(null);return}
   if(!q){stop();setLine(null);setStoryboard(null);setWebData(null);setError("");setFreeLimitReached(false);setThinking(false);return}
+  const greeting=hudHudQuickGreeting(q);
+  if(greeting){setStoryboard(null);setWebData(null);languageReply(greeting);return}
   // This is an on-screen reference, not a research request. Answer the
   // already displayed source title immediately, while keeping its photo.
   const shown=hudHudAnswerVisibleScene(q);

@@ -178,7 +178,7 @@ test("Qur'an verse requests use first-party verified text; no unrelated photo, m
  const card=read("app/search/SearchHudHudCardStack.tsx");
  assert.match(card,/requestedVerseKey=editorial&&!allowCardDrag&&!privateConversation/);
  assert.match(card,/verseLookupKey=selectedVerse\?\.key\|\|requestedVerseKey;/);
- assert.match(card,/useHudHudTopicImages\(privateConversation\|\|requestedVerseKey\|\|directionMode\?"private":question/); // Verified verse and direction visuals do not fetch unrelated topic photos.
+ assert.match(card,/useHudHudTopicImages\(privateConversation\|\|requestedVerseKey\|\|directionMode\|\|noWebPhotos\?"private":question/); // Verified verse, direction and conversation visuals do not fetch unrelated topic photos.
  assert.match(card,/return requestedVerseKey\|\|hudHudConversationNeedsNoWebPhotos\(question\)\?\[\]/);
  assert.match(card,/hasReply&&line&&!requestedVerseKey&&!directionMode&&<div className="shcStoryOverlay"/); // Compass owns the stage while directions are shown.
  assert.match(card,/!requestedVerseKey&&imageUrl\?</);
