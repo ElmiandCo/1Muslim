@@ -3,6 +3,14 @@ import {quranVerseKey} from "./quran-verse-navigation.ts";
 // Canonical transliterations from the existing Qur'an Intelligence Dashboard.
 // Require an explicit surah/verse phrase; do not interpret ordinary names as scripture.
 const SURAHS=["Al-Fatihah","Al-Baqarah","Ali 'Imran","An-Nisa","Al-Ma'idah","Al-An'am","Al-A'raf","Al-Anfal","At-Tawbah","Yunus","Hud","Yusuf","Ar-Ra'd","Ibrahim","Al-Hijr","An-Nahl","Al-Isra","Al-Kahf","Maryam","Ta-Ha","Al-Anbiya","Al-Hajj","Al-Mu'minun","An-Nur","Al-Furqan","Ash-Shu'ara","An-Naml","Al-Qasas","Al-Ankabut","Ar-Rum","Luqman","As-Sajdah","Al-Ahzab","Saba","Fatir","Ya-Sin","As-Saffat","Sad","Az-Zumar","Ghafir","Fussilat","Ash-Shura","Az-Zukhruf","Ad-Dukhan","Al-Jathiyah","Al-Ahqaf","Muhammad","Al-Fath","Al-Hujurat","Qaf","Adh-Dhariyat","At-Tur","An-Najm","Al-Qamar","Ar-Rahman","Al-Waqi'ah","Al-Hadid","Al-Mujadilah","Al-Hashr","Al-Mumtahanah","As-Saff","Al-Jumu'ah","Al-Munafiqun","At-Taghabun","At-Talaq","At-Tahrim","Al-Mulk","Al-Qalam","Al-Haqqah","Al-Ma'arij","Nuh","Al-Jinn","Al-Muzzammil","Al-Muddaththir","Al-Qiyamah","Al-Insan","Al-Mursalat","An-Naba","An-Nazi'at","Abasa","At-Takwir","Al-Infitar","Al-Mutaffifin","Al-Inshiqaq","Al-Buruj","At-Tariq","Al-A'la","Al-Ghashiyah","Al-Fajr","Al-Balad","Ash-Shams","Al-Layl","Ad-Duha","Ash-Sharh","At-Tin","Al-Alaq","Al-Qadr","Al-Bayyinah","Az-Zalzalah","Al-Adiyat","Al-Qari'ah","At-Takathur","Al-Asr","Al-Humazah","Al-Fil","Quraysh","Al-Ma'un","Al-Kawthar","Al-Kafirun","An-Nasr","Al-Masad","Al-Ikhlas","Al-Falaq","An-Nas"] as const;
+// Speech keyboards can emit Arabic-Indic or Persian digits. Keep the same
+// explicit reference requirement and validate against the canonical counts.
+const normalizeVerseReference=(text:string)=>text.toLowerCase()
+ .replace(/[٠-٩۰-۹]/g,digit=>String(digit.charCodeAt(0)-(digit.charCodeAt(0)>=0x06f0?0x06f0:0x0660)))
+ .replace(/[’‘]/g,"'").replace(/\s+/g," ").trim();
+const numericVerseRequest=(q:string)=>/(?:^|\D)(\d{1,3})\s*:\s*(\d{1,3})(?!\d)/.exec(q)||
+ /\b(?:surah?|sura|chapter)\s*(\d{1,3})\s*[,.:;-]?\s*(?:verse|ayah|ayat)\s*(\d{1,3})\b/.exec(q);
+
 const normalizeSurahName=(name:string)=>name.toLowerCase().replace(/[^a-z]/g,"");
 const namedSurahKey=(name:string,verse:string):string|null=>{
  const normalized=normalizeSurahName(name);
@@ -22,12 +30,10 @@ function namedVerseRequest(q:string):string|null{
  * Return null for ambiguous religious queries so we never invent scripture.
  */
 export function hudHudRequestedVerseKey(input:string):string|null{
- const q=input.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g," ").trim();
+ const q=normalizeVerseReference(input);
  if(!q||q.length>240)return null;
  const context=/\b(?:qur'?an|quran|koran|sura(?:h)?|chapter|verse|verses|ayah|ayat|fatiha|furqan)\b/.test(q);
- const cited=/(?:^|\D)(\d{1,3})\s*:\s*(\d{1,3})(?!\d)/.exec(q);
- const chapterVerse=/\b(?:surah?|sura|chapter)\s*(\d{1,3})\s*[,.:;-]?\s*(?:verse|ayah|ayat)\s*(\d{1,3})\b/.exec(q);
- const number=cited||chapterVerse;
+ const number=numericVerseRequest(q);
  if(context&&number){
   const chapter=Number(number[1]),verse=Number(number[2]);
   return quranVerseKey(chapter,verse);
@@ -43,11 +49,11 @@ export function hudHudRequestedVerseKey(input:string):string|null{
 /** Recognize the same explicit numbered citations as the original layered
  * presentation so Home can route them to its single verified white reader. */
 export function hudHudCitedVerseKey(text:string):string|null{
- if(!/qur[’\x27]?an|quran|surah|sura|ayah|verse|al-anfal/i.test(text))return null;
- const hit=text.match(/\b(\d{1,3}):(\d{1,3})\b/);
- if(!hit)return namedVerseRequest(text.toLowerCase().replace(/[’‘]/g,"\'").replace(/\s+/g," ").trim());
- const chapter=Number(hit[1]),ayah=Number(hit[2]);
- return quranVerseKey(chapter,ayah);
+ const q=normalizeVerseReference(text);
+ if(!/\b(?:qur'?an|quran|koran|surah?|sura|ayah|ayat|verse|al-anfal)\b/.test(q))return null;
+ const hit=numericVerseRequest(q);
+ if(!hit)return namedVerseRequest(q);
+ return quranVerseKey(Number(hit[1]),Number(hit[2]));
 }
 
 /** A local exit command only while the white Home reader is actually open. */
