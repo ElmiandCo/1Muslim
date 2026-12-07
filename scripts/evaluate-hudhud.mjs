@@ -22,15 +22,18 @@ function validateEndpoint(raw) {
   if (endpoint.pathname.replace(/\/$/u, "") !== "/api/discover/ask") {
     throw new Error("Evaluation URL must point to the HudHud /api/discover/ask route.");
   }
-  if (productionHosts.has(host) || host.endsWith(".1muslim.live") || host.endsWith(".onemuslim.com")) {
+  const local = ["localhost", "127.0.0.1", "::1"].includes(host);
+  const approvedStagingHost = new Set(["staging.1muslim.live", "staging.onemuslim.com"]).has(host);
+  if (productionHosts.has(host) ||
+      (host.endsWith(".1muslim.live") && !approvedStagingHost) ||
+      (host.endsWith(".onemuslim.com") && !approvedStagingHost)) {
     throw new Error("Production domains are blocked. Use an approved Vercel preview or staging host.");
   }
   if (host !== allowedHost) {
     throw new Error(`Preview host ${host} does not match HUDHUD_EVAL_ALLOWED_HOST.`);
   }
-  const local = ["localhost", "127.0.0.1", "::1"].includes(host);
   if ((!local && endpoint.protocol !== "https:") ||
-      (!local && !host.endsWith(".vercel.app") && !host.startsWith("staging."))) {
+      (!local && !host.endsWith(".vercel.app") && !approvedStagingHost)) {
     throw new Error("Use HTTPS on the exact approved preview host, or localhost for local runs.");
   }
   return endpoint;
