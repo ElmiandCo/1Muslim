@@ -22,6 +22,7 @@ import {beginHudHudGreeting,endHudHudGreeting,newHudHudGreetingGuard,suppressHud
 import {hudHudProphetVisual} from "../lib/hudhud-prophet-visual";
 import {hudHudSpeechDecision} from "../lib/hudhud-speech-decision";
 import {hudHudCitedVerseKey,hudHudQuranCloseIntent,hudHudRequestedVerseKey} from "../lib/hudhud-quran-request";
+import {hudHudQuranAnalyticsIntent} from "../lib/hudhud-quran-analytics-intent";
 import {hudHudLanguageCommand,hudHudLanguageAck,hudHudRecognitionLang,setHudHudLanguage,HUDHUD_LANGUAGE_EVENT} from "../lib/hudhud-language-preference";
 import {hudHudVoiceFloorAction,hudHudAdaptiveSubmitPauseMs,hudHudSpokenSentenceEnded} from "../lib/hudhud-natural-voice-guidance";
 import {hudHudMeaningfulInterim,hudHudListeningCue} from "../lib/hudhud-listening-yield";
@@ -175,6 +176,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const homeImageReply=useRef<{line:HudHudLine;index:number}|null>(null);
  const [galleryReplyImages,setGalleryReplyImages]=useState<HudHudLine["images"]>([]);
  const [cardReply,setCardReply]=useState<HudHudLine|null>(null);
+ const [quranAnalytics,setQuranAnalytics]=useState(false);
+ const [quranAnalyticsExpanded,setQuranAnalyticsExpanded]=useState(false);
  const [presentationQuestion,setPresentationQuestion]=useState("");
  const pendingVisualConfirmation=useRef<HudHudPendingVisual|null>(null);
  const pendingAssistantOffer=useRef<ReturnType<typeof hudHudOfferedFollowup>>(null);
@@ -651,13 +654,14 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const closeQuranPresentation=()=>{
   stopAudio();homeImageReply.current=null;setHomeStoryboard(null);setCardReply(null);setRequest(null);
   setPresentationQuestion("");setGalleryReplyImages([]);setClosingIllustration(null);
+  setQuranAnalytics(false);setQuranAnalyticsExpanded(false);
   pendingAssistantOffer.current=null;setAnswerFailure("");setFreeLimitReached(false);
   setThinking(false);setSearch("");setLiveTranscript("");
  };
  const runQuestion=(text:string,mode:"search"|"hudhud"|"chat",displayTopic="")=>{
   pendingVisualConfirmation.current=null;setVisualConfirmation("");setVisualConfirmationChar(-1);
   let original=text.trim().slice(0,1800);
-  if(quranReaderOpen&&hudHudQuranCloseIntent(original)){
+  if((quranReaderOpen||quranAnalytics)&&hudHudQuranCloseIntent(original)){
    closeQuranPresentation();return; // local exit; never a paid search
   }
   // One-turn answer to HudHud's last actual question: an affirmative runs
@@ -698,6 +702,18 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   // A bare Yes follows the actual previous subject, never a loosely worded
   // answer that accidentally asks for "savannas" instead of Savannah cats.
   const question=hudHudPhotoFollowup(original,presentationQuestion,cardReply?.content||"")||original;
+  if(hudHudQuranAnalyticsIntent(question)){
+   stopAudio();requestSequence.current++;
+   homeImageReply.current=null;setHomeStoryboard(null);setCardReply(null);
+   setGalleryReplyImages([]);setHomeWebResults(null);setClosingIllustration(null);
+   setCreatedImage(null);setRequest(null);setThinking(false);setRevisionPending(false);
+   setAnswerFailure("");setFreeLimitReached(false);setQuranAnalytics(true);setQuranAnalyticsExpanded(false);
+   setPresentationQuestion(question);setSearch("");setLiveTranscript("");
+   userInput.current?.blur();setFocused(false);
+   if(voiceOnRef.current)say("Here is your Qur’an Journey. Swipe through your reading analytics.");
+   return;
+  }
+  setQuranAnalytics(false);setQuranAnalyticsExpanded(false);
   const greeting=hudHudQuickGreeting(question);
   if(greeting){
    stopAudio();setThinking(false);setAnswerFailure("");setRequest(null);
@@ -1579,7 +1595,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    <div className="smhResponseSpace" data-has-request={request||createdImage?"true":"false"}
    >
    {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
-   {!createdImage&&<SearchHudHudCardStack line={cardReply} privateConversation={request?.mode==="chat"} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} errorMessage={answerFailure} freeLimitReached={freeLimitReached} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening}
+   {!createdImage&&<SearchHudHudCardStack quranAnalytics={quranAnalytics} quranAnalyticsUserId={member?.id??null} quranAnalyticsExpanded={quranAnalyticsExpanded} onQuranAnalyticsExpandedChange={setQuranAnalyticsExpanded} line={cardReply} privateConversation={request?.mode==="chat"} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} errorMessage={answerFailure} freeLimitReached={freeLimitReached} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening}
      preparing={thinking} voicePending={speechPending} night={night} editorial forceCommandCenter introPermissionReady={micPermission!=="checking"||!autoMicEnabled}
      question={request?.mode==="chat"?"":thinking&&cardReply?presentationQuestion:request?.query||""}
      visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar} onPause={toggleHomeStory} playbackPaused={storyPaused} onStopForReset={()=>{stopAudio()}} onDescribeMedia={description=>say(description)}
