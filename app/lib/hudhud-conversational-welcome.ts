@@ -20,7 +20,8 @@ const WELCOMES=[
  " Hey there! Want to explore something surprising together?"
 ] as const;
 export function hudHudConversationalWelcome(name:string,lastVisitAt:number|null,now=Date.now()):string{
- const first=(name||"").trim().split(/\s+/)[0]?.replace(/[^\p{L}\p{N}'-]/gu,"").slice(0,28);
+ const cleaned=(name||"").normalize("NFC").trim().split(/\s+/)[0]?.replace(/[^\p{L}\p{M}\p{N}'’-]/gu,"")||"";
+ const first=Array.from(cleaned).slice(0,28).join("");
  const day=Math.floor(now/86400000);
  const greeting=day%3===0?
   "As-salamu alaykum wa rahmatullahi wa barakatuh":

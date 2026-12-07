@@ -22,6 +22,16 @@ test("HudHud speaks conversationally without inventing a previous visit or a har
  assert.match(returning,/3 days/);
  assert.equal(returning.split("As-salamu alaykum").length,2);
 });
+test("HudHud preserves multilingual names and limits them to 28 Unicode characters",()=>{
+ const now=1_800_000_000_000;
+ for(const [name,expected] of [
+  ["Ame\u0301lie Laurent","Amélie"],
+  ["مُحَمَّد علي","مُحَمَّد"],
+  ["O’Connor Smith","O’Connor"],
+  ["<Amina>","Amina"],
+  ["𐐀".repeat(29),"𐐀".repeat(28)]
+ ]) assert.ok(hudHudConversationalWelcome(name,null,now).includes(", "+expected+"."),name);
+});
 test("Companion drag hooks stay disabled on Home while fixed photo permits slide swipes without recording audio",()=>{
  const hook=read("app/components/useHudHudCardPositions.ts");
  const stage=read("app/components/HudHudLayeredPresentation.tsx");
