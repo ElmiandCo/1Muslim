@@ -6,7 +6,7 @@ import { getHudHudAccountAuthority } from "../../../../lib/server/hudhud-directo
 import {
   buildHudHudIntelligenceScenarios,
   HUDHUD_LAB_CURRICULUM,
-} from "../../../../lib/hudhud-intelligence-lab-scenarios.mjs";
+} from "../../../lib/hudhud-intelligence-lab-scenarios.mjs";
 import {
   calculateCostUsd,
   estimateMaximumCostUsd,
@@ -17,7 +17,7 @@ import {
   HUDHUD_LAB_RATE_VERSION,
   HUDHUD_LAB_TREATMENT_VERSION,
   summarizeHudHudLabResults,
-} from "../../../../lib/hudhud-intelligence-lab.mjs";
+} from "../../../lib/hudhud-intelligence-lab.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
