@@ -219,6 +219,30 @@ test("Explicit canonical named and numeric Qur'an requests resolve only valid ay
  }
 });
 
+test("Explicit numeric Qur'an references handle Arabic-Indic and Persian digits without accepting bare times",()=>{
+ const localized=(n,digits)=>String(n).replace(/[0-9]/g,d=>digits[Number(d)]);
+ for(const [index,count] of QURAN_VERSE_COUNTS.entries()){
+  const chapter=index+1;
+  for(const verse of [1,count,count+1]){
+   const expected=verse<=count?chapter+":"+verse:null;
+   for(const digits of ["٠١٢٣٤٥٦٧٨٩","۰۱۲۳۴۵۶۷۸۹"]){
+    const c=localized(chapter,digits),v=localized(verse,digits);
+    for(const phrase of ["Qur’an "+c+" : "+v,"Surah "+c+" verse "+v,"Chapter "+c+", ayah "+v]){
+     assert.equal(hudHudRequestedVerseKey(phrase),expected,phrase);
+     assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
+    }
+   }
+   const phrase="Surah "+chapter+" verse "+verse;
+   assert.equal(hudHudRequestedVerseKey(phrase),expected,phrase);
+   assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
+  }
+ }
+ for(const phrase of ["Meet me at ٢:٢٧","۲ : ۲۷","A score of ٢:٢٧","Qur’an ٢:٢٨٧","Surah ۱۱۵ verse ۱","Qur’an ١:٠"]){
+  assert.equal(hudHudRequestedVerseKey(phrase),null,phrase);
+  assert.equal(hudHudCitedVerseKey(phrase),null,phrase);
+ }
+});
+
 test("Full Quran reader navigation preserves exact verse order and cross-surah boundaries",()=>{
  assert.equal(adjacentQuranVerseKey("2:227",1),"2:228");
  assert.equal(adjacentQuranVerseKey("2:228",-1),"2:227");
