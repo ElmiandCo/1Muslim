@@ -56,7 +56,7 @@ test("No stock 'no matching image' text; pearl orbital loader persists and fades
  assert.match(layer,/HudHudPresentationOrb visible=\{Boolean\(alwaysVisualStage&&mediaKind==="none"\)\}/);
  assert.match(layer,/HudHudNumberedBeat key=\{chosen\+":"\+spokenBeat.order\}/);
  assert.match(css,/:is\(\.shcPhotoFloat,\.hldMedia\) \.shcNumberedBeatWords/);
- assert.match(card,/HudHudPresentationOrb visible=\{Boolean\(hasReply&&!imageUrl&&!pillarCard&&!selectedGallery\.length/);
+ assert.match(card,/HudHudPresentationOrb visible=\{Boolean\(\(hasReply\|\|awaitingVisual\)&&!imageUrl&&!pillarCard&&!selectedGallery\.length/);
  assert.match(comp,/hplRingOuter/);
  assert.match(comp,/hplRingMiddle/);
  assert.match(comp,/hplRingInner/);
