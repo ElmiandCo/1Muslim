@@ -80,8 +80,8 @@ export default function HudHudNanoOrb({
     soundActive:userSoundActive.current&&state.listening&&now-userSoundAt.current<4200
    });
    const value=motion.current;
-   value.user=hudHudOrbEase(value.user,next.user,elapsed,85,310);
-   value.hud=hudHudOrbEase(value.hud,next.hud,elapsed,110,350);
+   value.user=hudHudOrbEase(value.user,next.user,elapsed,150,420);
+   value.hud=hudHudOrbEase(value.hud,next.hud,elapsed,180,480);
    value.processing=hudHudOrbEase(value.processing,next.processing,elapsed,180,220);
    value.mode=next.mode;
    const stage=stageRef.current,field=fieldRef.current;
@@ -253,6 +253,7 @@ export default function HudHudNanoOrb({
     <div className="hnOrbReactions" aria-hidden="true">{reactions.slice(0,3).map((emoji,index)=>
      <span key={index} style={{"--hn-emoji-index":index} as React.CSSProperties}>{emoji}</span>)}</div>
     <div className="hnOrbVoiceRings" aria-hidden="true"><i/><i/><i/></div>
+    <div className="hnOrbSideParticles" style={{containerType:"inline-size"}} aria-hidden="true">{Array.from({length:24},(_,i)=><i key={i} style={{"--particle-y":(28+noise(i+4)*44)+"%","--particle-delay":(-i*.117)+"s","--particle-travel":(i%2?1:-1)*55+"cqw"} as React.CSSProperties}/>)}</div>
     <canvas ref={canvasRef} className="hnOrbCanvas" role="img" aria-label="Liquid-glass AI orb that continuously floats and responds to your speaking activity and HudHud voice."/>
     <HudHudNanoWebGL motion={motion} magneticField={field} onReady={()=>{
       gpuReadyRef.current=true;

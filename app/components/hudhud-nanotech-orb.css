@@ -161,3 +161,16 @@
 .shcNanoIdleLayer[data-mic-bounce="true"] .hnOrbStage{animation:hnOrbTapBounce .5s cubic-bezier(.2,.85,.25,1)}
 @keyframes hnOrbTapBounce{0%{transform:scale(1)}28%{transform:scale(1.045, .965)}55%{transform:scale(.985,1.025)}78%{transform:scale(1.012,.995)}100%{transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.shcNanoIdleLayer[data-mic-bounce="true"] .hnOrbStage{animation:none}}
+
+/* Landscape presenter: preserve the pearl, expand its acoustic field. */
+.hnOrbStage{min-height:0}
+.hnOrbField{width:100%;height:100%;min-height:0;aspect-ratio:auto;grid-template:minmax(0,1fr)/minmax(0,1fr)}
+.hnOrbCanvas,.hnOrbWebGL{transform:none!important}
+.hnOrbStage[data-voice-mode="user"] .hnOrbVoiceRings i,
+.hnOrbStage[data-voice-mode="hudhud"] .hnOrbVoiceRings i{animation-duration:2.4s!important;opacity:calc((var(--hn-user,0) + var(--hn-hudhud,0))*.48)!important}
+@keyframes hnUserWave{from{transform:scale(.97)}to{transform:scale(1.035)}}
+@keyframes hnHudWave{from{transform:scale(.96)}to{transform:scale(1.045)}}
+.hnOrbSideParticles{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);opacity:calc(var(--hn-hudhud,0)*.85);transition:opacity .35s ease}
+.hnOrbSideParticles i{position:absolute;left:50%;top:var(--particle-y);width:4px;height:4px;border-radius:50%;background:#8a9cf5;box-shadow:0 0 8px #9e83ef;animation:hnSideDrift 2.8s linear infinite;animation-delay:var(--particle-delay)}
+@keyframes hnSideDrift{0%{transform:translateX(0) scale(.5);opacity:0}20%{opacity:.8}100%{transform:translateX(var(--particle-travel)) scale(.25);opacity:0}}
+@media(prefers-reduced-motion:reduce){.hnOrbSideParticles{display:none}}
