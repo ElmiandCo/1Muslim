@@ -176,7 +176,7 @@ export default function HudHudQuranAnalyticsSlideshow({userId,expanded=false,onE
       </svg>
       <div className="hqaAxisLabels"><span>{dateLabel(journey[0]?.date||today)}</span><span>{dateLabel(journey[Math.floor(journey.length/2)]?.date||today)}</span><span>{dateLabel(latestJourney?.date||today)}</span></div>
      </div>
-     <div className="hqaDetail"><span>{selectedJourney?dateLabel(selectedJourney.date,true):dateLabel(today,true)}</span><strong>{selectedJourney?.percent.toFixed(2)||"0.00"}% complete</strong><span>+{number(selectedJourney?.count||0)} unique verses</span></div>
+     <div className="hqaDetail"><span>{selectedJourney?dateLabel(selectedJourney.date,true):dateLabel(today,true)}</span><strong>{selectedJourney?.percent.toFixed(2)||"0.00"}% complete</strong><span>{number(selectedJourney?.count||0)} unique verses by this date</span></div>
      <div className="hqaPeriod" aria-label="Choose timeline range">{PERIODS.map(option=><button type="button" key={option}
       className={period===option?"isActive":""} onClick={()=>{setPeriod(option);setJourneySelection(-1)}}>{option}</button>)}</div>
     </div>:slide===1?<div className="hqaVisual">
