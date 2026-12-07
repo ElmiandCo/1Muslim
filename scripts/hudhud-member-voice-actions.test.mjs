@@ -124,3 +124,9 @@ test("real Search, Analytics and HudHud destinations execute as fixed page actio
  const member=read("app/search/SearchMemberHome.tsx");
  assert.match(member,/router\.push\(action\.href\)/);
 });
+test("explicit study destinations leave verse requests to the verified reader",()=>{
+ for(const [name,href] of [["practice","/quran-practice"],["recitations","/quran-recitals"],["library","/quran-library"],["studio","/quran-studio"]])
+  assert.deepEqual(parseHudHudLocalAction("Please open Qur’an "+name),{kind:"navigate",href});
+ for(const q of ["Open Quran 2:228","Open Quran Journey","What is Quran practice?","Open Quran studio https://example.com"])
+  assert.equal(parseHudHudLocalAction(q),null);
+});
