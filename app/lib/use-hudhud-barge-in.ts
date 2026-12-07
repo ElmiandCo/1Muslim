@@ -2,6 +2,9 @@
 import {useEffect,useRef,useState} from "react";
 import {normalizeSpokenHudHudQuestion} from "./hudhud-speech";
 import {hudHudQuietInterrupt,hudHudVoiceSlideStep} from "./hudhud-voice-turn";
+import {hudHudRecognitionLang} from "./hudhud-language-preference";
+import {fusionIntent} from "./hudhud-fusion";
+import {hudHudMeaningfulInterim} from "./hudhud-listening-yield";
 import {hudHudChoiceReply} from "./hudhud-offered-followup.mjs";
 
 type Result={isFinal:boolean;0:{transcript:string}};
@@ -39,7 +42,7 @@ export function hudHudValidBargeIn(heard:string,spoken:string,acceptShortReply=f
  if(hudHudSoundsLikeOwnVoice(text,spoken))return false;
  // Only a genuine, current HudHud offer authorizes a one-word reply mid-TTS.
  if(acceptShortReply&&hudHudChoiceReply(text))return true;
- if(hudHudQuietInterrupt(text)||hudHudVoiceSlideStep(text)!==null)return true;
+ if(fusionIntent(text)||hudHudQuietInterrupt(text)||hudHudVoiceSlideStep(text)!==null)return true;
  const words=text.match(/\S+/gu)?.length||0;
  if(commands.test(text))return words>=1;
  return words>=4&&text.length>=18;
@@ -85,19 +88,19 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,accep
    if(closed||finished||document.hidden)return;
    try{
     const next=new Voice();rec=next;heard="";
-    next.lang="en-US";next.interimResults=true;next.continuous=true;
+    next.lang=hudHudRecognitionLang();next.interimResults=true;next.continuous=true;
     next.onresult=event=>{
      if(closed||finished||rec!==next)return;
-     let phrase="",gotFinal=false;
+     let phrase="",gotFinal=event.results.length>0;
      for(let i=0;i<event.results.length;i++){
       phrase+=(event.results[i][0]?.transcript||"")+" ";
-      gotFinal=gotFinal||event.results[i].isFinal;
+      gotFinal=gotFinal&&event.results[i].isFinal;
      }
      if(!phrase.trim())return;
      heard=normalizeSpokenHudHudQuestion(phrase.trim()).slice(0,1300);
      attempts=0;restarts=0; // Real words mean the current audio session recovered.
      // Show what was really heard immediately; never wait until after TTS.
-     if(!hudHudSoundsLikeOwnVoice(heard,output.current))partialCallback.current?.(heard);
+     if(hudHudMeaningfulInterim(heard)&&!hudHudSoundsLikeOwnVoice(heard,output.current))partialCallback.current?.(heard);
      if(silence)clearTimeout(silence);
      // Longer gap for an unfinished conjunction keeps a continuing question
      // intact instead of chopping it after "and", "but" or "because".

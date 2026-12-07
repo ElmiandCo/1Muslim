@@ -12,6 +12,7 @@ const withoutWake=(text:string)=>plain(text)
 /** Silent, immediate TTS handoff. Do NOT synthesize "I'm listening". */
 export function hudHudQuietInterrupt(raw:string):boolean{
  const whole=plain(raw);
+ if(/^(?:يا هدهد )?(?:توقف|توقفي|انتظر|لحظة|توقف عن الكلام)$/u.test(whole.replace(/[؟،]/gu,"").trim()))return true;
  // A repeated wake or request for the floor stops playback immediately.
  // It is NOT itself a search or a new assistant reply.
  if(/^(?:(?:hey\s+){1,3})?hud\s?hud$/.test(whole)||

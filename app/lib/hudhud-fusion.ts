@@ -14,6 +14,12 @@ export function hudHudTitle(value:string){
 export function fusionIntent(words:string){
  const s=words.toLowerCase().replace(/[.?!,]+/g," ").trim().replace(/\s+/g," ")
   .replace(/^(?:hey )?(?:hud ?hud )?(?:please |can you |could you )?/,"").replace(/ please$/,"");
+ const arabic=s.replace(/[؟،\u064b-\u065f]/gu,"").trim().replace(/^يا هدهد /u,"");
+ if(/^(?:اعرض |أظهر )?(?:الآية|الاية|الصورة|الشريحة) السابقة$/u.test(arabic))return "previous";
+ if(/^(?:اعرض |أظهر )?(?:الآية|الاية|الصورة|الشريحة) التالية$/u.test(arabic))return "next";
+ if(/^(?:اشرح هذا|اشرح هذه الآية|اشرح هذه الصورة|اشرح هذا الجزء)$/u.test(arabic))return "explain";
+ if(/^(?:كبر الصورة|كبر هذا|تكبير)$/u.test(arabic))return "expand";
+ if(/^(?:صغر الصورة|صغر هذا|تصغير)$/u.test(arabic))return "shrink";
  if(/^(?:go back to |show me |go to )?(?:the )?(?:previous|last) (?:one|photo|image|picture|verse|ayah|chart|graph)$/.test(s))return "previous";
  if(/^(?:show me |go to )?(?:the )?next (?:one|photo|image|picture|verse|ayah|chart|graph)$/.test(s))return "next";
  if(/^(?:make (?:that|this|it) bigger|expand (?:that|this|it|the chart)|zoom in)$/.test(s))return "expand";
@@ -33,7 +39,7 @@ export function resolveFusion(words:string,scene:FusionScene){
   const step:1|-1=intent==="next"?1:-1;
   if(scene.verse)return {kind:"verse",key:adjacentHomeQuranVerseKey(scene.verse,step),step} as const;
   if(scene.analytics)return {kind:"chart",step} as const;
-  if(scene.photo&&/\b(?:image|picture|photo)\b/i.test(words))return {kind:"photo",step} as const;
+  if(scene.photo&&/(?:\b(?:image|picture|photo)\b|الصورة)/i.test(words))return {kind:"photo",step} as const;
   if((scene.count??0)>1)return {kind:"slide",index:Math.max(0,Math.min((scene.count??1)-1,(scene.slide??0)+step))} as const;
   return scene.photo?{kind:"photo",step} as const:null;
  }
