@@ -287,7 +287,6 @@ export async function GET() {
         candidateIslamicModel: options.islamicModel,
         candidateTreatmentVersion: HUDHUD_LAB_TREATMENT_VERSION,
         imageSearchEnabled: process.env.HUDHUD_LAB_ALLOW_IMAGE_SEARCH === "true",
-        candidateTreatmentVersion: HUDHUD_LAB_TREATMENT_VERSION,
         pipelineSha: process.env.VERCEL_GIT_COMMIT_SHA || "unavailable",
         baselineSha: process.env.HUDHUD_LAB_BASELINE_SHA || "not configured",
         previewEnvironment,
@@ -441,7 +440,10 @@ export async function POST(req: NextRequest) {
       p_reserve_usd: reserveUsd,
     });
     if (claimError) return reply({ error: "Could not reserve this scenario's API budget." }, 503);
-    if (claim?.status !== "claimed") return reply({ ok: true, status: claim?.status || "busy", retryAfterMs: claim?.status === "busy" ? 1000 : undefined, scenarioIndex: claim?.scenario_index ?? run.scenario_index });
+    if (claim?.status !== "claimed") {
+      const stale = claim?.status === "stale_claim";
+      return reply({ ok: !stale, status: claim?.status || "busy", error: stale ? "A previous worker timed out with an unresolved API claim. The run is paused and its budget reservation was kept to prevent a duplicate paid request." : undefined, retryAfterMs: claim?.status === "busy" ? 1000 : undefined, scenarioIndex: claim?.scenario_index ?? run.scenario_index }, stale ? 409 : 200);
+    }
     if (skippedExternal) {
       const skipped = ["baseline", "candidate"].map((variant) => toResultRow(run.id, next, variant as Variant,
         { ...gradeHudHudScenario(next, {}), responseText: "Skipped: external image search is disabled for this pilot." },
@@ -482,11 +484,16 @@ export async function POST(req: NextRequest) {
     }
     const { error: saveError } = await db.from("hudhud_intelligence_results").upsert(rows, { onConflict: "run_id,scenario_id,variant" });
     if (saveError) {
-      await db.rpc("finish_hudhud_intelligence_scenario", {
+      const { error: settleError } = await db.rpc("finish_hudhud_intelligence_scenario", {
         p_run_id: run.id, p_claim_token: claimToken, p_actual_cost_usd: reserveUsd,
         p_prompt_tokens: 0, p_completion_tokens: 0, p_cached_prompt_tokens: 0, p_cache_write_prompt_tokens: 0,
         p_external_tool_calls: externalCalls, p_cost_source: "reserved_estimate",
       });
+      await db.from("hudhud_intelligence_runs").update({
+        status: "paused",
+        error_code: settleError ? "RESULT_SETTLEMENT_FAILED" : "RESULT_PERSISTENCE_FAILED",
+        updated_at: new Date().toISOString(),
+      }).eq("id", run.id).in("status", ["running", "completed"]);
       return reply({ error: "The response was billed but its result could not be recorded; the maximum reserved amount is charged to the run." }, 503);
     }
     const { data: settled, error: settleError } = await db.rpc("finish_hudhud_intelligence_scenario", {
@@ -500,7 +507,11 @@ export async function POST(req: NextRequest) {
       p_external_tool_calls: externalCalls,
       p_cost_source: rows.some((row) => row.cost_source === "reserved_estimate") ? "reserved_estimate" : "exact",
     });
-    if (settleError) return reply({ error: "Run results were saved, but budget settlement failed. The run is paused for safety." }, 503);
+    if (settleError) {
+      await db.from("hudhud_intelligence_runs").update({ status: "paused", error_code: "SETTLEMENT_FAILED", updated_at: new Date().toISOString() })
+        .eq("id", run.id).eq("status", "running");
+      return reply({ error: "Run results were saved, but budget settlement failed. The run is paused and cannot retry paid work safely." }, 503);
+    }
     if (rows.some((row) => row.status === "error")) {
       await db.from("hudhud_intelligence_runs").update({ error_code: "PIPELINE_RESPONSE_ERROR", status: "paused", updated_at: new Date().toISOString() })
         .eq("id", run.id).eq("status", "running");

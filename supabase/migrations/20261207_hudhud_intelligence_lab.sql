@@ -104,14 +104,12 @@ begin
     if r.active_claim_expires_at > now() then
       return jsonb_build_object('status','busy','scenario_index',r.scenario_index);
     end if;
+    -- A timed-out worker may still have an in-flight billed provider call.
+    -- Keep its worst-case reservation and require review instead of retrying.
     update public.hudhud_intelligence_runs set
-      reserved_usd=greatest(0,reserved_usd-coalesce(active_claim_reserve_usd,0)),
-      active_claim_token=null,active_claim_reserve_usd=null,active_claim_expires_at=null,updated_at=now()
+      status='paused',error_code='STALE_SCENARIO_CLAIM_REQUIRES_REVIEW',updated_at=now()
     where id=p_run_id;
-    r.reserved_usd := greatest(0,r.reserved_usd-coalesce(r.active_claim_reserve_usd,0));
-    r.active_claim_token := null;
-    r.active_claim_reserve_usd := null;
-    r.active_claim_expires_at := null;
+    return jsonb_build_object('status','stale_claim','scenario_index',r.scenario_index,'error_code','STALE_SCENARIO_CLAIM_REQUIRES_REVIEW');
   end if;
   if r.scenario_index >= r.scenario_total then
     update public.hudhud_intelligence_runs set status='completed',finished_at=now(),updated_at=now() where id=p_run_id;
