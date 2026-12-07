@@ -172,6 +172,19 @@ export default function HudHudNanoOrb({
     context.stroke();
    }
    context.globalAlpha=1;
+   context.lineWidth=coreR*.085;
+   context.shadowBlur=reduced?0:coreR*.12;
+   context.shadowColor="rgba(83,234,255,.7)";
+   context.strokeStyle="rgba(82,239,255,.46)";
+   context.beginPath();context.moveTo(cx-coreR*.79,cy-coreR*.79);
+   context.bezierCurveTo(cx-coreR*.97,cy-coreR*.37,cx-coreR*.75,cy+coreR*.12,
+    cx-coreR*.68,cy+coreR*.55);context.stroke();
+   context.shadowColor="rgba(247,89,223,.65)";
+   context.strokeStyle="rgba(244,101,221,.4)";
+   context.beginPath();context.moveTo(cx-coreR*.4,cy+coreR*.84);
+   context.bezierCurveTo(cx+coreR*.04,cy+coreR*.95,cx+coreR*.58,cy+coreR*.8,
+    cx+coreR*.79,cy+coreR*.28);context.stroke();
+   context.shadowBlur=0;
    const gleam=context.createLinearGradient(cx-coreR,cy-coreR,cx+coreR,cy+coreR);
    gleam.addColorStop(0,"rgba(77,243,255,.29)");
    gleam.addColorStop(.46,"rgba(113,114,255,0)");

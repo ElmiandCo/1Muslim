@@ -72,8 +72,7 @@ export default function HudHudNanoWebGL({motion,magneticField,onReady,onUnavaila
        // flat stripes. Derivative smoothing keeps their width stable on iOS.
        float flow=p.y+.14*sin(p.x*5.0+t)+.065*sin(p.x*11.0-p.y*3.0-t*.7);
        float phase=flow*102.0+3.0*sin(p.x*3.0+t*.65);
-       float lineWidth=max(fwidth(phase)*1.2,.11);
-       float filament=1.0-smoothstep(.03,.03+lineWidth,abs(sin(phase)));
+       float filament=pow(.5+.5*cos(phase),7.0);
        float band=bell(p.x+.39+.12*sin(t+p.y*2.0),.43)
                  +bell(p.y+.65-.11*sin(t*.7),.25);
        float cool=clamp(.51-.43*p.x+.16*sin(t+p.y*2.0),0.0,1.0);
@@ -86,6 +85,12 @@ export default function HudHudNanoWebGL({motion,magneticField,onReady,onUnavaila
        spectral=mix(spectral,violet,.28+.2*sin(p.y*3.0+t));
        float contour=filament*(.28+1.07*clamp(band,0.0,1.0)+.3*edge);
        vec3 color=ink+spectral*(contour+band*.11);
+       // Broad light paths frame the moving threads without adding geometry.
+       float cyanRibbon=bell(p.x+.73-.10*sin(p.y*3.0+t),.19)
+                        *smoothstep(-.85,.12,p.y);
+       float roseRibbon=bell(p.y+.72+.12*sin(p.x*4.0-t),.14)
+                        *smoothstep(-.85,.7,p.x);
+       color+=cyan*cyanRibbon*.58+pink*roseRibbon*.56;
        color+=spectral*edge*(.56+.42*sin(a*3.0-t)*sin(a*3.0-t));
        color+=mix(cyan,pink,.5+.5*sin(a*2.0+t))*pow(edge,4.0)*.32;
        float sweep=bell(p.y-.63-.12*sin(p.x*3.0+t*1.4),.08)
