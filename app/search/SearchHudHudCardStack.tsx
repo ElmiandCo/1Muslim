@@ -1676,7 +1676,7 @@ export default function SearchHudHudCardStack({
    data-has-reply={hasReply?"true":"false"} data-speaking={speaking?"true":"false"} data-user-speaking={liveTranscript.trim()?"true":"false"}
    data-preparing={preparing?"true":"false"} data-night={night?"true":"false"}
    data-membership={isAnswerMode?"none":plan.id} data-command-center={commandCenter?"true":"false"} data-scene={scene?.kind||"none"} data-has-photo={imageUrl?"true":"false"}>
-   <div className="shcAtmosphere" aria-hidden="true"
+   <div className="shcAtmosphere" data-nano-transparent={techOrbOnly?"true":"false"} aria-hidden="true"
     style={{backgroundImage:directionMode||isAnswerMode?"none":'linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.86)),url("'+(night?ambient.night:ambient.day)+'")'}}/>
    {<div key={directionMode?"direction-"+directionMode:isAnswerMode?"scene-media-"+(storyboard?.sceneIndex??"answer"):"tier-media"} style={allowCardDrag?drag.style("media"):undefined} data-card-dragged={allowCardDrag&&drag.moved("media")?"true":"false"} data-card-dragging={drag.dragging==="media"?"true":"false"} data-card-landing={drag.landing.media||"none"}
     className="shcPhotoEntrance" data-nano-transparent={techOrbOnly?"true":"false"} aria-label={directionMode?"Interactive "+(directionMode==="qibla"?"Qibla":"direction")+" compass":hasReply?"Image for the current HudHud narration point":"Membership illustration"}
@@ -1835,7 +1835,7 @@ export default function SearchHudHudCardStack({
      {/* Permanent tech orb with real voice energy. No bird, no timeout.
          Keep the latest tap-to-pause photo canvas, verified images and media. */}
      {techOrbVisible&&
-      <div className="shcNanoIdleLayer" data-has-reply={hasReply?"true":"false"}
+      <div className="shcNanoIdleLayer" data-has-reply={hasReply?"true":"false"} data-nano-transparent={techOrbOnly?"true":"false"}
        data-orb-only={techOrbOnly?"true":"false"}
        data-narrating={speaking?"true":"false"} data-mic-bounce={micBounce?"true":"false"} style={{backgroundColor:"transparent"}}>
        <HudHudNanoOrb listening={listening} userSpeaking={Boolean(liveTranscript.trim())}
