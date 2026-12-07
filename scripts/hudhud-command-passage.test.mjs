@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {hudHudCommandPassage,hudHudCommandFocusedPassage,hudHudCommandScrollDelta} from "../app/lib/hudhud-command-passage.ts";
-import {hudHudCitedVerseKey,hudHudRequestedVerseKey} from "../app/lib/hudhud-quran-request.ts";
+import {hudHudCitedVerseKey,hudHudQuranCloseIntent,hudHudRequestedVerseKey} from "../app/lib/hudhud-quran-request.ts";
 import {adjacentQuranVerseKey,parseQuranVerseKey,quranGlobalAyah,quranSwipeDirection,quranVerseKey} from "../app/lib/quran-verse-navigation.ts";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 
@@ -211,6 +211,23 @@ test("Home's Quran player moves in exact verse order and crosses surah boundarie
  assert.equal(quranSwipeDirection(2,90,true,true),-1);
  assert.equal(quranSwipeDirection(90,10,true,true),null);
  assert.equal(quranSwipeDirection(2,-90,true,false),null,"long verses remain scrollable until their bottom");
+});
+test("Qur'an closes locally on explicit Done or voice exit and restores the price row",()=>{
+ for(const phrase of ["Done","HudHud close the Quran","I'm done","go back to the original screen"])
+  assert.equal(hudHudQuranCloseIntent(phrase),true,phrase);
+ for(const phrase of ["done with my work","close this article","What is the Qur'an?"])
+  assert.equal(hudHudQuranCloseIntent(phrase),false,phrase);
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/search-hudhud-quran-layout.css");
+ assert.match(card,/className="shcQuranDone"/);
+ assert.match(card,/recitation\.stop\(\);onStopForReset\?\.\(\);onReset\?\.\(\)/);
+ assert.match(card,/data-quran-suppressed=\{requestedVerseKey\?"true":"false"\}/);
+ assert.match(css,/grid-row:2!important/);
+ assert.match(css,/grid-template-rows:minmax\(190px,1fr\) 0px!important/);
+ assert.match(css,/height:0!important;min-height:0!important;opacity:0!important/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+ const guest=read("app/search/SearchGuestHudHudHome.tsx"),member=read("app/search/SearchMemberHome.tsx");
+ assert.match(guest,/quranActive,/);assert.match(member,/quranReaderOpen&&hudHudQuranCloseIntent/);
 });
 test("both Quran play buttons control the same current verse and the player sits at the bottom of the white reader",()=>{
  const card=read("app/search/SearchHudHudCardStack.tsx"),controls=read("app/search/HudHudQuranPlayerControls.tsx");

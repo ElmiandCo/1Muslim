@@ -47,7 +47,7 @@ test("gallery and controls stay inside existing media; 1s fade and reduced-motio
 test("reset stops existing audio and clears only this presentation on both Home flows",()=>{
  assert.match(layer,/stopVerseRecitation\(\);setGridOpen\(false\);setVideoPlaying\(false\)/);
  assert.match(layer,/setClearedKey\(presentationKey\)/);
- assert.match(member,/onReset=\{\(\)=>\{/);
+ assert.match(member,/onReset=\{closeQuranPresentation\}/);
  assert.match(member,/stopAudio\(\);homeImageReply.current=null/);
  assert.doesNotMatch(member,/stopRecognition\(\);stopAudio\(\);homeImageReply.current=null/);
  assert.match(member,/setHomeStoryboard\(null\);setCardReply\(null\);setRequest\(null\)/);
