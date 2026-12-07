@@ -3,9 +3,11 @@ import Link from "next/link";
 import {useEffect,useRef,useState,type ChangeEvent,type DragEvent,type FormEvent} from "react";
 import {hudHudLanguage,setHudHudLanguage,HUDHUD_LANGUAGE_EVENT,type HudHudLanguage} from "../lib/hudhud-language-preference";
 import {HOME_MESSENGER_DRAFT_KEY} from "../lib/home-messenger-draft";
+import {hudHudPrepareVisualFile,type HudHudVisualAttachment} from "../lib/hudhud-visual-media";
 
 type Props={
  onSendMessage:(text:string)=>void;
+ onSendAttachment?:(text:string,media:HudHudVisualAttachment)=>void;
  onMicrophone:()=>void;
  listening:boolean;
 };
@@ -15,18 +17,22 @@ const REACTIONS=[
  {emoji:"👍",label:"Thumbs up"},
  {emoji:"☝️",label:"Point up"},
 ] as const;
-const MAX_LOCAL_IMAGE_SIZE=10*1024*1024;
 
-/** The selected photo is kept only in this browser component. No silent upload. */
+/** Photos and video are prepared locally; the user chooses Send before any AI transmission. */
 export default function HudHudMessengerComposer({
- onSendMessage,onMicrophone,listening
+ onSendMessage,onSendAttachment,onMicrophone,listening
 }:Props){
  const [draft,setDraft]=useState("");
  const [file,setFile]=useState<File|null>(null);
+ const [visual,setVisual]=useState<HudHudVisualAttachment|null>(null);
+ const [preparingVisual,setPreparingVisual]=useState(false);
+ const prepareEpoch=useRef(0);
  const [filePreview,setFilePreview]=useState("");
  const [notice,setNotice]=useState("");
  const [language,setLanguage]=useState<HudHudLanguage>("en");
  const input=useRef<HTMLTextAreaElement>(null);
+ const [picker,setPicker]=useState(false);
+ const cameraInput=useRef<HTMLInputElement>(null);
  const fileInput=useRef<HTMLInputElement>(null);
  useEffect(()=>{
   const sync=()=>setLanguage(hudHudLanguage());
@@ -51,10 +57,20 @@ export default function HudHudMessengerComposer({
  },[file]);
  const chooseFile=(selected:File|undefined)=>{
   if(!selected)return;
-  if(!selected.type.startsWith("image/")||selected.size>MAX_LOCAL_IMAGE_SIZE){
-   setNotice("Choose an image under 10 MB.");return;
-  }
-  setFile(selected);setNotice("Photo ready on this device. No image was uploaded.");
+  const epoch=++prepareEpoch.current;
+  setFile(selected);setVisual(null);setPreparingVisual(true);
+  setNotice("Preparing private "+(selected.type.startsWith("video/")?"video frames":"photo")+" on this device…");
+  void hudHudPrepareVisualFile(selected).then(result=>{
+   if(prepareEpoch.current!==epoch)return;
+   setVisual(result);
+   setNotice(result.kind==="video"?
+    "Video ready: "+result.frames.length+" stills. Send shares these with OpenAI without audio.":
+    "Photo ready. Send shares the image with OpenAI for analysis.");
+  }).catch(error=>{
+   if(prepareEpoch.current!==epoch)return;
+   setFile(null);setVisual(null);
+   setNotice(error instanceof Error?error.message:"Cannot process this file.");
+  }).finally(()=>{if(prepareEpoch.current===epoch)setPreparingVisual(false)});
  };
  const attach=(event:ChangeEvent<HTMLInputElement>)=>{
   chooseFile(event.target.files?.[0]);
@@ -62,12 +78,17 @@ export default function HudHudMessengerComposer({
  };
  const send=(event?:FormEvent)=>{
   event?.preventDefault();
-  // Existing HudHud search accepts text only. Never pretend the image reached AI.
+  const value=draft.trim().slice(0,1200);
   if(file){
-   setNotice("Image preview only. Remove it to send text, or open Creator Studio using the camera.");
+   if(preparingVisual){setNotice("Preparing your media. The Send button will become available.");return;}
+   if(!visual||!onSendAttachment){setNotice("HudHud media analysis is not available here.");return;}
+   const message=value||(visual.kind==="video"?
+    "Summarize the visible scenes in this video.":"What can you see in this photo?");
+   onSendAttachment(message,visual);
+   prepareEpoch.current++;
+   setFile(null);setVisual(null);setDraft("");setNotice("");
    return;
   }
-  const value=draft.trim().slice(0,1200);
   if(!value)return;
   onSendMessage(value);
   setDraft("");setNotice("");
@@ -94,9 +115,14 @@ export default function HudHudMessengerComposer({
    </div>
   </div>
   {file&&<div className="shcMessengerImageAttachment">
-   {filePreview&&<img src={filePreview} alt={"Selected image: "+file.name}/>}
+   {filePreview&&(file.type.startsWith("video/")?<video src={filePreview} controls muted playsInline preload="metadata" aria-label={"Selected video: "+file.name}/>:<img src={filePreview} alt={"Selected image: "+file.name}/>)}
    <span>{file.name}</span>
-   <button type="button" onClick={()=>{setFile(null);setNotice("")}} aria-label="Remove attached image">×</button>
+   <button type="button" onClick={()=>{prepareEpoch.current++;setFile(null);setVisual(null);setPreparingVisual(false);setNotice("")}} aria-label="Remove attached media">×</button>
+  </div>}
+  {picker&&<div role="group" aria-label="Choose media source" style={{display:"flex",gap:8,justifyContent:"center",paddingBlock:6}}>
+   <button type="button" className="shcMessengerAction" onClick={()=>{setPicker(false);cameraInput.current?.click()}}>Take photo</button>
+   <button type="button" className="shcMessengerAction" onClick={()=>{setPicker(false);fileInput.current?.click()}}>Choose file</button>
+   <button type="button" className="shcMessengerAction" onClick={()=>setPicker(false)}>Cancel</button>
   </div>}
   <form className="shcMessengerInputRow" onSubmit={send}>
    <Link href="/create" aria-label="Open Posts Creator Studio" title="Open Posts Creator Studio" className="shcMessengerIcon">
@@ -108,15 +134,16 @@ export default function HudHudMessengerComposer({
     onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing){
      event.preventDefault();send();
     }}}/>
-   <input ref={fileInput} className="shcMessengerFileInput" type="file" accept="image/*"
-    onChange={attach} aria-label="Choose an image to attach" tabIndex={-1}/>
-   <button type="button" className="shcMessengerIcon" aria-label="Attach an image" title="Attach an image"
-    onClick={()=>fileInput.current?.click()}>＋</button>
+   <input hidden type="file" ref={cameraInput} capture="environment" accept="image/*" onChange={attach} aria-label="Take a photo to review before sending"/>
+   <input ref={fileInput} className="shcMessengerFileInput" type="file" accept="image/*,video/mp4,video/webm,video/quicktime"
+    onChange={attach} aria-label="Choose a photo or short video to attach" tabIndex={-1}/>
+   <button type="button" className="shcMessengerIcon" aria-label="Attach a photo or video" title="Attach a photo or video"
+    aria-expanded={picker} onClick={()=>setPicker(open=>!open)}>＋</button>
    <button type="button" className="shcMessengerIcon" aria-label={listening?"Microphone listening":"Start microphone"}
     aria-pressed={listening} title="HudHud microphone" onClick={onMicrophone}>
     <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v4m-4 0h8"/></svg>
    </button>
-   <button type="submit" className="shcMessengerSend" aria-label="Send message" disabled={!draft.trim()&&!file}>
+   <button type="submit" className="shcMessengerSend" aria-label="Send message" disabled={preparingVisual||(!draft.trim()&&!visual)}>
     ➤
    </button>
   </form>

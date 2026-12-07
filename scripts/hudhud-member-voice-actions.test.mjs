@@ -119,7 +119,7 @@ test("real Search, Analytics and HudHud destinations execute as fixed page actio
   assert.equal(parseHudHudLocalAction(question),null,question);
  }
  const guest=read("app/search/SearchGuestHudHudHome.tsx");
- assert.match(guest,/const localAction=parseHudHudLocalAction\(q\)/);
+ assert.match(guest,/const localAction=activeMedia\?null:parseHudHudLocalAction\(q\)/);
  assert.match(guest,/router\.push\(localAction\.href\)/);
  const member=read("app/search/SearchMemberHome.tsx");
  assert.match(member,/router\.push\(action\.href\)/);

@@ -160,3 +160,5 @@ test("interim ASR never types message bubbles; only recognized completed speech 
  assert.doesNotMatch(next,/\[interimWords,retainedUserWords\]|text:interimWords/);
  assert.match(card,/const showInlineVoice=Boolean\(interimWords\)/);
 });
+// Included in the existing production prebuild without touching npm scripts.
+import "./hudhud-visual-attachment.test.mjs";
