@@ -13,9 +13,15 @@
  grid-row:2!important;transform:none!important;
  transition:opacity .26s ease,height .46s cubic-bezier(.22,.73,.24,1)!important;
 }
-/* The existing idle price lift is obsolete once the empty grid track is gone. */
-.smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="none"][data-card-drag-enabled="false"][data-docked-command="true"]:not(:has(.hldDeck)){
+/* Override the older idle-only lift at its full selector specificity. With
+ * only two tracks it would pull the price cards over the photograph. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"][data-hudhud-game="off"][data-presenting="false"][data-command-passage="false"][data-offer-active="false"]:not([data-quran-home-layout="landing"]):not(:has(.hldDeck)){
  margin-bottom:0!important;
+ transition:height .46s cubic-bezier(.22,.73,.24,1),margin-bottom .46s cubic-bezier(.22,.73,.24,1)!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"][data-hudhud-game="off"][data-presenting="false"][data-command-passage="false"][data-offer-active="false"]:not([data-quran-home-layout="landing"]):not(:has(.hldDeck))>.shcStack>.shcTierChooser{
+ transform:none!important;
+ transition:opacity .26s ease,height .46s cubic-bezier(.22,.73,.24,1),transform .46s cubic-bezier(.22,.73,.24,1)!important;
 }
 .smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="landing"][data-card-drag-enabled="false"][data-docked-command="true"]{
  height:calc(clamp(465px,70svh,665px) - 306px)!important;
@@ -54,6 +60,10 @@
  .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:not(:has(.hldDeck)),
  .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:not(:has(.hldDeck))>.shcStack,
  .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:not(:has(.hldDeck))>.shcStack>.shcTierChooser{
+  transition:none!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"][data-hudhud-game="off"][data-presenting="false"][data-command-passage="false"][data-offer-active="false"]:not([data-quran-home-layout="landing"]):not(:has(.hldDeck)),
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"][data-hudhud-game="off"][data-presenting="false"][data-command-passage="false"][data-offer-active="false"]:not([data-quran-home-layout="landing"]):not(:has(.hldDeck))>.shcStack>.shcTierChooser{
   transition:none!important;
  }
 }
