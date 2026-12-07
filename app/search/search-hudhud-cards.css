@@ -1027,7 +1027,8 @@
  width:100%!important;height:100%!important;border-radius:0;
 }
 .shcPhotoFloat>.shcNanoIdleLayer[data-orb-only="true"] .hnOrbField{
- width:auto!important;height:min(94%,470px)!important;max-width:100%;aspect-ratio:1!important;
+ width:100%!important;height:100%!important;min-height:0!important;
+ max-width:none!important;aspect-ratio:auto!important;
 }
 @media(prefers-reduced-motion:reduce){
  .shcPhotoFloat>.shcNanoIdleLayer,
@@ -1091,4 +1092,33 @@
 }
 @media(forced-colors:active){
  .shcPhotoFloat[data-nano-transparent="true"] > .shcNanoIdleLayer{background:none!important}
+}
+
+
+/* Transparent orb-only landing: let the site's day/night helix show through.
+   The atmosphere is a sibling of the media card, so clearing the orb alone
+   cannot remove its soft rectangular photo wash. */
+.shcStableRoot .shcAtmosphere[data-nano-transparent="true"]{
+ display:none!important;background:none!important;background-image:none!important;
+ filter:none!important;opacity:0!important;-webkit-mask-image:none!important;mask-image:none!important;
+}
+/* Use the full landscape stage for the existing voice field. The orb renderer
+   sizes its sphere from the shorter canvas dimension, so widening this field
+   leaves the pearl the same size while giving its blurred waves room to fade. */
+.shcPhotoEntrance[data-nano-transparent="true"]{
+ left:0!important;right:0!important;width:100%!important;
+ overflow:visible!important;border-radius:0!important;
+}
+.shcPhotoFloat[data-nano-transparent="true"]{
+ overflow:visible!important;border-radius:0!important;animation:none!important;
+}
+.shcPhotoFloat[data-nano-transparent="true"]>.shcNanoIdleLayer[data-nano-transparent="true"]{
+ overflow:visible!important;border-radius:0!important;
+}
+.shcPhotoFloat[data-nano-transparent="true"] .hnOrbStage{overflow:visible!important}
+.shcNanoIdleLayer[data-nano-transparent="true"] .hnOrbField{contain:layout!important}
+.shcNanoIdleLayer[data-nano-transparent="true"] .hnOrbVoiceRings{
+ inset:0!important;
+ -webkit-mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.2) 9%,#000 22%,#000 78%,rgba(0,0,0,.2) 91%,transparent 100%);
+ mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.2) 9%,#000 22%,#000 78%,rgba(0,0,0,.2) 91%,transparent 100%);
 }
