@@ -3,7 +3,7 @@ import {memo,useCallback,useEffect,useLayoutEffect,useRef,useState} from "react"
 import Link from "next/link";
 import {parseQuranVerseKey,type HomeQuranNarrationState} from "../lib/quran-verse-navigation";
 import {HUDHUD_CHAPTER_ATTRIBUTION} from "../lib/hudhud-quran-chapter";
-import {homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,canHomeQuranBrowse,homeQuranScrollEvent,homeQuranSourceHighlight,homeQuranLayoutChanged,parseHomeQuranChapter,type HomeQuranChapter,type HomeQuranSourceBoundary,type HomeQuranLayout} from "../lib/hudhud-home-quran-reader";
+import {homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,canHomeQuranBrowse,homeQuranScrollOffset,homeQuranScrollEvent,homeQuranSourceHighlight,homeQuranLayoutChanged,parseHomeQuranChapter,type HomeQuranChapter,type HomeQuranSourceBoundary,type HomeQuranLayout} from "../lib/hudhud-home-quran-reader";
 
 type Props={
  narration:HomeQuranNarrationState;
@@ -90,9 +90,9 @@ export default function HudHudContinuousQuranReader(props:Props){
   if(Math.abs(box.scrollTop-target)>=1){
    box.scrollTop=target;
    // The browser may round the assigned offset; use the real value.
-   expectedScroll.current=box.scrollTop;
+   expectedScroll.current=homeQuranScrollOffset(box.scrollTop,box.scrollHeight,box.clientHeight);
   }else expectedScroll.current=null;
-  lastScroll.current=box.scrollTop;
+  lastScroll.current=homeQuranScrollOffset(box.scrollTop,box.scrollHeight,box.clientHeight);
   layout.current=measureLayout(box);
   reported.current=narration.visibleKey;
  },[data,narration.visibleKey]);
@@ -103,7 +103,7 @@ export default function HudHudContinuousQuranReader(props:Props){
    positionedData.current=data;
    reported.current=null;
    expectedScroll.current=null;
-   lastScroll.current=box?.scrollTop??null;
+   lastScroll.current=box?homeQuranScrollOffset(box.scrollTop,box.scrollHeight,box.clientHeight):null;
    layout.current=box?measureLayout(box):null;
   }
   if(!data||!box||reported.current===narration.visibleKey)return;
@@ -154,9 +154,9 @@ export default function HudHudContinuousQuranReader(props:Props){
    alignVisibleVerse();
    return;
   }
-  const actual=box.scrollTop;
+  const actual=homeQuranScrollOffset(box.scrollTop,box.scrollHeight,box.clientHeight);
+  if(actual===null)return;
   const event=homeQuranScrollEvent(lastScroll.current,expectedScroll.current,actual);
-  if(!Number.isFinite(actual))return;
   lastScroll.current=actual;
   expectedScroll.current=null;
   if(event!=="browse")return;

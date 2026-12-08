@@ -62,6 +62,14 @@ export function canHomeQuranBrowse(scrollTop:number,scrollHeight:number,clientHe
  return delta<0?scrollTop>0:scrollTop<scrollHeight-clientHeight;
 }
 
+/** Safari can emit scroll events for elastic overscroll even when a gesture
+ * cannot move the chapter. Compare bounded reading positions, not rubber-band
+ * offsets, while preserving fractional movement inside the scroll range. */
+export function homeQuranScrollOffset(scrollTop:number,scrollHeight:number,clientHeight:number):number|null{
+ if(![scrollTop,scrollHeight,clientHeight].every(Number.isFinite)||clientHeight<=0||scrollHeight<0)return null;
+ return Math.max(0,Math.min(scrollTop,Math.max(0,scrollHeight-clientHeight)));
+}
+
 /** A scroll event can be delivered twice (e.g. after a programmatic verse jump).
  * Only a changed, non-programmatic position is a manual browse. Do not pause
  * newly started narration for an old/coalesced event at the same position. */

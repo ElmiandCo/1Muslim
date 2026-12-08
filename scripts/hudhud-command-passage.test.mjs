@@ -368,7 +368,7 @@ test("Explicit Arabic named surahs support both word orders without guessing ver
 
 
 // Continuous-reader boundary regression. All text below is synthetic, not scripture.
-import {parseHomeQuranChapter,homeQuranVisibleKey,homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,canHomeQuranBrowse,homeQuranScrollEvent,homeQuranSourceHighlight,homeQuranLayoutChanged} from "../app/lib/hudhud-home-quran-reader.ts";
+import {parseHomeQuranChapter,homeQuranVisibleKey,homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,canHomeQuranBrowse,homeQuranScrollOffset,homeQuranScrollEvent,homeQuranSourceHighlight,homeQuranLayoutChanged} from "../app/lib/hudhud-home-quran-reader.ts";
 import {HUDHUD_CHAPTER_ATTRIBUTION as readerCredit} from "../app/lib/hudhud-quran-chapter.ts";
 test("Home continuous reader accepts complete ordered same-surah rows and rejects stale/mixed data",()=>{
  for(const [i,count] of QURAN_VERSE_COUNTS.entries()){
@@ -433,7 +433,7 @@ test("Quran programmatic jumps and duplicate scroll events do not pause new narr
  assert.equal(homeQuranScrollEvent(320,450,450),"programmatic");
  assert.equal(homeQuranScrollEvent(450,null,NaN),"unchanged");
  const reader=read("app/search/HudHudContinuousQuranReader.tsx");
- assert.match(reader,/expectedScroll\.current=box\.scrollTop/);
+ assert.match(reader,/expectedScroll\.current=homeQuranScrollOffset\(box\.scrollTop,box\.scrollHeight,box\.clientHeight\)/);
  assert.match(reader,/lastScroll\.current=actual/);
  assert.match(reader,/if\(event!=="browse"\)return;\s*pauseForBrowse\(\)/);
 });
@@ -514,4 +514,27 @@ test("Quran chapter edge gestures do not pause narration when no browsing is pos
  assert.ok(reader.includes("&&canBrowse(event.deltaY)"));
  assert.ok(reader.includes("&&canBrowse(origin.y-t.clientY)"));
  assert.ok(reader.includes("if(canBrowse(up?-1:1))beginBrowse()"));
+});
+
+test("Elastic scroll events at both chapter edges cannot masquerade as manual browsing",()=>{
+ const bounded=raw=>homeQuranScrollOffset(raw,900,300);
+ for(const [edge,sequence] of [[0,[-8,-21,-2,0]],[600,[604,630,601,600]]]){
+  let previous=edge;
+  for(const raw of sequence){
+   const actual=bounded(raw);
+   assert.equal(actual,edge);
+   assert.equal(homeQuranScrollEvent(previous,null,actual),"unchanged");
+   previous=actual;
+  }
+ }
+ assert.equal(homeQuranScrollEvent(0,null,bounded(0.5)),"browse");
+ assert.equal(homeQuranScrollEvent(600,null,bounded(599.5)),"browse");
+ assert.equal(homeQuranScrollEvent(599.5,600,bounded(610)),"programmatic");
+ assert.equal(homeQuranScrollOffset(-9,200,300),0);
+ assert.equal(homeQuranScrollOffset(9,200,300),0);
+ assert.equal(homeQuranScrollOffset(NaN,900,300),null);
+ assert.equal(homeQuranScrollOffset(0,900,0),null);
+ const reader=read("app/search/HudHudContinuousQuranReader.tsx");
+ assert.match(reader,/const actual=homeQuranScrollOffset\(box\.scrollTop,box\.scrollHeight,box\.clientHeight\);\s*if\(actual===null\)return;/);
+ assert.ok(reader.includes("lastScroll.current=homeQuranScrollOffset(box.scrollTop,box.scrollHeight,box.clientHeight)"));
 });
