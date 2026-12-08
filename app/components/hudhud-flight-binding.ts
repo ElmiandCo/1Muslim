@@ -99,7 +99,9 @@ export function bindHudHudFlight(layer:HTMLElement){
     space=measure();nextRead=now+160;dirty=false;flight.invalidate();
    }
    space.listening=listening;space.active=active;space.energy=energy;space.reduce=reduce.matches;
-   flight.step(elapsed/1000,space);
+   flight.step(elapsed/1000,space,root.dataset.orbMode);
+   layer.style.opacity=String(flight.opacity);
+   handle.style.pointerEvents=flight.opacity<.3?"none":"";
    const {x,y}=flight.p,r=flight.radius;
    const size=r/(.335*Math.min(space.w,space.h));
    layer.style.transform="translate3d("+(x-space.w/2)+"px,"+(y-space.h/2)+"px,0) scale("+size+")";

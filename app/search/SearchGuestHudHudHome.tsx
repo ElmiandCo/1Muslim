@@ -1,4 +1,6 @@
 "use client";
+import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
+
 import {cameraDraft,paneCommand} from "../lib/hudhud-pane-command";
 import {hudHudTitle,type FusionPort} from "../lib/hudhud-fusion";
 import {useEffect,useRef,useState} from "react";
@@ -25,6 +27,7 @@ import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
 
 type Props={question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()=>void;onOpenResults:(query:string)=>void;
  onVoiceQuestion?:(text:string)=>void;
+ localCommands?:FusionPort;
  registerMicToggle?:(toggle:(()=>void)|null)=>void;
  registerMicDecline?:(decline:(()=>void)|null)=>void;
  onMicStateChange?:(active:boolean,status:string,resolved:boolean)=>void;};
@@ -35,9 +38,10 @@ type Props={question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()
  * route; the separate classic results view opens only through an explicit
  * "All search results" action. No invented images, links or search results.
  */
-export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,registerMicToggle,registerMicDecline,onMicStateChange}:Props){
+export default function SearchGuestHudHudHome({localCommands,question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,registerMicToggle,registerMicDecline,onMicStateChange}:Props){
  const router=useRouter();
- const fusionPort:FusionPort=useRef(null);
+ const fallbackPort:FusionPort=useRef(null);
+ const fusionPort=localCommands??fallbackPort;
  const [line,setLine]=useState<HudHudLine|null>(null);
  // Voice requests stay in this visit only. The existing Search Home keyboard
  // retains exclusive ownership of typed questions and account navigation.
@@ -192,6 +196,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
   followupExpected:Boolean(pendingAssistantOffer.current),
 
   onQuestion:(text,kind,topic)=>{
+   if(hudHudLiveColorCue(text)&&fusionPort.current?.(text))return;
    if(paneCommand(text)&&fusionPort.current?.(text))return;
    cancelVoiceAck();voiceYielding.current=false;voiceAckSent.current=false;voiceLastInterim.current="";setVoiceAckWord("");
    setVisualConfirmation("");setVisualConfirmationChar(-1);
@@ -252,6 +257,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
  };
  useEffect(()=>{
   const spokenQuestion=activeQuestion.trim();
+  if(hudHudLiveColorCue(spokenQuestion)&&fusionPort.current?.(spokenQuestion))return;
   if(wasQuranOpen.current&&hudHudQuranCloseIntent(spokenQuestion)){
    resetGuestPresentation();return; // local close, no new AI request
   }
@@ -372,7 +378,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
     speakerOn={voiceOn} onSpeakerToggle={onSpeakerToggle} onMessengerMicrophone={activateCommandMic}
     onCommandCenterTap={activateCommandMic}
     forceCommandCenter allowCardDrag={false}
-    editorial onPause={toggle} onStopForReset={stop} onReset={resetGuestPresentation} onSelectSlide={index=>{
+    editorial onPause={toggle} onOrbListen={dictation.ensureListening} onStopForReset={stop} onReset={resetGuestPresentation} onSelectSlide={index=>{
      stop();
      setStoryboard(previous=>previous?{...previous,sceneIndex:index,activeChar:-1,playing:false}:previous);
     }} onPlayFrom={index=>{
