@@ -7,7 +7,7 @@ import {hudHudLiveColorCue} from "../app/lib/hudhud-live-color-intent.ts";
 import {imageQueryFromHudHud} from "../app/lib/hudhud-presentation.ts";
 import {homeReply,photoFailure} from "../app/lib/hudhud-home-reply.ts";
 import {decodeHomePhoto} from "../app/lib/hudhud-rendered-photo.ts";
-import {setHudHudVisibleScene,visiblePhotoFor,hudHudAnswerVisibleScene,waitForHomePhoto} from "../app/lib/hudhud-live-screen-context.ts";
+import {captureHomeReference,setHudHudVisibleScene,visiblePhotoFor,hudHudAnswerVisibleScene,waitForHomePhoto} from "../app/lib/hudhud-live-screen-context.ts";
 import {soundEnergy,measuredOutput,followEnergy,progressAfter} from "../app/lib/hudhud-ribbon.ts";
 
 const question="Can you show me blue high heels?";
@@ -58,7 +58,12 @@ test("Home Lab • only the current visible turn can answer an image reference",
   assert.equal(visiblePhotoFor(turn),scene);
   assert.equal(visiblePhotoFor(next),null);
   assert.match(hudHudAnswerVisibleScene("Describe this image.").answer,/Blue high heels/);
+  const submitted=captureHomeReference(" What is in this image? ");
   visible=false;
+  assert.equal(submitted.query,"What is in this image?");
+  assert.equal(submitted.shown.photo,scene);
+  assert.equal(captureHomeReference(submitted.query).shown.photo,null);
+  assert.equal(captureHomeReference("Show me red high heels"),null);
   assert.equal(visiblePhotoFor(turn),null);
   assert.equal(await waitForHomePhoto(next,()=>false),"cancelled");
  }finally{setHudHudVisibleScene("home",null)}

@@ -29,16 +29,27 @@ export async function waitForHomePhoto(turn:object,current:()=>boolean,timeoutMs
  }
  return "cancelled";
 }
+export function isHudHudSceneQuestion(text:string){
+ const normalized=text.trim().replace(/\s+/g," ").slice(0,240);
+ return /^(?:what|which) (?:photo|image|picture)[?.! ]*$/i.test(normalized)||/^(?:hey\s+(?:hud\s?hud|hudhud)[, ]+)?(?:do you see|can you see|are you seeing|what do you see|what(?:'s| is) (?:on|in) (?:the|my) (?:screen|picture|photo|image)|what(?:'s| is) (?:in )?(?:this|that) (?:photo|picture|image)|describe (?:this|that|the) (?:photo|picture|image)|look at (?:this|the) (?:photo|picture|image)|see (?:this|the) (?:photo|picture|image))\b/i.test(normalized);
+}
 /** Exact simple screen-reference questions can be answered from the displayed
  * image's real source title instantly, without starting a redundant search.
  * Never claim full-screen vision or guess details outside the source caption.
  */
 export function hudHudAnswerVisibleScene(text:string,scene=currentHudHudVisibleScene()):
  {answer:string;photo:HudHudVisibleScene|null}|null{
- const normalized=text.trim().replace(/\s+/g," ").slice(0,240);
- if(!/^(?:what|which) (?:photo|image|picture)[?.! ]*$/i.test(normalized)&&!/^(?:hey\s+(?:hud\s?hud|hudhud)[, ]+)?(?:do you see|can you see|are you seeing|what do you see|what(?:'s| is) (?:on|in) (?:the|my) (?:screen|picture|photo|image)|what(?:'s| is) (?:in )?(?:this|that) (?:photo|picture|image)|describe (?:this|that|the) (?:photo|picture|image)|look at (?:this|the) (?:photo|picture|image)|see (?:this|the) (?:photo|picture|image))\b/i.test(normalized))return null;
+ if(!isHudHudSceneQuestion(text))return null;
  if(!scene)return {answer:"I don't have a visible image to describe right now.",photo:null};
  const subject=scene.title.trim().replace(/[<>\r\n]/g," ").slice(0,94);
  const wording=subject?"The source labels it “"+subject+".”":"The photo has no source caption.";
  return {answer:wording,photo:scene};
+}
+
+/** Answer against the frame present at submission. On guest Home the next
+ * render changes the stage before the parent handles the submitted turn. */
+export function captureHomeReference(text:string){
+ const query=text.trim();
+ const shown=hudHudAnswerVisibleScene(query);
+ return shown?{query,shown}:null;
 }

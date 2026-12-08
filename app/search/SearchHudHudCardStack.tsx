@@ -75,7 +75,7 @@ import {hudHudProvisionalVisualSubject} from "../lib/hudhud-voice-turn-coordinat
 import HudHudPhotoBrandOverlay from "../components/HudHudPhotoBrandOverlay";
 import {decodeHomePhoto,watchHomePhoto} from "../lib/hudhud-rendered-photo";
 import {hudHudHeelEvidence} from "../lib/hudhud-footwear-visuals";
-import {setHudHudVisibleScene,currentHudHudVisibleScene} from "../lib/hudhud-live-screen-context";
+import {setHudHudVisibleScene,currentHudHudVisibleScene,isHudHudSceneQuestion} from "../lib/hudhud-live-screen-context";
 import SearchLandingVideoIntro from "./SearchLandingVideoIntro";
 import {UnsplashPhotoCredit,trackUnsplashPhotoSelection} from "../components/UnsplashPhotoCredit";
 import {hudHudPillarCard} from "../lib/hudhud-pillar-card";
@@ -730,7 +730,7 @@ export default function SearchHudHudCardStack({
  // copy could hide it just as the speaker begins. Keep the layered director
  // for narrated stories, which still have multiple timed scenes.
  const singleHero=line?.homeVisual==="photo"||line?.homeVisual==="reference"||line?.homeVisual==="unavailable";
- const noWebPhotos=line?.homeVisual==="reference"||line?.homeVisual==="unavailable"||hudHudConversationNeedsNoWebPhotos(question);
+ const noWebPhotos=isHudHudSceneQuestion(question)||line?.homeVisual==="reference"||line?.homeVisual==="unavailable"||hudHudConversationNeedsNoWebPhotos(question);
  const topicImages=useHudHudTopicImages(privateConversation||requestedVerseKey||directionMode||noWebPhotos?"private":question,
   privateConversation||requestedVerseKey||directionMode||noWebPhotos?"":line?.content||"",
   Boolean(privateConversation||requestedVerseKey||directionMode||noWebPhotos)||hasMatchingPrimaryImage&&!hasSceneBeats&&!multiKeywordSpeech);

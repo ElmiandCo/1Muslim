@@ -21,7 +21,7 @@ import SearchHudHudCardStack from "./SearchHudHudCardStack";
 import SearchHomeTopResults from "./SearchHomeTopResults";
 import {homeReply,photoFailure} from "../lib/hudhud-home-reply";
 import {imageQueryFromHudHud} from "../lib/hudhud-presentation";
-import {hudHudAnswerVisibleScene,waitForHomePhoto} from "../lib/hudhud-live-screen-context";
+import {captureHomeReference,hudHudAnswerVisibleScene,waitForHomePhoto} from "../lib/hudhud-live-screen-context";
 import {isHudHudFreeLimitError} from "../lib/hudhud-limit-upgrade.mjs";
 import {isHudHudGameLaunchRequest,launchHudHudGame} from "../lib/hudhud-game-intent";
 import {hudHudDirectionScene} from "../lib/hudhud-direction-intent.mjs";
@@ -34,6 +34,7 @@ import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
 type Props={question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()=>void;onOpenResults:(query:string)=>void;
  onVoiceQuestion?:(text:string)=>void;
  localCommands?:FusionPort;
+ submittedScene?:{current:ReturnType<typeof captureHomeReference>};
  registerMicStop?:(stop:(()=>void)|null)=>void;
  registerMicToggle?:(toggle:(()=>void)|null)=>void;
  registerMicDecline?:(decline:(()=>void)|null)=>void;
@@ -45,10 +46,12 @@ type Props={question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()
  * route; the separate classic results view opens only through an explicit
  * "All search results" action. No invented images, links or search results.
  */
-export default function SearchGuestHudHudHome({localCommands,question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,registerMicStop,registerMicToggle,registerMicDecline,onMicStateChange}:Props){
+export default function SearchGuestHudHudHome({localCommands,submittedScene,question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,registerMicStop,registerMicToggle,registerMicDecline,onMicStateChange}:Props){
  const router=useRouter();
  const fallbackPort:FusionPort=useRef(null);
  const fusionPort=localCommands??fallbackPort;
+ const localScene=useRef<ReturnType<typeof captureHomeReference>>(null);
+ const sceneAtSubmit=submittedScene??localScene;
  const activeAsk=useRef<AbortController|null>(null);
  const [line,setLine]=useState<HudHudLine|null>(null);
  // Voice requests stay in this visit only. The existing Search Home keyboard
@@ -267,6 +270,7 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
    // The entire recognized conversation is sent separately to HudHud.
    setEndedRequestId(null);
    if(fusionPort.current?.(text))return;
+   sceneAtSubmit.current=captureHomeReference(text);
    setVoiceRequest({text,topic:kind==="chat"?undefined:topic,
     id:++voiceSequence.current,origin:requestId,kind:kind==="chat"?"chat":"search"});
   },
@@ -328,6 +332,8 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
  };
  useLayoutEffect(()=>{
   const spokenQuestion=activeQuestion.trim();
+  const captured=sceneAtSubmit.current;
+  sceneAtSubmit.current=null;
   if(spokenQuestion)dictation.stopListening();
   if(hudHudLiveColorCue(spokenQuestion)&&fusionPort.current?.(spokenQuestion))return;
   if(wasQuranOpen.current&&hudHudQuranCloseIntent(spokenQuestion)){
@@ -374,7 +380,7 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
   if(greeting){setStoryboard(null);setWebData(null);languageReply(greeting);return}
   // This is an on-screen reference, not a research request. Answer the
   // already displayed source title immediately, while keeping its photo.
-  const shown=hudHudAnswerVisibleScene(q);
+  const shown=captured?.query===q?captured.shown:hudHudAnswerVisibleScene(q);
   if(shown){
    stop();setError("");setThinking(false);setWebData(null);
    const photo=shown.photo;
