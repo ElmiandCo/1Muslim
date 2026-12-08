@@ -1,5 +1,6 @@
 "use client";
 import {playbackGuard} from "./hudhud-playback-echo";
+import {HUDHUD_OUTPUT_ENERGY,soundEnergy} from "./hudhud-ribbon";
 
 /** HudHud owns one audible reply at a time. Recognition is suspended by the
  * caller before playback; this player never opens a microphone.
@@ -34,17 +35,21 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
   try{spectrum?.disconnect()}catch{}
   try{silenceTap?.disconnect()}catch{}
   spectrum=null;silenceTap=null;
-  if(typeof window!=="undefined")window.dispatchEvent(
-   new CustomEvent("1muslim:hudhud:audio-bands",{detail:{bass:0,mid:0,treble:0,peak:0}}));
+  if(typeof window!=="undefined"){
+   window.dispatchEvent(new CustomEvent(HUDHUD_OUTPUT_ENERGY,{detail:0}));
+   window.dispatchEvent(new CustomEvent("1muslim:hudhud:audio-bands",{detail:{bass:0,mid:0,treble:0,peak:0}}));
+  }
  };
- const attachSpectrum=(ctx:AudioContext,source:GainNode)=>{
+ const attachSpectrum=(ctx:AudioContext,source:AudioNode)=>{
   stopSpectrum();
   try{
-   const analyser=ctx.createAnalyser();analyser.fftSize=1024;analyser.smoothingTimeConstant=.74;
+   const analyser=ctx.createAnalyser();analyser.fftSize=512;analyser.smoothingTimeConstant=0;
    const silent=ctx.createGain();silent.gain.value=0;
    source.connect(analyser);analyser.connect(silent);silent.connect(ctx.destination);
    spectrum=analyser;silenceTap=silent;
    const values=new Uint8Array(analyser.frequencyBinCount),step=ctx.sampleRate/analyser.fftSize;
+   const samples=new Float32Array(analyser.fftSize);
+   let lastBands=-Infinity,quiet=true;
    const band=(low:number,high:number)=>{
     const a=Math.min(values.length-1,Math.max(0,Math.floor(low/step)));
     const b=Math.min(values.length,Math.ceil(high/step));
@@ -52,14 +57,21 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
     return Math.min(1,(sum/Math.max(1,b-a))/118);
    };
    spectrumClock=setInterval(()=>{
-    if(document.hidden||ctx.state!=="running")return;
+    if(document.hidden||ctx.state!=="running"||playbackPaused)return;
+    analyser.getFloatTimeDomainData(samples);
+    const peak=soundEnergy(samples);
+    // The fast meter is independent of the much heavier Home React tree.
+    window.dispatchEvent(new CustomEvent(HUDHUD_OUTPUT_ENERGY,{detail:peak}));
+    const now=performance.now();
+    if(now-lastBands<100&&quiet===(peak===0))return;
+    lastBands=now;quiet=peak===0;
     analyser.getByteFrequencyData(values);
     const bass=band(75,280),mid=band(280,2100),treble=band(2100,6400);
     // Only real measured frequencies leave the PCM node. Never send audio
     // samples, transcript text, or personal data in visualizer events.
     window.dispatchEvent(new CustomEvent("1muslim:hudhud:audio-bands",
-     {detail:{bass,mid,treble,peak:Math.max(bass,mid,treble)}}));
-   },110);
+     {detail:{bass,mid,treble,peak}}));
+   },20);
   }catch{stopSpectrum()}
  };
  let playbackPaused=false;
@@ -315,6 +327,14 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    objectUrl=URL.createObjectURL(bytes);
    const player=new Audio(objectUrl);
    player.preload="auto";player.setAttribute("playsinline","");audio=player;
+   // Only attach to an already unlocked context. Plain HTML playback
+   // stays available on browsers without Web Audio output analysis.
+   if(context?.state==="running"&&context.createMediaElementSource){
+    try{
+     const output=context.createMediaElementSource(player);
+     output.connect(context.destination);attachSpectrum(context,output);
+    }catch{/* The browser can refuse a media-element tap. */}
+   }
    let heardAudio=false;
    const played=await new Promise<boolean>(resolve=>{
     let finished=false;

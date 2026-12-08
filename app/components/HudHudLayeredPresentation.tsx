@@ -15,6 +15,7 @@ import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
 import {hudHudCitedVerseKey as citedVerseKey} from "../lib/hudhud-quran-request";
 
 import {safeGalleryUrl} from "../search/search-home-gallery-data";
+import {hudHudHeelEvidence} from "../lib/hudhud-footwear-visuals";
 import {useHudHudTopicImages} from "../search/useHudHudTopicImages";
 import {useHudHudApprovedVideos} from "../search/useHudHudApprovedVideos";
 import HudHudClipPlayer,{type HudHudSceneClip} from "./HudHudClipPlayer";
@@ -174,7 +175,7 @@ export default function HudHudLayeredPresentation({
   return hudHudConversationNeedsNoWebPhotos(question)?[]:[...(line.images||[]),...searchedPhotos]
    .filter(photo=>{
     const src=safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl);
-    if(!src||historicalImageEvidence(photo.title,question)===false||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,question)||
+    if(!src||hudHudHeelEvidence(photo.title,question)===false||historicalImageEvidence(photo.title,question)===false||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,question)||
      seen.has(hudHudPhotoAssetKey(src))||blockedPhotos.has(src)||
      !(hudHudPhotoIsRelevant(photo.title,visualQuestion,line.content)||
        mediaPlan.keywordCues.some(cue=>hudHudPhotoMatchesSpokenCue(photo.title,cue))||
@@ -513,24 +514,22 @@ export default function HudHudLayeredPresentation({
   if(!photo?.src)return;
   let live=true;
   const img=new Image();
-  img.onload=()=>{
-   if(!live)return;
-   // Decode before revealing. A loaded URL alone is not a rendered photo.
-   const ready=()=>{
-    if(live){lastSettledPicture.current=photo;setLoadedPhotoSrc(photo.src)}
-   };
-   if(typeof img.decode==="function")void img.decode().then(ready).catch(ready);
-   else ready();
+  let decoding=false;
+  const loaded=async()=>{
+   if(!live||decoding)return;
+   decoding=true;
+   try{
+    if(img.decode)await img.decode();
+    if(!live)return;
+    if(!img.naturalWidth||!img.naturalHeight){imageLoadFailed(photo.src);return}
+    lastSettledPicture.current=photo;setLoadedPhotoSrc(photo.src);
+   }catch{if(live)imageLoadFailed(photo.src)}
   };
+  img.onload=loaded;
   img.onerror=()=>{if(live)imageLoadFailed(photo.src)};
+  img.referrerPolicy="no-referrer";
   img.src=photo.src;
-  if(img.complete&&img.naturalWidth>0){
-   const ready=()=>{
-    if(live){lastSettledPicture.current=photo;setLoadedPhotoSrc(photo.src)}
-   };
-   if(typeof img.decode==="function")void img.decode().then(ready).catch(ready);
-   else ready();
-  }
+  if(img.complete&&img.naturalWidth>0)void loaded();
   return()=>{live=false;img.onload=null;img.onerror=null};
  },[photo?.src,pictureKey]);
  useEffect(()=>{

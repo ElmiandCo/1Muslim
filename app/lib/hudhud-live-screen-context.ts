@@ -5,15 +5,33 @@
 export type HudHudVisibleScene={
  imageUrl:string;pageUrl:string;title:string;source:string;
 };
-let visible:{scene:HudHudVisibleScene;owner:string}|null=null;
+let visible:{scene:HudHudVisibleScene;owner:string;turn?:object|null;valid?:()=>boolean}|null=null;
 
-export function setHudHudVisibleScene(owner:string,scene:HudHudVisibleScene|null){
+export function setHudHudVisibleScene(owner:string,scene:HudHudVisibleScene|null,turn?:object|null,valid?:()=>boolean){
  if(!scene){if(visible?.owner===owner)visible=null;return}
  if(!/^https:\/\//.test(scene.imageUrl)||!/^https:\/\//.test(scene.pageUrl))return;
- visible={owner,scene};
+ visible={owner,scene,turn,valid};
 }
 export function currentHudHudVisibleScene():HudHudVisibleScene|null{
- return visible?.scene||null;
+ return visible&&(!visible.valid||visible.valid())?visible.scene:null;
+}
+export function visiblePhotoFor(turn:object){
+ return visible?.turn===turn?currentHudHudVisibleScene():null;
+}
+/** Wait only on an explicit picture request. Each distinct reply owns its
+ * result, even if the next question and the provider URL are identical. */
+export async function waitForHomePhoto(turn:object,current:()=>boolean,timeoutMs=5500){
+ const start=performance.now();
+ while(current()&&!document.hidden){
+  if(visiblePhotoFor(turn))return "visible";
+  if(performance.now()-start>=timeoutMs)return "failed";
+  await new Promise(resolve=>setTimeout(resolve,50));
+ }
+ return "cancelled";
+}
+export function isHudHudSceneQuestion(text:string){
+ const normalized=text.trim().replace(/\s+/g," ").slice(0,240);
+ return /^(?:what|which) (?:photo|image|picture)[?.! ]*$/i.test(normalized)||/^(?:hey\s+(?:hud\s?hud|hudhud)[, ]+)?(?:do you see|can you see|are you seeing|what do you see|what(?:'s| is) (?:on|in) (?:the|my) (?:screen|picture|photo|image)|what(?:'s| is) (?:in )?(?:this|that) (?:photo|picture|image)|describe (?:this|that|the) (?:photo|picture|image)|look at (?:this|the) (?:photo|picture|image)|see (?:this|the) (?:photo|picture|image))\b/i.test(normalized);
 }
 /** Exact simple screen-reference questions can be answered from the displayed
  * image's real source title instantly, without starting a redundant search.
@@ -21,11 +39,17 @@ export function currentHudHudVisibleScene():HudHudVisibleScene|null{
  */
 export function hudHudAnswerVisibleScene(text:string,scene=currentHudHudVisibleScene()):
  {answer:string;photo:HudHudVisibleScene|null}|null{
- const normalized=text.trim().replace(/\s+/g," ").slice(0,240);
- if(!/^(?:hey\s+(?:hud\s?hud|hudhud)[, ]+)?(?:do you see|can you see|are you seeing|what do you see|what(?:'s| is) (?:on|in) (?:the|my) (?:screen|picture|photo|image)|look at (?:this|the) (?:photo|picture|image)|see (?:this|the) (?:photo|picture|image))\b/i.test(normalized))return null;
- if(!scene)return {answer:"I can describe the image HudHud is displaying, but I can't see your entire screen. Tell me what you want to examine.",photo:null};
+ if(!isHudHudSceneQuestion(text))return null;
+ if(!scene)return {answer:"I don't have a visible image to describe right now.",photo:null};
  const subject=scene.title.trim().replace(/[<>\r\n]/g," ").slice(0,94);
- const wording=subject?"Yes, I can see the photo I'm showing. It's labeled “"+subject+".” What would you like to know about it?":
-  "Yes, I can see the photo HudHud is displaying. What would you like to know about it?";
+ const wording=subject?"The source labels it “"+subject+".”":"The photo has no source caption.";
  return {answer:wording,photo:scene};
+}
+
+/** Answer against the frame present at submission. On guest Home the next
+ * render changes the stage before the parent handles the submitted turn. */
+export function captureHomeReference(text:string){
+ const query=text.trim();
+ const shown=hudHudAnswerVisibleScene(query);
+ return shown?{query,shown}:null;
 }

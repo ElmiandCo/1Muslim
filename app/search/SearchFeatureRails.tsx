@@ -4,6 +4,7 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import {createClient} from "../../utils/supabase/client";
 import {HOME_GALLERY_SEARCH_KEY,buildHomeGalleryPhotos,galleryPhotosFromSource,photoQuickHudHudQuery,safeGalleryUrl,type GalleryPhoto} from "./search-home-gallery-data";
 import {homeFeatureSlot,homeFeatureNextTick,homeFeatureIndex} from "../lib/home-feature-rotation";
+import {isHudHudSceneQuestion} from "../lib/hudhud-live-screen-context";
 import {planHudHudMedia} from "../lib/hudhud-media-director";
 import {hudHudConversationNeedsNoWebPhotos} from "../lib/hudhud-family-visual-safety.ts";
 import {hudHudProphetVisual} from "../lib/hudhud-prophet-visual";
@@ -74,7 +75,7 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
   },[]);
   useEffect(()=>{
     const clean=query.trim().slice(0,90);
-    if(!clean)return;
+    if(!clean||isHudHudSceneQuestion(clean))return;
     setLastQuery(clean);
     try{sessionStorage.setItem(HOME_GALLERY_SEARCH_KEY,clean);}catch{}
   },[query]);
@@ -82,7 +83,7 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
     const sync=(event:Event)=>{
       const detail=(event as CustomEvent<{query?:string}>).detail;
       const clean=typeof detail?.query==="string"?detail.query.trim().slice(0,90):"";
-      if(!clean)return;
+      if(!clean||isHudHudSceneQuestion(clean))return;
       setLastQuery(clean);
       try{sessionStorage.setItem(HOME_GALLERY_SEARCH_KEY,clean);}catch{}
     };
@@ -90,6 +91,7 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
     return()=>window.removeEventListener("1muslim:explore-search-submitted",sync);
   },[]);
   useEffect(()=>{
+    if(isHudHudSceneQuestion(query)||isHudHudSceneQuestion(lastQuery))return;
     if(prophetQuery){setSearchedPhotos([]);return}
     const sourced=hudHudConversationNeedsNoWebPhotos(query.trim()||lastQuery)?[]:galleryPhotosFromSource(images,query.trim()||lastQuery);
     if(sourced.length){

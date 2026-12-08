@@ -37,3 +37,14 @@ npm run test:hudhud-intelligence-lab
 ```
 
 The $ amount is computed from the rate sheet pinned in `app/lib/hudhud-intelligence-lab.mjs`; it is a metered estimate from token usage, not a billing-ledger read.
+
+## Home visual and audio checks
+
+The local Lab test command also executes client regression cases from
+`scripts/hudhud-lab-home.mjs`. Run just those cases with
+`node --experimental-strip-types --test scripts/hudhud-lab-home.mjs`.
+They use synthetic image states, source captions, and in-memory audio
+samples. They check swatches, color and object matching, narration,
+stale or failed frames, and pause and restart timing for the microphone
+and assistant. These measurements are separate from the fixed 100-prompt
+pilot. They make no paid requests and do not train a model.

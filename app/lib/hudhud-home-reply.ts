@@ -1,0 +1,34 @@
+import type {HudHudLine} from "../hudhud/HudHudFocusStage";
+import {imageQueryFromHudHud} from "./hudhud-presentation.ts";
+import {hudHudProphetVisual} from "./hudhud-prophet-visual.ts";
+
+export const unavailablePhoto="I couldn't display a matching image.";
+const mediaAdvice=/\b(?:commercial use|non[- ]commercial|royalty[- ]free|licen[cs](?:ing|ed?|es)|copyright|usage rights|permission to (?:use|reproduce)|(?:i (?:can|could|can also)|would you like me to) (?:also )?(?:generate|create|draw))\b/i;
+const assumesPhoto=/\b(?:this|these|that|the (?:above|displayed|attached)|here(?:'s| is| are) (?:a |an |the |some )?(?:real )?)\s*(?:images?|photos?|pictures?|photographs?)\b|\b(?:as you can see|i(?:'m| am) (?:showing|displaying)|on (?:your|the) screen (?:is|are))\b/i;
+const requestedRights=/\b(?:copyright|licen[cs]|commercial|rights|permission|generat|creat|draw|reus|republish|attribution)/i;
+
+/** The Home client, not the text provider, knows when a picture is visible.
+ * Source credits and the original server response are kept separately. */
+export function homeReply(question:string,line:HudHudLine):HudHudLine{
+ if(line.profileAvatar||line.verses?.length||line.verifiedHadith||line.presentation?.kind==="verse"||
+   line.presentation?.kind==="results"||hudHudProphetVisual(question))return line;
+ const subject=imageQueryFromHudHud(question)||
+   (line.presentation?.kind==="image"?line.presentation.query:"");
+ const rights=requestedRights.test(question);
+ if(subject&&!rights&&!/\b(?:explain|describe|compare|tell me|why|how|meaning|illustrations? and models)\b/i.test(question)
+    &&!/^These are scientific illustrations/i.test(line.content)){
+  const label=subject.trim().replace(/[.!?]+$/,"").slice(0,110);
+  if(label)return {...line,homeVisual:"photo",content:label[0].toUpperCase()+label.slice(1)+"."};
+ }
+ // Keep ordinary explanations intact. A nonvisual answer (for example
+ // "I can create a spreadsheet") should never become a photo error.
+ const visualContext=Boolean(subject||line.images?.length||/\b(?:images?|pictures?|photos?|photographs?|swatch(?:es)?|colou?rs?)\b/i.test(question+" "+line.content));
+ if(!visualContext)return line;
+ const sentences=line.content.split(/(?<=[.!?])\s+|\n+/u);
+ const cleaned=sentences.filter(part=>!assumesPhoto.test(part)&&(rights||!mediaAdvice.test(part)));
+ const content=cleaned.length===sentences.length?line.content:cleaned.join(" ").trim();
+ return {...line,homeVisual:"answer",content:content||unavailablePhoto};
+}
+export function photoFailure():HudHudLine{
+ return {role:"assistant",homeVisual:"unavailable",content:unavailablePhoto};
+}

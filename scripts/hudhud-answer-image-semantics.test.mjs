@@ -131,7 +131,7 @@ test("Canonical biology provider query reuses the same quota cache and returns r
  assert.match(route,/searchImages\(mediaQuery\)/);
  const hook=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
  assert.match(hook,/const inflight=new Map/);
- assert.match(hook,/if\(running\)return running/);
+ assert.match(hook,/if\(running&&!running\.controller\.signal\.aborted\)return subscribe\(running,signal\)/);
  assert.match(hook,/const cached=cache.get\(key\)/);
 });
 

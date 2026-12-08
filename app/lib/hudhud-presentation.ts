@@ -40,6 +40,13 @@ export function imageQueryFromHudHud(text:string):string|null{
   if(trailing&&intent.test(trailing[1]))
    subject=trailing[1].replace(intent,"").trim().replace(/^(?:me|us)\s+/i,"");
  }
+ // "Show me blue high heels" is a retrieval request even without the
+ // word "photo". Keep requests for explanations or creation on their own path.
+ if(!subject&&intent.test(normalized)){
+  const product=normalized.replace(intent,"").trim().replace(/^(?:me|us)\s+/i,"")
+   .replace(/^(?:(?:a|the)\s+)?(?:pair of\s+)?/i,"").replace(/[, ]+please$/i,"");
+  if(/^(?:(?:light |dark |royal |navy |sky )?(?:blue|red|green|pink|black|white|purple|silver|gold|yellow|orange|brown) )?(?:high[ -]heel(?:ed)? shoes|high[ -]heels?|stilettos?)$/i.test(product))subject=product;
+ }
  const value=subject?.trim().replace(/^(?:an?|the)\s+/i,"").replace(/[?.!]+$/,"").slice(0,110);
  return value&&value.length>=2?value:null;
 }

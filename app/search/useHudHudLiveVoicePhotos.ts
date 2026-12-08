@@ -55,14 +55,15 @@ export function useHudHudLiveVoicePhotos({
    setActive(null);setHold(null);return;
   }
   let canceled=false;
+  const controller=new AbortController();
   setActive(previous=>previous?.subject===subject?previous:null);
   const held=lastVisiblePhoto.current;
   if(held.subject===subject)setHold({subject,url:held.src});
   else setHold(null);
-  void prefetchHudHudTopicPhotos(subject).then(async found=>{
+  void prefetchHudHudTopicPhotos(subject,controller.signal).then(async found=>{
     if(canceled||document.hidden)return;
     const person=hudHudPublicPersonMention("Show me photos of "+subject);
-    const approved=found.find(photo=>{
+    const candidates=found.filter(photo=>{
      const src=safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl);
      if(!src||!safeGalleryUrl(photo.pageUrl)||!photo.title?.trim()||
       !hudHudFamilyPhotoMetadataAllowed(photo)||
@@ -71,22 +72,31 @@ export function useHudHudLiveVoicePhotos({
      return person?hudHudPublicPersonCaptionMatches(photo.title,person):
       hudHudPhotoIsRelevant(photo.title,subject,"");
     });
-    if(!approved)return; // Never substitute an unrelated or unverified image.
-    const src=safeGalleryUrl(approved.imageUrl)||safeGalleryUrl(approved.thumbnailUrl);
-    if(!src)return;
-    // Download quietly before the frame transition to prevent white flashes.
-    try{
-     await new Promise<void>((resolve,reject)=>{
-      const img=new Image();img.onload=()=>resolve();
-      img.onerror=()=>reject(new Error("Unable to load image"));img.src=src;
-      if(img.complete&&img.naturalWidth>0)resolve();
+    for(const approved of candidates.slice(0,4)){
+     const src=safeGalleryUrl(approved.imageUrl)||safeGalleryUrl(approved.thumbnailUrl);
+     if(!src||canceled||document.hidden)return;
+     const good=await new Promise<boolean>(resolve=>{
+      const img=new Image();
+      const finish=(ok:boolean)=>{
+       clearTimeout(timeout);controller.signal.removeEventListener("abort",cancel);
+       img.onload=null;img.onerror=null;
+       if(!ok)img.removeAttribute("src");
+       resolve(ok);
+      };
+      const cancel=()=>finish(false);
+      const timeout=setTimeout(cancel,1800);
+      controller.signal.addEventListener("abort",cancel,{once:true});
+      img.onload=async()=>{
+       try{if(img.decode)await img.decode();finish(img.naturalWidth>0&&img.naturalHeight>0)}
+       catch{finish(false)}
+      };
+      img.onerror=cancel;img.referrerPolicy="no-referrer";img.src=src;
      });
-    }catch{return}
-    if(canceled)return;
-    // Only a still-current, source-checked subject may publish.
-    setActive({subject,photo:approved});
+     if(canceled||document.hidden)return;
+     if(good){setActive({subject,photo:approved});return}
+    }
   }).catch(()=>{/* No verified result leaves the new subject neutral. */});
-  return()=>{canceled=true};
+  return()=>{canceled=true;controller.abort()};
  },[subject,enabled]);
  return {
   subject,

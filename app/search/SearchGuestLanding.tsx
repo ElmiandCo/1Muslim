@@ -1,5 +1,6 @@
 "use client";
 import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
+import {captureHomeReference} from "../lib/hudhud-live-screen-context";
 import type {FusionPort} from "../lib/hudhud-fusion";
 import Link from "next/link";
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,type FormEvent,type CSSProperties} from "react";
@@ -43,6 +44,7 @@ export default function SearchGuestLanding({
  voiceNotice="",onSignIn,onJoin,onOpenResults,onOpenHudHud,onPhotoQuery
 }:Props){
  const localCommands:FusionPort=useRef(null);
+ const submittedScene=useRef<ReturnType<typeof captureHomeReference>>(null);
  const micToggle=useRef<(()=>void)|null>(null);
  const micStop=useRef<(()=>void)|null>(null);
  const registerMicStop=useCallback((stop:(()=>void)|null)=>{micStop.current=stop},[]);
@@ -87,6 +89,7 @@ export default function SearchGuestLanding({
  },[]);
  const submit=(event:FormEvent<HTMLFormElement>)=>{
   event.preventDefault();
+  submittedScene.current=captureHomeReference(value);
   if(value.trim())micStop.current?.();
   if(hudHudLiveColorCue(value)&&localCommands.current?.(value)){onValueChange("");return}
   if(value.trim())onSubmit();
@@ -163,7 +166,7 @@ export default function SearchGuestLanding({
   </section>
   <div className="smhResponseSpace smhGuestResponseSpace">
    <FridayOwnershipCelebration/>
-   <SearchGuestHudHudHome question={question} requestId={requestId} voiceOn={voiceOn} localCommands={localCommands}
+   <SearchGuestHudHudHome question={question} requestId={requestId} voiceOn={voiceOn} localCommands={localCommands} submittedScene={submittedScene}
     onVoiceQuestion={onValueChange} registerMicStop={registerMicStop} registerMicToggle={registerMicToggle} registerMicDecline={registerMicDecline} onMicStateChange={onMicStateChange}
     onOpenResults={onOpenResults}/>
   </div>
