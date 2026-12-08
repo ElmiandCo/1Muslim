@@ -1,4 +1,5 @@
 "use client";
+import {echoSegments} from "../lib/hudhud-playback-echo";
 import {cameraDraft,paneCommand} from "../lib/hudhud-pane-command";
 import {fusionIntent,hudHudTitle,type FusionPort} from "../lib/hudhud-fusion";
 import Link from "next/link";
@@ -1217,6 +1218,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      finishRecognized();spoken="";
     },plan.silenceMs);
    };
+   const isEcho=echoSegments();
    rec.onresult=event=>{
     if(recognition.current!==rec)return;
     if(!nativeStarted){
@@ -1225,6 +1227,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     }
     const parts:string[]=[];let allFinal=true;
     for(let i=0;i<event.results.length;i++){
+     if(isEcho(i,event.results[i][0]?.transcript||"",event.results[i].isFinal))continue;
      parts.push(event.results[i][0]?.transcript||"");
      if(!event.results[i].isFinal)allFinal=false;
     }

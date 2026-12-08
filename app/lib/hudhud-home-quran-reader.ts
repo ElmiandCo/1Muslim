@@ -108,3 +108,12 @@ export function homeQuranLayoutChanged(previous:HomeQuranLayout|null,next:HomeQu
  return previous!==null&&[next.width,next.height,next.contentHeight].every(Number.isFinite)&&
  (previous.width!==next.width||previous.height!==next.height||previous.contentHeight!==next.contentHeight);
 }
+
+/** Track direction from the most recent significant touch movement, not
+ * from the initial touch-down. A user reversing direction at a chapter
+ * edge must be able to browse back immediately; tiny jitter stays ignored. */
+export function homeQuranTouchStep(origin:{x:number;y:number},next:{x:number;y:number}):{anchor:{x:number;y:number};delta:number}|null{
+ const dx=next.x-origin.x,dy=next.y-origin.y;
+ if(![dx,dy].every(Number.isFinite)||Math.max(Math.abs(dx),Math.abs(dy))<=4)return null;
+ return {anchor:next,delta:isHomeQuranBrowseGesture(dx,dy,4)?-dy:0};
+}

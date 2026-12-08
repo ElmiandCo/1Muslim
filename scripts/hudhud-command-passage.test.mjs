@@ -368,7 +368,7 @@ test("Explicit Arabic named surahs support both word orders without guessing ver
 
 
 // Continuous-reader boundary regression. All text below is synthetic, not scripture.
-import {parseHomeQuranChapter,homeQuranVisibleKey,homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,canHomeQuranBrowse,homeQuranScrollOffset,homeQuranScrollEvent,homeQuranSourceHighlight,homeQuranLayoutChanged} from "../app/lib/hudhud-home-quran-reader.ts";
+import {parseHomeQuranChapter,homeQuranVisibleKey,homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,homeQuranTouchStep,canHomeQuranBrowse,homeQuranScrollOffset,homeQuranScrollEvent,homeQuranSourceHighlight,homeQuranLayoutChanged} from "../app/lib/hudhud-home-quran-reader.ts";
 import {HUDHUD_CHAPTER_ATTRIBUTION as readerCredit} from "../app/lib/hudhud-quran-chapter.ts";
 test("Home continuous reader accepts complete ordered same-surah rows and rejects stale/mixed data",()=>{
  for(const [i,count] of QURAN_VERSE_COUNTS.entries()){
@@ -512,7 +512,7 @@ test("Quran chapter edge gestures do not pause narration when no browsing is pos
  assert.equal(canHomeQuranBrowse(NaN,900,300,1),false);
  const reader=read("app/search/HudHudContinuousQuranReader.tsx");
  assert.ok(reader.includes("&&canBrowse(event.deltaY)"));
- assert.ok(reader.includes("&&canBrowse(origin.y-t.clientY)"));
+ assert.ok(reader.includes("&&canBrowse(step.delta)"));
  assert.ok(reader.includes("if(canBrowse(up?-1:1))beginBrowse()"));
 });
 
@@ -537,4 +537,25 @@ test("Elastic scroll events at both chapter edges cannot masquerade as manual br
  const reader=read("app/search/HudHudContinuousQuranReader.tsx");
  assert.match(reader,/const actual=homeQuranScrollOffset\(box\.scrollTop,box\.scrollHeight,box\.clientHeight\);\s*if\(actual===null\)return;/);
  assert.ok(reader.includes("lastScroll.current=homeQuranScrollOffset(box.scrollTop,box.scrollHeight,box.clientHeight)"));
+});
+
+test("Touch direction reverses at chapter edges without waiting to cross the initial touch point",()=>{
+ const origin={x:20,y:100};
+ assert.equal(homeQuranTouchStep(origin,{x:21,y:103}),null);
+ const outward=homeQuranTouchStep(origin,{x:20,y:130});
+ assert.equal(outward.delta,-30);
+ assert.equal(canHomeQuranBrowse(0,900,300,outward.delta),false);
+ const inward=homeQuranTouchStep(outward.anchor,{x:20,y:120});
+ assert.equal(inward.delta,10);
+ assert.equal(canHomeQuranBrowse(0,900,300,inward.delta),true);
+ const bottomOutward=homeQuranTouchStep(origin,{x:20,y:70});
+ assert.equal(canHomeQuranBrowse(600,900,300,bottomOutward.delta),false);
+ const bottomInward=homeQuranTouchStep(bottomOutward.anchor,{x:20,y:80});
+ assert.equal(canHomeQuranBrowse(600,900,300,bottomInward.delta),true);
+ const horizontal=homeQuranTouchStep(origin,{x:50,y:101});
+ assert.equal(horizontal.delta,0);
+ assert.deepEqual(horizontal.anchor,{x:50,y:101});
+ assert.equal(homeQuranTouchStep(origin,{x:NaN,y:200}),null);
+ const reader=read("app/search/HudHudContinuousQuranReader.tsx");
+ assert.ok(reader.includes("touchOrigin.current=step.anchor"));
 });

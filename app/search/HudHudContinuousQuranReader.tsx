@@ -3,7 +3,7 @@ import {memo,useCallback,useEffect,useLayoutEffect,useRef,useState} from "react"
 import Link from "next/link";
 import {parseQuranVerseKey,type HomeQuranNarrationState} from "../lib/quran-verse-navigation";
 import {HUDHUD_CHAPTER_ATTRIBUTION} from "../lib/hudhud-quran-chapter";
-import {homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,canHomeQuranBrowse,homeQuranScrollOffset,homeQuranScrollEvent,homeQuranSourceHighlight,homeQuranLayoutChanged,parseHomeQuranChapter,type HomeQuranChapter,type HomeQuranSourceBoundary,type HomeQuranLayout} from "../lib/hudhud-home-quran-reader";
+import {homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,homeQuranTouchStep,canHomeQuranBrowse,homeQuranScrollOffset,homeQuranScrollEvent,homeQuranSourceHighlight,homeQuranLayoutChanged,parseHomeQuranChapter,type HomeQuranChapter,type HomeQuranSourceBoundary,type HomeQuranLayout} from "../lib/hudhud-home-quran-reader";
 
 type Props={
  narration:HomeQuranNarrationState;
@@ -184,7 +184,7 @@ export default function HudHudContinuousQuranReader(props:Props){
    onScroll={scrolled}
    onWheel={event=>{if(!event.ctrlKey&&!event.metaKey&&isHomeQuranBrowseGesture(event.deltaX,event.deltaY)&&canBrowse(event.deltaY))beginBrowse()}}
    onTouchStart={event=>{const t=event.touches.length===1?event.touches[0]:null;touchOrigin.current=t?{x:t.clientX,y:t.clientY}:null}}
-   onTouchMove={event=>{if(event.touches.length!==1){touchOrigin.current=null;return}const t=event.touches[0],origin=touchOrigin.current;if(t&&origin&&isHomeQuranBrowseGesture(t.clientX-origin.x,t.clientY-origin.y,4)&&canBrowse(origin.y-t.clientY))beginBrowse()}}
+   onTouchMove={event=>{if(event.touches.length!==1){touchOrigin.current=null;return}const t=event.touches[0],origin=touchOrigin.current;if(!t||!origin)return;const step=homeQuranTouchStep(origin,{x:t.clientX,y:t.clientY});if(!step)return;touchOrigin.current=step.anchor;if(step.delta!==0&&canBrowse(step.delta))beginBrowse()}}
    onTouchEnd={()=>{touchOrigin.current=null}} onTouchCancel={()=>{touchOrigin.current=null}}
    onKeyDown={event=>{if(["ArrowDown","ArrowUp","PageDown","PageUp","Home","End"," "].includes(event.key)){const up=["ArrowUp","PageUp","Home"].includes(event.key)||(event.key===" "&&event.shiftKey);if(canBrowse(up?-1:1))beginBrowse()}}}
    style={{height:"clamp(180px, 42dvh, 400px)",flex:"1 1 auto",minHeight:0,overflowY:"auto",overscrollBehaviorY:"contain",overflowAnchor:"none",scrollBehavior:"auto",paddingInline:8}}>

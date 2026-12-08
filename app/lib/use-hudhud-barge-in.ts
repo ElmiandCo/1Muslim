@@ -1,4 +1,5 @@
 "use client";
+import {echoSegments} from "./hudhud-playback-echo";
 import {useEffect,useRef,useState} from "react";
 import {normalizeSpokenHudHudQuestion} from "./hudhud-speech";
 import {hudHudQuietInterrupt,hudHudVoiceSlideStep} from "./hudhud-voice-turn";
@@ -90,16 +91,22 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,onCam
    try{
     const next=new Voice();rec=next;heard="";
     next.lang=hudHudRecognitionLang();next.interimResults=true;next.continuous=true;
+    const isEcho=echoSegments();
     let consumed=0;
     next.onresult=event=>{
      if(closed||finished||rec!==next)return;
      let phrase="",gotFinal=event.results.length>0;
      for(let i=consumed;i<event.results.length;i++){
+      if(isEcho(i,event.results[i][0]?.transcript||"",event.results[i].isFinal))continue;
       phrase+=(event.results[i][0]?.transcript||"")+" ";
       gotFinal=gotFinal&&event.results[i].isFinal;
      }
-     if(!phrase.trim())return;
+     if(!phrase.trim()){heard="";if(silence)clearTimeout(silence);return}
      heard=normalizeSpokenHudHudQuestion(phrase.trim()).slice(0,1300);
+     if(hudHudSoundsLikeOwnVoice(heard,output.current)){
+      if(gotFinal)consumed=event.results.length;
+      heard="";if(silence)clearTimeout(silence);return;
+     }
      // A completed local camera instruction keeps the same consented
      // recognition session and playback clock for the next command.
      if(gotFinal&&!hudHudSoundsLikeOwnVoice(heard,output.current)&&camera.current?.(heard)){

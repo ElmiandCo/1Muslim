@@ -1182,7 +1182,7 @@ export default function SearchHudHudCardStack({
   }
   const captionNow=(heldClock.pausedAt||rawCaptionNow)-heldClock.totalPaused;
   const floatingSpokenLines=liveCaption?hudHudMessengerSpokenLines(
-   displayNarration,spokenWordProgress,captionLineBirths.current,captionNow,3,6200):[];
+   displayNarration,spokenWordProgress,captionLineBirths.current,captionNow,dual?4:3,dual?4000:6200):[];
   // Reap faded words without changing the narration clock, mic or media director.
   useEffect(()=>{
    if(!liveCaption)return;
@@ -1506,6 +1506,24 @@ export default function SearchHudHudCardStack({
           </article>)}
         </section>
        ):null);
+ // Keep the existing accessible transcript and its baseline in the dock.
+ // Only the spoken lines move to the shared, non-interactive foreground.
+ const trail=useRef<{owner:typeof line;scene:number;lines:Map<string,{born:number;phrase:typeof floatingSpokenLines[number]}>}>({
+  owner:line,scene:sceneIndex,lines:new Map()
+ });
+ const canFloat=dual&&liveCaption&&!userOwnsSpeechStage&&!visualConfirmation.trim()&&
+  !showingOffer&&!requestedVerseKey&&!quranAnalytics&&!freeLimitReached&&!resetFading&&speakerOn;
+ // Preserve the final phrases of the previous scene through a normal TTS
+ // handoff. Explicit seeks, new answers and user interruptions clear them.
+ const prior=trail.current;
+ const continuing=canFloat&&line===prior.owner&&(sceneIndex===prior.scene||sceneIndex===prior.scene+1);
+ const phrases=continuing?new Map(prior.lines):new Map<string,{born:number;phrase:typeof floatingSpokenLines[number]}>();
+ for(const [id,item] of phrases)if(captionNow-item.born>=4000)phrases.delete(id);
+ if(canFloat)for(const phrase of floatingSpokenLines){
+  phrases.set(sceneIndex+":"+phrase.key,{born:captionNow-phrase.ageMs,phrase});
+ }
+ useLayoutEffect(()=>{trail.current={owner:line,scene:sceneIndex,lines:phrases}});
+ const floatSpeech=canFloat&&(phrases.size>0||spokenWordProgress>0);
  const voiceCard=(
  <div key="tier-copy" className="shcVoiceEntrance" style={allowCardDrag?drag.style("text"):undefined} data-card-dragged={allowCardDrag&&drag.moved("text")?"true":"false"} data-card-dragging={drag.dragging==="text"?"true":"false"} data-card-landing={drag.landing.text||"none"} onPointerDownCapture={allowCardDrag?()=>drag.setFront("text"):undefined}>
     <div className="shcVoiceFloat" data-mic-bounce={micBounce?"true":"false"} data-tap-to-speak={onCommandCenterTap||onMessengerMicrophone?"true":"false"}
@@ -1642,7 +1660,7 @@ export default function SearchHudHudCardStack({
              aria-hidden={!slot.spoken?"true":undefined}>{slot.word}{index+1<cinematic.slots.length?" ":""}</span>)}</span>
            <span className="shcMessengerSpokenWords" data-line-mode="true"
             data-live-words={floatingSpokenLines.length} aria-hidden="true">
-            {floatingSpokenLines.map(line=><HudHudSpokenLine key={sceneIndex+":"+line.key} line={line}/>)}
+            {!floatSpeech&&floatingSpokenLines.map(line=><HudHudSpokenLine key={sceneIndex+":"+line.key} line={line}/>)}
            </span>
          </span>
          <span className="shcCommandResizeSr">{displayNarration}</span>
@@ -1755,6 +1773,7 @@ export default function SearchHudHudCardStack({
  const priorVerse=verseLookupKey?adjacentHomeQuranVerseKey(verseLookupKey,-1):null;
  const playing=verseLookupKey?recitation.playing:!!storyboard?.playing&&!playbackPaused;
  return <div ref={panes.root} className={dual?"hhPanes":"hhPassThrough"}
+   data-floating-speech={floatSpeech?"true":"false"}
    data-prices={showPrices?(freeLimitReached?"return":"opening"):"hidden"}
    data-night={night} data-chart-full={quranAnalytics&&quranAnalyticsExpanded}
    style={{"--hh-extra":Math.max(0,commandHeight-COMMAND_HEIGHT_DEFAULT)+"px"} as CSSProperties}>
@@ -1997,8 +2016,19 @@ export default function SearchHudHudCardStack({
    aria-label="HudHud Command Center, spoken words and your microphone transcript">
    {voiceCard}
  </section>}
- {dual&&<div className="hhFlight" aria-hidden="true">{!quranAnalytics&&techOrbVisible&&
-      <div className="shcNanoIdleLayer" data-has-reply={hasReply?"true":"false"} data-nano-transparent={techOrbOnly?"true":"false"}
+ {floatSpeech&&<div className="hhCaptionSky" aria-hidden="true"
+   data-through={techOrbOnly&&!showPrices&&!spokenBeat&&!previousPresentedUrl?"true":"false"} data-paused={playbackPaused?"true":"false"}>
+   {Array.from(phrases,([id,item])=><HudHudSpokenLine key={id} line={item.phrase}/>)}
+ </div>}
+ {dual&&!quranAnalytics&&techOrbVisible&&<>
+      <button type="button" className="hhOrbHandle"
+       aria-label="HudHud. Tap to listen when idle, drag to place or flick to throw."
+       onClick={event=>{
+        event.stopPropagation();
+        if(speaking||preparing||storyboard?.playing||playbackPaused){pulseMicCanvas();return}
+        togglePanelMicrophone(true);
+       }}/>
+      <div className="hhFlight" aria-hidden="true"><div className="shcNanoIdleLayer" data-has-reply={hasReply?"true":"false"} data-nano-transparent={techOrbOnly?"true":"false"}
        data-orb-only={techOrbOnly?"true":"false"}
        data-narrating={speaking?"true":"false"} data-mic-bounce={micBounce?"true":"false"} style={{backgroundColor:"transparent"}}>
        <HudHudNanoOrb listening={listening} userSpeaking={Boolean(liveTranscript.trim())}
@@ -2006,7 +2036,7 @@ export default function SearchHudHudCardStack({
         speaking={speaking} processing={preparing}
         hasSearchText={Boolean(question.trim()||heardText.trim())}
         />
-      </div>}</div>}
+      </div></div></>}
  {dual&&<HudHudPaneControls host={panes.root} visible={panes.visible} reveal={panes.reveal}
    listening={listening} mic={()=>togglePanelMicrophone(true)} playing={playing}
    play={verseLookupKey?(queryVerseVisible?playQuranVerse:undefined):hasReply?(canToggleNarration?onPause:()=>onPlayFrom?.(Math.max(0,sceneIndex))):undefined}
