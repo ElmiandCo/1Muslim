@@ -2,6 +2,8 @@
  * No text is generated or paired by array position without verifying verse IDs.
  * The editions match the existing single-verse HudHud endpoint.
  */
+import {QURAN_VERSE_COUNTS,quranGlobalAyah} from "./quran-verse-navigation.ts";
+
 export const HUDHUD_CHAPTER_EDITIONS=["ar.alafasy","en.asad"] as const;
 export type HudHudChapterRow={key:string;arabic:string;english:string;translation:string;source:string};
 
@@ -20,15 +22,16 @@ function editionRows(payload:unknown,chapter:number,count:number,edition:string)
  for(const raw of data.ayahs){
   const row=record(raw),number=row.numberInSurah;
   if(typeof number!=="number"||!Number.isInteger(number)||number<1||number>count||
-     rows.has(number)||typeof row.text!=="string"||!row.text.trim()){
+     row.number!==quranGlobalAyah(chapter+":"+number)||rows.has(number)||typeof row.text!=="string"||!row.text.trim()){
    throw Error("Invalid or duplicate Qur'an verse");
   }
-  rows.set(number,row.text.trim());
+  // Validate emptiness without rewriting the publisher’s text.
+  rows.set(number,row.text);
  }
  return rows;
 }
 export function verifiedHudHudChapter(arabic:unknown,english:unknown,chapter:number,count:number):HudHudChapterRow[]{
- if(!Number.isInteger(chapter)||chapter<1||chapter>114||!Number.isInteger(count)||count<1||count>286){
+ if(!Number.isInteger(chapter)||chapter<1||chapter>114||count!==QURAN_VERSE_COUNTS[chapter-1]){
   throw Error("Invalid Qur'an chapter reference");
  }
  const ar=editionRows(arabic,chapter,count,HUDHUD_CHAPTER_EDITIONS[0]);

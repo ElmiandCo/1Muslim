@@ -66,7 +66,8 @@ test("Live HudHud member, guest, premium and web-search routes use same checked 
 test("HudHud Home chapter source pairs every verse by identity and emits ascending same-surah keys",()=>{
  for(const [i,count] of QURAN_VERSE_COUNTS.entries()){
   const chapter=i+1;
-  const fixture=edition=>({code:200,data:{number:chapter,numberOfAyahs:count,edition:{identifier:edition},ayahs:Array.from({length:count},(_,n)=>({numberInSurah:n+1,text:edition+" fixture "+(n+1)}))}});
+  const offset=QURAN_VERSE_COUNTS.slice(0,i).reduce((sum,n)=>sum+n,0);
+  const fixture=edition=>({code:200,data:{number:chapter,numberOfAyahs:count,edition:{identifier:edition},ayahs:Array.from({length:count},(_,n)=>({number:offset+n+1,numberInSurah:n+1,text:edition+" fixture "+(n+1)}))}});
   const ar=fixture("ar.alafasy"),en=fixture("en.asad");
   en.data.ayahs.reverse();
   const rows=verifiedHudHudChapter(ar,en,chapter,count);
@@ -77,11 +78,14 @@ test("HudHud Home chapter source pairs every verse by identity and emits ascendi
  }
 });
 test("HudHud Home rejects missing, duplicate, wrong-edition and mismatched surah source data",()=>{
- const fixture=edition=>({code:200,data:{number:114,numberOfAyahs:6,edition:{identifier:edition},ayahs:Array.from({length:6},(_,n)=>({numberInSurah:n+1,text:"fixture "+(n+1)}))}});
+ const fixture=edition=>({code:200,data:{number:114,numberOfAyahs:6,edition:{identifier:edition},ayahs:Array.from({length:6},(_,n)=>({number:6231+n,numberInSurah:n+1,text:"fixture "+(n+1)}))}});
  for(const mutate of [
   x=>x.data.ayahs.pop(),
   x=>x.data.ayahs[5].numberInSurah=1,
   x=>x.data.ayahs[5].numberInSurah=7,
+  x=>x.data.ayahs[5].number=6231,
+  x=>delete x.data.ayahs[5].number,
+  x=>x.data.ayahs[5].number="6236",
   x=>x.data.ayahs[5].text=" ",
   x=>x.data.ayahs[5].text={unexpected:true},
   x=>x.data.edition.identifier="en.other",
@@ -94,6 +98,13 @@ test("HudHud Home rejects missing, duplicate, wrong-edition and mismatched surah
  }
  assert.throws(()=>verifiedHudHudChapter(null,fixture("en.asad"),114,6));
  assert.throws(()=>verifiedHudHudChapter(fixture("ar.alafasy"),fixture("en.asad"),115,6));
+ assert.throws(()=>verifiedHudHudChapter(fixture("ar.alafasy"),fixture("en.asad"),114,5));
+ const ar=fixture("ar.alafasy"),en=fixture("en.asad");
+ ar.data.ayahs[0].text="  original Arabic fixture  ";
+ en.data.ayahs[0].text=" original English fixture\n";
+ const rows=verifiedHudHudChapter(ar,en,114,6);
+ assert.equal(rows[0].arabic,ar.data.ayahs[0].text);
+ assert.equal(rows[0].english,en.data.ayahs[0].text);
 });
 test("Chapter source route uses only the canonical surah and existing editions, fails closed",()=>{
  const route=source("app/api/hudhud/quran-chapter/route.ts");
