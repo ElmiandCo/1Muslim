@@ -1,6 +1,7 @@
 "use client";
 
 import {useEffect,useRef} from "react";
+import {fitOrbCamera} from "../lib/hudhud-orb-camera";
 
 type Props={
  motion:React.MutableRefObject<{mode:"idle"|"user"|"hudhud"|"processing";user:number;hud:number;processing:number}>;
@@ -175,7 +176,7 @@ export default function HudHudNanoWebGL({motion,magneticField,onReady,onUnavaila
    const resize=()=>{
     if(disposed)return;
     const width=Math.max(1,canvas.clientWidth),height=Math.max(1,canvas.clientHeight);
-    camera.aspect=width/height;camera.updateProjectionMatrix();
+    fitOrbCamera(camera,width,height);
     renderer.setSize(width,height,false);
    };
    const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(resize):null;
