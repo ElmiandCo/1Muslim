@@ -64,12 +64,14 @@ export default function HudHudClipPlayer({clip,onComplete,active=true,cinema}:{
   frame.referrerPolicy="strict-origin-when-cross-origin";
   const url=new URL("https://www.youtube-nocookie.com/embed/"+encodeURIComponent(clip.videoId));
   for(const [key,value] of Object.entries({
-   autoplay:activeRef.current?"1":"0",mute:"1",playsinline:"1",controls:"0",rel:"0",
+   autoplay:"1",mute:"1",playsinline:"1",controls:"0",rel:"0",
    ...(callbacks.current?{disablekb:"1"}:{}),
    enablejsapi:"1",origin:window.location.origin,
    start:String(clip.startSeconds),
    ...(clip.endSeconds!==null?{end:String(clip.endSeconds)}:{})
   }))url.searchParams.set(key,value);
+  // A pause during the catalog check must apply before the iframe mounts.
+  if(!activeRef.current||document.hidden)url.searchParams.set("autoplay","0");
   frame.src=url.toString();
   root.replaceChildren(frame);
   // When a tab is backgrounded, immediately silence YouTube and require a
