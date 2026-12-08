@@ -2,6 +2,7 @@
 
 import {useEffect,useMemo,useState} from "react";
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
+import {historicalTopic,historicalImageEvidence} from "../lib/hudhud-home-media";
 import {planHudHudMedia} from "../lib/hudhud-media-director";
 import {hudHudApprovedPlaceVisual,hudHudCuratedPlacePhotos} from "../lib/hudhud-visual-places";
 import {hudHudPhotoIsRelevant,hudHudSourceMatchesSubject} from "../lib/hudhud-media-relevance";
@@ -98,11 +99,14 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  const base=shared.length>=3&&decision.topics.length>1?
   decision.topics.slice(1,10):decision.topics.slice(0,10);
  const subjects=blockedMedia||noWebPhotos||skipWeb?[]:
+  historicalTopic(question)?["Industrial Revolution","Industrial Revolution 19th century textile mill","Industrial Revolution steam engine"]:
   [...new Set([base[0],...facets.map(item=>item.query),...base.slice(1)]
    .filter((item):item is string=>Boolean(item)))].slice(0,10);
  const imageLimit=Math.min(30,Math.max(decision.photoTarget,minimumImageTarget,shared.length,
   facets.length?10:1));
- const key=subjects.join("|")+"|"+imageLimit;
+ // Shared network requests stay deduplicated by public label. Published
+ // results belong to the exact local turn, including an empty/error result.
+ const key=JSON.stringify([question,subjects,imageLimit]);
  const [data,setData]=useState<{key:string;images:HudHudImage[]}>({key:"",images:[]});
  useEffect(()=>{
   if(!subjects.length){setData({key:"",images:[]});return}
@@ -159,7 +163,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  const seen=new Set<string>();
  return combined.filter(photo=>{
   const identity=hudHudPhotoAssetKey(photo.imageUrl);
-  if(noWebPhotos||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,question)||seen.has(identity))return false;
+  if(noWebPhotos||historicalImageEvidence(photo.title,question)===false||!safeGalleryUrl(photo.pageUrl)||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,question)||seen.has(identity))return false;
   seen.add(identity);return true;
  }).slice(0,Math.max(1,imageLimit));
 }

@@ -7,7 +7,7 @@ import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
 
 import {cameraDraft,paneCommand} from "../lib/hudhud-pane-command";
 import {hudHudTitle,type FusionPort} from "../lib/hudhud-fusion";
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import {useHudHudGuestVoiceCaption} from "../lib/use-hudhud-guest-voice-caption";
 import "./hudhud-guest-live-voice.css";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
@@ -32,6 +32,7 @@ import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
 type Props={question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()=>void;onOpenResults:(query:string)=>void;
  onVoiceQuestion?:(text:string)=>void;
  localCommands?:FusionPort;
+ registerMicStop?:(stop:(()=>void)|null)=>void;
  registerMicToggle?:(toggle:(()=>void)|null)=>void;
  registerMicDecline?:(decline:(()=>void)|null)=>void;
  onMicStateChange?:(active:boolean,status:string,resolved:boolean)=>void;};
@@ -42,7 +43,7 @@ type Props={question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()
  * route; the separate classic results view opens only through an explicit
  * "All search results" action. No invented images, links or search results.
  */
-export default function SearchGuestHudHudHome({localCommands,question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,registerMicToggle,registerMicDecline,onMicStateChange}:Props){
+export default function SearchGuestHudHudHome({localCommands,question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,registerMicStop,registerMicToggle,registerMicDecline,onMicStateChange}:Props){
  const router=useRouter();
  const fallbackPort:FusionPort=useRef(null);
  const fusionPort=localCommands??fallbackPort;
@@ -190,7 +191,12 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
  const languageReply=(reply:string)=>{
   stop();setError("");setThinking(false);setFreeLimitReached(false);
   const next:HudHudLine={role:"assistant",content:reply};lastLine.current=next;setLine(next);
-  if(voiceOn){const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));void voice.play(reply)}
+  if(voiceOn){
+   const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
+   const run=epoch.current;
+   const finish=()=>{if(run===epoch.current)setSpeaking(false)};
+   void voice.play(reply,()=>{if(run===epoch.current)setSpeaking(true)}).then(finish,finish);
+  }
  };
  const dictation=useHudHudGuestVoiceCaption({
   spokenText:welcomeActive?greeting:voiceAckWord||visualConfirmation||line?.content||"",
@@ -270,10 +276,10 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
   }
  });
  useEffect(()=>{
-  if(!voiceOn||needsSound||activeQuestion||dictation.caption.visible||line||greeted.current||welcomeInterrupted.current)return;
+  if(!voiceOn||needsSound||activeQuestion||dictation.active||dictation.caption.visible||line||greeted.current||welcomeInterrupted.current)return;
   const timer=window.setTimeout(()=>welcome(),4000);
   return()=>clearTimeout(timer);
- },[voiceOn,needsSound,activeQuestion,dictation.caption.visible,line]);
+ },[voiceOn,needsSound,activeQuestion,dictation.active,dictation.caption.visible,line]);
  // Register the ACTUAL mic handler with the shared guest header. The browser
  // requires recognition.start() to run synchronously during the tap gesture,
  // not from an effect after a state update.
@@ -281,6 +287,10 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
   registerMicToggle?.(dictation.active?dictation.toggle:dictation.ensureListening);
   return()=>registerMicToggle?.(null);
  },[registerMicToggle,dictation.active,dictation.toggle,dictation.ensureListening]);
+ useEffect(()=>{
+  registerMicStop?.(dictation.stopListening);
+  return()=>registerMicStop?.(null);
+ },[registerMicStop,dictation.stopListening]);
  useEffect(()=>{
   registerMicDecline?.(dictation.deferPermission);
   return()=>registerMicDecline?.(null);
@@ -304,8 +314,9 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
    setStoryboard(old=>old?{...old,playing:false}:old);setSpeaking(false);
   }else if(lastLine.current)void play(lastLine.current,storyboard.sceneIndex);
  };
- useEffect(()=>{
+ useLayoutEffect(()=>{
   const spokenQuestion=activeQuestion.trim();
+  if(spokenQuestion)dictation.stopListening();
   if(hudHudLiveColorCue(spokenQuestion)&&fusionPort.current?.(spokenQuestion))return;
   if(wasQuranOpen.current&&hudHudQuranCloseIntent(spokenQuestion)){
    resetGuestPresentation();return; // local close, no new AI request
@@ -363,7 +374,9 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
   }
   const controller=new AbortController();
   let active=true;
-  stop();setError("");setFreeLimitReached(false);setThinking(true);setWebData(null);
+  // Retire the old visual owner before paint, even when the next request fails.
+  stop();lastLine.current=null;setLine(null);setStoryboard(null);
+  setError("");setFreeLimitReached(false);setThinking(true);setWebData(null);
   const result=isPersonalChat?null:getPrefetchedMemberResults(shortQuery)||prefetchMemberResults(shortQuery);
   void result?.then(data=>{if(active&&data?.query.toLowerCase()===shortQuery.toLowerCase())setWebData(data)}).catch(()=>{});
   void (async()=>{
@@ -419,7 +432,8 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
  // Reuse the ONE existing microphone for the extra blank touch surface.
  const activateCommandMic=()=>{
   if(dictation.active)return;
-  if(speaking||storyboard?.playing)stop();
+  welcomeInterrupted.current=true;
+  if(welcomeActive||speaking||storyboard?.playing)stop();
   dictation.ensureListening();
  };
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
@@ -430,7 +444,7 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
     listening={dictation.active} liveTranscript={dictation.caption.visible?dictation.caption.text:""} heardText={activeVoice?.text||""} introPermissionReady={dictation.permissionResolved}
     liveSecondWait={dictation.caption.secondWait}
     speakerOn={voiceOn} onSpeakerToggle={onSpeakerToggle} onMessengerMicrophone={activateCommandMic}
-    onCommandCenterTap={activateCommandMic}
+    onCommandCenterTap={activateCommandMic} onMicOff={dictation.stopListening}
     forceCommandCenter allowCardDrag={false}
     welcomeActive={welcomeActive} welcomeText={greeting} welcomeChars={welcomeChars}
     enableWelcome={(!voiceOn||needsSound)&&!greeted.current&&!welcomeInterrupted.current?()=>welcome(true):undefined} stopWelcome={stop}

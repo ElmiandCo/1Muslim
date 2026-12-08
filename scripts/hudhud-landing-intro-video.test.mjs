@@ -43,9 +43,10 @@ test("Allow or Cancel still controls the mic; post-story ad requires no new perm
  const guest=read("app/search/SearchGuestHudHudHome.tsx");
  const guestHook=read("app/lib/use-hudhud-guest-voice-caption.ts");
  const comp=read("app/search/SearchLandingVideoIntro.tsx");
- assert.match(member,/navigator\.mediaDevices\.getUserMedia\(\{audio:true\}\)/);
+ assert.doesNotMatch(member,/getUserMedia\(/);
+ assert.match(member,/navigator\.permissions\?\.query/);
  assert.match(member,/setMicPermission\("granted"\)/);
- assert.match(member,/setMicPermission\(name==="NotAllowedError"\|\|name==="PermissionDeniedError"\?"denied":"needs-tap"\)/);
+ assert.match(member,/grant.state==="denied"\)\{disarmMic\(\);setMicPermission\("denied"\)/);
  assert.match(member,/introPermissionReady=\{micPermission!=="checking"\|\|!autoMicEnabled\}/);
  assert.match(guestHook,/rec\.onstart=\(\)=>\{/);
  assert.match(guestHook,/setPermissionResolved\(true\);setActive\(true\);setStatus\(""\)/);

@@ -49,7 +49,7 @@ test("guest voice works in the same HudHud Command Center without a second text 
  // A shared gesture handler replaced the brittle inline callback. Validate the
  // wiring AND the original stop-before-toggle behavior, not its formatting.
  assert.ok(home.includes("const activateCommandMic=()=>{"));
- assert.ok(home.includes("if(speaking||storyboard?.playing)stop();"));
+ assert.ok(home.includes("if(welcomeActive||speaking||storyboard?.playing)stop();"));
  assert.ok(home.includes("dictation.ensureListening();"));
  assert.ok(home.includes("onCommandCenterTap={activateCommandMic}"));
  assert.ok(home.includes("onClick={activateCommandMic}"));

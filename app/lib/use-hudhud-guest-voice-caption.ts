@@ -77,6 +77,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
  };
  const stopListening=useCallback(()=>{
   wanted.current=false;
+  setCaption(old=>old.visible?{...old,visible:false}:old);
   pendingVisual.current=null;pendingSearch.current="";callbacks.current.onVisualPrompt?.("");
   if(retry.current)clearTimeout(retry.current);
   retry.current=null;
@@ -88,7 +89,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
   setActive(false);
  },[]);
  const startRecognition=useCallback(function start(){
-  if(!wanted.current||document.hidden)return;
+  if(!wanted.current||recognizer.current||document.hidden)return;
   const host=window as VoiceWindow;
   const Voice=host.SpeechRecognition||host.webkitSpeechRecognition;
   if(!Voice){wanted.current=false;setAvailable(false);setPermissionResolved(true);setStatus("Microphone transcription unavailable on this browser.");return}
@@ -120,7 +121,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
     consumed=item.snapshot;submitted.current=item.query;dispatchedAt=Date.now();
     unfinishedVoice.current="";
     setCaption(old=>({...old,visible:false}));
-    callbacks.current.onQuestion(item.query,item.kind,item.topic);
+    stopListening();callbacks.current.onQuestion(item.query,item.kind,item.topic);
    };
    const isEcho=echoSegments();
    rec.onresult=event=>{
@@ -146,7 +147,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
      if(finals.join(" ").trim()===raw){
       consumed=raw;unfinishedVoice.current="";
       setCaption(old=>({...old,visible:false}));
-      callbacks.current.onQuestion(full,"search");
+      stopListening();callbacks.current.onQuestion(full,"search");
      }
      return;
     }
@@ -175,7 +176,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
     const now=Date.now();
     if(finals.join(" ").trim()===raw&&fusionIntent(full)){
      consumed=raw;unfinishedVoice.current="";pending=null;
-     callbacks.current.onQuestion(full,"search");return;
+     stopListening();callbacks.current.onQuestion(full,"search");return;
     }
     // "Submit this" commits only an uncommitted review draft in memory.
     // It never replays a prior completed query or searches those words.
@@ -203,7 +204,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
       if(searchReview.kind==="submit"){
        if(searchReview.confirmed)searchHabit.current.confirmations=Math.min(20,searchHabit.current.confirmations+1);
        pendingSearch.current="";callbacks.current.onVisualPrompt?.("");
-       callbacks.current.onQuestion(searchReview.query,"search",searchReview.query);
+       stopListening();callbacks.current.onQuestion(searchReview.query,"search",searchReview.query);
       }
      },Math.max(1100,stable?1300:1650));
      return;
@@ -254,7 +255,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
        if(answer.kind==="cancel")return; // No search or generated reply.
        if(answer.kind==="submit"){
         submitted.current=answer.query;
-        callbacks.current.onQuestion(answer.query,"search",answer.query);
+        stopListening();callbacks.current.onQuestion(answer.query,"search",answer.query);
        }
       }else if(proposed){
        pendingVisual.current=proposed;
@@ -272,7 +273,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
       if(!wanted.current||document.hidden||consumed===snapshot)return;
       consumed=snapshot;unfinishedVoice.current="";
       setCaption(old=>({...old,visible:false}));
-      callbacks.current.onQuestion(full,"chat");
+      stopListening();callbacks.current.onQuestion(full,"chat");
      },Math.max(1200,stable?1300:1650));
      return;
     }
@@ -321,7 +322,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
    wanted.current=false;recognizer.current=null;setActive(false);
    setStatus("Tap the microphone again or type your question.");
   }
- },[]);
+ },[stopListening]);
  const deferPermission=useCallback(()=>{
   // "Not now" never activates recording or stores the decision.
   stopListening();setPermissionResolved(true);
@@ -351,22 +352,24 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
   // receive a new OS prompt; allow their intro without requesting access.
   let live=true;
   let permission:PermissionStatus|null=null;
-  const read=()=>{if(live&&permission&&permission.state!=="prompt")setPermissionResolved(true)};
+  const read=()=>{
+   if(!live||!permission)return;
+   if(permission.state!=="prompt")setPermissionResolved(true);
+   if(permission.state==="denied"&&wanted.current){
+    stopListening();setStatus("Microphone access denied. Allow it in browser settings or type instead.");
+   }
+  };
   if(navigator.permissions?.query){
    void navigator.permissions.query({name:"microphone" as PermissionName}).then(result=>{
     if(!live)return;
     permission=result;
     permission.addEventListener("change",read);
     read();
-    // Existing permission: rearm on app entry, no new prompt and no
-    // manual tap. A first-time visitor still chooses Allow explicitly.
-    if(result.state==="granted"&&!wanted.current&&!document.hidden){
-     wanted.current=true;failures.current=0;startRecognition();
-    }
+    // An existing browser grant does not arm a new Home turn.
    }).catch(()=>{/* Some Safari versions lack this permission query. */});
   }
   return()=>{live=false;permission?.removeEventListener("change",read)};
- },[startRecognition]);
+ },[stopListening]);
  useEffect(()=>{
   const changeLanguage=()=>{try{recognizer.current?.abort()}catch{}};
   window.addEventListener(HUDHUD_LANGUAGE_EVENT,changeLanguage);
@@ -383,5 +386,5 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
    if(hide.current)clearTimeout(hide.current);
   };
  },[stopListening]);
- return {caption,active,available,status,toggle,ensureListening,deferPermission,permissionResolved};
+ return {caption,active,available,status,toggle,ensureListening,stopListening,deferPermission,permissionResolved};
 }

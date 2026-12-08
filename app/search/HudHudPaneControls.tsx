@@ -8,13 +8,14 @@ export function useHomePanes(enabled:boolean,exhausted:boolean,scene:string){
  const [opening,setOpening]=useState(!exhausted);
  const [visible,setVisible]=useState<Pane|null>(null);
  const timer=useRef(0);
+ const lowerTap=useRef<(()=>void)|null>(null);
  const reveal=useCallback((pane:Pane)=>{
   setVisible(pane);clearTimeout(timer.current);
   timer.current=window.setTimeout(()=>setVisible(null),4200);
  },[]);
  useLayoutEffect(()=>{
   if(!enabled||!root.current)return;
-  const control=mountPaneCamera(root.current,reveal);
+  const control=mountPaneCamera(root.current,reveal,()=>lowerTap.current?.());
   camera.current=control;
   return()=>{clearTimeout(timer.current);control.dispose();camera.current=null};
  },[enabled,reveal]);
@@ -27,10 +28,11 @@ export function useHomePanes(enabled:boolean,exhausted:boolean,scene:string){
   return()=>clearTimeout(id);
  },[enabled,exhausted,opening]);
  useLayoutEffect(()=>{
+  camera.current?.cancelLowerTap();
   camera.current?.setZoom("top",1);camera.current?.setZoom("bottom",1);
  },[scene]);
  useLayoutEffect(()=>{if(exhausted)camera.current?.reset()},[exhausted]);
- return {root,camera,opening,visible,reveal};
+ return {root,camera,opening,visible,reveal,lowerTap};
 }
 
 type Props={
@@ -46,6 +48,7 @@ export default function HudHudPaneControls({host,visible,reveal,listening,mic,pl
   document.addEventListener("visibilitychange",stop);
   return()=>{document.removeEventListener("visibilitychange",stop);cleanup.current()};
  },[]);
+ useEffect(()=>{if(listening)cleanup.current()},[listening]);
  async function test(){
   if(testing){cleanup.current();return}
   setError("");setTesting(true);
@@ -82,13 +85,17 @@ export default function HudHudPaneControls({host,visible,reveal,listening,mic,pl
  }
  return <div className="hhTransport" role="group" aria-label="Presentation controls"
   data-visible={!!visible||testing} onPointerDown={()=>reveal(visible||"top")}>
-  <button type="button" onClick={mic} aria-label={listening?"Microphone listening":"Enable microphone"} data-live={listening}>
+  <button type="button" onClick={()=>{cleanup.current();mic()}} aria-pressed={listening} aria-label={listening?"Turn off microphone":"Enable microphone"} data-live={listening}>
    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg>
    <small>{listening?"On":"Off"}</small>
   </button>
-  <button type="button" onClick={test} aria-label={testing?"Stop microphone test":"Test microphone"}>{testing?"Stop":"Test"}</button>
+  <button type="button" onClick={test} disabled={listening} title={listening?"Turn off listening to test the microphone":undefined} aria-label={testing?"Stop microphone test":"Test microphone"}>{testing?"Stop":"Test"}</button>
   <button type="button" aria-label="Previous scene" disabled={!previous} onClick={previous}>❮</button>
-  <button type="button" aria-label={playing?"Pause":"Play"} disabled={!play} onClick={play}>{playing?"Ⅱ":"▶"}</button>
+  <button type="button" aria-label={playing?"Pause":"Play"} disabled={!play} onClick={play}>
+   <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+    <path d={playing?"M5 4h5v16H5zM14 4h5v16h-5z":"M6 3v18l15-9z"}/>
+   </svg>
+  </button>
   <button type="button" aria-label="Restart presentation" disabled={!restart} onClick={restart}>↻</button>
   <button type="button" aria-label="Toggle full screen" onClick={fullscreen}>⛶</button>
   {testing?<meter aria-label="Live microphone level" ref={meter} min={0} max={1}/>:error?<small role="status">{error}</small>:null}

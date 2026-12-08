@@ -88,13 +88,14 @@ test("the actually visible Search Home image shares the same director, never its
  assert.match(css,/animation:shcPhotoDirectorFade 1500ms/);
  assert.doesNotMatch(home,/setScenePhotoTick|setInterval\(\(\)=>setScenePhotoTick/);
 });
-test("consented microphone stays enabled between spoken slides and remains visible",()=>{
+test("only an explicitly armed microphone can interrupt slides and hiding the page disarms it",()=>{
  const member=read("app/search/SearchMemberHome.tsx"),
   guest=read("app/lib/use-hudhud-guest-voice-caption.ts");
  assert.match(member,/speaking\|\|Boolean\(homeStoryboard\?\.playing\)\|\|speechPending/);
  assert.match(member,/listening\|\|bargeInActive/);
- assert.match(member,/if\(document.hidden\)\{stopRecognition\(\);stopAudio\(\)\}/);
- assert.match(member,/stopRecognition\(\);return/);
+ assert.match(member,/if\(document.hidden\)\{disarmMic\(\);stopAudio\(\)\}/);
+ assert.match(member,/micEnabledByTap\.current=false;\s*setPaused\(true\);stopRecognition\(\)/);
+ assert.match(member,/enabled:micEnabledByTap.current&&autoMicEnabled/);
  assert.match(guest,/wanted\.current=true/);
  assert.match(guest,/document.hidden\)stopListening\(\)/);
  assert.match(guest,/rec\.continuous=true/);

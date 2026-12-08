@@ -35,7 +35,9 @@ export function hudHudEditorialRows(tokens,maxRows=5){
  if(!rows.length)return {page:0,rows:[],pageCount:0};
  const pageSize=Math.min(6,Math.max(2,Math.floor(Number(maxRows)||5)));
  const page=Math.floor((rows.length-1)/pageSize);
- return {page,rows:rows.slice(page*pageSize,(page+1)*pageSize),pageCount:Math.ceil(rows.length/pageSize)};
+ // Keep the most recent full rows together when a new word or a resize
+ // crosses a page boundary. Only retire rows that no longer fit.
+ return {page,rows:rows.slice(-pageSize),pageCount:Math.ceil(rows.length/pageSize)};
 }
 export function hudHudEditorialTempo(addedWords,elapsedMs){
  if(addedWords<=0)return "slow";

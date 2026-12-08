@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties} from "react";
+import {useCaptionRows} from "./useCaptionRows";
 import {hudHudVoiceIntentPlan} from "../lib/hudhud-user-intent-typography.mjs";
 import {
  hudHudEditorialRows,hudHudEditorialTempo,hudHudEditorialFadeMs
@@ -13,15 +14,16 @@ const quietMotion=()=>window.matchMedia("(prefers-reduced-motion: reduce)").matc
 export default function HudHudUserIntentCanvas({text,active}:Props){
  const plan=useMemo(()=>hudHudVoiceIntentPlan(text),[text]);
  const canvasRef=useRef<HTMLElement|null>(null);
- const stageRef=useRef<HTMLDivElement|null>(null);
+
  const wordNodes=useRef(new Map<string,HTMLSpanElement>());
- const priorRects=useRef(new Map<string,DOMRect>());
- const snapshot=useRef<{pageKey:string;node:HTMLDivElement}|null>(null);
+ const previousWords=useRef(new Set<string>());
+
  const lastRecognition=useRef({at:0,count:0,text:""});
  const [tempo,setTempo]=useState<"slow"|"medium"|"fast">("slow");
  const [rowsPerPage,setRowsPerPage]=useState(5);
+ const stageRef=useCaptionRows(active?plan.signature+"|"+rowsPerPage:"");
  const layout=useMemo(()=>hudHudEditorialRows(plan.tokens,rowsPerPage),[plan.signature,rowsPerPage]);
- const pageKey=layout.rows[0]?.key?layout.page+":"+layout.rows[0].key:"empty";
+
  const fadeMs=hudHudEditorialFadeMs(tempo);
 
  useEffect(()=>{
@@ -55,61 +57,19 @@ export default function HudHudUserIntentCanvas({text,active}:Props){
  },[active]);
 
  useLayoutEffect(()=>{
-  const stage=stageRef.current;
-  if(!stage||!active||!text.trim()){
-   snapshot.current=null;priorRects.current.clear();return;
-  }
-  const reduced=quietMotion();
-  const old=snapshot.current;
-  const isNewPage=Boolean(old&&old.pageKey!==pageKey);
-  // An entire completed page gently dissolves while the next sequence
-  // starts at the top. Fast dictation shortens the dissolve.
-  if(isNewPage&&old&&!reduced){
-   const ghost=old.node.cloneNode(true) as HTMLDivElement;
-   ghost.className="shcEditorialPrevious";
-   ghost.setAttribute("aria-hidden","true");
-   stage.appendChild(ghost);
-   const motion=ghost.animate([
-    {opacity:.88,filter:"blur(0px)",transform:"translate3d(0,0,0)"},
-    {opacity:.72,filter:"blur(.4px)",transform:"translate3d(0,-24px,0)",offset:.45},
-    {opacity:0,filter:"blur(2px)",transform:"translate3d(0,-76px,0)"}
-   ],{duration:fadeMs,easing:"cubic-bezier(.22,.72,.23,1)",fill:"forwards"});
-   motion.onfinish=()=>ghost.remove();
-   motion.oncancel=()=>ghost.remove();
-  }
-  const nextRects=new Map<string,DOMRect>();
-  const currentIds=new Set(layout.rows.flatMap(row=>row.words.map(word=>word.id)));
+  // Never paint an outgoing clone over a corrected transcript. Old and new
+  // words get real line boxes, and only added words fade inside those boxes.
+  const keys=new Set<string>();
   for(const [id,node] of wordNodes.current){
-   if(!currentIds.has(id)||!node.isConnected)continue;
-   const rect=node.getBoundingClientRect();
-   nextRects.set(id,rect);
-   if(reduced)continue;
-   // An unchanged word keeps its exact place. If recognition revised a
-   // prior line, FLIP moves it smoothly rather than snapping the layout.
-   const previous=isNewPage?undefined:priorRects.current.get(id);
-   if(previous){
-    const dx=previous.left-rect.left,dy=previous.top-rect.top;
-    if(Math.abs(dx)+Math.abs(dy)>2){
-     node.getAnimations().forEach(animation=>animation.cancel());
-     node.animate([
-      {transform:`translate3d(${dx}px,${dy}px,0)`},
-      {transform:"translate3d(0,0,0)"}
-     ],{duration:tempo==="fast"?190:320,easing:"cubic-bezier(.22,1,.36,1)"});
-    }
-   }else{
-    node.animate([
-     {opacity:0,transform:"translate3d(0,11px,0) scale(.965)",filter:"blur(1px)"},
-     {opacity:1,transform:"translate3d(0,0,0) scale(1)",filter:"blur(0px)"}
-    ],{duration:tempo==="fast"?180:360,easing:"cubic-bezier(.18,.85,.24,1)"});
+   keys.add(id);
+   if(!previousWords.current.has(id)&&!quietMotion()&&typeof node.animate==="function"){
+    node.animate([{opacity:0},{opacity:1}],{
+     duration:Math.min(fadeMs,220),easing:"ease-out"
+    });
    }
   }
-  priorRects.current=nextRects;
-  const copy=stage.cloneNode(true) as HTMLDivElement;
-  copy.querySelectorAll(".shcEditorialPrevious").forEach(node=>node.remove());
-  snapshot.current={pageKey,node:copy};
- },[active,text,layout,tempo,pageKey,fadeMs]);
-
- useEffect(()=>()=>{snapshot.current=null;wordNodes.current.clear();priorRects.current.clear()},[]);
+  previousWords.current=keys;
+ },[active,layout,fadeMs]);
  if(!active||!text.trim()||!plan.tokens.length)return null;
 
  return <section className="shcIntentCanvas" ref={canvasRef}
@@ -134,7 +94,7 @@ export default function HudHudUserIntentCanvas({text,active}:Props){
        data-long={value.length>=13?"true":"false"}
        data-italic={hero&&rowIndex%2===1?"true":"false"}
        ref={node=>{if(node)wordNodes.current.set(word.id,node);else wordNodes.current.delete(word.id)}}>
-       {word.text}
+       {word.text}{index+1<row.words.length?" ":""}
       </span>;
      })}
     </div>;

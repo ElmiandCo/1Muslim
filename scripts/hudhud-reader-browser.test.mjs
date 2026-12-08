@@ -23,7 +23,7 @@ test("continuous Home reader in Chrome – guest and member, scroll, resume, rot
  }
  modules["next/link"]='module.exports="a";';
  for(const file of ["lib/quran-verse-navigation.ts","lib/hudhud-quran-chapter.ts","lib/hudhud-home-quran-reader.ts",
-  "lib/hudhud-reader-transport.ts","search/useHudHudQuranRecitation.ts","search/useHomeQuranSession.ts",
+  "lib/hudhud-reader-transport.ts","lib/use-hudhud-orb-presentation.ts","search/useHudHudQuranRecitation.ts","search/useHomeQuranSession.ts",
   "search/HudHudContinuousQuranReader.tsx"]){
   modules[file.split("/").at(-1).split(".")[0]]=ts.transpileModule(read(file),{
    fileName:file,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}
@@ -54,7 +54,8 @@ test("continuous Home reader in Chrome – guest and member, scroll, resume, rot
    const Reader=require("HudHudContinuousQuranReader").default;
    const session=require("useHomeQuranSession").useHomeQuranSession;
    const translation=require("hudhud-quran-chapter").HUDHUD_CHAPTER_ATTRIBUTION;
-   let pending=[],api,closed=0,chapterRequests=0;
+   let pending=[],api,orb,closed=0,chapterRequests=0,storyCalls=0,mic=false;
+   const useOrb=require("use-hudhud-orb-presentation").useHomeOrbTransport;
    const voice={prime(){},play(text,start,events){
     start();events.onBoundary(0);
     return new Promise(resolve=>{pending.push({text,events,resolve});events.signal.addEventListener("abort",()=>resolve(false),{once:true})});
@@ -69,6 +70,7 @@ test("continuous Home reader in Chrome – guest and member, scroll, resume, rot
    };
    function Home({id}){
     api=session("114:4",id,()=>voice,true,false,()=>{});
+    orb=useOrb("old storyboard",true,false,()=>storyCalls++,()=>{mic=true},()=>{mic=false},id,api);
     return h(Reader,{narration:api.frame.narration,sourceBoundary:api.frame.sourceBoundary,onChapter:api.receive,
      canPlay:api.ready,muted:false,error:api.frame.error,onPlay:api.play,onPause:api.pause,onBrowse:api.browse,
      onBrowseStart:api.pause,onOpenLibrary:api.pause,onClose:()=>{api.stop();closed++},onAcceptOverview:()=>{}});
@@ -97,8 +99,16 @@ test("continuous Home reader in Chrome – guest and member, scroll, resume, rot
     pending[1].resolve(true);
     await wait(()=>pending.length===3&&root.querySelector("mark"));
     check(pending[2].text==="Example row 4.","wrong bookmark");
+    orb.tap();await wait(()=>orb.mode==="docked");
+    orb.tap();await wait(()=>orb.mode==="listening"&&mic&&!api.playing);
+    check(pending[2].events.signal.aborted&&api.key==="114:4"&&!storyCalls,"orb stopped wrong transport");
+    orb.tap();await wait(()=>orb.mode==="docked"&&pending.length===4);
+    check(!mic&&pending[3].text.startsWith("Returning to surah")&&!storyCalls,"restore replayed storyboard");
+    pending[3].resolve(true);await wait(()=>pending.length===5);
+    check(pending[4].text==="Example row 4.","orb lost reader bookmark");
     select("Close Qur’an presentation").click();
-    await wait(()=>pending[2].events.signal.aborted);
+    await wait(()=>pending[4].events.signal.aborted);
+    check(storyCalls===0,"reader cancellation replayed the old story");
    }
    reactRoot.unmount();
    check(chapterRequests===2&&closed===2,"session leaks");

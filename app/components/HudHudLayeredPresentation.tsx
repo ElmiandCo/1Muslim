@@ -24,6 +24,7 @@ import HudHudPillarStage from "./HudHudPillarStage";
 import HudHudNumberedBeat,{HudHudPresentationOrb} from "../search/HudHudNumberedBeat";
 import {hudHudSpokenListCue} from "../lib/hudhud-spoken-list-cue.mjs";
 import {hudHudPillarCard} from "../lib/hudhud-pillar-card";
+import {historicalImageEvidence,historicalTopic} from "../lib/hudhud-home-media";
 import {planHudHudMedia,describeHudHudMedia} from "../lib/hudhud-media-director";
 import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
 import {rankHudHudBeatPhotos,buildHudHudFilmstrip,hudHudPhotoAssetKey} from "../lib/hudhud-smart-photo-filmstrip";
@@ -127,7 +128,7 @@ export default function HudHudLayeredPresentation({
  // A short question may omit the place that HudHud identifies in its answer.
  // Keep the named source-verified site as the media anchor for EVERY scene,
  // including later voice beats that say "there" instead of "Cave of Hira".
- const visualQuestion=mediaPlan.subject||question;
+ const visualQuestion=historicalTopic(question)?question:mediaPlan.subject||question;
  // Even when HudHud returns one image, supplement it with verified topical
  // photographs instead of showing just that one throughout the presentation.
  const matchingProvidedImages=(line.images||[]).filter(item=>
@@ -173,7 +174,7 @@ export default function HudHudLayeredPresentation({
   return hudHudConversationNeedsNoWebPhotos(question)?[]:[...(line.images||[]),...searchedPhotos]
    .filter(photo=>{
     const src=safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl);
-    if(!src||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,question)||
+    if(!src||historicalImageEvidence(photo.title,question)===false||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,question)||
      seen.has(hudHudPhotoAssetKey(src))||blockedPhotos.has(src)||
      !(hudHudPhotoIsRelevant(photo.title,visualQuestion,line.content)||
        mediaPlan.keywordCues.some(cue=>hudHudPhotoMatchesSpokenCue(photo.title,cue))||
@@ -230,7 +231,7 @@ export default function HudHudLayeredPresentation({
  };
  useEffect(()=>()=>{if(canvasSignalTimer.current!==null)window.clearTimeout(canvasSignalTimer.current)},[]);
 
- const presentationKey=line.content+"|"+(line.images?.[0]?.imageUrl||"");
+ const presentationKey=JSON.stringify([question,line.content,line.images?.[0]?.imageUrl]);
  // The existing Home movie controls appear with one tap and quietly retreat
  // after one second. This is UI-only: neither tap nor fading changes audio.
  const [transportVisible,setTransportVisible]=useState(true);
@@ -475,8 +476,8 @@ export default function HudHudLayeredPresentation({
  // Signed-in and guest Search Home display this SAME accepted frame in their
  // fixed top media stage. Only this director decides when it changes.
  useEffect(()=>{
-  if(staticHomeMedia)onDirectedPhotoChange?.(photo);
- },[photo?.src,staticHomeMedia,onDirectedPhotoChange]);
+  if(staticHomeMedia&&chosen===visualIndex)onDirectedPhotoChange?.(photo);
+ },[photo?.src,staticHomeMedia,onDirectedPhotoChange,chosen,visualIndex]);
  const creditedPhoto=photo?.src?mediaPhotos.find(item=>
   item.imageUrl===photo.src||item.thumbnailUrl===photo.src)??null:null;
  // Never flash to white while a new remote image loads.
@@ -484,15 +485,16 @@ export default function HudHudLayeredPresentation({
  const lastPicture=useRef<Photo|null>(null);
  // Keep the previous decoded frame through even rapid slide changes.
  const lastSettledPicture=useRef<Photo|null>(null);
- const lastPictureKey=useRef(presentationKey);
+ const pictureKey=JSON.stringify([presentationKey,visualIndex,syncedCue?.start]);
+ const lastPictureKey=useRef(pictureKey);
  const [previousPicture,setPreviousPicture]=useState<Photo|null>(null);
  const [loadedPhotoSrc,setLoadedPhotoSrc]=useState("");
  useEffect(()=>{
-  const sameAnswer=lastPictureKey.current===presentationKey;
+  const sameAnswer=lastPictureKey.current===pictureKey;
   // A partially loaded candidate never displaces the last settled photo.
   // Distinct requests cannot inherit an unrelated predecessor.
   if(!sameAnswer){
-   lastPictureKey.current=presentationKey;
+   lastPictureKey.current=pictureKey;
    lastSettledPicture.current=null;
   }
   const old=sameAnswer&&lastSettledPicture.current?.src!==photo?.src?
@@ -501,7 +503,7 @@ export default function HudHudLayeredPresentation({
   setPreviousPicture(old?.src!==photo?.src?old:null);
   setLoadedPhotoSrc("");
   lastPicture.current=photo||null;
- },[photo?.src,presentationKey]);
+ },[photo?.src,pictureKey]);
  useEffect(()=>{
   if(!previousPicture?.src||!photo?.src||loadedPhotoSrc!==photo.src)return;
   const timer=window.setTimeout(()=>setPreviousPicture(null),HUDHUD_IMAGE_DISSOLVE_MS+100);
@@ -530,7 +532,7 @@ export default function HudHudLayeredPresentation({
    else ready();
   }
   return()=>{live=false;img.onload=null;img.onerror=null};
- },[photo?.src,presentationKey]);
+ },[photo?.src,pictureKey]);
  useEffect(()=>{
   const next=perScenePhotos[visualIndex+1];
   if(!next?.src)return;
@@ -1114,13 +1116,13 @@ export default function HudHudLayeredPresentation({
       <span>AI-generated illustration · HudHud by One Muslim · not a documentary photograph</span>
     </div>:
     photo&&hasLoadedPicture?<><div className="hldPhotoCrossfade" data-transition={hudHudCinematicTransitionFor(photo.src,visualIndex)}>
-       {previousPicture?.src&&previousPicture.src!==photo.src&&
+       {lastPictureKey.current===pictureKey&&previousPicture?.src&&previousPicture.src!==photo.src&&
         <img className="hldPhotoPrevious" src={previousPicture.src} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
        <img className="hldPhotoCurrent" key={photo.src} data-ready={loadedPhotoSrc===photo.src?"true":"false"}
         src={photo.src} alt={photo.title||"Relevant source photo"} loading="eager" referrerPolicy="no-referrer"
         onLoad={()=>{lastSettledPicture.current=photo;setLoadedPhotoSrc(photo.src)}}
         onError={()=>imageLoadFailed(photo.src)}/>
-        {previousPicture?.src&&previousPicture.src!==photo.src&&
+        {lastPictureKey.current===pictureKey&&previousPicture?.src&&previousPicture.src!==photo.src&&
          <HudHudPhotoBrandOverlay key={"out-"+previousPicture.src} src={previousPicture.src}
           fit="contain" outgoing/>}
         {loadedPhotoSrc===photo.src&&<HudHudPhotoBrandOverlay

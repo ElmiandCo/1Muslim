@@ -32,7 +32,10 @@ test("stable natural request auto-submits after silence but fillers and unfinish
  assert.equal(ask.autoSubmit,true);
  assert.ok(ask.silenceMs>=1300);
  assert.equal(hudHudVoiceSettledPlan("I would like to know about the moon but").autoSubmit,false);
- assert.equal(hudHudVoiceSettledPlan("hello").autoSubmit,false);
+ assert.equal(hudHudVoiceSettledPlan("hello").kind,"chat");
+ assert.equal(hudHudVoiceSettledPlan("hello").autoSubmit,true);
+ assert.equal(hudHudVoiceSettledPlan("hello").topic,"");
+ assert.equal(hudHudVoiceSettledPlan("hello and").autoSubmit,false);
  const member=read("app/search/SearchMemberHome.tsx");
  const guest=read("app/lib/use-hudhud-guest-voice-caption.ts");
  assert.match(member,/const plan=hudHudVoiceSettledPlan\(spoken\)/);
@@ -51,7 +54,8 @@ test("actual interim words animate only while listening, then yield to HudHud te
  assert.match(card,/const userOwnsSpeechStage=liveUserSpeaking\|\|/);
  assert.match(card,/userOwnsSpeechStage&&<div[\s\S]*?HudHudUserIntentCanvas\s+text=\{liveUserWordsText\}\s+active=\{Boolean\(interimWords\)&&liveSpeechFresh\}/);
  assert.doesNotMatch(card,/HudHud finishing thought/);
- assert.match(canvas,/priorRects.current/);
+ assert.match(canvas,/previousWords.current/);
+ assert.doesNotMatch(canvas,/cloneNode/);
  assert.match(canvas,/node.animate\(/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
  assert.match(card,/silentHudHudText\?displayNarration/);
@@ -88,3 +92,5 @@ test("Safari recoverable recognition errors preserve pending full utterance",()=
  const body=member.slice(member.indexOf("rec.onerror=event=>"),member.indexOf("rec.onend=()=>"));
  assert.ok(body.indexOf("if(dictationSilence.current)")<body.indexOf("if(recoverable&&spoken.trim())"));
 });
+
+import "./hudhud-home-2030.test.mjs";

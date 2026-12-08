@@ -84,7 +84,7 @@ test("crossfade and spoken-scene entrances last >=1s without changing media geom
 test("original idle image and white Command Center fade before reset without clearing unrelated user data",()=>{
  const stack=read("app/search/SearchHudHudCardStack.tsx");
  assert.match(stack,/resetFading&&<img className="shcHomeReturnOriginal" src=\{galleryPhoto\.imageUrl\}/);
- assert.match(stack,/<img key=\{imageUrl\} className=/);
+ assert.match(stack,/<img key=\{frameKey\+"\|"\+imageUrl\} className=/);
  assert.doesNotMatch(stack,/shcHomeReturnPhotos|shcHomeReturnPrevious/);
  assert.match(stack,/if\(completedPresentation\?\.line===line\)autoReturnInteracted\.current=true/);
  assert.match(stack,/onReset\?\.\(\)/);
