@@ -43,3 +43,70 @@ export function homeQuranVerseKeys(key:string|null):string[]{
  const ref=parseQuranVerseKey(key);
  return ref?Array.from({length:QURAN_VERSE_COUNTS[ref.chapter-1]},(_,i)=>`${ref.chapter}:${i+1}`):[];
 }
+
+/** Home narration state is independent of the visible scroll position.
+ * The playback adapter must use the returned token for every real audio event.
+ * Never derive highlights or advancement from a timer or a scroll event.
+ */
+export type HomeQuranNarrationState={
+ visibleKey:string;
+ bookmarkKey:string;
+ sentence:number;
+ word:number|null;
+ token:number;
+ phase:"idle"|"starting"|"playing"|"paused"|"completed"|"overview-offer";
+ recap:boolean;
+};
+export type HomeQuranNarrationEvent=
+ | {type:"browse";key:string}
+ | {type:"play"|"pause"|"accept-overview"}
+ | {type:"started"|"ended"|"failed";token:number;key:string}
+ | {type:"boundary";token:number;key:string;sentence:number;word:number};
+
+export function createHomeQuranNarration(key:string):HomeQuranNarrationState|null{
+ const ref=parseQuranVerseKey(key);
+ if(!ref)return null;
+ const canonical=quranVerseKey(ref.chapter,ref.verse)!;
+ return {visibleKey:canonical,bookmarkKey:canonical,sentence:0,word:null,token:0,phase:"idle",recap:false};
+}
+
+export function reduceHomeQuranNarration(s:HomeQuranNarrationState,e:HomeQuranNarrationEvent):HomeQuranNarrationState{
+ switch(e.type){
+  case "browse":{
+   const ref=parseQuranVerseKey(e.key),current=parseQuranVerseKey(s.bookmarkKey);
+   if(!ref||!current||ref.chapter!==current.chapter)return s;
+   const key=quranVerseKey(ref.chapter,ref.verse)!;
+   if(key===s.visibleKey)return s;
+   if(s.phase==="starting"||s.phase==="playing"||s.phase==="paused"){
+    return {...s,visibleKey:key,phase:"paused",word:null,token:s.token+1,recap:true};
+   }
+   return {...s,visibleKey:key,bookmarkKey:key,sentence:0,word:null,token:s.token+1,phase:"idle",recap:false};
+  }
+  case "play":
+   if(s.phase==="completed")return {...s,phase:"overview-offer"};
+   if(s.phase!=="idle"&&s.phase!=="paused")return s;
+   return {...s,visibleKey:s.bookmarkKey,phase:"starting",word:null,token:s.token+1,recap:s.phase==="paused"};
+  case "accept-overview":
+   if(s.phase!=="overview-offer")return s;
+   return {...s,bookmarkKey:s.visibleKey,sentence:0,word:null,phase:"starting",token:s.token+1,recap:false};
+  case "pause":
+   return s.phase==="playing"||s.phase==="starting"?{...s,phase:"paused",word:null,token:s.token+1,recap:true}:s;
+  case "started":
+   return s.phase==="starting"&&e.token===s.token&&e.key===s.bookmarkKey?{...s,phase:"playing",word:null}:s;
+  case "boundary":
+   if(s.phase!=="playing"||e.token!==s.token||e.key!==s.bookmarkKey||
+      !Number.isSafeInteger(e.sentence)||!Number.isSafeInteger(e.word)||e.sentence<s.sentence||e.word<0||
+      (e.sentence===s.sentence&&s.word!==null&&e.word<s.word))return s;
+   return {...s,sentence:e.sentence,word:e.word,recap:false};
+  case "ended":{
+   if(s.phase!=="playing"||e.token!==s.token||e.key!==s.bookmarkKey)return s;
+   const next=adjacentHomeQuranVerseKey(s.bookmarkKey,1);
+   if(!next)return {...s,phase:"completed",word:null,token:s.token+1,recap:false};
+   return {...s,visibleKey:next,bookmarkKey:next,sentence:0,word:null,phase:"starting",token:s.token+1,recap:false};
+  }
+  case "failed":
+   return (s.phase==="starting"||s.phase==="playing")&&e.token===s.token&&e.key===s.bookmarkKey?
+    {...s,phase:"paused",word:null,token:s.token+1,recap:true}:s;
+  default:return s;
+ }
+}

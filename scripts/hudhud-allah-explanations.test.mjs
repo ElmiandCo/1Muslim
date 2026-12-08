@@ -1,5 +1,5 @@
 import {verifiedHudHudChapter} from "../app/lib/hudhud-quran-chapter.ts";
-import {QURAN_VERSE_COUNTS} from "../app/lib/quran-verse-navigation.ts";
+import {QURAN_VERSE_COUNTS,createHomeQuranNarration,reduceHomeQuranNarration} from "../app/lib/quran-verse-navigation.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
@@ -104,4 +104,60 @@ test("Chapter source route uses only the canonical surah and existing editions, 
  assert.match(route,/status:400,headers:noStore/);
  assert.match(route,/AbortSignal\.timeout\(4800\)/);
  assert.doesNotMatch(route,/getUserMedia|transcript.*searchParams|authorization.*headers/i);
+});
+
+test("Home Qur'an narration keeps a real playback bookmark when scrolling and rejects stale audio events",()=>{
+ const create=createHomeQuranNarration, step=reduceHomeQuranNarration;
+ let s=create("002:227");
+ assert.equal(s.visibleKey,"2:227");
+ assert.equal(create("2:287"),null);
+ s=step(s,{type:"play"});
+ const first=s.token;
+ assert.equal(s.phase,"starting");
+ assert.equal(step(s,{type:"boundary",key:"2:227",token:first,sentence:0,word:1}),s);
+ s=step(s,{type:"started",key:"2:227",token:first});
+ s=step(s,{type:"boundary",key:"2:227",token:first,sentence:3,word:7});
+ assert.equal(s.word,7);
+ s=step(s,{type:"browse",key:"2:229"});
+ assert.equal(s.phase,"paused");
+ assert.equal(s.visibleKey,"2:229");
+ assert.equal(s.bookmarkKey,"2:227");
+ assert.equal(s.sentence,3);
+ assert.equal(s.word,null);
+ assert.equal(step(s,{type:"ended",key:"2:227",token:first}),s);
+ assert.equal(step(s,{type:"browse",key:"3:1"}),s);
+ s=step(s,{type:"play"});
+ assert.equal(s.visibleKey,"2:227");
+ assert.equal(s.recap,true);
+ assert.equal(s.word,null);
+ assert.equal(step(s,{type:"started",key:"2:227",token:first}),s);
+ const resumed=s.token;
+ s=step(s,{type:"started",key:"2:227",token:resumed});
+ assert.equal(step(s,{type:"boundary",key:"2:227",token:resumed,sentence:2,word:0}),s);
+ s=step(s,{type:"boundary",key:"2:227",token:resumed,sentence:3,word:0});
+ assert.equal(s.recap,false);
+ s=step(s,{type:"ended",key:"2:227",token:resumed});
+ assert.equal(s.visibleKey,"2:228");
+ assert.equal(s.phase,"starting");
+ assert.equal(s.word,null);
+ assert.equal(step(s,{type:"ended",key:"2:227",token:resumed}),s);
+ s=step(s,{type:"failed",key:"2:228",token:s.token});
+ assert.equal(s.phase,"paused");
+});
+test("Home Qur'an playback completes at each surah boundary and only offers a new overview",()=>{
+ for(const [i,count] of QURAN_VERSE_COUNTS.entries()){
+  const key=(i+1)+":"+count;
+  let s=createHomeQuranNarration(key);
+  s=reduceHomeQuranNarration(s,{type:"play"});
+  s=reduceHomeQuranNarration(s,{type:"started",key,token:s.token});
+  s=reduceHomeQuranNarration(s,{type:"ended",key,token:s.token});
+  assert.equal(s.phase,"completed");
+  assert.equal(s.visibleKey,key);
+  assert.equal(s.word,null);
+  s=reduceHomeQuranNarration(s,{type:"play"});
+  assert.equal(s.phase,"overview-offer");
+  s=reduceHomeQuranNarration(s,{type:"accept-overview"});
+  assert.equal(s.phase,"starting");
+  assert.equal(s.bookmarkKey,key);
+ }
 });
