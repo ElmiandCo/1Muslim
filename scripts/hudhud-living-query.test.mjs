@@ -38,6 +38,24 @@ test("ordinary speech, quoted text and unfinished turns retain their owners",()=
  assert.equal(hudHudVoiceSettledPlan("um show me images of").autoSubmit,false);
 });
 
+test("ordinary objects of a verb or title keep their complete request",()=>{
+ for(const text of ["Tell me about Nevermind by Nirvana","Explain how to forget that traumatic event",
+   "What happens if I forget that password?","Show me pictures of the album Nevermind"]){
+  assert.equal(hudHudVoiceLiveDraft(text),text);
+ }
+ for(const text of ["Tell me about Nevermind by Nirvana","Explain how to forget that traumatic event"])
+  assert.equal(hudHudVoiceSettledPlan(text).autoSubmit,true);
+});
+
+test("carry the visual intent only to the subject of a replacement clause",()=>{
+ for(const correction of ["I mean I want to see Egypt","I meant I would like to see Egypt","no wait I wanna see Egypt"]){
+  const text="Show me photos of cats, "+correction;
+  assert.equal(hudHudVoiceSettledPlan(text).context,"show me photos of Egypt");
+  assert.equal(queryProgress(hudHudVoiceLiveDraft(text)),"Searching for images of Egypt");
+ }
+ assert.equal(hudHudVoiceLiveDraft("Show me photos of cats, I mean explain the Nile"),"explain the Nile");
+});
+
 test("only a confident, addressed wake can interrupt, including across result boundaries",()=>{
  for(const value of ["head head","hood hood","Hey head head, wait","hey heart, stop"]){
   const corrected=correctWakeWord(value,.97);

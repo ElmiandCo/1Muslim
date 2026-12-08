@@ -41,15 +41,17 @@ function compactTopic(value){
  * "show me photos of Egypt". Do not rewrite "did Egyptians actually worship
  * cats" (the word actually there is ordinary explanation, not a correction).
  */
-const explicitVoiceCorrection=/(?:^|[\s,;.!?])(?:actually|no\s+wait|wait\s+no|i\s+mean|instead|on\s+second\s+thought)[\s,:;.!?]+(?=(?:i\s+(?:wanna|want\s+to|would\s+like\s+to|need\s+to)\s+(?:see|find|know|learn|look\s+at)|show\s+me|find\s+me|search\s+for|tell\s+me|photos?\s+of|pictures?\s+of|images?\s+of|(?:can|could|would)\s+(?:you|we)\s+(?:see|view|have|show)(?:\s+me)?)\b)/gi;
+const explicitVoiceCorrection=/(?:^|[\s,;.!?])(?:actually|no\s+wait|wait\s+no|i\s+meant?|instead|on\s+second\s+thought)[\s,:;.!?]+(?=(?:i\s+(?:wanna|want\s+to|would\s+like\s+to|need\s+to)\s+(?:see|find|know|learn|look\s+at)|show\s+me|find\s+me|search\s+for|tell\s+me|photos?\s+of|pictures?\s+of|images?\s+of|(?:can|could|would)\s+(?:you|we)\s+(?:see|view|have|show)(?:\s+me)?)\b)/gi;
 function hudHudLatestVoiceIntent(raw){
- const original=latestSpokenTopic(hudHudVoiceApplySelectiveEdit(raw).slice(0,1800));
+ // Give complete replacement clauses to the existing parser before
+ // considering a fragment such as "I mean rivers".
+ const original=hudHudVoiceApplySelectiveEdit(raw).replace(/\s+/gu," ").trim().slice(0,1800);
  if(!original)return "";
  const matches=[...original.matchAll(explicitVoiceCorrection)];
  const last=matches.at(-1);
- if(!last||last.index===undefined)return original;
+ if(!last||last.index===undefined)return latestSpokenTopic(original);
  const earlier=original.slice(0,last.index);
- let newest=original.slice(last.index+last[0].length).trim();
+ let newest=latestSpokenTopic(original.slice(last.index+last[0].length));
  newest=newest.replace(/^i\s+wanna\s+/i,"I want to ");
  // Carry ONLY the visual mode forward when the user corrects the subject
  // in the SAME breath; do not carry the cat, old answer, or other private text.
