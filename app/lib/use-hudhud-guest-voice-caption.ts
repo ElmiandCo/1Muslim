@@ -1,4 +1,5 @@
 "use client";
+import {echoSegments} from "./hudhud-playback-echo";
 import {fusionIntent} from "./hudhud-fusion";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {hudHudSoundsLikeOwnVoice} from "./use-hudhud-barge-in";
@@ -119,12 +120,13 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
     setCaption(old=>({...old,visible:false}));
     callbacks.current.onQuestion(item.query,item.kind,item.topic);
    };
+   const isEcho=echoSegments();
    rec.onresult=event=>{
     if(!wanted.current||recognizer.current!==rec||document.hidden)return;
     const parts:string[]=[],finals:string[]=[];
     for(let i=0;i<event.results.length;i++){
      const part=event.results[i]?.[0]?.transcript?.trim();
-     if(!part)continue;
+     if(!part||isEcho(i,part,event.results[i].isFinal))continue;
      parts.push(part);
      if(event.results[i].isFinal)finals.push(part);
     }

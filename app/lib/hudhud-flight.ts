@@ -1,0 +1,170 @@
+/** CSS pixels and seconds. No React state, media commands or audio clock ownership. */
+export type Point={x:number;y:number};
+export type Box={left:number;right:number;top:number;bottom:number};
+type Sample=Point&{t:number};
+export type Space={
+ w:number;h:number;visible:Box;upper:Box;lower:Box;blocked:Box[];
+ photo:boolean;active:boolean;listening:boolean;energy:number;reduce:boolean;
+};
+const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(n,max));
+const approach=(a:number,b:number,rate:number,dt:number)=>b+(a-b)*Math.exp(-rate*dt);
+const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y);
+const zero=()=>({x:0,y:0});
+const fit=(p:Point,b:Box,r:number)=>({
+ x:clamp(p.x,Math.min((b.left+b.right)/2,b.left+r),Math.max((b.left+b.right)/2,b.right-r)),
+ y:clamp(p.y,Math.min((b.top+b.bottom)/2,b.top+r),Math.max((b.top+b.bottom)/2,b.bottom-r))
+});
+const clearance=(p:Point,b:Box)=>Math.hypot(Math.max(0,b.left-p.x,p.x-b.right),Math.max(0,b.top-p.y,p.y-b.bottom));
+
+/** Least-squares slope over the last 100 ms tolerates uneven pointer delivery.
+ * A pause at the end of a fast drag means the user placed the orb. */
+export function releaseVelocity(samples:Sample[]){
+ const end=samples[samples.length-1];
+ if(!end)return zero();
+ const recent=samples.filter(p=>p.t>=end.t-100);
+ if(recent.length<2||end.t-recent[0].t<8)return zero();
+ const mean=recent.reduce((sum,p)=>sum+p.t,0)/recent.length;
+ let x=0,y=0,d=0;
+ for(const p of recent){
+  const t=(p.t-mean)/1000;
+  x+=t*(p.x-end.x);y+=t*(p.y-end.y);d+=t*t;
+ }
+ const scale=Math.min(1,3800*d/(Math.hypot(x,y)||1))/d;
+ return {x:x*scale,y:y*scale};
+}
+
+export class HudHudFlight{
+ p:Point;v=zero();radius:number;
+ anchor:Point|null=null;
+ coast=0;elapsed=0;phase=0;recovery=2;
+ private hold:{offset:Point;start:Sample;last:Sample;drag:boolean;samples:Sample[]}|null=null;
+ private goal:Point;
+ private nextPlan=0;
+ private docking=false;
+ private oldWidth:number;private oldHeight:number;
+ constructor(space:Space,anchor:Point|null=null){
+  this.oldWidth=space.w;this.oldHeight=space.h;
+  this.anchor=anchor;
+  this.p=anchor?{x:anchor.x*space.w,y:anchor.y*space.h}:
+   {x:(space.upper.left+space.upper.right)/2,y:(space.upper.top+space.upper.bottom)/2};
+  this.goal=this.p;
+  this.radius=Math.min(46,Math.min(space.w,space.h)*.12);
+ }
+ get held(){return !!this.hold}
+ get dragging(){return !!this.hold?.drag}
+ invalidate(){this.nextPlan=0}
+ grab(s:Sample){
+  this.hold={offset:{x:this.p.x-s.x,y:this.p.y-s.y},start:s,last:s,drag:false,samples:[s]};
+  this.coast=0;this.recovery=2;this.v=zero();
+ }
+ move(s:Sample){
+  const h=this.hold;if(!h)return;
+  h.last=s;h.drag ||= distance(h.start,s)>6;
+  h.samples.push(s);
+  while(h.samples.length>2&&h.samples[1].t<s.t-120)h.samples.shift();
+ }
+ release(s:Sample,space:Space){
+  const h=this.hold;if(!h)return "cancel";
+  this.move(s);this.hold=null;this.invalidate();
+  if(!h.drag)return s.t-h.start.t<450?"tap":"hold";
+  const v=releaseVelocity(h.samples),speed=Math.hypot(v.x,v.y);
+  if(speed>=320&&!space.reduce){
+   this.v=v;this.coast=1+Math.min(1.45,(speed-320)/2200);this.recovery=0;
+   return "throw";
+  }
+  const dest=fit({x:s.x+h.offset.x,y:s.y+h.offset.y},space.visible,Math.max(23,this.radius));
+  this.anchor={x:dest.x/space.w,y:dest.y/space.h};
+  this.v=zero();
+  return "place";
+ }
+ cancel(){this.hold=null;this.v=zero();this.invalidate()}
+ private plan(s:Space){
+  const {upper,lower,visible,w,h}=s;
+  const cycle=s.reduce?0:Math.floor(this.elapsed/4);
+  const preferred=this.anchor&&{x:this.anchor.x*w,y:this.anchor.y*h};
+  const region=s.active||cycle%2===0?upper:lower;
+  this.docking=!preferred&&((s.photo&&region===upper)||cycle%3===2);
+  const r=Math.max(25,this.radius+7);
+  // Inspect photo edges, leaving the subject at the center clear. Recheck
+  // all four corners as well as interior points when controls or text move.
+  const target=preferred??(this.docking?
+   {x:cycle%2?region.left:region.right,y:cycle%4<2?region.top:region.bottom}:
+   {x:region.left+(.5+.28*Math.sin(this.phase*.71))*(region.right-region.left),
+    y:region.top+(.5+.24*Math.cos(this.phase*.89))*(region.bottom-region.top)});
+  let best=Infinity;
+  const consider=(candidate:Point)=>{
+   const p=fit(candidate,visible,r);
+   let cost=distance(p,target)+.12*distance(p,this.p);
+   for(const obstacle of s.blocked){
+    const gap=clearance(p,obstacle);
+    if(gap<r)cost+=2000+(r-gap)*15;
+   }
+   if(cost<best){best=cost;this.goal=p}
+  };
+  consider(preferred??fit(target,region,r));
+  for(const pane of [region,region===upper?lower:upper]){
+   if(pane.right-pane.left<2*r||pane.bottom-pane.top<2*r)continue;
+   for(const x of [0,.25,.5,.75,1])for(const y of [0,.33,.67,1]){
+    consider(fit({x:pane.left+x*(pane.right-pane.left),y:pane.top+y*(pane.bottom-pane.top)},pane,r));
+   }
+  }
+ }
+ step(dt:number,s:Space){
+  if(s.w!==this.oldWidth||s.h!==this.oldHeight){
+   this.p={x:this.p.x*s.w/this.oldWidth,y:this.p.y*s.h/this.oldHeight};
+   this.oldWidth=s.w;this.oldHeight=s.h;this.invalidate();
+  }
+  if(s.reduce){this.coast=0;this.v=zero()}
+  if(this.elapsed>=this.nextPlan&&!this.held){
+   this.plan(s);this.nextPlan=this.elapsed+.15;
+  }
+  // Fixed upper bound on integration steps keeps damping and rebounds stable
+  // across 30/60/120 Hz displays. Ignore elapsed background-tab time.
+  let left=Math.min(.1,Math.max(0,dt));
+  while(left>1e-8){
+   const t=Math.min(1/120,left);left-=t;
+   this.elapsed+=t;
+   if(!s.reduce)this.phase+=t*(1.22+s.energy*.72);
+   const unit=Math.min(s.w,s.h);
+   const base=clamp(unit*.107,26,49);
+   const normal=(s.photo||this.docking?base*.74:base)+s.energy*base*.37;
+   const wanted=this.held?Math.min(20,base*.6):normal+(s.reduce?0:2*Math.sin(this.phase*.9));
+   this.radius=Math.min(unit*.23,approach(this.radius,wanted,this.held?15:5,t));
+   const edge=this.radius+3;
+   if(this.hold){
+    const {last,offset,drag}=this.hold;
+    if(drag){
+     const dest=fit({x:last.x+offset.x,y:last.y+offset.y},s.visible,edge);
+     this.p.x=approach(this.p.x,dest.x,90,t);
+     this.p.y=approach(this.p.y,dest.y,90,t);
+    }
+    continue;
+   }
+   if(this.coast>0){
+    this.coast=Math.max(0,this.coast-t);
+    this.v.x*=Math.exp(-1.04*t);this.v.y*=Math.exp(-1.04*t);
+   }else{
+    this.recovery+=t;
+    const blend=1-Math.exp(-this.recovery*4);
+    const drift=s.reduce?0:this.anchor?1.5:this.docking?3:7;
+    const aim=fit({x:this.goal.x+drift*Math.sin(this.phase*1.35),
+     y:this.goal.y+drift*(s.listening?1.2:.8)*Math.sin(this.phase*2.1)-s.energy*drift},s.visible,edge);
+    const speed=Math.min(1,185/Math.max(1,distance(aim,this.p)*2.25));
+    const rate=s.reduce?24:5*blend;
+    for(const k of ["x","y"] as const){
+     if(s.reduce)this.p[k]=approach(this.p[k],aim[k],rate,t);
+     else this.v[k]=approach(this.v[k],(aim[k]-this.p[k])*2.25*speed,rate,t);
+    }
+   }
+   for(const k of ["x","y"] as const){
+    const max=(k==="x"?s.w:s.h)-edge;
+    this.p[k]+=this.v[k]*t;
+    if(this.p[k]<edge||this.p[k]>max){
+     const sign=this.p[k]<edge?1:-1;
+     this.p[k]=clamp(this.p[k],edge,max);
+     if(this.v[k]*sign<0)this.v[k]*=this.coast>0?-.82:0;
+    }
+   }
+  }
+ }
+}

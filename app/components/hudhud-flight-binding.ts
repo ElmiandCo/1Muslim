@@ -1,0 +1,119 @@
+import {HudHudFlight,type Box,type Point,type Space} from "../lib/hudhud-flight";
+
+const key="1muslim:hudhud:placement:1";
+function placement():Point|null{
+ try{
+  const p=JSON.parse(sessionStorage.getItem(key)||"null");
+  if(p&&[p.x,p.y].every(n=>Number.isFinite(n)&&n>=0&&n<=1))return p;
+ }catch{/* Private storage may be unavailable. */}
+ return null;
+}
+
+/** Only the circular hit target captures a pointer. All other touches continue
+ * to reach the existing scroll, pane, mic, shopping and reader handlers. */
+export function bindHudHudFlight(layer:HTMLElement){
+ const plane=layer.parentElement!,root=plane.parentElement!;
+ const handle=root.querySelector<HTMLButtonElement>(".hhOrbHandle")!;
+ const upper=root.querySelector<HTMLElement>(".shcStableRoot")!;
+ const lower=root.querySelector<HTMLElement>(".shcRestoredCommandDock")!;
+ if(!handle||!upper||!lower)return;
+ const reduce=matchMedia("(prefers-reduced-motion: reduce)");
+ let dirty=true,nextRead=0,pointer:number|null=null;
+ const mark=()=>{dirty=true};
+ const observer=new ResizeObserver(mark);
+ for(const node of [plane,upper,lower])observer.observe(node);
+ window.addEventListener("scroll",mark,true);
+ window.visualViewport?.addEventListener("resize",mark);
+ window.visualViewport?.addEventListener("scroll",mark);
+ function measure():Space{
+  const b=plane.getBoundingClientRect(),w=Math.max(1,b.width),h=Math.max(1,b.height);
+  const rect=(node:Element):Box=>{
+   const a=node.getBoundingClientRect();
+   return {left:a.left-b.left,right:a.right-b.left,top:a.top-b.top,bottom:a.bottom-b.top};
+  };
+  const top=rect(upper),bottom=rect(lower),photo=layer.dataset.orbOnly!=="true";
+  const blocked:Box[]=[];
+  const selector="button:not(.hhOrbHandle),input,textarea,a,.shcEditorialLine,.hhCaptionSky .shcSpokenLine,.shcTapHereToTalk,.shcVisualConfirmation,.shcNumberedBeatWords,.shcMessengerComposer,.shcSpeechShelf,.shcFreeLimitUpgrade,.shcTierChooser";
+  for(const el of root.querySelectorAll(selector)){
+   if(el.closest('[aria-hidden=true]:not(.hhCaptionSky),.hhTransport[data-visible=false]')&&!el.closest(".hhCaptionSky"))continue;
+   const a=rect(el);
+   if(a.right<=a.left||a.bottom<=a.top||a.right<=0||a.bottom<=0||a.left>=w||a.top>=h)continue;
+   if((a.right-a.left)*(a.bottom-a.top)>.34*w*h)continue;
+   if(getComputedStyle(el).visibility!=="hidden")blocked.push(a);
+  }
+  if(photo){
+   const dx=(top.right-top.left)*.19,dy=(top.bottom-top.top)*.18;
+   blocked.push({left:top.left+dx,right:top.right-dx,top:top.top+dy,bottom:top.bottom-dy});
+  }
+  // The gap is traversable but must never be a resting place.
+  const wide=bottom.left>=top.right-1;
+  blocked.push(wide?{left:top.right,right:bottom.left,top:0,bottom:h}:
+   {top:top.bottom,bottom:bottom.top,left:0,right:w});
+  const vp=window.visualViewport;
+  const x=(vp?.offsetLeft??0)-b.left,y=(vp?.offsetTop??0)-b.top;
+  let visible={left:Math.max(0,x),right:Math.min(w,x+(vp?.width??innerWidth)),
+   top:Math.max(0,y),bottom:Math.min(h,y+(vp?.height??innerHeight))};
+  if(visible.bottom-visible.top<60||visible.right-visible.left<60)visible={left:0,right:w,top:0,bottom:h};
+  return {w,h,visible,upper:top,lower:bottom,blocked,photo,active:false,listening:false,energy:0,reduce:reduce.matches};
+ }
+ let space=measure();
+ const flight=new HudHudFlight(space,placement());
+ const sample=(e:PointerEvent)=>{
+  const b=plane.getBoundingClientRect();
+  return {x:e.clientX-b.left,y:e.clientY-b.top,t:e.timeStamp};
+ };
+ function down(e:PointerEvent){
+  if(pointer!==null||!e.isPrimary||e.button!==0)return;
+  e.stopPropagation();
+  handle.setPointerCapture(e.pointerId);pointer=e.pointerId;
+  flight.grab(sample(e));handle.dataset.held="true";
+ }
+ function move(e:PointerEvent){
+  if(e.pointerId!==pointer)return;
+  e.stopPropagation();
+  for(const point of e.getCoalescedEvents?.()??[])flight.move(sample(point));
+  flight.move(sample(e));
+ }
+ function finish(e:PointerEvent){
+  if(e.pointerId!==pointer)return;
+  e.stopPropagation();pointer=null;delete handle.dataset.held;
+  if(e.type!=="pointerup"){flight.cancel();return}
+  const kind=flight.release(sample(e),space);
+  if(kind==="place"){
+   try{sessionStorage.setItem(key,JSON.stringify(flight.anchor))}catch{/* in-memory preference remains */}
+  }
+  if(kind==="tap")handle.click();
+ }
+ // Accept the synthetic tap above and keyboard/assistive clicks. Discard the
+ // browser's compatibility click after a drag, regardless of its duration.
+ function click(e:MouseEvent){if(e.detail>0){e.preventDefault();e.stopImmediatePropagation()}}
+ handle.addEventListener("pointerdown",down);
+ handle.addEventListener("pointermove",move);
+ handle.addEventListener("pointerup",finish);
+ handle.addEventListener("pointercancel",finish);
+ handle.addEventListener("lostpointercapture",finish);
+ handle.addEventListener("click",click);
+ return {
+  tick(now:number,elapsed:number,energy:number,listening:boolean,active:boolean){
+   if(dirty||now>=nextRead){
+    space=measure();nextRead=now+160;dirty=false;flight.invalidate();
+   }
+   space.listening=listening;space.active=active;space.energy=energy;space.reduce=reduce.matches;
+   flight.step(elapsed/1000,space);
+   const {x,y}=flight.p,r=flight.radius;
+   const size=r/(.335*Math.min(space.w,space.h));
+   layer.style.transform="translate3d("+(x-space.w/2)+"px,"+(y-space.h/2)+"px,0) scale("+size+")";
+   const d=Math.max(44,2*r);
+   handle.style.transform="translate3d("+(x-d/2)+"px,"+(y-d/2)+"px,0)";
+   handle.style.width=handle.style.height=d+"px";
+  },
+  dispose(){
+   observer.disconnect();window.removeEventListener("scroll",mark,true);
+   window.visualViewport?.removeEventListener("resize",mark);
+   window.visualViewport?.removeEventListener("scroll",mark);
+   handle.removeEventListener("pointerdown",down);handle.removeEventListener("pointermove",move);
+   handle.removeEventListener("pointerup",finish);handle.removeEventListener("pointercancel",finish);
+   handle.removeEventListener("lostpointercapture",finish);handle.removeEventListener("click",click);
+  }
+ };
+}

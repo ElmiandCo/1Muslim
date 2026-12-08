@@ -138,3 +138,54 @@ body:has(.hhPanes[data-full]){overflow:hidden}
  .hhPanes>.shcTierChooser,.hhPanes>.shcTierChooser button{animation:none!important}
 }
 }
+
+@layer homePanes {
+ .hhPanes>.hhOrbHandle{
+  position:absolute;left:0;top:0;z-index:5;display:block;appearance:none;
+  margin:0;padding:0;border:0;border-radius:50%;width:0;height:0;
+  background:transparent;box-shadow:none;pointer-events:auto;touch-action:none;
+  cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent;will-change:transform;
+ }
+ .hhOrbHandle[data-held=true]{cursor:grabbing}
+ .hhOrbHandle:focus-visible{outline:2px solid #647bd8;outline-offset:2px}
+ .hhPanes[data-floating-speech=true] .shcCinemaStage{visibility:hidden!important}
+ .hhPanes[data-floating-speech=true] .shcCinemaStage *{visibility:hidden!important}
+ .hhPanes:has(.shcIntentCanvas)>.shcRestoredCommandDock{z-index:4!important}
+ .hhCaptionSky{
+  position:absolute;grid-column:1;grid-row:3;inset:0;container-type:size;
+  overflow:clip;pointer-events:none;z-index:5;user-select:none;
+  --departure:clamp(67px,15%,115px);
+ }
+ @media(orientation:portrait){
+  .hhPanes:not([data-focus-pane])>.hhCaptionSky[data-through=true]{
+   grid-row:1/4;--departure:clamp(67px,7.5%,115px);
+  }
+ }
+ @media(orientation:landscape){.hhCaptionSky{grid-column:3;grid-row:1}}
+ .hhPanes[data-focus-pane=top]>.hhCaptionSky{display:none}
+ .hhCaptionSky>.shcSpokenLine{
+  display:block;position:absolute;bottom:var(--departure);left:4px;right:4px;
+  box-sizing:border-box;padding:0 9px;margin:0;
+  font:740 clamp(25px,6.4vw,48px)/.9075 ui-sans-serif,system-ui,-apple-system,sans-serif;
+  letter-spacing:-.035em;color:#181c1b;text-align:center;
+  overflow-wrap:anywhere;white-space:normal;text-wrap:balance;
+  animation:hhPhraseRise 4s cubic-bezier(.28,.23,.64,.75) var(--shc-line-delay,0ms) both,
+   hhPhraseLight 4s linear var(--shc-line-delay,0ms) both;
+  will-change:opacity,transform;
+ }
+ .hhCaptionSky[data-paused=true]>.shcSpokenLine{animation-play-state:paused}
+ .hhCaptionSky .shcSpokenLineWord{font:inherit;letter-spacing:inherit;transition:opacity .18s}
+ .hhCaptionSky .shcSpokenLineWord[data-spoken=false]{opacity:0;visibility:hidden}
+ .hhPanes[data-night=true] .hhCaptionSky>.shcSpokenLine{color:#f3f6ff}
+ @keyframes hhPhraseRise{
+  from{transform:translate3d(0,16px,0)}
+  to{transform:translate3d(0,calc(var(--departure) - 100cqh - 8px),0)}
+ }
+ @keyframes hhPhraseLight{0%{opacity:0}7%{opacity:.68}21%{opacity:1}40%{opacity:.94}75%{opacity:.37}100%{opacity:0}}
+ @media(prefers-reduced-motion:reduce),(update:slow){
+  .hhCaptionSky{display:flex;flex-direction:column;justify-content:flex-end;gap:5.25px;padding-bottom:var(--departure)}
+  .hhCaptionSky>.shcSpokenLine{position:relative;inset:auto;animation:none;will-change:auto}
+ }
+ @media(forced-colors:active){.hhCaptionSky>.shcSpokenLine{color:CanvasText}}
+}

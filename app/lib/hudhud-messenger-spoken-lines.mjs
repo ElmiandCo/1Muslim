@@ -45,7 +45,8 @@ export function hudHudMessengerSpokenLines(
   if(born===undefined){
    // If the TTS cursor jumped ahead on one callback, stage already-spoken
    // lines farther up instead of stacking every newly discovered line at y=0.
-   born=now-(latest-i)*1100;
+   const spacing=lifetimeMs===4000?825:1100;
+   born=now-(latest-i)*spacing;
    firstSeen.set(key,born);
   }
   const ageMs=Math.max(0,now-born);

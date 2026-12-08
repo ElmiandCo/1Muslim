@@ -1,4 +1,5 @@
 "use client";
+import {playbackGuard} from "./hudhud-playback-echo";
 
 /** HudHud owns one audible reply at a time. Recognition is suspended by the
  * caller before playback; this player never opens a microphone.
@@ -87,7 +88,9 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
   }catch{/* Some browsers do not expose a usable AudioContext. */}
  }
 
+ let endOutput:(()=>void)|undefined;
  function stop(){
+  endOutput?.();endOutput=undefined;
   cancelVoiceFade();
   stopSpectrum();
   playbackPaused=false;
@@ -348,6 +351,11 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
   stop();
   const turn=epoch;
   if(!text.trim())return false;
+  const audible=()=>{
+   if(epoch!==turn||endOutput)return;
+   endOutput=playbackGuard.begin(text);
+   onStart?.();
+  };
   try{
    // A primed context continues to work after the initiating gesture expires.
    if(context){
@@ -355,12 +363,12 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
      await Promise.race([context.resume().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,250))]);
     }
     if(context.state==="running"){
-     const result=await playStream(text,turn,onStart,events);
+     const result=await playStream(text,turn,audible,events);
      if(result.played)return true;
      if(result.started||epoch!==turn)return false; // Do not repeat partial speech.
     }
    }
-   return epoch===turn?await playMp3(text,turn,onStart,events):false;
+   return epoch===turn?await playMp3(text,turn,audible,events):false;
   }catch{return false}
   finally{if(epoch===turn)stop()}
  }
