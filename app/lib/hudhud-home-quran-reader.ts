@@ -117,3 +117,19 @@ export function homeQuranTouchStep(origin:{x:number;y:number},next:{x:number;y:n
  if(![dx,dy].every(Number.isFinite)||Math.max(Math.abs(dx),Math.abs(dy))<=4)return null;
  return {anchor:next,delta:isHomeQuranBrowseGesture(dx,dy,4)?-dy:0};
 }
+
+/** Reveal only an actual source word that falls outside the reading viewport.
+ * Use the minimum bounded scroll movement, never fight elastic overscroll,
+ * and avoid jitter when a large or partially clipped word is already visible. */
+export function homeQuranRevealOffset(scrollTop:number,scrollHeight:number,clientHeight:number,viewportTop:number,markTop:number,markBottom:number):number|null{
+ const current=homeQuranScrollOffset(scrollTop,scrollHeight,clientHeight);
+ if(current===null||current!==scrollTop||![viewportTop,markTop,markBottom].every(Number.isFinite)||markBottom<=markTop)return null;
+ const viewportBottom=viewportTop+clientHeight;
+ let delta=0;
+ if(markBottom-markTop>=clientHeight){
+  if(markBottom<=viewportTop||markTop>=viewportBottom)delta=markTop-viewportTop;
+ }else if(markTop<viewportTop)delta=markTop-viewportTop;
+ else if(markBottom>viewportBottom)delta=markBottom-viewportBottom;
+ const target=homeQuranScrollOffset(current+delta,scrollHeight,clientHeight);
+ return target!==null&&Math.abs(target-current)>=1?target:null;
+}

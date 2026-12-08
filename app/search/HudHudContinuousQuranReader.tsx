@@ -3,7 +3,7 @@ import {memo,useCallback,useEffect,useLayoutEffect,useRef,useState} from "react"
 import Link from "next/link";
 import {parseQuranVerseKey,type HomeQuranNarrationState} from "../lib/quran-verse-navigation";
 import {HUDHUD_CHAPTER_ATTRIBUTION} from "../lib/hudhud-quran-chapter";
-import {homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,homeQuranTouchStep,canHomeQuranBrowse,homeQuranScrollOffset,homeQuranScrollEvent,homeQuranSourceHighlight,homeQuranLayoutChanged,parseHomeQuranChapter,type HomeQuranChapter,type HomeQuranSourceBoundary,type HomeQuranLayout} from "../lib/hudhud-home-quran-reader";
+import {homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,homeQuranTouchStep,canHomeQuranBrowse,homeQuranScrollOffset,homeQuranScrollEvent,homeQuranRevealOffset,homeQuranSourceHighlight,homeQuranLayoutChanged,parseHomeQuranChapter,type HomeQuranChapter,type HomeQuranSourceBoundary,type HomeQuranLayout} from "../lib/hudhud-home-quran-reader";
 
 type Props={
  narration:HomeQuranNarrationState;
@@ -31,7 +31,7 @@ const QuranVerseRow=memo(function QuranVerseRow({verse,last,narration,sourceBoun
  const rowRef=useCallback((node:HTMLElement|null)=>{register(verse.key,node)},[register,verse.key]);
  function sourceText(language:"ar"|"en"){
   const range=narration?homeQuranSourceHighlight(narration,verse,language,sourceBoundary):null;
-  return range?<>{range[0]}<mark style={{color:"inherit",background:"color-mix(in srgb, #50b985 25%, transparent)",borderRadius:3}}>{range[1]}</mark>{range[2]}</>:language==="ar"?verse.arabic:verse.english;
+  return range?<>{range[0]}<mark data-hudhud-source-word="true" style={{color:"inherit",background:"color-mix(in srgb, #50b985 25%, transparent)",borderRadius:3}}>{range[1]}</mark>{range[2]}</>:language==="ar"?verse.arabic:verse.english;
  }
  return <article ref={rowRef} aria-current={narration?"true":undefined}
   style={{boxSizing:"border-box",minHeight:last?"100%":undefined,borderBottom:!last?"1px solid color-mix(in srgb, currentColor 18%, transparent)":undefined,paddingBlock:"10px"}}>
@@ -128,6 +128,26 @@ export default function HudHudContinuousQuranReader(props:Props){
   if(active&&active!==first)observer.observe(active);
   return ()=>observer.disconnect();
  },[data,narration.visibleKey,narration.phase,narration.token,alignVisibleVerse]);
+
+ // A real, verified word boundary can occur below the fold in a long ayah.
+ // Follow the rendered mark only during narration, not a recap or manual
+ // pause. Record the actual programmatic offset so its scroll event cannot
+ // be mistaken for the user browsing. No audio clock or guessed word index.
+ useLayoutEffect(()=>{
+  const box=viewport.current,row=nodes.current.get(narration.visibleKey);
+  if(!data||!box||!row||!sourceBoundary||narration.phase!=="playing"||
+     narration.recap||pauseRequestedFor.current===narration.token)return;
+  const mark=row.querySelector<HTMLElement>("[data-hudhud-source-word]");
+  if(!mark)return;
+  const rect=mark.getBoundingClientRect();
+  const top=box.getBoundingClientRect().top+box.clientTop;
+  const target=homeQuranRevealOffset(box.scrollTop,box.scrollHeight,box.clientHeight,top,rect.top,rect.bottom);
+  if(target===null)return;
+  box.scrollTop=target;
+  expectedScroll.current=homeQuranScrollOffset(box.scrollTop,box.scrollHeight,box.clientHeight);
+  lastScroll.current=expectedScroll.current;
+  layout.current=measureLayout(box);
+ },[data,narration.visibleKey,narration.phase,narration.token,narration.sentence,narration.word,narration.recap,sourceBoundary]);
 
  // A manual gesture cancels suppression before the browser moves the viewport.
  // Keyboard/assistive/scrollbar scrolling is also handled by onScroll.

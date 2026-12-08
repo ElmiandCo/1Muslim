@@ -368,7 +368,7 @@ test("Explicit Arabic named surahs support both word orders without guessing ver
 
 
 // Continuous-reader boundary regression. All text below is synthetic, not scripture.
-import {parseHomeQuranChapter,homeQuranVisibleKey,homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,homeQuranTouchStep,canHomeQuranBrowse,homeQuranScrollOffset,homeQuranScrollEvent,homeQuranSourceHighlight,homeQuranLayoutChanged} from "../app/lib/hudhud-home-quran-reader.ts";
+import {parseHomeQuranChapter,homeQuranVisibleKey,homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,homeQuranTouchStep,canHomeQuranBrowse,homeQuranScrollOffset,homeQuranScrollEvent,homeQuranRevealOffset,homeQuranSourceHighlight,homeQuranLayoutChanged} from "../app/lib/hudhud-home-quran-reader.ts";
 import {HUDHUD_CHAPTER_ATTRIBUTION as readerCredit} from "../app/lib/hudhud-quran-chapter.ts";
 test("Home continuous reader accepts complete ordered same-surah rows and rejects stale/mixed data",()=>{
  for(const [i,count] of QURAN_VERSE_COUNTS.entries()){
@@ -558,4 +558,21 @@ test("Touch direction reverses at chapter edges without waiting to cross the ini
  assert.equal(homeQuranTouchStep(origin,{x:NaN,y:200}),null);
  const reader=read("app/search/HudHudContinuousQuranReader.tsx");
  assert.ok(reader.includes("touchOrigin.current=step.anchor"));
+});
+
+
+test("Long ayahs follow only actual source word marks with minimal bounded scrolling",()=>{
+ const cases=[[[100,1000,200,20,30,60],null],[[100,1000,200,20,205,245],125],[[100,1000,200,20,0,15],80],[[100,1000,200,20,10,250],null],[[100,1000,200,20,400,700],480],[[800,1000,200,20,210,250],null],[[5,1000,200,20,0,15],0],[[-5,1000,200,20,300,320],null],[[805,1000,200,20,0,10],null],[[100,1000,200,20,30,29],null],[[100,1000,200,20,215,220.5],null],[[100,1000,0,20,300,320],null]];
+ for(const [args,expected] of cases)assert.equal(homeQuranRevealOffset(...args),expected,JSON.stringify(args));
+ assert.equal(homeQuranRevealOffset(100,1000,200,20,NaN,250),null);
+ const reader=read("app/search/HudHudContinuousQuranReader.tsx");
+ assert.ok(reader.includes('data-hudhud-source-word="true"'));
+ assert.ok(reader.includes('row.querySelector<HTMLElement>("[data-hudhud-source-word]")'));
+ assert.ok(reader.includes('narration.phase!=="playing"||'));
+ assert.ok(reader.includes('narration.recap||pauseRequestedFor.current===narration.token)return;'));
+ assert.ok(reader.includes('const target=homeQuranRevealOffset(box.scrollTop,box.scrollHeight,box.clientHeight,top,rect.top,rect.bottom)'));
+ assert.ok(reader.includes('lastScroll.current=expectedScroll.current;'));
+ assert.equal(homeQuranScrollEvent(100,125,125),"programmatic");
+ assert.equal(homeQuranScrollEvent(125,null,125),"unchanged");
+ assert.equal(homeQuranScrollEvent(125,null,126),"browse");
 });
