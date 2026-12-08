@@ -58,3 +58,8 @@ test("both Home owners keep mic permission separate, hold unfinished speech loca
  assert.match(cueSource,/setReady\(true\),2000/);
  assert.doesNotMatch(cueSource,/getUserMedia|startRecognition|ensureListening/);
 });
+test("an early speaker gesture prevents the old travel timer from reopening its prompt",()=>{
+ const member=readFileSync(new URL("../app/search/SearchMemberHome.tsx",import.meta.url),"utf8");
+ assert.match(member,/soundIntroGate.current&&\s*setAudioIntroPhase\("ready"\)/);
+ assert.match(member,/onBoundary:startupGreeting\?index=>/);
+});

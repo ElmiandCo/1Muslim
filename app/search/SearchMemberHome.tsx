@@ -425,7 +425,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   soundIntroGate.current=true;
   setAudioIntroPhase(reduced()?"ready":"travel");
   if(reduced())return;
-  const timer=window.setTimeout(()=>setAudioIntroPhase("ready"),SEARCH_HOME_AUDIO_MOTION.travelMs);
+  // The user can accept sound on the orb before the speaker finishes moving.
+  const timer=window.setTimeout(()=>soundIntroGate.current&&
+   setAudioIntroPhase("ready"),SEARCH_HOME_AUDIO_MOTION.travelMs);
   return()=>window.clearTimeout(timer);
  },[member?.id]);
 
@@ -611,7 +613,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   const words=text.trim().slice(0,1800);
   speechActive.current=true;setSpeechPending(true);setSpeaking(false);setVoiceNeedsTap(false);setSpokenChars(0);
   const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
-  void player.play(words,()=>{if(epoch!==audioEpoch.current)return;setSpeechPending(false);setSpeaking(true)},onProgress?{onProgress}:undefined).then(played=>{
+  void player.play(words,()=>{if(epoch!==audioEpoch.current)return;setSpeechPending(false);setSpeaking(true)},onProgress?{onProgress,onBoundary:startupGreeting?index=>{
+   if(epoch===audioEpoch.current)setWelcomeChars(index);
+  }:undefined}:undefined).then(played=>{
    if(epoch!==audioEpoch.current)return;
    if(startupGreeting)endHudHudGreeting(greetingGuard.current);
    if(voiceYieldingRef.current){speechActive.current=false;setSpeaking(false);setSpeechPending(false);return}
