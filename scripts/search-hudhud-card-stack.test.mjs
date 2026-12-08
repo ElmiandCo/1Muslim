@@ -75,7 +75,9 @@ test("three current membership options render in the real Search Home paired-car
  assert.match(card,/MEMBERSHIPS\.map\(\(tier,index\)=>/);
  assert.match(card,/aria-pressed=\{index===selectedPlan\}/);
  assert.match(card,/setSelectedPlan\(index\)/);
- assert.match(card,/!isAnswerMode&&\(directionMode\?<nav className="shcTierChooser shcDirectionActions"/); // Tiers survive on ordinary Home; directions temporarily take their slot.
+ assert.match(card,/!isAnswerMode&&!directionMode&&!dockedCommand&&tiers/);
+ assert.match(card,/showPrices&&tiers/);
+ assert.doesNotMatch(card,/shcDirectionActions/);
  assert.match(card,/data-membership=\{isAnswerMode\?"none":plan\.id\}/);
  assert.ok(style.includes(".shcTierChooser{"));
  assert.ok(style.includes(".shcMemberRate{"));

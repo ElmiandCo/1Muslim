@@ -23,6 +23,14 @@ export default function HudHudVoiceRibbon({speaking,listening,paused}:Props){
  useLayoutEffect(()=>{
   const el=root.current;
   if(!el)return;
+  const panes=el.closest<HTMLElement>(".hhPanes");
+  let lastSpeech=-Infinity;
+  const paintSound=(energy:number,present:boolean)=>{
+   if(!panes)return;
+   const value=energy.toFixed(3);
+   if(panes.style.getPropertyValue("--hh-amplitude")!==value)panes.style.setProperty("--hh-amplitude",value);
+   if(panes.dataset.voicePresent!==String(present))panes.dataset.voicePresent=String(present);
+  };
   const paths=el.querySelectorAll("path");
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
   const motion=state.current;
@@ -37,7 +45,7 @@ export default function HudHudVoiceRibbon({speaking,listening,paused}:Props){
    context=null;samples.fill(0);
   };
   const close=()=>{
-   ended=true;cancelAnimationFrame(frame);release();
+   ended=true;cancelAnimationFrame(frame);release();paintSound(0,false);
    document.removeEventListener("visibilitychange",hide);
   };
   const hide=()=>{if(document.hidden){close();motion.progress=motion.level=0;el.dataset.active="false"}};
@@ -67,13 +75,16 @@ export default function HudHudVoiceRibbon({speaking,listening,paused}:Props){
    // Stop work entirely while off. No speechStart/word-count fallback:
    // old speech events and unmeasured TTS cannot create waveform energy.
    if(!listening&&!motion.progress&&!narrating&&motion.level<.008){
-    motion.level=0;el.style.setProperty("--hvr-energy","0.000");el.dataset.active="false";return;
+    paintSound(0,false);motion.level=0;el.style.setProperty("--hvr-energy","0.000");el.dataset.active="false";return;
    }
    if(analyser)analyser.getFloatTimeDomainData(samples);
    const target=listening&&analyser?soundEnergy(samples):
     narrating?measuredOutput(output.current.value,performance.now()-output.current.at):0;
    motion.level=followEnergy(motion.level,target,elapsed);
    const energy=motion.level<.008?0:motion.level;
+   // One binary gate for all ring strokes, one continuous envelope for the border.
+   if(target>.015)lastSpeech=now;
+   paintSound(energy,now-lastSpeech<42);
    const outputWave=!listening&&(motion.progress===0||target>0);
    const visible=energy>0||motion.progress>0;
    el.dataset.active=String(visible);

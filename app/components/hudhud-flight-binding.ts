@@ -45,6 +45,15 @@ export function bindHudHudFlight(layer:HTMLElement){
    if((a.right-a.left)*(a.bottom-a.top)>.34*w*h)continue;
    if(getComputedStyle(el).visibility!=="hidden")blocked.push(a);
   }
+  const words=root.querySelectorAll(".hhCaptionSky .shcSpokenLineWord[data-spoken=true],.shcIntentEditorial .shcEditorialWord,.hhLivingQuery .hhWordChange>span");
+  let focus:Box|undefined;
+  for(let i=words.length-1;i>=0;i--){
+   const word=words[i],line=word.parentElement;
+   if(!line||Number(getComputedStyle(line).opacity)<.2)continue;
+   const box=rect(word);
+   if(box.right<=box.left||box.top<bottom.top||box.bottom>bottom.bottom)continue;
+   focus=box;blocked.push(box);break;
+  }
   if(photo){
    const dx=(top.right-top.left)*.19,dy=(top.bottom-top.top)*.18;
    blocked.push({left:top.left+dx,right:top.right-dx,top:top.top+dy,bottom:top.bottom-dy});
@@ -58,7 +67,7 @@ export function bindHudHudFlight(layer:HTMLElement){
   let visible={left:Math.max(0,x),right:Math.min(w,x+(vp?.width??innerWidth)),
    top:Math.max(0,y),bottom:Math.min(h,y+(vp?.height??innerHeight))};
   if(visible.bottom-visible.top<60||visible.right-visible.left<60)visible={left:0,right:w,top:0,bottom:h};
-  return {w,h,visible,upper:top,lower:bottom,blocked,photo,active:false,listening:false,energy:0,reduce:reduce.matches};
+  return {w,h,visible,upper:top,lower:bottom,blocked,focus,photo,active:false,listening:false,energy:0,reduce:reduce.matches};
  }
  let space=measure();
  const flight=new HudHudFlight(space,placement());

@@ -466,6 +466,7 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
   <SearchHudHudCardStack line={line} freeLimitReached={freeLimitReached} privateConversation={isPersonalChat} question={!isPersonalChat&&(line||thinking||error)?visualQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
     readerSession={"guest-"+requestId+"-"+(activeVoice?.id??0)}
     readerVoice={()=>player.current||(player.current=createHudHudAiVoicePlayer())}
+    actionQuery={activeQuestion} rawSpeech={activeVoice||dictation.caption.visible?dictation.rawTranscript.current:""}
     speaking={speaking} preparing={thinking} playbackPaused={paused}
     listening={dictation.active} liveTranscript={dictation.caption.visible?dictation.caption.text:""} heardText={activeVoice?.text||""} introPermissionReady={dictation.permissionResolved}
     liveSecondWait={dictation.caption.secondWait}

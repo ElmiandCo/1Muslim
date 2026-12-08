@@ -3,7 +3,7 @@ export type Point={x:number;y:number};
 export type Box={left:number;right:number;top:number;bottom:number};
 type Sample=Point&{t:number};
 export type Space={
- w:number;h:number;visible:Box;upper:Box;lower:Box;blocked:Box[];
+ w:number;h:number;focus?:Box;visible:Box;upper:Box;lower:Box;blocked:Box[];
  photo:boolean;active:boolean;listening:boolean;energy:number;reduce:boolean;
 };
 const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(n,max));
@@ -48,7 +48,7 @@ export class HudHudFlight{
   this.p=anchor?{x:anchor.x*space.w,y:anchor.y*space.h}:
    {x:(space.upper.left+space.upper.right)/2,y:(space.upper.top+space.upper.bottom)/2};
   this.goal=this.p;
-  this.radius=Math.min(46,Math.min(space.w,space.h)*.12);
+  this.radius=clamp(Math.min(space.w,space.h)*.074,22,34);
  }
  get held(){return !!this.hold}
  get dragging(){return !!this.hold?.drag}
@@ -83,12 +83,16 @@ export class HudHudFlight{
   const {upper,lower,visible,w,h}=s;
   const cycle=s.reduce?0:Math.floor(this.elapsed/4);
   const preferred=this.anchor&&{x:this.anchor.x*w,y:this.anchor.y*h};
-  const region=s.active||cycle%2===0?upper:lower;
+  // Visit the last spoken word on alternate legs. Move beside the line,
+  // leaving the live captions above the flight layer throughout the approach.
+  const focus=!s.reduce&&cycle%2===1&&!preferred?s.focus:undefined;
+  const region=focus?lower:s.active||cycle%2===0?upper:lower;
   this.docking=!preferred&&((s.photo&&region===upper)||cycle%3===2);
   const r=Math.max(25,this.radius+7);
   // Inspect photo edges, leaving the subject at the center clear. Recheck
   // all four corners as well as interior points when controls or text move.
-  const target=preferred??(this.docking?
+  const near=focus?{x:(focus.left+focus.right)/2,y:focus.top-r-13}:null;
+  const target=preferred??near??(this.docking?
    {x:cycle%2?region.left:region.right,y:cycle%4<2?region.top:region.bottom}:
    {x:region.left+(.5+.28*Math.sin(this.phase*.71))*(region.right-region.left),
     y:region.top+(.5+.24*Math.cos(this.phase*.89))*(region.bottom-region.top)});
@@ -103,6 +107,10 @@ export class HudHudFlight{
    if(cost<best){best=cost;this.goal=p}
   };
   consider(preferred??fit(target,region,r));
+  if(focus&&near){
+   consider(fit({x:near.x,y:focus.bottom+r+13},lower,r));
+   for(const x of [focus.left-r-12,focus.right+r+12])consider(fit({x,y:(focus.top+focus.bottom)/2},lower,r));
+  }
   for(const pane of [region,region===upper?lower:upper]){
    if(pane.right-pane.left<2*r||pane.bottom-pane.top<2*r)continue;
    for(const x of [0,.25,.5,.75,1])for(const y of [0,.33,.67,1]){
@@ -139,17 +147,18 @@ export class HudHudFlight{
    dest=candidates.find(p=>p.y>area.top+r&&p.x>area.left+r&&s.blocked.every(box=>clearance(p,box)>r+3))??dest;
   }
   leg.time+=Math.min(.1,dt);
-  const t=s.reduce?1:Math.min(1,leg.time/(large?.52:.67));
+  const exitSeconds=2;
+  const t=s.reduce?1:Math.min(1,(leg.time-exitSeconds-.05)/.55);
   const ease=(u:number)=>u*u*(3-2*u);
   const mix=(x:number,y:number,u:number)=>x+(y-x)*u;
-  if(t<.55){
-   const u=ease(t/.55);
-   this.p={x:mix(leg.from.x,large?area.left-leg.r:area.right+leg.r,u),
+  if(t<0){
+   const u=ease(Math.min(1,leg.time/exitSeconds));
+   this.p={x:mix(leg.from.x,large?area.left+leg.r:area.right-leg.r,u),
     y:mix(leg.from.y,large?area.top+span*.25:dest.y,u)};
    this.radius=mix(leg.r,r*.75,u);
-   this.opacity=clamp((.55-t)*7,0,1);
+   this.opacity=1-u;
   }else if(t<1){
-   const u=clamp((t-.6)/.4,0,1),rest=(1-u)**3;
+   const u=t,rest=(1-u)**3;
    this.opacity=Math.min(1,u*4);
    this.p={x:dest.x+(large?-1:1)*rest*r*2,y:dest.y+rest*r};
    this.radius=r*(1-rest*.25+(large?.14:0)*Math.sin(Math.PI*u));
@@ -179,9 +188,10 @@ export class HudHudFlight{
    this.elapsed+=t;
    if(!s.reduce)this.phase+=t*(1.22+s.energy*.72);
    const unit=Math.min(s.w,s.h);
-   const base=clamp(unit*.107,26,49);
-   const normal=(s.photo||this.docking?base*.74:base)+s.energy*base*.37;
-   const wanted=this.held?Math.min(20,base*.6):normal+(s.reduce?0:2*Math.sin(this.phase*.9));
+   const base=clamp(unit*.074,22,34);
+   const lift=s.reduce?0:Math.max(0,Math.sin(this.phase*.54))**3;
+   const normal=base*(this.anchor ? 1.08 : s.photo||this.docking ? .76 : .89+.31*lift);
+   const wanted=this.held?Math.min(18,base*.6):normal+(s.reduce?0:1.7*Math.sin(this.phase*.91));
    this.radius=Math.min(unit*.23,approach(this.radius,wanted,this.held?15:5,t));
    const edge=this.radius+3;
    if(this.hold){

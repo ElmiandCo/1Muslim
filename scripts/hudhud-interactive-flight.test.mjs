@@ -88,7 +88,7 @@ test("a new reply quoting a completed user segment cannot erase that segment",()
  stop();
 });
 
-test("one orb exits briefly, docks and returns large only on explicit mode change",()=>{
+test("one orb takes two seconds to exit, docks and returns large only on explicit mode change",()=>{
  for(const hz of [30,60,120]){
   const f=new HudHudFlight(space);
   const step=(mode,secs)=>{
@@ -99,14 +99,16 @@ test("one orb exits briefly, docks and returns large only on explicit mode chang
    }
    return hidden;
   };
-  assert.ok(step("docked",1)>0);
+  assert.equal(step("docked",1.9),0);
+  assert.ok(step("docked",1.2)>0);
   const small=f.radius;
   assert.ok(f.p.x>340&&f.p.y>310&&f.opacity===1);
-  assert.ok(step("listening",1)>0);
+  assert.equal(step("listening",1.9),0);
+  assert.ok(step("listening",1.2)>0);
   assert.ok(f.radius>small*2&&Math.abs(f.p.x-200)<1);
   assert.equal(step("listening",10),0);
   assert.ok(f.radius>small*2);
-  step("docked",1);
+  step("docked",3);
   assert.ok(f.p.x>340&&f.radius<small+1);
  }
 });

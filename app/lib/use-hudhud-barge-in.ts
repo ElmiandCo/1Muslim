@@ -1,4 +1,6 @@
 "use client";
+import {correctWakeWord,wakeConfidence} from "../lib/hudhud-living-query";
+import {hudHudLatestVoiceIntent as finalIntent} from "../lib/hudhud-smart-speech.mjs";
 import {echoSegments} from "./hudhud-playback-echo";
 import {useEffect,useRef,useState} from "react";
 import {normalizeSpokenHudHudQuestion} from "./hudhud-speech";
@@ -8,7 +10,7 @@ import {fusionIntent} from "./hudhud-fusion";
 import {hudHudMeaningfulInterim} from "./hudhud-listening-yield";
 import {hudHudChoiceReply} from "./hudhud-offered-followup.mjs";
 
-type Result={isFinal:boolean;0:{transcript:string}};
+type Result={isFinal:boolean;0:{transcript:string;confidence?:number}};
 type RecognitionEvent={results:ArrayLike<Result>};
 type Recognizer={
  lang:string;interimResults:boolean;continuous:boolean;
@@ -56,8 +58,9 @@ export function hudHudValidBargeIn(heard:string,spoken:string,acceptShortReply=f
  * Only transcript, not raw audio, is retained briefly in memory. The existing
  * microphone permission and off switch ALWAYS control enabled.
  */
-export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,onCamera,acceptShortReply=false}:{
+export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,onCamera,rawTranscript,acceptShortReply=false}:{
  enabled:boolean;spokenText:string;acceptShortReply?:boolean;onUtterance:(text:string)=>void;
+ rawTranscript?:{current:string};
  onInterim?:(text:string)=>void;onCamera?:(text:string)=>boolean;
 }):boolean{
  const camera=useRef(onCamera);camera.current=onCamera;
@@ -97,18 +100,22 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,onCam
     next.onstart=()=>{if(!closed&&!finished&&rec===next)setActive(true)};
     next.onresult=event=>{
      if(closed||finished||rec!==next)return;
+     const segments:{text:string;confidence?:number}[]=[];
      let phrase="",gotFinal=event.results.length>0;
      for(let i=consumed;i<event.results.length;i++){
       if(isEcho(i,event.results[i][0]?.transcript||"",event.results[i].isFinal))continue;
+      segments.push({text:event.results[i][0].transcript,confidence:event.results[i][0].confidence});
       phrase+=(event.results[i][0]?.transcript||"")+" ";
       gotFinal=gotFinal&&event.results[i].isFinal;
      }
      if(!phrase.trim()){heard="";if(silence)clearTimeout(silence);return}
-     heard=normalizeSpokenHudHudQuestion(phrase.trim()).slice(0,1300);
-     if(hudHudSoundsLikeOwnVoice(heard,output.current)){
+     const raw=phrase.trim();
+     heard=normalizeSpokenHudHudQuestion(finalIntent(correctWakeWord(raw,wakeConfidence(segments,raw)))).slice(0,1300);
+     if(hudHudSoundsLikeOwnVoice(raw,output.current)||hudHudSoundsLikeOwnVoice(heard,output.current)){
       if(gotFinal)consumed=event.results.length;
       heard="";if(silence)clearTimeout(silence);return;
      }
+     if(rawTranscript)rawTranscript.current=raw.slice(0,1300);
      // A completed local camera instruction keeps the same consented
      // recognition session and playback clock for the next command.
      if(gotFinal&&!hudHudSoundsLikeOwnVoice(heard,output.current)&&camera.current?.(heard)){

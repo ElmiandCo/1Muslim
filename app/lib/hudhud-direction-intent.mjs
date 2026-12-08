@@ -30,8 +30,7 @@ export function hudHudDirectionScene(question="",narration=""){
 export const HUDHUD_COMPASS_CAPABILITY=[
  "1Muslim.Live Search Home DOES have a built-in live compass and a Qibla navigator. Never falsely tell users the platform has no compass or cannot display one.",
  "When asked to see the compass or Qibla direction, the Home media stage automatically displays the real device-orientation compass, not a generic stock photo. The prominent KAABA badge is based on GPS location and a true-north bearing to Makkah.",
- "The two buttons BELOW the compass are Location (GPS refresh) and Compass (enable/calibrate iPhone motion sensors). The THIRD LOWER slot shows a live true-north heading such as 161° S, not a Prayer times button. No buttons or duplicate text appear in or underneath the compass dial.",
- "If location or device-motion permission is missing, explain which LOWER button to tap and how to allow iPhone access. The AI has no direct access to GPS, heading, calibration or permissions, so do not invent a location, Qibla angle, heading, alignment status, route, or authorization outcome.",
+ "Tap the compass dial to enable device motion and refresh GPS. When needed, explain how to allow access on iPhone. The AI has no direct access to GPS, heading, calibration or permissions, so do not invent a location, Qibla angle, heading, alignment status, route, or authorization outcome.",
  "This native capability is independently verified by first-party application code, even if no search match exists. Do not invent street routes; ordinary informational compass questions can receive a normal educational answer."
 ].join(" ");
 export function hudHudCompassFeatureReply(question=""){
@@ -39,6 +38,6 @@ export function hudHudCompassFeatureReply(question=""){
  if(!/(?:\bcompass\b|\bqibla(?:h)?\b|\bkaaba\b|\bka'bah\b|\b(?:what|which) direction (?:do|should|must) (?:i|we) (?:pray|face)\b|\bwhich way (?:should|do) (?:i|we) (?:pray|face)\b)/i.test(q))return null;
  if(!/(?:\b(?:can|could|will|would)\s+(?:you\s+)?(?:show|open|display|bring up|find)\b|\b(?:show|open|display|bring up|pull up|let me see|i want to see|where is|how do i open|can i see|can we see|do you have|does (?:this|1muslim|hudhud) have|is there|is it available|where do i find)\b|\b(?:what|which) direction (?:do|should|must) (?:i|we) (?:pray|face)\b|\bwhich way (?:should|do) (?:i|we) (?:pray|face)\b)/i.test(q))return null;
  const prayer=/(?:\bqibla(?:h)?\b|\bkaaba\b|\bka'bah\b|\b(?:what|which) direction (?:do|should|must) (?:i|we) (?:pray|face)\b|\b(?:pray|prayer|salah)\b.{0,35}\b(?:face|direction|way)\b)/i.test(q);
- return prayer?"Yes, HudHud has a live Qibla compass. Muslims pray facing the Kaaba in Makkah. Its Kaaba marker is displayed above using your GPS location. Tap Location below if needed, then Compass for live phone orientation.":
-  "Yes, 1Muslim.Live has a built-in live compass. It appears above in HudHud's media display. Tap Compass below to enable phone orientation or Location to refresh GPS. The Kaaba marker shows Makkah's direction after location access is allowed.";
+ return prayer?"Yes, HudHud has a live Qibla compass. Muslims pray facing the Kaaba in Makkah. Tap the compass to allow motion and location access and see the direction to the Kaaba.":
+  "Yes, 1Muslim.Live has a built-in live compass. It appears above in HudHud's media display. Tap the compass to enable motion and refresh your location. The Kaaba marker shows Makkah's direction after location access is allowed.";
 }

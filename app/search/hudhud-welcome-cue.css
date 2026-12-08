@@ -24,8 +24,18 @@
  justify-content:space-between;background:white;transition:background 650ms;
  padding:24px 12px;border-radius:18px;font-size:clamp(18px,5vw,30px);
 }
-.hhPanes>.hhWelcomeDemo[data-sky=true]{background:skyblue}
-.hhWelcomeDemo small{font-size:15px}
+ .hhPanes>.hhWelcomeDemo{
+ overflow:hidden;justify-content:center;padding:0;cursor:auto;pointer-events:auto;
+}
+.hhWelcomeDemo>canvas{position:absolute;inset:0;width:100%;height:100%;display:block;background:#0c163b}
+.hhWelcomeDemo>canvas[data-painted=false]{visibility:hidden}
+.hhTourStop{
+ position:absolute;right:7px;top:6px;min-height:36px;padding:6px 10px;z-index:2;
+ background:#142855db;color:white;font:600 12px system-ui!important;border:none;border-radius:18px;cursor:pointer;
+}
+.hhWelcomeDemo>.qcnRoot{animation:hhDialEnter .36s ease-out both}
+@keyframes hhDialEnter{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.hhWelcomeDemo>.qcnRoot{animation:none}}
 @media(prefers-reduced-motion:reduce){
  .hhTapCluster>span{animation:none}
  .hhPanes>.hhWelcomeDemo{transition:none}
