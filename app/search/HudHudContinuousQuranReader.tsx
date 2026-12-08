@@ -29,6 +29,7 @@ export default function HudHudContinuousQuranReader(props:Props){
  const viewport=useRef<HTMLDivElement>(null);
  const nodes=useRef(new Map<string,HTMLElement>());
  const reported=useRef<string|null>(null);
+ const positionedData=useRef<HomeQuranChapter|null>(null);
  const expectedScroll=useRef<number|null>(null);
  const data=result?.chapter===chapter?result.data:null;
  const failed=result?.chapter===chapter&&result.failed;
@@ -52,6 +53,11 @@ export default function HudHudContinuousQuranReader(props:Props){
 
  useLayoutEffect(()=>{
   const box=viewport.current,row=nodes.current.get(narration.visibleKey);
+  if(positionedData.current!==data){
+   positionedData.current=data;
+   reported.current=null;
+   expectedScroll.current=null;
+  }
   if(!data||!box||!row||reported.current===narration.visibleKey)return;
   const desired=box.scrollTop+row.getBoundingClientRect().top-box.getBoundingClientRect().top-box.clientTop;
   const target=Math.max(0,Math.min(desired,box.scrollHeight-box.clientHeight));
@@ -74,6 +80,7 @@ export default function HudHudContinuousQuranReader(props:Props){
    return;
   }
   expectedScroll.current=null;
+  if(narration.phase==="playing"||narration.phase==="starting")onBrowseStart();
   const line=box.getBoundingClientRect().top+box.clientTop+1;
   const rows=data.verses.flatMap(row=>{
    const rect=nodes.current.get(row.key)?.getBoundingClientRect();
@@ -82,7 +89,6 @@ export default function HudHudContinuousQuranReader(props:Props){
   const key=homeQuranVisibleKey(rows,line);
   if(key&&key!==reported.current){
    reported.current=key;
-   onBrowseStart();
    onBrowse(key);
   }
  }
