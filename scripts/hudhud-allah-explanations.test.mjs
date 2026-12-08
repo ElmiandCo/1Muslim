@@ -1,4 +1,4 @@
-import {verifiedHudHudChapter} from "../app/lib/hudhud-quran-chapter.ts";
+import {verifiedHudHudChapter,HUDHUD_CHAPTER_ATTRIBUTION} from "../app/lib/hudhud-quran-chapter.ts";
 import {QURAN_VERSE_COUNTS,createHomeQuranNarration,reduceHomeQuranNarration} from "../app/lib/quran-verse-navigation.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -68,12 +68,12 @@ test("HudHud Home chapter source pairs every verse by identity and emits ascendi
   const chapter=i+1;
   const offset=QURAN_VERSE_COUNTS.slice(0,i).reduce((sum,n)=>sum+n,0);
   const fixture=edition=>({code:200,data:{number:chapter,numberOfAyahs:count,edition:{identifier:edition},ayahs:Array.from({length:count},(_,n)=>({number:offset+n+1,numberInSurah:n+1,text:edition+" fixture "+(n+1)}))}});
-  const ar=fixture("ar.alafasy"),en=fixture("en.asad");
+  const ar=fixture("ar.alafasy"),en=fixture("en.itani");
   en.data.ayahs.reverse();
   const rows=verifiedHudHudChapter(ar,en,chapter,count);
   assert.equal(rows.length,count);
   for(const [n,row] of rows.entries()){
-   assert.deepEqual(row,{key:chapter+":"+(n+1),arabic:"ar.alafasy fixture "+(n+1),english:"en.asad fixture "+(n+1),translation:"Muhammad Asad",source:"AlQuran Cloud"});
+   assert.deepEqual(row,{key:chapter+":"+(n+1),arabic:"ar.alafasy fixture "+(n+1),english:"en.itani fixture "+(n+1),translation:"Talal Itani",source:"AlQuran Cloud"});
   }
  }
 });
@@ -89,25 +89,31 @@ test("HudHud Home rejects missing, duplicate, wrong-edition and mismatched surah
   x=>x.data.ayahs[5].text=" ",
   x=>x.data.ayahs[5].text={unexpected:true},
   x=>x.data.edition.identifier="en.other",
+  x=>x.data.edition.identifier="en.asad",
   x=>x.data.number=113,
   x=>x.data.numberOfAyahs=5,
   x=>x.code=503
  ]){
-  const en=fixture("en.asad");mutate(en);
+  const en=fixture("en.itani");mutate(en);
   assert.throws(()=>verifiedHudHudChapter(fixture("ar.alafasy"),en,114,6));
  }
- assert.throws(()=>verifiedHudHudChapter(null,fixture("en.asad"),114,6));
- assert.throws(()=>verifiedHudHudChapter(fixture("ar.alafasy"),fixture("en.asad"),115,6));
- assert.throws(()=>verifiedHudHudChapter(fixture("ar.alafasy"),fixture("en.asad"),114,5));
- const ar=fixture("ar.alafasy"),en=fixture("en.asad");
+ assert.throws(()=>verifiedHudHudChapter(null,fixture("en.itani"),114,6));
+ assert.throws(()=>verifiedHudHudChapter(fixture("ar.alafasy"),fixture("en.itani"),115,6));
+ assert.throws(()=>verifiedHudHudChapter(fixture("ar.alafasy"),fixture("en.itani"),114,5));
+ const ar=fixture("ar.alafasy"),en=fixture("en.itani");
  ar.data.ayahs[0].text="  original Arabic fixture  ";
  en.data.ayahs[0].text=" original English fixture\n";
  const rows=verifiedHudHudChapter(ar,en,114,6);
  assert.equal(rows[0].arabic,ar.data.ayahs[0].text);
  assert.equal(rows[0].english,en.data.ayahs[0].text);
 });
-test("Chapter source route uses only the canonical surah and existing editions, fails closed",()=>{
+test("Chapter source route uses only the canonical surah and explicitly selected licensed edition, fails closed",()=>{
  const route=source("app/api/hudhud/quran-chapter/route.ts");
+ assert.equal(HUDHUD_CHAPTER_ATTRIBUTION.edition,"en.itani");
+ assert.equal(HUDHUD_CHAPTER_ATTRIBUTION.credit,"Translation by Talal Itani, ClearQuran.com");
+ assert.equal(HUDHUD_CHAPTER_ATTRIBUTION.licenseUrl,"https://clearquran.com/download/");
+ assert.match(route,/searchParams\.get\("translation"\)!==HUDHUD_CHAPTER_ATTRIBUTION\.edition/);
+ assert.match(route,/\{chapter,verses,translation:HUDHUD_CHAPTER_ATTRIBUTION\}/);
  assert.match(route,/QURAN_VERSE_COUNTS\[chapter-1\]/);
  assert.match(route,/HUDHUD_CHAPTER_EDITIONS\.map/);
  assert.match(route,/verifiedHudHudChapter\(arabic,english,chapter,count\)/);

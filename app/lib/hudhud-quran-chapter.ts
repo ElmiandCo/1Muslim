@@ -1,10 +1,12 @@
 /** Source-only bilingual rows for HudHud Home's same-surah reader.
  * No text is generated or paired by array position without verifying verse IDs.
- * The editions match the existing single-verse HudHud endpoint.
+ * The new full-chapter reader uses a separately licensed English edition.
+ * Existing single-verse and other Qur'an routes are unchanged.
  */
 import {QURAN_VERSE_COUNTS,quranGlobalAyah} from "./quran-verse-navigation.ts";
 
-export const HUDHUD_CHAPTER_EDITIONS=["ar.alafasy","en.asad"] as const;
+export const HUDHUD_CHAPTER_EDITIONS=["ar.alafasy","en.itani"] as const;
+export const HUDHUD_CHAPTER_ATTRIBUTION={edition:"en.itani",translator:"Talal Itani",credit:"Translation by Talal Itani, ClearQuran.com",publisherUrl:"https://clearquran.com",licenseUrl:"https://clearquran.com/download/"} as const;
 export type HudHudChapterRow={key:string;arabic:string;english:string;translation:string;source:string};
 
 function record(value:unknown):Record<string,unknown>{
@@ -39,6 +41,6 @@ export function verifiedHudHudChapter(arabic:unknown,english:unknown,chapter:num
  return Array.from({length:count},(_,i)=>{
   const verse=i+1,a=ar.get(verse),e=en.get(verse);
   if(!a||!e)throw Error("Incomplete Qur'an verse");
-  return {key:chapter+":"+verse,arabic:a,english:e,translation:"Muhammad Asad",source:"AlQuran Cloud"};
+  return {key:chapter+":"+verse,arabic:a,english:e,translation:HUDHUD_CHAPTER_ATTRIBUTION.translator,source:"AlQuran Cloud"};
  });
 }
