@@ -368,7 +368,7 @@ test("Explicit Arabic named surahs support both word orders without guessing ver
 
 
 // Continuous-reader boundary regression. All text below is synthetic, not scripture.
-import {parseHomeQuranChapter,homeQuranVisibleKey,homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,homeQuranScrollEvent,homeQuranSourceHighlight,homeQuranLayoutChanged} from "../app/lib/hudhud-home-quran-reader.ts";
+import {parseHomeQuranChapter,homeQuranVisibleKey,homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,canHomeQuranBrowse,homeQuranScrollEvent,homeQuranSourceHighlight,homeQuranLayoutChanged} from "../app/lib/hudhud-home-quran-reader.ts";
 import {HUDHUD_CHAPTER_ATTRIBUTION as readerCredit} from "../app/lib/hudhud-quran-chapter.ts";
 test("Home continuous reader accepts complete ordered same-surah rows and rejects stale/mixed data",()=>{
  for(const [i,count] of QURAN_VERSE_COUNTS.entries()){
@@ -497,4 +497,21 @@ test("Continuous reader distinguishes viewport reflow from user browsing and pre
  assert.ok(reader.includes("new ResizeObserver"));
  assert.ok(reader.includes("observer.disconnect()"));
  assert.match(reader,/if\(reflow&&\(narration\.phase==="playing"\|\|narration\.phase==="starting"\)&&pauseRequestedFor\.current!==narration\.token\)\{\s*alignVisibleVerse\(\);\s*return;/);
+});
+
+test("Quran chapter edge gestures do not pause narration when no browsing is possible",()=>{
+ assert.equal(canHomeQuranBrowse(0,900,300,-1),false);
+ assert.equal(canHomeQuranBrowse(0,900,300,1),true);
+ assert.equal(canHomeQuranBrowse(600,900,300,1),false);
+ assert.equal(canHomeQuranBrowse(600,900,300,-1),true);
+ assert.equal(canHomeQuranBrowse(599.5,900,300,1),true);
+ assert.equal(canHomeQuranBrowse(-5,900,300,-1),false);
+ assert.equal(canHomeQuranBrowse(605,900,300,1),false);
+ assert.equal(canHomeQuranBrowse(0,300,300,1),false);
+ assert.equal(canHomeQuranBrowse(0,900,300,0),false);
+ assert.equal(canHomeQuranBrowse(NaN,900,300,1),false);
+ const reader=read("app/search/HudHudContinuousQuranReader.tsx");
+ assert.ok(reader.includes("&&canBrowse(event.deltaY)"));
+ assert.ok(reader.includes("&&canBrowse(origin.y-t.clientY)"));
+ assert.ok(reader.includes("if(canBrowse(up?-1:1))beginBrowse()"));
 });

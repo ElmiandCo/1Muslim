@@ -54,6 +54,14 @@ export function isHomeQuranBrowseGesture(dx:number,dy:number,minimum=0):boolean{
  return Number.isFinite(dx)&&Number.isFinite(dy)&&Math.abs(dy)>Math.max(minimum,Math.abs(dx));
 }
 
+/** A gesture at a chapter edge is not browsing if the viewport cannot move
+ * in that direction. Fractional scroll positions and elastic overscroll are
+ * supported; no time-based suppression of genuine scrolling. */
+export function canHomeQuranBrowse(scrollTop:number,scrollHeight:number,clientHeight:number,delta:number):boolean{
+ if(![scrollTop,scrollHeight,clientHeight,delta].every(Number.isFinite)||clientHeight<=0||scrollHeight<=clientHeight||delta===0)return false;
+ return delta<0?scrollTop>0:scrollTop<scrollHeight-clientHeight;
+}
+
 /** A scroll event can be delivered twice (e.g. after a programmatic verse jump).
  * Only a changed, non-programmatic position is a manual browse. Do not pause
  * newly started narration for an old/coalesced event at the same position. */
