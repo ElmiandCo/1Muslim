@@ -1,4 +1,5 @@
 "use client";
+import {hudHudSpeakerOptedIn} from "../lib/hudhud-voice-preference";
 import {useHudHudSpeechFloor} from "../lib/use-hudhud-speech-floor";
 import {hudHudVoiceSettledPlan} from "../lib/hudhud-voice-live-draft.mjs";
 import {welcomeDemo} from "../lib/hudhud-conversational-welcome";
@@ -89,7 +90,7 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
  useEffect(()=>{
   try{
    if(sessionStorage.getItem("1muslim:guest-welcome")){greeted.current=true;return}
-   if(!navigator.userActivation?.hasBeenActive&&localStorage.getItem("1muslim:hudhud:voice-read-aloud")!=="on")setNeedsSound(true);
+   if(!navigator.userActivation?.hasBeenActive&&!hudHudSpeakerOptedIn())setNeedsSound(true);
   }catch{setNeedsSound(true)}
  },[]);
  const welcomeInterrupted=useRef(false);
