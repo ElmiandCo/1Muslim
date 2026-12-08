@@ -10,6 +10,7 @@ import {playbackGuard} from "./hudhud-playback-echo";
  * requires an explicit opt-in; HudHud's default is the cloud voice only.
  * Silent hardware or browser-autoplay restrictions cannot be overridden. */
 export type HudHudVoiceTiming={
+ signal?:AbortSignal;
  onProgress?:(elapsedMs:number,durationMs:number|null)=>void;
  /** Exact word start from native speech onboundary where supported. */
  onBoundary?:(charIndex:number)=>void;
@@ -365,9 +366,13 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
  }
 
  async function play(text:string,onStart?:()=>void,events?:HudHudVoiceTiming):Promise<boolean>{
+  if(events?.signal?.aborted)return false;
   stop();
   const turn=epoch;
   if(!text.trim())return false;
+  // A retired reader must never stop a newer answer that shares the player.
+  const cancelTurn=()=>{if(epoch===turn)stop()};
+  events?.signal?.addEventListener("abort",cancelTurn,{once:true});
   const audible=()=>{
    if(epoch!==turn||endOutput)return;
    endOutput=playbackGuard.begin(text);
@@ -387,7 +392,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    }
    return epoch===turn?await playMp3(text,turn,audible,events):false;
   }catch{return false}
-  finally{if(epoch===turn)stop()}
+  finally{events?.signal?.removeEventListener("abort",cancelTurn);if(epoch===turn)stop()}
  }
  /** A barely audible, ~250 ms airy transition made with the existing
   * primed AudioContext. No audio asset, extra request or new AudioContext.

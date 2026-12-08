@@ -58,7 +58,8 @@ body:has(.hhPanes[data-full]){overflow:hidden}
 .hhPanes[data-focus-pane=top]>.shcRestoredCommandDock :is(.shcSpeechShelf,.shcVoiceHeading,.shcMessengerComposer,.shcCommandResizeHandle){display:none!important}
 .hhPanes[data-focus-pane=top] .shcVoiceFloat{padding:0!important}
 .hhPanes[data-focus-pane=top] .shcSpeechNow{justify-content:center!important}
-.hhPanes[data-focus-pane=bottom] .shcQuranPlayer{display:none!important}
+.hhPanes[data-focus-pane=top] .hhReaderDock .shcQuranPlayer{display:none!important}
+.hhPanes .hhChapter article p{transition:font-size .5s var(--ease)}
 .hhPanes[data-focus-pane=bottom] .shcQuranLanding{padding:0!important}
 .hhPanes[data-focus-pane=bottom] .shcQuranReadingBody{justify-content:flex-start!important}
 .hhPanes[data-focus-pane=bottom] .shcQuranLandingKicker{display:none!important}

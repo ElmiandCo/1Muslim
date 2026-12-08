@@ -1,0 +1,91 @@
+import {createHomeQuranNarration,parseQuranVerseKey,reduceHomeQuranNarration,type HomeQuranNarrationState,type HomeQuranNarrationEvent} from "./quran-verse-navigation.ts";
+import {homeQuranBoundaryFromUtterance,type HomeQuranChapter,type HomeQuranSourceBoundary} from "./hudhud-home-quran-reader.ts";
+
+export type ReaderFrame={narration:HomeQuranNarrationState;sourceBoundary:HomeQuranSourceBoundary|null;error:boolean};
+export type ReadSegment=(text:string,start:()=>void,word:(offset:number)=>void,signal:AbortSignal)=>Promise<boolean>;
+
+/** Keep exact offsets in the licensed English source, including repeated words.
+ * Never send Arabic to a speech model or truncate a source sentence. */
+export function sourceSentences(text:string){
+ const parts:{kind:"source";utterance:string;sourceStart:number}[]=[];
+ for(const match of text.matchAll(/\S[\s\S]*?(?:[.?!]+["'”’)]*(?=\s|$)|(?=\s*$))/gu)){
+  parts.push({kind:"source",utterance:match[0],sourceStart:match.index!});
+ }
+ return parts;
+}
+
+/** One instance per presentation. Callback order, not estimated media time,
+ * owns the bookmark. Cancelling invalidates the entire async chain at once. */
+export function createReaderTransport(origin:string,notify:(frame:ReaderFrame)=>void){
+ const initial=createHomeQuranNarration(origin);
+ if(!initial)throw new Error("Invalid verse");
+ let state:HomeQuranNarrationState=initial;
+ let operation:AbortController|null=null;
+ function send(event:HomeQuranNarrationEvent,boundary:HomeQuranSourceBoundary|null=null){
+  const next=reduceHomeQuranNarration(state,event);
+  if(next===state)return;
+  state=next;
+  notify({narration:state,sourceBoundary:boundary,error:event.type==="failed"});
+ }
+ function cancel(){const old=operation;operation=null;old?.abort()}
+ function pause(){cancel();send({type:"pause"})}
+ function browse(key:string){
+  const ref=parseQuranVerseKey(key);
+  if(!ref||ref.chapter!==parseQuranVerseKey(origin)?.chapter)return;
+  pause();send({type:"browse",key});
+ }
+ function select(key:string){
+  const next=createHomeQuranNarration(key);
+  if(!next||parseQuranVerseKey(key)?.chapter!==parseQuranVerseKey(origin)?.chapter)return;
+  cancel();
+  state={...next,token:state.token+1};
+  notify({narration:state,sourceBoundary:null,error:false});
+ }
+ async function play(chapter:HomeQuranChapter,read:ReadSegment){
+  if(operation||chapter.chapter!==parseQuranVerseKey(origin)?.chapter)return;
+  send({type:"play"});
+  if(state.phase!=="starting")return;
+  const owner=new AbortController();
+  operation=owner;
+  const live=()=>owner===operation&&!owner.signal.aborted;
+  try{
+   while(live()){
+    const {token,bookmarkKey:key,recap,sentence}=state;
+    const ref=parseQuranVerseKey(key)!;
+    const row=chapter.verses[ref.verse-1];
+    if(!row||row.key!==key)throw Error("Source changed");
+    const parts=sourceSentences(row.english);
+    if(!parts[sentence])throw Error("Missing sentence");
+    const audible=()=>{if(live())send({type:"started",token,key})};
+    if(recap){
+     const prior=parts[sentence-1]?.utterance;
+     const summary="Returning to surah "+ref.chapter+", verse "+ref.verse+". "+
+      (prior?"The previous sentence was: "+prior:"Resuming the English translation.");
+     if(summary.length>1800||!await read(summary,audible,()=>{},owner.signal))throw Error("Recap interrupted");
+    }
+    for(let i=sentence;live()&&i<parts.length;i++){
+     const part=parts[i];
+     let started=false;
+     const start=()=>{
+      if(!live()||started)return;
+      started=true;audible();send({type:"sentence",token,key,sentence:i});
+     };
+     const boundary=(offset:number)=>{
+      if(!live()||!started)return;
+      const mark=homeQuranBoundaryFromUtterance(row,{token,key,sentence:i,word:offset,language:"en"},part,offset);
+      if(mark)send({type:"boundary",token,key,sentence:i,word:offset},mark);
+     };
+     if(part.utterance.length>1800||!await read(part.utterance,start,boundary,owner.signal)||!started)
+      throw Error("Source audio unavailable");
+    }
+    if(!live())return;
+    send({type:"ended",token,key});
+    if(state.phase!=="starting"||state.token===token)break;
+   }
+  }catch{
+   if(live())send({type:"failed",key:state.bookmarkKey,token:state.token});
+  }finally{if(live())operation=null}
+ }
+ return {initial:{narration:initial,sourceBoundary:null,error:false} as ReaderFrame,
+  play,pause,browse,select,cancel};
+}

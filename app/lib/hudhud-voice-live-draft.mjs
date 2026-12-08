@@ -1,3 +1,4 @@
+import {hudHudRequestedVerseKey} from "./hudhud-quran-request.ts";
 import {hudHudSmartSpeechPlan,hudHudLatestVoiceIntent} from "./hudhud-smart-speech.mjs";
 
 /** The search pill is the *same* live, corrected user text; not a speculative
@@ -39,6 +40,15 @@ export function hudHudVoiceSettledPlan(raw){
  if(/\b(?:i want to see|i (?:was wondering|wonder) if (?:you|we) (?:can|could)|can you show me|please show me|a presentation on)\s*[.!?]*$/i.test(settled)||
     openEnding.test(settled)||/\b(?:to|the|a|an|of|for|about|with|my|our)\s*[,.!?]*$/i.test(settled))
   return {...plan,kind:"wait",autoSubmit:false,topic:""};
+ // "Surah 114 verse 4" is a complete request even without a question verb.
+ // Resolve the same verified reference as typed input, after the unfinished
+ // thought guard. Both recognizers still require their normal quiet window.
+ if(!plan.autoSubmit&&/^(?:(?:hey\s+)?hud\s?hud[ ,]+)?(?:(?:please|read|recite|open|show me|the)\s+)*(?:qur['’]?an|koran|surah?|sura|(?:اقرأ |اقرا |اعرض )?سورة)\s/iu.test(settled)&&
+   /(?:[0-9٠-٩۰-۹]|\bone)[.!?؟]*$/iu.test(settled)&&
+   !/\b(?:my|our|private|secret|account|password|medical|address|phone|email|bank|confidential|not|never|don['’]t|and|or)\b|[@/\\]|\bto\s+\d+\s*$|[0-9٠-٩۰-۹]\s*[-–]\s*\d/iu.test(settled)){
+  const verse=hudHudRequestedVerseKey(settled);
+  if(verse)return {...plan,kind:"search",autoSubmit:true,context:settled,topic:"Qur’an "+verse,silenceMs:1450};
+ }
  if(/^(?:(?:hey )?(?:hud ?hud,? )?(?:can you hear me|are you listening|how are you(?: doing)?|how do you feel)|(?:i want to|can we|let['’]s) talk about (?:me|my .+)|thanks(?: so much)?|thank you(?: so much)?|that makes sense|got it|i understand|i (?:feel|am feeling|had a|have been feeling) .+|i['’]m (?:sad|tired|excited|worried|happy|anxious|lonely))\s*[.!?]*$/i.test(settled))
   return {...plan,kind:"chat",autoSubmit:true,context:settled,topic:"",silenceMs:1250};
  if(/^(?:please )?(?:give me a presentation (?:on|about)|present|open|navigate to|take me to|play (?:me )?(?:a )?video (?:on|about|of)) .+/i.test(settled)&&!plan.autoSubmit&&!/\b(?:private|password|account|bank|medical|secret)\b/i.test(settled))

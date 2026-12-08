@@ -1669,6 +1669,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      stopWelcome={()=>{if(greetingGuard.current.active)stopAudio();setWelcomeActive(false)}}
      preparing={thinking} voicePending={speechPending} night={night} editorial forceCommandCenter introPermissionReady={micPermission!=="checking"||!autoMicEnabled}
      question={request?.mode==="chat"?"":thinking&&cardReply?presentationQuestion:request?.query||""}
+     readerSession={"member-"+(request?.token??0)} readerVoice={()=>voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer())}
      visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar} onOrbListen={()=>{
        if(bargeInActive||listening||recognition.current||micPermission==="denied")return;
        micEnabledByTap.current=true;setPaused(false);setVoiceError("");startRecognition(true);

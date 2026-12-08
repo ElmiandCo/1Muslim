@@ -61,6 +61,7 @@ export type HomeQuranNarrationEvent=
  | {type:"browse";key:string}
  | {type:"play"|"pause"|"accept-overview"}
  | {type:"started"|"ended"|"failed";token:number;key:string}
+ | {type:"sentence";token:number;key:string;sentence:number}
  | {type:"boundary";token:number;key:string;sentence:number;word:number};
 
 export function createHomeQuranNarration(key:string):HomeQuranNarrationState|null{
@@ -93,6 +94,11 @@ export function reduceHomeQuranNarration(s:HomeQuranNarrationState,e:HomeQuranNa
    return s.phase==="playing"||s.phase==="starting"?{...s,phase:"paused",word:null,token:s.token+1,recap:true}:s;
   case "started":
    return s.phase==="starting"&&e.token===s.token&&e.key===s.bookmarkKey?{...s,phase:"playing",word:null}:s;
+  case "sentence":
+   // An audible sentence start is a bookmark, never a word timing.
+   if(s.phase!=="playing"||e.token!==s.token||e.key!==s.bookmarkKey||
+     !Number.isSafeInteger(e.sentence)||e.sentence<s.sentence)return s;
+   return {...s,sentence:e.sentence,word:null,recap:false};
   case "boundary":
    if(s.phase!=="playing"||e.token!==s.token||e.key!==s.bookmarkKey||
       !Number.isSafeInteger(e.sentence)||!Number.isSafeInteger(e.word)||e.sentence<s.sentence||e.word<0||

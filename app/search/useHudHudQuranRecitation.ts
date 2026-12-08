@@ -18,11 +18,13 @@ export function useHudHudQuranRecitation(verseKey:string|null){
   if(!ref||!verseKey)return;
   const controller=new AbortController();
   const params=new URLSearchParams({reciter:"ar.alafasy",chapter:String(ref.chapter),verse:String(ref.verse)});
-  void fetch("/api/quran-audio?"+params,{signal:controller.signal})
+  // A flick through a chapter can cross dozens of rows. Resolve the optional
+  // manifest only for a settled ayah. An immediate tap still uses its CDN ID.
+  const settle=window.setTimeout(()=>{void fetch("/api/quran-audio?"+params,{signal:controller.signal})
    .then(async response=>response.ok?await response.json() as {available?:boolean;url?:string}:null)
    .then(data=>{if(!controller.signal.aborted&&data?.available&&data.url?.startsWith("https://"))setSource({key:verseKey,url:data.url})})
-   .catch(()=>{});
-  return()=>{controller.abort();stop()};
+   .catch(()=>{});},280);
+  return()=>{window.clearTimeout(settle);controller.abort();stop()};
  },[verseKey,stop]);
  const toggle=useCallback((beforePlay?:()=>void)=>{
   const globalAyah=quranGlobalAyah(verseKey);
