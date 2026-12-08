@@ -56,6 +56,7 @@ import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar} from ".
 import {hudHudContinuousStory,hudHudStoryVoicePosition,hudHudSafeIllustrationPrompt} from "../lib/hudhud-story-handoff";
 import {parseHudHudPointCommand,hudHudReviewSceneIndex} from "../lib/hudhud-presenter-plan";
 import {HUDHUD_VOICE_INPUT_EVENT} from "../lib/hudhud-photo-dismiss";
+import {cinemaCommand} from "../lib/hudhud-cinema";
 import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
 import {parseHudHudDirectorDirective} from "../lib/hudhud-director-commands";
 import {prefetchMemberResults,getPrefetchedMemberResults,type MemberWebSearchResults} from "../lib/member-search-handoff";
@@ -1304,6 +1305,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     rawTranscript.current=hudHudVoiceMergeRestart(rawCarry,heard);
     const fresh=finalIntent(correctWakeWord(heard,wakeConfidence(segments,heard)));
     spoken=normalizeSpokenHudHudQuestion(finalIntent(hudHudVoiceMergeRestart(carried,fresh)));
+    if(allFinal&&cinemaCommand(spoken)&&fusionPort.current?.(spoken)){
+     if(dictationSilence.current)clearTimeout(dictationSilence.current);
+     consumed=total;spoken="";unfinishedVoice.current="";speechTranscribing.current=false;
+     setLiveTranscript("");setSearch("");disarmMic();return;
+    }
     if(hudHudLiveColorCue(spoken)){
      if(dictationSilence.current)clearTimeout(dictationSilence.current);
      if(!allFinal)return;
@@ -1510,7 +1516,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    if(!storyPausedRef.current)yieldVoiceForUser(words);
   },
   onCamera:words=>{
-   if(!(paneCommand(words)||hudHudLiveColorCue(words))||!fusionPort.current?.(words))return false;
+   if(!(cinemaCommand(words)||paneCommand(words)||hudHudLiveColorCue(words))||!fusionPort.current?.(words))return false;
    speechTranscribing.current=false;setLiveTranscript("");setSearch("");return true;
   },
   onUtterance:words=>{

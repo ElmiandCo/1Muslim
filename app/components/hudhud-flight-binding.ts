@@ -18,6 +18,11 @@ export function bindHudHudFlight(layer:HTMLElement){
  const lower=root.querySelector<HTMLElement>(".shcRestoredCommandDock")!;
  if(!handle||!upper||!lower)return;
  const reduce=matchMedia("(prefers-reduced-motion: reduce)");
+ // Keep the existing orb, waveform and autonomous flight running. Blend its
+ // rendered position to the reserved header or poster space, then back.
+ let dock:Point|null=null;
+ let lastDock:Point|null=null;
+ let dockMix=0;
  let prompts:HTMLElement|null=null;
  let lastPrompt:Point|null=null;
  let dirty=true,nextRead=0,pointer:number|null=null;
@@ -35,6 +40,11 @@ export function bindHudHudFlight(layer:HTMLElement){
    const a=node.getBoundingClientRect();
    return {left:a.left-b.left,right:a.right-b.left,top:a.top-b.top,bottom:a.bottom-b.top};
   };
+  const marker=root.querySelector('[data-cinema-dock="true"]');
+  if(marker){
+   const box=rect(marker);
+   dock={x:(box.left+box.right)/2,y:(box.top+box.bottom)/2};
+  }else dock=null;
   const top=rect(upper),bottom=rect(lower),photo=layer.dataset.orbOnly!=="true";
   const blocked:Box[]=[];
   const selector="button:not(.hhOrbHandle),input,textarea,a,.shcEditorialLine,.hhCaptionSky .shcSpokenLine,.shcTapHereToTalk,.shcVisualConfirmation,.shcNumberedBeatWords,.shcMessengerComposer,.shcSpeechShelf,.shcFreeLimitUpgrade,.shcTierChooser";
@@ -113,9 +123,19 @@ export function bindHudHudFlight(layer:HTMLElement){
    }
    space.listening=listening;space.active=active;space.energy=energy;space.reduce=reduce.matches;
    flight.step(elapsed/1000,space,root.dataset.orbMode);
-   layer.style.opacity=String(flight.opacity);
-   handle.style.pointerEvents=flight.opacity<.3?"none":"";
-   const {x,y}=flight.p,r=flight.radius;
+   const dt=space.reduce?1:elapsed/800;
+   dockMix=Math.min(1,Math.max(0,dockMix+(dock?dt:-dt)));
+   const blend=dockMix*dockMix*(3-2*dockMix);
+   if(dock){
+    const follow=space.reduce?1:1-Math.exp(-elapsed/115);
+    if(!lastDock)lastDock={...dock};
+    lastDock.x+=(dock.x-lastDock.x)*follow;lastDock.y+=(dock.y-lastDock.y)*follow;
+   }else if(!dockMix)lastDock=null;
+   const x=flight.p.x+((lastDock?.x??flight.p.x)-flight.p.x)*blend;
+   const y=flight.p.y+((lastDock?.y??flight.p.y)-flight.p.y)*blend;
+   const r=flight.radius+(14+energy*2-flight.radius)*blend;
+   layer.style.opacity=String(flight.opacity+(1-flight.opacity)*blend);
+   handle.style.pointerEvents=flight.opacity<.3||!!dockMix?"none":"";
    if(prompts){
     // Keep the sound gesture in reach without intercepting the orb or the
     // pricing gutter. Only this small sibling moves, never the pane layout.

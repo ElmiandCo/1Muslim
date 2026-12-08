@@ -1,0 +1,155 @@
+/* The cinema is a sibling in the upper grid cell, not a fixed dialog.
+   Keep the original scene decoded beneath it throughout the cross-fade. */
+@layer homePanes {
+ .hhPanes[data-cinema]>.hhFlight{z-index:9!important}
+ .hhPanes[data-cinema]>.hhOrbHandle{pointer-events:none!important}
+ .hhPanes[data-cinema=open]>.shcStableRoot{opacity:0!important;transition:opacity .2s ease!important}
+ .hhPanes[data-cinema=closing]>.shcStableRoot{opacity:1!important;transition:opacity .35s ease .42s!important}
+}
+.hhCinemaOffer,.hhCinema{
+ grid-area:1/1;position:relative;z-index:7;box-sizing:border-box;
+ font-family:inherit;line-height:1.3;letter-spacing:normal;text-align:left;
+ -webkit-tap-highlight-color:transparent;
+}
+.hhCinemaOffer{
+ align-self:end;justify-self:end;display:flex;align-items:center;gap:6px;
+ margin:12px;padding:8px 13px;border-radius:30px;border:1px solid #ffffff4d;
+ color:white;background:#0a1926da;box-shadow:0 3px 12px #07152026;
+ font-size:12px;font-weight:650;cursor:pointer;
+}
+.hhCinema{
+ --ink:#132322;--accent:#0d7662;--muted:#465d5a;--glass:#eff4f3;
+ --glide:cubic-bezier(.2,.76,.22,1);
+ isolation:isolate;container-type:size;display:flex;flex-direction:column;overflow:hidden;
+ min-height:0;min-width:0;border-radius:20px;background:var(--glass);color:var(--ink);
+ animation:hhCinemaEnter .2s ease both;
+}
+:is(.smhNight,.smhCinematicNight,.hhPanes[data-night=true]) .hhCinema{
+ --glass:#08141c;--ink:#f7fcfa;--muted:#c0d1d0;--accent:#82e8ce;
+}
+.hhCinema *{box-sizing:border-box}
+.hhCinema button,.hhCinema a{
+ display:inline-flex;align-items:center;justify-content:center;gap:5px;
+ border:0;background:transparent;box-shadow:none;text-decoration:none;
+ padding:0;color:inherit;font:inherit;letter-spacing:normal;cursor:pointer;
+ touch-action:manipulation;flex:none;
+}
+.hhCinema button:focus-visible,.hhCinema a:focus-visible,.hhCinemaOffer:focus-visible{
+ outline:3px solid #40dbc5;outline-offset:-3px;
+}
+.hhCinemaBar{
+ flex:none;display:flex;align-items:center;gap:2px;min-height:46px;padding:0 6px;
+ animation:hhCinemaHeading .25s var(--glide) .1s both;
+}
+.hhCinemaDock{width:39px;height:38px;flex:none}
+.hhCinemaBar strong{font-size:clamp(15px,4.7cqw,21px);letter-spacing:-.045em;margin-right:auto;white-space:nowrap}
+.hhCinemaBar strong span{color:var(--accent)}
+.hhCinemaBar :is(a,button),.hhCinemaPages button{
+ min-width:36px;min-height:36px;border-radius:12px;font-size:12px;font-weight:650;
+}
+.hhCinemaBar a,.hhCinemaBar button:first-of-type:not([aria-label]){padding:0 7px;color:var(--accent)}
+.hhCinemaBar :is(a,button):hover,.hhCinemaPages button:hover{background:#7c9d991a}
+.hhCinemaViewport{position:relative;flex:1;min-height:0;margin:0 7px 7px;border-radius:15px;overflow:hidden}
+.hhCinema:has(.hhCinemaPages) .hhCinemaViewport{margin-bottom:0}
+.hhCinemaGrid{
+ height:100%;display:grid;gap:7px;grid-template-columns:repeat(2,minmax(0,1fr));
+ grid-template-rows:repeat(2,minmax(0,1fr));transition:opacity .28s,transform .38s var(--glide);
+}
+.hhCinemaGrid[data-count="1"]{grid-template-columns:1fr;grid-template-rows:1fr}
+.hhCinemaGrid[data-count="2"]{grid-template-rows:1fr}
+.hhCinemaGrid[data-count="3"] article:first-child{grid-row:span 2}
+.hhCinemaGrid[inert]{opacity:.13;transform:scale(.95);pointer-events:none}
+.hhCinemaCard{
+ position:relative;min-width:0;min-height:0;overflow:hidden;border-radius:14px;
+ background:linear-gradient(135deg,#1e4543,#0c182a);color:#fff;
+ animation:hhCinemaArrival .45s var(--glide) calc(.25s + var(--i)*.12s) both,
+  hhCinemaSettle .2s ease-out calc(.7s + var(--i)*.12s) forwards;
+}
+.hhCinemaCard .hhCinemaPlay,.hhCinema img,.hhCinemaPlay:after,.hhCinemaCover,.hhCinemaScreen,
+.hhCinemaPlayer,.hhCinemaNotice,.hhCinemaDetail{position:absolute;inset:0;width:100%;height:100%}
+.hhCinema img{object-fit:cover;pointer-events:none;user-select:none}
+.hhCinemaPlay{overflow:hidden;border-radius:inherit;text-align:left}
+.hhCinemaPlay img{transform:scale(1.03);transition:transform .46s var(--glide)}
+@media(hover:hover){
+ .hhCinemaPlay:hover img{transform:scale(1.1) translate(var(--pan,0),var(--tilt,0))}
+}
+.hhCinemaPlay:active img{transform:scale(1.15);transition-duration:.17s}
+.hhCinemaPlay:after{content:"";background:linear-gradient(180deg,#02090d59,transparent 34%,#030c145c 55%,#020a12f5)}
+.hhCinemaNumber,.hhCinemaTitle,.hhCinemaGlyph,.hhCinemaCard .hhCinemaInfo{position:absolute;z-index:1}
+.hhCinemaNumber{top:8px;left:10px;font:700 11px/1.35 system-ui;letter-spacing:.09em;text-shadow:0 1px 4px #000;background:#05101a80;border-radius:6px;padding:1px 4px}
+.hhCinemaTitle{
+ bottom:9px;left:11px;right:10px;color:white;text-align:start;font-weight:680;
+ font-size:clamp(12px,min(3.6cqw,4.1cqh),17px);line-height:1.17;letter-spacing:-.012em;
+ display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+ text-shadow:0 1px 5px #000;
+}
+.hhCinemaGlyph{
+ left:50%;top:41%;transform:translate(-50%,-50%);display:grid;place-items:center;
+ width:clamp(32px,10cqh,46px);aspect-ratio:1;border-radius:50%;
+ background:#04111d55;border:1px solid #fff9;backdrop-filter:blur(6px);color:white;
+ transition:background .2s,scale .24s;
+}
+.hhCinemaPlay:hover .hhCinemaGlyph{background:#07172596}
+.hhCinemaCard .hhCinemaInfo{top:0;right:0;width:36px;height:36px;color:#fff;filter:drop-shadow(0 1px 2px #000)}
+.hhCinemaInfo svg{background:#04111d66;border-radius:50%}
+.hhCinemaPages{display:flex;justify-content:center;align-items:center;gap:10px;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+.hhCinemaPages button{min-height:30px;line-height:1;font-size:22px}
+.hhCinemaPages span{min-width:42px;text-align:center}
+.hhCinemaNotice{
+ display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;
+ text-align:center;padding:18px;font-size:14px;background:var(--glass);color:var(--muted);z-index:4;
+}
+.hhCinemaDetail{display:grid;grid-template-columns:36% 1fr;background:var(--glass);gap:15px;animation:hhCinemaEnter .2s both}
+.hhCinemaDetail>div{position:relative;min-height:0;overflow:auto;border-radius:14px}
+.hhCinemaDetail>div:first-child{overflow:hidden;background:#102324}
+.hhCinemaDetail [data-cinema-dock]{position:absolute;top:8px;left:8px;width:36px;height:36px}
+.hhCinemaDetail p{margin:8px 8px 15px 0;font-size:clamp(14px,3.7cqw,18px);line-height:1.45;overflow-wrap:anywhere}
+.hhCinemaDetail button,.hhCinemaNotice button{border-radius:22px;padding:10px 19px;background:var(--ink);color:var(--glass);font-weight:650;font-size:13px}
+.hhCinemaScreen{
+ border-radius:14px;background:#081118;color:white;overflow:hidden;transform-origin:top left;
+ animation:hhCinemaExpand .48s var(--glide) both;
+}
+.hhCinemaCover{background:#081118;transition:opacity .25s;pointer-events:none}
+.hhCinemaScreen:has(.hhCinemaPlayer) .hhCinemaCover{bottom:40px;height:auto}
+.hhCinemaScreen[data-state=playing] .hhCinemaCover{opacity:0}
+.hhCinemaScreen:is([data-state=failed],[data-state=ended]) .hhCinemaNotice{background:#071321bc;color:white}
+.hhCinemaPlayer{display:flex;flex-direction:column}
+.hhCinemaPlayer .hudStoryVideoMount{width:100%;flex:1;min-height:0}
+.hhCinemaPlayer iframe{width:100%;height:100%;display:block;border:0}
+.hhCinemaTransport{height:40px;display:flex;align-items:center;gap:5px;padding:0 7px}
+.hhCinemaTransport button{min-height:33px;font-weight:650;font-size:12px;padding:0 10px;border-radius:20px;background:#ffffff19}
+.hhCinemaTransport a{font-size:clamp(10px,3cqw,12px);margin-left:auto;max-width:50%;text-align:center;line-height:1.2;min-height:36px;color:#acebdc}
+.hhCinemaNotice a{color:#acebdc;text-decoration:underline;min-height:40px}
+.hhCinemaTransport span{color:#d0dbdf;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;margin-inline-start:6px}
+.hhCinema[data-closing=true]{animation:hhCinemaLeave .42s ease-in .45s both;pointer-events:none}
+.hhCinema[data-closing=true] .hhCinemaCard{animation:hhCinemaRetreat .38s ease-in calc(var(--i)*.085s) both}
+.hhCinema[data-closing=true] :is(.hhCinemaDetail,.hhCinemaScreen){animation:hhCinemaRetreat .5s ease both}
+@container (max-height:303px) or (max-width:315px){
+ .hhCinemaGrid:not([data-count="1"]){
+  display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;
+ }
+ .hhCinemaGrid:not([data-count="1"]) article{flex:0 0 70%;scroll-snap-align:start}
+ .hhCinemaGlyph{top:43%}
+ .hhCinemaBar{min-height:40px;padding:0 3px}
+ .hhCinemaBar :is(a,button){min-width:32px}
+ .hhCinemaDock{width:34px}
+}
+@container (max-height:355px){
+ .hhCinemaTitle{bottom:7px;font-size:12px}
+ .hhCinemaGlyph{top:38%;width:30px}
+}
+@keyframes hhCinemaEnter{from{opacity:0}to{opacity:1}}
+@keyframes hhCinemaHeading{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@keyframes hhCinemaArrival{
+ from{opacity:0;transform:translate3d(0,12px,-1px) scale(.88);filter:blur(5px)}
+ to{opacity:1;transform:translateZ(0) scale(1.012);filter:blur(0)}
+}
+@keyframes hhCinemaSettle{from{transform:scale(1.012)}to{transform:scale(1)}}
+@keyframes hhCinemaExpand{from{transform:translate3d(var(--dx,0),var(--dy,0),0) scale(var(--sx,1),var(--sy,1))}to{transform:none}}
+@keyframes hhCinemaRetreat{to{opacity:0;transform:scale(.89) translateY(8px)}}
+@keyframes hhCinemaLeave{to{opacity:0}}
+@media(prefers-reduced-motion:reduce){
+ .hhCinema,.hhCinema *{animation:none!important;transition:none!important;transform:none!important}
+ .hhCinema .hhCinemaGlyph{transform:translate(-50%,-50%)!important}
+ .hhCinema[data-closing=true]{opacity:0}
+}

@@ -12,16 +12,18 @@ type Player={
  getCurrentTime:()=>number;getPlayerState:()=>number;destroy:()=>void;
 };
 type VideoApi={Player:new(target:HTMLIFrameElement,opts:{
- events:{onReady:(event:{target:Player})=>void;onStateChange:(event:{data:number})=>void}
+ events:{onReady:(event:{target:Player})=>void;onStateChange:(event:{data:number})=>void;onError:()=>void;onAutoplayBlocked:()=>void}
 })=>Player};
 
 /** A video scene gets exactly one short, reviewer-approved segment.
  * Silent autoplay is a browser requirement on iOS. A real tap may unmute.
  * HudHud's TTS is suspended while this scene owns the media channel.
  */
-export default function HudHudClipPlayer({clip,onComplete,active=true}:{
- clip:HudHudSceneClip;onComplete:(completed:boolean)=>void;active?:boolean
+export default function HudHudClipPlayer({clip,onComplete,active=true,cinema}:{
+ clip:HudHudSceneClip;onComplete:(completed:boolean)=>void;active?:boolean;
+ cinema?:{onFrame:()=>void;onFailed:()=>void;onPause:()=>void;toggle:()=>void}
 }){
+ const callbacks=useRef(cinema);callbacks.current=cinema;
  const mount=useRef<HTMLDivElement>(null);
  const player=useRef<Player|null>(null);
  const done=useRef(onComplete);done.current=onComplete;
@@ -32,12 +34,17 @@ export default function HudHudClipPlayer({clip,onComplete,active=true}:{
  const [needsTap,setNeedsTap]=useState(false);
  useEffect(()=>{
   try{
+   if(callbacks.current){
+    if(active&&!document.hidden)player.current?.playVideo();
+    else player.current?.pauseVideo();
+    return;
+   }
    if(!active){player.current?.pauseVideo();player.current?.mute();setPlaying(false);setMuted(true)}
    else{player.current?.mute();setMuted(true);player.current?.playVideo()}
   }catch{setNeedsTap(true)}
  },[active]);
  useEffect(()=>{
-  let live=true,finished=false,ready=false;
+  let live=true,finished=false,ready=false,painted=false;
   let ticker:ReturnType<typeof setInterval>|null=null;
   let timeout:ReturnType<typeof setTimeout>|null=null;
   let startup:ReturnType<typeof setTimeout>|null=null;
@@ -49,14 +56,16 @@ export default function HudHudClipPlayer({clip,onComplete,active=true}:{
    done.current(completed);
   };
   const frame=document.createElement("iframe");
-  frame.title=clip.title+" · short HudHud storyline video";
+  if(callbacks.current)frame.tabIndex=-1;
+  frame.title=clip.title+(callbacks.current?" · DeepWatch":" · short HudHud storyline video");
   frame.allow="autoplay; encrypted-media; picture-in-picture";
   frame.allowFullscreen=true;
   frame.loading="eager";
   frame.referrerPolicy="strict-origin-when-cross-origin";
   const url=new URL("https://www.youtube-nocookie.com/embed/"+encodeURIComponent(clip.videoId));
   for(const [key,value] of Object.entries({
-   autoplay:"1",mute:"1",playsinline:"1",controls:"0",rel:"0",
+   autoplay:activeRef.current?"1":"0",mute:"1",playsinline:"1",controls:"0",rel:"0",
+   ...(callbacks.current?{disablekb:"1"}:{}),
    enablejsapi:"1",origin:window.location.origin,
    start:String(clip.startSeconds),
    ...(clip.endSeconds!==null?{end:String(clip.endSeconds)}:{})
@@ -68,7 +77,7 @@ export default function HudHudClipPlayer({clip,onComplete,active=true}:{
   const onVisibility=()=>{
    if(document.hidden){
     try{player.current?.pauseVideo();player.current?.mute()}catch{}
-    setPlaying(false);setMuted(true);
+    setPlaying(false);setMuted(true);callbacks.current?.onPause();
    }else if(ready&&activeRef.current)setNeedsTap(true);
   };
   document.addEventListener("visibilitychange",onVisibility);
@@ -83,9 +92,18 @@ export default function HudHudClipPlayer({clip,onComplete,active=true}:{
       if(activeRef.current&&!document.hidden)target.playVideo();else target.pauseVideo()
      }catch{setNeedsTap(true)}
     },
+    onError:()=>{if(live&&!finished)callbacks.current?.onFailed()},
+    onAutoplayBlocked:()=>{if(live&&!finished)setNeedsTap(true)},
     onStateChange:({data})=>{
      if(!live||finished)return;
-     if(!activeRef.current){try{player.current?.pauseVideo()}catch{}return}
+     if(!activeRef.current||document.hidden){
+      if(data===1)try{player.current?.pauseVideo()}catch{}
+      setPlaying(false);return;
+     }
+     if(data===1){
+      if(!painted)callbacks.current?.onFrame();
+      painted=true;setNeedsTap(false);
+     }
      setPlaying(data===1);
      if(data===0){
       let nearEnd=clip.endSeconds===null;
@@ -124,7 +142,11 @@ export default function HudHudClipPlayer({clip,onComplete,active=true}:{
    }catch{}
   },120);
   // A failed/unavailable embed must not stall the entire spoken storyline.
-  startup=setTimeout(()=>{if(live&&!ready){setNeedsTap(true)}},7000);
+  startup=setTimeout(()=>{
+   if(!live||finished||painted)return;
+   if(!ready&&callbacks.current)callbacks.current.onFailed();
+   else if(!ready||callbacks.current)setNeedsTap(true);
+  },9000);
   // The fallback countdown runs only while the tab is visible and this scene
   // is active. A backgrounded iPhone cannot silently time out the media,
   // advance HudHud's story or reopen its microphone behind the viewer.
@@ -159,6 +181,19 @@ export default function HudHudClipPlayer({clip,onComplete,active=true}:{
    else{player.current?.playVideo();setPlaying(true);setNeedsTap(false)}
   }catch{setNeedsTap(true)}
  };
+ if(cinema)return <div className="hhCinemaPlayer" role="group" aria-label={clip.title}>
+  <div ref={mount} className="hudStoryVideoMount"/>
+  <div className="hhCinemaTransport">
+   <button type="button" onClick={needsTap&&active?togglePlay:cinema.toggle}
+    aria-label={active&&!needsTap?"Pause the movie":"Play the movie"}>{active&&!needsTap?"Pause":"Play"}</button>
+   <button type="button" onClick={()=>{
+    if(muted){if(!active)cinema.toggle();tapToHear()}
+    else{try{player.current?.mute();setMuted(true)}catch{}}
+   }}>{muted?"Tap to hear":"Mute"}</button>
+   {clip.provenance==="preview"?<a href={"/deepwatch?video="+clip.videoId} title="Sign in to watch the full video">15s preview · Full video ↗</a>:
+    <span dir="auto" title={clip.title}>{clip.title}</span>}
+  </div>
+ </div>;
  const elapsed=Math.max(0,seconds-clip.startSeconds);
  const duration=clip.endSeconds===null?null:clip.endSeconds-clip.startSeconds;
  const fmt=(s:number)=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0");

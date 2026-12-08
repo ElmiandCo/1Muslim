@@ -1,5 +1,6 @@
 "use client";
 import {historicalImageEvidence,historicalTopic,homeFrameKey} from "../lib/hudhud-home-media";
+import {useHudHudCinema} from "./useHudHudCinema";
 import HudHudLivingQuery from "./HudHudLivingQuery";
 import "./hudhud-living.css";
 import HudHudWelcomeCue from "./HudHudWelcomeCue";
@@ -932,10 +933,25 @@ export default function SearchHudHudCardStack({
  const galleryPhoto=gallerySlides[galleryCycle.current%gallerySlides.length]||{
   ...illustration,query:"Tell me about "+illustration.topic.toLowerCase(),origin:"original" as const,
   idleType:"still" as const,assetId:"still:"+illustration.imageUrl.split("?")[0]};
+ const dockedCommand=editorial&&!allowCardDrag;
+ const dual=dockedCommand&&gamePhase==="off";
+ const panes=useHomePanes(dual,freeLimitReached,requestedVerseKey||question+"|"+sceneIndex);
+ const cinema=useHudHudCinema({
+  host:panes.root,session:readerSession,question,enabled:dual&&!freeLimitReached&&!requestedVerseKey&&
+   !directionMode&&!quranAnalytics&&!preparing&&!resetFading,answered:hasReply&&!privateConversation,
+  playing:!!storyboard?.playing&&!playbackPaused,paused:playbackPaused,speaking:speaking||welcomeActive,
+  scene:sceneIndex,speaker:speakerOn,pause:onPause,stop:onStopForReset,replay:onPlayFrom,say:onDescribeMedia
+ });
+ useLayoutEffect(()=>{
+  if(!cinema.open)return;
+  autoReturnInteracted.current=true;
+  panes.camera.current?.cancelLowerTap();
+  if(welcomeActive)stopWelcome?.();
+ },[cinema.open,welcomeActive,completedPresentation?.at]);
  // Idle is a dedicated silent set of curated educational subjects.
  // Never search the visitor's previous prompts, nor play the brand ad here.
  const idleMotionActive=Boolean(!hasReply&&!preparing&&!question.trim()&&!liveTranscript.trim()&&
-  idleHistoryReady&&!showingOffer&&!requestedVerseKey&&
+  idleHistoryReady&&!showingOffer&&!requestedVerseKey&&!cinema.open&&
   !directionMode&&gamePhase==="off"&&postStoryAdAt===null);
  // A verified local manifest lets the very FIRST Home frame be an actual
  // animated GIF even before a public search API could respond. The same
@@ -993,7 +1009,7 @@ export default function SearchHudHudCardStack({
  const motionAllowed=Boolean(!singleHero&&!historicalTopic(question)&&!privateConversation&&!directionMode&&!requestedVerseKey&&
   !hudHudLiveColorCue(liveTranscript)&&!hudHudLiveColorCue(question)&&
   gamePhase==="off"&&!preparing&&!resetFading&&postStoryAdAt===null&&
-  !hudHudConversationNeedsNoWebPhotos(question)&&hudHudMayPresentPublicMotion(question));
+  !cinema.open&&!hudHudConversationNeedsNoWebPhotos(question)&&hudHudMayPresentPublicMotion(question));
  const imageUrl=!prophetVisual&&!directionMode&&!fastPhoto.photo&&rapidPhotoSubject&&fastPhoto.holdUrl?
   fastPhoto.holdUrl:basePhotoUrl;
  const failHomePhoto=(url:string)=>{
@@ -1057,9 +1073,6 @@ export default function SearchHudHudCardStack({
   }
  };
  const chartStep=useRef<((step:number)=>void)|null>(null);
- const dockedCommand=editorial&&!allowCardDrag;
- const dual=dockedCommand&&gamePhase==="off";
- const panes=useHomePanes(dual,freeLimitReached,requestedVerseKey||question+"|"+sceneIndex);
  const [zoomedScene,setZoomedScene]=useState("");
  const zoomKey=verseLookupKey||prophetVisual?.id||imageUrl||"";
  const zoomed=Boolean(zoomKey&&zoomedScene===zoomKey);
@@ -1067,6 +1080,7 @@ export default function SearchHudHudCardStack({
  useLayoutEffect(()=>{
   if(!fusionPort)return;
   fusionPort.current=words=>{
+   if(cinema.command(words))return true;
    const cue=hudHudLiveColorCue(words);
    if(cue&&!directionMode&&!requestedVerseKey&&!quranAnalytics&&!prophetVisual&&gamePhase==="off"){
     onColorSelected?.();setHeldColorCue(cue);return true;
@@ -1754,7 +1768,7 @@ export default function SearchHudHudCardStack({
 
  const techOrbVisible=editorial&&!directionMode&&!requestedVerseKey&&!prophetVisual&&!quranAnalytics&&
   gamePhase==="off"&&(!privateConversation||!!heldColorCue)&&!quickPersonActive&&postStoryAdAt===null;
- const showOrb=dual&&techOrbVisible;
+ const showOrb=dual&&(techOrbVisible||cinema.open);
  const [retainOrb,setRetainOrb]=useState(showOrb);
  useLayoutEffect(()=>{
   if(showOrb){setRetainOrb(true);return}
@@ -1814,7 +1828,7 @@ export default function SearchHudHudCardStack({
   };
   return()=>{panes.lowerTap.current=null};
  });
- const suspended=orb.mode==="listening"&&techOrbVisible;
+ const suspended=cinema.open||orb.mode==="listening"&&techOrbVisible;
  // The fixed hero and narration overlay can show different DOM nodes.
  // Only their actual decoded, visible, credited frame may answer a follow-up.
  const visibleSources=JSON.stringify([...(hasReply?sourceImages:[]),
@@ -1838,7 +1852,7 @@ export default function SearchHudHudCardStack({
   return watchHomePhoto(root,JSON.parse(visibleSources),(scene,valid)=>setHudHudVisibleScene(owner,scene,line,valid));
  },[dragStorageKey,frameKey,line,visibleSources,galleryPage,heldColorCue,suspended,resetFading,gamePhase,
     showingMembership,directionMode,privateConversation,requestedVerseKey,prophetVisual,quranAnalytics]);
- return <div data-orb-mode={techOrbVisible?orb.mode:"free"} ref={panes.root} className={dual?"hhPanes":"hhPassThrough"}
+ return <div data-cinema={cinema.open?(cinema.closing?"closing":"open"):undefined} data-orb-mode={techOrbVisible&&!cinema.open?orb.mode:"free"} ref={panes.root} className={dual?"hhPanes":"hhPassThrough"}
    data-floating-speech={floatSpeech?"true":"false"}
    data-prices={showPrices?(freeLimitReached?"return":"opening"):"hidden"}
    data-night={night} data-chart-full={quranAnalytics&&quranAnalyticsExpanded}
@@ -2043,6 +2057,7 @@ export default function SearchHudHudCardStack({
    aria-label="Return to HudHud's latest story"
    onClick={()=>{setMembershipChoice({line,open:false})}}>↶ Review HudHud's story</button>}
  </div>
+ {cinema.layer}
  {/* A single optional grid track. Removing it keeps both pane nodes mounted. */}
  {showPrices&&tiers}
  {dockedCommand&&<div className="shcPreviewFlowClearance"
@@ -2062,7 +2077,7 @@ export default function SearchHudHudCardStack({
  {dual&&preparing&&!suspended&&!directionMode&&!privateConversation&&!requestedVerseKey&&!quranAnalytics&&
   !freeLimitReached&&!liveTranscript.trim()&&actionQuery&&<HudHudLivingQuery query={actionQuery} raw={rawSpeech}/>}
  {(showOrb||retainOrb)&&<>
-      <button type="button" className="hhOrbHandle" disabled={!showOrb}
+      <button type="button" className="hhOrbHandle" disabled={!showOrb||cinema.open}
        aria-label={suspended?"Restore presentation":orb.mode==="docked"?"Pause presentation and listen":"HudHud. Dock during presentation or listen when idle. Drag to place or flick to throw."}
        onClick={event=>{
         event.stopPropagation();
@@ -2082,7 +2097,7 @@ export default function SearchHudHudCardStack({
  {dual&&techOrbVisible&&!hasReply&&!heldColorCue&&!preparing&&!liveTranscript.trim()&&!suspended&&
   <HudHudWelcomeCue enable={enableWelcome} stop={stopWelcome} active={welcomeActive}
     spoken={welcomeText.slice(0,welcomeChars)}/>}
- {dual&&<HudHudPaneControls host={panes.root} visible={suspended?null:panes.visible} reveal={panes.reveal}
+ {dual&&!cinema.open&&<HudHudPaneControls host={panes.root} visible={suspended?null:panes.visible} reveal={panes.reveal}
    listening={listening} mic={toggleTransportMic} playing={playing}
    play={verseLookupKey?(reader.playing?reader.pause:queryVerseVisible?(recitation.playing?playQuranVerse:reader.frame?.narration.phase==="paused"?reader.play:playQuranVerse):undefined):hasReply?(canToggleNarration?onPause:()=>onPlayFrom?.(Math.max(0,sceneIndex))):undefined}
    previous={verseLookupKey?(priorVerse?()=>selectQuranVerse(priorVerse):undefined):
