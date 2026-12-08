@@ -65,7 +65,7 @@ test("TypeX line animation and word-expiry clock freeze while top photo is pause
  assert.match(stack,/data-playback-paused=\{playbackPaused\?"true":"false"\}/);
  assert.match(stack,/const captionPauseClock=useRef\(\{pausedAt:0,totalPaused:0\}\)/);
  assert.match(stack,/const captionNow=\(heldClock\.pausedAt\|\|rawCaptionNow\)-heldClock\.totalPaused/);
- assert.match(stack,/captionLineBirths\.current,captionNow,3,6200/);
+ assert.match(stack,/captionLineBirths\.current,captionNow,dual\?4:3,dual\?4000:6200/);
  assert.match(style,/\.shcStableRoot\[data-playback-paused="true"\]/);
  assert.match(style,/animation-play-state:paused!important/);
  assert.doesNotMatch(style,/\.hudV2Orb/);
