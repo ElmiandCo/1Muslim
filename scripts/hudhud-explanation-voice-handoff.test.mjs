@@ -58,7 +58,7 @@ test("A failed or stalled iPhone voice transport cannot leave Pause stuck on scr
  const player=src("app/lib/hudhud-ai-voice-player.ts");
  const member=src("app/search/SearchMemberHome.tsx");
  const guest=src("app/search/SearchGuestHudHudHome.tsx");
- assert.ok(player.includes("startTimer=window.setTimeout(()=>finish(false),10000)"));
+ assert.ok(player.includes("cancelStart=watchPlayback(10000,()=>finish(false))"));
  assert.ok(player.includes("stallTimer=window.setTimeout(()=>signal.abort(),18000)"));
  assert.ok(member.includes("allowNativeFallback:true"));
  assert.ok(guest.includes("allowNativeFallback:true"));

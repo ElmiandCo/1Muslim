@@ -1,4 +1,6 @@
 "use client";
+import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
+
 import {echoSegments} from "../lib/hudhud-playback-echo";
 import {cameraDraft,paneCommand} from "../lib/hudhud-pane-command";
 import {fusionIntent,hudHudTitle,type FusionPort} from "../lib/hudhud-fusion";
@@ -664,6 +666,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   setThinking(false);setSearch("");setLiveTranscript("");
  };
  const runQuestion=(text:string,mode:"search"|"hudhud"|"chat",displayTopic="")=>{
+  if(hudHudLiveColorCue(text)&&fusionPort.current?.(text)){
+   setSearch("");setManualDraft("");setLiveTranscript("");return;
+  }
   pendingVisualConfirmation.current=null;setVisualConfirmation("");setVisualConfirmationChar(-1);
   let original=text.trim().slice(0,1800);
   if(mode==="search")setManualDraft("");
@@ -1242,9 +1247,17 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     }
     if(hudHudSoundsLikeOwnVoice(fresh,lastSpokenText.current||""))return;
     spoken=normalizeSpokenHudHudQuestion(hudHudVoiceMergeRestart(carried,fresh));
+    if(hudHudLiveColorCue(spoken)){
+     if(dictationSilence.current)clearTimeout(dictationSilence.current);
+     if(!allFinal)return;
+     if(fusionPort.current?.(spoken)){
+      consumed=total;spoken="";unfinishedVoice.current="";
+      speechTranscribing.current=false;setLiveTranscript("");setSearch("");return;
+     }
+    }
     landingVoiceInterrupted.current=true;
     speechTranscribing.current=true;setLiveTranscript(spoken);
-    if(speechActive.current)yieldVoiceForUser(spoken);
+    if(speechActive.current&&!storyPausedRef.current)yieldVoiceForUser(spoken);
     const smartInterim=hudHudSmartSpeechPlan(spoken);
     // Keep voice drafts internal for confirmation and corrections. Only typed text is editable.
     // No network request happens here; silence/intent still controls commit.
@@ -1346,6 +1359,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   // never start a second foreground recognizer over that live session.
   if(!autoMicEnabled||!member||paused||nameEditor||!pageVisible||micPermission!=="granted"||listening||document.hidden||
    speechPending||speaking||Boolean(homeStoryboard?.playing))return;
+  if(storyPaused&&bargeSession.current)return;
   const timer=setTimeout(startRecognition,550);
   return()=>clearTimeout(timer);
  },[autoMicEnabled,member?.id,paused,nameEditor,pageVisible,micPermission,listening,speechPending,speaking,homeStoryboard?.playing]);
@@ -1415,25 +1429,27 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(speechActive.current)stopAudio();
   startRecognition(true); // browser gesture stays synchronous
  };
+ const bargeSession=useRef(false);
  const bargeInActive=useHudHudBargeIn({
   // Preserve one consented barge-in session across narrated scene boundaries.
   // Keep existing visible mic controls, tab-hide cleanup and explicit pause.
   enabled:autoMicEnabled&&micPermission==="granted"&&!paused&&!listening&&pageVisible&&
    !greetingGuard.current.active&&
-   (speaking||Boolean(homeStoryboard?.playing)||speechPending||voiceYielding)&&!thinking&&!nameEditor,
+   (speaking||Boolean(homeStoryboard?.playing)||speechPending||(storyPaused&&bargeSession.current)||voiceYielding)&&!thinking&&!nameEditor,
   spokenText:voiceAckWord||lastSpokenText.current||"",
   acceptShortReply:Boolean(pendingAssistantOffer.current),
   onInterim:words=>{
+   if(hudHudLiveColorCue(words))return;
    speechTranscribing.current=true;
    setLiveTranscript(words); // Raw transcript is NEVER the search query.
-   yieldVoiceForUser(words);
+   if(!storyPausedRef.current)yieldVoiceForUser(words);
   },
   onCamera:words=>{
-   if(!paneCommand(words)||!fusionPort.current?.(words))return false;
+   if(!(paneCommand(words)||hudHudLiveColorCue(words))||!fusionPort.current?.(words))return false;
    speechTranscribing.current=false;setLiveTranscript("");setSearch("");return true;
   },
   onUtterance:words=>{
-   if(paneCommand(words)&&fusionPort.current?.(words)){speechTranscribing.current=false;setLiveTranscript("");setSearch("");return}
+   if((paneCommand(words)||hudHudLiveColorCue(words))&&fusionPort.current?.(words)){speechTranscribing.current=false;setLiveTranscript("");setSearch("");return}
    // Complete the audio handoff AFTER the recognizer captures the full turn.
    if(voiceYieldingRef.current)stopAudio();
    const utterance=hudHudStripWaitFromRequest(words);
@@ -1510,10 +1526,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    stopAudio();triggerSubmitPulse();runQuestion(query,"hudhud");
   }
  });
+ bargeSession.current=bargeInActive;
  const submit=(e:FormEvent<HTMLFormElement>)=>{
   e.preventDefault();
   if(!(manualDraft.trim()||pendingSearchReview.current)||thinking)return;
   const submitted=manualDraft.trim()||pendingSearchReview.current;
+  if(hudHudLiveColorCue(submitted)){runQuestion(submitted,"search");return}
   // A deliberate green-arrow tap also teaches the preferred Search behavior.
   if(pendingSearchReview.current){
    if(search.trim()===pendingSearchReview.current)noteSearchChoice("confirm");
@@ -1622,7 +1640,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    {!createdImage&&<SearchHudHudCardStack line={cardReply} privateConversation={request?.mode==="chat"} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} quranAnalytics={quranAnalytics} quranAnalyticsUserId={member?.id??null} quranAnalyticsExpanded={quranAnalyticsExpanded} onQuranAnalyticsExpandedChange={setQuranAnalyticsExpanded} errorMessage={answerFailure} freeLimitReached={freeLimitReached} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening||bargeInActive}
      preparing={thinking} voicePending={speechPending} night={night} editorial forceCommandCenter introPermissionReady={micPermission!=="checking"||!autoMicEnabled}
      question={request?.mode==="chat"?"":thinking&&cardReply?presentationQuestion:request?.query||""}
-     visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar} onPause={toggleHomeStory} playbackPaused={storyPaused} onStopForReset={()=>{stopAudio()}} onDescribeMedia={description=>say(description)}
+     visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar} onOrbListen={()=>{
+       if(bargeInActive||listening||recognition.current||micPermission==="denied")return;
+       micEnabledByTap.current=true;setPaused(false);setVoiceError("");startRecognition(true);
+      }} onPause={toggleHomeStory} playbackPaused={storyPaused} onStopForReset={()=>{stopAudio()}} onDescribeMedia={description=>say(description)}
       fusionPort={fusionPort} onIdlePhotoQuery={topic=>runQuestion(topic,"hudhud")}
       onMessengerSend={text=>runQuestion(text,"hudhud")}
       onMessengerMicrophone={ensureMicListening} speakerOn={voiceOn} onSpeakerToggle={toggleVoice}

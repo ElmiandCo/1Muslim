@@ -87,3 +87,36 @@ test("a new reply quoting a completed user segment cannot erase that segment",()
  assert.equal(filter(2,"let me ask you another question",true),false);
  stop();
 });
+
+test("one orb exits briefly, docks and returns large only on explicit mode change",()=>{
+ for(const hz of [30,60,120]){
+  const f=new HudHudFlight(space);
+  const step=(mode,secs)=>{
+   let hidden=0;
+   for(let i=0;i<hz*secs;i++){
+    f.step(1/hz,space,mode);
+    if(f.opacity===0)hidden++;
+   }
+   return hidden;
+  };
+  assert.ok(step("docked",1)>0);
+  const small=f.radius;
+  assert.ok(f.p.x>340&&f.p.y>310&&f.opacity===1);
+  assert.ok(step("listening",1)>0);
+  assert.ok(f.radius>small*2&&Math.abs(f.p.x-200)<1);
+  assert.equal(step("listening",10),0);
+  assert.ok(f.radius>small*2);
+  step("docked",1);
+  assert.ok(f.p.x>340&&f.radius<small+1);
+ }
+});
+test("docked drag takes the controls back and reduced motion avoids the exit",()=>{
+ const f=new HudHudFlight(space),s={...space,reduce:true};
+ f.step(.016,s,"docked");
+ assert.equal(f.opacity,1);assert.ok(f.p.x>340);
+ f.grab({...f.p,t:0});
+ f.move({x:70,y:520,t:100});
+ assert.equal(f.release({x:70,y:520,t:350},s),"place");
+ for(let i=0;i<90;i++)f.step(1/60,s,"docked");
+ assert.ok(Math.abs(f.p.x-70)<4&&Math.abs(f.p.y-520)<4);
+});

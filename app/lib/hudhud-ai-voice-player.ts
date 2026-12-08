@@ -71,6 +71,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
  };
 
  function prime(){
+  if(playbackPaused)return; // Unrelated taps must never resume a bookmark.
   if(typeof window==="undefined")return;
   const WebAudio=window.AudioContext||(window as Window&{webkitAudioContext?:typeof AudioContext}).webkitAudioContext;
   if(!WebAudio)return;
@@ -88,6 +89,22 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
   }catch{/* Some browsers do not expose a usable AudioContext. */}
  }
 
+ // A paused presentation has no deadline. Preserve the remaining watchdog
+ // budget across repeated pauses, including audio still arriving over HTTP.
+ let freezeWatch:(()=>void)|null=null,thawWatch:(()=>void)|null=null;
+ function watchPlayback(ms:number,expire:()=>void){
+  let timer:number|null=null,started=0;
+  const freeze=()=>{
+   if(timer===null)return;
+   clearTimeout(timer);timer=null;ms-=performance.now()-started;
+  };
+  const thaw=()=>{
+   if(timer!==null||playbackPaused)return;
+   started=performance.now();timer=window.setTimeout(expire,Math.max(0,ms));
+  };
+  freezeWatch=freeze;thawWatch=thaw;thaw();
+  return ()=>{freeze();if(freezeWatch===freeze){freezeWatch=null;thawWatch=null}};
+ }
  let endOutput:(()=>void)|undefined;
  function stop(){
   endOutput?.();endOutput=undefined;
@@ -157,14 +174,14 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
   * A suspended WebAudio clock preserves the exact PCM sample position. */
  function pause(){
   if(playbackPaused)return;
-  playbackPaused=true;
+  playbackPaused=true;freezeWatch?.();
   if(audio&&!audio.paused)audio.pause();
   if(context?.state==="running")void context.suspend().catch(()=>{});
   if(fallback&&typeof window!=="undefined"&&"speechSynthesis" in window)window.speechSynthesis.pause();
  }
  async function resume(){
   if(!playbackPaused)return;
-  playbackPaused=false;
+  playbackPaused=false;thawWatch?.();
   // Called directly from the user tap: preserve Safari user activation.
   const resumeContext=context?.state==="suspended"?context.resume().catch(()=>{}):null;
   const resumeAudio=audio?.paused?audio.play().catch(()=>{}):null;
@@ -182,13 +199,13 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    const utterance=new SpeechSynthesisUtterance(text);fallback=utterance;
    utterance.lang="en-US";utterance.rate=1;utterance.pitch=1;
    let done=false;
-   const timer=window.setTimeout(()=>finish(false),Math.min(120000,Math.max(20000,text.length*125)));
-   const finish=(ok:boolean)=>{if(done)return;done=true;window.clearTimeout(timer);if(fallback===utterance)fallback=null;settle=null;resolve(ok)};
+   const cancel=watchPlayback(Math.min(120000,Math.max(20000,text.length*125)),()=>finish(false));
+   const finish=(ok:boolean)=>{if(done)return;done=true;cancel();if(fallback===utterance)fallback=null;settle=null;resolve(ok)};
    settle=finish;
    utterance.onstart=()=>{if(epoch===turn)onStart?.()};
    utterance.onboundary=event=>{if(epoch===turn&&Number.isFinite(event.charIndex))events?.onBoundary?.(event.charIndex)};
    utterance.onend=()=>finish(true);utterance.onerror=()=>finish(false);
-   try{synth.speak(utterance);synth.resume()}catch{finish(false)}
+   try{if(playbackPaused)synth.pause();synth.speak(utterance);if(!playbackPaused)synth.resume()}catch{finish(false)}
   });
  }
 
@@ -270,8 +287,8 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    const finalSource:AudioBufferSourceNode=last;
    const played=await new Promise<boolean>(resolve=>{
     let done=false;
-    const timer=window.setTimeout(()=>finish(false),Math.min(120000,Math.max(15000,(nextAt-ctx.currentTime)*1000+5000)));
-    const finish=(value:boolean)=>{if(done)return;done=true;window.clearTimeout(timer);settle=null;resolve(value)};
+    const cancel=watchPlayback(Math.min(120000,Math.max(15000,(nextAt-ctx.currentTime)*1000+5000)),()=>finish(false));
+    const finish=(value:boolean)=>{if(done)return;done=true;cancel();settle=null;resolve(value)};
     settle=finish;
     finalSource.addEventListener("ended",()=>finish(epoch===turn),{once:true});
    });
@@ -300,13 +317,13 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    let heardAudio=false;
    const played=await new Promise<boolean>(resolve=>{
     let finished=false;
-    let startTimer:number|null=null;
+    let cancelStart:(()=>void)|null=null;
     let progressTimer:number|null=null;
     let lastPosition=0,stillTicks=0;
     const finish=(success:boolean)=>{
      if(finished)return;
      finished=true;
-     if(startTimer!==null)clearTimeout(startTimer);
+     cancelStart?.();
      if(progressTimer!==null)clearInterval(progressTimer);
      player.onplaying=null;player.onended=null;player.onerror=null;
      if(!success)player.pause();
@@ -314,10 +331,10 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
     };
     settle=finish;
     // iOS can resolve play() without a single playing event.
-    startTimer=window.setTimeout(()=>finish(false),10000);
+    cancelStart=watchPlayback(10000,()=>finish(false));
     player.onplaying=()=>{
      if(epoch!==turn)return;
-     if(startTimer!==null){clearTimeout(startTimer);startTimer=null}
+     cancelStart?.();cancelStart=null;
      if(!heardAudio){heardAudio=true;onStart?.()}
      // Measure actual media progress, not elapsed wall time: owners may
      // pause a scene for an entire class and resume it without timeout.
@@ -336,7 +353,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
      },180);
     };
     player.onended=()=>finish(true);player.onerror=()=>finish(false);
-    void player.play().catch(()=>finish(false));
+    if(!playbackPaused)void player.play().catch(()=>finish(false));
    });
    settle=null;
    // Do not repeat a partly heard sentence in a second voice.

@@ -1,4 +1,6 @@
 "use client";
+import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
+import type {FusionPort} from "../lib/hudhud-fusion";
 import Link from "next/link";
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,type FormEvent,type CSSProperties} from "react";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
@@ -40,6 +42,7 @@ export default function SearchGuestLanding({
  value,onValueChange,onSubmit,question,requestId,voiceOn,onToggleVoice,
  voiceNotice="",onSignIn,onJoin,onOpenResults,onOpenHudHud,onPhotoQuery
 }:Props){
+ const localCommands:FusionPort=useRef(null);
  const micToggle=useRef<(()=>void)|null>(null);
  const micDecline=useRef<(()=>void)|null>(null);
  const registerMicToggle=useCallback((toggle:(()=>void)|null)=>{micToggle.current=toggle},[]);
@@ -82,6 +85,7 @@ export default function SearchGuestLanding({
  },[]);
  const submit=(event:FormEvent<HTMLFormElement>)=>{
   event.preventDefault();
+  if(hudHudLiveColorCue(value)&&localCommands.current?.(value)){onValueChange("");return}
   if(value.trim())onSubmit();
  };
  return <main className={"smhPage dsPage dsHomeMode smhEditorialFit smhGuestMemberParity "+(night?"smhCinematicNight smhNight":"smhCinematicDay")}
@@ -156,7 +160,7 @@ export default function SearchGuestLanding({
   </section>
   <div className="smhResponseSpace smhGuestResponseSpace">
    <FridayOwnershipCelebration/>
-   <SearchGuestHudHudHome question={question} requestId={requestId} voiceOn={voiceOn}
+   <SearchGuestHudHudHome question={question} requestId={requestId} voiceOn={voiceOn} localCommands={localCommands}
     onVoiceQuestion={onValueChange} registerMicToggle={registerMicToggle} registerMicDecline={registerMicDecline} onMicStateChange={onMicStateChange}
     onOpenResults={onOpenResults}/>
   </div>
