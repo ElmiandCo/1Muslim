@@ -35,6 +35,8 @@ export function hudHudVisualConfirmationProposal(raw: string): HudHudPendingVisu
   const corrected=hudHudLatestVoiceIntent(raw);
   if (corrected.length > 300) return null;
   const utterance = simplify(corrected);
+  // A polite but unambiguous request is already permission to show the subject.
+  if(/^(?:can|could|would) you (?:please )?show me (?:some )?(?:photos?|images?|pictures?) of /i.test(utterance))return null;
   const match = utterance.match(VISUAL_QUESTION) ?? utterance.match(VISUAL_STATEMENT);
   if (!match) return null;
   const subject = simplify(match[1]);

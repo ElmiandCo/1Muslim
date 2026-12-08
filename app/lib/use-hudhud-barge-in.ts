@@ -123,6 +123,7 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,onCam
      // no long acknowledgment or 900ms silence penalty. An unambiguous
      // "go back"/"next slide" also moves without opening an AI turn.
      if(hudHudQuietInterrupt(heard)||(gotFinal&&hudHudVoiceSlideStep(heard)!==null)){deliver();return}
+     if(!gotFinal||incomplete){heard="";return}
      silence=setTimeout(deliver,incomplete?1450:gotFinal?900:1120);
      if(heard.length>=1250)deliver();
     };

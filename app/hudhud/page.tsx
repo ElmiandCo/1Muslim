@@ -884,6 +884,7 @@ function HudHudPageInner(){
     setLiveTranscript(fresh);
     window.dispatchEvent(new CustomEvent(HUDHUD_VOICE_INPUT_EVENT,{detail:{text:normalized,source:"full-hudhud"}}));
     if(dictationSilence.current)clearTimeout(dictationSilence.current);
+    if(!hasFinal){voiceTranscript.current="";return}
     if(normalized.length>2){
      const snapshot=total,completedWords=normalized;
      dictationSilence.current=setTimeout(()=>{

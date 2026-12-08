@@ -1,4 +1,5 @@
 "use client";
+import HudHudWelcomeCue from "./HudHudWelcomeCue";
 import {useHudHudOrbPresentation} from "../lib/use-hudhud-orb-presentation";
 
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties,type PointerEvent as ReactPointerEvent,type KeyboardEvent as ReactKeyboardEvent} from "react";
@@ -158,6 +159,8 @@ type Props={
   introPermissionReady?:boolean;
   onPause?:()=>void;
   onOrbListen?:()=>void;
+  enableWelcome?:()=>void;
+  stopWelcome?:()=>void;
   onPlayFrom?:(index:number)=>void;
   onSelectSlide?:(index:number)=>void;
   onReset?:()=>void;
@@ -211,7 +214,7 @@ function sceneIllustration(text:string){
  */
 export default function SearchHudHudCardStack({
  line=null,errorMessage="",freeLimitReached=false,voicePending=false,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",visualConfirmation="",visualConfirmationChar=-1,liveSecondWait=false,heardText="",playbackPaused=false,
- introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,onOrbListen,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia,onIdlePhotoQuery,fusionPort,onCommandCenterTap,onMessengerSend,onMessengerMicrophone,onSpeakerToggle,speakerOn=true,quranAnalytics=false,quranAnalyticsUserId=null,quranAnalyticsExpanded=false,onQuranAnalyticsExpandedChange
+ introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,enableWelcome,stopWelcome,onOrbListen,onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onDescribeMedia,onIdlePhotoQuery,fusionPort,onCommandCenterTap,onMessengerSend,onMessengerMicrophone,onSpeakerToggle,speakerOn=true,quranAnalytics=false,quranAnalyticsUserId=null,quranAnalyticsExpanded=false,onQuranAnalyticsExpandedChange
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
  const audioBands=useHudHudAudioBands();
@@ -601,16 +604,12 @@ export default function SearchHudHudCardStack({
  // The real image provider runs concurrently with live "show me photos of"
  // speech, before the search is submitted or the caption clears.
  const fastPhoto=useHudHudLiveVoicePhotos({
-  liveTranscript,question,
+  liveTranscript:"",question,
   enabled:Boolean(editorial&&!allowCardDrag&&!privateConversation&&!requestedVerseKey&&!visualConfirmation.trim())
  });
  const rapidPhotoSubject=fastPhoto.subject;
- // Opportunistic, PUBLIC-person photo discovery while a user is still speaking.
- // Only the named public subject leaves the browser, never their raw voice or
- // previous chat. The actual AI question commits later, after speech settles.
- const livePerson=(!rapidPhotoSubject&&!speaking&&listening&&liveTranscript.trim()
-   ?hudHudPublicPersonMention(liveTranscript):null)||
-  (!rapidPhotoSubject&&preparing?hudHudPublicPersonMention(question):null);
+ // Interim speech is local. Only committed, public subjects may leave Home.
+ const livePerson=!privateConversation&&!rapidPhotoSubject&&preparing?hudHudPublicPersonMention(question):null;
  const [personPreview,setPersonPreview]=useState<{subject:string;photo:HudHudImage|null}|null>(null);
  useEffect(()=>{
   if(!livePerson)return;
@@ -1991,7 +1990,7 @@ export default function SearchHudHudCardStack({
    onPointerDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
    onKeyDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
    aria-hidden={!presentationVisible}>
-   <HudHudLayeredPresentation line={line} question={question} privateConversation={privateConversation} storyboard={storyboard} motionEnabled={motionAllowed&&presentationVisible} onSpeakerToggle={onSpeakerToggle||editorial?togglePhotoSpeaker:undefined} speakerOn={speakerOn} closingIllustration={closingIllustration} cardDrag={drag} allowCardDrag={allowCardDrag}
+   <HudHudLayeredPresentation line={line} question={question} suspended={suspended} privateConversation={privateConversation} storyboard={storyboard} motionEnabled={motionAllowed&&presentationVisible} onSpeakerToggle={onSpeakerToggle||editorial?togglePhotoSpeaker:undefined} speakerOn={speakerOn} closingIllustration={closingIllustration} cardDrag={drag} allowCardDrag={allowCardDrag}
     speaking={speaking} listening={listening} playbackPaused={playbackPaused}
     gridViewRequest={gridViewRequest}
     fallbackPhoto={photoUrl?{src:photoUrl,title:currentPhoto?.title||"Related photograph",source:currentPhoto?.source}:null}
@@ -2032,6 +2031,7 @@ export default function SearchHudHudCardStack({
        aria-label={suspended?"Restore presentation":orb.mode==="docked"?"Pause presentation and listen":"HudHud. Dock during presentation or listen when idle. Drag to place or flick to throw."}
        onClick={event=>{
         event.stopPropagation();
+        if(welcomeActive&&stopWelcome){stopWelcome();return}
         if(suspended||hasReply||heldColorCue||speaking||preparing||storyboard?.playing||playbackPaused){orb.tap();return}
         togglePanelMicrophone(true);
        }}/>
@@ -2044,6 +2044,9 @@ export default function SearchHudHudCardStack({
         hasSearchText={Boolean(question.trim()||heardText.trim())}
         />
       </div></div></>}
+ {dual&&techOrbVisible&&!hasReply&&!heldColorCue&&!preparing&&!liveTranscript.trim()&&!suspended&&
+  <HudHudWelcomeCue enable={enableWelcome} stop={stopWelcome} active={welcomeActive}
+    spoken={welcomeText.slice(0,welcomeChars)}/>}
  {dual&&<HudHudPaneControls host={panes.root} visible={suspended?null:panes.visible} reveal={panes.reveal}
    listening={listening} mic={()=>togglePanelMicrophone(true)} playing={playing}
    play={verseLookupKey?(queryVerseVisible?playQuranVerse:undefined):hasReply?(canToggleNarration?onPause:()=>onPlayFrom?.(Math.max(0,sceneIndex))):undefined}

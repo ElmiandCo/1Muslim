@@ -7,6 +7,13 @@ const LEGACY_KEY="1muslim-hudhud-voice";
 const FIRST_MUTE_KEY="1muslim:hudhud:voice-muted-notice-seen";
 export const HUDHUD_VOICE_EVENT="1muslim:hudhud-voice-preference";
 
+/** An explicit saved opt-in may start a welcome. A default-on preference
+ * alone does not count as a previous speaker gesture. */
+export function hudHudSpeakerOptedIn():boolean{
+ if(typeof window==="undefined")return false;
+ try{return localStorage.getItem(HUDHUD_VOICE_KEY)==="on"}catch{return false}
+}
+
 export function hudHudVoiceEnabled():boolean{
  if(typeof window==="undefined")return true;
  try{

@@ -57,7 +57,7 @@ test("A single greeting uses real streamed voice timing and fading end, not mult
  assert.match(home,/welcomeText=\{welcomeText\}/);
  assert.match(home,/welcomeActive=\{welcomeActive\}/);
  assert.match(home,/lastVisitAt\.current/);
- assert.match(home,/onProgress\?\{onProgress\}:undefined/);
+ assert.match(home,/onProgress\?\{onProgress,onBoundary:startupGreeting\?index=>/);
  assert.match(player,/const endFadeFrom=Math\.max/);
  assert.match(player,/output\.gain\.linearRampToValueAtTime\(\.0001,nextAt\)/);
  assert.match(player,/retiring\.gain\.linearRampToValueAtTime\(0,now\+\.028\)/);

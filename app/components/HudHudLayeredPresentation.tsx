@@ -52,6 +52,7 @@ import "./hudhud-photo-canvas-playback.css";
 
 type Photo={src:string;title?:string;source?:string};
 type Props={
+  suspended?:boolean;
   line:HudHudLine;
   question?:string;
   privateConversation?:boolean;
@@ -111,7 +112,7 @@ const youtubeId=(value:string|null):string|null=>{
 };
 
 export default function HudHudLayeredPresentation({
- line,question="",privateConversation=false,motionEnabled=true,storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onSpeakerToggle,speakerOn=true,onDescribeMedia,onPhotoSubjectQuery,onDirectedPhotoChange,gridViewRequest=0
+ line,suspended=false,question="",privateConversation=false,motionEnabled=true,storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onSpeakerToggle,speakerOn=true,onDescribeMedia,onPhotoSubjectQuery,onDirectedPhotoChange,gridViewRequest=0
 }:Props){
  const ownCardDrag=useHudHudCardPositions("companion");
  const drag=cardDrag||ownCardDrag;
@@ -541,7 +542,7 @@ export default function HudHudLayeredPresentation({
  const videoSource=videoLink?directVideo(videoLink):null;
  const embeddedId=videoCandidate?.videoId||youtubeId(videoLink);
  const videoPoster=safeGalleryUrl(videoCandidate?.thumbnail)||safeGalleryUrl(video?.image);
- const hasVideo=Boolean(!prophetSubject&&(videoCandidate||video));
+ const hasVideo=Boolean(!prophetSubject&&videoCandidate);
  const mediaTopic=mediaPlan.videoSubject?.includes("hijrah")?"hijrah":
   mediaPlan.subject?.toLowerCase()||"";
  const beatWords=mediaTopic.split(/\W+/).filter(t=>t.length>=4);
@@ -1081,7 +1082,7 @@ export default function HudHudLayeredPresentation({
     mediaKind==="video"?<div className="hldVideo">
       {videoPlaying&&activeClip?
        <HudHudClipPlayer key={activeClip.videoId+"|"+activeClip.startSeconds+"|"+activeClip.endSeconds}
-        clip={activeClip} onComplete={finishSourcedVideo}/>:
+        clip={activeClip} active={!suspended} onComplete={finishSourcedVideo}/>:
        videoPlaying&&videoSource?
         <video src={videoSource} controls playsInline autoPlay muted preload="metadata"
          onEnded={finishSourcedVideo} aria-label={video?.title||"Video"}/>:
@@ -1200,7 +1201,7 @@ export default function HudHudLayeredPresentation({
     <div className="hldClipMenuHeading"><strong>DeepWatch · Videos &amp; Shorts</strong>
      <button type="button" onClick={()=>setVideoMenuOpen(false)} aria-label="Close video menu">×</button>
     </div>
-    <p>Choose an approved DeepWatch video or Short. Public web results are labeled separately.</p>
+    <p>Choose an approved DeepWatch video or Short.</p>
     <div className="hldClipMenuChoices">
      {relevantVideos.map((item,index)=><button key={item.videoId} type="button"
       className={"hldClipMenuChoice"+(index===videoIndex?" isSelected":"")}

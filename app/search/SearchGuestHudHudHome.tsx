@@ -1,4 +1,8 @@
 "use client";
+import {hudHudSpeakerOptedIn} from "../lib/hudhud-voice-preference";
+import {useHudHudSpeechFloor} from "../lib/use-hudhud-speech-floor";
+import {hudHudVoiceSettledPlan} from "../lib/hudhud-voice-live-draft.mjs";
+import {welcomeDemo} from "../lib/hudhud-conversational-welcome";
 import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
 
 import {cameraDraft,paneCommand} from "../lib/hudhud-pane-command";
@@ -55,7 +59,7 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
  const wasQuranOpen=useRef(false);
  if(!hudHudQuranCloseIntent(visualQuestion))wasQuranOpen.current=quranActive;
  // Native compass requests remain visual even when a voice planner labels them chat.
- const isPersonalChat=activeVoice?.kind==="chat"&&!hudHudDirectionScene(activeQuestion);
+ const isPersonalChat=(activeVoice?.kind==="chat"||hudHudVoiceSettledPlan(activeQuestion).kind==="chat")&&!hudHudDirectionScene(activeQuestion);
  const [storyboard,setStoryboard]=useState<HudHudStoryboardPlayback|null>(null);
  const [completedPresentation,setCompletedPresentation]=useState<{line:HudHudLine;at:number}|null>(null);
  const [speaking,setSpeaking]=useState(false);
@@ -75,19 +79,54 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
  const voiceYielding=useRef(false);
  const voiceAckSent=useRef(false);
  const voiceLastInterim=useRef("");
+ const userSpeaking=useHudHudSpeechFloor(()=>{
+  if(voiceAckSent.current)player.current?.fadeOut(190);
+ });
  const voiceAckTimer=useRef<number|null>(null);
  const [voiceAckWord,setVoiceAckWord]=useState("");
+ const [welcomeActive,setWelcomeActive]=useState(false);
+ const [welcomeChars,setWelcomeChars]=useState(0);
+ const [needsSound,setNeedsSound]=useState(false);
+ useEffect(()=>{
+  try{
+   if(sessionStorage.getItem("1muslim:guest-welcome")){greeted.current=true;return}
+   if(!navigator.userActivation?.hasBeenActive&&!hudHudSpeakerOptedIn())setNeedsSound(true);
+  }catch{setNeedsSound(true)}
+ },[]);
+ const welcomeInterrupted=useRef(false);
+ const greeted=useRef(false);
+ const greeting="Hello! As-salamu alaykum."+welcomeDemo;
  const cancelVoiceAck=()=>{
   if(voiceAckTimer.current!==null)window.clearTimeout(voiceAckTimer.current);
   voiceAckTimer.current=null;
  };
  const stop=()=>{
+  setWelcomeActive(false);
   cancelVoiceAck();voiceYielding.current=false;
   voiceAckSent.current=false;voiceLastInterim.current="";setVoiceAckWord("");
   setCompletedPresentation(null);
   ++epoch.current;pauseRef.current=false;resumeGate.current?.();resumeGate.current=null;
   player.current?.stop();setPaused(false);setSpeaking(false);
   setStoryboard(previous=>previous?{...previous,playing:false,activeChar:-1}:previous);
+ };
+ const welcome=(gesture=false)=>{
+  if(userSpeaking.current||welcomeInterrupted.current||greeted.current||activeQuestion||line||document.hidden||(!gesture&&!voiceOn))return;
+  try{if(sessionStorage.getItem("1muslim:guest-welcome")){greeted.current=true;if(gesture&&!voiceOn)onSpeakerToggle?.();return}}catch{}
+  greeted.current=true;
+  const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
+  if(gesture){voice.prime();if(!voiceOn)onSpeakerToggle?.()}
+  setNeedsSound(false);setWelcomeActive(true);setWelcomeChars(0);
+  const turn=epoch.current;
+  void voice.play(greeting,()=>{
+   if(epoch.current!==turn)return;
+   try{sessionStorage.setItem("1muslim:guest-welcome","1")}catch{}
+  },{onProgress:(elapsed,duration)=>{
+   if(turn===epoch.current)setWelcomeChars(approximateStoryWordChar(greeting,elapsed,duration));
+  },onBoundary:index=>{if(turn===epoch.current)setWelcomeChars(index)}}).then(played=>{
+   if(turn!==epoch.current)return;
+   setWelcomeActive(false);
+   if(!played){greeted.current=false;setNeedsSound(true)}
+  });
  };
  const resetGuestPresentation=()=>{
   stop();lastLine.current=null;pendingAssistantOffer.current=null;setLine(null);setStoryboard(null);
@@ -154,13 +193,17 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
   if(voiceOn){const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));void voice.play(reply)}
  };
  const dictation=useHudHudGuestVoiceCaption({
-  spokenText:voiceAckWord||visualConfirmation||line?.content||"",
+  spokenText:welcomeActive?greeting:voiceAckWord||visualConfirmation||line?.content||"",
   onInterim:words=>{
+   welcomeInterrupted.current=true;
+   if(welcomeActive)stop();
+   if(activeVoice?.topic)onVoiceQuestion?.("");
    if(cameraDraft(words)||!hudHudMeaningfulInterim(words))return;
    if(!voiceYielding.current&&(speaking||Boolean(storyboard?.playing))){
     voiceYielding.current=true;
     player.current?.fadeOut(420);
    }
+   if(!voiceYielding.current&&words.trim().split(/\s+/).length>=10&&!paused&&!thinking)voiceYielding.current=true;
    if(!voiceYielding.current||voiceLastInterim.current===words)return;
    voiceLastInterim.current=words;
    // Never let a synthetic reassurance overlap resumed real user dictation.
@@ -169,13 +212,14 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
    const snapshot=words,heardAt=Date.now();
    voiceAckTimer.current=window.setTimeout(()=>{
     voiceAckTimer.current=null;
-    if(!voiceYielding.current||voiceAckSent.current||document.hidden)return;
+    if(!voiceYielding.current||voiceAckSent.current||userSpeaking.current||document.hidden)return;
     const cue=hudHudListeningCue(snapshot,{quietMs:Date.now()-heardAt,
      voiceEnabled:voiceOn,alreadyAcknowledged:voiceAckSent.current,visible:!document.hidden});
     if(!cue)return;
     voiceAckSent.current=true;setVoiceAckWord(cue);
-    if(player.current)void player.current.play(cue);
-   },830);
+    player.current??=createHudHudAiVoicePlayer({allowNativeFallback:true});
+    void player.current.play(cue);
+   },680);
   },
   onLanguageCommand:languageReply,
   onVisualPrompt:prompt=>{
@@ -225,6 +269,11 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
    }:previous);
   }
  });
+ useEffect(()=>{
+  if(!voiceOn||needsSound||activeQuestion||dictation.caption.visible||line||greeted.current||welcomeInterrupted.current)return;
+  const timer=window.setTimeout(()=>welcome(),4000);
+  return()=>clearTimeout(timer);
+ },[voiceOn,needsSound,activeQuestion,dictation.caption.visible,line]);
  // Register the ACTUAL mic handler with the shared guest header. The browser
  // requires recognition.start() to run synchronously during the tap gesture,
  // not from an effect after a state update.
@@ -262,6 +311,7 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
    resetGuestPresentation();return; // local close, no new AI request
   }
   const offered=hudHudResolveOfferedFollowup(pendingAssistantOffer.current,spokenQuestion);
+  if(offered.kind==="clarify"){languageReply(offered.reply);return}
   if(offered.kind==="submit"){
    pendingAssistantOffer.current=null;
    // Submit the offered subject as a real follow-up, with the normal image
@@ -277,6 +327,8 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
   }
   if(offered.kind==="new-turn")pendingAssistantOffer.current=null;
   const q=spokenQuestion;
+  if(isPersonalChat)onVoiceQuestion?.("");
+  else if(activeVoice?.topic)onVoiceQuestion?.(hudHudTitle(activeVoice.topic));
   // App pages are real allowlisted actions, not keyword-only web searches.
   // A natural "Can you open Analytics?" navigates immediately, while a
   // general question "What is Analytics?" remains an ordinary AI answer.
@@ -335,7 +387,7 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
      matches:Array.isArray(data.matches)?data.matches as HudHudLine["matches"]:[],
      presentation:data.presentation as HudHudLine["presentation"]
     };
-    if(activeVoice&&!isPersonalChat)onVoiceQuestion?.(hudHudTitle(shortQuery));
+    if(activeVoice&&!isPersonalChat&&!activeVoice.topic)onVoiceQuestion?.(hudHudTitle(shortQuery));
     lastLine.current=next;
     pendingAssistantOffer.current=hudHudOfferedFollowup(q,answer,hudHudImageSubject(q,answer)||"");
     setLine(next);setFreeLimitReached(data.limitReached===true&&data.unlocked!==true);setThinking(false);
@@ -349,7 +401,7 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
  // Each explicitly submitted query is one request, including a repeated
  // identical query. Typing only edits the pill and never sends a turn.
  },[requestId,activeVoice?.id]);
- useEffect(()=>{if(!voiceOn){cancelVoiceAck();voiceYielding.current=false;voiceAckSent.current=false;voiceLastInterim.current="";setVoiceAckWord("");player.current?.stop();setSpeaking(false);setPaused(false);pauseRef.current=false;resumeGate.current?.();resumeGate.current=null}},[voiceOn]);
+ useEffect(()=>{if(!voiceOn){setWelcomeActive(false);cancelVoiceAck();voiceYielding.current=false;voiceAckSent.current=false;voiceLastInterim.current="";setVoiceAckWord("");player.current?.stop();setSpeaking(false);setPaused(false);pauseRef.current=false;resumeGate.current?.();resumeGate.current=null}},[voiceOn]);
  useEffect(()=>{
   const prime=()=>{
    if(!voiceOn)return;
@@ -378,6 +430,8 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
     speakerOn={voiceOn} onSpeakerToggle={onSpeakerToggle} onMessengerMicrophone={activateCommandMic}
     onCommandCenterTap={activateCommandMic}
     forceCommandCenter allowCardDrag={false}
+    welcomeActive={welcomeActive} welcomeText={greeting} welcomeChars={welcomeChars}
+    enableWelcome={(!voiceOn||needsSound)&&!greeted.current&&!welcomeInterrupted.current?()=>welcome(true):undefined} stopWelcome={stop}
     editorial onPause={toggle} onOrbListen={dictation.ensureListening} onStopForReset={stop} onReset={resetGuestPresentation} onSelectSlide={index=>{
      stop();
      setStoryboard(previous=>previous?{...previous,sceneIndex:index,activeChar:-1,playing:false}:previous);
