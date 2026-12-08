@@ -27,7 +27,26 @@ const namedSurahKey=(name:string,verse:string):string|null=>{
  const chapter=SURAHS.findIndex(s=>normalizeSurahName(s)===normalized)+1;
  return quranVerseKey(chapter,Number(verse));
 };
+
+// Canonical Arabic surah titles in the same chapter order as SURAHS.
+// Require explicit named surah and numeric ayah; never infer from a topic.
+const ARABIC_SURAHS=["الفاتحة","البقرة","آل عمران","النساء","المائدة","الأنعام","الأعراف","الأنفال","التوبة","يونس","هود","يوسف","الرعد","إبراهيم","الحجر","النحل","الإسراء","الكهف","مريم","طه","الأنبياء","الحج","المؤمنون","النور","الفرقان","الشعراء","النمل","القصص","العنكبوت","الروم","لقمان","السجدة","الأحزاب","سبأ","فاطر","يس","الصافات","ص","الزمر","غافر","فصلت","الشورى","الزخرف","الدخان","الجاثية","الأحقاف","محمد","الفتح","الحجرات","ق","الذاريات","الطور","النجم","القمر","الرحمن","الواقعة","الحديد","المجادلة","الحشر","الممتحنة","الصف","الجمعة","المنافقون","التغابن","الطلاق","التحريم","الملك","القلم","الحاقة","المعارج","نوح","الجن","المزمل","المدثر","القيامة","الإنسان","المرسلات","النبأ","النازعات","عبس","التكوير","الانفطار","المطففين","الانشقاق","البروج","الطارق","الأعلى","الغاشية","الفجر","البلد","الشمس","الليل","الضحى","الشرح","التين","العلق","القدر","البينة","الزلزلة","العاديات","القارعة","التكاثر","العصر","الهمزة","الفيل","قريش","الماعون","الكوثر","الكافرون","النصر","المسد","الإخلاص","الفلق","الناس"] as const;
+const normalizeArabicSurah=(name:string)=>normalizeVerseReference(name).replace(/ة/g,"ه");
+const arabicNamedSurahKey=(name:string,verse:string):string|null=>{
+ const normalized=normalizeArabicSurah(name);
+ const chapter=ARABIC_SURAHS.findIndex(s=>normalizeArabicSurah(s)===normalized)+1;
+ return quranVerseKey(chapter,Number(verse));
+};
+function arabicNamedVerseRequest(q:string):string|null{
+ const forward=/(?:^|[^A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])(?:سورة|سوره)\s+([\u0621-\u063a\u0641-\u064a ]{1,45}?)(?:\s+|\s*[,،.:؛;-]\s*)(?:ال)?(?:اية|ايه|ايات)\s*(?:رقم\s*)?(\d{1,3})(?![A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])/.exec(q);
+ if(forward)return arabicNamedSurahKey(forward[1],forward[2]);
+ const backward=/(?:^|[^A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])(?:ال)?(?:اية|ايه|ايات)\s*(?:رقم\s*)?(\d{1,3})\s+(?:من|في)\s+(?:سورة|سوره)\s+([\u0621-\u063a\u0641-\u064a ]{1,45}?)(?=\s*(?:[.!?؟,،؛;:]|$))/.exec(q);
+ return backward?arabicNamedSurahKey(backward[2],backward[1]):null;
+}
+
 function namedVerseRequest(q:string):string|null{
+ const arabic=arabicNamedVerseRequest(q);
+ if(arabic)return arabic;
  const forward=/\b(?:surah?|chapter)\s+([a-z][a-z' -]{0,45}?)\s*[,.:;-]?\s+(?:verse|ayah|ayat)\s+(\d{1,3})\b/.exec(q);
  if(forward)return namedSurahKey(forward[1],forward[2]);
  const backward=/\b(?:verse|ayah|ayat)\s+(\d{1,3})\s+(?:of|in|from)\s+(?:the\s+)?(?:surah?|chapter)\s+([a-z][a-z' -]{0,45}?)(?=\s*(?:[.!?,;:]|$))/.exec(q);
