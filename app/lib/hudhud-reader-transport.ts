@@ -65,18 +65,25 @@ export function createReaderTransport(origin:string,notify:(frame:ReaderFrame)=>
     }
     for(let i=sentence;live()&&i<parts.length;i++){
      const part=parts[i];
-     let started=false;
+     let started=false,settled=false;
      const start=()=>{
-      if(!live()||started)return;
+      if(!live()||started||settled)return;
       started=true;audible();send({type:"sentence",token,key,sentence:i});
      };
      const boundary=(offset:number)=>{
-      if(!live()||!started)return;
+      if(!live()||!started||settled)return;
       const mark=homeQuranBoundaryFromUtterance(row,{token,key,sentence:i,word:offset,language:"en"},part,offset);
       if(mark)send({type:"boundary",token,key,sentence:i,word:offset},mark);
      };
-     if(part.utterance.length>1800||!await read(part.utterance,start,boundary,owner.signal)||!started)
-      throw Error("Source audio unavailable");
+     let completed=false;
+     try{
+      if(part.utterance.length<=1800)completed=await read(part.utterance,start,boundary,owner.signal);
+     }finally{settled=true}
+     if(!completed||!started)throw Error("Source audio unavailable");
+     // The next sentence may still be buffering. A completed audio segment
+     // owns no active source word, and its delayed callbacks must stay inert.
+     // Preserve the real sentence bookmark until the next audible start.
+     if(live()&&state.word!==null)send({type:"sentence",token,key,sentence:i});
     }
     if(!live())return;
     send({type:"ended",token,key});

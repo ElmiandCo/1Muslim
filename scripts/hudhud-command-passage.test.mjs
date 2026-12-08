@@ -715,3 +715,34 @@ test("complete spoken verse references reach Home in both languages, incomplete 
   assert.notEqual(settledVersePlan(phrase).kind,"search",phrase);
  }
 });
+
+test("completed sentence clears its mark during the next audio load and ignores late boundaries",async()=>{
+ let frame;
+ const pending=[];
+ const t=createReaderTransport("114:6",value=>{frame=value});
+ const job=t.play(chapterFixture(),(text,start,word)=>new Promise(resolve=>{
+  pending.push({text,start,word,resolve});
+ }));
+ assert.equal(pending.length,1);
+ pending[0].start();pending[0].word(0);
+ assert.equal(frame.sourceBoundary.text,"Sample");
+ pending[0].resolve(true);
+ await Promise.resolve();
+ assert.equal(pending.length,2);
+ assert.equal(frame.sourceBoundary,null,"no stale mark while next sentence buffers");
+ assert.equal(frame.narration.word,null);
+ assert.equal(frame.narration.sentence,0,"only an audible start advances the bookmark");
+ const quiet=frame;
+ pending[0].word(7);pending[0].start();pending[1].word(0);
+ assert.equal(frame,quiet,"completed and unstarted segments cannot highlight");
+ pending[1].start();pending[1].word(0);
+ assert.equal(frame.narration.sentence,1);
+ assert.equal(frame.sourceBoundary.text,"Test");
+ const active=frame;
+ pending[0].word(0);
+ assert.equal(frame,active);
+ pending[1].resolve(true);
+ await job;
+ assert.equal(frame.narration.phase,"completed");
+ assert.equal(frame.sourceBoundary,null);
+});
