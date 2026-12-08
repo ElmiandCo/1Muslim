@@ -700,3 +700,18 @@ test("both real Home owners bind unique sessions, consented voice and fixed chap
  assert.ok(player.includes('addEventListener("abort",cancelTurn,{once:true})'));
  assert.ok(player.includes('const cancelTurn=()=>{if(epoch===turn)stop()}'));
 });
+
+import {hudHudVoiceSettledPlan as settledVersePlan} from "../app/lib/hudhud-voice-live-draft.mjs";
+test("complete spoken verse references reach Home in both languages, incomplete or sensitive fragments stay out",()=>{
+ for(const [phrase,key] of [["Surah 114 verse 4","114:4"],["Read Quran 2:255","2:255"],
+   ["Quran chapter 2 verse 227","2:227"],["Surah Al-Fatiha verse one","1:1"],["سورة البقرة الآية ٢٥٥","2:255"]]){
+  const choice=settledVersePlan(phrase);
+  assert.equal(choice.autoSubmit,true,phrase);assert.equal(choice.context,phrase);
+  assert.equal(hudHudRequestedVerseKey(choice.topic),key);
+  assert.ok(choice.silenceMs>=1200);
+ }
+ for(const phrase of ["Quran chapter 2 verse 227 and","Surah 114 verse","2:255","Surah 114 verse 7",
+   "Read Quran 2:255 and my password","سورة البقرة الآية ٢٥٥ ثم"]){
+  assert.notEqual(settledVersePlan(phrase).kind,"search",phrase);
+ }
+});
