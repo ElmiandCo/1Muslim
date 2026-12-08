@@ -365,3 +365,31 @@ test("Explicit Arabic named surahs support both word orders without guessing ver
   assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
  }
 });
+
+
+// Continuous-reader boundary regression. All text below is synthetic, not scripture.
+import {parseHomeQuranChapter,homeQuranVisibleKey} from "../app/lib/hudhud-home-quran-reader.ts";
+import {HUDHUD_CHAPTER_ATTRIBUTION as readerCredit} from "../app/lib/hudhud-quran-chapter.ts";
+test("Home continuous reader accepts complete ordered same-surah rows and rejects stale/mixed data",()=>{
+ for(const [i,count] of QURAN_VERSE_COUNTS.entries()){
+  const chapter=i+1;
+  const payload={chapter,translation:{...readerCredit},verses:Array.from({length:count},(_,j)=>({key:chapter+":"+(j+1),arabic:" synthetic Arabic ",english:" synthetic English ",translation:readerCredit.translator,source:"AlQuran Cloud"}))};
+  const parsed=parseHomeQuranChapter(payload,chapter);
+  assert.deepEqual(parsed?.verses,payload.verses);
+  assert.equal(parseHomeQuranChapter(payload,chapter===114?1:chapter+1),null);
+  assert.equal(parseHomeQuranChapter({...payload,translation:{...readerCredit,credit:"missing attribution"}},chapter),null);
+  assert.equal(parseHomeQuranChapter({...payload,verses:payload.verses.slice(1)},chapter),null);
+  for(const patch of [{key:chapter+":0"},{english:" "},{arabic:""},{translation:"Other"},{source:"Other"}]){
+   assert.equal(parseHomeQuranChapter({...payload,verses:[{...payload.verses[0],...patch},...payload.verses.slice(1)]},chapter),null);
+  }
+ }
+ assert.equal(parseHomeQuranChapter(null,2),null);
+});
+test("Home scroll tracks long and adjacent verses by reading line, not playback timing",()=>{
+ const rows=[{key:"2:227",top:0,bottom:450},{key:"2:228",top:450,bottom:570},{key:"2:229",top:570,bottom:830}];
+ assert.equal(homeQuranVisibleKey(rows,449),"2:227");
+ assert.equal(homeQuranVisibleKey(rows,450),"2:228");
+ assert.equal(homeQuranVisibleKey(rows,570),"2:229");
+ assert.equal(homeQuranVisibleKey([],0),null);
+ assert.equal(homeQuranVisibleKey(rows,NaN),null);
+});
