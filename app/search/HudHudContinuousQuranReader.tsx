@@ -3,7 +3,7 @@ import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {parseQuranVerseKey,type HomeQuranNarrationState} from "../lib/quran-verse-navigation";
 import {HUDHUD_CHAPTER_ATTRIBUTION} from "../lib/hudhud-quran-chapter";
-import {homeQuranVisibleKey,parseHomeQuranChapter,type HomeQuranChapter} from "../lib/hudhud-home-quran-reader";
+import {homeQuranVisibleKeyAt,parseHomeQuranChapter,type HomeQuranChapter} from "../lib/hudhud-home-quran-reader";
 
 type Props={
  narration:HomeQuranNarrationState;
@@ -31,6 +31,8 @@ export default function HudHudContinuousQuranReader(props:Props){
  const reported=useRef<string|null>(null);
  const positionedData=useRef<HomeQuranChapter|null>(null);
  const expectedScroll=useRef<number|null>(null);
+ const pauseRequestedFor=useRef<number|null>(null);
+ const touchOrigin=useRef<{x:number;y:number}|null>(null);
  const data=result?.chapter===chapter?result.data:null;
  const failed=result?.chapter===chapter&&result.failed;
  useEffect(()=>{
@@ -61,16 +63,24 @@ export default function HudHudContinuousQuranReader(props:Props){
   if(!data||!box||!row||reported.current===narration.visibleKey)return;
   const desired=box.scrollTop+row.getBoundingClientRect().top-box.getBoundingClientRect().top-box.clientTop;
   const target=Math.max(0,Math.min(desired,box.scrollHeight-box.clientHeight));
-  expectedScroll.current=target;
-  box.scrollTop=target;
+  if(Math.abs(box.scrollTop-target)>=1){
+   expectedScroll.current=target;
+   box.scrollTop=target;
+  }else expectedScroll.current=null;
   reported.current=narration.visibleKey;
  },[data,narration.visibleKey]);
 
  // A manual gesture cancels suppression before the browser moves the viewport.
  // Keyboard/assistive/scrollbar scrolling is also handled by onScroll.
+ function pauseForBrowse(){
+  if((narration.phase==="playing"||narration.phase==="starting")&&pauseRequestedFor.current!==narration.token){
+   pauseRequestedFor.current=narration.token;
+   onBrowseStart();
+  }
+ }
  function beginBrowse(){
   expectedScroll.current=null;
-  if(narration.phase==="playing"||narration.phase==="starting")onBrowseStart();
+  pauseForBrowse();
  }
  function scrolled(){
   const box=viewport.current;
@@ -80,13 +90,13 @@ export default function HudHudContinuousQuranReader(props:Props){
    return;
   }
   expectedScroll.current=null;
-  if(narration.phase==="playing"||narration.phase==="starting")onBrowseStart();
+  pauseForBrowse();
   const line=box.getBoundingClientRect().top+box.clientTop+1;
-  const rows=data.verses.flatMap(row=>{
+  const key=homeQuranVisibleKeyAt(data.verses.length,index=>{
+   const row=data.verses[index];
    const rect=nodes.current.get(row.key)?.getBoundingClientRect();
-   return rect?[{key:row.key,top:rect.top,bottom:rect.bottom}]:[];
-  });
-  const key=homeQuranVisibleKey(rows,line);
+   return rect?{key:row.key,bottom:rect.bottom}:null;
+  },line);
   if(key&&key!==reported.current){
    reported.current=key;
    onBrowse(key);
@@ -101,7 +111,11 @@ export default function HudHudContinuousQuranReader(props:Props){
    <button type="button" aria-label="Close Qur’an presentation" onClick={onClose} style={{...control,fontSize:18}}>×</button>
   </header>
   {data?<div ref={viewport} role="region" aria-label="Scroll verses within current surah" tabIndex={0}
-   onScroll={scrolled} onWheel={beginBrowse} onTouchMove={beginBrowse}
+   onScroll={scrolled}
+   onWheel={event=>{if(Math.abs(event.deltaY)>Math.abs(event.deltaX))beginBrowse()}}
+   onTouchStart={event=>{const t=event.touches[0];touchOrigin.current=t?{x:t.clientX,y:t.clientY}:null}}
+   onTouchMove={event=>{const t=event.touches[0],origin=touchOrigin.current;if(t&&origin&&Math.abs(t.clientY-origin.y)>Math.max(4,Math.abs(t.clientX-origin.x)))beginBrowse()}}
+   onTouchEnd={()=>{touchOrigin.current=null}} onTouchCancel={()=>{touchOrigin.current=null}}
    onKeyDown={event=>{if(["ArrowDown","ArrowUp","PageDown","PageUp","Home","End"," "].includes(event.key))beginBrowse()}}
    style={{height:"clamp(180px, 42dvh, 400px)",overflowY:"auto",overscrollBehaviorY:"contain",overflowAnchor:"none",scrollBehavior:"auto",paddingInline:8}}>
    {data.verses.map((verse,i)=><article key={verse.key}

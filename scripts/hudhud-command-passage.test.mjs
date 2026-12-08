@@ -368,7 +368,7 @@ test("Explicit Arabic named surahs support both word orders without guessing ver
 
 
 // Continuous-reader boundary regression. All text below is synthetic, not scripture.
-import {parseHomeQuranChapter,homeQuranVisibleKey} from "../app/lib/hudhud-home-quran-reader.ts";
+import {parseHomeQuranChapter,homeQuranVisibleKey,homeQuranVisibleKeyAt} from "../app/lib/hudhud-home-quran-reader.ts";
 import {HUDHUD_CHAPTER_ATTRIBUTION as readerCredit} from "../app/lib/hudhud-quran-chapter.ts";
 test("Home continuous reader accepts complete ordered same-surah rows and rejects stale/mixed data",()=>{
  for(const [i,count] of QURAN_VERSE_COUNTS.entries()){
@@ -392,4 +392,22 @@ test("Home scroll tracks long and adjacent verses by reading line, not playback 
  assert.equal(homeQuranVisibleKey(rows,570),"2:229");
  assert.equal(homeQuranVisibleKey([],0),null);
  assert.equal(homeQuranVisibleKey(rows,NaN),null);
+});
+
+
+test("continuous reader uses bounded layout reads and fails closed on incomplete layout",()=>{
+ const rows=Array.from({length:286},(_,i)=>({key:"2:"+(i+1),bottom:(i+1)*100}));
+ for(const line of [-1,0,99,100,22699,22700,28599,28600]){
+  let reads=0;
+  const actual=homeQuranVisibleKeyAt(rows.length,index=>{reads++;return rows[index]},line);
+  assert.equal(actual,"2:"+Math.min(286,Math.max(1,Math.floor(line/100)+1)));
+  assert.ok(reads<=10,"bounded layout reads: "+reads);
+ }
+ assert.equal(homeQuranVisibleKeyAt(286,()=>null,400),null);
+ assert.equal(homeQuranVisibleKeyAt(1,()=>({key:"2:1",bottom:NaN}),400),null);
+ assert.equal(homeQuranVisibleKeyAt(0,()=>{throw Error("unexpected read")},0),null);
+ const reader=read("app/search/HudHudContinuousQuranReader.tsx");
+ assert.match(reader,/pauseRequestedFor\.current!==narration\.token/);
+ assert.match(reader,/homeQuranVisibleKeyAt\(data\.verses\.length/);
+ assert.doesNotMatch(reader,/data\.verses\.flatMap/);
 });

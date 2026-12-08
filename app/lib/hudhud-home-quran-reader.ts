@@ -27,9 +27,22 @@ export function parseHomeQuranChapter(payload:unknown,chapter:number):HomeQuranC
 /** Select the row crossing the top reading line. Geometry is in viewport
  * coordinates; no verse is inferred from duration or audio progress. */
 export function homeQuranVisibleKey(rows:readonly {key:string;top:number;bottom:number}[],readingLine:number):string|null{
- if(!Number.isFinite(readingLine))return null;
- for(const row of rows){
-  if(row.bottom>readingLine)return row.key;
+ return homeQuranVisibleKeyAt(rows.length,index=>rows[index],readingLine);
+}
+
+/** Ordered chapter rows have monotonically increasing bottoms. Read only
+ * O(log n) layout rectangles during scroll, not all 286 ayahs. A missing or
+ * invalid DOM row means layout is not ready; do not guess the visible ayah. */
+export function homeQuranVisibleKeyAt(count:number,read:(index:number)=>{key:string;bottom:number}|null|undefined,readingLine:number):string|null{
+ if(!Number.isSafeInteger(count)||count<=0||!Number.isFinite(readingLine))return null;
+ let low=0,high=count;
+ while(low<high){
+  const mid=low+Math.floor((high-low)/2);
+  const row=read(mid);
+  if(!row||!Number.isFinite(row.bottom))return null;
+  if(row.bottom>readingLine)high=mid;
+  else low=mid+1;
  }
- return rows.at(-1)?.key??null;
+ const row=read(Math.min(low,count-1));
+ return row&&Number.isFinite(row.bottom)?row.key:null;
 }
