@@ -1,4 +1,4 @@
-import {QURAN_VERSE_COUNTS} from "./quran-verse-navigation.ts";
+import {QURAN_VERSE_COUNTS,type HomeQuranNarrationState} from "./quran-verse-navigation.ts";
 import {HUDHUD_CHAPTER_ATTRIBUTION,type HudHudChapterRow} from "./hudhud-quran-chapter.ts";
 
 export type HomeQuranChapter={chapter:number;verses:HudHudChapterRow[];translation:typeof HUDHUD_CHAPTER_ATTRIBUTION};
@@ -61,4 +61,26 @@ export function homeQuranScrollEvent(previous:number|null,expected:number|null,a
  if(!Number.isFinite(actual))return "unchanged";
  if(expected!==null&&Math.abs(actual-expected)<1)return "programmatic";
  return previous===actual?"unchanged":"browse";
+}
+
+/** The audio adapter may supply an exact source-text range only when the
+ * actual narration boundary corresponds to a displayed source word. An
+ * explanation or recap is not scripture and must not be mapped by word index. */
+export type HomeQuranSourceBoundary={
+ token:number;key:string;sentence:number;word:number;language:"ar"|"en";
+ start:number;end:number;text:string;
+};
+export function homeQuranSourceHighlight(narration:HomeQuranNarrationState,row:HudHudChapterRow,language:"ar"|"en",boundary?:HomeQuranSourceBoundary|null):[string,string,string]|null{
+ if(!boundary||narration.phase!=="playing"||narration.recap||narration.word===null||
+    narration.visibleKey!==row.key||narration.bookmarkKey!==row.key||boundary.key!==row.key||
+    boundary.token!==narration.token||boundary.sentence!==narration.sentence||
+    boundary.word!==narration.word||boundary.language!==language)return null;
+ const source=language==="ar"?row.arabic:row.english,{start,end,text}=boundary;
+ // Fail closed on incomplete words (including split Arabic combining marks),
+ // invalid offsets or text that is not an exact source substring.
+ if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||end<=start||end>source.length||
+    !text||/\s/u.test(text)||source.slice(start,end)!==text||
+    (start>0&&!/\s/u.test(source[start-1]))||
+    (end<source.length&&!/\s/u.test(source[end])))return null;
+ return [source.slice(0,start),source.slice(start,end),source.slice(end)];
 }

@@ -368,7 +368,7 @@ test("Explicit Arabic named surahs support both word orders without guessing ver
 
 
 // Continuous-reader boundary regression. All text below is synthetic, not scripture.
-import {parseHomeQuranChapter,homeQuranVisibleKey,homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,homeQuranScrollEvent} from "../app/lib/hudhud-home-quran-reader.ts";
+import {parseHomeQuranChapter,homeQuranVisibleKey,homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,homeQuranScrollEvent,homeQuranSourceHighlight} from "../app/lib/hudhud-home-quran-reader.ts";
 import {HUDHUD_CHAPTER_ATTRIBUTION as readerCredit} from "../app/lib/hudhud-quran-chapter.ts";
 test("Home continuous reader accepts complete ordered same-surah rows and rejects stale/mixed data",()=>{
  for(const [i,count] of QURAN_VERSE_COUNTS.entries()){
@@ -436,4 +436,27 @@ test("Quran programmatic jumps and duplicate scroll events do not pause new narr
  assert.match(reader,/expectedScroll\.current=box\.scrollTop/);
  assert.match(reader,/lastScroll\.current=actual/);
  assert.match(reader,/if\(event!=="browse"\)return;\s*pauseForBrowse\(\)/);
+});
+
+test("Continuous Qur'an reader only highlights exact current source boundaries, never stale narration or recap",()=>{
+ // Synthetic strings, not scripture. Preserve exact source spacing and code points.
+ const row={key:"2:227",arabic:"  بَ تَ  ",english:"  first second  ",translation:readerCredit.translator,source:"AlQuran Cloud"};
+ const state={visibleKey:row.key,bookmarkKey:row.key,token:8,sentence:2,word:1,phase:"playing",recap:false};
+ const boundary={key:row.key,token:8,sentence:2,word:1,language:"en",start:8,end:14,text:"second"};
+ const match=homeQuranSourceHighlight(state,row,"en",boundary);
+ assert.deepEqual(match,["  first ","second","  "]);
+ assert.equal(match.join(""),row.english);
+ const ar={...boundary,language:"ar",start:2,end:4,text:"بَ"};
+ assert.deepEqual(homeQuranSourceHighlight(state,row,"ar",ar),["  ","بَ"," تَ  "]);
+ for(const patch of [{phase:"paused"},{phase:"starting"},{phase:"completed"},{phase:"overview-offer"},{recap:true},{word:null},{word:2},{sentence:3},{token:9},{visibleKey:"2:228"},{bookmarkKey:"2:228"}]){
+  assert.equal(homeQuranSourceHighlight({...state,...patch},row,"en",boundary),null);
+ }
+ for(const patch of [{key:"2:228"},{token:7},{word:0},{sentence:1},{language:"ar"},{start:9,text:"econd"},{end:13,text:"secon"},{text:"invented"},{start:NaN}]){
+  assert.equal(homeQuranSourceHighlight(state,row,"en",{...boundary,...patch}),null);
+ }
+ assert.equal(homeQuranSourceHighlight(state,row,"ar",{...ar,end:3,text:"ب"}),null);
+ assert.equal(homeQuranSourceHighlight(state,row,"en"),null);
+ const reader=read("app/search/HudHudContinuousQuranReader.tsx");
+ assert.match(reader,/homeQuranSourceHighlight\(narration,verse,language,sourceBoundary\)/);
+ assert.match(reader,/range\[0\].*<mark.*range\[1\].*<\/mark>.*range\[2\]/);
 });

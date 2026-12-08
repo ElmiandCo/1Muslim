@@ -3,10 +3,12 @@ import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {parseQuranVerseKey,type HomeQuranNarrationState} from "../lib/quran-verse-navigation";
 import {HUDHUD_CHAPTER_ATTRIBUTION} from "../lib/hudhud-quran-chapter";
-import {homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,homeQuranScrollEvent,parseHomeQuranChapter,type HomeQuranChapter} from "../lib/hudhud-home-quran-reader";
+import {homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,homeQuranScrollEvent,homeQuranSourceHighlight,parseHomeQuranChapter,type HomeQuranChapter,type HomeQuranSourceBoundary} from "../lib/hudhud-home-quran-reader";
 
 type Props={
  narration:HomeQuranNarrationState;
+ /** Optional, exact source range from a real audio boundary; never inferred from time. */
+ sourceBoundary?:HomeQuranSourceBoundary|null;
  onBrowseStart:()=>void;
  onBrowse:(key:string)=>void;
  onPlay:()=>void;
@@ -22,7 +24,7 @@ type Props={
  * This component never plays, recites, starts a mic, or fabricates highlights.
  */
 export default function HudHudContinuousQuranReader(props:Props){
- const {narration,onBrowseStart,onBrowse,onPlay,onPause,onAcceptOverview,onClose,onOpenLibrary}=props;
+ const {narration,sourceBoundary,onBrowseStart,onBrowse,onPlay,onPause,onAcceptOverview,onClose,onOpenLibrary}=props;
  const chapter=parseQuranVerseKey(narration.visibleKey)?.chapter??0;
  const [result,setResult]=useState<{chapter:number;data:HomeQuranChapter|null;failed:boolean}|null>(null);
  const [retry,setRetry]=useState(0);
@@ -107,6 +109,10 @@ export default function HudHudContinuousQuranReader(props:Props){
    onBrowse(key);
   }
  }
+ function sourceText(verse:HomeQuranChapter["verses"][number],language:"ar"|"en"){
+  const range=homeQuranSourceHighlight(narration,verse,language,sourceBoundary);
+  return range?<>{range[0]}<mark style={{color:"inherit",background:"color-mix(in srgb, #50b985 25%, transparent)",borderRadius:3}}>{range[1]}</mark>{range[2]}</>:language==="ar"?verse.arabic:verse.english;
+ }
  if(!chapter)return null;
  const playing=narration.phase==="playing"||narration.phase==="starting";
  const control={background:"transparent",border:0,color:"inherit",cursor:"pointer",minWidth:44,minHeight:44} as const;
@@ -128,8 +134,8 @@ export default function HudHudContinuousQuranReader(props:Props){
     aria-current={narration.visibleKey===verse.key?"true":undefined}
     style={{boxSizing:"border-box",minHeight:i===data.verses.length-1?"100%":undefined,borderBottom:i<data.verses.length-1?"1px solid color-mix(in srgb, currentColor 18%, transparent)":undefined,paddingBlock:"10px"}}>
     <div style={{fontSize:12,opacity:.72,textAlign:"center"}}>{verse.key}</div>
-    <p lang="ar" dir="rtl" style={{textAlign:"center",fontSize:"clamp(24px, 5vw, 34px)",lineHeight:1.85,whiteSpace:"pre-wrap",margin:"2px 0"}}>{verse.arabic}</p>
-    <p lang="en" dir="ltr" style={{textAlign:"center",fontSize:16,lineHeight:1.5,whiteSpace:"pre-wrap",margin:"2px 0"}}>{verse.english}</p>
+    <p lang="ar" dir="rtl" style={{textAlign:"center",fontSize:"clamp(24px, 5vw, 34px)",lineHeight:1.85,whiteSpace:"pre-wrap",margin:"2px 0"}}>{sourceText(verse,"ar")}</p>
+    <p lang="en" dir="ltr" style={{textAlign:"center",fontSize:16,lineHeight:1.5,whiteSpace:"pre-wrap",margin:"2px 0"}}>{sourceText(verse,"en")}</p>
    </article>)}
   </div>:failed?<div role="alert">Verified chapter text is unavailable. <button type="button" onClick={()=>setRetry(v=>v+1)}>Retry</button></div>:<div role="status">Loading verified chapter…</div>}
   {data&&<small style={{fontSize:11,textAlign:"center"}}><a href={data.translation.publisherUrl} style={{color:"inherit"}}>{data.translation.credit}</a> · Arabic source: AlQuran Cloud</small>}
