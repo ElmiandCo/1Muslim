@@ -97,6 +97,15 @@ body:has(.hhPanes[data-full]){overflow:hidden}
  height:100%!important;width:100%!important;min-height:0!important;max-width:none!important;aspect-ratio:auto!important;
  background:transparent!important;pointer-events:none!important;
 }
+/* Both renderers get a centered square even before the resize observer runs.
+   Keep the waveform, particles and the pane mask on the full flight field. */
+@supports (width:1cqh){
+ .hhFlight .hnOrbField{container-type:size}
+ .hhFlight .hnOrbField > :is(.hnOrbCanvas,.hnOrbWebGL){
+  position:absolute;inset:0;margin:auto;
+  width:min(100cqw,100cqh)!important;height:min(100cqw,100cqh)!important;
+ }
+}
 .hhFlight .hnOrbField:before{display:none!important}
 .hhTransport{
  position:absolute;z-index:10;top:calc(9px + env(safe-area-inset-top,0px));left:50%;
