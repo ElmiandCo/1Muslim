@@ -744,6 +744,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   const greeting=hudHudQuickGreeting(question);
   if(greeting){
    stopAudio();setThinking(false);setAnswerFailure("");setRequest(null);
+   setCreatedImage(null);setClosingIllustration(null);setRevisionPending(false);
+   setManualDraft("");userInput.current?.blur();setFocused(false);
    setHomeWebResults(null);setGalleryReplyImages([]);setHomeStoryboard(null);
    homeImageReply.current=null;setCardReply({role:"assistant",content:greeting});
    setPresentationQuestion("");setSearch("");setLiveTranscript("");

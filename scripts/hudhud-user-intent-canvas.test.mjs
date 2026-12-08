@@ -61,6 +61,14 @@ test("long multi-item requests retain spoken order even across page transitions"
  assert.ok(rows.page>0);
  assert.ok(rows.rows.length<=5);
 });
+test("rotating to three rows retains the end of the phrase in order",()=>{
+ const plan=hudHudVoiceIntentPlan("and textile mills in Britain during the Industrial Revolution");
+ const full=hudHudEditorialRows(plan.tokens,5).rows;
+ assert.equal(full.length,4);
+ const narrow=hudHudEditorialRows(plan.tokens,3).rows;
+ assert.deepEqual(narrow,full.slice(-3));
+ assert.equal(narrow.at(-1).words.at(-1).text,"Revolution");
+});
 test("example phrase builds top down as five organized magazine-like lines",()=>{
  const phrase="I really want everything to be smoother and smarter.";
  const plan=hudHudVoiceIntentPlan(phrase);

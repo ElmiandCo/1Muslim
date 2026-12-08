@@ -91,7 +91,11 @@ export default function HudHudPaneControls({host,visible,reveal,listening,mic,pl
   </button>
   <button type="button" onClick={test} disabled={listening} title={listening?"Turn off listening to test the microphone":undefined} aria-label={testing?"Stop microphone test":"Test microphone"}>{testing?"Stop":"Test"}</button>
   <button type="button" aria-label="Previous scene" disabled={!previous} onClick={previous}>❮</button>
-  <button type="button" aria-label={playing?"Pause":"Play"} disabled={!play} onClick={play}>{playing?"Ⅱ":"▶"}</button>
+  <button type="button" aria-label={playing?"Pause":"Play"} disabled={!play} onClick={play}>
+   <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+    <path d={playing?"M5 4h5v16H5zM14 4h5v16h-5z":"M6 3v18l15-9z"}/>
+   </svg>
+  </button>
   <button type="button" aria-label="Restart presentation" disabled={!restart} onClick={restart}>↻</button>
   <button type="button" aria-label="Toggle full screen" onClick={fullscreen}>⛶</button>
   {testing?<meter aria-label="Live microphone level" ref={meter} min={0} max={1}/>:error?<small role="status">{error}</small>:null}

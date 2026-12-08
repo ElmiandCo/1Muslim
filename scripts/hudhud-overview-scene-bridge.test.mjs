@@ -33,7 +33,7 @@ test("image retrieval AND downstream image acceptance use the current narration 
  assert.match(gate,/beatSubject\.caption\.test\(title\)/);
  assert.match(visual,/HUDHUD_PUBLIC_PHOTO_TOPICS/);
  assert.match(home,/hudHudPublicBeatFocus\(scene\.narration\)/);
- assert.match(home,/beatSubject\?null:sourceImages\[0\]/);
+ assert.match(home,/beatSubject\|\|sceneIndex>0\?null:sourceImages\[0\]/);
  assert.match(stage,/hudHudPublicTopicsInAnswer\(line\.content,12\)/);
  assert.match(stage,/scenes\.some\(part=>hudHudPhotoIsRelevant\(photo\.title,visualQuestion,part\.narration\)\)/);
  assert.match(hook,/decision\.topics\.slice\(0,10\)/);

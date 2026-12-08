@@ -181,7 +181,7 @@ body:has(.hhPanes[data-full]){overflow:hidden}
   min-height:0!important;box-sizing:border-box!important;flex:1 1 0!important;
   margin:0!important;padding-inline:0!important;overflow:hidden!important;
  }
- .hhPanes .shcRestoredCommandDock:has(.shcIntentCanvas) .shcSpeechNow .shcIntentCanvas{padding:6px clamp(6px,1.6vw,14px) 12px!important;container-type:inline-size}
+ .hhPanes .shcRestoredCommandDock:has(.shcIntentCanvas) .shcSpeechNow .shcIntentCanvas{padding:6px clamp(6px,1.6vw,14px) clamp(30px,6svh,62px)!important;container-type:inline-size}
  .hhPanes .shcIntentEditorial{
   gap:4px!important;justify-content:safe center!important;
   font-size:max(15px,calc(clamp(20px,6.6cqw,38px) * var(--hh-fit,1)))!important;

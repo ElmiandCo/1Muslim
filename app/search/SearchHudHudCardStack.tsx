@@ -949,8 +949,7 @@ export default function SearchHudHudCardStack({
  const basePhotoUrl=displayedPreview?(safeGalleryUrl(displayedPreview.imageUrl)||safeGalleryUrl(displayedPreview.thumbnailUrl)||directedUrl||photoUrl):
   hasReply?(manualPhoto?photoUrl:directedUrl||photoUrl):
    preparing||question.trim()||privateConversation||rapidPhotoSubject?null:galleryPhoto.imageUrl;
- // Hold the ACTUALLY LOADED prior image during a new unsubmitted request.
- // Only the image changes when the verified next frame is ready and timed.
+ // A decoded hold may only belong to the same verified subject.
  const motionSubject=hasReply?(activeCue?.query||motionPlan.subject):
   hudHudIdleMotionSubject(galleryPhoto.title);
  const motionAllowed=Boolean(!historicalTopic(question)&&!privateConversation&&!directionMode&&!requestedVerseKey&&

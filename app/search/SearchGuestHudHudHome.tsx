@@ -32,6 +32,7 @@ import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
 type Props={question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()=>void;onOpenResults:(query:string)=>void;
  onVoiceQuestion?:(text:string)=>void;
  localCommands?:FusionPort;
+ registerMicStop?:(stop:(()=>void)|null)=>void;
  registerMicToggle?:(toggle:(()=>void)|null)=>void;
  registerMicDecline?:(decline:(()=>void)|null)=>void;
  onMicStateChange?:(active:boolean,status:string,resolved:boolean)=>void;};
@@ -42,7 +43,7 @@ type Props={question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()
  * route; the separate classic results view opens only through an explicit
  * "All search results" action. No invented images, links or search results.
  */
-export default function SearchGuestHudHudHome({localCommands,question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,registerMicToggle,registerMicDecline,onMicStateChange}:Props){
+export default function SearchGuestHudHudHome({localCommands,question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,registerMicStop,registerMicToggle,registerMicDecline,onMicStateChange}:Props){
  const router=useRouter();
  const fallbackPort:FusionPort=useRef(null);
  const fusionPort=localCommands??fallbackPort;
@@ -190,7 +191,12 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
  const languageReply=(reply:string)=>{
   stop();setError("");setThinking(false);setFreeLimitReached(false);
   const next:HudHudLine={role:"assistant",content:reply};lastLine.current=next;setLine(next);
-  if(voiceOn){const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));void voice.play(reply)}
+  if(voiceOn){
+   const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
+   const run=epoch.current;
+   const finish=()=>{if(run===epoch.current)setSpeaking(false)};
+   void voice.play(reply,()=>{if(run===epoch.current)setSpeaking(true)}).then(finish,finish);
+  }
  };
  const dictation=useHudHudGuestVoiceCaption({
   spokenText:welcomeActive?greeting:voiceAckWord||visualConfirmation||line?.content||"",
@@ -281,6 +287,10 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
   registerMicToggle?.(dictation.active?dictation.toggle:dictation.ensureListening);
   return()=>registerMicToggle?.(null);
  },[registerMicToggle,dictation.active,dictation.toggle,dictation.ensureListening]);
+ useEffect(()=>{
+  registerMicStop?.(dictation.stopListening);
+  return()=>registerMicStop?.(null);
+ },[registerMicStop,dictation.stopListening]);
  useEffect(()=>{
   registerMicDecline?.(dictation.deferPermission);
   return()=>registerMicDecline?.(null);

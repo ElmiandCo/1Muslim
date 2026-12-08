@@ -134,7 +134,7 @@ test("image source planning retries exact named subject and never uses mascot fo
  const css=read("app/search/search-hudhud-cards.css");
  assert.match(home,/hasMatchingPrimaryImage/);
  assert.match(home,/hudHudPhotoIsRelevant\(image\.title,question,""\)/);
- assert.match(home,/hasReply\?<div className="shcPhotoFallback shcSourceUnavailable"/);
+ assert.match(home,/hasReply\|\|preparing\|\|question\.trim\(\)\|\|privateConversation\?<div className="shcPhotoFallback shcSourceUnavailable"/);
  assert.doesNotMatch(home,/Finding a matching photo for this point/);
  assert.match(home,/HudHud visual companion/);
  assert.match(full,/matchingProvidedImages/);

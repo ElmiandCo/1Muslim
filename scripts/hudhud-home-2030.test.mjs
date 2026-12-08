@@ -69,6 +69,10 @@ for(const who of ["guest","member"]){
   assert.match(page,/onMicOff=\{/);
   if(guest){
    const hook=read("lib/use-hudhud-guest-voice-caption.ts");
+   const landing=read("search/SearchGuestLanding.tsx");
+   assert.match(landing,/if\(value\.trim\(\)\)micStop\.current\?\.\(\)/);
+   assert.match(page,/registerMicStop\?\.\(dictation\.stopListening\)/);
+   assert.match(hook,/old\.onstart=null;.*old\.abort\(\)/);
    assert.doesNotMatch(hook,/result.state==="granted"[^}]*startRecognition/);
    assert.match(hook,/if\(recognizer.current!==rec\|\|!wanted.current\)return/);
    assert.equal(hook.match(/callbacks.current.onQuestion\(/g).length,hook.match(/stopListening\(\);callbacks.current.onQuestion\(/g).length);
@@ -79,6 +83,7 @@ for(const who of ["guest","member"]){
    assert.match(page,/micEnabledByTap.current=false;\s*setPaused\(true\);stopRecognition\(\)/);
    assert.match(page,/if\(!micEnabledByTap.current\|\|recognition.current/);
    assert.match(page,/enabled:micEnabledByTap.current&&autoMicEnabled/);
+   assert.match(page,/if\(greeting\)\{[^}]*setCreatedImage\(null\);setClosingIllustration\(null\);[^}]*setManualDraft\(""\)/);
    assert.match(page,/if\(!revising\)\{\s*homeImageReply.current=null;setHomeStoryboard\(null\);setCardReply\(null\)/);
   }
  });

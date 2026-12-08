@@ -44,6 +44,8 @@ export default function SearchGuestLanding({
 }:Props){
  const localCommands:FusionPort=useRef(null);
  const micToggle=useRef<(()=>void)|null>(null);
+ const micStop=useRef<(()=>void)|null>(null);
+ const registerMicStop=useCallback((stop:(()=>void)|null)=>{micStop.current=stop},[]);
  const micDecline=useRef<(()=>void)|null>(null);
  const registerMicToggle=useCallback((toggle:(()=>void)|null)=>{micToggle.current=toggle},[]);
  const registerMicDecline=useCallback((decline:(()=>void)|null)=>{micDecline.current=decline},[]);
@@ -85,7 +87,7 @@ export default function SearchGuestLanding({
  },[]);
  const submit=(event:FormEvent<HTMLFormElement>)=>{
   event.preventDefault();
-  if(value.trim()&&micActive)micToggle.current?.();
+  if(value.trim())micStop.current?.();
   if(hudHudLiveColorCue(value)&&localCommands.current?.(value)){onValueChange("");return}
   if(value.trim())onSubmit();
  };
@@ -162,7 +164,7 @@ export default function SearchGuestLanding({
   <div className="smhResponseSpace smhGuestResponseSpace">
    <FridayOwnershipCelebration/>
    <SearchGuestHudHudHome question={question} requestId={requestId} voiceOn={voiceOn} localCommands={localCommands}
-    onVoiceQuestion={onValueChange} registerMicToggle={registerMicToggle} registerMicDecline={registerMicDecline} onMicStateChange={onMicStateChange}
+    onVoiceQuestion={onValueChange} registerMicStop={registerMicStop} registerMicToggle={registerMicToggle} registerMicDecline={registerMicDecline} onMicStateChange={onMicStateChange}
     onOpenResults={onOpenResults}/>
   </div>
   <div className="smhExplore">
