@@ -983,13 +983,13 @@ export default function SearchHudHudCardStack({
    departingHomePhoto?.line===line?departingHomePhoto.src:null):null;
  // Replace the THREE idle price cells with ONE connected image information
  // rail only while an actual sourced image is on the Home media stage.
- // The same 64px slot morphs back when the presentation ends.
+ // Only the legacy non-editorial surface uses this information rail.
  const mediaInfoTitle=(displayedPreview?.title||
   creditedHeroPhoto?.title||activeDirectedPhoto?.title||"").trim().slice(0,150);
  const mediaInfoSource=(displayedPreview?.source||
   creditedHeroPhoto?.source||activeDirectedPhoto?.source||"Image source").trim().slice(0,75);
  const mediaInfoMode=Boolean(!requestedVerseKey&&!directionMode&&hasReply&&presentationVisible&&!preparing&&!resetFading&&
-  imageUrl&&mediaInfoTitle&&!showingMembership&&!editorial); // Messenger Home keeps the 3 pricing buttons.
+  imageUrl&&mediaInfoTitle&&!showingMembership&&!editorial);
  const imageLabel=displayedPreview?"HudHud source image · "+displayedPreview.source:
   hasReply?(imageUrl?"HudHud source image · "+(creditedHeroPhoto?.source||activeDirectedPhoto?.source||"Web image"):""):
   preparing&&question.trim()?"":"Illustrative · "+galleryPhoto.source;
@@ -1315,7 +1315,7 @@ export default function SearchHudHudCardStack({
 
 
  // Reuse the SAME advanced speech UI: physically dock it in document flow
- // below the existing membership prices while HudHud presents a story.
+ // in the second pane while HudHud presents a story.
  // Dock the ONE original Command Center from the landing onward. Switching
  // from inline to docked during narration previously moved the page abruptly.
 
@@ -1746,7 +1746,7 @@ export default function SearchHudHudCardStack({
      <span>{tier.name}</span><strong>{tier.rate}<small> / {tier.period}</small></strong>
     </button>)}
    </nav>);
- const showPrices=dockedCommand&&!directionMode&&gamePhase==="off"&&!requestedVerseKey&&(freeLimitReached||panes.opening);
+ const showPrices=dual&&!requestedVerseKey&&(freeLimitReached||panes.opening);
  const priorVerse=verseLookupKey?adjacentHomeQuranVerseKey(verseLookupKey,-1):null;
  const playing=verseLookupKey?recitation.playing:!!storyboard?.playing&&!playbackPaused;
  return <div ref={panes.root} className={dual?"hhPanes":"hhPassThrough"}
@@ -1981,8 +1981,7 @@ export default function SearchHudHudCardStack({
    aria-label="Return to HudHud's latest story"
    onClick={()=>{setMembershipChoice({line,open:false})}}>↶ Review HudHud's story</button>}
  </div>
- {/* The existing .shcTierChooser above is the ONLY pricing row on Home.
-     Answer transitions may not create three additional membership offers. */}
+ {/* A single optional grid track. Removing it keeps both pane nodes mounted. */}
  {showPrices&&tiers}
  {dockedCommand&&<div className="shcPreviewFlowClearance"
    data-preview-clearance={previewRailClearance>0?"reserved":"none"}

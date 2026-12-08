@@ -110,13 +110,14 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void){
   root.style.setProperty("--hh-edge",top[axis]+top[size]+"px");
   root.style.setProperty("--hh-start",bottom[axis]+"px");
  }
+ wide.addEventListener?.("change",measure);
  const observer=new ResizeObserver(measure);observer.observe(top);observer.observe(bottom);measure();
  function key(e:KeyboardEvent){if(e.key==="Escape")reset()}
  const events=["touchstart","touchmove","touchend","touchcancel"] as const;
  for(const name of events)root.addEventListener(name,touch,{capture:true,passive:false});
  root.addEventListener("click",click,true);window.addEventListener("keydown",key);
  return {command,reset,expand,setZoom,dispose(){
-  observer.disconnect();window.removeEventListener("keydown",key);root.removeEventListener("click",click,true);
+  wide.removeEventListener?.("change",measure);observer.disconnect();window.removeEventListener("keydown",key);root.removeEventListener("click",click,true);
   for(const name of events)root.removeEventListener(name,touch,true);
  }};
 }

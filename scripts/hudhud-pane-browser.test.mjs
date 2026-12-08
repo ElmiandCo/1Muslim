@@ -1,0 +1,63 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {mkdtempSync,readFileSync,writeFileSync,rmSync,existsSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {pathToFileURL} from "node:url";
+import {execFileSync} from "node:child_process";
+import {stripTypeScriptTypes} from "node:module";
+
+const chrome=["/usr/bin/google-chrome","/usr/bin/google-chrome-stable"].find(path=>existsSync(path));
+const read=p=>readFileSync(new URL("../app/"+p,import.meta.url),"utf8");
+test("Home camera in Chrome • portrait and landscape, taps, pinch, voice and reduced motion",
+ {skip:!chrome?"Chrome unavailable on this host":false},()=>{
+ const dir=mkdtempSync(join(tmpdir(),"hudhud-panes-"));
+ try{
+  const js=["lib/hudhud-pane-command.ts","search/hudhud-pane-camera.ts"].map(path=>
+   stripTypeScriptTypes(read(path)).replace(/^import .*$/gm,"").replaceAll("export ","")).join("\n");
+  const css=["search-hudhud-cards","search-fixed-home-media","hudhud-transparent-command-captions","search-hudhud-stable-presentation","search-hudhud-quran-layout","hudhud-dual-home"].map(file=>read("search/"+file+".css")).join("\n");
+  const file=join(dir,"test.html");
+  writeFileSync(file,`<!doctype html><meta charset="utf-8"><style>${css}</style>
+   <main class="smhPage smhEditorialFit"><div class="hhPanes" data-prices="opening">
+   <div class="shcStableRoot" data-docked-command="true" data-card-drag-enabled="false"><section class="shcStack"><div class="shcPhotoEntrance"><div class="shcPhotoFloat"></div></div></section></div>
+   <nav class="shcTierChooser"><button class="shcTierButton">A</button><button class="shcTierButton">B</button><button class="shcTierButton">C</button></nav>
+   <section class="shcRestoredCommandDock"><div class="shcVoiceEntrance"><div class="shcVoiceFloat">Words</div></div></section>
+   </div></main><script>${js}
+   try{
+    const root=document.querySelector(".hhPanes"),first=root.firstElementChild,second=root.lastElementChild;
+    let tapped;
+    const camera=mountPaneCamera(root,p=>tapped=p);
+    function check(ok,msg){if(!ok)throw Error(msg)}
+    const wide=innerWidth>innerHeight;
+    const size=wide?"offsetWidth":"offsetHeight",pos=wide?"offsetLeft":"offsetTop";
+    const outer=root.offsetHeight;
+    const reduced=matchMedia("(prefers-reduced-motion:reduce)").matches;
+    if(!reduced)check([...root.querySelectorAll("button")].map(b=>getComputedStyle(b).animationDelay).join()==="1s,2.5s,2s","price order");
+    check(getComputedStyle(root).transitionDuration.startsWith(reduced?"0s":"0.7s"),"motion");
+    root.style.transition="none";root.dataset.prices="hidden";root.querySelector("nav").remove();
+    check(root.offsetHeight===outer&&Math.abs(second[pos]-first[pos]-first[size]-6)<=1,"geometry");
+    const tap=el=>el.dispatchEvent(new MouseEvent("click",{detail:1,bubbles:true,cancelable:true}));
+    tap(first);check(tapped==="top","single tap");tap(first);check(second[size]===40,"expand");
+    tap(second);check(!root.dataset.focusPane,"strip");
+    tap(second);tap(second);check(first[size]===40,"reverse");tap(second);tap(second);check(!root.dataset.focusPane,"restore");
+    function pinch(type,d){
+     const e=new Event(type,{bubbles:true,cancelable:true});
+     Object.defineProperty(e,"touches",{value:d?[{target:first,clientX:20,clientY:50},{target:first,clientX:20+d,clientY:50}]:[]});first.dispatchEvent(e);
+    }
+    pinch("touchstart",50);pinch("touchmove",100);pinch("touchend",0);
+    check(first.style.getPropertyValue("--hh-zoom")==="2"&&second.dataset.magnified!=="true","pinch");
+    camera.command("Go back to normal.","");check(first.dataset.magnified==="false","reset");
+    first.querySelector(".shcPhotoFloat").innerHTML='<div class="shcQuranLanding"></div>';
+    check(camera.command("Expand the Qur’an.","")&&second[size]===40,"reader");
+    camera.command("Show both screens.","");check(root.firstElementChild===first&&root.lastElementChild===second,"identity");
+    camera.dispose();document.body.textContent=wide?"PASS_LANDSCAPE":"PASS_PORTRAIT";
+   }catch(e){document.body.textContent=String(e)}
+   </script>`);
+  for(const [width,height,expected] of [[390,844,"PASS_PORTRAIT"],[844,390,"PASS_LANDSCAPE"]]){
+   const output=execFileSync(chrome,["--headless","--disable-gpu","--disable-background-networking","--no-first-run",
+    "--user-data-dir="+dir+"/profile","--window-size="+width+","+height,...(width>height?["--force-prefers-reduced-motion"]:[]),
+    "--dump-dom",pathToFileURL(file).href],{encoding:"utf8",stdio:["ignore","pipe","pipe"],timeout:25000});
+   assert.equal(output.match(/<body>(.*?)<\/body>/s)?.[1]?.trim().slice(0,200),expected);
+  }
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});

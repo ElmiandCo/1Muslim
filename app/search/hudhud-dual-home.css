@@ -7,11 +7,17 @@
  --first:calc(var(--split) - 3px - var(--prices)/2);
  --last:calc(100% - var(--split) - 3px - var(--prices)/2);
  display:grid;position:relative;isolation:isolate;box-sizing:border-box;
- width:min(920px,100%);height:calc(clamp(452px,70svh,665px) + var(--hh-extra,0px));
+ /* Keep the sum of the existing idle media, gutter and speech dock heights. */
+ --media:calc(clamp(465px,70svh,665px) - 232px);
+ --dock:clamp(355px,43svh,495px);
+ width:min(920px,100%);height:calc(var(--media) + var(--dock) + 9px + var(--hh-extra,0px));
  margin:6px auto 9px;grid-template-columns:minmax(0,1fr);
  grid-template-rows:var(--first) calc(var(--gap) + var(--prices)) var(--last);
  transition:grid-template-rows .7s var(--ease),grid-template-columns .7s var(--ease),height .7s var(--ease);
  overflow:clip;touch-action:pan-y;
+}
+@media(max-width:650px){
+ .hhPanes{--media:calc(clamp(452px,70svh,605px) - 217px);--dock:clamp(355px,43svh,465px)}
 }
 .hhPanes[data-prices=opening],.hhPanes[data-prices=return]{--prices:70px}
 .hhPanes:is([data-focus-pane=top],[data-chart-full=true]){--split:calc(100% - 43px - var(--prices)/2)}
@@ -45,6 +51,17 @@ body:has(.hhPanes[data-full]){overflow:hidden}
 .hhPanes :is(.shcPhotoEntrance,.shcVoiceFloat,.hldMedia,.shcQuranReadingBody){touch-action:pan-y!important}
 .hhPanes .shcSpeechWindow,.hhPanes .shcCommandCopy,.hhPanes .shcSpeechNow{min-height:0!important}
 .hhPanes .shcSpeechNow{overflow-y:auto!important}
+.hhPanes[data-focus-pane=top]>.shcRestoredCommandDock,
+.hhPanes[data-focus-pane=bottom]>.shcStableRoot{cursor:zoom-out}
+.hhPanes[data-focus-pane=top]>.shcRestoredCommandDock *,
+.hhPanes[data-focus-pane=bottom]>.shcStableRoot *{pointer-events:none!important}
+.hhPanes[data-focus-pane=top]>.shcRestoredCommandDock :is(.shcSpeechShelf,.shcVoiceHeading,.shcMessengerComposer,.shcCommandResizeHandle){display:none!important}
+.hhPanes[data-focus-pane=top] .shcVoiceFloat{padding:0!important}
+.hhPanes[data-focus-pane=top] .shcSpeechNow{justify-content:center!important}
+.hhPanes[data-focus-pane=bottom] .shcQuranPlayer{display:none!important}
+.hhPanes[data-focus-pane=bottom] .shcQuranLanding{padding:0!important}
+.hhPanes[data-focus-pane=bottom] .shcQuranReadingBody{justify-content:flex-start!important}
+.hhPanes[data-focus-pane=bottom] .shcQuranLandingKicker{display:none!important}
 .hhPanes>.shcTierChooser{
  grid-row:2;grid-column:1;position:relative!important;align-self:center;inset:auto!important;
  height:64px!important;min-height:0!important;z-index:6!important;
@@ -62,7 +79,7 @@ body:has(.hhPanes[data-full]){overflow:hidden}
 @keyframes hhPricesIn{from{opacity:0;transform:translateY(10px) scale(.95)}to{opacity:1;transform:none}}
 @media(orientation:landscape){
  .hhPanes{
-  height:clamp(225px,68svh,620px);--first:calc(var(--split) - 3px);--last:calc(100% - var(--split) - 3px);
+  height:clamp(260px,70svh,620px);--first:calc(var(--split) - 3px);--last:calc(100% - var(--split) - 3px);
   grid-template-columns:var(--first) var(--gap) var(--last);
   grid-template-rows:calc(100% - var(--prices)) var(--prices);
  }
