@@ -1425,6 +1425,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    setLiveTranscript(words); // Raw transcript is NEVER the search query.
    yieldVoiceForUser(words);
   },
+  onCamera:words=>{
+   if(!paneCommand(words)||!fusionPort.current?.(words))return false;
+   speechTranscribing.current=false;setLiveTranscript("");setSearch("");return true;
+  },
   onUtterance:words=>{
    if(paneCommand(words)&&fusionPort.current?.(words)){speechTranscribing.current=false;setLiveTranscript("");setSearch("");return}
    // Complete the audio handoff AFTER the recognizer captures the full turn.

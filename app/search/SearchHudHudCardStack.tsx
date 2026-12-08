@@ -1723,6 +1723,11 @@ export default function SearchHudHudCardStack({
  const techOrbOnly=techOrbVisible&&(!hasReply||
   (!imageUrl&&!pillarCard&&!selectedGallery.length));
  const tiers=(<nav className="shcTierChooser"
+    onClick={event=>{
+     if(!freeLimitReached||!(event.target instanceof Element))return;
+     const tier=event.target.closest<HTMLButtonElement>("button[data-plan]")?.dataset.plan;
+     if(tier&&MEMBERSHIPS.some(option=>option.id===tier))window.location.assign("/membership?plan="+tier);
+    }}
     data-media-connected={mediaInfoMode?"true":"false"}
     data-quran-suppressed={requestedVerseKey?"true":"false"} aria-hidden={Boolean(requestedVerseKey)}
     aria-label={mediaInfoMode?"Current photo information":"Explore 1Muslim membership tiers"}>
@@ -1738,7 +1743,7 @@ export default function SearchHudHudCardStack({
        disabled={!mediaInfoMode||sceneIndex>=scenes.length-1} tabIndex={mediaInfoMode?0:-1}
        aria-label="Next presentation subject" onClick={()=>onSelectSlide?.(Math.min(scenes.length-1,sceneIndex+1))}>›</button>}
     </div>
-    {MEMBERSHIPS.map((tier,index)=><button type="button" key={tier.id}
+    {MEMBERSHIPS.map((tier,index)=><button type="button" key={tier.id} data-plan={tier.id}
      className={"shcTierButton"+(index===selectedPlan?" shcTierActive":"")}
      disabled={mediaInfoMode||Boolean(requestedVerseKey)} tabIndex={mediaInfoMode||requestedVerseKey?-1:0}
      aria-hidden={mediaInfoMode||Boolean(requestedVerseKey)}
