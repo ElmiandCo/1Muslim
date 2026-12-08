@@ -165,7 +165,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const [micPermission,setMicPermission]=useState<"checking"|"granted"|"needs-tap"|"denied"|"unsupported">("checking");
  const [listening,setListening]=useState(false);
  const [pageVisible,setPageVisible]=useState(true);
- const [paused,setPaused]=useState(false);
+ const [paused,setPaused]=useState(true);
  const [speaking,setSpeaking]=useState(false);
  const [speechPending,setSpeechPending]=useState(false);
  const [voiceNeedsTap,setVoiceNeedsTap]=useState(false);
@@ -557,33 +557,31 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(queuedVoiceTurn.current&&hudHudSpokenSentenceEnded(spokenText,spokenOffset))
    flushQueuedVoice();
  };
-  // Listening requires browser permission and always has a visible pause control.
- const askMicPermission=async()=>{
-  if(!navigator.mediaDevices?.getUserMedia){setMicPermission("unsupported");setVoiceError("Microphone unavailable. Tap to retry.");return false}
-  try{
-   // Existing grants are sufficient. Don't acquire and immediately release
-   // a throwaway audio track at every Home mount or slide transition.
-   const grant=await navigator.permissions?.query({name:"microphone" as PermissionName}).catch(()=>null);
-   if(grant?.state==="granted"){
-    setMicPermission("granted");setVoiceError("");return true;
-   }
-   const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-   stream.getTracks().forEach(track=>track.stop());
-   setMicPermission("granted");setVoiceError("");return true;
-  }catch(err){
-   const name=err instanceof Error?err.name:"";
-   setMicPermission(name==="NotAllowedError"||name==="PermissionDeniedError"?"denied":"needs-tap");
-   return false;
-  }
+ // A browser permission is not an instruction to start recording.
+ const disarmMic=()=>{
+  micEnabledByTap.current=false;
+  setPaused(true);stopRecognition();setLiveTranscript("");
  };
  useEffect(()=>{
   if(!member)return;
-  if(autoMicEnabled)void askMicPermission();
-  const onHide=()=>{setPageVisible(!document.hidden);if(document.hidden){stopRecognition();stopAudio()}};
+  let live=true;
+  let grant:PermissionStatus|undefined;
+  const sync=()=>{
+   if(!live||!grant)return;
+   if(grant.state==="denied"){disarmMic();setMicPermission("denied")}
+   else setMicPermission(grant.state==="granted"?"granted":"needs-tap");
+  };
+  setMicPermission("needs-tap");
+  void navigator.permissions?.query({name:"microphone" as PermissionName}).then(result=>{
+   if(!live)return;
+   grant=result;grant.addEventListener("change",sync);sync();
+  }).catch(()=>{/* Safari can still ask on an explicit tap. */});
+  const onHide=()=>{setPageVisible(!document.hidden);if(document.hidden){disarmMic();stopAudio()}};
   document.addEventListener("visibilitychange",onHide);
   return()=>{
+   live=false;grant?.removeEventListener("change",sync);
    document.removeEventListener("visibilitychange",onHide);
-   stopRecognition();stopAudio();
+   disarmMic();stopAudio();
   };
  },[member?.id,autoMicEnabled]);
 
@@ -681,6 +679,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   setThinking(false);setSearch("");setLiveTranscript("");
  };
  const runQuestion=(text:string,mode:"search"|"hudhud"|"chat",displayTopic="")=>{
+  if(text.trim())disarmMic();
   if(hudHudLiveColorCue(text)&&fusionPort.current?.(text)){
    setSearch("");setManualDraft("");setLiveTranscript("");return;
   }
@@ -826,13 +825,16 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   const revising=hudHudRevisionIntent(question)&&Boolean(cardReply);
   setRevisionPending(revising);
   stopAudio();
-  // Leave the last visual scene visible during the next request (but stop its audio).
-  if(!revising){homeImageReply.current=null;}
+  // Only a revision belongs to the old answer. New searches must never
+  // inherit a finished frame, even while the next provider is still loading.
+  if(!revising){
+   homeImageReply.current=null;setHomeStoryboard(null);setCardReply(null);
+   setGalleryReplyImages([]);setClosingIllustration(null);setHomeWebResults(null);
+  }
   // Keep the full committed query in request; clear the input for the next turn.
   userInput.current?.blur();setFocused(false);setSearch("");
   setVoiceError("");setThinking(true);
-  // Preserve the previous glass presentation while HudHud researches.
-  // The next sourced answer replaces it; never flash back to membership.
+  // The panes stay mounted while the new topic is prefetched.
   // Fetch the independent web results while HudHud presents the Home answer.
   // They are reused if the member opens the full search results view.
   if(action?.kind==="my-avatar"){
@@ -1073,7 +1075,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const liveVoiceTopic=useRef("");
  liveVoiceTopic.current=presentationQuestion||request?.query||"";
  const startRecognition=(fromTap=false)=>{
-  if(recognition.current||document.hidden||(!fromTap&&paused)||(!fromTap&&!autoMicEnabled))return;
+  if(!micEnabledByTap.current||recognition.current||document.hidden||(!fromTap&&paused)||(!fromTap&&!autoMicEnabled))return;
   const host=window as SpeechWindow;
   const Voice=host.SpeechRecognition||host.webkitSpeechRecognition;
   if(!Voice){setMicPermission("unsupported");setVoiceError("Voice recognition is unavailable here. You can type.");return}
@@ -1341,7 +1343,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     if(recoverable&&spoken.trim())deferBrowserChunk();
     if(event.error==="aborted"||event.error==="no-speech")return;
     if(event.error==="not-allowed"||event.error==="service-not-allowed"||event.error==="audio-capture"){
-     setPaused(true);setMicPermission("needs-tap");setVoiceError("Tap the mic to allow listening.");
+     disarmMic();setMicPermission(event.error==="audio-capture"?"needs-tap":"denied");
+     setVoiceError(event.error==="audio-capture"?"Microphone unavailable. Try again or type.":"Microphone access denied. Allow it in browser settings or type instead.");
     }else setVoiceError("Microphone interrupted. Retrying when available.");
    };
    rec.onend=()=>{
@@ -1362,10 +1365,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     recognition.current=null;
     rec.onstart=null;rec.onerror=null;rec.onend=null;rec.onresult=null;
     try{rec.abort()}catch{}
-    setListening(false);setMicPermission("needs-tap");
+    disarmMic();setMicPermission("needs-tap");
     setVoiceError("Microphone did not start. Tap again to allow access or type your question.");
    },8500);
-  }catch{recognition.current=null;setListening(false);setMicPermission("needs-tap");setVoiceError("Tap the microphone to resume listening.");}
+  }catch{recognition.current=null;disarmMic();setMicPermission("needs-tap");setVoiceError("Tap the microphone to resume listening.");}
  };
  useEffect(()=>{
   const onLanguageChange=()=>{
@@ -1381,7 +1384,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   // Only ONE recognizer may own iOS audio input. While the voice player is
   // speaking/preparing or the film is running, barge-in owns mic recovery;
   // never start a second foreground recognizer over that live session.
-  if(!autoMicEnabled||!member||paused||nameEditor||!pageVisible||micPermission!=="granted"||listening||document.hidden||
+  if(!micEnabledByTap.current||!autoMicEnabled||!member||paused||nameEditor||!pageVisible||micPermission!=="granted"||listening||document.hidden||
    speechPending||speaking||Boolean(homeStoryboard?.playing))return;
   if(storyPaused&&bargeSession.current)return;
   const timer=setTimeout(startRecognition,550);
@@ -1433,7 +1436,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   else {setVoiceError("");if(lastSpokenText.current)window.setTimeout(()=>say(lastSpokenText.current),0)}
  };
  const toggleMic=()=>{
-  if(listening){setPaused(true);stopRecognition();return}
+  if(listening||bargeSession.current){disarmMic();return}
   // Safari occasionally leaves start() pending with no native onstart.
   // A fresh deliberate tap must abandon that phantom recognizer and retry.
   if(recognition.current)stopRecognition();
@@ -1448,6 +1451,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  // The separate explicit pause control remains available in HeardReview.
  const ensureMicListening=()=>{
   if(listening)return;
+  if(bargeSession.current)return;
   if(recognition.current)stopRecognition(); // reset a Safari phantom start
   micEnabledByTap.current=true;
   setPaused(false);setVoiceError("");
@@ -1458,7 +1462,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const bargeInActive=useHudHudBargeIn({
   // Preserve one consented barge-in session across narrated scene boundaries.
   // Keep existing visible mic controls, tab-hide cleanup and explicit pause.
-  enabled:autoMicEnabled&&micPermission==="granted"&&!paused&&!listening&&pageVisible&&
+  enabled:micEnabledByTap.current&&autoMicEnabled&&!recognition.current&&micPermission==="granted"&&!paused&&!listening&&pageVisible&&
    !greetingGuard.current.active&&
    (speaking||Boolean(homeStoryboard?.playing)||speechPending||(storyPaused&&bargeSession.current)||voiceYielding)&&!thinking&&!nameEditor,
   spokenText:voiceAckWord||lastSpokenText.current||"",
@@ -1621,7 +1625,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       state={speaking?"speaking":thinking?"thinking":listening?"listening":paused?"paused":
        micPermission==="unsupported"?"unsupported":micPermission!=="granted"?"permission":"ready"}
       interruptionReady={bargeInActive} voiceOn={voiceOn} liveTranscript={liveTranscript} heardTurns={heardTurns}
-      onToggleMic={()=>{if(bargeInActive&&!listening){setPaused(true);stopRecognition();return}toggleMic()}}
+      onToggleMic={()=>{if(bargeInActive&&!listening){disarmMic();return}toggleMic()}}
       onToggleVoice={toggleVoice}
       onStopSpeaking={()=>{stopAudio();setHomeStoryboard(current=>current?{...current,playing:false}:current)}}/></div>
     <form className={"smhSearchForm"+(awaitingConfirmation||showQuerySendCue?" smhReadyToSend":"")+(gentleSearchMotion?" smhSearchBreathe":"")+(submitPulse?" smhDidSubmit":"")}
@@ -1677,7 +1681,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       fusionPort={fusionPort} onIdlePhotoQuery={topic=>runQuestion(topic,"hudhud")}
       onMessengerSend={text=>runQuestion(text,"hudhud")}
       onMessengerMicrophone={ensureMicListening} speakerOn={voiceOn} onSpeakerToggle={toggleVoice}
-      onCommandCenterTap={ensureMicListening}
+      onCommandCenterTap={ensureMicListening} onMicOff={disarmMic}
      onReset={closeQuranPresentation}
      onSelectSlide={sceneIndex=>{
        stopAudio();

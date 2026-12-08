@@ -85,6 +85,7 @@ export default function SearchGuestLanding({
  },[]);
  const submit=(event:FormEvent<HTMLFormElement>)=>{
   event.preventDefault();
+  if(value.trim()&&micActive)micToggle.current?.();
   if(hudHudLiveColorCue(value)&&localCommands.current?.(value)){onValueChange("");return}
   if(value.trim())onSubmit();
  };

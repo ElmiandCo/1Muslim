@@ -111,7 +111,7 @@ body:has(.hhPanes[data-full]){overflow:hidden}
 .hhTransport{
  position:absolute;z-index:10;top:calc(9px + env(safe-area-inset-top,0px));left:50%;
  transform:translateX(-50%);display:flex;align-items:center;padding:3px;border-radius:24px;
- max-width:98%;color:white;background:#10223b9c;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+ max-width:98%;color:white;background:transparent;
  transition:opacity .32s;opacity:0;pointer-events:none;
 }
 .hhTransport[data-visible=true],.hhTransport:focus-within:has(:focus-visible){opacity:1;pointer-events:auto}
@@ -153,40 +153,62 @@ body:has(.hhPanes[data-full]){overflow:hidden}
  .hhPanes[data-floating-speech=true] .shcCinemaStage{visibility:hidden!important}
  .hhPanes[data-floating-speech=true] .shcCinemaStage *{visibility:hidden!important}
  .hhPanes:has(.shcIntentCanvas)>.shcRestoredCommandDock{z-index:4!important}
+ /* Both speakers stay in the lower grid track, including an empty
+    photo pane. Independent vertical flights used to cross at fast rates. */
  .hhCaptionSky{
   position:absolute;grid-column:1;grid-row:3;inset:0;container-type:size;
-  overflow:clip;pointer-events:none;z-index:5;user-select:none;
-  --departure:clamp(81px,17%,129px);
- }
- @media(orientation:portrait){
-  .hhPanes:not([data-focus-pane])>.hhCaptionSky[data-through=true]{
-   grid-row:1/4;--departure:clamp(81px,8.5%,129px);
-  }
+  display:flex;flex-direction:column;justify-content:safe center;
+  box-sizing:border-box;padding:12px clamp(6px,1.6vw,14px) clamp(48px,8svh,82px);
+  overflow:clip;pointer-events:none;z-index:5;user-select:none;gap:4px;
  }
  @media(orientation:landscape){.hhCaptionSky{grid-column:3;grid-row:1}}
  .hhPanes[data-focus-pane=top]>.hhCaptionSky{display:none}
  .hhCaptionSky>.shcSpokenLine{
-  display:block;position:absolute;bottom:var(--departure);left:4px;right:4px;
-  box-sizing:border-box;padding:0 9px;margin:0;
-  font:740 clamp(25px,6.4vw,48px)/.9075 ui-sans-serif,system-ui,-apple-system,sans-serif;
-  letter-spacing:-.035em;color:#181c1b;text-align:center;
+  display:block;position:relative;flex:none;width:100%;box-sizing:border-box;margin:0;
+  font:710 max(15px,calc(clamp(21px,6.6cqw,39px) * var(--hh-fit,1)))/1.22 ui-sans-serif,system-ui,-apple-system,sans-serif;
+  letter-spacing:-.023em;color:#181c1b;text-align:center;
   overflow-wrap:anywhere;white-space:normal;text-wrap:balance;
-  animation:hhPhraseRise 4s cubic-bezier(.28,.23,.64,.75) var(--shc-line-delay,0ms) both,
-   hhPhraseLight 4s linear var(--shc-line-delay,0ms) both;
-  will-change:opacity,transform;
+  animation:hhPhraseLight 4s linear var(--shc-line-delay,0ms) both;
  }
  .hhCaptionSky[data-paused=true]>.shcSpokenLine{animation-play-state:paused}
  .hhCaptionSky .shcSpokenLineWord{font:inherit;letter-spacing:inherit;transition:opacity .18s}
  .hhCaptionSky .shcSpokenLineWord[data-spoken=false]{opacity:0;visibility:hidden}
  .hhPanes[data-night=true] .hhCaptionSky>.shcSpokenLine{color:#f3f6ff}
- @keyframes hhPhraseRise{
-  from{transform:translate3d(0,16px,0)}
-  to{transform:translate3d(0,calc(var(--departure) - 100cqh - 8px),0)}
+ @keyframes hhPhraseLight{0%{opacity:0}6%,65%{opacity:1}88%{opacity:.62}100%{opacity:0}}
+ .hhPanes :is(.hhCaptionSky,.shcIntentEditorial)>[data-archived=true]{display:none!important}
+ .hhPanes .shcRestoredCommandDock:has(.shcIntentCanvas) :is(.shcSpeechWindow,.shcCommandCopy,.shcSpeechNow,.shcUserTopSpeech,.shcIntentCanvas,.shcIntentEditorial){
+  width:100%!important;max-width:none!important;min-width:0!important;
+  min-height:0!important;box-sizing:border-box!important;flex:1 1 0!important;
+  margin:0!important;padding-inline:0!important;overflow:hidden!important;
  }
- @keyframes hhPhraseLight{0%{opacity:0}7%{opacity:.68}21%{opacity:1}40%{opacity:.94}75%{opacity:.37}100%{opacity:0}}
+ .hhPanes .shcRestoredCommandDock:has(.shcIntentCanvas) .shcSpeechNow .shcIntentCanvas{padding:6px clamp(6px,1.6vw,14px) 12px!important;container-type:inline-size}
+ .hhPanes .shcIntentEditorial{
+  gap:4px!important;justify-content:safe center!important;
+  font-size:max(15px,calc(clamp(20px,6.6cqw,38px) * var(--hh-fit,1)))!important;
+ }
+ .hhPanes .shcIntentEditorial .shcEditorialLine{
+  display:block!important;flex:none!important;line-height:1.24!important;
+  white-space:normal!important;overflow-wrap:anywhere!important;text-align:center!important;
+ }
+ .hhPanes .shcEditorialLine .shcEditorialWord{
+  display:inline!important;white-space:normal!important;overflow-wrap:anywhere!important;
+  font-size:1em!important;line-height:inherit!important;letter-spacing:-.02em!important;
+  transform:none!important;
+ }
+ .hhPanes .shcEditorialWord:is([data-tier=hero],[data-tier=feature]){font-size:1.14em!important}
+ .hhPanes[data-floating-speech=true] .shcSlideDeparting,
+ .hhPanes .shcSpeechNow:has(.shcIntentCanvas) .shcVoiceYieldGhost{display:none!important}
+ .hhPanes :is(.hhTransport,.hhTransport button,.hldSlideNavigator,.hldSlideNavigator button,.hldCanvasResume,.hldCanvasPlaybackSignal){
+  background:transparent!important;box-shadow:none!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  border-color:transparent!important;color:white!important;
+  text-shadow:0 1px 3px #050c20,0 0 2px #050c20,0 0 5px #050c20!important;
+ }
+ .hhPanes :is(.hhTransport,.hldSlideNavigator,.hldCanvasResume) svg{filter:drop-shadow(0 0 1px #050c20) drop-shadow(0 1px 2px #050c20)}
+ .hhPanes .hhTransport button[data-live=true]{color:#98ffdb!important}
+ .hhPanes :is(.hhTransport,.hldSlideNavigator) button:focus-visible{outline:2px solid #6aa6ff;outline-offset:2px}
  @media(prefers-reduced-motion:reduce),(update:slow){
-  .hhCaptionSky{display:flex;flex-direction:column;justify-content:flex-end;gap:5.25px;padding-bottom:var(--departure)}
-  .hhCaptionSky>.shcSpokenLine{position:relative;inset:auto;animation:none;will-change:auto}
+  .hhCaptionSky>.shcSpokenLine{animation:none}
  }
  @media(forced-colors:active){.hhCaptionSky>.shcSpokenLine{color:CanvasText}}
 }

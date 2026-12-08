@@ -1,3 +1,4 @@
+import {historicalImageEvidence} from "./hudhud-home-media.ts";
 import {hudHudVerifiedPlaceSubject,hudHudTitleMatchesHiraSite,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
 import {hudHudComputerInventionSubject,hudHudHistoricalComputerCaptionMatches,hudHudPublicPersonMention,hudHudPublicPersonCaptionMatches} from "./hudhud-live-followup";
 import {hudHudNamedSceneSubject,hudHudPublicMediaSubject,hudHudMediaTitleMatchesCaption} from "./hudhud-scene-topics";
@@ -87,6 +88,8 @@ export function hudHudPresentationSubject(question:string):string|null{
 /** Does source metadata actually describe the named object? E.g. dog ≠ cheetah.
  * Do not accept a generic wildlife/gallery caption as proof. */
 export function hudHudSourceMatchesSubject(title:string,question:string):boolean{
+ const evidence=historicalImageEvidence(title,question);
+ if(evidence!==null)return evidence;
  const biology=hudHudCellScienceCaptionMatches(title,question);
  if(biology!==null)return biology;
  // Screen cover images must describe the precise public movie/poster title.
@@ -158,6 +161,8 @@ export function hudHudPhotoRespectsUserSpecifications(title:string,question:stri
 }
 
 export function hudHudPhotoIsRelevant(title:string,question:string,passage:string):boolean{
+ const evidence=historicalImageEvidence(title,question);
+ if(evidence!==null)return evidence;
  const biology=hudHudCellScienceCaptionMatches(title,question);
  if(biology!==null)return biology;
  // Computer invention has a precise historical subject. A stock family

@@ -86,15 +86,15 @@ test("existing one-to-three second flight helper stays available for other voice
  assert.ok(hudHudKeywordFlightMs(400)<=3000);
  assert.equal(hudHudKeywordFlightMs(9999),3000);
 });
-test("editorial live speech uses FLIP/WAAPI reflow, page dissolve, resize safety and reduced motion",()=>{
+test("editorial live speech uses one ordered surface, opacity-only fades, resize safety and reduced motion",()=>{
  const component=read("app/search/HudHudUserIntentCanvas.tsx");
  const css=read("app/search/hudhud-user-intent-canvas.css");
  assert.match(component,/hudHudEditorialRows\(plan\.tokens,rowsPerPage\)/);
  assert.match(component,/new ResizeObserver/);
- assert.match(component,/priorRects\.current/);
- assert.match(component,/ghost\.animate\(/);
- assert.match(component,/duration:tempo==="fast"\?190:320/);
- assert.match(component,/snapshot\.current=\{pageKey,node:copy\}/);
+ assert.match(component,/useCaptionRows\(/);
+ assert.match(component,/node\.animate\(\[\{opacity:0\},\{opacity:1\}\]/);
+ assert.match(component,/!quietMotion\(\)/);
+ assert.doesNotMatch(component,/cloneNode|translate3d|ghost\.animate/);
  assert.match(component,/aria-hidden="true"/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
  assert.doesNotMatch(component,/const POSITIONS=|shcIntentFloatingWord|localStorage|sessionStorage|speechSynthesis/);

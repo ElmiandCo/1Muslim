@@ -40,7 +40,9 @@ function focusDoor(root:HTMLElement){
   return doorCenter(ctx.getImageData(0,0,w,h).data,w,h);
  }catch{return null} // A cross-origin image may only permit display.
 }
-export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void){
+export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void,onLowerTap?:()=>void){
+ let lowerTap=0;
+ const cancelLowerTap=()=>{clearTimeout(lowerTap);lowerTap=0};
  const top=root.querySelector<HTMLElement>(".shcStableRoot")!;
  const bottom=root.querySelector<HTMLElement>(".shcRestoredCommandDock")!;
  const wide=matchMedia("(orientation: landscape)");
@@ -79,6 +81,7 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void){
  const native=(t:EventTarget|null)=>t instanceof Element&&!!t.closest('a,input,textarea,select,iframe,video,[contenteditable=true],[role=slider],button:not(.shcIdleInterestTap,.shcRequestedPhotoTap,.hldPhotoCurrent)');
  let pinch:{distance:number;scale:number;pane:Pane}|null=null,ignoreUntil=0;
  function click(e:MouseEvent){
+  cancelLowerTap();
   const pane=paneOf(e.target);if(!pane)return;
   const strip=root.dataset.focusPane&&root.dataset.focusPane!==pane;
   if(!strip&&(native(e.target)||e.detail===0))return;
@@ -88,13 +91,23 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void){
   selected=pane;
   if(last&&last.pane===pane&&now-last.time<350&&Math.hypot(last.x-e.clientX,last.y-e.clientY)<36){
    expand(pane);last=null;
-  }else{last={pane,time:now,x:e.clientX,y:e.clientY};reveal(pane)}
+  }else{
+   last={pane,time:now,x:e.clientX,y:e.clientY};reveal(pane);
+   // A second tap, pinch or control cancels the pending mic gesture. The
+   // explicit microphone button still enters Web Speech synchronously.
+   if(pane==="bottom"&&onLowerTap&&!(e.target instanceof Element&&
+     e.target.closest(".shcSpeechShelf,.shcCommandResizeHandle,.shcSpeechHistory,.hhReaderDock"))){
+    lowerTap=window.setTimeout(()=>{
+     if(!document.hidden&&root.isConnected&&root.dataset.focusPane!=="top")onLowerTap();
+    },350);
+   }
+  }
  }
  function touch(e:TouchEvent){
   const [a,b]=Array.from(e.touches);
   if(!pinch&&a&&b&&e.type==="touchstart"){
    const pane=paneOf(a.target);if(!pane||pane!==paneOf(b.target))return;
-   selected=pane;last=null;
+   cancelLowerTap();selected=pane;last=null;
    pinch={pane,distance:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)),scale:zoom[pane]};
   }
   if(!pinch)return;
@@ -116,7 +129,8 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void){
  const events=["touchstart","touchmove","touchend","touchcancel"] as const;
  for(const name of events)root.addEventListener(name,touch,{capture:true,passive:false});
  root.addEventListener("click",click,true);window.addEventListener("keydown",key);
- return {command,reset,expand,setZoom,dispose(){
+ return {command,reset,expand,setZoom,cancelLowerTap,dispose(){
+  cancelLowerTap();
   wide.removeEventListener?.("change",measure);observer.disconnect();window.removeEventListener("keydown",key);root.removeEventListener("click",click,true);
   for(const name of events)root.removeEventListener(name,touch,true);
  }};

@@ -1,3 +1,4 @@
+import {hudHudQuickGreeting} from "./hudhud-quick-greeting.ts";
 import {hudHudRequestedVerseKey} from "./hudhud-quran-request.ts";
 import {hudHudSmartSpeechPlan,hudHudLatestVoiceIntent} from "./hudhud-smart-speech.mjs";
 
@@ -37,6 +38,10 @@ const requestCue=/\b(?:who|whose|whom|what|what's|where|where's|when|why|how|whi
 export function hudHudVoiceSettledPlan(raw){
  const plan=hudHudSmartSpeechPlan(raw);
  const settled=hudHudVoiceLiveDraft(raw);
+ // Keep a complete greeting local. A greeting followed by a request still
+ // uses the ordinary search, correction and unfinished-speech checks.
+ if(hudHudQuickGreeting(settled))
+  return {...plan,kind:"chat",autoSubmit:true,context:settled,topic:"",silenceMs:1100};
  if(/\b(?:i want to see|i (?:was wondering|wonder) if (?:you|we) (?:can|could)|can you show me|please show me|a presentation on)\s*[.!?]*$/i.test(settled)||
     openEnding.test(settled)||/\b(?:to|the|a|an|of|for|about|with|my|our)\s*[,.!?]*$/i.test(settled))
   return {...plan,kind:"wait",autoSubmit:false,topic:""};

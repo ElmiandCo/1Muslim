@@ -2,6 +2,7 @@
 
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
+import {historicalImageEvidence} from "../lib/hudhud-home-media";
 import {hudHudLivePhotoSubject} from "../lib/hudhud-live-photo-intent.mjs";
 import {prefetchHudHudTopicPhotos} from "./useHudHudTopicImages";
 import {hudHudPhotoIsRelevant} from "../lib/hudhud-media-relevance";
@@ -33,19 +34,22 @@ export function useHudHudLiveVoicePhotos({
    if(!committed)setCarry(null);
   }
  },[enabled,interim,liveTranscript,question,committed]);
- const candidate=enabled?(liveTranscript.trim()?interim:committed||carry):null;
+ const candidate=enabled?(liveTranscript.trim()?interim:committed||
+  (previousQuestion.current===question?carry:null)):null;
  // The 25 prophets and scripture never enter the speculative photo lane.
  // Their dedicated calligraphy/verified reader retains its own timing.
  const subject=candidate&&!hudHudProphetVisual(candidate)&&
   !hudHudRequestedVerseKey(candidate)&&
   !/\b(?:qur['’]?an|quran|koran|ayah|surah?)\b/i.test(candidate)?candidate:null;
- const lastVisiblePhoto=useRef<{src:string}>({src:""});
+ const lastVisiblePhoto=useRef<{subject:string;src:string}>({subject:"",src:""});
  const [active,setActive]=useState<{subject:string;photo:HudHudImage}|null>(null);
  const [hold,setHold]=useState<{subject:string;url:string}|null>(null);
  const onPhotoLoaded=useCallback((url:string)=>{
-  if(url&&lastVisiblePhoto.current.src!==url)
-   lastVisiblePhoto.current={src:url};
- },[]);
+  // Only hold a decoded, approved asset for this exact same subject.
+  if(subject&&active?.subject===subject&&url&&
+    (active.photo.imageUrl===url||active.photo.thumbnailUrl===url))
+   lastVisiblePhoto.current={subject,src:url};
+ },[subject,active]);
  useEffect(()=>{
   if(!subject||!enabled||document.hidden){
    setActive(null);setHold(null);return;
@@ -53,7 +57,8 @@ export function useHudHudLiveVoicePhotos({
   let canceled=false;
   setActive(previous=>previous?.subject===subject?previous:null);
   const held=lastVisiblePhoto.current;
-  setHold({subject,url:held.src});
+  if(held.subject===subject)setHold({subject,url:held.src});
+  else setHold(null);
   void prefetchHudHudTopicPhotos(subject).then(async found=>{
     if(canceled||document.hidden)return;
     const person=hudHudPublicPersonMention("Show me photos of "+subject);
@@ -62,6 +67,7 @@ export function useHudHudLiveVoicePhotos({
      if(!src||!safeGalleryUrl(photo.pageUrl)||!photo.title?.trim()||
       !hudHudFamilyPhotoMetadataAllowed(photo)||
       !hudHudPhotoIsSuitableDisplayFormat(photo,subject))return false;
+     if(historicalImageEvidence(photo.title,subject)===false)return false;
      return person?hudHudPublicPersonCaptionMatches(photo.title,person):
       hudHudPhotoIsRelevant(photo.title,subject,"");
     });
@@ -77,9 +83,9 @@ export function useHudHudLiveVoicePhotos({
      });
     }catch{return}
     if(canceled)return;
-    // The decoded old frame survives until the new subject is ready.
+    // Only a still-current, source-checked subject may publish.
     setActive({subject,photo:approved});
-  }).catch(()=>{/* Keep the current frame if sources fail. */});
+  }).catch(()=>{/* No verified result leaves the new subject neutral. */});
   return()=>{canceled=true};
  },[subject,enabled]);
  return {

@@ -115,7 +115,9 @@ test("signed-in Search Home is the actual personalized experience, not the old P
  assert.match(auth,/1muslim:member-home-arrival/);
  assert.match(member,/ProfileImmersiveStage request=\{request\}/);
  assert.match(member,/showEmpty=\{false\}/);
- assert.match(member,/getUserMedia\(\{audio:true\}\)/);
+ assert.doesNotMatch(member,/getUserMedia\(/);
+ assert.match(member,/if\(!micEnabledByTap.current\|\|recognition.current\|\|document.hidden/);
+ assert.match(member,/const \[paused,setPaused\]=useState\(true\)/);
  assert.match(member,/SpeechRecognition/);
  assert.match(member,/normalizeSpokenHudHudQuestion/);
  assert.match(member,/createHudHudAiVoicePlayer/);

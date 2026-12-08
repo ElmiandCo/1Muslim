@@ -8,7 +8,7 @@ import type {HudHudSpokenLine as CaptionLine} from "../lib/hudhud-messenger-spok
  */
 export default function HudHudSpokenLine({line}:{line:CaptionLine}){
  const initialAge=useRef(line.ageMs);
- return <span className="shcSpokenLine" data-line={line.index}
+ return <span className="shcSpokenLine" dir="auto" data-line={line.index}
   style={{"--shc-line-delay":(-initialAge.current)+"ms"} as CSSProperties}
   aria-label={line.text}>
   {line.slots.map((slot,index)=><span

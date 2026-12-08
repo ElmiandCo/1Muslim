@@ -7,7 +7,7 @@ import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
 
 import {cameraDraft,paneCommand} from "../lib/hudhud-pane-command";
 import {hudHudTitle,type FusionPort} from "../lib/hudhud-fusion";
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import {useHudHudGuestVoiceCaption} from "../lib/use-hudhud-guest-voice-caption";
 import "./hudhud-guest-live-voice.css";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
@@ -270,10 +270,10 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
   }
  });
  useEffect(()=>{
-  if(!voiceOn||needsSound||activeQuestion||dictation.caption.visible||line||greeted.current||welcomeInterrupted.current)return;
+  if(!voiceOn||needsSound||activeQuestion||dictation.active||dictation.caption.visible||line||greeted.current||welcomeInterrupted.current)return;
   const timer=window.setTimeout(()=>welcome(),4000);
   return()=>clearTimeout(timer);
- },[voiceOn,needsSound,activeQuestion,dictation.caption.visible,line]);
+ },[voiceOn,needsSound,activeQuestion,dictation.active,dictation.caption.visible,line]);
  // Register the ACTUAL mic handler with the shared guest header. The browser
  // requires recognition.start() to run synchronously during the tap gesture,
  // not from an effect after a state update.
@@ -304,8 +304,9 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
    setStoryboard(old=>old?{...old,playing:false}:old);setSpeaking(false);
   }else if(lastLine.current)void play(lastLine.current,storyboard.sceneIndex);
  };
- useEffect(()=>{
+ useLayoutEffect(()=>{
   const spokenQuestion=activeQuestion.trim();
+  if(spokenQuestion)dictation.stopListening();
   if(hudHudLiveColorCue(spokenQuestion)&&fusionPort.current?.(spokenQuestion))return;
   if(wasQuranOpen.current&&hudHudQuranCloseIntent(spokenQuestion)){
    resetGuestPresentation();return; // local close, no new AI request
@@ -363,7 +364,9 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
   }
   const controller=new AbortController();
   let active=true;
-  stop();setError("");setFreeLimitReached(false);setThinking(true);setWebData(null);
+  // Retire the old visual owner before paint, even when the next request fails.
+  stop();lastLine.current=null;setLine(null);setStoryboard(null);
+  setError("");setFreeLimitReached(false);setThinking(true);setWebData(null);
   const result=isPersonalChat?null:getPrefetchedMemberResults(shortQuery)||prefetchMemberResults(shortQuery);
   void result?.then(data=>{if(active&&data?.query.toLowerCase()===shortQuery.toLowerCase())setWebData(data)}).catch(()=>{});
   void (async()=>{
@@ -419,7 +422,8 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
  // Reuse the ONE existing microphone for the extra blank touch surface.
  const activateCommandMic=()=>{
   if(dictation.active)return;
-  if(speaking||storyboard?.playing)stop();
+  welcomeInterrupted.current=true;
+  if(welcomeActive||speaking||storyboard?.playing)stop();
   dictation.ensureListening();
  };
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
@@ -430,7 +434,7 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
     listening={dictation.active} liveTranscript={dictation.caption.visible?dictation.caption.text:""} heardText={activeVoice?.text||""} introPermissionReady={dictation.permissionResolved}
     liveSecondWait={dictation.caption.secondWait}
     speakerOn={voiceOn} onSpeakerToggle={onSpeakerToggle} onMessengerMicrophone={activateCommandMic}
-    onCommandCenterTap={activateCommandMic}
+    onCommandCenterTap={activateCommandMic} onMicOff={dictation.stopListening}
     forceCommandCenter allowCardDrag={false}
     welcomeActive={welcomeActive} welcomeText={greeting} welcomeChars={welcomeChars}
     enableWelcome={(!voiceOn||needsSound)&&!greeted.current&&!welcomeInterrupted.current?()=>welcome(true):undefined} stopWelcome={stop}

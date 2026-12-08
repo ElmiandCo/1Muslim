@@ -12,6 +12,7 @@ type Result={isFinal:boolean;0:{transcript:string}};
 type RecognitionEvent={results:ArrayLike<Result>};
 type Recognizer={
  lang:string;interimResults:boolean;continuous:boolean;
+ onstart:(()=>void)|null;
  onresult:((event:RecognitionEvent)=>void)|null;
  onerror:((event:{error:string})=>void)|null;
  onend:(()=>void)|null;
@@ -93,6 +94,7 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,onCam
     next.lang=hudHudRecognitionLang();next.interimResults=true;next.continuous=true;
     const isEcho=echoSegments();
     let consumed=0;
+    next.onstart=()=>{if(!closed&&!finished&&rec===next)setActive(true)};
     next.onresult=event=>{
      if(closed||finished||rec!==next)return;
      let phrase="",gotFinal=event.results.length>0;
@@ -129,7 +131,7 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,onCam
     };
     next.onerror=event=>{
      if(closed||rec!==next)return;
-     rec=null;
+     rec=null;setActive(false);
      if(event.error==="not-allowed"||event.error==="service-not-allowed"||event.error==="audio-capture"){closed=true;setActive(false);return}
      // Safari may briefly close SpeechRecognition while audio is playing.
      // A recoverable no-speech end must NOT permanently drop the user's
@@ -142,14 +144,14 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,onCam
     };
     next.onend=()=>{
      if(closed||rec!==next)return;
-     rec=null;
+     rec=null;setActive(false);
      if(heard&&hudHudValidBargeIn(heard,output.current,shortReply.current)){deliver();return}
      // Browsers frequently end an otherwise healthy microphone recognition
      // chunk. Restart ONLY while the explicit session remains enabled and
      // visible; hard permission failures still close it immediately.
      if(!finished)retry=setTimeout(start,restartDelay());
     };
-    next.start();setActive(true);
+    next.start();
    }catch{setActive(false);closed=true}
   };
   start();
@@ -161,5 +163,5 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,onCam
    if(rec){rec.onresult=null;rec.onerror=null;rec.onend=null;try{rec.abort()}catch{}}
   };
  },[enabled]);
- return active;
+ return enabled&&active;
 }

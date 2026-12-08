@@ -55,7 +55,9 @@ function load(path){
    "./hudhud-media-relevance":"app/lib/hudhud-media-relevance.ts",
    "./hudhud-scene-topics":"app/lib/hudhud-scene-topics.ts"
   },
+  "app/lib/hudhud-home-media.ts":{},
   "app/lib/hudhud-media-relevance.ts":{
+   "./hudhud-home-media.ts":"app/lib/hudhud-home-media.ts",
    "./hudhud-live-followup":"app/lib/hudhud-live-followup.ts",
    "./hudhud-screen-media":"app/lib/hudhud-screen-media.ts",
    "./hudhud-visual-places":"app/lib/hudhud-visual-places.ts",
