@@ -15,7 +15,7 @@ test("Home camera in Chrome • portrait and landscape, taps, pinch, voice and r
  try{
   const js=["lib/hudhud-pane-command.ts","search/hudhud-pane-camera.ts"].map(path=>
    stripTypeScriptTypes(read(path)).replace(/^import .*$/gm,"").replaceAll("export ","")).join("\n");
-  const css=["search-hudhud-cards","search-fixed-home-media","hudhud-transparent-command-captions","search-hudhud-stable-presentation","search-hudhud-quran-layout","hudhud-dual-home"].map(file=>read("search/"+file+".css")).join("\n");
+  const css=read("components/hudhud-nanotech-orb.css")+"\n"+["search-hudhud-cards","search-fixed-home-media","hudhud-transparent-command-captions","search-hudhud-stable-presentation","search-hudhud-quran-layout","hudhud-dual-home"].map(file=>read("search/"+file+".css")).join("\n");
   const file=join(dir,"test.html");
   writeFileSync(file,`<!doctype html><meta charset="utf-8"><style>${css}</style>
    <main class="smhPage smhEditorialFit"><div class="hhPanes" data-prices="opening">
@@ -50,6 +50,21 @@ test("Home camera in Chrome • portrait and landscape, taps, pinch, voice and r
     first.querySelector(".shcPhotoFloat").innerHTML='<div class="shcQuranLanding"></div>';
     check(camera.command("Expand the Qur’an.","")&&second[size]===40,"reader");
     camera.command("Show both screens.","");check(root.firstElementChild===first&&root.lastElementChild===second,"identity");
+    const flight=document.createElement("div");
+    flight.className="hhFlight";
+    flight.innerHTML='<div class="shcNanoIdleLayer" data-has-reply="true" data-orb-only="false"><div class="hnOrbStage"><div class="hnOrbField"><canvas class="hnOrbCanvas"></canvas><canvas class="hnOrbWebGL"></canvas></div></div></div>';
+    root.append(flight);
+    for(const [w,h] of [[420,670],[320,800],[844,300],[420,670]]){
+     flight.style.cssText="width:"+w+"px;height:"+h+"px";
+     const field=flight.querySelector(".hnOrbField");
+     check(field.clientWidth===w&&field.clientHeight===h,"full acoustic field");
+     for(const canvas of flight.querySelectorAll("canvas")){
+      if(getComputedStyle(canvas).display==="none")continue;
+      const side=Math.min(w,h);
+      check(canvas.clientWidth===side&&canvas.clientHeight===side,"square "+canvas.className);
+      check(Math.abs(canvas.offsetLeft*2+side-w)<=1&&Math.abs(canvas.offsetTop*2+side-h)<=1,"centered "+canvas.className);
+     }
+    }
     camera.dispose();document.body.textContent=wide?"PASS_LANDSCAPE":"PASS_PORTRAIT";
    }catch(e){document.body.textContent=String(e)}
    </script>`);
