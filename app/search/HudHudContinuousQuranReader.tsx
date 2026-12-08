@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useLayoutEffect,useRef,useState} from "react";
+import {memo,useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {parseQuranVerseKey,type HomeQuranNarrationState} from "../lib/quran-verse-navigation";
 import {HUDHUD_CHAPTER_ATTRIBUTION} from "../lib/hudhud-quran-chapter";
@@ -18,6 +18,29 @@ type Props={
  onOpenLibrary:()=>void;
 };
 
+type VerseRowProps={
+ verse:HomeQuranChapter["verses"][number];
+ last:boolean;
+ narration:HomeQuranNarrationState|null;
+ sourceBoundary:HomeQuranSourceBoundary|null;
+ register:(key:string,node:HTMLElement|null)=>void;
+};
+// Keep the other 285 rows stable while the active verse receives audio boundaries.
+// Stable DOM refs also avoid rebuilding the scroll lookup map on every word.
+const QuranVerseRow=memo(function QuranVerseRow({verse,last,narration,sourceBoundary,register}:VerseRowProps){
+ const rowRef=useCallback((node:HTMLElement|null)=>{register(verse.key,node)},[register,verse.key]);
+ function sourceText(language:"ar"|"en"){
+  const range=narration?homeQuranSourceHighlight(narration,verse,language,sourceBoundary):null;
+  return range?<>{range[0]}<mark style={{color:"inherit",background:"color-mix(in srgb, #50b985 25%, transparent)",borderRadius:3}}>{range[1]}</mark>{range[2]}</>:language==="ar"?verse.arabic:verse.english;
+ }
+ return <article ref={rowRef} aria-current={narration?"true":undefined}
+  style={{boxSizing:"border-box",minHeight:last?"100%":undefined,borderBottom:!last?"1px solid color-mix(in srgb, currentColor 18%, transparent)":undefined,paddingBlock:"10px"}}>
+  <div style={{fontSize:12,opacity:.72,textAlign:"center"}}>{verse.key}</div>
+  <p lang="ar" dir="rtl" style={{textAlign:"center",fontSize:"clamp(24px, 5vw, 34px)",lineHeight:1.85,whiteSpace:"pre-wrap",margin:"2px 0"}}>{sourceText("ar")}</p>
+  <p lang="en" dir="ltr" style={{textAlign:"center",fontSize:16,lineHeight:1.5,whiteSpace:"pre-wrap",margin:"2px 0"}}>{sourceText("en")}</p>
+ </article>;
+});
+
 /** Presentation only. Lab owns the parent narration/audio lifecycle. The
  * parent must cancel the actual audio on browse, pause, close and navigation;
  * use the reducer's token to reject callbacks from a previous playback.
@@ -30,6 +53,7 @@ export default function HudHudContinuousQuranReader(props:Props){
  const [retry,setRetry]=useState(0);
  const viewport=useRef<HTMLDivElement>(null);
  const nodes=useRef(new Map<string,HTMLElement>());
+ const register=useCallback((key:string,node:HTMLElement|null)=>{if(node)nodes.current.set(key,node);else nodes.current.delete(key)},[]);
  const reported=useRef<string|null>(null);
  const positionedData=useRef<HomeQuranChapter|null>(null);
  const expectedScroll=useRef<number|null>(null);
@@ -109,10 +133,6 @@ export default function HudHudContinuousQuranReader(props:Props){
    onBrowse(key);
   }
  }
- function sourceText(verse:HomeQuranChapter["verses"][number],language:"ar"|"en"){
-  const range=homeQuranSourceHighlight(narration,verse,language,sourceBoundary);
-  return range?<>{range[0]}<mark style={{color:"inherit",background:"color-mix(in srgb, #50b985 25%, transparent)",borderRadius:3}}>{range[1]}</mark>{range[2]}</>:language==="ar"?verse.arabic:verse.english;
- }
  if(!chapter)return null;
  const playing=narration.phase==="playing"||narration.phase==="starting";
  const control={background:"transparent",border:0,color:"inherit",cursor:"pointer",minWidth:44,minHeight:44} as const;
@@ -129,14 +149,11 @@ export default function HudHudContinuousQuranReader(props:Props){
    onTouchEnd={()=>{touchOrigin.current=null}} onTouchCancel={()=>{touchOrigin.current=null}}
    onKeyDown={event=>{if(["ArrowDown","ArrowUp","PageDown","PageUp","Home","End"," "].includes(event.key))beginBrowse()}}
    style={{height:"clamp(180px, 42dvh, 400px)",overflowY:"auto",overscrollBehaviorY:"contain",overflowAnchor:"none",scrollBehavior:"auto",paddingInline:8}}>
-   {data.verses.map((verse,i)=><article key={verse.key}
-    ref={node=>{if(node)nodes.current.set(verse.key,node);else nodes.current.delete(verse.key)}}
-    aria-current={narration.visibleKey===verse.key?"true":undefined}
-    style={{boxSizing:"border-box",minHeight:i===data.verses.length-1?"100%":undefined,borderBottom:i<data.verses.length-1?"1px solid color-mix(in srgb, currentColor 18%, transparent)":undefined,paddingBlock:"10px"}}>
-    <div style={{fontSize:12,opacity:.72,textAlign:"center"}}>{verse.key}</div>
-    <p lang="ar" dir="rtl" style={{textAlign:"center",fontSize:"clamp(24px, 5vw, 34px)",lineHeight:1.85,whiteSpace:"pre-wrap",margin:"2px 0"}}>{sourceText(verse,"ar")}</p>
-    <p lang="en" dir="ltr" style={{textAlign:"center",fontSize:16,lineHeight:1.5,whiteSpace:"pre-wrap",margin:"2px 0"}}>{sourceText(verse,"en")}</p>
-   </article>)}
+   {data.verses.map((verse,i)=>{
+    const active=narration.visibleKey===verse.key;
+    return <QuranVerseRow key={verse.key} verse={verse} last={i===data.verses.length-1}
+     narration={active?narration:null} sourceBoundary={active?(sourceBoundary??null):null} register={register}/>;
+   })}
   </div>:failed?<div role="alert">Verified chapter text is unavailable. <button type="button" onClick={()=>setRetry(v=>v+1)}>Retry</button></div>:<div role="status">Loading verified chapter…</div>}
   {data&&<small style={{fontSize:11,textAlign:"center"}}><a href={data.translation.publisherUrl} style={{color:"inherit"}}>{data.translation.credit}</a> · Arabic source: AlQuran Cloud</small>}
   <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}>

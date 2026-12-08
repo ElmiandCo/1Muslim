@@ -460,3 +460,15 @@ test("Continuous Qur'an reader only highlights exact current source boundaries, 
  assert.match(reader,/homeQuranSourceHighlight\(narration,verse,language,sourceBoundary\)/);
  assert.match(reader,/range\[0\].*<mark.*range\[1\].*<\/mark>.*range\[2\]/);
 });
+
+test("Continuous reader isolates word updates to the active memoized verse and keeps stable row refs",()=>{
+ const reader=read("app/search/HudHudContinuousQuranReader.tsx");
+ assert.match(reader,/const QuranVerseRow=memo\(function QuranVerseRow/);
+ assert.match(reader,/const active=narration\.visibleKey===verse\.key/);
+ assert.match(reader,/narration=\{active\?narration:null\}/);
+ assert.match(reader,/sourceBoundary=\{active\?\(sourceBoundary\?\?null\):null\}/);
+ assert.match(reader,/const register=useCallback/);
+ assert.match(reader,/const rowRef=useCallback/);
+ assert.match(reader,/ref=\{rowRef\}/);
+ assert.match(reader,/aria-current=\{narration\?"true":undefined\}/);
+});
