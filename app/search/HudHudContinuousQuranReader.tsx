@@ -3,7 +3,7 @@ import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {parseQuranVerseKey,type HomeQuranNarrationState} from "../lib/quran-verse-navigation";
 import {HUDHUD_CHAPTER_ATTRIBUTION} from "../lib/hudhud-quran-chapter";
-import {homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,parseHomeQuranChapter,type HomeQuranChapter} from "../lib/hudhud-home-quran-reader";
+import {homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,homeQuranScrollEvent,parseHomeQuranChapter,type HomeQuranChapter} from "../lib/hudhud-home-quran-reader";
 
 type Props={
  narration:HomeQuranNarrationState;
@@ -31,6 +31,7 @@ export default function HudHudContinuousQuranReader(props:Props){
  const reported=useRef<string|null>(null);
  const positionedData=useRef<HomeQuranChapter|null>(null);
  const expectedScroll=useRef<number|null>(null);
+ const lastScroll=useRef<number|null>(null);
  const pauseRequestedFor=useRef<number|null>(null);
  const touchOrigin=useRef<{x:number;y:number}|null>(null);
  const data=result?.chapter===chapter?result.data:null;
@@ -59,14 +60,17 @@ export default function HudHudContinuousQuranReader(props:Props){
    positionedData.current=data;
    reported.current=null;
    expectedScroll.current=null;
+   lastScroll.current=box?.scrollTop??null;
   }
   if(!data||!box||!row||reported.current===narration.visibleKey)return;
   const desired=box.scrollTop+row.getBoundingClientRect().top-box.getBoundingClientRect().top-box.clientTop;
   const target=Math.max(0,Math.min(desired,box.scrollHeight-box.clientHeight));
   if(Math.abs(box.scrollTop-target)>=1){
-   expectedScroll.current=target;
    box.scrollTop=target;
+   // The browser may round the assigned offset; use the real value.
+   expectedScroll.current=box.scrollTop;
   }else expectedScroll.current=null;
+  lastScroll.current=box.scrollTop;
   reported.current=narration.visibleKey;
  },[data,narration.visibleKey]);
 
@@ -85,11 +89,12 @@ export default function HudHudContinuousQuranReader(props:Props){
  function scrolled(){
   const box=viewport.current;
   if(!box||!data)return;
-  if(expectedScroll.current!==null&&Math.abs(box.scrollTop-expectedScroll.current)<2){
-   expectedScroll.current=null;
-   return;
-  }
+  const actual=box.scrollTop;
+  const event=homeQuranScrollEvent(lastScroll.current,expectedScroll.current,actual);
+  if(!Number.isFinite(actual))return;
+  lastScroll.current=actual;
   expectedScroll.current=null;
+  if(event!=="browse")return;
   pauseForBrowse();
   const line=box.getBoundingClientRect().top+box.clientTop+1;
   const key=homeQuranVisibleKeyAt(data.verses.length,index=>{

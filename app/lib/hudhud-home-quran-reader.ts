@@ -53,3 +53,12 @@ export function homeQuranVisibleKeyAt(count:number,read:(index:number)=>{key:str
 export function isHomeQuranBrowseGesture(dx:number,dy:number,minimum=0):boolean{
  return Number.isFinite(dx)&&Number.isFinite(dy)&&Math.abs(dy)>Math.max(minimum,Math.abs(dx));
 }
+
+/** A scroll event can be delivered twice (e.g. after a programmatic verse jump).
+ * Only a changed, non-programmatic position is a manual browse. Do not pause
+ * newly started narration for an old/coalesced event at the same position. */
+export function homeQuranScrollEvent(previous:number|null,expected:number|null,actual:number):"unchanged"|"programmatic"|"browse"{
+ if(!Number.isFinite(actual))return "unchanged";
+ if(expected!==null&&Math.abs(actual-expected)<1)return "programmatic";
+ return previous===actual?"unchanged":"browse";
+}

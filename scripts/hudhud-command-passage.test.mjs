@@ -368,7 +368,7 @@ test("Explicit Arabic named surahs support both word orders without guessing ver
 
 
 // Continuous-reader boundary regression. All text below is synthetic, not scripture.
-import {parseHomeQuranChapter,homeQuranVisibleKey,homeQuranVisibleKeyAt,isHomeQuranBrowseGesture} from "../app/lib/hudhud-home-quran-reader.ts";
+import {parseHomeQuranChapter,homeQuranVisibleKey,homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,homeQuranScrollEvent} from "../app/lib/hudhud-home-quran-reader.ts";
 import {HUDHUD_CHAPTER_ATTRIBUTION as readerCredit} from "../app/lib/hudhud-quran-chapter.ts";
 test("Home continuous reader accepts complete ordered same-surah rows and rejects stale/mixed data",()=>{
  for(const [i,count] of QURAN_VERSE_COUNTS.entries()){
@@ -421,4 +421,19 @@ test("Quran reader separates vertical browsing from horizontal motion and zoom g
  assert.match(reader,/!event\.ctrlKey&&!event\.metaKey&&isHomeQuranBrowseGesture/);
  assert.match(reader,/event\.touches\.length===1\?event\.touches\[0\]:null/);
  assert.match(reader,/if\(event\.touches\.length!==1\)\{touchOrigin\.current=null;return\}/);
+});
+
+
+test("Quran programmatic jumps and duplicate scroll events do not pause new narration",()=>{
+ assert.equal(homeQuranScrollEvent(0,320,320),"programmatic");
+ assert.equal(homeQuranScrollEvent(320,null,320),"unchanged");
+ assert.equal(homeQuranScrollEvent(320,null,321),"browse");
+ assert.equal(homeQuranScrollEvent(321,null,320.5),"browse");
+ assert.equal(homeQuranScrollEvent(320,450,320),"unchanged");
+ assert.equal(homeQuranScrollEvent(320,450,450),"programmatic");
+ assert.equal(homeQuranScrollEvent(450,null,NaN),"unchanged");
+ const reader=read("app/search/HudHudContinuousQuranReader.tsx");
+ assert.match(reader,/expectedScroll\.current=box\.scrollTop/);
+ assert.match(reader,/lastScroll\.current=actual/);
+ assert.match(reader,/if\(event!=="browse"\)return;\s*pauseForBrowse\(\)/);
 });
