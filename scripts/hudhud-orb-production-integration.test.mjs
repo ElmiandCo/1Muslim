@@ -51,3 +51,23 @@ test("a photo-free Prophet or analytics scene never inherits the transparent idl
  assert.match(guard,/!quranAnalytics/);
  assert.match(home,/data-nano-transparent=\{techOrbOnly\?/);
 });
+
+test("the speaking orb stays round and inside both canvas edges through rotation",async()=>{
+ const {PerspectiveCamera,Vector3}=await import("three");
+ const {fitOrbCamera}=await import("../app/lib/hudhud-orb-camera.ts");
+ const camera=new PerspectiveCamera(39,1,.1,30);
+ camera.position.z=4.35;
+ camera.updateMatrixWorld();
+ for(const [width,height] of [[414,740],[320,800],[844,300],[400,400],[390,760]]){
+  fitOrbCamera(camera,width,height);
+  // Bound the .995 shell with room for voice scaling and vertical drift.
+  for(let angle=0;angle<Math.PI*2;angle+=Math.PI/90){
+   const radius=1.08*Math.cos(angle),z=1.08*Math.sin(angle);
+   const edge=new Vector3(radius,radius+.09,z).project(camera);
+   assert.ok(Math.max(Math.abs(edge.x),Math.abs(edge.y))<1,`clipped at ${width}x${height}`);
+  }
+  const rim=new Vector3(1,1,0).project(camera);
+  assert.ok(Math.abs(rim.x*width-rim.y*height)<1e-6);
+  assert.ok(Math.abs(rim.x*width/Math.min(width,height)-.65)<.01);
+ }
+});
