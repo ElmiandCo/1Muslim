@@ -1,0 +1,113 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createRequire} from "node:module";
+import {existsSync,mkdtempSync,readFileSync,writeFileSync,rmSync} from "node:fs";
+import {execFileSync} from "node:child_process";
+import {tmpdir} from "node:os";
+import {join,dirname} from "node:path";
+import {pathToFileURL} from "node:url";
+
+const chrome=["/usr/bin/google-chrome","/usr/bin/google-chrome-stable"].find(p=>existsSync(p));
+const require=createRequire(import.meta.url);
+const read=p=>readFileSync(new URL("../app/"+p,import.meta.url),"utf8");
+
+// Exercise the actual React reader, hook, layout and transport with a synthetic
+// chapter and a controllable speech device. No account, network or real voice.
+test("continuous Home reader in Chrome – guest and member, scroll, resume, rotate, close",
+ {skip:!chrome?"Chrome unavailable on this host":false},()=>{
+ const ts=require("typescript");
+ const modules={};
+ for(const [id,pkg] of [["react","react"],["react/jsx-runtime","react"],["react-dom","react-dom"],["react-dom/client","react-dom"],["scheduler","scheduler"]]){
+  const path=join(dirname(require.resolve(pkg+"/package.json")),"cjs",id.replace("/","-")+".production.js");
+  modules[id]=readFileSync(path,"utf8");
+ }
+ modules["next/link"]='module.exports="a";';
+ for(const file of ["lib/quran-verse-navigation.ts","lib/hudhud-quran-chapter.ts","lib/hudhud-home-quran-reader.ts",
+  "lib/hudhud-reader-transport.ts","search/useHudHudQuranRecitation.ts","search/useHomeQuranSession.ts",
+  "search/HudHudContinuousQuranReader.tsx"]){
+  modules[file.split("/").at(-1).split(".")[0]]=ts.transpileModule(read(file),{
+   fileName:file,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}
+  }).outputText;
+ }
+ const dir=mkdtempSync(join(tmpdir(),"chapter-browser-"));
+ try{
+  const file=join(dir,"reader.html");
+  const moduleMap=JSON.stringify(modules).replaceAll("<","\\u003c");
+  writeFileSync(file,`<!doctype html><meta charset="utf-8"><style>
+  ${read("search/search-hudhud-quran-reader.css")}
+  #root{height:310px;width:350px;position:relative}
+  </style><body><div id="root"></div><script>
+  const process={env:{NODE_ENV:"production"}},modules=${moduleMap},cache={};
+  function require(name){
+   const id=name[0]==="."?name.split("/").pop().split(".")[0]:name;
+   if(!modules[id])throw Error("unknown import "+id);
+   if(cache[id])return cache[id].exports;
+   const m=cache[id]={exports:{}};
+   new Function("module","exports","require","process",modules[id])(m,m.exports,require,process);
+   return m.exports;
+  }
+  function check(ok,why){if(!ok)throw Error(why)}
+  const wait=async f=>{for(let i=0;i<120;++i){if(f())return;await new Promise(r=>setTimeout(r,20))}throw Error("timeout "+f)};
+  (async()=>{
+   const R=require("react"),h=R.createElement,root=document.getElementById("root");
+   const reactRoot=require("react-dom/client").createRoot(root);
+   const Reader=require("HudHudContinuousQuranReader").default;
+   const session=require("useHomeQuranSession").useHomeQuranSession;
+   const translation=require("hudhud-quran-chapter").HUDHUD_CHAPTER_ATTRIBUTION;
+   let pending=[],api,closed=0,chapterRequests=0;
+   const voice={prime(){},play(text,start,events){
+    start();events.onBoundary(0);
+    return new Promise(resolve=>{pending.push({text,events,resolve});events.signal.addEventListener("abort",()=>resolve(false),{once:true})});
+   }};
+   window.fetch=async url=>{
+    if(url.startsWith("/api/quran-audio?"))return {ok:false};
+    check(url==="/api/hudhud/quran-chapter?chapter=114&translation=en.itani","edition");
+    chapterRequests++;
+    return {ok:true,json:async()=>({chapter:114,translation,verses:Array.from({length:6},(_,i)=>({
+     key:"114:"+(i+1),arabic:"synthetic ".repeat(4),english:"Example row "+(i+1)+".",source:"AlQuran Cloud",translation:translation.translator
+    }))})};
+   };
+   function Home({id}){
+    api=session("114:4",id,()=>voice,true,false,()=>{});
+    return h(Reader,{narration:api.frame.narration,sourceBoundary:api.frame.sourceBoundary,onChapter:api.receive,
+     canPlay:api.ready,muted:false,error:api.frame.error,onPlay:api.play,onPause:api.pause,onBrowse:api.browse,
+     onBrowseStart:api.pause,onOpenLibrary:api.pause,onClose:()=>{api.stop();closed++},onAcceptOverview:()=>{}});
+   }
+   for(const id of ["guest","member"]){
+    pending=[];api=null;
+    root.style.width="350px";root.style.height="310px";
+    reactRoot.render(h(Home,{id,key:id}));
+    await wait(()=>api?.ready&&root.querySelectorAll("article").length===6);
+    const view=root.querySelector('[role="region"]');
+    check(api.key==="114:4"&&view.scrollTop>0&&!pending.length,"wrong initial position or unsolicited speech");
+    const select=label=>root.querySelector('[aria-label="'+label+'"]');
+    select("Play HudHud narration").click();
+    await wait(()=>api.playing&&root.querySelector("mark"));
+    check(pending.length===1,"duplicate play");
+    root.style.width="565px";root.style.height="220px";
+    await new Promise(r=>setTimeout(r,80));
+    check(api.key==="114:4"&&api.playing&&!pending[0].events.signal.aborted,"resize stopped audio");
+    view.dispatchEvent(new WheelEvent("wheel",{deltaY:-100,bubbles:true}));
+    view.scrollTop=0;view.dispatchEvent(new Event("scroll",{bubbles:true}));
+    await wait(()=>api.key==="114:1"&&!api.playing);
+    check(pending[0].events.signal.aborted&&!root.querySelector("mark"),"stale speech or highlight");
+    select("Resume HudHud narration").click();
+    await wait(()=>pending.length===2&&api.key==="114:4");
+    check(pending[1].text.startsWith("Returning to surah")&&!root.querySelector("mark"),"recap");
+    pending[1].resolve(true);
+    await wait(()=>pending.length===3&&root.querySelector("mark"));
+    check(pending[2].text==="Example row 4.","wrong bookmark");
+    select("Close Qur’an presentation").click();
+    await wait(()=>pending[2].events.signal.aborted);
+   }
+   reactRoot.unmount();
+   check(chapterRequests===2&&closed===2,"session leaks");
+   document.body.textContent="READER_OK";
+  })().catch(e=>document.body.textContent=String(e)+" "+e.stack);
+  </script>`);
+  const output=execFileSync(chrome,["--headless","--disable-gpu","--disable-background-networking","--no-first-run",
+   "--user-data-dir="+dir+"/profile","--window-size=800,780","--virtual-time-budget=10000","--dump-dom",pathToFileURL(file).href],
+   {encoding:"utf8",stdio:["ignore","pipe","pipe"],maxBuffer:4000000,timeout:45000});
+  assert.equal(output.match(/<body>(.*?)<\/body>/s)?.[1]?.trim().slice(0,320),"READER_OK");
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});

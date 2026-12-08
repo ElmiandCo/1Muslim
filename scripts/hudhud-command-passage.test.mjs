@@ -105,7 +105,7 @@ test("Search Home never injects full article text into the 260-character spoken 
  assert.match(stack,/Read full answer/);
 });
 
-test("Qur’an Arabic stays in top media and exact source English is in the HudHud Command Center",()=>{
+test("Qur’an Arabic and source English are paired in a single continuous Home viewport",()=>{
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const layered=read("app/components/HudHudLayeredPresentation.tsx");
  const verseCard=read("app/components/HudHudVerseCard.tsx");
@@ -120,9 +120,11 @@ test("Qur’an Arabic stays in top media and exact source English is in the HudH
  assert.match(card,/data-quran-home-layout=\{requestedVerseKey\?"landing":"none"\}/);
  assert.match(card,/hasReply&&line&&!requestedVerseKey&&!directionMode&&<div className="shcStoryOverlay"/);
  assert.match(card,/data-quran-translation="bottom"/);
- assert.ok(card.includes("dockVerse.english.split(/(\\s+)/)"),"display source English word for word");
- assert.ok(card.includes("Translation: {dockVerse.translation}"),"credit original approved translation");
- assert.match(card,/encodeURIComponent\(dockVerse\.key\)/);
+ const reader=read("app/search/HudHudContinuousQuranReader.tsx");
+ assert.ok(reader.indexOf('sourceText("ar")')<reader.indexOf('sourceText("en")'));
+ assert.ok(reader.includes('language==="ar"?verse.arabic:verse.english'));
+ assert.ok(reader.includes("data.translation.credit"));
+ assert.match(reader,/encodeURIComponent\(narration\.visibleKey\)/);
  assert.match(css,/QURAN ARABIC TOP \/ VERIFIED ENGLISH HUDHUD DOCK/);
  assert.doesNotMatch(css,/data-quran-home-layout="split"/);
  assert.match(css,/\.hudVerseArabic\{/);
@@ -134,29 +136,29 @@ test("Qur’an Arabic stays in top media and exact source English is in the HudH
  assert.doesNotMatch(verseCard,/dangerouslySetInnerHTML|new Audio\(/);
 });
 
-test("ordinary idle Home keeps its imagery; only an explicitly referenced Qur’an verse gets Arabic above and source English beneath pricing",()=>{
+test("idle Home keeps imagery and only a verified chapter replaces it on an explicit reference",()=>{
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const api=read("app/api/hudhud/verse/route.ts");
  const css=read("app/search/search-hudhud-stable-presentation.css");
- assert.match(card,/const verseLookupKey=selectedVerse\?\.key\|\|requestedVerseKey;/);
- assert.match(card,/if\(!editorial\|\|allowCardDrag\|\|privateConversation\|\|!verseLookupKey\)/);
- assert.match(card,/setHomeVerse\(null\)/);
+ const reader=read("app/search/HudHudContinuousQuranReader.tsx");
+ const boundary=read("app/lib/hudhud-home-quran-reader.ts");
+ assert.ok(card.includes("useHomeQuranSession(requestedVerseKey,readerIdentity"));
+ assert.ok(card.includes("requestedVerseKey=editorial&&!allowCardDrag&&!privateConversation?"));
  assert.doesNotMatch(card,/idleVerseVisible|verseLookupKey=requestedVerseKey\|\|"25:1"/);
- assert.match(card,/fetch\("\/api\/hudhud\/verse\?key="\+encodeURIComponent\(verseLookupKey\)/);
- assert.match(card,/verse\?\.key!==verseLookupKey/);
- assert.match(card,/!verse\.arabic\?\.trim\(\)/);
- assert.match(card,/!verse\.english\?\.trim\(\)/);
- assert.match(card,/dockVerse=queryVerseVisible\?homeVerse:null/);
+ assert.ok(reader.includes('fetch("/api/hudhud/quran-chapter?chapter="+chapter'));
+ assert.ok(reader.includes('parseHomeQuranChapter(await response.json(),chapter)'));
+ assert.ok(reader.includes('HUDHUD_CHAPTER_ATTRIBUTION.edition'));
+ assert.ok(boundary.includes('!row.arabic.trim()')&&boundary.includes('!row.english.trim()'));
+ assert.ok(boundary.includes('row.key!==chapter+":"+(i+1)'));
  assert.match(card,/data-quran-home-layout=\{requestedVerseKey\?"landing":"none"\}/);
- assert.match(card,/requestedVerseKey&&verseLookupKey\?<div className="shcQuranLanding"/);
- assert.match(card,/data-quran-arabic="top"/);
- assert.match(card,/verseData=\{homeVerse\}/);
- assert.match(card,/featured arabicOnly/);
+ assert.ok(card.includes('requestedVerseKey&&verseLookupKey&&reader.frame?<div className="shcQuranLanding"'));
+ assert.ok(card.includes('<HudHudContinuousQuranReader key={readerIdentity}'));
+ assert.doesNotMatch(card,/HudHudVerseCard|\/api\/hudhud\/verse\?key=|verseSpokenChars/);
  assert.match(card,/!requestedVerseKey&&!hasReply&&!quickPersonActive&&!preparing/);
  assert.match(card,/idleMotionActive/);
  assert.match(card,/postStoryAdAt===null/);
- assert.match(card,/Translation: \{dockVerse\.translation\}/);
- assert.match(card,/dockVerse\.english\.split\(/);
+ assert.ok(reader.includes("data.translation.publisherUrl"));
+ assert.ok(reader.includes('data.verses.map((verse,i)=>'));
  assert.match(css,/ON-DEMAND QURAN VERSE LAYOUT/);
  assert.match(css,/data-quran-home-layout="landing"/);
  assert.match(css,/background:#fff/);
@@ -178,16 +180,17 @@ test("Qur'an verse requests use first-party verified text; no unrelated photo, m
  assert.equal(hudHudRequestedVerseKey("25:1"),null); // Never guess a standalone ratio is scripture.
  const card=read("app/search/SearchHudHudCardStack.tsx");
  assert.match(card,/requestedVerseKey=editorial&&!allowCardDrag&&!privateConversation/);
- assert.match(card,/verseLookupKey=selectedVerse\?\.key\|\|requestedVerseKey;/);
+ assert.ok(card.includes("const verseLookupKey=reader.key"));
  assert.match(card,/useHudHudTopicImages\(privateConversation\|\|requestedVerseKey\|\|directionMode\|\|noWebPhotos\?"private":question/); // Verified verse, direction and conversation visuals do not fetch unrelated topic photos.
  assert.match(card,/return requestedVerseKey\|\|hudHudConversationNeedsNoWebPhotos\(question\)\?\[\]/);
  assert.match(card,/hasReply&&line&&!requestedVerseKey&&!directionMode&&<div className="shcStoryOverlay"/); // Compass owns the stage while directions are shown.
  assert.match(card,/!requestedVerseKey&&imageUrl\?</);
- assert.match(card,/data-quran-source-status=\{verseSourceState\}/);
- assert.match(card,/verseSourceState==="unavailable"/);
- assert.match(card,/queryVerseVisible=Boolean\(verseLookupKey&&homeVerse\?\.key===verseLookupKey&&verseSourceState==="ready"/);
+ const reader=read("app/search/HudHudContinuousQuranReader.tsx");
+ assert.ok(reader.includes("Verified chapter text is unavailable."));
+ assert.ok(reader.includes('if(!parsed)throw Error("Incomplete chapter")'));
+ assert.ok(card.includes("queryVerseVisible=reader.ready&&!!verseLookupKey"));
  assert.match(card,/data-quran-home-layout=\{requestedVerseKey\?"landing"/);
- assert.match(card,/dockVerse=queryVerseVisible\?homeVerse/);
+ assert.ok(reader.includes("const data=result?.chapter===chapter?result.data:null"));
  assert.match(card,/data-quran-translation="bottom"/);
  assert.doesNotMatch(card,/apnews\.com|ebay\.com/);
  const css=read("app/search/search-hudhud-stable-presentation.css");
@@ -287,8 +290,9 @@ test("Qur'an closes locally on explicit Done or voice exit and restores the pric
   assert.equal(hudHudQuranCloseIntent(phrase),false,phrase);
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/search/search-hudhud-quran-layout.css");
- assert.match(card,/className="shcQuranDone"/);
- assert.match(card,/recitation\.stop\(\);onStopForReset\?\.\(\);onReset\?\.\(\)/);
+ assert.ok(read("app/search/HudHudContinuousQuranReader.tsx").includes('aria-label="Close Qur’an presentation"'));
+ assert.ok(card.includes("onClose={closeQuranReader}"));
+ assert.ok(card.includes("reader.stop();onStopForReset?.();onReset?.()"));
  assert.match(card,/data-quran-suppressed=\{requestedVerseKey\?"true":"false"\}/);
  assert.match(css,/grid-row:2!important/);
  assert.match(css,/grid-template-rows:minmax\(190px,1fr\) 0px!important/);
@@ -299,11 +303,14 @@ test("Qur'an closes locally on explicit Done or voice exit and restores the pric
  const guest=read("app/search/SearchGuestHudHudHome.tsx"),member=read("app/search/SearchMemberHome.tsx");
  assert.match(guest,/quranActive,/);assert.match(member,/quranReaderOpen&&hudHudQuranCloseIntent/);
 });
-test("both Quran play buttons control the same current verse and the player sits at the bottom of the white reader",()=>{
+test("Arabic recitation stays separate from English narration and both share the same selected ayah",()=>{
  const card=read("app/search/SearchHudHudCardStack.tsx"),controls=read("app/search/HudHudQuranPlayerControls.tsx");
  const audio=read("app/search/useHudHudQuranRecitation.ts"),css=read("app/search/search-hudhud-stable-presentation.css");
- assert.match(card,/useHudHudQuranRecitation\(verseLookupKey\)/);
- assert.match(card,/recitation\.stop\(\);onStopForReset\?\.\(\)/);
+ const session=read("app/search/useHomeQuranSession.ts");
+ assert.ok(session.includes("const key=frame?.narration.visibleKey??null"));
+ assert.ok(session.includes("useHudHudQuranRecitation(key)"));
+ assert.ok(session.includes("transport?.pause();")&&session.includes("arabic.toggle(stopStory)"));
+ assert.ok(card.includes("onPlay={reader.play}"));
  assert.match(card,/onClick=\{event=>\{event\.stopPropagation\(\);playQuranVerse\(\)\}\}/);
  assert.match(card,/<HudHudQuranPlayerControls verseKey=\{verseLookupKey\} ready=\{queryVerseVisible\} playing=\{recitation\.playing\} onPlay=\{playQuranVerse\}/);
  assert.match(controls,/aria-label="Previous verse"/);assert.match(controls,/aria-label="Next verse"/);
@@ -614,4 +621,82 @@ test("Actual audio character boundaries map only exact source segments, never re
  assert.deepEqual(homeQuranSourceHighlight(state,row,"en",match),["  first ","second"," third  "]);
  assert.equal(homeQuranSourceHighlight({...state,token:9},row,"en",match),null);
  assert.equal(homeQuranSourceHighlight({...state,phase:"paused"},row,"en",match),null);
+});
+
+import {createReaderTransport,sourceSentences} from "../app/lib/hudhud-reader-transport.ts";
+import "./hudhud-reader-browser.test.mjs";
+const chapterFixture=()=>({chapter:114,translation:readerCredit,verses:Array.from({length:6},(_,i)=>({
+ key:"114:"+(i+1),arabic:"synthetic",english:"  Sample "+(i+1)+".  Test again!",translation:readerCredit.translator,source:"AlQuran Cloud"
+}))});
+test("source playback is exact, starts on demand and ends on the last same-surah audio callback",async()=>{
+ const transitions=[],heard=[];
+ const transport=createReaderTransport("114:5",frame=>transitions.push(frame));
+ assert.equal(transitions.length,0);
+ assert.deepEqual(sourceSentences("  First.   Last?  ").map(p=>p.sourceStart),[2,11]);
+ const play=async(text,start)=>{heard.push(text);start();return true};
+ await transport.play(chapterFixture(),play);
+ assert.deepEqual(heard,["Sample 5.","Test again!","Sample 6.","Test again!"]);
+ assert.equal(transitions.at(-1).narration.phase,"completed");
+ assert.equal(transitions.at(-1).narration.visibleKey,"114:6");
+ assert.ok(transitions.every(frame=>frame.sourceBoundary===null),"cloud start alone is not a word boundary");
+ await transport.play(chapterFixture(),play);
+ assert.equal(transitions.at(-1).narration.phase,"overview-offer");
+ assert.equal(heard.length,4);
+});
+test("browsing aborts audio, stale callbacks cannot advance, resume recaps then restores the bookmarked sentence",async()=>{
+ let frame,release,stale,signal;
+ const t=createReaderTransport("114:6",f=>{frame=f});
+ const job=t.play(chapterFixture(),async(text,start,word,abort)=>{
+  start();
+  if(text==="Sample 6.")return true;
+  word(0);signal=abort;stale=word;
+  return new Promise(resolve=>{release=resolve});
+ });
+ await Promise.resolve();
+ assert.equal(frame.sourceBoundary.text,"Test");
+ assert.equal(frame.narration.sentence,1);
+ t.browse("114:3");
+ assert.equal(signal.aborted,true);
+ assert.equal(frame.narration.visibleKey,"114:3");
+ assert.equal(frame.narration.bookmarkKey,"114:6");
+ assert.equal(frame.sourceBoundary,null);
+ const before=frame;
+ stale(5);release(true);await job;
+ assert.equal(frame,before);
+ const heard=[];
+ await t.play(chapterFixture(),async(text,start,word)=>{
+  heard.push(text);start();word(0);
+  if(heard.length===1){assert.equal(frame.sourceBoundary,null);assert.ok(frame.narration.recap)}
+  return true;
+ });
+ assert.match(heard[0],/Returning to surah 114, verse 6.*Sample 6\./);
+ assert.deepEqual(heard.slice(1),["Test again!"]);
+ assert.equal(frame.narration.phase,"completed");
+});
+test("failed or unstarted audio cannot advance and switching sessions invalidates a pending read",async()=>{
+ let frame;
+ const t=createReaderTransport("114:5",f=>{frame=f});
+ await t.play(chapterFixture(),async()=>true);
+ assert.equal(frame.narration.phase,"paused");assert.equal(frame.error,true);
+ t.select("1:1");assert.equal(frame.narration.visibleKey,"114:5");
+ t.select("114:4");
+ let released;
+ const job=t.play(chapterFixture(),async(text,start)=>{start();return new Promise(r=>{released=r})});
+ t.cancel();
+ const prior=frame;released(true);await job;
+ assert.equal(frame,prior);
+});
+test("both real Home owners bind unique sessions, consented voice and fixed chapter controls",()=>{
+ for(const [path,identity] of [["SearchMemberHome","member-"],["SearchGuestHudHudHome","guest-"]]){
+  const home=read("app/search/"+path+".tsx");
+  assert.ok(home.includes('readerSession={"'+identity));
+  assert.ok(home.includes("readerVoice={()=>"));
+ }
+ const hook=read("app/search/useHomeQuranSession.ts");
+ assert.ok(hook.includes("player.play(text,start,{signal,onBoundary})"));
+ assert.ok(hook.includes("transport?.cancel()")&&hook.includes("document.hidden"));
+ assert.doesNotMatch(hook,/onProgress|allowNativeFallback|getUserMedia|speechSynthesis/);
+ const player=read("app/lib/hudhud-ai-voice-player.ts");
+ assert.ok(player.includes('addEventListener("abort",cancelTurn,{once:true})'));
+ assert.ok(player.includes('const cancelTurn=()=>{if(epoch===turn)stop()}'));
 });

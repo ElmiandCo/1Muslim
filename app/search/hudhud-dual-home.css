@@ -58,7 +58,8 @@ body:has(.hhPanes[data-full]){overflow:hidden}
 .hhPanes[data-focus-pane=top]>.shcRestoredCommandDock :is(.shcSpeechShelf,.shcVoiceHeading,.shcMessengerComposer,.shcCommandResizeHandle){display:none!important}
 .hhPanes[data-focus-pane=top] .shcVoiceFloat{padding:0!important}
 .hhPanes[data-focus-pane=top] .shcSpeechNow{justify-content:center!important}
-.hhPanes[data-focus-pane=bottom] .shcQuranPlayer{display:none!important}
+.hhPanes[data-focus-pane=top] .hhReaderDock .shcQuranPlayer{display:none!important}
+.hhPanes .hhChapter article p{transition:font-size .5s var(--ease)}
 .hhPanes[data-focus-pane=bottom] .shcQuranLanding{padding:0!important}
 .hhPanes[data-focus-pane=bottom] .shcQuranReadingBody{justify-content:flex-start!important}
 .hhPanes[data-focus-pane=bottom] .shcQuranLandingKicker{display:none!important}
@@ -155,11 +156,11 @@ body:has(.hhPanes[data-full]){overflow:hidden}
  .hhCaptionSky{
   position:absolute;grid-column:1;grid-row:3;inset:0;container-type:size;
   overflow:clip;pointer-events:none;z-index:5;user-select:none;
-  --departure:clamp(67px,15%,115px);
+  --departure:clamp(81px,17%,129px);
  }
  @media(orientation:portrait){
   .hhPanes:not([data-focus-pane])>.hhCaptionSky[data-through=true]{
-   grid-row:1/4;--departure:clamp(67px,7.5%,115px);
+   grid-row:1/4;--departure:clamp(81px,8.5%,129px);
   }
  }
  @media(orientation:landscape){.hhCaptionSky{grid-column:3;grid-row:1}}
@@ -188,4 +189,14 @@ body:has(.hhPanes[data-full]){overflow:hidden}
   .hhCaptionSky>.shcSpokenLine{position:relative;inset:auto;animation:none;will-change:auto}
  }
  @media(forced-colors:active){.hhCaptionSky>.shcSpokenLine{color:CanvasText}}
+}
+
+@layer homePanes {
+ /* Retain the original nodes, playback offset and caption animation clocks. */
+ .hhPanes[data-orb-mode=listening]{background:#fff!important}
+ .hhPanes[data-orb-mode=listening] > :is(.shcStableRoot,.hhCaptionSky),
+ .hhPanes[data-orb-mode=listening] > .shcRestoredCommandDock:not(:has(.shcIntentCanvas)){
+  visibility:hidden!important;opacity:0!important;pointer-events:none!important;
+ }
+ .hhPanes[data-orb-mode=listening] .hhCaptionSky>.shcSpokenLine{animation-play-state:paused}
 }

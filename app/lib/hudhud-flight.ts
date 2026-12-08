@@ -67,6 +67,7 @@ export class HudHudFlight{
   const h=this.hold;if(!h)return "cancel";
   this.move(s);this.hold=null;this.invalidate();
   if(!h.drag)return s.t-h.start.t<450?"tap":"hold";
+  this.handoff=null;this.opacity=1;
   const v=releaseVelocity(h.samples),speed=Math.hypot(v.x,v.y);
   if(speed>=320&&!space.reduce){
    this.v=v;this.coast=1+Math.min(1.45,(speed-320)/2200);this.recovery=0;
@@ -109,11 +110,63 @@ export class HudHudFlight{
    }
   }
  }
- step(dt:number,s:Space){
+ // The same integrator and hit target own both legs of the handoff. A
+ // deliberate drag takes control again without changing the audio bookmark.
+ private mode="free";
+ private handoff:{from:Point;r:number;time:number}|null=null;
+ opacity=1;
+ private present(dt:number,s:Space,mode:string){
+  if(mode!==this.mode){
+   this.mode=mode;
+   this.handoff=mode==="free"?null:{from:{...this.p},r:this.radius,time:0};
+   this.opacity=1;this.v=zero();this.coast=0;this.invalidate();
+  }
+  if(this.dragging)this.handoff=null;
+  const leg=this.handoff;
+  if(!leg||this.held){this.opacity=1;return false}
+  const large=mode==="listening",a=s.upper,b=s.visible;
+  const clip={left:Math.max(a.left,b.left),right:Math.min(a.right,b.right),
+   top:Math.max(a.top,b.top),bottom:Math.min(a.bottom,b.bottom)};
+  const area=clip.right-clip.left>70&&clip.bottom-clip.top>70?clip:b;
+  const span=Math.min(area.right-area.left,area.bottom-area.top);
+  const r=large?Math.min(104,span*.29):clamp(span*.08,22,32);
+  let dest=large?{x:(area.left+area.right)/2,y:(area.top+area.bottom)/2}:
+   {x:area.right-r-13,y:area.bottom-r-13};
+  if(!large){
+   // Slide along the edge when the preferred corner contains a control.
+   const candidates=[dest,...[1,2,3].flatMap(i=>[
+    {...dest,y:dest.y-i*r},{...dest,x:dest.x-i*r}])];
+   dest=candidates.find(p=>p.y>area.top+r&&p.x>area.left+r&&s.blocked.every(box=>clearance(p,box)>r+3))??dest;
+  }
+  leg.time+=Math.min(.1,dt);
+  const t=s.reduce?1:Math.min(1,leg.time/(large?.52:.67));
+  const ease=(u:number)=>u*u*(3-2*u);
+  const mix=(x:number,y:number,u:number)=>x+(y-x)*u;
+  if(t<.55){
+   const u=ease(t/.55);
+   this.p={x:mix(leg.from.x,large?area.left-leg.r:area.right+leg.r,u),
+    y:mix(leg.from.y,large?area.top+span*.25:dest.y,u)};
+   this.radius=mix(leg.r,r*.75,u);
+   this.opacity=clamp((.55-t)*7,0,1);
+  }else if(t<1){
+   const u=clamp((t-.6)/.4,0,1),rest=(1-u)**3;
+   this.opacity=Math.min(1,u*4);
+   this.p={x:dest.x+(large?-1:1)*rest*r*2,y:dest.y+rest*r};
+   this.radius=r*(1-rest*.25+(large?.14:0)*Math.sin(Math.PI*u));
+  }else{
+   const rate=s.reduce?1:1-Math.exp(-dt*12);
+   this.opacity=1;
+   this.p={x:mix(this.p.x,dest.x,rate),y:mix(this.p.y,dest.y,rate)};
+   this.radius=mix(this.radius,r*(1+.08*s.energy),rate);
+  }
+  return true;
+ }
+ step(dt:number,s:Space,mode="free"){
   if(s.w!==this.oldWidth||s.h!==this.oldHeight){
    this.p={x:this.p.x*s.w/this.oldWidth,y:this.p.y*s.h/this.oldHeight};
    this.oldWidth=s.w;this.oldHeight=s.h;this.invalidate();
   }
+  if(this.present(dt,s,mode))return;
   if(s.reduce){this.coast=0;this.v=zero()}
   if(this.elapsed>=this.nextPlan&&!this.held){
    this.plan(s);this.nextPlan=this.elapsed+.15;

@@ -1,4 +1,6 @@
 "use client";
+import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
+
 import {echoSegments} from "./hudhud-playback-echo";
 import {fusionIntent} from "./hudhud-fusion";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -139,6 +141,15 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
     if(!fresh||hudHudSoundsLikeOwnVoice(fresh,spoken.current))return;
     failures.current=0;
     const full=normalizeSpokenHudHudQuestion(hudHudVoiceMergeRestart(carried,fresh));
+    if(hudHudLiveColorCue(full)){
+     clearSubmit();pending=null;
+     if(finals.join(" ").trim()===raw){
+      consumed=raw;unfinishedVoice.current="";
+      setCaption(old=>({...old,visible:false}));
+      callbacks.current.onQuestion(full,"search");
+     }
+     return;
+    }
     unfinishedVoice.current=full;
     showCaption(full);
     // The same consented Web Speech result that paints user words yields
@@ -168,6 +179,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
     }
     // "Submit this" commits only an uncommitted review draft in memory.
     // It never replays a prior completed query or searches those words.
+    if(finals.join(" ").trim()!==raw){pending=null;return}
     const searchReview=hudHudVoiceSearchReview(full,pendingSearch.current,searchHabit.current);
     if(searchReview.kind!=="pass"){
      pending=null;
