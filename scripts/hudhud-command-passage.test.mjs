@@ -472,3 +472,15 @@ test("Continuous reader isolates word updates to the active memoized verse and k
  assert.match(reader,/ref=\{rowRef\}/);
  assert.match(reader,/aria-current=\{narration\?"true":undefined\}/);
 });
+
+
+test("Continuous reader fits the bounded Home pane and zooms text without scaling fixed controls",()=>{
+ const reader=read("app/search/HudHudContinuousQuranReader.tsx");
+ assert.ok(reader.includes('minHeight:0,height:"100%",maxHeight:"100%"'));
+ assert.ok(reader.includes('flex:"1 1 auto",minHeight:0,overflowY:"auto"'));
+ assert.ok(reader.includes('gridTemplateColumns:"minmax(0,1fr) auto minmax(0,1fr)"'));
+ assert.ok(reader.includes('fontSize:"calc(clamp(24px, 5vw, 34px) * var(--hh-zoom, 1))"'));
+ assert.ok(reader.includes('fontSize:"calc(16px * var(--hh-zoom, 1))"'));
+ assert.ok(reader.includes('minWidth:56,minHeight:56,fontSize:30'));
+ assert.ok(reader.indexOf('Loading verified chapter')<reader.indexOf('gridTemplateColumns:"minmax(0,1fr) auto minmax(0,1fr)"'));
+});

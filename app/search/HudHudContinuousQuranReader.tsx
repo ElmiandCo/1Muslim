@@ -36,8 +36,8 @@ const QuranVerseRow=memo(function QuranVerseRow({verse,last,narration,sourceBoun
  return <article ref={rowRef} aria-current={narration?"true":undefined}
   style={{boxSizing:"border-box",minHeight:last?"100%":undefined,borderBottom:!last?"1px solid color-mix(in srgb, currentColor 18%, transparent)":undefined,paddingBlock:"10px"}}>
   <div style={{fontSize:12,opacity:.72,textAlign:"center"}}>{verse.key}</div>
-  <p lang="ar" dir="rtl" style={{textAlign:"center",fontSize:"clamp(24px, 5vw, 34px)",lineHeight:1.85,whiteSpace:"pre-wrap",margin:"2px 0"}}>{sourceText("ar")}</p>
-  <p lang="en" dir="ltr" style={{textAlign:"center",fontSize:16,lineHeight:1.5,whiteSpace:"pre-wrap",margin:"2px 0"}}>{sourceText("en")}</p>
+  <p lang="ar" dir="rtl" style={{textAlign:"center",fontSize:"calc(clamp(24px, 5vw, 34px) * var(--hh-zoom, 1))",overflowWrap:"anywhere",lineHeight:1.85,whiteSpace:"pre-wrap",margin:"2px 0"}}>{sourceText("ar")}</p>
+  <p lang="en" dir="ltr" style={{textAlign:"center",fontSize:"calc(16px * var(--hh-zoom, 1))",overflowWrap:"anywhere",lineHeight:1.5,whiteSpace:"pre-wrap",margin:"2px 0"}}>{sourceText("en")}</p>
  </article>;
 });
 
@@ -136,8 +136,8 @@ export default function HudHudContinuousQuranReader(props:Props){
  if(!chapter)return null;
  const playing=narration.phase==="playing"||narration.phase==="starting";
  const control={background:"transparent",border:0,color:"inherit",cursor:"pointer",minWidth:44,minHeight:44} as const;
- return <section aria-label="Qur’an continuous reader" onClick={event=>event.stopPropagation()} style={{display:"flex",flexDirection:"column",gap:2,minWidth:0}}>
-  <header style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}>
+ return <section aria-label="Qur’an continuous reader" onClick={event=>event.stopPropagation()} style={{display:"flex",flexDirection:"column",gap:2,minWidth:0,minHeight:0,height:"100%",maxHeight:"100%",boxSizing:"border-box"}}>
+  <header style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexShrink:0}}>
    <span style={{fontSize:13}}>Surah {chapter} · Ayah {parseQuranVerseKey(narration.visibleKey)?.verse}</span>
    <button type="button" aria-label="Close Qur’an presentation" onClick={onClose} style={{...control,fontSize:18}}>×</button>
   </header>
@@ -148,19 +148,19 @@ export default function HudHudContinuousQuranReader(props:Props){
    onTouchMove={event=>{if(event.touches.length!==1){touchOrigin.current=null;return}const t=event.touches[0],origin=touchOrigin.current;if(t&&origin&&isHomeQuranBrowseGesture(t.clientX-origin.x,t.clientY-origin.y,4))beginBrowse()}}
    onTouchEnd={()=>{touchOrigin.current=null}} onTouchCancel={()=>{touchOrigin.current=null}}
    onKeyDown={event=>{if(["ArrowDown","ArrowUp","PageDown","PageUp","Home","End"," "].includes(event.key))beginBrowse()}}
-   style={{height:"clamp(180px, 42dvh, 400px)",overflowY:"auto",overscrollBehaviorY:"contain",overflowAnchor:"none",scrollBehavior:"auto",paddingInline:8}}>
+   style={{height:"clamp(180px, 42dvh, 400px)",flex:"1 1 auto",minHeight:0,overflowY:"auto",overscrollBehaviorY:"contain",overflowAnchor:"none",scrollBehavior:"auto",paddingInline:8}}>
    {data.verses.map((verse,i)=>{
     const active=narration.visibleKey===verse.key;
     return <QuranVerseRow key={verse.key} verse={verse} last={i===data.verses.length-1}
      narration={active?narration:null} sourceBoundary={active?(sourceBoundary??null):null} register={register}/>;
    })}
   </div>:failed?<div role="alert">Verified chapter text is unavailable. <button type="button" onClick={()=>setRetry(v=>v+1)}>Retry</button></div>:<div role="status">Loading verified chapter…</div>}
-  {data&&<small style={{fontSize:11,textAlign:"center"}}><a href={data.translation.publisherUrl} style={{color:"inherit"}}>{data.translation.credit}</a> · Arabic source: AlQuran Cloud</small>}
-  <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}>
-   <span style={{flex:1,fontSize:12}} aria-live="polite">{narration.phase==="paused"?"I can wait while you read.":narration.phase==="completed"?"Narration completed.":narration.phase==="overview-offer"?"Would you like a fresh overview?":""}</span>
+  {data&&<small style={{fontSize:11,textAlign:"center",flexShrink:0}}><a href={data.translation.publisherUrl} style={{color:"inherit"}}>{data.translation.credit}</a> · Arabic source: AlQuran Cloud</small>}
+  <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto minmax(0,1fr)",alignItems:"center",gap:8,flexShrink:0}}>
+   <span style={{minWidth:0,fontSize:12,overflowWrap:"anywhere"}} aria-live="polite">{narration.phase==="paused"?"I can wait while you read.":narration.phase==="completed"?"Narration completed.":narration.phase==="overview-offer"?"Would you like a fresh overview?":""}</span>
    {narration.phase==="overview-offer"?<button type="button" disabled={!data} onClick={onAcceptOverview} style={control}>Fresh overview</button>:
     <button type="button" disabled={!data&&!playing} aria-label={playing?"Pause HudHud narration":narration.phase==="paused"?"Resume HudHud narration":"Play HudHud narration"} onClick={playing?onPause:onPlay} style={{...control,minWidth:56,minHeight:56,fontSize:30,opacity:!data&&!playing?0.45:1}}>{playing?"Ⅱ":"▶"}</button>}
-   <div style={{flex:1,textAlign:"right"}}>
+   <div style={{minWidth:0,textAlign:"right"}}>
     <Link href={"/quran-library?verse="+encodeURIComponent(narration.visibleKey)} onClick={onOpenLibrary} aria-label="Open current verse in full Qur’an Library" style={{...control,display:"inline-flex",alignItems:"center",justifyContent:"center",fontSize:23,textDecoration:"none"}}>↗</Link>
    </div>
   </div>
