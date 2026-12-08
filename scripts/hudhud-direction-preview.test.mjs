@@ -25,27 +25,24 @@ test("unrelated conversation doesn't open a motion/location UI",()=>{
  assert.equal(hudHudDirectionScene("",""),null);
 });
 
-test("HudHud Qibla scene has no controls inside the top photo region",()=>{
+test("HudHud embeds a single tap-to-enable dial and leaves standalone Profile controls intact",()=>{
  const source=read("app/components/ProfileQiblaCompass.tsx");
  const stack=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/search/search-qibla-preview.css");
- // The embedded visual is a div rather than a disguised click-to-permit button.
- assert.match(source,/<div className="qcnCompass qcnCompassDisplay">\{compassVisual\}<\/div>/);
+ assert.match(source,/<button type="button" className="qcnCompass qcnCompassDisplay" onClick=\{startEmbedded\}/);
+ assert.match(source,/if\(embedded\)return;\s*locate\(\)/);
+ assert.match(source,/void activate\(\);\s*if\(!locationBusy\)locate\(\)/);
+ assert.match(source,/Tap the compass/);
  assert.match(source, /\{!embedded&&<button type="button" className="qcnInfo"/);
  assert.match(source, /\{!embedded&&<div className="qcnGuidance"/);
  assert.match(source, /\{!embedded&&<div className="qcnCockpit"/);
  assert.doesNotMatch(source, /qcnEmbeddedBearing/);
  // Profile's stand-alone Qibla tools must remain available there.
  assert.match(source, /\{!embedded&&<nav className="qcnControls"/);
- // Only the separate lower Search Home button row handles compass/location actions.
- assert.match(stack, /directionMode\?<nav className="shcTierChooser shcDirectionActions"/);
- for(const item of [">Location</button>",">Compass</button>",'className="shcDirectionAction shcDirectionHeading"'])
-   assert.ok(stack.includes(item),item);
- assert.doesNotMatch(stack,/Prayer times ↗<\/Link>/);
- assert.match(stack,/onHeadingUpdate=\{setLiveCompassHeading\}/);
- assert.match(stack,/Math.round\(liveCompassHeading\)\+"° "\+hudHudHeadingCardinal\(liveCompassHeading\)/);
+ assert.doesNotMatch(stack,/shcDirectionActions|1muslim:search-direction-action/);
+ assert.doesNotMatch(source,/1muslim:search-direction-action/);
+ assert.match(source,/embedded&&live\?turnLabel/);
  assert.match(source,/const bearing=useMemo\(\(\)=>coords\?bearingToKaaba\(coords.latitude,coords.longitude\):null,\[coords\]\)/);
- assert.match(source,/onHeadingUpdate\(value\)/);
  assert.match(source,/KAABA<\/text>/);
  assert.match(source,/\{!embedded&&<span className="qcnForward">YOUR PHONE<\/span>\}/);
  assert.match(css,/\.qcnEmbedded \.qcnCompassWrap\{/);
@@ -53,7 +50,8 @@ test("HudHud Qibla scene has no controls inside the top photo region",()=>{
  assert.match(css,/\.qcnEmbedded \.qcnCockpit,\s*\.qcnEmbedded \.qcnControls\{display:none!important\}/);
  assert.match(css,/grid-template-rows:auto auto minmax\(0,1fr\)/);
  assert.match(css,/\.qcnEmbedded \.qcnGuidance,/);
- assert.match(css,/\.shcDirectionHeading strong\{/);
+ assert.match(css,/qcnPrompt 3\.45s/);
+ assert.match(css,/13\.04%,71\.01%/);
 });
 
 test("HudHud knows and launches its real compass instead of denying it",async()=>{

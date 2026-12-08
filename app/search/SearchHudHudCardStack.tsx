@@ -1,5 +1,7 @@
 "use client";
 import {historicalImageEvidence,historicalTopic,homeFrameKey} from "../lib/hudhud-home-media";
+import HudHudLivingQuery from "./HudHudLivingQuery";
+import "./hudhud-living.css";
 import HudHudWelcomeCue from "./HudHudWelcomeCue";
 import {useHomeOrbTransport} from "../lib/use-hudhud-orb-presentation";
 
@@ -97,8 +99,6 @@ import "./hudhud-cinematic-speech-info.css";
 import "./hudhud-messenger-home.css";
 import "./search-qibla-preview.css";
 
-const hudHudHeadingCardinal=(degrees:number)=>
- ["N","NE","E","SE","S","SW","W","NW"][Math.round((((degrees%360)+360)%360)/45)%8];
 import "./search-hudhud-tight-photo-pricing.css";
 import "./search-hudhud-speech-shelf.css";
 import "./search-hudhud-idle-motion.css";
@@ -148,6 +148,8 @@ type Props={
   liveSecondWait?:boolean;
   /** Latest completed voice request (in memory for this visit only). */
   heardText?:string;
+  actionQuery?:string;
+  rawSpeech?:string;
   playbackPaused?:boolean;
   introText?:string;
   night?:boolean;
@@ -221,7 +223,7 @@ function sceneIllustration(text:string){
  * The idle Home must never force a default verse or start speech/recording.
  */
 export default function SearchHudHudCardStack({
- line=null,errorMessage="",freeLimitReached=false,voicePending=false,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",visualConfirmation="",visualConfirmationChar=-1,liveSecondWait=false,heardText="",playbackPaused=false,
+ line=null,errorMessage="",freeLimitReached=false,voicePending=false,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",visualConfirmation="",visualConfirmationChar=-1,liveSecondWait=false,heardText="",actionQuery="",rawSpeech="",playbackPaused=false,
  introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,enableWelcome,stopWelcome,onOrbListen,onMicOff,readerVoice,readerSession="",onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onColorSelected,onDescribeMedia,onIdlePhotoQuery,fusionPort,onCommandCenterTap,onMessengerSend,onMessengerMicrophone,onSpeakerToggle,speakerOn=true,quranAnalytics=false,quranAnalyticsUserId=null,quranAnalyticsExpanded=false,onQuranAnalyticsExpandedChange
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
@@ -390,7 +392,6 @@ export default function SearchHudHudCardStack({
  };
  useEffect(()=>{if(speaking||voicePending)reader.stop()},[speaking,voicePending,reader.stop]);
  const [selectedPlan,setSelectedPlan]=useState(0);
- const [liveCompassHeading,setLiveCompassHeading]=useState<number|null>(null);
  // Nothing is advertised until someone explicitly taps a membership tab.
  const [openedOffer,setOpenedOffer]=useState<number|null>(null);
  const [magnetTour,setMagnetTour]=useState(false);
@@ -725,7 +726,6 @@ export default function SearchHudHudCardStack({
   ?hudHudDirectionScene(question,line?.content||""):null;
  const prophetVisual=!requestedVerseKey&&!directionMode?
   hudHudProphetVisual(question,preparing?"":scene?.narration||"",storyboard?.activeChar??-1):null;
- useEffect(()=>{setLiveCompassHeading(null)},[directionMode]);
  // A direct request has one visible hero. A second independently animated
  // copy could hide it just as the speaker begins. Keep the layered director
  // for narrated stories, which still have multiple timed scenes.
@@ -861,7 +861,26 @@ export default function SearchHudHudCardStack({
  const recentBeatPhoto=sceneIndex>=0?
   scenePhotos.slice(0,sceneIndex+1).reverse().find(photo=>
    Boolean(photo&&beatSubject&&beatSubject.caption.test(photo.title)))||null:null;
- const currentPhoto=hasReply?(manualPhoto||(activeCue?matchedCuePhoto:
+ // Advance a plural request only through already vetted sources for this turn.
+ // A swipe, scene change or pause always supersedes the automatic selection.
+ const [tour,setTour]=useState({frame:"",index:0});
+ const rotating=line?.homeVisual==="photo"&&hasReply&&!preparing&&!privateConversation&&!activeCue&&
+  !manualPhoto&&!galleryPage&&!resetFading&&!requestedVerseKey&&!directionMode&&sourceImages.length>1&&
+  /\b(?:pictures|images|photos|gallery)\b/i.test(actionQuery||question);
+ const index=tour.frame===frameKey?tour.index:0;
+ useEffect(()=>{
+  if(!rotating||playbackPaused||index>=Math.min(4,sourceImages.length)-1||
+     matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  let timer=0;
+  const schedule=()=>{
+   clearTimeout(timer);
+   if(!document.hidden)timer=window.setTimeout(()=>setTour({frame:frameKey,index:index+1}),3600);
+  };
+  schedule();document.addEventListener("visibilitychange",schedule);
+  return()=>{clearTimeout(timer);document.removeEventListener("visibilitychange",schedule)};
+ },[frameKey,rotating,playbackPaused,index,sourceImages.length]);
+ const extraPhoto=rotating&&index>0?sourceImages[index]:null;
+ const currentPhoto=hasReply?(manualPhoto||extraPhoto||(activeCue?matchedCuePhoto:
   scenePhotos[sceneIndex]||recentBeatPhoto||(beatSubject||sceneIndex>0?null:sourceImages[0]))||null):null;
  const photoUrl=safeGalleryUrl(currentPhoto?.imageUrl)||safeGalleryUrl(currentPhoto?.thumbnailUrl);
  // One real motion query per public subject; an exact spoken cue wins over
@@ -1039,7 +1058,7 @@ export default function SearchHudHudCardStack({
  };
  const chartStep=useRef<((step:number)=>void)|null>(null);
  const dockedCommand=editorial&&!allowCardDrag;
- const dual=dockedCommand&&!directionMode&&gamePhase==="off";
+ const dual=dockedCommand&&gamePhase==="off";
  const panes=useHomePanes(dual,freeLimitReached,requestedVerseKey||question+"|"+sceneIndex);
  const [zoomedScene,setZoomedScene]=useState("");
  const zoomKey=verseLookupKey||prophetVisual?.id||imageUrl||"";
@@ -1607,7 +1626,7 @@ export default function SearchHudHudCardStack({
         <span className="shcInlineSpeechLabel" aria-hidden="true">You</span>
         {!(editorial&&commandCenter)&&<p dir="auto" aria-label={liveUserWordsText}>{markedWait&&!editorial?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:displayedUserWords.map((word,index)=><span className="shcMessengerWord shcUserTopWord" key={word.key} data-word-index={word.index} aria-hidden="true">{word.text}{index+1===displayedUserWords.length?"":" "}</span>)}</p>}
         {editorial&&commandCenter&&<HudHudUserIntentCanvas text={liveUserWordsText}
-         active={Boolean(interimWords)&&liveSpeechFresh}/>}
+         active={Boolean(interimWords)&&liveSpeechFresh} raw={rawSpeech}/>}
        </div>}
        {freeLimitReached&&<aside className="shcFreeLimitUpgrade" role="status" aria-live="polite"
          aria-label="HudHud free access completed">
@@ -1735,6 +1754,14 @@ export default function SearchHudHudCardStack({
 
  const techOrbVisible=editorial&&!directionMode&&!requestedVerseKey&&!prophetVisual&&!quranAnalytics&&
   gamePhase==="off"&&(!privateConversation||!!heldColorCue)&&!quickPersonActive&&postStoryAdAt===null;
+ const showOrb=dual&&techOrbVisible;
+ const [retainOrb,setRetainOrb]=useState(showOrb);
+ useLayoutEffect(()=>{
+  if(showOrb){setRetainOrb(true);return}
+  if(!retainOrb)return;
+  const timer=window.setTimeout(()=>setRetainOrb(false),2050);
+  return()=>clearTimeout(timer);
+ },[showOrb,retainOrb]);
  const techOrbOnly=techOrbVisible&&!heldColorCue&&(!hasReply||
   (!imageUrl&&!pillarCard&&!selectedGallery.length))&&!displayedPreview;
  const tiers=(<nav className="shcTierChooser"
@@ -1865,7 +1892,7 @@ export default function SearchHudHudCardStack({
     {allowCardDrag&&<button {...drag.gripProps("media")}><span aria-hidden="true">⠿</span></button>}
     <div className="shcPhotoFloat" data-prophet-active={prophetVisual?"true":"false"} data-nano-transparent={techOrbOnly?"true":"false"} data-idle-motion={idleMotionActive?"true":"false"} data-quran-analytics={quranAnalytics?"true":"false"}>
      {!quranAnalytics&&prophetVisual&&<HudHudProphetCalligraphy prophet={prophetVisual} speaking={speaking} voiceLevel={audioBands.peak}/>}
-     {quranAnalytics?<HudHudQuranAnalyticsSlideshow key={quranAnalyticsUserId||"guest"} stepRef={chartStep} userId={quranAnalyticsUserId} expanded={quranAnalyticsExpanded} onExpandedChange={onQuranAnalyticsExpandedChange}/>:directionMode?<ProfileQiblaCompass key={directionMode} embedded mode={directionMode} onHeadingUpdate={setLiveCompassHeading}/>:<>
+     {quranAnalytics?<HudHudQuranAnalyticsSlideshow key={quranAnalyticsUserId||"guest"} stepRef={chartStep} userId={quranAnalyticsUserId} expanded={quranAnalyticsExpanded} onExpandedChange={onQuranAnalyticsExpandedChange}/>:directionMode?<ProfileQiblaCompass key={directionMode} embedded mode={directionMode}/>:<>
       {speakerTapNotice&&<span key={speakerTapEpoch} className="shcTapConfirmation shcTapConfirmation--speaker" role="status" aria-label={speakerTapNotice}>
        <span className="shcTapConfirmationBadge"><HudHudTapStateIcon kind="speaker" enabled={speakerTapNotice==="Speaker on."}/></span>
       </span>}
@@ -1906,9 +1933,9 @@ export default function SearchHudHudCardStack({
          if(hasReply)homePhotoReady(imageUrl);
         }}
         onError={()=>failHomePhoto(imageUrl)}/>
-       {resetFading&&<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}
+       {night&&resetFading&&<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}
         alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}</>:
-      resetFading?<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}
+      night&&resetFading?<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}
        alt="" aria-hidden="true" referrerPolicy="no-referrer"/>:
       hasReply||preparing||question.trim()||privateConversation?<div className="shcPhotoFallback shcSourceUnavailable" role="group"
        aria-label={pillarCard?"HudHud educational title card":"HudHud animated orb until a verified image is available"}>
@@ -1984,13 +2011,7 @@ export default function SearchHudHudCardStack({
     </div>
    </div>}
    {!dockedCommand&&!quranAnalytics&&voiceCard}
-   {!isAnswerMode&&(directionMode?<nav className="shcTierChooser shcDirectionActions" aria-label="Direction navigation actions">
-    <button type="button" className="shcDirectionAction" onClick={()=>window.dispatchEvent(new CustomEvent("1muslim:search-direction-action",{detail:"location"}))}><span aria-hidden="true">⌖</span>Location</button>
-    <button type="button" className="shcDirectionAction" onClick={()=>window.dispatchEvent(new CustomEvent("1muslim:search-direction-action",{detail:"compass"}))}><span aria-hidden="true">↻</span>Compass</button>
-    <output className="shcDirectionAction shcDirectionHeading" aria-label="Live true north phone heading">
-     <strong>{liveCompassHeading===null?"—":Math.round(liveCompassHeading)+"° "+hudHudHeadingCardinal(liveCompassHeading)}</strong>
-    </output>
-   </nav>:!dockedCommand?tiers:null)}
+   {!isAnswerMode&&!directionMode&&!dockedCommand&&tiers}
    {gamePhase!=="off"&&<div className="shcCurrentGameControls"><HudHudGameControls onExit={exitRequestedGame}/></div>}
    {gameTrialPrompt&&gamePhase==="off"&&<button type="button" className="shcGameTrialHear"
     onClick={hearGameInvitation} aria-label="Tap to hear HudHud after your one-minute adventure preview">
@@ -2038,8 +2059,10 @@ export default function SearchHudHudCardStack({
  {floatSpeech&&<div ref={captionBox} className="hhCaptionSky" aria-hidden="true" data-paused={playbackPaused?"true":"false"}>
    {Array.from(phrases,([id,item])=><HudHudSpokenLine key={id} line={item.phrase}/>)}
  </div>}
- {dual&&!quranAnalytics&&techOrbVisible&&<>
-      <button type="button" className="hhOrbHandle"
+ {dual&&preparing&&!suspended&&!directionMode&&!privateConversation&&!requestedVerseKey&&!quranAnalytics&&
+  !freeLimitReached&&!liveTranscript.trim()&&actionQuery&&<HudHudLivingQuery query={actionQuery} raw={rawSpeech}/>}
+ {(showOrb||retainOrb)&&<>
+      <button type="button" className="hhOrbHandle" disabled={!showOrb}
        aria-label={suspended?"Restore presentation":orb.mode==="docked"?"Pause presentation and listen":"HudHud. Dock during presentation or listen when idle. Drag to place or flick to throw."}
        onClick={event=>{
         event.stopPropagation();
@@ -2047,7 +2070,7 @@ export default function SearchHudHudCardStack({
         if(suspended||hasReply||heldColorCue||speaking||preparing||storyboard?.playing||playbackPaused){orb.tap();return}
         togglePanelMicrophone(true);
        }}/>
-      <div className="hhFlight" aria-hidden="true"><div className="shcNanoIdleLayer" data-has-reply={hasReply?"true":"false"} data-nano-transparent={techOrbOnly?"true":"false"}
+      <div className="hhFlight" data-exiting={!showOrb} aria-hidden="true"><div className="shcNanoIdleLayer" data-has-reply={hasReply?"true":"false"} data-nano-transparent={techOrbOnly?"true":"false"}
        data-orb-only={techOrbOnly?"true":"false"}
        data-narrating={speaking?"true":"false"} data-mic-bounce={micBounce?"true":"false"} style={{backgroundColor:"transparent"}}>
        <HudHudNanoOrb listening={listening} userSpeaking={Boolean(liveTranscript.trim())}

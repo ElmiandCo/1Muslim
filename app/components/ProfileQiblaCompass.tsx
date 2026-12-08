@@ -23,7 +23,8 @@ type SensorEvent=DeviceOrientationEvent&{webkitCompassHeading?:number;webkitComp
 type PermissionEvent=typeof DeviceOrientationEvent&{requestPermission?:(absolute?:boolean)=>Promise<"granted"|"denied">};
 type GeoCoords={latitude:number;longitude:number;accuracy:number};
 
-export default function ProfileQiblaCompass({motionPermission=null,embedded=false,mode="qibla",onHeadingUpdate}:{motionPermission?:boolean|null;embedded?:boolean;mode?:"qibla"|"compass";onHeadingUpdate?:(heading:number|null)=>void}){
+export default function ProfileQiblaCompass({motionPermission=null,embedded=false,mode="qibla",onActivate}:{motionPermission?:boolean|null;embedded?:boolean;mode?:"qibla"|"compass";onActivate?:()=>void}){
+ const [tapped,setTapped]=useState(false);
  const [coords,setCoords]=useState<GeoCoords|null>(null);
  const [locationError,setLocationError]=useState("");
  const [locationBusy,setLocationBusy]=useState(false);
@@ -38,8 +39,6 @@ export default function ProfileQiblaCompass({motionPermission=null,embedded=fals
  const previousHeading=useRef<number|null>(null);
  const lastSensorTick=useRef(0);
  const lastPaint=useRef(0);
- const headingPublished=useRef<number|null>(null);
- const lastHeadingPublishAt=useRef(0);
 
  // Keep a true-north Kaaba marker in BOTH the generic compass and Qibla modes.
  // The destination marker is never a hardcoded angle; it uses live geolocation.
@@ -73,19 +72,6 @@ export default function ProfileQiblaCompass({motionPermission=null,embedded=fals
  const sector=kaabaAngle===null?null:[point(kaabaAngle-8,108),point(kaabaAngle+8,108)];
  const turnLabel=mode==="compass"?(trueHeading===null?"Enable compass for live directions":`Facing ${Math.round(trueHeading)}° ${compassPoint(trueHeading)}`):turn===null?live?"Calibrating north reference":"Enable compass for live guidance":aligned?"Aligned toward Qibla":approximate?"Nearly aligned":turn>0?`Turn ~${Math.round(turn)}° clockwise`:`Turn ~${Math.round(-turn)}° counterclockwise`;
  const locationHint=coords?.accuracy!==undefined?coords.accuracy>=1500?`Location is approximate (±${Math.round(coords.accuracy/1000)} km).`:`Location accuracy ±${Math.round(coords.accuracy)} m`:"";
- // The heading tile lives BELOW HudHud's media stage and follows the same
- // sensor-derived true-north value as the compass dial. Never invent a fallback.
- useEffect(()=>{
-  if(!embedded||!onHeadingUpdate)return;
-  // Keep the animated SVG smooth while updating the large HudHud Home only
-  // about five times per second. Never lag when permissions drop or reconnect.
-  const value=trueHeading===null?null:Math.round(trueHeading)%360;
-  const now=Date.now();
-  if(value===headingPublished.current)return;
-  if(value!==null&&now-lastHeadingPublishAt.current<180)return;
-  headingPublished.current=value;lastHeadingPublishAt.current=now;
-  onHeadingUpdate(value);
- },[embedded,trueHeading,onHeadingUpdate]);
 
  const locate=()=>{
   if(!navigator.geolocation){setLocationError("Your browser does not support location. Enable location services to calculate Qibla.");return}
@@ -117,6 +103,7 @@ export default function ProfileQiblaCompass({motionPermission=null,embedded=fals
  };
 
  useEffect(()=>{
+  if(embedded)return;
   locate();
   const ctor=window.DeviceOrientationEvent as PermissionEvent|undefined;
   if(typeof ctor?.requestPermission!=="function")void activate();
@@ -124,6 +111,7 @@ export default function ProfileQiblaCompass({motionPermission=null,embedded=fals
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
  useEffect(()=>{
+  if(embedded)return;
   if(motionPermission===true)void activate();
   if(motionPermission===false){setSensorActive(false);setSensorWaiting(false);setSensorError("Motion access was denied. Tap Start compass to try again.")}
  // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -178,21 +166,13 @@ export default function ProfileQiblaCompass({motionPermission=null,embedded=fals
    window.removeEventListener("deviceorientation",onHeading,true);
   };
  },[session]);
- // Search Home hosts the compass in its existing image stage while providing
- // the three navigation actions in the original pricing-button slot.
- useEffect(()=>{
-  if(!embedded)return;
-  const action=(event:Event)=>{
-   const command=(event as CustomEvent<string>).detail;
-   if(command==="location")locate();
-   if(command==="compass")void activate();
-  };
-  window.addEventListener("1muslim:search-direction-action",action);
-  return()=>window.removeEventListener("1muslim:search-direction-action",action);
- });
- 
- // The compact HudHud stage is purely visual: tapping the dial cannot
- // request permissions or act like a hidden fourth button.
+ const startEmbedded=()=>{
+  // Call in the tap's synchronous stack for iOS. Keep denial and retry local.
+  setTapped(true);
+  void activate();
+  if(!locationBusy)locate();
+  onActivate?.();
+ };
  const compassVisual=<>
      <svg className="qcnDial" viewBox="0 0 320 320" role="img" aria-label={bearing===null?"Compass dial; allow location to show the Kaaba marker":`Compass dial with Kaaba at ${Math.round(bearing)} degrees from true north and a fixed forward pointer`}>
       <defs>
@@ -250,11 +230,15 @@ export default function ProfileQiblaCompass({motionPermission=null,embedded=fals
    </div>
    <div className="qcnStatusRow">
     <span className={"qcnLivePill"+(live?" is-live":"")}><i aria-hidden="true"/>{live?(declination!==null?"TRUE NORTH · LIVE":"MAGNETIC · LIVE"):sensorWaiting?"CONNECTING":"NORTH REFERENCE"}</span>
-    <span className="qcnLocationPill" title={locationHint}>{coords?"⌖ Device location":"⌖ Location needed"}</span>
+    <span className="qcnLocationPill" title={locationHint}>{embedded&&live?turnLabel:coords?"⌖ Device location":embedded?"Uses motion and location":"⌖ Location needed"}</span>
    </div>
    <div className="qcnCompassWrap">
     {embedded?
-     <div className="qcnCompass qcnCompassDisplay">{compassVisual}</div>:
+     <button type="button" className="qcnCompass qcnCompassDisplay" onClick={startEmbedded}
+       aria-label="Tap the compass to activate or recalibrate with motion and location access">
+      {compassVisual}
+      {!tapped&&<span className="qcnTapPrompt" aria-hidden="true">Tap the compass</span>}
+     </button>:
      <button type="button" className="qcnCompass" onClick={()=>void activate()}
       aria-label={mode==="compass"?"Tap to activate or recalibrate the orientation compass":bearing===null?"Update your location for Qibla navigation":`Qibla bearing ${Math.round(bearing)} degrees from true north. Tap to activate or recalibrate compass.`}>
        {compassVisual}
@@ -298,8 +282,8 @@ export default function ProfileQiblaCompass({motionPermission=null,embedded=fals
      </Link>
     </nav>}
    </div>}
-   {locationError&&<p className="qcnAlert" role="alert">{locationError}</p>}
-   {sensorError&&<p className="qcnAlert" role="status">{sensorError}</p>}
+   {locationError&&<p className="qcnAlert" role="alert">{embedded?locationError.replace("select Update location","tap the compass"):locationError}</p>}
+   {sensorError&&<p className="qcnAlert" role="status">{embedded?sensorError.replace("Start compass","the compass"):sensorError}</p>}
    {!embedded&&detailsOpen&&<div className="qcnDetails">
     <strong>{mode==="qibla"?"About Qibla direction accuracy":"About compass accuracy"}</strong>
     <p>The Qibla bearing follows the great-circle route from the browser-reported location to the Kaaba. WMM2025 converts magnetic device heading to true north using magnetic declination for your current location and date. Hardware interference, permission and sensor calibration can still affect alignment accuracy.</p>

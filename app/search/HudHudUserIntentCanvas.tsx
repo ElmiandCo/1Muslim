@@ -1,17 +1,19 @@
 "use client";
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties} from "react";
+import {WordChange} from "./HudHudLivingQuery";
 import {useCaptionRows} from "./useCaptionRows";
 import {hudHudVoiceIntentPlan} from "../lib/hudhud-user-intent-typography.mjs";
 import {
  hudHudEditorialRows,hudHudEditorialTempo,hudHudEditorialFadeMs
 } from "../lib/hudhud-editorial-speech-layout.mjs";
 
-type Props={text:string;active:boolean};
+type Props={text:string;active:boolean;raw?:string};
 const visibleWordCount=(value:string)=>value.trim().split(/\s+/u).filter(Boolean).length;
 const plain=(value:string)=>value.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,"");
 const quietMotion=()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export default function HudHudUserIntentCanvas({text,active}:Props){
+export default function HudHudUserIntentCanvas({text,active,raw=""}:Props){
+ const wake=raw.match(/^(?:(?:hey|hello|okay|ok)[,\s]+)?(?:head[ -]head|hood[ -]hood|heart)\b/i)?.[0];
  const plan=useMemo(()=>hudHudVoiceIntentPlan(text),[text]);
  const canvasRef=useRef<HTMLElement|null>(null);
 
@@ -94,7 +96,8 @@ export default function HudHudUserIntentCanvas({text,active}:Props){
        data-long={value.length>=13?"true":"false"}
        data-italic={hero&&rowIndex%2===1?"true":"false"}
        ref={node=>{if(node)wordNodes.current.set(word.id,node);else wordNodes.current.delete(word.id)}}>
-       {word.text}{index+1<row.words.length?" ":""}
+       {wake&&rowIndex===0&&index===0&&/^hudhud$/i.test(value)?
+        <WordChange from={wake} to={word.text}/>:word.text}{index+1<row.words.length?" ":""}
       </span>;
      })}
     </div>;

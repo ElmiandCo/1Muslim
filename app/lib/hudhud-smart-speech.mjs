@@ -1,3 +1,4 @@
+import {latestSpokenTopic} from "./hudhud-living-query.ts";
 import {hudHudVoiceApplySelectiveEdit} from "./hudhud-user-intent-typography.mjs";
 import {planHudHudConversationalIntent} from "./hudhud-conversational-intent.mjs";
 /** HudHud's LOCAL, provisional voice-intent planner.
@@ -42,7 +43,7 @@ function compactTopic(value){
  */
 const explicitVoiceCorrection=/(?:^|[\s,;.!?])(?:actually|no\s+wait|wait\s+no|i\s+mean|instead|on\s+second\s+thought)[\s,:;.!?]+(?=(?:i\s+(?:wanna|want\s+to|would\s+like\s+to|need\s+to)\s+(?:see|find|know|learn|look\s+at)|show\s+me|find\s+me|search\s+for|tell\s+me|photos?\s+of|pictures?\s+of|images?\s+of|(?:can|could|would)\s+(?:you|we)\s+(?:see|view|have|show)(?:\s+me)?)\b)/gi;
 function hudHudLatestVoiceIntent(raw){
- const original=hudHudVoiceApplySelectiveEdit(raw).replace(/\s+/gu," ").trim().slice(0,1800);
+ const original=latestSpokenTopic(hudHudVoiceApplySelectiveEdit(raw).slice(0,1800));
  if(!original)return "";
  const matches=[...original.matchAll(explicitVoiceCorrection)];
  const last=matches.at(-1);

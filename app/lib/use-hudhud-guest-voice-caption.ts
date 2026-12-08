@@ -1,4 +1,6 @@
 "use client";
+import {correctWakeWord,wakeConfidence} from "../lib/hudhud-living-query";
+import {hudHudLatestVoiceIntent as finalIntent} from "../lib/hudhud-smart-speech.mjs";
 import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
 
 import {echoSegments} from "./hudhud-playback-echo";
@@ -19,7 +21,7 @@ import {hudHudGuestCleanCaption} from "./hudhud-guest-voice-caption";
 import {hudHudChoiceReply} from "./hudhud-offered-followup.mjs";
 import {hudHudVisualConfirmationProposal,hudHudVisualConfirmationFollowup,type HudHudPendingVisual} from "./hudhud-visual-confirmation";
 
-type SpeechResult={isFinal:boolean;0:{transcript:string}};
+type SpeechResult={isFinal:boolean;0:{transcript:string;confidence?:number}};
 type SpeechEvent={results:ArrayLike<SpeechResult>};
 type Recognizer={
  lang:string;continuous:boolean;interimResults:boolean;
@@ -62,6 +64,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
  // transcript, audio, or a guest identity to browser storage.
  const pendingSearch=useRef("");
  const searchHabit=useRef({confirmations:0,declines:0});
+ const rawTranscript=useRef("");
  const unfinishedVoice=useRef("");
  const lastQuiet=useRef<{text:string;at:number}>({text:"",at:0});
  const hide=useRef<ReturnType<typeof setTimeout>|null>(null);
@@ -112,6 +115,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
    };
    let consumed="";
    const carried=unfinishedVoice.current;
+   const rawCarry=carried?rawTranscript.current:"";
    let dispatchedAt=0;
    let pending:{snapshot:string;query:string;topic:string;kind:"search"|"chat"}|null=null;
    const flush=()=>{
@@ -126,10 +130,12 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
    const isEcho=echoSegments();
    rec.onresult=event=>{
     if(!wanted.current||recognizer.current!==rec||document.hidden)return;
+    const segments:{text:string;confidence?:number}[]=[];
     const parts:string[]=[],finals:string[]=[];
     for(let i=0;i<event.results.length;i++){
      const part=event.results[i]?.[0]?.transcript?.trim();
      if(!part||isEcho(i,part,event.results[i].isFinal))continue;
+     segments.push({text:event.results[i][0].transcript,confidence:event.results[i][0].confidence});
      parts.push(part);
      if(event.results[i].isFinal)finals.push(part);
     }
@@ -138,10 +144,12 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
     // Web Speech sends a CUMULATIVE result list. Keep the same recognizer
     // alive across questions while ignoring already submitted segments.
     if(consumed&&raw===consumed)return;
-    const fresh=raw.startsWith(consumed)?raw.slice(consumed.length).trim():raw;
-    if(!fresh||hudHudSoundsLikeOwnVoice(fresh,spoken.current))return;
+    const heard=raw.startsWith(consumed)?raw.slice(consumed.length).trim():raw;
+    if(!heard||hudHudSoundsLikeOwnVoice(heard,spoken.current))return;
     failures.current=0;
-    const full=normalizeSpokenHudHudQuestion(hudHudVoiceMergeRestart(carried,fresh));
+    rawTranscript.current=hudHudVoiceMergeRestart(rawCarry,heard);
+    const fresh=finalIntent(correctWakeWord(heard,wakeConfidence(segments,heard)));
+    const full=normalizeSpokenHudHudQuestion(finalIntent(hudHudVoiceMergeRestart(carried,fresh)));
     if(hudHudLiveColorCue(full)){
      clearSubmit();pending=null;
      if(finals.join(" ").trim()===raw){
@@ -386,5 +394,5 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
    if(hide.current)clearTimeout(hide.current);
   };
  },[stopListening]);
- return {caption,active,available,status,toggle,ensureListening,stopListening,deferPermission,permissionResolved};
+ return {rawTranscript,caption,active,available,status,toggle,ensureListening,stopListening,deferPermission,permissionResolved};
 }

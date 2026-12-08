@@ -46,7 +46,7 @@ test("both Home owners keep mic permission separate, hold unfinished speech loca
  const read=file=>readFileSync(new URL("../app/"+file,import.meta.url),"utf8");
  const member=read("search/SearchMemberHome.tsx"),guest=read("search/SearchGuestHudHudHome.tsx");
  const card=read("search/SearchHudHudCardStack.tsx"),caption=read("lib/use-hudhud-guest-voice-caption.ts");
- assert.match(welcomeDemo,/One Muslim.*sky blue.*Tap.*stop.*Show me pictures/);
+ assert.match(welcomeDemo,/One Muslim.*game, Future City.*tap the compass.*stop.*Show me pictures/);
  for(const source of [member,guest]){
   assert.match(source,/enableWelcome=/);assert.match(source,/userSpeaking.current/);
  }

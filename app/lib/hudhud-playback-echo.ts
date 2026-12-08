@@ -18,6 +18,10 @@ export function makePlaybackGuard(now=()=>performance.now()){
  }
  function matches(heard:string){
   const words=normalize(heard);
+  // Check a leaked name against actual playback before allowing direct commands.
+  // An explicit "HudHud, stop" or a wake during unrelated output still works.
+  if(/^(?:hud ?hud|head head|hood hood)$/.test(words)&&recent.some(o=>
+    o.expires>now()&&/\bhud ?hud\b/.test(o.words)))return true;
   if(!words||direct.test(words))return false;
   return recent.some(o=>{
    if(o.expires<=now()||!o.words)return false;

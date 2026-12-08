@@ -1,4 +1,6 @@
 "use client";
+import {correctWakeWord,wakeConfidence} from "../lib/hudhud-living-query";
+import {hudHudLatestVoiceIntent as finalIntent} from "../lib/hudhud-smart-speech.mjs";
 import {useHudHudSpeechFloor} from "../lib/use-hudhud-speech-floor";
 import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
 
@@ -73,7 +75,7 @@ type Member={
  username:string|null;hide_1muslim_id:boolean|null;gender:string|null;
  avatar_gender:string|null;avatar_url:string|null;avatar_config:Record<string,unknown>|null;
 };
-type SpeechEvent={results:ArrayLike<{isFinal:boolean;0:{transcript:string}}>} ;
+type SpeechEvent={results:ArrayLike<{isFinal:boolean;0:{transcript:string;confidence?:number}}>} ;
 type Recognition={
  lang:string;interimResults:boolean;continuous:boolean;
  onresult:((event:SpeechEvent)=>void)|null;
@@ -266,6 +268,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const landingSilentUntil=useRef(Date.now()+4000);
  const landingVoiceInterrupted=useRef(false);
  // A browser recognition restart must not discard an unfinished long thought.
+ const rawTranscript=useRef("");
  const unfinishedVoice=useRef("");
  const lastVisitAt=useRef<number|null>(null);
  const [welcomeText,setWelcomeText]=useState("");
@@ -506,7 +509,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   speechActive.current=false;setSpeaking(false);setSpeechPending(false);setMicCooldown(false);
  };
  useEffect(()=>{
-  const interruptGreeting=()=>{
+  const interruptGreeting=(event:PointerEvent)=>{
+   if(event.target instanceof Element&&event.target.closest(".hhWelcomeDemo button"))return;
    if(!greetingGuard.current.active)return;
    landingVoiceInterrupted.current=true;
    stopAudio();
@@ -1106,6 +1110,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    let finalChunk=false;
    let spoken="",consumed="",pendingRecognizedDraft="";
    const carried=unfinishedVoice.current;
+   const rawCarry=carried?rawTranscript.current:"";
    const voiceStart=performance.now();let lastBackchannel=voiceStart;
    rec.lang=hudHudRecognitionLang();rec.interimResults=true;rec.continuous=true;
    // A queued Web Speech recognizer can silently stall on iPhone without
@@ -1127,11 +1132,15 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    rec.onspeechend=()=>{
     if(recognition.current===rec&&!greetingGuard.current.active)window.dispatchEvent(new Event("1muslim:hudhud:user-sound-end"));
    };
+   const rememberRecognized=()=>{
+    const raw=rawTranscript.current||spoken.trim();
+    rememberHeard(raw,"voice");
+   };
    const finishRecognized=()=>{
     const raw=normalizeSpokenHudHudQuestion(spoken.trim());
     if(!raw)return;
     if(fusionIntent(raw)||hudHudQuranAnalyticsIntent(raw)){
-     unfinishedVoice.current="";setLiveTranscript("");rememberHeard(raw,"voice");
+     unfinishedVoice.current="";setLiveTranscript("");rememberRecognized();
      liveVoiceSubmit.current(raw,"hudhud");return;
     }
    if(quranReaderOpen&&hudHudQuranCloseIntent(raw)){
@@ -1156,7 +1165,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      pendingVisualConfirmation.current=null;setVisualConfirmation("");setVisualConfirmationChar(-1);
      if(resolved.kind==="submit"){
       unfinishedVoice.current="";setLiveTranscript("");speechTranscribing.current=false;
-      rememberHeard(raw,"voice");setSearch(resolved.query);
+      rememberRecognized();setSearch(resolved.query);
       window.setTimeout(()=>liveVoiceSubmit.current(resolved.query,"hudhud",resolved.query),80);
       return;
      }
@@ -1179,7 +1188,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     if(review.kind==="confirm"){
      pendingSearchReview.current=review.query;unfinishedVoice.current="";
      setLiveTranscript("");speechTranscribing.current=false;
-     rememberHeard(raw,"voice");setSearch(review.query);
+     rememberRecognized();setSearch(review.query);
      showVisualConfirmation(hudHudSearchReviewPrompt(review.query));
      return;
     }
@@ -1189,7 +1198,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      pendingSearchReview.current="";unfinishedVoice.current="";
      setVisualConfirmation("");setVisualConfirmationChar(-1);
      setLiveTranscript("");speechTranscribing.current=false;
-     rememberHeard(raw,"voice");setSearch(hudHudVoiceLiveDraft(query));
+     rememberRecognized();setSearch(hudHudVoiceLiveDraft(query));
      triggerSubmitPulse();
      window.setTimeout(()=>liveVoiceSubmit.current(query,"hudhud"),80);
      return;
@@ -1202,7 +1211,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     // Interpret them from completed speech rather than a topic-only planner.
     if(pendingAssistantOffer.current&&hudHudChoiceReply(raw)){
      unfinishedVoice.current="";setLiveTranscript("");speechTranscribing.current=false;
-     rememberHeard(raw,"voice");setSearch("");triggerSubmitPulse();
+     rememberRecognized();setSearch("");triggerSubmitPulse();
      window.setTimeout(()=>liveVoiceSubmit.current(raw,"hudhud"),80);
      return;
     }
@@ -1210,7 +1219,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     if(proposed){
      pendingVisualConfirmation.current=proposed;
      unfinishedVoice.current="";setLiveTranscript("");speechTranscribing.current=false;
-     rememberHeard(raw,"voice");setSearch("");
+     rememberRecognized();setSearch("");
      showVisualConfirmation(proposed.prompt);
      return; // Wait for explicit Yes, no automatic image request.
     }
@@ -1237,7 +1246,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      decision.kind==="chat"?decision.query:
      route.kind==="search"||route.kind==="chat"?route.query:decision.query).trim();
     if(!question)return;
-    rememberHeard(raw,"voice");
+    rememberRecognized();
     // One concise search pill, while the entire user request goes to HudHud.
     const mode=smart.autoSubmit?(smart.kind==="chat"?"chat":"hudhud"):
      decision.kind==="chat"?"chat":"hudhud";
@@ -1273,24 +1282,28 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      nativeStarted=true;clearLaunchTimeout();
      setListening(true);setMicPermission("granted");setVoiceError("");
     }
+    const segments:{text:string;confidence?:number}[]=[];
     const parts:string[]=[];let allFinal=true;
     for(let i=0;i<event.results.length;i++){
      if(isEcho(i,event.results[i][0]?.transcript||"",event.results[i].isFinal))continue;
+     segments.push({text:event.results[i][0].transcript,confidence:event.results[i][0].confidence});
      parts.push(event.results[i][0]?.transcript||"");
      if(!event.results[i].isFinal)allFinal=false;
     }
     finalChunk=allFinal;
     const total=parts.join(" ").trim();
     if(!total||consumed===total)return;
-    const fresh=total.startsWith(consumed)?total.slice(consumed.length).trim():total;
-    if(!fresh)return;
-    if(suppressHudHudGreetingResult(greetingGuard.current,fresh)){
+    const heard=total.startsWith(consumed)?total.slice(consumed.length).trim():total;
+    if(!heard)return;
+    if(suppressHudHudGreetingResult(greetingGuard.current,heard)){
      consumed=total;spoken="";unfinishedVoice.current="";
      if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
      return;
     }
-    if(hudHudSoundsLikeOwnVoice(fresh,lastSpokenText.current||""))return;
-    spoken=normalizeSpokenHudHudQuestion(hudHudVoiceMergeRestart(carried,fresh));
+    if(hudHudSoundsLikeOwnVoice(heard,lastSpokenText.current||""))return;
+    rawTranscript.current=hudHudVoiceMergeRestart(rawCarry,heard);
+    const fresh=finalIntent(correctWakeWord(heard,wakeConfidence(segments,heard)));
+    spoken=normalizeSpokenHudHudQuestion(finalIntent(hudHudVoiceMergeRestart(carried,fresh)));
     if(hudHudLiveColorCue(spoken)){
      if(dictationSilence.current)clearTimeout(dictationSilence.current);
      if(!allFinal)return;
@@ -1482,6 +1495,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  };
  const bargeSession=useRef(false);
  const bargeInActive=useHudHudBargeIn({
+  rawTranscript,
   // Preserve one consented barge-in session across narrated scene boundaries.
   // Keep existing visible mic controls, tab-hide cleanup and explicit pause.
   enabled:micEnabledByTap.current&&autoMicEnabled&&!recognition.current&&micPermission==="granted"&&!paused&&!listening&&pageVisible&&
@@ -1509,7 +1523,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     window.dispatchEvent(new Event("1muslim:hudhud:voice-finish-presentation"));return;
    }
    if(handleLanguageSwitch(utterance||words))return;
-   rememberHeard(utterance||words,"interruption");setLiveTranscript("");
+   if(rawTranscript.current)rememberHeard(rawTranscript.current,"interruption");
+   else rememberHeard(utterance||words,"interruption");
+   setLiveTranscript("");
    if(fusionIntent(utterance||words)||hudHudQuranAnalyticsIntent(utterance||words)){
     runQuestion(utterance||words,"hudhud");return;
    }
@@ -1699,6 +1715,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      enableWelcome={!welcomeDeferred&&!welcomeActive&&!landingVoiceInterrupted.current&&(!voiceOn||audioIntroPhase!=="hidden"||voiceNeedsTap)?enableFirstVisitSound:undefined}
      stopWelcome={()=>{if(greetingGuard.current.active)stopAudio();setWelcomeActive(false)}}
      preparing={thinking} voicePending={speechPending} night={night} editorial forceCommandCenter introPermissionReady={micPermission!=="checking"||!autoMicEnabled}
+     actionQuery={request?.voiceContext||request?.query} rawSpeech={request?.voiceContext||liveTranscript?rawTranscript.current:""}
      question={request?.mode==="chat"?"":thinking&&cardReply?presentationQuestion:request?.query||""}
      readerSession={"member-"+(request?.token??0)} readerVoice={()=>voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer())}
      visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar} onOrbListen={()=>{
