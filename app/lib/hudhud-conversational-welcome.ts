@@ -11,7 +11,16 @@ export function hudHudElapsedWelcome(lastVisitAt:number|null,now=Date.now()):str
  if(days<45)return " Welcome back. It's been a few weeks.";
  return "";
 }
-export const welcomeDemo=" Welcome to One Muslim. I’m HudHud. Here’s our game, Future City. Fly between the towers and explore the skyways. Now, tap the compass for live directions. You can stop this tour at any time. To start your own, say, “Show me pictures of the moon,” or type what you’d like to explore.";
+type NetworkHints={saveData?:boolean;effectiveType?:string;downlink?:number};
+
+/** The spoken intro also works over a lightweight title if the game is skipped. */
+export function welcomeCanLoadGame(connection?:NetworkHints,reduceData=false,online=true){
+ if(!online||reduceData||connection?.saveData)return false;
+ if(/^(?:slow-2g|2g|3g)$/i.test(connection?.effectiveType||""))return false;
+ return connection?.downlink===undefined||connection.downlink>=1.5;
+}
+
+export const welcomeDemo=" Welcome to One Muslim. I’m HudHud. In our game, Future City, you can fly between the towers and explore the skyways. Now, tap the compass for live directions. You can stop this tour at any time. To start your own, say, “Show me pictures of the moon,” or type what you’d like to explore.";
 const WELCOMES=[
  " I'm HudHud. I'm learning to be more helpful. Challenge me with a question, or tell me what you'd like to explore.",
  " Good to see you! Ask me anything, or challenge me with a new perspective.",

@@ -6,6 +6,7 @@ import {hudHudVoiceLiveDraft,hudHudVoiceSettledPlan} from "../app/lib/hudhud-voi
 import {makePlaybackGuard} from "../app/lib/hudhud-playback-echo.ts";
 import {hudHudSpeechDecision} from "../app/lib/hudhud-speech-decision.ts";
 import {hudHudLiveColorCue} from "../app/lib/hudhud-live-color-intent.ts";
+import {welcomeCanLoadGame} from "../app/lib/hudhud-conversational-welcome.ts";
 import {HudHudFlight} from "../app/lib/hudhud-flight.ts";
 
 test("the last corrected action owns the draft, search, swatch and status",()=>{
@@ -93,6 +94,18 @@ test("flight visits a word without resting on it and returns to the photo pane",
  assert.ok(flight.radius<27);
  for(let i=0;i<230;i++)flight.step(1/60,space);
  assert.ok(flight.p.y<345);
+});
+
+test("a constrained connection keeps the title and independent compass deadline without importing the game",()=>{
+ assert.equal(welcomeCanLoadGame(),true);
+ assert.equal(welcomeCanLoadGame({effectiveType:"4g",downlink:12}),true);
+ for(const hints of [{saveData:true},{effectiveType:"2g"},{effectiveType:"slow-2g"},{effectiveType:"3g"},{downlink:.6}])
+  assert.equal(welcomeCanLoadGame(hints),false);
+ assert.equal(welcomeCanLoadGame(undefined,true),false);
+ assert.equal(welcomeCanLoadGame(undefined,false,false),false);
+ const cue=readFileSync(new URL("../app/search/HudHudWelcomeCue.tsx",import.meta.url),"utf8");
+ assert.match(cue,/if\(game\)timer=window\.setTimeout\(finish,3000\)[\s\S]*if\(!welcomeCanLoadGame[\s\S]*return cleanup;[\s\S]*void import/);
+ assert.match(cue,/!painted&&<strong>Future City/);
 });
 
 test("the welcome uses a timed live render without joining a lobby or requesting devices",()=>{
