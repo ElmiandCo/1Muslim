@@ -7,7 +7,7 @@ import {hudHudLiveColorCue} from "../app/lib/hudhud-live-color-intent.ts";
 import {imageQueryFromHudHud} from "../app/lib/hudhud-presentation.ts";
 import {homeReply,photoFailure} from "../app/lib/hudhud-home-reply.ts";
 import {decodeHomePhoto} from "../app/lib/hudhud-rendered-photo.ts";
-import {captureHomeReference,setHudHudVisibleScene,visiblePhotoFor,hudHudAnswerVisibleScene,waitForHomePhoto} from "../app/lib/hudhud-live-screen-context.ts";
+import {captureHomeReference,setHudHudVisibleScene,visiblePhotoFor,hudHudAnswerVisibleScene,trackHomePhotoWork,waitForHomePhoto} from "../app/lib/hudhud-live-screen-context.ts";
 import {soundEnergy,measuredOutput,followEnergy,progressAfter} from "../app/lib/hudhud-ribbon.ts";
 
 const question="Can you show me blue high heels?";
@@ -67,6 +67,29 @@ test("Home Lab • only the current visible turn can answer an image reference",
   assert.equal(visiblePhotoFor(turn),null);
   assert.equal(await waitForHomePhoto(next,()=>false),"cancelled");
  }finally{setHudHudVisibleScene("home",null)}
+});
+test("Home Lab • slow lookups and downloads survive the display grace period until visible, cancelled or exhausted",async()=>{
+ const previous=globalThis.document,turn={};
+ let pending=true,current=true;
+ const release=trackHomePhotoWork(turn,()=>pending);
+ try{
+  globalThis.document={hidden:false};
+  const delayed=waitForHomePhoto(turn,()=>current,0);
+  assert.equal(await waitForHomePhoto({},()=>true,0),"failed");
+  setHudHudVisibleScene("slow",scene,turn);
+  assert.equal(await delayed,"visible");
+  setHudHudVisibleScene("slow",null);
+  const exhausted=waitForHomePhoto(turn,()=>current,0);
+  pending=false;
+  assert.equal(await exhausted,"failed");
+  pending=true;
+  const stopped=waitForHomePhoto(turn,()=>current,0);
+  current=false;
+  assert.equal(await stopped,"cancelled");
+ }finally{
+  release();setHudHudVisibleScene("slow",null);
+  if(previous)globalThis.document=previous;else delete globalThis.document;
+ }
 });
 test("Home Lab • exhausted photo sources give a short truthful response",async()=>{
  const previous=globalThis.document;

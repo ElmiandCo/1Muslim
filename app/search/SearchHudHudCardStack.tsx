@@ -75,7 +75,7 @@ import {hudHudProvisionalVisualSubject} from "../lib/hudhud-voice-turn-coordinat
 import HudHudPhotoBrandOverlay from "../components/HudHudPhotoBrandOverlay";
 import {decodeHomePhoto,watchHomePhoto} from "../lib/hudhud-rendered-photo";
 import {hudHudHeelEvidence} from "../lib/hudhud-footwear-visuals";
-import {setHudHudVisibleScene,currentHudHudVisibleScene,isHudHudSceneQuestion} from "../lib/hudhud-live-screen-context";
+import {setHudHudVisibleScene,currentHudHudVisibleScene,isHudHudSceneQuestion,trackHomePhotoWork} from "../lib/hudhud-live-screen-context";
 import SearchLandingVideoIntro from "./SearchLandingVideoIntro";
 import {UnsplashPhotoCredit,trackUnsplashPhotoSelection} from "../components/UnsplashPhotoCredit";
 import {hudHudPillarCard} from "../lib/hudhud-pillar-card";
@@ -731,9 +731,10 @@ export default function SearchHudHudCardStack({
  // for narrated stories, which still have multiple timed scenes.
  const singleHero=line?.homeVisual==="photo"||line?.homeVisual==="reference"||line?.homeVisual==="unavailable";
  const noWebPhotos=isHudHudSceneQuestion(question)||line?.homeVisual==="reference"||line?.homeVisual==="unavailable"||hudHudConversationNeedsNoWebPhotos(question);
+ const topicSearching=useRef(false);
  const topicImages=useHudHudTopicImages(privateConversation||requestedVerseKey||directionMode||noWebPhotos?"private":question,
   privateConversation||requestedVerseKey||directionMode||noWebPhotos?"":line?.content||"",
-  Boolean(privateConversation||requestedVerseKey||directionMode||noWebPhotos)||hasMatchingPrimaryImage&&!hasSceneBeats&&!multiKeywordSpeech);
+  Boolean(privateConversation||requestedVerseKey||directionMode||noWebPhotos)||hasMatchingPrimaryImage&&!hasSceneBeats&&!multiKeywordSpeech,0,topicSearching);
  // Never keep showing an unrelated idle photo for "invention of computers".
  // Use the exact source-backed image from the already running topic search
  // as soon as it resolves, without waiting for the AI narration response.
@@ -983,12 +984,19 @@ export default function SearchHudHudCardStack({
    return urls.includes(url)?old:{turn:line,session:readerSession,urls:[...urls,url]};
   });
  };
+ const downloading=Boolean(imageUrl&&hasReply&&line?.homeVisual==="photo"&&
+  !(settledHomePhoto?.line===line&&settledHomePhoto.frameKey===frameKey&&settledHomePhoto.src===imageUrl));
+ useLayoutEffect(()=>{
+  if(line?.homeVisual!=="photo")return;
+  return trackHomePhotoWork(line,()=>topicSearching.current||downloading);
+ },[line,downloading]);
  useEffect(()=>{
-  if(!imageUrl||!hasReply||line?.homeVisual!=="photo"||sourceImages.length<2||
-   (settledHomePhoto?.line===line&&settledHomePhoto?.src===imageUrl))return;
-  const timer=window.setTimeout(()=>failHomePhoto(imageUrl),2200);
+  if(!downloading||!imageUrl)return;
+  // Rotate a stalled candidate quickly when an alternative exists. Give
+  // the last source its full network budget, including the decode step.
+  const timer=window.setTimeout(()=>failHomePhoto(imageUrl),sourceImages.length>1?2200:20000);
   return ()=>clearTimeout(timer);
- },[imageUrl,frameKey,line,sourceImages.length,settledHomePhoto]);
+ },[imageUrl,frameKey,line,sourceImages.length,downloading]);
  const lastPainted=paintedHomePhoto.current.line===line&&paintedHomePhoto.current.frameKey===frameKey?paintedHomePhoto.current.src:null;
  const previousPresentedUrl=hasReply&&imageUrl&&galleryPage===0?
   (imageUrl!==lastPainted?lastPainted:

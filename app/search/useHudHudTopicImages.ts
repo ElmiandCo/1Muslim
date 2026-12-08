@@ -78,7 +78,8 @@ export function prefetchHudHudTopicPhotos(publicSubject:string,signal?:AbortSign
  * Never transmits the full question or answer to image providers. Responses
  * start speaking immediately; photographs hydrate in as they are found.
  */
-export function useHudHudTopicImages(question:string,answer:string,hasVerifiedImages:boolean,minimumImageTarget=0):HudHudImage[]{
+export function useHudHudTopicImages(question:string,answer:string,hasVerifiedImages:boolean,minimumImageTarget=0,
+ pending?:{current:boolean}):HudHudImage[]{
  const decision=useMemo(()=>planHudHudMedia(question,answer),[question,answer]);
  const noWebPhotos=hudHudConversationNeedsNoWebPhotos(question);
  const blockedMedia=/\b(?:no\s+(?:images?|photos?|pictures?)|without\s+(?:images?|photos?|pictures?)|text[- ]only|don['’]?t\s+show\s+(?:images?|photos?|pictures?)|my|mine|our|ours|private|confidential|password|account\s+(?:number|details)|medical\s+records?|secret|ssn)\b|@/i.test(question);
@@ -134,6 +135,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  useEffect(()=>{
   if(!subjects.length){setData({key:"",images:[]});return}
   let active=true;
+  if(pending)pending.current=true;
   const controller=new AbortController();
   const results:HudHudImage[][]=subjects.map(()=>[]);
   const publish=()=>{
@@ -179,10 +181,12 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
     }
    }
   };
-  void Promise.all(Array.from({length:Math.min(3,subjects.length)},()=>worker()));
-  return()=>{active=false;controller.abort()};
+  void Promise.all(Array.from({length:Math.min(3,subjects.length)},()=>worker())).finally(()=>{
+   if(active&&pending)pending.current=false;
+  });
+  return()=>{active=false;if(pending)pending.current=false;controller.abort()};
  // Only a change to actual subject or the media budget triggers new searches.
- },[key]);
+ },[key,pending]);
  const searched=key&&data.key===key?data.images:[];
  const combined=[...curated,...shared,...searched];
  const seen=new Set<string>();

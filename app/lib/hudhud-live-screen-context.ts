@@ -18,13 +18,22 @@ export function currentHudHudVisibleScene():HudHudVisibleScene|null{
 export function visiblePhotoFor(turn:object){
  return visible?.turn===turn?currentHudHudVisibleScene():null;
 }
+// A source lookup, a download and a decode can each outlast the display
+// grace period. The owning stage bounds each operation and removes it on reset.
+const pendingPhotos=new WeakMap<object,()=>boolean>();
+export function trackHomePhotoWork(turn:object,pending:()=>boolean){
+ pendingPhotos.set(turn,pending);
+ return ()=>{if(pendingPhotos.get(turn)===pending)pendingPhotos.delete(turn)};
+}
 /** Wait only on an explicit picture request. Each distinct reply owns its
  * result, even if the next question and the provider URL are identical. */
-export async function waitForHomePhoto(turn:object,current:()=>boolean,timeoutMs=5500){
- const start=performance.now();
+export async function waitForHomePhoto(turn:object,current:()=>boolean,graceMs=1250){
+ let idleSince=performance.now();
  while(current()&&!document.hidden){
   if(visiblePhotoFor(turn))return "visible";
-  if(performance.now()-start>=timeoutMs)return "failed";
+  const now=performance.now();
+  if(pendingPhotos.get(turn)?.())idleSince=now;
+  else if(now-idleSince>=graceMs)return "failed";
   await new Promise(resolve=>setTimeout(resolve,50));
  }
  return "cancelled";
