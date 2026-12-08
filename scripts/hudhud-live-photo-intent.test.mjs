@@ -30,7 +30,7 @@ test("speculative sources reuse the verified photo pipeline without a fixed disp
  const fast=file("app/search/useHudHudLiveVoicePhotos.ts");
  const photos=file("app/search/useHudHudTopicImages.ts");
  assert.match(fast,/hudHudLivePhotoSubject\(liveTranscript\)/);
- assert.match(fast,/prefetchHudHudTopicPhotos\(subject\)/);
+ assert.match(fast,/prefetchHudHudTopicPhotos\(subject,controller\.signal\)/);
  assert.match(fast,/hudHudFamilyPhotoMetadataAllowed\(photo\)/);
  assert.match(fast,/hudHudPhotoIsSuitableDisplayFormat\(photo,subject\)/);
  assert.match(fast,/hudHudPublicPersonCaptionMatches\(photo.title,person\)/);
@@ -39,13 +39,16 @@ test("speculative sources reuse the verified photo pipeline without a fixed disp
  assert.doesNotMatch(fast,/hudHudPhotoHoldRemaining\(lastVisiblePhoto.current.shownAt\)/);
  assert.match(fast,/setHold\(\{subject,url:held.src\}\)/);
  assert.match(photos,/export function prefetchHudHudTopicPhotos/);
- assert.match(photos,/return sourcePhotos\(publicSubject\)/);
+ assert.match(photos,/return sourcePhotos\(publicSubject,signal\)/);
  assert.match(stage,/const fastPhoto=useHudHudLiveVoicePhotos\(/);
  assert.match(stage,/const displayedPreview=\(!directionMode&&fastPhoto.photo\)/);
  assert.match(stage,/fastPhoto.onPhotoLoaded\(imageUrl\)/);
  assert.match(stage,/fastPhoto.holdUrl/);
  assert.match(fast,/!hudHudFamilyPhotoMetadataAllowed\(photo\)/);
+ assert.match(fast,/for\(const approved of candidates\.slice\(0,4\)\)/);
+ assert.match(fast,/if\(img\.decode\)await img\.decode\(\)/);
+ assert.match(fast,/canceled=true;controller\.abort\(\)/);
  assert.match(fast,/setActive\(\{subject,photo:approved\}\)/);
- assert.doesNotMatch(fast,/setTimeout\(\(\)=>\{[\s\S]*?prefetchHudHudTopicPhotos\(subject\)/);
+ assert.doesNotMatch(fast,/setTimeout\(\(\)=>\{[\s\S]*?prefetchHudHudTopicPhotos\(subject,controller\.signal\)/);
  assert.doesNotMatch(fast,/hudHudLivePhotoSubject\(line\?\.content/);
 });

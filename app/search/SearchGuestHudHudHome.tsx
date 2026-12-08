@@ -19,7 +19,9 @@ import {getPrefetchedMemberResults,prefetchMemberResults,type MemberWebSearchRes
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import SearchHudHudCardStack from "./SearchHudHudCardStack";
 import SearchHomeTopResults from "./SearchHomeTopResults";
-import {hudHudAnswerVisibleScene} from "../lib/hudhud-live-screen-context";
+import {homeReply,photoFailure} from "../lib/hudhud-home-reply";
+import {imageQueryFromHudHud} from "../lib/hudhud-presentation";
+import {hudHudAnswerVisibleScene,waitForHomePhoto} from "../lib/hudhud-live-screen-context";
 import {isHudHudFreeLimitError} from "../lib/hudhud-limit-upgrade.mjs";
 import {isHudHudGameLaunchRequest,launchHudHudGame} from "../lib/hudhud-game-intent";
 import {hudHudDirectionScene} from "../lib/hudhud-direction-intent.mjs";
@@ -47,6 +49,7 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
  const router=useRouter();
  const fallbackPort:FusionPort=useRef(null);
  const fusionPort=localCommands??fallbackPort;
+ const activeAsk=useRef<AbortController|null>(null);
  const [line,setLine]=useState<HudHudLine|null>(null);
  // Voice requests stay in this visit only. The existing Search Home keyboard
  // retains exclusive ownership of typed questions and account navigation.
@@ -144,6 +147,15 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
   if(!scenes.length)return;
   const base={sessionId:"guest-home",index:0};
   const enabled=voiceOn;
+  if(answer.homeVisual==="photo"){
+   setStoryboard({...base,sceneIndex:0,activeChar:-1,playing:true});
+   const result=await waitForHomePhoto(answer,()=>run===epoch.current);
+   if(result==="cancelled"||run!==epoch.current)return;
+   if(result==="failed"){
+    const failed=photoFailure();lastLine.current=failed;setLine(failed);
+    return void play(failed);
+   }
+  }
   const holdScene=async(ms:number)=>{
    let remaining=ms;
    while(remaining>0&&run===epoch.current){
@@ -368,11 +380,11 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
    const photo=shown.photo;
    const images=photo?[{title:photo.title,imageUrl:photo.imageUrl,
     thumbnailUrl:photo.imageUrl,pageUrl:photo.pageUrl,source:photo.source}]:[];
-   const next:HudHudLine={role:"assistant",content:shown.answer,images};
+   const next:HudHudLine={role:"assistant",content:shown.answer,images,homeVisual:shown.photo?"reference":"unavailable"};
    lastLine.current=next;setLine(next);void play(next);
    return;
   }
-  const controller=new AbortController();
+  const controller=new AbortController();activeAsk.current=controller;
   let active=true;
   // Retire the old visual owner before paint, even when the next request fails.
   stop();lastLine.current=null;setLine(null);setStoryboard(null);
@@ -390,19 +402,27 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
      if(active){setFreeLimitReached(true);setError("");setThinking(false)}
      return;
     }
+    if(!response.ok&&!isPersonalChat&&data.code==="HUDHUD_REPLY_UNAVAILABLE"&&imageQueryFromHudHud(q)){
+     if(!active||controller.signal.aborted)return;
+     const local=homeReply(q,{role:"assistant",content:"",images:[]});
+     if(local.homeVisual==="photo"){
+      lastLine.current=local;setLine(local);setThinking(false);void play(local);return;
+     }
+    }
     if(!response.ok)throw Error(typeof data.error==="string"?data.error:"HudHud couldn't answer. Try again.");
     const answer=typeof data.reply==="string"?data.reply.trim():"";
     if(!answer)throw Error("HudHud sent an empty reply.");
-    if(!active)return;
-    const next:HudHudLine={
+    if(!active||controller.signal.aborted)return;
+    const received:HudHudLine={
      role:"assistant",content:answer,
      images:!isPersonalChat&&Array.isArray(data.images)?data.images.slice(0,30) as HudHudLine["images"]:[],
      matches:Array.isArray(data.matches)?data.matches as HudHudLine["matches"]:[],
      presentation:data.presentation as HudHudLine["presentation"]
     };
+    const next=isPersonalChat?received:homeReply(q,received);
     if(activeVoice&&!isPersonalChat&&!activeVoice.topic)onVoiceQuestion?.(hudHudTitle(shortQuery));
     lastLine.current=next;
-    pendingAssistantOffer.current=hudHudOfferedFollowup(q,answer,hudHudImageSubject(q,answer)||"");
+    pendingAssistantOffer.current=hudHudOfferedFollowup(q,next.content,hudHudImageSubject(q,next.content)||"");
     setLine(next);setFreeLimitReached(data.limitReached===true&&data.unlocked!==true);setThinking(false);
     void play(next);
    }catch(e){
@@ -446,6 +466,10 @@ export default function SearchGuestHudHudHome({localCommands,question,requestId,
     speakerOn={voiceOn} onSpeakerToggle={onSpeakerToggle} onMessengerMicrophone={activateCommandMic}
     onCommandCenterTap={activateCommandMic} onMicOff={dictation.stopListening}
     forceCommandCenter allowCardDrag={false}
+    onColorSelected={()=>{
+     activeAsk.current?.abort();stop();lastLine.current=null;pendingAssistantOffer.current=null;
+     setLine(null);setStoryboard(null);setThinking(false);setError("");setWebData(null);
+    }}
     welcomeActive={welcomeActive} welcomeText={greeting} welcomeChars={welcomeChars}
     enableWelcome={(!voiceOn||needsSound)&&!greeted.current&&!welcomeInterrupted.current?()=>welcome(true):undefined} stopWelcome={stop}
     editorial onPause={toggle} onOrbListen={dictation.ensureListening} onStopForReset={stop} onReset={resetGuestPresentation} onSelectSlide={index=>{

@@ -1,20 +1,24 @@
 "use client";
 import {useId,useLayoutEffect,useRef} from "react";
 import type {HudHudAudioBands} from "./HudHudSpectralWaves";
-import {followEnergy,limit,progressAfter,soundEnergy,strandPath} from "../lib/hudhud-ribbon";
+import {followEnergy,HUDHUD_OUTPUT_ENERGY,measuredOutput,progressAfter,soundEnergy,strandPath} from "../lib/hudhud-ribbon";
 import "./hudhud-voice-ribbon.css";
 
 type Props={bands:HudHudAudioBands;speaking:boolean;listening:boolean;paused:boolean};
 /** Web Speech owns the listening permission and turn. This transient meter
  * never records or sends samples and has no connection to a speaker. */
-export default function HudHudVoiceRibbon({bands,speaking,listening,paused}:Props){
+export default function HudHudVoiceRibbon({speaking,listening,paused}:Props){
  const id=useId().replace(/:/g,"");
  const root=useRef<HTMLDivElement>(null);
  const state=useRef({progress:0,level:0,phase:0});
  const output=useRef({value:0,at:0});
  useLayoutEffect(()=>{
-  output.current={value:speaking&&!paused?limit(bands.peak):0,at:performance.now()};
- },[bands,speaking,paused]);
+  const meter=(event:Event)=>{
+   output.current={value:(event as CustomEvent<number>).detail,at:performance.now()};
+  };
+  window.addEventListener(HUDHUD_OUTPUT_ENERGY,meter);
+  return()=>window.removeEventListener(HUDHUD_OUTPUT_ENERGY,meter);
+ },[]);
 
  useLayoutEffect(()=>{
   const el=root.current;
@@ -59,26 +63,29 @@ export default function HudHudVoiceRibbon({bands,speaking,listening,paused}:Prop
    if(ended)return;
    const elapsed=Math.max(0,now-previous);previous=now;
    motion.progress=progressAfter(motion.progress,listening,elapsed,reduced.matches);
-   const narrating=speaking&&!paused&&!listening&&motion.progress===0;
+   const narrating=speaking&&!paused&&!listening;
    // Stop work entirely while off. No speechStart/word-count fallback:
    // old speech events and unmeasured TTS cannot create waveform energy.
-   if(!listening&&!motion.progress&&!narrating){
-    motion.level=0;el.dataset.active="false";return;
+   if(!listening&&!motion.progress&&!narrating&&motion.level<.008){
+    motion.level=0;el.style.setProperty("--hvr-energy","0.000");el.dataset.active="false";return;
    }
    if(analyser)analyser.getFloatTimeDomainData(samples);
    const target=listening&&analyser?soundEnergy(samples):
-    narrating&&now-output.current.at<220?output.current.value:0;
+    narrating?measuredOutput(output.current.value,performance.now()-output.current.at):0;
    motion.level=followEnergy(motion.level,target,elapsed);
    const energy=motion.level<.008?0:motion.level;
-   const visible=narrating?energy>0:motion.progress>0;
+   const outputWave=!listening&&(motion.progress===0||target>0);
+   const visible=energy>0||motion.progress>0;
    el.dataset.active=String(visible);
+   el.dataset.output=String(outputWave);
+   if(!energy)el.style.setProperty("--hvr-energy","0.000");
    if(visible&&(now-painted>=(reduced.matches?80:energy||motion.progress<1?0:32))){
     painted=now;
     if(!reduced.matches)motion.phase+=Math.min(elapsed,50)*(.0015+.005*energy);
     el.style.setProperty("--hvr-energy",energy.toFixed(3));
-    const visibleFraction=narrating?1:motion.progress;
+    const visibleFraction=outputWave?1:motion.progress;
     paths.forEach((path,i)=>path.setAttribute("d",strandPath(i,visibleFraction,
-     reduced.matches?0:energy,reduced.matches?0:motion.phase,samples,narrating)));
+     reduced.matches?0:energy,reduced.matches?0:motion.phase,samples,outputWave)));
    }
    frame=requestAnimationFrame(tick);
   };

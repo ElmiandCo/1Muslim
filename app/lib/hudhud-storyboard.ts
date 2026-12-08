@@ -182,7 +182,9 @@ export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
  // provider are displayed. One featured photo opens the response; the final
  // gallery stays on screen instead of a large, redundant "Swipe to see more"
  // text scene. No invented or AI-generated replacement images.
- const verifiedImages=(hudHudProphetVisual(
+ // Home resolves the visible frame independently. Never turn an array of
+ // unrendered URLs into a spoken introduction or speculative follow-up.
+ const verifiedImages=(line.homeVisual||hudHudProphetVisual(
   line.presentation?.kind==="image"?line.presentation.query:line.content)||hudHudConversationNeedsNoWebPhotos(
   line.presentation?.kind==="image"?line.presentation.query:line.content)?[]:line.images||[])
   .slice(0,15).filter((image):image is HudHudImage=>

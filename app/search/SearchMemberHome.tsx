@@ -15,7 +15,9 @@ import {hudHudQuietInterrupt,hudHudVoiceSlideStep,hudHudVoiceSearchQuery,hudHudV
 import {hudHudVisualConfirmationProposal,hudHudVisualConfirmationFollowup,type HudHudPendingVisual} from "../lib/hudhud-visual-confirmation";
 import {hudHudResolveSpokenFollowup,hudHudStripWaitFromRequest} from "../lib/hudhud-live-followup";
 import {hudHudExplanationPrompt,hudHudReleaseIntroForAnswer,hudHudCommitRecognizedQuestion} from "../lib/hudhud-explanation-voice-policy";
-import {hudHudAnswerVisibleScene} from "../lib/hudhud-live-screen-context";
+import {homeReply,photoFailure} from "../lib/hudhud-home-reply";
+import {imageQueryFromHudHud} from "../lib/hudhud-presentation";
+import {hudHudAnswerVisibleScene,waitForHomePhoto} from "../lib/hudhud-live-screen-context";
 import {hudHudBriefChoice,hudHudVoiceConfirmRequest,hudHudPhotoFollowup} from "../lib/hudhud-voice-confirmation";
 import {hudHudOfferedFollowup,hudHudResolveOfferedFollowup,hudHudChoiceReply} from "../lib/hudhud-offered-followup.mjs";
 import {hudHudImageSubject} from "../lib/hudhud-image-subject";
@@ -817,7 +819,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    const images=shown.photo?[{title:shown.photo.title,
     imageUrl:shown.photo.imageUrl,thumbnailUrl:shown.photo.imageUrl,
     pageUrl:shown.photo.pageUrl,source:shown.photo.source}]:[];
-   const reply:HudHudLine={role:"assistant",content:shown.answer,images};
+   const reply:HudHudLine={role:"assistant",content:shown.answer,images,homeVisual:shown.photo?"reference":"unavailable"};
    setCardReply(reply);setGalleryReplyImages(images);
    if(buildHudHudStoryboard(reply).length)playHomeImageStory(reply,0);
    else if(voiceOnRef.current)say(shown.answer);
@@ -902,6 +904,16 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    }
   };
   void (async()=>{
+   if(line.homeVisual==="photo"){
+    const result=await waitForHomePhoto(line,()=>epoch===audioEpoch.current);
+    if(result==="cancelled"||epoch!==audioEpoch.current)return;
+    if(result==="failed"){
+     const failed=photoFailure();setCardReply(failed);setGalleryReplyImages([]);
+     playHomeImageStory(failed,index);return;
+    }
+    await awaitUnpaused();
+    if(epoch!==audioEpoch.current)return;
+   }
    // One continuous voice clip for a concise multi-scene story.
    // Images/typed words switch at exact offsets, not separate TTS requests.
    // Falls back to the existing per-scene player for long stories.
@@ -1029,6 +1041,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   setRevisionPending(false);setThinking(false);setPresentationQuestion(request?.query||"");
   // Only the last completed answer can offer an action, and it expires.
   const prior=request?.voiceContext||request?.query||"";
+  if(request?.mode!=="chat")line=homeReply(request?.query||prior,line);
+  answer=line.content;
   pendingAssistantOffer.current=hudHudOfferedFollowup(prior,answer,hudHudImageSubject(prior,answer)||"");
   setClosingIllustration(null);setCardReply(line);
   setGalleryReplyImages(hudHudProphetVisual(request?.query||"",answer)?[]:Array.isArray(line.images)?line.images:[]);
@@ -1053,6 +1067,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     say("Your free HudHud answers are complete. Upgrade to HudHud Unlocked to keep exploring throughout the month.");
    }
    return;
+  }
+  if(request?.mode!=="chat"&&imageQueryFromHudHud(question)&&/couldn't complete that answer/i.test(reason)){
+   const local=homeReply(question,{role:"assistant",content:"",images:[]});
+   if(local.homeVisual==="photo"){
+    setAnswerFailure("");setCardReply(local);playHomeImageStory(local,0);return;
+   }
   }
   // Don't leave a completely empty Command Center after a recognized
   // explanation. Narrate an honest retry notice, never an invented answer.
@@ -1671,6 +1691,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    >
    {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
    {!createdImage&&<SearchHudHudCardStack line={cardReply} privateConversation={request?.mode==="chat"} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} quranAnalytics={quranAnalytics} quranAnalyticsUserId={member?.id??null} quranAnalyticsExpanded={quranAnalyticsExpanded} onQuranAnalyticsExpandedChange={setQuranAnalyticsExpanded} errorMessage={answerFailure} freeLimitReached={freeLimitReached} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening||bargeInActive}
+     onColorSelected={()=>{
+      stopAudio();homeImageReply.current=null;pendingAssistantOffer.current=null;
+      setRequest(null);setThinking(false);setCardReply(null);setHomeStoryboard(null);
+      setGalleryReplyImages([]);setClosingIllustration(null);setAnswerFailure("");
+     }}
      enableWelcome={!welcomeDeferred&&!welcomeActive&&!landingVoiceInterrupted.current&&(!voiceOn||audioIntroPhase!=="hidden"||voiceNeedsTap)?enableFirstVisitSound:undefined}
      stopWelcome={()=>{if(greetingGuard.current.active)stopAudio();setWelcomeActive(false)}}
      preparing={thinking} voicePending={speechPending} night={night} editorial forceCommandCenter introPermissionReady={micPermission!=="checking"||!autoMicEnabled}

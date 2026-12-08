@@ -3,6 +3,7 @@
 import {useEffect,useMemo,useState} from "react";
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import {historicalTopic,historicalImageEvidence} from "../lib/hudhud-home-media";
+import {hudHudFootwearTopics,hudHudHeelSubject} from "../lib/hudhud-footwear-visuals";
 import {planHudHudMedia} from "../lib/hudhud-media-director";
 import {hudHudApprovedPlaceVisual,hudHudCuratedPlacePhotos} from "../lib/hudhud-visual-places";
 import {hudHudPhotoIsRelevant,hudHudSourceMatchesSubject} from "../lib/hudhud-media-relevance";
@@ -16,40 +17,60 @@ import {hudHudPhotoAssetKey} from "../lib/hudhud-smart-photo-filmstrip";
 import type {ImageSearchResponse} from "../../lib/server/one-muslim-image-search";
 
 const cache=new Map<string,{time:number;images:HudHudImage[]}>();
-const inflight=new Map<string,Promise<HudHudImage[]>>();
+type Lookup={promise:Promise<HudHudImage[]>;controller:AbortController;users:number};
+const inflight=new Map<string,Lookup>();
+function subscribe(lookup:Lookup,signal?:AbortSignal){
+ lookup.users++;
+ let done=false;
+ const leave=()=>{
+  if(done)return;
+  done=true;signal?.removeEventListener("abort",leave);lookup.users--;
+  // Give the newly mounted presentation a chance to adopt a shared lookup.
+  queueMicrotask(()=>{if(!lookup.users)lookup.controller.abort()});
+ };
+ signal?.addEventListener("abort",leave,{once:true});
+ return lookup.promise.finally(leave);
+}
 const TTL=180_000;
 
 /** One fetch per public subject across both mounted Home/Storyboard components.
  * A second mounted hook reuses the same provider request rather than spending
  * two quota claims for the identical keyword. Retain successful photos briefly.
  */
-function sourcePhotos(subject:string):Promise<HudHudImage[]>{
+function sourcePhotos(subject:string,signal?:AbortSignal):Promise<HudHudImage[]>{
+ if(signal?.aborted)return Promise.resolve([]);
  const key=subject.toLowerCase().trim();
  const cached=cache.get(key);
  if(cached&&Date.now()-cached.time<TTL)return Promise.resolve(cached.images);
  const running=inflight.get(key);
- if(running)return running;
+ if(running&&!running.controller.signal.aborted)return subscribe(running,signal);
+ const controller=new AbortController();
+ const timeout=window.setTimeout(()=>controller.abort(),20000);
  const promise=fetch("/api/web-search/images?q="+encodeURIComponent(subject),{
-  cache:"no-store",signal:AbortSignal.timeout(20000)
+  cache:"no-store",signal:controller.signal
  }).then(async response=>{
   if(!response.ok)throw new Error("HudHud image provider returned "+response.status);
   const payload=await response.json() as ImageSearchResponse;
   const images=Array.isArray(payload.results)?rankHudHudImageResults(payload.results,subject):[];
   // A provider error/timeout must not poison this subject for three minutes.
-  if(images.length){
+  if(images.length&&!controller.signal.aborted){
    cache.set(key,{time:Date.now(),images});
    if(cache.size>42)cache.delete(cache.keys().next().value!);
   }
   return images;
- }).finally(()=>inflight.delete(key));
- inflight.set(key,promise);
- return promise;
+ }).finally(()=>{
+  clearTimeout(timeout);
+  if(inflight.get(key)?.controller===controller)inflight.delete(key);
+ });
+ const lookup={promise,controller,users:0};
+ inflight.set(key,lookup);
+ return subscribe(lookup,signal);
 }
 
 /** Reuse the exact SAME provider cache for silent speech-time photo lookups.
  * Regular submitted queries will reuse the in-flight/cached result. */
-export function prefetchHudHudTopicPhotos(publicSubject:string):Promise<HudHudImage[]>{
- return sourcePhotos(publicSubject);
+export function prefetchHudHudTopicPhotos(publicSubject:string,signal?:AbortSignal):Promise<HudHudImage[]>{
+ return sourcePhotos(publicSubject,signal);
 }
 
 /** Give each public response subject-grounded photos, not a generic Nature photo.
@@ -98,7 +119,9 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  const facets=useMemo(()=>hudHudVisualFacetQueries(question),[question]);
  const base=shared.length>=3&&decision.topics.length>1?
   decision.topics.slice(1,10):decision.topics.slice(0,10);
+ const heelQueries=hudHudHeelSubject(question)?hudHudFootwearTopics(question,""):[];
  const subjects=blockedMedia||noWebPhotos||skipWeb?[]:
+  heelQueries.length?heelQueries:
   historicalTopic(question)?["Industrial Revolution","Industrial Revolution 19th century textile mill","Industrial Revolution steam engine"]:
   [...new Set([base[0],...facets.map(item=>item.query),...base.slice(1)]
    .filter((item):item is string=>Boolean(item)))].slice(0,10);
@@ -111,6 +134,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  useEffect(()=>{
   if(!subjects.length){setData({key:"",images:[]});return}
   let active=true;
+  const controller=new AbortController();
   const results:HudHudImage[][]=subjects.map(()=>[]);
   const publish=()=>{
    if(!active)return;
@@ -137,11 +161,12 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
     if(index>=subjects.length)return;
     const subject=subjects[index];
     try{
-     const found=await sourcePhotos(subject);
+     const found=await sourcePhotos(subject,controller.signal);
      if(!active)return;
      let images=found.slice(0,imageLimit);
      // Later beats still require source-caption evidence for that keyword.
-     if(index>0){
+     if(heelQueries.length)images=images.filter(photo=>hudHudPhotoIsRelevant(photo.title,question,""));
+     else if(index>0){
       const facet=facets.find(item=>item.query===subject);
       const publicTopic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(topic=>topic.query===subject);
       images=images.filter(photo=>facet?facet.caption.test(photo.title):
@@ -155,7 +180,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
    }
   };
   void Promise.all(Array.from({length:Math.min(3,subjects.length)},()=>worker()));
-  return()=>{active=false};
+  return()=>{active=false;controller.abort()};
  // Only a change to actual subject or the media budget triggers new searches.
  },[key]);
  const searched=key&&data.key===key?data.images:[];

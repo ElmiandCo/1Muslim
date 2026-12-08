@@ -3,7 +3,7 @@ import {hudHudVerifiedPlaceSubject,hudHudTitleMatchesHiraSite,HIRA_VISUAL_SUBJEC
 import {hudHudComputerInventionSubject,hudHudHistoricalComputerCaptionMatches,hudHudPublicPersonMention,hudHudPublicPersonCaptionMatches} from "./hudhud-live-followup";
 import {hudHudNamedSceneSubject,hudHudPublicMediaSubject,hudHudMediaTitleMatchesCaption} from "./hudhud-scene-topics";
 export {hudHudPublicMediaSubject,hudHudMediaTitleMatchesCaption};
-import {hudHudFootwearPhotoMatches} from "./hudhud-footwear-visuals";
+import {hudHudFootwearPhotoMatches,hudHudHeelEvidence} from "./hudhud-footwear-visuals";
 import {hudHudCellScienceCaptionMatches} from "./hudhud-cell-science-media";
 import {hudHudPublicBeatFocus,hudHudDomesticBeatFocus,hudHudNamedBirdCaption} from "./hudhud-public-scene-topics";
 import {hudHudPandasSourceMatches,hudHudPandasSense} from "./hudhud-pandas-sense";
@@ -88,6 +88,8 @@ export function hudHudPresentationSubject(question:string):string|null{
 /** Does source metadata actually describe the named object? E.g. dog ≠ cheetah.
  * Do not accept a generic wildlife/gallery caption as proof. */
 export function hudHudSourceMatchesSubject(title:string,question:string):boolean{
+ const heelMatch=hudHudHeelEvidence(title,question);
+ if(heelMatch!==null)return heelMatch&&hudHudFootwearPhotoMatches(title,question);
  const evidence=historicalImageEvidence(title,question);
  if(evidence!==null)return evidence;
  const biology=hudHudCellScienceCaptionMatches(title,question);
@@ -161,6 +163,8 @@ export function hudHudPhotoRespectsUserSpecifications(title:string,question:stri
 }
 
 export function hudHudPhotoIsRelevant(title:string,question:string,passage:string):boolean{
+ const heelMatch=hudHudHeelEvidence(title,question);
+ if(heelMatch!==null)return heelMatch&&hudHudFootwearPhotoMatches(title,question,passage);
  const evidence=historicalImageEvidence(title,question);
  if(evidence!==null)return evidence;
  const biology=hudHudCellScienceCaptionMatches(title,question);

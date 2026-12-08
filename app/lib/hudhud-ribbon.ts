@@ -14,8 +14,15 @@ export function soundEnergy(samples:Float32Array){
  return Number.isFinite(rms)?1-Math.exp(-Math.max(0,rms-.0025)*29):0;
 }
 export function followEnergy(previous:number,target:number,dt:number){
- const tau=target>previous?22:126;
- return previous+(target-previous)*(1-Math.exp(-Math.max(0,dt)/tau));
+ const ms=Math.max(0,dt);
+ // The offset makes release finish in finite time. A full-scale pause
+ // reaches zero in 112 * ln(6) ms, independent of display refresh rate.
+ if(target<previous)return Math.max(target,(previous-target+.2)*Math.exp(-ms/112)-.2+target);
+ return previous+(target-previous)*(1-Math.exp(-ms/16));
+}
+export const HUDHUD_OUTPUT_ENERGY="1muslim:hudhud:voice-energy";
+export function measuredOutput(value:number,ageMs:number){
+ return Number.isFinite(value)&&ageMs>=0&&ageMs<65?limit(value):0;
 }
 export function strandPath(strand:number,progress:number,level:number,phase:number,
  samples:Float32Array,output=false){
