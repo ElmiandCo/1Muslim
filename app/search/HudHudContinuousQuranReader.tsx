@@ -3,7 +3,7 @@ import {memo,useCallback,useEffect,useLayoutEffect,useRef,useState} from "react"
 import Link from "next/link";
 import {parseQuranVerseKey,type HomeQuranNarrationState} from "../lib/quran-verse-navigation";
 import {HUDHUD_CHAPTER_ATTRIBUTION} from "../lib/hudhud-quran-chapter";
-import {homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,homeQuranTouchStep,canHomeQuranBrowse,homeQuranScrollOffset,homeQuranScrollEvent,homeQuranRevealOffset,homeQuranSourceHighlight,homeQuranLayoutChanged,parseHomeQuranChapter,type HomeQuranChapter,type HomeQuranSourceBoundary,type HomeQuranLayout} from "../lib/hudhud-home-quran-reader";
+import {homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,homeQuranTouchStep,canHomeQuranBrowse,homeQuranScrollOffset,homeQuranScrollEvent,homeQuranAlignmentOffset,homeQuranRevealOffset,homeQuranSourceHighlight,homeQuranLayoutChanged,parseHomeQuranChapter,type HomeQuranChapter,type HomeQuranSourceBoundary,type HomeQuranLayout} from "../lib/hudhud-home-quran-reader";
 
 type Props={
  narration:HomeQuranNarrationState;
@@ -85,8 +85,10 @@ export default function HudHudContinuousQuranReader(props:Props){
  const alignVisibleVerse=useCallback(()=>{
   const box=viewport.current,row=nodes.current.get(narration.visibleKey);
   if(!data||!box||!row)return;
-  const desired=box.scrollTop+row.getBoundingClientRect().top-box.getBoundingClientRect().top-box.clientTop;
-  const target=Math.max(0,Math.min(desired,box.scrollHeight-box.clientHeight));
+  const rect=row.getBoundingClientRect();
+  const target=homeQuranAlignmentOffset(box.scrollTop,box.scrollHeight,box.clientWidth,box.clientHeight,
+   box.getBoundingClientRect().top+box.clientTop,rect.top,rect.bottom);
+  if(target===null){reported.current=null;return;}
   if(Math.abs(box.scrollTop-target)>=1){
    box.scrollTop=target;
    // The browser may round the assigned offset; use the real value.
@@ -119,6 +121,9 @@ export default function HudHudContinuousQuranReader(props:Props){
   const observer=new ResizeObserver(()=>{
    const next=measureLayout(box),changed=homeQuranLayoutChanged(layout.current,next);
    layout.current=next;
+   // A first/requested verse jump may have been deferred while Home was hidden.
+   // Finish that jump once measurable, even if narration has not begun.
+   if(reported.current===null){alignVisibleVerse();return;}
    if(changed&&(narration.phase==="playing"||narration.phase==="starting")&&
       pauseRequestedFor.current!==narration.token)alignVisibleVerse();
   });
@@ -162,12 +167,14 @@ export default function HudHudContinuousQuranReader(props:Props){
   return !!box&&canHomeQuranBrowse(box.scrollTop,box.scrollHeight,box.clientHeight,delta);
  }
  function beginBrowse(){
+  if(reported.current===null)return;
   expectedScroll.current=null;
   pauseForBrowse();
  }
  function scrolled(){
   const box=viewport.current;
   if(!box||!data)return;
+  if(reported.current===null){alignVisibleVerse();return;}
   const nextLayout=measureLayout(box),reflow=homeQuranLayoutChanged(layout.current,nextLayout);
   layout.current=nextLayout;
   if(reflow&&(narration.phase==="playing"||narration.phase==="starting")&&pauseRequestedFor.current!==narration.token){

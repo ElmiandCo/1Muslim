@@ -368,7 +368,7 @@ test("Explicit Arabic named surahs support both word orders without guessing ver
 
 
 // Continuous-reader boundary regression. All text below is synthetic, not scripture.
-import {parseHomeQuranChapter,homeQuranVisibleKey,homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,homeQuranTouchStep,canHomeQuranBrowse,homeQuranScrollOffset,homeQuranScrollEvent,homeQuranRevealOffset,homeQuranSourceHighlight,homeQuranLayoutChanged} from "../app/lib/hudhud-home-quran-reader.ts";
+import {parseHomeQuranChapter,homeQuranVisibleKey,homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,homeQuranTouchStep,canHomeQuranBrowse,homeQuranScrollOffset,homeQuranScrollEvent,homeQuranAlignmentOffset,homeQuranRevealOffset,homeQuranSourceHighlight,homeQuranLayoutChanged} from "../app/lib/hudhud-home-quran-reader.ts";
 import {HUDHUD_CHAPTER_ATTRIBUTION as readerCredit} from "../app/lib/hudhud-quran-chapter.ts";
 test("Home continuous reader accepts complete ordered same-surah rows and rejects stale/mixed data",()=>{
  for(const [i,count] of QURAN_VERSE_COUNTS.entries()){
@@ -575,4 +575,25 @@ test("Long ayahs follow only actual source word marks with minimal bounded scrol
  assert.equal(homeQuranScrollEvent(100,125,125),"programmatic");
  assert.equal(homeQuranScrollEvent(125,null,125),"unchanged");
  assert.equal(homeQuranScrollEvent(125,null,126),"browse");
+});
+
+test("Quran requested verse positioning waits for measurable Home geometry",()=>{
+ const cases=[
+  [[0,12000,0,0,0,0,0],null],
+  [[0,12000,320,0,0,5000,5200],null],
+  [[0,12000,0,300,0,5000,5200],null],
+  [[0,12000,320,300,0,5000,5000],null],
+  [[0,12000,320,300,20,5020,5220],5000],
+  [[5000,12000,320,300,20,20,220],5000],
+  [[11000,12000,320,300,20,1000,1300],11700],
+  [[100,12000,320,300,20,-200,100],0],
+  [[0,12000,320,300,NaN,5000,5200],null],
+  [[0,200,320,300,20,20,220],null],
+  [[0,300,320,300,20,20,320],0]
+ ];
+ for(const [args,expected] of cases)assert.equal(homeQuranAlignmentOffset(...args),expected,JSON.stringify(args));
+ const reader=read("app/search/HudHudContinuousQuranReader.tsx");
+ assert.ok(reader.includes("if(target===null){reported.current=null;return;}"));
+ assert.equal(reader.split("if(reported.current===null){alignVisibleVerse();return;}").length,3);
+ assert.match(reader,/function beginBrowse\(\)\{\s*if\(reported.current===null\)return;/);
 });

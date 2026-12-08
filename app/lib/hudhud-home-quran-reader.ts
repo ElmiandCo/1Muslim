@@ -133,3 +133,12 @@ export function homeQuranRevealOffset(scrollTop:number,scrollHeight:number,clien
  const target=homeQuranScrollOffset(current+delta,scrollHeight,clientHeight);
  return target!==null&&Math.abs(target-current)>=1?target:null;
 }
+
+/** A hidden or collapsed Home pane has no meaningful verse geometry. Defer
+ * initial positioning until the chapter viewport and target row are laid out.
+ * Do not record a successful verse jump at a zero-sized viewport. */
+export function homeQuranAlignmentOffset(scrollTop:number,scrollHeight:number,clientWidth:number,clientHeight:number,viewportTop:number,rowTop:number,rowBottom:number):number|null{
+ if(![scrollTop,scrollHeight,clientWidth,clientHeight,viewportTop,rowTop,rowBottom].every(Number.isFinite)||
+    clientWidth<=0||clientHeight<=0||scrollHeight<clientHeight||rowBottom<=rowTop)return null;
+ return homeQuranScrollOffset(scrollTop+rowTop-viewportTop,scrollHeight,clientHeight);
+}
