@@ -1,0 +1,131 @@
+/* A named layer keeps these geometry constraints ahead of legacy, unlayered
+   !important Home overrides without changing the stand-alone presenter. */
+@layer homePanes {
+.hhPassThrough{display:contents}
+.hhPanes{
+ --gap:6px;--prices:0px;--split:50%;--ease:cubic-bezier(.23,.74,.23,1);
+ --first:calc(var(--split) - 3px - var(--prices)/2);
+ --last:calc(100% - var(--split) - 3px - var(--prices)/2);
+ display:grid;position:relative;isolation:isolate;box-sizing:border-box;
+ /* Keep the sum of the existing idle media, gutter and speech dock heights. */
+ --media:calc(clamp(465px,70svh,665px) - 232px);
+ --dock:clamp(355px,43svh,495px);
+ width:min(920px,100%);height:calc(var(--media) + var(--dock) + 9px + var(--hh-extra,0px));
+ margin:6px auto 9px;grid-template-columns:minmax(0,1fr);
+ grid-template-rows:var(--first) calc(var(--gap) + var(--prices)) var(--last);
+ transition:grid-template-rows .7s var(--ease),grid-template-columns .7s var(--ease),height .7s var(--ease);
+ overflow:clip;touch-action:pan-y;
+}
+@media(max-width:650px){
+ .hhPanes{--media:calc(clamp(452px,70svh,605px) - 217px);--dock:clamp(355px,43svh,465px)}
+}
+.hhPanes[data-prices=opening],.hhPanes[data-prices=return]{--prices:70px}
+.hhPanes:is([data-focus-pane=top],[data-chart-full=true]){--split:calc(100% - 43px - var(--prices)/2)}
+.hhPanes[data-focus-pane=bottom]{--split:calc(43px + var(--prices)/2)}
+.hhPanes[data-full]{
+ position:fixed!important;inset:0!important;width:100%!important;height:100dvh!important;
+ margin:0!important;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+ z-index:2147483000!important;background:#fff;
+}
+.hhPanes[data-full][data-night=true]{background:#0b1220}
+body:has(.hhPanes[data-full]){overflow:hidden}
+.hhPanes>.shcStableRoot,.hhPanes>.shcRestoredCommandDock{
+ grid-column:1;grid-row:1;position:relative!important;inset:auto!important;
+ margin:0!important;width:100%!important;height:100%!important;min-width:0!important;
+ min-height:0!important;max-height:none!important;max-width:none!important;
+ overflow:hidden!important;transition:none!important;box-sizing:border-box;isolation:isolate;z-index:1!important;
+ border-radius:18px;--shc-static-bottom:0px!important;--shc-filmstrip-space:0px!important;
+}
+.hhPanes>.shcRestoredCommandDock{grid-row:3;--shc-command-height:100%!important}
+.hhPanes>.shcPreviewFlowClearance,.hhPanes>.shcBelowCardReserve{display:none!important}
+.hhPanes .shcStableRoot>.shcStack{
+ display:grid!important;grid-template-rows:minmax(0,1fr)!important;grid-template-columns:minmax(0,1fr)!important;
+ gap:0!important;padding:0!important;margin:0!important;
+}
+.hhPanes :is(.shcStack,.shcPhotoEntrance,.shcPhotoFloat,.shcStoryOverlay,.hldDeck,.hldMedia,.shcVoiceEntrance,.shcVoiceFloat){
+ min-width:0!important;min-height:0!important;height:100%!important;max-height:100%!important;
+ width:100%!important;box-sizing:border-box!important;
+}
+.hhPanes .shcStoryOverlay{inset:0!important}
+.hhPanes .shcPhotoEntrance{grid-row:1!important;grid-column:1!important}
+.hhPanes :is(.shcPhotoEntrance,.shcVoiceFloat,.hldMedia,.shcQuranReadingBody){touch-action:pan-y!important}
+.hhPanes .shcSpeechWindow,.hhPanes .shcCommandCopy,.hhPanes .shcSpeechNow{min-height:0!important}
+.hhPanes .shcSpeechNow{overflow-y:auto!important}
+.hhPanes[data-focus-pane=top]>.shcRestoredCommandDock,
+.hhPanes[data-focus-pane=bottom]>.shcStableRoot{cursor:zoom-out}
+.hhPanes[data-focus-pane=top]>.shcRestoredCommandDock *,
+.hhPanes[data-focus-pane=bottom]>.shcStableRoot *{pointer-events:none!important}
+.hhPanes[data-focus-pane=top]>.shcRestoredCommandDock :is(.shcSpeechShelf,.shcVoiceHeading,.shcMessengerComposer,.shcCommandResizeHandle){display:none!important}
+.hhPanes[data-focus-pane=top] .shcVoiceFloat{padding:0!important}
+.hhPanes[data-focus-pane=top] .shcSpeechNow{justify-content:center!important}
+.hhPanes[data-focus-pane=bottom] .shcQuranPlayer{display:none!important}
+.hhPanes[data-focus-pane=bottom] .shcQuranLanding{padding:0!important}
+.hhPanes[data-focus-pane=bottom] .shcQuranReadingBody{justify-content:flex-start!important}
+.hhPanes[data-focus-pane=bottom] .shcQuranLandingKicker{display:none!important}
+.hhPanes>.shcTierChooser{
+ grid-row:2;grid-column:1;position:relative!important;align-self:center;inset:auto!important;
+ height:64px!important;min-height:0!important;z-index:6!important;
+}
+.hhPanes>.shcTierChooser .shcMediaInfoStrip{display:none!important}
+.hhPanes>.shcTierChooser .shcTierButton{align-items:center;box-sizing:border-box;min-height:0;min-width:0}
+.hhPanes[data-night=true]>.shcTierChooser button{background:#182738;color:white}
+.hhPanes[data-prices=opening]>.shcTierChooser .shcTierButton{
+ animation:hhDepart .72s cubic-bezier(.52,.02,.82,.58) 1s both;
+}
+.hhPanes[data-prices=opening]>.shcTierChooser button:last-of-type{--exit:110vw;animation-delay:2s}
+.hhPanes[data-prices=opening]>.shcTierChooser button:nth-of-type(2){animation-delay:2.5s}
+.hhPanes[data-prices=return]>.shcTierChooser{animation:hhPricesIn .67s var(--ease) both}
+@keyframes hhDepart{to{translate:var(--exit,-110vw) 0;opacity:0}}
+@keyframes hhPricesIn{from{opacity:0;transform:translateY(10px) scale(.95)}to{opacity:1;transform:none}}
+@media(orientation:landscape){
+ .hhPanes{
+  height:clamp(260px,70svh,620px);--first:calc(var(--split) - 3px);--last:calc(100% - var(--split) - 3px);
+  grid-template-columns:var(--first) var(--gap) var(--last);
+  grid-template-rows:calc(100% - var(--prices)) var(--prices);
+ }
+ .hhPanes>.shcRestoredCommandDock{grid-row:1;grid-column:3}
+ .hhPanes>.shcTierChooser{grid-column:1/-1;grid-row:2}
+ .hhPanes .hhFlight{--direction:to right;bottom:var(--prices)}
+}
+/* A single transparent canvas moves through a mask cut at the actual pane edges. */
+.hhFlight{
+ position:absolute;inset:0;z-index:3;overflow:hidden;pointer-events:none;
+ mask-image:linear-gradient(var(--direction,to bottom),#000 var(--hh-edge,49%),transparent var(--hh-edge,49%),transparent var(--hh-start,51%),#000 var(--hh-start,51%));
+}
+.hhFlight .shcNanoIdleLayer{position:absolute;inset:0;pointer-events:none;will-change:transform}
+.hhFlight .hnOrbStage,.hhFlight .hnOrbField{
+ height:100%!important;width:100%!important;min-height:0!important;max-width:none!important;aspect-ratio:auto!important;
+ background:transparent!important;pointer-events:none!important;
+}
+.hhFlight .hnOrbField:before{display:none!important}
+.hhTransport{
+ position:absolute;z-index:10;top:calc(9px + env(safe-area-inset-top,0px));left:50%;
+ transform:translateX(-50%);display:flex;align-items:center;padding:3px;border-radius:24px;
+ max-width:98%;color:white;background:#10223b9c;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+ transition:opacity .32s;opacity:0;pointer-events:none;
+}
+.hhTransport[data-visible=true],.hhTransport:focus-within:has(:focus-visible){opacity:1;pointer-events:auto}
+.hhTransport button{
+ display:flex;align-items:center;justify-content:center;gap:2px;color:inherit;background:none;border:0;
+ min-width:39px;height:40px;padding:0 7px;cursor:pointer;font:600 18px system-ui;
+}
+.hhTransport button:nth-child(2){font-size:13px}
+.hhTransport button:disabled{opacity:.38;cursor:default}
+.hhTransport button[data-live=true]{color:#98ffdb}
+.hhTransport meter,.hhTransport>small{position:absolute;top:110%;left:5%;width:90%;border-radius:12px;background:#10223bd9;padding:4px}
+.hhTransport meter{height:22px}
+.hhPanes :is(.shcPhotoFloat>img,.shcTripleGallery,.hldPhotoCrossfade,.hldGeneratedArtwork,.hldMap,.hqaVisual,.shcProphetCalligraphy,.shcIdleMotionBackdrop,.shcSpeechNow:not(:has(.shcQuranTranslation))){
+ transform-origin:var(--hh-origin,center)!important;scale:var(--hh-zoom,1)!important;
+ transition:scale .55s var(--ease),transform-origin .55s var(--ease),opacity .2s!important;
+}
+.hhPanes [data-magnified=true] .hudVerseArabic{font-size:calc(clamp(24px,6vw,38px)*var(--hh-zoom))!important;overflow-wrap:anywhere}
+.hhPanes [data-magnified=true] .shcQuranEnglish{font-size:calc(18px*var(--hh-zoom))!important;overflow-wrap:anywhere}
+.hhPanes :is(.hudVerseArabic,.shcQuranEnglish){transition:font-size .5s var(--ease)!important}
+.hhPanes[data-pinching] *{transition-duration:0s!important}
+@media(prefers-reduced-motion:reduce){
+ .hhPanes,.hhPanes *{transition-duration:0s!important}
+ .hhPanes[data-prices=opening]{--prices:0px}
+ .hhPanes[data-prices=opening]>.shcTierChooser{display:none!important}
+ .hhPanes>.shcTierChooser,.hhPanes>.shcTierChooser button{animation:none!important}
+}
+}

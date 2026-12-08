@@ -1,4 +1,5 @@
 "use client";
+import {cameraDraft,paneCommand} from "../lib/hudhud-pane-command";
 import {hudHudTitle,type FusionPort} from "../lib/hudhud-fusion";
 import {useEffect,useRef,useState} from "react";
 import {useHudHudGuestVoiceCaption} from "../lib/use-hudhud-guest-voice-caption";
@@ -151,7 +152,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
  const dictation=useHudHudGuestVoiceCaption({
   spokenText:voiceAckWord||visualConfirmation||line?.content||"",
   onInterim:words=>{
-   if(!hudHudMeaningfulInterim(words))return;
+   if(cameraDraft(words)||!hudHudMeaningfulInterim(words))return;
    if(!voiceYielding.current&&(speaking||Boolean(storyboard?.playing))){
     voiceYielding.current=true;
     player.current?.fadeOut(420);
@@ -191,6 +192,7 @@ export default function SearchGuestHudHudHome({question,requestId,voiceOn,onSpea
   followupExpected:Boolean(pendingAssistantOffer.current),
 
   onQuestion:(text,kind,topic)=>{
+   if(paneCommand(text)&&fusionPort.current?.(text))return;
    cancelVoiceAck();voiceYielding.current=false;voiceAckSent.current=false;voiceLastInterim.current="";setVoiceAckWord("");
    setVisualConfirmation("");setVisualConfirmationChar(-1);
    player.current?.stop();

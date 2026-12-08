@@ -1,0 +1,96 @@
+"use client";
+import {useCallback,useEffect,useLayoutEffect,useRef,useState,type RefObject} from "react";
+import {mountPaneCamera,type Pane} from "./hudhud-pane-camera";
+
+export function useHomePanes(enabled:boolean,exhausted:boolean,scene:string){
+ const root=useRef<HTMLDivElement>(null);
+ const camera=useRef<ReturnType<typeof mountPaneCamera>|null>(null);
+ const [opening,setOpening]=useState(!exhausted);
+ const [visible,setVisible]=useState<Pane|null>(null);
+ const timer=useRef(0);
+ const reveal=useCallback((pane:Pane)=>{
+  setVisible(pane);clearTimeout(timer.current);
+  timer.current=window.setTimeout(()=>setVisible(null),4200);
+ },[]);
+ useLayoutEffect(()=>{
+  if(!enabled||!root.current)return;
+  const control=mountPaneCamera(root.current,reveal);
+  camera.current=control;
+  return()=>{clearTimeout(timer.current);control.dispose();camera.current=null};
+ },[enabled,reveal]);
+ useLayoutEffect(()=>{
+  if(!enabled||!opening)return;
+  const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if(!exhausted&&window.scrollY>0)window.scrollTo({top:0,behavior:reduced?"instant":"smooth"});
+  if(exhausted||reduced){setOpening(false);return}
+  const id=window.setTimeout(()=>setOpening(false),3220);
+  return()=>clearTimeout(id);
+ },[enabled,exhausted,opening]);
+ useLayoutEffect(()=>{
+  camera.current?.setZoom("top",1);camera.current?.setZoom("bottom",1);
+ },[scene]);
+ useLayoutEffect(()=>{if(exhausted)camera.current?.reset()},[exhausted]);
+ return {root,camera,opening,visible,reveal};
+}
+
+type Props={
+ host:RefObject<HTMLDivElement|null>;visible:Pane|null;reveal:(pane:Pane)=>void;
+ listening:boolean;mic:()=>void;playing:boolean;play?:()=>void;previous?:()=>void;restart?:()=>void;
+};
+export default function HudHudPaneControls({host,visible,reveal,listening,mic,playing,play,previous,restart}:Props){
+ const meter=useRef<HTMLMeterElement>(null);
+ const [testing,setTesting]=useState(false),[error,setError]=useState("");
+ const cleanup=useRef<()=>void>(()=>{});
+ useEffect(()=>{
+  const stop=()=>{if(document.hidden)cleanup.current()};
+  document.addEventListener("visibilitychange",stop);
+  return()=>{document.removeEventListener("visibilitychange",stop);cleanup.current()};
+ },[]);
+ async function test(){
+  if(testing){cleanup.current();return}
+  setError("");setTesting(true);
+  let active=true,frame=0,stream:MediaStream|undefined,context:AudioContext|undefined;
+  const finish=()=>{
+   active=false;clearTimeout(timeout);cancelAnimationFrame(frame);
+   stream?.getTracks().forEach(t=>t.stop());
+   if(context&&context.state!=="closed")void context.close().catch(()=>{});
+   setTesting(false);cleanup.current=()=>{};
+  };
+  const timeout=window.setTimeout(finish,12000);cleanup.current=finish;
+  try{
+   context=new AudioContext();
+   const ready=context.resume().catch(()=>{});
+   const input=await navigator.mediaDevices.getUserMedia({audio:true});
+   if(!active){input.getTracks().forEach(t=>t.stop());return}
+   stream=input;await ready;if(!active)return;
+   const analyser=context.createAnalyser();analyser.fftSize=512;
+   context.createMediaStreamSource(input).connect(analyser);
+   const data=new Float32Array(analyser.fftSize);
+   const read=()=>{
+    analyser.getFloatTimeDomainData(data);
+    const rms=Math.sqrt(data.reduce((sum,v)=>sum+v*v,0)/data.length);
+    if(meter.current)meter.current.value=Math.min(1,6*rms);
+    frame=requestAnimationFrame(read);
+   };
+   read();clearTimeout(timeout);window.setTimeout(()=>{if(active)finish()},5000);
+  }catch{if(active){finish();setError("Microphone unavailable. Check browser permissions.");reveal(visible||"top")}}
+ }
+ function fullscreen(){
+  const el=host.current;if(!el)return;
+  if(el.dataset.full)delete el.dataset.full;
+  else el.dataset.full="true";
+ }
+ return <div className="hhTransport" role="group" aria-label="Presentation controls"
+  data-visible={!!visible||testing} onPointerDown={()=>reveal(visible||"top")}>
+  <button type="button" onClick={mic} aria-label={listening?"Microphone listening":"Enable microphone"} data-live={listening}>
+   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg>
+   <small>{listening?"On":"Off"}</small>
+  </button>
+  <button type="button" onClick={test} aria-label={testing?"Stop microphone test":"Test microphone"}>{testing?"Stop":"Test"}</button>
+  <button type="button" aria-label="Previous scene" disabled={!previous} onClick={previous}>❮</button>
+  <button type="button" aria-label={playing?"Pause":"Play"} disabled={!play} onClick={play}>{playing?"Ⅱ":"▶"}</button>
+  <button type="button" aria-label="Restart presentation" disabled={!restart} onClick={restart}>↻</button>
+  <button type="button" aria-label="Toggle full screen" onClick={fullscreen}>⛶</button>
+  {testing?<meter aria-label="Live microphone level" ref={meter} min={0} max={1}/>:error?<small role="status">{error}</small>:null}
+ </div>;
+}
