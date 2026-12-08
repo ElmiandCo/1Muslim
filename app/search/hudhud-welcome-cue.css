@@ -1,9 +1,9 @@
 .hhPanes>.hhTapCluster,.hhPanes>.hhWelcomeDemo{
- position:absolute;grid-column:1;grid-row:1;appearance:none;cursor:pointer;
+ position:absolute;grid-column:1/2;grid-row:1/2;appearance:none;cursor:pointer;
  margin:0;padding:0;border:none;font:inherit;color:#173c41;
 }
 .hhPanes>.hhTapCluster{
- z-index:7;bottom:10%;width:150px;height:66px;justify-self:center;background:transparent;
+ z-index:7;left:0;top:0;width:150px;height:66px;transform:translate(-200px,-100px);background:transparent;
  display:flex;align-items:center;justify-content:center;gap:6px;
 }
 .hhTapCluster>span{
