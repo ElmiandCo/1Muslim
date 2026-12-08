@@ -3,7 +3,7 @@ import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {parseQuranVerseKey,type HomeQuranNarrationState} from "../lib/quran-verse-navigation";
 import {HUDHUD_CHAPTER_ATTRIBUTION} from "../lib/hudhud-quran-chapter";
-import {homeQuranVisibleKeyAt,parseHomeQuranChapter,type HomeQuranChapter} from "../lib/hudhud-home-quran-reader";
+import {homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,parseHomeQuranChapter,type HomeQuranChapter} from "../lib/hudhud-home-quran-reader";
 
 type Props={
  narration:HomeQuranNarrationState;
@@ -112,9 +112,9 @@ export default function HudHudContinuousQuranReader(props:Props){
   </header>
   {data?<div ref={viewport} role="region" aria-label="Scroll verses within current surah" tabIndex={0}
    onScroll={scrolled}
-   onWheel={event=>{if(Math.abs(event.deltaY)>Math.abs(event.deltaX))beginBrowse()}}
-   onTouchStart={event=>{const t=event.touches[0];touchOrigin.current=t?{x:t.clientX,y:t.clientY}:null}}
-   onTouchMove={event=>{const t=event.touches[0],origin=touchOrigin.current;if(t&&origin&&Math.abs(t.clientY-origin.y)>Math.max(4,Math.abs(t.clientX-origin.x)))beginBrowse()}}
+   onWheel={event=>{if(!event.ctrlKey&&!event.metaKey&&isHomeQuranBrowseGesture(event.deltaX,event.deltaY))beginBrowse()}}
+   onTouchStart={event=>{const t=event.touches.length===1?event.touches[0]:null;touchOrigin.current=t?{x:t.clientX,y:t.clientY}:null}}
+   onTouchMove={event=>{if(event.touches.length!==1){touchOrigin.current=null;return}const t=event.touches[0],origin=touchOrigin.current;if(t&&origin&&isHomeQuranBrowseGesture(t.clientX-origin.x,t.clientY-origin.y,4))beginBrowse()}}
    onTouchEnd={()=>{touchOrigin.current=null}} onTouchCancel={()=>{touchOrigin.current=null}}
    onKeyDown={event=>{if(["ArrowDown","ArrowUp","PageDown","PageUp","Home","End"," "].includes(event.key))beginBrowse()}}
    style={{height:"clamp(180px, 42dvh, 400px)",overflowY:"auto",overscrollBehaviorY:"contain",overflowAnchor:"none",scrollBehavior:"auto",paddingInline:8}}>

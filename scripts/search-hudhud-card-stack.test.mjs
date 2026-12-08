@@ -1,3 +1,5 @@
+import "./hudhud-dual-home.test.mjs";
+import "./hudhud-pane-browser.test.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";

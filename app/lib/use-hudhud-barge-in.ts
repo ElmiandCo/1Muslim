@@ -54,10 +54,11 @@ export function hudHudValidBargeIn(heard:string,spoken:string,acceptShortReply=f
  * Only transcript, not raw audio, is retained briefly in memory. The existing
  * microphone permission and off switch ALWAYS control enabled.
  */
-export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,acceptShortReply=false}:{
+export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,onCamera,acceptShortReply=false}:{
  enabled:boolean;spokenText:string;acceptShortReply?:boolean;onUtterance:(text:string)=>void;
- onInterim?:(text:string)=>void;
+ onInterim?:(text:string)=>void;onCamera?:(text:string)=>boolean;
 }):boolean{
+ const camera=useRef(onCamera);camera.current=onCamera;
  const callback=useRef(onUtterance);callback.current=onUtterance;
  const partialCallback=useRef(onInterim);partialCallback.current=onInterim;
  const output=useRef(spokenText);output.current=spokenText;
@@ -89,15 +90,21 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,accep
    try{
     const next=new Voice();rec=next;heard="";
     next.lang=hudHudRecognitionLang();next.interimResults=true;next.continuous=true;
+    let consumed=0;
     next.onresult=event=>{
      if(closed||finished||rec!==next)return;
      let phrase="",gotFinal=event.results.length>0;
-     for(let i=0;i<event.results.length;i++){
+     for(let i=consumed;i<event.results.length;i++){
       phrase+=(event.results[i][0]?.transcript||"")+" ";
       gotFinal=gotFinal&&event.results[i].isFinal;
      }
      if(!phrase.trim())return;
      heard=normalizeSpokenHudHudQuestion(phrase.trim()).slice(0,1300);
+     // A completed local camera instruction keeps the same consented
+     // recognition session and playback clock for the next command.
+     if(gotFinal&&!hudHudSoundsLikeOwnVoice(heard,output.current)&&camera.current?.(heard)){
+      consumed=event.results.length;heard="";cleanTimers();return;
+     }
      attempts=0;restarts=0; // Real words mean the current audio session recovered.
      // Show what was really heard immediately; never wait until after TTS.
      if(hudHudMeaningfulInterim(heard)&&!hudHudSoundsLikeOwnVoice(heard,output.current))partialCallback.current?.(heard);

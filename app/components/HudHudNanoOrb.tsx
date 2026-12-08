@@ -81,6 +81,9 @@ export default function HudHudNanoOrb({
  useEffect(()=>{
   // One motion clock drives the always-spherical pearl and acoustic rings.
   let frame=0,last=performance.now(),lastMode="idle";
+  const flight=stageRef.current?.closest<HTMLElement>(".hhFlight .shcNanoIdleLayer");
+  const wide=matchMedia("(orientation: landscape)"),reduce=matchMedia("(prefers-reduced-motion: reduce)");
+  let phase=0,energy=0,size=.56;
   const tick=(now:number)=>{
    const elapsed=Math.min(50,Math.max(0,now-last));last=now;
    const state=props.current;
@@ -100,6 +103,20 @@ export default function HudHudNanoOrb({
     if(next.mode!==lastMode)stage.dataset.voiceMode=next.mode;
     stage.style.setProperty("--hn-user",value.user.toFixed(3));
     stage.style.setProperty("--hn-hudhud",value.hud.toFixed(3));
+   }
+   if(flight){
+    // Integrate the same smoothed mic and playback envelope as the GPU.
+    // Rotation changes the projection, never the clock or audio owner.
+    energy=hudHudOrbEase(energy,Math.max(value.user,value.hud),elapsed,95,390);
+    const small=flight.dataset.orbOnly!=="true";
+    phase+=elapsed*(.00026+.00042*energy);
+    const along=reduce.matches?-.235:-.235*Math.cos(phase);
+    const across=reduce.matches?0:Math.sin(phase*1.51)*.105+Math.sin(phase*.77)*.045;
+    const lower=along>0;
+    const target=small ? .23 : lower ? .34 : .61;
+    size=hudHudOrbEase(size,target+energy*.08,elapsed,420,490);
+    const x=wide.matches?along:across,y=wide.matches?across:along;
+    flight.style.transform="translate3d("+x*100+"%,"+y*100+"%,0) scale("+size+")";
    }
    lastMode=next.mode;
    if(field){

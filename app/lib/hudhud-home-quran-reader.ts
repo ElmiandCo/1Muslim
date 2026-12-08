@@ -46,3 +46,10 @@ export function homeQuranVisibleKeyAt(count:number,read:(index:number)=>{key:str
  const row=read(Math.min(low,count-1));
  return row&&Number.isFinite(row.bottom)?row.key:null;
 }
+
+/** Only unmodified, predominantly vertical single-pointer gestures browse the
+ * chapter. Pinch/trackpad zoom and horizontal pane gestures are not narration
+ * pause requests. Actual scrollbar/keyboard scrolling remains supported. */
+export function isHomeQuranBrowseGesture(dx:number,dy:number,minimum=0):boolean{
+ return Number.isFinite(dx)&&Number.isFinite(dy)&&Math.abs(dy)>Math.max(minimum,Math.abs(dx));
+}

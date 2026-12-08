@@ -107,6 +107,8 @@ import "./search-hudhud-quran-reader.css";
 import "./search-hudhud-quran-layout.css";
 import "./hudhud-voice-visual-refresh.css";
 import "./search-hudhud-quran-analytics.css";
+import HudHudPaneControls,{useHomePanes} from "./HudHudPaneControls";
+import "./hudhud-dual-home.css";
 
 type Props={
   fusionPort?:FusionPort;
@@ -633,7 +635,7 @@ export default function SearchHudHudCardStack({
  // Owner-approved monotonic expansion: new scenes or transcript growth never
  // implicitly shrink the Command Center; only the user can manually resize.
  useEffect(()=>{
-  if(hasReply||Boolean(liveTranscript.trim()))
+  if((!editorial||allowCardDrag)&&(hasReply||Boolean(liveTranscript.trim())))
    setCommandHeight(current=>Math.max(current,clampResize(COMMAND_HEIGHT_DEFAULT*2)));
  },[line,hasReply,liveTranscript]);
  useEffect(()=>{
@@ -981,13 +983,13 @@ export default function SearchHudHudCardStack({
    departingHomePhoto?.line===line?departingHomePhoto.src:null):null;
  // Replace the THREE idle price cells with ONE connected image information
  // rail only while an actual sourced image is on the Home media stage.
- // The same 64px slot morphs back when the presentation ends.
+ // Only the legacy non-editorial surface uses this information rail.
  const mediaInfoTitle=(displayedPreview?.title||
   creditedHeroPhoto?.title||activeDirectedPhoto?.title||"").trim().slice(0,150);
  const mediaInfoSource=(displayedPreview?.source||
   creditedHeroPhoto?.source||activeDirectedPhoto?.source||"Image source").trim().slice(0,75);
  const mediaInfoMode=Boolean(!requestedVerseKey&&!directionMode&&hasReply&&presentationVisible&&!preparing&&!resetFading&&
-  imageUrl&&mediaInfoTitle&&!showingMembership&&!editorial); // Messenger Home keeps the 3 pricing buttons.
+  imageUrl&&mediaInfoTitle&&!showingMembership&&!editorial);
  const imageLabel=displayedPreview?"HudHud source image · "+displayedPreview.source:
   hasReply?(imageUrl?"HudHud source image · "+(creditedHeroPhoto?.source||activeDirectedPhoto?.source||"Web image"):""):
   preparing&&question.trim()?"":"Illustrative · "+galleryPhoto.source;
@@ -1029,6 +1031,9 @@ export default function SearchHudHudCardStack({
   }
  };
  const chartStep=useRef<((step:number)=>void)|null>(null);
+ const dockedCommand=editorial&&!allowCardDrag;
+ const dual=dockedCommand&&!directionMode&&gamePhase==="off";
+ const panes=useHomePanes(dual,freeLimitReached,verseLookupKey||question+"|"+sceneIndex);
  const [zoomedScene,setZoomedScene]=useState("");
  const zoomKey=verseLookupKey||prophetVisual?.id||imageUrl||"";
  const zoomed=Boolean(zoomKey&&zoomedScene===zoomKey);
@@ -1036,6 +1041,7 @@ export default function SearchHudHudCardStack({
  useLayoutEffect(()=>{
   if(!fusionPort)return;
   fusionPort.current=words=>{
+   if(panes.camera.current?.command(words,visibleSceneTitle+" "+question))return true;
    if(privateConversation||directionMode||gamePhase!=="off"||preparing)return false;
    const action=resolveFusion(words,{verse:verseLookupKey,prophet:prophetVisual?.id,
     analytics:quranAnalytics,subject:question,photo:hasReply&&imageUrl&&!prophetVisual&&!verseLookupKey?mediaInfoTitle:"",
@@ -1056,6 +1062,7 @@ export default function SearchHudHudCardStack({
      return true;
     case "size":
      if(quranAnalytics)onQuranAnalyticsExpandedChange?.(action.expanded);
+     else if(panes.camera.current)panes.camera.current.command(action.expanded?"zoom in":"go back to normal","");
      else if(zoomKey&&(hasReply||verseLookupKey))setZoomedScene(action.expanded?zoomKey:"");
      else return false;
      return true;
@@ -1308,10 +1315,10 @@ export default function SearchHudHudCardStack({
 
 
  // Reuse the SAME advanced speech UI: physically dock it in document flow
- // below the existing membership prices while HudHud presents a story.
+ // in the second pane while HudHud presents a story.
  // Dock the ONE original Command Center from the landing onward. Switching
  // from inline to docked during narration previously moved the page abruptly.
- const dockedCommand=editorial&&!allowCardDrag;
+
  // Only the ACTIVE speech surface follows the latest spoken words. Never
  // auto-scroll the entire Home page or push the current line into history.
  useLayoutEffect(()=>{
@@ -1418,7 +1425,7 @@ export default function SearchHudHudCardStack({
   if(hasReply)setCommandHeight(old=>Math.max(old,COMMAND_HEIGHT_DEFAULT));
  },[line,hasReply]);
  useEffect(()=>{
-  if(!dockedCommand||commandHeightManuallySet.current||!commandScroll.current)return;
+  if(dual||!dockedCommand||commandHeightManuallySet.current||!commandScroll.current)return;
   const frame=window.requestAnimationFrame(()=>{
    const panel=commandScroll.current;
    if(!panel||commandHeightManuallySet.current)return;
@@ -1436,7 +1443,7 @@ export default function SearchHudHudCardStack({
  useEffect(()=>{if(liveColorCue)setHeldColorCue(liveColorCue)},[liveColorCue]);
  useEffect(()=>{setHeldColorCue(privateConversation?null:hudHudLiveColorCue(question))},[question,privateConversation]);
  useEffect(()=>{
-  if(!commandCenter||!commandResizable||!commandScroll.current)return;
+  if(dual||!commandCenter||!commandResizable||!commandScroll.current)return;
   const reader=commandScroll.current,overflow=Math.max(0,reader.scrollHeight-reader.clientHeight);
   if(overflow>8)setCommandHeight(current=>Math.max(current,clampResize(current+overflow+28)));
  },[commandCenter,commandResizable,liveTranscript,displayNarration,sceneIndex,activeChar]);
@@ -1444,7 +1451,7 @@ export default function SearchHudHudCardStack({
  const pageScrollStop=useRef<()=>void>(()=>{});
  const lastScrollGrowth=useRef(COMMAND_HEIGHT_DEFAULT);
  useEffect(()=>{
-  if(commandHeight<=lastScrollGrowth.current||!commandCenter||!commandResizable)return;
+  if(dual||commandHeight<=lastScrollGrowth.current||!commandCenter||!commandResizable)return;
   lastScrollGrowth.current=commandHeight;
   const reader=commandScroll.current;
   if(!reader||document.hidden||Date.now()<manualReadUntil.current||
@@ -1715,7 +1722,42 @@ export default function SearchHudHudCardStack({
   gamePhase==="off"&&!privateConversation&&!quickPersonActive&&postStoryAdAt===null;
  const techOrbOnly=techOrbVisible&&(!hasReply||
   (!imageUrl&&!pillarCard&&!selectedGallery.length));
- return <>
+ const tiers=(<nav className="shcTierChooser"
+    onClick={event=>{
+     if(!freeLimitReached||!(event.target instanceof Element))return;
+     const tier=event.target.closest<HTMLButtonElement>("button[data-plan]")?.dataset.plan;
+     if(tier&&MEMBERSHIPS.some(option=>option.id===tier))window.location.assign("/membership?plan="+tier);
+    }}
+    data-media-connected={mediaInfoMode?"true":"false"}
+    data-quran-suppressed={requestedVerseKey?"true":"false"} aria-hidden={Boolean(requestedVerseKey)}
+    aria-label={mediaInfoMode?"Current photo information":"Explore 1Muslim membership tiers"}>
+    <div className="shcMediaInfoStrip" aria-hidden={!mediaInfoMode}>
+     {Boolean(storyboard&&scenes.length>1&&onSelectSlide)&&<button type="button" className="shcMediaStep"
+       disabled={!mediaInfoMode||sceneIndex<=0} tabIndex={mediaInfoMode?0:-1}
+       aria-label="Previous presentation subject" onClick={()=>onSelectSlide?.(Math.max(0,sceneIndex-1))}>‹</button>}
+     <div key={imageUrl||"no-image"} className="shcMediaInfoCopy">
+      <strong title={mediaInfoTitle}>{mediaInfoTitle}</strong>
+      <small>{mediaInfoSource}{storyboard&&scenes.length>1?" · "+(sceneIndex+1)+"/"+scenes.length:""}</small>
+     </div>
+     {Boolean(storyboard&&scenes.length>1&&onSelectSlide)&&<button type="button" className="shcMediaStep"
+       disabled={!mediaInfoMode||sceneIndex>=scenes.length-1} tabIndex={mediaInfoMode?0:-1}
+       aria-label="Next presentation subject" onClick={()=>onSelectSlide?.(Math.min(scenes.length-1,sceneIndex+1))}>›</button>}
+    </div>
+    {MEMBERSHIPS.map((tier,index)=><button type="button" key={tier.id} data-plan={tier.id}
+     className={"shcTierButton"+(index===selectedPlan?" shcTierActive":"")}
+     disabled={mediaInfoMode||Boolean(requestedVerseKey)} tabIndex={mediaInfoMode||requestedVerseKey?-1:0}
+     aria-hidden={mediaInfoMode||Boolean(requestedVerseKey)}
+     aria-pressed={index===selectedPlan} onClick={()=>{setSelectedPlan(index);setOpenedOffer(index)}}>
+     <span>{tier.name}</span><strong>{tier.rate}<small> / {tier.period}</small></strong>
+    </button>)}
+   </nav>);
+ const showPrices=dual&&!requestedVerseKey&&(freeLimitReached||panes.opening);
+ const priorVerse=verseLookupKey?adjacentHomeQuranVerseKey(verseLookupKey,-1):null;
+ const playing=verseLookupKey?recitation.playing:!!storyboard?.playing&&!playbackPaused;
+ return <div ref={panes.root} className={dual?"hhPanes":"hhPassThrough"}
+   data-prices={showPrices?(freeLimitReached?"return":"opening"):"hidden"}
+   data-night={night} data-chart-full={quranAnalytics&&quranAnalyticsExpanded}
+   style={{"--hh-extra":Math.max(0,commandHeight-COMMAND_HEIGHT_DEFAULT)+"px"} as CSSProperties}>
  <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot" data-fusion-zoom={zoomed?"true":"false"}
  onPointerDownCapture={event=>{
   if(completedPresentation?.line!==line)return;
@@ -1902,18 +1944,7 @@ export default function SearchHudHudCardStack({
      {!quranAnalytics&&!directionMode&&!privateConversation&&gamePhase==="off"&&!requestedVerseKey&&onIdlePhotoQuery&&
       <HudHudLiveColorStage cue={heldColorCue}
        onExplore={name=>onIdlePhotoQuery("Tell me about the color "+name)} />}
-     {/* Permanent tech orb with real voice energy. No bird, no timeout.
-         Keep the latest tap-to-pause photo canvas, verified images and media. */}
-     {!quranAnalytics&&techOrbVisible&&
-      <div className="shcNanoIdleLayer" data-has-reply={hasReply?"true":"false"} data-nano-transparent={techOrbOnly?"true":"false"}
-       data-orb-only={techOrbOnly?"true":"false"}
-       data-narrating={speaking?"true":"false"} data-mic-bounce={micBounce?"true":"false"} style={{backgroundColor:"transparent"}}>
-       <HudHudNanoOrb listening={listening} userSpeaking={Boolean(liveTranscript.trim())}
-        transcript={liveTranscript} soundLevel={speaking?audioBands.peak:0}
-        speaking={speaking} processing={preparing}
-        hasSearchText={Boolean(question.trim()||heardText.trim())}
-        onActivate={()=>togglePanelMicrophone(true)}/>
-      </div>}
+
     </div>
    </div>}
    {!dockedCommand&&!quranAnalytics&&voiceCard}
@@ -1923,30 +1954,7 @@ export default function SearchHudHudCardStack({
     <output className="shcDirectionAction shcDirectionHeading" aria-label="Live true north phone heading">
      <strong>{liveCompassHeading===null?"—":Math.round(liveCompassHeading)+"° "+hudHudHeadingCardinal(liveCompassHeading)}</strong>
     </output>
-   </nav>:<nav className="shcTierChooser"
-    data-media-connected={mediaInfoMode?"true":"false"}
-    data-quran-suppressed={requestedVerseKey?"true":"false"} aria-hidden={Boolean(requestedVerseKey)}
-    aria-label={mediaInfoMode?"Current photo information":"Explore 1Muslim membership tiers"}>
-    <div className="shcMediaInfoStrip" aria-hidden={!mediaInfoMode}>
-     {Boolean(storyboard&&scenes.length>1&&onSelectSlide)&&<button type="button" className="shcMediaStep"
-       disabled={!mediaInfoMode||sceneIndex<=0} tabIndex={mediaInfoMode?0:-1}
-       aria-label="Previous presentation subject" onClick={()=>onSelectSlide?.(Math.max(0,sceneIndex-1))}>‹</button>}
-     <div key={imageUrl||"no-image"} className="shcMediaInfoCopy">
-      <strong title={mediaInfoTitle}>{mediaInfoTitle}</strong>
-      <small>{mediaInfoSource}{storyboard&&scenes.length>1?" · "+(sceneIndex+1)+"/"+scenes.length:""}</small>
-     </div>
-     {Boolean(storyboard&&scenes.length>1&&onSelectSlide)&&<button type="button" className="shcMediaStep"
-       disabled={!mediaInfoMode||sceneIndex>=scenes.length-1} tabIndex={mediaInfoMode?0:-1}
-       aria-label="Next presentation subject" onClick={()=>onSelectSlide?.(Math.min(scenes.length-1,sceneIndex+1))}>›</button>}
-    </div>
-    {MEMBERSHIPS.map((tier,index)=><button type="button" key={tier.id}
-     className={"shcTierButton"+(index===selectedPlan?" shcTierActive":"")}
-     disabled={mediaInfoMode||Boolean(requestedVerseKey)} tabIndex={mediaInfoMode||requestedVerseKey?-1:0}
-     aria-hidden={mediaInfoMode||Boolean(requestedVerseKey)}
-     aria-pressed={index===selectedPlan} onClick={()=>{setSelectedPlan(index);setOpenedOffer(index)}}>
-     <span>{tier.name}</span><strong>{tier.rate}<small> / {tier.period}</small></strong>
-    </button>)}
-   </nav>)}
+   </nav>:!dockedCommand?tiers:null)}
    {gamePhase!=="off"&&<div className="shcCurrentGameControls"><HudHudGameControls onExit={exitRequestedGame}/></div>}
    {gameTrialPrompt&&gamePhase==="off"&&<button type="button" className="shcGameTrialHear"
     onClick={hearGameInvitation} aria-label="Tap to hear HudHud after your one-minute adventure preview">
@@ -1978,8 +1986,8 @@ export default function SearchHudHudCardStack({
    aria-label="Return to HudHud's latest story"
    onClick={()=>{setMembershipChoice({line,open:false})}}>↶ Review HudHud's story</button>}
  </div>
- {/* The existing .shcTierChooser above is the ONLY pricing row on Home.
-     Answer transitions may not create three additional membership offers. */}
+ {/* A single optional grid track. Removing it keeps both pane nodes mounted. */}
+ {showPrices&&tiers}
  {dockedCommand&&<div className="shcPreviewFlowClearance"
    data-preview-clearance={previewRailClearance>0?"reserved":"none"}
    style={{height:previewRailClearance+"px"}} aria-hidden="true"/>}
@@ -1989,6 +1997,22 @@ export default function SearchHudHudCardStack({
    aria-label="HudHud Command Center, spoken words and your microphone transcript">
    {voiceCard}
  </section>}
+ {dual&&<div className="hhFlight" aria-hidden="true">{!quranAnalytics&&techOrbVisible&&
+      <div className="shcNanoIdleLayer" data-has-reply={hasReply?"true":"false"} data-nano-transparent={techOrbOnly?"true":"false"}
+       data-orb-only={techOrbOnly?"true":"false"}
+       data-narrating={speaking?"true":"false"} data-mic-bounce={micBounce?"true":"false"} style={{backgroundColor:"transparent"}}>
+       <HudHudNanoOrb listening={listening} userSpeaking={Boolean(liveTranscript.trim())}
+        transcript={liveTranscript} soundLevel={speaking?audioBands.peak:0}
+        speaking={speaking} processing={preparing}
+        hasSearchText={Boolean(question.trim()||heardText.trim())}
+        />
+      </div>}</div>}
+ {dual&&<HudHudPaneControls host={panes.root} visible={panes.visible} reveal={panes.reveal}
+   listening={listening} mic={()=>togglePanelMicrophone(true)} playing={playing}
+   play={verseLookupKey?(queryVerseVisible?playQuranVerse:undefined):hasReply?(canToggleNarration?onPause:()=>onPlayFrom?.(Math.max(0,sceneIndex))):undefined}
+   previous={verseLookupKey?(priorVerse?()=>selectQuranVerse(priorVerse,-1):undefined):
+    quranAnalytics?()=>chartStep.current?.(-1):sceneIndex>0?()=>onSelectSlide?.(sceneIndex-1):undefined}
+   restart={verseLookupKey?(queryVerseVisible?()=>{recitation.stop();playQuranVerse()}:undefined):hasReply?()=>onPlayFrom?.(0):undefined}/>}
  <div className="shcBelowCardReserve" style={{height:allowCardDrag?drag.belowSpace:0,transitionDuration:allowCardDrag?(drag.landing.text==="reroute"?"700ms":"500ms"):"0ms"}} aria-hidden="true"/>
- </>;
+ </div>;
 }

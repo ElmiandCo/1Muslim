@@ -1,3 +1,4 @@
+import {paneCommand} from "./hudhud-pane-command.ts";
 import {adjacentHomeQuranVerseKey} from "./quran-verse-navigation.ts";
 
 export type FusionScene={
@@ -24,6 +25,7 @@ export function fusionIntent(words:string){
  if(/^(?:show me |go to )?(?:the )?next (?:one|photo|image|picture|verse|ayah|chart|graph)$/.test(s))return "next";
  if(/^(?:make (?:that|this|it) bigger|expand (?:that|this|it|the chart)|zoom in)$/.test(s))return "expand";
  if(/^(?:make (?:that|this|it) smaller|shrink (?:that|this|it)|zoom out)$/.test(s))return "shrink";
+ if(paneCommand(words))return "camera";
  if(/^(?:play (?:that|it) again|replay(?: it| that| the presentation)?)$/.test(s))return "replay";
  if(/^open (?:that|this|the) (?:verse|ayah)$/.test(s))return "open";
  if(/^(?:show me something similar|more like (?:that|this)|show me more like (?:this|that))$/.test(s))return "similar";
@@ -34,7 +36,7 @@ export function fusionIntent(words:string){
 }
 export function resolveFusion(words:string,scene:FusionScene){
  const intent=fusionIntent(words);
- if(!intent)return null;
+ if(!intent||intent==="camera")return null;
  if(intent==="previous"||intent==="next"){
   const step:1|-1=intent==="next"?1:-1;
   if(scene.verse)return {kind:"verse",key:adjacentHomeQuranVerseKey(scene.verse,step),step} as const;
