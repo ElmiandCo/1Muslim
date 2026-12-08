@@ -368,7 +368,7 @@ test("Explicit Arabic named surahs support both word orders without guessing ver
 
 
 // Continuous-reader boundary regression. All text below is synthetic, not scripture.
-import {parseHomeQuranChapter,homeQuranVisibleKey,homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,homeQuranTouchStep,canHomeQuranBrowse,homeQuranScrollOffset,homeQuranScrollEvent,homeQuranAlignmentOffset,homeQuranRevealOffset,homeQuranSourceHighlight,homeQuranLayoutChanged} from "../app/lib/hudhud-home-quran-reader.ts";
+import {homeQuranBoundaryFromUtterance,parseHomeQuranChapter,homeQuranVisibleKey,homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,homeQuranTouchStep,canHomeQuranBrowse,homeQuranScrollOffset,homeQuranScrollEvent,homeQuranAlignmentOffset,homeQuranRevealOffset,homeQuranSourceHighlight,homeQuranLayoutChanged} from "../app/lib/hudhud-home-quran-reader.ts";
 import {HUDHUD_CHAPTER_ATTRIBUTION as readerCredit} from "../app/lib/hudhud-quran-chapter.ts";
 test("Home continuous reader accepts complete ordered same-surah rows and rejects stale/mixed data",()=>{
  for(const [i,count] of QURAN_VERSE_COUNTS.entries()){
@@ -596,4 +596,22 @@ test("Quran requested verse positioning waits for measurable Home geometry",()=>
  assert.ok(reader.includes("if(target===null){reported.current=null;return;}"));
  assert.equal(reader.split("if(reported.current===null){alignVisibleVerse();return;}").length,3);
  assert.match(reader,/function beginBrowse\(\)\{\s*if\(reported.current===null\)return;/);
+});
+
+test("Actual audio character boundaries map only exact source segments, never recap or explanations",()=>{
+ const row={key:"2:227",arabic:"  بَ تَ  ",english:"  first second third  ",translation:readerCredit.translator,source:"AlQuran Cloud"};
+ const identity={key:row.key,token:8,sentence:2,word:1,language:"en"};
+ const segment={kind:"source",utterance:"second third",sourceStart:8};
+ const match=homeQuranBoundaryFromUtterance(row,identity,segment,0);
+ assert.deepEqual(match,{...identity,start:8,end:14,text:"second"});
+ assert.deepEqual(homeQuranBoundaryFromUtterance(row,identity,segment,7),{...identity,start:15,end:20,text:"third"});
+ for(const i of [1,6,12,-1,NaN,0.5])assert.equal(homeQuranBoundaryFromUtterance(row,identity,segment,i),null);
+ for(const patch of [{kind:"recap"},{kind:"explanation"},{utterance:"second invented"},{sourceStart:9},{utterance:"secon"}])assert.equal(homeQuranBoundaryFromUtterance(row,identity,{...segment,...patch},0),null);
+ for(const patch of [{key:"2:228"},{token:-1},{word:NaN}])assert.equal(homeQuranBoundaryFromUtterance(row,{...identity,...patch},segment,0),null);
+ const ar={...identity,language:"ar"};
+ assert.deepEqual(homeQuranBoundaryFromUtterance(row,ar,{kind:"source",utterance:"بَ تَ",sourceStart:2},3),{...ar,start:5,end:7,text:"تَ"});
+ const state={visibleKey:row.key,bookmarkKey:row.key,token:8,sentence:2,word:1,phase:"playing",recap:false};
+ assert.deepEqual(homeQuranSourceHighlight(state,row,"en",match),["  first ","second"," third  "]);
+ assert.equal(homeQuranSourceHighlight({...state,token:9},row,"en",match),null);
+ assert.equal(homeQuranSourceHighlight({...state,phase:"paused"},row,"en",match),null);
 });

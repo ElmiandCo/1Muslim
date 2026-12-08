@@ -142,3 +142,32 @@ export function homeQuranAlignmentOffset(scrollTop:number,scrollHeight:number,cl
     clientWidth<=0||clientHeight<=0||scrollHeight<clientHeight||rowBottom<=rowTop)return null;
  return homeQuranScrollOffset(scrollTop+rowTop-viewportTop,scrollHeight,clientHeight);
 }
+
+/** Map a genuine audio character boundary to the displayed, verified verse.
+ * The caller must pass the exact spoken source segment and its explicit
+ * offset in that verse, captured with the playback token. Do not search for
+ * matching phrases in explanations, guess word timings from cloud progress,
+ * or normalize Arabic / translation text. No exact boundary means no mark.
+ */
+export function homeQuranBoundaryFromUtterance(
+ row:HudHudChapterRow,
+ identity:Pick<HomeQuranSourceBoundary,"token"|"key"|"sentence"|"word"|"language">,
+ segment:{kind:"source"|"recap"|"explanation";utterance:string;sourceStart:number},
+ charIndex:number,
+):HomeQuranSourceBoundary|null{
+ if(segment.kind!=="source"||identity.key!==row.key||
+    ![identity.token,identity.sentence,identity.word,segment.sourceStart,charIndex].every(v=>Number.isSafeInteger(v)&&v>=0))return null;
+ const source=identity.language==="ar"?row.arabic:identity.language==="en"?row.english:null;
+ if(source===null)return null;
+ const {utterance,sourceStart}=segment;
+ const sourceEnd=sourceStart+utterance.length;
+ if(!utterance||charIndex>=utterance.length||sourceEnd>source.length||
+    source.slice(sourceStart,sourceEnd)!==utterance||
+    (sourceStart>0&&!/\s/u.test(source[sourceStart-1]))||
+    (sourceEnd<source.length&&!/\s/u.test(source[sourceEnd])))return null;
+ const start=sourceStart+charIndex;
+ if(/\s/u.test(source[start])||(start>0&&!/\s/u.test(source[start-1])))return null;
+ let end=start;
+ while(end<sourceEnd&&!/\s/u.test(source[end]))end++;
+ return {...identity,start,end,text:source.slice(start,end)};
+}
