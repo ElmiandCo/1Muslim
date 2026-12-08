@@ -35,6 +35,14 @@ const requestCue=/\b(?:who|whose|whom|what|what's|where|where's|when|why|how|whi
  */
 export function hudHudVoiceSettledPlan(raw){
  const plan=hudHudSmartSpeechPlan(raw);
+ const settled=hudHudVoiceLiveDraft(raw);
+ if(/\b(?:i want to see|i (?:was wondering|wonder) if (?:you|we) (?:can|could)|can you show me|please show me|a presentation on)\s*[.!?]*$/i.test(settled)||
+    openEnding.test(settled)||/\b(?:to|the|a|an|of|for|about|with|my|our)\s*[,.!?]*$/i.test(settled))
+  return {...plan,kind:"wait",autoSubmit:false,topic:""};
+ if(/^(?:(?:hey )?(?:hud ?hud,? )?(?:can you hear me|are you listening|how are you(?: doing)?|how do you feel)|(?:i want to|can we|let['’]s) talk about (?:me|my .+)|thanks(?: so much)?|thank you(?: so much)?|that makes sense|got it|i understand|i (?:feel|am feeling|had a|have been feeling) .+|i['’]m (?:sad|tired|excited|worried|happy|anxious|lonely))\s*[.!?]*$/i.test(settled))
+  return {...plan,kind:"chat",autoSubmit:true,context:settled,topic:"",silenceMs:1250};
+ if(/^(?:please )?(?:give me a presentation (?:on|about)|present|open|navigate to|take me to|play (?:me )?(?:a )?video (?:on|about|of)) .+/i.test(settled)&&!plan.autoSubmit&&!/\b(?:private|password|account|bank|medical|secret)\b/i.test(settled))
+  return {...plan,kind:"search",autoSubmit:true,context:settled,topic:settled.slice(0,70),silenceMs:1350};
  if(plan.autoSubmit)return plan;
  const text=hudHudVoiceLiveDraft(raw);
  const words=text.split(/\s+/u).filter(Boolean);

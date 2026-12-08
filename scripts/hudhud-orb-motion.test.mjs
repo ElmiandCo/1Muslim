@@ -1,3 +1,4 @@
+import "./hudhud-conversation-home.test.mjs";
 import test from "node:test";
 import "./hudhud-interactive-flight.test.mjs";
 import assert from "node:assert/strict";

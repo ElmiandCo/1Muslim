@@ -33,7 +33,7 @@ test("Search Home displays interim words live and keeps the same green person / 
  assert.match(home,/setSearch\(correctedPreview\)/);
  assert.match(home,/setLiveTranscript\(spoken\)/);
  assert.match(home,/data-capture=\{listening\?"live":"ready"\}/);
- assert.match(home,/else greet\(\);/);
+ assert.match(home,/else if\(!welcomed.current&&!landingVoiceInterrupted.current\)greet\(true\);/);
  assert.match(card,/shcInlineSpeech shcSpeakerUser/);
  assert.match(card,/shcLiveNarratedText/);
  assert.match(css,/shcInlineSpeech\.shcSpeakerUser/);

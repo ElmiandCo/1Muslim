@@ -179,6 +179,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
     }
     // "Submit this" commits only an uncommitted review draft in memory.
     // It never replays a prior completed query or searches those words.
+    if(finals.join(" ").trim()!==raw){pending=null;return}
     const searchReview=hudHudVoiceSearchReview(full,pendingSearch.current,searchHabit.current);
     if(searchReview.kind!=="pass"){
      pending=null;
