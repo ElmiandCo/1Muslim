@@ -368,7 +368,7 @@ test("Explicit Arabic named surahs support both word orders without guessing ver
 
 
 // Continuous-reader boundary regression. All text below is synthetic, not scripture.
-import {parseHomeQuranChapter,homeQuranVisibleKey,homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,homeQuranScrollEvent,homeQuranSourceHighlight} from "../app/lib/hudhud-home-quran-reader.ts";
+import {parseHomeQuranChapter,homeQuranVisibleKey,homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,homeQuranScrollEvent,homeQuranSourceHighlight,homeQuranLayoutChanged} from "../app/lib/hudhud-home-quran-reader.ts";
 import {HUDHUD_CHAPTER_ATTRIBUTION as readerCredit} from "../app/lib/hudhud-quran-chapter.ts";
 test("Home continuous reader accepts complete ordered same-surah rows and rejects stale/mixed data",()=>{
  for(const [i,count] of QURAN_VERSE_COUNTS.entries()){
@@ -483,4 +483,18 @@ test("Continuous reader fits the bounded Home pane and zooms text without scalin
  assert.ok(reader.includes('fontSize:"calc(16px * var(--hh-zoom, 1))"'));
  assert.ok(reader.includes('minWidth:56,minHeight:56,fontSize:30'));
  assert.ok(reader.indexOf('Loading verified chapter')<reader.indexOf('gridTemplateColumns:"minmax(0,1fr) auto minmax(0,1fr)"'));
+});
+
+test("Continuous reader distinguishes viewport reflow from user browsing and preserves the narrated verse",()=>{
+ const before={width:320,height:240,contentHeight:4000};
+ assert.equal(homeQuranLayoutChanged(null,before),false);
+ assert.equal(homeQuranLayoutChanged(before,{...before}),false);
+ for(const changed of [{width:640},{height:100},{contentHeight:8000}]){
+  assert.equal(homeQuranLayoutChanged(before,{...before,...changed}),true);
+ }
+ assert.equal(homeQuranLayoutChanged(before,{...before,width:NaN}),false);
+ const reader=read("app/search/HudHudContinuousQuranReader.tsx");
+ assert.ok(reader.includes("new ResizeObserver"));
+ assert.ok(reader.includes("observer.disconnect()"));
+ assert.match(reader,/if\(reflow&&\(narration\.phase==="playing"\|\|narration\.phase==="starting"\)&&pauseRequestedFor\.current!==narration\.token\)\{\s*alignVisibleVerse\(\);\s*return;/);
 });

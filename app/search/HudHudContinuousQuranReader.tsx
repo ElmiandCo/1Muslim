@@ -3,7 +3,7 @@ import {memo,useCallback,useEffect,useLayoutEffect,useRef,useState} from "react"
 import Link from "next/link";
 import {parseQuranVerseKey,type HomeQuranNarrationState} from "../lib/quran-verse-navigation";
 import {HUDHUD_CHAPTER_ATTRIBUTION} from "../lib/hudhud-quran-chapter";
-import {homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,homeQuranScrollEvent,homeQuranSourceHighlight,parseHomeQuranChapter,type HomeQuranChapter,type HomeQuranSourceBoundary} from "../lib/hudhud-home-quran-reader";
+import {homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,homeQuranScrollEvent,homeQuranSourceHighlight,homeQuranLayoutChanged,parseHomeQuranChapter,type HomeQuranChapter,type HomeQuranSourceBoundary,type HomeQuranLayout} from "../lib/hudhud-home-quran-reader";
 
 type Props={
  narration:HomeQuranNarrationState;
@@ -58,6 +58,7 @@ export default function HudHudContinuousQuranReader(props:Props){
  const positionedData=useRef<HomeQuranChapter|null>(null);
  const expectedScroll=useRef<number|null>(null);
  const lastScroll=useRef<number|null>(null);
+ const layout=useRef<HomeQuranLayout|null>(null);
  const pauseRequestedFor=useRef<number|null>(null);
  const touchOrigin=useRef<{x:number;y:number}|null>(null);
  const data=result?.chapter===chapter?result.data:null;
@@ -80,15 +81,10 @@ export default function HudHudContinuousQuranReader(props:Props){
   return ()=>controller.abort();
  },[chapter,retry]);
 
- useLayoutEffect(()=>{
+ const measureLayout=(box:HTMLDivElement):HomeQuranLayout=>({width:box.clientWidth,height:box.clientHeight,contentHeight:box.scrollHeight});
+ const alignVisibleVerse=useCallback(()=>{
   const box=viewport.current,row=nodes.current.get(narration.visibleKey);
-  if(positionedData.current!==data){
-   positionedData.current=data;
-   reported.current=null;
-   expectedScroll.current=null;
-   lastScroll.current=box?.scrollTop??null;
-  }
-  if(!data||!box||!row||reported.current===narration.visibleKey)return;
+  if(!data||!box||!row)return;
   const desired=box.scrollTop+row.getBoundingClientRect().top-box.getBoundingClientRect().top-box.clientTop;
   const target=Math.max(0,Math.min(desired,box.scrollHeight-box.clientHeight));
   if(Math.abs(box.scrollTop-target)>=1){
@@ -97,8 +93,41 @@ export default function HudHudContinuousQuranReader(props:Props){
    expectedScroll.current=box.scrollTop;
   }else expectedScroll.current=null;
   lastScroll.current=box.scrollTop;
+  layout.current=measureLayout(box);
   reported.current=narration.visibleKey;
  },[data,narration.visibleKey]);
+
+ useLayoutEffect(()=>{
+  const box=viewport.current;
+  if(positionedData.current!==data){
+   positionedData.current=data;
+   reported.current=null;
+   expectedScroll.current=null;
+   lastScroll.current=box?.scrollTop??null;
+   layout.current=box?measureLayout(box):null;
+  }
+  if(!data||!box||reported.current===narration.visibleKey)return;
+  alignVisibleVerse();
+ },[data,narration.visibleKey,alignVisibleVerse]);
+
+ // Zoom and pane/viewport resizing may change scroll geometry without a
+ // user browsing. Keep the narrated ayah at the reading line, but never
+ // compete with a manual pause or snap a paused reader back to the bookmark.
+ useLayoutEffect(()=>{
+  const box=viewport.current;
+  if(!data||!box||typeof ResizeObserver==="undefined")return;
+  const observer=new ResizeObserver(()=>{
+   const next=measureLayout(box),changed=homeQuranLayoutChanged(layout.current,next);
+   layout.current=next;
+   if(changed&&(narration.phase==="playing"||narration.phase==="starting")&&
+      pauseRequestedFor.current!==narration.token)alignVisibleVerse();
+  });
+  observer.observe(box);
+  const first=nodes.current.get(data.verses[0].key),active=nodes.current.get(narration.visibleKey);
+  if(first)observer.observe(first);
+  if(active&&active!==first)observer.observe(active);
+  return ()=>observer.disconnect();
+ },[data,narration.visibleKey,narration.phase,narration.token,alignVisibleVerse]);
 
  // A manual gesture cancels suppression before the browser moves the viewport.
  // Keyboard/assistive/scrollbar scrolling is also handled by onScroll.
@@ -115,6 +144,12 @@ export default function HudHudContinuousQuranReader(props:Props){
  function scrolled(){
   const box=viewport.current;
   if(!box||!data)return;
+  const nextLayout=measureLayout(box),reflow=homeQuranLayoutChanged(layout.current,nextLayout);
+  layout.current=nextLayout;
+  if(reflow&&(narration.phase==="playing"||narration.phase==="starting")&&pauseRequestedFor.current!==narration.token){
+   alignVisibleVerse();
+   return;
+  }
   const actual=box.scrollTop;
   const event=homeQuranScrollEvent(lastScroll.current,expectedScroll.current,actual);
   if(!Number.isFinite(actual))return;

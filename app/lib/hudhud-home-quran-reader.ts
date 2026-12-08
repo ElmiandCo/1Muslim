@@ -84,3 +84,11 @@ export function homeQuranSourceHighlight(narration:HomeQuranNarrationState,row:H
     (end<source.length&&!/\s/u.test(source[end])))return null;
  return [source.slice(0,start),source.slice(start,end),source.slice(end)];
 }
+
+/** A viewport reflow (rotation, pane expansion or text zoom) is not a
+ * manual verse browse. Compare actual scroll geometry, not elapsed time. */
+export type HomeQuranLayout={width:number;height:number;contentHeight:number};
+export function homeQuranLayoutChanged(previous:HomeQuranLayout|null,next:HomeQuranLayout):boolean{
+ return previous!==null&&[next.width,next.height,next.contentHeight].every(Number.isFinite)&&
+ (previous.width!==next.width||previous.height!==next.height||previous.contentHeight!==next.contentHeight);
+}
