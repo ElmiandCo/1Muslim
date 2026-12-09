@@ -39,6 +39,10 @@ test("4.2 Africa visuals reject greetings and unconnected results, rank narrated
  assert.ok(africaQueries.includes("Sahara desert")&&africaQueries.includes("Nile river"));
  assert.ok(topicalTitle("Murchison Falls, Nile River, Uganda",q));
  assert.ok(topicalTitle("Old kasbah in the Sahara desert",q));
+ const actual=["Africa Continent Location Map","Sahara desert","Nile River, Uganda","Africa Serengeti","Maputo skyline from cruiseship East Africa","Map of Africa"]
+  .map((title,i)=>({title,imageUrl:"https://example.org/scene/"+i}));
+ const scenes=["Africa is the second-largest continent. Here is a map.","The Sahara desert stretches across the north.","The Nile flows north.","The Serengeti is home to many animals.","Cities across Africa include Maputo."];
+ assert.deepEqual(planHomeFrames(actual,q,scenes),actual.slice(0,5));
  const pool=["Welcome to Africa","Good morning","Tokyo city","Africa map","Africa Nile","Africa Sahara","Africa Serengeti","Africa Nairobi","Africa Sahel","Africa Nile"].map((title,i)=>({title,imageUrl:"https://example.org/"+i}));
  const picked=planHomeFrames(pool,q,["Map of Africa","The Nile Nile Nile","Sahara desert","Serengeti","Nairobi"]);
  assert.equal(picked.length,5);assert.equal(picked[0].title,"Africa map");

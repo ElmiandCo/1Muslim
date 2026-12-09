@@ -72,7 +72,9 @@ export function planHomeFrames<T extends Photo>(photos:readonly T[],question:str
  const result:T[]=[];
  for(let slot=0;slot<5&&remaining.length;slot++){
   const words=terms(passages[Math.floor(slot*passages.length/Math.min(5,candidates.length))]||"");
-  const score=(item:typeof remaining[number])=>item.score+words.filter(w=>item.label.includes(w)).length*8;
+  // A named detail in the active passage outranks another image of the broad topic.
+  const score=(item:typeof remaining[number])=>item.score+words.filter(w=>item.label.includes(w))
+   .reduce((n,w)=>n+(focus.includes(w)?8:16),0);
   remaining.sort((a,b)=>score(b)-score(a));
   result.push(remaining.shift()!.photo);
  }
