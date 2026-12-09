@@ -101,6 +101,7 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
    if(!navigator.userActivation?.hasBeenActive&&!hudHudSpeakerOptedIn())setNeedsSound(true);
   }catch{setNeedsSound(true)}
  },[]);
+ useEffect(()=>{if(voiceOn&&hudHudSpeakerOptedIn())setNeedsSound(false)},[voiceOn]);
  const welcomeInterrupted=useRef(false);
  const greeted=useRef(false);
  const greeting="Hello! As-salamu alaykum."+welcomeDemo;
@@ -117,12 +118,11 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
   player.current?.stop();setPaused(false);setSpeaking(false);
   setStoryboard(previous=>previous?{...previous,playing:false,activeChar:-1}:previous);
  };
- const welcome=(gesture=false)=>{
-  if(userSpeaking.current||welcomeInterrupted.current||greeted.current||activeQuestion||line||document.hidden||(!gesture&&!voiceOn))return;
-  try{if(sessionStorage.getItem("1muslim:guest-welcome")){greeted.current=true;if(gesture&&!voiceOn)onSpeakerToggle?.();return}}catch{}
+ const welcome=()=>{
+  if(userSpeaking.current||welcomeInterrupted.current||greeted.current||activeQuestion||line||document.hidden||!voiceOn)return;
+  try{if(sessionStorage.getItem("1muslim:guest-welcome")){greeted.current=true;return}}catch{}
   greeted.current=true;
   const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
-  if(gesture){voice.prime();if(!voiceOn)onSpeakerToggle?.()}
   setNeedsSound(false);setWelcomeActive(true);setWelcomeChars(0);
   const turn=epoch.current;
   void voice.play(greeting,()=>{
@@ -484,7 +484,7 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
      setLine(null);setStoryboard(null);setThinking(false);setError("");setWebData(null);
     }}
     welcomeActive={welcomeActive} welcomeText={greeting} welcomeChars={welcomeChars}
-    enableWelcome={(!voiceOn||needsSound)&&!greeted.current&&!welcomeInterrupted.current?()=>welcome(true):undefined} stopWelcome={stop}
+    stopWelcome={stop}
     editorial onPause={toggle} onOrbListen={dictation.ensureListening} onStopForReset={stop} onReset={resetGuestPresentation} onSelectSlide={index=>{
      stop();
      setStoryboard(previous=>previous?{...previous,sceneIndex:index,activeChar:-1,playing:false}:previous);
