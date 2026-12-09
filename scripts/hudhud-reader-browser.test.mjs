@@ -123,6 +123,25 @@ test("continuous Home reader in Chrome – guest and member, scroll, resume, rot
     view.scrollTop=0;view.dispatchEvent(new Event("scroll",{bubbles:true}));
     await wait(()=>api.key==="114:1");
     check(!clip.paused&&api.arabic.playingKey==="114:4","scroll stopped or replaced Arabic");
+    // A canceled play() may reject after a fresh attempt has started on
+    // the very same native clip. It must never stop the fresh attempt.
+    api.arabic.stop();
+    const attempts=[];
+    window.Audio=class {constructor(){clip=this;this.paused=true}
+     play(){return new Promise((resolve,reject)=>attempts.push({resolve:()=>{this.paused=false;resolve()},reject}))}
+     pause(){this.paused=true}
+    };
+    api.toggleArabic();
+    api.toggleArabic();
+    check(attempts.length===1&&clip.paused,"second tap did not cancel pending Arabic");
+    api.toggleArabic();
+    check(attempts.length===2,"fresh Arabic attempt not started");
+    attempts[0].reject(new Error("canceled by pause"));
+    await new Promise(r=>setTimeout(r,20));
+    check(!api.arabic.error,"canceled attempt surfaced an audio error");
+    attempts[1].resolve();
+    await wait(()=>api.arabic.playing);
+    check(!clip.paused&&api.arabic.playingKey==="114:1","old rejection canceled fresh Arabic");
     void api.explain();void api.explain();
     await wait(()=>clip.paused&&pending.length===6);
     check(pending[5].text==="Certainly, I can explain this to you. Here is a practical example.","repeated the source or lost the opening");
