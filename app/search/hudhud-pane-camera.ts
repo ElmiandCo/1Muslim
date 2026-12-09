@@ -83,6 +83,10 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void,onLowe
  function click(e:MouseEvent){
   cancelLowerTap();
   const pane=paneOf(e.target);if(!pane)return;
+  // A synthetic click after a long press must not start the microphone.
+  if(e.detail&&(root.dataset.exchanging||performance.now()<Number(root.dataset.suppressPaneTap))){
+   last=null;e.preventDefault();e.stopPropagation();return;
+  }
   const strip=root.dataset.focusPane&&root.dataset.focusPane!==pane;
   if(!strip&&(native(e.target)||e.detail===0||pane==="top"&&top.dataset.mediaGestures))return;
   e.preventDefault();e.stopPropagation();
