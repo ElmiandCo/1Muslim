@@ -153,6 +153,22 @@
  .hhPanes>.shcRestoredCommandDock:has(.shcSpeechShelf:is([data-mode=half],[data-mode=full],[data-dragging=true])){
   z-index:7!important;
  }
+ /* A moving parent also moves every text baseline and touch target. Keep
+    the presentation animation outside the drawer's reading state. */
+ .shcVoiceFloat:has(.shcSpeechShelf:not([data-mode=hidden])){
+  animation:none!important;transform:none!important;
+ }
+ :is(.smhNight,.smhCinematicNight,[data-night=true]) .shcVoiceFloat:has(.shcSpeechShelf:not([data-mode=hidden])){
+  background:#000!important;border-color:#303030!important;
+ }
+ .shcVoiceFloat:has(.shcSpeechShelf:not([data-mode=hidden])) .shcCommandResizeHandle{
+  top:2px!important;bottom:auto!important;right:6px!important;
+  color:#707070!important;font-size:22px!important;
+ }
+ .shcSpeechShelf .shcSpeechShelfGrip:focus-visible{outline:none!important}
+ .shcSpeechShelf .shcSpeechShelfGrip:focus-visible .shcSpeechShelfGripLine{
+  outline:2px solid var(--chat-subtle);outline-offset:3px;
+ }
  .shcSpeechShelf:not([data-mode=hidden]){
   background:var(--chat-paper)!important;color:var(--chat-ink)!important;
   border-top:1px solid var(--chat-stroke)!important;
@@ -244,7 +260,7 @@
  }
  .shcMessengerImageAttachment button{color:inherit!important}
  .shcMessengerAttachmentNotice{color:var(--chat-subtle)!important}
- .shcSpeechShelf :is(button,a,textarea,.shcSpeechShelfGrip,.shcSpeechHistoryEntry):focus-visible,
+ .shcSpeechShelf :is(button,a,textarea,.shcSpeechHistoryEntry):focus-visible,
  .shcMessengerReactionChoices button:focus-visible{
   outline:2px solid currentColor!important;outline-offset:-2px!important;
  }

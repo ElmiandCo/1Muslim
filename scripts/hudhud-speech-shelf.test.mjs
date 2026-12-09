@@ -92,6 +92,7 @@ test("premium native emoji buttons still insert into a local unsent draft",()=>{
 
 test("HudHud history distinguishes speakers by layout and neutral contrast in both themes",()=>{
  const css=read("app/search/search-hudhud-speech-shelf.css");
+ assert.match(css,/\.shcVoiceFloat:has\(\.shcSpeechShelf:not\(\[data-mode=hidden\]\)\)\{\s*animation:none!important;transform:none!important/);
  assert.match(css,/--chat-paper:#fff;--chat-ink:#161616/);
  assert.match(css,/--chat-paper:#000;--chat-ink:#f5f5f5/);
  assert.match(css,/\.shcSpeechHistoryEntry p\{\s*font:400 /);
