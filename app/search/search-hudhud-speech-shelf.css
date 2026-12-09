@@ -143,7 +143,7 @@
   --chat-bubble:#000;--chat-reverse:#fff;--chat-stroke:#dedede;--chat-field:#f8f8f8;
   --chat-font:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
  }
- :is(.smhNight,.smhCinematicNight,[data-night=true]) :is(.shcSpeechShelf,.shcMessengerComposer){
+ :is(.smhNight,.smhCinematicNight,[data-night=true]) :is(.shcRestoredCommandDock,.shcSpeechShelf,.shcMessengerComposer){
   --chat-paper:#000;--chat-ink:#f5f5f5;--chat-subtle:#aeaeae;
   --chat-bubble:#e9e9e9;--chat-reverse:#111;--chat-stroke:#383838;--chat-field:#222;
   color-scheme:dark;
@@ -158,8 +158,44 @@
  .shcVoiceFloat:has(.shcSpeechShelf:not([data-mode=hidden])){
   animation:none!important;transform:none!important;
  }
- :is(.smhNight,.smhCinematicNight,[data-night=true]) .shcVoiceFloat:has(.shcSpeechShelf:not([data-mode=hidden])){
-  background:#000!important;border-color:#303030!important;
+ /* The Home theme owns the whole speech pane. The drawer only controls
+    geometry, so dragging or closing it never changes the reading surface. */
+ @media (forced-colors:none){
+  .hhPanes[data-night=true]>.shcRestoredCommandDock,
+  .hhPanes[data-night=true] .shcRestoredCommandDock .shcVoiceFloat{
+   background:var(--chat-paper)!important;color:var(--chat-ink)!important;
+   border-color:var(--chat-stroke)!important;
+  }
+  .hhPanes[data-night=true] .shcRestoredCommandDock :is(
+   .shcVoiceHeading,.shcSpeakerTurnStatus,.shcCommandCopy,.shcSpeechNow p,
+   .shcSpokenPhrase,.shcCinemaOutgoing,.shcSpokenLine,.shcMicTypewriterNotice,
+   .shcInlineSpeechLabel,.shcQuranTranslation,.shcQuranTranslationTitle,
+   .shcAccessGuideTop strong,.shcAccessGuidePrice,.shcFreeLimitUpgrade strong){
+   color:var(--chat-ink)!important;
+  }
+  .hhPanes[data-night=true] .shcRestoredCommandDock .shcNarrationControl{
+   background:var(--chat-field)!important;color:var(--chat-ink)!important;
+   border-color:var(--chat-stroke)!important;
+  }
+  .hhPanes[data-night=true] .shcRestoredCommandDock .shcFreeLimitUpgrade{
+   background:var(--chat-paper)!important;color:var(--chat-ink)!important;
+   border-color:#31594f;
+  }
+  .hhPanes[data-night=true] .shcRestoredCommandDock :is(.shcFreeLimitUpgrade small,.shcAccessGuide small){
+   color:#bdccc8!important;
+  }
+  .hhPanes[data-night=true] .shcRestoredCommandDock .shcCommandResizeHandle{
+   color:#95ddcb!important;
+  }
+  .hhPanes[data-night=true] .shcSpeechShelf .shcSpeechShelfGripLine{
+   background:var(--chat-subtle)!important;
+  }
+  /* WebKit paints dictated text with its own fill, even when color changes. */
+  .hhPanes[data-night=true] .shcRestoredCommandDock .shcEditorialWord{
+   color:var(--chat-ink)!important;-webkit-text-fill-color:currentColor!important;
+  }
+  .hhPanes[data-night=true] .shcRestoredCommandDock .shcEditorialWord[data-chroma=blue]{color:#91caff!important}
+  .hhPanes[data-night=true] .shcRestoredCommandDock .shcEditorialWord[data-chroma=violet]{color:#c8b5ff!important}
  }
  .shcVoiceFloat:has(.shcSpeechShelf:not([data-mode=hidden])) .shcCommandResizeHandle{
   top:2px!important;bottom:auto!important;right:6px!important;
