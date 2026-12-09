@@ -209,7 +209,7 @@ export async function POST(req: NextRequest) {
         reply:scienceQuery?.startsWith("protocell")?
           "These are scientific illustrations and models, not photographs of the first living cell.":
           "Let's explore "+presentation.query+".",
-        presentation,images,visualRevision:reviewed.visualRevision,matches:[],remaining,limitReached:remaining===0,unlocked:auth.unlocked,
+        presentation,images,matches:[],remaining,limitReached:remaining===0,unlocked:auth.unlocked,visualRevision:reviewed.visualRevision,
         ...(labProfile ? { labUsage: { attempts: labAttempts, incomplete: labUsageIncomplete, externalToolCalls: labExternalToolCalls } } : {}),
       },200,guestToken);
     }

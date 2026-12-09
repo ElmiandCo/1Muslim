@@ -93,9 +93,9 @@ test("held-out evaluation counts first candidates once and reverts thresholds on
 function compile(path,deps,fetcher){
  const output=ts.transpileModule(read(path),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
  const exports={};
- Function("exports","require","process","fetch",output)(exports,key=>{
+ Function("exports","require","process","fetch","window",output)(exports,key=>{
   const item=deps[key.split("/").at(-1)];assert.ok(item,"unexpected dependency "+key);return item;
- },{env:{SUPABASE_SERVICE_ROLE_KEY:"fixture-only",NEXT_PUBLIC_SUPABASE_URL:"https://example.org"}},fetcher);
+ },{env:{SUPABASE_SERVICE_ROLE_KEY:"fixture-only",NEXT_PUBLIC_SUPABASE_URL:"https://example.org"}},fetcher,{setTimeout});
  return exports;
 }
 function fixture(){
@@ -340,4 +340,33 @@ test("holdouts, confirmed timing and accuracy are separated by active policy",()
  assert.deepEqual(learning.heldOutStats([held({})],"v2"),{count:0,accuracy:null,median:null,p95:null});
  assert.equal(learning.liveVisualIntent("black cats").topic,"");
  assert.equal(learning.liveVisualIntent("the topic is red panda").topic,"red panda");
+});
+
+test("Home rechecks a cached subject and invalidates pending requests on activation",async()=>{
+ let revision="baseline",lookups=0,clears=0,inflight;
+ const hook=compile("app/search/useHudHudTopicImages.ts",new Proxy({
+  "hudhud-visual-training":visual,
+  "hudhud-image-rank":{rankHudHudImageResults:items=>[...items].reverse()},
+  "hudhud-home-sourced-photos":{clearHomeSourcedPhotos:()=>clears++}
+ },{get:(object,k)=>object[k]||{}}),async(url,opts)=>{
+  if(url.endsWith("?revision=1"))return {ok:true,json:async()=>({revision})};
+  lookups++;
+  if(url.endsWith("=dog"))return new Promise((resolve,reject)=>{
+   inflight=opts.signal;inflight.addEventListener("abort",()=>reject(Error("cancelled")));
+  });
+  const results=(revision==="baseline"?["a","b"]:["b","a"]).map(imageUrl=>({title:"cat",imageUrl}));
+  return {ok:true,json:async()=>({results,visualRevision:revision,preferredUrl:results[0].imageUrl})};
+ });
+ const first=async()=>(await hook.prefetchHudHudTopicPhotos("cat"))[0];
+ assert.equal((await first()).imageUrl,"a");
+ assert.equal((await first()).imageUrl,"a");
+ assert.equal(lookups,1);
+ revision="published";
+ const preferred=await first();
+ assert.equal(preferred.imageUrl,"b");assert.equal(preferred.preferredVisual,true);
+ assert.equal(lookups,2);
+ const pending=hook.prefetchHudHudTopicPhotos("dog");
+ hook.clearVisualCache();
+ assert.equal(inflight.aborted,true);assert.equal(clears,1);
+ await assert.rejects(pending,/cancelled/);
 });
