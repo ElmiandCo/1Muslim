@@ -14,7 +14,7 @@ export default function AppShellLifecycle(){
   let timeout:number|null=null;
   let frame=0;
   let profileObserver:MutationObserver|null=null;
-  root.dataset.oneRoute=pathname==="/"?"welcome":"app";
+  root.dataset.oneRoute=pathname==="/"||pathname==="/search"?"search":"app";
   if(root.dataset.oneShellReady==="true")return;
   root.dataset.oneShellReady="false";
   const reveal=()=>{

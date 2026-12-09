@@ -55,7 +55,7 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void,onLowe
   el.style.setProperty("--hh-origin",clamp(x,0,1)*100+"% "+clamp(y,0,1)*100+"%");
   el.dataset.magnified=String(zoom[pane]>1);
  };
- function reset(){setZoom("top",1);setZoom("bottom",1);selected="top";delete root.dataset.focusPane;delete root.dataset.full}
+ function reset(){root.dispatchEvent?.(new Event("hudhud:reset-framing"));setZoom("top",1);setZoom("bottom",1);selected="top";delete root.dataset.focusPane;delete root.dataset.full}
  function expand(pane:Pane){
   selected=pane;
   if(root.dataset.focusPane===pane)delete root.dataset.focusPane;
@@ -84,7 +84,7 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void,onLowe
   cancelLowerTap();
   const pane=paneOf(e.target);if(!pane)return;
   const strip=root.dataset.focusPane&&root.dataset.focusPane!==pane;
-  if(!strip&&(native(e.target)||e.detail===0))return;
+  if(!strip&&(native(e.target)||e.detail===0||pane==="top"&&top.dataset.mediaGestures))return;
   e.preventDefault();e.stopPropagation();
   const now=performance.now();if(now<ignoreUntil)return;
   if(strip){delete root.dataset.focusPane;last=null;return}
@@ -108,6 +108,7 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void,onLowe
   if(!pinch&&a&&b&&e.type==="touchstart"){
    const pane=paneOf(a.target);if(!pane||pane!==paneOf(b.target))return;
    cancelLowerTap();selected=pane;last=null;
+   if(pane==="top"&&top.dataset.mediaGestures)return;
    pinch={pane,distance:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)),scale:zoom[pane]};
   }
   if(!pinch)return;
@@ -120,8 +121,9 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void,onLowe
  }
  function measure(){
   const axis=wide.matches?"offsetLeft":"offsetTop",size=wide.matches?"offsetWidth":"offsetHeight";
-  root.style.setProperty("--hh-edge",top[axis]+top[size]+"px");
-  root.style.setProperty("--hh-start",bottom[axis]+"px");
+  const [first,last]=top[axis]<=bottom[axis]?[top,bottom]:[bottom,top];
+  root.style.setProperty("--hh-edge",first[axis]+first[size]+"px");
+  root.style.setProperty("--hh-start",last[axis]+"px");
  }
  wide.addEventListener?.("change",measure);
  const observer=new ResizeObserver(measure);observer.observe(top);observer.observe(bottom);measure();

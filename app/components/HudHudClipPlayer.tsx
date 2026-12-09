@@ -6,10 +6,18 @@ export type HudHudSceneClip={
  format:"short"|"episode";note?:string;provenance:"caption"|"viewer"|"catalog"|"preview"|"full"|"short";
 };
 
+/** All times are relative to the approved excerpt, including for full episodes. */
+export type HudHudClipTransport={
+ snapshot:()=>{playing:boolean;currentTime:number;duration:number;canSeek:boolean};
+ play:()=>void;
+ pause:()=>void;
+ seek:(seconds:number)=>void;
+};
+
 type Player={
  mute:()=>void;unMute:()=>void;playVideo:()=>void;pauseVideo:()=>void;
  seekTo:(seconds:number,allowSeekAhead:boolean)=>void;
- getCurrentTime:()=>number;getPlayerState:()=>number;destroy:()=>void;
+ getCurrentTime:()=>number;getDuration:()=>number;getPlayerState:()=>number;destroy:()=>void;
 };
 type VideoApi={Player:new(target:HTMLIFrameElement,opts:{
  events:{onReady:(event:{target:Player})=>void;onStateChange:(event:{data:number})=>void;onError:()=>void;onAutoplayBlocked:()=>void}
@@ -19,13 +27,16 @@ type VideoApi={Player:new(target:HTMLIFrameElement,opts:{
  * Silent autoplay is a browser requirement on iOS. A real tap may unmute.
  * HudHud's TTS is suspended while this scene owns the media channel.
  */
-export default function HudHudClipPlayer({clip,onComplete,active=true,cinema}:{
+export default function HudHudClipPlayer({clip,onComplete,active=true,cinema,onMediaPlayer}:{
  clip:HudHudSceneClip;onComplete:(completed:boolean)=>void;active?:boolean;
- cinema?:{onFrame:()=>void;onFailed:()=>void;onPause:()=>void;toggle:()=>void}
+ onMediaPlayer?:(player:HudHudClipTransport|null)=>void;
+ cinema?:{onFrame:()=>void;onFailed:()=>void;onPause:()=>void;onPlay?:()=>void;toggle:()=>void}
 }){
  const callbacks=useRef(cinema);callbacks.current=cinema;
  const mount=useRef<HTMLDivElement>(null);
  const player=useRef<Player|null>(null);
+ const transport=useRef<HudHudClipTransport|null>(null);
+ const held=useRef(false);
  const done=useRef(onComplete);done.current=onComplete;
  const activeRef=useRef(active);activeRef.current=active;
  const [playing,setPlaying]=useState(false);
@@ -35,16 +46,24 @@ export default function HudHudClipPlayer({clip,onComplete,active=true,cinema}:{
  useEffect(()=>{
   try{
    if(callbacks.current){
+    held.current=!active;
     if(active&&!document.hidden)player.current?.playVideo();
     else player.current?.pauseVideo();
     return;
    }
-   if(!active){player.current?.pauseVideo();player.current?.mute();setPlaying(false);setMuted(true)}
-   else{player.current?.mute();setMuted(true);player.current?.playVideo()}
+   if(!active){
+    // An overlay may suspend an already paused source. Only a clip that
+    // actually owned playback at suspension can restart when it closes.
+    held.current=held.current||player.current?.getPlayerState()!==1;
+    player.current?.pauseVideo();player.current?.mute();setPlaying(false);setMuted(true);
+   }else if(!held.current&&!document.hidden){
+    player.current?.mute();setMuted(true);player.current?.playVideo();
+   }
   }catch{setNeedsTap(true)}
  },[active]);
  useEffect(()=>{
   let live=true,finished=false,ready=false,painted=false;
+  held.current=!activeRef.current;
   let ticker:ReturnType<typeof setInterval>|null=null;
   let timeout:ReturnType<typeof setTimeout>|null=null;
   let startup:ReturnType<typeof setTimeout>|null=null;
@@ -78,6 +97,7 @@ export default function HudHudClipPlayer({clip,onComplete,active=true,cinema}:{
   // fresh gesture after foregrounding. Never auto-resume audible media.
   const onVisibility=()=>{
    if(document.hidden){
+    held.current=true;
     try{player.current?.pauseVideo();player.current?.mute()}catch{}
     setPlaying(false);setMuted(true);callbacks.current?.onPause();
    }else if(ready&&activeRef.current)setNeedsTap(true);
@@ -91,14 +111,19 @@ export default function HudHudClipPlayer({clip,onComplete,active=true,cinema}:{
     onReady:({target})=>{
      if(!live)return;ready=true;
      try{target.mute();target.seekTo(clip.startSeconds,true);
-      if(activeRef.current&&!document.hidden)target.playVideo();else target.pauseVideo()
+      if(activeRef.current&&!held.current&&!document.hidden)target.playVideo();else target.pauseVideo()
      }catch{setNeedsTap(true)}
     },
-    onError:()=>{if(live&&!finished)callbacks.current?.onFailed()},
+    onError:()=>{
+     ready=false;
+     if(!live||finished)return;
+     if(callbacks.current)callbacks.current.onFailed();
+     else complete(false);
+    },
     onAutoplayBlocked:()=>{if(live&&!finished)setNeedsTap(true)},
     onStateChange:({data})=>{
      if(!live||finished)return;
-     if(!activeRef.current||document.hidden){
+     if(!activeRef.current||held.current||document.hidden){
       if(data===1)try{player.current?.pauseVideo()}catch{}
       setPlaying(false);return;
      }
@@ -131,7 +156,7 @@ export default function HudHudClipPlayer({clip,onComplete,active=true,cinema}:{
    }
   }
   ticker=setInterval(()=>{
-   if(!live||finished||document.hidden||!activeRef.current)return;
+   if(!live||finished||document.hidden||!activeRef.current||held.current)return;
    const p=player.current;
    if(!p)return;
    try{
@@ -153,6 +178,60 @@ export default function HudHudClipPlayer({clip,onComplete,active=true,cinema}:{
   // is active. A backgrounded iPhone cannot silently time out the media,
   // advance HudHud's story or reopen its microphone behind the viewer.
   let remainingMs=clip.endSeconds===null?null:(clip.endSeconds-clip.startSeconds)*1000+12000;
+  // A provider iframe is the sole clock. Transferring the pane only repositions
+  // the mounted player. Never seek the iframe while previewing a scrub.
+  const source=()=>live&&!finished&&ready ? player.current : null;
+  let seekFailed=false;
+  const snapshot=()=>{
+   const unavailable={playing:false,currentTime:0,duration:0,canSeek:false};
+   const p=source();
+   if(!p)return unavailable;
+   try{
+    const playing=activeRef.current&&!held.current&&!document.hidden&&p.getPlayerState()===1;
+    const length=p.getDuration();
+    const time=p.getCurrentTime();
+    if(!Number.isFinite(length)||length<=clip.startSeconds||!Number.isFinite(time))
+     return {...unavailable,playing};
+    const end=Math.min(length,clip.endSeconds??length);
+    const duration=Math.max(0,end-clip.startSeconds);
+    const currentTime=Math.max(0,Math.min(duration,time-clip.startSeconds));
+    return {playing,currentTime,duration,canSeek:!seekFailed&&duration>0&&typeof p.seekTo==="function"};
+   }catch{return unavailable}
+  };
+  transport.current={
+   snapshot,
+   play(){
+    if(!live||finished||document.hidden)return;
+    held.current=false;
+    callbacks.current?.onPlay?.();
+    if(!activeRef.current){
+     if(!callbacks.current?.onPlay)callbacks.current?.toggle();
+     return;
+    }
+    try{source()?.playVideo()}catch{setNeedsTap(true)}
+   },
+   pause(){
+    if(!live||finished)return;
+    held.current=true;
+    callbacks.current?.onPause();
+    try{source()?.pauseVideo();setPlaying(false)}catch{setNeedsTap(true)}
+   },
+   seek(seconds){
+    const p=source();
+    if(!p||!Number.isFinite(seconds)||document.hidden)return;
+    const {canSeek,duration,playing}=snapshot();
+    if(!canSeek)return;
+    // Stay just inside the final playable frame. Seeking to the end while
+    // paused would fire completion and resume the bookmarked presentation.
+    const offset=Math.max(0,Math.min(seconds,duration-.2));
+    const target=clip.startSeconds+offset;
+    try{
+     p.seekTo(target,true);
+     if(!playing)p.pauseVideo();
+     if(clip.endSeconds!==null)remainingMs=(clip.endSeconds-target)*1000+12000;
+    }catch{seekFailed=true}
+   }
+  };
   let lastTick=performance.now();
   timeout=setInterval(()=>{
    const now=performance.now();
@@ -162,6 +241,7 @@ export default function HudHudClipPlayer({clip,onComplete,active=true,cinema}:{
   },250);
   return()=>{
    live=false;
+   transport.current=null;
    document.removeEventListener("visibilitychange",onVisibility);
    if(ticker)clearInterval(ticker);
    if(timeout)clearInterval(timeout);
@@ -173,18 +253,25 @@ export default function HudHudClipPlayer({clip,onComplete,active=true,cinema}:{
    root.replaceChildren();
   };
  },[clip.videoId,clip.startSeconds,clip.endSeconds,clip.title]);
+ useEffect(()=>{
+  if(!onMediaPlayer||!transport.current)return;
+  onMediaPlayer(transport.current);
+  return()=>onMediaPlayer(null);
+ },[onMediaPlayer,clip.videoId,clip.startSeconds,clip.endSeconds,clip.title]);
  const tapToHear=()=>{
+  held.current=false;
   window.dispatchEvent(new Event("1muslim:audio-focus"));
   try{player.current?.unMute();player.current?.playVideo();setMuted(false);setNeedsTap(false)}catch{setNeedsTap(true)}
  };
  const togglePlay=()=>{
   try{
-   if(playing){player.current?.pauseVideo();setPlaying(false)}
-   else{player.current?.playVideo();setPlaying(true);setNeedsTap(false)}
+   if(playing){held.current=true;player.current?.pauseVideo();setPlaying(false)}
+   else{held.current=false;player.current?.playVideo();setPlaying(true);setNeedsTap(false)}
   }catch{setNeedsTap(true)}
  };
  if(cinema)return <div className="hhCinemaPlayer" role="group" aria-label={clip.title}>
   <div ref={mount} className="hudStoryVideoMount"/>
+  {onMediaPlayer&&<div className="hhMediaGrip" aria-hidden="true"/>}
   <div className="hhCinemaTransport">
    <button type="button" onClick={needsTap&&active?togglePlay:cinema.toggle}
     aria-label={active&&!needsTap?"Pause the movie":"Play the movie"}>{active&&!needsTap?"Pause":"Play"}</button>
@@ -202,6 +289,7 @@ export default function HudHudClipPlayer({clip,onComplete,active=true,cinema}:{
  return <div className="hudStoryVideoPlayer hldClipPlayer" data-format={clip.format} role="group" aria-label={"DeepWatch sourced video: "+clip.title}>
   <div className="hudStoryVideoFrame">
    <div ref={mount} className="hudStoryVideoMount" aria-label={clip.title}/>
+   {onMediaPlayer&&<div className="hhMediaGrip" aria-hidden="true"/>}
    <div className="hudStoryVideoBadge">{clip.endSeconds===null?
     clip.format==="short"?"VERIFIED DEEPWATCH SHORT":"SOURCE VIDEO":
     "VIDEO EXCERPT · "+fmt(clip.startSeconds)+"–"+fmt(clip.endSeconds)}</div>

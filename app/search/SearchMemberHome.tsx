@@ -653,7 +653,6 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    return true;
   };
   const welcomed=useRef(false);
- const [welcomeDeferred,setWelcomeDeferred]=useState(false);
   const greet=(gesture=false)=>{
   if(!member||!voiceOnRef.current||soundIntroGate.current||
    landingVoiceInterrupted.current||speechTranscribing.current||userSpeaking.current||welcomed.current||document.hidden||
@@ -1446,7 +1445,6 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   else if(lastSpokenText.current)say(lastSpokenText.current);
  };
  const deferFirstVisitSound=()=>{
-  setWelcomeDeferred(true);
   soundIntroGate.current=false;
   setAudioIntroPhase("hidden");
   // "Not now" means the page stays muted, not that permission was granted.
@@ -1718,7 +1716,6 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       setRequest(null);setThinking(false);setCardReply(null);setHomeStoryboard(null);
       setGalleryReplyImages([]);setClosingIllustration(null);setAnswerFailure("");
      }}
-     enableWelcome={!welcomeDeferred&&!welcomeActive&&!landingVoiceInterrupted.current&&(!voiceOn||audioIntroPhase!=="hidden"||voiceNeedsTap)?enableFirstVisitSound:undefined}
      stopWelcome={()=>{if(greetingGuard.current.active)stopAudio();setWelcomeActive(false)}}
      preparing={thinking} voicePending={speechPending} night={night} editorial forceCommandCenter introPermissionReady={micPermission!=="checking"||!autoMicEnabled}
      actionQuery={request?.voiceContext||request?.query} rawSpeech={request?.voiceContext||liveTranscript?rawTranscript.current:""}
@@ -1737,9 +1734,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
        stopAudio();
        setHomeStoryboard(previous=>previous?{...previous,sceneIndex,activeChar:-1,playing:false}:previous);
      }}
-     onPlayFrom={sceneIndex=>{
+     onPlayFrom={(sceneIndex,preserveSound)=>{
        if(!homeImageReply.current)return;
-       voiceOnRef.current=true;setHudHudVoiceEnabled(true);setVoiceOn(true);soundIntroGate.current=false;
+       if(!preserveSound){
+        voiceOnRef.current=true;setHudHudVoiceEnabled(true);setVoiceOn(true);soundIntroGate.current=false;
+       }
        const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));player.prime();
        playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index,sceneIndex);
      }}
