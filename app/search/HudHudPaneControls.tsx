@@ -11,7 +11,7 @@ export function useHomePanes(enabled:boolean,exhausted:boolean,scene:string){
  const lowerTap=useRef<(()=>void)|null>(null);
  const reveal=useCallback((pane:Pane)=>{
   setVisible(pane);clearTimeout(timer.current);
-  timer.current=window.setTimeout(()=>setVisible(null),4200);
+  timer.current=window.setTimeout(()=>setVisible(null),root.current?.dataset.mediaPane?2000:4200);
  },[]);
  useLayoutEffect(()=>{
   if(!enabled||!root.current)return;
@@ -36,10 +36,10 @@ export function useHomePanes(enabled:boolean,exhausted:boolean,scene:string){
 }
 
 type Props={
- host:RefObject<HTMLDivElement|null>;visible:Pane|null;reveal:(pane:Pane)=>void;
+ compact?:boolean;host:RefObject<HTMLDivElement|null>;visible:Pane|null;reveal:(pane:Pane)=>void;
  listening:boolean;mic:()=>void;playing:boolean;play?:()=>void;previous?:()=>void;restart?:()=>void;
 };
-export default function HudHudPaneControls({host,visible,reveal,listening,mic,playing,play,previous,restart}:Props){
+export default function HudHudPaneControls({compact,host,visible,reveal,listening,mic,playing,play,previous,restart}:Props){
  const meter=useRef<HTMLMeterElement>(null);
  const [testing,setTesting]=useState(false),[error,setError]=useState("");
  const cleanup=useRef<()=>void>(()=>{});
@@ -90,6 +90,7 @@ export default function HudHudPaneControls({host,visible,reveal,listening,mic,pl
    <small>{listening?"On":"Off"}</small>
   </button>
   <button type="button" onClick={test} disabled={listening} title={listening?"Turn off listening to test the microphone":undefined} aria-label={testing?"Stop microphone test":"Test microphone"}>{testing?"Stop":"Test"}</button>
+  {!compact&&<>
   <button type="button" aria-label="Previous scene" disabled={!previous} onClick={previous}>❮</button>
   <button type="button" aria-label={playing?"Pause":"Play"} disabled={!play} onClick={play}>
    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
@@ -97,6 +98,7 @@ export default function HudHudPaneControls({host,visible,reveal,listening,mic,pl
    </svg>
   </button>
   <button type="button" aria-label="Restart presentation" disabled={!restart} onClick={restart}>↻</button>
+  </>}
   <button type="button" aria-label="Toggle full screen" onClick={fullscreen}>⛶</button>
   {testing?<meter aria-label="Live microphone level" ref={meter} min={0} max={1}/>:error?<small role="status">{error}</small>:null}
  </div>;

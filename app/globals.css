@@ -897,10 +897,6 @@ html[data-one-shell-ready="true"] .oneGlobalNav{transition:opacity .4s ease,tran
 @keyframes profileSkeletonWave{to{background-position-x:-230%}}
 @media(prefers-reduced-motion:reduce){.profileWhiteSkeleton>div{animation:none}}
 
-/* No legacy global HUD layers over the new public landing. */
-html[data-one-route="welcome"] :is(.hh-chat-orb,.hh-restore-tab,.hh-entry-light,.hh-trail-layer,.hh-farewell,.hudhud-live-mini,.imv-root,.sf-wrap,.locationConsentBackdrop,.oneGlobalNav){display:none!important}
-
-
 /* Shared app frame / iOS viewport safe areas. A route's own content and
    foreground colors remain under its day/night theme; the exposed canvas at
    the top and bottom no longer falls back to a dark global body background. */

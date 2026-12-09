@@ -59,7 +59,7 @@ test("signed-out viewer can watch but only authenticated guests request",()=>{
   const landing=source("app/page.tsx");
   // All guests now enter the public Search Home, not the obsolete guest splash.
   // Live viewing and guest-join rules remain enforced in the player and token route.
-  assert.match(landing,/redirect\("\/search"\)/);
+  assert.match(landing,/<SearchHub \/>/);
   assert.match(source("utils/supabase/proxy.ts"),/pathname === "\/search"/);
   assert.doesNotMatch(landing,/<LiveKitViewer/);
   assert.match(viewer,/<LiveGuestStudio streamId=\{streamId\} roomName=\{roomName\} hostId=\{hostIdentity\} compactJoin\/>/);

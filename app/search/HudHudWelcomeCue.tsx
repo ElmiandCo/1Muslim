@@ -4,7 +4,7 @@ import ProfileQiblaCompass from "../components/ProfileQiblaCompass";
 import {welcomeCanLoadGame} from "../lib/hudhud-conversational-welcome";
 import "./hudhud-welcome-cue.css";
 
-function WelcomeTour({active,spoken,stop}:{active:boolean;spoken:string;stop:()=>void}){
+export default function HudHudWelcomeCue({active,spoken,stop}:{active:boolean;spoken:string;stop:()=>void}){
  const canvas=useRef<HTMLCanvasElement>(null);
  const [compass,setCompass]=useState(false);
  const [engaged,setEngaged]=useState(false);
@@ -56,25 +56,4 @@ function WelcomeTour({active,spoken,stop}:{active:boolean;spoken:string;stop:()=
   <button type="button" className="hhTourStop" onClick={()=>{setEngaged(false);stop()}}
     aria-label={engaged?"Close compass":"Stop HudHud’s welcome"}>{engaged?"Close":"Tap to stop"}</button>
  </div>;
-}
-
-/** Speaker activation is independent of speech recognition. Keep the example
- * entirely local and leave the real presentation and controls mounted. */
-export default function HudHudWelcomeCue({enable,stop,active,spoken}:{
- enable?:()=>void;stop?:()=>void;active:boolean;spoken:string;
-}){
- const [ready,setReady]=useState(false);
- const waiting=Boolean(enable)&&!active;
- useEffect(()=>{
-  setReady(false);
-  if(!waiting)return;
-  const timer=setTimeout(()=>setReady(true),2000);
-  return()=>clearTimeout(timer);
- },[waiting]);
- if(stop&&(active||!waiting))return <WelcomeTour active={active} spoken={spoken} stop={stop}/>;
- if(!ready||!waiting)return null;
- return <button type="button" className="hhTapCluster" aria-label="Enable sound and hear the HudHud welcome"
-  onClick={()=>{setReady(false);enable?.()}}>
-  {[0,1,2].map(i=><span key={i} aria-hidden="true">Tap</span>)}
- </button>;
 }

@@ -23,8 +23,6 @@ export function bindHudHudFlight(layer:HTMLElement){
  let dock:Point|null=null;
  let lastDock:Point|null=null;
  let dockMix=0;
- let prompts:HTMLElement|null=null;
- let lastPrompt:Point|null=null;
  let dirty=true,nextRead=0,pointer:number|null=null;
  const mark=()=>{dirty=true};
  const observer=new ResizeObserver(mark);
@@ -33,8 +31,6 @@ export function bindHudHudFlight(layer:HTMLElement){
  window.visualViewport?.addEventListener("resize",mark);
  window.visualViewport?.addEventListener("scroll",mark);
  function measure():Space{
-  prompts=root.querySelector<HTMLElement>(".hhTapCluster");
-  if(!prompts)lastPrompt=null;
   const b=plane.getBoundingClientRect(),w=Math.max(1,b.width),h=Math.max(1,b.height);
   const rect=(node:Element):Box=>{
    const a=node.getBoundingClientRect();
@@ -69,9 +65,10 @@ export function bindHudHudFlight(layer:HTMLElement){
    blocked.push({left:top.left+dx,right:top.right-dx,top:top.top+dy,bottom:top.bottom-dy});
   }
   // The gap is traversable but must never be a resting place.
-  const wide=bottom.left>=top.right-1;
-  blocked.push(wide?{left:top.right,right:bottom.left,top:0,bottom:h}:
-   {top:top.bottom,bottom:bottom.top,left:0,right:w});
+  const [first,last]=root.dataset.mediaPane==="bottom"?[bottom,top]:[top,bottom];
+  const wide=last.left>=first.right-1;
+  blocked.push(wide?{left:first.right,right:last.left,top:0,bottom:h}:
+   {top:first.bottom,bottom:last.top,left:0,right:w});
   const vp=window.visualViewport;
   const x=(vp?.offsetLeft??0)-b.left,y=(vp?.offsetTop??0)-b.top;
   let visible={left:Math.max(0,x),right:Math.min(w,x+(vp?.width??innerWidth)),
@@ -136,19 +133,6 @@ export function bindHudHudFlight(layer:HTMLElement){
    const r=flight.radius+(14+energy*2-flight.radius)*blend;
    layer.style.opacity=String(flight.opacity+(1-flight.opacity)*blend);
    handle.style.pointerEvents=flight.opacity<.3||!!dockMix?"none":"";
-   if(prompts){
-    // Keep the sound gesture in reach without intercepting the orb or the
-    // pricing gutter. Only this small sibling moves, never the pane layout.
-    const region=y<=space.upper.bottom&&x<=space.upper.right?space.upper:space.lower;
-    const left=Math.max(region.left+4,Math.min(region.right-154,x-75));
-    const below=y+r+6;
-    const top=below+66<=region.bottom?below:Math.max(region.top,y-r-72);
-    // Keep a steady touch target through the small movements of hovering.
-    if(!lastPrompt||Math.abs(lastPrompt.x-left)>44||Math.abs(lastPrompt.y-top)>16){
-     prompts.style.transform="translate3d("+left+"px,"+top+"px,0)";
-     lastPrompt={x:left,y:top};
-    }
-   }
    const size=r/(.335*Math.min(space.w,space.h));
    layer.style.transform="translate3d("+(x-space.w/2)+"px,"+(y-space.h/2)+"px,0) scale("+size+")";
    const d=Math.max(44,2*r);

@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect,useMemo,useRef,useState,type KeyboardEvent,type TouchEvent} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState,type KeyboardEvent,type TouchEvent} from "react";
 import ProfileQiblaCompass from "./ProfileQiblaCompass";
 import HudHudExpressionOverlay from "./HudHudExpressionOverlay";
 import HudHudPhotoBrandOverlay from "./HudHudPhotoBrandOverlay";
@@ -18,7 +18,7 @@ import {safeGalleryUrl} from "../search/search-home-gallery-data";
 import {hudHudHeelEvidence} from "../lib/hudhud-footwear-visuals";
 import {useHudHudTopicImages} from "../search/useHudHudTopicImages";
 import {useHudHudApprovedVideos} from "../search/useHudHudApprovedVideos";
-import HudHudClipPlayer,{type HudHudSceneClip} from "./HudHudClipPlayer";
+import HudHudClipPlayer,{type HudHudSceneClip,type HudHudClipTransport} from "./HudHudClipPlayer";
 import HudHudMotionOverlay from "./HudHudMotionOverlay";
 import {hudHudMayPresentPublicMotion} from "../lib/hudhud-motion-policy";
 import HudHudPillarStage from "./HudHudPillarStage";
@@ -55,6 +55,7 @@ import "./hudhud-photo-canvas-playback.css";
 type Photo={src:string;title?:string;source?:string};
 type Props={
   suspended?:boolean;
+  onMediaPlayer?:(transport:HudHudClipTransport|null)=>void;
   line:HudHudLine;
   question?:string;
   privateConversation?:boolean;
@@ -114,7 +115,7 @@ const youtubeId=(value:string|null):string|null=>{
 };
 
 export default function HudHudLayeredPresentation({
- line,suspended=false,question="",privateConversation=false,motionEnabled=true,storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onSpeakerToggle,speakerOn=true,onDescribeMedia,onPhotoSubjectQuery,onDirectedPhotoChange,gridViewRequest=0
+ line,onMediaPlayer,suspended=false,question="",privateConversation=false,motionEnabled=true,storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onSpeakerToggle,speakerOn=true,onDescribeMedia,onPhotoSubjectQuery,onDirectedPhotoChange,gridViewRequest=0
 }:Props){
  const ownCardDrag=useHudHudCardPositions("companion");
  const drag=cardDrag||ownCardDrag;
@@ -189,6 +190,30 @@ export default function HudHudLayeredPresentation({
  const [photoPage,setPhotoPage]=useState(0);
  const [showMediaInfo,setShowMediaInfo]=useState(false);
  const [showVideo,setShowVideo]=useState(false);
+ const nativeVideo=useRef<HTMLVideoElement|null>(null);
+ const bindVideo=useCallback((node:HTMLVideoElement|null)=>{
+  nativeVideo.current=node;
+  if(!node){onMediaPlayer?.(null);return}
+  onMediaPlayer?.({
+   snapshot:()=>({
+    playing:!node.paused&&!node.ended,currentTime:node.currentTime,
+    duration:Number.isFinite(node.duration)?node.duration:0,
+    canSeek:node.seekable.length>0&&Number.isFinite(node.duration)
+   }),
+   play:()=>{if(!document.hidden)void node.play().catch(()=>{})},
+   pause:()=>node.pause(),
+   seek:seconds=>{
+    if(!node.seekable.length||!Number.isFinite(seconds))return;
+    node.currentTime=Math.max(node.seekable.start(0),Math.min(node.seekable.end(node.seekable.length-1)-.1,seconds));
+   }
+  });
+ },[onMediaPlayer]);
+ useEffect(()=>{
+  const pause=()=>{if(suspended||document.hidden)nativeVideo.current?.pause()};
+  pause();
+  document.addEventListener("visibilitychange",pause);
+  return()=>document.removeEventListener("visibilitychange",pause);
+ },[suspended]);
  const [videoPlaying,setVideoPlaying]=useState(false);
  const [videoIndex,setVideoIndex]=useState(0);
  const [videoMenuOpen,setVideoMenuOpen]=useState(false);
@@ -267,7 +292,13 @@ export default function HudHudLayeredPresentation({
   if(videoStartTimer.current!==null)window.clearTimeout(videoStartTimer.current);
   if(videoReturnTimer.current!==null)window.clearTimeout(videoReturnTimer.current);
  },[presentationKey]);
- useEffect(()=>{if(!browsing)setViewIndex(liveIndex)},[liveIndex,browsing]);
+ useEffect(()=>{
+  if(!browsing)setViewIndex(liveIndex);
+  else if(staticHomeMedia&&liveIndex!==viewIndex){
+   // An external timeline seek supersedes a pinned manual slide.
+   setBrowsing(false);setViewIndex(liveIndex);setPinnedPhoto(null);setPhotoPage(0);
+  }
+ },[liveIndex,browsing,staticHomeMedia,viewIndex]);
  useEffect(()=>()=>{momentRequest.current?.abort();
   if(videoStartTimer.current!==null)window.clearTimeout(videoStartTimer.current);
   if(videoReturnTimer.current!==null)window.clearTimeout(videoReturnTimer.current);
@@ -1083,9 +1114,9 @@ export default function HudHudLayeredPresentation({
     mediaKind==="video"?<div className="hldVideo">
       {videoPlaying&&activeClip?
        <HudHudClipPlayer key={activeClip.videoId+"|"+activeClip.startSeconds+"|"+activeClip.endSeconds}
-        clip={activeClip} active={!suspended} onComplete={finishSourcedVideo}/>:
+        clip={activeClip} onMediaPlayer={onMediaPlayer} active={!suspended} onComplete={finishSourcedVideo}/>:
        videoPlaying&&videoSource?
-        <video src={videoSource} controls playsInline autoPlay muted preload="metadata"
+        <video ref={bindVideo} src={videoSource} controls playsInline autoPlay muted preload="metadata"
          onEnded={finishSourcedVideo} aria-label={video?.title||"Video"}/>:
        <>{videoPoster?<img src={videoPoster} alt={videoCandidate?.title||video?.title||"Video"} loading="lazy"/>:
           <div className="hldVideoPosterPlaceholder"><img className="hldVideoBirdFallback" src="/assets/hudhud-logo.PNG" alt="" loading="lazy"/><strong>{videoCandidate?.title||video?.title||"Video"}</strong></div>}

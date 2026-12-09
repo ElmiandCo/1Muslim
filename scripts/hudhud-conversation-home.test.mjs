@@ -48,14 +48,18 @@ test("both Home owners keep mic permission separate, hold unfinished speech loca
  const card=read("search/SearchHudHudCardStack.tsx"),caption=read("lib/use-hudhud-guest-voice-caption.ts");
  assert.match(welcomeDemo,/One Muslim.*game, Future City.*tap the compass.*stop.*Show me pictures/);
  for(const source of [member,guest]){
-  assert.match(source,/enableWelcome=/);assert.match(source,/userSpeaking.current/);
+  assert.match(source,/stopWelcome=/);assert.doesNotMatch(source,/enableWelcome=/);assert.match(source,/userSpeaking.current/);
  }
  assert.match(card,/liveTranscript:"",question/);
  assert.doesNotMatch(card,/hudHudPublicPersonMention\(liveTranscript\)/);
  assert.match(member,/if\(!finalChunk\)return/);
  assert.match(caption,/if\(finals.join\(" "\).trim\(\)!==raw\)\{pending=null;return\}/);
  const cueSource=read("search/HudHudWelcomeCue.tsx");
- assert.match(cueSource,/setReady\(true\),2000/);
+ assert.doesNotMatch(cueSource,/hhTapCluster|>Tap<|setReady/);
+ assert.doesNotMatch(read("search/hudhud-welcome-cue.css")+read("components/hudhud-flight-binding.ts"),/hhTapCluster|hhTapPop/);
+ assert.match(member,/smhHeaderSpeaker/);
+ assert.match(read("search/SearchGuestLanding.tsx"),/smhHeaderSpeaker/);
+ assert.match(cueSource,/hhTourStop/);
  assert.doesNotMatch(cueSource,/getUserMedia|startRecognition|ensureListening/);
 });
 test("an early speaker gesture prevents the old travel timer from reopening its prompt",()=>{
