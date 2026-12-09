@@ -54,7 +54,7 @@ export function createReaderTransport(origin:string,notify:(frame:ReaderFrame)=>
  function browse(key:string){
   const ref=parseQuranVerseKey(key);
   if(!ref||ref.chapter!==parseQuranVerseKey(origin)?.chapter)return;
-  pause();send({type:"browse",key});
+  send({type:"browse",key});
  }
  function select(key:string){
   const next=createHomeQuranNarration(key);

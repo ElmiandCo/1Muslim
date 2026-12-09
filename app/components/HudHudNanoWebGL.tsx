@@ -37,7 +37,7 @@ export default function HudHudNanoWebGL({motion,magneticField,onReady,onUnavaila
    const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(39,1,.1,30);
    camera.position.set(0,0,4.35);
    const orbUniforms={
-    uTime:{value:0},uEnergy:{value:0},uUser:{value:0},uNarrator:{value:0}
+    uNight:{value:0},uTime:{value:0},uEnergy:{value:0},uUser:{value:0},uNarrator:{value:0}
    };
    const orbMaterial=new THREE.ShaderMaterial({
     uniforms:orbUniforms,transparent:true,depthWrite:false,
@@ -59,7 +59,7 @@ export default function HudHudNanoWebGL({motion,magneticField,onReady,onUnavaila
     `,
     fragmentShader:`
       precision highp float;
-      uniform float uTime;uniform float uEnergy;
+      uniform float uTime;uniform float uEnergy;uniform float uNight;
       uniform float uUser;uniform float uNarrator;
       varying vec3 vPosition;varying vec3 vViewNormal;
       float bell(float x,float width){float a=x/width;return exp(-a*a*1.6);}
@@ -88,6 +88,8 @@ export default function HudHudNanoWebGL({motion,magneticField,onReady,onUnavaila
        float light=max(0.0,dot(n,normalize(vec3(-.46,.65,.77))));
        vec3 pearl=mix(vec3(.71,.75,.88),vec3(.99,1.0,1.0),light)+.032*weave;
        pearl+=.10*pow(light,18.0);
+       vec3 carbon=vec3(.009,.013,.027)+.042*light+.018*weave+.115*pow(light,20.0);
+       pearl=mix(pearl,carbon,uNight);
        vec3 spectral=mix(pink,cyan,cool);
        spectral=mix(spectral,violet,.28+.2*sin(p.y*3.0+t));
        float contour=filament*(.28+1.07*clamp(band,0.0,1.0)+.3*edge);
@@ -212,6 +214,7 @@ export default function HudHudNanoWebGL({motion,magneticField,onReady,onUnavaila
      positions[o]+=velocity[o];positions[o+1]+=velocity[o+1];positions[o+2]+=velocity[o+2];
     }
     particleGeometry.attributes.position.needsUpdate=true;
+    orbUniforms.uNight.value=canvas.closest('.hhPanes[data-night="true"],.smhNight,[data-visual-night="true"]')?1:0;
     orbUniforms.uTime.value=now*.001;
     orbUniforms.uEnergy.value=energy;
     orbUniforms.uUser.value=user;orbUniforms.uNarrator.value=hud;

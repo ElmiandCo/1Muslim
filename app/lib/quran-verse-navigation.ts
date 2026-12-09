@@ -50,6 +50,7 @@ export function homeQuranVerseKeys(key:string|null):string[]{
  */
 export type HomeQuranNarrationState={
  visibleKey:string;
+ browsing?:boolean;
  bookmarkKey:string;
  sentence:number;
  word:number|null;
@@ -77,16 +78,18 @@ export function reduceHomeQuranNarration(s:HomeQuranNarrationState,e:HomeQuranNa
    const ref=parseQuranVerseKey(e.key),current=parseQuranVerseKey(s.bookmarkKey);
    if(!ref||!current||ref.chapter!==current.chapter)return s;
    const key=quranVerseKey(ref.chapter,ref.verse)!;
-   if(key===s.visibleKey)return s;
+   // Scrolling detaches the viewport, never the live audio callbacks.
+   // This also covers scrolling within one long verse before playback advances.
    if(s.phase==="starting"||s.phase==="playing"||s.phase==="paused"){
-    return {...s,visibleKey:key,phase:"paused",word:null,token:s.token+1,recap:true};
+    return key===s.visibleKey&&s.browsing?s:{...s,visibleKey:key,browsing:true};
    }
+   if(key===s.visibleKey)return s;
    return {...s,visibleKey:key,bookmarkKey:key,sentence:0,word:null,token:s.token+1,phase:"idle",recap:false};
   }
   case "play":
    if(s.phase==="completed")return {...s,phase:"overview-offer"};
    if(s.phase!=="idle"&&s.phase!=="paused")return s;
-   return {...s,visibleKey:s.bookmarkKey,phase:"starting",word:null,token:s.token+1,recap:s.phase==="paused"};
+   return {...s,browsing:false,visibleKey:s.bookmarkKey,phase:"starting",word:null,token:s.token+1,recap:s.phase==="paused"};
   case "accept-overview":
    if(s.phase!=="overview-offer")return s;
    return {...s,bookmarkKey:s.visibleKey,sentence:0,word:null,phase:"starting",token:s.token+1,recap:false};
@@ -108,7 +111,7 @@ export function reduceHomeQuranNarration(s:HomeQuranNarrationState,e:HomeQuranNa
    if(s.phase!=="playing"||e.token!==s.token||e.key!==s.bookmarkKey)return s;
    const next=adjacentHomeQuranVerseKey(s.bookmarkKey,1);
    if(!next)return {...s,phase:"completed",word:null,token:s.token+1,recap:false};
-   return {...s,visibleKey:next,bookmarkKey:next,sentence:0,word:null,phase:"starting",token:s.token+1,recap:false};
+   return {...s,visibleKey:s.browsing?s.visibleKey:next,bookmarkKey:next,sentence:0,word:null,phase:"starting",token:s.token+1,recap:false};
   }
   case "failed":
    return (s.phase==="starting"||s.phase==="playing")&&e.token===s.token&&e.key===s.bookmarkKey?

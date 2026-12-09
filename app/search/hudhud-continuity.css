@@ -37,7 +37,9 @@
  .hhPanes[data-ambient-phase=show]>.hhActPhoto,.hhPanes[data-ambient-phase=fade]>.hhActPhoto{visibility:hidden}
  .hhPanes>.hhFlight{z-index:4;transition:opacity .18s ease}
  .hhPanes>.hhOrbHandle{z-index:6}
- .hhPanes>.hhArrival{z-index:7}
+ .hhPanes>.hhArrival{z-index:3}
+ .hhPanes[data-night=true]>.hhAmbientVeil{background:#0c1020;border-color:#272f47}
+ .hhPanes[data-night=true]>.hhAmbientVeil span{color:#d4d9fa}
  .hhPanes .hhFlight .shcNanoIdleLayer:after{
   content:"";position:absolute;pointer-events:none;inset:0;z-index:-1;
   background:radial-gradient(circle closest-side,rgba(230,241,255,.26) 40%,rgba(182,192,255,.19) 66%,transparent 93%);

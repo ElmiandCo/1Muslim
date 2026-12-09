@@ -290,8 +290,8 @@ test("Qur'an closes locally on explicit Done or voice exit and restores the pric
   assert.equal(hudHudQuranCloseIntent(phrase),false,phrase);
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/search/search-hudhud-quran-layout.css");
- assert.ok(read("app/search/HudHudContinuousQuranReader.tsx").includes('aria-label="Close Qur’an presentation"'));
- assert.ok(card.includes("onClose={closeQuranReader}"));
+ assert.ok(read("app/search/HudHudContinuousQuranReader.tsx").includes('aria-label="Close Qur’an reader"'));
+ assert.ok(card.includes("onClose={returnToStory}"));
  assert.ok(card.includes("reader.stop();onStopForReset?.();onReset?.()"));
  assert.match(card,/data-quran-suppressed=\{requestedVerseKey\?"true":"false"\}/);
  assert.match(css,/grid-row:2!important/);
@@ -311,7 +311,11 @@ test("Arabic recitation stays separate from English narration and both share the
  assert.ok(session.includes("useHudHudQuranRecitation(key)"));
  assert.ok(session.includes("transport?.pause();")&&session.includes("arabic.toggle(stopStory)"));
  assert.ok(card.includes("onPlay={reader.play}"));
- assert.match(card,/onClick=\{event=>\{event\.stopPropagation\(\);playQuranVerse\(\)\}\}/);
+ assert.ok(controls.includes('language="Arabic"'));
+ assert.ok(read("app/search/HudHudContinuousQuranReader.tsx").includes('language="English"'));
+ assert.ok(card.includes('<QuranReturnButton')&&card.includes('onReturn={returnToStory}'));
+ assert.ok(!card.includes('Label the explanation as commentary'));
+ assert.ok(card.includes('else if(playbackPaused)onPause?.()'));
  assert.match(card,/<HudHudQuranPlayerControls verseKey=\{verseLookupKey\} ready=\{queryVerseVisible\} playing=\{recitation\.playing\} onPlay=\{playQuranVerse\}/);
  assert.match(controls,/aria-label="Previous verse"/);assert.match(controls,/aria-label="Next verse"/);
  assert.match(controls,/Surah \{ref\.chapter\}/);assert.match(controls,/aria-label="Ayah"/);
@@ -414,7 +418,7 @@ test("continuous reader uses bounded layout reads and fails closed on incomplete
  assert.equal(homeQuranVisibleKeyAt(1,()=>({key:"2:1",bottom:NaN}),400),null);
  assert.equal(homeQuranVisibleKeyAt(0,()=>{throw Error("unexpected read")},0),null);
  const reader=read("app/search/HudHudContinuousQuranReader.tsx");
- assert.match(reader,/pauseRequestedFor\.current!==narration\.token/);
+ assert.match(reader,/!manualScroll\.current/);
  assert.match(reader,/homeQuranVisibleKeyAt\(data\.verses\.length/);
  assert.doesNotMatch(reader,/data\.verses\.flatMap/);
 });
@@ -442,7 +446,7 @@ test("Quran programmatic jumps and duplicate scroll events do not pause new narr
  const reader=read("app/search/HudHudContinuousQuranReader.tsx");
  assert.match(reader,/expectedScroll\.current=homeQuranScrollOffset\(box\.scrollTop,box\.scrollHeight,box\.clientHeight\)/);
  assert.match(reader,/lastScroll\.current=actual/);
- assert.match(reader,/if\(event!=="browse"\)return;\s*pauseForBrowse\(\)/);
+ assert.match(reader,/if\(event!=="browse"\)return;\s*manualScroll\.current=true/);
 });
 
 test("Continuous Qur'an reader only highlights exact current source boundaries, never stale narration or recap",()=>{
@@ -488,7 +492,7 @@ test("Continuous reader fits the bounded Home pane and zooms text without scalin
  assert.ok(reader.includes('gridTemplateColumns:"minmax(0,1fr) auto minmax(0,1fr)"'));
  assert.ok(reader.includes('fontSize:"calc(clamp(24px, 5vw, 34px) * var(--hh-zoom, 1))"'));
  assert.ok(reader.includes('fontSize:"calc(16px * var(--hh-zoom, 1))"'));
- assert.ok(reader.includes('minWidth:56,minHeight:56,fontSize:30'));
+ assert.ok(read('app/search/search-hudhud-quran-reader.css').includes('min-width:48px;min-height:44px'));
  assert.ok(reader.indexOf('Loading verified chapter')<reader.indexOf('gridTemplateColumns:"minmax(0,1fr) auto minmax(0,1fr)"'));
 });
 
@@ -503,7 +507,7 @@ test("Continuous reader distinguishes viewport reflow from user browsing and pre
  const reader=read("app/search/HudHudContinuousQuranReader.tsx");
  assert.ok(reader.includes("new ResizeObserver"));
  assert.ok(reader.includes("observer.disconnect()"));
- assert.match(reader,/if\(reflow&&\(narration\.phase==="playing"\|\|narration\.phase==="starting"\)&&pauseRequestedFor\.current!==narration\.token\)\{\s*alignVisibleVerse\(\);\s*return;/);
+ assert.match(reader,/if\(reflow&&\(narration\.phase==="playing"\|\|narration\.phase==="starting"\)&&!manualScroll\.current\)\{\s*alignVisibleVerse\(\);\s*return;/);
 });
 
 test("Quran chapter edge gestures do not pause narration when no browsing is possible",()=>{
@@ -576,7 +580,7 @@ test("Long ayahs follow only actual source word marks with minimal bounded scrol
  assert.ok(reader.includes('data-hudhud-source-word="true"'));
  assert.ok(reader.includes('row.querySelector<HTMLElement>("[data-hudhud-source-word]")'));
  assert.ok(reader.includes('narration.phase!=="playing"||'));
- assert.ok(reader.includes('narration.recap||pauseRequestedFor.current===narration.token)return;'));
+ assert.ok(reader.includes('narration.recap||manualScroll.current)return;'));
  assert.ok(reader.includes('const target=homeQuranRevealOffset(box.scrollTop,box.scrollHeight,box.clientHeight,top,rect.top,rect.bottom)'));
  assert.ok(reader.includes('lastScroll.current=expectedScroll.current;'));
  assert.equal(homeQuranScrollEvent(100,125,125),"programmatic");
@@ -643,7 +647,7 @@ test("source playback is exact, starts on demand and ends on the last same-surah
  assert.equal(transitions.at(-1).narration.phase,"overview-offer");
  assert.equal(heard.length,4);
 });
-test("browsing aborts audio, stale callbacks cannot advance, resume recaps then restores the bookmarked sentence",async()=>{
+test("browsing preserves audio until explicit pause, then stale callbacks cannot advance and resume restores the bookmark",async()=>{
  let frame,release,stale,signal;
  const t=createReaderTransport("114:6",f=>{frame=f});
  const job=t.play(chapterFixture(),async(text,start,word,abort)=>{
@@ -655,7 +659,14 @@ test("browsing aborts audio, stale callbacks cannot advance, resume recaps then 
  await Promise.resolve();
  assert.equal(frame.sourceBoundary.text,"Test");
  assert.equal(frame.narration.sentence,1);
+ const token=frame.narration.token;
  t.browse("114:3");
+ assert.equal(signal.aborted,false);
+ assert.equal(frame.narration.phase,"playing");
+ assert.equal(frame.narration.token,token);
+ stale(5);
+ assert.equal(frame.narration.word,5);
+ t.pause();
  assert.equal(signal.aborted,true);
  assert.equal(frame.narration.visibleKey,"114:3");
  assert.equal(frame.narration.bookmarkKey,"114:6");
@@ -835,4 +846,33 @@ test("over-limit source sentence plays in exact bounded word spans and resumes t
 test("an indivisible over-limit source word remains fail-closed rather than truncated",()=>{
  const text="x".repeat(1801)+".";
  assert.deepEqual(sourceSentences(text),[{kind:"source",utterance:text,sourceStart:0}]);
+});
+
+import {verseExplanationRequest,verseExplanationText,explanationOpening} from "../app/lib/hudhud-verse-explanation.ts";
+test("Explain sends only the selected verified passage and speaks one plain explanation without a reading",()=>{
+ const row={key:"17:35",english:"This is a synthetic example of a verified source row."};
+ const body=verseExplanationRequest(row);
+ assert.equal(body.history.map(m=>m.content).join(""),row.english);
+ assert.match(body.message,/17:35/);
+ assert.equal(explanationOpening,"Certainly, I can explain this to you.");
+ const explanation="Here is the lesson in everyday terms.";
+ assert.equal(verseExplanationText(row.english+" "+explanation,row),explanationOpening+" "+explanation);
+ assert.equal(verseExplanationText(explanationOpening+" "+explanation,row),explanationOpening+" "+explanation);
+ assert.equal(verseExplanationText('Translation: "Another reading."\nExplanation: '+explanation,row),explanationOpening+" "+explanation);
+ assert.equal(verseExplanationText(row.english,row),null);
+ assert.equal(verseExplanationText("ترجمة",row),null);
+});
+test("manual scrolling during buffering, including within a single row, survives ayah changes",async()=>{
+ const frames=[],heard=[];
+ const t=createReaderTransport("114:5",frame=>frames.push(frame));
+ await t.play(chapterFixture(),async(text,start,word,signal)=>{
+  if(!heard.length)t.browse("114:5");
+  heard.push(text);start();word(0);
+  assert.equal(signal.aborted,false);
+  return true;
+ });
+ assert.equal(heard.length,4);
+ assert.equal(frames.at(-1).narration.visibleKey,"114:5");
+ assert.equal(frames.at(-1).narration.bookmarkKey,"114:6");
+ assert.equal(frames.at(-1).narration.phase,"completed");
 });
