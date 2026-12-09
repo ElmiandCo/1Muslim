@@ -9,7 +9,7 @@ export function useHudHudQuranRecitation(verseKey:string|null){
  const [playing,setPlaying]=useState(false),[error,setError]=useState(false);
  const stop=useCallback(()=>{
   const old=audio.current;audio.current=null;
-  if(old){old.clip.onended=null;old.clip.onerror=null;old.clip.pause()}
+  if(old){old.clip.onended=null;old.clip.onerror=null;old.clip.onpause=null;old.clip.onplaying=null;old.clip.pause()}
   setPlaying(false);setError(false);
  },[]);
  useEffect(()=>{
@@ -44,9 +44,16 @@ export function useHudHudQuranRecitation(verseKey:string|null){
    // Profile's reciter CDN uses the global ayah number, independently of
    // the optional approved first-party recording manifest.
    const url=source?.key===verseKey?source.url:"https://cdn.islamic.network/quran/audio/128/ar.alafasy/"+globalAyah+".mp3";
-   const clip=new Audio(url);clip.preload="auto";current={key:verseKey,clip,attempt:null};audio.current=current;
-   clip.onended=()=>{if(audio.current===current)stop()};
-   clip.onerror=()=>{if(audio.current===current){stop();setError(true)}};
+   const clip=new Audio(url);clip.preload="auto";
+   const created:{key:string;clip:HTMLAudioElement;attempt:object|null}={key:verseKey,clip,attempt:null};
+   current=created;audio.current=created;
+   // Native interruptions (for example an OS audio focus loss) can pause
+   // playback outside our button. Only reflect events for the current clip
+   // and its actual state; a queued pause must not cancel a newer play.
+   clip.onpause=()=>{if(audio.current===created&&clip.paused&&!created.attempt)setPlaying(false)};
+   clip.onplaying=()=>{if(audio.current===created&&!clip.paused&&!created.attempt)setPlaying(true)};
+   clip.onended=()=>{if(audio.current===created)stop()};
+   clip.onerror=()=>{if(audio.current===created){stop();setError(true)}};
   }
   const active=current,attempt={};active.attempt=attempt;setError(false);
   // Keep the native play call in the original tap for iOS Safari.

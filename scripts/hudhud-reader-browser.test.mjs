@@ -142,6 +142,21 @@ test("continuous Home reader in Chrome – guest and member, scroll, resume, rot
     attempts[1].resolve();
     await wait(()=>api.arabic.playing);
     check(!clip.paused&&api.arabic.playingKey==="114:1","old rejection canceled fresh Arabic");
+    // A platform pause is not initiated by our toggle. Update the visible
+    // transport state without treating a delayed pause event as a new stop.
+    clip.paused=true;clip.onpause?.();
+    await wait(()=>!api.arabic.playing);
+    api.toggleArabic();
+    check(attempts.length===3,"platform pause did not permit resume");
+    attempts[2].resolve();
+    await wait(()=>api.arabic.playing);
+    clip.onpause?.();
+    await new Promise(r=>setTimeout(r,20));
+    check(api.arabic.playing&&!clip.paused,"queued pause changed active playback");
+    clip.paused=true;clip.onpause?.();
+    await wait(()=>!api.arabic.playing);
+    clip.paused=false;clip.onplaying?.();
+    await wait(()=>api.arabic.playing);
     void api.explain();void api.explain();
     await wait(()=>clip.paused&&pending.length===6);
     check(pending[5].text==="Certainly, I can explain this to you. Here is a practical example.","repeated the source or lost the opening");
