@@ -5,6 +5,7 @@ import type {Pane} from "./hudhud-pane-camera";
 import "./hudhud-media-controls.css";
 
 type Props = {
+  onEditorHost?: (node: HTMLDivElement | null) => void;
   pane: Pane;
   playing: boolean;
   currentTime: number;
@@ -32,7 +33,7 @@ function clock(seconds: number) {
 }
 
 export default function HudHudMediaControls({
-  pane, playing, currentTime, duration, canSeek, canPlay = true, activity,
+  pane, playing, currentTime, duration, canSeek, canPlay = true, activity, onEditorHost,
   unit = "seconds", nativeControls = false,
   previewAt, onToggle, onScrubStart, onScrubEnd, onReset, onRotate, onTransfer
 }: Props) {
@@ -107,22 +108,26 @@ export default function HudHudMediaControls({
     reveal();
   }
 
+  const open = visible || preview !== null;
   return <div className="hhMediaControls" role="group" aria-label="Media controls"
     data-visible={visible || preview !== null} data-awaiting={canPlay&&!playing} data-native={nativeControls}
     style={{"--hh-progress": (total ? time / total * 100 : 0) + "%"} as CSSProperties}
-    onPointerDown={reveal} onPointerMove={reveal} onFocus={reveal} onKeyDown={reveal}>
+    onPointerDown={open ? reveal : undefined} onPointerMove={open ? reveal : undefined}
+    onFocus={event=>{if(event.target.matches(":focus-visible"))reveal()}} onKeyDown={reveal}>
     {preview !== null && <div className="hhSeekPreview" aria-hidden="true">
       {thumbnail && <img key={thumbnail} src={thumbnail} alt="" draggable={false}
         onError={event => {event.currentTarget.hidden = true;}}/>}
       <span>{slides ? label : clock(time)}</span>
     </div>}
-      {canPlay && <button className="hhCenterPlay" type="button" onClick={onToggle} aria-label={playing ? "Pause media" : "Play media"}>
+    <div className="hhControlDock" data-open={open} data-seekable={seekable} data-slides={slides}>
+     <div className="hhEditorSlot" ref={onEditorHost}/>
+     <div className="hhMediaBar">
+      {canPlay && <button className="hhCenterPlay" type="button" onClick={()=>{onToggle();reveal()}} aria-label={playing ? "Pause media" : "Play media"}>
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
           <path d={playing ? "M5 4h5v16H5zM14 4h5v16h-5z" : "M6 3v18l15-9z"}/>
         </svg>
       </button>}
-    <div className="hhMediaBar">
-      {seekable && <button type="button" onClick={() => seek(slides ? index + 1 : time + 10)}
+      {seekable && <button className="hhForward" type="button" onClick={() => seek(slides ? index + 1 : time + 10)}
         disabled={slides && index >= total - 1} aria-label={slides ? "Next slide" : "Forward 10 seconds"}>
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           {slides ? <path d="m6 5 10 7-10 7zM19 5v14"/> : <>
@@ -131,9 +136,6 @@ export default function HudHudMediaControls({
           </>}
         </svg>
       </button>}
-      {seekable && <span className="hhMediaTime" aria-hidden="true">
-        {slides ? index + 1 : clock(time)}<span> / {slides ? total : clock(total)}</span>
-      </span>}
       <button className="hhMediaReset" type="button" aria-label="Reset media framing" onClick={onReset}>
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/>
@@ -154,7 +156,11 @@ export default function HudHudMediaControls({
         </svg>
       </button>
     </div>
-    {seekable && <input type="range" className="hhMediaSeek" dir="ltr" aria-label="Seek media"
+    {seekable && <div className="hhScrubTrack">
+      <span className="hhMediaTime" aria-hidden="true">
+        {slides ? index + 1 : clock(time)}<span> / {slides ? total : clock(total)}</span>
+      </span>
+      <input type="range" className="hhMediaSeek" dir="ltr" aria-label="Seek media"
       min={0} max={total} step="any" value={time} aria-valuetext={label}
       onPointerDown={start}
       onPointerMove={event => {
@@ -173,6 +179,8 @@ export default function HudHudMediaControls({
         if (!slides || (event.key !== "Home" && event.key !== "End")) return;
         event.preventDefault();
         seek(event.key === "Home" ? 0 : total - 1);
-      }}/>}
+      }}/>
+    </div>}
+   </div>
   </div>;
 }

@@ -62,7 +62,7 @@
  .hhPanes>[data-media-framing=true] :is(.shcPhotoFloat>img,.shcIdleMotionBackdrop,.hldPhotoCrossfade,
   .hldGeneratedArtwork,.hldVideo>img,.hldVideo>video,.hudStoryVideoMount){transition:none!important}
  .hhPanes:has(>[data-media-gestures]) :is(.hhCinemaTransport,.hudStoryVideoActions)>button:first-child,
- .hhPanes:has(>[data-media-gestures]) :is(.hudStoryVideoTimeline,.hldCanvasResume,.hldSlideReplay){display:none!important}
+ .hhPanes:has(>[data-media-gestures]) :is(.hudStoryVideoTimeline,.hldCanvasResume,.hldDeck .hldSlideReplay){display:none!important}
  .hhMediaGrip{position:absolute;inset:12% 5% 22%;touch-action:pan-y;cursor:grab}
  .hhPanes .hhCinemaPlayer .hhMediaGrip{bottom:max(50px,22%)}
  .hhPanes[data-media-pane] .hhCinemaTransport,.hhPanes[data-media-pane] .hudStoryVideoActions{
