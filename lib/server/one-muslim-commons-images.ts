@@ -76,9 +76,14 @@ export async function searchCommonsImages(publicSubject:string):Promise<ImageSea
  try{
   const response=await fetch(url.toString(),{
    headers:{Accept:"application/json","User-Agent":"1MuslimLive-HudHud/1.0 (https://1muslim.live; public licensed image lookup)"},
-   cache:"no-store",signal:AbortSignal.timeout(3600)
+   cache:"no-store",redirect:"error",signal:AbortSignal.timeout(3000)
   });
+  console.info("[HH51] Commons",response.status);
   if(!response.ok)return [];
   return parseCommonsImageResults(await response.json());
- }catch{return []}
+ }catch(err){
+  console.info("[HH51] Commons",err instanceof SyntaxError?"invalid_json":
+   err instanceof Error&&err.name==="TimeoutError"?"timeout":"network");
+  return [];
+ }
 }

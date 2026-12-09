@@ -1187,7 +1187,6 @@ export default function HudHudLayeredPresentation({
         <img className="hldPhotoPrevious" src={previousPicture.src} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
        <img className="hldPhotoCurrent" key={photo.src} data-ready={loadedPhotoSrc===photo.src?"true":"false"}
         src={photo.src} alt={photo.title||"Relevant source photo"} loading="eager" referrerPolicy="no-referrer"
-        onLoad={()=>{lastSettledPicture.current=photo;setLoadedPhotoSrc(photo.src)}}
         onError={()=>imageLoadFailed(photo.src)}/>
         {lastPictureKey.current===pictureKey&&previousPicture?.src&&previousPicture.src!==photo.src&&
          <HudHudPhotoBrandOverlay key={"out-"+previousPicture.src} src={previousPicture.src}

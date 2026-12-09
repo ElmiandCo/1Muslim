@@ -74,7 +74,8 @@ test("Voice/photo display preserves the same source-backed pipeline",()=>{
  assert.match(layered,/privateConversation\?"":line\.content/);
  assert.match(layered,/const searchedPhotos=useHudHudTopicImages\(privateConversation\?"private":question/);
  assert.match(layered,/hudHudPhotoIsRelevant\(photo.title,visualQuestion,line.content\)/);
- assert.match(layered,/onLoad=\{\(\)=>\{lastSettledPicture\.current=photo;setLoadedPhotoSrc\(photo\.src\)\}\}/);
+ assert.match(layered,/if\(img\.decode\)await img\.decode\(\);\s*if\(!live\)return;[\s\S]{0,150}lastSettledPicture\.current=photo;setLoadedPhotoSrc\(photo\.src\)/);
+ assert.doesNotMatch(layered,/onLoad=\{\(\)=>\{lastSettledPicture\.current=photo/);
  assert.match(layered,/useHudHudSinglePhotoDirector\(\{/);
 });
 

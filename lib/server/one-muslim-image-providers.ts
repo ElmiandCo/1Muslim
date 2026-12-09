@@ -31,9 +31,14 @@ const getJson=async(raw:string,headers:Record<string,string>):Promise<unknown>=>
  try{
   const response=await fetch(raw,{headers:{"Accept":"application/json",...headers},
    cache:"no-store",signal:AbortSignal.timeout(3000),redirect:"error"});
+  console.info("[HH51] provider",new URL(raw).hostname,response.status);
   if(!response.ok)return null;
   return await response.json() as unknown;
- }catch{return null}
+ }catch(err){
+  console.info("[HH51] provider",new URL(raw).hostname,err instanceof SyntaxError?"invalid_json":
+   err instanceof Error&&err.name==="TimeoutError"?"timeout":"network");
+  return null;
+ }
 };
 const safePage=(p:unknown)=>url(p)||"";
 const put=(results:ImageSearchResult[],photo:ImageSearchResult)=>{

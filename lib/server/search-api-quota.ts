@@ -14,13 +14,13 @@ const policies:Record<SearchQuotaKind,{perVisitor:number;windowSeconds:number;gl
   summary:{perVisitor:6,windowSeconds:900,globalDaily:100},
   voice:{perVisitor:22,windowSeconds:600,globalDaily:900}
 };
-async function claim(url:string,key:string,requestKey:string,max:number,seconds:number):Promise<boolean|null>{
+async function claim(url:string,key:string,requestKey:string,max:number,seconds:number,timeout=4000):Promise<boolean|null>{
   let response:Response;
   try{
     response=await fetch(url+"/rest/v1/rpc/claim_search_api_quota",{
       method:"POST",headers:{"Content-Type":"application/json","apikey":key,"Authorization":"Bearer "+key},
       body:JSON.stringify({p_key:requestKey,p_max:max,p_window_seconds:seconds}),
-      signal:AbortSignal.timeout(4000),cache:"no-store"
+      signal:AbortSignal.timeout(timeout),cache:"no-store"
     });
     if(!response.ok)return null;
     return await response.json()===true;
@@ -40,4 +40,14 @@ export async function claimSearchQuota(req:NextRequest,kind:SearchQuotaKind):Pro
   if(!visitor)return "limited";
   const global=await claim(supabaseUrl,serviceKey,kind+":global",policy.globalDaily,86400);
   return global===null?"unavailable":global?"allowed":"limited";
+}
+
+// One atomic reservation per image, across regions, preview and production.
+// A failed claim never permits a paid request. No retries or new tables.
+export async function claimVisionUnit():Promise<SearchQuotaDecision>{
+ const url=process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/,"");
+ const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
+ if(!url||!key)return "unavailable";
+ const ok=await claim(url,key,"vision:global",200,86400,650);
+ return ok===null?"unavailable":ok?"allowed":"limited";
 }
