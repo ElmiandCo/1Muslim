@@ -1,0 +1,44 @@
+@layer homePanes {
+ .hhPanes>.hhNasa{
+  position:relative;grid-area:1/1/2/2;z-index:7;min-width:0;min-height:0;
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;border-radius:18px;
+  background:#060912;color:#f4f7ff;isolation:isolate;
+  animation:hhNasaEnter .7s cubic-bezier(.23,.74,.23,1) both;
+  font-family:ui-sans-serif,system-ui,-apple-system,sans-serif;
+ }
+ .hhNasa[data-state=closing]{animation:hhNasaExit .7s cubic-bezier(.23,.74,.23,1) both;pointer-events:none}
+ .hhNasaBar{display:flex;gap:8px;align-items:center;padding:6px 9px;background:#0c1220;min-width:0}
+ .hhNasaBar>span{display:flex;flex-direction:column;gap:1px;margin-right:auto;min-width:0}
+ .hhNasaBar strong{font-size:12px;font-weight:650;letter-spacing:.06em}
+ .hhNasaBar small{font-size:10px;color:#bdc7db;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .hhNasa button{color:inherit;background:#ffffff0d;border:1px solid #ffffff26;border-radius:22px;cursor:pointer;min-height:40px;font:500 12px/1.2 ui-sans-serif,system-ui,sans-serif}
+ .hhNasa .hhNasaExpand{display:flex;align-items:center;justify-content:center;gap:6px;padding:7px 11px}
+ .hhNasa .hhNasaExpand svg{flex:none}
+ .hhNasa .hhNasaClose{font:400 25px/1 system-ui;min-width:40px;background:transparent;border-color:transparent}
+ .hhNasaViewport{position:relative;min-width:0;min-height:0;background:radial-gradient(ellipse at 50% 10%,#162744,#060912 70%)}
+ .hhNasaViewport iframe{display:block;width:100%;height:100%;border:0;position:absolute;inset:0;touch-action:auto}
+ .hhNasaLoading{position:absolute;left:12px;right:12px;bottom:8px;margin:0;font-size:12px;text-align:center;color:#e4ecff;pointer-events:none;text-shadow:0 1px 4px #000}
+ .hhNasaFallback{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:15px;overflow:auto}
+ .hhNasaFallback strong{font-size:15px;font-weight:550}
+ .hhNasaFallback p{margin:0;max-width:30ch;font-size:13px;line-height:1.4;color:#c2cede}
+ .hhNasaFallback button{padding:9px 16px;margin-top:3px}
+ .hhNasaFooter{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px 12px;padding:7px 11px;background:#0c1220;font-size:11px;line-height:1.4;color:#d1d9e8}
+ .hhNasaFooter a{color:#bcd2ff;text-decoration:none;white-space:nowrap;padding:3px 0;min-height:22px;display:inline-flex;align-items:center}
+ .hhNasa :is(button,a):focus-visible{outline:2px solid #b9caff;outline-offset:2px}
+ .hhPanes[data-nasa=true]>.shcStableRoot{pointer-events:none!important}
+ .hhPanes[data-nasa=true] :is(.hhSlideSurface,.hhCreditHost,.hhActPhoto){visibility:hidden!important;pointer-events:none!important}
+ .hhPanes[data-nasa=true]>.hhOrbHandle{pointer-events:none!important;visibility:hidden}
+ .hhPanes[data-nasa=true]>.hhFlight{z-index:3}
+ .hhPanes[data-nasa=true] .hhPresentationTools{display:none!important}
+ @keyframes hhNasaEnter{from{opacity:0;transform:translateY(9px) scale(.985)}to{opacity:1;transform:none}}
+ @keyframes hhNasaExit{to{opacity:0;transform:translateY(7px) scale(.99)}}
+ @media(max-width:420px){
+  .hhNasaBar{gap:4px;padding-inline:7px}
+  .hhNasaBar small{font-size:9px}
+  .hhNasa .hhNasaExpand{padding-inline:8px;max-width:170px}
+ }
+ @media(prefers-reduced-motion:reduce),(update:slow){
+  .hhPanes>.hhNasa{animation:none}
+  .hhNasa[data-state=closing]{opacity:0}
+ }
+}

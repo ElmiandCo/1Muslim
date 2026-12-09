@@ -67,6 +67,7 @@ import {parseHudHudPointCommand,hudHudReviewSceneIndex} from "../lib/hudhud-pres
 import {HUDHUD_VOICE_INPUT_EVENT} from "../lib/hudhud-photo-dismiss";
 import {paneRequest} from "../lib/hudhud-pane-request";
 import {cinemaCommand} from "../lib/hudhud-cinema";
+import {nasaCommand} from "../lib/hudhud-nasa";
 import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
 import {parseHudHudDirectorDirective} from "../lib/hudhud-director-commands";
 import {prefetchMemberResults,getPrefetchedMemberResults,type MemberWebSearchResults} from "../lib/member-search-handoff";
@@ -710,7 +711,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   setThinking(false);setSearch("");setLiveTranscript("");
  };
  const runQuestion=(text:string,mode:"search"|"hudhud"|"chat",displayTopic="")=>{
-  if(interfaceAction(text)&&fusionPort.current?.(text)){setSearch("");setManualDraft("");setLiveTranscript("");return}
+  if((nasaCommand(text)||interfaceAction(text))&&fusionPort.current?.(text)){setSearch("");setManualDraft("");setLiveTranscript("");return}
   if(mode==="search"||!micEnabledByTap.current||!autoMicEnabled||!continuousVoiceEnabled()){
    if(text.trim())disarmMic();
   }
@@ -1393,7 +1394,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     rawTranscript.current=hudHudVoiceMergeRestart(rawCarry,heard);
     const fresh=finalIntent(correctWakeWord(heard,wakeConfidence(segments,heard)));
     spoken=normalizeSpokenHudHudQuestion(finalIntent(hudHudVoiceMergeRestart(carried,fresh)));
-    if(allFinal&&interfaceAction(spoken)&&fusionPort.current?.(spoken)){
+    if(allFinal&&(nasaCommand(spoken)||interfaceAction(spoken))&&fusionPort.current?.(spoken)){
      if(dictationSilence.current)clearTimeout(dictationSilence.current);
      consumed=total;spoken="";unfinishedVoice.current="";speechTranscribing.current=false;
      setLiveTranscript("");setSearch("");return;
@@ -1621,11 +1622,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    if(!storyPausedRef.current)yieldVoiceForUser(words);
   },
   onCamera:words=>{
-   if(!(interfaceAction(words)||paneRequest(words)||cinemaCommand(words)||paneCommand(words)||hudHudLiveColorCue(words))||!fusionPort.current?.(words))return false;
+   if(!(nasaCommand(words)||interfaceAction(words)||paneRequest(words)||cinemaCommand(words)||paneCommand(words)||hudHudLiveColorCue(words))||!fusionPort.current?.(words))return false;
    speechTranscribing.current=false;setLiveTranscript("");setSearch("");return true;
   },
   onUtterance:words=>{
-   if((interfaceAction(words)||paneRequest(words)||paneCommand(words)||hudHudLiveColorCue(words))&&fusionPort.current?.(words)){speechTranscribing.current=false;setLiveTranscript("");setSearch("");return}
+   if((nasaCommand(words)||interfaceAction(words)||paneRequest(words)||paneCommand(words)||hudHudLiveColorCue(words))&&fusionPort.current?.(words)){speechTranscribing.current=false;setLiveTranscript("");setSearch("");return}
    // Complete the audio handoff AFTER the recognizer captures the full turn.
    if(voiceYieldingRef.current)stopAudio();
    const utterance=hudHudStripWaitFromRequest(words);

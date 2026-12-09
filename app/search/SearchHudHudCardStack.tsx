@@ -1,5 +1,6 @@
 "use client";
 import HudHudShopHero from "./HudHudShopHero";
+import {useHudHudNasa} from "./useHudHudNasa";
 import {useHudHudAdaptive} from "./useHudHudAdaptive";
 import {contextualRecap} from "../lib/hudhud-interface";
 import {sentenceSubject,matchesContext,publicTarget} from "../lib/hudhud-visual-training";
@@ -533,6 +534,7 @@ export default function SearchHudHudCardStack({
  const narratedWord=useRef<HTMLSpanElement>(null);
  const manualReadUntil=useRef(0);
  const autoReturnInteracted=useRef(false);
+ const nasaOpen=useRef(false);
  // A real completed narration (not Reset, Pause, or a short interruption)
  // may play the brand film ONCE, after its final frame and fade-out.
  const [postStoryAdAt,setPostStoryAdAt]=useState<number|null>(null);
@@ -658,24 +660,6 @@ export default function SearchHudHudCardStack({
  useEffect(()=>{
   autoReturnInteracted.current=false;
  },[line,completedPresentation?.at]);
- useEffect(()=>{
-  // A specifically requested source-backed image is pinned until tapped.
-  if(!privateConversation&&(hudHudProvisionalVisualSubject(question)||hudHudDirectionScene(question,line?.content||"")))return;
-  if(requestedVerseKey)return; // The reader stays open until an explicit exit.
-  if(!hasReply||!hudHudMayRestoreOriginal({line,completedPresentation,
-   preparing,speaking,storyboardPlaying:Boolean(storyboard?.playing),
-   playbackPaused,resetFading}))return;
-  const timer=window.setTimeout(()=>{
-   if(document.hidden||autoReturnInteracted.current)return;
-   // The brand film is queued only for a completed full presentation.
-   if(completedPresentation?.at&&lastBrandedStory.current!==completedPresentation.at){
-    lastBrandedStory.current=completedPresentation.at;
-    setPostStoryAdAt(completedPresentation.at);
-   }
-   requestPresentationReset();
-  },HUDHUD_COMPLETED_STORY_HOLD_MS);
-  return()=>window.clearTimeout(timer);
- },[line,completedPresentation?.at,hasReply,preparing,speaking,storyboard?.playing,playbackPaused,resetFading,question,privateConversation,requestedVerseKey]);
  // A new question/voice command always interrupts a post-story brand film.
  // During the final 1s Reset fade, the previous question is still mounted:
  // don't cancel the ad until that answered turn has actually been reset.
@@ -994,14 +978,47 @@ export default function SearchHudHudCardStack({
   if(welcomeActive)stopWelcome?.();
  },[cinema.open,welcomeActive,completedPresentation?.at]);
  const shopping=Boolean(dual&&shopSubject&&!privateConversation&&!freeLimitReached&&!cinema.open);
+ const nasa=useHudHudNasa({
+  host:panes.root,session:readerSession||presentationSession,owner:line,question:question||actionQuery,
+  narration:scene?.narration||"",answered:hasReply&&!sourcePlayer,preparing,
+  enabled:dual&&!freeLimitReached&&!privateConversation&&!shopping&&!cinema.open&&!requestedVerseKey&&
+   !directionMode&&!quranAnalytics&&!prophetVisual&&!pinned&&!heldColorCue&&!resetFading,
+  playing:!!storyboard?.playing&&!playbackPaused,paused:playbackPaused,pause:onPause,
+  welcome:welcomeActive,stopWelcome,player:sourcePlayer
+ });
+ nasaOpen.current=nasa.open;
+ useLayoutEffect(()=>{
+  if(!nasa.open)return;
+  panes.camera.current?.cancelLowerTap();
+ },[nasa.open,completedPresentation?.at]);
+ useEffect(()=>{
+  // A completed story must not dismiss an open map, including an expansion
+  // after its last narration. Start a fresh hold only after the map exits.
+  if(nasa.open)return;
+  if(!privateConversation&&(hudHudProvisionalVisualSubject(question)||hudHudDirectionScene(question,line?.content||"")))return;
+  if(requestedVerseKey)return;
+  if(!hasReply||!hudHudMayRestoreOriginal({line,completedPresentation,
+   preparing,speaking,storyboardPlaying:Boolean(storyboard?.playing),
+   playbackPaused,resetFading}))return;
+  const timer=window.setTimeout(()=>{
+   if(nasaOpen.current)return;
+   if(document.hidden||autoReturnInteracted.current)return;
+   if(completedPresentation?.at&&lastBrandedStory.current!==completedPresentation.at){
+    lastBrandedStory.current=completedPresentation.at;
+    setPostStoryAdAt(completedPresentation.at);
+   }
+   requestPresentationReset();
+  },HUDHUD_COMPLETED_STORY_HOLD_MS);
+  return()=>window.clearTimeout(timer);
+ },[nasa.open,line,completedPresentation?.at,hasReply,preparing,speaking,storyboard?.playing,playbackPaused,resetFading,question,privateConversation,requestedVerseKey]);
  // Idle is a dedicated silent set of curated educational subjects.
  // Never search the visitor's previous prompts, nor play the brand ad here.
- const idleMotionActive=Boolean(!shopping&&!hasReply&&!preparing&&!question.trim()&&!liveTranscript.trim()&&
+ const idleMotionActive=Boolean(!nasa.open&&!shopping&&!hasReply&&!preparing&&!question.trim()&&!liveTranscript.trim()&&
   idleHistoryReady&&!showingOffer&&!requestedVerseKey&&!cinema.open&&
   !directionMode&&gamePhase==="off"&&postStoryAdAt===null);
  // Freeze the current frame during a guest or member's utterance. Only
  // the opposite pane updates while speech recognition is in progress.
- const holdingIdle=Boolean(!shopping&&!hasReply&&!preparing&&!question.trim()&&liveTranscript.trim()&&
+ const holdingIdle=Boolean(!nasa.open&&!shopping&&!hasReply&&!preparing&&!question.trim()&&liveTranscript.trim()&&
   idleHistoryReady&&!showingOffer&&!requestedVerseKey&&!cinema.open&&!directionMode&&gamePhase==="off"&&postStoryAdAt===null);
  const idleDeck=(idleMotionActive||holdingIdle)&&dual&&!pinned&&!heldColorCue&&!welcomeActive&&!freeLimitReached;
  // Keep the decoded DOM node mounted across the swap. The hidden successor
@@ -1190,7 +1207,7 @@ export default function SearchHudHudCardStack({
   }
  };
  const adaptive=useHudHudAdaptive({
-  root:panes.root,camera:panes.camera,enabled:dual&&!freeLimitReached&&!cinema.open,
+  root:panes.root,camera:panes.camera,enabled:dual&&!freeLimitReached&&!cinema.open&&!nasa.open,
   busy:!!(preparing||speaking||voicePending||storyboard?.playing||reader.playing||recitation.playing||explaining||
    welcomeActive||liveTranscript.trim()||sourcePlayer||commandResizing||visualConfirmation.trim()),
   night,demo:welcomeActive,spoken:welcomeText.slice(0,welcomeChars),stopDemo:stopWelcome,
@@ -1206,6 +1223,7 @@ export default function SearchHudHudCardStack({
  useLayoutEffect(()=>{
   if(!fusionPort)return;
   fusionPort.current=words=>{
+   if(nasa.command(words))return true;
    if(adaptive(words))return true;
    if(dual&&!freeLimitReached&&!privateConversation&&!directionMode&&!requestedVerseKey&&!quranAnalytics&&!prophetVisual&&!cinema.open){
     const instruction=paneRequest(words,pinned,!!pinned&&panes.root.current?.dataset.mediaPane==="bottom");
@@ -1943,13 +1961,14 @@ export default function SearchHudHudCardStack({
  };
  useLayoutEffect(()=>{
   panes.lowerTap.current=()=>{
+   if(nasa.expanded)return;
    if(!videoOwnsAudio&&!listening&&!preparing&&!freeLimitReached)toggleTransportMic();
   };
   return()=>{panes.lowerTap.current=null};
  });
- const suspended=cinema.open||orb.mode==="listening"&&techOrbVisible;
+ const suspended=cinema.open||nasa.open||orb.mode==="listening"&&techOrbVisible;
  const earlyVoice=Boolean(listening&&liveTranscript.trim());
- const actAllowed=dual&&techOrbVisible&&!cinema.open&&!heldColorCue&&!welcomeActive&&
+ const actAllowed=dual&&techOrbVisible&&!cinema.open&&!nasa.open&&!heldColorCue&&!welcomeActive&&
   !pinned&&!privateConversation&&!showingOffer&&!showingMembership&&!freeLimitReached&&!resetFading&&
   !errorMessage&&!visualConfirmation.trim()&&!liveColorCue&&!sourcePlayer&&!line?.profileAvatar;
  // A possible spoken quiz answer can itself be a public label (e.g. Egypt).
@@ -1959,10 +1978,10 @@ export default function SearchHudHudCardStack({
   settledHomePhoto?.line===line&&settledHomePhoto.frameKey===frameKey&&settledHomePhoto.src===imageUrl:
   !topicSearching.current&&line?.homeVisual!=="photo"));
  const pair=dual&&!freeLimitReached&&!privateConversation&&!requestedVerseKey&&!directionMode&&!quranAnalytics&&!prophetVisual&&!cinema.open?pinned:null;
- const interactiveMedia=!!pair||dual&&!freeLimitReached&&!requestedVerseKey&&!directionMode&&!quranAnalytics&&
+ const interactiveMedia=!nasa.open&&(!!pair||dual&&!freeLimitReached&&!requestedVerseKey&&!directionMode&&!quranAnalytics&&
   !prophetVisual&&!privateConversation&&!resetFading&&!preparing&&!heldColorCue&&
   (cinema.open?!!cinema.player&&!cinema.closing:!suspended&&galleryPage===0&&
-   (presentationVisible&&!!(storyboard||imageUrl||sourcePlayer)||(idleMotionActive||holdingIdle)&&!!(imageUrl||ambientImage&&idlePhoto)));
+   (presentationVisible&&!!(storyboard||imageUrl||sourcePlayer)||(idleMotionActive||holdingIdle)&&!!(imageUrl||ambientImage&&idlePhoto))));
  const slideCount=storyboard&&presentationVisible?scenes.length:0;
  const completed=!!line&&completedPresentation?.line===line&&!playing&&!playbackPaused&&!preparing&&
   !privateConversation&&!requestedVerseKey&&!directionMode&&!cinema.open&&!resetFading&&!freeLimitReached;
@@ -2013,7 +2032,7 @@ export default function SearchHudHudCardStack({
   return watchHomePhoto(root,JSON.parse(visibleSources),(scene,valid)=>setHudHudVisibleScene(owner,scene,line,valid));
  },[dragStorageKey,frameKey,line,visibleSources,galleryPage,heldColorCue,suspended,resetFading,gamePhase,
     showingMembership,directionMode,privateConversation,requestedVerseKey,prophetVisual,quranAnalytics]);
- return <div data-pinned={pair?"true":undefined} data-idle-deck={idleDeck?"true":undefined} data-cinema={cinema.open?(cinema.closing?"closing":"open"):undefined} data-orb-mode={techOrbVisible&&!cinema.open?orb.mode:"free"} ref={panes.root} className={dual?"hhPanes":"hhPassThrough"}
+ return <div data-nasa={nasa.open?"true":undefined} data-pinned={pair?"true":undefined} data-idle-deck={idleDeck?"true":undefined} data-cinema={cinema.open?(cinema.closing?"closing":"open"):undefined} data-orb-mode={techOrbVisible&&!cinema.open&&!nasa.open?orb.mode:"free"} ref={panes.root} className={dual?"hhPanes":"hhPassThrough"}
    data-flight-session={readerSession} data-mic-live={listening?"true":"false"}
    data-ambient-phase={ambientPhase}
    data-act-first={voiceLabel&&!privateConversation&&!requestedVerseKey&&!prophetVisual?"true":undefined}
@@ -2022,6 +2041,7 @@ export default function SearchHudHudCardStack({
    data-night={night} data-chart-full={quranAnalytics&&quranAnalyticsExpanded}
    style={{"--hh-extra":Math.max(0,commandHeight-COMMAND_HEIGHT_DEFAULT)+"px"} as CSSProperties}>
  {shopping&&<HudHudShopHero key={shopSubject} subject={shopSubject} onClose={()=>onReset?.()}/>}
+ {nasa.layer}
  <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot" inert={suspended||shopping||undefined} data-fusion-zoom={zoomed?"true":"false"}
  onPointerDownCapture={event=>{
   if(completedPresentation?.line!==line)return;
@@ -2220,7 +2240,7 @@ export default function SearchHudHudCardStack({
    onPointerDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
    onKeyDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
    aria-hidden={!presentationVisible}>
-   <HudHudLayeredPresentation line={line} rejectedByOwner={blockedByOwner} question={question} key={readerSession} suspended={suspended} privateConversation={privateConversation} storyboard={storyboard} motionEnabled={motionAllowed&&presentationVisible} onSpeakerToggle={onSpeakerToggle||editorial?togglePhotoSpeaker:undefined} speakerOn={speakerOn} closingIllustration={closingIllustration} cardDrag={drag} allowCardDrag={allowCardDrag}
+   <HudHudLayeredPresentation line={line} rejectedByOwner={blockedByOwner} question={question} key={readerSession} suspended={suspended&&!nasa.open} privateConversation={privateConversation} storyboard={storyboard} motionEnabled={motionAllowed&&presentationVisible} onSpeakerToggle={onSpeakerToggle||editorial?togglePhotoSpeaker:undefined} speakerOn={speakerOn} closingIllustration={closingIllustration} cardDrag={drag} allowCardDrag={allowCardDrag}
     editorHost={interactiveMedia&&layeredMedia&&!activePlayer&&!pair&&!shopping?editorHost:null}
     creditHost={layeredMedia?creditHost:null} homeOwnsBeat={dual} presentationSession={presentationSession} creditHistory={creditHistory}
     speaking={speaking} listening={listening} playbackPaused={playbackPaused}
@@ -2259,7 +2279,7 @@ export default function SearchHudHudCardStack({
  {dockedCommand&&<div className="shcPreviewFlowClearance"
    data-preview-clearance={previewRailClearance>0?"reserved":"none"}
    style={{height:previewRailClearance+"px"}} aria-hidden="true"/>}
-  {dockedCommand&&<section className="shcRestoredCommandDock" data-messenger-dock={editorial&&commandCenter?"true":"false"}
+  {dockedCommand&&<section className="shcRestoredCommandDock" inert={nasa.expanded||undefined} data-messenger-dock={editorial&&commandCenter?"true":"false"}
     data-command-resizing={commandResizing?"true":"false"}
    style={{"--shc-command-height":commandHeight+"px"} as CSSProperties}
    aria-label="HudHud Command Center, spoken words and your microphone transcript">
@@ -2273,7 +2293,7 @@ export default function SearchHudHudCardStack({
  {dual&&preparing&&!suspended&&!directionMode&&!privateConversation&&!requestedVerseKey&&!quranAnalytics&&
   !freeLimitReached&&!liveTranscript.trim()&&actionQuery&&<HudHudLivingQuery query={actionQuery} raw={rawSpeech}/>}
  {(showOrb||retainOrb)&&<>
-      <button type="button" className="hhOrbHandle" disabled={!showOrb||cinema.open}
+      <button type="button" className="hhOrbHandle" disabled={!showOrb||cinema.open||nasa.open}
        aria-label={suspended?"Restore presentation":orb.mode==="docked"?"Pause presentation and listen":"HudHud. Dock during presentation or listen when idle. Drag to place or flick to throw."}
        onClick={event=>{
         event.stopPropagation();
@@ -2322,7 +2342,7 @@ export default function SearchHudHudCardStack({
    select={onSelectSlide} playFrom={onPlayFrom} togglePause={onPause} continueFinished={continueFinished}
    reveal={panes.reveal} tapPhoto={togglePhotoSpeaker} resetCamera={()=>panes.camera.current?.setZoom("top",1)}
    interact={()=>{autoReturnInteracted.current=true;lastIdleInteraction.current=Date.now();panes.camera.current?.cancelLowerTap()}}/>}
- {dual&&!cinema.open&&<HudHudPaneControls host={panes.root} visible={suspended?null:panes.visible} reveal={panes.reveal}
+ {dual&&!cinema.open&&!nasa.open&&<HudHudPaneControls host={panes.root} visible={suspended?null:panes.visible} reveal={panes.reveal}
    compact={interactiveMedia||!!requestedVerseKey} listening={listening} mic={toggleTransportMic} playing={playing}
    play={verseLookupKey?(reader.playing?reader.pause:queryVerseVisible?(recitation.playing?playQuranVerse:reader.frame?.narration.phase==="paused"?reader.play:playQuranVerse):undefined):hasReply?(canToggleNarration?onPause:()=>{if(!continueFinished())onPlayFrom?.(Math.max(0,sceneIndex))}):undefined}
    previous={verseLookupKey?(priorVerse?()=>selectQuranVerse(priorVerse):undefined):
