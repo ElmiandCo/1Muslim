@@ -18,24 +18,13 @@ export function avoidEdge(edge:Edge,w:number,h:number){
   top:edge==="bottom"?h-pad:0,bottom:edge==="top"?pad:h};
 }
 
-export const ambientTiming={invitation:3000,hold:3000,fade:1000,gap:500,intro:10000,rest:3000};
-export function ambientStep(elapsed:number){
- const {fade,hold,gap,intro,rest}=ambientTiming;
- // The opening pair shares the middle white break. The longer pause doubles as the last fade.
- if(elapsed<intro){
-  if(elapsed<hold)return {phase:"show",next:hold};
-  if(elapsed<hold+fade)return {phase:"fade",next:hold+fade};
-  if(elapsed<hold+fade+gap)return {phase:"white",next:hold+fade+gap};
-  if(elapsed<intro-fade)return {phase:"show",next:intro-fade};
-  return {phase:"fade",next:intro};
- }
- if(elapsed<intro+rest)return {phase:"white",next:intro+rest};
- const cycle=fade+hold+fade+gap;
- const at=elapsed-intro-rest;
- const start=intro+rest+Math.floor(at/cycle)*cycle;
- if(elapsed<start+fade+hold)return {phase:"show",next:start+fade+hold};
- if(elapsed<start+cycle-gap)return {phase:"fade",next:start+cycle-gap};
- return {phase:"white",next:start+cycle};
+export const ambientTiming={invitation:3000,hold:3000,fade:1000,gap:500,rest:3000};
+export function ambientStep(phase:string,shown:number){
+ const {fade,hold,gap,rest}=ambientTiming;
+ // Include the veil opening in addition to three seconds fully revealed.
+ if(phase==="show")return fade+hold+350;
+ if(phase==="fade")return fade+100;
+ return shown===2?rest:gap;
 }
 
 const greeting=/\b(?:hello|greetings?|greeting cards?|good (?:morning|evening|night)|welcome (?:back|to)|happy (?:birthday|holidays)|hello there|salaam alaikum|assalamu alaikum|eid mubarak|ramadan mubarak)\b/i;

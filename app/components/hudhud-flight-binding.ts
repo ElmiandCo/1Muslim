@@ -128,7 +128,16 @@ export function bindHudHudFlight(layer:HTMLElement){
    }
    avatar.update();
    space.listening=listening;space.active=active;space.energy=energy;space.reduce=reduce.matches;
+   const phase=root.dataset.ambientPhase;
+   space.intro=phase==="intro"||phase==="invite"||phase==="depart";
+   // A slow GPU can outlast the veil fallback. Finish the same path while
+   // still idle instead of handing a half-completed move to free flight.
+   space.depart=phase==="depart"||flight.descending&&(phase==="waiting"||phase==="show");
+   // Plan the same clear photo corner from the outset in reduced-motion mode.
+   if(space.reduce&&root.dataset.idleDeck==="true")space.photo=true;
+   const finished=flight.introComplete;
    flight.step(elapsed/1000,space,root.dataset.orbMode);
+   if(!finished&&flight.introComplete)root.dispatchEvent(new Event("hudhud:clear-intro"));
    const dt=space.reduce?1:elapsed/800;
    dockMix=Math.min(1,Math.max(0,dockMix+(dock?dt:-dt)));
    const blend=dockMix*dockMix*(3-2*dockMix);
@@ -139,15 +148,6 @@ export function bindHudHudFlight(layer:HTMLElement){
    }else if(!dockMix)lastDock=null;
    const x=flight.p.x+((lastDock?.x??flight.p.x)-flight.p.x)*blend;
    const y=flight.p.y+((lastDock?.y??flight.p.y)-flight.p.y)*blend;
-   const away=root.dataset.ambientPhase==="depart";
-   if(away&&!flight.held&&flight.coast===0){
-    const b=space.lower;
-    const ease=space.reduce?1:1-Math.exp(-elapsed/115);
-    flight.p.x+=((b.left+b.right)/2-flight.p.x)*ease;
-    flight.p.y+=((b.top+b.bottom)/2-flight.p.y)*ease;
-    if(x<b.right&&x>b.left&&y>b.top&&y<b.bottom)
-     root.dispatchEvent(new Event("hudhud:clear-intro"));
-   }
    const r=flight.radius+(14+energy*2-flight.radius)*blend;
    layer.style.opacity=String(flight.opacity+(1-flight.opacity)*blend);
    handle.style.pointerEvents=flight.opacity<.3||!!dockMix?"none":"";
