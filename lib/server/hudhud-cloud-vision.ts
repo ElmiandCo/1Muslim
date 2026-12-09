@@ -130,6 +130,30 @@ export function visualScore(e:Evidence,target:string){
  }
  return subject||target.toLowerCase().split(/[^a-z0-9]+/).some(t=>t.length>3&&labels.split(/\W+/).includes(t))?1:0;
 }
+// Never log Google's raw error text, request identifiers or metadata. Some
+// denials carry ErrorInfo after localized/help entries or only a message.
+export function visionErrorClass(body:unknown){
+ const error=(body as {error?:{status?:unknown;message?:unknown;details?:{reason?:unknown}[]}}|null)?.error;
+ const allowed=new Set(["API_KEY_INVALID","API_KEY_SERVICE_BLOCKED","API_KEY_HTTP_REFERRER_BLOCKED",
+  "API_KEY_IP_ADDRESS_BLOCKED","API_KEY_ANDROID_APP_BLOCKED","API_KEY_IOS_APP_BLOCKED","API_KEY_EXPIRED",
+  "API_KEY_NOT_FOUND","API_KEY_BLOCKED","SERVICE_DISABLED","CONSUMER_INVALID","BILLING_DISABLED",
+  "BILLING_NOT_ACTIVE","RATE_LIMIT_EXCEEDED","QUOTA_EXCEEDED","USER_PROJECT_DENIED","ACCESS_TOKEN_SCOPE_INSUFFICIENT"]);
+ if(Array.isArray(error?.details))for(const detail of error.details){
+  if(typeof detail?.reason==="string"&&allowed.has(detail.reason))return detail.reason;
+ }
+ const msg=typeof error?.message==="string"?error.message:"";
+ if(/leaked|compromised/i.test(msg))return "KEY_REPORTED_LEAKED";
+ if(/billing/i.test(msg))return "BILLING_REQUIRED";
+ if(/refer+er/i.test(msg))return "REFERRER_RESTRICTION";
+ if(/IP address/i.test(msg))return "IP_RESTRICTION";
+ if(/iOS|Android|bundle identifier/i.test(msg))return "APP_RESTRICTION";
+ if(/has not been used|is disabled|not enabled/i.test(msg))return "SERVICE_DISABLED";
+ if(/unregistered callers|unregistered caller|without established identity/i.test(msg))return "CALLER_UNIDENTIFIED";
+ if(/blocked|restricted/i.test(msg))return "ACCESS_RESTRICTED";
+ if(/quota|rate limit/i.test(msg))return "QUOTA_EXCEEDED";
+ if(/API key not valid/i.test(msg))return "API_KEY_INVALID";
+ return error?.status==="PERMISSION_DENIED"?"PERMISSION_DENIED":"request_error";
+}
 async function annotate(url:string,features:string[],key:string):Promise<Evidence|null>{
  const signal=AbortSignal.timeout(3600);
  let phase="download";
@@ -147,9 +171,7 @@ async function annotate(url:string,features:string[],key:string):Promise<Evidenc
   });
   if(!res.ok){
    if([400,401,402,403,429].includes(res.status))backoff=Date.now()+120_000;
-   const reason=(await res.json().catch(()=>null))?.error?.details?.[0]?.reason;
-   const known=["API_KEY_INVALID","API_KEY_SERVICE_BLOCKED","API_KEY_HTTP_REFERRER_BLOCKED","SERVICE_DISABLED",
-    "BILLING_DISABLED","RATE_LIMIT_EXCEEDED","QUOTA_EXCEEDED"].includes(reason)?reason:"request_error";
+   const known=visionErrorClass(await res.json().catch(()=>null));
    console.warn("[HH51] vision",res.status,known);
    return null;
   }

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {approvedAsset,evidenceFor,visualScore,verifyTopPhotos,visionBlocked} from "../lib/server/hudhud-cloud-vision.ts";
+import {approvedAsset,evidenceFor,visualScore,verifyTopPhotos,visionBlocked,visionErrorClass} from "../lib/server/hudhud-cloud-vision.ts";
 import {matchesContext} from "../app/lib/hudhud-visual-training.ts";
 const safety={adult:"VERY_UNLIKELY",racy:"UNLIKELY",medical:"UNLIKELY",violence:"VERY_UNLIKELY"};
 const annotation=(name,color)=>({safeSearchAnnotation:safety,localizedObjectAnnotations:[{name,score:.95}],
@@ -101,4 +101,11 @@ test("one shared pre-cache verification path and no shortcut around presentation
   assert.match(read(path),/<DecodedPublicPhoto/);
   assert.doesNotMatch(read(path),/GOOGLE_CLOUD_VISION_API_KEY/);
  }
+});
+
+test("diagnostics classify provider failures without returning credentials or free-form messages",()=>{
+ assert.equal(visionErrorClass({error:{details:[{}, {reason:"API_KEY_IP_ADDRESS_BLOCKED"}]}}),"API_KEY_IP_ADDRESS_BLOCKED");
+ assert.equal(visionErrorClass({error:{message:"Enable billing for secret-project-id"}}),"BILLING_REQUIRED");
+ assert.equal(visionErrorClass({error:{message:"secret",details:[{reason:"secret"}]}}),"request_error");
+ assert.equal(visionErrorClass(null),"request_error");
 });
