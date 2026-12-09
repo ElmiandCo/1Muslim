@@ -1,4 +1,6 @@
 "use client";
+import {useHudHudArrival} from "./HudHudArrival";
+import {actTopic,actAcknowledgment,arrivalScript} from "../lib/hudhud-act-first";
 import {correctWakeWord,wakeConfidence} from "../lib/hudhud-living-query";
 import {hudHudLatestVoiceIntent as finalIntent} from "../lib/hudhud-smart-speech.mjs";
 import {useHudHudSpeechFloor} from "../lib/use-hudhud-speech-floor";
@@ -265,7 +267,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   return()=>{window.visualViewport?.removeEventListener("resize",resize);
    window.removeEventListener("resize",resize)};
  },[manualDraft]);
- const pendingGreeting=useRef(false);
+
  // Silence starts at page mount, NOT at the end of an authentication fetch.
  const landingSilentUntil=useRef(Date.now()+4000);
  const landingVoiceInterrupted=useRef(false);
@@ -273,6 +275,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const rawTranscript=useRef("");
  const unfinishedVoice=useRef("");
  const lastVisitAt=useRef<number|null>(null);
+ const arrival=useHudHudArrival(member?.id?"member:"+member.id:"");
  const [welcomeText,setWelcomeText]=useState("");
  const [welcomeChars,setWelcomeChars]=useState(0);
  const [welcomeActive,setWelcomeActive]=useState(false);
@@ -353,7 +356,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     sessionStorage.removeItem("1muslim:profile-arrival");
     if(new URLSearchParams(location.search).has("arrival"))history.replaceState(null,"","/search");
    }catch{}
-   pendingGreeting.current=fresh;
+   if(!fresh)landingVoiceInterrupted.current=true;
    // The first greeting stays one-time; the docking choreography now replays
    // whenever the signed-in Home is entered again.
    setArriving(!reduced());
@@ -511,7 +514,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   speechActive.current=false;setSpeaking(false);setSpeechPending(false);setMicCooldown(false);
  };
  useEffect(()=>{
-  const interruptGreeting=(event:PointerEvent)=>{
+  const interruptGreeting=(event:Event)=>{
    if(event.target instanceof Element&&event.target.closest(".hhWelcomeDemo button"))return;
    if(!greetingGuard.current.active)return;
    landingVoiceInterrupted.current=true;
@@ -521,7 +524,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   // An intentional screen gesture cancels the opening greeting immediately;
   // the existing recognizer keeps its permission and discards late echo.
   document.addEventListener("pointerdown",interruptGreeting,true);
-  return()=>document.removeEventListener("pointerdown",interruptGreeting,true);
+  document.addEventListener("keydown",interruptGreeting,true);
+  return()=>{document.removeEventListener("pointerdown",interruptGreeting,true);document.removeEventListener("keydown",interruptGreeting,true)};
  });
  /** Start a soft fade on real interim ASR, not an artificial mic restart.
   * Keep the barge-in recognizer alive until it finishes the entire user turn.
@@ -655,28 +659,22 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   };
   const welcomed=useRef(false);
   const greet=(gesture=false)=>{
-  if(!member||!voiceOnRef.current||soundIntroGate.current||
+  if(!gesture||!arrival.offer||!member||!voiceOnRef.current||soundIntroGate.current||
    landingVoiceInterrupted.current||speechTranscribing.current||userSpeaking.current||welcomed.current||document.hidden||
    (!gesture&&Date.now()<landingSilentUntil.current))return;
   welcomed.current=true;
   const greeting=hudHudConversationalWelcome(nameOf(member),lastVisitAt.current);
-  const text=greeting.slice(0,greeting.indexOf(". ")+1)+welcomeDemo;
+  const text=arrivalScript(arrival.stage,greeting.slice(0,greeting.indexOf(". ")+1),welcomeDemo);
   setWelcomeText(text);setWelcomeChars(0);setWelcomeActive(true);
   if(welcomeClear.current!==null)window.clearTimeout(welcomeClear.current);
   // One natural voice take: no clicks or gaps from three separate TTS calls.
   say(text,()=>{
+   if(!welcomed.current){setWelcomeActive(false);return}
    setWelcomeChars(text.length);
    welcomeClear.current=window.setTimeout(()=>{setWelcomeActive(false);welcomeClear.current=null},1100);
-  },(elapsed,duration)=>setWelcomeChars(approximateStoryWordChar(text,elapsed,duration)),true);
+  },(elapsed,duration)=>{if(greetingGuard.current.active)setWelcomeChars(approximateStoryWordChar(text,elapsed,duration))},true);
  };
- useEffect(()=>{
-  if(!member||!pendingGreeting.current)return;
-  pendingGreeting.current=false;
-  // The microphone may already listen with permission; never greet over a
-  // person who began speaking during these first four seconds.
-  const timer=setTimeout(greet,Math.max(0,landingSilentUntil.current-Date.now()));
-  return()=>clearTimeout(timer);
- },[member?.id]);
+ // Starting the welcome always requires a real gesture, including for returning members.
  const quranReaderOpen=Boolean(hudHudRequestedVerseKey(request?.query||presentationQuestion)||hudHudCitedVerseKey(cardReply?.content||""));
  const closeQuranPresentation=()=>{
   stopAudio();homeImageReply.current=null;setHomeStoryboard(null);setCardReply(null);setRequest(null);
@@ -853,6 +851,13 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    return;
   }
   const shortQuery=displayTopic.trim().slice(0,90)||question;
+  const cue=displayTopic&&mode==="hudhud"&&voiceOnRef.current&&!soundIntroGate.current?
+   actAcknowledgment(actTopic(question)):"";
+  if(cue&&!userSpeaking.current&&!document.hidden){
+   voiceAckSent.current=true;lastSpokenText.current=cue;setVoiceAckWord(cue);
+   voicePlayer.current??=createHudHudAiVoicePlayer({allowNativeFallback:true});
+   void voicePlayer.current.play(cue);
+  }
   if(mode!=="chat")void prefetchMemberResults(shortQuery);
   setRequest({query:shortQuery,voiceContext:displayTopic?question:undefined,
    mode,token:++requestSequence.current});
@@ -1201,7 +1206,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      setLiveTranscript("");speechTranscribing.current=false;
      rememberRecognized();setSearch(hudHudVoiceLiveDraft(query));
      triggerSubmitPulse();
-     window.setTimeout(()=>liveVoiceSubmit.current(query,"hudhud"),80);
+     window.setTimeout(()=>liveVoiceSubmit.current(query,"hudhud",actTopic(query)),80);
      return;
     }
     if(review.dismissPending){
@@ -1251,8 +1256,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     // One concise search pill, while the entire user request goes to HudHud.
     const mode=smart.autoSubmit?(smart.kind==="chat"?"chat":"hudhud"):
      decision.kind==="chat"?"chat":"hudhud";
-    const topic=mode==="chat"?"":smart.topic;
-    setSearch(hudHudVoiceLiveDraft(question));
+    const topic=mode==="chat"?"":actTopic(question)||smart.topic;
+    setSearch(topic||hudHudVoiceLiveDraft(question));
     if(speechActive.current&&hudHudVoiceFloorAction(raw)==="finish-sentence"){
      queuedVoiceTurn.current={question,mode};return;
     }
@@ -1319,6 +1324,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      }
     }
     landingVoiceInterrupted.current=true;
+    if(greetingGuard.current.active){stopAudio();setWelcomeActive(false)}
     speechTranscribing.current=true;setLiveTranscript(spoken);
     if(!storyPausedRef.current&&(speechActive.current||spoken.trim().split(/\s+/).length>=10))yieldVoiceForUser(spoken);
     const smartInterim=hudHudSmartSpeechPlan(spoken);
@@ -1328,6 +1334,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     if(pendingSearchReview.current&&/^\\s*(?:no|nope|nah|not that)\\b/i.test(spoken))setSearch("");
     else if(pendingSearchReview.current&&/^(?:yes|yeah|yep|correct|okay|ok|sure|go ahead|submit|click)/i.test(spoken))
      setSearch(pendingSearchReview.current);
+    else if(actTopic(spoken))setSearch("");
     else setSearch(correctedPreview);
     if(allFinal&&(fusionIntent(spoken)||hudHudQuranAnalyticsIntent(spoken))){consumed=total;finishRecognized();spoken="";return;}
     if(allFinal&&hudHudLanguageCommand(spoken)){consumed=total;finishRecognized();spoken="";return;}
@@ -1563,7 +1570,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     pendingSearchReview.current="";
     stopAudio();setVisualConfirmation("");setVisualConfirmationChar(-1);
     setSearch(hudHudVoiceLiveDraft(searchReview.query));
-    triggerSubmitPulse();runQuestion(searchReview.query,"hudhud");
+    triggerSubmitPulse();runQuestion(searchReview.query,"hudhud",actTopic(searchReview.query));
     return;
    }
    if(searchReview.dismissPending){
@@ -1597,7 +1604,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    // never chop HudHud mid-sentence unless the person explicitly says stop.
    // Yield when the complete user phrase is recognized (~one second),
    // rather than waiting through an entire narrated sentence.
-   stopAudio();triggerSubmitPulse();runQuestion(query,"hudhud");
+   stopAudio();triggerSubmitPulse();runQuestion(query,"hudhud",actTopic(query));
   }
  });
  bargeSession.current=bargeInActive;
@@ -1631,7 +1638,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   setNameSaving(false);
  };
  const displayName=nameOf(member);
- return <main className={"smhPage dsPage dsHomeMode smhEditorialFit "+(night?"smhCinematicNight smhNight":"smhCinematicDay")+(arriving?" smhArriving":"")+(audioIntroPhase!=="hidden"?" smhVoiceIntroActive":"")} aria-label="Your One Muslim Search Home">
+ return <main className={"smhPage dsPage dsHomeMode smhEditorialFit "+(night?"smhCinematicNight smhNight":"smhCinematicDay")+(arriving?" smhArriving":"")+(arrival.stage===4&&audioIntroPhase!=="hidden"?" smhVoiceIntroActive":"")} aria-label="Your One Muslim Search Home">
   <SearchCinematicRipples/>
   <header className="smhHeader">
    <div className="smhHeaderLeft"><button type="button" ref={headerSpeaker} className="smhHeaderSpeaker" aria-label={voiceOn?"Mute HudHud voice":"Enable HudHud voice"} title={voiceOn?"HudHud voice on":"HudHud voice off"} aria-pressed={voiceOn} onClick={toggleVoice}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4"/>{voiceOn?<><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>:<path d="m17 9 5 6m0-6-5 6"/>}</svg></button><Link className="smhLogo" href="/search" aria-label="One Muslim.Live home"><AnimatedMuslimBrand/><span className="smhLogoLive">.Live</span></Link></div>
@@ -1717,8 +1724,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       setRequest(null);setThinking(false);setCardReply(null);setHomeStoryboard(null);
       setGalleryReplyImages([]);setClosingIllustration(null);setAnswerFailure("");
      }}
+     startWelcome={arrival.offer&&!manualDraft&&!focused&&!request&&!welcomed.current&&!landingVoiceInterrupted.current?enableFirstVisitSound:undefined}
+     deferWelcome={()=>{arrival.dismiss();if(soundIntroGate.current)deferFirstVisitSound()}}
      stopWelcome={()=>{if(greetingGuard.current.active)stopAudio();setWelcomeActive(false)}}
      preparing={thinking} voicePending={speechPending} night={night} editorial forceCommandCenter introPermissionReady={micPermission!=="checking"||!autoMicEnabled}
+     settledVoice={request?.mode==="hudhud"?request.voiceContext:""}
      actionQuery={request?.voiceContext||request?.query} rawSpeech={request?.voiceContext||liveTranscript?rawTranscript.current:""}
      question={request?.mode==="chat"?"":thinking&&cardReply?presentationQuestion:request?.query||""}
      readerSession={"member-"+(request?.token??0)} readerVoice={()=>voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer())}
@@ -1778,7 +1788,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     <div><button type="button" onClick={()=>setNameEditor(false)} disabled={nameSaving}>Cancel</button><button type="submit" disabled={nameSaving}>{nameSaving?"Saving…":"Save"}</button></div>
    </form>
   </div>}
-  {audioIntroPhase!=="hidden"&&audioIntroTravel&&<div
+  {arrival.stage===4&&audioIntroPhase!=="hidden"&&audioIntroTravel&&<div
    className={"smhAudioIntroOverlay"+(audioIntroPhase==="travel"?" smhAudioIntroTravel":" smhAudioIntroReady")}
    style={audioIntroStyle} role="group" aria-label="Enable HudHud sound on this device">
    <button type="button" className="smhAudioIntroSpeaker" onClick={enableFirstVisitSound}

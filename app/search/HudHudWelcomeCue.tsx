@@ -52,7 +52,7 @@ export default function HudHudWelcomeCue({active,spoken,stop}:{active:boolean;sp
    game?<><canvas ref={canvas} data-painted={painted} aria-hidden={!painted}
     aria-label="Live flyover of Future City in the One Muslim game"/>
     {!painted&&<strong>Future City</strong>}</>:
-   <strong>Welcome to One Muslim</strong>}
+   null}
   <button type="button" className="hhTourStop" onClick={()=>{setEngaged(false);stop()}}
     aria-label={engaged?"Close compass":"Stop HudHud’s welcome"}>{engaged?"Close":"Tap to stop"}</button>
  </div>;

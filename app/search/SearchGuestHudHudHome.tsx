@@ -1,5 +1,6 @@
 "use client";
-import {hudHudSpeakerOptedIn} from "../lib/hudhud-voice-preference";
+import {useHudHudArrival} from "./HudHudArrival";
+import {actTopic,actAcknowledgment,arrivalScript} from "../lib/hudhud-act-first";
 import {useHudHudSpeechFloor} from "../lib/use-hudhud-speech-floor";
 import {hudHudVoiceSettledPlan} from "../lib/hudhud-voice-live-draft.mjs";
 import {welcomeDemo} from "../lib/hudhud-conversational-welcome";
@@ -94,17 +95,13 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
  const [voiceAckWord,setVoiceAckWord]=useState("");
  const [welcomeActive,setWelcomeActive]=useState(false);
  const [welcomeChars,setWelcomeChars]=useState(0);
- const [needsSound,setNeedsSound]=useState(false);
+ const arrival=useHudHudArrival("guest");
  useEffect(()=>{
-  try{
-   if(sessionStorage.getItem("1muslim:guest-welcome")){greeted.current=true;return}
-   if(!navigator.userActivation?.hasBeenActive&&!hudHudSpeakerOptedIn())setNeedsSound(true);
-  }catch{setNeedsSound(true)}
+  try{if(sessionStorage.getItem("1muslim:guest-welcome"))greeted.current=true}catch{}
  },[]);
- useEffect(()=>{if(voiceOn&&hudHudSpeakerOptedIn())setNeedsSound(false)},[voiceOn]);
  const welcomeInterrupted=useRef(false);
  const greeted=useRef(false);
- const greeting="Hello! As-salamu alaykum."+welcomeDemo;
+ const greeting=arrivalScript(arrival.stage,"Hello! As-salamu alaykum.",welcomeDemo);
  const cancelVoiceAck=()=>{
   if(voiceAckTimer.current!==null)window.clearTimeout(voiceAckTimer.current);
   voiceAckTimer.current=null;
@@ -119,11 +116,13 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
   setStoryboard(previous=>previous?{...previous,playing:false,activeChar:-1}:previous);
  };
  const welcome=()=>{
-  if(userSpeaking.current||welcomeInterrupted.current||greeted.current||activeQuestion||line||document.hidden||!voiceOn)return;
+  if(userSpeaking.current||welcomeInterrupted.current||greeted.current||activeQuestion||line||document.hidden||!greeting||!arrival.offer||(!voiceOn&&!onSpeakerToggle))return;
   try{if(sessionStorage.getItem("1muslim:guest-welcome")){greeted.current=true;return}}catch{}
   greeted.current=true;
   const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
-  setNeedsSound(false);setWelcomeActive(true);setWelcomeChars(0);
+  voice.prime();
+  if(!voiceOn)onSpeakerToggle?.();
+  setWelcomeActive(true);setWelcomeChars(0);
   const turn=epoch.current;
   void voice.play(greeting,()=>{
    if(epoch.current!==turn)return;
@@ -133,7 +132,7 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
   },onBoundary:index=>{if(turn===epoch.current)setWelcomeChars(index)}}).then(played=>{
    if(turn!==epoch.current)return;
    setWelcomeActive(false);
-   if(!played){greeted.current=false;setNeedsSound(true)}
+   if(!played)greeted.current=false;
   });
  };
  const resetGuestPresentation=()=>{
@@ -277,7 +276,7 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
    setEndedRequestId(null);
    if(fusionPort.current?.(text))return;
    sceneAtSubmit.current=captureHomeReference(text);
-   setVoiceRequest({text,topic:kind==="chat"?undefined:topic,
+   setVoiceRequest({text,topic:kind==="chat"?undefined:actTopic(text)||topic,
     id:++voiceSequence.current,origin:requestId,kind:kind==="chat"?"chat":"search"});
   },
   onEnd:()=>{
@@ -297,11 +296,17 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
    }:previous);
   }
  });
+ // A deliberate tap starts the tour. Mic permission and speaker preference remain separate.
  useEffect(()=>{
-  if(!voiceOn||needsSound||activeQuestion||dictation.active||dictation.caption.visible||line||greeted.current||welcomeInterrupted.current)return;
-  const timer=window.setTimeout(()=>welcome(),4000);
-  return()=>clearTimeout(timer);
- },[voiceOn,needsSound,activeQuestion,dictation.active,dictation.caption.visible,line]);
+  if(!welcomeActive)return;
+  const interrupt=(event:Event)=>{
+   if(event.target instanceof Element&&event.target.closest(".hhWelcomeDemo button"))return;
+   welcomeInterrupted.current=true;stop();
+  };
+  document.addEventListener("pointerdown",interrupt,true);
+  document.addEventListener("keydown",interrupt,true);
+  return()=>{document.removeEventListener("pointerdown",interrupt,true);document.removeEventListener("keydown",interrupt,true)};
+ },[welcomeActive]);
  // Register the ACTUAL mic handler with the shared guest header. The browser
  // requires recognition.start() to run synchronously during the tap gesture,
  // not from an effect after a state update.
@@ -401,6 +406,12 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
   // Retire the old visual owner before paint, even when the next request fails.
   stop();lastLine.current=null;setLine(null);setStoryboard(null);
   setError("");setFreeLimitReached(false);setThinking(true);setWebData(null);
+  const cue=activeVoice&&!isPersonalChat&&voiceOn?actAcknowledgment(actTopic(q)):"";
+  if(cue&&!voiceAckSent.current&&!userSpeaking.current&&!document.hidden){
+   voiceAckSent.current=true;setVoiceAckWord(cue);
+   player.current??=createHudHudAiVoicePlayer({allowNativeFallback:true});
+   void player.current.play(cue);
+  }
   const result=isPersonalChat?null:getPrefetchedMemberResults(shortQuery)||prefetchMemberResults(shortQuery);
   void result?.then(data=>{if(active&&data?.query.toLowerCase()===shortQuery.toLowerCase())setWebData(data)}).catch(()=>{});
   void (async()=>{
@@ -472,6 +483,7 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
   <SearchHudHudCardStack line={line} freeLimitReached={freeLimitReached} privateConversation={isPersonalChat} question={!isPersonalChat&&(line||thinking||error)?visualQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
     readerSession={"guest-"+requestId+"-"+(activeVoice?.id??0)}
     readerVoice={()=>player.current||(player.current=createHudHudAiVoicePlayer())}
+    settledVoice={activeVoice?.kind==="search"&&activeQuestion?activeVoice.text:""}
     actionQuery={activeQuestion} rawSpeech={activeVoice||dictation.caption.visible?dictation.rawTranscript.current:""}
     speaking={speaking} preparing={thinking} playbackPaused={paused}
     listening={dictation.active} liveTranscript={dictation.caption.visible?dictation.caption.text:""} heardText={activeVoice?.text||""} introPermissionReady={dictation.permissionResolved}
@@ -484,7 +496,8 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
      setLine(null);setStoryboard(null);setThinking(false);setError("");setWebData(null);
     }}
     welcomeActive={welcomeActive} welcomeText={greeting} welcomeChars={welcomeChars}
-    stopWelcome={stop}
+    startWelcome={arrival.offer&&!activeQuestion&&!greeted.current&&!welcomeInterrupted.current?welcome:undefined}
+    deferWelcome={arrival.dismiss} stopWelcome={stop}
     editorial onPause={toggle} onOrbListen={dictation.ensureListening} onStopForReset={stop} onReset={resetGuestPresentation} onSelectSlide={index=>{
      stop();
      setStoryboard(previous=>previous?{...previous,sceneIndex:index,activeChar:-1,playing:false}:previous);

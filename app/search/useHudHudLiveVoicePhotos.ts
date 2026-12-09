@@ -1,5 +1,6 @@
 "use client";
 
+import {actTopic,currentActResult} from "../lib/hudhud-act-first";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import {historicalImageEvidence} from "../lib/hudhud-home-media";
@@ -18,9 +19,9 @@ import {hudHudRequestedVerseKey} from "../lib/hudhud-quran-request";
  * microphone, Search bar, pricing, page scroll, or the narration director.
  */
 export function useHudHudLiveVoicePhotos({
- liveTranscript,question,enabled
-}:{liveTranscript:string;question:string;enabled:boolean}){
- const interim=hudHudLivePhotoSubject(liveTranscript);
+ liveTranscript,question,enabled,publicLabel=""
+}:{liveTranscript:string;question:string;enabled:boolean;publicLabel?:string}){
+ const interim=publicLabel?actTopic(publicLabel):hudHudLivePhotoSubject(liveTranscript);
  const requested=hudHudLivePhotoSubject(question);
  const committed=requested?(visualLock(question)||requested):null;
  const [carry,setCarry]=useState<string|null>(null);
@@ -36,7 +37,7 @@ export function useHudHudLiveVoicePhotos({
    if(!committed)setCarry(null);
   }
  },[enabled,interim,liveTranscript,question,committed]);
- const candidate=enabled?(liveTranscript.trim()?interim:committed||
+ const candidate=enabled?(publicLabel||liveTranscript.trim()?interim:committed||
   (previousQuestion.current===question?carry:null)):null;
  // The 25 prophets and scripture never enter the speculative photo lane.
  // Their dedicated calligraphy/verified reader retains its own timing.
@@ -73,6 +74,7 @@ export function useHudHudLiveVoicePhotos({
      if(historicalImageEvidence(photo.title,subject)===false)return false;
      const compound=visualLock(subject);
      if(compound)return visualEvidence(photo.title,compound);
+     if(publicLabel)return visualEvidence(photo.title,subject);
      return person?hudHudPublicPersonCaptionMatches(photo.title,person):
       hudHudPhotoIsRelevant(photo.title,subject,"");
     });
@@ -97,11 +99,13 @@ export function useHudHudLiveVoicePhotos({
       img.onerror=cancel;img.referrerPolicy="no-referrer";img.src=src;
      });
      if(canceled||document.hidden)return;
-     if(good){setActive({subject,photo:approved});return}
+     if(good&&currentActResult(subject,publicLabel||subject,controller.signal)){
+      setActive({subject,photo:approved});return;
+     }
     }
   }).catch(()=>{/* No verified result leaves the new subject neutral. */});
   return()=>{canceled=true;controller.abort()};
- },[subject,enabled]);
+ },[subject,enabled,publicLabel]);
  return {
   subject,
   photo:active?.subject===subject?active.photo:null,
