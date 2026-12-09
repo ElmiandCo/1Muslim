@@ -89,3 +89,26 @@ test("premium native emoji buttons still insert into a local unsent draft",()=>{
  // Native reactions must remain insert-only, never auto-submit or network send.
  assert.doesNotMatch(composer,/onClick=\{\(\)=>onSendMessage\(reaction\.emoji\)/);
 });
+
+test("HudHud history distinguishes speakers by layout and neutral contrast in both themes",()=>{
+ const css=read("app/search/search-hudhud-speech-shelf.css");
+ assert.match(css,/\.shcVoiceFloat:has\(\.shcSpeechShelf:not\(\[data-mode=hidden\]\)\)\{\s*animation:none!important;transform:none!important/);
+ assert.match(css,/\.shcSpeechShelf>\.shcSpeechHistory\{[^}]*scroll-snap-type:none!important/);
+ assert.match(css,/--chat-paper:#fff;--chat-ink:#161616/);
+ assert.match(css,/--chat-paper:#000;--chat-ink:#f5f5f5/);
+ assert.match(css,/\.shcSpeechHistoryEntry p\{\s*font:400 /);
+ assert.match(css,/\.shcSpeechHistoryEntry\[data-messenger-speaker="user"\]\{[^}]*background:var\(--chat-bubble\)/);
+ assert.match(css,/\.shcSpeechHistoryEntry\[data-messenger-speaker="hudhud"\]\{[^}]*background:transparent/);
+ assert.match(css,/\.shcSpeechHistoryEntry:focus :is\(small,\.shcSpeechPause\)/);
+ assert.match(css,/\.shcRestoredCommandDock:has\(\.shcSpeechShelf:is\(\[data-mode=half\],\[data-mode=full\]/);
+});
+test("message tools are opt-in, keyboard dismissible and preserve the existing draft",()=>{
+ const composer=read("app/search/HudHudMessengerComposer.tsx");
+ assert.match(composer,/\[toolsOpen,setToolsOpen\]=useState\(false\)/);
+ assert.match(composer,/aria-expanded=\{toolsOpen\} aria-controls=\{toolsId\}/);
+ assert.match(composer,/id=\{toolsId\} className="shcMessengerReactions" hidden=\{!toolsOpen\}/);
+ assert.match(composer,/event.key==="Escape"[^}]*setToolsOpen\(false\);toggle.current\?\.focus\(\)/);
+ assert.match(composer,/dir="auto" placeholder="Message HudHud"/);
+ assert.match(composer,/onClick=\{onMicrophone\}/);
+ assert.match(composer,/type="button" className="shcMessengerIcon" aria-label="Attach an image"/);
+});

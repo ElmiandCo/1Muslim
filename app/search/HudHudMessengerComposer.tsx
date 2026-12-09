@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import {useEffect,useRef,useState,type ChangeEvent,type DragEvent,type FormEvent} from "react";
+import {useEffect,useId,useRef,useState,type ChangeEvent,type DragEvent,type FormEvent} from "react";
 import {hudHudLanguage,setHudHudLanguage,HUDHUD_LANGUAGE_EVENT,type HudHudLanguage} from "../lib/hudhud-language-preference";
 import {HOME_MESSENGER_DRAFT_KEY} from "../lib/home-messenger-draft";
 
@@ -21,6 +21,9 @@ const MAX_LOCAL_IMAGE_SIZE=10*1024*1024;
 export default function HudHudMessengerComposer({
  onSendMessage,onMicrophone,listening
 }:Props){
+ const [toolsOpen,setToolsOpen]=useState(false);
+ const toolsId=useId();
+ const toggle=useRef<HTMLButtonElement>(null);
  const [draft,setDraft]=useState("");
  const [file,setFile]=useState<File|null>(null);
  const [filePreview,setFilePreview]=useState("");
@@ -54,7 +57,7 @@ export default function HudHudMessengerComposer({
   if(!selected.type.startsWith("image/")||selected.size>MAX_LOCAL_IMAGE_SIZE){
    setNotice("Choose an image under 10 MB.");return;
   }
-  setFile(selected);setNotice("Photo ready on this device. No image was uploaded.");
+  setToolsOpen(false);setFile(selected);setNotice("Photo ready on this device. No image was uploaded.");
  };
  const attach=(event:ChangeEvent<HTMLInputElement>)=>{
   chooseFile(event.target.files?.[0]);
@@ -70,22 +73,62 @@ export default function HudHudMessengerComposer({
   const value=draft.trim().slice(0,1200);
   if(!value)return;
   onSendMessage(value);
-  setDraft("");setNotice("");
+  setDraft("");setNotice("");setToolsOpen(false);
  };
  const drop=(event:DragEvent)=>{
   if(!event.dataTransfer.files?.length)return;
   event.preventDefault();chooseFile(event.dataTransfer.files[0]);
  };
  return <section className="shcMessengerComposer" aria-label="HudHud Messenger controls"
+  onKeyDown={event=>{
+   if(toolsOpen&&event.key==="Escape"){
+    event.stopPropagation();setToolsOpen(false);toggle.current?.focus();
+   }
+  }}
   onDragOver={event=>{if(event.dataTransfer.types.includes("Files"))event.preventDefault()}}
   onDrop={drop}>
-  <div className="shcMessengerReactions" aria-label="Insert a reaction or open HudHud controls">
+  {file&&<div className="shcMessengerImageAttachment">
+   {filePreview&&<img src={filePreview} alt={"Selected image: "+file.name}/>}
+   <span>{file.name}</span>
+   <button type="button" onClick={()=>{setFile(null);setNotice("")}} aria-label="Remove attached image">×</button>
+  </div>}
+  <form className="shcMessengerInputRow" onSubmit={send}>
+   <button ref={toggle} type="button" className="shcMessengerIcon shcToolsToggle"
+    aria-expanded={toolsOpen} aria-controls={toolsId}
+    aria-label={toolsOpen?"Close message tools":"Open message tools"}
+    onClick={()=>setToolsOpen(open=>!open)}>
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><path d="M12 4v16M4 12h16"/></svg>
+   </button>
+   <textarea ref={input} className="shcMessengerInput" rows={1} value={draft}
+    dir="auto" placeholder="Message HudHud" aria-label="Message HudHud"
+    onChange={e=>setDraft(e.target.value.slice(0,1200))}
+    onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing){
+     event.preventDefault();send();
+    }}}/>
+   <input ref={fileInput} className="shcMessengerFileInput" type="file" accept="image/*"
+    onChange={attach} aria-label="Choose an image to attach" tabIndex={-1}/>
+   <button type="button" className="shcMessengerIcon" aria-label={listening?"Microphone listening":"Start microphone"}
+    aria-pressed={listening} title="HudHud microphone" onClick={onMicrophone}>
+    <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v4m-4 0h8"/></svg>
+   </button>
+   <button type="submit" className="shcMessengerSend" aria-label="Send message" disabled={!draft.trim()&&!file}>
+    <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20V4m-7 7 7-7 7 7"/></svg>
+   </button>
+  </form>
+  <div id={toolsId} className="shcMessengerReactions" hidden={!toolsOpen} role="group" aria-label="Insert a reaction or open HudHud controls">
    <div className="shcMessengerReactionChoices">{REACTIONS.map(reaction=>
     <button type="button" key={reaction.label} aria-label={"Insert "+reaction.label+" reaction"}
-     onClick={()=>{setDraft(old=>(old+" "+reaction.emoji).trim());input.current?.focus()}}>
+     onClick={()=>{setDraft(old=>(old+" "+reaction.emoji).trim());setToolsOpen(false);input.current?.focus()}}>
      <span aria-hidden="true">{reaction.emoji}</span>
     </button>)}</div>
    <div className="shcMessengerActionChoices">
+   <Link href="/create" aria-label="Open Posts Creator Studio" title="Open Posts Creator Studio" className="shcMessengerIcon">
+    <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h4l2-3h5l2 3h3v13H4z"/><circle cx="12" cy="13" r="3.6"/></svg>
+   </Link>
+    <button type="button" className="shcMessengerIcon" aria-label="Attach an image" title="Attach an image"
+     onClick={()=>fileInput.current?.click()}>
+     <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 17 5-4 3 2 5-6 5 6"/></svg>
+    </button>
     <Link href="/messages?home=draft" className="shcMessengerAction" onClick={prepareMessengerDraft}
      aria-label="Open member Messenger with your unsent draft">💬 <span>Messages</span></Link>
     <button type="button" className="shcMessengerAction shcMessengerLanguage" onClick={switchLanguage}
@@ -93,33 +136,6 @@ export default function HudHudMessengerComposer({
      title={language==="ar"?"Switch to English":"Switch to Arabic"}>{language==="ar"?"EN":"عربي"}</button>
    </div>
   </div>
-  {file&&<div className="shcMessengerImageAttachment">
-   {filePreview&&<img src={filePreview} alt={"Selected image: "+file.name}/>}
-   <span>{file.name}</span>
-   <button type="button" onClick={()=>{setFile(null);setNotice("")}} aria-label="Remove attached image">×</button>
-  </div>}
-  <form className="shcMessengerInputRow" onSubmit={send}>
-   <Link href="/create" aria-label="Open Posts Creator Studio" title="Open Posts Creator Studio" className="shcMessengerIcon">
-    <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h4l2-3h5l2 3h3v13H4z"/><circle cx="12" cy="13" r="3.6"/></svg>
-   </Link>
-   <textarea ref={input} className="shcMessengerInput" rows={1} value={draft}
-    placeholder="Message…" aria-label="Message HudHud"
-    onChange={e=>setDraft(e.target.value.slice(0,1200))}
-    onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing){
-     event.preventDefault();send();
-    }}}/>
-   <input ref={fileInput} className="shcMessengerFileInput" type="file" accept="image/*"
-    onChange={attach} aria-label="Choose an image to attach" tabIndex={-1}/>
-   <button type="button" className="shcMessengerIcon" aria-label="Attach an image" title="Attach an image"
-    onClick={()=>fileInput.current?.click()}>＋</button>
-   <button type="button" className="shcMessengerIcon" aria-label={listening?"Microphone listening":"Start microphone"}
-    aria-pressed={listening} title="HudHud microphone" onClick={onMicrophone}>
-    <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v4m-4 0h8"/></svg>
-   </button>
-   <button type="submit" className="shcMessengerSend" aria-label="Send message" disabled={!draft.trim()&&!file}>
-    ➤
-   </button>
-  </form>
   {notice&&<p className="shcMessengerAttachmentNotice" role="status">{notice}</p>}
  </section>;
 }
