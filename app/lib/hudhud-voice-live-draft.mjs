@@ -1,3 +1,4 @@
+import {hudHudShoppingIntent} from "./hudhud-shopping-intent.ts";
 import {hudHudQuickGreeting} from "./hudhud-quick-greeting.ts";
 import {hudHudRequestedVerseKey} from "./hudhud-quran-request.ts";
 import {hudHudSmartSpeechPlan,hudHudLatestVoiceIntent} from "./hudhud-smart-speech.mjs";
@@ -43,8 +44,10 @@ export function hudHudVoiceSettledPlan(raw){
  if(hudHudQuickGreeting(settled))
   return {...plan,kind:"chat",autoSubmit:true,context:settled,topic:"",silenceMs:1100};
  if(/\b(?:i want to see|i (?:was wondering|wonder) if (?:you|we) (?:can|could)|can you show me|please show me|a presentation on)\s*[.!?]*$/i.test(settled)||
-    openEnding.test(settled)||/\b(?:to|the|a|an|of|for|about|with|my|our)\s*[,.!?]*$/i.test(settled))
+    openEnding.test(settled)||/\b(?:to|the|a|an|of|for|about|with|my|our)\s*[,.!?]*$/i.test(settled.replace(/\bqur[’']an\b/gi,"quran")))
   return {...plan,kind:"wait",autoSubmit:false,topic:""};
+ const shopping=hudHudShoppingIntent(settled);
+ if(shopping)return {...plan,kind:"search",autoSubmit:true,context:settled,topic:shopping,silenceMs:1250};
  // "Surah 114 verse 4" is a complete request even without a question verb.
  // Resolve the same verified reference as typed input, after the unfinished
  // thought guard. Both recognizers still require their normal quiet window.

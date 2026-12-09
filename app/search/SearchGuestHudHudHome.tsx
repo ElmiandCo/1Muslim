@@ -1,4 +1,5 @@
 "use client";
+import {hudHudShoppingIntent} from "../lib/hudhud-shopping-intent";
 import {continuousVoiceEnabled} from "../lib/hudhud-acoustic-turn";
 import {useHudHudArrival} from "./HudHudArrival";
 import {actTopic,actSearchTopic,actAcknowledgment,arrivalScript} from "../lib/hudhud-act-first";
@@ -77,6 +78,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
  const [paused,setPaused]=useState(false);
  const [error,setError]=useState("");
  const [freeLimitReached,setFreeLimitReached]=useState(false);
+ const shopSubject=(!isPersonalChat&&!freeLimitReached&&hudHudShoppingIntent(activeQuestion))||"";
  const [visualConfirmation,setVisualConfirmation]=useState("");
  const [visualConfirmationChar,setVisualConfirmationChar]=useState(-1);
  const [webData,setWebData]=useState<MemberWebSearchResults|null>(null);
@@ -381,6 +383,11 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   // App pages are real allowlisted actions, not keyword-only web searches.
   // A natural "Can you open Analytics?" navigates immediately, while a
   // general question "What is Analytics?" remains an ordinary AI answer.
+  if(shopSubject){
+   activeAsk.current?.abort();stop();lastLine.current=null;setLine(null);setStoryboard(null);
+   setCompletedPresentation(null);setWebData(null);setThinking(false);setError("");setWelcomeActive(false);
+   return;
+  }
   const localAction=parseHudHudLocalAction(q);
   if(localAction?.kind==="navigate"){
    stop();setError("");setThinking(false);setWebData(null);
@@ -490,7 +497,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
  };
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
   <SearchHudHudCardStack line={line} freeLimitReached={freeLimitReached} privateConversation={isPersonalChat} question={!isPersonalChat&&(line||thinking||error)?visualQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
-    readerSession={"guest-"+requestId+"-"+(activeVoice?.id??0)}
+    shopSubject={shopSubject} readerSession={"guest-"+requestId+"-"+(activeVoice?.id??0)}
     readerVoice={()=>readerPlayer.current??=createHudHudAiVoicePlayer()}
     settledVoice={activeVoice?.kind==="search"&&activeQuestion?activeVoice.text:""}
     actionQuery={activeQuestion} rawSpeech={activeVoice||dictation.caption.visible?dictation.rawTranscript.current:""}

@@ -5,9 +5,10 @@
 import {createHmac} from "node:crypto";
 import type {NextRequest} from "next/server";
 
-export type SearchQuotaKind="web"|"images"|"summary"|"voice"|"unsplash";
+export type SearchQuotaKind="web"|"images"|"summary"|"voice"|"unsplash"|"shop";
 export type SearchQuotaDecision="allowed"|"limited"|"unavailable";
 const policies:Record<SearchQuotaKind,{perVisitor:number;windowSeconds:number;globalDaily:number}>={
+  shop:{perVisitor:8,windowSeconds:300,globalDaily:120},
   web:{perVisitor:30,windowSeconds:300,globalDaily:1500},
   images:{perVisitor:15,windowSeconds:300,globalDaily:400},
   unsplash:{perVisitor:20,windowSeconds:300,globalDaily:600},
@@ -50,4 +51,14 @@ export async function claimVisionUnit():Promise<SearchQuotaDecision>{
  if(!url||!key)return "unavailable";
  const ok=await claim(url,key,"vision:global",200,86400,650);
  return ok===null?"unavailable":ok?"allowed":"limited";
+}
+
+// Independent, shared daily limits for paid lookups and batched image checks.
+// No retry on a denied reservation, RPC failure, or provider failure.
+export async function claimIntelligenceUnit(feature:"discovery"|"verification"|"merchant"){
+ const url=process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/,"");
+ const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
+ if(!url||!key)return false;
+ const limits={discovery:40,verification:120,merchant:30};
+ return await claim(url,key,"hh60-"+feature+":global",limits[feature],86400,650)===true;
 }

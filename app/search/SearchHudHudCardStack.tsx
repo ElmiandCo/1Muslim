@@ -1,4 +1,5 @@
 "use client";
+import HudHudShopHero from "./HudHudShopHero";
 import {useHudHudAdaptive} from "./useHudHudAdaptive";
 import {contextualRecap} from "../lib/hudhud-interface";
 import {sentenceSubject,matchesContext,publicTarget} from "../lib/hudhud-visual-training";
@@ -174,6 +175,7 @@ type Props={
   introText?:string;
   night?:boolean;
   question?:string;
+  shopSubject?:string;
   /** Personal chat must never start a public media/web lookup. */
   privateConversation?:boolean;
   editorial?:boolean;
@@ -246,7 +248,7 @@ function sceneIllustration(text:string){
  * The idle Home must never force a default verse or start speech/recording.
  */
 export default function SearchHudHudCardStack({
- line=null,errorMessage="",freeLimitReached=false,voicePending=false,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",visualConfirmation="",visualConfirmationChar=-1,liveSecondWait=false,heardText="",actionQuery="",rawSpeech="",playbackPaused=false,
+ line=null,shopSubject="",errorMessage="",freeLimitReached=false,voicePending=false,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",visualConfirmation="",visualConfirmationChar=-1,liveSecondWait=false,heardText="",actionQuery="",rawSpeech="",playbackPaused=false,
  introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,stopWelcome,startWelcome,deferWelcome,settledVoice="",onOrbListen,onMicOff,readerVoice,readerSession="",onPause,acceptContinuation,onPlayFrom,onSelectSlide,onReset,onStopForReset,onColorSelected,onDescribeMedia,onIdlePhotoQuery,fusionPort,onCommandCenterTap,onMessengerSend,onMessengerMicrophone,onSpeakerToggle,speakerOn=true,quranAnalytics=false,quranAnalyticsUserId=null,quranAnalyticsExpanded=false,onQuranAnalyticsExpandedChange
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
@@ -1008,14 +1010,15 @@ export default function SearchHudHudCardStack({
   panes.camera.current?.cancelLowerTap();
   if(welcomeActive)stopWelcome?.();
  },[cinema.open,welcomeActive,completedPresentation?.at]);
+ const shopping=Boolean(dual&&shopSubject&&!privateConversation&&!freeLimitReached&&!cinema.open);
  // Idle is a dedicated silent set of curated educational subjects.
  // Never search the visitor's previous prompts, nor play the brand ad here.
- const idleMotionActive=Boolean(!hasReply&&!preparing&&!question.trim()&&!liveTranscript.trim()&&
+ const idleMotionActive=Boolean(!shopping&&!hasReply&&!preparing&&!question.trim()&&!liveTranscript.trim()&&
   idleHistoryReady&&!showingOffer&&!requestedVerseKey&&!cinema.open&&
   !directionMode&&gamePhase==="off"&&postStoryAdAt===null);
  // Freeze the current frame during a guest or member's utterance. Only
  // the opposite pane updates while speech recognition is in progress.
- const holdingIdle=Boolean(!hasReply&&!preparing&&!question.trim()&&liveTranscript.trim()&&
+ const holdingIdle=Boolean(!shopping&&!hasReply&&!preparing&&!question.trim()&&liveTranscript.trim()&&
   idleHistoryReady&&!showingOffer&&!requestedVerseKey&&!cinema.open&&!directionMode&&gamePhase==="off"&&postStoryAdAt===null);
  const idleDeck=(idleMotionActive||holdingIdle)&&dual&&!pinned&&!heldColorCue&&!welcomeActive&&!freeLimitReached;
  // Keep the decoded DOM node mounted across the swap. The hidden successor
@@ -1209,7 +1212,7 @@ export default function SearchHudHudCardStack({
    welcomeActive||liveTranscript.trim()||sourcePlayer||commandResizing||visualConfirmation.trim()),
   night,demo:welcomeActive,spoken:welcomeText.slice(0,welcomeChars),stopDemo:stopWelcome,
   say:onDescribeMedia,request:onIdlePhotoQuery,subject:question.trim().slice(0,160),answer:privateConversation||requestedVerseKey?"":line?.content||"",
-  reset:()=>{setPinned(null);setZoomedScene("");setCommandHeight(COMMAND_HEIGHT_DEFAULT);
+  reset:()=>{if(shopping)onReset?.();setPinned(null);setZoomedScene("");setCommandHeight(COMMAND_HEIGHT_DEFAULT);
    commandHeightManuallySet.current=false;onQuranAnalyticsExpandedChange?.(false)}
  });
  const chartStep=useRef<((step:number)=>void)|null>(null);
@@ -2059,7 +2062,8 @@ export default function SearchHudHudCardStack({
    data-prices={showPrices?(freeLimitReached?"return":"opening"):"hidden"}
    data-night={night} data-chart-full={quranAnalytics&&quranAnalyticsExpanded}
    style={{"--hh-extra":Math.max(0,commandHeight-COMMAND_HEIGHT_DEFAULT)+"px"} as CSSProperties}>
- <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot" inert={suspended||undefined} data-fusion-zoom={zoomed?"true":"false"}
+ {shopping&&<HudHudShopHero key={shopSubject} subject={shopSubject} onClose={()=>onReset?.()}/>}
+ <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot" inert={suspended||shopping||undefined} data-fusion-zoom={zoomed?"true":"false"}
  onPointerDownCapture={event=>{
   if(completedPresentation?.line!==line)return;
   const target=event.target;

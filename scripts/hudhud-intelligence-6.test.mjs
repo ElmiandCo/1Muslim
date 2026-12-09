@@ -1,0 +1,129 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {hudHudShoppingIntent as shop,comparisonKey,relevantListing} from "../app/lib/hudhud-shopping-intent.ts";
+import {hudHudVoiceSettledPlan} from "../app/lib/hudhud-voice-live-draft.mjs";
+import {imageHits,visualSubject,readVerdicts,discoverPhotos} from "../lib/server/hudhud-openai-intelligence.ts";
+import {verifyTopPhotos} from "../lib/server/hudhud-photo-verification.ts";
+import {productLink,productPreview,merchantProducts} from "../lib/server/hudhud-merchant-search.ts";
+
+function stub(t,handler){
+ const old=globalThis.fetch,env=process.env;
+ process.env={...env,OPENAI_API_KEY:"test-only",NEXT_PUBLIC_SUPABASE_URL:"https://db.invalid",SUPABASE_SERVICE_ROLE_KEY:"test-only"};
+ globalThis.fetch=(url,init)=>handler(String(url),init);
+ t.after(()=>{globalThis.fetch=old;process.env=env});
+}
+const message=checks=>({type:"message",content:[{type:"output_text",text:JSON.stringify({checks})}]});
+const entry=(index,relevant=true,family_safe=true)=>({index,relevant,family_safe});
+test("intent is explicit, canonical and shared by guest, member and completed voice turns",()=>{
+ for(const [q,value] of [["shop for hijabs","hijab"],["I want to buy a black jersey hijab","black jersey hijab"],
+ ["where can I buy a prayer rug?","prayer mat"],["buy a Qur’an","Quran"],["shop for Palestine themed goods","Palestine"],
+ ["buy a niqab","niqab"],["buy a thobe","thobe"],["shop for Islamic books","Islamic book"],["buy a kufi","kufi"],
+ ["shop for Jerusalem","Jerusalem"],["shop for modest clothing","modest fashion"],["shop for an abaya","abaya"],
+ ["shop for Islamic decor","Islamic decor"]]){
+  assert.equal(shop(q),value,q);
+  assert.equal(shop("shop for "+value),value);
+  assert.equal(hudHudVoiceSettledPlan(q).kind,"search",q);
+ }
+ for(const q of ["explain the Quran","read Quran verse 3","show images of hijabs","shop for my niece's hijab",
+  "never buy a thobe","what is a niqab","shop for a hijab at secret@example.org","shop for a phone"])assert.equal(shop(q),null,q);
+ assert.equal(hudHudVoiceSettledPlan("buy a hijab for").autoSubmit,false);
+ for(const path of ["SearchMemberHome","SearchGuestHudHudHome"]){
+  const home=readFileSync(new URL("../app/search/"+path+".tsx",import.meta.url),"utf8");
+  assert.match(home,/shopSubject=\{shopSubject\}/);assert.match(home,/!freeLimitReached&&hudHudShoppingIntent/);
+ }
+});
+test("canonical subjects never echo raw speech, personal requests, arbitrary names or URLs",()=>{
+ assert.equal(visualSubject("show me a blue car please"),"blue car");
+ assert.equal(visualSubject("latest Apple iPhone"),"iphone 18 pro");
+ assert.equal(visualSubject("Here is a squirrel near the old tree"),"squirrel");
+ for(const q of ["my private dog","my phone","https://127.0.0.1/dog","unknownxyz","private@email.com"])assert.equal(visualSubject(q),"");
+});
+const hit={type:"image_result",image_url:"https://upload.wikimedia.org/wikipedia/commons/5/Dog.jpg",
+ source_website_url:"https://commons.wikimedia.org/wiki/File:Dog.jpg",thumbnail_url:"https://cdn.example/dog",caption:"A dog"};
+test("image discovery only accepts tool output with a Commons File page and rechecks source rights",async t=>{
+ const output=[{type:"web_search_call",results:[hit,hit,{...hit,source_website_url:"https://evil.com/"},
+  {...hit,type:"text_result"},{...hit,image_url:"https://localhost/test"}]},{type:"message",results:[hit]}];
+ assert.deepEqual(imageHits(output),[{file:"File:Dog.jpg",page:hit.source_website_url,image:hit.image_url,thumbnail:hit.thumbnail_url,caption:"A dog"}]);
+ let requests=0;
+ stub(t,(url,init)=>{
+  requests++;
+  if(url.includes("claim_search_api_quota"))return Response.json(true);
+  if(url==="https://api.openai.com/v1/responses"){
+   const body=JSON.parse(init.body);
+   assert.equal(body.store,false);assert.equal(body.max_tool_calls,1);
+   assert.deepEqual(body.tools[0].search_content_types,["image","text"]);
+   assert.deepEqual(body.include,["web_search_call.results"]);
+   assert.ok(!body.input.includes("requested"));return Response.json({output});
+  }
+  assert.equal(new URL(url).hostname,"commons.wikimedia.org");
+  return Response.json({query:{pages:[{title:"File:Dog.jpg",imageinfo:[{mime:"image/jpeg",url:hit.image_url,descriptionurl:hit.source_website_url,
+   extmetadata:{LicenseShortName:{value:"CC BY 4.0"}}}]}]}});
+ });
+ assert.deepEqual(await discoverPhotos("requested a dog"),[]); // No author or license URL
+ assert.equal(requests,3);
+});
+test("structured decisions reject out-of-range, duplicate, malformed and missing results",()=>{
+ assert.deepEqual(readVerdicts([message([entry(1,false),entry(0)])],2),[true,false]);
+ for(const rows of [[entry(0),entry(0)],[entry(1)],[entry(-1),entry(1)],[entry(0,"true"),entry(1)]])
+  assert.deepEqual(readVerdicts([message(rows)],2),[]);
+});
+test("vision removes mismatches and unsafe pixels, never overrides moderation or fetches unknown hosts",async t=>{
+ const photos=Array.from({length:5},(_,i)=>({title:"Squirrel",pageUrl:"https://www.flickr.com/photos/public/"+i,source:"Openverse",
+  imageUrl:"https://live.staticflickr.com/1/squirrel-"+i+".jpg",thumbnailUrl:"https://live.staticflickr.com/1/squirrel-"+i+".jpg"}));
+ let body;
+ stub(t,(url,init)=>{
+  if(url.includes("claim_search_api_quota"))return Response.json(JSON.parse(init.body).p_key==="hh60-verification:global");
+  body=JSON.parse(init.body);
+  return Response.json({output:[message([entry(0,false),entry(1,true,false),entry(2),entry(3)])]});
+ });
+ const safe=photos.filter((_,i)=>i!==2);
+ const ranked=await verifyTopPhotos(photos,"squirrel",Promise.resolve(safe));
+ assert.deepEqual(ranked,[photos[3],photos[4]]);
+ assert.equal(body.input[0].content.filter(i=>i.type==="input_image").length,4);
+ assert.equal(body.text.format.strict,true);
+ process.env.HUDHUD_VERIFICATION="off";
+ assert.deepEqual(await verifyTopPhotos(photos,"squirrel",Promise.resolve(safe)),safe);
+});
+const host="www.hautehijab.com",link="https://"+host+"/products/premium-jersey-hijab-jet-black";
+const image="https://"+host+"/cdn/shop/files/black.jpg?v=7";
+function page(url=link,title="Black Premium Jersey Hijab",photo=image){
+ return '<meta property="og:type" content="product"><meta property="og:url" content="'+url+'">'+
+ '<meta content="'+title+'" property="og:title"><meta property="og:image" content="'+photo+'">'+
+ '<script type="application/ld+json">'+JSON.stringify({"@type":"Product",url,offers:{"@type":"Offer",price:"12.75",priceCurrency:"USD",availability:"https://schema.org/InStock"}})+'</script>';
+}
+test("retailer pages must be direct, canonical and on the category allowlist",()=>{
+ assert.equal(productLink(link+"?utm_source=anything",[host]),link);
+ for(const u of ["http://"+host+"/products/hijab","https://"+host+".evil.co/products/black",link+"/cart",
+  "https://evil@"+host+"/products/hijab","https://"+host+":444/products/hijab","https://localhost/products/black",link.replace("/products/","/checkout/")])
+  assert.equal(productLink(u,[host]),null,u);
+ assert.equal(productPreview(page(link+"-other"),link,"hijab"),null);
+ assert.equal(productPreview(page(),link,"red hijab"),null);
+ assert.equal(productPreview(page(),link,"thobe"),null);
+ assert.equal(productPreview(page().replace(image,"https://169.254.169.254/file.jpg"),link,"hijab").imageUrl,null);
+ assert.equal(productPreview(page()+'<meta name="robots" content="noimageindex">',link,"hijab"),null);
+});
+test("only merchant offer metadata establishes price and stock, comparisons stay within a named product line",()=>{
+ const p=productPreview(page(),link,"black hijab");
+ assert.equal(p.price,"USD 12.75");assert.equal(p.availability,"In stock");assert.equal(p.imageUrl,image);
+ assert.equal(productPreview(page().replace("USD","UNKNOWN").replace("InStock","Maybe"),link,"hijab").price,null);
+ assert.equal(productPreview(page().replace("InStock","Maybe"),link,"hijab").availability,null);
+ assert.equal(p.comparison,comparisonKey("White Premium Jersey Hijab","hijab",p.merchant));
+ assert.notEqual(p.comparison,comparisonKey("White Chiffon Hijab","hijab",p.merchant));
+ assert.equal(relevantListing("Hijab pins","hijab"),false);
+ assert.equal(relevantListing("Quran speaker","Quran"),false);
+});
+test("merchant lookup coalesces requests and removes unmoderated photos even when paid retrieval is denied",async t=>{
+ let calls=0;
+ stub(t,(url,init)=>{
+  if(url.includes("claim_search_api_quota"))return Response.json(false);
+  if(url.endsWith("/moderations"))return Response.json({results:[{flagged:true}]});
+  if(url.includes("/search/suggest.json"))return Response.json({});
+  assert.equal(init.redirect,"error");
+  calls++;
+  return new Response(url===link?page():"",{headers:{"content-type":"text/html"}});
+ });
+ const [a,b]=await Promise.all([merchantProducts("black hijab"),merchantProducts("black hijab")]);
+ assert.equal(a,b);assert.equal(a.length,1);assert.equal(calls,2);assert.equal(a[0].imageUrl,null);
+ assert.equal((await merchantProducts("black hijab"))[0].productUrl,link);assert.equal(calls,2);
+});

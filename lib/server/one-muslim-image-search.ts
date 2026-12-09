@@ -1,3 +1,4 @@
+import {discoverPhotos} from "./hudhud-openai-intelligence";
 import {verifyTopPhotos,visionBlocked} from "./hudhud-photo-verification";
 import {reserves} from "./hudhud-visual-feedback";
 import {subjectOf,matchesContext} from "../../app/lib/hudhud-visual-training";
@@ -133,7 +134,7 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  // Stock and public providers share the same discovery window. A miss from
  // one provider never starts a second serial round or invalidates the rest.
  const [{images:brave,error:braveFailure},openverse,preloadedCommons,{images:studio},studioArtwork,trailerPreviews,
-  pexels,unsplash,wikidata]=await Promise.all([
+  pexels,unsplash,wikidata,discovered]=await Promise.all([
   searchBravePhotos(normalized),
   searchOpenversePhotos(normalized),
   searchCommonsImages(normalized),
@@ -141,7 +142,7 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
   officialQuery?searchOfficialMarvelArtwork(normalized):Promise.resolve([]),
   officialQuery?searchMarvelOfficialTrailerPreviews(normalized):Promise.resolve([]),
   searchPexelsPhotos(normalized).catch(()=>[]),searchUnsplashPhotos(normalized).catch(()=>[]),
-  searchWikidataPhoto(normalized).catch(()=>[])
+  searchWikidataPhoto(normalized).catch(()=>[]),discoverPhotos(normalized).catch(()=>[])
  ]);
  const relevantBrave=countRelevant([...studioArtwork,...trailerPreviews,...studio,...brave],normalized);
  const providerMs=Date.now()-started;
@@ -151,7 +152,7 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  const commons=needsCommons||countRelevant(unique([brave,openverse,pexels,unsplash,wikidata]),normalized)<6?
   preloadedCommons:[];
  const curated=subjectOf(normalized)?reserves.filter(item=>matchesContext(item.title,normalized)):[];
- const candidates=unique([studioArtwork,trailerPreviews,studio,brave,wikidata,openverse,pexels,unsplash,commons,curated])
+ const candidates=unique([studioArtwork,trailerPreviews,studio,brave,wikidata,openverse,pexels,unsplash,commons,discovered,curated])
   .filter(p=>matchesContext(p.title,normalized));
  // The full-resolution picture, not only its caption or Brave SafeSearch
  // metadata, must pass family moderation before entering the response cache.
@@ -160,7 +161,7 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  // All surfaces still apply context-specific owner feedback after this step.
  const results=await verifyTopPhotos(ranked,normalized,moderateHudHudPublicImages(ranked));
  console.info("[HH51] search",JSON.stringify({providerMs,totalMs:Date.now()-started,
-  brave:brave.length,openverse:openverse.length,commons:preloadedCommons.length,
+  brave:brave.length,openverse:openverse.length,commons:preloadedCommons.length,discovered:discovered.length,
   unsplash:unsplash.length,pexels:pexels.length,wikidata:wikidata.length,ranked:ranked.length,returned:results.length}));
  if(officialQuery)console.info("[HudHud film source] candidate counts",{
   official:studioArtwork.length,trailers:trailerPreviews.length,studio:studio.length,brave:brave.length,openverse:openverse.length,
@@ -171,7 +172,7 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
   throw braveFailure;
  const providers=[
   ["Marvel.com official media",studioArtwork],["Marvel official YouTube previews",trailerPreviews],["Brave Studio Media",studio],["Brave Search",brave],["Openverse",[...openverse,...curated]],["Pexels",pexels],
-  ["Unsplash",unsplash],["Wikimedia Commons",commons.filter(p=>!wikidata.some(w=>p.pageUrl===w.pageUrl))],["Wikidata / Wikimedia Commons",wikidata]
+  ["Unsplash",unsplash],["Wikimedia Commons",[...commons,...discovered].filter(p=>!wikidata.some(w=>p.pageUrl===w.pageUrl))],["Wikidata / Wikimedia Commons",wikidata]
  ] as const;
  // Provider labels reflect actual USED image sources, not configured services.
  const active=providers.filter(([,photos])=>results.some(r=>photos.some(photo=>photo.imageUrl===r.imageUrl)))
