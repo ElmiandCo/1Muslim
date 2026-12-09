@@ -283,6 +283,15 @@ test("Home ayah controls stay inside every surah and preserve ascending verse or
  assert.match(controls,/href=\{"\/quran-library\?verse="\+encodeURIComponent\(verseKey\)\}/);
  assert.match(controls,/disabled=\{!previous\}/);assert.match(controls,/disabled=\{!next\}/);
 });
+test("the reader X ends the entire presentation and only the center control returns to a story",()=>{
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ const reader=read("app/search/HudHudContinuousQuranReader.tsx");
+ assert.match(reader,/aria-label="Close entire presentation"[^>]*onClick=\{onClose\}/);
+ assert.match(card,/<HudHudContinuousQuranReader\b[\s\S]*?onClose=\{closeEntirePresentation\}/);
+ assert.match(card,/<QuranReturnButton\b[^>]*onReturn=\{returnToStory\}/);
+ assert.doesNotMatch(card,/onClose=\{returnToStory\}/);
+ assert.match(card,/const closeEntirePresentation=\(\)=>\{\s*reader\.stop\(\);onStopForReset\?\.\(\);onReset\?\.\(\)/);
+});
 test("Qur'an closes locally on explicit Done or voice exit and restores the price row",()=>{
  for(const phrase of ["Done","HudHud close the Quran","I'm done","go back to the original screen"])
   assert.equal(hudHudQuranCloseIntent(phrase),true,phrase);
@@ -290,9 +299,6 @@ test("Qur'an closes locally on explicit Done or voice exit and restores the pric
   assert.equal(hudHudQuranCloseIntent(phrase),false,phrase);
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/search/search-hudhud-quran-layout.css");
- assert.ok(read("app/search/HudHudContinuousQuranReader.tsx").includes('aria-label="Close Qur’an reader"'));
- assert.ok(card.includes("onClose={returnToStory}"));
- assert.ok(card.includes("reader.stop();onStopForReset?.();onReset?.()"));
  assert.match(card,/data-quran-suppressed=\{requestedVerseKey\?"true":"false"\}/);
  assert.match(css,/grid-row:2!important/);
  assert.match(css,/grid-template-rows:minmax\(190px,1fr\) 0px!important/);
@@ -313,7 +319,6 @@ test("Arabic recitation stays separate from English narration and both share the
  assert.ok(card.includes("onPlay={reader.play}"));
  assert.ok(controls.includes('language="Arabic"'));
  assert.ok(read("app/search/HudHudContinuousQuranReader.tsx").includes('language="English"'));
- assert.ok(card.includes('<QuranReturnButton')&&card.includes('onReturn={returnToStory}'));
  assert.ok(!card.includes('Label the explanation as commentary'));
  assert.ok(card.includes('else if(playbackPaused)onPause?.()'));
  assert.match(card,/<HudHudQuranPlayerControls verseKey=\{verseLookupKey\} ready=\{queryVerseVisible\} playing=\{recitation\.playing\} onPlay=\{playQuranVerse\}/);
