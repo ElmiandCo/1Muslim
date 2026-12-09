@@ -61,7 +61,16 @@ export function createReaderTransport(origin:string,notify:(frame:ReaderFrame)=>
      const prior=parts[sentence-1]?.utterance;
      const summary="Returning to surah "+ref.chapter+", verse "+ref.verse+". "+
       (prior?"The previous sentence was: "+prior:"Resuming the English translation.");
-     if(summary.length>1800||!await read(summary,audible,()=>{},owner.signal))throw Error("Recap interrupted");
+     // A recap may finish or fail before the provider reports audio start.
+     // Like source segments, it must own its callbacks only until settlement.
+     let recapStarted=false,recapSettled=false,recapCompleted=false;
+     try{
+      if(summary.length<=1800)recapCompleted=await read(summary,()=>{
+       if(!live()||recapStarted||recapSettled)return;
+       recapStarted=true;audible();
+      },()=>{},owner.signal);
+     }finally{recapSettled=true}
+     if(!recapCompleted||!recapStarted)throw Error("Recap interrupted");
     }
     for(let i=sentence;live()&&i<parts.length;i++){
      const part=parts[i];
