@@ -4,7 +4,7 @@
  * Sources are not proof of visual truth: existing relevance filters still apply.
  */
 import type {ImageSearchResult} from "./one-muslim-image-search";
-import {isPublicCommonsImageQuery} from "./one-muslim-commons-images";
+import {isPublicCommonsImageQuery} from "./one-muslim-commons-images.ts";
 
 type AnyRecord=Record<string,unknown>;
 const object=(x:unknown):AnyRecord=>x&&typeof x==="object"&&!Array.isArray(x)?x as AnyRecord:{};
@@ -27,11 +27,23 @@ const positiveInt=(v:unknown):number|undefined=>
  typeof v==="number"&&Number.isSafeInteger(v)&&v>0&&v<=40000?v:undefined;
 const safePhoto=(p:ImageSearchResult):ImageSearchResult|null=>
  url(p.pageUrl)&&url(p.imageUrl)&&url(p.thumbnailUrl)&&p.title?p:null;
+// Keep private ranking evidence out of the response, owner tickets and cache.
+type Labels={machine:string[];descriptive:string[]};
+const labels=new WeakMap<ImageSearchResult,Labels>();
+export const photoLabels=(p:ImageSearchResult)=>labels.get(p);
+const cooldown=new Map<string,number>();
 const getJson=async(raw:string,headers:Record<string,string>):Promise<unknown>=>{
  try{
+  const host=new URL(raw).hostname;
+  if((cooldown.get(host)||0)>Date.now())return null;
   const response=await fetch(raw,{headers:{"Accept":"application/json",...headers},
    cache:"no-store",signal:AbortSignal.timeout(3000),redirect:"error"});
   console.info("[HH51] provider",new URL(raw).hostname,response.status);
+  if(response.status===429){
+   const retry=response.headers.get("retry-after")?.trim();
+   const ms=retry&&/^\d+$/.test(retry)?Number(retry)*1000:retry?Date.parse(retry)-Date.now():0;
+   cooldown.set(host,Date.now()+Math.max(60_000,Math.min(86_400_000,ms||0)));
+  }
   if(!response.ok)return null;
   return await response.json() as unknown;
  }catch(err){
@@ -40,10 +52,21 @@ const getJson=async(raw:string,headers:Record<string,string>):Promise<unknown>=>
   return null;
  }
 };
-const safePage=(p:unknown)=>url(p)||"";
-const put=(results:ImageSearchResult[],photo:ImageSearchResult)=>{
+const put=(results:ImageSearchResult[],photo:ImageSearchResult,tags?:unknown)=>{
  const valid=safePhoto(photo);
- if(valid&&!results.some(item=>item.imageUrl===valid.imageUrl))results.push(valid);
+ if(!valid||results.some(item=>item.imageUrl===valid.imageUrl))return;
+ const machine:string[]=[],descriptive:string[]=[];
+ for(const item of array(tags).slice(0,40)){
+  const tag=object(item);
+  const name=value(tag.name||tag.title,64).toLowerCase();
+  if(!name||!/^[a-z0-9][a-z0-9 -]{0,62}$/.test(name))continue;
+  // Openverse exposes machine confidence. Tags without scores and Unsplash
+  // keywords can support a match, never veto a correctly captioned photo.
+  if(!photo.source.startsWith("Openverse")||tag.accuracy==null)descriptive.push(name);
+  else if(typeof tag.accuracy==="number"&&tag.accuracy>=.90&&tag.accuracy<=1)machine.push(name);
+ }
+ if(machine.length||descriptive.length)labels.set(valid,{machine,descriptive});
+ results.push(valid);
 };
 /** Pexels lists the provider's description in alt, not in the photographer name. */
 export function parsePexelsPhotos(json:unknown):ImageSearchResult[]{
@@ -60,7 +83,7 @@ export function parsePexelsPhotos(json:unknown):ImageSearchResult[]{
    source:("Pexels"+(photographer?" · "+photographer:"")).slice(0,135),
    ...(photographer?{attribution:photographer}:{}),
    ...(positiveInt(p.width)?{width:positiveInt(p.width)}:{}),
-   ...(positiveInt(p.height)?{height:positiveInt(p.height)}:{})});
+   ...(positiveInt(p.height)?{height:positiveInt(p.height)}:{})},p.tags);
  }
  return results;
 }
@@ -104,7 +127,7 @@ export function parseUnsplashPhotos(json:unknown):ImageSearchResult[]{
    source:("Unsplash · "+artist).slice(0,135),
    attribution:artist,photographerUrl,downloadLocation,
    ...(positiveInt(p.width)?{width:positiveInt(p.width)}:{}),
-   ...(positiveInt(p.height)?{height:positiveInt(p.height)}:{})});
+   ...(positiveInt(p.height)?{height:positiveInt(p.height)}:{})},p.tags);
  }
  return results;
 }
@@ -115,6 +138,7 @@ export async function searchUnsplashPhotos(subject:string):Promise<ImageSearchRe
  endpoint.searchParams.set("query",subject);
  endpoint.searchParams.set("per_page","24");
  endpoint.searchParams.set("orientation","landscape");
+ endpoint.searchParams.set("content_filter","high");
  const json=await getJson(endpoint.href,{"Authorization":"Client-ID "+key,"Accept-Version":"v1"});
  return parseUnsplashPhotos(json);
 }
@@ -144,7 +168,7 @@ export function parseOpenversePhotos(json:unknown):ImageSearchResult[]{
    attribution:artist||"Openverse",license:licenseName,
    ...(licenseUrl?{licenseUrl}:{}),
    ...(positiveInt(p.width)?{width:positiveInt(p.width)}:{}),
-   ...(positiveInt(p.height)?{height:positiveInt(p.height)}:{})});
+   ...(positiveInt(p.height)?{height:positiveInt(p.height)}:{})},p.tags);
  }
  return results;
 }
@@ -154,39 +178,7 @@ export async function searchOpenversePhotos(subject:string):Promise<ImageSearchR
  endpoint.searchParams.set("q",subject);
  endpoint.searchParams.set("page_size","20");
  endpoint.searchParams.set("license_type","commercial");
+ endpoint.searchParams.set("mature","false");
  const json=await getJson(endpoint.href,{"User-Agent":"1MuslimLive-HudHud/1.0 (https://1muslim.live; licensed media search)"});
  return parseOpenversePhotos(json);
-}
-/** Legacy adapter ONLY for an already-enabled Google Custom Search account.
- * This endpoint is closed to new customers and sunsets January 1, 2027.
- * Do not encourage a new API signup or use it after that date.
- */
-export function parseGoogleLegacyPhotos(json:unknown):ImageSearchResult[]{
- const results:ImageSearchResult[]=[];
- for(const raw of array(object(json).items).slice(0,10)){
-  const p=object(raw),image=object(p.image);
-  const imageUrl=url(p.link);
-  const thumbnailUrl=url(image.thumbnailLink)||imageUrl;
-  const pageUrl=url(image.contextLink);
-  const title=value(p.title,160);
-  if(!title||!imageUrl||!thumbnailUrl||!pageUrl)continue;
-  put(results,{title,pageUrl,imageUrl,thumbnailUrl,
-   source:new URL(pageUrl).hostname.replace(/^www\./,""),
-   ...(positiveInt(image.width)?{width:positiveInt(image.width)}:{}),
-   ...(positiveInt(image.height)?{height:positiveInt(image.height)}:{})});
- }
- return results;
-}
-export async function searchGoogleLegacyPhotos(subject:string):Promise<ImageSearchResult[]>{
- const key=process.env.GOOGLE_CUSTOM_SEARCH_API_KEY,cx=process.env.GOOGLE_CUSTOM_SEARCH_CX;
- if(!isPublicCommonsImageQuery(subject)||!key||!cx||Date.now()>=Date.UTC(2027,0,1))return [];
- const endpoint=new URL("https://customsearch.googleapis.com/customsearch/v1");
- endpoint.searchParams.set("key",key);
- endpoint.searchParams.set("cx",cx);
- endpoint.searchParams.set("q",subject);
- endpoint.searchParams.set("num","10");
- endpoint.searchParams.set("searchType","image");
- endpoint.searchParams.set("safe","active");
- const json=await getJson(endpoint.href,{});
- return parseGoogleLegacyPhotos(json);
 }
