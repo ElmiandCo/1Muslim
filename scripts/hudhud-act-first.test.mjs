@@ -104,6 +104,11 @@ test("guest and member share the same consented visual presenter and retain the 
  const stack=read("SearchHudHudCardStack.tsx");
  assert.match(stack,/listening&&liveTranscript\.trim\(\)/);
  assert.match(stack,/!pinned&&!privateConversation&&!showingOffer&&!showingMembership&&!freeLimitReached/);
- assert.match(stack,/earlyVoice\?actTopic\(liveTranscript\)/);
+ // Interim recognition can change or turn out to be a private chat reply.
+ // Only a settled, eligible subject may reach the external photo presenter.
+ assert.match(stack,/const voiceLabel=actTopic\(settledVoice\)/);
+ assert.match(stack,/const actSubject=!earlyVoice&&!liveTranscript\.trim\(\)&&\(preparing\|\|hasReply\)\?voiceLabel:""/);
+ assert.match(stack,/actAllowed&&<HudHudActPhoto topic=\{actSubject\} settled=\{!earlyVoice&&!!voiceLabel\}/);
+ assert.doesNotMatch(stack,/earlyVoice\?actTopic\(liveTranscript\)/);
  assert.doesNotMatch(stack,/hhTapCluster/);
 });
