@@ -20,6 +20,7 @@ type Props = {
  playing:boolean;
  paused:boolean;
  previewAt:(index:number)=>string|null;
+ continueFinished?:()=>boolean;
  togglePause?:()=>void;
  playFrom?:(index:number,preserveSound?:boolean)=>void;
  select?:(index:number)=>void;
@@ -67,6 +68,7 @@ export default function HudHudDualMedia(props:Props){
   if(player){
    if(player.snapshot().playing)player.pause();else if(player.playWithSound)player.playWithSound();else player.play();
   }else if(playing||paused)togglePause?.();
+  else if(count&&props.continueFinished?.())return;
   else if(count)playFrom?.(index,false);
   else if(!props.pinned)props.tapPhoto();
  }

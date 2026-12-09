@@ -50,8 +50,8 @@ export default function HudHudArrival({active,text,offset,start,later}:{
  if(active||!start)return null;
  return <div className="hhArrival">
   <div className="hhArrivalInvite">
-   <button type="button" onClick={start} aria-label="Tap to screen. Hear HudHud introduce One Muslim">
-    <span>Tap to screen</span>
+   <button type="button" onClick={start} aria-label="Tap here for audio. Hear HudHud introduce One Muslim">
+    <span>Tap here for audio</span>
    </button>
    {later&&<button type="button" onClick={later} aria-label="Skip HudHud introduction">Not now</button>}
   </div>
