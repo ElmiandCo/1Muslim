@@ -34,12 +34,12 @@ export function isNasaPresentationTopic(input:string){
  return /\b(?:solar system|outer space|space (?:exploration|travel|missions?|science)|nasa|astronomy|planets?|jupiter|saturn|neptune|uranus|asteroids?|comets?|earth['’]?s? orbit|moon['’]?s? orbit|lunar (?:orbit|mission)|mars (?:rover|mission)|orbit(?:s|ing)? (?:the )?(?:sun|earth))\b/i.test(input);
 }
 
-type Phase="off"|"loading"|"preview"|"offer"|"failed"|"closing";
+type Phase="off"|"loading"|"preview"|"offer"|"failed"|"unavailable"|"closing";
 export type NasaSnapshot={phase:Phase;expanded:boolean;revision:number;frame:boolean};
 type Playback={session:string;owner:unknown;playing:boolean;paused:boolean;canPause:boolean};
 type Environment={
  now:()=>number;later:(callback:()=>void,ms:number)=>number;cancel:(id:number)=>void;
- playback:()=>Playback;togglePause:()=>void;frame:(expanded:boolean)=>void;exitMs:()=>number;
+ playback:()=>Playback;togglePause:()=>void;frame:(expanded:boolean)=>void;exitMs:()=>number;canRender?:()=>boolean;
 };
 
 /** A bounded preview clock and pause owner, separate from React render cadence.
@@ -58,11 +58,15 @@ export function createNasaPresentation(env:Environment){
  };
  const arm=()=>{
   stopClock();
-  if(state.expanded||suspended||!["preview","offer","failed"].includes(state.phase))return;
+  if(state.expanded||suspended||!["preview","offer","failed","unavailable"].includes(state.phase))return;
   clockAt=env.now();timer=env.later(()=>close(),remaining);
  };
  const load=()=>{
-  stopClock();publish({phase:"loading",revision:state.revision+1,frame:true});
+  stopClock();
+  if(env.canRender&&!env.canRender()){
+   publish({phase:"unavailable",frame:false});arm();return;
+  }
+  publish({phase:"loading",revision:state.revision+1,frame:true});
   const revision=state.revision;
   timer=env.later(()=>failed(revision),NASA_LOAD_TIMEOUT_MS);
  };
@@ -114,6 +118,6 @@ export function createNasaPresentation(env:Environment){
   begin,loaded,failed,expand,close,reset,
   retry:()=>{if(state.phase==="failed"||state.phase==="offer"){remaining=NASA_PREVIEW_MS;load()}},
   suspend:(value:boolean)=>{if(value===suspended)return;suspended=value;
-   if(["preview","offer","failed"].includes(state.phase))arm()},
+   if(["preview","offer","failed","unavailable"].includes(state.phase))arm()},
  };
 }

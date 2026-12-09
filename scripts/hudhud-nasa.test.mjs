@@ -3,14 +3,14 @@ import assert from "node:assert/strict";
 import {createNasaPresentation,nasaCommand,nasaCommandDraft,isNasaPresentationTopic,
  NASA_PREVIEW_MS,NASA_LOAD_TIMEOUT_MS,NASA_EXIT_MS,NASA_SOLAR_SYSTEM_URL} from "../app/lib/hudhud-nasa.ts";
 
-function fixture(initial={}){
+function fixture(initial={},canRender=()=>true){
  let time=0,sequence=0,toggles=0;
  const tasks=new Map(),frames=[];
  const playback={session:"turn-1",owner:{answer:1},playing:true,paused:false,canPause:true,...initial};
  const model=createNasaPresentation({
   now:()=>time,later:(fn,ms)=>{const id=++sequence;tasks.set(id,{fn,at:time+ms});return id},cancel:id=>tasks.delete(id),
   playback:()=>playback,togglePause:()=>{toggles++;playback.paused=!playback.paused;playback.playing=!playback.paused},
-  frame:expanded=>frames.push(expanded),exitMs:()=>NASA_EXIT_MS
+  frame:expanded=>frames.push(expanded),exitMs:()=>NASA_EXIT_MS,canRender
  });
  const advance=ms=>{
   const until=time+ms;
@@ -102,4 +102,14 @@ test("reduced motion and low-data offers do not load NASA until a deliberate act
  f.advance(NASA_LOAD_TIMEOUT_MS);assert.equal(f.model.snapshot().phase,"failed");
  f.advance(60_000);assert.equal(f.model.snapshot().phase,"failed");
  f.model.close();f.advance(NASA_EXIT_MS);assert.equal(f.toggles(),2);
+});
+test("browsers without 3D support offer a bounded fallback and preserve Continue",()=>{
+ const f=fixture({},()=>false);f.model.begin();
+ assert.equal(f.model.snapshot().phase,"unavailable");assert.equal(f.model.snapshot().frame,false);
+ f.advance(NASA_PREVIEW_MS);assert.equal(f.model.snapshot().phase,"closing");f.advance(NASA_EXIT_MS);
+ assert.equal(f.model.snapshot().phase,"off");assert.equal(f.toggles(),0);
+ f.model.begin();f.model.expand();f.advance(60_000);
+ assert.equal(f.model.snapshot().phase,"unavailable");assert.equal(f.playback.paused,true);
+ f.model.close();assert.equal(f.playback.paused,false);f.advance(NASA_EXIT_MS);
+ assert.equal(f.toggles(),2);assert.equal(f.tasks.size,0);
 });

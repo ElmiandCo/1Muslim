@@ -1,17 +1,29 @@
 "use client";
 import {useEffect,useLayoutEffect,useRef,useSyncExternalStore,type RefObject} from "react";
 import {createNasaPresentation,isNasaPresentationTopic,nasaCommand,NASA_REMINDER,NASA_SOLAR_SYSTEM_URL,NASA_EXIT_MS} from "../lib/hudhud-nasa";
+import type {HudHudClipTransport} from "../components/HudHudClipPlayer";
 import "./hudhud-nasa.css";
 
 type Options={
  host:RefObject<HTMLDivElement|null>;session:string;owner:unknown;question:string;narration:string;
  enabled:boolean;answered:boolean;preparing:boolean;playing:boolean;paused:boolean;
- pause?:()=>void;stopWelcome?:()=>void;welcome:boolean;
+ pause?:()=>void;stopWelcome?:()=>void;welcome:boolean;player?:HudHudClipTransport|null;
 };
 const reduced=()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const limited=()=>{
  const connection=(navigator as Navigator&{connection?:{saveData?:boolean;effectiveType?:string}}).connection;
  return !!connection?.saveData||/^(slow-)?2g$/.test(connection?.effectiveType||"");
+};
+let graphicsAvailable:boolean|undefined;
+const canRender=()=>{
+ if(graphicsAvailable!==undefined)return graphicsAvailable;
+ try{
+  const canvas=document.createElement("canvas");
+  const context=canvas.getContext("webgl2")||canvas.getContext("webgl");
+  graphicsAvailable=!!context;
+  context?.getExtension("WEBGL_lose_context")?.loseContext();
+ }catch{graphicsAvailable=false}
+ return graphicsAvailable;
 };
 
 export function useHudHudNasa(options:Options){
@@ -20,8 +32,15 @@ export function useHudHudNasa(options:Options){
  const control=useRef<ReturnType<typeof createNasaPresentation>|null>(null);
  if(!control.current)control.current=createNasaPresentation({
   now:()=>performance.now(),later:(fn,ms)=>window.setTimeout(fn,ms),cancel:id=>window.clearTimeout(id),
-  playback:()=>{const o=latest.current;return {session:o.session,owner:o.owner,playing:o.playing,paused:o.paused,canPause:!!o.pause}},
-  togglePause:()=>latest.current.pause?.(),exitMs:()=>reduced()?0:NASA_EXIT_MS,
+  playback:()=>{
+   const o=latest.current,playing=o.player?o.player.snapshot().playing:o.playing;
+   return {session:o.session,owner:o.player||o.owner,playing,paused:o.player?!playing:o.paused,canPause:!!o.player||!!o.pause};
+  },
+  togglePause:()=>{
+   const o=latest.current;
+   if(o.player){if(o.player.snapshot().playing)o.player.pause();else o.player.play()}
+   else o.pause?.();
+  },exitMs:()=>reduced()?0:NASA_EXIT_MS,canRender,
   frame:expanded=>{
    const host=latest.current.host.current;
    if(expanded&&host){
@@ -50,10 +69,10 @@ export function useHudHudNasa(options:Options){
   if(!options.enabled){model.reset();focus.current=null}
  },[model,options.enabled]);
  useEffect(()=>{
-  const sync=()=>model.suspend(document.hidden||latest.current.paused);
+  const sync=()=>model.suspend(document.hidden||(!latest.current.player&&latest.current.paused));
   sync();document.addEventListener("visibilitychange",sync);
   return()=>document.removeEventListener("visibilitychange",sync);
- },[model,options.paused]);
+ },[model,options.paused,options.player]);
  useEffect(()=>{
   if(!options.enabled||options.preparing||!options.answered||open||seen.current===options.session||document.hidden)return;
   if(!isNasaPresentationTopic(options.question)&&!isNasaPresentationTopic(options.narration))return;
@@ -113,16 +132,16 @@ export function useHudHudNasa(options:Options){
      allow="accelerometer; fullscreen" allowFullScreen referrerPolicy="no-referrer" loading="eager"
      onLoad={()=>model.loaded(state.revision)} onError={()=>model.failed(state.revision)}/>}
     {state.phase==="loading"&&<p className="hhNasaLoading" role="status">Opening NASA’s interactive view…</p>}
-    {(state.phase==="offer"||state.phase==="failed")&&<div className="hhNasaFallback" role="status">
-     <strong>{state.phase==="offer"?"Explore the solar system in 3D":"NASA’s view is taking longer to open."}</strong>
-     <p>{state.phase==="offer"?"Load the interactive map when you’re ready.":"You can try again or open NASA directly."}</p>
-     <button type="button" onClick={model.retry}>{state.phase==="offer"?"Load 3D view":"Try again"}</button>
+    {(state.phase==="offer"||state.phase==="failed"||state.phase==="unavailable")&&<div className="hhNasaFallback" role="status">
+     <strong>{state.phase==="unavailable"?"3D isn’t available in this browser.":state.phase==="offer"?"Explore the solar system in 3D":"NASA’s view is taking longer to open."}</strong>
+     <p>{state.phase==="unavailable"?"Open NASA in a browser with 3D support, or continue your presentation.":state.phase==="offer"?"Load the interactive map when you’re ready.":"You can try again or open NASA directly."}</p>
+     {state.phase!=="unavailable"&&<button type="button" onClick={model.retry}>{state.phase==="offer"?"Load 3D view":"Try again"}</button>}
     </div>}
    </div>
-   <footer className="hhNasaFooter">
+   <div className="hhNasaFooter">
     <span role="status">{NASA_REMINDER}</span>
     <a href={NASA_SOLAR_SYSTEM_URL} target="_blank" rel="noopener noreferrer">NASA/JPL-Caltech ↗</a>
-   </footer>
+   </div>
   </section>;
  return {open,expanded:state.expanded,layer,command};
 }
