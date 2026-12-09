@@ -8,6 +8,7 @@ import {useHudHudSpeechFloor} from "../lib/use-hudhud-speech-floor";
 import {hudHudVoiceSettledPlan} from "../lib/hudhud-voice-live-draft.mjs";
 import {welcomeDemo} from "../lib/hudhud-conversational-welcome";
 import {cinemaCommand} from "../lib/hudhud-cinema";
+import {nasaCommand} from "../lib/hudhud-nasa";
 import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
 
 import {cameraDraft,paneCommand} from "../lib/hudhud-pane-command";
@@ -282,6 +283,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   onQuestion:(text,kind,topic)=>{
    if(!conversation.acceptVoice(text))return;
    if(conversation.classify(text).reset){resetGuestPresentation();return}
+   if(nasaCommand(text)&&fusionPort.current?.(text))return;
    if(hudHudLiveColorCue(text)&&fusionPort.current?.(text))return;
    if(paneCommand(text)&&fusionPort.current?.(text))return;
    cancelVoiceAck();voiceYielding.current=false;voiceAckSent.current=false;voiceLastInterim.current="";setVoiceAckWord("");
@@ -367,6 +369,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
    if(!activeVoice)dictation.timing.clear();
   }
   if(intent.reset){resetGuestPresentation();return}
+  if(nasaCommand(spokenQuestion)&&fusionPort.current?.(spokenQuestion))return;
   if(hudHudLiveColorCue(spokenQuestion)&&fusionPort.current?.(spokenQuestion))return;
   if(wasQuranOpen.current&&hudHudQuranCloseIntent(spokenQuestion)){
    resetGuestPresentation();return; // local close, no new AI request
