@@ -1,5 +1,6 @@
 "use client";
 
+import {topicalTitle} from "../lib/hudhud-continuity";
 import {actTopic,currentActResult} from "../lib/hudhud-act-first";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
@@ -71,7 +72,7 @@ export function useHudHudLiveVoicePhotos({
      if(!src||!safeGalleryUrl(photo.pageUrl)||!photo.title?.trim()||
       !hudHudFamilyPhotoMetadataAllowed(photo)||
       !hudHudPhotoIsSuitableDisplayFormat(photo,subject))return false;
-     if(historicalImageEvidence(photo.title,subject)===false)return false;
+     if(!topicalTitle(photo.title,subject)||historicalImageEvidence(photo.title,subject)===false)return false;
      const compound=visualLock(subject);
      if(compound)return visualEvidence(photo.title,compound);
      if(publicLabel)return visualEvidence(photo.title,subject);

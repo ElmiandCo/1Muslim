@@ -1,3 +1,4 @@
+import {photoIntroduction} from "./hudhud-continuity.ts";
 import type {HudHudLine} from "../hudhud/HudHudFocusStage";
 import {imageQueryFromHudHud} from "./hudhud-presentation.ts";
 import {hudHudProphetVisual} from "./hudhud-prophet-visual.ts";
@@ -18,7 +19,7 @@ export function homeReply(question:string,line:HudHudLine):HudHudLine{
  if(subject&&!rights&&!/\b(?:explain|describe|compare|tell me|why|how|meaning|illustrations? and models)\b/i.test(question)
     &&!/^These are scientific illustrations/i.test(line.content)){
   const label=subject.trim().replace(/[.!?]+$/,"").slice(0,110);
-  if(label)return {...line,homeVisual:"photo",content:label[0].toUpperCase()+label.slice(1)+"."};
+  if(label)return {...line,homeVisual:"photo",content:photoIntroduction(label)};
  }
  // Keep ordinary explanations intact. A nonvisual answer (for example
  // "I can create a spreadsheet") should never become a photo error.

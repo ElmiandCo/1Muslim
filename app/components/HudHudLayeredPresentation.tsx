@@ -1,4 +1,5 @@
 "use client";
+import {topicalTitle,africaRequest} from "../lib/hudhud-continuity";
 
 import {useCallback,useEffect,useMemo,useRef,useState,type KeyboardEvent,type TouchEvent} from "react";
 import ProfileQiblaCompass from "./ProfileQiblaCompass";
@@ -180,9 +181,9 @@ export default function HudHudLayeredPresentation({
   return hudHudConversationNeedsNoWebPhotos(question)?[]:[...(line.images||[]),...searchedPhotos]
    .filter(photo=>{
     const src=safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl);
-    if(!visualEvidence(photo.title,compound)||!src||hudHudHeelEvidence(photo.title,question)===false||historicalImageEvidence(photo.title,question)===false||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,question)||
+    if(!topicalTitle(photo.title,question)||!visualEvidence(photo.title,compound)||!src||hudHudHeelEvidence(photo.title,question)===false||historicalImageEvidence(photo.title,question)===false||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,question)||
      seen.has(hudHudPhotoAssetKey(src))||blockedPhotos.has(src)||
-     !(compound||hudHudPhotoIsRelevant(photo.title,visualQuestion,line.content)||
+     !(compound||africaRequest(question)||hudHudPhotoIsRelevant(photo.title,visualQuestion,line.content)||
        mediaPlan.keywordCues.some(cue=>hudHudPhotoMatchesSpokenCue(photo.title,cue))||
        sceneTopics.some(topic=>hudHudSourceMatchesSubject(photo.title,topic))||
        scenes.some(part=>hudHudPhotoIsRelevant(photo.title,visualQuestion,part.narration)))||
