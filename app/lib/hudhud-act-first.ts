@@ -39,7 +39,7 @@ const compounds:[RegExp,string][]=[
  [/\bred (?:high )?heels?\b/i,"red heels"],[/\bred pandas?\b/i,"red panda"],
  [/\bsea lions?\b/i,"sea lion"],[/\bpolar bears?\b/i,"polar bear"],
  [/\bnew york(?: city)?\b/i,"New York"],[/\bblue whales?\b/i,"blue whale"],
- [/\bEgypt\b/i,"Egypt"],[/\bmoon\b/i,"moon"],[/\bsolar system\b/i,"solar system"],
+ [/\bEgypt\b/i,"Egypt"],[/\bAfrica\b/i,"Africa"],[/\bmoon\b/i,"moon"],[/\bsolar system\b/i,"solar system"],
  [/\bgreat wall of china\b/i,"Great Wall of China"],[/\beiffel tower\b/i,"Eiffel Tower"]
 ];
 const publicLabels=HUDHUD_PUBLIC_PHOTO_TOPICS.filter(t=>
@@ -49,6 +49,7 @@ const publicLabels=HUDHUD_PUBLIC_PHOTO_TOPICS.filter(t=>
 export function actTopic(raw:string){
  if(!raw||raw.length>500||restricted.test(raw))return "";
  const phrase=raw.replace(/\s+/g," ").split(correction).at(-1)?.trim()||"";
+ if(/\b(?:south africa|africa cup|out of africa)\b/i.test(phrase))return "";
  if(!phrase||/\b(?:not|except|ignore|nevermind|wait|cancel|stop|and|or|versus|vs)\b/i.test(phrase))return "";
  const specific=compounds.filter(([pattern])=>pattern.test(phrase));
  if(specific.length>1)return "";

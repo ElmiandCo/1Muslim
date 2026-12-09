@@ -2,6 +2,7 @@
 
 import {useEffect,useMemo,useState} from "react";
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
+import {africaRequest,africaQueries,topicalTitle} from "../lib/hudhud-continuity";
 import {historicalTopic,historicalImageEvidence} from "../lib/hudhud-home-media";
 import {hudHudFootwearTopics,hudHudHeelSubject} from "../lib/hudhud-footwear-visuals";
 import {visualLock,visualEvidence} from "../lib/hudhud-open-visual-intent";
@@ -91,7 +92,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  const shared=useMemo(()=>visibleSearchResults.filter(photo=>{
   const url=safeGalleryUrl(photo.thumbnailUrl)||safeGalleryUrl(photo.imageUrl);
   return Boolean(!blockedMedia&&!noWebPhotos&&hudHudFamilyPhotoMetadataAllowed(photo)&&hudHudPhotoIsSuitableDisplayFormat(photo,question)&&url&&safeGalleryUrl(photo.pageUrl)&&
-   hudHudPhotoIsRelevant(photo.title,question,answer)&&
+   topicalTitle(photo.title,question)&&(africaRequest(question)||hudHudPhotoIsRelevant(photo.title,question,answer))&&
    hudHudApprovedPlaceVisual(url,question,answer,photo.pageUrl));
  }),[visibleSearchResults,question,answer,blockedMedia,noWebPhotos]);
  // Source-credited real photos of named public places are available on the
@@ -124,12 +125,12 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  const heelQueries=hudHudHeelSubject(question)?hudHudFootwearTopics(question,""):[];
  const compound=visualLock(question);
  const subjects=blockedMedia||noWebPhotos||skipWeb?[]:compound?decision.topics.slice(0,6):
-  heelQueries.length?heelQueries:
+  africaRequest(question)?africaQueries:heelQueries.length?heelQueries:
   historicalTopic(question)?["Industrial Revolution","Industrial Revolution 19th century textile mill","Industrial Revolution steam engine"]:
   [...new Set([base[0],...facets.map(item=>item.query),...base.slice(1)]
    .filter((item):item is string=>Boolean(item)))].slice(0,10);
  const imageLimit=Math.min(30,Math.max(decision.photoTarget,minimumImageTarget,shared.length,
-  facets.length?10:1));
+  africaRequest(question)?10:facets.length?10:1));
  // Shared network requests stay deduplicated by public label. Published
  // results belong to the exact local turn, including an empty/error result.
  const key=JSON.stringify([question,subjects,imageLimit]);
@@ -169,7 +170,8 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
      if(!active)return;
      let images=found.slice(0,imageLimit);
      // Later beats still require source-caption evidence for that keyword.
-     if(heelQueries.length)images=images.filter(photo=>hudHudPhotoIsRelevant(photo.title,question,""));
+     if(africaRequest(question))images=images.filter(photo=>topicalTitle(photo.title,question));
+     else if(heelQueries.length)images=images.filter(photo=>hudHudPhotoIsRelevant(photo.title,question,""));
      else if(index>0){
       const facet=facets.find(item=>item.query===subject);
       const publicTopic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(topic=>topic.query===subject);
@@ -194,7 +196,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  const seen=new Set<string>();
  return combined.filter(photo=>{
   const identity=hudHudPhotoAssetKey(photo.imageUrl);
-  if(!visualEvidence(photo.title,compound)||noWebPhotos||historicalImageEvidence(photo.title,question)===false||!safeGalleryUrl(photo.pageUrl)||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,question)||seen.has(identity))return false;
+  if(!topicalTitle(photo.title,question)||!visualEvidence(photo.title,compound)||noWebPhotos||historicalImageEvidence(photo.title,question)===false||!safeGalleryUrl(photo.pageUrl)||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,question)||seen.has(identity))return false;
   seen.add(identity);return true;
  }).slice(0,Math.max(1,imageLimit));
 }

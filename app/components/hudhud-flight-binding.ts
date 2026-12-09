@@ -1,3 +1,4 @@
+import {avatarDock} from "./hudhud-avatar-dock";
 import {HudHudFlight,type Box,type Point,type Space} from "../lib/hudhud-flight";
 
 const key="1muslim:hudhud:placement:1";
@@ -17,6 +18,7 @@ export function bindHudHudFlight(layer:HTMLElement){
  const upper=root.querySelector<HTMLElement>(".shcStableRoot")!;
  const lower=root.querySelector<HTMLElement>(".shcRestoredCommandDock")!;
  if(!handle||!upper||!lower)return;
+ const avatar=avatarDock(root,handle);
  const reduce=matchMedia("(prefers-reduced-motion: reduce)");
  // Keep the existing orb, waveform and autonomous flight running. Blend its
  // rendered position to the reserved header or poster space, then back.
@@ -43,6 +45,8 @@ export function bindHudHudFlight(layer:HTMLElement){
   }else dock=null;
   const top=rect(upper),bottom=rect(lower),photo=layer.dataset.orbOnly!=="true";
   const blocked:Box[]=[];
+  const avoid=avatar.obstacle(w,h);
+  if(avoid)blocked.push(avoid);
   const selector="button:not(.hhOrbHandle),input,textarea,a,.shcEditorialLine,.hhCaptionSky .shcSpokenLine,.shcTapHereToTalk,.shcVisualConfirmation,.shcNumberedBeatWords,.shcMessengerComposer,.shcSpeechShelf,.shcFreeLimitUpgrade,.shcTierChooser";
   for(const el of root.querySelectorAll(selector)){
    if(el.closest('[aria-hidden=true]:not(.hhCaptionSky),.hhTransport[data-visible=false]')&&!el.closest(".hhCaptionSky"))continue;
@@ -98,7 +102,11 @@ export function bindHudHudFlight(layer:HTMLElement){
   if(e.pointerId!==pointer)return;
   e.stopPropagation();pointer=null;delete handle.dataset.held;
   if(e.type!=="pointerup"){flight.cancel();return}
-  const kind=flight.release(sample(e),space);
+  const point=sample(e);
+  const kind=flight.release(point,space);
+  if(kind==="throw"&&avatar.throwOut(point,flight.v,space.w,space.h)){
+   flight.coast=0;flight.v={x:0,y:0};flight.anchor=null;dirty=true;flight.invalidate();
+  }
   if(kind==="place"){
    try{sessionStorage.setItem(key,JSON.stringify(flight.anchor))}catch{/* in-memory preference remains */}
   }
@@ -118,6 +126,7 @@ export function bindHudHudFlight(layer:HTMLElement){
    if(dirty||now>=nextRead){
     space=measure();nextRead=now+160;dirty=false;flight.invalidate();
    }
+   avatar.update();
    space.listening=listening;space.active=active;space.energy=energy;space.reduce=reduce.matches;
    flight.step(elapsed/1000,space,root.dataset.orbMode);
    const dt=space.reduce?1:elapsed/800;
@@ -130,6 +139,15 @@ export function bindHudHudFlight(layer:HTMLElement){
    }else if(!dockMix)lastDock=null;
    const x=flight.p.x+((lastDock?.x??flight.p.x)-flight.p.x)*blend;
    const y=flight.p.y+((lastDock?.y??flight.p.y)-flight.p.y)*blend;
+   const away=root.dataset.ambientPhase==="depart";
+   if(away&&!flight.held&&flight.coast===0){
+    const b=space.lower;
+    const ease=space.reduce?1:1-Math.exp(-elapsed/115);
+    flight.p.x+=((b.left+b.right)/2-flight.p.x)*ease;
+    flight.p.y+=((b.top+b.bottom)/2-flight.p.y)*ease;
+    if(x<b.right&&x>b.left&&y>b.top&&y<b.bottom)
+     root.dispatchEvent(new Event("hudhud:clear-intro"));
+   }
    const r=flight.radius+(14+energy*2-flight.radius)*blend;
    layer.style.opacity=String(flight.opacity+(1-flight.opacity)*blend);
    handle.style.pointerEvents=flight.opacity<.3||!!dockMix?"none":"";
@@ -140,6 +158,7 @@ export function bindHudHudFlight(layer:HTMLElement){
    handle.style.width=handle.style.height=d+"px";
   },
   dispose(){
+   avatar.dispose();
    observer.disconnect();window.removeEventListener("scroll",mark,true);
    window.visualViewport?.removeEventListener("resize",mark);
    window.visualViewport?.removeEventListener("scroll",mark);

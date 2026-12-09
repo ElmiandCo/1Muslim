@@ -1730,6 +1730,15 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       setRequest(null);setThinking(false);setCardReply(null);setHomeStoryboard(null);
       setGalleryReplyImages([]);setClosingIllustration(null);setAnswerFailure("");
      }}
+     acceptContinuation={()=>{
+       const offer=pendingAssistantOffer.current;
+       if(offer?.kind!=="explain")return false;
+       const next=hudHudResolveOfferedFollowup(offer,"yes");
+       if(next.kind!=="submit")return false;
+       pendingAssistantOffer.current=null;
+       runQuestion(next.query,"hudhud");
+       return true;
+     }}
      startWelcome={arrival.offer&&!manualDraft&&!focused&&!request&&!welcomed.current&&!landingVoiceInterrupted.current?enableFirstVisitSound:undefined}
      deferWelcome={()=>{arrival.dismiss();if(soundIntroGate.current)deferFirstVisitSound()}}
      stopWelcome={()=>{if(greetingGuard.current.active)stopAudio();setWelcomeActive(false)}}

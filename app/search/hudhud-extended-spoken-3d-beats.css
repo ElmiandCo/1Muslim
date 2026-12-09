@@ -87,22 +87,23 @@
  * With a sourced image, roughly the upper half stays photographic.
  * Without an image, it becomes soft white above the orb, never an error label.
  */
-:is(.shcPhotoFloat,.hldMedia) .shcNumberedBeat{
+:is(.shcPhotoFloat,.hldMedia,.hhSlideSurface) .shcNumberedBeat{
  position:absolute;inset:0;z-index:15;isolation:isolate;
  overflow:hidden;border-radius:inherit;pointer-events:none;
 }
-:is(.shcPhotoFloat,.hldMedia) .shcNumberedBeatWhite{
+:is(.shcPhotoFloat,.hldMedia,.hhSlideSurface) .shcNumberedBeatWhite{
  position:absolute;left:-10%;right:-10%;bottom:-5%;height:78%;
  background:linear-gradient(154deg,rgba(255,255,255,0) 3%,rgba(255,255,255,.88) 30%,#fff 58%);
  transform:translate3d(0,112%,0) rotate(-3deg);
  transform-origin:bottom left;
  animation:shcNumberedWhiteLift 3.8s cubic-bezier(.19,.79,.19,1) both;
 }
-:is(.shcPhotoFloat,.hldMedia) .shcNumberedBeat[data-has-photo="false"] .shcNumberedBeatWhite{
+:is(.shcPhotoFloat,.hldMedia,.hhSlideSurface) .shcNumberedBeat[data-has-photo="false"] .shcNumberedBeatWhite{
  height:125%;
  background:linear-gradient(147deg,rgba(255,255,255,.18),rgba(255,255,255,.62) 47%,rgba(255,255,255,.78));
 }
-:is(.shcPhotoFloat,.hldMedia) .shcNumberedBeatWords{
+:is(.shcPhotoFloat,.hldMedia) .shcNumberedBeatWords,
+.hhSlideSurface .shcNumberedBeatWords{
  position:absolute;inset:auto 6% 12% 6%;z-index:1;
  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
  text-align:center;color:#17352e;
@@ -111,12 +112,12 @@
  transform-origin:bottom center;
  animation:shcNumberedWordsRise 3.8s cubic-bezier(.15,.75,.18,1) both;
 }
-:is(.shcPhotoFloat,.hldMedia) .shcNumberedBeatDigit{
+:is(.shcPhotoFloat,.hldMedia,.hhSlideSurface) .shcNumberedBeatDigit{
  display:block;font:850 clamp(68px,20vw,128px)/1 ui-sans-serif,system-ui,sans-serif;
  letter-spacing:-.07em;
  filter:drop-shadow(0 9px 11px rgba(18,62,46,.16));
 }
-:is(.shcPhotoFloat,.hldMedia) .shcNumberedBeatTitle{
+:is(.shcPhotoFloat,.hldMedia,.hhSlideSurface) .shcNumberedBeatTitle{
  display:block;max-width:100%;
  font:760 clamp(19px,4.5vw,31px)/1.18 ui-sans-serif,system-ui,sans-serif;
  letter-spacing:-.035em;text-wrap:balance;overflow-wrap:anywhere;
@@ -135,14 +136,14 @@
   .shcSpeechNow[data-active-speaker="hudhud"] .shcMessengerSpokenWord{
   animation:none!important;opacity:1!important;transform:none!important;will-change:auto!important;
  }
- :is(.shcPhotoFloat,.hldMedia) .shcNumberedBeatWhite,:is(.shcPhotoFloat,.hldMedia) .shcNumberedBeatWords{
+ :is(.shcPhotoFloat,.hldMedia,.hhSlideSurface) .shcNumberedBeatWhite,:is(.shcPhotoFloat,.hldMedia,.hhSlideSurface) .shcNumberedBeatWords{
   animation:none!important;transform:none!important;opacity:1!important;
  }
  :is(.shcPhotoFloat,.hldMedia) .shcPresentationOrb{transition:none!important}
 }
 @media(forced-colors:active){
- :is(.shcPhotoFloat,.hldMedia) .shcNumberedBeatWords{color:CanvasText;text-shadow:none}
- :is(.shcPhotoFloat,.hldMedia) .shcNumberedBeatWhite{background:Canvas}
+ :is(.shcPhotoFloat,.hldMedia,.hhSlideSurface) .shcNumberedBeatWords{color:CanvasText;text-shadow:none}
+ :is(.shcPhotoFloat,.hldMedia,.hhSlideSurface) .shcNumberedBeatWhite{background:Canvas}
 }
 
 /* The active HudHud layered presentation is the visible media owner; the
@@ -150,3 +151,9 @@
    media panel, without moving either stage or masking source attribution. */
 .hldMedia>.shcPresentationOrb{z-index:13;}
 .hldMedia>.shcNumberedBeat{z-index:15;}
+
+.hhSlideSurface{position:absolute;inset:0;z-index:10;pointer-events:none;border-radius:inherit}
+.hhSlideSurface[aria-hidden=true]{visibility:hidden}
+.hhSlideSurface:is([data-paused=true],[aria-hidden=true]) :is(.shcNumberedBeatWhite,.shcNumberedBeatWords){
+ animation-play-state:paused!important;
+}

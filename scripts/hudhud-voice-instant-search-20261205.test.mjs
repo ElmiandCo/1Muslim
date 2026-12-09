@@ -1,5 +1,6 @@
 import test from "node:test";
 import "./hudhud-act-first.test.mjs";
+import "./hudhud-42-continuity.test.mjs";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {hudHudVoiceLiveDraft,hudHudVoiceMergeRestart,hudHudVoiceSettledPlan}

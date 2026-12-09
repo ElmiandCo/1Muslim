@@ -496,7 +496,16 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
      setLine(null);setStoryboard(null);setThinking(false);setError("");setWebData(null);
     }}
     welcomeActive={welcomeActive} welcomeText={greeting} welcomeChars={welcomeChars}
-    startWelcome={arrival.offer&&!activeQuestion&&!greeted.current&&!welcomeInterrupted.current?welcome:undefined}
+    acceptContinuation={()=>{
+       const offer=pendingAssistantOffer.current;
+       if(offer?.kind!=="explain")return false;
+       const next=hudHudResolveOfferedFollowup(offer,"yes");
+       if(next.kind!=="submit")return false;
+       pendingAssistantOffer.current=null;
+       setVoiceRequest({text:next.query,id:++voiceSequence.current,origin:requestId,kind:"search"});
+       return true;
+     }}
+     startWelcome={arrival.offer&&!activeQuestion&&!greeted.current&&!welcomeInterrupted.current?welcome:undefined}
     deferWelcome={arrival.dismiss} stopWelcome={stop}
     editorial onPause={toggle} onOrbListen={dictation.ensureListening} onStopForReset={stop} onReset={resetGuestPresentation} onSelectSlide={index=>{
      stop();
