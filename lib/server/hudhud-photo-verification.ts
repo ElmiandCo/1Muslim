@@ -1,3 +1,4 @@
+import {evaluatePhotos} from "./hudhud-openai-intelligence.ts";
 import sharp from "sharp";
 import {photoLabels} from "./one-muslim-image-providers.ts";
 import {createHash} from "node:crypto";
@@ -7,7 +8,7 @@ import {hudHudFamilyPhotoMetadataAllowed} from "../../app/lib/hudhud-family-visu
 import {claimVisionUnit} from "./search-api-quota.ts";
 import type {ImageSearchResult as Photo} from "./one-muslim-image-search";
 
-// Only approved public assets reach the local decoder. No external vision request.
+// The local decoder and semantic verifier share the same public URL guard.
 const hosts=new Set(["live.staticflickr.com","upload.wikimedia.org","images.unsplash.com",
  "images.pexels.com","images.search.brave.com","i.ytimg.com","www.apple.com","store.storeimages.cdn-apple.com"]);
 const maxBytes=4*1024*1024;
@@ -151,7 +152,13 @@ export async function verifyTopPhotos(ranked:Photo[],target:string,moderation:Pr
  const score=(p:Photo)=>scores.get(p)??-1;
  const top=eligible.filter(p=>score(p)>=0&&approvedAsset(p.imageUrl))
   .sort((a,b)=>score(b)-score(a)).slice(0,maxChecks);
- const [safe,checks]=await Promise.all([moderation,Promise.all(top.map(p=>check(p.imageUrl)))]);
+ const batch=eligible.slice(0,15).filter(p=>score(p)>=0&&approvedAsset(p.imageUrl)).slice(0,4);
+ const [safe,checks,decisions]=await Promise.all([moderation,Promise.all(top.map(p=>check(p.imageUrl))),
+  evaluatePhotos(target,batch.map(p=>p.imageUrl)).catch(()=>[] as boolean[])]);
+ decisions.forEach((ok,index)=>{
+  const p=batch[index];
+  scores.set(p,ok?score(p)+5:-1);
+ });
  const c=constraints(target);
  const color=c.color==="grey"?"gray":c.color;
  const checkColor=!!color&&(!!c.entity||/^(red rose|yellow flower|green apple)$/i.test(target));
@@ -159,7 +166,7 @@ export async function verifyTopPhotos(ranked:Photo[],target:string,moderation:Pr
  let decoded=0;
  for(let i=0;i<top.length;i++){
   const pixels=checks[i],p=top[i];
-  if(!pixels||!safe.includes(p))continue;
+  if(!pixels||!safe.includes(p)||score(p)<0)continue;
   decoded++;
   const match=pixels.colors.includes(color)||(["gray","silver"].includes(color)&&pixels.colors.some(v=>v==="gray"||v==="silver"));
   if((checkColor&&!match)||seen.has(pixels.digest)){scores.set(p,-1);continue}

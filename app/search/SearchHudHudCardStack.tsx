@@ -1,4 +1,5 @@
 "use client";
+import HudHudShopHero from "./HudHudShopHero";
 import {useHudHudAdaptive} from "./useHudHudAdaptive";
 import {contextualRecap} from "../lib/hudhud-interface";
 import {sentenceSubject,matchesContext,publicTarget} from "../lib/hudhud-visual-training";
@@ -33,7 +34,7 @@ import {hudHudTwoWordCaption} from "../lib/hudhud-visual-confirmation";
 import {hudHudCinematicSpeech} from "../lib/hudhud-cinematic-speech.mjs";
 import {hudHudMessengerCaptionWords} from "../lib/hudhud-messenger-caption-trail";
 import {hudHudMessengerSpokenLines} from "../lib/hudhud-messenger-spoken-lines.mjs";
-import {useCaptionRows} from "./useCaptionRows";
+import {useNarrationRows} from "./useCaptionRows";
 import HudHudSpokenLine from "./HudHudSpokenLine";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import HudHudMessengerComposer from "./HudHudMessengerComposer";
@@ -174,6 +175,7 @@ type Props={
   introText?:string;
   night?:boolean;
   question?:string;
+  shopSubject?:string;
   /** Personal chat must never start a public media/web lookup. */
   privateConversation?:boolean;
   editorial?:boolean;
@@ -246,7 +248,7 @@ function sceneIllustration(text:string){
  * The idle Home must never force a default verse or start speech/recording.
  */
 export default function SearchHudHudCardStack({
- line=null,errorMessage="",freeLimitReached=false,voicePending=false,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",visualConfirmation="",visualConfirmationChar=-1,liveSecondWait=false,heardText="",actionQuery="",rawSpeech="",playbackPaused=false,
+ line=null,shopSubject="",errorMessage="",freeLimitReached=false,voicePending=false,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",visualConfirmation="",visualConfirmationChar=-1,liveSecondWait=false,heardText="",actionQuery="",rawSpeech="",playbackPaused=false,
  introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,stopWelcome,startWelcome,deferWelcome,settledVoice="",onOrbListen,onMicOff,readerVoice,readerSession="",onPause,acceptContinuation,onPlayFrom,onSelectSlide,onReset,onStopForReset,onColorSelected,onDescribeMedia,onIdlePhotoQuery,fusionPort,onCommandCenterTap,onMessengerSend,onMessengerMicrophone,onSpeakerToggle,speakerOn=true,quranAnalytics=false,quranAnalyticsUserId=null,quranAnalyticsExpanded=false,onQuranAnalyticsExpandedChange
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
@@ -401,6 +403,9 @@ export default function SearchHudHudCardStack({
  // The chapter and both playback controls belong to this one Home session.
  // New requests receive fresh tokens even when the same ayah is requested twice.
  const presentationSession=readerSession||storyboard?.sessionId||question;
+ // One dock follows the active physical pane. The movie editor keeps its
+ // own controls, audio callbacks, slide cursor and one-second visibility.
+ const [editorHost,setEditorHost]=useState<HTMLDivElement|null>(null);
  const [creditHost,setCreditHost]=useState<HTMLDivElement|null>(null);
  const creditHistory=useMemo(creditBook,[presentationSession,hasReply]);
  const readerIdentity=readerSession+"|"+(requestedVerseKey||"");
@@ -1008,14 +1013,15 @@ export default function SearchHudHudCardStack({
   panes.camera.current?.cancelLowerTap();
   if(welcomeActive)stopWelcome?.();
  },[cinema.open,welcomeActive,completedPresentation?.at]);
+ const shopping=Boolean(dual&&shopSubject&&!privateConversation&&!freeLimitReached&&!cinema.open);
  // Idle is a dedicated silent set of curated educational subjects.
  // Never search the visitor's previous prompts, nor play the brand ad here.
- const idleMotionActive=Boolean(!hasReply&&!preparing&&!question.trim()&&!liveTranscript.trim()&&
+ const idleMotionActive=Boolean(!shopping&&!hasReply&&!preparing&&!question.trim()&&!liveTranscript.trim()&&
   idleHistoryReady&&!showingOffer&&!requestedVerseKey&&!cinema.open&&
   !directionMode&&gamePhase==="off"&&postStoryAdAt===null);
  // Freeze the current frame during a guest or member's utterance. Only
  // the opposite pane updates while speech recognition is in progress.
- const holdingIdle=Boolean(!hasReply&&!preparing&&!question.trim()&&liveTranscript.trim()&&
+ const holdingIdle=Boolean(!shopping&&!hasReply&&!preparing&&!question.trim()&&liveTranscript.trim()&&
   idleHistoryReady&&!showingOffer&&!requestedVerseKey&&!cinema.open&&!directionMode&&gamePhase==="off"&&postStoryAdAt===null);
  const idleDeck=(idleMotionActive||holdingIdle)&&dual&&!pinned&&!heldColorCue&&!welcomeActive&&!freeLimitReached;
  // Keep the decoded DOM node mounted across the swap. The hidden successor
@@ -1209,7 +1215,7 @@ export default function SearchHudHudCardStack({
    welcomeActive||liveTranscript.trim()||sourcePlayer||commandResizing||visualConfirmation.trim()),
   night,demo:welcomeActive,spoken:welcomeText.slice(0,welcomeChars),stopDemo:stopWelcome,
   say:onDescribeMedia,request:onIdlePhotoQuery,subject:question.trim().slice(0,160),answer:privateConversation||requestedVerseKey?"":line?.content||"",
-  reset:()=>{setPinned(null);setZoomedScene("");setCommandHeight(COMMAND_HEIGHT_DEFAULT);
+  reset:()=>{if(shopping)onReset?.();setPinned(null);setZoomedScene("");setCommandHeight(COMMAND_HEIGHT_DEFAULT);
    commandHeightManuallySet.current=false;onQuranAnalyticsExpandedChange?.(false)}
  });
  const chartStep=useRef<((step:number)=>void)|null>(null);
@@ -1451,16 +1457,18 @@ export default function SearchHudHudCardStack({
    mode:fromConfirmation?"progressive":"chunk",
   }));
  },[visualConfirmation,renderedCaptionPhrase,liveCaption,captionFinished]);
+ const canFloat=dual&&liveCaption&&!userOwnsSpeechStage&&!visualConfirmation.trim()&&
+  !showingOffer&&!requestedVerseKey&&!quranAnalytics&&!freeLimitReached&&!resetFading&&speakerOn;
  // The newest words remain at the TOP of the fixed Command Center. A manual
  // vertical or sideways history review temporarily owns scrolling instead.
  useEffect(()=>{
   const scroller=commandScroll.current;
-  if(!scroller||Date.now()<manualReadUntil.current||
+  if(canFloat||!scroller||Date.now()<manualReadUntil.current||
      !(interimWords||liveCaption||visualConfirmation.trim()))return;
   if(scroller.scrollTop<2)return;
   const reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   scroller.scrollTo({top:0,behavior:reduce?"auto":"smooth"});
- },[interimWords,renderedCaptionPhrase,visualConfirmation,liveCaption]);
+ },[canFloat,interimWords,renderedCaptionPhrase,visualConfirmation,liveCaption]);
  const scrollSpeechReview=(direction:number)=>{
   const scroller=dockedCommand?(speechHistoryScroll.current||commandScroll.current):commandScroll.current;
   if(!scroller)return;
@@ -1525,19 +1533,19 @@ export default function SearchHudHudCardStack({
  // Only the ACTIVE speech surface follows the latest spoken words. Never
  // auto-scroll the entire Home page or push the current line into history.
  useLayoutEffect(()=>{
-  if(!dockedCommand)return;
+  if(canFloat||!dockedCommand||Date.now()<manualReadUntil.current)return;
   const surface=activeSpeechScroll.current;
   if(!surface)return;
   const frame=window.requestAnimationFrame(()=>{
    const current=activeSpeechScroll.current;
-   if(!current)return;
+   if(!current||Date.now()<manualReadUntil.current)return;
    const bottom=Math.max(0,current.scrollHeight-current.clientHeight);
    if(bottom<=0||Math.abs(current.scrollTop-bottom)<7)return;
    const reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
    current.scrollTo({top:bottom,behavior:reduce?"auto":"smooth"});
   });
   return()=>window.cancelAnimationFrame(frame);
- },[dockedCommand,userOwnsSpeechStage,liveUserWordsText,renderedCaptionPhrase,
+ },[canFloat,dockedCommand,userOwnsSpeechStage,liveUserWordsText,renderedCaptionPhrase,
     visualPhrase,welcomeChars,sceneIndex,floatingSpokenLines.length]);
  // Text-only silent nudges reuse the existing Command Center and its tap
  // handler. Mic restarts never reset the clock, wake TTS, or remount cards.
@@ -1707,8 +1715,6 @@ export default function SearchHudHudCardStack({
  const trail=useRef<{owner:typeof line;scene:number;lines:Map<string,{born:number;phrase:typeof floatingSpokenLines[number]}>}>({
   owner:line,scene:sceneIndex,lines:new Map()
  });
- const canFloat=dual&&liveCaption&&!userOwnsSpeechStage&&!visualConfirmation.trim()&&
-  !showingOffer&&!requestedVerseKey&&!quranAnalytics&&!freeLimitReached&&!resetFading&&speakerOn;
  // Preserve the final phrases of the previous scene through a normal TTS
  // handoff. Explicit seeks, new answers and user interruptions clear them.
  const prior=trail.current;
@@ -1720,7 +1726,7 @@ export default function SearchHudHudCardStack({
  }
  useLayoutEffect(()=>{trail.current={owner:line,scene:sceneIndex,lines:phrases}});
  const floatSpeech=canFloat&&(phrases.size>0||spokenWordProgress>0);
- const captionBox=useCaptionRows(floatSpeech?Array.from(phrases.keys()).join("|"):"");
+ const captionBox=useNarrationRows(floatSpeech?Array.from(phrases.keys()).join("|"):"",playbackPaused);
  const activePlayer=cinema.open?cinema.player:sourcePlayer;
  const videoOwnsAudio=cinema.open||!!sourcePlayer;
  const voiceCard=(
@@ -2059,7 +2065,8 @@ export default function SearchHudHudCardStack({
    data-prices={showPrices?(freeLimitReached?"return":"opening"):"hidden"}
    data-night={night} data-chart-full={quranAnalytics&&quranAnalyticsExpanded}
    style={{"--hh-extra":Math.max(0,commandHeight-COMMAND_HEIGHT_DEFAULT)+"px"} as CSSProperties}>
- <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot" inert={suspended||undefined} data-fusion-zoom={zoomed?"true":"false"}
+ {shopping&&<HudHudShopHero key={shopSubject} subject={shopSubject} onClose={()=>onReset?.()}/>}
+ <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot" inert={suspended||shopping||undefined} data-fusion-zoom={zoomed?"true":"false"}
  onPointerDownCapture={event=>{
   if(completedPresentation?.line!==line)return;
   const target=event.target;
@@ -2258,6 +2265,7 @@ export default function SearchHudHudCardStack({
    onKeyDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
    aria-hidden={!presentationVisible}>
    <HudHudLayeredPresentation line={line} rejectedByOwner={blockedByOwner} question={question} key={readerSession} suspended={suspended} privateConversation={privateConversation} storyboard={storyboard} motionEnabled={motionAllowed&&presentationVisible} onSpeakerToggle={onSpeakerToggle||editorial?togglePhotoSpeaker:undefined} speakerOn={speakerOn} closingIllustration={closingIllustration} cardDrag={drag} allowCardDrag={allowCardDrag}
+    editorHost={interactiveMedia&&layeredMedia&&!activePlayer&&!pair&&!shopping?editorHost:null}
     creditHost={layeredMedia?creditHost:null} homeOwnsBeat={dual} presentationSession={presentationSession} creditHistory={creditHistory}
     speaking={speaking} listening={listening} playbackPaused={playbackPaused}
     portraitFrame={portraitActive||plannedPhoto?currentPhoto?{...currentPhoto,src:currentPhoto.imageUrl}:null:undefined}
@@ -2350,7 +2358,7 @@ export default function SearchHudHudCardStack({
   <HudHudWelcomeCue stop={stopWelcome} active={welcomeActive&&!/mountain lion|theme button/i.test(welcomeText)}
     spoken={welcomeText.slice(0,welcomeChars)}/>}
  {pair&&<HudHudPinnedScenes pair={pair} clear={()=>setPinned(null)}/>}
- {interactiveMedia&&<HudHudDualMedia key={pair?"pins":readerSession} host={panes.root}
+ {interactiveMedia&&<HudHudDualMedia key={pair?"pins":readerSession} host={panes.root} onEditorHost={setEditorHost}
    pinned={!!pair} idleFrame={ambientImage?idlePhoto?.imageUrl:undefined}
    cinema={cinema.open} player={pair?null:activePlayer} count={pair?0:slideCount}
    index={Math.max(0,sceneIndex)} progress={slideProgress} playing={playing} paused={playbackPaused}

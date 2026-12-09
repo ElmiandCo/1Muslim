@@ -1,3 +1,4 @@
+import "./hudhud-intelligence-6.test.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -58,7 +59,8 @@ test("real local decoding, shared quotas and fallback work even with old cloud c
   sharp({create:{width:64,height:64,channels:3,background:"white"}}).png().toBuffer()]);
  const urls=[],claims=[],assets=[];
  let mode="ready";
- stub(t,{GOOGLE_CLOUD_VISION_API_KEY:"unused",HUDHUD_CLOUD_VISION:"on",NEXT_PUBLIC_SUPABASE_URL:"https://db.invalid",
+ // This fixture specifically exercises the offline path, including on keyed preview builds.
+ stub(t,{HUDHUD_VERIFICATION:"off",GOOGLE_CLOUD_VISION_API_KEY:"unused",HUDHUD_CLOUD_VISION:"on",NEXT_PUBLIC_SUPABASE_URL:"https://db.invalid",
   SUPABASE_SERVICE_ROLE_KEY:"test-only"},async(url,init)=>{
   urls.push(url);
   if(url==="https://db.invalid/rest/v1/rpc/claim_search_api_quota"){

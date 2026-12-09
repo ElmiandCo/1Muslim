@@ -58,14 +58,18 @@ test("required bylines, complete gallery metadata and safe links survive label r
  for(const url of ["javascript:alert(1)","data:text/html,test","https://abc@example.org","http://example.org"])assert.equal(creditUrl(url),undefined);
  assert.equal(creditUrl(picture.licenseUrl),picture.licenseUrl);
 });
-test("a keyboard-operable credit dialog remains when the timed label is erased",()=>{
+test("the information toggle controls the optional credit and retains the full keyboard dialog",()=>{
  const credits=read("search/HudHudImageCredits.tsx"),css=read("search/hudhud-image-credits.css");
  assert.match(credits,/aria-label="Image credits" aria-haspopup="dialog"/);
  assert.match(credits,/dialog.current\?\.showModal\(\)/);
  assert.match(credits,/aria-label="Close image credits"/);
  assert.match(credits,/book.photos.values\(\)/);
  assert.match(credits,/needsVisibleCredit\(photo\)/);
- assert.match(css,/hhEraseCredit 1s steps\(var\(--letters\),end\) 2s both/);
+ assert.match(credits,/aria-expanded=\{expanded\}/);
+ assert.match(credits,/\(i\+1\)\*500\/letters.length/);
+ assert.match(css,/hhTypeCredit var\(--at\) steps\(1,end\) both/);
+ assert.match(css,/prefers-reduced-motion:no-preference/);
+ assert.doesNotMatch(css,/hhEraseCredit/);
  assert.doesNotMatch(credits,/setInterval|setTimeout/);
 });
 test("root and Search load the Home shell before account resolution, preserving auth, deep links and access",()=>{

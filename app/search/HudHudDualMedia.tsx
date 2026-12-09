@@ -1,6 +1,6 @@
 "use client";
 
-import {useLayoutEffect,useRef,useState,type RefObject} from "react";
+import {useEffect,useLayoutEffect,useRef,useState,type RefObject} from "react";
 import type {HudHudClipTransport} from "../components/HudHudClipPlayer";
 import {beginMediaScrub} from "./hudhud-media-scrub";
 import {mountPaneExchange,type HeldPane} from "./hudhud-pane-exchange";
@@ -11,6 +11,7 @@ import "./hudhud-dual-media.css";
 
 type Props = {
  host:RefObject<HTMLDivElement|null>;
+ onEditorHost?:(node:HTMLDivElement|null)=>void;
  cinema:boolean;
  pinned?:boolean;
  idleFrame?:string;
@@ -90,7 +91,9 @@ export default function HudHudDualMedia(props:Props){
  }
  const latest=useRef({toggle,transfer,props});
  latest.current={toggle,transfer,props};
- useLayoutEffect(()=>{
+ // On direct entry the parent's host ref is attached after child layout
+ // effects. Bind once the host and both pane surfaces have been committed.
+ useEffect(()=>{
   const root=host.current;
   const surface=root?.querySelector<HTMLElement>(props.pinned?".hhPinPrimary":cinema?".hhCinema":".shcStableRoot");
   const second=root?.querySelector<HTMLElement>(props.pinned?".hhPinSecondary":".shcRestoredCommandDock");
@@ -159,7 +162,7 @@ export default function HudHudDualMedia(props:Props){
   };
  },[host,cinema,props.pinned]);
  const transport=player?clock:null;
- return <HudHudMediaControls pane={pane} activity={activity}
+ return <HudHudMediaControls onEditorHost={props.onEditorHost} pane={pane} activity={activity}
   playing={transport?.playing??playing} canPlay={player?transport?.ready!==false:Boolean(count&&playFrom)}
   canSeek={player?!!transport?.canSeek:count>1&&!!select&&!!playFrom}
   unit={player?"seconds":"slides"} nativeControls={!!player}
