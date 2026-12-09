@@ -2,77 +2,76 @@
 import {useLayoutEffect,useRef,useState,type RefObject} from "react";
 import {ambientStep,ambientTiming} from "../lib/hudhud-continuity";
 
-// The normal interest gallery still selects, verifies and decodes the actual slides.
-// This clock owns only the white veil between them. Answers do not run this clock.
+// Each phase gets its own foreground time. A late decode extends the still,
+// never the white gap. Nothing advances while the visitor inspects the photo.
 export function useHudHudAmbient(host:RefObject<HTMLDivElement|null>,idle:boolean,offer:boolean,
- resolved:boolean,advance:()=>void){
+ resolved:boolean,frame:number,canAdvance:()=>boolean,advance:()=>void){
  const [phase,setPhase]=useState("intro");
- const entered=useRef(false);
- const [restart,setRestart]=useState(0);
- const invited=useRef(false);
+ const entered=useRef(false),invited=useRef(false),shown=useRef(0);
+ const actions=useRef({canAdvance,advance});
+ actions.current={canAdvance,advance};
  if(offer)invited.current=true;
  const canInvite=invited.current;
- const next=useRef(advance);next.current=advance;
- const topic=useRef(resolved);topic.current=resolved;
+ useLayoutEffect(()=>{
+  if(!idle){setPhase("off");return}
+  if(resolved){setPhase("handoff");return}
+  shown.current=0;
+  setPhase(entered.current?"rest":canInvite?"invite":"intro");
+ },[idle,canInvite,resolved]);
  useLayoutEffect(()=>{
   const root=host.current;
-  if(!root||!idle){setPhase("off");return}
+  if(!root||!idle||resolved||phase==="off"||phase==="handoff")return;
   const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches||
    (navigator as Navigator&{connection?:{saveData?:boolean}}).connection?.saveData;
-  let timer=0,off=false,started=0,hiddenAt=0,departing=false;
-  const schedule=(fn:()=>void,ms:number)=>{
-   clearTimeout(timer);timer=window.setTimeout(()=>{if(!off)fn()},ms);
-  };
+  let timer=0,started=0,remaining=0;
+  const begin=()=>{entered.current=true;setPhase("waiting")};
   function step(){
-   if(off||document.hidden)return;
-   const now=performance.now(),elapsed=Math.max(0,now-started);
-   const state=ambientStep(elapsed);
-   if(topic.current){setPhase("handoff");return}
-   if(root?.querySelector("[data-media-dragging=true],[data-media-framing=true],[data-media-zoomed=true],:focus-visible")){
-    setPhase("show");started+=300;schedule(step,300);return;
+   if(document.hidden)return;
+   if(phase==="intro"||phase==="invite"){setPhase("depart");return}
+   if(phase==="depart"||phase==="rest"){begin();return}
+   if(phase==="show"&&(!actions.current.canAdvance()||
+    root?.querySelector("[data-media-dragging=true],[data-media-framing=true],[data-media-zoomed=true],dialog[open],:focus-visible"))){
+    schedule(250);return;
    }
-   setPhase(state.phase);
-   if(state.phase==="white")next.current();
-   schedule(step,Math.max(12,state.next-elapsed+2));
+   if(phase==="fade"){
+    shown.current++;
+    actions.current.advance();
+    setPhase("white");
+   }else setPhase(phase==="show"?"fade":"show");
   }
-  function begin(){
-   if(!departing||off)return;
-   departing=false;entered.current=true;started=performance.now();
+  function schedule(ms:number){
+   remaining=ms;started=performance.now();
    clearTimeout(timer);
-   if(reduced)setPhase("show");else step();
-  }
-  function depart(){
-   if(topic.current){setPhase("handoff");return}
-   departing=true;setPhase("depart");
-   // A hidden or unavailable renderer must never strand the welcome screen.
-   schedule(begin,reduced?0:1050);
+   if(!document.hidden)timer=window.setTimeout(step,ms);
   }
   function visibility(){
-   if(!started||reduced)return;
-   if(document.hidden){clearTimeout(timer);hiddenAt=performance.now()}
-   else {if(hiddenAt)started+=performance.now()-hiddenAt;hiddenAt=0;step()}
+   if(document.hidden){
+    clearTimeout(timer);remaining=Math.max(0,remaining-(performance.now()-started));
+   }else schedule(remaining);
   }
-  root.addEventListener("hudhud:clear-intro",begin);
+  if(phase==="waiting"){
+   if(frame>=0)setPhase("show");
+   return;
+  }
+  if(phase==="show"&&reduced)return;
+  const veil=root.querySelector(".hhAmbientVeil");
+  function revealed(event:Event){
+   if(event.target===veil&&phase==="show")schedule(ambientTiming.hold+350);
+  }
+  // Anchor the hold to the actual CSS reveal, including delayed first paints.
+  veil?.addEventListener("transitionend",revealed);
+  if(phase==="depart")root.addEventListener("hudhud:clear-intro",begin);
   document.addEventListener("visibilitychange",visibility);
-  if(topic.current){setPhase("handoff")}
-  else if(entered.current){setPhase("white");schedule(depart,ambientTiming.rest)}
-  else if(canInvite){setPhase("invite");schedule(depart,ambientTiming.invitation)}
-  else {setPhase("intro");schedule(depart,4350)}
+  // A missing canvas still has a bounded fallback. A running canvas signals
+  // completion itself, after deceleration rather than on crossing the divider.
+  schedule(phase==="intro"?4350:phase==="invite"?ambientTiming.invitation:
+   phase==="depart"?(reduced?0:2400):phase==="rest"?ambientTiming.rest:
+   ambientStep(phase,shown.current));
   return()=>{
-   off=true;clearTimeout(timer);root.removeEventListener("hudhud:clear-intro",begin);
+   veil?.removeEventListener("transitionend",revealed);
+   clearTimeout(timer);root.removeEventListener("hudhud:clear-intro",begin);
    document.removeEventListener("visibilitychange",visibility);
   };
- },[idle,canInvite,host,restart]);
- useLayoutEffect(()=>{
-  if(!resolved||!idle)return;
-  if(phase==="intro"||phase==="invite"||phase==="white"||phase==="depart"||matchMedia("(prefers-reduced-motion: reduce)").matches||
-     (navigator as Navigator&{connection?:{saveData?:boolean}}).connection?.saveData)
-   setPhase("handoff");
- },[idle,resolved,phase]);
- useLayoutEffect(()=>{
-  if(!idle||resolved||phase!=="handoff")return;
-  const timer=window.setTimeout(()=>{entered.current=true;setRestart(n=>n+1)},150);
-  return()=>clearTimeout(timer);
- },[idle,resolved,phase]);
+ },[idle,host,resolved,phase,phase==="waiting"||phase==="show"?frame:-1]);
  return idle?phase:"off";
 }

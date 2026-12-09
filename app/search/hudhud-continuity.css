@@ -84,3 +84,12 @@
   .smhAvatar>.hhAvatarPulse{animation:none;opacity:var(--dock-level,0)}
  }
 }
+
+/* The standby node decodes in place without participating in stage layout. */
+.hhPanes .shcPhotoFloat>img[data-idle-buffer=true]{display:none!important}
+/* Match the portaled byline to the veil, including the first reveal. */
+@media(prefers-reduced-motion:no-preference){
+ .hhPanes[data-idle-deck=true] .hhCreditHost{opacity:0;transition:opacity 1s ease-in-out}
+ .hhPanes[data-idle-deck=true][data-ambient-phase=show] .hhCreditHost,
+ .hhPanes[data-idle-deck=true][data-ambient-phase=handoff] .hhCreditHost{opacity:1}
+}
