@@ -1,6 +1,7 @@
 "use client";
 import {createHomeConversation} from "../lib/hudhud-home-conversation";
 import {hudHudShoppingIntent} from "../lib/hudhud-shopping-intent";
+import type {HudHudShopVoice} from "../lib/hudhud-shop-presentation";
 import {acousticTurn,continuousVoiceEnabled,voiceTimings} from "../lib/hudhud-acoustic-turn";
 import HudHudHomeTheme from "./HudHudHomeTheme";
 import {interfaceAction} from "../lib/hudhud-interface";
@@ -664,6 +665,28 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    speechActive.current=false;setSpeaking(false);setSpeechPending(false);onEnd?.();
   });
  };
+ const narrateShop:HudHudShopVoice=async(text,{gesture,signal,onStart})=>{
+  if(signal.aborted||document.hidden||userSpeaking.current||speechTranscribing.current)return "interrupted";
+  if(!gesture&&(!voiceOnRef.current||soundIntroGate.current))return "blocked";
+  stopAudio();
+  const epoch=audioEpoch.current;
+  const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
+  if(gesture){
+   player.prime();voiceOnRef.current=true;setHudHudVoiceEnabled(true);setVoiceOn(true);
+   soundIntroGate.current=false;setAudioIntroPhase("hidden");
+   if(member?.id){try{localStorage.setItem(memberAudioGestureKey(member.id),"1")}catch{}}
+  }
+  lastSpokenText.current=text;speechActive.current=true;
+  setSpeechPending(true);setVoiceNeedsTap(false);setVoiceError("");
+  const played=await player.play(text,()=>{
+   if(epoch!==audioEpoch.current||signal.aborted)return;
+   setSpeechPending(false);setSpeaking(true);onStart?.();
+  },{signal});
+  if(epoch!==audioEpoch.current)return "interrupted";
+  speechActive.current=false;setSpeaking(false);setSpeechPending(false);
+  // The Shop owns its recovery prompt; don't also show the global replay button.
+  return signal.aborted?"interrupted":played?"played":"blocked";
+ };
   const handleLanguageSwitch=(spoken:string):boolean=>{
    const target=hudHudLanguageCommand(spoken);
    if(!target)return false;
@@ -752,6 +775,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(shopping){
    requestSequence.current++;closeQuranPresentation();setCreatedImage(null);
    setHomeWebResults(null);setCompletedPresentation(null);setRevisionPending(false);
+   if(hudHudReleaseIntroForAnswer(original,voiceOnRef.current)){
+    soundIntroGate.current=false;setAudioIntroPhase("hidden");
+   }
    setShopSubject(shopping);userInput.current?.blur();setFocused(false);return;
   }
   setShopSubject("");
@@ -1579,7 +1605,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   }
   voiceOnRef.current=next;setHudHudVoiceEnabled(next);setVoiceOn(next);
   if(!next){stopAudio();setVoiceNeedsTap(false);setVoiceError(firstHudHudMuteNotice()?"HudHud voice is off. Tap the speaker to enable.":"");}
-  else {setVoiceError("");if(lastSpokenText.current)window.setTimeout(()=>say(lastSpokenText.current),0)}
+  else {setVoiceError("");if(!shopSubject&&lastSpokenText.current)window.setTimeout(()=>say(lastSpokenText.current),0)}
  };
  const toggleMic=()=>{
   if(listening||bargeSession.current){disarmMic();return}
@@ -1850,7 +1876,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      settledVoice={request?.mode==="hudhud"?request.voiceContext:""}
      actionQuery={request?.mode==="chat"?"":request?.query} rawSpeech={liveTranscript?rawTranscript.current:""}
      question={request?.mode==="chat"?"":thinking&&cardReply?presentationQuestion:request?.query||""}
-     speechHistory={conversation.review} shopSubject={shopSubject} readerSession={"member-"+(request?.token??0)} readerVoice={()=>readerPlayer.current??=createHudHudAiVoicePlayer()}
+     speechHistory={conversation.review} shopSubject={shopSubject} onShopNarrate={narrateShop} readerSession={"member-"+(request?.token??0)} readerVoice={()=>readerPlayer.current??=createHudHudAiVoicePlayer()}
      visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar} onOrbListen={()=>{
        if(bargeInActive||listening||recognition.current||micPermission==="denied")return;
        micEnabledByTap.current=true;setPaused(false);setVoiceError("");startRecognition(true);

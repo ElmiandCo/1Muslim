@@ -1,6 +1,7 @@
 "use client";
 import {createHomeConversation,homeAskPayload} from "../lib/hudhud-home-conversation";
 import {hudHudShoppingIntent} from "../lib/hudhud-shopping-intent";
+import type {HudHudShopVoice} from "../lib/hudhud-shop-presentation";
 import {continuousVoiceEnabled} from "../lib/hudhud-acoustic-turn";
 import {useHudHudArrival} from "./HudHudArrival";
 import {actTopic,actSearchTopic,actAcknowledgment,arrivalScript} from "../lib/hudhud-act-first";
@@ -89,6 +90,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
  const [visualConfirmationChar,setVisualConfirmationChar]=useState(-1);
  const [webData,setWebData]=useState<MemberWebSearchResults|null>(null);
  const player=useRef<ReturnType<typeof createHudHudAiVoicePlayer>|null>(null);
+ const shopSpeech=useRef("");
  // Keep the original presentation paused at its audio position during a reading.
  const readerPlayer=useRef<ReturnType<typeof createHudHudAiVoicePlayer>|null>(null);
  useEffect(()=>()=>{readerPlayer.current?.dispose();readerPlayer.current=null},[]);
@@ -119,6 +121,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   voiceAckTimer.current=null;
  };
  const stop=()=>{
+  shopSpeech.current="";
   setWelcomeActive(false);
   cancelVoiceAck();voiceYielding.current=false;
   voiceAckSent.current=false;voiceLastInterim.current="";setVoiceAckWord("");
@@ -228,7 +231,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   }
  };
  const dictation=useHudHudGuestVoiceCaption({
-  spokenText:welcomeActive?greeting:voiceAckWord||visualConfirmation||(speaking?line?.content:"")||"",
+  spokenText:welcomeActive?greeting:voiceAckWord||visualConfirmation||(speaking?shopSpeech.current||line?.content:"")||"",
   isConversation:words=>conversation.classify(words).settle,
   onInterim:words=>{
    welcomeInterrupted.current=true;
@@ -516,9 +519,25 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   if(welcomeActive||speaking||storyboard?.playing)stop();
   dictation.ensureListening();
  };
+ const narrateShop:HudHudShopVoice=async(text,{gesture,signal,onStart})=>{
+  if(signal.aborted||document.hidden||userSpeaking.current)return "interrupted";
+  if(!voiceOn&&!gesture)return "blocked";
+  stop();
+  const run=epoch.current;
+  shopSpeech.current=text;
+  const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
+  if(gesture){voice.prime();if(!voiceOn)onSpeakerToggle?.()}
+  const played=await voice.play(text,()=>{
+   if(run!==epoch.current||signal.aborted)return;
+   setSpeaking(true);onStart?.();
+  },{signal,onOutput:dictation.timing.output("answer")});
+  if(run!==epoch.current)return "interrupted";
+  shopSpeech.current="";setSpeaking(false);
+  return signal.aborted?"interrupted":played?"played":"blocked";
+ };
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
   <SearchHudHudCardStack line={line} freeLimitReached={freeLimitReached} privateConversation={isPersonalChat} question={!isPersonalChat&&(line||thinking||error)?visualQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
-    speechHistory={conversation.review} shopSubject={shopSubject} readerSession={"guest-"+requestId+"-"+(activeVoice?.id??0)}
+    speechHistory={conversation.review} shopSubject={shopSubject} onShopNarrate={narrateShop} readerSession={"guest-"+requestId+"-"+(activeVoice?.id??0)}
     readerVoice={()=>readerPlayer.current??=createHudHudAiVoicePlayer()}
     settledVoice={!isPersonalChat&&activeVoice?.kind==="search"&&activeQuestion?activeVoice.text:""}
     actionQuery={isPersonalChat?"":visualQuestion} rawSpeech={dictation.caption.visible?dictation.rawTranscript.current:""}
