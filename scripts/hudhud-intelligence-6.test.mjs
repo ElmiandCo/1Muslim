@@ -73,6 +73,28 @@ test("natural shopping preserves image, educational, scripture and private reque
   "get me a hijab from https://example.org","find me a phone"
  ])assert.equal(shop(q),null,q);
 });
+test("typed and settled voice budget requests preserve the price ceiling through the canonical round trip",()=>{
+ for(const [q,subject] of [
+  ["hijabs under $50","hijab under $50"],
+  ["show me hijabs under $50","hijab under $50"],
+  ["find me a black jersey hijab under 50 dollars","black jersey hijab under $50"],
+  ["buy a prayer rug below 25 bucks","prayer mat under $25"],
+  ["abayas up to $75.50","abaya up to $75.5"],
+  ["shop for hijabs at most USD 50","hijab up to $50"],
+  ["show me pictures of hijabs for sale under $50","hijab under $50"]
+ ]){
+  assert.equal(shop(q),subject,q);
+  assert.equal(shop("shop for "+subject),subject,q+" canonical round trip");
+  const voice=hudHudVoiceSettledPlan(q);
+  assert.equal(voice.kind,"search",q);
+  assert.equal(voice.topic,subject,q);
+  assert.equal(voice.autoSubmit,true,q);
+ }
+ for(const q of ["history of hijabs under $50","show me photos of hijabs under $50",
+  "hijabs under $50 worn by Fatima","show me my hijab under $50",
+  "shop for hijabs under £50","shop for hijabs under $0"])
+  assert.equal(shop(q),null,q);
+});
 test("canonical subjects never echo raw speech, personal requests, arbitrary names or URLs",()=>{
  assert.equal(visualSubject("show me a blue car please"),"blue car");
  assert.equal(visualSubject("latest Apple iPhone"),"iphone 18 pro");
@@ -175,4 +197,36 @@ test("merchant lookup coalesces requests and removes unmoderated photos even whe
  const [a,b]=await Promise.all([merchantProducts("black hijab"),merchantProducts("black hijab")]);
  assert.equal(a,b);assert.equal(a.length,1);assert.equal(calls,2);assert.equal(a[0].imageUrl,null);
  assert.equal((await merchantProducts("black hijab"))[0].productUrl,link);assert.equal(calls,2);
+});
+
+test("budget listings require verified USD prices within the exact requested boundary",()=>{
+ const at50=page().replace('"12.75"','"50.00"');
+ assert.equal(productPreview(page(),link,"hijab under $50").price,"USD 12.75");
+ assert.equal(productPreview(at50,link,"hijab under $50"),null);
+ assert.equal(productPreview(at50,link,"hijab up to $50").price,"USD 50.00");
+ assert.equal(productPreview(at50.replace("50.00","50.01"),link,"hijab up to $50"),null);
+ assert.equal(productPreview(page().replace('"USD"','"EUR"'),link,"hijab under $50"),null);
+ assert.equal(productPreview(page().replace('"12.75"','"unknown"'),link,"hijab under $50"),null);
+ const conflict=page()+'<meta property="og:price:amount" content="29.00"><meta property="og:price:currency" content="USD">';
+ assert.equal(productPreview(conflict,link,"hijab under $50"),null);
+});
+test("merchant discovery receives the product category while price filtering survives the full lookup",async t=>{
+ let searches=0;
+ stub(t,(url,init)=>{
+  if(url.includes("claim_search_api_quota"))return Response.json(false);
+  if(url.includes("/moderations"))return Response.json({results:[{flagged:true}]});
+  if(url.includes("/search/suggest.json")){
+   assert.equal(new URL(url).searchParams.get("q"),"hijab");
+   searches++;
+   return Response.json({});
+  }
+  const other=link.replace("premium-jersey-hijab-jet-black","everyday-chiffon-hijab-black");
+  const html=url===link?page():url===other?page(other,"Black Chiffon Hijab").replace('"12.75"','"60.00"'):"";
+  return new Response(html,{headers:{"content-type":"text/html"}});
+ });
+ const results=await merchantProducts("hijab under $50");
+ assert.equal(searches,2);
+ assert.equal(results.length,1);
+ assert.equal(results[0].productUrl,link);
+ assert.equal(results[0].price,"USD 12.75");
 });
