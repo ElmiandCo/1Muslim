@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {historicalTopic,historicalImageEvidence,homeFrameKey} from "../app/lib/hudhud-home-media.ts";
-import {progressAfter,soundEnergy,followEnergy,strandPath} from "../app/lib/hudhud-ribbon.ts";
+import {RIBBON_STRANDS,progressAfter,soundEnergy,followEnergy,strandPath} from "../app/lib/hudhud-ribbon.ts";
 import {hudHudQuickGreeting} from "../app/lib/hudhud-quick-greeting.ts";
 import {hudHudVoiceSettledPlan} from "../app/lib/hudhud-voice-live-draft.mjs";
 const read=p=>readFileSync(new URL("../app/"+p,import.meta.url),"utf8");
@@ -35,7 +35,7 @@ test("short spoken greetings finish locally and never turn into public image que
  for(const words of ["Are you there for the entire meeting?","Hi, explain the Industrial Revolution","Hello, show me Mecca","Hello and","yes","no"])
   assert.equal(hudHudQuickGreeting(words),null,words);
 });
-test("four measured strands enter, settle, reverse and unwind over 1000 ms",()=>{
+test("two double helices with eight rails enter, settle, reverse and unwind over 1000 ms",()=>{
  const blank=new Float32Array(512);
  assert.equal(soundEnergy(blank),0);
  assert.equal(soundEnergy(blank.fill(.001)),0);
@@ -50,12 +50,19 @@ test("four measured strands enter, settle, reverse and unwind over 1000 ms",()=>
  assert.equal(progressAfter(1,false,1000,false),0);
  assert.equal(progressAfter(0,true,0,true),1);
  assert.equal(progressAfter(1,false,0,true),0);
- const four=Array.from({length:4},(_,i)=>strandPath(i,1,0,0,blank));
- assert.equal(new Set(four).size,4);
- assert.ok(four.every(p=>p.includes("L600.00 ")&&!p.includes("NaN")));
+ assert.equal(RIBBON_STRANDS,8);
+ const paths=Array.from({length:RIBBON_STRANDS},(_,i)=>strandPath(i,1,0,0,blank));
+ assert.equal(new Set(paths).size,8);
+ assert.ok(paths.every(p=>p.includes("L600.00 ")&&!p.includes("NaN")));
  assert.ok(strandPath(1,.5,.8,0,blank).includes("L300.00 "));
  assert.ok(!strandPath(1,.5,.8,0,blank).includes("L600.00 "));
- assert.notEqual(strandPath(1,1,.8,0,blank),four[1]);
+ assert.notEqual(strandPath(1,1,.8,0,blank),paths[1]);
+ for(const [index,path] of paths.entries()){
+  assert.notEqual(path,strandPath(index,1,0,1,blank));
+  assert.notEqual(path,strandPath(index,1,quiet,0,blank));
+  assert.equal(strandPath(index,1,0,0,blank.fill(0)),path);
+  assert.equal(strandPath(index,1,0,0,blank,true),strandPath(index,1,0,1,blank,true));
+ }
  const ribbon=read("components/HudHudVoiceRibbon.tsx");
  assert.doesNotMatch(ribbon,/wordPulse|userWords|MediaRecorder|fetch\(|localStorage/);
  assert.match(ribbon,/if\(listening&&!speaking\)void monitor/);

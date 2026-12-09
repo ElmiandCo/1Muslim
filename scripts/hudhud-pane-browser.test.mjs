@@ -15,7 +15,7 @@ test("Home camera in Chrome • portrait and landscape, taps, pinch, voice and r
  try{
   const js=["lib/hudhud-pane-command.ts","search/hudhud-pane-camera.ts"].map(path=>
    stripTypeScriptTypes(read(path)).replace(/^import .*$/gm,"").replaceAll("export ","")).join("\n");
-  const css=read("components/hudhud-nanotech-orb.css")+"\n"+["search-hudhud-cards","search-fixed-home-media","hudhud-transparent-command-captions","search-hudhud-stable-presentation","search-hudhud-quran-layout","hudhud-dual-home"].map(file=>read("search/"+file+".css")).join("\n");
+  const css=read("components/hudhud-voice-ribbon.css")+read("search/hudhud-messenger-home.css")+read("components/hudhud-nanotech-orb.css")+"\n"+["search-hudhud-cards","search-fixed-home-media","hudhud-transparent-command-captions","search-hudhud-stable-presentation","search-hudhud-quran-layout","hudhud-dual-home"].map(file=>read("search/"+file+".css")).join("\n");
   const file=join(dir,"test.html");
   writeFileSync(file,`<!doctype html><meta charset="utf-8"><style>${css}</style>
    <main class="smhPage smhEditorialFit"><div class="hhPanes" data-prices="opening">
@@ -65,6 +65,20 @@ test("Home camera in Chrome • portrait and landscape, taps, pinch, voice and r
       check(Math.abs(canvas.offsetLeft*2+side-w)<=1&&Math.abs(canvas.offsetTop*2+side-h)<=1,"centered "+canvas.className);
      }
     }
+    flight.removeAttribute("style");
+    second.dataset.messengerDock="true";
+    second.innerHTML='<div class="shcIntentCanvas"></div><section class="shcSpeechShelf" data-mode="hidden"></section><button class="shcCommandResizeHandle">↓</button>';
+    root.insertAdjacentHTML("beforeend",'<div class="hvrRoot" data-active="true"></div><div class="hhCaptionSky"></div><div class="hhTransport"></div>');
+    const ribbon=root.querySelector(".hvrRoot");
+    const arrow=second.querySelector("button");
+    const layer=el=>Number(getComputedStyle(el).zIndex);
+    check(layer(first)<layer(flight)&&layer(second)<layer(ribbon)&&layer(ribbon)<layer(flight),"dictation layers");
+    check(layer(flight)<layer(root.querySelector(".hhTransport")),"controls");
+    check([ribbon,flight].every(el=>getComputedStyle(el).pointerEvents==="none"),"pass through");
+    const bounds=ribbon.getBoundingClientRect();
+    check(bounds.height>0&&bounds.bottom<arrow.getBoundingClientRect().top,"arrow clearance");
+    const captions=root.querySelector(".hhCaptionSky");
+    check(captions.getBoundingClientRect().bottom-parseFloat(getComputedStyle(captions).paddingBottom)<=bounds.top+1,"caption clearance");
     camera.dispose();document.body.textContent=wide?"PASS_LANDSCAPE":"PASS_PORTRAIT";
    }catch(e){document.body.textContent=String(e)}
    </script>`);
