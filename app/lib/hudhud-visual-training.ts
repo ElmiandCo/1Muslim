@@ -44,6 +44,8 @@ export function constraints(raw:string){
 }
 export function contextKey(raw:string){
  const c=constraints(raw);
+ if(c.current&&!c.year&&Date.now()<=Date.parse(productReference.expires))
+  return words([c.color,c.model||productReference.model].join(" "));
  return words([c.color,c.year,c.model||c.entity||words(raw).replace(/\b(cats|dogs|squirrels|pelicans)\b/g,x=>x.slice(0,-1)),c.current?"current":""].join(" "));
 }
 export function matchesContext(title:string,raw:string,today=Date.now()){
@@ -81,6 +83,9 @@ export function publicTarget(raw:string,interim=false){
  if(!raw||raw.length>500||/[@:/]|\b(my|mine|private|address|account|medical|secret|password|contact|number|child|daughter|son|prophet|allah|jesus|muhammad|messages?|without images|no photos|no images|do not|don't|never show)\b/i.test(raw))return "";
  const exact=concepts.find(t=>words(t)===words(raw));
  if(exact)return exact;
+ const product=constraints(raw);
+ if(product.current&&!product.year&&!product.color&&(!product.model||product.model===words(productReference.model))&&
+  Date.now()<=Date.parse(productReference.expires))return productReference.model;
  if(forbidden.test(words(raw)))return "";
  const act=actTopic(raw);
  if(!act&&/\d|\b(or|not|except|stop|wait|cancel|ignore|instead|never mind)\b/i.test(raw))return "";

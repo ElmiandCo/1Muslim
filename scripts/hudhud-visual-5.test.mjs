@@ -4,6 +4,7 @@ import {readFileSync} from "node:fs";
 import * as crypto from "node:crypto";
 import ts from "typescript";
 import * as visual from "../app/lib/hudhud-visual-training.ts";
+import {visualEvidence,visualLock} from "../app/lib/hudhud-open-visual-intent.ts";
 import * as policy from "../app/api/admin/hudhud-voice/authorization.ts";
 import * as topics from "../app/lib/hudhud-public-scene-topics.ts";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
@@ -25,6 +26,19 @@ test("sentence offsets lock the exact species, product variant, color and year",
  assert.equal(visual.matchesContext("iPhone 18 Pro","new Apple products",Date.parse("2027-03-10")),false);
  assert.notEqual(visual.contextKey("white dog"),visual.contextKey("dog"));
  assert.equal(visual.contextKey("squirrel animal"),visual.contextKey("squirrels"));
+});
+
+test("the actual Home compound filter accepts a model caption, not literal-fruit or stale results",()=>{
+ const lock=visualLock("Show me new Apple products");
+ assert.ok(lock);
+ assert.equal(visualEvidence("NEW APPLE PRODUCT",lock),false);
+ assert.equal(visualEvidence("Vintage Apple Macintosh",lock),false);
+ const fresh=Date.now()<=Date.parse(visual.productReference.expires);
+ assert.equal(visualEvidence("Silver Apple iPhone 18 Pro (2026-11-13)",lock),fresh);
+ if(fresh){
+  assert.equal(visual.contextKey(lock),visual.contextKey(visual.productReference.model));
+  assert.equal(visual.publicTarget(lock),visual.productReference.model);
+ }
 });
 
 test("interim speech only yields public labels. Ratings are whole commands",()=>{

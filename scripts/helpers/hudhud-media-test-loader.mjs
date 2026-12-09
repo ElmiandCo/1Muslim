@@ -19,7 +19,15 @@ function load(path){
   "app/lib/hudhud-scene-topics.ts":{},
   "app/lib/hudhud-media-copy.ts":{},
   "app/lib/hudhud-screen-media.ts":{},
-  "app/lib/hudhud-open-visual-intent.ts":{},
+  "app/lib/hudhud-open-visual-intent.ts":{
+   "./hudhud-visual-training.ts":"app/lib/hudhud-visual-training.ts"
+  },
+  "app/lib/hudhud-visual-training.ts":{
+   "./hudhud-act-first.ts":"app/lib/hudhud-act-first.ts"
+  },
+  "app/lib/hudhud-act-first.ts":{
+   "./hudhud-public-scene-topics.ts":"app/lib/hudhud-public-scene-topics.ts"
+  },
   "app/lib/hudhud-presentation.ts":{},
   "app/lib/hudhud-footwear-visuals.ts":{},
   "app/lib/hudhud-public-scene-topics.ts":{},

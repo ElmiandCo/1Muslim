@@ -367,6 +367,7 @@ export default function HudHudLayeredPresentation({
   return scenes.map((part,index)=>{
    if(part.kind==="verse")return null; // Scripture has a verified visual.
    const beat=part.narration;
+   const scopedSubject=sentenceSubject(question,beat,0);
    const topical=sceneVisualTopics[index];
    const named=hudHudNamedSceneSubject(beat);
    const first=part.kind==="image"||part.kind==="image-expanded"?part.image:
@@ -389,7 +390,7 @@ export default function HudHudLayeredPresentation({
      hudHudApprovedPlaceVisual(src,visualQuestion,line.content)&&!recentlyShown.has(hudHudPhotoAssetKey(src)));
    });
    for(const item of [...fresh,...candidates]){
-    if(!item)continue;
+    if(!item||!matchesContext(item.title,scopedSubject)||!visualEvidence(item.title,compound))continue;
     const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl("thumbnailUrl" in item?item.thumbnailUrl:null);
     if(!src||used.has(hudHudPhotoAssetKey(src))||blockedPhotos.has(src)||
      !hudHudApprovedPlaceVisual(src,visualQuestion,line.content))continue;
@@ -401,7 +402,7 @@ export default function HudHudLayeredPresentation({
    // Editorial illustration only when a known, relevant sourced photo exists.
    const curated=topical?.photo;
    const url=curated&&safeGalleryUrl(curated.imageUrl);
-   if(url&&!used.has(hudHudPhotoAssetKey(url))&&!blockedPhotos.has(url)&&
+   if(url&&matchesContext(curated.title,scopedSubject)&&visualEvidence(curated.title,compound)&&!used.has(hudHudPhotoAssetKey(url))&&!blockedPhotos.has(url)&&
     (screenPosterStory||hudHudPhotoMatchesBeatCategory(curated.title,topical?.topic||"unmatched"))&&
     (!named||hudHudSourceMatchesSubject(curated.title,named))&&
     hudHudPhotoIsRelevant(curated.title,visualQuestion,beat)&&
@@ -411,7 +412,7 @@ export default function HudHudLayeredPresentation({
    }
    return null; // An honest missing visual beats a misleading one.
   });
- },[scenes,mediaPhotos,visualQuestion,rejectedPhotoUrls,failedPhotoUrls,line.content,sceneVisualTopics]);
+ },[scenes,mediaPhotos,visualQuestion,question,compound,rejectedByOwner,rejectedPhotoUrls,failedPhotoUrls,line.content,sceneVisualTopics]);
  useEffect(()=>{
   for(const photo of perScenePhotos){
    if(!photo?.src)continue;
@@ -729,6 +730,7 @@ export default function HudHudLayeredPresentation({
     list.push({sceneIndex:index,src:null,title:"Qur'an "+part.verse.key,kind:"verse"});return;
    }
    const beat=part.narration;
+   const gridSubject=sentenceSubject(question,beat,0);
    const category=sceneVisualTopics[index]?.topic||"unmatched";
    const named=hudHudNamedSceneSubject(beat);
    const candidates=[perScenePhotos[index],...mediaPhotos.filter(image=>
@@ -741,6 +743,7 @@ export default function HudHudLayeredPresentation({
    let added=0;
    for(const item of candidates){
     if(!item?.src||blockedPhotos.has(item.src)||used.has(hudHudPhotoAssetKey(item.src)))continue;
+    if(!matchesContext(item.title||"",gridSubject)||!visualEvidence(item.title||"",compound))continue;
     used.add(hudHudPhotoAssetKey(item.src));
     list.push({sceneIndex:index,src:item.src,title:item.title||"Sourced image",
      source:item.source,kind:"image"});
@@ -759,7 +762,7 @@ export default function HudHudLayeredPresentation({
    });
   }
   return list.slice(0,72);
- },[scenes,sceneVisualTopics,perScenePhotos,mediaPhotos,visualQuestion,
+ },[scenes,sceneVisualTopics,perScenePhotos,mediaPhotos,visualQuestion,question,compound,rejectedByOwner,
      rejectedPhotoUrls,failedPhotoUrls,hasVideo,embeddedId,videoBeat,videoPoster,videoCandidate?.title,video?.title]);
  const chooseGridEntry=(entry:(typeof gridEntries)[number])=>{
   setGridOpen(false);setViewIndex(entry.sceneIndex);setVisualIndex(entry.sceneIndex);
@@ -952,11 +955,12 @@ export default function HudHudLayeredPresentation({
   const alternates=scenes.map((part,index)=>{
    if(part.kind==="verse"||!part.narration.trim())return [] as Photo[];
    const beat=part.narration;
+   const gridSubject=sentenceSubject(question,beat,0);
    const category=sceneVisualTopics[index]?.topic||"unmatched";
    const named=hudHudNamedSceneSubject(beat);
    const candidates=mediaPhotos.filter(item=>{
     const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl);
-    return Boolean(src&&!blockedPhotos.has(src)&&
+    return Boolean(src&&!blockedPhotos.has(src)&&matchesContext(item.title,gridSubject)&&
      (screenPosterStory||hudHudPhotoMatchesBeatCategory(item.title,category))&&
      (!named||hudHudSourceMatchesSubject(item.title,named))&&
      hudHudPhotoIsRelevant(item.title,visualQuestion,beat)&&
@@ -969,7 +973,7 @@ export default function HudHudLayeredPresentation({
   });
   return buildHudHudFilmstrip<Photo>(perScenePhotos,alternates,chosen,10);
  },[perScenePhotos,scenes,chosen,sceneVisualTopics,mediaPhotos,visualQuestion,
-    rejectedPhotoUrls,failedPhotoUrls,screenPosterStory,line.content]);
+    question,rejectedByOwner,rejectedPhotoUrls,failedPhotoUrls,screenPosterStory,line.content]);
  // Glass card describes the image, never repeats narration or overlays Arabic.
  const imageDescription=photo?.title?.trim()||"";
  const contextText=verseData?(scene?.kind==="verse"?"":plain(verseData.english)):photo?"":(currentNamedPlace||mediaPlan.subject)?
