@@ -43,11 +43,18 @@ export function createReaderTransport(origin:string,notify:(frame:ReaderFrame)=>
  if(!initial)throw new Error("Invalid verse");
  let state:HomeQuranNarrationState=initial;
  let operation:AbortController|null=null;
+ let activeBoundary:HomeQuranSourceBoundary|null=null;
  function send(event:HomeQuranNarrationEvent,boundary:HomeQuranSourceBoundary|null=null){
   const next=reduceHomeQuranNarration(state,event);
   if(next===state)return;
   state=next;
-  notify({narration:state,sourceBoundary:boundary,error:event.type==="failed"});
+  // Browsing changes only the viewport. Retain the last real boundary while
+  // the same audible segment owns it; the renderer hides it on other ayahs.
+  // Every transport transition still clears it unless a real word arrives.
+  if(event.type!=="browse"||state.phase!=="playing"||state.word===null){
+   activeBoundary=boundary;
+  }
+  notify({narration:state,sourceBoundary:activeBoundary,error:event.type==="failed"});
  }
  function cancel(){const old=operation;operation=null;old?.abort()}
  function pause(){cancel();send({type:"pause"})}
@@ -61,6 +68,7 @@ export function createReaderTransport(origin:string,notify:(frame:ReaderFrame)=>
   if(!next||parseQuranVerseKey(key)?.chapter!==parseQuranVerseKey(origin)?.chapter)return;
   cancel();
   state={...next,token:state.token+1};
+  activeBoundary=null;
   notify({narration:state,sourceBoundary:null,error:false});
  }
  async function play(chapter:HomeQuranChapter,read:ReadSegment){
