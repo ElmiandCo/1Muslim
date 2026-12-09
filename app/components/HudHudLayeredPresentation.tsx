@@ -1,7 +1,9 @@
 "use client";
 import {topicalTitle,africaRequest} from "../lib/hudhud-continuity";
 
-import {useCallback,useEffect,useMemo,useRef,useState,type KeyboardEvent,type TouchEvent} from "react";
+import HudHudImageCredits from "../search/HudHudImageCredits";
+import {creditBook,slideCursor,type CreditBook,type CreditPhoto} from "../lib/hudhud-slide-entry";
+import {useCallback,useLayoutEffect,useEffect,useMemo,useRef,useState,type KeyboardEvent,type TouchEvent} from "react";
 import ProfileQiblaCompass from "./ProfileQiblaCompass";
 import HudHudExpressionOverlay from "./HudHudExpressionOverlay";
 import HudHudPhotoBrandOverlay from "./HudHudPhotoBrandOverlay";
@@ -54,8 +56,12 @@ import "./hudhud-movie-editor.css";
 import "./hudhud-deepwatch-clips.css";
 import "./hudhud-photo-canvas-playback.css";
 
-type Photo={src:string;title?:string;source?:string;pageUrl?:string;pinned?:boolean};
+type Photo=CreditPhoto&{src:string;pinned?:boolean};
 type Props={
+  creditHost?:HTMLElement|null;
+  homeOwnsBeat?:boolean;
+  creditHistory?:CreditBook;
+  presentationSession?:string;
   suspended?:boolean;
   onMediaPlayer?:(transport:HudHudClipTransport|null)=>void;
   line:HudHudLine;
@@ -119,7 +125,7 @@ const youtubeId=(value:string|null):string|null=>{
 };
 
 export default function HudHudLayeredPresentation({
- line,onMediaPlayer,suspended=false,question="",privateConversation=false,motionEnabled=true,storyboard=null,speaking=false,listening=false,playbackPaused=false,portraitFrame,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onSpeakerToggle,speakerOn=true,onDescribeMedia,onPhotoSubjectQuery,onDirectedPhotoChange,gridViewRequest=0
+ line,creditHost,homeOwnsBeat=false,creditHistory,presentationSession,onMediaPlayer,suspended=false,question="",privateConversation=false,motionEnabled=true,storyboard=null,speaking=false,listening=false,playbackPaused=false,portraitFrame,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onSpeakerToggle,speakerOn=true,onDescribeMedia,onPhotoSubjectQuery,onDirectedPhotoChange,gridViewRequest=0
 }:Props){
  const ownCardDrag=useHudHudCardPositions("companion");
  const drag=cardDrag||ownCardDrag;
@@ -266,7 +272,9 @@ export default function HudHudLayeredPresentation({
  };
  useEffect(()=>()=>{if(canvasSignalTimer.current!==null)window.clearTimeout(canvasSignalTimer.current)},[]);
 
- const presentationKey=JSON.stringify([question,line.content,line.images?.[0]?.imageUrl]);
+ // A photo resolving or narration text filling in does not start a new Home turn.
+ const presentationKey=presentationSession||JSON.stringify([question,line.content]);
+ const localHistory=useMemo(creditBook,[presentationKey]);
  // The existing Home movie controls appear with one tap and quietly retreat
  // after one second. This is UI-only: neither tap nor fading changes audio.
  const [transportVisible,setTransportVisible]=useState(true);
@@ -290,8 +298,10 @@ export default function HudHudLayeredPresentation({
   const timer=window.setTimeout(()=>setTransportVisible(false),1000);
   return()=>{window.clearTimeout(timer);if(transportTimer.current)window.clearTimeout(transportTimer.current)};
  },[presentationKey]);
- const liveIndex=Math.max(0,Math.min(scenes.length-1,storyboard?.sceneIndex??0));
- useEffect(()=>{setViewIndex(0);setFront("text");setBrowsing(false);
+ const cursor=useRef({session:presentationKey,index:0});
+ const liveIndex=slideCursor(cursor.current,presentationKey,storyboard?.sceneIndex,scenes.length);
+ useLayoutEffect(()=>{cursor.current={session:presentationKey,index:liveIndex}},[presentationKey,liveIndex]);
+ useEffect(()=>{setFront("text");setBrowsing(false);
   setPinnedPhoto(null);setPhotoPage(0);setMediaExpanded(false);setShowMediaInfo(false);
   setShowVideo(false);setVideoPlaying(false);setVideoIndex(0);
   setVideoMenuOpen(false);setVideoCinema(false);setClipMoment(null);
@@ -322,7 +332,8 @@ export default function HudHudLayeredPresentation({
   },7000);
   return()=>window.clearTimeout(timer);
  },[browsing,staticHomeMedia,interactionKey,liveIndex,videoPlaying,showMediaInfo]);
- const chosen=Math.min(Math.max(0,viewIndex),Math.max(0,scenes.length-1));
+ // Follow speech directly. Mirroring it through a reset-to-zero render replayed the entrance.
+ const chosen=browsing?Math.min(Math.max(0,viewIndex),Math.max(0,scenes.length-1)):liveIndex;
  const scene=scenes[chosen];
  const prophetSubject=hudHudProphetVisual(question,scene?.narration||"",storyboard?.activeChar??-1);
  useEffect(()=>{
@@ -1176,21 +1187,21 @@ export default function HudHudLayeredPresentation({
           fit="contain" outgoing/>}
         {loadedPhotoSrc===photo.src&&<HudHudPhotoBrandOverlay
          key={"in-"+photo.src} src={photo.src} fit="contain"/>}
-      </div>{creditedPhoto?.photographerUrl?
-       <UnsplashPhotoCredit photo={creditedPhoto} overlay/>:
-       photo.pageUrl?<a className="hldCredit" href={photo.pageUrl} target="_blank" rel="noopener noreferrer"
-        onClick={e=>e.stopPropagation()}>{photo.title} · {photo.source}</a>:
-       photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
+      </div></>:
     pillarCard?<HudHudPillarStage card={pillarCard}/>:
     alwaysVisualStage?<div className="hldBirdCanvas hldSourceUnavailable" role="group"
      aria-label="HudHud 3D orb while a verified photograph is unavailable"/>:
     null /* Explicit text-only answer: no artificial source photo. */}
+   <HudHudImageCredits host={creditHost} book={creditHistory||localHistory} photos={galleryPhotos.length?galleryPhotos:
+    mediaKind==="photo"&&photo&&hasLoadedPicture?[creditedPhoto||photo]:[]}>
+    {mediaKind==="photo"&&!galleryPhotos.length&&creditedPhoto?.photographerUrl&&
+     <UnsplashPhotoCredit photo={creditedPhoto} overlay/>}
+   </HudHudImageCredits>
    {/* Show the same tech orb when a verified image is unavailable. */}
    <HudHudPresentationOrb visible={Boolean(alwaysVisualStage&&mediaKind==="none")}
     speaking={speaking&&!playbackPaused}/>
-   {/* The SOURCE media layer is the one actually visible during narration.
-       One real numbered/bulleted passage owns one diagonal white-rise beat. */}
-   {spokenBeat&&<HudHudNumberedBeat key={chosen+":"+spokenBeat.order}
+   {/* Standalone presentations own their count. Search Home shares one fixed overlay. */}
+   {!homeOwnsBeat&&spokenBeat&&<HudHudNumberedBeat key={chosen+":"+spokenBeat.order}
     cue={spokenBeat} hasPhoto={Boolean(mediaKind==="photo"||galleryPhotos.length>0)}/>}
    {/* A gentle one-second cue is visual-only. TTS pauses/resumes at once. */}
    {canvasTapSignal&&<span key={canvasTapEpoch} className="hldCanvasPlaybackSignal"

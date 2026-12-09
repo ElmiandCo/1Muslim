@@ -363,7 +363,18 @@ export default function SearchHub() {
   if(entryIntro==="open"&&!showAuth&&!submitted.trim()&&!query.trim())
     return <HudHudShutdownScene onExit={dismissEntryIntro} celebration={entryCelebration}/>;
   if(account!=="guest"&&!showAuth&&!submitted.trim()&&!query.trim()&&(accessChoice==="checking"||choiceForAccount!==account))
-    return <main className="hgeChecking" role="status" aria-label="Checking HudHud access"><span>1Muslim<small>.Live</small></span><p style={{textAlign:"center",letterSpacing:"normal",color:"#405d55"}}><Link href="/features/hudhud-ai" style={{color:"inherit"}}>Meet HudHud, your Muslim AI voice assistant</Link></p></main>;
+    // Render the Search Home header and field immediately. No interactive
+    // microphone, account data or HudHud session mounts ahead of access checks.
+    return <main className="smhPage dsPage dsHomeMode smhEditorialFit" aria-busy="true" aria-label="1Muslim Search Home">
+      <header className="smhHeader"><div className="smhHeaderLeft">
+        <span className="smhLogo"><AnimatedMuslimBrand/><span className="smhLogoLive">.Live</span></span>
+      </div></header>
+      <section className="smhWelcome">
+        <div className="smhSearchForm" role="search" aria-label="Search with HudHud">
+          <div className="smhInputWrap"><textarea rows={1} disabled aria-label="Search 1Muslim with HudHud" placeholder="Search 1Muslim.Live"/></div>
+        </div>
+      </section>
+    </main>;
   if(account==="member"&&!showAuth&&!submitted.trim()&&!query.trim()&&accessChoice==="show")
     return <HomeHudHudAccessGate onYes={()=>chooseHomeAccess(true)} onNo={()=>chooseHomeAccess(false)}/>;
   if(account==="member"&&!showAuth&&!fullResultsOpen)return <SearchMemberHome onSignOut={signOut} onOpenResults={term=>commit(term,"push")}/>;
