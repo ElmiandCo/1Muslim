@@ -1,3 +1,4 @@
+import "./hudhud-entry.test.mjs";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import test from "node:test";
@@ -6,28 +7,15 @@ const gate=read("app/search/HomeHudHudAccessGate.tsx");
 const css=read("app/search/home-hudhud-access-gate.css");
 const home=read("app/search/page.tsx");
 
-test("Search Home reuses the Home-style compact HudHud welcome decision before questions",()=>{
- assert.match(home,/import HomeHudHudAccessGate/);
- assert.match(home,/accessChoice==="show"/);
- assert.match(home,/<HomeHudHudAccessGate onYes=/);
- assert.ok(home.indexOf('accessChoice==="show"')<home.indexOf('if(account==="member"&&!showAuth&&!fullResultsOpen'));
- assert.match(gate,/className="hgePhotoCard"/);
- assert.match(gate,/className="hgeQuranCard"/);
- assert.match(gate,/className="hgeDecision"/);
- assert.match(gate,/id="hgeQuestion"/);
- assert.match(gate,/Welcome to 1Muslim\.Live/);
- assert.match(gate,/HUDHUD SAYS/);
- assert.match(gate,/1Muslim<small>\.Live<\/small>/);
- assert.ok(gate.indexOf('className="hgeDecision"')<gate.indexOf('className="hgeDeck"'),
-  "Show paid and free options before decorative art on a phone");
- assert.match(css,/\.hgeDecision\{[\s\S]*?border-radius:22px/);
- assert.match(css,/\.hgeDecisions\{[\s\S]*?grid-template-columns:1fr 1fr/);
- assert.match(gate,/allowNativeFallback:false/);
- assert.match(read("app/lib/hudhud-ai-voice-player.ts"),/if\(options\?\.allowNativeFallback!==true\)return Promise\.resolve\(false\)/);
- assert.match(css,/\.hgePhotoCard/);
- assert.match(css,/\.hgeQuranCard/);
- assert.match(css,/@media\(max-width:560px\)/);
- assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
+test("Search Home mounts beneath the cinematic welcome rather than a separate access page",()=>{
+ assert.match(home,/import HomeIntroBoundary/);
+ assert.match(home,/<HomeIntroBoundary onSignUp=\{\(\)=>openAuth\("signup"\)\}/);
+ assert.doesNotMatch(home,/<HomeHudHudAccessGate/);
+ const entry=read("app/search/HomeIntroBoundary.tsx");
+ assert.match(entry,/className="hhEntryHome" inert=\{open\|\|undefined\}>\{children\}/);
+ assert.match(entry,/hhEntryPhoto/);assert.match(entry,/hhEntryVerse/);
+ assert.match(entry,/data-state=\{exiting\?"exiting":"ready"\}/);
+ assert.doesNotMatch(entry,/createHudHudAiVoicePlayer|SpeechRecognition/);
 });
 
 test("unpaid visitors can explore membership or enter free Search without any charge",()=>{
@@ -35,7 +23,7 @@ test("unpaid visitors can explore membership or enter free Search without any ch
  assert.match(gate,/Continue to Search · free/);
  assert.match(gate,/onClick=\{\(\)=>choose\(true\)\}/);
  assert.match(gate,/onClick=\{\(\)=>choose\(false\)\}/);
- assert.match(home,/if\(pay\)\{router\.push\("\/membership\?plan=security"\);return\}/);
+ assert.match(home,/onSignUp=\{\(\)=>openAuth\("signup"\)\}/);
  assert.match(home,/setAccessChoice\("done"\)/);
  assert.match(home,/sessionStorage\.setItem\(accessChoiceKey,"answered"\)/);
  assert.match(home,/sessionStorage\.getItem\(key\)==="answered"/);

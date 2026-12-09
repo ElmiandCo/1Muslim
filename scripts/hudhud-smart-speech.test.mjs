@@ -58,18 +58,19 @@ test("private conversations are directed to HudHud chat, not public images or se
   assert.equal(plan.context,raw);
  }
 });
-test("signed-in Home is silent for first four seconds and stops welcome if user talks",()=>{
+test("ordinary Home's audio offer waits four seconds after entry; real speech interrupts welcome",()=>{
  const member=source("app/search/SearchMemberHome.tsx");
  assert.match(member,/landingSilentUntil=useRef\(Date\.now\(\)\+4000\)/);
  assert.match(member,/landingVoiceInterrupted=useRef\(false\)/);
  const arrival=source("app/search/HudHudArrival.tsx");
- assert.match(arrival,/window\.setTimeout\(finish,4000\)/);
- assert.match(member,/if\(!gesture\|\|!arrival\.offer\|\|!member/);
+ assert.match(arrival,/if\(!entryReady\|\|!owner\)return/);
+ assert.match(arrival,/window\.setTimeout\(\(\)=>setVisit\(old=>\(\{\.\.\.old,ready:true\}\)\),4000\)/);
+ assert.match(member,/!entry&&\(!gesture\|\|!arrival\.offer\|\|!member/);
  assert.match(member,/Date\.now\(\)<landingSilentUntil\.current/);
  assert.match(member,/if\(greetingGuard\.current\.active\)\{stopAudio\(\);setWelcomeActive\(false\)\}/);
  assert.doesNotMatch(member,/setTimeout\(greet,/);
  assert.doesNotMatch(source("app/search/SearchGuestHudHudHome.tsx"),/setTimeout\(\(\)=>welcome\(\)/);
- assert.match(member,/landingVoiceInterrupted\.current\|\|speechTranscribing\.current/);
+ assert.match(member,/\(!entry&&landingVoiceInterrupted\.current\)\|\|speechTranscribing\.current/);
  assert.match(member,/landingVoiceInterrupted\.current=true/);
  assert.doesNotMatch(member,/hudHudBackchannelCue\(/);
 });

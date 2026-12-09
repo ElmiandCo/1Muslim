@@ -50,7 +50,7 @@ test("signed-out and signed-in users share Mustang Home; typing never opens clas
  const member=read("app/search/SearchMemberHome.tsx");
  const css=read("app/search/search-guest-editorial.css");
  assert.match(page,/const homeMode=!\(fullResultsOpen&&Boolean\(submitted\.trim\(\)\)\)/);
- assert.match(page,/if\(account==="member"&&!showAuth&&!fullResultsOpen\)return <SearchMemberHome/);
+ assert.match(page,/if\(account==="member"&&!showAuth&&!fullResultsOpen\)return <HomeIntroBoundary[\s\S]*?<SearchMemberHome/);
  assert.match(page,/homeMode\)\{const text=query\.trim\(\);if\(text\)\{setGuestQuestion/);
  assert.match(page,/setFullResultsOpen\(true\)/);
  assert.match(page,/dsGuestEditorialFit/);

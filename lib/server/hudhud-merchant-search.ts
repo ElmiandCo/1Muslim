@@ -1,4 +1,4 @@
-import {comparisonKey,hudHudShoppingIntent,productCategory,relevantListing,type HudHudShopProduct} from "../../app/lib/hudhud-shopping-intent.ts";
+import {comparisonKey,hudHudShoppingIntent,productCategory,relevantListing,shoppingBudget,priceMatchesShoppingBudget,type HudHudShopProduct} from "../../app/lib/hudhud-shopping-intent.ts";
 import {findMerchantLinks} from "./hudhud-openai-intelligence.ts";
 import {moderateHudHudPublicImages} from "./hudhud-family-image-moderation.ts";
 import {hudHudFamilyPhotoMetadataAllowed} from "../../app/lib/hudhud-family-visual-safety.ts";
@@ -142,6 +142,7 @@ export function productPreview(html:string,link:string,subject:string):HudHudSho
  const unique=new Set(rows.map(o=>verifiedPrice(o.price,o.priceCurrency)));
  const pagePrice=verifiedPrice(tag("product:price:amount")||tag("og:price:amount"),tag("product:price:currency")||tag("og:price:currency"));
  const price=unique.size===0?pagePrice:unique.size===1&&(!pagePrice||unique.has(pagePrice))?[...unique][0]:null;
+ if(!priceMatchesShoppingBudget(price,subject))return null;
  const status=rows.map(o=>String(o.availability||"").split("/").pop()?.toLowerCase());
  if(!status.length)status.push(tag("product:availability").toLowerCase().replace(/ /g,""));
  const availability=status.includes("instock")?"In stock":status.every(s=>s==="outofstock")?"Out of stock":status.every(s=>s==="preorder")?"Preorder":null;
@@ -151,6 +152,10 @@ export function productPreview(html:string,link:string,subject:string):HudHudSho
 
 async function lookup(subject:string){
  const hosts=retailersFor(subject),start=Date.now();
+ const budget=shoppingBudget(subject);
+ // Store autocomplete matches names, not natural-language price conditions.
+ // Verify the original ceiling on each product page before showing a card.
+ const discoverySubject=budget?.subject||subject;
  const source=AbortSignal.timeout(6200),discovery=AbortSignal.timeout(4900);
  const seen=new Set<string>();
  const check=async (href:string)=>{
@@ -161,13 +166,13 @@ async function lookup(subject:string){
  };
  const groups=await Promise.all([
   ...hosts.map(async host=>{
-   const links=await suggestions(host,subject,discovery);
+   const links=await suggestions(host,discoverySubject,discovery);
    // A direct, known listing may still be checked if autocomplete is
    // unavailable. Its current page must pass precisely the same checks.
    if(host==="www.hautehijab.com")links.push("https://www.hautehijab.com/products/premium-jersey-hijab-jet-black",
     "https://www.hautehijab.com/products/everyday-chiffon-hijab-black");
    if(host==="veiled.com"&&productCategory(subject)==="abaya")links.push("https://veiled.com/products/signature-open-abaya-black");
-   return Promise.all([...new Set(links)].slice(0,2).map(check));
+   return Promise.all([...new Set(links)].slice(0,budget?3:2).map(check));
   }),
   findMerchantLinks(subject,hosts,discovery).then(links=>Promise.all(links.slice(0,6).map(check))).catch(()=>[])
  ]);

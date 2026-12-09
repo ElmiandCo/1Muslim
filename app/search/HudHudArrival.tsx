@@ -1,9 +1,11 @@
 "use client";
 import {useEffect,useLayoutEffect,useRef,useState} from "react";
+import {useHomeEntryReady} from "./HomeIntroBoundary";
 import {arrivalVisit,arrivalWord} from "../lib/hudhud-act-first";
 import "./hudhud-arrival.css";
 
 export function useHudHudArrival(owner:string){
+ const entryReady=useHomeEntryReady();
  const [visit,setVisit]=useState({owner:"",stage:0,ready:false});
  useEffect(()=>{
   if(!owner)return;
@@ -13,10 +15,13 @@ export function useHudHudArrival(owner:string){
    if(sessionStorage.getItem("1muslim:tour-done:"+owner))stage=4;
   }catch{/* Blocked storage does not grant sound or mic access. */}
   setVisit({owner,stage,ready:false});
-  const finish=()=>setVisit({owner,stage,ready:true});
-  const timeout=window.setTimeout(finish,4000);
-  return()=>clearTimeout(timeout);
+
  },[owner]);
+ useEffect(()=>{
+  if(!entryReady||!owner)return;
+  const timeout=window.setTimeout(()=>setVisit(old=>({...old,ready:true})),4000);
+  return()=>clearTimeout(timeout);
+ },[entryReady,owner]);
  const stage=visit.owner===owner?visit.stage:0;
  const dismiss=()=>{
   try{sessionStorage.setItem("1muslim:tour-done:"+owner,"1")}catch{}

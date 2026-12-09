@@ -1,9 +1,11 @@
 "use client";
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,type RefObject} from "react";
+import {useHomeEntryReady} from "./HomeIntroBoundary";
 import {watchHomeViewport} from "./hudhud-home-viewport";
 import {mountPaneCamera,type Pane} from "./hudhud-pane-camera";
 
 export function useHomePanes(enabled:boolean,exhausted:boolean,scene:string){
+ const entryReady=useHomeEntryReady();
  const root=useRef<HTMLDivElement>(null);
  const camera=useRef<ReturnType<typeof mountPaneCamera>|null>(null);
  const [opening,setOpening]=useState(!exhausted);
@@ -22,13 +24,13 @@ export function useHomePanes(enabled:boolean,exhausted:boolean,scene:string){
   return()=>{unwatch();clearTimeout(timer.current);control.dispose();camera.current=null};
  },[enabled,reveal]);
  useLayoutEffect(()=>{
-  if(!enabled||!opening)return;
+  if(!enabled||!opening||!entryReady)return;
   const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
   if(!exhausted&&window.scrollY>0)window.scrollTo({top:0,behavior:reduced?"instant":"smooth"});
   if(exhausted||reduced){setOpening(false);return}
   const id=window.setTimeout(()=>setOpening(false),3220);
   return()=>clearTimeout(id);
- },[enabled,exhausted,opening]);
+ },[enabled,exhausted,opening,entryReady]);
  useLayoutEffect(()=>{
   camera.current?.cancelLowerTap();
   camera.current?.setZoom("top",1);camera.current?.setZoom("bottom",1);

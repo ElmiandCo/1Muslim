@@ -2,6 +2,7 @@
 
 import {useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent} from "react";
 import type {Pane} from "./hudhud-pane-camera";
+import {mediaSeekRatio} from "./hudhud-media-gestures";
 import "./hudhud-media-controls.css";
 
 type Props = {
@@ -89,8 +90,15 @@ export default function HudHudMediaControls({
   }, [dragging, seekable, finish]);
 
   function position(event: PointerEvent<HTMLInputElement>) {
-    const {left, width} = event.currentTarget.getBoundingClientRect();
-    const ratio = Math.min(1, Math.max(0, (event.clientX - left) / Math.max(1, width)));
+    const input=event.currentTarget,rect=input.getBoundingClientRect();
+    const controls=input.closest<HTMLElement>(".hhMediaControls");
+    const style=controls?getComputedStyle(controls):null;
+    const transform=style?.transform;
+    const matrix=transform&&transform!=="none"?new DOMMatrixReadOnly(transform):null;
+    const angle=matrix?Math.atan2(matrix.b,matrix.a)*180/Math.PI:parseFloat(style?.getPropertyValue("--hh-controls-angle")||"0")||0;
+    const scale=matrix?Math.hypot(matrix.a,matrix.b):1;
+    const ratio=mediaSeekRatio({x:event.clientX,y:event.clientY},
+      {x:rect.left+rect.width/2,y:rect.top+rect.height/2},input.clientWidth,angle,scale);
     return slides ? Math.min(total - .001, ratio * total) : ratio * total;
   }
   function start(event: PointerEvent<HTMLInputElement>) {

@@ -7,6 +7,7 @@ import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
 
 import {echoSegments} from "./hudhud-playback-echo";
 import {cinemaCommand} from "./hudhud-cinema";
+import {nasaCommand} from "./hudhud-nasa";
 import {fusionIntent} from "./hudhud-fusion";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {hudHudSoundsLikeOwnVoice} from "./use-hudhud-barge-in";
@@ -159,7 +160,7 @@ export function useHudHudGuestVoiceCaption({isConversation,onQuestion,onCinema,o
     rawTranscript.current=hudHudVoiceMergeRestart(rawCarry,heard);
     const fresh=finalIntent(correctWakeWord(heard,wakeConfidence(segments,heard)));
     const full=normalizeSpokenHudHudQuestion(finalIntent(hudHudVoiceMergeRestart(carried,fresh)));
-    if(finals.join(" ").trim()===raw&&interfaceAction(full)&&callbacks.current.onCinema?.(full)){
+    if(finals.join(" ").trim()===raw&&(nasaCommand(full)||interfaceAction(full))&&callbacks.current.onCinema?.(full)){
      clearSubmit();consumed=raw;unfinishedVoice.current="";pending=null;setCaption(old=>({...old,visible:false}));return;
     }
     if(finals.join(" ").trim()===raw&&cinemaCommand(full)&&callbacks.current.onCinema?.(full)){
