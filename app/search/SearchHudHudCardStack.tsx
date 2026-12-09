@@ -824,6 +824,7 @@ export default function SearchHudHudCardStack({
     part.kind==="gallery"?part.images[0]:null;
    const selected=preferred&&!used.has(preferred.imageUrl)&&sourceImages.some(item=>item.imageUrl===preferred.imageUrl)?
     preferred:selectHudHudNarratedPhoto(visualPlan,beat,question,used)||
+     (!africa&&used.size<5?selectHudHudNarratedPhoto(sourceImages,beat,question,used):null)||
      (africa?visualPlan.find(item=>!used.has(item.imageUrl)):null);
    if(selected)used.add(selected.imageUrl);
    return selected;

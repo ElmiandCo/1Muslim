@@ -27,7 +27,7 @@ export function avatarDock(root:HTMLElement,handle:HTMLButtonElement){
    avatar.addEventListener("click",release,true);avatar.addEventListener("keydown",key,true);
    avatar.setAttribute("aria-label","Return HudHud to the presentation");avatar.title="Return HudHud";
    if(avatar.tagName!=="BUTTON"){avatar.tabIndex=0;avatar.setAttribute("role","button")}
-   const disabled=handle.disabled;handle.disabled=true;
+   handle.setAttribute("inert","");
    timer=window.setTimeout(()=>{
     if(!avatar.isConnected||!root.isConnected){release();return}
     root.dataset.avatarDock="avatar";avatar.append(ring);avatar.dataset.orbDock="true";
@@ -36,7 +36,7 @@ export function avatarDock(root:HTMLElement,handle:HTMLButtonElement){
     ring.remove();delete avatar.dataset.orbDock;avatar.style.removeProperty("--dock-level");
     avatar.removeEventListener("click",release,true);avatar.removeEventListener("keydown",key,true);
     for(const [name,value] of prior)if(value===null)avatar.removeAttribute(name);else avatar.setAttribute(name,value);
-    handle.disabled=disabled||!!root.dataset.cinema;
+    handle.removeAttribute("inert");
    };
    return true;
   },

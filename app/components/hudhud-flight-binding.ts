@@ -140,7 +140,7 @@ export function bindHudHudFlight(layer:HTMLElement){
    const x=flight.p.x+((lastDock?.x??flight.p.x)-flight.p.x)*blend;
    const y=flight.p.y+((lastDock?.y??flight.p.y)-flight.p.y)*blend;
    const away=root.dataset.ambientPhase==="depart";
-   if(away&&!flight.held){
+   if(away&&!flight.held&&flight.coast===0){
     const b=space.lower;
     const ease=space.reduce?1:1-Math.exp(-elapsed/115);
     flight.p.x+=((b.left+b.right)/2-flight.p.x)*ease;

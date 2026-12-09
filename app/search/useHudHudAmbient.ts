@@ -65,7 +65,8 @@ export function useHudHudAmbient(host:RefObject<HTMLDivElement|null>,idle:boolea
  },[idle,canInvite,host,restart]);
  useLayoutEffect(()=>{
   if(!resolved||!idle)return;
-  if(phase==="intro"||phase==="invite"||phase==="white"||phase==="depart")
+  if(phase==="intro"||phase==="invite"||phase==="white"||phase==="depart"||matchMedia("(prefers-reduced-motion: reduce)").matches||
+     (navigator as Navigator&{connection?:{saveData?:boolean}}).connection?.saveData)
    setPhase("handoff");
  },[idle,resolved,phase]);
  useLayoutEffect(()=>{

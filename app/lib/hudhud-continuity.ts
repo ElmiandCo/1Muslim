@@ -38,7 +38,7 @@ export function ambientStep(elapsed:number){
  return {phase:"white",next:start+cycle};
 }
 
-const greeting=/\b(?:greeting cards?|good (?:morning|evening|night)|welcome (?:back|to)|happy (?:birthday|holidays)|hello there|salaam alaikum|assalamu alaikum|eid mubarak|ramadan mubarak)\b/i;
+const greeting=/\b(?:hello|greetings?|greeting cards?|good (?:morning|evening|night)|welcome (?:back|to)|happy (?:birthday|holidays)|hello there|salaam alaikum|assalamu alaikum|eid mubarak|ramadan mubarak)\b/i;
 export const africaRequest=(question:string)=>/\bafrica\b/i.test(question)&&
  !/\b(?:south africa|africa cup|out of africa|africa by|song|film|movie|album|book|team|league|brand)\b/i.test(question);
 export const africaQueries=["Africa continent map","Africa Sahara desert","Africa Nile river","Africa Serengeti","Africa cities skyline"];
