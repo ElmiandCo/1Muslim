@@ -774,3 +774,29 @@ test("resume refuses a recap that reports completion without audible start and r
  assert.deepEqual(retry.slice(1),["Sample 6.","Test again!"]);
  assert.equal(frame.narration.phase,"completed");
 });
+
+test("long prior source sentence cannot make a bookmarked recap permanently unplayable",async()=>{
+ const chapter=chapterFixture();
+ const prior="word ".repeat(356)+"end.";
+ chapter.verses[5].english=prior+" Test again!";
+ assert.ok(prior.length<=1800);
+ assert.ok(("Returning to surah 114, verse 6. The previous sentence was: "+prior).length>1800);
+ let frame,release;
+ const t=createReaderTransport("114:6",value=>{frame=value});
+ const first=t.play(chapter,async(text,start)=>{
+  start();
+  if(text===prior)return true;
+  return new Promise(resolve=>{release=resolve});
+ });
+ await Promise.resolve();
+ assert.equal(frame.narration.sentence,1);
+ t.pause();release(false);await first;
+ const heard=[];
+ await t.play(chapter,async(text,start,word)=>{
+  heard.push(text);assert.ok(text.length<=1800);start();word(0);
+  if(heard.length===1)assert.equal(frame.sourceBoundary,null);
+  return true;
+ });
+ assert.deepEqual(heard,["Returning to surah 114, verse 6. Resuming the English translation.","Test again!"]);
+ assert.equal(frame.narration.phase,"completed");
+});
