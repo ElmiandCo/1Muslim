@@ -43,7 +43,7 @@ export async function claimSearchQuota(req:NextRequest,kind:SearchQuotaKind):Pro
 }
 
 // One atomic reservation per image, across regions, preview and production.
-// A failed claim never permits a paid request. No retries or new tables.
+// Bound local image downloads and decoding even when providers are free.
 export async function claimVisionUnit():Promise<SearchQuotaDecision>{
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/,"");
  const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
