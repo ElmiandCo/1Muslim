@@ -1,0 +1,35 @@
+@layer homePanes {
+ .hhPanes[data-restoring=true]{transition-duration:1s!important}
+ .hhPanes[data-restoring=true] :is(.shcSpeechShelf,[data-media-gestures]){transition-duration:.95s!important}
+ .hhPanes[data-demo-focus=true]>.shcRestoredCommandDock{opacity:.56}
+ .hhPanes>.hhArrival{z-index:8}
+ .hhPanes>.hhArrival .hhArrivalInvite{
+  display:grid;justify-items:center;grid-template-columns:1fr;
+  margin:0 0 clamp(4px,1.5svh,18px);pointer-events:none
+ }
+ .hhPanes>.hhArrival .hhArrivalInvite button{pointer-events:auto}
+ .hhPanes>.hhArrival .hhArrivalInvite button:first-child{
+  width:clamp(56px,min(17vw,10svh),84px);aspect-ratio:1;padding:4px;display:grid;
+  place-items:center;border-radius:50%;background:color-mix(in srgb,Canvas 81%,transparent);
+  color:CanvasText;box-shadow:0 4px 18px #19225016;backdrop-filter:blur(10px)
+ }
+ .hhArrivalInvite svg{width:100%;height:100%}
+ .hhPanes[data-night=true]>.hhArrival .hhArrivalInvite button:first-child{color:white;background:#101626bb}
+ .hhPanes>.hhMicGuide:not([data-finished=true]){
+  color:inherit;border:none;box-shadow:none;background:transparent;font:500 clamp(15px,4vw,20px)/1.3 system-ui
+ }
+ .hhPanes>.hhRecap{
+  position:absolute;grid-area:3/1/4/2;place-self:center;z-index:7;
+  color:inherit;background:transparent;border:1.7px solid currentColor;border-radius:50%;
+  display:grid;place-items:center;cursor:pointer;width:clamp(54px,14vw,72px);aspect-ratio:1
+ }
+ .hhPanes[data-media-pane=bottom]>.hhRecap{grid-area:1/1/2/2}
+ @media(orientation:landscape){.hhPanes:not([data-media-pane=bottom])>.hhRecap{grid-area:1/3/2/4}}
+ @media(prefers-reduced-motion:reduce){
+  .hhPanes[data-restoring=true],.hhPanes[data-restoring=true] *{transition-duration:0s!important}
+ }
+}
+.smhPage.smhEditorialFit .smhUtilities .hhHomeTheme[data-demonstrating]{outline:3px solid #8891fb;outline-offset:3px}
+@media(prefers-reduced-motion:no-preference){
+ .smhPage.smhEditorialFit,.smhPage.smhEditorialFit .smhHeader{transition:background-color .42s ease,color .42s ease}
+}

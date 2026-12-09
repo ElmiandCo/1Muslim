@@ -95,7 +95,7 @@ async function searchBravePhotos(subject:string):Promise<{images:ImageSearchResu
  * Diverse providers supply candidates; exact scene/text guards still decide.
  */
 const countRelevant=(photos:ImageSearchResult[],subject:string)=>
- rankHudHudImageResults(photos,subject).length;
+ rankHudHudImageResults(photos.filter(photo=>matchesContext(photo.title,subject)),subject).length;
 const unique=(groups:ImageSearchResult[][]):ImageSearchResult[]=>{
  const seen=new Set<string>(),out:ImageSearchResult[]=[];
  // Round robin across APIs: a noisy first API must not starve Commons or stock.

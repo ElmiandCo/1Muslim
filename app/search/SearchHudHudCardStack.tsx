@@ -1,4 +1,6 @@
 "use client";
+import {useHudHudAdaptive} from "./useHudHudAdaptive";
+import {contextualRecap} from "../lib/hudhud-interface";
 import {sentenceSubject,matchesContext,publicTarget} from "../lib/hudhud-visual-training";
 import {emptyReel,settleCandidate,visibleArtwork} from "../lib/hudhud-idle-reel";
 import {useHudHudAmbient} from "./useHudHudAmbient";
@@ -1201,6 +1203,15 @@ export default function SearchHudHudCardStack({
    setPromotedPhoto({frameKey,photo:sourceImages[next]});setGalleryPage(0);
   }
  };
+ const adaptive=useHudHudAdaptive({
+  root:panes.root,camera:panes.camera,enabled:dual&&!freeLimitReached&&!cinema.open,
+  busy:!!(preparing||speaking||voicePending||storyboard?.playing||reader.playing||recitation.playing||explaining||
+   welcomeActive||liveTranscript.trim()||sourcePlayer||commandResizing||visualConfirmation.trim()),
+  night,demo:welcomeActive,spoken:welcomeText.slice(0,welcomeChars),stopDemo:stopWelcome,
+  say:onDescribeMedia,request:onIdlePhotoQuery,subject:question.trim().slice(0,160),answer:privateConversation||requestedVerseKey?"":line?.content||"",
+  reset:()=>{setPinned(null);setZoomedScene("");setCommandHeight(COMMAND_HEIGHT_DEFAULT);
+   commandHeightManuallySet.current=false;onQuranAnalyticsExpandedChange?.(false)}
+ });
  const chartStep=useRef<((step:number)=>void)|null>(null);
  const [zoomedScene,setZoomedScene]=useState("");
  const zoomKey=verseLookupKey||prophetVisual?.id||imageUrl||"";
@@ -1209,6 +1220,7 @@ export default function SearchHudHudCardStack({
  useLayoutEffect(()=>{
   if(!fusionPort)return;
   fusionPort.current=words=>{
+   if(adaptive(words))return true;
    if(dual&&!freeLimitReached&&!privateConversation&&!directionMode&&!requestedVerseKey&&!quranAnalytics&&!prophetVisual&&!cinema.open){
     const instruction=paneRequest(words,pinned,!!pinned&&panes.root.current?.dataset.mediaPane==="bottom");
     if(instruction==="clear"&&pinned){setPinned(null);return true}
@@ -2322,21 +2334,26 @@ export default function SearchHudHudCardStack({
       </div></div></>}
  {idleDeck&&ambientPhase!=="handoff"&&<div className="hhAmbientVeil" aria-hidden="true"><span>1Muslim<span>.Live</span></span></div>}
  {dual&&!cinema.open&&!listening&&!liveTranscript.trim()&&!suspended&&!freeLimitReached&&!pinned&&
-  (completed||idleDeck&&(ambientPhase==="invite"||ambientPhase==="intro"))&&
-  <button type="button" className="hhMicGuide" data-finished={completed} onClick={()=>toggleTransportMic()}>
-   <span aria-hidden="true"><i/><i/><i/><i/><i/></span>{completed?"Tap to ask another question":"Tap here for mic"}
+  (completed||idleDeck&&!welcomeActive)&&
+  <button type="button" className="hhMicGuide" title="Tap here for mic" data-finished={completed} onClick={()=>toggleTransportMic()}>
+   <span aria-hidden="true"><i/><i/><i/><i/><i/></span>{completed?"Tap to ask another question":"Tap to Speak"}
   </button>}
+ {completed&&!speaking&&!listening&&!privateConversation&&!requestedVerseKey&&speakerOn&&onDescribeMedia&&
+  <button className="hhRecap" type="button" onClick={()=>onDescribeMedia(contextualRecap(line?.content||""))} aria-label="Play a summary and hear what to explore next">
+   <svg viewBox="0 0 24 24" width="32" height="32" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8Z"/></svg>
+  </button>}
+ {welcomeActive&&/mountain lion/i.test(welcomeText)&&<HudHudActPhoto topic="mountain lion" settled ready={false} bridge={false}/>}
  {actAllowed&&<HudHudActPhoto topic={actSubject} settled={!earlyVoice&&!!voiceLabel}
   bridge={!liveTranscript.trim()&&!voiceLabel&&!preparing&&!hasReply}
   ready={!earlyVoice&&actReady}/>}
  {dual&&!cinema.open&&!requestedVerseKey&&!quranAnalytics&&!directionMode&&!prophetVisual&&!pinned&&!freeLimitReached&&
   <HudHudArrival text={welcomeText} offset={welcomeChars}
-   active={welcomeActive&&!liveTranscript.trim()&&!hasReply&&!preparing&&!suspended}
+   active={welcomeActive&&!/mountain lion|theme button/i.test(welcomeText)&&!liveTranscript.trim()&&!hasReply&&!preparing&&!suspended}
    start={ambientPhase==="invite"&&techOrbVisible&&!hasReply&&!heldColorCue&&!preparing&&!liveTranscript.trim()&&!suspended&&
     !showingOffer&&!errorMessage&&!visualConfirmation.trim()&&!question.trim()?startWelcome:undefined}
    later={deferWelcome}/>}
  {dual&&techOrbVisible&&!hasReply&&!heldColorCue&&!preparing&&!liveTranscript.trim()&&!suspended&&stopWelcome&&
-  <HudHudWelcomeCue stop={stopWelcome} active={welcomeActive}
+  <HudHudWelcomeCue stop={stopWelcome} active={welcomeActive&&!/mountain lion|theme button/i.test(welcomeText)}
     spoken={welcomeText.slice(0,welcomeChars)}/>}
  {pair&&<HudHudPinnedScenes pair={pair} clear={()=>setPinned(null)}/>}
  {interactiveMedia&&<HudHudDualMedia key={pair?"pins":readerSession} host={panes.root}

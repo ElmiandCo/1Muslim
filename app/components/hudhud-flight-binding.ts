@@ -136,7 +136,8 @@ export function bindHudHudFlight(layer:HTMLElement){
    // Plan the same clear photo corner from the outset in reduced-motion mode.
    if(space.reduce&&root.dataset.idleDeck==="true")space.photo=true;
    const finished=flight.introComplete;
-   flight.step(elapsed/1000,space,root.dataset.orbMode);
+   const resting=root.dataset.sleeping==="true"&&!active&&!space.reduce;
+   flight.step(elapsed/1000*(resting?.12:1),space,root.dataset.orbMode);
    if(!finished&&flight.introComplete)root.dispatchEvent(new Event("hudhud:clear-intro"));
    const dt=space.reduce?1:elapsed/800;
    dockMix=Math.min(1,Math.max(0,dockMix+(dock?dt:-dt)));
@@ -151,7 +152,7 @@ export function bindHudHudFlight(layer:HTMLElement){
    const r=flight.radius+(14+energy*2-flight.radius)*blend;
    layer.style.opacity=String(flight.opacity+(1-flight.opacity)*blend);
    handle.style.pointerEvents=flight.opacity<.3||!!dockMix?"none":"";
-   const size=r/(.335*Math.min(space.w,space.h));
+   const size=r/(.335*Math.min(space.w,space.h))*(resting?1+.025*Math.sin(now/880):1);
    layer.style.transform="translate3d("+(x-space.w/2)+"px,"+(y-space.h/2)+"px,0) scale("+size+")";
    const d=Math.max(44,2*r);
    handle.style.transform="translate3d("+(x-d/2)+"px,"+(y-d/2)+"px,0)";

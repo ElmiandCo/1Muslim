@@ -40,6 +40,12 @@ export default function HudHudDualMedia(props:Props){
  const gestures=useRef<ReturnType<typeof mountMediaGestures>|null>(null);
  const secondary=useRef<typeof gestures.current>(null);
  const orientation=useRef(0);
+ const otherAngle=useRef(0);
+ const rotate=(angle:number,both:boolean)=>{
+  orientation.current+=angle;
+  gestures.current?.rotate(orientation.current);
+  if(both){otherAngle.current+=angle;secondary.current?.rotate(otherAngle.current)}
+ };
  const previousIdle=useRef(props.idleFrame);
  useLayoutEffect(()=>{
   if(props.idleFrame&&previousIdle.current&&previousIdle.current!==props.idleFrame){
@@ -129,15 +135,25 @@ export default function HudHudDualMedia(props:Props){
    }
   });
   gestures.current=controller;
-  const reset=()=>{controller.reset();secondary.current?.reset();orientation.current=0};
+  const reset=()=>{controller.reset();secondary.current?.reset();orientation.current=otherAngle.current=0};
   controller.rotate(orientation.current);
-  secondary.current?.rotate(orientation.current);
+  secondary.current?.rotate(otherAngle.current);
+  const turn=(e:Event)=>{
+   const {angle,both}=(e as CustomEvent).detail||{};
+   if(![90,-90,180,-180,270,-270].includes(angle))return;
+   rotate(angle,both);activity();
+  };
+  const home=()=>setPane("top");
+  root.addEventListener("hudhud:rotate",turn);
+  root.addEventListener("hudhud:home-position",home);
   root.addEventListener("hudhud:reset-framing",reset);
   return()=>{
    root.removeEventListener("pointermove",hover);
    root.removeEventListener("pointerdown",activity);
    secondary.current?.dispose();secondary.current=null;
    root.removeEventListener("hudhud:reset-framing",reset);
+   root.removeEventListener("hudhud:rotate",turn);
+   root.removeEventListener("hudhud:home-position",home);
    controller.dispose();gestures.current=null;
   };
  },[host,cinema,props.pinned]);
@@ -150,11 +166,7 @@ export default function HudHudDualMedia(props:Props){
   duration={player?transport?.duration??0:count}
   previewAt={player?undefined:value=>props.previewAt(Math.min(count-1,Math.floor(value)))}
   onToggle={toggle} onScrubStart={start} onScrubEnd={finish}
-  onReset={()=>{props.resetCamera();orientation.current=0;gestures.current?.reset();secondary.current?.reset()}}
-  onRotate={()=>{
-   orientation.current+=90;
-   gestures.current?.rotate(orientation.current);
-   secondary.current?.rotate(orientation.current);
-  }}
+  onReset={()=>{props.resetCamera();orientation.current=otherAngle.current=0;gestures.current?.reset();secondary.current?.reset()}}
+  onRotate={()=>rotate(90,true)}
   onTransfer={()=>transfer(pane==="top"?"bottom":"top")}/>;
 }

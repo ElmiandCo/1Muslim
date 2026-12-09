@@ -7,6 +7,8 @@ import {HUDHUD_CHAPTER_ATTRIBUTION} from "../lib/hudhud-quran-chapter";
 import {homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,homeQuranTouchStep,canHomeQuranBrowse,homeQuranScrollOffset,homeQuranScrollEvent,homeQuranAlignmentOffset,homeQuranRevealOffset,homeQuranSourceHighlight,homeQuranLayoutChanged,parseHomeQuranChapter,type HomeQuranChapter,type HomeQuranSourceBoundary,type HomeQuranLayout} from "../lib/hudhud-home-quran-reader";
 
 type Props={
+ /** In the dedicated HudHud stage the parent owns playback and dismissal. */
+ embedded?:boolean;
  narration:HomeQuranNarrationState;
  onChapter:(chapter:HomeQuranChapter)=>void;
  canPlay:boolean;
@@ -208,9 +210,9 @@ export default function HudHudContinuousQuranReader(props:Props){
  return <section className="hhChapter" aria-label="Qur’an continuous reader" onClick={event=>event.stopPropagation()} style={{display:"flex",flexDirection:"column",gap:2,minWidth:0,minHeight:0,height:"100%",maxHeight:"100%",boxSizing:"border-box"}}>
   <header style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexShrink:0}}>
    <span style={{fontSize:13}}>Surah {chapter} · Ayah {parseQuranVerseKey(narration.visibleKey)?.verse}</span>
-   <button type="button" aria-label="Close Qur’an reader" title="Close Qur’an reader" className="hhClosePresentation" onClick={onClose} style={control}>
+   {!props.embedded&&<button type="button" aria-label="Close Qur’an reader" title="Close Qur’an reader" className="hhClosePresentation" onClick={onClose} style={control}>
     <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
-   </button>
+   </button>}
   </header>
   {data?<div ref={viewport} role="region" aria-label="Scroll verses within current surah" tabIndex={0}
    onScroll={scrolled}
@@ -229,7 +231,7 @@ export default function HudHudContinuousQuranReader(props:Props){
   {data&&<small style={{fontSize:11,textAlign:"center",flexShrink:0}}><a href={data.translation.publisherUrl} style={{color:"inherit"}}>{data.translation.credit}</a> · Arabic source: AlQuran Cloud</small>}
   <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto minmax(0,1fr)",alignItems:"center",gap:8,flexShrink:0}}>
    <span style={{minWidth:0,fontSize:12,overflowWrap:"anywhere"}} aria-live="polite">{props.error?"Audio unavailable. Try again.":props.muted?"Enable sound to listen.":playing&&narration.browsing?"Playing "+narration.bookmarkKey:narration.phase==="paused"?"Paused at "+narration.bookmarkKey:narration.phase==="completed"?"Narration completed.":narration.phase==="overview-offer"?"Would you like a fresh overview?":""}</span>
-   {narration.phase==="overview-offer"?<button type="button" disabled={!data} onClick={onAcceptOverview} style={control}>Fresh overview</button>:
+   {props.embedded?<span/>:narration.phase==="overview-offer"?<button type="button" disabled={!data} onClick={onAcceptOverview} style={control}>Fresh overview</button>:
     <QuranLanguageButton language="English" playing={playing} paused={narration.phase==="paused"}
      disabled={(!data||!props.canPlay)&&!playing} onClick={playing?onPause:onPlay}/>}
    <div style={{minWidth:0,textAlign:"right"}}>

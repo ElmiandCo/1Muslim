@@ -1,4 +1,7 @@
 "use client";
+import HudHudHomeTheme from "./HudHudHomeTheme";
+import {interfaceAction} from "../lib/hudhud-interface";
+
 import {paneRequest} from "../lib/hudhud-pane-request";
 import {cinemaCommand} from "../lib/hudhud-cinema";
 import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
@@ -76,14 +79,16 @@ export default function SearchGuestLanding({
  const [night,setNight]=useState(false);
  useEffect(()=>{
   const device=window.matchMedia("(prefers-color-scheme: dark)");
-  const sync=()=>{
+  const sync=(event?:Event)=>{
+   const preview=event instanceof CustomEvent?event.detail?.night:undefined;
+   if(typeof preview==="boolean"){setNight(preview);return}
    let mode:string|null=null;
    try{mode=localStorage.getItem("1muslim-theme-mode")||localStorage.getItem("1muslim-theme")}catch{}
    setNight(mode==="night"||mode==="dark"||(mode==="auto"&&device.matches));
   };
-  sync();window.addEventListener("1muslim:theme-changed",sync);
+  sync();window.addEventListener("1muslim:theme-changed",sync);window.addEventListener("hudhud:theme-preview",sync);
   device.addEventListener("change",sync);
-  return()=>{window.removeEventListener("1muslim:theme-changed",sync);device.removeEventListener("change",sync)};
+  return()=>{window.removeEventListener("hudhud:theme-preview",sync);window.removeEventListener("1muslim:theme-changed",sync);device.removeEventListener("change",sync)};
  },[]);
 
  const onMicStateChange=useCallback((active:boolean,status:string,resolved:boolean)=>{
@@ -92,6 +97,7 @@ export default function SearchGuestLanding({
  const submit=(event:FormEvent<HTMLFormElement>)=>{
   event.preventDefault();
   submittedScene.current=captureHomeReference(value);
+  if(interfaceAction(value)&&localCommands.current?.(value)){onValueChange("");submittedScene.current=null;return}
   if(value.trim())micStop.current?.();
   if((cinemaCommand(value)||paneRequest(value)||/\b(?:pane|screen|on the (?:left|right|top|bottom))\b/i.test(value))&&localCommands.current?.(value)){onValueChange("");submittedScene.current=null;return}
   if(hudHudLiveColorCue(value)&&localCommands.current?.(value)){onValueChange("");return}
@@ -115,6 +121,7 @@ export default function SearchGuestLanding({
     </Link>
    </div>
    <nav aria-label="Account shortcuts" className="smhUtilities">
+    <HudHudHomeTheme night={night}/>
     <button className="smhOrb" type="button" aria-label="Sign in" title="Sign in" onClick={onSignIn}>
      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
       <circle cx="12" cy="8" r="3.5"/><path d="M5.4 20c.4-4 2.7-6 6.6-6s6.2 2 6.6 6"/>
@@ -169,7 +176,7 @@ export default function SearchGuestLanding({
   </section>
   <div className="smhResponseSpace smhGuestResponseSpace">
    <FridayOwnershipCelebration/>
-   <SearchGuestHudHudHome question={question} requestId={requestId} voiceOn={voiceOn} onSpeakerToggle={onToggleVoice} localCommands={localCommands} submittedScene={submittedScene}
+   <SearchGuestHudHudHome question={question} night={night} requestId={requestId} voiceOn={voiceOn} onSpeakerToggle={onToggleVoice} localCommands={localCommands} submittedScene={submittedScene}
     onVoiceQuestion={onValueChange} registerMicStop={registerMicStop} registerMicToggle={registerMicToggle} registerMicDecline={registerMicDecline} onMicStateChange={onMicStateChange}
     onOpenResults={onOpenResults}/>
   </div>

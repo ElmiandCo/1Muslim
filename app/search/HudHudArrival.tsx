@@ -64,7 +64,9 @@ export default function HudHudArrival({active,text,offset,start,later}:{
     }
     start?.();
    }} aria-label="Tap here for audio. Hear HudHud introduce One Muslim">
-    <span>Tap here to hear HudHud</span>
+    <svg viewBox="0 0 48 48" stroke="currentColor" fill="none" strokeWidth="1.7" aria-hidden="true">
+     <circle cx="24" cy="24" r="21"/><path d="m20 15 14 9-14 9Z" fill="currentColor" strokeLinejoin="round"/>
+    </svg>
    </button>
    {later&&<button type="button" onClick={later} aria-label="Skip HudHud introduction">Not now</button>}
   </div>

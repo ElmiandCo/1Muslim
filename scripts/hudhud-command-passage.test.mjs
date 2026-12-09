@@ -110,11 +110,11 @@ test("Qur’an Arabic and source English are paired in a single continuous Home 
  const layered=read("app/components/HudHudLayeredPresentation.tsx");
  const verseCard=read("app/components/HudHudVerseCard.tsx");
  const css=read("app/search/search-hudhud-stable-presentation.css");
- assert.match(verseCard,/arabicOnly\?:boolean/);
- assert.match(verseCard,/!arabicOnly&&<>/);
+ assert.match(verseCard,/if\(featured\)return <StoryReader/);
+ assert.match(verseCard,/<HudHudContinuousQuranReader embedded/);
  assert.match(verseCard,/visible\.arabic/);
  assert.match(verseCard,/visible\.english/);
- assert.match(layered,/arabicOnly=\{staticHomeMedia&&scene\?\.kind==="verse"\}/);
+ assert.doesNotMatch(layered,/arabicOnly=|<span className="hldQuranKicker"/);
  assert.match(layered,/className="hldQuranArt hudVersePresentation"/);
  assert.match(card,/hudHudRequestedVerseKey\(question\)\|\|\(quranScene\?\.kind==="verse"\?quranScene\.verse\.key:hudHudCitedVerseKey/);
  assert.match(card,/data-quran-home-layout=\{requestedVerseKey\?"landing":"none"\}/);

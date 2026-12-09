@@ -1,4 +1,8 @@
 "use client";
+import {acousticTurn,continuousVoiceEnabled,voiceTimings} from "../lib/hudhud-acoustic-turn";
+import HudHudHomeTheme from "./HudHudHomeTheme";
+import {interfaceAction} from "../lib/hudhud-interface";
+
 import {useHudHudArrival} from "./HudHudArrival";
 import {actTopic,actSearchTopic,actAcknowledgment,arrivalScript} from "../lib/hudhud-act-first";
 import {correctWakeWord,wakeConfidence} from "../lib/hudhud-living-query";
@@ -120,6 +124,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    .catch(()=>{});
   return()=>{live=false;controller.abort()}
  },[member?.id]);
+ const timing=useRef(voiceTimings()).current;
  const [night,setNight]=useState(false);
  const fusionPort:FusionPort=useRef(null);
  const [search,setSearch]=useState("");
@@ -324,15 +329,17 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  },[voiceError,voiceNeedsTap,answerFailure]);
  useEffect(()=>{
   const device=window.matchMedia("(prefers-color-scheme: dark)");
-  const update=()=>{
+  const update=(event?:Event)=>{
+   const preview=event instanceof CustomEvent?event.detail?.night:undefined;
+   if(typeof preview==="boolean"){setNight(preview);return}
    let mode:string|null=null;
    try{mode=localStorage.getItem("1muslim-theme-mode")||localStorage.getItem("1muslim-theme")}catch{}
    const dark=mode==="night"||mode==="dark"||(mode==="auto"&&device.matches);
    setNight(dark);
    window.dispatchEvent(new CustomEvent("1muslim:route-appearance",{detail:{route:"/search",night:dark}}));
   };
-  update();window.addEventListener("1muslim:theme-changed",update);device.addEventListener("change",update);
-  return()=>{window.removeEventListener("1muslim:theme-changed",update);device.removeEventListener("change",update)};
+  update();window.addEventListener("1muslim:theme-changed",update);window.addEventListener("hudhud:theme-preview",update);device.addEventListener("change",update);
+  return()=>{window.removeEventListener("hudhud:theme-preview",update);window.removeEventListener("1muslim:theme-changed",update);device.removeEventListener("change",update)};
  },[member?.id]);
 
  useEffect(()=>{
@@ -689,7 +696,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   setThinking(false);setSearch("");setLiveTranscript("");
  };
  const runQuestion=(text:string,mode:"search"|"hudhud"|"chat",displayTopic="")=>{
-  if(text.trim())disarmMic();
+  if(interfaceAction(text)&&fusionPort.current?.(text)){setSearch("");setManualDraft("");setLiveTranscript("");return}
+  if(mode==="search"||!micEnabledByTap.current||!autoMicEnabled||!continuousVoiceEnabled()){
+   if(text.trim())disarmMic();
+  }
+  if(mode==="search")timing.clear();
   if(hudHudLiveColorCue(text)&&fusionPort.current?.(text)){
    setSearch("");setManualDraft("");setLiveTranscript("");return;
   }
@@ -857,11 +868,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   }
   const shortQuery=displayTopic.trim().slice(0,90)||question;
   const cue=displayTopic&&mode==="hudhud"&&voiceOnRef.current&&!soundIntroGate.current?
-   actAcknowledgment(actTopic(question)):"";
+   timing.cue(actAcknowledgment(actTopic(question))):"";
   if(cue&&!userSpeaking.current&&!document.hidden){
    voiceAckSent.current=true;lastSpokenText.current=cue;setVoiceAckWord(cue);
    voicePlayer.current??=createHudHudAiVoicePlayer({allowNativeFallback:true});
-   void voicePlayer.current.play(cue);
+   void voicePlayer.current.play(cue,()=>timing.playing("ack"));
   }
   if(mode!=="chat")void prefetchMemberResults(shortQuery);
   setRequest({query:shortQuery,voiceContext:displayTopic?question:undefined,
@@ -945,6 +956,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     };
     const played=await player.play(continuous.text,()=>{
      if(epoch!==audioEpoch.current)return;
+     timing.playing("answer");
      setSpeechPending(false);setSpeaking(true);
     },{
      onBoundary:char=>{nativeBoundary=true;update(char);yieldWhenSentenceEnds(continuous.text,char)},
@@ -990,6 +1002,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      let nativeBoundary=false;
      const played=await player.play(scene.narration,()=>{
       if(epoch!==audioEpoch.current)return;
+      timing.playing("answer");
       setSpeechPending(false);setSpeaking(true);
      },{
       onBoundary:char=>{
@@ -1137,10 +1150,15 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     nativeStarted=true;clearLaunchTimeout();
     setListening(true);setMicPermission("granted");setVoiceError("");
    };
+   const endpoint=acousticTurn(timing);
    rec.onspeechstart=()=>{
+    if(recognition.current!==rec||greetingGuard.current.active)return;
+    endpoint.start();
+    if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
     if(recognition.current===rec&&!greetingGuard.current.active)window.dispatchEvent(new Event("1muslim:hudhud:user-sound-start"));
    };
    rec.onspeechend=()=>{
+    if(recognition.current===rec&&!greetingGuard.current.active)endpoint.end();
     if(recognition.current===rec&&!greetingGuard.current.active)window.dispatchEvent(new Event("1muslim:hudhud:user-sound-end"));
    };
    const rememberRecognized=()=>{
@@ -1294,6 +1312,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    let reviewedSegment=0;
    rec.onresult=event=>{
     if(recognition.current!==rec)return;
+    endpoint.update();
     // The same consented recognizer has one consumer. No interim drill text
     // can enter the ordinary search input, conversation history or AI request.
     if(visualSpeech.current){
@@ -1332,6 +1351,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     rawTranscript.current=hudHudVoiceMergeRestart(rawCarry,heard);
     const fresh=finalIntent(correctWakeWord(heard,wakeConfidence(segments,heard)));
     spoken=normalizeSpokenHudHudQuestion(finalIntent(hudHudVoiceMergeRestart(carried,fresh)));
+    if(allFinal&&interfaceAction(spoken)&&fusionPort.current?.(spoken)){
+     if(dictationSilence.current)clearTimeout(dictationSilence.current);
+     consumed=total;spoken="";unfinishedVoice.current="";speechTranscribing.current=false;
+     setLiveTranscript("");setSearch("");return;
+    }
     if(allFinal&&cinemaCommand(spoken)&&fusionPort.current?.(spoken)){
      if(dictationSilence.current)clearTimeout(dictationSilence.current);
      consumed=total;spoken="";unfinishedVoice.current="";speechTranscribing.current=false;
@@ -1395,12 +1419,20 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     const snapshot=total;
     const plan=hudHudVoiceSettledPlan(spoken);
     if(!plan.autoSubmit&&!visualTurn&&!offerTurn&&!searchReviewTurn)return; // Search suggestions and yes/no also need the normal silence boundary.
+    if(allFinal&&plan.autoSubmit&&plan.kind!=="chat"&&!visualTurn&&!offerTurn&&!searchReviewTurn){
+     endpoint.final(spoken,()=>{
+      if(recognition.current!==rec||snapshot===consumed||visualSpeech.current||!micEnabledByTap.current)return false;
+      if(dictationSilence.current)clearTimeout(dictationSilence.current);
+      consumed=snapshot;finishRecognized();spoken="";return true;
+     });
+    }
     dictationSilence.current=setTimeout(()=>{
      if(recognition.current!==rec||snapshot===consumed)return;
      consumed=snapshot;finishRecognized();spoken="";
     },Math.max(visualTurn?Math.max(1200,plan.silenceMs)+(allFinal?0:300):plan.silenceMs+(allFinal?0:500),hudHudAdaptiveSubmitPauseMs({words:spoken.match(/\S+/gu)?.length||0,corrections:/\b(?:actually|no wait|i mean|instead)\b/i.test(spoken)?1:0})));
    };
    rec.onerror=event=>{
+    endpoint.dispose();
     if(recognition.current!==rec)return;
     window.dispatchEvent(new Event("1muslim:hudhud:user-sound-end"));
     clearLaunchTimeout();
@@ -1418,6 +1450,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     }else setVoiceError("Microphone interrupted. Retrying when available.");
    };
    rec.onend=()=>{
+    endpoint.dispose();
     if(recognition.current!==rec)return;
     window.dispatchEvent(new Event("1muslim:hudhud:user-sound-end"));
     clearLaunchTimeout();
@@ -1544,11 +1577,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    if(!storyPausedRef.current)yieldVoiceForUser(words);
   },
   onCamera:words=>{
-   if(!(paneRequest(words)||cinemaCommand(words)||paneCommand(words)||hudHudLiveColorCue(words))||!fusionPort.current?.(words))return false;
+   if(!(interfaceAction(words)||paneRequest(words)||cinemaCommand(words)||paneCommand(words)||hudHudLiveColorCue(words))||!fusionPort.current?.(words))return false;
    speechTranscribing.current=false;setLiveTranscript("");setSearch("");return true;
   },
   onUtterance:words=>{
-   if((paneRequest(words)||paneCommand(words)||hudHudLiveColorCue(words))&&fusionPort.current?.(words)){speechTranscribing.current=false;setLiveTranscript("");setSearch("");return}
+   if((interfaceAction(words)||paneRequest(words)||paneCommand(words)||hudHudLiveColorCue(words))&&fusionPort.current?.(words)){speechTranscribing.current=false;setLiveTranscript("");setSearch("");return}
    // Complete the audio handoff AFTER the recognizer captures the full turn.
    if(voiceYieldingRef.current)stopAudio();
    const utterance=hudHudStripWaitFromRequest(words);
@@ -1671,6 +1704,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      listen={ensureMicListening} say={text=>say(text)} error={voiceError}/>}
    </div>
    <nav aria-label="Account shortcuts" className="smhUtilities">
+    <HudHudHomeTheme night={night}/>
     {(hudhudAuthority.mode==="director"||hudhudAuthority.isOwner)&&
      <Link className="smhOrb" href="/admin/hudhud-director" aria-label="HudHud Director and account relationships" title="HudHud Director">D</Link>}
     <Link className="smhOrb smhPlus" href="/create" aria-label="Open Creator Studio to add a post" title="Create">+</Link>
@@ -1739,7 +1773,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
        </button>
       </div>
      </div>}
-    {voiceNeedsTap&&voiceOn&&<button type="button" className="smhVoiceReplay" onClick={retryLastVoice} aria-label="Tap to hear HudHud reply">▶ Tap to hear HudHud</button>}
+    {voiceNeedsTap&&voiceOn&&<button type="button" className="smhVoiceReplay" onClick={retryLastVoice} aria-label="Tap to hear HudHud reply"><svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true" fill="currentColor"><path d="M7 4v16l13-8Z"/></svg></button>}
   </section>
   <FridayOwnershipCelebration/>
    {revisionPending&&thinking&&<span className="smhSilentBargeHint" role="status">Updating with your new factor…</span>}

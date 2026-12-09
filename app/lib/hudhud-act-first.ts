@@ -16,8 +16,8 @@ export function arrivalVisit(local:Store,session:Store,owner:string){
 }
 export function arrivalScript(stage:number,hello:string,demo:string){
  if(stage===1)return hello+demo;
- if(stage===2)return hello+" Welcome back to One Muslim. Try asking me to show you a mountain lion.";
- if(stage===3)return hello+" Welcome back. What would you like to explore on One Muslim?";
+ if(stage===2)return hello+" Welcome back to One Muslim. Let’s look for a mountain lion. You can say, expand the picture, to take a closer look. Now I’ll restore both panes. What would you like to see?";
+ if(stage===3)return hello+" Welcome back. Watch the theme button change the lighting. Now we’re back to your theme. Try saying, switch to night mode.";
  return "";
 }
 

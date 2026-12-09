@@ -5,7 +5,7 @@ import {actTopic,restrictedInterim} from "./hudhud-act-first.ts";
 // correction is private metadata and is never a provider query.
 export const visualVersion="visual-5.0.1";
 export const catalog:Record<string,string[]>={
- Animals:["dog","squirrel","cat","pelican","elephant","giraffe","butterfly","horse","dolphin","penguin","lion","zebra","camel","whale"],
+ Animals:["dog","squirrel","cat","pelican","elephant","giraffe","butterfly","horse","dolphin","penguin","lion","zebra","camel","whale","blue whale","red panda","sea lion","mountain lion","polar bear"],
  Plants:["sunflower","oak tree","cactus","rose","palm tree"],People:["scientist","farmer","teacher","astronaut"],
  Geography:["waterfall","mountain","forest","desert","Egypt","Eiffel Tower","glacier","ocean"],
  Products:["bicycle","running shoes","wristwatch","sunglasses"],Technology:["iPhone 18 Pro","laptop","keyboard","camera","telescope"],
@@ -20,6 +20,18 @@ export const productReference={model:"iPhone 18 Pro",source:"https://www.apple.c
 const recent=/\b(latest|current|new|newest|modern|today|upcoming|recent)\b/i;
 const apple=/\b(apple (?:products?|devices?|phones?|technology|releases?|hardware)|iphones?|apple['’]s (?:new|latest|current))\b/i;
 const colors=/\b(white|black|red|blue|yellow|green|orange|silver|purple|pink|brown|gray|grey|gold)\b/i;
+// Compound names are indivisible. Never infer the species from a bare
+// adjective or transfer a positive vote to another product or animal.
+const specific=[
+ ["red panda",/\b(?:red pandas?|ailurus fulgens)\b/],["blue whale",/\b(?:blue whales?|balaenoptera musculus)\b/],
+ ["sea lion",/\bsea lions?\b/],["mountain lion",/\b(?:mountain lions?|cougars?|puma concolor)\b/],
+ ["polar bear",/\b(?:polar bears?|ursus maritimus)\b/],
+ ["laptop",/\b(?:laptops?|notebook computers?|macbooks?)\b/],
+ ["headphones",/\b(?:headphones|headsets|earphones)\b/],
+ ["bicycle",/\b(?:bicycles?|bikes?)\b/],["car",/\b(?:cars?|automobiles?|sedans?|suvs?)\b/],
+ ["running shoes",/\b(?:running shoes?|running sneakers?|trainers)\b/]
+] as const;
+const cameraCredit=/\b(?:shot (?:on|with)|taken (?:on|with|using|by)|captured (?:on|with)|photographed (?:on|with)|iphone (?:\d{1,2} )?(?:pro )?(?:max )?(?:photography|photo walk|camera sample|sample shot))\b/;
 const animals=[
  ["squirrel",/\bsquirrels?\b/i],["pelican",/\bpelicans?\b/i],
  ["dog",HUDHUD_DOG_CAPTION],
@@ -33,13 +45,17 @@ export function subjectOf(raw:string){
   if(model)return model;
   if(recent.test(q))return "current Apple product";
  }
+ const explicit=q.match(/\b(?:galaxy s\d{2}(?: ultra)?|macbook (?:air|pro) m\d)\b/)?.[0];
+ if(explicit)return explicit;
+ const exact=specific.filter(([,r])=>r.test(q));
+ if(exact.length===1&&!animals.some(([,pattern])=>pattern.test(q))&&!/\b(?:hot dogs?|toys?|cougar shoes|sports teams?|laptop bags?|car parks?|bike racks?)\b/.test(q))return exact[0][0];
  const hits=animals.filter(([,r])=>r.test(q));
  if(hits.length===1&&!forbidden.test(q)&&!/\b(big cats?|wild cats?|sea dogs?|prairie dogs?|savannah cats?|mountain lions?|dog breeds?|cat breeds?)\b/i.test(q))return hits[0][0];
  return "";
 }
 export function constraints(raw:string){
  const q=words(raw),entity=subjectOf(raw);
- const color=q.match(colors)?.[0]||"",year=q.match(/\b(?:19|20)\d\d\b/)?.[0]||"";
+ const color=/^(?:red panda|blue whale)$/.test(entity)?"":q.match(colors)?.[0]||"",year=q.match(/\b(?:19|20)\d\d\b/)?.[0]||"";
  const model=q.match(/\b(?:iphone\s*\d{1,2}(?:e| pro max| pro| plus| mini)?|galaxy s\d{2}(?: ultra)?|macbook (?:air|pro) m\d)\b/i)?.[0]||"";
  return {entity,color,year,model,current:!model&&!year&&apple.test(raw)&&recent.test(raw)};
 }
@@ -57,6 +73,9 @@ export function matchesContext(title:string,raw:string,today=Date.now()){
   return (" "+caption+" ").includes(" "+c.color+" ");
  }
  if(!caption||forbidden.test(caption))return false;
+ if((c.model||c.current)&&cameraCredit.test(caption))return false;
+ const exact=specific.find(([id])=>id===c.entity);
+ if(exact&&(!exact[1].test(caption)||/\b(?:toys?|plush|mascot|logo|costume|laptop bags?|car parks?|bike racks?|cougar shoes)\b/.test(caption)))return false;
  const species=animals.find(([id])=>id===c.entity);
  if(species&&(!species[1].test(caption)||animals.some(([id,r])=>id!==c.entity&&r.test(caption))))return false;
  if(c.model&&constraints(title).model!==c.model)return false;

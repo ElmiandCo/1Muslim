@@ -16,6 +16,13 @@ test("sentence offsets lock the exact species, product variant, color and year",
  assert.equal(visual.sentenceSubject("",text,5).trim(),"A dog is running.");
  assert.match(visual.sentenceSubject("",text,23),/Squirrels/);
  for(const [target,title,ok] of [
+  ["red panda","Giant panda",false],["blue whale","Balaenoptera musculus",true],
+  ["blue whale","Blue sky over a humpback whale",false],["mountain lion","Sea lion",false],
+  ["show me a blue car","blue lake",false],["black laptop","black laptop bag",false],
+  ["latest Apple iPhone","iPhone 18 Pro photography Ostrów Tumski",false],
+  ["iPhone 18 Pro","Sunset shot on iPhone 18 Pro",false],
+  ["Galaxy S26 Ultra","Samsung Galaxy S26 Ultra",true],
+  ["Galaxy S26 Ultra","Samsung Galaxy S26",false],
   ["dog running animal","Running Dog",true],["dog","hot dogs",false],["dog","dog tags",false],
   ["dog","German Shepherd",true],["dog","Yorkshire Terrier",true],["dog","A shepherd with sheep",false],
   ["new iPhone 17 Pro","iPhone 17 Pro",true],["new iPhone 17 Pro","iPhone 18 Pro",false],
