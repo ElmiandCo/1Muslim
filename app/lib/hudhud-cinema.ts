@@ -13,8 +13,13 @@ const formats:Record<CinemaKind,RegExp>={
 const clean=(text:string)=>text.toLowerCase().normalize("NFKD").replace(/\p{M}/gu,"")
  .replace(/['’]/g,"").replace(/[^\p{L}\p{N}]+/gu," ").trim()
  .replace(/\bdeep watch\b/g,"deepwatch");
+// Recognition may give us "Hey, show me movies from Deep Watch" without
+// a wake name. Strip the same lead-in for routing and catalog matching.
+const requestText=(text:string)=>clean(text)
+ .replace(/^(?:(?:hey|hi|hello|hud ?hud|please|could you|can you|would you) )+/,"")
+ .replace(/ please$/,"");
 export function cinemaCommand(words:string):Command|null{
- const s=clean(words).replace(/^(?:(?:hey |hi )?hud ?hud |please |could you |can you |would you )+/,"").replace(/ please$/,"");
+ const s=requestText(words);
  if(/^(?:close (?:deepwatch|the player|the movie)|go back(?: to (?:our|the) conversation)?|continue explaining|hide (?:the )?recommendations|dismiss deepwatch)$/.test(s))return {type:"close"};
  if(/^(?:pause|stop) (?:the |this )?(?:movie|film|episode|video|documentary|player)$/.test(s))return {type:"pause"};
  if(/^(?:resume|play) (?:the |this )?(?:movie|film|episode|video|documentary)$/.test(s))return {type:"resume"};
@@ -31,8 +36,7 @@ export function cinemaCommand(words:string):Command|null{
  const media=/\b(?:deepwatch|movies?|films?|videos?|documentar(?:y|ies)|series|episodes?|tv shows?|recommendations?)\b/;
  if(media.test(s)&&(/^(?:show(?: me| us)?|recommend|suggest|find|search for|give me|watch|play|list|i (?:want|would like) (?:to watch |to see )?|do you have|are there|what (?:movies|films|videos|documentaries|series)|any)\b/.test(s)||
   /^(?:deepwatch |movies? (?:on|about) |documentar(?:y|ies) |videos? (?:on|about) )/.test(s)||
-  /^(?:movies|films|documentaries|educational videos|series)$/.test(s))&&
-  !/^(?:show|play|watch) (?:me )?deepwatch$/.test(s)&&
+  /^(?:deepwatch|movies|films|videos|documentaries|educational videos|series)$/.test(s))&&
   (!/\brecommendations?\b/.test(s)||/\b(?:deepwatch|movie|video|film|documentary)\b/.test(s)))
   return {type:"discover",text:words,more:/\bmore\b/.test(s)};
  return null;
@@ -52,12 +56,15 @@ const canonical=new Map(Object.entries(synonyms).flatMap(([key,list])=>list.map(
 const tokens=(s:string)=>clean(s).split(" ").map(t=>canonical.get(t)||t);
 export function cinemaQuery(text:string,context?:CinemaQuery):CinemaQuery|null{
  if(!text||text.length>200||/@|\d{6}|\b(password|private|confidential|address|phone|account|diagnosis|medical|passcode|email)\b/i.test(text))return null;
- const s=clean(text).replace(/^(?:(?:hey |hi )?hud ?hud |please |could you |can you |would you )+/,"");
+ const s=requestText(text);
  const kind=(Object.keys(formats) as CinemaKind[]).find(k=>formats[k].test(s));
  const terms=[...new Set(tokens(s).filter(t=>t.length>1&&!noise.has(t)))];
  if(terms.length>7||terms.some(t=>t.length>40))return null; // Never match a fragment of a long, unrelated utterance.
  if(!terms.length&&context)return {terms:context.terms,kind:kind||context.kind};
- return terms.length||kind?{terms,kind}:null;
+ if(terms.length||kind)return {terms,kind};
+ // A broad browse is valid only for an explicit media request. Preserve
+ // the privacy and length checks above and never broaden a named subject.
+ return /\b(?:videos?|deepwatch)\b/.test(s)&&cinemaCommand(text)?.type==="discover"?{terms:[]}:null;
 }
 
 export type CinemaTitle={

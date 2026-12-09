@@ -69,3 +69,27 @@ test("Details use the selected title, tags or catalog description, excluding lin
  assert.doesNotMatch(summary,/https/);
  assert.equal(cinemaSummary(movie,"Subscribe for more videos on this channel"),movie.title+" — "+movie.tags.join(" · "));
 });
+
+test("spoken greetings and split Deep Watch transcripts open the same movie shelf",()=>{
+ for(const words of ["Movies","Hey, movies!","Show me movies","Hey show me movies from deep watch",
+  "Hi Hud Hud, show me movies on DeepWatch","Hey, can you show me movies from Deep-Watch please?"]){
+  const action=cinemaCommand(words);
+  assert.equal(action?.type,"discover",words);
+  assert.deepEqual(cinemaQuery(action.text),{terms:[],kind:"movie"},words);
+  assert.deepEqual(rank(words),rank("movies"),words);
+ }
+ assert.equal(cinemaCommand("Hey, close Deep Watch.")?.type,"close");
+ assert.equal(cinemaCommand("open deep watch"),null);
+});
+test("unqualified videos browse approved formats, keeping exclusions and explicit subjects",()=>{
+ for(const words of ["Deep Watch","DeepWatch","Show me Deep Watch","Videos","Show me videos","Hey, show me videos on Deep Watch"]){
+  assert.equal(cinemaCommand(words)?.type,"discover",words);
+  assert.deepEqual(cinemaQuery(words),{terms:[]},words);
+  assert.deepEqual(new Set(rank(words,list,[other.videoId])),new Set([movie,lecture]));
+ }
+ assert.deepEqual(rank("Hey, show me videos about Prophet Ibrahim"),[movie]);
+ assert.deepEqual(rank("Show me videos about Venus"),[]);
+ assert.deepEqual(cinemaQuery("Show me videos",cinemaQuery("Tell me about Prophet Musa")),{terms:["prophet","musa"],kind:undefined});
+ for(const words of ["Hey, show me pictures","What is Deep Watch?","Don't show me videos","Hey, open DeepWatch","I recorded a video"])assert.equal(cinemaCommand(words),null,words);
+ assert.equal(cinemaQuery("Show me videos about my private account"),null);
+});
