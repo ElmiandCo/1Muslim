@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties,type RefObject} from "react";
 import {cinemaCommand,cinemaPlayback,cinemaQuery,cinemaSummary,type CinemaQuery,type CinemaTitle} from "../lib/hudhud-cinema";
-import HudHudClipPlayer from "../components/HudHudClipPlayer";
+import HudHudClipPlayer,{type HudHudClipTransport} from "../components/HudHudClipPlayer";
 import PlayIcon from "../components/icons/PlayIcon";
 import {useCinemaSound} from "./useCinemaSound";
 import {playbackAccess,catalogDescription,posterFor,recommendations} from "./deepwatch-recommendations";
@@ -31,6 +31,7 @@ export function useHudHudCinema(options:Options){
  const [open,setOpen]=useState(false),[closing,setClosing]=useState(false);
  const [items,setItems]=useState<CinemaTitle[]>([]);
  const [offset,setOffset]=useState(0),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
+ const [player,setPlayer]=useState<HudHudClipTransport|null>(null);
  const [selected,setSelected]=useState<Selection|null>(null);
  const [paused,setPaused]=useState(false);
  const [detail,setDetail]=useState<{item:CinemaTitle;text:string}|null>(null);
@@ -220,7 +221,7 @@ export function useHudHudCinema(options:Options){
   <button type="button" className="hhCinemaOffer" onClick={enter}>
    <PlayIcon width="18" height="18"/>DeepWatch · {items.length} {items.length===1?"video":"videos"}
   </button>:null:
-  <section className="hhCinema" aria-label="DeepWatch recommendations" data-closing={closing}
+  <section className="hhCinema" data-no-page-swipe="" aria-label="DeepWatch recommendations" data-closing={closing}
    data-view={selected?"player":detail?"detail":"posters"} inert={closing||undefined}>
    <div className="hhCinemaBar">
     <span className="hhCinemaDock" data-cinema-dock={!closing&&(!detail||!dockAtPoster)}/>
@@ -276,13 +277,13 @@ export function useHudHudCinema(options:Options){
     </div>}
     {selected&&<div key={selected.item.videoId} className="hhCinemaScreen" style={selected.style} data-state={selected.state}>
      {(selected.state==="loading"||selected.state==="playing")&&
-      <HudHudClipPlayer active={!paused&&!closing} clip={cinemaPlayback(selected.item,!!selected.member)}
+      <HudHudClipPlayer onMediaPlayer={setPlayer} active={!paused&&!closing} clip={cinemaPlayback(selected.item,!!selected.member)}
        onComplete={completed=>{
         if(!completed)setSelected({...selected,state:"failed"});
         else if(!selected.member)setSelected({...selected,state:"ended"});
         else returnToPosters();
        }} cinema={{
-        toggle:()=>setPaused(value=>!value),onPause:()=>setPaused(true),
+        toggle:()=>setPaused(value=>!value),onPause:()=>setPaused(true),onPlay:()=>setPaused(false),
         onFrame:()=>{sound.play("player");setSelected({...selected,state:"playing"})},
         onFailed:()=>setSelected({...selected,state:"failed"})
        }}/>}
@@ -299,5 +300,5 @@ export function useHudHudCinema(options:Options){
     <button type="button" aria-label="Next recommendations" onClick={()=>move(1)}>›</button>
    </div>}
   </section>;
- return {open,closing,layer,command};
+ return {open,closing,layer,command,player};
 }

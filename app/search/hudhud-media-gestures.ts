@@ -1,0 +1,261 @@
+import type {Pane} from "./hudhud-pane-camera";
+
+type Point = {x:number; y:number};
+type Options = {
+ host:HTMLElement;
+ surface:HTMLElement;
+ onTransfer:(destination:Pane)=>void;
+ onActivity:()=>void;
+ onTap:()=>void;
+};
+
+const clamp = (n:number, min:number, max:number) => Math.max(min, Math.min(max, n));
+const distance = (a:Point, b:Point) => Math.hypot(a.x-b.x,a.y-b.y);
+const point = (event:Touch | PointerEvent) => ({x:event.clientX,y:event.clientY});
+const bearing = (a:Point, b:Point) => Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
+const center = (a:Point,b:Point) => ({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+const origin = {x:0,y:0};
+
+export const quarterTurn = (degrees:number) => Math.round(degrees/90)*90;
+// Use the shortest angular delta when a finger crosses the -180°/+180° seam.
+export const turnDelta = (from:number,to:number) => (to-from+540)%360-180;
+
+export function mediaFit(width:number, height:number, angle:number, zoom:number, offset:Point){
+ const radians = angle*Math.PI/180;
+ const c = Math.abs(Math.cos(radians)), s = Math.abs(Math.sin(radians));
+ const w = width*c+height*s, h = height*c+width*s;
+ const fit = w && h ? Math.min(width/w,height/h) : 1;
+ const scale = fit*zoom;
+ const maxX = Math.max(0,(w*scale-width)/2), maxY = Math.max(0,(h*scale-height)/2);
+ return {scale,x:clamp(offset.x,-maxX,maxX),y:clamp(offset.y,-maxY,maxY)};
+}
+
+export function dropPane(position:number, speed:number, midpoint:number):Pane{
+ // A quick flick carries the release point forward for up to 160 ms.
+ const travel = Math.abs(speed)>.45 ? clamp(speed,-3,3)*160 : 0;
+ return position+travel>=midpoint ? "bottom" : "top";
+}
+
+function mediaTarget(target:EventTarget|null,y:number){
+ if(!(target instanceof Element))return false;
+ if(target.closest(".hhMediaGrip"))return true;
+ if(target.closest(
+  "a,input,textarea,select,iframe,[role=slider],[contenteditable=true],button:not(.shcIdleInterestTap,.shcRequestedPhotoTap),"+
+  ".hhOrbHandle,.hhTransport,.hhMediaControls,.hhCinemaBar,.hhCinemaTransport,.hhCinemaDetail,.hhCinemaNotice,.hudStoryVideoActions,"+
+  ".shcQuranLanding,.hldQuranArt,.qcnRoot,.hldCompass,.shcCurrentGameControls,.hldMovieGrid,.hldMediaInfo"
+ ))return false;
+ if(target instanceof HTMLVideoElement && target.controls && y>target.getBoundingClientRect().bottom-56)return false;
+ return true;
+}
+
+/** One gesture owner per mounted visual pane. Touch events stay passive to
+ * page scrolling until a second finger, zoomed pan, or deliberate hold. */
+export function mountMediaGestures({host,surface,onTransfer,onActivity,onTap}:Options){
+ const controller = new AbortController();
+ const capture = {signal:controller.signal,capture:true,passive:false};
+ const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+ const landscape = matchMedia("(orientation: landscape)");
+ let zoom=1, angle=0, offset=origin;
+ let hold=0, suppressClickUntil=0, mouseId:number|null=null;
+ let finishingPinch=false;
+ let start=origin, last=origin, lastTime=0, speed=0, anchor=origin;
+ let mode:"idle"|"waiting"|"drag"|"pinch"|"pan"="idle";
+ let pinch:{span:number;zoom:number;bearing:number;center:Point}|null=null;
+ let animation:Animation|undefined;
+ let landing=0, activityAt=0;
+ surface.dataset.mediaGestures="true";
+
+ function render(){
+  const visual=surface.querySelector<HTMLElement>(".hudStoryVideoMount");
+  const frame=mediaFit(visual?.clientWidth||surface.clientWidth,visual?.clientHeight||surface.clientHeight,angle,zoom,offset);
+  offset={x:frame.x,y:frame.y};
+  surface.style.setProperty("--hh-media-x",frame.x+"px");
+  surface.style.setProperty("--hh-media-y",frame.y+"px");
+  surface.style.setProperty("--hh-media-angle",angle+"deg");
+  surface.style.setProperty("--hh-media-scale",String(frame.scale));
+  surface.dataset.mediaZoomed=String(zoom>1);
+ }
+ function settle(){
+  delete surface.dataset.mediaFraming;
+  angle=quarterTurn(angle);
+  if(zoom<1.04)zoom=1;
+  render();
+ }
+ const observer=new ResizeObserver(render);
+ observer.observe(surface);
+ function cancelHold(){window.clearTimeout(hold)}
+ function finishAnimation(){
+  cancelAnimationFrame(landing);
+  animation?.cancel();
+  delete surface.dataset.mediaDragging;
+  surface.style.removeProperty("translate");
+  surface.style.removeProperty("scale");
+ }
+ function dragTo(p:Point){
+  // Shrink about the contact point instead of jumping to the pane center.
+  const shiftX=p.x-start.x+anchor.x;
+  const shiftY=p.y-start.y+anchor.y;
+  surface.style.translate=shiftX+"px "+shiftY+"px";
+  surface.style.scale=".68";
+ }
+ // Avoid forcing a React render on every input sample during a drag.
+ function activity(){
+  const now=performance.now();
+  if(now-activityAt<180)return;
+  activityAt=now;
+  onActivity();
+ }
+ function begin(p:Point){
+  finishAnimation();
+  suppressClickUntil=0;
+  start=last=p;
+  speed=0;
+  mode="waiting";
+  onActivity();
+  hold=window.setTimeout(()=>{
+   if(mode!=="waiting")return;
+   mode="drag";
+   surface.dataset.mediaDragging="true";
+   lastTime=performance.now();
+   const rect=surface.getBoundingClientRect();
+   anchor={x:(start.x-rect.left-rect.width/2)*.32,y:(start.y-rect.top-rect.height/2)*.32};
+   dragTo(last);
+   if(!reduced.matches)animation=surface.animate([{scale:"1"},{scale:".68"}],{duration:140,easing:"ease-out"});
+  },380);
+ }
+ function move(p:Point){
+  if(mode==="waiting"&&distance(start,p)>8){
+   cancelHold();
+   mode=zoom>1?"pan":"idle";
+  }
+  if(mode==="drag"){
+   const now=performance.now(), axis=landscape.matches?"x":"y";
+   const dt=Math.max(8,now-lastTime);
+   speed=(p[axis]-last[axis])/dt;
+   lastTime=now;
+   dragTo(p);
+  }else if(mode==="pan"){
+   surface.dataset.mediaFraming="true";
+   offset={x:offset.x+p.x-last.x,y:offset.y+p.y-last.y};
+   render();
+  }else return;
+  last=p;
+  activity();
+ }
+ function drop(p:Point,cancel:boolean){
+  const rect=surface.getBoundingClientRect();
+  const bounds=host.getBoundingClientRect();
+  const wide=landscape.matches;
+  const midpoint=wide?bounds.left+bounds.width/2:bounds.top+bounds.height/2;
+  const axis=wide?"x":"y";
+  const velocity=performance.now()-lastTime<100?speed:0;
+  finishAnimation();
+  if(!cancel)onTransfer(dropPane(p[axis],velocity,midpoint));
+  if(reduced.matches)return;
+  // Measure after React swaps grid tracks, then animate the same node home.
+  surface.dataset.mediaDragging="true";
+  landing=requestAnimationFrame(()=>{
+   const end=surface.getBoundingClientRect();
+   const dx=rect.left+rect.width/2-end.left-end.width/2;
+   const dy=rect.top+rect.height/2-end.top-end.height/2;
+   animation=surface.animate([
+    {translate:dx+"px "+dy+"px",scale:String(rect.width/Math.max(1,end.width))},
+    {translate:"0px 0px",scale:"1"}
+   ],{duration:280,easing:"cubic-bezier(.2,.8,.2,1)"});
+   animation.onfinish=()=>{delete surface.dataset.mediaDragging};
+  });
+ }
+ function end(p:Point,cancel=false){
+  cancelHold();
+  if(mode==="drag")drop(p,cancel);
+  if(mode==="pinch"||mode==="pan")settle();
+  if(mode!=="waiting"&&mode!=="idle")suppressClickUntil=performance.now()+450;
+  pinch=null;mode="idle";mouseId=null;
+ }
+ function touch(event:TouchEvent){
+  // The final finger lifting after a twist must not finish a legacy slide swipe.
+  if(finishingPinch){
+   if(event.type==="touchstart"&&event.touches.length===1)finishingPinch=false;
+   else {
+    finishingPinch=event.touches.length>0;
+    if(event.cancelable)event.preventDefault();
+    event.stopPropagation();
+    return;
+   }
+  }
+  const [a,b]=Array.from(event.touches);
+  if(event.type==="touchstart"){
+   if(!a||!mediaTarget(a.target,a.clientY)||!surface.contains(a.target as Node))return;
+   if(!b){begin(point(a));return}
+   if(event.touches.length!==2||!surface.contains(b.target as Node)||!mediaTarget(b.target,b.clientY))return;
+   cancelHold();
+   finishAnimation();
+   const first=point(a),second=point(b);
+   pinch={span:Math.max(1,distance(first,second)),zoom,bearing:bearing(first,second),center:center(first,second)};
+   mode="pinch";
+   surface.dataset.mediaFraming="true";
+  }else if(mode==="idle")return;
+  if(event.type==="touchmove"){
+   if(pinch&&a&&b){
+    const first=point(a),second=point(b);
+    const direction=bearing(first,second), mid=center(first,second);
+    // Keep the content under the midpoint attached to both fingers.
+    const rect=surface.getBoundingClientRect();
+    const cx=rect.left+rect.width/2, cy=rect.top+rect.height/2;
+    const x=pinch.center.x-cx-offset.x, y=pinch.center.y-cy-offset.y;
+    const oldScale=mediaFit(rect.width,rect.height,angle,zoom,offset).scale;
+    const change=turnDelta(pinch.bearing,direction);
+    angle+=change;
+    pinch.bearing=direction;
+    zoom=clamp(pinch.zoom*distance(first,second)/pinch.span,1,5);
+    const ratio=mediaFit(rect.width,rect.height,angle,zoom,offset).scale/oldScale;
+    const c=ratio*Math.cos(change*Math.PI/180), s=ratio*Math.sin(change*Math.PI/180);
+    offset={x:mid.x-cx-(c*x-s*y),y:mid.y-cy-(s*x+c*y)};
+    pinch.center=mid;
+    render();
+    activity();
+   }else if(a)move(point(a));
+  }
+  if(mode==="pinch"||mode==="pan"||mode==="drag"){
+   if(event.cancelable)event.preventDefault();
+   event.stopPropagation();
+  }
+  if(event.type==="touchend"||event.type==="touchcancel"){
+   finishingPinch=mode==="pinch"&&event.touches.length>0;
+   end(event.changedTouches[0]?point(event.changedTouches[0]):last,event.type==="touchcancel");
+  }
+ }
+ for(const name of ["touchstart","touchmove","touchend","touchcancel"] as const)surface.addEventListener(name,touch,capture);
+ surface.addEventListener("pointerdown",e=>{
+  if(e.pointerType==="touch"||e.button!==0||!e.isPrimary||!mediaTarget(e.target,e.clientY))return;
+  mouseId=e.pointerId;
+  begin(point(e));
+ },capture);
+ window.addEventListener("pointermove",e=>{if(mouseId===e.pointerId)move(point(e))},capture);
+ for(const name of ["pointerup","pointercancel"] as const)window.addEventListener(name,e=>{
+  if(mouseId===e.pointerId)end(point(e),name==="pointercancel");
+ },capture);
+ surface.addEventListener("click",e=>{
+  if(!e.detail||!mediaTarget(e.target,e.clientY))return;
+  e.preventDefault();e.stopPropagation();
+  if(performance.now()>=suppressClickUntil)onTap();
+ },capture);
+ for(const name of ["dragstart","contextmenu"] as const)surface.addEventListener(name,e=>{
+  if(mode!=="idle"&&mediaTarget(e.target,e.clientY))e.preventDefault();
+ },capture);
+ window.addEventListener("blur",()=>end(last,true),{signal:controller.signal});
+ return {
+  reset(){end(last,true);zoom=1;angle=0;offset=origin;settle()},
+  rotate(){end(last,true);angle+=90;offset=origin;settle()},
+  dispose(){
+   controller.abort();
+   observer.disconnect();
+   cancelHold();
+   finishAnimation();
+   for(const name of ["x","y","angle","scale"])surface.style.removeProperty("--hh-media-"+name);
+   delete surface.dataset.mediaGestures;
+   delete surface.dataset.mediaZoomed;
+   delete surface.dataset.mediaFraming;
+  }
+ };
+}

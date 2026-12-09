@@ -18,7 +18,8 @@ type Profile={display_name:string|null;gender:string|null;avatar_gender:string|n
 type Message=HudHudMessage;
 const welcome:Message={id:0,role:"hudhud",text:"Assalamu alaikum! I'm HudHud. Ask me how to use 1Muslim, change your profile photo, find your Ashab, or share a verse."};
 export default function HudHudChatLauncher(){
- const pathname=usePathname()||"/";
+ const route=usePathname();
+ const pathname=route==="/" ? "/search" : route;
  const router=useRouter();
  // Keep the source location when opening full-screen HudHud from ANY
  // in-app entry (including plain Links and navigation shortcuts). SPA

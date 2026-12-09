@@ -1737,9 +1737,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
        stopAudio();
        setHomeStoryboard(previous=>previous?{...previous,sceneIndex,activeChar:-1,playing:false}:previous);
      }}
-     onPlayFrom={sceneIndex=>{
+     onPlayFrom={(sceneIndex,preserveSound)=>{
        if(!homeImageReply.current)return;
-       voiceOnRef.current=true;setHudHudVoiceEnabled(true);setVoiceOn(true);soundIntroGate.current=false;
+       if(!preserveSound){
+        voiceOnRef.current=true;setHudHudVoiceEnabled(true);setVoiceOn(true);soundIntroGate.current=false;
+       }
        const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));player.prime();
        playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index,sceneIndex);
      }}

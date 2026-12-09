@@ -1,0 +1,70 @@
+@layer homePanes {
+ /* The same grid items keep their audio, iframe, focus and caption clocks. */
+ .hhPanes[data-media-pane=bottom] > :is(.shcStableRoot,.hhCinema,.hhCinemaOffer){
+  grid-area:3/1/4/2!important;
+ }
+ .hhPanes[data-media-pane=bottom] > :is(.shcRestoredCommandDock,.hhCaptionSky,.hvrRoot,.hhLivingQuery){
+  grid-area:1/1/2/2!important;
+ }
+ @media (orientation:landscape){
+  .hhPanes[data-media-pane=bottom] > :is(.shcStableRoot,.hhCinema,.hhCinemaOffer){
+   grid-area:1/3/2/4!important;
+  }
+ }
+ .hhPanes[data-media-pane=bottom][data-focus-pane=top]{--split:calc(43px + var(--prices)/2)}
+ .hhPanes[data-media-pane=bottom][data-focus-pane=bottom]{--split:calc(100% - 43px - var(--prices)/2)}
+ .hhPanes[data-focus-pane=bottom]>.hhMediaControls{visibility:hidden}
+ .hhPanes[data-media-pane=bottom]>.hhTransport{
+  grid-area:3/1/4/2;
+ }
+ @media (orientation:landscape){
+  .hhPanes[data-media-pane=bottom]>.hhTransport{grid-area:1/3/2/4}
+ }
+ .hhPanes[data-media-pane]>.hhTransport{width:max-content}
+ .hhPanes[data-media-pane=top]>.hhTransport{grid-area:1/1/2/2}
+ .hhPanes>[data-media-gestures]{
+  touch-action:pan-y;
+  -webkit-touch-callout:none;
+  user-select:none;
+  -webkit-user-select:none;
+ }
+ .hhPanes>[data-media-gestures] img{-webkit-user-drag:none}
+ .hhPanes>[data-media-dragging=true]{
+  z-index:11!important;
+  cursor:grabbing;
+  box-shadow:0 12px 36px #09132e40;
+ }
+ .hhPanes:has(>[data-media-dragging=true])>:is(.hhMediaControls,.hhTransport){visibility:hidden}
+ .hhPanes>[data-media-zoomed=true],
+ .hhPanes>[data-media-zoomed=true] :is(.hldMedia,.shcPhotoEntrance,.hhMediaGrip){touch-action:none!important}
+
+ /* Frame the decoded visual only. Provider controls, credits, captions,
+    the orb and the seek bar keep their normal size and orientation. */
+ .hhPanes>[data-media-gestures] :is(.shcPhotoFloat>img,.shcIdleMotionBackdrop,.hldPhotoCrossfade,
+  .hldGeneratedArtwork,.hldVideo>img,.hldVideo>video,.hudStoryVideoMount){
+  transform-origin:center!important;
+  transform:translate3d(var(--hh-media-x,0px),var(--hh-media-y,0px),0)
+   rotate(var(--hh-media-angle,0deg)) scale(var(--hh-media-scale,1))!important;
+  transition:transform .24s ease,opacity .2s ease!important;
+ }
+ .hhPanes>[data-media-framing=true] :is(.shcPhotoFloat>img,.shcIdleMotionBackdrop,.hldPhotoCrossfade,
+  .hldGeneratedArtwork,.hldVideo>img,.hldVideo>video,.hudStoryVideoMount){transition:none!important}
+ .hhPanes[data-media-pane] :is(.hhCinemaTransport,.hudStoryVideoActions)>button:first-child,
+ .hhPanes[data-media-pane] :is(.hudStoryVideoTimeline,.hldCanvasResume,.hldSlideReplay){display:none!important}
+ .hhMediaGrip{position:absolute;inset:12% 5% 22%;touch-action:pan-y;cursor:grab}
+ .hhPanes .hhCinemaPlayer .hhMediaGrip{bottom:max(50px,22%)}
+ .hhPanes[data-media-pane] .hhCinemaTransport,.hhPanes[data-media-pane] .hudStoryVideoActions{
+  position:relative;z-index:2;
+ }
+ .hhPanes[data-media-pane] .hhCinemaOffer{align-self:start;margin-top:50px}
+ @media (prefers-reduced-motion:no-preference) and (update:fast){
+  .hhPanes[data-media-pane=bottom]>:is(.shcRestoredCommandDock,.hhCaptionSky){animation:hhWordsUp .28s ease-out}
+  .hhPanes[data-media-pane=top]>:is(.shcRestoredCommandDock,.hhCaptionSky){animation:hhWordsDown .28s ease-out}
+  @keyframes hhWordsUp{from{opacity:.35;translate:0 12px}}
+  @keyframes hhWordsDown{from{opacity:.35;translate:0 -12px}}
+ }
+ @media (prefers-reduced-motion:reduce),(update:slow){
+  .hhPanes>[data-media-gestures] :is(.shcPhotoFloat>img,.shcIdleMotionBackdrop,.hldPhotoCrossfade,
+   .hldGeneratedArtwork,.hldVideo>img,.hldVideo>video,.hudStoryVideoMount){transition:none!important}
+ }
+}

@@ -69,9 +69,10 @@ export function bindHudHudFlight(layer:HTMLElement){
    blocked.push({left:top.left+dx,right:top.right-dx,top:top.top+dy,bottom:top.bottom-dy});
   }
   // The gap is traversable but must never be a resting place.
-  const wide=bottom.left>=top.right-1;
-  blocked.push(wide?{left:top.right,right:bottom.left,top:0,bottom:h}:
-   {top:top.bottom,bottom:bottom.top,left:0,right:w});
+  const [first,last]=root.dataset.mediaPane==="bottom"?[bottom,top]:[top,bottom];
+  const wide=last.left>=first.right-1;
+  blocked.push(wide?{left:first.right,right:last.left,top:0,bottom:h}:
+   {top:first.bottom,bottom:last.top,left:0,right:w});
   const vp=window.visualViewport;
   const x=(vp?.offsetLeft??0)-b.left,y=(vp?.offsetTop??0)-b.top;
   let visible={left:Math.max(0,x),right:Math.min(w,x+(vp?.width??innerWidth)),

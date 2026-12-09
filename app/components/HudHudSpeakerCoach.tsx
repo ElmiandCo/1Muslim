@@ -13,7 +13,7 @@ export default function HudHudSpeakerCoach(){
  const [spot,setSpot]=useState<Spot|null>(null);
  useEffect(()=>{
   setSpot(null);
-  if(pathname!=="/search"||document.hidden||
+  if((pathname!=="/"&&pathname!=="/search")||document.hidden||
    window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
   const storageKey="1muslim:hudhud:speaker-tour:v1";
   try{if(sessionStorage.getItem(storageKey)==="1")return}catch{}

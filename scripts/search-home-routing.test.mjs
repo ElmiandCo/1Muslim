@@ -10,6 +10,8 @@ import "./home-hudhud-access-gate.test.mjs";
 import "./hudhud-exact-photo-first.test.mjs";
 import "./hudhud-deepwatch-clips.test.mjs";
 import "./hudhud-cinema.test.mjs";
+import "./hudhud-media-gestures.test.mjs";
+import "./hudhud-media-scrub.test.mjs";
 import {passwordWarning} from "../app/lib/auth-password-policy.ts";
 import {hasShahada,SHAHADA_ARABIC,SHAHADA_ENGLISH} from "../app/lib/shahada-recognition.ts";
 import {signAdminGate,validAdminGate} from "../lib/admin-security-gate.ts";
@@ -19,7 +21,15 @@ const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8"
 test("signed-in and anonymous visitors enter the same Search Home immediately",()=>{
   const root=read("app/page.tsx");
   const proxy=read("utils/supabase/proxy.ts");
-  assert.match(root,/redirect\("\/search"\)/);
+  assert.match(root,/import SearchHub from "\.\/search\/page"/);
+  assert.match(root,/<SearchLayout><SearchHub \/><\/SearchLayout>/);
+  assert.doesNotMatch(root,/redirect\(/);
+  assert.match(proxy,/pathname === "\/"/);
+  const layout=read("app/layout.tsx");
+  assert.doesNotMatch(layout,/<ImmersiveVideoEntry|<HudHudDimensionDust/);
+  for(const component of ["HudHudChatLauncher","SiteChromeTheme"]){
+    assert.match(read("app/components/"+component+".tsx"),/route==="\/" \? "\/search" : route/);
+  }
   assert.doesNotMatch(root,/GuestWelcomeHome|createClient|router\.replace|oneWhiteWelcomeLoading/);
   assert.match(proxy,/pathname === "\/search"/);
   assert.match(proxy,/if \(!guestAllowed\)/);

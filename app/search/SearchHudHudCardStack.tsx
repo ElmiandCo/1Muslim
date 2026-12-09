@@ -1,5 +1,7 @@
 "use client";
 import {historicalImageEvidence,historicalTopic,homeFrameKey} from "../lib/hudhud-home-media";
+import HudHudDualMedia from "./HudHudDualMedia";
+import type {HudHudClipTransport} from "../components/HudHudClipPlayer";
 import {useHudHudCinema} from "./useHudHudCinema";
 import HudHudLivingQuery from "./HudHudLivingQuery";
 import "./hudhud-living.css";
@@ -171,7 +173,7 @@ type Props={
   readerSession?:string;
   enableWelcome?:()=>void;
   stopWelcome?:()=>void;
-  onPlayFrom?:(index:number)=>void;
+  onPlayFrom?:(index:number,preserveSound?:boolean)=>void;
   onSelectSlide?:(index:number)=>void;
   onReset?:()=>void;
   /** Immediately silence narration when the movie Reset button is pressed. */
@@ -936,6 +938,7 @@ export default function SearchHudHudCardStack({
  const dockedCommand=editorial&&!allowCardDrag;
  const dual=dockedCommand&&gamePhase==="off";
  const panes=useHomePanes(dual,freeLimitReached,requestedVerseKey||question+"|"+sceneIndex);
+ const [sourcePlayer,setSourcePlayer]=useState<HudHudClipTransport|null>(null);
  const cinema=useHudHudCinema({
   host:panes.root,session:readerSession,question,enabled:dual&&!freeLimitReached&&!requestedVerseKey&&
    !directionMode&&!quranAnalytics&&!preparing&&!resetFading,answered:hasReply&&!privateConversation,
@@ -1563,6 +1566,8 @@ export default function SearchHudHudCardStack({
  useLayoutEffect(()=>{trail.current={owner:line,scene:sceneIndex,lines:phrases}});
  const floatSpeech=canFloat&&(phrases.size>0||spokenWordProgress>0);
  const captionBox=useCaptionRows(floatSpeech?Array.from(phrases.keys()).join("|"):"");
+ const activePlayer=cinema.open?cinema.player:sourcePlayer;
+ const videoOwnsAudio=cinema.open||!!sourcePlayer;
  const voiceCard=(
  <div key="tier-copy" className="shcVoiceEntrance" style={allowCardDrag?drag.style("text"):undefined} data-card-dragged={allowCardDrag&&drag.moved("text")?"true":"false"} data-card-dragging={drag.dragging==="text"?"true":"false"} data-card-landing={drag.landing.text||"none"} onPointerDownCapture={allowCardDrag?()=>drag.setFront("text"):undefined}>
     <div className="shcVoiceFloat" data-mic-bounce={micBounce?"true":"false"} data-tap-to-speak={onCommandCenterTap||onMessengerMicrophone?"true":"false"}
@@ -1577,6 +1582,7 @@ export default function SearchHudHudCardStack({
       // Individual buttons, fields, links, shelf and handle still own clicks.
       if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true],.shcSpeechHistory,.shcSpeechShelf,.shcCommandResizeHandle"))return;
       event.stopPropagation();
+      if(videoOwnsAudio)return;
       if(canToggleNarration){onPause?.();return}
       togglePanelMicrophone(true);
      }}
@@ -1584,6 +1590,7 @@ export default function SearchHudHudCardStack({
       if(!(onMessengerMicrophone||onCommandCenterTap||canToggleNarration)||event.target!==event.currentTarget)return;
       if(event.key==="Enter"||event.key===" "){
        event.preventDefault();event.stopPropagation();
+       if(videoOwnsAudio)return;
        if(canToggleNarration)onPause?.();else togglePanelMicrophone(true);
       }
      }}>
@@ -1595,7 +1602,7 @@ export default function SearchHudHudCardStack({
         aria-label={recitation.playing?"Pause recitation":"Play recitation"}
         title={recitation.playing?"Pause":"Play"}
         onClick={event=>{event.stopPropagation();playQuranVerse()}}>{recitation.playing?"Ⅱ":"▶"}</button>:
-       hasReply&&onPause&&onPlayFrom&&<button type="button" className="shcNarrationControl"
+       hasReply&&!videoOwnsAudio&&onPause&&onPlayFrom&&<button type="button" className="shcNarrationControl"
         aria-label={playbackPaused?"Resume HudHud speaking":storyboard?.playing?"Pause HudHud speaking":"Play HudHud from this passage"}
         title={playbackPaused?"Resume":storyboard?.playing?"Pause":"Play"}
         onClick={event=>{event.stopPropagation();if(storyboard?.playing||playbackPaused)onPause();else onPlayFrom(storyboard?.sceneIndex??0)}}>
@@ -1824,11 +1831,17 @@ export default function SearchHudHudCardStack({
  };
  useLayoutEffect(()=>{
   panes.lowerTap.current=()=>{
-   if(!listening&&!preparing&&!freeLimitReached)toggleTransportMic();
+   if(!videoOwnsAudio&&!listening&&!preparing&&!freeLimitReached)toggleTransportMic();
   };
   return()=>{panes.lowerTap.current=null};
  });
  const suspended=cinema.open||orb.mode==="listening"&&techOrbVisible;
+ const interactiveMedia=dual&&!freeLimitReached&&!requestedVerseKey&&!directionMode&&!quranAnalytics&&
+  !prophetVisual&&!privateConversation&&!resetFading&&!preparing&&!heldColorCue&&
+  (cinema.open?!!cinema.player&&!cinema.closing:!suspended&&galleryPage===0&&
+   (presentationVisible&&!!(storyboard||imageUrl||sourcePlayer)||idleMotionActive&&!!imageUrl));
+ const slideCount=storyboard&&presentationVisible?scenes.length:0;
+ const slideProgress=scene?.narration.length?Math.min(.999,activeChar/scene.narration.length):0;
  // The fixed hero and narration overlay can show different DOM nodes.
  // Only their actual decoded, visible, credited frame may answer a follow-up.
  const visibleSources=JSON.stringify([...(hasReply?sourceImages:[]),
@@ -2038,7 +2051,7 @@ export default function SearchHudHudCardStack({
    aria-hidden={!presentationVisible}>
    <HudHudLayeredPresentation line={line} question={question} key={readerSession} suspended={suspended} privateConversation={privateConversation} storyboard={storyboard} motionEnabled={motionAllowed&&presentationVisible} onSpeakerToggle={onSpeakerToggle||editorial?togglePhotoSpeaker:undefined} speakerOn={speakerOn} closingIllustration={closingIllustration} cardDrag={drag} allowCardDrag={allowCardDrag}
     speaking={speaking} listening={listening} playbackPaused={playbackPaused}
-    gridViewRequest={gridViewRequest}
+    onMediaPlayer={dual?setSourcePlayer:undefined} gridViewRequest={gridViewRequest}
     fallbackPhoto={photoUrl?{src:photoUrl,title:currentPhoto?.title||"Related photograph",source:currentPhoto?.source}:null}
     onPause={onPause} onSelectSlide={onSelectSlide} onReset={requestPresentationReset}
     onPlayFrom={index=>{setMembershipChoice({line,open:false});onPlayFrom?.(index)}}
@@ -2097,8 +2110,15 @@ export default function SearchHudHudCardStack({
  {dual&&techOrbVisible&&!hasReply&&!heldColorCue&&!preparing&&!liveTranscript.trim()&&!suspended&&
   <HudHudWelcomeCue enable={enableWelcome} stop={stopWelcome} active={welcomeActive}
     spoken={welcomeText.slice(0,welcomeChars)}/>}
+ {interactiveMedia&&<HudHudDualMedia key={readerSession} host={panes.root}
+   cinema={cinema.open} player={activePlayer} count={slideCount}
+   index={Math.max(0,sceneIndex)} progress={slideProgress} playing={playing} paused={playbackPaused}
+   previewAt={index=>safeGalleryUrl(scenePhotos[index]?.imageUrl)||null}
+   select={onSelectSlide} playFrom={onPlayFrom} togglePause={onPause}
+   reveal={panes.reveal} tapPhoto={togglePhotoSpeaker} resetCamera={()=>panes.camera.current?.setZoom("top",1)}
+   interact={()=>{autoReturnInteracted.current=true;lastIdleInteraction.current=Date.now();panes.camera.current?.cancelLowerTap()}}/>}
  {dual&&!cinema.open&&<HudHudPaneControls host={panes.root} visible={suspended?null:panes.visible} reveal={panes.reveal}
-   listening={listening} mic={toggleTransportMic} playing={playing}
+   compact={interactiveMedia} listening={listening} mic={toggleTransportMic} playing={playing}
    play={verseLookupKey?(reader.playing?reader.pause:queryVerseVisible?(recitation.playing?playQuranVerse:reader.frame?.narration.phase==="paused"?reader.play:playQuranVerse):undefined):hasReply?(canToggleNarration?onPause:()=>onPlayFrom?.(Math.max(0,sceneIndex))):undefined}
    previous={verseLookupKey?(priorVerse?()=>selectQuranVerse(priorVerse):undefined):
     quranAnalytics?()=>chartStep.current?.(-1):sceneIndex>0?()=>onSelectSlide?.(sceneIndex-1):undefined}
