@@ -1,5 +1,6 @@
 "use client";
 
+import {homeAskPayload,type HomeTurn} from "../lib/hudhud-home-conversation";
 import {useEffect,useImperativeHandle,useLayoutEffect,useRef,useState,type Ref} from "react";
 import HudHudFocusStage,{type HudHudLine,type HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import {getHudHudTopWebResult} from "../lib/hudhud-top-web";
@@ -10,7 +11,7 @@ import {hudHudResponseLanguage} from "../lib/hudhud-language-preference";
 import {hudHudExplanationPrompt} from "../lib/hudhud-explanation-voice-policy";
 import {isHudHudFreeLimitError,HUDHUD_UNLOCKED_MESSAGE} from "../lib/hudhud-limit-upgrade.mjs";
 
-export type ProfileSearchRequest={token:number;query:string;mode:"search"|"hudhud"|"chat"|"profile-avatar";voiceContext?:string};
+export type ProfileSearchRequest={token:number;query:string;mode:"search"|"hudhud"|"chat"|"profile-avatar";voiceContext?:string;turn?:HomeTurn};
 type HudHudPayload=HudHudAnswerMoment&{reply?:string;presentation?:HudHudLine["presentation"];verses?:HudHudLine["verses"];images?:HudHudLine["images"];matches?:HudHudLine["matches"];error?:string;code?:string;remaining?:number|null;limitReached?:boolean;unlocked?:boolean};
 type HudHudAccessState={freeLimitReached:boolean};
 
@@ -31,12 +32,15 @@ export default function ProfileImmersiveStage({request,prepareVoice,onReply,onEr
   const voiceMessage=request.voiceContext?.trim().slice(0,1800)||q;
   const previous=historyRef.current.slice(-6).map(line=>({role:line.role,content:line.content}));
   return fetch("/api/discover/ask",{method:"POST",headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({query:q.slice(0,90),message:voiceMessage,history:previous,responseLanguage:hudHudResponseLanguage()}),
+   body:JSON.stringify(request.turn?homeAskPayload(request.turn,q,hudHudResponseLanguage()):
+    {query:q.slice(0,90),message:voiceMessage,history:previous,responseLanguage:hudHudResponseLanguage()}),
    signal:controller.signal,cache:"no-store"});
  }
+ const inFlight=useRef<AbortController|null>(null);
  const pending=useRef<{request:ProfileSearchRequest;controller:AbortController;response:Promise<Response>}|null>(null);
  useImperativeHandle(prepareVoice,()=>next=>{
   if(pending.current?.request===next)return;
+  inFlight.current?.abort();
   pending.current?.controller.abort();pending.current=null;
   if(next?.mode!=="hudhud"||!next.voiceContext?.trim()||!next.query.trim())return;
   const controller=new AbortController(),response=ask(next,controller);
@@ -45,10 +49,15 @@ export default function ProfileImmersiveStage({request,prepareVoice,onReply,onEr
  },[]);
  useLayoutEffect(()=>()=>{pending.current?.controller.abort();pending.current=null},[]);
  useEffect(()=>{
-  if(!request?.query.trim())return;
+  if(!request?.query.trim()){
+   historyRef.current=[];setLines([]);setBusy(false);setError("");return;
+  }
   const early=pending.current?.request===request?pending.current:null;
   if(early)pending.current=null;
   const controller=early?.controller??new AbortController();
+  inFlight.current=controller;
+  // Home owns the conversation. This disclosure only needs the current response.
+  if(request.turn){historyRef.current=[];setLines([])}
   const q=request.query.trim().slice(0,900);
   // The visible search pill is concise; HudHud receives the full voice turn.
   // Never send private raw speech to web/image providers as their query.

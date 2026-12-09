@@ -46,7 +46,7 @@ test("guest and member Explore mask old photos immediately and skip prophet imag
  assert.match(rails,/if\(prophetQuery\)\{setSearchedPhotos\(\[\]\);return\}/);
  assert.match(rails,/const photos=useMemo\(\(\)=>prophetQuery\?\[\]:/);
  assert.match(rails,/\{!prophetQuery&&deepWatchCard\}/);
- assert.match(source("app/search/SearchGuestLanding.tsx"),/SearchFeatureRails layout="editorial" query=\{question\}/);
+ assert.match(source("app/search/SearchGuestLanding.tsx"),/SearchFeatureRails layout="editorial" query=\{publicTopic\}/);
  assert.match(source("app/search/SearchMemberHome.tsx"),/SearchFeatureRails layout="editorial" query=\{request\?\.mode==="chat"\?"":request\?\.query\|\|""\}/);
  const results=source("app/search/SearchHomeTopResults.tsx");
  assert.match(results,/const prophetQuery=Boolean\(hudHudProphetVisual\(query\)\)/);

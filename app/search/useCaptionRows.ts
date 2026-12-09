@@ -36,3 +36,52 @@ export function useCaptionRows(revision:string){
  },[revision]);
  return ref;
 }
+
+/** Bottom-aligned speech rows reserve every word from the first boundary.
+ * Measure only at phrase boundaries. Move the whole stack by the same offset
+ * so wrapped lines can't collide, even when a new phrase interrupts a rise. */
+export function useNarrationRows(revision:string,paused:boolean){
+ const ref=useRef<HTMLDivElement>(null);
+ const previous=useRef(new Map<HTMLElement,number>());
+ const motion=useRef<Animation[]>([]);
+ useLayoutEffect(()=>{
+  const preference=window.matchMedia("(prefers-reduced-motion: reduce), (update: slow)");
+  const cancel=()=>{
+   for(const animation of motion.current)animation.cancel();
+   motion.current=[];
+  };
+  const changed=()=>{if(preference.matches)cancel()};
+  preference.addEventListener("change",changed);
+  return()=>{preference.removeEventListener("change",changed);cancel()};
+ },[]);
+ useLayoutEffect(()=>{
+  const host=ref.current;
+  const rows=host?Array.from(host.children) as HTMLElement[]:[];
+  const old=previous.current;
+  const anchor=rows.find(row=>old.has(row));
+  const next=new Map<HTMLElement,number>();
+  if(host&&rows.length){
+   const bottom=host.clientHeight;
+   for(const row of rows)next.set(row,bottom-row.offsetTop);
+  }
+  previous.current=next;
+  // An interrupted animation still contributes to the visible position.
+  const shift=anchor&&motion.current.length?getComputedStyle(anchor).translate.split(" ")[1]:"";
+  const remaining=parseFloat(shift)||0;
+  const distance=anchor?next.get(anchor)!-old.get(anchor)!+remaining:0;
+  for(const animation of motion.current)animation.cancel();
+  motion.current=[];
+  if(distance<1||!anchor?.animate||window.matchMedia("(prefers-reduced-motion: reduce), (update: slow)").matches)return;
+  motion.current=rows.map(row=>row.animate(
+   [{translate:"0 "+distance+"px"},{translate:"0 0"}],
+   {duration:390,easing:"cubic-bezier(.2,.72,.25,1)"}
+  ));
+ },[revision]);
+ useLayoutEffect(()=>{
+  for(const animation of motion.current){
+   if(paused&&animation.playState==="running")animation.pause();
+   else if(!paused&&animation.playState==="paused")animation.play();
+  }
+ },[revision,paused]);
+ return ref;
+}

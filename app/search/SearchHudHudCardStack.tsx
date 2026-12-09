@@ -34,7 +34,7 @@ import {hudHudTwoWordCaption} from "../lib/hudhud-visual-confirmation";
 import {hudHudCinematicSpeech} from "../lib/hudhud-cinematic-speech.mjs";
 import {hudHudMessengerCaptionWords} from "../lib/hudhud-messenger-caption-trail";
 import {hudHudMessengerSpokenLines} from "../lib/hudhud-messenger-spoken-lines.mjs";
-import {useCaptionRows} from "./useCaptionRows";
+import {useNarrationRows} from "./useCaptionRows";
 import HudHudSpokenLine from "./HudHudSpokenLine";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import HudHudMessengerComposer from "./HudHudMessengerComposer";
@@ -45,7 +45,7 @@ import HudHudInCardGame from "./HudHudInCardGame";
 import {hudHudAdmitGame,type HudHudGameAccess} from "../lib/hudhud-game-session";
 import HudHudGameControls from "../components/HudHudGameControls";
 import {HUDHUD_GAME_OPEN_EVENT,isHudHudGameLaunchRequest} from "../lib/hudhud-game-intent";
-import {hudHudSpeechReviewNext,type HudHudSpeechEntry,hudHudSpeechPauseLabel,hudHudUnexpiredTopWords} from "../lib/hudhud-command-speech-review";
+import {type HudHudSpeechEntry,hudHudSpeechPauseLabel,hudHudUnexpiredTopWords} from "../lib/hudhud-command-speech-review";
 import {hudHudQuietNudgeAt,hudHudQuietNudgeText,type HudHudQuietNudge} from "../lib/hudhud-quiet-command-nudge";
 import {hudHudLiveWords} from "../lib/hudhud-live-words";
 import {hudHudGuestSecondWaitParts} from "../lib/hudhud-guest-voice-caption";
@@ -169,6 +169,7 @@ type Props={
   liveSecondWait?:boolean;
   /** Latest completed voice request (in memory for this visit only). */
   heardText?:string;
+  speechHistory?:readonly HudHudSpeechEntry[];
   actionQuery?:string;
   rawSpeech?:string;
   playbackPaused?:boolean;
@@ -248,7 +249,7 @@ function sceneIllustration(text:string){
  * The idle Home must never force a default verse or start speech/recording.
  */
 export default function SearchHudHudCardStack({
- line=null,shopSubject="",errorMessage="",freeLimitReached=false,voicePending=false,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",visualConfirmation="",visualConfirmationChar=-1,liveSecondWait=false,heardText="",actionQuery="",rawSpeech="",playbackPaused=false,
+ line=null,shopSubject="",errorMessage="",freeLimitReached=false,voicePending=false,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",visualConfirmation="",visualConfirmationChar=-1,liveSecondWait=false,heardText="",speechHistory=[],actionQuery="",rawSpeech="",playbackPaused=false,
  introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,stopWelcome,startWelcome,deferWelcome,settledVoice="",onOrbListen,onMicOff,readerVoice,readerSession="",onPause,acceptContinuation,onPlayFrom,onSelectSlide,onReset,onStopForReset,onColorSelected,onDescribeMedia,onIdlePhotoQuery,fusionPort,onCommandCenterTap,onMessengerSend,onMessengerMicrophone,onSpeakerToggle,speakerOn=true,quranAnalytics=false,quranAnalyticsUserId=null,quranAnalyticsExpanded=false,onQuranAnalyticsExpandedChange
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
@@ -403,6 +404,9 @@ export default function SearchHudHudCardStack({
  // The chapter and both playback controls belong to this one Home session.
  // New requests receive fresh tokens even when the same ayah is requested twice.
  const presentationSession=readerSession||storyboard?.sessionId||question;
+ // One dock follows the active physical pane. The movie editor keeps its
+ // own controls, audio callbacks, slide cursor and one-second visibility.
+ const [editorHost,setEditorHost]=useState<HTMLDivElement|null>(null);
  const [creditHost,setCreditHost]=useState<HTMLDivElement|null>(null);
  const creditHistory=useMemo(creditBook,[presentationSession,hasReply]);
  const readerIdentity=readerSession+"|"+(requestedVerseKey||"");
@@ -564,10 +568,7 @@ export default function SearchHudHudCardStack({
  const idleDeckExhausted=useRef(false);
  const [idleHistoryReady,setIdleHistoryReady]=useState(false);
  const touchStart=useRef<{x:number;y:number}|null>(null);
- const [speechEcho,setSpeechEcho]=useState("");
- const [speechHistory,setSpeechHistory]=useState<HudHudSpeechEntry[]>([]);
  const topWordFirstSeen=useRef<Map<string,number>>(new Map());
- const [topWordPulse,setTopWordPulse]=useState(0);
  const [liveTopWords,setLiveTopWords]=useState<ReturnType<typeof hudHudMessengerCaptionWords>>([]);
  const [gridViewRequest,setGridViewRequest]=useState(0);
  const captionLineBirths=useRef<Map<string,number>>(new Map());
@@ -578,32 +579,13 @@ export default function SearchHudHudCardStack({
  // CSS animation is also paused, so a long photo tap never ages out captions.
  const captionPauseClock=useRef({pausedAt:0,totalPaused:0});
  const speechReviewGesture=useRef<{x:number;y:number}|null>(null);
- const [speechEchoVisible,setSpeechEchoVisible]=useState(false);
  // Temporary mic-state handoffs do not change the true user-inactivity clock.
  const quietSince=useRef<number|null>(null);
  const micListeningNow=useRef(listening);
  micListeningNow.current=listening;
  const [quietNudge,setQuietNudge]=useState<HudHudQuietNudge>("none");
  const [quietEpoch,setQuietEpoch]=useState(0);
- const speechEchoTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
- // Exact recognized words now appear INSIDE the existing Command Center.
- // Keep the prior brief 5-second post-dictation hold, with no extra field,
- // transcript persistence, second microphone or additional AI request.
- useEffect(()=>{
-  if(speechEchoTimer.current!==null)clearTimeout(speechEchoTimer.current);
-  const partial=liveTranscript.trim();
-  const finished=heardText.trim();
-  if(partial){setSpeechEcho(partial);setSpeechEchoVisible(true);return}
-  if(finished){
-   setSpeechEcho(finished);setSpeechEchoVisible(true);
-   speechEchoTimer.current=setTimeout(()=>setSpeechEchoVisible(false),5000);
-   return;
-  }
-  setSpeechEchoVisible(false);
- },[liveTranscript,heardText]);
- useEffect(()=>()=>{if(speechEchoTimer.current!==null)clearTimeout(speechEchoTimer.current)},[]);
- // The real image provider runs concurrently with live "show me photos of"
- // speech, before the search is submitted or the caption clears.
+ // Only confirmed public topics can trigger media retrieval.
  const voiceLabel=actTopic(settledVoice);
  const fastPhoto=useHudHudLiveVoicePhotos({
   liveTranscript:"",question,
@@ -1289,9 +1271,6 @@ export default function SearchHudHudCardStack({
  // displaces the welcome text while recording; it is never submitted until
  // the existing speech recognizer decides the question is complete.
  const interimWords=liveTranscript.trim();
- // Live ASR owns the large cinematic Command Center immediately.
- // The lower chat shelf stays collapsed, retaining only completed utterances.
- const retainedUserWords=heardText.trim();
  // Silent mic reconnection is NOT a spoken user turn. The old synthetic
  // "Listening..." bubble blinked whenever Web Speech restarted.
  const showInlineVoice=Boolean(interimWords);
@@ -1300,31 +1279,26 @@ export default function SearchHudHudCardStack({
  // The LIVE view contains only the latest one or two lines. The complete
  // recognized phrase stays in a bounded, in-memory transcript below the fold.
  const userWordTrail=useMemo(()=>hudHudMessengerCaptionWords(inlineVoiceText,9),[inlineVoiceText]);
- // The current top speech is disposable; the lower conversation review is not.
- // This timer never holds up recognition, search, image lookup or TTS.
- useEffect(()=>{
-  if(!showInlineVoice){
-   topWordFirstSeen.current.clear();
-   setLiveTopWords([]);
+ // Fade only words that were on screen immediately before the recognizer
+ // handed off. A drawer entry, pane change or playback pause cannot restore them.
+ const [liveSpeechFresh,setLiveSpeechFresh]=useState(true);
+ useLayoutEffect(()=>{
+  if(!liveSpeechFresh||!interimWords&&window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+   topWordFirstSeen.current.clear();setLiveTopWords([]);return;
+  }
+  if(interimWords){
+   const now=Date.now();
+   setLiveTopWords(hudHudUnexpiredTopWords(userWordTrail,topWordFirstSeen.current,now));
    return;
   }
-  const now=Date.now();
-  const recent=hudHudUnexpiredTopWords(userWordTrail,topWordFirstSeen.current,now);
-  // Never time out the words while the person is STILL speaking. The
-  // post-speech five-second fade remains unchanged for the finished turn.
-  if(interimWords){setLiveTopWords(userWordTrail);return}
-  const visible=recent;
-  setLiveTopWords(visible);
-  if(!visible.length)return;
-  const due=Math.min(...visible.map(word=>(topWordFirstSeen.current.get(word.key)??now)+5000));
-  const timer=window.setTimeout(()=>setTopWordPulse(p=>p+1),Math.max(16,due-now+15));
+  topWordFirstSeen.current.clear();
+  const timer=window.setTimeout(()=>setLiveTopWords([]),180);
   return()=>window.clearTimeout(timer);
- },[showInlineVoice,interimWords,userWordTrail,topWordPulse]);
+ },[interimWords,userWordTrail,liveSpeechFresh]);
  // Display the first ASR update immediately, before any post-paint effect.
  const displayedUserWords=interimWords?userWordTrail:liveTopWords;
  const liveUserWordsText=displayedUserWords.map(word=>word.text).join(" ");
  // Preserve the iPhone stale-caption watchdog without delaying FIRST speech.
- const [liveSpeechFresh,setLiveSpeechFresh]=useState(true);
  useEffect(()=>{
   if(!interimWords){setLiveSpeechFresh(true);return}
   setLiveSpeechFresh(true);
@@ -1332,20 +1306,12 @@ export default function SearchHudHudCardStack({
   return()=>window.clearTimeout(watchdog);
  },[interimWords]);
  const liveUserSpeaking=commandCenter&&Boolean(interimWords)&&liveSpeechFresh;
- const userOwnsSpeechStage=liveUserSpeaking||
-  Boolean(interimWords&&!commandCenter)||
-  Boolean(speechEchoVisible&&retainedUserWords&&!speaking&&!storyboard?.playing);
+ const fadingUserWords=!interimWords&&liveTopWords.length>0&&!speaking&&!storyboard?.playing;
+ const userOwnsSpeechStage=liveUserSpeaking||fadingUserWords||Boolean(interimWords&&!commandCenter&&liveSpeechFresh);
  const currentSpeakerLabel=userOwnsSpeechStage?"You":commandCenter?"HudHud":"Explore memberships";
  // The voice identity/visualizer is only visible during actual spoken activity.
  // A silent mic alone must not leave a permanent HudHud voice tag onscreen.
  const voiceIndicatorActive=Boolean(interimWords||speaking);
- // Interim ASR is never a new chat bubble. Only a complete recognized turn
- // may enter the history shelf, quietly, without revealing that shelf.
- useEffect(()=>{
-  if(!retainedUserWords)return;
-  setSpeechHistory(prior=>hudHudSpeechReviewNext(prior,
-   {speaker:"user",text:retainedUserWords,at:Date.now(),mode:"progressive"}));
- },[retainedUserWords]);
  // Home is a spoken visual presentation, not a full-page article.
  // Show just the current 260-character narration window. The complete
  // answer remains in "Read full answer & verified sources" below.
@@ -1445,25 +1411,18 @@ export default function SearchHudHudCardStack({
  const frozenCaptionPhrase=useRef(captionPhrase);
  if(!resetFading)frozenCaptionPhrase.current=captionPhrase;
  const renderedCaptionPhrase=resetFading?frozenCaptionPhrase.current:captionPhrase;
- useEffect(()=>{
-  const fromConfirmation=visualConfirmation.trim();
-  const text=fromConfirmation||(!captionFinished&&liveCaption?renderedCaptionPhrase.trim():"");
-  if(!text)return;
-  setSpeechHistory(prior=>hudHudSpeechReviewNext(prior,{
-   speaker:"hudhud",text,at:Date.now(),
-   mode:fromConfirmation?"progressive":"chunk",
-  }));
- },[visualConfirmation,renderedCaptionPhrase,liveCaption,captionFinished]);
+ const canFloat=dual&&liveCaption&&!userOwnsSpeechStage&&!visualConfirmation.trim()&&
+  !showingOffer&&!requestedVerseKey&&!quranAnalytics&&!freeLimitReached&&!resetFading&&speakerOn;
  // The newest words remain at the TOP of the fixed Command Center. A manual
  // vertical or sideways history review temporarily owns scrolling instead.
  useEffect(()=>{
   const scroller=commandScroll.current;
-  if(!scroller||Date.now()<manualReadUntil.current||
+  if(canFloat||!scroller||Date.now()<manualReadUntil.current||
      !(interimWords||liveCaption||visualConfirmation.trim()))return;
   if(scroller.scrollTop<2)return;
   const reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   scroller.scrollTo({top:0,behavior:reduce?"auto":"smooth"});
- },[interimWords,renderedCaptionPhrase,visualConfirmation,liveCaption]);
+ },[canFloat,interimWords,renderedCaptionPhrase,visualConfirmation,liveCaption]);
  const scrollSpeechReview=(direction:number)=>{
   const scroller=dockedCommand?(speechHistoryScroll.current||commandScroll.current):commandScroll.current;
   if(!scroller)return;
@@ -1472,8 +1431,7 @@ export default function SearchHudHudCardStack({
   const viewport=scroller.getBoundingClientRect();
   const visibleIndex=items.findIndex(item=>item.getBoundingClientRect().bottom>viewport.top+16);
   const currentIndex=visibleIndex<0?items.length-1:visibleIndex;
-  const atLatest=scroller.scrollTop<Math.max(24,scroller.clientHeight*.55);
-  const targetIndex=atLatest?0:Math.max(0,Math.min(items.length-1,currentIndex+direction));
+  const targetIndex=Math.max(0,Math.min(items.length-1,currentIndex+direction));
   const node=items[targetIndex];
   const top=scroller.scrollTop+node.getBoundingClientRect().top-viewport.top-6;
   manualReadUntil.current=Date.now()+9000;
@@ -1528,19 +1486,19 @@ export default function SearchHudHudCardStack({
  // Only the ACTIVE speech surface follows the latest spoken words. Never
  // auto-scroll the entire Home page or push the current line into history.
  useLayoutEffect(()=>{
-  if(!dockedCommand)return;
+  if(canFloat||!dockedCommand||Date.now()<manualReadUntil.current)return;
   const surface=activeSpeechScroll.current;
   if(!surface)return;
   const frame=window.requestAnimationFrame(()=>{
    const current=activeSpeechScroll.current;
-   if(!current)return;
+   if(!current||Date.now()<manualReadUntil.current)return;
    const bottom=Math.max(0,current.scrollHeight-current.clientHeight);
    if(bottom<=0||Math.abs(current.scrollTop-bottom)<7)return;
    const reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
    current.scrollTo({top:bottom,behavior:reduce?"auto":"smooth"});
   });
   return()=>window.cancelAnimationFrame(frame);
- },[dockedCommand,userOwnsSpeechStage,liveUserWordsText,renderedCaptionPhrase,
+ },[canFloat,dockedCommand,userOwnsSpeechStage,liveUserWordsText,renderedCaptionPhrase,
     visualPhrase,welcomeChars,sceneIndex,floatingSpokenLines.length]);
  // Text-only silent nudges reuse the existing Command Center and its tap
  // handler. Mic restarts never reset the clock, wake TTS, or remount cards.
@@ -1693,9 +1651,9 @@ export default function SearchHudHudCardStack({
  useEffect(()=>()=>pageScrollStop.current(),[]);
  const speechHistoryContent=(speechHistory.length>0?(
        <section className="shcSpeechHistory" ref={speechHistoryScroll} role="log"
-         aria-live="off" aria-label="Previous words, newest first. Scroll down or swipe sideways to review.">
-         <p className="shcSpeechHistoryHint">Earlier speech · scroll down or swipe sideways to review</p>
-         {speechHistory.slice().reverse().map(entry=>
+         aria-live="off" aria-label="Conversation in chronological order. Scroll up for earlier messages.">
+         <p className="shcSpeechHistoryHint">Earlier messages</p>
+         {speechHistory.map(entry=>
           <article key={entry.id} className="shcSpeechHistoryEntry"
            data-messenger-speaker={entry.speaker} data-speech-history-entry="true" tabIndex={0}
            aria-label={(entry.speaker==="user"?"You":"HudHud")+" at "+new Date(entry.at).toLocaleTimeString()}>
@@ -1710,8 +1668,6 @@ export default function SearchHudHudCardStack({
  const trail=useRef<{owner:typeof line;scene:number;lines:Map<string,{born:number;phrase:typeof floatingSpokenLines[number]}>}>({
   owner:line,scene:sceneIndex,lines:new Map()
  });
- const canFloat=dual&&liveCaption&&!userOwnsSpeechStage&&!visualConfirmation.trim()&&
-  !showingOffer&&!requestedVerseKey&&!quranAnalytics&&!freeLimitReached&&!resetFading&&speakerOn;
  // Preserve the final phrases of the previous scene through a normal TTS
  // handoff. Explicit seeks, new answers and user interruptions clear them.
  const prior=trail.current;
@@ -1723,7 +1679,7 @@ export default function SearchHudHudCardStack({
  }
  useLayoutEffect(()=>{trail.current={owner:line,scene:sceneIndex,lines:phrases}});
  const floatSpeech=canFloat&&(phrases.size>0||spokenWordProgress>0);
- const captionBox=useCaptionRows(floatSpeech?Array.from(phrases.keys()).join("|"):"");
+ const captionBox=useNarrationRows(floatSpeech?Array.from(phrases.keys()).join("|"):"",playbackPaused);
  const activePlayer=cinema.open?cinema.player:sourcePlayer;
  const videoOwnsAudio=cinema.open||!!sourcePlayer;
  const voiceCard=(
@@ -1801,7 +1757,7 @@ export default function SearchHudHudCardStack({
         <span className="shcInlineSpeechLabel" aria-hidden="true">You</span>
         {!(editorial&&commandCenter)&&<p dir="auto" aria-label={liveUserWordsText}>{markedWait&&!editorial?<>{markedWait.before}{markedWait.red&&<mark className="shcInlineWait">{markedWait.red}</mark>}{markedWait.after}</>:displayedUserWords.map((word,index)=><span className="shcMessengerWord shcUserTopWord" key={word.key} data-word-index={word.index} aria-hidden="true">{word.text}{index+1===displayedUserWords.length?"":" "}</span>)}</p>}
         {editorial&&commandCenter&&<HudHudUserIntentCanvas text={liveUserWordsText}
-         active={Boolean(interimWords)&&liveSpeechFresh} raw={rawSpeech}/>}
+         active={liveUserSpeaking||fadingUserWords} raw={rawSpeech}/>}
        </div>}
        {freeLimitReached&&<aside className="shcFreeLimitUpgrade" role="status" aria-live="polite"
          aria-label="HudHud free access completed">
@@ -1995,7 +1951,9 @@ export default function SearchHudHudCardStack({
  const actAllowed=dual&&techOrbVisible&&!cinema.open&&!heldColorCue&&!welcomeActive&&
   !pinned&&!privateConversation&&!showingOffer&&!showingMembership&&!freeLimitReached&&!resetFading&&
   !errorMessage&&!visualConfirmation.trim()&&!liveColorCue&&!sourcePlayer&&!line?.profileAvatar;
- const actSubject=earlyVoice?actTopic(liveTranscript):preparing?voiceLabel:liveTranscript.trim()?"":hasReply?voiceLabel:"";
+ // A possible spoken quiz answer can itself be a public label (e.g. Egypt).
+ // Keep the preview local until the route has settled as a public request.
+ const actSubject=!earlyVoice&&!liveTranscript.trim()&&(preparing||hasReply)?voiceLabel:"";
  const actReady=Boolean(hasReply&&!preparing&&(imageUrl?
   settledHomePhoto?.line===line&&settledHomePhoto.frameKey===frameKey&&settledHomePhoto.src===imageUrl:
   !topicSearching.current&&line?.homeVisual!=="photo"));
@@ -2262,6 +2220,7 @@ export default function SearchHudHudCardStack({
    onKeyDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
    aria-hidden={!presentationVisible}>
    <HudHudLayeredPresentation line={line} rejectedByOwner={blockedByOwner} question={question} key={readerSession} suspended={suspended} privateConversation={privateConversation} storyboard={storyboard} motionEnabled={motionAllowed&&presentationVisible} onSpeakerToggle={onSpeakerToggle||editorial?togglePhotoSpeaker:undefined} speakerOn={speakerOn} closingIllustration={closingIllustration} cardDrag={drag} allowCardDrag={allowCardDrag}
+    editorHost={interactiveMedia&&layeredMedia&&!activePlayer&&!pair&&!shopping?editorHost:null}
     creditHost={layeredMedia?creditHost:null} homeOwnsBeat={dual} presentationSession={presentationSession} creditHistory={creditHistory}
     speaking={speaking} listening={listening} playbackPaused={playbackPaused}
     portraitFrame={portraitActive||plannedPhoto?currentPhoto?{...currentPhoto,src:currentPhoto.imageUrl}:null:undefined}
@@ -2354,7 +2313,7 @@ export default function SearchHudHudCardStack({
   <HudHudWelcomeCue stop={stopWelcome} active={welcomeActive&&!/mountain lion|theme button/i.test(welcomeText)}
     spoken={welcomeText.slice(0,welcomeChars)}/>}
  {pair&&<HudHudPinnedScenes pair={pair} clear={()=>setPinned(null)}/>}
- {interactiveMedia&&<HudHudDualMedia key={pair?"pins":readerSession} host={panes.root}
+ {interactiveMedia&&<HudHudDualMedia key={pair?"pins":readerSession} host={panes.root} onEditorHost={setEditorHost}
    pinned={!!pair} idleFrame={ambientImage?idlePhoto?.imageUrl:undefined}
    cinema={cinema.open} player={pair?null:activePlayer} count={pair?0:slideCount}
    index={Math.max(0,sceneIndex)} progress={slideProgress} playing={playing} paused={playbackPaused}

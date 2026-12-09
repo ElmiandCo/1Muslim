@@ -1,85 +1,87 @@
 @layer homePanes {
-  .hhPanes > .hhMediaControls {
-    position: absolute;
-    grid-area: 1 / 1 / 2 / 2;
-    inset: 0;
-    z-index: 8;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    align-items: center;
-    container-type: size;
-    box-sizing: border-box;
-    overflow: hidden;
-    border-radius: 18px;
-    pointer-events: none;
-    color: white;
-    opacity: 0;
-    transition: opacity .2s ease-out;
-    font: 500 12px/1.2 system-ui, sans-serif;
-    font-variant-numeric: tabular-nums;
-    user-select: none;
-    -webkit-user-select: none;
-  }
-  .hhPanes[data-media-pane=bottom] > .hhMediaControls {grid-area: 3 / 1 / 4 / 2}
-  @media (orientation: landscape) {
-    .hhPanes[data-media-pane=bottom] > .hhMediaControls {grid-area: 1 / 3 / 2 / 4}
-    .hhMediaSwap {transform: rotate(90deg)}
-  }
-  .hhMediaControls[data-native=true] {padding-bottom: 52px}
-  .hhPanes > .hhMediaControls:is([data-visible=true],:has(:focus-visible)) {opacity: 1}
-  .hhMediaControls:is([data-visible=true],:has(:focus-visible)) :is(button,.hhMediaSeek) {
-    pointer-events: auto;
-  }
-  .hhMediaBar {
-    display: flex;
-    align-items: center;
-    width: calc(100% - 22px);
-    text-shadow: 0 1px 3px #050c20, 0 0 2px #050c20;
-  }
-  .hhMediaBar:last-child {margin-bottom: 6px}
-  .hhMediaControls .hhMediaBar button {
-    appearance: none;
-    display: grid;
-    place-items: center;
-    padding: 0 !important;
-    border: 0 !important;
-    background: transparent !important;
-    box-shadow: none !important;
-    color: inherit !important;
-    width: clamp(32px, 13cqw, 44px);
-    height: 44px;
-    flex: 0 0 auto;
-    cursor: pointer;
-    touch-action: manipulation;
-  }
-  .hhMediaBar button:disabled {opacity: .5; cursor: default}
-  .hhMediaBar .hhMediaReset {margin-inline-start: auto}
-  .hhMediaBar svg {
-    width: 21px;
-    height: 21px;
-    filter: drop-shadow(0 0 1px #050c20) drop-shadow(0 1px 2px #050c20);
-  }
-  .hhMediaTime {margin-inline: 4px; white-space: nowrap}
-  @container (max-width: 340px) {
-    .hhMediaTime span {display: none}
-  }
-  @container (max-width: 235px) {
-    .hhMediaTime {display: none}
-  }
-  .hhMediaControls .hhMediaSeek {
-    appearance: none;
-    -webkit-appearance: none;
-    width: calc(100% - 40px);
-    height: 36px;
-    margin: 0 0 3px;
-    padding: 0 !important;
-    border: none !important;
-    background: transparent !important;
-    touch-action: none;
-    cursor: pointer;
-    --track: linear-gradient(90deg, white var(--hh-progress), #ffffff68 var(--hh-progress));
-  }
+ .hhPanes > .hhMediaControls {
+  position:absolute;grid-area:1/1/2/2;inset:0;z-index:12;box-sizing:border-box;
+  display:flex;align-items:center;justify-content:flex-end;flex-direction:column;
+  pointer-events:none;container-type:size;overflow:hidden;border-radius:18px;
+  padding:0 max(6px,env(safe-area-inset-left,0px)) 8px max(6px,env(safe-area-inset-right,0px));
+  color:white;font:500 12px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;
+  user-select:none;-webkit-user-select:none;
+ }
+ .hhPanes[data-media-pane=bottom]>.hhMediaControls{grid-area:3/1/4/2;padding-bottom:max(8px,env(safe-area-inset-bottom,0px))}
+ .hhPanes[data-media-pane]>.hhMediaControls[data-native=true]{padding-bottom:calc(48px + max(6px,env(safe-area-inset-bottom,0px)))}
+ @media(orientation:landscape){
+  .hhPanes[data-media-pane=bottom]>.hhMediaControls{grid-area:1/3/2/4}
+  .hhMediaSwap{transform:rotate(90deg)}
+ }
+ /* One physical surface. The slide editor still uses its own timer and
+    keeps its original event handlers, even while its neighbour collapses. */
+ .hhControlDock{
+  --key:min(44px,calc((100cqw - 22px)/8));
+  --slide-width:0px;--media-width:calc(3 * var(--key));--layout-width:calc(2 * var(--key) + 6px);
+  --ease-bar:cubic-bezier(.22,.75,.21,1);
+  display:flex;align-items:center;position:relative;box-sizing:border-box;direction:ltr;
+  max-width:100%;padding:2px 5px;border:1px solid #ffffff32;border-radius:24px;
+  background:rgb(12 23 38 / .72);backdrop-filter:blur(15px) saturate(135%);-webkit-backdrop-filter:blur(15px) saturate(135%);
+  box-shadow:0 3px 14px #07162d24,inset 0 1px 0 #ffffff14;
+  opacity:0;pointer-events:none;transition:opacity .2s ease,padding-bottom .26s var(--ease-bar)
+ }
+ .hhControlDock:not(:has(.hhForward)){--media-width:calc(2 * var(--key))}
+ .hhControlDock:not(:has(.hhCenterPlay,.hhForward)){--media-width:var(--key)}
+ .hhControlDock:has(.hldSlideNavigator[data-visible=true],.hldSlideNavigator :focus-visible){
+  --slide-width:calc(5 * var(--key));--media-width:var(--key)
+ }
+ .hhControlDock:is([data-open=true],:has(:focus-visible),:has(.hldSlideNavigator[data-visible=true])),
+ .hhMediaControls[data-awaiting=true] .hhControlDock:has(.hhCenterPlay){opacity:1;pointer-events:auto}
+ .hhControlDock:is([data-open=true],:has(:focus-visible))[data-seekable=true]{padding-bottom:25px}
+ .hhEditorSlot,.hhControlDock .hhMediaBar,.hhControlDock .hhDividerTools{
+  display:flex;align-items:center;flex:none;min-width:0;box-sizing:border-box;
+  transition:width .28s var(--ease-bar),opacity .18s ease;overflow:hidden
+ }
+ .hhEditorSlot{width:var(--slide-width);opacity:0;pointer-events:none}
+ .hhEditorSlot:has(.hldSlideNavigator[data-visible=true],.hldSlideNavigator :focus-visible){opacity:1;pointer-events:auto}
+ .hhControlDock .hldSlideNavigator{display:flex;flex:none;align-items:center;gap:0;margin:0;padding:0}
+ .hhControlDock .hhMediaBar{width:var(--media-width)}
+ .hhControlDock .hhDividerTools{width:var(--layout-width);justify-content:flex-end}
+ .hhDividerTools::before{content:"";flex:none;height:20px;width:1px;margin:0 3px 0 2px;background:#ffffff50}
+ .hhControlDock:has(.hldSlideNavigator[data-visible=true],.hldSlideNavigator :focus-visible) .hhMediaBar :is(.hhForward,.hhCenterPlay){display:none}
+ .hhControlDock[data-open=false]:not(:has(:focus-visible)){
+  --media-width:0px;--layout-width:0px
+ }
+ .hhControlDock[data-open=false]:not(:has(:focus-visible)) :is(.hhMediaBar,.hhDividerTools,.hhScrubTrack){
+  pointer-events:none;opacity:0
+ }
+ /* Preserve a single deliberate play target after controls time out. */
+ .hhMediaControls[data-awaiting=true] .hhControlDock[data-open=false]:not(:has(:focus-visible,.hldSlideNavigator[data-visible=true])){
+  --media-width:var(--key)
+ }
+ .hhMediaControls[data-awaiting=true] .hhControlDock[data-open=false]:not(:has(:focus-visible,.hldSlideNavigator[data-visible=true])) .hhMediaBar{
+  opacity:1;pointer-events:auto
+ }
+ .hhControlDock button{
+  appearance:none;box-sizing:border-box;display:grid;place-items:center;flex:none;
+  width:var(--key);height:min(42px,var(--key));min-width:0;min-height:0;
+  margin:0;padding:0!important;cursor:pointer;border:none!important;border-radius:50%;
+  background:transparent!important;color:inherit!important;box-shadow:none!important;
+  touch-action:manipulation;transition:transform .14s ease,opacity .14s ease
+ }
+ .hhControlDock button::before{
+  content:"";position:absolute;width:min(38px,var(--key));height:min(38px,var(--key));border-radius:50%;pointer-events:none
+ }
+ .hhControlDock button:not(:disabled):active{transform:scale(.89)}
+ .hhControlDock button:not(:disabled):is(:active,:focus-visible)::before{background:#ffffff28}
+ .hhControlDock button:disabled{opacity:.38;cursor:default}
+ .hhControlDock button svg{width:min(21px,calc(var(--key)*.6));height:min(21px,calc(var(--key)*.6));filter:none!important}
+ .hhScrubTrack{
+  position:absolute;left:12px;right:12px;bottom:1px;height:25px;display:flex;align-items:center;gap:7px;
+  transition:opacity .16s ease;overflow:hidden
+ }
+ .hhMediaTime{flex:none;font-size:10px;white-space:nowrap}
+ .hhMediaControls .hhMediaSeek{
+  flex:1;min-width:0;appearance:none;-webkit-appearance:none;
+  height:24px;margin:0;padding:0!important;border:none!important;background:transparent!important;
+  touch-action:none;cursor:pointer;--track:linear-gradient(90deg,white var(--hh-progress),#ffffff68 var(--hh-progress))
+ }
+ @container (max-width:300px){.hhMediaTime span{display:none}}
   .hhMediaSeek::-webkit-slider-runnable-track {
     background: var(--track); height: 3px; border-radius: 3px;
     box-shadow: 0 0 3px #050c20bb;
@@ -128,47 +130,15 @@
     padding: 4px 8px;
     white-space: nowrap;
   }
-  @media (prefers-reduced-motion: reduce) {
-    .hhPanes > .hhMediaControls {transition: none}
-  }
-  @media (forced-colors: active) {
-    .hhMediaControls .hhMediaSeek {appearance: auto}
-    .hhMediaBar svg {filter: none}
-  }
-}
-
-@layer homePanes {
- .hhPanes > .hhMediaControls[data-awaiting=true]{opacity:1}
- .hhMediaControls[data-visible=false]:not(:has(:focus-visible)) > :is(.hhMediaBar,.hhMediaSeek,.hhDividerTools){opacity:0;pointer-events:none}
- .hhMediaControls > :is(.hhMediaBar,.hhMediaSeek,.hhDividerTools){transition:opacity .2s ease}
- .hhMediaControls .hhCenterPlay,.hhDividerTools button,.hhPanes .hhClearPins{
+ .hhPanes .hhClearPins{
   display:grid;place-items:center;appearance:none;border:0!important;box-sizing:border-box;
   color:white!important;cursor:pointer;padding:0!important;touch-action:manipulation;
  }
- .hhMediaControls .hhCenterPlay{
-  width:clamp(64px,23cqmin,96px);aspect-ratio:1;position:absolute;
-  top:50%;left:50%;transform:translate(-50%,-50%);border-radius:50%;
-  background:transparent!important;filter:drop-shadow(0 2px 7px #0a142d99) drop-shadow(0 1px 1px #13224188);
+ @media(forced-colors:active){
+  .hhControlDock{background:Canvas;color:CanvasText;border-color:ButtonText}
+  .hhMediaControls .hhMediaSeek{appearance:auto}
  }
- .hhCenterPlay svg{width:88%;height:88%}
- .hhMediaControls[data-awaiting=true] .hhCenterPlay{pointer-events:auto}
- .hhMediaControls:has(.hhSeekPreview) .hhCenterPlay{visibility:hidden}
- .hhDividerTools{
-  position:absolute;display:flex;bottom:8px;left:50%;transform:translateX(-50%);
-  border-radius:24px;background:rgb(12 22 40 / .54);backdrop-filter:blur(12px);
- }
- .hhDividerTools button{background:transparent!important;width:44px;height:44px;border-radius:50%}
- .hhDividerTools svg{width:22px;height:22px}
- .hhPanes[data-media-pane=top] .hhMediaControls:has(.hhMediaSeek){padding-bottom:52px}
- .hhPanes[data-media-pane=top] .hhMediaControls[data-native=true]{padding-bottom:98px}
- .hhPanes[data-media-pane=top] .hhMediaControls[data-native=true] .hhDividerTools{bottom:46px}
- .hhPanes[data-media-pane=bottom] .hhDividerTools{bottom:auto;top:8px}
- @media(orientation:landscape){
-  .hhPanes[data-media-pane] .hhDividerTools{flex-direction:column;left:auto;right:8px;bottom:auto!important;top:44%;transform:translateY(-50%)}
-  .hhPanes[data-media-pane=bottom] .hhDividerTools{left:8px;right:auto}
-  .hhPanes[data-media-pane=top] .hhMediaControls:has(.hhMediaSeek){padding-bottom:0}
-  .hhPanes[data-media-pane=top] .hhMediaControls[data-native=true]{padding-bottom:48px}
- }
+ @media(prefers-reduced-motion:reduce){.hhControlDock,.hhControlDock *{transition:none!important}}
  .hhPanes[data-media-pane] :is(.shcNarrationControl,.hudStoryVideoHint,.hudStoryVideoActions [hidden],.hhCinemaTransport [hidden]){display:none!important}
  .smhPage:has(.hhMediaControls .hhCenterPlay) .smhVoiceReplay{display:none!important}
  @media(prefers-reduced-motion:reduce){

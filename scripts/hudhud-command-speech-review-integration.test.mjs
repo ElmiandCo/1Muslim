@@ -9,13 +9,12 @@ test("both guests and members share one fixed Command Center and its private ses
  const card=read("app/search/SearchHudHudCardStack.tsx");
  assert.match(home,/<SearchHudHudCardStack/);
  assert.match(guest,/<SearchHudHudCardStack/);
- assert.match(card,/useState<HudHudSpeechEntry\[\]>\(\[\]\)/);
- assert.match(card,/speaker:"user",text:retainedUserWords,at:Date\.now\(\),mode:"progressive"/);
- assert.doesNotMatch(card,/speaker:"user",text:interimWords/);
- assert.match(card,/speaker:"hudhud",text,at:Date\.now\(\)/);
- assert.match(card,/fromConfirmation\?"progressive":"chunk"/);
+ for(const screen of [home,guest])assert.match(screen,/speechHistory=\{conversation\.review\}/);
+ assert.match(card,/speechHistory\?:readonly HudHudSpeechEntry\[\]/);
+ assert.doesNotMatch(card,/setSpeechHistory|text:interimWords|text:renderedCaptionPhrase/);
  assert.match(card,/hudHudSpeechPauseLabel\(entry\.pauseBeforeMs\)/);
- assert.match(card,/speechHistory\.slice\(\)\.reverse\(\)\.map/);
+ assert.match(card,/speechHistory\.map\(entry=>/);
+ assert.doesNotMatch(card,/speechHistory[^\n]*\.reverse\(/);
  assert.match(card,/new Date\(entry\.at\)\.toLocaleTimeString/);
  assert.match(card,/aria-live="off"/);
  assert.doesNotMatch(card,/localStorage\.setItem\([^\n]*(?:speechHistory|speechArchive|liveTranscript)/);

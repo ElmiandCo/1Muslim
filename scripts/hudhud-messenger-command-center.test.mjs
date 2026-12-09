@@ -86,7 +86,7 @@ test("silent microphone on/off handoff never produces a blue synthetic user capt
  const css=read("app/search/hudhud-transparent-command-captions.css");
  assert.match(card,/const showInlineVoice=Boolean\(interimWords\);/);
  assert.match(card,/const inlineVoiceText=interimWords;/);
- assert.match(card,/HudHudUserIntentCanvas\s+text=\{liveUserWordsText\}\s+active=\{Boolean\(interimWords\)&&liveSpeechFresh\}/);
+ assert.match(card,/HudHudUserIntentCanvas\s+text=\{liveUserWordsText\}\s+active=\{liveUserSpeaking\|\|fadingUserWords\}/);
  assert.doesNotMatch(card,/"Listening… speak now"/);
  assert.doesNotMatch(card,/!liveTranscript\.trim\(\)&&!listening&&!errorMessage/);
  assert.match(card,/const idleCommand=commandCenter&&!hasReply/);
@@ -176,7 +176,8 @@ test("iPhone regression: the large HudHud panel never shows prior blue user word
  const dock=read("app/search/hudhud-messenger-home.css");
  const transparent=read("app/search/hudhud-transparent-command-captions.css");
  assert.match(card,/const liveUserSpeaking=commandCenter&&Boolean\(interimWords\)/);
- assert.match(card,/Boolean\(speechEchoVisible&&retainedUserWords&&!speaking&&!storyboard\?\.playing\)/);
+ assert.doesNotMatch(card,/speechEchoVisible|retainedUserWords/);
+ assert.match(card,/fadingUserWords=!interimWords&&liveTopWords.length>0&&!speaking&&!storyboard\?\.playing/);
  assert.match(card,/data-active-speaker=\{userOwnsSpeechStage\?"user":"hudhud"\}/);
  assert.match(card,/const currentSpeakerLabel=userOwnsSpeechStage\?"You":commandCenter\?"HudHud"/);
  assert.match(card,/userOwnsSpeechStage&&<div/);
@@ -190,7 +191,8 @@ test("iPhone regression: the large HudHud panel never shows prior blue user word
  assert.match(card,/const speechHistoryScroll=useRef<HTMLElement>\(null\)/);
  assert.match(card,/ref=\{speechHistoryScroll\} role="log"/);
  assert.match(card,/dockedCommand\?\(speechHistoryScroll\.current\|\|commandScroll\.current\)/);
- assert.match(card,/if\(interimWords\)\{setLiveTopWords\(userWordTrail\);return\}/);
+ assert.match(card,/setLiveTopWords\(hudHudUnexpiredTopWords\(userWordTrail/);
+ assert.match(card,/setTimeout\(\(\)=>setLiveTopWords\(\[\]\),180\)/);
  assert.match(dock,/\.shcSpeechNow\[data-active-speaker="user"\]>\.shcInlineSpeech/);
  assert.match(dock,/position:relative!important/);
  assert.match(dock,/inset:auto!important;top:auto!important;right:auto!important/);

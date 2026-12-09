@@ -35,9 +35,9 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
  useEffect(()=>{
   const scroller=historyRef.current;
   if(!scroller)return;
-  scroller.scrollTop=0;
+  scroller.scrollTop=scroller.scrollHeight;
   const frame=window.requestAnimationFrame(()=>{
-   scroller.scrollTo({top:0,behavior:"instant"});
+   scroller.scrollTo({top:scroller.scrollHeight,behavior:"instant"});
   });
   return()=>window.cancelAnimationFrame(frame);
  },[mode,historyRef]);

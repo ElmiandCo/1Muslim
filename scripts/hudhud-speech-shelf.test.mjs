@@ -38,9 +38,9 @@ test("history is a shelf only inside docked HudHud, not a duplicate history or n
  assert.match(shelf,/aria-valuetext/);
  assert.match(shelf,/useEffect\(\(\)=>\{/);
  assert.match(shelf,/historyRef\.current/);
- assert.match(shelf,/scroller\.scrollTop=0/);
+ assert.match(shelf,/scroller\.scrollTop=scroller\.scrollHeight/);
  assert.match(shelf,/requestAnimationFrame/);
- assert.match(shelf,/scroller\.scrollTo\(\{top:0,behavior:"instant"\}\)/);
+ assert.match(shelf,/scroller\.scrollTo\(\{top:scroller\.scrollHeight,behavior:"instant"\}\)/);
  assert.match(css,/\.shcSpeechWindow/);
  assert.match(css,/\.shcSpeechShelf\[data-mode="full"\]/);
  assert.match(css,/\.shcSpeechShelf\[data-mode="hidden"\]/);
