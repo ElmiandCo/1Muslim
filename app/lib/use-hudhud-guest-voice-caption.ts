@@ -4,6 +4,7 @@ import {hudHudLatestVoiceIntent as finalIntent} from "../lib/hudhud-smart-speech
 import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
 
 import {echoSegments} from "./hudhud-playback-echo";
+import {cinemaCommand} from "./hudhud-cinema";
 import {fusionIntent} from "./hudhud-fusion";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {hudHudSoundsLikeOwnVoice} from "./use-hudhud-barge-in";
@@ -35,7 +36,7 @@ type Recognizer={
 };
 type VoiceWindow=Window&{SpeechRecognition?:new()=>Recognizer;webkitSpeechRecognition?:new()=>Recognizer};
 type Caption={text:string;secondWait:boolean;visible:boolean};
-type Options={onQuestion:(text:string,kind?:"search"|"chat",topic?:string)=>void;onPreview?:(topic:string)=>void;onInterim?:(text:string)=>void;onVisualPrompt?:(message:string)=>void;onStop:()=>void;onEnd?:()=>void;onSlide?:(step:-1|1)=>void;onLanguageCommand?:(reply:string)=>void;spokenText:string;priorQuestion?:string;followupExpected?:boolean;quranActive?:boolean};
+type Options={onCinema?:(words:string)=>boolean;onQuestion:(text:string,kind?:"search"|"chat",topic?:string)=>void;onPreview?:(topic:string)=>void;onInterim?:(text:string)=>void;onVisualPrompt?:(message:string)=>void;onStop:()=>void;onEnd?:()=>void;onSlide?:(step:-1|1)=>void;onLanguageCommand?:(reply:string)=>void;spokenText:string;priorQuestion?:string;followupExpected?:boolean;quranActive?:boolean};
 
 /**
  * Explicitly activated, guest-safe speech transcription.
@@ -43,12 +44,12 @@ type Options={onQuestion:(text:string,kind?:"search"|"chat",topic?:string)=>void
  * browser/OS recognition service may process microphone input itself.
  * Only final text deliberately recognized as a question is sent to HudHud.
  */
-export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand,spokenText,priorQuestion="",followupExpected=false,quranActive=false}:Options){
+export function useHudHudGuestVoiceCaption({onQuestion,onCinema,onPreview,onInterim,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand,spokenText,priorQuestion="",followupExpected=false,quranActive=false}:Options){
  const context=useRef(priorQuestion);context.current=priorQuestion;
  const quranOpen=useRef(quranActive);quranOpen.current=quranActive;
  const followup=useRef(followupExpected);followup.current=followupExpected;
- const callbacks=useRef({onQuestion,onPreview,onInterim,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand});
- callbacks.current={onQuestion,onPreview,onInterim,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand};
+ const callbacks=useRef({onQuestion,onCinema,onPreview,onInterim,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand});
+ callbacks.current={onQuestion,onCinema,onPreview,onInterim,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand};
  const spoken=useRef(spokenText);
  spoken.current=spokenText;
  const [active,setActive]=useState(false);
@@ -150,6 +151,9 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onInterim,onVis
     rawTranscript.current=hudHudVoiceMergeRestart(rawCarry,heard);
     const fresh=finalIntent(correctWakeWord(heard,wakeConfidence(segments,heard)));
     const full=normalizeSpokenHudHudQuestion(finalIntent(hudHudVoiceMergeRestart(carried,fresh)));
+    if(finals.join(" ").trim()===raw&&cinemaCommand(full)&&callbacks.current.onCinema?.(full)){
+     consumed=raw;pending=null;stopListening();return;
+    }
     if(hudHudLiveColorCue(full)){
      clearSubmit();pending=null;
      if(finals.join(" ").trim()===raw){

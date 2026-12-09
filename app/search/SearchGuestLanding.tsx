@@ -1,4 +1,5 @@
 "use client";
+import {cinemaCommand} from "../lib/hudhud-cinema";
 import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
 import {captureHomeReference} from "../lib/hudhud-live-screen-context";
 import type {FusionPort} from "../lib/hudhud-fusion";
@@ -91,6 +92,7 @@ export default function SearchGuestLanding({
   event.preventDefault();
   submittedScene.current=captureHomeReference(value);
   if(value.trim())micStop.current?.();
+  if(cinemaCommand(value)&&localCommands.current?.(value)){onValueChange("");submittedScene.current=null;return}
   if(hudHudLiveColorCue(value)&&localCommands.current?.(value)){onValueChange("");return}
   if(value.trim())onSubmit();
  };

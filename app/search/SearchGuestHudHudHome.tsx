@@ -260,6 +260,11 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
   quranActive,
   followupExpected:Boolean(pendingAssistantOffer.current),
 
+  onCinema:words=>{
+   if(!fusionPort.current?.(words))return false;
+   cancelVoiceAck();voiceYielding.current=false;voiceAckSent.current=false;setVoiceAckWord("");
+   onVoiceQuestion?.("");return true;
+  },
   onQuestion:(text,kind,topic)=>{
    if(hudHudLiveColorCue(text)&&fusionPort.current?.(text))return;
    if(paneCommand(text)&&fusionPort.current?.(text))return;
@@ -488,7 +493,14 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
      p.prime();void play(lastLine.current,index);
     }}
     visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar}
-    onDescribeMedia={summary=>{if(voiceOn){const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));void voice.play(summary)}}}
+    onDescribeMedia={summary=>{
+     if(!voiceOn)return;
+     stop();
+     const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
+     const run=epoch.current;
+     const finish=()=>{if(epoch.current===run)setSpeaking(false)};
+     void voice.play(summary,()=>{if(epoch.current===run)setSpeaking(true)}).then(finish,finish);
+    }}
     fusionPort={fusionPort} onIdlePhotoQuery={topic=>setVoiceRequest({text:topic,id:++voiceSequence.current,origin:requestId,kind:"search"})}
     introText="Hello! As-salamu alaykum! Hey, good to have you here. I'm HudHud. What's on your mind today?"/>
   <div className="dsGuestLiveVoice" role="group" aria-label="HudHud live speech input">
