@@ -4,6 +4,7 @@ import {useEffect,useMemo,useState} from "react";
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import {historicalTopic,historicalImageEvidence} from "../lib/hudhud-home-media";
 import {hudHudFootwearTopics,hudHudHeelSubject} from "../lib/hudhud-footwear-visuals";
+import {visualLock,visualEvidence} from "../lib/hudhud-open-visual-intent";
 import {planHudHudMedia} from "../lib/hudhud-media-director";
 import {hudHudApprovedPlaceVisual,hudHudCuratedPlacePhotos} from "../lib/hudhud-visual-places";
 import {hudHudPhotoIsRelevant,hudHudSourceMatchesSubject} from "../lib/hudhud-media-relevance";
@@ -121,7 +122,8 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  const base=shared.length>=3&&decision.topics.length>1?
   decision.topics.slice(1,10):decision.topics.slice(0,10);
  const heelQueries=hudHudHeelSubject(question)?hudHudFootwearTopics(question,""):[];
- const subjects=blockedMedia||noWebPhotos||skipWeb?[]:
+ const compound=visualLock(question);
+ const subjects=blockedMedia||noWebPhotos||skipWeb?[]:compound?decision.topics.slice(0,6):
   heelQueries.length?heelQueries:
   historicalTopic(question)?["Industrial Revolution","Industrial Revolution 19th century textile mill","Industrial Revolution steam engine"]:
   [...new Set([base[0],...facets.map(item=>item.query),...base.slice(1)]
@@ -192,7 +194,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  const seen=new Set<string>();
  return combined.filter(photo=>{
   const identity=hudHudPhotoAssetKey(photo.imageUrl);
-  if(noWebPhotos||historicalImageEvidence(photo.title,question)===false||!safeGalleryUrl(photo.pageUrl)||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,question)||seen.has(identity))return false;
+  if(!visualEvidence(photo.title,compound)||noWebPhotos||historicalImageEvidence(photo.title,question)===false||!safeGalleryUrl(photo.pageUrl)||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,question)||seen.has(identity))return false;
   seen.add(identity);return true;
  }).slice(0,Math.max(1,imageLimit));
 }

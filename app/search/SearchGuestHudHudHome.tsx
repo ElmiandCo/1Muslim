@@ -144,13 +144,13 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
   wasQuranOpen.current=false;
  };
  const unpause=()=>pauseRef.current?new Promise<void>(resolve=>{resumeGate.current=resolve}):Promise.resolve();
- const play=async(answer:HudHudLine,startAt=0)=>{
+ const play=async(answer:HudHudLine,startAt=0,enableFromGesture=false)=>{
   stop();
   const run=epoch.current;
   const scenes=buildHudHudStoryboard(answer);
   if(!scenes.length)return;
   const base={sessionId:"guest-home",index:0};
-  const enabled=voiceOn;
+  const enabled=voiceOn||enableFromGesture;
   if(answer.homeVisual==="photo"){
    setStoryboard({...base,sceneIndex:0,activeChar:-1,playing:true});
    const result=await waitForHomePhoto(answer,()=>run===epoch.current);
@@ -488,10 +488,12 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
     editorial onPause={toggle} onOrbListen={dictation.ensureListening} onStopForReset={stop} onReset={resetGuestPresentation} onSelectSlide={index=>{
      stop();
      setStoryboard(previous=>previous?{...previous,sceneIndex:index,activeChar:-1,playing:false}:previous);
-    }} onPlayFrom={index=>{
+    }} onPlayFrom={(index,preserveSound)=>{
      if(!lastLine.current)return;
      const p=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
-     p.prime();void play(lastLine.current,index);
+     p.prime();
+     if(!preserveSound&&!voiceOn)onSpeakerToggle?.();
+     void play(lastLine.current,index,!preserveSound);
     }}
     visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar}
     onDescribeMedia={summary=>{

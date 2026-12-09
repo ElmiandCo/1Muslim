@@ -28,3 +28,11 @@
  .hldMedia .hldPhotoCrossfade :is(.hldPhotoCurrent,.hldPhotoPrevious){transition:none!important}
  .hldMedia>.hldCanvasResume{backdrop-filter:none}
 }
+
+/* Keep the actual subject and credit readable even while holding a slide. */
+.hhPanes a:is(.hldCredit,.shcImageCredit)[href^="https://commons.wikimedia.org/"]{
+ left:10px;right:auto;top:10px;z-index:5;max-width:calc(100% - 84px);
+ padding:4px 8px;border-radius:7px;background:rgb(10 17 30 / 78%);
+ color:white!important;font:500 11px/1.35 system-ui,sans-serif;white-space:normal;
+ pointer-events:auto;text-decoration:none;text-shadow:none;
+}

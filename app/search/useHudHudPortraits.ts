@@ -1,0 +1,82 @@
+"use client";
+
+import {useEffect,useLayoutEffect,useMemo,useState} from "react";
+import type {HudHudImage} from "../hudhud/HudHudFocusStage";
+import type {HudHudStoryScene} from "../lib/hudhud-storyboard";
+import {personTimeline,spokenPerson,type PersonCue} from "../lib/hudhud-person-timeline";
+import {hudHudFamilyPhotoMetadataAllowed,hudHudPhotoIsSuitableDisplayFormat} from "../lib/hudhud-family-visual-safety";
+
+// Individually reviewed public-domain paintings with stable Commons credits.
+// These two work even if discovery is down during the ordinal example.
+const reviewed=new Map([
+ ["John Adams",["thumb/7/75/John_Adams_Portrait.jpg/960px-John_Adams_Portrait.jpg","Gilbert Stuart"]],
+ ["James Monroe",["2/24/James_Monroe_Portrait.jpg","Artist unknown"]]
+]);
+async function resolvePortrait(name:string,role:string,signal:AbortSignal):Promise<HudHudImage|null>{
+ const known=role==="president"&&reviewed.get(name);
+ if(known){
+  const imageUrl="https://upload.wikimedia.org/wikipedia/commons/"+known[0];
+  return {title:name,imageUrl,thumbnailUrl:imageUrl,
+   pageUrl:"https://commons.wikimedia.org/wiki/File:"+name.replaceAll(" ","_")+"_Portrait.jpg",
+   source:known[1]+" · Wikimedia Commons · Public domain"};
+ }
+ const query="portrait:"+role+":"+name;
+ const response=await fetch("/api/web-search/images?q="+encodeURIComponent(query),{signal});
+ if(!response.ok)return null;
+ const data=await response.json();
+ const image=data?.results?.[0];
+ return data?.query===query&&image?.title===name&&image.license&&
+  image.pageUrl?.startsWith("https://commons.wikimedia.org/wiki/File:")&&
+  image.imageUrl?.startsWith("https://upload.wikimedia.org/")?image:null;
+}
+const identity=(cue:PersonCue)=>cue.role+":"+cue.name;
+const noCue={active:false,photo:null};
+
+// The scene clock, never completion order, selects the visible portrait.
+// Store only decoded candidates. A late prior subject may be useful on
+// rewind, but cannot displace the current frame.
+export function useHudHudPortraits(enabled:boolean,session:string,question:string,
+ scenes:readonly HudHudStoryScene[],scene:number,offset:number){
+ const cues=useMemo(()=>enabled?personTimeline(question,scenes):[],[enabled,question,scenes]);
+ const turn=useMemo(()=>({session,cues}),[session,cues]);
+ const [ready,setReady]=useState<{turn:typeof turn;items:Map<string,HudHudImage>}>();
+ const [held,setHeld]=useState<{turn:typeof turn;photo:HudHudImage}>();
+ const cue=spokenPerson(cues,scene,offset);
+ const subject=cue?identity(cue):"";
+ const candidate=ready?.turn===turn?ready.items.get(subject):undefined;
+ useLayoutEffect(()=>{
+  if(candidate)setHeld({turn,photo:candidate});
+ },[candidate,turn]);
+ useEffect(()=>{
+  if(!turn.cues.length)return;
+  const controller=new AbortController();
+  const queue=[...new Map(turn.cues.map(c=>[identity(c),c])).values()].slice(0,10);
+  const worker=async()=>{
+   while(queue.length&&!controller.signal.aborted){
+    const next=queue.shift()!;
+    const request=new AbortController();
+    const stop=()=>request.abort();
+    controller.signal.addEventListener("abort",stop);
+    const timer=setTimeout(stop,14000);
+    try{
+     const photo=await resolvePortrait(next.name,next.role,request.signal);
+     if(!photo||request.signal.aborted||!hudHudFamilyPhotoMetadataAllowed(photo)||
+        !hudHudPhotoIsSuitableDisplayFormat(photo,next.name))continue;
+     const img=new Image();
+     img.referrerPolicy="no-referrer";img.src=photo.imageUrl;
+     await img.decode();
+     if(request.signal.aborted||!img.naturalWidth||!img.naturalHeight)continue;
+     setReady(old=>({turn,items:new Map(old?.turn===turn?old.items:[]).set(identity(next),photo)}));
+    }catch{/* Missing, rejected and undecodable portraits leave the slide intact. */}
+    finally{clearTimeout(timer);controller.signal.removeEventListener("abort",stop)}
+   }
+  };
+  void Promise.all([worker(),worker()]);
+  return ()=>controller.abort();
+ },[turn]);
+ if(!cues.length)return noCue;
+ const sameScene=cues.some(c=>c.scene===scene);
+ const continuation=held?.turn===turn&&/^(?:he|she|his|her|they|their|during (?:his|her))\b/i.test(scenes[scene]?.narration.trim()||"");
+ if(!sameScene&&!continuation)return noCue;
+ return {active:true,photo:candidate??(held?.turn===turn?held.photo:null)};
+}

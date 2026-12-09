@@ -8,8 +8,9 @@ export type HudHudSceneClip={
 
 /** All times are relative to the approved excerpt, including for full episodes. */
 export type HudHudClipTransport={
- snapshot:()=>{playing:boolean;currentTime:number;duration:number;canSeek:boolean};
+ snapshot:()=>{ready?:boolean;playing:boolean;currentTime:number;duration:number;canSeek:boolean};
  play:()=>void;
+ playWithSound?:()=>void;
  pause:()=>void;
  seek:(seconds:number)=>void;
 };
@@ -37,6 +38,7 @@ export default function HudHudClipPlayer({clip,onComplete,active=true,cinema,onM
  const player=useRef<Player|null>(null);
  const transport=useRef<HudHudClipTransport|null>(null);
  const held=useRef(false);
+ const gestureRequired=useRef(Boolean(onMediaPlayer));
  const done=useRef(onComplete);done.current=onComplete;
  const activeRef=useRef(active);activeRef.current=active;
  const [playing,setPlaying]=useState(false);
@@ -46,8 +48,8 @@ export default function HudHudClipPlayer({clip,onComplete,active=true,cinema,onM
  useEffect(()=>{
   try{
    if(callbacks.current){
-    held.current=!active;
-    if(active&&!document.hidden)player.current?.playVideo();
+    held.current=!active||gestureRequired.current;
+    if(active&&!held.current&&!document.hidden)player.current?.playVideo();
     else player.current?.pauseVideo();
     return;
    }
@@ -63,7 +65,9 @@ export default function HudHudClipPlayer({clip,onComplete,active=true,cinema,onM
  },[active]);
  useEffect(()=>{
   let live=true,finished=false,ready=false,painted=false;
-  held.current=!activeRef.current;
+  gestureRequired.current=Boolean(onMediaPlayer);
+  held.current=gestureRequired.current||!activeRef.current;
+  setMuted(true);
   let ticker:ReturnType<typeof setInterval>|null=null;
   let timeout:ReturnType<typeof setTimeout>|null=null;
   let startup:ReturnType<typeof setTimeout>|null=null;
@@ -90,13 +94,14 @@ export default function HudHudClipPlayer({clip,onComplete,active=true,cinema,onM
    ...(clip.endSeconds!==null?{end:String(clip.endSeconds)}:{})
   }))url.searchParams.set(key,value);
   // A pause during the catalog check must apply before the iframe mounts.
-  if(!activeRef.current||document.hidden)url.searchParams.set("autoplay","0");
+  if(gestureRequired.current||!activeRef.current||document.hidden)url.searchParams.set("autoplay","0");
   frame.src=url.toString();
   root.replaceChildren(frame);
   // When a tab is backgrounded, immediately silence YouTube and require a
   // fresh gesture after foregrounding. Never auto-resume audible media.
   const onVisibility=()=>{
    if(document.hidden){
+    gestureRequired.current=Boolean(onMediaPlayer);
     held.current=true;
     try{player.current?.pauseVideo();player.current?.mute()}catch{}
     setPlaying(false);setMuted(true);callbacks.current?.onPause();
@@ -183,7 +188,7 @@ export default function HudHudClipPlayer({clip,onComplete,active=true,cinema,onM
   const source=()=>live&&!finished&&ready ? player.current : null;
   let seekFailed=false;
   const snapshot=()=>{
-   const unavailable={playing:false,currentTime:0,duration:0,canSeek:false};
+   const unavailable={ready,playing:false,currentTime:0,duration:0,canSeek:false};
    const p=source();
    if(!p)return unavailable;
    try{
@@ -195,13 +200,22 @@ export default function HudHudClipPlayer({clip,onComplete,active=true,cinema,onM
     const end=Math.min(length,clip.endSeconds??length);
     const duration=Math.max(0,end-clip.startSeconds);
     const currentTime=Math.max(0,Math.min(duration,time-clip.startSeconds));
-    return {playing,currentTime,duration,canSeek:!seekFailed&&duration>0&&typeof p.seekTo==="function"};
+    return {ready,playing,currentTime,duration,canSeek:!seekFailed&&duration>0&&typeof p.seekTo==="function"};
    }catch{return unavailable}
   };
   transport.current={
    snapshot,
+   playWithSound(){
+    const p=source();
+    if(!p||document.hidden)return;
+    if(!gestureRequired.current){this.play();return}
+    gestureRequired.current=false;
+    window.dispatchEvent(new Event("1muslim:audio-focus"));
+    try{p.unMute();setMuted(false);setNeedsTap(false)}catch{setNeedsTap(true)}
+    this.play();
+   },
    play(){
-    if(!live||finished||document.hidden)return;
+    if(!live||finished||document.hidden||gestureRequired.current)return;
     held.current=false;
     callbacks.current?.onPlay?.();
     if(!activeRef.current){
@@ -275,10 +289,10 @@ export default function HudHudClipPlayer({clip,onComplete,active=true,cinema,onM
   <div className="hhCinemaTransport">
    <button type="button" onClick={needsTap&&active?togglePlay:cinema.toggle}
     aria-label={active&&!needsTap?"Pause the movie":"Play the movie"}>{active&&!needsTap?"Pause":"Play"}</button>
-   <button type="button" onClick={()=>{
+   <button type="button" hidden={!!onMediaPlayer&&muted&&gestureRequired.current} onClick={()=>{
     if(muted){if(!active)cinema.toggle();tapToHear()}
     else{try{player.current?.mute();setMuted(true)}catch{}}
-   }}>{muted?"Tap to hear":"Mute"}</button>
+   }}>{muted?(onMediaPlayer?"Unmute":"Tap to hear"):"Mute"}</button>
    {clip.provenance==="preview"?<a href={"/deepwatch?video="+clip.videoId} title="Sign in to watch the full video">15s preview · Full video ↗</a>:
     <span dir="auto" title={clip.title}>{clip.title}</span>}
   </div>
@@ -308,7 +322,7 @@ export default function HudHudClipPlayer({clip,onComplete,active=true,cinema,onM
   </div>}
   <div className="hudStoryVideoActions">
    <button type="button" onClick={togglePlay} aria-label={playing?"Pause video":"Play video"}>{playing?"Ⅱ Pause":"▶ Play"}</button>
-   {muted?<button className="hudStoryVideoHear" type="button" onClick={tapToHear}>♬ Tap to hear</button>:
+   {muted?<button className="hudStoryVideoHear" hidden={!!onMediaPlayer&&gestureRequired.current} type="button" onClick={tapToHear}>{onMediaPlayer?"Unmute":"Tap to hear"}</button>:
     <button type="button" onClick={()=>{try{player.current?.mute();setMuted(true)}catch{}}}>Mute video</button>}
    <button type="button" onClick={()=>onComplete(false)} aria-label="Close video and return to HudHud">Close</button>
    <a href={clip.sourceUrl} target="_blank" rel="noopener noreferrer">Original source ↗</a>

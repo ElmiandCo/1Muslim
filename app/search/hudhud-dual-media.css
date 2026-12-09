@@ -68,3 +68,39 @@
    .hldGeneratedArtwork,.hldVideo>img,.hldVideo>video,.hudStoryVideoMount){transition:none!important}
  }
 }
+
+@layer homePanes {
+ .hhPanes[data-idle-deck=true]>.shcRestoredCommandDock{background:white!important;color:#14233b}
+ .hhPanes[data-idle-deck=true] .hhCaptionSky>.shcSpokenLine{color:#14233b!important}
+ .hhPanes[data-idle-deck=true] :is(.shcCycleCurrent,.shcIdleMotionBackdrop,.shcPhotoEntrance){animation:none!important;opacity:1!important}
+ .hhPanes[data-idle-deck=true] :is(.shcCyclePrevious,.shcIdleMotionBackdrop){display:none!important}
+ .hhPanes[data-idle-deck=true] img[src*="ornament"]{object-fit:contain!important;background:radial-gradient(ellipse at 28% 0%,#288396,#162d56 62%,#190e3e)!important}
+ .hhPanes[data-media-pane] :is(.hhCaptionSky,.shcRestoredCommandDock .shcSpeechWindow){
+  rotate:var(--hh-speech-angle,0deg);scale:var(--hh-speech-scale,1);transform-origin:center;transition:rotate .35s,scale .35s;
+ }
+ .hhPanes[data-pinned=true]>:is(.shcStableRoot,.shcRestoredCommandDock,.hhCaptionSky,.hhLivingQuery,.hhWelcomeDemo){visibility:hidden!important;pointer-events:none!important}
+ .hhPanes>:is(.hhPinPrimary,.hhPinSecondary){
+  position:relative;grid-area:1/1/2/2;overflow:hidden;border-radius:18px;background:white;
+  min-width:0;min-height:0;isolation:isolate;z-index:2;cursor:grab;
+ }
+ .hhPanes[data-media-pane=bottom]>.hhPinPrimary,.hhPanes:not([data-media-pane=bottom])>.hhPinSecondary{grid-area:3/1/4/2}
+ @media(orientation:landscape){
+  .hhPanes[data-media-pane=bottom]>.hhPinPrimary,.hhPanes:not([data-media-pane=bottom])>.hhPinSecondary{grid-area:1/3/2/4}
+ }
+ .hhPinnedArt{
+  position:absolute;inset:0;display:grid;place-items:center;color:#364357;font:500 16px/1.35 system-ui;
+  transform:translate3d(var(--hh-media-x,0px),var(--hh-media-y,0px),0) rotate(var(--hh-media-angle,0deg)) scale(var(--hh-media-scale,1));
+  transition:transform .35s;
+ }
+ .hhPinnedArt img{width:100%;height:100%;position:absolute;inset:0;object-fit:contain}
+ .hhPinnedArt+a,.hhPanes .hhClearPins{
+  background:#122338a8!important;position:absolute;right:10px;border-radius:20px;color:white!important;z-index:4;
+ }
+ .hhPinnedArt+a{bottom:10px;padding:6px 10px;font:500 12px system-ui;max-width:65%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .hhPanes .hhClearPins{top:10px;width:40px;height:40px;font:24px/1 system-ui;z-index:9}
+ .hhPanes[data-pinned=true] .hhTransport{display:none!important}
+ .hhPanes>[data-media-framing=true] .hhPinnedArt{transition:none}
+ @media(prefers-reduced-motion:reduce){
+  .hhPanes[data-media-pane] :is(.hhPinnedArt,.hhCaptionSky,.shcRestoredCommandDock .shcSpeechWindow){transition:none}
+ }
+}
