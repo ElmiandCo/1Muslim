@@ -290,8 +290,8 @@ test("Qur'an closes locally on explicit Done or voice exit and restores the pric
   assert.equal(hudHudQuranCloseIntent(phrase),false,phrase);
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/search/search-hudhud-quran-layout.css");
- assert.ok(read("app/search/HudHudContinuousQuranReader.tsx").includes('aria-label="Close entire presentation"'));
- assert.ok(card.includes("onClose={closeQuranReader}"));
+ assert.ok(read("app/search/HudHudContinuousQuranReader.tsx").includes('aria-label="Close Qur’an reader"'));
+ assert.ok(card.includes("onClose={returnToStory}"));
  assert.ok(card.includes("reader.stop();onStopForReset?.();onReset?.()"));
  assert.match(card,/data-quran-suppressed=\{requestedVerseKey\?"true":"false"\}/);
  assert.match(css,/grid-row:2!important/);
@@ -810,6 +810,42 @@ test("long prior source sentence cannot make a bookmarked recap permanently unpl
  });
  assert.deepEqual(heard,["Returning to surah 114, verse 6. Resuming the English translation.","Test again!"]);
  assert.equal(frame.narration.phase,"completed");
+});
+
+test("over-limit source sentence plays in exact bounded word spans and resumes the active span",async()=>{
+ const chapter=chapterFixture();
+ const english="word ".repeat(400)+"end.";
+ chapter.verses[5].english=english;
+ const spans=sourceSentences(english);
+ assert.ok(spans.length>1);
+ assert.ok(spans.every(p=>p.fragment&&p.utterance.length<=1800&&
+  english.slice(p.sourceStart,p.sourceStart+p.utterance.length)===p.utterance));
+ assert.deepEqual(spans.flatMap(p=>p.utterance.match(/\S+/gu)),english.match(/\S+/gu));
+ let frame,release;
+ const transport=createReaderTransport("114:6",value=>{frame=value});
+ const first=transport.play(chapter,async(text,start,word)=>{
+  start();word(0);
+  if(text===spans[0].utterance)return true;
+  return new Promise(resolve=>{release=resolve});
+ });
+ await Promise.resolve();
+ assert.equal(frame.narration.sentence,1);
+ assert.equal(frame.sourceBoundary.start,spans[1].sourceStart);
+ transport.pause();release(false);await first;
+ const heard=[];
+ await transport.play(chapter,async(text,start,word)=>{
+  heard.push(text);assert.ok(text.length<=1800);start();word(0);
+  if(heard.length===1)assert.equal(frame.sourceBoundary,null);
+  return true;
+ });
+ assert.deepEqual(heard,["Returning to surah 114, verse 6. Resuming the English translation.",...spans.slice(1).map(p=>p.utterance)]);
+ assert.equal(frame.narration.phase,"completed");
+ assert.equal(frame.sourceBoundary,null);
+});
+
+test("an indivisible over-limit source word remains fail-closed rather than truncated",()=>{
+ const text="x".repeat(1801)+".";
+ assert.deepEqual(sourceSentences(text),[{kind:"source",utterance:text,sourceStart:0}]);
 });
 
 import {verseExplanationRequest,verseExplanationText,explanationOpening} from "../app/lib/hudhud-verse-explanation.ts";

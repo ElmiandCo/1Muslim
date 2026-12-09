@@ -128,12 +128,18 @@ test("continuous Home reader in Chrome – guest and member, scroll, resume, rot
     view.scrollTop=view.scrollHeight;view.dispatchEvent(new Event("scroll",{bubbles:true}));
     await wait(()=>api.key==="114:6");
     check(!pending[5].events.signal.aborted&&api.explanation.key==="114:1","scroll changed the explanation");
-    select("Close entire presentation").click();
-    await wait(()=>pending[5].events.signal.aborted);
+    orb.tap();await wait(()=>orb.mode==="listening"&&mic&&pending[5].events.signal.aborted&&!api.explanation);
+    orb.tap();await wait(()=>orb.mode==="docked"&&!mic);
+    check(pending.length===6&&!api.playing,"interruption resumed an unrelated English bookmark");
+    view.scrollTop=0;view.dispatchEvent(new Event("scroll",{bubbles:true}));
+    await wait(()=>api.key==="114:1");
+    void api.explain();await wait(()=>pending.length===7);
+    select("Close Qur’an reader").click();
+    await wait(()=>pending[6].events.signal.aborted);
     check(storyCalls===0,"reader cancellation replayed the old story");
    }
    reactRoot.unmount();
-   check(asks===2&&chapterRequests===2&&closed===2,"session leaks");
+   check(asks===4&&chapterRequests===2&&closed===2,"session leaks");
    document.body.textContent="READER_OK";
   })().catch(e=>document.body.textContent=String(e)+" "+e.stack);
   </script>`);

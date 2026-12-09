@@ -208,7 +208,7 @@ export default function HudHudContinuousQuranReader(props:Props){
  return <section className="hhChapter" aria-label="Qur’an continuous reader" onClick={event=>event.stopPropagation()} style={{display:"flex",flexDirection:"column",gap:2,minWidth:0,minHeight:0,height:"100%",maxHeight:"100%",boxSizing:"border-box"}}>
   <header style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexShrink:0}}>
    <span style={{fontSize:13}}>Surah {chapter} · Ayah {parseQuranVerseKey(narration.visibleKey)?.verse}</span>
-   <button type="button" aria-label="Close entire presentation" title="Close entire presentation" className="hhClosePresentation" onClick={onClose} style={control}>
+   <button type="button" aria-label="Close Qur’an reader" title="Close Qur’an reader" className="hhClosePresentation" onClick={onClose} style={control}>
     <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
    </button>
   </header>

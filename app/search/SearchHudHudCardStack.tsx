@@ -1971,7 +1971,7 @@ export default function SearchHudHudCardStack({
  },[verseLookupKey,playing,listening,onMicOff]);
  const toggleTransportMic=()=>{
   if(verseLookupKey&&orb.mode==="listening"&&listening){orb.tap();return}
-  if(!listening&&reader.playing){orb.suspend();return}
+  if(!listening&&(reader.playing||explaining)){orb.suspend();return}
   if(!listening&&recitation.playing)playQuranVerse();
   togglePanelMicrophone(false);
  };
@@ -2111,7 +2111,7 @@ export default function SearchHudHudCardStack({
         sourceBoundary={reader.frame.sourceBoundary} onChapter={reader.receive}
         error={reader.frame.error} muted={!speakerOn} canPlay={reader.ready&&speakerOn&&!!readerVoice}
         onBrowse={reader.browse} onPause={reader.pause} onPlay={reader.play}
-        onAcceptOverview={()=>{reader.pause();onIdlePhotoQuery?.("Give me a fresh overview of Surah "+verseLookupKey.split(":")[0])}} onClose={closeQuranReader} onOpenLibrary={reader.pause}/>
+        onAcceptOverview={()=>{reader.pause();onIdlePhotoQuery?.("Give me a fresh overview of Surah "+verseLookupKey.split(":")[0])}} onClose={returnToStory} onOpenLibrary={reader.pause}/>
       </div>:
      selectedGallery.length>0&&!resetFading?
       <div className={"shcTripleGallery"+(galleryPage%2===0?" shcGalleryTallRight":"")}>

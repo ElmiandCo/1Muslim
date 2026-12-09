@@ -7,9 +7,31 @@ export type ReadSegment=(text:string,start:()=>void,word:(offset:number)=>void,s
 /** Keep exact offsets in the licensed English source, including repeated words.
  * Never send Arabic to a speech model or truncate a source sentence. */
 export function sourceSentences(text:string){
- const parts:{kind:"source";utterance:string;sourceStart:number}[]=[];
+ const parts:{kind:"source";utterance:string;sourceStart:number;fragment?:true}[]=[];
  for(const match of text.matchAll(/\S[\s\S]*?(?:[.?!]+["'”’)]*(?=\s|$)|(?=\s*$))/gu)){
-  parts.push({kind:"source",utterance:match[0],sourceStart:match.index!});
+  const utterance=match[0],sourceStart=match.index!;
+  if(utterance.length<=1800){
+   parts.push({kind:"source",utterance,sourceStart});
+   continue;
+  }
+  // A long verified sentence may exceed the voice provider's request limit.
+  // Partition at real word boundaries; preserve every spoken word and its
+  // original offset. A pathological over-limit single word still fails closed.
+  const words=[...utterance.matchAll(/\S+/gu)];
+  if(words.some(word=>word[0].length>1800)){
+   parts.push({kind:"source",utterance,sourceStart});
+   continue;
+  }
+  let start=words[0].index!,end=start;
+  for(const word of words){
+   const wordStart=word.index!,wordEnd=wordStart+word[0].length;
+   if(wordEnd-start>1800){
+    parts.push({kind:"source",utterance:utterance.slice(start,end),sourceStart:sourceStart+start,fragment:true});
+    start=wordStart;
+   }
+   end=wordEnd;
+  }
+  parts.push({kind:"source",utterance:utterance.slice(start,end),sourceStart:sourceStart+start,fragment:true});
  }
  return parts;
 }
@@ -58,7 +80,8 @@ export function createReaderTransport(origin:string,notify:(frame:ReaderFrame)=>
     if(!parts[sentence])throw Error("Missing sentence");
     const audible=()=>{if(live())send({type:"started",token,key})};
     if(recap){
-     const prior=parts[sentence-1]?.utterance;
+     const previous=parts[sentence-1];
+     const prior=previous?.fragment?undefined:previous?.utterance;
      const location="Returning to surah "+ref.chapter+", verse "+ref.verse+". ";
      const fallback=location+"Resuming the English translation.";
      const detailed=prior?location+"The previous sentence was: "+prior:fallback;
