@@ -97,7 +97,11 @@ function verifiedPrice(amount:unknown,currency:unknown){
  const n=String(amount);
  if(!/^\d{1,7}(?:\.\d{1,3})?$/.test(n)||typeof currency!=="string"||!/^([A-Z]{3})$/.test(currency))return null;
  if(!Intl.supportedValuesOf("currency").includes(currency))return null;
- return currency+" "+n;
+ const digits=new Intl.NumberFormat("en",{style:"currency",currency}).resolvedOptions().minimumFractionDigits??2;
+ // A JSON number loses insignificant zeroes. Compare its exact value with
+ // the page meta tag without rounding a more precise merchant price.
+ const fraction=(n.split(".")[1]||"").replace(/0+$/,"");
+ return currency+" "+Number(n).toFixed(Math.max(digits,fraction.length));
 }
 type Offer={price?:unknown;priceCurrency?:unknown;availability?:unknown;url?:unknown;gtin?:unknown;gtin13?:unknown};
 function offers(html:string,link:string){

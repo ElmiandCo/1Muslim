@@ -9,7 +9,7 @@ import {productLink,productPreview,merchantProducts} from "../lib/server/hudhud-
 
 function stub(t,handler){
  const old=globalThis.fetch,env=process.env;
- process.env={...env,OPENAI_API_KEY:"test-only",NEXT_PUBLIC_SUPABASE_URL:"https://db.invalid",SUPABASE_SERVICE_ROLE_KEY:"test-only"};
+ process.env={...env,HUDHUD_VERIFICATION:"on",HUDHUD_DISCOVERY:"on",HUDHUD_MERCHANT:"on",OPENAI_API_KEY:"test-only",NEXT_PUBLIC_SUPABASE_URL:"https://db.invalid",SUPABASE_SERVICE_ROLE_KEY:"test-only"};
  globalThis.fetch=(url,init)=>handler(String(url),init);
  t.after(()=>{globalThis.fetch=old;process.env=env});
 }
@@ -105,6 +105,9 @@ test("retailer pages must be direct, canonical and on the category allowlist",()
 });
 test("only merchant offer metadata establishes price and stock, comparisons stay within a named product line",()=>{
  const p=productPreview(page(),link,"black hijab");
+ const priced=page().replace('"12.75"', '25')+'<meta property="og:price:amount" content="25.00"><meta property="og:price:currency" content="USD">';
+ assert.equal(productPreview(priced,link,"hijab").price,"USD 25.00");
+ assert.equal(productPreview(priced.replace("25.00","29.00"),link,"hijab").price,null);
  assert.equal(p.price,"USD 12.75");assert.equal(p.availability,"In stock");assert.equal(p.imageUrl,image);
  assert.equal(productPreview(page().replace("USD","UNKNOWN").replace("InStock","Maybe"),link,"hijab").price,null);
  assert.equal(productPreview(page().replace("InStock","Maybe"),link,"hijab").availability,null);
