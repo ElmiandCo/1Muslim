@@ -36,7 +36,7 @@ async function responses(feature:Feature,body:object,signal:AbortSignal):Promise
   const model=search?"gpt-6.1-terra":"gpt-4.1-mini";
   const response=await fetch("https://api.openai.com/v1/responses",{
    method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+key},
-   body:JSON.stringify({model,store:false,max_output_tokens:350,...(search?{reasoning:{effort:"none"}}:{}),...body}),
+   body:JSON.stringify({model,store:false,max_output_tokens:search?96:350,...(search?{reasoning:{effort:"none"}}:{}),...body}),
    redirect:"error",cache:"no-store",signal
   });
   const data=await response.json() as Reply;
@@ -124,9 +124,10 @@ export async function discoverPhotos(raw:string):Promise<ImageSearchResult[]>{
  if(!topic)return [];
  const signal=AbortSignal.timeout(4750);
  const output=await responses("discovery",{
-  tools:[{type:"web_search",search_content_types:["image","text"],image_settings:{max_results:5,caption:true}}],
+  tools:[{type:"web_search",search_content_types:["image","text"],image_settings:{max_results:5,caption:true},
+   filters:{allowed_domains:["commons.wikimedia.org","upload.wikimedia.org"]}}],
   include:["web_search_call.results","web_search_call.action.sources"],tool_choice:"required",max_tool_calls:1,
-  input:"Search for images of "+topic+" on Wikimedia Commons. Return photographs with direct commons.wikimedia.org/wiki/File: source links. No commentary."
+  input:"Find Wikimedia Commons File pages for photographs of "+topic+". Use one image search. Reply only OK."
  },signal);
  const hits=commonsFiles(output);
  if(!hits.length)return [];
@@ -186,7 +187,7 @@ export async function findMerchantLinks(subject:string,domains:string[],signal:A
  const output=await responses("merchant",{
   tools:[{type:"web_search",filters:{allowed_domains:domains}}],tool_choice:"required",max_tool_calls:1,
   include:["web_search_call.action.sources"],
-  input:"Search once for "+subject+" products in these stores. Return one direct product link."
+  input:"Search once for direct product pages for "+subject+" in these stores. Reply only OK."
  },signal);
  return sourceUrls(output);
 }

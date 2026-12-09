@@ -1,10 +1,11 @@
 import type {Pane} from "./hudhud-pane-camera";
+import {liftScale,paneLayers,type HeldPane} from "./hudhud-pane-exchange.ts";
 
 type Point = {x:number; y:number};
 type Options = {
  host:HTMLElement;
  surface:HTMLElement;
- onTransfer:(destination:Pane)=>void;
+ onTransfer:(destination:Pane,held:HeldPane)=>boolean;
  onActivity:()=>void;
  onTap:()=>void;
 };
@@ -61,8 +62,9 @@ export function mountMediaGestures({host,surface,onTransfer,onActivity,onTap}:Op
  let start=origin, last=origin, lastTime=0, speed=0, anchor=origin;
  let mode:"idle"|"waiting"|"drag"|"pinch"|"pan"="idle";
  let pinch:{span:number;zoom:number;bearing:number;center:Point}|null=null;
- let animation:Animation|undefined;
- let landing=0, activityAt=0;
+ let carried:HTMLElement[]=[];
+ let animations:Animation[]=[];
+ let activityAt=0;
  surface.dataset.mediaGestures="true";
 
  function render(){
@@ -89,18 +91,20 @@ export function mountMediaGestures({host,surface,onTransfer,onActivity,onTap}:Op
  observer.observe(surface);
  function cancelHold(){window.clearTimeout(hold)}
  function finishAnimation(){
-  cancelAnimationFrame(landing);
-  animation?.cancel();
-  delete surface.dataset.mediaDragging;
-  surface.style.removeProperty("translate");
-  surface.style.removeProperty("scale");
+  for(const animation of animations)animation.cancel();
+  animations=[];
+  for(const item of carried){
+   delete item.dataset.mediaDragging;
+   item.style.removeProperty("--hh-carry");
+   item.style.removeProperty("--hh-lift-scale");
+  }
+  carried=[];
  }
  function dragTo(p:Point){
   // Shrink about the contact point instead of jumping to the pane center.
   const shiftX=p.x-start.x+anchor.x;
   const shiftY=p.y-start.y+anchor.y;
-  surface.style.translate=shiftX+"px "+shiftY+"px";
-  surface.style.scale=".68";
+  for(const item of carried)item.style.setProperty("--hh-carry",shiftX+"px "+shiftY+"px");
  }
  // Avoid forcing a React render on every input sample during a drag.
  function activity(){
@@ -110,6 +114,8 @@ export function mountMediaGestures({host,surface,onTransfer,onActivity,onTap}:Op
   onActivity();
  }
  function begin(p:Point){
+  if(host.dataset.exchanging)return;
+  delete host.dataset.suppressPaneTap;
   finishAnimation();
   suppressClickUntil=0;
   start=last=p;
@@ -117,14 +123,20 @@ export function mountMediaGestures({host,surface,onTransfer,onActivity,onTap}:Op
   mode="waiting";
   onActivity();
   hold=window.setTimeout(()=>{
-   if(mode!=="waiting")return;
+   if(mode!=="waiting"||host.dataset.exchanging)return;
    mode="drag";
-   surface.dataset.mediaDragging="true";
    lastTime=performance.now();
    const rect=surface.getBoundingClientRect();
-   anchor={x:(start.x-rect.left-rect.width/2)*.32,y:(start.y-rect.top-rect.height/2)*.32};
+   anchor={x:(start.x-rect.left-rect.width/2)*(1-liftScale),y:(start.y-rect.top-rect.height/2)*(1-liftScale)};
+   carried=paneLayers(host,surface);
+   for(const item of carried){
+    item.dataset.mediaDragging=item===surface?"true":"overlay";
+    item.style.setProperty("--hh-lift-scale",String(liftScale));
+   }
    dragTo(last);
-   if(!reduced.matches)animation=surface.animate([{scale:"1"},{scale:".68"}],{duration:140,easing:"ease-out"});
+   if(!reduced.matches&&typeof surface.animate==="function")animations=carried.map(item=>item.animate(
+    [{scale:"1",translate:"0px 0px"},{scale:String(liftScale),translate:"var(--hh-carry)"}],
+    {duration:220,easing:"ease-out"}));
   },380);
  }
  function move(p:Point){
@@ -154,28 +166,31 @@ export function mountMediaGestures({host,surface,onTransfer,onActivity,onTap}:Op
   const axis=wide?"x":"y";
   const velocity=performance.now()-lastTime<100?speed:0;
   finishAnimation();
-  if(!cancel){
-   // Respect an actual drop in a pane. Flick projection is reserved for
-   // releases over the divider, so a slow return never overshoots its target.
-   onTransfer(dropPane(p[axis],Math.abs(p[axis]-midpoint)<=12?velocity:0,midpoint));
-  }
-  if(reduced.matches)return;
-  // Measure after React swaps grid tracks, then animate the same node home.
-  surface.dataset.mediaDragging="true";
-  landing=requestAnimationFrame(()=>{
-   const end=surface.getBoundingClientRect();
-   const dx=rect.left+rect.width/2-end.left-end.width/2;
-   const dy=rect.top+rect.height/2-end.top-end.height/2;
-   animation=surface.animate([
+  // Only project a flick at the divider. Carry the actual lifted bounds
+  // into the shared two-panel exchange before the browser paints.
+  const next=dropPane(p[axis],Math.abs(p[axis]-midpoint)<=12?velocity:0,midpoint);
+  if(!cancel&&onTransfer(next,{surface,rect}))return;
+  if(reduced.matches||!surface.animate)return;
+  const end=surface.getBoundingClientRect();
+  const dx=rect.left+rect.width/2-end.left-end.width/2;
+  const dy=rect.top+rect.height/2-end.top-end.height/2;
+  // A cancelled or same-side drag only settles the held pane.
+  carried=paneLayers(host,surface);
+  animations=carried.map(item=>{
+   item.dataset.mediaDragging=item===surface?"true":"overlay";
+   return item.animate([
     {translate:dx+"px "+dy+"px",scale:String(rect.width/Math.max(1,end.width))},
     {translate:"0px 0px",scale:"1"}
-   ],{duration:620,easing:"cubic-bezier(.2,.8,.2,1)"});
-   animation.onfinish=()=>{delete surface.dataset.mediaDragging};
+   ],{duration:380,easing:"cubic-bezier(.2,.8,.2,1)"});
   });
+  animations[0].onfinish=finishAnimation;
  }
  function end(p:Point,cancel=false){
   cancelHold();
-  if(mode==="drag")drop(p,cancel);
+  if(mode==="drag"){
+   if(!cancel)host.dataset.suppressPaneTap=String(performance.now()+450);
+   drop(p,cancel);
+  }
   if(mode==="pinch"||mode==="pan")settle();
   if(mode!=="waiting"&&mode!=="idle")suppressClickUntil=performance.now()+450;
   pinch=null;mode="idle";mouseId=null;
@@ -193,7 +208,7 @@ export function mountMediaGestures({host,surface,onTransfer,onActivity,onTap}:Op
   }
   const [a,b]=Array.from(event.touches);
   if(event.type==="touchstart"){
-   if(!a||!mediaTarget(a.target,a.clientY)||!surface.contains(a.target as Node))return;
+   if(host.dataset.exchanging||!a||!mediaTarget(a.target,a.clientY)||!surface.contains(a.target as Node))return;
    if(!b){begin(point(a));return}
    if(event.touches.length!==2||!surface.contains(b.target as Node)||!mediaTarget(b.target,b.clientY))return;
    cancelHold();
@@ -235,7 +250,7 @@ export function mountMediaGestures({host,surface,onTransfer,onActivity,onTap}:Op
  }
  for(const name of ["touchstart","touchmove","touchend","touchcancel"] as const)surface.addEventListener(name,touch,capture);
  surface.addEventListener("pointerdown",e=>{
-  if(e.pointerType==="touch"||e.button!==0||!e.isPrimary||!mediaTarget(e.target,e.clientY))return;
+  if(host.dataset.exchanging||e.pointerType==="touch"||e.button!==0||!e.isPrimary||!mediaTarget(e.target,e.clientY))return;
   mouseId=e.pointerId;
   begin(point(e));
  },capture);
