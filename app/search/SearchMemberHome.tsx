@@ -1206,7 +1206,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      setLiveTranscript("");speechTranscribing.current=false;
      rememberRecognized();setSearch(hudHudVoiceLiveDraft(query));
      triggerSubmitPulse();
-     window.setTimeout(()=>liveVoiceSubmit.current(query,"hudhud",actTopic(query)),80);
+     const resolvedTopic=actTopic(query);
+     window.setTimeout(()=>{
+      if(resolvedTopic)liveVoiceSubmit.current(query,"hudhud",resolvedTopic);
+      else liveVoiceSubmit.current(query,"hudhud");
+     },80);
      return;
     }
     if(review.dismissPending){
@@ -1604,7 +1608,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    // never chop HudHud mid-sentence unless the person explicitly says stop.
    // Yield when the complete user phrase is recognized (~one second),
    // rather than waiting through an entire narrated sentence.
-   stopAudio();triggerSubmitPulse();runQuestion(query,"hudhud",actTopic(query));
+   const resolvedTopic=actTopic(query);
+   if(resolvedTopic){stopAudio();triggerSubmitPulse();runQuestion(query,"hudhud",resolvedTopic);return}
+   stopAudio();triggerSubmitPulse();runQuestion(query,"hudhud");
   }
  });
  bargeSession.current=bargeInActive;
