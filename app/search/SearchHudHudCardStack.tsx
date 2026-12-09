@@ -905,8 +905,11 @@ export default function SearchHudHudCardStack({
  const portrait=portraitActive&&portraits.photo&&!failedUrls?.includes(portraits.photo.imageUrl)?portraits.photo:null;
  const lastInAnswer=paintedHomePhoto.current.line===line?paintedHomePhoto.current.src:null;
  const heldSource=portraitActive&&!portrait?sourceImages.find(item=>item.imageUrl===lastInAnswer):null;
- const currentPhoto=portraitActive?portrait||heldSource||null:hasReply?(manualPhoto||(compound?sourceImages[0]:null)||extraPhoto||(activeCue?matchedCuePhoto:
-  scenePhotos[sceneIndex]||recentBeatPhoto||(beatSubject||sceneIndex>0?null:sourceImages[0]))||null):null;
+ const currentPhoto=hasReply?(
+  portraitActive?portrait||heldSource||null:
+  manualPhoto||(compound?sourceImages[0]:null)||extraPhoto||(activeCue?matchedCuePhoto:
+  scenePhotos[sceneIndex]||recentBeatPhoto||(beatSubject||sceneIndex>0?null:sourceImages[0]))||null
+ ):null;
  const photoUrl=safeGalleryUrl(currentPhoto?.imageUrl)||safeGalleryUrl(currentPhoto?.thumbnailUrl);
  // One real motion query per public subject; an exact spoken cue wins over
  // the overview. The Layered director owns motion when it is on-screen.
