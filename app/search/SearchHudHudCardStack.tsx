@@ -419,13 +419,14 @@ export default function SearchHudHudCardStack({
  const queryVerseVisible=reader.ready&&!!verseLookupKey;
  const selectQuranVerse=(key:string)=>reader.select(key);
  const playQuranVerse=reader.toggleArabic;
- const closeQuranReader=()=>{
+ // The header X ends the whole session. Only the center control resumes a story.
+ const closeEntirePresentation=()=>{
   reader.stop();onStopForReset?.();onReset?.();
  };
  const embeddedStory=Boolean(hasReply&&storyboard&&line?.presentation?.kind!=="verse"&&
   (quranScene?.kind!=="verse"||sceneIndex+1<scenes.length));
  const returnToStory=()=>{
-  if(!embeddedStory){closeQuranReader();return}
+  if(!embeddedStory){closeEntirePresentation();return}
   reader.stop();
   setDismissedVerse({line,session:readerSession,key:requestedVerseKey});
   if(quranScene?.kind==="verse")onPlayFrom?.(sceneIndex+1,true);
@@ -644,7 +645,7 @@ export default function SearchHudHudCardStack({
  // Voice exit and on-screen Reset share one film fade; voice does NOT turn
  // the microphone off. The parent handles clearing its own conversation.
  useEffect(()=>{
-  const finish=()=>{if(requestedVerseKey)closeQuranReader();
+  const finish=()=>{if(requestedVerseKey)closeEntirePresentation();
    else if(hasReply)requestPresentationReset();
    else {onStopForReset?.();onReset?.()}};
   window.addEventListener("1muslim:hudhud:voice-finish-presentation",finish);
@@ -2079,7 +2080,7 @@ export default function SearchHudHudCardStack({
         sourceBoundary={reader.frame.sourceBoundary} onChapter={reader.receive}
         error={reader.frame.error} muted={!speakerOn} canPlay={reader.ready&&speakerOn&&!!readerVoice}
         onBrowse={reader.browse} onPause={reader.pause} onPlay={reader.play}
-        onAcceptOverview={()=>{reader.pause();onIdlePhotoQuery?.("Give me a fresh overview of Surah "+verseLookupKey.split(":")[0])}} onClose={returnToStory} onOpenLibrary={reader.pause}/>
+        onAcceptOverview={()=>{reader.pause();onIdlePhotoQuery?.("Give me a fresh overview of Surah "+verseLookupKey.split(":")[0])}} onClose={closeEntirePresentation} onOpenLibrary={reader.pause}/>
       </div>:
      selectedGallery.length>0&&!resetFading?
       <div className={"shcTripleGallery"+(galleryPage%2===0?" shcGalleryTallRight":"")}>

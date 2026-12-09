@@ -41,6 +41,7 @@ async function exercise(browser,member,mobile){
   if(target.origin!==url)return route.abort();
   if(path==="/api/discover/ask"){
    const body=req.postDataJSON();calls.push(body);
+   if(body.message==="Read another story")return route.fulfill({status:429,json:{code:"HUDHUD_FREE_LIMIT_REACHED",limitReached:true}});
    const reply=calls.length===1?ark:calls.length===2?next:calls.length===3?"Right. Would you like another question?":"Here is another question. Would you like a clue?";
    return json({reply,images:[],matches:[],presentation:{kind:"text"},remaining:80});
   }
@@ -61,6 +62,19 @@ async function exercise(browser,member,mobile){
   const send=async s=>{await input.fill(s);await input.evaluate(el=>el.form.requestSubmit())};
   const history=page.locator(".shcSpeechHistoryEntry p");
   const drawer=async key=>page.locator(".shcSpeechShelfGrip").first().press(key);
+  const style=(selector,property)=>page.locator(selector).first().evaluate((el,key)=>getComputedStyle(el)[key],property);
+  const black="rgb(0, 0, 0)";
+  const checkPane=async mode=>{
+   await page.locator(`.shcSpeechShelf[data-mode=${mode}]`).waitFor({state:"attached"});
+   const surfaces=[".shcRestoredCommandDock",".shcVoiceFloat"];
+   if(mode!=="hidden")surfaces.push(".shcSpeechShelf");
+   for(const selector of surfaces)assert.equal(await style(selector,"backgroundColor"),black,tag+" "+mode+" "+selector);
+  };
+  const readableOnBlack=async selector=>{
+   const fill=await style(selector,"webkitTextFillColor");
+   const [r,g,b]=fill.match(/\d+/g).map(n=>Number(n)/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4);
+   assert.ok((.2126*r+.7152*g+.0722*b+.05)/.05>=4.5,tag+" "+selector+" "+fill);
+  };
   const done=async n=>{
    await drawer("End");
    await history.nth(n===5?1:n*2-1).waitFor({state:"attached"});
@@ -80,10 +94,21 @@ async function exercise(browser,member,mobile){
    const before=calls.length;
    await page.waitForTimeout(380);
    assert.equal(calls.length,before);
+   await readableOnBlack(".shcEditorialWord");
    await page.evaluate(text=>{window.mockMic.result(text,true);window.mockMic?.result(text,true)},text);
   };
+  const theme=page.locator(".hhHomeTheme");
+  await theme.waitFor();
+  if(!await page.locator(".hhPanes[data-night=true]").count())await theme.click();
+  await page.locator(".hhPanes[data-night=true]").waitFor();
+  await checkPane("hidden");
   await send("Quiz me on Islamic history");await done(1);
   assert.equal(calls[0].chat,true);assert.deepEqual(calls[0].history,[]);
+  await readableOnBlack(".shcCinemaNow");
+  await drawer("Enter");await checkPane("half");
+  await drawer("End");await checkPane("full");
+  await readableOnBlack(".shcSpeechHistoryEntry[data-messenger-speaker=hudhud] p");
+  await drawer("Home");await checkPane("hidden");
   await voice("B .. Noah");await done(2);
   assert.equal(calls[1].query,"");assert.equal(calls[1].chat,true);
   assert.equal(calls[1].message,"B .. Noah");assert.equal(calls[1].history.at(-1).content,ark);
@@ -101,6 +126,16 @@ async function exercise(browser,member,mobile){
   await page.waitForFunction(()=>!document.querySelector(".shcSpeechHistoryEntry"));
   await drawer("Home");await send("I earned a certificate");await done(5);
   assert.deepEqual(calls[4].history,[]);assert.equal(calls[4].chat,true);
+  await send("Read another story");
+  const card=".shcFreeLimitUpgrade";
+  await page.locator(card).waitFor();
+  await checkPane("hidden");
+  assert.equal(await style(card,"backgroundColor"),black,tag);
+  assert.equal(await style(card,"backgroundImage"),"none",tag);
+  for(const selector of ["strong","p","small"])await readableOnBlack(card+" "+selector);
+  await theme.click();await page.locator(".hhPanes[data-night=false]").waitFor();
+  assert.notEqual(await style(".shcVoiceFloat","backgroundColor"),black,tag);
+  assert.match(await style(card,"backgroundImage"),/gradient/,tag);
   assert.deepEqual(errors,[]);
   console.log("PASS",tag,calls.length,"committed requests");
  } catch(error){

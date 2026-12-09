@@ -169,7 +169,7 @@ test("continuous Home reader in Chrome – guest and member, scroll, resume, rot
     view.scrollTop=0;view.dispatchEvent(new Event("scroll",{bubbles:true}));
     await wait(()=>api.key==="114:1");
     void api.explain();await wait(()=>pending.length===7);
-    select("Close Qur’an reader").click();
+    select("Close entire presentation").click();
     await wait(()=>pending[6].events.signal.aborted);
     check(storyCalls===0,"reader cancellation replayed the old story");
    }

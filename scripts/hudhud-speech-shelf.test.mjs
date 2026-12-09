@@ -102,6 +102,14 @@ test("HudHud history distinguishes speakers by layout and neutral contrast in bo
  assert.match(css,/\.shcSpeechHistoryEntry:focus :is\(small,\.shcSpeechPause\)/);
  assert.match(css,/\.shcRestoredCommandDock:has\(\.shcSpeechShelf:is\(\[data-mode=half\],\[data-mode=full\]/);
 });
+test("night Home keeps a black speech surface independent of the history drawer",()=>{
+ const css=read("app/search/search-hudhud-speech-shelf.css");
+ assert.match(css,/\.hhPanes\[data-night=true\]>\.shcRestoredCommandDock,\s*\.hhPanes\[data-night=true\] \.shcRestoredCommandDock \.shcVoiceFloat\{\s*background:var\(--chat-paper\)!important/);
+ assert.match(css,/\[data-night=true\] \.shcRestoredCommandDock \.shcFreeLimitUpgrade\{\s*background:var\(--chat-paper\)!important;color:var\(--chat-ink\)/);
+ assert.match(css,/\[data-night=true\] \.shcRestoredCommandDock \.shcEditorialWord\{[^}]*-webkit-text-fill-color:currentColor!important/);
+ assert.match(read("app/search/hudhud-dual-home.css"),/\[data-night=true\]\[data-orb-mode=listening\]\{background:#000!important/);
+ assert.match(read("app/search/hudhud-dual-media.css"),/\[data-idle-deck=true\]:not\(\[data-night=true\]\)>\.shcRestoredCommandDock\{background:white/);
+});
 test("message tools are opt-in, keyboard dismissible and preserve the existing draft",()=>{
  const composer=read("app/search/HudHudMessengerComposer.tsx");
  assert.match(composer,/\[toolsOpen,setToolsOpen\]=useState\(false\)/);
