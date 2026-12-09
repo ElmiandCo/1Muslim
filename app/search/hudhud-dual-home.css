@@ -3,6 +3,9 @@
 @layer homePanes {
 .hhPassThrough{display:contents}
 .hhPanes{
+ --hh-ribbon-bottom:76px;
+ --hh-ribbon-height:clamp(46px,8svh,82px);
+ --hh-caption-space:calc(var(--hh-ribbon-bottom) + var(--hh-ribbon-height));
  --gap:6px;--prices:0px;--split:50%;--ease:cubic-bezier(.23,.74,.23,1);
  --first:calc(var(--split) - 3px - var(--prices)/2);
  --last:calc(100% - var(--split) - 3px - var(--prices)/2);
@@ -152,13 +155,18 @@ body:has(.hhPanes[data-full]){overflow:hidden}
  .hhOrbHandle:focus-visible{outline:2px solid #647bd8;outline-offset:2px}
  .hhPanes[data-floating-speech=true] .shcCinemaStage{visibility:hidden!important}
  .hhPanes[data-floating-speech=true] .shcCinemaStage *{visibility:hidden!important}
- .hhPanes:has(.shcIntentCanvas)>.shcRestoredCommandDock{z-index:4!important}
+ /* The collapsed drawer has no composer to clear. Keep the resize arrow
+    beside the grip and below the ribbon, including during dictation. */
+ .hhPanes>.shcRestoredCommandDock:has(.shcSpeechShelf[data-mode=hidden]) .shcCommandResizeHandle{
+  bottom:8px!important;
+ }
+ .hhPanes .shcSpeechShelf[data-mode=hidden]{right:52px!important;left:52px!important}
  /* Both speakers stay in the lower grid track, including an empty
     photo pane. Independent vertical flights used to cross at fast rates. */
  .hhCaptionSky{
   position:absolute;grid-column:1;grid-row:3;inset:0;container-type:size;
   display:flex;flex-direction:column;justify-content:safe center;
-  box-sizing:border-box;padding:12px clamp(6px,1.6vw,14px) clamp(48px,8svh,82px);
+  box-sizing:border-box;padding:12px clamp(6px,1.6vw,14px) var(--hh-caption-space);
   overflow:clip;pointer-events:none;z-index:5;user-select:none;gap:4px;
  }
  @media(orientation:landscape){.hhCaptionSky{grid-column:3;grid-row:1}}
@@ -181,7 +189,7 @@ body:has(.hhPanes[data-full]){overflow:hidden}
   min-height:0!important;box-sizing:border-box!important;flex:1 1 0!important;
   margin:0!important;padding-inline:0!important;overflow:hidden!important;
  }
- .hhPanes .shcRestoredCommandDock:has(.shcIntentCanvas) .shcSpeechNow .shcIntentCanvas{padding:6px clamp(6px,1.6vw,14px) clamp(30px,6svh,62px)!important;container-type:inline-size}
+ .hhPanes .shcRestoredCommandDock:has(.shcIntentCanvas) .shcSpeechNow .shcIntentCanvas{padding:6px clamp(6px,1.6vw,14px) var(--hh-caption-space)!important;container-type:inline-size}
  .hhPanes .shcIntentEditorial{
   gap:4px!important;justify-content:safe center!important;
   font-size:max(15px,calc(clamp(20px,6.6cqw,38px) * var(--hh-fit,1)))!important;

@@ -1,7 +1,7 @@
 "use client";
 import {useId,useLayoutEffect,useRef} from "react";
 import type {HudHudAudioBands} from "./HudHudSpectralWaves";
-import {followEnergy,HUDHUD_OUTPUT_ENERGY,measuredOutput,progressAfter,soundEnergy,strandPath} from "../lib/hudhud-ribbon";
+import {RIBBON_STRANDS,followEnergy,HUDHUD_OUTPUT_ENERGY,measuredOutput,progressAfter,soundEnergy,strandPath} from "../lib/hudhud-ribbon";
 import "./hudhud-voice-ribbon.css";
 
 type Props={bands:HudHudAudioBands;speaking:boolean;listening:boolean;paused:boolean};
@@ -109,8 +109,8 @@ export default function HudHudVoiceRibbon({speaking,listening,paused}:Props){
     <stop offset="0" stopColor="#28c9eb"/><stop offset=".44" stopColor="#5068ed"/>
     <stop offset=".72" stopColor="#834ce5"/><stop offset="1" stopColor="#c771e7"/>
    </linearGradient></defs>
-   {[0,1,2,3].map(i=><path key={i} fill="none" stroke={`url(#${id})`}
-    strokeLinecap="round" vectorEffect="non-scaling-stroke" strokeWidth={i%2?1.3:2.1} opacity={i%2 ? .57 : .96}/>)}
+   {Array.from({length:RIBBON_STRANDS},(_,i)=><path key={i} fill="none" stroke={`url(#${id})`}
+    strokeLinecap="round" vectorEffect="non-scaling-stroke" strokeWidth={i%2 ? .8 : 1.35} opacity={i<4 ? .85 : .55}/>)}
   </svg>
  </div>;
 }
