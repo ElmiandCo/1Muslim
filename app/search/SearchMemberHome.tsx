@@ -1,4 +1,5 @@
 "use client";
+import {hudHudShoppingIntent} from "../lib/hudhud-shopping-intent";
 import {acousticTurn,continuousVoiceEnabled,voiceTimings} from "../lib/hudhud-acoustic-turn";
 import HudHudHomeTheme from "./HudHudHomeTheme";
 import {interfaceAction} from "../lib/hudhud-interface";
@@ -693,7 +694,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  };
  // Starting the welcome always requires a real gesture, including for returning members.
  const quranReaderOpen=Boolean(hudHudRequestedVerseKey(request?.query||presentationQuestion)||hudHudCitedVerseKey(cardReply?.content||""));
+ const [shopSubject,setShopSubject]=useState("");
  const closeQuranPresentation=()=>{
+  setShopSubject("");
   stopAudio();homeImageReply.current=null;setHomeStoryboard(null);setCardReply(null);setRequest(null);
   setPresentationQuestion("");setGalleryReplyImages([]);setClosingIllustration(null);
   setQuranAnalytics(false);setQuranAnalyticsExpanded(false);
@@ -734,6 +737,13 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(original)landingVoiceInterrupted.current=true;
   if(original){setWelcomeActive(false);if(welcomeClear.current!==null){clearTimeout(welcomeClear.current);welcomeClear.current=null}}
   if(!original)return;
+  const shopping=mode!=="chat"&&!freeLimitReached&&hudHudShoppingIntent(original);
+  if(shopping){
+   requestSequence.current++;closeQuranPresentation();setCreatedImage(null);
+   setHomeWebResults(null);setCompletedPresentation(null);setRevisionPending(false);
+   setShopSubject(shopping);userInput.current?.blur();setFocused(false);return;
+  }
+  setShopSubject("");
   // Launch 1Muslim Games locally for explicit HudHud commands only; avoid a
   // paid AI/search call and retain current Search, Command Center and pricing.
   if(isHudHudGameLaunchRequest(original)){
@@ -1787,7 +1797,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
    {!createdImage&&<SearchHudHudCardStack line={cardReply} privateConversation={request?.mode==="chat"} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} quranAnalytics={quranAnalytics} quranAnalyticsUserId={member?.id??null} quranAnalyticsExpanded={quranAnalyticsExpanded} onQuranAnalyticsExpandedChange={setQuranAnalyticsExpanded} errorMessage={answerFailure} freeLimitReached={freeLimitReached} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening||bargeInActive}
      onColorSelected={()=>{
-      stopAudio();homeImageReply.current=null;pendingAssistantOffer.current=null;
+      setShopSubject("");stopAudio();homeImageReply.current=null;pendingAssistantOffer.current=null;
       setRequest(null);setThinking(false);setCardReply(null);setHomeStoryboard(null);
       setGalleryReplyImages([]);setClosingIllustration(null);setAnswerFailure("");
      }}
@@ -1807,7 +1817,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      settledVoice={request?.mode==="hudhud"?request.voiceContext:""}
      actionQuery={request?.voiceContext||request?.query} rawSpeech={request?.voiceContext||liveTranscript?rawTranscript.current:""}
      question={request?.mode==="chat"?"":thinking&&cardReply?presentationQuestion:request?.query||""}
-     readerSession={"member-"+(request?.token??0)} readerVoice={()=>readerPlayer.current??=createHudHudAiVoicePlayer()}
+     shopSubject={shopSubject} readerSession={"member-"+(request?.token??0)} readerVoice={()=>readerPlayer.current??=createHudHudAiVoicePlayer()}
      visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar} onOrbListen={()=>{
        if(bargeInActive||listening||recognition.current||micPermission==="denied")return;
        micEnabledByTap.current=true;setPaused(false);setVoiceError("");startRecognition(true);
