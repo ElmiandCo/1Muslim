@@ -1,3 +1,4 @@
+import "./hudhud-pane-exchange.test.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {dropPane,mediaFit,quarterTurn,turnDelta} from "../app/search/hudhud-media-gestures.ts";

@@ -3,6 +3,7 @@
 import {useLayoutEffect,useRef,useState,type RefObject} from "react";
 import type {HudHudClipTransport} from "../components/HudHudClipPlayer";
 import {beginMediaScrub} from "./hudhud-media-scrub";
+import {mountPaneExchange,type HeldPane} from "./hudhud-pane-exchange";
 import {mountMediaGestures} from "./hudhud-media-gestures";
 import HudHudMediaControls from "./HudHudMediaControls";
 import type {Pane} from "./hudhud-pane-camera";
@@ -46,13 +47,7 @@ export default function HudHudDualMedia(props:Props){
   gestures.current?.rotate(orientation.current);
   if(both){otherAngle.current+=angle;secondary.current?.rotate(otherAngle.current)}
  };
- const previousIdle=useRef(props.idleFrame);
- useLayoutEffect(()=>{
-  if(props.idleFrame&&previousIdle.current&&previousIdle.current!==props.idleFrame){
-   setPane(current=>current==="top"?"bottom":"top");
-  }
-  previousIdle.current=props.idleFrame;
- },[props.idleFrame]);
+ const exchange=useRef<ReturnType<typeof mountPaneExchange>|null>(null);
  const scrub=useRef<ReturnType<typeof beginMediaScrub>|null>(null);
 
  // Only the small control strip subscribes to the provider clock.
@@ -87,25 +82,30 @@ export default function HudHudDualMedia(props:Props){
   scrub.current=null;
   if(!document.hidden)commit?.(props,value);
  }
- function transfer(next:Pane){
-  const root=host.current;
-  if(!root||next===pane)return;
-  delete root.dataset.focusPane;
+ function transfer(next:Pane,held?:HeldPane,automatic=false){
+  if(!exchange.current?.move(next,held))return false;
   setPane(next);
-  props.interact();
+  if(!automatic)props.interact();
+  return true;
  }
  const latest=useRef({toggle,transfer,props});
  latest.current={toggle,transfer,props};
  useLayoutEffect(()=>{
   const root=host.current;
-  if(!root)return;
-  root.dataset.mediaPane=pane;
-  return()=>{delete root.dataset.mediaPane};
- },[host,pane]);
- useLayoutEffect(()=>{
-  const root=host.current;
   const surface=root?.querySelector<HTMLElement>(props.pinned?".hhPinPrimary":cinema?".hhCinema":".shcStableRoot");
-  if(!root||!surface)return;
+  const second=root?.querySelector<HTMLElement>(props.pinned?".hhPinSecondary":".shcRestoredCommandDock");
+  if(!root||!surface||!second)return;
+  // Keep placement on the stable Home host across slide / player remounts.
+  // Explicitly positioned pairs have their own order until the pins clear.
+  const previous=root.dataset.mediaPane==="bottom"?"bottom":"top";
+  const initial=props.pinned?"top":previous;
+  root.dataset.mediaPane=initial;
+  setPane(initial);
+  exchange.current=mountPaneExchange(root,surface,second);
+  const intro=()=>{
+   if(latest.current.props.idleFrame&&!props.pinned&&!cinema)latest.current.transfer("bottom",undefined,true);
+  };
+  root.addEventListener("hudhud:intro-exchange",intro);
   const activity=()=>{
    latest.current.props.interact();
    setActivity(n=>n+1);
@@ -116,17 +116,14 @@ export default function HudHudDualMedia(props:Props){
    lastHover=event.timeStamp;
    setActivity(n=>n+1);
   };
-  const second=root.querySelector<HTMLElement>(props.pinned?".hhPinSecondary":".shcRestoredCommandDock");
   root.addEventListener("pointermove",hover);
   root.addEventListener("pointerdown",activity,{passive:true});
-  if(second){
-   secondary.current=mountMediaGestures({
-    host:root,surface:second,onActivity:activity,onTap:activity,
-    onTransfer:next=>latest.current.transfer(next==="top"?"bottom":"top")
-   });
-  }
+  secondary.current=mountMediaGestures({
+   host:root,surface:second,onActivity:activity,onTap:activity,
+   onTransfer:(next,held)=>latest.current.transfer(next==="top"?"bottom":"top",held)
+  });
   const controller=mountMediaGestures({
-   host:root,surface,onTransfer:next=>latest.current.transfer(next),
+   host:root,surface,onTransfer:(next,held)=>latest.current.transfer(next,held),
    onActivity:activity,
    onTap:()=>{
     activity();
@@ -143,11 +140,15 @@ export default function HudHudDualMedia(props:Props){
    if(![90,-90,180,-180,270,-270].includes(angle))return;
    rotate(angle,both);activity();
   };
-  const home=()=>setPane("top");
+  const home=()=>latest.current.transfer("top");
   root.addEventListener("hudhud:rotate",turn);
   root.addEventListener("hudhud:home-position",home);
   root.addEventListener("hudhud:reset-framing",reset);
   return()=>{
+   root.removeEventListener("hudhud:intro-exchange",intro);
+   exchange.current?.dispose();exchange.current=null;
+   if(props.pinned)root.dataset.mediaPane=previous;
+   if(root.dataset.mediaPane==="top")delete root.dataset.mediaPane;
    root.removeEventListener("pointermove",hover);
    root.removeEventListener("pointerdown",activity);
    secondary.current?.dispose();secondary.current=null;

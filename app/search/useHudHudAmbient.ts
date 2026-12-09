@@ -1,5 +1,6 @@
 "use client";
 import {useLayoutEffect,useRef,useState,type RefObject} from "react";
+import {mountPaneIntro} from "./hudhud-pane-exchange";
 import {ambientStep,ambientTiming} from "../lib/hudhud-continuity";
 
 // Each phase gets its own foreground time. A late decode extends the still,
@@ -7,12 +8,20 @@ import {ambientStep,ambientTiming} from "../lib/hudhud-continuity";
 export function useHudHudAmbient(host:RefObject<HTMLDivElement|null>,idle:boolean,offer:boolean,
  resolved:boolean,frame:number,canAdvance:()=>boolean,advance:()=>void){
  const [phase,setPhase]=useState("intro");
+ const intro=useRef<ReturnType<typeof mountPaneIntro>|null>(null);
  const entered=useRef(false),invited=useRef(false),shown=useRef(0);
  const actions=useRef({canAdvance,advance});
  actions.current={canAdvance,advance};
  if(offer)invited.current=true;
  const canInvite=invited.current;
  useLayoutEffect(()=>{
+  if(!host.current)return;
+  const demo=mountPaneIntro(host.current);
+  intro.current=demo;
+  return demo.dismiss;
+ },[host]);
+ useLayoutEffect(()=>{
+  if(resolved||entered.current&&!idle)intro.current?.dismiss();
   if(!idle){setPhase("off");return}
   if(resolved){setPhase("handoff");return}
   shown.current=0;
@@ -23,13 +32,14 @@ export function useHudHudAmbient(host:RefObject<HTMLDivElement|null>,idle:boolea
   if(!root||!idle||resolved||phase==="off"||phase==="handoff")return;
   const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches||
    (navigator as Navigator&{connection?:{saveData?:boolean}}).connection?.saveData;
+  if(phase==="show")intro.current?.reveal(!!reduced);
   let timer=0,started=0,remaining=0;
   const begin=()=>{entered.current=true;setPhase("waiting")};
   function step(){
    if(document.hidden)return;
    if(phase==="intro"||phase==="invite"){setPhase("depart");return}
    if(phase==="depart"||phase==="rest"){begin();return}
-   if(phase==="show"&&(!actions.current.canAdvance()||
+   if(phase==="show"&&(root?.dataset.exchanging||!actions.current.canAdvance()||
     root?.querySelector("[data-media-dragging=true],[data-media-framing=true],[data-media-zoomed=true],dialog[open],:focus-visible"))){
     schedule(250);return;
    }
