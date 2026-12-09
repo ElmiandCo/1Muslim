@@ -45,12 +45,15 @@ test("image discovery only accepts tool output with a Commons File page and rech
  const output=[{type:"web_search_call",results:[hit,hit,{...hit,source_website_url:"https://evil.com/"},
   {...hit,type:"text_result"},{...hit,image_url:"https://localhost/test"}]},{type:"message",results:[hit]}];
  assert.deepEqual(imageHits(output),[{file:"File:Dog.jpg",page:hit.source_website_url,image:hit.image_url,thumbnail:hit.thumbnail_url,caption:"A dog"}]);
- let requests=0;
+ assert.equal(imageHits([{type:"web_search_call",results:[{...hit,source_website_url:"https://en.wikipedia.org/wiki/Dog",
+  image_url:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/b3/Golden_dog.jpg/320px-Golden_dog.jpg"}]}])[0].file,"File:Golden_dog.jpg");
+ let requests=0,requestModel="";
  stub(t,(url,init)=>{
   requests++;
   if(url.includes("claim_search_api_quota"))return Response.json(true);
   if(url==="https://api.openai.com/v1/responses"){
    const body=JSON.parse(init.body);
+   requestModel=body.model;
    assert.equal(body.store,false);assert.equal(body.max_tool_calls,1);
    assert.deepEqual(body.tools[0].search_content_types,["image","text"]);
    assert.deepEqual(body.include,["web_search_call.results"]);
@@ -61,7 +64,7 @@ test("image discovery only accepts tool output with a Commons File page and rech
    extmetadata:{LicenseShortName:{value:"CC BY 4.0"}}}]}]}});
  });
  assert.deepEqual(await discoverPhotos("requested a dog"),[]); // No author or license URL
- assert.equal(requests,3);
+ assert.equal(requests,3);assert.equal(requestModel,"gpt-6.1-terra");
 });
 test("structured decisions reject out-of-range, duplicate, malformed and missing results",()=>{
  assert.deepEqual(readVerdicts([message([entry(1,false),entry(0)])],2),[true,false]);

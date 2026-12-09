@@ -7,7 +7,7 @@ import type {ImageSearchResult} from "./one-muslim-image-search";
 type Feature="discovery"|"verification"|"merchant";
 type Item={type?:string;results?:unknown[];action?:{sources?:{url?:string}[]};
  content?:{type:string;text?:string;annotations?:{type:string;url?:string}[]}[]};
-type Reply={output?:Item[];usage?:{input_tokens?:number;output_tokens?:number};error?:{code?:string;param?:string}};
+type Reply={output?:Item[];usage?:{input_tokens?:number;output_tokens?:number};error?:{code?:string;param?:string;message?:string}};
 const backoff=new Map<Feature,number>();
 const safeCode=(s:unknown)=>typeof s==="string"&&/^[a-z0-9_.[\]-]{1,64}$/i.test(s)?s:undefined;
 
@@ -30,17 +30,22 @@ async function responses(feature:Feature,body:object,signal:AbortSignal):Promise
   return [];
  }
  try{
-  const model="gpt-4.1-mini";
+  // Hosted web_search with domain filters requires a newer tool-capable
+  // model. Keep the smaller image verifier independent of search access.
+  const search=feature!=="verification";
+  const model=search?"gpt-6.1-terra":"gpt-4.1-mini";
   const response=await fetch("https://api.openai.com/v1/responses",{
    method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+key},
-   body:JSON.stringify({model,store:false,max_output_tokens:350,...body}),
+   body:JSON.stringify({model,store:false,max_output_tokens:350,...(search?{reasoning:{effort:"none"}}:{}),...body}),
    redirect:"error",cache:"no-store",signal
   });
   const data=await response.json() as Reply;
   const output=Array.isArray(data?.output)?data.output:[];
   console.info("[HH60] api",JSON.stringify({feature,model,status:response.status,ms:Date.now()-start,
    input:data.usage?.input_tokens,output:data.usage?.output_tokens,searches:output.filter(i=>i.type==="web_search_call").length,
-   code:safeCode(data.error?.code),param:safeCode(data.error?.param)}));
+   imageHits:feature==="discovery"?output.reduce((n,i)=>n+(Array.isArray(i.results)?i.results.filter(r=>!!r&&typeof r==="object"&&"type" in r&&r.type==="image_result").length:0),0):undefined,
+   code:safeCode(data.error?.code),param:safeCode(data.error?.param),
+   issue:response.ok?undefined:["search_content_types","image_settings","allowed_domains","filters","unsupported","not supported","model","permission","quota"].find(k=>data.error?.message?.toLowerCase().includes(k))}));
   if(!response.ok){
    if([400,401,403,404,429].includes(response.status))backoff.set(feature,Date.now()+300_000);
    return [];
@@ -68,9 +73,15 @@ export function imageHits(output:Item[]){
    if(!row||typeof row!=="object"||!("type" in row)||row.type!=="image_result")continue;
    const r=row as Record<string,unknown>;
    const img=url(r.image_url),page=url(r.source_website_url),thumb=url(r.thumbnail_url);
-   if(!img||!page||img.hostname!=="upload.wikimedia.org"||page.hostname!=="commons.wikimedia.org")continue;
+   if(!img||!page||img.hostname!=="upload.wikimedia.org")continue;
    try{
-    const file=decodeURIComponent(page.pathname).match(/^\/wiki\/(File:[^|#?\u0000-\u001f]{1,220}\.(?:jpeg|jpg|webp|png))$/i)?.[1];
+    // Commons photos can appear on a Wikipedia article. A canonical CDN
+    // filename can identify the Commons record, but cannot establish rights.
+    const filePage=page.hostname==="commons.wikimedia.org"?
+     decodeURIComponent(page.pathname).match(/^\/wiki\/(File:[^|#?\u0000-\u001f]{1,220}\.(?:jpeg|jpg|webp|png))$/i)?.[1]:null;
+    const fileName=/^(?:[a-z-]+\.)?wikipedia\.org$/.test(page.hostname)?
+     decodeURIComponent(img.pathname).match(/^\/wikipedia\/commons\/(?:thumb\/)?[a-f0-9]\/[a-f0-9]{2}\/([^/|#?\u0000-\u001f]{1,220}\.(?:jpeg|jpg|webp|png))(?:\/[^/]+)?$/i)?.[1]:null;
+    const file=filePage||(fileName?"File:"+fileName:null);
     if(!file)continue;
     hits.set(file,{image:img.href,page:page.href,thumbnail:thumb?.href||"",
      caption:typeof r.caption==="string"?r.caption.slice(0,240):"",file});
@@ -86,9 +97,9 @@ export async function discoverPhotos(raw:string):Promise<ImageSearchResult[]>{
  const signal=AbortSignal.timeout(4150);
  const output=await responses("discovery",{
   tools:[{type:"web_search",search_content_types:["image","text"],image_settings:{max_results:5,caption:true},
-   filters:{allowed_domains:["commons.wikimedia.org"]}}],
+   filters:{allowed_domains:["commons.wikimedia.org","upload.wikimedia.org"]}}],
   include:["web_search_call.results"],tool_choice:"required",max_tool_calls:1,
-  input:"Find Wikimedia Commons File pages for photographs of "+topic+". Use one image search. Return only the file names."
+  input:"Find Wikimedia Commons File pages for photographs of "+topic+". Use one image search. Reply only OK."
  },signal);
  const hits=imageHits(output);
  if(!hits.length)return [];
