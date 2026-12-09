@@ -61,7 +61,13 @@ test("signed-in Home is silent for first four seconds and stops welcome if user 
  const member=source("app/search/SearchMemberHome.tsx");
  assert.match(member,/landingSilentUntil=useRef\(Date\.now\(\)\+4000\)/);
  assert.match(member,/landingVoiceInterrupted=useRef\(false\)/);
- assert.match(member,/setTimeout\(greet,Math\.max\(0,landingSilentUntil\.current-Date\.now\(\)\)\)/);
+ const arrival=source("app/search/HudHudArrival.tsx");
+ assert.match(arrival,/window\.setTimeout\(finish,4000\)/);
+ assert.match(member,/if\(!gesture\|\|!arrival\.offer\|\|!member/);
+ assert.match(member,/Date\.now\(\)<landingSilentUntil\.current/);
+ assert.match(member,/if\(greetingGuard\.current\.active\)\{stopAudio\(\);setWelcomeActive\(false\)\}/);
+ assert.doesNotMatch(member,/setTimeout\(greet,/);
+ assert.doesNotMatch(source("app/search/SearchGuestHudHudHome.tsx"),/setTimeout\(\(\)=>welcome\(\)/);
  assert.match(member,/landingVoiceInterrupted\.current\|\|speechTranscribing\.current/);
  assert.match(member,/landingVoiceInterrupted\.current=true/);
  assert.doesNotMatch(member,/hudHudBackchannelCue\(/);

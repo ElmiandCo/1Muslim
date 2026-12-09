@@ -9,6 +9,9 @@ import {useHudHudCinema} from "./useHudHudCinema";
 import HudHudLivingQuery from "./HudHudLivingQuery";
 import "./hudhud-living.css";
 import HudHudWelcomeCue from "./HudHudWelcomeCue";
+import HudHudArrival from "./HudHudArrival";
+import HudHudActPhoto from "./HudHudActPhoto";
+import {actTopic} from "../lib/hudhud-act-first";
 import {useHomeOrbTransport} from "../lib/use-hudhud-orb-presentation";
 
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties,type PointerEvent as ReactPointerEvent,type KeyboardEvent as ReactKeyboardEvent} from "react";
@@ -176,6 +179,9 @@ type Props={
   readerVoice?:ReaderVoice;
   readerSession?:string;
   stopWelcome?:()=>void;
+  startWelcome?:()=>void;
+  deferWelcome?:()=>void;
+  settledVoice?:string;
   onPlayFrom?:(index:number,preserveSound?:boolean)=>void;
   onSelectSlide?:(index:number)=>void;
   onReset?:()=>void;
@@ -230,7 +236,7 @@ function sceneIllustration(text:string){
  */
 export default function SearchHudHudCardStack({
  line=null,errorMessage="",freeLimitReached=false,voicePending=false,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",visualConfirmation="",visualConfirmationChar=-1,liveSecondWait=false,heardText="",actionQuery="",rawSpeech="",playbackPaused=false,
- introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,stopWelcome,onOrbListen,onMicOff,readerVoice,readerSession="",onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onColorSelected,onDescribeMedia,onIdlePhotoQuery,fusionPort,onCommandCenterTap,onMessengerSend,onMessengerMicrophone,onSpeakerToggle,speakerOn=true,quranAnalytics=false,quranAnalyticsUserId=null,quranAnalyticsExpanded=false,onQuranAnalyticsExpandedChange
+ introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,stopWelcome,startWelcome,deferWelcome,settledVoice="",onOrbListen,onMicOff,readerVoice,readerSession="",onPause,onPlayFrom,onSelectSlide,onReset,onStopForReset,onColorSelected,onDescribeMedia,onIdlePhotoQuery,fusionPort,onCommandCenterTap,onMessengerSend,onMessengerMicrophone,onSpeakerToggle,speakerOn=true,quranAnalytics=false,quranAnalyticsUserId=null,quranAnalyticsExpanded=false,onQuranAnalyticsExpandedChange
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
  const audioBands=useHudHudAudioBands();
@@ -570,9 +576,10 @@ export default function SearchHudHudCardStack({
  useEffect(()=>()=>{if(speechEchoTimer.current!==null)clearTimeout(speechEchoTimer.current)},[]);
  // The real image provider runs concurrently with live "show me photos of"
  // speech, before the search is submitted or the caption clears.
+ const voiceLabel=actTopic(settledVoice);
  const fastPhoto=useHudHudLiveVoicePhotos({
   liveTranscript:"",question,
-  enabled:Boolean(preparing&&editorial&&!allowCardDrag&&!privateConversation&&!requestedVerseKey&&!visualConfirmation.trim())
+  enabled:Boolean(preparing&&editorial&&!allowCardDrag&&!privateConversation&&!requestedVerseKey&&!visualConfirmation.trim()&&!voiceLabel)
  });
  const rapidPhotoSubject=fastPhoto.subject;
  // Interim speech is local. Only committed, public subjects may leave Home.
@@ -864,7 +871,7 @@ export default function SearchHudHudCardStack({
   if(homeFadeTimer.current!==null)clearTimeout(homeFadeTimer.current);
   homeFadeTimer.current=window.setTimeout(()=>{
    setDepartingHomePhoto(null);homeFadeTimer.current=null;
-  },HUDHUD_HOME_TOPIC_IMAGE_FADE_MS+100);
+  },(voiceLabel?HUDHUD_CINEMATIC_IMAGE_FADE_MS:HUDHUD_HOME_TOPIC_IMAGE_FADE_MS)+100);
  };
  const manualPhoto=promotedPhoto?.frameKey===frameKey&&sourceImages.some(item=>item.imageUrl===promotedPhoto.photo.imageUrl)?promotedPhoto.photo:null;
  // The current beat may temporarily lack a newly sourced picture. Retain
@@ -1889,6 +1896,14 @@ export default function SearchHudHudCardStack({
   return()=>{panes.lowerTap.current=null};
  });
  const suspended=cinema.open||orb.mode==="listening"&&techOrbVisible;
+ const earlyVoice=Boolean(listening&&liveTranscript.trim());
+ const actAllowed=dual&&techOrbVisible&&!cinema.open&&!heldColorCue&&!welcomeActive&&
+  !pinned&&!privateConversation&&!showingOffer&&!showingMembership&&!freeLimitReached&&!resetFading&&
+  !errorMessage&&!visualConfirmation.trim()&&!liveColorCue&&!sourcePlayer&&!line?.profileAvatar;
+ const actSubject=earlyVoice?actTopic(liveTranscript):preparing?voiceLabel:liveTranscript.trim()?"":hasReply?voiceLabel:"";
+ const actReady=Boolean(hasReply&&!preparing&&(imageUrl?
+  settledHomePhoto?.line===line&&settledHomePhoto.frameKey===frameKey&&settledHomePhoto.src===imageUrl:
+  !topicSearching.current&&line?.homeVisual!=="photo"));
  const pair=dual&&!freeLimitReached&&!privateConversation&&!requestedVerseKey&&!directionMode&&!quranAnalytics&&!prophetVisual&&!cinema.open?pinned:null;
  const interactiveMedia=!!pair||dual&&!freeLimitReached&&!requestedVerseKey&&!directionMode&&!quranAnalytics&&
   !prophetVisual&&!privateConversation&&!resetFading&&!preparing&&!heldColorCue&&
@@ -1920,6 +1935,7 @@ export default function SearchHudHudCardStack({
  },[dragStorageKey,frameKey,line,visibleSources,galleryPage,heldColorCue,suspended,resetFading,gamePhase,
     showingMembership,directionMode,privateConversation,requestedVerseKey,prophetVisual,quranAnalytics]);
  return <div data-pinned={pair?"true":undefined} data-idle-deck={idleDeck?"true":undefined} data-cinema={cinema.open?(cinema.closing?"closing":"open"):undefined} data-orb-mode={techOrbVisible&&!cinema.open?orb.mode:"free"} ref={panes.root} className={dual?"hhPanes":"hhPassThrough"}
+   data-act-first={voiceLabel&&!privateConversation&&!requestedVerseKey&&!prophetVisual?"true":undefined}
    data-floating-speech={floatSpeech?"true":"false"}
    data-prices={showPrices?(freeLimitReached?"return":"opening"):"hidden"}
    data-night={night} data-chart-full={quranAnalytics&&quranAnalyticsExpanded}
@@ -2164,6 +2180,15 @@ export default function SearchHudHudCardStack({
         hasSearchText={Boolean(question.trim()||heardText.trim())}
         />
       </div></div></>}
+ {actAllowed&&<HudHudActPhoto topic={actSubject} settled={!earlyVoice&&!!voiceLabel}
+  bridge={!liveTranscript.trim()&&!voiceLabel&&!preparing&&!hasReply}
+  ready={!earlyVoice&&actReady}/>}
+ {dual&&!cinema.open&&!requestedVerseKey&&!quranAnalytics&&!directionMode&&!prophetVisual&&!pinned&&!freeLimitReached&&
+  <HudHudArrival text={welcomeText} offset={welcomeChars}
+   active={welcomeActive&&!liveTranscript.trim()&&!hasReply&&!preparing&&!suspended}
+   start={techOrbVisible&&!hasReply&&!heldColorCue&&!preparing&&!liveTranscript.trim()&&!suspended&&
+    !showingOffer&&!errorMessage&&!visualConfirmation.trim()&&!question.trim()?startWelcome:undefined}
+   later={deferWelcome}/>}
  {dual&&techOrbVisible&&!hasReply&&!heldColorCue&&!preparing&&!liveTranscript.trim()&&!suspended&&stopWelcome&&
   <HudHudWelcomeCue stop={stopWelcome} active={welcomeActive}
     spoken={welcomeText.slice(0,welcomeChars)}/>}
