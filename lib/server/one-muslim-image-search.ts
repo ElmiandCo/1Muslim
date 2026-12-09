@@ -1,3 +1,4 @@
+import {publicPortraitSearch} from "./hudhud-public-portrait";
 import {searchCommonsImages,isPublicCommonsImageQuery} from "./one-muslim-commons-images";
 import {
  searchOpenversePhotos,searchPexelsPhotos,searchUnsplashPhotos,searchGoogleLegacyPhotos
@@ -183,7 +184,13 @@ export async function searchImages(query:string):Promise<ImageSearchResponse>{
  const key=normalized.toLowerCase();
  const running=inflight.get(key);
  if(running)return running;
- const work=performSearch(normalized).finally(()=>inflight.delete(key));
+ const work=(key.startsWith("portrait:")?publicPortraitSearch(normalized).then(result=>{
+  if(result.results.length){
+   if(cache.size>100)cache.clear();
+   cache.set(key,{expires:Date.now()+180_000,response:result});
+  }
+  return result;
+ }):performSearch(normalized)).finally(()=>inflight.delete(key));
  inflight.set(key,work);
  return work;
 }
