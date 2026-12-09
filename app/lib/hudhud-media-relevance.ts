@@ -5,7 +5,7 @@ import {hudHudNamedSceneSubject,hudHudPublicMediaSubject,hudHudMediaTitleMatches
 export {hudHudPublicMediaSubject,hudHudMediaTitleMatchesCaption};
 import {hudHudFootwearPhotoMatches,hudHudHeelEvidence} from "./hudhud-footwear-visuals";
 import {hudHudCellScienceCaptionMatches} from "./hudhud-cell-science-media";
-import {hudHudPublicBeatFocus,hudHudDomesticBeatFocus,hudHudNamedBirdCaption} from "./hudhud-public-scene-topics";
+import {HUDHUD_DOG_CAPTION,hudHudPublicBeatFocus,hudHudDomesticBeatFocus,hudHudNamedBirdCaption} from "./hudhud-public-scene-topics";
 import {hudHudPandasSourceMatches,hudHudPandasSense} from "./hudhud-pandas-sense";
 import {hudHudScreenMediaSeries,hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches,hudHudScreenTitles,hudHudScreenPortraitSubject,hudHudScreenPortraitCaptionMatches,hudHudScreenCastActors} from "./hudhud-screen-media";
 
@@ -23,7 +23,9 @@ const animals:Record<string,RegExp>={
  jaguar:/\bjaguars?\b/i,
  lion:/\blions?\b/i,
  tiger:/\btigers?\b/i,
- dog:/\b(?:dogs?|pupp(?:y|ies)|beagles?|retrievers?|canines?|spaniels?|husk(?:y|ies)|greyhounds?|poodles?)\b/i,
+ squirrel:/\bsquirrels?\b(?! (?:monkey|fish))/i,
+ pelican:/\bpelicans?\b/i,
+ dog:HUDHUD_DOG_CAPTION,
  cat:/\b(?:cats?|kittens?|felines?|tabby|tabbies)\b/i,
  elephant:/\belephants?\b/i,
  giraffe:/\bgiraffes?\b/i,
@@ -35,7 +37,7 @@ const animals:Record<string,RegExp>={
  horse:/\bhorses?\b/i,
  wolf:/\b(?:wolves|wolf)\b/i,
 };
-const animalOrder=["cheetah","leopard","jaguar","lion","tiger","elephant","giraffe","bat","hyena","shark","turtle","zebra","horse","wolf","dog","cat"] as const;
+const animalOrder=["cheetah","leopard","jaguar","lion","tiger","elephant","giraffe","bat","hyena","shark","turtle","zebra","horse","wolf","squirrel","pelican","dog","cat"] as const;
 const NAMED_CAR_MODEL=/\b(?:Toyota\s+(?:Supra|Corolla|Camry|GR86|Prius|Land\s+Cruiser)|Porsche\s+(?:911|Cayenne|Taycan)|BMW\s+(?:M3|M4|M5|i8)|Honda\s+(?:Civic|Accord)|Ford\s+(?:Mustang|F-150)|Nissan\s+(?:GT-R|Skyline|370Z)|Tesla\s+Model\s+[3SXY])\b/i;
 const meaningful=(value:string)=>clean(value).split(" ").filter(Boolean);
 export const hudHudNamedCarModel=(text:string)=>text.match(NAMED_CAR_MODEL)?.[0]||null;
