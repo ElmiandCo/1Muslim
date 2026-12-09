@@ -56,6 +56,7 @@ import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar} from ".
 import {hudHudContinuousStory,hudHudStoryVoicePosition,hudHudSafeIllustrationPrompt} from "../lib/hudhud-story-handoff";
 import {parseHudHudPointCommand,hudHudReviewSceneIndex} from "../lib/hudhud-presenter-plan";
 import {HUDHUD_VOICE_INPUT_EVENT} from "../lib/hudhud-photo-dismiss";
+import {paneRequest} from "../lib/hudhud-pane-request";
 import {cinemaCommand} from "../lib/hudhud-cinema";
 import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
 import {parseHudHudDirectorDirective} from "../lib/hudhud-director-commands";
@@ -1514,11 +1515,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    if(!storyPausedRef.current)yieldVoiceForUser(words);
   },
   onCamera:words=>{
-   if(!(cinemaCommand(words)||paneCommand(words)||hudHudLiveColorCue(words))||!fusionPort.current?.(words))return false;
+   if(!(paneRequest(words)||cinemaCommand(words)||paneCommand(words)||hudHudLiveColorCue(words))||!fusionPort.current?.(words))return false;
    speechTranscribing.current=false;setLiveTranscript("");setSearch("");return true;
   },
   onUtterance:words=>{
-   if((paneCommand(words)||hudHudLiveColorCue(words))&&fusionPort.current?.(words)){speechTranscribing.current=false;setLiveTranscript("");setSearch("");return}
+   if((paneRequest(words)||paneCommand(words)||hudHudLiveColorCue(words))&&fusionPort.current?.(words)){speechTranscribing.current=false;setLiveTranscript("");setSearch("");return}
    // Complete the audio handoff AFTER the recognizer captures the full turn.
    if(voiceYieldingRef.current)stopAudio();
    const utterance=hudHudStripWaitFromRequest(words);

@@ -34,6 +34,7 @@ import {hudHudNamedSceneSubject,hudHudNamedSceneTopics,hudHudPublicMediaSubject}
 import {hudHudScreenMediaSeries} from "../lib/hudhud-screen-media";
 import {hudHudImageTopics} from "../lib/hudhud-image-subject";
 import {hudHudPublicTopicsInAnswer,hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
+import {visualEvidence,visualLock} from "../lib/hudhud-open-visual-intent";
 import {hudHudVisualKeywordCues} from "../lib/hudhud-visual-keyword-timeline";
 import {hudHudPhotoMatchesSpokenCue,hudHudSpokenCueAtChar} from "../lib/hudhud-spoken-photo-sync";
 import {hudHudFamilyPhotoMetadataAllowed,hudHudConversationNeedsNoWebPhotos,hudHudPhotoIsSuitableDisplayFormat} from "../lib/hudhud-family-visual-safety.ts";
@@ -130,6 +131,7 @@ export default function HudHudLayeredPresentation({
  // A short question may omit the place that HudHud identifies in its answer.
  // Keep the named source-verified site as the media anchor for EVERY scene,
  // including later voice beats that say "there" instead of "Cave of Hira".
+ const compound=privateConversation?null:visualLock(question);
  const visualQuestion=historicalTopic(question)?question:mediaPlan.subject||question;
  // Even when HudHud returns one image, supplement it with verified topical
  // photographs instead of showing just that one throughout the presentation.
@@ -176,9 +178,9 @@ export default function HudHudLayeredPresentation({
   return hudHudConversationNeedsNoWebPhotos(question)?[]:[...(line.images||[]),...searchedPhotos]
    .filter(photo=>{
     const src=safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl);
-    if(!src||hudHudHeelEvidence(photo.title,question)===false||historicalImageEvidence(photo.title,question)===false||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,question)||
+    if(!visualEvidence(photo.title,compound)||!src||hudHudHeelEvidence(photo.title,question)===false||historicalImageEvidence(photo.title,question)===false||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,question)||
      seen.has(hudHudPhotoAssetKey(src))||blockedPhotos.has(src)||
-     !(hudHudPhotoIsRelevant(photo.title,visualQuestion,line.content)||
+     !(compound||hudHudPhotoIsRelevant(photo.title,visualQuestion,line.content)||
        mediaPlan.keywordCues.some(cue=>hudHudPhotoMatchesSpokenCue(photo.title,cue))||
        sceneTopics.some(topic=>hudHudSourceMatchesSubject(photo.title,topic))||
        scenes.some(part=>hudHudPhotoIsRelevant(photo.title,visualQuestion,part.narration)))||
@@ -200,6 +202,10 @@ export default function HudHudLayeredPresentation({
     duration:Number.isFinite(node.duration)?node.duration:0,
     canSeek:node.seekable.length>0&&Number.isFinite(node.duration)
    }),
+   playWithSound:()=>{
+    if(document.hidden)return;
+    node.muted=false;void node.play().catch(()=>{});
+   },
    play:()=>{if(!document.hidden)void node.play().catch(()=>{})},
    pause:()=>node.pause(),
    seek:seconds=>{
@@ -486,22 +492,29 @@ export default function HudHudLayeredPresentation({
   const next:HudHudQueuedPhoto[]=[];
   const present=new Set<string>();
   const offer=(candidate:Photo|null|undefined,lane:HudHudPhotoLane)=>{
-   if(!candidate?.src||blockedPhotos.has(candidate.src)||present.has(hudHudPhotoAssetKey(candidate.src)))return;
+   if(!candidate?.src||!visualEvidence(candidate.title||"",compound)||blockedPhotos.has(candidate.src)||present.has(hudHudPhotoAssetKey(candidate.src)))return;
    present.add(hudHudPhotoAssetKey(candidate.src));
    next.push({photo:candidate,lane,order:next.length});
   };
   // A verified spoken keyword leads the editorial queue. The accepted
   // opening image stays on-screen while subsequent candidates are scored.
+  if(compound){
+   for(const item of mediaPhotos){
+    const src=safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl);
+    if(src)offer({src,title:item.title,source:item.source},"scene");
+   }
+   return next;
+  }
   if(syncedPhoto?.src)offer(syncedPhoto,"spoken");
   offer(automaticPhoto,"scene");
   if(!syncedCue)for(const entry of scenePhotoPool)offer(entry,"rotation");
   return next;
- },[automaticPhoto?.src,syncedPhoto?.src,syncedCue?.start,
+ },[compound,mediaPhotos,automaticPhoto?.src,syncedPhoto?.src,syncedCue?.start,
     scenePhotoPool,rejectedPhotoUrls,failedPhotoUrls]);
  const photo=useHudHudSinglePhotoDirector({
-  presentationKey,sceneKey:visualIndex+"|"+(syncedCue?.start??"scene"),
+  presentationKey,sceneKey:compound||visualIndex+"|"+(syncedCue?.start??"scene"),
   contenders:photoContenders,spokenContext:scenes[visualIndex]?.narration||"",
-  playing:Boolean((speaking||storyboard?.playing)&&!playbackPaused&&!browsing&&!mediaExpanded&&!videoPlaying),
+  playing:Boolean(!compound&&(speaking||storyboard?.playing)&&!playbackPaused&&!browsing&&!mediaExpanded&&!videoPlaying),
   pinned:pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?pinnedPhoto:null,
   blocked:[...rejectedPhotoUrls,...failedPhotoUrls]
  });
@@ -858,7 +871,7 @@ export default function HudHudLayeredPresentation({
  const activeMotionSubject=syncedCue?.query||
   hudHudNamedSceneSubject(scene?.narration||"")||
   hudHudPublicBeatFocus(scene?.narration||"")?.query||mediaPlan.subject;
- const motionActive=Boolean(motionEnabled&&!prophetSubject&&!privateConversation&&!explicitTextOnly&&
+ const motionActive=Boolean(!compound&&motionEnabled&&!prophetSubject&&!privateConversation&&!explicitTextOnly&&
   hudHudMayPresentPublicMotion(question)&&
   !hudHudConversationNeedsNoWebPhotos(question)&&!verseData&&!qibla&&!map&&
   !line.profileAvatar&&!pinnedPhoto&&!browsing&&!mediaExpanded&&!showGenerated&&
@@ -1116,7 +1129,7 @@ export default function HudHudLayeredPresentation({
        <HudHudClipPlayer key={activeClip.videoId+"|"+activeClip.startSeconds+"|"+activeClip.endSeconds}
         clip={activeClip} onMediaPlayer={onMediaPlayer} active={!suspended} onComplete={finishSourcedVideo}/>:
        videoPlaying&&videoSource?
-        <video ref={bindVideo} src={videoSource} controls playsInline autoPlay muted preload="metadata"
+        <video ref={bindVideo} src={videoSource} controls={!onMediaPlayer} playsInline autoPlay={!onMediaPlayer} muted preload="metadata"
          onEnded={finishSourcedVideo} aria-label={video?.title||"Video"}/>:
        <>{videoPoster?<img src={videoPoster} alt={videoCandidate?.title||video?.title||"Video"} loading="lazy"/>:
           <div className="hldVideoPosterPlaceholder"><img className="hldVideoBirdFallback" src="/assets/hudhud-logo.PNG" alt="" loading="lazy"/><strong>{videoCandidate?.title||video?.title||"Video"}</strong></div>}

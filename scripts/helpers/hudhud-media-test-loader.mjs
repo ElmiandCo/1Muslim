@@ -82,6 +82,7 @@ function load(path){
    "./hudhud-family-visual-safety.ts":"app/lib/hudhud-family-visual-safety.ts"
   },
   "lib/server/hudhud-image-rank.ts":{
+   "../../app/lib/hudhud-open-visual-intent":"app/lib/hudhud-open-visual-intent.ts",
    "../../app/lib/hudhud-live-followup":"app/lib/hudhud-live-followup.ts",
    "../../app/lib/hudhud-screen-media":"app/lib/hudhud-screen-media.ts",
    "../../app/lib/hudhud-media-relevance":"app/lib/hudhud-media-relevance.ts",

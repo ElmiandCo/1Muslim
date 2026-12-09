@@ -3,6 +3,7 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import {historicalImageEvidence} from "../lib/hudhud-home-media";
+import {visualLock,visualEvidence} from "../lib/hudhud-open-visual-intent";
 import {hudHudLivePhotoSubject} from "../lib/hudhud-live-photo-intent.mjs";
 import {prefetchHudHudTopicPhotos} from "./useHudHudTopicImages";
 import {hudHudPhotoIsRelevant} from "../lib/hudhud-media-relevance";
@@ -20,7 +21,8 @@ export function useHudHudLiveVoicePhotos({
  liveTranscript,question,enabled
 }:{liveTranscript:string;question:string;enabled:boolean}){
  const interim=hudHudLivePhotoSubject(liveTranscript);
- const committed=hudHudLivePhotoSubject(question);
+ const requested=hudHudLivePhotoSubject(question);
+ const committed=requested?(visualLock(question)||requested):null;
  const [carry,setCarry]=useState<string|null>(null);
  const previousQuestion=useRef(question);
  useEffect(()=>{
@@ -69,6 +71,8 @@ export function useHudHudLiveVoicePhotos({
       !hudHudFamilyPhotoMetadataAllowed(photo)||
       !hudHudPhotoIsSuitableDisplayFormat(photo,subject))return false;
      if(historicalImageEvidence(photo.title,subject)===false)return false;
+     const compound=visualLock(subject);
+     if(compound)return visualEvidence(photo.title,compound);
      return person?hudHudPublicPersonCaptionMatches(photo.title,person):
       hudHudPhotoIsRelevant(photo.title,subject,"");
     });

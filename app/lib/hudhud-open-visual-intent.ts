@@ -75,3 +75,53 @@ export function hudHudOpenPhotoTopics(question:string,answer:string):string[]{
  if(!first)return [];
  return [first,...hudHudOpenNarrationPhotoCues(question,answer,5).map(c=>c.query)].slice(0,6);
 }
+
+// Resolve a complete noun phrase before the individual keyword lanes run.
+// These aliases disambiguate common names. Other noun phrases use the same
+// ordered whole-phrase check without requiring an entry in a species list.
+const entities:[string,RegExp][]=[
+ ["mountain lion",/\b(?:mountain lions?|cougars?|pumas?|puma concolor|catamounts?)\b/i],
+ ["sea lion",/\bsea lions?\b/i],
+ ["red panda",/\b(?:red pandas?|ailurus fulgens|lesser pandas?)\b/i],
+ ["New York",/\b(?:new york(?: city)?|nyc)\b/i]
+];
+const normalize=(s:string)=>s.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+export function visualLock(question:string):string|null{
+ if(!question||PRIVATE.test(question)||SCRIPTURE.test(question)||NO_IMAGES.test(question)||question.length>360)return null;
+ const revised=question.split(/\b(?:actually|i meant?|make that|rather than that|correction|scratch that|no[, ]+instead)\b[:, ]*/i).at(-1)!
+  .replace(/\s+and (?:please )?(?:show|give|find|include)(?: me)?(?: some)? (?:images?|pictures?|photos?)[.!?]*$/i,"")
+  .replace(/,?\s+not\s+(?:a |the )?.*$/i,"").trim();
+ if(/\b(?:compare|versus|vs|and|or|types|kinds|differences?|list|examples|timeline|history of|movies?|characters?|panes?|screens?|map|weather|directions)\b/i.test(revised))return null;
+ const text=normalize(revised);
+ for(const [name,match] of entities){
+  if(!match.test(text))continue;
+  if(name==="mountain lion"&&/\b(?:shoes?|brand|sneakers?|sportswear|ford|mac os|os x|team)\b/.test(text))return null;
+  if(name==="New York"&&/\b(?:yankees|times|knicks|mets|giants|jets|rangers|stock exchange|pizza|university)\b/.test(text))break;
+  return name;
+ }
+ if(/^(?:why|how|when|where|who|which)\b/i.test(revised)||/\b(?:places|states|these|those|teach|learn|wildlife|countries|cities|landmarks|history|geography)\b/i.test(revised))return null;
+ const cleaned=revised.replace(/^(?:please )?(?:show me|show|display|find) (?:a |an |the )?(?:(?:photo|picture|image)s? of )?/i,"Tell me about ");
+ const raw=hudHudOpenPublicPhotoSubject(cleaned);
+ if(!raw)return null;
+ const phrase=normalize(raw);
+ if(!/^[\p{L}]+(?: [\p{L}]+){1,3}$/u.test(phrase)||
+  /\b(?:tell|me|show|photo|picture|images?|videos?|what|when|where|who|can|you|have|i|how|why|do|does|are|is|in|on|at|of|for|to|from|with|by|about|make|more|some|all|please|beautiful|facts|best|biggest|largest|different|popular|famous|first|most|top|story|today|world|explain|sounds?|news|time|work|happens?|happened|called|like|look|details|important|information|machine learning|solar system|industrial revolution)\b/.test(phrase))return null;
+ return phrase;
+}
+export function namedCompound(input:string){
+ const phrase=normalize(input);
+ return entities.find(([name])=>name.toLowerCase()===phrase)?.[0]||null;
+}
+export function visualEvidence(title:string,subject:string|null):boolean{
+ if(!subject)return true;
+ const caption=normalize(title||"");
+ if(!caption)return false;
+ const entity=entities.find(([name])=>name.toLowerCase()===subject.toLowerCase());
+ if(entity){
+  if(entity[0]==="mountain lion"&&/\b(?:sneakers?|shoes?|brand|logo|jersey|team|ford|apple|os x|wallpaper for mac)\b/.test(caption))return false;
+  if(entity[0]==="New York"&&/\b(?:new york times|yorkshire|knicks|yankees|jets|mets)\b/.test(caption))return false;
+  return entity[1].test(caption);
+ }
+ const base=normalize(subject).replace(/([^s])s$/,"$1");
+ return !!base&&[base,base+"s",base+"es"].some(form=>(" "+caption+" ").includes(" "+form+" "));
+}
