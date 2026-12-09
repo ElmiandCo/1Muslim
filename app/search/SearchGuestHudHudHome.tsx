@@ -3,6 +3,7 @@ import {hudHudSpeakerOptedIn} from "../lib/hudhud-voice-preference";
 import {useHudHudSpeechFloor} from "../lib/use-hudhud-speech-floor";
 import {hudHudVoiceSettledPlan} from "../lib/hudhud-voice-live-draft.mjs";
 import {welcomeDemo} from "../lib/hudhud-conversational-welcome";
+import {cinemaCommand} from "../lib/hudhud-cinema";
 import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
 
 import {cameraDraft,paneCommand} from "../lib/hudhud-pane-command";
@@ -500,6 +501,10 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
      const run=epoch.current;
      const finish=()=>{if(epoch.current===run)setSpeaking(false)};
      void voice.play(summary,()=>{if(epoch.current===run)setSpeaking(true)}).then(finish,finish);
+    }}
+    onMessengerSend={text=>{
+     if(cinemaCommand(text)&&fusionPort.current?.(text))return;
+     setVoiceRequest({text,id:++voiceSequence.current,origin:requestId,kind:"search"});
     }}
     fusionPort={fusionPort} onIdlePhotoQuery={topic=>setVoiceRequest({text:topic,id:++voiceSequence.current,origin:requestId,kind:"search"})}
     introText="Hello! As-salamu alaykum! Hey, good to have you here. I'm HudHud. What's on your mind today?"/>

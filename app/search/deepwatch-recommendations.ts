@@ -44,15 +44,17 @@ function criteria({terms,kind}:CinemaQuery){
   case "documentary":return "content_type.eq.documentary,title.ilike.%documentar%,categories.cs.{Documentaries}";
   case "movie":return "content_type.eq.movie,title.ilike.%movie%,title.ilike.%film%,categories.cs.{Movies}";
   case "series":return "content_type.in.(episode,series),title.ilike.%episode%,categories.cs.{Series}";
-  default:return "content_type.eq.education,categories.cs.{education},title.ilike.%lesson%";
+  case "education":return "content_type.eq.education,categories.cs.{education},title.ilike.%lesson%";
  }
 }
 export async function recommendations(query:CinemaQuery,signal:AbortSignal,like?:CinemaTitle){
+ const filter=criteria(query);
+ const approved=createClient().from("islamic_video_registry")
+  .select("video_id,title,categories,genres,content_type,thumbnail_url,cover_url,duration_seconds")
+  .eq("status","approved").eq("format","full");
  const [hidden,registry]=await Promise.all([
   exclusions(signal),
-  createClient().from("islamic_video_registry")
-   .select("video_id,title,categories,genres,content_type,thumbnail_url,cover_url,duration_seconds")
-   .eq("status","approved").eq("format","full").or(criteria(query)).limit(120).abortSignal(signal)
+  (filter?approved.or(filter):approved).limit(120).abortSignal(signal)
  ]);
  signal.throwIfAborted();
  const curated:CinemaTitle[]=deepwatchCatalog.filter(v=>v.category!=="Live").map(v=>({
