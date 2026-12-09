@@ -1,4 +1,5 @@
 "use client";
+import {sentenceSubject,matchesContext,publicTarget} from "../lib/hudhud-visual-training";
 import {emptyReel,settleCandidate,visibleArtwork} from "../lib/hudhud-idle-reel";
 import {useHudHudAmbient} from "./useHudHudAmbient";
 import {africaRequest,topicalTitle,planHomeFrames,photoContinuation} from "../lib/hudhud-continuity";
@@ -776,6 +777,9 @@ export default function SearchHudHudCardStack({
  const narration=(scene?.narration?.trim()||line?.content?.trim()||introText).slice(0,620);
  const activeChar=scene&&(speaking||playbackPaused||Boolean(storyboard?.playing))
   ?Math.max(0,Math.min(scene.narration.length,storyboard?.activeChar??0)):0;
+ const exactBeat=sentenceSubject(question,scene?.narration||"",activeChar);
+ const [rejected,setRejected]=useState<{line:typeof line;urls:string[]}|null>(null);
+ const blockedByOwner=rejected?.line===line?rejected?.urls:undefined;
  const [failedSources,setFailedSources]=useState<{turn:typeof line;session:string;urls:string[]}|null>(null);
  const failedUrls=failedSources?.turn===line&&failedSources?.session===readerSession?failedSources?.urls:undefined;
  const sourceImages=useMemo(()=>{
@@ -792,6 +796,7 @@ export default function SearchHudHudCardStack({
    const relevant=compound?visualEvidence(image.title,compound):africa||hudHudPhotoIsRelevant(image.title,question,"")||
     keywordCues.some(cue=>hudHudPhotoMatchesSpokenCue(image.title,cue))||
     scenes.some(part=>hudHudPhotoIsRelevant(image.title,question,part.narration));
+   if(blockedByOwner?.includes(image.imageUrl)||blockedByOwner?.includes(image.thumbnailUrl||""))return false;
    if(!src||!page||!topicalTitle(image.title,question)||hudHudHeelEvidence(image.title,question)===false||historicalImageEvidence(image.title,question)===false||!hudHudFamilyPhotoMetadataAllowed(image)||!hudHudPhotoIsSuitableDisplayFormat(image,question)||
     seen.has(src)||!image.title?.trim()||!relevant)return false;
    seen.add(src);return true;
@@ -800,7 +805,7 @@ export default function SearchHudHudCardStack({
    const alt=safeGalleryUrl(image.thumbnailUrl);
    return alt&&!failedUrls.includes(alt)?[{...image,imageUrl:alt}]:[];
   });
- },[line?.images,topicImages,question,scenes,keywordCues,requestedVerseKey,failedUrls,noWebPhotos]);
+ },[line?.images,topicImages,question,scenes,keywordCues,requestedVerseKey,failedUrls,noWebPhotos,blockedByOwner]);
  // Each slide has its own source-caption-verified photograph. Never allow
  // the last manual swipe or an old generic result to override the next bullet.
  const visualPlan=useMemo(()=>planHomeFrames(sourceImages,question,scenes.map(s=>s.narration)),
@@ -915,10 +920,11 @@ export default function SearchHudHudCardStack({
  const portrait=portraitActive&&portraits.photo&&!failedUrls?.includes(portraits.photo.imageUrl)?portraits.photo:null;
  const lastInAnswer=paintedHomePhoto.current.line===line?paintedHomePhoto.current.src:null;
  const heldSource=portraitActive&&!portrait?sourceImages.find(item=>item.imageUrl===lastInAnswer):null;
+ const matchingBeat=exactBeat?[extraPhoto,matchedCuePhoto,...sourceImages].find(p=>p&&matchesContext(p.title,exactBeat)):null;
  const currentPhoto=hasReply?(
   portraitActive?portrait||heldSource||null:
-  manualPhoto||(compound?sourceImages[0]:null)||extraPhoto||plannedPhoto||(activeCue?matchedCuePhoto:
-  scenePhotos[sceneIndex]||recentBeatPhoto||(beatSubject||sceneIndex>0?null:sourceImages[0]))||null
+  manualPhoto||(exactBeat?matchingBeat:(compound?sourceImages[0]:null)||extraPhoto||plannedPhoto||(activeCue?matchedCuePhoto:
+  scenePhotos[sceneIndex]||recentBeatPhoto||(beatSubject||sceneIndex>0?null:sourceImages[0])))||null
  ):null;
  const photoUrl=safeGalleryUrl(currentPhoto?.imageUrl)||safeGalleryUrl(currentPhoto?.thumbnailUrl);
  // One real motion query per public subject; an exact spoken cue wins over
@@ -1102,7 +1108,7 @@ export default function SearchHudHudCardStack({
  // Do not let a stale director frame override the exact active spoken
  // species/beat. The existing sourced-photo list and current narration
  // must both agree; a missing exact image uses the neutral fallback stage.
- const directedUrl=requestedDirectedUrl&&directedSourceImage&&!portraitActive&&!plannedPhoto&&visualEvidence(directedSourceImage.title,compound)&&
+ const directedUrl=requestedDirectedUrl&&directedSourceImage&&matchesContext(directedSourceImage.title,exactBeat)&&!portraitActive&&!plannedPhoto&&visualEvidence(directedSourceImage.title,compound)&&
   (activeCue?hudHudPhotoMatchesSpokenCue(directedSourceImage.title,activeCue):
    !scene?.narration||hudHudPhotoIsRelevant(directedSourceImage.title,question,scene.narration))
   ?requestedDirectedUrl:null;
@@ -1143,7 +1149,7 @@ export default function SearchHudHudCardStack({
   return ()=>clearTimeout(timer);
  },[imageUrl,frameKey,line,sourceImages.length,downloading]);
  const lastPainted=portraitActive||africa?lastInAnswer:paintedHomePhoto.current.line===line&&paintedHomePhoto.current.frameKey===frameKey?paintedHomePhoto.current.src:null;
- const previousPresentedUrl=hasReply&&imageUrl&&galleryPage===0?
+ const previousPresentedUrl=hasReply&&imageUrl&&galleryPage===0&&(!exactBeat||matchesContext(sourceImages.find(p=>p.imageUrl===lastPainted)?.title||"",exactBeat))?
   (imageUrl!==lastPainted?lastPainted:
    departingHomePhoto?.line===line&&departingHomePhoto.frameKey===frameKey?departingHomePhoto.src:null):null;
  // Replace the THREE idle price cells with ONE connected image information
@@ -1989,6 +1995,18 @@ export default function SearchHudHudCardStack({
  const slideProgress=scene?.narration.length?Math.min(.999,activeChar/scene.narration.length):0;
  // The fixed hero and narration overlay can show different DOM nodes.
  // Only their actual decoded, visible, credited frame may answer a follow-up.
+ useEffect(()=>{
+  if(!hasReply||privateConversation)return;
+  const reject=(event:Event)=>{
+   const src=(event as CustomEvent<string>).detail;
+   const photo=sourceImages.find(p=>p.imageUrl===src||p.thumbnailUrl===src);
+   if(!photo)return;
+   setRejected(old=>({line,urls:[...(old?.line===line?old?.urls||[]:[]),photo.imageUrl,photo.thumbnailUrl||src].slice(-48)}));
+   setPromotedPhoto(null);
+  };
+  window.addEventListener("hudhud:reject-visible",reject);
+  return()=>window.removeEventListener("hudhud:reject-visible",reject);
+ },[line,sourceImages,hasReply,privateConversation]);
  const visibleSources=JSON.stringify([...(portrait?[portrait]:[]),...(hasReply?sourceImages:[]),
   ...(displayedPreview?[displayedPreview]:!hasReply&&!preparing&&!question.trim()&&(!dual||ambientImage&&showingIdle)?[galleryPhoto]:[])
  ].flatMap(photo=>{
@@ -1996,7 +2014,7 @@ export default function SearchHudHudCardStack({
   if(!page||!photo.title||hudHudHeelEvidence(photo.title,question)===false)return [];
   return [...new Set([photo.imageUrl,"thumbnailUrl" in photo?photo.thumbnailUrl:null])].flatMap(candidate=>{
    const url=safeGalleryUrl(candidate);
-   return url?[{imageUrl:url,pageUrl:page,title:photo.title,source:photo.source}]:[];
+   return url?[{imageUrl:url,pageUrl:page,title:photo.title,source:photo.source,target:publicTarget(exactBeat||question)}]:[];
   });
  }));
  useLayoutEffect(()=>{
@@ -2216,7 +2234,7 @@ export default function SearchHudHudCardStack({
    onPointerDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
    onKeyDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
    aria-hidden={!presentationVisible}>
-   <HudHudLayeredPresentation line={line} question={question} key={readerSession} suspended={suspended} privateConversation={privateConversation} storyboard={storyboard} motionEnabled={motionAllowed&&presentationVisible} onSpeakerToggle={onSpeakerToggle||editorial?togglePhotoSpeaker:undefined} speakerOn={speakerOn} closingIllustration={closingIllustration} cardDrag={drag} allowCardDrag={allowCardDrag}
+   <HudHudLayeredPresentation line={line} rejectedByOwner={blockedByOwner} question={question} key={readerSession} suspended={suspended} privateConversation={privateConversation} storyboard={storyboard} motionEnabled={motionAllowed&&presentationVisible} onSpeakerToggle={onSpeakerToggle||editorial?togglePhotoSpeaker:undefined} speakerOn={speakerOn} closingIllustration={closingIllustration} cardDrag={drag} allowCardDrag={allowCardDrag}
     creditHost={layeredMedia?creditHost:null} homeOwnsBeat={dual} presentationSession={presentationSession} creditHistory={creditHistory}
     speaking={speaking} listening={listening} playbackPaused={playbackPaused}
     portraitFrame={portraitActive||plannedPhoto?currentPhoto?{...currentPhoto,src:currentPhoto.imageUrl}:null:undefined}

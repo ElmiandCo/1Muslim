@@ -55,3 +55,17 @@
   animation-duration:1500ms!important;animation-timing-function:ease-in-out!important;
  }
 }
+
+/* The invitation stays in pane coordinates. Flight and its hit target are
+   separate siblings, never translated or scaled by this text. */
+.hhPanes>.hhArrival .hhArrivalInvite{
+ background:transparent;border:0;box-shadow:none;color:#10131b;flex-wrap:wrap;
+ justify-content:center;max-width:100%;padding:0 4px;gap:2px
+}
+.hhPanes>.hhArrival .hhArrivalInvite button{
+ color:inherit;font:750 clamp(18px,4.6vw,26px)/1.2 system-ui;padding:4px 8px;
+ min-height:44px;white-space:normal
+}
+.hhPanes>.hhArrival .hhArrivalInvite button span{animation:none;white-space:normal}
+.hhPanes>.hhArrival .hhArrivalInvite button+button{font:550 14px/1.35 system-ui;text-decoration:underline}
+.hhPanes[data-night=true]>.hhArrival :is(.hhArrivalInvite,.hhArrivalWord){color:#f7f8ff;text-shadow:none}

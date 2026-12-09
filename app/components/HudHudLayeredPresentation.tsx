@@ -7,6 +7,7 @@ import {useCallback,useLayoutEffect,useEffect,useMemo,useRef,useState,type Keybo
 import ProfileQiblaCompass from "./ProfileQiblaCompass";
 import HudHudExpressionOverlay from "./HudHudExpressionOverlay";
 import HudHudPhotoBrandOverlay from "./HudHudPhotoBrandOverlay";
+import {matchesContext,sentenceSubject} from "../lib/hudhud-visual-training";
 import {UnsplashPhotoCredit,trackUnsplashPhotoSelection} from "./UnsplashPhotoCredit";
 import HudHudMovieIcon from "./HudHudMovieIcon";
 import {planHudHudExpressionCue} from "../lib/hudhud-expression-cues";
@@ -89,6 +90,7 @@ type Props={
   speakerOn?:boolean;
   onDescribeMedia?:(description:string)=>void;
   /** Second tap on a manually promoted image opens HudHud on THAT subject. */
+  rejectedByOwner?:string[];
   onPhotoSubjectQuery?:(subject:string)=>void;
   /** Search Home foreground reads this one director; never runs a second slideshow. */
   onDirectedPhotoChange?:(photo:Photo|null)=>void;
@@ -125,7 +127,7 @@ const youtubeId=(value:string|null):string|null=>{
 };
 
 export default function HudHudLayeredPresentation({
- line,creditHost,homeOwnsBeat=false,creditHistory,presentationSession,onMediaPlayer,suspended=false,question="",privateConversation=false,motionEnabled=true,storyboard=null,speaking=false,listening=false,playbackPaused=false,portraitFrame,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onSpeakerToggle,speakerOn=true,onDescribeMedia,onPhotoSubjectQuery,onDirectedPhotoChange,gridViewRequest=0
+ line,rejectedByOwner,creditHost,homeOwnsBeat=false,creditHistory,presentationSession,onMediaPlayer,suspended=false,question="",privateConversation=false,motionEnabled=true,storyboard=null,speaking=false,listening=false,playbackPaused=false,portraitFrame,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onSpeakerToggle,speakerOn=true,onDescribeMedia,onPhotoSubjectQuery,onDirectedPhotoChange,gridViewRequest=0
 }:Props){
  const ownCardDrag=useHudHudCardPositions("companion");
  const drag=cardDrag||ownCardDrag;
@@ -173,7 +175,7 @@ export default function HudHudLayeredPresentation({
  };
  const imageLoadFailed=(url:string)=>setFailedPhotoUrls(previous=>
   previous.includes(url)?previous:[...previous,url].slice(-feedbackLimit));
- const blockedPhotos=new Set([...rejectedPhotoUrls,...failedPhotoUrls]);
+ const blockedPhotos=new Set([...rejectedPhotoUrls,...failedPhotoUrls,...(rejectedByOwner||[])]);
  const approvedVideos=useHudHudApprovedVideos(mediaPlan);
  const relevantVideos=useMemo(()=>approvedVideos.filter(clip=>
   hudHudVideoIsRelevant(clip.title,question,mediaPlan.videoSubject)),[approvedVideos,question,mediaPlan.videoSubject]);
@@ -197,7 +199,7 @@ export default function HudHudLayeredPresentation({
     seen.add(hudHudPhotoAssetKey(src));return true;
    }).slice(0,Math.min(30,Math.max(staticHomeMedia?10:3,mediaPlan.photoTarget||3,
      Math.min(15,line.images?.length||0))));
- },[line.images,searchedPhotos,mediaPlan.photoTarget,mediaPlan.keywordCues,visualQuestion,line.content,sceneTopics,scenes,rejectedPhotoUrls,failedPhotoUrls]);
+ },[line.images,searchedPhotos,mediaPlan.photoTarget,mediaPlan.keywordCues,visualQuestion,line.content,sceneTopics,scenes,rejectedPhotoUrls,failedPhotoUrls,rejectedByOwner]);
  const [photoPage,setPhotoPage]=useState(0);
  const [showMediaInfo,setShowMediaInfo]=useState(false);
  const [showVideo,setShowVideo]=useState(false);
@@ -502,10 +504,12 @@ export default function HudHudLayeredPresentation({
   const preloader=new Image();
   preloader.src=nextSrc;
  },[keywordSync,storyboard?.activeChar,spokenVisualCues,mediaPhotos,rejectedPhotoUrls,failedPhotoUrls]);
+ const exactBeat=sentenceSubject(question,scenes[visualIndex]?.narration||"",storyboard?.activeChar??0);
  const photoContenders=useMemo(()=>{
   const next:HudHudQueuedPhoto[]=[];
   const present=new Set<string>();
   const offer=(candidate:Photo|null|undefined,lane:HudHudPhotoLane)=>{
+   if(!matchesContext(candidate?.title||"",exactBeat))return;
    if(!candidate?.src||!visualEvidence(candidate.title||"",compound)||blockedPhotos.has(candidate.src)||present.has(hudHudPhotoAssetKey(candidate.src)))return;
    present.add(hudHudPhotoAssetKey(candidate.src));
    next.push({photo:candidate,lane,order:next.length});
@@ -524,17 +528,17 @@ export default function HudHudLayeredPresentation({
   if(!syncedCue)for(const entry of scenePhotoPool)offer(entry,"rotation");
   return next;
  },[compound,mediaPhotos,automaticPhoto?.src,syncedPhoto?.src,syncedCue?.start,
-    scenePhotoPool,rejectedPhotoUrls,failedPhotoUrls]);
+    scenePhotoPool,rejectedPhotoUrls,failedPhotoUrls,rejectedByOwner,exactBeat]);
  const directedPhoto=useHudHudSinglePhotoDirector({
   presentationKey,sceneKey:compound||visualIndex+"|"+(syncedCue?.start??"scene"),
   contenders:photoContenders,spokenContext:scenes[visualIndex]?.narration||"",
   playing:Boolean(!compound&&(speaking||storyboard?.playing)&&!playbackPaused&&!browsing&&!mediaExpanded&&!videoPlaying),
   pinned:pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?pinnedPhoto:null,
-  blocked:[...rejectedPhotoUrls,...failedPhotoUrls]
+  blocked:[...rejectedPhotoUrls,...failedPhotoUrls,...(rejectedByOwner||[])]
  });
  const portraitMode=portraitFrame!==undefined&&!pinnedPhoto&&!prophetSubject&&!browsing;
  const photo:Photo|null=pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?{...pinnedPhoto,pinned:true}:
-  portraitMode?(portraitFrame&&!blockedPhotos.has(portraitFrame.src)?portraitFrame:null):directedPhoto;
+  portraitMode?(portraitFrame&&!blockedPhotos.has(portraitFrame.src)?portraitFrame:null):directedPhoto&&matchesContext(directedPhoto.title||"",exactBeat)&&!blockedPhotos.has(directedPhoto.src)?directedPhoto:null;
  // Signed-in and guest Search Home display this SAME accepted frame in their
  // fixed top media stage. Only this director decides when it changes.
  useEffect(()=>{
@@ -559,13 +563,14 @@ export default function HudHudLayeredPresentation({
    lastPictureKey.current=pictureKey;
    lastSettledPicture.current=null;
   }
-  const old=sameAnswer&&lastSettledPicture.current?.src!==photo?.src?
+  const old=sameAnswer&&lastSettledPicture.current?.src!==photo?.src&&matchesContext(lastSettledPicture.current?.title||"",exactBeat)&&
+   !blockedPhotos.has(lastSettledPicture.current?.src||"")?
    lastSettledPicture.current:null;
   if(old?.src===photo?.src)return;
   setPreviousPicture(old?.src!==photo?.src?old:null);
   setLoadedPhotoSrc("");
   lastPicture.current=photo||null;
- },[photo?.src,pictureKey]);
+ },[photo?.src,pictureKey,exactBeat,rejectedByOwner]);
  useEffect(()=>{
   if(!previousPicture?.src||!photo?.src||loadedPhotoSrc!==photo.src)return;
   const timer=window.setTimeout(()=>setPreviousPicture(null),HUDHUD_IMAGE_DISSOLVE_MS+100);

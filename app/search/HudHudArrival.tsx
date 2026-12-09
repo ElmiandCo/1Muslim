@@ -28,6 +28,12 @@ export function useHudHudArrival(owner:string){
 export default function HudHudArrival({active,text,offset,start,later}:{
  active:boolean;text:string;offset:number;start?:()=>void;later?:()=>void;
 }){
+ const [leaving,setLeaving]=useState(false);
+ useEffect(()=>{
+  if(!leaving)return;
+  const id=setTimeout(()=>setLeaving(false),200);
+  return()=>clearTimeout(id);
+ },[leaving]);
  const current=arrivalWord(text,offset,active);
  const [held,setHeld]=useState("");
  const label=useRef<HTMLSpanElement>(null);
@@ -44,14 +50,21 @@ export default function HudHudArrival({active,text,offset,start,later}:{
   const timer=window.setTimeout(()=>setHeld(""),motion?1350:0);
   return()=>{clearTimeout(timer);motion?.cancel()};
  },[active,current,held]);
- if(held)return <div className="hhArrival" aria-hidden="true">
+ if(held&&!leaving)return <div className="hhArrival" aria-hidden="true">
   <span className="hhArrivalWord" key={held} ref={label}>{held}</span>
  </div>;
- if(active||!start)return null;
+ if(!leaving&&(active||!start))return null;
  return <div className="hhArrival">
-  <div className="hhArrivalInvite">
-   <button type="button" onClick={start} aria-label="Tap here for audio. Hear HudHud introduce One Muslim">
-    <span>Tap here for audio</span>
+  <div className="hhArrivalInvite" inert={leaving}>
+   <button type="button" onClick={event=>{
+    const overlay=event.currentTarget.parentElement;
+    if(overlay&&overlay.animate&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
+     setLeaving(true);
+     overlay.animate([{opacity:1},{opacity:0}],{duration:200,fill:"forwards"});
+    }
+    start?.();
+   }} aria-label="Tap here for audio. Hear HudHud introduce One Muslim">
+    <span>Tap here to hear HudHud</span>
    </button>
    {later&&<button type="button" onClick={later} aria-label="Skip HudHud introduction">Not now</button>}
   </div>
