@@ -1900,7 +1900,7 @@ export default function SearchHudHudCardStack({
  const actAllowed=dual&&techOrbVisible&&!cinema.open&&!heldColorCue&&!welcomeActive&&
   !pinned&&!privateConversation&&!showingOffer&&!showingMembership&&!freeLimitReached&&!resetFading&&
   !errorMessage&&!visualConfirmation.trim()&&!liveColorCue&&!sourcePlayer&&!line?.profileAvatar;
- const actSubject=earlyVoice?actTopic(liveTranscript):liveTranscript.trim()?"":(preparing||hasReply)?voiceLabel:"";
+ const actSubject=earlyVoice?actTopic(liveTranscript):preparing?voiceLabel:liveTranscript.trim()?"":hasReply?voiceLabel:"";
  const actReady=Boolean(hasReply&&!preparing&&(imageUrl?
   settledHomePhoto?.line===line&&settledHomePhoto.frameKey===frameKey&&settledHomePhoto.src===imageUrl:
   !topicSearching.current&&line?.homeVisual!=="photo"));

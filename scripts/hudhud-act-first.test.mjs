@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {
- ACT_FADE_MS,STABLE_MS,actAcknowledgment,actTopic,arrivalScript,arrivalVisit,arrivalWord,
+ ACT_FADE_MS,STABLE_MS,actAcknowledgment,actTopic,actSearchTopic,arrivalScript,arrivalVisit,arrivalWord,
  canCarryPhoto,currentActResult
 } from "../app/lib/hudhud-act-first.ts";
 import {hudHudConversationalWelcome,welcomeDemo} from "../app/lib/hudhud-conversational-welcome.ts";
@@ -66,6 +66,9 @@ test("only a public label can leave local voice handling",()=>{
   assert.equal(actTopic(value),"",value);
  }
  assert.equal(actTopic("Can you look up how fast a mountain lion runs"),"mountain lion");
+ assert.equal(actSearchTopic("Show me photos of a mountain lion"),"images of mountain lion");
+ assert.equal(actSearchTopic("Tell me about mountain lions"),"mountain lion");
+ assert.equal(actSearchTopic("Show my dogs"),"");
  assert.equal(actAcknowledgment(""),"");
  assert.doesNotMatch(actAcknowledgment("mountain lion"),/found|verified|finished|\?/i);
 });

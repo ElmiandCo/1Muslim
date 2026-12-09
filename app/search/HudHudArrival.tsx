@@ -15,8 +15,7 @@ export function useHudHudArrival(owner:string){
   setVisit({owner,stage,ready:false});
   const finish=()=>setVisit({owner,stage,ready:true});
   const timeout=window.setTimeout(finish,4000);
-  window.addEventListener("1muslim:landing-film-finished",finish,{once:true});
-  return()=>{clearTimeout(timeout);window.removeEventListener("1muslim:landing-film-finished",finish)};
+  return()=>clearTimeout(timeout);
  },[owner]);
  const stage=visit.owner===owner?visit.stage:0;
  const dismiss=()=>{

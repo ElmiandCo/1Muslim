@@ -1,6 +1,6 @@
 "use client";
 import {useHudHudArrival} from "./HudHudArrival";
-import {actTopic,actAcknowledgment,arrivalScript} from "../lib/hudhud-act-first";
+import {actTopic,actSearchTopic,actAcknowledgment,arrivalScript} from "../lib/hudhud-act-first";
 import {useHudHudSpeechFloor} from "../lib/use-hudhud-speech-floor";
 import {hudHudVoiceSettledPlan} from "../lib/hudhud-voice-live-draft.mjs";
 import {welcomeDemo} from "../lib/hudhud-conversational-welcome";
@@ -276,7 +276,7 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
    setEndedRequestId(null);
    if(fusionPort.current?.(text))return;
    sceneAtSubmit.current=captureHomeReference(text);
-   setVoiceRequest({text,topic:kind==="chat"?undefined:actTopic(text)||topic,
+   setVoiceRequest({text,topic:kind==="chat"?undefined:actSearchTopic(text)||topic,
     id:++voiceSequence.current,origin:requestId,kind:kind==="chat"?"chat":"search"});
   },
   onEnd:()=>{

@@ -31,7 +31,7 @@ export default function HudHudActPhoto({topic,settled,ready,bridge}:{
   if(!topic)return;
   setReleased("");
   setFrames(previous=>previous.filter(frame=>canCarryPhoto(frame.subject,topic)));
- },[topic,bridge]);
+ },[topic,bridge,settled]);
  useEffect(()=>{
   if(!bridge)return;
   // Recognizers can clear the caption one tick before the settled request is installed.

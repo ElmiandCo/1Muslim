@@ -1,6 +1,6 @@
 "use client";
 import {useHudHudArrival} from "./HudHudArrival";
-import {actTopic,actAcknowledgment,arrivalScript} from "../lib/hudhud-act-first";
+import {actTopic,actSearchTopic,actAcknowledgment,arrivalScript} from "../lib/hudhud-act-first";
 import {correctWakeWord,wakeConfidence} from "../lib/hudhud-living-query";
 import {hudHudLatestVoiceIntent as finalIntent} from "../lib/hudhud-smart-speech.mjs";
 import {useHudHudSpeechFloor} from "../lib/use-hudhud-speech-floor";
@@ -661,7 +661,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   const greet=(gesture=false)=>{
   if(!gesture||!arrival.offer||!member||!voiceOnRef.current||soundIntroGate.current||
    landingVoiceInterrupted.current||speechTranscribing.current||userSpeaking.current||welcomed.current||document.hidden||
-   (!gesture&&Date.now()<landingSilentUntil.current))return;
+   Date.now()<landingSilentUntil.current)return;
   welcomed.current=true;
   const greeting=hudHudConversationalWelcome(nameOf(member),lastVisitAt.current);
   const text=arrivalScript(arrival.stage,greeting.slice(0,greeting.indexOf(". ")+1),welcomeDemo);
@@ -1206,7 +1206,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      setLiveTranscript("");speechTranscribing.current=false;
      rememberRecognized();setSearch(hudHudVoiceLiveDraft(query));
      triggerSubmitPulse();
-     const resolvedTopic=actTopic(query);
+     const resolvedTopic=actSearchTopic(query);
      window.setTimeout(()=>{
       if(resolvedTopic)liveVoiceSubmit.current(query,"hudhud",resolvedTopic);
       else liveVoiceSubmit.current(query,"hudhud");
@@ -1260,7 +1260,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     // One concise search pill, while the entire user request goes to HudHud.
     const mode=smart.autoSubmit?(smart.kind==="chat"?"chat":"hudhud"):
      decision.kind==="chat"?"chat":"hudhud";
-    const topic=mode==="chat"?"":actTopic(question)||smart.topic;
+    const topic=mode==="chat"?"":actSearchTopic(question)||smart.topic;
     setSearch(topic||hudHudVoiceLiveDraft(question));
     if(speechActive.current&&hudHudVoiceFloorAction(raw)==="finish-sentence"){
      queuedVoiceTurn.current={question,mode};return;
@@ -1574,7 +1574,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     pendingSearchReview.current="";
     stopAudio();setVisualConfirmation("");setVisualConfirmationChar(-1);
     setSearch(hudHudVoiceLiveDraft(searchReview.query));
-    triggerSubmitPulse();runQuestion(searchReview.query,"hudhud",actTopic(searchReview.query));
+    triggerSubmitPulse();runQuestion(searchReview.query,"hudhud",actSearchTopic(searchReview.query));
     return;
    }
    if(searchReview.dismissPending){
@@ -1608,7 +1608,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    // never chop HudHud mid-sentence unless the person explicitly says stop.
    // Yield when the complete user phrase is recognized (~one second),
    // rather than waiting through an entire narrated sentence.
-   const resolvedTopic=actTopic(query);
+   const resolvedTopic=actSearchTopic(query);
    if(resolvedTopic){stopAudio();triggerSubmitPulse();runQuestion(query,"hudhud",resolvedTopic);return}
    stopAudio();triggerSubmitPulse();runQuestion(query,"hudhud");
   }

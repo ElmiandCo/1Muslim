@@ -39,7 +39,7 @@ const compounds:[RegExp,string][]=[
  [/\bred (?:high )?heels?\b/i,"red heels"],[/\bred pandas?\b/i,"red panda"],
  [/\bsea lions?\b/i,"sea lion"],[/\bpolar bears?\b/i,"polar bear"],
  [/\bnew york(?: city)?\b/i,"New York"],[/\bblue whales?\b/i,"blue whale"],
- [/\bmoon\b/i,"moon"],[/\bsolar system\b/i,"solar system"],
+ [/\bEgypt\b/i,"Egypt"],[/\bmoon\b/i,"moon"],[/\bsolar system\b/i,"solar system"],
  [/\bgreat wall of china\b/i,"Great Wall of China"],[/\beiffel tower\b/i,"Eiffel Tower"]
 ];
 const publicLabels=HUDHUD_PUBLIC_PHOTO_TOPICS.filter(t=>
@@ -62,6 +62,13 @@ export function actTopic(raw:string){
  // Don't reduce an unrecognized compound to one of its parts.
  if(/\b(?:snow|black|brown|white|red|sea|mountain|blue|polar|african|asian)[ -]+(?:bears?|lions?|pandas?|cats?|dogs?|whales?|leopards?|elephants?|tigers?)\b/i.test(phrase))return "";
  return topics[0].id.replace(/-/g," ");
+}
+
+// Preserve explicit image mode when shortening the public search pill.
+export function actSearchTopic(raw:string){
+ const label=actTopic(raw);
+ if(!label)return "";
+ return /\b(?:images?|pictures?|photos?|photographs?|show me|see (?:a|an|the))\b/i.test(raw)?"images of "+label:label;
 }
 
 export function actAcknowledgment(topic:string){
