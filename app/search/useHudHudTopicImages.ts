@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect,useMemo,useState} from "react";
+import {useEffect,useMemo,useState,useSyncExternalStore} from "react";
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import {africaRequest,africaQueries,topicalTitle} from "../lib/hudhud-continuity";
 import {historicalTopic,historicalImageEvidence} from "../lib/hudhud-home-media";
@@ -11,7 +11,7 @@ import {hudHudApprovedPlaceVisual,hudHudCuratedPlacePhotos} from "../lib/hudhud-
 import {hudHudPhotoIsRelevant,hudHudSourceMatchesSubject} from "../lib/hudhud-media-relevance";
 import {safeGalleryUrl} from "./search-home-gallery-data";
 import {hudHudConversationNeedsNoWebPhotos,hudHudFamilyPhotoMetadataAllowed,hudHudPhotoIsSuitableDisplayFormat} from "../lib/hudhud-family-visual-safety.ts";
-import {useHomeSourcedPhotos} from "./hudhud-home-sourced-photos";
+import {useHomeSourcedPhotos,clearHomeSourcedPhotos} from "./hudhud-home-sourced-photos";
 import {rankHudHudImageResults} from "../../lib/server/hudhud-image-rank";
 import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "../lib/hudhud-public-scene-topics";
 import {hudHudVisualFacetQueries} from "../lib/hudhud-visual-facets.mjs";
@@ -19,8 +19,31 @@ import {hudHudPhotoAssetKey} from "../lib/hudhud-smart-photo-filmstrip";
 import type {ImageSearchResponse} from "../../lib/server/one-muslim-image-search";
 
 import {constraints,matchesContext,searchTerm,subjectOf,visualVersion} from "../lib/hudhud-visual-training";
-export function clearVisualCache(){cache.clear()}
-const cache=new Map<string,{time:number;images:HudHudImage[]}>();
+const releaseKey="1muslim:hudhud:visual-release";
+let generation=0;
+const subscribers=new Set<()=>void>();
+const subscribeRelease=(listener:()=>void)=>{
+ subscribers.add(listener);
+ if(subscribers.size===1)window.addEventListener("storage",onStorage);
+ return ()=>{subscribers.delete(listener);if(!subscribers.size)window.removeEventListener("storage",onStorage)};
+};
+function onStorage(event:StorageEvent){if(event.key===releaseKey)clearVisualCache()}
+export function clearVisualCache(revision?:string){
+ generation++;
+ cache.clear();
+ for(const job of inflight.values())job.controller.abort();
+ inflight.clear();
+ clearHomeSourcedPhotos();
+ if(revision)try{localStorage.setItem(releaseKey,revision)}catch{}
+ subscribers.forEach(fn=>fn());
+}
+const cache=new Map<string,{time:number;images:HudHudImage[];revision:string}>();
+let checking:Promise<string>|null=null;
+function currentRevision(){
+ if(!checking)checking=fetch("/api/web-search/images?revision=1",{cache:"no-store",signal:AbortSignal.timeout(2000)})
+  .then(async r=>r.ok?(await r.json()).revision as string:"").catch(()=>"").finally(()=>{checking=null});
+ return checking;
+}
 type Lookup={promise:Promise<HudHudImage[]>;controller:AbortController;users:number};
 const inflight=new Map<string,Lookup>();
 function subscribe(lookup:Lookup,signal?:AbortSignal){
@@ -45,7 +68,15 @@ function sourcePhotos(subject:string,signal?:AbortSignal):Promise<HudHudImage[]>
  if(signal?.aborted)return Promise.resolve([]);
  const key=visualVersion+":"+subject.toLowerCase().trim();
  const cached=cache.get(key);
- if(cached&&Date.now()-cached.time<TTL)return Promise.resolve(cached.images);
+ if(cached&&Date.now()-cached.time<TTL){
+  const issued=generation;
+  return currentRevision().then(revision=>{
+   if(signal?.aborted||issued!==generation)return [];
+   if(revision&&cached.revision===revision)return cached.images;
+   if(cache.get(key)===cached)cache.delete(key);
+   return sourcePhotos(subject,signal);
+  });
+ }
  const running=inflight.get(key);
  if(running&&!running.controller.signal.aborted)return subscribe(running,signal);
  const controller=new AbortController();
@@ -57,10 +88,11 @@ function sourcePhotos(subject:string,signal?:AbortSignal):Promise<HudHudImage[]>
   const payload=await response.json() as ImageSearchResponse;
   const source=Array.isArray(payload.results)?payload.results:[];
   const valid=new Set((Array.isArray(payload.results)?rankHudHudImageResults(payload.results,subject):[]).map(item=>item.imageUrl));
-  const images=source.filter(item=>valid.has(item.imageUrl)&&matchesContext(item.title,subject));
+  const images=source.filter(item=>valid.has(item.imageUrl)&&matchesContext(item.title,subject))
+   .map(item=>item.imageUrl===payload.preferredUrl?{...item,preferredVisual:true}:item);
   // A provider error/timeout must not poison this subject for three minutes.
   if(images.length&&!controller.signal.aborted){
-   cache.set(key,{time:Date.now(),images});
+   cache.set(key,{time:Date.now(),images,revision:payload.visualRevision||"baseline"});
    if(cache.size>42)cache.delete(cache.keys().next().value!);
   }
   return images;
@@ -140,7 +172,8 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
   africaRequest(question)?10:facets.length?10:1));
  // Shared network requests stay deduplicated by public label. Published
  // results belong to the exact local turn, including an empty/error result.
- const key=JSON.stringify([question,subjects,imageLimit]);
+ const policyGeneration=useSyncExternalStore(subscribeRelease,()=>generation,()=>0);
+ const key=JSON.stringify([question,subjects,imageLimit,policyGeneration]);
  const [data,setData]=useState<{key:string;images:HudHudImage[]}>({key:"",images:[]});
  useEffect(()=>{
   if(!subjects.length){setData({key:"",images:[]});return}

@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import * as crypto from "node:crypto";
 import ts from "typescript";
+import {planHomeFrames} from "../app/lib/hudhud-continuity.ts";
+import * as learning from "../app/lib/hudhud-visual-learning.ts";
+import * as rates from "../app/lib/hudhud-intelligence-lab.mjs";
 import * as visual from "../app/lib/hudhud-visual-training.ts";
 import {visualEvidence,visualLock} from "../app/lib/hudhud-open-visual-intent.ts";
 import * as policy from "../app/api/admin/hudhud-voice/authorization.ts";
@@ -87,12 +90,12 @@ test("held-out evaluation counts first candidates once and reverts thresholds on
 
 // Exercise the actual handlers and HMAC implementation with synthetic sessions,
 // database rows and provider responses. No credentials or network are needed.
-function compile(path,deps){
+function compile(path,deps,fetcher){
  const output=ts.transpileModule(read(path),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
  const exports={};
- Function("exports","require","process",output)(exports,key=>{
+ Function("exports","require","process","fetch",output)(exports,key=>{
   const item=deps[key.split("/").at(-1)];assert.ok(item,"unexpected dependency "+key);return item;
- },{env:{SUPABASE_SERVICE_ROLE_KEY:"fixture-only"}});
+ },{env:{SUPABASE_SERVICE_ROLE_KEY:"fixture-only",NEXT_PUBLIC_SUPABASE_URL:"https://example.org"}},fetcher);
  return exports;
 }
 function fixture(){
@@ -102,19 +105,25 @@ function fixture(){
   const filters=[];
   const select={select:()=>select,eq:(k,v)=>{filters.push(r=>r[k]===v);return select},
    is:(k,v)=>{filters.push(r=>(r[k]??null)===v);return select},order:()=>select,
-   maybeSingle:()=>({data:name==="hudhud_visual_owner"&&filters.every(f=>f({user_id:id}))?{user_id:id}:null}),
+   maybeSingle:()=>({data:name==="hudhud_visual_owner"?(filters.every(f=>f({user_id:id}))?{user_id:id}:null):
+    state.rows.find(r=>filters.every(f=>f(r)))||null}),range:()=>select,
    limit:()=>select,abortSignal:()=>select,
-   insert:r=>{state.rows.unshift(r);return {}},update:patch=>{select.patch=patch;return select},
+   insert:r=>{
+    if(state.rows.some(old=>old.id===r.id))return {error:{code:"23505"}};
+    state.rows.unshift({created_at:new Date().toISOString(),...r});return {}
+   },update:patch=>{select.patch=patch;return select},
    then(resolve){const data=state.rows.filter(r=>filters.every(f=>f(r)));
     if(select.patch)for(const r of data)Object.assign(r,select.patch);
     resolve({data})}};
   return select;
  }};
  const deps={"node:crypto":crypto,"stripe-unlocked":{adminDb:()=>db,authenticatedUser:()=>state.user},
-  "hudhud-visual-training":visual,"authorization":policy,"hudhud-public-scene-topics":topics,
+  "hudhud-visual-training":visual,"hudhud-visual-learning":learning,"hudhud-intelligence-lab.mjs":rates,"authorization":policy,"hudhud-public-scene-topics":topics,
   "server":{NextResponse:{json:(data,options)=>({...options,data})}},
   "hudhud-family-visual-safety":{hudHudFamilyPhotoMetadataAllowed:p=>!p.unsafe},
   "search-api-quota":{claimSearchQuota:()=>state.quota}};
+ deps["hudhud-visual-owner"]=compile("lib/server/hudhud-visual-owner.ts",deps);
+ deps["hudhud-visual-releases"]=compile("lib/server/hudhud-visual-releases.ts",deps);
  const feedback=compile("lib/server/hudhud-visual-feedback.ts",deps);
  const dog=feedback.reserves[0];
  const base={results:[dog,{...dog,imageUrl:"https://example.org/2"},feedback.reserves[1],
@@ -127,14 +136,30 @@ function fixture(){
  const meta={round:crypto.randomUUID(),target:"dog",mode:"home"};
  const post=(body,origin=nextUrl.origin)=>route.POST({nextUrl,headers:new Headers({origin,"Content-Type":"application/json"}),
   text:async()=>JSON.stringify({...meta,id:crypto.randomUUID(),...body})});
- return {get,post,meta,state,dog,base,feedback};
+ const home=()=>{
+  const db={auth:{getUser:async()=>({data:{user:state.user}})},rpc:()=>({data:false})};
+  const usage={select:()=>usage,eq:()=>usage,maybeSingle:()=>({data:{turns_used:100}})};
+  const service={from:()=>usage,rpc:key=>({data:key==="claim_search_api_quota"&&!state.throttled})};
+  const route=compile("app/api/discover/ask/route.ts",new Proxy({...deps,
+   server:{...deps.server,createClient:()=>db},"stripe-unlocked":{adminDb:()=>service},
+   "hudhud-home-conversation":{homeContext:()=>[]},
+   "hudhud-member-context":{loadHudHudMemberSnapshot:()=>({}),parseHudHudRememberRequest:()=>null,isHudHudIdentityQuestion:()=>false},
+   "hudhud-direction-intent.mjs":{hudHudCompassFeatureReply:()=>null},
+   "hudhud-presentation":{selectHudHudPresentation:()=>({kind:"image",query:"cats"})},
+   "hudhud-cell-science-media":{hudHudCellScienceQuery:()=>""},
+   "hudhud-image-rank":{rankHudHudImageResults:items=>[...items].reverse()},
+   "one-muslim-image-search":{cachedSearchImages:()=>base}
+  },{get:(object,k)=>object[k]||{}}));
+  return ()=>route.POST({headers:new Headers(),json:async()=>({message:"show me cats"})});
+ };
+ return {get,post,meta,state,dog,base,feedback,home,ownerCheck:deps["hudhud-visual-owner"].visualOwner};
 }
 test("GET, every write and every provider request require confirmed, bound owner and same origin",async()=>{
  const {state,get,post}=fixture();
  for(const user of [null,{...state.owner,email:"member@example.org"},{...state.owner,id:crypto.randomUUID()},{...state.owner,email_confirmed_at:null}]){
   state.user=user;
   assert.equal((await get()).status,403);
-  for(const op of ["find","skip","rate","undo"])assert.equal((await post({op})).status,403);
+  for(const op of ["find","skip","rate","undo","activate","rollback"])assert.equal((await post({op})).status,403);
  }
  state.user=state.owner;
  assert.equal((await get()).status,200);
@@ -143,8 +168,8 @@ test("GET, every write and every provider request require confirmed, bound owner
  state.quota="limited";assert.equal((await post({op:"find"})).status,429);
  assert.equal(state.searches,0);assert.equal(state.rows.length,0);
 });
-test("unsafe, mismatched or unverified sources cannot be approved. Signed votes affect public results and undo restores them",async()=>{
- const {state,post,dog,base,feedback}=fixture();
+test("unsafe, mismatched or unverified sources cannot be approved. Signed votes require activation and rollback restores the baseline",async()=>{
+ const {state,get,post,dog,base,feedback}=fixture();
  const find=async extra=>(await post({op:"find",match:dog.pageUrl,...extra})).data.photos;
  state.verified=false;
  assert.equal((await find()).length,0);
@@ -156,11 +181,18 @@ test("unsafe, mismatched or unverified sources cannot be approved. Signed votes 
  const rate={op:"rate",ticket,score:5};
  for(const change of [{target:"cat"},{ticket:ticket+"0"},{round:crypto.randomUUID()},{mode:"act"},{correction:"wrong"},{score:0}])
   assert.equal((await post({...rate,...change})).status,400);
- const id=crypto.randomUUID();
- assert.equal((await post({op:"rate",ticket:negative.ticket,score:1,id})).status,200);
+ const saved=await post({op:"rate",ticket:negative.ticket,score:1});
+ assert.equal(saved.status,200);
  const rank=async()=>(await feedback.rankedVisuals(base,"dog")).results;
+ assert.equal((await rank())[0],dog);
+ const revision=(await get()).data.status.revision;
+ const published=await post({op:"activate",revision});
+ assert.equal(published.status,200);
  assert.equal((await rank()).includes(dog),false);
- assert.equal((await post({op:"undo",id})).status,200);
+ assert.equal((await post({op:"activate",revision})).status,409);
+ assert.equal((await post({op:"undo",id:saved.data.saved})).status,200);
+ assert.equal((await rank()).includes(dog),false);
+ assert.equal((await post({op:"rollback",revision:(await get()).data.status.revision})).status,200);
  assert.equal((await rank())[0],dog);
  assert.equal((await post({op:"skip"})).data.retained,null);
 });
@@ -170,7 +202,8 @@ test("real skip handler retains the four, scoped to one round",async()=>{
  for(const [i,score] of [4,2].entries())assert.equal((await post({op:"rate",mode:"visual",ticket:photos[i].ticket,score})).status,200);
  assert.equal((await post({op:"skip",mode:"visual",round:crypto.randomUUID()})).data.retained,null);
  assert.equal((await post({op:"skip",mode:"visual"})).data.retained,4);
- assert.equal(state.rows[0].candidate,photos[0].candidate);
+ assert.equal(state.rows.length,2);
+ assert.ok(state.rows.some(r=>r.candidate===photos[0].candidate&&r.score===4));
 });
 test("the intro's independent overlay respects reduced motion and both renderers use night material",()=>{
  assert.match(read("app/search/HudHudArrival.tsx"),/prefers-reduced-motion: reduce/);
@@ -181,4 +214,130 @@ test("the intro's independent overlay respects reduced motion and both renderers
  assert.ok(studio.includes('begin(nextDrill(rows,catalog[d.category],target),false,"visual")'));
  assert.ok(studio.includes('op:"find",mode:roundMode'));
  for(const guard of ["phase.current<3","decodeHomePhoto(img,img.src)","key!==round.current","!img.isConnected","!tried.current.has","document.hidden"])assert.ok(studio.includes(guard));
+});
+
+test("shared cat lookup A, corrected three, alternate B, activated five, back/edit and stale revision",async()=>{
+ const {state,post,base,dog,feedback,get,ownerCheck,home}=fixture();
+ assert.equal(await ownerCheck(state.owner),state.owner.id);
+ assert.equal(await ownerCheck({...state.owner,id:crypto.randomUUID()}),null);
+ assert.equal(await ownerCheck(null),null);
+ const a={...dog,title:"Sleeping domestic cat",imageUrl:"https://example.org/cat/a"};
+ const b={...dog,title:"Portrait of a cat",imageUrl:"https://example.org/cat/b"};
+ const c={...dog,title:"Grey cat",imageUrl:"https://example.org/cat/c"};
+ base.results=[a,b,c];
+ const ask=home();
+ state.user={...state.owner,id:crypto.randomUUID()};
+ assert.equal((await ask()).status,429);
+ state.user=state.owner;state.throttled=true;
+ assert.equal((await ask()).status,503);
+ state.throttled=false;
+ const original=await ask();
+ assert.equal(original.status,200);
+ assert.equal(original.data.unlocked,false);
+ assert.equal(original.data.remaining,null);
+ assert.equal(original.data.images[0].imageUrl,a.imageUrl);
+ const item={mode:"visual",target:"cat"};
+ const rank=async(q="cats",results=base.results)=>feedback.rankedVisuals({...base,results},q);
+ for(const q of ["cats","show me cats","images of cats","domestic cat animal"])assert.equal(visual.searchTerm(q),"cat");
+ assert.equal(visual.searchTerm("black cats"),"black cats");
+ const find=async()=>(await post({...item,op:"find"})).data.photos;
+ const photos=await find();
+ assert.equal((await rank()).results[0].imageUrl,photos[0].imageUrl);
+ const vote=(n,score,opts={})=>post({...item,op:"rate",ticket:photos[n].ticket,score,...opts});
+ const details={correction:"Better for sleeping cats",better:"sleeping cat"};
+ assert.equal((await vote(0,3,details)).status,400);
+ const first=await vote(0,3,{...details,confirmed:true});
+ assert.equal(first.status,200);
+ assert.equal((await vote(0,3)).status,409);
+ assert.equal((await vote(1,5)).status,200);
+ const reserve=await vote(2,4);assert.equal(reserve.data.status.pending,3);
+ assert.equal((await rank()).results[0],a);
+ const published=await post({op:"activate",revision:reserve.data.status.revision});
+ assert.equal(published.status,200);
+ assert.equal(published.data.status.pending,0);
+ const after=await rank("cats");
+ assert.deepEqual(after.results,[b,c]);assert.equal(after.preferredUrl,b.imageUrl);
+ assert.equal(after.visualRevision,published.data.status.version);
+ assert.equal((await rank("cat",[a,c])).results[0],c);
+ assert.equal((await rank("sleeping cats",[c,a])).results[0],a);
+ assert.equal((await rank("sitting cats",[c,a])).results[0],c);
+ assert.equal((await find())[0].imageUrl,b.imageUrl);
+ const answer=(await ask()).data;
+ assert.equal(answer.visualRevision,after.visualRevision);
+ assert.equal(answer.images[0].imageUrl,b.imageUrl);
+ assert.equal(planHomeFrames(answer.images,"cats",["Grey cat"])[0].imageUrl,b.imageUrl);
+ assert.deepEqual(base.results,[a,b,c]);
+ const edited=await vote(0,5,{previous:first.data.saved});
+ assert.equal(edited.data.rows.length,3);
+ assert.equal(edited.data.status.pending,1);
+ assert.equal(edited.data.rows[0].round,first.data.rows[0].round);
+ assert.equal(edited.data.rows.filter(r=>r.candidate===photos[0].candidate).length,1);
+ assert.equal((await vote(0,1,{previous:first.data.saved})).status,409);
+ const again=await post({op:"activate",revision:(await get()).data.status.revision});
+ assert.equal(again.status,200);
+ assert.equal((await rank()).results[0],a);
+ assert.equal((await post({op:"rollback",revision:again.data.status.revision})).status,200);
+ assert.deepEqual((await rank()).results,[b,c]);
+});
+test("Act First settles public labels only, recognizes color with filler and resets locally",()=>{
+ const intent=learning.liveVisualIntent;
+ assert.equal(intent("the topic is red and I am still talking").color?.hex,"#ff0000");
+ assert.equal(intent("the topic is red panda").topic,"red panda");
+ assert.equal(intent("show me cats").topic,"cat");
+ assert.equal(intent("show me cats now dogs").topic,"dog");
+ assert.equal(intent("tell me about cats never mind").reset,true);
+ assert.equal(intent("tell me about cats never mind").topic,"");
+ for(const s of ["my account with cats","cats or dogs","john@example.org loves dogs","no photos of kittens","cats at 12 Main Street"])assert.equal(intent(s).topic,"");
+ assert.equal(learning.suggestedContext("Better for sleeping cats","cat"),"sleeping cat");
+ const sample={key:"cat · image · cache",valid:true,failure:false,paint:125};
+ const stats=learning.timingStats([sample,{...sample,paint:55},{...sample,paint:1,valid:false,failure:true},{...sample,paint:2,key:"dog"}],sample.key);
+ assert.deepEqual(stats,{count:2,fastest:55,median:55,p95:125,failures:1});
+});
+
+test("undo, resave and edit keep one effective slide and one pending change",async()=>{
+ const {post}=fixture(),mode="visual";
+ const [{ticket}]=(await post({op:"find",mode})).data.photos;
+ const rate=extra=>post({op:"rate",ticket,score:5,mode,...extra});
+ const first=await rate();
+ assert.equal((await post({op:"undo",id:first.data.saved})).data.status.pending,0);
+ const next=await rate();
+ assert.equal(next.status,200);
+ assert.notEqual(first.data.saved,next.data.saved);
+ const edited=await rate({previous:next.data.saved,score:4});
+ assert.equal(edited.data.rows.length,1);
+ assert.equal(edited.data.status.pending,1);
+ assert.equal(edited.data.rows[0].round,next.data.rows[0].round);
+ assert.equal((await post({op:"undo",id:edited.data.saved})).data.rows[0].score,5);
+ assert.equal((await rate({previous:next.data.saved,score:1})).status,200);
+});
+test("personal quota exceptions require bound owner and preserve shared budgets and outages",async()=>{
+ const claims=[];
+ let owner=false,serviceReady=true,global=false;
+ const quota=compile("lib/server/search-api-quota.ts",{"node:crypto":crypto,
+  "hudhud-visual-owner":{visualOwner:async()=>owner?"verified":null}
+ },async(_,req)=>{
+  const body=JSON.parse(req.body);claims.push(body);
+  return {ok:serviceReady,json:async()=>body.p_key.endsWith(":global")&&global};
+ });
+ const check=(kind="images")=>quota.claimSearchQuota({headers:new Headers()},kind);
+ assert.equal(await check(),"limited");
+ assert.equal(claims.length,1);
+ owner=true;
+ assert.equal(await check(),"limited");
+ assert.equal(claims.at(-1).p_key,"images:global");
+ assert.equal(claims.at(-1).p_max,400);
+ global=true;
+ assert.equal(await check(),"allowed");
+ assert.equal(await check("shop"),"limited");
+ serviceReady=false;
+ assert.equal(await check(),"unavailable");
+ assert.equal(await quota.claimIntelligenceUnit("verification"),false);
+});
+test("holdouts, confirmed timing and accuracy are separated by active policy",()=>{
+ const held=opts=>row("a",5,{held_out:true,latency_ms:250,...opts});
+ assert.deepEqual(learning.heldOutStats([held({revision:"v1"}),held({score:1}),held({round:"b",revision:"v1",score:2})],"v1"),
+  {count:2,accuracy:50,median:250,p95:250});
+ assert.deepEqual(learning.heldOutStats([held({})],"v2"),{count:0,accuracy:null,median:null,p95:null});
+ assert.equal(learning.liveVisualIntent("black cats").topic,"");
+ assert.equal(learning.liveVisualIntent("the topic is red panda").topic,"red panda");
 });
