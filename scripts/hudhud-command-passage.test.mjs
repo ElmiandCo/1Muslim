@@ -660,6 +660,13 @@ test("browsing preserves audio until explicit pause, then stale callbacks cannot
  assert.equal(frame.sourceBoundary.text,"Test");
  assert.equal(frame.narration.sentence,1);
  const token=frame.narration.token;
+ const audibleBoundary=frame.sourceBoundary;
+ t.browse("114:6");
+ assert.equal(frame.sourceBoundary,audibleBoundary,"scrolling within the audible ayah keeps the real word");
+ t.browse("114:3");
+ assert.equal(frame.sourceBoundary,audibleBoundary,"browsing detaches the viewport, not the audio boundary");
+ t.browse("114:6");
+ assert.equal(frame.sourceBoundary,audibleBoundary,"returning to the audible ayah does not wait for another word event");
  t.browse("114:3");
  assert.equal(signal.aborted,false);
  assert.equal(frame.narration.phase,"playing");
