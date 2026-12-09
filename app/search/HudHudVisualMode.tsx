@@ -118,7 +118,7 @@ function Studio(props:Props&{close:()=>void}){
    document.removeEventListener("visibilitychange",hide);controls.current.pause();controls.current.silence();node.close();
   };
  },[]);
- async function nextPhoto(subject:string,key:string){
+ async function nextPhoto(subject:string,key:string,roundMode:Mode=mode){
   if(!alive.current||round.current!==key)return;
   setVisible(false);setPhoto(null);setCorrection("");setBusy(true);setStatus("Checking sources and image content…");
   const controller=new AbortController();request.current?.abort();request.current=controller;
@@ -127,7 +127,7 @@ function Studio(props:Props&{close:()=>void}){
    while(!pool.current.length&&phase.current<3){
     const pass=phase.current++;
     if(pass===1&&!more.current)continue;
-    const data=await api({op:"find",mode,round:key,target:subject,more:pass===1,expanded:pass===2},controller.signal);
+    const data=await api({op:"find",mode:roundMode,round:key,target:subject,more:pass===1,expanded:pass===2},controller.signal);
     if(controller.signal.aborted||round.current!==key)return;
     setHeld(data.held);more.current=data.more;
     pool.current=data.photos.filter(p=>!tried.current.has(p.candidate));
@@ -140,13 +140,13 @@ function Studio(props:Props&{close:()=>void}){
    if(round.current===key&&alive.current)setStatus(controller.signal.aborted?"Timed out. Retry or skip.":message(e));
   }finally{clearTimeout(timeout);if(round.current===key&&alive.current)setBusy(false)}
  }
- function begin(subject:string,spoken=false){
+ function begin(subject:string,spoken=false,roundMode:Mode=mode){
   if(!subject||saving.current)return;
   const changed=Boolean(locked.current&&locked.current!==subject&&visible);
   reset();start.current=performance.now();switched.current=changed;
   locked.current=subject;setTarget(subject);setDraft("");setStats(false);
   if(spoken&&props.speaker)props.say("Is this a "+subject+"?");
-  void nextPhoto(subject,round.current);
+  void nextPhoto(subject,round.current,roundMode);
  }
  function drill(list=rows){begin(nextDrill(list,items,target),true)}
  async function score(value:number){
@@ -264,7 +264,7 @@ function Studio(props:Props&{close:()=>void}){
    {stats&&<section className="hvStats"><h2>Category knowledge</h2>
     <p>Last {rows.length} reviews · {visualVersion}. Coverage counts distinct subjects. Accuracy uses held-out first-choice checks. At least five checks across two subjects are needed.</p>
     <p>ACT ONE · {act.length} ratings · visible {mean("latency_ms")} · blank {mean("blank_ms")} · {act.filter(r=>r.switched).length} rejected switches · {act.filter(r=>r.repeated).length} repeats</p>
-    {dashboard(rows).map(d=><button key={d.category} onClick={()=>{setCategory(d.category);setStats(false);setMode("visual");begin(nextDrill(rows,catalog[d.category],target))}}>
+    {dashboard(rows).map(d=><button key={d.category} onClick={()=>{stop();setCategory(d.category);setStats(false);setMode("visual");begin(nextDrill(rows,catalog[d.category],target),false,"visual")}}>
      <strong>{d.category} · {d.level}</strong><span>{d.count} ratings · {d.coverage}/{d.total} topics · {d.tests} checks · {d.accuracy===null?"—":Math.round(100*d.accuracy)+"%"}</span></button>)}
    </section>}
   </div>

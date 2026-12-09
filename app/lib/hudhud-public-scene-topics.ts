@@ -3,6 +3,9 @@
  * The source caption is evidence only of a claimed topic, not of unseen pixels.
  */
 export type HudHudPublicPhotoTopic={id:string;query:string;spoken:RegExp;caption:RegExp};
+// Shared caption aliases include breed-only source titles. A human
+// shepherd or a shepherd's pie is not evidence of a dog.
+export const HUDHUD_DOG_CAPTION=/\b(?:dogs?|pupp(?:y|ies)|canines?|beagles?|retrievers?|spaniels?|poodles?|husk(?:y|ies)|greyhounds?|dachshunds?|bulldogs?|terriers?|(?:german|australian|belgian|dutch|anatolian|swiss) shepherds?)\b/i;
 export const HUDHUD_PUBLIC_PHOTO_TOPICS:readonly HudHudPublicPhotoTopic[]=[
  // Worship and Islamic-education subjects need their OWN sourced photo
  // vocabulary. Previously "Pillars of Islam" could be mistaken for a film
@@ -44,7 +47,7 @@ export const HUDHUD_PUBLIC_PHOTO_TOPICS:readonly HudHudPublicPhotoTopic[]=[
  {id:"squirrels",query:"squirrel animal",spoken:/\bsquirrels?\b/i,caption:/\bsquirrels?\b(?! (?:monkey|fish))/i},
  {id:"pelicans",query:"pelican bird",spoken:/\bpelicans?\b/i,caption:/\bpelicans?\b/i},
  {id:"dogs",query:"dog running animal",spoken:/\b(?:dogs?|pupp(?:y|ies)|canines?|retrievers?|poodles?|huskies|husky|beagles?)\b/i,
-  caption:/\b(?:dogs?|pupp(?:y|ies)|canines?|retrievers?|poodles?|huskies|husky|greyhounds?|beagles?)\b/i},
+  caption:HUDHUD_DOG_CAPTION},
  {id:"cats",query:"domestic cat animal",spoken:/\b(?:cats?|kittens?|kitties|kitty|tabbies|tabby)\b/i,
   caption:/\b(?:cats?|kittens?|kitties|kitty|tabbies|tabby)\b/i},
  {id:"lions",query:"lion wildlife safari",spoken:/\blions?\b/i,caption:/\blions?\b/i},

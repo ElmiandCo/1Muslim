@@ -17,6 +17,9 @@ test("sentence offsets lock the exact species, product variant, color and year",
  assert.match(visual.sentenceSubject("",text,23),/Squirrels/);
  for(const [target,title,ok] of [
   ["dog running animal","Running Dog",true],["dog","hot dogs",false],["dog","dog tags",false],
+  ["dog","German Shepherd",true],["dog","Yorkshire Terrier",true],["dog","A shepherd with sheep",false],
+  ["new iPhone 17 Pro","iPhone 17 Pro",true],["new iPhone 17 Pro","iPhone 18 Pro",false],
+  ["new Apple products 2020","Apple iPhone 12 (2020)",true],["new Apple products 2020","2020 fruit basket",false],
   ["squirrel","Red squirrel",true],["squirrel","Pelican in flight",false],
   ["squirrel","squirrel monkey",false],["black dog","white Labrador dog",false],
   ["new Apple products","Vintage Apple Macintosh",false],["new Apple products","NEW APPLE PRODUCT",false],
@@ -165,5 +168,7 @@ test("the intro's independent overlay respects reduced motion and both renderers
  assert.match(read("app/components/HudHudNanoWebGL.tsx"),/mix\(pearl,carbon,uNight\)/);
  assert.match(read("app/components/HudHudNanoOrb.tsx"),/data-night/);
  const studio=read("app/search/HudHudVisualMode.tsx");
+ assert.ok(studio.includes('begin(nextDrill(rows,catalog[d.category],target),false,"visual")'));
+ assert.ok(studio.includes('op:"find",mode:roundMode'));
  for(const guard of ["phase.current<3","decodeHomePhoto(img,img.src)","key!==round.current","!img.isConnected","!tried.current.has","document.hidden"])assert.ok(studio.includes(guard));
 });

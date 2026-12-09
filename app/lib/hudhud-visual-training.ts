@@ -1,3 +1,4 @@
+import {HUDHUD_DOG_CAPTION} from "./hudhud-public-scene-topics.ts";
 import {actTopic,restrictedInterim} from "./hudhud-act-first.ts";
 
 // Only bounded, public concepts leave the speech recognizer. A free-form
@@ -21,7 +22,7 @@ const apple=/\b(apple (?:products?|devices?|phones?|technology|releases?|hardwar
 const colors=/\b(white|black|red|blue|yellow|green|orange|silver|purple|pink|brown|gray|grey|gold)\b/i;
 const animals=[
  ["squirrel",/\bsquirrels?\b/i],["pelican",/\bpelicans?\b/i],
- ["dog",/\b(dogs?|pupp(?:y|ies)|canines?|beagles?|retrievers?|spaniels?|poodles?|husk(?:y|ies)|greyhounds?|dachshunds?|bulldogs?)\b/i],
+ ["dog",HUDHUD_DOG_CAPTION],
  ["cat",/\b(cats?|kittens?|tabb(?:y|ies)|kitt(?:y|ies))\b/i]
 ] as const;
 const forbidden=/\b(hot dogs?|snoop dogg?|dog tags?|dogwood|squirrel (?:monkey|fish)|catfish|cat scan|logo|stuffed toy|mascot)\b/i;
@@ -40,7 +41,7 @@ export function constraints(raw:string){
  const q=words(raw),entity=subjectOf(raw);
  const color=q.match(colors)?.[0]||"",year=q.match(/\b(?:19|20)\d\d\b/)?.[0]||"";
  const model=q.match(/\b(?:iphone\s*\d{1,2}(?:e| pro max| pro| plus| mini)?|galaxy s\d{2}(?: ultra)?|macbook (?:air|pro) m\d)\b/i)?.[0]||"";
- return {entity,color,year,model,current:apple.test(raw)&&recent.test(raw)};
+ return {entity,color,year,model,current:!model&&!year&&apple.test(raw)&&recent.test(raw)};
 }
 export function contextKey(raw:string){
  const c=constraints(raw);
@@ -59,6 +60,7 @@ export function matchesContext(title:string,raw:string,today=Date.now()){
  const species=animals.find(([id])=>id===c.entity);
  if(species&&(!species[1].test(caption)||animals.some(([id,r])=>id!==c.entity&&r.test(caption))))return false;
  if(c.model&&constraints(title).model!==c.model)return false;
+ if(c.entity==="current Apple product"&&c.year&&!/\b(iphone|ipad|macbook|imac|airpods|apple watch)\b/.test(caption))return false;
  if(c.current&&(today>Date.parse(productReference.expires)||constraints(title).model!==words(productReference.model)||
    /\b(vintage|retro|classic|macintosh|concept|mockup|rumor|case|cover|prototype|leak|replica)\b/.test(caption)))return false;
  return [c.color,c.year].every(term=>!term||(" "+caption+" ").includes(" "+term+" "));

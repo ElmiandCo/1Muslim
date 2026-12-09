@@ -5,7 +5,7 @@ import {hudHudNamedSceneSubject,hudHudPublicMediaSubject,hudHudMediaTitleMatches
 export {hudHudPublicMediaSubject,hudHudMediaTitleMatchesCaption};
 import {hudHudFootwearPhotoMatches,hudHudHeelEvidence} from "./hudhud-footwear-visuals";
 import {hudHudCellScienceCaptionMatches} from "./hudhud-cell-science-media";
-import {hudHudPublicBeatFocus,hudHudDomesticBeatFocus,hudHudNamedBirdCaption} from "./hudhud-public-scene-topics";
+import {HUDHUD_DOG_CAPTION,hudHudPublicBeatFocus,hudHudDomesticBeatFocus,hudHudNamedBirdCaption} from "./hudhud-public-scene-topics";
 import {hudHudPandasSourceMatches,hudHudPandasSense} from "./hudhud-pandas-sense";
 import {hudHudScreenMediaSeries,hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches,hudHudScreenTitles,hudHudScreenPortraitSubject,hudHudScreenPortraitCaptionMatches,hudHudScreenCastActors} from "./hudhud-screen-media";
 
@@ -25,7 +25,7 @@ const animals:Record<string,RegExp>={
  tiger:/\btigers?\b/i,
  squirrel:/\bsquirrels?\b(?! (?:monkey|fish))/i,
  pelican:/\bpelicans?\b/i,
- dog:/\b(?:dogs?|pupp(?:y|ies)|beagles?|retrievers?|canines?|spaniels?|husk(?:y|ies)|greyhounds?|poodles?)\b/i,
+ dog:HUDHUD_DOG_CAPTION,
  cat:/\b(?:cats?|kittens?|felines?|tabby|tabbies)\b/i,
  elephant:/\belephants?\b/i,
  giraffe:/\bgiraffes?\b/i,

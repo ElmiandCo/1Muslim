@@ -23,6 +23,7 @@ function load(path){
    "./hudhud-visual-training.ts":"app/lib/hudhud-visual-training.ts"
   },
   "app/lib/hudhud-visual-training.ts":{
+   "./hudhud-public-scene-topics.ts":"app/lib/hudhud-public-scene-topics.ts",
    "./hudhud-act-first.ts":"app/lib/hudhud-act-first.ts"
   },
   "app/lib/hudhud-act-first.ts":{
