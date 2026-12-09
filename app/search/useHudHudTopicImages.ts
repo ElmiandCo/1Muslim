@@ -173,7 +173,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  // Shared network requests stay deduplicated by public label. Published
  // results belong to the exact local turn, including an empty/error result.
  const policyGeneration=useSyncExternalStore(subscribeRelease,()=>generation,()=>0);
- const key=JSON.stringify([question,subjects,imageLimit,policyGeneration]);
+ const key=JSON.stringify([question,subjects,imageLimit])+":"+policyGeneration;
  const [data,setData]=useState<{key:string;images:HudHudImage[]}>({key:"",images:[]});
  useEffect(()=>{
   if(!subjects.length){setData({key:"",images:[]});return}
