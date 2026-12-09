@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {hudHudShoppingIntent as shop,comparisonKey,relevantListing} from "../app/lib/hudhud-shopping-intent.ts";
 import {hudHudVoiceSettledPlan} from "../app/lib/hudhud-voice-live-draft.mjs";
-import {imageHits,visualSubject,readVerdicts,discoverPhotos} from "../lib/server/hudhud-openai-intelligence.ts";
+import {commonsFiles,imageHits,visualSubject,readVerdicts,discoverPhotos} from "../lib/server/hudhud-openai-intelligence.ts";
 import {verifyTopPhotos} from "../lib/server/hudhud-photo-verification.ts";
 import {productLink,productPreview,merchantProducts} from "../lib/server/hudhud-merchant-search.ts";
 
@@ -47,6 +47,9 @@ test("image discovery only accepts tool output with a Commons File page and rech
  assert.deepEqual(imageHits(output),[{file:"File:Dog.jpg",page:hit.source_website_url,image:hit.image_url,thumbnail:hit.thumbnail_url,caption:"A dog"}]);
  assert.equal(imageHits([{type:"web_search_call",results:[{...hit,source_website_url:"https://en.wikipedia.org/wiki/Dog",
   image_url:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/b3/Golden_dog.jpg/320px-Golden_dog.jpg"}]}])[0].file,"File:Golden_dog.jpg");
+ const sources=[{url:hit.source_website_url},{url:"https://commons.wikimedia.org/wiki/File%3APuppy.jpg"},
+  {url:"https://commons.wikimedia.org/wiki/File:Unsafe.png%7CFile:Other.jpg"},{url:"https://bad.example/wiki/File:bad.jpg"}];
+ assert.deepEqual(commonsFiles([...output,{type:"web_search_call",action:{sources}}]),["File:Dog.jpg","File:Puppy.jpg"]);
  let requests=0,requestModel="";
  stub(t,(url,init)=>{
   requests++;
@@ -56,7 +59,7 @@ test("image discovery only accepts tool output with a Commons File page and rech
    requestModel=body.model;
    assert.equal(body.store,false);assert.equal(body.max_tool_calls,1);
    assert.deepEqual(body.tools[0].search_content_types,["image","text"]);
-   assert.deepEqual(body.include,["web_search_call.results"]);
+   assert.deepEqual(body.include,["web_search_call.results","web_search_call.action.sources"]);
    assert.ok(!body.input.includes("requested"));return Response.json({output});
   }
   assert.equal(new URL(url).hostname,"commons.wikimedia.org");

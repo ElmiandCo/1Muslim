@@ -133,8 +133,9 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  const started=Date.now();
  // Stock and public providers share the same discovery window. A miss from
  // one provider never starts a second serial round or invalidates the rest.
+ const extraSources=discoverPhotos(normalized).catch(()=>[] as ImageSearchResult[]);
  const [{images:brave,error:braveFailure},openverse,preloadedCommons,{images:studio},studioArtwork,trailerPreviews,
-  pexels,unsplash,wikidata,discovered]=await Promise.all([
+  pexels,unsplash,wikidata]=await Promise.all([
   searchBravePhotos(normalized),
   searchOpenversePhotos(normalized),
   searchCommonsImages(normalized),
@@ -142,7 +143,7 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
   officialQuery?searchOfficialMarvelArtwork(normalized):Promise.resolve([]),
   officialQuery?searchMarvelOfficialTrailerPreviews(normalized):Promise.resolve([]),
   searchPexelsPhotos(normalized).catch(()=>[]),searchUnsplashPhotos(normalized).catch(()=>[]),
-  searchWikidataPhoto(normalized).catch(()=>[]),discoverPhotos(normalized).catch(()=>[])
+  searchWikidataPhoto(normalized).catch(()=>[])
  ]);
  const relevantBrave=countRelevant([...studioArtwork,...trailerPreviews,...studio,...brave],normalized);
  const providerMs=Date.now()-started;
@@ -152,14 +153,27 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  const commons=needsCommons||countRelevant(unique([brave,openverse,pexels,unsplash,wikidata]),normalized)<6?
   preloadedCommons:[];
  const curated=subjectOf(normalized)?reserves.filter(item=>matchesContext(item.title,normalized)):[];
- const candidates=unique([studioArtwork,trailerPreviews,studio,brave,wikidata,openverse,pexels,unsplash,commons,discovered,curated])
+ const candidates=unique([studioArtwork,trailerPreviews,studio,brave,wikidata,openverse,pexels,unsplash,commons,curated])
   .filter(p=>matchesContext(p.title,normalized));
  // The full-resolution picture, not only its caption or Brave SafeSearch
  // metadata, must pass family moderation before entering the response cache.
  const ranked=rankHudHudImageResults(candidates,normalized);
  // Verify in parallel with mandatory moderation, before the public cache.
  // All surfaces still apply context-specific owner feedback after this step.
- const results=await verifyTopPhotos(ranked,normalized,moderateHudHudPublicImages(ranked));
+ // Start checking the stock and public feeds as soon as they arrive. A slow
+ // web search must not postpone their vision and safety checks. Only new,
+ // licensed records can trigger one additional bounded verification batch.
+ const [primary,additional]=await Promise.all([
+  verifyTopPhotos(ranked,normalized,moderateHudHudPublicImages(ranked)),
+  extraSources.then(async sources=>{
+   const fresh=sources.filter(p=>matchesContext(p.title,normalized)&&!ranked.some(other=>
+    other.pageUrl.split("#")[0]===p.pageUrl.split("#")[0]||other.imageUrl.split("?")[0]===p.imageUrl.split("?")[0]));
+   const extra=rankHudHudImageResults(fresh,normalized).slice(0,3);
+   return extra.length?verifyTopPhotos(extra,normalized,moderateHudHudPublicImages(extra)):[];
+  }).catch(()=>[] as ImageSearchResult[])
+ ]);
+ const discovered=await extraSources;
+ const results=[...primary.slice(0,4),...additional,...primary.slice(4)].slice(0,15);
  console.info("[HH51] search",JSON.stringify({providerMs,totalMs:Date.now()-started,
   brave:brave.length,openverse:openverse.length,commons:preloadedCommons.length,discovered:discovered.length,
   unsplash:unsplash.length,pexels:pexels.length,wikidata:wikidata.length,ranked:ranked.length,returned:results.length}));

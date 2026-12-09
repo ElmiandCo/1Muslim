@@ -151,7 +151,7 @@ export function productPreview(html:string,link:string,subject:string):HudHudSho
 
 async function lookup(subject:string){
  const hosts=retailersFor(subject),start=Date.now();
- const source=AbortSignal.timeout(5300),discovery=AbortSignal.timeout(3200);
+ const source=AbortSignal.timeout(6200),discovery=AbortSignal.timeout(4900);
  const seen=new Set<string>();
  const check=async (href:string)=>{
   const link=productLink(href,hosts);

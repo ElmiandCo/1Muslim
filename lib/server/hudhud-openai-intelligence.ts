@@ -45,6 +45,7 @@ async function responses(feature:Feature,body:object,signal:AbortSignal):Promise
    input:data.usage?.input_tokens,output:data.usage?.output_tokens,searches:output.filter(i=>i.type==="web_search_call").length,
    imageHits:feature==="discovery"?output.reduce((n,i)=>n+(Array.isArray(i.results)?i.results.filter(r=>!!r&&typeof r==="object"&&"type" in r&&r.type==="image_result").length:0),0):undefined,
    code:safeCode(data.error?.code),param:safeCode(data.error?.param),
+   sources:search?sourceUrls(output).length:undefined,
    issue:response.ok?undefined:["search_content_types","image_settings","allowed_domains","filters","unsupported","not supported","model","permission","quota"].find(k=>data.error?.message?.toLowerCase().includes(k))}));
   if(!response.ok){
    if([400,401,403,404,429].includes(response.status))backoff.set(feature,Date.now()+300_000);
@@ -91,22 +92,48 @@ export function imageHits(output:Item[]){
  }
  return [...hits.values()];
 }
+// Some searches return a source page rather than a raw image. Treat it
+// strictly as a file identifier for the first-party API, never as a photo.
+function sourceUrls(output:Item[]){
+ return output.flatMap(i=>{
+  if(i?.type==="web_search_call"){
+   const sources=Array.isArray(i.action?.sources)?i.action.sources.map(s=>s?.url):[];
+   const results=Array.isArray(i.results)?i.results.flatMap(r=>r&&typeof r==="object"&&"url" in r?[r.url]:[]):[];
+   return [...sources,...results];
+  }
+  if(i?.type==="message"&&Array.isArray(i.content))return i.content.flatMap(c=>
+   Array.isArray(c?.annotations)?c.annotations.filter(a=>a?.type==="url_citation").map(a=>a.url):[]);
+  return [];
+ }).filter((s):s is string=>typeof s==="string");
+}
+export function commonsFiles(output:Item[]){
+ const files=new Set(imageHits(output).map(h=>h.file));
+ for(const source of sourceUrls(output)){
+  const page=url(source);
+  if(!page||page.hostname!=="commons.wikimedia.org")continue;
+  try{
+   const file=decodeURIComponent(page.pathname).match(/^\/wiki\/(File:[^|#?\u0000-\u001f]{1,220}\.(?:jpeg|jpg|webp|png))$/i)?.[1];
+   if(file)files.add(file);
+  }catch{continue}
+  if(files.size>=5)break;
+ }
+ return [...files].slice(0,5);
+}
 export async function discoverPhotos(raw:string):Promise<ImageSearchResult[]>{
  const topic=visualSubject(raw);
  if(!topic)return [];
- const signal=AbortSignal.timeout(4150);
+ const signal=AbortSignal.timeout(4750);
  const output=await responses("discovery",{
-  tools:[{type:"web_search",search_content_types:["image","text"],image_settings:{max_results:5,caption:true},
-   filters:{allowed_domains:["commons.wikimedia.org","upload.wikimedia.org"]}}],
-  include:["web_search_call.results"],tool_choice:"required",max_tool_calls:1,
-  input:"Find Wikimedia Commons File pages for photographs of "+topic+". Use one image search. Reply only OK."
+  tools:[{type:"web_search",search_content_types:["image","text"],image_settings:{max_results:5,caption:true}}],
+  include:["web_search_call.results","web_search_call.action.sources"],tool_choice:"required",max_tool_calls:1,
+  input:"Search for images of "+topic+" on Wikimedia Commons. Return photographs with direct commons.wikimedia.org/wiki/File: source links. No commentary."
  },signal);
- const hits=imageHits(output);
+ const hits=commonsFiles(output);
  if(!hits.length)return [];
  // A search thumbnail is never a license. Resolve the record again on
  // Commons and use only metadata and renditions returned by its own API.
  const endpoint=new URL("https://commons.wikimedia.org/w/api.php");
- endpoint.search=new URLSearchParams({action:"query",titles:hits.map(h=>h.file).join("|"),
+ endpoint.search=new URLSearchParams({action:"query",titles:hits.join("|"),
   prop:"imageinfo",iiprop:"url|size|mime|extmetadata",iiurlwidth:"960",format:"json",formatversion:"2",
   iiextmetadatalanguage:"en",iiextmetadatafilter:"LicenseShortName|LicenseUrl|Artist"}).toString();
  try{
@@ -149,7 +176,7 @@ export async function evaluatePhotos(raw:string,images:string[]){
    properties:{checks:{type:"array",items:{type:"object",additionalProperties:false,
     properties:{index:{type:"integer"},relevant:{type:"boolean"},family_safe:{type:"boolean"}},
     required:["index","relevant","family_safe"]}}},required:["checks"]}}}
- },AbortSignal.timeout(4400));
+ },AbortSignal.timeout(4800));
  const decisions=readVerdicts(output,images.length);
  if(output.length)console.info("[HH60] verified",images.length,decisions.length,decisions.filter(Boolean).length);
  return decisions;
@@ -159,11 +186,7 @@ export async function findMerchantLinks(subject:string,domains:string[],signal:A
  const output=await responses("merchant",{
   tools:[{type:"web_search",filters:{allowed_domains:domains}}],tool_choice:"required",max_tool_calls:1,
   include:["web_search_call.action.sources"],
-  input:"Find direct product pages for "+subject+" in these shops. Search once. Cite product links only."
+  input:"Search once for "+subject+" products in these stores. Return one direct product link."
  },signal);
- return output.flatMap(i=>{
-  if(i.type==="web_search_call"&&Array.isArray(i.action?.sources))return i.action.sources.map(s=>s.url);
-  if(i.type==="message"&&Array.isArray(i.content))return i.content.flatMap(c=>c.annotations?.filter(a=>a.type==="url_citation").map(a=>a.url)||[]);
-  return [];
- }).filter((s):s is string=>typeof s==="string");
+ return sourceUrls(output);
 }
