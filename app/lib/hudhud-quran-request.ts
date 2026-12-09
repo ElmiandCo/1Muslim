@@ -24,7 +24,16 @@ const arabicVerseContext=(q:string)=>/(?:^|[^A-Za-z0-9\u0621-\u063a\u0641-\u064a
 const normalizeSurahName=(name:string)=>name.toLowerCase().replace(/[^a-z]/g,"");
 const namedSurahKey=(name:string,verse:string):string|null=>{
  const normalized=normalizeSurahName(name);
- const chapter=SURAHS.findIndex(s=>normalizeSurahName(s)===normalized)+1;
+ // Common spoken spellings and omitted articles for unambiguous titles.
+ // Exact canonical names always win; no fuzzy matching or guessed chapter.
+ const canonical=SURAHS.findIndex(s=>normalizeSurahName(s)===normalized)+1;
+ const aliases:Readonly<Record<string,number>>={
+  fatiha:1,fatihah:1,alfatiha:1,baqara:2,baqarah:2,albaqara:2,
+  imran:3,alimran:3,nisa:4,maidah:5,anam:6,araf:7,anfal:8,tawbah:9,
+  kahf:18,rahman:55,arrahmaan:55,waqiah:56,mulk:67,ikhlas:112,
+  falaq:113,nas:114
+ };
+ const chapter=canonical|| (Object.prototype.hasOwnProperty.call(aliases,normalized)?aliases[normalized]:0);
  return quranVerseKey(chapter,Number(verse));
 };
 
@@ -47,9 +56,9 @@ function arabicNamedVerseRequest(q:string):string|null{
 function namedVerseRequest(q:string):string|null{
  const arabic=arabicNamedVerseRequest(q);
  if(arabic)return arabic;
- const forward=/\b(?:surah?|chapter)\s+([a-z][a-z' -]{0,45}?)\s*[,.:;-]?\s+(?:verse|ayah|ayat)\s+(\d{1,3})\b/.exec(q);
+ const forward=/\b(?:surah?|sura|chapter)\s+([a-z][a-z' -]{0,45}?)\s*[,.:;-]?\s+(?:verse|ayah|ayat)\s+(\d{1,3})\b/.exec(q);
  if(forward)return namedSurahKey(forward[1],forward[2]);
- const backward=/\b(?:verse|ayah|ayat)\s+(\d{1,3})\s+(?:of|in|from)\s+(?:the\s+)?(?:surah?|chapter)\s+([a-z][a-z' -]{0,45}?)(?=\s*(?:[.!?,;:]|$))/.exec(q);
+ const backward=/\b(?:verse|ayah|ayat)\s+(\d{1,3})\s+(?:of|in|from)\s+(?:the\s+)?(?:surah?|sura|chapter)\s+([a-z][a-z' -]{0,45}?)(?=\s*(?:[.!?,;:]|$))/.exec(q);
  return backward?namedSurahKey(backward[2],backward[1]):null;
 }
 
