@@ -176,6 +176,9 @@
  }
  .shcSpeechShelf .shcSpeechShelfGripLine{background:var(--chat-stroke)!important}
  .shcSpeechShelf>.shcSpeechHistory{
+  /* Snapping to the start of a long final turn can strand its last lines
+     below the composer in WebKit. Keep vertical reading continuous. */
+  scroll-snap-type:none!important;
   padding:6px 16px 18px!important;gap:24px!important;
   background:transparent!important;border:0!important;
  }
@@ -224,7 +227,7 @@
   font:400 16px/1.4 var(--chat-font)!important;letter-spacing:normal;
   background:transparent!important;color:var(--chat-ink)!important;
   border:0!important;box-shadow:none!important;border-radius:0!important;
-  resize:none;field-sizing:content;min-width:0;min-height:38px;
+  resize:none!important;field-sizing:content;min-width:0;min-height:38px;
   padding:8px 4px!important;max-height:80px;
  }
  .shcMessengerInput::placeholder{color:var(--chat-subtle)!important;opacity:1}
