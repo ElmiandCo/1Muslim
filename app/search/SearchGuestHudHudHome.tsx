@@ -80,6 +80,9 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
  const [visualConfirmationChar,setVisualConfirmationChar]=useState(-1);
  const [webData,setWebData]=useState<MemberWebSearchResults|null>(null);
  const player=useRef<ReturnType<typeof createHudHudAiVoicePlayer>|null>(null);
+ // Keep the original presentation paused at its audio position during a reading.
+ const readerPlayer=useRef<ReturnType<typeof createHudHudAiVoicePlayer>|null>(null);
+ useEffect(()=>()=>{readerPlayer.current?.dispose();readerPlayer.current=null},[]);
  const epoch=useRef(0);
  const pauseRef=useRef(false);
  const resumeGate=useRef<(()=>void)|null>(null);
@@ -136,6 +139,7 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
   });
  };
  const resetGuestPresentation=()=>{
+  activeAsk.current?.abort();
   stop();lastLine.current=null;pendingAssistantOffer.current=null;setLine(null);setStoryboard(null);
   setWebData(null);setError("");setFreeLimitReached(false);setThinking(false);
   setVoiceRequest(null);setEndedRequestId(requestId);
@@ -482,7 +486,7 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
   <SearchHudHudCardStack line={line} freeLimitReached={freeLimitReached} privateConversation={isPersonalChat} question={!isPersonalChat&&(line||thinking||error)?visualQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
     readerSession={"guest-"+requestId+"-"+(activeVoice?.id??0)}
-    readerVoice={()=>player.current||(player.current=createHudHudAiVoicePlayer())}
+    readerVoice={()=>readerPlayer.current??=createHudHudAiVoicePlayer()}
     settledVoice={activeVoice?.kind==="search"&&activeQuestion?activeVoice.text:""}
     actionQuery={activeQuestion} rawSpeech={activeVoice||dictation.caption.visible?dictation.rawTranscript.current:""}
     speaking={speaking} preparing={thinking} playbackPaused={paused}

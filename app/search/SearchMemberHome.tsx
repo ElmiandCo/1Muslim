@@ -286,6 +286,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const resumeTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const audioEpoch=useRef(0);
  const voicePlayer=useRef<ReturnType<typeof createHudHudAiVoicePlayer>|null>(null);
+ // Keep the original presentation paused at its audio position during a reading.
+ const readerPlayer=useRef<ReturnType<typeof createHudHudAiVoicePlayer>|null>(null);
+ useEffect(()=>()=>{readerPlayer.current?.dispose();readerPlayer.current=null},[]);
  const initialised=useRef(false);
  const speechActive=useRef(false);
  // One existing consented recognizer remains active while the narrator yields.
@@ -1765,7 +1768,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      settledVoice={request?.mode==="hudhud"?request.voiceContext:""}
      actionQuery={request?.voiceContext||request?.query} rawSpeech={request?.voiceContext||liveTranscript?rawTranscript.current:""}
      question={request?.mode==="chat"?"":thinking&&cardReply?presentationQuestion:request?.query||""}
-     readerSession={"member-"+(request?.token??0)} readerVoice={()=>voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer())}
+     readerSession={"member-"+(request?.token??0)} readerVoice={()=>readerPlayer.current??=createHudHudAiVoicePlayer()}
      visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar} onOrbListen={()=>{
        if(bargeInActive||listening||recognition.current||micPermission==="denied")return;
        micEnabledByTap.current=true;setPaused(false);setVoiceError("");startRecognition(true);

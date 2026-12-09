@@ -7,7 +7,7 @@ import {tmpdir} from "node:os";
 import {join,dirname} from "node:path";
 import {pathToFileURL} from "node:url";
 
-const chrome=["/usr/bin/google-chrome","/usr/bin/google-chrome-stable"].find(p=>existsSync(p));
+const chrome=[process.env.HUDHUD_CHROME,"/usr/bin/google-chrome","/usr/bin/google-chrome-stable"].find(p=>p&&existsSync(p));
 const require=createRequire(import.meta.url);
 const read=p=>readFileSync(new URL("../app/"+p,import.meta.url),"utf8");
 
@@ -24,7 +24,7 @@ test("continuous Home reader in Chrome – guest and member, scroll, resume, rot
  modules["next/link"]='module.exports="a";';
  for(const file of ["lib/quran-verse-navigation.ts","lib/hudhud-quran-chapter.ts","lib/hudhud-home-quran-reader.ts",
   "lib/hudhud-reader-transport.ts","lib/use-hudhud-orb-presentation.ts","search/useHudHudQuranRecitation.ts","search/useHomeQuranSession.ts",
-  "search/HudHudContinuousQuranReader.tsx"]){
+  "lib/hudhud-verse-explanation.ts","search/HudHudQuranPlayerControls.tsx","search/HudHudContinuousQuranReader.tsx"]){
   modules[file.split("/").at(-1).split(".")[0]]=ts.transpileModule(read(file),{
    fileName:file,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}
   }).outputText;
@@ -57,10 +57,17 @@ test("continuous Home reader in Chrome – guest and member, scroll, resume, rot
    let pending=[],api,orb,closed=0,chapterRequests=0,storyCalls=0,mic=false;
    const useOrb=require("use-hudhud-orb-presentation").useHomeOrbTransport;
    const voice={prime(){},play(text,start,events){
-    start();events.onBoundary(0);
+    start();events.onBoundary?.(0);
     return new Promise(resolve=>{pending.push({text,events,resolve});events.signal.addEventListener("abort",()=>resolve(false),{once:true})});
    }};
-   window.fetch=async url=>{
+   let asks=0;
+   window.fetch=async (url,options)=>{
+    if(url==="/api/discover/ask"){
+     asks++;
+     const body=JSON.parse(options.body);
+     check(body.history[0]?.content==="Example row 1.","Explain used the playing row instead of the visible row");
+     return {ok:true,json:async()=>({reply:"Example row 1. Here is a practical example.",presentation:{kind:"text"}})};
+    }
     if(url.startsWith("/api/quran-audio?"))return {ok:false};
     check(url==="/api/hudhud/quran-chapter?chapter=114&translation=en.itani","edition");
     chapterRequests++;
@@ -73,7 +80,7 @@ test("continuous Home reader in Chrome – guest and member, scroll, resume, rot
     orb=useOrb("old storyboard",true,false,()=>storyCalls++,()=>{mic=true},()=>{mic=false},id,api);
     return h(Reader,{narration:api.frame.narration,sourceBoundary:api.frame.sourceBoundary,onChapter:api.receive,
      canPlay:api.ready,muted:false,error:api.frame.error,onPlay:api.play,onPause:api.pause,onBrowse:api.browse,
-     onBrowseStart:api.pause,onOpenLibrary:api.pause,onClose:()=>{api.stop();closed++},onAcceptOverview:()=>{}});
+     onOpenLibrary:api.pause,onClose:()=>{api.stop();closed++},onAcceptOverview:()=>{}});
    }
    for(const id of ["guest","member"]){
     pending=[];api=null;
@@ -83,7 +90,7 @@ test("continuous Home reader in Chrome – guest and member, scroll, resume, rot
     const view=root.querySelector('[role="region"]');
     check(api.key==="114:4"&&view.scrollTop>0&&!pending.length,"wrong initial position or unsolicited speech");
     const select=label=>root.querySelector('[aria-label="'+label+'"]');
-    select("Play HudHud narration").click();
+    select("Play English narration").click();
     await wait(()=>api.playing&&root.querySelector("mark"));
     check(pending.length===1,"duplicate play");
     root.style.width="565px";root.style.height="220px";
@@ -91,9 +98,11 @@ test("continuous Home reader in Chrome – guest and member, scroll, resume, rot
     check(api.key==="114:4"&&api.playing&&!pending[0].events.signal.aborted,"resize stopped audio");
     view.dispatchEvent(new WheelEvent("wheel",{deltaY:-100,bubbles:true}));
     view.scrollTop=0;view.dispatchEvent(new Event("scroll",{bubbles:true}));
-    await wait(()=>api.key==="114:1"&&!api.playing);
-    check(pending[0].events.signal.aborted&&!root.querySelector("mark"),"stale speech or highlight");
-    select("Resume HudHud narration").click();
+    await wait(()=>api.key==="114:1"&&api.playing);
+    check(!pending[0].events.signal.aborted&&!root.querySelector("mark")&&api.frame.narration.bookmarkKey==="114:4","scroll interrupted or moved speech");
+    select("Pause English narration").click();
+    await wait(()=>pending[0].events.signal.aborted&&!api.playing);
+    select("Resume English narration").click();
     await wait(()=>pending.length===2&&api.key==="114:4");
     check(pending[1].text.startsWith("Returning to surah")&&!root.querySelector("mark"),"recap");
     pending[1].resolve(true);
@@ -106,12 +115,25 @@ test("continuous Home reader in Chrome – guest and member, scroll, resume, rot
     check(!mic&&pending[3].text.startsWith("Returning to surah")&&!storyCalls,"restore replayed storyboard");
     pending[3].resolve(true);await wait(()=>pending.length===5);
     check(pending[4].text==="Example row 4.","orb lost reader bookmark");
-    select("Close Qur’an presentation").click();
-    await wait(()=>pending[4].events.signal.aborted);
+    let clip;
+    window.Audio=class {constructor(){clip=this;this.paused=true}async play(){this.paused=false}pause(){this.paused=true}};
+    api.toggleArabic();
+    await wait(()=>pending[4].events.signal.aborted&&api.arabic.playing);
+    view.scrollTop=0;view.dispatchEvent(new Event("scroll",{bubbles:true}));
+    await wait(()=>api.key==="114:1");
+    check(!clip.paused&&api.arabic.playingKey==="114:4","scroll stopped or replaced Arabic");
+    void api.explain();void api.explain();
+    await wait(()=>clip.paused&&pending.length===6);
+    check(pending[5].text==="Certainly, I can explain this to you. Here is a practical example.","repeated the source or lost the opening");
+    view.scrollTop=view.scrollHeight;view.dispatchEvent(new Event("scroll",{bubbles:true}));
+    await wait(()=>api.key==="114:6");
+    check(!pending[5].events.signal.aborted&&api.explanation.key==="114:1","scroll changed the explanation");
+    select("Close entire presentation").click();
+    await wait(()=>pending[5].events.signal.aborted);
     check(storyCalls===0,"reader cancellation replayed the old story");
    }
    reactRoot.unmount();
-   check(chapterRequests===2&&closed===2,"session leaks");
+   check(asks===2&&chapterRequests===2&&closed===2,"session leaks");
    document.body.textContent="READER_OK";
   })().catch(e=>document.body.textContent=String(e)+" "+e.stack);
   </script>`);

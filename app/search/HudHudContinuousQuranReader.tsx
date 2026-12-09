@@ -1,6 +1,7 @@
 "use client";
 import {memo,useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
 import Link from "next/link";
+import {QuranLanguageButton,QuranLibraryIcon} from "./HudHudQuranPlayerControls";
 import {parseQuranVerseKey,type HomeQuranNarrationState} from "../lib/quran-verse-navigation";
 import {HUDHUD_CHAPTER_ATTRIBUTION} from "../lib/hudhud-quran-chapter";
 import {homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,homeQuranTouchStep,canHomeQuranBrowse,homeQuranScrollOffset,homeQuranScrollEvent,homeQuranAlignmentOffset,homeQuranRevealOffset,homeQuranSourceHighlight,homeQuranLayoutChanged,parseHomeQuranChapter,type HomeQuranChapter,type HomeQuranSourceBoundary,type HomeQuranLayout} from "../lib/hudhud-home-quran-reader";
@@ -13,7 +14,6 @@ type Props={
  error:boolean;
  /** Optional, exact source range from a real audio boundary; never inferred from time. */
  sourceBoundary?:HomeQuranSourceBoundary|null;
- onBrowseStart:()=>void;
  onBrowse:(key:string)=>void;
  onPlay:()=>void;
  onPause:()=>void;
@@ -46,12 +46,13 @@ const QuranVerseRow=memo(function QuranVerseRow({verse,last,narration,sourceBoun
 });
 
 /** Presentation only. Lab owns the parent narration/audio lifecycle. The
- * parent must cancel the actual audio on browse, pause, close and navigation;
+ * parent cancels audio on explicit pause, close and navigation only. Browsing
+ * is independent of the audio bookmark. Both the parent and the transport
  * use the reducer's token to reject callbacks from a previous playback.
  * This component never plays, recites, starts a mic, or fabricates highlights.
  */
 export default function HudHudContinuousQuranReader(props:Props){
- const {narration,sourceBoundary,onBrowseStart,onBrowse,onPlay,onPause,onAcceptOverview,onClose,onOpenLibrary}=props;
+ const {narration,sourceBoundary,onBrowse,onPlay,onPause,onAcceptOverview,onClose,onOpenLibrary}=props;
  const chapter=parseQuranVerseKey(narration.visibleKey)?.chapter??0;
  const [result,setResult]=useState<{chapter:number;data:HomeQuranChapter|null;failed:boolean}|null>(null);
  const [retry,setRetry]=useState(0);
@@ -63,7 +64,8 @@ export default function HudHudContinuousQuranReader(props:Props){
  const expectedScroll=useRef<number|null>(null);
  const lastScroll=useRef<number|null>(null);
  const layout=useRef<HomeQuranLayout|null>(null);
- const pauseRequestedFor=useRef<number|null>(null);
+ const manualScroll=useRef(false);
+ useLayoutEffect(()=>{manualScroll.current=!!narration.browsing},[narration.browsing,narration.token]);
  const touchOrigin=useRef<{x:number;y:number}|null>(null);
  const data=result?.chapter===chapter?result.data:null;
  const failed=result?.chapter===chapter&&result.failed;
@@ -131,7 +133,7 @@ export default function HudHudContinuousQuranReader(props:Props){
    // Finish that jump once measurable, even if narration has not begun.
    if(reported.current===null){alignVisibleVerse();return;}
    if(changed&&(narration.phase==="playing"||narration.phase==="starting")&&
-      pauseRequestedFor.current!==narration.token)alignVisibleVerse();
+      !manualScroll.current)alignVisibleVerse();
   });
   observer.observe(box);
   const first=nodes.current.get(data.verses[0].key),active=nodes.current.get(narration.visibleKey);
@@ -147,7 +149,7 @@ export default function HudHudContinuousQuranReader(props:Props){
  useLayoutEffect(()=>{
   const box=viewport.current,row=nodes.current.get(narration.visibleKey);
   if(!data||!box||!row||!sourceBoundary||narration.phase!=="playing"||
-     narration.recap||pauseRequestedFor.current===narration.token)return;
+     narration.recap||manualScroll.current)return;
   const mark=row.querySelector<HTMLElement>("[data-hudhud-source-word]");
   if(!mark)return;
   const rect=mark.getBoundingClientRect();
@@ -162,12 +164,6 @@ export default function HudHudContinuousQuranReader(props:Props){
 
  // A manual gesture cancels suppression before the browser moves the viewport.
  // Keyboard/assistive/scrollbar scrolling is also handled by onScroll.
- function pauseForBrowse(){
-  if(pauseRequestedFor.current!==narration.token){
-   pauseRequestedFor.current=narration.token;
-   onBrowseStart();
-  }
- }
  function canBrowse(delta:number){
   const box=viewport.current;
   return !!box&&canHomeQuranBrowse(box.scrollTop,box.scrollHeight,box.clientHeight,delta);
@@ -175,7 +171,8 @@ export default function HudHudContinuousQuranReader(props:Props){
  function beginBrowse(){
   if(reported.current===null)return;
   expectedScroll.current=null;
-  pauseForBrowse();
+  manualScroll.current=true;
+  if(!narration.browsing&&(narration.phase==="starting"||narration.phase==="playing"))onBrowse(reported.current);
  }
  function scrolled(){
   const box=viewport.current;
@@ -183,7 +180,7 @@ export default function HudHudContinuousQuranReader(props:Props){
   if(reported.current===null){alignVisibleVerse();return;}
   const nextLayout=measureLayout(box),reflow=homeQuranLayoutChanged(layout.current,nextLayout);
   layout.current=nextLayout;
-  if(reflow&&(narration.phase==="playing"||narration.phase==="starting")&&pauseRequestedFor.current!==narration.token){
+  if(reflow&&(narration.phase==="playing"||narration.phase==="starting")&&!manualScroll.current){
    alignVisibleVerse();
    return;
   }
@@ -193,14 +190,14 @@ export default function HudHudContinuousQuranReader(props:Props){
   lastScroll.current=actual;
   expectedScroll.current=null;
   if(event!=="browse")return;
-  pauseForBrowse();
+  manualScroll.current=true;
   const line=box.getBoundingClientRect().top+box.clientTop+1;
   const key=homeQuranVisibleKeyAt(data.verses.length,index=>{
    const row=data.verses[index];
    const rect=nodes.current.get(row.key)?.getBoundingClientRect();
    return rect?{key:row.key,bottom:rect.bottom}:null;
   },line);
-  if(key&&key!==reported.current){
+  if(key&&(key!==reported.current||!narration.browsing)){
    reported.current=key;
    onBrowse(key);
   }
@@ -211,7 +208,9 @@ export default function HudHudContinuousQuranReader(props:Props){
  return <section className="hhChapter" aria-label="Qur’an continuous reader" onClick={event=>event.stopPropagation()} style={{display:"flex",flexDirection:"column",gap:2,minWidth:0,minHeight:0,height:"100%",maxHeight:"100%",boxSizing:"border-box"}}>
   <header style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexShrink:0}}>
    <span style={{fontSize:13}}>Surah {chapter} · Ayah {parseQuranVerseKey(narration.visibleKey)?.verse}</span>
-   <button type="button" aria-label="Close Qur’an presentation" onClick={onClose} style={{...control,fontSize:18}}>×</button>
+   <button type="button" aria-label="Close entire presentation" title="Close entire presentation" className="hhClosePresentation" onClick={onClose} style={control}>
+    <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+   </button>
   </header>
   {data?<div ref={viewport} role="region" aria-label="Scroll verses within current surah" tabIndex={0}
    onScroll={scrolled}
@@ -229,11 +228,12 @@ export default function HudHudContinuousQuranReader(props:Props){
   </div>:failed?<div role="alert">Verified chapter text is unavailable. <button type="button" onClick={()=>setRetry(v=>v+1)}>Retry</button></div>:<div role="status">Loading verified chapter…</div>}
   {data&&<small style={{fontSize:11,textAlign:"center",flexShrink:0}}><a href={data.translation.publisherUrl} style={{color:"inherit"}}>{data.translation.credit}</a> · Arabic source: AlQuran Cloud</small>}
   <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto minmax(0,1fr)",alignItems:"center",gap:8,flexShrink:0}}>
-   <span style={{minWidth:0,fontSize:12,overflowWrap:"anywhere"}} aria-live="polite">{props.error?"Audio unavailable. Try again.":props.muted?"Enable sound to listen.":narration.phase==="paused"?"I can wait while you read.":narration.phase==="completed"?"Narration completed.":narration.phase==="overview-offer"?"Would you like a fresh overview?":""}</span>
+   <span style={{minWidth:0,fontSize:12,overflowWrap:"anywhere"}} aria-live="polite">{props.error?"Audio unavailable. Try again.":props.muted?"Enable sound to listen.":playing&&narration.browsing?"Playing "+narration.bookmarkKey:narration.phase==="paused"?"Paused at "+narration.bookmarkKey:narration.phase==="completed"?"Narration completed.":narration.phase==="overview-offer"?"Would you like a fresh overview?":""}</span>
    {narration.phase==="overview-offer"?<button type="button" disabled={!data} onClick={onAcceptOverview} style={control}>Fresh overview</button>:
-    <button type="button" disabled={(!data||!props.canPlay)&&!playing} title="English translation" aria-label={playing?"Pause HudHud narration":narration.phase==="paused"?"Resume HudHud narration":"Play HudHud narration"} onClick={playing?onPause:onPlay} style={{...control,minWidth:56,minHeight:56,fontSize:30,opacity:!props.canPlay&&!playing?0.45:1}}>{playing?"Ⅱ":"▶"}</button>}
+    <QuranLanguageButton language="English" playing={playing} paused={narration.phase==="paused"}
+     disabled={(!data||!props.canPlay)&&!playing} onClick={playing?onPause:onPlay}/>}
    <div style={{minWidth:0,textAlign:"right"}}>
-    <Link href={"/quran-library?verse="+encodeURIComponent(narration.visibleKey)} onClick={onOpenLibrary} aria-label="Open current verse in full Qur’an Library" style={{...control,display:"inline-flex",alignItems:"center",justifyContent:"center",fontSize:23,textDecoration:"none"}}>↗</Link>
+    <Link href={"/quran-library?verse="+encodeURIComponent(narration.visibleKey)} onClick={onOpenLibrary} aria-label="Open current verse in full Qur’an Library" style={{...control,display:"inline-flex",alignItems:"center",justifyContent:"center",fontSize:23,textDecoration:"none"}}><QuranLibraryIcon/></Link>
    </div>
   </div>
  </section>;
