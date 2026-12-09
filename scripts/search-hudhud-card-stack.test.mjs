@@ -111,11 +111,9 @@ test("Home replaces the old giant passage pane with the speaking two-card scene"
  assert.match(style,/\.shcCitedScene/);
  assert.match(card,/key=\{directionMode\?"direction-"\+directionMode:isAnswerMode\?"scene-media-"/);
  assert.match(card,/key="tier-copy"/);
- assert.match(card,/scene\?\.kind==="verse"/);
+ assert.match(card,/<HudHudContinuousQuranReader key=\{readerIdentity\} narration=\{reader.frame.narration\}/);
+ assert.doesNotMatch(card,/shcVerseArabic|shcVerseEnglish/);
  assert.match(card,/scene\?\.kind==="hadith"/);
- assert.match(card,/<strong lang="ar" dir="rtl" className="shcVerseArabic">/);
- assert.match(card,/<p className="shcVerseEnglish">\{scene\.verse\.english\}<\/p>/);
- assert.match(card,/scene\.verse\.translation/);
  assert.match(card,/scene\.hadith\.sourceUrl/);
  assert.match(card,/rel="noopener noreferrer"/);
  assert.doesNotMatch(card,/\bslide\s*\{index\}|slide counter|slide \d+ of \d+/i);

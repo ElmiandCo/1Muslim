@@ -74,6 +74,11 @@ export function matchesContext(title:string,raw:string,today=Date.now()){
  }
  if(!caption||forbidden.test(caption))return false;
  if((c.model||c.current)&&cameraCredit.test(caption))return false;
+ // Captions returned by wildlife searches can describe a craft or anatomical
+ // specimen. Keep those results scoped to an explicit request for that subject.
+ const substitute=/\b(?:amigurumi|crochet(?:ed)?|knitted|stuffed|plush(?:ie)?s?|figurines?|toys?|taxidermy|skeletons?|carcass(?:es)?|blubber|specimens?)\b/;
+ if((categoryOf(c.entity)==="Animals"||animals.some(([id])=>id===c.entity))&&
+    substitute.test(caption)&&!substitute.test(words(raw)))return false;
  const exact=specific.find(([id])=>id===c.entity);
  if(exact&&(!exact[1].test(caption)||/\b(?:toys?|plush|mascot|logo|costume|laptop bags?|car parks?|bike racks?|cougar shoes)\b/.test(caption)))return false;
  const species=animals.find(([id])=>id===c.entity);

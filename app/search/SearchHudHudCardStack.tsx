@@ -1882,12 +1882,6 @@ export default function SearchHudHudCardStack({
      </div>:
       isAnswerMode?<div className="shcVoiceCopy shcSceneCopy">
        {preparing?<p>Finding a thoughtful answer for you…</p>:
-        scene?.kind==="verse"?<div className="shcCitedScene">
-         <span className="shcCitedHeading">THE QUR’AN · {scene.verse.key}</span>
-         <strong lang="ar" dir="rtl" className="shcVerseArabic">{scene.verse.arabic}</strong>
-         <p className="shcVerseEnglish">{scene.verse.english}</p>
-         <small>English translation: {scene.verse.translation}</small>
-        </div>:
         scene?.kind==="hadith"?<div className="shcCitedScene">
          <span className="shcCitedHeading">HADITH · VERIFIED SOURCE</span>
          <p>{scene.hadith.excerpt}</p>

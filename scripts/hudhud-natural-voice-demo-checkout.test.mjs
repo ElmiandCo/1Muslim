@@ -19,7 +19,11 @@ test("default premium voice avoids device speech and silently hands off scenes",
  const full=read("app/hudhud/page.tsx");
  const home=read("app/search/SearchMemberHome.tsx");
  assert.match(audio,/allowNativeFallback!==true/);
- assert.match(audio,/nextAt=ctx.currentTime\+0\.16/);
+ assert.match(audio,/let lead=0\.16;/);
+ assert.match(audio,/events\?\.onOutput&&ctx.state==="running"&&ctx.getOutputTimestamp/);
+ assert.match(audio,/age>=0&&age<100\)lead=\.045;/);
+ assert.match(audio,/nextAt=ctx\.currentTime\+lead/);
+ assert.match(audio,/if\(peak>0&&onOutput\)/);
  assert.match(audio,/playExcitedChirp/);
  assert.doesNotMatch(full,/await player\.playTransitionWhoosh\(\)/);
  assert.doesNotMatch(home,/await player\.playTransitionWhoosh\(\)/);

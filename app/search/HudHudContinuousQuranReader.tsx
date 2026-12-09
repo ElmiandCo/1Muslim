@@ -9,6 +9,8 @@ import {homeQuranVisibleKeyAt,isHomeQuranBrowseGesture,homeQuranTouchStep,canHom
 type Props={
  /** In the dedicated HudHud stage the parent owns playback and dismissal. */
  embedded?:boolean;
+ /** Exact verified text owned by the parent storyboard, separate from chapter playback. */
+ sceneVerse?:HomeQuranChapter["verses"][number];
  narration:HomeQuranNarrationState;
  onChapter:(chapter:HomeQuranChapter)=>void;
  canPlay:boolean;
@@ -27,13 +29,14 @@ type Props={
 type VerseRowProps={
  verse:HomeQuranChapter["verses"][number];
  last:boolean;
+ credit?:boolean;
  narration:HomeQuranNarrationState|null;
  sourceBoundary:HomeQuranSourceBoundary|null;
  register:(key:string,node:HTMLElement|null)=>void;
 };
 // Keep the other 285 rows stable while the active verse receives audio boundaries.
 // Stable DOM refs also avoid rebuilding the scroll lookup map on every word.
-const QuranVerseRow=memo(function QuranVerseRow({verse,last,narration,sourceBoundary,register}:VerseRowProps){
+const QuranVerseRow=memo(function QuranVerseRow({verse,last,credit,narration,sourceBoundary,register}:VerseRowProps){
  const rowRef=useCallback((node:HTMLElement|null)=>{register(verse.key,node)},[register,verse.key]);
  function sourceText(language:"ar"|"en"){
   const range=narration?homeQuranSourceHighlight(narration,verse,language,sourceBoundary):null;
@@ -44,6 +47,11 @@ const QuranVerseRow=memo(function QuranVerseRow({verse,last,narration,sourceBoun
   <div style={{fontSize:12,opacity:.72,textAlign:"center"}}>{verse.key}</div>
   <p lang="ar" dir="rtl" style={{textAlign:"center",fontSize:"calc(clamp(24px, 5vw, 34px) * var(--hh-zoom, 1))",overflowWrap:"anywhere",lineHeight:1.85,whiteSpace:"pre-wrap",margin:"2px 0"}}>{sourceText("ar")}</p>
   <p lang="en" dir="ltr" style={{textAlign:"center",fontSize:"calc(16px * var(--hh-zoom, 1))",overflowWrap:"anywhere",lineHeight:1.5,whiteSpace:"pre-wrap",margin:"2px 0"}}>{sourceText("en")}</p>
+  {credit&&<small style={{display:"block",textAlign:"center",fontSize:11}}>
+   {verse.translation===HUDHUD_CHAPTER_ATTRIBUTION.translator?
+    <a href={HUDHUD_CHAPTER_ATTRIBUTION.publisherUrl} style={{color:"inherit"}}>{HUDHUD_CHAPTER_ATTRIBUTION.credit}</a>:
+    "Translation by "+verse.translation}{verse.source&&" · "+verse.source}
+  </small>}
  </article>;
 });
 
@@ -71,6 +79,10 @@ export default function HudHudContinuousQuranReader(props:Props){
  const touchOrigin=useRef<{x:number;y:number}|null>(null);
  const data=result?.chapter===chapter?result.data:null;
  const failed=result?.chapter===chapter&&result.failed;
+ // Narration uses the supplied verse verbatim. Keep the verified chapter untouched
+ // for navigation and Home playback. Credit the surrounding edition on its own rows.
+ const pinned=props.embedded&&props.sceneVerse&&parseQuranVerseKey(props.sceneVerse.key)?.chapter===chapter
+  ?props.sceneVerse:undefined;
  const {onChapter}=props;
  useLayoutEffect(()=>{if(data)onChapter(data)},[data,onChapter]);
  useEffect(()=>{
@@ -214,6 +226,9 @@ export default function HudHudContinuousQuranReader(props:Props){
     <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
    </button>}
   </header>
+  {!data&&pinned&&<div style={{overflowY:"auto",minHeight:0,flex:1}}>
+   <QuranVerseRow verse={pinned} last credit narration={narration} sourceBoundary={null} register={register}/>
+  </div>}
   {data?<div ref={viewport} role="region" aria-label="Scroll verses within current surah" tabIndex={0}
    onScroll={scrolled}
    onWheel={event=>{if(!event.ctrlKey&&!event.metaKey&&isHomeQuranBrowseGesture(event.deltaX,event.deltaY)&&canBrowse(event.deltaY))beginBrowse()}}
@@ -224,11 +239,11 @@ export default function HudHudContinuousQuranReader(props:Props){
    style={{touchAction:"pan-y",height:"clamp(180px, 42dvh, 400px)",flex:"1 1 auto",minHeight:0,overflowY:"auto",overscrollBehaviorY:"contain",overflowAnchor:"none",scrollBehavior:"auto",paddingInline:8}}>
    {data.verses.map((verse,i)=>{
     const active=narration.visibleKey===verse.key;
-    return <QuranVerseRow key={verse.key} verse={verse} last={i===data.verses.length-1}
+    return <QuranVerseRow key={verse.key} verse={pinned?.key===verse.key?pinned:verse} credit={!!pinned} last={i===data.verses.length-1}
      narration={active?narration:null} sourceBoundary={active?(sourceBoundary??null):null} register={register}/>;
    })}
   </div>:failed?<div role="alert">Verified chapter text is unavailable. <button type="button" onClick={()=>setRetry(v=>v+1)}>Retry</button></div>:<div role="status">Loading verified chapter…</div>}
-  {data&&<small style={{fontSize:11,textAlign:"center",flexShrink:0}}><a href={data.translation.publisherUrl} style={{color:"inherit"}}>{data.translation.credit}</a> · Arabic source: AlQuran Cloud</small>}
+  {data&&!pinned&&<small style={{fontSize:11,textAlign:"center",flexShrink:0}}><a href={data.translation.publisherUrl} style={{color:"inherit"}}>{data.translation.credit}</a> · Arabic source: AlQuran Cloud</small>}
   <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto minmax(0,1fr)",alignItems:"center",gap:8,flexShrink:0}}>
    <span style={{minWidth:0,fontSize:12,overflowWrap:"anywhere"}} aria-live="polite">{props.error?"Audio unavailable. Try again.":props.muted?"Enable sound to listen.":playing&&narration.browsing?"Playing "+narration.bookmarkKey:narration.phase==="paused"?"Paused at "+narration.bookmarkKey:narration.phase==="completed"?"Narration completed.":narration.phase==="overview-offer"?"Would you like a fresh overview?":""}</span>
    {props.embedded?<span/>:narration.phase==="overview-offer"?<button type="button" disabled={!data} onClick={onAcceptOverview} style={control}>Fresh overview</button>:

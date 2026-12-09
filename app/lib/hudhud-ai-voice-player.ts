@@ -12,6 +12,8 @@ import {HUDHUD_OUTPUT_ENERGY,soundEnergy} from "./hudhud-ribbon";
  * Silent hardware or browser-autoplay restrictions cannot be overridden. */
 export type HudHudVoiceTiming={
  signal?:AbortSignal;
+ /** First measured non-silent PCM, or a native/media playback event on fallback. */
+ onOutput?:()=>void;
  onProgress?:(elapsedMs:number,durationMs:number|null)=>void;
  /** Exact word start from native speech onboundary where supported. */
  onBoundary?:(charIndex:number)=>void;
@@ -40,7 +42,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    window.dispatchEvent(new CustomEvent("1muslim:hudhud:audio-bands",{detail:{bass:0,mid:0,treble:0,peak:0}}));
   }
  };
- const attachSpectrum=(ctx:AudioContext,source:AudioNode)=>{
+ const attachSpectrum=(ctx:AudioContext,source:AudioNode,onOutput?:()=>void)=>{
   stopSpectrum();
   try{
    const analyser=ctx.createAnalyser();analyser.fftSize=512;analyser.smoothingTimeConstant=0;
@@ -60,6 +62,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
     if(document.hidden||ctx.state!=="running"||playbackPaused)return;
     analyser.getFloatTimeDomainData(samples);
     const peak=soundEnergy(samples);
+    if(peak>0&&onOutput){const first=onOutput;onOutput=undefined;first()}
     // The fast meter is independent of the much heavier Home React tree.
     window.dispatchEvent(new CustomEvent(HUDHUD_OUTPUT_ENERGY,{detail:peak}));
     const now=performance.now();
@@ -215,7 +218,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    const cancel=watchPlayback(Math.min(120000,Math.max(20000,text.length*125)),()=>finish(false));
    const finish=(ok:boolean)=>{if(done)return;done=true;cancel();if(fallback===utterance)fallback=null;settle=null;resolve(ok)};
    settle=finish;
-   utterance.onstart=()=>{if(epoch===turn)onStart?.()};
+   utterance.onstart=()=>{if(epoch===turn){onStart?.();events?.onOutput?.()}};
    utterance.onboundary=event=>{if(epoch===turn&&Number.isFinite(event.charIndex))events?.onBoundary?.(event.charIndex)};
    utterance.onend=()=>finish(true);utterance.onerror=()=>finish(false);
    try{if(playbackPaused)synth.pause();synth.speak(utterance);if(!playbackPaused)synth.resume()}catch{finish(false)}
@@ -252,12 +255,22 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    const reader=response.body.getReader();
    // Give Safari's output route time to settle before the first voiced sample.
    // A short pre-roll prevents the first phoneme from being lost on wake.
-   let queued=new Uint8Array(0),nextAt=ctx.currentTime+0.16,last:AudioBufferSourceNode|null=null;
+   // Use a shorter lead only for an active measured response on a running
+   // output clock. Preserve cold-start protection on wake and unknown routes.
+   let lead=0.16;
+   if(events?.onOutput&&ctx.state==="running"&&ctx.getOutputTimestamp){
+    try{
+     const stamp=ctx.getOutputTimestamp();
+     const age=performance.now()-(stamp.performanceTime??-Infinity);
+     if((stamp.contextTime??0)>.3&&age>=0&&age<100)lead=.045;
+    }catch{/* Retain the full pre-roll on an unknown device. */}
+   }
+   let queued=new Uint8Array(0),nextAt=ctx.currentTime+lead,last:AudioBufferSourceNode|null=null;
    const output=ctx.createGain();output.gain.setValueAtTime(0,ctx.currentTime);
    output.gain.linearRampToValueAtTime(1,nextAt+.025);
    output.connect(ctx.destination);pcmGain=output;
     // Passive tap of the *existing* TTS PCM graph; no new microphone or player.
-    attachSpectrum(ctx,output);
+    attachSpectrum(ctx,output,events?.onOutput);
    const schedule=(bytes:Uint8Array)=>{
     if(bytes.byteLength<2||epoch!==turn)return;
     const samples=Math.floor(bytes.byteLength/2);
@@ -356,7 +369,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
     player.onplaying=()=>{
      if(epoch!==turn)return;
      cancelStart?.();cancelStart=null;
-     if(!heardAudio){heardAudio=true;onStart?.()}
+     if(!heardAudio){heardAudio=true;onStart?.();events?.onOutput?.()}
      // Measure actual media progress, not elapsed wall time: owners may
      // pause a scene for an entire class and resume it without timeout.
      if(progressTimer===null)progressTimer=window.setInterval(()=>{

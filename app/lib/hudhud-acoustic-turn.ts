@@ -38,6 +38,11 @@ export function voiceTimings(now=()=>performance.now()){
   if(now()-lastCue<12000||now()-current.end>500)return "";
   lastCue=now();return subjectCue||(samples.length%2?"Let’s see.":"Okay.");
  },
+ output(which:"answer"|"ack"){
+  const owner=current;
+  if(!owner||owner[which]!==undefined)return undefined;
+  return ()=>{if(current===owner)this.playing(which)};
+ },
  playing(which:"answer"|"ack"){
   if(!current||current[which]!==undefined||now()-current.end>30000)return;
   current[which]=now()-current.end;emit();
@@ -47,6 +52,7 @@ export function voiceTimings(now=()=>performance.now()){
 export function acousticTurn(clock:ReturnType<typeof voiceTimings>,now=()=>performance.now()){
  let ended:number|null=null,started=false,timer:ReturnType<typeof setTimeout>|undefined;
  let candidate:(()=>boolean)|undefined;
+ let settle=230;
  const cancel=()=>{clearTimeout(timer);candidate=undefined};
  const arm=()=>{
   if(ended===null||!candidate||now()-ended>900)return;
@@ -56,11 +62,19 @@ export function acousticTurn(clock:ReturnType<typeof voiceTimings>,now=()=>perfo
    if(candidate!==commit||ended!==end||document.hidden)return;
    cancel();ended=null;
    clock.begin(end);if(!commit())clock.clear();
-  },Math.max(45,230-(now()-end)));
+  },Math.max(45,settle-(now()-end)));
  };
  return {start(){cancel();clock.start();started=true;ended=null},
   end(){if(started){started=false;ended=now();arm()}},
   update(){cancel()},
-  final(text:string,commit:()=>boolean){cancel();if(shortCompleteTurn(text)){candidate=commit;arm()}},
+  final(text:string,commit:()=>boolean){
+   cancel();
+   if(!shortCompleteTurn(text))return;
+   // Only expedite a final, complete, short question after native speech-end.
+   // Longer or open-ended requests retain their full correction window.
+   settle=/^(?:what|when|where|which|who|why|how|is|are|does|do)\b/i.test(text.trim())&&
+    text.trim().split(/\s+/).length<=8?120:230;
+   candidate=commit;arm();
+  },
   dispose(){cancel();started=false;ended=null}};
 }
