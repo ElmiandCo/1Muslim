@@ -49,6 +49,7 @@ export default function SearchGuestLanding({
  voiceNotice="",onSignIn,onJoin,onOpenResults,onOpenHudHud,onPhotoQuery
 }:Props){
  const localCommands:FusionPort=useRef(null);
+ const [publicTopic,setPublicTopic]=useState("");
  const submittedScene=useRef<ReturnType<typeof captureHomeReference>>(null);
  const micToggle=useRef<(()=>void)|null>(null);
  const micStop=useRef<(()=>void)|null>(null);
@@ -177,11 +178,11 @@ export default function SearchGuestLanding({
   <div className="smhResponseSpace smhGuestResponseSpace">
    <FridayOwnershipCelebration/>
    <SearchGuestHudHudHome question={question} night={night} requestId={requestId} voiceOn={voiceOn} onSpeakerToggle={onToggleVoice} localCommands={localCommands} submittedScene={submittedScene}
-    onVoiceQuestion={onValueChange} registerMicStop={registerMicStop} registerMicToggle={registerMicToggle} registerMicDecline={registerMicDecline} onMicStateChange={onMicStateChange}
+    onVoiceQuestion={onValueChange} onPublicSearch={setPublicTopic} registerMicStop={registerMicStop} registerMicToggle={registerMicToggle} registerMicDecline={registerMicDecline} onMicStateChange={onMicStateChange}
     onOpenResults={onOpenResults}/>
   </div>
   <div className="smhExplore">
-   <SearchFeatureRails layout="editorial" query={question} onPhotoQuery={onPhotoQuery}/>
+   <SearchFeatureRails layout="editorial" query={publicTopic} onPhotoQuery={onPhotoQuery}/>
    <footer style={{textAlign:"center",fontSize:14,lineHeight:1.6,padding:"20px 12px"}}>
     <Link href="/features/hudhud-ai" style={{color:"inherit",textUnderlineOffset:4}}>Meet HudHud, your Muslim AI voice assistant</Link>
    </footer>

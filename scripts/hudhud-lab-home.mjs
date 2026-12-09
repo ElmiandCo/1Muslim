@@ -6,6 +6,7 @@ import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
 import {hudHudLiveColorCue} from "../app/lib/hudhud-live-color-intent.ts";
 import {imageQueryFromHudHud} from "../app/lib/hudhud-presentation.ts";
 import {homeReply,photoFailure} from "../app/lib/hudhud-home-reply.ts";
+import {createHomeConversation,homeAskPayload} from "../app/lib/hudhud-home-conversation.ts";
 import {decodeHomePhoto} from "../app/lib/hudhud-rendered-photo.ts";
 import {captureHomeReference,setHudHudVisibleScene,visiblePhotoFor,hudHudAnswerVisibleScene,trackHomePhotoWork,waitForHomePhoto} from "../app/lib/hudhud-live-screen-context.ts";
 import {soundEnergy,measuredOutput,followEnergy,progressAfter} from "../app/lib/hudhud-ribbon.ts";
@@ -33,10 +34,18 @@ test("Home Lab • keep both the color and product in retrieval and fallback",()
   assert.equal(relevance.hudHudPhotoIsRelevant(title,question,""),false,title);
  assert.equal(familySafety.hudHudFamilyPhotoMetadataAllowed({...scene,title:"Watermarked stock preview of blue high heels"}),false);
 });
-test("Home Lab • minimal narration with no unsolicited generation or usage advice",()=>{
+test("Home Lab • the brief photo offer stays in context without unsolicited generation or usage advice",()=>{
  const content="This image shows high heels. I can generate another one. Check licensing for commercial use.";
  const line=homeReply(question,{role:"assistant",content});
- assert.equal(line.homeVisual,"photo");assert.equal(line.content,"Blue high heels.");
+ assert.equal(line.homeVisual,"photo");
+ assert.equal(line.content,"Here’s an image of blue high heels. Would you like to explore this in more detail?");
+ const session=createHomeConversation();
+ session.complete(session.begin(question,false),line.content);
+ const intent=session.classify("Yes, please.");
+ assert.ok(intent.reply&&intent.chat);
+ const payload=homeAskPayload(session.begin("Yes, please.",intent.chat),"yes","en");
+ assert.equal(payload.query,"");
+ assert.equal(payload.history.at(-1).content,line.content);
  assert.equal(homeReply("How do I check commercial use rights?",{role:"assistant",content:"Check licensing for commercial use."}).content,"Check licensing for commercial use.");
  assert.equal(homeReply("Describe a blue jay.",{role:"assistant",content:"This image shows a bird. Blue jays have a crest."}).content,"Blue jays have a crest.");
 });

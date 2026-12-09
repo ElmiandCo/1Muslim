@@ -54,7 +54,7 @@ test("actual interim words animate only while listening, then yield to HudHud te
  assert.match(card,/const liveUserSpeaking=commandCenter&&Boolean\(interimWords\)&&liveSpeechFresh;/);
  assert.match(card,/setTimeout\(\(\)=>setLiveSpeechFresh\(false\),4400\)/);
  assert.match(card,/const userOwnsSpeechStage=liveUserSpeaking\|\|/);
- assert.match(card,/userOwnsSpeechStage&&<div[\s\S]*?HudHudUserIntentCanvas\s+text=\{liveUserWordsText\}\s+active=\{Boolean\(interimWords\)&&liveSpeechFresh\}/);
+ assert.match(card,/userOwnsSpeechStage&&<div[\s\S]*?HudHudUserIntentCanvas\s+text=\{liveUserWordsText\}\s+active=\{liveUserSpeaking\|\|fadingUserWords\}/);
  assert.doesNotMatch(card,/HudHud finishing thought/);
  assert.match(canvas,/previousWords.current/);
  assert.doesNotMatch(canvas,/cloneNode/);
