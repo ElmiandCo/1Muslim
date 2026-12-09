@@ -4,7 +4,7 @@ import {parseQuranVerseKey,quranGlobalAyah} from "../lib/quran-verse-navigation"
 
 /** One real, user-initiated recitation player for both white reader controls. */
 export function useHudHudQuranRecitation(verseKey:string|null){
- const audio=useRef<{key:string;clip:HTMLAudioElement}|null>(null);
+ const audio=useRef<{key:string;clip:HTMLAudioElement;attempt:object|null}|null>(null);
  const [source,setSource]=useState<{key:string;url:string}|null>(null);
  const [playing,setPlaying]=useState(false),[error,setError]=useState(false);
  const stop=useCallback(()=>{
@@ -33,21 +33,31 @@ export function useHudHudQuranRecitation(verseKey:string|null){
   const globalAyah=quranGlobalAyah(verseKey);
   if(!verseKey||!globalAyah)return;
   let current=audio.current;
-  if(current&&!current.clip.paused){current.clip.pause();setPlaying(false);return}
+  if(current&&(current.attempt||!current.clip.paused)){
+   // A second tap cancels even a still-buffering native play. Invalidate
+   // the promise before pause(), which may reject the earlier attempt.
+   current.attempt=null;current.clip.pause();setPlaying(false);return;
+  }
   beforePlay?.();window.dispatchEvent(new Event("1muslim:audio-focus"));
   if(current?.key!==verseKey){
    stop();
    // Profile's reciter CDN uses the global ayah number, independently of
    // the optional approved first-party recording manifest.
    const url=source?.key===verseKey?source.url:"https://cdn.islamic.network/quran/audio/128/ar.alafasy/"+globalAyah+".mp3";
-   const clip=new Audio(url);clip.preload="auto";current={key:verseKey,clip};audio.current=current;
+   const clip=new Audio(url);clip.preload="auto";current={key:verseKey,clip,attempt:null};audio.current=current;
    clip.onended=()=>{if(audio.current===current)stop()};
    clip.onerror=()=>{if(audio.current===current){stop();setError(true)}};
   }
-  const active=current;setError(false);
+  const active=current,attempt={};active.attempt=attempt;setError(false);
   // Keep the native play call in the original tap for iOS Safari.
-  void active.clip.play().then(()=>{if(audio.current===active&&!active.clip.paused)setPlaying(true)})
-   .catch(()=>{if(audio.current===active){stop();setError(true)}});
+  void active.clip.play().then(()=>{
+   if(audio.current!==active||active.attempt!==attempt)return;
+   active.attempt=null;
+   if(!active.clip.paused)setPlaying(true);
+  }).catch(()=>{
+   if(audio.current!==active||active.attempt!==attempt)return;
+   active.attempt=null;stop();setError(true);
+  });
  },[verseKey,source,stop]);
  return {playing,playingKey:playing?audio.current?.key:null,error,stop,toggle};
 }
