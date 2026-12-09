@@ -9,7 +9,7 @@ export function useHudHudQuranRecitation(verseKey:string|null){
  const [playing,setPlaying]=useState(false),[error,setError]=useState(false);
  const stop=useCallback(()=>{
   const old=audio.current;audio.current=null;
-  if(old){old.clip.onended=null;old.clip.onerror=null;old.clip.pause()}
+  if(old){old.clip.onended=null;old.clip.onerror=null;old.clip.onpause=null;old.clip.onplaying=null;old.clip.pause()}
   setPlaying(false);setError(false);
  },[]);
  useEffect(()=>{
@@ -45,6 +45,11 @@ export function useHudHudQuranRecitation(verseKey:string|null){
    // the optional approved first-party recording manifest.
    const url=source?.key===verseKey?source.url:"https://cdn.islamic.network/quran/audio/128/ar.alafasy/"+globalAyah+".mp3";
    const clip=new Audio(url);clip.preload="auto";current={key:verseKey,clip,attempt:null};audio.current=current;
+   // Native interruptions (for example an OS audio focus loss) can pause
+   // playback outside our button. Only reflect events for the current clip
+   // and its actual state; a queued pause must not cancel a newer play.
+   clip.onpause=()=>{if(audio.current===current&&clip.paused&&!current.attempt)setPlaying(false)};
+   clip.onplaying=()=>{if(audio.current===current&&!clip.paused&&!current.attempt)setPlaying(true)};
    clip.onended=()=>{if(audio.current===current)stop()};
    clip.onerror=()=>{if(audio.current===current){stop();setError(true)}};
   }
