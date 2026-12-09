@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {exitEdge,avoidEdge,ambientStep,ambientTiming,topicalTitle,africaRequest,planHomeFrames,photoIntroduction,photoContinuation,viewportBox} from "../app/lib/hudhud-continuity.ts";
+import {exitEdge,avoidEdge,ambientStep,ambientTiming,topicalTitle,africaRequest,africaQueries,planHomeFrames,photoIntroduction,photoContinuation,viewportBox} from "../app/lib/hudhud-continuity.ts";
 import {HudHudFlight} from "../app/lib/hudhud-flight.ts";
 const read=path=>readFileSync(new URL("../app/"+path,import.meta.url),"utf8");
 const card=read("search/SearchHudHudCardStack.tsx");
@@ -34,6 +34,11 @@ test("4.2 the avatar reuses the mic meter without initiating recording, playback
 });
 test("4.2 Africa visuals reject greetings and unconnected results, rank narrated beats and cap unique photos",()=>{
  const q="Tell me about Africa";
+ // The provider requires exact captions. Prefixing these geographic names with
+ // "Africa" excludes relevant results such as "Murchison Falls, Nile River, Uganda".
+ assert.ok(africaQueries.includes("Sahara desert")&&africaQueries.includes("Nile river"));
+ assert.ok(topicalTitle("Murchison Falls, Nile River, Uganda",q));
+ assert.ok(topicalTitle("Old kasbah in the Sahara desert",q));
  const pool=["Welcome to Africa","Good morning","Tokyo city","Africa map","Africa Nile","Africa Sahara","Africa Serengeti","Africa Nairobi","Africa Sahel","Africa Nile"].map((title,i)=>({title,imageUrl:"https://example.org/"+i}));
  const picked=planHomeFrames(pool,q,["Map of Africa","The Nile Nile Nile","Sahara desert","Serengeti","Nairobi"]);
  assert.equal(picked.length,5);assert.equal(picked[0].title,"Africa map");
