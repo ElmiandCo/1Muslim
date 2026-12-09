@@ -74,6 +74,10 @@ export function mountMediaGestures({host,surface,onTransfer,onActivity,onTap}:Op
   surface.style.setProperty("--hh-media-angle",angle+"deg");
   surface.style.setProperty("--hh-media-scale",String(frame.scale));
   surface.dataset.mediaZoomed=String(zoom>1);
+  if(surface.classList.contains("shcRestoredCommandDock")){
+   host.style.setProperty("--hh-speech-angle",angle+"deg");
+   host.style.setProperty("--hh-speech-scale",String(frame.scale));
+  }
  }
  function settle(){
   delete surface.dataset.mediaFraming;
@@ -150,7 +154,11 @@ export function mountMediaGestures({host,surface,onTransfer,onActivity,onTap}:Op
   const axis=wide?"x":"y";
   const velocity=performance.now()-lastTime<100?speed:0;
   finishAnimation();
-  if(!cancel)onTransfer(dropPane(p[axis],velocity,midpoint));
+  if(!cancel){
+   // Respect an actual drop in a pane. Flick projection is reserved for
+   // releases over the divider, so a slow return never overshoots its target.
+   onTransfer(dropPane(p[axis],Math.abs(p[axis]-midpoint)<=12?velocity:0,midpoint));
+  }
   if(reduced.matches)return;
   // Measure after React swaps grid tracks, then animate the same node home.
   surface.dataset.mediaDragging="true";
@@ -161,7 +169,7 @@ export function mountMediaGestures({host,surface,onTransfer,onActivity,onTap}:Op
    animation=surface.animate([
     {translate:dx+"px "+dy+"px",scale:String(rect.width/Math.max(1,end.width))},
     {translate:"0px 0px",scale:"1"}
-   ],{duration:280,easing:"cubic-bezier(.2,.8,.2,1)"});
+   ],{duration:620,easing:"cubic-bezier(.2,.8,.2,1)"});
    animation.onfinish=()=>{delete surface.dataset.mediaDragging};
   });
  }
@@ -246,8 +254,12 @@ export function mountMediaGestures({host,surface,onTransfer,onActivity,onTap}:Op
  window.addEventListener("blur",()=>end(last,true),{signal:controller.signal});
  return {
   reset(){end(last,true);zoom=1;angle=0;offset=origin;settle()},
-  rotate(){end(last,true);angle+=90;offset=origin;settle()},
+  rotate(target=angle+90){end(last,true);angle=target;offset=origin;settle()},
   dispose(){
+   if(surface.classList.contains("shcRestoredCommandDock")){
+    host.style.removeProperty("--hh-speech-angle");
+    host.style.removeProperty("--hh-speech-scale");
+   }
    controller.abort();
    observer.disconnect();
    cancelHold();

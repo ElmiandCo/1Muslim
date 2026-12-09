@@ -11,6 +11,8 @@ import "./hudhud-dual-media.css";
 type Props = {
  host:RefObject<HTMLDivElement|null>;
  cinema:boolean;
+ pinned?:boolean;
+ idleFrame?:string;
  player:HudHudClipTransport|null;
  count:number;
  index:number;
@@ -35,6 +37,15 @@ export default function HudHudDualMedia(props:Props){
  const [activity,setActivity]=useState(0);
  const [clock,setClock]=useState(()=>player?.snapshot());
  const gestures=useRef<ReturnType<typeof mountMediaGestures>|null>(null);
+ const secondary=useRef<typeof gestures.current>(null);
+ const orientation=useRef(0);
+ const previousIdle=useRef(props.idleFrame);
+ useLayoutEffect(()=>{
+  if(props.idleFrame&&previousIdle.current&&previousIdle.current!==props.idleFrame){
+   setPane(current=>current==="top"?"bottom":"top");
+  }
+  previousIdle.current=props.idleFrame;
+ },[props.idleFrame]);
  const scrub=useRef<ReturnType<typeof beginMediaScrub>|null>(null);
 
  // Only the small control strip subscribes to the provider clock.
@@ -44,7 +55,7 @@ export default function HudHudDualMedia(props:Props){
   const sample=()=>{
    if(document.hidden)return;
    const next=player.snapshot();
-   setClock(old=>old&&old.playing===next.playing&&old.currentTime===next.currentTime&&
+   setClock(old=>old&&old.ready===next.ready&&old.playing===next.playing&&old.currentTime===next.currentTime&&
     old.duration===next.duration&&old.canSeek===next.canSeek?old:next);
   };
   sample();
@@ -54,10 +65,10 @@ export default function HudHudDualMedia(props:Props){
 
  function toggle(){
   if(player){
-   if(player.snapshot().playing)player.pause();else player.play();
+   if(player.snapshot().playing)player.pause();else if(player.playWithSound)player.playWithSound();else player.play();
   }else if(playing||paused)togglePause?.();
-  else if(count)playFrom?.(index,true);
-  else props.tapPhoto();
+  else if(count)playFrom?.(index,false);
+  else if(!props.pinned)props.tapPhoto();
  }
  function start(){
   props.interact();
@@ -85,7 +96,7 @@ export default function HudHudDualMedia(props:Props){
  },[host,pane]);
  useLayoutEffect(()=>{
   const root=host.current;
-  const surface=root?.querySelector<HTMLElement>(cinema?".hhCinema":".shcStableRoot");
+  const surface=root?.querySelector<HTMLElement>(props.pinned?".hhPinPrimary":cinema?".hhCinema":".shcStableRoot");
   if(!root||!surface)return;
   const activity=()=>{
    latest.current.props.interact();
@@ -97,37 +108,51 @@ export default function HudHudDualMedia(props:Props){
    lastHover=event.timeStamp;
    setActivity(n=>n+1);
   };
-  surface.addEventListener("pointermove",hover);
+  const second=root.querySelector<HTMLElement>(props.pinned?".hhPinSecondary":".shcRestoredCommandDock");
+  root.addEventListener("pointermove",hover);
+  root.addEventListener("pointerdown",activity,{passive:true});
+  if(second){
+   secondary.current=mountMediaGestures({
+    host:root,surface:second,onActivity:activity,onTap:activity,
+    onTransfer:next=>latest.current.transfer(next==="top"?"bottom":"top")
+   });
+  }
   const controller=mountMediaGestures({
    host:root,surface,onTransfer:next=>latest.current.transfer(next),
    onActivity:activity,
    onTap:()=>{
     activity();
     if(!cinema)latest.current.props.reveal("top");
-    if(!latest.current.props.player)latest.current.toggle();
+    if(!latest.current.props.player&&!latest.current.props.pinned)latest.current.toggle();
    }
   });
   gestures.current=controller;
-  const reset=()=>controller.reset();
+  const reset=()=>{controller.reset();secondary.current?.reset();orientation.current=0};
+  controller.rotate(orientation.current);
+  secondary.current?.rotate(orientation.current);
   root.addEventListener("hudhud:reset-framing",reset);
   return()=>{
-   surface.removeEventListener("pointermove",hover);
+   root.removeEventListener("pointermove",hover);
+   root.removeEventListener("pointerdown",activity);
+   secondary.current?.dispose();secondary.current=null;
    root.removeEventListener("hudhud:reset-framing",reset);
    controller.dispose();gestures.current=null;
   };
- },[host,cinema]);
- useLayoutEffect(()=>{
-  gestures.current?.reset();
- },[player]);
+ },[host,cinema,props.pinned]);
  const transport=player?clock:null;
  return <HudHudMediaControls pane={pane} activity={activity}
-  playing={transport?.playing??playing} canPlay={!!player||Boolean(count&&playFrom)}
+  playing={transport?.playing??playing} canPlay={player?transport?.ready!==false:Boolean(count&&playFrom)}
   canSeek={player?!!transport?.canSeek:count>1&&!!select&&!!playFrom}
   unit={player?"seconds":"slides"} nativeControls={!!player}
   currentTime={player?transport?.currentTime??0:index+progress}
   duration={player?transport?.duration??0:count}
   previewAt={player?undefined:value=>props.previewAt(Math.min(count-1,Math.floor(value)))}
   onToggle={toggle} onScrubStart={start} onScrubEnd={finish}
-  onReset={()=>{props.resetCamera();gestures.current?.reset()}} onRotate={()=>gestures.current?.rotate()}
+  onReset={()=>{props.resetCamera();orientation.current=0;gestures.current?.reset();secondary.current?.reset()}}
+  onRotate={()=>{
+   orientation.current+=90;
+   gestures.current?.rotate(orientation.current);
+   secondary.current?.rotate(orientation.current);
+  }}
   onTransfer={()=>transfer(pane==="top"?"bottom":"top")}/>;
 }

@@ -1,6 +1,6 @@
 import {hudHudImageTopics} from "./hudhud-image-subject";
 import {hudHudConversationNeedsNoWebPhotos} from "./hudhud-family-visual-safety.ts";
-import {hudHudOpenPhotoTopics} from "./hudhud-open-visual-intent";
+import {hudHudOpenPhotoTopics,visualLock} from "./hudhud-open-visual-intent";
 import {hudHudPublicMediaSubject} from "./hudhud-scene-topics";
 import {hudHudVerifiedPlaceSubject,HIRA_VISUAL_SUBJECT} from "./hudhud-visual-places";
 import {hudHudPublicTopicsInAnswer} from "./hudhud-public-scene-topics";
@@ -46,7 +46,9 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
  const keywordCues=noImages||exactVerse||privateInfo?[]:
   hudHudVisualKeywordCues(question,answer,20);
  const keywordTopics=keywordCues.length?hudHudKeywordImageTopics(question,answer,10):[];
- const topics=singlePhotoTurn?[original[0]]:
+ const compound=noImages||exactVerse||privateInfo?null:visualLock(question);
+ const canonical=compound&&original[0]?.toLowerCase().replace(/s$/,"")===compound.toLowerCase().replace(/s$/,"")?original[0]:compound;
+ const topics=canonical?[canonical,...keywordCues.map(cue=>cue.query)]:singlePhotoTurn?[original[0]]:
   [...new Set([...original,...openTopics,...publicTopics,...keywordTopics])].slice(0,12);
  const subject=topics[0]||null;
  const wordCount=answer.trim().split(/\s+/).filter(Boolean).length;

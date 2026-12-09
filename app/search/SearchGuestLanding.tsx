@@ -1,4 +1,5 @@
 "use client";
+import {paneRequest} from "../lib/hudhud-pane-request";
 import {cinemaCommand} from "../lib/hudhud-cinema";
 import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
 import {captureHomeReference} from "../lib/hudhud-live-screen-context";
@@ -92,7 +93,7 @@ export default function SearchGuestLanding({
   event.preventDefault();
   submittedScene.current=captureHomeReference(value);
   if(value.trim())micStop.current?.();
-  if(cinemaCommand(value)&&localCommands.current?.(value)){onValueChange("");submittedScene.current=null;return}
+  if((cinemaCommand(value)||paneRequest(value)||/\b(?:pane|screen|on the (?:left|right|top|bottom))\b/i.test(value))&&localCommands.current?.(value)){onValueChange("");submittedScene.current=null;return}
   if(hudHudLiveColorCue(value)&&localCommands.current?.(value)){onValueChange("");return}
   if(value.trim())onSubmit();
  };
@@ -168,7 +169,7 @@ export default function SearchGuestLanding({
   </section>
   <div className="smhResponseSpace smhGuestResponseSpace">
    <FridayOwnershipCelebration/>
-   <SearchGuestHudHudHome question={question} requestId={requestId} voiceOn={voiceOn} localCommands={localCommands} submittedScene={submittedScene}
+   <SearchGuestHudHudHome question={question} requestId={requestId} voiceOn={voiceOn} onSpeakerToggle={onToggleVoice} localCommands={localCommands} submittedScene={submittedScene}
     onVoiceQuestion={onValueChange} registerMicStop={registerMicStop} registerMicToggle={registerMicToggle} registerMicDecline={registerMicDecline} onMicStateChange={onMicStateChange}
     onOpenResults={onOpenResults}/>
   </div>

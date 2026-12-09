@@ -108,7 +108,7 @@ export default function HudHudMediaControls({
   }
 
   return <div className="hhMediaControls" role="group" aria-label="Media controls"
-    data-visible={visible || preview !== null} data-native={nativeControls}
+    data-visible={visible || preview !== null} data-awaiting={canPlay&&!playing} data-native={nativeControls}
     style={{"--hh-progress": (total ? time / total * 100 : 0) + "%"} as CSSProperties}
     onPointerDown={reveal} onPointerMove={reveal} onFocus={reveal} onKeyDown={reveal}>
     {preview !== null && <div className="hhSeekPreview" aria-hidden="true">
@@ -116,12 +116,12 @@ export default function HudHudMediaControls({
         onError={event => {event.currentTarget.hidden = true;}}/>}
       <span>{slides ? label : clock(time)}</span>
     </div>}
-    <div className="hhMediaBar">
-      {canPlay && <button type="button" onClick={onToggle} aria-label={playing ? "Pause media" : "Play media"}>
+      {canPlay && <button className="hhCenterPlay" type="button" onClick={onToggle} aria-label={playing ? "Pause media" : "Play media"}>
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
           <path d={playing ? "M5 4h5v16H5zM14 4h5v16h-5z" : "M6 3v18l15-9z"}/>
         </svg>
       </button>}
+    <div className="hhMediaBar">
       {seekable && <button type="button" onClick={() => seek(slides ? index + 1 : time + 10)}
         disabled={slides && index >= total - 1} aria-label={slides ? "Next slide" : "Forward 10 seconds"}>
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -140,7 +140,9 @@ export default function HudHudMediaControls({
           <circle cx="12" cy="12" r="3"/>
         </svg>
       </button>
-      <button type="button" aria-label="Rotate media clockwise 90 degrees" onClick={onRotate}>
+    </div>
+    <div className="hhDividerTools">
+      <button type="button" aria-label="Rotate both panes clockwise 90 degrees" onClick={onRotate}>
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M6 5a10 10 0 0 1 15 8m-4-3 4 3 2-4"/>
           <rect x="3" y="9" width="12" height="11" rx="2"/>

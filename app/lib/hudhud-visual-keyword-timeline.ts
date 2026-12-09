@@ -1,7 +1,7 @@
 import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "./hudhud-public-scene-topics.ts";
 import {hudHudNamedSceneTopics} from "./hudhud-scene-topics.ts";
 import {hudHudScreenTitles,hudHudScreenPosterQuery,hudHudScreenCastActors,hudHudScreenActorQuery} from "./hudhud-screen-media.ts";
-import {hudHudOpenNarrationPhotoCues} from "./hudhud-open-visual-intent.ts";
+import {hudHudOpenNarrationPhotoCues,visualLock} from "./hudhud-open-visual-intent.ts";
 import {hudHudExactPublicEntityCues} from "./hudhud-exact-public-entities.ts";
 
 /** Exact-character anchors for editorial media changes. These are NOT audio
@@ -30,6 +30,10 @@ export function hudHudVisualKeywordCues(
  if(typeof question!=="string"||typeof answer!=="string"||
   !answer.trim()||NO_MEDIA.test(question)||PRIVATE.test(question)||PRIVATE_PERSONAL.test(question)||VERSE_ONLY.test(question)||
   !Number.isFinite(limit)||limit<1)return [];
+ const compound=visualLock(question);
+ if(compound)return hudHudOpenNarrationPhotoCues(question,answer,Math.min(limit,10))
+  .filter(cue=>cue.query.toLowerCase().startsWith(compound.toLowerCase()+" "))
+  .map(cue=>({...cue,kind:"topic" as const}));
  const source=answer.slice(0,7000),cues:HudHudKeywordCue[]=[];
  const bounded=Math.min(20,Math.floor(limit));
  for(const topic of HUDHUD_PUBLIC_PHOTO_TOPICS){
