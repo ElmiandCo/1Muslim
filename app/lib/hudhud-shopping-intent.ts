@@ -20,12 +20,31 @@ const categories=[
 const clean=(s:string)=>s.toLowerCase().replace(/[-_]+/g," ").replace(/\s+/g," ").trim();
 const modifiers=/\b(?:black|white|red|blue|navy|green|pink|brown|purple|grey|gray|beige|silk|jersey|chiffon|cotton|modal|satin|linen|english|arabic|embroidered|padded|leather|hardcover|paperback|necklace|bracelet|scarf|poster|keffiyeh|tatreez|pendant)\b/g;
 export function productCategory(q:string){return categories.find(([,pattern])=>pattern.test(clean(q)))?.[0]}
-function naturalProductRequest(q:string,category:string,imagesToBuy=false){
+// Keep a verified USD ceiling in the canonical subject across voice, Home,
+// cache and server. Only bounded numeric amounts and fixed vocabulary leave
+// the device; retailer searches never receive raw speech.
+export function shoppingBudget(q:string){
+ const match=q.match(/\b(under|below|less than|up to|at most|maximum(?: of)?|max(?:imum)? budget(?: of)?)\s+(?:usd\s*|\$\s*)?(\d{1,7}(?:\.\d{1,2})?)(?:\s*(?:us dollars?|dollars?|usd|bucks))?\s*[.!?]*$/i);
+ if(!match||match.index===undefined)return null;
+ const maximum=Number(match[2]);
+ if(!Number.isFinite(maximum)||maximum<=0)return null;
+ const inclusive=!/^(?:under|below|less than)$/i.test(match[1]);
+ return {subject:q.slice(0,match.index).trim(),maximum,inclusive};
+}
+export function priceMatchesShoppingBudget(price:string|null,subject:string){
+ const budget=shoppingBudget(subject);
+ if(!budget)return true;
+ // Unknown, non-USD and conflicting variant prices cannot satisfy a USD ceiling.
+ if(!price||!/^USD \d{1,7}(?:\.\d{1,3})?$/.test(price))return false;
+ const amount=Number(price.slice(4));
+ return budget.inclusive?amount<=budget.maximum:amount<budget.maximum;
+}
+function naturalProductRequest(q:string,category:string,imagesToBuy=false,allowBareBudget=false){
  // A direct request for a physical item can open Shop without the word
  // "buy". A mention inside a story or an educational question cannot.
  const direct=q.replace(/^(?:(?:hey|hi)[,\s]+)?(?:hud\s?hud[,\s]+)?(?:please[,\s]+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?/,"");
  const buying=imagesToBuy?direct.match(/^(?:i (?:want|would like) to )?(?:buy|purchase|shop(?:ping)? for)\s+(.+)$/)?.[1]:undefined;
- let request=buying||direct.match(/^(?:show|find|get)\s+(?:me\s+)?(.+?)[.!?]*$/)?.[1];
+ let request=buying||direct.match(/^(?:show|find|get)\s+(?:me\s+)?(.+?)[.!?]*$/)?.[1]||(!imagesToBuy&&allowBareBudget?direct:undefined);
  if(!request)return false;
  if(imagesToBuy){
   // A photo of a shop interior or a sign saying "buy" is still a photo
@@ -52,12 +71,17 @@ export function hudHudShoppingIntent(input:string){
  const purchase=/\b(?:shop(?:ping)? (?:for |online )?|buy|purchase|where (?:can|do) i (?:get|find)|for sale|compare prices?|prices? (?:of|for)|how much (?:does|is|are)|on sale|order online|show me (?:some )?(?:products|deals|prices))\b/.test(q);
  // "Pictures of hijabs to buy" is a product request. "Pictures of hijabs"
  // still uses image search. Purchase wording never overrides the guards above.
- const category=productCategory(q);
- if(/\b(?:photos?|pictures?|images?)\b/.test(q)&&
-  (!purchase||!category||!naturalProductRequest(q,category,true)))return null;
- if(!category||(!purchase&&!naturalProductRequest(q,category)))return null;
- const terms=[...new Set(q.match(modifiers)||[])].slice(0,3);
- return [...terms,category].join(" ");
+ const budget=shoppingBudget(q);
+ const request=budget?.subject||q;
+ const category=productCategory(request);
+ if(/\b(?:photos?|pictures?|images?)\b/.test(request)&&
+  (!purchase||!category||!naturalProductRequest(request,category,true)))return null;
+ if(!category||(!purchase&&!naturalProductRequest(request,category,false,!!budget)))return null;
+ // Do not silently broaden a request that contains an unsupported price ceiling.
+ if(/\b(?:under|below|less than|up to|at most|maximum|max(?:imum)? budget)\s+(?:[$€£]|\d|usd\b|eur\b|gbp\b)/i.test(request))return null;
+ const terms=[...new Set(request.match(modifiers)||[])].slice(0,3);
+ const subject=[...terms,category].join(" ");
+ return budget?subject+(budget.inclusive?" up to $":" under $")+budget.maximum:subject;
 }
 const equivalentWords=(s:string)=>clean(s).replace(/\bgrey\b/g,"gray").replace(/\bqur['’]an\b/g,"quran");
 export function relevantListing(title:string,subject:string){
