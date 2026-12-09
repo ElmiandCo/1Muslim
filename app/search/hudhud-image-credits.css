@@ -1,0 +1,41 @@
+.hhSourceTools{
+ position:absolute;inset:8px 62px auto auto;z-index:46;display:flex;align-items:center;
+ gap:5px;max-width:calc(100% - 84px);pointer-events:none;
+}
+.hhSourceTools button,.hhSourceNotice,.hhByline{
+ background:rgb(11 19 33 / 84%);color:white;box-shadow:0 1px 5px #0001;
+}
+.hhSourceTools button,.hhCreditsDialog button{
+ display:grid;place-items:center;flex:none;width:34px;height:34px;border:0;border-radius:50%;
+ padding:0;cursor:pointer;pointer-events:auto;touch-action:manipulation;
+}
+.hhSourceNotice{
+ font:500 11px/1.35 ui-monospace,monospace;border-radius:6px;white-space:nowrap;
+ padding:4px 7px;overflow:hidden;animation:hhEraseCredit 1s steps(var(--letters),end) 2s both;
+}
+@keyframes hhEraseCredit{from{clip-path:inset(0)}to{clip-path:inset(0 100% 0 0)}}
+.hhByline{
+ position:absolute;z-index:45;left:10px;bottom:10px;max-width:calc(100% - 20px);
+ max-height:32%;overflow:auto;padding:5px 9px;border-radius:8px;pointer-events:auto;
+ font:500 11px/1.4 system-ui,sans-serif;overflow-wrap:anywhere;
+}
+.hhCreditsDialog{
+ margin:auto;padding:0 18px 14px;width:min(390px,90vw);max-height:70dvh;
+ text-align:left;background:#fff;color:#172c35;border:0;border-radius:18px;pointer-events:auto;
+ font:400 14px/1.5 system-ui,sans-serif;overflow:auto;overscroll-behavior:contain;
+}
+.hhCreditsDialog::backdrop{background:#0b122780}
+.hhCreditsDialog header{display:flex;position:sticky;top:0;align-items:center;justify-content:space-between;background:white;padding:14px 0;font-size:18px}
+.hhCreditsDialog button{background:#eef2f6;color:#172c35;font-size:22px}
+.hhCreditsDialog ol{list-style:none;margin:0;padding:0}
+.hhCreditsDialog li{border-top:1px solid #dfe6ec;padding:12px 0;overflow-wrap:anywhere}
+.hhCreditsDialog li>strong{display:block;margin-bottom:3px}
+.hhCreditsDialog a,.hhByline a{color:inherit!important;text-decoration:underline;pointer-events:auto}
+.hhCreditsDialog :focus-visible,.hhSourceTools button:focus-visible,.hhByline a:focus-visible{outline:3px solid #5daaff;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.hhSourceNotice{animation-duration:1ms;animation-timing-function:step-end}}
+
+.hhSourceTools>.shcImageCredit{position:static;max-width:100%;font-size:11px}
+
+.hhCreditHost{position:absolute;inset:0;z-index:11;pointer-events:none}
+.hhCreditHost:empty{display:none}
+.hhCreditHost .hhSourceTools button{pointer-events:auto}
