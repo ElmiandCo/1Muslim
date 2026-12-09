@@ -173,10 +173,16 @@ export default function HudHudNanoOrb({
    context.fillStyle=aura;context.beginPath();context.arc(cx,cy,radius*1.42,0,Math.PI*2);context.fill();
    const coreR=radius*.92;
    const glass=context.createRadialGradient(cx-coreR*.25,cy-coreR*.32,coreR*.02,cx,cy,coreR);
+   const black=canvas.closest('.hhPanes[data-night="true"],.smhNight,[data-visual-night="true"]');
+   if(black){
+    glass.addColorStop(0,"#34364a");glass.addColorStop(.3,"#111324");
+    glass.addColorStop(.72,"#080916");glass.addColorStop(1,"#02030a");
+   }else{
    glass.addColorStop(0,"#ffffff");
    glass.addColorStop(.27,"#f6faff");
    glass.addColorStop(.72,"#e2e8fa");
    glass.addColorStop(1,"#aebade");
+   }
    context.fillStyle=glass;context.beginPath();context.arc(cx,cy,coreR,0,Math.PI*2);context.fill();
    context.save();context.beginPath();context.arc(cx,cy,coreR*.99,0,Math.PI*2);context.clip();
    if(twill){
@@ -267,8 +273,11 @@ export default function HudHudNanoOrb({
   };
   frame=requestAnimationFrame(render);
   const visibility=()=>{if(!document.hidden){last=performance.now();if(reduced)render(last)}};
+  const theme=new MutationObserver(()=>{if(reduced)render(performance.now())});
+  const host=canvas.closest(".hhPanes,[data-visual-night],.smhPage");
+  if(host&&reduced)theme.observe(host,{attributes:true,attributeFilter:["data-night","data-visual-night","class"]});
   document.addEventListener("visibilitychange",visibility);
-  return()=>{alive=false;cancelAnimationFrame(frame);observer?.disconnect();document.removeEventListener("visibilitychange",visibility)};
+  return()=>{theme.disconnect();alive=false;cancelAnimationFrame(frame);observer?.disconnect();document.removeEventListener("visibilitychange",visibility)};
  },[]);
  const move=(event:ReactPointerEvent<HTMLDivElement>)=>{
   const rect=event.currentTarget.getBoundingClientRect();

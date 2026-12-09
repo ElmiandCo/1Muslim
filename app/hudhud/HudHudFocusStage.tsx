@@ -99,7 +99,7 @@ function Answer({line,index,sessionId,speakingAt,speechChar,onImageOpen}:{line:H
  </div>;
  if(line.presentation?.kind==="verse"&&line.verses?.[0]){
   const verse=line.verses[0];
-  return <div className="hudVersePresentation"><HudHudVerseCard featured verseKey={verse.key} verseData={verse} href={"/quran-library?verse="+encodeURIComponent(verse.key)} spokenChars={spoken===undefined?undefined:Math.max(0,spoken-line.content.indexOf(verse.english))}/></div>;
+  return <div className="hudVersePresentation"><HudHudVerseCard featured verseKey={verse.key} verseData={verse} href={"/quran-library?verse="+encodeURIComponent(verse.key)}/></div>;
  }
  return <>
   <Narration text={line.content} spokenChars={spoken}/>

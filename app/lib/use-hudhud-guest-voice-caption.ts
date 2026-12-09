@@ -1,4 +1,6 @@
 "use client";
+import {acousticTurn,continuousVoiceEnabled,voiceTimings} from "./hudhud-acoustic-turn";
+import {interfaceAction} from "./hudhud-interface";
 import {correctWakeWord,wakeConfidence} from "../lib/hudhud-living-query";
 import {hudHudLatestVoiceIntent as finalIntent} from "../lib/hudhud-smart-speech.mjs";
 import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
@@ -46,6 +48,7 @@ type Options={onCinema?:(words:string)=>boolean;onQuestion:(text:string,kind?:"s
  */
 export function useHudHudGuestVoiceCaption({onQuestion,onCinema,onPreview,onInterim,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand,spokenText,priorQuestion="",followupExpected=false,quranActive=false}:Options){
  const context=useRef(priorQuestion);context.current=priorQuestion;
+ const timing=useRef(voiceTimings()).current;
  const quranOpen=useRef(quranActive);quranOpen.current=quranActive;
  const followup=useRef(followupExpected);followup.current=followupExpected;
  const callbacks=useRef({onQuestion,onCinema,onPreview,onInterim,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand});
@@ -106,11 +109,15 @@ export function useHudHudGuestVoiceCaption({onQuestion,onCinema,onPreview,onInte
     if(recognizer.current!==rec||!wanted.current)return;
     setPermissionResolved(true);setActive(true);setStatus("");
    };
+   const endpoint=acousticTurn(timing);
    rec.onspeechstart=()=>{
+    if(recognizer.current!==rec||!wanted.current)return;
+    endpoint.start();clearSubmit();
     if(recognizer.current===rec&&wanted.current)
      window.dispatchEvent(new Event("1muslim:hudhud:user-sound-start"));
    };
    rec.onspeechend=()=>{
+    if(recognizer.current===rec)endpoint.end();
     if(recognizer.current===rec)
      window.dispatchEvent(new Event("1muslim:hudhud:user-sound-end"));
    };
@@ -126,7 +133,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onCinema,onPreview,onInte
     consumed=item.snapshot;submitted.current=item.query;dispatchedAt=Date.now();
     unfinishedVoice.current="";
     setCaption(old=>({...old,visible:false}));
-    stopListening();callbacks.current.onQuestion(item.query,item.kind,item.topic);
+    if(!continuousVoiceEnabled())stopListening();callbacks.current.onQuestion(item.query,item.kind,item.topic);
    };
    const isEcho=echoSegments();
    rec.onresult=event=>{
@@ -147,10 +154,13 @@ export function useHudHudGuestVoiceCaption({onQuestion,onCinema,onPreview,onInte
     if(consumed&&raw===consumed)return;
     const heard=raw.startsWith(consumed)?raw.slice(consumed.length).trim():raw;
     if(!heard||hudHudSoundsLikeOwnVoice(heard,spoken.current))return;
-    failures.current=0;
+    endpoint.update();failures.current=0;
     rawTranscript.current=hudHudVoiceMergeRestart(rawCarry,heard);
     const fresh=finalIntent(correctWakeWord(heard,wakeConfidence(segments,heard)));
     const full=normalizeSpokenHudHudQuestion(finalIntent(hudHudVoiceMergeRestart(carried,fresh)));
+    if(finals.join(" ").trim()===raw&&interfaceAction(full)&&callbacks.current.onCinema?.(full)){
+     clearSubmit();consumed=raw;unfinishedVoice.current="";pending=null;setCaption(old=>({...old,visible:false}));return;
+    }
     if(finals.join(" ").trim()===raw&&cinemaCommand(full)&&callbacks.current.onCinema?.(full)){
      consumed=raw;pending=null;stopListening();return;
     }
@@ -295,12 +305,17 @@ export function useHudHudGuestVoiceCaption({onQuestion,onCinema,onPreview,onInte
     const finalRaw=finals.join(" ").trim();
     const stable=finalRaw===raw;
     pending={snapshot:raw,query:smart.context,topic:smart.topic,kind:smart.kind==="chat"?"chat":"search"};
+    if(stable&&smart.kind!=="chat")endpoint.final(full,()=>{
+     if(recognizer.current!==rec||!wanted.current||pending?.snapshot!==raw||consumed===raw)return false;
+     clearSubmit();flush();return consumed===raw;
+    });
     submit.current=setTimeout(flush,Math.max(smart.silenceMs+(stable?0:500),hudHudAdaptiveSubmitPauseMs({
      words:fresh.match(/\S+/gu)?.length||0,
      corrections:/\b(?:actually|no wait|i mean|instead)\b/i.test(fresh)?1:0
     })));
    };
    rec.onerror=error=>{
+    endpoint.dispose();
     if(recognizer.current!==rec)return;
     window.dispatchEvent(new Event("1muslim:hudhud:user-sound-end"));
     // Browser no-speech/chunk endings are not proof the person finished.
@@ -317,6 +332,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onCinema,onPreview,onInte
     }
    };
    rec.onend=()=>{
+    endpoint.dispose();
     if(recognizer.current!==rec)return;
     window.dispatchEvent(new Event("1muslim:hudhud:user-sound-end"));
     // A browser-forced restart cannot cut a long thought in half.
@@ -398,5 +414,5 @@ export function useHudHudGuestVoiceCaption({onQuestion,onCinema,onPreview,onInte
    if(hide.current)clearTimeout(hide.current);
   };
  },[stopListening]);
- return {rawTranscript,caption,active,available,status,toggle,ensureListening,stopListening,deferPermission,permissionResolved};
+ return {timing,rawTranscript,caption,active,available,status,toggle,ensureListening,stopListening,deferPermission,permissionResolved};
 }

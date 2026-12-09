@@ -16,8 +16,8 @@ export function arrivalVisit(local:Store,session:Store,owner:string){
 }
 export function arrivalScript(stage:number,hello:string,demo:string){
  if(stage===1)return hello+demo;
- if(stage===2)return hello+" Welcome back to One Muslim. Try asking me to show you a mountain lion.";
- if(stage===3)return hello+" Welcome back. What would you like to explore on One Muslim?";
+ if(stage===2)return hello+" Welcome back to One Muslim. Let’s look for a mountain lion. You can say, expand the picture, to take a closer look. Now I’ll restore both panes. What would you like to see?";
+ if(stage===3)return hello+" Welcome back. Watch the theme button change the lighting. Now we’re back to your theme. Try saying, switch to night mode.";
  return "";
 }
 
@@ -33,6 +33,7 @@ export function arrivalWord(text:string,offset:number,active:boolean){
 }
 
 const restricted=/[0-9@:\/_]|https?|\b(?:my|mine|our|ours|your|their|private|personal|secret|confidential|address|location|near me|account|email|password|passcode|code|phone|bank|credit|card|ssn|medical|health|patient|diagnos\w*|child|daughter|son|school|message|chat|profile|named|call|text only|without (?:photos?|pictures?|images?)|no (?:photos?|pictures?|images?|web)|do not|don['’]?t|never show|no search|offline|qur['’]?an|koran|surah?|ayah|verse|prophet|muhammad|jesus|allah|god|sex\w*|nude|naked|blood|dead|kill\w*|violent|weapon\w*|shoot\w*|attack\w*|bloody|gore|porn\w*|fetish|violence|abuse|murder|suicide|graphic|lingerie|underwear|erotic|naked|video\w*|movies?|deepwatch|directions?|qibla|recite|translate)\b/i;
+export const restrictedInterim=(s:string)=>restricted.test(s);
 const correction=/\b(?:never\s*mind|scratch that|forget that|no wait|wait no|actually|i mean[t]?|instead|make that|rather|cancel|stop)\b/i;
 const compounds:[RegExp,string][]=[
  [/\bmountains?[- ]+lions?\b|\bcougars?\b|\bpumas?\b/i,"mountain lion"],

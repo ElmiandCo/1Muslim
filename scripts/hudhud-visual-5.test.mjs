@@ -1,0 +1,181 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import * as crypto from "node:crypto";
+import ts from "typescript";
+import * as visual from "../app/lib/hudhud-visual-training.ts";
+import {visualEvidence,visualLock} from "../app/lib/hudhud-open-visual-intent.ts";
+import * as policy from "../app/api/admin/hudhud-voice/authorization.ts";
+import * as topics from "../app/lib/hudhud-public-scene-topics.ts";
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+const row=(candidate,score,opts={})=>({version:visual.visualVersion,target:"dog",candidate,score,
+ action:score===1?"reject":"rate",mode:"act",round:candidate,held_out:false,...opts});
+
+test("sentence offsets lock the exact species, product variant, color and year",()=>{
+ const text="A dog is running. Squirrels gather food.";
+ assert.equal(visual.sentenceSubject("",text,5).trim(),"A dog is running.");
+ assert.match(visual.sentenceSubject("",text,23),/Squirrels/);
+ for(const [target,title,ok] of [
+  ["red panda","Giant panda",false],["blue whale","Balaenoptera musculus",true],
+  ["blue whale","Blue sky over a humpback whale",false],["mountain lion","Sea lion",false],
+  ["show me a blue car","blue lake",false],["black laptop","black laptop bag",false],
+  ["latest Apple iPhone","iPhone 18 Pro photography Ostrów Tumski",false],
+  ["iPhone 18 Pro","Sunset shot on iPhone 18 Pro",false],
+  ["Galaxy S26 Ultra","Samsung Galaxy S26 Ultra",true],
+  ["Galaxy S26 Ultra","Samsung Galaxy S26",false],
+  ["dog running animal","Running Dog",true],["dog","hot dogs",false],["dog","dog tags",false],
+  ["dog","German Shepherd",true],["dog","Yorkshire Terrier",true],["dog","A shepherd with sheep",false],
+  ["new iPhone 17 Pro","iPhone 17 Pro",true],["new iPhone 17 Pro","iPhone 18 Pro",false],
+  ["new Apple products 2020","Apple iPhone 12 (2020)",true],["new Apple products 2020","2020 fruit basket",false],
+  ["squirrel","Red squirrel",true],["squirrel","Pelican in flight",false],
+  ["squirrel","squirrel monkey",false],["black dog","white Labrador dog",false],
+  ["new Apple products","Vintage Apple Macintosh",false],["new Apple products","NEW APPLE PRODUCT",false],
+  ["latest Apple iPhone","iPhone 18 Pro",true],["iPhone 18 Pro","iPhone 18 Pro Max",false],
+  ["2025 iPhone 17","2024 iPhone 17",false],["blue car","red car",false]
+ ])assert.equal(visual.matchesContext(title,target,Date.parse("2026-12-09")),ok,target+" / "+title);
+ assert.equal(visual.matchesContext("iPhone 18 Pro","new Apple products",Date.parse("2027-03-10")),false);
+ assert.notEqual(visual.contextKey("white dog"),visual.contextKey("dog"));
+ assert.equal(visual.contextKey("squirrel animal"),visual.contextKey("squirrels"));
+});
+
+test("the actual Home compound filter accepts a model caption, not literal-fruit or stale results",()=>{
+ const lock=visualLock("Show me new Apple products");
+ assert.ok(lock);
+ assert.equal(visualEvidence("NEW APPLE PRODUCT",lock),false);
+ assert.equal(visualEvidence("Vintage Apple Macintosh",lock),false);
+ const fresh=Date.now()<=Date.parse(visual.productReference.expires);
+ assert.equal(visualEvidence("Silver Apple iPhone 18 Pro (2026-11-13)",lock),fresh);
+ if(fresh){
+  assert.equal(visual.contextKey(lock),visual.contextKey(visual.productReference.model));
+  assert.equal(visual.publicTarget(lock),visual.productReference.model);
+ }
+});
+
+test("interim speech only yields public labels. Ratings are whole commands",()=>{
+ for(const term of visual.concepts)assert.equal(visual.publicTarget(term),term);
+ for(const text of ["my account with cats","no images of cats","cats or squirrels","private dog",
+  "my son likes a dog","prophet and dog","https://example.com/dog","a dog at 123 Main St","hot dogs","don't show a dog"])
+  assert.equal(visual.publicTarget(text,true),"",text);
+ assert.equal(visual.publicTarget("I am talking about cats and they love food",true),"cat");
+ assert.equal(visual.publicTarget("show me a squirrel",true),"squirrel");
+ assert.deepEqual(["skip","yes","no","four stars","I give it a 3","five dogs","right next to a bird"].map(visual.voiceScore),[0,5,1,4,3,null,null]);
+});
+
+test("skip takes the highest eligible rating, never an empty round or a correction",()=>{
+ assert.equal(visual.bestRated([]),undefined);
+ assert.equal(visual.bestRated([row("a",2),row("b",4)]).candidate,"b");
+ assert.equal(visual.bestRated([row("a",1),row("a",4),row("b",4,{correction:"wrong"}),row("c",1)]),undefined);
+ const feedback=[row("a",1),row("b",4,{action:"skip"}),row("c",2),row("d",1,{held_out:true})];
+ assert.deepEqual(visual.feedbackOrder(["a","c","d","b"],feedback,x=>x),["b","d"]);
+ assert.deepEqual(visual.feedbackOrder(["a","b"],[row("a",1,{version:"obsolete"})],x=>x),["a","b"]);
+ assert.equal(visual.nextDrill([row("dog",5)],["dog","squirrel"],"",()=>0),"squirrel");
+});
+
+test("held-out evaluation counts first candidates once and reverts thresholds on regression",()=>{
+ const train=Array.from({length:6},(_,i)=>row("a"+i,5));
+ const held=train.map((r,i)=>({...r,held_out:true,score:1}));
+ assert.equal(visual.dashboard(train)[0].level,"Unknown");
+ assert.equal(visual.dashboard([{...held[0],score:5},...held])[0].accuracy,0);
+ assert.equal(visual.dashboard([...held,row("b",5,{target:"squirrel",held_out:true})])[0].level,"Low");
+ assert.equal(visual.detectionDelay(train,"dog",true),260);
+ assert.equal(visual.detectionDelay([...held,...train],"dog",true),320);
+ assert.equal(visual.detectionDelay(train,"dog",false),320);
+});
+
+// Exercise the actual handlers and HMAC implementation with synthetic sessions,
+// database rows and provider responses. No credentials or network are needed.
+function compile(path,deps){
+ const output=ts.transpileModule(read(path),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
+ const exports={};
+ Function("exports","require","process",output)(exports,key=>{
+  const item=deps[key.split("/").at(-1)];assert.ok(item,"unexpected dependency "+key);return item;
+ },{env:{SUPABASE_SERVICE_ROLE_KEY:"fixture-only"}});
+ return exports;
+}
+function fixture(){
+ const id=crypto.randomUUID(),owner={email:"hudhudbyelmi@gmail.com",email_confirmed_at:"confirmed",id};
+ const state={user:owner,owner,rows:[],verified:true,quota:"allowed",searches:0};
+ const db={from(name){
+  const filters=[];
+  const select={select:()=>select,eq:(k,v)=>{filters.push(r=>r[k]===v);return select},
+   is:(k,v)=>{filters.push(r=>(r[k]??null)===v);return select},order:()=>select,
+   maybeSingle:()=>({data:name==="hudhud_visual_owner"&&filters.every(f=>f({user_id:id}))?{user_id:id}:null}),
+   limit:()=>select,abortSignal:()=>select,
+   insert:r=>{state.rows.unshift(r);return {}},update:patch=>{select.patch=patch;return select},
+   then(resolve){const data=state.rows.filter(r=>filters.every(f=>f(r)));
+    if(select.patch)for(const r of data)Object.assign(r,select.patch);
+    resolve({data})}};
+  return select;
+ }};
+ const deps={"node:crypto":crypto,"stripe-unlocked":{adminDb:()=>db,authenticatedUser:()=>state.user},
+  "hudhud-visual-training":visual,"authorization":policy,"hudhud-public-scene-topics":topics,
+  "server":{NextResponse:{json:(data,options)=>({...options,data})}},
+  "hudhud-family-visual-safety":{hudHudFamilyPhotoMetadataAllowed:p=>!p.unsafe},
+  "search-api-quota":{claimSearchQuota:()=>state.quota}};
+ const feedback=compile("lib/server/hudhud-visual-feedback.ts",deps);
+ const dog=feedback.reserves[0];
+ const base={results:[dog,{...dog,imageUrl:"https://example.org/2"},feedback.reserves[1],
+  {...dog,unsafe:true,imageUrl:"https://example.org/unsafe"},{...dog,license:"",imageUrl:"https://example.org/nolic"}]};
+ deps["hudhud-visual-feedback"]={...feedback,verifyPixels:()=>state.verified};
+ deps["one-muslim-image-search"]={cachedSearchImages:()=>null,searchImages:()=>{state.searches++;return base}};
+ const route=compile("app/api/admin/hudhud-visual/route.ts",deps);
+ const nextUrl=new URL("https://example.org/api/admin/hudhud-visual?history");
+ const get=()=>route.GET({nextUrl});
+ const meta={round:crypto.randomUUID(),target:"dog",mode:"home"};
+ const post=(body,origin=nextUrl.origin)=>route.POST({nextUrl,headers:new Headers({origin,"Content-Type":"application/json"}),
+  text:async()=>JSON.stringify({...meta,id:crypto.randomUUID(),...body})});
+ return {get,post,meta,state,dog,base,feedback};
+}
+test("GET, every write and every provider request require confirmed, bound owner and same origin",async()=>{
+ const {state,get,post}=fixture();
+ for(const user of [null,{...state.owner,email:"member@example.org"},{...state.owner,id:crypto.randomUUID()},{...state.owner,email_confirmed_at:null}]){
+  state.user=user;
+  assert.equal((await get()).status,403);
+  for(const op of ["find","skip","rate","undo"])assert.equal((await post({op})).status,403);
+ }
+ state.user=state.owner;
+ assert.equal((await get()).status,200);
+ assert.equal((await post({op:"find"},"https://attacker.example")).status,403);
+ assert.equal((await post({op:"find",target:"private transcript"})).status,400);
+ state.quota="limited";assert.equal((await post({op:"find"})).status,429);
+ assert.equal(state.searches,0);assert.equal(state.rows.length,0);
+});
+test("unsafe, mismatched or unverified sources cannot be approved. Signed votes affect public results and undo restores them",async()=>{
+ const {state,post,dog,base,feedback}=fixture();
+ const find=async extra=>(await post({op:"find",match:dog.pageUrl,...extra})).data.photos;
+ state.verified=false;
+ assert.equal((await find()).length,0);
+ const [negative]=await find({rejectOnly:true});
+ assert.equal((await post({op:"rate",ticket:negative.ticket,score:5})).status,400);
+ state.verified=true;
+ assert.equal((await find({mode:"visual"})).length,2);
+ const [{ticket}]=await find();
+ const rate={op:"rate",ticket,score:5};
+ for(const change of [{target:"cat"},{ticket:ticket+"0"},{round:crypto.randomUUID()},{mode:"act"},{correction:"wrong"},{score:0}])
+  assert.equal((await post({...rate,...change})).status,400);
+ const id=crypto.randomUUID();
+ assert.equal((await post({op:"rate",ticket:negative.ticket,score:1,id})).status,200);
+ const rank=async()=>(await feedback.rankedVisuals(base,"dog")).results;
+ assert.equal((await rank()).includes(dog),false);
+ assert.equal((await post({op:"undo",id})).status,200);
+ assert.equal((await rank())[0],dog);
+ assert.equal((await post({op:"skip"})).data.retained,null);
+});
+test("real skip handler retains the four, scoped to one round",async()=>{
+ const {post,state}=fixture();
+ const photos=(await post({op:"find",mode:"visual"})).data.photos;
+ for(const [i,score] of [4,2].entries())assert.equal((await post({op:"rate",mode:"visual",ticket:photos[i].ticket,score})).status,200);
+ assert.equal((await post({op:"skip",mode:"visual",round:crypto.randomUUID()})).data.retained,null);
+ assert.equal((await post({op:"skip",mode:"visual"})).data.retained,4);
+ assert.equal(state.rows[0].candidate,photos[0].candidate);
+});
+test("the intro's independent overlay respects reduced motion and both renderers use night material",()=>{
+ assert.match(read("app/search/HudHudArrival.tsx"),/prefers-reduced-motion: reduce/);
+ assert.match(read("app/search/hudhud-continuity.css"),/\.hhPanes>\.hhArrival\{z-index:3/);
+ assert.match(read("app/components/HudHudNanoWebGL.tsx"),/mix\(pearl,carbon,uNight\)/);
+ assert.match(read("app/components/HudHudNanoOrb.tsx"),/data-night/);
+ const studio=read("app/search/HudHudVisualMode.tsx");
+ assert.ok(studio.includes('begin(nextDrill(rows,catalog[d.category],target),false,"visual")'));
+ assert.ok(studio.includes('op:"find",mode:roundMode'));
+ for(const guard of ["phase.current<3","decodeHomePhoto(img,img.src)","key!==round.current","!img.isConnected","!tried.current.has","document.hidden"])assert.ok(studio.includes(guard));
+});

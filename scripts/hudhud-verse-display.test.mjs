@@ -5,18 +5,15 @@ const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 
 test("featured HudHud verse keeps Arabic and translation in separate centered rows",()=>{
  const component=read("app/components/HudHudVerseCard.tsx");
- const css=read("app/components/hudhud-verse-presentation.css");
- assert.match(component,/className=\{featured\?"hudVerseAccessLabel":"hudMatchKind"\}/);
- assert.match(component,/<strong className="hudVerseArabic" lang="ar" dir="rtl">\{visible\.arabic\}/);
- assert.match(component,/<p className="hudVerseEnglish" lang="en">/);
- assert.match(component,/hudVerseTranslationCredit/);
- assert.match(component,/!arabicOnly&&<>/); // Existing reader retains English; top Home can show Arabic-only.
- assert.match(component,/loaded\?\.key===verseKey/); // Do not flash a previous verse.
- assert.match(css,/\.hudVerseCard\.hudVerseHero>\.hudVerseAccessLabel/);
- assert.match(css,/clip:rect\(0,0,0,0\)!important/);
- assert.match(css,/\.hudVerseHero>\.hudVerseArabic\{[\s\S]*text-align:center!important/);
- assert.match(css,/\.hudVerseHero>\.hudVerseEnglish\{[\s\S]*text-align:center!important/);
- assert.match(css,/prefers-reduced-motion:reduce/);
+ const reader=read("app/search/HudHudContinuousQuranReader.tsx");
+ assert.match(component,/if\(featured\)return <StoryReader key=\{verseKey\}/);
+ assert.match(component,/<HudHudContinuousQuranReader embedded/);
+ assert.doesNotMatch(component,/hudVerseHero|hudWordSpoken|spokenChars|arabicOnly/);
+ assert.match(reader,/<p lang="ar" dir="rtl".*textAlign:"center".*sourceText\("ar"\)/);
+ assert.match(reader,/<p lang="en" dir="ltr".*textAlign:"center".*sourceText\("en"\)/);
+ assert.match(reader,/data.translation.credit/);
+ assert.match(component,/loaded\?\.key===verseKey/);
+ assert.match(component,/reduceHomeQuranNarration\(previous,\{type:"browse",key\}\)/);
 });
 test("verse references and translator attribution stay accessible, never synthesized",()=>{
  const component=read("app/components/HudHudVerseCard.tsx");

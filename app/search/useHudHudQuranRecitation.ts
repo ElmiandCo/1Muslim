@@ -13,7 +13,7 @@ export function useHudHudQuranRecitation(verseKey:string|null){
   setPlaying(false);setError(false);
  },[]);
  useEffect(()=>{
-  stop();setSource(null);
+  setSource(null);
   const ref=parseQuranVerseKey(verseKey);
   if(!ref||!verseKey)return;
   const controller=new AbortController();
@@ -24,13 +24,16 @@ export function useHudHudQuranRecitation(verseKey:string|null){
    .then(async response=>response.ok?await response.json() as {available?:boolean;url?:string}:null)
    .then(data=>{if(!controller.signal.aborted&&data?.available&&data.url?.startsWith("https://"))setSource({key:verseKey,url:data.url})})
    .catch(()=>{});},280);
-  return()=>{window.clearTimeout(settle);controller.abort();stop()};
- },[verseKey,stop]);
+  return()=>{window.clearTimeout(settle);controller.abort()};
+ },[verseKey]);
+ // The selected row only prefetches a future clip. Session cleanup and explicit
+ // controls own the actual recording, even when the user scrolls past it.
+ useEffect(()=>()=>stop(),[stop]);
  const toggle=useCallback((beforePlay?:()=>void)=>{
   const globalAyah=quranGlobalAyah(verseKey);
   if(!verseKey||!globalAyah)return;
   let current=audio.current;
-  if(current?.key===verseKey&&!current.clip.paused){current.clip.pause();setPlaying(false);return}
+  if(current&&!current.clip.paused){current.clip.pause();setPlaying(false);return}
   beforePlay?.();window.dispatchEvent(new Event("1muslim:audio-focus"));
   if(current?.key!==verseKey){
    stop();
@@ -46,5 +49,5 @@ export function useHudHudQuranRecitation(verseKey:string|null){
   void active.clip.play().then(()=>{if(audio.current===active&&!active.clip.paused)setPlaying(true)})
    .catch(()=>{if(audio.current===active){stop();setError(true)}});
  },[verseKey,source,stop]);
- return {playing:playing&&audio.current?.key===verseKey,error,stop,toggle};
+ return {playing,playingKey:playing?audio.current?.key:null,error,stop,toggle};
 }

@@ -1,4 +1,5 @@
 "use client";
+import {continuousVoiceEnabled} from "../lib/hudhud-acoustic-turn";
 import {useHudHudArrival} from "./HudHudArrival";
 import {actTopic,actSearchTopic,actAcknowledgment,arrivalScript} from "../lib/hudhud-act-first";
 import {useHudHudSpeechFloor} from "../lib/use-hudhud-speech-floor";
@@ -33,7 +34,7 @@ import {hudHudCitedVerseKey,hudHudQuranCloseIntent,hudHudRequestedVerseKey} from
 import {useRouter} from "next/navigation";
 import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
 
-type Props={question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()=>void;onOpenResults:(query:string)=>void;
+type Props={night?:boolean;question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()=>void;onOpenResults:(query:string)=>void;
  onVoiceQuestion?:(text:string)=>void;
  localCommands?:FusionPort;
  submittedScene?:{current:ReturnType<typeof captureHomeReference>};
@@ -48,7 +49,7 @@ type Props={question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()
  * route; the separate classic results view opens only through an explicit
  * "All search results" action. No invented images, links or search results.
  */
-export default function SearchGuestHudHudHome({localCommands,submittedScene,question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,registerMicStop,registerMicToggle,registerMicDecline,onMicStateChange}:Props){
+export default function SearchGuestHudHudHome({night=false,localCommands,submittedScene,question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,registerMicStop,registerMicToggle,registerMicDecline,onMicStateChange}:Props){
  const router=useRouter();
  const fallbackPort:FusionPort=useRef(null);
  const fusionPort=localCommands??fallbackPort;
@@ -80,6 +81,9 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
  const [visualConfirmationChar,setVisualConfirmationChar]=useState(-1);
  const [webData,setWebData]=useState<MemberWebSearchResults|null>(null);
  const player=useRef<ReturnType<typeof createHudHudAiVoicePlayer>|null>(null);
+ // Keep the original presentation paused at its audio position during a reading.
+ const readerPlayer=useRef<ReturnType<typeof createHudHudAiVoicePlayer>|null>(null);
+ useEffect(()=>()=>{readerPlayer.current?.dispose();readerPlayer.current=null},[]);
  const epoch=useRef(0);
  const pauseRef=useRef(false);
  const resumeGate=useRef<(()=>void)|null>(null);
@@ -136,6 +140,7 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
   });
  };
  const resetGuestPresentation=()=>{
+  activeAsk.current?.abort();
   stop();lastLine.current=null;pendingAssistantOffer.current=null;setLine(null);setStoryboard(null);
   setWebData(null);setError("");setFreeLimitReached(false);setThinking(false);
   setVoiceRequest(null);setEndedRequestId(requestId);
@@ -178,7 +183,7 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
    if(!scene.narration.trim()){await holdScene(storySceneHoldMs(scene));continue}
    if(enabled){
     const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
-    const played=await voice.play(scene.narration,()=>{if(run===epoch.current)setSpeaking(true)},{
+    const played=await voice.play(scene.narration,()=>{if(run===epoch.current){dictation.timing.playing("answer");setSpeaking(true)}},{
      onBoundary:char=>{if(run===epoch.current&&!pauseRef.current)
       setStoryboard({...base,sceneIndex:i,activeChar:char,playing:true})},
      onProgress:(elapsed,duration)=>{if(run===epoch.current&&!pauseRef.current)
@@ -345,7 +350,10 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
   const spokenQuestion=activeQuestion.trim();
   const captured=sceneAtSubmit.current;
   sceneAtSubmit.current=null;
-  if(spokenQuestion)dictation.stopListening();
+  if(!activeVoice||!continuousVoiceEnabled()){
+   if(spokenQuestion)dictation.stopListening();
+   if(!activeVoice)dictation.timing.clear();
+  }
   if(hudHudLiveColorCue(spokenQuestion)&&fusionPort.current?.(spokenQuestion))return;
   if(wasQuranOpen.current&&hudHudQuranCloseIntent(spokenQuestion)){
    resetGuestPresentation();return; // local close, no new AI request
@@ -406,11 +414,11 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
   // Retire the old visual owner before paint, even when the next request fails.
   stop();lastLine.current=null;setLine(null);setStoryboard(null);
   setError("");setFreeLimitReached(false);setThinking(true);setWebData(null);
-  const cue=activeVoice&&!isPersonalChat&&voiceOn?actAcknowledgment(actTopic(q)):"";
+  const cue=activeVoice&&!isPersonalChat&&voiceOn?dictation.timing.cue(actAcknowledgment(actTopic(q))):"";
   if(cue&&!voiceAckSent.current&&!userSpeaking.current&&!document.hidden){
    voiceAckSent.current=true;setVoiceAckWord(cue);
    player.current??=createHudHudAiVoicePlayer({allowNativeFallback:true});
-   void player.current.play(cue);
+   void player.current.play(cue,()=>dictation.timing.playing("ack"));
   }
   const result=isPersonalChat?null:getPrefetchedMemberResults(shortQuery)||prefetchMemberResults(shortQuery);
   void result?.then(data=>{if(active&&data?.query.toLowerCase()===shortQuery.toLowerCase())setWebData(data)}).catch(()=>{});
@@ -482,7 +490,7 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
   <SearchHudHudCardStack line={line} freeLimitReached={freeLimitReached} privateConversation={isPersonalChat} question={!isPersonalChat&&(line||thinking||error)?visualQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
     readerSession={"guest-"+requestId+"-"+(activeVoice?.id??0)}
-    readerVoice={()=>player.current||(player.current=createHudHudAiVoicePlayer())}
+    readerVoice={()=>readerPlayer.current??=createHudHudAiVoicePlayer()}
     settledVoice={activeVoice?.kind==="search"&&activeQuestion?activeVoice.text:""}
     actionQuery={activeQuestion} rawSpeech={activeVoice||dictation.caption.visible?dictation.rawTranscript.current:""}
     speaking={speaking} preparing={thinking} playbackPaused={paused}
@@ -490,7 +498,7 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
     liveSecondWait={dictation.caption.secondWait}
     speakerOn={voiceOn} onSpeakerToggle={onSpeakerToggle} onMessengerMicrophone={activateCommandMic}
     onCommandCenterTap={activateCommandMic} onMicOff={dictation.stopListening}
-    forceCommandCenter allowCardDrag={false}
+    night={night} forceCommandCenter allowCardDrag={false}
     onColorSelected={()=>{
      activeAsk.current?.abort();stop();lastLine.current=null;pendingAssistantOffer.current=null;
      setLine(null);setStoryboard(null);setThinking(false);setError("");setWebData(null);
@@ -527,7 +535,7 @@ export default function SearchGuestHudHudHome({localCommands,submittedScene,ques
      void voice.play(summary,()=>{if(epoch.current===run)setSpeaking(true)}).then(finish,finish);
     }}
     onMessengerSend={text=>{
-     if(cinemaCommand(text)&&fusionPort.current?.(text))return;
+     if(fusionPort.current?.(text))return;
      setVoiceRequest({text,id:++voiceSequence.current,origin:requestId,kind:"search"});
     }}
     fusionPort={fusionPort} onIdlePhotoQuery={topic=>setVoiceRequest({text:topic,id:++voiceSequence.current,origin:requestId,kind:"search"})}

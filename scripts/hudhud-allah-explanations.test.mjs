@@ -136,6 +136,14 @@ test("Home Qur'an narration keeps a real playback bookmark when scrolling and re
  s=step(s,{type:"boundary",key:"2:227",token:first,sentence:3,word:7});
  assert.equal(s.word,7);
  s=step(s,{type:"browse",key:"2:229"});
+ assert.equal(s.phase,"playing");
+ assert.equal(s.token,first);
+ assert.equal(s.word,7);
+ const next=step(s,{type:"ended",key:"2:227",token:first});
+ assert.equal(next.visibleKey,"2:229");
+ assert.equal(next.bookmarkKey,"2:228");
+ assert.equal(next.phase,"starting");
+ s=step(s,{type:"pause"});
  assert.equal(s.phase,"paused");
  assert.equal(s.visibleKey,"2:229");
  assert.equal(s.bookmarkKey,"2:227");

@@ -1,3 +1,4 @@
+import {constraints,matchesContext} from "./hudhud-visual-training.ts";
 /**
  * Bounded public, concrete topics extracted from ordinary natural language.
  * Unlike manual animal/product catalogs, a new everyday object does not need
@@ -116,6 +117,9 @@ export function visualEvidence(title:string,subject:string|null):boolean{
  if(!subject)return true;
  const caption=normalize(title||"");
  if(!caption)return false;
+ // "New Apple products" is a temporal constraint. Licensed captions
+ // normally give the model name, not those exact search words.
+ if(constraints(subject).current)return matchesContext(title,subject);
  const entity=entities.find(([name])=>name.toLowerCase()===subject.toLowerCase());
  if(entity){
   if(entity[0]==="mountain lion"&&/\b(?:sneakers?|shoes?|brand|logo|jersey|team|ford|apple|os x|wallpaper for mac)\b/.test(caption))return false;

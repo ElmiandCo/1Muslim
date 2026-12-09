@@ -1,3 +1,5 @@
+import {reserves} from "./hudhud-visual-feedback";
+import {subjectOf,matchesContext} from "../../app/lib/hudhud-visual-training";
 import {publicPortraitSearch} from "./hudhud-public-portrait";
 import {searchCommonsImages,isPublicCommonsImageQuery} from "./one-muslim-commons-images";
 import {
@@ -93,7 +95,7 @@ async function searchBravePhotos(subject:string):Promise<{images:ImageSearchResu
  * Diverse providers supply candidates; exact scene/text guards still decide.
  */
 const countRelevant=(photos:ImageSearchResult[],subject:string)=>
- rankHudHudImageResults(photos,subject).length;
+ rankHudHudImageResults(photos.filter(photo=>matchesContext(photo.title,subject)),subject).length;
 const unique=(groups:ImageSearchResult[][]):ImageSearchResult[]=>{
  const seen=new Set<string>(),out:ImageSearchResult[]=[];
  // Round robin across APIs: a noisy first API must not starve Commons or stock.
@@ -142,7 +144,9 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  const needsCommons=relevantBrave<6&&isPublicCommonsImageQuery(normalized);
  const commons=needsCommons||countRelevant(unique([brave,openverse,pexels,unsplash,google]),normalized)<6?
   preloadedCommons:[];
- const candidates=unique([studioArtwork,trailerPreviews,studio,brave,openverse,pexels,unsplash,commons,google]);
+ const curated=subjectOf(normalized)?reserves.filter(item=>matchesContext(item.title,normalized)):[];
+ const candidates=unique([studioArtwork,trailerPreviews,studio,brave,openverse,pexels,unsplash,commons,google,curated])
+  .filter(p=>matchesContext(p.title,normalized));
  // The full-resolution picture, not only its caption or Brave SafeSearch
  // metadata, must pass family moderation before entering the response cache.
  const ranked=rankHudHudImageResults(candidates,normalized);
@@ -155,7 +159,7 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
     !trailerPreviews.length&&!studioArtwork.length&&!studio.length&&!openverse.length&&!commons.length&&!pexels.length&&!unsplash.length&&!google.length)
   throw braveFailure;
  const providers=[
-  ["Marvel.com official media",studioArtwork],["Marvel official YouTube previews",trailerPreviews],["Brave Studio Media",studio],["Brave Search",brave],["Openverse",openverse],["Pexels",pexels],
+  ["Marvel.com official media",studioArtwork],["Marvel official YouTube previews",trailerPreviews],["Brave Studio Media",studio],["Brave Search",brave],["Openverse",[...openverse,...curated]],["Pexels",pexels],
   ["Unsplash",unsplash],["Wikimedia Commons",commons],["Google Custom Search (legacy)",google]
  ] as const;
  // Provider labels reflect actual USED image sources, not configured services.

@@ -7,7 +7,7 @@ import {pathToFileURL} from "node:url";
 import {execFileSync} from "node:child_process";
 import {stripTypeScriptTypes} from "node:module";
 
-const chrome=["/usr/bin/google-chrome","/usr/bin/google-chrome-stable"].find(path=>existsSync(path));
+const chrome=[process.env.HUDHUD_CHROME,"/usr/bin/google-chrome","/usr/bin/google-chrome-stable"].find(path=>path&&existsSync(path));
 const read=p=>readFileSync(new URL("../app/"+p,import.meta.url),"utf8");
 test("Home camera in Chrome • portrait and landscape, taps, pinch, voice and reduced motion",
  {skip:!chrome?"Chrome unavailable on this host":false},()=>{

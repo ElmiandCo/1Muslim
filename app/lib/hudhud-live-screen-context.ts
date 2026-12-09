@@ -3,7 +3,7 @@
  * persistence, no external service, no fabricated visual understanding.
  */
 export type HudHudVisibleScene={
- imageUrl:string;pageUrl:string;title:string;source:string;
+ imageUrl:string;pageUrl:string;title:string;source:string;target?:string;
 };
 let visible:{scene:HudHudVisibleScene;owner:string;turn?:object|null;valid?:()=>boolean}|null=null;
 

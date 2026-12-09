@@ -1,4 +1,7 @@
 "use client";
+import {useHudHudAdaptive} from "./useHudHudAdaptive";
+import {contextualRecap} from "../lib/hudhud-interface";
+import {sentenceSubject,matchesContext,publicTarget} from "../lib/hudhud-visual-training";
 import {emptyReel,settleCandidate,visibleArtwork} from "../lib/hudhud-idle-reel";
 import {useHudHudAmbient} from "./useHudHudAmbient";
 import {africaRequest,topicalTitle,planHomeFrames,photoContinuation} from "../lib/hudhud-continuity";
@@ -20,7 +23,7 @@ import {actTopic} from "../lib/hudhud-act-first";
 import {useHomeOrbTransport} from "../lib/use-hudhud-orb-presentation";
 
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties,type PointerEvent as ReactPointerEvent,type KeyboardEvent as ReactKeyboardEvent} from "react";
-import {resolveFusion,type FusionPort} from "../lib/hudhud-fusion";
+import {fusionIntent,resolveFusion,type FusionPort} from "../lib/hudhud-fusion";
 import Link from "next/link";
 import {HUDHUD_UNLOCKED_URL,HUDHUD_UNLOCKED_HEADING,HUDHUD_UNLOCKED_MESSAGE,HUDHUD_UNLOCKED_PRICE,HUDHUD_UNLOCKED_CTA} from "../lib/hudhud-limit-upgrade.mjs";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
@@ -74,7 +77,7 @@ import HudHudVoiceRibbon from "../components/HudHudVoiceRibbon";
 import {hudHudDirectionScene} from "../lib/hudhud-direction-intent.mjs";
 import {hudHudCitedVerseKey,hudHudRequestedVerseKey} from "../lib/hudhud-quran-request";
 import {adjacentHomeQuranVerseKey} from "../lib/quran-verse-navigation";
-import HudHudQuranPlayerControls from "./HudHudQuranPlayerControls";
+import HudHudQuranPlayerControls,{QuranReturnButton} from "./HudHudQuranPlayerControls";
 import {useHomeQuranSession,type ReaderVoice} from "./useHomeQuranSession";
 import HudHudPillarStage from "../components/HudHudPillarStage";
 import HudHudLiveColorStage from "../components/HudHudLiveColorStage";
@@ -387,8 +390,12 @@ export default function SearchHudHudCardStack({
  const sceneIndex=storyboard&&hasReply?Math.max(0,Math.min(storyboard.sceneIndex,scenes.length-1)):-1;
  const scene=sceneIndex>=0?scenes[sceneIndex]:null;
  const quranScene=scene||(hasReply?scenes[0]:null);
+ const verseCandidate=hudHudRequestedVerseKey(question)||(quranScene?.kind==="verse"?quranScene.verse.key:hudHudCitedVerseKey(quranScene?.narration||""));
+ // Dismiss only this citation in this turn. Later references can still open.
+ const [dismissedVerse,setDismissedVerse]=useState<{line:typeof line;session:string;key:string|null}|null>(null);
+ const dismissed=dismissedVerse?.line===line&&dismissedVerse?.session===readerSession&&dismissedVerse?.key===verseCandidate;
  const requestedVerseKey=editorial&&!allowCardDrag&&!privateConversation?
-  hudHudRequestedVerseKey(question)||(quranScene?.kind==="verse"?quranScene.verse.key:hudHudCitedVerseKey(quranScene?.narration||"")):null;
+  (dismissed?null:verseCandidate):null;
  const canToggleNarration=Boolean(hasReply&&!requestedVerseKey&&onPause&&
   (storyboard?.playing||playbackPaused));
  // The chapter and both playback controls belong to this one Home session.
@@ -398,7 +405,10 @@ export default function SearchHudHudCardStack({
  const creditHistory=useMemo(creditBook,[presentationSession,hasReply]);
  const readerIdentity=readerSession+"|"+(requestedVerseKey||"");
  const reader=useHomeQuranSession(requestedVerseKey,readerIdentity,readerVoice,speakerOn,
-  preparing||freeLimitReached,onStopForReset);
+  preparing||freeLimitReached,()=>{
+   if(storyboard?.playing&&!playbackPaused)onPause?.();
+   else if(!playbackPaused&&(speaking||voicePending))onStopForReset?.();
+  });
  const verseLookupKey=reader.key,recitation=reader.arabic;
  const queryVerseVisible=reader.ready&&!!verseLookupKey;
  const selectQuranVerse=(key:string)=>reader.select(key);
@@ -406,14 +416,19 @@ export default function SearchHudHudCardStack({
  const closeQuranReader=()=>{
   reader.stop();onStopForReset?.();onReset?.();
  };
- const explainVerse=(overview=false)=>{
-  if(!verseLookupKey||!onIdlePhotoQuery)return;
-  reader.pause();
-  const chapter=verseLookupKey.split(":")[0];
-  onIdlePhotoQuery((overview?"Give me a fresh overview of Surah "+chapter:"Explain Qur’an "+verseLookupKey)+
-   ". Label the explanation as commentary, separate from scripture.");
+ const embeddedStory=Boolean(hasReply&&storyboard&&line?.presentation?.kind!=="verse"&&
+  (quranScene?.kind!=="verse"||sceneIndex+1<scenes.length));
+ const returnToStory=()=>{
+  if(!embeddedStory){closeQuranReader();return}
+  reader.stop();
+  setDismissedVerse({line,session:readerSession,key:requestedVerseKey});
+  if(quranScene?.kind==="verse")onPlayFrom?.(sceneIndex+1,true);
+  else if(playbackPaused)onPause?.();
+  else if(!storyboard?.playing)onPlayFrom?.(Math.max(0,sceneIndex),true);
  };
- useEffect(()=>{if(speaking||voicePending)reader.stop()},[speaking,voicePending,reader.stop]);
+ const explanation=reader.explanation;
+ const explaining=explanation?.status==="loading"||explanation?.status==="speaking";
+ useEffect(()=>{if(!playbackPaused&&(speaking||voicePending))reader.stop()},[speaking,voicePending,playbackPaused,reader.stop]);
  const [selectedPlan,setSelectedPlan]=useState(0);
  // Nothing is advertised until someone explicitly taps a membership tab.
  const [openedOffer,setOpenedOffer]=useState<number|null>(null);
@@ -661,6 +676,7 @@ export default function SearchHudHudCardStack({
  useEffect(()=>{
   // A specifically requested source-backed image is pinned until tapped.
   if(!privateConversation&&(hudHudProvisionalVisualSubject(question)||hudHudDirectionScene(question,line?.content||"")))return;
+  if(requestedVerseKey)return; // The reader stays open until an explicit exit.
   if(!hasReply||!hudHudMayRestoreOriginal({line,completedPresentation,
    preparing,speaking,storyboardPlaying:Boolean(storyboard?.playing),
    playbackPaused,resetFading}))return;
@@ -674,7 +690,7 @@ export default function SearchHudHudCardStack({
    requestPresentationReset();
   },HUDHUD_COMPLETED_STORY_HOLD_MS);
   return()=>window.clearTimeout(timer);
- },[line,completedPresentation?.at,hasReply,preparing,speaking,storyboard?.playing,playbackPaused,resetFading,question,privateConversation]);
+ },[line,completedPresentation?.at,hasReply,preparing,speaking,storyboard?.playing,playbackPaused,resetFading,question,privateConversation,requestedVerseKey]);
  // A new question/voice command always interrupts a post-story brand film.
  // During the final 1s Reset fade, the previous question is still mounted:
  // don't cancel the ad until that answered turn has actually been reset.
@@ -776,6 +792,9 @@ export default function SearchHudHudCardStack({
  const narration=(scene?.narration?.trim()||line?.content?.trim()||introText).slice(0,620);
  const activeChar=scene&&(speaking||playbackPaused||Boolean(storyboard?.playing))
   ?Math.max(0,Math.min(scene.narration.length,storyboard?.activeChar??0)):0;
+ const exactBeat=sentenceSubject(question,scene?.narration||"",activeChar);
+ const [rejected,setRejected]=useState<{line:typeof line;urls:string[]}|null>(null);
+ const blockedByOwner=rejected?.line===line?rejected?.urls:undefined;
  const [failedSources,setFailedSources]=useState<{turn:typeof line;session:string;urls:string[]}|null>(null);
  const failedUrls=failedSources?.turn===line&&failedSources?.session===readerSession?failedSources?.urls:undefined;
  const sourceImages=useMemo(()=>{
@@ -792,6 +811,7 @@ export default function SearchHudHudCardStack({
    const relevant=compound?visualEvidence(image.title,compound):africa||hudHudPhotoIsRelevant(image.title,question,"")||
     keywordCues.some(cue=>hudHudPhotoMatchesSpokenCue(image.title,cue))||
     scenes.some(part=>hudHudPhotoIsRelevant(image.title,question,part.narration));
+   if(blockedByOwner?.includes(image.imageUrl)||blockedByOwner?.includes(image.thumbnailUrl||""))return false;
    if(!src||!page||!topicalTitle(image.title,question)||hudHudHeelEvidence(image.title,question)===false||historicalImageEvidence(image.title,question)===false||!hudHudFamilyPhotoMetadataAllowed(image)||!hudHudPhotoIsSuitableDisplayFormat(image,question)||
     seen.has(src)||!image.title?.trim()||!relevant)return false;
    seen.add(src);return true;
@@ -800,7 +820,7 @@ export default function SearchHudHudCardStack({
    const alt=safeGalleryUrl(image.thumbnailUrl);
    return alt&&!failedUrls.includes(alt)?[{...image,imageUrl:alt}]:[];
   });
- },[line?.images,topicImages,question,scenes,keywordCues,requestedVerseKey,failedUrls,noWebPhotos]);
+ },[line?.images,topicImages,question,scenes,keywordCues,requestedVerseKey,failedUrls,noWebPhotos,blockedByOwner]);
  // Each slide has its own source-caption-verified photograph. Never allow
  // the last manual swipe or an old generic result to override the next bullet.
  const visualPlan=useMemo(()=>planHomeFrames(sourceImages,question,scenes.map(s=>s.narration)),
@@ -915,10 +935,11 @@ export default function SearchHudHudCardStack({
  const portrait=portraitActive&&portraits.photo&&!failedUrls?.includes(portraits.photo.imageUrl)?portraits.photo:null;
  const lastInAnswer=paintedHomePhoto.current.line===line?paintedHomePhoto.current.src:null;
  const heldSource=portraitActive&&!portrait?sourceImages.find(item=>item.imageUrl===lastInAnswer):null;
+ const matchingBeat=exactBeat?[extraPhoto,matchedCuePhoto,...sourceImages].find(p=>p&&matchesContext(p.title,exactBeat)):null;
  const currentPhoto=hasReply?(
   portraitActive?portrait||heldSource||null:
-  manualPhoto||(compound?sourceImages[0]:null)||extraPhoto||plannedPhoto||(activeCue?matchedCuePhoto:
-  scenePhotos[sceneIndex]||recentBeatPhoto||(beatSubject||sceneIndex>0?null:sourceImages[0]))||null
+  manualPhoto||(exactBeat?matchingBeat:(compound?sourceImages[0]:null)||extraPhoto||plannedPhoto||(activeCue?matchedCuePhoto:
+  scenePhotos[sceneIndex]||recentBeatPhoto||(beatSubject||sceneIndex>0?null:sourceImages[0])))||null
  ):null;
  const photoUrl=safeGalleryUrl(currentPhoto?.imageUrl)||safeGalleryUrl(currentPhoto?.thumbnailUrl);
  // One real motion query per public subject; an exact spoken cue wins over
@@ -1102,7 +1123,7 @@ export default function SearchHudHudCardStack({
  // Do not let a stale director frame override the exact active spoken
  // species/beat. The existing sourced-photo list and current narration
  // must both agree; a missing exact image uses the neutral fallback stage.
- const directedUrl=requestedDirectedUrl&&directedSourceImage&&!portraitActive&&!plannedPhoto&&visualEvidence(directedSourceImage.title,compound)&&
+ const directedUrl=requestedDirectedUrl&&directedSourceImage&&matchesContext(directedSourceImage.title,exactBeat)&&!portraitActive&&!plannedPhoto&&visualEvidence(directedSourceImage.title,compound)&&
   (activeCue?hudHudPhotoMatchesSpokenCue(directedSourceImage.title,activeCue):
    !scene?.narration||hudHudPhotoIsRelevant(directedSourceImage.title,question,scene.narration))
   ?requestedDirectedUrl:null;
@@ -1143,7 +1164,7 @@ export default function SearchHudHudCardStack({
   return ()=>clearTimeout(timer);
  },[imageUrl,frameKey,line,sourceImages.length,downloading]);
  const lastPainted=portraitActive||africa?lastInAnswer:paintedHomePhoto.current.line===line&&paintedHomePhoto.current.frameKey===frameKey?paintedHomePhoto.current.src:null;
- const previousPresentedUrl=hasReply&&imageUrl&&galleryPage===0?
+ const previousPresentedUrl=hasReply&&imageUrl&&galleryPage===0&&(!exactBeat||matchesContext(sourceImages.find(p=>p.imageUrl===lastPainted)?.title||"",exactBeat))?
   (imageUrl!==lastPainted?lastPainted:
    departingHomePhoto?.line===line&&departingHomePhoto.frameKey===frameKey?departingHomePhoto.src:null):null;
  // Replace the THREE idle price cells with ONE connected image information
@@ -1182,6 +1203,15 @@ export default function SearchHudHudCardStack({
    setPromotedPhoto({frameKey,photo:sourceImages[next]});setGalleryPage(0);
   }
  };
+ const adaptive=useHudHudAdaptive({
+  root:panes.root,camera:panes.camera,enabled:dual&&!freeLimitReached&&!cinema.open,
+  busy:!!(preparing||speaking||voicePending||storyboard?.playing||reader.playing||recitation.playing||explaining||
+   welcomeActive||liveTranscript.trim()||sourcePlayer||commandResizing||visualConfirmation.trim()),
+  night,demo:welcomeActive,spoken:welcomeText.slice(0,welcomeChars),stopDemo:stopWelcome,
+  say:onDescribeMedia,request:onIdlePhotoQuery,subject:question.trim().slice(0,160),answer:privateConversation||requestedVerseKey?"":line?.content||"",
+  reset:()=>{setPinned(null);setZoomedScene("");setCommandHeight(COMMAND_HEIGHT_DEFAULT);
+   commandHeightManuallySet.current=false;onQuranAnalyticsExpandedChange?.(false)}
+ });
  const chartStep=useRef<((step:number)=>void)|null>(null);
  const [zoomedScene,setZoomedScene]=useState("");
  const zoomKey=verseLookupKey||prophetVisual?.id||imageUrl||"";
@@ -1190,6 +1220,7 @@ export default function SearchHudHudCardStack({
  useLayoutEffect(()=>{
   if(!fusionPort)return;
   fusionPort.current=words=>{
+   if(adaptive(words))return true;
    if(dual&&!freeLimitReached&&!privateConversation&&!directionMode&&!requestedVerseKey&&!quranAnalytics&&!prophetVisual&&!cinema.open){
     const instruction=paneRequest(words,pinned,!!pinned&&panes.root.current?.dataset.mediaPane==="bottom");
     if(instruction==="clear"&&pinned){setPinned(null);return true}
@@ -1236,6 +1267,7 @@ export default function SearchHudHudCardStack({
      if(!hasReply||!onPlayFrom)return false;
      onPlayFrom(0);return true;
     case "ask":
+     if(verseLookupKey&&fusionIntent(words)==="explain"){void reader.explain();return true}
      if(!onIdlePhotoQuery||quranAnalytics)return false;
      onIdlePhotoQuery(action.text);return true;
    }
@@ -1721,11 +1753,7 @@ export default function SearchHudHudCardStack({
      <div className="shcVoiceHeading" data-voice-active={voiceIndicatorActive?"true":"false"}>
        <span className="shcBars" aria-hidden="true"><i/><i/><i/><i/><i/></span>
        {currentSpeakerLabel!=="HudHud"&&<span key={currentSpeakerLabel} aria-hidden={!voiceIndicatorActive} className={commandCenter?"shcSpeakerTurnStatus":undefined}>{currentSpeakerLabel}</span>}
-       {requestedVerseKey?<button type="button" className="shcNarrationControl" disabled={!queryVerseVisible}
-        aria-label={recitation.playing?"Pause recitation":"Play recitation"}
-        title={recitation.playing?"Pause":"Play"}
-        onClick={event=>{event.stopPropagation();playQuranVerse()}}>{recitation.playing?"Ⅱ":"▶"}</button>:
-       hasReply&&!videoOwnsAudio&&onPause&&onPlayFrom&&<button type="button" className="shcNarrationControl"
+       {!requestedVerseKey&&hasReply&&!videoOwnsAudio&&onPause&&onPlayFrom&&<button type="button" className="shcNarrationControl"
         aria-label={playbackPaused?"Resume HudHud speaking":storyboard?.playing?"Pause HudHud speaking":"Play HudHud from this passage"}
         title={playbackPaused?"Resume":storyboard?.playing?"Pause":"Play"}
         onClick={event=>{event.stopPropagation();if(storyboard?.playing||playbackPaused)onPause();else onPlayFrom(storyboard?.sceneIndex??0)}}>
@@ -1794,11 +1822,18 @@ export default function SearchHudHudCardStack({
          <Link href={"/membership?plan="+plan.id+"#sponsor"} aria-label="Sponsor another member for one dollar">Sponsor someone · $1 ↗</Link>
         </div>
         <small className="shcAccessGuideNotice">Optional · Checkout preview only; no payment is collected.</small>
-       </div>:requestedVerseKey&&verseLookupKey?<section className="shcQuranTranslation hhReaderDock" data-quran-translation="bottom" data-messenger-speaker="hudhud" aria-label="Arabic recitation and verse controls">
-         <span className="shcQuranTranslationTitle">ARABIC RECITATION · {verseLookupKey}</span>
-         <HudHudQuranPlayerControls verseKey={verseLookupKey} ready={queryVerseVisible} playing={recitation.playing} onPlay={playQuranVerse} onSelect={selectQuranVerse}/>
-         {recitation.error&&<small role="status">Recitation unavailable. Try again or open the Qur’an Library.</small>}
-         {queryVerseVisible&&onIdlePhotoQuery&&<button type="button" className="hhExplain" onClick={event=>{event.stopPropagation();explainVerse()}}>Explain {verseLookupKey}</button>}
+       </div>:requestedVerseKey&&verseLookupKey?<section className="shcQuranTranslation hhReaderDock" data-quran-translation="bottom" data-messenger-speaker="hudhud" aria-label="Qur’an explanation and verse controls" onClick={event=>event.stopPropagation()}>
+         {explanation?<div className="hhVerseExplanation" role="status" tabIndex={0}>
+          <strong>Explanation · {explanation.key}</strong><p>{explanation.text}</p>
+         </div>:<>
+          <span className="shcQuranTranslationTitle">{recitation.playing?"PLAYING IN ARABIC":"ARABIC RECITATION"} · {recitation.playingKey||verseLookupKey}</span>
+          <HudHudQuranPlayerControls verseKey={verseLookupKey} ready={queryVerseVisible} playing={recitation.playing} onPlay={playQuranVerse} onSelect={selectQuranVerse}/>
+          {recitation.error&&<small role="status">Recitation unavailable. Try again or open the Qur’an Library.</small>}
+         </>}
+         {queryVerseVisible&&<button type="button" className="hhExplain" onClick={()=>{if(explanation)reader.cancelExplanation();else void reader.explain()}}>
+          {explaining?"Stop explanation":explanation?"Back to verse controls":"Explain "+verseLookupKey}
+         </button>}
+         <QuranReturnButton running={Boolean(storyboard?.playing&&!playbackPaused)} embedded={embeddedStory} onReturn={returnToStory}/>
         </section>:liveCaption?<div className="shcKeyPassages shcLiveCaption" data-messenger-speaker="hudhud" aria-label="HudHud spoken words">
         {!dual&&departingScene&&<p className="shcSlideDeparting" aria-hidden="true">{departingScene}</p>}
         <p key={sceneIndex} className="shcNarratedFullText shcLiveNarratedText"
@@ -1939,7 +1974,7 @@ export default function SearchHudHudCardStack({
    </nav>);
  const showPrices=dual&&!requestedVerseKey&&(freeLimitReached||panes.opening);
  const priorVerse=verseLookupKey?adjacentHomeQuranVerseKey(verseLookupKey,-1):null;
- const playing=verseLookupKey?(reader.playing||recitation.playing):!!storyboard?.playing&&!playbackPaused;
+ const playing=verseLookupKey?(reader.playing||recitation.playing||explaining):!!storyboard?.playing&&!playbackPaused;
  const orb=useHomeOrbTransport(line,playing,playbackPaused,onPause,onOrbListen,onMicOff,readerIdentity,reader);
  // The reader also has its own Play button. Never leave a listening turn
  // armed when either narration is explicitly restarted there.
@@ -1948,7 +1983,7 @@ export default function SearchHudHudCardStack({
  },[verseLookupKey,playing,listening,onMicOff]);
  const toggleTransportMic=()=>{
   if(verseLookupKey&&orb.mode==="listening"&&listening){orb.tap();return}
-  if(!listening&&reader.playing){orb.suspend();return}
+  if(!listening&&(reader.playing||explaining)){orb.suspend();return}
   if(!listening&&recitation.playing)playQuranVerse();
   togglePanelMicrophone(false);
  };
@@ -1989,6 +2024,18 @@ export default function SearchHudHudCardStack({
  const slideProgress=scene?.narration.length?Math.min(.999,activeChar/scene.narration.length):0;
  // The fixed hero and narration overlay can show different DOM nodes.
  // Only their actual decoded, visible, credited frame may answer a follow-up.
+ useEffect(()=>{
+  if(!hasReply||privateConversation)return;
+  const reject=(event:Event)=>{
+   const src=(event as CustomEvent<string>).detail;
+   const photo=sourceImages.find(p=>p.imageUrl===src||p.thumbnailUrl===src);
+   if(!photo)return;
+   setRejected(old=>({line,urls:[...(old?.line===line?old?.urls||[]:[]),photo.imageUrl,photo.thumbnailUrl||src].slice(-48)}));
+   setPromotedPhoto(null);
+  };
+  window.addEventListener("hudhud:reject-visible",reject);
+  return()=>window.removeEventListener("hudhud:reject-visible",reject);
+ },[line,sourceImages,hasReply,privateConversation]);
  const visibleSources=JSON.stringify([...(portrait?[portrait]:[]),...(hasReply?sourceImages:[]),
   ...(displayedPreview?[displayedPreview]:!hasReply&&!preparing&&!question.trim()&&(!dual||ambientImage&&showingIdle)?[galleryPhoto]:[])
  ].flatMap(photo=>{
@@ -1996,7 +2043,7 @@ export default function SearchHudHudCardStack({
   if(!page||!photo.title||hudHudHeelEvidence(photo.title,question)===false)return [];
   return [...new Set([photo.imageUrl,"thumbnailUrl" in photo?photo.thumbnailUrl:null])].flatMap(candidate=>{
    const url=safeGalleryUrl(candidate);
-   return url?[{imageUrl:url,pageUrl:page,title:photo.title,source:photo.source}]:[];
+   return url?[{imageUrl:url,pageUrl:page,title:photo.title,source:photo.source,target:publicTarget(exactBeat||question)}]:[];
   });
  }));
  useLayoutEffect(()=>{
@@ -2075,8 +2122,8 @@ export default function SearchHudHudCardStack({
        <HudHudContinuousQuranReader key={readerIdentity} narration={reader.frame.narration}
         sourceBoundary={reader.frame.sourceBoundary} onChapter={reader.receive}
         error={reader.frame.error} muted={!speakerOn} canPlay={reader.ready&&speakerOn&&!!readerVoice}
-        onBrowseStart={reader.pause} onBrowse={reader.browse} onPause={reader.pause} onPlay={reader.play}
-        onAcceptOverview={()=>explainVerse(true)} onClose={closeQuranReader} onOpenLibrary={reader.pause}/>
+        onBrowse={reader.browse} onPause={reader.pause} onPlay={reader.play}
+        onAcceptOverview={()=>{reader.pause();onIdlePhotoQuery?.("Give me a fresh overview of Surah "+verseLookupKey.split(":")[0])}} onClose={returnToStory} onOpenLibrary={reader.pause}/>
       </div>:
      selectedGallery.length>0&&!resetFading?
       <div className={"shcTripleGallery"+(galleryPage%2===0?" shcGalleryTallRight":"")}>
@@ -2216,7 +2263,7 @@ export default function SearchHudHudCardStack({
    onPointerDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
    onKeyDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
    aria-hidden={!presentationVisible}>
-   <HudHudLayeredPresentation line={line} question={question} key={readerSession} suspended={suspended} privateConversation={privateConversation} storyboard={storyboard} motionEnabled={motionAllowed&&presentationVisible} onSpeakerToggle={onSpeakerToggle||editorial?togglePhotoSpeaker:undefined} speakerOn={speakerOn} closingIllustration={closingIllustration} cardDrag={drag} allowCardDrag={allowCardDrag}
+   <HudHudLayeredPresentation line={line} rejectedByOwner={blockedByOwner} question={question} key={readerSession} suspended={suspended} privateConversation={privateConversation} storyboard={storyboard} motionEnabled={motionAllowed&&presentationVisible} onSpeakerToggle={onSpeakerToggle||editorial?togglePhotoSpeaker:undefined} speakerOn={speakerOn} closingIllustration={closingIllustration} cardDrag={drag} allowCardDrag={allowCardDrag}
     creditHost={layeredMedia?creditHost:null} homeOwnsBeat={dual} presentationSession={presentationSession} creditHistory={creditHistory}
     speaking={speaking} listening={listening} playbackPaused={playbackPaused}
     portraitFrame={portraitActive||plannedPhoto?currentPhoto?{...currentPhoto,src:currentPhoto.imageUrl}:null:undefined}
@@ -2260,7 +2307,7 @@ export default function SearchHudHudCardStack({
    aria-label="HudHud Command Center, spoken words and your microphone transcript">
    {voiceCard}
  </section>}
- {dual&&<HudHudVoiceRibbon bands={audioBands} speaking={speaking||reader.playing||recitation.playing||welcomeActive||Boolean(visualConfirmation.trim())}
+ {dual&&<HudHudVoiceRibbon bands={audioBands} speaking={speaking||reader.playing||recitation.playing||explanation?.status==="speaking"||welcomeActive||Boolean(visualConfirmation.trim())}
    listening={listening} paused={playbackPaused}/>}
  {floatSpeech&&<div ref={captionBox} className="hhCaptionSky" aria-hidden="true" data-paused={playbackPaused?"true":"false"}>
    {Array.from(phrases,([id,item])=><HudHudSpokenLine key={id} line={item.phrase}/>)}
@@ -2287,21 +2334,26 @@ export default function SearchHudHudCardStack({
       </div></div></>}
  {idleDeck&&ambientPhase!=="handoff"&&<div className="hhAmbientVeil" aria-hidden="true"><span>1Muslim<span>.Live</span></span></div>}
  {dual&&!cinema.open&&!listening&&!liveTranscript.trim()&&!suspended&&!freeLimitReached&&!pinned&&
-  (completed||idleDeck&&(ambientPhase==="invite"||ambientPhase==="intro"))&&
-  <button type="button" className="hhMicGuide" data-finished={completed} onClick={()=>toggleTransportMic()}>
-   <span aria-hidden="true"><i/><i/><i/><i/><i/></span>{completed?"Tap to ask another question":"Tap here for mic"}
+  (completed||idleDeck&&!welcomeActive)&&
+  <button type="button" className="hhMicGuide" title="Tap here for mic" data-finished={completed} onClick={()=>toggleTransportMic()}>
+   <span aria-hidden="true"><i/><i/><i/><i/><i/></span>{completed?"Tap to ask another question":"Tap to Speak"}
   </button>}
+ {completed&&!speaking&&!listening&&!privateConversation&&!requestedVerseKey&&speakerOn&&onDescribeMedia&&
+  <button className="hhRecap" type="button" onClick={()=>onDescribeMedia(contextualRecap(line?.content||""))} aria-label="Play a summary and hear what to explore next">
+   <svg viewBox="0 0 24 24" width="32" height="32" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8Z"/></svg>
+  </button>}
+ {welcomeActive&&/mountain lion/i.test(welcomeText)&&<HudHudActPhoto topic="mountain lion" settled ready={false} bridge={false}/>}
  {actAllowed&&<HudHudActPhoto topic={actSubject} settled={!earlyVoice&&!!voiceLabel}
   bridge={!liveTranscript.trim()&&!voiceLabel&&!preparing&&!hasReply}
   ready={!earlyVoice&&actReady}/>}
  {dual&&!cinema.open&&!requestedVerseKey&&!quranAnalytics&&!directionMode&&!prophetVisual&&!pinned&&!freeLimitReached&&
   <HudHudArrival text={welcomeText} offset={welcomeChars}
-   active={welcomeActive&&!liveTranscript.trim()&&!hasReply&&!preparing&&!suspended}
+   active={welcomeActive&&!/mountain lion|theme button/i.test(welcomeText)&&!liveTranscript.trim()&&!hasReply&&!preparing&&!suspended}
    start={ambientPhase==="invite"&&techOrbVisible&&!hasReply&&!heldColorCue&&!preparing&&!liveTranscript.trim()&&!suspended&&
     !showingOffer&&!errorMessage&&!visualConfirmation.trim()&&!question.trim()?startWelcome:undefined}
    later={deferWelcome}/>}
  {dual&&techOrbVisible&&!hasReply&&!heldColorCue&&!preparing&&!liveTranscript.trim()&&!suspended&&stopWelcome&&
-  <HudHudWelcomeCue stop={stopWelcome} active={welcomeActive}
+  <HudHudWelcomeCue stop={stopWelcome} active={welcomeActive&&!/mountain lion|theme button/i.test(welcomeText)}
     spoken={welcomeText.slice(0,welcomeChars)}/>}
  {pair&&<HudHudPinnedScenes pair={pair} clear={()=>setPinned(null)}/>}
  {interactiveMedia&&<HudHudDualMedia key={pair?"pins":readerSession} host={panes.root}
@@ -2313,7 +2365,7 @@ export default function SearchHudHudCardStack({
    reveal={panes.reveal} tapPhoto={togglePhotoSpeaker} resetCamera={()=>panes.camera.current?.setZoom("top",1)}
    interact={()=>{autoReturnInteracted.current=true;lastIdleInteraction.current=Date.now();panes.camera.current?.cancelLowerTap()}}/>}
  {dual&&!cinema.open&&<HudHudPaneControls host={panes.root} visible={suspended?null:panes.visible} reveal={panes.reveal}
-   compact={interactiveMedia} listening={listening} mic={toggleTransportMic} playing={playing}
+   compact={interactiveMedia||!!requestedVerseKey} listening={listening} mic={toggleTransportMic} playing={playing}
    play={verseLookupKey?(reader.playing?reader.pause:queryVerseVisible?(recitation.playing?playQuranVerse:reader.frame?.narration.phase==="paused"?reader.play:playQuranVerse):undefined):hasReply?(canToggleNarration?onPause:()=>{if(!continueFinished())onPlayFrom?.(Math.max(0,sceneIndex))}):undefined}
    previous={verseLookupKey?(priorVerse?()=>selectQuranVerse(priorVerse):undefined):
     quranAnalytics?()=>chartStep.current?.(-1):sceneIndex>0?()=>onSelectSlide?.(sceneIndex-1):undefined}

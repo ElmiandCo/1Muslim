@@ -15,6 +15,18 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
  // Never reveal live speech or chat on landing. Only a deliberate gesture opens it.
  const [mode,setMode]=useState<HudHudShelfMode>("hidden");
  const [dragHeight,setDragHeight]=useState<number|null>(null);
+ const sheet=useRef<HTMLElement>(null);
+ useEffect(()=>{
+  const host=sheet.current?.closest(".hhPanes");if(!host)return;
+  const moveTo=(e:Event)=>{
+   const value=(e as CustomEvent).detail;
+   if(value==="full"||value==="half"||value==="hidden"){
+    grip.current=null;touch.current=null;setDragHeight(null);setMode(value);
+   }
+  };
+  host.addEventListener("hudhud:shelf",moveTo);
+  return()=>host.removeEventListener("hudhud:shelf",moveTo);
+ },[]);
  const grip=useRef<Grip|null>(null);
  const touch=useRef<Touch|null>(null);
  // The existing history DOM node remains the ONLY scroll owner.
@@ -91,7 +103,7 @@ export default function HudHudSpeechShelf({children,historyRef,onReviewSwipe}:Pr
   else if(event.key==="Home"){event.preventDefault();event.stopPropagation();setMode("hidden")}
   else if(event.key==="End"){event.preventDefault();event.stopPropagation();setMode("full")}
  };
- return <section className="shcSpeechShelf" data-mode={mode}
+ return <section className="shcSpeechShelf" data-mode={mode} ref={sheet}
    data-dragging={dragHeight!==null?"true":"false"}
    style={dragHeight!==null?({"--shc-shelf-drag-height":dragHeight+"px"} as CSSProperties):undefined}
    role="region" aria-label="Earlier speech history. Swipe up to expand or down to hide."
