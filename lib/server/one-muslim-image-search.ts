@@ -1,4 +1,4 @@
-import {verifyTopPhotos} from "./hudhud-cloud-vision";
+import {verifyTopPhotos,visionBlocked} from "./hudhud-cloud-vision";
 import {reserves} from "./hudhud-visual-feedback";
 import {subjectOf,matchesContext} from "../../app/lib/hudhud-visual-training";
 import {publicPortraitSearch} from "./hudhud-public-portrait";
@@ -29,7 +29,10 @@ export function cachedSearchImages(query:string):ImageSearchResponse|null{
  const normalized=normalizeQuery(query);
  if(normalized.length<2)return null;
  const hit=cache.get(normalized.toLowerCase());
- return hit&&hit.expires>Date.now()?hit.response:null;
+ if(!hit||hit.expires<=Date.now())return null;
+ // A different query can flag an asset after this response was cached.
+ const results=hit.response.results.filter(p=>!visionBlocked(p));
+ return results.length===hit.response.total?hit.response:{...hit.response,results,total:results.length};
 }
 const httpsUrl=(value:unknown):string|null=>{
  if(typeof value!=="string"||value.length>1800)return null;
@@ -171,7 +174,8 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  const active=providers.filter(([,photos])=>results.some(r=>photos.some(photo=>photo.imageUrl===r.imageUrl)))
   .map(([label])=>label);
  const result:ImageSearchResponse={
-  query:normalized,results,total:results.length,
+  // Even thumbnail-first clients must display the reviewed rendition.
+  query:normalized,results:results.map(p=>({...p,thumbnailUrl:p.imageUrl})),total:results.length,
   provider:active.join(" + ")||"No exact sourced image"
  };
  // Don't poison a query with a 3-minute empty result if providers rate-limit.

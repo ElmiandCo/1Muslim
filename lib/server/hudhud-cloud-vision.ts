@@ -1,4 +1,5 @@
 import {createHash} from "node:crypto";
+import {hudHudPublicBeatFocus} from "../../app/lib/hudhud-public-scene-topics.ts";
 import {constraints, matchesContext} from "../../app/lib/hudhud-visual-training.ts";
 import {hudHudFamilyPhotoMetadataAllowed} from "../../app/lib/hudhud-family-visual-safety.ts";
 import {claimVisionUnit} from "./search-api-quota.ts";
@@ -69,6 +70,9 @@ function swatch({color}:Swatch){
  return hue<72?"yellow":hue<170?"green":hue<255?"blue":hue<305?"purple":"pink";
 }
 const assetId=(url:string)=>createHash("sha256").update(url).digest("hex");
+export function visionBlocked(p:Photo){
+ return (unsafe.get(assetId(p.imageUrl))||0)>Date.now();
+}
 function words(list:Named[]|undefined,min:number){
  return (list||[]).filter(item=>(item.score??0)>=min)
   .map(item=>String(item.name||item.description||"").slice(0,80)).join(" ").toLowerCase();
@@ -87,6 +91,8 @@ export function evidenceFor(a:Annotation):Evidence{
   related:(a.webDetection?.fullMatchingImages||[]).slice(0,12)
    .flatMap(item=>item.url&&approvedAsset(item.url)?[assetId(item.url)]:[])};
 }
+const wildlife=new Set(["elephants","horses","leopards","giraffes","zebras","whales","penguins",
+ "camels","dolphins","butterflies","tigers","lions","wolves","cheetahs","hyenas","bears","deer"]);
 const subjects:Record<string,RegExp>={
  dog:/\b(dogs?|puppy|canine|retriever|terrier|poodle|hound|shepherd|husky|bulldog)\b/,
  cat:/\b(cats?|kitten|feline|felidae|tabby)\b/,squirrel:/\b(squirrels?|sciuridae|chipmunk)\b/,
@@ -107,6 +113,15 @@ export function visualScore(e:Evidence,target:string){
  if(kind==="phone"&&/\b(macintosh|retrocomputing|vintage computer|apple ii|rotary phone)\b/.test(labels))return -1;
  const subject=subjects[kind];
  if(subject&&!subject.test(labels))return -1;
+ // Reuse the narrator's exact wildlife vocabulary for less common species.
+ // Only apply a single-species check to an explicit catalog or search term.
+ if(!kind){
+  const topic=hudHudPublicBeatFocus(target);
+  if(topic&&wildlife.has(topic.id)&&(topic.query===target||target.trim().split(/\s+/).length===1)){
+   if(!topic.caption.test(labels))return -1;
+   return 1;
+  }
+ }
  if(["dog","cat","squirrel","pelican"].includes(kind)&&
   ["dog","cat","squirrel","pelican"].some(k=>k!==kind&&subjects[k].test(e.labels)))return -1;
  if(color&&(kind||/^(red rose|yellow flower|green apple)$/i.test(target))){
@@ -144,7 +159,7 @@ async function annotate(url:string,features:string[],key:string):Promise<Evidenc
   console.info("[HH51] vision OK",features.length,"features",evidence.safe?"safe":"excluded");
   return evidence;
  }catch(err){
-  console.warn("[HH51]",phase,signal.aborted?"timeout":err instanceof SyntaxError?"bad_json":"unavailable");
+  console.warn("[HH51]",phase,signal.aborted||err instanceof Error&&err.name==="TimeoutError"?"timeout":err instanceof SyntaxError?"bad_json":"unavailable");
   return null;
  }
 }
@@ -176,8 +191,7 @@ export async function verifyTopPhotos(ranked:Photo[],target:string,moderation:Pr
  const features=["LABEL_DETECTION","OBJECT_LOCALIZATION","SAFE_SEARCH_DETECTION"];
  if(c.color)features.push("IMAGE_PROPERTIES");
  if(c.model||c.current||!c.entity)features.push("WEB_DETECTION");
- const blocked=(p:Photo)=>(unsafe.get(assetId(p.imageUrl))||0)>Date.now();
- const top=ranked.filter(p=>!blocked(p)&&approvedAsset(p.imageUrl)&&hudHudFamilyPhotoMetadataAllowed(p)&&matchesContext(p.title,target)).slice(0,maxChecks);
+ const top=ranked.filter(p=>!visionBlocked(p)&&approvedAsset(p.imageUrl)&&hudHudFamilyPhotoMetadataAllowed(p)&&matchesContext(p.title,target)).slice(0,maxChecks);
  const [safe,checks]=await Promise.all([moderation,Promise.all(top.map(p=>check(p.imageUrl,features,key)))]);
  const scores=new Map<Photo,number>(),related=new Set<string>();
  for(let i=0;i<top.length;i++){
@@ -188,7 +202,7 @@ export async function verifyTopPhotos(ranked:Photo[],target:string,moderation:Pr
   if(score>0)for(const hash of e.related)related.add(hash);
  }
  const score=(p:Photo)=>scores.get(p)??0;
- const results=safe.filter(p=>!blocked(p)&&score(p)>=0).sort((a,b)=>score(b)-score(a)||
+ const results=safe.filter(p=>!visionBlocked(p)&&score(p)>=0).sort((a,b)=>score(b)-score(a)||
   Number(related.has(assetId(b.imageUrl)))-Number(related.has(assetId(a.imageUrl))));
  console.info("[HH51] results",JSON.stringify({moderated:safe.length,eligible:top.length,
   assessed:scores.size,positive:results.filter(p=>score(p)>0).length,rejected:safe.length-results.length}));

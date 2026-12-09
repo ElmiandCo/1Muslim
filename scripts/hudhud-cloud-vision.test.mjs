@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {approvedAsset,evidenceFor,visualScore,verifyTopPhotos} from "../lib/server/hudhud-cloud-vision.ts";
+import {approvedAsset,evidenceFor,visualScore,verifyTopPhotos,visionBlocked} from "../lib/server/hudhud-cloud-vision.ts";
 import {matchesContext} from "../app/lib/hudhud-visual-training.ts";
 const safety={adult:"VERY_UNLIKELY",racy:"UNLIKELY",medical:"UNLIKELY",violence:"VERY_UNLIKELY"};
 const annotation=(name,color)=>({safeSearchAnnotation:safety,localizedObjectAnnotations:[{name,score:.95}],
@@ -11,6 +11,8 @@ const photo=(n,title="Dog")=>({title,source:"Openverse",pageUrl:"https://www.fli
 test("species, device, historical context and color require consistent evidence",()=>{
  const score=(name,query,color)=>visualScore(evidenceFor(annotation(name,color)),query);
  assert.equal(score("Dog","dog"),1);
+ assert.equal(score("Dog","elephant"),-1);
+ assert.equal(score("Giraffe","giraffe wildlife"),1);
  assert.equal(score("Pelican","squirrel"),-1);
  assert.equal(score("Squirrel","pelican"),-1);
  assert.equal(score("Squirrel","squirrel"),1);
@@ -76,6 +78,8 @@ test("bounded concurrent checks never share user text, retain known exclusions a
  assert.deepEqual(await run(items,[items[0]]),[]);
  assert.equal(calls,2);
  mode="unsafe";assert.deepEqual(await run([photo(4)]),[]);
+ assert.equal(visionBlocked(photo(4)),true);
+ assert.equal(visionBlocked(photo(3)),false);
  assert.deepEqual(await run([...items,photo(4)]),items.slice(1));
  mode="large";await run([photo(5)]);assert.equal(claims,3);
  mode="limited";await run([photo(6)]);assert.equal(calls,3);
@@ -87,6 +91,8 @@ test("one shared pre-cache verification path and no shortcut around presentation
  const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
  const core=read("lib/server/one-muslim-image-search.ts");
  assert.match(core,/verifyTopPhotos\(ranked,normalized,moderateHudHudPublicImages\(ranked\)\)/);
+ assert.match(core,/hit\.response\.results\.filter\(p=>!visionBlocked\(p\)\)/);
+ assert.match(core,/thumbnailUrl:p\.imageUrl/);
  assert.ok(core.indexOf("searchUnsplashPhotos(normalized)")<core.indexOf("const relevantBrave="));
  const presentation=read("app/components/HudHudLayeredPresentation.tsx");
  assert.doesNotMatch(presentation,/onLoad=\{\(\)=>\{lastSettledPicture.current=photo/);
