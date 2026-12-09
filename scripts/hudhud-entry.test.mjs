@@ -28,7 +28,7 @@ test("landing entry is four seconds, respects deep links and browser Back",()=>{
  assert.equal(HOME_ENTRY_EXIT_MS,4000);
  assert.equal(homeEntryAllowed(""),true);
  assert.equal(homeEntryAllowed("?intro=1"),true);
- for(const search of ["?q=hijab","?auth=signup","?next=/profile","?code=auth-code","?history=last"])
+ for(const search of ["?intro=0","?q=hijab","?auth=signup","?next=/profile","?code=auth-code","?history=last"])
   assert.equal(homeEntryAllowed(search),false);
  assert.equal(homeEntryAllowed("","back_forward"),false);
  assert.equal(homeEntryAllowed("?intro=1","back_forward"),true);

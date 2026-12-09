@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import test from "node:test";
 import {hudHudSafeExitHref,HUDHUD_EXIT_HOME} from "../app/lib/hudhud-safe-exit.ts";
+import {homeEntryAllowed} from "../app/search/hudhud-entry.ts";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 
@@ -28,9 +29,20 @@ test("iOS back gesture, X button and explicit search link cannot loop into the i
  assert.match(page,/Leave HudHud and return to Search Home without another introduction/);
  assert.match(read("app/hudhud/hudhud.css"),/\.hudPage \.hudAlwaysExit\{/);
  assert.match(page,/aria-label="Exit HudHud to Search Home without reopening introduction"/);
- // Search Home no longer needs a stored bypass token after HudHud exit.
- assert.match(home,/useState<"open"\|"done">\("done"\)/);
- assert.match(home,/params\.get\("intro"\)==="1"/);
+ // The new overlay reads the explicit safe-exit policy and navigation type;
+ // it does not depend on a stale session bypass token or a separate intro route.
+ const boundary=read("app/search/HomeIntroBoundary.tsx");
+ assert.match(home,/<HomeIntroBoundary/);
+ assert.match(boundary,/homeEntryAllowed\(location.search,nav\?\.type\)/);
+ assert.equal(homeEntryAllowed(""),true,"fresh ordinary landing still shows the welcome");
+ assert.equal(homeEntryAllowed("?intro=1"),true,"explicit replay remains available");
+ assert.equal(homeEntryAllowed("","back_forward"),false,"browser Back goes straight to Home");
+ for(const search of ["?intro=0","?q=cats","?auth=signin","?intro=1&q=cats","?intro=1&auth=signup"])
+  assert.equal(homeEntryAllowed(search),false,search);
+ for(const origin of ["/search","/","/hudhud","/search?intro=1","/search?q=cats","/search#results"]){
+  const target=new URL(hudHudSafeExitHref(origin),"https://1muslim.live");
+  assert.equal(homeEntryAllowed(target.search),false,"X return: "+origin);
+ }
  assert.doesNotMatch(home,/returnedFromHudHud|entryIntro==="checking"/);
 });
 test("HudHud does not disable keyboard entry when remaining turns reaches zero",()=>{

@@ -30,7 +30,7 @@ export function listenForHomeEntryNarration(narrate:(gesture:boolean)=>void){
 export const HOME_ENTRY_VERSES=["94:5","94:6","94:7","94:8"] as const;
 export function homeEntryAllowed(search:string,navigationType="navigate"){
  const params=new URLSearchParams(search);
- return !["q","auth","next","code","error","member","history"].some(key=>params.has(key))&&
+ return params.get("intro")!=="0"&&!["q","auth","next","code","error","member","history"].some(key=>params.has(key))&&
   (navigationType!=="back_forward"||params.get("intro")==="1");
 }
 export function nextEntryIndex(previous:number,count:number,random=Math.random()){
