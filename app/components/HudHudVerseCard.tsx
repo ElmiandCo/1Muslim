@@ -10,11 +10,13 @@ type Verse={key:string;arabic:string;english:string;translation:string;source?:s
 // A full verse scene always mounts the continuous verified reader. The focus
 // stage retains its own audio, progress and close controls. Approximate scene
 // positions are not source word boundaries and must not create highlights.
-function StoryReader({origin}:{origin:string}){
+function StoryReader({origin,verse}:{origin:string;verse?:Verse}){
  const [position,setPosition]=useState(()=>createHomeQuranNarration(origin));
  if(!position)return null;
  return <div className="hhStoryReader">
-  <HudHudContinuousQuranReader embedded narration={position} onChapter={()=>{}}
+  <HudHudContinuousQuranReader embedded narration={position}
+   sceneVerse={verse?.key===origin&&verse.arabic?.trim()&&verse.english?.trim()&&verse.translation?.trim()
+    ?{...verse,source:verse.source||""}:undefined} onChapter={()=>{}}
    onBrowse={key=>setPosition(previous=>previous&&reduceHomeQuranNarration(previous,{type:"browse",key}))}
    muted={false} error={false} canPlay={false} onPlay={()=>{}} onPause={()=>{}}
    onOpenLibrary={()=>{}} onAcceptOverview={()=>{}} onClose={()=>{}}/>
@@ -23,7 +25,7 @@ function StoryReader({origin}:{origin:string}){
 export default function HudHudVerseCard({verseKey,href,verseData,featured=false}:{
  verseKey:string;href:string;verseData?:Verse;featured?:boolean
 }){
- if(featured)return <StoryReader key={verseKey} origin={verseKey}/>;
+ if(featured)return <StoryReader key={verseKey} origin={verseKey} verse={verseData}/>;
  return <ReferenceLink verseKey={verseKey} href={href} verseData={verseData}/>;
 }
 
