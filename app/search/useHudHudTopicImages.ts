@@ -18,6 +18,8 @@ import {hudHudVisualFacetQueries} from "../lib/hudhud-visual-facets.mjs";
 import {hudHudPhotoAssetKey} from "../lib/hudhud-smart-photo-filmstrip";
 import type {ImageSearchResponse} from "../../lib/server/one-muslim-image-search";
 
+import {constraints,matchesContext,searchTerm,subjectOf,visualVersion} from "../lib/hudhud-visual-training";
+export function clearVisualCache(){cache.clear()}
 const cache=new Map<string,{time:number;images:HudHudImage[]}>();
 type Lookup={promise:Promise<HudHudImage[]>;controller:AbortController;users:number};
 const inflight=new Map<string,Lookup>();
@@ -41,7 +43,7 @@ const TTL=180_000;
  */
 function sourcePhotos(subject:string,signal?:AbortSignal):Promise<HudHudImage[]>{
  if(signal?.aborted)return Promise.resolve([]);
- const key=subject.toLowerCase().trim();
+ const key=visualVersion+":"+subject.toLowerCase().trim();
  const cached=cache.get(key);
  if(cached&&Date.now()-cached.time<TTL)return Promise.resolve(cached.images);
  const running=inflight.get(key);
@@ -53,7 +55,9 @@ function sourcePhotos(subject:string,signal?:AbortSignal):Promise<HudHudImage[]>
  }).then(async response=>{
   if(!response.ok)throw new Error("HudHud image provider returned "+response.status);
   const payload=await response.json() as ImageSearchResponse;
-  const images=Array.isArray(payload.results)?rankHudHudImageResults(payload.results,subject):[];
+  const source=Array.isArray(payload.results)?payload.results:[];
+  const valid=new Set((Array.isArray(payload.results)?rankHudHudImageResults(payload.results,subject):[]).map(item=>item.imageUrl));
+  const images=source.filter(item=>valid.has(item.imageUrl)&&matchesContext(item.title,subject));
   // A provider error/timeout must not poison this subject for three minutes.
   if(images.length&&!controller.signal.aborted){
    cache.set(key,{time:Date.now(),images});
@@ -124,10 +128,13 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
   decision.topics.slice(1,10):decision.topics.slice(0,10);
  const heelQueries=hudHudHeelSubject(question)?hudHudFootwearTopics(question,""):[];
  const compound=visualLock(question);
+ const focus=constraints(question);
+ const exact=focus.current||focus.model?searchTerm([focus.year,focus.color,focus.model||"new Apple products"].filter(Boolean).join(" ")):
+  ["dog","squirrel","pelican","cat"].includes(focus.entity)?[focus.color,focus.entity].filter(Boolean).join(" "):"";
  const subjects=blockedMedia||noWebPhotos||skipWeb?[]:compound?decision.topics.slice(0,6):
   africaRequest(question)?africaQueries:heelQueries.length?heelQueries:
   historicalTopic(question)?["Industrial Revolution","Industrial Revolution 19th century textile mill","Industrial Revolution steam engine"]:
-  [...new Set([base[0],...facets.map(item=>item.query),...base.slice(1)]
+  [...new Set([exact,base[0],...facets.map(item=>item.query),...base.slice(1)]
    .filter((item):item is string=>Boolean(item)))].slice(0,10);
  const imageLimit=Math.min(30,Math.max(decision.photoTarget,minimumImageTarget,shared.length,
   africaRequest(question)?10:facets.length?10:1));
@@ -193,6 +200,11 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  },[key,pending]);
  const searched=key&&data.key===key?data.images:[];
  const combined=[...curated,...shared,...searched];
+ // Keep Explore precedence except for a constrained subject with ranked results.
+ if(subjectOf(question)&&searched.length){
+  const priority=new Set(searched);
+  combined.sort((a,b)=>Number(priority.has(b))-Number(priority.has(a)));
+ }
  const seen=new Set<string>();
  return combined.filter(photo=>{
   const identity=hudHudPhotoAssetKey(photo.imageUrl);

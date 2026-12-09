@@ -6,6 +6,8 @@ import { searchDirectory } from "../../../lib/discover-search";
 import { selectHudHudPresentation } from "../../../lib/hudhud-presentation";
 import { loadVerifiedHudHudVerse } from "../../../lib/hudhud-verified-verse";
 import { searchImages,cachedSearchImages } from "../../../../lib/server/one-muslim-image-search";
+import {rankedVisuals} from "../../../../lib/server/hudhud-visual-feedback";
+import {searchTerm} from "../../../lib/hudhud-visual-training";
 import {rankHudHudImageResults} from "../../../../lib/server/hudhud-image-rank";
 import {hudHudCellScienceQuery} from "../../../lib/hudhud-cell-science-media";
 import { claimSearchQuota } from "../../../../lib/server/search-api-quota";
@@ -173,7 +175,8 @@ export async function POST(req: NextRequest) {
       return asResponse({reply,verses:[verse],presentation,matches:[],remaining,limitReached:remaining===0,unlocked:auth.premium},200,guestToken);
     }
     if(presentation.kind==="image"){
-      const scienceQuery=hudHudCellScienceQuery(presentation.query);
+      const scienceQuery=hudHudCellScienceQuery(presentation.query)||
+       (searchTerm(presentation.query)!==presentation.query?searchTerm(presentation.query):"");
       const mediaQuery=scienceQuery||presentation.query;
       // Search only for an explicitly requested subject. The image provider
       // filters results to valid HTTPS media URLs and strict SafeSearch.
@@ -187,12 +190,14 @@ export async function POST(req: NextRequest) {
       // Rank source-backed results by literal subject agreement first,
       // then original resolution. Never show a different car or location.
       const ranked=rankHudHudImageResults(found.results,mediaQuery);
+      const reviewed=await rankedVisuals({...found,results:ranked},presentation.query);
       const seen=new Set<string>();
       const images=ranked.filter(item=>{
+        if(!reviewed.results.includes(item))return false;
         const key=item.pageUrl+"|"+item.imageUrl;
         if(seen.has(key))return false;
         seen.add(key);return true;
-      }).slice(0,15);
+      }).sort((a,b)=>reviewed.results.indexOf(a)-reviewed.results.indexOf(b)).slice(0,15);
       if(!images.length)throw new Error("No verified image results");
       const {data:usage}=await dbAdmin.from("discover_hudhud_usage").select("turns_used").eq("usage_key",usageKey).maybeSingle();
       const remaining=auth.premium?null:Math.max(0,FREE_TURNS-(usage?.turns_used||FREE_TURNS));

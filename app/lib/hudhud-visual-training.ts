@@ -1,0 +1,154 @@
+import {HUDHUD_DOG_CAPTION} from "./hudhud-public-scene-topics.ts";
+import {actTopic,restrictedInterim} from "./hudhud-act-first.ts";
+
+// Only bounded, public concepts leave the speech recognizer. A free-form
+// correction is private metadata and is never a provider query.
+export const visualVersion="visual-5.0.1";
+export const catalog:Record<string,string[]>={
+ Animals:["dog","squirrel","cat","pelican","elephant","giraffe","butterfly","horse","dolphin","penguin","lion","zebra","camel","whale"],
+ Plants:["sunflower","oak tree","cactus","rose","palm tree"],People:["scientist","farmer","teacher","astronaut"],
+ Geography:["waterfall","mountain","forest","desert","Egypt","Eiffel Tower","glacier","ocean"],
+ Products:["bicycle","running shoes","wristwatch","sunglasses"],Technology:["iPhone 18 Pro","laptop","keyboard","camera","telescope"],
+ Colors:["red rose","blue car","yellow flower","green apple"],Objects:["umbrella","chair","pencil","lantern"],
+ Food:["banana","mango","bread","strawberry","orange fruit"],Science:["moon","Mars","solar system","volcano"],
+ History:["pyramids of Giza","Great Wall of China","Roman Colosseum"],Architecture:["mosque","bridge","lighthouse"]
+};
+export const concepts=Object.values(catalog).flat();
+const words=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+export function categoryOf(s:string){return Object.keys(catalog).find(k=>catalog[k].some(t=>words(t)===words(s)))||"Other"}
+export const productReference={model:"iPhone 18 Pro",source:"https://www.apple.com/iphone/",checked:"2026-12-09",expires:"2027-03-09"};
+const recent=/\b(latest|current|new|newest|modern|today|upcoming|recent)\b/i;
+const apple=/\b(apple (?:products?|devices?|phones?|technology|releases?|hardware)|iphones?|apple['’]s (?:new|latest|current))\b/i;
+const colors=/\b(white|black|red|blue|yellow|green|orange|silver|purple|pink|brown|gray|grey|gold)\b/i;
+const animals=[
+ ["squirrel",/\bsquirrels?\b/i],["pelican",/\bpelicans?\b/i],
+ ["dog",HUDHUD_DOG_CAPTION],
+ ["cat",/\b(cats?|kittens?|tabb(?:y|ies)|kitt(?:y|ies))\b/i]
+] as const;
+const forbidden=/\b(hot dogs?|snoop dogg?|dog tags?|dogwood|squirrel (?:monkey|fish)|catfish|cat scan|logo|stuffed toy|mascot)\b/i;
+export function subjectOf(raw:string){
+ const q=words(raw);
+ if(apple.test(raw)){
+  const model=q.match(/\biphone\s*\d{1,2}(?:e| pro max| pro| plus| mini)?\b/i)?.[0];
+  if(model)return model;
+  if(recent.test(q))return "current Apple product";
+ }
+ const hits=animals.filter(([,r])=>r.test(q));
+ if(hits.length===1&&!forbidden.test(q)&&!/\b(big cats?|wild cats?|sea dogs?|prairie dogs?|savannah cats?|mountain lions?|dog breeds?|cat breeds?)\b/i.test(q))return hits[0][0];
+ return "";
+}
+export function constraints(raw:string){
+ const q=words(raw),entity=subjectOf(raw);
+ const color=q.match(colors)?.[0]||"",year=q.match(/\b(?:19|20)\d\d\b/)?.[0]||"";
+ const model=q.match(/\b(?:iphone\s*\d{1,2}(?:e| pro max| pro| plus| mini)?|galaxy s\d{2}(?: ultra)?|macbook (?:air|pro) m\d)\b/i)?.[0]||"";
+ return {entity,color,year,model,current:!model&&!year&&apple.test(raw)&&recent.test(raw)};
+}
+export function contextKey(raw:string){
+ const c=constraints(raw);
+ if(c.current&&!c.year&&Date.now()<=Date.parse(productReference.expires))
+  return words([c.color,c.model||productReference.model].join(" "));
+ return words([c.color,c.year,c.model||c.entity||words(raw).replace(/\b(cats|dogs|squirrels|pelicans)\b/g,x=>x.slice(0,-1)),c.current?"current":""].join(" "));
+}
+export function matchesContext(title:string,raw:string,today=Date.now()){
+ const c=constraints(raw),caption=words(title);
+ if(!c.entity&&!c.model){
+  // A bare color or year in an unrelated conversation is not a product filter.
+  if(!concepts.some(t=>words(t)===words(raw))||!c.color)return true;
+  return (" "+caption+" ").includes(" "+c.color+" ");
+ }
+ if(!caption||forbidden.test(caption))return false;
+ const species=animals.find(([id])=>id===c.entity);
+ if(species&&(!species[1].test(caption)||animals.some(([id,r])=>id!==c.entity&&r.test(caption))))return false;
+ if(c.model&&constraints(title).model!==c.model)return false;
+ if(c.entity==="current Apple product"&&c.year&&!/\b(iphone|ipad|macbook|imac|airpods|apple watch)\b/.test(caption))return false;
+ if(c.current&&(today>Date.parse(productReference.expires)||constraints(title).model!==words(productReference.model)||
+   /\b(vintage|retro|classic|macintosh|concept|mockup|rumor|case|cover|prototype|leak|replica)\b/.test(caption)))return false;
+ return [c.color,c.year].every(term=>!term||(" "+caption+" ").includes(" "+term+" "));
+}
+export function sentenceSubject(question:string,narration:string,offset:number){
+ const start=Math.max(0,offset);
+ const sentence=Array.from(narration.matchAll(/[^.!?]+[.!?]*/g)).find(m=>(m.index??0)+m[0].length>start)?.[0]||"";
+ const active=subjectOf(sentence)?sentence:subjectOf(narration)?narration:question;
+ const focus=subjectOf(active);
+ if(!focus)return "";
+ if(focus!==subjectOf(question))return active;
+ const scoped=constraints(active);
+ return scoped.color||scoped.model||scoped.year?active:question;
+}
+export function searchTerm(query:string){
+ const c=constraints(query);
+ if(!c.current||c.model||c.year||Date.now()>Date.parse(productReference.expires))return query;
+ return [c.color,productReference.model].filter(Boolean).join(" ");
+}
+export function publicTarget(raw:string,interim=false){
+ if(interim&&restrictedInterim(raw))return "";
+ if(!raw||raw.length>500||/[@:/]|\b(my|mine|private|address|account|medical|secret|password|contact|number|child|daughter|son|prophet|allah|jesus|muhammad|messages?|without images|no photos|no images|do not|don't|never show)\b/i.test(raw))return "";
+ const exact=concepts.find(t=>words(t)===words(raw));
+ if(exact)return exact;
+ const product=constraints(raw);
+ if(product.current&&!product.year&&!product.color&&(!product.model||product.model===words(productReference.model))&&
+  Date.now()<=Date.parse(productReference.expires))return productReference.model;
+ if(forbidden.test(words(raw)))return "";
+ const act=actTopic(raw);
+ if(!act&&/\d|\b(or|not|except|stop|wait|cancel|ignore|instead|never mind)\b/i.test(raw))return "";
+ const phrase=words(act||raw);
+ const matches=concepts.filter(t=>(" "+phrase+" ").match(new RegExp(" "+words(t)+"(?:s|es)? ")));
+ if(matches.length>1&&!matches.some(t=>matches.every(u=>t.includes(u))))return "";
+ return matches.sort((a,b)=>b.length-a.length)[0]||"";
+}
+export function voiceScore(raw:string){
+ const s=words(raw).replace(/^(?:rate it|rating|i give it|give it|that is) (?:a )?/,"").replace(/ stars?$/,"");
+ if(["skip","next","pass"].includes(s))return 0;
+ if(["no","incorrect","wrong","thumbs down"].includes(s))return 1;
+ if(["yes","correct","right","thumbs up"].includes(s))return 5;
+ if(/^[1-5]$/.test(s))return Number(s);
+ const i=["","one","two","three","four","five"].indexOf(s);
+ return i>0?i:null;
+}
+export type Review={id:string;round:string;target:string;candidate:string;score:number;action:"rate"|"skip"|"reject";created_at:string;held_out:boolean;mode:string;latency_ms?:number|null;blank_ms?:number|null;repeated?:boolean;switched?:boolean;version:string;correction?:string};
+export function bestRated(rows:Review[]){
+ const seen=new Set<string>();
+ return rows.filter(r=>{
+  if(seen.has(r.candidate)||r.action==="skip")return false;
+  seen.add(r.candidate);return r.action==="rate"&&r.score>1&&!r.correction;
+ }).sort((a,b)=>b.score-a.score)[0];
+}
+export function latestScores(rows:Review[]){
+ const scores=new Map<string,number>();
+ for(const row of rows){
+  if(row.held_out||row.version!==visualVersion||scores.has(row.candidate))continue;
+  scores.set(row.candidate,row.action==="reject"||row.correction?-1:row.action==="skip"||row.score===5?10:row.score===1?-1:row.score-3);
+ }
+ return scores;
+}
+export function feedbackOrder<T>(items:T[],rows:Review[],key:(item:T)=>string){
+ const scores=latestScores(rows),score=(item:T)=>scores.get(key(item))??0;
+ return items.filter(item=>score(item)>=0).sort((a,b)=>score(b)-score(a));
+}
+export function dashboard(rows:Review[]){
+ return Object.entries(catalog).map(([category,topics])=>{
+  const samples=rows.filter(r=>r.action!=="skip"&&topics.includes(r.target));
+  const unique=new Map<string,Review>();
+  for(const sample of samples)if(sample.held_out)unique.set(sample.round,sample);
+  const tests=Array.from(unique.values());
+  const accuracy=tests.length?tests.filter(r=>r.score===5&&!r.correction).length/tests.length:null;
+  const coverage=new Set(samples.map(r=>r.target)).size;
+  const level=tests.length<5||new Set(tests.map(r=>r.target)).size<2||accuracy===null?"Unknown":accuracy>=.85?"High":accuracy>=.6?"Medium":"Low";
+  return {category,coverage,total:topics.length,count:samples.length,tests:tests.length,accuracy,level};
+ });
+}
+export function nextDrill(rows:Review[],pool:string[],last:string,random=Math.random){
+ const weight=(s:string)=>{
+  const seen=rows.filter(r=>r.target===s&&!r.held_out);
+  const old=categoryOf(s)==="Technology"&&Date.now()-Date.parse(seen[0]?.created_at||"")>30*86400000;
+  return (Array.from(latestScores(seen).values()).includes(10)?0:8)+(seen[0]?.score<3?4:0)+(old?5:0)+3/(1+seen.length);
+ };
+ return pool.filter(t=>t!==last||pool.length===1).map(t=>({t,n:weight(t)+random()*2})).sort((a,b)=>b.n-a.n)[0]?.t||"";
+}
+export function detectionDelay(rows:Review[],target:string,trial:boolean){
+ const examples=rows.filter(r=>r.target===target&&r.mode==="act"&&!r.held_out&&r.version===visualVersion&&r.action!=="skip").slice(0,12);
+ const checks=rows.filter(r=>r.target===target&&r.mode==="act"&&r.held_out&&r.version===visualVersion&&r.action!=="skip").slice(0,10);
+ // Retain the default if independent first-choice results have deteriorated.
+ if(!trial||examples.length<5||checks.length>=5&&checks.filter(r=>r.score===5&&!r.switched).length/checks.length<.8)return 320;
+ return examples.filter(r=>r.score===5&&!r.switched).length/examples.length>=.9?260:440;
+}
