@@ -66,6 +66,9 @@ function naturalProductRequest(q:string,category:string,imagesToBuy=false,allowB
 }
 export function hudHudShoppingIntent(input:string){
  if(!input||input.length>300)return null;
+ // Reject signed amounts before clean() normalizes word-separating hyphens.
+ const rawBudget=input.replace(/\s+/g," ").match(/\b(?:under|below|less than|up to|at most|maximum(?: of)?|max(?:imum)? budget(?: of)?)\s+(.+)$/i);
+ if(rawBudget&&/[-−+]/.test(rawBudget[1]))return null;
  const q=clean(input);
  if(/[@:/]|\b(?:my|private|address|account|secret|medical|contact|cancel|don['’]?t|never|do not|not|no|without|explain|read|recite|verse|surah|ayah|history|meaning|how to|why|haram|halal)\b/.test(q))return null;
  const purchase=/\b(?:shop(?:ping)? (?:for |online )?|buy|purchase|where (?:can|do) i (?:get|find)|for sale|compare prices?|prices? (?:of|for)|how much (?:does|is|are)|on sale|order online|show me (?:some )?(?:products|deals|prices))\b/.test(q);
@@ -78,7 +81,7 @@ export function hudHudShoppingIntent(input:string){
   (!purchase||!category||!naturalProductRequest(request,category,true)))return null;
  if(!category||(!purchase&&!naturalProductRequest(request,category,false,!!budget)))return null;
  // Do not silently broaden a request that contains an unsupported price ceiling.
- if(/\b(?:under|below|less than|up to|at most|maximum|max(?:imum)? budget)\s+(?:[$€£]|\d|usd\b|eur\b|gbp\b)/i.test(request))return null;
+ if(/\b(?:under|below|less than|up to|at most|maximum|max(?:imum)? budget)\b/i.test(request))return null;
  const terms=[...new Set(request.match(modifiers)||[])].slice(0,3);
  const subject=[...terms,category].join(" ");
  return budget?subject+(budget.inclusive?" up to $":" under $")+budget.maximum:subject;

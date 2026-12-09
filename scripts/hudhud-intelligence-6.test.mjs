@@ -92,7 +92,11 @@ test("typed and settled voice budget requests preserve the price ceiling through
  }
  for(const q of ["history of hijabs under $50","show me photos of hijabs under $50",
   "hijabs under $50 worn by Fatima","show me my hijab under $50",
-  "shop for hijabs under £50","shop for hijabs under $0"])
+  "shop for hijabs under £50","shop for hijabs under $0",
+  "buy hijabs under fifty dollars","buy hijabs maximum of £50",
+  "buy hijabs max budget of £50","buy hijabs under CAD 50",
+  "buy hijabs under -50","buy hijabs under $-50","buy hijabs under −50",
+  "buy hijabs under -$50","buy hijabs under -USD50","buy hijabs less  than -50","buy hijabs under --50"])
   assert.equal(shop(q),null,q);
 });
 test("canonical subjects never echo raw speech, personal requests, arbitrary names or URLs",()=>{
