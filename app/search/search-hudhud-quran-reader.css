@@ -1,0 +1,67 @@
+/* Verse-only navigation motion. The photograph director's fixed-coordinate
+ * transition stylesheet remains entirely independent. */
+.smhPage.smhEditorialFit .shcQuranLanding .shcQuranReadingBody[data-quran-direction="forward"]{animation:shcQuranVerseForward .24s ease-out both}
+.smhPage.smhEditorialFit .shcQuranLanding .shcQuranReadingBody[data-quran-direction="backward"]{animation:shcQuranVerseBackward .24s ease-out both}
+@keyframes shcQuranVerseForward{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes shcQuranVerseBackward{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhEditorialFit .shcQuranLanding .shcQuranReadingBody{animation:none!important;transition:none!important}
+}
+
+/* Keep the bilingual viewport independent of the two fixed control rows. */
+.smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="landing"] .shcQuranLanding:has(.hhChapter){
+ display:block!important;box-sizing:border-box;padding:0 8px!important;overflow:hidden!important;
+}
+.hhChapter{width:100%;color:#121b21;text-align:center;line-height:1.3;container-type:size}
+.hhChapter [role=region]{scrollbar-width:thin}
+.hhChapter article [lang=ar]{font-family:var(--font-amiri,"Amiri"),"Noto Naskh Arabic",serif}
+.hhChapter :is(button,a){-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.hhChapter :is(button,a):focus-visible,.hhReaderDock :focus-visible{outline:2px solid #5866d0;outline-offset:-2px}
+.hhChapter button:disabled{opacity:.5;cursor:default}
+.hhChapter>div[role=alert],.hhChapter>div[role=status]{margin:auto;overflow:auto;font-size:14px}
+.hhChapter>small{line-height:1.18;padding-top:4px;border-top:1px solid #8899ae40}
+@container (max-height:240px){
+ .hhChapter header{position:absolute;top:0;right:0;z-index:1;background:#fffffff5;border-radius:0 0 0 12px}
+ .hhChapter header>span{display:none}
+ .hhChapter article{padding-inline:20px}
+}
+.hhPanes .shcRestoredCommandDock .hhReaderDock{display:flex!important;flex-direction:column;align-items:center;gap:8px;overflow:auto!important;max-height:100%;box-sizing:border-box;pointer-events:auto!important}
+.hhReaderDock .shcQuranPlayer{display:flex;justify-content:center;flex-wrap:wrap;align-items:center;gap:5px;max-width:100%}
+.hhReaderDock :is(button,a,select){min-width:40px;min-height:42px;background:transparent;color:inherit;border:1px solid #8899ae4d;border-radius:11px;cursor:pointer;font:inherit;display:inline-flex;justify-content:center;align-items:center;text-decoration:none}
+.hhReaderDock label,.hhReaderDock .shcQuranPlayer>span{font:500 12px/1.2 system-ui}
+.hhReaderDock button:disabled{opacity:.44;cursor:default}
+.hhReaderDock .hhExplain{font-size:14px;padding:0 14px}
+
+/* Keep controls outside the scrolling text so gestures cannot trigger playback. */
+.hhChapter .hhClosePresentation,
+.hhChapter .hhLanguagePlay,.hhReaderDock .hhLanguagePlay,.hhReaderDock .hhReturnPresentation{
+ display:inline-flex;align-items:center;justify-content:center;flex-direction:column;
+ background:transparent;border:0;color:#204942;min-width:48px;min-height:44px;
+ padding:3px 6px;cursor:pointer;flex-shrink:0;gap:1px;
+ font:550 12px/1.22 system-ui,sans-serif;letter-spacing:normal;touch-action:manipulation;
+}
+.hhChapter .hhClosePresentation{border-radius:50%;min-width:44px}
+.hhLanguagePlay svg:nth-child(2){opacity:.65}
+.hhReaderDock .hhReturnPresentation{gap:4px;font-size:13px;min-height:52px}
+.hhReaderDock .hhVerseExplanation{
+ max-width:46ch;text-align:left;white-space:normal;line-height:1.5;font-size:15px;
+ padding:4px 10px 6px;overflow-wrap:anywhere;min-height:66px;
+ overflow-y:auto;overscroll-behavior-y:contain;touch-action:pan-y;
+}
+.hhVerseExplanation strong{font:600 12px/1.4 system-ui,sans-serif}
+.hhReaderDock .hhVerseExplanation p{margin:4px 0;font:400 15px/1.45 system-ui,sans-serif;white-space:normal}
+.hhReaderDock>.shcQuranPlayer,.hhReaderDock>.hhExplain{flex-shrink:0}
+.hhReaderDock .hhExplain{min-height:44px;border-radius:22px;padding-inline:18px}
+.hhReaderDock .shcQuranPlayer{column-gap:3px}
+.hhReaderDock .shcQuranPlayer :is(button,a,select){min-height:44px}
+.hhReaderDock .shcQuranPlayer button:not(.hhLanguagePlay){font-size:21px;border:0}
+.hhReaderDock .shcQuranPlayer a{border:0}
+.hhReaderDock .shcQuranPlayer label{display:flex;gap:4px;align-items:center}
+.hhPanes[data-night=true] .hhReaderDock :is(.hhLanguagePlay,.hhReturnPresentation){color:inherit}
+@media (max-width:390px){
+ .hhReaderDock .shcQuranPlayer>span{display:none}
+ .hhReaderDock .shcQuranPlayer{column-gap:1px}
+}
+@media (hover:hover){
+ .hhChapter .hhClosePresentation:hover,.hhLanguagePlay:hover,.hhReturnPresentation:hover{background:color-mix(in srgb,currentColor 6%,transparent)}
+}

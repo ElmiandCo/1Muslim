@@ -1,0 +1,194 @@
+.hnOrbStage{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;isolation:isolate;background:#fff;width:100%;height:100%;min-height:240px}
+.hnOrbField{position:relative;width:min(100%,min(82vh,470px));aspect-ratio:1;display:grid;place-items:center;opacity:0;animation:hnOrbReveal .65s cubic-bezier(.17,.67,.24,1) .05s both;contain:layout paint}
+.hnOrbCanvas{position:relative;z-index:2;display:block;width:100%;height:100%;background:transparent}
+.hnOrbReactions{position:absolute;inset:0;z-index:1;pointer-events:none}
+.hnOrbReactions span{position:absolute;display:grid;place-items:center;left:calc(15% + var(--hn-emoji-index)*27%);top:calc(30% + var(--hn-emoji-index)*18%);font-size:clamp(30px,7.6vw,58px);filter:drop-shadow(0 6px 12px #56678d40);animation:hnEmojiPop 2.7s cubic-bezier(.2,.9,.26,1) calc(2.4s + var(--hn-emoji-index)*.35s) both}
+.hnOrbStage[data-speaking="true"] .hnOrbCanvas{filter:brightness(1.11)}
+.hnOrbStage[data-processing="true"] .hnOrbCanvas{filter:saturate(1.22)}
+@keyframes hnOrbReveal{from{opacity:0;transform:translate3d(0,24px,0) scale(.87);filter:blur(13px)}to{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}}
+@keyframes hnEmojiPop{0%{opacity:0;transform:translate3d(0,38px,0) scale(.2) rotate(-12deg)}20%{opacity:.9;transform:translate3d(0,-7px,0) scale(1.1)}45%{opacity:.85;transform:translate3d(0,-15px,0) scale(1)}85%{opacity:.8;transform:translate3d(0,-19px,0) scale(.95)}100%{opacity:0;transform:translate3d(0,-28px,0) scale(.75)}}
+@media(prefers-reduced-motion:reduce){.hnOrbField{animation:none;opacity:1}.hnOrbReactions span{animation:none;opacity:0}.hnOrbCanvas{filter:none!important}}
+
+
+/* The orb and its light particles share one transparent field. */
+.hnOrbField{perspective:780px;transform-style:preserve-3d}
+.hnOrbCanvas{filter:drop-shadow(0 4px calc(19px + var(--hn-sound,0)*27px) rgba(102,117,242,.21));transform:scale(calc(1 + var(--hn-sound,0)*.07));transition:filter .13s linear,transform .14s ease-out}
+.hnOrbField::before{content:"";position:absolute;inset:16%;z-index:0;border-radius:50%;background:radial-gradient(circle at 30% 25%,rgba(239,248,255,.85),rgba(101,135,255,.15) 35%,rgba(70,47,178,.04) 61%,transparent 76%);filter:blur(17px);transform:translateY(12px);pointer-events:none}
+@media(prefers-reduced-motion:reduce){.hnOrbCanvas{transition:none;transform:none!important}}
+
+
+/* The GPU can render thousands of truly 3D magnetic points; keep the
+   original 2D engine as the accessible low-power/WebGL-unavailable fallback. */
+.hnOrbWebGL{position:absolute;inset:0;z-index:2;display:block;width:100%;height:100%;opacity:0;pointer-events:none;transition:opacity .55s ease}
+.hnOrbCanvas{transition:opacity .45s ease}
+@media(prefers-reduced-motion:reduce){.hnOrbWebGL{display:none!important}.hnOrbCanvas{opacity:1!important;transition:none}}
+
+/* The presentation stage inherits the white page behind the clear canvas. */
+.hnOrbStage{
+ background:radial-gradient(ellipse 48% 53% at 50% 50%,
+  #f6faff 0%,#f8f9fc 43%,#fff 91%);
+}
+.hnOrbField::before{
+ inset:17%;
+ background:conic-gradient(from 50deg at 50% 50%,
+  rgba(105,234,243,.24),rgba(236,145,240,.19),
+  rgba(117,158,248,.18),rgba(243,173,233,.19),
+  rgba(105,234,243,.24));
+ filter:blur(35px);
+ opacity:.65;
+ transform:none;
+ border-radius:50%;
+}
+.hnOrbCanvas{
+ filter:blur(1.5px) saturate(1.03);
+ transform:scale(calc(1 + var(--hn-sound,0)*.055));
+ transition:opacity .45s ease,transform .13s ease;
+}
+.hnOrbWebGL{
+ filter:blur(2.3px) saturate(1.08) drop-shadow(0 5px 12px rgba(169,192,243,.15));
+ transform:scale(calc(1 + var(--hn-sound,0)*.038));
+ transition:opacity .6s ease,transform .15s ease;
+}
+.hnOrbStage[data-processing="true"] .hnOrbCanvas{
+ filter:blur(1.2px) saturate(1.09);
+}
+.hnOrbStage[data-speaking="true"] .hnOrbCanvas{
+ filter:blur(1.3px) saturate(1.08);
+}
+@media(prefers-reduced-motion:reduce){
+ .hnOrbCanvas{transform:none!important;filter:blur(1px) saturate(1.03)!important;}
+ .hnOrbWebGL{display:none!important}
+}
+
+
+/* Functional speech motion: a breathing halo enters when actual recognized
+   words arrive, then releases after the final word. HudHud uses the already
+   measured TTS output energy; neither mode requests microphone permission. */
+.hnOrbStage{background:transparent!important;}
+.hnOrbField{isolation:isolate}
+.hnOrbVoiceRings{position:absolute;inset:5%;z-index:1;pointer-events:none;isolation:isolate}
+.hnOrbVoiceRings i{position:absolute;display:block;inset:5%;border-radius:50%;opacity:0;
+ background:conic-gradient(from 75deg,rgba(90,213,245,.18),rgba(129,106,244,.48),
+ rgba(232,131,236,.38),rgba(106,233,244,.25),rgba(90,213,245,.18));
+ -webkit-mask-image:radial-gradient(circle,transparent 55%,#000 65%,transparent 82%);
+ mask-image:radial-gradient(circle,transparent 55%,#000 65%,transparent 82%);
+ filter:blur(9px);transition:opacity .42s cubic-bezier(.23,.65,.32,1);
+ will-change:transform,opacity}
+.hnOrbVoiceRings i:nth-child(2){inset:2%;animation-delay:-.26s!important}
+.hnOrbVoiceRings i:nth-child(3){inset:-1%;animation-delay:-.5s!important}
+.hnOrbStage[data-voice-mode="user"] .hnOrbVoiceRings i{
+ opacity:calc(var(--hn-user,0)*.68);
+ background:conic-gradient(from 70deg,rgba(113,140,250,.23),rgba(136,84,243,.58),
+ rgba(238,151,246,.47),rgba(80,191,251,.45),rgba(113,140,250,.23));
+ animation:hnUserWave 1.15s cubic-bezier(.38,.12,.64,.95) infinite alternate}
+.hnOrbStage[data-voice-mode="hudhud"] .hnOrbVoiceRings i{
+ opacity:calc(var(--hn-hudhud,0)*.68);
+ background:conic-gradient(from 130deg,rgba(63,216,250,.3),rgba(66,215,236,.6),
+ rgba(252,153,220,.47),rgba(105,177,244,.5),rgba(63,216,250,.3));
+ animation:hnHudWave .93s cubic-bezier(.3,.08,.66,.94) infinite alternate}
+.hnOrbStage[data-voice-mode="processing"] .hnOrbVoiceRings i{
+ opacity:calc(var(--hn-processing,0)*.26);
+ animation:hnThinkingWave 2.2s ease-in-out infinite alternate}
+@keyframes hnUserWave{
+ from{transform:translate3d(0,7px,0) scaleX(.89) scaleY(1.07) rotate(-5deg);filter:blur(11px)}
+ to{transform:translate3d(0,-10px,0) scaleX(1.07) scaleY(.91) rotate(5deg);filter:blur(6px)}
+}
+@keyframes hnHudWave{
+ from{transform:translate3d(0,2px,0) scale(.91) rotate(-7deg);filter:blur(9px)}
+ to{transform:translate3d(0,-2px,0) scale(1.11) rotate(7deg);filter:blur(6px)}
+}
+@keyframes hnThinkingWave{
+ from{transform:scale(.94) rotate(-5deg);filter:blur(13px)}
+ to{transform:scale(1.03) rotate(5deg);filter:blur(9px)}
+}
+/* Keep the filaments sharp enough to read on an actual phone. */
+.hnOrbWebGL{filter:blur(.7px) saturate(1.2) drop-shadow(0 7px 16px rgba(169,192,243,.16))!important;
+ transform:scale(calc(1 + var(--hn-hudhud,0)*.07 + var(--hn-user,0)*.015))!important;
+ transition:opacity .6s ease,transform .11s ease-out!important}
+.hnOrbCanvas{filter:blur(.7px) saturate(1.14)!important;
+ transform:scale(calc(1 + var(--hn-hudhud,0)*.07 + var(--hn-user,0)*.016))!important;
+ transition:opacity .45s ease,transform .11s ease-out!important}
+.hnOrbStage[data-voice-mode="processing"] .hnOrbField::before{opacity:.92}
+@media(prefers-reduced-motion:reduce){
+ .hnOrbVoiceRings{display:none!important}
+ .hnOrbWebGL{display:none!important}
+ .hnOrbCanvas{filter:none!important;transform:none!important}
+}
+
+
+/* Permanent orb contract: there is no bird image, bird transition, idle
+   transform or timed change of subject. Speech energy deforms the same pearl. */
+.hnOrbStage[data-voice-mode="user"] .hnOrbVoiceRings i{
+ opacity:calc(var(--hn-user,0)*.95)!important;
+ animation-duration:.68s!important;
+}
+.hnOrbStage[data-voice-mode="hudhud"] .hnOrbVoiceRings i{
+ opacity:calc(var(--hn-hudhud,0)*.92)!important;
+ animation-duration:.72s!important;
+}
+.hnOrbStage[data-voice-mode="user"] .hnOrbWebGL,
+.hnOrbStage[data-voice-mode="user"] .hnOrbCanvas{
+ filter:blur(.55px) saturate(1.24) brightness(1.07)!important;
+}
+.hnOrbStage[data-voice-mode="hudhud"] .hnOrbWebGL,
+.hnOrbStage[data-voice-mode="hudhud"] .hnOrbCanvas{
+ filter:blur(.5px) saturate(1.20) brightness(1.09)!important;
+}
+@keyframes hnUserWave{
+ from{transform:translate3d(0,7px,0) scaleX(.81) scaleY(1.17) rotate(-7deg);filter:blur(11px)}
+ to{transform:translate3d(0,-13px,0) scaleX(1.19) scaleY(.84) rotate(7deg);filter:blur(5px)}
+}
+@keyframes hnHudWave{
+ from{transform:translate3d(0,3px,0) scale(.83) rotate(-8deg);filter:blur(10px)}
+ to{transform:translate3d(0,-4px,0) scale(1.18) rotate(8deg);filter:blur(5px)}
+}
+@media(prefers-reduced-motion:reduce){
+ .hnOrbStage[data-voice-mode] .hnOrbCanvas{filter:none!important;transform:none!important}
+ .hnOrbVoiceRings{display:none!important}
+}
+
+
+/* Transparent liquid-glass orb: remove the blurred pseudo-panel completely.
+   The clipped conic halo was painting a faint square behind the orb on iOS. */
+.hnOrbField::before{content:none!important;display:none!important;background:none!important;filter:none!important}
+.hnOrbStage{background:transparent!important;}
+.hnOrbWebGL,.hnOrbCanvas{background:transparent!important;}
+.hnOrbStage[role="button"]{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.shcNanoIdleLayer[data-mic-bounce="true"] .hnOrbStage{animation:hnOrbTapBounce .5s cubic-bezier(.2,.85,.25,1)}
+@keyframes hnOrbTapBounce{0%{transform:scale(1)}28%{transform:scale(1.045, .965)}55%{transform:scale(.985,1.025)}78%{transform:scale(1.012,.995)}100%{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.shcNanoIdleLayer[data-mic-bounce="true"] .hnOrbStage{animation:none}}
+
+/* Landscape presenter: preserve the pearl, expand its acoustic field. */
+.hnOrbStage{min-height:0}
+.hnOrbField{width:100%;height:100%;min-height:0;aspect-ratio:auto;grid-template:minmax(0,1fr)/minmax(0,1fr)}
+.hnOrbCanvas,.hnOrbWebGL{transform:none!important}
+.hnOrbWebGL,.hnOrbCanvas{filter:drop-shadow(0 6px 15px rgba(99,77,194,.25))!important}
+.hnOrbStage[data-voice-mode="user"] .hnOrbWebGL,
+.hnOrbStage[data-voice-mode="user"] .hnOrbCanvas,
+.hnOrbStage[data-voice-mode="hudhud"] .hnOrbWebGL,
+.hnOrbStage[data-voice-mode="hudhud"] .hnOrbCanvas{filter:drop-shadow(0 7px 21px rgba(92,105,233,.4))!important}
+.hnOrbStage[data-voice-mode="user"] .hnOrbVoiceRings i,
+.hnOrbStage[data-voice-mode="hudhud"] .hnOrbVoiceRings i{animation-duration:2.4s!important;opacity:calc((var(--hn-user,0) + var(--hn-hudhud,0))*.48)!important}
+@keyframes hnUserWave{from{transform:scale(.97)}to{transform:scale(1.035)}}
+@keyframes hnHudWave{from{transform:scale(.96)}to{transform:scale(1.045)}}
+.hnOrbSideParticles{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);opacity:calc(var(--hn-hudhud,0)*.85);transition:opacity .35s ease}
+.hnOrbSideParticles i{position:absolute;left:50%;top:var(--particle-y);width:4px;height:4px;border-radius:50%;background:#8a9cf5;box-shadow:0 0 8px #9e83ef;animation:hnSideDrift 2.8s linear infinite;animation-delay:var(--particle-delay)}
+@keyframes hnSideDrift{0%{transform:translateX(0) scale(.5);opacity:0}20%{opacity:.8}100%{transform:translateX(var(--particle-travel)) scale(.25);opacity:0}}
+@media(prefers-reduced-motion:reduce){.hnOrbSideParticles{display:none}.hnOrbCanvas{filter:none!important}}
+
+/* Previewed wide spectral presence: the pearl stays spherical while light
+   spreads across the landscape canvas. Everything remains transparent. */
+.hnOrbHorizon{position:absolute;inset:0;width:100%;height:100%;z-index:0;
+ pointer-events:none;opacity:.64;filter:drop-shadow(0 0 9px rgba(113,124,245,.34));
+ mask-image:linear-gradient(90deg,transparent,#000 17%,#000 83%,transparent);
+ transition:opacity 200ms ease,transform 200ms ease}
+.hnOrbStage[data-voice-mode="user"] .hnOrbHorizon,
+.hnOrbStage[data-voice-mode="hudhud"] .hnOrbHorizon{
+ opacity:calc(.64 + (var(--hn-user,0) + var(--hn-hudhud,0))*.27);
+ transform:scaleY(calc(1 + (var(--hn-user,0) + var(--hn-hudhud,0))*.17))}
+.hnOrbField{z-index:1}
+.shcNanoIdleLayer[data-orb-only="false"] .hnOrbHorizon{opacity:0}
+.hnOrbVoiceRings i{transition:opacity 200ms ease}
+.hnOrbSideParticles{transition:opacity 200ms ease}
+@media(prefers-reduced-motion:reduce){.hnOrbHorizon{transition:none;transform:none!important;filter:none}}
+@media(forced-colors:active){.hnOrbHorizon{display:none}}

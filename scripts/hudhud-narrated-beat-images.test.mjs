@@ -63,8 +63,8 @@ test("Search Home holds each storyboard scene image and never reverts to its idl
  assert.match(card,/scenePhotos\[sceneIndex\]/);
  assert.match(card,/selectHudHudNarratedPhoto\(sourceImages,beat,question,used\)/);
  assert.match(card,/const basePhotoUrl=displayedPreview\?/);
- assert.match(card,/setPromotedPhoto\(\{sceneIndex,photo:/);
- assert.match(card,/promotedPhoto\?\.sceneIndex===sceneIndex/);
+ assert.match(card,/setPromotedPhoto\(\{frameKey,photo:/);
+ assert.match(card,/promotedPhoto\?\.frameKey===frameKey&&sourceImages\.some/);
  assert.match(card,/hasSceneBeats=scenes\.filter\(item=>item\.kind==="passage"\)\.length>1/);
  assert.match(subj,/hudHudRocketBeatPhotoTopics\(question,answer\)/);
  assert.doesNotMatch(card,/provided\|\|selectHudHudScenePhoto/);

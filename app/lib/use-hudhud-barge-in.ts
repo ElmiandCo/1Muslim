@@ -1,13 +1,20 @@
 "use client";
+import {correctWakeWord,wakeConfidence} from "../lib/hudhud-living-query";
+import {hudHudLatestVoiceIntent as finalIntent} from "../lib/hudhud-smart-speech.mjs";
+import {echoSegments} from "./hudhud-playback-echo";
 import {useEffect,useRef,useState} from "react";
 import {normalizeSpokenHudHudQuestion} from "./hudhud-speech";
 import {hudHudQuietInterrupt,hudHudVoiceSlideStep} from "./hudhud-voice-turn";
+import {hudHudRecognitionLang} from "./hudhud-language-preference";
+import {fusionIntent} from "./hudhud-fusion";
+import {hudHudMeaningfulInterim} from "./hudhud-listening-yield";
 import {hudHudChoiceReply} from "./hudhud-offered-followup.mjs";
 
-type Result={isFinal:boolean;0:{transcript:string}};
+type Result={isFinal:boolean;0:{transcript:string;confidence?:number}};
 type RecognitionEvent={results:ArrayLike<Result>};
 type Recognizer={
  lang:string;interimResults:boolean;continuous:boolean;
+ onstart:(()=>void)|null;
  onresult:((event:RecognitionEvent)=>void)|null;
  onerror:((event:{error:string})=>void)|null;
  onend:(()=>void)|null;
@@ -21,6 +28,10 @@ const tidy=(text:string)=>text.toLocaleLowerCase().replace(/[^\p{L}\p{N}\s]/gu,"
 export function hudHudSoundsLikeOwnVoice(heard:string,spoken:string):boolean{
  const actual=tidy(heard),output=tidy(spoken);
  if(!actual||!output)return false;
+ // Cloud/native TTS may leak a tiny "Uh-huh" back into Web Speech.
+ // Suppress it ONLY when it is the EXACT current assistant cue, not when
+ // the person gives an unrelated short reply of their own.
+ if(actual===output&&/^(?:uh huh|mm hmm|mmm|oh|okay)$/.test(actual))return true;
  if(output.includes(actual)&&actual.length>=7)return true;
  const h=new Set(actual.split(" ").filter(w=>w.length>2));
  const s=new Set(output.split(" ").filter(w=>w.length>2));
@@ -35,7 +46,7 @@ export function hudHudValidBargeIn(heard:string,spoken:string,acceptShortReply=f
  if(hudHudSoundsLikeOwnVoice(text,spoken))return false;
  // Only a genuine, current HudHud offer authorizes a one-word reply mid-TTS.
  if(acceptShortReply&&hudHudChoiceReply(text))return true;
- if(hudHudQuietInterrupt(text)||hudHudVoiceSlideStep(text)!==null)return true;
+ if(fusionIntent(text)||hudHudQuietInterrupt(text)||hudHudVoiceSlideStep(text)!==null)return true;
  const words=text.match(/\S+/gu)?.length||0;
  if(commands.test(text))return words>=1;
  return words>=4&&text.length>=18;
@@ -47,14 +58,17 @@ export function hudHudValidBargeIn(heard:string,spoken:string,acceptShortReply=f
  * Only transcript, not raw audio, is retained briefly in memory. The existing
  * microphone permission and off switch ALWAYS control enabled.
  */
-export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,acceptShortReply=false}:{
- enabled:boolean;spokenText:string;acceptShortReply?:boolean;onUtterance:(text:string)=>void;
- onInterim?:(text:string)=>void;
+export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,onCamera,rawTranscript,acceptShortReply=false,isConversation}:{
+ enabled:boolean;spokenText:string;isConversation?:(text:string)=>boolean;acceptShortReply?:boolean;onUtterance:(text:string)=>void;
+ rawTranscript?:{current:string};
+ onInterim?:(text:string)=>void;onCamera?:(text:string)=>boolean;
 }):boolean{
+ const camera=useRef(onCamera);camera.current=onCamera;
  const callback=useRef(onUtterance);callback.current=onUtterance;
  const partialCallback=useRef(onInterim);partialCallback.current=onInterim;
  const output=useRef(spokenText);output.current=spokenText;
  // No recorder restart when a spoken offer is created/consumed.
+ const contextual=useRef(isConversation);contextual.current=isConversation;
  const shortReply=useRef(acceptShortReply);shortReply.current=acceptShortReply;
  const [active,setActive]=useState(false);
  useEffect(()=>{
@@ -71,7 +85,8 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,accep
   const deliver=()=>{
    if(closed||finished)return;
    const text=normalizeSpokenHudHudQuestion(heard.trim()).slice(0,1300);
-   if(!hudHudValidBargeIn(text,output.current,shortReply.current))return;
+   if(!hudHudValidBargeIn(text,output.current,shortReply.current)&&
+      (!contextual.current?.(text)||hudHudSoundsLikeOwnVoice(text,output.current)))return;
    finished=true;setActive(false);cleanTimers();
    const previous=rec;rec=null;
    if(previous){previous.onresult=null;previous.onerror=null;previous.onend=null;try{previous.abort()}catch{}}
@@ -81,19 +96,36 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,accep
    if(closed||finished||document.hidden)return;
    try{
     const next=new Voice();rec=next;heard="";
-    next.lang="en-US";next.interimResults=true;next.continuous=true;
+    next.lang=hudHudRecognitionLang();next.interimResults=true;next.continuous=true;
+    const isEcho=echoSegments();
+    let consumed=0;
+    next.onstart=()=>{if(!closed&&!finished&&rec===next)setActive(true)};
     next.onresult=event=>{
      if(closed||finished||rec!==next)return;
-     let phrase="",gotFinal=false;
-     for(let i=0;i<event.results.length;i++){
+     const segments:{text:string;confidence?:number}[]=[];
+     let phrase="",gotFinal=event.results.length>0;
+     for(let i=consumed;i<event.results.length;i++){
+      if(isEcho(i,event.results[i][0]?.transcript||"",event.results[i].isFinal))continue;
+      segments.push({text:event.results[i][0].transcript,confidence:event.results[i][0].confidence});
       phrase+=(event.results[i][0]?.transcript||"")+" ";
-      gotFinal=gotFinal||event.results[i].isFinal;
+      gotFinal=gotFinal&&event.results[i].isFinal;
      }
-     if(!phrase.trim())return;
-     heard=normalizeSpokenHudHudQuestion(phrase.trim()).slice(0,1300);
+     if(!phrase.trim()){heard="";if(silence)clearTimeout(silence);return}
+     const raw=phrase.trim();
+     heard=normalizeSpokenHudHudQuestion(finalIntent(correctWakeWord(raw,wakeConfidence(segments,raw)))).slice(0,1300);
+     if(hudHudSoundsLikeOwnVoice(raw,output.current)||hudHudSoundsLikeOwnVoice(heard,output.current)){
+      if(gotFinal)consumed=event.results.length;
+      heard="";if(silence)clearTimeout(silence);return;
+     }
+     if(rawTranscript)rawTranscript.current=raw.slice(0,1300);
+     // A completed local camera instruction keeps the same consented
+     // recognition session and playback clock for the next command.
+     if(gotFinal&&!hudHudSoundsLikeOwnVoice(heard,output.current)&&camera.current?.(heard)){
+      consumed=event.results.length;heard="";cleanTimers();return;
+     }
      attempts=0;restarts=0; // Real words mean the current audio session recovered.
      // Show what was really heard immediately; never wait until after TTS.
-     if(!hudHudSoundsLikeOwnVoice(heard,output.current))partialCallback.current?.(heard);
+     if(hudHudMeaningfulInterim(heard)&&!hudHudSoundsLikeOwnVoice(heard,output.current))partialCallback.current?.(heard);
      if(silence)clearTimeout(silence);
      // Longer gap for an unfinished conjunction keeps a continuing question
      // intact instead of chopping it after "and", "but" or "because".
@@ -102,12 +134,13 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,accep
      // no long acknowledgment or 900ms silence penalty. An unambiguous
      // "go back"/"next slide" also moves without opening an AI turn.
      if(hudHudQuietInterrupt(heard)||(gotFinal&&hudHudVoiceSlideStep(heard)!==null)){deliver();return}
+     if(!gotFinal||incomplete){heard="";return}
      silence=setTimeout(deliver,incomplete?1450:gotFinal?900:1120);
      if(heard.length>=1250)deliver();
     };
     next.onerror=event=>{
      if(closed||rec!==next)return;
-     rec=null;
+     rec=null;setActive(false);
      if(event.error==="not-allowed"||event.error==="service-not-allowed"||event.error==="audio-capture"){closed=true;setActive(false);return}
      // Safari may briefly close SpeechRecognition while audio is playing.
      // A recoverable no-speech end must NOT permanently drop the user's
@@ -120,14 +153,14 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,accep
     };
     next.onend=()=>{
      if(closed||rec!==next)return;
-     rec=null;
-     if(heard&&hudHudValidBargeIn(heard,output.current,shortReply.current)){deliver();return}
+     rec=null;setActive(false);
+     if(heard){deliver();if(finished)return}
      // Browsers frequently end an otherwise healthy microphone recognition
      // chunk. Restart ONLY while the explicit session remains enabled and
      // visible; hard permission failures still close it immediately.
      if(!finished)retry=setTimeout(start,restartDelay());
     };
-    next.start();setActive(true);
+    next.start();
    }catch{setActive(false);closed=true}
   };
   start();
@@ -139,5 +172,5 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,accep
    if(rec){rec.onresult=null;rec.onerror=null;rec.onend=null;try{rec.abort()}catch{}}
   };
  },[enabled]);
- return active;
+ return enabled&&active;
 }

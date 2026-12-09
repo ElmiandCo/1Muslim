@@ -104,3 +104,29 @@ test("tapping displayed avatar opens existing global settings directly on Avatar
  assert.match(css,/\.hudStoryAvatarInitials/);
  assert.match(css,/\.hudStoryAvatarInitials\[hidden\]\{display:none!important\}/);
 });
+
+test("real Search, Analytics and HudHud destinations execute as fixed page actions for guests and members",()=>{
+ const routes=[
+  ["HudHud, open Analytics",{kind:"navigate",href:"/analytics"}],
+  ["Can you show me the Analytics page?",{kind:"navigate",href:"/analytics"}],
+  ["Please take me to the HudHud Command Center",{kind:"navigate",href:"/hudhud"}],
+  ["I want you to open the home screen",{kind:"navigate",href:"/search"}],
+  ["Show me Search",{kind:"navigate",href:"/search"}]
+ ];
+ for(const [question,action] of routes)assert.deepEqual(parseHudHudLocalAction(question),action,question);
+ for(const question of ["What is analytics?","Should I open Analytics?","Don't go to Analytics",
+  "Open https://untrusted.example", "Open admin","How do I open analytics?"]){
+  assert.equal(parseHudHudLocalAction(question),null,question);
+ }
+ const guest=read("app/search/SearchGuestHudHudHome.tsx");
+ assert.match(guest,/const localAction=parseHudHudLocalAction\(q\)/);
+ assert.match(guest,/router\.push\(localAction\.href\)/);
+ const member=read("app/search/SearchMemberHome.tsx");
+ assert.match(member,/router\.push\(action\.href\)/);
+});
+test("explicit study destinations leave verse requests to the verified reader",()=>{
+ for(const [name,href] of [["practice","/quran-practice"],["recitations","/quran-recitals"],["library","/quran-library"],["studio","/quran-studio"]])
+  assert.deepEqual(parseHudHudLocalAction("Please open Qur’an "+name),{kind:"navigate",href});
+ for(const q of ["Open Quran 2:228","Open Quran Journey","What is Quran practice?","Open Quran studio https://example.com"])
+  assert.equal(parseHudHudLocalAction(q),null);
+});

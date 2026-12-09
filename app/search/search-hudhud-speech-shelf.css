@@ -82,7 +82,7 @@
  pointer-events:auto!important;
 }
 /* Preserve alignment while giving every history message its full layout
- * box, including the blue "You" bubble highlighted in the screenshot. */
+ * box, including long messages with unbroken text. */
 .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf .shcSpeechHistoryEntry{
  display:flex!important;flex-direction:column!important;
  position:relative!important;inset:auto!important;
@@ -130,5 +130,323 @@
  }
  .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelfGripLine{
   background:CanvasText!important;
+ }
+}
+
+
+/* PREMIUM CHAT HISTORY & EXPRESSIONS
+   One neutral reading surface shared by guest and member Home. The named
+   layer takes precedence over legacy !important speech and composer rules. */
+@layer homePanes {
+ .shcSpeechShelf,.shcMessengerComposer{
+  --chat-paper:#fff;--chat-ink:#161616;--chat-subtle:#676767;
+  --chat-bubble:#000;--chat-reverse:#fff;--chat-stroke:#dedede;--chat-field:#f8f8f8;
+  --chat-font:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+ }
+ :is(.smhNight,.smhCinematicNight,[data-night=true]) :is(.shcRestoredCommandDock,.shcSpeechShelf,.shcMessengerComposer){
+  --chat-paper:#000;--chat-ink:#f5f5f5;--chat-subtle:#aeaeae;
+  --chat-bubble:#e9e9e9;--chat-reverse:#111;--chat-stroke:#383838;--chat-field:#222;
+  color-scheme:dark;
+ }
+ /* Keep the opaque drawer above the moving orb, its hit target and floating
+    captions. The closed drawer leaves the original flight layers untouched. */
+ .hhPanes>.shcRestoredCommandDock:has(.shcSpeechShelf:is([data-mode=half],[data-mode=full],[data-dragging=true])){
+  z-index:7!important;
+ }
+ /* A moving parent also moves every text baseline and touch target. Keep
+    the presentation animation outside the drawer's reading state. */
+ .shcVoiceFloat:has(.shcSpeechShelf:not([data-mode=hidden])){
+  animation:none!important;transform:none!important;
+ }
+ /* The Home theme owns the whole speech pane. The drawer only controls
+    geometry, so dragging or closing it never changes the reading surface. */
+ @media (forced-colors:none){
+  .hhPanes[data-night=true]>.shcRestoredCommandDock,
+  .hhPanes[data-night=true] .shcRestoredCommandDock .shcVoiceFloat{
+   background:var(--chat-paper)!important;color:var(--chat-ink)!important;
+   border-color:var(--chat-stroke)!important;
+  }
+  .hhPanes[data-night=true] .shcRestoredCommandDock :is(
+   .shcVoiceHeading,.shcSpeakerTurnStatus,.shcCommandCopy,.shcSpeechNow p,
+   .shcSpokenPhrase,.shcCinemaOutgoing,.shcSpokenLine,.shcMicTypewriterNotice,
+   .shcInlineSpeechLabel,.shcQuranTranslation,.shcQuranTranslationTitle,
+   .shcAccessGuideTop strong,.shcAccessGuidePrice,.shcFreeLimitUpgrade strong){
+   color:var(--chat-ink)!important;
+  }
+  .hhPanes[data-night=true] .shcRestoredCommandDock .shcNarrationControl{
+   background:var(--chat-field)!important;color:var(--chat-ink)!important;
+   border-color:var(--chat-stroke)!important;
+  }
+  .hhPanes[data-night=true] .shcRestoredCommandDock .shcFreeLimitUpgrade{
+   background:var(--chat-paper)!important;color:var(--chat-ink)!important;
+   border-color:#31594f;
+  }
+  .hhPanes[data-night=true] .shcRestoredCommandDock :is(.shcFreeLimitUpgrade small,.shcAccessGuide small){
+   color:#bdccc8!important;
+  }
+  .hhPanes[data-night=true] .shcRestoredCommandDock .shcCommandResizeHandle{
+   color:#95ddcb!important;
+  }
+  .hhPanes[data-night=true] .shcSpeechShelf .shcSpeechShelfGripLine{
+   background:var(--chat-subtle)!important;
+  }
+  /* WebKit paints dictated text with its own fill, even when color changes. */
+  .hhPanes[data-night=true] .shcRestoredCommandDock .shcEditorialWord{
+   color:var(--chat-ink)!important;-webkit-text-fill-color:currentColor!important;
+  }
+  .hhPanes[data-night=true] .shcRestoredCommandDock .shcEditorialWord[data-chroma=blue]{color:#91caff!important}
+  .hhPanes[data-night=true] .shcRestoredCommandDock .shcEditorialWord[data-chroma=violet]{color:#c8b5ff!important}
+ }
+ .shcVoiceFloat:has(.shcSpeechShelf:not([data-mode=hidden])) .shcCommandResizeHandle{
+  top:2px!important;bottom:auto!important;right:6px!important;
+  color:#707070!important;font-size:22px!important;
+ }
+ .shcSpeechShelf .shcSpeechShelfGrip:focus-visible{outline:none!important}
+ .shcSpeechShelf .shcSpeechShelfGrip:focus-visible .shcSpeechShelfGripLine{
+  outline:2px solid var(--chat-subtle);outline-offset:3px;
+ }
+ .shcSpeechShelf:not([data-mode=hidden]){
+  background:var(--chat-paper)!important;color:var(--chat-ink)!important;
+  border-top:1px solid var(--chat-stroke)!important;
+  box-shadow:0 -4px 16px rgb(0 0 0 / .04)!important;
+ }
+ .shcSpeechShelf .shcSpeechShelfGripLine{background:var(--chat-stroke)!important}
+ .shcSpeechShelf>.shcSpeechHistory{
+  /* Snapping to the start of a long final turn can strand its last lines
+     below the composer in WebKit. Keep vertical reading continuous. */
+  scroll-snap-type:none!important;
+  padding:6px 16px 18px!important;gap:24px!important;
+  background:transparent!important;border:0!important;
+ }
+ .shcSpeechShelf .shcSpeechHistoryEntry{
+  width:fit-content!important;gap:0!important;border:0!important;
+  box-shadow:none!important;font-family:var(--chat-font)!important;
+ }
+ .shcSpeechShelf .shcSpeechHistoryEntry[data-messenger-speaker="hudhud"]{
+  width:100%!important;max-width:100%!important;
+  padding:0!important;background:transparent!important;
+  color:var(--chat-ink)!important;border-radius:0!important;
+ }
+ .shcSpeechShelf .shcSpeechHistoryEntry[data-messenger-speaker="user"]{
+  max-width:min(80%,36rem)!important;padding:10px 16px!important;
+  color:var(--chat-reverse)!important;background:var(--chat-bubble)!important;
+  border-radius:22px!important;
+ }
+ .shcSpeechShelf .shcSpeechHistoryEntry p{
+  font:400 17px/1.48 var(--chat-font)!important;
+  letter-spacing:normal!important;text-align:start!important;
+  margin:0!important;padding:0!important;color:inherit!important;
+ }
+ /* Each focusable article retains its speaker and timestamp in its accessible
+    name. Show timing on deliberate inspection without repeating every heading. */
+ .shcSpeechShelf .shcSpeechHistoryHint,
+ .shcSpeechShelf .shcSpeechHistoryEntry .shcSpeechPause,
+ .shcSpeechShelf .shcSpeechHistoryEntry small{display:none!important}
+ .shcSpeechShelf .shcSpeechHistoryEntry:focus :is(small,.shcSpeechPause){
+  display:block!important;font:400 12px/1.5 var(--chat-font)!important;
+  color:inherit!important;opacity:.76!important;letter-spacing:normal!important;
+  border:0!important;padding:0 0 3px!important;
+ }
+ .shcSpeechShelf>.shcMessengerComposer,.shcMessengerComposer{
+  background:var(--chat-paper)!important;color:var(--chat-ink)!important;
+  border:0!important;box-shadow:none!important;padding:6px 10px 10px!important;
+  margin-top:auto!important;max-height:calc(100% - 32px);overflow-y:auto;
+  overscroll-behavior:contain;
+ }
+ .shcMessengerComposer .shcMessengerInputRow{
+  display:flex;align-items:center;gap:2px!important;
+  padding:4px 5px;border-radius:26px;
+  background:var(--chat-field);border:1px solid var(--chat-stroke);
+  box-shadow:0 2px 8px rgb(0 0 0 / .035);
+ }
+ .shcMessengerComposer .shcMessengerInput{
+  font:400 16px/1.4 var(--chat-font)!important;letter-spacing:normal;
+  background:transparent!important;color:var(--chat-ink)!important;
+  border:0!important;box-shadow:none!important;border-radius:0!important;
+  resize:none!important;field-sizing:content;min-width:0;min-height:38px;
+  padding:8px 4px!important;max-height:80px;
+ }
+ .shcMessengerInput::placeholder{color:var(--chat-subtle)!important;opacity:1}
+ .shcMessengerComposer :is(.shcMessengerIcon,.shcMessengerSend,.shcMessengerAction),
+ .shcMessengerReactionChoices button{
+  display:inline-flex;align-items:center;justify-content:center;
+  border:0!important;box-shadow:none!important;background:transparent!important;
+  color:var(--chat-ink)!important;min-width:36px!important;min-height:36px!important;
+  width:36px!important;height:36px!important;padding:0!important;flex:none;
+  touch-action:manipulation;
+ }
+ .shcMessengerComposer .shcMessengerSend,.shcMessengerIcon[aria-pressed=true]{
+  background:var(--chat-bubble)!important;color:var(--chat-reverse)!important;
+ }
+ .shcMessengerSend:disabled{opacity:.34!important}
+ .shcToolsToggle[aria-expanded=true] svg{transform:rotate(45deg)}
+ .shcMessengerComposer .shcMessengerReactions[hidden]{display:none!important}
+ .shcMessengerComposer .shcMessengerReactions:not([hidden]){
+  display:flex!important;flex-wrap:wrap!important;justify-content:space-around!important;
+  gap:3px!important;padding:4px 0 0!important;margin:0!important;
+ }
+ .shcMessengerComposer :is(.shcMessengerReactionChoices,.shcMessengerActionChoices){
+  display:flex;align-items:center;justify-content:center;gap:4px!important;
+  flex-wrap:wrap!important;min-width:0!important;max-width:100%;
+ }
+ .shcMessengerReactionChoices button{font-size:21px!important}
+ .shcMessengerComposer .shcMessengerActionChoices .shcMessengerAction{
+  width:auto!important;padding:0 8px!important;
+  font:400 14px/1.35 var(--chat-font)!important;
+ }
+ .shcMessengerComposer .shcMessengerImageAttachment{
+  background:var(--chat-field)!important;color:var(--chat-ink)!important;
+ }
+ .shcMessengerImageAttachment button{color:inherit!important}
+ .shcMessengerAttachmentNotice{color:var(--chat-subtle)!important}
+ .shcSpeechShelf :is(button,a,textarea,.shcSpeechHistoryEntry):focus-visible,
+ .shcMessengerReactionChoices button:focus-visible{
+  outline:2px solid currentColor!important;outline-offset:-2px!important;
+ }
+ .shcSpeechShelf .shcSpeechHistoryEntry[data-messenger-speaker=hudhud]:focus-visible{outline-offset:3px!important}
+ @media(max-width:390px){
+  .shcSpeechShelf>.shcSpeechHistory{padding-inline:12px!important;gap:20px!important}
+  .shcSpeechShelf .shcSpeechHistoryEntry p{font-size:16px!important}
+  .shcSpeechShelf .shcSpeechHistoryEntry[data-messenger-speaker=user]{max-width:85%!important}
+  .shcSpeechShelf>.shcMessengerComposer{padding-inline:5px!important}
+ }
+ @media(prefers-reduced-motion:no-preference){
+  .shcToolsToggle svg{transition:transform .18s ease}
+  .shcMessengerReactionChoices button:active{transform:scale(.94)}
+ }
+ @media(forced-colors:active){
+  .shcSpeechShelf .shcSpeechHistoryEntry[data-messenger-speaker=user],
+  .shcMessengerComposer .shcMessengerInputRow,.shcMessengerComposer .shcMessengerSend{
+   border:1px solid CanvasText!important;
+  }
+ }
+}
+
+/* Owner Dec 5: speech goes to the ORIGINAL upper cinematic canvas immediately.
+ * The existing history and message composer stay under ONE collapsed swipe tab.
+ * Nothing here touches the hero, prices, presentation typography, or ASR engine. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf{
+ --shc-shelf-half-height:clamp(232px,54%,340px);
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf[data-mode="hidden"]{
+ height:28px!important;
+ background:transparent!important;
+ border-radius:18px 18px 0 0!important;
+}
+/* A tiny, discoverable tab remains; the drawer never expands itself on speech. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf[data-mode="hidden"] .shcSpeechShelfGripLine{
+ opacity:.8!important;
+ width:45px;height:4px;
+ background:rgba(95,137,149,.43);
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf>.shcMessengerComposer{
+ position:relative!important;
+ display:block!important;
+ flex:0 0 auto!important;
+ width:100%!important;
+ min-width:0!important;
+ max-width:100%!important;
+ box-sizing:border-box!important;
+ margin:0!important;
+ padding:10px 8px 12px!important;
+ background:rgba(255,255,255,.99)!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf[data-mode="hidden"]>.shcMessengerComposer{
+ display:none!important; /* Hidden from sight, pointer and keyboard. */
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf[data-mode="hidden"]>.shcSpeechHistory{
+ display:none!important;
+}
+@media(max-width:650px){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"] .shcSpeechShelf{
+  --shc-shelf-half-height:clamp(215px,55%,295px);
+ }
+}
+/* On the first recognized syllable, the USER takes the upper speech stage.
+ * The narrator has no duplicate transcript and the lower chat stays shut. */
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechNow[data-active-speaker="user"]>.shcInlineSpeech.shcUserTopSpeech[data-intent-canvas="false"]{
+ display:flex!important;flex-direction:column!important;
+ align-items:center!important;justify-content:center!important;
+ position:relative!important;inset:auto!important;
+ flex:1 1 auto!important;
+ box-sizing:border-box!important;
+ width:100%!important;max-width:100%!important;
+ min-height:150px!important;max-height:100%!important;
+ padding:12px 8px!important;margin:0!important;
+ overflow:hidden!important;isolation:isolate!important;
+ opacity:1!important;transform:none!important;
+ border:0!important;background:transparent!important;
+ pointer-events:none!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechNow[data-active-speaker="user"]>.shcUserTopSpeech[data-intent-canvas="false"]>.shcInlineSpeechLabel{
+ display:none!important; /* "You" already appears in the permanent heading. */
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechNow[data-active-speaker="user"]>.shcUserTopSpeech[data-intent-canvas="false"]>p{
+ display:flex!important;flex-wrap:wrap!important;
+ align-items:center!important;align-content:center!important;justify-content:center!important;
+ box-sizing:border-box!important;
+ width:100%!important;min-width:0!important;
+ min-height:130px!important;max-height:100%!important;
+ gap:.12em .24em!important;
+ margin:0!important;padding:5px 2px!important;
+ color:#181c1b!important;
+ text-align:center!important;line-height:1.21!important;
+ white-space:normal!important;overflow-wrap:anywhere!important;
+}
+.smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+ .shcSpeechNow[data-active-speaker="user"]>.shcUserTopSpeech[data-intent-canvas="false"] .shcMessengerWord.shcUserTopWord{
+ display:inline-block!important;position:relative!important;inset:auto!important;
+ flex:0 0 auto!important;
+ font:740 clamp(25px,6.4vw,48px)/1.21 ui-sans-serif,system-ui,-apple-system,sans-serif!important;
+ letter-spacing:-.035em!important;
+ color:#181c1b!important;
+ white-space:nowrap!important;
+ opacity:0;transform:none;
+ /* New ASR words enter gently; all departures KEEP floating above the canvas. */
+ animation:shcUserTopRise 5s linear both,shcUserTopOpacity 5s ease-in-out both!important;
+ will-change:transform,opacity;
+}
+@keyframes shcUserTopRise{
+ from{transform:translate3d(0,16px,0) scale(.96)}
+ to{transform:translate3d(0,calc(0px - max(310px,40svh) - 100%),0) scale(1.01)}
+}
+@keyframes shcUserTopOpacity{
+ 0%{opacity:0}
+ 12%{opacity:1}
+ 50%{opacity:1}
+ 100%{opacity:0}
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+  .shcSpeechNow[data-active-speaker="user"]>.shcUserTopSpeech[data-intent-canvas="false"] .shcMessengerWord.shcUserTopWord{
+  animation:none!important;opacity:1!important;transform:none!important;will-change:auto!important;
+ }
+}
+@media(forced-colors:active){
+ .smhPage.smhEditorialFit .shcRestoredCommandDock[data-messenger-dock="true"]
+  .shcSpeechNow[data-active-speaker="user"]>.shcUserTopSpeech[data-intent-canvas="false"] .shcMessengerWord.shcUserTopWord{
+  color:CanvasText!important;
+ }
+}
+
+/* Voice identity is a transient speaking indicator, never a permanent label.
+ * Fade the waveform and name only, leaving narration controls and geometry.
+ */
+.shcRestoredCommandDock .shcVoiceHeading>.shcBars,
+.shcRestoredCommandDock .shcVoiceHeading>.shcSpeakerTurnStatus{
+ transition:opacity .35s ease!important;
+}
+.shcRestoredCommandDock .shcVoiceHeading[data-voice-active="false"]>.shcBars,
+.shcRestoredCommandDock .shcVoiceHeading[data-voice-active="false"]>.shcSpeakerTurnStatus{
+ opacity:0!important;visibility:hidden!important;
+ pointer-events:none!important;
+}
+@media(prefers-reduced-motion:reduce){
+ .shcRestoredCommandDock .shcVoiceHeading>.shcBars,
+ .shcRestoredCommandDock .shcVoiceHeading>.shcSpeakerTurnStatus{
+  transition:none!important;
  }
 }

@@ -1,0 +1,20 @@
+.hhPanes>.hhWelcomeDemo{
+ position:absolute;grid-column:1/2;grid-row:1/2;appearance:none;
+ margin:0;padding:0;border:none;font:inherit;color:#173c41;
+ z-index:2;inset:0;display:flex;flex-direction:column;align-items:center;
+ justify-content:center;background:white;transition:background 650ms;
+ border-radius:18px;font-size:clamp(18px,5vw,30px);
+ overflow:hidden;cursor:auto;pointer-events:auto;
+}
+.hhWelcomeDemo>canvas{position:absolute;inset:0;width:100%;height:100%;display:block;background:#0c163b}
+.hhWelcomeDemo>canvas[data-painted=false]{visibility:hidden}
+.hhTourStop{
+ position:absolute;right:7px;top:6px;min-height:36px;padding:6px 10px;z-index:2;
+ background:#142855db;color:white;font:600 12px system-ui!important;border:none;border-radius:18px;cursor:pointer;
+}
+.hhWelcomeDemo>.qcnRoot{animation:hhDialEnter .36s ease-out both}
+@keyframes hhDialEnter{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.hhWelcomeDemo>.qcnRoot{animation:none}}
+@media(prefers-reduced-motion:reduce){
+ .hhPanes>.hhWelcomeDemo{transition:none}
+}

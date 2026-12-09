@@ -1,4 +1,6 @@
 "use client";
+import {playbackGuard} from "./hudhud-playback-echo";
+import {HUDHUD_OUTPUT_ENERGY,soundEnergy} from "./hudhud-ribbon";
 
 /** HudHud owns one audible reply at a time. Recognition is suspended by the
  * caller before playback; this player never opens a microphone.
@@ -9,6 +11,9 @@
  * requires an explicit opt-in; HudHud's default is the cloud voice only.
  * Silent hardware or browser-autoplay restrictions cannot be overridden. */
 export type HudHudVoiceTiming={
+ signal?:AbortSignal;
+ /** First measured non-silent PCM, or a native/media playback event on fallback. */
+ onOutput?:()=>void;
  onProgress?:(elapsedMs:number,durationMs:number|null)=>void;
  /** Exact word start from native speech onboundary where supported. */
  onBoundary?:(charIndex:number)=>void;
@@ -23,10 +28,66 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
  let context:AudioContext|null=null;
  const sources=new Set<AudioBufferSourceNode>();
  let pcmGain:GainNode|null=null;
+ let spectrum:AnalyserNode|null=null;
+ let silenceTap:GainNode|null=null;
+ let spectrumClock:ReturnType<typeof setInterval>|null=null;
  let primed=false;
+ const stopSpectrum=()=>{
+  if(spectrumClock!==null){clearInterval(spectrumClock);spectrumClock=null}
+  try{spectrum?.disconnect()}catch{}
+  try{silenceTap?.disconnect()}catch{}
+  spectrum=null;silenceTap=null;
+  if(typeof window!=="undefined"){
+   window.dispatchEvent(new CustomEvent(HUDHUD_OUTPUT_ENERGY,{detail:0}));
+   window.dispatchEvent(new CustomEvent("1muslim:hudhud:audio-bands",{detail:{bass:0,mid:0,treble:0,peak:0}}));
+  }
+ };
+ const attachSpectrum=(ctx:AudioContext,source:AudioNode,onOutput?:()=>void)=>{
+  stopSpectrum();
+  try{
+   const analyser=ctx.createAnalyser();analyser.fftSize=512;analyser.smoothingTimeConstant=0;
+   const silent=ctx.createGain();silent.gain.value=0;
+   source.connect(analyser);analyser.connect(silent);silent.connect(ctx.destination);
+   spectrum=analyser;silenceTap=silent;
+   const values=new Uint8Array(analyser.frequencyBinCount),step=ctx.sampleRate/analyser.fftSize;
+   const samples=new Float32Array(analyser.fftSize);
+   let lastBands=-Infinity,quiet=true;
+   const band=(low:number,high:number)=>{
+    const a=Math.min(values.length-1,Math.max(0,Math.floor(low/step)));
+    const b=Math.min(values.length,Math.ceil(high/step));
+    let sum=0;for(let i=a;i<b;i++)sum+=values[i];
+    return Math.min(1,(sum/Math.max(1,b-a))/118);
+   };
+   spectrumClock=setInterval(()=>{
+    if(document.hidden||ctx.state!=="running"||playbackPaused)return;
+    analyser.getFloatTimeDomainData(samples);
+    const peak=soundEnergy(samples);
+    if(peak>0&&onOutput){const first=onOutput;onOutput=undefined;first()}
+    // The fast meter is independent of the much heavier Home React tree.
+    window.dispatchEvent(new CustomEvent(HUDHUD_OUTPUT_ENERGY,{detail:peak}));
+    const now=performance.now();
+    if(now-lastBands<100&&quiet===(peak===0))return;
+    lastBands=now;quiet=peak===0;
+    analyser.getByteFrequencyData(values);
+    const bass=band(75,280),mid=band(280,2100),treble=band(2100,6400);
+    // Only real measured frequencies leave the PCM node. Never send audio
+    // samples, transcript text, or personal data in visualizer events.
+    window.dispatchEvent(new CustomEvent("1muslim:hudhud:audio-bands",
+     {detail:{bass,mid,treble,peak}}));
+   },20);
+  }catch{stopSpectrum()}
+ };
  let playbackPaused=false;
+ let voiceFadeTimeout:ReturnType<typeof setTimeout>|null=null;
+ let voiceFadeTick:ReturnType<typeof setInterval>|null=null;
+ const cancelVoiceFade=()=>{
+  if(voiceFadeTimeout!==null)clearTimeout(voiceFadeTimeout);
+  if(voiceFadeTick!==null)clearInterval(voiceFadeTick);
+  voiceFadeTimeout=null;voiceFadeTick=null;
+ };
 
  function prime(){
+  if(playbackPaused)return; // Unrelated taps must never resume a bookmark.
   if(typeof window==="undefined")return;
   const WebAudio=window.AudioContext||(window as Window&{webkitAudioContext?:typeof AudioContext}).webkitAudioContext;
   if(!WebAudio)return;
@@ -44,7 +105,27 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
   }catch{/* Some browsers do not expose a usable AudioContext. */}
  }
 
+ // A paused presentation has no deadline. Preserve the remaining watchdog
+ // budget across repeated pauses, including audio still arriving over HTTP.
+ let freezeWatch:(()=>void)|null=null,thawWatch:(()=>void)|null=null;
+ function watchPlayback(ms:number,expire:()=>void){
+  let timer:number|null=null,started=0;
+  const freeze=()=>{
+   if(timer===null)return;
+   clearTimeout(timer);timer=null;ms-=performance.now()-started;
+  };
+  const thaw=()=>{
+   if(timer!==null||playbackPaused)return;
+   started=performance.now();timer=window.setTimeout(expire,Math.max(0,ms));
+  };
+  freezeWatch=freeze;thawWatch=thaw;thaw();
+  return ()=>{freeze();if(freezeWatch===freeze){freezeWatch=null;thawWatch=null}};
+ }
+ let endOutput:(()=>void)|undefined;
  function stop(){
+  endOutput?.();endOutput=undefined;
+  cancelVoiceFade();
+  stopSpectrum();
   playbackPaused=false;
   epoch++;
   request?.abort();request=null;
@@ -73,18 +154,50 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
   const done=settle;settle=null;done?.(false);
  }
 
+ /** Subtle user-floor handoff on real interim recognition. The active WebAudio
+  * waveform or HTMLAudio volume fades for ~420 ms, with no new permission,
+  * network request or competing player. Native speech has no trustworthy
+  * runtime gain control, so it stops immediately instead of talking over
+  * the user. A newer play() invalidates this timer through stop().
+  */
+ function fadeOut(durationMs=420){
+  if(voiceFadeTimeout!==null)return;
+  const duration=Math.max(150,Math.min(650,Math.round(durationMs)));
+  const turn=epoch;
+  const pcm=pcmGain&&context?.state==="running"?pcmGain:null;
+  const html=audio&&!audio.paused?audio:null;
+  if(!pcm&&!html){stop();return}
+  if(pcm&&context){
+   const now=context.currentTime;
+   pcm.gain.cancelScheduledValues(now);
+   pcm.gain.setValueAtTime(Math.max(.0001,pcm.gain.value),now);
+   pcm.gain.linearRampToValueAtTime(.0001,now+duration/1000);
+  }
+  if(html){
+   const startVolume=html.volume,started=Date.now();
+   voiceFadeTick=setInterval(()=>{
+    if(epoch!==turn||audio!==html)return;
+    html.volume=Math.max(0,startVolume*(1-(Date.now()-started)/duration));
+   },30);
+  }
+  voiceFadeTimeout=setTimeout(()=>{
+   voiceFadeTimeout=null;
+   if(epoch===turn)stop();
+  },duration);
+ }
+
  /** Pause the actual audio transport, not merely its visual highlighter.
   * A suspended WebAudio clock preserves the exact PCM sample position. */
  function pause(){
   if(playbackPaused)return;
-  playbackPaused=true;
+  playbackPaused=true;freezeWatch?.();
   if(audio&&!audio.paused)audio.pause();
   if(context?.state==="running")void context.suspend().catch(()=>{});
   if(fallback&&typeof window!=="undefined"&&"speechSynthesis" in window)window.speechSynthesis.pause();
  }
  async function resume(){
   if(!playbackPaused)return;
-  playbackPaused=false;
+  playbackPaused=false;thawWatch?.();
   // Called directly from the user tap: preserve Safari user activation.
   const resumeContext=context?.state==="suspended"?context.resume().catch(()=>{}):null;
   const resumeAudio=audio?.paused?audio.play().catch(()=>{}):null;
@@ -102,13 +215,13 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    const utterance=new SpeechSynthesisUtterance(text);fallback=utterance;
    utterance.lang="en-US";utterance.rate=1;utterance.pitch=1;
    let done=false;
-   const timer=window.setTimeout(()=>finish(false),Math.min(120000,Math.max(20000,text.length*125)));
-   const finish=(ok:boolean)=>{if(done)return;done=true;window.clearTimeout(timer);if(fallback===utterance)fallback=null;settle=null;resolve(ok)};
+   const cancel=watchPlayback(Math.min(120000,Math.max(20000,text.length*125)),()=>finish(false));
+   const finish=(ok:boolean)=>{if(done)return;done=true;cancel();if(fallback===utterance)fallback=null;settle=null;resolve(ok)};
    settle=finish;
-   utterance.onstart=()=>{if(epoch===turn)onStart?.()};
+   utterance.onstart=()=>{if(epoch===turn){onStart?.();events?.onOutput?.()}};
    utterance.onboundary=event=>{if(epoch===turn&&Number.isFinite(event.charIndex))events?.onBoundary?.(event.charIndex)};
    utterance.onend=()=>finish(true);utterance.onerror=()=>finish(false);
-   try{synth.speak(utterance);synth.resume()}catch{finish(false)}
+   try{if(playbackPaused)synth.pause();synth.speak(utterance);if(!playbackPaused)synth.resume()}catch{finish(false)}
   });
  }
 
@@ -142,10 +255,22 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    const reader=response.body.getReader();
    // Give Safari's output route time to settle before the first voiced sample.
    // A short pre-roll prevents the first phoneme from being lost on wake.
-   let queued=new Uint8Array(0),nextAt=ctx.currentTime+0.16,last:AudioBufferSourceNode|null=null;
+   // Use a shorter lead only for an active measured response on a running
+   // output clock. Preserve cold-start protection on wake and unknown routes.
+   let lead=0.16;
+   if(events?.onOutput&&ctx.state==="running"&&ctx.getOutputTimestamp){
+    try{
+     const stamp=ctx.getOutputTimestamp();
+     const age=performance.now()-(stamp.performanceTime??-Infinity);
+     if((stamp.contextTime??0)>.3&&age>=0&&age<100)lead=.045;
+    }catch{/* Retain the full pre-roll on an unknown device. */}
+   }
+   let queued=new Uint8Array(0),nextAt=ctx.currentTime+lead,last:AudioBufferSourceNode|null=null;
    const output=ctx.createGain();output.gain.setValueAtTime(0,ctx.currentTime);
    output.gain.linearRampToValueAtTime(1,nextAt+.025);
    output.connect(ctx.destination);pcmGain=output;
+    // Passive tap of the *existing* TTS PCM graph; no new microphone or player.
+    attachSpectrum(ctx,output,events?.onOutput);
    const schedule=(bytes:Uint8Array)=>{
     if(bytes.byteLength<2||epoch!==turn)return;
     const samples=Math.floor(bytes.byteLength/2);
@@ -188,8 +313,8 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    const finalSource:AudioBufferSourceNode=last;
    const played=await new Promise<boolean>(resolve=>{
     let done=false;
-    const timer=window.setTimeout(()=>finish(false),Math.min(120000,Math.max(15000,(nextAt-ctx.currentTime)*1000+5000)));
-    const finish=(value:boolean)=>{if(done)return;done=true;window.clearTimeout(timer);settle=null;resolve(value)};
+    const cancel=watchPlayback(Math.min(120000,Math.max(15000,(nextAt-ctx.currentTime)*1000+5000)),()=>finish(false));
+    const finish=(value:boolean)=>{if(done)return;done=true;cancel();settle=null;resolve(value)};
     settle=finish;
     finalSource.addEventListener("ended",()=>finish(epoch===turn),{once:true});
    });
@@ -215,16 +340,24 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
    objectUrl=URL.createObjectURL(bytes);
    const player=new Audio(objectUrl);
    player.preload="auto";player.setAttribute("playsinline","");audio=player;
+   // Only attach to an already unlocked context. Plain HTML playback
+   // stays available on browsers without Web Audio output analysis.
+   if(context?.state==="running"&&context.createMediaElementSource){
+    try{
+     const output=context.createMediaElementSource(player);
+     output.connect(context.destination);attachSpectrum(context,output);
+    }catch{/* The browser can refuse a media-element tap. */}
+   }
    let heardAudio=false;
    const played=await new Promise<boolean>(resolve=>{
     let finished=false;
-    let startTimer:number|null=null;
+    let cancelStart:(()=>void)|null=null;
     let progressTimer:number|null=null;
     let lastPosition=0,stillTicks=0;
     const finish=(success:boolean)=>{
      if(finished)return;
      finished=true;
-     if(startTimer!==null)clearTimeout(startTimer);
+     cancelStart?.();
      if(progressTimer!==null)clearInterval(progressTimer);
      player.onplaying=null;player.onended=null;player.onerror=null;
      if(!success)player.pause();
@@ -232,11 +365,11 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
     };
     settle=finish;
     // iOS can resolve play() without a single playing event.
-    startTimer=window.setTimeout(()=>finish(false),10000);
+    cancelStart=watchPlayback(10000,()=>finish(false));
     player.onplaying=()=>{
      if(epoch!==turn)return;
-     if(startTimer!==null){clearTimeout(startTimer);startTimer=null}
-     if(!heardAudio){heardAudio=true;onStart?.()}
+     cancelStart?.();cancelStart=null;
+     if(!heardAudio){heardAudio=true;onStart?.();events?.onOutput?.()}
      // Measure actual media progress, not elapsed wall time: owners may
      // pause a scene for an entire class and resume it without timeout.
      if(progressTimer===null)progressTimer=window.setInterval(()=>{
@@ -254,7 +387,7 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
      },180);
     };
     player.onended=()=>finish(true);player.onerror=()=>finish(false);
-    void player.play().catch(()=>finish(false));
+    if(!playbackPaused)void player.play().catch(()=>finish(false));
    });
    settle=null;
    // Do not repeat a partly heard sentence in a second voice.
@@ -266,9 +399,18 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
  }
 
  async function play(text:string,onStart?:()=>void,events?:HudHudVoiceTiming):Promise<boolean>{
+  if(events?.signal?.aborted)return false;
   stop();
   const turn=epoch;
   if(!text.trim())return false;
+  // A retired reader must never stop a newer answer that shares the player.
+  const cancelTurn=()=>{if(epoch===turn)stop()};
+  events?.signal?.addEventListener("abort",cancelTurn,{once:true});
+  const audible=()=>{
+   if(epoch!==turn||endOutput)return;
+   endOutput=playbackGuard.begin(text);
+   onStart?.();
+  };
   try{
    // A primed context continues to work after the initiating gesture expires.
    if(context){
@@ -276,14 +418,14 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
      await Promise.race([context.resume().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,250))]);
     }
     if(context.state==="running"){
-     const result=await playStream(text,turn,onStart,events);
+     const result=await playStream(text,turn,audible,events);
      if(result.played)return true;
      if(result.started||epoch!==turn)return false; // Do not repeat partial speech.
     }
    }
-   return epoch===turn?await playMp3(text,turn,onStart,events):false;
+   return epoch===turn?await playMp3(text,turn,audible,events):false;
   }catch{return false}
-  finally{if(epoch===turn)stop()}
+  finally{events?.signal?.removeEventListener("abort",cancelTurn);if(epoch===turn)stop()}
  }
  /** A barely audible, ~250 ms airy transition made with the existing
   * primed AudioContext. No audio asset, extra request or new AudioContext.
@@ -348,5 +490,5 @@ export function createHudHudAiVoicePlayer(options?:{allowNativeFallback?:boolean
   const ctx=context;context=null;
   if(ctx)void ctx.close().catch(()=>{});
  }
- return {play,stop,pause,resume,prime,playTransitionWhoosh,playExcitedChirp,dispose};
+ return {play,stop,fadeOut,pause,resume,prime,playTransitionWhoosh,playExcitedChirp,dispose};
 }

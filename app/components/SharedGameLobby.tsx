@@ -132,6 +132,27 @@ function makeRenderer(canvas:HTMLCanvasElement){
  };
  return {gl,draw,sphere,limb};
 }
+/** The welcome flies the existing game camera without creating a player,
+ * starting a trial, opening a room or acquiring any input devices. */
+export function welcomeCityCamera(canvas:HTMLCanvasElement){
+ const renderer=makeRenderer(canvas);
+ if(!renderer)throw new Error("WebGL unavailable");
+ const {gl,draw}=renderer;
+ return {
+  frame(progress:number,now:number){
+   if(gl.isContextLost())throw new Error("Game context lost");
+   const w=Math.max(1,Math.round(canvas.clientWidth)),h=Math.max(1,Math.round(canvas.clientHeight));
+   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+   gl.viewport(0,0,w,h);
+   gl.clearColor(.014,.024,.09,1);
+   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+   const eye=[-4+8*progress,47-12*progress,95-62*progress];
+   const vp=mul(perspective(Math.PI/3,w/h,.1,200000),lookAt(eye,[0,28,-105]));
+   renderFutureWorld(vp,draw,eye[0],eye[2],now);
+  },
+  release(){gl.getExtension("WEBGL_lose_context")?.loseContext()}
+ };
+}
 export default function SharedGameLobby({embedded=false,onSceneReady,onSceneError,onFlightTutorialStep}:{embedded?:boolean;onSceneReady?:()=>void;onSceneError?:(message:string)=>void;onFlightTutorialStep?:(step:"takeoff"|"hover"|"descend")=>void}={}){
  const sceneReadyCallback=useRef(onSceneReady),sceneErrorCallback=useRef(onSceneError),flightTutorialCallback=useRef(onFlightTutorialStep);
  sceneReadyCallback.current=onSceneReady;sceneErrorCallback.current=onSceneError;

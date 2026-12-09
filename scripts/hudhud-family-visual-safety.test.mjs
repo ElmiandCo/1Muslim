@@ -13,7 +13,8 @@ const sample={
 
 test("HudHud answers short voice checks without internet portrait searches",()=>{
  for(const q of ["Can you hear me?","HudHud, are you listening?",
-  "Hello HudHud!","Do you hear us?","Is my microphone working?","Okay"]){
+  "Hello HudHud!","Do you hear us?","Is my microphone working?","Okay",
+  "Hey, how you doing?","How are you?","Hello HudHud, how's it going?"]){
   assert.equal(hudHudConversationNeedsNoWebPhotos(q),true,q);
  }
  for(const q of ["Tell me about the history of microphones",

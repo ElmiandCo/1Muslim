@@ -32,7 +32,12 @@ test("still and silent slide durations are not one-second flashes",()=>{
  const guest=read("app/search/SearchGuestHudHudHome.tsx");
  assert.match(layer,/useHudHudSinglePhotoDirector\(\{/);
  assert.match(layer,/!browsing&&!mediaExpanded&&!videoPlaying/);
- assert.match(guest,/setTimeout\(resolve,storySceneHoldMs\(scene\)\)/);
+ // Guest now uses pause/resume-safe holdScene() in 150ms chunks rather than
+ // one uninterruptible timeout. Both silent and still scenes keep their
+ // planned minimum duration, but pause no longer burns through the hold.
+ assert.match(guest,/await holdScene\(storySceneHoldMs\(scene\)\)/);
+ assert.match(guest,/const portion=Math\.min\(remaining,150\)/);
+ assert.match(guest,/await new Promise<void>\(resolve=>setTimeout\(resolve,portion\)\)/);
  assert.doesNotMatch(layer,/setScenePhotoTick\(tick=>tick\+1\),1000/);
 });
 test("source images are contained in white matte with load-triggered crossfade, not white flicker",()=>{
@@ -41,7 +46,9 @@ test("source images are contained in white matte with load-triggered crossfade, 
  assert.match(css,/\.hldPhotoCrossfade \.hldPhotoCurrent\[data-ready="true"\]\{opacity:1\}/);
  assert.match(css,/object-fit:contain;object-position:center;background:transparent/);
  assert.match(css,/transition:opacity 1500ms/);
- assert.match(source,/onLoad=\{\(\)=>\{lastSettledPicture\.current=photo;setLoadedPhotoSrc\(photo\.src\)\}\}/);
+ assert.match(source,/img\.onload=loaded/);
+ assert.match(source,/await img\.decode\(\);\s*if\(!live\)return;[\s\S]{0,150}lastSettledPicture\.current=photo;setLoadedPhotoSrc\(photo\.src\)/);
+ assert.doesNotMatch(source,/onLoad=\{\(\)=>\{lastSettledPicture\.current=photo/);
  assert.match(source,/if\(!previousPicture\?\.src\|\|!photo\?\.src\|\|loadedPhotoSrc!==photo\.src\)return/);
 });
 test("photo mosaics promote their selected source and Hero can be swiped",()=>{
@@ -52,8 +59,8 @@ test("photo mosaics promote their selected source and Hero can be swiped",()=>{
  assert.match(stage,/setPinnedPhoto\(\{src:source,title:item\.title,source:item\.source\}\)/);
  assert.match(stage,/const swipePhoto=\(direction:number\)=>/);
  assert.match(home,/className=\{"shcGalleryChoice"/);
- assert.match(home,/setPromotedPhoto\(\{sceneIndex,photo\}\);setGalleryPage\(0\)/);
- assert.match(home,/promotedPhoto\?\.sceneIndex===sceneIndex/);
+ assert.match(home,/setPromotedPhoto\(\{frameKey,photo\}\);setGalleryPage\(0\)/);
+ assert.match(home,/promotedPhoto\?\.frameKey===frameKey&&sourceImages\.some/);
  assert.match(home,/cycleIdlePhoto\(direction\)/);
  assert.doesNotMatch(home,/setInterval\(\(\)=>setGalleryCycle/);
  assert.match(homeCss,/\.shcTripleGallery>\.shcGalleryChoice img\{/);

@@ -24,11 +24,13 @@ test("history is a shelf only inside docked HudHud, not a duplicate history or n
  const shelf=read("app/search/HudHudSpeechShelf.tsx");
  const css=read("app/search/search-hudhud-speech-shelf.css");
  assert.match(card,/commandCenter\?<div className="shcSpeechWindow"/);
- assert.match(card,/dockedCommand&&editorial&&speechHistory\.length>0&&<HudHudSpeechShelf/);
+ assert.match(card,/dockedCommand&&editorial&&<HudHudSpeechShelf/);
  assert.match(card,/historyRef=\{speechHistoryScroll\}/);
+ assert.match(card,/<HudHudMessengerComposer[\s\S]*?<\/HudHudSpeechShelf>/);
  assert.match(card,/!\(dockedCommand&&editorial\)&&speechHistoryContent/);
  assert.match(card,/\.shcSpeechShelf,\.shcCommandResizeHandle/);
  assert.doesNotMatch(card,/\.shcSpeechShelf,\.shcMessengerComposer/);
+ assert.match(shelf,/const \[mode,setMode\]=useState<HudHudShelfMode>\("hidden"\)/);
  assert.match(shelf,/onTouchStart=\{touchStart\}/);
  assert.match(shelf,/onTouchEnd=\{touchEnd\}/);
  assert.match(shelf,/onPointerMove=\{pointerMove\}/);
@@ -36,9 +38,9 @@ test("history is a shelf only inside docked HudHud, not a duplicate history or n
  assert.match(shelf,/aria-valuetext/);
  assert.match(shelf,/useEffect\(\(\)=>\{/);
  assert.match(shelf,/historyRef\.current/);
- assert.match(shelf,/scroller\.scrollTop=0/);
+ assert.match(shelf,/scroller\.scrollTop=scroller\.scrollHeight/);
  assert.match(shelf,/requestAnimationFrame/);
- assert.match(shelf,/scroller\.scrollTo\(\{top:0,behavior:"instant"\}\)/);
+ assert.match(shelf,/scroller\.scrollTo\(\{top:scroller\.scrollHeight,behavior:"instant"\}\)/);
  assert.match(css,/\.shcSpeechWindow/);
  assert.match(css,/\.shcSpeechShelf\[data-mode="full"\]/);
  assert.match(css,/\.shcSpeechShelf\[data-mode="hidden"\]/);
@@ -51,4 +53,70 @@ test("history is a shelf only inside docked HudHud, not a duplicate history or n
  assert.match(css,/width:fit-content!important;min-width:0!important;max-width:96%!important/);
  assert.match(css,/\.shcSpeechShelf \.shcSpeechHistoryEntry p\{/);
  assert.doesNotMatch(css,/\.shcPhotoEntrance|\.shcTierChooser/);
+});
+
+test("premium history and reactions stay scoped to the existing Home shelf",()=>{
+ const css=read("app/search/search-hudhud-speech-shelf.css");
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ assert.match(css,/PREMIUM CHAT HISTORY & EXPRESSIONS/);
+ assert.match(css,/\.shcSpeechShelf \.shcSpeechHistoryEntry\[data-messenger-speaker="user"\]/);
+ assert.match(css,/\.shcSpeechShelf \.shcSpeechHistoryEntry\[data-messenger-speaker="hudhud"\]/);
+ assert.match(css,/\.shcSpeechShelf \.shcSpeechHistoryEntry small\{/);
+ assert.match(css,/\.shcSpeechShelf \.shcSpeechHistoryEntry p\{/);
+ assert.match(css,/\.shcMessengerReactionChoices button\{/);
+ assert.match(css,/\.shcMessengerReactionChoices button:focus-visible\{/);
+ assert.match(css,/@media\(max-width:390px\)/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+ assert.match(css,/forced-colors:active/);
+ // Existing transcript is still isolated from voice, photos, and membership.
+ assert.match(css,/\.shcSpeechShelf>\.shcSpeechHistory/);
+ assert.match(css,/overflow-y:auto!important/);
+ assert.match(card,/data-speech-history-entry="true"/);
+ assert.match(card,/<HudHudSpeechShelf/);
+ assert.doesNotMatch(css,/\.shcPhotoEntrance|\.shcTierChooser/);
+});
+test("premium native emoji buttons still insert into a local unsent draft",()=>{
+ const composer=read("app/search/HudHudMessengerComposer.tsx");
+ for(const emoji of ["❤️","😂","👍","☝️"]){
+  assert.ok(composer.includes('emoji:"'+emoji+'"'),emoji);
+ }
+ assert.match(composer,/\.map\(reaction=>/);
+ assert.match(composer,/setDraft\(old=>\(old\+" "\+reaction\.emoji\)\.trim\(\)\)/);
+ assert.match(composer,/input\.current\?\.focus\(\)/);
+ assert.match(composer,/href="\/messages\?home=draft"/);
+ assert.match(composer,/💬 <span>Messages<\/span>/);
+ assert.match(composer,/onSendMessage\(value\)/);
+ // Native reactions must remain insert-only, never auto-submit or network send.
+ assert.doesNotMatch(composer,/onClick=\{\(\)=>onSendMessage\(reaction\.emoji\)/);
+});
+
+test("HudHud history distinguishes speakers by layout and neutral contrast in both themes",()=>{
+ const css=read("app/search/search-hudhud-speech-shelf.css");
+ assert.match(css,/\.shcVoiceFloat:has\(\.shcSpeechShelf:not\(\[data-mode=hidden\]\)\)\{\s*animation:none!important;transform:none!important/);
+ assert.match(css,/\.shcSpeechShelf>\.shcSpeechHistory\{[^}]*scroll-snap-type:none!important/);
+ assert.match(css,/--chat-paper:#fff;--chat-ink:#161616/);
+ assert.match(css,/--chat-paper:#000;--chat-ink:#f5f5f5/);
+ assert.match(css,/\.shcSpeechHistoryEntry p\{\s*font:400 /);
+ assert.match(css,/\.shcSpeechHistoryEntry\[data-messenger-speaker="user"\]\{[^}]*background:var\(--chat-bubble\)/);
+ assert.match(css,/\.shcSpeechHistoryEntry\[data-messenger-speaker="hudhud"\]\{[^}]*background:transparent/);
+ assert.match(css,/\.shcSpeechHistoryEntry:focus :is\(small,\.shcSpeechPause\)/);
+ assert.match(css,/\.shcRestoredCommandDock:has\(\.shcSpeechShelf:is\(\[data-mode=half\],\[data-mode=full\]/);
+});
+test("night Home keeps a black speech surface independent of the history drawer",()=>{
+ const css=read("app/search/search-hudhud-speech-shelf.css");
+ assert.match(css,/\.hhPanes\[data-night=true\]>\.shcRestoredCommandDock,\s*\.hhPanes\[data-night=true\] \.shcRestoredCommandDock \.shcVoiceFloat\{\s*background:var\(--chat-paper\)!important/);
+ assert.match(css,/\[data-night=true\] \.shcRestoredCommandDock \.shcFreeLimitUpgrade\{\s*background:var\(--chat-paper\)!important;color:var\(--chat-ink\)/);
+ assert.match(css,/\[data-night=true\] \.shcRestoredCommandDock \.shcEditorialWord\{[^}]*-webkit-text-fill-color:currentColor!important/);
+ assert.match(read("app/search/hudhud-dual-home.css"),/\[data-night=true\]\[data-orb-mode=listening\]\{background:#000!important/);
+ assert.match(read("app/search/hudhud-dual-media.css"),/\[data-idle-deck=true\]:not\(\[data-night=true\]\)>\.shcRestoredCommandDock\{background:white/);
+});
+test("message tools are opt-in, keyboard dismissible and preserve the existing draft",()=>{
+ const composer=read("app/search/HudHudMessengerComposer.tsx");
+ assert.match(composer,/\[toolsOpen,setToolsOpen\]=useState\(false\)/);
+ assert.match(composer,/aria-expanded=\{toolsOpen\} aria-controls=\{toolsId\}/);
+ assert.match(composer,/id=\{toolsId\} className="shcMessengerReactions" hidden=\{!toolsOpen\}/);
+ assert.match(composer,/event.key==="Escape"[^}]*setToolsOpen\(false\);toggle.current\?\.focus\(\)/);
+ assert.match(composer,/dir="auto" placeholder="Message HudHud"/);
+ assert.match(composer,/onClick=\{onMicrophone\}/);
+ assert.match(composer,/type="button" className="shcMessengerIcon" aria-label="Attach an image"/);
 });

@@ -4,8 +4,10 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import {createClient} from "../../utils/supabase/client";
 import {HOME_GALLERY_SEARCH_KEY,buildHomeGalleryPhotos,galleryPhotosFromSource,photoQuickHudHudQuery,safeGalleryUrl,type GalleryPhoto} from "./search-home-gallery-data";
 import {homeFeatureSlot,homeFeatureNextTick,homeFeatureIndex} from "../lib/home-feature-rotation";
+import {isHudHudSceneQuestion} from "../lib/hudhud-live-screen-context";
 import {planHudHudMedia} from "../lib/hudhud-media-director";
 import {hudHudConversationNeedsNoWebPhotos} from "../lib/hudhud-family-visual-safety.ts";
+import {hudHudProphetVisual} from "../lib/hudhud-prophet-visual";
 import {publishHomeSourcedPhotos} from "./hudhud-home-sourced-photos";
 
 
@@ -50,6 +52,9 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
   const [approvedMovies,setApprovedMovies]=useState<{id:string;title:string;cover:string|null}[]>([]);
   const [videoCentered,setVideoCentered]=useState(false);
   const [featureSlot,setFeatureSlot]=useState(0);
+  // The same guest/member rail must fail closed before a network result can
+  // render a portrait of a prophet below the safe presentation canvas.
+  const prophetQuery=Boolean(hudHudProphetVisual(query.trim()||lastQuery));
   // All Explore fields and DeepWatch share the same half-hour clock.
   // This does not trigger image-search API calls or use the AI quota.
   useEffect(()=>{
@@ -70,7 +75,7 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
   },[]);
   useEffect(()=>{
     const clean=query.trim().slice(0,90);
-    if(!clean)return;
+    if(!clean||isHudHudSceneQuestion(clean))return;
     setLastQuery(clean);
     try{sessionStorage.setItem(HOME_GALLERY_SEARCH_KEY,clean);}catch{}
   },[query]);
@@ -78,7 +83,7 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
     const sync=(event:Event)=>{
       const detail=(event as CustomEvent<{query?:string}>).detail;
       const clean=typeof detail?.query==="string"?detail.query.trim().slice(0,90):"";
-      if(!clean)return;
+      if(!clean||isHudHudSceneQuestion(clean))return;
       setLastQuery(clean);
       try{sessionStorage.setItem(HOME_GALLERY_SEARCH_KEY,clean);}catch{}
     };
@@ -86,6 +91,8 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
     return()=>window.removeEventListener("1muslim:explore-search-submitted",sync);
   },[]);
   useEffect(()=>{
+    if(isHudHudSceneQuestion(query)||isHudHudSceneQuestion(lastQuery))return;
+    if(prophetQuery){setSearchedPhotos([]);return}
     const sourced=hudHudConversationNeedsNoWebPhotos(query.trim()||lastQuery)?[]:galleryPhotosFromSource(images,query.trim()||lastQuery);
     if(sourced.length){
      setSearchedPhotos(sourced);
@@ -112,7 +119,7 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
       }})
       .catch(()=>{if(!controller.signal.aborted)setSearchedPhotos([])});
     return()=>controller.abort();
-  },[lastQuery,images]);
+  },[lastQuery,images,query,prophetQuery]);
   useEffect(()=>{
    let alive=true;
    // The Home DeepWatch tile is a CINEMA/MOVIE visual, not the old fixed
@@ -161,7 +168,7 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
     };
   },[approvedMovies.length,lastQuery,searchedPhotos]);
 
-  const photos=useMemo(()=>layout==="editorial"&&lastQuery?searchedPhotos:buildHomeGalleryPhotos(searchedPhotos,30),[searchedPhotos,lastQuery,layout]);
+  const photos=useMemo(()=>prophetQuery?[]:layout==="editorial"&&lastQuery?searchedPhotos:buildHomeGalleryPhotos(searchedPhotos,30),[searchedPhotos,lastQuery,layout,prophetQuery]);
   const rotatingPhotos=useMemo(()=>{
    // Submitted search images remain faithful to that query. Otherwise each
    // card keeps its own topic: cars never become wildlife, Qibla never cars.
@@ -217,9 +224,9 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
         {item.icon==="posts"&&<span className="dsFeaturePostPulse" aria-hidden="true"/>}
       </Link>)}
       {rotatingPhotos.slice(0,3).map((photo,index)=>picture(photo,index))}
-      {deepWatchCard}
+      {!prophetQuery&&deepWatchCard}
       {rotatingPhotos.slice(3).map((photo,index)=>picture(photo,index+3))}
-      {editorial&&showShortcuts&&!photos.length&&<span className="dsEditorialPhotoNote">Related photographs will appear when a relevant source is available.</span>}
+      {editorial&&showShortcuts&&!photos.length&&<span className="dsEditorialPhotoNote">{prophetQuery?"Prophet names are presented in Arabic calligraphy above.":"Related photographs will appear when a relevant source is available."}</span>}
     </nav>
     {editorial&&showShortcuts&&<nav className="dsEditorialDestinations" aria-label="Explore 1Muslim sections">
       {destinations.map(item=><Link className="dsFeatureCard" href={item.href} key={item.href}

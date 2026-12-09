@@ -1,4 +1,5 @@
 "use client";
+import {approvedPlayback} from "../lib/hudhud-approved-playback";
 import {useEffect,useState} from "react";
 import type {HudHudMediaPlan} from "../lib/hudhud-media-director";
 
@@ -26,9 +27,7 @@ export function useHudHudApprovedVideos(plan:HudHudMediaPlan):HudHudApprovedVide
    .then(async response=>response.ok?await response.json() as {videos?:HudHudApprovedVideo[]}:null)
    .then(data=>{
     if(controller.signal.aborted)return;
-    const videos=(data?.videos||[]).filter(v=>
-      /^[A-Za-z0-9_-]{11}$/.test(v.videoId)&&
-      (v.source==="Approved DeepWatch"||v.source==="Brave Video Search"||v.source==="YouTube Video Search")&&v.url.startsWith("https://www.youtube.com/watch?v=")).slice(0,5);
+    const videos=(data?.videos||[]).filter(approvedPlayback).slice(0,5);
     cache.set(cacheKey,{time:Date.now(),videos});
     if(cache.size>30)cache.delete(cache.keys().next().value!);
     setState({subject,videos});

@@ -1,23 +1,30 @@
 "use client";
 
+import {topicalTitle} from "../lib/hudhud-continuity";
+import {actTopic,currentActResult} from "../lib/hudhud-act-first";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
-import {hudHudLivePhotoSubject,hudHudPhotoHoldRemaining} from "../lib/hudhud-live-photo-intent.mjs";
+import {historicalImageEvidence} from "../lib/hudhud-home-media";
+import {visualLock,visualEvidence} from "../lib/hudhud-open-visual-intent";
+import {hudHudLivePhotoSubject} from "../lib/hudhud-live-photo-intent.mjs";
 import {prefetchHudHudTopicPhotos} from "./useHudHudTopicImages";
 import {hudHudPhotoIsRelevant} from "../lib/hudhud-media-relevance";
 import {hudHudFamilyPhotoMetadataAllowed,hudHudPhotoIsSuitableDisplayFormat} from "../lib/hudhud-family-visual-safety.ts";
 import {hudHudPublicPersonMention,hudHudPublicPersonCaptionMatches} from "../lib/hudhud-live-followup";
 import {safeGalleryUrl} from "./search-home-gallery-data";
+import {hudHudProphetVisual} from "../lib/hudhud-prophet-visual";
+import {hudHudRequestedVerseKey} from "../lib/hudhud-quran-request";
 
 /** Silent, source-checked photo fetch on an interim VOICE phrase, long before
  * speech fades or the conversational AI/search turn is submitted. Never owns
  * microphone, Search bar, pricing, page scroll, or the narration director.
  */
 export function useHudHudLiveVoicePhotos({
- liveTranscript,question,enabled
-}:{liveTranscript:string;question:string;enabled:boolean}){
- const interim=hudHudLivePhotoSubject(liveTranscript);
- const committed=hudHudLivePhotoSubject(question);
+ liveTranscript,question,enabled,publicLabel=""
+}:{liveTranscript:string;question:string;enabled:boolean;publicLabel?:string}){
+ const interim=publicLabel?actTopic(publicLabel):hudHudLivePhotoSubject(liveTranscript);
+ const requested=hudHudLivePhotoSubject(question);
+ const committed=requested?(visualLock(question)||requested):null;
  const [carry,setCarry]=useState<string|null>(null);
  const previousQuestion=useRef(question);
  useEffect(()=>{
@@ -31,56 +38,75 @@ export function useHudHudLiveVoicePhotos({
    if(!committed)setCarry(null);
   }
  },[enabled,interim,liveTranscript,question,committed]);
- const subject=enabled?(liveTranscript.trim()?interim:committed||carry):null;
- const lastVisiblePhoto=useRef<{src:string;shownAt:number}>({src:"",shownAt:0});
+ const candidate=enabled?(publicLabel||liveTranscript.trim()?interim:committed||
+  (previousQuestion.current===question?carry:null)):null;
+ // The 25 prophets and scripture never enter the speculative photo lane.
+ // Their dedicated calligraphy/verified reader retains its own timing.
+ const subject=candidate&&!hudHudProphetVisual(candidate)&&
+  !hudHudRequestedVerseKey(candidate)&&
+  !/\b(?:qur['’]?an|quran|koran|ayah|surah?)\b/i.test(candidate)?candidate:null;
+ const lastVisiblePhoto=useRef<{subject:string;src:string}>({subject:"",src:""});
  const [active,setActive]=useState<{subject:string;photo:HudHudImage}|null>(null);
  const [hold,setHold]=useState<{subject:string;url:string}|null>(null);
  const onPhotoLoaded=useCallback((url:string)=>{
-  if(url&&lastVisiblePhoto.current.src!==url)
-   lastVisiblePhoto.current={src:url,shownAt:Date.now()};
- },[]);
+  // Only hold a decoded, approved asset for this exact same subject.
+  if(subject&&active?.subject===subject&&url&&
+    (active.photo.imageUrl===url||active.photo.thumbnailUrl===url))
+   lastVisiblePhoto.current={subject,src:url};
+ },[subject,active]);
  useEffect(()=>{
   if(!subject||!enabled||document.hidden){
    setActive(null);setHold(null);return;
   }
   let canceled=false;
-  let timer:ReturnType<typeof setTimeout>|null=null;
+  const controller=new AbortController();
   setActive(previous=>previous?.subject===subject?previous:null);
   const held=lastVisiblePhoto.current;
-  setHold({subject,url:held.src});
-  timer=setTimeout(()=>{
-   timer=null;
-   void prefetchHudHudTopicPhotos(subject).then(async found=>{
+  if(held.subject===subject)setHold({subject,url:held.src});
+  else setHold(null);
+  void prefetchHudHudTopicPhotos(subject,controller.signal).then(async found=>{
     if(canceled||document.hidden)return;
     const person=hudHudPublicPersonMention("Show me photos of "+subject);
-    const approved=found.find(photo=>{
+    const candidates=found.filter(photo=>{
      const src=safeGalleryUrl(photo.imageUrl)||safeGalleryUrl(photo.thumbnailUrl);
      if(!src||!safeGalleryUrl(photo.pageUrl)||!photo.title?.trim()||
       !hudHudFamilyPhotoMetadataAllowed(photo)||
       !hudHudPhotoIsSuitableDisplayFormat(photo,subject))return false;
+     if(!topicalTitle(photo.title,subject)||historicalImageEvidence(photo.title,subject)===false)return false;
+     const compound=visualLock(subject);
+     if(compound)return visualEvidence(photo.title,compound);
+     if(publicLabel)return visualEvidence(photo.title,subject);
      return person?hudHudPublicPersonCaptionMatches(photo.title,person):
       hudHudPhotoIsRelevant(photo.title,subject,"");
     });
-    if(!approved)return; // Never substitute an unrelated or unverified image.
-    const src=safeGalleryUrl(approved.imageUrl)||safeGalleryUrl(approved.thumbnailUrl);
-    if(!src)return;
-    // Download quietly before the frame transition to prevent white flashes.
-    try{
-     await new Promise<void>((resolve,reject)=>{
-      const img=new Image();img.onload=()=>resolve();
-      img.onerror=()=>reject(new Error("Unable to load image"));img.src=src;
-      if(img.complete&&img.naturalWidth>0)resolve();
+    for(const approved of candidates.slice(0,4)){
+     const src=safeGalleryUrl(approved.imageUrl)||safeGalleryUrl(approved.thumbnailUrl);
+     if(!src||canceled||document.hidden)return;
+     const good=await new Promise<boolean>(resolve=>{
+      const img=new Image();
+      const finish=(ok:boolean)=>{
+       clearTimeout(timeout);controller.signal.removeEventListener("abort",cancel);
+       img.onload=null;img.onerror=null;
+       if(!ok)img.removeAttribute("src");
+       resolve(ok);
+      };
+      const cancel=()=>finish(false);
+      const timeout=setTimeout(cancel,1800);
+      controller.signal.addEventListener("abort",cancel,{once:true});
+      img.onload=async()=>{
+       try{if(img.decode)await img.decode();finish(img.naturalWidth>0&&img.naturalHeight>0)}
+       catch{finish(false)}
+      };
+      img.onerror=cancel;img.referrerPolicy="no-referrer";img.src=src;
      });
-    }catch{return}
-    if(canceled)return;
-    // A freshly displayed photo stays visible for >=2.1 seconds even if
-    // a newer voice request has already fetched the next picture.
-    const remain=hudHudPhotoHoldRemaining(lastVisiblePhoto.current.shownAt);
-    timer=setTimeout(()=>{if(!canceled)setActive({subject,photo:approved})},remain);
-   }).catch(()=>{/* Keep the current frame if sources fail. */});
-  },110);
-  return()=>{canceled=true;if(timer!==null)clearTimeout(timer)};
- },[subject,enabled]);
+     if(canceled||document.hidden)return;
+     if(good&&currentActResult(subject,publicLabel||subject,controller.signal)){
+      setActive({subject,photo:approved});return;
+     }
+    }
+  }).catch(()=>{/* No verified result leaves the new subject neutral. */});
+  return()=>{canceled=true;controller.abort()};
+ },[subject,enabled,publicLabel]);
  return {
   subject,
   photo:active?.subject===subject?active.photo:null,

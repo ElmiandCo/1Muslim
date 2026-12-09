@@ -1,30 +1,44 @@
 "use client";
+import {acousticTurn,continuousVoiceEnabled,voiceTimings} from "./hudhud-acoustic-turn";
+import {interfaceAction} from "./hudhud-interface";
+import {correctWakeWord,wakeConfidence} from "../lib/hudhud-living-query";
+import {hudHudLatestVoiceIntent as finalIntent} from "../lib/hudhud-smart-speech.mjs";
+import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
+
+import {echoSegments} from "./hudhud-playback-echo";
+import {cinemaCommand} from "./hudhud-cinema";
+import {fusionIntent} from "./hudhud-fusion";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {hudHudSoundsLikeOwnVoice} from "./use-hudhud-barge-in";
 import {hudHudLanguageCommand,hudHudLanguageAck,hudHudRecognitionLang,setHudHudLanguage,HUDHUD_LANGUAGE_EVENT} from "./hudhud-language-preference";
 import {normalizeSpokenHudHudQuestion} from "./hudhud-speech";
 import {hudHudResolveSpokenFollowup} from "./hudhud-live-followup";
 import {hudHudSpeechDecision} from "./hudhud-speech-decision";
+import {hudHudQuranCloseIntent} from "./hudhud-quran-request";
 import {hudHudVoiceCommitPending} from "./hudhud-voice-turn";
 import {hudHudAdaptiveSubmitPauseMs} from "./hudhud-natural-voice-guidance";
-import {hudHudSmartSpeechPlan} from "./hudhud-smart-speech.mjs";
+
+import {hudHudVoiceLiveDraft,hudHudVoiceMergeRestart,hudHudVoiceSettledPlan} from "./hudhud-voice-live-draft.mjs";
+import {hudHudVoiceSearchReview,hudHudSearchReviewPrompt} from "./hudhud-voice-search-review.mjs";
 import {hudHudGuestCleanCaption} from "./hudhud-guest-voice-caption";
 import {hudHudChoiceReply} from "./hudhud-offered-followup.mjs";
 import {hudHudVisualConfirmationProposal,hudHudVisualConfirmationFollowup,type HudHudPendingVisual} from "./hudhud-visual-confirmation";
 
-type SpeechResult={isFinal:boolean;0:{transcript:string}};
+type SpeechResult={isFinal:boolean;0:{transcript:string;confidence?:number}};
 type SpeechEvent={results:ArrayLike<SpeechResult>};
 type Recognizer={
  lang:string;continuous:boolean;interimResults:boolean;
  onresult:((event:SpeechEvent)=>void)|null;
  onstart:(()=>void)|null;
+ onspeechstart?:(()=>void)|null;
+ onspeechend?:(()=>void)|null;
  onerror:((event:{error:string})=>void)|null;
  onend:(()=>void)|null;
  start:()=>void;abort:()=>void;
 };
 type VoiceWindow=Window&{SpeechRecognition?:new()=>Recognizer;webkitSpeechRecognition?:new()=>Recognizer};
 type Caption={text:string;secondWait:boolean;visible:boolean};
-type Options={onQuestion:(text:string,kind?:"search"|"chat",topic?:string)=>void;onPreview?:(topic:string)=>void;onVisualPrompt?:(message:string)=>void;onStop:()=>void;onEnd?:()=>void;onSlide?:(step:-1|1)=>void;onLanguageCommand?:(reply:string)=>void;spokenText:string;priorQuestion?:string;followupExpected?:boolean};
+type Options={isConversation?:(words:string)=>boolean;onCinema?:(words:string)=>boolean;onQuestion:(text:string,kind?:"search"|"chat",topic?:string)=>void;onPreview?:(topic:string)=>void;onInterim?:(text:string)=>void;onVisualPrompt?:(message:string)=>void;onStop:()=>void;onEnd?:()=>void;onSlide?:(step:-1|1)=>void;onLanguageCommand?:(reply:string)=>void;spokenText:string;priorQuestion?:string;followupExpected?:boolean;quranActive?:boolean};
 
 /**
  * Explicitly activated, guest-safe speech transcription.
@@ -32,11 +46,13 @@ type Options={onQuestion:(text:string,kind?:"search"|"chat",topic?:string)=>void
  * browser/OS recognition service may process microphone input itself.
  * Only final text deliberately recognized as a question is sent to HudHud.
  */
-export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand,spokenText,priorQuestion="",followupExpected=false}:Options){
+export function useHudHudGuestVoiceCaption({isConversation,onQuestion,onCinema,onPreview,onInterim,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand,spokenText,priorQuestion="",followupExpected=false,quranActive=false}:Options){
  const context=useRef(priorQuestion);context.current=priorQuestion;
+ const timing=useRef(voiceTimings()).current;
+ const quranOpen=useRef(quranActive);quranOpen.current=quranActive;
  const followup=useRef(followupExpected);followup.current=followupExpected;
- const callbacks=useRef({onQuestion,onPreview,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand});
- callbacks.current={onQuestion,onPreview,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand};
+ const callbacks=useRef({isConversation,onQuestion,onCinema,onPreview,onInterim,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand});
+ callbacks.current={isConversation,onQuestion,onCinema,onPreview,onInterim,onVisualPrompt,onStop,onEnd,onSlide,onLanguageCommand};
  const spoken=useRef(spokenText);
  spoken.current=spokenText;
  const [active,setActive]=useState(false);
@@ -48,6 +64,11 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,
  const wanted=useRef(false);
  const submitted=useRef("");
  const pendingVisual=useRef<HudHudPendingVisual|null>(null);
+ // Guest confirmation habits stay ephemeral in this visit. Never save the
+ // transcript, audio, or a guest identity to browser storage.
+ const pendingSearch=useRef("");
+ const searchHabit=useRef({confirmations:0,declines:0});
+ const rawTranscript=useRef("");
  const unfinishedVoice=useRef("");
  const lastQuiet=useRef<{text:string;at:number}>({text:"",at:0});
  const hide=useRef<ReturnType<typeof setTimeout>|null>(null);
@@ -63,20 +84,22 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,
  };
  const stopListening=useCallback(()=>{
   wanted.current=false;
-  pendingVisual.current=null;callbacks.current.onVisualPrompt?.("");
+  setCaption(old=>old.visible?{...old,visible:false}:old);
+  pendingVisual.current=null;pendingSearch.current="";callbacks.current.onVisualPrompt?.("");
   if(retry.current)clearTimeout(retry.current);
   retry.current=null;
   clearSubmit();unfinishedVoice.current="";
   const old=recognizer.current;
   recognizer.current=null;
-  if(old){old.onstart=null;old.onend=null;old.onerror=null;old.onresult=null;try{old.abort()}catch{}}
+  window.dispatchEvent(new Event("1muslim:hudhud:user-sound-end"));
+  if(old){old.onstart=null;old.onend=null;old.onerror=null;old.onresult=null;old.onspeechstart=null;old.onspeechend=null;try{old.abort()}catch{}}
   setActive(false);
  },[]);
  const startRecognition=useCallback(function start(){
-  if(!wanted.current||document.hidden)return;
+  if(!wanted.current||recognizer.current||document.hidden)return;
   const host=window as VoiceWindow;
   const Voice=host.SpeechRecognition||host.webkitSpeechRecognition;
-  if(!Voice){wanted.current=false;setAvailable(false);setStatus("Microphone transcription unavailable on this browser.");return}
+  if(!Voice){wanted.current=false;setAvailable(false);setPermissionResolved(true);setStatus("Microphone transcription unavailable on this browser.");return}
   try{
    const rec=new Voice();
    recognizer.current=rec;
@@ -86,8 +109,21 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,
     if(recognizer.current!==rec||!wanted.current)return;
     setPermissionResolved(true);setActive(true);setStatus("");
    };
+   const endpoint=acousticTurn(timing);
+   rec.onspeechstart=()=>{
+    if(recognizer.current!==rec||!wanted.current)return;
+    endpoint.start();clearSubmit();
+    if(recognizer.current===rec&&wanted.current)
+     window.dispatchEvent(new Event("1muslim:hudhud:user-sound-start"));
+   };
+   rec.onspeechend=()=>{
+    if(recognizer.current===rec)endpoint.end();
+    if(recognizer.current===rec)
+     window.dispatchEvent(new Event("1muslim:hudhud:user-sound-end"));
+   };
    let consumed="";
-   const carried=unfinishedVoice.current;
+   let carried=unfinishedVoice.current;
+   let rawCarry=carried?rawTranscript.current:"";
    let dispatchedAt=0;
    let pending:{snapshot:string;query:string;topic:string;kind:"search"|"chat"}|null=null;
    const flush=()=>{
@@ -95,16 +131,19 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,
     if(!item||!wanted.current||document.hidden||consumed===item.snapshot)return;
     if(Date.now()-dispatchedAt<500)return;
     consumed=item.snapshot;submitted.current=item.query;dispatchedAt=Date.now();
-    unfinishedVoice.current="";
+    unfinishedVoice.current=carried=rawCarry="";
     setCaption(old=>({...old,visible:false}));
-    callbacks.current.onQuestion(item.query,item.kind,item.topic);
+    if(!continuousVoiceEnabled())stopListening();callbacks.current.onQuestion(item.query,item.kind,item.topic);
    };
+   const isEcho=echoSegments();
    rec.onresult=event=>{
     if(!wanted.current||recognizer.current!==rec||document.hidden)return;
+    const segments:{text:string;confidence?:number}[]=[];
     const parts:string[]=[],finals:string[]=[];
     for(let i=0;i<event.results.length;i++){
      const part=event.results[i]?.[0]?.transcript?.trim();
-     if(!part)continue;
+     if(!part||isEcho(i,part,event.results[i].isFinal))continue;
+     segments.push({text:event.results[i][0].transcript,confidence:event.results[i][0].confidence});
      parts.push(part);
      if(event.results[i].isFinal)finals.push(part);
     }
@@ -113,12 +152,39 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,
     // Web Speech sends a CUMULATIVE result list. Keep the same recognizer
     // alive across questions while ignoring already submitted segments.
     if(consumed&&raw===consumed)return;
-    const fresh=raw.startsWith(consumed)?raw.slice(consumed.length).trim():raw;
-    if(!fresh||hudHudSoundsLikeOwnVoice(fresh,spoken.current))return;
-    failures.current=0;
-    const full=normalizeSpokenHudHudQuestion(carried?carried+" "+fresh:fresh);
+    const heard=raw.startsWith(consumed)?raw.slice(consumed.length).trim():raw;
+    if(!heard||hudHudSoundsLikeOwnVoice(heard,spoken.current))return;
+    endpoint.update();failures.current=0;
+    if(consumed||!unfinishedVoice.current){carried="";rawCarry=""}
+    rawTranscript.current=hudHudVoiceMergeRestart(rawCarry,heard);
+    const fresh=finalIntent(correctWakeWord(heard,wakeConfidence(segments,heard)));
+    const full=normalizeSpokenHudHudQuestion(finalIntent(hudHudVoiceMergeRestart(carried,fresh)));
+    if(finals.join(" ").trim()===raw&&interfaceAction(full)&&callbacks.current.onCinema?.(full)){
+     clearSubmit();consumed=raw;unfinishedVoice.current="";pending=null;setCaption(old=>({...old,visible:false}));return;
+    }
+    if(finals.join(" ").trim()===raw&&cinemaCommand(full)&&callbacks.current.onCinema?.(full)){
+     consumed=raw;pending=null;stopListening();return;
+    }
+    if(hudHudLiveColorCue(full)){
+     clearSubmit();pending=null;
+     if(finals.join(" ").trim()===raw){
+      consumed=raw;unfinishedVoice.current="";
+      setCaption(old=>({...old,visible:false}));
+      stopListening();callbacks.current.onQuestion(full,"search");
+     }
+     return;
+    }
     unfinishedVoice.current=full;
     showCaption(full);
+    // The same consented Web Speech result that paints user words yields
+    // the narrator's audio/text floor; this is never a new mic or request.
+    callbacks.current.onInterim?.(full);
+    // The corrected words appear in the original search field immediately,
+    // never as a second recorder or an early AI network request.
+    if(pendingSearch.current&&/^\\s*(?:no|nope|nah|not that)\\b/i.test(full))callbacks.current.onPreview?.("");
+    else if(pendingSearch.current&&/^(?:yes|yeah|yep|correct|okay|ok|sure|go ahead|submit|click)/i.test(full))
+     callbacks.current.onPreview?.(pendingSearch.current);
+    else callbacks.current.onPreview?.(hudHudVoiceLiveDraft(full));
     clearSubmit();
     const switchTo=hudHudLanguageCommand(fresh);
     if(switchTo&&finals.join(" ").trim()===raw){
@@ -131,15 +197,58 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,
      return;
     }
     const now=Date.now();
+    if(finals.join(" ").trim()===raw&&fusionIntent(full)){
+     consumed=raw;unfinishedVoice.current="";pending=null;
+     stopListening();callbacks.current.onQuestion(full,"search");return;
+    }
     // "Submit this" commits only an uncommitted review draft in memory.
     // It never replays a prior completed query or searches those words.
+    if(finals.join(" ").trim()!==raw){pending=null;return}
+    // An actual question precedes generic subject/search classification. A newer
+    // pending visual or search confirmation still owns its own yes/no response.
+    if(!pendingSearch.current&&!pendingVisual.current&&callbacks.current.isConversation?.(full)){
+     pending={snapshot:raw,query:full,topic:"",kind:"chat"};
+     submit.current=setTimeout(flush,1250);
+     return;
+    }
+    const searchReview=hudHudVoiceSearchReview(full,pendingSearch.current,searchHabit.current);
+    if(searchReview.kind!=="pass"){
+     pending=null;
+     const snapshot=raw,stable=finals.join(" ").trim()===raw;
+     submit.current=setTimeout(()=>{
+      if(!wanted.current||document.hidden||consumed===snapshot)return;
+      consumed=snapshot;unfinishedVoice.current="";
+      setCaption(old=>({...old,visible:false}));
+      if(searchReview.kind==="clear"){
+       pendingSearch.current="";searchHabit.current.declines=Math.min(20,searchHabit.current.declines+1);
+       callbacks.current.onPreview?.("");
+       callbacks.current.onVisualPrompt?.("Okay, cleared. What would you like to search for instead?");
+       return;
+      }
+      if(searchReview.kind==="confirm"){
+       pendingSearch.current=searchReview.query;
+       callbacks.current.onPreview?.(searchReview.query);
+       callbacks.current.onVisualPrompt?.(hudHudSearchReviewPrompt(searchReview.query));
+       return;
+      }
+      if(searchReview.kind==="submit"){
+       if(searchReview.confirmed)searchHabit.current.confirmations=Math.min(20,searchHabit.current.confirmations+1);
+       pendingSearch.current="";callbacks.current.onVisualPrompt?.("");
+       stopListening();callbacks.current.onQuestion(searchReview.query,"search",searchReview.query);
+      }
+     },Math.max(1100,stable?1300:1650));
+     return;
+    }
+    if(searchReview.dismissPending){
+     pendingSearch.current="";callbacks.current.onVisualPrompt?.("");
+    }
     const confirmed=hudHudVoiceCommitPending(fresh,pending?.query||"");
     if(confirmed){
      pending={snapshot:raw,query:confirmed,topic:confirmed,kind:"search"};
      flush();return;
     }
     const decision=hudHudSpeechDecision(hudHudResolveSpokenFollowup(fresh,context.current));
-    if(decision.kind==="end"){
+    if(decision.kind==="end"||quranOpen.current&&hudHudQuranCloseIntent(fresh)){
      pendingVisual.current=null;callbacks.current.onVisualPrompt?.("");
      unfinishedVoice.current="";consumed=raw;submitted.current="";callbacks.current.onEnd?.();return;
     }
@@ -176,7 +285,7 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,
        if(answer.kind==="cancel")return; // No search or generated reply.
        if(answer.kind==="submit"){
         submitted.current=answer.query;
-        callbacks.current.onQuestion(answer.query,"search",answer.query);
+        stopListening();callbacks.current.onQuestion(answer.query,"search",answer.query);
        }
       }else if(proposed){
        pendingVisual.current=proposed;
@@ -194,23 +303,29 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,
       if(!wanted.current||document.hidden||consumed===snapshot)return;
       consumed=snapshot;unfinishedVoice.current="";
       setCaption(old=>({...old,visible:false}));
-      callbacks.current.onQuestion(full,"chat");
+      stopListening();callbacks.current.onQuestion(full,"chat");
      },Math.max(1200,stable?1300:1650));
      return;
     }
-    const smart=hudHudSmartSpeechPlan(full);
-    if(smart.autoSubmit&&smart.kind==="search")callbacks.current.onPreview?.(smart.topic);
+    const smart=hudHudVoiceSettledPlan(full);
+    // Keep original spoken words in the pill rather than replacing with a guessed topic.
     if(!smart.autoSubmit){pending=null;unfinishedVoice.current=full;return}
     const finalRaw=finals.join(" ").trim();
     const stable=finalRaw===raw;
     pending={snapshot:raw,query:smart.context,topic:smart.topic,kind:smart.kind==="chat"?"chat":"search"};
+    if(stable&&smart.kind!=="chat")endpoint.final(full,()=>{
+     if(recognizer.current!==rec||!wanted.current||pending?.snapshot!==raw||consumed===raw)return false;
+     clearSubmit();flush();return consumed===raw;
+    });
     submit.current=setTimeout(flush,Math.max(smart.silenceMs+(stable?0:500),hudHudAdaptiveSubmitPauseMs({
      words:fresh.match(/\S+/gu)?.length||0,
      corrections:/\b(?:actually|no wait|i mean|instead)\b/i.test(fresh)?1:0
     })));
    };
    rec.onerror=error=>{
+    endpoint.dispose();
     if(recognizer.current!==rec)return;
+    window.dispatchEvent(new Event("1muslim:hudhud:user-sound-end"));
     // Browser no-speech/chunk endings are not proof the person finished.
     // Keep the ordinary silence window; no surprise early submission.
     recognizer.current=null;setActive(false);
@@ -225,7 +340,9 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,
     }
    };
    rec.onend=()=>{
+    endpoint.dispose();
     if(recognizer.current!==rec)return;
+    window.dispatchEvent(new Event("1muslim:hudhud:user-sound-end"));
     // A browser-forced restart cannot cut a long thought in half.
     // A pending query still needs the FULL silence timer to complete.
     if(!pending&&unfinishedVoice.current)unfinishedVoice.current=unfinishedVoice.current.slice(-1800);
@@ -241,7 +358,25 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,
    wanted.current=false;recognizer.current=null;setActive(false);
    setStatus("Tap the microphone again or type your question.");
   }
- },[]);
+ },[stopListening]);
+ const deferPermission=useCallback(()=>{
+  // "Not now" never activates recording or stores the decision.
+  stopListening();setPermissionResolved(true);
+  setStatus("Microphone off. Tap to enable whenever you're ready.");
+ },[stopListening]);
+ const ensureListening=useCallback(()=>{
+  // An intentional tap is a recovery/ON gesture, not an implicit OFF switch.
+  if(active&&recognizer.current)return;
+  if(retry.current){clearTimeout(retry.current);retry.current=null}
+  const pending=recognizer.current;
+  if(pending){
+   recognizer.current=null;
+   pending.onstart=null;pending.onend=null;pending.onerror=null;pending.onresult=null;
+   try{pending.abort()}catch{}
+  }
+  wanted.current=true;submitted.current="";failures.current=0;
+  startRecognition(); // iOS user activation stays inside the click handler
+ },[active,startRecognition]);
  const toggle=useCallback(()=>{
   if(wanted.current){stopListening();return}
   wanted.current=true;submitted.current="";
@@ -253,22 +388,24 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,
   // receive a new OS prompt; allow their intro without requesting access.
   let live=true;
   let permission:PermissionStatus|null=null;
-  const read=()=>{if(live&&permission&&permission.state!=="prompt")setPermissionResolved(true)};
+  const read=()=>{
+   if(!live||!permission)return;
+   if(permission.state!=="prompt")setPermissionResolved(true);
+   if(permission.state==="denied"&&wanted.current){
+    stopListening();setStatus("Microphone access denied. Allow it in browser settings or type instead.");
+   }
+  };
   if(navigator.permissions?.query){
    void navigator.permissions.query({name:"microphone" as PermissionName}).then(result=>{
     if(!live)return;
     permission=result;
     permission.addEventListener("change",read);
     read();
-    // Existing permission: rearm on app entry, no new prompt and no
-    // manual tap. A first-time visitor still chooses Allow explicitly.
-    if(result.state==="granted"&&!wanted.current&&!document.hidden){
-     wanted.current=true;failures.current=0;startRecognition();
-    }
+    // An existing browser grant does not arm a new Home turn.
    }).catch(()=>{/* Some Safari versions lack this permission query. */});
   }
   return()=>{live=false;permission?.removeEventListener("change",read)};
- },[startRecognition]);
+ },[stopListening]);
  useEffect(()=>{
   const changeLanguage=()=>{try{recognizer.current?.abort()}catch{}};
   window.addEventListener(HUDHUD_LANGUAGE_EVENT,changeLanguage);
@@ -285,5 +422,5 @@ export function useHudHudGuestVoiceCaption({onQuestion,onPreview,onVisualPrompt,
    if(hide.current)clearTimeout(hide.current);
   };
  },[stopListening]);
- return {caption,active,available,status,toggle,permissionResolved};
+ return {timing,rawTranscript,caption,active,available,status,toggle,ensureListening,stopListening,deferPermission,permissionResolved};
 }

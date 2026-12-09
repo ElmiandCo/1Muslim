@@ -1,0 +1,69 @@
+/* The retired preview strip left an implicit third grid row between the
+ * reader/photo and the membership cards. Reclaim that empty row on idle Home
+ * and during the white Qur'an reader without touching photo-story rails. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:not(:has(.hldDeck)){
+ height:calc(clamp(465px,70svh,665px) - 232px)!important;
+ transition:height .46s cubic-bezier(.22,.73,.24,1)!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:not(:has(.hldDeck))>.shcStack{
+ grid-template-rows:minmax(190px,1fr) 64px!important;
+ transition:grid-template-rows .46s cubic-bezier(.22,.73,.24,1)!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:not(:has(.hldDeck))>.shcStack>.shcTierChooser{
+ grid-row:2!important;transform:none!important;
+ transition:opacity .26s ease,height .46s cubic-bezier(.22,.73,.24,1)!important;
+}
+/* Override the older idle-only lift at its full selector specificity. With
+ * only two tracks it would pull the price cards over the photograph. */
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"][data-hudhud-game="off"][data-presenting="false"][data-command-passage="false"][data-offer-active="false"]:not([data-quran-home-layout="landing"]):not(:has(.hldDeck)){
+ margin-bottom:0!important;
+ transition:height .46s cubic-bezier(.22,.73,.24,1),margin-bottom .46s cubic-bezier(.22,.73,.24,1)!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"][data-hudhud-game="off"][data-presenting="false"][data-command-passage="false"][data-offer-active="false"]:not([data-quran-home-layout="landing"]):not(:has(.hldDeck))>.shcStack>.shcTierChooser{
+ transform:none!important;
+ transition:opacity .26s ease,height .46s cubic-bezier(.22,.73,.24,1),transform .46s cubic-bezier(.22,.73,.24,1)!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="landing"][data-card-drag-enabled="false"][data-docked-command="true"]{
+ height:calc(clamp(465px,70svh,665px) - 306px)!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="landing"][data-card-drag-enabled="false"][data-docked-command="true"]>.shcStack{
+ grid-template-rows:minmax(190px,1fr) 0px!important;gap:0!important;
+}
+.smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="landing"][data-card-drag-enabled="false"][data-docked-command="true"]>.shcStack>.shcTierChooser{
+ height:0!important;min-height:0!important;opacity:0!important;
+ overflow:hidden!important;visibility:hidden!important;pointer-events:none!important;
+}
+.smhPage.smhEditorialFit .shcQuranLanding .shcQuranDone{
+ position:absolute;top:11px;right:11px;z-index:13;
+ min-height:34px;padding:5px 12px;border:1px solid #d9e3e2;border-radius:999px;
+ background:#fff;color:#365655;font:650 12px/1.2 system-ui,sans-serif;
+ cursor:pointer;
+}
+.smhPage.smhEditorialFit .shcQuranLanding .shcQuranDone:focus-visible{
+ outline:2px solid #365655;outline-offset:2px;
+}
+@media(max-width:650px){
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:not(:has(.hldDeck)){
+  height:calc(clamp(452px,70svh,605px) - 217px)!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:not(:has(.hldDeck))>.shcStack{
+  grid-template-rows:minmax(160px,1fr) 62px!important;gap:9px!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="landing"][data-card-drag-enabled="false"][data-docked-command="true"]{
+  height:calc(clamp(452px,70svh,605px) - 288px)!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-quran-home-layout="landing"][data-card-drag-enabled="false"][data-docked-command="true"]>.shcStack{
+  grid-template-rows:minmax(160px,1fr) 0px!important;gap:0!important;
+ }
+}
+@media(prefers-reduced-motion:reduce),(update:slow){
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:not(:has(.hldDeck)),
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:not(:has(.hldDeck))>.shcStack,
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"]:not(:has(.hldDeck))>.shcStack>.shcTierChooser{
+  transition:none!important;
+ }
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"][data-hudhud-game="off"][data-presenting="false"][data-command-passage="false"][data-offer-active="false"]:not([data-quran-home-layout="landing"]):not(:has(.hldDeck)),
+ .smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"][data-docked-command="true"][data-hudhud-game="off"][data-presenting="false"][data-command-passage="false"][data-offer-active="false"]:not([data-quran-home-layout="landing"]):not(:has(.hldDeck))>.shcStack>.shcTierChooser{
+  transition:none!important;
+ }
+}

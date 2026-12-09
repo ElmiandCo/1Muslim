@@ -33,7 +33,7 @@ test("member foreground recognizer previews color while speech finishes; explici
 test("narration and captured speech have separate readable colors while both remain visible",()=>{
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/search/hudhud-live-voice-command.css");
- assert.match(card,/showInlineVoice&&liveTopWords.length>0&&<div className="shcInlineSpeech shcSpeakerUser"/);
+ assert.match(card,/userOwnsSpeechStage&&<div className="shcInlineSpeech shcSpeakerUser shcUserTopSpeech"/);
  assert.match(card,/showingOffer\?<div className="shcAccessGuide"/);
  assert.match(card,/setCommandHeight\(current=>Math\.max\(current,/);
  assert.match(css,/\.shcInlineSpeech p\{[\s\S]*?color:#1765d1!important/);
@@ -103,7 +103,10 @@ test("the real narrated barge-in callback never cuts speech for red or benign qu
  assert.doesNotMatch(block,/if\(speechActive\.current&&action==="finish-sentence"\)\{/);
  assert.match(block,/stopAudio\(\);triggerSubmitPulse\(\);runQuestion\(query,"hudhud"\)/);
  assert.match(block,/if\(!query\)\{setSearch\(""\);return\}/);
- assert.doesNotMatch(block,/onUtterance:words=>\{[\s\S]{0,140}stopAudio\(\)/);
+ // New owner-directed contract: on genuine interim words the player fades,
+ // and only after full capture does the ordinary stop/submit path finish.
+ assert.ok(member.includes("voicePlayer.current?.fadeOut(420)"));
+ assert.ok(block.includes("if(voiceYieldingRef.current)stopAudio();"));
 });
 
 // Regression from the owner's iPhone volume recording: audio preparation

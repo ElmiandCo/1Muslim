@@ -78,6 +78,9 @@ export function useHudHudSinglePhotoDirector({
   // A change of spoken subject replaces stale waiting image candidates.
   if(st.scene!==sceneKey){
    st.scene=sceneKey;clear();st.queue=[];
+   if(!safe.some(item=>item.photo.src===st.current?.src)){
+    st.current=null;st.shownAt=0;setDisplayed(null);
+   }
    // Scene boundaries, explicit Back/Next and newly spoken visual subjects
    // can advance the image, but cannot trigger a second competing timer.
    // Keep the entire answer's seen list so adjacent slides do not oscillate.
@@ -113,5 +116,9 @@ export function useHudHudSinglePhotoDirector({
  },[]);
  // Never briefly reuse a photo from the previous request before the reset
  // effect runs; no unrelated "cats" frame in an entirely new presentation.
- return state.current.key===presentationKey?displayed:null;
+ if(!displayed||blocked.includes(displayed.src)||state.current.key!==presentationKey)return null;
+ if(pinned)return pinned;
+ // An effect runs after paint. Hide the prior owner synchronously when a
+ // cue changes, including scenes for which there are no verified images.
+ return contenders.some(item=>item.photo.src===displayed.src)?displayed:null;
 }

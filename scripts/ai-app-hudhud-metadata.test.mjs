@@ -8,23 +8,23 @@ const manifest=read("app/manifest.ts");
 const checkout=read("app/api/stripe/checkout/route.ts");
 
 test("root HTML and social metadata consistently describe 1Muslim.Live as a HudHud-powered AI app",()=>{
- assert.match(layout,/title: "1Muslim\.Live — HudHud AI Muslim App/);
+ assert.match(layout,/title: "1Muslim\.Live \| Muslim Social Media with HudHud Voice AI"/);
  assert.match(layout,/applicationName: "1Muslim\.Live — HudHud AI"/);
- assert.match(layout,/AI-powered Muslim app built around HudHud/);
+ assert.match(layout,/Muslim social media platform with HudHud AI/);
  assert.match(layout,/keywords: \["1Muslim\.Live"/);
  assert.match(layout,/openGraph: \{/);
- assert.match(layout,/An AI-Powered Muslim App with HudHud/);
+ assert.match(layout,/openGraph: \{[^}]*Muslim Social Media with HudHud Voice AI/);
  assert.match(layout,/twitter: \{/);
- assert.match(layout,/1Muslim\.Live — HudHud AI Muslim App/);
+ assert.match(layout,/twitter: \{[^}]*Muslim Social Media with HudHud Voice AI/);
  assert.match(layout,/Qur’an learning/);
  assert.match(layout,/DeepWatch/);
 });
 
 test("Search Home and installed app metadata describe real HudHud search, not an obsolete quota",()=>{
- assert.match(search,/title:"1Muslim\.Live AI Search \| Ask HudHud/);
- assert.match(search,/AI-powered Muslim app/);
- assert.match(search,/openGraph:/);
- assert.match(search,/twitter:/);
+ assert.match(search,/const title = "HudHud AI \| Voice Search & Muslim Social Media on 1Muslim\.Live"/);
+ assert.match(search,/Talk to HudHud, the AI assistant for Muslims/);
+ assert.match(search,/openGraph: \{ title, description/);
+ assert.match(search,/twitter: \{ card: "summary", title, description/);
  assert.doesNotMatch(search,/three free conversational replies/i);
  assert.match(manifest,/"name": "1Muslim\.Live — HudHud AI App"/);
  assert.match(manifest,/"description": "AI-powered Muslim app with HudHud AI search/);

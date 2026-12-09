@@ -323,10 +323,6 @@
 }
 .shcCitedScene{display:flex;flex-direction:column;gap:7px}
 .shcCitedHeading{font-size:10px;letter-spacing:.1em;font-weight:730;color:#527c85}
-.shcCitedScene .shcVerseArabic{
- display:block;font-family:serif;font-size:clamp(22px,3.1vw,35px);
- font-weight:550;line-height:1.85;text-align:center;overflow-wrap:anywhere;
-}
 .shcCitedScene p,.shcStack[data-has-reply="true"] .shcCitedScene p{
  display:block;overflow:visible;font-size:clamp(13px,1.8vw,18px);
  font-weight:480;line-height:1.55;white-space:normal;
@@ -386,7 +382,6 @@
  .shcStack[data-has-reply="true"] .shcVoiceFloat{padding:14px}
  .shcStack[data-has-reply="true"] .shcVoiceCopy{margin:8px 0 4px}
  .shcStack[data-has-reply="true"] .shcVoiceCopy>p{font-size:16px}
- .shcCitedScene .shcVerseArabic{font-size:24px;line-height:1.75}
  .shcCitedScene p,.shcStack[data-has-reply="true"] .shcCitedScene p{font-size:14px}
  .smhSourceDisclosure .hudStoryArticleScroll{max-height:54dvh}
 }
@@ -968,4 +963,174 @@
 @media(prefers-reduced-motion:reduce){
  .shcVoiceFloat[data-mic-bounce="true"]{animation:none!important;transform:none!important}
  .shcStack[data-user-speaking="true"] .shcLiveCaption{transition:none!important}
+}
+
+
+/* HudHud nanotech landing: one white media layer only; existing Search Home
+   remains owner of voice, search, pricing and live presentation. */
+.shcPhotoFloat>.shcNanoIdleLayer{position:absolute;inset:0;z-index:51;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:inherit;pointer-events:none;isolation:isolate;transition:background-color .7s ease}
+.shcPhotoFloat>.shcNanoIdleLayer .hnOrbStage{background:transparent;min-height:0;pointer-events:none}
+.shcPhotoFloat>.shcNanoIdleLayer .hnOrbField{width:auto;height:min(94%,470px);max-width:100%;aspect-ratio:1}
+@media(prefers-reduced-motion:reduce){.shcPhotoFloat>.shcNanoIdleLayer{transition:none}}
+
+
+/* One orb, never a duplicate avatar. When a source image takes over the
+   presentation, the orb retreats to a small passive narrator companion.
+   It continues following actual TTS energy while keeping the photo visible. */
+.shcPhotoFloat>.shcNanoIdleLayer{
+ transition:background-color .65s ease,opacity .65s ease,padding .7s ease!important
+}
+.shcPhotoFloat>.shcNanoIdleLayer .hnOrbStage{
+ transition:width .72s cubic-bezier(.18,.68,.26,1),
+ height .72s cubic-bezier(.18,.68,.26,1),
+ transform .72s cubic-bezier(.18,.68,.26,1),
+ opacity .4s ease;
+}
+.shcPhotoFloat>.shcNanoIdleLayer[data-has-reply="true"]{
+ align-items:flex-end;justify-content:flex-end;
+ padding:0 clamp(8px,2vw,17px) clamp(9px,2.2vw,18px) 0;
+ background:transparent!important;
+ opacity:.91;
+}
+.shcPhotoFloat>.shcNanoIdleLayer[data-has-reply="true"] .hnOrbStage{
+ flex:0 0 auto;width:clamp(78px,17vw,116px)!important;
+ height:clamp(78px,17vw,116px)!important;
+ min-height:0!important;border-radius:50%;background:transparent!important;
+}
+.shcPhotoFloat>.shcNanoIdleLayer[data-has-reply="true"] .hnOrbField{
+ width:94%!important;height:94%!important;aspect-ratio:1!important
+}
+.shcPhotoFloat>.shcNanoIdleLayer[data-has-reply="true"][data-narrating="false"]{
+ opacity:0;visibility:visible
+}
+@media(max-width:430px){
+ .shcPhotoFloat>.shcNanoIdleLayer[data-has-reply="true"] .hnOrbStage{
+  width:80px!important;height:80px!important
+ }
+}
+/* An answer without a verified photo keeps the ONE tech orb centered.
+   The small companion is reserved for answers that actually show media. */
+.shcPhotoFloat>.shcNanoIdleLayer[data-orb-only="true"]{
+ align-items:center;justify-content:center;padding:0;opacity:1;
+}
+/* Narration may end while a text-only answer stays on screen. Its centered
+   orb must remain visible instead of inheriting the photo companion fade. */
+.shcPhotoFloat>.shcNanoIdleLayer[data-has-reply="true"][data-orb-only="true"][data-narrating="false"]{
+ opacity:1;
+}
+.shcPhotoFloat>.shcNanoIdleLayer[data-orb-only="true"] .hnOrbStage{
+ width:100%!important;height:100%!important;border-radius:0;
+}
+.shcPhotoFloat>.shcNanoIdleLayer[data-orb-only="true"] .hnOrbField{
+ width:100%!important;height:100%!important;min-height:0!important;
+ max-width:none!important;aspect-ratio:auto!important;
+}
+@media(prefers-reduced-motion:reduce){
+ .shcPhotoFloat>.shcNanoIdleLayer,
+ .shcPhotoFloat>.shcNanoIdleLayer .hnOrbStage{transition:none!important}
+}
+
+
+/* ORB-ONLY LANDING — owner-circled rectangle in 11:39 screenshot.
+   The video/photo surface must be genuinely TRANSPARENT; painting it #fff
+   still creates a visible square against the page's naturally white canvas.
+   Only the floating orb remains; no new border, fill, shadow or backing card.
+   Explicit color requests and sourced answer photos retain their own stages. */
+.shcPhotoEntrance[data-nano-transparent="true"],
+.shcPhotoFloat[data-nano-transparent="true"]{
+ background:none!important;
+ background-color:transparent!important;
+ background-image:none!important;
+ border:0!important;
+ box-shadow:none!important;
+ outline:0!important;
+ -webkit-backdrop-filter:none!important;
+ backdrop-filter:none!important;
+}
+.shcPhotoFloat[data-nano-transparent="true"]::before,
+.shcPhotoFloat[data-nano-transparent="true"]::after{
+ display:none!important;
+ content:none!important;
+}
+/* Don't show an underlying still, credit, video or gallery through the now
+   transparent overlay. Preserve the existing invisible speaker tap target. */
+.shcPhotoFloat[data-nano-transparent="true"] >
+  :not(.shcNanoIdleLayer):not(.shcIdleInterestTap):not(.shcTapConfirmation--speaker):not(.shcNumberedBeat){
+ visibility:hidden!important;
+ opacity:0!important;
+ pointer-events:none!important;
+}
+.shcPhotoFloat[data-nano-transparent="true"] > .shcNanoIdleLayer{
+ background:none!important;
+ background-color:transparent!important;
+ background-image:none!important;
+ border:none!important;
+ box-shadow:none!important;
+ -webkit-backdrop-filter:none!important;
+ backdrop-filter:none!important;
+}
+.shcPhotoFloat[data-nano-transparent="true"] .hnOrbStage,
+.shcPhotoFloat[data-nano-transparent="true"] .hnOrbField,
+.shcPhotoFloat[data-nano-transparent="true"] .hnOrbCanvas,
+.shcPhotoFloat[data-nano-transparent="true"] .hnOrbWebGL{
+ background:none!important;
+ background-color:transparent!important;
+ background-image:none!important;
+ border:none!important;
+ box-shadow:none!important;
+}
+/* Ambient halo was drawn as another visual backdrop. Keep the liquid-glass
+   illumination INSIDE the sphere, not behind it as an oversized rectangle. */
+.shcPhotoFloat[data-nano-transparent="true"] .hnOrbField::before{
+ display:none!important;
+ content:none!important;
+}
+@media(forced-colors:active){
+ .shcPhotoFloat[data-nano-transparent="true"] > .shcNanoIdleLayer{background:none!important}
+}
+
+
+/* Transparent orb-only landing: let the site's day/night helix show through.
+   The atmosphere is a sibling of the media card, so clearing the orb alone
+   cannot remove its soft rectangular photo wash. */
+.shcStableRoot .shcAtmosphere[data-nano-transparent="true"]{
+ display:none!important;background:none!important;background-image:none!important;
+ filter:none!important;opacity:0!important;-webkit-mask-image:none!important;mask-image:none!important;
+}
+/* Use the full landscape stage for the existing voice field. The orb renderer
+   sizes its sphere from the shorter canvas dimension, so widening this field
+   leaves the pearl the same size while giving its blurred waves room to fade. */
+.shcPhotoEntrance[data-nano-transparent="true"]{
+ left:0!important;right:0!important;width:100%!important;
+ overflow:visible!important;border-radius:0!important;
+}
+.shcPhotoFloat[data-nano-transparent="true"]{
+ overflow:visible!important;border-radius:0!important;animation:none!important;
+}
+.shcPhotoFloat[data-nano-transparent="true"]>.shcNanoIdleLayer[data-nano-transparent="true"]{
+ overflow:visible!important;border-radius:0!important;
+}
+.shcPhotoFloat[data-nano-transparent="true"] .hnOrbStage{overflow:visible!important}
+.shcNanoIdleLayer[data-nano-transparent="true"] .hnOrbField{contain:layout!important}
+.shcNanoIdleLayer[data-nano-transparent="true"] .hnOrbVoiceRings{
+ inset:0!important;
+ -webkit-mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.2) 9%,#000 22%,#000 78%,rgba(0,0,0,.2) 91%,transparent 100%);
+ mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.2) 9%,#000 22%,#000 78%,rgba(0,0,0,.2) 91%,transparent 100%);
+}
+
+/* Keep live words above the orb even after a tap brings media forward. */
+.shcStableRoot[data-front] .shcStack:is([data-user-speaking="true"],[data-speaking="true"]):has(.shcNanoIdleLayer) .shcVoiceEntrance{
+ z-index:7!important
+}
+.shcStableRoot[data-fusion-zoom="true"] :is(.shcPhotoFloat>img,.hldPhotoCrossfade,.hudhudProphetHeading){
+ scale:1.22;transform-origin:center;transition:scale 180ms ease-out
+}
+.shcStableRoot .shcQuranReadingBody>.shcExplainVerse{
+ position:relative;z-index:3;padding:.45rem .85rem;border:1px solid #c6d8d2;border-radius:2rem;
+ background:white;color:#174838;font:600 .82rem/1.3 system-ui;cursor:pointer
+}
+@media(prefers-reduced-motion:reduce){.shcStableRoot[data-fusion-zoom="true"] *{transition:none!important}}
+
+.smhPage.smhEditorialFit .shcStableRoot[data-fusion-zoom="true"][data-quran-home-layout="landing"] .shcQuranLanding .shcQuranReadingBody .hudVerseArabic{
+ font-size:clamp(38px,6.6vw,70px)!important
 }

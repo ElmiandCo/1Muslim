@@ -83,3 +83,11 @@
  font:580 clamp(13px,2vw,17px)/1.5 system-ui,sans-serif;
  letter-spacing:0;
 }
+
+/* A source-free answer shows the tech orb on the page, without a colored
+   fallback panel or the old blurred circle behind it. */
+.hldDeck[data-media="none"][data-visual-always="true"]:has(.shcPresentationOrb[data-visible="true"]) .hldMedia,
+.hldDeck[data-media="none"][data-visual-always="true"]:has(.shcPresentationOrb[data-visible="true"]) .hldBirdCanvas{
+ background:transparent!important;border:0!important;box-shadow:none!important;
+}
+.hldDeck[data-media="none"][data-visual-always="true"] .hldBirdCanvas::before{display:none}

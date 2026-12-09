@@ -1,7 +1,7 @@
+import "./hudhud-dual-home.test.mjs";
+import "./hudhud-pane-browser.test.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
-// The live CardStack CI suite also verifies its optional, source-backed shop mode.
-import "./hudhud-shopping-home.test.mjs";
 import {readFileSync} from "node:fs";
 import {chooseHudHudAmbientVisual} from "../app/lib/hudhud-presenter-plan.ts";
 import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
@@ -75,7 +75,9 @@ test("three current membership options render in the real Search Home paired-car
  assert.match(card,/MEMBERSHIPS\.map\(\(tier,index\)=>/);
  assert.match(card,/aria-pressed=\{index===selectedPlan\}/);
  assert.match(card,/setSelectedPlan\(index\)/);
- assert.match(card,/!isAnswerMode&&\(shopMode\?<nav className="shcTierChooser shcShopActions"/); // Tiers survive on ordinary Home; directions temporarily take their slot.
+ assert.match(card,/!isAnswerMode&&!directionMode&&!dockedCommand&&tiers/);
+ assert.match(card,/showPrices&&tiers/);
+ assert.doesNotMatch(card,/shcDirectionActions/);
  assert.match(card,/data-membership=\{isAnswerMode\?"none":plan\.id\}/);
  assert.ok(style.includes(".shcTierChooser{"));
  assert.ok(style.includes(".shcMemberRate{"));
@@ -109,11 +111,9 @@ test("Home replaces the old giant passage pane with the speaking two-card scene"
  assert.match(style,/\.shcCitedScene/);
  assert.match(card,/key=\{directionMode\?"direction-"\+directionMode:isAnswerMode\?"scene-media-"/);
  assert.match(card,/key="tier-copy"/);
- assert.match(card,/scene\?\.kind==="verse"/);
+ assert.match(card,/<HudHudContinuousQuranReader key=\{readerIdentity\} narration=\{reader.frame.narration\}/);
+ assert.doesNotMatch(card,/shcVerseArabic|shcVerseEnglish/);
  assert.match(card,/scene\?\.kind==="hadith"/);
- assert.match(card,/<strong lang="ar" dir="rtl" className="shcVerseArabic">/);
- assert.match(card,/<p className="shcVerseEnglish">\{scene\.verse\.english\}<\/p>/);
- assert.match(card,/scene\.verse\.translation/);
  assert.match(card,/scene\.hadith\.sourceUrl/);
  assert.match(card,/rel="noopener noreferrer"/);
  assert.doesNotMatch(card,/\bslide\s*\{index\}|slide counter|slide \d+ of \d+/i);
@@ -123,8 +123,8 @@ test("topic visual results match question and never substitute unrelated Nature 
  const hook=read("app/search/useHudHudTopicImages.ts");
  const extractor=read("app/lib/hudhud-image-subject.ts");
  assert.match(member,/question=\{request\?\.mode==="chat"\?""\:thinking&&cardReply\?presentationQuestion:request\?\.query\|\|""\}/);
- assert.match(card,/useHudHudTopicImages\(privateConversation\|\|requestedVerseKey\|\|directionMode\|\|shopMode\?"private":question/);
- assert.match(card,/privateConversation\|\|requestedVerseKey\|\|directionMode\|\|shopMode\?"":line\?\.content\|\|""/);
+ assert.match(card,/useHudHudTopicImages\(privateConversation\|\|requestedVerseKey\|\|directionMode\|\|noWebPhotos\?"private":question/);
+ assert.match(card,/privateConversation\|\|requestedVerseKey\|\|directionMode\|\|noWebPhotos\?"":line\?\.content\|\|""/);
  assert.match(card,/const basePhotoUrl=displayedPreview\?/);
  assert.match(card,/style=\{\{backgroundImage:directionMode\|\|isAnswerMode\?"none"/);
  assert.match(card,/shcPhotoFallback/);

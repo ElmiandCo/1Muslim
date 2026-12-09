@@ -1,79 +1,85 @@
-/** Source-bound shopping suggestions. Never invent a retailer, checkout,
- * price, inventory, product photo, or affiliate redirect. */
 export type HudHudShopProduct={
- title:string;merchant:string;productUrl:string;imageUrl:string|null;
- price:string|null;source:string;
+ title:string;merchant:string;productUrl:string;imageUrl:string|null;price:string|null;
+ availability:"In stock"|"Out of stock"|"Preorder"|null;checkedAt:string;comparison:string|null;
 };
-export type HudHudWebProduct={title:string;url:string;description:string;thumbnailUrl?:string};
-const secret=/\b(?:my|our|private|password|account|medical|patient|address|phone\s+number|ssn|card\s+number)\b|@|\b\d{8,}\b/i;
-const goods=/\b(?:headphones?|earbuds?|airpods?|iphones?|phones?|smartphones?|laptops?|computers?|macbooks?|tablets?|ipads?|monitors?|tvs?|televisions?|speakers?|cameras?|microphones?|shoes?|sneakers?|boots?|shirts?|jackets?|coats?|bags?|backpacks?|watches?|smartwatches?|keyboards?|mice|chargers?|appliances?|blenders?|vacuums?|coffee\s+makers?|consoles?|gamepads?|printers?)\b/i;
-export function hudHudShoppingIntent(value:string):string|null{
- const text=String(value||"").trim().slice(0,180);
- if(text.length<5||secret.test(text)||/\b(?:no shopping|not shopping|don't shop)\b/i.test(text))return null;
- const directive=/^(?:hey\s+hud[\s-]?hud[,!]?\s*)?(?:please\s+)?(?:shop\s+for|shopping\s+for|buy|purchase|order|compare\s+prices\s+(?:for|on)|find\s+(?:me\s+)?(?:the\s+)?best\s+(?:price|deal)\s+(?:for|on)|where\s+can\s+i\s+(?:buy|purchase)|search\s+(?:for\s+)?products?\s+(?:for)?|show\s+me\s+(?:products?|deals?)\s+(?:for|on)?)\s*/i;
- const direct=text.match(directive);
- let candidate=direct?text.slice(direct[0].length):"";
- if(!direct){
-  const find=text.match(/^(?:please\s+)?find\s+(?:me\s+)?(.+)$/i);
-  if(find&&goods.test(find[1]))candidate=find[1];
- }
- candidate=candidate.replace(/^(?:a|an|the|some|one|new|best|good)\s+/i,"")
-  .replace(/\b(?:to\s+buy|for\s+sale|on\s+sale|please|for\s+me|online|near\s+me)\b.*$/i,"")
-  .replace(/[?.!,]+$/g,"").trim().replace(/\s+/g," ");
- if(!candidate||candidate.length<3||candidate.length>95||secret.test(candidate)||
-  /^(?:time|the idea|attention|something|anything|things?|it)$/i.test(candidate))return null;
- return candidate;
-}
-const stores=[
- ["Amazon",/^(?:www\.)?amazon\.com$/i,/\/(?:dp|gp\/product|gp\/aw\/d)\//i],
- ["Best Buy",/^(?:www\.)?bestbuy\.com$/i,/\/site\/.+/i],
- ["Walmart",/^(?:www\.)?walmart\.com$/i,/\/ip\//i],
- ["Target",/^(?:www\.)?target\.com$/i,/\/p\//i],
- ["Apple",/^(?:www\.)?apple\.com$/i,/\/shop\/buy-/i],
- ["Sony",/^(?:electronics\.)?sony\.com$/i,/\/(?:electronics|products)\//i],
- ["Bose",/^(?:www\.)?bose\.com$/i,/\/p\//i],
- ["Samsung",/^(?:www\.)?samsung\.com$/i,/\/(?:us\/(?:smartphones|televisions|home-appliances)|products)\//i],
- ["B&H",/^(?:www\.)?bhphotovideo\.com$/i,/\/c\/product\//i],
- ["Newegg",/^(?:www\.)?newegg\.com$/i,/\/p\//i],
- ["eBay",/^(?:www\.)?ebay\.com$/i,/\/itm\//i],
- ["Etsy",/^(?:www\.)?etsy\.com$/i,/\/listing\//i],
- ["Nike",/^(?:www\.)?nike\.com$/i,/\/t\//i],
- ["adidas",/^(?:www\.)?adidas\.com$/i,/\.html$/i]
+
+// Keep educational, Qur'an reading and pure image requests in their usual flows.
+// Sending a category and a small number of known modifiers also keeps personal
+// details and raw speech out of retailer searches, URLs and shared caches.
+const categories=[
+ ["prayer mat",/\b(?:prayer (?:mats?|rugs?)|sajjadahs?)\b/],
+ ["Islamic book",/\b(?:islamic books?|hadith books?|tafsir|seerah)\b/],
+ ["Quran",/\b(?:qur['’]?ans?|mushafs?)\b/],
+ ["hijab",/\bhijabs?\b/],["niqab",/\bniqabs?\b/],["abaya",/\babayas?\b/],
+ ["thobe",/\b(?:thobes?|thawbs?|jubbahs?)\b/],["kufi",/\b(?:kufis?|prayer caps?)\b/],
+ ["Jerusalem",/\b(?:jerusalem|al[ -]aqsa|al[ -]quds)\b/],
+ ["Palestine",/\b(?:palestine|palestinian|tatreez|keffiyehs?)\b/],
+ ["modest fashion",/\bmodest (?:fashion|clothing|dresses?|wear)\b/],
+ ["Islamic decor",/\b(?:islamic (?:home )?(?:wall art|decor|art)|islamic calligraphy)\b/]
 ] as const;
-const tokens=(s:string)=>s.toLowerCase().match(/[a-z0-9]{2,}/g)||[];
-const discard=new Set(["and","the","for","with","buy","new","shop","product","price","online","from","some","good","best","on","in","to","of"]);
-export function hudHudShopFromWeb(item:HudHudWebProduct,subject:string):HudHudShopProduct|null{
- let url:URL;
- try{url=new URL(item.url)}catch{return null}
- if(url.protocol!=="https:"||url.username||url.password)return null;
- const merchant=stores.find(([,host,path])=>host.test(url.hostname)&&path.test(url.pathname));
- if(!merchant)return null;
- const title=String(item.title||"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim().slice(0,150);
- if(title.length<5||/\b(?:review|unboxing|guide|manual|support|returns|login|gift\s+card|coupon\s+codes?)\b/i.test(title))return null;
- const requested=tokens(subject).filter(x=>!discard.has(x));
- // Match the MODEL and major product terms, not a generic shared brand
- // word. For example, iPhone 16 Pro must not stand in for iPhone 17 Pro.
- const titleWords=tokens(title);
- const hits=requested.filter(x=>titleWords.some(y=>y===x||
-  (x.length>=4&&y.length>=4&&(y.startsWith(x)||x.startsWith(y))))).length;
- if(!requested.length||hits<Math.max(1,Math.ceil(requested.length*.7)))return null;
- let imageUrl:string|null=null;
- try{const img=new URL(item.thumbnailUrl||"");if(img.protocol==="https:"&&!img.username&&!img.password)imageUrl=img.href}catch{}
- const description=String(item.description||"").slice(0,550);
- // Visible snippet prices may be stale; final prices always belong to store.
- const priceMatch=(title+" "+description).match(/(?:^|[\s:])\$\s?(\d{1,4}(?:,\d{3})*(?:\.\d{2})?)(?!\d)/);
- url.hash="";
- return {title,merchant:merchant[0],productUrl:url.href,imageUrl,
-  price:priceMatch?"$"+priceMatch[1]:null,source:url.hostname};
+const clean=(s:string)=>s.toLowerCase().replace(/[-_]+/g," ").replace(/\s+/g," ").trim();
+const modifiers=/\b(?:black|white|red|blue|navy|green|pink|brown|purple|grey|gray|beige|silk|jersey|chiffon|cotton|modal|satin|linen|english|arabic|embroidered|padded|leather|hardcover|paperback|necklace|bracelet|scarf|poster|keffiyeh|tatreez|pendant)\b/g;
+export function productCategory(q:string){return categories.find(([,pattern])=>pattern.test(clean(q)))?.[0]}
+function naturalProductRequest(q:string,category:string,imagesToBuy=false){
+ // A direct request for a physical item can open Shop without the word
+ // "buy". A mention inside a story or an educational question cannot.
+ const direct=q.replace(/^(?:(?:hey|hi)[,\s]+)?(?:hud\s?hud[,\s]+)?(?:please[,\s]+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?/,"");
+ const buying=imagesToBuy?direct.match(/^(?:i (?:want|would like) to )?(?:buy|purchase|shop(?:ping)? for)\s+(.+)$/)?.[1]:undefined;
+ let request=buying||direct.match(/^(?:show|find|get)\s+(?:me\s+)?(.+?)[.!?]*$/)?.[1];
+ if(!request)return false;
+ if(imagesToBuy){
+  // A photo of a shop interior or a sign saying "buy" is still a photo
+  // request. Require a direct purchase or a purchase suffix, then validate
+  // the remaining words as a product rather than a described scene.
+  const suffix=/\b(?:to buy|to purchase|for sale|on sale)\s*[.!?]*$/;
+  if(!buying&&!suffix.test(request))return false;
+  request=request.replace(suffix," ").replace(/\b(?:photos?|pictures?|images?|of|with)\b/g," ");
+ }else if(["Quran","Jerusalem","Palestine"].includes(category)||
+  (category==="Islamic book"&&!/\bbooks?\b/.test(request)))return false;
+ const pattern=categories.find(([id])=>id===category)?.[1];
+ if(!pattern)return false;
+ // Bound the natural request to the same public vocabulary used by the
+ // merchant search. Unrecognized context stays with the usual assistant.
+ const remainder=request.replace(pattern," ").replace(modifiers," ")
+  .replace(/\b(?:a|an|the|some|real|actual|new|products?|options|please|in|online|now)\b/g," ")
+  .replace(/[,.!?]/g," ").trim();
+ return !remainder;
 }
-export function hudHudShopRankedProducts(items:HudHudWebProduct[],subject:string):HudHudShopProduct[]{
- const products:HudHudShopProduct[]=[],seen=new Set<string>(),byStore=new Map<string,number>();
- for(const item of items){
-  const product=hudHudShopFromWeb(item,subject);
-  if(!product||seen.has(product.productUrl)||(byStore.get(product.merchant)||0)>=2)continue;
-  seen.add(product.productUrl);
-  byStore.set(product.merchant,(byStore.get(product.merchant)||0)+1);
-  products.push(product);if(products.length>=9)break;
- }
- return products.sort((a,b)=>Number(Boolean(b.imageUrl))-Number(Boolean(a.imageUrl)));
+export function hudHudShoppingIntent(input:string){
+ if(!input||input.length>300)return null;
+ const q=clean(input);
+ if(/[@:/]|\b(?:my|private|address|account|secret|medical|contact|cancel|don['’]?t|never|do not|not|no|without|explain|read|recite|verse|surah|ayah|history|meaning|how to|why|haram|halal)\b/.test(q))return null;
+ const purchase=/\b(?:shop(?:ping)? (?:for |online )?|buy|purchase|where (?:can|do) i (?:get|find)|for sale|compare prices?|prices? (?:of|for)|how much (?:does|is|are)|on sale|order online|show me (?:some )?(?:products|deals|prices))\b/.test(q);
+ // "Pictures of hijabs to buy" is a product request. "Pictures of hijabs"
+ // still uses image search. Purchase wording never overrides the guards above.
+ const category=productCategory(q);
+ if(/\b(?:photos?|pictures?|images?)\b/.test(q)&&
+  (!purchase||!category||!naturalProductRequest(q,category,true)))return null;
+ if(!category||(!purchase&&!naturalProductRequest(q,category)))return null;
+ const terms=[...new Set(q.match(modifiers)||[])].slice(0,3);
+ return [...terms,category].join(" ");
+}
+const equivalentWords=(s:string)=>clean(s).replace(/\bgrey\b/g,"gray").replace(/\bqur['’]an\b/g,"quran");
+export function relevantListing(title:string,subject:string){
+ const category=productCategory(subject);
+ if(!category||!title||title.length>200)return false;
+ const t=equivalentWords(title);
+ if(/\b(?:samples?|gift cards?|mystery box|accessories|hangers?|pins?|magnets?|storage|underscarf|undercap|instant download|digital download|ebook)\b/.test(t))return false;
+ const exact=categories.find(([id])=>id===category)?.[1];
+ const matches=exact?.test(t)||
+  (category==="modest fashion"&&/\b(?:abaya|dress|tunic|jilbab)\b/.test(t))||
+  (category==="Islamic book"&&/\b(?:islam|muslim|sahih|hadith|seerah|tafsir|prophet)\b/.test(t))||
+  (category==="Islamic decor"&&/\b(?:islamic|allah|bismillah|ayatul kursi|masjid)\b/.test(t)&&/\b(?:decor|print|art|frame|wall|canvas)\b/.test(t));
+ if(!matches)return false;
+ if(category==="Quran"&&/\b(?:stands?|holder|cover only|bag|bookmark|pillow|speaker|lamp|case|box only)\b/.test(t))return false;
+ if(category==="hijab"&&/\b(?:cap|inner|undercaps?|under hijab|bundle|pack of|organizer)\b/.test(t))return false;
+ return (equivalentWords(subject).match(modifiers)||[]).every(m=>(" "+t.replace(/[^a-z0-9]+/g," ")+" ").includes(" "+m+" "));
+}
+// Compare the same edition or model, or like-for-like variants of a single
+// named clothing line at a single store. Similar is the broader category.
+export function comparisonKey(title:string,subject:string,merchant:string,gtin?:unknown){
+ if(typeof gtin==="string"&&/^(?:\d{8}|\d{12,14})$/.test(gtin))return "gtin-"+gtin;
+ if(!["hijab","abaya","thobe","kufi","niqab","prayer mat"].includes(productCategory(subject)||""))return null;
+ const line=equivalentWords(title).replace(/\b(?:black|white|red|blue|navy|green|pink|brown|purple|gray|beige|jet)\b/g," ").replace(/[^a-z0-9]+/g," ").trim();
+ return line.split(" ").length>=2?merchant+"|"+line:null;
 }

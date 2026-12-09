@@ -1,12 +1,22 @@
 "use client";
+import HudHudHomeTheme from "./HudHudHomeTheme";
+import {interfaceAction} from "../lib/hudhud-interface";
+
+import {paneRequest} from "../lib/hudhud-pane-request";
+import {cinemaCommand} from "../lib/hudhud-cinema";
+import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
+import {captureHomeReference} from "../lib/hudhud-live-screen-context";
+import type {FusionPort} from "../lib/hudhud-fusion";
 import Link from "next/link";
-import {useCallback,useEffect,useRef,useState,type FormEvent} from "react";
+import {useCallback,useEffect,useLayoutEffect,useRef,useState,type FormEvent,type CSSProperties} from "react";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import SearchGuestHudHudHome from "./SearchGuestHudHudHome";
+import {homeSearchComposerHeight,homeSearchLift,homeSearchEnterSubmits} from "./home-search-composer";
 import SearchCinematicRipples from "./SearchCinematicRipples";
 import SearchFeatureRails from "./SearchFeatureRails";
 import FridayOwnershipCelebration from "./FridayOwnershipCelebration";
 import "./search-member-home.css";
+import "./search-home-autogrow.css";
 import "./search-home-editorial-fit.css";
 import "./search-guest-member-parity.css";
 import "./search-cinematic-black.css";
@@ -38,28 +48,60 @@ export default function SearchGuestLanding({
  value,onValueChange,onSubmit,question,requestId,voiceOn,onToggleVoice,
  voiceNotice="",onSignIn,onJoin,onOpenResults,onOpenHudHud,onPhotoQuery
 }:Props){
+ const localCommands:FusionPort=useRef(null);
+ const [publicTopic,setPublicTopic]=useState("");
+ const submittedScene=useRef<ReturnType<typeof captureHomeReference>>(null);
  const micToggle=useRef<(()=>void)|null>(null);
+ const micStop=useRef<(()=>void)|null>(null);
+ const registerMicStop=useCallback((stop:(()=>void)|null)=>{micStop.current=stop},[]);
+ const micDecline=useRef<(()=>void)|null>(null);
  const registerMicToggle=useCallback((toggle:(()=>void)|null)=>{micToggle.current=toggle},[]);
+ const registerMicDecline=useCallback((decline:(()=>void)|null)=>{micDecline.current=decline},[]);
+ const [micPermissionResolved,setMicPermissionResolved]=useState(false);
  const [micActive,setMicActive]=useState(false);
  const [micStatus,setMicStatus]=useState("");
+ const guestInput=useRef<HTMLTextAreaElement>(null);
+ const guestMeasure=useRef<HTMLSpanElement>(null);
+ const [composerHeight,setComposerHeight]=useState(40);
+ useLayoutEffect(()=>{
+  const editor=guestInput.current,measure=guestMeasure.current;
+  if(!editor||!measure)return;
+  // Invisible mirror measures without collapsing/re-expanding the real text.
+  const sync=()=>{
+   const height=homeSearchComposerHeight(measure.scrollHeight);
+   if(editor.style.height!==height+"px")editor.style.height=height+"px";
+   editor.style.overflowY=measure.scrollHeight>height+1?"auto":"hidden";
+   if(document.activeElement!==editor)editor.scrollTop=editor.scrollHeight;
+   setComposerHeight(current=>current===height?current:height);
+  };
+  sync();window.addEventListener("resize",sync);
+  return()=>window.removeEventListener("resize",sync);
+ },[value]);
  const [night,setNight]=useState(false);
  useEffect(()=>{
   const device=window.matchMedia("(prefers-color-scheme: dark)");
-  const sync=()=>{
+  const sync=(event?:Event)=>{
+   const preview=event instanceof CustomEvent?event.detail?.night:undefined;
+   if(typeof preview==="boolean"){setNight(preview);return}
    let mode:string|null=null;
    try{mode=localStorage.getItem("1muslim-theme-mode")||localStorage.getItem("1muslim-theme")}catch{}
    setNight(mode==="night"||mode==="dark"||(mode==="auto"&&device.matches));
   };
-  sync();window.addEventListener("1muslim:theme-changed",sync);
+  sync();window.addEventListener("1muslim:theme-changed",sync);window.addEventListener("hudhud:theme-preview",sync);
   device.addEventListener("change",sync);
-  return()=>{window.removeEventListener("1muslim:theme-changed",sync);device.removeEventListener("change",sync)};
+  return()=>{window.removeEventListener("hudhud:theme-preview",sync);window.removeEventListener("1muslim:theme-changed",sync);device.removeEventListener("change",sync)};
  },[]);
 
- const onMicStateChange=useCallback((active:boolean,status:string)=>{
-  setMicActive(active);setMicStatus(status);
+ const onMicStateChange=useCallback((active:boolean,status:string,resolved:boolean)=>{
+  setMicActive(active);setMicStatus(status);setMicPermissionResolved(resolved);
  },[]);
  const submit=(event:FormEvent<HTMLFormElement>)=>{
   event.preventDefault();
+  submittedScene.current=captureHomeReference(value);
+  if(interfaceAction(value)&&localCommands.current?.(value)){onValueChange("");submittedScene.current=null;return}
+  if(value.trim())micStop.current?.();
+  if((cinemaCommand(value)||paneRequest(value)||/\b(?:pane|screen|on the (?:left|right|top|bottom))\b/i.test(value))&&localCommands.current?.(value)){onValueChange("");submittedScene.current=null;return}
+  if(hudHudLiveColorCue(value)&&localCommands.current?.(value)){onValueChange("");return}
   if(value.trim())onSubmit();
  };
  return <main className={"smhPage dsPage dsHomeMode smhEditorialFit smhGuestMemberParity "+(night?"smhCinematicNight smhNight":"smhCinematicDay")}
@@ -80,6 +122,7 @@ export default function SearchGuestLanding({
     </Link>
    </div>
    <nav aria-label="Account shortcuts" className="smhUtilities">
+    <HudHudHomeTheme night={night}/>
     <button className="smhOrb" type="button" aria-label="Sign in" title="Sign in" onClick={onSignIn}>
      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
       <circle cx="12" cy="8" r="3.5"/><path d="M5.4 20c.4-4 2.7-6 6.6-6s6.2 2 6.6 6"/>
@@ -89,28 +132,40 @@ export default function SearchGuestLanding({
    </nav>
   </header>
   {voiceNotice&&<span className="smhGuestVoiceNotice" role="status">{voiceNotice}</span>}
-  <section className="smhWelcome" aria-label="Welcome to 1Muslim">
+  <section className="smhWelcome" aria-label="Welcome to 1Muslim"
+   data-search-expanded={composerHeight>58?"true":"false"}
+   style={{"--smh-search-lift":homeSearchLift(composerHeight)+"px"} as CSSProperties}>
    <div className="smhGuestIdentity" aria-label="Welcome">
     <h1 className="smhName">Welcome</h1>
    </div>
    <div className="smhHeardRow smhGuestHeardRow">
     <span className="smhGuestListenDot" data-active={micActive?"true":"false"} aria-hidden="true"/>
     <button className="smhGuestListenControl" type="button" aria-pressed={micActive}
-     aria-label={micActive?"Pause HudHud guest microphone":"Enable HudHud guest microphone"}
-     title={micActive?"Pause microphone":"Tap to speak with HudHud"}
+     aria-label={micActive?"Pause HudHud guest microphone":!micPermissionResolved?"Yes, enable HudHud microphone":"Enable HudHud guest microphone"}
+     title={micActive?"Pause microphone":!micPermissionResolved?"Yes, request microphone access":"Tap to speak with HudHud"}
      onClick={()=>micToggle.current?.()}>
-     <span>{micActive?"Listening · ask anything":"Tap to speak with HudHud"}</span><span aria-hidden="true">⌄</span>
+     <span>{micActive?"Listening · ask anything":!micPermissionResolved?"Yes, enable microphone":"Tap to speak with HudHud"}</span><span aria-hidden="true">⌄</span>
     </button>
+    {!micPermissionResolved&&<button type="button" className="smhGuestMicLater"
+     onClick={()=>micDecline.current?.()} aria-label="Not now, continue without microphone">Not now</button>}
    </div>
-   <form className="smhSearchForm" role="search" aria-label="Search with HudHud" onSubmit={submit}>
+   <form className="smhSearchForm" data-expanded={composerHeight>58?"true":"false"} role="search" aria-label="Search with HudHud" onSubmit={submit}>
     <span className="smhGuestSearchGlyph" aria-hidden="true">
      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
       <circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>
      </svg>
     </span>
     <div className="smhInputWrap">
-     <input aria-label="Search 1Muslim with HudHud" placeholder="Search 1Muslim.Live" type="search"
-      autoComplete="off" value={value} onChange={event=>onValueChange(event.target.value)} maxLength={900}/>
+     <textarea ref={guestInput} aria-label="Search 1Muslim with HudHud"
+      placeholder="Search 1Muslim.Live" rows={1} spellCheck
+      autoComplete="off" value={value} onChange={event=>onValueChange(event.target.value)}
+      onKeyDown={event=>{
+       if(homeSearchEnterSubmits(event.key,event.shiftKey,event.nativeEvent.isComposing,
+        window.matchMedia("(pointer:fine)").matches)){
+        event.preventDefault();if(value.trim())event.currentTarget.form?.requestSubmit();
+       }
+      }} maxLength={900}/>
+     <span className="smhGuestInputMeasure" ref={guestMeasure} aria-hidden="true">{value||" "}</span>
     </div>
     <button className="smhSubmit" type="submit" aria-label="Ask HudHud" disabled={!value.trim()}>↗</button>
     <button className="smhAvatar smhGuestAvatar" type="button" onClick={onOpenHudHud}
@@ -122,12 +177,15 @@ export default function SearchGuestLanding({
   </section>
   <div className="smhResponseSpace smhGuestResponseSpace">
    <FridayOwnershipCelebration/>
-   <SearchGuestHudHudHome question={question} requestId={requestId} voiceOn={voiceOn}
-    onVoiceQuestion={onValueChange} registerMicToggle={registerMicToggle} onMicStateChange={onMicStateChange}
+   <SearchGuestHudHudHome question={question} night={night} requestId={requestId} voiceOn={voiceOn} onSpeakerToggle={onToggleVoice} localCommands={localCommands} submittedScene={submittedScene}
+    onVoiceQuestion={onValueChange} onPublicSearch={setPublicTopic} registerMicStop={registerMicStop} registerMicToggle={registerMicToggle} registerMicDecline={registerMicDecline} onMicStateChange={onMicStateChange}
     onOpenResults={onOpenResults}/>
   </div>
   <div className="smhExplore">
-   <SearchFeatureRails layout="editorial" query={question} onPhotoQuery={onPhotoQuery}/>
+   <SearchFeatureRails layout="editorial" query={publicTopic} onPhotoQuery={onPhotoQuery}/>
+   <footer style={{textAlign:"center",fontSize:14,lineHeight:1.6,padding:"20px 12px"}}>
+    <Link href="/features/hudhud-ai" style={{color:"inherit",textUnderlineOffset:4}}>Meet HudHud, your Muslim AI voice assistant</Link>
+   </footer>
   </div>
  </main>;
 }

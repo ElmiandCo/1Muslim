@@ -83,18 +83,19 @@ test("the actually visible Search Home image shares the same director, never its
  assert.match(home,/hasReply\?\(manualPhoto\?photoUrl:directedUrl\|\|photoUrl\)/);
  assert.match(home,/previousPresentedUrl&&<img className="shcPresentPrevious"/);
  assert.match(home,/className=\{hasReply\?"shcPresentCurrent"/);
- assert.match(home,/onLoad=\{\(\)=>\{[\s\S]*?if\(!presentationVisible\)fastPhoto\.onPhotoLoaded\(imageUrl\);\s*if\(hasReply\)homePhotoReady\(imageUrl\)/);
+ assert.match(home,/onLoad=\{async event=>\{[\s\S]*?await decodeHomePhoto\(img,imageUrl\)[\s\S]*?if\(!ready\)\{failHomePhoto\(imageUrl\);return\}[\s\S]*?if\(!presentationVisible\)fastPhoto\.onPhotoLoaded\(imageUrl\);\s*if\(hasReply\)homePhotoReady\(imageUrl\)/);
  assert.match(css,/shcPresentCurrent\[data-ready="true"\]\{/);
  assert.match(css,/animation:shcPhotoDirectorFade 1500ms/);
  assert.doesNotMatch(home,/setScenePhotoTick|setInterval\(\(\)=>setScenePhotoTick/);
 });
-test("consented microphone stays enabled between spoken slides and remains visible",()=>{
+test("only an explicitly armed microphone can interrupt slides and hiding the page disarms it",()=>{
  const member=read("app/search/SearchMemberHome.tsx"),
   guest=read("app/lib/use-hudhud-guest-voice-caption.ts");
  assert.match(member,/speaking\|\|Boolean\(homeStoryboard\?\.playing\)\|\|speechPending/);
  assert.match(member,/listening\|\|bargeInActive/);
- assert.match(member,/if\(document.hidden\)\{stopRecognition\(\);stopAudio\(\)\}/);
- assert.match(member,/stopRecognition\(\);return/);
+ assert.match(member,/if\(document.hidden\)\{disarmMic\(\);stopAudio\(\)\}/);
+ assert.match(member,/micEnabledByTap\.current=false;\s*setPaused\(true\);stopRecognition\(\)/);
+ assert.match(member,/enabled:micEnabledByTap.current&&autoMicEnabled/);
  assert.match(guest,/wanted\.current=true/);
  assert.match(guest,/document.hidden\)stopListening\(\)/);
  assert.match(guest,/rec\.continuous=true/);

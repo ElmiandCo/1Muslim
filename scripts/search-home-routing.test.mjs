@@ -9,6 +9,9 @@ import "./home-hudhud-access-gate.test.mjs";
 // Prevent named public titles and character-pair image retrieval regressions.
 import "./hudhud-exact-photo-first.test.mjs";
 import "./hudhud-deepwatch-clips.test.mjs";
+import "./hudhud-cinema.test.mjs";
+import "./hudhud-media-gestures.test.mjs";
+import "./hudhud-media-scrub.test.mjs";
 import {passwordWarning} from "../app/lib/auth-password-policy.ts";
 import {hasShahada,SHAHADA_ARABIC,SHAHADA_ENGLISH} from "../app/lib/shahada-recognition.ts";
 import {signAdminGate,validAdminGate} from "../lib/admin-security-gate.ts";
@@ -18,7 +21,15 @@ const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8"
 test("signed-in and anonymous visitors enter the same Search Home immediately",()=>{
   const root=read("app/page.tsx");
   const proxy=read("utils/supabase/proxy.ts");
-  assert.match(root,/redirect\("\/search"\)/);
+  assert.match(root,/import SearchHub from "\.\/search\/page"/);
+  assert.match(root,/<SearchLayout><SearchHub \/><\/SearchLayout>/);
+  assert.doesNotMatch(root,/redirect\(/);
+  assert.match(proxy,/pathname === "\/"/);
+  const layout=read("app/layout.tsx");
+  assert.doesNotMatch(layout,/<ImmersiveVideoEntry|<HudHudDimensionDust/);
+  for(const component of ["HudHudChatLauncher","SiteChromeTheme"]){
+    assert.match(read("app/components/"+component+".tsx"),/route==="\/" \? "\/search" : route/);
+  }
   assert.doesNotMatch(root,/GuestWelcomeHome|createClient|router\.replace|oneWhiteWelcomeLoading/);
   assert.match(proxy,/pathname === "\/search"/);
   assert.match(proxy,/if \(!guestAllowed\)/);
@@ -115,7 +126,9 @@ test("signed-in Search Home is the actual personalized experience, not the old P
  assert.match(auth,/1muslim:member-home-arrival/);
  assert.match(member,/ProfileImmersiveStage request=\{request\}/);
  assert.match(member,/showEmpty=\{false\}/);
- assert.match(member,/getUserMedia\(\{audio:true\}\)/);
+ assert.doesNotMatch(member,/getUserMedia\(/);
+ assert.match(member,/if\(!micEnabledByTap.current\|\|recognition.current\|\|document.hidden/);
+ assert.match(member,/const \[paused,setPaused\]=useState\(true\)/);
  assert.match(member,/SpeechRecognition/);
  assert.match(member,/normalizeSpokenHudHudQuestion/);
  assert.match(member,/createHudHudAiVoicePlayer/);
@@ -348,7 +361,11 @@ test("HudHud maintains a 100-response individual limit with a reasoning tier",()
  assert.match(api,/reserve_hudhud_v2_turn/);
  assert.match(api,/HUDHUD_REASONING_MODEL/);
  assert.match(api,/HUDHUD_DAILY_AI_LIMIT/);
- assert.doesNotMatch(api,/gpt-4o-mini/);
+ // The signed lab experiment added in #2018 is the only allowed fast-model default.
+ assert.match(api,/const labProfile = signedHudHudLabProfile\(req\);/);
+ assert.match(api,/const selectedRoute = labProfile\s*\? hudHudModelAttempts\(labProfile, message, \{[^}]*fastModel: process\.env\.HUDHUD_LAB_FAST_MODEL \|\| "gpt-4o-mini",[^}]*\}\)\s*: null;/);
+ assert.match(api,/const preferredModel=selectedRoute\?\.primary\|\|process\.env\.HUDHUD_REASONING_MODEL\|\|"gpt-4\.1";/);
+ assert.doesNotMatch(api.replace('fastModel: process.env.HUDHUD_LAB_FAST_MODEL || "gpt-4o-mini",',""),/gpt-4o-mini/);
  assert.match(sql,/turns_used < 100/);
  assert.match(sql,/REVOKE ALL/);
  assert.doesNotMatch(page,/HudHudOrb/);
@@ -491,8 +508,9 @@ test("member Home shows one Say anything menu and retains the live green pause b
  assert.match(home,/className="smhListening smhListenControl" type="button" onClick=\{toggleMic\}/);
  assert.match(home,/aria-label="Pause HudHud microphone listening"/);
  assert.doesNotMatch(home,/<button className="smhResumeListening"|SearchHudHudIdleHint/);
- assert.match(home,/className="smhMicGuidance" role="status" aria-live="polite"/);
- assert.match(home,/Enable microphone to speak from the Say anything menu/);
+ assert.match(home,/className="smhMicGuidance"/);
+  assert.match(home,/onClick=\{ensureMicListening\}/);
+ assert.match(home,/Yes, enable HudHud microphone/);
  assert.match(home,/className="smhHeaderSpeaker"/);
  assert.match(home,/onClick=\{toggleVoice\}/);
  assert.match(css,/\.smhListeningControls\{/);

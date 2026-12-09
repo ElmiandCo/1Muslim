@@ -52,8 +52,8 @@ test("Home photo controls speaker, blank panel toggles mic, and blue You caption
  const page=read("app/search/page.tsx");
  const layer=read("app/components/HudHudLayeredPresentation.tsx");
  const css=read("app/search/hudhud-messenger-home.css");
- assert.match(member,/onMessengerMicrophone=\{toggleMic\} speakerOn=\{voiceOn\} onSpeakerToggle=\{toggleVoice\}/);
- assert.match(guest,/onMessengerMicrophone=\{dictation\.toggle\}/);
+ assert.match(member,/onMessengerMicrophone=\{ensureMicListening\} speakerOn=\{voiceOn\} onSpeakerToggle=\{toggleVoice\}/);
+ assert.match(guest,/onMessengerMicrophone=\{activateCommandMic\}/);
  assert.match(page,/onSpeakerToggle=\{switchGuestVoice\}/);
  assert.match(card,/const togglePanelMicrophone=\(canvasTap=false\)=>/);
  assert.match(card,/const togglePhotoSpeaker=\(\)=>/);
@@ -61,7 +61,9 @@ test("Home photo controls speaker, blank panel toggles mic, and blue You caption
  assert.match(card,/Microphone not active\. Check browser permission/);
  assert.match(card,/onMicrophone=\{\(\)=>togglePanelMicrophone\(false\)\}/);
  assert.match(card,/onSpeakerToggle=\{onSpeakerToggle\|\|editorial\?togglePhotoSpeaker:undefined\}/);
- assert.match(layer,/staticHomeMedia&&mediaKind==="photo"&&onSpeakerToggle/);
+ // Photo canvas now pauses/resumes the existing spoken presentation.
+ assert.match(layer,/const canvasPlaybackAvailable=Boolean\(staticHomeMedia&&storyboard&&onPause/);
+ assert.match(layer,/if\(toggleCanvasPlayback\(\)\)\{event\.stopPropagation\(\);return;\}/);
  assert.match(css,/\.shcMicTypewriterNotice>span/);
  assert.match(css,/shcMicTypeMessage/);
  assert.match(css,/\.shcInlineSpeechLabel/);
@@ -79,4 +81,30 @@ test("guest photo speaker works even when a parent Home route omits the callback
  assert.match(card,/else setHudHudVoiceEnabled\(!hudHudVoiceEnabled\(\)\)/);
  assert.match(card,/if\(onSpeakerToggle\|\|editorial\)togglePhotoSpeaker\(\)/);
  assert.match(card,/onSpeakerToggle=\{onSpeakerToggle\|\|editorial\?togglePhotoSpeaker:undefined\}/);
+});
+
+
+test("HudHud floating words rise continuously until gone; fade and entrance never pause the motion",()=>{
+ const css=read("app/search/hudhud-messenger-home.css");
+ const dock=css.match(/\.shcRestoredCommandDock\[data-messenger-dock="true"\] \.shcMessengerSpokenWord\{([\s\S]*?)\}/);
+ assert.ok(dock,"existing spoken-word style is present");
+ assert.match(dock[1],/--shc-speech-exit-travel:max\(310px,40svh\)/);
+ assert.match(dock[1],/shcMessengerSpeechRise 4s linear both/);
+ assert.match(dock[1],/shcMessengerSpeechOpacity 4s ease-in-out both/);
+ const rise=css.match(/@keyframes shcMessengerSpeechRise\{([\s\S]*?)\n\}/);
+ assert.ok(rise,"rising transform runs for the FULL lifetime, without an intermediate stop");
+ assert.match(rise[1],/from\{transform:translate3d\(0,24px,0\)/);
+ assert.match(rise[1],/to\{transform:translate3d\(0,calc\(0px - var\(--shc-speech-exit-travel\) - 100%\)/);
+ const fade=css.match(/@keyframes shcMessengerSpeechOpacity\{([\s\S]*?)\n\}/);
+ assert.ok(fade,"the opacity fade is separate from the uninterrupted upward drift");
+ assert.match(fade[1],/16%\{opacity:1\}/);
+ assert.match(fade[1],/52%\{opacity:1\}/);
+ assert.match(fade[1],/100%\{opacity:0\}/);
+ assert.match(css,/\.shcMessengerSpokenWords\{[\s\S]*?overflow:hidden!important/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+ // Neither the existing caption arrangement/font nor TTS lifetime changes.
+ assert.match(css,/font:740 clamp\(25px,6\.4vw,48px\)\/1\.21/);
+ assert.match(css,/column-gap:\.25em!important;row-gap:\.12em!important/);
+ const card=read("app/search/SearchHudHudCardStack.tsx");
+ assert.match(card,/captionLineBirths\.current,captionNow,dual\?4:3,dual\?4000:6200/);
 });

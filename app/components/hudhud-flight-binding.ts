@@ -1,0 +1,171 @@
+import {avatarDock} from "./hudhud-avatar-dock";
+import {HudHudFlight,type Box,type Point,type Space} from "../lib/hudhud-flight";
+
+const key="1muslim:hudhud:placement:1";
+function placement():Point|null{
+ try{
+  const p=JSON.parse(sessionStorage.getItem(key)||"null");
+  if(p&&[p.x,p.y].every(n=>Number.isFinite(n)&&n>=0&&n<=1))return p;
+ }catch{/* Private storage may be unavailable. */}
+ return null;
+}
+
+/** Only the circular hit target captures a pointer. All other touches continue
+ * to reach the existing scroll, pane, mic, shopping and reader handlers. */
+export function bindHudHudFlight(layer:HTMLElement){
+ const plane=layer.parentElement!,root=plane.parentElement!;
+ const handle=root.querySelector<HTMLButtonElement>(".hhOrbHandle")!;
+ const upper=root.querySelector<HTMLElement>(".shcStableRoot")!;
+ const lower=root.querySelector<HTMLElement>(".shcRestoredCommandDock")!;
+ if(!handle||!upper||!lower)return;
+ const avatar=avatarDock(root,handle);
+ const reduce=matchMedia("(prefers-reduced-motion: reduce)");
+ // Keep the existing orb, waveform and autonomous flight running. Blend its
+ // rendered position to the reserved header or poster space, then back.
+ let dock:Point|null=null;
+ let lastDock:Point|null=null;
+ let dockMix=0;
+ let dirty=true,nextRead=0,pointer:number|null=null;
+ const mark=()=>{dirty=true};
+ const observer=new ResizeObserver(mark);
+ for(const node of [plane,upper,lower])observer.observe(node);
+ window.addEventListener("scroll",mark,true);
+ window.visualViewport?.addEventListener("resize",mark);
+ window.visualViewport?.addEventListener("scroll",mark);
+ function measure():Space{
+  const b=plane.getBoundingClientRect(),w=Math.max(1,b.width),h=Math.max(1,b.height);
+  const rect=(node:Element):Box=>{
+   const a=node.getBoundingClientRect();
+   return {left:a.left-b.left,right:a.right-b.left,top:a.top-b.top,bottom:a.bottom-b.top};
+  };
+  const marker=root.querySelector('[data-cinema-dock="true"]');
+  if(marker){
+   const box=rect(marker);
+   dock={x:(box.left+box.right)/2,y:(box.top+box.bottom)/2};
+  }else dock=null;
+  const top=rect(upper),bottom=rect(lower),photo=layer.dataset.orbOnly!=="true";
+  const blocked:Box[]=[];
+  const avoid=avatar.obstacle(w,h);
+  if(avoid)blocked.push(avoid);
+  const selector="button:not(.hhOrbHandle),input,textarea,a,.shcEditorialLine,.hhCaptionSky .shcSpokenLine,.shcTapHereToTalk,.shcVisualConfirmation,.shcNumberedBeatWords,.shcMessengerComposer,.shcSpeechShelf,.shcFreeLimitUpgrade,.shcTierChooser";
+  for(const el of root.querySelectorAll(selector)){
+   if(el.closest('[aria-hidden=true]:not(.hhCaptionSky),.hhTransport[data-visible=false]')&&!el.closest(".hhCaptionSky"))continue;
+   const a=rect(el);
+   if(a.right<=a.left||a.bottom<=a.top||a.right<=0||a.bottom<=0||a.left>=w||a.top>=h)continue;
+   if((a.right-a.left)*(a.bottom-a.top)>.34*w*h)continue;
+   if(getComputedStyle(el).visibility!=="hidden")blocked.push(a);
+  }
+  const words=root.querySelectorAll(".hhCaptionSky .shcSpokenLineWord[data-spoken=true],.shcIntentEditorial .shcEditorialWord,.hhLivingQuery .hhWordChange>span");
+  let focus:Box|undefined;
+  for(let i=words.length-1;i>=0;i--){
+   const word=words[i],line=word.parentElement;
+   if(!line||Number(getComputedStyle(line).opacity)<.2)continue;
+   const box=rect(word);
+   if(box.right<=box.left||box.top<bottom.top||box.bottom>bottom.bottom)continue;
+   focus=box;blocked.push(box);break;
+  }
+  if(photo){
+   const dx=(top.right-top.left)*.19,dy=(top.bottom-top.top)*.18;
+   blocked.push({left:top.left+dx,right:top.right-dx,top:top.top+dy,bottom:top.bottom-dy});
+  }
+  // The gap is traversable but must never be a resting place.
+  const [first,last]=root.dataset.mediaPane==="bottom"?[bottom,top]:[top,bottom];
+  const wide=last.left>=first.right-1;
+  blocked.push(wide?{left:first.right,right:last.left,top:0,bottom:h}:
+   {top:first.bottom,bottom:last.top,left:0,right:w});
+  const vp=window.visualViewport;
+  const x=(vp?.offsetLeft??0)-b.left,y=(vp?.offsetTop??0)-b.top;
+  let visible={left:Math.max(0,x),right:Math.min(w,x+(vp?.width??innerWidth)),
+   top:Math.max(0,y),bottom:Math.min(h,y+(vp?.height??innerHeight))};
+  if(visible.bottom-visible.top<60||visible.right-visible.left<60)visible={left:0,right:w,top:0,bottom:h};
+  return {w,h,visible,upper:top,lower:bottom,blocked,focus,photo,active:false,listening:false,energy:0,reduce:reduce.matches};
+ }
+ let space=measure();
+ const flight=new HudHudFlight(space,placement());
+ const sample=(e:PointerEvent)=>{
+  const b=plane.getBoundingClientRect();
+  return {x:e.clientX-b.left,y:e.clientY-b.top,t:e.timeStamp};
+ };
+ function down(e:PointerEvent){
+  if(pointer!==null||!e.isPrimary||e.button!==0)return;
+  e.stopPropagation();
+  handle.setPointerCapture(e.pointerId);pointer=e.pointerId;
+  flight.grab(sample(e));handle.dataset.held="true";
+ }
+ function move(e:PointerEvent){
+  if(e.pointerId!==pointer)return;
+  e.stopPropagation();
+  for(const point of e.getCoalescedEvents?.()??[])flight.move(sample(point));
+  flight.move(sample(e));
+ }
+ function finish(e:PointerEvent){
+  if(e.pointerId!==pointer)return;
+  e.stopPropagation();pointer=null;delete handle.dataset.held;
+  if(e.type!=="pointerup"){flight.cancel();return}
+  const point=sample(e);
+  const kind=flight.release(point,space);
+  if(kind==="throw"&&avatar.throwOut(point,flight.v,space.w,space.h)){
+   flight.coast=0;flight.v={x:0,y:0};flight.anchor=null;dirty=true;flight.invalidate();
+  }
+  if(kind==="place"){
+   try{sessionStorage.setItem(key,JSON.stringify(flight.anchor))}catch{/* in-memory preference remains */}
+  }
+  if(kind==="tap")handle.click();
+ }
+ // Accept the synthetic tap above and keyboard/assistive clicks. Discard the
+ // browser's compatibility click after a drag, regardless of its duration.
+ function click(e:MouseEvent){if(e.detail>0){e.preventDefault();e.stopImmediatePropagation()}}
+ handle.addEventListener("pointerdown",down);
+ handle.addEventListener("pointermove",move);
+ handle.addEventListener("pointerup",finish);
+ handle.addEventListener("pointercancel",finish);
+ handle.addEventListener("lostpointercapture",finish);
+ handle.addEventListener("click",click);
+ return {
+  tick(now:number,elapsed:number,energy:number,listening:boolean,active:boolean){
+   if(dirty||now>=nextRead){
+    space=measure();nextRead=now+160;dirty=false;flight.invalidate();
+   }
+   avatar.update();
+   space.listening=listening;space.active=active;space.energy=energy;space.reduce=reduce.matches;
+   const phase=root.dataset.ambientPhase;
+   space.intro=phase==="intro"||phase==="invite"||phase==="depart";
+   // A slow GPU can outlast the veil fallback. Finish the same path while
+   // still idle instead of handing a half-completed move to free flight.
+   space.depart=phase==="depart"||flight.descending&&(phase==="waiting"||phase==="show");
+   // Plan the same clear photo corner from the outset in reduced-motion mode.
+   if(space.reduce&&root.dataset.idleDeck==="true")space.photo=true;
+   const finished=flight.introComplete;
+   const resting=root.dataset.sleeping==="true"&&!active&&!space.reduce;
+   flight.step(elapsed/1000*(resting?.12:1),space,root.dataset.orbMode);
+   if(!finished&&flight.introComplete)root.dispatchEvent(new Event("hudhud:clear-intro"));
+   const dt=space.reduce?1:elapsed/800;
+   dockMix=Math.min(1,Math.max(0,dockMix+(dock?dt:-dt)));
+   const blend=dockMix*dockMix*(3-2*dockMix);
+   if(dock){
+    const follow=space.reduce?1:1-Math.exp(-elapsed/115);
+    if(!lastDock)lastDock={...dock};
+    lastDock.x+=(dock.x-lastDock.x)*follow;lastDock.y+=(dock.y-lastDock.y)*follow;
+   }else if(!dockMix)lastDock=null;
+   const x=flight.p.x+((lastDock?.x??flight.p.x)-flight.p.x)*blend;
+   const y=flight.p.y+((lastDock?.y??flight.p.y)-flight.p.y)*blend;
+   const r=flight.radius+(14+energy*2-flight.radius)*blend;
+   layer.style.opacity=String(flight.opacity+(1-flight.opacity)*blend);
+   handle.style.pointerEvents=flight.opacity<.3||!!dockMix?"none":"";
+   const size=r/(.335*Math.min(space.w,space.h))*(resting?1+.025*Math.sin(now/880):1);
+   layer.style.transform="translate3d("+(x-space.w/2)+"px,"+(y-space.h/2)+"px,0) scale("+size+")";
+   const d=Math.max(44,2*r);
+   handle.style.transform="translate3d("+(x-d/2)+"px,"+(y-d/2)+"px,0)";
+   handle.style.width=handle.style.height=d+"px";
+  },
+  dispose(){
+   avatar.dispose();
+   observer.disconnect();window.removeEventListener("scroll",mark,true);
+   window.visualViewport?.removeEventListener("resize",mark);
+   window.visualViewport?.removeEventListener("scroll",mark);
+   handle.removeEventListener("pointerdown",down);handle.removeEventListener("pointermove",move);
+   handle.removeEventListener("pointerup",finish);handle.removeEventListener("pointercancel",finish);
+   handle.removeEventListener("lostpointercapture",finish);handle.removeEventListener("click",click);
+  }
+ };
+}

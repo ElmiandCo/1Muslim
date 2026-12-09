@@ -48,18 +48,21 @@ test("Explore cards keep own field, no moose for cats or movies for cars",()=>{
  const css=read("app/search/search-feature-rails.css");
  assert.match(css,/@keyframes dsHomeCategoryPictureIn/);
 });
-test("member's interim words appear IN the Command Center without a second bubble",()=>{
+test("user speech immediately owns the cinematic stage; only finalized words go to history",()=>{
  const home=read("app/search/SearchMemberHome.tsx");
  const card=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/search/search-hudhud-cards.css");
  assert.match(home,/liveTranscript=\{liveTranscript\} heardText=\{heardTurns\[0\]\?\.text\|\|""\}/);
- assert.match(home,/onCommandCenterTap=\{\(\)=>\{/);
+ assert.match(home,/onCommandCenterTap=\{ensureMicListening\}/);
+ assert.match(home,/const ensureMicListening=\(\)=>\{/);
  assert.match(card,/liveTranscript\?:string/);
  assert.match(card,/const interimWords=liveTranscript\.trim\(\)/);
  assert.match(card,/const showInlineVoice=/);
- assert.match(card,/className="shcInlineSpeech shcSpeakerUser"/);
+ assert.match(card,/className="shcInlineSpeech shcSpeakerUser shcUserTopSpeech"/);
  // Only UNEXPIRED current speech renders; archival words stay in the lower review.
- assert.match(card,/\{showInlineVoice&&liveTopWords\.length>0&&<div className="shcInlineSpeech shcSpeakerUser"/);
+ assert.match(card,/userOwnsSpeechStage&&<div className="shcInlineSpeech shcSpeakerUser shcUserTopSpeech"/);
+ assert.match(card,/const currentSpeakerLabel=userOwnsSpeechStage\?"You":commandCenter\?"HudHud"/);
+ assert.doesNotMatch(card,/HudHud finishing thought/);
  assert.match(card,/hudHudUnexpiredTopWords\(userWordTrail,topWordFirstSeen.current,now\)/);
  assert.match(card,/\{showingOffer\?/);
  assert.match(card,/inlineVoiceText/);

@@ -12,7 +12,7 @@ const js=ts.transpileModule(source,{compilerOptions:{
 }}).outputText;
 const module={exports:{}};
 new Function("require","module","exports",js)(
- name=>{if(name==="./one-muslim-commons-images")return {isPublicCommonsImageQuery:()=>true};throw Error(name)},
+ name=>{if(name==="./one-muslim-commons-images.ts")return {isPublicCommonsImageQuery:()=>true};throw Error(name)},
  module,module.exports
 );
 const provider=module.exports;
@@ -74,18 +74,13 @@ test("Openverse excludes noncommercial and sensitive media, preserves licensing"
  assert.equal(photos[0].licenseUrl,"https://creativecommons.org/licenses/by/4.0/");
  assert.match(photos[1].source,/CC0/);
 });
-test("Google legacy parser does not enable new signups or bypass license/relevance gates",()=>{
- const photos=provider.parseGoogleLegacyPhotos({items:[
-  {title:"Tire manufacturing",link:"https://photos.example/tire.jpg",
-   image:{contextLink:"https://site.example/factory",thumbnailLink:"https://thumb.example/tire.jpg",width:2000,height:1000}},
-  {title:"Unsafe photo",link:"https://localhost/photo.jpg",
-   image:{contextLink:"https://site.example/x"}}
- ]});
- assert.equal(photos.length,1);
- assert.equal(photos[0].source,"site.example");
- assert.match(source,/Date\.now\(\)>=Date\.UTC\(2027,0,1\)/);
- assert.match(source,/GOOGLE_CUSTOM_SEARCH_API_KEY/);
- assert.match(source,/GOOGLE_CUSTOM_SEARCH_CX/);
+test("Openverse tags stay private and low-confidence machine labels cannot veto photos",()=>{
+ const [photo]=provider.parseOpenversePhotos({results:[{title:"Wildlife",license:"cc0",
+  url:"https://image.example/wild.jpg",foreign_landing_url:"https://example.org/wildlife",
+  tags:[{name:"Pelican",accuracy:.97},{name:"fox",accuracy:.5},{name:"Acorn"},{name:"cat",accuracy:2}]}]});
+ assert.deepEqual(provider.photoLabels(photo),{machine:["pelican"],descriptive:["acorn"]});
+ assert.doesNotMatch(JSON.stringify(photo),/pelican|acorn|accuracy/i);
+ assert.doesNotMatch(source,/customsearch\.googleapis|GOOGLE_CUSTOM_SEARCH/);
 });
 test("natural questions like tire manufacturing and domesticated cats match photos by actual subject",()=>{
  const {rankHudHudImageResults}=hudHudMediaTestModules().rank;

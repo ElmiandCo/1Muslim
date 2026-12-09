@@ -35,12 +35,12 @@ test("the initial reveal stays open across tab and history navigation", () => {
   // The frame check may run before the scheduled reveal, just as in a browser.
   for (const [id, callback] of [...callbacks]) { callbacks.delete(id); callback(); }
   assert.equal(root.dataset.oneShellReady, "true");
-  for (const next of ["/posts", "/", "/profile", "/posts"]) {
+  for (const next of ["/posts", "/", "/search", "/profile", "/posts"]) {
     cleanup?.();
     pathname = next;
     cleanup = render();
     assert.equal(root.dataset.oneShellReady, "true");
-    assert.equal(root.dataset.oneRoute, next === "/" ? "welcome" : "app");
+    assert.equal(root.dataset.oneRoute, next === "/" || next === "/search" ? "search" : "app");
   }
   assert.equal(existsSync(new URL("../app/loading.tsx", import.meta.url)), false);
   const nav = readFileSync(new URL("../app/components/GlobalNavigation.tsx", import.meta.url), "utf8");

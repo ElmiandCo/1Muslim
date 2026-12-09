@@ -1,0 +1,94 @@
+/* Swipeable, single-visual Qur’an analytics hosted in the existing Home media stage. */
+.shcStableRoot[data-quran-analytics="true"] .shcStack{
+ height:clamp(390px,53dvh,520px);margin:clamp(5px,1vh,12px) auto 12px;animation:none!important
+}
+.shcStableRoot[data-quran-analytics="true"][data-quran-analytics-expanded="true"] .shcStack{
+ height:min(78dvh,760px);min-height:470px
+}
+.shcStableRoot[data-quran-analytics="true"] .shcPhotoEntrance{
+ top:0;left:0;right:0;bottom:76px;width:100%;height:auto;border-radius:24px;animation:none!important
+}
+.shcStableRoot[data-quran-analytics="true"] .shcPhotoFloat{
+ background:transparent!important;box-shadow:none!important;animation:none!important;pointer-events:auto
+}
+.shcStableRoot[data-quran-analytics="true"] .shcPhotoFloat::after{display:none}
+.shcStableRoot[data-quran-analytics="true"] .shcTierChooser{bottom:0}
+.shcStableRoot[data-quran-analytics="true"] .shcVoiceEntrance{display:none!important}
+.hqa{
+ position:relative;display:flex;flex-direction:column;width:100%;height:100%;min-height:0;overflow:hidden;
+ border:1px solid #dce5ed;border-radius:inherit;background:linear-gradient(155deg,#fff 0%,#fbfcfe 56%,#f3f7fb 100%);
+ color:#203b58;box-shadow:0 12px 30px #203b5814;pointer-events:auto;font-family:inherit;touch-action:pan-y
+}
+.hqaHeader{position:relative;flex:0 0 auto;padding:11px 14px 2px}
+.hqaKicker{display:block;color:#a58f56;font-size:9px;font-weight:820;letter-spacing:.15em;line-height:1.25}
+.hqaHeader h2{margin:5px 48px 1px 0;color:#213d5f;font-size:clamp(16px,2.7vw,22px);font-weight:760;line-height:1.15;letter-spacing:-.025em}
+.hqaHeader p{margin:0;color:#728499;font-size:clamp(10px,1.7vw,13px);line-height:1.35}
+.hqaExpand{
+ position:absolute;top:9px;right:11px;display:grid;place-items:center;width:34px;height:34px;padding:0;
+ border:1px solid #d9e2ea;border-radius:12px;background:#f8fafc;color:#335a78;font-size:19px;line-height:1;cursor:pointer;pointer-events:auto
+}
+.hqaExpand:focus-visible,.hqaArrow:focus-visible,.hqaDots button:focus-visible,.hqaPeriod button:focus-visible{
+ outline:3px solid #4d91b5;outline-offset:2px
+}
+.hqaBody{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 13px 6px;scrollbar-width:thin}
+.hqaVisual{min-height:100%;display:flex;flex-direction:column;gap:5px}
+.hqaMetric{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:4px 2px 1px}
+.hqaMetric strong{color:#254e75;font-size:clamp(20px,4vw,30px);font-weight:780;line-height:1}
+.hqaMetric span{color:#74849a;font-size:clamp(9px,1.55vw,12px);font-weight:570;text-align:right}
+.hqaChartWrap{min-height:100px}
+.hqaJourneyChart{display:block;width:100%;height:clamp(84px,15vh,126px);overflow:visible;touch-action:pan-y}
+.hqaGridLine{stroke:#dce5ee;stroke-width:1;stroke-dasharray:3 5}
+.hqaJourneyLine{fill:none;stroke:#d5ad50;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.hqaJourneyPoint{fill:#fff;stroke:#c9a249;stroke-width:3}
+.hqaAxisLabels{display:flex;justify-content:space-between;padding:0 2px;color:#8493a5;font-size:9px}
+.hqaDetail{display:flex;align-items:center;justify-content:space-between;gap:7px;min-height:25px;padding:4px 8px;border-radius:9px;background:#eff4f8;color:#6d8093;font-size:9px}
+.hqaDetail strong{color:#285474;font-size:10px;font-weight:740}
+.hqaPeriod{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin-top:auto;padding-top:2px}
+.hqaPeriod button{min-height:25px;padding:3px;border:1px solid transparent;border-radius:8px;background:transparent;color:#687e92;font:700 9px/1 system-ui,sans-serif;cursor:pointer}
+.hqaPeriod button.isActive{background:#b7a166;color:#fff}
+.hqaRhythm{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));align-items:end;gap:3px;min-height:116px;padding:2px 0}
+.hqaRhythm button{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;min-width:0;height:110px;padding:0;border:0;background:transparent;color:#667f96;cursor:pointer}
+.hqaRhythm button>strong{height:11px;color:#47677f;font-size:8px;line-height:1}
+.hqaBarTrack{position:relative;display:flex;align-items:flex-end;width:100%;height:74px;overflow:hidden;border-radius:7px;background:#edf2f9}
+.hqaBarTrack i{display:block;width:100%;min-height:3px;border-radius:7px;background:#dfbd6f}
+.hqaRhythm button.isSelected .hqaBarTrack i{background:#a9904e}
+.hqaRhythm button small{overflow:hidden;max-width:100%;color:#8390a1;font-size:8px;line-height:1}
+.hqaChapterList{display:flex;flex-direction:column;gap:6px;padding:4px 1px}
+.hqaChapter{display:grid;grid-template-columns:minmax(88px,1.3fr) minmax(48px,1fr) auto;align-items:center;gap:7px;min-height:22px}
+.hqaChapterName{display:flex;align-items:center;gap:7px;min-width:0}
+.hqaChapterName>strong{display:grid;place-items:center;flex:0 0 21px;height:21px;border-radius:7px;background:#edf3f9;color:#466581;font-size:9px}
+.hqaChapterName>span{overflow:hidden;color:#50677c;font-size:9px;font-weight:630;text-overflow:ellipsis;white-space:nowrap}
+.hqaChapterTrack{height:7px;overflow:hidden;border-radius:10px;background:#e8eef4}
+.hqaChapterTrack i{display:block;height:100%;border-radius:inherit;background:#d5b45f}
+.hqaChapter small{color:#7e8da0;font-size:8px;white-space:nowrap}
+.hqaMessage{display:grid;place-items:center;min-height:90px;padding:16px;color:#6f8294;text-align:center;font-size:12px;line-height:1.45}
+.hqaFooter{display:flex;align-items:center;justify-content:center;gap:12px;flex:0 0 34px;padding:2px 12px 6px}
+.hqaArrow{display:grid;place-items:center;width:27px;height:25px;padding:0;border:1px solid #dbe4eb;border-radius:9px;background:#fff;color:#416681;font-size:18px;line-height:1;cursor:pointer}
+.hqaArrow:disabled{opacity:.35;cursor:default}
+.hqaDots{display:flex;align-items:center;gap:6px}
+.hqaDots button{width:7px;height:7px;padding:0;border:0;border-radius:50%;background:#cbd6df;cursor:pointer}
+.hqaDots button.isActive{width:20px;border-radius:8px;background:#b59b59}
+.hqaCount{color:#8292a3;font-size:9px;font-weight:700;min-width:20px;text-align:center}
+@media(max-width:650px){
+ .shcStableRoot[data-quran-analytics="true"] .shcStack{height:clamp(385px,52dvh,470px);margin:8px auto 12px}
+ .shcStableRoot[data-quran-analytics="true"][data-quran-analytics-expanded="true"] .shcStack{height:min(78dvh,740px);min-height:490px}
+ .shcStableRoot[data-quran-analytics="true"] .shcPhotoEntrance{bottom:72px}
+ .hqaHeader{padding:10px 12px 2px}
+ .hqaBody{padding:4px 10px 5px}
+ .hqaRhythm{gap:2px}
+ .hqaRhythm button{height:105px}
+ .hqaBarTrack{height:70px}
+ .hqaFooter{gap:9px}
+}
+@media(max-width:360px){
+ .hqaChapter{grid-template-columns:minmax(80px,1.3fr) minmax(35px,1fr) auto;gap:5px}
+ .hqaChapterName{gap:5px}
+ .hqaChapterName>span{font-size:8px}
+}
+@media(prefers-reduced-motion:reduce){
+ .hqa *{scroll-behavior:auto!important;animation:none!important;transition:none!important}
+}
+@media(forced-colors:active){
+ .hqa,.hqaExpand,.hqaArrow,.hqaDetail,.hqaBarTrack{background:Canvas;color:CanvasText;border-color:CanvasText}
+ .hqaJourneyLine,.hqaJourneyPoint{stroke:Highlight}
+}

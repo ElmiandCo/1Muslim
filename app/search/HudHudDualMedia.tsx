@@ -1,0 +1,184 @@
+"use client";
+
+import {useEffect,useLayoutEffect,useRef,useState,type RefObject} from "react";
+import type {HudHudClipTransport} from "../components/HudHudClipPlayer";
+import {beginMediaScrub} from "./hudhud-media-scrub";
+import {mountPaneExchange,type HeldPane} from "./hudhud-pane-exchange";
+import {mountMediaGestures} from "./hudhud-media-gestures";
+import HudHudMediaControls from "./HudHudMediaControls";
+import type {Pane} from "./hudhud-pane-camera";
+import "./hudhud-dual-media.css";
+
+type Props = {
+ host:RefObject<HTMLDivElement|null>;
+ onEditorHost?:(node:HTMLDivElement|null)=>void;
+ cinema:boolean;
+ pinned?:boolean;
+ idleFrame?:string;
+ player:HudHudClipTransport|null;
+ count:number;
+ index:number;
+ progress:number;
+ playing:boolean;
+ paused:boolean;
+ previewAt:(index:number)=>string|null;
+ continueFinished?:()=>boolean;
+ togglePause?:()=>void;
+ playFrom?:(index:number,preserveSound?:boolean)=>void;
+ select?:(index:number)=>void;
+ reveal:(pane:Pane)=>void;
+ interact:()=>void;
+ tapPhoto:()=>void;
+ resetCamera:()=>void;
+};
+
+// The content stays mounted. Only grid placement changes, including for
+// cross-origin players whose playback state would be lost on reparenting.
+export default function HudHudDualMedia(props:Props){
+ const {host,cinema,player,count,index,playing,paused,progress,select,playFrom,togglePause}=props;
+ const [pane,setPane]=useState<Pane>("top");
+ const [activity,setActivity]=useState(0);
+ const [clock,setClock]=useState(()=>player?.snapshot());
+ const gestures=useRef<ReturnType<typeof mountMediaGestures>|null>(null);
+ const secondary=useRef<typeof gestures.current>(null);
+ const orientation=useRef(0);
+ const otherAngle=useRef(0);
+ const rotate=(angle:number,both:boolean)=>{
+  orientation.current+=angle;
+  gestures.current?.rotate(orientation.current);
+  if(both){otherAngle.current+=angle;secondary.current?.rotate(otherAngle.current)}
+ };
+ const exchange=useRef<ReturnType<typeof mountPaneExchange>|null>(null);
+ const scrub=useRef<ReturnType<typeof beginMediaScrub>|null>(null);
+
+ // Only the small control strip subscribes to the provider clock.
+ useLayoutEffect(()=>{
+  scrub.current=null;
+  if(!player){setClock(undefined);return}
+  const sample=()=>{
+   if(document.hidden)return;
+   const next=player.snapshot();
+   setClock(old=>old&&old.ready===next.ready&&old.playing===next.playing&&old.currentTime===next.currentTime&&
+    old.duration===next.duration&&old.canSeek===next.canSeek?old:next);
+  };
+  sample();
+  const timer=window.setInterval(sample,150);
+  return()=>window.clearInterval(timer);
+ },[player]);
+
+ function toggle(){
+  if(player){
+   if(player.snapshot().playing)player.pause();else if(player.playWithSound)player.playWithSound();else player.play();
+  }else if(playing||paused)togglePause?.();
+  else if(count&&props.continueFinished?.())return;
+  else if(count)playFrom?.(index,false);
+  else if(!props.pinned)props.tapPhoto();
+ }
+ function start(){
+  props.interact();
+  scrub.current??=beginMediaScrub(props);
+ }
+ function finish(value:number|null){
+  const commit=scrub.current;
+  scrub.current=null;
+  if(!document.hidden)commit?.(props,value);
+ }
+ function transfer(next:Pane,held?:HeldPane,automatic=false){
+  if(!exchange.current?.move(next,held))return false;
+  setPane(next);
+  if(!automatic)props.interact();
+  return true;
+ }
+ const latest=useRef({toggle,transfer,props});
+ latest.current={toggle,transfer,props};
+ // On direct entry the parent's host ref is attached after child layout
+ // effects. Bind once the host and both pane surfaces have been committed.
+ useEffect(()=>{
+  const root=host.current;
+  const surface=root?.querySelector<HTMLElement>(props.pinned?".hhPinPrimary":cinema?".hhCinema":".shcStableRoot");
+  const second=root?.querySelector<HTMLElement>(props.pinned?".hhPinSecondary":".shcRestoredCommandDock");
+  if(!root||!surface||!second)return;
+  // Keep placement on the stable Home host across slide / player remounts.
+  // Explicitly positioned pairs have their own order until the pins clear.
+  const previous=root.dataset.mediaPane==="bottom"?"bottom":"top";
+  const initial=props.pinned?"top":previous;
+  root.dataset.mediaPane=initial;
+  setPane(initial);
+  exchange.current=mountPaneExchange(root,surface,second);
+  const intro=()=>{
+   if(latest.current.props.idleFrame&&!props.pinned&&!cinema)latest.current.transfer("bottom",undefined,true);
+  };
+  root.addEventListener("hudhud:intro-exchange",intro);
+  const activity=()=>{
+   latest.current.props.interact();
+   setActivity(n=>n+1);
+  };
+  // The collapsed Play button opens the bar on click. Expanding under a
+  // finger on pointerdown would redirect the eventual tap to the seek track.
+  const resting=(event:PointerEvent)=>event.target instanceof Element&&
+   !!event.target.closest(".hhControlDock[data-open=false]");
+  const press=(event:PointerEvent)=>{
+   if(resting(event))latest.current.props.interact();
+   else activity();
+  };
+  let lastHover=0;
+  const hover=(event:PointerEvent)=>{
+   if(event.pointerType!=="mouse"||event.timeStamp-lastHover<250||resting(event))return;
+   lastHover=event.timeStamp;
+   setActivity(n=>n+1);
+  };
+  root.addEventListener("pointermove",hover);
+  root.addEventListener("pointerdown",press,{passive:true});
+  secondary.current=mountMediaGestures({
+   host:root,surface:second,onActivity:activity,onTap:activity,
+   onTransfer:(next,held)=>latest.current.transfer(next==="top"?"bottom":"top",held)
+  });
+  const controller=mountMediaGestures({
+   host:root,surface,onTransfer:(next,held)=>latest.current.transfer(next,held),
+   onActivity:activity,
+   onTap:()=>{
+    activity();
+    if(!cinema)latest.current.props.reveal("top");
+    if(!latest.current.props.player&&!latest.current.props.pinned)latest.current.toggle();
+   }
+  });
+  gestures.current=controller;
+  const reset=()=>{controller.reset();secondary.current?.reset();orientation.current=otherAngle.current=0};
+  controller.rotate(orientation.current);
+  secondary.current?.rotate(otherAngle.current);
+  const turn=(e:Event)=>{
+   const {angle,both}=(e as CustomEvent).detail||{};
+   if(![90,-90,180,-180,270,-270].includes(angle))return;
+   rotate(angle,both);activity();
+  };
+  const home=()=>latest.current.transfer("top");
+  root.addEventListener("hudhud:rotate",turn);
+  root.addEventListener("hudhud:home-position",home);
+  root.addEventListener("hudhud:reset-framing",reset);
+  return()=>{
+   root.removeEventListener("hudhud:intro-exchange",intro);
+   exchange.current?.dispose();exchange.current=null;
+   if(props.pinned)root.dataset.mediaPane=previous;
+   if(root.dataset.mediaPane==="top")delete root.dataset.mediaPane;
+   root.removeEventListener("pointermove",hover);
+   root.removeEventListener("pointerdown",press);
+   secondary.current?.dispose();secondary.current=null;
+   root.removeEventListener("hudhud:reset-framing",reset);
+   root.removeEventListener("hudhud:rotate",turn);
+   root.removeEventListener("hudhud:home-position",home);
+   controller.dispose();gestures.current=null;
+  };
+ },[host,cinema,props.pinned]);
+ const transport=player?clock:null;
+ return <HudHudMediaControls onEditorHost={props.onEditorHost} pane={pane} activity={activity}
+  playing={transport?.playing??playing} canPlay={player?transport?.ready!==false:Boolean(count&&playFrom)}
+  canSeek={player?!!transport?.canSeek:count>1&&!!select&&!!playFrom}
+  unit={player?"seconds":"slides"} nativeControls={!!player}
+  currentTime={player?transport?.currentTime??0:index+progress}
+  duration={player?transport?.duration??0:count}
+  previewAt={player?undefined:value=>props.previewAt(Math.min(count-1,Math.floor(value)))}
+  onToggle={toggle} onScrubStart={start} onScrubEnd={finish}
+  onReset={()=>{props.resetCamera();orientation.current=otherAngle.current=0;gestures.current?.reset();secondary.current?.reset()}}
+  onRotate={()=>rotate(90,true)}
+  onTransfer={()=>transfer(pane==="top"?"bottom":"top")}/>;
+}

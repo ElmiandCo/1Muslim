@@ -52,7 +52,7 @@ test("cinematic TTS is only in the existing HudHud green Command Center, not the
  assert.match(css,/prefers-reduced-motion:reduce/);
  assert.match(home,/shcInlineSpeech shcSpeakerUser/);
  assert.match(home,/aria-label=\{liveUserWordsText\}/);
- assert.match(home,/showInlineVoice&&liveTopWords.length>0/);
+ assert.match(home,/const liveUserSpeaking=commandCenter&&Boolean\(interimWords\)/);
 });
 test("the existing three offer cells MORPH into ONE image detail bar only for a sourced image",()=>{
  const home=read("app/search/SearchHudHudCardStack.tsx");
@@ -64,7 +64,7 @@ test("the existing three offer cells MORPH into ONE image detail bar only for a 
  assert.match(home,/data-media-connected=\{mediaInfoMode\?"true":"false"\}/);
  assert.match(home,/className="shcMediaInfoStrip"/);
  assert.match(home,/mediaInfoSource/);
- assert.match(home,/disabled=\{mediaInfoMode\}/);
+ assert.match(home,/disabled=\{mediaInfoMode\|\|Boolean\(requestedVerseKey\)\}/);
  assert.match(css,/\.shcTierChooser\[data-media-connected="true"\]>\.shcTierButton/);
  assert.match(css,/\.shcTierChooser\[data-media-connected="true"\]>\.shcMediaInfoStrip/);
  assert.match(css,/transition:opacity 1s ease,transform 1s/);

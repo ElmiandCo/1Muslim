@@ -108,6 +108,7 @@ export default function SearchHub() {
     if(next.startsWith("/")&&!next.startsWith("//")&&!next.startsWith("/\\")&&!next.includes("://"))setAuthReturn(next);
   },[]);
   const openAuth=(mode:SearchAuthMode)=>{
+    setGuestQuestion({text:"",id:0});
     if(!authMode)setAuthQuery(query);
     setQuery("");setSubmitted("");setTab("All");setAuthLeaving(false);setAuthMode(mode);
     try{window.history.replaceState({}, "", "/search?auth="+mode);}catch{}
@@ -155,6 +156,7 @@ export default function SearchHub() {
     }
   },[]);
   const dismissEntryIntro=()=>setEntryIntro("done");
+  const [homeIdentity,setHomeIdentity]=useState("");
   const [account,setAccount]=useState<"checking"|"guest"|"member">("checking");
   // Unpaid first-time Home visitors choose Yes or No before interactive
   // HudHud is mounted. No means continue with normal free conversations.
@@ -214,12 +216,20 @@ export default function SearchHub() {
     let active=true;
     const db=createClient();
     void db.auth.getUser().then(({data:{user}})=>{
-      if(active)setAccount(user?"member":"guest");
+      if(active){
+        setHomeIdentity(user?user.id+":"+(user.last_sign_in_at||""):"");
+        setAccount(user?"member":"guest");
+      }
     }).catch(()=>{if(active)setAccount("guest")});
     const {data:{subscription}}=db.auth.onAuthStateChange((event,session)=>{
       if(!active)return;
-      if(event==="SIGNED_OUT")setAccount("guest");
-      if(event==="SIGNED_IN"&&session?.user)setAccount("member");
+      if(event==="SIGNED_OUT"){
+        setGuestQuestion({text:"",id:0});setHomeIdentity("");setAccount("guest");
+      }
+      if(event==="SIGNED_IN"&&session?.user){
+        setGuestQuestion({text:"",id:0});
+        setHomeIdentity(session.user.id+":"+(session.user.last_sign_in_at||""));setAccount("member");
+      }
     });
     return()=>{active=false;subscription.unsubscribe()};
   },[]);
@@ -273,7 +283,9 @@ export default function SearchHub() {
   },[]);
   useEffect(()=>{
     const current=++requestCount.current;
-    if(query.trim().length===1){setLoading(false);return;}
+    // Home drafts and short conversational replies are private until committed.
+    // Only classic results need this directory/suggestion request.
+    if(!fullResultsOpen||query.trim().length===1){setLoading(false);return;}
     const controller=new AbortController();
     const timer=window.setTimeout(async()=>{
       setLoading(true);setError("");
@@ -289,10 +301,11 @@ export default function SearchHub() {
       }
     },query.trim()?320:25);
     return()=>{controller.abort();window.clearTimeout(timer);};
-  },[query]);
+  },[query,fullResultsOpen]);
 
   const commit=(value:string,historyAction:"replace"|"push"="replace")=>{
     const clean=value.trim().slice(0,90);if(!clean)return;
+    setGuestQuestion({text:"",id:0});
     setQuery(clean);setSubmitted(clean);setTab("All");setFullResultsOpen(true);
     try{sessionStorage.setItem(HOME_GALLERY_SEARCH_KEY,clean);}catch{}
     window.dispatchEvent(new CustomEvent("1muslim:explore-search-submitted",{detail:{query:clean}}));
@@ -363,10 +376,21 @@ export default function SearchHub() {
   if(entryIntro==="open"&&!showAuth&&!submitted.trim()&&!query.trim())
     return <HudHudShutdownScene onExit={dismissEntryIntro} celebration={entryCelebration}/>;
   if(account!=="guest"&&!showAuth&&!submitted.trim()&&!query.trim()&&(accessChoice==="checking"||choiceForAccount!==account))
-    return <main className="hgeChecking" role="status" aria-label="Checking HudHud access"><span>1Muslim<small>.Live</small></span><p>Preparing your welcome…</p></main>;
+    // Render the Search Home header and field immediately. No interactive
+    // microphone, account data or HudHud session mounts ahead of access checks.
+    return <main className="smhPage dsPage dsHomeMode smhEditorialFit" aria-busy="true" aria-label="1Muslim Search Home">
+      <header className="smhHeader"><div className="smhHeaderLeft">
+        <span className="smhLogo"><AnimatedMuslimBrand/><span className="smhLogoLive">.Live</span></span>
+      </div></header>
+      <section className="smhWelcome">
+        <div className="smhSearchForm" role="search" aria-label="Search with HudHud">
+          <div className="smhInputWrap"><textarea rows={1} disabled aria-label="Search 1Muslim with HudHud" placeholder="Search 1Muslim.Live"/></div>
+        </div>
+      </section>
+    </main>;
   if(account==="member"&&!showAuth&&!submitted.trim()&&!query.trim()&&accessChoice==="show")
     return <HomeHudHudAccessGate onYes={()=>chooseHomeAccess(true)} onNo={()=>chooseHomeAccess(false)}/>;
-  if(account==="member"&&!showAuth&&!fullResultsOpen)return <SearchMemberHome onSignOut={signOut} onOpenResults={term=>commit(term,"push")}/>;
+  if(account==="member"&&!showAuth&&!fullResultsOpen)return <SearchMemberHome onSignOut={signOut} key={homeIdentity} onOpenResults={term=>commit(term,"push")}/>;
   // One visual Search Home shell for guests and members. The unauthenticated
   // state uses the same header, story, pricing and compact Explore geometry;
   // only the HudHud/avatar end of the search pill differs.
@@ -376,7 +400,7 @@ export default function SearchHub() {
       const text=query.trim();
       if(!text)return;
       setGuestQuestion(old=>({text,id:old.id+1}));
-      try{sessionStorage.setItem(HOME_GALLERY_SEARCH_KEY,text)}catch{}
+      // SearchFeatureRails saves only the settled, public topic.
     }}
     question={guestQuestion.text} requestId={guestQuestion.id}
     voiceOn={guestVoice} onToggleVoice={switchGuestVoice} voiceNotice={guestVoiceNotice}

@@ -11,16 +11,27 @@ export function hudHudElapsedWelcome(lastVisitAt:number|null,now=Date.now()):str
  if(days<45)return " Welcome back. It's been a few weeks.";
  return "";
 }
+type NetworkHints={saveData?:boolean;effectiveType?:string;downlink?:number};
+
+/** The spoken intro also works over a lightweight title if the game is skipped. */
+export function welcomeCanLoadGame(connection?:NetworkHints,reduceData=false,online=true){
+ if(!online||reduceData||connection?.saveData)return false;
+ if(/^(?:slow-2g|2g|3g)$/i.test(connection?.effectiveType||""))return false;
+ return connection?.downlink===undefined||connection.downlink>=1.5;
+}
+
+export const welcomeDemo=" Welcome to One Muslim. I’m HudHud. In our game, Future City, you can fly between the towers and explore the skyways. Now, tap the compass for live directions. You can stop this tour at any time. To start your own, say, “Show me pictures of the moon,” or type what you’d like to explore.";
 const WELCOMES=[
- " Hey, what's going on? I'm HudHud. Got something interesting on your mind?",
- " Good to see you! What's the story today? Let's hear it.",
+ " I'm HudHud. I'm learning to be more helpful. Challenge me with a question, or tell me what you'd like to explore.",
+ " Good to see you! Ask me anything, or challenge me with a new perspective.",
  " MashaAllah, you're here! What's one thing you're curious about?",
- " Hey, welcome back. Tell me what you're thinking; I'm listening when you turn on the mic.",
+ " Welcome back. Turn on the mic whenever you're ready to talk. You can challenge my answers, too.",
  " MashaAllah, a fresh day and a fresh question. What should we dive into?",
  " Hey there! Want to explore something surprising together?"
 ] as const;
 export function hudHudConversationalWelcome(name:string,lastVisitAt:number|null,now=Date.now()):string{
- const first=(name||"").trim().split(/\s+/)[0]?.replace(/[^\p{L}\p{N}'-]/gu,"").slice(0,28);
+ const cleaned=(name||"").normalize("NFC").trim().split(/\s+/)[0]?.replace(/[^\p{L}\p{M}\p{N}'’-]/gu,"")||"";
+ const first=Array.from(cleaned).slice(0,28).join("");
  const day=Math.floor(now/86400000);
  const greeting=day%3===0?
   "As-salamu alaykum wa rahmatullahi wa barakatuh":

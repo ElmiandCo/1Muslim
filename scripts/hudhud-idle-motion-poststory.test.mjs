@@ -15,15 +15,15 @@ test("idle deck is varied, curated, public, and never uses speech history",()=>{
  assert.equal(hudHudIsCuratedIdleMotionSubject("private email"),false);
 });
 
-test("landing has real immediate visual movement, not a brand film",()=>{
+test("landing waits 30s before moving the existing still photo card",()=>{
  const home=read("app/search/SearchHudHudCardStack.tsx");
  const css=read("app/search/search-hudhud-idle-motion.css");
  assert.match(home,/data-idle-motion=\{idleMotionActive\?"true":"false"\}/);
  assert.match(home,/shcIdleMotionBackdrop/);
  assert.match(home,/hudHudIdleMotionSubject\(galleryPhoto\.title\)/);
  assert.match(home,/idleMode=\{idleMotionActive\}/);
- assert.match(home,/idleClipStarted\.current\|\|Date\.now\(\)-shownAt<18000/);
- assert.match(home,/onComplete=\{idleMotionActive\?\(\)=>\{if\(!document\.hidden\)cycleIdlePhoto\(1\)\}/);
+ assert.match(home,/if\(elapsed>=30_000\)/);
+ assert.doesNotMatch(home,/onComplete=\{idleMotionActive\?\(\)=>\{if\(!document\.hidden\)cycleIdlePhoto\(1\)\}/);
  assert.match(css,/@keyframes hudHudIdleMotionDrift/);
  assert.match(css,/prefers-reduced-motion:reduce/);
  assert.doesNotMatch(home,/!hasReply&&!question\.trim\(\)&&!liveTranscript\.trim\(\)&&<SearchLandingVideoIntro/);

@@ -11,11 +11,12 @@ async function productsFor(subject:string):Promise<HudHudShopProduct[]>{
  const pending=inflight.get(key);if(pending)return pending;
  const request=(async()=>{
   const res=await fetch("/api/hudhud/shop?q="+encodeURIComponent("shop for "+subject),{
-   credentials:"same-origin",cache:"no-store"
+   credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(14000)
   });
   const data=await res.json() as {products?:HudHudShopProduct[];error?:string};
   if(!res.ok)throw new Error(data.error||"Retailer search unavailable");
   const products=Array.isArray(data.products)?data.products.slice(0,9):[];
+  if(!products.length)return products;
   if(cache.size>40)cache.clear();
   cache.set(key,{expires:Date.now()+60_000,products});
   return products;
@@ -33,7 +34,7 @@ export function useHudHudShopResults(question:string,enabled:boolean){
    if(!disposed)setState({subject,products,status:products.length?"ready":"empty"});
   },error=>{
    if(!disposed)setState({subject,products:[],status:"error",
-    error:String(error instanceof Error?error.message:"Retailer search unavailable").slice(0,130)});
+    error:"Retailer search is temporarily unavailable."});
   });
   return()=>{disposed=true};
  },[subject]);

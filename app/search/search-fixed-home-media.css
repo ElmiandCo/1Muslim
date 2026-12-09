@@ -343,8 +343,8 @@
    handoff are borderless. Remove the gold edge, frame shadow, and tinted
    fallback behind the existing media card ONLY. Header, pricing buttons,
    Command Center, and Explore keep their original appearance and spacing. */
-.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack>.shcPhotoEntrance,
-.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack>.shcPhotoEntrance .shcPhotoFloat{
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack>.shcPhotoEntrance:not([data-nano-transparent="true"]),
+.smhPage.smhEditorialFit .shcStableRoot[data-card-drag-enabled="false"]>.shcStack>.shcPhotoEntrance:not([data-nano-transparent="true"]) .shcPhotoFloat:not([data-nano-transparent="true"]){
  border:0!important;
  outline:0!important;
  box-shadow:none!important;

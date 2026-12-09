@@ -74,7 +74,8 @@ test("Voice/photo display preserves the same source-backed pipeline",()=>{
  assert.match(layered,/privateConversation\?"":line\.content/);
  assert.match(layered,/const searchedPhotos=useHudHudTopicImages\(privateConversation\?"private":question/);
  assert.match(layered,/hudHudPhotoIsRelevant\(photo.title,visualQuestion,line.content\)/);
- assert.match(layered,/onLoad=\{\(\)=>\{lastSettledPicture\.current=photo;setLoadedPhotoSrc\(photo\.src\)\}\}/);
+ assert.match(layered,/if\(img\.decode\)await img\.decode\(\);\s*if\(!live\)return;[\s\S]{0,150}lastSettledPicture\.current=photo;setLoadedPhotoSrc\(photo\.src\)/);
+ assert.doesNotMatch(layered,/onLoad=\{\(\)=>\{lastSettledPicture\.current=photo/);
  assert.match(layered,/useHudHudSinglePhotoDirector\(\{/);
 });
 
@@ -131,7 +132,7 @@ test("Canonical biology provider query reuses the same quota cache and returns r
  assert.match(route,/searchImages\(mediaQuery\)/);
  const hook=readFileSync(new URL("../app/search/useHudHudTopicImages.ts",import.meta.url),"utf8");
  assert.match(hook,/const inflight=new Map/);
- assert.match(hook,/if\(running\)return running/);
+ assert.match(hook,/if\(running&&!running\.controller\.signal\.aborted\)return subscribe\(running,signal\)/);
  assert.match(hook,/const cached=cache.get\(key\)/);
 });
 

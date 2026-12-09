@@ -1,4 +1,6 @@
 "use client";
+import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
+import HudHudLiveColorStage from "../components/HudHudLiveColorStage";
 import "./hudhud.css";
 import "./hudhud-voice-cascade.css";
 import "./hudhud-immersive.css";
@@ -592,9 +594,16 @@ function HudHudPageInner(){
   setActiveId(id);setDraft("");setError("");setMenuOpen(false);setActionsOpen(false);
   input.current?.focus();
  };
+ const [colorCue,setColorCue]=useState<ReturnType<typeof hudHudLiveColorCue>>(null);
+ const presentColor=(words:string)=>{
+  const cue=hudHudLiveColorCue(words);
+  if(!cue)return false;
+  setColorCue(cue);setDraft("");setLiveTranscript("");return true;
+ };
  const ask=async(event?:FormEvent,spokenMessage?:string)=>{
   event?.preventDefault();
-  const message=limitHudHudInput((spokenMessage||draft).trim());if(!message||busy)return;
+  const message=limitHudHudInput((spokenMessage||draft).trim());if(!message||presentColor(message)||busy)return;
+  setColorCue(null);
   const globalDirective=hudhudAuthority.mode==="director"?parseHudHudDirectorDirective(message):null;
   if(globalDirective){
    stopVoice(true);cancelStoryboard();setDraft("");
@@ -776,8 +785,10 @@ function HudHudPageInner(){
   enabled:readAloud&&autoListening&&!micPaused&&micAccess==="granted"&&pageVisible&&speaking
    &&!busy&&!exiting&&!menuOpen&&!settingsOpen&&!exhausted,
   spokenText:lastVoiceReply.current?.text||"",
+  onCamera:presentColor,
   onInterim:(words)=>{setLiveTranscript(words)},
   onUtterance:(words)=>{
+   if(presentColor(words))return;
    rememberHeard(words,"interruption");setLiveTranscript("");
    clearThinkingAck();cancelStoryboard(true);
    if(hudHudQuietInterrupt(words)){setDraft("");return} // Silent, immediate floor handoff.
@@ -862,6 +873,10 @@ function HudHudPageInner(){
     const fresh=total.startsWith(consumed)?total.slice(consumed.length).trim():total;
     if(!fresh)return;
     const normalized=limitHudHudInput(normalizeSpokenHudHudQuestion((prefix?prefix+" ":"")+fresh));
+    if(hasFinal&&presentColor(normalized)){
+     if(dictationSilence.current)clearTimeout(dictationSilence.current);
+     consumed=total;voiceTranscript.current="";return;
+    }
     voiceTranscript.current=normalized;
     // Keep the real typed composer synchronized with browser-corrected interim
     // recognition, not an empty shell until SpeechRecognition finally ends.
@@ -869,6 +884,7 @@ function HudHudPageInner(){
     setLiveTranscript(fresh);
     window.dispatchEvent(new CustomEvent(HUDHUD_VOICE_INPUT_EVENT,{detail:{text:normalized,source:"full-hudhud"}}));
     if(dictationSilence.current)clearTimeout(dictationSilence.current);
+    if(!hasFinal){voiceTranscript.current="";return}
     if(normalized.length>2){
      const snapshot=total,completedWords=normalized;
      dictationSilence.current=setTimeout(()=>{
@@ -1016,6 +1032,7 @@ function HudHudPageInner(){
 
   <section className={"hudMain"+(lines.length?" hudHasChat":"")} aria-label="Conversation">
    <HudHudPresentationAtmosphere/>
+   <HudHudLiveColorStage cue={colorCue} onExplore={name=>void ask(undefined,"Tell me about the color "+name)}/>
    {!lines.length&&!busy&&!createdImage&&<div className="hudGestureSurface" tabIndex={0}
      role="button" aria-label="Tap to speak with HudHud. Drag to move the water and particles. Swipe from the left edge to return to Search."
      data-hud-dragging="false" onPointerDown={gestureDown} onPointerMove={gestureMove}

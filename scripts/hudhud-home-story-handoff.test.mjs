@@ -38,7 +38,7 @@ test("500 ms photo debounce retains HudHud stage after speech until user chooses
  assert.match(card,/shcStableRoot/);
  assert.match(card,/data-presenting=\{presentationVisible\?"true":"false"\}/);
  assert.match(card,/const showingMembership=hasReply&&membershipChoice\.open&&membershipChoice\.line===line/);
- assert.match(card,/const presentationVisible=hasReply&&!shopMode&&!showingMembership/);
+ assert.match(card,/const presentationVisible=hasReply&&!showingMembership/);
  assert.match(card,/setMembershipChoice\(\{line,open:true\}\)/);
  assert.match(card,/setMembershipChoice\(\{line,open:false\}\)/);
  assert.match(card,/View memberships/);
@@ -56,11 +56,9 @@ test("500 ms photo debounce retains HudHud stage after speech until user chooses
  assert.match(layered,/const automaticPhoto=perScenePhotos\[visualIndex\]/);
  assert.match(micCss,/\.smhWelcome>\.smhVoiceLine\{/);
  assert.ok(micCss.includes("bottom:calc(53px + 11px)!important"));
- assert.doesNotMatch(home,/if\(!revising\)setCardReply\(null\)/);
+ assert.match(home,/if\(!revising\)\{\s*homeImageReply\.current=null;setHomeStoryboard\(null\);setCardReply\(null\)/);
+ assert.match(home,/setGalleryReplyImages\(\[\]\);setClosingIllustration\(null\);setHomeWebResults\(null\)/);
  assert.match(home,/question=\{request\?\.mode==="chat"\?""\:thinking&&cardReply\?presentationQuestion:request\?\.query\|\|""\}/);
- assert.match(home,/Preserve the previous glass presentation while HudHud researches/);
- assert.match(home,/if\(!revising\)\{homeImageReply\.current=null;\}/);
- assert.doesNotMatch(home,/if\(!revising\)\{setHomeStoryboard\(null\)/);
  assert.match(home,/setPresentationQuestion\(request\?\.query\|\|""\)/);
  assert.match(home,/hudHudContinuousStory\(scenes,first\)/);
  assert.match(home,/player\.play\(continuous\.text/);

@@ -39,9 +39,16 @@ test("both signed-in and guest narrators signal natural end only, cancel on new 
  const guest=read("app/search/SearchGuestHudHudHome.tsx");
  assert.match(member,/if\(completedNormally\)setCompletedPresentation\(\{line,at:Date\.now\(\)\}\)/);
  assert.match(member,/completedNormally=false/);
- assert.match(member,/const stopAudio=\(\)=>\{\s*queuedVoiceTurn\.current=null;\s*setCompletedPresentation\(null\)/);
+ // The same reset now also cancels a pending voice-to-text backchannel.
+ assert.ok(member.includes("const stopAudio=()=>{"));
+ assert.ok(member.includes("cancelVoiceAck();"));
+ assert.ok(member.includes("queuedVoiceTurn.current=null;"));
+ assert.ok(member.includes("setCompletedPresentation(null);"));
+
  assert.match(guest,/setCompletedPresentation\(\{line:answer,at:Date\.now\(\)\}\)/);
- assert.match(guest,/const stop=\(\)=>\{\s*setCompletedPresentation\(null\)/);
+ assert.ok(guest.includes("const stop=()=>{"));
+ assert.ok(guest.includes("cancelVoiceAck();voiceYielding.current=false;"));
+ assert.ok(guest.includes("setCompletedPresentation(null);"));
  for(const file of [member,guest])assert.match(file,/completedPresentation=\{completedPresentation\}/);
  const stack=read("app/search/SearchHudHudCardStack.tsx");
  assert.match(stack,/autoReturnInteracted\.current/);
@@ -77,7 +84,7 @@ test("crossfade and spoken-scene entrances last >=1s without changing media geom
 test("original idle image and white Command Center fade before reset without clearing unrelated user data",()=>{
  const stack=read("app/search/SearchHudHudCardStack.tsx");
  assert.match(stack,/resetFading&&<img className="shcHomeReturnOriginal" src=\{galleryPhoto\.imageUrl\}/);
- assert.match(stack,/<img key=\{imageUrl\} className=/);
+ assert.match(stack,/<img key=\{frameKey\+"\|"\+imageUrl\} className=/);
  assert.doesNotMatch(stack,/shcHomeReturnPhotos|shcHomeReturnPrevious/);
  assert.match(stack,/if\(completedPresentation\?\.line===line\)autoReturnInteracted\.current=true/);
  assert.match(stack,/onReset\?\.\(\)/);

@@ -78,7 +78,7 @@ test("real photos hydrate concurrently, but a blank source is never a huge full 
  assert.match(provider,/export function cachedSearchImages\(query:string\):ImageSearchResponse\|null/);
  assert.match(provider,/expires:Date\.now\(\)\+180_000/);
  assert.match(hook,/const inflight=new Map/);
- assert.match(hook,/if\(running\)return running/);
+ assert.match(hook,/if\(running&&!running\.controller\.signal\.aborted\)return subscribe\(running,signal\)/);
  assert.match(hook,/decision\.topics\.slice\(0,10\)/);
  assert.match(hook,/Math\.min\(3,subjects\.length\)/);
  assert.match(hook,/encodeURIComponent\(subject\)/);
@@ -87,7 +87,9 @@ test("real photos hydrate concurrently, but a blank source is never a huge full 
  assert.match(component,/const hasLoadedPicture=Boolean\(photo&&/);
  assert.match(component,/photo&&hasLoadedPicture\?"photo":pillarCard\?"topic":"none"/);
  assert.match(component,/pillarCard\?<HudHudPillarStage card=\{pillarCard\}/);
- assert.match(component,/img\.decode\(\)\.then\(ready\)/);
+ assert.match(component,/if\(img\.decode\)await img\.decode\(\);\s*if\(!live\)return/);
+ assert.match(component,/if\(!img\.naturalWidth\|\|!img\.naturalHeight\)\{imageLoadFailed\(photo\.src\);return\}/);
+ assert.match(component,/catch\{if\(live\)imageLoadFailed\(photo\.src\)\}/);
  assert.doesNotMatch(component,/Waiting for a matching sourced photo/);
  assert.match(homeCss,/During an answer, the photograph stays above membership/);
  assert.match(css,/\.hldDeck\[data-media="none"\] \.hldMedia\{display:none\}/);
@@ -134,11 +136,12 @@ test("image source planning retries exact named subject and never uses mascot fo
  const css=read("app/search/search-hudhud-cards.css");
  assert.match(home,/hasMatchingPrimaryImage/);
  assert.match(home,/hudHudPhotoIsRelevant\(image\.title,question,""\)/);
- assert.match(home,/hasReply\?<div className="shcPhotoFallback shcSourceUnavailable"/);
+ assert.match(home,/hasReply\|\|preparing\|\|question\.trim\(\)\|\|privateConversation\?<div className="shcPhotoFallback shcSourceUnavailable"/);
  assert.doesNotMatch(home,/Finding a matching photo for this point/);
  assert.match(home,/HudHud visual companion/);
  assert.match(full,/matchingProvidedImages/);
- assert.match(full,/alwaysVisualStage&&hudHudPublicMediaSubject\(question\)/);
+ assert.match(full,/alwaysVisualStage\?<div className="hldBirdCanvas hldSourceUnavailable"/);
+ assert.match(full,/HudHudPresentationOrb visible=\{Boolean\(alwaysVisualStage&&mediaKind==="none"\)\}/);
  assert.match(provider,/relevantBrave<6&&isPublicCommonsImageQuery\(normalized\)/);
  assert.match(css,/\.shcSourceUnavailable/);
 });

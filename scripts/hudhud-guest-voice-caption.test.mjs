@@ -35,7 +35,7 @@ test("visible transcript remains bounded without persisting or HTML rendering",(
  assert.match(hook,/decision\.kind==="end"/);
  assert.match(hook,/callbacks\.current\.onStop\(\)/);
  assert.match(hook,/3900/);
- assert.match(hook,/hudHudSmartSpeechPlan\(full\)/);
+ assert.match(hook,/hudHudVoiceSettledPlan\(full\)/);
  assert.match(hook,/unfinishedVoice\.current=full/);
  assert.match(hook,/smart\.silenceMs/);
  assert.doesNotMatch(hook,/localStorage|sessionStorage|MediaRecorder|getUserMedia|Blob\(/);
@@ -49,8 +49,8 @@ test("guest voice works in the same HudHud Command Center without a second text 
  // A shared gesture handler replaced the brittle inline callback. Validate the
  // wiring AND the original stop-before-toggle behavior, not its formatting.
  assert.ok(home.includes("const activateCommandMic=()=>{"));
- assert.ok(home.includes("if(speaking||storyboard?.playing)stop();"));
- assert.ok(home.includes("dictation.toggle();"));
+ assert.ok(home.includes("if(welcomeActive||speaking||storyboard?.playing)stop();"));
+ assert.ok(home.includes("dictation.ensureListening();"));
  assert.ok(home.includes("onCommandCenterTap={activateCommandMic}"));
  assert.ok(home.includes("onClick={activateCommandMic}"));
  assert.match(card,/hudHudGuestSecondWaitParts\(inlineVoiceText\)/);
@@ -62,4 +62,19 @@ test("guest voice works in the same HudHud Command Center without a second text 
  const css=file("app/search/hudhud-guest-live-voice.css");
  assert.doesNotMatch(css,/\.dsGuestHudHome \.dsGuestLiveWords/);
  assert.match(css,/prefers-reduced-motion:reduce/);
+});
+
+test("guest Yes uses native recognizer on the original tap; No never opens a microphone",()=>{
+ const landing=file("app/search/SearchGuestLanding.tsx");
+ const guest=file("app/search/SearchGuestHudHudHome.tsx");
+ const hook=file("app/lib/use-hudhud-guest-voice-caption.ts");
+ assert.match(landing,/Yes, enable microphone/);
+ assert.match(landing,/Not now, continue without microphone/);
+ assert.match(landing,/registerMicDecline=\{registerMicDecline\}/);
+ assert.match(guest,/dictation.active\?dictation.toggle:dictation.ensureListening/);
+ assert.match(guest,/registerMicDecline\?\.\(dictation.deferPermission\)/);
+ assert.match(hook,/startRecognition\(\); \/\/ iOS user activation stays inside the click handler/);
+ assert.match(hook,/const deferPermission=useCallback/);
+ assert.match(hook,/stopListening\(\);setPermissionResolved\(true\)/);
+ assert.doesNotMatch(hook,/getUserMedia\(|MediaRecorder|localStorage|sessionStorage/);
 });

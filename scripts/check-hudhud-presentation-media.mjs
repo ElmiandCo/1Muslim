@@ -38,6 +38,9 @@ check(false,"Beagle puppy portrait","How fast can a cheetah run?");
 check(false,"African leopard resting","How fast can a cheetah run?");
 check(true,"Running cheetah in the savannah","How fast can a cheetah run?");
 check(false,"Wildlife and animals","Which is the fastest land animal?");
+check(false,"Modern industrial park","Explain the Industrial Revolution");
+check(false,"Fourth industrial revolution robotics","Explain the Industrial Revolution");
+check(true,"A textile mill in 1830","Explain the Industrial Revolution");
 check(true,"United States Constitution We the People manuscript","When was the US Constitution adopted?");
 check(false,"Indian Constitution document","When was the US Constitution adopted?");
 check(false,"White House garden","When was the US Constitution adopted?");
@@ -148,7 +151,7 @@ const layeredFile=readFileSync(resolve(root,"app/components/HudHudLayeredPresent
 assert.match(memberFile,/smhReadyToSend/);
 assert.match(memberFile,/hudHudVoiceConfirmRequest/);
 assert.match(memberFile,/hudHudPhotoFollowup/);
-assert.match(memberFile,/if\(!autoMicEnabled\|\|!member\|\|paused\|\|nameEditor\|\|!pageVisible/);
+assert.match(memberFile,/if\(!micEnabledByTap\.current\|\|!autoMicEnabled\|\|!member\|\|paused\|\|nameEditor\|\|!pageVisible\|\|micPermission!=="granted"\|\|listening\|\|document\.hidden/);
 assert.doesNotMatch(memberFile,/search\.trim\(\)&&!hudHudBriefChoice\(search\)/);
 assert.match(layeredFile,/photo&&hasLoadedPicture\?"photo":pillarCard\?"topic":"none"/);
 assert.doesNotMatch(layeredFile,/Waiting for a matching sourced photo/);

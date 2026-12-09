@@ -1,3 +1,4 @@
+import {namedCompound,visualEvidence} from "../../app/lib/hudhud-open-visual-intent";
 import type {ImageSearchResult} from "./one-muslim-image-search";
 import {hudHudPublicPersonMention,hudHudPublicPersonCaptionMatches} from "../../app/lib/hudhud-live-followup";
 import {hudHudPhotoRespectsUserSpecifications,hudHudCarBrandMatches,hudHudPublicMediaSubject,hudHudMediaTitleMatchesCaption} from "../../app/lib/hudhud-media-relevance";
@@ -36,6 +37,18 @@ function matchingTerm(term:string,haystack:string):boolean{
  return (synonyms[term]||[]).some(alias=>padded.includes(" "+alias+" "));
 }
 export function rankHudHudImageResults(items:ImageSearchResult[],query:string):ImageSearchResult[]{
+ // A verified alias can have zero token overlap ("cougar"). Apply the
+ // same whole-entity check before lexical ranking and before display.
+ const compound=namedCompound(query);
+ if(compound){
+  const seen=new Set<string>();
+  return items.filter(item=>{
+   if(!visualEvidence(item.title,compound)||stock.test(item.source))return false;
+   const id=item.imageUrl.split("?")[0].toLowerCase();
+   if(seen.has(id))return false;
+   seen.add(id);return true;
+  }).slice(0,15);
+ }
  const person=hudHudPublicPersonMention(query);
  if(person){
   const seen=new Set<string>();
