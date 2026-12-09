@@ -58,8 +58,8 @@ export function hudHudValidBargeIn(heard:string,spoken:string,acceptShortReply=f
  * Only transcript, not raw audio, is retained briefly in memory. The existing
  * microphone permission and off switch ALWAYS control enabled.
  */
-export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,onCamera,rawTranscript,acceptShortReply=false}:{
- enabled:boolean;spokenText:string;acceptShortReply?:boolean;onUtterance:(text:string)=>void;
+export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,onCamera,rawTranscript,acceptShortReply=false,isConversation}:{
+ enabled:boolean;spokenText:string;isConversation?:(text:string)=>boolean;acceptShortReply?:boolean;onUtterance:(text:string)=>void;
  rawTranscript?:{current:string};
  onInterim?:(text:string)=>void;onCamera?:(text:string)=>boolean;
 }):boolean{
@@ -68,6 +68,7 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,onCam
  const partialCallback=useRef(onInterim);partialCallback.current=onInterim;
  const output=useRef(spokenText);output.current=spokenText;
  // No recorder restart when a spoken offer is created/consumed.
+ const contextual=useRef(isConversation);contextual.current=isConversation;
  const shortReply=useRef(acceptShortReply);shortReply.current=acceptShortReply;
  const [active,setActive]=useState(false);
  useEffect(()=>{
@@ -84,7 +85,8 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,onCam
   const deliver=()=>{
    if(closed||finished)return;
    const text=normalizeSpokenHudHudQuestion(heard.trim()).slice(0,1300);
-   if(!hudHudValidBargeIn(text,output.current,shortReply.current))return;
+   if(!hudHudValidBargeIn(text,output.current,shortReply.current)&&
+      (!contextual.current?.(text)||hudHudSoundsLikeOwnVoice(text,output.current)))return;
    finished=true;setActive(false);cleanTimers();
    const previous=rec;rec=null;
    if(previous){previous.onresult=null;previous.onerror=null;previous.onend=null;try{previous.abort()}catch{}}
@@ -152,7 +154,7 @@ export function useHudHudBargeIn({enabled,spokenText,onUtterance,onInterim,onCam
     next.onend=()=>{
      if(closed||rec!==next)return;
      rec=null;setActive(false);
-     if(heard&&hudHudValidBargeIn(heard,output.current,shortReply.current)){deliver();return}
+     if(heard){deliver();if(finished)return}
      // Browsers frequently end an otherwise healthy microphone recognition
      // chunk. Restart ONLY while the explicit session remains enabled and
      // visible; hard permission failures still close it immediately.

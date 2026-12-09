@@ -1,4 +1,5 @@
 "use client";
+import {createHomeConversation} from "../lib/hudhud-home-conversation";
 import {hudHudShoppingIntent} from "../lib/hudhud-shopping-intent";
 import {acousticTurn,continuousVoiceEnabled,voiceTimings} from "../lib/hudhud-acoustic-turn";
 import HudHudHomeTheme from "./HudHudHomeTheme";
@@ -149,7 +150,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   requestAnimationFrame(()=>setSubmitPulse(true));
   submitPulseTimer.current=window.setTimeout(()=>{setSubmitPulse(false);submitPulseTimer.current=null},820);
  };
- const {liveTranscript,setLiveTranscript,heardTurns,rememberHeard}=useHudHudHeardReview();
+ const {liveTranscript,setLiveTranscript,heardTurns,rememberHeard,clearHeard}=useHudHudHeardReview();
+ const [conversation]=useState(createHomeConversation);
  const [focused,setFocused]=useState(false);
  const [request,updateRequest]=useState<ProfileSearchRequest|null>(null);
  const prepareVoice=useRef<((next:ProfileSearchRequest|null)=>void)|null>(null);
@@ -208,7 +210,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const [quranAnalyticsExpanded,setQuranAnalyticsExpanded]=useState(false);
  const [presentationQuestion,setPresentationQuestion]=useState("");
  const pendingVisualConfirmation=useRef<HudHudPendingVisual|null>(null);
- const pendingAssistantOffer=useRef<ReturnType<typeof hudHudOfferedFollowup>>(null);
+ const pendingAssistantOffer=conversation.offer;
  const [visualConfirmation,setVisualConfirmation]=useState("");
  const [visualConfirmationChar,setVisualConfirmationChar]=useState(-1);
  const [closingIllustration,setClosingIllustration]=useState<{src:string;title:string}|null>(null);
@@ -696,6 +698,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const quranReaderOpen=Boolean(hudHudRequestedVerseKey(request?.query||presentationQuestion)||hudHudCitedVerseKey(cardReply?.content||""));
  const [shopSubject,setShopSubject]=useState("");
  const closeQuranPresentation=()=>{
+  conversation.reset();clearHeard();rawTranscript.current="";unfinishedVoice.current="";
+  if(dictationSilence.current)clearTimeout(dictationSilence.current);
+  pendingSearchReview.current="";pendingVisualConfirmation.current=null;
+  setVisualConfirmation("");setManualDraft("");setHomeWebResults(null);
   setShopSubject("");
   stopAudio();homeImageReply.current=null;setHomeStoryboard(null);setCardReply(null);setRequest(null);
   setPresentationQuestion("");setGalleryReplyImages([]);setClosingIllustration(null);
@@ -715,6 +721,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   pendingVisualConfirmation.current=null;setVisualConfirmation("");setVisualConfirmationChar(-1);
   let original=text.trim().slice(0,1800);
   if(mode==="search")setManualDraft("");
+  const intent=conversation.classify(original);
+  if(intent.reset){closeQuranPresentation();return}
   if(fusionPort.current?.(original)){setSearch("");setLiveTranscript("");return}
   if((quranReaderOpen||quranAnalytics)&&hudHudQuranCloseIntent(original)){
    closeQuranPresentation();return; // local exit; never a paid search
@@ -723,17 +731,19 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   // the previously offered action, not a meaningless "yes" search.
   const followup=hudHudResolveOfferedFollowup(pendingAssistantOffer.current,original);
   if(followup.kind==="clarify"){showVisualConfirmation(followup.reply);return}
-  if(followup.kind==="submit"){
-   pendingAssistantOffer.current=null;original=followup.query;
+  if(followup.kind==="submit"&&pendingAssistantOffer.current?.kind!=="explain"){
+   pendingAssistantOffer.current=null;original=followup.query;mode="hudhud";displayTopic="";
   }else if(followup.kind==="decline"){
    pendingAssistantOffer.current=null;
    stopAudio();setSearch("");setLiveTranscript("");setThinking(false);
    setAnswerFailure("");
    const decline:HudHudLine={role:"assistant",content:followup.reply};
-   setCardReply(decline);setHomeStoryboard(null);
+   conversation.complete(conversation.begin(original,true),decline.content);
+   setRequest(null);setCardReply(decline);setHomeStoryboard(null);homeImageReply.current=null;
    if(voiceOnRef.current)say(followup.reply);
    return;
   }else if(followup.kind==="new-turn")pendingAssistantOffer.current=null;
+  if(intent.chat&&original===text.trim())mode="chat";
   if(original)landingVoiceInterrupted.current=true;
   if(original){setWelcomeActive(false);if(welcomeClear.current!==null){clearTimeout(welcomeClear.current);welcomeClear.current=null}}
   if(!original)return;
@@ -764,7 +774,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   }
   // A bare Yes follows the actual previous subject, never a loosely worded
   // answer that accidentally asks for "savannas" instead of Savannah cats.
-  const question=hudHudPhotoFollowup(original,presentationQuestion,cardReply?.content||"")||original;
+  const question=mode==="chat"?original:hudHudPhotoFollowup(original,presentationQuestion,cardReply?.content||"")||original;
   if(hudHudQuranAnalyticsIntent(question)){
    stopAudio();requestSequence.current++;
    homeImageReply.current=null;setHomeStoryboard(null);setCardReply(null);
@@ -783,6 +793,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    setCreatedImage(null);setClosingIllustration(null);setRevisionPending(false);
    setManualDraft("");userInput.current?.blur();setFocused(false);
    setHomeWebResults(null);setGalleryReplyImages([]);setHomeStoryboard(null);
+   conversation.complete(conversation.begin(question,true),greeting);
    homeImageReply.current=null;setCardReply({role:"assistant",content:greeting});
    setPresentationQuestion("");setSearch("");setLiveTranscript("");
    if(voiceOnRef.current)say(greeting);
@@ -854,6 +865,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     imageUrl:shown.photo.imageUrl,thumbnailUrl:shown.photo.imageUrl,
     pageUrl:shown.photo.pageUrl,source:shown.photo.source}]:[];
    const reply:HudHudLine={role:"assistant",content:shown.answer,images,homeVisual:shown.photo?"reference":"unavailable"};
+   conversation.complete(conversation.begin(question,mode==="chat"),reply.content);
    setCardReply(reply);setGalleryReplyImages(images);
    if(buildHudHudStoryboard(reply).length)playHomeImageStory(reply,0);
    else if(voiceOnRef.current)say(shown.answer);
@@ -889,9 +901,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    voicePlayer.current??=createHudHudAiVoicePlayer({allowNativeFallback:true});
    void voicePlayer.current.play(cue,undefined,{onOutput:timing.output("ack")});
   }
+  const turn=conversation.begin(question,mode==="chat");
   if(mode!=="chat")void prefetchMemberResults(shortQuery);
   setRequest({query:shortQuery,voiceContext:displayTopic?question:undefined,
-   mode,token:++requestSequence.current});
+   mode,turn,token:++requestSequence.current});
  };
  /** Pause/resume the real audio engine at its current sample or media time;
   * never restart the narration from the beginning for a normal card tap. */
@@ -1075,6 +1088,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   }else say(lastSpokenText.current);
  };
  const onReply=(answer:string,line:HudHudLine,index:number,access?:{freeLimitReached:boolean})=>{
+  if(request?.turn&&!conversation.current(request.turn))return;
   setAnswerFailure("");setFreeLimitReached(access?.freeLimitReached===true);
   // Every completed user answer gets a fresh chance to speak after the
   // first-visit greeting; Voice OFF and photo-only requests stay quiet.
@@ -1086,7 +1100,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   const prior=request?.voiceContext||request?.query||"";
   if(request?.mode!=="chat")line=homeReply(request?.query||prior,line);
   answer=line.content;
-  pendingAssistantOffer.current=hudHudOfferedFollowup(prior,answer,hudHudImageSubject(prior,answer)||"");
+  if(request?.turn)conversation.complete(request.turn,answer);
+  if(request?.mode!=="chat")pendingAssistantOffer.current=hudHudOfferedFollowup(prior,answer,hudHudImageSubject(prior,answer)||"");
   setClosingIllustration(null);setCardReply(line);
   setGalleryReplyImages(hudHudProphetVisual(request?.query||"",answer)?[]:Array.isArray(line.images)?line.images:[]);
   // A single TTS/storyboard controls both the image and spoken words.
@@ -1114,6 +1129,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(request?.mode!=="chat"&&imageQueryFromHudHud(question)&&/couldn't complete that answer/i.test(reason)){
    const local=homeReply(question,{role:"assistant",content:"",images:[]});
    if(local.homeVisual==="photo"){
+    if(request?.turn)conversation.complete(request.turn,local.content);
     setAnswerFailure("");setCardReply(local);playHomeImageStory(local,0);return;
    }
   }
@@ -1136,7 +1152,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   say(prompt,()=>setVisualConfirmationChar(prompt.length),
    (elapsed,duration)=>setVisualConfirmationChar(approximateStoryWordChar(prompt,elapsed,duration)));
  };
- liveVoiceSubmit.current=runQuestion;
+ liveVoiceSubmit.current=(words,mode,topic)=>{
+  if(conversation.acceptVoice(words))runQuestion(words,mode,topic);
+ };
+ const conversationTurn=(words:string)=>!pendingSearchReview.current&&!pendingVisualConfirmation.current&&
+  conversation.classify(words).settle;
  const liveVoiceTopic=useRef("");
  liveVoiceTopic.current=presentationQuestion||request?.query||"";
  const startRecognition=(fromTap=false)=>{
@@ -1148,8 +1168,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    const rec=new Voice();
    let finalChunk=false;
    let spoken="",consumed="",pendingRecognizedDraft="";
-   const carried=unfinishedVoice.current;
-   const rawCarry=carried?rawTranscript.current:"";
+   let carried=unfinishedVoice.current;
+   let rawCarry=carried?rawTranscript.current:"";
    const voiceStart=performance.now();let lastBackchannel=voiceStart;
    rec.lang=hudHudRecognitionLang();rec.interimResults=true;rec.continuous=true;
    // A queued Web Speech recognizer can silently stall on iPhone without
@@ -1183,6 +1203,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    const finishRecognized=()=>{
     const raw=normalizeSpokenHudHudQuestion(spoken.trim());
     if(!raw)return;
+    carried=rawCarry="";
+    if(conversationTurn(raw)){
+     unfinishedVoice.current=pendingRecognizedDraft="";setLiveTranscript("");speechTranscribing.current=false;
+     rememberRecognized();setSearch("");triggerSubmitPulse();
+     liveVoiceSubmit.current(raw,"chat");return;
+    }
     if(fusionIntent(raw)||hudHudQuranAnalyticsIntent(raw)){
      unfinishedVoice.current="";setLiveTranscript("");rememberRecognized();
      liveVoiceSubmit.current(raw,"hudhud");return;
@@ -1316,7 +1342,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     unfinishedVoice.current=snapshot;
     const plan=hudHudVoiceSettledPlan(snapshot);
     const review=hudHudVoiceSearchReview(snapshot,pendingSearchReview.current,searchHabit.current);
-    if(!plan.autoSubmit&&review.kind==="pass"&&!(pendingAssistantOffer.current&&hudHudChoiceReply(snapshot)))return;
+    if(!plan.autoSubmit&&review.kind==="pass"&&!conversationTurn(snapshot)&&!(pendingAssistantOffer.current&&hudHudChoiceReply(snapshot)))return;
     if(dictationSilence.current)clearTimeout(dictationSilence.current);
     dictationSilence.current=setTimeout(()=>{
      if(document.hidden||unfinishedVoice.current!==snapshot)return;
@@ -1362,7 +1388,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      if(dictationSilence.current){clearTimeout(dictationSilence.current);dictationSilence.current=null}
      return;
     }
-    if(hudHudSoundsLikeOwnVoice(heard,lastSpokenText.current||""))return;
+    if(speechActive.current&&hudHudSoundsLikeOwnVoice(heard,lastSpokenText.current||""))return;
+    if(consumed||!unfinishedVoice.current){carried="";rawCarry=""}
     rawTranscript.current=hudHudVoiceMergeRestart(rawCarry,heard);
     const fresh=finalIntent(correctWakeWord(heard,wakeConfidence(segments,heard)));
     spoken=normalizeSpokenHudHudQuestion(finalIntent(hudHudVoiceMergeRestart(carried,fresh)));
@@ -1395,7 +1422,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     if(pendingSearchReview.current&&/^\\s*(?:no|nope|nah|not that)\\b/i.test(spoken))setSearch("");
     else if(pendingSearchReview.current&&/^(?:yes|yeah|yep|correct|okay|ok|sure|go ahead|submit|click)/i.test(spoken))
      setSearch(pendingSearchReview.current);
-    else if(actTopic(spoken))setSearch("");
+    else if(actTopic(spoken)||conversation.classify(spoken).chat)setSearch("");
     else setSearch(correctedPreview);
     if(allFinal&&(fusionIntent(spoken)||hudHudQuranAnalyticsIntent(spoken))){consumed=total;finishRecognized();spoken="";return;}
     if(allFinal&&hudHudLanguageCommand(spoken)){consumed=total;finishRecognized();spoken="";return;}
@@ -1425,7 +1452,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     }
     const visualTurn=Boolean(pendingVisualConfirmation.current)||Boolean(hudHudVisualConfirmationProposal(spoken));
     const offerTurn=Boolean(pendingAssistantOffer.current&&hudHudChoiceReply(spoken));
-    const searchReviewTurn=hudHudVoiceSearchReview(spoken,pendingSearchReview.current,searchHabit.current).kind!=="pass";
+    const contextual=conversationTurn(spoken);
+    const searchReviewTurn=contextual||hudHudVoiceSearchReview(spoken,pendingSearchReview.current,searchHabit.current).kind!=="pass";
      if(decision.kind==="idle"&&!visualTurn&&!offerTurn&&!searchReviewTurn&&!hudHudVoiceSettledPlan(spoken).autoSubmit)return;
      // Do not speak filler while the person is formulating a long request.
     // Listening and topic classification are silent, including the intro.
@@ -1444,7 +1472,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     dictationSilence.current=setTimeout(()=>{
      if(recognition.current!==rec||snapshot===consumed)return;
      consumed=snapshot;finishRecognized();spoken="";
-    },Math.max(visualTurn?Math.max(1200,plan.silenceMs)+(allFinal?0:300):plan.silenceMs+(allFinal?0:500),hudHudAdaptiveSubmitPauseMs({words:spoken.match(/\S+/gu)?.length||0,corrections:/\b(?:actually|no wait|i mean|instead)\b/i.test(spoken)?1:0})));
+    },contextual?1250:Math.max(visualTurn?Math.max(1200,plan.silenceMs)+(allFinal?0:300):plan.silenceMs+(allFinal?0:500),hudHudAdaptiveSubmitPauseMs({words:spoken.match(/\S+/gu)?.length||0,corrections:/\b(?:actually|no wait|i mean|instead)\b/i.test(spoken)?1:0})));
    };
    rec.onerror=event=>{
     endpoint.dispose();
@@ -1585,6 +1613,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    (speaking||Boolean(homeStoryboard?.playing)||speechPending||(storyPaused&&bargeSession.current)||voiceYielding)&&!thinking&&!nameEditor,
   spokenText:voiceAckWord||lastSpokenText.current||"",
   acceptShortReply:Boolean(pendingAssistantOffer.current),
+  isConversation:conversationTurn,
   onInterim:words=>{
    if(hudHudLiveColorCue(words))return;
    speechTranscribing.current=true;
@@ -1608,6 +1637,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    if(rawTranscript.current)rememberHeard(rawTranscript.current,"interruption");
    else rememberHeard(utterance||words,"interruption");
    setLiveTranscript("");
+   if(conversationTurn(utterance||words)){
+    stopAudio();setSearch("");liveVoiceSubmit.current(utterance||words,"chat");return;
+   }
    if(fusionIntent(utterance||words)||hudHudQuranAnalyticsIntent(utterance||words)){
     runQuestion(utterance||words,"hudhud");return;
    }
@@ -1797,7 +1829,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
    {!createdImage&&<SearchHudHudCardStack line={cardReply} privateConversation={request?.mode==="chat"} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} quranAnalytics={quranAnalytics} quranAnalyticsUserId={member?.id??null} quranAnalyticsExpanded={quranAnalyticsExpanded} onQuranAnalyticsExpandedChange={setQuranAnalyticsExpanded} errorMessage={answerFailure} freeLimitReached={freeLimitReached} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening||bargeInActive}
      onColorSelected={()=>{
-      setShopSubject("");stopAudio();homeImageReply.current=null;pendingAssistantOffer.current=null;
+      conversation.reset();setShopSubject("");stopAudio();homeImageReply.current=null;pendingAssistantOffer.current=null;
       setRequest(null);setThinking(false);setCardReply(null);setHomeStoryboard(null);
       setGalleryReplyImages([]);setClosingIllustration(null);setAnswerFailure("");
      }}
@@ -1815,9 +1847,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      stopWelcome={()=>{if(greetingGuard.current.active)stopAudio();setWelcomeActive(false)}}
      preparing={thinking} voicePending={speechPending} night={night} editorial forceCommandCenter introPermissionReady={micPermission!=="checking"||!autoMicEnabled}
      settledVoice={request?.mode==="hudhud"?request.voiceContext:""}
-     actionQuery={request?.voiceContext||request?.query} rawSpeech={request?.voiceContext||liveTranscript?rawTranscript.current:""}
+     actionQuery={request?.mode==="chat"?"":request?.query} rawSpeech={liveTranscript?rawTranscript.current:""}
      question={request?.mode==="chat"?"":thinking&&cardReply?presentationQuestion:request?.query||""}
-     shopSubject={shopSubject} readerSession={"member-"+(request?.token??0)} readerVoice={()=>readerPlayer.current??=createHudHudAiVoicePlayer()}
+     speechHistory={conversation.review} shopSubject={shopSubject} readerSession={"member-"+(request?.token??0)} readerVoice={()=>readerPlayer.current??=createHudHudAiVoicePlayer()}
      visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar} onOrbListen={()=>{
        if(bargeInActive||listening||recognition.current||micPermission==="denied")return;
        micEnabledByTap.current=true;setPaused(false);setVoiceError("");startRecognition(true);

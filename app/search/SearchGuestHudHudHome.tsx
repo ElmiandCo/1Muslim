@@ -1,4 +1,5 @@
 "use client";
+import {createHomeConversation,homeAskPayload} from "../lib/hudhud-home-conversation";
 import {hudHudShoppingIntent} from "../lib/hudhud-shopping-intent";
 import {continuousVoiceEnabled} from "../lib/hudhud-acoustic-turn";
 import {useHudHudArrival} from "./HudHudArrival";
@@ -11,7 +12,7 @@ import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
 
 import {cameraDraft,paneCommand} from "../lib/hudhud-pane-command";
 import {hudHudTitle,type FusionPort} from "../lib/hudhud-fusion";
-import {useEffect,useLayoutEffect,useRef,useState} from "react";
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
 import {useHudHudGuestVoiceCaption} from "../lib/use-hudhud-guest-voice-caption";
 import "./hudhud-guest-live-voice.css";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
@@ -37,6 +38,7 @@ import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
 
 type Props={night?:boolean;question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()=>void;onOpenResults:(query:string)=>void;
  onVoiceQuestion?:(text:string)=>void;
+ onPublicSearch?:(topic:string)=>void;
  localCommands?:FusionPort;
  submittedScene?:{current:ReturnType<typeof captureHomeReference>};
  registerMicStop?:(stop:(()=>void)|null)=>void;
@@ -50,8 +52,9 @@ type Props={night?:boolean;question:string;requestId:number;voiceOn:boolean;onSp
  * route; the separate classic results view opens only through an explicit
  * "All search results" action. No invented images, links or search results.
  */
-export default function SearchGuestHudHudHome({night=false,localCommands,submittedScene,question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,registerMicStop,registerMicToggle,registerMicDecline,onMicStateChange}:Props){
+export default function SearchGuestHudHudHome({night=false,localCommands,submittedScene,question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,onPublicSearch,registerMicStop,registerMicToggle,registerMicDecline,onMicStateChange}:Props){
  const router=useRouter();
+ const [conversation]=useState(createHomeConversation);
  const fallbackPort:FusionPort=useRef(null);
  const fusionPort=localCommands??fallbackPort;
  const localScene=useRef<ReturnType<typeof captureHomeReference>>(null);
@@ -70,7 +73,9 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
  const wasQuranOpen=useRef(false);
  if(!hudHudQuranCloseIntent(visualQuestion))wasQuranOpen.current=quranActive;
  // Native compass requests remain visual even when a voice planner labels them chat.
- const isPersonalChat=(activeVoice?.kind==="chat"||hudHudVoiceSettledPlan(activeQuestion).kind==="chat")&&!hudHudDirectionScene(activeQuestion);
+ // Freeze the decision for this submission. Its own answer must never reclassify it.
+ const intent=useMemo(()=>conversation.classify(activeQuestion),[conversation,requestId,activeVoice?.id,activeQuestion]);
+ const isPersonalChat=(intent.chat||activeVoice?.kind==="chat"||hudHudVoiceSettledPlan(activeQuestion).kind==="chat")&&!hudHudDirectionScene(activeQuestion);
  const [storyboard,setStoryboard]=useState<HudHudStoryboardPlayback|null>(null);
  const [completedPresentation,setCompletedPresentation]=useState<{line:HudHudLine;at:number}|null>(null);
  const [speaking,setSpeaking]=useState(false);
@@ -90,7 +95,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
  const pauseRef=useRef(false);
  const resumeGate=useRef<(()=>void)|null>(null);
  const lastLine=useRef<HudHudLine|null>(null);
- const pendingAssistantOffer=useRef<ReturnType<typeof hudHudOfferedFollowup>>(null);
+ const pendingAssistantOffer=conversation.offer;
  const voiceYielding=useRef(false);
  const voiceAckSent=useRef(false);
  const voiceLastInterim=useRef("");
@@ -142,7 +147,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   });
  };
  const resetGuestPresentation=()=>{
-  activeAsk.current?.abort();
+  conversation.reset();activeAsk.current?.abort();onPublicSearch?.("");
   stop();lastLine.current=null;pendingAssistantOffer.current=null;setLine(null);setStoryboard(null);
   setWebData(null);setError("");setFreeLimitReached(false);setThinking(false);
   setVoiceRequest(null);setEndedRequestId(requestId);
@@ -222,7 +227,8 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   }
  };
  const dictation=useHudHudGuestVoiceCaption({
-  spokenText:welcomeActive?greeting:voiceAckWord||visualConfirmation||line?.content||"",
+  spokenText:welcomeActive?greeting:voiceAckWord||visualConfirmation||(speaking?line?.content:"")||"",
+  isConversation:words=>conversation.classify(words).settle,
   onInterim:words=>{
    welcomeInterrupted.current=true;
    if(welcomeActive)stop();
@@ -274,6 +280,8 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
    onVoiceQuestion?.("");return true;
   },
   onQuestion:(text,kind,topic)=>{
+   if(!conversation.acceptVoice(text))return;
+   if(conversation.classify(text).reset){resetGuestPresentation();return}
    if(hudHudLiveColorCue(text)&&fusionPort.current?.(text))return;
    if(paneCommand(text)&&fusionPort.current?.(text))return;
    cancelVoiceAck();voiceYielding.current=false;voiceAckSent.current=false;voiceLastInterim.current="";setVoiceAckWord("");
@@ -288,6 +296,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
     id:++voiceSequence.current,origin:requestId,kind:kind==="chat"?"chat":"search"});
   },
   onEnd:()=>{
+   conversation.reset();activeAsk.current?.abort();
    // Stop speaking instantly; stage performs its normal 1.5s fade.
    // Keep the already permitted microphone alive for the next utterance.
    stop();
@@ -357,13 +366,15 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
    if(spokenQuestion)dictation.stopListening();
    if(!activeVoice)dictation.timing.clear();
   }
+  if(intent.reset){resetGuestPresentation();return}
   if(hudHudLiveColorCue(spokenQuestion)&&fusionPort.current?.(spokenQuestion))return;
   if(wasQuranOpen.current&&hudHudQuranCloseIntent(spokenQuestion)){
    resetGuestPresentation();return; // local close, no new AI request
   }
+  if(isPersonalChat){onVoiceQuestion?.("");onPublicSearch?.("")}
   const offered=hudHudResolveOfferedFollowup(pendingAssistantOffer.current,spokenQuestion);
   if(offered.kind==="clarify"){languageReply(offered.reply);return}
-  if(offered.kind==="submit"){
+  if(offered.kind==="submit"&&pendingAssistantOffer.current?.kind!=="explain"){
    pendingAssistantOffer.current=null;
    // Submit the offered subject as a real follow-up, with the normal image
    // provider and its safety/source checks; never search for the word YES.
@@ -374,12 +385,12 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   if(offered.kind==="decline"){
    pendingAssistantOffer.current=null;
    setEndedRequestId(requestId);
-   setWebData(null);languageReply(offered.reply);return;
+   conversation.complete(conversation.begin(spokenQuestion,true),offered.reply);
+   setWebData(null);setStoryboard(null);languageReply(offered.reply);return;
   }
   if(offered.kind==="new-turn")pendingAssistantOffer.current=null;
   const q=spokenQuestion;
-  if(isPersonalChat)onVoiceQuestion?.("");
-  else if(activeVoice?.topic)onVoiceQuestion?.(hudHudTitle(activeVoice.topic));
+  if(!isPersonalChat&&activeVoice?.topic)onVoiceQuestion?.(hudHudTitle(activeVoice.topic));
   // App pages are real allowlisted actions, not keyword-only web searches.
   // A natural "Can you open Analytics?" navigates immediately, while a
   // general question "What is Analytics?" remains an ordinary AI answer.
@@ -404,7 +415,10 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   if(languageCommand){setHudHudLanguage(languageCommand);languageReply(hudHudLanguageAck(languageCommand));setWebData(null);return}
   if(!q){stop();setLine(null);setStoryboard(null);setWebData(null);setError("");setFreeLimitReached(false);setThinking(false);return}
   const greeting=hudHudQuickGreeting(q);
-  if(greeting){setStoryboard(null);setWebData(null);languageReply(greeting);return}
+  if(greeting){
+   conversation.complete(conversation.begin(q,true),greeting);
+   setStoryboard(null);setWebData(null);languageReply(greeting);return
+  }
   // This is an on-screen reference, not a research request. Answer the
   // already displayed source title immediately, while keeping its photo.
   const shown=captured?.query===q?captured.shown:hudHudAnswerVisibleScene(q);
@@ -414,9 +428,12 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
    const images=photo?[{title:photo.title,imageUrl:photo.imageUrl,
     thumbnailUrl:photo.imageUrl,pageUrl:photo.pageUrl,source:photo.source}]:[];
    const next:HudHudLine={role:"assistant",content:shown.answer,images,homeVisual:shown.photo?"reference":"unavailable"};
+   conversation.complete(conversation.begin(q,isPersonalChat),next.content);
    lastLine.current=next;setLine(next);void play(next);
    return;
   }
+  const turn=conversation.begin(q,isPersonalChat);
+  if(!isPersonalChat)onPublicSearch?.(shortQuery);
   const controller=new AbortController();activeAsk.current=controller;
   let active=true;
   // Retire the old visual owner before paint, even when the next request fails.
@@ -434,7 +451,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
    try{
     const response=await fetch("/api/discover/ask",{
      method:"POST",headers:{"Content-Type":"application/json"},signal:controller.signal,
-     body:JSON.stringify({message:q.slice(0,1800),query:shortQuery,history:[],responseLanguage:hudHudResponseLanguage()})
+     body:JSON.stringify(homeAskPayload(turn,shortQuery,hudHudResponseLanguage()))
     });
     const data=await response.json() as Record<string,unknown>;
     if(isHudHudFreeLimitError(data,response.status)){
@@ -445,7 +462,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
      if(!active||controller.signal.aborted)return;
      const local=homeReply(q,{role:"assistant",content:"",images:[]});
      if(local.homeVisual==="photo"){
-      lastLine.current=local;setLine(local);setThinking(false);void play(local);return;
+      conversation.complete(turn,local.content);lastLine.current=local;setLine(local);setThinking(false);void play(local);return;
      }
     }
     if(!response.ok)throw Error(typeof data.error==="string"?data.error:"HudHud couldn't answer. Try again.");
@@ -459,9 +476,10 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
      presentation:data.presentation as HudHudLine["presentation"]
     };
     const next=isPersonalChat?received:homeReply(q,received);
+    if(!conversation.complete(turn,next.content))return;
     if(activeVoice&&!isPersonalChat&&!activeVoice.topic)onVoiceQuestion?.(hudHudTitle(shortQuery));
     lastLine.current=next;
-    pendingAssistantOffer.current=hudHudOfferedFollowup(q,next.content,hudHudImageSubject(q,next.content)||"");
+    pendingAssistantOffer.current=isPersonalChat?null:hudHudOfferedFollowup(q,next.content,hudHudImageSubject(q,next.content)||"");
     setLine(next);setFreeLimitReached(data.limitReached===true&&data.unlocked!==true);setThinking(false);
     void play(next);
    }catch(e){
@@ -469,7 +487,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
     setError(e instanceof Error?e.message:"HudHud is unavailable.");setThinking(false);
    }
   })();
-  return()=>{active=false;controller.abort();stop()};
+  return()=>{active=false;controller.abort();conversation.cancel();stop()};
  // Each explicitly submitted query is one request, including a repeated
  // identical query. Typing only edits the pill and never sends a turn.
  },[requestId,activeVoice?.id]);
@@ -497,10 +515,10 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
  };
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
   <SearchHudHudCardStack line={line} freeLimitReached={freeLimitReached} privateConversation={isPersonalChat} question={!isPersonalChat&&(line||thinking||error)?visualQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
-    shopSubject={shopSubject} readerSession={"guest-"+requestId+"-"+(activeVoice?.id??0)}
+    speechHistory={conversation.review} shopSubject={shopSubject} readerSession={"guest-"+requestId+"-"+(activeVoice?.id??0)}
     readerVoice={()=>readerPlayer.current??=createHudHudAiVoicePlayer()}
-    settledVoice={activeVoice?.kind==="search"&&activeQuestion?activeVoice.text:""}
-    actionQuery={activeQuestion} rawSpeech={activeVoice||dictation.caption.visible?dictation.rawTranscript.current:""}
+    settledVoice={!isPersonalChat&&activeVoice?.kind==="search"&&activeQuestion?activeVoice.text:""}
+    actionQuery={isPersonalChat?"":visualQuestion} rawSpeech={dictation.caption.visible?dictation.rawTranscript.current:""}
     speaking={speaking} preparing={thinking} playbackPaused={paused}
     listening={dictation.active} liveTranscript={dictation.caption.visible?dictation.caption.text:""} heardText={activeVoice?.text||""} introPermissionReady={dictation.permissionResolved}
     liveSecondWait={dictation.caption.secondWait}
@@ -508,7 +526,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
     onCommandCenterTap={activateCommandMic} onMicOff={dictation.stopListening}
     night={night} forceCommandCenter allowCardDrag={false}
     onColorSelected={()=>{
-     activeAsk.current?.abort();stop();lastLine.current=null;pendingAssistantOffer.current=null;
+     conversation.reset();activeAsk.current?.abort();stop();lastLine.current=null;pendingAssistantOffer.current=null;
      setLine(null);setStoryboard(null);setThinking(false);setError("");setWebData(null);
     }}
     welcomeActive={welcomeActive} welcomeText={greeting} welcomeChars={welcomeChars}

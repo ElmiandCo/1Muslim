@@ -159,3 +159,11 @@
   font-size:clamp(34px,10vw,47px)!important;
  }
 }
+
+/* The final live frame fades in place once, without remounting its words. */
+@media (prefers-reduced-motion: no-preference) {
+ .shcUserTopSpeech[data-speech-retained="true"] .shcIntentCanvas {
+  animation:shcLiveCaptionOut 180ms ease-out forwards;
+ }
+}
+@keyframes shcLiveCaptionOut {to {opacity:0}}

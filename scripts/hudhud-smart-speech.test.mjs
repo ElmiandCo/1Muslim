@@ -1,3 +1,4 @@
+import "./hudhud-home-conversation.test.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -79,7 +80,7 @@ test("one mic continues a long turn; only deliberate end-of-thought auto-submits
  assert.match(member,/const deferBrowserChunk=\(\)=>/);
  assert.match(member,/setSearch\(correctedPreview\)/);
  assert.match(member,/const review=hudHudVoiceSearchReview\(snapshot,pendingSearchReview.current,searchHabit.current\)/);
- assert.match(member,/if\(!plan\.autoSubmit&&review\.kind==="pass"&&!\(pendingAssistantOffer\.current&&hudHudChoiceReply\(snapshot\)\)\)return/);
+ assert.match(member,/if\(!plan\.autoSubmit&&review\.kind==="pass"&&!conversationTurn\(snapshot\)&&!\(pendingAssistantOffer\.current&&hudHudChoiceReply\(snapshot\)\)\)return/);
  assert.match(member,/plan\.silenceMs\+\(allFinal\?0:500\)/);
  assert.match(guest,/rec\.continuous=true/);
  assert.match(guest,/unfinishedVoice\.current=full/);
@@ -93,8 +94,9 @@ test("concise public discovery and full private-in-session HudHud context are se
  const stage=source("app/profile/ProfileImmersiveStage.tsx");
  assert.match(member,/setRequest\(\{query:shortQuery,voiceContext:displayTopic\?question:undefined/);
  assert.match(stage,/const voiceMessage=request\.voiceContext\?\.trim\(\)\.slice\(0,1800\)\|\|q/);
- assert.match(stage,/JSON\.stringify\(\{query:q\.slice\(0,90\),message:voiceMessage,history:previous,responseLanguage:hudHudResponseLanguage\(\)\}\)/);
- assert.match(guest,/body:JSON\.stringify\(\{message:q\.slice\(0,1800\),query:shortQuery,history:\[\],responseLanguage:hudHudResponseLanguage\(\)\}\)/);
+ assert.match(stage,/request\.turn\?homeAskPayload\(request\.turn,q,hudHudResponseLanguage\(\)\)/);
+ assert.match(guest,/body:JSON\.stringify\(homeAskPayload\(turn,shortQuery,hudHudResponseLanguage\(\)\)\)/);
+ assert.doesNotMatch(guest,/history:\[\]/);
  assert.match(guest,/onVoiceQuestion\?\.\(hudHudTitle\(shortQuery\)\)/);
  assert.match(guest,/onOpenResults\(visualQuestion\)/);
 });

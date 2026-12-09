@@ -21,7 +21,8 @@ export function useHudHudHeardReview(){
    return [{id:++sequence.current,text:clean,at:Date.now(),source},...previous].slice(0,MAX_TURNS);
   });
  },[]);
- return {liveTranscript,setLiveTranscript,heardTurns,rememberHeard};
+ const clearHeard=useCallback(()=>{setHeardTurns([]);setLiveTranscript("")},[]);
+ return {liveTranscript,setLiveTranscript,heardTurns,rememberHeard,clearHeard};
 }
 
 export type HudHudVoiceState="listening"|"speaking"|"thinking"|"paused"|"permission"|"unsupported"|"ready";

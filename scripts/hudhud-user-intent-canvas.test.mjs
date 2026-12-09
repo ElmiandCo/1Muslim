@@ -116,7 +116,7 @@ test("existing Home microphone, narration, search and history own this one text 
  assert.match(home,/data-intent-canvas=\{editorial&&commandCenter\?"true":"false"\}/);
  assert.match(home,/hudHudMessengerCaptionWords\(inlineVoiceText,9\)/);
  assert.match(home,/const liveUserWordsText=displayedUserWords\.map\(word=>word\.text\)\.join\(" "\);/);
- assert.match(home,/HudHudUserIntentCanvas\s+text=\{liveUserWordsText\}\s+active=\{Boolean\(interimWords\)&&liveSpeechFresh\}/);
+ assert.match(home,/HudHudUserIntentCanvas\s+text=\{liveUserWordsText\}\s+active=\{liveUserSpeaking\|\|fadingUserWords\}/);
  assert.doesNotMatch(home,/HudHudUserIntentCanvas\s+text=\{(?:inlineVoiceText|retainedUserWords|speechEcho)\}/);
  assert.match(home,/shcSpeakerTurnStatus/);
  assert.doesNotMatch(home,/HudHud finishing thought/);
@@ -135,7 +135,7 @@ test("on landing, the first interim user words own the exact editorial typograph
  assert.match(card,/const liveUserSpeaking=commandCenter&&Boolean\(interimWords\)&&liveSpeechFresh;/);
  assert.match(card,/setTimeout\(\(\)=>setLiveSpeechFresh\(false\),4400\)/);
  assert.match(card,/userOwnsSpeechStage&&<div className="shcInlineSpeech shcSpeakerUser shcUserTopSpeech"/);
- assert.match(card,/HudHudUserIntentCanvas\s+text=\{liveUserWordsText\}\s+active=\{Boolean\(interimWords\)&&liveSpeechFresh\}/);
+ assert.match(card,/HudHudUserIntentCanvas\s+text=\{liveUserWordsText\}\s+active=\{liveUserSpeaking\|\|fadingUserWords\}/);
  assert.doesNotMatch(card,/active=\{Boolean\(interimWords\)\|\|speechEchoVisible\}/);
  assert.match(card,/data-active-speaker=\{userOwnsSpeechStage\?"user":"hudhud"\}/);
  assert.match(member,/liveTranscript=\{liveTranscript\} heardText=\{heardTurns\[0\]\?\.text\|\|""\}/);
@@ -159,12 +159,11 @@ test("the whole chat including controls stays behind one small unopened swipe ta
 });
 test("interim ASR never types message bubbles; only recognized completed speech reaches the archive",()=>{
  const card=read("app/search/SearchHudHudCardStack.tsx");
- const start=card.indexOf("// Interim ASR is never a new chat bubble.");
- assert.ok(start>=0);
- const next=card.slice(start,card.indexOf("// Home is a spoken visual presentation",start));
- assert.match(next,/if\(!retainedUserWords\)return/);
- assert.match(next,/speaker:"user",text:retainedUserWords/);
- assert.match(next,/\[retainedUserWords\]/);
- assert.doesNotMatch(next,/\[interimWords,retainedUserWords\]|text:interimWords/);
+ const engine=read("app/lib/hudhud-home-conversation.ts");
+ assert.match(engine,/if\(turn!==active\|\|!answer\.trim\(\)\)return false/);
+ assert.match(engine,/speaker:"user",text:turn\.message/);
+ assert.match(engine,/speaker:"hudhud",text:assistant\.content/);
+ assert.doesNotMatch(engine,/interimWords|liveTranscript|rawTranscript|localStorage|sessionStorage/);
+ assert.doesNotMatch(card,/setSpeechHistory|speaker:"user",text:interimWords/);
  assert.match(card,/const showInlineVoice=Boolean\(interimWords\)/);
 });
