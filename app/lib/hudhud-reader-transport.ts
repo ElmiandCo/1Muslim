@@ -59,8 +59,12 @@ export function createReaderTransport(origin:string,notify:(frame:ReaderFrame)=>
     const audible=()=>{if(live())send({type:"started",token,key})};
     if(recap){
      const prior=parts[sentence-1]?.utterance;
-     const summary="Returning to surah "+ref.chapter+", verse "+ref.verse+". "+
-      (prior?"The previous sentence was: "+prior:"Resuming the English translation.");
+     const location="Returning to surah "+ref.chapter+", verse "+ref.verse+". ";
+     const fallback=location+"Resuming the English translation.";
+     const detailed=prior?location+"The previous sentence was: "+prior:fallback;
+     // A valid source sentence can fit the provider limit while its recap does not.
+     // Fall back to a short location recap, never truncate or misquote scripture.
+     const summary=detailed.length<=1800?detailed:fallback;
      // A recap may finish or fail before the provider reports audio start.
      // Like source segments, it must own its callbacks only until settlement.
      let recapStarted=false,recapSettled=false,recapCompleted=false;
