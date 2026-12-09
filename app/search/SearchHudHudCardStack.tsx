@@ -43,6 +43,7 @@ import {hudHudPreviewRailClearance} from "../lib/hudhud-preview-rail-clearance.m
 import {chooseHudHudAmbientVisual} from "../lib/hudhud-presenter-plan";
 import {HOME_GALLERY_PHOTOS,HOME_AMBIENT_PHOTOS,photoQuickHudHudQuery,safeGalleryUrl} from "./search-home-gallery-data";
 import type {InterestSlide} from "./home-interest-engine";
+import {useHudHudPortraits} from "./useHudHudPortraits";
 import {useHudHudTopicImages} from "./useHudHudTopicImages";
 import {useHudHudLiveVoicePhotos} from "./useHudHudLiveVoicePhotos";
 import {selectHudHudNarratedPhoto} from "../lib/hudhud-narrated-scene-photo";
@@ -575,13 +576,13 @@ export default function SearchHudHudCardStack({
  });
  const rapidPhotoSubject=fastPhoto.subject;
  // Interim speech is local. Only committed, public subjects may leave Home.
- const livePerson=!privateConversation&&!rapidPhotoSubject&&preparing?hudHudPublicPersonMention(question):null;
+ const livePerson=!privateConversation&&!rapidPhotoSubject&&preparing&&!hudHudProphetVisual(question)&&!/(?:text[- ]only|no (?:images|pictures|photos)|my |our |your )/i.test(question)?hudHudPublicPersonMention(question):null;
  const [personPreview,setPersonPreview]=useState<{subject:string;photo:HudHudImage|null}|null>(null);
  useEffect(()=>{
   if(!livePerson)return;
   const controller=new AbortController();
   let active=true;
-  void fetch("/api/web-search/images?q="+encodeURIComponent(livePerson),{
+  void fetch("/api/web-search/images?q="+encodeURIComponent("portrait::"+livePerson),{
    cache:"no-store",signal:controller.signal
   }).then(async res=>res.ok?await res.json() as {results?:HudHudImage[]}:null)
    .then(payload=>{
@@ -835,14 +836,14 @@ export default function SearchHudHudCardStack({
  const [promotedPhoto,setPromotedPhoto]=useState<{frameKey:string;photo:NonNullable<HudHudLine["images"]>[number]}|null>(null);
  // Visible Home media follows the SAME image decisions as the voice story.
  // No duplicate photo director or separate narration slideshow in front.
- type StagePhoto={src:string;title?:string;source?:string};
+ type StagePhoto={src:string;title?:string;source?:string;pinned?:boolean};
  const [directedPresentationPhoto,setDirectedPresentationPhoto]=useState<{
   line:HudHudLine;frameKey:string;photo:StagePhoto|null
  }|null>(null);
  const acceptDirectedPhoto=useCallback((photo:StagePhoto|null)=>{
   if(!line)return;
   setDirectedPresentationPhoto(previous=>
-   previous?.line===line&&previous.frameKey===frameKey&&previous.photo?.src===photo?.src?previous:{line,frameKey,photo});
+   previous?.line===line&&previous.frameKey===frameKey&&previous.photo?.src===photo?.src&&previous.photo?.pinned===photo?.pinned?previous:{line,frameKey,photo});
  },[line,frameKey]);
  const activeDirectedPhoto=directedPresentationPhoto?.line===line&&directedPresentationPhoto.frameKey===frameKey?
   directedPresentationPhoto.photo:null;
@@ -855,7 +856,7 @@ export default function SearchHudHudCardStack({
  useLayoutEffect(()=>{currentFrame.current=frameKey},[frameKey]);
  const homePhotoReady=(src:string)=>{
   if(!line||!src||currentFrame.current!==frameKey)return;
-  const previous=paintedHomePhoto.current.line===line&&paintedHomePhoto.current.frameKey===frameKey?paintedHomePhoto.current.src:null;
+  const previous=paintedHomePhoto.current.line===line&&(portraitActive||paintedHomePhoto.current.frameKey===frameKey)?paintedHomePhoto.current.src:null;
   if(previous===src)return;
   paintedHomePhoto.current={line,frameKey,src};
   setDepartingHomePhoto(previous?{line,frameKey,src:previous}:null);
@@ -894,8 +895,21 @@ export default function SearchHudHudCardStack({
   return()=>{clearTimeout(timer);document.removeEventListener("visibilitychange",schedule)};
  },[frameKey,rotating,playbackPaused,index,sourceImages.length]);
  const extraPhoto=rotating&&index>0?sourceImages[index]:null;
- const currentPhoto=hasReply?(manualPhoto||(compound?sourceImages[0]:null)||extraPhoto||(activeCue?matchedCuePhoto:
-  scenePhotos[sceneIndex]||recentBeatPhoto||(beatSubject||sceneIndex>0?null:sourceImages[0]))||null):null;
+ const [pinned,setPinned]=useState<PanePair|null>(null);
+ // Both Home renderers follow one decoded portrait and the existing speech clock.
+ const portraits=useHudHudPortraits(Boolean(hasReply&&!pinned&&!singleHero&&!privateConversation&&!requestedVerseKey&&
+  !directionMode&&!prophetVisual&&!line?.profileAvatar&&!heldColorCue&&!quranAnalytics&&gamePhase==="off"&&
+  !showingMembership&&!rapidPhotoSubject&&!preparing&&!resetFading&&!hudHudConversationNeedsNoWebPhotos(question)),
+  readerSession,question,scenes,Math.max(0,sceneIndex),storyboard?.activeChar??0);
+ const portraitActive=portraits.active&&!pinned&&!manualPhoto&&!activeDirectedPhoto?.pinned&&!galleryPage;
+ const portrait=portraitActive&&portraits.photo&&!failedUrls?.includes(portraits.photo.imageUrl)?portraits.photo:null;
+ const lastInAnswer=paintedHomePhoto.current.line===line?paintedHomePhoto.current.src:null;
+ const heldSource=portraitActive&&!portrait?sourceImages.find(item=>item.imageUrl===lastInAnswer):null;
+ const currentPhoto=hasReply?(
+  portraitActive?portrait||heldSource||null:
+  manualPhoto||(compound?sourceImages[0]:null)||extraPhoto||(activeCue?matchedCuePhoto:
+  scenePhotos[sceneIndex]||recentBeatPhoto||(beatSubject||sceneIndex>0?null:sourceImages[0]))||null
+ ):null;
  const photoUrl=safeGalleryUrl(currentPhoto?.imageUrl)||safeGalleryUrl(currentPhoto?.thumbnailUrl);
  // One real motion query per public subject; an exact spoken cue wins over
  // the overview. The Layered director owns motion when it is on-screen.
@@ -952,7 +966,6 @@ export default function SearchHudHudCardStack({
   idleType:"still" as const,assetId:"still:"+illustration.imageUrl.split("?")[0]};
  const dockedCommand=editorial&&!allowCardDrag;
  const dual=dockedCommand&&gamePhase==="off";
- const [pinned,setPinned]=useState<PanePair|null>(null);
  const panes=useHomePanes(dual,freeLimitReached,requestedVerseKey||question+"|"+sceneIndex);
  const [sourcePlayer,setSourcePlayer]=useState<HudHudClipTransport|null>(null);
  const cinema=useHudHudCinema({
@@ -1025,7 +1038,7 @@ export default function SearchHudHudCardStack({
  // Do not let a stale director frame override the exact active spoken
  // species/beat. The existing sourced-photo list and current narration
  // must both agree; a missing exact image uses the neutral fallback stage.
- const directedUrl=requestedDirectedUrl&&directedSourceImage&&visualEvidence(directedSourceImage.title,compound)&&
+ const directedUrl=requestedDirectedUrl&&directedSourceImage&&!portraitActive&&visualEvidence(directedSourceImage.title,compound)&&
   (activeCue?hudHudPhotoMatchesSpokenCue(directedSourceImage.title,activeCue):
    !scene?.narration||hudHudPhotoIsRelevant(directedSourceImage.title,question,scene.narration))
   ?requestedDirectedUrl:null;
@@ -1038,7 +1051,7 @@ export default function SearchHudHudCardStack({
  // A decoded hold may only belong to the same verified subject.
  const motionSubject=hasReply?(activeCue?.query||motionPlan.subject):
   hudHudIdleMotionSubject(galleryPhoto.title);
- const motionAllowed=Boolean(!compound&&!pinned&&!singleHero&&!historicalTopic(question)&&!privateConversation&&!directionMode&&!requestedVerseKey&&
+ const motionAllowed=Boolean(!compound&&!pinned&&!portraitActive&&!singleHero&&!historicalTopic(question)&&!privateConversation&&!directionMode&&!requestedVerseKey&&
   !hudHudLiveColorCue(liveTranscript)&&!hudHudLiveColorCue(question)&&
   gamePhase==="off"&&!preparing&&!resetFading&&postStoryAdAt===null&&
   !cinema.open&&!hudHudConversationNeedsNoWebPhotos(question)&&hudHudMayPresentPublicMotion(question));
@@ -1064,7 +1077,7 @@ export default function SearchHudHudCardStack({
   const timer=window.setTimeout(()=>failHomePhoto(imageUrl),sourceImages.length>1?2200:20000);
   return ()=>clearTimeout(timer);
  },[imageUrl,frameKey,line,sourceImages.length,downloading]);
- const lastPainted=paintedHomePhoto.current.line===line&&paintedHomePhoto.current.frameKey===frameKey?paintedHomePhoto.current.src:null;
+ const lastPainted=portraitActive?lastInAnswer:paintedHomePhoto.current.line===line&&paintedHomePhoto.current.frameKey===frameKey?paintedHomePhoto.current.src:null;
  const previousPresentedUrl=hasReply&&imageUrl&&galleryPage===0?
   (imageUrl!==lastPainted?lastPainted:
    departingHomePhoto?.line===line&&departingHomePhoto.frameKey===frameKey?departingHomePhoto.src:null):null;
@@ -1885,7 +1898,7 @@ export default function SearchHudHudCardStack({
  const slideProgress=scene?.narration.length?Math.min(.999,activeChar/scene.narration.length):0;
  // The fixed hero and narration overlay can show different DOM nodes.
  // Only their actual decoded, visible, credited frame may answer a follow-up.
- const visibleSources=JSON.stringify([...(hasReply?sourceImages:[]),
+ const visibleSources=JSON.stringify([...(portrait?[portrait]:[]),...(hasReply?sourceImages:[]),
   ...(displayedPreview?[displayedPreview]:!hasReply&&!preparing&&!question.trim()?[galleryPhoto]:[])
  ].flatMap(photo=>{
   const page=safeGalleryUrl(photo.pageUrl);
@@ -1990,7 +2003,7 @@ export default function SearchHudHudCardStack({
        <img key={frameKey+"|"+imageUrl} className={hasReply?"shcPresentCurrent":previousGalleryUrl?"shcCycleCurrent":""} data-home-photo=""
         data-ready={hasReply?(settledHomePhoto?.line===line&&settledHomePhoto.frameKey===frameKey&&settledHomePhoto.src===imageUrl?"true":"false"):undefined}
         data-transition={hasReply?hudHudCinematicTransitionFor(imageUrl,sceneIndex):undefined}
-        src={imageUrl} alt={displayedPreview?.title||(hasReply?(manualPhoto?.title||activeDirectedPhoto?.title||currentPhoto?.title||""):galleryPhoto.title)}
+        src={imageUrl} alt={portrait?.title||displayedPreview?.title||(hasReply?(manualPhoto?.title||activeDirectedPhoto?.title||currentPhoto?.title||""):galleryPhoto.title)}
         loading="eager" referrerPolicy="no-referrer"
         onLoad={async event=>{
          const img=event.currentTarget;
@@ -2037,6 +2050,8 @@ export default function SearchHudHudCardStack({
         if(onSpeakerToggle||editorial)togglePhotoSpeaker();else onIdlePhotoQuery(galleryPhoto.query)}}/>}
       {!requestedVerseKey&&galleryPage===0&&(displayedPreview||(hasReply?creditedHeroPhoto:galleryPhoto))?.photographerUrl?
        <UnsplashPhotoCredit photo={displayedPreview||(hasReply?creditedHeroPhoto:galleryPhoto)} overlay/>:
+       portrait?<a className="shcImageCredit" href={portrait.pageUrl} target="_blank" rel="noopener noreferrer"
+        onClick={e=>e.stopPropagation()}>{portrait.title} · {portrait.source}</a>:
        !requestedVerseKey&&galleryPage===0&&imageLabel&&<span className="shcImageCredit">{imageLabel}</span>}
      {/* Source-exact list markers get one 3.8s rising white / 3D numbered beat. */}
      {spokenBeat&&hasReply&&presentationVisible&&!directionMode&&!requestedVerseKey&&gamePhase==="off"&&
@@ -2092,6 +2107,7 @@ export default function SearchHudHudCardStack({
    aria-hidden={!presentationVisible}>
    <HudHudLayeredPresentation line={line} question={question} key={readerSession} suspended={suspended} privateConversation={privateConversation} storyboard={storyboard} motionEnabled={motionAllowed&&presentationVisible} onSpeakerToggle={onSpeakerToggle||editorial?togglePhotoSpeaker:undefined} speakerOn={speakerOn} closingIllustration={closingIllustration} cardDrag={drag} allowCardDrag={allowCardDrag}
     speaking={speaking} listening={listening} playbackPaused={playbackPaused}
+    portraitFrame={portraitActive?currentPhoto?{src:currentPhoto.imageUrl,title:currentPhoto.title,source:currentPhoto.source,pageUrl:currentPhoto.pageUrl}:null:undefined}
     onMediaPlayer={dual?setSourcePlayer:undefined} gridViewRequest={gridViewRequest}
     fallbackPhoto={photoUrl?{src:photoUrl,title:currentPhoto?.title||"Related photograph",source:currentPhoto?.source}:null}
     onPause={onPause} onSelectSlide={onSelectSlide} onReset={requestPresentationReset}

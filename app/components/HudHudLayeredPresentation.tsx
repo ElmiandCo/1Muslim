@@ -53,7 +53,7 @@ import "./hudhud-movie-editor.css";
 import "./hudhud-deepwatch-clips.css";
 import "./hudhud-photo-canvas-playback.css";
 
-type Photo={src:string;title?:string;source?:string};
+type Photo={src:string;title?:string;source?:string;pageUrl?:string;pinned?:boolean};
 type Props={
   suspended?:boolean;
   onMediaPlayer?:(transport:HudHudClipTransport|null)=>void;
@@ -67,6 +67,8 @@ type Props={
   listening?:boolean;
   playbackPaused?:boolean;
   fallbackPhoto?:Photo|null;
+  /** Undefined returns control to ordinary media. Null holds the neutral stage. */
+  portraitFrame?:Photo|null;
   closingIllustration?:{src:string;title:string}|null;
   cardDrag?:HudHudCardPositions;
   allowCardDrag?:boolean;
@@ -116,7 +118,7 @@ const youtubeId=(value:string|null):string|null=>{
 };
 
 export default function HudHudLayeredPresentation({
- line,onMediaPlayer,suspended=false,question="",privateConversation=false,motionEnabled=true,storyboard=null,speaking=false,listening=false,playbackPaused=false,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onSpeakerToggle,speakerOn=true,onDescribeMedia,onPhotoSubjectQuery,onDirectedPhotoChange,gridViewRequest=0
+ line,onMediaPlayer,suspended=false,question="",privateConversation=false,motionEnabled=true,storyboard=null,speaking=false,listening=false,playbackPaused=false,portraitFrame,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onSpeakerToggle,speakerOn=true,onDescribeMedia,onPhotoSubjectQuery,onDirectedPhotoChange,gridViewRequest=0
 }:Props){
  const ownCardDrag=useHudHudCardPositions("companion");
  const drag=cardDrag||ownCardDrag;
@@ -511,18 +513,21 @@ export default function HudHudLayeredPresentation({
   return next;
  },[compound,mediaPhotos,automaticPhoto?.src,syncedPhoto?.src,syncedCue?.start,
     scenePhotoPool,rejectedPhotoUrls,failedPhotoUrls]);
- const photo=useHudHudSinglePhotoDirector({
+ const directedPhoto=useHudHudSinglePhotoDirector({
   presentationKey,sceneKey:compound||visualIndex+"|"+(syncedCue?.start??"scene"),
   contenders:photoContenders,spokenContext:scenes[visualIndex]?.narration||"",
   playing:Boolean(!compound&&(speaking||storyboard?.playing)&&!playbackPaused&&!browsing&&!mediaExpanded&&!videoPlaying),
   pinned:pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?pinnedPhoto:null,
   blocked:[...rejectedPhotoUrls,...failedPhotoUrls]
  });
+ const portraitMode=portraitFrame!==undefined&&!pinnedPhoto&&!prophetSubject&&!browsing;
+ const photo:Photo|null=pinnedPhoto&&!blockedPhotos.has(pinnedPhoto.src)?{...pinnedPhoto,pinned:true}:
+  portraitMode?(portraitFrame&&!blockedPhotos.has(portraitFrame.src)?portraitFrame:null):directedPhoto;
  // Signed-in and guest Search Home display this SAME accepted frame in their
  // fixed top media stage. Only this director decides when it changes.
  useEffect(()=>{
   if(staticHomeMedia&&chosen===visualIndex)onDirectedPhotoChange?.(photo);
- },[photo?.src,staticHomeMedia,onDirectedPhotoChange,chosen,visualIndex]);
+ },[photo?.src,photo?.pinned,staticHomeMedia,onDirectedPhotoChange,chosen,visualIndex]);
  const creditedPhoto=photo?.src?mediaPhotos.find(item=>
   item.imageUrl===photo.src||item.thumbnailUrl===photo.src)??null:null;
  // Never flash to white while a new remote image loads.
@@ -530,7 +535,7 @@ export default function HudHudLayeredPresentation({
  const lastPicture=useRef<Photo|null>(null);
  // Keep the previous decoded frame through even rapid slide changes.
  const lastSettledPicture=useRef<Photo|null>(null);
- const pictureKey=JSON.stringify([presentationKey,visualIndex,syncedCue?.start]);
+ const pictureKey=portraitMode?presentationKey:JSON.stringify([presentationKey,visualIndex,syncedCue?.start]);
  const lastPictureKey=useRef(pictureKey);
  const [previousPicture,setPreviousPicture]=useState<Photo|null>(null);
  const [loadedPhotoSrc,setLoadedPhotoSrc]=useState("");
@@ -842,12 +847,12 @@ export default function HudHudLayeredPresentation({
  };
  // A real named subject deserves source-backed media. Do not swap
  // its final slide for unverified AI art or HudHud's own bird logo.
- const showGenerated=Boolean(closingIllustration&&visualIndex===scenes.length-1&&
+ const showGenerated=Boolean(!portraitMode&&closingIllustration&&visualIndex===scenes.length-1&&
   !line.profileAvatar&&!verseData&&!qibla&&!map&&!videoMode);
  // Do not waste the user's entire iPhone viewport on the static "Finding
  // Photos" canvas. Show the real answer immediately, and reveal a photo
  // only after its remote pixels are loaded/decoded.
- const hasLoadedPicture=Boolean(photo&&(loadedPhotoSrc===photo.src||
+ const hasLoadedPicture=Boolean(photo&&(portraitMode||loadedPhotoSrc===photo.src||
   previousPicture?.src));
  // A clearly labeled Islamic-learning title card occupies the SAME media
  // frame until a source-matched decoded photo is ready, without fake imagery.
@@ -871,7 +876,7 @@ export default function HudHudLayeredPresentation({
  const activeMotionSubject=syncedCue?.query||
   hudHudNamedSceneSubject(scene?.narration||"")||
   hudHudPublicBeatFocus(scene?.narration||"")?.query||mediaPlan.subject;
- const motionActive=Boolean(!compound&&motionEnabled&&!prophetSubject&&!privateConversation&&!explicitTextOnly&&
+ const motionActive=Boolean(!compound&&!portraitMode&&motionEnabled&&!prophetSubject&&!privateConversation&&!explicitTextOnly&&
   hudHudMayPresentPublicMotion(question)&&
   !hudHudConversationNeedsNoWebPhotos(question)&&!verseData&&!qibla&&!map&&
   !line.profileAvatar&&!pinnedPhoto&&!browsing&&!mediaExpanded&&!showGenerated&&
@@ -945,7 +950,7 @@ export default function HudHudLayeredPresentation({
     .map(item=>({src:safeGalleryUrl(item.imageUrl)||safeGalleryUrl(item.thumbnailUrl)||"",
      title:item.title,source:item.source}));
   });
-  return buildHudHudFilmstrip(perScenePhotos,alternates,chosen,10);
+  return buildHudHudFilmstrip<Photo>(perScenePhotos,alternates,chosen,10);
  },[perScenePhotos,scenes,chosen,sceneVisualTopics,mediaPhotos,visualQuestion,
     rejectedPhotoUrls,failedPhotoUrls,screenPosterStory,line.content]);
  // Glass card describes the image, never repeats narration or overlays Arabic.
@@ -1172,6 +1177,8 @@ export default function HudHudLayeredPresentation({
          key={"in-"+photo.src} src={photo.src} fit="contain"/>}
       </div>{creditedPhoto?.photographerUrl?
        <UnsplashPhotoCredit photo={creditedPhoto} overlay/>:
+       photo.pageUrl?<a className="hldCredit" href={photo.pageUrl} target="_blank" rel="noopener noreferrer"
+        onClick={e=>e.stopPropagation()}>{photo.title} · {photo.source}</a>:
        photo.source&&<small className="hldCredit">{photo.source}</small>}</>:
     pillarCard?<HudHudPillarStage card={pillarCard}/>:
     alwaysVisualStage?<div className="hldBirdCanvas hldSourceUnavailable" role="group"
