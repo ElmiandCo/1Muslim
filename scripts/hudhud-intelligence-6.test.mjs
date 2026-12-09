@@ -33,6 +33,46 @@ test("intent is explicit, canonical and shared by guest, member and completed vo
   assert.match(home,/shopSubject=\{shopSubject\}/);assert.match(home,/!freeLimitReached&&hudHudShoppingIntent/);
  }
 });
+test("natural product requests and pictures to buy reach the shared shopping flow",()=>{
+ for(const [q,subject] of [
+  ["find me a hijab","hijab"],
+  ["Can you show me some hijabs?","hijab"],
+  ["Please show me a real red hijab","red hijab"],
+  ["Hey HudHud, could you please get me a black jersey hijab?","black jersey hijab"],
+  ["find me a prayer rug","prayer mat"],
+  ["show me an abaya in blue please","blue abaya"],
+  ["show me hijab products","hijab"],
+  ["find me Islamic books","Islamic book"],
+  ["show me pictures of hijabs to buy","hijab"],
+  ["find images of hijabs for sale","hijab"],
+  ["show me photos of black jersey hijabs to purchase","black jersey hijab"],
+  ["shop for hijabs with pictures","hijab"],
+  ["I want to buy a hijab with photos","hijab"],
+  ["show me pictures of a Quran to buy","Quran"]
+ ]){
+  assert.equal(shop(q),subject,q);
+  assert.equal(shop("shop for "+subject),subject,q+" canonical round trip");
+  const voice=hudHudVoiceSettledPlan(q);
+  assert.equal(voice.kind,"search",q);
+  assert.equal(voice.topic,subject,q);
+  assert.equal(voice.autoSubmit,true,q);
+ }
+ for(const q of ["find me a hijab for","show me an abaya and","get me a prayer mat with"])
+  assert.equal(hudHudVoiceSettledPlan(q).autoSubmit,false,q);
+});
+test("natural shopping preserves image, educational, scripture and private request boundaries",()=>{
+ for(const q of [
+  "show me pictures of hijabs","find me images of hijabs","show me a photo of a real hijab",
+  "show me a photo of a hijab shop interior","show me photos of a sign that says buy a hijab",
+  "show me photos of a sign that says hijabs for sale",
+  "find me information about hijabs","show me how to wear a hijab","find a verse about hijab",
+  "show me Quran 2:255","show me the Quran","show me Jerusalem","show me Palestine",
+  "show me tafsir","The label says show me a hijab","show me a hijab worn by Fatima",
+  "do not find me a hijab","show me photos of hijabs but do not buy",
+  "show me pictures of my hijab to buy","find me a hijab at secret@example.org",
+  "get me a hijab from https://example.org","find me a phone"
+ ])assert.equal(shop(q),null,q);
+});
 test("canonical subjects never echo raw speech, personal requests, arbitrary names or URLs",()=>{
  assert.equal(visualSubject("show me a blue car please"),"blue car");
  assert.equal(visualSubject("latest Apple iPhone"),"iphone 18 pro");
