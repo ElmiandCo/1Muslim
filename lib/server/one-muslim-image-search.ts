@@ -1,3 +1,4 @@
+import {verifyTopPhotos,visionBlocked} from "./hudhud-cloud-vision";
 import {reserves} from "./hudhud-visual-feedback";
 import {subjectOf,matchesContext} from "../../app/lib/hudhud-visual-training";
 import {publicPortraitSearch} from "./hudhud-public-portrait";
@@ -28,7 +29,10 @@ export function cachedSearchImages(query:string):ImageSearchResponse|null{
  const normalized=normalizeQuery(query);
  if(normalized.length<2)return null;
  const hit=cache.get(normalized.toLowerCase());
- return hit&&hit.expires>Date.now()?hit.response:null;
+ if(!hit||hit.expires<=Date.now())return null;
+ // A different query can flag an asset after this response was cached.
+ const results=hit.response.results.filter(p=>!visionBlocked(p));
+ return results.length===hit.response.total?hit.response:{...hit.response,results,total:results.length};
 }
 const httpsUrl=(value:unknown):string|null=>{
  if(typeof value!=="string"||value.length>1800)return null;
@@ -73,8 +77,11 @@ async function searchBravePhotos(subject:string):Promise<{images:ImageSearchResu
  let response:Response;
  try{response=await fetch(endpoint.href,{
   headers:{Accept:"application/json","X-Subscription-Token":key},
-  cache:"no-store",signal:AbortSignal.timeout(6500),redirect:"error"
- })}catch{return {images:[],error:new SearchProviderError("Image search temporarily unavailable.",503)}}
+  cache:"no-store",signal:AbortSignal.timeout(3000),redirect:"error"
+ })}catch(err){
+  console.info("[HH51] Brave",err instanceof Error&&err.name==="TimeoutError"?"timeout":"network");
+  return {images:[],error:new SearchProviderError("Image search temporarily unavailable.",503)}}
+ console.info("[HH51] Brave",response.status);
  if(response.status===429)return {images:[],error:new SearchProviderError("Image search is busy. Try again shortly.",429)};
  if(response.status===402){
   braveImagesPaymentBlockedUntil=Date.now()+300_000;
@@ -119,26 +126,22 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  // Concurrent studio-targeted search for public Marvel screen subjects.
  // This is additional verified SOURCE discovery, not a copyright license.
  const officialQuery=hudHudOfficialScreenQuery(normalized);
- const [{images:brave,error:braveFailure},openverse,preloadedCommons,{images:studio},studioArtwork,trailerPreviews]=await Promise.all([
+ const started=Date.now();
+ // Stock and public providers share the same discovery window. A miss from
+ // one provider never starts a second serial round or invalidates the rest.
+ const [{images:brave,error:braveFailure},openverse,preloadedCommons,{images:studio},studioArtwork,trailerPreviews,
+  pexels,unsplash,google]=await Promise.all([
   searchBravePhotos(normalized),
   searchOpenversePhotos(normalized),
   searchCommonsImages(normalized),
   officialQuery?searchBravePhotos(officialQuery):Promise.resolve({images:[],error:null}),
   officialQuery?searchOfficialMarvelArtwork(normalized):Promise.resolve([]),
-  officialQuery?searchMarvelOfficialTrailerPreviews(normalized):Promise.resolve([])
+  officialQuery?searchMarvelOfficialTrailerPreviews(normalized):Promise.resolve([]),
+  searchPexelsPhotos(normalized).catch(()=>[]),searchUnsplashPhotos(normalized).catch(()=>[]),
+  searchGoogleLegacyPhotos(normalized).catch(()=>[])
  ]);
  const relevantBrave=countRelevant([...studioArtwork,...trailerPreviews,...studio,...brave],normalized);
- const local=unique([studioArtwork,trailerPreviews,studio,brave,openverse,preloadedCommons]);
- const stillMissing=countRelevant(local,normalized)<10;
- // Optional keyed APIs run only when the independent no-key source and Brave
- // cannot find enough relevant images. All three providers are independent;
- // one quota error or time-out cannot block another source.
- const stocked=stillMissing?await Promise.allSettled([
-  searchPexelsPhotos(normalized),searchUnsplashPhotos(normalized),searchGoogleLegacyPhotos(normalized)
- ]):[];
- const pexels=stocked[0]?.status==="fulfilled"?stocked[0].value:[];
- const unsplash=stocked[1]?.status==="fulfilled"?stocked[1].value:[];
- const google=stocked[2]?.status==="fulfilled"?stocked[2].value:[];
+ const providerMs=Date.now()-started;
  // Keep existing Commons contract for critical first-source misses, and
  // fall back also when ALL other sources still have fewer than six matches.
  const needsCommons=relevantBrave<6&&isPublicCommonsImageQuery(normalized);
@@ -150,7 +153,12 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  // The full-resolution picture, not only its caption or Brave SafeSearch
  // metadata, must pass family moderation before entering the response cache.
  const ranked=rankHudHudImageResults(candidates,normalized);
- const results=await moderateHudHudPublicImages(ranked);
+ // Verify in parallel with mandatory moderation, before the public cache.
+ // All surfaces still apply context-specific owner feedback after this step.
+ const results=await verifyTopPhotos(ranked,normalized,moderateHudHudPublicImages(ranked));
+ console.info("[HH51] search",JSON.stringify({providerMs,totalMs:Date.now()-started,
+  brave:brave.length,openverse:openverse.length,commons:preloadedCommons.length,
+  unsplash:unsplash.length,pexels:pexels.length,legacy:google.length,ranked:ranked.length,returned:results.length}));
  if(officialQuery)console.info("[HudHud film source] candidate counts",{
   official:studioArtwork.length,trailers:trailerPreviews.length,studio:studio.length,brave:brave.length,openverse:openverse.length,
   commons:commons.length,ranked:ranked.length,approved:results.length
@@ -166,7 +174,8 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  const active=providers.filter(([,photos])=>results.some(r=>photos.some(photo=>photo.imageUrl===r.imageUrl)))
   .map(([label])=>label);
  const result:ImageSearchResponse={
-  query:normalized,results,total:results.length,
+  // Even thumbnail-first clients must display the reviewed rendition.
+  query:normalized,results:results.map(p=>({...p,thumbnailUrl:p.imageUrl})),total:results.length,
   provider:active.join(" + ")||"No exact sourced image"
  };
  // Don't poison a query with a 3-minute empty result if providers rate-limit.
@@ -188,7 +197,11 @@ export async function searchImages(query:string):Promise<ImageSearchResponse>{
  const key=normalized.toLowerCase();
  const running=inflight.get(key);
  if(running)return running;
- const work=(key.startsWith("portrait:")?publicPortraitSearch(normalized).then(result=>{
+ const work=(key.startsWith("portrait:")?publicPortraitSearch(normalized).then(async result=>{
+  if(result.results.length){
+   const photos=await verifyTopPhotos(result.results,"portrait",Promise.resolve(result.results));
+   if(!photos.length)return {...result,results:[],total:0,provider:"No verified portrait"};
+  }
   if(result.results.length){
    if(cache.size>100)cache.clear();
    cache.set(key,{expires:Date.now()+180_000,response:result});

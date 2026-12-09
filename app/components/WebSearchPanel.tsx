@@ -1,5 +1,6 @@
 "use client";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
+import {DecodedPublicPhoto} from "./DecodedPublicPhoto";
 import styles from "./WebSearchPanel.module.css";
 import {getPrefetchedMemberResults} from "../lib/member-search-handoff";
 import Link from "next/link";
@@ -119,13 +120,13 @@ export default function WebSearchPanel({query,mode="All"}:{query:string;mode?:Gl
       return await res.json() as ImageData;
     }).then(body=>{
       if(controller.signal.aborted)return;
-      const valid=body.results.find(item=>item.thumbnailUrl&&item.pageUrl&&item.title);
+      const valid=body.results.find(item=>item.imageUrl&&item.pageUrl&&item.title);
       setOverviewImage(valid||null);
     }).catch(()=>{/* Real web search remains usable without an image. */});
     return()=>controller.abort();
   },[mode,query,summary?.summary,summary?.quranContext]);
   const overviewPoints=useMemo(()=>overviewSentences(summary?.summary||""),[summary?.summary]);
-  const imageSource=overviewImage?.thumbnailUrl||overviewImage?.imageUrl||"";
+  const imageSource=overviewImage?.imageUrl||"";
   const videoSource=(data?.results||[]).find(item=>item.kind==="video"&&item.thumbnailUrl);
   const useSourceImage=Boolean(imageSource&&!imageFailed);
   const heroSrc=useSourceImage?imageSource:!videoImageFailed?videoSource?.thumbnailUrl||"":"";
@@ -148,7 +149,7 @@ export default function WebSearchPanel({query,mode="All"}:{query:string;mode?:Gl
         {images.results.map((item,index)=><div key={item.imageUrl+"|"+index} className={styles.imageCard}>
           <a href={item.pageUrl} target="_blank" rel="noopener noreferrer" className={styles.imageCanvas}
            aria-label={"View source for "+item.title}>
-           <img src={item.thumbnailUrl} alt={item.title} loading="lazy" referrerPolicy="no-referrer"/>
+           <DecodedPublicPhoto src={item.imageUrl} alt={item.title} loading="lazy"/>
           </a>
           <span className={styles.imageInfo}>
             <a className={styles.imageTitleLink} href={item.pageUrl} target="_blank" rel="noopener noreferrer">
@@ -185,8 +186,8 @@ export default function WebSearchPanel({query,mode="All"}:{query:string;mode?:Gl
               {heroSrc&&<div className={styles.overviewHeroFrame}>
                <a className={styles.overviewHero} href={heroLink} target="_blank" rel="noopener noreferrer"
                 aria-label={"View source for "+(heroTitle||query)}>
-                <img src={heroSrc} alt={heroTitle||"Relevant search image"} loading="lazy"
-                 referrerPolicy="no-referrer" onError={()=>useSourceImage?setImageFailed(true):setVideoImageFailed(true)}/>
+                <DecodedPublicPhoto src={heroSrc} alt={heroTitle||"Relevant search image"} loading="lazy"
+                 onError={()=>useSourceImage?setImageFailed(true):setVideoImageFailed(true)}/>
                 {!(useSourceImage&&overviewImage?.photographerUrl)&&<span className={styles.overviewHeroCredit}>{heroCredit||"Source image"} ↗</span>}
                </a>
                {useSourceImage&&overviewImage?.photographerUrl&&<UnsplashPhotoCredit photo={overviewImage} overlay/>}
