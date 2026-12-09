@@ -34,7 +34,7 @@ import {hudHudTwoWordCaption} from "../lib/hudhud-visual-confirmation";
 import {hudHudCinematicSpeech} from "../lib/hudhud-cinematic-speech.mjs";
 import {hudHudMessengerCaptionWords} from "../lib/hudhud-messenger-caption-trail";
 import {hudHudMessengerSpokenLines} from "../lib/hudhud-messenger-spoken-lines.mjs";
-import {useCaptionRows} from "./useCaptionRows";
+import {useNarrationRows} from "./useCaptionRows";
 import HudHudSpokenLine from "./HudHudSpokenLine";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import HudHudMessengerComposer from "./HudHudMessengerComposer";
@@ -404,6 +404,9 @@ export default function SearchHudHudCardStack({
  // The chapter and both playback controls belong to this one Home session.
  // New requests receive fresh tokens even when the same ayah is requested twice.
  const presentationSession=readerSession||storyboard?.sessionId||question;
+ // One dock follows the active physical pane. The movie editor keeps its
+ // own controls, audio callbacks, slide cursor and one-second visibility.
+ const [editorHost,setEditorHost]=useState<HTMLDivElement|null>(null);
  const [creditHost,setCreditHost]=useState<HTMLDivElement|null>(null);
  const creditHistory=useMemo(creditBook,[presentationSession,hasReply]);
  const readerIdentity=readerSession+"|"+(requestedVerseKey||"");
@@ -1408,16 +1411,18 @@ export default function SearchHudHudCardStack({
  const frozenCaptionPhrase=useRef(captionPhrase);
  if(!resetFading)frozenCaptionPhrase.current=captionPhrase;
  const renderedCaptionPhrase=resetFading?frozenCaptionPhrase.current:captionPhrase;
+ const canFloat=dual&&liveCaption&&!userOwnsSpeechStage&&!visualConfirmation.trim()&&
+  !showingOffer&&!requestedVerseKey&&!quranAnalytics&&!freeLimitReached&&!resetFading&&speakerOn;
  // The newest words remain at the TOP of the fixed Command Center. A manual
  // vertical or sideways history review temporarily owns scrolling instead.
  useEffect(()=>{
   const scroller=commandScroll.current;
-  if(!scroller||Date.now()<manualReadUntil.current||
+  if(canFloat||!scroller||Date.now()<manualReadUntil.current||
      !(interimWords||liveCaption||visualConfirmation.trim()))return;
   if(scroller.scrollTop<2)return;
   const reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   scroller.scrollTo({top:0,behavior:reduce?"auto":"smooth"});
- },[interimWords,renderedCaptionPhrase,visualConfirmation,liveCaption]);
+ },[canFloat,interimWords,renderedCaptionPhrase,visualConfirmation,liveCaption]);
  const scrollSpeechReview=(direction:number)=>{
   const scroller=dockedCommand?(speechHistoryScroll.current||commandScroll.current):commandScroll.current;
   if(!scroller)return;
@@ -1481,19 +1486,19 @@ export default function SearchHudHudCardStack({
  // Only the ACTIVE speech surface follows the latest spoken words. Never
  // auto-scroll the entire Home page or push the current line into history.
  useLayoutEffect(()=>{
-  if(!dockedCommand)return;
+  if(canFloat||!dockedCommand||Date.now()<manualReadUntil.current)return;
   const surface=activeSpeechScroll.current;
   if(!surface)return;
   const frame=window.requestAnimationFrame(()=>{
    const current=activeSpeechScroll.current;
-   if(!current)return;
+   if(!current||Date.now()<manualReadUntil.current)return;
    const bottom=Math.max(0,current.scrollHeight-current.clientHeight);
    if(bottom<=0||Math.abs(current.scrollTop-bottom)<7)return;
    const reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
    current.scrollTo({top:bottom,behavior:reduce?"auto":"smooth"});
   });
   return()=>window.cancelAnimationFrame(frame);
- },[dockedCommand,userOwnsSpeechStage,liveUserWordsText,renderedCaptionPhrase,
+ },[canFloat,dockedCommand,userOwnsSpeechStage,liveUserWordsText,renderedCaptionPhrase,
     visualPhrase,welcomeChars,sceneIndex,floatingSpokenLines.length]);
  // Text-only silent nudges reuse the existing Command Center and its tap
  // handler. Mic restarts never reset the clock, wake TTS, or remount cards.
@@ -1663,8 +1668,6 @@ export default function SearchHudHudCardStack({
  const trail=useRef<{owner:typeof line;scene:number;lines:Map<string,{born:number;phrase:typeof floatingSpokenLines[number]}>}>({
   owner:line,scene:sceneIndex,lines:new Map()
  });
- const canFloat=dual&&liveCaption&&!userOwnsSpeechStage&&!visualConfirmation.trim()&&
-  !showingOffer&&!requestedVerseKey&&!quranAnalytics&&!freeLimitReached&&!resetFading&&speakerOn;
  // Preserve the final phrases of the previous scene through a normal TTS
  // handoff. Explicit seeks, new answers and user interruptions clear them.
  const prior=trail.current;
@@ -1676,7 +1679,7 @@ export default function SearchHudHudCardStack({
  }
  useLayoutEffect(()=>{trail.current={owner:line,scene:sceneIndex,lines:phrases}});
  const floatSpeech=canFloat&&(phrases.size>0||spokenWordProgress>0);
- const captionBox=useCaptionRows(floatSpeech?Array.from(phrases.keys()).join("|"):"");
+ const captionBox=useNarrationRows(floatSpeech?Array.from(phrases.keys()).join("|"):"",playbackPaused);
  const activePlayer=cinema.open?cinema.player:sourcePlayer;
  const videoOwnsAudio=cinema.open||!!sourcePlayer;
  const voiceCard=(
@@ -2217,6 +2220,7 @@ export default function SearchHudHudCardStack({
    onKeyDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
    aria-hidden={!presentationVisible}>
    <HudHudLayeredPresentation line={line} rejectedByOwner={blockedByOwner} question={question} key={readerSession} suspended={suspended} privateConversation={privateConversation} storyboard={storyboard} motionEnabled={motionAllowed&&presentationVisible} onSpeakerToggle={onSpeakerToggle||editorial?togglePhotoSpeaker:undefined} speakerOn={speakerOn} closingIllustration={closingIllustration} cardDrag={drag} allowCardDrag={allowCardDrag}
+    editorHost={interactiveMedia&&layeredMedia&&!activePlayer&&!pair&&!shopping?editorHost:null}
     creditHost={layeredMedia?creditHost:null} homeOwnsBeat={dual} presentationSession={presentationSession} creditHistory={creditHistory}
     speaking={speaking} listening={listening} playbackPaused={playbackPaused}
     portraitFrame={portraitActive||plannedPhoto?currentPhoto?{...currentPhoto,src:currentPhoto.imageUrl}:null:undefined}
@@ -2309,7 +2313,7 @@ export default function SearchHudHudCardStack({
   <HudHudWelcomeCue stop={stopWelcome} active={welcomeActive&&!/mountain lion|theme button/i.test(welcomeText)}
     spoken={welcomeText.slice(0,welcomeChars)}/>}
  {pair&&<HudHudPinnedScenes pair={pair} clear={()=>setPinned(null)}/>}
- {interactiveMedia&&<HudHudDualMedia key={pair?"pins":readerSession} host={panes.root}
+ {interactiveMedia&&<HudHudDualMedia key={pair?"pins":readerSession} host={panes.root} onEditorHost={setEditorHost}
    pinned={!!pair} idleFrame={ambientImage?idlePhoto?.imageUrl:undefined}
    cinema={cinema.open} player={pair?null:activePlayer} count={pair?0:slideCount}
    index={Math.max(0,sceneIndex)} progress={slideProgress} playing={playing} paused={playbackPaused}

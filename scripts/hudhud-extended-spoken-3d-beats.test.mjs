@@ -44,7 +44,10 @@ test("Source-accurate 3D point appears on upper photo with diagonal 3.8s white a
  assert.match(comp,/shcNumberedBeatTitle/);
  assert.match(css,/animation:shcNumberedWhiteLift 3\.8s/);
  assert.match(css,/animation:shcNumberedWordsRise 3\.8s/);
- assert.match(css,/height:78%/); // upper real-photo half remains
+ assert.doesNotMatch(css,/height:78%/);
+ assert.match(css,/grid-template-rows:auto/);
+ assert.match(css,/grid-area:1\/1;position:relative;inset:auto;align-self:stretch/);
+ assert.match(css,/margin:-9px 0 0/);
 });
 test("No stock 'no matching image' text; the tech orb replaces the emerald fallback",()=>{
  const card=read("app/search/SearchHudHudCardStack.tsx");

@@ -1,24 +1,53 @@
 .hhSourceTools{
- position:absolute;inset:8px 62px auto auto;z-index:46;display:flex;align-items:center;
- gap:5px;max-width:calc(100% - 84px);pointer-events:none;
+ position:absolute;inset:8px 62px auto auto;z-index:46;display:flex;align-items:flex-start;flex-direction:row-reverse;
+ gap:7px;max-width:calc(100% - 114px);pointer-events:none;
 }
-.hhSourceTools button,.hhSourceNotice,.hhByline{
- background:rgb(11 19 33 / 84%);color:white;box-shadow:0 1px 5px #0001;
-}
-.hhSourceTools button,.hhCreditsDialog button{
+.hhSourceTools .hhInfoToggle,.hhCreditsDialog button{
  display:grid;place-items:center;flex:none;width:34px;height:34px;border:0;border-radius:50%;
  padding:0;cursor:pointer;pointer-events:auto;touch-action:manipulation;
 }
-.hhSourceNotice{
- font:500 11px/1.35 ui-monospace,monospace;border-radius:6px;white-space:nowrap;
- padding:4px 7px;overflow:hidden;animation:hhEraseCredit 1s steps(var(--letters),end) 2s both;
+.hhSourceTools .hhInfoToggle{background:rgb(11 19 33 / 80%);color:#fff}
+.hhSourceTools .hhInfoToggle[aria-expanded=true]{color:#112335;background:#fff}
+.hhSourceDetails,.hhCreditHost .hhByline,.hhCreditHost [aria-label^="Photo by "]{
+ color:white;background:transparent;box-shadow:none;border:0;border-radius:0;
+ text-shadow:0 1px 3px #030b17,0 0 2px #030b17,1px 0 2px #030b17,-1px 0 2px #030b17;
+ -webkit-backdrop-filter:none;backdrop-filter:none;
 }
-@keyframes hhEraseCredit{from{clip-path:inset(0)}to{clip-path:inset(0 100% 0 0)}}
+.hhSourceDetails{max-height:min(110px,24vh);overflow:auto;min-width:0;pointer-events:auto;text-align:end;padding:2px 3px}
+.hhSourceDetails[hidden]{display:none}
+.hhSourceNotice{font:500 11px/1.35 ui-monospace,monospace;overflow-wrap:anywhere}
+.hhSourceTools .hhSourceHistory{
+ display:inline-block;min-height:24px;font:600 11px/1.35 system-ui;cursor:pointer;background:transparent;
+ text-decoration:underline;color:inherit;text-shadow:inherit;padding:0;box-shadow:none;border:0;border-radius:0
+}
+.hhSourceDetails a{color:inherit!important;text-underline-offset:2px}
+.hhSourceFull{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(prefers-reduced-motion:no-preference){
+ .hhSourceLetter{animation:hhTypeCredit var(--at) steps(1,end) both}
+ @keyframes hhTypeCredit{from{opacity:0}to{opacity:1}}
+ .hhSourceDetails a:focus-visible .hhSourceLetter{animation:none}
+}
 .hhByline{
- position:absolute;z-index:45;left:10px;bottom:10px;max-width:calc(100% - 20px);
- max-height:32%;overflow:auto;padding:5px 9px;border-radius:8px;pointer-events:auto;
- font:500 11px/1.4 system-ui,sans-serif;overflow-wrap:anywhere;
+ position:absolute;z-index:45;left:10px;bottom:8px;max-width:calc(100% - 20px);
+ max-height:26%;overflow:auto;padding:2px;pointer-events:auto;color:#fff;
+ text-shadow:0 1px 3px #030b17,0 0 2px #030b17;font:500 11px/1.4 system-ui,sans-serif;overflow-wrap:anywhere;
 }
+.hhCreditHost [aria-label^="Photo by "]{padding:2px}
+.hhPanes:has(.hhControlDock[data-open=true],.hhEditorSlot .hldSlideNavigator[data-visible=true],.hhControlDock :focus-visible,.hhSlideSurface) .hhCreditHost:not(:has(.hhInfoToggle[aria-expanded=true])) :is(.hhByline,[aria-label^="Photo by "]){
+ top:49px;bottom:auto;max-width:calc(100% - 24px)
+}
+/* Stack visible license links below the open source details even when
+   a multi-photo title wraps. Keep the rest of the image touchable. */
+.hhCreditHost:has(.hhInfoToggle[aria-expanded=true]){
+ display:flex;flex-direction:column;align-items:flex-start;gap:4px;
+}
+.hhCreditHost .hhSourceTools:has(.hhInfoToggle[aria-expanded=true]){
+ position:relative;inset:auto;align-self:flex-end;margin:8px 62px 0 0;order:-1;
+}
+.hhPanes .hhCreditHost:has(.hhInfoToggle[aria-expanded=true]) :is(.hhByline,[aria-label^="Photo by "]){
+ position:relative;inset:auto;margin-left:10px;
+}
+@media(forced-colors:active){.hhSourceTools,.hhByline{color:CanvasText;text-shadow:none}}
 .hhCreditsDialog{
  margin:auto;padding:0 18px 14px;width:min(390px,90vw);max-height:70dvh;
  text-align:left;background:#fff;color:#172c35;border:0;border-radius:18px;pointer-events:auto;
@@ -32,9 +61,6 @@
 .hhCreditsDialog li>strong{display:block;margin-bottom:3px}
 .hhCreditsDialog a,.hhByline a{color:inherit!important;text-decoration:underline;pointer-events:auto}
 .hhCreditsDialog :focus-visible,.hhSourceTools button:focus-visible,.hhByline a:focus-visible{outline:3px solid #5daaff;outline-offset:2px}
-@media(prefers-reduced-motion:reduce){.hhSourceNotice{animation-duration:1ms;animation-timing-function:step-end}}
-
-.hhSourceTools>.shcImageCredit{position:static;max-width:100%;font-size:11px}
 
 .hhCreditHost{position:absolute;inset:0;z-index:11;pointer-events:none}
 .hhCreditHost:empty{display:none}

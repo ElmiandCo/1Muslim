@@ -1,7 +1,7 @@
 "use client";
-import {useLayoutEffect,useRef,useState,type CSSProperties,type ReactNode} from "react";
+import {useId,useLayoutEffect,useRef,useState,type CSSProperties,type ReactNode} from "react";
 import {createPortal} from "react-dom";
-import {creditUrl,imageProvider,needsVisibleCredit,recordCredit,type CreditBook,type CreditPhoto} from "../lib/hudhud-slide-entry";
+import {creditUrl,needsVisibleCredit,recordCredit,type CreditBook,type CreditPhoto} from "../lib/hudhud-slide-entry";
 import {UnsplashPhotoCredit} from "../components/UnsplashPhotoCredit";
 import "./hudhud-image-credits.css";
 
@@ -19,39 +19,53 @@ function Byline({photo}:{photo:CreditPhoto}){
  </>;
 }
 
+// Reserve the final text width from the first frame. A single CSS clock
+// reveals graphemes without setting React state per letter or breaking links.
+function SourceText({photo}:{photo:CreditPhoto}){
+ const link=creditUrl(photo.pageUrl);
+ const name=photo.source||"Image source";
+ const label=photo.attribution&&!name.includes(photo.attribution)?name+" · "+photo.attribution:name;
+ const letters=typeof Intl.Segmenter==="function"?
+  Array.from(new Intl.Segmenter(undefined,{granularity:"grapheme"}).segment(label),s=>s.segment):Array.from(label);
+ const text=<><span className="hhSourceFull">{label}</span>
+  <span aria-hidden="true">{letters.map((letter,i)=>
+   <span className="hhSourceLetter" key={i} style={{"--at":(i+1)*500/letters.length+"ms"} as CSSProperties}>{letter}</span>)}</span></>;
+ return link?<a href={link} target="_blank" rel="noopener noreferrer">{text}</a>:<span>{text}</span>;
+}
+
 // The book belongs to the presentation, never to a photo, timer or narration tick.
-export default function HudHudImageCredits({book,photos,labelClassName="",host,children}:{
+export default function HudHudImageCredits({book,photos,host,children}:{
  book:CreditBook;photos:CreditPhoto[];labelClassName?:string;host?:HTMLElement|null;children?:ReactNode;
 }){
  const dialog=useRef<HTMLDialogElement>(null);
- const [notice,setNotice]=useState<{book:CreditBook;label:string}|null>(null);
+ const [expanded,setExpanded]=useState(false);
+ const info=useId();
  const [history,setHistory]=useState<CreditPhoto[]>([]);
  const current=photos.filter(photo=>photo.source&&(photo.src||photo.imageUrl));
- const provider=imageProvider(current[0]||{});
+
  const signature=JSON.stringify(current.map(p=>[p.src||p.imageUrl,p.source,p.attribution,p.license,p.pageUrl,p.licenseUrl,p.title]));
  useLayoutEffect(()=>{
-  let label="";
-  for(const photo of current){
-   const first=recordCredit(book,photo);
-   if(first&&!label)label=first;
-  }
-  if(label)setNotice({book,label});
-  else setNotice(old=>old?.book===book&&old.label===provider?old:null);
+  for(const photo of current)recordCredit(book,photo);
  },[book,signature]);
- useLayoutEffect(()=>{dialog.current?.close();setHistory([])},[book]);
- const caption=notice?.book===book&&notice.label===provider?provider:"";
+ useLayoutEffect(()=>{dialog.current?.close();setHistory([]);setExpanded(false)},[book]);
  if(!current.length&&!book.photos.size)return null;
  const tools=<>
   {children}
-  <div className="hhSourceTools" onClick={e=>e.stopPropagation()} onKeyDown={e=>e.stopPropagation()}>
-   {caption&&<span key={caption} className={"hhSourceNotice "+labelClassName} aria-hidden="true"
-    style={{"--letters":Array.from(caption).length} as CSSProperties}
-    onAnimationEnd={()=>setNotice(null)}>{caption}</span>}
-   <button type="button" aria-label="Image credits" aria-haspopup="dialog" onClick={()=>{
-    setHistory(Array.from(book.photos.values()).reverse());
-    dialog.current?.showModal();
-   }}><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-    <circle cx="10" cy="10" r="8"/><path d="M10 9v6m0-10v2"/></svg></button>
+  <div className="hhSourceTools" onClick={e=>e.stopPropagation()}
+   onKeyDown={e=>{e.stopPropagation();if(e.key==="Escape"){setExpanded(false);e.currentTarget.querySelector("button")?.focus()}}}>
+   <button type="button" className="hhInfoToggle" aria-label="Image information" aria-expanded={expanded}
+    aria-controls={info} onClick={()=>setExpanded(open=>!open)}>
+    <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+     <circle cx="10" cy="10" r="8"/><path d="M10 9v6m0-10v2"/></svg></button>
+   <div id={info} className="hhSourceDetails" hidden={!expanded}>
+    {expanded&&<><div className="hhSourceNotice" key={signature}>
+     {current.map((photo,i)=><div key={i}><SourceText photo={photo}/></div>)}
+    </div>
+    <button type="button" className="hhSourceHistory" aria-label="Image credits" aria-haspopup="dialog" onClick={()=>{
+     setHistory(Array.from(book.photos.values()).reverse());
+     dialog.current?.showModal();
+    }}>All credits</button></>}
+   </div>
   </div>
   {current.some(photo=>!photo.photographerUrl&&needsVisibleCredit(photo))&&<div className="hhByline" onClick={e=>e.stopPropagation()}>
    {current.filter(photo=>!photo.photographerUrl&&needsVisibleCredit(photo)).map((photo,i)=>

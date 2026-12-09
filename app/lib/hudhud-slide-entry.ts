@@ -20,6 +20,11 @@ export function imageProvider(photo:CreditPhoto){
 export function needsVisibleCredit(photo:CreditPhoto){
  // Retain creator and license when attribution applies or terms are unclear.
  const terms=photo.license||photo.source||"";
+ // Only the static, directly sourced Pexels Home photographs have
+ // optional bylines. API credits and unclear licenses remain visible.
+ if(photo.source==="Pexels"&&!photo.license&&!photo.photographerUrl&&
+  photo.imageUrl?.startsWith("https://images.pexels.com/")&&
+  photo.pageUrl?.startsWith("https://www.pexels.com/photo/"))return false;
  return !!photo.photographerUrl||/\b(?:CC[ -]?)?BY(?:-SA)?\b/i.test(terms)||
   (!!(photo.attribution||photo.license)&&!/(?:public domain|\bCC0\b)/i.test(terms));
 }

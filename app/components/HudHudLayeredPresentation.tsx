@@ -1,6 +1,7 @@
 "use client";
 import {topicalTitle,africaRequest} from "../lib/hudhud-continuity";
 
+import {createPortal} from "react-dom";
 import HudHudImageCredits from "../search/HudHudImageCredits";
 import {creditBook,slideCursor,type CreditBook,type CreditPhoto} from "../lib/hudhud-slide-entry";
 import {useCallback,useLayoutEffect,useEffect,useMemo,useRef,useState,type KeyboardEvent,type TouchEvent} from "react";
@@ -60,6 +61,7 @@ import "./hudhud-photo-canvas-playback.css";
 type Photo=CreditPhoto&{src:string;pinned?:boolean};
 type Props={
   creditHost?:HTMLElement|null;
+  editorHost?:HTMLElement|null;
   homeOwnsBeat?:boolean;
   creditHistory?:CreditBook;
   presentationSession?:string;
@@ -127,7 +129,7 @@ const youtubeId=(value:string|null):string|null=>{
 };
 
 export default function HudHudLayeredPresentation({
- line,rejectedByOwner,creditHost,homeOwnsBeat=false,creditHistory,presentationSession,onMediaPlayer,suspended=false,question="",privateConversation=false,motionEnabled=true,storyboard=null,speaking=false,listening=false,playbackPaused=false,portraitFrame,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onSpeakerToggle,speakerOn=true,onDescribeMedia,onPhotoSubjectQuery,onDirectedPhotoChange,gridViewRequest=0
+ line,rejectedByOwner,creditHost,editorHost,homeOwnsBeat=false,creditHistory,presentationSession,onMediaPlayer,suspended=false,question="",privateConversation=false,motionEnabled=true,storyboard=null,speaking=false,listening=false,playbackPaused=false,portraitFrame,fallbackPhoto=null,closingIllustration=null,cardDrag,allowCardDrag=true,onPause,onPlayFrom,onSelectSlide,onReset,onSpeakerToggle,speakerOn=true,onDescribeMedia,onPhotoSubjectQuery,onDirectedPhotoChange,gridViewRequest=0
 }:Props){
  const ownCardDrag=useHudHudCardPositions("companion");
  const drag=cardDrag||ownCardDrag;
@@ -296,9 +298,8 @@ export default function HudHudLayeredPresentation({
   transportTimer.current=window.setTimeout(()=>{transportTimer.current=null;setTransportVisible(false)},1000);
  };
  useEffect(()=>{
-  setGridOpen(false);setClearedKey(null);setTransportVisible(true);
-  const timer=window.setTimeout(()=>setTransportVisible(false),1000);
-  return()=>{window.clearTimeout(timer);if(transportTimer.current)window.clearTimeout(transportTimer.current)};
+  setGridOpen(false);setClearedKey(null);revealTransport();
+  return()=>{if(transportTimer.current)window.clearTimeout(transportTimer.current)};
  },[presentationKey]);
  const cursor=useRef({session:presentationKey,index:0});
  const liveIndex=slideCursor(cursor.current,presentationKey,storyboard?.sceneIndex,scenes.length);
@@ -1069,7 +1070,9 @@ export default function HudHudLayeredPresentation({
    "a,button,input,textarea,select,video,iframe,.hldSlideNavigator,.hldMovieGrid,.hldDeepWatchClipMenu,.hldMediaInfo,.hldCompass,.qcnRoot"
   ));
  if(clearedKey===presentationKey)return null;
- const movieTransport=scenes.length>0?(<nav className="hldSlideNavigator"
+ const inDock=Boolean(editorHost&&staticHomeMedia);
+ const placeTransport=(buttons:React.ReactElement)=>inDock&&editorHost?createPortal(buttons,editorHost):buttons;
+ const movieTransport=scenes.length>0?placeTransport(<nav className="hldSlideNavigator"
      data-visible={transportVisible||gridOpen?"true":"false"}
      onPointerDown={revealTransport} onFocusCapture={revealTransport}
      aria-label="HudHud presentation editor">
@@ -1214,7 +1217,7 @@ export default function HudHudLayeredPresentation({
     data-action={canvasTapSignal} aria-hidden="true">
     <HudHudMovieIcon name={canvasTapSignal==="pause"?"pause":"play"}/>
    </span>}
-   {canvasPlaybackAvailable&&playbackPaused&&<button type="button"
+   {canvasPlaybackAvailable&&playbackPaused&&!inDock&&<button type="button"
     className="hldCanvasResume" aria-label="Resume HudHud presentation"
     onClick={event=>{event.stopPropagation();toggleCanvasPlayback()}}>
     <HudHudMovieIcon name="play"/>
