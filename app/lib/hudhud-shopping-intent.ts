@@ -3,7 +3,7 @@ export type HudHudShopProduct={
  availability:"In stock"|"Out of stock"|"Preorder"|null;checkedAt:string;comparison:string|null;
 };
 
-// Keep educational, Qur'an reading and image requests in their usual flows.
+// Keep educational, Qur'an reading and pure image requests in their usual flows.
 // Sending a category and a small number of known modifiers also keeps personal
 // details and raw speech out of retailer searches, URLs and shared caches.
 const categories=[
@@ -20,13 +20,42 @@ const categories=[
 const clean=(s:string)=>s.toLowerCase().replace(/[-_]+/g," ").replace(/\s+/g," ").trim();
 const modifiers=/\b(?:black|white|red|blue|navy|green|pink|brown|purple|grey|gray|beige|silk|jersey|chiffon|cotton|modal|satin|linen|english|arabic|embroidered|padded|leather|hardcover|paperback|necklace|bracelet|scarf|poster|keffiyeh|tatreez|pendant)\b/g;
 export function productCategory(q:string){return categories.find(([,pattern])=>pattern.test(clean(q)))?.[0]}
+function naturalProductRequest(q:string,category:string,imagesToBuy=false){
+ // A direct request for a physical item can open Shop without the word
+ // "buy". A mention inside a story or an educational question cannot.
+ const direct=q.replace(/^(?:(?:hey|hi)[,\s]+)?(?:hud\s?hud[,\s]+)?(?:please[,\s]+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?/,"");
+ const buying=imagesToBuy?direct.match(/^(?:i (?:want|would like) to )?(?:buy|purchase|shop(?:ping)? for)\s+(.+)$/)?.[1]:undefined;
+ let request=buying||direct.match(/^(?:show|find|get)\s+(?:me\s+)?(.+?)[.!?]*$/)?.[1];
+ if(!request)return false;
+ if(imagesToBuy){
+  // A photo of a shop interior or a sign saying "buy" is still a photo
+  // request. Require a direct purchase or a purchase suffix, then validate
+  // the remaining words as a product rather than a described scene.
+  const suffix=/\b(?:to buy|to purchase|for sale|on sale)\s*[.!?]*$/;
+  if(!buying&&!suffix.test(request))return false;
+  request=request.replace(suffix," ").replace(/\b(?:photos?|pictures?|images?|of|with)\b/g," ");
+ }else if(["Quran","Jerusalem","Palestine"].includes(category)||
+  (category==="Islamic book"&&!/\bbooks?\b/.test(request)))return false;
+ const pattern=categories.find(([id])=>id===category)?.[1];
+ if(!pattern)return false;
+ // Bound the natural request to the same public vocabulary used by the
+ // merchant search. Unrecognized context stays with the usual assistant.
+ const remainder=request.replace(pattern," ").replace(modifiers," ")
+  .replace(/\b(?:a|an|the|some|real|actual|new|products?|options|please|in|online|now)\b/g," ")
+  .replace(/[,.!?]/g," ").trim();
+ return !remainder;
+}
 export function hudHudShoppingIntent(input:string){
  if(!input||input.length>300)return null;
  const q=clean(input);
- if(/[@:/]|\b(?:my|private|address|account|secret|medical|contact|cancel|don['’]?t|never|do not|not|no|without|explain|read|recite|verse|surah|ayah|photos?|pictures?|images?|history|meaning|how to|why|haram|halal)\b/.test(q))return null;
- if(!/\b(?:shop(?:ping)? (?:for |online )?|buy|purchase|where (?:can|do) i (?:get|find)|for sale|compare prices?|prices? (?:of|for)|how much (?:does|is|are)|on sale|order online|show me (?:some )?(?:products|deals|prices))\b/.test(q))return null;
+ if(/[@:/]|\b(?:my|private|address|account|secret|medical|contact|cancel|don['’]?t|never|do not|not|no|without|explain|read|recite|verse|surah|ayah|history|meaning|how to|why|haram|halal)\b/.test(q))return null;
+ const purchase=/\b(?:shop(?:ping)? (?:for |online )?|buy|purchase|where (?:can|do) i (?:get|find)|for sale|compare prices?|prices? (?:of|for)|how much (?:does|is|are)|on sale|order online|show me (?:some )?(?:products|deals|prices))\b/.test(q);
+ // "Pictures of hijabs to buy" is a product request. "Pictures of hijabs"
+ // still uses image search. Purchase wording never overrides the guards above.
  const category=productCategory(q);
- if(!category)return null;
+ if(/\b(?:photos?|pictures?|images?)\b/.test(q)&&
+  (!purchase||!category||!naturalProductRequest(q,category,true)))return null;
+ if(!category||(!purchase&&!naturalProductRequest(q,category)))return null;
  const terms=[...new Set(q.match(modifiers)||[])].slice(0,3);
  return [...terms,category].join(" ");
 }
