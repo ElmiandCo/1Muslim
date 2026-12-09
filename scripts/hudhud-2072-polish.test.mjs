@@ -44,6 +44,15 @@ test("one shared surface retains editor, seek, and independent reveal clocks",()
  assert.deepEqual(events,[1,"pause","play2"]);
 });
 
+test("a single tap on collapsed Play cannot expand the seek track underneath the finger",()=>{
+ const controls=read("search/HudHudMediaControls.tsx");
+ const surface=read("search/HudHudDualMedia.tsx");
+ assert.match(controls,/onPointerDown=\{open \? reveal : undefined\}/);
+ assert.match(controls,/hhCenterPlay".*onClick=\{\(\)=>\{onToggle\(\);reveal\(\)\}\}/);
+ assert.match(surface,/closest\("\.hhControlDock\[data-open=false\]"\)/);
+ assert.match(surface,/if\(resting\(event\)\)latest\.current\.props\.interact\(\);/);
+});
+
 test("word boundaries preserve line positions; only phrase changes animate the stack",()=>{
  const seen=new Map(),text="The quiet morning light spills across the distant hills.";
  const at=(pos,time)=>hudHudMessengerSpokenLines(text,pos,seen,time,4,4000);

@@ -113,14 +113,22 @@ export default function HudHudDualMedia(props:Props){
    latest.current.props.interact();
    setActivity(n=>n+1);
   };
+  // The collapsed Play button opens the bar on click. Expanding under a
+  // finger on pointerdown would redirect the eventual tap to the seek track.
+  const resting=(event:PointerEvent)=>event.target instanceof Element&&
+   !!event.target.closest(".hhControlDock[data-open=false]");
+  const press=(event:PointerEvent)=>{
+   if(resting(event))latest.current.props.interact();
+   else activity();
+  };
   let lastHover=0;
   const hover=(event:PointerEvent)=>{
-   if(event.pointerType!=="mouse"||event.timeStamp-lastHover<250)return;
+   if(event.pointerType!=="mouse"||event.timeStamp-lastHover<250||resting(event))return;
    lastHover=event.timeStamp;
    setActivity(n=>n+1);
   };
   root.addEventListener("pointermove",hover);
-  root.addEventListener("pointerdown",activity,{passive:true});
+  root.addEventListener("pointerdown",press,{passive:true});
   secondary.current=mountMediaGestures({
    host:root,surface:second,onActivity:activity,onTap:activity,
    onTransfer:(next,held)=>latest.current.transfer(next==="top"?"bottom":"top",held)
@@ -153,7 +161,7 @@ export default function HudHudDualMedia(props:Props){
    if(props.pinned)root.dataset.mediaPane=previous;
    if(root.dataset.mediaPane==="top")delete root.dataset.mediaPane;
    root.removeEventListener("pointermove",hover);
-   root.removeEventListener("pointerdown",activity);
+   root.removeEventListener("pointerdown",press);
    secondary.current?.dispose();secondary.current=null;
    root.removeEventListener("hudhud:reset-framing",reset);
    root.removeEventListener("hudhud:rotate",turn);

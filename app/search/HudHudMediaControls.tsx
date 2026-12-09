@@ -112,7 +112,8 @@ export default function HudHudMediaControls({
   return <div className="hhMediaControls" role="group" aria-label="Media controls"
     data-visible={visible || preview !== null} data-awaiting={canPlay&&!playing} data-native={nativeControls}
     style={{"--hh-progress": (total ? time / total * 100 : 0) + "%"} as CSSProperties}
-    onPointerDown={reveal} onPointerMove={reveal} onFocus={reveal} onKeyDown={reveal}>
+    onPointerDown={open ? reveal : undefined} onPointerMove={open ? reveal : undefined}
+    onFocus={event=>{if(event.target.matches(":focus-visible"))reveal()}} onKeyDown={reveal}>
     {preview !== null && <div className="hhSeekPreview" aria-hidden="true">
       {thumbnail && <img key={thumbnail} src={thumbnail} alt="" draggable={false}
         onError={event => {event.currentTarget.hidden = true;}}/>}
@@ -121,7 +122,7 @@ export default function HudHudMediaControls({
     <div className="hhControlDock" data-open={open} data-seekable={seekable} data-slides={slides}>
      <div className="hhEditorSlot" ref={onEditorHost}/>
      <div className="hhMediaBar">
-      {canPlay && <button className="hhCenterPlay" type="button" onClick={onToggle} aria-label={playing ? "Pause media" : "Play media"}>
+      {canPlay && <button className="hhCenterPlay" type="button" onClick={()=>{onToggle();reveal()}} aria-label={playing ? "Pause media" : "Play media"}>
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
           <path d={playing ? "M5 4h5v16H5zM14 4h5v16h-5z" : "M6 3v18l15-9z"}/>
         </svg>

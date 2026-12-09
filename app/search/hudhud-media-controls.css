@@ -57,11 +57,6 @@
  .hhMediaControls[data-awaiting=true] .hhControlDock[data-open=false]:not(:has(:focus-visible,.hldSlideNavigator[data-visible=true])) .hhMediaBar{
   opacity:1;pointer-events:auto
  }
- /* A touch on the resting play button must keep its hit area until
-    release, even though pointerdown has restarted the layout timer. */
- .hhMediaControls[data-awaiting=true] .hhControlDock:has(.hhCenterPlay:active){
-  --media-width:var(--key);--layout-width:0px
- }
  .hhControlDock button{
   appearance:none;box-sizing:border-box;display:grid;place-items:center;flex:none;
   width:var(--key);height:min(42px,var(--key));min-width:0;min-height:0;
