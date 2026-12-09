@@ -1,5 +1,6 @@
 "use client";
 import HudHudShopHero from "./HudHudShopHero";
+import type {HudHudShopVoice} from "../lib/hudhud-shop-presentation";
 import {useHudHudNasa} from "./useHudHudNasa";
 import {useHudHudAdaptive} from "./useHudHudAdaptive";
 import {contextualRecap} from "../lib/hudhud-interface";
@@ -178,6 +179,7 @@ type Props={
   night?:boolean;
   question?:string;
   shopSubject?:string;
+  onShopNarrate?:HudHudShopVoice;
   /** Personal chat must never start a public media/web lookup. */
   privateConversation?:boolean;
   editorial?:boolean;
@@ -250,7 +252,7 @@ function sceneIllustration(text:string){
  * The idle Home must never force a default verse or start speech/recording.
  */
 export default function SearchHudHudCardStack({
- line=null,shopSubject="",errorMessage="",freeLimitReached=false,voicePending=false,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",visualConfirmation="",visualConfirmationChar=-1,liveSecondWait=false,heardText="",speechHistory=[],actionQuery="",rawSpeech="",playbackPaused=false,
+ line=null,shopSubject="",onShopNarrate,errorMessage="",freeLimitReached=false,voicePending=false,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",visualConfirmation="",visualConfirmationChar=-1,liveSecondWait=false,heardText="",speechHistory=[],actionQuery="",rawSpeech="",playbackPaused=false,
  introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,stopWelcome,startWelcome,deferWelcome,settledVoice="",onOrbListen,onMicOff,readerVoice,readerSession="",onPause,acceptContinuation,onPlayFrom,onSelectSlide,onReset,onStopForReset,onColorSelected,onDescribeMedia,onIdlePhotoQuery,fusionPort,onCommandCenterTap,onMessengerSend,onMessengerMicrophone,onSpeakerToggle,speakerOn=true,quranAnalytics=false,quranAnalyticsUserId=null,quranAnalyticsExpanded=false,onQuranAnalyticsExpandedChange
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
@@ -2040,7 +2042,8 @@ export default function SearchHudHudCardStack({
    data-prices={showPrices?(freeLimitReached?"return":"opening"):"hidden"}
    data-night={night} data-chart-full={quranAnalytics&&quranAnalyticsExpanded}
    style={{"--hh-extra":Math.max(0,commandHeight-COMMAND_HEIGHT_DEFAULT)+"px"} as CSSProperties}>
- {shopping&&<HudHudShopHero key={shopSubject} subject={shopSubject} onClose={()=>onReset?.()}/>}
+ {shopping&&<HudHudShopHero key={shopSubject} subject={shopSubject} onClose={()=>onReset?.()}
+  speakerOn={speakerOn} onNarrate={onShopNarrate} userInputActive={Boolean(liveTranscript.trim())}/>}
  {nasa.layer}
  <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot" inert={suspended||shopping||undefined} data-fusion-zoom={zoomed?"true":"false"}
  onPointerDownCapture={event=>{
