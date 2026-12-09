@@ -746,3 +746,31 @@ test("completed sentence clears its mark during the next audio load and ignores 
  assert.equal(frame.narration.phase,"completed");
  assert.equal(frame.sourceBoundary,null);
 });
+
+test("resume refuses a recap that reports completion without audible start and rejects delayed recap callbacks",async()=>{
+ let frame,release,lateStart;
+ const t=createReaderTransport("114:6",value=>{frame=value});
+ const first=t.play(chapterFixture(),(text,start,word)=>new Promise(resolve=>{
+  start();word(0);release=resolve;
+ }));
+ t.pause();release(false);await first;
+ const heard=[];
+ await t.play(chapterFixture(),async(text,start)=>{
+  heard.push(text);lateStart=start;return true;
+ });
+ assert.equal(heard.length,1,"do not continue to the source when recap audio never started");
+ assert.equal(frame.narration.phase,"paused");
+ assert.equal(frame.narration.bookmarkKey,"114:6");
+ assert.equal(frame.narration.word,null);
+ assert.equal(frame.sourceBoundary,null);
+ assert.equal(frame.error,true);
+ const failed=frame;
+ lateStart();assert.equal(frame,failed,"settled recap cannot revive playback");
+ const retry=[];
+ await t.play(chapterFixture(),async(text,start)=>{
+  retry.push(text);start();lateStart();return true;
+ });
+ assert.match(retry[0],/Returning to surah 114, verse 6/);
+ assert.deepEqual(retry.slice(1),["Sample 6.","Test again!"]);
+ assert.equal(frame.narration.phase,"completed");
+});
