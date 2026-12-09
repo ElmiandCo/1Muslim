@@ -3,7 +3,7 @@ export type Point={x:number;y:number};
 export type Box={left:number;right:number;top:number;bottom:number};
 type Sample=Point&{t:number};
 export type Space={
- w:number;h:number;focus?:Box;visible:Box;upper:Box;lower:Box;blocked:Box[];
+ w:number;h:number;intro?:boolean;depart?:boolean;focus?:Box;visible:Box;upper:Box;lower:Box;blocked:Box[];
  photo:boolean;active:boolean;listening:boolean;energy:number;reduce:boolean;
 };
 const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(n,max));
@@ -51,6 +51,7 @@ export class HudHudFlight{
   this.radius=clamp(Math.min(space.w,space.h)*.074,22,34);
  }
  get held(){return !!this.hold}
+ get descending(){return !!this.descent&&!this.introComplete}
  get dragging(){return !!this.hold?.drag}
  invalidate(){this.nextPlan=0}
  grab(s:Sample){
@@ -81,7 +82,7 @@ export class HudHudFlight{
  cancel(){this.hold=null;this.v=zero();this.invalidate()}
  private plan(s:Space){
   const {upper,lower,visible,w,h}=s;
-  const cycle=s.reduce?0:Math.floor(this.elapsed/4);
+  const cycle=s.reduce||s.intro?0:Math.floor(this.elapsed/4);
   const preferred=this.anchor&&{x:this.anchor.x*w,y:this.anchor.y*h};
   // Visit the last spoken word on alternate legs. Move beside the line,
   // leaving the live captions above the flight layer throughout the approach.
@@ -111,7 +112,7 @@ export class HudHudFlight{
    consider(fit({x:near.x,y:focus.bottom+r+13},lower,r));
    for(const x of [focus.left-r-12,focus.right+r+12])consider(fit({x,y:(focus.top+focus.bottom)/2},lower,r));
   }
-  for(const pane of [region,region===upper?lower:upper]){
+  for(const pane of s.intro&&!preferred?[upper]:[region,region===upper?lower:upper]){
    if(pane.right-pane.left<2*r||pane.bottom-pane.top<2*r)continue;
    for(const x of [0,.25,.5,.75,1])for(const y of [0,.33,.67,1]){
     consider(fit({x:pane.left+x*(pane.right-pane.left),y:pane.top+y*(pane.bottom-pane.top)},pane,r));
@@ -120,6 +121,31 @@ export class HudHudFlight{
  }
  // The same integrator and hit target own both legs of the handoff. A
  // deliberate drag takes control again without changing the audio bookmark.
+ private descent:{from:Point;velocity:Point;to:Point;time:number}|null=null;
+ introComplete=false;
+ private depart(dt:number,s:Space,mode:string){
+  if(!s.depart){this.descent=null;this.introComplete=false;return false}
+  if(this.introComplete)return false;
+  // A grab, throw, placed position or explicit presentation takes priority.
+  if(this.held||this.coast>0||this.anchor||s.reduce||mode!=="free"){
+   this.descent=null;this.introComplete=true;return false;
+  }
+  const b=s.lower;
+  const leg=this.descent??={from:{...this.p},velocity:{...this.v},time:0,
+   to:fit({x:(b.left+b.right)/2,y:(b.top+b.bottom)/2},s.visible,this.radius+3)};
+  const duration=1.55;
+  leg.time+=clamp(dt,0,.05);
+  const u=Math.min(1,leg.time/duration);
+  // Quintic interpolation matches incoming velocity, then settles with
+  // zero velocity and acceleration. Only this path writes the position.
+  const ease=u**3*(10-15*u+6*u*u),carry=duration*u*(1-u)**3*(1+3*u);
+  for(const k of ["x","y"] as const)
+   this.p[k]=leg.from[k]+(leg.to[k]-leg.from[k])*ease+leg.velocity[k]*carry;
+  if(u===1){
+   this.introComplete=true;this.v=zero();this.recovery=0;this.invalidate();
+  }
+  return true;
+ }
  private mode="free";
  private handoff:{from:Point;r:number;time:number}|null=null;
  opacity=1;
@@ -172,10 +198,11 @@ export class HudHudFlight{
  }
  step(dt:number,s:Space,mode="free"){
   if(s.w!==this.oldWidth||s.h!==this.oldHeight){
+   if(this.descent){this.descent=null;this.introComplete=true;this.v=zero();this.recovery=0}
    this.p={x:this.p.x*s.w/this.oldWidth,y:this.p.y*s.h/this.oldHeight};
    this.oldWidth=s.w;this.oldHeight=s.h;this.invalidate();
   }
-  if(this.present(dt,s,mode))return;
+  if(this.depart(dt,s,mode)||this.present(dt,s,mode))return;
   if(s.reduce){this.coast=0;this.v=zero()}
   if(this.elapsed>=this.nextPlan&&!this.held){
    this.plan(s);this.nextPlan=this.elapsed+.15;

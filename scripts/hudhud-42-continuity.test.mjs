@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {exitEdge,avoidEdge,ambientStep,ambientTiming,topicalTitle,africaRequest,africaQueries,planHomeFrames,photoIntroduction,photoContinuation,viewportBox} from "../app/lib/hudhud-continuity.ts";
 import {HudHudFlight} from "../app/lib/hudhud-flight.ts";
+import {emptyReel,settleCandidate,visibleArtwork} from "../app/lib/hudhud-idle-reel.ts";
+import {decodeHomePhoto} from "../app/lib/hudhud-rendered-photo.ts";
 const read=path=>readFileSync(new URL("../app/"+path,import.meta.url),"utf8");
 const card=read("search/SearchHudHudCardStack.tsx");
 test("4.2 only strong outward rim releases leave the pinball field",()=>{
@@ -58,8 +60,10 @@ test("4.2 Africa visuals reject greetings and unconnected results, rank narrated
 });
 test("4.2 welcome, opening pair, three-second breather, half-second white gap and one-second transitions",()=>{
  assert.equal(ambientTiming.invitation,3000);
- for(const [t,phase] of [[0,"show"],[2999,"show"],[3000,"fade"],[4000,"white"],[4500,"show"],[9000,"fade"],[10000,"white"],[12999,"white"],[13000,"show"],[17000,"fade"],[18000,"white"],[18500,"show"]]){
-  const result=ambientStep(t);assert.equal(result.phase,phase);assert.ok(result.next>t);
+ for(const ordinal of [1,2,3,4]){
+  assert.ok(ambientStep("show",ordinal)-ambientTiming.fade>=3000);
+  assert.ok(ambientStep("fade",ordinal)>=1000);
+  assert.equal(ambientStep("white",ordinal),ordinal===2?3000:500);
  }
  assert.match(card,/idleDeck&&ambientPhase!=="handoff"/);
  assert.match(read("search/useHudHudAmbient.ts"),/prefers-reduced-motion/);
@@ -90,4 +94,71 @@ test("4.2 visible viewport, fullscreen restoration, swapped controls, brand and 
  assert.match(css,/data-media-pane=bottom\]>\.hhMicTools/);
  assert.match(css,/hhPresentationTools/);assert.match(css,/prefers-reduced-motion:reduce/);
  assert.match(read("components/hudhud-photo-brand-overlay.css"),/hpbDomain.*margin-left:clamp/);
+});
+
+test("Intro • slow and failed intro images never publish a credit or supersede the fallback",async()=>{
+ const img={isConnected:true,complete:true,naturalWidth:1280,naturalHeight:720,src:"https://images.pexels.com/a"};
+ let finish;
+ const promise=decodeHomePhoto({...img,decode:()=>new Promise(resolve=>{finish=resolve})},img.src);
+ const loading={...emptyReel,pending:0};
+ assert.equal(visibleArtwork(loading,"show"),false);
+ const timedOut=settleCandidate(loading,0,false);
+ assert.deepEqual(timedOut.failed,[0]);
+ const fallback=settleCandidate({...timedOut,pending:1},1,true);
+ finish();
+ assert.equal(settleCandidate(fallback,0,await promise),fallback);
+ assert.equal(fallback.current,1);
+ for(const phase of ["intro","invite","depart","white","handoff","waiting","off"])
+  assert.equal(visibleArtwork(fallback,phase),false);
+ assert.equal(visibleArtwork(fallback,"show"),true);
+ assert.equal(await decodeHomePhoto({...img,decode:async()=>{throw Error("bad data")}},img.src),false);
+ assert.equal(await decodeHomePhoto({...img,naturalWidth:0},img.src),false);
+ assert.equal(await decodeHomePhoto({...img,isConnected:false},img.src),false);
+});
+test("Intro • the visible source, credits and transparent mask follow only the decoded foreground node",()=>{
+ const current={...emptyReel,current:3,pending:4};
+ for(const ready of [true,false]){
+  const result=settleCandidate(current,4,ready);
+  assert.equal(result.current,3);
+  assert.equal(result.decoded,ready);
+  assert.equal(visibleArtwork(result,"show"),true);
+ }
+ assert.match(card,/data-home-photo=\{front&&showingIdle\?/);
+ assert.match(card,/techOrbOnly=[^;]+!\(ambientImage&&showingIdle\)/);
+ assert.match(card,/ambientImage&&showingIdle\)&&<>\s*<HudHudImageCredits/);
+ assert.match(card,/const galleryPhoto=gallerySlides\[reel.current\]/);
+ assert.match(card,/decodeHomePhoto\(img,img.src\)/);
+ assert.match(read("search/hudhud-continuity.css"),/img\[data-idle-buffer=true\]\{display:none!important/);
+});
+const introSpace={w:390,h:620,visible:{left:0,right:390,top:0,bottom:620},
+ upper:{left:0,right:390,top:0,bottom:300},lower:{left:0,right:390,top:310,bottom:620},
+ blocked:[],active:false,photo:false,listening:false,energy:0,reduce:false,intro:true};
+test("Intro • departure owns one smooth trajectory with gentle entry and exit at 30/60/120 Hz",()=>{
+ for(const hz of [30,60,120]){
+  const f=new HudHudFlight(introSpace);
+  for(let i=0;i<7*hz;i++){f.step(1/hz,introSpace);assert.ok(f.p.y<300)}
+  const from=f.p.y,velocity=f.v.y,steps=[];
+  for(let i=0;i<2*hz&&!f.introComplete;i++){
+   const y=f.p.y;
+   f.step(1/hz,{...introSpace,depart:true});
+   steps.push((f.p.y-y)*hz);
+  }
+  assert.ok(steps.length/hz>=1.5&&steps.length/hz<1.6);
+  assert.ok(Math.abs(steps[0]-velocity)<5&&Math.abs(steps.at(-1))<5);
+  assert.ok(Math.max(...steps)<1.95*(465-from)/1.55+Math.abs(velocity));
+  assert.ok(Math.abs(f.p.y-465)<.01);
+  f.step(1/hz,{...introSpace,intro:false,photo:true});
+  assert.ok(Math.abs(f.p.y-465)<.5);
+ }
+});
+test("Intro • reduced motion, manual placement and an active drag skip the automatic descent",()=>{
+ const space={...introSpace,depart:true};
+ for(const mode of ["reduce","place","grab"]){
+  const f=new HudHudFlight(space,mode==="place"?{x:.3,y:.25}:null);
+  if(mode==="grab")f.grab({...f.p,t:0});
+  for(let i=0;i<120;i++)f.step(1/60,{...space,reduce:mode==="reduce"});
+  assert.equal(f.introComplete,true);
+  assert.ok(f.p.y<300);
+  assert.equal(f.held,mode==="grab");
+ }
 });
