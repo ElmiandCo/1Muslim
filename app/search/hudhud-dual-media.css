@@ -76,8 +76,8 @@
 }
 
 @layer homePanes {
- .hhPanes[data-idle-deck=true]>.shcRestoredCommandDock{background:white!important;color:#14233b}
- .hhPanes[data-idle-deck=true] .hhCaptionSky>.shcSpokenLine{color:#14233b!important}
+ .hhPanes[data-idle-deck=true]:not([data-night=true])>.shcRestoredCommandDock{background:white!important;color:#14233b}
+ .hhPanes[data-idle-deck=true]:not([data-night=true]) .hhCaptionSky>.shcSpokenLine{color:#14233b!important}
  .hhPanes[data-idle-deck=true] :is(.shcCycleCurrent,.shcIdleMotionBackdrop,.shcPhotoEntrance){animation:none!important;opacity:1!important}
  .hhPanes[data-idle-deck=true] :is(.shcCyclePrevious,.shcIdleMotionBackdrop){display:none!important}
  .hhPanes[data-idle-deck=true] img[src*="ornament"]{object-fit:contain!important;background:radial-gradient(ellipse at 28% 0%,#288396,#162d56 62%,#190e3e)!important}

@@ -229,6 +229,7 @@ body:has(.hhPanes[data-full]){overflow:hidden}
 @layer homePanes {
  /* Retain the original nodes, playback offset and caption animation clocks. */
  .hhPanes[data-orb-mode=listening]{background:#fff!important}
+ .hhPanes[data-night=true][data-orb-mode=listening]{background:#000!important}
  .hhPanes[data-orb-mode=listening] > :is(.shcStableRoot,.hhCaptionSky),
  .hhPanes[data-orb-mode=listening] > .shcRestoredCommandDock:not(:has(.shcIntentCanvas)){
   visibility:hidden!important;opacity:0!important;pointer-events:none!important;
