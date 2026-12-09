@@ -5,7 +5,7 @@ import {parseHomeQuranChapter} from "../lib/hudhud-home-quran-reader";
 import type {HudHudChapterRow} from "../lib/hudhud-quran-chapter";
 import {HUDHUD_CHAPTER_ATTRIBUTION} from "../lib/hudhud-quran-chapter";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
-import {HOME_ENTRY_EXIT_MS,HOME_ENTRY_REVEALED,HOME_ENTRY_VERSES,homeEntryAllowed,nextEntryIndex,offerHomeEntryNarration,requestHomeEntryNarration} from "./hudhud-entry";
+import {HOME_ENTRY_EXIT_MS,HOME_ENTRY_REVEALED,HOME_ENTRY_VERSES,homeEntryAllowed,nextEntryIndex,offerHomeEntryNarration,requestHomeEntryNarration,watchHomeEntryPhoto} from "./hudhud-entry";
 import "./hudhud-entry.css";
 
 const EntryReady=createContext(true);
@@ -52,6 +52,7 @@ export default function HomeIntroBoundary({children,onSignUp,onSignIn,onReveal}:
  const [exiting,setExiting]=useState(false);
  const [sound,setSound]=useState(true),[night,setNight]=useState(false);
  const [photo,setPhoto]=useState(0),[photoReady,setPhotoReady]=useState(false);
+ const photoImage=useRef<HTMLImageElement>(null);
  const [verse,setVerse]=useState<HudHudChapterRow|null>(null);
  const gate=useRef<HTMLElement>(null),content=useRef<HTMLDivElement>(null);
  const exit=useRef(false),timer=useRef(0),previousFocus=useRef<HTMLElement|null>(null);
@@ -87,6 +88,10 @@ export default function HomeIntroBoundary({children,onSignUp,onSignIn,onReveal}:
   const stopOffering=offerHomeEntryNarration();
   return()=>{active=false;stopOffering();window.removeEventListener("1muslim:hudhud-voice-preference",changed);window.removeEventListener("1muslim:theme-changed",theme)};
  },[open]);
+ useEffect(()=>{
+  const img=photoImage.current;
+  if(open&&img)return watchHomeEntryPhoto(img,setPhotoReady);
+ },[open,photo]);
  const finish=()=>{
   setOpen(false);closeRef.current?.();
   window.dispatchEvent(new Event(HOME_ENTRY_REVEALED));
@@ -138,8 +143,8 @@ export default function HomeIntroBoundary({children,onSignUp,onSignIn,onReveal}:
      <div className="hhEntryArt">
       <figure className="hhEntryPart hhEntryPhoto" data-ready={photoReady}>
        <div className="hhEntryPhotoFallback" aria-hidden="true">One community.<br/>Many stories.</div>
-       <img key={pictures[photo].imageUrl} src={pictures[photo].imageUrl} alt={pictures[photo].title}
-        referrerPolicy="no-referrer" onLoad={event=>{const img=event.currentTarget;void img.decode().then(()=>{if(img.isConnected)setPhotoReady(true)},()=>setPhotoReady(false))}} onError={()=>setPhotoReady(false)}/>
+       <img ref={photoImage} key={pictures[photo].imageUrl} src={pictures[photo].imageUrl} alt={pictures[photo].title}
+        referrerPolicy="no-referrer"/>
        <figcaption><span>{pictures[photo].title}</span><a data-entry-action href={pictures[photo].pageUrl} target="_blank" rel="noopener noreferrer">{pictures[photo].attribution} · Pexels ↗</a></figcaption>
       </figure>
       <article className="hhEntryPart hhEntryVerse" aria-label="A source-verified Quran verse">

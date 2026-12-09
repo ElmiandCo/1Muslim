@@ -1,10 +1,37 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {HOME_ENTRY_EXIT_MS,homeEntryAllowed,nextEntryIndex,offerHomeEntryNarration,listenForHomeEntryNarration,requestHomeEntryNarration} from "../app/search/hudhud-entry.ts";
+import {HOME_ENTRY_EXIT_MS,homeEntryAllowed,nextEntryIndex,offerHomeEntryNarration,listenForHomeEntryNarration,requestHomeEntryNarration,watchHomeEntryPhoto} from "../app/search/hudhud-entry.ts";
 import {answerVisibleProduct,answerInPlace,showHudHudProduct,pausedSlideFollowup,interruptSelectedShopNarration} from "../app/lib/hudhud-in-place-answer.ts";
 const read=file=>readFileSync(new URL("../"+file,import.meta.url),"utf8");
 const product={title:"Black Premium Jersey Hijab",merchant:"Haute Hijab",price:"USD 25.00",availability:"In stock",productUrl:"https://www.hautehijab.com/products/black-hijab",imageUrl:"https://images.example.test/hijab.jpg",checkedAt:"2026-12-09T20:00:00Z"};
+
+test("an already-loaded entry photo becomes visible without another load event",async()=>{
+ const states=[],img=Object.assign(new EventTarget(),{isConnected:true,complete:true,naturalWidth:1280,naturalHeight:960,decode:()=>Promise.resolve()});
+ const stop=watchHomeEntryPhoto(img,ready=>states.push(ready));
+ assert.deepEqual(states,[false]);await Promise.resolve();assert.deepEqual(states,[false,true]);
+ img.dispatchEvent(new Event("error"));assert.equal(states.at(-1),false,"a current image failure still shows the fallback");
+ stop();
+});
+
+test("a replaced entry photo cannot hide its decoded successor",async()=>{
+ let rejectOld;const states=[];
+ const old=Object.assign(new EventTarget(),{isConnected:true,complete:false,naturalWidth:1280,naturalHeight:960,decode:()=>new Promise((_,reject)=>{rejectOld=reject})});
+ const stopOld=watchHomeEntryPhoto(old,ready=>states.push(ready));old.dispatchEvent(new Event("load"));
+ old.isConnected=false;stopOld();
+ const current=Object.assign(new EventTarget(),{isConnected:true,complete:true,naturalWidth:1280,naturalHeight:960,decode:()=>Promise.resolve()});
+ const stop=watchHomeEntryPhoto(current,ready=>states.push(ready));await Promise.resolve();
+ assert.equal(states.at(-1),true);const count=states.length;
+ rejectOld(new Error("old image removed during decode"));old.dispatchEvent(new Event("error"));await Promise.resolve();
+ assert.equal(states.length,count);assert.equal(states.at(-1),true);stop();
+});
+
+test("a discarded entry setup cannot publish after cleanup while its node stays mounted",async()=>{
+ let resolveDecode;const states=[];
+ const img=Object.assign(new EventTarget(),{isConnected:true,complete:true,naturalWidth:1280,naturalHeight:960,decode:()=>new Promise(resolve=>{resolveDecode=resolve})});
+ const stop=watchHomeEntryPhoto(img,ready=>states.push(ready));stop();resolveDecode();await Promise.resolve();
+ assert.deepEqual(states,[false]);img.dispatchEvent(new Event("error"));assert.deepEqual(states,[false]);
+});
 
 test("a late Home narrator catches the overlay once; discarded effect setups never speak",async t=>{
  const previous=Object.getOwnPropertyDescriptor(globalThis,"window");
