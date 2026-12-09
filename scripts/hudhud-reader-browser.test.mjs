@@ -24,7 +24,7 @@ test("continuous Home reader in Chrome – guest and member, scroll, resume, rot
  modules["next/link"]='module.exports="a";';
  for(const file of ["lib/quran-verse-navigation.ts","lib/hudhud-quran-chapter.ts","lib/hudhud-home-quran-reader.ts",
   "lib/hudhud-reader-transport.ts","lib/use-hudhud-orb-presentation.ts","search/useHudHudQuranRecitation.ts","search/useHomeQuranSession.ts",
-  "lib/hudhud-verse-explanation.ts","search/HudHudQuranPlayerControls.tsx","search/HudHudContinuousQuranReader.tsx"]){
+  "lib/hudhud-verse-explanation.ts","search/HudHudQuranPlayerControls.tsx","search/HudHudContinuousQuranReader.tsx","components/HudHudVerseCard.tsx"]){
   modules[file.split("/").at(-1).split(".")[0]]=ts.transpileModule(read(file),{
    fileName:file,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}
   }).outputText;
@@ -39,6 +39,7 @@ test("continuous Home reader in Chrome – guest and member, scroll, resume, rot
   </style><body><div id="root"></div><script>
   const process={env:{NODE_ENV:"production"}},modules=${moduleMap},cache={};
   function require(name){
+   if(name.endsWith(".css"))return {};
    const id=name[0]==="."?name.split("/").pop().split(".")[0]:name;
    if(!modules[id])throw Error("unknown import "+id);
    if(cache[id])return cache[id].exports;
@@ -138,8 +139,21 @@ test("continuous Home reader in Chrome – guest and member, scroll, resume, rot
     await wait(()=>pending[6].events.signal.aborted);
     check(storyCalls===0,"reader cancellation replayed the old story");
    }
-   reactRoot.unmount();
    check(asks===4&&chapterRequests===2&&closed===2,"session leaks");
+   const Featured=require("HudHudVerseCard").default;
+   const supplied={key:"114:4",arabic:"Synthetic source",english:"Original scene wording.",translation:"Scene translator",source:"Fixture"};
+   reactRoot.render(h(Featured,{verseKey:supplied.key,verseData:supplied,href:"#",featured:true}));
+   await wait(()=>root.querySelectorAll(".hhStoryReader article").length===6);
+   const rows=root.querySelectorAll("article");
+   check(rows[3].querySelector('[lang="en"]').textContent===supplied.english&&
+    rows[3].querySelector('[lang="ar"]').textContent===supplied.arabic&&
+    rows[3].textContent.includes(supplied.translation)&&!rows[3].textContent.includes(translation.translator),"edition changed under narration");
+   check(rows[4].textContent.includes("Example row 5.")&&rows[4].textContent.includes(translation.translator),"adjacent attribution lost");
+   window.fetch=async()=>({ok:false});
+   reactRoot.render(h(Featured,{verseKey:"114:2",verseData:{...supplied,key:"114:2",english:"Second source."},href:"#",featured:true}));
+   await wait(()=>root.querySelector('[role="alert"]'));
+   check(root.querySelector('[lang="en"]').textContent==="Second source."&&!root.textContent.includes(supplied.english),"offline scene or stale verse");
+   reactRoot.unmount();
    document.body.textContent="READER_OK";
   })().catch(e=>document.body.textContent=String(e)+" "+e.stack);
   </script>`);

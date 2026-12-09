@@ -27,7 +27,7 @@ test("fast endpoint needs complete stable speech and an independent native pause
  let at=0,fired=0;
  const clock=voiceTimings(()=>at),turn=acousticTurn(clock,()=>at);
  const advance=ms=>{at+=ms;t.mock.timers.tick(ms)};
- const ready=()=>turn.final("Why is the sky blue?",()=>{fired++;return true});
+ const ready=()=>turn.final("Tell me about the sky",()=>{fired++;return true});
  ready();advance(1000);assert.equal(fired,0);
  turn.start();ready();advance(1000);assert.equal(fired,0);
  turn.end();advance(229);assert.equal(fired,0);advance(1);assert.equal(fired,1);
@@ -43,6 +43,24 @@ test("fast endpoint needs complete stable speech and an independent native pause
  for(const line of ["tell me about","how are you and","what is the","I said stop","show me cats actually dogs","how are you feeling about"])
   assert.equal(shortCompleteTurn(line),false,line);
  assert.equal(continuousVoiceEnabled(),false);
+});
+test("short final questions cancel on resumed speech, old or silent output never counts",t=>{
+ t.mock.timers.enable({apis:["setTimeout"]});
+ global.document={hidden:false};t.after(()=>{delete global.document});
+ let at=0,count=0;
+ const clock=voiceTimings(()=>at),turn=acousticTurn(clock,()=>at);
+ const advance=ms=>{at+=ms;t.mock.timers.tick(ms)};
+ const ask=()=>{turn.start();turn.final("Why is the sky blue?",()=>{count++;return true});turn.end()};
+ ask();advance(119);assert.equal(count,0);
+ ask();advance(120);assert.equal(count,1);
+ const interrupted=clock.output("ack");
+ assert.equal(clock.stats().ack.count,0);
+ ask();advance(120);interrupted();assert.equal(clock.stats().ack.count,0);
+ advance(180);const acknowledge=clock.output("ack");acknowledge();advance(80);acknowledge();
+ assert.equal(clock.stats().ack.p50,300);
+ advance(300);clock.output("answer")();
+ assert.deepEqual(clock.stats().answer,{count:1,p50:680,p95:680});
+ assert.equal(clock.output("answer"),undefined);
 });
 test("guest and member use a single shelf, existing gesture controllers and optional foreground recognition",()=>{
  const read=name=>readFileSync(new URL("../app/"+name,import.meta.url),"utf8");
@@ -61,4 +79,33 @@ test("guest and member use a single shelf, existing gesture controllers and opti
  assert.doesNotMatch(hook,/orientation\.lock|requestFullscreen|getUserMedia/);
  assert.match(read("search/HudHudDualMedia.tsx"),/gestures.current\?\.rotate\(orientation.current\)/);
  assert.match(read("search/HudHudSpeechShelf.tsx"),/hudhud:shelf/);
+});
+
+test("member voice reuses the same request and aborts superseded, cancelled and unmounted work",async()=>{
+ const {default:ts}=await import("typescript");
+ const code=readFileSync(new URL("../app/profile/ProfileImmersiveStage.tsx",import.meta.url),"utf8");
+ const js=ts.transpileModule(code,{fileName:"stage.tsx",compilerOptions:{
+  target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+ const calls=[],prepare={current:null},exports={};
+ let mount,unmount;
+ const react={useRef:current=>({current}),useState:value=>[value,()=>{}],
+  useImperativeHandle:(ref,create)=>ref.current=create(),
+  useLayoutEffect:effect=>{unmount=effect()},useEffect:effect=>{mount=effect}};
+ const dependencies={react,"react/jsx-runtime":{jsx:()=>null,jsxs:()=>null},
+  "../lib/hudhud-language-preference":{hudHudResponseLanguage:()=>"en"}};
+ Function("exports","require","fetch",js)(exports,id=>dependencies[id]??{},(url,init)=>{
+  calls.push({url,...init});return new Promise(()=>{});
+ });
+ const request={token:1,mode:"hudhud",query:"blue whale photo",voiceContext:"Show me a blue whale photo."};
+ exports.default({request,prepareVoice:prepare});
+ prepare.current({...request,mode:"chat"});prepare.current({...request,voiceContext:undefined});
+ assert.equal(calls.length,0);
+ prepare.current({...request,token:0});prepare.current(request);prepare.current(request);
+ assert.equal(calls.length,2);assert.ok(calls[0].signal.aborted);
+ const cleanup=mount();
+ assert.equal(calls.length,2);assert.equal(calls[1].url,"/api/discover/ask");
+ assert.equal(JSON.parse(calls[1].body).message,request.voiceContext);
+ cleanup();assert.ok(calls[1].signal.aborted);
+ prepare.current({...request,token:2});prepare.current(null);assert.ok(calls[2].signal.aborted);
+ prepare.current({...request,token:3});unmount();assert.ok(calls[3].signal.aborted);
 });

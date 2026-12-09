@@ -150,7 +150,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  };
  const {liveTranscript,setLiveTranscript,heardTurns,rememberHeard}=useHudHudHeardReview();
  const [focused,setFocused]=useState(false);
- const [request,setRequest]=useState<ProfileSearchRequest|null>(null);
+ const [request,updateRequest]=useState<ProfileSearchRequest|null>(null);
+ const prepareVoice=useRef<((next:ProfileSearchRequest|null)=>void)|null>(null);
+ const setRequest=(next:ProfileSearchRequest|null)=>{
+  prepareVoice.current?.(next);
+  updateRequest(next);
+ };
  const [homeWebResults,setHomeWebResults]=useState<MemberWebSearchResults|null>(null);
  useEffect(()=>{
   const query=request?.query?.trim()||"";
@@ -872,7 +877,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(cue&&!userSpeaking.current&&!document.hidden){
    voiceAckSent.current=true;lastSpokenText.current=cue;setVoiceAckWord(cue);
    voicePlayer.current??=createHudHudAiVoicePlayer({allowNativeFallback:true});
-   void voicePlayer.current.play(cue,()=>timing.playing("ack"));
+   void voicePlayer.current.play(cue,undefined,{onOutput:timing.output("ack")});
   }
   if(mode!=="chat")void prefetchMemberResults(shortQuery);
   setRequest({query:shortQuery,voiceContext:displayTopic?question:undefined,
@@ -956,9 +961,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     };
     const played=await player.play(continuous.text,()=>{
      if(epoch!==audioEpoch.current)return;
-     timing.playing("answer");
      setSpeechPending(false);setSpeaking(true);
     },{
+     onOutput:timing.output("answer"),
      onBoundary:char=>{nativeBoundary=true;update(char);yieldWhenSentenceEnds(continuous.text,char)},
      onProgress:(elapsed,duration)=>{
       if(!nativeBoundary){
@@ -1002,9 +1007,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      let nativeBoundary=false;
      const played=await player.play(scene.narration,()=>{
       if(epoch!==audioEpoch.current)return;
-      timing.playing("answer");
       setSpeechPending(false);setSpeaking(true);
      },{
+      onOutput:timing.output("answer"),
       onBoundary:char=>{
        if(epoch!==audioEpoch.current||storyPausedRef.current)return;
        nativeBoundary=true;setHomeStoryboard({...target,sceneIndex,activeChar:char,playing:true});
@@ -1831,7 +1836,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
        of showing the retired giant passage panel under every new scene. */}
    {!createdImage&&<details className="smhSourceDisclosure">
     <summary>Read full answer &amp; verified sources <span aria-hidden="true">↗</span></summary>
-    <ProfileImmersiveStage request={request} onReply={onReply} onError={onAnswerError} onSettled={onSettled} persist={Boolean(homeStoryboard)} showEmpty={false} speaking={speaking} spokenChars={spokenChars}
+    <ProfileImmersiveStage request={request} onReply={onReply} prepareVoice={prepareVoice} onError={onAnswerError} onSettled={onSettled} persist={Boolean(homeStoryboard)} showEmpty={false} speaking={speaking} spokenChars={spokenChars}
      storyboard={homeStoryboard} onStoryboardInterrupt={stopAudio}
      onStoryboardReplay={()=>{if(homeImageReply.current)playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index)}}/>
    </details>}

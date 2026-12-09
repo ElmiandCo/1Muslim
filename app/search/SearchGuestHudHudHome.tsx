@@ -183,7 +183,8 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
    if(!scene.narration.trim()){await holdScene(storySceneHoldMs(scene));continue}
    if(enabled){
     const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
-    const played=await voice.play(scene.narration,()=>{if(run===epoch.current){dictation.timing.playing("answer");setSpeaking(true)}},{
+    const played=await voice.play(scene.narration,()=>{if(run===epoch.current)setSpeaking(true)},{
+     onOutput:dictation.timing.output("answer"),
      onBoundary:char=>{if(run===epoch.current&&!pauseRef.current)
       setStoryboard({...base,sceneIndex:i,activeChar:char,playing:true})},
      onProgress:(elapsed,duration)=>{if(run===epoch.current&&!pauseRef.current)
@@ -418,7 +419,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   if(cue&&!voiceAckSent.current&&!userSpeaking.current&&!document.hidden){
    voiceAckSent.current=true;setVoiceAckWord(cue);
    player.current??=createHudHudAiVoicePlayer({allowNativeFallback:true});
-   void player.current.play(cue,()=>dictation.timing.playing("ack"));
+   void player.current.play(cue,undefined,{onOutput:dictation.timing.output("ack")});
   }
   const result=isPersonalChat?null:getPrefetchedMemberResults(shortQuery)||prefetchMemberResults(shortQuery);
   void result?.then(data=>{if(active&&data?.query.toLowerCase()===shortQuery.toLowerCase())setWebData(data)}).catch(()=>{});

@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useImperativeHandle,useLayoutEffect,useRef,useState,type Ref} from "react";
 import HudHudFocusStage,{type HudHudLine,type HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import {getHudHudTopWebResult} from "../lib/hudhud-top-web";
 import {loadHudHudOwnAvatar} from "../lib/hudhud-own-avatar-client";
@@ -15,7 +15,7 @@ type HudHudPayload=HudHudAnswerMoment&{reply?:string;presentation?:HudHudLine["p
 type HudHudAccessState={freeLimitReached:boolean};
 
 /** The profile Home and full HudHud screen render the SAME response stage. */
-export default function ProfileImmersiveStage({request,onReply,onError,onSettled,persist=true,showEmpty=true,speaking=false,spokenChars=0,storyboard=null,onStoryboardInterrupt,onStoryboardReplay}:{request:ProfileSearchRequest|null;onReply?:(answer:string,line:HudHudLine,index:number,access?:HudHudAccessState)=>void;onError?:(error:string,question:string,access?:HudHudAccessState)=>void;onSettled?:()=>void;persist?:boolean;showEmpty?:boolean;speaking?:boolean;spokenChars?:number;storyboard?:HudHudStoryboardPlayback|null;onStoryboardInterrupt?:()=>void;onStoryboardReplay?:()=>void}){
+export default function ProfileImmersiveStage({request,prepareVoice,onReply,onError,onSettled,persist=true,showEmpty=true,speaking=false,spokenChars=0,storyboard=null,onStoryboardInterrupt,onStoryboardReplay}:{request:ProfileSearchRequest|null;prepareVoice?:Ref<(next:ProfileSearchRequest|null)=>void>;onReply?:(answer:string,line:HudHudLine,index:number,access?:HudHudAccessState)=>void;onError?:(error:string,question:string,access?:HudHudAccessState)=>void;onSettled?:()=>void;persist?:boolean;showEmpty?:boolean;speaking?:boolean;spokenChars?:number;storyboard?:HudHudStoryboardPlayback|null;onStoryboardInterrupt?:()=>void;onStoryboardReplay?:()=>void}){
  const onReplyRef=useRef(onReply);onReplyRef.current=onReply;
  const onErrorRef=useRef(onError);onErrorRef.current=onError;
  const onSettledRef=useRef(onSettled);onSettledRef.current=onSettled;
@@ -23,14 +23,36 @@ export default function ProfileImmersiveStage({request,onReply,onError,onSettled
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
  const historyRef=useRef<HudHudLine[]>([]);
+ // Start only an already-committed microphone question before React re-renders
+ // the Home panes. The effect consumes that exact request once, with its history,
+ // response and abort signal. No provisional speech is sent over the network.
+ function ask(request:ProfileSearchRequest,controller:AbortController){
+  const q=request.query.trim().slice(0,900);
+  const voiceMessage=request.voiceContext?.trim().slice(0,1800)||q;
+  const previous=historyRef.current.slice(-6).map(line=>({role:line.role,content:line.content}));
+  return fetch("/api/discover/ask",{method:"POST",headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({query:q.slice(0,90),message:voiceMessage,history:previous,responseLanguage:hudHudResponseLanguage()}),
+   signal:controller.signal,cache:"no-store"});
+ }
+ const pending=useRef<{request:ProfileSearchRequest;controller:AbortController;response:Promise<Response>}|null>(null);
+ useImperativeHandle(prepareVoice,()=>next=>{
+  if(pending.current?.request===next)return;
+  pending.current?.controller.abort();pending.current=null;
+  if(next?.mode!=="hudhud"||!next.voiceContext?.trim()||!next.query.trim())return;
+  const controller=new AbortController(),response=ask(next,controller);
+  void response.catch(()=>{}); // The existing effect handles the original rejection.
+  pending.current={request:next,controller,response};
+ },[]);
+ useLayoutEffect(()=>()=>{pending.current?.controller.abort();pending.current=null},[]);
  useEffect(()=>{
   if(!request?.query.trim())return;
-  const controller=new AbortController();
+  const early=pending.current?.request===request?pending.current:null;
+  if(early)pending.current=null;
+  const controller=early?.controller??new AbortController();
   const q=request.query.trim().slice(0,900);
   // The visible search pill is concise; HudHud receives the full voice turn.
   // Never send private raw speech to web/image providers as their query.
   const voiceMessage=request.voiceContext?.trim().slice(0,1800)||q;
-  const previous=historyRef.current.slice(-6).map(line=>({role:line.role,content:line.content}));
   setBusy(true);setError("");
   void (async()=>{
    if(request.mode==="profile-avatar"){
@@ -57,10 +79,9 @@ export default function ProfileImmersiveStage({request,onReply,onError,onSettled
    const webPromise=isPersonalChat||isPhoto?Promise.resolve(undefined):getHudHudTopWebResult(q,controller.signal).catch(()=>undefined);
    let ai:HudHudPayload|null=null,aiError="";
    try{
-    const response=await fetch("/api/discover/ask",{method:"POST",headers:{"Content-Type":"application/json"},
-     body:JSON.stringify({query:q.slice(0,90),message:voiceMessage,history:previous,responseLanguage:hudHudResponseLanguage()}),
-     signal:controller.signal,cache:"no-store"});
+    const response=await (early?.response??ask(request,controller));
     const payload=await response.json() as HudHudPayload;
+    if(controller.signal.aborted)return;
     // Only the server's explicit personal-quota 429 is an upgrade moment.
     // Provider failures (including the screenshot's "No turn was used" 503)
     // must remain retry errors, never falsely accuse someone of running out.

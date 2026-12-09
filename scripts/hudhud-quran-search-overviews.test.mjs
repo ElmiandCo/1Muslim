@@ -45,7 +45,9 @@ test("HudHud search renders Qur'an from reviewed sources before objective web sn
  assert.match(panel,/summary\.quranContext\.lead/);
  assert.match(panel,/summary\.quranContext\.citations\.map/);
  assert.match(panel,/summary\.quranContext&&<div className=\{styles\.quranContext\}/);
- assert.match(panel,/heroSrc&&<a className=\{styles\.overviewHero\}/);
+ assert.match(panel,/heroSrc&&<div className=\{styles\.overviewHeroFrame\}>\s*<a className=\{styles\.overviewHero\} href=\{heroLink\}/);
+ assert.match(panel,/<img src=\{heroSrc\}/);
+ assert.match(panel,/<UnsplashPhotoCredit photo=\{overviewImage\} overlay\/>/);
  assert.match(panel,/overviewExpanded\?summary\.sources:summary\.sources\.slice\(0,2\)/);
  assert.match(css,/\.quranContext\{/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
