@@ -4,6 +4,7 @@ import {interfaceAction} from "../lib/hudhud-interface";
 
 import {paneRequest} from "../lib/hudhud-pane-request";
 import {cinemaCommand} from "../lib/hudhud-cinema";
+import {nasaCommand} from "../lib/hudhud-nasa";
 import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
 import {captureHomeReference} from "../lib/hudhud-live-screen-context";
 import type {FusionPort} from "../lib/hudhud-fusion";
@@ -98,7 +99,7 @@ export default function SearchGuestLanding({
  const submit=(event:FormEvent<HTMLFormElement>)=>{
   event.preventDefault();
   submittedScene.current=captureHomeReference(value);
-  if(interfaceAction(value)&&localCommands.current?.(value)){onValueChange("");submittedScene.current=null;return}
+  if((nasaCommand(value)||interfaceAction(value))&&localCommands.current?.(value)){onValueChange("");submittedScene.current=null;return}
   if(value.trim())micStop.current?.();
   if((cinemaCommand(value)||paneRequest(value)||/\b(?:pane|screen|on the (?:left|right|top|bottom))\b/i.test(value))&&localCommands.current?.(value)){onValueChange("");submittedScene.current=null;return}
   if(hudHudLiveColorCue(value)&&localCommands.current?.(value)){onValueChange("");return}
