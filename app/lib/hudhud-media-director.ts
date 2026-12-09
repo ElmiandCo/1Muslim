@@ -48,7 +48,7 @@ export function planHudHudMedia(question:string,answer:string):HudHudMediaPlan{
  const keywordTopics=keywordCues.length?hudHudKeywordImageTopics(question,answer,10):[];
  const compound=noImages||exactVerse||privateInfo?null:visualLock(question);
  const canonical=compound&&original[0]?.toLowerCase().replace(/s$/,"")===compound.toLowerCase().replace(/s$/,"")?original[0]:compound;
- const topics=canonical?[canonical,...keywordCues.map(cue=>cue.query)]:singlePhotoTurn?[original[0]]:
+ const topics=canonical?[...new Set([canonical,...keywordTopics])].slice(0,10):singlePhotoTurn?[original[0]]:
   [...new Set([...original,...openTopics,...publicTopics,...keywordTopics])].slice(0,12);
  const subject=topics[0]||null;
  const wordCount=answer.trim().split(/\s+/).filter(Boolean).length;
