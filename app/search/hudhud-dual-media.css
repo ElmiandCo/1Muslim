@@ -50,8 +50,8 @@
  .hhPanes>[data-media-zoomed=true],
  .hhPanes>[data-media-zoomed=true] :is(.hldMedia,.shcPhotoEntrance,.hhMediaGrip){touch-action:none!important}
 
- /* Frame the decoded visual only. Provider controls, credits, captions,
-    the orb and the seek bar keep their normal size and orientation. */
+ /* Fill the canvas after rotation; controls share the same orientation
+    with independent geometry so their labels remain readable. */
  .hhPanes>[data-media-gestures] :is(.shcPhotoFloat>img,.shcIdleMotionBackdrop,.hldPhotoCrossfade,
   .hldGeneratedArtwork,.hldVideo>img,.hldVideo>video,.hudStoryVideoMount){
   transform-origin:center!important;
@@ -109,4 +109,17 @@
  @media(prefers-reduced-motion:reduce){
   .hhPanes[data-media-pane] :is(.hhPinnedArt,.hhCaptionSky,.shcRestoredCommandDock .shcSpeechWindow){transition:none}
  }
+}
+
+@layer homePanes {
+ .hhPanes[data-media-pane]>.hhMediaControls{
+  inset:auto;left:50%;top:50%;width:var(--hh-controls-width,100%);height:var(--hh-controls-height,100%);
+  transform:translate(-50%,-50%) rotate(var(--hh-controls-angle,0deg));transform-origin:center;
+  transition:transform .35s ease,width .35s ease,height .35s ease;
+ }
+ .hhPanes[data-media-pane]>.hhMicGuide{rotate:var(--hh-speech-angle,0deg);transform-origin:center}
+ .hhPanes[data-media-pane]>.hhMicTools{rotate:var(--hh-speech-angle,0deg);transform-origin:center}
+ .hhPanes[data-media-pane]>.hhPresentationTools{rotate:var(--hh-controls-angle,0deg);transform-origin:center}
+ .hhPanes[data-media-pane] .hhPinnedArt img{object-fit:cover}
+ @media(prefers-reduced-motion:reduce){.hhPanes[data-media-pane]>.hhMediaControls{transition:none}}
 }

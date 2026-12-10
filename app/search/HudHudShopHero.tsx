@@ -1,5 +1,6 @@
 "use client";
-import {useEffect,useId,useRef,useState} from "react";
+import {useEffect,useId,useLayoutEffect,useRef,useState} from "react";
+import {showHudHudProduct} from "../lib/hudhud-in-place-answer";
 import {DecodedPublicPhoto} from "../components/DecodedPublicPhoto";
 import {shopMerchantHome,shopProductDetails,shopProductOpinion,type HudHudShopVoice} from "../lib/hudhud-shop-presentation";
 import type {HudHudShopProduct} from "../lib/hudhud-shopping-intent";
@@ -63,8 +64,8 @@ const reducedMotion=()=>window.matchMedia("(prefers-reduced-motion: reduce)").ma
 const compactPrice=(price:string|null)=>price?.replace(/^USD\s+/,"$")||"See store price";
 type PriorPhoto={src:string;title:string};
 
-export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate,userInputActive=false}:{
- subject:string;onClose:()=>void;speakerOn?:boolean;onNarrate?:HudHudShopVoice;userInputActive?:boolean;
+export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate,onInteraction,userInputActive=false}:{
+ subject:string;onClose:()=>void;speakerOn?:boolean;onNarrate?:HudHudShopVoice;onInteraction?:()=>void;userInputActive?:boolean;
 }){
  const {products,status}=useHudHudShopResults("shop for "+subject,true);
  const [selected,setSelected]=useState("");
@@ -86,6 +87,16 @@ export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate
  const product=products.find(p=>p.productUrl===selected)||products[0];
  const current=useRef(product);current.current=product;
  const voice=useHudHudShopNarration(product,speakerOn,onNarrate,userInputActive||closing);
+ const contextOwner=useRef({});
+ useLayoutEffect(()=>{
+  const owner=contextOwner.current;
+  if(closing){showHudHudProduct(owner,null);return}
+  // Register only the committed card. A pending image decode keeps the old
+  // product's facts active until the new title, price and photograph commit.
+  showHudHudProduct(owner,product||null,voice.cancel);
+  return()=>showHudHudProduct(owner,null);
+ },[product,closing,voice.cancel]);
+ const hear=(gesture=false)=>{onInteraction?.();voice.hear(gesture)};
  const details=product?shopProductDetails(product):[];
  const imageUrl=product?.imageUrl&&!failedPhotos.has(product.imageUrl)?product.imageUrl:null;
  useEffect(()=>{
@@ -98,6 +109,7 @@ export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate
  },[]);
  const close=()=>{
   if(closeTimer.current!==null)return;
+  onInteraction?.();voice.cancel();showHudHudProduct(contextOwner.current,null);
   sequence.current++;setPending("");setClosing(true);setOpened(false);setExpanded(false);
   closeTimer.current=window.setTimeout(()=>closeCallback.current(),reducedMotion()?0:800);
  };
@@ -114,7 +126,8 @@ export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate
  };
  const selectProduct=async(item:HudHudShopProduct)=>{
   if(closing)return;
-  if(item.productUrl===current.current?.productUrl){sequence.current++;setPending("");voice.hear();return}
+  if(item.productUrl===current.current?.productUrl){sequence.current++;setPending("");hear();return}
+  onInteraction?.();voice.cancel();
   const run=++sequence.current;setPending(item.productUrl);
   const ready=!item.imageUrl||failedPhotos.has(item.imageUrl)?false:await decodeProductPhoto(item.imageUrl);
   if(run!==sequence.current)return;
@@ -134,7 +147,7 @@ export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate
   inert={closing||undefined} onPointerDown={event=>event.stopPropagation()} onClick={event=>event.stopPropagation()}
   onKeyDown={event=>{
    if(event.key!=="Escape")return;
-   event.stopPropagation();if(expanded)setExpanded(false);else close();
+   event.stopPropagation();if(expanded){onInteraction?.();setExpanded(false)}else close();
   }}>
   <button className="shcShopClose" type="button" onClick={close} aria-label="Close shopping"><Icon kind="close"/></button>
   <div className="shcShopScroll" ref={scroll}>
@@ -147,15 +160,15 @@ export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate
     <>
      <div className="shcShopBody">
       <div className="shcShopImageArea" aria-busy={Boolean(pending)}>
-       <button className="shcShopPhotoTap" type="button" onClick={()=>voice.hear()} aria-label={"Hear HudHud about "+product.title}>
+       <button className="shcShopPhotoTap" type="button" onClick={()=>hear()} aria-label={"Hear HudHud about "+product.title}>
         <ProductPhoto src={imageUrl} title={product.title} hero onReady={finishPhoto}/>
         {priorPhoto&&<span className="shcShopPriorPhoto" data-fading={priorFading} aria-hidden="true">
          <img src={priorPhoto.src} alt="" referrerPolicy="no-referrer"/>
         </span>}
        </button>
-       <button className="shcShopImageHint" type="button" onClick={()=>voice.hear(true)}><Icon kind="sound"/>HudHud’s take</button>
+       <button className="shcShopImageHint" type="button" onClick={()=>hear(true)}><Icon kind="sound"/>HudHud’s take</button>
        {products.length>1&&<span className="shcShopPhotoPosition" aria-label={"Product "+(products.indexOf(product)+1)+" of "+products.length}>{products.indexOf(product)+1} / {products.length}</span>}
-       <button className="shcShopExpand" type="button" onClick={()=>setExpanded(value=>!value)} aria-pressed={expanded}
+       <button className="shcShopExpand" type="button" onClick={()=>{onInteraction?.();setExpanded(value=>!value)}} aria-pressed={expanded}
         aria-label={expanded?"Restore product photo size":"Expand product photo"}><Icon kind={expanded?"shrink":"expand"}/></button>
        {pending&&<span className="shcShopPhotoPending" role="status">Loading selected photo…</span>}
       </div>
@@ -175,7 +188,7 @@ export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate
         title={"Buy at "+product.merchant+" (opens in a new tab)"}><Icon kind="bag"/>{product.availability==="Preorder"?"Preorder":"Buy Now"}</a>}
       <a href={shopMerchantHome(product)} target="_blank" rel="noopener noreferrer"
        title={"Visit "+product.merchant+" (opens in a new tab)"}>Visit Store<Icon kind="arrow"/></a>
-      <button type="button" onClick={()=>setShowSimilar(value=>!value)} aria-expanded={showSimilar} aria-controls={similarId}
+      <button type="button" onClick={()=>{onInteraction?.();setShowSimilar(value=>!value)}} aria-expanded={showSimilar} aria-controls={similarId}
        disabled={products.length<2}><Icon kind="similar"/>Similar<span className="shcShopCount">{Math.max(0,products.length-1)}</span></button>
      </div>
      {showSimilar&&products.length>1&&<div className="shcShopSimilar" id={similarId}>
@@ -193,7 +206,7 @@ export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate
      </div>}
      <div className="shcShopFooter">
       <details className="shcShopOpinion"><summary>HudHud’s take</summary><p>{shopProductOpinion(product)}</p></details>
-      <button type="button" className="shcShopHear" onClick={()=>voice.hear(true)} aria-label="Tap here to hear HudHud">
+      <button type="button" className="shcShopHear" onClick={()=>hear(true)} aria-label="Tap here to hear HudHud">
        <Icon kind="sound"/>{voice.state==="preparing"?"Preparing HudHud…":voice.state==="speaking"?"HudHud is speaking…":voice.state==="played"?"Hear again":"Tap here to hear HudHud"}
       </button>
      </div>

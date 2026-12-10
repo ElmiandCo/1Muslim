@@ -80,6 +80,11 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
   await page.goto(origin+"/search",{waitUntil:"domcontentloaded",timeout:120000});
   const input=page.locator(".smhSearchForm textarea:not([disabled])").first();
   await input.waitFor({timeout:90000});
+  const enter=page.getByRole("button",{name:"Enter Home",exact:true});
+  if(await enter.count()){
+   await enter.click();
+   await page.locator(".hhEntryOverlay").waitFor({state:"detached",timeout:7000});
+  }
   await input.fill("shop for black hijabs under $50");
   await input.evaluate(element=>element.form.requestSubmit());
   const hero=page.locator(".shcShopHero");
@@ -124,6 +129,14 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
   await page.waitForFunction(title=>document.querySelector(".shcShopHero h2")?.textContent===title,fixture.products[2].title);
   assert.equal(await hero.locator(".shcShopPrice").getAttribute("aria-label"),fixture.products[2].price||"See store price");
   await page.waitForFunction(()=>!document.querySelector(".shcShopPriorPhoto"));
+  await input.fill("How much is this?");
+  await input.evaluate(element=>element.form.requestSubmit());
+  const contextual=page.locator(".shcVisualConfirmation[data-static=true] p").first();
+  await contextual.waitFor();
+  const answer=await contextual.getAttribute("aria-label");
+  assert.ok(answer.includes(fixture.products[2].title)&&answer.includes(fixture.products[2].price),"Context answer follows the displayed selection");
+  assert.equal(await hero.locator("h2").innerText(),fixture.products[2].title,"Context answer keeps the product visible");
+  assert.equal(shopRequests.length,1,"Context answer does not restart product discovery");
   const expand=hero.getByRole("button",{name:/expand product photo/i});
   if(await expand.count()){
    await expand.click();
