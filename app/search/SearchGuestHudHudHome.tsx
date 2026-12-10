@@ -27,6 +27,7 @@ import {hudHudQuickGreeting} from "../lib/hudhud-quick-greeting";
 import {hudHudLanguageCommand,hudHudLanguageAck,hudHudResponseLanguage,setHudHudLanguage} from "../lib/hudhud-language-preference";
 import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar} from "../lib/hudhud-storyboard";
 import {getPrefetchedMemberResults,prefetchMemberResults,type MemberWebSearchResults} from "../lib/member-search-handoff";
+import {hudHudLivePlan} from "../../lib/server/hudhud-live-intelligence";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import SearchHudHudCardStack from "./SearchHudHudCardStack";
 import SearchHomeTopResults from "./SearchHomeTopResults";
@@ -480,7 +481,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
    player.current??=createHudHudAiVoicePlayer({allowNativeFallback:true});
    void player.current.play(cue,undefined,{onOutput:dictation.timing.output("ack")});
   }
-  const result=isPersonalChat?null:getPrefetchedMemberResults(shortQuery)||prefetchMemberResults(shortQuery);
+  const result=isPersonalChat||hudHudLivePlan(q)?null:getPrefetchedMemberResults(shortQuery)||prefetchMemberResults(shortQuery);
   void result?.then(data=>{if(active&&data?.query.toLowerCase()===shortQuery.toLowerCase())setWebData(data)}).catch(()=>{});
   void (async()=>{
    try{
