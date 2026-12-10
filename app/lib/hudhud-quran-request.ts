@@ -33,7 +33,13 @@ const namedSurahKey=(name:string,verse:string):string|null=>{
   kahf:18,yaseen:36,rahman:55,arrahmaan:55,waqiah:56,mulk:67,ikhlas:112,
   falaq:113,nas:114
  };
- const chapter=canonical|| (Object.prototype.hasOwnProperty.call(aliases,normalized)?aliases[normalized]:0);
+ // Derive article-free spellings only from the existing canonical titles.
+ // Accept them only when unique, and retain canonical/explicit alias precedence.
+ const articleFree=SURAHS.map((title,index)=>({title,index}))
+  .filter(({title})=>/^(?:Al|An|At|Ar|Ash|As|Az|Ad|Adh)-/.test(title)&&
+   normalizeSurahName(title.slice(title.indexOf("-")+1))===normalized);
+ const chapter=canonical||(Object.prototype.hasOwnProperty.call(aliases,normalized)?aliases[normalized]:0)||
+  (articleFree.length===1?articleFree[0].index+1:0);
  return quranVerseKey(chapter,Number(verse));
 };
 
