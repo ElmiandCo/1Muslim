@@ -1,0 +1,14 @@
+.shcPhotoFloat>.hhTopicIllustration{
+ position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;
+ gap:9px;padding:20px;text-align:center;box-sizing:border-box;pointer-events:none;color:#284a78;
+ background:radial-gradient(ellipse at 50% 44%,#dceff9 0%,#f7fbfd 52%,#fff 100%);border-radius:inherit;
+ animation:hhTopicAppear 180ms ease-out both
+}
+.hhTopicIllustration svg{width:clamp(70px,32%,150px);height:auto;max-height:50%;filter:drop-shadow(0 5px 11px #466caa24)}
+.hhTopicIllustration strong{font:700 clamp(19px,4vw,32px)/1.15 system-ui;max-width:90%;overflow-wrap:anywhere}
+.hhTopicIllustration small{font:500 11px/1.3 system-ui;opacity:.75;letter-spacing:.04em}
+.hhPanes[data-night=true] .shcPhotoFloat>.hhTopicIllustration,.shcStack[data-night=true] .shcPhotoFloat>.hhTopicIllustration{
+ color:#a9d5ff;background:radial-gradient(ellipse at 50% 44%,#243652,#141f31 60%,#111a28)
+}
+@keyframes hhTopicAppear{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.shcPhotoFloat>.hhTopicIllustration{animation:none}}

@@ -4,7 +4,7 @@ import {HOME_GALLERY_PHOTOS} from "./search-home-gallery-data";
 import {parseHomeQuranChapter} from "../lib/hudhud-home-quran-reader";
 import type {HudHudChapterRow} from "../lib/hudhud-quran-chapter";
 import {HUDHUD_CHAPTER_ATTRIBUTION} from "../lib/hudhud-quran-chapter";
-import {hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
+import {hudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import {HOME_ENTRY_EXIT_MS,HOME_ENTRY_REVEALED,HOME_ENTRY_VERSES,homeEntryAllowed,nextEntryIndex,offerHomeEntryNarration,requestHomeEntryNarration,watchHomeEntryPhoto} from "./hudhud-entry";
 import "./hudhud-entry.css";
 
@@ -50,7 +50,7 @@ export default function HomeIntroBoundary({children,onSignUp,onSignIn,onReveal}:
   if(checked.current)return;checked.current=true;allowed.current=claim();setOpen(allowed.current);
  },[]);
  const [exiting,setExiting]=useState(false);
- const [sound,setSound]=useState(true),[night,setNight]=useState(false);
+ const [night,setNight]=useState(false);
  const [photo,setPhoto]=useState(0),[photoReady,setPhotoReady]=useState(false);
  const photoImage=useRef<HTMLImageElement>(null);
  const [verse,setVerse]=useState<HudHudChapterRow|null>(null);
@@ -67,13 +67,10 @@ export default function HomeIntroBoundary({children,onSignUp,onSignIn,onReveal}:
  useEffect(()=>{
   if(!open||!allowed.current)return;
   let active=true;
-  setSound(hudHudVoiceEnabled());
-  const changed=()=>setSound(hudHudVoiceEnabled());
   const theme=()=>{
    let mode="";try{mode=localStorage.getItem("1muslim-theme-mode")||localStorage.getItem("1muslim-theme")||""}catch{}
    setNight(mode==="night"||mode==="dark"||(mode==="auto"&&matchMedia("(prefers-color-scheme: dark)").matches));
   };theme();window.addEventListener("1muslim:theme-changed",theme);
-  window.addEventListener("1muslim:hudhud-voice-preference",changed);
   let previousPhoto=-1,previousVerse=-1;
   try{previousPhoto=Number(sessionStorage.getItem("1muslim:entry-photo")??-1);previousVerse=Number(sessionStorage.getItem("1muslim:entry-verse")??-1)}catch{}
   const selected=nextEntryIndex(previousPhoto,pictures.length),selectedVerse=nextEntryIndex(previousVerse,HOME_ENTRY_VERSES.length);
@@ -86,7 +83,7 @@ export default function HomeIntroBoundary({children,onSignUp,onSignIn,onReveal}:
   });
   // Home owns the sole narrator. The overlay never creates another voice player.
   const stopOffering=offerHomeEntryNarration();
-  return()=>{active=false;stopOffering();window.removeEventListener("1muslim:hudhud-voice-preference",changed);window.removeEventListener("1muslim:theme-changed",theme)};
+  return()=>{active=false;stopOffering();window.removeEventListener("1muslim:theme-changed",theme)};
  },[open]);
  useEffect(()=>{
   const img=photoImage.current;
@@ -127,15 +124,11 @@ export default function HomeIntroBoundary({children,onSignUp,onSignIn,onReveal}:
      <button data-entry-action type="button" onClick={()=>account(onSignIn)}>Sign in</button></header>
     <div className="hhEntryBody">
      <section className="hhEntryCopy">
-      <span className="hhEntryPart hhEntryReady"><i aria-hidden="true"/> HUDHUD IS HERE</span>
       <h1 id="hhEntryTitle" className="hhEntryPart hhEntryTitle">As-salāmu ʿalaykum,<br/><span>yā Muslimīna wa Muslimāt!</span></h1>
       <p className="hhEntryPart hhEntrySpeech">As-salamu alaykum. Ask HudHud, explore together, and make yourself at home.</p>
-      <button data-entry-action className="hhEntryPart hhEntrySound" type="button" aria-pressed={sound} onClick={()=>{
-       const next=!sound;setHudHudVoiceEnabled(next);setSound(next);if(next)requestHomeEntryNarration(true);
-      }}>{sound?"Sound on · tap to mute":"Hear HudHud"}</button>
       <div className="hhEntryActions">
        <button data-entry-action className="hhEntryPart hhEntryGo" type="button" onClick={enter} aria-label="Enter Home">
-        <span className="hhEntryOrb" aria-hidden="true"/><strong>Enter</strong><small>Explore for free</small></button>
+        <strong>Enter free</strong><span>Explore 1Muslim →</span></button>
        <button data-entry-action className="hhEntryPart hhEntryPay" type="button" onClick={()=>account(onSignUp)}>
         <strong>Join 1Muslim</strong><span>$1 lifetime Security Access ↗</span></button>
       </div>

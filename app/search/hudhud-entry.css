@@ -108,3 +108,27 @@
 .hhEntryOverlay[data-night=true] .hhEntryReady{background:#16372d;border-color:#366d4a;color:#cbf4da}
 .hhEntryOverlay[data-night=true] .hhEntrySound{background:#243a38;color:#d1e3dc;border-color:#476054}
 .hhEntryOverlay[data-night=true] .hhEntryVerse{background:#f6faf7;color:#253c32}
+
+/* Compact owner-approved entry: two equivalent, short touch targets. The existing
+   account/entry handlers and the independent cinematic departure stay intact. */
+.hhEntryActions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:10px;margin-top:16px;align-items:stretch}
+.hhEntryActions>.hhEntryGo,.hhEntryActions>.hhEntryPay{
+ width:100%;height:auto;min-height:54px;flex:none;box-sizing:border-box;min-width:0;
+ border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+ text-align:center;padding:9px 8px;gap:3px
+}
+.hhEntryActions>.hhEntryGo{border-width:1px;box-shadow:0 5px 14px #16734c24}
+.hhEntryActions strong{font-size:clamp(14px,2.5vw,17px);line-height:1.2}
+.hhEntryActions span{font-size:clamp(10px,2.1vw,12px);line-height:1.2}
+.hhEntryTitle{margin-top:0}
+@media(max-width:650px){
+ .hhEntryBody{margin:0 auto auto;gap:14px;padding:15px 0 8px}
+ .hhEntryTitle{margin:0 0 9px}
+ .hhEntrySpeech{line-height:1.4}
+ .hhEntryActions{margin-top:12px;gap:8px}
+ .hhEntryActions>.hhEntryGo,.hhEntryActions>.hhEntryPay{min-height:54px;padding:8px 6px}
+ .hhEntryArt{min-height:0}
+}
+@media(orientation:landscape) and (max-height:600px){
+ .hhEntryActions{margin-top:10px}.hhEntryTitle{margin-top:0}
+}
