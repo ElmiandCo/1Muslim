@@ -677,3 +677,30 @@ test("Named surah shorthand opens exact Home verse without accepting bare number
   assert.equal(hudHudCitedVerseKey(phrase),null,phrase);
  }
 });
+
+
+test("Explicit named surah colon citations route to the exact Home verse",async()=>{
+ const {hudHudRequestedVerseKey,hudHudCitedVerseKey}=await import("../app/lib/hudhud-quran-request.ts");
+ const {QURAN_SURAH_NAMES}=await import("../app/lib/quran-analytics-data.ts");
+ const {QURAN_VERSE_COUNTS}=await import("../app/lib/quran-verse-navigation.ts");
+ for(const [index,title] of QURAN_SURAH_NAMES.entries()){
+  for(const verse of [1,QURAN_VERSE_COUNTS[index],QURAN_VERSE_COUNTS[index]+1]){
+   const expected=verse<=QURAN_VERSE_COUNTS[index]?`${index+1}:${verse}`:null;
+   for(const phrase of [`Surah ${title}:${verse}`,`Surah ${title} : ${verse}.`]){
+    assert.equal(hudHudRequestedVerseKey(phrase),expected,phrase);
+    assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
+   }
+  }
+ }
+ for(const [phrase,expected] of [["Read Surah Nahl: 16 please.","16:16"],
+  ["Sura Yaseen:12","36:12"],["سورة النحل:١٦","16:16"],["سُورَة البقرة : ۲۵۵؟","2:255"]]){
+  assert.equal(hudHudRequestedVerseKey(phrase),expected,phrase);
+  assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
+ }
+ for(const phrase of ["Nahl:16","Surah Nahl:0","Surah Nahl:129","Surah Nahl:16.5",
+  "Surah Nahl:16-17","Surah Nahl:16 to 17","Surah Nahl::16","Surah Nahl:1616",
+  "Surah made-up:1","سورة النحل:١٢٩","سورة النحل:١٦-١٧","النحل:١٦"]){
+  assert.equal(hudHudRequestedVerseKey(phrase),null,phrase);
+  assert.equal(hudHudCitedVerseKey(phrase),null,phrase);
+ }
+});
