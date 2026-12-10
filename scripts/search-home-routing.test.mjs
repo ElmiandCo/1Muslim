@@ -797,3 +797,32 @@ test("First-verse convenience fallback cannot rescue rejected Quran ranges",asyn
   assert.equal(hudHudCitedVerseKey(phrase),null,phrase);
  }
 });
+
+
+test("Numeric Quran citation cannot silently open the tail of a malformed chapter",async()=>{
+ const {hudHudRequestedVerseKey,hudHudCitedVerseKey}=await import("../app/lib/hudhud-quran-request.ts");
+ for(const [phrase,expected] of [
+  ["Quran 2:255","2:255"],
+  ["Explain Qur'an (5:1).","5:1"],
+  ["Quran: 5:1","5:1"],
+  ["Quran **5:1**","5:1"],
+  ["القرآن ٥:١؟","5:1"],
+  ["Surah 5 verse 1","5:1"],
+  ["Quran 114:6","114:6"],
+  ["Quran -5:1",null],
+  ["Quran +5:1",null],
+  ["Quran −5:1",null],
+  ["Quran 2.5:1",null],
+  ["Quran 2/5:1",null],
+  ["Quran 2,5:1",null],
+  ["Quran 2. 5:1",null],
+  ["Quran 2.5 : 1",null],
+  ["القرآن ٢٫٥:١",null],
+  ["القرآن ٢،٥:١",null],
+  ["Quran 2–5:1",null],
+  ["Quran 2:5:1",null]
+ ]){
+  assert.equal(hudHudRequestedVerseKey(phrase),expected,phrase);
+  assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
+ }
+});
