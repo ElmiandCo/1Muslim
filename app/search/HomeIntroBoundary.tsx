@@ -128,7 +128,7 @@ export default function HomeIntroBoundary({children,onSignUp,onSignIn,onReveal}:
     <div className="hhEntryBody">
      <section className="hhEntryCopy">
       <span className="hhEntryPart hhEntryReady"><i aria-hidden="true"/> HUDHUD IS HERE</span>
-      <h1 id="hhEntryTitle" className="hhEntryPart hhEntryTitle">Your world.<br/>A new perspective.</h1>
+      <h1 id="hhEntryTitle" className="hhEntryPart hhEntryTitle">As-salāmu ʿalaykum,<br/><span>yā Muslimīna wa Muslimāt!</span></h1>
       <p className="hhEntryPart hhEntrySpeech">As-salamu alaykum. Ask HudHud, explore together, and make yourself at home.</p>
       <button data-entry-action className="hhEntryPart hhEntrySound" type="button" aria-pressed={sound} onClick={()=>{
        const next=!sound;setHudHudVoiceEnabled(next);setSound(next);if(next)requestHomeEntryNarration(true);
