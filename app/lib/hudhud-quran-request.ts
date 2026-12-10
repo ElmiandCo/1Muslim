@@ -60,7 +60,9 @@ function arabicNamedVerseRequest(q:string):string|null{
  // A named surah followed by one terminal number (optionally after a colon) is explicit shorthand.
  // Do not infer from a bare number, range, ratio or ordinary Arabic name.
  const shorthand=/(?:^|[^A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])(?:سورة|سوره)\s+([\u0621-\u063a\u0641-\u064a ]{1,45}?)(?:\s*:\s*|\s+)(\d{1,3})\s*[.!?؟،؛;]*$/.exec(q);
- return shorthand?arabicNamedSurahKey(shorthand[1],shorthand[2]):null;
+ if(shorthand)return arabicNamedSurahKey(shorthand[1],shorthand[2]);
+ const citedTitle=/(?:^|[^A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])(?:القران|قران)\s+([\u0621-\u063a\u0641-\u064a ]{1,45}?)\s*:\s*(\d{1,3})\s*[.!?؟،؛;]*$/.exec(q);
+ return citedTitle?arabicNamedSurahKey(citedTitle[1],citedTitle[2]):null;
 }
 
 function namedVerseRequest(q:string):string|null{
@@ -72,7 +74,11 @@ function namedVerseRequest(q:string):string|null{
  if(backward)return namedSurahKey(backward[2],backward[1]);
  // Only explicit named surah shorthand (including title: verse), not a generic chapter or ratio.
  const shorthand=/\b(?:surah?|sura)\s+([a-z][a-z' -]{0,45}?)(?:\s*:\s*|\s+)(\d{1,3})(?:\s+please)?\s*[.!?,;]*$/.exec(q);
- return shorthand?namedSurahKey(shorthand[1],shorthand[2]):null;
+ if(shorthand)return namedSurahKey(shorthand[1],shorthand[2]);
+ // Explicit Qur’an + exact surah title + colon is also a conventional citation.
+ // Keep the colon mandatory so ordinary Qur’an-topic questions cannot become verse requests.
+ const citedTitle=/\b(?:qur'?an|koran)\s+([a-z][a-z' -]{0,45}?)\s*:\s*(\d{1,3})(?:\s+please)?\s*[.!?,;]*$/.exec(q);
+ return citedTitle?namedSurahKey(citedTitle[1],citedTitle[2]):null;
 }
 
 /** Explicit verse request → exact Qur'an key. Never infer a verse from broad topics.
