@@ -7,7 +7,9 @@ const SURAHS=["Al-Fatihah","Al-Baqarah","Ali 'Imran","An-Nisa","Al-Ma'idah","Al-
 // explicit reference requirement and validate against the canonical counts.
 const normalizeVerseReference=(text:string)=>text.toLowerCase()
  .replace(/[٠-٩۰-۹]/g,digit=>String(digit.charCodeAt(0)-(digit.charCodeAt(0)>=0x06f0?0x06f0:0x0660)))
- .replace(/[’‘]/g,"'").replace(/[أإآٱ]/g,"ا").replace(/[\u0640\u064B-\u065F\u0670]/g,"").replace(/\s+/g," ").trim();
+ // Normalize scholarly Latin transliteration without changing Arabic letters or punctuation used for ranges.
+ .replace(/[a-z\u00C0-\u024F\u1E00-\u1EFF][\u0300-\u036F]*/g,letter=>letter.normalize("NFD").replace(/[\u0300-\u036F]/g,""))
+ .replace(/[’‘ʿʾ]/g,"'").replace(/[\u2010\u2011]/g,"-").replace(/[أإآٱ]/g,"ا").replace(/[\u0640\u064B-\u065F\u0670]/g,"").replace(/\s+/g," ").trim();
 // Return chapter/verse captures in that order for both spoken word orders.
 // Explicit Arabic letters avoid Unicode property escapes on the ES2017 target.
 const numericVerseRequest=(q:string):[string,string]|null=>{
