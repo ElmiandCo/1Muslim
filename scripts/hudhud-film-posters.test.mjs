@@ -4,7 +4,8 @@ import {readFileSync} from "node:fs";
 import {
  hudHudScreenMediaSeries,hudHudScreenTitles,hudHudScreenPosterTopics,
  hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches,
- hudHudScreenCastActors,hudHudScreenActorQuery,hudHudScreenPortraitCaptionMatches
+ hudHudScreenCastActors,hudHudScreenActorQuery,hudHudScreenPortraitCaptionMatches,
+ hudHudResolvedScreenTitle,hudHudIdentifiedScreenStillQuery
 } from "../app/lib/hudhud-screen-media.ts";
 import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
 
@@ -131,4 +132,30 @@ test("shared Home, fullscreen director, Brave provider and regression loader rem
  assert.match(provider,/BRAVE_SEARCH_API_KEY/);
  assert.match(provider,/safesearch","strict"/);
  assert.doesNotMatch(read("app/lib/hudhud-screen-media.ts"),/BRAVE_SEARCH_API_KEY|process\.env|localStorage|window\./);
+});
+
+
+test("recover a show identified in narration rather than searching ambiguous wildlife",()=>{
+ const {director,visualTrack,spokenPhotos}=hudHudMediaTestModules();
+ const partial="what was that show the coyote and";
+ const complete="What was that show about a coyote and a road runner?";
+ const answer='You’re thinking of the classic cartoon series called "Wile E. Coyote and the Road Runner." Created by Chuck Jones for Warner Bros.';
+ assert.equal(hudHudResolvedScreenTitle(partial,""),null);
+ assert.equal(hudHudResolvedScreenTitle(complete,"").title,"Wile E. Coyote and the Road Runner");
+ assert.equal(hudHudResolvedScreenTitle(partial,answer).title,"Wile E. Coyote and the Road Runner");
+ const query=hudHudIdentifiedScreenStillQuery("Wile E. Coyote and the Road Runner");
+ assert.equal(director.planHudHudMedia(partial,answer).topics[0],query);
+ const cue=visualTrack.hudHudVisualKeywordCues(partial,answer)[0];
+ assert.equal(cue.query,query);
+ assert.equal(spokenPhotos.hudHudPhotoMatchesSpokenCue("Wile E. Coyote and Road Runner Looney Tunes cartoon still",cue),true);
+ assert.equal(spokenPhotos.hudHudPhotoMatchesSpokenCue("A coyote and roadrunner in the desert",cue),false);
+ assert.equal(spokenPhotos.hudHudPhotoMatchesSpokenCue("Wile E. Coyote and Road Runner fan art",cue),false);
+});
+
+test("title recovery also works for other identified shows without exposing private or text-only requests",()=>{
+ const answer='The animated show is called "The Amazing World of Gumball."';
+ assert.equal(hudHudResolvedScreenTitle("What was that cartoon?",answer).title,"The Amazing World of Gumball");
+ assert.equal(hudHudResolvedScreenTitle("What was that cartoon? No images.",answer),null);
+ assert.equal(hudHudResolvedScreenTitle("What was my private family show called?",answer),null);
+ assert.equal(hudHudResolvedScreenTitle("What does a coyote eat?",answer),null);
 });

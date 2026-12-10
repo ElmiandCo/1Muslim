@@ -64,7 +64,7 @@ const TTL=180_000;
  * A second mounted hook reuses the same provider request rather than spending
  * two quota claims for the identical keyword. Retain successful photos briefly.
  */
-function sourcePhotos(subject:string,signal?:AbortSignal):Promise<HudHudImage[]>{
+function sourcePhotos(subject:string,signal?:AbortSignal,retryMissing=false):Promise<HudHudImage[]>{
  if(signal?.aborted)return Promise.resolve([]);
  const key=visualVersion+":"+subject.toLowerCase().trim();
  const cached=cache.get(key);
@@ -74,14 +74,14 @@ function sourcePhotos(subject:string,signal?:AbortSignal):Promise<HudHudImage[]>
    if(signal?.aborted||issued!==generation)return [];
    if(revision&&cached.revision===revision)return cached.images;
    if(cache.get(key)===cached)cache.delete(key);
-   return sourcePhotos(subject,signal);
+   return sourcePhotos(subject,signal,retryMissing);
   });
  }
  const running=inflight.get(key);
  if(running&&!running.controller.signal.aborted)return subscribe(running,signal);
  const controller=new AbortController();
  const timeout=window.setTimeout(()=>controller.abort(),20000);
- const promise=fetch("/api/web-search/images?q="+encodeURIComponent(subject),{
+ const fetchVerified=()=>fetch("/api/web-search/images?q="+encodeURIComponent(subject),{
   cache:"no-store",signal:controller.signal
  }).then(async response=>{
   if(!response.ok)throw new Error("HudHud image provider returned "+response.status);
@@ -96,6 +96,15 @@ function sourcePhotos(subject:string,signal?:AbortSignal):Promise<HudHudImage[]>
    if(cache.size>42)cache.delete(cache.keys().next().value!);
   }
   return images;
+ });
+ // One recovery attempt on an empty successful primary lookup. The shared
+ // in-flight request deduplicates recovery across Home/Storyboard. Never
+ // retry an HTTP quota, billing, access or other provider error.
+ const promise=fetchVerified().then(async images=>{
+  if(images.length||!retryMissing||controller.signal.aborted)return images;
+  await new Promise<void>(resolve=>window.setTimeout(resolve,650));
+  if(controller.signal.aborted)return [];
+  return fetchVerified();
  }).finally(()=>{
   clearTimeout(timeout);
   if(inflight.get(key)?.controller===controller)inflight.delete(key);
@@ -206,7 +215,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
     if(index>=subjects.length)return;
     const subject=subjects[index];
     try{
-     const found=await sourcePhotos(subject,controller.signal);
+     const found=await sourcePhotos(subject,controller.signal,index===0);
      if(!active)return;
      let images=found.slice(0,imageLimit);
      // Later beats still require source-caption evidence for that keyword.
