@@ -1,4 +1,8 @@
 "use client";
+import {HOME_ENTRY_WELCOME,listenForHomeEntryNarration} from "./hudhud-entry";
+import {hudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
+import {useHudHudInPlaceReply} from "./useHudHudInPlaceReply";
+import {pausedSlideFollowup,answerInPlace,registerHudHudInPlaceAnswer,interruptSelectedShopNarration} from "../lib/hudhud-in-place-answer";
 import {createHomeConversation,homeAskPayload} from "../lib/hudhud-home-conversation";
 import {hudHudShoppingIntent} from "../lib/hudhud-shopping-intent";
 import type {HudHudShopVoice} from "../lib/hudhud-shop-presentation";
@@ -115,12 +119,15 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
  },[]);
  const welcomeInterrupted=useRef(false);
  const greeted=useRef(false);
- const greeting=arrivalScript(arrival.stage,"Hello! As-salamu alaykum.",welcomeDemo);
+ const [entryGreeting,setEntryGreeting]=useState("");
+ const entryStarted=useRef(false);
+ const greeting=entryGreeting||arrivalScript(arrival.stage,"Hello! As-salamu alaykum.",welcomeDemo);
  const cancelVoiceAck=()=>{
   if(voiceAckTimer.current!==null)window.clearTimeout(voiceAckTimer.current);
   voiceAckTimer.current=null;
  };
  const stop=()=>{
+  inPlace.cancel();
   shopSpeech.current="";
   setWelcomeActive(false);
   cancelVoiceAck();voiceYielding.current=false;
@@ -130,24 +137,28 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   player.current?.stop();setPaused(false);setSpeaking(false);
   setStoryboard(previous=>previous?{...previous,playing:false,activeChar:-1}:previous);
  };
- const welcome=()=>{
-  if(userSpeaking.current||welcomeInterrupted.current||greeted.current||activeQuestion||line||document.hidden||!greeting||!arrival.offer||(!voiceOn&&!onSpeakerToggle))return;
-  try{if(sessionStorage.getItem("1muslim:guest-welcome")){greeted.current=true;return}}catch{}
+ const welcome=(entry=false,gesture=true)=>{
+  if(entry&&gesture)player.current?.prime();
+  if(entry&&entryStarted.current)return;
+  if(userSpeaking.current||welcomeInterrupted.current||(!entry&&greeted.current)||activeQuestion||line||document.hidden||(!entry&&(!greeting||!arrival.offer))||(!entry&&!voiceOn&&!onSpeakerToggle)||entry&&!hudHudVoiceEnabled())return;
+  if(!entry){try{if(sessionStorage.getItem("1muslim:guest-welcome")){greeted.current=true;return}}catch{}}
+  const narration=entry?HOME_ENTRY_WELCOME:greeting;
+  if(entry){entryStarted.current=true;setEntryGreeting(narration)}
   greeted.current=true;
   const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
-  voice.prime();
-  if(!voiceOn)onSpeakerToggle?.();
+  if(gesture)voice.prime();
+  if(!entry&&!voiceOn)onSpeakerToggle?.();
   setWelcomeActive(true);setWelcomeChars(0);
   const turn=epoch.current;
-  void voice.play(greeting,()=>{
+  void voice.play(narration,()=>{
    if(epoch.current!==turn)return;
    try{sessionStorage.setItem("1muslim:guest-welcome","1")}catch{}
   },{onProgress:(elapsed,duration)=>{
-   if(turn===epoch.current)setWelcomeChars(approximateStoryWordChar(greeting,elapsed,duration));
+   if(turn===epoch.current)setWelcomeChars(approximateStoryWordChar(narration,elapsed,duration));
   },onBoundary:index=>{if(turn===epoch.current)setWelcomeChars(index)}}).then(played=>{
    if(turn!==epoch.current)return;
    setWelcomeActive(false);
-   if(!played)greeted.current=false;
+   if(!played){greeted.current=false;if(entry)entryStarted.current=false;}
   });
  };
  const resetGuestPresentation=()=>{
@@ -159,6 +170,8 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   wasQuranOpen.current=false;
  };
  const unpause=()=>pauseRef.current?new Promise<void>(resolve=>{resumeGate.current=resolve}):Promise.resolve();
+ const entryWelcome=useRef(welcome);entryWelcome.current=welcome;
+ useEffect(()=>listenForHomeEntryNarration(gesture=>entryWelcome.current(true,gesture)),[]);
  const play=async(answer:HudHudLine,startAt=0,enableFromGesture=false)=>{
   stop();
   const run=epoch.current;
@@ -230,10 +243,23 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
    void voice.play(reply,()=>{if(run===epoch.current)setSpeaking(true)}).then(finish,finish);
   }
  };
+ const inPlace=useHudHudInPlaceReply({enabled:voiceOn,
+  voice:()=>readerPlayer.current??=createHudHudAiVoicePlayer(),setText:setVisualConfirmation,setChar:setVisualConfirmationChar});
+ const answerCurrent=(text:string)=>{
+  if(quranActive)return false;
+  const narration=lastLine.current?buildHudHudStoryboard(lastLine.current)[storyboard?.sceneIndex||0]?.narration||"":"";
+  const request=pausedSlideFollowup(text,pauseRef.current,narration);
+  const answer=request?null:answerInPlace(text,{paused:pauseRef.current,narration});
+  if(!answer&&!request)return false;
+  interruptSelectedShopNarration();
+  inPlace.reply({answer:answer||undefined,request:request||undefined});onVoiceQuestion?.("");return true;
+ };
+ useEffect(()=>registerHudHudInPlaceAnswer(answerCurrent));
  const dictation=useHudHudGuestVoiceCaption({
   spokenText:welcomeActive?greeting:voiceAckWord||visualConfirmation||(speaking?shopSpeech.current||line?.content:"")||"",
   isConversation:words=>conversation.classify(words).settle,
   onInterim:words=>{
+   inPlace.cancel(); // Already filtered against actual output by the existing recognizer.
    welcomeInterrupted.current=true;
    if(welcomeActive)stop();
    if(activeVoice?.topic)onVoiceQuestion?.("");
@@ -262,6 +288,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   },
   onLanguageCommand:languageReply,
   onVisualPrompt:prompt=>{
+   inPlace.cancel();
    setVisualConfirmation(prompt);
    setVisualConfirmationChar(prompt?0:-1);
    if(!prompt)return;
@@ -284,6 +311,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
    onVoiceQuestion?.("");return true;
   },
   onQuestion:(text,kind,topic)=>{
+   if(answerCurrent(text))return;
    if(!conversation.acceptVoice(text))return;
    if(conversation.classify(text).reset){resetGuestPresentation();return}
    if(nasaCommand(text)&&fusionPort.current?.(text))return;
@@ -322,7 +350,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
  useEffect(()=>{
   if(!welcomeActive)return;
   const interrupt=(event:Event)=>{
-   if(event.target instanceof Element&&event.target.closest(".hhWelcomeDemo button"))return;
+   if(event.target instanceof Element&&event.target.closest(".hhWelcomeDemo button,.hhEntryOverlay"))return;
    welcomeInterrupted.current=true;stop();
   };
   document.addEventListener("pointerdown",interrupt,true);
@@ -352,6 +380,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
  };
  useEffect(()=>{clearVoiceRequest();setEndedRequestId(null)},[requestId]);
  const toggle=()=>{
+  inPlace.cancel();
   if(!storyboard)return;
   if(pauseRef.current){
    pauseRef.current=false;setPaused(false);
@@ -537,7 +566,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
  };
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
   <SearchHudHudCardStack line={line} freeLimitReached={freeLimitReached} privateConversation={isPersonalChat} question={!isPersonalChat&&(line||thinking||error)?visualQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
-    speechHistory={conversation.review} shopSubject={shopSubject} onShopNarrate={narrateShop} readerSession={"guest-"+requestId+"-"+(activeVoice?.id??0)}
+    speechHistory={conversation.review} shopSubject={shopSubject} onShopNarrate={narrateShop} onShopInteraction={inPlace.cancel} readerSession={"guest-"+requestId+"-"+(activeVoice?.id??0)}
     readerVoice={()=>readerPlayer.current??=createHudHudAiVoicePlayer()}
     settledVoice={!isPersonalChat&&activeVoice?.kind==="search"&&activeQuestion?activeVoice.text:""}
     actionQuery={isPersonalChat?"":visualQuestion} rawSpeech={dictation.caption.visible?dictation.rawTranscript.current:""}

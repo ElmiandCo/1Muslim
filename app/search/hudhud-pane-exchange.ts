@@ -1,6 +1,8 @@
 import type {Pane} from "./hudhud-pane-camera";
 
 export const exchangeDuration=1280;
+export const exchangeReturnDuration=exchangeDuration+1000;
+export const exchangeReturnDelay=5000;
 export const liftScale=.92;
 export type HeldPane={surface:HTMLElement;rect:DOMRect};
 
@@ -70,7 +72,7 @@ export function mountPaneExchange(host:HTMLElement,primary:HTMLElement,secondary
   for(const layer of layers.splice(0))delete layer.dataset.paneDepth;
   delete host.dataset.exchanging;
  }
- function move(next:Pane,held?:HeldPane){
+ function move(next:Pane,held?:HeldPane,duration=exchangeDuration){
   if(host.dataset.mediaPane===next||host.dataset.exchanging||host.querySelector("[data-media-dragging=true]"))return false;
   const front=held?.surface??primary;
   const groups=[primary,secondary].map(surface=>({
@@ -94,7 +96,7 @@ export function mountPaneExchange(host:HTMLElement,primary:HTMLElement,secondary
     for(const item of items){
      item.dataset.paneDepth=(lifted?"front":"back")+(item===surface?"":"-overlay");
      layers.push(item);
-     animations.push(item.animate(item===surface?frames:overlay,{duration:exchangeDuration,fill:"both"}));
+     animations.push(item.animate(item===surface?frames:overlay,{duration,fill:"both"}));
     }
    });
    animations[0].onfinish=animations[0].oncancel=finish;

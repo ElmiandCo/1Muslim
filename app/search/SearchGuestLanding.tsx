@@ -1,5 +1,6 @@
 "use client";
 import HudHudHomeTheme from "./HudHudHomeTheme";
+import {tryHudHudInPlaceAnswer} from "../lib/hudhud-in-place-answer";
 import {interfaceAction} from "../lib/hudhud-interface";
 
 import {paneRequest} from "../lib/hudhud-pane-request";
@@ -98,6 +99,7 @@ export default function SearchGuestLanding({
  },[]);
  const submit=(event:FormEvent<HTMLFormElement>)=>{
   event.preventDefault();
+  if(tryHudHudInPlaceAnswer(value)){onValueChange("");return}
   submittedScene.current=captureHomeReference(value);
   if((nasaCommand(value)||interfaceAction(value))&&localCommands.current?.(value)){onValueChange("");submittedScene.current=null;return}
   if(value.trim())micStop.current?.();

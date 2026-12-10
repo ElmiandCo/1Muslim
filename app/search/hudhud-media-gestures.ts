@@ -21,12 +21,27 @@ export const quarterTurn = (degrees:number) => Math.round(degrees/90)*90;
 // Use the shortest angular delta when a finger crosses the -180°/+180° seam.
 export const turnDelta = (from:number,to:number) => (to-from+540)%360-180;
 
-export function mediaFit(width:number, height:number, angle:number, zoom:number, offset:Point){
+// Project the screen pointer onto the range's local horizontal axis. The
+// center stays valid after rotation; its axis-aligned bounding-box width does not.
+export function mediaSeekRatio(pointer:Point,center:Point,width:number,angle:number,scale=1){
+ const radians=angle*Math.PI/180;
+ const along=(pointer.x-center.x)*Math.cos(radians)+(pointer.y-center.y)*Math.sin(radians);
+ return clamp(.5+along/Math.max(1,width*scale),0,1);
+}
+
+export function mediaFit(width:number, height:number, angle:number, zoom:number, offset:Point,cover=true){
  const radians = angle*Math.PI/180;
  const c = Math.abs(Math.cos(radians)), s = Math.abs(Math.sin(radians));
  const w = width*c+height*s, h = height*c+width*s;
- const fit = w && h ? Math.min(width/w,height/h) : 1;
+ const fit = width>0&&height>0 ? cover?Math.max(w/width,h/height):Math.min(width/w,height/h) : 1;
  const scale = fit*zoom;
+ if(cover){
+  const cos=Math.cos(radians),sin=Math.sin(radians);
+  const limitU=Math.max(0,(width*scale-w)/2),limitV=Math.max(0,(height*scale-h)/2);
+  const u=clamp(cos*offset.x+sin*offset.y,-limitU,limitU);
+  const v=clamp(-sin*offset.x+cos*offset.y,-limitV,limitV);
+  return {scale,x:cos*u-sin*v,y:sin*u+cos*v};
+ }
  const maxX = Math.max(0,(w*scale-width)/2), maxY = Math.max(0,(h*scale-height)/2);
  return {scale,x:clamp(offset.x,-maxX,maxX),y:clamp(offset.y,-maxY,maxY)};
 }
@@ -69,13 +84,19 @@ export function mountMediaGestures({host,surface,onTransfer,onActivity,onTap}:Op
 
  function render(){
   const visual=surface.querySelector<HTMLElement>(".hudStoryVideoMount");
-  const frame=mediaFit(visual?.clientWidth||surface.clientWidth,visual?.clientHeight||surface.clientHeight,angle,zoom,offset);
+  const frame=mediaFit(visual?.clientWidth||surface.clientWidth,visual?.clientHeight||surface.clientHeight,angle,zoom,offset,!surface.classList.contains("shcRestoredCommandDock"));
   offset={x:frame.x,y:frame.y};
   surface.style.setProperty("--hh-media-x",frame.x+"px");
   surface.style.setProperty("--hh-media-y",frame.y+"px");
   surface.style.setProperty("--hh-media-angle",angle+"deg");
   surface.style.setProperty("--hh-media-scale",String(frame.scale));
   surface.dataset.mediaZoomed=String(zoom>1);
+  if(!surface.classList.contains("shcRestoredCommandDock")){
+   const turned=Math.abs(quarterTurn(angle)%180)===90;
+   host.style.setProperty("--hh-controls-angle",angle+"deg");
+   host.style.setProperty("--hh-controls-width",(turned?surface.clientHeight:surface.clientWidth)+"px");
+   host.style.setProperty("--hh-controls-height",(turned?surface.clientWidth:surface.clientHeight)+"px");
+  }
   if(surface.classList.contains("shcRestoredCommandDock")){
    host.style.setProperty("--hh-speech-angle",angle+"deg");
    host.style.setProperty("--hh-speech-scale",String(frame.scale));
@@ -274,6 +295,9 @@ export function mountMediaGestures({host,surface,onTransfer,onActivity,onTap}:Op
    if(surface.classList.contains("shcRestoredCommandDock")){
     host.style.removeProperty("--hh-speech-angle");
     host.style.removeProperty("--hh-speech-scale");
+   }
+   if(!surface.classList.contains("shcRestoredCommandDock")){
+    for(const name of ["angle","width","height"])host.style.removeProperty("--hh-controls-"+name);
    }
    controller.abort();
    observer.disconnect();

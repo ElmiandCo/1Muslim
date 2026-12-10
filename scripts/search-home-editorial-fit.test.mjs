@@ -65,7 +65,7 @@ test("signed-out landing shares signed-in Home geometry instead of the large res
  const guest=read("app/search/SearchGuestLanding.tsx");
  const member=read("app/search/SearchMemberHome.tsx");
  const styles=read("app/search/search-guest-member-parity.css");
- assert.match(page,/if\(account==="guest"&&!showAuth&&homeMode\)return <SearchGuestLanding/);
+ assert.match(page,/if\(account==="guest"&&!showAuth&&homeMode\)return <HomeIntroBoundary[\s\S]*?<SearchGuestLanding/);
  assert.match(page,/onSignIn=\{\(\)=>openAuth\("signin"\)\}/);
  assert.match(page,/onJoin=\{\(\)=>openAuth\("signup"\)\}/);
  assert.match(guest,/smhPage dsPage dsHomeMode smhEditorialFit smhGuestMemberParity/);
@@ -129,7 +129,7 @@ test("guest Home has one Search pill high at the top and a larger idle photo, ne
  const guest=read("app/search/SearchGuestLanding.tsx");
  const css=read("app/search/search-guest-member-parity.css");
  assert.match(page,/const homeMode=!\(fullResultsOpen&&Boolean\(submitted\.trim\(\)\)\)/);
- assert.match(page,/if\(account==="guest"&&!showAuth&&homeMode\)return <SearchGuestLanding/);
+ assert.match(page,/if\(account==="guest"&&!showAuth&&homeMode\)return <HomeIntroBoundary[\s\S]*?<SearchGuestLanding/);
  assert.equal((guest.match(/<form /g)||[]).length,1,"only one guest search form");
  assert.doesNotMatch(guest,/dsHeaderRow|dsCategoryBar|dsHomeBrand|dsSearchSubmit/);
  assert.match(css,/\.smhGuestIdentity\{\s*height:0;min-height:0/);

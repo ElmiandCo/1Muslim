@@ -1,5 +1,6 @@
 "use client";
-import {useId,useRef,useState} from "react";
+import {useEffect,useId,useRef,useState} from "react";
+import {showHudHudProduct} from "../lib/hudhud-in-place-answer";
 import {DecodedPublicPhoto} from "../components/DecodedPublicPhoto";
 import {shopMerchantHome,shopProductDetails,shopProductOpinion,type HudHudShopVoice} from "../lib/hudhud-shop-presentation";
 import {useHudHudShopResults} from "./useHudHudShopResults";
@@ -22,8 +23,8 @@ function ProductPhoto({src,title,hero=false}:{src:string|null;title:string;hero?
  </span>;
 }
 
-export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate,userInputActive=false}:{
- subject:string;onClose:()=>void;speakerOn?:boolean;onNarrate?:HudHudShopVoice;userInputActive?:boolean;
+export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate,onInteraction,userInputActive=false}:{
+ subject:string;onClose:()=>void;speakerOn?:boolean;onNarrate?:HudHudShopVoice;onInteraction?:()=>void;userInputActive?:boolean;
 }){
  const {products,status}=useHudHudShopResults("shop for "+subject,true);
  const [selected,setSelected]=useState("");
@@ -32,6 +33,12 @@ export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate
  const scroll=useRef<HTMLDivElement|null>(null);
  const product=products.find(p=>p.productUrl===selected)||products[0];
  const voice=useHudHudShopNarration(product,speakerOn,onNarrate,userInputActive);
+ const contextOwner=useRef({});
+ useEffect(()=>{
+  const owner=contextOwner.current;showHudHudProduct(owner,product||null,voice.cancel);
+  return()=>showHudHudProduct(owner,null);
+ },[product,voice.cancel]);
+ const hear=(gesture=false)=>{onInteraction?.();voice.hear(gesture)};
  const details=product?shopProductDetails(product):[];
  const toggleSimilar=()=>{
   setShowSimilar(value=>!value);
@@ -53,7 +60,7 @@ export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate
     "Store search is unavailable. Please try again later.":"No verified listings found. Try another item or color."}</p></div>:
     <>
      <div className="shcShopBody" key={product.productUrl}>
-      <button className="shcShopImageArea" type="button" onClick={()=>voice.hear()}
+      <button className="shcShopImageArea" type="button" onClick={()=>hear()}
        aria-label={"Hear HudHud about "+product.title}>
        <ProductPhoto src={product.imageUrl} title={product.title} hero/>
        <span className="shcShopImageHint"><Icon kind="sound"/>HudHud’s take</span>
@@ -81,7 +88,8 @@ export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate
        {products.map(item=><button className="shcShopOther" key={item.productUrl} type="button"
         aria-label={"Select "+item.title+" from "+item.merchant} aria-pressed={item.productUrl===product.productUrl}
         onClick={event=>{
-         if(item.productUrl===product.productUrl){voice.hear();return}
+         if(item.productUrl===product.productUrl){hear();return}
+         onInteraction?.();voice.cancel();
          setSelected(item.productUrl);
          if(event.detail>0)scroll.current?.scrollTo({top:0,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
         }}>
@@ -97,7 +105,7 @@ export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate
      </div>
      <div className="shcShopFooter">
       <small title={new Date(product.checkedAt).toLocaleString()}>From the store’s listing</small>
-      <button type="button" className="shcShopHear" onClick={()=>voice.hear(true)} aria-label="Tap here to hear HudHud">
+      <button type="button" className="shcShopHear" onClick={()=>hear(true)} aria-label="Tap here to hear HudHud">
        <Icon kind="sound"/>{voice.state==="preparing"?"Preparing HudHud…":voice.state==="speaking"?"HudHud is speaking…":voice.state==="played"?"Hear again":"Tap here to hear HudHud"}
       </button>
      </div>
