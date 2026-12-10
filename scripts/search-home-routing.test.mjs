@@ -754,3 +754,28 @@ test("Explicit scholarly transliterations resolve exact Home Quran references",a
   assert.equal(hudHudCitedVerseKey(phrase),null,phrase);
  }
 });
+
+test("Single-verse routing never truncates a malformed or multi-verse numeric reference",async()=>{
+ const {hudHudRequestedVerseKey,hudHudCitedVerseKey}=await import("../app/lib/hudhud-quran-request.ts");
+ for(const [phrase,expected] of [
+  ["Explain Qur'an 25:1, please.","25:1"],
+  ["Quran 2:255 is beautiful.","2:255"],
+  ["Surah 25 verse 1.","25:1"],
+  ["Surah Nahl verse 16 please.","16:16"],
+  ["Ayah 16 of Surah 16","16:16"],
+  ["سورة النحل آية ١٦؟","16:16"],
+  ["القرآن ٢٥:١؟","25:1"]
+ ]){
+  assert.equal(hudHudRequestedVerseKey(phrase),expected,phrase);
+  assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
+ }
+ for(const phrase of [
+  "Quran 25:1-2","Quran 25:1–2","Quran 25:1 through 2","Quran 25:1, 2",
+  "Quran 25:1.5","Quran 25:1:02","Quran 25:1abc","Quran 25:1/2",
+  "Surah 25 verse 1-2","Surah 25 verse 1.5","Surah Nahl verse 16 to 17",
+  "Surah Nahl verse 16.5","القرآن ٢٥:١–٢","سورة النحل آية ١٦ إلى ١٧"
+ ]){
+  assert.equal(hudHudRequestedVerseKey(phrase),null,phrase);
+  assert.equal(hudHudCitedVerseKey(phrase),null,phrase);
+ }
+});

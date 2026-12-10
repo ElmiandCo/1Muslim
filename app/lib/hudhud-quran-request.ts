@@ -10,16 +10,22 @@ const normalizeVerseReference=(text:string)=>text.toLowerCase()
  // Normalize scholarly Latin transliteration without changing Arabic letters or punctuation used for ranges.
  .replace(/[a-z\u00C0-\u024F\u1E00-\u1EFF][\u0300-\u036F]*/g,letter=>letter.normalize("NFD").replace(/[\u0300-\u036F]/g,""))
  .replace(/[’‘ʿʾ]/g,"'").replace(/[\u2010\u2011]/g,"-").replace(/[أإآٱ]/g,"ا").replace(/[\u0640\u064B-\u065F\u0670]/g,"").replace(/\s+/g," ").trim();
+// A single-verse reader must not silently truncate a range, decimal, timestamp or attached identifier.
+const singleVerseBoundary=(q:string,match:RegExpExecArray):boolean=>{
+ const tail=q.slice(match.index+match[0].length);
+ return !/^[a-z0-9\u0621-\u063a\u0641-\u064a]/.test(tail)&&
+  !/^\s*(?:[-\u2012-\u2015\u2212:./,،]\s*\d|(?:to|through|and|or|الى|الي|و|او|ثم)\s*\d)/.test(tail);
+};
 // Return chapter/verse captures in that order for both spoken word orders.
 // Explicit Arabic letters avoid Unicode property escapes on the ES2017 target.
 const numericVerseRequest=(q:string):[string,string]|null=>{
  const forward=/(?:^|\D)(\d{1,3})\s*:\s*(\d{1,3})(?!\d)/.exec(q)||
   /\b(?:surah?|sura|chapter)\s*(\d{1,3})\s*[,.:;-]?\s*(?:verse|ayah|ayat)\s*(\d{1,3})\b/.exec(q)||
   /(?:^|[^A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])(?:سورة|سوره)\s*(?:رقم\s*)?(\d{1,3})\s*[,،.:؛;-]?\s*(?:ال)?(?:اية|ايه|ايات)\s*(?:رقم\s*)?(\d{1,3})(?![A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])/.exec(q);
- if(forward)return [forward[1],forward[2]];
+ if(forward)return singleVerseBoundary(q,forward)?[forward[1],forward[2]]:null;
  const backward=/\b(?:verse|ayah|ayat)\s*(\d{1,3})\s+(?:of|in|from)\s+(?:the\s+)?(?:surah?|sura|chapter)\s*(\d{1,3})\b/.exec(q)||
   /(?:^|[^A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])(?:ال)?(?:اية|ايه|ايات)\s*(?:رقم\s*)?(\d{1,3})\s+(?:من|في)\s+(?:سورة|سوره)\s*(?:رقم\s*)?(\d{1,3})(?![A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])/.exec(q);
- return backward?[backward[2],backward[1]]:null;
+ return backward&&singleVerseBoundary(q,backward)?[backward[2],backward[1]]:null;
 };
 const arabicVerseContext=(q:string)=>/(?:^|[^A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])(?:القران|قران|سورة|سوره|(?:ال)?(?:اية|ايه|ايات))(?=$|[^A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])/.test(q);
 
@@ -56,7 +62,7 @@ const arabicNamedSurahKey=(name:string,verse:string):string|null=>{
 };
 function arabicNamedVerseRequest(q:string):string|null{
  const forward=/(?:^|[^A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])(?:سورة|سوره)\s+([\u0621-\u063a\u0641-\u064a ]{1,45}?)(?:\s+|\s*[,،.:؛;-]\s*)(?:ال)?(?:اية|ايه|ايات)\s*(?:رقم\s*)?(\d{1,3})(?![A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])/.exec(q);
- if(forward)return arabicNamedSurahKey(forward[1],forward[2]);
+ if(forward)return singleVerseBoundary(q,forward)?arabicNamedSurahKey(forward[1],forward[2]):null;
  const backward=/(?:^|[^A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])(?:ال)?(?:اية|ايه|ايات)\s*(?:رقم\s*)?(\d{1,3})\s+(?:من|في)\s+(?:سورة|سوره)\s+([\u0621-\u063a\u0641-\u064a ]{1,45}?)(?=\s*(?:[.!?؟,،؛;:]|$))/.exec(q);
  if(backward)return arabicNamedSurahKey(backward[2],backward[1]);
  // A named surah followed by one terminal number (optionally after a colon) is explicit shorthand.
@@ -71,7 +77,7 @@ function namedVerseRequest(q:string):string|null{
  const arabic=arabicNamedVerseRequest(q);
  if(arabic)return arabic;
  const forward=/\b(?:surah?|sura|chapter)\s+([a-z][a-z' -]{0,45}?)(?:\s*[,.:;-]\s*|\s+)(?:verse|ayah|ayat)\s+(\d{1,3})\b/.exec(q);
- if(forward)return namedSurahKey(forward[1],forward[2]);
+ if(forward)return singleVerseBoundary(q,forward)?namedSurahKey(forward[1],forward[2]):null;
  const backward=/\b(?:verse|ayah|ayat)\s+(\d{1,3})\s+(?:of|in|from)\s+(?:the\s+)?(?:surah?|sura|chapter)\s+([a-z][a-z' -]{0,45}?)(?=(?:\s+please)?\s*(?:[.!?,;:]|$))/.exec(q);
  if(backward)return namedSurahKey(backward[2],backward[1]);
  // Only explicit named surah shorthand (including title: verse), not a generic chapter or ratio.
