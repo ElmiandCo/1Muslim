@@ -109,7 +109,7 @@ export default function ProfileImmersiveStage({request,prepareVoice,onReply,onEr
     const assistant:HudHudLine={
      role:"assistant",content:ai.reply!.trim(),
      presentation:ai.presentation,verses:ai.verses,
-     images:isPersonalChat?[]:ai.images,matches:isPersonalChat?[]:ai.matches
+     images:isPersonalChat?[]:ai.images,matches:isPersonalChat?ai.matches?.filter(match=>match.kind==="Web source"):ai.matches
     };
     const next=[...historyRef.current,{role:"user",content:voiceMessage} as HudHudLine,assistant].slice(-36);
     historyRef.current=next;
