@@ -35,6 +35,7 @@ const cases=[
  {name:"phone-member-webkit",engine:"webkit",width:390,height:844,member:true,mobile:true,reduce:false},
  {name:"landscape-guest-webkit",engine:"webkit",width:844,height:390,member:false,mobile:true,reduce:false},
  {name:"desktop-member-reduced",engine:"chromium",width:1440,height:900,member:true,mobile:false,reduce:true},
+ {name:"phone-failed-image",engine:"webkit",width:390,height:844,member:false,mobile:true,reduce:false,broken:true},
 ];
 const selected=process.env.HUDHUD_SMOKE_CASE;
 const report=[];
@@ -58,6 +59,7 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
   const json=data=>route.fulfill({json:data,headers:{"access-control-allow-origin":origin,
    "access-control-allow-credentials":"true","access-control-allow-headers":req.headers()["access-control-request-headers"]||"*",
    "access-control-allow-methods":"GET, POST, OPTIONS"}});
+  if(config.broken&&req.url()===fixture.products[0].imageUrl)return route.abort();
   if(images.has(req.url()))return route.fulfill(images.get(req.url()));
   if(target.host==="example.supabase.co"){
    if(req.method()==="OPTIONS")return json({});
@@ -82,10 +84,11 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
   await input.evaluate(element=>element.form.requestSubmit());
   const hero=page.locator(".shcShopHero");
   await hero.locator("h2").waitFor();
-  await page.waitForFunction(()=>{
-   const photo=document.querySelector(".shcShopPhotoHero img");
-   return photo&&photo.complete&&photo.naturalWidth>0&&Number(getComputedStyle(photo).opacity)>.95;
-  });
+  if(config.broken)await hero.locator(".shcShopPhotoHero .shcShopPhotoMissing").waitFor();
+  else await page.waitForFunction(()=>{
+    const photo=document.querySelector(".shcShopPhotoHero img");
+    return photo&&photo.complete&&photo.naturalWidth>0&&Number(getComputedStyle(photo).opacity)>.95;
+   });
   await page.waitForTimeout(config.reduce?50:950);
   assert.match(await hero.locator("h2").innerText(),new RegExp(fixture.products[0].title.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")));
   assert.equal(shopRequests.length,1,"One canonical product request");
@@ -114,11 +117,27 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
   assert.equal(await hero.locator(".shcShopPrice").getAttribute("aria-label"),fixture.products[1].price||"See store price");
   assert.equal(await choices.nth(1).getAttribute("aria-pressed"),"true");
   assert.equal(shopRequests.length,1,"Selection reuses verified listings");
+  await page.waitForFunction(()=>!document.querySelector(".shcShopPriorPhoto"));
+  if(config.broken)assert.equal(await hero.locator(".shcShopPriorPhoto img").count(),0,"Failed initial photo never becomes outgoing content");
+  // Both selections arrive before either asynchronous decode can commit.
+  await choices.evaluateAll(elements=>{elements[0].click();elements[2].click()});
+  await page.waitForFunction(title=>document.querySelector(".shcShopHero h2")?.textContent===title,fixture.products[2].title);
+  assert.equal(await hero.locator(".shcShopPrice").getAttribute("aria-label"),fixture.products[2].price||"See store price");
+  await page.waitForFunction(()=>!document.querySelector(".shcShopPriorPhoto"));
   const expand=hero.getByRole("button",{name:/expand product photo/i});
   if(await expand.count()){
    await expand.click();
    await hero.getByRole("button",{name:/reduce product photo|shrink product photo|restore product photo|close expanded photo/i}).waitFor();
    await hero.getByRole("button",{name:/reduce product photo|shrink product photo|restore product photo|close expanded photo/i}).click();
+  }
+  if(config.reduce)assert.equal(await hero.evaluate(element=>getComputedStyle(element).transitionDuration),"0s");
+  if(config.name==="phone-guest"){
+   const theme=page.locator(".hhHomeTheme");
+   if(!await page.locator(".hhPanes[data-night=true]").count())await theme.click();
+   await page.locator(".hhPanes[data-night=true]").waitFor();
+   assert.equal(await hero.evaluate(element=>getComputedStyle(element).backgroundColor),"rgb(16, 17, 23)");
+   assert.equal(await hero.evaluate(element=>getComputedStyle(element).color),"rgb(240, 241, 250)");
+   if(output)await page.screenshot({path:join(output,"phone-night.png"),fullPage:false});
   }
   await hero.getByRole("button",{name:"Close shopping",exact:true}).click();
   await hero.waitFor({state:"detached"});
