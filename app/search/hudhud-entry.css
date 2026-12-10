@@ -48,3 +48,63 @@
 @media(orientation:landscape) and (max-height:600px){.hhEntryOverlay{padding:14px 24px}.hhEntryBody{grid-template-columns:1fr 1fr;padding:16px 0}.hhEntryArt{min-height:240px}.hhEntryPhoto{min-height:220px}.hhEntryTitle{font-size:33px;margin:12px 0}.hhEntrySpeech{font-size:13px}.hhEntryGo{width:104px;height:104px;flex:none}.hhEntrySound{margin:10px 0}.hhEntryFooter{padding-top:10px}}
 .hhEntryOverlay[data-night=true]{color:#edf2f8}.hhEntryOverlay[data-night=true] .hhEntryHalf{background:#101725}.hhEntryOverlay[data-night=true] .hhEntryRight{background:linear-gradient(135deg,#101725,#1b2840)}.hhEntryOverlay[data-night=true] .hhEntryHeader strong{color:#e0eeee}.hhEntryOverlay[data-night=true] .hhEntryReady,.hhEntryOverlay[data-night=true] .hhEntrySpeech,.hhEntryOverlay[data-night=true] .hhEntryFooter{color:#b3c4d3}.hhEntryOverlay[data-night=true] .hhEntryHeader button{background:#243246;color:#edf2f8;border-color:#506174}.hhEntryOverlay[data-night=true] .hhEntryPay{background:#253248;border-color:#47566b;color:#eff5ff}.hhEntryOverlay[data-night=true] .hhEntryPay span{color:#b9c9db}
 @media(prefers-reduced-motion:reduce){.hhEntryOverlay *{animation:none!important;transition:none!important}.hhEntryPart,.hhEntryHalf{will-change:auto}}
+
+
+/* Welcome 2.0 — visual-only refinement; preserve every existing event handler,
+   photo/verse source, button, narration choice and cinematic exit timeline. */
+.hhEntryOverlay{color:#112a25}
+.hhEntryHalf{background:#fff}
+.hhEntryRight{background:linear-gradient(160deg,#fff 8%,#f6f9f7 65%,#edf5f2)}
+.hhEntryHeader{max-width:1200px;width:100%;margin-inline:auto}
+.hhEntryHeader strong{color:#103b2e;font-weight:800;letter-spacing:-.065em}
+.hhEntryHeader strong span{color:#1b6854}
+.hhEntryHeader button{border-color:#d2ded9;background:#fff;color:#163e32;box-shadow:0 5px 16px #103b2e0a;transition:background .2s,border-color .2s,transform .2s}
+.hhEntryHeader button:hover{background:#f0f9f4;border-color:#84b69c;transform:translateY(-1px)}
+.hhEntryBody{gap:clamp(24px,5vw,76px)}
+.hhEntryReady{width:max-content;max-width:100%;padding:7px 12px;border:1px solid #b9e1c9;border-radius:999px;background:#f4fbf6;color:#1f6445;font-size:11px;letter-spacing:.12em;font-weight:750}
+.hhEntryReady i{background:#1caa66;box-shadow:0 0 0 4px #22a96a20}
+.hhEntryTitle{max-width:720px;margin:22px 0 18px;font-size:clamp(36px,4.7vw,65px);line-height:1.11;letter-spacing:-.048em;font-weight:780;color:#103e30;text-wrap:balance}
+.hhEntryTitle span{color:#a77816}
+.hhEntrySpeech{color:#51645f;max-width:550px;line-height:1.55}
+.hhEntrySound{border:1px solid #e1ebe7;background:#f1f6f4;color:#446057;font-size:12px!important;border-radius:999px;transition:background .2s,transform .2s}
+.hhEntrySound:hover{background:#e6f1eb;transform:translateY(-1px)}
+.hhEntryActions{gap:14px}
+.hhEntryGo{width:132px;height:132px;color:#fff;border:2px solid #18794b;background:linear-gradient(155deg,#218e5b,#075235);box-shadow:0 12px 28px #16734c32,inset 0 1px #ffffff50;transition:box-shadow .2s,filter .2s}
+.hhEntryGo:hover{filter:brightness(1.06);box-shadow:0 16px 32px #16734c45,inset 0 1px #ffffff50}
+.hhEntryGo strong{font-size:20px;font-weight:780}.hhEntryGo small{font-size:11px;color:#e3f7e9}
+.hhEntryOrb{width:35px;height:35px;background:radial-gradient(circle at 30% 20%,#f8f9ff,#a3a6ff 22%,#5753d7 51%,#162f87 74%);border-color:#c3b8fb;box-shadow:inset -3px -3px 6px #7d66df,0 0 18px #a3a0ff70}
+.hhEntryPay{min-height:89px;justify-content:center;padding:18px 21px;border:1px solid #d7c48e;background:#fff;color:#153c30;border-radius:20px;box-shadow:0 8px 26px #1c473312;transition:box-shadow .2s,transform .2s,border-color .2s}
+.hhEntryPay:hover{transform:translateY(-2px);border-color:#b79134;box-shadow:0 12px 30px #1c47331c}
+.hhEntryPay strong{font-size:17px;font-weight:750}.hhEntryPay span{font-size:12px;color:#64716b}
+.hhEntryPhoto{border-radius:28px;box-shadow:0 16px 36px #183e3020}
+.hhEntryPhoto figcaption{background:linear-gradient(transparent,#0a2521d9)}
+.hhEntryVerse{border:1px solid #e5ebe7;border-radius:24px;background:#fffffff5;box-shadow:0 15px 32px #173e2816;color:#253c32}
+.hhEntryVerse>span{color:#32654b;font-weight:750}
+.hhEntryVerse p[lang=ar]{color:#174b34}
+.hhEntryFooter{color:#6b7b74}
+@media(max-width:650px){
+ .hhEntryOverlay{padding:clamp(16px,4vw,25px)}
+ .hhEntryHeader strong{font-size:clamp(25px,7vw,34px)}
+ .hhEntryHeader button{padding:10px 17px}
+ .hhEntryBody{gap:24px;padding:28px 0 15px}
+ .hhEntryTitle{font-size:clamp(29px,7.5vw,40px);letter-spacing:-.043em;line-height:1.16;margin:20px 0 14px}
+ .hhEntrySpeech{font-size:15px;line-height:1.5}
+ .hhEntrySound{margin:15px 0 18px}
+ .hhEntryActions{gap:12px;flex-wrap:nowrap;align-items:center}
+ .hhEntryGo{width:112px;height:112px;flex:0 0 112px}
+ .hhEntryGo strong{font-size:18px}.hhEntryOrb{width:29px;height:29px}
+ .hhEntryPay{min-width:0;flex:1;padding:15px 13px;min-height:84px}
+ .hhEntryPay strong{font-size:15px}.hhEntryPay span{font-size:11px}
+ .hhEntryArt{min-height:245px;padding:0 0 35px}
+ .hhEntryPhoto{min-height:215px;border-radius:24px}
+ .hhEntryPhoto figcaption{padding:42px 15px 28px}
+ .hhEntryVerse{margin:-18px 0 -28px 18%;padding:14px 16px}
+ .hhEntryVerse p[lang=ar]{font-size:23px}
+}
+@media(max-width:350px){.hhEntryTitle{font-size:27px}.hhEntryGo{width:100px;height:100px;flex-basis:100px}.hhEntryPay{padding:12px 9px}.hhEntryPay strong{font-size:14px}}
+@media(orientation:landscape) and (max-height:600px){.hhEntryTitle{font-size:clamp(28px,3.5vw,39px)}.hhEntryBody{padding:14px 0}.hhEntryGo{width:102px;height:102px}}
+.hhEntryOverlay[data-night=true] .hhEntryTitle{color:#eef9f1}
+.hhEntryOverlay[data-night=true] .hhEntryTitle span{color:#f4ce83}
+.hhEntryOverlay[data-night=true] .hhEntryReady{background:#16372d;border-color:#366d4a;color:#cbf4da}
+.hhEntryOverlay[data-night=true] .hhEntrySound{background:#243a38;color:#d1e3dc;border-color:#476054}
+.hhEntryOverlay[data-night=true] .hhEntryVerse{background:#f6faf7;color:#253c32}
