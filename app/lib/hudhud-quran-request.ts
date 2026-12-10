@@ -105,9 +105,12 @@ export function hudHudRequestedVerseKey(input:string):string|null{
  }
  const named=namedVerseRequest(q);
  if(named)return named;
- const first=/(?:\b(?:qur'?an|quran|koran)\s+(?:(?:very|the)\s+)?(?:first|1st)\s+(?:verse|ayah|ayat)\b|\b(?:first|1st)\s+(?:verse|ayah|ayat)\s+(?:of\s+)?(?:the\s+)?(?:holy\s+)?(?:qur'?an|quran|koran)\b)/.test(q);
- if(first)return "1:1";
- if(/\b(?:surah?|sura)\s+(?:al[ -]?)?fatiha(?:h)?\s+(?:(?:verse|ayah|ayat)\s+(?:one|1)|(?:first|1st)\s+(?:verse|ayah|ayat))\b/.test(q))return "1:1";
+ const first=/(?:\b(?:qur'?an|quran|koran)\s+(?:(?:very|the)\s+)?(?:first|1st)\s+(?:verse|ayah|ayat)\b|\b(?:first|1st)\s+(?:verse|ayah|ayat)\s+(?:of\s+)?(?:the\s+)?(?:holy\s+)?(?:qur'?an|quran|koran)\b)/.exec(q);
+ if(first&&singleVerseBoundary(q,first))return "1:1";
+ // Numeric Fatiha references already go through the exact named-reference parser.
+ // The spoken fallback must never rescue a rejected range or malformed citation.
+ const fatihaFirst=/\b(?:surah?|sura)\s+(?:al[ -]?)?fatiha(?:h)?\s+(?:(?:verse|ayah|ayat)\s+one|(?:first|1st)\s+(?:verse|ayah|ayat))\b/.exec(q);
+ if(fatihaFirst&&singleVerseBoundary(q,fatihaFirst))return "1:1";
  return null;
 }
 

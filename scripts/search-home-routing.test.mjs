@@ -779,3 +779,21 @@ test("Single-verse routing never truncates a malformed or multi-verse numeric re
   assert.equal(hudHudCitedVerseKey(phrase),null,phrase);
  }
 });
+
+test("First-verse convenience fallback cannot rescue rejected Quran ranges",async()=>{
+ const {hudHudRequestedVerseKey,hudHudCitedVerseKey}=await import("../app/lib/hudhud-quran-request.ts");
+ for(const phrase of ["Surah Fatiha verse 1","Surah al-Fatihah verse 1 please.","Sūrah al-Fātiḥah verse 1."]){
+  assert.equal(hudHudRequestedVerseKey(phrase),"1:1",phrase);
+  assert.equal(hudHudCitedVerseKey(phrase),"1:1",phrase);
+ }
+ for(const phrase of ["Surah Fatiha verse one","Surah Al-Fatihah first verse","Quran first verse","First verse of the Holy Quran."]){
+  assert.equal(hudHudRequestedVerseKey(phrase),"1:1",phrase);
+ }
+ for(const phrase of ["Surah Fatiha verse 1-7","Surah Al-Fatihah verse 1–2","Surah Fatiha verse 1.5",
+  "Surah Fatiha verse 1/2","Surah Fatiha verse 1 and 2","Sūrah al-Fātiḥah verse 1 through 7",
+  "Surah Fatiha verse one to 7","Surah Fatiha first verse and 2","Quran first verse and 2",
+  "First verse of the Holy Quran through 7"]){
+  assert.equal(hudHudRequestedVerseKey(phrase),null,phrase);
+  assert.equal(hudHudCitedVerseKey(phrase),null,phrase);
+ }
+});
