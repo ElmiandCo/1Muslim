@@ -22,6 +22,7 @@ import {hudHudRevisionIntent,hudHudExplicitStyle,hudHudBackchannelCue} from "../
 import {useHudHudBargeIn} from "../lib/use-hudhud-barge-in";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "../lib/hudhud-voice-preference";
 import {getHudHudTopWebResult} from "../lib/hudhud-top-web";
+import {hudHudLivePlan} from "../../lib/server/hudhud-live-intelligence";
 import {createClient} from "../../utils/supabase/client";
 import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
 import {parseHudHudDirectorDirective} from "../lib/hudhud-director-commands";
@@ -722,7 +723,7 @@ function HudHudPageInner(){
     source:typeof data.source==="string"?data.source:"Verified Qur'an source"};
   }).catch(()=>null):Promise.resolve(null);
   try{
-   const response=await fetch("/api/discover/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:queryContext,message,history})});
+   const response=await fetch("/api/discover/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:queryContext,message,history,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone})});
    const data=await response.json();
    if(typeof data.remaining==="number")setRemaining(data.remaining);
    if(data.unlocked)setUnlocked(true);
@@ -746,7 +747,7 @@ function HudHudPageInner(){
    // Never append irrelevant search links to a verse, photo or greeting.
    const isDirectPresentation=data.presentation?.kind==="verse"||data.presentation?.kind==="image";
    const isGreeting=/^(hi|hello|hey|salaam|salam|thanks|thank you)[!.,? ]*$/i.test(message);
-   if(!isDirectPresentation&&!isGreeting&&message.length>=4){
+   if(!isDirectPresentation&&!isGreeting&&!hudHudLivePlan(message)&&message.length>=4){
     void getHudHudTopWebResult(message).then(webResult=>{
       if(!webResult)return;
       setSessions(old=>old.map(session=>session.id!==conversationId?session:{
