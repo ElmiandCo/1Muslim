@@ -23,3 +23,15 @@ test("verse references and translator attribution stay accessible, never synthes
  assert.match(component,/href=\{href\}/);
  assert.doesNotMatch(component,/innerHTML|dangerouslySetInnerHTML/);
 });
+
+import {hudHudRequestedVerseKey,hudHudCitedVerseKey} from "../app/lib/hudhud-quran-request.ts";
+test("Explicit spoken surah variants route to the exact continuous reader verse",()=>{
+ for(const [input,key] of [["Surah Baqarah verse 255","2:255"],["sura Al-Fatiha ayah 7","1:7"],["verse 10 of sura Kahf","18:10"],["Surah Rahman verse 13","55:13"],["Chapter Ikhlas verse 4","112:4"],["Surah Al-Baqarah verse 255","2:255"],["Surah Baqarah,verse 255","2:255"],["verse 10 of Sura Kahf please","18:10"],["Surah Yaseen ayah 12","36:12"]]){
+  assert.equal(hudHudRequestedVerseKey(input),key,input);
+  assert.equal(hudHudCitedVerseKey(input),key,input);
+ }
+ for(const input of ["Surah Baqarah verse 287","Surah Unknown verse 1","Baqarah","Surah constructor verse 1","Surah Ikhlas verse 5","Surah Baqarah,verse 287","verse 10 of Sura Unknown please"]){
+  assert.equal(hudHudRequestedVerseKey(input),null,input);
+  assert.equal(hudHudCitedVerseKey(input),null,input);
+ }
+});
