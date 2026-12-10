@@ -24,6 +24,8 @@ const privateText=/\b(?:my|our|your|his|her|their)\s+(?:private|personal|address
 export function hudHudLivePlan(message:string,country?:string|null):LivePlan|null{
  const q=message.trim().replace(/[’]/g,"'").replace(/\s+/g," ").replace(/^(?:(?:hey|okay|ok|hud\s?hud|please)[, ]+)+/i,"").replace(/[?!.]+$/,"");
  if(/^(?:what(?:'s| is) (?:the )?(?:(?:current|today's|today is the) )?(?:date|day|month|year|time)(?: is it| is today| today| right now)?|what (?:day|month|year|time|date) is it(?: today| right now)?|(?:tell me|give me) (?:the )?(?:current|today's) (?:date|day|month|year|time)|what day of the week is it|today's date|current (?:date|time)|ما (?:هو )?(?:تاريخ اليوم|اليوم|الوقت|الشهر|السنة)(?: الآن)?)$/i.test(q))return {kind:"clock"};
+ // Explicit media, shopping and first-party navigation retain their existing owners.
+ if(/^(?:(?:can|could|would) you )?(?:show|find|display|give|send|fetch|look for|get) (?:me )?(?:some |a |the )?(?:photos?|images?|pictures?|videos?)\b/i.test(q)||/^(?:photos?|images?|pictures?|videos?) of\b/i.test(q)||/^(?:shop|buy|open|play|go to|take me to)\b/i.test(q)||/\b(?:on|in|inside) (?:1muslim|one muslim|deepwatch|this app)\b/i.test(q))return null;
  // A historical question is not a request to replace history with today’s officeholder.
  if(/^(?:who was|who were|what was|when did)\b/i.test(q)&&!/\b(?:today|yesterday|this week|recently|latest|right now)\b/i.test(q))return null;
  const news=/^(?:news|headlines|breaking news|(?:what(?:'s| is) new(?: on| in| with)? (?:the )?news)|what(?:'s| is) happening(?: in the world)?(?: today| right now)?|(?:what(?:'s| is)|give me|tell me|show me|read me|catch me up on|update me on) (?:the )?(?:latest |today's |current |breaking )?(?:news|headlines)(?:\b.*)?|(?:latest|today's|breaking|world|local|international) (?:news|headlines)(?:\b.*)?|(?:news|headlines) (?:today|this week|about|on|in)\b.*|ما (?:هي )?آخر الأخبار|آخر الأخبار)$/i.test(q);
@@ -36,7 +38,7 @@ export function hudHudLivePlan(message:string,country?:string|null):LivePlan|nul
  const usOffice=/\bwhite house president\b|\bpresident of the (?:united states|u\.?s\.?a?\.?)\b|\b(?:u\.?s\.?a?\.?|united states|american) president\b/i.test(q)||country==="US"&&/^(?:who(?:'s| is) (?:the )?(?:current )?president(?: right now| today)?|(?:the )?current president|(?:the )?president)$/i.test(q);
  if(usOffice)return {kind:"lookup",query:"current president of the United States White House",news:false,usOffice:true};
  if(news){
-  const generic=/^(?:news|headlines|breaking news|(?:latest|today's|world|international) (?:news|headlines)|what(?:'s| is) new(?: on| in| with)? (?:the )?news|what(?:'s| is) happening(?: in the world)?(?: today| right now)?|(?:what(?:'s| is)|give me|tell me|show me) (?:the )?(?:latest |today's |current |breaking )?(?:news|headlines)|ما (?:هي )?آخر الأخبار|آخر الأخبار)$/i.test(q);
+  const generic=/^(?:news|headlines|breaking news|(?:latest|today's|world|international) (?:news|headlines)|what(?:'s| is) new(?: on| in| with)? (?:the )?news(?: today| right now)?|what(?:'s| is) happening(?: in the world)?(?: today| right now)?|(?:what(?:'s| is)|give me|tell me|show me) (?:the )?(?:latest |today's |current |breaking )?(?:news|headlines)|ما (?:هي )?آخر الأخبار|آخر الأخبار)$/i.test(q);
   return {kind:"lookup",query:generic?"top world news today":q,news:true,usOffice:false,
    freshness:/\b(?:this month|last month|past month)\b/i.test(q)?"pm":/\b(?:this week|last week|past week)\b/i.test(q)?"pw":"pd"};
  }
