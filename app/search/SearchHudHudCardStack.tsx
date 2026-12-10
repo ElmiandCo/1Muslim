@@ -1927,8 +1927,8 @@ export default function SearchHudHudCardStack({
   !hudHudConversationNeedsNoWebPhotos(question)&&!previousPresentedUrl&&
   (!imageUrl||!(settledHomePhoto?.line===line&&settledHomePhoto.frameKey===frameKey&&settledHomePhoto.src===imageUrl))?
   hudHudTopicIllustration(question,publicTarget(exactBeat||question)):null;
- const techOrbOnly=techOrbVisible&&!heldColorCue&&!topicArt&&(!hasReply||
-  (!imageUrl&&!pillarCard&&!selectedGallery.length))&&!displayedPreview&&!(ambientImage&&showingIdle);
+ const techOrbOnly=techOrbVisible&&!heldColorCue&&(!hasReply||
+  (!imageUrl&&!pillarCard&&!selectedGallery.length))&&!topicArt&&!displayedPreview&&!(ambientImage&&showingIdle);
  const tiers=(<nav className="shcTierChooser"
     onClick={event=>{
      if(!freeLimitReached||!(event.target instanceof Element))return;

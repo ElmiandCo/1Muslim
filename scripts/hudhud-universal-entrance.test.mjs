@@ -85,6 +85,6 @@ test("local Wi-Fi and related illustrations do not depend on any image provider"
  const stack=read("app/search/SearchHudHudCardStack.tsx");
  assert.match(stack,/const topicArt=dual&&techOrbVisible/);
  assert.match(stack,/!previousPresentedUrl&&/);
- assert.match(stack,/!heldColorCue&&!topicArt/);
+ assert.match(stack,/&&!topicArt&&!displayedPreview/);
  assert.match(stack,/topicArt&&<HudHudTopicIllustration art=\{topicArt\}/);
 });
