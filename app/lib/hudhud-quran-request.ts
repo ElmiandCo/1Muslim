@@ -57,9 +57,9 @@ function arabicNamedVerseRequest(q:string):string|null{
  if(forward)return arabicNamedSurahKey(forward[1],forward[2]);
  const backward=/(?:^|[^A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])(?:ال)?(?:اية|ايه|ايات)\s*(?:رقم\s*)?(\d{1,3})\s+(?:من|في)\s+(?:سورة|سوره)\s+([\u0621-\u063a\u0641-\u064a ]{1,45}?)(?=\s*(?:[.!?؟,،؛;:]|$))/.exec(q);
  if(backward)return arabicNamedSurahKey(backward[2],backward[1]);
- // A named surah followed by one terminal number is an explicit shorthand.
+ // A named surah followed by one terminal number (optionally after a colon) is explicit shorthand.
  // Do not infer from a bare number, range, ratio or ordinary Arabic name.
- const shorthand=/(?:^|[^A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])(?:سورة|سوره)\s+([\u0621-\u063a\u0641-\u064a ]{1,45}?)\s+(\d{1,3})\s*[.!?؟،؛;]*$/.exec(q);
+ const shorthand=/(?:^|[^A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])(?:سورة|سوره)\s+([\u0621-\u063a\u0641-\u064a ]{1,45}?)(?:\s*:\s*|\s+)(\d{1,3})\s*[.!?؟،؛;]*$/.exec(q);
  return shorthand?arabicNamedSurahKey(shorthand[1],shorthand[2]):null;
 }
 
@@ -70,8 +70,8 @@ function namedVerseRequest(q:string):string|null{
  if(forward)return namedSurahKey(forward[1],forward[2]);
  const backward=/\b(?:verse|ayah|ayat)\s+(\d{1,3})\s+(?:of|in|from)\s+(?:the\s+)?(?:surah?|sura|chapter)\s+([a-z][a-z' -]{0,45}?)(?=(?:\s+please)?\s*(?:[.!?,;:]|$))/.exec(q);
  if(backward)return namedSurahKey(backward[2],backward[1]);
- // Only explicit named surah shorthand, not a generic chapter or ratio.
- const shorthand=/\b(?:surah?|sura)\s+([a-z][a-z' -]{0,45}?)\s+(\d{1,3})(?:\s+please)?\s*[.!?,;]*$/.exec(q);
+ // Only explicit named surah shorthand (including title: verse), not a generic chapter or ratio.
+ const shorthand=/\b(?:surah?|sura)\s+([a-z][a-z' -]{0,45}?)(?:\s*:\s*|\s+)(\d{1,3})(?:\s+please)?\s*[.!?,;]*$/.exec(q);
  return shorthand?namedSurahKey(shorthand[1],shorthand[2]):null;
 }
 
