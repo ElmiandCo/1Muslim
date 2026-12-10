@@ -85,15 +85,15 @@
 .hhArrivalBrandMuslim{display:inline-block;animation:hhBrandMuslim 3000ms linear both}
 .hhArrivalBrandLive{display:inline-block;overflow:hidden;font-size:.74em;color:#297d6a;animation:hhBrandLive 3000ms linear both}
 @keyframes hhBrandLifetime{0%,91%{opacity:1}100%{opacity:0}}
-@keyframes hhBrandLetters{0%{clip-path:inset(0 100% 0 0);opacity:1}17%,40%{clip-path:inset(0);opacity:1}57%,100%{clip-path:inset(0);opacity:0}}
-@keyframes hhBrandMuslim{0%,14%{clip-path:inset(0 100% 0 0)}35%,100%{clip-path:inset(0)}}
+@keyframes hhBrandLetters{0%{clip-path:inset(0 100% 0 0);opacity:1;animation-timing-function:steps(3,end)}17%,40%{clip-path:inset(0);opacity:1}57%,100%{clip-path:inset(0);opacity:0}}
+@keyframes hhBrandMuslim{0%,14%{clip-path:inset(0 100% 0 0);animation-timing-function:steps(6,end)}35%,100%{clip-path:inset(0)}}
 @keyframes hhBrandCollapse{0%,40%{width:2.12em}59%,100%{width:.56em}}
 @keyframes hhBrandO{0%,40%{transform:translateX(0)}59%,100%{transform:translateX(.28em)}}
 @keyframes hhBrandN{0%,40%{opacity:1}53%,100%{opacity:0}}
 @keyframes hhBrandE{0%,40%{transform:translateX(0)}59%,100%{transform:translateX(-.9em)}}
 @keyframes hhBrandOne{0%,46%{opacity:0;transform:scale(.7)}59%,100%{opacity:1;transform:scale(1)}}
-@keyframes hhBrandLive{0%,59%{max-width:0;clip-path:inset(0 100% 0 0)}76%,100%{max-width:2.4em;clip-path:inset(0)}}
-@keyframes hhBrandErase{0%,81%{clip-path:inset(0)}100%{clip-path:inset(0 100% 0 0)}}
+@keyframes hhBrandLive{0%,59%{max-width:0;clip-path:inset(0 100% 0 0);animation-timing-function:steps(5,end)}76%,100%{max-width:2.4em;clip-path:inset(0)}}
+@keyframes hhBrandErase{0%,81%{clip-path:inset(0);animation-timing-function:steps(12,end)}100%{clip-path:inset(0 100% 0 0)}}
 .hhPanes[data-night=true]>.hhArrival .hhArrivalBrand{color:#f7f8ff}
 .hhPanes[data-night=true]>.hhArrival .hhArrivalBrandLive{color:#8ce1c9}
 @media(prefers-reduced-motion:reduce){
