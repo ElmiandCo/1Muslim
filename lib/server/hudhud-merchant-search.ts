@@ -12,19 +12,48 @@ const stores={
  "furqaanbookstore.com":"Furqaan Bookstore",
  "darussalamus.com":"Darussalam US",
  "handmadepalestine.com":"Handmade Palestine",
- "www.mybatua.com":"MyBatua"
+ "www.mybatua.com":"MyBatua",
+ "www.mymodefa.com":"Modefa",
+ "www.learningroots.us":"Learning Roots USA",
+ "www.mysalahmat.com":"My Salah Mat"
 } as const;
 type Store=keyof typeof stores;
 const place="www.islamicplace.com";
+const modefa="www.mymodefa.com",learning="www.learningroots.us",salah="www.mysalahmat.com";
 function retailersFor(subject:string):Store[]{
  switch(productCategory(subject)){
   case "hijab":return ["www.hautehijab.com","veiled.com"];
-  case "abaya":case "modest fashion":return ["veiled.com","www.mybatua.com"];
-  case "Islamic book":case "Quran":return ["furqaanbookstore.com","darussalamus.com"];
+  case "abaya":case "modest fashion":return ["veiled.com","www.mybatua.com",modefa];
+  case "Islamic book":return ["furqaanbookstore.com","darussalamus.com",learning];
+  case "Quran":return ["furqaanbookstore.com","darussalamus.com",place];
   case "Jerusalem":case "Palestine":return ["handmadepalestine.com",place];
   case "niqab":return [place,"www.mybatua.com"];
+  case "thobe":return [place,modefa,"www.mybatua.com"];
+  case "kufi":return [place,modefa];
+  case "prayer mat":return [modefa,salah,place];
+  case "Quran stand":case "prayer beads":return [modefa,place,"furqaanbookstore.com"];
+  case "prayer clothing":return [modefa,"www.mybatua.com",place];
+  case "Islamic learning":return [learning,salah,"furqaanbookstore.com"];
+  case "Islamic gift":case "Islamic decor":return [modefa,"handmadepalestine.com",place];
   default:return [place,"furqaanbookstore.com"];
  }
+}
+// Retailers use different names for the same physical category. At most two
+// public, canonical queries per store; no raw speech or personal information.
+function discoveryQueries(subject:string){
+ const category=productCategory(subject);
+ if(category==="Islamic learning"&&/\barabic\b/i.test(subject))
+  return [subject.replace(category,"flashcards"),subject.replace(category,"alphabet")];
+ const aliases:Record<string,string[]>={
+  "prayer mat":["prayer mat","prayer rug"],
+  "Quran stand":["Quran stand","rahle"],
+  "prayer beads":["prayer beads","tasbih"],
+  "prayer clothing":["prayer dress","prayer outfit"],
+  "Islamic learning":["game","activity book"],
+  "Islamic gift":["gift set","gift box"],
+  "Islamic decor":["Islamic decor","Islamic wall art"]
+ };
+ return category&&aliases[category]?aliases[category].map(alias=>subject.replace(category,alias)):[subject];
 }
 export function productLink(value:string,allowed:readonly string[]){
  try{
@@ -57,9 +86,9 @@ async function readPublic(url:string,signal:AbortSignal,max:number){
   return text;
  }catch{return ""}
 }
-async function suggestions(host:Store,subject:string,signal:AbortSignal){
+async function suggestions(host:Store,query:string,subject:string,signal:AbortSignal){
  const endpoint=new URL("https://"+host+"/search/suggest.json");
- endpoint.search=new URLSearchParams({q:subject,"resources[type]":"product","resources[limit]":"8","resources[options][unavailable_products]":"last"}).toString();
+ endpoint.search=new URLSearchParams({q:query,"resources[type]":"product","resources[limit]":"8","resources[options][unavailable_products]":"last"}).toString();
  try{
   const data=JSON.parse(await readPublic(endpoint.href,signal,256_000));
   const matches=data?.resources?.results?.products;
@@ -158,23 +187,30 @@ async function lookup(subject:string){
  const discoverySubject=budget?.subject||subject;
  const source=AbortSignal.timeout(6200),discovery=AbortSignal.timeout(4900);
  const seen=new Set<string>();
+ const perStore=new Map<string,number>();
  const check=async (href:string)=>{
   const link=productLink(href,hosts);
-  if(!link||seen.has(link)||seen.size>=6)return null;
+  if(!link||seen.has(link)||seen.size>=9)return null;
+  const host=new URL(link).hostname,count=perStore.get(host)||0;
+  // Reserve room for each relevant merchant even when a fast discovery
+  // source returns many links from one store. Nine page reads maximum.
+  if(count>=3)return null;
   seen.add(link);
+  perStore.set(host,count+1);
   return productPreview(await readPublic(link,source,1_250_000),link,subject);
  };
  const groups=await Promise.all([
   ...hosts.map(async host=>{
-   const links=await suggestions(host,discoverySubject,discovery);
+   const links=(await Promise.all(discoveryQueries(discoverySubject)
+    .map(query=>suggestions(host,query,discoverySubject,discovery)))).flat();
    // A direct, known listing may still be checked if autocomplete is
    // unavailable. Its current page must pass precisely the same checks.
    if(host==="www.hautehijab.com")links.push("https://www.hautehijab.com/products/premium-jersey-hijab-jet-black",
     "https://www.hautehijab.com/products/everyday-chiffon-hijab-black");
    if(host==="veiled.com"&&productCategory(subject)==="abaya")links.push("https://veiled.com/products/signature-open-abaya-black");
-   return Promise.all([...new Set(links)].slice(0,budget?3:2).map(check));
+   return Promise.all([...new Set(links)].slice(0,3).map(check));
   }),
-  findMerchantLinks(subject,hosts,discovery).then(links=>Promise.all(links.slice(0,6).map(check))).catch(()=>[])
+  findMerchantLinks(subject,hosts,discovery).then(links=>Promise.all(links.slice(0,12).map(check))).catch(()=>[])
  ]);
  const products=groups.flat().filter((p):p is HudHudShopProduct=>!!p);
  const images=products.flatMap(p=>p.imageUrl?[{title:p.title,pageUrl:p.productUrl,imageUrl:p.imageUrl,

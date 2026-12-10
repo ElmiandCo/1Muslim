@@ -6,13 +6,14 @@ import {stripTypeScriptTypes} from "node:module";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {pathToFileURL} from "node:url";
-import {exchangeDuration,exchangeFrames,mountPaneIntro,mountPaneExchange} from "../app/search/hudhud-pane-exchange.ts";
+import {exchangeReturnDuration,exchangeReturnDelay,exchangeDuration,exchangeFrames,mountPaneIntro,mountPaneExchange} from "../app/search/hudhud-pane-exchange.ts";
 
 const rect=(left,top,width=360,height=300)=>({left,top,width,height});
 const first=rect(0,0),last=rect(0,306);
 
 test("lift, slide underneath, and land take at least a second on either axis",()=>{
  assert.ok(exchangeDuration>=1000);
+ assert.equal(exchangeReturnDuration,exchangeDuration+1000);assert.equal(exchangeReturnDelay,5000);
  for(const other of [last,rect(366,0)]){
   const front=exchangeFrames(first,other,true,false);
   const back=exchangeFrames(other,first,false,false);
@@ -84,7 +85,8 @@ test("secondary drops begin at the actual finger position, lock reentry and clea
  assert.ok(primary.animation.cancelled&&secondary.animation.cancelled);
  assert.equal(host.dataset.exchanging,undefined);
  assert.equal(host.dataset.mediaPane,"bottom");
- assert.equal(swap.move("top"),true);
+ assert.equal(swap.move("top",undefined,exchangeReturnDuration),true);
+ assert.equal(primary.animation.options.duration,exchangeReturnDuration);
  primary.animation.onfinish();
  assert.equal(secondary.dataset.paneDepth,undefined);
  motion.matches=true;

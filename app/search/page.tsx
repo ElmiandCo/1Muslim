@@ -8,8 +8,7 @@ import SearchFeatureRails from "./SearchFeatureRails";
 import SearchHudHudCardStack from "./SearchHudHudCardStack";
 import SearchHudHudIdleHint from "./SearchHudHudIdleHint";
 import FridayOwnershipCelebration from "./FridayOwnershipCelebration";
-import HomeHudHudAccessGate from "./HomeHudHudAccessGate";
-import HudHudShutdownScene from "../preview/shutdown/HudHudShutdownScene";
+import HomeIntroBoundary,{suppressHomeIntro} from "./HomeIntroBoundary";
 import {HOME_GALLERY_SEARCH_KEY} from "./search-home-gallery-data";
 import SearchMemberHome from "./SearchMemberHome";
 import SearchGuestHudHudHome from "./SearchGuestHudHudHome";
@@ -103,6 +102,7 @@ export default function SearchHub() {
   useEffect(()=>{
     const params=new URLSearchParams(window.location.search);
     const mode=params.get("auth");
+    if(mode||params.has("q")||params.has("code"))suppressHomeIntro();
     if(["signin","signup","shahada","recover"].includes(mode||""))setAuthMode(mode as SearchAuthMode);
     const next=params.get("next")||"/search";
     if(next.startsWith("/")&&!next.startsWith("//")&&!next.startsWith("/\\")&&!next.includes("://"))setAuthReturn(next);
@@ -143,19 +143,7 @@ export default function SearchHub() {
     const timer=window.setTimeout(()=>setIntroStage("done"),1000);
     return()=>window.clearTimeout(timer);
   },[]);
-  // Search Home and sign-in must be usable on first paint. The full-screen
-  // cinematic scene is only shown when a visitor explicitly requests ?intro=1.
-  // Never re-open it automatically after sign-in, refresh or browser Back.
-  const [entryIntro,setEntryIntro]=useState<"open"|"done">("done");
-  const [entryCelebration,setEntryCelebration]=useState(false);
-  useEffect(()=>{
-    const params=new URLSearchParams(window.location.search);
-    if(params.get("intro")==="1"&&!params.get("auth")&&!params.get("q")){
-      setEntryCelebration(params.get("celebration")==="1");
-      setEntryIntro("open");
-    }
-  },[]);
-  const dismissEntryIntro=()=>setEntryIntro("done");
+  // The welcome is a layered sibling of the already-mounted Home below.
   const [homeIdentity,setHomeIdentity]=useState("");
   const [account,setAccount]=useState<"checking"|"guest"|"member">("checking");
   // Unpaid first-time Home visitors choose Yes or No before interactive
@@ -207,9 +195,8 @@ export default function SearchHub() {
     })().finally(()=>window.clearTimeout(timeout));
     return()=>{active=false;controller.abort();window.clearTimeout(timeout)};
   },[account,authMode]);
-  const chooseHomeAccess=(pay:boolean)=>{
+  const completeHomeWelcome=()=>{
     try{if(accessChoiceKey)sessionStorage.setItem(accessChoiceKey,"answered")}catch{}
-    if(pay){router.push("/membership?plan=security");return}
     setAccessChoice("done");
   };
   useEffect(()=>{
@@ -373,8 +360,7 @@ export default function SearchHub() {
   const showAuth=authMode!==null;
   // Sign-in keeps users on the actual Search Home, not a second Profile page.
   // Full directory results remain available on explicit /search?q= deep links.
-  if(entryIntro==="open"&&!showAuth&&!submitted.trim()&&!query.trim())
-    return <HudHudShutdownScene onExit={dismissEntryIntro} celebration={entryCelebration}/>;
+
   if(account!=="guest"&&!showAuth&&!submitted.trim()&&!query.trim()&&(accessChoice==="checking"||choiceForAccount!==account))
     // Render the Search Home header and field immediately. No interactive
     // microphone, account data or HudHud session mounts ahead of access checks.
@@ -388,13 +374,14 @@ export default function SearchHub() {
         </div>
       </section>
     </main>;
-  if(account==="member"&&!showAuth&&!submitted.trim()&&!query.trim()&&accessChoice==="show")
-    return <HomeHudHudAccessGate onYes={()=>chooseHomeAccess(true)} onNo={()=>chooseHomeAccess(false)}/>;
-  if(account==="member"&&!showAuth&&!fullResultsOpen)return <SearchMemberHome onSignOut={signOut} key={homeIdentity} onOpenResults={term=>commit(term,"push")}/>;
+  const welcomeReveal=completeHomeWelcome;
+  if(account==="member"&&!showAuth&&!fullResultsOpen)return <HomeIntroBoundary onSignUp={()=>openAuth("signup")} onSignIn={()=>openAuth("signin")} onReveal={welcomeReveal}>
+   <SearchMemberHome onSignOut={signOut} key={homeIdentity} onOpenResults={term=>commit(term,"push")}/>
+  </HomeIntroBoundary>;
   // One visual Search Home shell for guests and members. The unauthenticated
   // state uses the same header, story, pricing and compact Explore geometry;
   // only the HudHud/avatar end of the search pill differs.
-  if(account==="guest"&&!showAuth&&homeMode)return <SearchGuestLanding
+  if(account==="guest"&&!showAuth&&homeMode)return <HomeIntroBoundary onSignUp={()=>openAuth("signup")} onSignIn={()=>openAuth("signin")} onReveal={welcomeReveal}><SearchGuestLanding
     value={query} onValueChange={setQuery}
     onSubmit={()=>{
       const text=query.trim();
@@ -408,7 +395,7 @@ export default function SearchHub() {
     onOpenResults={term=>commit(term,"push")}
     onOpenHudHud={()=>void openHudHud()}
     onPhotoQuery={question=>{setQuery(question);setGuestQuestion(old=>({text:question,id:old.id+1}))}}
-   />;
+   /></HomeIntroBoundary>;
   return <main ref={magneticRoot} className={"dsPage "+(homeMode&&!showAuth?" dsGuestEditorialFit":"")+(homeMode?"dsHomeMode dsIntro"+(introStage==="pending"?"Pending":introStage==="playing"?"Playing":"Done"):"dsResultsMode "+(resultsNight?"dsResultsNight":"dsResultsDay"))+(showAuth?" dsInlineAuthOpen":"")+(authLeaving?" dsInlineAuthLeaving":"")}>
     <nav className="dsHomeUtilities" aria-label="Account shortcuts">
       <button type="button" className="dsUtilityButton dsGuestVoice" aria-label={guestVoice?"Mute HudHud voice":"Enable HudHud voice"} title={guestVoice?"HudHud voice on":"HudHud voice off"} aria-pressed={guestVoice} onClick={switchGuestVoice}>

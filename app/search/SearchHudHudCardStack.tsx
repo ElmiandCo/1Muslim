@@ -180,6 +180,7 @@ type Props={
   question?:string;
   shopSubject?:string;
   onShopNarrate?:HudHudShopVoice;
+  onShopInteraction?:()=>void;
   /** Personal chat must never start a public media/web lookup. */
   privateConversation?:boolean;
   editorial?:boolean;
@@ -252,7 +253,7 @@ function sceneIllustration(text:string){
  * The idle Home must never force a default verse or start speech/recording.
  */
 export default function SearchHudHudCardStack({
- line=null,shopSubject="",onShopNarrate,errorMessage="",freeLimitReached=false,voicePending=false,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",visualConfirmation="",visualConfirmationChar=-1,liveSecondWait=false,heardText="",speechHistory=[],actionQuery="",rawSpeech="",playbackPaused=false,
+ line=null,shopSubject="",onShopNarrate,onShopInteraction,errorMessage="",freeLimitReached=false,voicePending=false,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",visualConfirmation="",visualConfirmationChar=-1,liveSecondWait=false,heardText="",speechHistory=[],actionQuery="",rawSpeech="",playbackPaused=false,
  introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,stopWelcome,startWelcome,deferWelcome,settledVoice="",onOrbListen,onMicOff,readerVoice,readerSession="",onPause,acceptContinuation,onPlayFrom,onSelectSlide,onReset,onStopForReset,onColorSelected,onDescribeMedia,onIdlePhotoQuery,fusionPort,onCommandCenterTap,onMessengerSend,onMessengerMicrophone,onSpeakerToggle,speakerOn=true,quranAnalytics=false,quranAnalyticsUserId=null,quranAnalyticsExpanded=false,onQuranAnalyticsExpandedChange
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
@@ -1460,7 +1461,8 @@ export default function SearchHudHudCardStack({
    behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
  };
  // When browser speech is unavailable, keep the full confirmation readable.
- const visualPhrase=visualConfirmationChar>=visualConfirmation.length?visualConfirmation:
+ // -2 is an explicit static in-place answer, never fabricated speech progress.
+ const visualPhrase=visualConfirmationChar===-2||visualConfirmationChar>=visualConfirmation.length?visualConfirmation:
   hudHudTwoWordCaption(visualConfirmation,visualConfirmationChar);
  // Silent listening is still a visually idle state; mic active/ended events
  // must not alternate this Command Center between empty and populated.
@@ -1787,7 +1789,7 @@ export default function SearchHudHudCardStack({
          <Link href={HUDHUD_UNLOCKED_URL} className="shcFreeLimitButton">{HUDHUD_UNLOCKED_CTA}</Link>
          <small>{HUDHUD_UNLOCKED_PRICE} · Subject to fair use and service availability.</small>
        </aside>}
-       {!userOwnsSpeechStage&&(visualConfirmation.trim()?<div className="shcVisualConfirmation" data-messenger-speaker="hudhud" aria-label="HudHud asks whether to search for images">
+       {!userOwnsSpeechStage&&(visualConfirmation.trim()?<div className="shcVisualConfirmation" data-messenger-speaker="hudhud" aria-label="HudHud response" data-static={visualConfirmationChar===-2}>
          <span className="shcInlineSpeechLabel">HudHud</span>
          <p dir="auto" aria-label={visualConfirmation}>
           <span key={visualPhrase} className="shcSpokenPhrase" aria-hidden="true">{visualPhrase}</span>
@@ -2043,7 +2045,7 @@ export default function SearchHudHudCardStack({
    data-night={night} data-chart-full={quranAnalytics&&quranAnalyticsExpanded}
    style={{"--hh-extra":Math.max(0,commandHeight-COMMAND_HEIGHT_DEFAULT)+"px"} as CSSProperties}>
  {shopping&&<HudHudShopHero key={shopSubject} subject={shopSubject} onClose={()=>onReset?.()}
-  speakerOn={speakerOn} onNarrate={onShopNarrate} userInputActive={Boolean(liveTranscript.trim())}/>}
+  speakerOn={speakerOn} onNarrate={onShopNarrate} onInteraction={onShopInteraction} userInputActive={Boolean(liveTranscript.trim())}/>}
  {nasa.layer}
  <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot" inert={suspended||shopping||undefined} data-fusion-zoom={zoomed?"true":"false"}
  onPointerDownCapture={event=>{
@@ -2288,7 +2290,7 @@ export default function SearchHudHudCardStack({
    aria-label="HudHud Command Center, spoken words and your microphone transcript">
    {voiceCard}
  </section>}
- {dual&&<HudHudVoiceRibbon bands={audioBands} speaking={speaking||reader.playing||recitation.playing||explanation?.status==="speaking"||welcomeActive||Boolean(visualConfirmation.trim())}
+ {dual&&<HudHudVoiceRibbon bands={audioBands} speaking={speaking||reader.playing||recitation.playing||explanation?.status==="speaking"||welcomeActive||Boolean(visualConfirmation.trim()&&visualConfirmationChar!==-2)}
    listening={listening} paused={playbackPaused}/>}
  {floatSpeech&&<div ref={captionBox} className="hhCaptionSky" aria-hidden="true" data-paused={playbackPaused?"true":"false"}>
    {Array.from(phrases,([id,item])=><HudHudSpokenLine key={id} line={item.phrase}/>)}

@@ -19,6 +19,9 @@ export function useHudHudShopNarration(product:HudHudShopProduct|undefined,speak
   sequence.current++;
   pending.current?.abort();pending.current=null;
  },[]);
+ const cancel=useCallback(()=>{
+  stop();setState(current.current.product?"needs-tap":"idle");
+ },[stop]);
  const hear=useCallback((gesture=false)=>{
   stop();
   const {product,speakerOn,narrate,userInputActive}=current.current;
@@ -65,5 +68,5 @@ export function useHudHudShopNarration(product:HudHudShopProduct|undefined,speak
    document.removeEventListener("visibilitychange",visibility);
   };
  },[stop]);
- return {state,hear};
+ return {state,hear,cancel};
 }

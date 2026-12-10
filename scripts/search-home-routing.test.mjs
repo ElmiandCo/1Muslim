@@ -1,3 +1,4 @@
+import "./hudhud-entry.test.mjs";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import test from "node:test";
@@ -56,7 +57,7 @@ test("one-second in-place Search Home reveal is quiet, repeat-safe and motion-sa
   assert.match(styles,/dsIntroArrive 1000ms/);
   assert.match(styles,/@media\(prefers-reduced-motion:reduce\)/);
   // No hard route changes, duplicate logo, fixed splash or layout replacement.
-  assert.doesNotMatch(page.slice(page.indexOf("const [introStage"),page.indexOf("const [entryIntro")),/setTimeout\(\(\)=>router\.(?:push|replace)/);
+  assert.doesNotMatch(page.slice(page.indexOf("const [introStage"),page.indexOf("const [homeIdentity")),/setTimeout\(\(\)=>router\.(?:push|replace)/);
 });
 
 test("auth routes verified sign-ins to Search Home and preserves explicit deep links",()=>{
@@ -122,7 +123,7 @@ test("signed-in Search Home is the actual personalized experience, not the old P
  const stage=read("app/profile/ProfileImmersiveStage.tsx");
  const focus=read("app/hudhud/HudHudFocusStage.tsx");
  const auth=read("app/components/SearchAuthFlow.tsx");
- assert.match(page,/if\(account==="member"&&!showAuth&&!fullResultsOpen\)return <SearchMemberHome/);
+ assert.match(page,/if\(account==="member"&&!showAuth&&!fullResultsOpen\)return <HomeIntroBoundary[\s\S]*?<SearchMemberHome/);
  assert.match(auth,/1muslim:member-home-arrival/);
  assert.match(member,/ProfileImmersiveStage request=\{request\}/);
  assert.match(member,/showEmpty=\{false\}/);
@@ -588,8 +589,8 @@ test("global wrapper never gates sign-in, Search Home or browser navigation behi
  assert.match(layout,/import GlobalCinematicAccess/);
  assert.match(gate,/return <>\{children\}<\/>/);
  assert.doesNotMatch(gate,/HudHudAccessPresentation|fetch\("\/api\/stripe\/status"|setStatus\(|accessChecking/);
- assert.match(home,/useState<"open"\|"done">\("done"\)/);
- assert.match(home,/params\.get\("intro"\)==="1"/);
+ assert.match(home,/<HomeIntroBoundary/);
+ assert.match(home,/suppressHomeIntro\(\)/);
  assert.doesNotMatch(home,/entryIntro==="checking"|Preparing 1Muslim introduction/);
  assert.match(scene,/href="\/auth\?next=%2Fsearch&login=1"/);
  assert.match(scene,/aria-label="Exit introduction and return to home"/);

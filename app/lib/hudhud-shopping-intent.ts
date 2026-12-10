@@ -7,7 +7,14 @@ export type HudHudShopProduct={
 // Sending a category and a small number of known modifiers also keeps personal
 // details and raw speech out of retailer searches, URLs and shared caches.
 const categories=[
- ["prayer mat",/\b(?:prayer (?:mats?|rugs?)|sajjadahs?)\b/],
+ // Specific physical accessories must precede Quran so a stand is never
+ // substituted for the scripture itself (or vice versa).
+ ["Quran stand",/\b(?:qur['’]?an (?:stands?|holders?)|rehals?|rahles?)\b/],
+ ["prayer beads",/\b(?:prayer beads?|tasbihs?|tasbeehs?|tesbihs?|misbahas?)\b/],
+ ["prayer clothing",/\bprayer (?:clothing|clothes|dress(?:es)?|gowns?|outfits?|garments?)\b/],
+ ["Islamic learning",/\b(?:(?:islamic|muslim) (?:learning(?: toys?)?|toys?|games?|puzzles?|activity books?)|arabic (?:alphabet |learning )?(?:toys?|games?|puzzles?|flash ?cards?))\b/],
+ ["Islamic gift",/\b(?:islamic|muslim|eid|ramadan) gift(?:s| sets?| boxes)?\b/],
+ ["prayer mat",/\b(?:(?:prayer|salah|salat) (?:mats?|rugs?)|sajjadahs?|janamaz)\b/],
  ["Islamic book",/\b(?:islamic books?|hadith books?|tafsir|seerah)\b/],
  ["Quran",/\b(?:qur['’]?ans?|mushafs?)\b/],
  ["hijab",/\bhijabs?\b/],["niqab",/\bniqabs?\b/],["abaya",/\babayas?\b/],
@@ -17,8 +24,8 @@ const categories=[
  ["modest fashion",/\bmodest (?:fashion|clothing|dresses?|wear)\b/],
  ["Islamic decor",/\b(?:islamic (?:home )?(?:wall art|decor|art)|islamic calligraphy)\b/]
 ] as const;
-const clean=(s:string)=>s.toLowerCase().replace(/[-_]+/g," ").replace(/\s+/g," ").trim();
-const modifiers=/\b(?:black|white|red|blue|navy|green|pink|brown|purple|grey|gray|beige|silk|jersey|chiffon|cotton|modal|satin|linen|english|arabic|embroidered|padded|leather|hardcover|paperback|necklace|bracelet|scarf|poster|keffiyeh|tatreez|pendant)\b/g;
+const clean=(s:string)=>s.toLowerCase().replace(/[-_]+/g," ").replace(/\b(?:children(?:['’]s)?|child['’]s|kids?)\b/g,"kids").replace(/\s+/g," ").trim();
+const modifiers=/\b(?:black|white|red|blue|navy|green|pink|brown|purple|grey|gray|beige|silk|jersey|chiffon|cotton|modal|satin|linen|english|arabic|embroidered|padded|leather|hardcover|paperback|necklace|bracelet|scarf|poster|keffiyeh|tatreez|pendant|kids|wooden|interactive|ramadan|eid)\b/g;
 export function productCategory(q:string){return categories.find(([,pattern])=>pattern.test(clean(q)))?.[0]}
 // Keep a verified USD ceiling in the canonical subject across voice, Home,
 // cache and server. Only bounded numeric amounts and fixed vocabulary leave
@@ -54,13 +61,14 @@ function naturalProductRequest(q:string,category:string,imagesToBuy=false,allowB
   if(!buying&&!suffix.test(request))return false;
   request=request.replace(suffix," ").replace(/\b(?:photos?|pictures?|images?|of|with)\b/g," ");
  }else if(["Quran","Jerusalem","Palestine"].includes(category)||
-  (category==="Islamic book"&&!/\bbooks?\b/.test(request)))return false;
+  (category==="Islamic book"&&!/\bbooks?\b/.test(request))||
+  (category==="Islamic learning"&&!/\b(?:toys?|games?|puzzles?|activity books?|flash ?cards?)\b/.test(request)))return false;
  const pattern=categories.find(([id])=>id===category)?.[1];
  if(!pattern)return false;
  // Bound the natural request to the same public vocabulary used by the
  // merchant search. Unrecognized context stays with the usual assistant.
  const remainder=request.replace(pattern," ").replace(modifiers," ")
-  .replace(/\b(?:a|an|the|some|real|actual|new|products?|options|please|in|online|now)\b/g," ")
+  .replace(/\b(?:a|an|the|some|real|actual|new|products?|options|please|in|for|online|now)\b/g," ")
   .replace(/[,.!?]/g," ").trim();
  return !remainder;
 }
@@ -96,7 +104,11 @@ export function relevantListing(title:string,subject:string){
  const matches=exact?.test(t)||
   (category==="modest fashion"&&/\b(?:abaya|dress|tunic|jilbab)\b/.test(t))||
   (category==="Islamic book"&&/\b(?:islam|muslim|sahih|hadith|seerah|tafsir|prophet)\b/.test(t))||
-  (category==="Islamic decor"&&/\b(?:islamic|allah|bismillah|ayatul kursi|masjid)\b/.test(t)&&/\b(?:decor|print|art|frame|wall|canvas)\b/.test(t));
+  (category==="Islamic decor"&&/\b(?:islamic|allah|bismillah|ayatul kursi|masjid)\b/.test(t)&&/\b(?:decor|print|art|frame|wall|canvas)\b/.test(t))||
+  // These named physical learning ranges are verified on the publisher's
+  // catalogue. Generic toys, electronics and downloadable worksheets fail.
+  (category==="Islamic learning"&&/\b(?:sultan game|sahaba cards|box of manners|(?:ramadan|hajj|umrah) activity books?|(?:arabic|quran) (?:alphabet |learning )?(?:flash ?cards?|puzzles?|learning pad))\b/.test(t))||
+  (category==="Islamic gift"&&/\b(?:gift sets?|gift boxes?)\b/.test(t)&&/\b(?:islamic|muslim|quran|prayer|eid|ramadan|palestine|tatreez)\b/.test(t));
  if(!matches)return false;
  if(category==="Quran"&&/\b(?:stands?|holder|cover only|bag|bookmark|pillow|speaker|lamp|case|box only)\b/.test(t))return false;
  if(category==="hijab"&&/\b(?:cap|inner|undercaps?|under hijab|bundle|pack of|organizer)\b/.test(t))return false;
