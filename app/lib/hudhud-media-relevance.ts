@@ -165,6 +165,8 @@ export function hudHudPhotoRespectsUserSpecifications(title:string,question:stri
 }
 
 export function hudHudPhotoIsRelevant(title:string,question:string,passage:string):boolean{
+ const exactScreenVisual=hudHudScreenPosterSubject(question);
+ if(exactScreenVisual)return hudHudScreenPosterCaptionMatches(title,exactScreenVisual);
  const heelMatch=hudHudHeelEvidence(title,question);
  if(heelMatch!==null)return heelMatch&&hudHudFootwearPhotoMatches(title,question,passage);
  const evidence=historicalImageEvidence(title,question);

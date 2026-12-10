@@ -7,6 +7,7 @@ import {historicalTopic,historicalImageEvidence} from "../lib/hudhud-home-media"
 import {hudHudFootwearTopics,hudHudHeelSubject} from "../lib/hudhud-footwear-visuals";
 import {visualLock,visualEvidence} from "../lib/hudhud-open-visual-intent";
 import {planHudHudMedia} from "../lib/hudhud-media-director";
+import {hudHudResolvedScreenTitle,hudHudIdentifiedScreenStillQuery,hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches} from "../lib/hudhud-screen-media";
 import {hudHudApprovedPlaceVisual,hudHudCuratedPlacePhotos} from "../lib/hudhud-visual-places";
 import {hudHudPhotoIsRelevant,hudHudSourceMatchesSubject} from "../lib/hudhud-media-relevance";
 import {safeGalleryUrl} from "./search-home-gallery-data";
@@ -117,7 +118,7 @@ function sourcePhotos(subject:string,signal?:AbortSignal,retryMissing=false):Pro
 /** Reuse the exact SAME provider cache for silent speech-time photo lookups.
  * Regular submitted queries will reuse the in-flight/cached result. */
 export function prefetchHudHudTopicPhotos(publicSubject:string,signal?:AbortSignal):Promise<HudHudImage[]>{
- return sourcePhotos(publicSubject,signal);
+ return sourcePhotos(publicSubject,signal,true);
 }
 
 /** Give each public response subject-grounded photos, not a generic Nature photo.
@@ -129,6 +130,9 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  pending?:{current:boolean}):HudHudImage[]{
  const decision=useMemo(()=>planHudHudMedia(question,answer),[question,answer]);
  const noWebPhotos=hudHudConversationNeedsNoWebPhotos(question);
+ const identified=hudHudResolvedScreenTitle(question,answer);
+ const screenQuery=identified?hudHudIdentifiedScreenStillQuery(identified.title):"";
+ const screenSubject=screenQuery?hudHudScreenPosterSubject(screenQuery):null;
  const blockedMedia=/\b(?:no\s+(?:images?|photos?|pictures?)|without\s+(?:images?|photos?|pictures?)|text[- ]only|don['’]?t\s+show\s+(?:images?|photos?|pictures?)|my|mine|our|ours|private|confidential|password|account\s+(?:number|details)|medical\s+records?|secret|ssn)\b|@/i.test(question);
  // Explore has already retrieved source-linked Brave / Wikimedia images
  // for this exact submitted question. Hand them to HudHud immediately
@@ -156,8 +160,8 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  const multipleBeats=decision.keywordCues.length>1||decision.topics.length>1;
  // Home may need ten distinct verified photos, while other screens keep
   // their prior request budget. Reviewed-location catalogs still take priority.
-  const skipWeb=Boolean(curated.length||
-   (hasVerifiedImages&&!multipleBeats&&minimumImageTarget<=3));
+  const skipWeb=Boolean(!screenSubject&&(curated.length||
+   (hasVerifiedImages&&!multipleBeats&&minimumImageTarget<=3)));
  // The shared Explore photos cover the overview; continue independent
  // numbered-beat searches so the filmstrip still has distinct visuals.
  // Broad categories are different subjects, not the same four pictures
@@ -172,7 +176,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  const focus=constraints(question);
  const exact=focus.current||focus.model?searchTerm([focus.year,focus.color,focus.model||"new Apple products"].filter(Boolean).join(" ")):
   focus.entity&&focus.entity!=="current Apple product"?[focus.color,focus.entity].filter(Boolean).join(" "):"";
- const subjects=blockedMedia||noWebPhotos||skipWeb?[]:compound?decision.topics.slice(0,6):
+ const subjects=blockedMedia||noWebPhotos||skipWeb?[]:screenSubject?decision.topics.slice(0,2):compound?decision.topics.slice(0,6):
   africaRequest(question)?africaQueries:heelQueries.length?heelQueries:
   historicalTopic(question)?["Industrial Revolution","Industrial Revolution 19th century textile mill","Industrial Revolution steam engine"]:
   [...new Set([exact,base[0],...facets.map(item=>item.query),...base.slice(1)]
@@ -250,7 +254,8 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  const seen=new Set<string>();
  return combined.filter(photo=>{
   const identity=hudHudPhotoAssetKey(photo.imageUrl);
-  if(!matchesContext(photo.title,question)||!topicalTitle(photo.title,question)||!visualEvidence(photo.title,compound)||noWebPhotos||historicalImageEvidence(photo.title,question)===false||!safeGalleryUrl(photo.pageUrl)||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,question)||seen.has(identity))return false;
+  if(screenSubject&&!hudHudScreenPosterCaptionMatches(photo.title,screenSubject))return false;
+  if(!matchesContext(photo.title,screenQuery||question)||!topicalTitle(photo.title,question)||!visualEvidence(photo.title,screenSubject?null:compound)||noWebPhotos||historicalImageEvidence(photo.title,question)===false||!safeGalleryUrl(photo.pageUrl)||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,screenQuery||question)||seen.has(identity))return false;
   seen.add(identity);return true;
  }).slice(0,Math.max(1,imageLimit));
 }

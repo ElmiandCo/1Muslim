@@ -22,9 +22,13 @@ const EXTRA_PRIVATE=/\b(?:my|mine|our|ours|personal|don't show|do not show|never
 const COYOTE_PAIR=/\b(?:wile\s*e\.?\s*coyote|coyote)\b[\s\S]{0,32}\broad\s*runner\b|\broad\s*runner\b[\s\S]{0,32}\b(?:wile\s*e\.?\s*coyote|coyote)\b/i;
 const COYOTE_TITLE="Wile E. Coyote and the Road Runner";
 const ANSWER_TITLE=/\b(?:called|titled|named|known as|thinking of|looking for|(?:the\s+)?(?:show|cartoon|series|film|movie)\s+(?:is|was))\s+(?:["“]([^"”\n]{2,90})["”]|\*\*([^*\n]{2,90})\*\*)/i;
+export function hudHudScreenIdentificationQuestion(question:string):boolean{
+ const q=question.trim().slice(0,320);
+ return Boolean(q&&!PRIVATE.test(q)&&!NO_MEDIA.test(q)&&!SACRED.test(q)&&!EXTRA_PRIVATE.test(q)&&SCREEN_ID.test(q));
+}
 export function hudHudResolvedScreenTitle(question:string,answer:string):HudHudScreenTitle|null{
  const q=question.trim().slice(0,320);
- if(!q||PRIVATE.test(q)||NO_MEDIA.test(q)||SACRED.test(q)||EXTRA_PRIVATE.test(q)||!SCREEN_ID.test(q))return null;
+ if(!hudHudScreenIdentificationQuestion(q))return null;
  const text=answer.slice(0,650);
  if(text&&(PRIVATE.test(text)||SACRED.test(text)||EXTRA_PRIVATE.test(text)))return null;
  const pair=COYOTE_PAIR.exec(text);

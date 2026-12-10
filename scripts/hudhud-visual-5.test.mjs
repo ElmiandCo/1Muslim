@@ -370,3 +370,26 @@ test("Home rechecks a cached subject and invalidates pending requests on activat
  assert.equal(inflight.aborted,true);assert.equal(clears,1);
  await assert.rejects(pending,/cancelled/);
 });
+
+
+test("empty live primary lookup recovers once; quota failure does not retry",async()=>{
+ const baseDeps={
+  "hudhud-visual-training":visual,
+  "hudhud-image-rank":{rankHudHudImageResults:items=>items},
+  "hudhud-home-sourced-photos":{clearHomeSourcedPhotos:()=>{}}
+ };
+ let attempts=0;
+ const recovering=compile("app/search/useHudHudTopicImages.ts",new Proxy(baseDeps,{get:(object,k)=>object[k]||{}}),async()=>{
+  attempts++;
+  return {ok:true,json:async()=>({results:attempts===1?[]:[{title:"cat",imageUrl:"a"}]})};
+ });
+ const [first,second]=await Promise.all([recovering.prefetchHudHudTopicPhotos("cat"),recovering.prefetchHudHudTopicPhotos("cat")]);
+ assert.equal(attempts,2);
+ assert.equal(first[0].imageUrl,"a");assert.equal(second[0].imageUrl,"a");
+ let limited=0;
+ const quota=compile("app/search/useHudHudTopicImages.ts",new Proxy(baseDeps,{get:(object,k)=>object[k]||{}}),async()=>{
+  limited++;return {ok:false,status:429};
+ });
+ await assert.rejects(quota.prefetchHudHudTopicPhotos("cat"),/429/);
+ assert.equal(limited,1);
+});

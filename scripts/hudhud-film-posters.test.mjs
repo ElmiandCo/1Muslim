@@ -159,3 +159,18 @@ test("title recovery also works for other identified shows without exposing priv
  assert.equal(hudHudResolvedScreenTitle("What was my private family show called?",answer),null);
  assert.equal(hudHudResolvedScreenTitle("What does a coyote eat?",answer),null);
 });
+
+
+test("Warner source ranking accepts exact studio imagery, not merely an official-looking caption",()=>{
+ const {rank,director}=hudHudMediaTestModules();
+ const title="Wile E. Coyote and the Road Runner";
+ const query=hudHudIdentifiedScreenStillQuery(title);
+ const studio={...result("Wile E. Coyote and Road Runner Looney Tunes cartoon still",1),source:"warnerbros.com",pageUrl:"https://www.warnerbros.com/looney-tunes"};
+ const unknown={...result("Wile E. Coyote and Road Runner official cartoon still",2),pageUrl:"https://unverified.example.org/looney-tunes"};
+ const toy={...result("Wile E. Coyote and Road Runner Looney Tunes plush toy",3),source:"warnerbros.com",pageUrl:"https://www.warnerbros.com/shop/plush"};
+ assert.deepEqual(rank.rankHudHudImageResults([unknown,toy,studio],query).map(p=>p.pageUrl),[studio.pageUrl]);
+ const answer='The cartoon is called "The Amazing World of Gumball."';
+ assert.deepEqual(director.planHudHudMedia("What was that cartoon?",answer).topics,[
+  "The Amazing World of Gumball official tv still","The Amazing World of Gumball tv poster"
+ ]);
+});
