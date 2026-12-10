@@ -731,3 +731,26 @@ test("Quran-prefixed named colon citations use exact surah names and bounds",asy
   assert.equal(hudHudCitedVerseKey(phrase),null,phrase);
  }
 });
+
+test("Explicit scholarly transliterations resolve exact Home Quran references",async()=>{
+ const {hudHudRequestedVerseKey,hudHudCitedVerseKey}=await import("../app/lib/hudhud-quran-request.ts");
+ for(const [phrase,expected] of [
+  ["Qurʾān al-Baqarah:255","2:255"],
+  ["Sūrah al-Fātiḥah:7","1:7"],
+  ["Qurʾān Āl ʿImrān:26","3:26"],
+  ["Qurʾān al-Ḥijr:99","15:99"],
+  ["Sūrah an‑Naḥl:16","16:16"],
+  ["Qurʾān al-ʿAnkabūt:45","29:45"],
+  ["Sūrah Yā-Sīn:12","36:12"],
+  ["Qurʾān al-Fātiḥah:1","1:1"],
+  ["القرآن النحل:١٦","16:16"]
+ ]){
+  assert.equal(hudHudRequestedVerseKey(phrase),expected,phrase);
+  assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
+ }
+ for(const phrase of ["al-Ḥijr:99","Qurʾān al-Ḥijr:100","Qurʾān al-Ḥijr:0",
+  "Qurʾān al-Ḥijr:1–2","Qurʾān al-Ḥijr:1.5","Qurʾān al-Ḥijrr:1","What is the Qurʾān?"]){
+  assert.equal(hudHudRequestedVerseKey(phrase),null,phrase);
+  assert.equal(hudHudCitedVerseKey(phrase),null,phrase);
+ }
+});
