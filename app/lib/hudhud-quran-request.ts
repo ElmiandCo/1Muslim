@@ -19,8 +19,15 @@ const singleVerseBoundary=(q:string,match:RegExpExecArray):boolean=>{
 // Return chapter/verse captures in that order for both spoken word orders.
 // Explicit Arabic letters avoid Unicode property escapes on the ES2017 target.
 const numericVerseRequest=(q:string):[string,string]|null=>{
- const forward=/(?:^|\D)(\d{1,3})\s*:\s*(\d{1,3})(?!\d)/.exec(q)||
-  /\b(?:surah?|sura|chapter)\s*(\d{1,3})\s*[,.:;-]?\s*(?:verse|ayah|ayat)\s*(\d{1,3})\b/.exec(q)||
+ const colon=/(?:^|\D)(\d{1,3})\s*:\s*(\d{1,3})(?!\d)/.exec(q);
+ if(colon){
+  const prefix=q.slice(0,colon.index+colon[0].indexOf(colon[1]));
+  // Do not turn a signed chapter, decimal, fraction, or numeric list into
+  // the trailing valid-looking chapter:verse (e.g. 2.5:1 must not open 5:1).
+  if(/[+\-\u2012-\u2015\u2212]\s*$|\d\s*[.,/:،٫٬]\s*$/.test(prefix))return null;
+  return singleVerseBoundary(q,colon)?[colon[1],colon[2]]:null;
+ }
+ const forward=/\b(?:surah?|sura|chapter)\s*(\d{1,3})\s*[,.:;-]?\s*(?:verse|ayah|ayat)\s*(\d{1,3})\b/.exec(q)||
   /(?:^|[^A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])(?:سورة|سوره)\s*(?:رقم\s*)?(\d{1,3})\s*[,،.:؛;-]?\s*(?:ال)?(?:اية|ايه|ايات)\s*(?:رقم\s*)?(\d{1,3})(?![A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])/.exec(q);
  if(forward)return singleVerseBoundary(q,forward)?[forward[1],forward[2]]:null;
  const backward=/\b(?:verse|ayah|ayat)\s*(\d{1,3})\s+(?:of|in|from)\s+(?:the\s+)?(?:surah?|sura|chapter)\s*(\d{1,3})\b/.exec(q)||
