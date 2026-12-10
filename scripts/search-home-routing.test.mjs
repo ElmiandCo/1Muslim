@@ -631,3 +631,24 @@ test("Search Home removes only the two green floating listening captions",()=>{
  assert.match(styles,/smhSubtleQueryReady/);
  assert.match(styles,/prefers-reduced-motion:reduce/);
 });
+
+test("Explicit Home Quran requests accept exact article-free surah names without guessing",async()=>{
+ const {hudHudRequestedVerseKey,hudHudCitedVerseKey}=await import("../app/lib/hudhud-quran-request.ts");
+ const {QURAN_SURAH_NAMES}=await import("../app/lib/quran-analytics-data.ts");
+ const {QURAN_VERSE_COUNTS}=await import("../app/lib/quran-verse-navigation.ts");
+ for(const [index,title] of QURAN_SURAH_NAMES.entries()){
+  if(!/^(?:Al|An|At|Ar|Ash|As|Az|Ad|Adh)-/.test(title))continue;
+  const name=title.slice(title.indexOf("-")+1);
+  for(const verse of [1,QURAN_VERSE_COUNTS[index],QURAN_VERSE_COUNTS[index]+1]){
+   const expected=verse<=QURAN_VERSE_COUNTS[index]?`${index+1}:${verse}`:null;
+   for(const phrase of [`Surah ${name} verse ${verse}`,`Ayah ${verse} of Surah ${name}`]){
+    assert.equal(hudHudRequestedVerseKey(phrase),expected,phrase);
+    assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
+   }
+  }
+ }
+ for(const phrase of ["Tell me about Nahl","Surah Nahll verse 1","Surah Nahl verse 129","Surah Qasas verse 0","Surah constructor verse 1"]){
+  assert.equal(hudHudRequestedVerseKey(phrase),null,phrase);
+  assert.equal(hudHudCitedVerseKey(phrase),null,phrase);
+ }
+});
