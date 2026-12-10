@@ -131,6 +131,9 @@ export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate
   const run=++sequence.current;setPending(item.productUrl);
   const ready=!item.imageUrl||failedPhotos.has(item.imageUrl)?false:await decodeProductPhoto(item.imageUrl);
   if(run!==sequence.current)return;
+  // A question may have arrived while this photo decoded. Clear the old
+  // item's reply before publishing the new selection, including when muted.
+  onInteraction?.();voice.cancel();
   if(item.imageUrl&&!ready)setFailedPhotos(previous=>new Set([...previous,item.imageUrl!]));
   if(fadeTimer.current!==null){window.clearTimeout(fadeTimer.current);fadeTimer.current=null}
   // Only a successfully decoded frame may become the outgoing layer. Two

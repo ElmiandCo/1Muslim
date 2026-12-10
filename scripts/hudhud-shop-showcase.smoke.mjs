@@ -137,6 +137,30 @@ for(const config of cases.filter(test=>!selected||test.name===selected)){
   assert.ok(answer.includes(fixture.products[2].title)&&answer.includes(fixture.products[2].price),"Context answer follows the displayed selection");
   assert.equal(await hero.locator("h2").innerText(),fixture.products[2].title,"Context answer keeps the product visible");
   assert.equal(shopRequests.length,1,"Context answer does not restart product discovery");
+  if(config.name==="phone-guest"){
+   // Hold only the off-DOM selection decode; ordinary displayed images still
+   // decode normally. A question during this wait belongs to the old item.
+   await page.evaluate(url=>{
+    const decode=HTMLImageElement.prototype.decode;
+    HTMLImageElement.prototype.decode=async function(...args){
+     if(!this.isConnected&&this.src===url)await new Promise(resolve=>{
+      window.releaseShopDecode=()=>{HTMLImageElement.prototype.decode=decode;resolve()};
+     });
+     return decode.apply(this,args);
+    };
+   },fixture.products[1].imageUrl);
+   await choices.nth(1).click();
+   await hero.locator('.shcShopOther[aria-busy="true"]').waitFor();
+   await input.fill("How much is this?");
+   await input.evaluate(element=>element.form.requestSubmit());
+   await contextual.waitFor();
+   assert.ok((await contextual.getAttribute("aria-label")).includes(fixture.products[2].price));
+   await page.waitForFunction(()=>typeof window.releaseShopDecode==="function");
+   await page.evaluate(()=>window.releaseShopDecode());
+   await page.waitForFunction(title=>document.querySelector(".shcShopHero h2")?.textContent===title,fixture.products[1].title);
+   await contextual.waitFor({state:"detached"});
+   assert.equal(await hero.locator(".shcShopPrice").getAttribute("aria-label"),fixture.products[1].price);
+  }
   const expand=hero.getByRole("button",{name:/expand product photo/i});
   if(await expand.count()){
    await expand.click();
