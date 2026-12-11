@@ -1916,10 +1916,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      avatarUrl={avatar(member)} coverUrl={profileCover} bio={member.bio||null}
      onClose={()=>setProfileSlideOpen(false)} onAsk={query=>runQuestion(query,"hudhud")}/>:<>
    {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
-   {!createdImage&&<SearchHudHudCardStack line={cardReply} privateConversation={request?.mode==="chat"} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} inlineComposer={{active:composerOpen,draft:manualDraft,speechText:liveTranscript,listening,
-     disabled:thinking,onChange:next=>{setManualDraft(next);setSearch(next)},
-     onSend:()=>{const message=manualDraft.trim();if(message){setComposerOpen(false);triggerSubmitPulse();runQuestion(message,"search")}},
-     onClose:()=>setComposerOpen(false),onMicrophone:toggleMic}} quranAnalytics={quranAnalytics} quranAnalyticsUserId={member?.id??null} quranAnalyticsExpanded={quranAnalyticsExpanded} onQuranAnalyticsExpandedChange={setQuranAnalyticsExpanded} errorMessage={answerFailure} freeLimitReached={freeLimitReached} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening||bargeInActive}
+   {!createdImage&&<SearchHudHudCardStack line={cardReply} privateConversation={request?.mode==="chat"} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} quranAnalytics={quranAnalytics} quranAnalyticsUserId={member?.id??null} quranAnalyticsExpanded={quranAnalyticsExpanded} onQuranAnalyticsExpandedChange={setQuranAnalyticsExpanded} errorMessage={answerFailure} freeLimitReached={freeLimitReached} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening||bargeInActive}
      onColorSelected={()=>{
       conversation.reset();setShopSubject("");stopAudio();homeImageReply.current=null;pendingAssistantOffer.current=null;
       setRequest(null);setThinking(false);setCardReply(null);setHomeStoryboard(null);
@@ -1963,7 +1960,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
        const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));player.prime();
        playHomeImageStory(homeImageReply.current.line,homeImageReply.current.index,sceneIndex);
      }}
-     introText="Hello! As-salamu alaykum. I'm HudHud. Welcome back. What can I help you explore today?"/>}
+      inlineComposer={{active:composerOpen,draft:manualDraft,speechText:liveTranscript,listening,
+     disabled:thinking,onChange:next=>{setManualDraft(next);setSearch(next)},
+     onSend:()=>{const message=manualDraft.trim();if(message){setComposerOpen(false);triggerSubmitPulse();runQuestion(message,"search")}},
+     onClose:()=>setComposerOpen(false),onMicrophone:toggleMic}} introText="Hello! As-salamu alaykum. I'm HudHud. Welcome back. What can I help you explore today?"/>}
    {/* The overlapping two-card presenter is the default answer experience.
        Keep the authoritative complete answer, evidence and media mounted for
        voice synchronization and screen readers; expose it on request instead
