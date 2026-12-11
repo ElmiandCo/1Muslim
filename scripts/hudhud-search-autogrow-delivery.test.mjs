@@ -30,7 +30,20 @@ test("real member Search textarea wraps with focus and form submission preserved
  assert.match(home,/import "\.\/search-home-autogrow\.css"/);
  assert.match(home,/const userInput=useRef<HTMLTextAreaElement>\(null\)/);
  assert.match(home,/<textarea ref=\{userInput\}/);
- assert.match(home,/value=\{manualDraft\}/);
+ // The search pill is a launcher after the approved inline composer change.
+ // The draft stays in exactly one editable textarea; never mirror interim speech.
+ const card=get("app/search/HudHudCardComposer.tsx");
+ assert.match(home,/value=\{composerOpen\?"":manualDraft\}/);
+ assert.match(home,/onFocus=\{\(\)=>\{setFocused\(true\);setComposerOpen\(true\)\}\} readOnly/);
+ assert.match(home,/inlineComposer=\{\{active:composerOpen,draft:manualDraft,speechText:liveTranscript,listening,/);
+ assert.match(home,/onChange:next=>\{setManualDraft\(next\);setSearch\(next\)\}/);
+ assert.match(home,/onSend:\(\)=>\{const message=manualDraft\.trim\(\);if\(message\)\{setComposerOpen\(false\);triggerSubmitPulse\(\);runQuestion\(message,"search"\)\}\}/);
+ assert.match(card,/<form className="hhInlineComposer"[^>]*onSubmit=\{send\}/);
+ assert.match(card,/value=\{draft\}/);
+ assert.match(card,/onChange=\{event=>onChange\(event\.target\.value\)\}/);
+ assert.match(card,/input\.current\?\.focus\(\{preventScroll:true\}\)/);
+ assert.match(card,/if\(draft\.trim\(\)&&!disabled\)onSend\(\)/);
+ assert.match(card,/disabled=\{!draft\.trim\(\)\|\|disabled\}/);
  assert.match(home,/const submitted=manualDraft\.trim\(\)\|\|pendingSearchReview\.current/);
  assert.doesNotMatch(home,/setManualDraft\((spoken|correctedPreview|raw)\)/);
  assert.match(home,/rows=\{1\}/);

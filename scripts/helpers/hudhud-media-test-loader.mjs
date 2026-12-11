@@ -20,6 +20,7 @@ function load(path){
   "app/lib/hudhud-media-copy.ts":{},
   "app/lib/hudhud-screen-media.ts":{},
   "app/lib/hudhud-open-visual-intent.ts":{
+   "./hudhud-screen-media.ts":"app/lib/hudhud-screen-media.ts",
    "./hudhud-visual-training.ts":"app/lib/hudhud-visual-training.ts"
   },
   "app/lib/hudhud-visual-training.ts":{
@@ -82,6 +83,7 @@ function load(path){
    "./hudhud-media-relevance":"app/lib/hudhud-media-relevance.ts"
   },
   "app/lib/hudhud-media-director.ts":{
+   "./hudhud-screen-media":"app/lib/hudhud-screen-media.ts",
    "./hudhud-image-subject":"app/lib/hudhud-image-subject.ts",
    "./hudhud-scene-topics":"app/lib/hudhud-scene-topics.ts",
    "./hudhud-visual-places":"app/lib/hudhud-visual-places.ts",
