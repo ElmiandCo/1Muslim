@@ -826,3 +826,35 @@ test("Numeric Quran citation cannot silently open the tail of a malformed chapte
   assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
  }
 });
+
+
+test("Explicit spoken number markers route Quran references without truncating localized verse suffixes",async()=>{
+ const {hudHudRequestedVerseKey,hudHudCitedVerseKey}=await import("../app/lib/hudhud-quran-request.ts");
+ for(const [phrase,expected] of [
+  ["Quran chapter number 2 verse number 255","2:255"],
+  ["Surah number 5 ayah number 1","5:1"],
+  ["Surah Nahl verse number 16","16:16"],
+  ["Ayah number 16 of Surah Nahl","16:16"],
+  ["Verse number 16 in chapter number 16","16:16"],
+  ["Surah number 114 verse number 6","114:6"],
+  ["Surah number 114 verse number 7",null],
+  ["Surah Nahl verse number 129",null],
+  ["Surah Nahl verse number 16-17",null],
+  ["Surah Nahl verse number 16.5",null],
+  ["What is verse number theory?",null],
+  ["Quran 5:1; please.","5:1"],
+  ["القرآن ٥:١؛ من فضلك","5:1"],
+  ["سورة النحل آية رقم ١٦؟","16:16"],
+  ["القرآن ٥:١٫٥",null],
+  ["القرآن ٥:١٬٥",null],
+  ["سورة النحل آية ١٦٫٥",null],
+  ["سورة ١٦ آية ١٦٫٥",null],
+  ["Quran 5:1+2",null],
+  ["Quran 5:1; 2",null],
+  ["القرآن ٥:١؛ ٢",null],
+  ["Quran 5:1, please.","5:1"]
+ ]){
+  assert.equal(hudHudRequestedVerseKey(phrase),expected,phrase);
+  assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
+ }
+});
