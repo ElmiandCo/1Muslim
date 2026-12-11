@@ -25,12 +25,22 @@ test("desktop Enter submits; Shift+Enter or iPhone Return wraps",()=>{
   assert.equal(homeSearchEnterSubmits(key,shift,composing,desktop),false);
  }
 });
-test("real member Search textarea wraps with focus and form submission preserved",()=>{
+test("member Search hands off the same draft to the editable lower-card composer",()=>{
  const home=get("app/search/SearchMemberHome.tsx"),css=get("app/search/search-home-autogrow.css");
  assert.match(home,/import "\.\/search-home-autogrow\.css"/);
  assert.match(home,/const userInput=useRef<HTMLTextAreaElement>\(null\)/);
  assert.match(home,/<textarea ref=\{userInput\}/);
- assert.match(home,/value=\{manualDraft\}/);
+ const composer=get("app/search/HudHudCardComposer.tsx");
+ assert.match(home,/value=\{composerOpen\?"":manualDraft\}/);
+ assert.match(home,/onFocus=\{\(\)=>\{setFocused\(true\);setComposerOpen\(true\)\}\}\s+readOnly/);
+ assert.match(home,/inlineComposer=\{\{active:composerOpen,draft:manualDraft,speechText:liveTranscript,listening/);
+ assert.match(home,/onChange:next=>\{setManualDraft\(next\);setSearch\(next\)\}/);
+ assert.match(home,/onSend:\(\)=>\{const message=manualDraft\.trim\(\);if\(message\)\{setComposerOpen\(false\);triggerSubmitPulse\(\);runQuestion\(message,"search"\)\}/);
+ assert.match(composer,/<textarea ref=\{input\} rows=\{5\}/);
+ assert.match(composer,/value=\{draft\}/);
+ assert.match(composer,/onChange=\{event=>onChange\(event.target.value\)\}/);
+ assert.match(composer,/onSubmit=\{send\}/);
+ assert.match(composer,/if\(draft\.trim\(\)&&!disabled\)onSend\(\)/);
  assert.match(home,/const submitted=manualDraft\.trim\(\)\|\|pendingSearchReview\.current/);
  assert.doesNotMatch(home,/setManualDraft\((spoken|correctedPreview|raw)\)/);
  assert.match(home,/rows=\{1\}/);
