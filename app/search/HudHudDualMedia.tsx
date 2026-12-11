@@ -3,7 +3,7 @@
 import {useEffect,useLayoutEffect,useRef,useState,type RefObject} from "react";
 import type {HudHudClipTransport} from "../components/HudHudClipPlayer";
 import {beginMediaScrub} from "./hudhud-media-scrub";
-import {mountPaneExchange,type HeldPane} from "./hudhud-pane-exchange";
+import {mountPaneExchange,exchangeDuration,exchangeReturnDuration,exchangeReturnDelay,type HeldPane} from "./hudhud-pane-exchange";
 import {mountMediaGestures} from "./hudhud-media-gestures";
 import HudHudMediaControls from "./HudHudMediaControls";
 import type {Pane} from "./hudhud-pane-camera";
@@ -50,6 +50,8 @@ export default function HudHudDualMedia(props:Props){
  };
  const exchange=useRef<ReturnType<typeof mountPaneExchange>|null>(null);
  const scrub=useRef<ReturnType<typeof beginMediaScrub>|null>(null);
+ const introReturn=useRef(0);
+ const cancelReturn=()=>{clearTimeout(introReturn.current);introReturn.current=0};
 
  // Only the small control strip subscribes to the provider clock.
  useLayoutEffect(()=>{
@@ -83,8 +85,9 @@ export default function HudHudDualMedia(props:Props){
   scrub.current=null;
   if(!document.hidden)commit?.(props,value);
  }
- function transfer(next:Pane,held?:HeldPane,automatic=false){
-  if(!exchange.current?.move(next,held))return false;
+ function transfer(next:Pane,held?:HeldPane,automatic=false,duration=exchangeDuration){
+  if(!automatic)cancelReturn();
+  if(!exchange.current?.move(next,held,duration))return false;
   setPane(next);
   if(!automatic)props.interact();
   return true;
@@ -106,10 +109,18 @@ export default function HudHudDualMedia(props:Props){
   setPane(initial);
   exchange.current=mountPaneExchange(root,surface,second);
   const intro=()=>{
-   if(latest.current.props.idleFrame&&!props.pinned&&!cinema)latest.current.transfer("bottom",undefined,true);
+   if(latest.current.props.idleFrame&&!props.pinned&&!cinema&&latest.current.transfer("bottom",undefined,true)){
+    cancelReturn();
+    introReturn.current=window.setTimeout(()=>{
+     introReturn.current=0;
+     if(document.hidden||root.dataset.mediaPane!=="bottom"||root.querySelector("[data-media-dragging=true]"))return;
+     latest.current.transfer("top",undefined,true,exchangeReturnDuration);
+    },exchangeDuration+exchangeReturnDelay);
+   }
   };
   root.addEventListener("hudhud:intro-exchange",intro);
   const activity=()=>{
+   cancelReturn();
    latest.current.props.interact();
    setActivity(n=>n+1);
   };
@@ -143,7 +154,7 @@ export default function HudHudDualMedia(props:Props){
    }
   });
   gestures.current=controller;
-  const reset=()=>{controller.reset();secondary.current?.reset();orientation.current=otherAngle.current=0};
+  const reset=()=>{cancelReturn();controller.reset();secondary.current?.reset();orientation.current=otherAngle.current=0};
   controller.rotate(orientation.current);
   secondary.current?.rotate(otherAngle.current);
   const turn=(e:Event)=>{
@@ -156,6 +167,7 @@ export default function HudHudDualMedia(props:Props){
   root.addEventListener("hudhud:home-position",home);
   root.addEventListener("hudhud:reset-framing",reset);
   return()=>{
+   cancelReturn();
    root.removeEventListener("hudhud:intro-exchange",intro);
    exchange.current?.dispose();exchange.current=null;
    if(props.pinned)root.dataset.mediaPane=previous;
@@ -169,6 +181,7 @@ export default function HudHudDualMedia(props:Props){
    controller.dispose();gestures.current=null;
   };
  },[host,cinema,props.pinned]);
+ useEffect(()=>{if(!props.idleFrame)cancelReturn()},[props.idleFrame]);
  const transport=player?clock:null;
  return <HudHudMediaControls onEditorHost={props.onEditorHost} pane={pane} activity={activity}
   playing={transport?.playing??playing} canPlay={player?transport?.ready!==false:Boolean(count&&playFrom)}
@@ -178,7 +191,7 @@ export default function HudHudDualMedia(props:Props){
   duration={player?transport?.duration??0:count}
   previewAt={player?undefined:value=>props.previewAt(Math.min(count-1,Math.floor(value)))}
   onToggle={toggle} onScrubStart={start} onScrubEnd={finish}
-  onReset={()=>{props.resetCamera();orientation.current=otherAngle.current=0;gestures.current?.reset();secondary.current?.reset()}}
-  onRotate={()=>rotate(90,true)}
+  onReset={()=>{cancelReturn();props.resetCamera();orientation.current=otherAngle.current=0;gestures.current?.reset();secondary.current?.reset()}}
+  onRotate={()=>{cancelReturn();rotate(90,true)}}
   onTransfer={()=>transfer(pane==="top"?"bottom":"top")}/>;
 }

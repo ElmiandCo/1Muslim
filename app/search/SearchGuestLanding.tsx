@@ -1,9 +1,11 @@
 "use client";
 import HudHudHomeTheme from "./HudHudHomeTheme";
+import {tryHudHudInPlaceAnswer} from "../lib/hudhud-in-place-answer";
 import {interfaceAction} from "../lib/hudhud-interface";
 
 import {paneRequest} from "../lib/hudhud-pane-request";
 import {cinemaCommand} from "../lib/hudhud-cinema";
+import {nasaCommand} from "../lib/hudhud-nasa";
 import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
 import {captureHomeReference} from "../lib/hudhud-live-screen-context";
 import type {FusionPort} from "../lib/hudhud-fusion";
@@ -11,6 +13,7 @@ import Link from "next/link";
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,type FormEvent,type CSSProperties} from "react";
 import AnimatedMuslimBrand from "../components/AnimatedMuslimBrand";
 import SearchGuestHudHudHome from "./SearchGuestHudHudHome";
+import {hudHudProfileSlideIntent} from "../lib/hudhud-profile-slide-intent.mjs";
 import {homeSearchComposerHeight,homeSearchLift,homeSearchEnterSubmits} from "./home-search-composer";
 import SearchCinematicRipples from "./SearchCinematicRipples";
 import SearchFeatureRails from "./SearchFeatureRails";
@@ -19,6 +22,7 @@ import "./search-member-home.css";
 import "./search-home-autogrow.css";
 import "./search-home-editorial-fit.css";
 import "./search-guest-member-parity.css";
+import "./hudhud-profile-slide.css";
 import "./search-cinematic-black.css";
 
 type Props={
@@ -63,6 +67,7 @@ export default function SearchGuestLanding({
  const guestInput=useRef<HTMLTextAreaElement>(null);
  const guestMeasure=useRef<HTMLSpanElement>(null);
  const [composerHeight,setComposerHeight]=useState(40);
+ const [composerOpen,setComposerOpen]=useState(false);
  useLayoutEffect(()=>{
   const editor=guestInput.current,measure=guestMeasure.current;
   if(!editor||!measure)return;
@@ -76,7 +81,7 @@ export default function SearchGuestLanding({
   };
   sync();window.addEventListener("resize",sync);
   return()=>window.removeEventListener("resize",sync);
- },[value]);
+ },[value,composerOpen]);
  const [night,setNight]=useState(false);
  useEffect(()=>{
   const device=window.matchMedia("(prefers-color-scheme: dark)");
@@ -97,12 +102,15 @@ export default function SearchGuestLanding({
  },[]);
  const submit=(event:FormEvent<HTMLFormElement>)=>{
   event.preventDefault();
+  if(hudHudProfileSlideIntent(value)){setComposerOpen(false);onSignIn();return}
+  if(tryHudHudInPlaceAnswer(value)){onValueChange("");return}
   submittedScene.current=captureHomeReference(value);
-  if(interfaceAction(value)&&localCommands.current?.(value)){onValueChange("");submittedScene.current=null;return}
+  if((nasaCommand(value)||interfaceAction(value))&&localCommands.current?.(value)){onValueChange("");submittedScene.current=null;return}
   if(value.trim())micStop.current?.();
   if((cinemaCommand(value)||paneRequest(value)||/\b(?:pane|screen|on the (?:left|right|top|bottom))\b/i.test(value))&&localCommands.current?.(value)){onValueChange("");submittedScene.current=null;return}
   if(hudHudLiveColorCue(value)&&localCommands.current?.(value)){onValueChange("");return}
   if(value.trim())onSubmit();
+  if(value.trim())setComposerOpen(false);
  };
  return <main className={"smhPage dsPage dsHomeMode smhEditorialFit smhGuestMemberParity "+(night?"smhCinematicNight smhNight":"smhCinematicDay")}
   aria-label="1Muslim Search Home — guest">
@@ -158,14 +166,15 @@ export default function SearchGuestLanding({
     <div className="smhInputWrap">
      <textarea ref={guestInput} aria-label="Search 1Muslim with HudHud"
       placeholder="Search 1Muslim.Live" rows={1} spellCheck
-      autoComplete="off" value={value} onChange={event=>onValueChange(event.target.value)}
+      autoComplete="off" value={composerOpen?"":value} onChange={event=>onValueChange(event.target.value)}
+      readOnly onFocus={()=>setComposerOpen(true)}
       onKeyDown={event=>{
        if(homeSearchEnterSubmits(event.key,event.shiftKey,event.nativeEvent.isComposing,
         window.matchMedia("(pointer:fine)").matches)){
         event.preventDefault();if(value.trim())event.currentTarget.form?.requestSubmit();
        }
       }} maxLength={900}/>
-     <span className="smhGuestInputMeasure" ref={guestMeasure} aria-hidden="true">{value||" "}</span>
+     <span className="smhGuestInputMeasure" ref={guestMeasure} aria-hidden="true">{composerOpen?" ":value||" "}</span>
     </div>
     <button className="smhSubmit" type="submit" aria-label="Ask HudHud" disabled={!value.trim()}>↗</button>
     <button className="smhAvatar smhGuestAvatar" type="button" onClick={onOpenHudHud}
@@ -178,10 +187,17 @@ export default function SearchGuestLanding({
   <div className="smhResponseSpace smhGuestResponseSpace">
    <FridayOwnershipCelebration/>
    <SearchGuestHudHudHome question={question} night={night} requestId={requestId} voiceOn={voiceOn} onSpeakerToggle={onToggleVoice} localCommands={localCommands} submittedScene={submittedScene}
+    composer={{active:composerOpen,draft:value,onChange:onValueChange,
+      onClose:()=>setComposerOpen(false),onSend:()=>guestInput.current?.form?.requestSubmit(),
+      onVoiceResult:text=>onValueChange([value.trim(),text.trim()].filter(Boolean).join(" ").slice(0,900)),
+      onProfileRequest:onSignIn}}
     onVoiceQuestion={onValueChange} onPublicSearch={setPublicTopic} registerMicStop={registerMicStop} registerMicToggle={registerMicToggle} registerMicDecline={registerMicDecline} onMicStateChange={onMicStateChange}
     onOpenResults={onOpenResults}/>
   </div>
   <div className="smhExplore">
+   <button type="button" className="smhProfilePeek" onClick={onSignIn} aria-label="Sign in to view your profile">
+    <img src="/assets/avatars/default-male.jpg" alt=""/><span><strong>Your profile</strong><small>Sign in to see your posts, friends and followers</small></span><i aria-hidden="true">↗</i>
+   </button>
    <SearchFeatureRails layout="editorial" query={publicTopic} onPhotoQuery={onPhotoQuery}/>
    <footer style={{textAlign:"center",fontSize:14,lineHeight:1.6,padding:"20px 12px"}}>
     <Link href="/features/hudhud-ai" style={{color:"inherit",textUnderlineOffset:4}}>Meet HudHud, your Muslim AI voice assistant</Link>

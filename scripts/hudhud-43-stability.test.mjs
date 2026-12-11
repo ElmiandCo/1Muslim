@@ -77,9 +77,10 @@ test("root and Search load the Home shell before account resolution, preserving 
  assert.match(read("page.tsx"),/<SearchLayout><SearchHub \/><\/SearchLayout>/);
  assert.doesNotMatch(page,/hgeChecking/);
  assert.match(page,/aria-busy="true" aria-label="1Muslim Search Home"[\s\S]*?<textarea rows=\{1\} disabled/);
- assert.match(page,/if\(account==="guest"&&!showAuth&&homeMode\)return <SearchGuestLanding/);
- assert.match(page,/if\(account==="member"&&!showAuth&&!fullResultsOpen\)return <SearchMemberHome/);
- assert.ok(page.includes("<HomeHudHudAccessGate")&&page.indexOf("<HomeHudHudAccessGate")<page.indexOf("<SearchMemberHome"));
- assert.match(page,/params.get\("intro"\)==="1"&&!params.get\("auth"\)&&!params.get\("q"\)/);
+ assert.match(page,/if\(account==="guest"&&!showAuth&&homeMode\)return <HomeIntroBoundary[\s\S]*?<SearchGuestLanding/);
+ assert.match(page,/if\(account==="member"&&!showAuth&&!fullResultsOpen\)return <HomeIntroBoundary[\s\S]*?<SearchMemberHome/);
+ assert.doesNotMatch(page,/<HomeHudHudAccessGate/);
+ assert.ok(page.indexOf("<HomeIntroBoundary")<page.indexOf("<SearchMemberHome"));
+ assert.match(page,/if\(mode\|\|params.has\("q"\)\|\|params.has\("code"\)\)suppressHomeIntro\(\)/);
  assert.match(page,/<SearchAuthFlow/);
 });

@@ -1,3 +1,5 @@
+import {nasaCommandDraft} from "./hudhud-nasa.ts";
+
 export function paneCommand(words:string){
  const s=words.toLowerCase().replace(/[.,!?]/g," ").replace(/['’]/g,"").trim().replace(/\s+/g," ")
   .replace(/^(?:hey )?(?:hud ?hud )?(?:(?:can|could) you )?(?:please )?/,"").replace(/ please$/,"");
@@ -13,6 +15,7 @@ export function paneCommand(words:string){
 
 // Keep partial camera instructions from triggering the normal barge-in fade.
 export function cameraDraft(words:string){
+ if(nasaCommandDraft(words))return true;
  const s=words.toLowerCase().replace(/[.,!?]/g," ").trim().replace(/\s+/g," ")
   .replace(/^(?:hey )?(?:hud ?hud )?(?:(?:can|could) you )?(?:please )?/,"");
  return /^(?:hey )?hud ?hud$/.test(s)||!!paneCommand(words)||/^(?:zoom|expand|enlarge|reset zoom|restore both|move closer|go back to normal)\b/.test(s)||

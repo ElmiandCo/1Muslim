@@ -1,5 +1,6 @@
 "use client";
 import {useLayoutEffect,useRef,useState,type RefObject} from "react";
+import {useHomeEntryReady} from "./HomeIntroBoundary";
 import {mountPaneIntro} from "./hudhud-pane-exchange";
 import {ambientStep,ambientTiming} from "../lib/hudhud-continuity";
 
@@ -7,6 +8,7 @@ import {ambientStep,ambientTiming} from "../lib/hudhud-continuity";
 // never the white gap. Nothing advances while the visitor inspects the photo.
 export function useHudHudAmbient(host:RefObject<HTMLDivElement|null>,idle:boolean,offer:boolean,
  resolved:boolean,frame:number,canAdvance:()=>boolean,advance:()=>void){
+ const entryReady=useHomeEntryReady();
  const [phase,setPhase]=useState("intro");
  const intro=useRef<ReturnType<typeof mountPaneIntro>|null>(null);
  const entered=useRef(false),invited=useRef(false),shown=useRef(0);
@@ -15,11 +17,11 @@ export function useHudHudAmbient(host:RefObject<HTMLDivElement|null>,idle:boolea
  if(offer)invited.current=true;
  const canInvite=invited.current;
  useLayoutEffect(()=>{
-  if(!host.current)return;
+  if(!host.current||!entryReady)return;
   const demo=mountPaneIntro(host.current);
   intro.current=demo;
   return demo.dismiss;
- },[host]);
+ },[host,entryReady]);
  useLayoutEffect(()=>{
   if(resolved||entered.current&&!idle)intro.current?.dismiss();
   if(!idle){setPhase("off");return}
@@ -29,7 +31,7 @@ export function useHudHudAmbient(host:RefObject<HTMLDivElement|null>,idle:boolea
  },[idle,canInvite,resolved]);
  useLayoutEffect(()=>{
   const root=host.current;
-  if(!root||!idle||resolved||phase==="off"||phase==="handoff")return;
+  if(!entryReady||!root||!idle||resolved||phase==="off"||phase==="handoff")return;
   const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches||
    (navigator as Navigator&{connection?:{saveData?:boolean}}).connection?.saveData;
   if(phase==="show")intro.current?.reveal(!!reduced);
@@ -82,6 +84,6 @@ export function useHudHudAmbient(host:RefObject<HTMLDivElement|null>,idle:boolea
    clearTimeout(timer);root.removeEventListener("hudhud:clear-intro",begin);
    document.removeEventListener("visibilitychange",visibility);
   };
- },[idle,host,resolved,phase,phase==="waiting"||phase==="show"?frame:-1]);
+ },[entryReady,idle,host,resolved,phase,phase==="waiting"||phase==="show"?frame:-1]);
  return idle?phase:"off";
 }

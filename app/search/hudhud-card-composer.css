@@ -1,0 +1,21 @@
+.shcVoiceFloat[data-inline-compose="true"]{position:relative!important;min-height:290px!important}
+.shcVoiceFloat[data-inline-compose="true"]>:not(.hhInlineComposer){visibility:hidden!important;pointer-events:none!important}
+.hhInlineComposer{position:absolute!important;inset:0;z-index:19;display:flex;flex-direction:column;gap:10px;padding:17px 20px 16px;background:linear-gradient(150deg,#ffffffee,#f7fafff5);color:#172337;border-radius:inherit;min-height:255px;box-sizing:border-box;animation:hhComposerLift .36s cubic-bezier(.2,.8,.2,1) both}
+@keyframes hhComposerLift{from{opacity:.3;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
+.hhInlineComposerHeader{display:flex;justify-content:space-between;align-items:center;gap:14px;color:#647285;font-size:12px;font-weight:700;letter-spacing:.03em}
+.hhInlineComposerHeader i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#6f81bd;margin-right:8px;box-shadow:0 0 0 4px #7894dc22}
+.hhInlineComposerHeader button{width:34px;height:34px;border:1px solid #dce3ee;border-radius:50%;background:white;color:#51617c;font-size:24px;cursor:pointer}
+.hhInlineComposer textarea{display:block;flex:1 1 auto;min-height:125px;resize:none;width:100%;border:0;outline:0;background:transparent;box-shadow:none!important;color:#162236!important;font-size:clamp(17px,2vw,22px)!important;line-height:1.45;padding:5px 0;overflow:auto}
+.hhInlineComposer textarea::placeholder{color:#93a0b3}
+.hhInlineComposeInterim{font-size:14px;color:#5c64b7;margin:0;max-height:52px;overflow:hidden}
+.hhInlineComposer footer{margin-top:auto;display:flex;align-items:center;gap:10px;min-height:52px}
+.hhInlineComposeMic{border:1px solid #d9e2ef;border-radius:16px;padding:9px 11px;background:#f0f4fb;color:#344a6a;font-weight:700;font-size:12px;cursor:pointer;min-height:40px}
+.hhInlineComposeMic[aria-pressed="true"]{background:#ebe8ff;color:#4c43be;border-color:#ccc4ff}
+.hhInlineComposeCount{margin-left:auto;color:#7f899d;font-size:12px;white-space:nowrap}
+.hhInlineComposeSend{width:48px;height:48px;min-width:48px;border:0;border-radius:50%;background:#515ad5;color:#fff;font-size:27px;line-height:1;cursor:pointer;box-shadow:0 6px 17px #515ad53a}
+.hhInlineComposeSend:disabled{opacity:.42;cursor:default}
+html[data-one-chrome="night"] .hhInlineComposer,.smhNight .hhInlineComposer{background:linear-gradient(145deg,#18212a,#111b26);color:#edf1fa}
+html[data-one-chrome="night"] .hhInlineComposer textarea,.smhNight .hhInlineComposer textarea{color:#edf1fa!important}
+html[data-one-chrome="night"] .hhInlineComposerHeader button,.smhNight .hhInlineComposerHeader button{background:#273341;color:#e5eaf6;border-color:#526173}
+@media(max-width:600px){.hhInlineComposer{padding:14px 15px}.shcVoiceFloat[data-inline-compose="true"]{min-height:290px!important}.hhInlineComposeMic{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.hhInlineComposer{animation:none}}
