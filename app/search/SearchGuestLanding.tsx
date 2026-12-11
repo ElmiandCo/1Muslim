@@ -81,7 +81,7 @@ export default function SearchGuestLanding({
   };
   sync();window.addEventListener("resize",sync);
   return()=>window.removeEventListener("resize",sync);
- },[value]);
+ },[value,composerOpen]);
  const [night,setNight]=useState(false);
  useEffect(()=>{
   const device=window.matchMedia("(prefers-color-scheme: dark)");
@@ -166,7 +166,7 @@ export default function SearchGuestLanding({
     <div className="smhInputWrap">
      <textarea ref={guestInput} aria-label="Search 1Muslim with HudHud"
       placeholder="Search 1Muslim.Live" rows={1} spellCheck
-      autoComplete="off" value={value} onChange={event=>onValueChange(event.target.value)}
+      autoComplete="off" value={composerOpen?"":value} onChange={event=>onValueChange(event.target.value)}
       readOnly onFocus={()=>setComposerOpen(true)}
       onKeyDown={event=>{
        if(homeSearchEnterSubmits(event.key,event.shiftKey,event.nativeEvent.isComposing,
@@ -174,7 +174,7 @@ export default function SearchGuestLanding({
         event.preventDefault();if(value.trim())event.currentTarget.form?.requestSubmit();
        }
       }} maxLength={900}/>
-     <span className="smhGuestInputMeasure" ref={guestMeasure} aria-hidden="true">{value||" "}</span>
+     <span className="smhGuestInputMeasure" ref={guestMeasure} aria-hidden="true">{composerOpen?" ":value||" "}</span>
     </div>
     <button className="smhSubmit" type="submit" aria-label="Ask HudHud" disabled={!value.trim()}>↗</button>
     <button className="smhAvatar smhGuestAvatar" type="button" onClick={onOpenHudHud}
