@@ -3,20 +3,53 @@ import {quranVerseKey} from "./quran-verse-navigation.ts";
 // Canonical transliterations from the existing Qur'an Intelligence Dashboard.
 // Require an explicit surah/verse phrase; do not interpret ordinary names as scripture.
 const SURAHS=["Al-Fatihah","Al-Baqarah","Ali 'Imran","An-Nisa","Al-Ma'idah","Al-An'am","Al-A'raf","Al-Anfal","At-Tawbah","Yunus","Hud","Yusuf","Ar-Ra'd","Ibrahim","Al-Hijr","An-Nahl","Al-Isra","Al-Kahf","Maryam","Ta-Ha","Al-Anbiya","Al-Hajj","Al-Mu'minun","An-Nur","Al-Furqan","Ash-Shu'ara","An-Naml","Al-Qasas","Al-Ankabut","Ar-Rum","Luqman","As-Sajdah","Al-Ahzab","Saba","Fatir","Ya-Sin","As-Saffat","Sad","Az-Zumar","Ghafir","Fussilat","Ash-Shura","Az-Zukhruf","Ad-Dukhan","Al-Jathiyah","Al-Ahqaf","Muhammad","Al-Fath","Al-Hujurat","Qaf","Adh-Dhariyat","At-Tur","An-Najm","Al-Qamar","Ar-Rahman","Al-Waqi'ah","Al-Hadid","Al-Mujadilah","Al-Hashr","Al-Mumtahanah","As-Saff","Al-Jumu'ah","Al-Munafiqun","At-Taghabun","At-Talaq","At-Tahrim","Al-Mulk","Al-Qalam","Al-Haqqah","Al-Ma'arij","Nuh","Al-Jinn","Al-Muzzammil","Al-Muddaththir","Al-Qiyamah","Al-Insan","Al-Mursalat","An-Naba","An-Nazi'at","Abasa","At-Takwir","Al-Infitar","Al-Mutaffifin","Al-Inshiqaq","Al-Buruj","At-Tariq","Al-A'la","Al-Ghashiyah","Al-Fajr","Al-Balad","Ash-Shams","Al-Layl","Ad-Duha","Ash-Sharh","At-Tin","Al-Alaq","Al-Qadr","Al-Bayyinah","Az-Zalzalah","Al-Adiyat","Al-Qari'ah","At-Takathur","Al-Asr","Al-Humazah","Al-Fil","Quraysh","Al-Ma'un","Al-Kawthar","Al-Kafirun","An-Nasr","Al-Masad","Al-Ikhlas","Al-Falaq","An-Nas"] as const;
+// ASR can spell out a complete chapter/ayah number instead of returning digits.
+// Parse only an explicit reference marker and a grammatical cardinal, never a
+// loose word-by-word replacement ("one and two" is not a single number).
+const smallCardinals="zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ");
+const tensCardinals="twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
+const cardinalTerm="(?:"+[...smallCardinals,...tensCardinals,"hundred","thousand","million","billion","point","half","halves","quarter","quarters"].join("|")+")";
+const spokenMarkers=new RegExp("\\b(surah?|sura|chapter|verse|ayah|ayat)\\s+(?:number\\s+)?("+cardinalTerm+"(?:[- ]+(?:and[- ]+)?"+cardinalTerm+")*)\\b","g");
+const belowHundred=(tokens:string[]):number|null=>{
+ if(tokens.length===1){
+  const small=smallCardinals.indexOf(tokens[0]),tens=tensCardinals.indexOf(tokens[0]);
+  return small>=0?small:tens>=0?(tens+2)*10:null;
+ }
+ if(tokens.length!==2)return null;
+ const tens=tensCardinals.indexOf(tokens[0]),unit=smallCardinals.indexOf(tokens[1]);
+ return tens>=0&&unit>=1&&unit<=9?(tens+2)*10+unit:null;
+};
+const spokenCardinal=(phrase:string):number|null=>{
+ const tokens=phrase.split(/[- ]+/);
+ if(tokens[1]!=="hundred")return belowHundred(tokens);
+ const hundreds=smallCardinals.indexOf(tokens[0]);
+ if(hundreds<1||hundreds>9)return null;
+ if(tokens.length===2)return hundreds*100;
+ const remainder=belowHundred(tokens.slice(tokens[2]==="and"?3:2));
+ return remainder!==null&&remainder>0?hundreds*100+remainder:null;
+};
+const normalizeSpokenCardinalMarkers=(text:string)=>text.replace(spokenMarkers,(match,marker,phrase)=>{
+ const value=spokenCardinal(phrase);
+ return value===null?match:marker+" "+value;
+});
+// Do not convert a first word into a single verse when the following words
+// identify another number, a fraction or a range (including mixed digits/words).
+const spokenNumberTail=new RegExp("^\\s+(?:(?:to|through|and|or|then|plus|minus|point)\\s+(?:a\\s+)?)?"+cardinalTerm+"\\b|^\\s*[+\\-–—−:./,;]\\s*"+cardinalTerm+"\\b|^\\s+\\d");
+
 // Speech keyboards can emit Arabic-Indic or Persian digits. Keep the same
 // explicit reference requirement and validate against the canonical counts.
-const normalizeVerseReference=(text:string)=>text.toLowerCase()
+const normalizeVerseReference=(text:string)=>normalizeSpokenCardinalMarkers(text.toLowerCase()
  .replace(/[٠-٩۰-۹]/g,digit=>String(digit.charCodeAt(0)-(digit.charCodeAt(0)>=0x06f0?0x06f0:0x0660)))
  // Recognize explicit spoken "verse number 16" and "chapter number 5"
  // without translating unrelated number words or guessing a reference.
  .replace(/\b(surah?|sura|chapter|verse|ayah|ayat)\s+number\s+(?=\d)/g,"$1 ")
  // Normalize scholarly Latin transliteration without changing Arabic letters or punctuation used for ranges.
  .replace(/[a-z\u00C0-\u024F\u1E00-\u1EFF][\u0300-\u036F]*/g,letter=>letter.normalize("NFD").replace(/[\u0300-\u036F]/g,""))
- .replace(/[’‘ʿʾ]/g,"'").replace(/[\u2010\u2011]/g,"-").replace(/[أإآٱ]/g,"ا").replace(/[\u0640\u064B-\u065F\u0670]/g,"").replace(/\s+/g," ").trim();
+ .replace(/[’‘ʿʾ]/g,"'").replace(/[\u2010\u2011]/g,"-").replace(/[أإآٱ]/g,"ا").replace(/[\u0640\u064B-\u065F\u0670]/g,"").replace(/\s+/g," ").trim());
 // A single-verse reader must not silently truncate a range, decimal, timestamp or attached identifier.
 const singleVerseBoundary=(q:string,match:RegExpExecArray):boolean=>{
  const tail=q.slice(match.index+match[0].length);
- return !/^[a-z0-9\u0621-\u063a\u0641-\u064a]/.test(tail)&&
+ return !spokenNumberTail.test(tail)&& !/^[a-z0-9\u0621-\u063a\u0641-\u064a]/.test(tail)&&
   !/^\s*(?:[+\-\u2012-\u2015\u2212:./,;،؛٫٬]\s*\d|(?:to|through|and|or|الى|الي|و|او|ثم)\s*\d)/.test(tail);
 };
 // Return chapter/verse captures in that order for both spoken word orders.

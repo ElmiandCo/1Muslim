@@ -858,3 +858,46 @@ test("Explicit spoken number markers route Quran references without truncating l
   assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
  }
 });
+
+
+test("Spelled ASR cardinal numbers resolve exact Qur’an verses without truncating mixed or spoken ranges",async()=>{
+ const {hudHudRequestedVerseKey,hudHudCitedVerseKey}=await import("../app/lib/hudhud-quran-request.ts");
+ for(const [phrase,expected] of [
+  ["Surah Ikhlas verse one","112:1"],
+  ["Surah Nahl verse sixteen","16:16"],
+  ["Sūrah an-Naḥl verse one hundred and twenty-eight","16:128"],
+  ["Surah Nahl verse one hundred twenty nine",null],
+  ["Quran chapter two verse two hundred and fifty-five","2:255"],
+  ["Quran chapter number two, verse number two hundred fifty five","2:255"],
+  ["Verse two hundred and eighty-six of chapter two","2:286"],
+  ["Verse two hundred and eighty-seven of chapter two",null],
+  ["Surah number one hundred fourteen ayah six","114:6"],
+  ["Surah number one hundred and fourteen ayah seven",null],
+  ["Ayah twenty-one in Surah Baqarah","2:21"],
+  ["Chapter two verse twenty","2:20"],
+  ["Surah Fatiha verse one","1:1"],
+  ["Surah Fatiha verse one and explain it","1:1"],
+  ["Surah Fatiha verse one to seven",null],
+  ["Surah Fatiha verse one and two",null],
+  ["Surah Fatiha verse one and a half",null],
+  ["Surah Fatiha verse one point five",null],
+  ["Surah Fatiha verse one hundred thousand",null],
+  ["Surah Nahl verse sixteen or seventeen",null],
+  ["Surah Nahl verse sixteen, seventeen",null],
+  ["Surah Nahl verse 16 and seventeen",null],
+  ["Surah Nahl verse sixteen and 17",null],
+  ["Surah Nahl verse sixteen 17",null],
+  ["Surah Nahl verse sixteen point five",null],
+  ["Surah Nahl verse zero",null],
+  ["Surah Nahl verse negative one",null],
+  ["Quran 2:255 through two hundred and fifty-six",null],
+  ["Quran 2:255, please.","2:255"],
+  ["Quran 2:255 is beautiful.","2:255"],
+  ["I have one hundred books",null],
+  ["What is verse number theory?",null],
+  ["القرآن ٥:١","5:1"]
+ ]){
+  assert.equal(hudHudRequestedVerseKey(phrase),expected,phrase);
+  assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
+ }
+});
