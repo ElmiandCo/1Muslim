@@ -901,3 +901,149 @@ test("Spelled ASR cardinal numbers resolve exact Qur’an verses without truncat
   assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
  }
 });
+
+
+test("Explicit spoken ordinal references resolve only one canonical Quran verse",async()=>{
+ const {hudHudRequestedVerseKey,hudHudCitedVerseKey}=await import("../app/lib/hudhud-quran-request.ts");
+ for(const [phrase,expected] of [
+  [
+    "First verse of Surah Nahl",
+    "16:1"
+  ],
+  [
+    "The second verse in Surah Ikhlas",
+    "112:2"
+  ],
+  [
+    "Read the tenth verse of chapter 2",
+    "2:10"
+  ],
+  [
+    "The 255th verse of Surah Al-Baqarah",
+    "2:255"
+  ],
+  [
+    "21st verse of Surah Nahl",
+    "16:21"
+  ],
+  [
+    "22nd verse of Surah Nahl",
+    "16:22"
+  ],
+  [
+    "23rd verse of Surah Nahl",
+    "16:23"
+  ],
+  [
+    "11th verse of Surah Nahl",
+    "16:11"
+  ],
+  [
+    "Surah Nahl first verse",
+    "16:1"
+  ],
+  [
+    "Surah Ikhlas the third ayah",
+    "112:3"
+  ],
+  [
+    "Surah Nahl's 16th verse",
+    "16:16"
+  ],
+  [
+    "Surah Nahl, fourth verse",
+    "16:4"
+  ],
+  [
+    "Chapter 2 255th verse",
+    "2:255"
+  ],
+  [
+    "Chapter two third verse",
+    "2:3"
+  ],
+  [
+    "Sūrah an-Naḥl second verse",
+    "16:2"
+  ],
+  [
+    "Seventeenth verse of Surah Nahl",
+    "16:17"
+  ],
+  [
+    "Surah Nahl twenty-first verse",
+    "16:21"
+  ],
+  [
+    "Forty second verse of Surah Nahl",
+    "16:42"
+  ],
+  [
+    "Surah Nahl ninetieth verse",
+    "16:90"
+  ],
+  [
+    "129th verse of Surah Nahl",
+    null
+  ],
+  [
+    "Surah Ikhlas fifth verse",
+    null
+  ],
+  [
+    "21th verse of Surah Nahl",
+    null
+  ],
+  [
+    "Surah Nahl 11st verse",
+    null
+  ],
+  [
+    "Surah Nahl first verse and second verse",
+    null
+  ],
+  [
+    "Surah Nahl first verse and 2",
+    null
+  ],
+  [
+    "Surah Fatiha first verse and second verse",
+    null
+  ],
+  [
+    "Surah Nahl verse 16 and seventeenth verse",
+    null
+  ],
+  [
+    "Surah Nahl verse 16 or twenty-first verse",
+    null
+  ],
+  [
+    "Verse 16 of Surah Nahl: 17",
+    null
+  ],
+  [
+    "آية ١٦ من سورة النحل: ١٧",
+    null
+  ],
+  [
+    "Surah Nahl verse sixteen",
+    "16:16"
+  ],
+  [
+    "Quran 2:255",
+    "2:255"
+  ],
+  [
+    "What is the first verse in a song?",
+    null
+  ],
+  [
+    "The first verse of a poem",
+    null
+  ]
+]){
+  assert.equal(hudHudRequestedVerseKey(phrase),expected,phrase);
+  assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
+ }
+});
