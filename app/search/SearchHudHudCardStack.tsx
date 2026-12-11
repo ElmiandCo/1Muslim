@@ -1860,14 +1860,15 @@ export default function SearchHudHudCardStack({
        </div>
        {!(dockedCommand&&editorial)&&speechHistoryContent}
       </div>
-      {dockedCommand&&editorial&&<><button type="button" className="hhChatExpand" onClick={()=>panes.camera.current?.chatToggle()} aria-label="Expand or close full chat">⛶</button><button type="button" className="hhOpenChatBar" onClick={()=>panes.root.current?.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:"half"}))} aria-label="Open HudHud chat">Chat with HudHud <span aria-hidden="true">↑</span></button><HudHudSpeechShelf historyRef={speechHistoryScroll} onReviewSwipe={scrollSpeechReview}>
+      {dockedCommand&&editorial&&<><button type="button" className="hhChatExpand" onClick={()=>panes.camera.current?.chatToggle()} aria-label="Expand or close full chat">⛶</button><button type="button" className="hhOpenChatBar" onClick={()=>panes.root.current?.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:"half"}))} aria-label="Open HudHud chat">Chat with HudHud <span aria-hidden="true">↑</span></button></>}
+      {dockedCommand&&editorial&&<HudHudSpeechShelf historyRef={speechHistoryScroll} onReviewSwipe={scrollSpeechReview}>
        {speechHistoryContent}
        <HudHudMessengerComposer
         onSendMessage={text=>(onMessengerSend??onIdlePhotoQuery)?.(text)}
         onMicrophone={()=>togglePanelMicrophone(false)}
         listening={listening}
        />
-      </HudHudSpeechShelf></>}
+      </HudHudSpeechShelf>}
      </div>:
       isAnswerMode?<div className="shcVoiceCopy shcSceneCopy">
        {preparing?<p>Finding a thoughtful answer for you…</p>:
