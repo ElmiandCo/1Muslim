@@ -190,6 +190,11 @@ const bibleBookReference=new RegExp("\\b(?:(?:[123]|first|second|third)\\s+)?(?:
 const explicitBibleReference=/\b(?:bible|torah|gospel|old testament|new testament)\s+(?:chapter\s+)?\d{1,3}\s*(?::|[,.;-]?\s*verses?\s+\d)/;
 const foreignVerseContext=(q:string)=>bibleBookReference.test(q)||explicitBibleReference.test(q)||(bibleContext.test(q)&&!explicitQuranContext(q));
 
+// Multiple independent numeric citations cannot identify a single Home verse.
+// In particular, a clock time or another scripture reference before a Quran
+// citation must never cause the reader to open the first number pair.
+const hasMultipleNumericCitations=(q:string):boolean=>(q.match(/\b\d{1,3}\s*:\s*\d{1,3}\b/g)||[]).length>1;
+
 /** Explicit verse request → exact Qur'an key. Never infer a verse from broad topics.
  * First verse of the Qur'an means 1:1 (Al-Fatihah) in our source provider;
  * Surah Al-Furqan 25:1 is a DIFFERENT verse shown by the owner's style sample.
@@ -197,7 +202,7 @@ const foreignVerseContext=(q:string)=>bibleBookReference.test(q)||explicitBibleR
  */
 export function hudHudRequestedVerseKey(input:string):string|null{
  const q=normalizeVerseReference(input);
- if(!q||q.length>240||foreignVerseContext(q))return null;
+ if(!q||q.length>240||hasMultipleNumericCitations(q)||foreignVerseContext(q))return null;
  const context=/\b(?:qur'?an|quran|koran|sura(?:h)?|chapter|verse|verses|ayah|ayat|fatiha|furqan)\b/.test(q)||arabicVerseContext(q);
  const number=numericVerseRequest(q);
  if(context&&number){
@@ -219,7 +224,7 @@ export function hudHudRequestedVerseKey(input:string):string|null{
  * presentation so Home can route them to its single verified white reader. */
 export function hudHudCitedVerseKey(text:string):string|null{
  const q=normalizeVerseReference(text);
- if(foreignVerseContext(q))return null;
+ if(hasMultipleNumericCitations(q)||foreignVerseContext(q))return null;
  if(!/\b(?:qur'?an|quran|koran|surah?|sura|ayah|ayat|verse|al-anfal)\b/.test(q)&&!arabicVerseContext(q))return null;
  const hit=numericVerseRequest(q);
  if(!hit)return namedVerseRequest(q);

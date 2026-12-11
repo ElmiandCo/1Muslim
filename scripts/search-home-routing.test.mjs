@@ -1231,3 +1231,29 @@ test("Explicit Bible references never become Quran reader verse keys",async()=>{
   assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
  }
 });
+
+
+test("Multiple independent numeric citations never select the first as a Home Quran verse",async()=>{
+ const {hudHudRequestedVerseKey,hudHudCitedVerseKey}=await import("../app/lib/hudhud-quran-request.ts");
+ for(const [phrase,expected] of [
+  ["Quran 2:255 and Quran 3:16",null],
+  ["Quran 2:255; Surah 3:16",null],
+  ["Quran 2:255 then 3:16",null],
+  ["Quran 2:255, 3:16",null],
+  ["At 10:30, show Quran 2:255",null],
+  ["Quran 2:255 and 2:255",null],
+  ["القرآن ٢:٢٥٥ و ٣:١٦",null],
+  ["القرآن ۲:۲۵۵، ۳:۱۶",null],
+  ["Compare Quran 2:255 with 3:16",null],
+  ["Quran 2:255 and explain it","2:255"],
+  ["Surah Nahl verse 16","16:16"],
+  ["Quran 2:255","2:255"],
+  ["القرآن ٢:٢٥٥","2:255"],
+  ["Quran 2:255 and explain the Bible","2:255"],
+  ["Quran 2:255, please.","2:255"],
+  ["Explain Quran (5:1).","5:1"]
+ ]){
+  assert.equal(hudHudRequestedVerseKey(phrase),expected,phrase);
+  assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
+ }
+});
