@@ -37,9 +37,17 @@ test("Home camera in Chrome • portrait and landscape, taps, pinch, voice and r
     root.style.transition="none";root.dataset.prices="hidden";root.querySelector("nav").remove();
     check(root.offsetHeight===outer&&Math.abs(second[pos]-first[pos]-first[size]-6)<=1,"geometry");
     const tap=el=>el.dispatchEvent(new MouseEvent("click",{detail:1,bubbles:true,cancelable:true}));
-    tap(first);check(tapped==="top","single tap");tap(first);check(second[size]===40,"expand");
+    const initialFirst=first[size],initialSecond=second[size];
+    const half=(actual,initial)=>Math.abs(actual-initial/2)<=3;
+    tap(first);check(tapped==="top","single tap");tap(first);check(root.dataset.focusPane==="top"&&half(second[size],initialSecond),"expand halves other pane");
     tap(second);check(!root.dataset.focusPane,"strip");
-    tap(second);tap(second);check(first[size]===40,"reverse");tap(second);tap(second);check(!root.dataset.focusPane,"restore");
+    tap(second);tap(second);check(root.dataset.focusPane==="bottom"&&half(first[size],initialFirst),"reverse halves other pane");
+    let shelfMode;
+    root.addEventListener("hudhud:shelf",e=>shelfMode=e.detail);
+    tap(second);tap(second);check(root.dataset.chatFull==="true"&&shelfMode==="full","second-stage conversation");
+    check(second[size]>initialSecond,"expanded chat geometry");
+    camera.chatToggle();check(!root.dataset.chatFull&&root.dataset.focusPane==="bottom"&&shelfMode==="half","exit full chat");
+    tap(first);check(!root.dataset.focusPane,"restore both panes");
     function pinch(type,d){
      const e=new Event(type,{bubbles:true,cancelable:true});
      Object.defineProperty(e,"touches",{value:d?[{target:first,clientX:20,clientY:50},{target:first,clientX:20+d,clientY:50}]:[]});first.dispatchEvent(e);
@@ -48,7 +56,7 @@ test("Home camera in Chrome • portrait and landscape, taps, pinch, voice and r
     check(first.style.getPropertyValue("--hh-zoom")==="2"&&second.dataset.magnified!=="true","pinch");
     camera.command("Go back to normal.","");check(first.dataset.magnified==="false","reset");
     first.querySelector(".shcPhotoFloat").innerHTML='<div class="shcQuranLanding"></div>';
-    check(camera.command("Expand the Qur’an.","")&&second[size]===40,"reader");
+    check(camera.command("Expand the Qur’an.","")&&half(second[size],initialSecond)&&first.dataset.magnified==="true","reader");
     camera.command("Show both screens.","");check(root.firstElementChild===first&&root.lastElementChild===second,"identity");
     const flight=document.createElement("div");
     flight.className="hhFlight";
