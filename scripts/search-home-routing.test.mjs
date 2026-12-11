@@ -1109,3 +1109,125 @@ test("Compound spoken ordinals never fall back to a trailing first or second ver
   assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
  }
 });
+
+
+test("Explicit Bible references never become Quran reader verse keys",async()=>{
+ const {hudHudRequestedVerseKey,hudHudCitedVerseKey}=await import("../app/lib/hudhud-quran-request.ts");
+ for(const [phrase,expected] of [
+  [
+    "What does the Bible say in chapter 3 verse 16?",
+    null
+  ],
+  [
+    "John chapter 3 verse 16",
+    null
+  ],
+  [
+    "Explain Matthew 5:1 verse",
+    null
+  ],
+  [
+    "Genesis chapter 1 verse 1",
+    null
+  ],
+  [
+    "Romans 8:28 verse",
+    null
+  ],
+  [
+    "Bible verse 3:16",
+    null
+  ],
+  [
+    "Old Testament chapter 2 verse 1",
+    null
+  ],
+  [
+    "New Testament chapter 1 verse 1",
+    null
+  ],
+  [
+    "Torah chapter 2 verse 3",
+    null
+  ],
+  [
+    "Gospel chapter 4 verse 5",
+    null
+  ],
+  [
+    "First Corinthians chapter thirteen verse four",
+    null
+  ],
+  [
+    "Psalm 23 verse 1",
+    null
+  ],
+  [
+    "Explain 1 John 4:8 verse",
+    null
+  ],
+  [
+    "Daniel chapter 7 verse 13",
+    null
+  ],
+  [
+    "Compare John 3:16 with Quran 2:255",
+    null
+  ],
+  [
+    "Compare Quran 2:255 with John 3:16",
+    null
+  ],
+  [
+    "Bible 3:16 and Qur'an 2:255",
+    null
+  ],
+  [
+    "Surah Nahl verse 16 and Matthew 5:1",
+    null
+  ],
+  [
+    "Compare Quran 2:255 with the Bible",
+    "2:255"
+  ],
+  [
+    "What does Quran 2:255 say about the Bible?",
+    "2:255"
+  ],
+  [
+    "Surah Nahl verse 16",
+    "16:16"
+  ],
+  [
+    "Quran chapter two verse two hundred and fifty-five",
+    "2:255"
+  ],
+  [
+    "What is chapter 2 verse 255?",
+    "2:255"
+  ],
+  [
+    "Quran 5:1",
+    "5:1"
+  ],
+  [
+    "القرآن ٥:١",
+    "5:1"
+  ],
+  [
+    "John asked me about Quran 2:255",
+    "2:255"
+  ],
+  [
+    "Tell me about the Bible",
+    null
+  ],
+  [
+    "Quran 2:255 and explain the gospel",
+    "2:255"
+  ]
+]){
+  assert.equal(hudHudRequestedVerseKey(phrase),expected,phrase);
+  assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
+ }
+});
