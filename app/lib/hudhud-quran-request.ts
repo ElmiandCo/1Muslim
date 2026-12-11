@@ -7,6 +7,9 @@ const SURAHS=["Al-Fatihah","Al-Baqarah","Ali 'Imran","An-Nisa","Al-Ma'idah","Al-
 // explicit reference requirement and validate against the canonical counts.
 const normalizeVerseReference=(text:string)=>text.toLowerCase()
  .replace(/[٠-٩۰-۹]/g,digit=>String(digit.charCodeAt(0)-(digit.charCodeAt(0)>=0x06f0?0x06f0:0x0660)))
+ // Recognize explicit spoken "verse number 16" and "chapter number 5"
+ // without translating unrelated number words or guessing a reference.
+ .replace(/\b(surah?|sura|chapter|verse|ayah|ayat)\s+number\s+(?=\d)/g,"$1 ")
  // Normalize scholarly Latin transliteration without changing Arabic letters or punctuation used for ranges.
  .replace(/[a-z\u00C0-\u024F\u1E00-\u1EFF][\u0300-\u036F]*/g,letter=>letter.normalize("NFD").replace(/[\u0300-\u036F]/g,""))
  .replace(/[’‘ʿʾ]/g,"'").replace(/[\u2010\u2011]/g,"-").replace(/[أإآٱ]/g,"ا").replace(/[\u0640\u064B-\u065F\u0670]/g,"").replace(/\s+/g," ").trim();
@@ -14,7 +17,7 @@ const normalizeVerseReference=(text:string)=>text.toLowerCase()
 const singleVerseBoundary=(q:string,match:RegExpExecArray):boolean=>{
  const tail=q.slice(match.index+match[0].length);
  return !/^[a-z0-9\u0621-\u063a\u0641-\u064a]/.test(tail)&&
-  !/^\s*(?:[-\u2012-\u2015\u2212:./,،]\s*\d|(?:to|through|and|or|الى|الي|و|او|ثم)\s*\d)/.test(tail);
+  !/^\s*(?:[+\-\u2012-\u2015\u2212:./,;،؛٫٬]\s*\d|(?:to|through|and|or|الى|الي|و|او|ثم)\s*\d)/.test(tail);
 };
 // Return chapter/verse captures in that order for both spoken word orders.
 // Explicit Arabic letters avoid Unicode property escapes on the ES2017 target.
