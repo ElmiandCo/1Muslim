@@ -817,7 +817,7 @@ export default function SearchHudHudCardStack({
  // First-party TTS/storyboard tracks char offsets from browser speech
  // boundaries when available; its existing fallback is best-effort only.
  // Do not create more slides or audio for visual transitions.
- const spokenCueEnabled=Boolean(!singleHero&&scene&&storyboard&&(speaking||storyboard.playing||playbackPaused)&&
+ const spokenCueEnabled=Boolean(!singleHero&&scene&&storyboard&&
   scene.kind!=="verse"&&scene.kind!=="hadith"&&!showingMembership);
  const sceneCues=useMemo(()=>hudHudVisualKeywordCues(question,scene?.narration||"",20),
   [question,scene?.narration]);
@@ -912,9 +912,9 @@ export default function SearchHudHudCardStack({
  const heldSource=portraitActive&&!portrait?sourceImages.find(item=>item.imageUrl===lastInAnswer):null;
  const matchingBeat=exactBeat?[extraPhoto,matchedCuePhoto,...sourceImages].find(p=>p&&matchesContext(p.title,exactBeat)):null;
  const currentPhoto=hasReply?(
-  portraitActive?portrait||heldSource||null:
-  manualPhoto||(exactBeat?matchingBeat:(compound?sourceImages[0]:null)||extraPhoto||plannedPhoto||(activeCue?matchedCuePhoto:
-  scenePhotos[sceneIndex]||recentBeatPhoto||(beatSubject||sceneIndex>0?null:sourceImages[0])))||null
+  manualPhoto||(portraitActive&&(portrait||heldSource))||
+  (exactBeat?matchingBeat:(compound?sourceImages[0]:null)||extraPhoto||plannedPhoto||(activeCue?matchedCuePhoto:null)||
+  scenePhotos[sceneIndex]||recentBeatPhoto||(beatSubject||sceneIndex>0?null:sourceImages[0]))||null
  ):null;
  const photoUrl=safeGalleryUrl(currentPhoto?.imageUrl)||safeGalleryUrl(currentPhoto?.thumbnailUrl);
  // One real motion query per public subject; an exact spoken cue wins over
@@ -1346,6 +1346,7 @@ export default function SearchHudHudCardStack({
   !preparing&&!showingOffer&&!errorMessage.trim());
  const captionFinished=Boolean(storyboard&&!storyboard.playing&&!playbackPaused&&!speaking);
  // If muted, show genuine current HudHud words as TEXT (no fake TTS timing).
+ const reviewingSlide=Boolean(liveCaption&&(playbackPaused||(!storyboard?.playing&&!speaking&&!voicePending)));
  const silentHudHudText=Boolean(liveCaption&&
   (!speakerOn||(!speaking&&!voicePending)));
   // Freeze the genuine TTS position on completion; ending never reveals
@@ -1717,14 +1718,16 @@ export default function SearchHudHudCardStack({
      data-inline-compose={inlineComposer?.active?"true":undefined}
      role={onCommandCenterTap||onMessengerMicrophone?"group":undefined}
      tabIndex={onCommandCenterTap||onMessengerMicrophone?0:undefined}
-     aria-label={canToggleNarration?(playbackPaused?"HudHud paused. Tap to resume presentation.":"HudHud playing. Tap to pause presentation."):
+     aria-label={dockedCommand&&editorial?"HudHud presentation and chat controls":canToggleNarration?(playbackPaused?"HudHud paused. Tap to resume presentation.":"HudHud playing. Tap to pause presentation."):
       onCommandCenterTap||onMessengerMicrophone?"HudHud panel. Tap to confirm or resume microphone listening.":undefined}
      onClick={event=>{
       if(!(onMessengerMicrophone||onCommandCenterTap||canToggleNarration))return;
       const target=event.target;
-      // The owner\'s lower strip is tap-to-talk even on blank composer space.
+      // Legacy panels retain tap-to-talk; the editorial dock uses explicit controls.
       // Individual buttons, fields, links, shelf and handle still own clicks.
       if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true],.shcSpeechHistory,.shcSpeechShelf,.shcCommandResizeHandle"))return;
+      if(target instanceof Element&&target.closest(".shcPausedSlideReview"))return;
+      if(dockedCommand&&editorial)return;
       event.stopPropagation();
       if(videoOwnsAudio)return;
       if(canToggleNarration){onPause?.();return}
@@ -1732,6 +1735,7 @@ export default function SearchHudHudCardStack({
      }}
      onKeyDown={event=>{
       if(!(onMessengerMicrophone||onCommandCenterTap||canToggleNarration)||event.target!==event.currentTarget)return;
+      if(dockedCommand&&editorial)return;
       if(event.key==="Enter"||event.key===" "){
        event.preventDefault();event.stopPropagation();
        if(videoOwnsAudio)return;
@@ -1775,7 +1779,7 @@ export default function SearchHudHudCardStack({
        <div className="shcSpeechNow" ref={activeSpeechScroll}
         data-active-speaker={userOwnsSpeechStage?"user":"hudhud"}>
         {!dual&&<HudHudVoiceRibbon bands={audioBands} speaking={speaking} listening={listening} paused={playbackPaused}/>}
-        {!hasReply&&!introPermissionReady&&!listening&&!showInlineVoice&&!micTapNotice&&!visualConfirmation.trim()&&!showingOffer&&!freeLimitReached&&
+        {!dockedCommand&&!hasReply&&!introPermissionReady&&!listening&&!showInlineVoice&&!micTapNotice&&!visualConfirmation.trim()&&!showingOffer&&!freeLimitReached&&
          <p className="shcTapHereToTalk">Tap here to talk</p>}
         {micTapNotice&&!showInlineVoice&&!liveTranscript.trim()&&<div key={micNoticeEpoch} className="shcMicTypewriterNotice" data-state-icon-only={micTapNotice!=="Mic on"&&micTapNotice!=="Mic off"?"false":"true"} aria-hidden={micTapNotice==="Mic on"||micTapNotice==="Mic off"} role="status" aria-live="polite" aria-atomic="true"><span>{micTapNotice}</span></div>}
        {canShowQuietNudge&&quietNudge!=="none"&&hasReply&&!showInlineVoice&&!micTapNotice&&!listening&&<div className="shcQuietNudge" data-nudge={quietNudge} role="status" aria-live="polite" aria-atomic="true">
@@ -1823,7 +1827,9 @@ export default function SearchHudHudCardStack({
           {explaining?"Stop explanation":explanation?"Back to verse controls":"Explain "+verseLookupKey}
          </button>}
          <QuranReturnButton running={Boolean(storyboard?.playing&&!playbackPaused)} embedded={embeddedStory} onReturn={returnToStory}/>
-        </section>:liveCaption?<div className="shcKeyPassages shcLiveCaption" data-messenger-speaker="hudhud" aria-label="HudHud spoken words">
+        </section>:reviewingSlide?<div key={"review-"+sceneIndex} className="shcPausedSlideReview" role="region" aria-label="Read the complete current slide" tabIndex={0} onClick={event=>event.stopPropagation()}>
+          <p dir="auto">{displayNarration}</p>
+         </div>:liveCaption?<div className="shcKeyPassages shcLiveCaption" data-messenger-speaker="hudhud" aria-label="HudHud spoken words">
         {!dual&&departingScene&&<p className="shcSlideDeparting" aria-hidden="true">{departingScene}</p>}
         <p key={sceneIndex} className="shcNarratedFullText shcLiveNarratedText"
          aria-label={displayNarration} dir="auto">
@@ -1860,6 +1866,7 @@ export default function SearchHudHudCardStack({
        </div>
        {!(dockedCommand&&editorial)&&speechHistoryContent}
       </div>
+      {dockedCommand&&editorial&&<><button type="button" className="hhChatExpand" onClick={()=>panes.camera.current?.chatToggle()} aria-label="Expand or close full chat">⛶</button><button type="button" className="hhOpenChatBar" onClick={()=>panes.root.current?.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:"half"}))} aria-label="Open HudHud chat">Chat with HudHud <span aria-hidden="true">↑</span></button></>}
       {dockedCommand&&editorial&&<HudHudSpeechShelf historyRef={speechHistoryScroll} onReviewSwipe={scrollSpeechReview}>
        {speechHistoryContent}
        <HudHudMessengerComposer
@@ -1925,8 +1932,9 @@ export default function SearchHudHudCardStack({
   const timer=window.setTimeout(()=>setRetainOrb(false),2050);
   return()=>clearTimeout(timer);
  },[showOrb,retainOrb]);
+ const showTextSlide=Boolean(dual&&techOrbVisible&&presentationVisible&&scene&&!privateConversation&&!imageUrl&&!pillarCard&&!selectedGallery.length&&!displayedPreview&&!sourcePlayer&&!heldColorCue&&!resetFading&&!hudHudConversationNeedsNoWebPhotos(question));
  const techOrbOnly=techOrbVisible&&!heldColorCue&&(!hasReply||
-  (!imageUrl&&!pillarCard&&!selectedGallery.length))&&!displayedPreview&&!(ambientImage&&showingIdle);
+  (!imageUrl&&!pillarCard&&!selectedGallery.length))&&!displayedPreview&&!(ambientImage&&showingIdle)&&!showTextSlide;
  const tiers=(<nav className="shcTierChooser"
     onClick={event=>{
      if(!freeLimitReached||!(event.target instanceof Element))return;
@@ -1973,7 +1981,7 @@ export default function SearchHudHudCardStack({
  };
  useLayoutEffect(()=>{
   panes.lowerTap.current=()=>{
-   if(nasa.expanded)return;
+   if(nasa.expanded||dockedCommand)return;
    if(!videoOwnsAudio&&!listening&&!preparing&&!freeLimitReached)toggleTransportMic();
   };
   return()=>{panes.lowerTap.current=null};
@@ -2168,8 +2176,8 @@ export default function SearchHudHudCardStack({
       night&&resetFading?<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}
        alt="" aria-hidden="true" referrerPolicy="no-referrer"/>:
       hasReply||preparing||question.trim()||privateConversation?<div className="shcPhotoFallback shcSourceUnavailable" role="group"
-       aria-label={pillarCard?"HudHud educational title card":"HudHud animated orb until a verified image is available"}>
-        {pillarCard?<HudHudPillarStage card={pillarCard}/>:null}
+       aria-label={pillarCard?"HudHud educational title card":showTextSlide?"Current presentation slide; verified photograph unavailable":"HudHud animated orb until a verified image is available"}>
+        {pillarCard?<HudHudPillarStage card={pillarCard}/>:showTextSlide?<div className="shcMissingSlidePhoto"><small>Slide {sceneIndex+1} of {scenes.length}</small><strong>{question}</strong><span>Verified image unavailable</span></div>:null}
        </div>:
       <div className="shcPhotoFallback shcBirdFallback" aria-label="HudHud visual companion">
        <img src="/assets/hudhud-logo.PNG" alt="HudHud white bird with purple accent" loading="eager"/>

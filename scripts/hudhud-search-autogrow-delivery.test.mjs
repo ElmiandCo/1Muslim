@@ -39,6 +39,7 @@ test("real member Search textarea wraps with focus and form submission preserved
  assert.match(home,/onChange:next=>\{setManualDraft\(next\);setSearch\(next\)\}/);
  assert.match(home,/onSend:\(\)=>\{const message=manualDraft\.trim\(\);if\(message\)\{setComposerOpen\(false\);triggerSubmitPulse\(\);runQuestion\(message,"search"\)\}\}/);
  assert.match(card,/<form className="hhInlineComposer"[^>]*onSubmit=\{send\}/);
+ assert.match(card,/<textarea ref=\{input\} rows=\{5\}/);
  assert.match(card,/value=\{draft\}/);
  assert.match(card,/onChange=\{event=>onChange\(event\.target\.value\)\}/);
  assert.match(card,/input\.current\?\.focus\(\{preventScroll:true\}\)/);
