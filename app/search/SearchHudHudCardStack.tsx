@@ -2289,7 +2289,7 @@ export default function SearchHudHudCardStack({
    style={{height:previewRailClearance+"px"}} aria-hidden="true"/>}
   {dockedCommand&&<section className="shcRestoredCommandDock" inert={nasa.expanded||undefined} data-messenger-dock={editorial&&commandCenter?"true":"false"}
     data-command-resizing={commandResizing?"true":"false"}
-   style={{"--shc-command-height":commandHeight+"px"} as CSSProperties}
+   style={{"--shc-command-height":(inlineComposer?.active?Math.max(commandHeight,340):commandHeight)+"px"} as CSSProperties}
    aria-label="HudHud Command Center, spoken words and your microphone transcript">
    {voiceCard}
  </section>}
