@@ -1502,3 +1502,141 @@ test("Explicit Quran-prefixed chapter and ayah wording routes to the canonical H
   assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
  }
 });
+
+
+test("Quran-prefixed exact named surah and ayah words route to the canonical Home verse",async()=>{
+ const {hudHudRequestedVerseKey,hudHudCitedVerseKey}=await import("../app/lib/hudhud-quran-request.ts");
+ for(const [phrase,expected] of [
+  [
+    "Quran Nahl verse 16",
+    "16:16"
+  ],
+  [
+    "Qur’an Al-Baqarah ayah 255",
+    "2:255"
+  ],
+  [
+    "Koran Al-Ikhlas verse one",
+    "112:1"
+  ],
+  [
+    "Qurʾān al-Fātiḥah verse seven",
+    "1:7"
+  ],
+  [
+    "Quran An-Nas verse 6",
+    "114:6"
+  ],
+  [
+    "Ayah 16 of Quran Nahl",
+    "16:16"
+  ],
+  [
+    "Verse 255 from the Qur’an Al-Baqarah",
+    "2:255"
+  ],
+  [
+    "Verse one in Quran Ikhlas",
+    "112:1"
+  ],
+  [
+    "القرآن النحل آية ١٦",
+    "16:16"
+  ],
+  [
+    "قرآن البقرة، الآية ۲۵۵",
+    "2:255"
+  ],
+  [
+    "الآية ١٦ من القرآن النحل",
+    "16:16"
+  ],
+  [
+    "آية ٦ في قرآن الناس",
+    "114:6"
+  ],
+  [
+    "Quran Surah Nahl verse 16",
+    "16:16"
+  ],
+  [
+    "القرآن سورة النحل آية ١٦",
+    "16:16"
+  ],
+  [
+    "Quran 2 verse 255",
+    "2:255"
+  ],
+  [
+    "Quran Nahl:16",
+    "16:16"
+  ],
+  [
+    "Quran Nahl verse 129",
+    null
+  ],
+  [
+    "Quran Ikhlas verse 0",
+    null
+  ],
+  [
+    "Quran unknown verse 1",
+    null
+  ],
+  [
+    "Quran about mercy verse 1",
+    null
+  ],
+  [
+    "Nahl verse 16",
+    null
+  ],
+  [
+    "Quran Nahl verse 16 and verse 17",
+    null
+  ],
+  [
+    "Quran Nahl verse 16 through 17",
+    null
+  ],
+  [
+    "Quran Nahl verse 16.5",
+    null
+  ],
+  [
+    "Quran Nahl verse 16 and Quran Ikhlas verse 1",
+    null
+  ],
+  [
+    "Quran Nahl verse 16 and John 3:16",
+    null
+  ],
+  [
+    "Quran Nahl verse 16 and Quran 2:255",
+    null
+  ],
+  [
+    "Quran 2:255 and Quran Nahl verse 16",
+    null
+  ],
+  [
+    "القرآن النحل آية ١٦ و آية ١٧",
+    null
+  ],
+  [
+    "القرآن النحل آية ١٦ و القرآن البقرة آية ٢٥٥",
+    null
+  ],
+  [
+    "Quran Nahl verse 16 and explain it",
+    "16:16"
+  ],
+  [
+    "Quran Nahl verse 16 at 10:30 pm",
+    "16:16"
+  ]
+]){
+  assert.equal(hudHudRequestedVerseKey(phrase),expected,phrase);
+  assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
+ }
+});
