@@ -179,6 +179,17 @@ function namedVerseRequest(q:string):string|null{
  return citedTitle?namedSurahKey(citedTitle[1],citedTitle[2]):null;
 }
 
+// A chapter:verse number is not unique to the Qur'an. Never turn an
+// explicit Bible citation into a Qur'an reader jump. Mixed source citations
+// remain in the ordinary presentation instead of guessing a single verse.
+// Keep Quran-only requests, including questions about the Bible, routable.
+const bibleContext=/\b(?:bible|biblical|old testament|new testament|torah|gospel)\b/;
+const explicitQuranContext=(q:string)=>/\b(?:qur'?an|koran|surah?|sura|ayah|ayat)\b/.test(q)||arabicVerseContext(q);
+const bibleBooks="genesis|exodus|leviticus|numbers|deuteronomy|joshua|judges|ruth|samuel|kings|chronicles|ezra|nehemiah|esther|job|psalms?|proverbs|ecclesiastes|song of solomon|song of songs|isaiah|jeremiah|lamentations|ezekiel|daniel|hosea|joel|amos|obadiah|jonah|micah|nahum|habakkuk|zephaniah|haggai|zechariah|malachi|matthew|mark|luke|john|acts|romans|corinthians|galatians|ephesians|philippians|colossians|thessalonians|timothy|titus|philemon|hebrews|james|peter|jude|revelation";
+const bibleBookReference=new RegExp("\\b(?:(?:[123]|first|second|third)\\s+)?(?:"+bibleBooks+")\\s+(?:chapter\\s+)?\\d{1,3}\\s*(?::|[,.;-]?\\s*verses?\\s+\\d)","i");
+const explicitBibleReference=/\b(?:bible|torah|gospel|old testament|new testament)\s+(?:chapter\s+)?\d{1,3}\s*(?::|[,.;-]?\s*verses?\s+\d)/;
+const foreignVerseContext=(q:string)=>bibleBookReference.test(q)||explicitBibleReference.test(q)||(bibleContext.test(q)&&!explicitQuranContext(q));
+
 /** Explicit verse request → exact Qur'an key. Never infer a verse from broad topics.
  * First verse of the Qur'an means 1:1 (Al-Fatihah) in our source provider;
  * Surah Al-Furqan 25:1 is a DIFFERENT verse shown by the owner's style sample.
@@ -186,7 +197,7 @@ function namedVerseRequest(q:string):string|null{
  */
 export function hudHudRequestedVerseKey(input:string):string|null{
  const q=normalizeVerseReference(input);
- if(!q||q.length>240)return null;
+ if(!q||q.length>240||foreignVerseContext(q))return null;
  const context=/\b(?:qur'?an|quran|koran|sura(?:h)?|chapter|verse|verses|ayah|ayat|fatiha|furqan)\b/.test(q)||arabicVerseContext(q);
  const number=numericVerseRequest(q);
  if(context&&number){
@@ -208,6 +219,7 @@ export function hudHudRequestedVerseKey(input:string):string|null{
  * presentation so Home can route them to its single verified white reader. */
 export function hudHudCitedVerseKey(text:string):string|null{
  const q=normalizeVerseReference(text);
+ if(foreignVerseContext(q))return null;
  if(!/\b(?:qur'?an|quran|koran|surah?|sura|ayah|ayat|verse|al-anfal)\b/.test(q)&&!arabicVerseContext(q))return null;
  const hit=numericVerseRequest(q);
  if(!hit)return namedVerseRequest(q);
