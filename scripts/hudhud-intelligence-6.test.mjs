@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {hudHudShoppingIntent as shop,comparisonKey,relevantListing} from "../app/lib/hudhud-shopping-intent.ts";
+import {hudHudQuickGreeting} from "../app/lib/hudhud-quick-greeting.ts";
 import {hudHudVoiceSettledPlan} from "../app/lib/hudhud-voice-live-draft.mjs";
 import {commonsFiles,imageHits,visualSubject,readVerdicts,discoverPhotos} from "../lib/server/hudhud-openai-intelligence.ts";
 import {verifyTopPhotos} from "../lib/server/hudhud-photo-verification.ts";
@@ -233,4 +234,24 @@ test("merchant discovery receives the product category while price filtering sur
  assert.equal(results.length,1);
  assert.equal(results[0].productUrl,link);
  assert.equal(results[0].price,"USD 12.75");
+});
+
+
+test("assistant identity is first-party local chat, never a public image topic",()=>{
+ for(const q of ["I wanna know about you","I want to know more about yourself","Tell me about yourself",
+   "Hey HudHud, who are you?","What can you do for me?","Could you tell me about you?",
+   "Introduce yourself","What's your name?","What are your capabilities?","How can you help me?"]){
+  const reply=hudHudQuickGreeting(q);
+  assert.match(reply||"",/HudHud, the AI assistant on 1Muslim\.Live/,q);
+  const plan=hudHudVoiceSettledPlan(q);
+  assert.equal(plan.kind,"chat",q);
+  assert.equal(plan.topic,"",q);
+  assert.equal(plan.autoSubmit,true,q);
+ }
+ for(const q of ["Tell me about cats","Tell me about dogs","Tell me about Iron Man",
+   "What can you do about climate change?","Who are you talking about?",
+   "Tell me about yourself and show me cats","I wanna know about",
+   "Can you tell me about your creator?","Tell me about you and the president"]){
+  assert.equal(hudHudQuickGreeting(q),null,q);
+ }
 });

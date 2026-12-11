@@ -1,8 +1,14 @@
-/** Resolve only an unmistakable conversational greeting locally. Other
+/** Resolve unmistakable greetings and first-party identity questions locally. Other
  * questions keep the normal contextual HudHud route and safety checks. */
 export function hudHudQuickGreeting(input:string):string|null{
  const text=input.toLowerCase().replace(/[.,!?;:]+/g," ").replace(/\s+/g," ").trim();
  const address=text.replace(/^(?:hey |hi |hello )?hud ?hud(?: |$)/,"").replace(/ hud ?hud$/,"");
+ // A complete assistant-identity question is a first-party conversation,
+ // not an image-search subject named "you". Keep this anchored: requests
+ // about a third party or a separate action must continue normally.
+ const self=address.replace(/[’‘]/g,"'").replace(/^(?:hey |hi |hello )/,"").replace(/^please /,"").replace(/ please$/,"");
+ if(/^(?:who are you|what are you|what is your name|what's your name|introduce yourself|tell me (?:a little |more )?about (?:you|yourself)|(?:can|could|would) you tell me (?:a little |more )?about (?:you|yourself)|i (?:wanna|want to|would like to|need to) (?:know|learn) (?:a little |more )?about (?:you|yourself)|what (?:can|could) you do(?: for me)?|how can you help(?: me)?|what (?:are your capabilities|do you do))$/.test(self))
+  return "I’m HudHud, the AI assistant on 1Muslim.Live. I can answer questions, explain topics with visual presentations, help you explore the Qur’an, and guide you to features on the platform. What would you like to explore?";
  if(/^(?:(?:hey|hi|hello) )?(?:are you (?:still )?there|are you (?:still )?listening|can you hear me|you there)$/.test(address))
   return "Yes, I’m here. What’s on your mind?";
  if(/^(?:hello(?: there)?|hi(?: there)?|hey|good (?:morning|afternoon|evening))$/.test(address)||
