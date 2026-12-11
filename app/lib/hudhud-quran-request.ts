@@ -190,6 +190,15 @@ const bibleBookReference=new RegExp("\\b(?:(?:[123]|first|second|third)\\s+)?(?:
 const explicitBibleReference=/\b(?:bible|torah|gospel|old testament|new testament)\s+(?:chapter\s+)?\d{1,3}\s*(?::|[,.;-]?\s*verses?\s+\d)/;
 const foreignVerseContext=(q:string)=>bibleBookReference.test(q)||explicitBibleReference.test(q)||(bibleContext.test(q)&&!explicitQuranContext(q));
 
+// A clearly marked time is not a chapter:verse citation. Strip only explicit
+// clock context; a bare pair or "look at 2:30 in the Quran" remains a verse
+// candidate. This is reference parsing, not a scheduling feature.
+const clockPair="(?:[01]?\\d|2[0-3])\\s*:\\s*[0-5]\\d";
+const meridiem="(?:a\\.?m\\.?|p\\.?m\\.?)";
+const leadingClock=new RegExp("^at\\s+"+clockPair+"(?=\\s*[,;،؛]|\\s+(?:show|read|recite|explain|tell|give|quote|display|find|open)\\b)\\s*[,;،؛]?\\s*");
+const qualifiedClock=new RegExp("\\b(?:(?:today|tomorrow|yesterday)\\s+at\\s+"+clockPair+"(?:\\s*"+meridiem+")?|at\\s+"+clockPair+"\\s*"+meridiem+")(?=$|[\\s,;،؛.!?])","g");
+const withoutClockContext=(q:string)=>q.replace(leadingClock,"").replace(qualifiedClock," ").replace(/\s+/g," ").trim();
+
 // Multiple independent numeric citations cannot identify a single Home verse.
 // In particular, a clock time or another scripture reference before a Quran
 // citation must never cause the reader to open the first number pair.
@@ -218,7 +227,7 @@ const hasMultipleVerseClauses=(q:string):boolean=>{
  * Return null for ambiguous religious queries so we never invent scripture.
  */
 export function hudHudRequestedVerseKey(input:string):string|null{
- const q=normalizeVerseReference(input);
+ const q=withoutClockContext(normalizeVerseReference(input));
  if(!q||q.length>240||hasMultipleNumericCitations(q)||foreignVerseContext(q)||hasMultipleVerseClauses(q))return null;
  const context=/\b(?:qur'?an|quran|koran|sura(?:h)?|chapter|verse|verses|ayah|ayat|fatiha|furqan)\b/.test(q)||arabicVerseContext(q);
  const number=numericVerseRequest(q);
@@ -240,7 +249,7 @@ export function hudHudRequestedVerseKey(input:string):string|null{
 /** Recognize the same explicit numbered citations as the original layered
  * presentation so Home can route them to its single verified white reader. */
 export function hudHudCitedVerseKey(text:string):string|null{
- const q=normalizeVerseReference(text);
+ const q=withoutClockContext(normalizeVerseReference(text));
  if(hasMultipleNumericCitations(q)||foreignVerseContext(q)||hasMultipleVerseClauses(q))return null;
  if(!/\b(?:qur'?an|quran|koran|surah?|sura|ayah|ayat|verse|al-anfal)\b/.test(q)&&!arabicVerseContext(q))return null;
  const hit=numericVerseRequest(q);

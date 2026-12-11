@@ -1240,7 +1240,7 @@ test("Multiple independent numeric citations never select the first as a Home Qu
   ["Quran 2:255; Surah 3:16",null],
   ["Quran 2:255 then 3:16",null],
   ["Quran 2:255, 3:16",null],
-  ["At 10:30, show Quran 2:255",null],
+  ["At 10:30, show Quran 2:255","2:255"],
   ["Quran 2:255 and 2:255",null],
   ["القرآن ٢:٢٥٥ و ٣:١٦",null],
   ["القرآن ۲:۲۵۵، ۳:۱۶",null],
@@ -1282,6 +1282,38 @@ test("Mixed named and numbered Quran citations do not select an arbitrary Home v
   ["Surah Nahl verse 16 or chapter 2 verse 255",null],
   ["Surah Nahl verse 16, please","16:16"],
   ["Surah Nahl verse 16 with commentary","16:16"]
+ ]){
+  assert.equal(hudHudRequestedVerseKey(phrase),expected,phrase);
+  assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
+ }
+});
+
+
+test("Explicit clock context cannot become a Quran citation and preserves one actual reference",async()=>{
+ const {hudHudRequestedVerseKey,hudHudCitedVerseKey}=await import("../app/lib/hudhud-quran-request.ts");
+ for(const [phrase,expected] of [
+  ["At 10:30, show Quran 2:255","2:255"],
+  ["At 10:30, tell me about Quran",null],
+  ["At 8:05 pm show Surah Nahl verse 16","16:16"],
+  ["Quran 2:255 at 10:30 pm","2:255"],
+  ["Read Surah Nahl verse 16 today at 10:30","16:16"],
+  ["Today at 10:30 show Quran 2:255","2:255"],
+  ["At ١٠:٣٠, show Quran ٢:٢٥٥","2:255"],
+  ["At 10:30 tell me about Quran",null],
+  ["At 10:30, Quran 2:255 and Quran 3:16",null],
+  ["At 10:30, show John 3:16",null],
+  ["At 10:30, Quran 2:999",null],
+  ["At 10:30, Quran 2:255 through 256",null],
+  ["Look at 2:30 in Quran","2:30"],
+  ["Explain Quran 2:30","2:30"],
+  ["Quran 10:30","10:30"],
+  ["At 10:30, show the Quran",null],
+  ["Read Quran 2:255 and Quran 3:16 at 10:30 pm",null],
+  ["At 10:30, Surah Nahl verse 16 and Quran 2:255",null],
+  ["At 25:30, show Quran 2:255",null],
+  ["At 10:99, show Quran 2:255",null],
+  ["At 10:30, explain Quran chapter two verse two hundred fifty-five","2:255"],
+  ["Quran 2:255, please","2:255"]
  ]){
   assert.equal(hudHudRequestedVerseKey(phrase),expected,phrase);
   assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
