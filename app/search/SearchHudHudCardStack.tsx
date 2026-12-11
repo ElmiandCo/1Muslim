@@ -1926,8 +1926,8 @@ export default function SearchHudHudCardStack({
   return()=>clearTimeout(timer);
  },[showOrb,retainOrb]);
  const showTextSlide=Boolean(dual&&techOrbVisible&&presentationVisible&&scene&&!privateConversation&&!imageUrl&&!pillarCard&&!selectedGallery.length&&!displayedPreview&&!sourcePlayer&&!heldColorCue&&!resetFading&&!hudHudConversationNeedsNoWebPhotos(question));
- const techOrbOnly=!showTextSlide&&techOrbVisible&&!heldColorCue&&(!hasReply||
-  (!imageUrl&&!pillarCard&&!selectedGallery.length))&&!displayedPreview&&!(ambientImage&&showingIdle);
+ const techOrbOnly=techOrbVisible&&!heldColorCue&&(!hasReply||
+  (!imageUrl&&!pillarCard&&!selectedGallery.length))&&!displayedPreview&&!(ambientImage&&showingIdle)&&!showTextSlide;
  const tiers=(<nav className="shcTierChooser"
     onClick={event=>{
      if(!freeLimitReached||!(event.target instanceof Element))return;
