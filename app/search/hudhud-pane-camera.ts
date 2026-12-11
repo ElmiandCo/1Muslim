@@ -55,10 +55,13 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void,onLowe
   el.style.setProperty("--hh-origin",clamp(x,0,1)*100+"% "+clamp(y,0,1)*100+"%");
   el.dataset.magnified=String(zoom[pane]>1);
  };
- function reset(){root.dispatchEvent?.(new Event("hudhud:reset-framing"));setZoom("top",1);setZoom("bottom",1);selected="top";delete root.dataset.focusPane;delete root.dataset.full}
+ function exitChat(){delete root.dataset.chatFull;delete root.dataset.full;root.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:"half"}))}
+ function openChat(){if(root.dataset.focusPane!=="bottom")return;root.dataset.chatFull="true";root.dispatchEvent(new CustomEvent("hudhud:shelf",{detail:"full"}))}
+ function reset(){root.dispatchEvent?.(new Event("hudhud:reset-framing"));setZoom("top",1);setZoom("bottom",1);selected="top";delete root.dataset.focusPane;delete root.dataset.full;delete root.dataset.chatFull}
+ function chatToggle(){if(root.dataset.chatFull)exitChat();else openChat()}
  function expand(pane:Pane){
   selected=pane;
-  if(root.dataset.focusPane===pane)delete root.dataset.focusPane;
+  if(root.dataset.focusPane===pane){if(pane==="bottom"&&!root.dataset.chatFull){openChat();return}if(root.dataset.chatFull){exitChat();return}delete root.dataset.focusPane;}
   else root.dataset.focusPane=pane;
  }
  function command(words:string,subject:string){
@@ -78,7 +81,7 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void,onLowe
   setZoom(selected,zoom[selected]*(intent==="in"?1.55:1/1.55));return true;
  }
  const paneOf=(t:EventTarget|null)=>t instanceof Element?top.contains(t)?"top":bottom.contains(t)?"bottom":null:null;
- const native=(t:EventTarget|null)=>t instanceof Element&&!!t.closest('a,input,textarea,select,iframe,video,[contenteditable=true],[role=slider],button:not(.shcIdleInterestTap,.shcRequestedPhotoTap,.hldPhotoCurrent)');
+ const native=(t:EventTarget|null)=>t instanceof Element&&!!t.closest('a,input,textarea,select,iframe,video,[contenteditable=true],[role=slider],.shcPausedSlideReview,.shcSpeechHistory,.shcMessengerComposer,button:not(.shcIdleInterestTap,.shcRequestedPhotoTap,.hldPhotoCurrent)');
  let pinch:{distance:number;scale:number;pane:Pane}|null=null,ignoreUntil=0;
  function click(e:MouseEvent){
   cancelLowerTap();
@@ -91,7 +94,7 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void,onLowe
   if(!strip&&(native(e.target)||e.detail===0||pane==="top"&&top.dataset.mediaGestures))return;
   e.preventDefault();e.stopPropagation();
   const now=performance.now();if(now<ignoreUntil)return;
-  if(strip){delete root.dataset.focusPane;last=null;return}
+  if(strip){if(root.dataset.chatFull)exitChat();delete root.dataset.focusPane;last=null;return}
   selected=pane;
   if(last&&last.pane===pane&&now-last.time<350&&Math.hypot(last.x-e.clientX,last.y-e.clientY)<36){
    expand(pane);last=null;
@@ -131,11 +134,11 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void,onLowe
  }
  wide.addEventListener?.("change",measure);
  const observer=new ResizeObserver(measure);observer.observe(top);observer.observe(bottom);measure();
- function key(e:KeyboardEvent){if(e.key==="Escape")reset()}
+ function key(e:KeyboardEvent){if(e.key==="Escape"){if(root.dataset.chatFull)exitChat();else reset()}}
  const events=["touchstart","touchmove","touchend","touchcancel"] as const;
  for(const name of events)root.addEventListener(name,touch,{capture:true,passive:false});
  root.addEventListener("click",click,true);window.addEventListener("keydown",key);
- return {command,reset,expand,setZoom,cancelLowerTap,dispose(){
+ return {command,reset,expand,setZoom,chatToggle,cancelLowerTap,dispose(){
   cancelLowerTap();
   wide.removeEventListener?.("change",measure);observer.disconnect();window.removeEventListener("keydown",key);root.removeEventListener("click",click,true);
   for(const name of events)root.removeEventListener(name,touch,true);
