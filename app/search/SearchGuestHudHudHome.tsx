@@ -571,10 +571,10 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   return signal.aborted?"interrupted":played?"played":"blocked";
  };
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
-  <SearchHudHudCardStack inlineComposer={composer?{
+  <SearchHudHudCardStack line={line} inlineComposer={composer?{
     active:composer.active,draft:composer.draft,speechText:dictation.caption.visible?dictation.caption.text:"",
     listening:dictation.active,onChange:composer.onChange,onSend:composer.onSend,onClose:composer.onClose,
-    onMicrophone:dictation.toggle}:undefined} line={line} freeLimitReached={freeLimitReached} privateConversation={isPersonalChat} question={!isPersonalChat&&(line||thinking||error)?visualQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
+    onMicrophone:dictation.toggle}:undefined} freeLimitReached={freeLimitReached} privateConversation={isPersonalChat} question={!isPersonalChat&&(line||thinking||error)?visualQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
     speechHistory={conversation.review} shopSubject={shopSubject} onShopNarrate={narrateShop} onShopInteraction={inPlace.cancel} readerSession={"guest-"+requestId+"-"+(activeVoice?.id??0)}
     readerVoice={()=>readerPlayer.current??=createHudHudAiVoicePlayer()}
     settledVoice={!isPersonalChat&&activeVoice?.kind==="search"&&activeQuestion?activeVoice.text:""}
