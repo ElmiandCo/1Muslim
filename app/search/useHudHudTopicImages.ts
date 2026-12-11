@@ -1,17 +1,18 @@
 "use client";
 
-import {useEffect,useMemo,useState} from "react";
+import {useEffect,useMemo,useState,useSyncExternalStore} from "react";
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import {africaRequest,africaQueries,topicalTitle} from "../lib/hudhud-continuity";
 import {historicalTopic,historicalImageEvidence} from "../lib/hudhud-home-media";
 import {hudHudFootwearTopics,hudHudHeelSubject} from "../lib/hudhud-footwear-visuals";
 import {visualLock,visualEvidence} from "../lib/hudhud-open-visual-intent";
 import {planHudHudMedia} from "../lib/hudhud-media-director";
+import {hudHudResolvedScreenTitle,hudHudIdentifiedScreenStillQuery,hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches} from "../lib/hudhud-screen-media";
 import {hudHudApprovedPlaceVisual,hudHudCuratedPlacePhotos} from "../lib/hudhud-visual-places";
 import {hudHudPhotoIsRelevant,hudHudSourceMatchesSubject} from "../lib/hudhud-media-relevance";
 import {safeGalleryUrl} from "./search-home-gallery-data";
 import {hudHudConversationNeedsNoWebPhotos,hudHudFamilyPhotoMetadataAllowed,hudHudPhotoIsSuitableDisplayFormat} from "../lib/hudhud-family-visual-safety.ts";
-import {useHomeSourcedPhotos} from "./hudhud-home-sourced-photos";
+import {useHomeSourcedPhotos,clearHomeSourcedPhotos} from "./hudhud-home-sourced-photos";
 import {rankHudHudImageResults} from "../../lib/server/hudhud-image-rank";
 import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "../lib/hudhud-public-scene-topics";
 import {hudHudVisualFacetQueries} from "../lib/hudhud-visual-facets.mjs";
@@ -19,8 +20,31 @@ import {hudHudPhotoAssetKey} from "../lib/hudhud-smart-photo-filmstrip";
 import type {ImageSearchResponse} from "../../lib/server/one-muslim-image-search";
 
 import {constraints,matchesContext,searchTerm,subjectOf,visualVersion} from "../lib/hudhud-visual-training";
-export function clearVisualCache(){cache.clear()}
-const cache=new Map<string,{time:number;images:HudHudImage[]}>();
+const releaseKey="1muslim:hudhud:visual-release";
+let generation=0;
+const subscribers=new Set<()=>void>();
+const subscribeRelease=(listener:()=>void)=>{
+ subscribers.add(listener);
+ if(subscribers.size===1)window.addEventListener("storage",onStorage);
+ return ()=>{subscribers.delete(listener);if(!subscribers.size)window.removeEventListener("storage",onStorage)};
+};
+function onStorage(event:StorageEvent){if(event.key===releaseKey)clearVisualCache()}
+export function clearVisualCache(revision?:string){
+ generation++;
+ cache.clear();
+ for(const job of inflight.values())job.controller.abort();
+ inflight.clear();
+ clearHomeSourcedPhotos();
+ if(revision)try{localStorage.setItem(releaseKey,revision)}catch{}
+ subscribers.forEach(fn=>fn());
+}
+const cache=new Map<string,{time:number;images:HudHudImage[];revision:string}>();
+let checking:Promise<string>|null=null;
+function currentRevision(){
+ if(!checking)checking=fetch("/api/web-search/images?revision=1",{cache:"no-store",signal:AbortSignal.timeout(2000)})
+  .then(async r=>r.ok?(await r.json()).revision as string:"").catch(()=>"").finally(()=>{checking=null});
+ return checking;
+}
 type Lookup={promise:Promise<HudHudImage[]>;controller:AbortController;users:number};
 const inflight=new Map<string,Lookup>();
 function subscribe(lookup:Lookup,signal?:AbortSignal){
@@ -41,29 +65,47 @@ const TTL=180_000;
  * A second mounted hook reuses the same provider request rather than spending
  * two quota claims for the identical keyword. Retain successful photos briefly.
  */
-function sourcePhotos(subject:string,signal?:AbortSignal):Promise<HudHudImage[]>{
+function sourcePhotos(subject:string,signal?:AbortSignal,retryMissing=true):Promise<HudHudImage[]>{
  if(signal?.aborted)return Promise.resolve([]);
  const key=visualVersion+":"+subject.toLowerCase().trim();
  const cached=cache.get(key);
- if(cached&&Date.now()-cached.time<TTL)return Promise.resolve(cached.images);
+ if(cached&&Date.now()-cached.time<TTL){
+  const issued=generation;
+  return currentRevision().then(revision=>{
+   if(signal?.aborted||issued!==generation)return [];
+   if(revision&&cached.revision===revision)return cached.images;
+   if(cache.get(key)===cached)cache.delete(key);
+   return sourcePhotos(subject,signal,retryMissing);
+  });
+ }
  const running=inflight.get(key);
  if(running&&!running.controller.signal.aborted)return subscribe(running,signal);
  const controller=new AbortController();
  const timeout=window.setTimeout(()=>controller.abort(),20000);
- const promise=fetch("/api/web-search/images?q="+encodeURIComponent(subject),{
+ const fetchVerified=()=>fetch("/api/web-search/images?q="+encodeURIComponent(subject),{
   cache:"no-store",signal:controller.signal
  }).then(async response=>{
   if(!response.ok)throw new Error("HudHud image provider returned "+response.status);
   const payload=await response.json() as ImageSearchResponse;
   const source=Array.isArray(payload.results)?payload.results:[];
   const valid=new Set((Array.isArray(payload.results)?rankHudHudImageResults(payload.results,subject):[]).map(item=>item.imageUrl));
-  const images=source.filter(item=>valid.has(item.imageUrl)&&matchesContext(item.title,subject));
+  const images=source.filter(item=>valid.has(item.imageUrl)&&matchesContext(item.title,subject))
+   .map(item=>item.imageUrl===payload.preferredUrl?{...item,preferredVisual:true}:item);
   // A provider error/timeout must not poison this subject for three minutes.
   if(images.length&&!controller.signal.aborted){
-   cache.set(key,{time:Date.now(),images});
+   cache.set(key,{time:Date.now(),images,revision:payload.visualRevision||"baseline"});
    if(cache.size>42)cache.delete(cache.keys().next().value!);
   }
   return images;
+ });
+ // One recovery attempt on an empty successful primary lookup. The shared
+ // in-flight request deduplicates recovery across Home/Storyboard. Never
+ // retry an HTTP quota, billing, access or other provider error.
+ const promise=fetchVerified().then(async images=>{
+  if(images.length||!retryMissing||controller.signal.aborted)return images;
+  await new Promise<void>(resolve=>window.setTimeout(resolve,650));
+  if(controller.signal.aborted)return [];
+  return fetchVerified();
  }).finally(()=>{
   clearTimeout(timeout);
   if(inflight.get(key)?.controller===controller)inflight.delete(key);
@@ -88,6 +130,9 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  pending?:{current:boolean}):HudHudImage[]{
  const decision=useMemo(()=>planHudHudMedia(question,answer),[question,answer]);
  const noWebPhotos=hudHudConversationNeedsNoWebPhotos(question);
+ const identified=hudHudResolvedScreenTitle(question,answer);
+ const screenQuery=identified?hudHudIdentifiedScreenStillQuery(identified.title):"";
+ const screenSubject=screenQuery?hudHudScreenPosterSubject(screenQuery):null;
  const blockedMedia=/\b(?:no\s+(?:images?|photos?|pictures?)|without\s+(?:images?|photos?|pictures?)|text[- ]only|don['’]?t\s+show\s+(?:images?|photos?|pictures?)|my|mine|our|ours|private|confidential|password|account\s+(?:number|details)|medical\s+records?|secret|ssn)\b|@/i.test(question);
  // Explore has already retrieved source-linked Brave / Wikimedia images
  // for this exact submitted question. Hand them to HudHud immediately
@@ -116,7 +161,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  // Home may need ten distinct verified photos, while other screens keep
   // their prior request budget. Reviewed-location catalogs still take priority.
   const skipWeb=Boolean(curated.length||
-   (hasVerifiedImages&&!multipleBeats&&minimumImageTarget<=3));
+   (hasVerifiedImages&&!multipleBeats&&minimumImageTarget<=3))&&!screenSubject;
  // The shared Explore photos cover the overview; continue independent
  // numbered-beat searches so the filmstrip still has distinct visuals.
  // Broad categories are different subjects, not the same four pictures
@@ -131,7 +176,7 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  const focus=constraints(question);
  const exact=focus.current||focus.model?searchTerm([focus.year,focus.color,focus.model||"new Apple products"].filter(Boolean).join(" ")):
   focus.entity&&focus.entity!=="current Apple product"?[focus.color,focus.entity].filter(Boolean).join(" "):"";
- const subjects=blockedMedia||noWebPhotos||skipWeb?[]:compound?decision.topics.slice(0,6):
+ const subjects=blockedMedia||noWebPhotos||skipWeb?[]:screenSubject?decision.topics.slice(0,2):compound?decision.topics.slice(0,6):
   africaRequest(question)?africaQueries:heelQueries.length?heelQueries:
   historicalTopic(question)?["Industrial Revolution","Industrial Revolution 19th century textile mill","Industrial Revolution steam engine"]:
   [...new Set([exact,base[0],...facets.map(item=>item.query),...base.slice(1)]
@@ -140,7 +185,8 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
   africaRequest(question)?10:facets.length?10:1));
  // Shared network requests stay deduplicated by public label. Published
  // results belong to the exact local turn, including an empty/error result.
- const key=JSON.stringify([question,subjects,imageLimit]);
+ const policyGeneration=useSyncExternalStore(subscribeRelease,()=>generation,()=>0);
+ const key=JSON.stringify([question,subjects,imageLimit])+":"+policyGeneration;
  const [data,setData]=useState<{key:string;images:HudHudImage[]}>({key:"",images:[]});
  useEffect(()=>{
   if(!subjects.length){setData({key:"",images:[]});return}
@@ -173,7 +219,8 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
     if(index>=subjects.length)return;
     const subject=subjects[index];
     try{
-     const found=await sourcePhotos(subject,controller.signal);
+     // Only the first requested subject gets an empty-result recovery attempt.
+     const found=await (index===0?sourcePhotos(subject,controller.signal):sourcePhotos(subject,controller.signal,false));
      if(!active)return;
      let images=found.slice(0,imageLimit);
      // Later beats still require source-caption evidence for that keyword.
@@ -208,7 +255,8 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  const seen=new Set<string>();
  return combined.filter(photo=>{
   const identity=hudHudPhotoAssetKey(photo.imageUrl);
-  if(!matchesContext(photo.title,question)||!topicalTitle(photo.title,question)||!visualEvidence(photo.title,compound)||noWebPhotos||historicalImageEvidence(photo.title,question)===false||!safeGalleryUrl(photo.pageUrl)||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,question)||seen.has(identity))return false;
+  if(screenSubject&&!hudHudScreenPosterCaptionMatches(photo.title,screenSubject))return false;
+  if(!matchesContext(photo.title,screenQuery||question)||!topicalTitle(photo.title,question)||!visualEvidence(photo.title,screenSubject?null:compound)||noWebPhotos||historicalImageEvidence(photo.title,question)===false||!safeGalleryUrl(photo.pageUrl)||!hudHudFamilyPhotoMetadataAllowed(photo)||!hudHudPhotoIsSuitableDisplayFormat(photo,screenQuery||question)||seen.has(identity))return false;
   seen.add(identity);return true;
  }).slice(0,Math.max(1,imageLimit));
 }

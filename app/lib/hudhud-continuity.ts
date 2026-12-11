@@ -38,7 +38,7 @@ export function topicalTitle(title:string,question:string){
   &&!/\b(?:logo|merchandise|t[- ]shirt|coffee mug|album cover|african american|greeting|postcard|quote poster)\b/i.test(title);
 }
 
-type Photo={imageUrl:string;title:string};
+type Photo={imageUrl:string;title:string;preferredVisual?:boolean};
 const terms=(s:string)=>Array.from(new Set(s.toLowerCase().match(/[\p{L}]{3,}/gu)||[]))
  .filter(w=>!/^(?:the|and|for|you|from|this|that|with|about|have|which|what|when|there|their|show|images?|photos?|pictures?|here|these|more|would|some|like|also|into|your|they|then)$/.test(w));
 /** Primary, three core beats and an optional closing visual. Never extend the spoken story. */
@@ -64,7 +64,7 @@ export function planHomeFrames<T extends Photo>(photos:readonly T[],question:str
   // A named detail in the active passage outranks another image of the broad topic.
   const score=(item:typeof remaining[number])=>item.score+words.filter(w=>item.label.includes(w))
    .reduce((n,w)=>n+(focus.includes(w)?8:16),0);
-  remaining.sort((a,b)=>score(b)-score(a));
+  remaining.sort((a,b)=>(slot===0?Number(!!b.photo.preferredVisual)-Number(!!a.photo.preferredVisual):0)||score(b)-score(a));
   result.push(remaining.shift()!.photo);
  }
  return result;

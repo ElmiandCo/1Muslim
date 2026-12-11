@@ -46,3 +46,40 @@ body:has(.hvStudio[open]){overflow:hidden}
  .smhHeaderLeft:has(.hvLaunch){flex-shrink:0}
  .smhHeaderLeft .hvLaunch{font-size:11px;padding:4px 6px}
 }
+
+.hvStudio{width:min(100vw,880px)}
+.hvShell{gap:8px}
+.hvPanes{display:grid;gap:8px;grid-template-rows:minmax(95px,13dvh) minmax(182px,1fr);flex:1 0 min(37dvh,390px);min-width:0}
+.hvPanes .hvWords{position:relative;display:flex;align-items:center;gap:6px;padding:8px 10px;min-height:0;max-height:none;min-width:0;font-size:clamp(16px,3vw,23px);box-sizing:border-box}
+.hvPanes .hvWords .hvOrb{position:relative;inset:auto;width:70px;flex:0 0 70px;height:76px;pointer-events:none;overflow:hidden}
+.hvPanes .shcIntentCanvas{min-width:0;max-height:100%;overflow-y:auto;flex:1}
+.hvPanes .shcIntentEditorial{display:flex;flex-direction:column;text-align:center}
+.hvPanes .shcEditorialWord{color:inherit;-webkit-text-fill-color:currentColor}
+.hvPanes[data-night=true] :is(.hvWords,.hvFrame){background:black;color:#f5f5f5}
+.hvPanes[data-night=true] .shcEditorialWord[data-chroma=violet]{color:#c8b5ff}
+.hvPanes[data-night=true] .shcEditorialWord[data-chroma=blue]{color:#91caff}
+.hvFrame img{transition:opacity .24s ease}
+.hvFrame .hudLiveColorStage{min-height:0;padding:0;border:0;background:var(--hud-live-color);border-radius:inherit}
+.hvRate{justify-content:space-between}
+.hvRate button:last-child{margin-left:auto;flex:0 0 auto}
+.hvStudio .hvSaved,.hvStudio .hvRelease button:first-of-type,.hvStudio .hvCorrection button{background:var(--hv-accent);color:white}
+.hvStudio .hvTiming,.hvStudio .hvCorrection,.hvRelease{display:grid;gap:5px;align-items:center;font-size:13px;background:var(--hv-card);border:1px solid var(--hv-edge);border-radius:15px;padding:10px 12px}
+.hvRelease{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px}
+.hvRelease small{display:block;overflow-wrap:anywhere}
+.hvRelease>small:last-child{grid-column:1/-1}
+.hvStudio .hvCorrection label{display:grid;gap:3px;min-width:0}
+.hvCorrection :is(input,select){width:100%}
+.hvTarget span{max-width:100%;overflow-wrap:anywhere}
+.hvStudio .hvFrame{isolation:isolate;min-width:0}
+@media(min-width:720px){
+ .hvPanes{grid-template-columns:1fr 1fr;grid-template-rows:1fr;min-height:250px}
+ .hvRelease{grid-template-columns:1fr auto 1fr auto}
+}
+@media(max-width:480px){
+ .hvShell{gap:6px;padding:10px 10px max(14px,env(safe-area-inset-bottom))}
+ .hvStudio .hvRate{gap:3px}
+ .hvStudio .hvRate button{min-width:34px;padding:7px 4px}
+ .hvStudio .hvRelease button{font-size:12px;padding:7px}
+ .hvStudio :is(.hvFoot,.hvOptions) button{min-height:38px}
+}
+@media(prefers-reduced-motion:reduce){.hvFrame img{transition:none}}
