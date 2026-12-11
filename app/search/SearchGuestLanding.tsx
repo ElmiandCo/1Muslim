@@ -22,6 +22,7 @@ import "./search-member-home.css";
 import "./search-home-autogrow.css";
 import "./search-home-editorial-fit.css";
 import "./search-guest-member-parity.css";
+import "./hudhud-profile-slide.css";
 import "./search-cinematic-black.css";
 
 type Props={
