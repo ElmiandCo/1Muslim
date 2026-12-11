@@ -7,6 +7,7 @@ import { searchDirectory } from "../../../lib/discover-search";
 import { selectHudHudPresentation } from "../../../lib/hudhud-presentation";
 import { loadVerifiedHudHudVerse } from "../../../lib/hudhud-verified-verse";
 import { searchImages,cachedSearchImages } from "../../../../lib/server/one-muslim-image-search";
+import {visualOwner} from "../../../../lib/server/hudhud-visual-owner";
 import {rankedVisuals} from "../../../../lib/server/hudhud-visual-feedback";
 import {searchTerm} from "../../../lib/hudhud-visual-training";
 import {rankHudHudImageResults} from "../../../../lib/server/hudhud-image-rank";
@@ -61,16 +62,18 @@ function asResponse(body: unknown, code: number, token?: string) {
 async function account(req: NextRequest) {
   const db = await createClient();
   const { data: { user } } = await db.auth.getUser();
-  const premium = Boolean(user && (await db.rpc("has_1muslim_unlocked")).data === true);
+  const unlocked = Boolean(user && (await db.rpc("has_1muslim_unlocked")).data === true);
+  // Exempt the bound owner from free turns only. Never issue an entitlement.
+  const premium = unlocked || Boolean(user && await visualOwner(user));
   const guest = user ? null : guestKey(req);
-  return { db, premium, usageKey: user ? "user:" + user.id : guest!.key, cookie: guest?.token, signedIn: Boolean(user), userId: user?.id||null };
+  return { db, premium, unlocked, usageKey: user ? "user:" + user.id : guest!.key, cookie: guest?.token, signedIn: Boolean(user), userId: user?.id||null };
 }
 export async function GET(req: NextRequest) {
   try {
     const auth = await account(req);
     const { data, error } = await adminDb().from("discover_hudhud_usage").select("turns_used").eq("usage_key",auth.usageKey).maybeSingle();
     if (error) throw error;
-    return asResponse({ remaining: auth.premium?null:Math.max(0, FREE_TURNS-(data?.turns_used || 0)), unlocked: auth.premium, signedIn: auth.signedIn }, 200, auth.cookie);
+    return asResponse({ remaining: auth.premium?null:Math.max(0, FREE_TURNS-(data?.turns_used || 0)), unlocked:auth.unlocked, signedIn: auth.signedIn }, 200, auth.cookie);
   } catch {
     return asResponse({ error: "HudHud is unavailable. Try again shortly." }, 503);
   }
@@ -137,7 +140,7 @@ export async function POST(req: NextRequest) {
     const personalReply=async(reply:string)=>{const {data:usage}=await dbAdmin!.from("discover_hudhud_usage")
      .select("turns_used").eq("usage_key",usageKey).maybeSingle();
      const remaining=auth.premium?null:Math.max(0,FREE_TURNS-(usage?.turns_used||FREE_TURNS));
-     return asResponse({reply,presentation:{kind:"text"},matches:[],remaining,limitReached:remaining===0,unlocked:auth.premium},200,guestToken);
+     return asResponse({reply,presentation:{kind:"text"},matches:[],remaining,limitReached:remaining===0,unlocked:auth.unlocked},200,guestToken);
     };
     const rememberText=parseHudHudRememberRequest(message);
     if(rememberText!==null){
@@ -171,7 +174,7 @@ export async function POST(req: NextRequest) {
       const {data:usage}=await dbAdmin.from("discover_hudhud_usage").select("turns_used").eq("usage_key",usageKey).maybeSingle();
       const remaining=auth.premium?null:Math.max(0,FREE_TURNS-(usage?.turns_used||FREE_TURNS));
       const reply="In the Qur'an, Allah says, in an English translation: "+verse.english+" Surah "+verse.key.replace(":",", verse ")+". The Arabic text is on screen.";
-      return asResponse({reply,verses:[verse],presentation,matches:[],remaining,limitReached:remaining===0,unlocked:auth.premium},200,guestToken);
+      return asResponse({reply,verses:[verse],presentation,matches:[],remaining,limitReached:remaining===0,unlocked:auth.unlocked},200,guestToken);
     }
     if(presentation.kind==="image"){
       const scienceQuery=hudHudCellScienceQuery(presentation.query)||
@@ -188,7 +191,8 @@ export async function POST(req: NextRequest) {
       const found=cached||await searchImages(mediaQuery);
       // Rank source-backed results by literal subject agreement first,
       // then original resolution. Never show a different car or location.
-      const ranked=rankHudHudImageResults(found.results,mediaQuery);
+      const relevant=new Set(rankHudHudImageResults(found.results,mediaQuery));
+      const ranked=found.results.filter(item=>relevant.has(item));
       const reviewed=await rankedVisuals({...found,results:ranked},presentation.query);
       const seen=new Set<string>();
       const images=ranked.filter(item=>{
@@ -196,7 +200,8 @@ export async function POST(req: NextRequest) {
         const key=item.pageUrl+"|"+item.imageUrl;
         if(seen.has(key))return false;
         seen.add(key);return true;
-      }).sort((a,b)=>reviewed.results.indexOf(a)-reviewed.results.indexOf(b)).slice(0,15);
+      }).sort((a,b)=>reviewed.results.indexOf(a)-reviewed.results.indexOf(b)).slice(0,15)
+        .map(item=>item.imageUrl===reviewed.preferredUrl?{...item,preferredVisual:true}:item);
       if(!images.length)throw new Error("No verified image results");
       const {data:usage}=await dbAdmin.from("discover_hudhud_usage").select("turns_used").eq("usage_key",usageKey).maybeSingle();
       const remaining=auth.premium?null:Math.max(0,FREE_TURNS-(usage?.turns_used||FREE_TURNS));
@@ -204,7 +209,7 @@ export async function POST(req: NextRequest) {
         reply:scienceQuery?.startsWith("protocell")?
           "These are scientific illustrations and models, not photographs of the first living cell.":
           "Let's explore "+presentation.query+".",
-        presentation,images,matches:[],remaining,limitReached:remaining===0,unlocked:auth.premium,
+        presentation,images,matches:[],remaining,limitReached:remaining===0,unlocked:auth.unlocked,visualRevision:reviewed.visualRevision,
         ...(labProfile ? { labUsage: { attempts: labAttempts, incomplete: labUsageIncomplete, externalToolCalls: labExternalToolCalls } } : {}),
       },200,guestToken);
     }
@@ -360,7 +365,7 @@ export async function POST(req: NextRequest) {
     const {data:current}=await dbAdmin.from("discover_hudhud_usage").select("turns_used").eq("usage_key",usageKey).maybeSingle();
     const remaining=auth.premium?null:Math.max(0,FREE_TURNS-(current?.turns_used||FREE_TURNS));
     return asResponse({reply:answer,presentation,matches:presentation.kind==="results"?matches.slice(0,6):[],
-      remaining,limitReached:remaining===0,unlocked:auth.premium,modelUsed,
+      remaining,limitReached:remaining===0,unlocked:auth.unlocked,modelUsed,
       tone:hudHudPresentationTone(message),
       revision:hudHudRevisionIntent(message)&&history.some(h=>h.role==="assistant"),
       ...(xpAward?{xpAward}:{}),

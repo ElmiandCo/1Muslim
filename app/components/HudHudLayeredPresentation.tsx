@@ -36,7 +36,7 @@ import {selectHudHudScenePhoto} from "../lib/hudhud-scene-photo";
 import {rankHudHudBeatPhotos,buildHudHudFilmstrip,hudHudPhotoAssetKey} from "../lib/hudhud-smart-photo-filmstrip";
 import {buildHudHudSceneVisuals,hudHudPhotoMatchesBeatCategory} from "../lib/hudhud-scene-visual";
 import {hudHudNamedSceneSubject,hudHudNamedSceneTopics,hudHudPublicMediaSubject} from "../lib/hudhud-scene-topics";
-import {hudHudScreenMediaSeries} from "../lib/hudhud-screen-media";
+import {hudHudScreenMediaSeries,hudHudResolvedScreenTitle} from "../lib/hudhud-screen-media";
 import {hudHudImageTopics} from "../lib/hudhud-image-subject";
 import {hudHudPublicTopicsInAnswer,hudHudPublicBeatFocus} from "../lib/hudhud-public-scene-topics";
 import {visualEvidence,visualLock} from "../lib/hudhud-open-visual-intent";
@@ -140,7 +140,7 @@ export default function HudHudLayeredPresentation({
 
  const mediaPlan=useMemo(()=>planHudHudMedia(privateConversation?"private":question,
   privateConversation?"":line.content),[privateConversation,question,line.content]);
- const screenPosterStory=Boolean(hudHudScreenMediaSeries(question));
+ const screenPosterStory=Boolean(hudHudScreenMediaSeries(question)||hudHudResolvedScreenTitle(question,line.content));
  // A short question may omit the place that HudHud identifies in its answer.
  // Keep the named source-verified site as the media anchor for EVERY scene,
  // including later voice beats that say "there" instead of "Cave of Hira".

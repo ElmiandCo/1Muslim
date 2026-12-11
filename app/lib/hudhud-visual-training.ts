@@ -1,4 +1,4 @@
-import {HUDHUD_DOG_CAPTION} from "./hudhud-public-scene-topics.ts";
+import {HUDHUD_DOG_CAPTION,HUDHUD_PUBLIC_PHOTO_TOPICS} from "./hudhud-public-scene-topics.ts";
 import {actTopic,restrictedInterim} from "./hudhud-act-first.ts";
 
 // Only bounded, public concepts leave the speech recognizer. A free-form
@@ -99,7 +99,19 @@ export function sentenceSubject(question:string,narration:string,offset:number){
  const scoped=constraints(active);
  return scoped.color||scoped.model||scoped.year?active:question;
 }
+// Collapse only unqualified, bounded synonyms. A color, model, year or
+// specific scene must not accidentally inherit a broader subject's choices.
+export function canonicalVisual(raw:string){
+ const plain=words(raw).replace(/^(?:show me |show |find |give me )?(?:(?:pictures?|images?|photos?|photographs?) (?:of )?)?(?:a |an |the )?/,"");
+ const direct=concepts.find(t=>words(t)===plain||words(t)+"s"===plain);
+ if(direct)return direct;
+ const topic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(t=>words(t.query)===plain);
+ if(topic)return concepts.find(t=>topic.spoken.test(t)&&words(t)===words(topic.id).replace(/s$/,""))||"";
+ return "";
+}
 export function searchTerm(query:string){
+ const exact=canonicalVisual(query);
+ if(exact)return exact;
  const c=constraints(query);
  if(!c.current||c.model||c.year||Date.now()>Date.parse(productReference.expires))return query;
  return [c.color,productReference.model].filter(Boolean).join(" ");
@@ -129,7 +141,7 @@ export function voiceScore(raw:string){
  const i=["","one","two","three","four","five"].indexOf(s);
  return i>0?i:null;
 }
-export type Review={id:string;round:string;target:string;candidate:string;score:number;action:"rate"|"skip"|"reject";created_at:string;held_out:boolean;mode:string;latency_ms?:number|null;blank_ms?:number|null;repeated?:boolean;switched?:boolean;version:string;correction?:string};
+export type Review={slide?:string;better?:string;revision?:string;metrics?:Record<string,number|string>;id:string;round:string;target:string;candidate:string;score:number;action:"rate"|"skip"|"reject";created_at:string;held_out:boolean;mode:string;latency_ms?:number|null;blank_ms?:number|null;repeated?:boolean;switched?:boolean;version:string;correction?:string};
 export function bestRated(rows:Review[]){
  const seen=new Set<string>();
  return rows.filter(r=>{

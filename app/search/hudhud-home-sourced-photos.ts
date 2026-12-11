@@ -17,6 +17,7 @@ const inTab=new Map<string,{time:number;images:HudHudImage[]}>();
 const listeners=new Set<()=>void>();
 const keyFor=(value:string)=>value.trim().replace(/\s+/g," ").slice(0,160).toLowerCase();
 const notify=()=>listeners.forEach(listener=>listener());
+export function clearHomeSourcedPhotos(){inTab.clear();notify()}
 const subscribe=(listener:()=>void)=>{listeners.add(listener);return()=>{listeners.delete(listener)}};
 function getImages(key:string):HudHudImage[]{
  const result=inTab.get(key);

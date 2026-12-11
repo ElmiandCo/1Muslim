@@ -23,6 +23,7 @@ import HudHudWelcomeCue from "./HudHudWelcomeCue";
 import HudHudArrival from "./HudHudArrival";
 import HudHudActPhoto from "./HudHudActPhoto";
 import {actTopic} from "../lib/hudhud-act-first";
+import {liveVisualIntent} from "../lib/hudhud-visual-learning";
 import {useHomeOrbTransport} from "../lib/use-hudhud-orb-presentation";
 
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties,type PointerEvent as ReactPointerEvent,type KeyboardEvent as ReactKeyboardEvent} from "react";
@@ -1624,11 +1625,14 @@ export default function SearchHudHudCardStack({
   });
   return()=>window.cancelAnimationFrame(frame);
  },[dockedCommand,sceneIndex,interimWords,heardText,displayNarration,showInlineVoice,preparing]);
- const liveColorCue=useMemo(()=>!privateConversation?hudHudLiveColorCue(liveTranscript):null,
-  [privateConversation,liveTranscript]);
+ const interimIntent=useMemo(()=>liveVisualIntent(liveTranscript),[liveTranscript]);
+ const liveColorCue=!privateConversation?interimIntent.color:null;
  // Preserve the color through interim transcript clearing and submitted query.
  // The next non-color query releases it without changing any Home backdrop.
- useEffect(()=>{if(liveColorCue)setHeldColorCue(liveColorCue)},[liveColorCue]);
+ useEffect(()=>{
+  if(liveColorCue)setHeldColorCue(liveColorCue);
+  else if(interimIntent.reset||interimIntent.topic)setHeldColorCue(null);
+ },[liveColorCue,interimIntent]);
  useEffect(()=>{if(question||privateConversation)setHeldColorCue(privateConversation?null:hudHudLiveColorCue(question))},[question,privateConversation]);
  useEffect(()=>{
   if(dual||!commandCenter||!commandResizable||!commandScroll.current)return;
@@ -1979,9 +1983,12 @@ export default function SearchHudHudCardStack({
  const actAllowed=dual&&techOrbVisible&&!cinema.open&&!nasa.open&&!heldColorCue&&!welcomeActive&&
   !pinned&&!privateConversation&&!showingOffer&&!showingMembership&&!freeLimitReached&&!resetFading&&
   !errorMessage&&!visualConfirmation.trim()&&!liveColorCue&&!sourcePlayer&&!line?.profileAvatar;
- // A possible spoken quiz answer can itself be a public label (e.g. Egypt).
- // Keep the preview local until the route has settled as a public request.
- const actSubject=!earlyVoice&&!liveTranscript.trim()&&(preparing||hasReply)?voiceLabel:"";
+ // Only an explicit visual cue can send a bounded catalog label ahead of a
+ // submitted turn. A bare quiz answer and the transcript stay on device.
+ const explicitPreview=earlyVoice&&!privateConversation&&!requestedVerseKey&&
+  /\b(show me|the topic is|images? of|photos? of|pictures? of|switch to)\b/i.test(liveTranscript);
+ const actSubject=explicitPreview?actTopic(interimIntent.topic):
+  !earlyVoice&&!liveTranscript.trim()&&(preparing||hasReply)?voiceLabel:"";
  const actReady=Boolean(hasReply&&!preparing&&(imageUrl?
   settledHomePhoto?.line===line&&settledHomePhoto.frameKey===frameKey&&settledHomePhoto.src===imageUrl:
   !topicSearching.current&&line?.homeVisual!=="photo"));

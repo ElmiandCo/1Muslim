@@ -7,7 +7,7 @@ import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "../../app/lib/hudhud-public-scene-topi
 import {hudHudPandasSourceMatches} from "../../app/lib/hudhud-pandas-sense";
 import {hudHudCellScienceMode,hudHudCellScienceCaptionMatches} from "../../app/lib/hudhud-cell-science-media";
 import {hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches,hudHudScreenPortraitSubject,hudHudScreenPortraitCaptionMatches} from "../../app/lib/hudhud-screen-media";
-import {hudHudMarvelScreenSubject,hudHudScreenVisualPriority,hudHudScreenMerchandisePhoto} from "../../app/lib/hudhud-official-screen-visual.mjs";
+import {hudHudMarvelScreenSubject,hudHudWarnerScreenSubject,hudHudScreenVisualPriority,hudHudScreenMerchandisePhoto} from "../../app/lib/hudhud-official-screen-visual.mjs";
 
 /** Ranking of actual provider-backed images, never generated approximations.
  * Query-caption agreement wins over stock origin, pixel count or provider order.
@@ -77,6 +77,7 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
   return items.filter(item=>{
    const source=item.source.replace(/^www\./,"").toLowerCase();
    if(stock.test(source)||hudHudMarvelScreenSubject(query)&&hudHudScreenMerchandisePhoto(item))return false;
+   if(hudHudWarnerScreenSubject(query)&&hudHudScreenVisualPriority(item,query)<0)return false;
    const caption=item.title+" "+new URL(item.pageUrl).pathname.replace(/[\/_-]/g," ");
    if(!hudHudScreenPosterCaptionMatches(caption,poster))return false;
    const id=item.imageUrl.split("?")[0].toLowerCase();

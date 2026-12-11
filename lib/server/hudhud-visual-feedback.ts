@@ -1,4 +1,8 @@
 import {createHash} from "node:crypto";
+import {applyRules,learningContext} from "../../app/lib/hudhud-visual-learning";
+import {publication,initial} from "./hudhud-visual-releases";
+import {claimIntelligenceUnit} from "./search-api-quota";
+import {calculateCostUsd} from "../../app/lib/hudhud-intelligence-lab.mjs";
 import {adminDb} from "../stripe-unlocked";
 import {constraints,contextKey,feedbackOrder,matchesContext,visualVersion,type Review} from "../../app/lib/hudhud-visual-training";
 import type {ImageSearchResult,ImageSearchResponse} from "./one-muslim-image-search";
@@ -38,29 +42,44 @@ export const candidateId=(p:ImageSearchResult)=>createHash("sha256")
 // reorder eligible, independently moderated sources, never add new URLs.
 export async function rankedVisuals(result:ImageSearchResponse,subject:string):Promise<ImageSearchResponse>{
  const eligible=result.results.filter(p=>matchesContext(p.title,subject));
- let ordered=eligible;
+ let ordered=eligible,visualRevision=initial;
  if(eligible.length&&process.env.HUDHUD_VISUAL_RANKING!=="off"){
   try{
+   const active=await publication();
+   visualRevision=active?.id||initial;
+   if(active&&!active.constraints.release.baseline){
+    ordered=applyRules(eligible,subject,active.constraints.release.rules,candidateId);
+    const first=ordered[0],context=learningContext(subject);
+    const preferred=first&&active.constraints.release.rules.some(r=>r.key===context&&r.asset===candidateId(first)&&r.score>=4);
+    return {...result,visualRevision,preferredUrl:preferred?first.imageUrl:undefined,results:ordered,total:ordered.length};
+   }
    const {data,error}=await adminDb().from("hudhud_visual_reviews")
     .select("candidate,action,score,version,held_out,correction")
-    .eq("context_key",contextKey(subject)).eq("version",visualVersion).eq("held_out",false)
+    .eq("context_key",learningContext(subject)).eq("version",visualVersion).eq("held_out",false)
     .is("undone_at",null).order("created_at",{ascending:false}).limit(250)
     .abortSignal(AbortSignal.timeout(650));
-   if(!error&&data)ordered=feedbackOrder(eligible,data as Review[],candidateId);
-  }catch{/* No owner scores when the private store is unavailable. */}
+   if(error||!data)throw Error("Missing reviews");
+   ordered=feedbackOrder(eligible,data as Review[],candidateId);
+  }catch{
+   // Do not resurface a rejected asset when the active policy is unreadable.
+   throw Error("Visual policy unavailable");
+  }
  }
- return {...result,results:ordered,total:ordered.length};
+ return {...result,visualRevision,results:ordered,total:ordered.length};
 }
 
 const checked=new Map<string,{matches:boolean;expires:number}>();
 // Only already licensed, moderated public images. No transcript, personal
 // context, correction text, or provider caption goes to the vision model.
-export async function verifyPixels(photo:ImageSearchResult,target:string){
+export type VisualUsage={lookups:number;checks:number;tokens:number;estimate:number;incomplete:boolean};
+export async function verifyPixels(photo:ImageSearchResult,target:string,meter?:VisualUsage){
  const id=candidateId(photo)+":"+contextKey(target);
  const hit=checked.get(id);
  if(hit&&hit.expires>Date.now())return hit.matches;
  if(!process.env.OPENAI_API_KEY||!matchesContext(photo.title,target))return false;
  try{
+  if(!await claimIntelligenceUnit("verification")){if(meter)meter.incomplete=true;return false}
+  if(meter)meter.checks++;
   const response=await fetch("https://api.openai.com/v1/chat/completions",{
    method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+process.env.OPENAI_API_KEY},
    cache:"no-store",signal:AbortSignal.timeout(4500),
@@ -69,13 +88,19 @@ export async function verifyPixels(photo:ImageSearchResult,target:string){
     {role:"user",content:[{type:"text",text:target},{type:"image_url",image_url:{url:photo.imageUrl,detail:"low"}}]}
    ]})
   });
-  if(!response.ok)return false;
-  const answer=(await response.json()).choices?.[0]?.message?.content?.trim();
+  if(!response.ok){if(meter)meter.incomplete=true;return false}
+  const result=await response.json(),usage=result.usage;
+  if(meter){
+   const estimate=calculateCostUsd("gpt-4o-mini",usage?.prompt_tokens,usage?.completion_tokens,usage?.prompt_tokens_details?.cached_tokens||0);
+   if(estimate===null)meter.incomplete=true;
+   else{meter.tokens+=usage.prompt_tokens+usage.completion_tokens;meter.estimate+=estimate}
+  }
+  const answer=result.choices?.[0]?.message?.content?.trim();
   if(answer!=="YES"&&answer!=="NO")return false;
   if(checked.size>500)checked.clear();
   checked.set(id,{matches:answer==="YES",expires:Date.now()+600000});
   return answer==="YES";
- }catch{return false}
+ }catch{if(meter)meter.incomplete=true;return false}
 }
 export function provenance(p:ImageSearchResult,target:string){
  return {target,context_key:contextKey(target),constraints:constraints(target),candidate:candidateId(p),

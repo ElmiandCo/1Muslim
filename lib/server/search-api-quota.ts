@@ -38,7 +38,13 @@ export async function claimSearchQuota(req:NextRequest,kind:SearchQuotaKind):Pro
   const policy=policies[kind];
   const visitor=await claim(supabaseUrl,serviceKey,kind+":v:"+hashed,policy.perVisitor,policy.windowSeconds);
   if(visitor===null)return "unavailable";
-  if(!visitor)return "limited";
+  if(!visitor){
+    // A verified owner can exceed only the per-visitor Home allowance.
+    // Shared budgets, provider reservations and outage handling stay intact.
+    if(kind==="shop")return "limited";
+    const {visualOwner}=await import("./hudhud-visual-owner");
+    if(!await visualOwner())return "limited";
+  }
   const global=await claim(supabaseUrl,serviceKey,kind+":global",policy.globalDaily,86400);
   return global===null?"unavailable":global?"allowed":"limited";
 }
