@@ -1047,3 +1047,65 @@ test("Explicit spoken ordinal references resolve only one canonical Quran verse"
   assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
  }
 });
+
+
+test("Compound spoken ordinals never fall back to a trailing first or second verse",async()=>{
+ const {hudHudRequestedVerseKey,hudHudCitedVerseKey}=await import("../app/lib/hudhud-quran-request.ts");
+ for(const [phrase,expected] of [
+  [
+    "One hundred and first verse of Surah Baqarah",
+    "2:101"
+  ],
+  [
+    "One hundred first verse of Surah Baqarah",
+    "2:101"
+  ],
+  [
+    "Two hundred and fifty-fifth verse of Surah Baqarah",
+    "2:255"
+  ],
+  [
+    "Surah Baqarah two hundred eighty-sixth verse",
+    "2:286"
+  ],
+  [
+    "Surah Baqarah two hundred eighty-seventh verse",
+    null
+  ],
+  [
+    "One hundredth verse of Surah Nahl",
+    "16:100"
+  ],
+  [
+    "One thousand and first verse of Surah Baqarah",
+    null
+  ],
+  [
+    "Two hundredth verse of Surah Nahl",
+    null
+  ],
+  [
+    "Quran 2:255 and two hundred fifty-sixth verse",
+    null
+  ],
+  [
+    "One hundred and twenty-eighth verse of Surah Nahl",
+    "16:128"
+  ],
+  [
+    "One hundred and twenty-ninth verse of Surah Nahl",
+    null
+  ],
+  [
+    "Twenty and first verse of Surah Nahl",
+    null
+  ],
+  [
+    "Two hundred first verse of Surah Nahl",
+    null
+  ]
+]){
+  assert.equal(hudHudRequestedVerseKey(phrase),expected,phrase);
+  assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
+ }
+});
