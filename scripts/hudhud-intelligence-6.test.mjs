@@ -234,3 +234,65 @@ test("merchant discovery receives the product category while price filtering sur
  assert.equal(results[0].productUrl,link);
  assert.equal(results[0].price,"USD 12.75");
 });
+
+
+import {hudHudClock,hudHudClockReply,hudHudLivePlan,hudHudLiveSources,hudHudLiveCitations} from "../lib/server/hudhud-live-intelligence.ts";
+import {searchWholeWeb} from "../lib/server/one-muslim-web-search.ts";
+test("HudHud current clock uses the request timezone across midnight, not model knowledge",()=>{
+ const now=new Date("2026-12-10T05:57:00Z");
+ assert.equal(hudHudClock(now,"America/Chicago").date,"Wednesday, December 9, 2026");
+ assert.equal(hudHudClock(now,"UTC").date,"Thursday, December 10, 2026");
+ assert.equal(hudHudClock(now,"invalid-zone").timeZone,"UTC");
+ assert.match(hudHudClockReply(now,"America/Chicago","en","What month is it?"),/December 9, 2026/);
+ for(const q of ["what month is it?","what day is it?","what's today's date?","what time is it?","what day of the week is it?"])
+  assert.equal(hudHudLivePlan(q).kind,"clock",q);
+});
+test("live lookups route news and officeholders, preserve history, and avoid private queries",()=>{
+ for(const q of ["what's new on the news?","latest news","what's happening in the world today?","give me today's headlines"])
+  assert.deepEqual(hudHudLivePlan(q,"US"),{kind:"lookup",query:"top world news today",news:true,usOffice:false,freshness:"pd"},q);
+ for(const q of ["who is the current president?","white house president","who's the US president?"])
+  assert.equal(hudHudLivePlan(q,"US").query,"current president of the United States White House",q);
+ assert.equal(hudHudLivePlan("who is the president of Somalia?","US").usOffice,false);
+ assert.equal(hudHudLivePlan("who is the current president?").kind,"blocked");
+ assert.equal(hudHudLivePlan("who was the president in 2024?","US"),null);
+ assert.equal(hudHudLivePlan("explain Quran 2:255","US"),null);
+ assert.equal(hudHudLivePlan("what is the latest news about my private case?","US").kind,"blocked");
+});
+test("fresh evidence rejects undated and stale news; officeholders favor the official source",()=>{
+ const now=new Date("2026-12-10T05:57:00Z");
+ const row=(title,url,publishedAt)=>({title,url,publishedAt,description:"Public excerpt",source:new URL(url).hostname,kind:"news"});
+ const news=hudHudLivePlan("latest news","US");
+ const rows=[row("Old","https://a.example/old","2024-12-09"),row("No date","https://b.example/new",undefined),row("New","https://c.example/new","2 hours ago")];
+ assert.deepEqual(hudHudLiveSources(news,rows,now).map(s=>s.title),["New"]);
+ const president=hudHudLivePlan("white house president","US");
+ const official=row("Official","https://www.whitehouse.gov/administration/",undefined);
+ assert.equal(hudHudLiveSources(president,[rows[2],official],now)[0].title,"Official");
+ assert.deepEqual(hudHudLiveCitations("Current news [1]. More [2].",2,now),[1,2]);
+ assert.equal(hudHudLiveCitations("As of 2024, the president was X [1].",2,now),null);
+ assert.equal(hudHudLiveCitations("No evidence.",2,now),null);
+ assert.equal(hudHudLiveCitations("Made-up citation [9].",2,now),null);
+});
+test("live Brave lookup requests a short fresh result set and separates it from ordinary cached searches",async t=>{
+ const saved=process.env.BRAVE_SEARCH_API_KEY,original=globalThis.fetch;
+ process.env.BRAVE_SEARCH_API_KEY="test-only";
+ let requests=[];
+ globalThis.fetch=async url=>{
+  const u=new URL(String(url));requests.push(u);
+  return Response.json({web:{results:[{title:"Dated report",url:"https://example.org/live",description:"Current event",page_age:"2026-12-10T01:00:00Z"}]}});
+ };
+ t.after(()=>{globalThis.fetch=original;if(saved===undefined)delete process.env.BRAVE_SEARCH_API_KEY;else process.env.BRAVE_SEARCH_API_KEY=saved});
+ const ordinary=await searchWholeWeb("regression current news unique");
+ const live=await searchWholeWeb("regression current news unique","all",{freshness:"pd",live:true});
+ await searchWholeWeb("regression current news unique","all",{freshness:"pd",live:true});
+ assert.equal(ordinary.results.length,1);assert.equal(live.results[0].publishedAt,"2026-12-10T01:00:00Z");
+ assert.equal(requests.length,2);assert.equal(requests[1].searchParams.get("freshness"),"pd");
+ assert.equal(requests[1].searchParams.get("count"),"10");assert.equal(requests[1].searchParams.get("result_filter"),"web,news");
+});
+test("shared answer endpoint checks freshness before invoking the AI and never uses unsupported current claims",()=>{
+ const route=readFileSync(new URL("../app/api/discover/ask/route.ts",import.meta.url),"utf8");
+ assert.match(route,/livePlan\?\.kind==="clock".*hudHudClockReply/);
+ assert.match(route,/claimSearchQuota\(req,"web"\)/);
+ assert.match(route,/if\(!liveSources\.length\)return await personalReply\(liveUnavailable\)/);
+ assert.match(route,/if\(livePlan\?\.kind==="lookup"&&!citedLive\)return await personalReply\(liveUnavailable\)/);
+ assert.ok(route.indexOf("const found=await searchWholeWeb")<route.indexOf("const system = ["));
+});

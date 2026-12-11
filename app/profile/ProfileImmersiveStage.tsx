@@ -4,6 +4,7 @@ import {homeAskPayload,type HomeTurn} from "../lib/hudhud-home-conversation";
 import {useEffect,useImperativeHandle,useLayoutEffect,useRef,useState,type Ref} from "react";
 import HudHudFocusStage,{type HudHudLine,type HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import {getHudHudTopWebResult} from "../lib/hudhud-top-web";
+import {hudHudLivePlan} from "../../lib/server/hudhud-live-intelligence";
 import {loadHudHudOwnAvatar} from "../lib/hudhud-own-avatar-client";
 import {announceHudHudAnswerMoment,type HudHudAnswerMoment} from "../lib/hudhud-answer-moment";
 import {hudHudRevisionIntent} from "../lib/hudhud-interaction-intelligence";
@@ -85,7 +86,7 @@ export default function ProfileImmersiveStage({request,prepareVoice,onReply,onEr
    const isPersonalChat=request.mode==="chat";
    const isPhoto=/\b(photo|photos|picture|pictures|image|images)\b/i.test(q);
    // The web provider remains independent. No first-party or religious-domain boost.
-   const webPromise=isPersonalChat||isPhoto?Promise.resolve(undefined):getHudHudTopWebResult(q,controller.signal).catch(()=>undefined);
+   const webPromise=isPersonalChat||isPhoto||hudHudLivePlan(voiceMessage)?Promise.resolve(undefined):getHudHudTopWebResult(q,controller.signal).catch(()=>undefined);
    let ai:HudHudPayload|null=null,aiError="";
    try{
     const response=await (early?.response??ask(request,controller));
@@ -109,7 +110,7 @@ export default function ProfileImmersiveStage({request,prepareVoice,onReply,onEr
     const assistant:HudHudLine={
      role:"assistant",content:ai.reply!.trim(),
      presentation:ai.presentation,verses:ai.verses,
-     images:isPersonalChat?[]:ai.images,matches:isPersonalChat?[]:ai.matches
+     images:isPersonalChat?[]:ai.images,matches:isPersonalChat?ai.matches?.filter(match=>match.kind==="Web source"):ai.matches
     };
     const next=[...historyRef.current,{role:"user",content:voiceMessage} as HudHudLine,assistant].slice(-36);
     historyRef.current=next;

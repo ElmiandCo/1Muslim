@@ -81,7 +81,8 @@ export function homeReplyGuidance(history:Message[],message:string){
 }
 
 export function homeAskPayload(turn:HomeTurn,query:string,responseLanguage:string){
- return {message:turn.message,query:turn.chat?"":query.slice(0,90),history:turn.history,chat:turn.chat,responseLanguage};
+ const timeZone=typeof window!=="undefined"?Intl.DateTimeFormat().resolvedOptions().timeZone:undefined;
+ return {message:turn.message,query:turn.chat?"":query.slice(0,90),history:turn.history,chat:turn.chat,responseLanguage,...(timeZone?{timeZone}:{})};
 }
 
 /** One instance per mounted, authenticated Home identity. No storage or audio. */

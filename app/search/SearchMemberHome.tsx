@@ -78,6 +78,7 @@ import {nasaCommand} from "../lib/hudhud-nasa";
 import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
 import {parseHudHudDirectorDirective} from "../lib/hudhud-director-commands";
 import {prefetchMemberResults,getPrefetchedMemberResults,type MemberWebSearchResults} from "../lib/member-search-handoff";
+import {hudHudLivePlan} from "../../lib/server/hudhud-live-intelligence";
 import SearchHomeTopResults from "./SearchHomeTopResults";
 import {SEARCH_HOME_LISTEN_MOTION,SEARCH_HOME_AUDIO_MOTION,
  audioTravelFromSpeaker,shouldShowAudioIntro,memberAudioGestureKey,memberAudioLaterKey,
@@ -175,7 +176,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const [homeWebResults,setHomeWebResults]=useState<MemberWebSearchResults|null>(null);
  useEffect(()=>{
   const query=request?.query?.trim()||"";
-  if(!query||request?.mode==="chat"){setHomeWebResults(null);return}
+  if(!query||request?.mode==="chat"||hudHudLivePlan(request?.turn?.message||request?.voiceContext||query)){setHomeWebResults(null);return}
   let active=true;
   setHomeWebResults(null);
   const promise=getPrefetchedMemberResults(query)||prefetchMemberResults(query);
@@ -967,7 +968,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    void voicePlayer.current.play(cue,undefined,{onOutput:timing.output("ack")});
   }
   const turn=conversation.begin(question,mode==="chat");
-  if(mode!=="chat")void prefetchMemberResults(shortQuery);
+  if(mode!=="chat"&&!hudHudLivePlan(question))void prefetchMemberResults(shortQuery);
   setRequest({query:shortQuery,voiceContext:displayTopic?question:undefined,
    mode,turn,token:++requestSequence.current});
  };
