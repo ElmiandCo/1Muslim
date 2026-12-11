@@ -42,8 +42,19 @@ export default function HudHudArrival({active,text,offset,start,later}:{
  const current=arrivalWord(text,offset,active);
  const [held,setHeld]=useState("");
  const label=useRef<HTMLSpanElement>(null);
+ const brandPlayed=useRef(false);
  useLayoutEffect(()=>{
-  if(active){setHeld(current);return}
+  if(active){
+   if(current.toLowerCase()==="one muslim"){
+    if(!brandPlayed.current){brandPlayed.current=true;setHeld("One Muslim")}
+    return;
+   }
+   // A spoken transition must not truncate the one-shot wordmark animation.
+   if(held==="One Muslim")return;
+   setHeld(current);return;
+  }
+  brandPlayed.current=false;
+  if(held==="One Muslim"){setHeld("");return}
   if(!held)return;
   // Keep the SAME node and ease out from its actual on-screen position.
   const node=label.current;
@@ -55,6 +66,17 @@ export default function HudHudArrival({active,text,offset,start,later}:{
   const timer=window.setTimeout(()=>setHeld(""),motion?1350:0);
   return()=>{clearTimeout(timer);motion?.cancel()};
  },[active,current,held]);
+ if(held==="One Muslim"&&active&&!leaving)return <div className="hhArrival" aria-hidden="true">
+  <span className="hhArrivalBrand" data-brand-sequence="One Muslim → 1Muslim.Live" onAnimationEnd={event=>{
+   if(event.target===event.currentTarget)setHeld("");
+  }}>
+   <span className="hhArrivalBrandErase"><span className="hhArrivalBrandPrefix">
+    <span className="hhArrivalBrandLetters"><i>O</i><i>n</i><i>e</i></span>
+    <span className="hhArrivalBrandOne">1</span></span>
+    <span className="hhArrivalBrandMuslim">Muslim</span><span className="hhArrivalBrandLive">.Live</span>
+   </span>
+  </span>
+ </div>;
  if(held&&!leaving)return <div className="hhArrival" aria-hidden="true">
   <span className="hhArrivalWord" key={held} ref={label}>{held}</span>
  </div>;

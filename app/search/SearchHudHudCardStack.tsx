@@ -84,6 +84,8 @@ import {adjacentHomeQuranVerseKey} from "../lib/quran-verse-navigation";
 import HudHudQuranPlayerControls,{QuranReturnButton} from "./HudHudQuranPlayerControls";
 import {useHomeQuranSession,type ReaderVoice} from "./useHomeQuranSession";
 import HudHudPillarStage from "../components/HudHudPillarStage";
+import HudHudTopicIllustration from "./HudHudTopicIllustration";
+import {hudHudTopicIllustration} from "../lib/hudhud-topic-illustration.mjs";
 import HudHudLiveColorStage from "../components/HudHudLiveColorStage";
 import HudHudMotionOverlay from "../components/HudHudMotionOverlay";
 import {hudHudTrustedIdleGif} from "../lib/hudhud-trusted-idle-gifs";
@@ -1921,8 +1923,16 @@ export default function SearchHudHudCardStack({
   const timer=window.setTimeout(()=>setRetainOrb(false),2050);
   return()=>clearTimeout(timer);
  },[showOrb,retainOrb]);
+ // Only the public, settled answer's media pane may receive an illustration.
+ // It is local artwork, not a search result. A decoded source always wins.
+ const topicArt=dual&&techOrbVisible&&(hasReply||preparing)&&!privateConversation&&
+  !heldColorCue&&!pillarCard&&!selectedGallery.length&&!displayedPreview&&!sourcePlayer&&
+  !shopping&&!resetFading&&!pinned&&!showingMembership&&!showingOffer&&!freeLimitReached&&
+  !hudHudConversationNeedsNoWebPhotos(question)&&!previousPresentedUrl&&
+  (!imageUrl||!(settledHomePhoto?.line===line&&settledHomePhoto.frameKey===frameKey&&settledHomePhoto.src===imageUrl))?
+  hudHudTopicIllustration(question,publicTarget(exactBeat||question)):null;
  const techOrbOnly=techOrbVisible&&!heldColorCue&&(!hasReply||
-  (!imageUrl&&!pillarCard&&!selectedGallery.length))&&!displayedPreview&&!(ambientImage&&showingIdle);
+  (!imageUrl&&!pillarCard&&!selectedGallery.length))&&!topicArt&&!displayedPreview&&!(ambientImage&&showingIdle);
  const tiers=(<nav className="shcTierChooser"
     onClick={event=>{
      if(!freeLimitReached||!(event.target instanceof Element))return;
@@ -2168,6 +2178,7 @@ export default function SearchHudHudCardStack({
        <img src="/assets/hudhud-logo.PNG" alt="HudHud white bird with purple accent" loading="eager"/>
        <span>HudHud · your visual companion</span>
       </div>}
+     {topicArt&&<HudHudTopicIllustration art={topicArt}/>}
      {!requestedVerseKey&&previousGalleryUrl&&!hasReply&&!preparing&&!question.trim()&&imageUrl!==previousGalleryUrl&&
       <HudHudPhotoBrandOverlay key={"out-"+previousGalleryUrl}
        src={previousGalleryUrl} fit="auto" outgoing/>}

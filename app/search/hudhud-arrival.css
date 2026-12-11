@@ -69,3 +69,37 @@
 .hhPanes>.hhArrival .hhArrivalInvite button span{animation:none;white-space:normal}
 .hhPanes>.hhArrival .hhArrivalInvite button+button{font:550 14px/1.35 system-ui;text-decoration:underline}
 .hhPanes[data-night=true]>.hhArrival :is(.hhArrivalInvite,.hhArrivalWord){color:#f7f8ff;text-shadow:none}
+
+/* The spoken One Muslim cue is a single, non-looping brand sequence. No video
+   or speech timer is needed; interruption unmounts it immediately. */
+.hhArrivalBrand{display:block;max-width:96%;white-space:nowrap;font:750 clamp(28px,8.5vw,74px)/1.2 system-ui;
+ letter-spacing:-.065em;color:#243878;animation:hhBrandLifetime 3000ms linear both}
+.hhArrivalBrandErase{display:inline-flex;align-items:baseline;animation:hhBrandErase 3000ms linear both}
+.hhArrivalBrandPrefix{position:relative;display:inline-block;width:2.12em;overflow:visible;animation:hhBrandCollapse 3000ms cubic-bezier(.4,0,.2,1) both}
+.hhArrivalBrandLetters{display:inline-flex;white-space:nowrap;animation:hhBrandLetters 3000ms linear both}
+.hhArrivalBrandLetters i{display:inline-block;font-style:normal}
+.hhArrivalBrandLetters i:first-child{animation:hhBrandO 3000ms ease-in-out both}
+.hhArrivalBrandLetters i:nth-child(2){animation:hhBrandN 3000ms ease-in-out both}
+.hhArrivalBrandLetters i:last-child{animation:hhBrandE 3000ms ease-in-out both}
+.hhArrivalBrandOne{position:absolute;left:0;top:0;opacity:0;animation:hhBrandOne 3000ms ease-in-out both}
+.hhArrivalBrandMuslim{display:inline-block;animation:hhBrandMuslim 3000ms linear both}
+.hhArrivalBrandLive{display:inline-block;overflow:hidden;font-size:.74em;color:#297d6a;animation:hhBrandLive 3000ms linear both}
+@keyframes hhBrandLifetime{0%,91%{opacity:1}100%{opacity:0}}
+@keyframes hhBrandLetters{0%{clip-path:inset(0 100% 0 0);opacity:1;animation-timing-function:steps(3,end)}17%,40%{clip-path:inset(0);opacity:1}57%,100%{clip-path:inset(0);opacity:0}}
+@keyframes hhBrandMuslim{0%,14%{clip-path:inset(0 100% 0 0);animation-timing-function:steps(6,end)}35%,100%{clip-path:inset(0)}}
+@keyframes hhBrandCollapse{0%,40%{width:2.12em}59%,100%{width:.56em}}
+@keyframes hhBrandO{0%,40%{transform:translateX(0)}59%,100%{transform:translateX(.28em)}}
+@keyframes hhBrandN{0%,40%{opacity:1}53%,100%{opacity:0}}
+@keyframes hhBrandE{0%,40%{transform:translateX(0)}59%,100%{transform:translateX(-.9em)}}
+@keyframes hhBrandOne{0%,46%{opacity:0;transform:scale(.7)}59%,100%{opacity:1;transform:scale(1)}}
+@keyframes hhBrandLive{0%,59%{max-width:0;clip-path:inset(0 100% 0 0);animation-timing-function:steps(5,end)}76%,100%{max-width:2.4em;clip-path:inset(0)}}
+@keyframes hhBrandErase{0%,81%{clip-path:inset(0);animation-timing-function:steps(12,end)}100%{clip-path:inset(0 100% 0 0)}}
+.hhPanes[data-night=true]>.hhArrival .hhArrivalBrand{color:#f7f8ff}
+.hhPanes[data-night=true]>.hhArrival .hhArrivalBrandLive{color:#8ce1c9}
+@media(prefers-reduced-motion:reduce){
+ .hhArrivalBrand{animation:hhBrandStatic 1100ms linear both}
+ .hhArrivalBrand *{animation:none!important}
+ .hhArrivalBrandPrefix{width:.56em}.hhArrivalBrandLetters{visibility:hidden}
+ .hhArrivalBrandOne{opacity:1}.hhArrivalBrandLive{max-width:none}
+}
+@keyframes hhBrandStatic{0%,100%{opacity:1}}

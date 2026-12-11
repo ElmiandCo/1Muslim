@@ -57,3 +57,34 @@ test("real visitor cannot be silently charged, recorded, or trapped by the entra
  assert.match(css,/min-height:100dvh/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
 });
+
+test("compact entry has only two primary actions, with the original free and join handlers",()=>{
+ const entry=read("app/search/HomeIntroBoundary.tsx"),styles=read("app/search/hudhud-entry.css");
+ assert.doesNotMatch(entry,/HUDHUD IS HERE|hhEntrySound|hhEntryOrb|setHudHudVoiceEnabled/);
+ assert.match(entry,/onClick=\{enter\}[\s\S]*?<strong>Enter free<\/strong>/);
+ assert.match(entry,/onClick=\{\(\)=>account\(onSignUp\)\}/);
+ assert.match(styles,/\.hhEntryActions\{display:grid;grid-template-columns:minmax\(0,1fr\)/);
+});
+test("spoken branding has a single timed collapse, Live type-on, and erase; interruption removes it",()=>{
+ const arrival=read("app/search/HudHudArrival.tsx"),css=read("app/search/hudhud-arrival.css");
+ assert.match(arrival,/data-brand-sequence="One Muslim → 1Muslim.Live"/);
+ assert.match(arrival,/brandPlayed\.current=true/);
+ assert.match(arrival,/if\(held==="One Muslim"\)\{setHeld\("");return\}/);
+ for(const animation of ["hhBrandCollapse","hhBrandO","hhBrandE","hhBrandOne","hhBrandLive","hhBrandErase"])
+  assert.ok(css.includes("@keyframes "+animation));
+ assert.match(css,/prefers-reduced-motion:reduce/);
+});
+test("local Wi-Fi and related illustrations do not depend on any image provider",async()=>{
+ const {hudHudTopicIllustration}=await import("../app/lib/hudhud-topic-illustration.mjs");
+ for(const q of ["Wi-Fi","What is WiFi?","How does Wi‑Fi work?","wireless network"])
+  assert.deepEqual(hudHudTopicIllustration(q),{kind:"wifi",label:"Wi-Fi"});
+ assert.equal(hudHudTopicIllustration("What is a computer?").kind,"chip");
+ assert.equal(hudHudTopicIllustration("Explain a mountain lion","mountain lion").label,"mountain lion");
+ for(const q of ["no images of Wi-Fi","my Wi-Fi password","private account","read Quran","text only Wi-Fi"])
+  assert.equal(hudHudTopicIllustration(q),null);
+ const stack=read("app/search/SearchHudHudCardStack.tsx");
+ assert.match(stack,/const topicArt=dual&&techOrbVisible/);
+ assert.match(stack,/!previousPresentedUrl&&/);
+ assert.match(stack,/&&!topicArt&&!displayedPreview/);
+ assert.match(stack,/topicArt&&<HudHudTopicIllustration art=\{topicArt\}/);
+});
