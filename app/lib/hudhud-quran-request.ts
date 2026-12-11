@@ -94,9 +94,12 @@ const normalizeVerseReference=(text:string)=>normalizeSpokenCardinalMarkers(norm
  .replace(/[a-z\u00C0-\u024F\u1E00-\u1EFF][\u0300-\u036F]*/g,letter=>letter.normalize("NFD").replace(/[\u0300-\u036F]/g,""))
  .replace(/[’‘ʿʾ]/g,"'").replace(/[\u2010\u2011]/g,"-").replace(/[أإآٱ]/g,"ا").replace(/[\u0640\u064B-\u065F\u0670]/g,"").replace(/\s+/g," ").trim()));
 // A single-verse reader must not silently truncate a range, decimal, timestamp or attached identifier.
+// A second explicit verse marker may share the first citation's chapter.
+// It is not a single-verse request, even without a repeated chapter number.
+const repeatedVerseTail=/^[)\]}*]*(?:\s*[,;،؛+&\-–—−]\s*|\s+)(?:(?:and(?:\s+(?:then|also))?|or|then|to|through|plus|versus|vs\.?|as well as|along with)\s+)?(?:the\s+)?(?:verses?|ayahs?|ayats?)\s+(?:number\s+)?[+\-−]?\s*\d|^[)\]}*]*(?:\s*[,;،؛+&\-–—−]\s*|\s+)(?:(?:و|او|الى|الي|ثم)\s*)?(?:ال)?(?:اية|ايه|ايات)\s*(?:رقم\s*)?[+\-−]?\s*\d/;
 const singleVerseBoundary=(q:string,match:RegExpExecArray):boolean=>{
  const tail=q.slice(match.index+match[0].length);
- return !ordinalTail.test(tail)&& !spokenNumberTail.test(tail)&& !/^[a-z0-9\u0621-\u063a\u0641-\u064a]/.test(tail)&&
+ return !repeatedVerseTail.test(tail)&& !ordinalTail.test(tail)&& !spokenNumberTail.test(tail)&& !/^[a-z0-9\u0621-\u063a\u0641-\u064a]/.test(tail)&&
   !/^\s*(?:[+\-\u2012-\u2015\u2212:./,;،؛٫٬]\s*\d|(?:to|through|and|or|الى|الي|و|او|ثم)\s*\d)/.test(tail);
 };
 // Return chapter/verse captures in that order for both spoken word orders.
