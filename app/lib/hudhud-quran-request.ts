@@ -36,20 +36,67 @@ const normalizeSpokenCardinalMarkers=(text:string)=>text.replace(spokenMarkers,(
 // identify another number, a fraction or a range (including mixed digits/words).
 const spokenNumberTail=new RegExp("^\\s+(?:(?:to|through|and|or|then|plus|minus|point)\\s+(?:a\\s+)?)?"+cardinalTerm+"\\b|^\\s*[+\\-–—−:./,;]\\s*"+cardinalTerm+"\\b|^\\s+\\d");
 
+// Ordinal speech ("the first verse of Surah Nahl", "Surah Nahl's 16th verse")
+// must resolve through the same canonical key checks as digit/cardinal requests.
+// Only explicit chapter/verse constructions qualify; Quran-wide first-verse
+// convenience wording remains handled by the existing request fallback.
+const ordinalWords="first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth".split(" ");
+const ordinalTens="twentieth thirtieth fortieth fiftieth sixtieth seventieth eightieth ninetieth".split(" ");
+const ordinalBelowHundredPattern="(?:(?:"+tensCardinals.join("|")+")[- ]+(?:"+ordinalWords.slice(0,9).join("|")+")|"+[...ordinalWords,...ordinalTens].join("|")+")";
+const ordinalPattern="(?:(?:"+smallCardinals.slice(1,10).join("|")+")[- ]+(?:hundredth|hundred[- ]+(?:and[- ]+)?"+ordinalBelowHundredPattern+")|"+ordinalBelowHundredPattern+"|\\d{1,3}(?:st|nd|rd|th))";
+const ordinalValue=(phrase:string):number|null=>{
+ const word=ordinalWords.indexOf(phrase),ten=ordinalTens.indexOf(phrase);
+ if(word>=0)return word+1;
+ if(ten>=0)return (ten+2)*10;
+ const parts=phrase.split(/[- ]+/);
+ const hundreds=smallCardinals.indexOf(parts[0]);
+ if(hundreds>=1&&hundreds<=9){
+  if(parts.length===2&&parts[1]==="hundredth")return hundreds*100;
+  if(parts[1]==="hundred"){
+   const remainder=ordinalValue(parts.slice(parts[2]==="and"?3:2).join(" "));
+   return remainder!==null&&remainder>0&&remainder<100?hundreds*100+remainder:null;
+  }
+ }
+ if(parts.length===2){
+  const tens=tensCardinals.indexOf(parts[0]),unit=ordinalWords.indexOf(parts[1]);
+  return tens>=0&&unit>=0&&unit<9?(tens+2)*10+unit+1:null;
+ }
+ const numeric=/^(\d{1,3})(st|nd|rd|th)$/.exec(phrase);
+ if(!numeric)return null;
+ const n=Number(numeric[1]),last=n%10,lastTwo=n%100;
+ const suffix=lastTwo>=11&&lastTwo<=13?"th":last===1?"st":last===2?"nd":last===3?"rd":"th";
+ return n>0&&numeric[2]===suffix?n:null;
+};
+// A valid-looking suffix of a malformed compound ordinal is not a citation.
+const ordinalPrefix=new RegExp("(?:\\b"+cardinalTerm+"|\\b\\d+)(?:[- ]+and)?[- ]+$");
+const backwardOrdinal=new RegExp("\\b("+ordinalPattern+")\\s+(verse|ayah|ayat)(?=\\s+(?:of|in|from)\\s+(?:the\\s+)?(?:surah?|sura|chapter)\\b)","g");
+const forwardOrdinal=new RegExp("\\b((?:surah?|sura|chapter)\\s+(?:[a-z][a-z' -]{0,45}?|\\d{1,3}))(?:'s|\\s*[,.:;-])?\\s+(?:the\\s+)?("+ordinalPattern+")\\s+(verse|ayah|ayat)\\b","g");
+const ordinalTail=new RegExp("^\\s+(?:(?:to|through|and|or|then)\\s+)?(?:the\\s+)?"+ordinalPattern+"\\b|^\\s*[,;–—-]\\s*"+ordinalPattern+"\\b");
+const normalizeOrdinalMarkers=(text:string)=>text
+ .replace(backwardOrdinal,(match,ordinal,marker,offset,source)=>{
+  if(ordinalPrefix.test(source.slice(0,offset)))return match;
+  const value=ordinalValue(ordinal);
+  return value===null?match:marker+" "+value;
+ })
+ .replace(forwardOrdinal,(match,chapter,ordinal,marker)=>{
+  const value=ordinalValue(ordinal);
+  return value===null?match:chapter+" "+marker+" "+value;
+ });
+
 // Speech keyboards can emit Arabic-Indic or Persian digits. Keep the same
 // explicit reference requirement and validate against the canonical counts.
-const normalizeVerseReference=(text:string)=>normalizeSpokenCardinalMarkers(text.toLowerCase()
+const normalizeVerseReference=(text:string)=>normalizeSpokenCardinalMarkers(normalizeOrdinalMarkers(text.toLowerCase()
  .replace(/[٠-٩۰-۹]/g,digit=>String(digit.charCodeAt(0)-(digit.charCodeAt(0)>=0x06f0?0x06f0:0x0660)))
  // Recognize explicit spoken "verse number 16" and "chapter number 5"
  // without translating unrelated number words or guessing a reference.
  .replace(/\b(surah?|sura|chapter|verse|ayah|ayat)\s+number\s+(?=\d)/g,"$1 ")
  // Normalize scholarly Latin transliteration without changing Arabic letters or punctuation used for ranges.
  .replace(/[a-z\u00C0-\u024F\u1E00-\u1EFF][\u0300-\u036F]*/g,letter=>letter.normalize("NFD").replace(/[\u0300-\u036F]/g,""))
- .replace(/[’‘ʿʾ]/g,"'").replace(/[\u2010\u2011]/g,"-").replace(/[أإآٱ]/g,"ا").replace(/[\u0640\u064B-\u065F\u0670]/g,"").replace(/\s+/g," ").trim());
+ .replace(/[’‘ʿʾ]/g,"'").replace(/[\u2010\u2011]/g,"-").replace(/[أإآٱ]/g,"ا").replace(/[\u0640\u064B-\u065F\u0670]/g,"").replace(/\s+/g," ").trim()));
 // A single-verse reader must not silently truncate a range, decimal, timestamp or attached identifier.
 const singleVerseBoundary=(q:string,match:RegExpExecArray):boolean=>{
  const tail=q.slice(match.index+match[0].length);
- return !spokenNumberTail.test(tail)&& !/^[a-z0-9\u0621-\u063a\u0641-\u064a]/.test(tail)&&
+ return !ordinalTail.test(tail)&& !spokenNumberTail.test(tail)&& !/^[a-z0-9\u0621-\u063a\u0641-\u064a]/.test(tail)&&
   !/^\s*(?:[+\-\u2012-\u2015\u2212:./,;،؛٫٬]\s*\d|(?:to|through|and|or|الى|الي|و|او|ثم)\s*\d)/.test(tail);
 };
 // Return chapter/verse captures in that order for both spoken word orders.
@@ -107,7 +154,7 @@ function arabicNamedVerseRequest(q:string):string|null{
  const forward=/(?:^|[^A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])(?:سورة|سوره)\s+([\u0621-\u063a\u0641-\u064a ]{1,45}?)(?:\s+|\s*[,،.:؛;-]\s*)(?:ال)?(?:اية|ايه|ايات)\s*(?:رقم\s*)?(\d{1,3})(?![A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])/.exec(q);
  if(forward)return singleVerseBoundary(q,forward)?arabicNamedSurahKey(forward[1],forward[2]):null;
  const backward=/(?:^|[^A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])(?:ال)?(?:اية|ايه|ايات)\s*(?:رقم\s*)?(\d{1,3})\s+(?:من|في)\s+(?:سورة|سوره)\s+([\u0621-\u063a\u0641-\u064a ]{1,45}?)(?=\s*(?:[.!?؟,،؛;:]|$))/.exec(q);
- if(backward)return arabicNamedSurahKey(backward[2],backward[1]);
+ if(backward)return singleVerseBoundary(q,backward)?arabicNamedSurahKey(backward[2],backward[1]):null;
  // A named surah followed by one terminal number (optionally after a colon) is explicit shorthand.
  // Do not infer from a bare number, range, ratio or ordinary Arabic name.
  const shorthand=/(?:^|[^A-Za-z0-9\u0621-\u063a\u0641-\u064a\u066e-\u06d3])(?:سورة|سوره)\s+([\u0621-\u063a\u0641-\u064a ]{1,45}?)(?:\s*:\s*|\s+)(\d{1,3})\s*[.!?؟،؛;]*$/.exec(q);
@@ -122,7 +169,7 @@ function namedVerseRequest(q:string):string|null{
  const forward=/\b(?:surah?|sura|chapter)\s+([a-z][a-z' -]{0,45}?)(?:\s*[,.:;-]\s*|\s+)(?:verse|ayah|ayat)\s+(\d{1,3})\b/.exec(q);
  if(forward)return singleVerseBoundary(q,forward)?namedSurahKey(forward[1],forward[2]):null;
  const backward=/\b(?:verse|ayah|ayat)\s+(\d{1,3})\s+(?:of|in|from)\s+(?:the\s+)?(?:surah?|sura|chapter)\s+([a-z][a-z' -]{0,45}?)(?=(?:\s+please)?\s*(?:[.!?,;:]|$))/.exec(q);
- if(backward)return namedSurahKey(backward[2],backward[1]);
+ if(backward)return singleVerseBoundary(q,backward)?namedSurahKey(backward[2],backward[1]):null;
  // Only explicit named surah shorthand (including title: verse), not a generic chapter or ratio.
  const shorthand=/\b(?:surah?|sura)\s+([a-z][a-z' -]{0,45}?)(?:\s*:\s*|\s+)(\d{1,3})(?:\s+please)?\s*[.!?,;]*$/.exec(q);
  if(shorthand)return namedSurahKey(shorthand[1],shorthand[2]);
