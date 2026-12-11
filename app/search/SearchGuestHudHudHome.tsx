@@ -41,8 +41,11 @@ import {hudHudImageSubject} from "../lib/hudhud-image-subject";
 import {hudHudCitedVerseKey,hudHudQuranCloseIntent,hudHudRequestedVerseKey} from "../lib/hudhud-quran-request";
 import {useRouter} from "next/navigation";
 import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
+import {hudHudProfileSlideIntent} from "../lib/hudhud-profile-slide-intent.mjs";
 
+type GuestCanvas={active:boolean;draft:string;onChange:(text:string)=>void;onSend:()=>void;onClose:()=>void;onVoiceResult:(text:string)=>void;onProfileRequest:()=>void};
 type Props={night?:boolean;question:string;requestId:number;voiceOn:boolean;onSpeakerToggle?:()=>void;onOpenResults:(query:string)=>void;
+ composer?:GuestCanvas;
  onVoiceQuestion?:(text:string)=>void;
  onPublicSearch?:(topic:string)=>void;
  localCommands?:FusionPort;
@@ -58,7 +61,7 @@ type Props={night?:boolean;question:string;requestId:number;voiceOn:boolean;onSp
  * route; the separate classic results view opens only through an explicit
  * "All search results" action. No invented images, links or search results.
  */
-export default function SearchGuestHudHudHome({night=false,localCommands,submittedScene,question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,onPublicSearch,registerMicStop,registerMicToggle,registerMicDecline,onMicStateChange}:Props){
+export default function SearchGuestHudHudHome({night=false,localCommands,submittedScene,question,requestId,voiceOn,onSpeakerToggle,onOpenResults,onVoiceQuestion,onPublicSearch,registerMicStop,registerMicToggle,registerMicDecline,onMicStateChange,composer}:Props){
  const router=useRouter();
  const [conversation]=useState(createHomeConversation);
  const fallbackPort:FusionPort=useRef(null);
@@ -259,6 +262,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   spokenText:welcomeActive?greeting:voiceAckWord||visualConfirmation||(speaking?shopSpeech.current||line?.content:"")||"",
   isConversation:words=>conversation.classify(words).settle,
   onInterim:words=>{
+   if(composer?.active)return; // Keep interim transcript inside the editable lower card.
    inPlace.cancel(); // Already filtered against actual output by the existing recognizer.
    welcomeInterrupted.current=true;
    if(welcomeActive)stop();
@@ -311,6 +315,8 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
    onVoiceQuestion?.("");return true;
   },
   onQuestion:(text,kind,topic)=>{
+   if(hudHudProfileSlideIntent(text)){composer?.onProfileRequest();return}
+   if(composer?.active){composer.onVoiceResult(text);return}
    if(answerCurrent(text))return;
    if(!conversation.acceptVoice(text))return;
    if(conversation.classify(text).reset){resetGuestPresentation();return}
@@ -565,7 +571,10 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   return signal.aborted?"interrupted":played?"played":"blocked";
  };
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
-  <SearchHudHudCardStack line={line} freeLimitReached={freeLimitReached} privateConversation={isPersonalChat} question={!isPersonalChat&&(line||thinking||error)?visualQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
+  <SearchHudHudCardStack inlineComposer={composer?{
+    active:composer.active,draft:composer.draft,speechText:dictation.caption.visible?dictation.caption.text:"",
+    listening:dictation.active,onChange:composer.onChange,onSend:composer.onSend,onClose:composer.onClose,
+    onMicrophone:dictation.toggle}:undefined} line={line} freeLimitReached={freeLimitReached} privateConversation={isPersonalChat} question={!isPersonalChat&&(line||thinking||error)?visualQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
     speechHistory={conversation.review} shopSubject={shopSubject} onShopNarrate={narrateShop} onShopInteraction={inPlace.cancel} readerSession={"guest-"+requestId+"-"+(activeVoice?.id??0)}
     readerVoice={()=>readerPlayer.current??=createHudHudAiVoicePlayer()}
     settledVoice={!isPersonalChat&&activeVoice?.kind==="search"&&activeQuestion?activeVoice.text:""}
