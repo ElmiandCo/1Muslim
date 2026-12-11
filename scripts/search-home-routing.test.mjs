@@ -1360,3 +1360,145 @@ test("A second explicitly marked verse in the same surah never silently opens th
   assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
  }
 });
+
+
+test("Explicit Quran-prefixed chapter and ayah wording routes to the canonical Home verse",async()=>{
+ const {hudHudRequestedVerseKey,hudHudCitedVerseKey}=await import("../app/lib/hudhud-quran-request.ts");
+ for(const [phrase,expected] of [
+  [
+    "Quran 2 verse 255",
+    "2:255"
+  ],
+  [
+    "Qur’an 2, ayah 255",
+    "2:255"
+  ],
+  [
+    "Koran 16 verse 16",
+    "16:16"
+  ],
+  [
+    "Quran two verse two hundred fifty-five",
+    "2:255"
+  ],
+  [
+    "Quran one ayah seven",
+    "1:7"
+  ],
+  [
+    "Quran one hundred fourteen verse six",
+    "114:6"
+  ],
+  [
+    "Verse 255 of Quran chapter 2",
+    "2:255"
+  ],
+  [
+    "Ayah 16 from the Quran Surah Nahl",
+    "16:16"
+  ],
+  [
+    "Verse 1 in the Qur’an Surah Al-Ikhlas",
+    "112:1"
+  ],
+  [
+    "القرآن ٢ آية ٢٥٥",
+    "2:255"
+  ],
+  [
+    "قرآن ۱۶، آية ۱۶",
+    "16:16"
+  ],
+  [
+    "الآية ٢٥٥ من القرآن سورة ٢",
+    "2:255"
+  ],
+  [
+    "آية ١٦ من القرآن سورة النحل",
+    "16:16"
+  ],
+  [
+    "Quran 2 verse 999",
+    null
+  ],
+  [
+    "Quran 115 verse 1",
+    null
+  ],
+  [
+    "Quran 2 verse 0",
+    null
+  ],
+  [
+    "Quran 2 verse 255 and verse 256",
+    null
+  ],
+  [
+    "Quran 2 verse 255 and Quran 3 verse 16",
+    null
+  ],
+  [
+    "Quran 2 verse 255 through 256",
+    null
+  ],
+  [
+    "Quran 2 verse 255.5",
+    null
+  ],
+  [
+    "Quran 2 255",
+    null
+  ],
+  [
+    "Quran two hundred fifty-five",
+    null
+  ],
+  [
+    "Quran two and three verse 1",
+    null
+  ],
+  [
+    "Compare Quran 2 verse 255 with John 3:16",
+    null
+  ],
+  [
+    "Quran 2 verse 255 and explain it",
+    "2:255"
+  ],
+  [
+    "Quran 2:255",
+    "2:255"
+  ],
+  [
+    "Quran 10:30",
+    "10:30"
+  ],
+  [
+    "Quran 2 verse 255 at 10:30 pm",
+    "2:255"
+  ],
+  [
+    "القرآن ٢ آية ٢٥٥ و آية ٢٥٦",
+    null
+  ],
+  [
+    "Quran 2 verse 255 and Surah Nahl verse 16",
+    null
+  ],
+  [
+    "Quran 2 verse 255 and 3:16",
+    null
+  ],
+  [
+    "Quran 2 verse 255 and 2:255",
+    null
+  ],
+  [
+    "Quran 2 verse 255 then 3:16",
+    null
+  ]
+]){
+  assert.equal(hudHudRequestedVerseKey(phrase),expected,phrase);
+  assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
+ }
+});
