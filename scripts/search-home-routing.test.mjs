@@ -1319,3 +1319,44 @@ test("Explicit clock context cannot become a Quran citation and preserves one ac
   assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
  }
 });
+
+test("A second explicitly marked verse in the same surah never silently opens the first",async()=>{
+ const {hudHudRequestedVerseKey,hudHudCitedVerseKey}=await import("../app/lib/hudhud-quran-request.ts");
+ for(const [phrase,expected] of [
+  ["Quran 2:255 and verse 256",null],
+  ["Quran 2:255, verse 256",null],
+  ["Surah Nahl verse 16 and verse 17",null],
+  ["Surah Nahl verse 16 and ayah seventeen",null],
+  ["Chapter 2 verse 255 or verse 256",null],
+  ["Quran 2:255 through verse 257",null],
+  ["Quran 2:255 and also ayah 256",null],
+  ["Quran 2:255; verse 256",null],
+  ["Quran 2:255 along with verse 256",null],
+  ["Quran 2:255 and verse number 256",null],
+  ["Quran 2:255 and the verse 256",null],
+  ["Quran 2:255 plus verse 256",null],
+  ["Quran 2:255, and verse 256",null],
+  ["Quran 2:255 and verse 999",null],
+  ["Quran (2:255) and verse 256",null],
+  ["Quran **2:255** and verse 256",null],
+  ["Quran 2:255 & verse 256",null],
+  ["Surah Nahl verse 16–verse 17",null],
+  ["Quran 2:255 and verses 256 and 257",null],
+  ["القرآن ٢:٢٥٥ و آية ٢٥٦",null],
+  ["القرآن ٢:٢٥٥ وآية ٢٥٦",null],
+  ["سورة النحل آية ١٦ و آية ١٧",null],
+  ["سورة النحل آية ١٦، الآية ١٧",null],
+  ["القرآن ٢:٢٥٥، وآية ٢٥٦",null],
+  ["سورة ١٦ آية ١٦ ثم آية ١٧",null],
+  ["Quran 2:255 and explain it","2:255"],
+  ["Surah Nahl verse 16 and give context","16:16"],
+  ["Quran 2:255, please","2:255"],
+  ["Quran 2:255 and the verse is beautiful","2:255"],
+  ["Surah Nahl verse 16","16:16"],
+  ["القرآن ٢:٢٥٥","2:255"],
+  ["سورة النحل آية ١٦","16:16"]
+ ]){
+  assert.equal(hudHudRequestedVerseKey(phrase),expected,phrase);
+  assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
+ }
+});
