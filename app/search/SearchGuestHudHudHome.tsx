@@ -571,10 +571,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   return signal.aborted?"interrupted":played?"played":"blocked";
  };
  return <section className="dsGuestHudHome" aria-label="HudHud home presentation">
-  <SearchHudHudCardStack line={line} inlineComposer={composer?{
-    active:composer.active,draft:composer.draft,speechText:dictation.caption.visible?dictation.caption.text:"",
-    listening:dictation.active,onChange:composer.onChange,onSend:composer.onSend,onClose:composer.onClose,
-    onMicrophone:dictation.toggle}:undefined} freeLimitReached={freeLimitReached} privateConversation={isPersonalChat} question={!isPersonalChat&&(line||thinking||error)?visualQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
+  <SearchHudHudCardStack line={line} freeLimitReached={freeLimitReached} privateConversation={isPersonalChat} question={!isPersonalChat&&(line||thinking||error)?visualQuestion:""} storyboard={storyboard} completedPresentation={completedPresentation}
     speechHistory={conversation.review} shopSubject={shopSubject} onShopNarrate={narrateShop} onShopInteraction={inPlace.cancel} readerSession={"guest-"+requestId+"-"+(activeVoice?.id??0)}
     readerVoice={()=>readerPlayer.current??=createHudHudAiVoicePlayer()}
     settledVoice={!isPersonalChat&&activeVoice?.kind==="search"&&activeQuestion?activeVoice.text:""}
@@ -583,7 +580,10 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
     listening={dictation.active} liveTranscript={dictation.caption.visible?dictation.caption.text:""} heardText={activeVoice?.text||""} introPermissionReady={dictation.permissionResolved}
     liveSecondWait={dictation.caption.secondWait}
     speakerOn={voiceOn} onSpeakerToggle={onSpeakerToggle} onMessengerMicrophone={activateCommandMic}
-    onCommandCenterTap={activateCommandMic} onMicOff={dictation.stopListening}
+    onCommandCenterTap={activateCommandMic} onMicOff={dictation.stopListening} inlineComposer={composer?{
+    active:composer.active,draft:composer.draft,speechText:dictation.caption.visible?dictation.caption.text:"",
+    listening:dictation.active,onChange:composer.onChange,onSend:composer.onSend,onClose:composer.onClose,
+    onMicrophone:dictation.toggle}:undefined}
     night={night} forceCommandCenter allowCardDrag={false}
     onColorSelected={()=>{
      conversation.reset();activeAsk.current?.abort();stop();lastLine.current=null;pendingAssistantOffer.current=null;
