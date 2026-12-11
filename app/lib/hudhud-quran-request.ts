@@ -195,6 +195,23 @@ const foreignVerseContext=(q:string)=>bibleBookReference.test(q)||explicitBibleR
 // citation must never cause the reader to open the first number pair.
 const hasMultipleNumericCitations=(q:string):boolean=>(q.match(/\b\d{1,3}\s*:\s*\d{1,3}\b/g)||[]).length>1;
 
+// Mixed named/numbered references can be just as ambiguous as two colon pairs.
+// First preserve commas within a complete named reference; then check commas
+// between independently recognizable reference clauses.
+const hasMultipleVerseClauses=(q:string):boolean=>{
+ const clauses=q.split(/\s*(?:[;؛]|\s+(?:and|or|then|with|versus|vs\.?|to)\s+|\s+(?:و|او|ثم|مع)\s+|[,،](?=\s*(?:(?:qur'?an|koran|surah?|sura|chapter)\b|القران|قران|سورة|سوره)))/);
+ const multiple=(parts:string[])=>{
+  let count=0;
+  for(const part of parts){
+   if(numericVerseRequest(part)||namedVerseRequest(part)){
+    if(++count>1)return true;
+   }
+  }
+  return false;
+ };
+ return multiple(clauses)||multiple(clauses.flatMap(part=>part.split(/[,،](?=\s*(?:(?:verse|ayah|ayat)\b|(?:ال)?(?:اية|ايه|ايات)))/)));
+};
+
 /** Explicit verse request → exact Qur'an key. Never infer a verse from broad topics.
  * First verse of the Qur'an means 1:1 (Al-Fatihah) in our source provider;
  * Surah Al-Furqan 25:1 is a DIFFERENT verse shown by the owner's style sample.
@@ -202,7 +219,7 @@ const hasMultipleNumericCitations=(q:string):boolean=>(q.match(/\b\d{1,3}\s*:\s*
  */
 export function hudHudRequestedVerseKey(input:string):string|null{
  const q=normalizeVerseReference(input);
- if(!q||q.length>240||hasMultipleNumericCitations(q)||foreignVerseContext(q))return null;
+ if(!q||q.length>240||hasMultipleNumericCitations(q)||foreignVerseContext(q)||hasMultipleVerseClauses(q))return null;
  const context=/\b(?:qur'?an|quran|koran|sura(?:h)?|chapter|verse|verses|ayah|ayat|fatiha|furqan)\b/.test(q)||arabicVerseContext(q);
  const number=numericVerseRequest(q);
  if(context&&number){
@@ -224,7 +241,7 @@ export function hudHudRequestedVerseKey(input:string):string|null{
  * presentation so Home can route them to its single verified white reader. */
 export function hudHudCitedVerseKey(text:string):string|null{
  const q=normalizeVerseReference(text);
- if(hasMultipleNumericCitations(q)||foreignVerseContext(q))return null;
+ if(hasMultipleNumericCitations(q)||foreignVerseContext(q)||hasMultipleVerseClauses(q))return null;
  if(!/\b(?:qur'?an|quran|koran|surah?|sura|ayah|ayat|verse|al-anfal)\b/.test(q)&&!arabicVerseContext(q))return null;
  const hit=numericVerseRequest(q);
  if(!hit)return namedVerseRequest(q);

@@ -1257,3 +1257,33 @@ test("Multiple independent numeric citations never select the first as a Home Qu
   assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
  }
 });
+
+
+test("Mixed named and numbered Quran citations do not select an arbitrary Home verse",async()=>{
+ const {hudHudRequestedVerseKey,hudHudCitedVerseKey}=await import("../app/lib/hudhud-quran-request.ts");
+ for(const [phrase,expected] of [
+  ["Surah Nahl verse 16 and Surah Ikhlas verse 1",null],
+  ["Surah Nahl verse 16 and Quran 2:255",null],
+  ["Quran 2:255 and Surah Nahl verse 16",null],
+  ["Chapter 2 verse 255; chapter 3 verse 16",null],
+  ["Compare Surah Nahl verse 16 with Quran 2:255",null],
+  ["Surah Nahl verse 16, Surah Ikhlas verse 1",null],
+  ["Surah Nahl, verse 16 and Surah Ikhlas, verse 1",null],
+  ["Surah Nahl verse sixteen and Surah Ikhlas verse one",null],
+  ["Surah Nahl verse 16 then verse 1 of Surah Ikhlas",null],
+  ["سورة النحل آية ١٦ و سورة الإخلاص آية ١",null],
+  ["Quran 2:255 and explain the Bible","2:255"],
+  ["Surah Nahl, verse 16","16:16"],
+  ["Quran chapter two verse two hundred and fifty-five","2:255"],
+  ["Read Surah Nahl verse 16 and explain it","16:16"],
+  ["Verse 16 of Surah Nahl","16:16"],
+  ["Compare Quran 2:255 with the Bible","2:255"],
+  ["Verse 16 of Surah Nahl, verse 1 of Surah Ikhlas",null],
+  ["Surah Nahl verse 16 or chapter 2 verse 255",null],
+  ["Surah Nahl verse 16, please","16:16"],
+  ["Surah Nahl verse 16 with commentary","16:16"]
+ ]){
+  assert.equal(hudHudRequestedVerseKey(phrase),expected,phrase);
+  assert.equal(hudHudCitedVerseKey(phrase),expected,phrase);
+ }
+});
