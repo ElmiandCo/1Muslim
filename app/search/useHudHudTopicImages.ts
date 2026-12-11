@@ -65,7 +65,7 @@ const TTL=180_000;
  * A second mounted hook reuses the same provider request rather than spending
  * two quota claims for the identical keyword. Retain successful photos briefly.
  */
-function sourcePhotos(subject:string,signal?:AbortSignal,retryMissing=false):Promise<HudHudImage[]>{
+function sourcePhotos(subject:string,signal?:AbortSignal,retryMissing=true):Promise<HudHudImage[]>{
  if(signal?.aborted)return Promise.resolve([]);
  const key=visualVersion+":"+subject.toLowerCase().trim();
  const cached=cache.get(key);
@@ -118,7 +118,7 @@ function sourcePhotos(subject:string,signal?:AbortSignal,retryMissing=false):Pro
 /** Reuse the exact SAME provider cache for silent speech-time photo lookups.
  * Regular submitted queries will reuse the in-flight/cached result. */
 export function prefetchHudHudTopicPhotos(publicSubject:string,signal?:AbortSignal):Promise<HudHudImage[]>{
- return sourcePhotos(publicSubject,signal,true);
+ return sourcePhotos(publicSubject,signal);
 }
 
 /** Give each public response subject-grounded photos, not a generic Nature photo.
@@ -219,7 +219,8 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
     if(index>=subjects.length)return;
     const subject=subjects[index];
     try{
-     const found=await sourcePhotos(subject,controller.signal,index===0);
+     // Only the first requested subject gets an empty-result recovery attempt.
+     const found=await (index===0?sourcePhotos(subject,controller.signal):sourcePhotos(subject,controller.signal,false));
      if(!active)return;
      let images=found.slice(0,imageLimit);
      // Later beats still require source-caption evidence for that keyword.

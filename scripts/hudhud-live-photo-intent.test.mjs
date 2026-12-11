@@ -52,3 +52,14 @@ test("speculative sources reuse the verified photo pipeline without a fixed disp
  assert.doesNotMatch(fast,/setTimeout\(\(\)=>\{[\s\S]*?prefetchHudHudTopicPhotos\(subject,controller\.signal\)/);
  assert.doesNotMatch(fast,/hudHudLivePhotoSubject\(line\?\.content/);
 });
+
+
+test("only foreground/first-topic empty lookups retry, and provider errors do not retry",()=>{
+ const photos=file("app/search/useHudHudTopicImages.ts");
+ assert.match(photos,/function sourcePhotos\(subject:string,signal\?:AbortSignal,retryMissing=true\)/);
+ assert.match(photos,/index===0\?sourcePhotos\(subject,controller\.signal\):sourcePhotos\(subject,controller\.signal,false\)/);
+ assert.match(photos,/if\(!response\.ok\)throw new Error/);
+ assert.match(photos,/fetchVerified\(\)\.then\(async images=>\{/);
+ assert.match(photos,/if\(images\.length\|\|!retryMissing\|\|controller\.signal\.aborted\)return images/);
+ assert.match(photos,/if\(controller\.signal\.aborted\)return \[\];\s*return fetchVerified\(\)/);
+});
