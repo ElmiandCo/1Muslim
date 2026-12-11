@@ -160,8 +160,8 @@ export function useHudHudTopicImages(question:string,answer:string,hasVerifiedIm
  const multipleBeats=decision.keywordCues.length>1||decision.topics.length>1;
  // Home may need ten distinct verified photos, while other screens keep
   // their prior request budget. Reviewed-location catalogs still take priority.
-  const skipWeb=Boolean(!screenSubject&&(curated.length||
-   (hasVerifiedImages&&!multipleBeats&&minimumImageTarget<=3)));
+  const skipWeb=Boolean(curated.length||
+   (hasVerifiedImages&&!multipleBeats&&minimumImageTarget<=3))&&!screenSubject;
  // The shared Explore photos cover the overview; continue independent
  // numbered-beat searches so the filmstrip still has distinct visuals.
  // Broad categories are different subjects, not the same four pictures

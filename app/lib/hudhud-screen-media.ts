@@ -170,9 +170,13 @@ const VISUAL_TYPE=/\b(?:poster|one.?sheet|cover\s*art|cover|key\s*art|theatrical
  * of another installment never illustrates the current narrated movie. */
 export function hudHudScreenPosterCaptionMatches(caption:string,subject:ScreenVisualSubject):boolean{
  const mediaEvidence=VISUAL_TYPE.test(caption)||subject.kind==="still"&&/\b(?:still|cartoon|animated|animation|episode|scene|clip|looney tunes|official)\b/i.test(caption);
- if(!caption||!subject.title||MERCH.test(caption)||!mediaEvidence||
-    /\b(?:fan[ -]?(?:art|made|edit)|lego|toys?|merchandise|cosplay|plushies|collectibles?)\b/i.test(caption))return false;
+ if(!caption||!subject.title||MERCH.test(caption)||!mediaEvidence)return false;
  const title=normalize(cleanTitle(subject.title)),source=normalize(caption);
+ // An actual film title can contain "Toy" or "LEGO". Veto additional
+ // merchandise evidence outside the exact title, not the title itself.
+ // normalize() leaves only ASCII alphanumerics and spaces in this pattern.
+ const residual=title?source.replace(new RegExp("\\b"+title+"\\b","g")," "):source;
+ if(/\b(?:fan[ -]?(?:art|made|edit)|lego|toys?|merchandise|cosplay|plushies|collectibles?)\b/i.test(residual))return false;
  const coyote=COYOTE_PAIR.test(subject.title)&&/\bwile\s*e\.?\s*coyote\b/i.test(subject.title);
  const exactCoyote=coyote&&/\bwile\s*e\.?\s*coyote\b/i.test(caption)&&/\broad\s*runner\b/i.test(caption);
  if(!title||!exactCoyote&&!(" "+source+" ").includes(" "+title+" "))return false;
