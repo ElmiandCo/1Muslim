@@ -1714,15 +1714,16 @@ export default function SearchHudHudCardStack({
      data-inline-compose={inlineComposer?.active?"true":undefined}
      role={onCommandCenterTap||onMessengerMicrophone?"group":undefined}
      tabIndex={onCommandCenterTap||onMessengerMicrophone?0:undefined}
-     aria-label={canToggleNarration?(playbackPaused?"HudHud paused. Tap to resume presentation.":"HudHud playing. Tap to pause presentation."):
+     aria-label={dockedCommand&&editorial?"HudHud presentation and chat controls":canToggleNarration?(playbackPaused?"HudHud paused. Tap to resume presentation.":"HudHud playing. Tap to pause presentation."):
       onCommandCenterTap||onMessengerMicrophone?"HudHud panel. Tap to confirm or resume microphone listening.":undefined}
      onClick={event=>{
       if(!(onMessengerMicrophone||onCommandCenterTap||canToggleNarration))return;
       const target=event.target;
-      // The owner\'s lower strip is tap-to-talk even on blank composer space.
+      // Legacy panels retain tap-to-talk; the editorial dock uses explicit controls.
       // Individual buttons, fields, links, shelf and handle still own clicks.
-      if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true],.shcSpeechHistory,.shcSpeechShelf,.shcCommandResizeHandle,.shcPausedSlideReview"))return;
-       if(dockedCommand&&editorial)return;
+      if(target instanceof Element&&target.closest("button,a,input,textarea,select,summary,[contenteditable=true],.shcSpeechHistory,.shcSpeechShelf,.shcCommandResizeHandle"))return;
+      if(target instanceof Element&&target.closest(".shcPausedSlideReview"))return;
+      if(dockedCommand&&editorial)return;
       event.stopPropagation();
       if(videoOwnsAudio)return;
       if(canToggleNarration){onPause?.();return}
@@ -1730,6 +1731,7 @@ export default function SearchHudHudCardStack({
      }}
      onKeyDown={event=>{
       if(!(onMessengerMicrophone||onCommandCenterTap||canToggleNarration)||event.target!==event.currentTarget)return;
+      if(dockedCommand&&editorial)return;
       if(event.key==="Enter"||event.key===" "){
        event.preventDefault();event.stopPropagation();
        if(videoOwnsAudio)return;
