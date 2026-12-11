@@ -109,7 +109,8 @@ export default function SearchGuestLanding({
   if(value.trim())micStop.current?.();
   if((cinemaCommand(value)||paneRequest(value)||/\b(?:pane|screen|on the (?:left|right|top|bottom))\b/i.test(value))&&localCommands.current?.(value)){onValueChange("");submittedScene.current=null;return}
   if(hudHudLiveColorCue(value)&&localCommands.current?.(value)){onValueChange("");return}
-  if(value.trim()){setComposerOpen(false);onSubmit()}
+  if(value.trim())onSubmit();
+  if(value.trim())setComposerOpen(false);
  };
  return <main className={"smhPage dsPage dsHomeMode smhEditorialFit smhGuestMemberParity "+(night?"smhCinematicNight smhNight":"smhCinematicDay")}
   aria-label="1Muslim Search Home — guest">
