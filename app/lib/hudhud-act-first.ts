@@ -79,8 +79,15 @@ export function actAcknowledgment(topic:string){
  if(["mountain lion","sea lion","blue whale","polar bear","red panda"].includes(topic))return "Let’s look at the "+topic+".";
  return "Let’s look at "+topic+".";
 }
+// A landscape is not a decoded image of a newly specified animal. Only an
+// exact canonical subject can carry a photo while the next asset is loading.
 export function canCarryPhoto(prior:string,next:string){
- return Boolean(prior&&next&&(prior===next||prior==="mountains"&&next==="mountain lion"));
+ return Boolean(prior&&next&&prior===next);
+}
+// The existing short ASR-to-settled bridge is allowed only when there is
+// no new subject. It must never override a concrete conflicting subject.
+export function canDisplayActPhoto(prior:string,next:string,bridge:boolean){
+ return Boolean(prior&&(next?canCarryPhoto(prior,next):bridge));
 }
 export function currentActResult(expected:string,actual:string,signal:AbortSignal){
  return !signal.aborted&&!!expected&&expected===actual;
