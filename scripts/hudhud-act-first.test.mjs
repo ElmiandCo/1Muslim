@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {stripTypeScriptTypes} from "node:module";
 import {
  ACT_FADE_MS,STABLE_MS,actAcknowledgment,actTopic,actSearchTopic,arrivalScript,arrivalVisit,arrivalWord,
  canCarryPhoto,canDisplayActPhoto,currentActResult
@@ -134,4 +135,73 @@ test("exact subject carry and bounded empty handoff never display a previous top
  assert.match(view,/const current=visibleFrames\.at\(-1\)/);
  assert.match(view,/\{visibleFrames\.map\(frame=>/);
  assert.doesNotMatch(view,/\{frames\.map\(frame=>/);
+});
+
+
+// Deterministic foreground photo decode race on the actual live hook block.
+function raceSource(source){
+ const from=source.indexOf("    const decodeBatch=");
+ const legacy=source.indexOf("    for(const approved of candidates.slice(0,4))");
+ const to=source.indexOf("  }).catch(",Math.max(from,legacy));
+ return source.slice(from<0?legacy:from,to);
+}
+async function exercisePhotoRace(body,scenario){
+ class Signal{
+  aborted=false; listeners=new Set();
+  addEventListener(name,fn){if(name==="abort")this.listeners.add(fn)}
+  removeEventListener(name,fn){this.listeners.delete(fn)}
+ }
+ class Controller{
+  signal=new Signal();
+  abort(){if(this.signal.aborted)return;this.signal.aborted=true;
+   for(const fn of [...this.signal.listeners])fn();this.signal.listeners.clear()}
+ }
+ const images=[],active=[],timers=new Map(),controller=new Controller();
+ let timerId=0;
+ const doc={hidden:false};
+ class FakeImage{
+  naturalWidth=10;naturalHeight=10;onload=null;onerror=null;
+  constructor(){images.push(this);this.decoded=new Promise(resolve=>{this.finishDecode=resolve})}
+  decode(){return this.decoded}
+  removeAttribute(){this.removed=true}
+ }
+ const candidates=Array.from({length:scenario==="single"?1:5},(_,i)=>({imageUrl:"https://example.org/"+i+".jpg",title:"Approved cat "+i}));
+ const run=new Function("candidates","subject","publicLabel","controller","document","Image","safeGalleryUrl","currentActResult","setActive","setTimeout","clearTimeout","AbortController",
+  "return (async()=>{let canceled=false;controller.signal.addEventListener('abort',()=>{canceled=true});"+body+"})()");
+ const result=run(candidates,"cat","cat",controller,doc,FakeImage,x=>x,(a,b,s)=>a===b&&!s.aborted,x=>active.push(x),
+  fn=>{const id=++timerId;timers.set(id,fn);return id},id=>timers.delete(id),Controller);
+ const flush=async()=>{for(let i=0;i<20;i++)await Promise.resolve()};
+ const initial=images.length;
+ if(scenario==="first-ready"&&initial===2){
+  void images[0].onload();void images[1].onload();images[1].finishDecode();await flush();
+  images[0].finishDecode();await flush();
+ }else if(scenario==="retry"&&initial===2){
+  images[0].onerror();images[1].onerror();await flush();
+  if(images[2]&&images[3]){images[2].naturalWidth=0;void images[2].onload();images[2].finishDecode();images[3].onerror();await flush()}
+ }else if(scenario==="abort"){
+  if(images[0])void images[0].onload();controller.abort();
+  if(images[0])images[0].finishDecode();await flush();
+ }else if(scenario==="timeout"&&initial===2){
+  for(const fn of [...timers.values()])fn();await flush();
+  if(images[2]){void images[2].onload();images[2].finishDecode();await flush()}
+ }else if(scenario==="single"&&initial===1){
+  void images[0].onload();images[0].finishDecode();await flush();
+ }
+ const snapshot={initial,started:images.length,published:active.map(x=>x.photo.imageUrl),removed:images.map(x=>!!x.removed),timers:timers.size};
+ controller.abort();await result;
+ return snapshot;
+}
+test("two approved decoders race; failed and obsolete frames cannot publish",async()=>{
+ const body=stripTypeScriptTypes(raceSource(read("useHudHudLiveVoicePhotos.ts")));
+ const ready=await exercisePhotoRace(body,"first-ready");
+ assert.equal(ready.initial,2);assert.deepEqual(ready.published,["https://example.org/1.jpg"]);
+ assert.equal(ready.removed[0],true);assert.equal(ready.timers,0);
+ const retry=await exercisePhotoRace(body,"retry");
+ assert.equal(retry.started,4);assert.deepEqual(retry.published,[]);assert.equal(retry.timers,0);
+ const aborted=await exercisePhotoRace(body,"abort");
+ assert.deepEqual(aborted.published,[]);assert.equal(aborted.timers,0);
+ const timeout=await exercisePhotoRace(body,"timeout");
+ assert.equal(timeout.started,4);assert.deepEqual(timeout.published,["https://example.org/2.jpg"]);assert.equal(timeout.timers,0);
+ const single=await exercisePhotoRace(body,"single");
+ assert.equal(single.started,1);assert.deepEqual(single.published,["https://example.org/0.jpg"]);assert.equal(single.timers,0);
 });
