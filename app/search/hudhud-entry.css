@@ -121,3 +121,16 @@
 @media(orientation:landscape) and (max-height:580px){.hhEntryGo{width:min(76cqh,290px,70vw)}}
 @media(max-height:540px) and (orientation:portrait){.hhEntryGo .hhEntryType strong{font-size:15px}.hhEntryGo .hhEntryType small{font-size:10px}.hhEntryLockZone{padding-bottom:64px}}
 @media(prefers-reduced-motion:reduce){.hhEntryCelestial *,.hhEntryCommercial video{animation:none!important;transition:none!important}}
+
+/* The actual voice orb owns the entrance as well: no synthetic purple disc. */
+.hhEntryGo .hhEntryOrb{display:grid;place-items:center;top:29%;width:42%;height:auto;aspect-ratio:1;background:none;border:0;box-shadow:none;overflow:visible;pointer-events:none}
+.hhEntryOrb .hnOrbStage,.hhEntryOrb .hnOrbField{width:100%!important;height:100%!important;min-height:0!important;max-width:none!important;aspect-ratio:1;background:transparent!important;overflow:visible}
+.hhEntryOrb .hnOrbHorizon,.hhEntryOrb .hnOrbVoiceRings,.hhEntryOrb .hnOrbSideParticles,.hhEntryOrb .hnOrbField::before{display:none!important}
+.hhEntryOrb .hnOrbCanvas,.hhEntryOrb .hnOrbWebGL{position:absolute;inset:0;width:100%!important;height:100%!important}
+.hhEntryOrb[data-aligned=true]{filter:drop-shadow(0 0 13px #72d8ed)}
+.hhEntryLockZone[data-navigation=active] .hhEntryWaveField{opacity:.95;transition:opacity .4s}
+.hhEntryLockZone[data-navigation=active] .hhEntryGo .hhEntryType{top:65%}
+.hhEntryLockZone[data-navigation=active] .hhEntryAnalogTicks{animation-duration:12s}
+.hhEntryUtilities .hhEntryContinue{font-weight:700;color:var(--gate-ink)}
+.hhEntryLockZone[data-handoff=true] .hhEntryOrb{transform:scale(1.15);transition:transform .55s}
+@media(prefers-reduced-motion:reduce){.hhEntryLockZone[data-handoff=true] .hhEntryOrb{transform:none}}

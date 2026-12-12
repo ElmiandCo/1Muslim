@@ -138,6 +138,7 @@ export default function HudHudDualMedia(props:Props){
    lastHover=event.timeStamp;
    setActivity(n=>n+1);
   };
+  root.addEventListener("hudhud:split-pinch-start",activity);
   root.addEventListener("pointermove",hover);
   root.addEventListener("pointerdown",press,{passive:true});
   secondary.current=mountMediaGestures({
@@ -158,9 +159,11 @@ export default function HudHudDualMedia(props:Props){
   controller.rotate(orientation.current);
   secondary.current?.rotate(otherAngle.current);
   const turn=(e:Event)=>{
-   const {angle,both}=(e as CustomEvent).detail||{};
+   const {angle,both,pane:logicalPane}=(e as CustomEvent).detail||{};
    if(![90,-90,180,-180,270,-270].includes(angle))return;
-   rotate(angle,both);activity();
+   if(!both&&logicalPane==="bottom"){otherAngle.current+=angle;secondary.current?.turnBy(angle)}
+   else if(!both&&logicalPane==="top"){orientation.current+=angle;controller.turnBy(angle)}
+   else rotate(angle,both);activity();
   };
   const home=()=>latest.current.transfer("top");
   root.addEventListener("hudhud:rotate",turn);
@@ -172,6 +175,7 @@ export default function HudHudDualMedia(props:Props){
    exchange.current?.dispose();exchange.current=null;
    if(props.pinned)root.dataset.mediaPane=previous;
    if(root.dataset.mediaPane==="top")delete root.dataset.mediaPane;
+   root.removeEventListener("hudhud:split-pinch-start",activity);
    root.removeEventListener("pointermove",hover);
    root.removeEventListener("pointerdown",press);
    secondary.current?.dispose();secondary.current=null;
