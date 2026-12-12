@@ -39,6 +39,7 @@ import {hudHudMessengerCaptionWords} from "../lib/hudhud-messenger-caption-trail
 import {hudHudMessengerSpokenLines} from "../lib/hudhud-messenger-spoken-lines.mjs";
 import {useNarrationRows} from "./useCaptionRows";
 import HudHudSpokenLine from "./HudHudSpokenLine";
+import HudHudParallelResearch,{useHudHudParallelResearch} from "./HudHudParallelResearch";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import HudHudMessengerComposer from "./HudHudMessengerComposer";
 import HudHudCardComposer,{type HudHudInlineComposer} from "./HudHudCardComposer";
@@ -1212,6 +1213,10 @@ export default function SearchHudHudCardStack({
    setPromotedPhoto({frameKey,photo:sourceImages[next]});setGalleryPage(0);
   }
  };
+ const parallelEnabled=dual&&!freeLimitReached&&!cinema.open&&!nasa.open&&!directionMode&&!requestedVerseKey&&!quranAnalytics&&!prophetVisual&&gamePhase==="off"&&!shopping&&!suspended;
+ const parallelBusy=Boolean(preparing||speaking||voicePending||storyboard?.playing||reader.playing||recitation.playing||explaining||welcomeActive||liveTranscript.trim()||sourcePlayer||visualConfirmation.trim()||inlineComposer?.active);
+ const parallel=useHudHudParallelResearch({enabled:parallelEnabled,busy:parallelBusy,speaker:speakerOn,foreground:preparing,say:onDescribeMedia});
+ const parallelDock=parallelEnabled&&!parallelBusy&&parallel.running>0;
  const adaptive=useHudHudAdaptive({
   root:panes.root,camera:panes.camera,enabled:dual&&!freeLimitReached&&!cinema.open&&!nasa.open,
   busy:!!(preparing||speaking||voicePending||storyboard?.playing||reader.playing||recitation.playing||explaining||
@@ -1229,6 +1234,7 @@ export default function SearchHudHudCardStack({
  useLayoutEffect(()=>{
   if(!fusionPort)return;
   fusionPort.current=words=>{
+   if(parallel.command(words))return true;
    if(nasa.command(words))return true;
    if(adaptive(words))return true;
    if(dual&&!freeLimitReached&&!privateConversation&&!directionMode&&!requestedVerseKey&&!quranAnalytics&&!prophetVisual&&!cinema.open){
@@ -1776,6 +1782,7 @@ export default function SearchHudHudCardStack({
           event.preventDefault();scrollSpeechReview(event.key==="ArrowLeft"?1:-1);
          }
         }}>
+       {parallelEnabled&&<HudHudParallelResearch research={parallel} compact={parallelBusy&&!preparing}/>}
        <div className="shcSpeechNow" ref={activeSpeechScroll}
         data-active-speaker={userOwnsSpeechStage?"user":"hudhud"}>
         {!dual&&<HudHudVoiceRibbon bands={audioBands} speaking={speaking} listening={listening} paused={playbackPaused}/>}
@@ -2308,6 +2315,7 @@ export default function SearchHudHudCardStack({
    style={{"--shc-command-height":(inlineComposer?.active?Math.max(commandHeight,340):commandHeight)+"px"} as CSSProperties}
    aria-label="HudHud Command Center, spoken words and your microphone transcript">
    {voiceCard}
+   {parallelDock&&<span className="hhParallelDock" data-parallel-dock="true" aria-hidden="true"/>}
  </section>}
  {dual&&<HudHudVoiceRibbon bands={audioBands} speaking={speaking||reader.playing||recitation.playing||explanation?.status==="speaking"||welcomeActive||Boolean(visualConfirmation.trim()&&visualConfirmationChar!==-2)}
    listening={listening} paused={playbackPaused}/>}
@@ -2330,7 +2338,7 @@ export default function SearchHudHudCardStack({
        data-narrating={speaking?"true":"false"} data-mic-bounce={micBounce?"true":"false"} style={{backgroundColor:"transparent"}}>
        <HudHudNanoOrb listening={listening} userSpeaking={Boolean(liveTranscript.trim())}
         transcript={liveTranscript} soundLevel={speaking?audioBands.peak:0}
-        speaking={speaking} processing={preparing}
+        speaking={speaking} processing={preparing||parallelDock}
         hasSearchText={Boolean(question.trim()||heardText.trim())}
         />
       </div></div></>}

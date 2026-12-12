@@ -1,4 +1,5 @@
 "use client";
+import {parseParallelResearch} from "../lib/hudhud-parallel-research.mjs";
 import {createHomeConversation} from "../lib/hudhud-home-conversation";
 import {hudHudShoppingIntent} from "../lib/hudhud-shopping-intent";
 import type {HudHudShopVoice} from "../lib/hudhud-shop-presentation";
@@ -764,6 +765,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   setSearch("");setManualDraft("");setLiveTranscript("");return true;
  };
  const runQuestion=(text:string,mode:"search"|"hudhud"|"chat",displayTopic="")=>{
+  if(parseParallelResearch(text)&&fusionPort.current?.(text)){setSearch("");setManualDraft("");setLiveTranscript("");return}
   if(hudHudProfileSlideIntent(text)){
    inPlace.cancel();stopAudio();stopRecognition();
    setProfileSlideOpen(true);setComposerOpen(false);setManualDraft("");setSearch("");setLiveTranscript("");

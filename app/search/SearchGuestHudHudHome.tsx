@@ -1,4 +1,5 @@
 "use client";
+import {parseParallelResearch} from "../lib/hudhud-parallel-research.mjs";
 import {HOME_ENTRY_WELCOME,listenForHomeEntryNarration} from "./hudhud-entry";
 import {useHomeEntryMic} from "./HomeIntroBoundary";
 import {hudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
@@ -316,6 +317,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
    onVoiceQuestion?.("");return true;
   },
   onQuestion:(text,kind,topic)=>{
+   if(!composer?.active&&parseParallelResearch(text)&&fusionPort.current?.(text))return;
    if(hudHudProfileSlideIntent(text)){composer?.onProfileRequest();return}
    if(composer?.active){composer.onVoiceResult(text);return}
    if(answerCurrent(text))return;
@@ -404,6 +406,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
  };
  useLayoutEffect(()=>{
   const spokenQuestion=activeQuestion.trim();
+  if(parseParallelResearch(spokenQuestion)&&fusionPort.current?.(spokenQuestion)){setThinking(false);return}
   const captured=sceneAtSubmit.current;
   sceneAtSubmit.current=null;
   if(!activeVoice||!continuousVoiceEnabled()){
