@@ -14,7 +14,7 @@ export default function HudHudUsageRewards({scope,pricesVisible,preparing,say}:{
  const [notice,setNotice]=useState<Notice|null>(null),[prompt,setPrompt]=useState<Prompt|null>(null);
  const timers=useRef({usage:0,rating:0,collapse:0});
  const seq=useRef(0),locked=useRef(true),introRead=useRef(false),observed=useRef(false);
- const inFlight=useRef<AbortController|null>(null),explicitPending=useRef(false),cardOpen=useRef(false),paid=useRef(false);
+ const inFlight=useRef<AbortController|null>(null),explicitPending=useRef(false),cardOpen=useRef(false),paidAt=useRef(0);
  const actions=useRef({say,preparing});actions.current={say,preparing};
  const save=(next:UsageLedger)=>{ledger.current=next;writeUsageLedger(scope,next)};
  const show=(remaining:UsageRemaining,explicit=false)=>{
@@ -29,7 +29,7 @@ export default function HudHudUsageRewards({scope,pricesVisible,preparing,say}:{
  };
  const closeCard=()=>{cardOpen.current=false;clearTimeout(timers.current.usage);setNotice(null)};
  const celebrate=(plan:UpgradePlan,text:string)=>{
-  if(paid.current)return;paid.current=true;cardOpen.current=false;
+  if(paidAt.current)return;paidAt.current=Date.now();cardOpen.current=false;
   clearTimeout(timers.current.usage);inFlight.current?.abort();explicitPending.current=false;
   setNotice({...usageCopy(null,ledger.current.searches),title:"Alhamdulillah! Unlimited "+(plan==="pro"?"Pro":"Unlocked"),detail:text,spoken:text,id:++seq.current,duration:5200,celebration:true});
   window.dispatchEvent(new Event(HUDHUD_MEMBERSHIP_ACTIVE));
@@ -74,9 +74,9 @@ export default function HudHudUsageRewards({scope,pricesVisible,preparing,say}:{
    const explicit=explicitPending.current;
    inFlight.current?.abort();inFlight.current=null;explicitPending.current=false;
    const remaining=usageRemaining(detail);
-   apply(paid.current&&typeof remaining==="number"&&!explicit?undefined:remaining,detail.completedSearch===true,explicit);
+   apply(paidAt.current>0&&Date.now()-paidAt.current<8000&&typeof remaining==="number"&&!explicit?undefined:remaining,detail.completedSearch===true,explicit);
   };
-  const request=()=>{paid.current=false;void read(true)};
+  const request=()=>{paidAt.current=0;void read(true)};
   window.addEventListener(HUDHUD_USAGE_EVENT,answer);
   window.addEventListener(HUDHUD_USAGE_REQUEST,request);
   return()=>{
