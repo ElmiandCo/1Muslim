@@ -20,6 +20,15 @@ const walls:Record<EntryTopic,Photo[]>={
  space:[find("Stars and galaxies")],
  nature:[find("Mountain landscapes"),find("Ocean and coastline")]
 };
+const warm=new Map<string,HTMLImageElement>();
+// Warm at most the next/previous destinations after the current photo has
+// decoded. No image-search API, no private query, and no repeated cache fetch.
+function warmWallpaper(photo:Photo){
+ if(warm.has(photo.imageUrl)||warm.size>=ENTRY_TOPICS.length)return;
+ const img=new Image();img.referrerPolicy="no-referrer";img.decoding="async";
+ warm.set(photo.imageUrl,img);
+ img.onerror=()=>warm.delete(photo.imageUrl);img.src=photo.imageUrl;
+}
 type Frame={topic:EntryTopic;photo:Photo};
 type State={current:Frame|null;previous:Frame|null;status:"loading"|"ready"|"unavailable";requested:EntryTopic};
 export default function HomeEntryTopicWallpaper({topic,active,showCredit}:{topic:EntryTopic;active:boolean;showCredit:boolean}){
@@ -49,6 +58,18 @@ export default function HomeEntryTopicWallpaper({topic,active,showCredit}:{topic
   attempt(0);
   return()=>{alive=false;cleanup()};
  },[topic,active]);
+ useEffect(()=>{
+  if(!active||state.status!=="ready"||state.current?.topic!==topic)return;
+  const index=ENTRY_TOPICS.findIndex(x=>x.id===topic);
+  const timer=window.setTimeout(()=>{
+   if(document.hidden)return;
+   for(const direction of [-1,1]){
+    const item=ENTRY_TOPICS[(index+direction+ENTRY_TOPICS.length)%ENTRY_TOPICS.length];
+    warmWallpaper(walls[item.id][0]);
+   }
+  },350);
+  return()=>clearTimeout(timer);
+ },[active,topic,state.status,state.current]);
  useEffect(()=>{
   if(!state.previous)return;
   const timer=window.setTimeout(()=>setState(old=>old.current===state.current?{...old,previous:null}:old),220);

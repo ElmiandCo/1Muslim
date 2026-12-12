@@ -177,3 +177,8 @@
 .hhShopFeaturedProduct small{font-size:10px;color:var(--shop-muted)}
 .hhShopHomeFootnote{color:var(--shop-muted);font-size:11px;line-height:1.35}
 @container shop (min-width:520px){.hhShopCategoryGrid{grid-template-columns:repeat(3,minmax(0,1fr))}.hhShopFeaturedCards{grid-auto-columns:minmax(160px,30%)}}
+
+/* Keep real featured products above the fold, while every category remains
+   accessible in a horizontal rail or via its department filter. */
+.hhShopCategoryGrid[data-filter=All]{display:flex;overflow-x:auto;gap:6px;padding:2px 0 8px;scrollbar-width:thin;scroll-snap-type:x proximity}
+.hhShopCategoryGrid[data-filter=All] button{flex:0 0 auto;min-height:36px;padding:6px 9px;gap:10px;scroll-snap-align:start;white-space:nowrap}

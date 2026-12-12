@@ -38,7 +38,7 @@ export default function HudHudShopHome({onClose,speakerOn,onNarrate,onInteractio
   <div className="shcShopScroll">
    <header className="hhShopHomeHeader"><small>1MUSLIM · MARKETPLACE</small><h2>Discover your next favorite.</h2><p>Worship essentials, modest style, books and thoughtful gifts.</p></header>
    <nav className="hhShopHomeFilters" aria-label="Product departments">{["All","Worship","Style","Learning","Home"].map(group=><button type="button" key={group} aria-pressed={filter===group} onClick={()=>setFilter(group)}>{group}</button>)}</nav>
-   <div className="hhShopCategoryGrid" aria-label="Browse all supported product categories">{categories.map(category=><button key={category.query} type="button" onClick={()=>select(category)}><span>{category.label}</span><span aria-hidden="true">↗</span></button>)}</div>
+   <div className="hhShopCategoryGrid" data-filter={filter} aria-label="Browse all supported product categories">{categories.map(category=><button key={category.query} type="button" onClick={()=>select(category)}><span>{category.label}</span><span aria-hidden="true">↗</span></button>)}</div>
    {filter==="All"&&<><h3 className="hhShopHomeHeading">Featured finds</h3>{SHOP_HOME_FEATURED.map(category=><FeaturedLane key={category.query} category={category} onChoose={select}/>)}</>}
    <p className="hhShopHomeFootnote">Verified store listings when available. Colors, sizes, prices and availability vary by retailer.</p>
   </div>
