@@ -46,6 +46,7 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void,onLowe
  const top=root.querySelector<HTMLElement>(".shcStableRoot")!;
  const bottom=root.querySelector<HTMLElement>(".shcRestoredCommandDock")!;
  const wide=matchMedia("(orientation: landscape)");
+ const desktop=matchMedia("(min-width: 768px) and (hover: hover) and (pointer: fine)");
  let selected:Pane="top",last:{time:number;pane:Pane;x:number;y:number}|null=null;
  const zoom={top:1,bottom:1};
  const setZoom=(pane:Pane,value:number,x=.5,y=.5)=>{
@@ -61,7 +62,7 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void,onLowe
  function chatToggle(){if(root.dataset.chatFull)exitChat();else openChat()}
  function expand(pane:Pane){
   selected=pane;
-  if(root.dataset.focusPane===pane){if(pane==="bottom"&&!root.dataset.chatFull){openChat();return}if(root.dataset.chatFull){exitChat();return}delete root.dataset.focusPane;}
+  if(root.dataset.focusPane===pane){if(!desktop.matches&&pane==="bottom"&&!root.dataset.chatFull){openChat();return}if(root.dataset.chatFull){exitChat();return}delete root.dataset.focusPane;}
   else root.dataset.focusPane=pane;
  }
  function command(words:string,subject:string){
@@ -91,10 +92,11 @@ export function mountPaneCamera(root:HTMLElement,reveal:(pane:Pane)=>void,onLowe
    last=null;e.preventDefault();e.stopPropagation();return;
   }
   const strip=root.dataset.focusPane&&root.dataset.focusPane!==pane;
+  if(desktop.matches&&e.target instanceof Element&&e.target.closest(".hhInlineComposer"))return;
   if(!strip&&(native(e.target)||e.detail===0||pane==="top"&&top.dataset.mediaGestures))return;
   e.preventDefault();e.stopPropagation();
   const now=performance.now();if(now<ignoreUntil)return;
-  if(strip){if(root.dataset.chatFull)exitChat();delete root.dataset.focusPane;last=null;return}
+  if(strip&&!desktop.matches){if(root.dataset.chatFull)exitChat();delete root.dataset.focusPane;last=null;return}
   selected=pane;
   if(last&&last.pane===pane&&now-last.time<350&&Math.hypot(last.x-e.clientX,last.y-e.clientY)<36){
    expand(pane);last=null;
