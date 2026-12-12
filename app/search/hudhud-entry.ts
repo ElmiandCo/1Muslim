@@ -1,4 +1,4 @@
-export const HOME_ENTRY_EXIT_MS=4000;
+export const HOME_ENTRY_EXIT_MS=1250;
 export const HOME_ENTRY_WELCOME="As-salamu alaykum. Welcome to One Muslim. I'm HudHud. Ask me a question, explore a picture, or learn something new. Tap Enter whenever you're ready. I'll stay with you.";
 export const HOME_ENTRY_REVEALED="hudhud:entry-revealed";
 export const HOME_ENTRY_NARRATE="hudhud:entry-narrate";
