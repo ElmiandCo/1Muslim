@@ -6,7 +6,7 @@ import {ACT_FADE_MS,STABLE_MS,canCarryPhoto,canDisplayActPhoto} from "../lib/hud
 import {safeGalleryUrl} from "./search-home-gallery-data";
 import {useHudHudLiveVoicePhotos} from "./useHudHudLiveVoicePhotos";
 
-type Frame={id:number;src:string;subject:string;photo:HudHudImage;decoded:boolean};
+type Frame={id:number;src:string;subject:string;photo:HudHudImage;decoded:boolean;retained?:boolean};
 
 // A preloaded URL is not proof that the actual mounted image has decoded.
 // Preserve the last mounted, decoded frame until its successor is ready.
@@ -14,10 +14,11 @@ function stageActFrame(old:Frame[],next:Frame){
  const same=old.find(frame=>frame.src===next.src&&frame.subject===next.subject);
  if(same)return old.map(frame=>frame.id===same.id?{...frame,photo:next.photo}:frame);
  const prior=old.filter(frame=>frame.decoded&&frame.subject===next.subject).at(-1);
- return prior?[prior,next]:[next];
+ return prior?[{...prior,retained:true},next]:[next];
 }
 function settleActFrame(old:Frame[],id:number,decoded:boolean){
- if(!old.some(frame=>frame.id===id))return old;
+ const target=old.find(frame=>frame.id===id);
+ if(!target||(decoded&&target.decoded))return old;
  return decoded?old.map(frame=>frame.id===id?{...frame,decoded:true}:frame):old.filter(frame=>frame.id!==id);
 }
 
@@ -70,6 +71,9 @@ export default function HudHudActPhoto({topic,settled,ready,bridge}:{
   const timer=window.setTimeout(()=>setFrames(old=>old.filter(frame=>frame.id!==pending.id||frame.decoded)),4000);
   return()=>clearTimeout(timer);
  },[pending]);
+ useLayoutEffect(()=>{
+  if(ready)setFrames(old=>old.some(frame=>!frame.decoded)?old.filter(frame=>frame.decoded):old);
+ },[ready]);
  const release=!!current&&ready&&settled&&current.subject===topic;
  useEffect(()=>{
   if(!current||(!release&&decodedFrames.length<2))return;
@@ -83,7 +87,7 @@ export default function HudHudActPhoto({topic,settled,ready,bridge}:{
  const link=current?safeGalleryUrl(current.photo.pageUrl):"";
  return <div className="hhActPhoto" data-release={release}>
   {visibleFrames.map(frame=><img key={frame.id} src={frame.src} referrerPolicy="no-referrer"
-   style={frame.decoded?undefined:{visibility:"hidden",animation:"none"}}
+   style={!frame.decoded?{visibility:"hidden",animation:"none"}:frame.retained?{animation:"none"}:undefined}
    alt={frame===current?frame.photo.title:""}
    onLoad={async event=>{
     const img=event.currentTarget;
