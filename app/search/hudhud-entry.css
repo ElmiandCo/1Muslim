@@ -87,3 +87,37 @@
 .hhEntryMic[aria-pressed=true]{color:#7463db}
 .hhEntryMic[aria-busy=true]{color:#9688ea}
 .hhEntryMic:disabled{opacity:.35;cursor:default}
+
+/* Celestial entrance: the existing iris still unlocks the same Home. Open
+   constellation lines and foreshortened orbits extend outside the old disc. */
+.hhEntryCommercial{position:absolute;inset:0;z-index:3;overflow:hidden;isolation:isolate;pointer-events:none}
+.hhEntryCommercial[data-ready=true]{background:radial-gradient(ellipse at 50% 45%,#25273f,#101320 80%);pointer-events:auto}
+.hhEntryCommercial video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .28s ease;pointer-events:none}
+.hhEntryCommercial[data-ready=true] video{opacity:1}
+.hhEntryAdToggle{position:absolute;bottom:12px;right:12px;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1px solid #ffffff42;background:#101426a8;color:white;backdrop-filter:blur(12px);cursor:pointer;pointer-events:auto;box-shadow:0 4px 18px #0004}
+.hhEntryAdToggle:focus-visible,.hhEntryDirectionAction:focus-visible{outline:2px solid #8272ed;outline-offset:3px}
+.hhEntryLockZone{padding-bottom:58px;overflow:visible}
+.hhEntryGo{border:0;background:radial-gradient(circle at 50% 50%,var(--gate-center) 4%,transparent 72%);box-shadow:none!important;width:min(76vw,320px,77cqh)}
+.hhEntryIris{inset:9%;opacity:.48;box-shadow:none;background:repeating-conic-gradient(from 15deg,#7a78bc08 0deg,#8d9bdf17 41deg,#a7afea03 60deg)}
+.hhEntryIris::after{background:radial-gradient(circle,var(--gate-center),transparent 75%);box-shadow:none}
+.hhEntryWaveField{inset:-20%;width:140%;height:140%;opacity:.65}
+.hhEntryCelestial{position:absolute;inset:-5%;width:110%;height:110%;overflow:visible;color:#7466d0;pointer-events:none;z-index:0;filter:drop-shadow(0 0 4px #b4a9f433)}
+.hhEntryStarfield{animation:hhStarBreathe 6s ease-in-out infinite alternate}
+@keyframes hhStarBreathe{from{opacity:.55}to{opacity:1}}
+.hhEntryAnalogTicks{transform-origin:200px 200px;animation:hhDialFloat 17s ease-in-out infinite alternate}
+@keyframes hhDialFloat{from{transform:rotate(-8deg)}to{transform:rotate(9deg)}}
+.hhEntryDirectionRay{transform-origin:200px 200px;transition:transform .65s cubic-bezier(.2,.75,.25,1)}
+.hhEntryGo .hhEntryOrb{z-index:2;top:41%;width:18%;box-shadow:inset -3px -3px 8px #aeb2ff88,0 0 28px #8877f2a0,0 0 52px #ad9afa40}
+.hhEntryGo .hhEntryType{position:absolute;top:62%;max-width:85%;gap:3px;z-index:3;padding:2px 5px;text-shadow:0 1px 10px var(--gate-center),0 0 6px var(--gate-center)}
+.hhEntryGo .hhEntryType strong{font-size:clamp(15px,5.7cqh,24px)}
+.hhEntryGo .hhEntryType small{font-size:clamp(10px,3.3cqh,13px)}
+.hhEntryGo .hhEntryEnter{bottom:7%;z-index:3}
+.hhEntryDirectionAction{position:absolute;bottom:40px;left:50%;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:6px;min-height:36px;white-space:nowrap;border:0;background:transparent;color:var(--gate-muted);font:inherit;font-size:11px;cursor:pointer}
+.hhEntryDirectionAction span{font-size:17px;color:#7866df}
+.hhEntryDirectionAction[data-live=true]{color:#7564dc}
+.hhEntryDirectionAction:disabled{opacity:.65;cursor:default}
+.hhEntryOverlay[data-night=true] .hhEntryCelestial{color:#a69bff}
+.hhEntryOverlay[data-state=exiting] .hhEntryDirectionAction{opacity:0;pointer-events:none}
+@media(orientation:landscape) and (max-height:580px){.hhEntryGo{width:min(76cqh,290px,70vw)}}
+@media(max-height:540px) and (orientation:portrait){.hhEntryGo .hhEntryType strong{font-size:15px}.hhEntryGo .hhEntryType small{font-size:10px}.hhEntryLockZone{padding-bottom:64px}}
+@media(prefers-reduced-motion:reduce){.hhEntryCelestial *,.hhEntryCommercial video{animation:none!important;transition:none!important}}
