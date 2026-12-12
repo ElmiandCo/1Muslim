@@ -1,7 +1,8 @@
 import type Stripe from "stripe";
 import {NextResponse} from "next/server";
 import {adminDb,authenticatedUser,stripe,origin} from "../../../../lib/stripe-unlocked";
-import {buildMembershipCheckoutItems,firstMonthCoupon,firstMonthEligible,
+import {readSponsorPool,sponsorPoolEnabled} from "../../../../lib/server/sponsor-pool";
+import {buildMembershipCheckoutItems,
  fulfillPaidMembershipSession,isRecurring,membershipAmount,membershipConfig,validateMembershipPlan} from "../../../../lib/server/membership-payment";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -48,9 +49,11 @@ export async function POST(req:Request){
  const plan=validateMembershipPlan(params.plan);
  const sponsorCount=params.sponsorCount;
  if(!plan||!Number.isInteger(sponsorCount)||typeof sponsorCount!=="number"||
-   sponsorCount<0||sponsorCount>100||plan==="sponsor"&&sponsorCount===0)
-  return NextResponse.json({error:"Select a valid plan and 0–100 sponsorships."},{status:400,headers:noStore});
+   sponsorCount<0||sponsorCount>100||plan==="sponsor"&&sponsorCount===0||plan!=="sponsor"&&sponsorCount!==0)
+  return NextResponse.json({error:"Select a personal plan or a separate sponsorship of 1–100 lifetime places."},{status:400,headers:noStore});
+ if(plan==="sponsor"&&!sponsorPoolEnabled())return NextResponse.json({error:"Sponsorship checkout is awaiting verification."},{status:503,headers:noStore});
  try{
+  if(plan==="sponsor")await readSponsorPool();
   const db=adminDb();
   const [{data:access,error:accessError},{data:legacy,error:legacyError}]=await Promise.all([
    db.from("membership_access").select("security_access,stripe_customer_id,subscription_status").eq("user_id",user.id).maybeSingle(),
@@ -64,8 +67,7 @@ export async function POST(req:Request){
   if(plan==="security"&&(access?.security_access||active))
    return NextResponse.json({error:"Security Access is already yours for life. You can sponsor another member without paying for yourself again.",alreadyMember:true},{status:409,headers:noStore});
 
-  const welcome=plan==="unlocked"&&await firstMonthEligible(user.id);
-  const expected=membershipAmount(plan,sponsorCount,welcome);
+  const expected=membershipAmount(plan,sponsorCount);
   const s=stripe();
   // Reuse the member's still-open session. Without this, two browser tabs
   // can create multiple payable links before the first Stripe webhook lands.
@@ -81,7 +83,12 @@ export async function POST(req:Request){
      await fulfillPaidMembershipSession(prior);
      return NextResponse.json({error:"Your previous payment was completed. Refresh your membership before attempting another purchase.",alreadyMember:true},{status:409,headers:noStore});
     }
-    if(prior.status!=="open"||!prior.url)continue;
+    if(prior.status==="expired"){
+     const {error}=await db.from("membership_orders").update({status:"expired",updated_at:new Date().toISOString()}).eq("stripe_checkout_session_id",prior.id).eq("status","pending");
+     if(error)throw Error("Unable to reconcile expired checkout");
+     continue;
+    }
+    if(prior.status!=="open"||!prior.url)throw Error("Previous checkout is still processing");
     if(order.plan===plan&&order.sponsor_count===sponsorCount&&
       order.amount_expected_cents===expected)
      return NextResponse.json({url:prior.url,amountCents:expected,currency:"usd",mode:prior.mode,reused:true},{headers:noStore});
@@ -91,7 +98,7 @@ export async function POST(req:Request){
     await db.from("membership_orders").update({status:"expired",updated_at:new Date().toISOString()})
      .eq("stripe_checkout_session_id",prior.id).eq("status","pending");
    }catch(e){
-    console.warn("Old checkout session could not be reused or expired",e instanceof Error?e.message:"unknown");
+    throw Error("Previous checkout could not be verified or expired");
    }
   }
   let customer=access?.stripe_customer_id||legacy?.stripe_customer_id;
@@ -104,19 +111,17 @@ export async function POST(req:Request){
   }
   const metadata={membership_checkout:"v1",plan,user_id:user.id,sponsor_count:String(sponsorCount),expected_cents:String(expected)};
   const items=buildMembershipCheckoutItems(plan,sponsorCount);
-  const couponId=welcome?await firstMonthCoupon(s):null;
   const recurring=isRecurring(plan);
   const checkoutParams:Stripe.Checkout.SessionCreateParams={
    mode:recurring?"subscription":"payment",customer,client_reference_id:user.id,
    line_items:items,metadata,allow_promotion_codes:false,
    payment_method_types:["card"],billing_address_collection:"auto",
-   ...(couponId?{discounts:[{coupon:couponId}]}:{}),
    ...(recurring?{subscription_data:{metadata}}:{payment_intent_data:{metadata}}),
    success_url:origin(req)+"/membership/complete?session_id={CHECKOUT_SESSION_ID}",
-   cancel_url:origin(req)+"/membership?plan="+encodeURIComponent(plan)+"&sponsors="+sponsorCount+"&checkout=cancel"
+   cancel_url:origin(req)+(plan==="sponsor"?"/membership/sponsor?count="+sponsorCount:"/membership?plan="+encodeURIComponent(plan))+"&checkout=cancel"
   };
-  const idempotencyKey=["1muslim-membership-v1",user.id,plan,sponsorCount,
-   welcome?1:0,Math.floor(Date.now()/30000)].join(":");
+  const idempotencyKey=["1muslim-membership-v2",user.id,plan,sponsorCount,
+   expected,Math.floor(Date.now()/30000)].join(":");
   const session=await s.checkout.sessions.create(checkoutParams,{idempotencyKey});
   if(session.status!=="open"||!session.url||session.currency!=="usd"||session.amount_total!==expected||
    session.mode!==(recurring?"subscription":"payment")){
@@ -129,6 +134,12 @@ export async function POST(req:Request){
    amount_expected_cents:expected,currency:"usd",status:"pending"
   });
   if(error){
+   // The same idempotency key may have been returned to a concurrent request.
+   // Never expire a session already recorded for this member and exact quote.
+   const {data:recorded,error:lookupError}=await db.from("membership_orders")
+    .select("user_id,plan,sponsor_count,amount_expected_cents,status").eq("stripe_checkout_session_id",session.id).maybeSingle();
+   if(!lookupError&&recorded?.user_id===user.id&&recorded.plan===plan&&recorded.sponsor_count===sponsorCount&&recorded.amount_expected_cents===expected&&recorded.status==="pending")
+    return NextResponse.json({url:session.url,amountCents:expected,currency:"usd",mode:session.mode,reused:true},{headers:noStore});
    try{await s.checkout.sessions.expire(session.id)}catch{}
    throw Error("Checkout ledger storage failed: "+error.code);
   }
