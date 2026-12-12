@@ -116,7 +116,7 @@ test("overlay preserves one mounted Home, existing voice, source loading and one
  assert.match(overlay,/watchHomeEntryPhoto\(img,setPhotoReady\)/);
  assert.match(overlay,/href=\{selected.pageUrl\}/);
  assert.equal((overlay.match(/<button\b/g)||[]).length,1);
- assert.match(overlay,/aria-label="Enter 1Muslim.Live for free"/);
+ assert.match(overlay,/aria-label="Enter Home"/);
  assert.match(overlay,/hhEntryRingOuter/);assert.match(overlay,/hhEntryIris/);
  assert.match(overlay,/navigator.vibrate\?\.\(12\)/);
  assert.match(overlay,/reduced\?0:HOME_ENTRY_EXIT_MS/);
