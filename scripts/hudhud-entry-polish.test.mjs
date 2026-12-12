@@ -1,0 +1,42 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {ENTRY_TOPICS,entryOrbitPoint,qiblaMagneticCapture} from "../app/lib/hudhud-entry-launch.ts";
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+test("all eight destinations have visible names and independent vector icons",()=>{
+ const orbit=read("app/search/HomeEntryOrbitMenu.tsx");
+ assert.ok(orbit.includes('className="hhEntryOrbitLabel">{item.label}'));
+ assert.ok(orbit.includes('<EntryDestinationIcon id={item.id}/>'));
+ assert.ok(!orbit.includes("{item.icon}"));
+ for(const {id} of ENTRY_TOPICS.slice(0,-1))assert.ok(orbit.includes('id==="'+id+'"'),id);
+ assert.ok(orbit.includes('data-soft-lock={selected!=="kaaba"}'));
+});
+test("ordinary destinations dock gently inside the orbit while Kaaba uses real alignment",()=>{
+ for(let active=0;active<ENTRY_TOPICS.length;active++){
+  const p=entryOrbitPoint(active,active,ENTRY_TOPICS[active].id);
+  assert.ok(Math.abs(p.x-50)<.0001);
+  assert.equal(p.y,active===0?7:14);
+  for(let i=0;i<8;i++){const n=entryOrbitPoint(i,active,ENTRY_TOPICS[active].id);assert.ok(n.x>=7&&n.x<=93&&n.y>=7&&n.y<=93)}
+ }
+ assert.equal(qiblaMagneticCapture(false,false,0),false);
+ const gate=read("app/search/HomeIntroBoundary.tsx"),css=read("app/search/hudhud-entry.css");
+ assert.ok(gate.includes("captured=navigationStarted&&selectedTopic===\"kaaba\"&&direction.aligned"));
+ assert.ok(gate.includes('data-qibla-captured={captured}'));
+ assert.ok(css.includes('hhEntryQiblaPhotoPulse'));
+ assert.ok(css.includes('hhEntryQiblaDialPulse'));
+ assert.ok(css.includes('hhEntryFeatureSnap .38s'));
+});
+test("closed entrance paints an opaque viewport, hides mounted Home and reveals only after Enter",()=>{
+ const gate=read("app/search/HomeIntroBoundary.tsx"),css=read("app/search/hudhud-entry.css");
+ assert.ok(gate.includes("createPortal(<section"));
+ assert.ok(gate.includes("setPortalTarget(document.body)"));
+ assert.ok(gate.includes('data-hudhud-entry-open","true"'));
+ assert.ok(gate.includes('root.removeAttribute("data-hudhud-entry-open")'));
+ assert.ok(gate.includes("setRevealed(true);setOpen(false)"));
+ assert.ok(gate.includes('inert={open||undefined}'));
+ assert.ok(css.includes('.hhEntryHost[data-ready=false]>.hhEntryHome{visibility:hidden!important;opacity:0!important;'));
+ assert.ok(css.includes('height:100dvh;background:var(--gate-bg)'));
+ assert.ok(css.includes('data-entered=true]>.hhEntryHome{animation:hhEntryHomeReveal'));
+ assert.ok(css.includes('html[data-hudhud-entry-open=true] body'));
+ assert.ok(css.includes('@media(prefers-reduced-motion:reduce)'));
+});

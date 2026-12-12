@@ -1,5 +1,6 @@
 "use client";
 import {createContext,useCallback,useContext,useEffect,useLayoutEffect,useRef,useState,type ReactNode} from "react";
+import {createPortal} from "react-dom";
 import {HOME_GALLERY_PHOTOS,homeHeroPhotoUrl} from "./search-home-gallery-data";
 import {hudHudSpeakerOptedIn,hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import {HOME_ENTRY_EXIT_MS,HOME_ENTRY_REVEALED,homeEntryAllowed,nextEntryIndex,offerHomeEntryNarration,requestHomeEntryNarration,watchHomeEntryPhoto} from "./hudhud-entry";
@@ -41,12 +42,6 @@ const waves=Array.from({length:6},(_,line)=>{
  }).join(" ")+" Z";
  return {path,line};
 });
-const copy=[
- {title:"As-salāmu ʿalaykum",detail:"yā Muslimīna wa Muslimāt!"},
- {title:"Meet HudHud",detail:"Ask, explore, and discover."},
- {title:"1Muslim.Live",detail:"Make yourself at home."},
- {title:"Enter",detail:"Explore for free."}
-];
 function claim(){
  if(typeof window==="undefined"||claimed)return false;
  const nav=performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming|undefined;
@@ -74,11 +69,12 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
  children:ReactNode;onSignUp:()=>void;onSignIn:()=>void;onSignOut?:()=>void|Promise<void>;onReveal?:()=>void;onOpenFeature?:(href:EntryRoute)=>void;
 }){
  const [open,setOpen]=useState(true);
+ const [portalTarget,setPortalTarget]=useState<HTMLElement|null>(null),[revealed,setRevealed]=useState(false);
  const checked=useRef(false),allowed=useRef(false);
  useLayoutEffect(()=>{
-  if(checked.current)return;checked.current=true;allowed.current=claim();setOpen(allowed.current);
+  if(checked.current)return;checked.current=true;allowed.current=claim();setPortalTarget(document.body);setOpen(allowed.current);
  },[]);
- const [exiting,setExiting]=useState(false),[night,setNight]=useState(false),[word,setWord]=useState(0);
+ const [exiting,setExiting]=useState(false),[night,setNight]=useState(false);
  const [photo,setPhoto]=useState(0),[photoReady,setPhotoReady]=useState(false);
  const [adActive,setAdActive]=useState(true);
  const direction=useEntryDirection(open&&!exiting);
@@ -90,6 +86,11 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
  const queuedTopic=useRef<EntryTopic|null>(null);
  const chosen=ENTRY_TOPICS.find(item=>item.id===selectedTopic)||ENTRY_TOPICS[0];
  const captured=navigationStarted&&selectedTopic==="kaaba"&&direction.aligned;
+ const wasCaptured=useRef(false);
+ useEffect(()=>{
+  if(captured&&!wasCaptured.current&&!matchMedia("(prefers-reduced-motion: reduce)").matches){try{navigator.vibrate?.(14)}catch{}}
+  wasCaptured.current=captured;
+ },[captured]);
  const [previousPhotoIndex,setPreviousPhotoIndex]=useState<number|null>(null);
  const [speaker,setSpeaker]=useState(false);
  const [mic,setMic]=useState<EntryMicPort|null>(null);
@@ -109,12 +110,25 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
  const exit=useRef(false),timer=useRef(0),previousFocus=useRef<HTMLElement|null>(null);
  const closeRef=useRef(onReveal);closeRef.current=onReveal;
  useLayoutEffect(()=>{
-  if(!open)return;
+  if(!open||!portalTarget)return;
+  const root=document.documentElement;
+  const prior=root.getAttribute("data-hudhud-entry-open");
+  const scrollX=window.scrollX,scrollY=window.scrollY;
   previousFocus.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
-  const overflow=document.body.style.overflow;document.body.style.overflow="hidden";
+  root.setAttribute("data-hudhud-entry-open","true");
   gate.current?.querySelector<HTMLButtonElement>(".hhEntryGo")?.focus({preventScroll:true});
-  return()=>{document.body.style.overflow=overflow;clearTimeout(timer.current)};
- },[open]);
+  return()=>{
+   if(prior===null)root.removeAttribute("data-hudhud-entry-open");else root.setAttribute("data-hudhud-entry-open",prior);
+   clearTimeout(timer.current);
+   if(scrollX||scrollY)window.scrollTo({left:scrollX,top:scrollY,behavior:"instant"});
+  };
+ },[open,portalTarget]);
+ useLayoutEffect(()=>{
+  if(!open||!portalTarget)return;
+  const root=document.documentElement,prior=root.getAttribute("data-hudhud-entry-night");
+  root.setAttribute("data-hudhud-entry-night",String(night));
+  return()=>{if(prior===null)root.removeAttribute("data-hudhud-entry-night");else root.setAttribute("data-hudhud-entry-night",prior)};
+ },[open,portalTarget,night]);
  useEffect(()=>{
   if(!open||!allowed.current)return;
   const theme=()=>{
@@ -134,18 +148,6 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
   const stopOffering=hudHudSpeakerOptedIn()?offerHomeEntryNarration():()=>{};
   return()=>{stopOffering();window.removeEventListener("1muslim:theme-changed",theme);window.removeEventListener("1muslim:hudhud-voice-preference",syncSpeaker)};
  },[open]);
- useEffect(()=>{
-  if(!open||exiting)return;
-  const motion=matchMedia("(prefers-reduced-motion: reduce)");
-  let interval=0;
-  const sync=()=>{
-   clearInterval(interval);
-   if(!motion.matches)interval=window.setInterval(()=>setWord(n=>(n+1)%copy.length),2500);
-   else setWord(0);
-  };
-  sync();motion.addEventListener("change",sync);
-  return()=>{clearInterval(interval);motion.removeEventListener("change",sync)};
- },[open,exiting]);
  useEffect(()=>{
   const img=photoImage.current;
   if(open&&img)return watchHomeEntryPhoto(img,setPhotoReady);
@@ -180,7 +182,7 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
  };
  const finish=()=>{
   const topic=queuedTopic.current;queuedTopic.current=null;
-  setLaunch(topic);setOpen(false);closeRef.current?.();
+  setLaunch(topic);setRevealed(true);setOpen(false);closeRef.current?.();
   window.dispatchEvent(new Event(HOME_ENTRY_REVEALED));
   const route=topic&&entryRoute(topic);if(route){onOpenFeature?.(route);return}
   requestAnimationFrame(()=>{
@@ -203,12 +205,12 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
   if(selectedTopic!=="kaaba"||captured){launchTopic(selectedTopic);return}
   if(direction.status!=="locating")activateDirection();
  };
- const selectTopic=(topic:EntryTopic)=>{setSelectedTopic(topic);if(topic==="kaaba"&&!navigationStarted)activateDirection()};
+ const selectTopic=(topic:EntryTopic)=>{if(!exiting)setSelectedTopic(topic)};
  const selected=pictures[photo];
  return <EntryReady.Provider value={!open}><EntryLaunch.Provider value={{topic:launch,clear:clearLaunch}}><EntryMicRegister.Provider value={open?registerMic:null}>
-  <div className="hhEntryHost" data-ready={!open}>
+  <div className="hhEntryHost" data-ready={!open} data-entered={revealed}>
    <div ref={content} className="hhEntryHome" inert={open||undefined}>{children}</div>
-   {open&&<section ref={gate} className="hhEntryOverlay" data-state={exiting?"exiting":"ready"} data-night={night}
+   {open&&portalTarget&&createPortal(<section ref={gate} className="hhEntryOverlay" data-state={exiting?"exiting":"ready"} data-night={night} data-qibla-captured={captured}
     role="dialog" aria-modal="true" aria-labelledby="hhEntryTitle" onKeyDown={event=>{
      if(event.key==="Escape"){event.preventDefault();enter();return}
      if(event.key==="Tab"){
@@ -230,6 +232,7 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
       {adActive&&<HomeEntryCommercial exiting={exiting} onFinish={()=>setAdActive(false)}/>}
      </figure>
      <div className="hhEntryLockZone" data-navigation={navigationStarted?"active":"idle"} data-handoff={handoff} data-visual-night={night} data-captured={captured} data-topic={selectedTopic}>
+      <div className="hhEntryDialStage">
       <button className="hhEntryGo" type="button" onClick={activateOrb} aria-label={selectedTopic!=="kaaba"?"Open "+chosen.label:captured?"Open Kaaba presentation":!navigationStarted?"Find Qibla direction":"Recalibrate Qibla direction"} aria-disabled={exiting}>
        <svg className="hhEntryWaveField" viewBox="0 0 280 280" fill="none" aria-hidden="true">
         <defs><linearGradient id="hhEntryWaveSpectrum" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#72d5f6"/><stop offset=".48" stopColor="#7664eb"/><stop offset="1" stopColor="#c19bf8"/></linearGradient></defs>
@@ -243,13 +246,13 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
        <span className="hhEntryOrb" aria-hidden="true" data-aligned={captured}>
         <HudHudNanoOrb listening={handoff&&!!mic?.active} processing={navigationStarted&&direction.status==="locating"}/>
        </span>
-       <span className="hhEntryType" aria-hidden="true" key={exiting?"unlock":word}>
-        <strong>{exiting?chosen.label:selectedTopic!=="kaaba"?chosen.label:captured?"Kaaba":navigationStarted?(direction.status==="locating"?"Finding direction":direction.bearing!==null?"Qibla direction":"Find your direction"):copy[word].title}</strong>
-        <small>{exiting?"Welcome home":selectedTopic!=="kaaba"?chosen.description:captured?"Aligned · tap to explore":navigationStarted?(direction.bearing!==null?"Turn toward the star":"Allow location to find the Kaaba"):copy[word].detail}</small>
+       <span className="hhEntryType" aria-hidden="true" key={exiting?"unlock":selectedTopic}>
+        <strong>{chosen.label}</strong>
+        <small>{exiting?"Opening…":selectedTopic!=="kaaba"?"Tap to open ↗":captured?"Aligned · open ↗":!navigationStarted?"Tap to align":direction.status==="locating"?"Finding direction…":direction.bearing!==null?(direction.live?"Turn toward star":"North reference"):"Allow location"}</small>
        </span>
-       <span className="hhEntryEnter" aria-hidden="true">{exiting?"OPEN":selectedTopic!=="kaaba"||captured?"OPEN":navigationStarted?"DIRECTION":"TAP TO ALIGN"} <span>↗</span></span>
       </button>
-      <HomeEntryOrbitMenu selected={selectedTopic} onSelect={selectTopic}/>
+      <HomeEntryOrbitMenu selected={selectedTopic} onSelect={selectTopic} captured={captured}/>
+      </div>
       {selectedTopic==="kaaba"&&navigationStarted&&!captured&&<button type="button" className="hhEntryKaabaManual" onClick={()=>launchTopic("kaaba")}>Explore Kaaba ↗</button>}
       <button type="button" className="hhEntryDirectionAction" data-live={direction.live} onClick={()=>{setSelectedTopic("kaaba");activateDirection()}} disabled={direction.status==="locating"}
        aria-label={direction.bearing===null?"Enable location and motion to find the direction of the Kaaba":direction.live?"Recalibrate direction to the Kaaba": "Enable live direction; bearing "+Math.round(direction.bearing)+" degrees from true north"}>
@@ -268,7 +271,7 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
       </div>
      </div>
     </div>
-   </section>}
+   </section>,portalTarget)}
   </div>
  </EntryMicRegister.Provider></EntryLaunch.Provider></EntryReady.Provider>;
 }

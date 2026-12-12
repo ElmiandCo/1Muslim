@@ -84,11 +84,6 @@ export function useEntryDirection(active:boolean){
  const error=bearing===null?180:qiblaAngularError(bearing+north);
  const capturable=live&&sensorReliable&&bearing!==null;
  useEffect(()=>{setAligned(previous=>qiblaMagneticCapture(previous,capturable,error))},[capturable,error]);
- const wasAligned=useRef(false);
- useEffect(()=>{
-  if(aligned&&!wasAligned.current&&!matchMedia("(prefers-reduced-motion: reduce)").matches){try{navigator.vibrate?.(14)}catch{}}
-  wasAligned.current=aligned;
- },[aligned]);
  const previous=useRef(0),[angle,setAngle]=useState(0);
  useEffect(()=>{
   if(bearing===null)return;
