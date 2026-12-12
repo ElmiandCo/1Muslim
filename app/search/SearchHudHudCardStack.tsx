@@ -2060,7 +2060,7 @@ export default function SearchHudHudCardStack({
    data-ambient-phase={ambientPhase}
    data-act-first={voiceLabel&&!privateConversation&&!requestedVerseKey&&!prophetVisual?"true":undefined}
    data-floating-speech={floatSpeech?"true":"false"}
-   data-prices={showPrices?(freeLimitReached?"return":"opening"):"hidden"}
+   data-prices={showPrices?(freeLimitReached?"return":"opening"):"hidden"} data-price-ready={panes.entryReady?"true":"false"}
    data-night={night} data-chart-full={quranAnalytics&&quranAnalyticsExpanded}
    style={{"--hh-extra":Math.max(0,commandHeight-COMMAND_HEIGHT_DEFAULT)+"px"} as CSSProperties}>
  {shopping&&<HudHudShopHero key={shopSubject} subject={shopSubject} onClose={()=>onReset?.()}
@@ -2354,6 +2354,8 @@ export default function SearchHudHudCardStack({
    start={ambientPhase==="invite"&&techOrbVisible&&!hasReply&&!heldColorCue&&!preparing&&!liveTranscript.trim()&&!suspended&&
     !showingOffer&&!errorMessage&&!visualConfirmation.trim()&&!question.trim()?startWelcome:undefined}
    later={deferWelcome}/>}
+ {dual&&techOrbVisible&&!welcomeActive&&!hasReply&&!heldColorCue&&!preparing&&!liveTranscript.trim()&&!suspended&&!speaking&&!listening&&!freeLimitReached&&!pinned&&!cinema.open&&!nasa.open&&!requestedVerseKey&&!quranAnalytics&&!directionMode&&!prophetVisual&&
+  <button type="button" className="hhTourStop hhTourStart" aria-label="Tap to start HudHud" onClick={()=>{if(startWelcome)startWelcome();else toggleTransportMic()}}>Tap to start</button>}
  {dual&&techOrbVisible&&!hasReply&&!heldColorCue&&!preparing&&!liveTranscript.trim()&&!suspended&&stopWelcome&&
   <HudHudWelcomeCue stop={stopWelcome} active={welcomeActive&&!/mountain lion|theme button/i.test(welcomeText)}
     spoken={welcomeText.slice(0,welcomeChars)}/>}

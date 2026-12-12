@@ -65,3 +65,40 @@ test("member and guest use existing recognizer, arrow pipeline and pending corre
  assert.doesNotMatch(home,/onPreview:topic=>\{onVoiceQuestion\?\.\(topic\)\}/);
  // This feature adds no recognizer; other existing media features are untouched.
 });
+
+test("Home drawer shifts the mounted screen without a media lifecycle callback",()=>{
+ const home=read("app/search/SearchMemberHome.tsx");
+ const drawer=read("app/search/HomeAccountDrawer.tsx");
+ const css=read("app/search/home-account-drawer.css");
+ assert.match(home,/data-home-drawer-open=\{accountDrawerOpen/);
+ assert.match(home,/className="smhAccountMenu"|className="smhOrb smhAccountMenu"/);
+ assert.match(home,/className="smhHeaderSpeaker"[\s\S]*?<HudHudHomeTheme night=\{night\}/);
+ assert.match(home,/className="smhSignOutArrow"/);
+ assert.match(drawer,/<SocialConnectionsWidget\/>/);
+ assert.match(drawer,/inert=\{!open\}/);
+ assert.doesNotMatch(drawer,/stopAudio\(|stopRecognition\(|setRequest\(|\.pause\(|\.play\(/);
+ assert.match(css,/translate:var\(--smh-account-width\) 0/);
+ assert.match(css,/prefers-reduced-motion/);
+});
+test("explicit arrow acknowledges the selected spoken or typed text without delaying the request",()=>{
+ const home=read("app/search/SearchMemberHome.tsx");
+ const css=read("app/search/search-home-autogrow.css");
+ assert.match(home,/const submitted=manualDraft.trim\(\)\|\|pendingSearchReview.current/);
+ assert.match(home,/triggerSubmitPulse\(submitted\);[\s\S]{0,110}runQuestion\(submitted,"search"\)/);
+ assert.match(home,/className="smhSelectedWipe"/);
+ assert.match(home,/manualDraft\|\|pendingSearchReview.current\|\|""/);
+ assert.match(css,/@keyframes smhQueryWipe/);
+ assert.match(css,/scale:1\.025/);
+});
+test("the pricing exit starts after entry readiness and the idle cue actually starts HudHud",()=>{
+ const pane=read("app/search/HudHudPaneControls.tsx");
+ const stack=read("app/search/SearchHudHudCardStack.tsx");
+ const css=read("app/search/hudhud-dual-home.css");
+ const cue=read("app/search/hudhud-welcome-cue.css");
+ assert.match(pane,/setOpening\(false\),1050/);
+ assert.match(stack,/data-price-ready=\{panes.entryReady/);
+ assert.match(css,/data-prices=opening\]\[data-price-ready=true\]/);
+ assert.match(stack,/className="hhTourStop hhTourStart"[\s\S]{0,180}toggleTransportMic\(\)/);
+ assert.match(cue,/background:transparent!important;color:#151a20/);
+ assert.match(stack,/freeLimitReached\?"return":"opening"/);
+});
