@@ -27,3 +27,13 @@ test("all explanation text, including unscripted gaps, stays in source order",()
  assert.equal(sections[1].spokenEnd,answer.indexOf(second)+second.length);
  assert.equal(hudHudNarrationSections(answer,[{kind:"answer",narration:"not in source"}])[0].sceneIndex,-1);
 });
+
+// Owner regression: browsing must not permanently detach narration, and a
+// selected paragraph seeks the existing scene instead of generating again.
+test("narration review returns to the current spoken section after two seconds",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const ui=readFileSync(new URL("../app/search/HudHudPresentationTracks.tsx",import.meta.url),"utf8");
+ assert.match(ui,/setTimeout\(\(\)=>\{returnTimer\.current=null;setFollowing\(true\)\},2000\)/);
+ assert.match(ui,/clearReturn\(\);setFollowing\(true\);onReview\?\.\(\);onPlay\(index\)/);
+ assert.match(ui,/onClick=\{\(\)=>\{if\(!window\.getSelection\(\)\?\.toString\(\)\)playSection\(section\.sceneIndex\)\}\}/);
+});
