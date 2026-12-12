@@ -32,12 +32,13 @@ test("exact source re-resolves license and displays only matching bounded image 
 });
 test("production and lab share gated retrieval; expanded pass is distinct and voice waits for paint",()=>{
  const core=read("lib/server/one-muslim-image-search.ts"),route=read("app/api/admin/hudhud-visual/route.ts"),ui=read("app/search/HudHudVisualMode.tsx");
- assert.match(core,/precise&&licensedCount<4/);
+ assert.match(core,/precise&&\(licensedCount<4\|\|!hasBoundedLicensedDevice\)/);
  assert.match(core,/await searchExactDeviceCommons\(normalized\)/);
  assert.match(core,/if\(ranked.length>=4&&\(!precise\|\|licensedCount>=4\)\)return \[\]/);
  assert.match(core,/verifyTopPhotos\(extra,normalized,moderateHudHudPublicImages\(extra\)\)/);
  assert.match(route,/b.expanded===true\?visualRecoveryTerm\(target,query\)/);
  assert.match(route,/rightsExcluded/);
+ assert.match(read("lib/server/hudhud-visual-feedback.ts"),/exactLicensedDevice/);
  assert.match(ui,/function painted[\s\S]*?controls.current.say\("Is this a "/);
  assert.doesNotMatch(ui,/if\(spoken&&props.speaker\)props.say/);
  assert.match(ui,/<select aria-label="Rate the image"/);

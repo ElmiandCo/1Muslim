@@ -160,7 +160,7 @@ export function exactDeviceCommonsParams(raw:string):URLSearchParams|null{
   /^macbook (?:air|pro) m\d$/.test(model)?"MacBook "+model.slice(8).replace(/\b[a-z]/g,x=>x.toUpperCase()):"";
  if(!category)return null;
  const seed=exactDeviceFiles[model];
- const lookup=seed?{titles:seed.join("|")}:{generator:"categorymembers",gcmtitle:"Category:"+category,gcmtype:"file",gcmlimit:"24"};
+ const lookup:Record<string,string>=seed?{titles:seed.join("|")}:{generator:"categorymembers",gcmtitle:"Category:"+category,gcmtype:"file",gcmlimit:"24"};
  return new URLSearchParams({action:"query",...lookup,prop:"imageinfo",iiprop:"url|size|mime|extmetadata",
   iiurlwidth:"960",iiextmetadatalanguage:"en",iiextmetadatafilter:"LicenseShortName|LicenseUrl|Artist",format:"json",formatversion:"2"});
 }

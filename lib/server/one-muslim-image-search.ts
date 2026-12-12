@@ -162,8 +162,9 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  const precise=Boolean(constraints(normalized).model);
  let exactDevice=0,discovery=0;
  const licensedCount=ranked.filter(p=>!!p.license||/^(Pexels|Unsplash)\b/i.test(p.source)).length;
+ const hasBoundedLicensedDevice=ranked.some(p=>p.license&&p.imageUrl===p.thumbnailUrl);
  const extraSources=(async()=>{
-  if(precise&&licensedCount<4){
+  if(precise&&(licensedCount<4||!hasBoundedLicensedDevice)){
    const exact=await searchExactDeviceCommons(normalized);
    exactDevice=exact.length;
    if(exact.length)return exact;
@@ -190,7 +191,9 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  const discovered=await extraSources;
  // Exact model recovery uses a smaller reviewed rendition, and may share a
  // source page with an oversized original. Prefer the recovered rendition.
- const results=unique(precise?[additional,primary]:[primary.slice(0,4),additional,primary.slice(4)]).slice(0,15);
+ const ordered=precise?[...additional,...primary]:[...primary.slice(0,4),...additional,...primary.slice(4)];
+ const used=new Set<string>();
+ const results=ordered.filter(p=>{const key=p.pageUrl.startsWith("https://commons.wikimedia.org/wiki/File:")?p.pageUrl.split("#")[0]:p.imageUrl.split("?")[0];if(used.has(key))return false;used.add(key);return true}).slice(0,15);
  console.info("[HH51] search",JSON.stringify({providerMs,totalMs:Date.now()-started,
   brave:brave.length,openverse:openverse.length,commons:preloadedCommons.length,discovered:discovered.length,
   unsplash:unsplash.length,pexels:pexels.length,wikidata:wikidata.length,ranked:ranked.length,returned:results.length}));
