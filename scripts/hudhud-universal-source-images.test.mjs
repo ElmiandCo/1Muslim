@@ -99,7 +99,9 @@ test("Explore publishes source-credited real images and both narrator cards subs
  assert.match(hook,/useHomeSourcedPhotos\(question\)/);
  assert.match(hook,/hudHudPhotoIsRelevant\(photo\.title,question,answer\)/);
  assert.match(hook,/hudHudApprovedPlaceVisual\(url,question,answer,photo\.pageUrl\)/);
- assert.match(hook,/const combined=\[\.\.\.curated,\.\.\.shared,\.\.\.searched\]/);
+ assert.match(hook,/const combined=\[\.\.\.curated,\.\.\.shared,\.\.\.searched,\.\.\.spaceFallback\]/);
+ assert.match(hook,/spaceFallback:HudHudImage\[\]=spaceDiscovery&&!blockedMedia&&!noWebPhotos/);
+ assert.match(hook,/photo\.topic==="Astronomy"/);
  assert.match(bridge,/MAX_QUERIES=16/);
  assert.match(bridge,/TTL_MS=180_000/);
  assert.match(bridge,/useSyncExternalStore/);
