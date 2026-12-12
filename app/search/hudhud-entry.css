@@ -81,3 +81,9 @@
 .hhEntryGo{width:min(74vw,300px,76cqh)}
 .hhEntryOverlay[data-state=exiting] .hhEntryUtilities{opacity:0;transition:opacity .2s}
 @media(prefers-reduced-motion:reduce){.hhEntryWaveField path{animation:none!important}}
+
+.hhEntryUtilities .hhEntryMic{width:44px;display:grid;place-items:center;padding:0}
+.hhEntryMic svg{width:19px;height:19px}
+.hhEntryMic[aria-pressed=true]{color:#7463db}
+.hhEntryMic[aria-busy=true]{color:#9688ea}
+.hhEntryMic:disabled{opacity:.35;cursor:default}
