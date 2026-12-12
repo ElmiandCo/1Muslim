@@ -70,7 +70,7 @@ export function isHudHudUsageIntent(raw){
  const q=String(raw||"").toLowerCase().trim().replace(/[?.!,]+$/,"").replace(/['’]/g,"").replace(/[, ]+/g," ")
   .replace(/^(?:hey )?(?:hud ?hud )?(?:please )?(?:(?:can|could|would|will) you )?(?:please )?/,"")
   .replace(/ (?:please|for me|now)$/,"");
- return /^(?:(?:show|tell|give) me (?:my )?(?:usage(?: (?:update|progress|balance))?|(?:remaining |monthly )?(?:allowance|quota|searches|answers|presentation credits))|(?:what is|whats) my (?:usage|remaining allowance|search balance|quota)|(?:how much|how many) (?:(?:usage )?have i (?:used|done)|(?:have i|do i have) left|(?:searches|answers|presentations|credits) (?:have i used|do i have left|are left|can i use(?: next month)?)|(?:do i get|will i get|can i use) next month)|(?:when does|when will) my (?:usage|allowance|quota) (?:reset|renew|refill)|(?:usage|usage update|my usage))$/.test(q);
+ return /^(?:(?:show|tell|give) me (?:my )?(?:usage(?: (?:update|progress|balance))?|progress|(?:remaining |monthly )?(?:allowance|quota|searches|answers|presentation credits))|(?:what is|whats) my (?:usage|remaining allowance|search balance|quota)|(?:how much|how many) (?:(?:usage )?have i (?:used|done)|(?:have i|do i have) left|(?:searches|answers|presentations|credits) (?:have i used|do i have left|are left|can i use(?: next month)?)|(?:do i get|will i get|can i use) next month)|(?:when does|when will) my (?:usage|allowance|quota) (?:reset|renew|refill)|(?:usage|usage update|my usage))$/.test(q);
 }
 export function presentationRatingGuidance(rating){
  if(!integer(rating,1,5))return "";
