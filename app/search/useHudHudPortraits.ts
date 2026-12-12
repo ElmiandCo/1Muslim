@@ -29,6 +29,30 @@ async function resolvePortrait(name:string,role:string,signal:AbortSignal):Promi
   image.pageUrl?.startsWith("https://commons.wikimedia.org/wiki/File:")&&
   image.imageUrl?.startsWith("https://upload.wikimedia.org/")?image:null;
 }
+/** Bound image decoding to the same request deadline as portrait lookup.
+ * A stalled image must not consume one of the two workers indefinitely. */
+export function decodeHudHudPortrait(url:string,signal:AbortSignal):Promise<boolean>{
+ return new Promise(resolve=>{
+  if(signal.aborted){resolve(false);return}
+  const img=new Image();
+  let settled=false;
+  const finish=(ok:boolean)=>{
+   if(settled)return;
+   settled=true;signal.removeEventListener("abort",abort);
+   resolve(ok);
+  };
+  const abort=()=>{
+   finish(false);
+   img.removeAttribute("src");
+  };
+  signal.addEventListener("abort",abort,{once:true});
+  img.referrerPolicy="no-referrer";
+  try{
+   img.src=url;
+   void img.decode().then(()=>finish(!signal.aborted&&img.naturalWidth>0&&img.naturalHeight>0),()=>finish(false));
+  }catch{finish(false)}
+ });
+}
 const identity=(cue:PersonCue)=>cue.role+":"+cue.name;
 const noCue={active:false,photo:null};
 
@@ -62,10 +86,8 @@ export function useHudHudPortraits(enabled:boolean,session:string,question:strin
      const photo=await resolvePortrait(next.name,next.role,request.signal);
      if(!photo||request.signal.aborted||!hudHudFamilyPhotoMetadataAllowed(photo)||
         !hudHudPhotoIsSuitableDisplayFormat(photo,next.name))continue;
-     const img=new Image();
-     img.referrerPolicy="no-referrer";img.src=photo.imageUrl;
-     await img.decode();
-     if(request.signal.aborted||!img.naturalWidth||!img.naturalHeight)continue;
+     if(!await decodeHudHudPortrait(photo.imageUrl,request.signal)||
+        request.signal.aborted||controller.signal.aborted)continue;
      setReady(old=>({turn,items:new Map(old?.turn===turn?old.items:[]).set(identity(next),photo)}));
     }catch{/* Missing, rejected and undecodable portraits leave the slide intact. */}
     finally{clearTimeout(timer);controller.signal.removeEventListener("abort",stop)}

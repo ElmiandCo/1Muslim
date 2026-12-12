@@ -177,3 +177,53 @@ test("recover eligible photos after revisiting, correction, slow batches and pau
  for(const c of exerciseDirectorHook(loadHook,hudHudChooseThreeQueuedPhotos,hudHudNamedBirdCaption,HUDHUD_SINGLE_DIRECTOR_HOLD_MS,HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX))
   assert.equal(c.actual,c.expected,c.name);
 });
+
+
+test("portrait decode shares the retrieval deadline and releases a stalled worker",async()=>{
+ const raw=read("app/search/useHudHudPortraits.ts");
+ const start=raw.indexOf("export function decodeHudHudPortrait");
+ const end=raw.indexOf("const identity=",start);
+ assert.ok(start>=0&&end>start);
+ const js=stripTypeScriptTypes(raw.slice(start,end),{mode:"strip"}).replace("export function","function");
+ const images=[];
+ class FakeImage{
+  constructor(){
+   images.push(this);this.naturalWidth=0;this.naturalHeight=0;
+   this.promise=new Promise((resolve,reject)=>{this.pass=resolve;this.fail=reject});
+  }
+  decode(){return this.promise}
+  removeAttribute(name){if(name==="src")this.src=""}
+ }
+ const decode=new Function("Image",js+"\nreturn decodeHudHudPortrait")(FakeImage);
+ const url="https://upload.wikimedia.org/example.jpg";
+ let controller=new AbortController(),pending=decode(url,controller.signal);
+ images.at(-1).naturalWidth=1;images.at(-1).naturalHeight=1;images.at(-1).pass();
+ assert.equal(await pending,true,"real pixels accepted");
+ controller=new AbortController();pending=decode(url,controller.signal);
+ images.at(-1).pass();
+ assert.equal(await pending,false,"zero pixels rejected");
+ controller=new AbortController();pending=decode(url,controller.signal);
+ images.at(-1).fail(new Error("decode error"));
+ assert.equal(await pending,false,"broken image rejected");
+ controller=new AbortController();pending=decode(url,controller.signal);
+ const late=images.at(-1);
+ let released=false;
+ pending.then(()=>{released=true});
+ await Promise.resolve();
+ assert.equal(released,false,"worker is waiting for pixels");
+ controller.abort();await Promise.resolve();await Promise.resolve();
+ assert.equal(released,true,"deadline or turn cancellation releases worker even if decode never resolves");
+ assert.equal(await pending,false);
+ assert.equal(late.src,"","cancelled source cleared");
+ late.naturalWidth=1;late.naturalHeight=1;late.pass();
+ assert.equal(await pending,false,"late completion cannot be promoted");
+ controller=new AbortController();controller.abort();
+ const count=images.length;
+ assert.equal(await decode(url,controller.signal),false);
+ assert.equal(images.length,count,"already cancelled request never starts an image");
+ // Both worker slots use the same bounded decoder and skip failed pixels.
+ assert.match(raw,/setTimeout\(stop,14000\)/);
+ assert.match(raw,/if\(!await decodeHudHudPortrait\(photo.imageUrl,request.signal\)\|\|\s*request.signal.aborted\|\|controller.signal.aborted\)continue/);
+ assert.match(raw,/finally\{clearTimeout\(timer\);controller.signal.removeEventListener/);
+ assert.match(raw,/Promise.all\(\[worker\(\),worker\(\)\]\)/);
+});
