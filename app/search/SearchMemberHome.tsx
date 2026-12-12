@@ -29,7 +29,7 @@ import {hudHudResolveSpokenFollowup,hudHudStripWaitFromRequest} from "../lib/hud
 import {hudHudExplanationPrompt,hudHudReleaseIntroForAnswer,hudHudCommitRecognizedQuestion} from "../lib/hudhud-explanation-voice-policy";
 import {homeReply,photoFailure} from "../lib/hudhud-home-reply";
 import {imageQueryFromHudHud} from "../lib/hudhud-presentation";
-import {useHomeEntryReady} from "./HomeIntroBoundary";
+import {useHomeEntryReady,useHomeEntryQuestion} from "./HomeIntroBoundary";
 import {HOME_ENTRY_WELCOME,listenForHomeEntryNarration} from "./hudhud-entry";
 import {useHudHudInPlaceReply} from "./useHudHudInPlaceReply";
 import {pausedSlideFollowup,answerInPlace,interruptSelectedShopNarration} from "../lib/hudhud-in-place-answer";
@@ -123,6 +123,7 @@ const nameOf=(member:Member|null)=>member?.display_name?.trim()||
 
 export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()=>Promise<void>;onOpenResults:(query:string)=>void}){
  const entryReady=useHomeEntryReady();
+ const entryQuestion=useHomeEntryQuestion();
  const router=useRouter();
  const [member,setMember]=useState<Member|null>(null);
  const [hudhudAuthority,setHudhudAuthority]=useState<{mode:string|null;isOwner:boolean}>({mode:null,isOwner:false});
@@ -762,6 +763,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   inPlace.reply({answer:answer||undefined,request:request||undefined});
   setSearch("");setManualDraft("");setLiveTranscript("");return true;
  };
+ const entryConsumed=useRef("");
+ useEffect(()=>{
+  if(!entryReady||!entryQuestion||!member?.id||entryConsumed.current===entryQuestion)return;
+  entryConsumed.current=entryQuestion;runQuestion(entryQuestion,"hudhud");
+ },[entryReady,entryQuestion,member?.id]);
  const runQuestion=(text:string,mode:"search"|"hudhud"|"chat",displayTopic="")=>{
   if(hudHudProfileSlideIntent(text)){
    inPlace.cancel();stopAudio();stopRecognition();
