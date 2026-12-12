@@ -1,5 +1,6 @@
 "use client";
 import HudHudShopHero from "./HudHudShopHero";
+import HudHudShopHome from "./HudHudShopHome";
 import type {HudHudShopVoice} from "../lib/hudhud-shop-presentation";
 import {useHudHudNasa} from "./useHudHudNasa";
 import {useHomeEntryLaunch} from "./HomeIntroBoundary";
@@ -989,7 +990,9 @@ export default function SearchHudHudCardStack({
   panes.camera.current?.cancelLowerTap();
   if(welcomeActive)stopWelcome?.();
  },[cinema.open,welcomeActive,completedPresentation?.at]);
- const shopping=Boolean(dual&&shopSubject&&!privateConversation&&!freeLimitReached&&!cinema.open);
+ const entryLaunch=useHomeEntryLaunch();
+ const entryShop=entryLaunch.topic==="shop"&&dual&&!shopSubject&&!privateConversation&&!freeLimitReached&&!cinema.open&&!hasReply&&!preparing&&!question.trim();
+ const shopping=Boolean(dual&&(shopSubject||entryShop)&&!privateConversation&&!freeLimitReached&&!cinema.open);
  const nasa=useHudHudNasa({
   host:panes.root,session:readerSession||presentationSession,owner:line,question:question||actionQuery,
   narration:scene?.narration||"",answered:hasReply&&!sourcePlayer,preparing,
@@ -998,7 +1001,6 @@ export default function SearchHudHudCardStack({
   playing:!!storyboard?.playing&&!playbackPaused,paused:playbackPaused,pause:onPause,
   welcome:welcomeActive,stopWelcome,player:sourcePlayer
  });
- const entryLaunch=useHomeEntryLaunch();
  const [entryKaabaStarting,setEntryKaabaStarting]=useState(false);
  const entryQuestion=question.trim().toLowerCase().startsWith("tell me about the kaaba");
  const entryPreview=entryLaunch.topic==="kaaba"&&dual&&!freeLimitReached&&!hasReply&&!nasa.open&&!shopping&&!cinema.open&&!errorMessage&&(entryKaabaStarting?(!question.trim()||entryQuestion):!preparing&&!question.trim());
@@ -1007,12 +1009,13 @@ export default function SearchHudHudCardStack({
   const topic=entryLaunch.topic;
   if(!topic){lastEntryLaunch.current=null;setEntryKaabaStarting(false);return}
   if(!dual||freeLimitReached)return;
+  if(topic==="shop"){if(shopSubject||hasReply||preparing||question.trim()||freeLimitReached)entryLaunch.clear();return}
   if(topic==="kaaba"){if(hasReply||errorMessage||freeLimitReached||(!entryKaabaStarting&&(preparing||question.trim()))||(entryKaabaStarting&&question.trim()&&!entryQuestion))entryLaunch.clear();return}
   if(lastEntryLaunch.current===topic)return;
   if(topic==="space"){if(!nasa.command("expand NASA map"))return;lastEntryLaunch.current=topic;entryLaunch.clear()}
-  else if(topic==="shop"&&onIdlePhotoQuery){lastEntryLaunch.current=topic;entryLaunch.clear();onIdlePhotoQuery("Shop for prayer mats")}
-  else if(topic!=="shop"){lastEntryLaunch.current=topic;entryLaunch.clear()}
- },[entryLaunch.topic,dual,freeLimitReached,hasReply,preparing,question,nasa.open,errorMessage,entryKaabaStarting,entryQuestion]);
+  else if(topic==="nature"){if(!onIdlePhotoQuery)return;lastEntryLaunch.current=topic;entryLaunch.clear();onIdlePhotoQuery("Show me photos of mountain landscapes and forests")}
+  else {lastEntryLaunch.current=topic;entryLaunch.clear()}
+ },[entryLaunch.topic,dual,freeLimitReached,hasReply,preparing,question,nasa.open,errorMessage,entryKaabaStarting,entryQuestion,shopSubject]);
  nasaOpen.current=nasa.open;
  useLayoutEffect(()=>{
   if(!nasa.open)return;
@@ -1945,7 +1948,7 @@ export default function SearchHudHudCardStack({
 
  const techOrbVisible=editorial&&!directionMode&&!requestedVerseKey&&!prophetVisual&&!quranAnalytics&&
   gamePhase==="off"&&(!privateConversation||!!heldColorCue)&&!quickPersonActive&&postStoryAdAt===null;
- const showOrb=dual&&!entryPreview&&(techOrbVisible||cinema.open);
+ const showOrb=dual&&!entryPreview&&!shopping&&(techOrbVisible||cinema.open);
  const [retainOrb,setRetainOrb]=useState(showOrb);
  useLayoutEffect(()=>{
   if(showOrb){setRetainOrb(true);return}
@@ -2022,7 +2025,7 @@ export default function SearchHudHudCardStack({
   settledHomePhoto?.line===line&&settledHomePhoto.frameKey===frameKey&&settledHomePhoto.src===imageUrl:
   !topicSearching.current&&line?.homeVisual!=="photo"));
  const pair=dual&&!freeLimitReached&&!privateConversation&&!requestedVerseKey&&!directionMode&&!quranAnalytics&&!prophetVisual&&!cinema.open?pinned:null;
- const interactiveMedia=!entryPreview&&!nasa.open&&(!!pair||dual&&!freeLimitReached&&!requestedVerseKey&&!directionMode&&!quranAnalytics&&
+ const interactiveMedia=!entryPreview&&!shopping&&!nasa.open&&(!!pair||dual&&!freeLimitReached&&!requestedVerseKey&&!directionMode&&!quranAnalytics&&
   !prophetVisual&&!privateConversation&&!resetFading&&!preparing&&!heldColorCue&&
   (cinema.open?!!cinema.player&&!cinema.closing:!suspended&&galleryPage===0&&
    (presentationVisible&&!!(storyboard||imageUrl||sourcePlayer)||(idleMotionActive||holdingIdle)&&!!(imageUrl||ambientImage&&idlePhoto))));
@@ -2076,7 +2079,7 @@ export default function SearchHudHudCardStack({
   return watchHomePhoto(root,JSON.parse(visibleSources),(scene,valid)=>setHudHudVisibleScene(owner,scene,line,valid));
  },[dragStorageKey,frameKey,line,visibleSources,galleryPage,heldColorCue,suspended,resetFading,gamePhase,
     showingMembership,directionMode,privateConversation,requestedVerseKey,prophetVisual,quranAnalytics]);
- return <div data-nasa={nasa.open?"true":undefined} data-nasa-expanded={nasa.expanded?"true":undefined} data-entry-kaaba={entryPreview?"true":undefined} data-pinned={pair?"true":undefined} data-idle-deck={idleDeck?"true":undefined} data-cinema={cinema.open?(cinema.closing?"closing":"open"):undefined} data-orb-mode={techOrbVisible&&!entryPreview&&!cinema.open&&!nasa.open?orb.mode:"free"} ref={panes.root} className={dual?"hhPanes":"hhPassThrough"}
+ return <div data-nasa={nasa.open?"true":undefined} data-nasa-expanded={nasa.expanded?"true":undefined} data-entry-kaaba={entryPreview?"true":undefined} data-pinned={pair?"true":undefined} data-idle-deck={idleDeck?"true":undefined} data-cinema={cinema.open?(cinema.closing?"closing":"open"):undefined} data-orb-mode={techOrbVisible&&!entryPreview&&!shopping&&!cinema.open&&!nasa.open?orb.mode:"free"} ref={panes.root} className={dual?"hhPanes":"hhPassThrough"}
    data-flight-session={readerSession} data-mic-live={listening?"true":"false"}
    data-ambient-phase={ambientPhase}
    data-act-first={voiceLabel&&!privateConversation&&!requestedVerseKey&&!prophetVisual?"true":undefined}
@@ -2084,7 +2087,7 @@ export default function SearchHudHudCardStack({
    data-prices={showPrices?(freeLimitReached?"return":"opening"):"hidden"}
    data-night={night} data-chart-full={quranAnalytics&&quranAnalyticsExpanded}
    style={{"--hh-extra":Math.max(0,commandHeight-COMMAND_HEIGHT_DEFAULT)+"px"} as CSSProperties}>
- {shopping&&<HudHudShopHero key={shopSubject} subject={shopSubject} onClose={()=>onReset?.()}
+ {entryShop?<HudHudShopHome onClose={entryLaunch.clear} speakerOn={speakerOn} onNarrate={onShopNarrate} onInteraction={onShopInteraction} userInputActive={Boolean(liveTranscript.trim())}/>:shopping&&<HudHudShopHero key={shopSubject} subject={shopSubject} onClose={()=>onReset?.()}
   speakerOn={speakerOn} onNarrate={onShopNarrate} onInteraction={onShopInteraction} userInputActive={Boolean(liveTranscript.trim())}/>}
  {nasa.layer}
  <div ref={node=>{drag.stageRef.current=node}} className="shcStableRoot" inert={(suspended&&!entryPreview)||shopping||undefined} data-fusion-zoom={zoomed?"true":"false"}

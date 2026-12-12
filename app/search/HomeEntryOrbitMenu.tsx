@@ -1,6 +1,6 @@
 "use client";
-import {useRef,type PointerEvent,type CSSProperties} from "react";
-import {ENTRY_TOPICS,entryTopicStep,entryOrbitPoint,type EntryTopic} from "../lib/hudhud-entry-launch";
+import {useRef,useState,type PointerEvent,type CSSProperties} from "react";
+import {ENTRY_TOPICS,ENTRY_ORBIT_STEP,entryTopicStep,entryOrbitPoint,entryOrbitDelta,entrySpinStep,type EntryTopic} from "../lib/hudhud-entry-launch";
 
 /** Consistent, recognizable vector icons. No external font or emoji glyph dependency. */
 export function EntryDestinationIcon({id}:{id:EntryTopic}){
@@ -28,36 +28,60 @@ export function EntryDestinationIcon({id}:{id:EntryTopic}){
   </>:id==="shop"?<>
    <path d="M5 7.5h14l1.8 12.8H3.2L5 7.5Z" fill="var(--orbit-icon-fill)"/>
    <path d="M8.5 9V6a3.5 3.5 0 1 1 7 0v3"/>
-  </>:<>
+  </>:id==="nature"?<>
+   <path d="M2 19 8.5 7l4.5 7 3.5-5 5.5 10H2Z" strokeWidth="1.7"/>
+   <path d="m6.2 11.2 2.3 1.6 2.2-1.6M15.5 5.7a2.2 2.2 0 1 0 4.4 0 2.2 2.2 0 0 0-4.4 0Z"/>
+  </>:id==="space"?<>
    <circle cx="12" cy="12" r="6.7" fill="var(--orbit-icon-fill)"/>
    <ellipse cx="12" cy="12" rx="11" ry="3.5" transform="rotate(-32 12 12)"/>
    <path d="M18.7 3.8v3.6M16.9 5.6h3.6"/>
-  </>}
+  </>:null}
  </svg>;
 }
 export default function HomeEntryOrbitMenu({selected,onSelect,captured=false}:{selected:EntryTopic;onSelect:(id:EntryTopic)=>void;captured?:boolean}){
  const active=Math.max(0,ENTRY_TOPICS.findIndex(x=>x.id===selected));
  const menu=useRef<HTMLDivElement>(null);
- const drag=useRef<{pointer:number;angle:number;remainder:number;index:number}|null>(null);
- const wheelAt=useRef(0);
- const angle=(e:PointerEvent<SVGSVGElement>)=>{
+ const drag=useRef<{pointer:number;angle:number;rotation:number;steps:number;start:number;x:number;y:number;moved:boolean}|null>(null);
+ const [motion,setMotion]=useState({offset:0,dragging:false});
+ const suppressClickUntil=useRef(0),wheelAt=useRef(0);
+ const angle=(e:PointerEvent<HTMLDivElement>)=>{
   const b=menu.current?.getBoundingClientRect();
   return b?Math.atan2(e.clientY-b.top-b.height/2,e.clientX-b.left-b.width/2)*180/Math.PI:0;
  };
- const stop=(e:PointerEvent<SVGSVGElement>)=>{if(drag.current?.pointer===e.pointerId)drag.current=null};
+ const start=(e:PointerEvent<HTMLDivElement>)=>{
+  if(e.button!==0||!e.isPrimary)return;
+  drag.current={pointer:e.pointerId,angle:angle(e),rotation:0,steps:0,start:active,x:e.clientX,y:e.clientY,moved:false};
+ };
+ const move=(e:PointerEvent<HTMLDivElement>)=>{
+  const d=drag.current;if(!d||d.pointer!==e.pointerId)return;
+  const a=angle(e);
+  d.rotation+=entryOrbitDelta(d.angle,a);d.angle=a;
+  if(!d.moved){
+   if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<7)return;
+   d.moved=true;
+   try{e.currentTarget.setPointerCapture(e.pointerId)}catch{}
+  }
+  if(e.cancelable)e.preventDefault();
+  const steps=entrySpinStep(d.start,d.steps,d.rotation);
+  if(steps!==d.steps){d.steps=steps;onSelect(ENTRY_TOPICS[entryTopicStep(d.start,-steps)].id)}
+  setMotion({offset:d.rotation-d.steps*ENTRY_ORBIT_STEP,dragging:true});
+ };
+ const stop=(e:PointerEvent<HTMLDivElement>)=>{
+  const d=drag.current;if(!d||d.pointer!==e.pointerId)return;
+  drag.current=null;
+  if(d.moved)suppressClickUntil.current=performance.now()+450;
+  setMotion({offset:0,dragging:false});
+ };
  return <div ref={menu} className="hhEntryOrbitMenu" aria-label="Rotate to choose an entrance destination"
-  data-soft-lock={selected!=="kaaba"} onWheel={e=>{
+  data-soft-lock={selected!=="kaaba"} data-spinning={motion.dragging}
+  onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}
+  onClickCapture={e=>{if(performance.now()<suppressClickUntil.current){e.preventDefault();e.stopPropagation()}}}
+  onWheel={e=>{
    if(Math.abs(e.deltaY)+Math.abs(e.deltaX)<12||performance.now()-wheelAt.current<160)return;
    wheelAt.current=performance.now();onSelect(ENTRY_TOPICS[entryTopicStep(active,(e.deltaX||e.deltaY)>0?1:-1)].id);
   }}>
-  <svg className="hhEntryOrbitGesture" viewBox="0 0 400 400" aria-hidden="true"
-   onPointerDown={e=>{if(e.button!==0)return;e.currentTarget.setPointerCapture(e.pointerId);drag.current={pointer:e.pointerId,angle:angle(e),remainder:0,index:active}}}
-   onPointerMove={e=>{const d=drag.current;if(!d||d.pointer!==e.pointerId)return;const a=angle(e);
-    d.remainder+=((a-d.angle+540)%360)-180;d.angle=a;
-    if(Math.abs(d.remainder)>=32){const step=d.remainder>0?1:-1;d.remainder-=step*32;d.index=entryTopicStep(d.index,step);onSelect(ENTRY_TOPICS[d.index].id)}
-   }}
-   onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>
-   <circle cx="200" cy="200" r="178" fill="none" stroke="transparent" strokeWidth="38"/>
+  <svg className="hhEntryOrbitGesture" viewBox="0 0 400 400" aria-hidden="true">
+   <circle cx="200" cy="200" r="163" fill="none" stroke="transparent" strokeWidth="100"/>
   </svg>
   {selected!=="kaaba"&&<svg key={selected} className="hhEntryFeatureLink" viewBox="0 0 400 400" aria-hidden="true" focusable="false">
    <path d="M200 64 V158" fill="none" stroke="currentColor" strokeWidth="1.2" strokeDasharray="2 5" strokeLinecap="round"/>
@@ -65,7 +89,7 @@ export default function HomeEntryOrbitMenu({selected,onSelect,captured=false}:{s
   </svg>}
   <div className="hhEntryOrbitItems" role="group" aria-label="Entrance destinations">
    {ENTRY_TOPICS.map((item,index)=>{
-    const pos=entryOrbitPoint(index,active,selected);
+    const pos=entryOrbitPoint(index,active,selected,motion.offset);
     return <button type="button" key={item.id} data-topic={item.id} data-selected={selected===item.id} data-captured={item.id==="kaaba"&&captured}
      aria-pressed={selected===item.id} aria-label={"Select "+item.label} title={item.label}
      style={{"--orbit-x":pos.x+"%","--orbit-y":pos.y+"%"} as CSSProperties}
