@@ -59,3 +59,25 @@
 .hhEntryOverlay[data-night=true]{--gate-bg:#111523;--gate-edge:#232940;--gate-ink:#f3f1ff;--gate-muted:#d0caef;--gate-ring:#8580d1;--gate-halo:#a69cff;--gate-disc:#252a45;--gate-center:#191e33;color:#f3f1ff}
 @media(orientation:landscape) and (max-height:580px){.hhEntryBody{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr) minmax(0,1fr);width:min(100%,940px);gap:24px}.hhEntryGo{width:min(76cqh,280px,70vw)}.hhEntryType strong{font-size:clamp(15px,7.5cqh,25px)}}
 @media(prefers-reduced-motion:reduce){.hhEntryOverlay *,.hhEntryOverlay *::after{animation:none!important;transition:none!important;will-change:auto!important}}
+
+/* Living iris foundation: organic, phase-offset light paths, no bitmap generation. */
+.hhEntryWaveField{position:absolute;inset:-14%;width:128%;height:128%;overflow:visible;pointer-events:none;z-index:-1;filter:drop-shadow(0 0 5px #8a7cf44c)}
+.hhEntryWaveField path{transform-origin:140px 140px;animation:hhEntryWaveFlow 5.4s ease-in-out infinite alternate}
+@keyframes hhEntryWaveFlow{0%{transform:rotate(-5deg) scale(1,.985);opacity:.46}50%{transform:rotate(3deg) scale(.99,1.012);opacity:.9}100%{transform:rotate(8deg) scale(1.018,.99);opacity:.58}}
+.hhEntryRingOuter,.hhEntryRingMiddle,.hhEntryRingInner{border-color:transparent;background:none;box-shadow:none}
+.hhEntryIris{background:radial-gradient(ellipse at 42% 18%,#a5a3ed50,transparent 52%),repeating-conic-gradient(from 15deg,#7a78bc0b 0deg,#8d9bdf1f 41deg,#a7afea06 60deg)}
+.hhEntryGo{box-shadow:0 0 25px #b4a9f328,0 18px 50px #5b55ad2a,inset 0 1px 0 #ffffffb0,inset 0 0 32px #8d82e630}
+.hhEntryPhoto .hhEntryPreviousPhoto{opacity:1;transition:none}
+.hhEntryPhoto figcaption{justify-content:space-between;align-items:center;gap:8px}
+.hhEntryPhoto figcaption>span{font-size:12px;font-weight:580;text-shadow:0 1px 5px #14152e}
+.hhEntryUtilities{position:absolute;inset:auto 0 0;display:flex;align-items:center;justify-content:center;gap:10px;z-index:2}
+.hhEntryUtilities button{border:0;background:transparent;color:var(--gate-muted);font:inherit;font-size:11px;min-height:44px;padding:0 8px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.hhEntryUtilities button:focus-visible{outline:2px solid #7763db;outline-offset:1px;border-radius:10px}
+.hhEntryUtilities .hhEntrySpeaker{width:44px;display:grid;place-items:center;padding:0}
+.hhEntrySpeaker svg{width:19px;height:19px}
+.hhEntrySpeaker[aria-pressed=true]{color:#7463db}
+.hhEntryAccount{display:flex;align-items:center;gap:2px}
+.hhEntryLockZone{padding-bottom:35px;box-sizing:border-box}
+.hhEntryGo{width:min(74vw,300px,76cqh)}
+.hhEntryOverlay[data-state=exiting] .hhEntryUtilities{opacity:0;transition:opacity .2s}
+@media(prefers-reduced-motion:reduce){.hhEntryWaveField path{animation:none!important}}
