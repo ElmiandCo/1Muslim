@@ -7,7 +7,7 @@ import {correctionOptions} from "../../../lib/hudhud-visual-learning";
 import {claimSearchQuota} from "../../../../lib/server/search-api-quota";
 import {cachedSearchImages,searchImages,type ImageSearchResult} from "../../../../lib/server/one-muslim-image-search";
 import {candidateId,provenance,rankedVisuals,verifyPixels,type VisualUsage} from "../../../../lib/server/hudhud-visual-feedback";
-import {bestRated,concepts,contextKey,matchesContext,visualVersion,searchTerm} from "../../../lib/hudhud-visual-training";
+import {bestRated,concepts,contextKey,matchesContext,visualVersion,searchTerm,visualRecoveryTerm} from "../../../lib/hudhud-visual-training";
 import {hudHudFamilyPhotoMetadataAllowed} from "../../../lib/hudhud-family-visual-safety";
 import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "../../../lib/hudhud-public-scene-topics";
 export const runtime="nodejs";
@@ -63,7 +63,7 @@ export async function POST(req:NextRequest){
   if(!uuid(round)||!["home","visual","act"].includes(mode)||!concepts.includes(target))return invalid();
   if(op==="find"){
    const query=HUDHUD_PUBLIC_PHOTO_TOPICS.find(t=>t.spoken.test(target))?.query;
-   const term=b.expanded===true&&query?query:searchTerm(target);
+   const term=b.expanded===true?visualRecoveryTerm(target,query):searchTerm(target);
    const usage:VisualUsage={lookups:0,checks:0,tokens:0,estimate:0,incomplete:false};
    const cached=cachedSearchImages(term);
    if(!cached){
@@ -75,8 +75,9 @@ export async function POST(req:NextRequest){
    const held=mode==="visual"&&b.drill===true&&parseInt(sign(round).slice(0,4),16)%5===0;
    const result=await rankedVisuals(base,target);
    const seen=new Set<string>();
+   let rightsExcluded=0;
    const eligible=result.results.filter(p=>{
-    if(!p.license&&!/^(Pexels|Unsplash)\b/i.test(p.source))return false;
+    if(!p.license&&!/^(Pexels|Unsplash)\b/i.test(p.source)){rightsExcluded++;return false;}
     if(!hudHudFamilyPhotoMetadataAllowed(p)||!matchesContext(p.title,target)||seen.has(candidateId(p)))return false;
     seen.add(candidateId(p));return true;
    });
@@ -89,7 +90,7 @@ export async function POST(req:NextRequest){
    const verified=rejectOnly?group.map(()=>true):await Promise.all(group.map(p=>verifyPixels(p,target,usage)));
    const photos=group.flatMap((p,i)=>verified[i]?[{...p,candidate:candidateId(p),ticket:stamp(id,round,p,target,held,mode,rejectOnly,result.visualRevision||"baseline")}]:[]);
    return respond({photos,held,more:offset===0&&eligible.length>4,usage,path:cached?"cache":"cold",
-    revision:result.visualRevision||"baseline"});
+    revision:result.visualRevision||"baseline",diagnostics:{returned:result.results.length,eligible:eligible.length,rightsExcluded,checked:group.length,verified:photos.length,incomplete:usage.incomplete,source:base.diagnostics||null}});
   }
   if(!uuid(b.id))return invalid();
   if(op==="skip"){

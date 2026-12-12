@@ -84,6 +84,9 @@ export function matchesContext(title:string,raw:string,today=Date.now()){
  const species=animals.find(([id])=>id===c.entity);
  if(species&&(!species[1].test(caption)||animals.some(([id,r])=>id!==c.entity&&r.test(caption))))return false;
  if(c.model&&constraints(title).model!==c.model)return false;
+ // Exact product photos must show the device, not packaging, accessories or speculative renders.
+ if(c.model&&/\b(?:box|packaging|case|cover|screen protector|concept|mockup|rumor|prototype|leak|replica)\b/.test(caption)&&
+  !/\b(?:box|packaging|case|cover|screen protector|concept|mockup|rumor|prototype|leak|replica)\b/.test(words(raw)))return false;
  if(c.entity==="current Apple product"&&c.year&&!/\b(iphone|ipad|macbook|imac|airpods|apple watch)\b/.test(caption))return false;
  if(c.current&&(today>Date.parse(productReference.expires)||constraints(title).model!==words(productReference.model)||
    /\b(vintage|retro|classic|macintosh|concept|mockup|rumor|case|cover|prototype|leak|replica)\b/.test(caption)))return false;
@@ -115,6 +118,13 @@ export function searchTerm(query:string){
  const c=constraints(query);
  if(!c.current||c.model||c.year||Date.now()>Date.parse(productReference.expires))return query;
  return [c.color,productReference.model].filter(Boolean).join(" ");
+}
+/** A distinct recovery query; preserve the exact model, color and year. */
+export function visualRecoveryTerm(raw:string,preferred?:string){
+ const base=searchTerm(raw),c=constraints(base);
+ if(c.model)return [c.color,c.year,c.model,"device photograph"].filter(Boolean).join(" ");
+ if(preferred&&words(preferred)!==words(base))return preferred;
+ return base+" photograph";
 }
 export function publicTarget(raw:string,interim=false){
  if(interim&&restrictedInterim(raw))return "";

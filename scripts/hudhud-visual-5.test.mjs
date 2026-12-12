@@ -36,7 +36,7 @@ test("sentence offsets lock the exact species, product variant, color and year",
   ["squirrel","Red squirrel",true],["squirrel","Pelican in flight",false],
   ["squirrel","squirrel monkey",false],["black dog","white Labrador dog",false],
   ["new Apple products","Vintage Apple Macintosh",false],["new Apple products","NEW APPLE PRODUCT",false],
-  ["latest Apple iPhone","iPhone 18 Pro",true],["iPhone 18 Pro","iPhone 18 Pro Max",false],
+  ["latest Apple iPhone","iPhone 18 Pro",true],["iPhone 18 Pro","iPhone 18 Pro Max",false],["iPhone 18 Pro","iPhone 18 Pro box",false],["iPhone 18 Pro","Black iPhone 18 Pro rear",true],
   ["2025 iPhone 17","2024 iPhone 17",false],["blue car","red car",false]
  ])assert.equal(visual.matchesContext(title,target,Date.parse("2026-12-09")),ok,target+" / "+title);
  assert.equal(visual.matchesContext("iPhone 18 Pro","new Apple products",Date.parse("2027-03-10")),false);
