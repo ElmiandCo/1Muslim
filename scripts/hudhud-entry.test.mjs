@@ -146,3 +146,16 @@ test("overlay preserves one mounted Home, existing voice, source loading and one
  assert.match(shop,/const hear=\(gesture=false\)=>\{onInteraction\?\.\(\);voice.hear\(gesture\)\}/);
  assert.match(voice,/const cancel=useCallback\(\(\)=>\{\s*stop\(\);setState/);
 });
+
+test("2026 iris gate preserves its single enter action and reduced-motion path",()=>{
+ const css=read("app/search/hudhud-entry.css");
+ const entry=read("app/search/HomeIntroBoundary.tsx");
+ assert.match(css,/hhEntryOuterIdle 24s linear infinite/);
+ assert.match(css,/hhEntryMiddleIdle 38s linear infinite/);
+ assert.match(css,/hhEntryOrbFloat 5s ease-in-out infinite/);
+ assert.match(css,/hhEntryOrbRelease/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)[\s\S]*?animation:none!important/);
+ assert.match(entry,/aria-label="Enter Home"/);
+ assert.match(entry,/reduced\?0:HOME_ENTRY_EXIT_MS/);
+ assert.equal(HOME_ENTRY_EXIT_MS,1250);
+});
