@@ -24,7 +24,7 @@ test("public visits have fixed canonical URLs and never contain a user-provided 
  for(const query of ["?q=private","?code=secret","?kids=1"]){
   assert.equal(publicAnalyticsPage("/search",query),null);
  }
- assert.equal(publicAnalyticsPage("/","#private"),null);
+ assert.equal(publicAnalyticsPage("/","","#private"),null);
 });
 
 test("ad storage and personalized advertising remain denied even after adult analytics opt-in",()=>{
