@@ -73,7 +73,7 @@ export function useHudHudSinglePhotoDirector({
    }
    return;
   }
-  const safe=contenders.filter(x=>Boolean(x.photo.src));
+  const safe=contenders.filter(x=>Boolean(x.photo.src)&&!blocked.includes(x.photo.src));
   st.candidates=safe;
   // A change of spoken subject replaces stale waiting image candidates.
   if(st.scene!==sceneKey){
@@ -96,11 +96,21 @@ export function useHudHudSinglePhotoDirector({
    // an arrived image batch MUST NOT interrupt the first selected frame.
    clear();st.current=null;st.shownAt=0;setDisplayed(null);
   }
+  // Eligibility can change without a sceneKey change (late source batches,
+  // correction or a newly resolved exact subject). A hidden stale current
+  // frame must not prevent an immediate replacement, even while paused.
+  if(st.current&&!safe.some(item=>item.photo.src===st.current?.src)){
+   clear();st.current=null;st.shownAt=0;setDisplayed(null);
+  }
   st.queue=safe.filter(x=>x.photo.src!==st.current?.src&&
    !st.recent.includes(x.photo.src))
    .sort((a,b)=>a.order-b.order).slice(0,HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX);
   if(!st.current){
-   const opening=hudHudChooseThreeQueuedPhotos(st.queue,null,spokenContext);
+   // Prefer unseen images. If all currently eligible images were seen,
+   // restore a verified candidate instead of leaving Back/Next or a late
+   // source update blank. This exception never affects timed rotation.
+   const opening=hudHudChooseThreeQueuedPhotos(st.queue,null,spokenContext)||
+    hudHudChooseThreeQueuedPhotos(safe,null,spokenContext);
    if(opening){
     st.current=opening.photo;st.shownAt=Date.now();setDisplayed(opening.photo);
     if(!st.recent.includes(opening.photo.src))st.recent.push(opening.photo.src);

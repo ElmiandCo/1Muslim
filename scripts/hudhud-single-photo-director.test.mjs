@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {stripTypeScriptTypes} from "node:module";
+import {hudHudNamedBirdCaption} from "../app/lib/hudhud-public-scene-topics.ts";
 import {
  HUDHUD_SINGLE_DIRECTOR_FADE_MS,HUDHUD_SINGLE_DIRECTOR_HOLD_MS,
  HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX,hudHudChooseThreeQueuedPhotos,
@@ -121,4 +123,57 @@ test("owner screenshot: correct blue jay is never replaced by a pelican in the s
  const hook=read("app/lib/use-hudhud-single-photo-director.ts");
  assert.match(hook,/hudHudNamedBirdCaption\(contextRef\.current\)/);
  assert.match(hook,/namedBird\.test\(st\.current\.title\|\|""\)\)return/);
+});
+
+
+// Execute the actual paused director hook against a deterministic hook/effect
+// harness, without network, real timers or a browser. UI integration still
+// runs in the existing build and browser suites.
+
+function exerciseDirectorHook(loadHook,choose,namedBird,hold,max){
+ const cases=[];
+ function makeRunner(){
+  const slots=[],effects=[];let cursor=0;
+  const useState=initial=>{const i=cursor++;if(!(i in slots))slots[i]=initial;
+   return [slots[i],value=>{slots[i]=typeof value==="function"?value(slots[i]):value}];};
+  const useRef=initial=>{const i=cursor++;if(!(i in slots))slots[i]={current:initial};return slots[i];};
+  const useEffect=(callback,deps)=>{const i=cursor++;const prior=slots[i];
+   if(!prior||deps.some((x,j)=>!Object.is(x,prior.deps[j]))||deps.length!==prior.deps.length){
+    effects.push(()=>{prior?.cleanup?.();slots[i]={deps,cleanup:callback()};});
+   }};
+  const use=loadHook(useState,useRef,useEffect,choose,namedBird,hold,max);
+  return props=>{cursor=0;const before=use(props);while(effects.length)effects.shift()();
+   cursor=0;const after=use(props);while(effects.length)effects.shift()();return {before,after};};
+ }
+ const src=s=>"https://images.example.org/"+s+".jpg";
+ const item=(s,title=s)=>({photo:{src:src(s),title,source:"Verified source"},lane:"scene",order:0});
+ const a=item("cat","Cat"),b=item("dog","Dog"),c=item("cat2","Cat sleeping"),blue=item("jay","Blue jay"),pelican=item("pelican","Pelican");
+ const base={presentationKey:"one",sceneKey:"a",spokenContext:"Cat",playing:false,pinned:null,blocked:[]};
+ const check=(name,actual,expected)=>cases.push({name,actual:actual?.src??null,expected:expected?.photo.src??null});
+ let render=makeRunner();
+ check("initial",render({...base,contenders:[a]}).after,a);
+ check("next scene",render({...base,sceneKey:"b",spokenContext:"Dog",contenders:[b]}).after,b);
+ check("back to seen scene",render({...base,contenders:[a]}).after,a);
+ render=makeRunner();render({...base,contenders:[a]});
+ check("same scene stale frame hidden immediately",render({...base,contenders:[c]}).before,null);
+ check("same scene replacement while paused",render({...base,contenders:[c]}).after,c);
+ check("empty eligible list",render({...base,contenders:[]}).after,null);
+ check("late seen source returns",render({...base,contenders:[c]}).after,c);
+ check("blocked only",render({...base,contenders:[c],blocked:[c.photo.src]}).after,null);
+ check("blocked candidate cannot reopen",render({...base,contenders:[c],blocked:[c.photo.src]}).after,null);
+ render=makeRunner();render({...base,contenders:[a]});
+ const newTurn=render({...base,presentationKey:"two",spokenContext:"Dog",contenders:[b]});
+ check("new turn hides old before effects",newTurn.before,null);check("new turn selects new",newTurn.after,b);
+ render=makeRunner();render({...base,spokenContext:"Blue jay",contenders:[blue]});
+ check("named bird mismatch",render({...base,spokenContext:"Blue jay",contenders:[pelican]}).after,null);
+ check("named bird recovers",render({...base,spokenContext:"Blue jay",contenders:[pelican,blue]}).after,blue);
+ return cases;
+}
+
+test("recover eligible photos after revisiting, correction, slow batches and pause without replaying blocked images",()=>{
+ const raw=read("app/lib/use-hudhud-single-photo-director.ts");
+ const js=stripTypeScriptTypes(raw,{mode:"strip"}).replace(/^import[\\s\\S]*?;\\s*/gm,"").replace("export function useHudHudSinglePhotoDirector","function useHudHudSinglePhotoDirector");
+ const loadHook=new Function("useState","useRef","useEffect","hudHudChooseThreeQueuedPhotos","hudHudNamedBirdCaption","HUDHUD_SINGLE_DIRECTOR_HOLD_MS","HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX",js+"\nreturn useHudHudSinglePhotoDirector;");
+ for(const c of exerciseDirectorHook(loadHook,hudHudChooseThreeQueuedPhotos,hudHudNamedBirdCaption,HUDHUD_SINGLE_DIRECTOR_HOLD_MS,HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX))
+  assert.equal(c.actual,c.expected,c.name);
 });
