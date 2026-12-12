@@ -32,10 +32,16 @@ html[data-one-chrome="night"] .hhInlineComposerHeader button,.smhNight .hhInline
 @media(min-width:768px) and (hover:hover) and (pointer:fine){
  .hhPanes:has(.hhInlineComposer){--split:50%!important}
  .hhPanes:has(.hhInlineComposer)>.shcRestoredCommandDock{cursor:auto}
- .hhPanes:has(.hhInlineComposer) .hhInlineComposer,.hhPanes:has(.hhInlineComposer) .hhInlineComposer *{pointer-events:auto!important}
  .hhPanes:has(.hhInlineComposer)>.hhCaptionSky{visibility:hidden!important}
  .hhPanes:has(.hhInlineComposer) .shcVoiceFloat[data-inline-compose=true]{min-height:0!important}
  .hhPanes:has(.hhInlineComposer) .hhInlineComposer{min-height:0;overflow:auto}
  .hhPanes:has(.hhInlineComposer) .hhInlineComposer textarea{min-height:60px}
  .hhPanes:has(.hhInlineComposer)>.hhMicGuide{visibility:hidden}
+}
+
+@layer homePanes {
+ @media(min-width:768px) and (hover:hover) and (pointer:fine){
+  .hhPanes[data-focus-pane=top]:has(.hhInlineComposer)>.shcRestoredCommandDock .hhInlineComposer,
+  .hhPanes[data-focus-pane=top]:has(.hhInlineComposer)>.shcRestoredCommandDock .hhInlineComposer *{pointer-events:auto!important}
+ }
 }
