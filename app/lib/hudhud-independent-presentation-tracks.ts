@@ -20,7 +20,7 @@ export function hudHudIndependentVisualTrack(entries:readonly HudHudTrackMedia[]
  const result:HudHudTrackEntry[]=[],seen=new Set<string>();
  for(const media of entries){
   if(media.kind!=="image"&&media.kind!=="video")continue;
-  if(media.sceneIndex<0||media.sceneIndex>=scenes.length||!media.title.trim())continue;
+  if(!Number.isInteger(media.sceneIndex)||media.sceneIndex<0||media.sceneIndex>=scenes.length||!media.title.trim())continue;
   if(media.kind==="image"&&!safeHttps(media.src))continue;
   const id=media.kind==="image"?"photo:"+hudHudPhotoAssetKey(media.src!):"video:"+media.sceneIndex+":"+media.title;
   if(seen.has(id))continue;

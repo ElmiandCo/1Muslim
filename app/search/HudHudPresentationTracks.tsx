@@ -84,7 +84,7 @@ export function HudHudNarrationTrack({answer,scenes,sceneIndex,activeChar,onPlay
     const boundary=current?Math.max(section.spokenStart-section.start,Math.min(section.spokenEnd-section.start,section.spokenStart-section.start+Math.max(0,activeChar))):0;
     return <div key={section.start+":"+section.sceneIndex} className="hhNarrationSection" ref={current?active:undefined}
      data-current={current?"true":"false"}>
-     {sections.length>1&&<div className="hhNarrationSectionLabel"><span>{i+1}</span>
+     {(sections.length>1||section.sceneIndex>=0&&onPlay)&&<div className="hhNarrationSectionLabel"><span>{sections.length>1?i+1:"Read from start"}</span>
       {section.sceneIndex>=0&&onPlay&&<button type="button" aria-label={"Play explanation section "+(i+1)}
        onClick={()=>{onReview?.();setFollowing(true);onPlay(section.sceneIndex)}}>▶</button>}</div>}
      <div className="hhNarrationText" dir="auto">{current?<><mark>{plain(section.text.slice(0,boundary))}</mark><span ref={marker} className="hhNarrationMarker" aria-hidden="true"/>{plain(section.text.slice(boundary))}</>:plain(section.text)}</div>

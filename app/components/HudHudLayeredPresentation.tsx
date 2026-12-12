@@ -625,7 +625,7 @@ export default function HudHudLayeredPresentation({
  const videoBeat=firstTopicalBeat>=0?firstTopicalBeat:firstSpokenBeat>=0?firstSpokenBeat:0;
  // Even explicit videos belong to ONE relevant scene, not every slide.
  // The user can still request or reopen the verified source manually.
- const videoMode=hasVideo&&(showVideo||chosen===videoBeat&&
+ const videoMode=hasVideo&&(showVideo||!pinnedPhoto&&chosen===videoBeat&&
   (mediaPlan.videoRequested||Boolean(mediaPlan.videoSubject)));
  // A verified Short is already a short source. A full episode only gets
  // bounded seconds when editorial source metadata or an actual caption match
@@ -917,9 +917,10 @@ export default function HudHudLayeredPresentation({
  const explicitTextOnly=/\b(?:no images?|no photos?|without (?:images?|photos?|pictures?)|text[- ]only|just text|don't show (?:images?|photos?))\b/i.test(question);
  const alwaysVisualStage=mediaKind==="none"&&!explicitTextOnly&&Boolean(line.content.trim());
  const independentTrack=Boolean(staticHomeMedia&&homeOwnsBeat&&!privateConversation&&!explicitTextOnly&&!prophetSubject&&!verseData&&!line.profileAvatar&&!qibla&&!map&&!suspended&&!gridOpen&&!videoMenuOpen&&!videoPlaying&&!videoCinema&&!mediaExpanded&&!showMediaInfo&&independentEntries.length);
- const manualCard=independentTrack&&chosenVisual&&["text","app","result"].includes(chosenVisual.kind)&&chosenVisual.sceneIndex===liveIndex?chosenVisual:null;
+ const manualCard=independentTrack&&chosenVisual&&["text","app","result"].includes(chosenVisual.kind)&&chosenVisual.sceneIndex===chosen?chosenVisual:null;
+ const shownPhotoSrc=photo&&(portraitMode||loadedPhotoSrc===photo.src)?photo.src:previousPicture?.src;
  const actualVisual=manualCard?.id||(mediaKind==="video"?independentEntries.find(entry=>entry.kind==="video"&&entry.sceneIndex===chosen)?.id:
-  mediaKind==="photo"&&photo?.src&&hasLoadedPicture?independentEntries.find(entry=>entry.kind==="photo"&&entry.src&&hudHudPhotoAssetKey(entry.src)===hudHudPhotoAssetKey(photo.src))?.id:undefined)||null;
+  mediaKind==="photo"&&shownPhotoSrc?independentEntries.find(entry=>entry.kind==="photo"&&entry.src&&hudHudPhotoAssetKey(entry.src)===hudHudPhotoAssetKey(shownPhotoSrc))?.id:undefined)||null;
  const currentVisualId=actualVisual;
  // Prefer genuine public moving footage for the CURRENT named spoken beat,
  // never a different scene, Qur'an citation, user-pinned photo or DeepWatch.
@@ -1286,7 +1287,13 @@ export default function HudHudLayeredPresentation({
   </article>}
   <HudHudVisualTrack entries={independentEntries} activeId={currentVisualId}
    onSelect={chooseVisual} onError={imageLoadFailed}
-   onPlay={onPlayFrom?entry=>{setVisualSelection(null);setBrowsing(false);setPinnedPhoto(null);onPlayFrom(entry.sceneIndex,true)}:undefined}
+   onPlay={onPlayFrom?entry=>{
+    if(entry.kind==="photo"&&entry.src){setViewIndex(entry.sceneIndex);setBrowsing(true);
+     const full=mediaPhotos.find(item=>item.imageUrl===entry.src||item.thumbnailUrl===entry.src);
+     setPinnedPhoto(full?{...full,src:entry.src}:{src:entry.src,title:entry.title,source:entry.source});
+    }else{setVisualSelection(null);setBrowsing(false);setPinnedPhoto(null)}
+    onPlayFrom(entry.sceneIndex,true)
+   }:undefined}
    onAuto={()=>{setVisualSelection(null);setPinnedPhoto(null);setBrowsing(false);setShowVideo(false);setVideoMenuOpen(false)}}/>
   </>}
   {staticHomeMedia&&movieTransport}
