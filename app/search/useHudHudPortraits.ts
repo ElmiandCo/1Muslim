@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect,useLayoutEffect,useMemo,useState} from "react";
+import {useEffect,useMemo,useState} from "react";
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
 import type {HudHudStoryScene} from "../lib/hudhud-storyboard";
 import {personTimeline,spokenPerson,type PersonCue} from "../lib/hudhud-person-timeline";
@@ -56,6 +56,26 @@ export function decodeHudHudPortrait(url:string,signal:AbortSignal):Promise<bool
 const identity=(cue:PersonCue)=>cue.role+":"+cue.name;
 const noCue={active:false,photo:null};
 
+// Select by the spoken timeline, not the last portrait that happened to paint.
+// A missing new person's portrait must not inherit an earlier person's face.
+export function selectHudHudPortraitFrame(cues:readonly PersonCue[],scenes:readonly {narration:string}[],
+ scene:number,offset:number,items:ReadonlyMap<string,HudHudImage>|undefined){
+ if(!cues.length)return noCue;
+ const sameScene=cues.some(c=>c.scene===scene);
+ let cue=spokenPerson(cues,scene,offset);
+ if(!sameScene){
+  const prior=cues.filter(c=>c.scene<scene).at(-1);
+  // Carry only a continuous pronoun-led passage after the prior named cue.
+  // A rewind or a non-person slide cannot resurrect a future/stale portrait.
+  const continuation=prior&&scene<scenes.length&&scenes.slice(prior.scene+1,scene+1).every(part=>
+   /^(?:he|she|his|her|they|their|during (?:his|her))\b/i.test(part.narration.trim()));
+  if(!continuation)return noCue;
+  cue=prior;
+ }
+ return {active:true,photo:cue?items?.get(identity(cue))??null:null};
+}
+
+
 // The scene clock, never completion order, selects the visible portrait.
 // Store only decoded candidates. A late prior subject may be useful on
 // rewind, but cannot displace the current frame.
@@ -64,13 +84,7 @@ export function useHudHudPortraits(enabled:boolean,session:string,question:strin
  const cues=useMemo(()=>enabled?personTimeline(question,scenes):[],[enabled,question,scenes]);
  const turn=useMemo(()=>({session,cues}),[session,cues]);
  const [ready,setReady]=useState<{turn:typeof turn;items:Map<string,HudHudImage>}>();
- const [held,setHeld]=useState<{turn:typeof turn;photo:HudHudImage}>();
- const cue=spokenPerson(cues,scene,offset);
- const subject=cue?identity(cue):"";
- const candidate=ready?.turn===turn?ready.items.get(subject):undefined;
- useLayoutEffect(()=>{
-  if(candidate)setHeld({turn,photo:candidate});
- },[candidate,turn]);
+
  useEffect(()=>{
   if(!turn.cues.length)return;
   const controller=new AbortController();
@@ -96,9 +110,5 @@ export function useHudHudPortraits(enabled:boolean,session:string,question:strin
   void Promise.all([worker(),worker()]);
   return ()=>controller.abort();
  },[turn]);
- if(!cues.length)return noCue;
- const sameScene=cues.some(c=>c.scene===scene);
- const continuation=held?.turn===turn&&/^(?:he|she|his|her|they|their|during (?:his|her))\b/i.test(scenes[scene]?.narration.trim()||"");
- if(!sameScene&&!continuation)return noCue;
- return {active:true,photo:candidate??(held?.turn===turn?held.photo:null)};
+ return selectHudHudPortraitFrame(cues,scenes,scene,offset,ready?.turn===turn?ready.items:undefined);
 }
