@@ -105,7 +105,7 @@ test("paused slide followups carry only the current source and narration, new su
  assert.equal(pausedSlideFollowup("Find me a car instead",true,"Cats communicate.",scene),null);
 });
 
-test("overlay preserves one mounted Home, existing voice, source loading and one primary action",()=>{
+test("overlay preserves one mounted Home, existing voice, source loading, primary unlock and independent account/audio controls",()=>{
  const page=read("app/search/page.tsx"),overlay=read("app/search/HomeIntroBoundary.tsx");
  assert.equal((page.match(/<HomeIntroBoundary/g)||[]).length,2);
  assert.match(page,/onSignUp=\{\(\)=>openAuth\("signup"\)\}/);
@@ -115,12 +115,12 @@ test("overlay preserves one mounted Home, existing voice, source loading and one
  assert.match(overlay,/inert=\{open\|\|undefined\}/);
  assert.match(overlay,/watchHomeEntryPhoto\(img,setPhotoReady\)/);
  assert.match(overlay,/href=\{selected.pageUrl\}/);
- assert.equal((overlay.match(/<button\b/g)||[]).length,1);
+ assert.match(overlay,/className="hhEntrySpeaker"/);assert.match(overlay,/onSignOut\?<[a-z]+/);assert.match(overlay,/hhEntryWaveField/);
  assert.match(overlay,/aria-label="Enter Home"/);
  assert.match(overlay,/hhEntryRingOuter/);assert.match(overlay,/hhEntryIris/);
  assert.match(overlay,/navigator.vibrate\?\.\(12\)/);
  assert.match(overlay,/reduced\?0:HOME_ENTRY_EXIT_MS/);
- assert.doesNotMatch(overlay,/hhEntryPay|hhEntrySound|hhEntryVerse|chapter=94/);
+ assert.doesNotMatch(overlay,/hhEntryPay|hhEntryVerse|chapter=94/);
  const lockCss=read("app/search/hudhud-entry.css");
  assert.match(lockCss,/hhEntryUnlock 1\.25s/);
  assert.match(lockCss,/hhEntrySplitLeft \.82s/);
