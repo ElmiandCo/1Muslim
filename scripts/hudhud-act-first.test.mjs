@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {
  ACT_FADE_MS,STABLE_MS,actAcknowledgment,actTopic,actSearchTopic,arrivalScript,arrivalVisit,arrivalWord,
- canCarryPhoto,currentActResult
+ canCarryPhoto,canDisplayActPhoto,currentActResult
 } from "../app/lib/hudhud-act-first.ts";
 import {hudHudConversationalWelcome,welcomeDemo} from "../app/lib/hudhud-conversational-welcome.ts";
 
@@ -78,7 +78,7 @@ test("abort even an identical late request, retain only a related decoded frame"
  assert.equal(currentActResult("mountains","mountains",old.signal),false);
  assert.equal(currentActResult("mountains","mountain lion",next.signal),false);
  assert.equal(currentActResult("mountain lion","mountain lion",next.signal),true);
- assert.equal(canCarryPhoto("mountains","mountain lion"),true);
+ assert.equal(canCarryPhoto("mountains","mountain lion"),false);
  assert.equal(canCarryPhoto("mountains","red heels"),false);
  assert.equal(canCarryPhoto("mountains",""),false);
  assert.equal(ACT_FADE_MS,1500);assert.ok(STABLE_MS>0&&STABLE_MS<600);
@@ -111,4 +111,27 @@ test("guest and member share the same consented visual presenter and retain the 
  assert.match(stack,/actAllowed&&<HudHudActPhoto topic=\{actSubject\} settled=\{!earlyVoice&&!!voiceLabel\}/);
  assert.doesNotMatch(stack,/earlyVoice\?actTopic\(liveTranscript\)/);
  assert.doesNotMatch(stack,/hhTapCluster/);
+});
+
+test("exact subject carry and bounded empty handoff never display a previous topic",()=>{
+ for(const [prior,next,expected] of [
+  ["mountains","mountain lion",false],["cat","dog",false],["dog","cat",false],
+  ["lion","sea lion",false],["panda","red panda",false],["Iron Man","iron",false],
+  ["red heels","blue heels",false],["Egypt","New York",false],
+  ["cat","cat",true],["mountain lion","mountain lion",true],["Iron Man","Iron Man",true],
+  ["","cat",false],["cat","",false],["","",false]
+ ]){
+  assert.equal(canCarryPhoto(prior,next),expected,prior+" -> "+next);
+  assert.equal(canDisplayActPhoto(prior,next,false),expected);
+  if(next)assert.equal(canDisplayActPhoto(prior,next,true),expected);
+ }
+ assert.equal(canDisplayActPhoto("cat","",true),true);
+ assert.equal(canDisplayActPhoto("","",true),false);
+ // Both outgoing and incoming painted nodes must be selected by the same
+ // subject guard, not merely the latest frame's credit.
+ const view=read("HudHudActPhoto.tsx");
+ assert.match(view,/const visibleFrames=frames\.filter\(frame=>canDisplayActPhoto\(frame\.subject,topic,bridge\)\)/);
+ assert.match(view,/const current=visibleFrames\.at\(-1\)/);
+ assert.match(view,/\{visibleFrames\.map\(frame=>/);
+ assert.doesNotMatch(view,/\{frames\.map\(frame=>/);
 });
