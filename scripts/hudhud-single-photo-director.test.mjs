@@ -172,7 +172,7 @@ function exerciseDirectorHook(loadHook,choose,namedBird,hold,max){
 
 test("recover eligible photos after revisiting, correction, slow batches and pause without replaying blocked images",()=>{
  const raw=read("app/lib/use-hudhud-single-photo-director.ts");
- const js=stripTypeScriptTypes(raw,{mode:"strip"}).replace(/^import[\\s\\S]*?;\\s*/gm,"").replace("export function useHudHudSinglePhotoDirector","function useHudHudSinglePhotoDirector");
+ const js=stripTypeScriptTypes(raw,{mode:"strip"}).replace(/^import[\s\S]*?;\s*/gm,"").replace("export function useHudHudSinglePhotoDirector","function useHudHudSinglePhotoDirector");
  const loadHook=new Function("useState","useRef","useEffect","hudHudChooseThreeQueuedPhotos","hudHudNamedBirdCaption","HUDHUD_SINGLE_DIRECTOR_HOLD_MS","HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX",js+"\nreturn useHudHudSinglePhotoDirector;");
  for(const c of exerciseDirectorHook(loadHook,hudHudChooseThreeQueuedPhotos,hudHudNamedBirdCaption,HUDHUD_SINGLE_DIRECTOR_HOLD_MS,HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX))
   assert.equal(c.actual,c.expected,c.name);
