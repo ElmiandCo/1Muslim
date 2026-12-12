@@ -2,6 +2,7 @@
 import HudHudShopHero from "./HudHudShopHero";
 import type {HudHudShopVoice} from "../lib/hudhud-shop-presentation";
 import {useHudHudNasa} from "./useHudHudNasa";
+import {isBroadSpaceExploration} from "../lib/hudhud-nasa";
 import {useHudHudAdaptive} from "./useHudHudAdaptive";
 import {contextualRecap} from "../lib/hudhud-interface";
 import {sentenceSubject,matchesContext,publicTarget} from "../lib/hudhud-visual-training";
@@ -721,6 +722,7 @@ export default function SearchHudHudCardStack({
   hudHudFamilyPhotoMetadataAllowed(image)&&hudHudPhotoIsSuitableDisplayFormat(image,question)&&hudHudPhotoIsRelevant(image.title,question,"")).length:0;
  // A three-photo initial response must NOT suppress gathering more verified
  // choices. Narration may use up to eight unique relevant photos per search.
+ const spaceDiscovery=!privateConversation&&isBroadSpaceExploration(question);
  const compound=privateConversation?null:visualLock(question);
  const hasMatchingPrimaryImage=usablePrimaryImageCount>=8&&!compound;
  // Direction visuals replace only Home media and the three offer buttons.
@@ -777,16 +779,17 @@ export default function SearchHudHudCardStack({
   if(line?.homeVisual==="reference")return (line.images||[]).filter(photo=>
    safeGalleryUrl(photo.imageUrl)&&safeGalleryUrl(photo.pageUrl)&&hudHudFamilyPhotoMetadataAllowed(photo)&&
    !failedUrls?.includes(photo.imageUrl));
-  return requestedVerseKey||hudHudConversationNeedsNoWebPhotos(question)?[]:[...(line?.images||[]),...topicImages].filter(image=>{
+  return requestedVerseKey||hudHudConversationNeedsNoWebPhotos(question)?[]:[...(line?.homeVisual==="unavailable"?[]:line?.images||[]),...topicImages].filter(image=>{
    const src=safeGalleryUrl(image.imageUrl)||safeGalleryUrl(image.thumbnailUrl);
    const page=safeGalleryUrl(image.pageUrl);
    // A precise later beat may not occur in the first words of the full
    // overview. Validate its title against EACH bounded spoken passage.
-   const relevant=compound?visualEvidence(image.title,compound):africa||hudHudPhotoIsRelevant(image.title,question,"")||
+   const spaceRelevant=spaceDiscovery&&/\b(?:astronaut|spacewalk|space|astronomy|galax(?:y|ies)|nebula|solar system|planet|orbit)\b/i.test(image.title);
+   const relevant=spaceRelevant||(compound?visualEvidence(image.title,compound):africa||hudHudPhotoIsRelevant(image.title,question,"")||
     keywordCues.some(cue=>hudHudPhotoMatchesSpokenCue(image.title,cue))||
-    scenes.some(part=>hudHudPhotoIsRelevant(image.title,question,part.narration));
+    scenes.some(part=>hudHudPhotoIsRelevant(image.title,question,part.narration)));
    if(blockedByOwner?.includes(image.imageUrl)||blockedByOwner?.includes(image.thumbnailUrl||""))return false;
-   if(!src||!page||!topicalTitle(image.title,question)||hudHudHeelEvidence(image.title,question)===false||historicalImageEvidence(image.title,question)===false||!hudHudFamilyPhotoMetadataAllowed(image)||!hudHudPhotoIsSuitableDisplayFormat(image,question)||
+   if(!src||!page||(!spaceRelevant&&!topicalTitle(image.title,question))||hudHudHeelEvidence(image.title,question)===false||historicalImageEvidence(image.title,question)===false||!hudHudFamilyPhotoMetadataAllowed(image)||!hudHudPhotoIsSuitableDisplayFormat(image,question)||
     seen.has(src)||!image.title?.trim()||!relevant)return false;
    seen.add(src);return true;
   }).flatMap(image=>{
@@ -913,7 +916,7 @@ export default function SearchHudHudCardStack({
  const currentPhoto=hasReply?(
   manualPhoto||(portraitActive&&(portrait||heldSource))||
   (exactBeat?matchingBeat:(compound?sourceImages[0]:null)||extraPhoto||plannedPhoto||(activeCue?matchedCuePhoto:null)||
-  scenePhotos[sceneIndex]||recentBeatPhoto||(beatSubject||sceneIndex>0?null:sourceImages[0]))||null
+  scenePhotos[sceneIndex]||recentBeatPhoto||(beatSubject||sceneIndex>0?null:sourceImages[0]))||(spaceDiscovery?sourceImages[0]:null)||null
  ):null;
  const photoUrl=safeGalleryUrl(currentPhoto?.imageUrl)||safeGalleryUrl(currentPhoto?.thumbnailUrl);
  // One real motion query per public subject; an exact spoken cue wins over
