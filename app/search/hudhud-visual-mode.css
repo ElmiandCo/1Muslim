@@ -83,3 +83,15 @@ body:has(.hvStudio[open]){overflow:hidden}
  .hvStudio :is(.hvFoot,.hvOptions) button{min-height:38px}
 }
 @media(prefers-reduced-motion:reduce){.hvFrame img{transition:none}}
+
+/* Compact feedback-first view; administrative controls remain reachable but
+   do not consume the mobile image stage by default. */
+.hvStudio .hvRate select{flex:1 1 145px;min-height:44px;font-size:16px}
+.hvStudio .hvAlternate{align-self:flex-start;min-height:38px;font-size:12px}
+.hvAdvanced{border:1px solid var(--hv-edge);border-radius:15px;background:var(--hv-card);padding:9px 12px}
+.hvAdvanced>summary{cursor:pointer;font-weight:650;color:var(--hv-soft);padding:4px 0}
+.hvAdvanced[open]>summary{margin-bottom:9px}
+.hvAdvanced>.hvOptions{margin-bottom:8px}
+.hvDiagnostics{display:grid;gap:5px;padding:8px 0}
+.hvPanes{flex-basis:min(43dvh,460px)}
+@media(max-width:650px){.hvPanes{grid-template-rows:minmax(68px,10dvh) minmax(200px,1fr)}}

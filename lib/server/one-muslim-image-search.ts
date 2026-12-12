@@ -1,9 +1,9 @@
 import {discoverPhotos} from "./hudhud-openai-intelligence";
 import {verifyTopPhotos,visionBlocked} from "./hudhud-photo-verification";
 import {reserves} from "./hudhud-visual-feedback";
-import {subjectOf,matchesContext} from "../../app/lib/hudhud-visual-training";
+import {subjectOf,matchesContext,constraints} from "../../app/lib/hudhud-visual-training";
 import {publicPortraitSearch} from "./hudhud-public-portrait";
-import {searchCommonsImages,isPublicCommonsImageQuery,searchWikidataPhoto} from "./one-muslim-commons-images";
+import {searchCommonsImages,isPublicCommonsImageQuery,searchWikidataPhoto,searchExactDeviceCommons} from "./one-muslim-commons-images";
 import {
  searchOpenversePhotos,searchPexelsPhotos,searchUnsplashPhotos
 } from "./one-muslim-image-providers";
@@ -16,7 +16,7 @@ import {hudHudConversationNeedsNoWebPhotos} from "../../app/lib/hudhud-family-vi
 import {normalizeQuery,SearchProviderError} from "./one-muslim-web-search";
 
 export type ImageSearchResult={title:string;pageUrl:string;imageUrl:string;thumbnailUrl:string;source:string;width?:number;height?:number;license?:string;licenseUrl?:string;attribution?:string;photographerUrl?:string;downloadLocation?:string};
-export type ImageSearchResponse={preferredUrl?:string;visualRevision?:string;query:string;results:ImageSearchResult[];total:number;provider:string};
+export type ImageSearchResponse={preferredUrl?:string;visualRevision?:string;query:string;results:ImageSearchResult[];total:number;provider:string;diagnostics?:{ranked:number;approved:number;exactDevice:number;discovery:number;braveUnavailable:boolean}};
 type BraveImageResult={title?:unknown;url?:unknown;thumbnail?:{src?:unknown};properties?:{url?:unknown;width?:unknown;height?:unknown};meta_url?:{hostname?:unknown}};
 const cache=new Map<string,{expires:number;response:ImageSearchResponse}>();
 const inflight=new Map<string,Promise<ImageSearchResponse>>();
@@ -133,7 +133,6 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  const started=Date.now();
  // Stock and public providers share the same discovery window. A miss from
  // one provider never starts a second serial round or invalidates the rest.
- const extraSources=discoverPhotos(normalized).catch(()=>[] as ImageSearchResult[]);
  const [{images:brave,error:braveFailure},openverse,preloadedCommons,{images:studio},studioArtwork,trailerPreviews,
   pexels,unsplash,wikidata]=await Promise.all([
   searchBravePhotos(normalized),
@@ -158,6 +157,23 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  // The full-resolution picture, not only its caption or Brave SafeSearch
  // metadata, must pass family moderation before entering the response cache.
  const ranked=rankHudHudImageResults(candidates,normalized);
+ // Ordinary successful requests use the cheap existing sources. The hosted
+ // intelligence discovery budget is spent only on sparse results.
+ const precise=Boolean(constraints(normalized).model);
+ let exactDevice=0,discovery=0;
+ const licensedCount=ranked.filter(p=>!!p.license||/^(Pexels|Unsplash)\b/i.test(p.source)).length;
+ const hasBoundedLicensedDevice=ranked.some(p=>p.license&&p.imageUrl===p.thumbnailUrl);
+ const extraSources=(async()=>{
+  if(precise&&(licensedCount<4||!hasBoundedLicensedDevice)){
+   const exact=await searchExactDeviceCommons(normalized);
+   exactDevice=exact.length;
+   if(exact.length)return exact;
+  }
+  if(ranked.length>=4&&(!precise||licensedCount>=4))return [];
+  const found=await discoverPhotos(normalized);
+  discovery=found.length;
+  return found;
+ })().catch(()=>[] as ImageSearchResult[]);
  // Verify in parallel with mandatory moderation, before the public cache.
  // All surfaces still apply context-specific owner feedback after this step.
  // Start checking the stock and public feeds as soon as they arrive. A slow
@@ -167,13 +183,17 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
   verifyTopPhotos(ranked,normalized,moderateHudHudPublicImages(ranked)),
   extraSources.then(async sources=>{
    const fresh=sources.filter(p=>matchesContext(p.title,normalized)&&!ranked.some(other=>
-    other.pageUrl.split("#")[0]===p.pageUrl.split("#")[0]||other.imageUrl.split("?")[0]===p.imageUrl.split("?")[0]));
+    other.imageUrl.split("?")[0]===p.imageUrl.split("?")[0]));
    const extra=rankHudHudImageResults(fresh,normalized).slice(0,3);
    return extra.length?verifyTopPhotos(extra,normalized,moderateHudHudPublicImages(extra)):[];
   }).catch(()=>[] as ImageSearchResult[])
  ]);
  const discovered=await extraSources;
- const results=[...primary.slice(0,4),...additional,...primary.slice(4)].slice(0,15);
+ // Exact model recovery uses a smaller reviewed rendition, and may share a
+ // source page with an oversized original. Prefer the recovered rendition.
+ const ordered=precise?[...additional,...primary]:[...primary.slice(0,4),...additional,...primary.slice(4)];
+ const used=new Set<string>();
+ const results=ordered.filter(p=>{const key=p.pageUrl.startsWith("https://commons.wikimedia.org/wiki/File:")?p.pageUrl.split("#")[0]:p.imageUrl.split("?")[0];if(used.has(key))return false;used.add(key);return true}).slice(0,15);
  console.info("[HH51] search",JSON.stringify({providerMs,totalMs:Date.now()-started,
   brave:brave.length,openverse:openverse.length,commons:preloadedCommons.length,discovered:discovered.length,
   unsplash:unsplash.length,pexels:pexels.length,wikidata:wikidata.length,ranked:ranked.length,returned:results.length}));
@@ -194,7 +214,8 @@ async function performSearch(normalized:string):Promise<ImageSearchResponse>{
  const result:ImageSearchResponse={
   // Even thumbnail-first clients must display the reviewed rendition.
   query:normalized,results:results.map(p=>({...p,thumbnailUrl:p.imageUrl})),total:results.length,
-  provider:active.join(" + ")||"No exact sourced image"
+  provider:active.join(" + ")||"No exact sourced image",
+  diagnostics:{ranked:ranked.length,approved:results.length,exactDevice,discovery,braveUnavailable:!!braveFailure}
  };
  // Don't poison a query with a 3-minute empty result if providers rate-limit.
  if(results.length){

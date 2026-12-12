@@ -1,4 +1,5 @@
 import type {ImageSearchResult} from "./one-muslim-image-search";
+import {constraints,matchesContext} from "../../app/lib/hudhud-visual-training.ts";
 
 /** Second server-only discovery source. Commons metadata does not certify
  * depicted content or legal rights. HudHud still verifies topic relevance. */
@@ -130,5 +131,52 @@ export async function searchWikidataPhoto(query:string):Promise<ImageSearchResul
   if(!photo)return [];
   // Keep the actual filename visible and retain its Commons attribution.
   return [{...photo,title:title+" — "+photo.title,imageUrl:photo.thumbnailUrl}];
+ }catch{return []}
+}
+
+/** Known device categories are much cleaner than broad text search ("taken with
+ * iPhone" photos, accessories and rumors). For the reported model, independently
+ * checked File pages seed the live Commons API; no raw image URL or license is
+ * hard-coded. Every result still passes the same rights and pixel gates. */
+const exactDeviceFiles:Readonly<Record<string,readonly string[]>>={
+ "iphone 18 pro":[
+  "File:Apple iPhone 18 Pro (2026-11-13) 2.jpg",
+  "File:IPhone 18 Pro - black 01.jpg",
+  "File:IPhone 18 Pro - black 02.jpg",
+  "File:IPhone 18 Pro (01).jpg",
+  "File:IPhone 18 Pro (02).jpg",
+  "File:IPhone 18 Pro rear.jpg",
+  "File:Silver Apple iPhone 18 Pro (2026-11-13).jpg"
+ ]
+};
+export function exactDeviceCommonsParams(raw:string):URLSearchParams|null{
+ if(!isPublicCommonsImageQuery(raw))return null;
+ const c=constraints(raw);
+ if(!c.model)return null;
+ const model=c.model;
+ const category=/^iphone \d{1,2}(?:e| pro max| pro| plus| mini)?$/.test(model)?
+  "IPhone "+model.slice(7).replace(/\b[a-z]/g,x=>x.toUpperCase()):
+  /^galaxy s\d{2}(?: ultra)?$/.test(model)?"Samsung Galaxy "+model.slice(7).replace(/\b[a-z]/g,x=>x.toUpperCase()):
+  /^macbook (?:air|pro) m\d$/.test(model)?"MacBook "+model.slice(8).replace(/\b[a-z]/g,x=>x.toUpperCase()):"";
+ if(!category)return null;
+ const seed=exactDeviceFiles[model];
+ const lookup:Record<string,string>=seed?{titles:seed.join("|")}:{generator:"categorymembers",gcmtitle:"Category:"+category,gcmtype:"file",gcmlimit:"24"};
+ return new URLSearchParams({action:"query",...lookup,prop:"imageinfo",iiprop:"url|size|mime|extmetadata",
+  iiurlwidth:"960",iiextmetadatalanguage:"en",iiextmetadatafilter:"LicenseShortName|LicenseUrl|Artist",format:"json",formatversion:"2"});
+}
+export async function searchExactDeviceCommons(raw:string):Promise<ImageSearchResult[]>{
+ const params=exactDeviceCommonsParams(raw);
+ if(!params)return [];
+ const endpoint=new URL("https://commons.wikimedia.org/w/api.php");
+ endpoint.search=params.toString();
+ try{
+  const response=await fetch(endpoint,{headers:{Accept:"application/json","User-Agent":"1MuslimLive-HudHud/6 (https://1muslim.live; licensed exact product lookup)"},
+   signal:AbortSignal.timeout(3000),cache:"no-store",redirect:"error"});
+  console.info("[HH63] exact-device source",response.status);
+  if(!response.ok)return [];
+  // Review and display the SAME bounded Commons rendition, not the large
+  // original that can exceed a moderation provider's file/pixel limit.
+  return parseCommonsImageResults(await response.json()).filter(p=>matchesContext(p.title,raw))
+   .map(p=>({...p,imageUrl:p.thumbnailUrl}));
  }catch{return []}
 }

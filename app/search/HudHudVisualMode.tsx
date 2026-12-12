@@ -22,7 +22,8 @@ export type VisualSpeech=MutableRefObject<((text:string,final:boolean)=>void)|nu
 type Props={userId:string;night:boolean;listening:boolean;speaker:boolean;onSound:()=>void;
  listen:()=>void;pause:()=>void;silence:()=>void;say:(text:string)=>void;channel:VisualSpeech;error:string};
 type Status={pending:number;version:string;revision:string;canRollback:boolean;updated:string|null};
-type Result={owner?:boolean;rows:Review[];photos:Photo[];held:boolean;more:boolean;status:Status;saved?:string;usage?:VisualUsage;path:"cold"|"cache";revision:string};
+type SearchDiagnostics={returned:number;eligible:number;rightsExcluded:number;checked:number;verified:number;incomplete:boolean;source?:{ranked:number;approved:number;exactDevice:number;discovery:number;braveUnavailable:boolean}|null};
+type Result={diagnostics?:SearchDiagnostics;owner?:boolean;rows:Review[];photos:Photo[];held:boolean;more:boolean;status:Status;saved?:string;usage?:VisualUsage;path:"cold"|"cache";revision:string};
 const endpoint="/api/admin/hudhud-visual";
 const expired="Session expired. Please sign in again.";
 async function api(body?:Record<string,unknown>,signal?:AbortSignal){
@@ -106,6 +107,7 @@ function Studio(props:Props&{close:()=>void}){
  const [busy,setBusy]=useState(false),[visible,setVisible]=useState(false);
  const [photo,setPhoto]=useState<Photo|null>(null),[held,setHeld]=useState(false);
  const [stats,setStats]=useState(false),[binary,setBinary]=useState(false);
+ const [diagnostics,setDiagnostics]=useState<SearchDiagnostics[]>([]);
  const [color,setColor]=useState<HudHudColorCue|null>(null),[grade,setGrade]=useState(0),[better,setBetter]=useState("");
  const [saved,setSaved]=useState<string>(),[editing,setEditing]=useState(false);
  const [release,setRelease]=useState(emptyStatus),[usage,setUsage]=useState(emptyUsage);
@@ -155,7 +157,7 @@ function Studio(props:Props&{close:()=>void}){
  function reset(){
   clearTimeout(timer.current);pending.current="";locked.current="";
   request.current?.abort();round.current=fresh();pool.current=[];tried.current.clear();phase.current=0;more.current=false;
-  setPhoto(null);setColor(null);setVisible(false);setTarget("");resetRating();setHeld(false);setBusy(false);
+  setPhoto(null);setColor(null);setVisible(false);setTarget("");setDiagnostics([]);resetRating();setHeld(false);setBusy(false);
   run.current=null;setSample(null);
  }
  function stop(){clearTimeout(timer.current);pending.current="";props.pause();props.silence();setCaption("")}
@@ -185,6 +187,7 @@ function Studio(props:Props&{close:()=>void}){
     const data=await api({op:"find",mode:roundMode,round:key,target:subject,drill:isDrill.current,more:pass===1,expanded:pass===2},controller.signal);
     if(controller.signal.aborted||round.current!==key||request.current!==controller)return;
     timing.path=data.path;timing.version=data.revision;
+    if(data.diagnostics)setDiagnostics(old=>[...old.slice(-5),data.diagnostics!]);
     const u=data.usage;
     if(u)setUsage(old=>({checks:old.checks+u.checks,lookups:old.lookups+u.lookups,tokens:old.tokens+u.tokens,
      estimate:old.estimate+u.estimate,incomplete:old.incomplete||u.incomplete}));
@@ -192,7 +195,7 @@ function Studio(props:Props&{close:()=>void}){
     pool.current=data.photos.filter(p=>!tried.current.has(p.candidate));
    }
    const candidate=pool.current.shift();
-   if(!candidate){fail("No more verified matches. Skip or try another subject.");return}
+   if(!candidate){fail("No eligible image passed the source and visual checks. Retry or skip.");return}
    tried.current.add(candidate.candidate);
    setPhoto(candidate);setStatus("Decoding image…");
   }catch(e){
@@ -204,7 +207,6 @@ function Studio(props:Props&{close:()=>void}){
   const changed=Boolean(locked.current&&locked.current!==subject&&visible);
   remember();reset();switched.current=changed;isDrill.current=spoken;
   locked.current=subject;setTarget(subject);setDraft("");setStats(false);
-  if(spoken&&props.speaker)props.say("Is this a "+subject+"?");
   run.current=timed(subject,cue?"color":"image",cue?"local":"cold",started);
   if(cue){setColor(cue);setStatus("Showing "+cue.name);return}
   void nextPhoto(subject,round.current,roundMode);
@@ -315,6 +317,7 @@ function Studio(props:Props&{close:()=>void}){
    }
    setVisible(true);
    if(t.paint===null){
+    if(isDrill.current&&controls.current.speaker&&t.kind==="image")controls.current.say("Is this a "+t.subject+"?");
     t.paint=Math.max(1,Math.round(performance.now()-t.started));
     if(act)record(t);
    }else setSample(t);
@@ -391,9 +394,13 @@ function Studio(props:Props&{close:()=>void}){
    <div className="hvRate" aria-label="Rate the match">
     {slides.length>0&&<button aria-label="Back to previous slide" disabled={busy&&saving.current} onClick={back}>←</button>}
     {saved&&!editing?<button className="hvSaved" disabled={busy} onClick={()=>setEditing(true)}>✓ Saved · Edit</button>:
-     (paired?[1,5]:[1,2,3,4,5]).map(n=><button key={n} disabled={busy||!visible} onClick={()=>void score(n)}
-      title={gradeNames[n]} aria-pressed={n===grade} aria-label={paired?n===5?"Yes, correct":"No, incorrect":n+" stars"}>{paired?n===5?"Yes":"No":n+" ★"}</button>)}
-    <button disabled={busy&&saving.current} onClick={()=>void score(0)}>Skip →</button>
+     <select aria-label="Rate the image" value={grade||""} disabled={busy||!visible}
+      onChange={e=>{const n=Number(e.target.value);if(n>=1&&n<=5)void score(n)}}>
+      <option value="">Rate image ★</option>
+      {(paired?[1,5]:[1,2,3,4,5]).map(n=><option key={n} value={n}>{paired?n===5?"Yes · correct":"No · incorrect":n+" ★ · "+gradeNames[n]}</option>)}
+     </select>}
+    {target&&!visible&&!photo&&!busy&&<button type="button" onClick={()=>begin(target,isDrill.current)}>Retry</button>}
+    <button disabled={busy&&saving.current} onClick={()=>void score(0)}>{saved?"Next →":"Skip →"}</button>
    </div>
    {correcting&&<section className="hvCorrection">
     <label>{gradeNames[grade]} · Describe the mismatch
@@ -408,15 +415,17 @@ function Studio(props:Props&{close:()=>void}){
     <small>Exclude for {target}{grade===3&&better?" · Prefer only when eligible for "+better:""}</small>
     <button disabled={busy} onClick={()=>void score(grade,true)}>Confirm and save</button>
    </section>}
-   <div className="hvOptions">
-    {photo&&visible&&<button disabled={busy} onClick={alternate}>Another image</button>}
-    {!act&&!correcting&&<button onClick={()=>setBinary(!binary)}>{binary?"1–5":"Yes / No"}</button>}
-    <button disabled={!rows.some(r=>r.slide)||busy} onClick={()=>void change("undo")}>Undo</button>
-   </div>
+   {photo&&visible&&<button className="hvAlternate" disabled={busy} onClick={alternate}>Another image</button>}
    <div className="hvFoot"><button aria-pressed={props.listening} onClick={()=>props.listening?stop():props.listen()}>{props.listening?"Stop mic":"Start mic"}</button>
     <button onClick={props.onSound}>{props.speaker?"Mute":"Sound"}</button>
-    <button aria-expanded={stats} onClick={()=>setStats(!stats)}>Knowledge</button></div>
+    </div>
    <small>{props.error||[last,held&&"Held-out evaluation"].filter(Boolean).join(" · ")||"Only approved public subjects are searched."}</small>
+   <details className="hvAdvanced"><summary>Advanced · owner controls</summary>
+   <div className="hvOptions">
+    {!act&&!correcting&&<button onClick={()=>setBinary(!binary)}>{binary?"1–5":"Yes / No"}</button>}
+    <button disabled={!rows.some(r=>r.slide)||busy} onClick={()=>void change("undo")}>Undo</button>
+    <button aria-expanded={stats} onClick={()=>setStats(!stats)}>Knowledge</button>
+   </div>
    <section className="hvRelease">
     <div><strong>Visual rankings</strong><small>Active {version} · {release.pending} pending</small></div>
     <button disabled={busy||!release.pending} onClick={()=>void change("activate")}>Update Intelligence</button>
@@ -424,6 +433,7 @@ function Studio(props:Props&{close:()=>void}){
     <button disabled={busy||!release.canRollback} onClick={()=>void change("rollback")}>Roll back</button>
     <small>Session · {usage.lookups} searches · {usage.checks} visual checks · {usage.tokens} tokens · Estimated checks {usage.incomplete?"partial ":""}{"$"+usage.estimate.toFixed(5)}</small>
    </section>
+   {diagnostics.length>0&&<section className="hvDiagnostics" aria-label="Image retrieval diagnostics">{diagnostics.map((d,i)=><small key={i}>Pass {i+1}: {d.returned} returned · {d.eligible} eligible · {d.rightsExcluded} rights exclusions · {d.checked} checked · {d.verified} verified{d.incomplete?" · verification incomplete":""}{d.source?" · "+d.source.exactDevice+" exact-source matches · "+d.source.discovery+" discovery matches"+(d.source.braveUnavailable?" · Brave unavailable":""):""}</small>)}</section>}
    {stats&&<section className="hvStats"><h2>Category knowledge</h2>
     <button disabled={busy} onClick={()=>void change("refresh")}>Refresh Knowledge</button>
     <p>Last {rows.length} reviews · {visualVersion}. Accuracy uses held-out first choices. Timings are grouped by subject and cache state on this device. Only confirmed matches count toward records.</p>
@@ -432,6 +442,7 @@ function Studio(props:Props&{close:()=>void}){
     {dashboard(rows).map(d=><button key={d.category} onClick={()=>{stop();reset();setSlides([]);setCategory(d.category);setStats(false);setMode("visual");begin(nextDrill(rows,catalog[d.category],target),false,"visual")}}>
      <strong>{d.category} · {d.level}</strong><span>{d.count} ratings · {d.coverage}/{d.total} topics · {d.tests} checks · {d.accuracy===null?"—":Math.round(100*d.accuracy)+"%"}</span></button>)}
    </section>}
+   </details>
   </div>
  </dialog>;
 }
