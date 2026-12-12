@@ -29,7 +29,12 @@ export function useHudHudSinglePhotoDirector({
   const timer=state.current.timer;
   if(timer!==null){clearTimeout(timer);state.current.timer=null}
  };
- const signature=contenders.map(x=>x.lane+":"+x.order+":"+x.photo.src).join("|");
+ // Selection and retention must use the same eligibility rules. A URL
+ // alone is not evidence: the caption or spoken subject can be corrected
+ // while the image remains in a late provider batch.
+ const eligible=contenders.filter(item=>!blocked.includes(item.photo.src)&&
+  Boolean(hudHudChooseThreeQueuedPhotos([item],null,spokenContext)));
+ const signature=JSON.stringify(eligible.map(x=>[x.lane,x.order,x.photo.src,x.photo.title,x.photo.source]));
  const sendNext=()=>{
   const st=state.current;
   if(!st.playing||st.timer||!st.current||!st.queue.length||document.hidden)return;
@@ -73,7 +78,7 @@ export function useHudHudSinglePhotoDirector({
    }
    return;
   }
-  const safe=contenders.filter(x=>Boolean(x.photo.src)&&!blocked.includes(x.photo.src));
+  const safe=eligible;
   st.candidates=safe;
   // A change of spoken subject replaces stale waiting image candidates.
   if(st.scene!==sceneKey){
@@ -130,5 +135,5 @@ export function useHudHudSinglePhotoDirector({
  if(pinned)return pinned;
  // An effect runs after paint. Hide the prior owner synchronously when a
  // cue changes, including scenes for which there are no verified images.
- return contenders.some(item=>item.photo.src===displayed.src)?displayed:null;
+ return eligible.find(item=>item.photo.src===displayed.src)?.photo??null;
 }

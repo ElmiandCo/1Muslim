@@ -167,6 +167,22 @@ function exerciseDirectorHook(loadHook,choose,namedBird,hold,max){
  render=makeRunner();render({...base,spokenContext:"Blue jay",contenders:[blue]});
  check("named bird mismatch",render({...base,spokenContext:"Blue jay",contenders:[pelican]}).after,null);
  check("named bird recovers",render({...base,spokenContext:"Blue jay",contenders:[pelican,blue]}).after,blue);
+ render=makeRunner();render({...base,spokenContext:"Birds",contenders:[pelican]});
+ const exact=render({...base,spokenContext:"Blue jay",contenders:[pelican,blue]});
+ check("late ineligible candidate cannot remain painted before effects",exact.before,null);
+ check("eligible exact candidate replaces stale frame",exact.after,blue);
+ render=makeRunner();render({...base,spokenContext:"Blue jay",contenders:[blue]});
+ const corrected={...blue,photo:{...blue.photo,title:"Australian pelican"}};
+ const correctedFrame=render({...base,spokenContext:"Blue jay",contenders:[corrected]});
+ check("corrected caption on same URL rejects existing frame immediately",correctedFrame.before,null);
+ check("corrected caption cannot keep invalid selected image",correctedFrame.after,null);
+ const recovery=render({...base,spokenContext:"Blue jay",contenders:[corrected,item("jay2","Blue jay in flight")]});
+ check("corrected source does not prevent later valid recovery",recovery.after,item("jay2","Blue jay in flight"));
+ render=makeRunner();render({...base,contenders:[a]});
+ const credit={...a,photo:{...a.photo,title:"Cat resting",source:"Updated verified source"}};
+ const updated=render({...base,contenders:[credit]});
+ cases.push({name:"same URL caption updated immediately",actual:updated.before?.title,expected:credit.photo.title});
+ cases.push({name:"same URL attribution updated immediately",actual:updated.after?.source,expected:credit.photo.source});
  return cases;
 }
 
