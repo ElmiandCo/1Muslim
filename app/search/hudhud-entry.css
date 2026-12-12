@@ -16,22 +16,22 @@
 .hhEntryPhoto figcaption a{color:inherit;text-decoration:none;text-shadow:0 1px 4px #10132a}
 .hhEntryPhoto figcaption a:focus-visible,.hhEntryGo:focus-visible{outline:3px solid #7165e9;outline-offset:5px}
 .hhEntryLockZone{display:grid;place-items:center;min-height:0;position:relative;container-type:size}
-.hhEntryGo{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;isolation:isolate;box-sizing:border-box;width:min(76vw,320px,82cqh);height:auto;aspect-ratio:1;max-width:90%;border:1px solid #b8b9df;border-radius:50%;padding:0;overflow:visible;cursor:pointer;touch-action:manipulation;color:var(--gate-ink);font:inherit;background:radial-gradient(circle at 38% 27%,var(--gate-center),var(--gate-disc) 55%,var(--gate-edge) 100%);box-shadow:0 0 0 9px #afb5e51a,0 0 0 19px #afb5e512,0 22px 58px #5b55ad28,inset 0 0 28px #8d82e626;transition:box-shadow .22s ease,filter .22s ease;-webkit-tap-highlight-color:transparent}
+.hhEntryGo{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;isolation:isolate;box-sizing:border-box;width:min(76vw,320px,82cqh);height:auto;aspect-ratio:1;max-width:90%;border:1px solid #b6bce673;border-radius:50%;padding:0;overflow:visible;cursor:pointer;touch-action:manipulation;color:var(--gate-ink);font:inherit;background:radial-gradient(circle at 43% 35%,var(--gate-center) 0 35%,var(--gate-disc) 58%,var(--gate-edge) 100%);box-shadow:0 26px 68px #46369c22,0 0 0 1px #a7afe52b,inset 0 0 0 4px #ffffff31,inset 0 -15px 35px #7064cb18;transition:box-shadow .22s ease,filter .22s ease;-webkit-tap-highlight-color:transparent}
 @supports not (width:1cqh){.hhEntryGo{width:min(73vw,300px,35vh)}}
-.hhEntryGo:hover{box-shadow:0 0 0 9px #afb5e533,0 0 0 19px #afb5e518,0 22px 58px #5b55ad40,inset 0 0 28px #8d82e626}
-.hhEntryGo:active{filter:brightness(.98)}
+.hhEntryGo:hover{box-shadow:0 26px 68px #46369c35,0 0 0 1px #9a90ec72,inset 0 0 0 4px #ffffff31,inset 0 -15px 35px #7064cb25}
+.hhEntryGo:active{filter:brightness(1.04) saturate(1.15)}
 .hhEntryRing{position:absolute;border-radius:50%;pointer-events:none;z-index:-1}
-.hhEntryRingOuter{inset:-8%;border:1px solid var(--gate-ring);border-top:2px solid #7565dd;border-bottom:2px solid #818df0;transform:rotate(-22deg);animation:hhEntryOuterIdle 8s ease-in-out infinite;box-shadow:0 0 16px #8678ef29}
-.hhEntryRingMiddle{inset:-3.5%;background:conic-gradient(from 17deg,transparent 0deg,#9f9ae9 24deg,#6b62da 47deg,transparent 50deg 113deg,#7a8bdf 125deg,transparent 153deg 245deg,#9a82e7 265deg,transparent 290deg);mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));transform:rotate(18deg);animation:hhEntryMiddleIdle 10s ease-in-out infinite}
-.hhEntryRingInner{inset:4%;border:1px dashed var(--gate-ring);opacity:.65;transform:rotate(8deg);animation:hhEntryInnerIdle 11s ease-in-out infinite}
-.hhEntryIris{position:absolute;inset:7%;border-radius:50%;z-index:-1;overflow:hidden;background:repeating-conic-gradient(from 15deg,#7a78bc12 0deg,#8d9bdf29 41deg,#a7afea08 60deg);box-shadow:inset 0 0 0 1px #9da1d943}
-.hhEntryIris::after{content:"";position:absolute;inset:16%;border-radius:50%;background:var(--gate-center);box-shadow:0 0 22px #7772d227;transform-origin:center}
-.hhEntryOrb{position:absolute;top:16%;width:17%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 28%,#fff 0%,#e2dbff 13%,#b1a1fa 29%,#6459d8 54%,#252a79 75%,#171b4e 95%);box-shadow:inset -3px -3px 8px #aeb2ff88,0 0 22px #8877f285;border:1px solid #c4c0ff;pointer-events:none}
-.hhEntryType{position:relative;z-index:1;display:grid;gap:5px;place-items:center;max-width:76%;text-align:center;animation:hhEntryTypeIn .35s ease-out both}
-.hhEntryType strong{font-size:clamp(16px,8cqh,27px);font-weight:670;line-height:1.12;letter-spacing:-.045em;text-wrap:balance}
+.hhEntryRingOuter{inset:-8%;border:1px solid #8589d947;background:conic-gradient(from 0deg,#7380e800 0deg 12deg,#7060dc 18deg,#b0a6ff 42deg,#80dce5 63deg,#7589e000 79deg 140deg,#7770d5 150deg,#aea3ff 174deg,#72d7ed 191deg,#7589e000 207deg 270deg,#9c94ed 282deg,#7a9ef0 303deg,#7380e800 320deg 360deg);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1px));mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1px));transform:rotate(-22deg);animation:hhEntryOuterIdle 24s linear infinite}
+.hhEntryRingMiddle{inset:-4.2%;background:conic-gradient(from 0deg,#9ca7d723 0deg 8deg,#6f68df 8deg 53deg,#c2b7ff 53deg 79deg,#9ca7d723 79deg 91deg,#9ca7d723 91deg 98deg,#798dea 98deg 143deg,#b8d9ff 143deg 169deg,#9ca7d723 169deg 181deg,#9ca7d723 181deg 188deg,#6f68df 188deg 233deg,#c2b7ff 233deg 259deg,#9ca7d723 259deg 271deg,#9ca7d723 271deg 278deg,#798dea 278deg 323deg,#b8d9ff 323deg 349deg,#9ca7d723 349deg 360deg);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px),#000 calc(100% - 1px),transparent 100%);mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px),#000 calc(100% - 1px),transparent 100%);transform:rotate(18deg);animation:hhEntryMiddleIdle 38s linear infinite}
+.hhEntryRingInner{inset:3%;background:repeating-conic-gradient(from 0deg,#8e91cf66 0deg .65deg,transparent .65deg 6deg);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px),#000 calc(100% - 1px),transparent 100%);mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px),#000 calc(100% - 1px),transparent 100%);opacity:.8;transform:rotate(8deg);animation:hhEntryInnerIdle 60s linear infinite}
+.hhEntryIris{position:absolute;inset:7%;border-radius:50%;z-index:-1;overflow:hidden;background:repeating-conic-gradient(from 15deg,#a4a6d50a 0deg,#a4a6d52b 40deg,#7771cd1a 42deg,#a7afea08 60deg);box-shadow:inset 0 0 0 1px #9da1d943,inset 0 0 28px #8b80d221}
+.hhEntryIris::after{content:"";position:absolute;inset:12%;border-radius:50%;background:radial-gradient(ellipse at 35% 20%,var(--gate-center) 20%,var(--gate-disc) 90%);border:1px solid #aeb5e52e;box-shadow:0 7px 24px #7772d220,inset 0 1px 1px #ffffff68;transform-origin:center}
+.hhEntryOrb{position:absolute;top:14%;width:18%;aspect-ratio:1;border-radius:50%;background:radial-gradient(ellipse at 31% 23%,#fff 0%,#f2efff 9%,#c5b8ff 23%,#9381f7 38%,#5743cc 65%,#312b8f 83%,#221b58 100%);box-shadow:inset -4px -5px 11px #6787eb6e,inset 3px 3px 9px #e8dfff7d,0 6px 20px #6553cf59,0 0 28px #a5a0ff49;border:1px solid #c4c0ff;pointer-events:none;animation:hhEntryOrbFloat 5s ease-in-out infinite}
+.hhEntryType{position:relative;z-index:1;display:grid;gap:5px;place-items:center;max-width:77%;text-align:center;animation:hhEntryTypeIn .35s ease-out both}
+.hhEntryType strong{font-size:clamp(16px,7.6cqh,27px);font-weight:700;line-height:1.12;letter-spacing:-.045em;text-wrap:balance}
 .hhEntryType small{font-size:clamp(10px,3.9cqh,13px);line-height:1.3;color:var(--gate-muted);text-wrap:balance;max-width:95%}
-.hhEntryEnter{position:absolute;bottom:15%;display:flex;align-items:center;gap:5px;color:var(--gate-ink);font-size:clamp(10px,3.8cqh,12px);font-weight:760;letter-spacing:.18em}
-.hhEntryEnter span{font-size:.9em;letter-spacing:normal;color:#7763db}
+.hhEntryEnter{position:absolute;bottom:12%;display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;background:#9d91e51c;border:1px solid #9d91e541;box-shadow:inset 0 1px 0 #fff4;color:var(--gate-ink);font-size:clamp(10px,3.6cqh,12px);font-weight:760;letter-spacing:.16em}
+.hhEntryEnter span{font-size:1em;letter-spacing:normal;color:#7763db}
 .hhEntryOverlay[data-state=exiting]{pointer-events:none}
 .hhEntryOverlay[data-state=exiting] .hhEntryRing{animation:hhEntryAlign .29s cubic-bezier(.2,.8,.2,1) both}
 .hhEntryOverlay[data-state=exiting] .hhEntryRingMiddle{animation-delay:90ms}
@@ -45,9 +45,10 @@
 .hhEntryOverlay[data-state=exiting] .hhEntryPhoto{animation:hhEntryPhotoGlide .83s cubic-bezier(.4,0,.2,1) .37s both}
 @keyframes hhEntryPhotoArrival{from{opacity:0;transform:translate3d(28px,0,0)}to{opacity:1;transform:translate3d(0,0,0)}}
 @keyframes hhEntryTypeIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
-@keyframes hhEntryOuterIdle{0%,100%{transform:rotate(-22deg)}50%{transform:rotate(-9deg)}}
-@keyframes hhEntryMiddleIdle{0%,100%{transform:rotate(18deg)}50%{transform:rotate(4deg)}}
-@keyframes hhEntryInnerIdle{0%,100%{transform:rotate(8deg)}50%{transform:rotate(-6deg)}}
+@keyframes hhEntryOuterIdle{from{transform:rotate(-22deg)}to{transform:rotate(338deg)}}
+@keyframes hhEntryMiddleIdle{from{transform:rotate(18deg)}to{transform:rotate(-342deg)}}
+@keyframes hhEntryInnerIdle{from{transform:rotate(8deg)}to{transform:rotate(368deg)}}
+@keyframes hhEntryOrbFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 @keyframes hhEntryAlign{to{transform:rotate(0);filter:brightness(1.23);opacity:1}}
 @keyframes hhEntryIrisTurn{from{transform:rotate(0)}to{transform:rotate(45deg) scale(1.13);opacity:0}}
 @keyframes hhEntryIrisOpen{to{transform:scale(1.75);opacity:.05}}
@@ -59,3 +60,42 @@
 .hhEntryOverlay[data-night=true]{--gate-bg:#111523;--gate-edge:#232940;--gate-ink:#f3f1ff;--gate-muted:#d0caef;--gate-ring:#8580d1;--gate-halo:#a69cff;--gate-disc:#252a45;--gate-center:#191e33;color:#f3f1ff}
 @media(orientation:landscape) and (max-height:580px){.hhEntryBody{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr) minmax(0,1fr);width:min(100%,940px);gap:24px}.hhEntryGo{width:min(76cqh,280px,70vw)}.hhEntryType strong{font-size:clamp(15px,7.5cqh,25px)}}
 @media(prefers-reduced-motion:reduce){.hhEntryOverlay *,.hhEntryOverlay *::after{animation:none!important;transition:none!important;will-change:auto!important}}
+
+/* The discovery reel stays independent of the refreshed iris gate. */
+.hhEntryReel .hhEntryReelFrame{position:absolute;inset:0;width:100%;height:100%;display:grid;place-items:center;overflow:hidden;border:0;padding:0;margin:0;border-radius:inherit;background:radial-gradient(ellipse at 30% 16%,#747cc8,#262d58 70%,#161b37);color:white;text-align:center;font:inherit}
+.hhEntryReel .hhEntryReelFrame img{opacity:1;transition:none}
+.hhEntryReel .hhEntryReelFrame[data-kind=community] img,.hhEntryReel .hhEntryReelFrame[data-kind=ocean] img,.hhEntryReel .hhEntryReelFrame[data-kind=space] img{object-position:center}
+.hhEntryReel .hhEntryReelAction{cursor:pointer;touch-action:manipulation;animation:hhEntryReelFade .42s ease both}
+.hhEntryReel .hhEntryReelAction:focus-visible,.hhEntryReelNext:focus-visible{outline:3px solid #fff;outline-offset:-6px}
+.hhEntryReel .hhEntryReelOutgoing{z-index:1;pointer-events:none;animation:hhEntryReelOut .42s ease both}
+.hhEntryReelText{position:relative;z-index:1;display:grid;gap:10px;place-items:center;width:100%;padding:22px;box-sizing:border-box;text-shadow:0 2px 16px #18183370}
+.hhEntryReelFrame:has(img) .hhEntryReelText{align-self:end;background:linear-gradient(transparent,#10152cb3);padding:48px 18px 48px}
+.hhEntryReelText strong{font-size:clamp(22px,5vw,38px);line-height:1.15;letter-spacing:-.04em;text-wrap:balance}
+.hhEntryReelText small{font-size:clamp(12px,3vw,16px);color:#eeeaff}
+.hhEntryReelArabic{font-size:clamp(30px,9vw,68px);font-weight:500;line-height:1.6}
+.hhEntryReelFrame[data-kind^=prophet]{background:radial-gradient(ellipse at 50% 35%,#254c53,#121e36 80%);color:#ffedc0}
+.hhEntryReelFrame[data-kind=quran]{background:radial-gradient(ellipse at 50% 40%,#355c61,#132c34 75%)}
+.hhEntryReelFrame[data-kind=quran] .hhEntryReelArabic{font-size:clamp(26px,6.5vw,50px)}
+.hhEntryReelOpen{position:absolute;z-index:2;bottom:12px;left:14px;font-size:12px;background:#141b3488;border:1px solid #ffffff55;padding:7px 10px;border-radius:20px}
+.hhEntryReel figcaption{z-index:3;pointer-events:none;padding:8px 14px;background:none;text-shadow:0 1px 6px #15192f}
+.hhEntryReel figcaption a{pointer-events:auto}
+.hhEntryReelGame,.hhEntryReelShop{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;opacity:.27;font-size:clamp(40px,14vw,100px);transform:translateY(-18%) rotate(-12deg)}
+.hhEntryReelGame{color:#b9ffdc}.hhEntryReelShop{color:#f7dbff}
+.hhEntryReelFrame[data-kind=game]{background:linear-gradient(135deg,#164b4c,#283d72)}
+.hhEntryReelFrame[data-kind=shop]{background:linear-gradient(135deg,#6c4eb2,#35264f)}
+.hhEntryReel .hhEntryReelVideo{background:#10131f}
+.hhEntryReelVideo video{width:100%;height:100%;object-fit:contain}
+.hhEntryReelNext{position:absolute;z-index:4;right:14px;top:14px;border:1px solid #ffffff55;border-radius:50%;width:38px;height:38px;color:#fff;background:#141b3488;font-size:26px}
+@keyframes hhEntryReelFade{from{opacity:0;transform:scale(1.018)}to{opacity:1;transform:scale(1)}}
+@keyframes hhEntryReelOut{from{opacity:1}to{opacity:0}}
+
+/* Iris Gate 2026: precision rim, floating glass core, restrained kinetic motion.
+   Keep the existing enter action and 1.25-second reveal. */
+.hhEntryGo::before{content:"";position:absolute;inset:-6%;border:1px solid #aab1d75e;border-radius:50%;pointer-events:none;z-index:-1;box-shadow:0 0 0 1px #ffffff26}
+.hhEntryOrb::after{content:"";position:absolute;inset:13%;border-radius:50%;background:radial-gradient(ellipse at 30% 18%,#ffffffa0,transparent 49%);pointer-events:none}
+.hhEntryOverlay[data-state=exiting] .hhEntryOrb{animation:hhEntryOrbRelease .65s cubic-bezier(.2,.7,.3,1) .12s both}
+@keyframes hhEntryOrbRelease{0%{transform:translateY(0) scale(1);opacity:1}38%{transform:translateY(-5px) scale(1.12);opacity:1}100%{transform:translateY(-18px) scale(.8);opacity:0}}
+.hhEntryOverlay[data-night=true] .hhEntryGo{border-color:#8d8be052;box-shadow:0 24px 64px #0007,0 0 30px #7269eb20,inset 0 0 0 4px #c6c2ff0d,inset 0 -12px 35px #6260b52b}
+.hhEntryOverlay[data-night=true] .hhEntryEnter{color:#f1eeff;border-color:#b8aaff55;background:#b8aaff18}
+.hhEntryOverlay[data-night=true] .hhEntryEnter span{color:#c4b7ff}
+@media (prefers-reduced-motion:reduce){.hhEntryGo::before,.hhEntryOrb::after{animation:none!important;transition:none!important}}

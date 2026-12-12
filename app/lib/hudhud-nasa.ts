@@ -29,9 +29,13 @@ export function nasaCommandDraft(input:string){
 }
 /** Scientific subjects only: office/storage space, product names and celebrities
  * must not introduce a solar-system map into an unrelated presentation. */
+export function isBroadSpaceExploration(input:string){
+ return /\b(?:explor(?:e|ing) (?:outer )?space|space exploration|show me space)\b/i.test(input)&&
+  !/\b(?:office|storage|parking|personal|living|disk|workspace|design) space\b|\b(?:private|confidential|my|mine|password|account|no images|without images|text only)\b/i.test(input);
+}
 export function isNasaPresentationTopic(input:string){
  if(/\b(?:office|storage|disk|personal|parking|living|workspace|white|design) space\b|\b(?:galaxy (?:phone|s\d)|mars bar|mercury (?:poison|thermometer))\b/i.test(input))return false;
- return /\b(?:solar system|outer space|space (?:exploration|travel|missions?|science)|nasa|astronomy|planets?|jupiter|saturn|neptune|uranus|asteroids?|comets?|earth['’]?s? orbit|moon['’]?s? orbit|lunar (?:orbit|mission)|mars (?:rover|mission)|orbit(?:s|ing)? (?:the )?(?:sun|earth))\b/i.test(input);
+ return /\b(?:explor(?:e|ing) (?:outer )?space|solar system|outer space|space (?:exploration|travel|missions?|science)|nasa|astronomy|planets?|jupiter|saturn|neptune|uranus|asteroids?|comets?|earth['’]?s? orbit|moon['’]?s? orbit|lunar (?:orbit|mission)|mars (?:rover|mission)|orbit(?:s|ing)? (?:the )?(?:sun|earth))\b/i.test(input);
 }
 
 type Phase="off"|"loading"|"preview"|"offer"|"failed"|"unavailable"|"closing";

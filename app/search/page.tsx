@@ -381,7 +381,7 @@ export default function SearchHub() {
   // One visual Search Home shell for guests and members. The unauthenticated
   // state uses the same header, story, pricing and compact Explore geometry;
   // only the HudHud/avatar end of the search pill differs.
-  if(account==="guest"&&!showAuth&&homeMode)return <HomeIntroBoundary onSignUp={()=>openAuth("signup")} onSignIn={()=>openAuth("signin")} onReveal={welcomeReveal}><SearchGuestLanding
+  if(account==="guest"&&!showAuth&&homeMode)return <HomeIntroBoundary onSignUp={()=>openAuth("signup")} onSignIn={()=>openAuth("signin")} onReveal={welcomeReveal} onPreview={question=>{setQuery(question);setGuestQuestion(old=>({text:question,id:old.id+1}))}}><SearchGuestLanding
     value={query} onValueChange={setQuery}
     onSubmit={()=>{
       const text=query.trim();

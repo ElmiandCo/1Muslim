@@ -1,15 +1,16 @@
 "use client";
 import {createContext,useContext,useEffect,useLayoutEffect,useRef,useState,type ReactNode} from "react";
-import {HOME_GALLERY_PHOTOS} from "./search-home-gallery-data";
+import HomeEntryReel from "./HomeEntryReel";
 import {hudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
-import {HOME_ENTRY_EXIT_MS,HOME_ENTRY_REVEALED,homeEntryAllowed,nextEntryIndex,offerHomeEntryNarration,requestHomeEntryNarration,watchHomeEntryPhoto} from "./hudhud-entry";
+import {HOME_ENTRY_EXIT_MS,HOME_ENTRY_REVEALED,homeEntryAllowed,offerHomeEntryNarration,requestHomeEntryNarration} from "./hudhud-entry";
 import "./hudhud-entry.css";
 
 const EntryReady=createContext(true);
 export const useHomeEntryReady=()=>useContext(EntryReady);
 let claimed=false;
 export function suppressHomeIntro(){claimed=true}
-const pictures=HOME_GALLERY_PHOTOS.filter(photo=>photo.topic==="Community");
+const EntryQuestion=createContext("");
+export const useHomeEntryQuestion=()=>useContext(EntryQuestion);
 const copy=[
  {title:"As-salāmu ʿalaykum",detail:"yā Muslimīna wa Muslimāt!"},
  {title:"Meet HudHud",detail:"Ask, explore, and discover."},
@@ -39,8 +40,8 @@ function entrySound(){
  }catch{/* Silent browser fallback. */}
 }
 
-export default function HomeIntroBoundary({children,onReveal}:{
- children:ReactNode;onSignUp:()=>void;onSignIn:()=>void;onReveal?:()=>void;
+export default function HomeIntroBoundary({children,onReveal,onPreview}:{
+ children:ReactNode;onSignUp:()=>void;onSignIn:()=>void;onReveal?:()=>void;onPreview?:(question:string)=>void;
 }){
  const [open,setOpen]=useState(true);
  const checked=useRef(false),allowed=useRef(false);
@@ -48,8 +49,9 @@ export default function HomeIntroBoundary({children,onReveal}:{
   if(checked.current)return;checked.current=true;allowed.current=claim();setOpen(allowed.current);
  },[]);
  const [exiting,setExiting]=useState(false),[night,setNight]=useState(false),[word,setWord]=useState(0);
- const [photo,setPhoto]=useState(0),[photoReady,setPhotoReady]=useState(false);
- const photoImage=useRef<HTMLImageElement>(null);
+ const [entryQuestion,setEntryQuestion]=useState("");
+ const pendingQuestion=useRef("");
+ const previewRef=useRef(onPreview);previewRef.current=onPreview;
  const gate=useRef<HTMLElement>(null),content=useRef<HTMLDivElement>(null);
  const exit=useRef(false),timer=useRef(0),previousFocus=useRef<HTMLElement|null>(null);
  const closeRef=useRef(onReveal);closeRef.current=onReveal;
@@ -66,12 +68,6 @@ export default function HomeIntroBoundary({children,onReveal}:{
    let mode="";try{mode=localStorage.getItem("1muslim-theme-mode")||localStorage.getItem("1muslim-theme")||""}catch{}
    setNight(mode==="night"||mode==="dark"||(mode==="auto"&&matchMedia("(prefers-color-scheme: dark)").matches));
   };theme();window.addEventListener("1muslim:theme-changed",theme);
-  let previousPhoto=-1;
-  try{previousPhoto=Number(sessionStorage.getItem("1muslim:entry-photo")??-1)}catch{}
-  const selected=nextEntryIndex(previousPhoto,pictures.length);
-  setPhotoReady(false);setPhoto(selected);
-  try{sessionStorage.setItem("1muslim:entry-photo",String(selected))}catch{}
-  const preload=new Image();preload.referrerPolicy="no-referrer";preload.src=pictures[(selected+1)%pictures.length].imageUrl;
   // Home remains the sole narrator; respect its existing speaker preference.
   const stopOffering=offerHomeEntryNarration();
   return()=>{stopOffering();window.removeEventListener("1muslim:theme-changed",theme)};
@@ -88,35 +84,32 @@ export default function HomeIntroBoundary({children,onReveal}:{
   sync();motion.addEventListener("change",sync);
   return()=>{clearInterval(interval);motion.removeEventListener("change",sync)};
  },[open,exiting]);
- useEffect(()=>{
-  const img=photoImage.current;
-  if(open&&img)return watchHomeEntryPhoto(img,setPhotoReady);
- },[open,photo]);
  const finish=()=>{
-  setOpen(false);closeRef.current?.();
+  setEntryQuestion(pendingQuestion.current);setOpen(false);closeRef.current?.();
+  if(pendingQuestion.current)previewRef.current?.(pendingQuestion.current);
   window.dispatchEvent(new Event(HOME_ENTRY_REVEALED));
   requestAnimationFrame(()=>{
    const focus=content.current?.querySelector<HTMLElement>('textarea:not([disabled]),button');
    (focus||previousFocus.current)?.focus({preventScroll:true});
   });
  };
- const enter=()=>{
+ const enter=(query="")=>{
   if(exit.current)return;exit.current=true;
   const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
-  requestHomeEntryNarration(true);entrySound();
+  pendingQuestion.current=query;
+  if(!query)requestHomeEntryNarration(true);entrySound();
   if(!reduced){try{navigator.vibrate?.(12)}catch{/* Unsupported device. */}}
   setExiting(true);
   timer.current=window.setTimeout(finish,reduced?0:HOME_ENTRY_EXIT_MS);
  };
- const selected=pictures[photo];
- return <EntryReady.Provider value={!open}>
+ return <EntryReady.Provider value={!open}><EntryQuestion.Provider value={entryQuestion}>
   <div className="hhEntryHost" data-ready={!open}>
    <div ref={content} className="hhEntryHome" inert={open||undefined}>{children}</div>
    {open&&<section ref={gate} className="hhEntryOverlay" data-state={exiting?"exiting":"ready"} data-night={night}
     role="dialog" aria-modal="true" aria-labelledby="hhEntryTitle" onKeyDown={event=>{
      if(event.key==="Escape"){event.preventDefault();enter();return}
      if(event.key==="Tab"){
-      const buttons=Array.from(gate.current?.querySelectorAll<HTMLElement>('button,a[href]')||[]);
+      const buttons=Array.from(gate.current?.querySelectorAll<HTMLElement>('button,a[href],video[controls]')||[]);
       const first=buttons[0],last=buttons.at(-1);
       if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus()}
       else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus()}
@@ -126,13 +119,9 @@ export default function HomeIntroBoundary({children,onReveal}:{
     <div className="hhEntrySeam" aria-hidden="true"/>
     <h1 id="hhEntryTitle" className="hhEntrySrOnly">As-salāmu ʿalaykum — welcome to 1Muslim.Live</h1>
     <div className="hhEntryBody">
-     <figure className="hhEntryPhoto" data-ready={photoReady}>
-      <div className="hhEntryPhotoFallback" aria-hidden="true"><span>1Muslim.Live</span></div>
-      <img ref={photoImage} key={selected.imageUrl} src={selected.imageUrl} alt={selected.title} referrerPolicy="no-referrer"/>
-      <figcaption><a href={selected.pageUrl} target="_blank" rel="noopener noreferrer" aria-label={selected.title+" · Photo by "+selected.attribution+" on Pexels"}>{selected.attribution} · Pexels</a></figcaption>
-     </figure>
+     <HomeEntryReel exiting={exiting} onOpen={enter}/>
      <div className="hhEntryLockZone">
-      <button className="hhEntryGo" type="button" onClick={enter} aria-label="Enter Home" aria-disabled={exiting}>
+      <button className="hhEntryGo" type="button" onClick={()=>enter()} aria-label="Enter Home" aria-disabled={exiting}>
        <span className="hhEntryRing hhEntryRingOuter" aria-hidden="true"/>
        <span className="hhEntryRing hhEntryRingMiddle" aria-hidden="true"/>
        <span className="hhEntryRing hhEntryRingInner" aria-hidden="true"/>
@@ -148,5 +137,5 @@ export default function HomeIntroBoundary({children,onReveal}:{
     </div>
    </section>}
   </div>
- </EntryReady.Provider>;
+ </EntryQuestion.Provider></EntryReady.Provider>;
 }

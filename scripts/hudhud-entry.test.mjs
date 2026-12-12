@@ -113,8 +113,14 @@ test("overlay preserves one mounted Home, existing voice, source loading and one
  assert.match(overlay,/useState\(true\)/);assert.doesNotMatch(overlay,/useState\(claim\)/);
  assert.match(overlay,/if\(exit\.current\)return;exit\.current=true/);
  assert.match(overlay,/inert=\{open\|\|undefined\}/);
- assert.match(overlay,/watchHomeEntryPhoto\(img,setPhotoReady\)/);
- assert.match(overlay,/href=\{selected.pageUrl\}/);
+ const reel=read("app/search/HomeEntryReel.tsx");
+ assert.match(overlay,/<HomeEntryReel exiting=\{exiting\} onOpen=\{enter\}\/>/);
+ assert.match(reel,/probe\.decode\(\)/);
+ assert.match(reel,/current\.ms\+1400/);
+ assert.match(reel,/href=\{current.source\}/);
+ assert.match(reel,/onClick=\{\(\)=>onOpen\(current.query\)\}/);
+ assert.match(reel,/ms:1000,arabic:p.arabic/);
+ assert.match(reel,/1muslim-commercial\.mp4/);
  assert.equal((overlay.match(/<button\b/g)||[]).length,1);
  assert.match(overlay,/aria-label="Enter Home"/);
  assert.match(overlay,/hhEntryRingOuter/);assert.match(overlay,/hhEntryIris/);
@@ -139,4 +145,17 @@ test("overlay preserves one mounted Home, existing voice, source loading and one
  assert.match(shop,/onInteraction\?\.\(\);voice.cancel\(\)/);
  assert.match(shop,/const hear=\(gesture=false\)=>\{onInteraction\?\.\(\);voice.hear\(gesture\)\}/);
  assert.match(voice,/const cancel=useCallback\(\(\)=>\{\s*stop\(\);setState/);
+});
+
+test("2026 iris gate preserves its single enter action and reduced-motion path",()=>{
+ const css=read("app/search/hudhud-entry.css");
+ const entry=read("app/search/HomeIntroBoundary.tsx");
+ assert.match(css,/hhEntryOuterIdle 24s linear infinite/);
+ assert.match(css,/hhEntryMiddleIdle 38s linear infinite/);
+ assert.match(css,/hhEntryOrbFloat 5s ease-in-out infinite/);
+ assert.match(css,/hhEntryOrbRelease/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)[\s\S]*?animation:none!important/);
+ assert.match(entry,/aria-label="Enter Home"/);
+ assert.match(entry,/reduced\?0:HOME_ENTRY_EXIT_MS/);
+ assert.equal(HOME_ENTRY_EXIT_MS,1250);
 });
