@@ -12,6 +12,8 @@ export function hudHudDirectionScene(question="",narration=""){
  const prayerWord=/\b(?:pray|prayer|salah|salat)\b/i;
  const makkahWord=/\b(?:makkah|mecca)\b/i;
  const facingPrompt=/\b(?:direction|which way|face|facing|toward|towards|bearing|point|turn|orient)\b/i;
+ const explicitKaabaStudy=/\b(?:kaaba|kabah|ka\x27bah)\b/i.test(q)&&!facingPrompt.test(q)&&!/\bqibla(?:h)?\b/i.test(q)&&/\b(?:tell me about|explain|history|significance|photos?|pictures?|images?|describe)\b/i.test(q);
+ if(explicitKaabaStudy)return null;
  const narratedQibla=qiblaWord.test(speech)&&/\b(?:direction|face|facing|turn|north|bearing|compass)\b/i.test(speech);
  const compassRequest=/\b(?:compass|magnetic north|true north|cardinal directions?|bearings?|navigation compass)\b/i;
  // The user's explicit generic compass request beats stray Qibla references in
@@ -37,6 +39,7 @@ export function hudHudCompassFeatureReply(question=""){
  const q=String(question||"").trim().replace(/\s+/g," ").slice(0,400);
  if(!/(?:\bcompass\b|\bqibla(?:h)?\b|\bkaaba\b|\bka'bah\b|\b(?:what|which) direction (?:do|should|must) (?:i|we) (?:pray|face)\b|\bwhich way (?:should|do) (?:i|we) (?:pray|face)\b)/i.test(q))return null;
  if(!/(?:\b(?:can|could|will|would)\s+(?:you\s+)?(?:show|open|display|bring up|find)\b|\b(?:show|open|display|bring up|pull up|let me see|i want to see|where is|how do i open|can i see|can we see|do you have|does (?:this|1muslim|hudhud) have|is there|is it available|where do i find)\b|\b(?:what|which) direction (?:do|should|must) (?:i|we) (?:pray|face)\b|\bwhich way (?:should|do) (?:i|we) (?:pray|face)\b)/i.test(q))return null;
+ if(/\b(?:kaaba|kabah|ka\x27bah)\b/i.test(q)&&/\b(?:photos?|pictures?|images?|history|significance)\b/i.test(q)&&!/\b(?:direction|compass|qibla|which way|face|facing)\b/i.test(q))return null;
  const prayer=/(?:\bqibla(?:h)?\b|\bkaaba\b|\bka'bah\b|\b(?:what|which) direction (?:do|should|must) (?:i|we) (?:pray|face)\b|\b(?:pray|prayer|salah)\b.{0,35}\b(?:face|direction|way)\b)/i.test(q);
  return prayer?"Yes, HudHud has a live Qibla compass. Muslims pray facing the Kaaba in Makkah. Tap the compass to allow motion and location access and see the direction to the Kaaba.":
   "Yes, 1Muslim.Live has a built-in live compass. It appears above in HudHud's media display. Tap the compass to enable motion and refresh your location. The Kaaba marker shows Makkah's direction after location access is allowed.";

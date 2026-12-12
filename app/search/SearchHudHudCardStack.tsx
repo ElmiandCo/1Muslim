@@ -2,6 +2,11 @@
 import HudHudShopHero from "./HudHudShopHero";
 import type {HudHudShopVoice} from "../lib/hudhud-shop-presentation";
 import {useHudHudNasa} from "./useHudHudNasa";
+import {useHomeEntryLaunch} from "./HomeIntroBoundary";
+import {ENTRY_KAABA_QUERY} from "../lib/hudhud-entry-launch";
+import HudHudEntryKaaba from "./HudHudEntryKaaba";
+import HudHudNasaConversation from "./HudHudNasaConversation";
+import "./hudhud-entry-launch.css";
 import {useHudHudAdaptive} from "./useHudHudAdaptive";
 import {contextualRecap} from "../lib/hudhud-interface";
 import {sentenceSubject,matchesContext,publicTarget} from "../lib/hudhud-visual-training";
@@ -992,6 +997,19 @@ export default function SearchHudHudCardStack({
   playing:!!storyboard?.playing&&!playbackPaused,paused:playbackPaused,pause:onPause,
   welcome:welcomeActive,stopWelcome,player:sourcePlayer
  });
+ const entryLaunch=useHomeEntryLaunch();
+ const entryPreview=entryLaunch.topic==="kaaba"&&dual&&!freeLimitReached&&!hasReply&&!preparing&&!question.trim()&&!nasa.open&&!shopping&&!cinema.open;
+ const lastEntryLaunch=useRef<string|null>(null);
+ useEffect(()=>{
+  const topic=entryLaunch.topic;
+  if(!topic){lastEntryLaunch.current=null;return}
+  if(!dual||freeLimitReached)return;
+  if(topic==="kaaba"){if(hasReply||preparing||question.trim())entryLaunch.clear();return}
+  if(lastEntryLaunch.current===topic)return;
+  if(topic==="space"){if(!nasa.command("expand NASA map"))return;lastEntryLaunch.current=topic;entryLaunch.clear()}
+  else if(topic==="shop"&&onIdlePhotoQuery){lastEntryLaunch.current=topic;entryLaunch.clear();onIdlePhotoQuery("Shop for prayer mats")}
+  else if(topic!=="shop"){lastEntryLaunch.current=topic;entryLaunch.clear()}
+ },[entryLaunch.topic,dual,freeLimitReached,hasReply,preparing,question,nasa.open]);
  nasaOpen.current=nasa.open;
  useLayoutEffect(()=>{
   if(!nasa.open)return;
@@ -1956,7 +1974,7 @@ export default function SearchHudHudCardStack({
        disabled={!mediaInfoMode||sceneIndex>=scenes.length-1} tabIndex={mediaInfoMode?0:-1}
        aria-label="Next presentation subject" onClick={()=>onSelectSlide?.(Math.min(scenes.length-1,sceneIndex+1))}>›</button>}
     </div>
-    {MEMBERSHIPS.map((tier,index)=><button type="button" key={tier.id} data-plan={tier.id}
+    {MEMBERSHIPS.map((tier,index)=>tier.id==="pro"&&!freeLimitReached?null:<button type="button" key={tier.id} data-plan={tier.id}
      className={"shcTierButton"+(index===selectedPlan?" shcTierActive":"")}
      disabled={mediaInfoMode||Boolean(requestedVerseKey)} tabIndex={mediaInfoMode||requestedVerseKey?-1:0}
      aria-hidden={mediaInfoMode||Boolean(requestedVerseKey)}
@@ -2055,7 +2073,7 @@ export default function SearchHudHudCardStack({
   return watchHomePhoto(root,JSON.parse(visibleSources),(scene,valid)=>setHudHudVisibleScene(owner,scene,line,valid));
  },[dragStorageKey,frameKey,line,visibleSources,galleryPage,heldColorCue,suspended,resetFading,gamePhase,
     showingMembership,directionMode,privateConversation,requestedVerseKey,prophetVisual,quranAnalytics]);
- return <div data-nasa={nasa.open?"true":undefined} data-pinned={pair?"true":undefined} data-idle-deck={idleDeck?"true":undefined} data-cinema={cinema.open?(cinema.closing?"closing":"open"):undefined} data-orb-mode={techOrbVisible&&!cinema.open&&!nasa.open?orb.mode:"free"} ref={panes.root} className={dual?"hhPanes":"hhPassThrough"}
+ return <div data-nasa={nasa.open?"true":undefined} data-nasa-expanded={nasa.expanded?"true":undefined} data-entry-kaaba={entryPreview?"true":undefined} data-pinned={pair?"true":undefined} data-idle-deck={idleDeck?"true":undefined} data-cinema={cinema.open?(cinema.closing?"closing":"open"):undefined} data-orb-mode={techOrbVisible&&!cinema.open&&!nasa.open?orb.mode:"free"} ref={panes.root} className={dual?"hhPanes":"hhPassThrough"}
    data-flight-session={readerSession} data-mic-live={listening?"true":"false"}
    data-ambient-phase={ambientPhase}
    data-act-first={voiceLabel&&!privateConversation&&!requestedVerseKey&&!prophetVisual?"true":undefined}
@@ -2293,6 +2311,7 @@ export default function SearchHudHudCardStack({
    <HudHudNumberedBeat key={slideIndex+":"+homeBeat.order} cue={homeBeat}
     hasPhoto={Boolean(imageUrl||selectedGallery.length||activeDirectedPhoto?.src)}/>
   </div>}
+ {entryPreview&&<HudHudEntryKaaba onClose={entryLaunch.clear} onPlay={()=>{entryLaunch.clear();stopWelcome?.();onIdlePhotoQuery?.(ENTRY_KAABA_QUERY)}}/>}
  {hasReply&&showingMembership&&<button type="button" className="shcStoryReview"
    aria-label="Return to HudHud's latest story"
    onClick={()=>{setMembershipChoice({line,open:false})}}>↶ Review HudHud's story</button>}
@@ -2303,11 +2322,12 @@ export default function SearchHudHudCardStack({
  {dockedCommand&&<div className="shcPreviewFlowClearance"
    data-preview-clearance={previewRailClearance>0?"reserved":"none"}
    style={{height:previewRailClearance+"px"}} aria-hidden="true"/>}
-  {dockedCommand&&<section className="shcRestoredCommandDock" inert={nasa.expanded||undefined} data-messenger-dock={editorial&&commandCenter?"true":"false"}
+  {dockedCommand&&<section className="shcRestoredCommandDock" data-messenger-dock={editorial&&commandCenter?"true":"false"}
     data-command-resizing={commandResizing?"true":"false"}
    style={{"--shc-command-height":(inlineComposer?.active?Math.max(commandHeight,340):commandHeight)+"px"} as CSSProperties}
    aria-label="HudHud Command Center, spoken words and your microphone transcript">
    {voiceCard}
+   {nasa.expanded&&!inlineComposer?.active&&<HudHudNasaConversation listening={listening} answer={visualConfirmation} onMic={()=>togglePanelMicrophone(false)} onAsk={text=>(onMessengerSend??onIdlePhotoQuery)?.(text)} onGuide={()=>onDescribeMedia?.("Drag to look around, pinch to zoom, and use NASA’s menu to choose a planet or spacecraft. Tap the microphone or type your question below. Tell me the name of the object you are exploring.")}/>}
  </section>}
  {dual&&<HudHudVoiceRibbon bands={audioBands} speaking={speaking||reader.playing||recitation.playing||explanation?.status==="speaking"||welcomeActive||Boolean(visualConfirmation.trim()&&visualConfirmationChar!==-2)}
    listening={listening} paused={playbackPaused}/>}

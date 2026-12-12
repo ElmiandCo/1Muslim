@@ -134,3 +134,28 @@
 .hhEntryUtilities .hhEntryContinue{font-weight:700;color:var(--gate-ink)}
 .hhEntryLockZone[data-handoff=true] .hhEntryOrb{transform:scale(1.15);transition:transform .55s}
 @media(prefers-reduced-motion:reduce){.hhEntryLockZone[data-handoff=true] .hhEntryOrb{transform:none}}
+
+/* Living celestial launcher: the same liquid-glass renderer, no substituted image. */
+.hhEntryGo .hhEntryOrb{top:23%;width:54%;filter:drop-shadow(0 10px 20px #776bf342);transition:filter .65s,transform .65s}
+.hhEntryOrb:after{content:"";position:absolute;inset:14%;border-radius:50%;box-shadow:inset 0 1px 3px #fff9,0 0 30px #8779ff45;pointer-events:none}
+.hhEntryOrb .hnOrbWebGL,.hhEntryOrb .hnOrbCanvas{filter:saturate(1.16) drop-shadow(0 0 8px #9887ff66)}
+.hhEntryGo .hhEntryType{top:66%}
+.hhEntryGo .hhEntryEnter{bottom:5%}
+.hhEntryMagneticStar{transform-origin:200px 18px;transition:transform .68s cubic-bezier(.2,1.35,.32,1);will-change:transform}
+.hhEntryCelestial[data-captured=true]{z-index:4}
+.hhEntryCelestial[data-captured=true] .hhEntryDirectionRay>path{opacity:.12;transition:opacity .45s}
+.hhEntryLockZone[data-captured=true] .hhEntryOrb{filter:drop-shadow(0 0 24px #8ae3ee) drop-shadow(0 0 32px #9a81ff9c);animation:hhMagneticBloom .8s cubic-bezier(.2,1.3,.3,1) both}
+@keyframes hhMagneticBloom{0%{scale:1}43%{scale:1.12}72%{scale:.98}100%{scale:1.03}}
+.hhEntryLockZone[data-captured=true] .hhEntryWaveField{animation:hhMagneticBloom .8s ease both}
+.hhEntryOrbitMenu{position:absolute;top:calc((100% - 58px)/2);left:50%;width:min(76vw,320px,77cqh);aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none;z-index:5}
+.hhEntryOrbitGesture{position:absolute;inset:-3%;width:106%;height:106%;overflow:visible;pointer-events:none;touch-action:none}
+.hhEntryOrbitGesture circle{pointer-events:stroke;cursor:grab;touch-action:none}
+.hhEntryOrbitItems{position:absolute;inset:0;pointer-events:none}
+.hhEntryOrbitItems button{position:absolute;left:var(--orbit-x);top:var(--orbit-y);transform:translate(-50%,-50%);width:clamp(27px,9vw,36px);height:clamp(27px,9vw,36px);border-radius:50%;border:1px solid #b9b1ef66;background:var(--gate-center);box-shadow:0 3px 12px #5b55ad1f;color:var(--gate-ink);display:grid;place-items:center;font:600 16px system-ui;cursor:pointer;pointer-events:auto;transition:left .4s cubic-bezier(.2,.8,.2,1),top .4s cubic-bezier(.2,.8,.2,1),scale .25s,box-shadow .25s}
+.hhEntryOrbitItems button[data-selected=true]{scale:1.27;box-shadow:0 0 16px #8d7eff99;border-color:#8e7aff}
+.hhEntryOrbitItems button:focus-visible{outline:2px solid #7664eb;outline-offset:3px}
+.hhEntryLockZone[data-captured=true] .hhEntryOrbitItems button[data-selected=true]{opacity:0;pointer-events:none}
+.hhEntryKaabaManual{position:absolute;bottom:65px;left:50%;transform:translateX(-50%);z-index:6;border:0;background:transparent;color:var(--gate-muted);font:600 10px system-ui;white-space:nowrap;cursor:pointer}
+.hhEntryOverlay[data-state=exiting] .hhEntryOrbitMenu,.hhEntryOverlay[data-state=exiting] .hhEntryKaabaManual{opacity:0;pointer-events:none}
+@media(orientation:landscape) and (max-height:580px){.hhEntryOrbitMenu{width:min(76cqh,290px,70vw)}}
+@media(prefers-reduced-motion:reduce){.hhEntryMagneticStar,.hhEntryOrbitItems button,.hhEntryOrb{animation:none!important;transition:none!important}}

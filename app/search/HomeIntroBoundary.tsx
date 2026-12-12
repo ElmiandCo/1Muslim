@@ -5,11 +5,15 @@ import {hudHudSpeakerOptedIn,hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../
 import {HOME_ENTRY_EXIT_MS,HOME_ENTRY_REVEALED,homeEntryAllowed,nextEntryIndex,offerHomeEntryNarration,requestHomeEntryNarration,watchHomeEntryPhoto} from "./hudhud-entry";
 import HomeEntryCommercial from "./HomeEntryCommercial";
 import HudHudNanoOrb from "../components/HudHudNanoOrb";
+import HomeEntryOrbitMenu from "./HomeEntryOrbitMenu";
+import {ENTRY_TOPICS,entryRoute,type EntryTopic,type EntryRoute} from "../lib/hudhud-entry-launch";
 import {EntryCelestialDial,useEntryDirection} from "./HomeEntryCelestial";
 import "./hudhud-entry.css";
 
 const EntryReady=createContext(true);
 export const useHomeEntryReady=()=>useContext(EntryReady);
+const EntryLaunch=createContext<{topic:EntryTopic|null;clear:()=>void}>({topic:null,clear:()=>{}});
+export const useHomeEntryLaunch=()=>useContext(EntryLaunch);
 type EntryMicPort={active:boolean;available:boolean;status:string;start:()=>void;stop:()=>void};
 const EntryMicRegister=createContext<((port:EntryMicPort|null)=>void)|null>(null);
 /** Existing Home owns recognition. The gate only calls its registered gesture
@@ -66,8 +70,8 @@ function entrySound(){
  }catch{/* Silent browser fallback. */}
 }
 
-export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,onSignOut}:{
- children:ReactNode;onSignUp:()=>void;onSignIn:()=>void;onSignOut?:()=>void|Promise<void>;onReveal?:()=>void;
+export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,onSignOut,onOpenFeature}:{
+ children:ReactNode;onSignUp:()=>void;onSignIn:()=>void;onSignOut?:()=>void|Promise<void>;onReveal?:()=>void;onOpenFeature?:(href:EntryRoute)=>void;
 }){
  const [open,setOpen]=useState(true);
  const checked=useRef(false),allowed=useRef(false);
@@ -80,6 +84,12 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
  const direction=useEntryDirection(open&&!exiting);
  const [navigationStarted,setNavigationStarted]=useState(false);
  const [handoff,setHandoff]=useState(false);
+ const [selectedTopic,setSelectedTopic]=useState<EntryTopic>("kaaba");
+ const [launch,setLaunch]=useState<EntryTopic|null>(null);
+ const clearLaunch=useCallback(()=>setLaunch(null),[]);
+ const queuedTopic=useRef<EntryTopic|null>(null);
+ const chosen=ENTRY_TOPICS.find(item=>item.id===selectedTopic)||ENTRY_TOPICS[0];
+ const captured=navigationStarted&&selectedTopic==="kaaba"&&direction.aligned;
  const [previousPhotoIndex,setPreviousPhotoIndex]=useState<number|null>(null);
  const [speaker,setSpeaker]=useState(false);
  const [mic,setMic]=useState<EntryMicPort|null>(null);
@@ -169,8 +179,10 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
   if(next){requestHomeEntryNarration(true);window.dispatchEvent(new CustomEvent("1muslim:media-audio-gesture",{detail:{source:"hudhud-entry-speaker"}}))}
  };
  const finish=()=>{
-  setOpen(false);closeRef.current?.();
+  const topic=queuedTopic.current;queuedTopic.current=null;
+  setLaunch(topic);setOpen(false);closeRef.current?.();
   window.dispatchEvent(new Event(HOME_ENTRY_REVEALED));
+  const route=topic&&entryRoute(topic);if(route){onOpenFeature?.(route);return}
   requestAnimationFrame(()=>{
    const focus=content.current?.querySelector<HTMLElement>('textarea:not([disabled]),button');
    (focus||previousFocus.current)?.focus({preventScroll:true});
@@ -179,19 +191,21 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
  const enter=()=>{
   if(exit.current)return;exit.current=true;
   const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
-  requestHomeEntryNarration(true);entrySound();
+  if(!queuedTopic.current||queuedTopic.current==="search")requestHomeEntryNarration(true);entrySound();
   if(!reduced){try{navigator.vibrate?.(12)}catch{/* Unsupported device. */}}
   setExiting(true);
   timer.current=window.setTimeout(finish,reduced?0:HOME_ENTRY_EXIT_MS);
  };
  const activateDirection=()=>{setNavigationStarted(true);direction.enable()};
+ const launchTopic=(topic:EntryTopic)=>{queuedTopic.current=topic;setHandoff(true);enter()};
  const activateOrb=()=>{
-  if(!navigationStarted){activateDirection();return}
-  if(mic?.active&&direction.bearing!==null){setHandoff(true);enter();return}
+  if(!navigationStarted&&selectedTopic==="kaaba"){activateDirection();return}
+  if(selectedTopic!=="kaaba"||captured){launchTopic(selectedTopic);return}
   if(direction.status!=="locating")activateDirection();
  };
+ const selectTopic=(topic:EntryTopic)=>{setSelectedTopic(topic);if(topic==="kaaba"&&!navigationStarted)activateDirection()};
  const selected=pictures[photo];
- return <EntryReady.Provider value={!open}><EntryMicRegister.Provider value={open?registerMic:null}>
+ return <EntryReady.Provider value={!open}><EntryLaunch.Provider value={{topic:launch,clear:clearLaunch}}><EntryMicRegister.Provider value={open?registerMic:null}>
   <div className="hhEntryHost" data-ready={!open}>
    <div ref={content} className="hhEntryHome" inert={open||undefined}>{children}</div>
    {open&&<section ref={gate} className="hhEntryOverlay" data-state={exiting?"exiting":"ready"} data-night={night}
@@ -215,29 +229,31 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
       {!adActive&&<figcaption><span>{selected.title}</span><a href={selected.pageUrl} target="_blank" rel="noopener noreferrer" aria-label={selected.title+" · "+selected.source}>{selected.attribution?selected.attribution+" · ":""}{selected.source}</a></figcaption>}
       {adActive&&<HomeEntryCommercial exiting={exiting} onFinish={()=>setAdActive(false)}/>}
      </figure>
-     <div className="hhEntryLockZone" data-navigation={navigationStarted?"active":"idle"} data-handoff={handoff} data-visual-night={night}>
-      <button className="hhEntryGo" type="button" onClick={activateOrb} aria-label={!navigationStarted?"Find Qibla direction":mic?.active&&direction.bearing!==null?"Continue with HudHud":"Recalibrate Qibla direction"} aria-disabled={exiting}>
+     <div className="hhEntryLockZone" data-navigation={navigationStarted?"active":"idle"} data-handoff={handoff} data-visual-night={night} data-captured={captured} data-topic={selectedTopic}>
+      <button className="hhEntryGo" type="button" onClick={activateOrb} aria-label={selectedTopic!=="kaaba"?"Open "+chosen.label:captured?"Open Kaaba presentation":!navigationStarted?"Find Qibla direction":"Recalibrate Qibla direction"} aria-disabled={exiting}>
        <svg className="hhEntryWaveField" viewBox="0 0 280 280" fill="none" aria-hidden="true">
         <defs><linearGradient id="hhEntryWaveSpectrum" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#72d5f6"/><stop offset=".48" stopColor="#7664eb"/><stop offset="1" stopColor="#c19bf8"/></linearGradient></defs>
         {waves.map(({path,line})=><path key={line} d={path} stroke="url(#hhEntryWaveSpectrum)" strokeWidth={line===3?1.65:.8} opacity={.45+line*.065} style={{animationDelay:line*-.43+"s"}}/>)}
        </svg>
-       <EntryCelestialDial bearing={navigationStarted?direction.bearing:null} angle={direction.angle} north={direction.north}/>
+       <EntryCelestialDial bearing={navigationStarted&&selectedTopic==="kaaba"?direction.bearing:null} angle={direction.angle} north={direction.north} captured={captured} magnification={direction.magnification}/>
        <span className="hhEntryRing hhEntryRingOuter" aria-hidden="true"/>
        <span className="hhEntryRing hhEntryRingMiddle" aria-hidden="true"/>
        <span className="hhEntryRing hhEntryRingInner" aria-hidden="true"/>
        <span className="hhEntryIris" aria-hidden="true"/>
-       <span className="hhEntryOrb" aria-hidden="true" data-aligned={navigationStarted&&direction.live&&Math.abs(((direction.angle+180)%360+360)%360-180)<=6}>
+       <span className="hhEntryOrb" aria-hidden="true" data-aligned={captured}>
         <HudHudNanoOrb listening={handoff&&!!mic?.active} processing={navigationStarted&&direction.status==="locating"}/>
        </span>
        <span className="hhEntryType" aria-hidden="true" key={exiting?"unlock":word}>
-        <strong>{exiting?"HudHud":navigationStarted?(direction.status==="locating"?"Finding direction":direction.bearing!==null?"Qibla direction":"Find your direction"):copy[word].title}</strong>
-        <small>{exiting?"Welcome home":navigationStarted?(direction.bearing!==null?(mic?.active?"Tap again to meet HudHud":"Turn toward the star"):"Allow location to find the Kaaba"):copy[word].detail}</small>
+        <strong>{exiting?chosen.label:selectedTopic!=="kaaba"?chosen.label:captured?"Kaaba":navigationStarted?(direction.status==="locating"?"Finding direction":direction.bearing!==null?"Qibla direction":"Find your direction"):copy[word].title}</strong>
+        <small>{exiting?"Welcome home":selectedTopic!=="kaaba"?chosen.description:captured?"Aligned · tap to explore":navigationStarted?(direction.bearing!==null?"Turn toward the star":"Allow location to find the Kaaba"):copy[word].detail}</small>
        </span>
-       <span className="hhEntryEnter" aria-hidden="true">{exiting?"OPEN":navigationStarted?(mic?.active&&direction.bearing!==null?"HUDHUD":"DIRECTION"):"TAP TO ALIGN"} <span>↗</span></span>
+       <span className="hhEntryEnter" aria-hidden="true">{exiting?"OPEN":selectedTopic!=="kaaba"||captured?"OPEN":navigationStarted?"DIRECTION":"TAP TO ALIGN"} <span>↗</span></span>
       </button>
-      <button type="button" className="hhEntryDirectionAction" data-live={direction.live} onClick={activateDirection} disabled={direction.status==="locating"}
+      <HomeEntryOrbitMenu selected={selectedTopic} onSelect={selectTopic}/>
+      {selectedTopic==="kaaba"&&navigationStarted&&!captured&&<button type="button" className="hhEntryKaabaManual" onClick={()=>launchTopic("kaaba")}>Explore Kaaba ↗</button>}
+      <button type="button" className="hhEntryDirectionAction" data-live={direction.live} onClick={()=>{setSelectedTopic("kaaba");activateDirection()}} disabled={direction.status==="locating"}
        aria-label={direction.bearing===null?"Enable location and motion to find the direction of the Kaaba":direction.live?"Recalibrate direction to the Kaaba": "Enable live direction; bearing "+Math.round(direction.bearing)+" degrees from true north"}>
-       <span aria-hidden="true">✧</span> {direction.status==="locating"?"Finding direction…":direction.bearing!==null?(direction.live?"Direction active":Math.round(direction.bearing)+"° · north reference"):direction.status==="denied"?"Allow direction access":direction.status==="unavailable"?"Retry direction":"Enable direction"}
+       <span aria-hidden="true">✧</span> {direction.status==="locating"?"Finding direction…":direction.bearing!==null?(direction.live?(direction.aligned?"Qibla aligned":"Direction active"):Math.round(direction.bearing)+"° · north reference"):direction.status==="denied"?"Allow direction access":direction.status==="unavailable"?"Retry direction":"Enable direction"}
       </button>
       <div className="hhEntryUtilities" aria-label="Entrance preferences and account">
        <button type="button" className="hhEntryMic" aria-label={mic?.active?"Turn microphone off":"Enable HudHud microphone"} aria-pressed={!!mic?.active}
@@ -254,5 +270,5 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
     </div>
    </section>}
   </div>
- </EntryMicRegister.Provider></EntryReady.Provider>;
+ </EntryMicRegister.Provider></EntryLaunch.Provider></EntryReady.Provider>;
 }
