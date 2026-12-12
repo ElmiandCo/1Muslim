@@ -5,18 +5,12 @@ import Link from "next/link";
 import {magneticField} from "magvar";
 import "./profile-qibla-navigation.css";
 
-const MAKKAH={latitude:21.422487,longitude:39.826206};
+import {bearingToKaaba} from "../lib/qibla-bearing";
 const wrap=(degrees:number)=>((degrees%360)+360)%360;
 const point=(angle:number,radius:number)=>{
  const radians=(wrap(angle)-90)*Math.PI/180;
  return {x:160+radius*Math.cos(radians),y:160+radius*Math.sin(radians)};
 };
-function bearingToKaaba(latitude:number,longitude:number){
- // Initial great-circle bearing from geodetic coordinates to the Kaaba.
- const rad=Math.PI/180,lat1=latitude*rad,lat2=MAKKAH.latitude*rad;
- const dLon=(MAKKAH.longitude-longitude)*rad;
- return wrap(Math.atan2(Math.sin(dLon),Math.cos(lat1)*Math.tan(lat2)-Math.sin(lat1)*Math.cos(dLon))/rad);
-}
 const compassPoint=(value:number)=>["N","NE","E","SE","S","SW","W","NW"][Math.round(wrap(value)/45)%8];
 type SensorSource="magnetic"|"absolute"|null;
 type SensorEvent=DeviceOrientationEvent&{webkitCompassHeading?:number;webkitCompassAccuracy?:number};

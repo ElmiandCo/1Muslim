@@ -10,8 +10,9 @@ export default function HudHudCardComposer({active,draft,speechText,listening,di
  const input=useRef<HTMLTextAreaElement>(null);
  useEffect(()=>{
   if(!active)return;
+  const desktop=window.matchMedia("(min-width: 768px) and (hover: hover) and (pointer: fine)").matches;
   const motion=window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth";
-  const reveal=()=>input.current?.scrollIntoView({block:"nearest",behavior:motion});
+  const reveal=()=>{if(!desktop||input.current?.closest(".smhCompanionComposer"))input.current?.scrollIntoView({block:"nearest",behavior:motion})};
   const timer=window.setTimeout(()=>{input.current?.focus({preventScroll:true});reveal()},70);
   const viewport=window.visualViewport;
   viewport?.addEventListener("resize",reveal);
@@ -30,10 +31,10 @@ export default function HudHudCardComposer({active,draft,speechText,listening,di
     onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing&&window.matchMedia("(pointer:fine)").matches){event.preventDefault();if(draft.trim()&&!disabled)onSend()}}}/>
    {speechText.trim()&&<p className="hhInlineComposeInterim" role="status" aria-live="polite"><span aria-hidden="true">◉ </span>{speechText}</p>}
    <footer><button className="hhInlineComposeMic" type="button" onClick={onMicrophone} aria-label={listening?"Pause voice dictation":"Start voice dictation"} aria-pressed={listening}>
-     <span aria-hidden="true">{listening?"◉":"♩"}</span> {listening?"Listening…":"Voice to text"}
+     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M9 22h6"/></svg> {listening?"Dictating…":"Dictate"}
     </button>
     <span className="hhInlineComposeCount" aria-label={draft.length+" of 900 characters"}>{draft.length} / 900</span>
-    <button className="hhInlineComposeSend" type="submit" disabled={!draft.trim()||disabled} aria-label="Send your message to HudHud">↑</button>
+    <button className="hhInlineComposeSend" type="submit" disabled={!draft.trim()||disabled} aria-label="Send your message to HudHud"><span>Send</span><span aria-hidden="true">↑</span></button>
    </footer>
   </form>;
 }

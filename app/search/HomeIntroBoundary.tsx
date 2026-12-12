@@ -3,6 +3,9 @@ import {createContext,useCallback,useContext,useEffect,useLayoutEffect,useRef,us
 import {HOME_GALLERY_PHOTOS,homeHeroPhotoUrl} from "./search-home-gallery-data";
 import {hudHudSpeakerOptedIn,hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import {HOME_ENTRY_EXIT_MS,HOME_ENTRY_REVEALED,homeEntryAllowed,nextEntryIndex,offerHomeEntryNarration,requestHomeEntryNarration,watchHomeEntryPhoto} from "./hudhud-entry";
+import HomeEntryCommercial from "./HomeEntryCommercial";
+import HudHudNanoOrb from "../components/HudHudNanoOrb";
+import {EntryCelestialDial,useEntryDirection} from "./HomeEntryCelestial";
 import "./hudhud-entry.css";
 
 const EntryReady=createContext(true);
@@ -73,6 +76,10 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
  },[]);
  const [exiting,setExiting]=useState(false),[night,setNight]=useState(false),[word,setWord]=useState(0);
  const [photo,setPhoto]=useState(0),[photoReady,setPhotoReady]=useState(false);
+ const [adActive,setAdActive]=useState(true);
+ const direction=useEntryDirection(open&&!exiting);
+ const [navigationStarted,setNavigationStarted]=useState(false);
+ const [handoff,setHandoff]=useState(false);
  const [previousPhotoIndex,setPreviousPhotoIndex]=useState<number|null>(null);
  const [speaker,setSpeaker]=useState(false);
  const [mic,setMic]=useState<EntryMicPort|null>(null);
@@ -135,7 +142,7 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
  },[open,photo]);
  // Keep a decoded, source-linked frame visible during slow or failed fetches.
  useEffect(()=>{
-  if(!open||exiting||pictures.length<2||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  if(!open||exiting||adActive||pictures.length<2||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
   let alive=true,timer=0,nextImage:HTMLImageElement|null=null;
   const rotate=()=>{
    if(!alive)return;
@@ -155,7 +162,7 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
   };
   timer=window.setTimeout(rotate,dwell[photo%dwell.length]);
   return()=>{alive=false;clearTimeout(timer);if(nextImage){nextImage.onload=null;nextImage.onerror=null}};
- },[open,exiting,photo,photoReady]);
+ },[open,exiting,adActive,photo,photoReady]);
  const toggleSpeaker=()=>{
   const next=!speakerRef.current;
   setHudHudVoiceEnabled(next);speakerRef.current=next;setSpeaker(next);
@@ -176,6 +183,12 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
   if(!reduced){try{navigator.vibrate?.(12)}catch{/* Unsupported device. */}}
   setExiting(true);
   timer.current=window.setTimeout(finish,reduced?0:HOME_ENTRY_EXIT_MS);
+ };
+ const activateDirection=()=>{setNavigationStarted(true);direction.enable()};
+ const activateOrb=()=>{
+  if(!navigationStarted){activateDirection();return}
+  if(mic?.active&&direction.bearing!==null){setHandoff(true);enter();return}
+  if(direction.status!=="locating")activateDirection();
  };
  const selected=pictures[photo];
  return <EntryReady.Provider value={!open}><EntryMicRegister.Provider value={open?registerMic:null}>
@@ -199,24 +212,32 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
       <div className="hhEntryPhotoFallback" aria-hidden="true"><span>1Muslim.Live</span></div>
       {previousPhotoIndex!==null&&previousPhotoIndex!==photo&&<img className="hhEntryPreviousPhoto" src={pictures[previousPhotoIndex].imageUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
       <img ref={photoImage} key={selected.imageUrl} src={selected.imageUrl} alt={selected.title} referrerPolicy="no-referrer"/>
-      <figcaption><span>{selected.title}</span><a href={selected.pageUrl} target="_blank" rel="noopener noreferrer" aria-label={selected.title+" · "+selected.source}>{selected.attribution?selected.attribution+" · ":""}{selected.source}</a></figcaption>
+      {!adActive&&<figcaption><span>{selected.title}</span><a href={selected.pageUrl} target="_blank" rel="noopener noreferrer" aria-label={selected.title+" · "+selected.source}>{selected.attribution?selected.attribution+" · ":""}{selected.source}</a></figcaption>}
+      {adActive&&<HomeEntryCommercial exiting={exiting} onFinish={()=>setAdActive(false)}/>}
      </figure>
-     <div className="hhEntryLockZone">
-      <button className="hhEntryGo" type="button" onClick={enter} aria-label="Enter Home" aria-disabled={exiting}>
+     <div className="hhEntryLockZone" data-navigation={navigationStarted?"active":"idle"} data-handoff={handoff} data-visual-night={night}>
+      <button className="hhEntryGo" type="button" onClick={activateOrb} aria-label={!navigationStarted?"Find Qibla direction":mic?.active&&direction.bearing!==null?"Continue with HudHud":"Recalibrate Qibla direction"} aria-disabled={exiting}>
        <svg className="hhEntryWaveField" viewBox="0 0 280 280" fill="none" aria-hidden="true">
         <defs><linearGradient id="hhEntryWaveSpectrum" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#72d5f6"/><stop offset=".48" stopColor="#7664eb"/><stop offset="1" stopColor="#c19bf8"/></linearGradient></defs>
         {waves.map(({path,line})=><path key={line} d={path} stroke="url(#hhEntryWaveSpectrum)" strokeWidth={line===3?1.65:.8} opacity={.45+line*.065} style={{animationDelay:line*-.43+"s"}}/>)}
        </svg>
+       <EntryCelestialDial bearing={navigationStarted?direction.bearing:null} angle={direction.angle} north={direction.north}/>
        <span className="hhEntryRing hhEntryRingOuter" aria-hidden="true"/>
        <span className="hhEntryRing hhEntryRingMiddle" aria-hidden="true"/>
        <span className="hhEntryRing hhEntryRingInner" aria-hidden="true"/>
        <span className="hhEntryIris" aria-hidden="true"/>
-       <span className="hhEntryOrb" aria-hidden="true"/>
-       <span className="hhEntryType" aria-hidden="true" key={exiting?"unlock":word}>
-        <strong>{exiting?"Unlocked":copy[word].title}</strong>
-        <small>{exiting?"Welcome home":copy[word].detail}</small>
+       <span className="hhEntryOrb" aria-hidden="true" data-aligned={navigationStarted&&direction.live&&Math.abs(((direction.angle+180)%360+360)%360-180)<=6}>
+        <HudHudNanoOrb listening={handoff&&!!mic?.active} processing={navigationStarted&&direction.status==="locating"}/>
        </span>
-       <span className="hhEntryEnter" aria-hidden="true">{exiting?"OPEN":"ENTER"} <span>↗</span></span>
+       <span className="hhEntryType" aria-hidden="true" key={exiting?"unlock":word}>
+        <strong>{exiting?"HudHud":navigationStarted?(direction.status==="locating"?"Finding direction":direction.bearing!==null?"Qibla direction":"Find your direction"):copy[word].title}</strong>
+        <small>{exiting?"Welcome home":navigationStarted?(direction.bearing!==null?(mic?.active?"Tap again to meet HudHud":"Turn toward the star"):"Allow location to find the Kaaba"):copy[word].detail}</small>
+       </span>
+       <span className="hhEntryEnter" aria-hidden="true">{exiting?"OPEN":navigationStarted?(mic?.active&&direction.bearing!==null?"HUDHUD":"DIRECTION"):"TAP TO ALIGN"} <span>↗</span></span>
+      </button>
+      <button type="button" className="hhEntryDirectionAction" data-live={direction.live} onClick={activateDirection} disabled={direction.status==="locating"}
+       aria-label={direction.bearing===null?"Enable location and motion to find the direction of the Kaaba":direction.live?"Recalibrate direction to the Kaaba": "Enable live direction; bearing "+Math.round(direction.bearing)+" degrees from true north"}>
+       <span aria-hidden="true">✧</span> {direction.status==="locating"?"Finding direction…":direction.bearing!==null?(direction.live?"Direction active":Math.round(direction.bearing)+"° · north reference"):direction.status==="denied"?"Allow direction access":direction.status==="unavailable"?"Retry direction":"Enable direction"}
       </button>
       <div className="hhEntryUtilities" aria-label="Entrance preferences and account">
        <button type="button" className="hhEntryMic" aria-label={mic?.active?"Turn microphone off":"Enable HudHud microphone"} aria-pressed={!!mic?.active}
@@ -227,7 +248,7 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4"/>{speaker?<><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>:<path d="m17 9 5 6m0-6-5 6"/>}</svg>
        </button>
        <span className="hhEntrySrOnly" role="status">{micRequested?"Waiting for microphone permission.":mic?.status||(mic?.active?"Microphone listening.":"Microphone off.")}</span>
-       <span className="hhEntryAccount">{onSignOut?<button type="button" onClick={()=>void onSignOut()}>Sign out</button>:<><button type="button" onClick={onSignIn}>Sign in</button><button type="button" onClick={onSignUp}>Create account</button></>}</span>
+       <span className="hhEntryAccount"><button type="button" className="hhEntryContinue" aria-label="Enter Home" onClick={enter}>Enter ↗</button>{onSignOut?<button type="button" onClick={()=>void onSignOut()}>Sign out</button>:<><button type="button" onClick={onSignIn}>Sign in</button><button type="button" onClick={onSignUp}>Create account</button></>}</span>
       </div>
      </div>
     </div>

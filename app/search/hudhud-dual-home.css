@@ -278,3 +278,23 @@ body:has(.hhPanes[data-full]){overflow:hidden}
  .hhPanes[data-chat-full=true] .hhChatExpand{z-index:40!important}
  @media(prefers-reduced-motion:reduce){.hhPanes .hhOpenChatBar,.hhPanes .hhChatExpand{transition:none!important}}
 }
+
+@layer homePanes {
+ /* One user-owned logical split; the existing exchange changes only tracks. */
+ .hhPanes[data-user-split]:not([data-focus-pane],[data-chat-full=true],[data-chart-full=true]){
+  --split:var(--hh-user-split,50%)!important
+ }
+ .hhPanes[data-user-split][data-media-pane=bottom]:not([data-focus-pane],[data-chat-full=true],[data-chart-full=true]){
+  --split:calc(100% - var(--hh-user-split,50%))!important
+ }
+ .hhPanes[data-pinching]{transition:none!important}
+ .hhPanes[data-user-split] :is(.shcPhotoFloat>img,.hldPhotoCurrent,.hldPhotoPrevious,.hldGeneratedArtwork img){
+  object-fit:cover!important;object-position:center!important
+ }
+ .hhPanes[data-expanded-pane=bottom] .hhChatExpand{
+  display:grid!important;place-items:center;position:absolute;top:8px;right:12px;z-index:25;
+  width:40px;height:40px;border-radius:50%;border:1px solid #8b98a655;
+  background:var(--hh-chat-control,#fff);color:var(--hh-chat-ink,#243440);cursor:pointer
+ }
+ .hhPanes:has(.hhInlineComposer)[data-user-split]{--split:50%!important}
+}
