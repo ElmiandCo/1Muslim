@@ -12,6 +12,9 @@ export function hudHudLivePhotoSubject(raw){
  const hits=[...speech.matchAll(request)],last=hits.at(-1);
  if(!last||last.index===undefined)return null;
  let subject=speech.slice(last.index+last[0].length).trim();
+ // Cancellation is not a public image subject. A later complete explicit
+ // request can still win because the parser starts at the last request.
+ if(/\b(?:never\s*mind|forget (?:that|it)|cancel (?:that|it))\b/i.test(subject))return null;
  const revisions=[...subject.matchAll(correction)];
  if(revisions.length){
   const rev=revisions.at(-1);
@@ -22,6 +25,13 @@ export function hudHudLivePhotoSubject(raw){
  // The Home color stage and follow-up context own these requests. A generic
  // photo lookup here would produce an unrelated or misleading frame.
  if(/^(?:this|that|it|me|us|you|how|why|what|where|when|red|blue|green|purple|pink|yellow|orange|black|white|grey|gray)$/i.test(subject))return null;
+ // Assistant self-references, local interface actions and unfinished media
+ // nouns must not enter the external photo lane. Anchor the rejection so
+ // public names such as "You Are My Sunshine" (subject to privacy checks)
+ // or "How to Train Your Dragon" are not treated as assistant pronouns.
+ if(/^(?:yourself|you(?:r)?(?:\s+(?:own\s+)?(?:face|picture|photo|image|avatar|logo|progress|usage|capabilities|features|settings|account|screen|interface|voice|name|options|work|history|subscription|plan|membership|answer|response|presentation|help|menu|controls|buttons)(?:\s+.*)?)?|hud\s?hud(?:'s)?(?:\s+(?:logo|avatar|face|progress|usage|settings|capabilities|interface|voice|features|menu|controls|buttons)(?:\s+.*)?)?)$/i.test(subject))return null;
+ if(/^(?:how|what|where|when|why|whether|if|which)\s+(?:you|i|we|it|to|do|does|can|could|would|should|is|are)\b/i.test(subject))return null;
+ if(/^(?:photos?|pictures?|images?|photographs?)(?:\s+(?:of|for))?$/i.test(subject))return null;
  if(!subject||unsafe.test(subject)||subject.length<2||subject.length>95||
   subject.split(" ").length>10||
   /\b(?:and|or|but|of|for|with|to|a|an|the|uh|um|actually|instead|wait)\s*$/i.test(subject)||

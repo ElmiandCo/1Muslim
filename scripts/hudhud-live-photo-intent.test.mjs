@@ -63,3 +63,21 @@ test("only foreground/first-topic empty lookups retry, and provider errors do no
  assert.match(photos,/if\(images\.length\|\|!retryMissing\|\|controller\.signal\.aborted\)return images/);
  assert.match(photos,/if\(controller\.signal\.aborted\)return \[\];\s*return fetchVerified\(\)/);
 });
+
+test("assistant identity, usage, local controls and canceled speech never become public image topics",()=>{
+ for(const q of [
+  "show me yourself","show me photos of yourself","show me your face",
+  "show me HudHud","show me your progress","show me your usage",
+  "show me HudHud's logo","show me your settings","show me how you work",
+  "show me what you can do","show me images","show me pictures",
+  "show me cats never mind","show me images of cats, forget that",
+  "show me a dog, actually never mind"
+ ])assert.equal(hudHudLivePhotoSubject(q),null,q);
+ for(const [q,expected] of [
+  ["show me cats. show me dogs","dogs"],
+  ["show me cats never mind. show me dogs","dogs"],
+  ["show me the Iron Man movie","Iron Man movie"],
+  ["show me HudHud the bird","HudHud the bird"],
+  ["show me Robert Downey Jr.","Robert Downey Jr"]
+ ])assert.equal(hudHudLivePhotoSubject(q),expected,q);
+});
