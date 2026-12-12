@@ -1,0 +1,131 @@
+"use client";
+
+import Link from "next/link";
+import {useEffect,useRef,useState} from "react";
+import HudHudImageStudio,{type HudHudCreatedImage} from "../components/HudHudImageStudio";
+import styles from "./hudhud-creator-studio.module.css";
+
+type Mode="message"|"video"|"image";
+type Character={id:string;name:string;description:string};
+type Scene={id:string;description:string};
+type Project={mode:Mode;story:string;script:string;characters:Character[];cast:string[];scenes:Scene[];location:string;wardrobe:string;props:string;duration:string;style:string;pacing:string;quality:string};
+const emptyProject=(story="",mode:Mode="video"):Project=>({mode,story,script:"",characters:[],cast:["self"],scenes:[],location:"",wardrobe:"",props:"",duration:"45",style:"Auto",pacing:"Standard",quality:"Normal"});
+const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
+const clip=(value:unknown,max:number)=>typeof value==="string"?value.slice(0,max):"";
+const choices=(value:unknown,options:string[],fallback:string)=>typeof value==="string"&&options.includes(value)?value:fallback;
+function restore(raw:string|null):Project|null{
+ try{
+  if(!raw)return null;
+  const p=JSON.parse(raw) as Partial<Project>;
+  if(!p||typeof p!=="object")return null;
+  const characters=Array.isArray(p.characters)?p.characters.slice(0,20).filter(c=>c&&typeof c.id==="string"&&c.id!=="self"&&typeof c.name==="string").map(c=>({id:clip(c.id,80),name:clip(c.name,60),description:clip(c.description,400)})):[];
+  const scenes=Array.isArray(p.scenes)?p.scenes.slice(0,20).filter(s=>s&&typeof s.id==="string").map(s=>({id:clip(s.id,80),description:clip(s.description,600)})):[];
+  const cast=Array.isArray(p.cast)?Array.from(new Set(p.cast.filter(id=>id==="self"||characters.some(c=>c.id===id)))):["self"];
+  return {mode:choices(p.mode,["message","video","image"],"video") as Mode,story:clip(p.story,1200),script:clip(p.script,12000),characters,cast,scenes,location:clip(p.location,400),wardrobe:clip(p.wardrobe,400),props:clip(p.props,400),duration:choices(p.duration,["15","30","45","60","120"],"45"),style:choices(p.style,["Auto","Cinematic","Illustrated","Documentary"],"Auto"),pacing:choices(p.pacing,["Quick","Standard","Slow"],"Standard"),quality:choices(p.quality,["Normal","Premium"],"Normal")};
+ }catch{return null}
+}
+
+export default function HudHudCreatorStudio({memberId,name,avatar,night,initialStory="",initialMode="video",onClose}:{memberId:string;name:string;avatar:string;night:boolean;initialStory?:string;initialMode?:Mode;onClose:()=>void}){
+ const key="1muslim:hudhud-studio:draft:v1:"+memberId;
+ const [project,setProject]=useState<Project>(()=>emptyProject(initialStory,initialMode));
+ const [panel,setPanel]=useState<"script"|"cast"|"location"|"wardrobe"|"props"|"settings">("script");
+ const [characterEditor,setCharacterEditor]=useState(false);
+ const [characterName,setCharacterName]=useState("");
+ const [description,setDescription]=useState("");
+ const [previewId,setPreviewId]=useState("self");
+ const [artworks,setArtworks]=useState<Record<string,HudHudCreatedImage>>({});
+ const [image,setImage]=useState<HudHudCreatedImage|null>(null);
+ const [generation,setGeneration]=useState<{prompt:string;characterId?:string}|null>(null);
+ const [busy,setBusy]=useState(false);
+ const [status,setStatus]=useState("");
+ const request=useRef<AbortController|null>(null);
+ useEffect(()=>{
+  if(!initialStory){
+   try{const previous=restore(sessionStorage.getItem(key));if(previous)setProject(previous)}catch{}
+  }
+  return()=>request.current?.abort();
+ },[key,initialStory]);
+ const patch=(p:Partial<Project>)=>setProject(old=>({...old,...p}));
+ const castLabel=(id:string)=>id==="self"?"My avatar":project.characters.find(c=>c.id===id)?.name||"Character";
+ const toggleCast=(id:string)=>{
+  setProject(p=>({...p,cast:p.cast.includes(id)?p.cast.filter(item=>item!==id):[...p.cast,id]}));
+  setPreviewId(id);
+ };
+ const addCharacter=()=>{
+  if(!characterName.trim()||!description.trim()||project.characters.length>=20)return;
+  const item={id:uid(),name:characterName.trim().slice(0,60),description:description.trim().slice(0,400)};
+  setProject(p=>({...p,characters:[...p.characters,item],cast:[...p.cast,item.id]}));
+  setPreviewId(item.id);setCharacterEditor(false);setCharacterName("");setDescription("");setStatus("Character profile added. Create concept artwork separately.");
+ };
+ const save=()=>{
+  try{sessionStorage.setItem(key,JSON.stringify(project));setStatus("Text draft saved for this browser session. Generated images are not included.")}catch{setStatus("Draft could not be saved in this browser.")}
+ };
+ const selected=project.characters.find(c=>c.id===previewId);
+ const concept=artworks[previewId];
+ const direction=()=>[project.location&&"Location: "+project.location,project.wardrobe&&"Wardrobe: "+project.wardrobe,project.props&&"Props: "+project.props].filter(Boolean).join(". ");
+ const cast=()=>project.cast.map(id=>id==="self"?"the user's avatar (use as a fictional role, not a real name)":project.characters.find(c=>c.id===id)?.description||"").filter(Boolean).join("; ");
+ const writePlot=async()=>{
+  if(busy||!project.story.trim())return;
+  const controller=new AbortController();request.current=controller;setBusy(true);setStatus("");
+  const task=project.mode==="message"?"Write a polished, short original social post.":"Write an original fictional screenplay with a clear beginning, middle and ending. Give each scene a short heading, action and dialogue. Target "+project.duration+" seconds.";
+  const details=[project.story,cast()&&"Cast: "+cast(),direction(),"Style: "+project.style+"; pacing: "+project.pacing].filter(Boolean).join("\n").slice(0,1250);
+  const message=(task+" Do not present invented events as facts. Keep content family-friendly, respectful and suitable for a Muslim audience. Do not visually depict Allah or prophets. Return only editable creative text.\nCreative brief:\n"+details).slice(0,1800);
+  try{
+   const response=await fetch("/api/discover/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:"Creative writing",message,chat:true,responseLanguage:"auto"}),signal:controller.signal,cache:"no-store"});
+   const payload=await response.json() as {reply?:string;error?:string};
+   if(!response.ok||!payload.reply?.trim())throw Error(payload.error||"HudHud could not write this draft.");
+   if(!controller.signal.aborted){setProject(p=>({...p,script:payload.reply!.slice(0,12000)}));setPanel("script");setStatus("AI draft ready to review and edit.")}
+  }catch(error){if(!controller.signal.aborted)setStatus(error instanceof Error?error.message:"Could not write this draft.")}
+  finally{if(!controller.signal.aborted)setBusy(false)}
+ };
+ const createImage=()=>{
+  if(!project.story.trim())return;
+  const prompt=[project.story,"Style: "+project.style,direction(),cast()&&"Fictional character descriptions: "+cast()].filter(Boolean).join(". ").slice(0,600);
+  setGeneration({prompt});
+ };
+ const makeConcept=()=>{
+  if(!selected)return;
+  setGeneration({prompt:("Original fictional character concept artwork: "+selected.description+". Consistent outfit, neutral background, follow HudHud's image advisory.").slice(0,600),characterId:selected.id});
+ };
+ const addScene=()=>{if(project.scenes.length<20)patch({scenes:[...project.scenes,{id:uid(),description:""}]})};
+ const moveScene=(index:number,delta:number)=>setProject(p=>{const next=[...p.scenes],target=index+delta;if(target<0||target>=next.length)return p;[next[index],next[target]]=[next[target],next[index]];return {...p,scenes:next}});
+ const modeChange=(mode:Mode)=>{request.current?.abort();setBusy(false);setStatus("");patch({mode})};
+ return <section className={styles.studio} data-night={night} aria-label="HudHud Creator Studio preview">
+  <header className={styles.header}><div><small>HUDHUD · EARLY PREVIEW</small><h1>Creator Studio</h1></div><button type="button" onClick={onClose} aria-label="Close Creator Studio">×</button></header>
+  <nav className={styles.modes} aria-label="Creation modes">{(["message","video","image"] as const).map(mode=><button key={mode} type="button" aria-pressed={project.mode===mode} onClick={()=>modeChange(mode)}>{mode[0].toUpperCase()+mode.slice(1)}</button>)}</nav>
+  <div className={styles.panes}>
+   <section className={styles.upper} aria-label="Character and artwork preview">
+    <div className={styles.label}><strong>{project.mode==="video"?"Cast & preview":project.mode==="image"?"Image preview":"Your creative space"}</strong><span>01</span></div>
+    <div className={styles.preview}>
+     {project.mode==="image"&&image?<img src={image.src} alt={image.title}/>:previewId==="self"?<img src={avatar} alt="Your existing avatar"/>:concept?<img src={concept.src} alt={"Concept art for "+castLabel(previewId)}/>:<div className={styles.placeholder}><span aria-hidden="true">✧</span><strong>{selected?.name||"Character"}</strong><small>Character concept not generated</small></div>}
+    </div>
+    <div className={styles.previewCaption}><strong>{project.mode==="image"&&image?"Generated artwork":previewId==="self"?name:castLabel(previewId)}</strong>
+     {project.mode==="image"&&image?<a href={image.src} download="hudhud-artwork.png">Download PNG ↓</a>:selected?<button type="button" onClick={makeConcept}>Generate concept art</button>:<span>Your avatar · character 01</span>}
+    </div>
+    <div className={styles.cast} aria-label="Your character library">
+     <button type="button" aria-pressed={project.cast.includes("self")} onClick={()=>toggleCast("self")}><img src={avatar} alt=""/><span>My avatar</span><small>{project.cast.includes("self")?"In cast":"Add to cast"}</small></button>
+     {project.characters.map(c=><button key={c.id} type="button" aria-pressed={project.cast.includes(c.id)} onClick={()=>toggleCast(c.id)}>{artworks[c.id]?<img src={artworks[c.id].src} alt=""/>:<i aria-hidden="true">{c.name.slice(0,1).toUpperCase()}</i>}<span>{c.name}</span><small>{project.cast.includes(c.id)?"In cast":"Add to cast"}</small></button>)}
+     <button type="button" onClick={()=>setCharacterEditor(true)} disabled={project.characters.length>=20}><i aria-hidden="true">+</i><span>New character</span></button>
+    </div>
+   </section>
+   <section className={styles.lower} aria-label="Production and creation controls">
+    <div className={styles.label}><strong>{project.mode==="video"?"Direct your story":project.mode==="image"?"Imagine an image":"Write a post"}</strong><span>02</span></div>
+    {characterEditor?<form className={styles.form} onSubmit={e=>{e.preventDefault();addCharacter()}}><h2>New character</h2><label>Name<input required value={characterName} maxLength={60} onChange={e=>setCharacterName(e.target.value)}/></label><label>Appearance and personality<textarea required value={description} maxLength={400} rows={3} onChange={e=>setDescription(e.target.value)}/></label><div className={styles.actions}><button type="button" onClick={()=>setCharacterEditor(false)}>Cancel</button><button className={styles.primary} type="submit">Add character</button></div></form>:<>
+     <label className={styles.prompt}>{project.mode==="video"?"What is your story about?":project.mode==="image"?"What would you like to create?":"What would you like to share?"}<textarea value={project.story} maxLength={project.mode==="image"?600:1200} rows={3} placeholder={project.mode==="video"?"Describe a plot, characters and what happens…":"Describe your idea…"} onChange={e=>patch({story:e.target.value})}/></label>
+     <div className={styles.actions}><button type="button" className={styles.primary} disabled={!project.story.trim()||busy} onClick={project.mode==="image"?createImage:writePlot}>{project.mode==="image"?"Generate image":busy?"Writing…":project.mode==="video"?"Generate plot & script":"Generate post"} <span aria-hidden="true">✦</span></button><button type="button" onClick={save}>Save text draft</button></div>
+     {project.mode!=="image"&&<><div className={styles.tools} aria-label="Director tools">{(["script","cast","location","wardrobe","props","settings"] as const).map(tab=><button key={tab} type="button" aria-pressed={panel===tab} onClick={()=>setPanel(tab)}>{tab[0].toUpperCase()+tab.slice(1)}</button>)}</div>
+      {panel==="script"&&<div className={styles.form}><label>{project.mode==="message"?"Editable post":"Editable script"}<textarea value={project.script} maxLength={12000} rows={5} placeholder="Write or generate your draft…" onChange={e=>patch({script:e.target.value})}/></label>
+       {project.mode==="video"&&<><div className={styles.label}><strong>Storyboard</strong><button type="button" onClick={addScene} disabled={project.scenes.length>=20}>+ Scene</button></div>{project.scenes.map((scene,index)=><div className={styles.scene} key={scene.id}><label>Scene {index+1}<textarea value={scene.description} maxLength={600} rows={2} onChange={e=>patch({scenes:project.scenes.map(s=>s.id===scene.id?{...s,description:e.target.value}:s)})}/></label><div><button type="button" disabled={index===0} onClick={()=>moveScene(index,-1)} aria-label={"Move scene "+(index+1)+" up"}>↑</button><button type="button" disabled={index===project.scenes.length-1} onClick={()=>moveScene(index,1)} aria-label={"Move scene "+(index+1)+" down"}>↓</button><button type="button" onClick={()=>patch({scenes:project.scenes.filter(s=>s.id!==scene.id)})}>Remove</button></div></div>)}</>}
+      </div>}
+      {panel==="cast"&&<div className={styles.form}><strong>Cast in this project</strong><p>{project.cast.length?project.cast.map(castLabel).join(" · "):"Choose characters in the upper panel."}</p><button type="button" onClick={()=>setCharacterEditor(true)} disabled={project.characters.length>=20}>+ Create character</button></div>}
+      {(panel==="location"||panel==="wardrobe"||panel==="props")&&<label className={styles.prompt}>{panel[0].toUpperCase()+panel.slice(1)}<textarea value={project[panel]} maxLength={400} rows={3} onChange={e=>patch({[panel]:e.target.value})}/></label>}
+      {panel==="settings"&&<div className={styles.settings}>{([["duration",["15","30","45","60","120"]],["style",["Auto","Cinematic","Illustrated","Documentary"]],["pacing",["Quick","Standard","Slow"]],["quality",["Normal","Premium"]]] as const).map(([field,options])=><label key={field}>{field[0].toUpperCase()+field.slice(1)}<select value={project[field]} onChange={e=>patch({[field]:e.target.value})}>{options.map(option=><option key={option} value={option}>{option}{field==="duration"?" seconds":""}</option>)}</select></label>)}</div>}
+     </>}
+     <p className={styles.notice}>{project.mode==="video"?"Video rendering, persistent character artwork and identity-consistent reference generation are not connected in this preview. Settings are planning preferences only.":project.mode==="image"?"Artwork uses HudHud's existing image service and advisory. It does not yet condition on your avatar photo.":"Review AI-generated text before posting."} <Link href="/create">Open existing upload & post editor ↗</Link></p>
+    </>}
+    {status&&<p role="status" className={styles.status}>{status}</p>}
+   </section>
+  </div>
+  {generation&&<HudHudImageStudio request={generation.prompt} onClose={()=>setGeneration(null)} onCreated={result=>{if(generation.characterId){const id=generation.characterId;setArtworks(old=>({...old,[id]:result}))}else setImage(result);setStatus("Artwork ready. Download it before closing the studio.")}}/>}
+ </section>;
+}
