@@ -11,7 +11,9 @@ function load(path){
  const known={
   "app/lib/hudhud-live-followup.ts":{},
   "app/lib/hudhud-exact-public-entities.ts":{},
+  "app/lib/hudhud-quick-greeting.ts":{},
   "app/lib/hudhud-family-visual-safety.ts":{
+   "./hudhud-quick-greeting.ts":"app/lib/hudhud-quick-greeting.ts",
    "./hudhud-official-screen-visual.mjs":"app/lib/hudhud-official-screen-visual.mjs"
   },
   "app/lib/hudhud-official-screen-visual.mjs":{},

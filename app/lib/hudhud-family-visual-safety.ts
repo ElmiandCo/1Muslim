@@ -4,6 +4,7 @@
  * Apply identically to the main stage, slides and Explore thumbnails.
  */
 import {hudHudScreenVisualAllowed} from "./hudhud-official-screen-visual.mjs";
+import {hudHudQuickGreeting} from "./hudhud-quick-greeting.ts";
 
 export type HudHudPublicPhotoMetadata={
  title?:unknown;
@@ -16,6 +17,10 @@ export type HudHudPublicPhotoMetadata={
 /** A short voice check is a conversation, not permission to browse random
  * internet portraits. A later explicit photo request remains unaffected. */
 export function hudHudConversationNeedsNoWebPhotos(question:string):boolean{
+ // The same settled-turn classifier drives both Home quick replies and
+ // media eligibility. Otherwise a local identity reply can still trigger
+ // independent Explore, storyboard, motion and image-provider requests.
+ if(hudHudQuickGreeting(question))return true;
  const q=question.toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim().replace(/\s+/g," ");
  if(!q||q.length>90||/\b(?:picture|pictures|photo|photos|image|images|show|draw|visual)\b/.test(q))
   return false;

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {hudHudFamilyPhotoMetadataAllowed,hudHudConversationNeedsNoWebPhotos}
  from "../app/lib/hudhud-family-visual-safety.ts";
+import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
 import {moderateHudHudPublicImages} from "../lib/server/hudhud-family-image-moderation.ts";
 const file=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const sample={
@@ -99,5 +100,35 @@ test("failed visual moderation fails closed even when search captions are releva
   globalThis.fetch=fetchBefore;
   if(previous===undefined)delete process.env.OPENAI_API_KEY;
   else process.env.OPENAI_API_KEY=previous;
+ }
+});
+
+
+test("first-party identity and complete greetings never become external media subjects",()=>{
+ const {director}=hudHudMediaTestModules();
+ const replies=["I’m HudHud, the AI assistant on 1Muslim.Live. I can explain the Qur’an and visual topics.",
+  "Cats and dogs live with people. 1. Iron Man\n2. Neon signs"];
+ for(const q of ["I wanna know about you","Tell me about yourself","Who are you?",
+  "Hey HudHud, what can you do for me?","What’s your name?","Introduce yourself",
+  "How can you help me?","I want to know more about yourself","Are you still listening?","Good morning"]){
+  assert.equal(hudHudConversationNeedsNoWebPhotos(q),true,q);
+  for(const reply of replies){
+   const plan=director.planHudHudMedia(q,reply);
+   assert.equal(plan.subject,null,q);
+   assert.deepEqual(plan.topics,[],q);
+   assert.deepEqual(plan.keywordCues,[],q);
+   assert.equal(plan.photoTarget,0,q);
+   assert.equal(plan.videoTarget,0,q);
+  }
+ }
+ for(const q of ["Tell me about cats","Tell me about dogs","Tell me about Iron Man",
+  "Tell me about yourself and show me cats","What can you do about climate change?",
+  "Who are you talking about?","Show me photos of HudHud birds",
+  "Can you hear me? Show images of cats","Tell me about your creator"])
+  assert.equal(hudHudConversationNeedsNoWebPhotos(q),false,q);
+ for(const [q,reply] of [["Tell me about cats","Cats are mammals."],
+  ["Tell me about dogs","Dogs are mammals."],["Tell me about Iron Man","Iron Man is a Marvel character."]]){
+  const plan=director.planHudHudMedia(q,reply);
+  assert.ok(plan.subject&&plan.photoTarget>0,q);
  }
 });
