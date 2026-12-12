@@ -115,7 +115,7 @@ test("overlay preserves one mounted Home, existing voice, source loading, primar
  assert.match(overlay,/inert=\{open\|\|undefined\}/);
  assert.match(overlay,/watchHomeEntryPhoto\(img,setPhotoReady\)/);
  assert.match(overlay,/href=\{selected.pageUrl\}/);
- assert.match(overlay,/className="hhEntrySpeaker"/);assert.match(overlay,/onSignOut\?<[a-z]+/);assert.match(overlay,/hhEntryWaveField/);
+ assert.match(overlay,/className="hhEntrySpeaker"/);assert.match(overlay,/className="hhEntryMic"/);assert.match(overlay,/setMicRequested\(true\);mic.start\(\)/);assert.match(read("app/search/SearchGuestHudHudHome.tsx"),/useHomeEntryMic\(\{active:dictation.active/);assert.match(read("app/search/SearchMemberHome.tsx"),/start:ensureMicListening,stop:disarmMic/);assert.match(overlay,/onSignOut\?<[a-z]+/);assert.match(overlay,/hhEntryWaveField/);
  assert.match(overlay,/aria-label="Enter Home"/);
  assert.match(overlay,/hhEntryRingOuter/);assert.match(overlay,/hhEntryIris/);
  assert.match(overlay,/navigator.vibrate\?\.\(12\)/);
