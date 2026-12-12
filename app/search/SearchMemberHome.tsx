@@ -1813,6 +1813,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   // Capture the exact selected text locally before clearing the field. The
   // real request still begins immediately in the same gesture.
   setComposerOpen(false);
+  if(hudHudLiveColorCue(submitted)){
+   triggerSubmitPulse(submitted);setManualDraft("");setSearch("");setLiveTranscript("");
+   runQuestion(submitted,"search");return;
+  }
   if(pendingSearchReview.current){
    if(search.trim()===pendingSearchReview.current)noteSearchChoice("confirm");
    pendingSearchReview.current="";
@@ -1843,7 +1847,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const profileCover=typeof coverSetting==="string"&&/^(https:\/\/|\/assets\/)/.test(coverSetting)?coverSetting:
   member?.profile_background_image_url||"/assets/profile-backgrounds/obsidian.PNG";
  return <>
-  <HomeAccountDrawer open={accountDrawerOpen} night={night} avatarUrl={avatar(member)} name={displayName} opener={menuButton}
+  <HomeAccountDrawer key={member?.id||"loading"} open={accountDrawerOpen} night={night} avatarUrl={avatar(member)} name={displayName} opener={menuButton}
    onClose={()=>setAccountDrawerOpen(false)} onProfile={()=>{setAccountDrawerOpen(false);runQuestion("show my profile","hudhud")}}>
    {member?.id&&<HudHudVisualMode key={member.id} userId={member.id} night={night} listening={listening}
      speaker={voiceOn} onSound={toggleVoice} channel={visualSpeech} silence={stopAudio} pause={disarmMic}
@@ -1903,7 +1907,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
         onKeyDown={e=>{
          if(homeSearchEnterSubmits(e.key,e.shiftKey,e.nativeEvent.isComposing,
           window.matchMedia("(pointer:fine)").matches)){
-          e.preventDefault();if(manualDraft.trim()&&!thinking)e.currentTarget.form?.requestSubmit();
+          e.preventDefault();if((manualDraft.trim()||pendingSearchReview.current)&&!thinking)e.currentTarget.form?.requestSubmit();
          }
         }}
         onFocus={()=>{setFocused(true);setComposerOpen(true)}} readOnly

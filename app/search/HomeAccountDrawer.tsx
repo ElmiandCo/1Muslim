@@ -10,13 +10,21 @@ export default function HomeAccountDrawer({open,night,avatarUrl,name,opener,onCl
  const [mounted,setMounted]=useState(false);
  const [plugins,setPlugins]=useState(false);
  const closeButton=useRef<HTMLButtonElement>(null);
+ const drawer=useRef<HTMLElement>(null);
  const closeRef=useRef(onClose);closeRef.current=onClose;
  useEffect(()=>{setMounted(true)},[]);
  useEffect(()=>{
   if(!open)return;
   const frame=requestAnimationFrame(()=>closeButton.current?.focus({preventScroll:true}));
   const keyboard=(event:KeyboardEvent)=>{
-   if(event.key==="Escape"&&!document.querySelector("dialog[open],.gscSheet[aria-modal=true]")){event.preventDefault();closeRef.current()}
+   if(document.querySelector("dialog[open],.gscSheet[aria-modal=true]"))return;
+   if(event.key==="Escape"){event.preventDefault();closeRef.current();return}
+   if(event.key!=="Tab")return;
+   const nodes=Array.from(drawer.current?.querySelectorAll<HTMLElement>("button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex=\"0\"]")||[]).filter(node=>node.getClientRects().length>0);
+   const first=nodes[0],last=nodes[nodes.length-1];
+   if(!first||!last)return;
+   if(event.shiftKey&&(document.activeElement===first||!drawer.current?.contains(document.activeElement))){event.preventDefault();last.focus()}
+   else if(!event.shiftKey&&(document.activeElement===last||!drawer.current?.contains(document.activeElement))){event.preventDefault();first.focus()}
   };
   window.addEventListener("keydown",keyboard);
   return()=>{cancelAnimationFrame(frame);window.removeEventListener("keydown",keyboard);opener.current?.focus({preventScroll:true})};
@@ -27,7 +35,7 @@ export default function HomeAccountDrawer({open,night,avatarUrl,name,opener,onCl
  };
  if(!mounted)return null;
  return createPortal(<div className="smhDrawerHost" data-open={open?"true":"false"} data-night={night?"true":"false"}>
-  <aside id="smhAccountDrawer" className="smhDrawer" aria-label="Account and plugins" aria-hidden={!open} inert={!open}>
+  <aside ref={drawer} id="smhAccountDrawer" className="smhDrawer" aria-label="Account and plugins" aria-hidden={!open} inert={!open}>
    <header className="smhDrawerHeader">
     <button type="button" className="smhDrawerAvatar" onClick={onProfile} aria-label="Open your profile"><img src={avatarUrl} alt=""/><span><strong>{name}</strong><small>Your 1Muslim account</small></span></button>
     <button type="button" ref={closeButton} className="smhDrawerClose" onClick={onClose} aria-label="Close account menu">×</button>
