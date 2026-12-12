@@ -60,7 +60,12 @@ export function HudHudNarrationTrack({answer,scenes,sceneIndex,activeChar,onPlay
  const [following,setFollowing]=useState(true);
  const scroller=useRef<HTMLDivElement>(null),marker=useRef<HTMLSpanElement>(null),active=useRef<HTMLDivElement>(null);
  const at=sections.findIndex(section=>section.sceneIndex===sceneIndex&&sceneIndex>=0);
- const review=()=>{setFollowing(false);onReview?.()};
+ const returnTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+ const clearReturn=()=>{if(returnTimer.current!==null){clearTimeout(returnTimer.current);returnTimer.current=null}};
+ useEffect(()=>()=>{if(returnTimer.current!==null)clearTimeout(returnTimer.current)},[]);
+ const scheduleReturn=()=>{clearReturn();returnTimer.current=setTimeout(()=>{returnTimer.current=null;setFollowing(true)},2000)};
+ const review=()=>{setFollowing(false);onReview?.();scheduleReturn()};
+ const playSection=(index:number)=>{if(index<0||!onPlay)return;clearReturn();setFollowing(true);onReview?.();onPlay(index)};
  useEffect(()=>{
   if(!following||at<0)return;
   const row=scroller.current,target=marker.current||active.current;
@@ -74,19 +79,20 @@ export function HudHudNarrationTrack({answer,scenes,sceneIndex,activeChar,onPlay
   onTouchStart={event=>event.stopPropagation()} onTouchEnd={event=>event.stopPropagation()}
   onPointerDown={event=>event.stopPropagation()} onKeyDown={event=>event.stopPropagation()}>
   <header><div><strong>Explanation</strong><small>{at>=0?(at+1)+" / "+sections.length:sections.length+" "+(sections.length===1?"section":"sections")}</small></div>
-   <button type="button" aria-pressed={following} onClick={()=>{if(following)review();else setFollowing(true)}}>{following?"Following HudHud":"Follow HudHud ↗"}</button>
+   <button type="button" aria-pressed={following} onClick={()=>{clearReturn();if(following){setFollowing(false);onReview?.()}else setFollowing(true)}}>{following?"Following HudHud":"Follow HudHud ↗"}</button>
   </header>
   <div className="hhNarrationTrackScroll" tabIndex={0} ref={scroller} aria-label="Scroll to read the full explanation"
-   onWheel={review} onTouchMove={review} onPointerDown={event=>{if(event.target===event.currentTarget)review()}}
+   onWheel={review} onTouchMove={review} onTouchEnd={()=>{if(returnTimer.current!==null)scheduleReturn()}} onScroll={()=>{if(returnTimer.current!==null)scheduleReturn()}} onPointerDown={event=>{if(event.target===event.currentTarget)review()}}
    onKeyDown={event=>{if(["ArrowUp","ArrowDown","PageUp","PageDown","Home","End"," "].includes(event.key))review()}}>
    {sections.map((section,i)=>{
     const current=i===at;
     const boundary=current?Math.max(section.spokenStart-section.start,Math.min(section.spokenEnd-section.start,section.spokenStart-section.start+Math.max(0,activeChar))):0;
     return <div key={section.start+":"+section.sceneIndex} className="hhNarrationSection" ref={current?active:undefined}
-     data-current={current?"true":"false"}>
+     data-current={current?"true":"false"} data-seekable={section.sceneIndex>=0&&onPlay?"true":"false"}
+     onClick={()=>{if(!window.getSelection()?.toString())playSection(section.sceneIndex)}}>
      {(sections.length>1||section.sceneIndex>=0&&onPlay)&&<div className="hhNarrationSectionLabel"><span>{sections.length>1?i+1:"Read from start"}</span>
       {section.sceneIndex>=0&&onPlay&&<button type="button" aria-label={"Play explanation section "+(i+1)}
-       onClick={()=>{onReview?.();setFollowing(true);onPlay(section.sceneIndex)}}>▶</button>}</div>}
+       onClick={event=>{event.stopPropagation();playSection(section.sceneIndex)}}>▶</button>}</div>}
      <div className="hhNarrationText" dir="auto">{current?<><mark>{plain(section.text.slice(0,boundary))}</mark><span ref={marker} className="hhNarrationMarker" aria-hidden="true"/>{plain(section.text.slice(boundary))}</>:plain(section.text)}</div>
     </div>;
    })}
