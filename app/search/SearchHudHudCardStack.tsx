@@ -233,17 +233,17 @@ type Props={
 const MEMBERSHIPS=[
  {id:"security",name:"Security Access",rate:"$1",period:"for life",
   summary:"One-time admission. Lifetime basic access.",photo:"Qibla",atmosphere:"Prayer and community"},
- {id:"unlocked",name:"Unlocked",rate:"$5.99",period:"first month",
-  summary:"Then $9.99/month. Full HudHud presentations, more styles, and lifetime Security Access included.",photo:"Technology",atmosphere:"Modern technology and science"},
+ {id:"unlocked",name:"Unlocked",rate:"$10.99",period:"per month",
+  summary:"Full HudHud presentations, more styles, and lifetime Security Access included.",photo:"Technology",atmosphere:"Modern technology and science"},
  {id:"pro",name:"Pro",rate:"$100",period:"per year",
-  summary:"Annual premium membership.",photo:"Cities",atmosphere:"Nature and journeys"}
+  summary:"Annual premium membership. Save $31.88/year vs monthly.",photo:"Cities",atmosphere:"Nature and journeys"}
 ] as const;
 
 /** Home tabs are voluntary explanations, not a purchase flow.
  * Pricing and limits mirror the membership checkout PREVIEW. */
 const MEMBERSHIP_GUIDE={
  security:"One 1Muslim.Live ID and lifetime basic access. A single $1 admission, not a monthly plan.",
- unlocked:"Includes Security Access, expanded HudHud presentations and presentation/style preferences. $5.99 for the first month, then $9.99/month.",
+ unlocked:"Includes Security Access, expanded HudHud presentations and presentation/style preferences. $10.99/month.",
  pro:"Includes lifetime Security Access and an annual premium HudHud membership for $100 per year."
 } as const;
 

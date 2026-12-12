@@ -34,10 +34,9 @@ test("original first prompt and interruption precede kid-friendly message and me
  assert.match(scene,/setPhase\("offer"\)/);
  assert.match(scene,/HUDHUD AI|HUDHUD <span className="hsFlagSeparate">\/ WELCOME/);
  assert.match(scene,/ONE_MUSLIM_LIFETIME_DOLLARS=1/);
- assert.match(scene,/UNLOCKED_MONTHLY_DOLLARS=9\.99/);
- assert.match(scene,/UNLOCKED_INTRO_DOLLARS=5\.99/);
+ assert.match(scene,/UNLOCKED_MONTHLY_DOLLARS=10\.99/);
  assert.match(scene,/PRO_ANNUAL_DOLLARS=100/);
- assert.match(scene,/five dollars and ninety-nine cents for the first month/);
+ assert.match(scene,/ten dollars and ninety-nine cents monthly/);
  assert.match(scene,/1MUSLIM PRO/);
  assert.doesNotMatch(scene,/CONCEPT PREVIEW|fifteen dollars and ninety-nine|\$15\.99|\$3\.99/i);
 });
