@@ -266,3 +266,36 @@ test("portrait frame follows the spoken identity through slow retrieval, continu
 
  assert.match(raw,/return selectHudHudPortraitFrame\(cues,scenes,scene,offset,ready\?\.turn===turn\?ready.items:undefined\)/);
 });
+
+
+test("Home DOM image decode releases stalled frames, rejects stale pixels and clears its timer",async()=>{
+ const raw=read("app/lib/hudhud-rendered-photo.ts");
+ const start=raw.indexOf("export async function decodeHomePhoto");
+ const end=raw.indexOf("export function watchHomePhoto",start);
+ assert.ok(start>=0&&end>start);
+ const js=stripTypeScriptTypes(raw.slice(start,end),{mode:"strip"}).replace("export async function","async function");
+ const timers=new Map();let timerId=0;
+ const decode=new Function("setTimeout","clearTimeout",js+"\nreturn decodeHomePhoto;")(
+  (fn,ms)=>{assert.equal(ms,4000);timers.set(++timerId,fn);return timerId},
+  id=>timers.delete(id));
+ const url="https://images.example.org/cat.jpg";
+ const fake=()=>{
+  let pass,fail;
+  const p=new Promise((resolve,reject)=>{pass=resolve;fail=reject});
+  return {img:{complete:true,naturalWidth:50,naturalHeight:50,currentSrc:url,src:url,isConnected:true,decode:()=>p},pass,fail};
+ };
+ for(const scenario of ["success","error","zero pixels","stale source","detached","timeout"]){
+  const f=fake(),pending=decode(f.img,url);
+  if(scenario==="error")f.fail(new Error("broken"));
+  else if(scenario==="timeout")for(const fn of timers.values())fn();
+  else{
+   if(scenario==="zero pixels")f.img.naturalWidth=0;
+   if(scenario==="stale source")f.img.currentSrc=url+"?new";
+   if(scenario==="detached")f.img.isConnected=false;
+   f.pass();
+  }
+  assert.equal(await pending,scenario==="success",scenario);
+  assert.equal(timers.size,0,scenario+" timer cleanup");
+  if(scenario==="timeout"){f.pass();assert.equal(await pending,false,"late completion remains rejected")}
+ }
+});

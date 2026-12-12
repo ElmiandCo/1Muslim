@@ -19,12 +19,22 @@ export function photoInView(img:HTMLImageElement){
  return true;
 }
 
+// A loaded DOM image can still stall during browser decoding. Release the
+// existing Home failure/recovery path instead of leaving a frame pending.
 export async function decodeHomePhoto(img:HTMLImageElement,src:string){
+ let timer:ReturnType<typeof setTimeout>|undefined;
  try{
-  if(img.decode)await img.decode();
+  if(img.decode){
+   const ready=await Promise.race([
+    img.decode().then(()=>true,()=>false),
+    new Promise<boolean>(resolve=>{timer=setTimeout(()=>resolve(false),4000)})
+   ]);
+   if(!ready)return false;
+  }
   return img.complete&&img.naturalWidth>0&&img.naturalHeight>0&&
     (img.currentSrc||img.src)===src&&img.isConnected;
  }catch{return false}
+ finally{if(timer!==undefined)clearTimeout(timer)}
 }
 
 export function watchHomePhoto(stage:HTMLElement,sources:HudHudVisibleScene[],
