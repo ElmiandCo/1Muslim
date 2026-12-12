@@ -30,8 +30,8 @@ test("one shared surface retains editor, seek, and independent reveal clocks",()
  const controls=read("search/HudHudMediaControls.tsx");
  const css=read("search/hudhud-media-controls.css");
  assert.match(editor,/createPortal\(buttons,editorHost\)/);
- assert.match(editor,/setTransportVisible\(false\)\},1000/);
- assert.match(controls,/setVisible\(false\), 2000/);
+ assert.match(editor,/setTransportVisible\(false\)\},2000/);
+ assert.match(controls,/setVisible\(false\), 3000/);
  assert.match(controls,/className="hhControlDock"[\s\S]*?hhEditorSlot[\s\S]*?hhMediaBar[\s\S]*?hhDividerTools/);
  assert.match(css,/\.hldSlideNavigator\[data-visible=true\].*\.hhMediaBar :is\(\.hhForward,\.hhCenterPlay\)\{display:none/);
  assert.match(css,/prefers-reduced-motion:reduce/);

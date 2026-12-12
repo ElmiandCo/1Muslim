@@ -93,7 +93,7 @@ export default function HudHudPaneControls({compact,host,visible,reveal,listenin
  }
  return <><div ref={micDock.bar} className="hhTransport hhMicTools" role="group" aria-label="Microphone controls"
   data-dock={micDock.edge} data-dock-dragging={micDock.dragging} style={micDock.style}
-  data-visible={visible==="bottom"||testing||micDock.dragging} onPointerDown={()=>reveal("bottom")}>
+  data-visible={visible==="bottom"||testing||micDock.holding} onPointerDown={()=>reveal("bottom")}>
   <button type="button" className="hhDockGrip" aria-label="Move microphone controls; use arrow keys to choose an edge" {...micDock.handle}>⠿</button>
   <button type="button" onClick={()=>{cleanup.current();mic()}} aria-pressed={listening} aria-label={listening?"Turn off microphone":"Enable microphone"} data-live={listening}>
    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg>
@@ -104,7 +104,7 @@ export default function HudHudPaneControls({compact,host,visible,reveal,listenin
  </div>
  <div ref={presentationDock.bar} className="hhTransport hhPresentationTools" role="group" aria-label="Presentation controls"
   data-dock={presentationDock.edge} data-dock-dragging={presentationDock.dragging} style={presentationDock.style}
-  data-visible={visible==="top"||presentationDock.dragging} onPointerDown={()=>reveal("top")}>
+  data-visible={visible==="top"||presentationDock.holding} onPointerDown={()=>reveal("top")}>
   <button type="button" className="hhDockGrip" aria-label="Move presentation controls; use arrow keys to choose an edge" {...presentationDock.handle}>⠿</button>
   {!compact&&<>
   <button type="button" aria-label="Previous scene" disabled={!previous} onClick={previous}>❮</button>

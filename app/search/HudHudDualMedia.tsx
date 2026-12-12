@@ -195,7 +195,7 @@ export default function HudHudDualMedia(props:Props){
   duration={player?transport?.duration??0:count}
   previewAt={player?undefined:value=>props.previewAt(Math.min(count-1,Math.floor(value)))}
   onToggle={toggle} onScrubStart={start} onScrubEnd={finish}
-  onReset={()=>{cancelReturn();props.resetCamera();orientation.current=otherAngle.current=0;gestures.current?.reset();secondary.current?.reset()}}
+  onReset={()=>{cancelReturn();host.current?.dispatchEvent(new Event("hudhud:reset-split"));props.resetCamera();orientation.current=otherAngle.current=0;gestures.current?.reset();secondary.current?.reset()}}
   onRotate={()=>{cancelReturn();rotate(90,true)}}
   onTransfer={()=>transfer(pane==="top"?"bottom":"top")}/>;
 }

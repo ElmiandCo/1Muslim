@@ -7,16 +7,16 @@
  }
  .hhPanes .hhControlDock[data-dock],.hhPanes>.hhTransport[data-dock]{
   position:absolute!important;inset:auto;left:50%;top:auto;bottom:8px;
-  transform:translateX(-50%) rotate(0deg)!important;rotate:none!important;
+  transform:translateX(-50%) rotate(var(--hh-dock-angle,0deg))!important;rotate:none!important;
   transform-origin:center;max-width:var(--hh-dock-span,calc(100% - 16px));
   background:transparent!important;border-color:transparent!important;box-shadow:none!important;
   backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
   color:white!important;text-shadow:0 1px 3px #071122,0 0 6px #071122;
  }
  .hhPanes .hhControlDock[data-dock]{--key:min(44px,calc((var(--hh-dock-span,300px) - 22px)/9))}
- .hhPanes :is(.hhControlDock,.hhTransport)[data-dock=top]{top:8px;bottom:auto;left:50%;transform:translateX(-50%) rotate(180deg)!important}
- .hhPanes :is(.hhControlDock,.hhTransport)[data-dock=left]{top:50%;bottom:auto;left:0;transform:translate(-50%,-50%) translateX(24px) rotate(90deg)!important}
- .hhPanes :is(.hhControlDock,.hhTransport)[data-dock=right]{top:50%;bottom:auto;left:100%;transform:translate(-50%,-50%) translateX(-24px) rotate(-90deg)!important}
+ .hhPanes :is(.hhControlDock,.hhTransport)[data-dock=top]{top:8px;bottom:auto;left:50%;transform:translateX(-50%) rotate(var(--hh-dock-angle,180deg))!important}
+ .hhPanes :is(.hhControlDock,.hhTransport)[data-dock=left]{top:50%;bottom:auto;left:0;transform:translate(-50%,-50%) translateX(24px) rotate(var(--hh-dock-angle,90deg))!important}
+ .hhPanes :is(.hhControlDock,.hhTransport)[data-dock=right]{top:50%;bottom:auto;left:100%;transform:translate(-50%,-50%) translateX(-24px) rotate(var(--hh-dock-angle,-90deg))!important}
  .hhPanes :is(.hhControlDock,.hhTransport)[data-dock-dragging=true]{
   left:var(--hh-dock-x)!important;top:var(--hh-dock-y)!important;bottom:auto!important;
   transform:translate(-50%,-50%)!important;transition:none!important;opacity:1!important;pointer-events:auto!important;z-index:15!important

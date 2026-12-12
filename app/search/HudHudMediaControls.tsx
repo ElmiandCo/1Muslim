@@ -119,7 +119,7 @@ export default function HudHudMediaControls({
     reveal();
   }
 
-  const open = visible || preview !== null || dock.dragging;
+  const open = visible || preview !== null || dock.holding;
   return <div className="hhMediaControls" role="group" aria-label="Media controls"
     data-visible={open} data-awaiting={canPlay&&!playing} data-native={nativeControls}
     style={{"--hh-progress": (total ? time / total * 100 : 0) + "%"} as CSSProperties}

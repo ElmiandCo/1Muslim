@@ -221,12 +221,12 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
         <defs><linearGradient id="hhEntryWaveSpectrum" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#72d5f6"/><stop offset=".48" stopColor="#7664eb"/><stop offset="1" stopColor="#c19bf8"/></linearGradient></defs>
         {waves.map(({path,line})=><path key={line} d={path} stroke="url(#hhEntryWaveSpectrum)" strokeWidth={line===3?1.65:.8} opacity={.45+line*.065} style={{animationDelay:line*-.43+"s"}}/>)}
        </svg>
-       <EntryCelestialDial bearing={direction.bearing} angle={direction.angle} north={direction.north}/>
+       <EntryCelestialDial bearing={navigationStarted?direction.bearing:null} angle={direction.angle} north={direction.north}/>
        <span className="hhEntryRing hhEntryRingOuter" aria-hidden="true"/>
        <span className="hhEntryRing hhEntryRingMiddle" aria-hidden="true"/>
        <span className="hhEntryRing hhEntryRingInner" aria-hidden="true"/>
        <span className="hhEntryIris" aria-hidden="true"/>
-       <span className="hhEntryOrb" aria-hidden="true" data-aligned={direction.live&&Math.abs(((direction.angle+180)%360+360)%360-180)<=6}>
+       <span className="hhEntryOrb" aria-hidden="true" data-aligned={navigationStarted&&direction.live&&Math.abs(((direction.angle+180)%360+360)%360-180)<=6}>
         <HudHudNanoOrb listening={handoff&&!!mic?.active} processing={navigationStarted&&direction.status==="locating"}/>
        </span>
        <span className="hhEntryType" aria-hidden="true" key={exiting?"unlock":word}>

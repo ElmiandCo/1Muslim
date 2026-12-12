@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {paneShareFromPinch,nextPaneSplit} from "../app/search/hudhud-pane-camera.ts";
+import {rotatedDock,nearestDock} from "../app/search/useHudHudControlDock.ts";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 test("both panes resize continuously with a bounded complementary share",()=>{
  assert.equal(paneShareFromPinch(50,1.5,"top"),75);
@@ -36,5 +37,13 @@ test("both control surfaces have four edge docks, pointer capture, accessible ke
  assert.ok(pane.includes('useHudHudControlDock("mic"'));assert.ok(pane.includes('useHudHudControlDock("presentation"'));
  assert.ok(media.includes('useHudHudControlDock("media"'));
  assert.ok(media.includes("setVisible(false), 3000"));assert.ok(layer.includes("setTransportVisible(false)},2000"));
- assert.ok(css.includes("background:transparent!important"));assert.ok(css.includes("rotate(90deg)"));
+ assert.ok(css.includes("background:transparent!important"));assert.ok(css.includes("rotate(var(--hh-dock-angle,90deg))"));
+});
+
+test("dock edges snap and rotate in quarter turns",()=>{
+ assert.equal(nearestDock(.5,.94),"bottom");assert.equal(nearestDock(.04,.5),"left");
+ assert.equal(nearestDock(.5,.03),"top");assert.equal(nearestDock(.96,.5),"right");
+ assert.equal(rotatedDock("bottom",90),"left");assert.equal(rotatedDock("bottom",180),"top");
+ assert.equal(rotatedDock("bottom",270),"right");assert.equal(rotatedDock("bottom",360),"bottom");
+ assert.equal(rotatedDock("right",-90),"top");
 });
