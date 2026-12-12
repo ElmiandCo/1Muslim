@@ -2,7 +2,7 @@ import type Stripe from "stripe";
 import {NextResponse} from "next/server";
 import {adminDb,authenticatedUser,stripe,origin} from "../../../../lib/stripe-unlocked";
 import {readSponsorPool,sponsorPoolEnabled} from "../../../../lib/server/sponsor-pool";
-import {buildMembershipCheckoutItems,
+import {buildMembershipCheckoutItems,resolveMembershipCatalog,
  fulfillPaidMembershipSession,isRecurring,membershipAmount,membershipConfig,validateMembershipPlan} from "../../../../lib/server/membership-payment";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -28,8 +28,13 @@ function logUnavailableCheckoutConfiguration(){
 }
 export async function GET(){
  const config=membershipConfig();
- if(!config.enabled)logUnavailableCheckoutConfiguration();
- return NextResponse.json({enabled:config.enabled,reason:config.reason},{headers:noStore});
+ if(!config.enabled){logUnavailableCheckoutConfiguration();return NextResponse.json({enabled:false,reason:config.reason},{headers:noStore});}
+ try{
+  await resolveMembershipCatalog(stripe());
+  return NextResponse.json({enabled:true,reason:null},{headers:noStore});
+ }catch{
+  return NextResponse.json({enabled:false,reason:"Secure checkout is awaiting catalog verification."},{headers:noStore});
+ }
 }
 export async function POST(req:Request){
  // Explicit same-origin POST: no externally supplied price, customer, or
@@ -69,6 +74,10 @@ export async function POST(req:Request){
 
   const expected=membershipAmount(plan,sponsorCount);
   const s=stripe();
+  // Validate all three active Stripe catalog entries before opening or reusing any payment.
+  const catalog=await resolveMembershipCatalog(s);
+  const items=buildMembershipCheckoutItems(plan,sponsorCount,catalog);
+  const catalogPriceId=items[0].price!;
   // Reuse the member's still-open session. Without this, two browser tabs
   // can create multiple payable links before the first Stripe webhook lands.
   const {data:pending,error:pendingError}=await db.from("membership_orders")
@@ -90,7 +99,9 @@ export async function POST(req:Request){
     }
     if(prior.status!=="open"||!prior.url)throw Error("Previous checkout is still processing");
     if(order.plan===plan&&order.sponsor_count===sponsorCount&&
-      order.amount_expected_cents===expected)
+      order.amount_expected_cents===expected&&prior.amount_total===expected&&prior.currency==="usd"&&
+      prior.mode===(isRecurring(plan)?"subscription":"payment")&&
+      prior.metadata?.membership_catalog==="v1"&&prior.metadata?.catalog_price_id===catalogPriceId)
      return NextResponse.json({url:prior.url,amountCents:expected,currency:"usd",mode:prior.mode,reused:true},{headers:noStore});
     // Only one payable offer at a time for this member. If they choose a new
     // plan or sponsorship count, expire the older unpaid Stripe session.
@@ -110,19 +121,19 @@ export async function POST(req:Request){
    },{idempotencyKey:"1muslim-membership-customer-"+user.id});
    customer=created.id;
   }
-  const metadata={membership_checkout:"v1",plan,user_id:user.id,sponsor_count:String(sponsorCount),expected_cents:String(expected)};
-  const items=buildMembershipCheckoutItems(plan,sponsorCount);
+  const metadata={membership_checkout:"v1",membership_catalog:"v1",catalog_price_id:catalogPriceId,plan,user_id:user.id,sponsor_count:String(sponsorCount),expected_cents:String(expected)};
   const recurring=isRecurring(plan);
   const checkoutParams:Stripe.Checkout.SessionCreateParams={
    mode:recurring?"subscription":"payment",customer,client_reference_id:user.id,
    line_items:items,metadata,allow_promotion_codes:false,
    payment_method_types:["card"],billing_address_collection:"auto",
+   ...(plan==="sponsor"?{custom_text:{submit:{message:"Each $1 funds lifetime Security Access for another member. This does not purchase a personal subscription."}}}:{}),
    ...(recurring?{subscription_data:{metadata}}:{payment_intent_data:{metadata}}),
    success_url:origin(req)+"/membership/complete?session_id={CHECKOUT_SESSION_ID}",
    cancel_url:origin(req)+(plan==="sponsor"?"/membership/sponsor?count="+sponsorCount:"/membership?plan="+encodeURIComponent(plan))+"&checkout=cancel"
   };
-  const idempotencyKey=["1muslim-membership-v2",user.id,plan,sponsorCount,
-   expected,Math.floor(Date.now()/30000)].join(":");
+  const idempotencyKey=["1muslim-membership-v3",user.id,plan,sponsorCount,
+   catalogPriceId,expected,Math.floor(Date.now()/30000)].join(":");
   const session=await s.checkout.sessions.create(checkoutParams,{idempotencyKey});
   if(session.status!=="open"||!session.url||session.currency!=="usd"||session.amount_total!==expected||
    session.mode!==(recurring?"subscription":"payment")){

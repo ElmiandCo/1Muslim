@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
+import {MEMBERSHIP_LOOKUP_KEYS,verifyMembershipCatalog} from "../lib/server/membership-catalog.mjs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 
 test("approved server-owned $1/$10.99-month/$100-year and separate sponsorship",()=>{
@@ -148,4 +149,52 @@ test("sponsorship is paid, reconciled and redeemable exactly once by a verified 
  assert.match(ui,/Pay the \$1 yourself instead/);
  assert.match(ui,/cannot buy HudHud monthly or annual subscriptions/);
  assert.doesNotMatch(ui,/SUPABASE_SERVICE_ROLE_KEY|STRIPE_SECRET_KEY/);
+});
+
+const catalogTerms={
+ security:{cents:100,interval:null},unlocked:{cents:1099,interval:"month"},pro:{cents:10000,interval:"year"}
+};
+const fixtureCatalog=(liveMode=true)=>Object.entries(MEMBERSHIP_LOOKUP_KEYS).map(([plan,key])=>{
+ const rule=catalogTerms[plan];
+ return {id:"price_"+plan,lookup_key:key,active:true,livemode:liveMode,currency:"usd",
+  unit_amount:rule.cents,billing_scheme:"per_unit",custom_unit_amount:null,transform_quantity:null,
+  type:rule.interval?"recurring":"one_time",recurring:rule.interval?
+   {interval:rule.interval,interval_count:1,usage_type:"licensed"}:null,
+  product:{id:"prod_"+plan,active:true,livemode:liveMode,default_price:"price_"+plan}};
+});
+test("Stripe catalog validation accepts exact active default prices in the selected mode",()=>{
+ assert.deepEqual(verifyMembershipCatalog(fixtureCatalog(),catalogTerms,true),
+  {security:"price_security",unlocked:"price_unlocked",pro:"price_pro"});
+ assert.deepEqual(verifyMembershipCatalog(fixtureCatalog(false),catalogTerms,false),
+  {security:"price_security",unlocked:"price_unlocked",pro:"price_pro"});
+});
+test("catalog drift, missing prices, wrong interval, inactive products and wrong mode fail closed",()=>{
+ const mutations=[
+  p=>p.pop(),p=>p.push({...p[0]}),p=>p[1].unit_amount=999,
+  p=>p[1].recurring.interval="year",p=>p[1].recurring.interval_count=2,
+  p=>p[1].recurring.usage_type="metered",p=>p[1].currency="eur",
+  p=>p[0].active=false,p=>p[0].livemode=false,
+  p=>p[0].product.active=false,p=>p[0].product.default_price="price_old",
+  p=>p[0].product.livemode=false,p=>p[0].product="prod_unexpanded",
+  p=>p[2].product.id=p[0].product.id,p=>p[0].custom_unit_amount={minimum:100},
+  p=>p[1].transform_quantity={divide_by:2,round:"up"}
+ ];
+ for(const mutate of mutations){const prices=fixtureCatalog();mutate(prices);
+  assert.throws(()=>verifyMembershipCatalog(prices,catalogTerms,true),/Membership catalog/);}
+ assert.throws(()=>verifyMembershipCatalog(fixtureCatalog(false),catalogTerms,true),/Membership catalog/);
+});
+test("checkout resolves the real catalog and never creates inline prices or reuses stale offers",()=>{
+ const server=read("lib/server/membership-payment.ts");
+ const route=read("app/api/membership/checkout/route.ts");
+ assert.ok(server.includes("lookup_keys:Object.values(MEMBERSHIP_LOOKUP_KEYS)"));
+ assert.ok(server.includes('expand:["data.product"]'));
+ assert.ok(server.includes('price,quantity:plan==="sponsor"?sponsorCount:1'));
+ assert.doesNotMatch(server,/price_data|product_data/);
+ assert.ok(route.includes("await resolveMembershipCatalog(stripe())"));
+ assert.ok(route.includes("const catalog=await resolveMembershipCatalog(s)"));
+ assert.ok(route.indexOf("const catalog=await resolveMembershipCatalog(s)")<route.indexOf("s.checkout.sessions.create("));
+ assert.ok(route.includes('prior.metadata?.catalog_price_id===catalogPriceId'));
+ assert.ok(route.includes('prior.metadata?.membership_catalog==="v1"'));
+ assert.ok(route.includes("catalogPriceId,expected,"));
+ assert.ok(route.includes("This does not purchase a personal subscription."));
 });

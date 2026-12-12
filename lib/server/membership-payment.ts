@@ -1,9 +1,9 @@
 import type Stripe from "stripe";
 import {adminDb} from "../stripe-unlocked";
 import {reconcileSponsorSession} from "./sponsor-pool";
+import {MEMBERSHIP_LOOKUP_KEYS,verifyMembershipCatalog,type CatalogPlan} from "./membership-catalog.mjs";
 
 export type MembershipPlan="security"|"unlocked"|"pro"|"sponsor";
-const USD="usd";
 export const MEMBERSHIP_PRICES={
  security:{name:"1Muslim.Live Security Access",cents:100,interval:null},
  unlocked:{name:"HudHud Unlocked",cents:1099,interval:"month"},
@@ -36,27 +36,23 @@ export function membershipAmount(plan:MembershipPlan,count:number){
   throw Error("Sponsorships must be separate one-time purchases of 1–100 places");
  return plan==="sponsor"?count*100:MEMBERSHIP_PRICES[plan].cents;
 }
-export function buildMembershipCheckoutItems(plan:MembershipPlan,sponsorCount:number){
+export async function resolveMembershipCatalog(s:Stripe){
+ const liveMode=/^(?:sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY||"");
+ const result=await s.prices.list({
+  active:true,lookup_keys:Object.values(MEMBERSHIP_LOOKUP_KEYS),limit:10,expand:["data.product"]
+ });
+ if(result.has_more)throw Error("Membership catalog returned too many prices");
+ return verifyMembershipCatalog(result.data,MEMBERSHIP_PRICES,liveMode);
+}
+export function buildMembershipCheckoutItems(plan:MembershipPlan,sponsorCount:number,catalog:Record<CatalogPlan,string>){
  membershipAmount(plan,sponsorCount);
- const lines:Stripe.Checkout.SessionCreateParams.LineItem[]=[];
- if(plan!=="sponsor"){
-  const details=MEMBERSHIP_PRICES[plan];
-  lines.push({quantity:1,price_data:{
-   currency:USD,unit_amount:details.cents,
-   product_data:{name:details.name,description:plan==="security"?
-    "One-time, lifetime 1Muslim.Live Security Access":plan==="unlocked"?
-    "$10.99 every month; lifetime Security Access included":
-    "Annual premium HudHud membership; $100 per year"},
-   ...(details.interval?{recurring:{interval:details.interval}}:{})
-  }});
- }
- if(sponsorCount){
-  lines.push({quantity:sponsorCount,price_data:{
-   currency:USD,unit_amount:100,
-   product_data:{name:"Sponsor another member · lifetime access",
-    description:"Each $1 funds one additional lifetime Security Access place"}
-  }});
- }
+ // A sponsor funds the same $1 lifetime access unit for another member.
+ // The checkout plan/quantity and separate sponsor ledger determine ownership.
+ const price=catalog[plan==="sponsor"?"security":plan];
+ if(!price)throw Error("Missing verified membership price");
+ const lines:Stripe.Checkout.SessionCreateParams.LineItem[]=[{
+  price,quantity:plan==="sponsor"?sponsorCount:1
+ }];
  return lines;
 }
 export function isRecurring(plan:MembershipPlan){return plan==="unlocked"||plan==="pro"}
