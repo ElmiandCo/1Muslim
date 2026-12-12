@@ -37,20 +37,27 @@ export default function HomeEntryReel({exiting,onOpen}:{exiting:boolean;onOpen:(
  const go=(next:number)=>{setPrevious(index);setIndex(next);setReady(!frames[next].image);setVideoReady(false)};
  useEffect(()=>{
   if(exiting||paused||manual||current.video)return;
-  let active=true,timeout=0,probe:HTMLImageElement|null=null;
-  const advance=()=>{
-   let next=(index+1)%frames.length;
-   if(frames[next].video&&videoFailed)next=0;
-   const candidate=frames[next];
-   if(!candidate.image){go(next);return}
-   probe=new Image();probe.referrerPolicy="no-referrer";
-   const show=()=>{if(active){go(next);setReady(true)}};
-   probe.onload=()=>{if(probe?.decode)void probe.decode().then(show,()=>{if(active)go((next+1)%frames.length)});else show()};
-   probe.onerror=()=>{if(active)go((next+1)%frames.length)};
-   probe.src=candidate.image;
+  let active=true,elapsed=false,loaded=false,failed=false,advanced=false;
+  let next=(index+1)%frames.length;
+  if(frames[next].video&&videoFailed)next=0;
+  const candidate=frames[next];
+  let probe:HTMLImageElement|null=null;
+  const advance=(force=false)=>{
+   if(!active||advanced||!elapsed||(!force&&!failed&&!loaded&&candidate.image))return;
+   advanced=true;
+   if(failed||force&&candidate.image&&!loaded){go((next+1)%frames.length);return}
+   go(next);if(loaded)setReady(true);
   };
-  timeout=window.setTimeout(advance,current.ms);
-  return()=>{active=false;clearTimeout(timeout);if(probe){probe.onload=null;probe.onerror=null}};
+  const timer=window.setTimeout(()=>{elapsed=true;advance()},current.ms);
+  const deadline=window.setTimeout(()=>{elapsed=true;advance(true)},current.ms+1400);
+  if(candidate.image){
+   probe=new Image();probe.referrerPolicy="no-referrer";
+   const success=()=>{loaded=true;advance()};
+   const failure=()=>{failed=true;advance()};
+   probe.onload=()=>{if(probe?.decode)void probe.decode().then(success,failure);else success()};
+   probe.onerror=failure;probe.src=candidate.image;
+  }
+  return()=>{active=false;clearTimeout(timer);clearTimeout(deadline);if(probe){probe.onload=null;probe.onerror=null}};
  },[index,exiting,paused,manual,videoFailed]);
  useEffect(()=>{
   if(exiting||!current.video)return;
