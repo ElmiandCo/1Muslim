@@ -59,3 +59,31 @@
 .hhEntryOverlay[data-night=true]{--gate-bg:#111523;--gate-edge:#232940;--gate-ink:#f3f1ff;--gate-muted:#d0caef;--gate-ring:#8580d1;--gate-halo:#a69cff;--gate-disc:#252a45;--gate-center:#191e33;color:#f3f1ff}
 @media(orientation:landscape) and (max-height:580px){.hhEntryBody{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr) minmax(0,1fr);width:min(100%,940px);gap:24px}.hhEntryGo{width:min(76cqh,280px,70vw)}.hhEntryType strong{font-size:clamp(15px,7.5cqh,25px)}}
 @media(prefers-reduced-motion:reduce){.hhEntryOverlay *,.hhEntryOverlay *::after{animation:none!important;transition:none!important;will-change:auto!important}}
+
+/* The original iris, lock, gate reveal and geometry stay unchanged. */
+.hhEntryReel .hhEntryReelFrame{position:absolute;inset:0;width:100%;height:100%;display:grid;place-items:center;overflow:hidden;border:0;padding:0;margin:0;border-radius:inherit;background:radial-gradient(ellipse at 30% 16%,#747cc8,#262d58 70%,#161b37);color:white;text-align:center;font:inherit}
+.hhEntryReel .hhEntryReelFrame img{opacity:1;transition:none}
+.hhEntryReel .hhEntryReelFrame[data-kind=community] img,.hhEntryReel .hhEntryReelFrame[data-kind=ocean] img,.hhEntryReel .hhEntryReelFrame[data-kind=space] img{object-position:center}
+.hhEntryReel .hhEntryReelAction{cursor:pointer;touch-action:manipulation;animation:hhEntryReelFade .42s ease both}
+.hhEntryReel .hhEntryReelAction:focus-visible,.hhEntryReelNext:focus-visible{outline:3px solid #fff;outline-offset:-6px}
+.hhEntryReel .hhEntryReelOutgoing{z-index:1;pointer-events:none;animation:hhEntryReelOut .42s ease both}
+.hhEntryReelText{position:relative;z-index:1;display:grid;gap:10px;place-items:center;width:100%;padding:22px;box-sizing:border-box;text-shadow:0 2px 16px #18183370}
+.hhEntryReelFrame:has(img) .hhEntryReelText{align-self:end;background:linear-gradient(transparent,#10152cb3);padding:48px 18px 48px}
+.hhEntryReelText strong{font-size:clamp(22px,5vw,38px);line-height:1.15;letter-spacing:-.04em;text-wrap:balance}
+.hhEntryReelText small{font-size:clamp(12px,3vw,16px);color:#eeeaff}
+.hhEntryReelArabic{font-size:clamp(30px,9vw,68px);font-weight:500;line-height:1.6}
+.hhEntryReelFrame[data-kind^=prophet]{background:radial-gradient(ellipse at 50% 35%,#254c53,#121e36 80%);color:#ffedc0}
+.hhEntryReelFrame[data-kind=quran]{background:radial-gradient(ellipse at 50% 40%,#355c61,#132c34 75%)}
+.hhEntryReelFrame[data-kind=quran] .hhEntryReelArabic{font-size:clamp(26px,6.5vw,50px)}
+.hhEntryReelOpen{position:absolute;z-index:2;bottom:12px;left:14px;font-size:12px;background:#141b3488;border:1px solid #ffffff55;padding:7px 10px;border-radius:20px}
+.hhEntryReel figcaption{z-index:3;pointer-events:none;padding:8px 14px;background:none;text-shadow:0 1px 6px #15192f}
+.hhEntryReel figcaption a{pointer-events:auto}
+.hhEntryReelGame,.hhEntryReelShop{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;opacity:.27;font-size:clamp(40px,14vw,100px);transform:translateY(-18%) rotate(-12deg)}
+.hhEntryReelGame{color:#b9ffdc}.hhEntryReelShop{color:#f7dbff}
+.hhEntryReelFrame[data-kind=game]{background:linear-gradient(135deg,#164b4c,#283d72)}
+.hhEntryReelFrame[data-kind=shop]{background:linear-gradient(135deg,#6c4eb2,#35264f)}
+.hhEntryReel .hhEntryReelVideo{background:#10131f}
+.hhEntryReelVideo video{width:100%;height:100%;object-fit:contain}
+.hhEntryReelNext{position:absolute;z-index:4;right:14px;top:14px;border:1px solid #ffffff55;border-radius:50%;width:38px;height:38px;color:#fff;background:#141b3488;font-size:26px}
+@keyframes hhEntryReelFade{from{opacity:0;transform:scale(1.018)}to{opacity:1;transform:scale(1)}}
+@keyframes hhEntryReelOut{from{opacity:1}to{opacity:0}}
