@@ -1,7 +1,7 @@
 "use client";
 import {createContext,useContext,useEffect,useLayoutEffect,useRef,useState,type ReactNode} from "react";
-import {HOME_GALLERY_PHOTOS} from "./search-home-gallery-data";
-import {hudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
+import {HOME_GALLERY_PHOTOS,homeHeroPhotoUrl} from "./search-home-gallery-data";
+import {hudHudSpeakerOptedIn,hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import {HOME_ENTRY_EXIT_MS,HOME_ENTRY_REVEALED,homeEntryAllowed,nextEntryIndex,offerHomeEntryNarration,requestHomeEntryNarration,watchHomeEntryPhoto} from "./hudhud-entry";
 import "./hudhud-entry.css";
 
@@ -9,7 +9,18 @@ const EntryReady=createContext(true);
 export const useHomeEntryReady=()=>useContext(EntryReady);
 let claimed=false;
 export function suppressHomeIntro(){claimed=true}
-const pictures=HOME_GALLERY_PHOTOS.filter(photo=>photo.topic==="Community");
+const showcaseTitles=["Muslim women and community","Ocean and coastline","Reflecting on creation","Stars and galaxies","Muslim women praying together outdoors","Mountain landscapes","Technology and innovation","Muslim men praying together at a mosque"];
+const pictures=showcaseTitles.flatMap(title=>HOME_GALLERY_PHOTOS.filter(photo=>photo.title===title)).map(photo=>({...photo,imageUrl:homeHeroPhotoUrl(photo.imageUrl)||photo.imageUrl}));
+const dwell=[2000,3200,3800,2100,4600,1800,3000,4200];
+const waves=Array.from({length:6},(_,line)=>{
+ const radius=92+line*5.8;
+ const path=Array.from({length:161},(_,index)=>{
+  const angle=index*2*Math.PI/160;
+  const r=radius+Math.sin(angle*5+line*.72)*2.7+Math.sin(angle*9-line*.4)*1.1;
+  return (index?"L":"M")+(140+Math.cos(angle)*r).toFixed(2)+" "+(140+Math.sin(angle)*r).toFixed(2);
+ }).join(" ")+" Z";
+ return {path,line};
+});
 const copy=[
  {title:"As-salāmu ʿalaykum",detail:"yā Muslimīna wa Muslimāt!"},
  {title:"Meet HudHud",detail:"Ask, explore, and discover."},
@@ -39,8 +50,8 @@ function entrySound(){
  }catch{/* Silent browser fallback. */}
 }
 
-export default function HomeIntroBoundary({children,onReveal}:{
- children:ReactNode;onSignUp:()=>void;onSignIn:()=>void;onReveal?:()=>void;
+export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,onSignOut}:{
+ children:ReactNode;onSignUp:()=>void;onSignIn:()=>void;onSignOut?:()=>void|Promise<void>;onReveal?:()=>void;
 }){
  const [open,setOpen]=useState(true);
  const checked=useRef(false),allowed=useRef(false);
@@ -49,6 +60,10 @@ export default function HomeIntroBoundary({children,onReveal}:{
  },[]);
  const [exiting,setExiting]=useState(false),[night,setNight]=useState(false),[word,setWord]=useState(0);
  const [photo,setPhoto]=useState(0),[photoReady,setPhotoReady]=useState(false);
+ const [previousPhotoIndex,setPreviousPhotoIndex]=useState<number|null>(null);
+ const [speaker,setSpeaker]=useState(false);
+ const speakerRef=useRef(false);
+ const activePhoto=useRef(0);
  const photoImage=useRef<HTMLImageElement>(null);
  const gate=useRef<HTMLElement>(null),content=useRef<HTMLDivElement>(null);
  const exit=useRef(false),timer=useRef(0),previousFocus=useRef<HTMLElement|null>(null);
@@ -69,12 +84,15 @@ export default function HomeIntroBoundary({children,onReveal}:{
   let previousPhoto=-1;
   try{previousPhoto=Number(sessionStorage.getItem("1muslim:entry-photo")??-1)}catch{}
   const selected=nextEntryIndex(previousPhoto,pictures.length);
-  setPhotoReady(false);setPhoto(selected);
+  setPhotoReady(false);setPhoto(selected);activePhoto.current=selected;
   try{sessionStorage.setItem("1muslim:entry-photo",String(selected))}catch{}
   const preload=new Image();preload.referrerPolicy="no-referrer";preload.src=pictures[(selected+1)%pictures.length].imageUrl;
   // Home remains the sole narrator; respect its existing speaker preference.
-  const stopOffering=offerHomeEntryNarration();
-  return()=>{stopOffering();window.removeEventListener("1muslim:theme-changed",theme)};
+  const syncSpeaker=()=>{const enabled=hudHudVoiceEnabled();speakerRef.current=enabled;setSpeaker(enabled)};
+  syncSpeaker();window.addEventListener("1muslim:hudhud-voice-preference",syncSpeaker);
+  // Only previously opted-in speakers can offer an automatic narration.
+  const stopOffering=hudHudSpeakerOptedIn()?offerHomeEntryNarration():()=>{};
+  return()=>{stopOffering();window.removeEventListener("1muslim:theme-changed",theme);window.removeEventListener("1muslim:hudhud-voice-preference",syncSpeaker)};
  },[open]);
  useEffect(()=>{
   if(!open||exiting)return;
@@ -92,6 +110,34 @@ export default function HomeIntroBoundary({children,onReveal}:{
   const img=photoImage.current;
   if(open&&img)return watchHomeEntryPhoto(img,setPhotoReady);
  },[open,photo]);
+ // Keep a decoded, source-linked frame visible during slow or failed fetches.
+ useEffect(()=>{
+  if(!open||exiting||pictures.length<2||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  let alive=true,timer=0,nextImage:HTMLImageElement|null=null;
+  const rotate=()=>{
+   if(!alive)return;
+   if(document.hidden){timer=window.setTimeout(rotate,1000);return}
+   const index=(activePhoto.current+1)%pictures.length;
+   const preload=new Image();nextImage=preload;preload.referrerPolicy="no-referrer";
+   const failed=()=>{if(!alive||nextImage!==preload)return;activePhoto.current=index;timer=window.setTimeout(rotate,1400)};
+   preload.onload=async()=>{
+    try{if(preload.decode)await preload.decode();if(!alive||nextImage!==preload)return;
+     if(!preload.naturalWidth){failed();return}
+     setPreviousPhotoIndex(current=>photoReady?photo:current);
+     setPhoto(index);activePhoto.current=index;
+     try{sessionStorage.setItem("1muslim:entry-photo",String(index))}catch{}
+    }catch{failed()}
+   };
+   preload.onerror=failed;preload.src=pictures[index].imageUrl;
+  };
+  timer=window.setTimeout(rotate,dwell[photo%dwell.length]);
+  return()=>{alive=false;clearTimeout(timer);if(nextImage){nextImage.onload=null;nextImage.onerror=null}};
+ },[open,exiting,photo,photoReady]);
+ const toggleSpeaker=()=>{
+  const next=!speakerRef.current;
+  setHudHudVoiceEnabled(next);speakerRef.current=next;setSpeaker(next);
+  if(next){requestHomeEntryNarration(true);window.dispatchEvent(new CustomEvent("1muslim:media-audio-gesture",{detail:{source:"hudhud-entry-speaker"}}))}
+ };
  const finish=()=>{
   setOpen(false);closeRef.current?.();
   window.dispatchEvent(new Event(HOME_ENTRY_REVEALED));
@@ -128,11 +174,16 @@ export default function HomeIntroBoundary({children,onReveal}:{
     <div className="hhEntryBody">
      <figure className="hhEntryPhoto" data-ready={photoReady}>
       <div className="hhEntryPhotoFallback" aria-hidden="true"><span>1Muslim.Live</span></div>
+      {previousPhotoIndex!==null&&previousPhotoIndex!==photo&&<img className="hhEntryPreviousPhoto" src={pictures[previousPhotoIndex].imageUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
       <img ref={photoImage} key={selected.imageUrl} src={selected.imageUrl} alt={selected.title} referrerPolicy="no-referrer"/>
-      <figcaption><a href={selected.pageUrl} target="_blank" rel="noopener noreferrer" aria-label={selected.title+" · Photo by "+selected.attribution+" on Pexels"}>{selected.attribution} · Pexels</a></figcaption>
+      <figcaption><span>{selected.title}</span><a href={selected.pageUrl} target="_blank" rel="noopener noreferrer" aria-label={selected.title+" · "+selected.source}>{selected.attribution?selected.attribution+" · ":""}{selected.source}</a></figcaption>
      </figure>
      <div className="hhEntryLockZone">
       <button className="hhEntryGo" type="button" onClick={enter} aria-label="Enter Home" aria-disabled={exiting}>
+       <svg className="hhEntryWaveField" viewBox="0 0 280 280" fill="none" aria-hidden="true">
+        <defs><linearGradient id="hhEntryWaveSpectrum" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#72d5f6"/><stop offset=".48" stopColor="#7664eb"/><stop offset="1" stopColor="#c19bf8"/></linearGradient></defs>
+        {waves.map(({path,line})=><path key={line} d={path} stroke="url(#hhEntryWaveSpectrum)" strokeWidth={line===3?1.65:.8} opacity={.45+line*.065} style={{animationDelay:line*-.43+"s"}}/>)}
+       </svg>
        <span className="hhEntryRing hhEntryRingOuter" aria-hidden="true"/>
        <span className="hhEntryRing hhEntryRingMiddle" aria-hidden="true"/>
        <span className="hhEntryRing hhEntryRingInner" aria-hidden="true"/>
@@ -144,6 +195,12 @@ export default function HomeIntroBoundary({children,onReveal}:{
        </span>
        <span className="hhEntryEnter" aria-hidden="true">{exiting?"OPEN":"ENTER"} <span>↗</span></span>
       </button>
+      <div className="hhEntryUtilities" aria-label="Entrance preferences and account">
+       <button type="button" className="hhEntrySpeaker" aria-label={speaker?"Mute HudHud voice":"Enable HudHud voice"} aria-pressed={speaker} title={speaker?"Sound on":"Sound off"} onClick={toggleSpeaker}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4"/>{speaker?<><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>:<path d="m17 9 5 6m0-6-5 6"/>}</svg>
+       </button>
+       <span className="hhEntryAccount">{onSignOut?<button type="button" onClick={()=>void onSignOut()}>Sign out</button>:<><button type="button" onClick={onSignIn}>Sign in</button><button type="button" onClick={onSignUp}>Create account</button></>}</span>
+      </div>
      </div>
     </div>
    </section>}
