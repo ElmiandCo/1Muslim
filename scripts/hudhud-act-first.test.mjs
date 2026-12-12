@@ -132,7 +132,7 @@ test("exact subject carry and bounded empty handoff never display a previous top
  // subject guard, not merely the latest frame's credit.
  const view=read("HudHudActPhoto.tsx");
  assert.match(view,/const visibleFrames=frames\.filter\(frame=>canDisplayActPhoto\(frame\.subject,topic,bridge\)\)/);
- assert.match(view,/const current=visibleFrames\.at\(-1\)/);
+ assert.match(view,/const current=decodedFrames\.at\(-1\)/);
  assert.match(view,/\{visibleFrames\.map\(frame=>/);
  assert.doesNotMatch(view,/\{frames\.map\(frame=>/);
 });
@@ -204,4 +204,26 @@ test("two approved decoders race; failed and obsolete frames cannot publish",asy
  assert.equal(timeout.started,4);assert.deepEqual(timeout.published,["https://example.org/2.jpg"]);assert.equal(timeout.timers,0);
  const single=await exercisePhotoRace(body,"single");
  assert.equal(single.started,1);assert.deepEqual(single.published,["https://example.org/0.jpg"]);assert.equal(single.timers,0);
+});
+
+test("mounted Act First image waits for real decode and keeps only the matching prior frame",()=>{
+ const view=read("HudHudActPhoto.tsx");
+ const block=view.slice(view.indexOf("function stageActFrame("),view.indexOf("// This component receives"));
+ const {stage,settle}=new Function(stripTypeScriptTypes(block)+";return {stage:stageActFrame,settle:settleActFrame}")();
+ const f=(id,subject,decoded=false,src="image-"+id)=>({id,subject,decoded,src,photo:{title:subject}});
+ const prior=f(1,"cat",true),next=f(2,"cat"),third=f(3,"cat"),dog=f(4,"dog");
+ const waiting=stage([prior],next);
+ assert.deepEqual(waiting.filter(x=>x.decoded),[prior]);
+ assert.deepEqual(settle(waiting,2,false),[prior]);
+ assert.deepEqual(settle(waiting,2,true).map(x=>x.decoded),[true,true]);
+ const superseded=stage(waiting,third);
+ assert.deepEqual(superseded,[prior,third]);
+ assert.equal(settle(superseded,2,true),superseded);
+ assert.deepEqual(stage(waiting,dog),[dog]);
+ const same=stage([prior],{...f(5,"cat",false,prior.src),photo:{title:"updated"}});
+ assert.equal(same[0].id,1);assert.equal(same[0].decoded,true);assert.equal(same[0].photo.title,"updated");
+ assert.match(view,/if\(img\.decode\)await img\.decode\(\)/);
+ assert.match(view,/visibility:"hidden",animation:"none"/);
+ assert.match(view,/decodedFrames\.length<2/);
+ assert.match(view,/frame\.id!==pending\.id\|\|frame\.decoded/);
 });
