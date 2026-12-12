@@ -1,4 +1,5 @@
 import type {HudHudImage} from "../hudhud/HudHudFocusStage";
+import {ENTRY_KAABA_QUERY,ENTRY_KAABA_PHOTO} from "./hudhud-entry-launch";
 
 /** Named, publicly documented locations mentioned in an educational answer.
  * Do not infer or search for private home/work addresses, profile details,
@@ -72,6 +73,7 @@ export function hudHudApprovedPlaceVisual(
 }
 
 export function hudHudCuratedPlacePhotos(question:string,answer:string):HudHudImage[]{
+ if(question.trim()===ENTRY_KAABA_QUERY)return [{...ENTRY_KAABA_PHOTO}];
  if(hudHudVerifiedPlaceSubject(question,answer)!==HIRA_VISUAL_SUBJECT)return [];
  return HIRA_APPROVED_PHOTOS.slice();
 }
