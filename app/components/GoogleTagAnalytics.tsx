@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState,useRef} from "react";
 import {usePathname,useSearchParams} from "next/navigation";
-import {ANALYTICS_CHOICE_KEY,ANALYTICS_CHOICE_EVENT,GOOGLE_TAG_MANAGER_ID,consentState,publicAnalyticsPage,readAnalyticsChoice,saveAnalyticsChoice,type AnalyticsChoice} from "../lib/google-tag-analytics";
+import {ANALYTICS_CHOICE_EVENT,GOOGLE_TAG_MANAGER_ID,consentState,publicAnalyticsPage,readAnalyticsChoice,saveAnalyticsChoice,type AnalyticsChoice} from "../lib/google-tag-analytics";
 
 type TagWindow=Window&{dataLayer?:unknown[];__oneMuslimTagLoaded?:boolean};
 const tagScriptId="one-muslim-google-tag-manager";
