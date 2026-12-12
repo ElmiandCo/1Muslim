@@ -253,11 +253,13 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
       </button>
       <HomeEntryOrbitMenu selected={selectedTopic} onSelect={selectTopic} captured={captured}/>
       </div>
+      <div className="hhEntryStatusRow">
       {selectedTopic==="kaaba"&&navigationStarted&&!captured&&<button type="button" className="hhEntryKaabaManual" onClick={()=>launchTopic("kaaba")}>Explore Kaaba ↗</button>}
       <button type="button" className="hhEntryDirectionAction" data-live={direction.live} onClick={()=>{setSelectedTopic("kaaba");activateDirection()}} disabled={direction.status==="locating"}
        aria-label={direction.bearing===null?"Enable location and motion to find the direction of the Kaaba":direction.live?"Recalibrate direction to the Kaaba": "Enable live direction; bearing "+Math.round(direction.bearing)+" degrees from true north"}>
        <span aria-hidden="true">✧</span> {direction.status==="locating"?"Finding direction…":direction.bearing!==null?(direction.live?(direction.aligned?"Qibla aligned":"Direction active"):Math.round(direction.bearing)+"° · north reference"):direction.status==="denied"?"Allow direction access":direction.status==="unavailable"?"Retry direction":"Enable direction"}
       </button>
+      </div>
       <div className="hhEntryUtilities" aria-label="Entrance preferences and account">
        <button type="button" className="hhEntryMic" aria-label={mic?.active?"Turn microphone off":"Enable HudHud microphone"} aria-pressed={!!mic?.active}
         aria-busy={micRequested} disabled={!mic?.available&&!mic?.active&&!micRequested} title={mic?.status||(mic?.active?"Microphone on":"Microphone off")} onClick={toggleMic}>

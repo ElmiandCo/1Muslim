@@ -185,7 +185,7 @@ html[data-hudhud-entry-open=true][data-hudhud-entry-night=true],html[data-hudhud
 .hhEntryDialStage>.hhEntryGo{width:100%;height:100%;max-width:none;aspect-ratio:1}
 .hhEntryDialStage .hhEntryOrb{top:27.5%;width:45%;height:auto}
 .hhEntryDialStage .hhEntryGo .hhEntryType,.hhEntryLockZone[data-navigation=active] .hhEntryDialStage .hhEntryGo .hhEntryType{
- top:65%;max-width:44%;width:44%;gap:3px;padding:0;text-align:center
+ top:65%;max-width:34%;width:34%;gap:3px;padding:0;text-align:center
 }
 .hhEntryDialStage .hhEntryType strong{font-size:clamp(13px,6cqw,19px);line-height:1.05;text-wrap:balance}
 .hhEntryDialStage .hhEntryType small{font-size:clamp(10px,4cqw,12px);line-height:1.15;max-width:100%;text-wrap:balance}
@@ -236,3 +236,13 @@ html[data-hudhud-entry-open=true][data-hudhud-entry-night=true],html[data-hudhud
 @media(prefers-reduced-motion:reduce){
  .hhEntryHost[data-ready=true][data-entered=true]>.hhEntryHome,.hhEntryOverlay .hhEntryOrbitIcon,.hhEntryOverlay .hhEntryDialStage,.hhEntryOverlay .hhEntryPhoto,.hhEntryOverlay .hhEntryFeatureLink{animation:none!important;transition:none!important}
 }
+
+/* Keep the lower caption out of the diagonal icon hit targets. On very
+   compact dials, the selected feature already has a visible top label. */
+@container(max-width:230px){
+ .hhEntryLockZone:not([data-topic=kaaba]) .hhEntryType strong{display:none}
+}
+.hhEntryStatusRow{position:absolute;bottom:42px;left:0;right:0;display:flex;justify-content:center;align-items:center;gap:8px;z-index:6;min-height:36px}
+.hhEntryStatusRow .hhEntryDirectionAction,.hhEntryStatusRow .hhEntryKaabaManual{position:static;transform:none;min-height:36px;white-space:normal;text-align:center}
+.hhEntryStatusRow .hhEntryKaabaManual{font-size:11px}
+.hhEntryOverlay[data-state=exiting] .hhEntryStatusRow{opacity:0;pointer-events:none}

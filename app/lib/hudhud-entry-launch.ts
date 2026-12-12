@@ -42,6 +42,7 @@ export function qiblaDockScale(live:boolean,error:number){
  * non-Qibla selection moves slightly inward; a real Qibla capture is separate. */
 export function entryOrbitPoint(index:number,active:number,selected:EntryTopic){
  const a=(index-active)*Math.PI/4-Math.PI/2;
- const radius=index===active&&selected!=="kaaba"?36:43;
+ const oppositePrayer=ENTRY_TOPICS[index]?.id==="prayer"&&entryTopicStep(index-active,0)===4;
+ const radius=index===active?(selected==="kaaba"?40:36):oppositePrayer?39:43;
  return {x:50+radius*Math.cos(a),y:50+radius*Math.sin(a)};
 }

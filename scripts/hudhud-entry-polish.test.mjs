@@ -15,7 +15,7 @@ test("ordinary destinations dock gently inside the orbit while Kaaba uses real a
  for(let active=0;active<ENTRY_TOPICS.length;active++){
   const p=entryOrbitPoint(active,active,ENTRY_TOPICS[active].id);
   assert.ok(Math.abs(p.x-50)<.0001);
-  assert.equal(p.y,active===0?7:14);
+  assert.equal(p.y,active===0?10:14);
   for(let i=0;i<8;i++){const n=entryOrbitPoint(i,active,ENTRY_TOPICS[active].id);assert.ok(n.x>=7&&n.x<=93&&n.y>=7&&n.y<=93)}
  }
  assert.equal(qiblaMagneticCapture(false,false,0),false);
@@ -25,6 +25,10 @@ test("ordinary destinations dock gently inside the orbit while Kaaba uses real a
  assert.ok(css.includes('hhEntryQiblaPhotoPulse'));
  assert.ok(css.includes('hhEntryQiblaDialPulse'));
  assert.ok(css.includes('hhEntryFeatureSnap .38s'));
+ assert.equal(entryOrbitPoint(2,6,"shop").y,89);
+ assert.ok(css.includes("max-width:34%;width:34%"));
+ assert.ok(css.includes("@container(max-width:230px)"));
+ assert.ok(gate.includes('className="hhEntryStatusRow"'));
 });
 test("closed entrance paints an opaque viewport, hides mounted Home and reveals only after Enter",()=>{
  const gate=read("app/search/HomeIntroBoundary.tsx"),css=read("app/search/hudhud-entry.css");
