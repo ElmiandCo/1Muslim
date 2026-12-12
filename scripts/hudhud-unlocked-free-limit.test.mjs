@@ -30,7 +30,9 @@ test("upgrade copy accurately advertises full monthly access and actual billing"
  assert.match(HUDHUD_UNLOCKED_PRICE,/\$10\.99\/month/);
  const payment=read("lib/server/membership-payment.ts");
  assert.match(payment,/unlocked:\{name:"HudHud Unlocked",cents:1099,interval:"month"\}/);
- assert.match(payment,/const FIRST_MONTH_DISCOUNT=400/);
+ assert.doesNotMatch(payment,/FIRST_MONTH_DISCOUNT|firstMonthCoupon/);
+ assert.match(payment,/resolveMembershipCatalog\(s:Stripe\)/);
+ assert.match(payment,/price,quantity:plan==="sponsor"\?sponsorCount:1/);
 });
 
 test("premium bypasses the personal free-turn reservation, with anti-abuse service budgets intact",()=>{
