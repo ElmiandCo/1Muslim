@@ -113,8 +113,14 @@ test("overlay preserves one mounted Home, existing voice, source loading and one
  assert.match(overlay,/useState\(true\)/);assert.doesNotMatch(overlay,/useState\(claim\)/);
  assert.match(overlay,/if\(exit\.current\)return;exit\.current=true/);
  assert.match(overlay,/inert=\{open\|\|undefined\}/);
- assert.match(overlay,/watchHomeEntryPhoto\(img,setPhotoReady\)/);
- assert.match(overlay,/href=\{selected.pageUrl\}/);
+ const reel=read("app/search/HomeEntryReel.tsx");
+ assert.match(overlay,/<HomeEntryReel exiting=\{exiting\} onOpen=\{enter\}\/>/);
+ assert.match(reel,/probe\.decode\(\)/);
+ assert.match(reel,/current\.ms\+1400/);
+ assert.match(reel,/href=\{current.source\}/);
+ assert.match(reel,/onClick=\{\(\)=>onOpen\(current.query\)\}/);
+ assert.match(reel,/ms:1000,arabic:p.arabic/);
+ assert.match(reel,/1muslim-commercial\.mp4/);
  assert.equal((overlay.match(/<button\b/g)||[]).length,1);
  assert.match(overlay,/aria-label="Enter Home"/);
  assert.match(overlay,/hhEntryRingOuter/);assert.match(overlay,/hhEntryIris/);
