@@ -227,3 +227,42 @@ test("portrait decode shares the retrieval deadline and releases a stalled worke
  assert.match(raw,/finally\{clearTimeout\(timer\);controller.signal.removeEventListener/);
  assert.match(raw,/Promise.all\(\[worker\(\),worker\(\)\]\)/);
 });
+
+test("portrait frame follows the spoken identity through slow retrieval, continuation and rewind",()=>{
+ const raw=read("app/search/useHudHudPortraits.ts");
+ const start=raw.indexOf("const identity=");
+ const end=raw.indexOf("// The scene clock",start);
+ assert.ok(start>=0&&end>start);
+ const js=stripTypeScriptTypes(raw.slice(start,end),{mode:"strip"}).replace("export function","function");
+ const timeline=read("app/lib/hudhud-person-timeline.ts");
+ const spoken=stripTypeScriptTypes(timeline.slice(timeline.indexOf("export function spokenPerson")),{mode:"strip"}).replace("export function","function");
+ const select=new Function(spoken+"\n"+js+"\nreturn selectHudHudPortraitFrame;")();
+ 
+ const a={title:"John Adams"},b={title:"James Monroe"};
+ const cues=[{scene:0,start:0,name:a.title,role:"president"},
+  {scene:0,start:30,name:b.title,role:"president"},
+  {scene:2,start:12,name:a.title,role:"president"}];
+ const scenes=[{narration:"John Adams served one term.   James Monroe served two."},
+  {narration:"He was president for two terms."},{narration:"Next comes: John Adams."},
+  {narration:"The White House is a building."},{narration:"He served one term."}];
+ const onlyA=new Map([["president:John Adams",a]]),onlyB=new Map([["president:James Monroe",b]]);
+ const both=new Map([...onlyA,...onlyB]);
+ const cases=[
+  ["first name",0,0,onlyA,true,a],
+  ["before the next name",0,29,onlyA,true,a],
+  ["new name missing",0,30,onlyA,true,null],
+  ["late previous name cannot displace new",0,31,both,true,b],
+  ["rewind ignores future portrait",0,0,onlyB,true,null],
+  ["pronoun continuation waits for exact person",1,0,onlyA,true,null],
+  ["pronoun continuation uses timeline predecessor",1,0,both,true,b],
+  ["next scene before explicit cue",2,0,both,true,null],
+  ["next named scene",2,12,both,true,a],
+  ["non-person scene",3,0,both,false,null],
+  ["discontinuous pronoun cannot resurrect portrait",4,0,both,false,null],
+  ["new turn no ready map",0,30,undefined,true,null]
+ ];
+ for(const [label,scene,offset,items,active,photo] of cases)
+  assert.deepEqual(select(cues,scenes,scene,offset,items),{active,photo},label);
+
+ assert.match(raw,/return selectHudHudPortraitFrame\(cues,scenes,scene,offset,ready\?\.turn===turn\?ready.items:undefined\)/);
+});
