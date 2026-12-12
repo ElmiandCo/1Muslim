@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 import Link from "next/link";
-import {readBrowserCampaign,clearBrowserCampaign} from "../../lib/campaign-attribution";
+import {readBrowserCampaign,clearBrowserCampaign,CAMPAIGN_CHANGE_EVENT} from "../../lib/campaign-attribution";
 
 type Tier="security"|"unlocked"|"pro";
 type Audience="me"|"sponsor";
@@ -36,6 +36,7 @@ export default function MembershipCheckoutPreview(){
  const [message,setMessage]=useState("");
  const [busy,setBusy]=useState(false);
  const [campaign,setCampaign]=useState<string|null>(null);
+ useEffect(()=>{const refresh=()=>setCampaign(readBrowserCampaign());window.addEventListener(CAMPAIGN_CHANGE_EVENT,refresh);return()=>window.removeEventListener(CAMPAIGN_CHANGE_EVENT,refresh)},[]);
  useEffect(()=>{
   const query=new URLSearchParams(window.location.search);
   setCampaign(readBrowserCampaign());
@@ -146,7 +147,7 @@ export default function MembershipCheckoutPreview(){
    <div><span>{sponsors} × sponsored lifetime access</span><strong>{money(sponsors*100)}</strong></div>
    <div className="membershipTotal"><span>Total today</span><strong>{money(amount)}</strong></div>
    <p className="membershipRenewal">{renewal}{tier==="unlocked"&&welcomeEligible&&audience==="me"?" · first month includes $4 one-time discount":""}</p>
-   {campaign&&<p style={{fontSize:12}}>Optional campaign measurement is on. <button type="button" onClick={()=>{clearBrowserCampaign();setCampaign(null)}} disabled={busy}>Turn off</button></p>}
+   {campaign&&<p style={{fontSize:12}}>Optional campaign measurement is on. <button type="button" onClick={()=>{clearBrowserCampaign();setCampaign(null)}} disabled={busy}>Turn off for new checkouts</button></p>}
    <button type="button" className="membershipPreviewButton"
     onClick={()=>void startCheckout()} disabled={busy||checkoutReady===false}>
     {busy?"Opening secure payment…":checkoutReady===false?"Checkout not enabled":

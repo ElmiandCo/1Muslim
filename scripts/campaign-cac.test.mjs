@@ -16,6 +16,8 @@ test("CAC deduplicates members; excludes sponsorships, renewals and untracked pa
  const tags=new Map(["repeat","one","upgrade","sponsor","pending"].map(id=>[id,"c_dec2601"]));
  const result=summarizeCampaign(rows,tags,"c_dec2601",from,to,2000);
  assert.equal(result.first_observed_paid_v1_members,1);
+ assert.equal(result.first_observed_paid_v1_subscribers,2);
+ assert.equal(result.subscription_cac_cents,1000);
  assert.equal(result.checkout_sessions_started,5);
  assert.equal(result.paid_checkout_sessions,4);
  assert.equal(result.paid_cac_cents,2000);
