@@ -132,7 +132,7 @@ export default function HomeIntroBoundary({children,onReveal}:{
       <figcaption><a href={selected.pageUrl} target="_blank" rel="noopener noreferrer" aria-label={selected.title+" · Photo by "+selected.attribution+" on Pexels"}>{selected.attribution} · Pexels</a></figcaption>
      </figure>
      <div className="hhEntryLockZone">
-      <button className="hhEntryGo" type="button" onClick={enter} aria-label="Enter 1Muslim.Live for free" aria-disabled={exiting}>
+      <button className="hhEntryGo" type="button" onClick={enter} aria-label="Enter Home" aria-disabled={exiting}>
        <span className="hhEntryRing hhEntryRingOuter" aria-hidden="true"/>
        <span className="hhEntryRing hhEntryRingMiddle" aria-hidden="true"/>
        <span className="hhEntryRing hhEntryRingInner" aria-hidden="true"/>
