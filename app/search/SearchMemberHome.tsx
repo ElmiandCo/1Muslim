@@ -62,6 +62,7 @@ import SearchHudHudCardStack from "./SearchHudHudCardStack";
 import SearchCinematicRipples from "./SearchCinematicRipples";
 import SearchDraggableDisplayName from "./SearchDraggableDisplayName";
 import HudHudImageStudio,{HudHudCreatedImageCard,type HudHudCreatedImage} from "../components/HudHudImageStudio";
+import HudHudCreatorStudio from "./HudHudCreatorStudio";
 import HudHudHeardReview,{useHudHudHeardReview} from "../components/HudHudHeardReview";
 import {hudHudExplicitImageRequest} from "../lib/hudhud-image-creation";
 import ProfileImmersiveStage,{type ProfileSearchRequest} from "../profile/ProfileImmersiveStage";
@@ -185,6 +186,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   return()=>{active=false};
  },[request?.query,request?.mode]);
  const [imageStudioPrompt,setImageStudioPrompt]=useState<string|null>(null);
+ const [creatorStudio,setCreatorStudio]=useState<{story:string}|null>(null);
+ const creatorMicPausedBefore=useRef(true);
+ const canOpenCreatorStudio=Boolean(member?.id&&(hudhudAuthority.isOwner||process.env.NEXT_PUBLIC_HUDHUD_CREATOR_STUDIO==="true"));
  const [createdImage,setCreatedImage]=useState<HudHudCreatedImage|null>(null);
  const studioMicPausedBefore=useRef(false);
  const [thinking,setThinking]=useState(false);
@@ -762,7 +766,21 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   inPlace.reply({answer:answer||undefined,request:request||undefined});
   setSearch("");setManualDraft("");setLiveTranscript("");return true;
  };
+ const openCreatorStudio=(story="")=>{
+  if(!canOpenCreatorStudio)return;
+  creatorMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();
+  setComposerOpen(false);setFocused(false);setSearch("");setManualDraft("");setLiveTranscript("");
+  if(thinking){requestSequence.current++;setRequest(null);setThinking(false);setRevisionPending(false)}
+  setCreatorStudio({story});
+ };
+ const closeCreatorStudio=()=>{setCreatorStudio(null);setPaused(creatorMicPausedBefore.current)};
  const runQuestion=(text:string,mode:"search"|"hudhud"|"chat",displayTopic="")=>{
+  const studioWords=text.trim().replace(/^(?:hey\s+)?hudhud[,:\s]+/i,"");
+  if(canOpenCreatorStudio&&/^(?:open|launch|show me|go to)\s+(?:the\s+|my\s+)?(?:hudhud\s+)?(?:creator|creation|creative)\s+studio[.!?]*$/i.test(studioWords)){openCreatorStudio();return}
+  const studioStory=studioWords.match(/^(?:please\s+)?(?:create|make|generate)\s+(?:me\s+)?(?:an?\s+)?(?:\d+[- ]second\s+)?(?:ai\s+)?(?:video|movie|film)(?:\s+(.+))?[.!?]*$/i);
+  if(canOpenCreatorStudio&&studioStory){openCreatorStudio(studioStory[1]||studioWords);return}
+  if(canOpenCreatorStudio&&/^(?:create|make|generate)\s+(?:a\s+|an\s+)?(?:new\s+|ai\s+)?character[.!?]*$/i.test(studioWords)){openCreatorStudio();return}
+
   if(hudHudProfileSlideIntent(text)){
    inPlace.cancel();stopAudio();stopRecognition();
    setProfileSlideOpen(true);setComposerOpen(false);setManualDraft("");setSearch("");setLiveTranscript("");
@@ -1840,12 +1858,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     <HudHudHomeTheme night={night}/>
     {(hudhudAuthority.mode==="director"||hudhudAuthority.isOwner)&&
      <Link className="smhOrb" href="/admin/hudhud-director" aria-label="HudHud Director and account relationships" title="HudHud Director">D</Link>}
-    <Link className="smhOrb smhPlus" href="/create" aria-label="Open Creator Studio to add a post" title="Create">+</Link>
+    {canOpenCreatorStudio?<button className="smhOrb smhPlus" type="button" aria-label="Open HudHud Creator Studio" title="Create" onClick={()=>creatorStudio?closeCreatorStudio():openCreatorStudio()}>+</button>:<Link className="smhOrb smhPlus" href="/create" aria-label="Open Creator Studio to add a post" title="Create">+</Link>}
     <button className="smhOrb" aria-label="Settings" title="Settings" type="button" onClick={()=>window.dispatchEvent(new CustomEvent("1muslim:open-settings",{detail:{section:"home"}}))}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M10 2h4l.6 2.4 1.6.9 2.4-.7 2 3.5-1.8 1.7v1.9l1.8 1.7-2 3.5-2.4-.7-1.6.9L14 20h-4l-.6-2.4-1.6-.9-2.4.7-2-3.5 1.8-1.7v-1.9L3.4 8.6l2-3.5 2.4.7 1.6-.9L10 2Z"/></svg></button>
     <button className="smhOrb" type="button" onClick={()=>{if(window.confirm("Sign out of 1Muslim?"))void onSignOut()}} aria-label="Sign out" title="Sign out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5"/><path d="M14 8l4 4-4 4M18 12H8"/></svg></button>
    </nav>
   </header>
-  <section className="smhWelcome" data-search-expanded={composerHeight>40?"true":"false"}
+  {!creatorStudio&&<section className="smhWelcome" data-search-expanded={composerHeight>40?"true":"false"}
    style={{"--smh-search-lift":homeSearchLift(composerHeight)+"px"} as CSSProperties}>
     <SearchDraggableDisplayName
      memberId={member?.id||null}
@@ -1907,12 +1925,12 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
       </div>
      </div>}
     {voiceNeedsTap&&voiceOn&&<button type="button" className="smhVoiceReplay" onClick={retryLastVoice} aria-label="Tap to hear HudHud reply"><svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true" fill="currentColor"><path d="M7 4v16l13-8Z"/></svg></button>}
-  </section>
+  </section>}
   <FridayOwnershipCelebration/>
    {revisionPending&&thinking&&<span className="smhSilentBargeHint" role="status">Updating with your new factor…</span>}
-   <div className="smhResponseSpace" data-has-request={request||createdImage?"true":"false"}
+   <div className="smhResponseSpace" data-has-request={request||createdImage||creatorStudio?"true":"false"}
    >
-   {profileSlideOpen&&member?<HudHudProfileSlide memberId={member.id} name={displayName} username={member.username} hideId={member.hide_1muslim_id}
+   {creatorStudio&&member?<HudHudCreatorStudio key={member.id} memberId={member.id} name={displayName} avatar={avatar(member)} night={night} initialStory={creatorStudio.story} onClose={closeCreatorStudio}/>:profileSlideOpen&&member?<HudHudProfileSlide memberId={member.id} name={displayName} username={member.username} hideId={member.hide_1muslim_id}
      avatarUrl={avatar(member)} coverUrl={profileCover} bio={member.bio||null}
      onClose={()=>setProfileSlideOpen(false)} onAsk={query=>runQuestion(query,"hudhud")}/>:<>
    {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
@@ -1985,10 +2003,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     }}>All search results ↗</Link>}
    </>}
   </div>
-  {request?.mode!=="chat"&&request?.query&&homeWebResults?.results?.length? <SearchHomeTopResults query={request.query} data={homeWebResults}
+  {!creatorStudio&&request?.mode!=="chat"&&request?.query&&homeWebResults?.results?.length? <SearchHomeTopResults query={request.query} data={homeWebResults}
    onOpenResults={query=>{stopRecognition();stopAudio();onOpenResults(query)}}/>:null}
-  <div className="smhExplore"><SearchFeatureRails layout="editorial" query={request?.mode==="chat"?"":request?.query||""} images={request?.mode==="chat"?[]:galleryReplyImages} onPhotoQuery={question=>runQuestion(question,"hudhud")}/></div>
-  {member&&<button type="button" className="smhProfilePeek" onClick={()=>runQuestion("show my profile","hudhud")}
+  {!creatorStudio&&<div className="smhExplore"><SearchFeatureRails layout="editorial" query={request?.mode==="chat"?"":request?.query||""} images={request?.mode==="chat"?[]:galleryReplyImages} onPhotoQuery={question=>runQuestion(question,"hudhud")}/></div>}
+  {!creatorStudio&&member&&<button type="button" className="smhProfilePeek" onClick={()=>runQuestion("show my profile","hudhud")}
     aria-label="Open my profile within HudHud Home"><img src={avatar(member)} alt=""/>
     <span><strong>My profile</strong><small>Posts, friends, followers and your community</small></span><i aria-hidden="true">↗</i></button>}
   {imageStudioPrompt&&<HudHudImageStudio key={imageStudioPrompt} request={imageStudioPrompt}
