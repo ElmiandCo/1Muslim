@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 import Link from "next/link";
+import {readBrowserCampaign,clearBrowserCampaign} from "../../lib/campaign-attribution";
 
 type Tier="security"|"unlocked"|"pro";
 type Audience="me"|"sponsor";
@@ -34,8 +35,10 @@ export default function MembershipCheckoutPreview(){
  const [checkoutReason,setCheckoutReason]=useState("");
  const [message,setMessage]=useState("");
  const [busy,setBusy]=useState(false);
+ const [campaign,setCampaign]=useState<string|null>(null);
  useEffect(()=>{
   const query=new URLSearchParams(window.location.search);
+  setCampaign(readBrowserCampaign());
   const wanted=query.get("plan");
   if(wanted==="security"||wanted==="unlocked"||wanted==="pro")setTier(wanted);
   if(wanted==="sponsor")setAudience("sponsor");
@@ -76,7 +79,7 @@ export default function MembershipCheckoutPreview(){
    const response=await fetch("/api/membership/checkout",{
     method:"POST",credentials:"same-origin",
     headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({plan:selected,sponsorCount:sponsors})
+    body:JSON.stringify({plan:selected,sponsorCount:sponsors,campaign:readBrowserCampaign()})
    });
    const result=await response.json() as {url?:string;error?:string;signinRequired?:boolean};
    if(response.status===401||result.signinRequired){
@@ -143,6 +146,7 @@ export default function MembershipCheckoutPreview(){
    <div><span>{sponsors} × sponsored lifetime access</span><strong>{money(sponsors*100)}</strong></div>
    <div className="membershipTotal"><span>Total today</span><strong>{money(amount)}</strong></div>
    <p className="membershipRenewal">{renewal}{tier==="unlocked"&&welcomeEligible&&audience==="me"?" · first month includes $4 one-time discount":""}</p>
+   {campaign&&<p style={{fontSize:12}}>Optional campaign measurement is on. <button type="button" onClick={()=>{clearBrowserCampaign();setCampaign(null)}} disabled={busy}>Turn off</button></p>}
    <button type="button" className="membershipPreviewButton"
     onClick={()=>void startCheckout()} disabled={busy||checkoutReady===false}>
     {busy?"Opening secure payment…":checkoutReady===false?"Checkout not enabled":

@@ -1,4 +1,5 @@
 import type Stripe from "stripe";
+import {campaignCode} from "../../../../lib/campaign-attribution";
 import {NextResponse} from "next/server";
 import {adminDb,authenticatedUser,stripe,origin} from "../../../../lib/stripe-unlocked";
 import {buildMembershipCheckoutItems,firstMonthCoupon,firstMonthEligible,
@@ -46,6 +47,7 @@ export async function POST(req:Request){
   return NextResponse.json({error:"Invalid checkout request"},{status:400,headers:noStore});
  const params=body as Record<string,unknown>;
  const plan=validateMembershipPlan(params.plan);
+ const campaign=campaignCode(params.campaign);
  const sponsorCount=params.sponsorCount;
  if(!plan||!Number.isInteger(sponsorCount)||typeof sponsorCount!=="number"||
    sponsorCount<0||sponsorCount>100||plan==="sponsor"&&sponsorCount===0)
@@ -108,7 +110,7 @@ export async function POST(req:Request){
   const recurring=isRecurring(plan);
   const checkoutParams:Stripe.Checkout.SessionCreateParams={
    mode:recurring?"subscription":"payment",customer,client_reference_id:user.id,
-   line_items:items,metadata,allow_promotion_codes:false,
+   line_items:items,metadata:{...metadata,...(campaign?{acquisition_campaign:campaign}:{})},allow_promotion_codes:false,
    payment_method_types:["card"],billing_address_collection:"auto",
    ...(couponId?{discounts:[{coupon:couponId}]}:{}),
    ...(recurring?{subscription_data:{metadata}}:{payment_intent_data:{metadata}}),
