@@ -6,27 +6,17 @@ import {usePathname} from "next/navigation";
 import {createClient} from "../../utils/supabase/client";
 import SettingsHudHudCenter from "../settings/SettingsHudHudCenter";
 import {SettingsEmbedContext} from "./SettingsEmbedContext";
+import {profileSettingsTiles as tabs,type ProfileSettingsPanel as Panel} from "./profile-settings-tiles";
 import "../settings/settings-control-center.css";
 import "./global-settings-canvas.css";
 
 const ProfileEditor=dynamic(()=>import("../profile/page"),{ssr:false,loading:()=> <p className="gscLoading">Preparing your existing profile controls…</p>});
 const AppSettings=dynamic(()=>import("../settings/SettingsContent"),{ssr:false,loading:()=> <p className="gscLoading">Preparing your app controls…</p>});
 type ProfileTab="profile"|"avatar"|"header"|"live"|"shahada"|"analytics";
-type Panel="home"|"hudhud"|"profile"|"avatar"|"header"|"live"|"shahada"|"analytics"|"app";
 type ProfileSummary={display_name:string|null;username:string|null;avatar_gender:string|null;gender:string|null;avatar_config:Record<string,unknown>|null;profile_background_image_url:string|null;shahada_verified_at:string|null};
-type OpenSettingsEvent=CustomEvent<{section?:Panel|string}>;
+type OpenSettingsEvent=CustomEvent<{section?:Panel|string;returnToHomeProfile?:boolean}>;
 const editorTabs=["profile","avatar","header","live","shahada","analytics"] as const;
 const editorLabels:Record<ProfileTab,string>={profile:"Identity",avatar:"Avatars",header:"Appearance",live:"Connections",shahada:"Verification",analytics:"Analytics"};
-const tabs:{id:Panel;title:string;subtitle:string;icon:string}[]=[
- {id:"profile",title:"Identity",subtitle:"Name, Muslim ID & bio",icon:"✎"},
- {id:"avatar",title:"Avatars",subtitle:"Choose or upload",icon:"◉"},
- {id:"header",title:"Appearance",subtitle:"Cover & colors",icon:"◇"},
- {id:"live",title:"Connections",subtitle:"Connected accounts",icon:"◎"},
- {id:"shahada",title:"Verification",subtitle:"Private Shahada vault",icon:"✓"},
- {id:"analytics",title:"Analytics",subtitle:"Your insights & progress",icon:"▤"},
- {id:"hudhud",title:"HudHud AI",subtitle:"Memory, conversations & voice",icon:"✧"},
- {id:"app",title:"App preferences",subtitle:"Prayer, theme, location, alerts & privacy",icon:"⌘"}
-];
 function trustedImage(value:unknown):string|null{
  if(typeof value!=="string"||value.length>1900)return null;
  if(value.startsWith("/")&&!value.startsWith("//"))return value;
@@ -36,6 +26,7 @@ export default function GlobalSettingsCanvas(){
  const pathname=usePathname();
  const [mounted,setMounted]=useState(false);
  const [open,setOpen]=useState(false);
+ const [returnToHomeProfile,setReturnToHomeProfile]=useState(false);
  const [panel,setPanel]=useState<Panel>("home");
  const [appFocus,setAppFocus]=useState("");
  const [profile,setProfile]=useState<ProfileSummary|null>(null);
@@ -109,7 +100,9 @@ export default function GlobalSettingsCanvas(){
  useEffect(()=>{
   const available=new Set<Panel>(["home","hudhud","profile","avatar","header","live","shahada","analytics","app"]);
   const openHandler=(event:Event)=>{
-   const target=(event as OpenSettingsEvent).detail?.section;
+   const detail=(event as OpenSettingsEvent).detail;
+   const target=detail?.section;
+   setReturnToHomeProfile(detail?.returnToHomeProfile===true&&pathname==="/search");
    if(typeof target==="string"){
     if(available.has(target as Panel)){setPanel(target as Panel);setAppFocus("")}
     else{setPanel("app");setAppFocus(target)}
@@ -121,7 +114,7 @@ export default function GlobalSettingsCanvas(){
   window.addEventListener("1muslim:open-settings",openHandler);
   window.addEventListener("1muslim:close-settings",closeHandler);
   if(window.location.search.includes("settings=1")){
-   setOpen(true);setPanel("home");
+   setOpen(true);setPanel("home");setReturnToHomeProfile(false);
    const url=new URL(window.location.href);url.searchParams.delete("settings");
    window.history.replaceState(window.history.state,"",url.pathname+url.search+url.hash);
   }
@@ -178,7 +171,7 @@ export default function GlobalSettingsCanvas(){
   <section className={"gscSheet"+(night?" gscNight":"")} data-panel={panel} ref={shell} role="dialog" aria-modal="true" aria-label="1Muslim account settings and AI control center">
    <div className="gscGrab" onTouchStart={(event:TouchEvent<HTMLDivElement>)=>{grab.current=event.touches[0]?.clientY||null}} onTouchEnd={(event:TouchEvent<HTMLDivElement>)=>{const begin=grab.current;grab.current=null;const endY=event.changedTouches[0]?.clientY;if(begin!==null&&typeof endY==="number"&&endY-begin>65)setOpen(false)}}><span aria-hidden="true"/></div>
    <header className="gscHeader">
-    <button className="gscBack" type="button" aria-label={panel==="home"?"Close settings":"Return to settings sections"} onClick={()=>panel==="home"?setOpen(false):onOpenTab("home")}>{panel==="home"?"✦":"‹"}</button>
+    <button className="gscBack" type="button" aria-label={panel==="home"?"Close settings":returnToHomeProfile?"Return to your Home profile":"Return to settings sections"} onClick={()=>panel==="home"||returnToHomeProfile?setOpen(false):onOpenTab("home")}>{panel==="home"?"✦":"‹"}</button>
     <div><small>1MUSLIM.LIVE</small><h2>{heading}</h2></div>{panel==="header"&&<div className="gscThemeSwitch" role="group" aria-label="Homepage day and night appearance">
       <button type="button" aria-pressed={!night} aria-label="Enable pure white daytime mode" onClick={()=>setAppearanceMode("day")} title="Day mode">☀</button>
       <button type="button" aria-pressed={night} aria-label="Enable dark nighttime mode" onClick={()=>setAppearanceMode("night")} title="Night mode">☾</button>
