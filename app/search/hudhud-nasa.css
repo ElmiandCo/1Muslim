@@ -58,3 +58,9 @@
  .hhNasaConversation button:disabled{opacity:.35}
  @media(orientation:landscape){.hhPanes[data-nasa-expanded=true]{height:min(84dvh,800px);width:min(1140px,100%);--split:73%!important}.hhPanes[data-nasa-expanded=true][data-media-pane=bottom]{--split:27%!important}}
 }
+
+@layer homePanes {
+ .hhPanes[data-nasa=true][data-nasa-expanded=true]{--split:76%!important}
+ .hhPanes[data-nasa=true][data-nasa-expanded=true][data-media-pane=bottom]{--split:24%!important}
+ @media(orientation:landscape){.hhPanes[data-nasa=true][data-nasa-expanded=true]{--split:73%!important}.hhPanes[data-nasa=true][data-nasa-expanded=true][data-media-pane=bottom]{--split:27%!important}}
+}

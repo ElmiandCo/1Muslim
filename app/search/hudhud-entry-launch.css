@@ -13,3 +13,8 @@
  @keyframes hhKaabaArrival{from{opacity:0;transform:scale(.975)}to{opacity:1;transform:none}}
  @media(prefers-reduced-motion:reduce){.hhEntryKaabaPreview,.hhEntryKaabaPreview img{animation:none;transition:none}}
 }
+
+@layer homePanes {
+ .hhPanes[data-entry-kaaba=true]>.hhFlight,.hhPanes[data-entry-kaaba=true]>.hhOrbHandle,.hhPanes[data-entry-kaaba=true]>.hhActPhoto{visibility:hidden!important;pointer-events:none!important}
+ .hhEntryKaabaPreview button:disabled{opacity:.65;cursor:default}
+}

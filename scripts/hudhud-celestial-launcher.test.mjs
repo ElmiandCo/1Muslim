@@ -30,6 +30,8 @@ test("NASA context has a single owner and scoped questions do not change the map
  const clearA=registerNasaQuestionContext(a);
  assert.ok(nasaQuestionFollowup("What is Jupiter?").context.includes("cannot read the cross-origin map"));
  assert.equal(nasaQuestionFollowup("Close NASA"),null);assert.equal(nasaQuestionFollowup("Tell me about cats"),null);
+ assert.equal(nasaQuestionFollowup("NASA question: How hot is it?").message,"How hot is it?");
+ assert.ok(nasaQuestionFollowup("Tell me about the rings"));
  const clearB=registerNasaQuestionContext(b);clearA();assert.ok(nasaQuestionFollowup("What is this planet?"));clearB();
  assert.equal(nasaQuestionFollowup("What is Jupiter?"),null);
  const stack=read("app/search/SearchHudHudCardStack.tsx");
