@@ -12,12 +12,12 @@
 | Option | Charged today | Recurring afterward | Stripe mode |
 |---|---|---|---|
 | Security Access | $1.00 | Never | payment |
-| HudHud Unlocked | $5.99 (eligible new members) | $9.99 per month | subscription |
+| HudHud Unlocked | $10.99 | $10.99 per month | subscription |
 | HudHud Pro | $100.00 | $100.00 per year | subscription |
 | Sponsor another member | $1.00 each, up to 100 | Never | one-time line item |
 | Sponsor only | $1.00 * number of sponsored places | Never | payment |
 
-Unlocked first month is a **fixed $4 once-only coupon** against a $9.99 recurring subscription price. Previously paid Unlocked customers cannot reuse the introductory discount. Sponsorships are recorded as funded lifetime access credits; allocation to named recipients is a separate process.
+New Unlocked checkouts use $10.99 monthly from the first month. Existing subscriptions remain unchanged. The $100 annual plan saves $31.88 against twelve monthly payments. Sponsorship is a separate one-time purchase of $1 per place, never a subsidy toward subscriptions. See [sponsor pool release gates](engineering/sponsor-pool-launch.md).
 
 ## Production safeguards
 1. Apply and verify migration `supabase/migrations/20261202000000_membership_payments_and_entitlements.sql`. It creates private-by-RLS order and access ledgers, and a `service_role`-only fulfillment RPC.
@@ -29,7 +29,7 @@ Unlocked first month is a **fixed $4 once-only coupon** against a $9.99 recurrin
    - `invoice.paid`, `invoice.payment_failed`
 4. Save the webhook signing secret as **`STRIPE_WEBHOOK_SECRET`** in Vercel for each relevant environment. **Never** put secret keys in Next public variables, commits, screenshots, or user chat.
 5. `STRIPE_SECRET_KEY` already exists in the project, but verify that it belongs to the *same merchant and mode* as the webhook. Do not inspect or publish its value.
-6. Test in **Stripe test mode**, verify a $1 order, a $5.99 intro + $9.99 recurring subscription, a $100 annual subscription, one-time sponsored places, cancel, retry, expired checkout, and duplicate webhook events.
+6. Test in **Stripe test mode**, verify a $1 order, a $10.99 recurring subscription, a $100 annual subscription, one-time sponsored places, cancel, retry, expired checkout, and duplicate webhook events.
 7. Verify `membership_orders.status='paid'` only after **signed** `payment_status='paid'` events; `membership_access.security_access=true` only from the trusted payment RPC; repeated webhooks do not increment `sponsor_credits` twice.
 8. Only after all checks pass, add `MEMBERSHIP_LIVE_CHECKOUT_ENABLED=true` in **Vercel production** with a live Stripe secret and production webhook secret. Until then, the UI explicitly says checkout isn't enabled and the server rejects payment initiation.
 
@@ -37,7 +37,7 @@ Unlocked first month is a **fixed $4 once-only coupon** against a $9.99 recurrin
 The site has existing `/api/stripe/checkout` code for a **legacy $3.99 price**. Do not reuse it for the new approved membership plans. New Checkouts use `/api/membership/checkout`; existing legacy subscriptions continue through their original subscription IDs and billing portal. No bulk migration of existing subscribers is performed.
 
 ### Failure behavior
-- Missing auth -> sign-in flow, preserving selected plan and sponsors.
+- Missing auth -> sign-in flow, preserving selected plan or separate sponsored-place quantity.
 - Missing webhook or live enablement -> HTTP 503, **no Stripe Checkout Session created**.
 - Stripe returns a different total from the quote -> expire session and reject; no ledger entry.
 - Ledger insert fails -> expire newly created session and reject.

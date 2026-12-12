@@ -95,8 +95,9 @@ export async function POST(req:Request){
     // Only one payable offer at a time for this member. If they choose a new
     // plan or sponsorship count, expire the older unpaid Stripe session.
     await s.checkout.sessions.expire(prior.id);
-    await db.from("membership_orders").update({status:"expired",updated_at:new Date().toISOString()})
+    const {error:expiryError}=await db.from("membership_orders").update({status:"expired",updated_at:new Date().toISOString()})
      .eq("stripe_checkout_session_id",prior.id).eq("status","pending");
+    if(expiryError)throw Error("Could not reconcile previous checkout");
    }catch(e){
     throw Error("Previous checkout could not be verified or expired");
    }

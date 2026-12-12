@@ -83,9 +83,11 @@ $$;
 create or replace function public.sponsor_pool_guard_personal_order()
 returns trigger language plpgsql security invoker set search_path=public,pg_temp as $$
 begin
- if new.plan<>'sponsor' then
-  perform pg_advisory_xact_lock(hashtextextended('1muslim-membership:'||new.user_id::text,0));
- end if;
+ perform pg_advisory_xact_lock(hashtextextended('1muslim-membership:'||new.user_id::text,0));
+ if new.status='pending' and exists(
+  select 1 from public.membership_orders where user_id=new.user_id and status='pending'
+   and stripe_checkout_session_id<>new.stripe_checkout_session_id
+ ) then raise exception 'Previous checkout still pending'; end if;
  if new.plan='security' and (
   exists(select 1 from public.membership_access where user_id=new.user_id and
    (security_access or subscription_status in ('active','trialing')))

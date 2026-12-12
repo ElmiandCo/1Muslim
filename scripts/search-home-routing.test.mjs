@@ -603,13 +603,12 @@ test("checkout remains server-side verified: browser can only request a plan, ne
  const api=read("app/api/membership/checkout/route.ts");
  assert.match(gate,/server-side auth and billing remain unchanged/);
  assert.match(page,/<MembershipCheckoutPreview\/>/);
- assert.match(ui,/\$5\.99/);
- assert.match(ui,/\$9\.99\/month/);
+ assert.match(ui,/\$10\.99\/month/);
  assert.match(ui,/\$100/);
  assert.match(ui,/fetch\("\/api\/membership\/checkout"/);
  assert.match(api,/const user=await authenticatedUser\(\)/);
  assert.match(api,/membershipConfig\(\)/);
- assert.match(api,/const expected=membershipAmount\(plan,sponsorCount,welcome\)/);
+ assert.match(api,/const expected=membershipAmount\(plan,sponsorCount\)/);
  assert.match(api,/session\.amount_total!==expected/);
  assert.doesNotMatch(ui,/checkout\.sessions\.create|paymentIntents\.create|STRIPE_SECRET_KEY/);
 });

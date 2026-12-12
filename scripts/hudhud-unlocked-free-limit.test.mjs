@@ -27,10 +27,9 @@ test("upgrade copy accurately advertises full monthly access and actual billing"
  assert.match(HUDHUD_UNLOCKED_MESSAGE,/unlimited HudHud conversations and presentations/);
  assert.match(HUDHUD_UNLOCKED_MESSAGE,/entertainment/i);
  assert.match(HUDHUD_UNLOCKED_MESSAGE,/regular improvements/i);
- assert.match(HUDHUD_UNLOCKED_PRICE,/\$5\.99/);
- assert.match(HUDHUD_UNLOCKED_PRICE,/\$9\.99\/month/);
+ assert.match(HUDHUD_UNLOCKED_PRICE,/\$10\.99\/month/);
  const payment=read("lib/server/membership-payment.ts");
- assert.match(payment,/unlocked:\{name:"HudHud Unlocked",cents:999,interval:"month"\}/);
+ assert.match(payment,/unlocked:\{name:"HudHud Unlocked",cents:1099,interval:"month"\}/);
  assert.match(payment,/const FIRST_MONTH_DISCOUNT=400/);
 });
 
