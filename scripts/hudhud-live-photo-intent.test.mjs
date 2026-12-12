@@ -77,6 +77,7 @@ test("assistant identity, usage, local controls and canceled speech never become
   ["show me cats. show me dogs","dogs"],
   ["show me cats never mind. show me dogs","dogs"],
   ["show me the Iron Man movie","Iron Man movie"],
+  ["show me How to Train Your Dragon","How to Train Your Dragon"],
   ["show me HudHud the bird","HudHud the bird"],
   ["show me Robert Downey Jr.","Robert Downey Jr"]
  ])assert.equal(hudHudLivePhotoSubject(q),expected,q);

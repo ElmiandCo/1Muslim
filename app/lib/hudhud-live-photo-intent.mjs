@@ -27,10 +27,9 @@ export function hudHudLivePhotoSubject(raw){
  if(/^(?:this|that|it|me|us|you|how|why|what|where|when|red|blue|green|purple|pink|yellow|orange|black|white|grey|gray)$/i.test(subject))return null;
  // Assistant self-references, local interface actions and unfinished media
  // nouns must not enter the external photo lane. Anchor the rejection so
- // public names such as "You Are My Sunshine" (subject to privacy checks)
- // or "How to Train Your Dragon" are not treated as assistant pronouns.
+ // public named topics are not automatically treated as assistant pronouns.
  if(/^(?:yourself|you(?:r)?(?:\s+(?:own\s+)?(?:face|picture|photo|image|avatar|logo|progress|usage|capabilities|features|settings|account|screen|interface|voice|name|options|work|history|subscription|plan|membership|answer|response|presentation|help|menu|controls|buttons)(?:\s+.*)?)?|hud\s?hud(?:'s)?(?:\s+(?:logo|avatar|face|progress|usage|settings|capabilities|interface|voice|features|menu|controls|buttons)(?:\s+.*)?)?)$/i.test(subject))return null;
- if(/^(?:how|what|where|when|why|whether|if|which)\s+(?:you|i|we|it|to|do|does|can|could|would|should|is|are)\b/i.test(subject))return null;
+ if(/^(?:how|what|where|when|why|whether|if|which)\s+(?:you|i|we|it|do|does|can|could|would|should|is|are)\b/i.test(subject))return null;
  if(/^(?:photos?|pictures?|images?|photographs?)(?:\s+(?:of|for))?$/i.test(subject))return null;
  if(!subject||unsafe.test(subject)||subject.length<2||subject.length>95||
   subject.split(" ").length>10||
