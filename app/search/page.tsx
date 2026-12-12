@@ -375,7 +375,7 @@ export default function SearchHub() {
       </section>
     </main>;
   const welcomeReveal=completeHomeWelcome;
-  if(account==="member"&&!showAuth&&!fullResultsOpen)return <HomeIntroBoundary onSignUp={()=>openAuth("signup")} onSignIn={()=>openAuth("signin")} onReveal={welcomeReveal}>
+  if(account==="member"&&!showAuth&&!fullResultsOpen)return <HomeIntroBoundary onSignUp={()=>openAuth("signup")} onSignIn={()=>openAuth("signin")} onSignOut={signOut} onReveal={welcomeReveal}>
    <SearchMemberHome onSignOut={signOut} key={homeIdentity} onOpenResults={term=>commit(term,"push")}/>
   </HomeIntroBoundary>;
   // One visual Search Home shell for guests and members. The unauthenticated

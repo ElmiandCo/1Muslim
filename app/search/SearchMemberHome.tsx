@@ -29,7 +29,7 @@ import {hudHudResolveSpokenFollowup,hudHudStripWaitFromRequest} from "../lib/hud
 import {hudHudExplanationPrompt,hudHudReleaseIntroForAnswer,hudHudCommitRecognizedQuestion} from "../lib/hudhud-explanation-voice-policy";
 import {homeReply,photoFailure} from "../lib/hudhud-home-reply";
 import {imageQueryFromHudHud} from "../lib/hudhud-presentation";
-import {useHomeEntryReady} from "./HomeIntroBoundary";
+import {useHomeEntryReady,useHomeEntryMic} from "./HomeIntroBoundary";
 import {HOME_ENTRY_WELCOME,listenForHomeEntryNarration} from "./hudhud-entry";
 import {useHudHudInPlaceReply} from "./useHudHudInPlaceReply";
 import {pausedSlideFollowup,answerInPlace,interruptSelectedShopNarration} from "../lib/hudhud-in-place-answer";
@@ -1681,6 +1681,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   if(speechActive.current)stopAudio();
   startRecognition(true); // browser gesture stays synchronous
  };
+ useHomeEntryMic({active:listening,available:!!member&&micPermission!=="unsupported"&&micPermission!=="checking",
+  status:voiceError,start:ensureMicListening,stop:disarmMic});
  const bargeSession=useRef(false);
  const bargeInActive=useHudHudBargeIn({
   rawTranscript,

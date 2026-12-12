@@ -1,5 +1,6 @@
 "use client";
 import {HOME_ENTRY_WELCOME,listenForHomeEntryNarration} from "./hudhud-entry";
+import {useHomeEntryMic} from "./HomeIntroBoundary";
 import {hudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import {useHudHudInPlaceReply} from "./useHudHudInPlaceReply";
 import {pausedSlideFollowup,answerInPlace,registerHudHudInPlaceAnswer,interruptSelectedShopNarration} from "../lib/hudhud-in-place-answer";
@@ -352,6 +353,9 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
    }:previous);
   }
  });
+ // Gate taps invoke this exact guest recognizer, not a separate stream.
+ useHomeEntryMic({active:dictation.active,available:dictation.available,status:dictation.status,
+  start:dictation.ensureListening,stop:dictation.deferPermission});
  // A deliberate tap starts the tour. Mic permission and speaker preference remain separate.
  useEffect(()=>{
   if(!welcomeActive)return;
