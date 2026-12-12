@@ -37,3 +37,12 @@ export function qiblaMagneticCapture(previous:boolean,live:boolean,error:number)
 export function qiblaDockScale(live:boolean,error:number){
  return live?1+.75*Math.max(0,1-error/30):1;
 }
+
+/** Orbit positions are percentages of the same measured dial square. A
+ * non-Qibla selection moves slightly inward; a real Qibla capture is separate. */
+export function entryOrbitPoint(index:number,active:number,selected:EntryTopic){
+ const a=(index-active)*Math.PI/4-Math.PI/2;
+ const oppositePrayer=ENTRY_TOPICS[index]?.id==="prayer"&&entryTopicStep(index-active,0)===4;
+ const radius=index===active?(selected==="kaaba"?40:36):oppositePrayer?39:43;
+ return {x:50+radius*Math.cos(a),y:50+radius*Math.sin(a)};
+}
