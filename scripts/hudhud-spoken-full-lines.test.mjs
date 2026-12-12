@@ -65,3 +65,17 @@ test("Home render uses an entire line as its sole animated transform",()=>{
  assert.doesNotMatch(css,/@keyframes\s+[^\{]+\{[^\}]*translateX/);
  assert.match(css,/prefers-reduced-motion:reduce/);
 });
+
+test("Home has an independent real-media rail and a scrollable explanation",()=>{
+ const layer=read("app/components/HudHudLayeredPresentation.tsx"),card=read("app/search/SearchHudHudCardStack.tsx");
+ const tracks=read("app/search/HudHudPresentationTracks.tsx"),css=read("app/search/hudhud-presentation-tracks.css");
+ assert.match(layer,/<HudHudVisualTrack entries=\{independentEntries\}/);
+ assert.match(layer,/hudHudIndependentVisualTrack\(gridEntries,scenes,line.content\)/);
+ assert.match(card,/<HudHudNarrationTrack key=\{presentationSession\}/);
+ assert.match(card,/independentNarration\|\|canFloat\|\|!dockedCommand/);
+ assert.match(tracks,/hudHudNarrationSections\(answer,scenes\)/);
+ assert.match(tracks,/onTouchMove=\{review\}/);
+ assert.match(tracks,/onPlay\(section.sceneIndex\)/);
+ assert.match(css,/touch-action:pan-x/);assert.match(css,/touch-action:pan-y/);
+ assert.doesNotMatch(tracks,/fetch\(|setInterval\(/);
+});
