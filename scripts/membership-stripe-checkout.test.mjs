@@ -73,7 +73,7 @@ test("member checkout offers sponsorship, signup return and verified Security Ac
  const complete=read("app/membership/complete/MembershipCompleteClient.tsx");
  const profile=read("app/profile/page.tsx");
  const home=read("app/search/page.tsx");
- assert.match(ui,/For me/);
+ assert.match(ui,/FOR ME/i);
  assert.match(ui,/Visit the sponsor pool/);
  assert.match(ui,/sponsorCount/);
  assert.match(read("app/membership/sponsor/SponsorProduct.tsx"),/data.amountCents!==count\*100/);
