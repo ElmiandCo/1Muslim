@@ -27,6 +27,7 @@ import "./hudhud-living.css";
 import HudHudWelcomeCue from "./HudHudWelcomeCue";
 import HudHudArrival from "./HudHudArrival";
 import HudHudActPhoto from "./HudHudActPhoto";
+import HudHudUsageRewards from "./HudHudUsageRewards";
 import {actTopic} from "../lib/hudhud-act-first";
 import {liveVisualIntent} from "../lib/hudhud-visual-learning";
 import {useHomeOrbTransport} from "../lib/use-hudhud-orb-presentation";
@@ -2394,6 +2395,7 @@ export default function SearchHudHudCardStack({
    previous={verseLookupKey?(priorVerse?()=>selectQuranVerse(priorVerse):undefined):
     quranAnalytics?()=>chartStep.current?.(-1):sceneIndex>0?()=>onSelectSlide?.(sceneIndex-1):undefined}
    restart={verseLookupKey?(reader.playing?reader.restart:queryVerseVisible?()=>{recitation.stop();playQuranVerse()}:undefined):hasReply?()=>onPlayFrom?.(0):undefined}/>}
+ {dual&&editorial&&dragStorageKey!=="member-loading"&&<HudHudUsageRewards key={dragStorageKey} scope={dragStorageKey} pricesVisible={showPrices} preparing={preparing} say={speakerOn&&!speaking?onDescribeMedia:undefined}/>}
  <div className="shcBelowCardReserve" style={{height:allowCardDrag?drag.belowSpace:0,transitionDuration:allowCardDrag?(drag.landing.text==="reroute"?"700ms":"500ms"):"0ms"}} aria-hidden="true"/>
  </div>;
 }

@@ -1,4 +1,5 @@
 import "./hudhud-home-conversation.test.mjs";
+import "./hudhud-usage-rewards.test.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
