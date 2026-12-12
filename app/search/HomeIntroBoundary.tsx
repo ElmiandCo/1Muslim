@@ -1,5 +1,5 @@
 "use client";
-import {createContext,useContext,useEffect,useLayoutEffect,useRef,useState,type ReactNode} from "react";
+import {createContext,useCallback,useContext,useEffect,useLayoutEffect,useRef,useState,type ReactNode} from "react";
 import {HOME_GALLERY_PHOTOS,homeHeroPhotoUrl} from "./search-home-gallery-data";
 import {hudHudSpeakerOptedIn,hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import {HOME_ENTRY_EXIT_MS,HOME_ENTRY_REVEALED,homeEntryAllowed,nextEntryIndex,offerHomeEntryNarration,requestHomeEntryNarration,watchHomeEntryPhoto} from "./hudhud-entry";
@@ -7,6 +7,19 @@ import "./hudhud-entry.css";
 
 const EntryReady=createContext(true);
 export const useHomeEntryReady=()=>useContext(EntryReady);
+type EntryMicPort={active:boolean;available:boolean;status:string;start:()=>void;stop:()=>void};
+const EntryMicRegister=createContext<((port:EntryMicPort|null)=>void)|null>(null);
+/** Existing Home owns recognition. The gate only calls its registered gesture
+ * handlers, and reflects the actual browser/recognizer state. */
+export function useHomeEntryMic(port:EntryMicPort){
+ const register=useContext(EntryMicRegister);
+ const current=useRef(port);current.current=port;
+ useLayoutEffect(()=>{
+  if(!register)return;
+  register({active:port.active,available:port.available,status:port.status,start:()=>current.current.start(),stop:()=>current.current.stop()});
+  return()=>register(null);
+ },[register,port.active,port.available,port.status]);
+}
 let claimed=false;
 export function suppressHomeIntro(){claimed=true}
 const showcaseTitles=["Muslim women and community","Ocean and coastline","Reflecting on creation","Stars and galaxies","Muslim women praying together outdoors","Mountain landscapes","Technology and innovation","Muslim men praying together at a mosque"];
@@ -62,6 +75,16 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
  const [photo,setPhoto]=useState(0),[photoReady,setPhotoReady]=useState(false);
  const [previousPhotoIndex,setPreviousPhotoIndex]=useState<number|null>(null);
  const [speaker,setSpeaker]=useState(false);
+ const [mic,setMic]=useState<EntryMicPort|null>(null);
+ const [micRequested,setMicRequested]=useState(false);
+ const registerMic=useCallback((port:EntryMicPort|null)=>setMic(port),[]);
+ const toggleMic=()=>{
+  if(!mic)return;
+  if(mic.active||micRequested){mic.stop();setMicRequested(false);return}
+  if(!mic.available)return;
+  setMicRequested(true);mic.start(); // preserve the native Safari tap gesture
+ };
+ useEffect(()=>{if(mic?.active||mic?.status)setMicRequested(false)},[mic?.active,mic?.status]);
  const speakerRef=useRef(false);
  const activePhoto=useRef(0);
  const photoImage=useRef<HTMLImageElement>(null);
@@ -155,7 +178,7 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
   timer.current=window.setTimeout(finish,reduced?0:HOME_ENTRY_EXIT_MS);
  };
  const selected=pictures[photo];
- return <EntryReady.Provider value={!open}>
+ return <EntryReady.Provider value={!open}><EntryMicRegister.Provider value={open?registerMic:null}>
   <div className="hhEntryHost" data-ready={!open}>
    <div ref={content} className="hhEntryHome" inert={open||undefined}>{children}</div>
    {open&&<section ref={gate} className="hhEntryOverlay" data-state={exiting?"exiting":"ready"} data-night={night}
@@ -196,14 +219,19 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
        <span className="hhEntryEnter" aria-hidden="true">{exiting?"OPEN":"ENTER"} <span>↗</span></span>
       </button>
       <div className="hhEntryUtilities" aria-label="Entrance preferences and account">
+       <button type="button" className="hhEntryMic" aria-label={mic?.active?"Turn microphone off":"Enable HudHud microphone"} aria-pressed={!!mic?.active}
+        aria-busy={micRequested} disabled={!mic?.available&&!mic?.active&&!micRequested} title={mic?.status||(mic?.active?"Microphone on":"Microphone off")} onClick={toggleMic}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-3 0h6"/>{!mic?.active&&!micRequested&&<path d="M3 3l18 18"/>}</svg>
+       </button>
        <button type="button" className="hhEntrySpeaker" aria-label={speaker?"Mute HudHud voice":"Enable HudHud voice"} aria-pressed={speaker} title={speaker?"Sound on":"Sound off"} onClick={toggleSpeaker}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4"/>{speaker?<><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>:<path d="m17 9 5 6m0-6-5 6"/>}</svg>
        </button>
+       <span className="hhEntrySrOnly" role="status">{micRequested?"Waiting for microphone permission.":mic?.status||(mic?.active?"Microphone listening.":"Microphone off.")}</span>
        <span className="hhEntryAccount">{onSignOut?<button type="button" onClick={()=>void onSignOut()}>Sign out</button>:<><button type="button" onClick={onSignIn}>Sign in</button><button type="button" onClick={onSignUp}>Create account</button></>}</span>
       </div>
      </div>
     </div>
    </section>}
   </div>
- </EntryReady.Provider>;
+ </EntryMicRegister.Provider></EntryReady.Provider>;
 }
