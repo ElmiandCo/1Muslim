@@ -28,7 +28,7 @@ export function useHomePanes(enabled:boolean,exhausted:boolean,scene:string){
   const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
   if(!exhausted&&window.scrollY>0)window.scrollTo({top:0,behavior:reduced?"instant":"smooth"});
   if(exhausted||reduced){setOpening(false);return}
-  const id=window.setTimeout(()=>setOpening(false),3220);
+  const id=window.setTimeout(()=>setOpening(false),1050);
   return()=>clearTimeout(id);
  },[enabled,exhausted,opening,entryReady]);
  useLayoutEffect(()=>{
@@ -36,7 +36,7 @@ export function useHomePanes(enabled:boolean,exhausted:boolean,scene:string){
   camera.current?.setZoom("top",1);camera.current?.setZoom("bottom",1);
  },[scene]);
  useLayoutEffect(()=>{if(exhausted)camera.current?.reset()},[exhausted]);
- return {root,camera,opening,visible,reveal,lowerTap};
+ return {root,camera,opening,entryReady,visible,reveal,lowerTap};
 }
 
 type Props={
