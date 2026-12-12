@@ -12,7 +12,11 @@ type Frame={id:number;src:string;subject:string;photo:HudHudImage;decoded:boolea
 // Preserve the last mounted, decoded frame until its successor is ready.
 function stageActFrame(old:Frame[],next:Frame){
  const same=old.find(frame=>frame.src===next.src&&frame.subject===next.subject);
- if(same)return old.map(frame=>frame.id===same.id?{...frame,photo:next.photo}:frame);
+ if(same){
+  // Returning to a retained frame supersedes any newer pending/decoded successor.
+  const updated={...same,photo:next.photo};
+  return old.at(-1)?.id===same.id?old.map(frame=>frame.id===same.id?updated:frame):[{...updated,retained:true}];
+ }
  const prior=old.filter(frame=>frame.decoded&&frame.subject===next.subject).at(-1);
  return prior?[{...prior,retained:true},next]:[next];
 }

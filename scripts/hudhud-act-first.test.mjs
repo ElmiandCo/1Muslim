@@ -230,3 +230,19 @@ test("mounted Act First image waits for real decode and keeps only the matching 
  assert.equal(settle([prior],1,true)[0],prior);
  assert.match(view,/frame\.id!==pending\.id\|\|frame\.decoded/);
 });
+
+test("returning to a retained Act First image cancels its obsolete successor",()=>{
+ const view=read("HudHudActPhoto.tsx");
+ const block=view.slice(view.indexOf("function stageActFrame("),view.indexOf("// This component receives"));
+ const {stage,settle}=new Function(stripTypeScriptTypes(block)+";return {stage:stageActFrame,settle:settleActFrame}")();
+ const prior={id:1,src:"a",subject:"cat",photo:{title:"Cat A"},decoded:true};
+ const next={id:2,src:"b",subject:"cat",photo:{title:"Cat B"},decoded:false};
+ const back={...prior,id:3,decoded:false,photo:{title:"Cat A updated"}};
+ const waiting=stage([prior],next);
+ const reverted=stage(waiting,back);
+ assert.deepEqual(reverted,[{...prior,photo:back.photo,retained:true}]);
+ assert.equal(settle(reverted,2,true),reverted);
+ assert.deepEqual(stage(settle(waiting,2,true),back),reverted);
+ const samePending=stage(waiting,{...next,id:4});
+ assert.equal(samePending.length,2);assert.equal(samePending[1].id,2);
+});
