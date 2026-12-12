@@ -31,7 +31,7 @@ export function nasaCommandDraft(input:string){
  * must not introduce a solar-system map into an unrelated presentation. */
 export function isNasaPresentationTopic(input:string){
  if(/\b(?:office|storage|disk|personal|parking|living|workspace|white|design) space\b|\b(?:galaxy (?:phone|s\d)|mars bar|mercury (?:poison|thermometer))\b/i.test(input))return false;
- return /\b(?:solar system|outer space|space (?:exploration|travel|missions?|science)|nasa|astronomy|planets?|jupiter|saturn|neptune|uranus|asteroids?|comets?|earth['’]?s? orbit|moon['’]?s? orbit|lunar (?:orbit|mission)|mars (?:rover|mission)|orbit(?:s|ing)? (?:the )?(?:sun|earth))\b/i.test(input);
+ return /\b(?:explor(?:e|ing) (?:outer )?space|solar system|outer space|space (?:exploration|travel|missions?|science)|nasa|astronomy|planets?|jupiter|saturn|neptune|uranus|asteroids?|comets?|earth['’]?s? orbit|moon['’]?s? orbit|lunar (?:orbit|mission)|mars (?:rover|mission)|orbit(?:s|ing)? (?:the )?(?:sun|earth))\b/i.test(input);
 }
 
 type Phase="off"|"loading"|"preview"|"offer"|"failed"|"unavailable"|"closing";
