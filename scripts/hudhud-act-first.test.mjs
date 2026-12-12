@@ -213,11 +213,12 @@ test("mounted Act First image waits for real decode and keeps only the matching 
  const f=(id,subject,decoded=false,src="image-"+id)=>({id,subject,decoded,src,photo:{title:subject}});
  const prior=f(1,"cat",true),next=f(2,"cat"),third=f(3,"cat"),dog=f(4,"dog");
  const waiting=stage([prior],next);
- assert.deepEqual(waiting.filter(x=>x.decoded),[prior]);
- assert.deepEqual(settle(waiting,2,false),[prior]);
+ const held={...prior,retained:true};
+ assert.deepEqual(waiting.filter(x=>x.decoded),[held]);
+ assert.deepEqual(settle(waiting,2,false),[held]);
  assert.deepEqual(settle(waiting,2,true).map(x=>x.decoded),[true,true]);
  const superseded=stage(waiting,third);
- assert.deepEqual(superseded,[prior,third]);
+ assert.deepEqual(superseded,[held,third]);
  assert.equal(settle(superseded,2,true),superseded);
  assert.deepEqual(stage(waiting,dog),[dog]);
  const same=stage([prior],{...f(5,"cat",false,prior.src),photo:{title:"updated"}});
@@ -225,5 +226,7 @@ test("mounted Act First image waits for real decode and keeps only the matching 
  assert.match(view,/if\(img\.decode\)await img\.decode\(\)/);
  assert.match(view,/visibility:"hidden",animation:"none"/);
  assert.match(view,/decodedFrames\.length<2/);
+ assert.match(view,/frame\.retained\?\{animation:"none"\}/);
+ assert.equal(settle([prior],1,true)[0],prior);
  assert.match(view,/frame\.id!==pending\.id\|\|frame\.decoded/);
 });
