@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useRef,useState} from "react";
+import {useLayoutEffect,useRef,useState} from "react";
 import {hudHudNamedBirdCaption} from "./hudhud-public-scene-topics";
 import {hudHudChooseThreeQueuedPhotos,HUDHUD_SINGLE_DIRECTOR_HOLD_MS,
  HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX,
@@ -62,7 +62,9 @@ export function useHudHudSinglePhotoDirector({
   },remaining);
  };
  promoteRef.current=sendNext;
- useEffect(()=>{
+ // Reconcile scene selection and stop obsolete rotation before the browser
+ // paints. Already eligible candidates must not spend a frame as null.
+ useLayoutEffect(()=>{
   const st=state.current;
   const newPresentation=st.key!==presentationKey;
   if(newPresentation){
@@ -125,7 +127,7 @@ export function useHudHudSinglePhotoDirector({
   }
   if(!playing)clear();else promoteRef.current();
  },[presentationKey,sceneKey,signature,spokenContext,playing,pinned?.src,blocked.join("|")]);
- useEffect(()=>()=>{
+ useLayoutEffect(()=>()=>{
   const timer=state.current.timer;
   if(timer!==null)clearTimeout(timer);
  },[]);

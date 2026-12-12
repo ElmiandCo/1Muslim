@@ -189,7 +189,7 @@ function exerciseDirectorHook(loadHook,choose,namedBird,hold,max){
 test("recover eligible photos after revisiting, correction, slow batches and pause without replaying blocked images",()=>{
  const raw=read("app/lib/use-hudhud-single-photo-director.ts");
  const js=stripTypeScriptTypes(raw,{mode:"strip"}).replace(/^import[\s\S]*?;\s*/gm,"").replace("export function useHudHudSinglePhotoDirector","function useHudHudSinglePhotoDirector");
- const loadHook=new Function("useState","useRef","useEffect","hudHudChooseThreeQueuedPhotos","hudHudNamedBirdCaption","HUDHUD_SINGLE_DIRECTOR_HOLD_MS","HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX",js+"\nreturn useHudHudSinglePhotoDirector;");
+ const loadHook=new Function("useState","useRef","useLayoutEffect","hudHudChooseThreeQueuedPhotos","hudHudNamedBirdCaption","HUDHUD_SINGLE_DIRECTOR_HOLD_MS","HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX",js+"\nreturn useHudHudSinglePhotoDirector;");
  for(const c of exerciseDirectorHook(loadHook,hudHudChooseThreeQueuedPhotos,hudHudNamedBirdCaption,HUDHUD_SINGLE_DIRECTOR_HOLD_MS,HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX))
   assert.equal(c.actual,c.expected,c.name);
 });
@@ -314,4 +314,64 @@ test("Home DOM image decode releases stalled frames, rejects stale pixels and cl
   assert.equal(timers.size,0,scenario+" timer cleanup");
   if(scenario==="timeout"){f.pass();assert.equal(await pending,false,"late completion remains rejected")}
  }
+});
+
+function exerciseDirectorPaint(loadHook,choose,namedBird,hold,max){
+ const cases=[];
+ const item=(id,title,lane="scene",order=0)=>({photo:{src:"https://images.example.org/"+id+".jpg",title,source:"Verified source"},lane,order});
+ const a=item("cat","Cat"),b=item("dog","Dog"),c=item("cat2","Cat resting","rotation",1);
+ const base={presentationKey:"one",sceneKey:"a",spokenContext:"Cat",playing:false,pinned:null,blocked:[]};
+ function runner(){
+  const slots=[],layout=[],passive=[],timers=new Map();let cursor=0,dirty=false,props,photo,id=0;
+  const useState=initial=>{const i=cursor++;if(!(i in slots))slots[i]=initial;
+   return [slots[i],value=>{const n=typeof value==="function"?value(slots[i]):value;
+    if(!Object.is(n,slots[i])){slots[i]=n;dirty=true}}];};
+  const useRef=initial=>{const i=cursor++;if(!(i in slots))slots[i]={current:initial};return slots[i]};
+  const effect=queue=>(callback,deps)=>{const i=cursor++,prior=slots[i];
+   if(!prior||deps.length!==prior.deps.length||deps.some((x,j)=>!Object.is(x,prior.deps[j]))){
+    slots[i]={deps,cleanup:prior?.cleanup};
+    queue.push(()=>{prior?.cleanup?.();slots[i].cleanup=callback()});
+   }};
+  const use=loadHook(useState,useRef,effect(passive),effect(layout),choose,namedBird,hold,max,
+   {hidden:false},fn=>{timers.set(++id,fn);return id},timer=>timers.delete(timer));
+  function render(){
+   for(let limit=0;limit<20;limit++){
+    cursor=0;dirty=false;photo=use(props);
+    while(layout.length)layout.shift()();
+    if(!dirty)return photo;
+   }
+   throw new Error("layout reconciliation did not settle");
+  }
+  return {paint(p){props=p;return render()},
+   settle(){while(passive.length){while(passive.length)passive.shift()();render()}return photo},
+   count:()=>timers.size,
+   fire(){const batch=[...timers.values()];timers.clear();for(const fn of batch)fn();return render()}};
+ }
+ const check=(name,actual,expected)=>cases.push({name,actual,expected});
+ let r=runner();
+ check("first eligible candidate before paint",r.paint({...base,contenders:[a]})?.src??null,a.photo.src);r.settle();
+ check("same subject survives late batch",r.paint({...base,contenders:[a,c]})?.src??null,a.photo.src);r.settle();
+ check("new scene eligible candidate before paint",r.paint({...base,sceneKey:"b",spokenContext:"Dog",contenders:[b]})?.src??null,b.photo.src);r.settle();
+ check("new turn eligible candidate before paint",r.paint({...base,presentationKey:"two",contenders:[a]})?.src??null,a.photo.src);r.settle();
+ check("blocked current replaced before paint",r.paint({...base,presentationKey:"two",contenders:[a,c],blocked:[a.photo.src]})?.src??null,c.photo.src);r.settle();
+ check("no verified candidate stays empty for caller fallback",r.paint({...base,presentationKey:"three",contenders:[]})?.src??null,null);r.settle();
+ r=runner();r.paint({...base,contenders:[a,c],playing:true});r.settle();
+ check("one rotation clock while playing",r.count(),1);
+ check("pause keeps photo before paint",r.paint({...base,contenders:[a,c]})?.src??null,a.photo.src);
+ check("pause cancels old clock before paint",r.count(),0);r.settle();
+ r.paint({...base,contenders:[a,c],playing:true});
+ check("resume arms one clock before paint",r.count(),1);r.settle();
+ check("valid timed rotation still works",r.fire()?.src??null,c.photo.src);
+ r=runner();r.paint({...base,contenders:[a,c],playing:true});r.settle();
+ check("new turn without media cannot inherit old photo",r.paint({...base,presentationKey:"two",contenders:[]})?.src??null,null);
+ check("new turn cancels previous clock before paint",r.count(),0);r.settle();
+ return cases;
+}
+
+test("eligible image selection and pause cancellation reconcile before the next paint",()=>{
+ const raw=read("app/lib/use-hudhud-single-photo-director.ts");
+ const js=stripTypeScriptTypes(raw,{mode:"strip"}).replace(/^import[\s\S]*?;\s*/gm,"").replace("export function useHudHudSinglePhotoDirector","function useHudHudSinglePhotoDirector");
+ const loadHook=new Function("useState","useRef","useEffect","useLayoutEffect","hudHudChooseThreeQueuedPhotos","hudHudNamedBirdCaption","HUDHUD_SINGLE_DIRECTOR_HOLD_MS","HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX","document","setTimeout","clearTimeout",js+"\nreturn useHudHudSinglePhotoDirector;");
+ for(const c of exerciseDirectorPaint(loadHook,hudHudChooseThreeQueuedPhotos,hudHudNamedBirdCaption,HUDHUD_SINGLE_DIRECTOR_HOLD_MS,HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX))
+  assert.equal(c.actual,c.expected,c.name);
 });
