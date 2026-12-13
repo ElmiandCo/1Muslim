@@ -5,9 +5,9 @@ import {ENTRY_TOPICS,ENTRY_KAABA_PHOTO,entryRoute,entryTopicStep,qiblaAngularErr
 import {registerNasaQuestionContext,nasaQuestionFollowup} from "../app/lib/hudhud-nasa.ts";
 import {hudHudDirectionScene,hudHudCompassFeatureReply} from "../app/lib/hudhud-direction-intent.mjs";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
-test("eight destinations cycle locally and only approved internal routes are used",()=>{
- assert.deepEqual(ENTRY_TOPICS.map(x=>x.id),["kaaba","quran","prayer","deepwatch","search","messenger","shop","space"]);
- assert.equal(entryTopicStep(0,-1),7);assert.equal(entryTopicStep(7,1),0);
+test("nine destinations cycle locally and only approved internal routes are used",()=>{
+ assert.deepEqual(ENTRY_TOPICS.map(x=>x.id),["kaaba","quran","prayer","deepwatch","search","messenger","shop","space","nature"]);
+ assert.equal(entryTopicStep(0,-1),8);assert.equal(entryTopicStep(8,1),0);
  assert.equal(entryRoute("quran"),"/quran-library");assert.equal(entryRoute("prayer"),"/widget-tools/prayer");assert.equal(entryRoute("messenger"),"/messages");assert.equal(entryRoute("space"),null);
 });
 test("true alignment uses hysteresis and never claims a north-reference fallback is aligned",()=>{

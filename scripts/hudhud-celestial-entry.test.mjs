@@ -17,7 +17,7 @@ test("the existing commercial MP4 ships and owns the first landing media slot",(
  assert.equal(buf.subarray(4,8).toString("ascii"),"ftyp");
  const boundary=read("app/search/HomeIntroBoundary.tsx"),ad=read("app/search/HomeEntryCommercial.tsx");
  assert.ok(boundary.includes("const [adActive,setAdActive]=useState(true)"));
- assert.ok(boundary.includes("exiting||adActive||pictures.length"));
+ assert.ok(boundary.includes("topic={selectedTopic} active={open&&!exiting} showCredit={!adActive}"));
  assert.ok(boundary.includes("onFinish={()=>setAdActive(false)}"));
  assert.ok(ad.includes("muted playsInline"));
  assert.ok(ad.includes('playing?"Pause commercial":"Play commercial"'));
