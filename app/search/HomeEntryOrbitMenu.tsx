@@ -31,6 +31,9 @@ export function EntryDestinationIcon({id}:{id:EntryTopic}){
   </>:id==="nature"?<>
    <path d="M2 19 8.5 7l4.5 7 3.5-5 5.5 10H2Z" strokeWidth="1.7"/>
    <path d="m6.2 11.2 2.3 1.6 2.2-1.6M15.5 5.7a2.2 2.2 0 1 0 4.4 0 2.2 2.2 0 0 0-4.4 0Z"/>
+  </>:id==="commercial"?<>
+   <path d="M3 5h18v14H3zM3 9h18M7 5l3 4m4-4 3 4" strokeWidth="1.5"/>
+   <path d="m10 12 5 2.5-5 2.5z" fill="currentColor" stroke="none"/>
   </>:id==="space"?<>
    <circle cx="12" cy="12" r="6.7" fill="var(--orbit-icon-fill)"/>
    <ellipse cx="12" cy="12" rx="11" ry="3.5" transform="rotate(-32 12 12)"/>
@@ -38,7 +41,7 @@ export function EntryDestinationIcon({id}:{id:EntryTopic}){
   </>:null}
  </svg>;
 }
-export default function HomeEntryOrbitMenu({selected,onSelect,captured=false}:{selected:EntryTopic;onSelect:(id:EntryTopic)=>void;captured?:boolean}){
+export default function HomeEntryOrbitMenu({selected,onSelect,captured=false,focused=false}:{selected:EntryTopic;onSelect:(id:EntryTopic)=>void;captured?:boolean;focused?:boolean}){
  const active=Math.max(0,ENTRY_TOPICS.findIndex(x=>x.id===selected));
  const menu=useRef<HTMLDivElement>(null);
  const drag=useRef<{pointer:number;angle:number;rotation:number;steps:number;start:number;x:number;y:number;moved:boolean}|null>(null);
@@ -49,7 +52,7 @@ export default function HomeEntryOrbitMenu({selected,onSelect,captured=false}:{s
   return b?Math.atan2(e.clientY-b.top-b.height/2,e.clientX-b.left-b.width/2)*180/Math.PI:0;
  };
  const start=(e:PointerEvent<HTMLDivElement>)=>{
-  if(e.button!==0||!e.isPrimary)return;
+  if(focused||e.button!==0||!e.isPrimary)return;
   drag.current={pointer:e.pointerId,angle:angle(e),rotation:0,steps:0,start:active,x:e.clientX,y:e.clientY,moved:false};
  };
  const move=(e:PointerEvent<HTMLDivElement>)=>{
@@ -73,11 +76,11 @@ export default function HomeEntryOrbitMenu({selected,onSelect,captured=false}:{s
   setMotion({offset:0,dragging:false});
  };
  return <div ref={menu} className="hhEntryOrbitMenu" aria-label="Rotate to choose an entrance destination"
-  data-soft-lock={selected!=="kaaba"} data-spinning={motion.dragging}
+  data-soft-lock={selected!=="kaaba"} data-spinning={motion.dragging} data-focused={focused}
   onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}
   onClickCapture={e=>{if(performance.now()<suppressClickUntil.current){e.preventDefault();e.stopPropagation()}}}
   onWheel={e=>{
-   if(Math.abs(e.deltaY)+Math.abs(e.deltaX)<12||performance.now()-wheelAt.current<160)return;
+   if(focused||Math.abs(e.deltaY)+Math.abs(e.deltaX)<12||performance.now()-wheelAt.current<160)return;
    wheelAt.current=performance.now();onSelect(ENTRY_TOPICS[entryTopicStep(active,(e.deltaX||e.deltaY)>0?1:-1)].id);
   }}>
   <svg className="hhEntryOrbitGesture" viewBox="0 0 400 400" aria-hidden="true">
@@ -89,12 +92,16 @@ export default function HomeEntryOrbitMenu({selected,onSelect,captured=false}:{s
   </svg>}
   <div className="hhEntryOrbitItems" role="group" aria-label="Entrance destinations">
    {ENTRY_TOPICS.map((item,index)=>{
-    const pos=entryOrbitPoint(index,active,selected,motion.offset);
+    const hidden=focused&&item.id!=="kaaba";
+    const point=entryOrbitPoint(index,active,selected,motion.offset);
+    const pos=hidden?{x:50,y:50}:point;
+    const vector={x:(point.x-50)*.13,y:(point.y-50)*.13};
     return <button type="button" key={item.id} data-topic={item.id} data-selected={selected===item.id} data-captured={item.id==="kaaba"&&captured}
-     aria-pressed={selected===item.id} aria-label={"Select "+item.label} title={item.label}
-     style={{"--orbit-x":pos.x+"%","--orbit-y":pos.y+"%"} as CSSProperties}
+     aria-pressed={selected===item.id} aria-label={item.id==="commercial"?"Select One Muslim commercial":"Select "+item.label} title={item.id==="commercial"?"One Muslim commercial":item.label}
+     data-collapsed={hidden} disabled={hidden} tabIndex={hidden?-1:0} aria-hidden={hidden||undefined}
+     style={{"--orbit-x":pos.x+"%","--orbit-y":pos.y+"%","--float-x":vector.x+"px","--float-y":vector.y+"px","--float-time":(3.4+(index%5)*.67)+"s","--float-delay":(-index*.43)+"s"} as CSSProperties}
      onClick={()=>onSelect(item.id)}
-     onKeyDown={e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();const next=ENTRY_TOPICS[entryTopicStep(active,e.key==="ArrowRight"?1:-1)];onSelect(next.id);menu.current?.querySelector<HTMLButtonElement>('[data-topic="'+next.id+'"]')?.focus({preventScroll:true})}}}>
+     onKeyDown={e=>{if(!focused&&(e.key==="ArrowLeft"||e.key==="ArrowRight")){e.preventDefault();const next=ENTRY_TOPICS[entryTopicStep(active,e.key==="ArrowRight"?1:-1)];onSelect(next.id);menu.current?.querySelector<HTMLButtonElement>('[data-topic="'+next.id+'"]')?.focus({preventScroll:true})}}}>
      <span className="hhEntryOrbitIcon"><EntryDestinationIcon id={item.id}/></span>
      <span className="hhEntryOrbitLabel">{item.label}</span>
     </button>

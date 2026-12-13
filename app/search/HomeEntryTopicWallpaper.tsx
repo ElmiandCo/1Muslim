@@ -18,7 +18,8 @@ const walls:Record<EntryTopic,Photo[]>={
  messenger:[find("Muslim women and community")],
  shop:[{title:"Marketplace inspiration",imageUrl:"https://upload.wikimedia.org/wikipedia/commons/4/49/Spices-bazaar.jpg",pageUrl:"https://commons.wikimedia.org/wiki/File:Spices-bazaar.jpg",source:"Wikimedia Commons",attribution:"Christophe Schindler",license:"CC0 1.0",licenseUrl:"https://creativecommons.org/publicdomain/zero/1.0/"}],
  space:[find("Stars and galaxies")],
- nature:[find("Mountain landscapes"),find("Ocean and coastline")]
+ nature:[find("Mountain landscapes"),find("Ocean and coastline")],
+ commercial:[]
 };
 const warm=new Map<string,HTMLImageElement>();
 // Warm at most the next/previous destinations after the current photo has
@@ -38,6 +39,7 @@ export default function HomeEntryTopicWallpaper({topic,active,showCredit}:{topic
   let alive=true,timer=0,cleanup=()=>{};
   setState(old=>({...old,requested:topic,status:"loading",previous:null}));
   const attempt=(index:number)=>{
+   if(topic==="commercial"){if(alive)setState({current:null,previous:null,status:"ready",requested:topic});return}
    const photo=walls[topic][index];
    if(!photo){if(alive)setState({current:null,previous:null,status:"unavailable",requested:topic});return}
    const img=new Image();
@@ -65,7 +67,7 @@ export default function HomeEntryTopicWallpaper({topic,active,showCredit}:{topic
    if(document.hidden)return;
    for(const direction of [-1,1]){
     const item=ENTRY_TOPICS[(index+direction+ENTRY_TOPICS.length)%ENTRY_TOPICS.length];
-    warmWallpaper(walls[item.id][0]);
+    const photo=walls[item.id][0];if(photo)warmWallpaper(photo);
    }
   },350);
   return()=>clearTimeout(timer);

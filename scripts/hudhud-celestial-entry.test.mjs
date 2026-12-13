@@ -18,7 +18,7 @@ test("the existing commercial MP4 ships and owns the first landing media slot",(
  const boundary=read("app/search/HomeIntroBoundary.tsx"),ad=read("app/search/HomeEntryCommercial.tsx");
  assert.ok(boundary.includes("const [adActive,setAdActive]=useState(true)"));
  assert.ok(boundary.includes("topic={selectedTopic} active={open&&!exiting} showCredit={!adActive&&!introActive}"));
- assert.ok(boundary.includes("onFinish={()=>beginIntro(false)}"));
+ assert.ok(boundary.includes("onFinish={commercialFailed}"));
  assert.ok(ad.includes("muted={muted} playsInline"));
  assert.ok(ad.includes('playing?"Pause commercial":"Play commercial"'));
  assert.ok(ad.includes("onEnded={event=>{rewind(event.currentTarget);onEnded?.()}} onError={finish}"));
@@ -43,7 +43,8 @@ test("adaptive entry commercial has real audio, replay, scrub, and a one-tap int
  assert.match(gate,/aria-label=\{speaker\?"Mute HudHud voice"/);
  assert.match(ad,/className="hhEntryAdVolume"/);
  assert.match(gate,/commercial.current\?\.stop\(\);[\s\S]*?requestHomeEntryNarration\(gesture\)/);
- assert.match(gate,/if\(adActive\)\{beginIntro\(true\);return\}/);
+ assert.match(gate,/if\(selectedTopic==="kaaba"\)\{/);
+ assert.ok(gate.includes("setNavigationFocused(true);direction.enable()"));
  assert.match(ad,/node.muted=!enabled;syncSound\(node\)/);
  assert.match(ad,/node.muted=true;syncSound\(node\)/);
  assert.match(ad,/node.currentTime=0/);
@@ -56,7 +57,7 @@ test("adaptive entry commercial has real audio, replay, scrub, and a one-tap int
 
 test("automatic intro opens at real halfway progress and respects feature interaction",()=>{
  const gate=read("app/search/HomeIntroBoundary.tsx"),guest=read("app/search/SearchGuestHudHudHome.tsx"),member=read("app/search/SearchMemberHome.tsx");
- assert.ok(gate.includes("onEnded={()=>beginIntro(false)}"));
+ assert.ok(gate.includes("onEnded={commercialEnded}"));
  assert.ok(gate.includes("detail.fraction>=.5||detail.finished"));
  assert.ok(gate.includes("interacted.current=true;cancelIntro()"));
  assert.ok(gate.includes("speaking={introSpeaking} soundLevel={introEnergy}"));

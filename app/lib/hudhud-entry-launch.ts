@@ -7,7 +7,8 @@ export const ENTRY_TOPICS=[
  {id:"messenger",label:"Messenger",icon:"◉",description:"Open your conversations.",href:"/messages"},
  {id:"shop",label:"Shop",icon:"◇",description:"Browse products, gifts and modest fashion."},
  {id:"space",label:"Space",icon:"✧",description:"Explore the solar system in NASA Eyes."},
- {id:"nature",label:"Nature",icon:"",description:"Explore landscapes, wildlife and the natural world."}
+ {id:"nature",label:"Nature",icon:"",description:"Explore landscapes, wildlife and the natural world."},
+ {id:"commercial",label:"One Muslim",icon:"",description:"Replay the One Muslim commercial."}
 ] as const;
 export type EntryTopic=typeof ENTRY_TOPICS[number]["id"];
 export type EntryRoute="/quran-library"|"/widget-tools/prayer"|"/deepwatch"|"/messages";
@@ -39,7 +40,7 @@ export function qiblaDockScale(live:boolean,error:number){
  return live?1+.75*Math.max(0,1-error/30):1;
 }
 
-/** A nine-position ring with a slightly wider Kaaba capture zone. The
+/** A ten-position ring with a slightly wider Kaaba capture zone. The
  * direction sensor is independent of menu rotation; no artificial alignment. */
 export const ENTRY_ORBIT_STEP=360/ENTRY_TOPICS.length;
 export function entryOrbitDelta(previous:number,next:number){return ((next-previous+540)%360)-180}
@@ -62,7 +63,7 @@ export function entrySpinStep(start:number,previous:number,rotation:number){
 }
 export function entryOrbitPoint(index:number,active:number,selected:EntryTopic,offset=0){
  const a=((index-active)*ENTRY_ORBIT_STEP+offset-90)*Math.PI/180;
- const radius=index===active?(selected==="kaaba"?39:34):ENTRY_TOPICS[index]?.id==="kaaba"?43:41;
+ const radius=index===active?(selected==="kaaba"?39:34):ENTRY_TOPICS[index]?.id==="kaaba"?43:38;
  return {x:50+radius*Math.cos(a),y:50+radius*Math.sin(a)};
 }
 

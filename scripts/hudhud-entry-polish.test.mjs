@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {ENTRY_TOPICS,entryOrbitPoint,qiblaMagneticCapture} from "../app/lib/hudhud-entry-launch.ts";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
-test("all nine destinations have visible names and independent vector icons",()=>{
+test("all ten destinations have visible names and independent vector icons",()=>{
  const orbit=read("app/search/HomeEntryOrbitMenu.tsx");
  assert.ok(orbit.includes('className="hhEntryOrbitLabel">{item.label}'));
  assert.ok(orbit.includes('<EntryDestinationIcon id={item.id}/>'));
@@ -43,4 +43,20 @@ test("closed entrance paints an opaque viewport, hides mounted Home and reveals 
  assert.ok(css.includes('data-entered=true]>.hhEntryHome{animation:hhEntryHomeReveal'));
  assert.ok(css.includes('html[data-hudhud-entry-open=true] body'));
  assert.ok(css.includes('@media(prefers-reduced-motion:reduce)'));
+});
+
+test("Qibla focus collapses and unlocks the other destinations, with independently floating transparent icons",()=>{
+ const gate=read("app/search/HomeIntroBoundary.tsx"),orbit=read("app/search/HomeEntryOrbitMenu.tsx"),css=read("app/search/hudhud-entry.css"),player=read("app/search/HomeEntryCommercial.tsx");
+ assert.ok(gate.includes("setNavigationFocused(true);direction.enable()"));
+ assert.ok(gate.includes("setNavigationFocused(false);return"));
+ assert.ok(gate.includes("focused={navigationFocused}"));
+ assert.ok(orbit.includes('focused&&item.id!=="kaaba"'));
+ assert.ok(orbit.includes('data-collapsed={hidden} disabled={hidden}'));
+ assert.ok(css.includes('button[data-collapsed=true]'));
+ assert.ok(css.includes("hhEntryOrbitFloat"));
+ assert.ok(orbit.includes("--float-time"));
+ assert.ok(gate.includes('if(topic==="commercial"){setCommercialRevision'));
+ assert.ok(gate.includes('if(selectedTopic!=="commercial")beginIntro(false)'));
+ assert.ok(gate.includes("key={commercialRevision}"));
+ assert.ok(player.includes('/videos/1muslim-commercial.mp4'));
 });

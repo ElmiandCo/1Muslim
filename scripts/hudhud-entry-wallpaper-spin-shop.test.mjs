@@ -6,11 +6,11 @@ import {SHOP_HOME_CATEGORIES,SHOP_HOME_FEATURED} from "../app/lib/hudhud-shop-ho
 import {hudHudShoppingIntent} from "../app/lib/hudhud-shopping-intent.ts";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 test("spin is continuous in both directions, wraps around and prefers the real Kaaba stop",()=>{
- assert.equal(ENTRY_TOPICS.length,9);assert.equal(ENTRY_ORBIT_STEP,40);
+ assert.equal(ENTRY_TOPICS.length,10);assert.equal(ENTRY_ORBIT_STEP,36);
  assert.equal(entryOrbitDelta(179,-179),2);assert.equal(entryOrbitDelta(-179,179),-2);
- assert.equal(entrySpinStep(0,0,22),0);assert.equal(entrySpinStep(0,0,26),1);
- assert.equal(entrySpinStep(1,0,16),1);assert.equal(entrySpinStep(8,0,-16),-1);
- assert.equal(entrySpinStep(0,0,360),9);
+ assert.equal(entrySpinStep(0,0,20),0);assert.equal(entrySpinStep(0,0,24),1);
+ assert.equal(entrySpinStep(1,0,16),1);assert.equal(entrySpinStep(9,0,-16),-1);
+ assert.equal(entrySpinStep(0,0,360),10);
  assert.ok(entryOrbitPoint(2,0,"kaaba",17).x!==entryOrbitPoint(2,0,"kaaba").x);
  const menu=read("app/search/HomeEntryOrbitMenu.tsx"),css=read("app/search/hudhud-entry.css");
  assert.ok(menu.includes("onPointerDown={start} onPointerMove={move}"));
@@ -22,7 +22,7 @@ test("spin is continuous in both directions, wraps around and prefers the real K
 });
 test("every selected feature owns its wallpaper and credits; photo decodes before a 200ms handoff",()=>{
  const gate=read("app/search/HomeIntroBoundary.tsx"),wall=read("app/search/HomeEntryTopicWallpaper.tsx"),css=read("app/search/hudhud-entry.css");
- assert.ok(gate.includes("setAdActive(false);setSelectedTopic(topic)"));
+ assert.ok(gate.includes("chooseManually();setSelectedTopic(topic)"));
  assert.ok(gate.includes("topic={selectedTopic}"));
  assert.ok(!gate.includes("setPhoto(index)"));
  for(const {id} of ENTRY_TOPICS)assert.ok(wall.includes(id+":["),id);
