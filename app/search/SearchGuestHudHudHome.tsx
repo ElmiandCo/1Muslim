@@ -3,6 +3,7 @@ import {HOME_ENTRY_WELCOME,listenForHomeEntryNarration,listenForHomeEntryAudio,p
 import {useHomeEntryMic} from "./HomeIntroBoundary";
 import {hudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import {useHudHudInPlaceReply} from "./useHudHudInPlaceReply";
+import {hudHudOrbMovementIntent} from "../lib/hudhud-orb-movement";
 import {pausedSlideFollowup,answerInPlace,registerHudHudInPlaceAnswer,interruptSelectedShopNarration} from "../lib/hudhud-in-place-answer";
 import {createHomeConversation,homeAskPayload} from "../lib/hudhud-home-conversation";
 import {hudHudShoppingIntent} from "../lib/hudhud-shopping-intent";
@@ -255,6 +256,9 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
  const inPlace=useHudHudInPlaceReply({enabled:voiceOn,
   voice:()=>readerPlayer.current??=createHudHudAiVoicePlayer(),setText:setVisualConfirmation,setChar:setVisualConfirmationChar});
  const answerCurrent=(text:string)=>{
+  if(hudHudOrbMovementIntent(text)&&fusionPort.current?.(text)){
+   cancelVoiceAck();voiceYielding.current=false;voiceAckSent.current=false;setVoiceAckWord("");onVoiceQuestion?.("");return true;
+  }
   const spaceRequest=nasaQuestionFollowup(text);
   if(spaceRequest){inPlace.reply({request:spaceRequest});onVoiceQuestion?.("");return true}
   if(quranActive)return false;
@@ -268,7 +272,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
  useEffect(()=>registerHudHudInPlaceAnswer(answerCurrent));
  const dictation=useHudHudGuestVoiceCaption({
   spokenText:welcomeActive?greeting:voiceAckWord||visualConfirmation||(speaking?shopSpeech.current||line?.content:"")||"",
-  isConversation:words=>conversation.classify(words).settle,
+  isConversation:words=>!!hudHudOrbMovementIntent(words)||conversation.classify(words).settle,
   onInterim:words=>{
    if(composer?.active)return; // Keep interim transcript inside the editable lower card.
    inPlace.cancel(); // Already filtered against actual output by the existing recognizer.
@@ -417,6 +421,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
    if(spokenQuestion)dictation.stopListening();
    if(!activeVoice)dictation.timing.clear();
   }
+  if(hudHudOrbMovementIntent(spokenQuestion)&&answerCurrent(spokenQuestion))return;
   if(isHudHudUsageIntent(spokenQuestion)&&fusionPort.current?.(spokenQuestion))return;
   if(intent.reset){resetGuestPresentation();return}
   if(nasaCommand(spokenQuestion)&&fusionPort.current?.(spokenQuestion))return;
@@ -625,6 +630,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
      void play(lastLine.current,index,!preserveSound);
     }}
     visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar}
+    onOrbMovementReply={answer=>inPlace.reply({answer})}
     onDescribeMedia={summary=>{
      if(!voiceOn)return;
      stop();

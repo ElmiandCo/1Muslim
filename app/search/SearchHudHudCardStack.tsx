@@ -82,6 +82,8 @@ import HudHudContinuousQuranReader from "./HudHudContinuousQuranReader";
 import HudHudQuranAnalyticsSlideshow from "../components/HudHudQuranAnalyticsSlideshow";
 import {HudHudDirectionLayer,useHudHudDirectionPreview} from "./HudHudDirectionPreview";
 import HudHudNanoOrb from "../components/HudHudNanoOrb";
+import {requestHudHudFlightMovement} from "../components/hudhud-flight-binding";
+import {hudHudOrbMovementIntent,hudHudMovementAcknowledgment} from "../lib/hudhud-orb-movement";
 import HudHudProphetCalligraphy from "../components/HudHudProphetCalligraphy";
 import {hudHudProphetVisual} from "../lib/hudhud-prophet-visual";
 import {useHudHudAudioBands} from "../components/HudHudSpectralWaves";
@@ -217,6 +219,7 @@ type Props={
   onStopForReset?:()=>void;
   onColorSelected?:()=>void;
   onDescribeMedia?:(description:string)=>void;
+  onOrbMovementReply?:(message:string)=>void;
   /** Optional tap-through from an idle slide to an actual search. */
   onIdlePhotoQuery?:(query:string)=>void;
   /** Starts the existing speech recognizer from the user's tap gesture. */
@@ -264,7 +267,7 @@ function sceneIllustration(text:string){
  */
 export default function SearchHudHudCardStack({
  line=null,shopSubject="",onShopNarrate,onShopInteraction,errorMessage="",freeLimitReached=false,voicePending=false,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",visualConfirmation="",visualConfirmationChar=-1,liveSecondWait=false,heardText="",speechHistory=[],actionQuery="",rawSpeech="",playbackPaused=false,
- introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,stopWelcome,startWelcome,deferWelcome,settledVoice="",onOrbListen,onMicOff,readerVoice,readerSession="",onPause,acceptContinuation,onPlayFrom,onSelectSlide,onReset,onStopForReset,onColorSelected,onDescribeMedia,onIdlePhotoQuery,fusionPort,onCommandCenterTap,onMessengerSend,onMessengerMicrophone,onSpeakerToggle,speakerOn=true,quranAnalytics=false,quranAnalyticsUserId=null,quranAnalyticsExpanded=false,onQuranAnalyticsExpandedChange,inlineComposer
+ introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,stopWelcome,startWelcome,deferWelcome,settledVoice="",onOrbListen,onMicOff,readerVoice,readerSession="",onPause,acceptContinuation,onPlayFrom,onSelectSlide,onReset,onStopForReset,onColorSelected,onDescribeMedia,onOrbMovementReply,onIdlePhotoQuery,fusionPort,onCommandCenterTap,onMessengerSend,onMessengerMicrophone,onSpeakerToggle,speakerOn=true,quranAnalytics=false,quranAnalyticsUserId=null,quranAnalyticsExpanded=false,onQuranAnalyticsExpandedChange,inlineComposer
 }:Props){
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
  const audioBands=useHudHudAudioBands();
@@ -1251,6 +1254,9 @@ export default function SearchHudHudCardStack({
   reset:()=>{if(shopping)onReset?.();setPinned(null);setZoomedScene("");setCommandHeight(COMMAND_HEIGHT_DEFAULT);
    commandHeightManuallySet.current=false;onQuranAnalyticsExpandedChange?.(false)}
  });
+ const [conversationOrb,setConversationOrb]=useState(false);
+ const [movementNotice,setMovementNotice]=useState<{text:string;at:number}|null>(null);
+ useEffect(()=>{if(!movementNotice)return;const timer=window.setTimeout(()=>setMovementNotice(null),4200);return()=>window.clearTimeout(timer)},[movementNotice]);
  const chartStep=useRef<((step:number)=>void)|null>(null);
  const [zoomedScene,setZoomedScene]=useState("");
  const zoomKey=verseLookupKey||prophetVisual?.id||imageUrl||"";
@@ -1259,6 +1265,16 @@ export default function SearchHudHudCardStack({
  useLayoutEffect(()=>{
   if(!fusionPort)return;
   fusionPort.current=words=>{
+   const movement=hudHudOrbMovementIntent(words);
+   if(movement&&editorial&&requestHudHudFlightMovement(panes.root.current,movement)){
+    // A private chat never becomes a public photo or search request.
+    setConversationOrb(true);orb.releaseFlight();
+    const waiting=!dual||freeLimitReached||!!directionMode||!!requestedVerseKey||quranAnalytics||!!prophetVisual||shopping||nasa.open||cinema.open||orb.mode==="listening";
+    const reply=hudHudMovementAcknowledgment(movement,waiting);
+    setMovementNotice({text:reply,at:Date.now()});
+    if(!speaking&&!storyboard?.playing&&!preparing&&!voicePending&&!welcomeActive)onOrbMovementReply?.(reply);
+    return true;
+   }
    if(directionMode&&/^(?:(?:hud\s*hud)[, ]*)?(?:please )?(?:(?:close|hide|dismiss) (?:the )?(?:qibla|compass|direction guide)|continue (?:the )?presentation|resume (?:the )?presentation)[.!? ]*$/i.test(words.trim())){directionPreview.dismiss();return true}
    if(nasa.command(words))return true;
    if(adaptive(words))return true;
@@ -1954,7 +1970,7 @@ export default function SearchHudHudCardStack({
  );
 
  const techOrbVisible=editorial&&!directionMode&&!requestedVerseKey&&!prophetVisual&&!quranAnalytics&&
-  gamePhase==="off"&&(!privateConversation||!!heldColorCue)&&!quickPersonActive&&postStoryAdAt===null;
+  gamePhase==="off"&&(!privateConversation||!!heldColorCue||conversationOrb)&&!quickPersonActive&&postStoryAdAt===null;
  const showOrb=dual&&!entryPreview&&!shopping&&(techOrbVisible||cinema.open);
  const [retainOrb,setRetainOrb]=useState(showOrb);
  useLayoutEffect(()=>{
@@ -2368,6 +2384,7 @@ export default function SearchHudHudCardStack({
         hasSearchText={Boolean(question.trim()||heardText.trim())}
         />
       </div></div></>}
+ {movementNotice&&<div className="hhOrbMovementNotice" role="status" key={movementNotice.at}>{movementNotice.text}</div>}
  {idleDeck&&ambientPhase!=="handoff"&&<div className="hhAmbientVeil" aria-hidden="true"><span>1Muslim<span>.Live</span></span></div>}
  {dual&&!cinema.open&&!listening&&!liveTranscript.trim()&&!suspended&&!freeLimitReached&&!pinned&&
   (completed||idleDeck&&!welcomeActive)&&
