@@ -6,7 +6,7 @@ import {createClient} from "../../utils/supabase/client";
 import UnifiedPostMedia from "../components/UnifiedPostMedia";
 import PostAuthorFollow from "../components/PostAuthorFollow";
 import HudHudImageStudio,{type HudHudCreatedImage} from "../components/HudHudImageStudio";
-import {PULSE_TOPICS,pulseBody,pulseGradient,pulseTags,pulseTitle,pulsePostTags,pulsePostTitle,pulsePostText,pulseToggleExpanded,pulseImageTeaser,pulseDisplayCopy,uniquePulsePosts,pulseAuthorProfileHref,rankPulse,validPulseTopic,type PulsePost} from "../lib/pulse";
+import {PULSE_TOPICS,pulseBody,pulseGradient,pulseTags,pulseTitle,pulsePostTags,pulsePostTitle,pulseToggleExpanded,pulseImageTeaser,pulseDisplayCopy,uniquePulsePosts,pulseAuthorProfileHref,rankPulse,validPulseTopic,type PulsePost} from "../lib/pulse";
 import PulseTopicArtwork from "./PulseTopicArtwork";
 import PulseViewCounter from "./PulseViewCounter";
 import PulseDictation from "./PulseDictation";
@@ -88,8 +88,9 @@ export default function PulseExperience({embedded=false,onClose}:{embedded?:bool
   try{const p=new URLSearchParams({pulse:"1",limit:"24",offset:String(page)});if(submitted)p.set("q",submitted);if(author)p.set("author",author);if(authorId)p.set("authorId",authorId);if(topic)p.set("topic",topic);if(mode==="following")p.set("feed","following");
    const response=await fetch("/api/community-posts?"+p,{cache:"no-store"}),j=await response.json();if(!response.ok)throw Error(j.error||"Could not load PuLsE");if(version!==queryVersion.current)return;
    const rows:PulsePost[]=uniquePulsePosts(Array.isArray(j.posts)?j.posts:[]);setAuthorMatches(Array.isArray(j.author_matches)?j.author_matches:[]);
-   setPosts(old=>page===0?(!refresh||loadedOffset.current===0?rows:uniquePulsePosts([...rows,...old.filter(p=>!rows.some(row=>row.id===p.id))])):uniquePulsePosts([...old,...rows]));
-   if(!refresh||loadedOffset.current===0){loadedOffset.current=page;setMore(Boolean(j.has_more));setOffset(page)}setViewer(j.viewer_id||null);
+   const preserveLoadedPages=refresh&&loadedOffset.current>0;
+   setPosts(old=>page===0?(!preserveLoadedPages?rows:uniquePulsePosts([...rows,...old.filter(p=>!rows.some(row=>row.id===p.id))])):uniquePulsePosts([...old,...rows]));
+   if(!preserveLoadedPages){loadedOffset.current=page;setMore(Boolean(j.has_more));setOffset(page)}setViewer(j.viewer_id||null);
   }catch(e){if(version===queryVersion.current)setError(e instanceof Error?e.message:"Could not load PuLsE")}finally{if(version===queryVersion.current)setLoading(false)}
  }
  useEffect(()=>{if(embedded)return;setPosts([]);loadedOffset.current=0;setOffset(0);setMore(false);void load();const refresh=()=>{if(document.visibilityState==="visible")void load(0,true)};const timer=setInterval(refresh,60000);window.addEventListener("1muslim:community-post-published",refresh);return()=>{++queryVersion.current;clearInterval(timer);window.removeEventListener("1muslim:community-post-published",refresh)}},[submitted,author,authorId,topic,mode,embedded]);
