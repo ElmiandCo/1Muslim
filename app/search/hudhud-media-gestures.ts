@@ -213,7 +213,7 @@ export function mountMediaGestures({host,surface,onTransfer,onActivity,onTap}:Op
    drop(p,cancel);
   }
   if(mode==="pinch"||mode==="pan")settle();
-  if(mode!=="waiting"&&mode!=="idle")suppressClickUntil=performance.now()+450;
+  if(mode!=="waiting"&&mode!=="idle"){suppressClickUntil=performance.now()+450;host.dataset.suppressPaneTap=String(suppressClickUntil)}
   pinch=null;mode="idle";mouseId=null;
  }
  function touch(event:TouchEvent){
@@ -287,10 +287,13 @@ export function mountMediaGestures({host,surface,onTransfer,onActivity,onTap}:Op
  for(const name of ["dragstart","contextmenu"] as const)surface.addEventListener(name,e=>{
   if(mode!=="idle"&&mediaTarget(e.target,e.clientY))e.preventDefault();
  },capture);
+ host.addEventListener("hudhud:split-pinch-start",()=>{cancelHold();finishAnimation();pinch=null;mode="idle";mouseId=null;suppressClickUntil=performance.now()+500},{signal:controller.signal});
+ surface.addEventListener("hudhud:pane-single-tap",()=>{if(performance.now()>=suppressClickUntil)onTap()},{signal:controller.signal});
  window.addEventListener("blur",()=>end(last,true),{signal:controller.signal});
  return {
   reset(){end(last,true);zoom=1;angle=0;offset=origin;settle()},
   rotate(target=angle+90){end(last,true);angle=target;offset=origin;settle()},
+  turnBy(delta:number){end(last,true);angle+=delta;offset=origin;settle()},
   dispose(){
    if(surface.classList.contains("shcRestoredCommandDock")){
     host.style.removeProperty("--hh-speech-angle");

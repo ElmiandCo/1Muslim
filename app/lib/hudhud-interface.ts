@@ -1,12 +1,14 @@
+import {isHudHudUsageIntent} from "./hudhud-usage-rewards.mjs";
 export type InterfaceAction =
  | {kind:"theme";night:boolean}
  | {kind:"chat";mode:"full"|"half"|"hidden"}
  | {kind:"rotate";angle:number;both:boolean}
  | {kind:"focus";expanded:boolean}
- | {kind:"reset"|"undo"|"discover"|"recap"|"present"};
+ | {kind:"reset"|"undo"|"discover"|"recap"|"present"|"usage"};
 
 // Anchored commands only. A sentence about a command must never execute it.
 export function interfaceAction(raw:string):InterfaceAction|null{
+ if(isHudHudUsageIntent(raw))return {kind:"usage"};
  const text=raw.trim().toLowerCase().replace(/[.!?]+$/,"").replace(/[,\s]+/g," ")
   .replace(/^(?:hey )?(?:hud ?hud )?(?:please )?(?:(?:can|could|would|will) you )?(?:please )?/,"")
   .replace(/ (?:for me|please|now)$/,"").trim();

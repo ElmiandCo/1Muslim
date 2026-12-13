@@ -17,7 +17,8 @@ function load(path){
    "./hudhud-official-screen-visual.mjs":"app/lib/hudhud-official-screen-visual.mjs"
   },
   "app/lib/hudhud-official-screen-visual.mjs":{},
-  "app/lib/hudhud-visual-places.ts":{},
+  "app/lib/hudhud-entry-launch.ts":{},
+  "app/lib/hudhud-visual-places.ts":{"./hudhud-entry-launch":"app/lib/hudhud-entry-launch.ts"},
   "app/lib/hudhud-scene-topics.ts":{},
   "app/lib/hudhud-media-copy.ts":{},
   "app/lib/hudhud-screen-media.ts":{},

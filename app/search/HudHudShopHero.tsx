@@ -64,11 +64,11 @@ const reducedMotion=()=>window.matchMedia("(prefers-reduced-motion: reduce)").ma
 const compactPrice=(price:string|null)=>price?.replace(/^USD\s+/,"$")||"See store price";
 type PriorPhoto={src:string;title:string};
 
-export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate,onInteraction,userInputActive=false}:{
- subject:string;onClose:()=>void;speakerOn?:boolean;onNarrate?:HudHudShopVoice;onInteraction?:()=>void;userInputActive?:boolean;
+export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate,onInteraction,userInputActive=false,initialProductUrl,backToShop=false}:{
+ subject:string;onClose:()=>void;speakerOn?:boolean;onNarrate?:HudHudShopVoice;onInteraction?:()=>void;userInputActive?:boolean;initialProductUrl?:string;backToShop?:boolean;
 }){
  const {products,status}=useHudHudShopResults("shop for "+subject,true);
- const [selected,setSelected]=useState("");
+ const [selected,setSelected]=useState(initialProductUrl||"");
  const [showSimilar,setShowSimilar]=useState(true);
  const [opened,setOpened]=useState(false);
  const [closing,setClosing]=useState(false);
@@ -152,7 +152,7 @@ export default function HudHudShopHero({subject,onClose,speakerOn=true,onNarrate
    if(event.key!=="Escape")return;
    event.stopPropagation();if(expanded){onInteraction?.();setExpanded(false)}else close();
   }}>
-  <button className="shcShopClose" type="button" onClick={close} aria-label="Close shopping"><Icon kind="close"/></button>
+  <button className="shcShopClose" type="button" onClick={close} aria-label={backToShop?"Back to Shop":"Close shopping"}><Icon kind="close"/></button>
   <div className="shcShopScroll" ref={scroll}>
    {!product?status==="loading"?<div className="shcShopLoading" role="status" aria-label="Checking store listings">
     <div className="shcShopSkeletonHero" aria-hidden="true"><i/><div><i/><i/><i/></div></div>

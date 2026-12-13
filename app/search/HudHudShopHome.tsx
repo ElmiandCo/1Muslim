@@ -1,0 +1,46 @@
+"use client";
+import {useState} from "react";
+import {SHOP_HOME_CATEGORIES,SHOP_HOME_FEATURED,type ShopHomeCategory} from "../lib/hudhud-shop-home";
+import {hudHudShoppingIntent,type HudHudShopProduct} from "../lib/hudhud-shopping-intent";
+import type {HudHudShopVoice} from "../lib/hudhud-shop-presentation";
+import {DecodedPublicPhoto} from "../components/DecodedPublicPhoto";
+import {useHudHudShopResults} from "./useHudHudShopResults";
+import HudHudShopHero from "./HudHudShopHero";
+import "./hudhud-shopping-home.css";
+
+type Selection={subject:string;productUrl?:string};
+const price=(value:string|null)=>value?.replace(/^USD\s+/,"$")||"See store price";
+function FeaturedLane({category,onChoose}:{category:ShopHomeCategory;onChoose:(category:ShopHomeCategory,product?:HudHudShopProduct)=>void}){
+ const {products,status}=useHudHudShopResults("shop for "+category.query,true);
+ return <section className="hhShopFeaturedLane" aria-label={category.label}>
+  <header><strong>{category.label}</strong><button type="button" onClick={()=>onChoose(category)}>View all ↗</button></header>
+  {status==="loading"?<p role="status">Checking stores…</p>:!products.length?<p>{status==="error"?"Store search temporarily unavailable":"No verified listings right now"}</p>:
+   <div className="hhShopFeaturedCards">{products.slice(0,3).map(product=><button key={product.productUrl} type="button" className="hhShopFeaturedProduct" onClick={()=>onChoose(category,product)}>
+    <span className="hhShopFeaturedImage">{product.imageUrl?<DecodedPublicPhoto src={product.imageUrl} alt={product.title} loading="lazy"/>:<small>Photo unavailable</small>}</span>
+    <strong>{product.title}</strong><b>{price(product.price)}</b><small>{product.merchant}</small>
+   </button>)}</div>}
+ </section>;
+}
+export default function HudHudShopHome({onClose,speakerOn,onNarrate,onInteraction,userInputActive}:{onClose:()=>void;speakerOn:boolean;onNarrate?:HudHudShopVoice;onInteraction?:()=>void;userInputActive:boolean}){
+ const [selection,setSelection]=useState<Selection|null>(null);
+ const [filter,setFilter]=useState("All");
+ const select=(category:ShopHomeCategory,product?:HudHudShopProduct)=>{
+  const subject=hudHudShoppingIntent("shop for "+category.query);
+  if(!subject)return;
+  onInteraction?.();setSelection({subject,productUrl:product?.productUrl});
+ };
+ if(selection)return <HudHudShopHero key={selection.subject+":"+selection.productUrl} subject={selection.subject} initialProductUrl={selection.productUrl} onClose={()=>setSelection(null)} backToShop
+  speakerOn={speakerOn} onNarrate={onNarrate} onInteraction={onInteraction} userInputActive={userInputActive}/>;
+ const categories=SHOP_HOME_CATEGORIES.filter(category=>filter==="All"||category.group===filter);
+ return <section className="shcShopHero hhShopHome" data-open="true" aria-label="1Muslim Shop homepage" onPointerDown={event=>event.stopPropagation()} onClick={event=>event.stopPropagation()}
+  onKeyDown={event=>{if(event.key==="Escape"){event.stopPropagation();onClose()}}}>
+  <button type="button" className="shcShopClose" onClick={onClose} aria-label="Close shop homepage">×</button>
+  <div className="shcShopScroll">
+   <header className="hhShopHomeHeader"><small>1MUSLIM · MARKETPLACE</small><h2>Discover your next favorite.</h2><p>Worship essentials, modest style, books and thoughtful gifts.</p></header>
+   <nav className="hhShopHomeFilters" aria-label="Product departments">{["All","Worship","Style","Learning","Home"].map(group=><button type="button" key={group} aria-pressed={filter===group} onClick={()=>setFilter(group)}>{group}</button>)}</nav>
+   <div className="hhShopCategoryGrid" data-filter={filter} aria-label="Browse all supported product categories">{categories.map(category=><button key={category.query} type="button" onClick={()=>select(category)}><span>{category.label}</span><span aria-hidden="true">↗</span></button>)}</div>
+   {filter==="All"&&<><h3 className="hhShopHomeHeading">Featured finds</h3>{SHOP_HOME_FEATURED.map(category=><FeaturedLane key={category.query} category={category} onChoose={select}/>)}</>}
+   <p className="hhShopHomeFootnote">Verified store listings when available. Colors, sizes, prices and availability vary by retailer.</p>
+  </div>
+ </section>;
+}

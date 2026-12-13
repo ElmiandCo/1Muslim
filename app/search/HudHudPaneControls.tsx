@@ -3,6 +3,8 @@ import {useCallback,useEffect,useLayoutEffect,useRef,useState,type RefObject} fr
 import {useHomeEntryReady} from "./HomeIntroBoundary";
 import {watchHomeViewport} from "./hudhud-home-viewport";
 import {mountPaneCamera,type Pane} from "./hudhud-pane-camera";
+import {useHudHudControlDock} from "./useHudHudControlDock";
+import "./hudhud-control-dock.css";
 
 export function useHomePanes(enabled:boolean,exhausted:boolean,scene:string){
  const entryReady=useHomeEntryReady();
@@ -14,7 +16,7 @@ export function useHomePanes(enabled:boolean,exhausted:boolean,scene:string){
  const lowerTap=useRef<(()=>void)|null>(null);
  const reveal=useCallback((pane:Pane)=>{
   setVisible(pane);clearTimeout(timer.current);
-  timer.current=window.setTimeout(()=>setVisible(null),root.current?.dataset.mediaPane?2000:4200);
+  timer.current=window.setTimeout(()=>setVisible(null),root.current?.dataset.mediaPane?3000:5200);
  },[]);
  useLayoutEffect(()=>{
   if(!enabled||!root.current)return;
@@ -47,6 +49,8 @@ export default function HudHudPaneControls({compact,host,visible,reveal,listenin
  const meter=useRef<HTMLMeterElement>(null);
  const [testing,setTesting]=useState(false),[error,setError]=useState("");
  const cleanup=useRef<()=>void>(()=>{});
+ const micDock=useHudHudControlDock("mic","top",()=>reveal("bottom"));
+ const presentationDock=useHudHudControlDock("presentation","top",()=>reveal("top"));
  useEffect(()=>{
   const stop=()=>{if(document.hidden)cleanup.current()};
   document.addEventListener("visibilitychange",stop);
@@ -87,8 +91,10 @@ export default function HudHudPaneControls({compact,host,visible,reveal,listenin
   if(el.dataset.full)delete el.dataset.full;
   else el.dataset.full="true";
  }
- return <><div className="hhTransport hhMicTools" role="group" aria-label="Microphone controls"
-  data-visible={visible==="bottom"||testing} onPointerDown={()=>reveal("bottom")}>
+ return <><div ref={micDock.bar} className="hhTransport hhMicTools" role="group" aria-label="Microphone controls"
+  data-dock={micDock.edge} data-dock-dragging={micDock.dragging} style={micDock.style}
+  data-visible={visible==="bottom"||testing||micDock.holding} onPointerDown={()=>reveal("bottom")}>
+  <button type="button" className="hhDockGrip" aria-label="Move microphone controls; use arrow keys to choose an edge" {...micDock.handle}>⠿</button>
   <button type="button" onClick={()=>{cleanup.current();mic()}} aria-pressed={listening} aria-label={listening?"Turn off microphone":"Enable microphone"} data-live={listening}>
    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg>
    <small>{listening?"On":"Off"}</small>
@@ -96,8 +102,10 @@ export default function HudHudPaneControls({compact,host,visible,reveal,listenin
   <button type="button" onClick={test} disabled={listening} title={listening?"Turn off listening to test the microphone":undefined} aria-label={testing?"Stop microphone test":"Test microphone"}>{testing?"Stop":"Test"}</button>
   {testing?<meter aria-label="Live microphone level" ref={meter} min={0} max={1}/>:error?<small role="status">{error}</small>:null}
  </div>
- <div className="hhTransport hhPresentationTools" role="group" aria-label="Presentation controls"
-  data-visible={visible==="top"} onPointerDown={()=>reveal("top")}>
+ <div ref={presentationDock.bar} className="hhTransport hhPresentationTools" role="group" aria-label="Presentation controls"
+  data-dock={presentationDock.edge} data-dock-dragging={presentationDock.dragging} style={presentationDock.style}
+  data-visible={visible==="top"||presentationDock.holding} onPointerDown={()=>reveal("top")}>
+  <button type="button" className="hhDockGrip" aria-label="Move presentation controls; use arrow keys to choose an edge" {...presentationDock.handle}>⠿</button>
   {!compact&&<>
   <button type="button" aria-label="Previous scene" disabled={!previous} onClick={previous}>❮</button>
   <button type="button" aria-label={playing?"Pause":"Play"} disabled={!play} onClick={play}>
