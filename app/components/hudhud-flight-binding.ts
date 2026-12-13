@@ -1,6 +1,6 @@
 import {avatarDock} from "./hudhud-avatar-dock";
 import {HudHudFlight,type Box,type Point,type Space} from "../lib/hudhud-flight";
-import {emptyMediaCenter,advanceEmptyMediaFlight,type EmptyMediaFlightLeg} from "../lib/hudhud-empty-media-policy.mjs";
+import {emptyMediaCenter,advanceEmptyMediaFlight,emptyMediaExitTarget,type EmptyMediaFlightLeg} from "../lib/hudhud-empty-media-policy.mjs";
 
 const key="1muslim:hudhud:placement:1";
 function placement():Point|null{
@@ -28,6 +28,8 @@ export function bindHudHudFlight(layer:HTMLElement){
  let dockMix=0;
  let dirty=true,nextRead=0,pointer:number|null=null;
  let centerLeg:EmptyMediaFlightLeg|null=null;
+ let centeredPane:HTMLElement|null=null;
+ let exit: {pane:HTMLElement;image:HTMLImageElement;leg:EmptyMediaFlightLeg|null}|null=null;
  let fallbackBlocked:Box[]=[];
  let fallbackVisible:Box={left:0,right:0,top:0,bottom:0};
  // The stage must publish the resolved current scoped mode on exactly one
@@ -157,17 +159,18 @@ export function bindHudHudFlight(layer:HTMLElement){
    const resting=root.dataset.sleeping==="true"&&!active&&!space.reduce;
    const pane=emptyPane();
    const movement=root.dataset.orbMovement;
-   const canCenter=Boolean(pane&&!handle.disabled&&!handle.hasAttribute("inert")&&
+   const canAutoFlight=Boolean(!handle.disabled&&!handle.hasAttribute("inert")&&
     !flight.anchor&&!flight.held&&!flight.coast&&pointer===null&&
     (!movement||movement==="roam")&&!dock&&!dockMix&&!space.intro&&!space.depart&&
     !root.dataset.avatarDock&&!root.dataset.cinema&&!root.dataset.nasa&&!root.dataset.full&&
     root.dataset.chartFull!=="true"&&root.dataset.idleDeck!=="true"&&
     (!root.dataset.prices||root.dataset.prices==="hidden")&&
     (!root.dataset.orbMode||root.dataset.orbMode==="free"));
-   const center=canCenter?emptyMediaCenter({mode:"center",media:pane===upper?space.upper:space.lower,
+   const center=pane&&canAutoFlight?emptyMediaCenter({mode:"center",media:pane===upper?space.upper:space.lower,
     visible:fallbackVisible,radius:Math.max(40,flight.radius+3),elapsedMs:now,
     reducedMotion:space.reduce,placementAllowed:true,blocked:fallbackBlocked}):null;
    if(center){
+    exit=null;centeredPane=pane;
     // Keep the physics position and its accessible hit target together;
     // zero-duration normal step preserves resize bookkeeping without roaming.
     flight.step(0,space,root.dataset.orbMode);
@@ -177,9 +180,36 @@ export function bindHudHudFlight(layer:HTMLElement){
      root.dataset.hudhudEmptyMediaFlight=centerLeg.ms===700?"centered":"approaching";
     }
    }else{
+    // The stage alone settles the exact mounted decode. A cleared fallback
+    // signal is not media readiness: only the current ready DOM image in
+    // the former pane may trigger this optional departure. No reveal delay.
+    if(centerLeg&&!pane&&canAutoFlight&&centeredPane){
+     const image=centeredPane.querySelector<HTMLImageElement>('img.shcPresentCurrent[data-ready="true"]');
+     if(image?.isConnected&&image.complete&&image.naturalWidth>0&&image.naturalHeight>0)
+      exit={pane:centeredPane,image,leg:null};
+    }
     if(centerLeg){centerLeg=null;flight.invalidate()}
-    delete root.dataset.hudhudEmptyMediaFlight;
-    flight.step(elapsed/1000*(resting?.12:1),space,root.dataset.orbMode);
+    centeredPane=null;
+    if(exit&&(!canAutoFlight||pane||!exit.image.isConnected||!exit.pane.contains(exit.image)||
+       exit.image.dataset.ready!=="true"||!exit.image.complete||exit.image.naturalWidth<=0||exit.image.naturalHeight<=0))exit=null;
+    const target=exit?emptyMediaExitTarget({position:flight.p,media:exit.pane===upper?space.upper:space.lower,
+      other:exit.pane===upper?space.lower:space.upper,visible:fallbackVisible,
+      radius:Math.max(25,flight.radius+7),blocked:fallbackBlocked}):null;
+    if(exit&&target){
+     // Use the original flight position/hit target and the same bounded
+     // approach. User grabs, new subjects, docks and special views win.
+     flight.step(0,space,root.dataset.orbMode);
+     exit.leg=advanceEmptyMediaFlight(exit.leg,flight.p,target,elapsed,space.reduce);
+     if(exit.leg){
+      flight.p=exit.leg.position;flight.v={x:0,y:0};flight.opacity=1;
+      root.dataset.hudhudEmptyMediaFlight="exiting";
+      if(exit.leg.ms===700){exit=null;flight.invalidate()}
+     }
+    }else{
+     exit=null;
+     delete root.dataset.hudhudEmptyMediaFlight;
+     flight.step(elapsed/1000*(resting?.12:1),space,root.dataset.orbMode);
+    }
    }
    if(!finished&&flight.introComplete)root.dispatchEvent(new Event("hudhud:clear-intro"));
    const dt=space.reduce?1:elapsed/800;

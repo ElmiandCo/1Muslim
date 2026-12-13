@@ -79,3 +79,27 @@ export function homePhotoAttemptMatches(active,captured,line,frameKey,src){
  return Boolean(active&&captured&&active===captured&&captured.line===line&&
   captured.frameKey===frameKey&&captured.src===src&&typeof src==="string"&&src.length>0);
 }
+
+/** Pick the nearest safe resting point outside the photo's protected center.
+ * A cramped or obstructed pane can use the other existing pane. Never invent
+ * a destination outside visible bounds, or displace the user's placement. */
+export function emptyMediaExitTarget({position,media,other,visible,radius,blocked=[]}){
+ const valid=b=>Boolean(b&&[b.left,b.right,b.top,b.bottom].every(Number.isFinite)&&b.left<b.right&&b.top<b.bottom);
+ if(!position||![position.x,position.y,radius].every(Number.isFinite)||radius<=0||!valid(media)||!valid(visible))return null;
+ const dx=(media.right-media.left)*.19,dy=(media.bottom-media.top)*.18;
+ const protectedCenter={left:media.left+dx,right:media.right-dx,top:media.top+dy,bottom:media.bottom-dy};
+ const obstacles=[protectedCenter,...blocked.filter(valid)];
+ let best=null,bestDistance=Infinity;
+ for(const pane of [media,other]){
+  if(!valid(pane))continue;
+  const left=Math.max(pane.left,visible.left)+radius,right=Math.min(pane.right,visible.right)-radius;
+  const top=Math.max(pane.top,visible.top)+radius,bottom=Math.min(pane.bottom,visible.bottom)-radius;
+  if(left>right||top>bottom)continue;
+  for(const x of [left,(left+right)/2,right])for(const y of [top,(top+bottom)/2,bottom]){
+   if(obstacles.some(o=>Math.hypot(Math.max(o.left-x,x-o.right,0),Math.max(o.top-y,y-o.bottom,0))<radius))continue;
+   const distance=Math.hypot(x-position.x,y-position.y);
+   if(distance<bestDistance){best={x,y};bestDistance=distance}
+  }
+ }
+ return best;
+}

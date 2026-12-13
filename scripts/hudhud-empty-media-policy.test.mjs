@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {resolveEmptyMedia,emptyMediaCenter,advanceEmptyMediaFlight,publishEmptyMediaStageSignal,singleHeroEmptyMode,homePhotoAttemptMatches} from "../app/lib/hudhud-empty-media-policy.mjs";
+import {resolveEmptyMedia,emptyMediaCenter,advanceEmptyMediaFlight,publishEmptyMediaStageSignal,singleHeroEmptyMode,homePhotoAttemptMatches,emptyMediaExitTarget} from "../app/lib/hudhud-empty-media-policy.mjs";
 import {readFileSync} from "node:fs";
 const s={"turn":"t2","subject":"cats","scene":"s2"},old={"turn":"t1","subject":"cats","scene":"s1"},dogs={"turn":"t1","subject":"dogs","scene":"s1"},ready={"scope":{"turn":"t2","subject":"cats","scene":"s2"},"verified":true,"decoded":true,"readyToPaint":true},held={"scope":{"turn":"t1","subject":"cats","scene":"s1"},"verified":true,"decoded":true,"painted":true,"validatedFor":{"turn":"t2","subject":"cats","scene":"s2"}},base={"scope":{"turn":"t2","subject":"cats","scene":"s2"},"eligible":true},media={"left":0,"right":390,"top":0,"bottom":320},visible={"left":0,"right":390,"top":0,"bottom":700},geo={"mode":"center","media":{"left":0,"right":390,"top":0,"bottom":320},"visible":{"left":0,"right":390,"top":0,"bottom":700},"radius":34,"placementAllowed":true};
 test("inactive specialized view",()=>assert.equal((()=>resolveEmptyMedia({...base,eligible:false})==="inactive")(),true));
@@ -143,4 +143,27 @@ test("shared stage checks attempt before and after real decode and scopes timeou
  assert.match(source,/onLoad=\{event=>\{void settleMountedHomePhoto\(event.currentTarget,imageUrl,homePhotoAttempt.current\)\}\}/);
  assert.match(source,/if\(imageUrl&&img\?\.complete&&img\.naturalWidth>0&&img\.naturalHeight>0\)\s*void settleMountedHomePhoto\(img,imageUrl,homePhotoAttempt.current\);/);
  assert.match(source,/setTimeout\(\(\)=>failHomePhoto\(imageUrl,attempt\)/);
+});
+
+test("decoded-photo exit selects a safe edge, not the photo center",()=>{
+ const p=emptyMediaExitTarget({position:{x:195,y:160},media,visible,radius:28});
+ assert.ok(p);assert.ok(Math.hypot(Math.max(74.1-p.x,p.x-315.9,0),Math.max(57.6-p.y,p.y-262.4,0))>=28);
+});
+test("cramped photo pane exits to the other visible pane and honors blocked controls",()=>{
+ const small={left:0,right:390,top:0,bottom:120},other={left:0,right:390,top:130,bottom:350};
+ const p=emptyMediaExitTarget({position:{x:195,y:60},media:small,other,visible,radius:36,blocked:[{left:0,right:120,top:130,bottom:350}]});
+ assert.ok(p);assert.ok(p.y>=166);assert.ok(p.x>=156);
+});
+test("unsafe or clipped exit does not create a target",()=>{
+ assert.equal(emptyMediaExitTarget({position:{x:195,y:160},media,visible:{...visible,top:290,bottom:310},radius:28}),null);
+ assert.equal(emptyMediaExitTarget({position:{x:195,y:160},media,visible,radius:28,blocked:[media]}),null);
+});
+test("mounted exit uses only the current ready image and yields to placement or new fallback",()=>{
+ const source=readFileSync(new URL("../app/components/hudhud-flight-binding.ts",import.meta.url),"utf8");
+ assert.match(source,/centerLeg&&!pane&&canAutoFlight&&centeredPane/);
+ assert.match(source,/img\.shcPresentCurrent\[data-ready="true"\]/);
+ assert.match(source,/image\.complete&&image\.naturalWidth>0&&image\.naturalHeight>0/);
+ assert.match(source,/exit&&\(!canAutoFlight\|\|pane\|\|!exit\.image\.isConnected/);
+ assert.match(source,/exit\.image\.dataset\.ready!=="true"/);
+ assert.match(source,/exit\.leg=advanceEmptyMediaFlight\(exit\.leg,flight\.p,target,elapsed,space\.reduce\)/);
 });

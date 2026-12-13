@@ -15,3 +15,5 @@ export function singleHeroEmptyMode(input:{eligible:boolean;verifiedDecoded:bool
 
 export type HomePhotoAttempt<T>={line:T;frameKey:string;src:string};
 export function homePhotoAttemptMatches<T>(active:HomePhotoAttempt<T>|null,captured:HomePhotoAttempt<T>|null,line:T,frameKey:string,src:string):boolean;
+
+export function emptyMediaExitTarget(input:{position:EmptyMediaFlightPoint;media:HomeMediaBox;other?:HomeMediaBox;visible:HomeMediaBox;radius:number;blocked?:HomeMediaBox[]}):EmptyMediaFlightPoint|null;
