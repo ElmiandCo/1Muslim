@@ -33,6 +33,7 @@ import {imageQueryFromHudHud} from "../lib/hudhud-presentation";
 import {useHomeEntryReady,useHomeEntryMic} from "./HomeIntroBoundary";
 import {HOME_ENTRY_WELCOME,listenForHomeEntryNarration,listenForHomeEntryAudio,publishHomeEntryProgress} from "./hudhud-entry";
 import {useHudHudInPlaceReply} from "./useHudHudInPlaceReply";
+import {hudHudOrbMovementIntent} from "../lib/hudhud-orb-movement";
 import {pausedSlideFollowup,answerInPlace,interruptSelectedShopNarration} from "../lib/hudhud-in-place-answer";
 import {hudHudAnswerVisibleScene,waitForHomePhoto} from "../lib/hudhud-live-screen-context";
 import {hudHudBriefChoice,hudHudVoiceConfirmRequest,hudHudPhotoFollowup} from "../lib/hudhud-voice-confirmation";
@@ -761,6 +762,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  const inPlace=useHudHudInPlaceReply({enabled:voiceOn&&!soundIntroGate.current,
   voice:()=>readerPlayer.current??=createHudHudAiVoicePlayer(),setText:setVisualConfirmation,setChar:setVisualConfirmationChar});
  const answerCurrent=(text:string)=>{
+  if(hudHudOrbMovementIntent(text)&&fusionPort.current?.(text)){setSearch("");setManualDraft("");setLiveTranscript("");return true}
   const spaceRequest=nasaQuestionFollowup(text);
   if(spaceRequest){inPlace.reply({request:spaceRequest});setSearch("");setManualDraft("");setLiveTranscript("");return true}
   if(quranReaderOpen)return false;
@@ -1230,9 +1232,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    (elapsed,duration)=>setVisualConfirmationChar(approximateStoryWordChar(prompt,elapsed,duration)));
  };
  liveVoiceSubmit.current=(words,mode,topic)=>{
+  if(hudHudOrbMovementIntent(words)&&answerCurrent(words))return;
   if(conversation.acceptVoice(words))runQuestion(words,mode,topic);
  };
- const conversationTurn=(words:string)=>!pendingSearchReview.current&&!pendingVisualConfirmation.current&&
+ const conversationTurn=(words:string)=>!!hudHudOrbMovementIntent(words)||!pendingSearchReview.current&&!pendingVisualConfirmation.current&&
   conversation.classify(words).settle;
  const liveVoiceTopic=useRef("");
  liveVoiceTopic.current=presentationQuestion||request?.query||"";
@@ -1720,7 +1723,8 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     setManualDraft(old=>[old.trim(),words.trim()].filter(Boolean).join(" ").slice(0,900));
     setLiveTranscript("");return;
    }
-   if((nasaCommand(words)||interfaceAction(words)||paneRequest(words)||paneCommand(words)||hudHudLiveColorCue(words))&&fusionPort.current?.(words)){speechTranscribing.current=false;setLiveTranscript("");setSearch("");return}
+   if(hudHudOrbMovementIntent(words)&&answerCurrent(words)){speechTranscribing.current=false;return}
+    if((nasaCommand(words)||interfaceAction(words)||paneRequest(words)||paneCommand(words)||hudHudLiveColorCue(words))&&fusionPort.current?.(words)){speechTranscribing.current=false;setLiveTranscript("");setSearch("");return}
    // Complete the audio handoff AFTER the recognizer captures the full turn.
    if(voiceYieldingRef.current)stopAudio();
    const utterance=hudHudStripWaitFromRequest(words);
@@ -1951,7 +1955,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      actionQuery={request?.mode==="chat"?"":request?.query} rawSpeech={liveTranscript?rawTranscript.current:""}
      question={request?.mode==="chat"?"":thinking&&cardReply?presentationQuestion:request?.query||""}
      speechHistory={conversation.review} shopSubject={shopSubject} onShopNarrate={narrateShop} onShopInteraction={inPlace.cancel} readerSession={"member-"+(request?.token??0)} readerVoice={()=>readerPlayer.current??=createHudHudAiVoicePlayer()}
-     visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar} onOrbListen={()=>{
+     visualConfirmation={visualConfirmation} visualConfirmationChar={visualConfirmationChar} onOrbMovementReply={answer=>inPlace.reply({answer})} onOrbListen={()=>{
        if(bargeInActive||listening||recognition.current||micPermission==="denied")return;
        micEnabledByTap.current=true;setPaused(false);setVoiceError("");startRecognition(true);
       }} onPause={toggleHomeStory} playbackPaused={storyPaused} onStopForReset={()=>{stopAudio()}} onDescribeMedia={description=>say(description)}

@@ -52,6 +52,7 @@ export function avatarDock(root:HTMLElement,handle:HTMLButtonElement){
     root.style.getPropertyValue("--hh-amplitude")||"0":"0";
    if(target.style.getPropertyValue("--dock-level")!==value)target.style.setProperty("--dock-level",value);
   },
+  returnToFlight(){release();avoided=null},
   dispose:()=>release()
  };
 }
