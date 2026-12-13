@@ -158,8 +158,17 @@ export async function verifyTopPhotos(ranked:Photo[],target:string,moderation:Pr
   // Community relevance comes from the published caption. Mandatory family
   // moderation above still runs on every image; local decode also remains.
   hudHudCommunityPhotoSubject(target)?Promise.resolve([] as boolean[]):evaluatePhotos(target,batch.map(p=>p.imageUrl)).catch(()=>[] as boolean[])]);
- decisions.forEach((ok,index)=>{
+ // A complete semantic review applies to the exact submitted candidates.
+ // Do not promote unchecked tail results after the verifier rejects a photo.
+ // An unavailable verifier is distinct from an explicit negative verdict:
+ // preserve the existing moderated/source-ranked outage path, but don't
+ // claim that it received a semantic review.
+ const reviewedBatch=batch.length>0&&decisions.length===batch.length&&
+  decisions.every(ok=>typeof ok==="boolean");
+ const verified=new Set<Photo>();
+ if(reviewedBatch)decisions.forEach((ok,index)=>{
   const p=batch[index];
+  if(ok)verified.add(p);
   scores.set(p,ok?score(p)+5:-1);
  });
  const c=constraints(target);
@@ -177,8 +186,11 @@ export async function verifyTopPhotos(ranked:Photo[],target:string,moderation:Pr
   if(checkColor)scores.set(p,score(p)+1);
  }
  // A positive signal never admits an unmoderated candidate.
- const results=safe.filter(p=>!visionBlocked(p)&&score(p)>=0).sort((a,b)=>score(b)-score(a));
+ const results=safe.filter(p=>!visionBlocked(p)&&score(p)>=0&&(!reviewedBatch||verified.has(p)))
+  .sort((a,b)=>score(b)-score(a));
  console.info("[HH52] local",JSON.stringify({moderated:safe.length,tagged,decoded,
+  semanticReviewed:reviewedBatch?batch.length:0,semanticAccepted:reviewedBatch?results.length:0,
+  uncheckedExcluded:reviewedBatch?safe.filter(p=>!batch.includes(p)).length:0,
   positive:results.filter(p=>score(p)>0).length,rejected:safe.length-results.length}));
  return results;
 }
