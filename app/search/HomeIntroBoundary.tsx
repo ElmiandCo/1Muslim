@@ -4,12 +4,13 @@ import {createPortal} from "react-dom";
 import HomeEntryTopicWallpaper from "./HomeEntryTopicWallpaper";
 import {hudHudSpeakerOptedIn,hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import {HOME_ENTRY_EXIT_MS,HOME_ENTRY_REVEALED,homeEntryAllowed,offerHomeEntryNarration,requestHomeEntryNarration} from "./hudhud-entry";
-import HomeEntryCommercial from "./HomeEntryCommercial";
+import HomeEntryCommercial,{type EntryCommercialHandle} from "./HomeEntryCommercial";
 import HudHudNanoOrb from "../components/HudHudNanoOrb";
 import HomeEntryOrbitMenu from "./HomeEntryOrbitMenu";
 import {ENTRY_TOPICS,entryRoute,type EntryTopic,type EntryRoute} from "../lib/hudhud-entry-launch";
 import {EntryCelestialDial,useEntryDirection} from "./HomeEntryCelestial";
 import "./hudhud-entry.css";
+import "./hudhud-entry-commercial.css";
 
 const EntryReady=createContext(true);
 export const useHomeEntryReady=()=>useContext(EntryReady);
@@ -73,6 +74,8 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
  },[]);
  const [exiting,setExiting]=useState(false),[night,setNight]=useState(false);
  const [adActive,setAdActive]=useState(true);
+ const [adPortrait,setAdPortrait]=useState(false),[adSound,setAdSound]=useState(false);
+ const commercial=useRef<EntryCommercialHandle>(null);
  const direction=useEntryDirection(open&&!exiting);
  const [navigationStarted,setNavigationStarted]=useState(false);
  const [handoff,setHandoff]=useState(false);
@@ -131,13 +134,14 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
   // Home remains the sole narrator; respect its existing speaker preference.
   const syncSpeaker=()=>{const enabled=hudHudVoiceEnabled();speakerRef.current=enabled;setSpeaker(enabled)};
   syncSpeaker();window.addEventListener("1muslim:hudhud-voice-preference",syncSpeaker);
-  // Only previously opted-in speakers can offer an automatic narration.
-  const stopOffering=hudHudSpeakerOptedIn()?offerHomeEntryNarration():()=>{};
-  return()=>{stopOffering();window.removeEventListener("1muslim:theme-changed",theme);window.removeEventListener("1muslim:hudhud-voice-preference",syncSpeaker)};
+  return()=>{window.removeEventListener("1muslim:theme-changed",theme);window.removeEventListener("1muslim:hudhud-voice-preference",syncSpeaker)};
  },[open]);
+ // Never speak over the commercial. The actual Home narrator owns the intro.
+ useEffect(()=>{if(!open||!allowed.current||adActive||exiting||!hudHudSpeakerOptedIn())return;return offerHomeEntryNarration()},[open,adActive,exiting]);
  const toggleSpeaker=()=>{
-  const next=!speakerRef.current;
+  const next=adActive?!adSound:!speakerRef.current;
   setHudHudVoiceEnabled(next);speakerRef.current=next;setSpeaker(next);
+  if(adActive){commercial.current?.setSound(next);return}
   if(next){requestHomeEntryNarration(true);window.dispatchEvent(new CustomEvent("1muslim:media-audio-gesture",{detail:{source:"hudhud-entry-speaker"}}))}
  };
  const finish=()=>{
@@ -152,6 +156,7 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
  };
  const enter=()=>{
   if(exit.current)return;exit.current=true;
+  commercial.current?.stop(); // silence the ad before priming the intro on this exact gesture
   const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
   if(!queuedTopic.current||queuedTopic.current==="search")requestHomeEntryNarration(true);entrySound();
   if(!reduced){try{navigator.vibrate?.(12)}catch{/* Unsupported device. */}}
@@ -161,11 +166,13 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
  const activateDirection=()=>{setAdActive(false);setNavigationStarted(true);direction.enable()};
  const launchTopic=(topic:EntryTopic)=>{queuedTopic.current=topic;setHandoff(true);enter()};
  const activateOrb=()=>{
+  if(adActive){enter();return}
   if(!navigationStarted&&selectedTopic==="kaaba"){activateDirection();return}
   if(selectedTopic!=="kaaba"||captured){launchTopic(selectedTopic);return}
   if(direction.status!=="locating")activateDirection();
  };
- const selectTopic=(topic:EntryTopic)=>{if(!exiting){setAdActive(false);setSelectedTopic(topic)}};
+ const selectTopic=(topic:EntryTopic)=>{if(!exiting){commercial.current?.stop();setAdActive(false);setSelectedTopic(topic)}};
+ const actualSpeaker=adActive?adSound:speaker;
  return <EntryReady.Provider value={!open}><EntryLaunch.Provider value={{topic:launch,clear:clearLaunch}}><EntryMicRegister.Provider value={open?registerMic:null}>
   <div className="hhEntryHost" data-ready={!open} data-entered={revealed}>
    <div ref={content} className="hhEntryHome" inert={open||undefined}>{children}</div>
@@ -182,14 +189,14 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
     <div className="hhEntryHalf hhEntryLeft" aria-hidden="true"/><div className="hhEntryHalf hhEntryRight" aria-hidden="true"/>
     <div className="hhEntrySeam" aria-hidden="true"/>
     <h1 id="hhEntryTitle" className="hhEntrySrOnly">As-salāmu ʿalaykum — welcome to 1Muslim.Live</h1>
-    <div className="hhEntryBody">
-     <figure className="hhEntryPhoto" data-wallpaper-topic={selectedTopic}>
+    <div className="hhEntryBody" data-portrait-ad={adActive&&adPortrait}>
+     <figure className="hhEntryPhoto" data-wallpaper-topic={selectedTopic} data-commercial={adActive}>
       <HomeEntryTopicWallpaper topic={selectedTopic} active={open&&!exiting} showCredit={!adActive}/>
-      {adActive&&<HomeEntryCommercial exiting={exiting} onFinish={()=>setAdActive(false)}/>}
+      {adActive&&<HomeEntryCommercial ref={commercial} exiting={exiting} soundPreferred={speaker} onSoundChange={setAdSound} onPortraitChange={setAdPortrait} onFinish={()=>setAdActive(false)}/>}
      </figure>
      <div className="hhEntryLockZone" data-navigation={navigationStarted?"active":"idle"} data-handoff={handoff} data-visual-night={night} data-captured={captured} data-topic={selectedTopic}>
       <div className="hhEntryDialStage">
-      <button className="hhEntryGo" type="button" onClick={activateOrb} aria-label={selectedTopic!=="kaaba"?"Open "+chosen.label:captured?"Open Kaaba presentation":!navigationStarted?"Find Qibla direction":"Recalibrate Qibla direction"} aria-disabled={exiting}>
+      <button className="hhEntryGo" type="button" onClick={activateOrb} aria-label={adActive?"Enter HudHud and play welcome":selectedTopic!=="kaaba"?"Open "+chosen.label:captured?"Open Kaaba presentation":!navigationStarted?"Find Qibla direction":"Recalibrate Qibla direction"} aria-disabled={exiting}>
        <svg className="hhEntryWaveField" viewBox="0 0 280 280" fill="none" aria-hidden="true">
         <defs><linearGradient id="hhEntryWaveSpectrum" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#72d5f6"/><stop offset=".48" stopColor="#7664eb"/><stop offset="1" stopColor="#c19bf8"/></linearGradient></defs>
         {waves.map(({path,line})=><path key={line} d={path} stroke="url(#hhEntryWaveSpectrum)" strokeWidth={line===3?1.65:.8} opacity={.45+line*.065} style={{animationDelay:line*-.43+"s"}}/>)}
@@ -203,8 +210,8 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
         <HudHudNanoOrb listening={handoff&&!!mic?.active} processing={navigationStarted&&direction.status==="locating"}/>
        </span>
        <span className="hhEntryType" aria-hidden="true" key={exiting?"unlock":selectedTopic}>
-        <strong>{chosen.label}</strong>
-        <small>{exiting?"Opening…":selectedTopic!=="kaaba"?"Tap to open ↗":captured?"Aligned · open ↗":!navigationStarted?"Tap to align":direction.status==="locating"?"Finding direction…":direction.bearing!==null?(direction.live?"Turn toward star":"North reference"):"Allow location"}</small>
+        <strong>{adActive?"HudHud":chosen.label}</strong>
+        <small>{exiting?"Opening…":adActive?"Tap to enter ↗":selectedTopic!=="kaaba"?"Tap to open ↗":captured?"Aligned · open ↗":!navigationStarted?"Tap to align":direction.status==="locating"?"Finding direction…":direction.bearing!==null?(direction.live?"Turn toward star":"North reference"):"Allow location"}</small>
        </span>
       </button>
       <HomeEntryOrbitMenu selected={selectedTopic} onSelect={selectTopic} captured={captured}/>
@@ -221,8 +228,8 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
         aria-busy={micRequested} disabled={!mic?.available&&!mic?.active&&!micRequested} title={mic?.status||(mic?.active?"Microphone on":"Microphone off")} onClick={toggleMic}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-3 0h6"/>{!mic?.active&&!micRequested&&<path d="M3 3l18 18"/>}</svg>
        </button>
-       <button type="button" className="hhEntrySpeaker" aria-label={speaker?"Mute HudHud voice":"Enable HudHud voice"} aria-pressed={speaker} title={speaker?"Sound on":"Sound off"} onClick={toggleSpeaker}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4"/>{speaker?<><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>:<path d="m17 9 5 6m0-6-5 6"/>}</svg>
+       <button type="button" className="hhEntrySpeaker" aria-label={actualSpeaker?"Mute sound":"Enable sound"} aria-pressed={actualSpeaker} title={actualSpeaker?"Sound on":"Sound off"} onClick={toggleSpeaker}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4"/>{actualSpeaker?<><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></>:<path d="m17 9 5 6m0-6-5 6"/>}</svg>
        </button>
        <span className="hhEntrySrOnly" role="status">{micRequested?"Waiting for microphone permission.":mic?.status||(mic?.active?"Microphone listening.":"Microphone off.")}</span>
        <span className="hhEntryAccount"><button type="button" className="hhEntryContinue" aria-label="Enter Home" onClick={enter}>Enter ↗</button>{onSignOut?<button type="button" onClick={()=>void onSignOut()}>Sign out</button>:<><button type="button" onClick={onSignIn}>Sign in</button><button type="button" onClick={onSignUp}>Create account</button></>}</span>
