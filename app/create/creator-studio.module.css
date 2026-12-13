@@ -124,3 +124,97 @@
 .galleryStatus{position:absolute;z-index:5;left:12px;right:12px;bottom:calc(78px + env(safe-area-inset-bottom));background:#1a222c;color:#fff;border:1px solid #ffffff2a;border-radius:11px;margin:0;padding:10px 12px;font-size:11px;box-shadow:0 6px 22px #0008;pointer-events:none}
 @media(max-height:650px){.galleryTray{max-height:125px}.galleryThumb{height:54px}.galleryEditor{max-height:138px}.galleryFrame{padding-left:10px}.galleryCaption textarea{min-height:45px}}
 @media(prefers-reduced-motion:reduce){.galleryFade,.gallerySlide{animation:none}}
+
+/* Creator Studio 3.0 — pearl-white, accessible, violet motion, mobile-first */
+.lightCreator{--ink:#15141b;--muted:#59596a;--line:#e7e5ee;--violet:#6d28d9;--violet2:#a33df1;--paper:#fff;color:var(--ink);background:var(--paper);color-scheme:light;box-shadow:0 0 0 100vw #f3f2f7}
+.lightCreator *{box-sizing:border-box}
+.lightCreator .header{height:calc(68px + env(safe-area-inset-top));background:#fff;border-bottom:1px solid var(--line);color:var(--ink);padding-inline:16px;gap:12px}
+.lightCreator .close{background:#16151c;color:#fff;border:0;width:38px;height:38px;flex-shrink:0}
+.lightCreator .brand small{color:var(--muted);font-weight:650}
+.privateLabel{font-size:10px;letter-spacing:.015em;color:var(--violet);font-weight:800;white-space:nowrap}
+.contentTypes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;flex:none;padding:15px 13px 12px;background:#fff}
+.contentTypes button,.quickTools button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:82px;padding:9px 2px;border:1px solid #edeaf4;border-radius:19px;background:linear-gradient(145deg,#faf9ff,#f1eff7);color:var(--ink);font:inherit;font-weight:750;cursor:pointer;transition:transform .18s ease,background .22s ease,box-shadow .22s ease,border-color .22s ease}
+.contentTypes svg,.quickTools svg{width:28px;height:28px;color:var(--violet);flex:none}
+.contentTypes button strong{font-size:clamp(12px,3.5vw,16px);line-height:1.1}
+.contentTypes button[aria-pressed=true]{color:white;background:#17151f;border-color:#8938e9;box-shadow:0 4px 14px #7c3aed30;--icon-fill:#17151f}
+.contentTypes button[aria-pressed=true] svg{color:#fff}
+.contentTypes button[aria-pressed=true]:after{content:"";width:20px;height:3px;border-radius:999px;background:#b65aff}
+.contentTypes button:disabled{cursor:default}
+.contentTypes button:disabled svg{color:#ba467b}
+.contentTypes button small{font-size:8px;font-weight:700;color:#fff;background:#6d28d9;border-radius:999px;padding:3px 4px;white-space:nowrap}
+.creatorScroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;scrollbar-width:thin;background:radial-gradient(ellipse at 50% 30%,#f9f5ff 0%,#fff 55%)}
+.lightCreator .galleryMain{background:transparent;flex:1 0 auto;min-height:260px;overflow:visible;padding:12px 0 6px}
+.lightCreator .galleryMain:has(.galleryFrame),.lightCreator .galleryMain:has(.cameraPanel){flex:0 0 auto;height:clamp(190px,35dvh,380px);min-height:190px;overflow:hidden}
+.lightCreator .galleryEmpty{width:100%;gap:10px;padding:14px 18px 10px;color:var(--ink);animation:creatorRise .35s cubic-bezier(.2,.8,.2,1) both}
+.lightCreator .galleryEmpty .heroArtwork{width:98px;height:91px;border:3px solid #fff;border-radius:25px;background:linear-gradient(145deg,#a640f2,#5b37d9 65%,#4338ca);box-shadow:0 12px 30px #7135c22b,0 0 0 1px #eee5fb;color:white;transform:rotate(-5deg);animation:creatorFloat 5s ease-in-out infinite;--icon-fill:#7741de}
+.heroArtwork svg{width:63px;height:63px}
+.lightCreator .galleryEmpty h1{font-size:clamp(22px,5.8vw,30px);font-weight:850;letter-spacing:-.045em;margin:5px 0 0;line-height:1.14}
+.lightCreator .galleryEmpty p{color:var(--muted);max-width:330px;font-size:14px;line-height:1.45}
+.captureChoices{display:grid;grid-template-columns:1fr 1fr;width:100%;gap:10px;margin-top:8px;max-width:420px}
+.lightCreator .captureChoices button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;border-radius:17px;background:#15141b;color:white;padding:9px 10px;font-size:13px;line-height:1.2;box-shadow:0 5px 16px #17151f12;transition:transform .18s ease,box-shadow .2s ease;text-align:left}
+.lightCreator .captureChoices button:last-child{background:linear-gradient(125deg,#9835e8,#5426c9);box-shadow:0 7px 20px #6d28d933}
+.captureChoices svg{width:25px;height:25px;flex-shrink:0}
+.quickTools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:8px 14px 14px;flex:none}
+.quickTools button{min-height:60px;font-size:12px;border-radius:15px}
+.quickTools svg{width:22px;height:22px}
+.quickTools button[aria-pressed=true]{border-color:#7c3aed;background:#ede6ff}
+.quickTools button:disabled{opacity:.45;cursor:not-allowed}
+.contentTypes button:not(:disabled):active,.quickTools button:not(:disabled):active,.captureChoices button:active,.lightCreator .galleryFooter button:not(:disabled):active{transform:scale(.96)}
+.lightCreator .galleryVisual{background:#f2f1f6;box-shadow:0 5px 20px #17151f18;border-radius:15px}
+.lightCreator .gallerySideRail{color:#292534}
+.lightCreator .gallerySideRail span{filter:none}
+.lightCreator .galleryTray,.lightCreator .galleryEditor,.lightCreator .galleryCaption{background:#fff;border-top:1px solid var(--line);color:var(--ink);max-height:none;padding:12px 15px;animation:creatorRise .25s ease-out both}
+.trayActions{display:flex;gap:6px}
+.lightCreator .galleryTrayTitle button,.lightCreator .gallerySoundTools button,.lightCreator .galleryAnimate{background:#f4efff;color:#5422a7;border:1px solid #ded2f8;font-weight:750}
+.lightCreator .galleryThumb{background:#f1eef8}
+.lightCreator .galleryThumbActive{border-color:#7c3aed;box-shadow:0 0 0 2px #e1d2fb}
+.lightCreator .galleryRemove{width:27px;height:27px;background:#24212a;color:white;border:2px solid white;top:-4px;right:-4px}
+.lightCreator .galleryOrder,.lightCreator .galleryHint,.lightCreator .gallerySoundTools p,.lightCreator .galleryDraft small,.lightCreator .galleryCaption>span{color:var(--muted)}
+.lightCreator .galleryOrder button,.lightCreator .galleryDraft button{color:#5825b1;min-height:35px}
+.lightCreator .galleryTabs button{background:#f5f3fa;border-color:#e5e1ee;color:#4e485b;min-height:42px}
+.lightCreator .galleryTabs .galleryTabActive{background:#6628d0;color:#fff}
+.lightCreator .galleryOptionStrip button{background:#f5f2fa;color:var(--ink);border-color:#e2dceb}
+.lightCreator .galleryOptionStrip .galleryOptionActive{border-color:#7131d8;box-shadow:0 0 0 1px #7131d8}
+.lightCreator .galleryCaption textarea{background:#fcfbfe;color:var(--ink);border:1px solid #d8d3e3;font-size:16px;min-height:80px}
+.lightCreator .galleryError,.lightCreator .galleryStatus{position:relative;inset:auto;z-index:1;align-self:stretch;margin:8px 12px;background:#fff0f1;border:1px solid #f0c6cd;color:#94263b;box-shadow:none;pointer-events:auto;flex-shrink:0;overflow-wrap:anywhere}
+.lightCreator .galleryMain:has(.galleryError){flex-wrap:wrap;height:auto}
+.lightCreator .galleryStatus{background:#f5efff;color:#4a2392;border-color:#e3d5fa;font-size:12px}
+.lightCreator .galleryFooter{height:auto;display:grid;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line);box-shadow:0 -6px 24px #18122d08;z-index:2}
+.footerActions{display:flex;gap:8px}
+.lightCreator .galleryFooter button{min-height:50px;font-size:13px;transition:transform .18s ease,opacity .2s ease}
+.lightCreator .galleryBack{background:#f1eff5;color:var(--ink);flex:0 0 62px}
+.lightCreator .galleryPrimary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 13px;background:linear-gradient(115deg,#9634e7,#5b25d1 65%,#4820ad);color:#fff;box-shadow:0 5px 18px #6d28d929;text-align:left}
+.lightCreator .galleryPrimary span{line-height:1.2}
+.lightCreator .galleryPrimary small{font-size:11px;font-weight:750;border-left:1px solid #ffffff66;padding-left:9px;white-space:nowrap}
+.lightCreator .galleryFooter button:disabled{opacity:.55;box-shadow:none}
+.stepTracker{display:grid;grid-template-columns:repeat(4,1fr);padding:0;margin:0;list-style:none}
+.stepTracker li{display:grid;justify-items:center;gap:4px;position:relative;color:#747184;font-weight:700;font-size:10px}
+.stepTracker li:before{content:"";position:absolute;top:12px;left:-50%;width:100%;height:2px;background:#e2dfe9}
+.stepTracker li:first-child:before{display:none}
+.stepTracker li[data-state=done]:before,.stepTracker li[data-state=current]:before{background:#7934df}
+.stepTracker li span{position:relative;z-index:1;width:25px;height:25px;border-radius:50%;display:grid;place-items:center;background:#e9e6ef;color:#5b5769;font-size:11px;transition:background .2s ease,box-shadow .2s ease}
+.stepTracker li[data-state=done] span,.stepTracker li[data-state=current] span{background:#7130d4;color:white}
+.stepTracker li[data-state=current]{color:#6021bd}
+.stepTracker li[data-state=current] span{box-shadow:0 0 0 3px #e4d7ff}
+.reviewCard,.textReady{margin:12px 15px;padding:16px;border:1px solid #e5dcf5;border-radius:19px;background:#faf7ff;color:var(--ink);animation:creatorRise .25s ease both}
+.reviewCard small{color:#6d28d9;font-weight:800;letter-spacing:.09em;font-size:10px}
+.reviewCard h2{margin:5px 0;font-size:21px}
+.reviewCard p{font-size:13px;color:var(--muted);margin:5px 0;overflow-wrap:anywhere;white-space:pre-wrap}
+.reviewCard .reviewCaption{color:var(--ink);max-height:130px;overflow:auto}
+.reviewCard button{color:#5b21b6;background:transparent;border:0;text-decoration:underline;padding:8px 0;font-weight:700}
+.cameraPanel{display:flex;flex-direction:column;position:relative;width:100%;height:100%;padding:0 12px;gap:6px}
+.cameraPanel video{width:100%;flex:1;min-height:0;object-fit:contain;background:#191820;border-radius:14px}
+.cameraActions{display:flex;justify-content:center;gap:6px;flex-shrink:0}
+.cameraActions button{border:0;border-radius:12px;background:#f1eafd;color:#5424aa;min-height:40px;padding:7px 10px;font-weight:750;font-size:12px}
+.cameraActions button:nth-child(2){background:#6d28d9;color:white}
+.cameraActions button:disabled{opacity:.4}
+.lightCreator .notice{background:white;color:var(--ink);border-color:#e0d9ec;box-shadow:0 15px 40px #21133530;z-index:4}
+.lightCreator .notice button{background:#f2ebff;color:#5522aa;border:1px solid #ded0f6}
+.lightCreator .soundRow{border-color:var(--line)}
+.lightCreator .soundRow small{color:var(--muted)}
+.lightCreator button:focus-visible,.lightCreator a:focus-visible,.lightCreator textarea:focus-visible{outline:3px solid #9e67f4;outline-offset:3px}
+@keyframes creatorRise{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes creatorFloat{0%,100%{transform:translateY(0) rotate(-5deg)}50%{transform:translateY(-5px) rotate(-2deg)}}
+@media(max-width:350px){.privateLabel{display:none}.contentTypes{gap:5px;padding-inline:8px}.contentTypes button{border-radius:13px}.contentTypes button small{font-size:7px}.captureChoices svg{width:21px}.lightCreator .galleryPrimary{padding-inline:8px}.lightCreator .galleryPrimary small{font-size:10px}}
+@media(max-height:680px){.contentTypes{padding-block:7px}.contentTypes button{min-height:66px;gap:4px}.contentTypes svg{width:22px;height:22px}.lightCreator .galleryMain{min-height:225px}.lightCreator .galleryEmpty .heroArtwork{width:72px;height:65px}.heroArtwork svg{width:44px;height:44px}.quickTools{padding-block:5px}.quickTools button{min-height:51px}}
+@media(prefers-reduced-motion:reduce){.lightCreator *,.lightCreator *:before,.lightCreator *:after{animation:none!important;transition:none!important}}
