@@ -1,5 +1,5 @@
 "use client";
-import {HOME_ENTRY_WELCOME,listenForHomeEntryNarration} from "./hudhud-entry";
+import {HOME_ENTRY_WELCOME,listenForHomeEntryNarration,listenForHomeEntryAudio,publishHomeEntryProgress} from "./hudhud-entry";
 import {useHomeEntryMic} from "./HomeIntroBoundary";
 import {hudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import {useHudHudInPlaceReply} from "./useHudHudInPlaceReply";
@@ -125,7 +125,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
  const welcomeInterrupted=useRef(false);
  const greeted=useRef(false);
  const [entryGreeting,setEntryGreeting]=useState("");
- const entryStarted=useRef(false);
+ const entryStarted=useRef(false),entryNarrating=useRef(false);
  const greeting=entryGreeting||arrivalScript(arrival.stage,"Hello! As-salamu alaykum.",welcomeDemo);
  const cancelVoiceAck=()=>{
   if(voiceAckTimer.current!==null)window.clearTimeout(voiceAckTimer.current);
@@ -148,7 +148,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   if(userSpeaking.current||welcomeInterrupted.current||(!entry&&greeted.current)||activeQuestion||line||document.hidden||(!entry&&(!greeting||!arrival.offer))||(!entry&&!voiceOn&&!onSpeakerToggle)||entry&&!hudHudVoiceEnabled())return;
   if(!entry){try{if(sessionStorage.getItem("1muslim:guest-welcome")){greeted.current=true;return}}catch{}}
   const narration=entry?HOME_ENTRY_WELCOME:greeting;
-  if(entry){entryStarted.current=true;setEntryGreeting(narration)}
+  if(entry){entryStarted.current=true;entryNarrating.current=true;setEntryGreeting(narration)}
   greeted.current=true;
   const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
   if(gesture)voice.prime();
@@ -159,10 +159,11 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
    if(epoch.current!==turn)return;
    try{sessionStorage.setItem("1muslim:guest-welcome","1")}catch{}
   },{onProgress:(elapsed,duration)=>{
-   if(turn===epoch.current)setWelcomeChars(approximateStoryWordChar(narration,elapsed,duration));
-  },onBoundary:index=>{if(turn===epoch.current)setWelcomeChars(index)}}).then(played=>{
+   if(turn===epoch.current){const index=approximateStoryWordChar(narration,elapsed,duration);setWelcomeChars(index);if(entry&&entryNarrating.current)publishHomeEntryProgress(duration&&duration>0?elapsed/duration:index/narration.length)}
+  },onBoundary:index=>{if(turn===epoch.current){setWelcomeChars(index);if(entry&&entryNarrating.current)publishHomeEntryProgress(index/narration.length)}}}).then(played=>{
    if(turn!==epoch.current)return;
    setWelcomeActive(false);
+   if(entry&&entryNarrating.current){entryNarrating.current=false;publishHomeEntryProgress(1,true)}
    if(!played){greeted.current=false;if(entry)entryStarted.current=false;}
   });
  };
@@ -177,6 +178,9 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
  const unpause=()=>pauseRef.current?new Promise<void>(resolve=>{resumeGate.current=resolve}):Promise.resolve();
  const entryWelcome=useRef(welcome);entryWelcome.current=welcome;
  useEffect(()=>listenForHomeEntryNarration(gesture=>entryWelcome.current(true,gesture)),[]);
+ const entryAudio=useRef({prime:()=>{if(hudHudVoiceEnabled()){const voice=player.current??=createHudHudAiVoicePlayer({allowNativeFallback:true});voice.prime()}},cancel:()=>{if(entryNarrating.current){entryNarrating.current=false;entryStarted.current=false;stop()}}});
+ entryAudio.current={prime:()=>{if(hudHudVoiceEnabled()){const voice=player.current??=createHudHudAiVoicePlayer({allowNativeFallback:true});voice.prime()}},cancel:()=>{if(entryNarrating.current){entryNarrating.current=false;entryStarted.current=false;stop()}}};
+ useEffect(()=>listenForHomeEntryAudio(()=>entryAudio.current.prime(),()=>entryAudio.current.cancel()),[]);
  const play=async(answer:HudHudLine,startAt=0,enableFromGesture=false)=>{
   stop();
   const run=epoch.current;
