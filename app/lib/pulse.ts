@@ -23,10 +23,35 @@ export const PULSE_TOPICS=[
  ["Daily life","daily-life","#555064","#d0c4dd",/(?!)/]
 ] as const;
 export type PulseTopic=typeof PULSE_TOPICS[number][1];
-export type PulsePost={id:string;author_id:string;author_name:string;author_handle:string;author_avatar_url?:string|null;body:string;created_at:string;media_url:string|null;media_type:string|null};
+export type PulsePost={id:string;author_id:string;author_name:string;author_handle:string;author_avatar_url?:string|null;body:string;created_at:string;media_url:string|null;media_type:string|null;pulse_title?:string|null;pulse_text?:string|null;pulse_tags?:string[]|null;pulse_entities?:string[]|null;pulse_tag_method?:string|null;view_count?:number|null};
 export function pulseTags(body:string):PulseTopic[]{
  const matched=PULSE_TOPICS.filter(t=>t[4].test(body)).map(t=>t[1]);
  return matched.length?matched:["daily-life"];
+}
+export const validPulseTopic=(id:unknown):id is PulseTopic=>typeof id==="string"&&PULSE_TOPICS.some(t=>t[1]===id);
+export function cleanPulseTags(value:unknown):PulseTopic[]{
+ return Array.isArray(value)?[...new Set(value.filter(validPulseTopic))].slice(0,8):[];
+}
+export function pulsePostTags(post:PulsePost):PulseTopic[]{const stored=cleanPulseTags(post.pulse_tags);return stored.length?stored:pulseTags(post.body);}
+export function pulsePostTitle(post:PulsePost){return post.pulse_title?.trim()||pulseTitle(post.body);}
+export function pulsePostText(post:PulsePost){return post.pulse_text??post.body.trim();}
+export const PULSE_PROPHETS=[
+ ["adam","Adam"],["idris","Idris","Enoch"],["nuh","Nuh","Noah"],["hud","Hud"],["salih","Salih"],["ibrahim","Ibrahim","Abraham"],["lut","Lut","Lot"],["ismail","Ismail","Ishmael"],["ishaq","Ishaq","Isaac"],["yaqub","Yaqub","Jacob"],["yusuf","Yusuf","Joseph"],["ayyub","Ayyub","Job"],["shuayb","Shuayb"],["musa","Musa","Moses"],["harun","Harun","Aaron"],["dhul-kifl","Dhul Kifl"],["dawud","Dawud","David"],["sulayman","Sulayman","Solomon"],["ilyas","Ilyas","Elijah"],["alyasa","Alyasa","Elisha"],["yunus","Yunus","Jonah"],["zakariya","Zakariya","Zechariah"],["yahya","Yahya","John the Baptist"],["isa","Isa","Jesus"],["muhammad","Muhammad","Rasulullah"]
+] as const;
+export function pulseProphetEntities(body:string):string[]{
+ if(!/prophet|qur[’'ʼ]?an|surah|messenger of (?:god|allah)|hadith|bible|\bjesus\b|\bmoses\b|\babraham\b/i.test(body))return [];
+ const words=body.toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+ return PULSE_PROPHETS.filter(t=>t.slice(1).some(name=>(" "+words+" ").includes(" "+name.toLowerCase()+" "))).map(t=>t[0]);
+}
+// Safe, fixed legacy lookup terms only; never interpolate user strings into a PostgREST OR.
+export const PULSE_LEGACY_TERMS:Record<PulseTopic,readonly string[]>={
+ quran:["quran","Qur’an","Qur'an","surah","ayah"],hadith:["hadith","sunnah","hadeeth"],tafsir:["tafsir","exegesis"],prophets:["prophet","Moses","Jesus","Ibrahim","Muhammad"],
+ debate:["debate","rebuttal"],apologetics:["apologetics","defense of islam"],polemics:["polemic","refutation"],women:["women","woman","hijab"],family:["family","marriage","parenting"],shariah:["sharia","islamic law"],fiqh:["fiqh","fatwa","jurisprudence","halal"],scholars:["ulama","scholar","shaykh","sheikh"],animals:["animal","elephant","wildlife","camel","bees"],food:["food","cooking","recipe","iftar"],space:["space","galaxy","cosmos","astronomy","universe"],prayer:["prayer","salah","qibla","adhan"],community:["ummah","community","mosque","charity"],technology:["technology","software","developer","coding"],business:["business","startup","entrepreneur"],sports:["sports","soccer","football","basketball"],"daily-life":[]
+};
+export function pulseTopicFromSearch(q:string):PulseTopic|null{
+ const text=q.trim().toLowerCase().replace(/[’'ʼ]/g,"");
+ const t=PULSE_TOPICS.find(t=>t[0].toLowerCase().replace(/[’'ʼ]/g,"")===text||t[1]===text);
+ return t?.[1]||null;
 }
 export function pulseTitle(body:string){
  const text=body.trim().replace(/^✦ DAILY UMMAH ✦\s*/,"").replace(/https?:\/\/\S+/g,"").trim();
@@ -48,8 +73,8 @@ export function pulseGradient(topic:string){
 }
 export function rankPulse<T extends PulsePost>(posts:T[],topics:readonly string[],following:readonly string[],savedIds:readonly string[],now=Date.now()){
  const likedTopics=new Set(topics);
- for(const post of posts)if(savedIds.includes(post.id))for(const tag of pulseTags(post.body))likedTopics.add(tag);
- const score=(p:T)=>{const age=Math.max(0,(now-Date.parse(p.created_at))/86400000);return (following.includes(p.author_id)?3:0)+pulseTags(p.body).filter(t=>likedTopics.has(t)).length*1.6+3/(1+age);};
+ for(const post of posts)if(savedIds.includes(post.id))for(const tag of pulsePostTags(post))likedTopics.add(tag);
+ const score=(p:T)=>{const age=Math.max(0,(now-Date.parse(p.created_at))/86400000);return (following.includes(p.author_id)?3:0)+pulsePostTags(p).filter(t=>likedTopics.has(t)).length*1.6+3/(1+age);};
  return [...posts].sort((a,b)=>score(b)-score(a)||b.created_at.localeCompare(a.created_at)||a.id.localeCompare(b.id));
 }
 // Closed first-party URLs; never publish directly from a spoken command.
