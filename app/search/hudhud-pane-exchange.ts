@@ -22,7 +22,7 @@ export function mountPaneIntro(host:HTMLElement){
  return {dismiss,reveal(reduced:boolean){
   if(signal.aborted)return;
   dismiss();
-  if(!reduced&&!document.hidden&&!host.dataset.focusPane&&host.dataset.micLive!=="true")
+  if(!reduced&&!document.hidden&&!host.dataset.focusPane&&!host.dataset.userSplit&&host.dataset.micLive!=="true")
    host.dispatchEvent(new Event("hudhud:intro-exchange"));
  }};
 }
@@ -32,7 +32,7 @@ export function mountPaneIntro(host:HTMLElement){
 export function paneLayers(host:HTMLElement,surface:HTMLElement){
  if(surface.matches(".hhPinPrimary,.hhPinSecondary"))return [surface];
  const extras=surface.matches(".shcRestoredCommandDock")
-  ?".hhCaptionSky,.hvrRoot,.hhLivingQuery,.hhRecap,.hhMicGuide"
+  ?".hhCaptionSky,.hvrRoot,.hhLivingQuery,.hhMicGuide"
   :".hhAmbientVeil,.hhArrival,.hhActPhoto,.hhWelcomeDemo,.hhCinemaOffer,.shcShopHero";
  return [surface,...host.querySelectorAll<HTMLElement>(":scope > :is("+extras+")")];
 }

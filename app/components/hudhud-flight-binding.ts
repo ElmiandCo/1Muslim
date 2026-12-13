@@ -1,7 +1,18 @@
 import {avatarDock} from "./hudhud-avatar-dock";
 import {HudHudFlight,type Box,type Point,type Space} from "../lib/hudhud-flight";
+import type {HudHudMovement} from "../lib/hudhud-orb-movement";
 
 const key="1muslim:hudhud:placement:1";
+const activeFlights=new WeakMap<HTMLElement,(mode:HudHudMovement)=>void>();
+const pendingMovement=new WeakMap<HTMLElement,HudHudMovement>();
+/** Scope a command to the current Home root, including a temporary orb remount. */
+export function requestHudHudFlightMovement(root:HTMLElement|null,mode:HudHudMovement){
+ if(!root||!root.isConnected)return false;
+ if(mode!=="fixed"&&mode!=="nearby"&&!mode.startsWith("nudge-")){try{sessionStorage.removeItem(key)}catch{}}
+ const apply=activeFlights.get(root);
+ if(apply)apply(mode);else pendingMovement.set(root,mode);
+ return true;
+}
 function placement():Point|null{
  try{
   const p=JSON.parse(sessionStorage.getItem(key)||"null");
@@ -82,6 +93,14 @@ export function bindHudHudFlight(layer:HTMLElement){
  }
  let space=measure();
  const flight=new HudHudFlight(space,placement());
+ const applyMovement=(mode:HudHudMovement)=>{
+  if(flight.held){pendingMovement.set(root,mode);return}
+  pendingMovement.delete(root);avatar.returnToFlight();flight.setMovement(mode,space);dirty=true;
+  try{if(flight.anchor===null)sessionStorage.removeItem(key);else sessionStorage.setItem(key,JSON.stringify(flight.anchor))}catch{}
+  root.dataset.orbMovement=mode;
+ };
+ activeFlights.set(root,applyMovement);
+ const queued=pendingMovement.get(root);if(queued)applyMovement(queued);
  const sample=(e:PointerEvent)=>{
   const b=plane.getBoundingClientRect();
   return {x:e.clientX-b.left,y:e.clientY-b.top,t:e.timeStamp};
@@ -101,7 +120,7 @@ export function bindHudHudFlight(layer:HTMLElement){
  function finish(e:PointerEvent){
   if(e.pointerId!==pointer)return;
   e.stopPropagation();pointer=null;delete handle.dataset.held;
-  if(e.type!=="pointerup"){flight.cancel();return}
+  if(e.type!=="pointerup"){flight.cancel();const queued=pendingMovement.get(root);if(queued)applyMovement(queued);return}
   const point=sample(e);
   const kind=flight.release(point,space);
   if(kind==="throw"&&avatar.throwOut(point,flight.v,space.w,space.h)){
@@ -110,6 +129,8 @@ export function bindHudHudFlight(layer:HTMLElement){
   if(kind==="place"){
    try{sessionStorage.setItem(key,JSON.stringify(flight.anchor))}catch{/* in-memory preference remains */}
   }
+  if(kind==="place"||kind==="throw")delete root.dataset.orbMovement;
+  const queued=pendingMovement.get(root);if(queued)applyMovement(queued);
   if(kind==="tap")handle.click();
  }
  // Accept the synthetic tap above and keyboard/assistive clicks. Discard the
@@ -136,7 +157,7 @@ export function bindHudHudFlight(layer:HTMLElement){
    // Plan the same clear photo corner from the outset in reduced-motion mode.
    if(space.reduce&&root.dataset.idleDeck==="true")space.photo=true;
    const finished=flight.introComplete;
-   const resting=root.dataset.sleeping==="true"&&!active&&!space.reduce;
+   const resting=root.dataset.sleeping==="true"&&!active&&!space.reduce&&!flight.movement;
    flight.step(elapsed/1000*(resting?.12:1),space,root.dataset.orbMode);
    if(!finished&&flight.introComplete)root.dispatchEvent(new Event("hudhud:clear-intro"));
    const dt=space.reduce?1:elapsed/800;
@@ -159,6 +180,10 @@ export function bindHudHudFlight(layer:HTMLElement){
    handle.style.width=handle.style.height=d+"px";
   },
   dispose(){
+   if(activeFlights.get(root)===applyMovement){
+    activeFlights.delete(root);
+    if(flight.movement&&!pendingMovement.has(root))pendingMovement.set(root,flight.movement);
+   }
    avatar.dispose();
    observer.disconnect();window.removeEventListener("scroll",mark,true);
    window.visualViewport?.removeEventListener("resize",mark);

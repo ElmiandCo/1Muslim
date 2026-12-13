@@ -1,4 +1,5 @@
 "use client";
+import {publishImageQuotaNotice} from "../lib/hudhud-image-quota-notice";
 
 import {homeAskPayload,type HomeTurn} from "../lib/hudhud-home-conversation";
 import {useEffect,useImperativeHandle,useLayoutEffect,useRef,useState,type Ref} from "react";
@@ -10,9 +11,10 @@ import {hudHudRevisionIntent} from "../lib/hudhud-interaction-intelligence";
 import {hudHudResponseLanguage} from "../lib/hudhud-language-preference";
 import {hudHudExplanationPrompt} from "../lib/hudhud-explanation-voice-policy";
 import {isHudHudFreeLimitError,HUDHUD_UNLOCKED_MESSAGE} from "../lib/hudhud-limit-upgrade.mjs";
+import {publishHudHudUsage} from "../lib/hudhud-usage-rewards.mjs";
 
 export type ProfileSearchRequest={token:number;query:string;mode:"search"|"hudhud"|"chat"|"profile-avatar";voiceContext?:string;turn?:HomeTurn};
-type HudHudPayload=HudHudAnswerMoment&{reply?:string;presentation?:HudHudLine["presentation"];verses?:HudHudLine["verses"];images?:HudHudLine["images"];matches?:HudHudLine["matches"];error?:string;code?:string;remaining?:number|null;limitReached?:boolean;unlocked?:boolean};
+type HudHudPayload=HudHudAnswerMoment&{imageQuota?:unknown;reply?:string;presentation?:HudHudLine["presentation"];verses?:HudHudLine["verses"];images?:HudHudLine["images"];matches?:HudHudLine["matches"];error?:string;code?:string;remaining?:number|null;limitReached?:boolean;unlocked?:boolean};
 type HudHudAccessState={freeLimitReached:boolean};
 
 /** The profile Home and full HudHud screen render the SAME response stage. */
@@ -91,10 +93,15 @@ export default function ProfileImmersiveStage({request,prepareVoice,onReply,onEr
     const response=await (early?.response??ask(request,controller));
     const payload=await response.json() as HudHudPayload;
     if(controller.signal.aborted)return;
+    if(payload.imageQuota){
+     const quotaMessage=publishImageQuotaNotice(payload,controller.signal);
+     if(quotaMessage&&!response.ok)payload.error=quotaMessage;
+    }
     // Only the server's explicit personal-quota 429 is an upgrade moment.
     // Provider failures (including the screenshot's "No turn was used" 503)
     // must remain retry errors, never falsely accuse someone of running out.
     if(isHudHudFreeLimitError(payload,response.status)){
+     if(request.turn)publishHudHudUsage(payload,false);
      setError(HUDHUD_UNLOCKED_MESSAGE);
      onErrorRef.current?.(HUDHUD_UNLOCKED_MESSAGE,q,{freeLimitReached:true});
      setBusy(false);onSettledRef.current?.();return;
@@ -106,6 +113,7 @@ export default function ProfileImmersiveStage({request,prepareVoice,onReply,onEr
    if(controller.signal.aborted)return;
    if(ai){
     announceHudHudAnswerMoment(ai,q);
+    if(request.turn)publishHudHudUsage(ai,!isPersonalChat);
     const assistant:HudHudLine={
      role:"assistant",content:ai.reply!.trim(),
      presentation:ai.presentation,verses:ai.verses,

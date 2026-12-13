@@ -1,0 +1,38 @@
+/* Adaptive commercial only: topic wallpapers keep the original grid and credits. */
+.hhEntryBody{transition:grid-template-rows .42s cubic-bezier(.23,.74,.23,1)}
+@media(orientation:portrait) and (min-height:560px){
+ .hhEntryBody[data-portrait-ad=true]{grid-template-rows:minmax(0,1.16fr) minmax(0,.84fr)}
+ .hhEntryBody[data-portrait-ad=true] .hhEntryLockZone{margin-top:-8px}
+}
+.hhEntryPhoto[data-commercial=true]{background:var(--gate-bg);border:0!important;outline:0!important;box-shadow:none!important}
+.hhEntryPhoto[data-commercial=true]::before,.hhEntryPhoto[data-commercial=true]::after{border:0!important;outline:0!important;box-shadow:none!important}
+.hhEntryPhoto[data-commercial=true] .hhEntryCommercial[data-ready=true]{background:var(--gate-bg);border:0!important;box-shadow:none!important}
+.hhEntryCommercial[data-ready=true]{background:var(--gate-bg,#fff)}
+.hhEntryPhoto[data-commercial=true] .hhEntryCommercial video{border:0!important;outline:0!important;box-shadow:none!important;object-fit:contain;background:transparent}
+.hhEntryCommercial[data-portrait=true] video{left:50%;right:auto;width:auto;height:100%;max-width:100%;transform:translateX(-50%);border-radius:clamp(12px,3vw,22px)}
+.hhEntryCommercial .hhEntryAdToggle{inset:50% auto auto 50%;transform:translate(-50%,-50%);width:54px;height:54px;border:0;border-radius:0;background:transparent!important;backdrop-filter:none;box-shadow:none;color:white;filter:drop-shadow(0 1px 5px #0009);transition:opacity .3s ease;opacity:1}
+.hhEntryAdSeek{position:absolute;inset:auto 12% 12px;width:76%;height:28px;margin:0;accent-color:#fff;cursor:pointer;pointer-events:auto;transition:opacity .3s ease;opacity:1;filter:drop-shadow(0 1px 4px #0007)}
+.hhEntryCommercial[data-controls=false] :is(.hhEntryAdToggle,.hhEntryAdSeek){opacity:0;pointer-events:none}
+.hhEntryCommercial[data-controls=false] :is(.hhEntryAdToggle,.hhEntryAdSeek):focus-visible{opacity:1;pointer-events:auto}
+.hhEntryOverlay[data-state=exiting] .hhEntryPhoto[data-commercial=true]{animation:hhEntryCommercialGlide .82s cubic-bezier(.4,0,.2,1) .08s both}
+@keyframes hhEntryCommercialGlide{0%{transform:translateY(0);opacity:1}100%{transform:translateY(-110%);opacity:0}}
+@media(prefers-reduced-motion:reduce){.hhEntryBody,.hhEntryCommercial .hhEntryAdToggle,.hhEntryAdSeek{transition:none!important}.hhEntryOverlay[data-state=exiting] .hhEntryPhoto[data-commercial=true]{animation:none!important}}
+
+/* Independent commercial speaker and measured welcome motion. */
+.hhEntryAdVolume{position:absolute;top:10px;right:10px;z-index:5;display:grid;place-items:center;width:44px;height:44px;border:0;background:transparent;color:#fff;filter:drop-shadow(0 1px 3px #000b);cursor:pointer;pointer-events:auto;transition:opacity .3s ease}
+.hhEntryCommercial[data-controls=false][data-muted=false] .hhEntryAdVolume:not(:focus-visible){opacity:0;pointer-events:none}
+.hhEntryAdVolume:focus-visible{outline:2px solid #8272ed;outline-offset:2px}
+.hhEntryPhoto[data-intro=true]{background:var(--gate-bg);box-shadow:none}
+.hhEntryPhoto[data-intro=true] .hhEntryCommercial{animation:hhEntryCommercialGlide .42s cubic-bezier(.4,0,.2,1) both}
+.hhEntryUtilities .hhEntryPro{font-weight:750;color:var(--gate-ink);padding:0 7px}
+.hhEntryUtilities{gap:3px;flex-wrap:wrap}
+.hhEntryAccount{gap:0}
+@media(max-width:390px){.hhEntryUtilities button{padding:0 5px;font-size:10px}.hhEntryUtilities .hhEntryMic,.hhEntryUtilities .hhEntrySpeaker{width:38px}}
+@media(prefers-reduced-motion:reduce){.hhEntryPhoto[data-intro=true] .hhEntryCommercial{animation:none!important}.hhEntryAdVolume{transition:none!important}}
+
+/* Once the commercial has glided away, the existing navigation orb is the
+   only welcome visual. Collapse its now-unmounted upper media track rather
+   than leaving a blank panel. Other destinations retain their media layout. */
+.hhEntryOverlay .hhEntryBody[data-single-orb=true]{grid-template-rows:minmax(0,0fr) minmax(0,1fr);grid-template-columns:minmax(0,1fr);gap:0}
+.hhEntryOverlay .hhEntryBody[data-single-orb=true]>.hhEntryLockZone{grid-row:2;grid-column:1;margin-top:0}
+@media(prefers-reduced-motion:reduce){.hhEntryBody[data-single-orb=true]{transition:none!important}}

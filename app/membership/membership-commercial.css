@@ -1,0 +1,12 @@
+.membershipCommercial{max-width:690px;margin:0 auto 18px}
+.membershipCommercialOpen{width:100%;display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:12px 16px;border:1px solid #d6e5e0;border-radius:15px;background:#fff;color:#15352f;font:inherit;font-weight:650;cursor:pointer}
+.membershipCommercialStage{position:relative;margin:12px auto;width:min(100%,280px);aspect-ratio:9/16;border:0;overflow:hidden;border-radius:16px;background:#fff}
+.membershipCommercialStage .hhEntryCommercial{position:absolute;inset:0;overflow:hidden;isolation:isolate;background:transparent}
+.membershipCommercialStage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;border:0;box-shadow:none}
+.membershipCommercialStage .hhEntryAdToggle,.membershipCommercialStage .hhEntryAdVolume{position:absolute;display:grid;place-items:center;min-width:44px;min-height:44px;border:0;background:transparent;color:white;filter:drop-shadow(0 1px 5px #0009);cursor:pointer;transition:opacity .3s}
+.membershipCommercialStage .hhEntryAdToggle{left:50%;top:50%;transform:translate(-50%,-50%)}
+.membershipCommercialStage .hhEntryAdVolume{top:10px;right:10px}
+.membershipCommercialStage .hhEntryAdSeek{position:absolute;inset:auto 10% 12px;width:80%;accent-color:#fff;transition:opacity .3s}
+.membershipCommercialStage .hhEntryCommercial[data-controls=false] :is(.hhEntryAdToggle,.hhEntryAdSeek),.membershipCommercialStage .hhEntryCommercial[data-controls=false][data-muted=false] .hhEntryAdVolume{opacity:0;pointer-events:none}
+.membershipCommercialStage .hhEntryCommercial button:focus-visible,.membershipCommercialStage .hhEntryAdSeek:focus-visible{opacity:1!important;pointer-events:auto!important;outline:2px solid #8272ed}
+@media(prefers-reduced-motion:reduce){.membershipCommercialStage *{transition:none!important}}
