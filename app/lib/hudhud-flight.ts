@@ -66,7 +66,13 @@ export class HudHudFlight{
    this.anchor=null;this.roamSince=this.elapsed;
    const midpoint=(b:Box)=>({x:(b.left+b.right)/2,y:(b.top+b.bottom)/2});
    this.roamFirstLower=distance(this.p,midpoint(s.upper))<=distance(this.p,midpoint(s.lower));
-  }else if(mode==="top"||mode==="bottom"){
+  }else if(mode.startsWith("nudge-")){
+   const amount=Math.min(58,Math.max(26,Math.min(s.w,s.h)*.12));
+   const dx=mode==="nudge-left"?-amount:mode==="nudge-right"?amount:0;
+   const dy=mode==="nudge-up"?-amount:mode==="nudge-down"?amount:0;
+   const dest=fit({x:this.p.x+dx,y:this.p.y+dy},s.visible,Math.max(25,this.radius+7));
+   this.anchor={x:dest.x/s.w,y:dest.y/s.h};this.movement="fixed";this.v=zero();
+  }else if(mode!=="nearby"&&mode!=="fixed"){
    // Clear a previous hand-placed anchor. The desired area is resolved on
    // every layout measurement, so swapped panes and resized cards work.
    this.anchor=null;this.v=zero();
@@ -107,30 +113,39 @@ export class HudHudFlight{
   const explicitRoam=this.movement==="roam"&&this.roamSince!==null&&!s.reduce&&!s.intro;
   const cycle=s.reduce||s.intro?0:Math.floor((explicitRoam?this.elapsed-this.roamSince!:this.elapsed)/4);
   const preferred=this.anchor&&{x:this.anchor.x*w,y:this.anchor.y*h};
-  const directed=this.movement==="top"||this.movement==="bottom";
+  const directed=this.movement!==null&&this.movement!=="roam"&&this.movement!=="nearby"&&this.movement!=="fixed";
   if(directed){
+   const mode=this.movement!;
    const topIsUpper=(upper.top+upper.bottom)<=(lower.top+lower.bottom);
    const sideBySide=Math.min(upper.bottom,lower.bottom)-Math.max(upper.top,lower.top)>Math.min(upper.bottom-upper.top,lower.bottom-lower.top)*.55;
    const top=topIsUpper?upper:lower,bottom=topIsUpper?lower:upper;
    const union={left:Math.min(upper.left,lower.left),right:Math.max(upper.right,lower.right),top:Math.min(upper.top,lower.top),bottom:Math.max(upper.bottom,lower.bottom)};
-   const mid=(union.top+union.bottom)/2;
-   const wanted=sideBySide?(this.movement==="top"?{...union,bottom:mid}:{...union,top:mid}):(this.movement==="top"?top:bottom);
+   const midY=(union.top+union.bottom)/2,midX=(union.left+union.right)/2;
+   const wantsTop=mode==="top"||mode.startsWith("top-"),wantsBottom=mode==="bottom"||mode.startsWith("bottom-");
+   const wantsLeft=mode==="left"||mode.endsWith("-left"),wantsRight=mode==="right"||mode.endsWith("-right");
+   const vertical=wantsTop?(sideBySide?{...union,bottom:midY}:top):wantsBottom?(sideBySide?{...union,top:midY}:bottom):union;
+   const wanted=wantsLeft?{...vertical,right:Math.min(vertical.right,midX)}:wantsRight?{...vertical,left:Math.max(vertical.left,midX)}:vertical;
    const region={left:Math.max(wanted.left,visible.left),right:Math.min(wanted.right,visible.right),top:Math.max(wanted.top,visible.top),bottom:Math.min(wanted.bottom,visible.bottom)};
    const r=Math.max(25,this.radius+8),fits=region.right-region.left>=2*r&&region.bottom-region.top>=2*r;
-   // Do not scroll or cover a control to force an offscreen target. Hold a
-   // safe visible position until the requested pane comes back into view.
+   // Never scroll or cover a control just to force an offscreen target.
    const area=fits?region:visible;
-   const target=fit({x:this.p.x,y:area.top+(area.bottom-area.top)*(this.movement==="top"?.26:.74)},area,r);
+   const target=fit({
+    x:wantsLeft?area.left+(area.right-area.left)*.26:wantsRight?area.right-(area.right-area.left)*.26:mode==="center"?(area.left+area.right)/2:this.p.x,
+    y:wantsTop?area.top+(area.bottom-area.top)*.26:wantsBottom?area.bottom-(area.bottom-area.top)*.26:mode==="center"?(area.top+area.bottom)/2:this.p.y
+   },area,r);
    this.docking=true;
    let best=Infinity;
    const consider=(candidate:Point)=>{
     const p=fit(candidate,area,r);
-    let cost=distance(p,target)+.12*distance(p,this.p);
+    let cost=mode==="edge"?distance(p,this.p):distance(p,target)+.12*distance(p,this.p);
     for(const obstacle of s.blocked){const gap=clearance(p,obstacle);if(gap<r)cost+=2000+(r-gap)*15}
     if(cost<best){best=cost;this.goal=p}
    };
-   consider(target);
-   for(const x of [0,.25,.5,.75,1])for(const y of [0,.25,.5,.75,1])consider({x:area.left+x*(area.right-area.left),y:area.top+y*(area.bottom-area.top)});
+   if(mode!=="edge")consider(target);
+   for(const x of [0,.25,.5,.75,1])for(const y of [0,.25,.5,.75,1]){
+    if(mode==="edge"&&x!==0&&x!==1&&y!==0&&y!==1)continue;
+    consider({x:area.left+x*(area.right-area.left),y:area.top+y*(area.bottom-area.top)});
+   }
    return;
   }
   // Visit the last spoken word on alternate legs. Move beside the line,
@@ -291,7 +306,7 @@ export class HudHudFlight{
    }else{
     this.recovery+=t;
     const blend=1-Math.exp(-this.recovery*4);
-    const drift=s.reduce?0:this.movement==="fixed"?0:this.movement==="top"||this.movement==="bottom"?1.5:this.anchor?1.5:this.docking?3:7;
+    const drift=s.reduce?0:this.movement==="fixed"?0:this.movement&&this.movement!=="roam"&&this.movement!=="nearby"?1.5:this.anchor?1.5:this.docking?3:7;
     const aim=fit({x:this.goal.x+drift*Math.sin(this.phase*1.35),
      y:this.goal.y+drift*(s.listening?1.2:.8)*Math.sin(this.phase*2.1)-s.energy*drift},s.visible,edge);
     const speed=Math.min(1,185/Math.max(1,distance(aim,this.p)*2.25));

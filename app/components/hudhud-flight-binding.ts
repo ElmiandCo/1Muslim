@@ -8,7 +8,7 @@ const pendingMovement=new WeakMap<HTMLElement,HudHudMovement>();
 /** Scope a command to the current Home root, including a temporary orb remount. */
 export function requestHudHudFlightMovement(root:HTMLElement|null,mode:HudHudMovement){
  if(!root||!root.isConnected)return false;
- if(mode==="roam"||mode==="top"||mode==="bottom"){try{sessionStorage.removeItem(key)}catch{}}
+ if(mode!=="fixed"&&mode!=="nearby"&&!mode.startsWith("nudge-")){try{sessionStorage.removeItem(key)}catch{}}
  const apply=activeFlights.get(root);
  if(apply)apply(mode);else pendingMovement.set(root,mode);
  return true;
@@ -96,7 +96,7 @@ export function bindHudHudFlight(layer:HTMLElement){
  const applyMovement=(mode:HudHudMovement)=>{
   if(flight.held){pendingMovement.set(root,mode);return}
   pendingMovement.delete(root);avatar.returnToFlight();flight.setMovement(mode,space);dirty=true;
-  try{if(mode==="roam"||mode==="top"||mode==="bottom")sessionStorage.removeItem(key);else sessionStorage.setItem(key,JSON.stringify(flight.anchor))}catch{}
+  try{if(flight.anchor===null)sessionStorage.removeItem(key);else sessionStorage.setItem(key,JSON.stringify(flight.anchor))}catch{}
   root.dataset.orbMovement=mode;
  };
  activeFlights.set(root,applyMovement);

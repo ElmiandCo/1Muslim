@@ -1276,7 +1276,7 @@ export default function SearchHudHudCardStack({
    const movement=hudHudOrbMovementIntent(words);
    if(movement&&editorial&&requestHudHudFlightMovement(panes.root.current,movement)){
     // A private chat never becomes a public photo or search request.
-    const directed=movement==="top"||movement==="bottom";
+    const directed=movement!=="roam"&&movement!=="nearby"&&movement!=="fixed";
     setConversationOrb(true);orb.releaseFlight(directed);
     const waiting=!dual||freeLimitReached||!!directionMode||!!requestedVerseKey||quranAnalytics||!!prophetVisual||shopping||nasa.open||cinema.open||!directed&&orb.mode==="listening"||quickPersonActive||postStoryAdAt!==null;
     const reply=hudHudMovementAcknowledgment(movement,waiting);
