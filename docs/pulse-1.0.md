@@ -1,8 +1,11 @@
 # PuLsE 1.0 · #2158
-First reviewable increment, based on existing community feed rather than a new social graph.
-- Discovery, topic feed, detail, composer, search as views at /pulse. Actual posts and existing reaction/comment APIs; image comments use UnifiedPostMedia.
-- Title currently stored as the first line of the existing post body, so legacy clients remain readable. Topic labels are deterministic content hints, not trained AI classifications. HudHud writing assist is explicit, quota-guarded, and requires user acceptance. Explicit topic interests stay on this device; follows and saved-post IDs use existing account data.
-- Topic art uses existing uploaded public post photos when available and otherwise topic gradients. No unlicensed arbitrary search-photo republication. Prophets topic uses abstract gradients.
-- Home and profile SearchFeatureRails entrance, local HudHud command parser supports open, compose, latest and named author, text search. Compose opens an editable draft, never publishes automatically. Public author actions use existing profile, follow and Messenger contracts.
-- Refresh is visible-only every minute; search across matching body and public profile names is server filtered, topic filtering is within loaded pages. No counts fabricated.
-Remaining before final release: first-class persisted Pulse title/AI tags and approved image library (requires additive reviewed migration and provenance), unique authenticated post-view count without leaking viewer IDs, server topic index and account-synced interests, deeper relevance/pagination, explicit HudHud image-picker handoff and in-home dictation, richer room experience, moderation and accessibility/device validation. No production merge until exact-head CI, preview and review of API/security changes.
+## Implemented
+- Five compact views (discovery, feed, detail, composer, search); 21 original topic artworks, gradients when a post has no image, explicit topic follows and account-based ranking.
+- Shared existing public community posts, comments (including images), reactions, profile, follows, and Messenger; no second identity or social graph.
+- Persistent titles, post text, AI multi-topic classification with local fallback, individual prophet aliases, public author search/disambiguation, authenticated unique view counts, private topic preferences.
+- HudHud typed/voice commands open PuLsE, show latest posts or posts by a person, search topics, and open a private Home draft. Optional browser dictation, explicit AI writing suggestions, image upload or existing consent-gated HudHud image studio, and explicit publish only.
+- No arbitrary third-party image republication or sacred portraits; original category artwork is used, and user-selected images stay attached to their posts.
+## Database
+The additive migration pulse_topic_metadata was applied to the existing Supabase project as version 20261213190103. Verified: 114 existing posts preserved, five metadata columns, both new tables RLS-enabled, three owner-only interest policies, no anon/authenticated direct viewer-identity access, count RPC restricted to service role. Migration filename matches the applied history.
+## Release gates
+Existing app and paid access rules are unchanged. PR must pass exact-head CI, preview and integration review before production. A real signed-in mobile publish/comment/follow and voice/image flow still needs runtime smoke verification. For You ranks a bounded loaded candidate set; explicit topic and following search use server filters. View counts are unique signed-in viewers, not anonymous impressions.
