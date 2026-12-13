@@ -19,6 +19,7 @@ type Destination = {
 };
 
 const destinations: Destination[] = [
+  {label:"PuLsE",detail:"Topics and community conversations",href:"/pulse",icon:"posts"},
   {label:"Ummah Posts",detail:"What the Ummah is sharing",href:"/posts",icon:"posts"},
   {label:"DeepWatch",detail:"Films, shows and series",href:"/deepwatch",icon:"watch"},
   {label:"LIVE",detail:"Join live conversations",href:"/streaming",icon:"live"},

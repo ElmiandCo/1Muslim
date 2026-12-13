@@ -15,10 +15,15 @@ export function hudHudQuickGreeting(input:string):string|null{
   .replace(/^(?:hey |hi |hello )/,"").replace(/^please /,"").replace(/ please$/,"").trim();
  const identity=/^(?:who (?:exactly )?are you|what are you|what is your name|what's your name|(?:(?:can|could|would) you (?:please )?)?introduce yourself|(?:(?:can|could|would) you (?:please )?)?tell me (?:(?:a little(?: bit)?|a bit)(?: more)? |more )?about (?:you|yourself)|(?:i (?:wanna|want to|would like to|need to|just wanna|just want to)|i'd like to|can i) (?:know|learn|hear) (?:(?:a little(?: bit)?|a bit)(?: more)? |more )?about (?:you|yourself)|i(?:'m| am) curious about (?:you|yourself)|what (?:exactly )?(?:can|could) you do(?: for (?:me|us))?|how can you help(?: me)?|what (?:are your capabilities|are you capable of|can you help me with|do you do))$/;
  const appearance=/^(?:what do you look like|(?:(?:can|could|would) you (?:please )?)?show me (?:(?:a (?:photo|picture|image)|photos|pictures|images) of )?(?:yourself|you|your (?:own )?(?:logo|avatar|face)))$/;
- if(appearance.test(self))
+ // Indirect questions and trailing emphasis are common in settled speech.
+ // Match only complete assistant-directed turns; a named subject, account
+ // action, follow-up task, or mixed request must use the ordinary route.
+ const indirectIdentity=/^(?:(?:(?:can|could|would) you (?:please )?)?tell me (?:who you are|what you (?:are|do|can do|are able to do)|what your (?:name|purpose|role) is|about your (?:capabilities|abilities|purpose|role))|(?:i (?:wanna|want to|would like to|need to|just wanna|just want to)|i'd like to|can i) (?:know|learn|hear) (?:who you are|what you (?:are|do|can do|are able to do)|what your (?:name|purpose|role) is)|who are you exactly|what (?:kind|type) of (?:ai|assistant) are you|what are you able to do(?: for (?:me|us))?|what(?: is|'s) your (?:purpose|role)|what (?:can|could) you do on (?:1muslim(?: live)?|one muslim))$/;
+ const indirectAppearance=/^(?:(?:(?:can|could|would) you (?:please )?)?(?:show|tell) me what you look like|what does your (?:orb|avatar|logo) look like)$/;
+ if(appearance.test(self)||indirectAppearance.test(self))
   return "I’m HudHud, the AI assistant on 1Muslim.Live. I don’t have a physical face; the HudHud orb is my on-screen identity. I can help you explore the Qur’an, visual explanations and platform features.";
- if(identity.test(self))
-  return "I’m HudHud, the AI assistant on 1Muslim.Live. I can answer questions, explain topics with visual presentations, help you explore the Qur’an, and guide you to features on the platform. What would you like to explore?";
+ if(identity.test(self)||indirectIdentity.test(self))
+  return "I’m HudHud, the AI assistant on 1Muslim.Live. I can answer questions, explain topics with visual presentations, and help you explore the Qur’an, prayer and Qibla, DeepWatch, and shopping on the platform. What would you like to explore?";
  if(/^(?:(?:hey|hi|hello) )?(?:are you (?:still )?there|are you (?:still )?listening|can you hear me|you there)$/.test(address))
   return "Yes, I’m here. What’s on your mind?";
  if(/^(?:hello(?: there)?|hi(?: there)?|hey|good (?:morning|afternoon|evening))$/.test(address)||

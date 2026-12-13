@@ -2,6 +2,7 @@
 import Link from "next/link";
 import {useEffect,useState} from "react";
 import {createClient} from "../../utils/supabase/client";
+import {cleanPulseTags,pulseGradient,pulseTags} from "../lib/pulse";
 
 type WorldTile={id:string;title:string;subtitle:string;art?:string;glyph?:string;href?:string;analytics?:boolean};
 // First-party artwork only. Static subtitles deliberately avoid fabricated activity or counts.
@@ -44,20 +45,23 @@ function WorldCard({tile,onOpenAnalytics}:{tile:WorldTile;onOpenAnalytics:()=>vo
  if(tile.analytics)return <button type="button" className="hhWorldTile" data-tile={tile.id} onClick={onOpenAnalytics}>{content}</button>;
  return <article className="hhWorldTile" data-tile={tile.id}>{content}</article>;
 }
-type PostRow={id:string;body:string|null;created_at:string};
+type PostRow={id:string;body:string|null;created_at:string;post_type?:"pulse"|"community"|null;pulse_title?:string|null;pulse_tags?:string[]|null};
 type PreviewPost=PostRow&{thumbnail?:string};
 type PreviewState={owner:string;status:"loading"|"ready"|"error";posts:PreviewPost[]};
 type MediaRow={post_id:string;storage_path:string|null};
 function PostCard({post}:{post:PreviewPost}){
  const [broken,setBroken]=useState(false);
- const title=post.body?.trim()||"View your post";
+ const body=(post.body||"").replace(/\\r\\n|\\n/g,"\n").trim();
+ const isPulse=post.post_type==="pulse";
+ const title=(isPulse?post.pulse_title?.trim():"")||body.split(/\r?\n/).find(line=>line.trim())?.trim()||"View your post";
  const image=post.thumbnail&&!broken;
  const date=new Date(post.created_at);
- return <Link href={"/posts/"+encodeURIComponent(post.id)} className="hhMyPost">
-  <div className={"hhMyPostArt"+(image?" hhMyPostHasImage":"")}>
-   {image?<img src={post.thumbnail} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={()=>setBroken(true)}/>:<span aria-hidden="true">✦</span>}
+ const art=isPulse?pulseGradient(cleanPulseTags(post.pulse_tags)[0]||pulseTags(body)[0]):undefined;
+ return <Link href={(isPulse?"/pulse?post=":"/posts/")+encodeURIComponent(post.id)} className="hhMyPost">
+  <div className={"hhMyPostArt"+(image?" hhMyPostHasImage":"")} style={art?{background:art}:undefined} aria-hidden="true">
+   {image&&<img src={post.thumbnail} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={()=>setBroken(true)}/>}
   </div>
-  <div className="hhMyPostCaption"><strong>{title}</strong>{!Number.isNaN(date.getTime())&&<time dateTime={post.created_at}>{date.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}</time>}</div>
+  <div className="hhMyPostCaption"><strong>{title}</strong><div className="hhMyPostMeta"><span>{isPulse?"PuLsE":"Post"}</span>{!Number.isNaN(date.getTime())&&<time dateTime={post.created_at}>{date.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}</time>}</div></div>
  </Link>;
 }
 export default function HudHudProfileWorld({memberId,onOpenAnalytics}:{memberId:string;onOpenAnalytics:()=>void}){
@@ -74,10 +78,17 @@ export default function HudHudProfileWorld({memberId,onOpenAnalytics}:{memberId:
     const {data:{user},error:authError}=await db.auth.getUser();
     if(!active)return;
     if(authError||user?.id!==memberId){setState({owner:memberId,status:"error",posts:[]});return;}
-    const result=await db.from("posts").select("id,body,created_at").eq("user_id",memberId).order("created_at",{ascending:false}).limit(3);
+    // Preserve legacy reads if the PuLsE schema has not reached this environment.
+    const typed=await db.from("posts").select("id,body,created_at,post_type,pulse_title,pulse_tags").eq("user_id",memberId).order("created_at",{ascending:false}).limit(3);
     if(!active)return;
-    if(result.error)throw result.error;
-    const posts=(result.data||[]) as PostRow[];
+    let posts:PostRow[];
+    if(typed.error){
+     if(!["42703","PGRST204"].includes(typed.error.code))throw typed.error;
+     const result=await db.from("posts").select("id,body,created_at").eq("user_id",memberId).order("created_at",{ascending:false}).limit(3);
+     if(!active)return;
+     if(result.error)throw result.error;
+     posts=(result.data||[]) as PostRow[];
+    }else posts=(typed.data||[]) as PostRow[];
     setState({owner:memberId,status:"ready",posts});
     if(!posts.length)return;
     const attachments=await db.from("post_media").select("post_id,storage_path").eq("user_id",memberId).in("post_id",posts.map(post=>post.id)).like("mime_type","image/%").order("created_at",{ascending:true}).limit(24);
@@ -100,18 +111,20 @@ export default function HudHudProfileWorld({memberId,onOpenAnalytics}:{memberId:
  },[memberId]);
  const current=state.owner===memberId?state:{status:"loading",posts:[]};
  return <>
+  <section className="hhMyPosts" aria-label="Recent posts">
+   <div className="hhWorldHead"><h2>Recent posts</h2><Link href="/profile?section=posts">View all <span aria-hidden="true">›</span></Link></div>
+   {current.posts.length?<div className="hhMyPostRail" role="region" aria-label="Your latest posts">{current.posts.map(post=><PostCard key={post.id} post={post}/>)}</div>:
+    current.status==="loading"?<p role="status" className="hhMyPostEmpty">Loading your posts…</p>:
+    current.status==="error"?<p role="status" className="hhMyPostEmpty">Posts are unavailable right now. <Link href="/profile?section=posts">Open your posts</Link></p>:
+    <div className="hhMyPostEmpty"><strong>Create your first post</strong><p>Share something meaningful with the community.</p><Link href="/create">＋ Create a post</Link></div>}
+  </section>
+  <details className="hhWorldDisclosure"><summary>Your World <span aria-hidden="true">›</span></summary>
   <section className="hhWorldSection" aria-label="Your World">
    <div className="hhWorldHead"><h2>Your World</h2><button type="button" aria-expanded={expanded} onClick={()=>setExpanded(value=>!value)}>{expanded?"Show less":"Show all"} <span aria-hidden="true">›</span></button></div>
    <div className={"hhWorldRail"+(expanded?" hhWorldExpanded":"")} tabIndex={0} role="region" aria-label="Explore your apps">
     {WORLD.map(tile=><WorldCard key={tile.id} tile={tile} onOpenAnalytics={onOpenAnalytics}/>)}
    </div>
   </section>
-  <section className="hhMyPosts" aria-label="My Posts">
-   <div className="hhWorldHead"><h2>My Posts</h2><Link href="/profile?section=posts">View all <span aria-hidden="true">›</span></Link></div>
-   {current.posts.length?<div className="hhMyPostRail" tabIndex={0} role="region" aria-label="Your latest posts">{current.posts.map(post=><PostCard key={post.id} post={post}/>)}</div>:
-    current.status==="loading"?<p role="status" className="hhMyPostEmpty">Loading your posts…</p>:
-    current.status==="error"?<p role="status" className="hhMyPostEmpty">Posts are unavailable right now. <Link href="/profile?section=posts">Open your posts</Link></p>:
-    <div className="hhMyPostEmpty"><strong>Create your first post</strong><p>Share something meaningful with the community.</p><Link href="/create">＋ Create a post</Link></div>}
-  </section>
+  </details>
  </>;
 }

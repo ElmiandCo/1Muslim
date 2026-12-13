@@ -46,6 +46,7 @@ import {hudHudImageSubject} from "../lib/hudhud-image-subject";
 import {hudHudCitedVerseKey,hudHudQuranCloseIntent,hudHudRequestedVerseKey} from "../lib/hudhud-quran-request";
 import {useRouter} from "next/navigation";
 import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
+import {pulseCommand,stagePulseHandoff} from "../lib/pulse";
 import {hudHudProfileSlideIntent} from "../lib/hudhud-profile-slide-intent.mjs";
 
 type GuestCanvas={active:boolean;draft:string;onChange:(text:string)=>void;onSend:()=>void;onClose:()=>void;onVoiceResult:(text:string)=>void;onProfileRequest:()=>void};
@@ -463,6 +464,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   const localAction=parseHudHudLocalAction(q);
   if(localAction?.kind==="navigate"){
    stop();setError("");setThinking(false);setWebData(null);
+   if(localAction.href==="/pulse?compose=1")stagePulseHandoff(q);
    router.push(localAction.href);
    return;
   }
