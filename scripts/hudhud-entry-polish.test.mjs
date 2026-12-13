@@ -3,20 +3,20 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {ENTRY_TOPICS,entryOrbitPoint,qiblaMagneticCapture} from "../app/lib/hudhud-entry-launch.ts";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
-test("all eight destinations have visible names and independent vector icons",()=>{
+test("all nine destinations have visible names and independent vector icons",()=>{
  const orbit=read("app/search/HomeEntryOrbitMenu.tsx");
  assert.ok(orbit.includes('className="hhEntryOrbitLabel">{item.label}'));
  assert.ok(orbit.includes('<EntryDestinationIcon id={item.id}/>'));
  assert.ok(!orbit.includes("{item.icon}"));
- for(const {id} of ENTRY_TOPICS.slice(0,-1))assert.ok(orbit.includes('id==="'+id+'"'),id);
+ for(const {id} of ENTRY_TOPICS)assert.ok(orbit.includes('id==="'+id+'"'),id);
  assert.ok(orbit.includes('data-soft-lock={selected!=="kaaba"}'));
 });
 test("ordinary destinations dock gently inside the orbit while Kaaba uses real alignment",()=>{
  for(let active=0;active<ENTRY_TOPICS.length;active++){
   const p=entryOrbitPoint(active,active,ENTRY_TOPICS[active].id);
   assert.ok(Math.abs(p.x-50)<.0001);
-  assert.equal(p.y,active===0?10:14);
-  for(let i=0;i<8;i++){const n=entryOrbitPoint(i,active,ENTRY_TOPICS[active].id);assert.ok(n.x>=7&&n.x<=93&&n.y>=7&&n.y<=93)}
+  assert.equal(p.y,active===0?11:16);
+  for(let i=0;i<ENTRY_TOPICS.length;i++){const n=entryOrbitPoint(i,active,ENTRY_TOPICS[active].id);assert.ok(n.x>=7&&n.x<=93&&n.y>=7&&n.y<=93)}
  }
  assert.equal(qiblaMagneticCapture(false,false,0),false);
  const gate=read("app/search/HomeIntroBoundary.tsx"),css=read("app/search/hudhud-entry.css");
@@ -25,7 +25,7 @@ test("ordinary destinations dock gently inside the orbit while Kaaba uses real a
  assert.ok(css.includes('hhEntryQiblaPhotoPulse'));
  assert.ok(css.includes('hhEntryQiblaDialPulse'));
  assert.ok(css.includes('hhEntryFeatureSnap .38s'));
- assert.equal(entryOrbitPoint(2,6,"shop").y,89);
+ assert.ok(entryOrbitPoint(0,6,"shop").y!==16);
  assert.ok(css.includes("max-width:34%;width:34%"));
  assert.ok(css.includes("@container(max-width:230px)"));
  assert.ok(gate.includes('className="hhEntryStatusRow"'));

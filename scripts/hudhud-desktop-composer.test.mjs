@@ -17,7 +17,10 @@ test("composer has one launcher label, a real send action, and a companion for p
  assert.ok(member.includes('placeholder={composerOpen?"Writing in HudHud…":'));
  assert.ok(member.includes('className="smhCompanionComposer"'));
  assert.ok(card.includes("<span>Send</span>"));
- assert.ok(card.includes('listening?"Dictating…":"Dictate"'));
+ assert.ok(!card.includes('className="hhInlineComposeMic"'));
+ assert.ok(card.indexOf('className="hhInlineComposeCount"')<card.indexOf('className="hhInlineComposeSend"'));
+ assert.ok(card.includes('className="hhInlineComposeInterim"')&&card.includes('followSpeech.current'));
+ assert.ok(css.includes('justify-content:space-between;padding:0 18px')&&css.includes('overflow-y:auto;overflow-wrap:anywhere'));
  assert.ok(css.includes("border-radius:999px"));
  assert.ok(css.includes("hover:hover")&&css.includes("pointer:fine"));
 });

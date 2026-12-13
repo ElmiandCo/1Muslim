@@ -62,7 +62,7 @@ test("color stage is a user-controlled accessible hold, not a carousel",()=>{
  assert.match(css,/border-radius:inherit/);
  assert.match(css,/shcPhotoFloat > \.hudLiveColorStage/);
  assert.doesNotMatch(css,/position:fixed|100dvh|100vh|100vw/);
- assert.match(css,/1000ms/);
+ assert.match(css,/hudLiveColorAppear 250ms/);
  assert.match(css,/var\(--hud-live-previous\)/);
  assert.match(css,/prefers-reduced-motion:reduce/);
  assert.doesNotMatch(css,/background-image|url\(/);
