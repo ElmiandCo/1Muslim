@@ -1,3 +1,5 @@
+import {hudHudSimpleVisualCommand,hudHudCommunityPhotoSubject} from "./hudhud-public-scene-topics.ts";
+
 // A request chooses ONE appropriate presentation, not six unrelated search cards.
 // Keep this module independent from Next.js so it can be regression-tested.
 export type HudHudPresentation =
@@ -47,8 +49,11 @@ export function imageQueryFromHudHud(text:string):string|null{
    .replace(/^(?:(?:a|the)\s+)?(?:pair of\s+)?/i,"").replace(/[, ]+please$/i,"");
   if(/^(?:(?:light |dark |royal |navy |sky )?(?:blue|red|green|pink|black|white|purple|silver|gold|yellow|orange|brown) )?(?:high[ -]heel(?:ed)? shoes|high[ -]heels?|stilettos?)$/i.test(product))subject=product;
  }
+ if(!subject)subject=hudHudSimpleVisualCommand(normalized);
  const value=subject?.trim().replace(/^(?:an?|the)\s+/i,"").replace(/[?.!]+$/,"").slice(0,110);
- return value&&value.length>=2?value:null;
+ // The new community route is deliberately broad and never a private-person lookup.
+ if(value&&/\bmuslim\s+(?:school\s*)?(?:girls?|boys?|women|men)\b/i.test(value)&&/\b(?:near me|nearby|dating|contact|profile|address|phone|named)\b/i.test(value))return null;
+ return value&&value.length>=2?(hudHudCommunityPhotoSubject(value)||value):null;
 }
 
 export function selectHudHudPresentation(message:string):HudHudPresentation{

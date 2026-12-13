@@ -156,3 +156,65 @@ export function hudHudNamedBirdCaption(passage:string):RegExp|null{
  })).filter(entry=>entry.at>=0).sort((a,b)=>a.at-b.at);
  return candidates[0]?.caption||null;
 }
+
+
+// Only settled, explicit requests for concrete public subjects enter the
+// image-first response lane. Commands for apps, explanations and private
+// people are not photographs, even when the user says "show me".
+function visualCommandNoun(raw:string):string|null{
+ const q=raw.trim().replace(/[?.!]+$/,"").replace(/\s+/g," ")
+  .replace(/^(?:(?:hey|hi|okay|ok|hudhud|hud hud)[,:]?\s+)*(?:please\s+)?/i,"");
+ const lead=/^(?:(?:can|could|would|will)\s+you\s+|(?:can|could|may)\s+(?:i|we)\s+|i\s+(?:want|would like)\s+to\s+|let\s+me\s+)?(?:please\s+)?(?:show(?:\s+me|\s+us)?|display|see|view|look\s+at)\s+/i.exec(q);
+ if(!lead)return null;
+ return q.slice(lead[0].length).replace(/^(?:some|a few|an?|the)\s+/i,"")
+  .replace(/^(?:photos?|pictures?|images?|photographs?|pics?)\s+(?:of|showing)\s+/i,"")
+  .replace(/^(?:an?|the)\s+/i,"").replace(/\s+please$/i,"").trim()||null;
+}
+export function hudHudCommunityPhotoSubject(raw:string):string|null{
+ const noun=(visualCommandNoun(raw)||raw.trim().replace(/[?.!]+$/,"")
+  .replace(/^(?:photos?|pictures?|images?)\s+of\s+/i,"")).toLowerCase();
+ const found=/^muslim\s+(?:school\s*)?(girls|boys|women|men)$/.exec(noun);
+ return found?"Muslim "+found[1]:null;
+}
+// Religion is supplied by a published source caption, never inferred from a
+// person's clothes or face. Broad community requests do not identify anyone.
+export function hudHudCommunityCaptionMatches(title:string,query:string):boolean|null{
+ const group=hudHudCommunityPhotoSubject(query);
+ if(!group)return null;
+ const label=group.slice(7).toLowerCase();
+ const phrase=new RegExp("\\bmuslim\\s+(?:school\\s*)?"+label+"\\b","i");
+ if(!phrase.test(title))return false;
+ if(/\b(?:dating|personals|profile|username|contact details|phone number|logo|poster|clipart|school building|school entrance|school sign|building exterior|school uniform for sale)\b/i.test(title))return false;
+ // A school name alone does not depict a group of pupils.
+ if(/\b(?:school|college|academy)\b/i.test(title)&&
+  !/\b(?:students?|pupils?|schoolchildren|studying|learning|classroom|talking|chatting|playing|praying|reading|walking|sitting|group|friends|school uniforms|children)\b/i.test(title))return false;
+ return true;
+}
+export function hudHudCommunitySourceAllowed(pageUrl:string,imageUrl:string){
+ try{
+  const page=new URL(pageUrl),image=new URL(imageUrl);
+  if(page.protocol!=="https:"||image.protocol!=="https:"||page.username||page.password||image.username||image.password)return false;
+  const host=page.hostname.replace(/^www\./,"");
+  return host==="pexels.com"&&page.pathname.startsWith("/photo/")&&image.hostname==="images.pexels.com"||
+   host==="unsplash.com"&&page.pathname.startsWith("/photos/")&&image.hostname==="images.unsplash.com"||
+   host==="commons.wikimedia.org"&&/^\/wiki\/File(?::|%3A)/i.test(page.pathname)&&
+    ["upload.wikimedia.org","thumb.wikimedia.org"].includes(image.hostname);
+ }catch{return false}
+}
+export function hudHudSimpleVisualCommand(raw:string):string|null{
+ const noun=visualCommandNoun(raw);
+ if(!noun||noun.length>90||/\b(?:my|mine|our|ours|your|yours|their|private|personal|profile|account|address|phone|email|nearby|near me|password|secret|contact|dating|named|called|how|why|when|where|what|which|explain|compare|meaning|steps|instructions|settings|results|times|code|without|never mind|instead|actually)\b|[@:/]/i.test(noun))return null;
+ const community=hudHudCommunityPhotoSubject(noun);
+ if(community)return community;
+ // Keep full modifiers, rather than silently turning a red panda into a panda.
+ const subject=noun.replace(/^(?:(?:light|dark)\s+)?(?:red|blue|green|yellow|black|white|pink|purple|orange|brown|gray|grey|silver|gold)\s+/i,"");
+ const publicTopic=HUDHUD_PUBLIC_PHOTO_TOPICS.find(t=>{
+  if(/^(?:shahada|salah-prayer|zakat|sawm-ramadan|hajj-kaaba|texas-map)$/.test(t.id))return false;
+  const m=t.spoken.exec(subject);
+  return m?.index===0&&m[0].length===subject.length;
+ });
+ const common=/^(?:red pandas?|polar bears?|mountain lions?|sea lions?|blue whales?|octop(?:us|uses|i)|jellyfish|sea turtles?|turtles?|sharks?|walrus(?:es)?|rabbits?|pandas?|moose|airplanes?|trains?|bicycles?|cars?|motorcycles?|laptops?|smartphones?|microscopes?|telescopes?|headphones?|rockets?|satellites?|hijabs?|headscarves?|flowers?|roses?|bananas?|mango(?:es|s)?|watermelons?|apples?|oranges?|pineapples?|strawberr(?:y|ies)|(?:iphone|ipad|macbook)(?: [a-z0-9 ]{1,20})?|lamborghinis?|ferraris?|porsches?|teslas?|bmw|range rover|toyota supra|great wall of china|eiffel tower|statue of liberty|grand canyon|mount everest|niagara falls|golden gate bridge|pyramids of giza|moon|sun|earth|jupiter|saturn|mars|solar system|kaaba|mosques?)$/i;
+ // Keep the existing canonical cheetah subject used by the narration director.
+ if(/^cheetahs?$/i.test(noun))return "cheetah";
+ return publicTopic||common.test(noun)||common.test(subject)?noun:null;
+}

@@ -2,7 +2,7 @@ import {evaluatePhotos} from "./hudhud-openai-intelligence.ts";
 import sharp from "sharp";
 import {photoLabels} from "./one-muslim-image-providers.ts";
 import {createHash} from "node:crypto";
-import {HUDHUD_PUBLIC_PHOTO_TOPICS,hudHudPublicBeatFocus} from "../../app/lib/hudhud-public-scene-topics.ts";
+import {HUDHUD_PUBLIC_PHOTO_TOPICS,hudHudPublicBeatFocus,hudHudCommunityPhotoSubject} from "../../app/lib/hudhud-public-scene-topics.ts";
 import {constraints, matchesContext} from "../../app/lib/hudhud-visual-training.ts";
 import {hudHudFamilyPhotoMetadataAllowed} from "../../app/lib/hudhud-family-visual-safety.ts";
 import {claimVisionUnit} from "./search-api-quota.ts";
@@ -154,7 +154,10 @@ export async function verifyTopPhotos(ranked:Photo[],target:string,moderation:Pr
   .sort((a,b)=>score(b)-score(a)).slice(0,maxChecks);
  const batch=eligible.slice(0,15).filter(p=>score(p)>=0&&approvedAsset(p.imageUrl)).slice(0,4);
  const [safe,checks,decisions]=await Promise.all([moderation,Promise.all(top.map(p=>check(p.imageUrl))),
-  evaluatePhotos(target,batch.map(p=>p.imageUrl)).catch(()=>[] as boolean[])]);
+  // A model cannot determine a real person\u2019s religion or identity from pixels.
+  // Community relevance comes from the published caption. Mandatory family
+  // moderation above still runs on every image; local decode also remains.
+  hudHudCommunityPhotoSubject(target)?Promise.resolve([] as boolean[]):evaluatePhotos(target,batch.map(p=>p.imageUrl)).catch(()=>[] as boolean[])]);
  decisions.forEach((ok,index)=>{
   const p=batch[index];
   scores.set(p,ok?score(p)+5:-1);
