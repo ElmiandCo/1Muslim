@@ -22,7 +22,7 @@ export function hudHudOrbMovementIntent(input:string):HudHudMovement|null{
   if(/^(?:down(?:stairs)?|down below|below|(?:bottom|lower)(?: (?:part|half|screen|panel|pane|card|area|section))?(?: of (?:the |this |my )?(?:screen|page|display|home(?: screen)?|presentation))?)$/.test(destination))return "bottom";
  }
  // Remove only a direct request prefix, not words from a general question.
- q=addressed;
+ q=/^you (?:don't|do not) have to stay\b/.test(q)?q:addressed;
  const free=/^(?:(?:you (?:can|may|are free to|have permission to)|feel free to|go ahead and|to|i (?:allow|permit) you to)\s+)?(?:move around(?: freely)?|roam(?: around| freely)?|fly around(?: freely)?|move freely|fly freely|move (?:up and down|down and up)|go (?:up and down|down and up)|move (?:around|across|between|through) (?:both (?:screens|panels|panes|cards)|the (?:two|upper and lower) (?:screens|panels|panes|cards))|(?:move|fly|roam) (?:wherever|anywhere)(?: you (?:want|like))?|resume (?:free movement|roaming)|(?:unpin|release) (?:yourself|the orb))$/;
  if(free.test(q)||/^(?:you (?:don't|do not) have to stay (?:here|there|in one place)|no need to stay (?:here|there|in one place))$/.test(q))return "roam";
  if(/^(?:(?:you can|you may|please|to)\s+)?(?:stay|hover|hang out|move around) (?:around (?:here|there|this area|that area)|near (?:here|there|this spot|that spot)|nearby|in this area|in that area|close (?:to here|to there|by))$/.test(q)||/^(?:you can )?(?:move|roam) around a little (?:here|there)$/.test(q))return "nearby";

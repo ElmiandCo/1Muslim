@@ -55,7 +55,7 @@ test("real binding handles permission, stored anchor, scoped queued remount and 
 test("guest/member final voice and typed messages use the shared local command before search",()=>{
  const stack=read("app/search/SearchHudHudCardStack.tsx"),guest=read("app/search/SearchGuestHudHudHome.tsx"),member=read("app/search/SearchMemberHome.tsx"),caption=read("app/lib/use-hudhud-guest-voice-caption.ts");
  assert.match(stack,/requestHudHudFlightMovement\(panes\.root\.current,movement\)/);
- assert.match(stack,/setConversationOrb\(true\);orb\.releaseFlight\(\)/);
+ assert.match(stack,/setConversationOrb\(true\);orb\.releaseFlight\(directed\)/);
  assert.match(stack,/\(!privateConversation\|\|!!heldColorCue\|\|conversationOrb\)/);
  for(const home of [guest,member]){
   assert.ok(home.indexOf("if(hudHudOrbMovementIntent(text)&&fusionPort.current?.(text))")<home.indexOf("const spaceRequest=nasaQuestionFollowup(text)"));
@@ -64,7 +64,11 @@ test("guest/member final voice and typed messages use the shared local command b
  assert.match(caption,/if\(hudHudOrbMovementIntent\(full\)\)\{[\s\S]*?setTimeout\(flush,1250\)/);
  assert.match(member,/if\(hudHudOrbMovementIntent\(words\)&&answerCurrent\(words\)\)return/);
  assert.match(stack,/!speaking&&!storyboard\?\.playing&&!preparing&&!voicePending&&!welcomeActive/);
- assert.match(read("app/lib/use-hudhud-orb-presentation.ts"),/function releaseFlight\(\)\{if\(current==="docked"\)setMode\("free"\)\}/);
+ const transport=read("app/lib/use-hudhud-orb-presentation.ts");
+ assert.match(transport,/function releaseFlight\(directed=false\)/);
+ const release=transport.slice(transport.indexOf(" function releaseFlight("),transport.indexOf(" return {mode:current,tap,suspend,releaseFlight}"));
+ assert.match(release,/directed&&current==="listening"/);
+ assert.doesNotMatch(release,/toggle\?\.\(|release\?\.\(|listen\?\.\(/);
 });
 
 test("addressed upper/lower instructions are parsed before general chat, including the exact reported failure",()=>{
