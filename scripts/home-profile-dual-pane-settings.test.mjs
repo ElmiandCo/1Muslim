@@ -7,7 +7,7 @@ test("Home avatar, Settings and voice share the local profile path",()=>{
  assert.match(home,/aria-label="Show my profile presentation" onClick=\{\(\)=>runQuestion\("show my profile","hudhud"\)\}/);
  assert.match(home,/aria-label="Settings"[\s\S]{0,180}if\(member\)runQuestion\("show my profile","hudhud"\)/);
  assert.match(home,/hudHudProfileSlideIntent\(text\)[\s\S]{0,200}setProfileSlideOpen\(true\)/);
- assert.match(home,/onClose=\{\(\)=>setProfileSlideOpen\(false\)\}/);
+ assert.match(home,/onClose=\{\(\)=>\{setProfileSlideOpen\(false\);clearHomeProfileMarker\(\)\}\}/);
  assert.match(home,/onFocus=\{\(\)=>\{setProfileSlideOpen\(false\);setFocused\(true\)/);
  assert.match(home,/1muslim:profile-saved/);
 });
@@ -54,7 +54,7 @@ test("My Posts previews only authenticated owner's real posts and authorized thu
  const world=read("app/search/HudHudProfileWorld.tsx");
  assert.match(world,/user\?\.id!==memberId/);
  assert.match(world,/from\("posts"\)\.select\("id,body,created_at"\)\.eq\("user_id",memberId\)/);
- assert.match(world,/from\("post_media"\)[\s\S]{0,220}\.eq\("user_id",memberId\)[\s\S]{0,180}\.like\("mime_type","image\/%"\)/);
+ assert.match(world,/from\("post_media"\)[\s\S]{0,220}\.eq\("user_id",memberId\)[\s\S]{0,260}\.like\("mime_type","image\/%"\)/);
  assert.match(world,/createSignedUrls\(paths,600\)/);
  assert.match(world,/subscription\.unsubscribe\(\)/);
  assert.match(world,/state\.owner===memberId/);
@@ -63,4 +63,23 @@ test("My Posts previews only authenticated owner's real posts and authorized thu
  assert.match(world,/Posts are unavailable/);
  assert.match(world,/Create your first post/);
  assert.doesNotMatch(world,/3 unread|2 new alerts|128 likes|continue watching at/);
+});
+
+import {homeProfileDestination,privateUtilityPath} from "../app/lib/home-profile-navigation.ts";
+test("private destinations suppress both global chrome surfaces and restore the Home profile",()=>{
+ assert.equal(privateUtilityPath("/messages"),true);assert.equal(privateUtilityPath("/messages/new"),true);assert.equal(privateUtilityPath("/notifications"),true);assert.equal(privateUtilityPath("/messages-other"),false);
+ assert.equal(homeProfileDestination("/messages"),"/messages?from=home-profile");
+ const nav=read("app/components/GlobalNavigation.tsx"),orb=read("app/components/HudHudChatLauncher.tsx"),world=read("app/search/HudHudProfileWorld.tsx"),home=read("app/search/SearchMemberHome.tsx"),messages=read("app/messenger-design/MessengerDesignClient.tsx"),activity=read("app/notifications/page.tsx");
+ assert.ok(nav.includes('(?:messages|notifications)'));assert.ok(orb.includes('(?:messages|notifications)'));
+ assert.ok(world.includes("rememberHomeProfile(memberId)"));assert.ok(home.includes("wantsHomeProfile()"));assert.ok(messages.includes("<PrivateUtilityBack/>"));assert.ok(activity.includes('<PrivateUtilityBack className="nmBack"/>'));
+});
+test("profile shop and games reuse real launchers, Regions uses the existing atlas",()=>{
+ const world=read("app/search/HudHudProfileWorld.tsx"),home=read("app/search/SearchMemberHome.tsx");
+ assert.ok(world.includes('action:"shop"'));assert.ok(home.includes('entryLaunch.open("shop")'));assert.ok(home.includes('runQuestion("open games","hudhud")'));assert.ok(world.includes("/maps/ummah-world-light.svg"));assert.ok(world.includes("/profile?section=muslimeen&filter=regions"));
+});
+test("My Posts deletion has a separate accessible X and confirmed owner-only deletion, then collapse",()=>{
+ const world=read("app/search/HudHudProfileWorld.tsx"),css=read("app/search/hudhud-profile-slide.css");
+ assert.ok(world.includes('className="hhMyPostRemove"'));assert.ok(world.includes('role="alertdialog"'));assert.ok(world.includes(">No</button>"));assert.ok(world.includes('"Yes"'));
+ assert.ok(world.includes("user?.id!==memberId"));assert.ok(world.includes('method:"DELETE"'));assert.ok(world.includes('result?.ok!==true'));assert.ok(world.includes('setRemoving(target.id)'));assert.ok(world.includes('posts:old.posts.filter'));
+ assert.ok(css.includes("data-removing=true"));assert.ok(css.includes("flex-basis:0"));assert.ok(css.includes("prefers-reduced-motion"));
 });

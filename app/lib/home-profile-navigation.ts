@@ -38,3 +38,8 @@ export function backFromPrivateUtility(router:{back:()=>void;replace:(href:strin
  }catch{}
  router.replace("/search");
 }
+
+export function clearHomeProfileMarker(){
+ if(typeof window==="undefined")return;
+ try{const url=new URL(location.href);if(url.searchParams.has("profile")&&(url.pathname==="/search"||url.pathname==="/")){url.searchParams.delete("profile");history.replaceState(history.state,"",url.pathname+url.search)}sessionStorage.removeItem(HOME_PROFILE_SNAPSHOT)}catch{}
+}

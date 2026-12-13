@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import {useEffect,useRef,useState} from "react";
-import {homeProfileDestination,rememberHomeProfile,readHomeProfileSnapshot} from "../lib/home-profile-navigation";
+import {homeProfileDestination,rememberHomeProfile,readHomeProfileSnapshot,wantsHomeProfile} from "../lib/home-profile-navigation";
 import {createClient} from "../../utils/supabase/client";
 
 type WorldTile={id:string;title:string;subtitle:string;art?:string;glyph?:string;href?:string;analytics?:boolean;action?:"shop"|"game"};
@@ -66,7 +66,7 @@ export default function HudHudProfileWorld({memberId,onOpenAnalytics,onOpenShop,
  const [expanded,setExpanded]=useState(false);
  const [ask,setAsk]=useState<PreviewPost|null>(null),[removing,setRemoving]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  const pending=useRef(false),mounted=useRef(true),timer=useRef<number|undefined>(undefined);
- useEffect(()=>{mounted.current=true;const snapshot=readHomeProfileSnapshot(memberId);if(snapshot)setExpanded(snapshot.expanded);return()=>{mounted.current=false;if(timer.current!==undefined)clearTimeout(timer.current)}},[memberId]);
+ useEffect(()=>{mounted.current=true;const snapshot=wantsHomeProfile()?readHomeProfileSnapshot(memberId):null;if(snapshot)setExpanded(snapshot.expanded);return()=>{mounted.current=false;if(timer.current!==undefined)clearTimeout(timer.current)}},[memberId]);
  const [state,setState]=useState<PreviewState>({owner:memberId,status:"loading",posts:[]});
  useEffect(()=>{
   const db=createClient();let active=true;
