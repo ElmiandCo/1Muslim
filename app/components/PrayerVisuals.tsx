@@ -3,6 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import type {ReactNode} from "react";
 import type {SalahStage} from "./PrayerEducationData";
+import {SALAH_ILLUSTRATIONS,salahPoseForStep} from "../lib/hudhud-salah-guide";
 import {PrayerUiIcon} from "./icons/PrayerTimeIcon";
 
 export function PrayerShell({title,back="/",children,eyebrow}:{title:string;back?:string;children:ReactNode;eyebrow?:string}){
@@ -47,29 +48,12 @@ export function PrayerScene({night=false}:{night?:boolean}){
  * Filenames in /public/assets are case-sensitive on Vercel.
  * A single figure and art style is reused throughout the preview cards and lesson.
  */
-const SALAH_ILLUSTRATIONS = {
- takbir: "/assets/takbir.PNG",
- qiyam: "/assets/qiyam.PNG",
- ruku: "/assets/ruku.PNG",
- sujud: "/assets/sujud.PNG",
- tashahhud: "/assets/tashahhud.PNG",
- taslim: "/assets/taslim.PNG"
-} as const;
-
 export function PositionIllustration({stage,stepId}:{stage:SalahStage;stepId?:string}){
- const pose=stepId==="takbir"?"takbir":stepId==="salam"?"taslim":
-  (stage==="bow"?"ruku":stage==="prostrate"?"sujud":stage==="sit"?"tashahhud":"qiyam");
- const title=({
-  takbir:"Raising both hands to begin Salah",
-  qiyam:"Standing in Salah (Qiyām)",
-  ruku:"Bowing for Rukūʿ",
-  sujud:"Prostrating for Sujūd",
-  tashahhud:"Sitting during Tashahhud",
-  taslim:"Completing Salah with Taslīm"
- } as const)[pose];
+ const pose=salahPoseForStep(stage,stepId);
+ const title=SALAH_ILLUSTRATIONS[pose].alt;
  return <Image
   className="prayerPositionIllustration"
-  src={SALAH_ILLUSTRATIONS[pose]}
+  src={SALAH_ILLUSTRATIONS[pose].src}
   alt={title}
   width={680}
   height={840}

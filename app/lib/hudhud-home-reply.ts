@@ -2,6 +2,7 @@ import {photoIntroduction} from "./hudhud-continuity.ts";
 import type {HudHudLine} from "../hudhud/HudHudFocusStage";
 import {imageQueryFromHudHud} from "./hudhud-presentation.ts";
 import {hudHudProphetVisual} from "./hudhud-prophet-visual.ts";
+import {hudHudSalahGuideContent,hudHudSalahGuideIntent} from "./hudhud-salah-guide.ts";
 
 export const unavailablePhoto="I couldn't display a matching image.";
 const mediaAdvice=/\b(?:commercial use|non[- ]commercial|royalty[- ]free|licen[cs](?:ing|ed?|es)|copyright|usage rights|permission to (?:use|reproduce)|(?:i (?:can|could|can also)|would you like me to) (?:also )?(?:generate|create|draw))\b/i;
@@ -11,6 +12,9 @@ const requestedRights=/\b(?:copyright|licen[cs]|commercial|rights|permission|gen
 /** The Home client, not the text provider, knows when a picture is visible.
  * Source credits and the original server response are kept separately. */
 export function homeReply(question:string,line:HudHudLine):HudHudLine{
+ // The existing successful metered turn chooses this reviewed local curriculum,
+ // not generic photos or generated religious instructions.
+ if(line.role==="assistant"&&!line.profileAvatar&&hudHudSalahGuideIntent(question))return {role:"assistant",content:hudHudSalahGuideContent(),homeVisual:"answer",salahGuide:true};
  if(line.profileAvatar||line.verses?.length||line.verifiedHadith||line.presentation?.kind==="verse"||
    line.presentation?.kind==="results"||hudHudProphetVisual(question))return line;
  const subject=imageQueryFromHudHud(question)||
