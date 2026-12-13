@@ -105,3 +105,40 @@ test("respect the visible area, avoid photo center and recompute when viewport o
  for(let i=0;i<600;i++)f.step(1/60,blocked);
  assert.ok(f.p.y<300);
 });
+
+test("expanded spatial vocabulary distinguishes corners, sides, center, relative movement and clearance",()=>{
+ const cases=[
+ ["HudHud, move to the top left corner","top-left"],["can you fly to the upper-right corner?","top-right"],["stay in the lower left of the screen","bottom-left"],["go to the bottom right corner","bottom-right"],
+ ["you move to the left","left"],["please move yourself to the right side","right"],["come back to the middle","center"],["go to the center of the screen","center"],
+ ["move a little higher","nudge-up"],["move down a bit","nudge-down"],["shift slightly left","nudge-left"],["could you move a little to the right?","nudge-right"],
+ ["move out of the way","edge"],["move away from the captions","edge"],["give the picture some room","edge"],["freeze","fixed"],["stay put","fixed"],["stay close","nearby"],["keep moving","roam"]
+ ];
+ for(const [phrase,expected] of cases)assert.equal(hudHudOrbMovementIntent(phrase),expected,phrase);
+ for(const phrase of ["move the chat to the left","go to the right restaurant","top left image","move my car a little higher","can you explain how to move left?","he said move to the center","move to the left but stay at the bottom","play the video in the upper right corner"])assert.equal(hudHudOrbMovementIntent(phrase),null,phrase);
+ for(const [,mode] of cases)assert.ok(hudHudMovementAcknowledgment(mode).length>10);
+});
+test("orb navigates to each actual screen quadrant and stays there without teleporting",()=>{
+ const placements=[["top-left",p=>p.x<195&&p.y<315],["top-right",p=>p.x>195&&p.y<315],["bottom-left",p=>p.x<195&&p.y>325],["bottom-right",p=>p.x>195&&p.y>325],["left",p=>p.x<195],["right",p=>p.x>195],["center",p=>Math.abs(p.x-195)<10&&Math.abs(p.y-320)<10]];
+ for(const hz of [30,60,120]){
+  const flight=new HudHudFlight(space,{x:.5,y:.5});
+  for(const [mode,valid] of placements){
+   flight.setMovement(mode,space);
+   for(let i=0;i<7*hz;i++){const prior={...flight.p};flight.step(1/hz,space);assert.ok(Math.hypot(flight.p.x-prior.x,flight.p.y-prior.y)<20);}
+   assert.ok(valid(flight.p),mode+" "+JSON.stringify(flight.p));
+  }
+ }
+});
+test("small nudges use a bounded offset and remain fixed; clearance chooses a safe edge",()=>{
+ const f=new HudHudFlight(space,{x:.5,y:.25});
+ const initial={...f.p};
+ f.setMovement("nudge-right",space);assert.equal(f.movement,"fixed");
+ for(let i=0;i<400;i++)f.step(1/60,space);
+ assert.ok(f.p.x-initial.x>=25&&f.p.x-initial.x<=60);assert.ok(Math.abs(f.p.y-initial.y)<3);
+ const right={...f.p};f.setMovement("nudge-down",space);
+ for(let i=0;i<400;i++)f.step(1/60,space);
+ assert.ok(f.p.y-right.y>=25&&f.p.y-right.y<=60);assert.ok(Math.abs(f.p.x-right.x)<3);
+ const blocked={...space,blocked:[{left:70,right:320,top:45,bottom:595}]};
+ f.setMovement("edge",blocked);
+ for(let i=0;i<600;i++)f.step(1/60,blocked);
+ assert.ok(f.p.x<70||f.p.x>320||f.p.y<45||f.p.y>595);
+});
