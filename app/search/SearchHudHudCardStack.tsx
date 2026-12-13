@@ -40,7 +40,7 @@ import {hudHudMessengerSpokenLines} from "../lib/hudhud-messenger-spoken-lines.m
 import {useNarrationRows} from "./useCaptionRows";
 import HudHudSpokenLine from "./HudHudSpokenLine";
 import HudHudParallelResearch,{useHudHudParallelResearch} from "./HudHudParallelResearch";
-import {publishEmptyMediaStageSignal,singleHeroEmptyMode} from "../lib/hudhud-empty-media-policy.mjs";
+import {publishEmptyMediaStageSignal,singleHeroEmptyMode,homePhotoAttemptMatches,type HomePhotoAttempt} from "../lib/hudhud-empty-media-policy.mjs";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import HudHudMessengerComposer from "./HudHudMessengerComposer";
 import HudHudCardComposer,{type HudHudInlineComposer} from "./HudHudCardComposer";
@@ -858,8 +858,11 @@ export default function SearchHudHudCardStack({
  useEffect(()=>()=>{if(homeFadeTimer.current!==null)clearTimeout(homeFadeTimer.current)},[]);
  const currentFrame=useRef(frameKey);
  useLayoutEffect(()=>{currentFrame.current=frameKey},[frameKey]);
- const homePhotoReady=(src:string)=>{
-  if(!line||!src||currentFrame.current!==frameKey)return;
+ const homePhotoAttempt=useRef<HomePhotoAttempt<typeof line>|null>(null);
+ const isCurrentHomePhoto=(attempt:HomePhotoAttempt<typeof line>|null,src:string)=>
+  homePhotoAttemptMatches(homePhotoAttempt.current,attempt,line,frameKey,src);
+ const homePhotoReady=(src:string,attempt:HomePhotoAttempt<typeof line>|null)=>{
+  if(!line||!src||currentFrame.current!==frameKey||!isCurrentHomePhoto(attempt,src))return;
   const previous=paintedHomePhoto.current.line===line&&(portraitActive||africa||paintedHomePhoto.current.frameKey===frameKey)?paintedHomePhoto.current.src:null;
   if(previous===src&&paintedHomePhoto.current.frameKey===frameKey)return;
   paintedHomePhoto.current={line,frameKey,src};
@@ -1154,9 +1157,17 @@ export default function SearchHudHudCardStack({
  const waitingForIdle=dual&&!hasReply&&!displayedPreview&&!rapidPhotoSubject&&(!ambientImage||!showingIdle);
  const imageUrl=!prophetVisual&&!directionMode&&!fastPhoto.photo&&rapidPhotoSubject&&fastPhoto.holdUrl?
   fastPhoto.holdUrl:waitingForIdle?null:basePhotoUrl;
- const failHomePhoto=(url:string)=>{
-  if(currentFrame.current!==frameKey||!hasReply)return;
+ // Commit a new lease even if an earlier answer used exactly the same URL.
+ // An obsolete decode/timeout cannot settle or fail a successor attempt.
+ useLayoutEffect(()=>{
+  const attempt=imageUrl?{line,frameKey,src:imageUrl}:null;
+  homePhotoAttempt.current=attempt;
+  return ()=>{if(homePhotoAttempt.current===attempt)homePhotoAttempt.current=null};
+ },[line,frameKey,imageUrl]);
+ const failHomePhoto=(url:string,attempt:HomePhotoAttempt<typeof line>|null)=>{
+  if(currentFrame.current!==frameKey||!hasReply||!isCurrentHomePhoto(attempt,url))return;
   setFailedSources(old=>{
+   if(!isCurrentHomePhoto(attempt,url))return old;
    const urls=old?.turn===line&&old?.session===readerSession?old?.urls||[]:[];
    return urls.includes(url)?old:{turn:line,session:readerSession,urls:[...urls,url]};
   });
@@ -1171,7 +1182,8 @@ export default function SearchHudHudCardStack({
   if(!downloading||!imageUrl)return;
   // Rotate a stalled candidate quickly when an alternative exists. Give
   // the last source its full network budget, including the decode step.
-  const timer=window.setTimeout(()=>failHomePhoto(imageUrl),sourceImages.length>1?2200:20000);
+  const attempt=homePhotoAttempt.current;
+  const timer=window.setTimeout(()=>failHomePhoto(imageUrl,attempt),sourceImages.length>1?2200:20000);
   return ()=>clearTimeout(timer);
  },[imageUrl,frameKey,line,sourceImages.length,downloading]);
  const lastPainted=portraitActive||africa?lastInAnswer:paintedHomePhoto.current.line===line&&paintedHomePhoto.current.frameKey===frameKey?paintedHomePhoto.current.src:null;
@@ -2193,13 +2205,15 @@ export default function SearchHudHudCardStack({
         loading="eager" referrerPolicy="no-referrer"
         onLoad={async event=>{
          const img=event.currentTarget;
+         const attempt=homePhotoAttempt.current;
+         if(!isCurrentHomePhoto(attempt,imageUrl))return;
          const ready=await decodeHomePhoto(img,imageUrl);
-         if(!img.isConnected||currentFrame.current!==frameKey)return;
-         if(!ready){failHomePhoto(imageUrl);return}
+         if(!img.isConnected||currentFrame.current!==frameKey||!isCurrentHomePhoto(attempt,imageUrl))return;
+         if(!ready){failHomePhoto(imageUrl,attempt);return}
          if(!presentationVisible)fastPhoto.onPhotoLoaded(imageUrl);
-         if(hasReply)homePhotoReady(imageUrl);
+         if(hasReply)homePhotoReady(imageUrl,attempt);
         }}
-        onError={()=>failHomePhoto(imageUrl)}/>
+        onError={event=>{if(event.currentTarget.isConnected)failHomePhoto(imageUrl,homePhotoAttempt.current)}}/>
        {night&&resetFading&&<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}
         alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}</>:
       night&&resetFading?<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}

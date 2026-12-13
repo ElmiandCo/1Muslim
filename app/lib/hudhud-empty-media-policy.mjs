@@ -72,3 +72,10 @@ export function singleHeroEmptyMode({eligible,verifiedDecoded,existingVisual}){
  if(existingVisual===true)return "inactive";
  return "center";
 }
+
+/** A decode, timeout or failure belongs to a particular committed image
+ * attempt, not merely a repeated question/frame/URL. Ephemeral, local only. */
+export function homePhotoAttemptMatches(active,captured,line,frameKey,src){
+ return Boolean(active&&captured&&active===captured&&captured.line===line&&
+  captured.frameKey===frameKey&&captured.src===src&&typeof src==="string"&&src.length>0);
+}

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {resolveEmptyMedia,emptyMediaCenter,advanceEmptyMediaFlight,publishEmptyMediaStageSignal,singleHeroEmptyMode} from "../app/lib/hudhud-empty-media-policy.mjs";
+import {resolveEmptyMedia,emptyMediaCenter,advanceEmptyMediaFlight,publishEmptyMediaStageSignal,singleHeroEmptyMode,homePhotoAttemptMatches} from "../app/lib/hudhud-empty-media-policy.mjs";
 import {readFileSync} from "node:fs";
 const s={"turn":"t2","subject":"cats","scene":"s2"},old={"turn":"t1","subject":"cats","scene":"s1"},dogs={"turn":"t1","subject":"dogs","scene":"s1"},ready={"scope":{"turn":"t2","subject":"cats","scene":"s2"},"verified":true,"decoded":true,"readyToPaint":true},held={"scope":{"turn":"t1","subject":"cats","scene":"s1"},"verified":true,"decoded":true,"painted":true,"validatedFor":{"turn":"t2","subject":"cats","scene":"s2"}},base={"scope":{"turn":"t2","subject":"cats","scene":"s2"},"eligible":true},media={"left":0,"right":390,"top":0,"bottom":320},visible={"left":0,"right":390,"top":0,"bottom":700},geo={"mode":"center","media":{"left":0,"right":390,"top":0,"bottom":320},"visible":{"left":0,"right":390,"top":0,"bottom":700},"radius":34,"placementAllowed":true};
 test("inactive specialized view",()=>assert.equal((()=>resolveEmptyMedia({...base,eligible:false})==="inactive")(),true));
@@ -105,4 +105,39 @@ test("actual shared stage uses exact decoded evidence and mounted stage refs",()
  assert.match(source,/publishEmptyMediaStageSignal\(panes\.root\.current,drag\.stageRef\.current,emptyHeroMode\)/);
  assert.match(source,/existingVisual:emptyHeroDecoded\|\|Boolean\(previousPresentedUrl\)/);
  assert.match(source,/!layeredMedia&&!suspended&&!shopping/);
+});
+
+test("current decode has the exact committed image attempt",()=>{
+ const line={},active={line,frameKey:"scene",src:"/cat.webp"};
+ assert.equal(homePhotoAttemptMatches(active,active,line,"scene","/cat.webp"),true);
+});
+test("late decode from previous answer with identical question and URL is ignored",()=>{
+ const line={},next={},old={line,frameKey:"scene",src:"/cat.webp"},active={line:next,frameKey:"scene",src:"/cat.webp"};
+ assert.equal(homePhotoAttemptMatches(active,old,line,"scene","/cat.webp"),false);
+});
+test("late decode or timeout cannot affect a replacement image in the same scene",()=>{
+ const line={},old={line,frameKey:"scene",src:"/cat-a.webp"},active={line,frameKey:"scene",src:"/cat-b.webp"};
+ assert.equal(homePhotoAttemptMatches(active,old,line,"scene","/cat-a.webp"),false);
+ assert.equal(homePhotoAttemptMatches(active,active,line,"scene","/cat-a.webp"),false);
+});
+test("return to the same URL creates a distinct attempt, not an ABA match",()=>{
+ const line={},old={line,frameKey:"scene",src:"/cat.webp"},active={...old};
+ assert.equal(homePhotoAttemptMatches(active,old,line,"scene","/cat.webp"),false);
+ assert.equal(homePhotoAttemptMatches(active,active,line,"scene","/cat.webp"),true);
+});
+test("reset revokes the old attempt",()=>{
+ const line={},old={line,frameKey:"scene",src:"/cat.webp"};
+ assert.equal(homePhotoAttemptMatches(null,old,line,"scene","/cat.webp"),false);
+});
+test("a current token still cannot settle a different turn or scene",()=>{
+ const line={},active={line,frameKey:"scene",src:"/cat.webp"};
+ assert.equal(homePhotoAttemptMatches(active,active,{},"scene","/cat.webp"),false);
+ assert.equal(homePhotoAttemptMatches(active,active,line,"next","/cat.webp"),false);
+});
+test("shared stage checks attempt before and after real decode and scopes timeout",()=>{
+ const source=readFileSync(new URL("../app/search/SearchHudHudCardStack.tsx",import.meta.url),"utf8");
+ assert.match(source,/homePhotoAttempt\.current=attempt/);
+ assert.match(source,/if\(homePhotoAttempt\.current===attempt\)homePhotoAttempt\.current=null/);
+ assert.match(source,/const attempt=homePhotoAttempt\.current;\s*if\(!isCurrentHomePhoto\(attempt,imageUrl\)\)return;\s*const ready=await decodeHomePhoto\(img,imageUrl\);\s*if\(!img\.isConnected\|\|currentFrame\.current!==frameKey\|\|!isCurrentHomePhoto\(attempt,imageUrl\)\)return;/);
+ assert.match(source,/setTimeout\(\(\)=>failHomePhoto\(imageUrl,attempt\)/);
 });

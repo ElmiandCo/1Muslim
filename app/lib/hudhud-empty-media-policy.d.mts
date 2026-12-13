@@ -12,3 +12,6 @@ export function advanceEmptyMediaFlight(previous:EmptyMediaFlightLeg|null,positi
 
 export function publishEmptyMediaStageSignal(root:HTMLElement|null,pane:HTMLElement|null,mode:EmptyMediaMode):()=>void;
 export function singleHeroEmptyMode(input:{eligible:boolean;verifiedDecoded:boolean;existingVisual:boolean}):EmptyMediaMode;
+
+export type HomePhotoAttempt<T>={line:T;frameKey:string;src:string};
+export function homePhotoAttemptMatches<T>(active:HomePhotoAttempt<T>|null,captured:HomePhotoAttempt<T>|null,line:T,frameKey:string,src:string):boolean;
