@@ -604,7 +604,7 @@ test("checkout remains server-side verified: browser can only request a plan, ne
  assert.match(gate,/server-side auth and billing remain unchanged/);
  assert.match(page,/<MembershipCheckoutPreview\/>/);
  assert.match(ui,/\$5\.99/);
- assert.match(ui,/\$9\.99\/month/);
+ assert.match(ui,/\$10\.99\/month/);
  assert.match(ui,/\$100/);
  assert.match(ui,/fetch\("\/api\/membership\/checkout"/);
  assert.match(api,/const user=await authenticatedUser\(\)/);

@@ -1,16 +1,40 @@
 import type Stripe from "stripe";
-import {adminDb,stripe} from "../stripe-unlocked";
+import {adminDb} from "../stripe-unlocked";
+import {reconcileSponsorSession} from "./sponsor-pool";
+import {MEMBERSHIP_LOOKUP_KEYS,verifyMembershipCatalog,type CatalogPlan} from "./membership-catalog.mjs";
 
 export type MembershipPlan="security"|"unlocked"|"pro"|"sponsor";
-const USD="usd";
 export const MEMBERSHIP_PRICES={
  security:{name:"1Muslim.Live Security Access",cents:100,interval:null},
- unlocked:{name:"HudHud Unlocked",cents:999,interval:"month"},
+ unlocked:{name:"HudHud Unlocked",cents:1099,interval:"month"},
  pro:{name:"HudHud Pro",cents:10000,interval:"year"},
  sponsor:{name:"Sponsor 1Muslim.Live Security Access",cents:100,interval:null}
 } as const;
-const COUPON_ID="1muslim_unlocked_first_month_400_v1";
-const FIRST_MONTH_DISCOUNT=400;
+export const FIRST_MONTH_DISCOUNT=500;
+export const FIRST_MONTH_COUPON_ID="1muslim_unlocked_first_month_500_v2";
+
+export async function firstMonthEligible(userId:string){
+ const db=adminDb();
+ const [{data:prior,error},{data:legacy,error:legacyError}]=await Promise.all([
+  db.from("membership_orders").select("id").eq("user_id",userId).in("plan",["unlocked","pro"]).in("status",["paid","refunded"]).limit(1),
+  db.from("unlocked_subscriptions").select("user_id").eq("user_id",userId).limit(1)
+ ]);
+ if(error||legacyError)throw Error("Unable to verify introductory offer eligibility");
+ return !(prior?.length||legacy?.length);
+}
+
+export async function firstMonthCoupon(s:Stripe,monthlyPriceId:string){
+ const [coupon,price]=await Promise.all([
+  s.coupons.retrieve(FIRST_MONTH_COUPON_ID,{expand:["applies_to"]}),
+  s.prices.retrieve(monthlyPriceId)
+ ]);
+ const productId=typeof price.product==="string"?price.product:price.product.id;
+ if(!coupon.valid||coupon.amount_off!==FIRST_MONTH_DISCOUNT||coupon.currency!=="usd"||
+   coupon.duration!=="once"||coupon.applies_to?.products?.length!==1||
+   coupon.applies_to.products[0]!==productId||coupon.livemode!==price.livemode)
+  throw Error("Stripe signup offer does not match approved monthly terms");
+ return coupon.id;
+}
 
 export function membershipConfig(){
  const key=process.env.STRIPE_SECRET_KEY||"";
@@ -32,64 +56,28 @@ export function membershipConfig(){
 export function validateMembershipPlan(value:unknown):MembershipPlan|null{
  return value==="security"||value==="unlocked"||value==="pro"||value==="sponsor"?value:null;
 }
-export function membershipAmount(plan:MembershipPlan,count:number,firstMonth:boolean){
- if(!Number.isInteger(count)||count<0||count>100||plan==="sponsor"&&count<1)
-  throw Error("Invalid number of sponsored memberships");
- const base=plan==="sponsor"?0:plan==="unlocked"?(firstMonth?599:999):MEMBERSHIP_PRICES[plan].cents;
- return base+count*100;
+export function membershipAmount(plan:MembershipPlan,count:number,welcome=false){
+ if(!Number.isInteger(count)||count<0||count>100||plan==="sponsor"&&count<1||plan!=="sponsor"&&count!==0)
+  throw Error("Sponsorships must be separate one-time purchases of 1–100 places");
+ return plan==="sponsor"?count*100:MEMBERSHIP_PRICES[plan].cents-(plan==="unlocked"&&welcome?FIRST_MONTH_DISCOUNT:0);
 }
-export async function firstMonthEligible(userId:string){
- const db=adminDb();
- const [{data:prior,error},{data:legacy,error:legacyError}]=await Promise.all([
-  db.from("membership_orders").select("id").eq("user_id",userId).eq("plan","unlocked").eq("status","paid").limit(1),
-  db.from("unlocked_subscriptions").select("user_id").eq("user_id",userId).limit(1)
- ]);
- if(error||legacyError)throw Error("Unable to verify existing membership billing");
- return !(prior?.length||legacy?.length);
+export async function resolveMembershipCatalog(s:Stripe){
+ const liveMode=/^(?:sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY||"");
+ const result=await s.prices.list({
+  active:true,lookup_keys:Object.values(MEMBERSHIP_LOOKUP_KEYS),limit:10,expand:["data.product"]
+ });
+ if(result.has_more)throw Error("Membership catalog returned too many prices");
+ return verifyMembershipCatalog(result.data,MEMBERSHIP_PRICES,liveMode);
 }
-export async function firstMonthCoupon(s:Stripe){
- let coupon:Stripe.Coupon;
- try{
-  coupon=await s.coupons.retrieve(COUPON_ID) as Stripe.Coupon;
-  if("deleted" in coupon&&coupon.deleted)throw Error("Membership first-month coupon deleted");
- }catch(e){
-  const code=e&&typeof e==="object"&&"code" in e?String(e.code):"";
-  if(code!=="resource_missing")throw e;
-  try{
-   coupon=await s.coupons.create({
-    id:COUPON_ID,amount_off:FIRST_MONTH_DISCOUNT,currency:USD,duration:"once",
-    name:"1Muslim.Live Unlocked · first month only"
-   },{idempotencyKey:"membership-welcome-coupon-v1"});
-  }catch(err){
-   if(err&&typeof err==="object"&&"code" in err&&String(err.code)==="resource_already_exists")
-    coupon=await s.coupons.retrieve(COUPON_ID) as Stripe.Coupon;
-   else throw err;
-  }
- }
- if(!coupon.valid||coupon.amount_off!==400||coupon.currency!=="usd"||coupon.duration!=="once")
-  throw Error("First-month Stripe discount does not match the advertised plan");
- return coupon.id;
-}
-export function buildMembershipCheckoutItems(plan:MembershipPlan,sponsorCount:number){
- const lines:Stripe.Checkout.SessionCreateParams.LineItem[]=[];
- if(plan!=="sponsor"){
-  const details=MEMBERSHIP_PRICES[plan];
-  lines.push({quantity:1,price_data:{
-   currency:USD,unit_amount:details.cents,
-   product_data:{name:details.name,description:plan==="security"?
-    "One-time, lifetime 1Muslim.Live Security Access":plan==="unlocked"?
-    "First month $5.99 with a $4 one-time discount; then $9.99 every month":
-    "Annual premium HudHud membership; $100 per year"},
-   ...(details.interval?{recurring:{interval:details.interval}}:{})
-  }});
- }
- if(sponsorCount){
-  lines.push({quantity:sponsorCount,price_data:{
-   currency:USD,unit_amount:100,
-   product_data:{name:"Sponsor another member · lifetime access",
-    description:"Each $1 funds one additional lifetime Security Access place"}
-  }});
- }
+export function buildMembershipCheckoutItems(plan:MembershipPlan,sponsorCount:number,catalog:Record<CatalogPlan,string>){
+ membershipAmount(plan,sponsorCount);
+ // A sponsor funds the same $1 lifetime access unit for another member.
+ // The checkout plan/quantity and separate sponsor ledger determine ownership.
+ const price=catalog[plan==="sponsor"?"security":plan];
+ if(!price)throw Error("Missing verified membership price");
+ const lines:Stripe.Checkout.SessionCreateParams.LineItem[]=[{
+  price,quantity:plan==="sponsor"?sponsorCount:1
+ }];
  return lines;
 }
 export function isRecurring(plan:MembershipPlan){return plan==="unlocked"||plan==="pro"}
@@ -112,7 +100,9 @@ export async function fulfillPaidMembershipSession(session:Stripe.Checkout.Sessi
   p_amount_paid:session.amount_total
  });
  if(error)throw Error("Membership fulfillment database rejected payment: "+error.code);
- return data==="fulfilled"||data==="already_paid";
+ const fulfilled=data==="fulfilled"||data==="already_paid";
+ if(fulfilled&&plan==="sponsor")await reconcileSponsorSession(session);
+ return fulfilled;
 }
 export async function syncNewMembershipSubscription(sub:Stripe.Subscription){
  if(sub.metadata?.membership_checkout!=="v1")return;

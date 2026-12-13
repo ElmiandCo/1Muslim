@@ -2,6 +2,7 @@ import Stripe from "stripe";
 import {NextResponse} from "next/server";
 import {adminDb,PRICE_ID,stripe} from "../../../../lib/stripe-unlocked";
 import {fulfillPaidMembershipSession,syncNewMembershipSubscription} from "../../../../lib/server/membership-payment";
+import {reconcileSponsorChargeEvent} from "../../../../lib/server/sponsor-pool";
 export const runtime="nodejs";
 export async function POST(req:Request) {
  const signature=req.headers.get("stripe-signature"), secret=process.env.STRIPE_WEBHOOK_SECRET;
@@ -10,6 +11,16 @@ export async function POST(req:Request) {
  try {event=stripe().webhooks.constructEvent(await req.text(),signature,secret);}catch{return NextResponse.json({error:"Invalid signature"},{status:400});}
  try {
  const db=adminDb(), s=stripe();
+ if(["charge.refunded","charge.dispute.created","charge.dispute.closed","charge.dispute.funds_withdrawn","charge.dispute.funds_reinstated"].includes(event.type))
+  await reconcileSponsorChargeEvent(event);
+ if(event.type==="checkout.session.expired"){
+  const session=event.data.object as Stripe.Checkout.Session;
+  if(session.metadata?.membership_checkout==="v1"){
+   const {error}=await db.from("membership_orders").update({status:"expired",updated_at:new Date().toISOString()})
+    .eq("stripe_checkout_session_id",session.id).eq("status","pending");
+   if(error)throw error;
+  }
+ }
  if(["checkout.session.completed","checkout.session.async_payment_succeeded"].includes(event.type)){
   const session=event.data.object as Stripe.Checkout.Session;
   if(session.metadata?.membership_checkout==="v1"){

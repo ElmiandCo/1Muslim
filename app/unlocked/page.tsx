@@ -14,8 +14,8 @@ export default function UnlockedPage(){
  <p className="unlockedIntro">More to watch. More ways to connect. More tools to grow. One membership for the complete experience.</p>
  <div className="unlockedPlans" role="group" aria-label="1Muslim membership prices">
   <div><strong>Security Access</strong><span>$1 · one time, for life</span></div>
-  <div><strong>Unlocked</strong><span>$5.99 first month</span><small>Then $9.99/month · Expanded HudHud presentations</small></div>
-  <div><strong>Pro</strong><span>$100 / year</span><small>Annual premium membership</small></div>
+  <div><strong>Unlocked</strong><span>$5.99 eligible first month</span><small>Then $10.99/month · Unlimited HudHud with active subscription · Lifetime access included</small></div>
+  <div><strong>Pro</strong><span>$100 / year</span><small>Annual premium membership · Save $31.88/year vs monthly</small></div>
  </div>
  <p className="unlockedBilling">Unlocked and Pro include lifetime Security Access. Existing Security Access purchases are never collected again as a separate fee.</p>
  {state==="loading"?<p role="status">Checking your subscription…</p>:state==="active"?<div className="unlockedAction"><p className="unlockedActive">✓ Your current 1Muslim Unlocked membership is active (or in its trial period)</p><p className="unlockedBilling">Your existing billing terms remain available through Manage subscription.</p><Link href="/streaming/go-live" className="unlockedCTA">Explore Unlocked</Link><button className="unlockedSecondary" disabled={busy} onClick={()=>void navigate("/api/stripe/portal")}>Manage subscription</button></div>:<div className="unlockedAction"><p className="unlockedNotice">Choose your preferred membership or continue exploring free.</p><Link className="unlockedCTA" href="/membership?plan=unlocked">See secure membership checkout →</Link>{state==="error"&&<p>Unable to verify subscription status. Please refresh to check your account.</p>}</div>}

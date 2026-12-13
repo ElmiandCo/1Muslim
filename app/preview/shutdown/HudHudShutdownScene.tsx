@@ -29,7 +29,7 @@ const SCRIPTS:Record<Phase,{eyebrow:string;headline:string;body:string;spoken:st
   eyebrow:"ONE MUSLIM · SECURITY ACCESS",
   headline:"$1.00. For life.",
   body:"One dollar, one lifetime. How many Muslims would you like to sponsor?",
-  spoken:"Assalamu alaikum. Security Access is only one dollar for life, with lifetime basic access. 1Muslim Unlocked, powered by HudHud Unlimited, starts at five dollars and ninety-nine cents for the first month, then nine dollars and ninety-nine cents monthly, for additional presentations, DeepWatch categories, and more. 1Muslim Pro is one hundred dollars per year for annual premium membership. Both upgrades include the one dollar lifetime Security Access. You can explore without paying. Explore HudHud and DeepWatch, and you may sponsor other Muslims too. Masha Allah."
+  spoken:"Assalamu alaikum. Security Access is only one dollar for life, with lifetime basic access. 1Muslim Unlocked, powered by HudHud Unlimited, is ten dollars and ninety-nine cents monthly, for additional presentations, DeepWatch categories, and more. 1Muslim Pro is one hundred dollars per year for annual premium membership, saving thirty-one dollars and eighty-eight cents compared with twelve monthly payments. Both upgrades include the one dollar lifetime Security Access. You can explore without paying. Explore HudHud and DeepWatch, and you may sponsor other Muslims too. Masha Allah."
  },
  reason:{
   eyebrow:"YOUR CHOICE MATTERS",
@@ -73,7 +73,7 @@ const FRAMES=[
 const EXTRAS=[1,5,10,25,100,1000,10000,1000000] as const;
 const SHADE:Record<Phase,string>={intro:"quiet",interrupted:"urgent",warning:"urgent",offer:"offer",reason:"reason",unlocked:"open"};
 const ONE_MUSLIM_LIFETIME_DOLLARS=1;
-const UNLOCKED_MONTHLY_DOLLARS=9.99;
+const UNLOCKED_MONTHLY_DOLLARS=10.99;
 const UNLOCKED_INTRO_DOLLARS=5.99;
 const PRO_ANNUAL_DOLLARS=100;
 type OptionalPlan="none"|"unlocked"|"pro";
@@ -376,16 +376,16 @@ export default function HudHudShutdownScene({onExit,celebration=false}:{onExit?:
        <p>Lifetime basic access</p>
        <small>Your membership · Optional sponsorship above</small>
       </div>
-      <button type="button" className={"hsRateCard hsHudHudPlan hsRateUnlocked"+(optionalPlan==="unlocked"?" hsHudHudPlanSelected":"")} onClick={()=>setOptionalPlan(v=>v==="unlocked"?"none":"unlocked")} aria-pressed={optionalPlan==="unlocked"} aria-label="Preview HudHud Unlocked: $5.99 first month then $9.99 monthly including lifetime access">
+      <button type="button" className={"hsRateCard hsHudHudPlan hsRateUnlocked"+(optionalPlan==="unlocked"?" hsHudHudPlanSelected":"")} onClick={()=>setOptionalPlan(v=>v==="unlocked"?"none":"unlocked")} aria-pressed={optionalPlan==="unlocked"} aria-label="Preview HudHud Unlocked: $5.99 eligible first month, then $10.99 per month including lifetime access">
        <span className="hsRateHeading"><span className="hsRateGlyph hsHudHudPlanGlyphAI" aria-hidden="true">H</span><strong>1MUSLIM UNLOCKED</strong><span className="hsRateBadge hsRateCheck" aria-hidden="true">{optionalPlan==="unlocked"?"✓":"+"}</span></span>
-       <span className="hsRateAmount"><strong>{price(UNLOCKED_INTRO_DOLLARS)}</strong><span>FIRST<br/>MONTH</span></span>
-       <span className="hsRateDescription">Then {price(UNLOCKED_MONTHLY_DOLLARS)}/month · Lifetime basic access included</span>
-       <small>Monthly after introductory price</small>
+       <span className="hsRateAmount"><strong>{price(UNLOCKED_INTRO_DOLLARS)}</strong><span>ELIGIBLE<br/>FIRST MONTH</span></span>
+       <span className="hsRateDescription">{price(UNLOCKED_MONTHLY_DOLLARS)}/month · Lifetime basic access included</span>
+       <small>Signup offer subject to verified eligibility</small>
       </button>
       <button type="button" className={"hsRateCard hsHudHudPlan hsProPlan hsRateBusiness"+(optionalPlan==="pro"?" hsHudHudPlanSelected":"")} onClick={()=>setOptionalPlan(v=>v==="pro"?"none":"pro")} aria-pressed={optionalPlan==="pro"} aria-label="Select optional 1Muslim Pro for $100 per year">
        <span className="hsRateHeading"><span className="hsRateGlyph hsHudHudPlanGlyphPro" aria-hidden="true">✦</span><strong>1MUSLIM PRO</strong><span className="hsRateBadge hsRateCheck" aria-hidden="true">{optionalPlan==="pro"?"✓":"+"}</span></span>
        <span className="hsRateAmount"><strong>{price(PRO_ANNUAL_DOLLARS)}</strong><span>PER<br/>YEAR</span></span>
-       <span className="hsRateDescription">Annual premium membership</span>
+       <span className="hsRateDescription">Annual premium · Save $31.88/year</span>
        <small>Optional yearly subscription</small>
       </button>
      </div>
