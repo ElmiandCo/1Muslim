@@ -1,12 +1,12 @@
-
 "use client";
 import {useEffect,useState} from "react";
 import Link from "next/link";
 type Tier="security"|"unlocked"|"pro";
+type AuthState="loading"|"guest"|"member"|"error";
 const plans=[
- {id:"security" as const,label:"Security Access",amount:"$1",cents:100,period:"One time · for life",description:"Your 1Muslim.Live ID and lifetime basic access, with 100 additional HudHud responses.",icon:"◇"},
- {id:"unlocked" as const,label:"HudHud Unlocked",amount:"$10.99",cents:1099,period:"$10.99/month",description:"Unlimited HudHud during your active subscription, preferences and included lifetime access.",icon:"H"},
- {id:"pro" as const,label:"HudHud Pro",amount:"$100",cents:10000,period:"Per year",description:"Unlimited HudHud during your active annual premium membership, including lifetime access.",icon:"✦"}
+ {id:"security" as const,label:"Security Access",short:"Lifetime",amount:"$1",cents:100,period:"One-time payment",description:"Your lifetime 1Muslim ID and basic access.",features:["Lifetime Security Access","100 additional HudHud responses (150 total after sign-in)","No recurring payment"],icon:"◇"},
+ {id:"unlocked" as const,label:"HudHud Unlocked",short:"Monthly",amount:"$10.99",cents:1099,period:"Per month",description:"Unlock unlimited HudHud with a flexible subscription.",features:["Unlimited HudHud while subscribed","Lifetime Security Access included","Cancel future renewals anytime"],icon:"H"},
+ {id:"pro" as const,label:"HudHud Pro",short:"Annual",amount:"$100",cents:10000,period:"Per year",description:"A full year of unlimited HudHud at the annual rate.",features:["Unlimited HudHud while subscribed","Lifetime Security Access included","Save $31.88 vs 12 standard monthly payments"],icon:"✦"}
 ];
 type MemberStatus={unlocked?:boolean;securityAccess?:boolean;welcomeEligible?:boolean|null};
 const money=(cents:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(cents/100);
@@ -15,11 +15,13 @@ export default function MembershipCheckoutPreview(){
  const [tier,setTier]=useState<Tier>("unlocked");
  const [sponsorCount,setSponsorCount]=useState(0);
  const [status,setStatus]=useState<MemberStatus|null>(null);
+ const [auth,setAuth]=useState<AuthState>("loading");
  const [checkoutReady,setCheckoutReady]=useState<boolean|null>(null);
  const [poolAvailable,setPoolAvailable]=useState<number|null>(null);
  const [checkoutReason,setCheckoutReason]=useState("");
  const [message,setMessage]=useState("");
  const [busy,setBusy]=useState(false);
+ const [refreshKey,setRefreshKey]=useState(0);
  useEffect(()=>{
   const q=new URLSearchParams(window.location.search);
   const wanted=q.get("plan"), n=Number(q.get("sponsors")||"0");
@@ -27,49 +29,72 @@ export default function MembershipCheckoutPreview(){
   if(wanted==="sponsor"){window.location.replace("/membership/sponsor?count="+(n>=1&&n<=100?n:3));return}
   if(wanted==="security"||wanted==="unlocked"||wanted==="pro")setTier(wanted);
   if(q.get("checkout")==="cancel")setMessage("Checkout was canceled. No payment was confirmed.");
+ },[]);
+ useEffect(()=>{
   let alive=true;
-  const refresh=()=>void fetch("/api/membership/sponsor",{cache:"no-store"}).then(r=>r.json()).then(p=>{if(alive)setPoolAvailable(Number.isSafeInteger(p.available)&&p.available>=0?p.available:null)}).catch(()=>{if(alive)setPoolAvailable(null)});
-  void Promise.all([fetch("/api/membership/checkout",{cache:"no-store"}).then(r=>r.json()),fetch("/api/stripe/status",{cache:"no-store"}).then(r=>r.ok?r.json():null)]).then(([config,member])=>{
-   if(alive){setCheckoutReady(config.enabled===true);setCheckoutReason(typeof config.reason==="string"?config.reason:"");setStatus(member)}
+  setCheckoutReady(null);setAuth("loading");setStatus(null);
+  void fetch("/api/membership/checkout",{cache:"no-store",credentials:"same-origin"}).then(async r=>{
+   const config=await r.json();
+   if(alive){setCheckoutReady(r.ok&&config.enabled===true);setCheckoutReason(typeof config.reason==="string"?config.reason:"")}
   }).catch(()=>{if(alive){setCheckoutReady(false);setCheckoutReason("Unable to verify secure checkout availability.")}});
+  void fetch("/api/stripe/status",{cache:"no-store",credentials:"same-origin"}).then(async r=>{
+   if(!alive)return;
+   if(r.status===401){setAuth("guest");return}
+   if(!r.ok)throw Error("Membership status unavailable");
+   const member=await r.json();
+   if(alive){setStatus(member);setAuth("member")}
+  }).catch(()=>{if(alive)setAuth("error")});
+  const refresh=()=>void fetch("/api/membership/sponsor",{cache:"no-store"}).then(r=>r.json()).then(p=>{if(alive)setPoolAvailable(Number.isSafeInteger(p.available)&&p.available>=0?p.available:null)}).catch(()=>{if(alive)setPoolAvailable(null)});
   refresh();window.addEventListener("focus",refresh);const timer=setInterval(refresh,15000);
   return()=>{alive=false;clearInterval(timer);window.removeEventListener("focus",refresh)};
- },[]);
+ },[refreshKey]);
  const selected=plans.find(p=>p.id===tier)!;
  const quoteKnown=tier!=="unlocked"||typeof status?.welcomeEligible==="boolean";
  const plan=tier==="unlocked"&&status?.welcomeEligible===true?{...selected,cents:599,amount:"$5.99"}:selected;
  const alreadySecurity=Boolean(status?.securityAccess),alreadySubscription=Boolean(status?.unlocked);
  const owns=tier==="security"?alreadySecurity:alreadySubscription;
  const sponsorHref="/membership/sponsor"+(sponsorCount>0?"?count="+sponsorCount:"");
+ const returnPath="/membership?plan="+tier+(sponsorCount?"&sponsors="+sponsorCount:"");
+ const signinHref="/auth?next="+encodeURIComponent(returnPath);
+ const canPay=auth==="member"&&checkoutReady===true&&!owns&&quoteKnown&&!busy;
  const startCheckout=async()=>{
-  if(busy||checkoutReady!==true||owns||!quoteKnown)return;
+  if(!canPay)return;
   setBusy(true);setMessage("");
   try{
    const response=await fetch("/api/membership/checkout",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({plan:tier,sponsorCount:0})});
    const result=await response.json();
-   if(response.status===401||result.signinRequired){window.location.assign("/auth?next="+encodeURIComponent("/membership?plan="+tier+(sponsorCount?"&sponsors="+sponsorCount:"")));return}
+   if(response.status===401||result.signinRequired){window.location.assign(signinHref);return}
    if(!response.ok)throw Error(result.error||"Stripe Checkout is unavailable.");
-   if(result.amountCents!==plan.cents||result.mode!==(tier==="security"?"payment":"subscription")||!validStripeCheckout(result.url))
-    throw Error("Checkout amount or destination could not be verified.");
+   if(result.amountCents!==plan.cents||result.currency!=="usd"||result.mode!==(tier==="security"?"payment":"subscription")||!validStripeCheckout(result.url))
+    throw Error("Checkout amount or destination could not be verified. Refresh your quote before retrying.");
    window.location.assign(result.url);
   }catch(e){setMessage(e instanceof Error?e.message:"Unable to open secure payment");setBusy(false)}
  };
+ const choose=(next:Tier)=>{if(busy)return;setTier(next);setMessage("");const url=new URL(window.location.href);url.searchParams.set("plan",next);url.searchParams.delete("checkout");window.history.replaceState(window.history.state,"",url)};
+ const monthlyPrice=status?.welcomeEligible===false?"$10.99":"$5.99";
  return <>
-  <section className="mp-plans" aria-label="Choose your membership">
-   {plans.map(option=><button type="button" className="mp-plan" key={option.id} aria-pressed={option.id===tier} disabled={busy} onClick={()=>{setTier(option.id);setMessage("")}}>
-    <span aria-hidden="true" className={"mp-planVisual "+option.id}>{option.icon}</span>
-    <h2>{option.label}</h2><strong>{option.id==="unlocked"&&status?.welcomeEligible!==false?"$5.99":option.amount}</strong><small>{option.id==="unlocked"&&status?.welcomeEligible!==false?"Eligible first month · then $10.99/month":option.period}</small><p>{option.description}</p>
-    <span className="mp-selection">{option.id===tier?"✓ Selected":"Select →"}</span>{option.id==="pro"&&<span className="mp-savings">Save $31.88/year vs monthly</span>}
+  <section className="mp-planSelector" aria-label="Choose your membership">
+   {plans.map(option=><button type="button" className="mp-choice" key={option.id} aria-pressed={option.id===tier} disabled={busy} onClick={()=>choose(option.id)}>
+    <span className="mp-choiceTop"><span aria-hidden="true" className={"mp-choiceIcon "+option.id}>{option.icon}</span><span className="mp-choiceCheck" aria-hidden="true">{option.id===tier?"✓":""}</span></span>
+    <span className="mp-choiceLabel">{option.short}</span>
+    <strong>{option.id==="unlocked"?monthlyPrice:option.amount}</strong>
+    <small>{option.id==="unlocked"?(status?.welcomeEligible===false?"/ month":status?.welcomeEligible===true?"First month":"From · first month"):option.id==="pro"?"/ year":"Once"}</small>
    </button>)}
   </section>
-  <div className="mp-membershipLower">
-   <section className="mp-panel" id="sponsor"><div className="mp-kicker">COMMUNITY ACCESS</div><h2>Someone can cover your $1.</h2><p>Use one sponsored lifetime place, or sponsor others. Only verified payments fund the pool.</p><div className="mp-total"><span>Sponsored places available · live balance</span><strong>{poolAvailable===null?"—":poolAvailable.toLocaleString("en-US")}</strong></div><Link className="mp-secondary" href={sponsorHref}>Visit the sponsor pool ↗</Link>{sponsorCount>0&&<p className="mp-fine">Your selected {sponsorCount} sponsored places are a separate optional purchase on that page.</p>}</section>
-   <section className="mp-panel mp-order"><div className="mp-kicker">ORDER SUMMARY · FOR ME</div><h2>{plan.label}</h2><div className="mp-total"><span>Total today</span><strong>{quoteKnown?money(plan.cents):"Checking eligibility…"}</strong></div><p>{tier==="security"?"No renewal.":tier==="unlocked"?"Renews at $10.99/month. Cancel future renewals anytime.":"Renews at $100/year. Save $31.88 compared with twelve monthly payments."}</p>
-    <button type="button" className="mp-primary" disabled={busy||checkoutReady!==true||owns||!quoteKnown} onClick={()=>void startCheckout()}>{busy?"Opening Stripe…":owns?"Already included in your access":checkoutReady===null?"Checking checkout…":checkoutReady===false?"Checkout unavailable":!quoteKnown?"Verifying signup offer…":"Pay "+money(plan.cents)+" securely ↗"}</button>
-    {tier==="security"&&!alreadySecurity&&<Link className="mp-secondary" href={sponsorHref}>Use a sponsored $1 place</Link>}
-    {alreadySubscription&&<Link className="mp-secondary" href="/unlocked">Manage existing billing ↗</Link>}
-    {checkoutReady===false?<p className="mp-fine" role="status">{checkoutReason||"Secure checkout is awaiting configuration."} No payment can be collected here yet.</p>:<p className="mp-fine">Stripe verifies payment before membership activation. Apple Pay may appear where supported.</p>}
-   </section>
-  </div>{message&&<p className="mp-notice" role="alert">{message}</p>}
+  <section className="mp-panel mp-liveOrder" aria-label="Selected membership and checkout">
+   <div className="mp-orderTop" aria-live="polite">
+    <div className="mp-kicker">SELECTED · FOR ME</div><h2>{plan.label}</h2><p>{plan.description}</p>
+    <ul className="mp-features">{plan.features.map(feature=><li key={feature}><span aria-hidden="true">✓</span>{feature}</li>)}</ul>
+   </div>
+   <div className="mp-quote" aria-live="polite"><div><span>Due today</span><strong>{quoteKnown?money(plan.cents):auth==="guest"?"From $5.99":"—"}</strong></div>
+    <p>{tier==="security"?"One payment. No renewal.":tier==="unlocked"?(status?.welcomeEligible===true?"$5.99 today; then $10.99/month.":status?.welcomeEligible===false?"$10.99/month.":"Eligible first month $5.99; standard $10.99/month."):"Renews at $100/year."}</p>
+   </div>
+   {owns?<><div className="mp-owned" role="status">✓ Already included in your access</div>{alreadySubscription&&<Link className="mp-secondary" href="/unlocked">Manage existing billing ↗</Link>}</>:auth==="guest"?<Link className="mp-primary" href={signinHref}>Sign in to continue →</Link>:<button type="button" className="mp-primary" disabled={!canPay} onClick={()=>void startCheckout()}>{busy?"Opening Stripe…":auth==="loading"||checkoutReady===null?"Checking secure checkout…":auth==="error"?"Membership status unavailable":checkoutReady===false?"Secure checkout unavailable":!quoteKnown?"Checking offer eligibility…":"Continue to Stripe · "+money(plan.cents)+" →"}</button>}
+   {checkoutReady===false&&<div className="mp-checkoutNote" role="status"><span>{checkoutReason||"Secure checkout is temporarily unavailable."} No payment has been taken.</span><button type="button" className="mp-retry" disabled={busy} onClick={()=>setRefreshKey(n=>n+1)}>Retry</button></div>}
+   {auth==="error"||auth==="member"&&!quoteKnown?<div className="mp-checkoutNote" role="status"><span>We could not confirm your membership or introductory price.</span><button type="button" className="mp-retry" disabled={busy} onClick={()=>setRefreshKey(n=>n+1)}>Refresh</button></div>:null}
+   {message&&<p className="mp-notice" role="alert">{message}</p>}
+   <p className="mp-fine">Stripe securely verifies payment before access activates. Apple Pay may appear where supported.</p>
+  </section>
+  <section className="mp-sponsorStrip" id="sponsor" aria-label="Community sponsored access"><div><div className="mp-kicker">COMMUNITY ACCESS</div><h2>{tier==="security"?"Need help with the $1?":"Sponsor another member"}</h2><p>{poolAvailable===null?"Sponsored places are verified before allocation.":poolAvailable.toLocaleString("en-US")+" sponsored places available."} $1 per lifetime place.</p></div><Link href={sponsorHref} className="mp-sponsorLink">Visit the sponsor pool <span aria-hidden="true">↗</span></Link></section>
  </>;
 }

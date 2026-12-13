@@ -202,3 +202,22 @@ test("checkout resolves the real catalog and never creates inline prices or reus
  assert.ok(route.includes("catalogPriceId,expected,"));
  assert.ok(route.includes("This does not purchase a personal subscription."));
 });
+
+test("focused checkout hides the complete floating launcher and preserves authenticated plan selection",()=>{
+ const ui=read("app/membership/MembershipCheckoutPreview.tsx");
+ const page=read("app/membership/page.tsx");
+ const css=read("app/membership/membership-product.css");
+ const launcher=read("app/components/HudHudChatLauncher.tsx");
+ assert.ok(launcher.includes('if(route==="/membership"||route?.startsWith("/membership/"))return null'));
+ assert.ok(launcher.includes("return <HudHudChatLauncherActive/>"));
+ assert.ok(page.includes("mp-checkoutPage"));
+ assert.ok(css.includes(".mp-planSelector{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))"));
+ assert.ok(ui.includes('if(r.status===401){setAuth("guest");return}'));
+ assert.ok(ui.includes('auth==="guest"?<Link className="mp-primary" href={signinHref}'));
+ assert.ok(ui.includes('"/membership?plan="+tier'));
+ assert.ok(ui.includes('auth==="member"&&checkoutReady===true&&!owns&&quoteKnown&&!busy'));
+ assert.ok(ui.includes('JSON.stringify({plan:tier,sponsorCount:0})'));
+ assert.ok(ui.includes('result.amountCents!==plan.cents||result.currency!=="usd"'));
+ assert.ok(ui.includes('checkoutReady===false&&'));
+ assert.ok(ui.includes('setRefreshKey(n=>n+1)'));
+});

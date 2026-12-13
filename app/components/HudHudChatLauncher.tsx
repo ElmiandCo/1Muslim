@@ -20,6 +20,13 @@ type Message=HudHudMessage;
 const welcome:Message={id:0,role:"hudhud",text:"Assalamu alaikum! I'm HudHud. Ask me how to use 1Muslim, change your profile photo, find your Ashab, or share a verse."};
 export default function HudHudChatLauncher(){
  const route=usePathname();
+ // The checkout is a dedicated transaction surface. Unmount the complete
+ // floating avatar, its tail, popovers, guidance and motion effects here.
+ if(route==="/membership"||route?.startsWith("/membership/"))return null;
+ return <HudHudChatLauncherActive/>;
+}
+function HudHudChatLauncherActive(){
+ const route=usePathname();
  const pathname=route==="/" ? "/search" : route;
  const router=useRouter();
  // Keep the source location when opening full-screen HudHud from ANY
