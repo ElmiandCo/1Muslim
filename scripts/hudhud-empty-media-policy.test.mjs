@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {resolveEmptyMedia,emptyMediaCenter,advanceEmptyMediaFlight} from "../app/lib/hudhud-empty-media-policy.mjs";
+import {resolveEmptyMedia,emptyMediaCenter,advanceEmptyMediaFlight,publishEmptyMediaStageSignal,singleHeroEmptyMode} from "../app/lib/hudhud-empty-media-policy.mjs";
 import {readFileSync} from "node:fs";
 const s={"turn":"t2","subject":"cats","scene":"s2"},old={"turn":"t1","subject":"cats","scene":"s1"},dogs={"turn":"t1","subject":"dogs","scene":"s1"},ready={"scope":{"turn":"t2","subject":"cats","scene":"s2"},"verified":true,"decoded":true,"readyToPaint":true},held={"scope":{"turn":"t1","subject":"cats","scene":"s1"},"verified":true,"decoded":true,"painted":true,"validatedFor":{"turn":"t2","subject":"cats","scene":"s2"}},base={"scope":{"turn":"t2","subject":"cats","scene":"s2"},"eligible":true},media={"left":0,"right":390,"top":0,"bottom":320},visible={"left":0,"right":390,"top":0,"bottom":700},geo={"mode":"center","media":{"left":0,"right":390,"top":0,"bottom":320},"visible":{"left":0,"right":390,"top":0,"bottom":700},"radius":34,"placementAllowed":true};
 test("inactive specialized view",()=>assert.equal((()=>resolveEmptyMedia({...base,eligible:false})==="inactive")(),true));
@@ -69,4 +69,40 @@ test("mounted binding consumes only matching scoped pane and honors placement",(
  assert.match(source,/flight\.p=centerLeg\.position/);
  assert.match(source,/if\(centerLeg\)\{centerLeg=null;flight\.invalidate\(\)\}/);
  assert.match(source,/handle\.style\.transform/);
+});
+
+test("single hero fallback requests center only with settled eligible empty media",()=>{
+ assert.equal(singleHeroEmptyMode({eligible:true,verifiedDecoded:false,existingVisual:false}),"center");
+ assert.equal(singleHeroEmptyMode({eligible:false,verifiedDecoded:false,existingVisual:false}),"inactive");
+ assert.equal(singleHeroEmptyMode({eligible:true,verifiedDecoded:true,existingVisual:true}),"current");
+ assert.equal(singleHeroEmptyMode({eligible:true,verifiedDecoded:false,existingVisual:true}),"inactive");
+});
+test("stage marker is opaque and cleanup releases current scope",()=>{
+ const pane={dataset:{}},root={dataset:{},contains:node=>node===pane};
+ const dispose=publishEmptyMediaStageSignal(root,pane,"center");
+ assert.match(root.dataset.hudhudMediaScope,/^hh-empty-[a-z0-9]+$/);
+ assert.equal(pane.dataset.hudhudEmptyMediaScope,root.dataset.hudhudMediaScope);
+ assert.equal(pane.dataset.hudhudEmptyMedia,"center");
+ dispose();assert.deepEqual(root.dataset,{});assert.deepEqual(pane.dataset,{});
+});
+test("obsolete cleanup cannot remove the successor scene signal",()=>{
+ const pane={dataset:{}},root={dataset:{},contains:node=>node===pane};
+ const old=publishEmptyMediaStageSignal(root,pane,"center"),first=root.dataset.hudhudMediaScope;
+ const next=publishEmptyMediaStageSignal(root,pane,"center");
+ const token=root.dataset.hudhudMediaScope;assert.notEqual(token,first);
+ old();assert.equal(root.dataset.hudhudMediaScope,token);assert.equal(pane.dataset.hudhudEmptyMediaScope,token);
+ next();assert.deepEqual(root.dataset,{});assert.deepEqual(pane.dataset,{});
+});
+test("specialized, detached, ready or inert stage does not request center",()=>{
+ for(const [mode,inert,attached] of [["current",false,true],["retained",false,true],["inactive",false,true],["center",true,true],["center",false,false]]){
+  const pane={dataset:{},inert},root={dataset:{},contains:()=>attached};
+  publishEmptyMediaStageSignal(root,pane,mode)();assert.deepEqual(root.dataset,{});assert.deepEqual(pane.dataset,{});
+ }
+});
+test("actual shared stage uses exact decoded evidence and mounted stage refs",()=>{
+ const source=readFileSync(new URL("../app/search/SearchHudHudCardStack.tsx",import.meta.url),"utf8");
+ assert.match(source,/settledHomePhoto\?\.line===line&&\s*settledHomePhoto\.frameKey===frameKey&&settledHomePhoto\.src===imageUrl/);
+ assert.match(source,/publishEmptyMediaStageSignal\(panes\.root\.current,drag\.stageRef\.current,emptyHeroMode\)/);
+ assert.match(source,/existingVisual:emptyHeroDecoded\|\|Boolean\(previousPresentedUrl\)/);
+ assert.match(source,/!layeredMedia&&!suspended&&!shopping/);
 });

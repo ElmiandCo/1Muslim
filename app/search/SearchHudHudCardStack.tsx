@@ -40,6 +40,7 @@ import {hudHudMessengerSpokenLines} from "../lib/hudhud-messenger-spoken-lines.m
 import {useNarrationRows} from "./useCaptionRows";
 import HudHudSpokenLine from "./HudHudSpokenLine";
 import HudHudParallelResearch,{useHudHudParallelResearch} from "./HudHudParallelResearch";
+import {publishEmptyMediaStageSignal,singleHeroEmptyMode} from "../lib/hudhud-empty-media-policy.mjs";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import HudHudMessengerComposer from "./HudHudMessengerComposer";
 import HudHudCardComposer,{type HudHudInlineComposer} from "./HudHudCardComposer";
@@ -2062,6 +2063,27 @@ export default function SearchHudHudCardStack({
   return watchHomePhoto(root,JSON.parse(visibleSources),(scene,valid)=>setHudHudVisibleScene(owner,scene,line,valid));
  },[dragStorageKey,frameKey,line,visibleSources,galleryPage,heldColorCue,suspended,resetFading,gamePhase,
     showingMembership,directionMode,privateConversation,requestedVerseKey,prophetVisual,quranAnalytics]);
+ // The explicit single-photo hero owns this first mounted fallback slice.
+ // Leave layered stories, local identity, private and specialized media to their
+ // own coordinated stage; do not infer an empty card from imageUrl alone.
+ const emptyHeroEligible=Boolean(dual&&showOrb&&hasReply&&!preparing&&!privateConversation&&
+  (line?.homeVisual==="photo"||line?.homeVisual==="unavailable")&&
+  !layeredMedia&&!suspended&&!shopping&&!showPrices&&!showingMembership&&!showingOffer&&
+  !freeLimitReached&&!resetFading&&!pair&&!selectedGallery.length&&!displayedPreview&&
+  !sourcePlayer&&!pillarCard&&!heldColorCue&&!line?.profileAvatar&&!quickPersonActive&&
+  !directionMode&&!requestedVerseKey&&!quranAnalytics&&!prophetVisual&&!cinema.open&&!nasa.open&&
+  !ambientImage&&!rapidPhotoSubject&&!inlineComposer?.active);
+ const emptyHeroDecoded=Boolean(imageUrl&&settledHomePhoto?.line===line&&
+  settledHomePhoto.frameKey===frameKey&&settledHomePhoto.src===imageUrl);
+ const emptyHeroVerified=Boolean(emptyHeroDecoded&&imageUrl&&sourceImages.some(photo=>
+  safeGalleryUrl(photo.imageUrl)===imageUrl||safeGalleryUrl(photo.thumbnailUrl)===imageUrl));
+ // Retained painted media (including a source under revalidation) keeps the
+ // existing stage. The orb must not steal that image while a successor loads.
+ const emptyHeroMode=singleHeroEmptyMode({eligible:emptyHeroEligible,
+  verifiedDecoded:emptyHeroVerified,existingVisual:emptyHeroDecoded||Boolean(previousPresentedUrl)});
+ useLayoutEffect(()=>{
+  return publishEmptyMediaStageSignal(panes.root.current,drag.stageRef.current,emptyHeroMode);
+ },[line,frameKey,emptyHeroMode,panes.root,drag.stageRef]);
  return <div data-nasa={nasa.open?"true":undefined} data-pinned={pair?"true":undefined} data-idle-deck={idleDeck?"true":undefined} data-cinema={cinema.open?(cinema.closing?"closing":"open"):undefined} data-orb-mode={techOrbVisible&&!cinema.open&&!nasa.open?orb.mode:"free"} ref={panes.root} className={dual?"hhPanes":"hhPassThrough"}
    data-flight-session={readerSession} data-mic-live={listening?"true":"false"}
    data-ambient-phase={ambientPhase}

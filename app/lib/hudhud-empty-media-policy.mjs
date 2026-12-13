@@ -44,3 +44,31 @@ export function advanceEmptyMediaFlight(previous,position,target,elapsedMs,reduc
  const t=ms/700,ease=t*t*(3-2*t);
  return {from:leg.from,target:leg.target,ms,position:{x:leg.from.x+(target.x-leg.from.x)*ease,y:leg.from.y+(target.y-leg.from.y)*ease}};
 }
+
+/** Publish only a settled stage's center request. Each effect gets a new
+ * opaque scope; no transcript, query, URL or account information enters
+ * the DOM. Old effect cleanup cannot erase a newer scene's request. */
+let emptyMediaSignalSequence=0;
+export function publishEmptyMediaStageSignal(root,pane,mode){
+ if(!root||!pane||mode!=="center"||pane.inert||!root.contains(pane))return ()=>{};
+ const token="hh-empty-"+(++emptyMediaSignalSequence).toString(36);
+ root.dataset.hudhudMediaScope=token;
+ pane.dataset.hudhudEmptyMediaScope=token;
+ pane.dataset.hudhudEmptyMedia="center";
+ return ()=>{
+  if(pane.dataset.hudhudEmptyMediaScope===token){
+   delete pane.dataset.hudhudEmptyMediaScope;
+   delete pane.dataset.hudhudEmptyMedia;
+  }
+  if(root.dataset.hudhudMediaScope===token)delete root.dataset.hudhudMediaScope;
+ };
+}
+/** The initial shared single-photo lane owns exact decoded and painted
+ * evidence. An uncertain existing visual is not empty; leave its ownership
+ * with the existing media renderer until it can revalidate or clear it. */
+export function singleHeroEmptyMode({eligible,verifiedDecoded,existingVisual}){
+ if(eligible!==true)return "inactive";
+ if(verifiedDecoded===true)return "current";
+ if(existingVisual===true)return "inactive";
+ return "center";
+}
