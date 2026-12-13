@@ -1,5 +1,6 @@
 import Link from "next/link";
 import MembershipCheckoutPreview from "./MembershipCheckoutPreview";
+import MembershipCommercialPreview from "./MembershipCommercialPreview";
 
 export const metadata={title:"Membership options | 1Muslim.Live",description:"Explore Security Access, Unlocked and Pro membership options."};
 export default function MembershipPage(){
@@ -10,6 +11,7 @@ export default function MembershipPage(){
    <h1>Choose your access</h1>
    <p>Membership for learning, belonging, and a stronger Ummah. Choose what works for you, or keep exploring for free.</p>
   </section>
+  <MembershipCommercialPreview/>
   <MembershipCheckoutPreview/>
   <div className="membershipBillingTrust"><span aria-hidden="true">✓</span>
    Secure payment is processed by Stripe. Membership activates only after server-side verification.

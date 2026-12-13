@@ -109,7 +109,8 @@ test("Home replaces the old giant passage pane with the speaking two-card scene"
  assert.match(style,/\.shcStack\[data-has-reply="true"\]/);
  assert.match(style,/\.shcStack\[data-has-reply="true"\] \.shcVoiceEntrance/);
  assert.match(style,/\.shcCitedScene/);
- assert.match(card,/key=\{directionMode\?"direction-"\+directionMode:isAnswerMode\?"scene-media-"/);
+ assert.match(card,/key=\{isAnswerMode\?"scene-media-"/);
+ assert.match(card,/<HudHudDirectionLayer mode=/);
  assert.match(card,/key="tier-copy"/);
  assert.match(card,/<HudHudContinuousQuranReader key=\{readerIdentity\} narration=\{reader.frame.narration\}/);
  assert.doesNotMatch(card,/shcVerseArabic|shcVerseEnglish/);
@@ -123,8 +124,8 @@ test("topic visual results match question and never substitute unrelated Nature 
  const hook=read("app/search/useHudHudTopicImages.ts");
  const extractor=read("app/lib/hudhud-image-subject.ts");
  assert.match(member,/question=\{request\?\.mode==="chat"\?""\:thinking&&cardReply\?presentationQuestion:request\?\.query\|\|""\}/);
- assert.match(card,/useHudHudTopicImages\(privateConversation\|\|requestedVerseKey\|\|directionMode\|\|noWebPhotos\?"private":question/);
- assert.match(card,/privateConversation\|\|requestedVerseKey\|\|directionMode\|\|noWebPhotos\?"":line\?\.content\|\|""/);
+ assert.match(card,/useHudHudTopicImages\(privateConversation\|\|requestedVerseKey\|\|directDirectionRequest\|\|noWebPhotos\?"private":question/);
+ assert.match(card,/privateConversation\|\|requestedVerseKey\|\|directDirectionRequest\|\|noWebPhotos\?"":line\?\.content\|\|""/);
  assert.match(card,/const basePhotoUrl=displayedPreview\?/);
  assert.match(card,/style=\{\{backgroundImage:directionMode\|\|isAnswerMode\?"none"/);
  assert.match(card,/shcPhotoFallback/);

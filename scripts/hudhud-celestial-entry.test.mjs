@@ -17,11 +17,11 @@ test("the existing commercial MP4 ships and owns the first landing media slot",(
  assert.equal(buf.subarray(4,8).toString("ascii"),"ftyp");
  const boundary=read("app/search/HomeIntroBoundary.tsx"),ad=read("app/search/HomeEntryCommercial.tsx");
  assert.ok(boundary.includes("const [adActive,setAdActive]=useState(true)"));
- assert.ok(boundary.includes("topic={selectedTopic} active={open&&!exiting} showCredit={!adActive}"));
- assert.ok(boundary.includes("onFinish={()=>setAdActive(false)}"));
+ assert.ok(boundary.includes("topic={selectedTopic} active={open&&!exiting} showCredit={!adActive&&!introActive}"));
+ assert.ok(boundary.includes("onFinish={commercialFailed}"));
  assert.ok(ad.includes("muted={muted} playsInline"));
  assert.ok(ad.includes('playing?"Pause commercial":"Play commercial"'));
- assert.ok(ad.includes("onEnded={event=>rewind(event.currentTarget)} onError={finish}"));
+ assert.ok(ad.includes("onEnded={event=>{rewind(event.currentTarget);onEnded?.()}} onError={finish}"));
  assert.ok(!ad.includes("controls preload"));
 });
 test("location is local, permission-aware and optional; no invented target",()=>{
@@ -39,11 +39,12 @@ test("location is local, permission-aware and optional; no invented target",()=>
 
 test("adaptive entry commercial has real audio, replay, scrub, and a one-tap intro handoff",()=>{
  const gate=read("app/search/HomeIntroBoundary.tsx"),ad=read("app/search/HomeEntryCommercial.tsx"),css=read("app/search/hudhud-entry-commercial.css");
- assert.match(gate,/data-portrait-ad=\{adActive&&adPortrait\}/);
- assert.match(gate,/const actualSpeaker=adActive\?adSound:speaker/);
- assert.match(gate,/commercial.current\?\.setSound\(next\);return/);
- assert.match(gate,/commercial.current\?\.stop\(\);[^\n]*\n[\s\S]*?requestHomeEntryNarration\(true\)/);
- assert.match(gate,/if\(adActive\)\{enter\(\);return\}/);
+ assert.match(gate,/data-portrait-ad=\{\(adActive\|\|adLeaving\)&&adPortrait\}/);
+ assert.match(gate,/aria-label=\{speaker\?"Mute HudHud voice"/);
+ assert.match(ad,/className="hhEntryAdVolume"/);
+ assert.match(gate,/commercial.current\?\.stop\(\);[\s\S]*?requestHomeEntryNarration\(gesture\)/);
+ assert.match(gate,/if\(selectedTopic==="kaaba"\)\{/);
+ assert.ok(gate.includes("setNavigationFocused(true);direction.enable()"));
  assert.match(ad,/node.muted=!enabled;syncSound\(node\)/);
  assert.match(ad,/node.muted=true;syncSound\(node\)/);
  assert.match(ad,/node.currentTime=0/);
@@ -52,4 +53,16 @@ test("adaptive entry commercial has real audio, replay, scrub, and a one-tap int
  assert.match(css,/grid-template-rows:minmax\(0,1.16fr\) minmax\(0,.84fr\)/);
  assert.match(css,/background:var\(--gate-bg\);border:0!important/);
  assert.match(css,/hhEntryCommercialGlide/);
+});
+
+test("automatic intro opens at real halfway progress and respects feature interaction",()=>{
+ const gate=read("app/search/HomeIntroBoundary.tsx"),guest=read("app/search/SearchGuestHudHudHome.tsx"),member=read("app/search/SearchMemberHome.tsx");
+ assert.ok(gate.includes("onEnded={commercialEnded}"));
+ assert.ok(gate.includes("detail.fraction>=.5||detail.finished"));
+ assert.ok(gate.includes("interacted.current=true;cancelIntro()"));
+ assert.ok(gate.includes("speaking={introSpeaking} soundLevel={introEnergy}"));
+ assert.ok(guest.includes("publishHomeEntryProgress(duration&&duration>0?elapsed/duration"));
+ assert.ok(member.includes("publishHomeEntryProgress(duration&&duration>0?elapsed/duration"));
+ assert.ok(read("app/search/page.tsx").includes("bypassIntro={!homeIdentity||entryAccessIdentity!==homeIdentity}"));
+ assert.ok(read("app/membership/page.tsx").includes("<MembershipCommercialPreview/>"));
 });

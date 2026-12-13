@@ -285,3 +285,20 @@ html[data-hudhud-entry-open=true][data-hudhud-entry-night=true],html[data-hudhud
 
 .hhEntryOrbitMenu{touch-action:none}
 .hhEntryOrbitMenu[data-spinning=true] .hhEntryOrbitItems button[data-selected=true] .hhEntryOrbitIcon{animation:none!important}
+
+/* Individual orbital drift is separate from the magnetic drag geometry.
+   Only Qibla stays visible during location/orientation acquisition. */
+.hhEntryOrbitItems button{width:clamp(40px,20cqw,64px)}
+.hhEntryOrbitItems button[data-topic]:not([data-topic=kaaba]) .hhEntryOrbitIcon svg{
+ animation:hhEntryOrbitFloat var(--float-time,4s) ease-in-out var(--float-delay,0s) infinite;
+}
+@keyframes hhEntryOrbitFloat{
+ 0%,100%{translate:calc(var(--float-x)*-.65) calc(var(--float-y)*-.65)}
+ 50%{translate:var(--float-x) var(--float-y)}
+}
+.hhEntryOrbitItems button{transition:left .34s cubic-bezier(.2,.78,.3,1.1),top .34s cubic-bezier(.2,.78,.3,1.1),opacity .23s ease,scale .34s cubic-bezier(.2,.78,.3,1)}
+.hhEntryOrbitItems button[data-collapsed=true]{opacity:0!important;scale:.18;pointer-events:none!important;transition:left .34s ease,top .34s ease,opacity .28s,scale .34s}
+.hhEntryOrbitMenu[data-focused=true] .hhEntryOrbitGesture,.hhEntryOrbitMenu[data-focused=true] .hhEntryOrbitGesture circle{pointer-events:none!important}
+.hhEntryOrbitMenu[data-spinning=true] .hhEntryOrbitIcon svg,.hhEntryOrbitMenu[data-focused=true] .hhEntryOrbitIcon svg{animation-play-state:paused!important}
+.hhEntryOrbitItems button[data-topic=commercial] .hhEntryOrbitLabel{font-weight:750}
+@media(prefers-reduced-motion:reduce){.hhEntryOrbitItems button[data-topic] .hhEntryOrbitIcon svg{animation:none!important}.hhEntryOrbitItems button{transition:none!important}}

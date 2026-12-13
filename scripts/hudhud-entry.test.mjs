@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {HOME_ENTRY_EXIT_MS,homeEntryAllowed,nextEntryIndex,offerHomeEntryNarration,listenForHomeEntryNarration,requestHomeEntryNarration,watchHomeEntryPhoto} from "../app/search/hudhud-entry.ts";
+import {HOME_ENTRY_EXIT_MS,homeEntryAllowed,nextEntryIndex,offerHomeEntryNarration,listenForHomeEntryNarration,requestHomeEntryNarration,watchHomeEntryPhoto,entryPaidOrUnknown} from "../app/search/hudhud-entry.ts";
 import {answerVisibleProduct,answerInPlace,showHudHudProduct,pausedSlideFollowup,interruptSelectedShopNarration} from "../app/lib/hudhud-in-place-answer.ts";
 const read=file=>readFileSync(new URL("../"+file,import.meta.url),"utf8");
 const product={title:"Black Premium Jersey Hijab",merchant:"Haute Hijab",price:"USD 25.00",availability:"In stock",productUrl:"https://www.hautehijab.com/products/black-hijab",imageUrl:"https://images.example.test/hijab.jpg",checkedAt:"2026-12-09T20:00:00Z"};
@@ -139,4 +139,12 @@ test("overlay preserves one mounted Home, existing voice, source loading, primar
  assert.match(shop,/onInteraction\?\.\(\);voice.cancel\(\)/);
  assert.match(shop,/const hear=\(gesture=false\)=>\{onInteraction\?\.\(\);voice.hear\(gesture\)\}/);
  assert.match(voice,/const cancel=useCallback\(\(\)=>\{\s*stop\(\);setState/);
+});
+
+test("only verified unpaid account status is eligible for the entrance ad",()=>{
+ assert.equal(entryPaidOrUnknown({unlocked:false,securityAccess:false}),false);
+ assert.equal(entryPaidOrUnknown({unlocked:false,securityAccess:true}),true);
+ assert.equal(entryPaidOrUnknown({unlocked:true,securityAccess:false}),true);
+ assert.equal(entryPaidOrUnknown({unlocked:false,securityAccess:false,plan:"pro",subscriptionStatus:"active"}),true);
+ for(const value of [null,{},{"error":"unavailable"},{unlocked:false}])assert.equal(entryPaidOrUnknown(value),true);
 });
