@@ -40,7 +40,7 @@ test("location is local, permission-aware and optional; no invented target",()=>
 
 test("adaptive entry commercial has real audio, replay, scrub, and a one-tap intro handoff",()=>{
  const gate=read("app/search/HomeIntroBoundary.tsx"),ad=read("app/search/HomeEntryCommercial.tsx"),css=read("app/search/hudhud-entry-commercial.css");
- assert.match(gate,/data-portrait-ad=\{\(adActive\|\|adLeaving\)&&adPortrait\}/);
+ assert.ok(gate.includes("data-portrait-ad={orbitHold??((adActive||adLeaving)&&adPortrait)}"));
  assert.match(gate,/aria-label=\{speaker\?"Mute HudHud voice"/);
  assert.match(ad,/className="hhEntryAdVolume"/);
  assert.match(gate,/commercial.current\?\.stop\(\);[\s\S]*?requestHomeEntryNarration\(gesture\)/);

@@ -47,7 +47,7 @@ type Drag={pointer:number;angle:number;rotation:number;steps:number;start:number
 /** A single RAF owner for a continuously rotating mechanical gate. The parent
  * only commits a destination when the wheel settles, not while crossing one.
  * Therefore a fly-by cannot start a commercial or request device permissions. */
-export default function HomeEntryOrbitMenu({selected,onSelect,onSpinStart,captured=false,focused=false}:{selected:EntryTopic;onSelect:(id:EntryTopic)=>void;onSpinStart?:()=>void;captured?:boolean;focused?:boolean}){
+export default function HomeEntryOrbitMenu({selected,onSelect,onSpinStart,onSpinEnd,captured=false,focused=false}:{selected:EntryTopic;onSelect:(id:EntryTopic)=>void;onSpinStart?:()=>void;onSpinEnd?:()=>void;captured?:boolean;focused?:boolean}){
  const active=Math.max(0,ENTRY_TOPICS.findIndex(x=>x.id===selected));
  const menu=useRef<HTMLDivElement>(null),drag=useRef<Drag|null>(null);
  const [motion,setMotion]=useState<Motion|null>(null);
@@ -55,11 +55,14 @@ export default function HomeEntryOrbitMenu({selected,onSelect,onSpinStart,captur
  const suppressClickUntil=useRef(0),wheelAt=useRef(0);
  const selectRef=useRef(onSelect);selectRef.current=onSelect;
  const startRef=useRef(onSpinStart);startRef.current=onSpinStart;
+ const endRef=useRef(onSpinEnd);endRef.current=onSpinEnd;
  const cancelFrame=()=>{if(frame.current)cancelAnimationFrame(frame.current);frame.current=0};
  useEffect(()=>()=>{cancelFrame();drag.current=null;moving.current=false},[]);
  useEffect(()=>{
   if(!focused)return;
-  cancelFrame();drag.current=null;moving.current=false;setMotion(null);
+  cancelFrame();drag.current=null;
+  if(moving.current)endRef.current?.();
+  moving.current=false;setMotion(null);
  },[focused]);
  const angle=(e:PointerEvent<HTMLDivElement>)=>{
   const b=menu.current?.getBoundingClientRect();
@@ -72,6 +75,7 @@ export default function HomeEntryOrbitMenu({selected,onSelect,onSpinStart,captur
   const finish=()=>{
    frame.current=0;moving.current=false;setMotion(null);
    if(commit)selectRef.current(ENTRY_TOPICS[entryTopicStep(start,-steps)].id);
+   endRef.current?.();
   };
   if(matchMedia("(prefers-reduced-motion: reduce)").matches||Math.abs(target-from)<.05){finish();return}
   const began=performance.now();

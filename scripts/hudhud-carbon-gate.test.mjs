@@ -52,3 +52,12 @@ test("Qibla settlement asks first; only Yes starts location and motion, and unlo
  assert.ok(sky.includes("ctor.requestPermission(true)"));
  assert.ok(gate.includes('onClick={navigationFocused?activateDirection:offerQibla}'));
 });
+
+test("the gate holds its panel geometry until the spin finishes, even when the ad stops",()=>{
+ const gate=read("app/search/HomeIntroBoundary.tsx"),menu=read("app/search/HomeEntryOrbitMenu.tsx");
+ assert.ok(gate.includes("setOrbitHold((adActive||adLeaving)&&adPortrait);chooseManually()"));
+ assert.ok(gate.includes("data-portrait-ad={orbitHold??((adActive||adLeaving)&&adPortrait)}"));
+ assert.ok(gate.includes("onSpinEnd={spinEnded}"));
+ assert.ok(gate.includes("if(orbitHold!==null)return"));
+ assert.ok(menu.includes("endRef.current?.()"));
+});
