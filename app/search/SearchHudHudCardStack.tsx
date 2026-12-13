@@ -1180,7 +1180,7 @@ export default function SearchHudHudCardStack({
  // The photo credit MUST follow the exact displayed director frame, not a
  // different answer/beat that happened to be in the Search image list.
  const creditedHeroPhoto=manualPhoto||(directedUrl?directedSourceImage:null)||currentPhoto;
- const basePhotoUrl=displayedPreview?(safeGalleryUrl(displayedPreview.imageUrl)||safeGalleryUrl(displayedPreview.thumbnailUrl)||directedUrl||photoUrl):
+ const basePhotoUrl=prayerStep?SALAH_ILLUSTRATIONS[prayerStep.pose].src:displayedPreview?(safeGalleryUrl(displayedPreview.imageUrl)||safeGalleryUrl(displayedPreview.thumbnailUrl)||directedUrl||photoUrl):
   hasReply?(manualPhoto?photoUrl:directedUrl||photoUrl):
    preparing||question.trim()||privateConversation||rapidPhotoSubject?null:galleryPhoto.imageUrl;
  // A decoded hold may only belong to the same verified subject.
@@ -1191,7 +1191,7 @@ export default function SearchHudHudCardStack({
   gamePhase==="off"&&!preparing&&!resetFading&&postStoryAdAt===null&&
   !cinema.open&&!hudHudConversationNeedsNoWebPhotos(question)&&hudHudMayPresentPublicMotion(question));
  const waitingForIdle=dual&&!hasReply&&!displayedPreview&&!rapidPhotoSubject&&(!ambientImage||!showingIdle);
- const imageUrl=prayerStep?SALAH_ILLUSTRATIONS[prayerStep.pose].src:!prophetVisual&&!directionMode&&!fastPhoto.photo&&rapidPhotoSubject&&fastPhoto.holdUrl?
+ const imageUrl=!prophetVisual&&!directionMode&&!fastPhoto.photo&&rapidPhotoSubject&&fastPhoto.holdUrl?
   fastPhoto.holdUrl:waitingForIdle?null:basePhotoUrl;
  const failHomePhoto=(url:string)=>{
   if(currentFrame.current!==frameKey||!hasReply)return;
