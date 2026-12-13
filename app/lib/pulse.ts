@@ -1,0 +1,66 @@
+// Topic hints classify the content, never the author's identity.
+export const PULSE_TOPICS=[
+ ["Qur’an","quran","#382c70","#a7a4e7",/qur[’'ʼ]?an|quran|koran|surah|ayah|qur’anic|قرآن/i],
+ ["Hadith","hadith","#634527","#e3b67e",/hadith|hadeeth|sunnah|bukhari|muslim narrated|حديث/i],
+ ["Tafsir","tafsir","#244e53","#9ccebf",/tafsir|exegesis|verse explanation|تفسير/i],
+ ["Prophets","prophets","#645637","#d9c699",/prophet|messenger of (god|allah)|\b(?:musa|isa|ibrahim|yusuf|nuh|adam|yunus|ayyub|dawud|sulayman|muhammad|moses|jesus|abraham|joseph|noah|jonah)\b/i],
+ ["Debate","debate","#63374e","#e6a1ba",/debate|disagree|counterargument|rebuttal/i],
+ ["Apologetics","apologetics","#35467d","#a6b9f2",/apologetics|defen[cs]e of (?:islam|faith)|evidence for (?:islam|god)|christianity|atheism/i],
+ ["Polemics","polemics","#71463c","#e8b6a1",/polemic|refutation|critique of|refut[ei]/i],
+ ["Women","women","#85496c","#f0b4d1",/\b(?:woman|women|female|sisters|mother|mothers|hijab|niqab)\b/i],
+ ["Family","family","#73523e","#f1ca95",/\b(?:family|families|marriage|parent|parents|children|husband|wife|parenting)\b/i],
+ ["Shariah","shariah","#354e3d","#a1c8a8",/shari[’'a]?ah|sharia|islamic law|شريعة/i],
+ ["Fiqh","fiqh","#425f64","#abd5d9",/fiqh|fatwa|madhhab|halal|haram|jurisprudence|فقه/i],
+ ["Scholars","scholars","#534063","#c2addd",/\b(?:ulama|ulema|scholar|scholars|shaykh|sheikh|imam|mufti)\b/i],
+ ["Animals","animals","#3d694d","#b4d6a0",/\b(?:animal|animals|elephant|elephants|cat|cats|dog|dogs|bird|birds|wildlife|lion|lions|whale|bees|camel|camels)\b/i],
+ ["Food","food","#8c4d2f","#f1c88c",/\b(?:food|cooking|recipe|recipes|meal|meals|restaurant|iftar|suhoor|nutrition)\b/i],
+ ["Space","space","#24284c","#887fdf",/\b(?:space|galaxy|galaxies|cosmos|planet|planets|astronomy|universe|orbit|stars|moon|solar|cosmic)\b/i],
+ ["Prayer","prayer","#3c6078","#a8cde2",/\b(?:prayer|salah|salat|adhan|qibla|dua|du'a|supplication)\b/i],
+ ["Community","community","#476c63","#bad8c5",/\b(?:ummah|community|mosque|masjid|neighbors|volunteer|charity)\b/i],
+ ["Technology","technology","#344f79","#8cb7ef",/\b(?:technology|software|developer|programming|coding|artificial intelligence|ai|tech)\b/i],
+ ["Business","business","#5b6444","#c5cf9a",/\b(?:business|startup|entrepreneur|finance|career|trade|workplace)\b/i],
+ ["Sports","sports","#674c3c","#e6b88a",/\b(?:sports|soccer|football|basketball|training|athlete|fitness|running)\b/i],
+ ["Daily life","daily-life","#555064","#d0c4dd",/(?!)/]
+] as const;
+export type PulseTopic=typeof PULSE_TOPICS[number][1];
+export type PulsePost={id:string;author_id:string;author_name:string;author_handle:string;author_avatar_url?:string|null;body:string;created_at:string;media_url:string|null;media_type:string|null};
+export function pulseTags(body:string):PulseTopic[]{
+ const matched=PULSE_TOPICS.filter(t=>t[4].test(body)).map(t=>t[1]);
+ return matched.length?matched:["daily-life"];
+}
+export function pulseTitle(body:string){
+ const text=body.trim().replace(/^✦ DAILY UMMAH ✦\s*/,"").replace(/https?:\/\/\S+/g,"").trim();
+ const first=text.split(/\r?\n/)[0]?.trim()||"Community post";
+ return first.length<=84?first:first.slice(0,81).replace(/\s+\S*$/,"")+"…";
+}
+export function pulseBody(title:string,body:string){
+ const heading=title.trim().replace(/\s+/g," ").slice(0,84);
+ const text=body.trim();
+ return heading&&heading!==text?heading+"\n\n"+text:text;
+}
+export function pulseExcerpt(body:string){
+ const i=body.indexOf("\n\n");
+ return i>0&&i<=84?body.slice(i+2).trim():body.trim();
+}
+export function pulseGradient(topic:string){
+ const t=PULSE_TOPICS.find(item=>item[1]===topic)||PULSE_TOPICS[PULSE_TOPICS.length-1];
+ return "radial-gradient(ellipse at 85% 12%,"+t[3]+" 0%, transparent 72%),linear-gradient(140deg,"+t[2]+" 24%,"+t[3]+" 165%)";
+}
+export function rankPulse<T extends PulsePost>(posts:T[],topics:readonly string[],following:readonly string[],savedIds:readonly string[],now=Date.now()){
+ const likedTopics=new Set(topics);
+ for(const post of posts)if(savedIds.includes(post.id))for(const tag of pulseTags(post.body))likedTopics.add(tag);
+ const score=(p:T)=>{const age=Math.max(0,(now-Date.parse(p.created_at))/86400000);return (following.includes(p.author_id)?3:0)+pulseTags(p.body).filter(t=>likedTopics.has(t)).length*1.6+3/(1+age);};
+ return [...posts].sort((a,b)=>score(b)-score(a)||b.created_at.localeCompare(a.created_at)||a.id.localeCompare(b.id));
+}
+// Closed first-party URLs; never publish directly from a spoken command.
+export function pulseCommand(line:string):string|null{
+ const value=line.trim().replace(/[.!?]+$/,"").replace(/^(?:(?:hey|hi|ok|okay)[,\s]+)?(?:hud[\s-]?hud)[,:\s]*/i,"").replace(/^(?:(?:can|could|would) (?:you|i) |i (?:want|need|would like) to |let['’]s |please )/i,"").trim();
+ if(/^(?:open|launch|go to|take me to|show me|navigate to) (?:the )?pulse(?: app| page)?$/i.test(value))return "/pulse";
+ if(/^(?:create|write|make|draft|start) (?:a |my |a new |new )?pulse (?:post|topic)$/i.test(value))return "/pulse?compose=1";
+ if(/^(?:show(?: me)?|see|read|pull up) (?:the )?(?:(?:latest|new|recent) )?pulse (?:post|posts|message|messages)(?: from (.+))?$/i.test(value)){
+  const author=value.match(/ from (.+)$/i)?.[1]?.trim().slice(0,100);
+  return "/pulse?latest=1"+(author?"&author="+encodeURIComponent(author):"");
+ }
+ const search=value.match(/^(?:search|find|look up) (?:pulse (?:for|about) |(?:on|in) pulse (?:for|about) )(.+)$/i);
+ return search?"/pulse?q="+encodeURIComponent(search[1].slice(0,100)):null;
+}

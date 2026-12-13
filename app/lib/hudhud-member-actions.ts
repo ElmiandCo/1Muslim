@@ -1,11 +1,14 @@
+import {pulseCommand} from "./pulse";
 /** Explicit first-party HudHud actions. Recognize only commands, never
  * informational questions or model-produced links. Destinations are a closed
  * allowlist so speech cannot become an open redirect. */
 export type HudHudLocalAction=
- | {kind:"navigate";href:"/quran-library"|"/quran-practice"|"/quran-studio"|"/quran-recitals"|"/messages"|"/deepwatch"|"/profile"|"/analytics"|"/hudhud"|"/search"}
+ | {kind:"navigate";href:("/pulse"|`/pulse?${string}`|"/quran-library"|"/quran-practice"|"/quran-studio"|"/quran-recitals"|"/messages"|"/deepwatch"|"/profile"|"/analytics"|"/hudhud"|"/search")}
  | {kind:"my-avatar"};
 
 export function parseHudHudLocalAction(input:string):HudHudLocalAction|null{
+ const pulse=pulseCommand(input);
+ if(pulse)return {kind:"navigate",href:pulse as "/pulse"|`/pulse?${string}`};
  const trimmed=input.trim().replace(/[.!?]+$/g,"").replace(/\s+/g," ");
  if(!trimmed||trimmed.length>180)return null;
  const line=trimmed

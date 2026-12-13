@@ -9,10 +9,21 @@ export async function GET(request:Request){
  const db=await createClient();
  // The user lookup and initial post read are independent. The first page is intentionally
  // small on Discover: don't block the first screen on 100 posts and their video metadata.
- const [{data,error},{data:auth}]=await Promise.all([
-  db.from("ummah_feed_posts").select("id,author_id,body,created_at,post_theme").order("created_at",{ascending:false}).range(offset,offset+limit-1),
-  db.auth.getUser()
- ]);
+ const q=(url.searchParams.get("q")||"").trim().slice(0,100).replace(/[%_\\]/g,"");
+ const author=(url.searchParams.get("author")||"").trim().slice(0,100).replace(/[%_\\]/g,"");
+ const postId=url.searchParams.get("postId")||"";
+ let query=db.from("ummah_feed_posts").select("id,author_id,body,created_at,post_theme");
+ if(postId){if(!/^[0-9a-f-]{36}$/i.test(postId))return NextResponse.json({error:"Invalid post ID"},{status:400});query=query.eq("id",postId)}
+ if(q)query=query.ilike("body","%"+q+"%");
+ if(author){
+  const name=author.replace(/^@/,"");
+  const [display,handle]=await Promise.all([db.from("profiles").select("id").ilike("display_name",name).limit(100),db.from("profiles").select("id").ilike("username",name).eq("hide_1muslim_id",false).limit(100)]);
+  if(display.error||handle.error)return NextResponse.json({error:"Author search unavailable"},{status:503});
+  const ids=[...new Set([...(display.data||[]),...(handle.data||[])].map(x=>x.id))];
+  if(!ids.length)return NextResponse.json({posts:[],viewer_id:(await db.auth.getUser()).data.user?.id||null,has_more:false});
+  query=query.in("author_id",ids);
+ }
+ const [{data,error},{data:auth}]=await Promise.all([query.order("created_at",{ascending:false}).range(offset,offset+limit-1),db.auth.getUser()]);
  if(error)return NextResponse.json({error:"Community feed unavailable"},{status:503});
  const posts=data||[];
  const ids=[...new Set(posts.map(p=>p.author_id).filter((id):id is string=>typeof id==="string"))];
