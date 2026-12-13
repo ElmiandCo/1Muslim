@@ -66,8 +66,10 @@ export default function HudHudProfileWorld({memberId,onOpenAnalytics,onOpenShop,
  const [expanded,setExpanded]=useState(false);
  const [ask,setAsk]=useState<PreviewPost|null>(null),[removing,setRemoving]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  const pending=useRef(false),mounted=useRef(true),timer=useRef<number|undefined>(undefined);
- useEffect(()=>{mounted.current=true;const snapshot=wantsHomeProfile()?readHomeProfileSnapshot(memberId):null;if(snapshot)setExpanded(snapshot.expanded);return()=>{mounted.current=false;if(timer.current!==undefined)clearTimeout(timer.current)}},[memberId]);
+ const postRail=useRef<HTMLDivElement>(null),restorePostX=useRef<number|null>(null);
+ useEffect(()=>{mounted.current=true;const snapshot=wantsHomeProfile()?readHomeProfileSnapshot(memberId):null;if(snapshot){setExpanded(snapshot.expanded);restorePostX.current=snapshot.positions?.[3]?.[0]??0}return()=>{mounted.current=false;if(timer.current!==undefined)clearTimeout(timer.current)}},[memberId]);
  const [state,setState]=useState<PreviewState>({owner:memberId,status:"loading",posts:[]});
+ useEffect(()=>{if(state.status!=="ready"||restorePostX.current===null||!postRail.current)return;postRail.current.scrollLeft=restorePostX.current;restorePostX.current=null},[state.status]);
  useEffect(()=>{
   const db=createClient();let active=true;
   setState({owner:memberId,status:"loading",posts:[]});
@@ -132,7 +134,7 @@ export default function HudHudProfileWorld({memberId,onOpenAnalytics,onOpenShop,
    <div className="hhWorldHead"><h2>My Posts</h2><Link href="/profile?section=posts">View all <span aria-hidden="true">›</span></Link></div>
    {notice&&<p className="hhPostNotice" role="status">{notice}</p>}
    {ask&&<div className="hhPostConfirm" role="alertdialog" aria-label="Confirm post deletion"><span>Delete this post?</span><button type="button" disabled={busy} onClick={()=>setAsk(null)}>No</button><button type="button" disabled={busy} onClick={()=>void remove()}>{busy?"Deleting…":"Yes"}</button></div>}
-   {current.posts.length?<div className="hhMyPostRail" tabIndex={0} role="region" aria-label="Your latest posts">{current.posts.map(post=><PostCard key={post.kind+":"+post.id} post={post} onAsk={()=>{setAsk(post);setNotice("")}} removing={removing===post.id} busy={busy||!!ask}/>)}</div>:
+   {current.posts.length?<div ref={postRail} className="hhMyPostRail" tabIndex={0} role="region" aria-label="Your latest posts">{current.posts.map(post=><PostCard key={post.kind+":"+post.id} post={post} onAsk={()=>{setAsk(post);setNotice("")}} removing={removing===post.id} busy={busy||!!ask}/>)}</div>:
     current.status==="loading"?<p role="status" className="hhMyPostEmpty">Loading your posts…</p>:
     current.status==="error"?<p role="status" className="hhMyPostEmpty">Posts are unavailable right now. <Link href="/profile?section=posts">Open your posts</Link></p>:
     <div className="hhMyPostEmpty"><strong>Create your first post</strong><p>Share something meaningful with the community.</p><Link href="/create">＋ Create a post</Link></div>}

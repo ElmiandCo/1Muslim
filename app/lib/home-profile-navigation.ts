@@ -33,7 +33,7 @@ export function backFromPrivateUtility(router:{back:()=>void;replace:(href:strin
  // A real same-origin previous page is safe. A direct visit falls back to Home.
  try{
   const previous=sessionStorage.getItem("1muslim:nav-previous");
-  if(previous&&previous!==location.pathname&&/^\/(?!\/)[a-zA-Z0-9/_-]*$/.test(previous)){router.back();return}
+  if(previous&&previous!==location.pathname&&history.length>1&&/^\/(?!\/)[a-zA-Z0-9/_-]*$/.test(previous)){router.back();return}
   if(document.referrer&&new URL(document.referrer).origin===location.origin&&history.length>1){router.back();return}
  }catch{}
  router.replace("/search");
