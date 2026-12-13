@@ -450,15 +450,39 @@ test("empty live primary lookup recovers once; quota failure does not retry",asy
  let attempts=0;
  const recovering=compile("app/search/useHudHudTopicImages.ts",new Proxy(baseDeps,{get:(object,k)=>object[k]||{}}),async()=>{
   attempts++;
-  return {ok:true,json:async()=>({results:attempts===1?[]:[{title:"cat",imageUrl:"a"}]})};
+  return Response.json({results:attempts===1?[]:[{title:"cat",imageUrl:"a"}]});
  });
  const [first,second]=await Promise.all([recovering.prefetchHudHudTopicPhotos("cat"),recovering.prefetchHudHudTopicPhotos("cat")]);
  assert.equal(attempts,2);
  assert.equal(first[0].imageUrl,"a");assert.equal(second[0].imageUrl,"a");
- let limited=0;
- const quota=compile("app/search/useHudHudTopicImages.ts",new Proxy(baseDeps,{get:(object,k)=>object[k]||{}}),async()=>{
-  limited++;return {ok:false,status:429};
+ // Use the real Fetch Response contract: the quota reader clones the error
+ // response before reading its JSON, and proxies may return non-JSON errors.
+ const notice={scope:"shared-daily",limit:400,resetAt:"2026-12-14T00:00:00.000Z"};
+ const notices=[];
+ const noticeDeps={...baseDeps,"hudhud-image-quota-notice":{publishImageQuotaNotice:(payload,signal)=>{
+  assert.equal(signal.aborted,false);
+  notices.push(payload.imageQuota);
+ }}};
+ for(const [response,status,expected] of [
+  [Response.json({imageQuota:notice},{status:429}),429,[notice]],
+  [Response.json({error:"provider busy"},{status:429}),429,[]],
+  [new Response("unavailable",{status:503}),503,[]]
+ ]){
+  let limited=0;notices.length=0;
+  const quota=compile("app/search/useHudHudTopicImages.ts",new Proxy(noticeDeps,{get:(object,k)=>object[k]||{}}),async()=>{
+   limited++;return response;
+  });
+  await assert.rejects(quota.prefetchHudHudTopicPhotos("cat"),new RegExp(String(status)));
+  assert.equal(limited,1);
+  assert.deepEqual(notices,expected);
+ }
+ // The final allowed response can carry a notice without discarding its image.
+ notices.length=0;let finalCalls=0;
+ const last=compile("app/search/useHudHudTopicImages.ts",new Proxy(noticeDeps,{get:(object,k)=>object[k]||{}}),async()=>{
+  finalCalls++;
+  return Response.json({imageQuota:notice,results:[{title:"cat",imageUrl:"a"}]});
  });
- await assert.rejects(quota.prefetchHudHudTopicPhotos("cat"),/429/);
- assert.equal(limited,1);
+ assert.equal((await last.prefetchHudHudTopicPhotos("cat"))[0].imageUrl,"a");
+ assert.equal(finalCalls,1);
+ assert.deepEqual(notices,[notice]);
 });
