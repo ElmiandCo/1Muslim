@@ -36,12 +36,13 @@ test("upgrade copy accurately advertises full monthly access and actual billing"
 
 test("premium bypasses the personal free-turn reservation, with anti-abuse service budgets intact",()=>{
  const api=read("app/api/discover/ask/route.ts");
- assert.match(api,/FREE_TURNS = 100/);
- assert.match(api,/if \(!auth\.premium\) \{\s*const \{ data, error \} = await dbAdmin\.rpc\("reserve_hudhud_v2_turn"/);
- assert.match(api,/code: HUDHUD_FREE_LIMIT_CODE,limitReached: true,remaining: 0/);
- assert.match(api,/upgradeUrl: HUDHUD_UNLOCKED_URL/);
- assert.match(api,/auth\.premium\?null:Math\.max\(0, FREE_TURNS-/);
- assert.match(api,/remaining=auth\.premium\?null:/);
+ assert.match(api,/HUDHUD_ACCESS_LIMITS\[accessTier\]/);
+ assert.match(api,/if \(!auth\.premium\) \{/);
+ assert.match(api,/dbAdmin\.rpc\("reserve_hudhud_tier_turn", \{ p_key: usageKey,p_limit:auth\.allowance \}\)/);
+ assert.match(api,/code: HUDHUD_FREE_LIMIT_CODE,\.\.\.quotaResponse\(auth,auth\.allowance\)/);
+ assert.match(api,/upgradeUrl:offer\?\.href/);
+ assert.match(api,/quotaResponse\(auth,data\?\.turns_used\?\?0\)/);
+ assert.match(api,/hudHudQuota\(auth\.accessTier,used\)/);
  assert.match(api,/claim_search_api_quota/);
  assert.match(api,/HUDHUD_REPLY_UNAVAILABLE/);
  assert.doesNotMatch(api,/if \(!data\) return asResponse\(\{ limitReached: true, remaining: 0, error: PROMO \}/);
@@ -61,7 +62,7 @@ test("member and guest show the same upgrade in the original Command Center, not
  assert.match(guest,/isHudHudFreeLimitError\(data,response\.status\)/);
  assert.match(guest,/freeLimitReached=\{freeLimitReached\}/);
  assert.match(card,/className="shcFreeLimitUpgrade"/);
- assert.match(card,/href=\{HUDHUD_UNLOCKED_URL\}/);
+ assert.match(card,/href=\{limitOffer\?\.href\?\?HUDHUD_UNLOCKED_URL\}/);
  assert.equal((card.match(/<nav className="shcTierChooser"/g)||[]).length,1);
  assert.doesNotMatch(card,/<nav className="shcEditorialOffers"/);
  assert.match(css,/\.shcRestoredCommandDock \.shcFreeLimitUpgrade\{/);
@@ -71,8 +72,8 @@ test("member and guest show the same upgrade in the original Command Center, not
 
 test("chat launcher also upgrades correctly and does not block active Unlocked accounts",()=>{
  const chat=read("app/components/HudHudChatLauncher.tsx");
- assert.match(chat,/if\(hudhudRemaining===0&&!hudhudUnlocked\)/);
+ assert.doesNotMatch(chat,/if\(hudhudRemaining===0&&!hudhudUnlocked\)/);
  assert.match(chat,/isHudHudFreeLimitError\(data,response\.status\)/);
- assert.match(chat,/HUDHUD_UNLOCKED_CTA,href:HUDHUD_UNLOCKED_URL/);
+ assert.match(chat,/title:offer\.cta,href:offer\.href/);
  assert.match(chat,/data\.limitReached===true&&data\.unlocked!==true&&data\.remaining===0/);
 });

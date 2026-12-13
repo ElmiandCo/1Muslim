@@ -36,6 +36,7 @@ import {useHomeOrbTransport} from "../lib/use-hudhud-orb-presentation";
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties,type PointerEvent as ReactPointerEvent,type KeyboardEvent as ReactKeyboardEvent} from "react";
 import {fusionIntent,resolveFusion,type FusionPort} from "../lib/hudhud-fusion";
 import Link from "next/link";
+import {hudHudLimitOffer,type HudHudAccessTier} from "../lib/hudhud-access-ladder.mjs";
 import {HUDHUD_UNLOCKED_URL,HUDHUD_UNLOCKED_HEADING,HUDHUD_UNLOCKED_MESSAGE,HUDHUD_UNLOCKED_PRICE,HUDHUD_UNLOCKED_CTA} from "../lib/hudhud-limit-upgrade.mjs";
 import type {HudHudLine,HudHudStoryboardPlayback} from "../hudhud/HudHudFocusStage";
 import {buildHudHudStoryboard} from "../lib/hudhud-storyboard";
@@ -157,8 +158,9 @@ type Props={
   onQuranAnalyticsExpandedChange?:(expanded:boolean)=>void;
   line?:HudHudLine|null;
   errorMessage?:string;
-  /** True only after server-verified 100 free replies, never after a 503. */
+  /** True only after server-verified tier exhaustion, never after a 503. */
   freeLimitReached?:boolean;
+  accessTier?:HudHudAccessTier;
   dragStorageKey?:string;
   welcomeText?:string;
   welcomeChars?:number;
@@ -233,7 +235,7 @@ type Props={
  * and entitlements are ready. These cards never initiate a charge. */
 const MEMBERSHIPS=[
  {id:"security",name:"Security Access",rate:"$1",period:"for life",
-  summary:"One-time admission. Lifetime basic access.",photo:"Qibla",atmosphere:"Prayer and community"},
+  summary:"One-time admission. Lifetime basic access and 100 additional HudHud responses.",photo:"Qibla",atmosphere:"Prayer and community"},
  {id:"unlocked",name:"Unlocked",rate:"$5.99",period:"first month",
   summary:"Then $9.99/month. Full HudHud presentations, more styles, and lifetime Security Access included.",photo:"Technology",atmosphere:"Modern technology and science"},
  {id:"pro",name:"Pro",rate:"$100",period:"per year",
@@ -263,9 +265,10 @@ function sceneIllustration(text:string){
  * The idle Home must never force a default verse or start speech/recording.
  */
 export default function SearchHudHudCardStack({
- line=null,shopSubject="",onShopNarrate,onShopInteraction,errorMessage="",freeLimitReached=false,voicePending=false,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",visualConfirmation="",visualConfirmationChar=-1,liveSecondWait=false,heardText="",speechHistory=[],actionQuery="",rawSpeech="",playbackPaused=false,
+ line=null,shopSubject="",onShopNarrate,onShopInteraction,errorMessage="",freeLimitReached=false,accessTier,voicePending=false,dragStorageKey="guest-home",welcomeText="",welcomeChars=0,welcomeActive=false,closingIllustration=null,storyboard=null,completedPresentation=null,speaking=false,listening=false,preparing=false,liveTranscript="",visualConfirmation="",visualConfirmationChar=-1,liveSecondWait=false,heardText="",speechHistory=[],actionQuery="",rawSpeech="",playbackPaused=false,
  introText="As-salamu alaykum. Ask HudHud what you would like to explore.",night=false,question="",privateConversation=false,editorial=false,forceCommandCenter=false,allowCardDrag=false,introPermissionReady=true,stopWelcome,startWelcome,deferWelcome,settledVoice="",onOrbListen,onMicOff,readerVoice,readerSession="",onPause,acceptContinuation,onPlayFrom,onSelectSlide,onReset,onStopForReset,onColorSelected,onDescribeMedia,onIdlePhotoQuery,fusionPort,onCommandCenterTap,onMessengerSend,onMessengerMicrophone,onSpeakerToggle,speakerOn=true,quranAnalytics=false,quranAnalyticsUserId=null,quranAnalyticsExpanded=false,onQuranAnalyticsExpandedChange,inlineComposer
 }:Props){
+ const limitOffer=hudHudLimitOffer(accessTier??null);
  const drag=useHudHudCardPositions(dragStorageKey,allowCardDrag);
  const audioBands=useHudHudAudioBands();
  // The live production Home remains unchanged until an explicit request.
@@ -1826,10 +1829,10 @@ export default function SearchHudHudCardStack({
        </div>}
        {freeLimitReached&&<aside className="shcFreeLimitUpgrade" role="status" aria-live="polite"
          aria-label="HudHud free access completed">
-         <strong>{HUDHUD_UNLOCKED_HEADING}</strong>
-         <p>{HUDHUD_UNLOCKED_MESSAGE}</p>
-         <Link href={HUDHUD_UNLOCKED_URL} className="shcFreeLimitButton">{HUDHUD_UNLOCKED_CTA}</Link>
-         <small>{HUDHUD_UNLOCKED_PRICE} · Subject to fair use and service availability.</small>
+         <strong>{limitOffer?.heading??HUDHUD_UNLOCKED_HEADING}</strong>
+         <p>{limitOffer?.message??HUDHUD_UNLOCKED_MESSAGE}</p>
+         <Link href={limitOffer?.href??HUDHUD_UNLOCKED_URL} className="shcFreeLimitButton">{limitOffer?.cta??HUDHUD_UNLOCKED_CTA}</Link>
+         {(!accessTier||accessTier==="security")&&<small>Subject to fair use and service availability.</small>}
        </aside>}
        {!userOwnsSpeechStage&&(visualConfirmation.trim()?<div className="shcVisualConfirmation" data-messenger-speaker="hudhud" aria-label="HudHud response" data-static={visualConfirmationChar===-2}>
          <span className="shcInlineSpeechLabel">HudHud</span>

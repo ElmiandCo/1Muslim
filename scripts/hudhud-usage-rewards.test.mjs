@@ -47,3 +47,15 @@ test("usage commands are local and anchored, and one tap uses 200ms plus 200ms",
  assert.match(read("app/api/discover/ask/route.ts"),/presentationRatingGuidance\(chat\?undefined:body\?\.presentationFeedback\)/);
  assert.match(read("app/search/HudHudUsageRewards.tsx"),/HUDHUD_RATING_HOLD_MS/);
 });
+
+test("tier-specific progress preserves remaining counts and correct percentages",()=>{
+ for(const [accessTier,allowance,remaining,percent] of [["guest",10,9,10],["member",50,25,50],["security",150,100,33]]){
+  const payload={accessTier,allowance,remaining};
+  assert.equal(usageRemaining(payload),remaining);
+  assert.equal(usageCopy(remaining,0,allowance).percent,percent);
+  assert.match(usageCopy(remaining,0,allowance).detail,new RegExp(String(remaining)+" of "+allowance));
+ }
+ assert.equal(usageRemaining({accessTier:"guest",allowance:10,remaining:11}),undefined);
+ assert.equal(usageRemaining({accessTier:"member",allowance:150,remaining:100}),undefined);
+ assert.equal(observeUsage(normalizeUsageLedger(null),0,50).milestone,100);
+});

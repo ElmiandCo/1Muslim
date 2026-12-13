@@ -3,7 +3,7 @@ import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import {useHomeEntryReady} from "./HomeIntroBoundary";
 import {HUDHUD_USAGE_EVENT,HUDHUD_USAGE_REQUEST,HUDHUD_RATING_HOLD_MS,HUDHUD_RATING_COLLAPSE_MS,
  bindUsageFeedbackScope,normalizeUsageLedger,readUsageLedger,writeUsageLedger,observeUsage,
- recordCompletedSearch,ratePresentationGroup,usageCopy,usageRemaining,type UsageLedger,type UsageCopy,type UsageRemaining} from "../lib/hudhud-usage-rewards.mjs";
+ recordCompletedSearch,ratePresentationGroup,usageCopy,usageRemaining,usageAllowance,type UsageLedger,type UsageCopy,type UsageRemaining} from "../lib/hudhud-usage-rewards.mjs";
 import "./hudhud-usage-rewards.css";
 type Prompt={id:number;selected:number;collapse:boolean};
 type Notice=UsageCopy&{id:number;duration:number};
@@ -15,8 +15,8 @@ export default function HudHudUsageRewards({scope,pricesVisible,preparing,say}:{
  const inFlight=useRef<AbortController|null>(null),explicitPending=useRef(false);
  const actions=useRef({say,preparing});actions.current={say,preparing};
  const save=(next:UsageLedger)=>{ledger.current=next;writeUsageLedger(scope,next)};
- const show=(remaining:UsageRemaining,explicit=false)=>{
-  const copy=usageCopy(remaining,ledger.current.searches);
+ const show=(remaining:UsageRemaining,explicit=false,allowance=100)=>{
+  const copy=usageCopy(remaining,ledger.current.searches,allowance);
   clearTimeout(timers.current.usage);
   const duration=explicit?5600:3400;
   setNotice({...copy,id:++seq.current,duration});
@@ -28,7 +28,7 @@ export default function HudHudUsageRewards({scope,pricesVisible,preparing,say}:{
   locked.current=false;setPrompt({id:++seq.current,selected:0,collapse:false});
   timers.current.rating=window.setTimeout(()=>{locked.current=true;setPrompt(null)},9000);
  };
- const apply=(remaining:UsageRemaining,completedSearch:boolean,explicit=false)=>{
+ const apply=(remaining:UsageRemaining,completedSearch:boolean,explicit=false,allowance=100)=>{
   ledger.current=normalizeUsageLedger(ledger.current);
   if(completedSearch){
    const result=recordCompletedSearch(ledger.current);save(result.ledger);
@@ -36,8 +36,8 @@ export default function HudHudUsageRewards({scope,pricesVisible,preparing,say}:{
   }
   if(remaining!==undefined){
    observed.current=true;
-   const result=observeUsage(ledger.current,remaining);save(result.ledger);
-   if(explicit||result.milestone!==null)show(remaining,explicit);
+   const result=observeUsage(ledger.current,remaining,allowance);save(result.ledger);
+   if(explicit||result.milestone!==null)show(remaining,explicit,allowance);
   }else if(explicit)show(undefined,true);
  };
  const read=async(explicit:boolean)=>{
@@ -48,7 +48,7 @@ export default function HudHudUsageRewards({scope,pricesVisible,preparing,say}:{
    const response=await fetch("/api/discover/ask",{cache:"no-store",signal:controller.signal});
    if(!response.ok)throw Error("Usage unavailable");
    const data=await response.json();
-   if(!controller.signal.aborted)apply(usageRemaining(data),false,explicit);
+   if(!controller.signal.aborted)apply(usageRemaining(data),false,explicit,usageAllowance(data));
   }catch{if(!controller.signal.aborted&&explicit)show(undefined,true)}
   finally{if(inFlight.current===controller){inFlight.current=null;explicitPending.current=false}}
  };
@@ -60,7 +60,7 @@ export default function HudHudUsageRewards({scope,pricesVisible,preparing,say}:{
    if(!detail)return;
    const explicit=explicitPending.current;
    inFlight.current?.abort();inFlight.current=null;explicitPending.current=false;
-   apply(usageRemaining(detail),detail.completedSearch===true,explicit);
+   apply(usageRemaining(detail),detail.completedSearch===true,explicit,usageAllowance(detail));
   };
   const request=()=>void read(true);
   window.addEventListener(HUDHUD_USAGE_EVENT,answer);

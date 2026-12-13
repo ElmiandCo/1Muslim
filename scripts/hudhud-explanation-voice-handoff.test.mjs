@@ -97,7 +97,7 @@ test("Shared 100/day exhaustion no longer silences all members who have their ow
  assert.ok(api.includes("HUDHUD_GLOBAL_DAILY_SAFETY_LIMIT"));
  assert.ok(api.includes("globalConfigured:1000"));
  assert.ok(api.includes("Math.max(500,Math.min(5000"));
- assert.ok(api.includes("reserve_hudhud_v2_turn"));
+ assert.ok(api.includes("reserve_hudhud_tier_turn"));
  assert.ok(!api.includes("Number(process.env.HUDHUD_DAILY_AI_LIMIT)||100"));
 });
 

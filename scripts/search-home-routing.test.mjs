@@ -358,8 +358,8 @@ test("HudHud maintains a 100-response individual limit with a reasoning tier",()
  const page=read("app/hudhud/page.tsx");
  const styles=read("app/hudhud/hudhud.css");
  const sql=read("supabase/migrations/20261201073000_hudhud_100_responses_per_user.sql");
- assert.match(api,/FREE_TURNS = 100/);
- assert.match(api,/reserve_hudhud_v2_turn/);
+ assert.match(api,/HUDHUD_ACCESS_LIMITS\[accessTier\]/);
+ assert.match(api,/reserve_hudhud_tier_turn/);
  assert.match(api,/HUDHUD_REASONING_MODEL/);
  assert.match(api,/HUDHUD_DAILY_AI_LIMIT/);
  // The signed lab experiment added in #2018 is the only allowed fast-model default.
