@@ -859,6 +859,8 @@ export default function SearchHudHudCardStack({
  const currentFrame=useRef(frameKey);
  useLayoutEffect(()=>{currentFrame.current=frameKey},[frameKey]);
  const homePhotoAttempt=useRef<HomePhotoAttempt<typeof line>|null>(null);
+ const homePhotoElement=useRef<HTMLImageElement|null>(null);
+ const homePhotoDecode=useRef<{attempt:HomePhotoAttempt<typeof line>;img:HTMLImageElement}|null>(null);
  const isCurrentHomePhoto=(attempt:HomePhotoAttempt<typeof line>|null,src:string)=>
   homePhotoAttemptMatches(homePhotoAttempt.current,attempt,line,frameKey,src);
  const homePhotoReady=(src:string,attempt:HomePhotoAttempt<typeof line>|null)=>{
@@ -1172,6 +1174,23 @@ export default function SearchHudHudCardStack({
    return urls.includes(url)?old:{turn:line,session:readerSession,urls:[...urls,url]};
   });
  };
+ // Reused DOM images may not emit a second load event for a repeated answer.
+ // Recheck actual pixels under the newly committed attempt.
+ const settleMountedHomePhoto=async(img:HTMLImageElement,url:string,attempt:HomePhotoAttempt<typeof line>|null)=>{
+  if(!attempt||homePhotoElement.current!==img||!isCurrentHomePhoto(attempt,url))return;
+  if(homePhotoDecode.current?.attempt===attempt&&homePhotoDecode.current.img===img)return;
+  homePhotoDecode.current={attempt,img};
+  const ready=await decodeHomePhoto(img,url);
+  if(!img.isConnected||homePhotoElement.current!==img||currentFrame.current!==frameKey||!isCurrentHomePhoto(attempt,url))return;
+  if(!ready){failHomePhoto(url,attempt);return}
+  if(!presentationVisible)fastPhoto.onPhotoLoaded(url);
+  if(hasReply)homePhotoReady(url,attempt);
+ };
+ useLayoutEffect(()=>{
+  const img=homePhotoElement.current;
+  if(imageUrl&&img?.complete&&img.naturalWidth>0&&img.naturalHeight>0)
+   void settleMountedHomePhoto(img,imageUrl,homePhotoAttempt.current);
+ },[line,frameKey,imageUrl]);
  const downloading=Boolean(imageUrl&&hasReply&&line?.homeVisual==="photo"&&
   !(settledHomePhoto?.line===line&&settledHomePhoto.frameKey===frameKey&&settledHomePhoto.src===imageUrl));
  useLayoutEffect(()=>{
@@ -2198,22 +2217,13 @@ export default function SearchHudHudCardStack({
       !requestedVerseKey&&imageUrl?<>{hasReply&&previousPresentedUrl&&<img className="shcPresentPrevious"
         src={previousPresentedUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
        {previousGalleryUrl&&!hasReply&&!question.trim()&&!preparing&&<img className="shcCyclePrevious" src={previousGalleryUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
-       <img key={frameKey+"|"+imageUrl} className={hasReply?"shcPresentCurrent":previousGalleryUrl?"shcCycleCurrent":""} data-home-photo=""
+       <img ref={homePhotoElement} key={frameKey+"|"+imageUrl} className={hasReply?"shcPresentCurrent":previousGalleryUrl?"shcCycleCurrent":""} data-home-photo=""
         data-ready={hasReply?(settledHomePhoto?.line===line&&settledHomePhoto.frameKey===frameKey&&settledHomePhoto.src===imageUrl?"true":"false"):undefined}
         data-transition={hasReply?hudHudCinematicTransitionFor(imageUrl,sceneIndex):undefined}
         src={imageUrl} alt={portrait?.title||displayedPreview?.title||(hasReply?(manualPhoto?.title||activeDirectedPhoto?.title||currentPhoto?.title||""):galleryPhoto.title)}
         loading="eager" referrerPolicy="no-referrer"
-        onLoad={async event=>{
-         const img=event.currentTarget;
-         const attempt=homePhotoAttempt.current;
-         if(!isCurrentHomePhoto(attempt,imageUrl))return;
-         const ready=await decodeHomePhoto(img,imageUrl);
-         if(!img.isConnected||currentFrame.current!==frameKey||!isCurrentHomePhoto(attempt,imageUrl))return;
-         if(!ready){failHomePhoto(imageUrl,attempt);return}
-         if(!presentationVisible)fastPhoto.onPhotoLoaded(imageUrl);
-         if(hasReply)homePhotoReady(imageUrl,attempt);
-        }}
-        onError={event=>{if(event.currentTarget.isConnected)failHomePhoto(imageUrl,homePhotoAttempt.current)}}/>
+        onLoad={event=>{void settleMountedHomePhoto(event.currentTarget,imageUrl,homePhotoAttempt.current)}}
+        onError={event=>{if(event.currentTarget.isConnected&&homePhotoElement.current===event.currentTarget)failHomePhoto(imageUrl,homePhotoAttempt.current)}}/>
        {night&&resetFading&&<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}
         alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}</>:
       night&&resetFading?<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}

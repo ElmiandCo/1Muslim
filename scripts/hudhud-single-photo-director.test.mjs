@@ -87,7 +87,10 @@ test("the actually visible Search Home image shares the same director, never its
  assert.match(home,/previousPresentedUrl&&<img className="shcPresentPrevious"/);
  assert.match(home,/className=\{hasReply\?"shcPresentCurrent"/);
  // Require the same attempt before and after real decode, including failure and readiness.
- assert.match(home,/onLoad=\{async event=>\{\s*const img=event.currentTarget;\s*const attempt=homePhotoAttempt.current;\s*if\(!isCurrentHomePhoto\(attempt,imageUrl\)\)return;\s*const ready=await decodeHomePhoto\(img,imageUrl\);\s*if\(!img\.isConnected\|\|currentFrame\.current!==frameKey\|\|!isCurrentHomePhoto\(attempt,imageUrl\)\)return;\s*if\(!ready\)\{failHomePhoto\(imageUrl,attempt\);return\}\s*if\(!presentationVisible\)fastPhoto\.onPhotoLoaded\(imageUrl\);\s*if\(hasReply\)homePhotoReady\(imageUrl,attempt\)/);
+ assert.match(home,/if\(!attempt\|\|homePhotoElement\.current!==img\|\|!isCurrentHomePhoto\(attempt,url\)\)return;/);
+ assert.match(home,/homePhotoDecode\.current=\{attempt,img\};\s*const ready=await decodeHomePhoto\(img,url\);\s*if\(!img\.isConnected\|\|homePhotoElement\.current!==img\|\|currentFrame\.current!==frameKey\|\|!isCurrentHomePhoto\(attempt,url\)\)return;\s*if\(!ready\)\{failHomePhoto\(url,attempt\);return\}\s*if\(!presentationVisible\)fastPhoto\.onPhotoLoaded\(url\);\s*if\(hasReply\)homePhotoReady\(url,attempt\)/);
+ assert.match(home,/onLoad=\{event=>\{void settleMountedHomePhoto\(event.currentTarget,imageUrl,homePhotoAttempt.current\)\}\}/);
+ assert.match(home,/if\(imageUrl&&img\?\.complete&&img\.naturalWidth>0&&img\.naturalHeight>0\)\s*void settleMountedHomePhoto\(img,imageUrl,homePhotoAttempt.current\);/);
  assert.match(css,/shcPresentCurrent\[data-ready="true"\]\{/);
  assert.match(css,/animation:shcPhotoDirectorFade 1500ms/);
  assert.doesNotMatch(home,/setScenePhotoTick|setInterval\(\(\)=>setScenePhotoTick/);
@@ -389,4 +392,43 @@ test("visible Home photo readiness never crosses a replaced or repeated attempt"
  assert.equal(homePhotoAttemptMatches(repeated,first,line,"scene","/cat.webp"),false);
  assert.equal(homePhotoAttemptMatches(null,returned,line,"scene","/cat.webp"),false);
  assert.equal(homePhotoAttemptMatches(returned,returned,line,"other","/cat.webp"),false);
+});
+
+test("already-loaded same-URL image is decoded under replacement lease, once per mounted node",async()=>{
+ const source=read("app/search/SearchHudHudCardStack.tsx");
+ const start=source.indexOf(" const settleMountedHomePhoto=");
+ const end=source.indexOf(" useLayoutEffect(",start);
+ assert.ok(start>=0&&end>start);
+ const js=stripTypeScriptTypes(source.slice(start,end),{mode:"strip"});
+ const frameKey="scene",url="https://images.example.org/cat.jpg",line={},next={};
+ const first={line,frameKey,src:url},replacement={line:next,frameKey,src:url};
+ const active={current:first},img={isConnected:true},element={current:img},lease={current:null};
+ const calls=[],decodes=[],currentFrame={current:frameKey};
+ const settle=new Function("homePhotoElement","homePhotoDecode","isCurrentHomePhoto","decodeHomePhoto","currentFrame","frameKey","failHomePhoto","presentationVisible","fastPhoto","hasReply","homePhotoReady",js+"\nreturn settleMountedHomePhoto;")(
+  element,lease,(attempt,src)=>homePhotoAttemptMatches(active.current,attempt,active.current?.line,frameKey,src),
+  (node,src)=>new Promise(resolve=>decodes.push({node,src,resolve})),
+  currentFrame,frameKey,(src,attempt)=>calls.push(["fail",attempt]),false,{onPhotoLoaded:()=>calls.push(["load"])},true,(src,attempt)=>calls.push(["ready",attempt]));
+ const old=settle(img,url,first);
+ await settle(img,url,first);
+ assert.equal(decodes.length,1,"load event and cached layout check share one decode");
+ active.current=replacement;
+ const current=settle(img,url,replacement);
+ assert.equal(decodes.length,2,"same mounted image gets fresh actual decode");
+ decodes[0].resolve(true);await old;
+ assert.deepEqual(calls,[],"old decode cannot publish into repeated answer");
+ decodes[1].resolve(true);await current;
+ assert.deepEqual(calls,[["load"],["ready",replacement]]);
+ await settle(img,url,replacement);
+ assert.equal(decodes.length,2,"duplicate events cannot re-publish");
+ const detached={isConnected:true};
+ element.current=detached;
+ const pending=settle(detached,url,replacement);
+ assert.equal(decodes.length,3,"new mounted node must be decoded");
+ element.current=img;detached.isConnected=false;
+ decodes[2].resolve(false);await pending;
+ assert.equal(calls.length,2,"detached old node cannot fail its successor");
+ const broken=settle(img,url,replacement);
+ assert.equal(decodes.length,4);
+ decodes[3].resolve(false);await broken;
+ assert.deepEqual(calls.at(-1),["fail",replacement],"current decode failure enters recovery");
 });

@@ -138,6 +138,9 @@ test("shared stage checks attempt before and after real decode and scopes timeou
  const source=readFileSync(new URL("../app/search/SearchHudHudCardStack.tsx",import.meta.url),"utf8");
  assert.match(source,/homePhotoAttempt\.current=attempt/);
  assert.match(source,/if\(homePhotoAttempt\.current===attempt\)homePhotoAttempt\.current=null/);
- assert.match(source,/const attempt=homePhotoAttempt\.current;\s*if\(!isCurrentHomePhoto\(attempt,imageUrl\)\)return;\s*const ready=await decodeHomePhoto\(img,imageUrl\);\s*if\(!img\.isConnected\|\|currentFrame\.current!==frameKey\|\|!isCurrentHomePhoto\(attempt,imageUrl\)\)return;/);
+ assert.match(source,/if\(!attempt\|\|homePhotoElement\.current!==img\|\|!isCurrentHomePhoto\(attempt,url\)\)return;/);
+ assert.match(source,/homePhotoDecode\.current=\{attempt,img\};\s*const ready=await decodeHomePhoto\(img,url\);\s*if\(!img\.isConnected\|\|homePhotoElement\.current!==img\|\|currentFrame\.current!==frameKey\|\|!isCurrentHomePhoto\(attempt,url\)\)return;\s*if\(!ready\)\{failHomePhoto\(url,attempt\);return\}\s*if\(!presentationVisible\)fastPhoto\.onPhotoLoaded\(url\);\s*if\(hasReply\)homePhotoReady\(url,attempt\)/);
+ assert.match(source,/onLoad=\{event=>\{void settleMountedHomePhoto\(event.currentTarget,imageUrl,homePhotoAttempt.current\)\}\}/);
+ assert.match(source,/if\(imageUrl&&img\?\.complete&&img\.naturalWidth>0&&img\.naturalHeight>0\)\s*void settleMountedHomePhoto\(img,imageUrl,homePhotoAttempt.current\);/);
  assert.match(source,/setTimeout\(\(\)=>failHomePhoto\(imageUrl,attempt\)/);
 });
