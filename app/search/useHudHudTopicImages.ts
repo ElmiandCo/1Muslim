@@ -18,6 +18,7 @@ import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "../lib/hudhud-public-scene-topics";
 import {hudHudVisualFacetQueries} from "../lib/hudhud-visual-facets.mjs";
 import {hudHudPhotoAssetKey} from "../lib/hudhud-smart-photo-filmstrip";
 import type {ImageSearchResponse} from "../../lib/server/one-muslim-image-search";
+import {publishImageQuotaNotice} from "../lib/hudhud-image-quota-notice";
 
 import {constraints,matchesContext,searchTerm,subjectOf,visualVersion} from "../lib/hudhud-visual-training";
 const releaseKey="1muslim:hudhud:visual-release";
@@ -85,8 +86,13 @@ function sourcePhotos(subject:string,signal?:AbortSignal,retryMissing=true):Prom
  const fetchVerified=()=>fetch("/api/web-search/images?q="+encodeURIComponent(subject),{
   cache:"no-store",signal:controller.signal
  }).then(async response=>{
+  if(!response.ok){
+   const rejected=await response.clone().json().catch(()=>null);
+   if(rejected?.imageQuota)publishImageQuotaNotice(rejected,controller.signal);
+  }
   if(!response.ok)throw new Error("HudHud image provider returned "+response.status);
-  const payload=await response.json() as ImageSearchResponse;
+  const payload=await response.json() as ImageSearchResponse&{imageQuota?:unknown};
+  if(payload.imageQuota)publishImageQuotaNotice(payload,controller.signal);
   const source=Array.isArray(payload.results)?payload.results:[];
   const valid=new Set((Array.isArray(payload.results)?rankHudHudImageResults(payload.results,subject):[]).map(item=>item.imageUrl));
   const images=source.filter(item=>valid.has(item.imageUrl)&&matchesContext(item.title,subject))

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {stripTypeScriptTypes} from "node:module";
 import {readFileSync} from "node:fs";
 import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
 const {subject,relevance,rank}=hudHudMediaTestModules();
@@ -74,7 +75,13 @@ test("real photos hydrate concurrently, but a blank source is never a huge full 
  assert.match(imageRoute,/const cached=cachedSearchImages\(mediaQuery\)/);
  assert.match(askRoute,/const cached=cachedSearchImages\(mediaQuery\)/);
  assert.match(askRoute,/const found=cached\|\|await searchImages\(mediaQuery\)/);
- assert.ok(imageRoute.indexOf("const cached=cachedSearchImages(mediaQuery)")<imageRoute.indexOf('claimSearchQuota(req,"images")'));
+ const cacheIndex=imageRoute.indexOf("const cached=cachedSearchImages(mediaQuery)");
+ const quotaIndex=imageRoute.indexOf('await claimSearchQuota(req,"images",capture)');
+ assert.ok(cacheIndex>=0&&quotaIndex>cacheIndex,"verified cache precedes the quota reservation");
+ assert.match(imageRoute.slice(cacheIndex,quotaIndex),/if\(cached\)\{\s*try\{return NextResponse\.json\(await rankedVisuals\(cached,input\)/);
+ assert.match(imageRoute,/const decision=await claimSearchQuota\(req,"images",capture\);\s*if\(decision!=="allowed"\)\{/);
+ assert.match(imageRoute,/status:decision==="limited"\?429:503/);
+ assert.ok(imageRoute.indexOf("searchImages(mediaQuery).then")>quotaIndex,"provider search follows quota reservation");
  assert.match(provider,/export function cachedSearchImages\(query:string\):ImageSearchResponse\|null/);
  assert.match(provider,/expires:Date\.now\(\)\+180_000/);
  assert.match(hook,/const inflight=new Map/);
@@ -144,4 +151,28 @@ test("image source planning retries exact named subject and never uses mascot fo
  assert.match(full,/HudHudPresentationOrb visible=\{Boolean\(alwaysVisualStage&&mediaKind==="none"\)\}/);
  assert.match(provider,/relevantBrave<6&&isPublicCommonsImageQuery\(normalized\)/);
  assert.match(css,/\.shcSourceUnavailable/);
+});
+
+test("cached image requests avoid reservations; denied requests never call the image provider",async()=>{
+ const source=read("app/api/web-search/images/route.ts");
+ const raw=source.slice(source.indexOf("export async function GET"));
+ const body=stripTypeScriptTypes(raw,{mode:"strip"}).replace("export async function GET","async function GET");
+ const quota={resetAt:"2099-01-01T00:00:00.000Z"};
+ const cached={images:[{title:"Cat"}]},fresh={images:[{title:"Dog"}]};
+ for(const scenario of ["cached","limited","unavailable","last allowed","ordinary allowed"]){
+  const calls=[];
+  const get=new Function("normalizeQuery","searchTerm","hudHudCellScienceQuery","cachedSearchImages","rankedVisuals","claimSearchQuota","searchImages","NextResponse","IMAGE_QUOTA_CODE","imageQuotaMessage","SearchProviderError",body+"\nreturn GET;")(
+   q=>q,q=>q,()=>null,()=>{calls.push("cache");return scenario==="cached"?cached:null},
+   async r=>{calls.push("rank");return r},
+   async(req,kind,capture)=>{assert.equal(kind,"images");calls.push("quota");capture.pending=Promise.resolve(["limited","last allowed"].includes(scenario)?quota:undefined);return scenario==="limited"?"limited":scenario==="unavailable"?"unavailable":"allowed"},
+   async()=>{calls.push("provider");return fresh},
+   {json:(value,options)=>({value,status:options?.status??200,headers:options?.headers})},
+   "IMAGE_QUOTA_LIMIT",()=>"Limit reached",class extends Error{});
+  const response=await get({nextUrl:{searchParams:{has:()=>false,get:()=>"cat"}}});
+  assert.deepEqual(calls,scenario==="cached"?["cache","rank"]:["limited","unavailable"].includes(scenario)?["cache","quota"]:["cache","quota","provider","rank"],scenario);
+  assert.equal(response.status,scenario==="limited"?429:scenario==="unavailable"?503:200,scenario);
+  assert.deepEqual(response.value.imageQuota,["limited","last allowed"].includes(scenario)?quota:undefined,scenario);
+  if(scenario==="cached")assert.deepEqual(response.value,cached);
+  if(scenario==="last allowed"||scenario==="ordinary allowed")assert.deepEqual(response.value.images,fresh.images);
+ }
 });
