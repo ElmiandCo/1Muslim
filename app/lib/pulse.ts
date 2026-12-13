@@ -110,3 +110,13 @@ export function pulseEntityFromSearch(input:string){
  const text=input.trim().toLowerCase().replace(/^prophet\s+/,"");
  return PULSE_PROPHETS.find(t=>t[0]===text||t.slice(1).some(name=>name.toLowerCase()===text))||null;
 }
+
+/** Only one post opens at a time; selecting its header again collapses it. */
+export function pulseToggleExpanded(current:string,id:string):string{return current===id?"":id;}
+/** Small on-image teaser; the full original text remains in the post below. */
+export function pulseImageTeaser(text:string):string{
+ const compact=text.trim().replace(/\s+/g," ");
+ if(compact.length<=110)return compact;
+ const cut=compact.slice(0,107),space=cut.lastIndexOf(" ");
+ return (space>70?cut.slice(0,space):cut)+"…";
+}
