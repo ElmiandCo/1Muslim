@@ -133,3 +133,5 @@ test("explicit study destinations leave verse requests to the verified reader",(
  for(const q of ["Open Quran 2:228","Open Quran Journey","What is Quran practice?","Open Quran studio https://example.com"])
   assert.equal(parseHudHudLocalAction(q),null);
 });
+
+import "./pulse.test.mjs";

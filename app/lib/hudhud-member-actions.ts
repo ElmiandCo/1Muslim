@@ -1,4 +1,4 @@
-import {pulseCommand} from "./pulse";
+import {pulseCommand} from "./pulse.ts";
 /** Explicit first-party HudHud actions. Recognize only commands, never
  * informational questions or model-produced links. Destinations are a closed
  * allowlist so speech cannot become an open redirect. */

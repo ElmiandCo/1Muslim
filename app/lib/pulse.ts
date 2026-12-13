@@ -54,9 +54,9 @@ export function rankPulse<T extends PulsePost>(posts:T[],topics:readonly string[
 }
 // Closed first-party URLs; never publish directly from a spoken command.
 export function pulseCommand(line:string):string|null{
- const value=line.trim().replace(/[.!?]+$/,"").replace(/^(?:(?:hey|hi|ok|okay)[,\s]+)?(?:hud[\s-]?hud)[,:\s]*/i,"").replace(/^(?:(?:can|could|would) (?:you|i) |i (?:want|need|would like) to |let['’]s |please )/i,"").trim();
+ const value=line.trim().replace(/[.!?]+$/,"").replace(/^(?:(?:hey|hi|ok|okay)[,\s]+)?(?:hud[\s-]?hud)[,:\s]*/i,"").replace(/^(?:(?:can|could|would) (?:you|i|we) |i (?:want|need|would like) to |let['’]s |please )/i,"").trim();
  if(/^(?:open|launch|go to|take me to|show me|navigate to) (?:the )?pulse(?: app| page)?$/i.test(value))return "/pulse";
- if(/^(?:create|write|make|draft|start) (?:a |my |a new |new )?pulse (?:post|topic)$/i.test(value))return "/pulse?compose=1";
+ if(/^(?:create|write|make|draft|start) (?:a |my |a new |new )?pulse (?:post|topic)(?:\s*[:–—]|\s+(?:about|on|saying)\b|$)/i.test(value))return "/pulse?compose=1";
  if(/^(?:show(?: me)?|see|read|pull up) (?:the )?(?:(?:latest|new|recent) )?pulse (?:post|posts|message|messages)(?: from (.+))?$/i.test(value)){
   const author=value.match(/ from (.+)$/i)?.[1]?.trim().slice(0,100);
   return "/pulse?latest=1"+(author?"&author="+encodeURIComponent(author):"");
