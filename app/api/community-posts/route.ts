@@ -1,8 +1,9 @@
 import {NextRequest,NextResponse} from "next/server";
 import {createClient} from "../../../utils/supabase/server";
-import {validPulseTopic,PULSE_LEGACY_TERMS,pulseTopicFromSearch,pulseTitle,pulseBody} from "../../lib/pulse";
+import {validPulseTopic,PULSE_LEGACY_TERMS,pulseTopicFromSearch,pulseTitle,pulseBody,pulseEntityFromSearch} from "../../lib/pulse";
 import {classifyPulse} from "../../../lib/server/pulse-classification";
 import {adminDb} from "../../../lib/stripe-unlocked";
+type FeedRow={id:string;author_id:string;body:string;created_at:string;post_theme:string;pulse_title?:string|null;pulse_text?:string|null;pulse_tags?:string[]|null;pulse_entities?:string[]|null;pulse_tag_method?:string|null};
 export async function GET(request:Request){
  const url=new URL(request.url);
  const limitInput=Number(url.searchParams.get("limit")||100);
@@ -20,7 +21,17 @@ export async function GET(request:Request){
  const topic=validPulseTopic(topicParam)?topicParam:pulse&&q?pulseTopicFromSearch(q):null;
  const authorId=url.searchParams.get("authorId")||"";
  const columns=pulse?"id,author_id,body,created_at,post_theme,pulse_title,pulse_text,pulse_tags,pulse_entities,pulse_tag_method" as const:"id,author_id,body,created_at,post_theme" as const;
- let query=db.from("ummah_feed_posts").select(columns);
+ let query=db.from("ummah_feed_posts").select(columns).overrideTypes<FeedRow[],{merge:false}>();
+ const feed=url.searchParams.get("feed");
+ if(pulse&&feed==="following"){
+  const {data:{user}}=await db.auth.getUser();
+  if(!user)return NextResponse.json({posts:[],viewer_id:null,has_more:false},{headers:{"Cache-Control":"private, no-store"}});
+  const followed=await db.from("profile_follows").select("following_id").eq("follower_id",user.id).limit(500);
+  if(followed.error)return NextResponse.json({error:"Following feed unavailable"},{status:503});
+  const followedIds=(followed.data||[]).map(x=>x.following_id);
+  if(!followedIds.length)return NextResponse.json({posts:[],viewer_id:user.id,has_more:false},{headers:{"Cache-Control":"private, no-store"}});
+  query=query.in("author_id",followedIds);
+ }
  if(authorId){if(!/^[0-9a-f-]{36}$/i.test(authorId))return NextResponse.json({error:"Invalid author ID"},{status:400});query=query.eq("author_id",authorId)}
  if(topic&&pulse){
   const legacy=PULSE_LEGACY_TERMS[topic].filter(term=>/^[\p{L}0-9 ’'-]+$/u.test(term));
@@ -28,7 +39,11 @@ export async function GET(request:Request){
   query=query.or(filter);
  }
  if(postId){if(!/^[0-9a-f-]{36}$/i.test(postId))return NextResponse.json({error:"Invalid post ID"},{status:400});query=query.eq("id",postId)}
- if(q&&!topic)query=query.ilike("body","%"+q+"%");
+ const entity=pulse&&q&&!topic?pulseEntityFromSearch(q):null;
+ if(entity){
+  const names=entity.slice(1).filter(name=>/^[\p{L} -]+$/u.test(name));
+  query=query.or("pulse_entities.cs.{"+entity[0]+"}"+(names.length?",and(pulse_entities.is.null,or("+names.map(name=>"body.ilike.%"+name+"%").join(",")+"))":""));
+ }else if(q&&!topic)query=query.ilike("body","%"+q+"%");
  if(author&&!authorId){
   const name=author.replace(/^@/,"");
   const [display,handle]=await Promise.all([author.startsWith("@")?Promise.resolve({data:[],error:null}):db.from("profiles").select("id,display_name,username,hide_1muslim_id").ilike("display_name",name).limit(100),db.from("profiles").select("id,display_name,username,hide_1muslim_id").ilike("username",name).eq("hide_1muslim_id",false).limit(100)]);

@@ -24,7 +24,7 @@ const readDraft=(key:string):Draft=>{try{const d=JSON.parse(sessionStorage.getIt
 function VisibleEngagement({postId,night,detail}:{postId:string;night:boolean;detail:boolean}){
  const root=useRef<HTMLDivElement>(null),[near,setNear]=useState(detail);
  useEffect(()=>{if(detail||typeof IntersectionObserver==="undefined"){setNear(true);return}if(!root.current)return;const o=new IntersectionObserver(([e])=>setNear(e.isIntersecting),{rootMargin:"350px 0px"});o.observe(root.current);return()=>o.disconnect()},[detail,postId]);
- return <div ref={root} style={{minHeight:48}}>{near&&<UnifiedPostMedia postId={postId} showVideo={false} sheetMode nightMode={night}/>}</div>
+ return <div ref={root} style={{minHeight:48}}>{near&&<UnifiedPostMedia postId={postId} showVideo={false} sheetMode nightMode={night} shareSurface="pulse"/>}</div>
 }
 export default function PulseExperience({embedded=false,onClose}:{embedded?:boolean;onClose?:()=>void}={}){
  const router=useRouter(),params=useSearchParams();
