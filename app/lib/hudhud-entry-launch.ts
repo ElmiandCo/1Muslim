@@ -61,10 +61,22 @@ export function entrySpinStep(start:number,previous:number,rotation:number){
  }
  return steps;
 }
-export function entryOrbitPoint(index:number,active:number,selected:EntryTopic,offset=0){
- const a=((index-active)*ENTRY_ORBIT_STEP+offset-90)*Math.PI/180;
- const radius=index===active?(selected==="kaaba"?39:34):ENTRY_TOPICS[index]?.id==="kaaba"?43:38;
+/** Continuous radial attraction: an icon does not jump inward at a detent
+ * boundary. The gate settles to exactly the same rest geometry. */
+export function entryOrbitPoint(index:number,active:number,_selected:EntryTopic,offset=0){
+ const degrees=(index-active)*ENTRY_ORBIT_STEP+offset;
+ const a=(degrees-90)*Math.PI/180;
+ const kaaba=ENTRY_TOPICS[index]?.id==="kaaba";
+ const base=kaaba?43:38;
+ const proximity=(1+Math.cos(Math.PI*Math.min(1,qiblaAngularError(degrees)/ENTRY_ORBIT_STEP)))/2;
+ const radius=base-4*proximity;
  return {x:50+radius*Math.cos(a),y:50+radius*Math.sin(a)};
+}
+/** Time-based easing, independent of refresh rate; stops at the exact
+ * magnetic detent without overshooting into another destination. */
+export function entryGateSettleAngle(from:number,to:number,progress:number){
+ const t=Math.max(0,Math.min(1,progress));
+ return from+(to-from)*(1-Math.pow(1-t,3));
 }
 
 /** Verified public photo used as the landing wallpaper. CC0, Bjelica, 2024.

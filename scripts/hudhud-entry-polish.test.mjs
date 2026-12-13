@@ -48,7 +48,8 @@ test("closed entrance paints an opaque viewport, hides mounted Home and reveals 
 test("Qibla focus collapses and unlocks the other destinations, with independently floating transparent icons",()=>{
  const gate=read("app/search/HomeIntroBoundary.tsx"),orbit=read("app/search/HomeEntryOrbitMenu.tsx"),css=read("app/search/hudhud-entry.css"),player=read("app/search/HomeEntryCommercial.tsx");
  assert.ok(gate.includes("setNavigationFocused(true);direction.enable()"));
- assert.ok(gate.includes("setNavigationFocused(false);return"));
+ assert.ok(gate.includes("releaseDirection();return;"));
+ assert.ok(gate.includes("setNavigationFocused(false);setQiblaPrompt(false)"));
  assert.ok(gate.includes("focused={navigationFocused}"));
  assert.ok(orbit.includes('focused&&item.id!=="kaaba"'));
  assert.ok(orbit.includes('data-collapsed={hidden} disabled={hidden}'));

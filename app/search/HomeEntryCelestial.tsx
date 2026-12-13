@@ -31,14 +31,14 @@ export function useEntryDirection(active:boolean){
  useEffect(()=>{
   mounted.current=active;
   if(!active){setMotion(false);setHeading(null);setCoords(null);setStatus("idle");setSensorReliable(false);setAligned(false);return}
-  let current=true;
-  // Ask on entry through the visible action. Only reuse previously granted
-  // browser permission automatically; the first prompt is user-initiated.
-  if(navigator.permissions)void navigator.permissions.query({name:"geolocation"}).then(p=>{
-   if(current&&p.state==="granted")locate();
-  }).catch(()=>{});
-  return()=>{current=false;mounted.current=false;busy.current=false;++sequence.current;++motionRequest.current};
+  // No automatic location lookup, even with previously granted permission.
+  // Only the affirmative navigation action starts the location and motion APIs.
+  return()=>{mounted.current=false;busy.current=false;++sequence.current;++motionRequest.current};
  },[active,locate]);
+ const stop=()=>{
+  ++sequence.current;++motionRequest.current;busy.current=false;
+  setMotion(false);setHeading(null);setCoords(null);setStatus("idle");setSensorReliable(false);setAligned(false);
+ };
  const enable=()=>{
   locate();
   const ctor=window.DeviceOrientationEvent as PermissionConstructor|undefined;
@@ -90,7 +90,7 @@ export function useEntryDirection(active:boolean){
   const next=nearestDirection(previous.current,bearing+north);
   previous.current=next;setAngle(next);
  },[bearing,north]);
- return {bearing,angle,north,live,status,enable,aligned:capturable&&aligned,magnification:qiblaDockScale(capturable,error)};
+ return {bearing,angle,north,live,status,enable,stop,aligned:capturable&&aligned,magnification:qiblaDockScale(capturable,error)};
 }
 const stars=[
  [18,78,1.4],[78,18,1.7],[154,-12,1],[252,8,1.5],[322,28,2.1],[390,82,1.4],

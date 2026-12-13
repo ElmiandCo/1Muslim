@@ -302,3 +302,67 @@ html[data-hudhud-entry-open=true][data-hudhud-entry-night=true],html[data-hudhud
 .hhEntryOrbitMenu[data-spinning=true] .hhEntryOrbitIcon svg,.hhEntryOrbitMenu[data-focused=true] .hhEntryOrbitIcon svg{animation-play-state:paused!important}
 .hhEntryOrbitItems button[data-topic=commercial] .hhEntryOrbitLabel{font-weight:750}
 @media(prefers-reduced-motion:reduce){.hhEntryOrbitItems button[data-topic] .hhEntryOrbitIcon svg{animation:none!important}.hhEntryOrbitItems button{transition:none!important}}
+
+/* Carbon-fiber gate: one rotating mechanical surface, layered luminous
+   segments, and soft violet vapor. No image downloads or new canvas engine. */
+.hhEntryGateMechanism{position:absolute;inset:-6%;pointer-events:none;isolation:isolate;z-index:0;overflow:visible}
+.hhEntryGateRotor,.hhEntryGateMist,.hhEntryGateMechanism span{position:absolute;inset:0;border-radius:50%;pointer-events:none}
+.hhEntryGateRotor{transform-origin:center;will-change:transform}
+.hhEntryCarbonRim{
+ background:
+ repeating-linear-gradient(45deg,#b8b4e84d 0 1px,transparent 1px 5px),
+ repeating-linear-gradient(-45deg,#403b745c 0 2px,transparent 2px 6px),
+ conic-gradient(from 45deg,#514966b8,#c8b8ee86,#554b7bab,#ede7ff9c,#514966b8);
+ -webkit-mask-image:radial-gradient(circle closest-side,transparent 89%,#000 90%,#000 96%,transparent 97%);
+ mask-image:radial-gradient(circle closest-side,transparent 89%,#000 90%,#000 96%,transparent 97%);
+ opacity:.74
+}
+.hhEntryGateTrack{
+ inset:3.7%!important;border:1px solid #9987d969;box-shadow:inset 0 0 9px #b8a4f233,0 0 6px #9f8be42e;
+ background:repeating-conic-gradient(from -2deg,#7e6ecbd1 0deg 1deg,transparent 1deg 10deg);
+ -webkit-mask-image:radial-gradient(circle closest-side,transparent 96%,#000 97%);
+ mask-image:radial-gradient(circle closest-side,transparent 96%,#000 97%);
+}
+.hhEntryGateSegments{
+ background:conic-gradient(from 0deg,transparent 0deg 18deg,#a78bea 18deg 33deg,transparent 33deg 72deg,#6e61b7c9 72deg 80deg,transparent 80deg 145deg,#cdb4ff 145deg 172deg,transparent 172deg 252deg,#7968d5 252deg 270deg,transparent 270deg 332deg,#a69ceb 332deg 347deg,transparent 347deg);
+ -webkit-mask-image:radial-gradient(circle closest-side,transparent 96%,#000 97%,#000 98.2%,transparent 99%);
+ mask-image:radial-gradient(circle closest-side,transparent 96%,#000 97%,#000 98.2%,transparent 99%);
+ opacity:.9
+}
+.hhEntryGateMist{
+ inset:-8%!important;
+ background:radial-gradient(ellipse at 19% 36%,#a691f34d,transparent 42%),radial-gradient(ellipse at 76% 78%,#8467e83b,transparent 40%),radial-gradient(ellipse at 50% 6%,#be9eff36,transparent 31%);
+ -webkit-mask-image:radial-gradient(circle closest-side,transparent 43%,#000 69%,#000 88%,transparent 100%);
+ mask-image:radial-gradient(circle closest-side,transparent 43%,#000 69%,#000 88%,transparent 100%);
+ animation:hhEntryGateMist 7s ease-in-out infinite alternate;opacity:.76;
+}
+@keyframes hhEntryGateMist{from{transform:rotate(-9deg) scale(.98);opacity:.45}to{transform:rotate(13deg) scale(1.035);opacity:.86}}
+.hhEntryGateMechanism .hhEntryGateLatch{
+ inset:1.8% auto auto 50%;width:14px;height:5px;transform:translateX(-50%);border-radius:5px;background:#b3a4ed;
+ box-shadow:0 0 9px #9d82fa88;transition:background .23s,box-shadow .23s,opacity .23s
+}
+.hhEntryGateMechanism .hhEntryGateLatch[data-kaaba=true]{background:#bca16d;box-shadow:0 0 13px #c5a66b99}
+.hhEntryOrbitMenu[data-motion=drag] .hhEntryGateMist,.hhEntryOrbitMenu[data-motion=settle] .hhEntryGateMist{animation-play-state:paused}
+.hhEntryOrbitMenu[data-focused=true] .hhEntryGateMechanism{opacity:.43;transition:opacity .4s ease}
+.hhEntryOrbitMenu[data-focused=true] .hhEntryGateLatch[data-kaaba=true]{opacity:1}
+.hhEntryOverlay[data-night=true] .hhEntryCarbonRim{
+ background:repeating-linear-gradient(45deg,#c0c8f64a 0 1px,transparent 1px 5px),repeating-linear-gradient(-45deg,#050814a0 0 2px,transparent 2px 6px),conic-gradient(from 45deg,#262538,#74729a,#211e35,#a59bc2,#262538)
+}
+.hhEntryOrbitGesture{z-index:1}
+.hhEntryFeatureLink{z-index:1}
+.hhEntryOrbitItems{z-index:2}
+/* Consent sits on the selected photo, not over the spinning hit targets.
+   It is reachable from the keyboard and never invokes the sensor itself. */
+.hhEntryQiblaOffer{
+ position:absolute;inset:auto 10px 11px;z-index:7;border-radius:17px;padding:11px 13px;
+ color:var(--gate-ink);background:var(--gate-center);border:1px solid #9d91df55;
+ box-shadow:0 7px 28px #14132a40;animation:hhEntryQiblaOfferIn .28s cubic-bezier(.2,.78,.25,1) both;
+}
+.hhEntryQiblaOffer p{margin:0 0 8px;text-align:center;font:650 clamp(13px,3.7vw,17px)/1.3 system-ui}
+.hhEntryQiblaOffer>div{display:flex;gap:7px;justify-content:center;align-items:center;flex-wrap:wrap}
+.hhEntryQiblaOffer button{min-height:44px;padding:6px 15px;border:1px solid #9184ce55;border-radius:24px;background:transparent;color:var(--gate-ink);font:600 12px/1.2 system-ui;cursor:pointer}
+.hhEntryQiblaOffer .hhEntryQiblaYes{background:#6755c9;color:white;border-color:#6755c9}
+.hhEntryQiblaOffer button:focus-visible{outline:2px solid #8c7af1;outline-offset:3px}
+@keyframes hhEntryQiblaOfferIn{from{opacity:0;transform:translateY(9px) scale(.985)}to{opacity:1;transform:none}}
+@media(orientation:landscape) and (max-height:550px){.hhEntryQiblaOffer{padding:8px}.hhEntryQiblaOffer p{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.hhEntryGateMist,.hhEntryGateRotor,.hhEntryQiblaOffer{animation:none!important;transition:none!important;will-change:auto!important}}
