@@ -28,7 +28,15 @@ export function useHudHudOrbPresentation(answer:unknown,playing:boolean,paused:b
   bookmark.current=null;
   setMode("docked");
  }
- return {mode:current,tap,suspend};
+ // Releasing visual docking is not permission to change playback or mic.
+ function releaseFlight(directed=false){
+  if(current==="docked"||directed&&current==="listening"){
+   // A requested position exits the visual focus only. It never resumes
+   // suspended audio or changes the existing microphone permission.
+   bookmark.current=null;setMode("free");
+  }
+ }
+ return {mode:current,tap,suspend,releaseFlight};
 }
 
 type Narration={explanation?:{status:string}|null;key:string|null;playing:boolean;frame?:{narration:{phase:string}};

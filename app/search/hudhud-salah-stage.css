@@ -1,0 +1,13 @@
+/* First-party prayer art fits without cropping the hands or feet. */
+.hhSalahStage{position:absolute;inset:0;z-index:4;display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden;border-radius:inherit;background:#faf3e4;color:#17423a;isolation:isolate}
+.hhSalahArt{position:relative;min-height:0;isolation:isolate;overflow:hidden}
+.hhSalahStage .hhSalahArt>img{position:absolute!important;inset:0!important;display:block;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:contain!important;object-position:center!important;transform:none!important;opacity:0;pointer-events:none;transition:opacity 250ms ease;animation:none!important;border:0!important;box-shadow:none!important}
+.hhSalahStage .hhSalahArt>img[data-active=true]{opacity:1;z-index:1}
+.hhSalahCaption{position:relative;z-index:2;padding:9px 15px 13px;display:grid;gap:4px;line-height:1.25;background:linear-gradient(0deg,#f5e9d4,#faf3e4);color:#17423a}
+.hhSalahCaption small{font-size:10px;letter-spacing:.1em;font-weight:750;color:#687568}
+.hhSalahCaption strong{font-size:clamp(15px,3.9vw,23px);font-weight:750}
+.hhSalahCaption span{font-size:11px}
+.hhSalahCaption div{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.hhSalahCaption a{font-size:11px;color:#17423a;text-decoration:underline;text-underline-offset:2px;pointer-events:auto;min-height:24px;display:inline-flex;align-items:center}
+.hhSalahFallback{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:12px;text-align:center}
+@media(prefers-reduced-motion:reduce){.hhSalahStage .hhSalahArt>img{transition:none}}
