@@ -7,6 +7,7 @@ import {hudHudLiveColorCue} from "../lib/hudhud-live-color-intent";
 
 import {echoSegments} from "./hudhud-playback-echo";
 import {cinemaCommand} from "./hudhud-cinema";
+import {hudHudOrbMovementIntent} from "./hudhud-orb-movement";
 import {nasaCommand} from "./hudhud-nasa";
 import {fusionIntent} from "./hudhud-fusion";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -205,6 +206,10 @@ export function useHudHudGuestVoiceCaption({isConversation,onQuestion,onCinema,o
     // "Submit this" commits only an uncommitted review draft in memory.
     // It never replays a prior completed query or searches those words.
     if(finals.join(" ").trim()!==raw){pending=null;return}
+    if(hudHudOrbMovementIntent(full)){
+     pending={snapshot:raw,query:full,topic:"",kind:"chat"};
+     submit.current=setTimeout(flush,1250);return;
+    }
     // An actual question precedes generic subject/search classification. A newer
     // pending visual or search confirmation still owns its own yes/no response.
     if(!pendingSearch.current&&!pendingVisual.current&&callbacks.current.isConversation?.(full)){
