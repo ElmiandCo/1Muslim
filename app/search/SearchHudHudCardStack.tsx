@@ -739,6 +739,7 @@ export default function SearchHudHudCardStack({
   activeChar:storyboard?.activeChar??-1,sceneIndex
  });
  const directionMode=directionPreview.mode;
+ const directDirectionRequest=directionPreview.direct;
  const prophetVisual=!requestedVerseKey&&!directionMode?
   hudHudProphetVisual(question,preparing?"":scene?.narration||"",storyboard?.activeChar??-1):null;
  // A direct request has one visible hero. A second independently animated
@@ -747,9 +748,9 @@ export default function SearchHudHudCardStack({
  const singleHero=line?.homeVisual==="photo"||line?.homeVisual==="reference"||line?.homeVisual==="unavailable";
  const noWebPhotos=isHudHudSceneQuestion(question)||line?.homeVisual==="reference"||line?.homeVisual==="unavailable"||hudHudConversationNeedsNoWebPhotos(question);
  const topicSearching=useRef(false);
- const topicImages=useHudHudTopicImages(privateConversation||requestedVerseKey||noWebPhotos?"private":question,
-  privateConversation||requestedVerseKey||noWebPhotos?"":line?.content||"",
-  Boolean(privateConversation||requestedVerseKey||noWebPhotos)||hasMatchingPrimaryImage&&!hasSceneBeats&&!multiKeywordSpeech,0,topicSearching);
+ const topicImages=useHudHudTopicImages(privateConversation||requestedVerseKey||directDirectionRequest||noWebPhotos?"private":question,
+  privateConversation||requestedVerseKey||directDirectionRequest||noWebPhotos?"":line?.content||"",
+  Boolean(privateConversation||requestedVerseKey||directDirectionRequest||noWebPhotos)||hasMatchingPrimaryImage&&!hasSceneBeats&&!multiKeywordSpeech,0,topicSearching);
  // Never keep showing an unrelated idle photo for "invention of computers".
  // Use the exact source-backed image from the already running topic search
  // as soon as it resolves, without waiting for the AI narration response.
@@ -762,7 +763,7 @@ export default function SearchHudHudCardStack({
  useEffect(()=>{setGalleryPage(0);setPromotedPhoto(null)},[question,line]);
  // Only actual spoken numbered/bulleted passages get a matching 3D beat.
  // Only one stage owns the count and provider label for a given frame.
- const layeredMedia=!singleHero&&presentationVisible&&!requestedVerseKey;
+ const layeredMedia=!singleHero&&presentationVisible&&!requestedVerseKey&&!directDirectionRequest;
  const lastSlide=useRef({session:presentationSession,index:0});
  const slideIndex=slideCursor(lastSlide.current,presentationSession,storyboard?.sceneIndex,scenes.length);
  useLayoutEffect(()=>{lastSlide.current={session:presentationSession,index:slideIndex}},[presentationSession,slideIndex]);
@@ -2290,7 +2291,7 @@ export default function SearchHudHudCardStack({
     <HudHudTapStateIcon kind="microphone" enabled={true}/><span>Tap to hear HudHud</span>
    </button>}
  </section>
- {!singleHero&&hasReply&&line&&!requestedVerseKey&&<div className="shcStoryOverlay" inert={Boolean(directionMode)||undefined} data-active={presentationVisible?"true":"false"}
+ {!singleHero&&hasReply&&line&&!requestedVerseKey&&!directDirectionRequest&&<div className="shcStoryOverlay" inert={Boolean(directionMode)||undefined} data-active={presentationVisible?"true":"false"}
    onPointerDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
    onKeyDownCapture={()=>{if(completedPresentation?.line===line)autoReturnInteracted.current=true}}
    aria-hidden={!presentationVisible||Boolean(directionMode)}>

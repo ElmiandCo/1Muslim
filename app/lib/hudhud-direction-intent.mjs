@@ -7,10 +7,10 @@ const PRAYER=/\b(?:pray(?:er|ing)?|salah|salat|namaz)\b/i;
 const FACING=/\b(?:direction|which way|face|facing|toward|towards|bearing|point|turn|orient)\b/i;
 const COMPASS=/\b(?:compass|magnetic north|true north|cardinal directions?|bearings?|navigation compass)\b/i;
 const CARDINAL=/\b(?:north(?:east|west)?|south(?:east|west)?|east|west|degrees?|bearings?)\b/i;
-const LESSON=/\b(?:step.by.step|steps (?:of|for|to)|(?:teach|guide) me (?:how to|through)|how (?:do|should|can) (?:i|we) (?:pray|perform (?:the )?(?:prayer|salah|salat|wudu)|make wudu))\b/i;
+const LESSON=/\b(?:step.by.step|steps (?:of|for|to)|(?:teach|guide) me (?:how to|through)|how (?:to|(?:do|should|can) (?:i|we)) (?:pray|perform (?:the )?(?:prayer|salah|salat|wudu)|make wudu))\b/i;
 const STUDY=/\b(?:history|significance|definition|meaning|photos?|pictures?|images?|why|what (?:is|are|does))\b/i;
 const POSTURE=/\b(?:wudu|ablution|takb(?:ir|eer)|ruku|suj(?:oo|u)d|prostrat\w*|bowing|al.fatihah|tashahhud|raise (?:your|the) hands|wash (?:your|the))\b/i;
-const DIRECT=/\b(?:show|open|display|bring up|pull up|find|let me see|see|where|which way|which direction|what direction|which bearing|what bearing|point|navigate|face)\b/i;
+const DIRECT=/\b(?:show|open|display|bring up|pull up|find|let me see|see|where|which way|which direction|what direction|what is the direction|which bearing|what bearing|point|navigate|face)\b/i;
 export function hudHudDirectionRequest(question=""){
  const q=String(question||"").trim();
  if(!q||/\b(?:don't|do not|never|close|hide|dismiss|without)\b/i.test(q))return null;
@@ -38,7 +38,7 @@ export function hudHudDirectionBeat(narration="",activeChar=-1){
  const parts=[];
  // Split ordinary sentences and list/paragraph boundaries. Keep a numbered
  // heading with the next clause, e.g. "2. Face the Qibla".
- const pattern=/[.!?;]+(?=\s|$)|\n+/g;
+ const pattern=/[.!?;]+(?=\s|$)|\n+|,\s+(?=(?:then\s+)?(?:make|perform|face|stand|say|recite|bow|prostrate|wash|raise|turn)\b)|\s+(?:and\s+then|after that|then|next|and)\s+(?=(?:make|perform|face|stand|say|recite|bow|prostrate|wash|raise|turn)\b)/gi;
  let start=0;
  for(const match of text.matchAll(pattern)){
   const end=match.index+match[0].length;
@@ -54,25 +54,7 @@ export function hudHudDirectionBeat(narration="",activeChar=-1){
  const speech=part.text;
  if(/\b(?:don't|do not|without)\s+(?:face|turn|use|open|show)\b/i.test(speech))return null;
  const qiblaCue=(QIBLA.test(speech)||MAKKAH.test(speech))&&FACING.test(speech);
- if(qiblaCue){
-  // The clause may contain multiple steps joined by "then" or "and".
-  // Do not preview a subsequent Qibla action while the earlier Wudu or
-  // Takbir instruction is still being spoken.
-  const pieces=speech.split(/\b(?:then|next|after that|and then)\b/i);
-  if(pieces.length>1&&POSTURE.test(speech)){
-   const local=Math.max(0,at-part.start);
-   let offset=0;
-   for(const piece of pieces){
-    const index=speech.indexOf(piece,offset);
-    if(local<index+piece.length||piece===pieces.at(-1)){
-     if(!((QIBLA.test(piece)||MAKKAH.test(piece))&&FACING.test(piece)))return null;
-     return {mode:"qibla",start:part.start+index,end:part.start+index+piece.length};
-    }
-    offset=index+piece.length;
-   }
-  }
-  return {mode:"qibla",start:part.start,end:part.end};
- }
+ if(qiblaCue)return {mode:"qibla",start:part.start,end:part.end};
  if(POSTURE.test(speech))return null;
  if(CARDINAL.test(speech)&&/\b(?:head|travel|move|go|point|turn|face|facing|orient|toward|towards|direction|bearing|compass)\b/i.test(speech))
   return {mode:"compass",start:part.start,end:part.end};

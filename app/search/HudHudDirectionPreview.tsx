@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useLayoutEffect,useState} from "react";
+import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import {hudHudDirectionRequest,hudHudDirectionBeat,HUDHUD_DIRECTION_PREVIEW_MS,type HudHudDirectionMode} from "../lib/hudhud-direction-intent.mjs";
 import ProfileQiblaCompass from "../components/ProfileQiblaCompass";
 type Mode=Exclude<HudHudDirectionMode,null>;
@@ -8,6 +8,7 @@ type Choice={scope:string;dismissed:string[];held:Candidate|null};
 const empty=(scope:string):Choice=>({scope,dismissed:[],held:null});
 export function useHudHudDirectionPreview({enabled,session,question,narration,activeChar,sceneIndex}:{enabled:boolean;session:string;question:string;narration:string;activeChar:number;sceneIndex:number}){
  const scope=JSON.stringify([session,question]);
+ const scopeRef=useRef(scope);scopeRef.current=scope;
  const direct=hudHudDirectionRequest(question);
  const beat=direct?null:hudHudDirectionBeat(narration,activeChar);
  const candidate:Candidate|null=direct?{key:"direct",mode:direct,direct:true}:beat?{key:sceneIndex+":"+beat.start+":"+beat.mode,mode:beat.mode,direct:false}:null;
@@ -21,7 +22,7 @@ export function useHudHudDirectionPreview({enabled,session,question,narration,ac
   const tick=()=>{
    const now=performance.now();if(!document.hidden)remaining-=Math.max(0,now-last);last=now;
    if(remaining<=0){
-    clearInterval(timer);
+    clearInterval(timer);if(scopeRef.current!==scope)return;
     setSaved(old=>{const next=old.scope===scope?old:empty(scope);return next.held?next:{...next,dismissed:[...new Set([...next.dismissed,preview])]}});
    }
   };
@@ -35,7 +36,7 @@ export function useHudHudDirectionPreview({enabled,session,question,narration,ac
   if(!available)return;
   setSaved(old=>{const next=old.scope===scope?old:empty(scope);return {...next,held:null,dismissed:[...new Set([...next.dismissed,available.key,...(candidate?[candidate.key]:[])])]}});
  };
- return {mode:available?.mode||null,held:!!(available&&(available.direct||choice.held)),keep,dismiss};
+ return {mode:available?.mode||null,direct:!!direct,held:!!(available&&(available.direct||choice.held)),keep,dismiss};
 }
 /** Keep the outgoing dial mounted only for the short fade, while the actual
  * current visual and narration remain mounted underneath. */

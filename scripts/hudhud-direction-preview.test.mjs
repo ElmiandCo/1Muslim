@@ -83,6 +83,12 @@ test("the current prayer step alone can request a compass; the rest stay visual"
  assert.equal(hudHudDirectionBeat("2. Face the Qibla.",-1).mode,"qibla");
  assert.equal(hudHudDirectionBeat("Make wudu and then face the Qibla.",0),null);
  assert.equal(hudHudDirectionBeat("Make wudu and then face the Qibla.",21).mode,"qibla");
+ const comma="Make wudu, face the Qibla, say Takbir.";
+ assert.equal(hudHudDirectionBeat(comma,0),null);
+ assert.equal(hudHudDirectionBeat(comma,comma.indexOf("face")).mode,"qibla");
+ assert.equal(hudHudDirectionBeat(comma,comma.indexOf("say")),null);
+ assert.equal(hudHudDirectionRequest("Show me how to pray facing the Qibla"),null);
+ assert.equal(hudHudDirectionRequest("What is the direction to the Kaaba?"),"qibla");
  assert.equal(hudHudDirectionBeat("Turn your head to the right during tasleem.",0),null);
  assert.equal(HUDHUD_DIRECTION_PREVIEW_MS,10000);
 });
@@ -92,7 +98,7 @@ test("compass cameo never owns the photo/narration lifecycle",()=>{
  assert.match(stack,/scene\?\.kind==="passage"\|\|scene\?\.kind==="answer"/);
  assert.match(stack,/activeChar:storyboard\?\.activeChar\?\?-1,sceneIndex/);
  assert.match(stack,/<HudHudDirectionLayer mode=/);
- assert.match(stack,/!singleHero&&hasReply&&line&&!requestedVerseKey&&<div className="shcStoryOverlay"/);
+ assert.match(stack,/!singleHero&&hasReply&&line&&!requestedVerseKey&&!directDirectionRequest&&<div className="shcStoryOverlay"/);
  assert.match(preview,/remaining=HUDHUD_DIRECTION_PREVIEW_MS/);
  assert.match(preview,/onActivate=\{onKeep\}/);
  assert.match(preview,/Keep open/);
