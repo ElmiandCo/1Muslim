@@ -55,7 +55,7 @@ test("real binding handles permission, stored anchor, scoped queued remount and 
 test("guest/member final voice and typed messages use the shared local command before search",()=>{
  const stack=read("app/search/SearchHudHudCardStack.tsx"),guest=read("app/search/SearchGuestHudHudHome.tsx"),member=read("app/search/SearchMemberHome.tsx"),caption=read("app/lib/use-hudhud-guest-voice-caption.ts");
  assert.match(stack,/requestHudHudFlightMovement\(panes\.root\.current,movement\)/);
- assert.match(stack,/setConversationOrb\(true\);orb\.releaseFlight\(\)/);
+ assert.match(stack,/setConversationOrb\(true\);orb\.releaseFlight\(directed\)/);
  assert.match(stack,/\(!privateConversation\|\|!!heldColorCue\|\|conversationOrb\)/);
  for(const home of [guest,member]){
   assert.ok(home.indexOf("if(hudHudOrbMovementIntent(text)&&fusionPort.current?.(text))")<home.indexOf("const spaceRequest=nasaQuestionFollowup(text)"));
@@ -64,5 +64,44 @@ test("guest/member final voice and typed messages use the shared local command b
  assert.match(caption,/if\(hudHudOrbMovementIntent\(full\)\)\{[\s\S]*?setTimeout\(flush,1250\)/);
  assert.match(member,/if\(hudHudOrbMovementIntent\(words\)&&answerCurrent\(words\)\)return/);
  assert.match(stack,/!speaking&&!storyboard\?\.playing&&!preparing&&!voicePending&&!welcomeActive/);
- assert.match(read("app/lib/use-hudhud-orb-presentation.ts"),/function releaseFlight\(\)\{if\(current==="docked"\)setMode\("free"\)\}/);
+ const transport=read("app/lib/use-hudhud-orb-presentation.ts");
+ assert.match(transport,/function releaseFlight\(directed=false\)/);
+ const release=transport.slice(transport.indexOf(" function releaseFlight("),transport.indexOf(" return {mode:current,tap,suspend,releaseFlight}"));
+ assert.match(release,/directed&&current==="listening"/);
+ assert.doesNotMatch(release,/toggle\?\.\(|release\?\.\(|listen\?\.\(/);
+});
+
+test("addressed upper/lower instructions are parsed before general chat, including the exact reported failure",()=>{
+ for(const text of ["you move to the top","HudHud, can you move to the top?","could you please fly to the upper panel?","move up","move the orb to the top of the screen","I want you to stay at the top","come up","you can move to the top of the screen","move yourself into the upper pane"])assert.equal(hudHudOrbMovementIntent(text),"top",text);
+ for(const text of ["you move to the bottom","go down","would you move to the lower screen?","fly down below","stay in the bottom panel","move the orb to the bottom of the screen"])assert.equal(hudHudOrbMovementIntent(text),"bottom",text);
+ for(const text of ["can you explain how you can move to the top?","move the chat to the top","go to the top results","tell me about the top of the screen","he said you move to the top","move to the top but stay here","do not move to the top","move to the top of Mount Everest","what is at the bottom?"])assert.equal(hudHudOrbMovementIntent(text),null,text);
+ assert.equal(hudHudOrbMovementIntent("Can you move around?"),"roam");
+ assert.match(hudHudMovementAcknowledgment("top"),/upper area/);
+ assert.match(hudHudMovementAcknowledgment("bottom"),/lower area/);
+});
+test("directed travel actually reaches and stays in the requested physical pane",()=>{
+ for(const hz of [30,60,120]){
+  for(const swapped of [false,true]){
+   const layout=swapped?{...space,upper:space.lower,lower:space.upper}:space;
+   const f=new HudHudFlight(layout,{x:.5,y:.78});
+   f.setMovement("top",layout);assert.equal(f.anchor,null);
+   for(let i=0;i<hz*10;i++){const prior={...f.p};f.step(1/hz,{...layout,active:true,photo:true});assert.ok(Math.hypot(f.p.x-prior.x,f.p.y-prior.y)<20,"continuous flight");if(i>hz*5)assert.ok(f.p.y<300,"stay in physical top");}
+   f.setMovement("bottom",layout);
+   for(let i=0;i<hz*10;i++){f.step(1/hz,{...layout,active:true});if(i>hz*5)assert.ok(f.p.y>340,"stay in physical bottom");}
+   f.setMovement("roam",layout);assert.equal(f.movement,"roam");
+  }
+ }
+});
+test("respect the visible area, avoid photo center and recompute when viewport or panels change",()=>{
+ const f=new HudHudFlight(space,{x:.5,y:.8});
+ const obstacle={left:85,right:305,top:25,bottom:290};
+ const blocked={...space,blocked:[obstacle]};
+ f.setMovement("top",blocked);
+ for(let i=0;i<600;i++)f.step(1/60,blocked);
+ assert.ok(f.p.y<300);assert.ok(f.p.x<85||f.p.x>305||f.p.y<25||f.p.y>290);
+ const hidden={...blocked,visible:{...bounds,top:330}};
+ for(let i=0;i<600;i++)f.step(1/60,hidden);
+ assert.ok(f.p.y>=330);
+ for(let i=0;i<600;i++)f.step(1/60,blocked);
+ assert.ok(f.p.y<300);
 });
