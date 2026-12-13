@@ -7,13 +7,13 @@ export const IMAGE_QUOTA_EVENT="1muslim:hudhud-image-quota";
 export function parseImageQuotaNotice(input:unknown):ImageQuotaNotice|null{
  if(!input||typeof input!=="object")return null;
  const v=input as Partial<ImageQuotaNotice>;
- const expected=v.scope==="shared-daily"?400:v.scope==="owner-daily"?1000:v.scope==="visitor-window"?15:0;
+ const expected=v.scope==="shared-daily"?1000:v.scope==="owner-daily"?1000:v.scope==="visitor-window"?15:0;
  if(!expected||v.limit!==expected)return null;
  if(v.resetAt!==null&&(typeof v.resetAt!=="string"||!Number.isFinite(Date.parse(v.resetAt))))return null;
  return {scope:v.scope!,limit:expected,resetAt:v.resetAt??null};
 }
 export function imageQuotaMessage(notice:ImageQuotaNotice,timeZone?:string){
- const opening=notice.scope==="shared-daily"?"Today's shared image-search limit of 400 has been reached.":
+ const opening=notice.scope==="shared-daily"?"Today's shared image-search limit of 1,000 has been reached.":
   notice.scope==="owner-daily"?"Your daily image-search limit of 1,000 has been reached.":
   "You've reached the short-term image-search limit of 15.";
  const reset=notice.resetAt?new Date(notice.resetAt):null;
