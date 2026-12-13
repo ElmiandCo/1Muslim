@@ -93,7 +93,7 @@ export default function MembershipCheckoutPreview(){
    {checkoutReady===false&&<div className="mp-checkoutNote" role="status"><span>{checkoutReason||"Secure checkout is temporarily unavailable."} No payment has been taken.</span><button type="button" className="mp-retry" disabled={busy} onClick={()=>setRefreshKey(n=>n+1)}>Retry</button></div>}
    {auth==="error"||auth==="member"&&!quoteKnown?<div className="mp-checkoutNote" role="status"><span>We could not confirm your membership or introductory price.</span><button type="button" className="mp-retry" disabled={busy} onClick={()=>setRefreshKey(n=>n+1)}>Refresh</button></div>:null}
    {message&&<p className="mp-notice" role="alert">{message}</p>}
-   <p className="mp-fine">Stripe securely verifies payment before access activates. Apple Pay may appear where supported.</p>
+   <p className="mp-fine">Stripe verifies payment before membership activation. Apple Pay may appear where supported.</p>
   </section>
   <section className="mp-sponsorStrip" id="sponsor" aria-label="Community sponsored access"><div><div className="mp-kicker">COMMUNITY ACCESS</div><h2>{tier==="security"?"Need help with the $1?":"Sponsor another member"}</h2><p>{poolAvailable===null?"Sponsored places are verified before allocation.":poolAvailable.toLocaleString("en-US")+" sponsored places available."} $1 per lifetime place.</p></div><Link href={sponsorHref} className="mp-sponsorLink">Visit the sponsor pool <span aria-hidden="true">↗</span></Link></section>
  </>;
