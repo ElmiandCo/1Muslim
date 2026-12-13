@@ -1277,7 +1277,7 @@ export default function SearchHudHudCardStack({
    if(movement&&editorial&&requestHudHudFlightMovement(panes.root.current,movement)){
     // A private chat never becomes a public photo or search request.
     setConversationOrb(true);orb.releaseFlight();
-    const waiting=!dual||freeLimitReached||!!directionMode||!!requestedVerseKey||quranAnalytics||!!prophetVisual||shopping||nasa.open||cinema.open||orb.mode==="listening";
+    const waiting=!dual||freeLimitReached||!!directionMode||!!requestedVerseKey||quranAnalytics||!!prophetVisual||shopping||nasa.open||cinema.open||orb.mode==="listening"||quickPersonActive||postStoryAdAt!==null;
     const reply=hudHudMovementAcknowledgment(movement,waiting);
     setMovementNotice({text:reply,at:Date.now()});
     if(!speaking&&!storyboard?.playing&&!preparing&&!voicePending&&!welcomeActive)onOrbMovementReply?.(reply);
