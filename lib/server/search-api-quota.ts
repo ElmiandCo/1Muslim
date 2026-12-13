@@ -4,6 +4,7 @@
  */
 import {createHmac} from "node:crypto";
 import type {NextRequest} from "next/server";
+import type {ImageQuotaNotice,ImageQuotaScope} from "../../app/lib/hudhud-image-quota-notice";
 
 export type SearchQuotaKind="web"|"images"|"summary"|"voice"|"unsplash"|"shop";
 export type SearchQuotaDecision="allowed"|"limited"|"unavailable";
@@ -27,7 +28,26 @@ async function claim(url:string,key:string,requestKey:string,max:number,seconds:
     return await response.json()===true;
   }catch{return null;}
 }
-export async function claimSearchQuota(req:NextRequest,kind:SearchQuotaKind):Promise<SearchQuotaDecision>{
+export type ImageQuotaCapture={pending?:Promise<ImageQuotaNotice|null>};
+async function imageLimitStatus(url:string,key:string,requestKey:string,scope:ImageQuotaScope,limit:number,denied:boolean):Promise<ImageQuotaNotice|null>{
+ const unknown:ImageQuotaNotice={scope,limit,resetAt:null};
+ try{
+  const endpoint=new URL(url+"/rest/v1/search_api_rate_limits");
+  endpoint.searchParams.set("request_key","eq."+requestKey);
+  endpoint.searchParams.set("select","hit_count,expires_at");
+  endpoint.searchParams.set("limit","1");
+  const response=await fetch(endpoint.href,{headers:{apikey:key,Authorization:"Bearer "+key},
+   cache:"no-store",signal:AbortSignal.timeout(650)});
+  if(!response.ok)return denied?unknown:null;
+  const rows=await response.json();
+  const row=Array.isArray(rows)?rows[0]:null;
+  const reset=typeof row?.expires_at==="string"?Date.parse(row.expires_at):NaN;
+  if(!Number.isFinite(reset)||reset<=Date.now()||typeof row?.hit_count!=="number"||row.hit_count<limit)
+   return denied?unknown:null;
+  return {scope,limit,resetAt:new Date(reset).toISOString()};
+ }catch{return denied?unknown:null}
+}
+export async function claimSearchQuota(req:NextRequest,kind:SearchQuotaKind,capture?:ImageQuotaCapture):Promise<SearchQuotaDecision>{
   const supabaseUrl=process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/,"");
   const serviceKey=process.env.SUPABASE_SERVICE_ROLE_KEY;
   if(!supabaseUrl||!serviceKey)return "unavailable";
@@ -39,7 +59,9 @@ export async function claimSearchQuota(req:NextRequest,kind:SearchQuotaKind):Pro
     const owner=await visualOwner();
     if(owner){
       const ownerKey=createHmac("sha256",serviceKey).update(owner).digest("hex").slice(0,40);
-      const allowed=await claim(supabaseUrl,serviceKey,"images:owner:"+ownerKey,1000,86400);
+      const requestKey="images:owner:"+ownerKey;
+      const allowed=await claim(supabaseUrl,serviceKey,requestKey,1000,86400);
+      if(capture&&allowed!==null)capture.pending=imageLimitStatus(supabaseUrl,serviceKey,requestKey,"owner-daily",1000,!allowed);
       return allowed===null?"unavailable":allowed?"allowed":"limited";
     }
   }
@@ -54,11 +76,21 @@ export async function claimSearchQuota(req:NextRequest,kind:SearchQuotaKind):Pro
     // Images already checked the separate owner budget above. Keep the
     // existing per-visitor exception for other eligible non-shop requests.
     // Shared paid provider reservations and outage handling stay intact.
-    if(kind==="shop"||kind==="images")return "limited";
+    if(kind==="images"){
+      if(capture)capture.pending=Promise.all([
+       imageLimitStatus(supabaseUrl,serviceKey,kind+":v:"+hashed,"visitor-window",policy.perVisitor,true),
+       imageLimitStatus(supabaseUrl,serviceKey,"images:global","shared-daily",policy.globalDaily,false)
+      ]).then(([visitorLimit,sharedLimit])=>sharedLimit&&(!visitorLimit?.resetAt||
+       Date.parse(sharedLimit.resetAt||"")>=Date.parse(visitorLimit.resetAt))?sharedLimit:visitorLimit);
+      return "limited";
+    }
+    if(kind==="shop")return "limited";
     const {visualOwner}=await import("./hudhud-visual-owner");
     if(!await visualOwner())return "limited";
   }
   const global=await claim(supabaseUrl,serviceKey,kind+":global",policy.globalDaily,86400);
+  if(kind==="images"&&capture&&global!==null)
+   capture.pending=imageLimitStatus(supabaseUrl,serviceKey,"images:global","shared-daily",policy.globalDaily,!global);
   return global===null?"unavailable":global?"allowed":"limited";
 }
 

@@ -10,6 +10,7 @@ import * as visual from "../app/lib/hudhud-visual-training.ts";
 import {visualEvidence,visualLock} from "../app/lib/hudhud-open-visual-intent.ts";
 import * as policy from "../app/api/admin/hudhud-voice/authorization.ts";
 import * as topics from "../app/lib/hudhud-public-scene-topics.ts";
+import {parseImageQuotaNotice,imageQuotaMessage,publishImageQuotaNotice} from "../app/lib/hudhud-image-quota-notice.ts";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const row=(candidate,score,opts={})=>({version:visual.visualVersion,target:"dog",candidate,score,
  action:score===1?"reject":"rate",mode:"act",round:candidate,held_out:false,...opts});
@@ -358,6 +359,48 @@ test("confirmed bound owner has a separate 1000-image daily budget; public and p
  assert.equal(await check(),"allowed");
  assert.equal(counts.get("images:global"),400);
  assert.equal(await check(),"limited");
+});
+test("actual quota row supplies the final permitted request and next denial with the same reset",async()=>{
+ const counts=new Map([["images:global",399]]);
+ const reset=new Date(Date.now()+3600_000).toISOString();
+ let owner=null,readable=true;
+ const quota=compile("lib/server/search-api-quota.ts",{"node:crypto":crypto,
+  "hudhud-visual-owner":{visualOwner:async()=>owner}
+ },async(url,req)=>{
+  if(url.includes("/rest/v1/search_api_rate_limits?")){
+   assert.equal(req.headers.apikey,"fixture-only");
+   const key=new URL(url).searchParams.get("request_key").slice(3);
+   return {ok:readable,json:async()=>[{hit_count:counts.get(key)??0,expires_at:reset}]};
+  }
+  const body=JSON.parse(req.body),count=counts.get(body.p_key)??0;
+  if(count>=body.p_max)return {ok:true,json:async()=>false};
+  counts.set(body.p_key,count+1);return {ok:true,json:async()=>true};
+ });
+ const check=async()=>{
+  const capture={};
+  const decision=await quota.claimSearchQuota({headers:new Headers({"x-real-ip":"fixture"})},"images",capture);
+  return {decision,notice:await capture.pending};
+ };
+ const shared={scope:"shared-daily",limit:400,resetAt:reset};
+ assert.deepEqual(await check(),{decision:"allowed",notice:shared});
+ assert.deepEqual(await check(),{decision:"limited",notice:shared});
+ assert.match(imageQuotaMessage(shared,"UTC"),/shared image-search limit of 400/);
+ assert.match(imageQuotaMessage(shared,"UTC"),/UTC/);
+ readable=false;
+ assert.deepEqual(await check(),{decision:"limited",notice:{...shared,resetAt:null}});
+ assert.match(imageQuotaMessage({...shared,resetAt:null}),/reset time is not available/);
+ readable=true;owner="bound-owner";
+ const ownerKey="images:owner:"+crypto.createHmac("sha256","fixture-only").update(owner).digest("hex").slice(0,40);
+ counts.set(ownerKey,999);
+ const personal={scope:"owner-daily",limit:1000,resetAt:reset};
+ assert.deepEqual(await check(),{decision:"allowed",notice:personal});
+ assert.deepEqual(await check(),{decision:"limited",notice:personal});
+ assert.equal(counts.get("images:global"),400);
+ assert.equal(parseImageQuotaNotice({...shared,resetAt:"invalid"}),null);
+ assert.equal(parseImageQuotaNotice({...shared,limit:1000}),null);
+ assert.equal(publishImageQuotaNotice({error:"Generic provider 429"}),null);
+ assert.equal(publishImageQuotaNotice({imageQuota:shared},AbortSignal.abort()),null);
+ assert.match(publishImageQuotaNotice({imageQuota:shared}),/reset is/);
 });
 test("holdouts, confirmed timing and accuracy are separated by active policy",()=>{
  const held=opts=>row("a",5,{held_out:true,latency_ms:250,...opts});
