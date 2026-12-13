@@ -214,5 +214,7 @@ export function hudHudSimpleVisualCommand(raw:string):string|null{
   return m?.index===0&&m[0].length===subject.length;
  });
  const common=/^(?:red pandas?|polar bears?|mountain lions?|sea lions?|blue whales?|octop(?:us|uses|i)|jellyfish|sea turtles?|turtles?|sharks?|walrus(?:es)?|rabbits?|pandas?|moose|airplanes?|trains?|bicycles?|cars?|motorcycles?|laptops?|smartphones?|microscopes?|telescopes?|headphones?|rockets?|satellites?|hijabs?|headscarves?|flowers?|roses?|bananas?|mango(?:es|s)?|watermelons?|apples?|oranges?|pineapples?|strawberr(?:y|ies)|(?:iphone|ipad|macbook)(?: [a-z0-9 ]{1,20})?|lamborghinis?|ferraris?|porsches?|teslas?|bmw|range rover|toyota supra|great wall of china|eiffel tower|statue of liberty|grand canyon|mount everest|niagara falls|golden gate bridge|pyramids of giza|moon|sun|earth|jupiter|saturn|mars|solar system|kaaba|mosques?)$/i;
+ // Keep the existing canonical cheetah subject used by the narration director.
+ if(/^cheetahs?$/i.test(noun))return "cheetah";
  return publicTopic||common.test(noun)||common.test(subject)?noun:null;
 }
