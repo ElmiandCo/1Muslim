@@ -311,8 +311,8 @@ test("undo, resave and edit keep one effective slide and one pending change",asy
  assert.equal((await post({op:"undo",id:edited.data.saved})).data.rows[0].score,5);
  assert.equal((await rate({previous:next.data.saved,score:1})).status,200);
 });
-test("confirmed bound owner has a separate 1000-image daily budget; public and paid provider limits stay intact",async()=>{
- const claims=[],counts=new Map([["images:global",400]]);
+test("public and verified owner each have separate 1000-image daily pools; paid provider limits stay intact",async()=>{
+ const claims=[],counts=new Map([["images:global",1000]]);
  let owner=null,serviceReady=true;
  const quota=compile("lib/server/search-api-quota.ts",{"node:crypto":crypto,
   "hudhud-visual-owner":{visualOwner:async()=>owner}
@@ -328,7 +328,7 @@ test("confirmed bound owner has a separate 1000-image daily budget; public and p
   headers:new Headers({"x-real-ip":ip,...extra})},kind);
  assert.equal(await check(),"limited");
  assert.equal(claims.at(-1).p_key,"images:global");
- assert.equal(claims.at(-1).p_max,400);
+ assert.equal(claims.at(-1).p_max,1000);
  assert.equal(await check("guest","images",{"x-admin":"true","x-email":"owner@example.org"}),"limited");
  owner=crypto.randomUUID();
  let start=claims.length;
@@ -336,7 +336,7 @@ test("confirmed bound owner has a separate 1000-image daily budget; public and p
  const personal=claims.at(-1);
  const expectedKey="images:owner:"+crypto.createHmac("sha256","fixture-only").update(owner).digest("hex").slice(0,40);
  assert.deepEqual(claims.slice(start),[{p_key:expectedKey,p_max:1000,p_window_seconds:86400}]);
- assert.equal(counts.get("images:global"),400);
+ assert.equal(counts.get("images:global"),1000);
  // New devices/IPs do not renew the owner account's atomic allowance.
  counts.set(personal.p_key,999);
  assert.equal(await check("owner-second"),"allowed");
@@ -358,10 +358,15 @@ test("confirmed bound owner has a separate 1000-image daily budget; public and p
  counts.set("images:global",399);
  assert.equal(await check(),"allowed");
  assert.equal(counts.get("images:global"),400);
+ assert.equal(await check("another-visitor"),"allowed");
+ assert.equal(counts.get("images:global"),401);
+ counts.set("images:global",999);
+ assert.equal(await check(),"allowed");
+ assert.equal(counts.get("images:global"),1000);
  assert.equal(await check(),"limited");
 });
 test("actual quota row supplies the final permitted request and next denial with the same reset",async()=>{
- const counts=new Map([["images:global",399]]);
+ const counts=new Map([["images:global",999]]);
  const reset=new Date(Date.now()+3600_000).toISOString();
  let owner=null,readable=true;
  const quota=compile("lib/server/search-api-quota.ts",{"node:crypto":crypto,
@@ -381,10 +386,10 @@ test("actual quota row supplies the final permitted request and next denial with
   const decision=await quota.claimSearchQuota({headers:new Headers({"x-real-ip":"fixture"})},"images",capture);
   return {decision,notice:await capture.pending};
  };
- const shared={scope:"shared-daily",limit:400,resetAt:reset};
+ const shared={scope:"shared-daily",limit:1000,resetAt:reset};
  assert.deepEqual(await check(),{decision:"allowed",notice:shared});
  assert.deepEqual(await check(),{decision:"limited",notice:shared});
- assert.match(imageQuotaMessage(shared,"UTC"),/shared image-search limit of 400/);
+ assert.match(imageQuotaMessage(shared,"UTC"),/shared image-search limit of 1,000/);
  assert.match(imageQuotaMessage(shared,"UTC"),/UTC/);
  readable=false;
  assert.deepEqual(await check(),{decision:"limited",notice:{...shared,resetAt:null}});
@@ -395,9 +400,9 @@ test("actual quota row supplies the final permitted request and next denial with
  const personal={scope:"owner-daily",limit:1000,resetAt:reset};
  assert.deepEqual(await check(),{decision:"allowed",notice:personal});
  assert.deepEqual(await check(),{decision:"limited",notice:personal});
- assert.equal(counts.get("images:global"),400);
+ assert.equal(counts.get("images:global"),1000);
  assert.equal(parseImageQuotaNotice({...shared,resetAt:"invalid"}),null);
- assert.equal(parseImageQuotaNotice({...shared,limit:1000}),null);
+ assert.equal(parseImageQuotaNotice({...shared,limit:400}),null);
  assert.equal(publishImageQuotaNotice({error:"Generic provider 429"}),null);
  assert.equal(publishImageQuotaNotice({imageQuota:shared},AbortSignal.abort()),null);
  assert.match(publishImageQuotaNotice({imageQuota:shared}),/reset is/);
@@ -457,7 +462,7 @@ test("empty live primary lookup recovers once; quota failure does not retry",asy
  assert.equal(first[0].imageUrl,"a");assert.equal(second[0].imageUrl,"a");
  // Use the real Fetch Response contract: the quota reader clones the error
  // response before reading its JSON, and proxies may return non-JSON errors.
- const notice={scope:"shared-daily",limit:400,resetAt:"2026-12-14T00:00:00.000Z"};
+ const notice={scope:"shared-daily",limit:1000,resetAt:"2026-12-14T00:00:00.000Z"};
  const notices=[];
  const noticeDeps={...baseDeps,"hudhud-image-quota-notice":{publishImageQuotaNotice:(payload,signal)=>{
   assert.equal(signal.aborted,false);
