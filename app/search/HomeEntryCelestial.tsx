@@ -2,6 +2,7 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {magneticField} from "magvar";
 import {bearingToKaaba,nearestDirection,wrapDirection} from "../lib/qibla-bearing";
+import {rememberQiblaLocation,forgetQiblaLocation} from "../lib/qibla-session-location";
 import {qiblaAngularError,qiblaMagneticCapture,qiblaDockScale} from "../lib/hudhud-entry-launch";
 
 type Coordinates={latitude:number;longitude:number};
@@ -22,10 +23,11 @@ export function useEntryDirection(active:boolean){
   navigator.geolocation.getCurrentPosition(position=>{
    if(!mounted.current||sequence.current!==id)return;
    busy.current=false;
-   setCoords({latitude:position.coords.latitude,longitude:position.coords.longitude});setStatus("ready");
+   const coords={latitude:position.coords.latitude,longitude:position.coords.longitude,accuracy:position.coords.accuracy};
+   rememberQiblaLocation(coords);setCoords(coords);setStatus("ready");
   },error=>{
    if(!mounted.current||sequence.current!==id)return;
-   busy.current=false;setStatus(error.code===1?"denied":"unavailable");
+   busy.current=false;if(error.code===1)forgetQiblaLocation();setStatus(error.code===1?"denied":"unavailable");
   },{enableHighAccuracy:false,timeout:12000,maximumAge:60000});
  },[]);
  useEffect(()=>{
