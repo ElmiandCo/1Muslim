@@ -11,15 +11,18 @@ test("Home avatar, Settings and voice share the local profile path",()=>{
  assert.match(home,/onFocus=\{\(\)=>\{setProfileSlideOpen\(false\);setFocused\(true\)/);
  assert.match(home,/1muslim:profile-saved/);
 });
-test("Profile overview and settings are two separate Home panes with real data",()=>{
+test("Profile overview and posts are stacked above the normal Home search with real data",()=>{
  const slide=read("app/search/HudHudProfileSlide.tsx"),css=read("app/search/hudhud-profile-slide.css"),home=read("app/search/SearchMemberHome.tsx");
  assert.match(slide,/hhProfilePane hhProfileOverview/);
  assert.match(slide,/hhProfilePane hhProfileSettings/);
- assert.doesNotMatch(slide,/Recent posts|limit\(3\)|select\("id,body,created_at"\)/);
+ assert.doesNotMatch(slide,/limit\(3\)|select\("id,body,created_at"\)/);
  for(const field of ["followers","following","posts","videos","articles"])assert.match(slide,new RegExp("counts\\."+field));
  assert.match(home,/xp_total,city,state,country/);
  assert.match(slide,/<ProfileNextPrayer initialLocation=\{\{city,state,country\}\}/);
- assert.match(css,/grid-template-rows:minmax\(0,1fr\) minmax\(0,1fr\)/);
+ assert.match(css,/grid-template-rows:auto auto/);
+ assert.ok(home.indexOf("{profileSlideOpen&&member&&<HudHudProfileSlide")<home.indexOf('<section className="smhWelcome"'));
+ assert.ok(home.indexOf('<section className="smhWelcome"')<home.indexOf("<SearchHudHudCardStack line="));
+ assert.doesNotMatch(home,/profileSlideOpen&&member\?<HudHudProfileSlide/);
  assert.match(css,/@media\(orientation:landscape\)/);
  assert.match(css,/prefers-reduced-motion/);
 });
@@ -37,7 +40,8 @@ test("All eight settings use the existing editor and return to Home on back",()=
 test("Your World replaces the promotional strip without removing existing settings",()=>{
  const slide=read("app/search/HudHudProfileSlide.tsx"),world=read("app/search/HudHudProfileWorld.tsx"),css=read("app/search/hudhud-profile-slide.css");
  assert.match(slide,/HudHudProfileWorld key=\{memberId\}/);
- assert.doesNotMatch(slide,/hhProfileAsk|Recent posts/);
+ assert.doesNotMatch(slide,/hhProfileAsk/);
+ assert.ok(world.indexOf('aria-label="Recent posts"')<world.indexOf('className="hhWorldDisclosure"'));
  assert.match(slide,/className="hhProfileSettingsDisclosure"/);
  assert.match(slide,/openSettings\("profile"\)/);
  assert.match(slide,/profileSettingsTiles\.map/);
@@ -63,4 +67,16 @@ test("My Posts previews only authenticated owner's real posts and authorized thu
  assert.match(world,/Posts are unavailable/);
  assert.match(world,/Create your first post/);
  assert.doesNotMatch(world,/3 unread|2 new alerts|128 likes|continue watching at/);
+});
+
+test("Editorial recent posts use square thumbnails and typed destinations",()=>{
+ const world=read("app/search/HudHudProfileWorld.tsx"),css=read("app/search/hudhud-profile-slide.css"),home=read("app/search/SearchMemberHome.tsx");
+ assert.match(world,/post\.post_type==="pulse"/);
+ assert.match(world,/isPulse\?"\/pulse\?post=":"\/posts\//);
+ assert.match(world,/pulse_title,pulse_tags/);
+ assert.match(world,/pulseGradient\(/);
+ assert.match(world,/View all/);
+ assert.match(css,/\.hhMyPost\{[^}]*grid-template-columns:clamp\(100px,28%,164px\)/);
+ assert.match(css,/\.hhMyPostArt\{[^}]*aspect-ratio:1/);
+ assert.match(home,/composerOpen&&createdImage&&<div className="smhCompanionComposer">/);
 });
