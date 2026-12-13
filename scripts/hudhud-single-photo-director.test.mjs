@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {homePhotoAttemptMatches} from "../app/lib/hudhud-empty-media-policy.mjs";
 import {stripTypeScriptTypes} from "node:module";
 import {hudHudNamedBirdCaption} from "../app/lib/hudhud-public-scene-topics.ts";
 import {
@@ -85,7 +86,8 @@ test("the actually visible Search Home image shares the same director, never its
  assert.match(home,/hasReply\?\(manualPhoto\?photoUrl:directedUrl\|\|photoUrl\)/);
  assert.match(home,/previousPresentedUrl&&<img className="shcPresentPrevious"/);
  assert.match(home,/className=\{hasReply\?"shcPresentCurrent"/);
- assert.match(home,/onLoad=\{async event=>\{[\s\S]*?await decodeHomePhoto\(img,imageUrl\)[\s\S]*?if\(!ready\)\{failHomePhoto\(imageUrl\);return\}[\s\S]*?if\(!presentationVisible\)fastPhoto\.onPhotoLoaded\(imageUrl\);\s*if\(hasReply\)homePhotoReady\(imageUrl\)/);
+ // Require the same attempt before and after real decode, including failure and readiness.
+ assert.match(home,/onLoad=\{async event=>\{\s*const img=event.currentTarget;\s*const attempt=homePhotoAttempt.current;\s*if\(!isCurrentHomePhoto\(attempt,imageUrl\)\)return;\s*const ready=await decodeHomePhoto\(img,imageUrl\);\s*if\(!img\.isConnected\|\|currentFrame\.current!==frameKey\|\|!isCurrentHomePhoto\(attempt,imageUrl\)\)return;\s*if\(!ready\)\{failHomePhoto\(imageUrl,attempt\);return\}\s*if\(!presentationVisible\)fastPhoto\.onPhotoLoaded\(imageUrl\);\s*if\(hasReply\)homePhotoReady\(imageUrl,attempt\)/);
  assert.match(css,/shcPresentCurrent\[data-ready="true"\]\{/);
  assert.match(css,/animation:shcPhotoDirectorFade 1500ms/);
  assert.doesNotMatch(home,/setScenePhotoTick|setInterval\(\(\)=>setScenePhotoTick/);
@@ -374,4 +376,17 @@ test("eligible image selection and pause cancellation reconcile before the next 
  const loadHook=new Function("useState","useRef","useEffect","useLayoutEffect","hudHudChooseThreeQueuedPhotos","hudHudNamedBirdCaption","HUDHUD_SINGLE_DIRECTOR_HOLD_MS","HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX","document","setTimeout","clearTimeout",js+"\nreturn useHudHudSinglePhotoDirector;");
  for(const c of exerciseDirectorPaint(loadHook,hudHudChooseThreeQueuedPhotos,hudHudNamedBirdCaption,HUDHUD_SINGLE_DIRECTOR_HOLD_MS,HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX))
   assert.equal(c.actual,c.expected,c.name);
+});
+
+test("visible Home photo readiness never crosses a replaced or repeated attempt",()=>{
+ const line={},next={},first={line,frameKey:"scene",src:"/cat.webp"};
+ const replacement={line,frameKey:"scene",src:"/dog.webp"};
+ const returned={...first}, repeated={line:next,frameKey:"scene",src:"/cat.webp"};
+ assert.equal(homePhotoAttemptMatches(first,first,line,"scene","/cat.webp"),true);
+ assert.equal(homePhotoAttemptMatches(replacement,first,line,"scene","/cat.webp"),false);
+ assert.equal(homePhotoAttemptMatches(returned,first,line,"scene","/cat.webp"),false);
+ assert.equal(homePhotoAttemptMatches(returned,returned,line,"scene","/cat.webp"),true);
+ assert.equal(homePhotoAttemptMatches(repeated,first,line,"scene","/cat.webp"),false);
+ assert.equal(homePhotoAttemptMatches(null,returned,line,"scene","/cat.webp"),false);
+ assert.equal(homePhotoAttemptMatches(returned,returned,line,"other","/cat.webp"),false);
 });
