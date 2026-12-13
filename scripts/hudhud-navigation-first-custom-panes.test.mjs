@@ -16,8 +16,8 @@ test("both panes resize continuously with a bounded complementary share",()=>{
 test("first orb action is independent of the microphone, and uses the real orb",()=>{
  const gate=read("app/search/HomeIntroBoundary.tsx");
  assert.ok(gate.includes('import HudHudNanoOrb from "../components/HudHudNanoOrb"'));
- assert.ok(gate.includes('if(!navigationStarted&&selectedTopic==="kaaba"){activateDirection();return}'));
- assert.ok(gate.includes('if(selectedTopic!=="kaaba"||captured){launchTopic(selectedTopic);return}'));
+ assert.ok(gate.includes('if(selectedTopic==="kaaba"){'));
+ assert.ok(gate.includes('if(captured){launchTopic("kaaba");return}'));
  assert.ok(gate.includes('aria-label="Enter Home" onClick={enter}'));
  assert.ok(gate.includes("<HudHudNanoOrb listening="));
 });
