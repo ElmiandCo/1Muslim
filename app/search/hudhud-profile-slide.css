@@ -115,3 +115,18 @@ a.hhWorldTile,button.hhWorldTile{cursor:pointer}
 .hhProfileSlide :is(summary,.hhWorldRail,.hhMyPostRail):focus-visible{outline:2px solid #8296ce;outline-offset:-2px}
 @media(min-width:720px) and (orientation:portrait){.hhWorldExpanded{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.hhWorldRail,.hhMyPostRail{scroll-behavior:auto;scroll-snap-type:none}}
+
+/* Post cards keep their existing styling; the background-free X is a separate
+   touch target, never a nested button inside the post link. */
+.hhMyPostRail{display:flex;gap:8px;align-items:stretch}
+.hhMyPostSlot{position:relative;flex:0 0 clamp(128px,43%,190px);min-width:0;scroll-snap-align:start;overflow:hidden;border-radius:15px;transition:flex-basis .26s cubic-bezier(.2,.75,.25,1),opacity .19s ease,transform .24s ease,margin .26s ease}
+.hhMyPostSlot>.hhMyPost{display:block;height:100%;box-sizing:border-box}
+.hhMyPostSlot[data-removing=true]{opacity:0;transform:scale(.86);flex-basis:0;margin-right:-8px;pointer-events:none}
+.hhMyPostRemove{position:absolute;right:3px;top:3px;z-index:3;width:44px;height:44px;display:grid;place-items:center;border:0;background:transparent!important;color:#fff!important;font-size:29px;line-height:1;text-shadow:0 1px 4px #000,0 0 5px #000;box-shadow:none!important;cursor:pointer}
+.hhMyPostRemove:focus-visible{outline:2px solid #fff;outline-offset:-5px}
+.hhPostConfirm{display:flex;align-items:center;gap:8px;padding:10px 0 12px;color:var(--hp-ink);font-size:13px}
+.hhPostConfirm span{flex:1;font-weight:700}.hhPostConfirm button{min-height:44px;min-width:54px;padding:5px 10px;border:1px solid var(--hp-rule);border-radius:12px;background:var(--hp-surface);color:var(--hp-ink);cursor:pointer}.hhPostConfirm button:last-child{color:#b62535;font-weight:750}
+.hhPostNotice{margin:0 0 7px;font-size:12px;color:var(--hp-muted)}
+.hhWorldCaption strong,.hhWorldCaption small,.hhWorldCaption>span{color:white!important}
+.hhWorldTile[data-tile=regions] .hhWorldArt img{object-fit:contain;padding:5px;box-sizing:border-box;background:#e3eef1}
+@media(prefers-reduced-motion:reduce){.hhMyPostSlot{transition:none}}

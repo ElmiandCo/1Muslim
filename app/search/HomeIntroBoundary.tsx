@@ -14,7 +14,7 @@ import "./hudhud-entry-commercial.css";
 
 const EntryReady=createContext(true);
 export const useHomeEntryReady=()=>useContext(EntryReady);
-const EntryLaunch=createContext<{topic:EntryTopic|null;clear:()=>void}>({topic:null,clear:()=>{}});
+const EntryLaunch=createContext<{topic:EntryTopic|null;clear:()=>void;open:(topic:EntryTopic)=>void}>({topic:null,clear:()=>{},open:()=>{}});
 export const useHomeEntryLaunch=()=>useContext(EntryLaunch);
 type EntryMicPort={active:boolean;available:boolean;status:string;start:()=>void;stop:()=>void};
 const EntryMicRegister=createContext<((port:EntryMicPort|null)=>void)|null>(null);
@@ -245,7 +245,7 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
  const commercialEnded=()=>{if(selectedTopic!=="commercial")beginIntro(false)};
  const commercialFailed=()=>{if(selectedTopic==="commercial")setAdActive(false);else beginIntro(false)};
  const openPlans=()=>{chooseManually();onOpenPlans?.()};
- return <EntryReady.Provider value={!open}><EntryLaunch.Provider value={{topic:launch,clear:clearLaunch}}><EntryMicRegister.Provider value={open?registerMic:null}>
+ return <EntryReady.Provider value={!open}><EntryLaunch.Provider value={{topic:launch,clear:clearLaunch,open:setLaunch}}><EntryMicRegister.Provider value={open?registerMic:null}>
   <div className="hhEntryHost" data-ready={!open} data-entered={revealed}>
    <div ref={content} className="hhEntryHome" inert={open||undefined}>{children}</div>
    {open&&portalTarget&&createPortal(<section ref={gate} className="hhEntryOverlay" data-state={exiting?"exiting":"ready"} data-night={night} data-qibla-captured={captured}
