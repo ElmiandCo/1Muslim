@@ -81,11 +81,32 @@ export function rankPulse<T extends PulsePost>(posts:T[],topics:readonly string[
 export function pulseCommand(line:string):string|null{
  const value=line.trim().replace(/[.!?]+$/,"").replace(/^(?:(?:hey|hi|ok|okay)[,\s]+)?(?:hud[\s-]?hud)[,:\s]*/i,"").replace(/^(?:(?:can|could|would) (?:you|i|we) |i (?:want|need|would like) to |let['’]s |please )/i,"").trim();
  if(/^(?:open|launch|go to|take me to|show me|navigate to) (?:the )?pulse(?: app| page)?$/i.test(value))return "/pulse";
- if(/^(?:create|write|make|draft|start) (?:a |my |a new |new )?pulse (?:post|topic)(?:\s*[:–—]|\s+(?:about|on|saying)\b|$)/i.test(value))return "/pulse?compose=1";
+ if(/^(?:create|write|make|draft|start) (?:a |my |a new |new )?pulse (?:post|topic)(?:\s*[:–—]|\s+(?:about|on|saying|with)\b|$)/i.test(value))return "/pulse?compose=1";
  if(/^(?:show(?: me)?|see|read|pull up) (?:the )?(?:(?:latest|new|recent) )?pulse (?:post|posts|message|messages)(?: from (.+))?$/i.test(value)){
   const author=value.match(/ from (.+)$/i)?.[1]?.trim().slice(0,100);
   return "/pulse?latest=1"+(author?"&author="+encodeURIComponent(author):"");
  }
  const search=value.match(/^(?:search|find|look up) (?:pulse (?:for|about) |(?:on|in) pulse (?:for|about) )(.+)$/i);
  return search?"/pulse?q="+encodeURIComponent(search[1].slice(0,100)):null;
+}
+
+// A draft handoff is local to the current browser tab; never put unpublished text in URLs.
+export function pulseDraftFromCommand(input:string):{title:string;body:string;imagePrompt:string}|null{
+ if(pulseCommand(input)!=="/pulse?compose=1")return null;
+ const match=input.match(/\b(?:create|write|make|draft|start) (?:a |my |a new |new )?pulse (?:post|topic)(.*)$/is);
+ let rest=(match?.[1]||"").trim(),imagePrompt="";
+ const art=rest.match(/(?:^|\s|[,.])(?:with|and add|add|and give me|give me)\s+(?:an?\s+)?(?:image|picture|photo)\s+of\s+(.+)$/is);
+ if(art){imagePrompt=art[1].trim().replace(/[.!?]+$/,"").slice(0,300);rest=rest.slice(0,art.index).trim().replace(/[,.;]+$/,"")}
+ const isBody=/^(?:[:–—]|saying\b)/i.test(rest);
+ const text=rest.replace(/^(?:[:–—]\s*|(?:about|on|saying)\s+)/i,"").trim();
+ return {title:isBody?"":text.slice(0,84),body:isBody?text.slice(0,1900):"",imagePrompt};
+}
+export function stagePulseHandoff(input:string,overlay=false):boolean{
+ const draft=pulseDraftFromCommand(input);if(!draft||typeof window==="undefined")return false;
+ if(draft.title||draft.body||draft.imagePrompt){try{sessionStorage.setItem("1muslim:pulse-handoff-v1",JSON.stringify(draft))}catch{}}
+ return overlay&&!window.dispatchEvent(new CustomEvent("1muslim:pulse-compose",{cancelable:true}));
+}
+export function pulseEntityFromSearch(input:string){
+ const text=input.trim().toLowerCase().replace(/^prophet\s+/,"");
+ return PULSE_PROPHETS.find(t=>t[0]===text||t.slice(1).some(name=>name.toLowerCase()===text))||null;
 }

@@ -78,6 +78,7 @@ import {paneRequest} from "../lib/hudhud-pane-request";
 import {cinemaCommand} from "../lib/hudhud-cinema";
 import {nasaCommand,nasaQuestionFollowup} from "../lib/hudhud-nasa";
 import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
+import {pulseCommand,stagePulseHandoff} from "../lib/pulse";
 import {parseHudHudDirectorDirective} from "../lib/hudhud-director-commands";
 import {prefetchMemberResults,getPrefetchedMemberResults,type MemberWebSearchResults} from "../lib/member-search-handoff";
 import SearchHomeTopResults from "./SearchHomeTopResults";
@@ -927,7 +928,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    })();
    return;
   }
-  const imageRequest=hudHudExplicitImageRequest(question);
+  const imageRequest=pulseCommand(question)==="/pulse?compose=1"?null:hudHudExplicitImageRequest(question);
   if(imageRequest){
    studioMicPausedBefore.current=paused;setPaused(true);
    stopRecognition();stopAudio();setHomeStoryboard(null);homeImageReply.current=null;
@@ -943,6 +944,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    stopRecognition();stopAudio();setHomeStoryboard(null);homeImageReply.current=null;
    userInput.current?.blur();setFocused(false);setSearch("");setVoiceError("");
    try{sessionStorage.setItem("1muslim:hudhud:return","/search")}catch{}
+   if(action.href==="/pulse?compose=1"&&stagePulseHandoff(question,true)){
+    const before=paused;setPaused(true);window.addEventListener("1muslim:pulse-closed",()=>setPaused(before),{once:true});return;
+   }
    router.push(action.href);return;
   }
   // Review an already-spoken point locally without creating a new paid AI

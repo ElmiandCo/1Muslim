@@ -1,6 +1,7 @@
 "use client";
 import {useEffect} from "react";
 import {usePathname} from "next/navigation";
+import PulseHomeOverlay from "../pulse/PulseHomeOverlay";
 
 /** Initial reveal boundary shared by every route.
  * Once revealed, route changes leave the existing shell visible while Next navigates.
@@ -54,5 +55,5 @@ export default function AppShellLifecycle(){
   observer.observe(document.body,{childList:true});
   return()=>observer.disconnect();
  },[]);
- return null;
+ return <PulseHomeOverlay/>;
 }
