@@ -310,28 +310,54 @@ test("undo, resave and edit keep one effective slide and one pending change",asy
  assert.equal((await post({op:"undo",id:edited.data.saved})).data.rows[0].score,5);
  assert.equal((await rate({previous:next.data.saved,score:1})).status,200);
 });
-test("personal quota exceptions require bound owner and preserve shared budgets and outages",async()=>{
- const claims=[];
- let owner=false,serviceReady=true,global=false;
+test("confirmed bound owner has a separate 1000-image daily budget; public and paid provider limits stay intact",async()=>{
+ const claims=[],counts=new Map([["images:global",400]]);
+ let owner=null,serviceReady=true;
  const quota=compile("lib/server/search-api-quota.ts",{"node:crypto":crypto,
-  "hudhud-visual-owner":{visualOwner:async()=>owner?"verified":null}
+  "hudhud-visual-owner":{visualOwner:async()=>owner}
  },async(_,req)=>{
   const body=JSON.parse(req.body);claims.push(body);
-  return {ok:serviceReady,json:async()=>body.p_key.endsWith(":global")&&global};
+  if(!serviceReady)return {ok:false};
+  const count=counts.get(body.p_key)??0;
+  if(count>=body.p_max)return {ok:true,json:async()=>false};
+  counts.set(body.p_key,count+1);
+  return {ok:true,json:async()=>true};
  });
- const check=(kind="images")=>quota.claimSearchQuota({headers:new Headers()},kind);
- assert.equal(await check(),"limited");
- assert.equal(claims.length,1);
- owner=true;
+ const check=(ip="guest",kind="images",extra={})=>quota.claimSearchQuota({
+  headers:new Headers({"x-real-ip":ip,...extra})},kind);
  assert.equal(await check(),"limited");
  assert.equal(claims.at(-1).p_key,"images:global");
  assert.equal(claims.at(-1).p_max,400);
- global=true;
- assert.equal(await check(),"allowed");
- assert.equal(await check("shop"),"limited");
- serviceReady=false;
- assert.equal(await check(),"unavailable");
+ assert.equal(await check("guest","images",{"x-admin":"true","x-email":"owner@example.org"}),"limited");
+ owner=crypto.randomUUID();
+ let start=claims.length;
+ assert.equal(await check("owner-first"),"allowed");
+ const personal=claims.at(-1);
+ const expectedKey="images:owner:"+crypto.createHmac("sha256","fixture-only").update(owner).digest("hex").slice(0,40);
+ assert.deepEqual(claims.slice(start),[{p_key:expectedKey,p_max:1000,p_window_seconds:86400}]);
+ assert.equal(counts.get("images:global"),400);
+ // New devices/IPs do not renew the owner account's atomic allowance.
+ counts.set(personal.p_key,999);
+ assert.equal(await check("owner-second"),"allowed");
+ assert.equal(claims.at(-1).p_key,personal.p_key);
+ start=claims.length;
+ assert.equal(await check("owner-third"),"limited");
+ assert.equal(claims.length-start,1);
+ assert.equal(claims.at(-1).p_key,personal.p_key);
+ // Do not loosen independent paid reservations, even for the owner.
+ counts.set("hh60-verification:global",120);
  assert.equal(await quota.claimIntelligenceUnit("verification"),false);
+ assert.equal(claims.at(-1).p_max,120);
+ counts.set("shop:v:"+crypto.createHmac("sha256","fixture-only").update("owner-third").digest("hex").slice(0,40),8);
+ assert.equal(await check("owner-third","shop"),"limited");
+ serviceReady=false;
+ assert.equal(await check("owner-fourth"),"unavailable");
+ assert.equal(await quota.claimIntelligenceUnit("verification"),false);
+ serviceReady=true;owner=null;
+ counts.set("images:global",399);
+ assert.equal(await check(),"allowed");
+ assert.equal(counts.get("images:global"),400);
+ assert.equal(await check(),"limited");
 });
 test("holdouts, confirmed timing and accuracy are separated by active policy",()=>{
  const held=opts=>row("a",5,{held_out:true,latency_ms:250,...opts});

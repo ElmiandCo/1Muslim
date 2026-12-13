@@ -31,6 +31,18 @@ export async function claimSearchQuota(req:NextRequest,kind:SearchQuotaKind):Pro
   const supabaseUrl=process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/,"");
   const serviceKey=process.env.SUPABASE_SERVICE_ROLE_KEY;
   if(!supabaseUrl||!serviceKey)return "unavailable";
+  // The existing server-verified, confirmed and DB-bound visual owner has
+  // an independent owner-approved image budget. Do not spend the public
+  // pool, trust a client flag/email, or fall back to public quota on denial.
+  if(kind==="images"){
+    const {visualOwner}=await import("./hudhud-visual-owner");
+    const owner=await visualOwner();
+    if(owner){
+      const ownerKey=createHmac("sha256",serviceKey).update(owner).digest("hex").slice(0,40);
+      const allowed=await claim(supabaseUrl,serviceKey,"images:owner:"+ownerKey,1000,86400);
+      return allowed===null?"unavailable":allowed?"allowed":"limited";
+    }
+  }
   const ip=req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim()
     ||req.headers.get("x-real-ip")||req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
     ||"unknown";
@@ -39,9 +51,10 @@ export async function claimSearchQuota(req:NextRequest,kind:SearchQuotaKind):Pro
   const visitor=await claim(supabaseUrl,serviceKey,kind+":v:"+hashed,policy.perVisitor,policy.windowSeconds);
   if(visitor===null)return "unavailable";
   if(!visitor){
-    // A verified owner can exceed only the per-visitor Home allowance.
-    // Shared budgets, provider reservations and outage handling stay intact.
-    if(kind==="shop")return "limited";
+    // Images already checked the separate owner budget above. Keep the
+    // existing per-visitor exception for other eligible non-shop requests.
+    // Shared paid provider reservations and outage handling stay intact.
+    if(kind==="shop"||kind==="images")return "limited";
     const {visualOwner}=await import("./hudhud-visual-owner");
     if(!await visualOwner())return "limited";
   }
