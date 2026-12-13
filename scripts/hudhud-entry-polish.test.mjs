@@ -61,3 +61,30 @@ test("Qibla focus collapses and unlocks the other destinations, with independent
  assert.ok(gate.includes("key={commercialRevision}"));
  assert.ok(player.includes('/videos/1muslim-commercial.mp4'));
 });
+
+
+test("one welcome orb, no completed-answer overlays, and normal transport remains available",()=>{
+ const gate=read("app/search/HomeIntroBoundary.tsx"),css=read("app/search/hudhud-entry-commercial.css");
+ const stack=read("app/search/SearchHudHudCardStack.tsx");
+ assert.equal((gate.match(/<HudHudNanoOrb\b/g)||[]).length,1);
+ assert.ok(!gate.includes("hhEntryIntroOrb"));
+ assert.ok(gate.includes("data-single-orb={introActive&&!adLeaving}"));
+ assert.ok(gate.includes("{(!introActive||adLeaving)&&<figure"));
+ assert.ok(gate.includes("speaking={introSpeaking} soundLevel={introEnergy}"));
+ assert.ok(gate.includes("detail.fraction>=.5||detail.finished"));
+ assert.ok(gate.includes("onEnded={commercialEnded}"));
+ assert.ok(gate.includes("onClick={activateDirection}"));
+ assert.ok(css.includes("grid-template-rows:minmax(0,0fr) minmax(0,1fr)"));
+ assert.ok(css.includes("grid-row:2;grid-column:1"));
+ assert.ok(!css.includes("hhEntryIntroOrb"));
+ assert.ok(!stack.includes('className="hhRecap"'));
+ assert.ok(!stack.includes("Tap to ask another question"));
+ assert.ok(stack.includes("!hasReply&&!completed&&idleDeck&&!welcomeActive"));
+ assert.ok(stack.includes('className="hhMicGuide"'));
+ assert.ok(stack.includes("No matching picture yet"));
+ assert.ok(stack.includes("<HudHudDualMedia"));
+ assert.ok(stack.includes("<HudHudPaneControls"));
+ assert.ok(stack.includes('className="shcNarrationControl"'));
+ assert.ok(!read("app/search/hudhud-adaptive.css").includes(".hhRecap"));
+ assert.ok(!read("app/search/hudhud-pane-exchange.ts").includes(".hhRecap"));
+});
