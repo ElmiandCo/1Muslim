@@ -3,6 +3,7 @@ import Link from "next/link";
 import {useEffect,useState} from "react";
 import {createClient} from "../../utils/supabase/client";
 import ProfileNextPrayer from "../components/ProfileNextPrayer";
+import HudHudProfileWorld from "./HudHudProfileWorld";
 import {profileSettingsTiles,type ProfileSettingsPanel} from "../components/profile-settings-tiles";
 import "./hudhud-profile-slide.css";
 
@@ -72,17 +73,27 @@ export default function HudHudProfileSlide({
       <div><strong>{number(counts.videos)}</strong><small>Videos</small></div>
       <div><strong>{number(counts.articles)}</strong><small>Articles</small></div>
      </div>
+    <div className="hhProfileActions">
+     <button type="button" onClick={()=>openSettings("profile")}>✎ Edit full profile</button>
+     <Link href="/create">＋ Create post</Link>
+    </div>
     </div>
    </div>
   </article>
-  <section className="hhProfilePane hhProfileSettings" aria-label="Profile settings">
-   <div className="hhProfileSettingsHead"><h2>Profile settings</h2><Link href="/profile">Full profile ↗</Link></div>
-   <div className="hhProfileSettingsGrid">
+  <section className="hhProfilePane hhProfileSettings" aria-label="Your World, My Posts and profile settings">
+   <div className="hhProfileWorldScroll">
+    <HudHudProfileWorld key={memberId} memberId={memberId} onOpenAnalytics={()=>openSettings("analytics")}/>
+    <details className="hhProfileSettingsDisclosure">
+     <summary>Profile settings <span aria-hidden="true">›</span></summary>
+     <div className="hhProfileSettingsHead"><h2>Profile settings</h2><Link href="/profile">Full profile ↗</Link></div>
+     <div className="hhProfileSettingsGrid">
     {profileSettingsTiles.map(item=><button type="button" key={item.id} className="hhProfileSetting" onClick={()=>openSettings(item.id)}>
      <span className="hhProfileSettingIcon" aria-hidden="true">{item.icon}</span>
      <span className="hhProfileSettingText"><strong>{item.title}</strong><small>{item.subtitle}</small></span>
      <span className="hhProfileChevron" aria-hidden="true">›</span>
     </button>)}
+     </div>
+    </details>
    </div>
   </section>
  </section>;
