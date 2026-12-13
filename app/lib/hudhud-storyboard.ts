@@ -1,5 +1,6 @@
 import type {HudHudLine,HudHudImage,HudHudMatch} from "../hudhud/HudHudFocusStage";
 import {hudHudProphetVisual} from "./hudhud-prophet-visual.ts";
+import {hudHudSalahPassages,type HudHudSalahVisual} from "./hudhud-salah-guide.ts";
 import {hudHudFamilyPhotoMetadataAllowed,hudHudConversationNeedsNoWebPhotos} from "./hudhud-family-visual-safety.ts";
 import {hudHudSlideWindow,selectHudHudNarrationBeats} from "./hudhud-slide-timeline.ts";
 import {hudHudNaturalMediaIntro} from "./hudhud-natural-voice-guidance.ts";
@@ -23,7 +24,7 @@ export type HudHudStoryScene=
  | {kind:"passage";fullText:string;range:{start:number;end:number};narration:string;
     /** Presentation act is metadata, not an extra photo slide or new speech. */
     act?:HudHudCinematicAct;actIndex?:number;actLength?:number;
-    actPhotoCap?:3|20;actVideoCap?:0|3};
+    actPhotoCap?:3|20;actVideoCap?:0|3;prayerStep?:HudHudSalahVisual};
 
 const https=(value:unknown):value is string=>{
  if(typeof value!=="string"||value.length>2048)return false;
@@ -171,6 +172,7 @@ export function planHudHudSpokenPassages(fullText:string):HudHudSelectedPassage[
 }
 export function buildHudHudStoryboard(line:HudHudLine):HudHudStoryScene[]{
  if(line.role!=="assistant")return [];
+ if(line.salahGuide)return hudHudSalahPassages();
  // Own-profile preview is privileged first-party data fetched by auth-bound
  // client code; never mix it with a generic provider image/gallery.
  if(line.profileAvatar){

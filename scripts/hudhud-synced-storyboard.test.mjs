@@ -3,6 +3,10 @@ import {readFileSync} from "node:fs";
 import test from "node:test";
 import {buildHudHudStoryboard,hudHudImageClarifyingQuestion,shortStoryAnswer,storyExcerpt,storySceneHoldMs,approximateStoryWordChar,requestedIllustratedVerseKey}
  from "../app/lib/hudhud-storyboard.ts";
+import {homeReply} from "../app/lib/hudhud-home-reply.ts";
+import {hudHudSalahGuideIntent,hudHudSalahPassages,SALAH_ILLUSTRATIONS} from "../app/lib/hudhud-salah-guide.ts";
+import {SALAH_STEPS} from "../app/components/PrayerEducationData.ts";
+import {hudHudContinuousStory} from "../app/lib/hudhud-story-handoff.ts";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const image={title:"A playful brown dog",imageUrl:"https://commons.wikimedia.org/dog.jpg",thumbnailUrl:"https://commons.wikimedia.org/dog-small.jpg",pageUrl:"https://commons.wikimedia.org/wiki/Dog",source:"Wikimedia Commons"};
 const verse={key:"2:255",arabic:"اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ",english:"Allah - there is no deity except Him, the Ever-Living, the Sustainer of existence.",translation:"Sahih International"};
@@ -163,4 +167,29 @@ test("explicit illustrated Qur'an references can join a provider image without i
  assert.match(page,/data\.key!==illustratedKey/);
  assert.match(page,/verifiedIllustrationVerse/);
  assert.match(page,/assistantLine\.verses=\[verifiedIllustrationVerse\]/);
+});
+
+test("general prayer guides reuse the existing local curriculum, pose illustrations and per-step audio",()=>{
+ for(const q of ["how to pray","How do I pray in Islam?","HudHud, show me how to pray step by step","teach me how to perform Salah","salah tutorial","how to pray for beginners"])assert.equal(hudHudSalahGuideIntent(q),true,q);
+ for(const q of ["how to pray for my family","how to pray Fajr","how to pray in Christianity","how to pray sitting down","how to make wudu","why do Muslims pray","which way to pray","how to pray according to Hanafi school"])assert.equal(hudHudSalahGuideIntent(q),false,q);
+ const line=homeReply("how to pray",{role:"assistant",content:"Unreviewed generic reply",images:[image]});
+ assert.equal(line.salahGuide,true);
+ assert.equal(line.images,undefined);
+ const scenes=buildHudHudStoryboard(line);
+ assert.equal(scenes.length,SALAH_STEPS.length);
+ assert.deepEqual(scenes.map(s=>s.prayerStep.id),SALAH_STEPS.map(s=>s.id));
+ assert.deepEqual(scenes.map(s=>s.prayerStep.pose),["takbir","qiyam","qiyam","ruku","qiyam","sujud","tashahhud","sujud","tashahhud","tashahhud","taslim"]);
+ assert.equal(scenes[4].prayerStep.representative,true);
+ assert.equal(scenes[6].prayerStep.representative,true);
+ for(const scene of scenes){assert.equal(scene.fullText.slice(scene.range.start,scene.range.end),scene.narration);assert.ok(scene.prayerStep.source);assert.ok(scene.narration.includes(SALAH_STEPS[scene.prayerStep.index-1].instructions));}
+ assert.equal(hudHudContinuousStory(scenes),null);
+ for(const {src} of Object.values(SALAH_ILLUSTRATIONS)){const buf=readFileSync(new URL("../public"+src,import.meta.url));assert.deepEqual([...buf.subarray(0,8)],[137,80,78,71,13,10,26,10],src);}
+ const stack=read("app/search/SearchHudHudCardStack.tsx"),stage=read("app/search/HudHudSalahStage.tsx"),visual=read("app/components/PrayerVisuals.tsx");
+ assert.ok(stack.includes("prayerStep&&!resetFading?<HudHudSalahStage step={prayerStep}/>"));
+ assert.ok(stack.includes("const singleHero=salahGuide||"));
+ assert.ok(stack.includes("const noWebPhotos=salahRequest||salahGuide||"));
+ assert.ok(visual.includes("salahPoseForStep(stage,stepId)"));
+ assert.ok(stage.includes("data-active={pose===step.pose&&!failed[pose]}"));
+ assert.ok(stage.includes("fetchPriority={pose===step.pose"));
+ assert.ok(read("app/search/hudhud-salah-stage.css").includes("object-fit:contain!important"));
 });
