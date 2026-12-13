@@ -45,22 +45,37 @@ export function advanceEmptyMediaFlight(previous,position,target,elapsedMs,reduc
  return {from:leg.from,target:leg.target,ms,position:{x:leg.from.x+(target.x-leg.from.x)*ease,y:leg.from.y+(target.y-leg.from.y)*ease}};
 }
 
-/** Publish only a settled stage's center request. Each effect gets a new
- * opaque scope; no transcript, query, URL or account information enters
- * the DOM. Old effect cleanup cannot erase a newer scene's request. */
+/** A committed turn/scene's opaque identity survives center -> verified-current.
+ * Each publication has its own cleanup lease. No query or URL enters the DOM. */
 let emptyMediaSignalSequence=0;
-export function publishEmptyMediaStageSignal(root,pane,mode){
- if(!root||!pane||mode!=="center"||pane.inert||!root.contains(pane))return ()=>{};
- const token="hh-empty-"+(++emptyMediaSignalSequence).toString(36);
+const emptyMediaScopes=new WeakMap(),rootPublications=new WeakMap(),panePublications=new WeakMap();
+export function emptyMediaStageMatches(root,pane,scope,mode){
+ return Boolean(scope&&root&&pane&&root.isConnected!==false&&pane.isConnected!==false&&
+  !pane.inert&&root.contains(pane)&&root.dataset.hudhudMediaScope===scope&&
+  pane.dataset.hudhudEmptyMediaScope===scope&&pane.dataset.hudhudEmptyMedia===mode);
+}
+export function publishEmptyMediaStageSignal(root,pane,mode,scopeKey){
+ if(!root||!pane||(mode!=="center"&&mode!=="current")||
+  (mode==="current"&&!scopeKey)||root.isConnected===false||pane.isConnected===false||
+  pane.inert||!root.contains(pane))return ()=>{};
+ const identity=scopeKey??{};
+ let token=emptyMediaScopes.get(identity);
+ if(!token){token="hh-empty-"+(++emptyMediaSignalSequence).toString(36);emptyMediaScopes.set(identity,token)}
+ const publication={};
+ rootPublications.set(root,publication);panePublications.set(pane,publication);
  root.dataset.hudhudMediaScope=token;
  pane.dataset.hudhudEmptyMediaScope=token;
- pane.dataset.hudhudEmptyMedia="center";
+ pane.dataset.hudhudEmptyMedia=mode;
  return ()=>{
-  if(pane.dataset.hudhudEmptyMediaScope===token){
+  if(panePublications.get(pane)===publication){
+   panePublications.delete(pane);
    delete pane.dataset.hudhudEmptyMediaScope;
    delete pane.dataset.hudhudEmptyMedia;
   }
-  if(root.dataset.hudhudMediaScope===token)delete root.dataset.hudhudMediaScope;
+  if(rootPublications.get(root)===publication){
+   rootPublications.delete(root);
+   delete root.dataset.hudhudMediaScope;
+  }
  };
 }
 /** The initial shared single-photo lane owns exact decoded and painted

@@ -10,7 +10,8 @@ export type EmptyMediaFlightPoint={x:number;y:number};
 export type EmptyMediaFlightLeg={from:EmptyMediaFlightPoint;target:EmptyMediaFlightPoint;ms:number;position:EmptyMediaFlightPoint};
 export function advanceEmptyMediaFlight(previous:EmptyMediaFlightLeg|null,position:EmptyMediaFlightPoint,target:EmptyMediaFlightPoint|null,elapsedMs:number,reducedMotion?:boolean):EmptyMediaFlightLeg|null;
 
-export function publishEmptyMediaStageSignal(root:HTMLElement|null,pane:HTMLElement|null,mode:EmptyMediaMode):()=>void;
+export function emptyMediaStageMatches(root:HTMLElement|null,pane:HTMLElement|null,scope:string|null|undefined,mode:"center"|"current"):boolean;
+export function publishEmptyMediaStageSignal(root:HTMLElement|null,pane:HTMLElement|null,mode:EmptyMediaMode,scopeKey?:object):()=>void;
 export function singleHeroEmptyMode(input:{eligible:boolean;verifiedDecoded:boolean;existingVisual:boolean}):EmptyMediaMode;
 
 export type HomePhotoAttempt<T>={line:T;frameKey:string;src:string};

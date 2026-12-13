@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {homePhotoAttemptMatches} from "../app/lib/hudhud-empty-media-policy.mjs";
+import "./hudhud-empty-media-policy.test.mjs";
 import {stripTypeScriptTypes} from "node:module";
 import {hudHudNamedBirdCaption} from "../app/lib/hudhud-public-scene-topics.ts";
 import {

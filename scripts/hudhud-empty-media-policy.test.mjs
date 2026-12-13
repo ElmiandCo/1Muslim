@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {resolveEmptyMedia,emptyMediaCenter,advanceEmptyMediaFlight,publishEmptyMediaStageSignal,singleHeroEmptyMode,homePhotoAttemptMatches,emptyMediaExitTarget} from "../app/lib/hudhud-empty-media-policy.mjs";
+import {resolveEmptyMedia,emptyMediaCenter,advanceEmptyMediaFlight,publishEmptyMediaStageSignal,singleHeroEmptyMode,homePhotoAttemptMatches,emptyMediaExitTarget,emptyMediaStageMatches} from "../app/lib/hudhud-empty-media-policy.mjs";
 import {readFileSync} from "node:fs";
 const s={"turn":"t2","subject":"cats","scene":"s2"},old={"turn":"t1","subject":"cats","scene":"s1"},dogs={"turn":"t1","subject":"dogs","scene":"s1"},ready={"scope":{"turn":"t2","subject":"cats","scene":"s2"},"verified":true,"decoded":true,"readyToPaint":true},held={"scope":{"turn":"t1","subject":"cats","scene":"s1"},"verified":true,"decoded":true,"painted":true,"validatedFor":{"turn":"t2","subject":"cats","scene":"s2"}},base={"scope":{"turn":"t2","subject":"cats","scene":"s2"},"eligible":true},media={"left":0,"right":390,"top":0,"bottom":320},visible={"left":0,"right":390,"top":0,"bottom":700},geo={"mode":"center","media":{"left":0,"right":390,"top":0,"bottom":320},"visible":{"left":0,"right":390,"top":0,"bottom":700},"radius":34,"placementAllowed":true};
 test("inactive specialized view",()=>assert.equal((()=>resolveEmptyMedia({...base,eligible:false})==="inactive")(),true));
@@ -63,7 +63,7 @@ test("settled small drift tracks target without restarting the approach",()=>{
 });
 test("mounted binding consumes only matching scoped pane and honors placement",()=>{
  const source=readFileSync(new URL("../app/components/hudhud-flight-binding.ts",import.meta.url),"utf8");
- assert.match(source,/node\.dataset\.hudhudEmptyMediaScope===scope/);
+ assert.match(source,/emptyMediaStageMatches\(root,node,scope,"center"\)/);
  assert.match(source,/matches\.length===1/);
  assert.match(source,/!flight\.anchor&&!flight\.held&&!flight\.coast/);
  assert.match(source,/flight\.p=centerLeg\.position/);
@@ -102,7 +102,8 @@ test("specialized, detached, ready or inert stage does not request center",()=>{
 test("actual shared stage uses exact decoded evidence and mounted stage refs",()=>{
  const source=readFileSync(new URL("../app/search/SearchHudHudCardStack.tsx",import.meta.url),"utf8");
  assert.match(source,/settledHomePhoto\?\.line===line&&\s*settledHomePhoto\.frameKey===frameKey&&settledHomePhoto\.src===imageUrl/);
- assert.match(source,/publishEmptyMediaStageSignal\(panes\.root\.current,drag\.stageRef\.current,emptyHeroMode\)/);
+ assert.match(source,/const emptyHeroScope=useMemo\(\(\)=>\(\{\}\),\[line,frameKey\]\)/);
+ assert.match(source,/publishEmptyMediaStageSignal\(panes\.root\.current,drag\.stageRef\.current,emptyHeroMode,emptyHeroScope\)/);
  assert.match(source,/existingVisual:emptyHeroDecoded\|\|Boolean\(previousPresentedUrl\)/);
  assert.match(source,/!layeredMedia&&!suspended&&!shopping/);
 });
@@ -173,9 +174,37 @@ test("explicit movement commands supersede automatic empty-media flight and stal
  const apply=source.slice(source.indexOf(" const applyMovement="),source.indexOf(" const sample="));
  assert.match(source,/requestHudHudFlightMovement/);
  assert.match(apply,/if\(flight\.held\)\{pendingMovement\.set\(root,mode\);return\}/);
- assert.match(apply,/if\(mode!=="roam"\)\{centerLeg=null;centeredPane=null;exit=null;delete root\.dataset\.hudhudEmptyMediaFlight;\}/);
+ assert.match(apply,/if\(mode!=="roam"\)\{centerLeg=null;centeredPane=null;centeredScope=null;exit=null;delete root\.dataset\.hudhudEmptyMediaFlight;\}/);
  assert.match(apply,/avatar\.returnToFlight\(\);flight\.setMovement\(mode,space\)/);
  assert.match(source,/\(!movement\|\|movement==="roam"\)&&\(!flight\.movement\|\|flight\.movement==="roam"\)/);
  assert.match(source,/if\(kind==="place"\|\|kind==="throw"\)delete root\.dataset\.orbMovement/);
  assert.match(source,/if\(flight\.movement&&!pendingMovement\.has\(root\)\)pendingMovement\.set\(root,flight\.movement\)/);
+});
+
+test("verified-current departure is authorized only by the same opaque answer and scene",()=>{
+ const pane={dataset:{},isConnected:true},root={dataset:{},isConnected:true,contains:node=>node===pane};
+ const first={},next={};
+ const stop=publishEmptyMediaStageSignal(root,pane,"center",first),scope=root.dataset.hudhudMediaScope;
+ assert.ok(emptyMediaStageMatches(root,pane,scope,"center"));
+ assert.equal(emptyMediaStageMatches(root,pane,scope,"current"),false);
+ const ready=publishEmptyMediaStageSignal(root,pane,"current",first);
+ assert.equal(root.dataset.hudhudMediaScope,scope);
+ stop();
+ assert.ok(emptyMediaStageMatches(root,pane,scope,"current"),"obsolete cleanup cannot erase same-scope readiness");
+ const newer=publishEmptyMediaStageSignal(root,pane,"current",next);
+ assert.notEqual(root.dataset.hudhudMediaScope,scope);
+ assert.equal(emptyMediaStageMatches(root,pane,scope,"current"),false,"new answer's ready image cannot inherit old departure");
+ ready();
+ const current=root.dataset.hudhudMediaScope;
+ assert.ok(emptyMediaStageMatches(root,pane,current,"current"));
+ pane.inert=true;assert.equal(emptyMediaStageMatches(root,pane,current,"current"),false);
+ pane.inert=false;pane.isConnected=false;assert.equal(emptyMediaStageMatches(root,pane,current,"current"),false);
+ newer();assert.deepEqual(root.dataset,{});assert.deepEqual(pane.dataset,{});
+});
+test("mounted departure is revoked on new scope, changed source, or stale pane",()=>{
+ const source=readFileSync(new URL("../app/components/hudhud-flight-binding.ts",import.meta.url),"utf8");
+ assert.match(source,/centeredScope!==scope\|\|centeredPane!==pane/);
+ assert.match(source,/emptyMediaStageMatches\(root,centeredPane,centeredScope,"current"\)/);
+ assert.match(source,/scope:centeredScope,src:image\.currentSrc\|\|image\.src/);
+ assert.match(source,/!emptyMediaStageMatches\(root,exit\.pane,exit\.scope,"current"\)\|\|\(exit\.image\.currentSrc\|\|exit\.image\.src\)!==exit\.src/);
 });

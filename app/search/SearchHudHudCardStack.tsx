@@ -2112,9 +2112,11 @@ export default function SearchHudHudCardStack({
  // existing stage. The orb must not steal that image while a successor loads.
  const emptyHeroMode=singleHeroEmptyMode({eligible:emptyHeroEligible,
   verifiedDecoded:emptyHeroVerified,existingVisual:emptyHeroDecoded||Boolean(previousPresentedUrl)});
+ // Opaque identity shared by this exact answer/scene's empty and decoded states.
+ const emptyHeroScope=useMemo(()=>({}),[line,frameKey]);
  useLayoutEffect(()=>{
-  return publishEmptyMediaStageSignal(panes.root.current,drag.stageRef.current,emptyHeroMode);
- },[line,frameKey,emptyHeroMode,panes.root,drag.stageRef]);
+  return publishEmptyMediaStageSignal(panes.root.current,drag.stageRef.current,emptyHeroMode,emptyHeroScope);
+ },[emptyHeroScope,emptyHeroMode,panes.root,drag.stageRef]);
  return <div data-nasa={nasa.open?"true":undefined} data-pinned={pair?"true":undefined} data-idle-deck={idleDeck?"true":undefined} data-cinema={cinema.open?(cinema.closing?"closing":"open"):undefined} data-orb-mode={techOrbVisible&&!cinema.open&&!nasa.open?orb.mode:"free"} ref={panes.root} className={dual?"hhPanes":"hhPassThrough"}
    data-flight-session={readerSession} data-mic-live={listening?"true":"false"}
    data-ambient-phase={ambientPhase}

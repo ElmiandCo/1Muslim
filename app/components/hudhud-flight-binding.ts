@@ -1,6 +1,6 @@
 import {avatarDock} from "./hudhud-avatar-dock";
 import {HudHudFlight,type Box,type Point,type Space} from "../lib/hudhud-flight";
-import {emptyMediaCenter,advanceEmptyMediaFlight,emptyMediaExitTarget,type EmptyMediaFlightLeg} from "../lib/hudhud-empty-media-policy.mjs";
+import {emptyMediaCenter,advanceEmptyMediaFlight,emptyMediaExitTarget,emptyMediaStageMatches,type EmptyMediaFlightLeg} from "../lib/hudhud-empty-media-policy.mjs";
 
 import type {HudHudMovement} from "../lib/hudhud-orb-movement";
 
@@ -41,7 +41,8 @@ export function bindHudHudFlight(layer:HTMLElement){
  let dirty=true,nextRead=0,pointer:number|null=null;
  let centerLeg:EmptyMediaFlightLeg|null=null;
  let centeredPane:HTMLElement|null=null;
- let exit: {pane:HTMLElement;image:HTMLImageElement;leg:EmptyMediaFlightLeg|null}|null=null;
+ let centeredScope:string|null=null;
+ let exit: {pane:HTMLElement;image:HTMLImageElement;scope:string;src:string;leg:EmptyMediaFlightLeg|null}|null=null;
  let fallbackBlocked:Box[]=[];
  let fallbackVisible:Box={left:0,right:0,top:0,bottom:0};
  // The stage must publish the resolved current scoped mode on exactly one
@@ -50,8 +51,7 @@ export function bindHudHudFlight(layer:HTMLElement){
  function emptyPane(){
   const scope=root.dataset.hudhudMediaScope;
   if(!scope)return null;
-  const matches=[upper,lower].filter(node=>node.dataset.hudhudEmptyMedia==="center"&&
-   node.dataset.hudhudEmptyMediaScope===scope&&!node.inert);
+  const matches=[upper,lower].filter(node=>emptyMediaStageMatches(root,node,scope,"center"));
   return matches.length===1?matches[0]:null;
  }
  const mark=()=>{dirty=true};
@@ -116,7 +116,7 @@ export function bindHudHudFlight(layer:HTMLElement){
  const flight=new HudHudFlight(space,placement());
  const applyMovement=(mode:HudHudMovement)=>{
   if(flight.held){pendingMovement.set(root,mode);return}
-  if(mode!=="roam"){centerLeg=null;centeredPane=null;exit=null;delete root.dataset.hudhudEmptyMediaFlight;}
+  if(mode!=="roam"){centerLeg=null;centeredPane=null;centeredScope=null;exit=null;delete root.dataset.hudhudEmptyMediaFlight;}
   pendingMovement.delete(root);avatar.returnToFlight();flight.setMovement(mode,space);dirty=true;
   try{if(flight.anchor===null)sessionStorage.removeItem(key);else sessionStorage.setItem(key,JSON.stringify(flight.anchor))}catch{}
   root.dataset.orbMovement=mode;
@@ -192,8 +192,10 @@ export function bindHudHudFlight(layer:HTMLElement){
    const center=pane&&canAutoFlight?emptyMediaCenter({mode:"center",media:pane===upper?space.upper:space.lower,
     visible:fallbackVisible,radius:Math.max(40,flight.radius+3),elapsedMs:now,
     reducedMotion:space.reduce,placementAllowed:true,blocked:fallbackBlocked}):null;
-   if(center){
-    exit=null;centeredPane=pane;
+   if(center&&pane){
+    const scope=root.dataset.hudhudMediaScope??null;
+    if(centeredScope!==scope||centeredPane!==pane)centerLeg=null;
+    exit=null;centeredPane=pane;centeredScope=scope;
     // Keep the physics position and its accessible hit target together;
     // zero-duration normal step preserves resize bookkeeping without roaming.
     flight.step(0,space,root.dataset.orbMode);
@@ -203,17 +205,19 @@ export function bindHudHudFlight(layer:HTMLElement){
      root.dataset.hudhudEmptyMediaFlight=centerLeg.ms===700?"centered":"approaching";
     }
    }else{
-    // The stage alone settles the exact mounted decode. A cleared fallback
-    // signal is not media readiness: only the current ready DOM image in
-    // the former pane may trigger this optional departure. No reveal delay.
-    if(centerLeg&&!pane&&canAutoFlight&&centeredPane){
+    // A cleared center request can also mean a subject change or another
+    // view. Only a verified-current marker for the same turn and scene,
+    // plus real mounted pixels, can authorize departure. No reveal delay.
+    if(centerLeg&&!pane&&canAutoFlight&&centeredPane&&centeredScope&&
+       emptyMediaStageMatches(root,centeredPane,centeredScope,"current")){
      const image=centeredPane.querySelector<HTMLImageElement>('img.shcPresentCurrent[data-ready="true"]');
-     if(image?.isConnected&&image.complete&&image.naturalWidth>0&&image.naturalHeight>0)
-      exit={pane:centeredPane,image,leg:null};
+     if(image?.isConnected&&image.complete&&image.naturalWidth>0&&image.naturalHeight>0&&(image.currentSrc||image.src))
+      exit={pane:centeredPane,image,scope:centeredScope,src:image.currentSrc||image.src,leg:null};
     }
     if(centerLeg){centerLeg=null;flight.invalidate()}
-    centeredPane=null;
+    centeredPane=null;centeredScope=null;
     if(exit&&(!canAutoFlight||pane||!exit.image.isConnected||!exit.pane.contains(exit.image)||
+       !emptyMediaStageMatches(root,exit.pane,exit.scope,"current")||(exit.image.currentSrc||exit.image.src)!==exit.src||
        exit.image.dataset.ready!=="true"||!exit.image.complete||exit.image.naturalWidth<=0||exit.image.naturalHeight<=0))exit=null;
     const target=exit?emptyMediaExitTarget({position:flight.p,media:exit.pane===upper?space.upper:space.lower,
       other:exit.pane===upper?space.lower:space.upper,visible:fallbackVisible,
