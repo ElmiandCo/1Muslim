@@ -2,7 +2,7 @@ import type Stripe from "stripe";
 import {NextResponse} from "next/server";
 import {adminDb,authenticatedUser,stripe,origin} from "../../../../lib/stripe-unlocked";
 import {readSponsorPool,sponsorPoolEnabled} from "../../../../lib/server/sponsor-pool";
-import {buildMembershipCheckoutItems,resolveMembershipCatalog,
+import {buildMembershipCheckoutItems,resolveMembershipCatalog,firstMonthCoupon,firstMonthEligible,
  fulfillPaidMembershipSession,isRecurring,membershipAmount,membershipConfig,validateMembershipPlan} from "../../../../lib/server/membership-payment";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -30,7 +30,8 @@ export async function GET(){
  const config=membershipConfig();
  if(!config.enabled){logUnavailableCheckoutConfiguration();return NextResponse.json({enabled:false,reason:config.reason},{headers:noStore});}
  try{
-  await resolveMembershipCatalog(stripe());
+  const s=stripe();const catalog=await resolveMembershipCatalog(s);
+  await firstMonthCoupon(s,catalog.unlocked);
   return NextResponse.json({enabled:true,reason:null},{headers:noStore});
  }catch{
   return NextResponse.json({enabled:false,reason:"Secure checkout is awaiting catalog verification."},{headers:noStore});
@@ -72,12 +73,14 @@ export async function POST(req:Request){
   if(plan==="security"&&(access?.security_access||active))
    return NextResponse.json({error:"Security Access is already yours for life. You can sponsor another member without paying for yourself again.",alreadyMember:true},{status:409,headers:noStore});
 
-  const expected=membershipAmount(plan,sponsorCount);
+  const welcome=plan==="unlocked"&&await firstMonthEligible(user.id);
+  const expected=membershipAmount(plan,sponsorCount,welcome);
   const s=stripe();
   // Validate all three active Stripe catalog entries before opening or reusing any payment.
   const catalog=await resolveMembershipCatalog(s);
   const items=buildMembershipCheckoutItems(plan,sponsorCount,catalog);
   const catalogPriceId=items[0].price!;
+  const couponId=welcome?await firstMonthCoupon(s,catalog.unlocked):null;
   // Reuse the member's still-open session. Without this, two browser tabs
   // can create multiple payable links before the first Stripe webhook lands.
   const {data:pending,error:pendingError}=await db.from("membership_orders")
@@ -101,7 +104,7 @@ export async function POST(req:Request){
     if(order.plan===plan&&order.sponsor_count===sponsorCount&&
       order.amount_expected_cents===expected&&prior.amount_total===expected&&prior.currency==="usd"&&
       prior.mode===(isRecurring(plan)?"subscription":"payment")&&
-      prior.metadata?.membership_catalog==="v1"&&prior.metadata?.catalog_price_id===catalogPriceId)
+      prior.metadata?.membership_catalog==="v1"&&prior.metadata?.catalog_price_id===catalogPriceId&&prior.metadata?.welcome_offer===(welcome?"yes":"no"))
      return NextResponse.json({url:prior.url,amountCents:expected,currency:"usd",mode:prior.mode,reused:true},{headers:noStore});
     // Only one payable offer at a time for this member. If they choose a new
     // plan or sponsorship count, expire the older unpaid Stripe session.
@@ -121,11 +124,12 @@ export async function POST(req:Request){
    },{idempotencyKey:"1muslim-membership-customer-"+user.id});
    customer=created.id;
   }
-  const metadata={membership_checkout:"v1",membership_catalog:"v1",catalog_price_id:catalogPriceId,plan,user_id:user.id,sponsor_count:String(sponsorCount),expected_cents:String(expected)};
+  const metadata={membership_checkout:"v1",membership_catalog:"v1",catalog_price_id:catalogPriceId,welcome_offer:welcome?"yes":"no",plan,user_id:user.id,sponsor_count:String(sponsorCount),expected_cents:String(expected)};
   const recurring=isRecurring(plan);
   const checkoutParams:Stripe.Checkout.SessionCreateParams={
    mode:recurring?"subscription":"payment",customer,client_reference_id:user.id,
    line_items:items,metadata,allow_promotion_codes:false,
+   ...(couponId?{discounts:[{coupon:couponId}]}:{}),
    payment_method_types:["card"],billing_address_collection:"auto",
    ...(plan==="sponsor"?{custom_text:{submit:{message:"Each $1 funds lifetime Security Access for another member. This does not purchase a personal subscription."}}}:{}),
    ...(recurring?{subscription_data:{metadata}}:{payment_intent_data:{metadata}}),

@@ -12,12 +12,12 @@
 | Option | Charged today | Recurring afterward | Stripe mode |
 |---|---|---|---|
 | Security Access | $1.00 | Never | payment |
-| HudHud Unlocked | $10.99 | $10.99 per month | subscription |
+| HudHud Unlocked | $5.99 (eligible first month) | $10.99 per month | subscription |
 | HudHud Pro | $100.00 | $100.00 per year | subscription |
 | Sponsor another member | $1.00 each, up to 100 | Never | one-time line item |
 | Sponsor only | $1.00 * number of sponsored places | Never | payment |
 
-New Unlocked checkouts use $10.99 monthly from the first month. Existing subscriptions remain unchanged. The $100 annual plan saves $31.88 against twelve monthly payments. Sponsorship is a separate one-time purchase of $1 per place, never a subsidy toward subscriptions. See [sponsor pool release gates](engineering/sponsor-pool-launch.md).
+New eligible subscribers receive $5 off the first invoice only via the verified Stripe coupon `1muslim_unlocked_first_month_500_v2`, configured in both live and test mode. The recurring catalog price remains $10.99/month. Prior paid monthly or annual membership and legacy subscription history disqualify the offer; lifetime Security Access alone does not. Ineligible members are quoted $10.99 before checkout. The coupon is restricted to the monthly product. No additional payment transactions were made. Existing subscriptions remain unchanged. The $100 annual plan saves $31.88 against twelve standard monthly payments, or $26.88 compared with the first-year signup offer. Sponsorship is a separate one-time purchase of $1 per place, never a subsidy toward subscriptions. See [sponsor pool release gates](engineering/sponsor-pool-launch.md).
 
 ## Canonical Stripe catalog (owner-approved, December 12, 2026)
 New Checkout sessions use existing Stripe Price IDs resolved by these stable lookup keys, never inline price/product creation:

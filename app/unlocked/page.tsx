@@ -14,7 +14,7 @@ export default function UnlockedPage(){
  <p className="unlockedIntro">More to watch. More ways to connect. More tools to grow. One membership for the complete experience.</p>
  <div className="unlockedPlans" role="group" aria-label="1Muslim membership prices">
   <div><strong>Security Access</strong><span>$1 · one time, for life</span></div>
-  <div><strong>Unlocked</strong><span>$10.99/month</span><small>Expanded HudHud presentations · Lifetime access included</small></div>
+  <div><strong>Unlocked</strong><span>$5.99 eligible first month</span><small>Then $10.99/month · Unlimited HudHud with active subscription · Lifetime access included</small></div>
   <div><strong>Pro</strong><span>$100 / year</span><small>Annual premium membership · Save $31.88/year vs monthly</small></div>
  </div>
  <p className="unlockedBilling">Unlocked and Pro include lifetime Security Access. Existing Security Access purchases are never collected again as a separate fee.</p>

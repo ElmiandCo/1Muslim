@@ -48,6 +48,7 @@ const EXTRAS=[1,5,10,25,100] as const;
 const SHADE:Record<Phase,string>={intro:"quiet",warning:"urgent",offer:"offer",reason:"reason",unlocked:"open"};
 const ONE_MUSLIM_LIFETIME_DOLLARS=1;
 const UNLOCKED_MONTHLY_DOLLARS=10.99;
+const UNLOCKED_INTRO_DOLLARS=5.99;
 const PRO_ANNUAL_DOLLARS=100;
 type OptionalPlan="none"|"unlocked"|"pro";
 const price=(dollars:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",minimumFractionDigits:2}).format(dollars);
@@ -223,7 +224,7 @@ export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()
  // The two requested verses appear after declining, not as a payment ultimatum.
  const showRefusalVerses=noThanks>0&&(phase==="reason"||phase==="unlocked");
  const visibleFrame=phase==="intro"?FRAMES[0]:phase==="warning"?FRAMES[frame===0?1:frame]:FRAMES[1];
- const lifetimeTotal=extra+(optionalPlan==="unlocked"?UNLOCKED_MONTHLY_DOLLARS:optionalPlan==="pro"?PRO_ANNUAL_DOLLARS:ONE_MUSLIM_LIFETIME_DOLLARS);
+ const lifetimeTotal=extra+(optionalPlan==="unlocked"?UNLOCKED_INTRO_DOLLARS:optionalPlan==="pro"?PRO_ANNUAL_DOLLARS:ONE_MUSLIM_LIFETIME_DOLLARS);
  const sponsorCount=12;
  const changeSponsors=(delta:number)=>setExtra(current=>Math.max(0,Math.min(100,current+delta)));
  const submitSceneSearch=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();const value=sceneSearch.trim().slice(0,900);if(!value)return;window.speechSynthesis?.cancel();onExitRef.current();window.location.assign("/search?q="+encodeURIComponent(value))};
@@ -345,9 +346,9 @@ export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()
        <p>Lifetime basic access</p>
        <small>Your membership · Optional sponsorship above</small>
       </div>
-      <button type="button" className={"hsRateCard hsHudHudPlan hsRateUnlocked"+(optionalPlan==="unlocked"?" hsHudHudPlanSelected":"")} onClick={()=>setOptionalPlan(v=>v==="unlocked"?"none":"unlocked")} aria-pressed={optionalPlan==="unlocked"} aria-label="Select optional 1Muslim Unlocked for $10.99 per month">
+      <button type="button" className={"hsRateCard hsHudHudPlan hsRateUnlocked"+(optionalPlan==="unlocked"?" hsHudHudPlanSelected":"")} onClick={()=>setOptionalPlan(v=>v==="unlocked"?"none":"unlocked")} aria-pressed={optionalPlan==="unlocked"} aria-label="Select optional 1Muslim Unlocked for $5.99 eligible first month, then $10.99 per month">
        <span className="hsRateHeading"><span className="hsRateGlyph hsHudHudPlanGlyphAI" aria-hidden="true">H</span><strong>1MUSLIM UNLOCKED</strong><span className="hsRateBadge hsRateCheck" aria-hidden="true">{optionalPlan==="unlocked"?"✓":"+"}</span></span>
-       <span className="hsRateAmount"><strong>{price(UNLOCKED_MONTHLY_DOLLARS)}</strong><span>PER<br/>MONTH</span></span>
+       <span className="hsRateAmount"><strong>{price(UNLOCKED_INTRO_DOLLARS)}</strong><span>ELIGIBLE<br/>FIRST MONTH</span></span>
        <span className="hsRateDescription">Extra HudHud requests and submissions</span>
        <small>Renews at $10.99/month; lifetime Security Access included</small>
       </button>
@@ -361,7 +362,7 @@ export default function HudHudAccessPresentation({onExit,onViewPlans}:{onExit:()
      <div className="hsPriceSummary" aria-live="polite">
       <span>{extra?"You + "+extra.toLocaleString("en-US")+" selected places":"Your selected plan"} · estimate</span>
       <strong>{price(lifetimeTotal)}</strong>
-      <small>{optionalPlan==="unlocked"?price(UNLOCKED_MONTHLY_DOLLARS)+"/month, includes your lifetime access":optionalPlan==="pro"?price(PRO_ANNUAL_DOLLARS)+"/year, includes your lifetime access":"Your lifetime access is $1"}. Sponsorship is a separate one-time purchase.</small>
+      <small>{optionalPlan==="unlocked"?price(UNLOCKED_INTRO_DOLLARS)+" eligible first month; then "+price(UNLOCKED_MONTHLY_DOLLARS)+"/month, includes your lifetime access":optionalPlan==="pro"?price(PRO_ANNUAL_DOLLARS)+"/year, includes your lifetime access":"Your lifetime access is $1"}. Sponsorship is a separate one-time purchase.</small>
       <small>No payment is collected on this screen</small>
      </div>
      <div className="hsOfferActions">

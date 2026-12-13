@@ -4,17 +4,21 @@ import {readFileSync} from "node:fs";
 import {MEMBERSHIP_LOOKUP_KEYS,verifyMembershipCatalog} from "../lib/server/membership-catalog.mjs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 
-test("approved server-owned $1/$10.99-month/$100-year and separate sponsorship",()=>{
+test("approved server-owned $1/$5.99-first/$10.99-month/$100-year and separate sponsorship",()=>{
  const payment=read("lib/server/membership-payment.ts");
  const checkout=read("app/api/membership/checkout/route.ts");
  assert.match(payment,/security:\{name:"1Muslim\.Live Security Access",cents:100,interval:null\}/);
  assert.match(payment,/unlocked:\{name:"HudHud Unlocked",cents:1099,interval:"month"\}/);
  assert.match(payment,/pro:\{name:"HudHud Pro",cents:10000,interval:"year"\}/);
- assert.match(payment,/membershipAmount\(plan:MembershipPlan,count:number\)/);
- assert.match(checkout,/const expected=membershipAmount\(plan,sponsorCount\)/);
+ assert.match(payment,/membershipAmount\(plan:MembershipPlan,count:number,welcome=false\)/);
+ assert.match(checkout,/const expected=membershipAmount\(plan,sponsorCount,welcome\)/);
  assert.match(checkout,/session\.amount_total!==expected/);
  assert.match(checkout,/allow_promotion_codes:false/);
- assert.doesNotMatch(payment,/firstMonthCoupon|FIRST_MONTH_DISCOUNT/);
+ assert.match(payment,/FIRST_MONTH_DISCOUNT=500/);
+ assert.match(payment,/coupon\.duration!=="once"/);
+ assert.match(payment,/coupon\.applies_to\.products\[0\]!==productId/);
+ assert.match(checkout,/plan==="unlocked"&&await firstMonthEligible\(user\.id\)/);
+ assert.match(checkout,/discounts:\[\{coupon:couponId\}\]/);
  assert.match(payment,/plan!=="sponsor"&&count!==0/);
  assert.match(payment,/plan==="sponsor"\?count\*100:MEMBERSHIP_PRICES\[plan\].cents/);
  assert.match(checkout,/plan!=="sponsor"&&sponsorCount!==0/);
@@ -190,7 +194,7 @@ test("checkout resolves the real catalog and never creates inline prices or reus
  assert.ok(server.includes('expand:["data.product"]'));
  assert.ok(server.includes('price,quantity:plan==="sponsor"?sponsorCount:1'));
  assert.doesNotMatch(server,/price_data|product_data/);
- assert.ok(route.includes("await resolveMembershipCatalog(stripe())"));
+ assert.ok(route.includes("await resolveMembershipCatalog(s)"));
  assert.ok(route.includes("const catalog=await resolveMembershipCatalog(s)"));
  assert.ok(route.indexOf("const catalog=await resolveMembershipCatalog(s)")<route.indexOf("s.checkout.sessions.create("));
  assert.ok(route.includes('prior.metadata?.catalog_price_id===catalogPriceId'));

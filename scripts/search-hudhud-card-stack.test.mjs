@@ -67,7 +67,7 @@ test("presentation has distinct image/text planes, a waveform only during speech
 
 test("three current membership options render in the real Search Home paired-card area",()=>{
  for(const text of ["Security Access","$1","for life","Unlocked","$10.99",
-  "$10.99/month","per month","Pro","$100","per year","Full HudHud presentations"]){
+  "$10.99/month","eligible first month","Pro","$100","per year","Full HudHud presentations"]){
   assert.ok(card.includes(text),"missing approved tier: "+text);
  }
  assert.doesNotMatch(card,/\$3\.99|CONCEPT PREVIEW|TEST MODE/);

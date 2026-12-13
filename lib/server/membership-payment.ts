@@ -10,6 +10,31 @@ export const MEMBERSHIP_PRICES={
  pro:{name:"HudHud Pro",cents:10000,interval:"year"},
  sponsor:{name:"Sponsor 1Muslim.Live Security Access",cents:100,interval:null}
 } as const;
+export const FIRST_MONTH_DISCOUNT=500;
+export const FIRST_MONTH_COUPON_ID="1muslim_unlocked_first_month_500_v2";
+
+export async function firstMonthEligible(userId:string){
+ const db=adminDb();
+ const [{data:prior,error},{data:legacy,error:legacyError}]=await Promise.all([
+  db.from("membership_orders").select("id").eq("user_id",userId).in("plan",["unlocked","pro"]).in("status",["paid","refunded"]).limit(1),
+  db.from("unlocked_subscriptions").select("user_id").eq("user_id",userId).limit(1)
+ ]);
+ if(error||legacyError)throw Error("Unable to verify introductory offer eligibility");
+ return !(prior?.length||legacy?.length);
+}
+
+export async function firstMonthCoupon(s:Stripe,monthlyPriceId:string){
+ const [coupon,price]=await Promise.all([
+  s.coupons.retrieve(FIRST_MONTH_COUPON_ID,{expand:["applies_to"]}),
+  s.prices.retrieve(monthlyPriceId)
+ ]);
+ const productId=typeof price.product==="string"?price.product:price.product.id;
+ if(!coupon.valid||coupon.amount_off!==FIRST_MONTH_DISCOUNT||coupon.currency!=="usd"||
+   coupon.duration!=="once"||coupon.applies_to?.products?.length!==1||
+   coupon.applies_to.products[0]!==productId||coupon.livemode!==price.livemode)
+  throw Error("Stripe signup offer does not match approved monthly terms");
+ return coupon.id;
+}
 
 export function membershipConfig(){
  const key=process.env.STRIPE_SECRET_KEY||"";
@@ -31,10 +56,10 @@ export function membershipConfig(){
 export function validateMembershipPlan(value:unknown):MembershipPlan|null{
  return value==="security"||value==="unlocked"||value==="pro"||value==="sponsor"?value:null;
 }
-export function membershipAmount(plan:MembershipPlan,count:number){
+export function membershipAmount(plan:MembershipPlan,count:number,welcome=false){
  if(!Number.isInteger(count)||count<0||count>100||plan==="sponsor"&&count<1||plan!=="sponsor"&&count!==0)
   throw Error("Sponsorships must be separate one-time purchases of 1–100 places");
- return plan==="sponsor"?count*100:MEMBERSHIP_PRICES[plan].cents;
+ return plan==="sponsor"?count*100:MEMBERSHIP_PRICES[plan].cents-(plan==="unlocked"&&welcome?FIRST_MONTH_DISCOUNT:0);
 }
 export async function resolveMembershipCatalog(s:Stripe){
  const liveMode=/^(?:sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY||"");

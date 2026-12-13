@@ -74,6 +74,7 @@ const EXTRAS=[1,5,10,25,100,1000,10000,1000000] as const;
 const SHADE:Record<Phase,string>={intro:"quiet",interrupted:"urgent",warning:"urgent",offer:"offer",reason:"reason",unlocked:"open"};
 const ONE_MUSLIM_LIFETIME_DOLLARS=1;
 const UNLOCKED_MONTHLY_DOLLARS=10.99;
+const UNLOCKED_INTRO_DOLLARS=5.99;
 const PRO_ANNUAL_DOLLARS=100;
 type OptionalPlan="none"|"unlocked"|"pro";
 const price=(dollars:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",minimumFractionDigits:2}).format(dollars);
@@ -248,7 +249,7 @@ export default function HudHudShutdownScene({onExit,celebration=false}:{onExit?:
  const showRefusalVerses=noThanks>0&&(phase==="reason"||phase==="unlocked");
  const visibleFrame=celebration?CELEBRATION_FRAME:phase==="intro"?FRAMES[0]:(phase==="interrupted"||phase==="warning")?FRAMES[frame===0?1:frame]:FRAMES[1];
  const lifetimeTotal=ONE_MUSLIM_LIFETIME_DOLLARS*(extra+1);
- const previewTotal=extra+(optionalPlan==="unlocked"?UNLOCKED_MONTHLY_DOLLARS:optionalPlan==="pro"?PRO_ANNUAL_DOLLARS:ONE_MUSLIM_LIFETIME_DOLLARS);
+ const previewTotal=extra+(optionalPlan==="unlocked"?UNLOCKED_INTRO_DOLLARS:optionalPlan==="pro"?PRO_ANNUAL_DOLLARS:ONE_MUSLIM_LIFETIME_DOLLARS);
  const sponsorCount=12;
  const changeSponsors=(delta:number)=>setExtra(current=>Math.max(0,Math.min(1_000_000,current+delta)));
  const submitSceneSearch=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();const value=sceneSearch.trim().slice(0,900);if(!value)return;window.speechSynthesis?.cancel();window.location.assign("/search?q="+encodeURIComponent(value))};
@@ -375,11 +376,11 @@ export default function HudHudShutdownScene({onExit,celebration=false}:{onExit?:
        <p>Lifetime basic access</p>
        <small>Your membership · Optional sponsorship above</small>
       </div>
-      <button type="button" className={"hsRateCard hsHudHudPlan hsRateUnlocked"+(optionalPlan==="unlocked"?" hsHudHudPlanSelected":"")} onClick={()=>setOptionalPlan(v=>v==="unlocked"?"none":"unlocked")} aria-pressed={optionalPlan==="unlocked"} aria-label="Preview HudHud Unlocked: $10.99 per month including lifetime access">
+      <button type="button" className={"hsRateCard hsHudHudPlan hsRateUnlocked"+(optionalPlan==="unlocked"?" hsHudHudPlanSelected":"")} onClick={()=>setOptionalPlan(v=>v==="unlocked"?"none":"unlocked")} aria-pressed={optionalPlan==="unlocked"} aria-label="Preview HudHud Unlocked: $5.99 eligible first month, then $10.99 per month including lifetime access">
        <span className="hsRateHeading"><span className="hsRateGlyph hsHudHudPlanGlyphAI" aria-hidden="true">H</span><strong>1MUSLIM UNLOCKED</strong><span className="hsRateBadge hsRateCheck" aria-hidden="true">{optionalPlan==="unlocked"?"✓":"+"}</span></span>
-       <span className="hsRateAmount"><strong>{price(UNLOCKED_MONTHLY_DOLLARS)}</strong><span>PER<br/>MONTH</span></span>
+       <span className="hsRateAmount"><strong>{price(UNLOCKED_INTRO_DOLLARS)}</strong><span>ELIGIBLE<br/>FIRST MONTH</span></span>
        <span className="hsRateDescription">{price(UNLOCKED_MONTHLY_DOLLARS)}/month · Lifetime basic access included</span>
-       <small>Monthly membership</small>
+       <small>Signup offer subject to verified eligibility</small>
       </button>
       <button type="button" className={"hsRateCard hsHudHudPlan hsProPlan hsRateBusiness"+(optionalPlan==="pro"?" hsHudHudPlanSelected":"")} onClick={()=>setOptionalPlan(v=>v==="pro"?"none":"pro")} aria-pressed={optionalPlan==="pro"} aria-label="Select optional 1Muslim Pro for $100 per year">
        <span className="hsRateHeading"><span className="hsRateGlyph hsHudHudPlanGlyphPro" aria-hidden="true">✦</span><strong>1MUSLIM PRO</strong><span className="hsRateBadge hsRateCheck" aria-hidden="true">{optionalPlan==="pro"?"✓":"+"}</span></span>
