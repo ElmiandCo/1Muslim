@@ -35,6 +35,11 @@ test("dragging coalesces frames and commits only at settle, with no destination 
  assert.ok(menu.includes("if(commit)selectRef.current"));
  assert.ok(menu.includes("onPointerCancel={e=>stop(e,false)}"));
  assert.ok(menu.includes("cancelAnimationFrame(frame.current)"));
+ assert.ok(move.includes("getCoalescedEvents"));
+ assert.ok(move.includes("paint(current)"));
+ assert.doesNotMatch(move,/setMotion\(/);
+ assert.ok(css.includes("--orbit-live-x"));
+ assert.ok(menu.includes("motion.current?.phase===\"settle\""));
  assert.ok(css.includes("hhEntryCarbonRim")&&css.includes("hhEntryGateMist"));
  assert.ok(css.includes("repeating-linear-gradient"));
 });

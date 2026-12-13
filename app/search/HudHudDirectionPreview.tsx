@@ -53,7 +53,7 @@ export function HudHudDirectionLayer({mode,held,onKeep,onDismiss}:{mode:HudHudDi
  if(!shown)return null;
  return <div className="hhDirectionLayer" data-state={mode?"open":"closing"} inert={!mode||undefined}
   aria-hidden={!mode} aria-label={shown==="qibla"?"Qibla preview":"Compass preview"} onPointerDown={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()}>
-  <div className="hhDirectionViewport"><ProfileQiblaCompass key={shown} embedded mode={shown} onActivate={onKeep}/></div>
+  <div className="hhDirectionViewport"><ProfileQiblaCompass key={shown} embedded autoActivate active={!!mode} mode={shown} onActivate={onKeep}/></div>
   <div className="hhDirectionControls">
    {!held&&<button type="button" onClick={onKeep}>Keep open</button>}
    <button type="button" onClick={onDismiss} aria-label="Close compass and continue presentation">Continue ↗</button>
