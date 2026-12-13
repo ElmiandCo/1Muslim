@@ -145,17 +145,32 @@ test("structured decisions reject out-of-range, duplicate, malformed and missing
 test("vision removes mismatches and unsafe pixels, never overrides moderation or fetches unknown hosts",async t=>{
  const photos=Array.from({length:5},(_,i)=>({title:"Squirrel",pageUrl:"https://www.flickr.com/photos/public/"+i,source:"Openverse",
   imageUrl:"https://live.staticflickr.com/1/squirrel-"+i+".jpg",thumbnailUrl:"https://live.staticflickr.com/1/squirrel-"+i+".jpg"}));
- let body;
+ let body,rows=[entry(0,false),entry(1,true,false),entry(2),entry(3)];
  stub(t,(url,init)=>{
   if(url.includes("claim_search_api_quota"))return Response.json(JSON.parse(init.body).p_key==="hh60-verification:global");
   body=JSON.parse(init.body);
-  return Response.json({output:[message([entry(0,false),entry(1,true,false),entry(2),entry(3)])]});
+  return Response.json({output:[message(rows)]});
  });
  const safe=photos.filter((_,i)=>i!==2);
  const ranked=await verifyTopPhotos(photos,"squirrel",Promise.resolve(safe));
- assert.deepEqual(ranked,[photos[3],photos[4]]);
+ // Index 4 was never included in the bounded review; it must not appear
+ // after the checked photos, even if its caption and moderation passed.
+ assert.deepEqual(ranked,[photos[3]]);
  assert.equal(body.input[0].content.filter(i=>i.type==="input_image").length,4);
  assert.equal(body.text.format.strict,true);
+ // No accepted candidate: do not fill the slide with the unchecked tail.
+ rows=[entry(0,false),entry(1,false),entry(2,false),entry(3,false)];
+ assert.deepEqual(await verifyTopPhotos(photos,"squirrel",Promise.resolve(safe)),[]);
+ // A positive relevance verdict still cannot override mandatory moderation.
+ rows=[entry(0,false),entry(1,false),entry(2),entry(3,false)];
+ assert.deepEqual(await verifyTopPhotos(photos,"squirrel",Promise.resolve(safe)),[]);
+ // Even with all-positive verdicts, only reviewed candidates may display.
+ rows=[entry(0),entry(1),entry(2),entry(3)];
+ assert.deepEqual(await verifyTopPhotos(photos,"squirrel",Promise.resolve(safe)),[photos[0],photos[1],photos[3]]);
+ // An invalid/absent response is not a negative review, or proof of one.
+ // Preserve the preexisting mandatory-moderation/source-ranked outage path.
+ rows=[entry(0)];
+ assert.deepEqual(await verifyTopPhotos(photos,"squirrel",Promise.resolve(safe)),safe);
  process.env.HUDHUD_VERIFICATION="off";
  assert.deepEqual(await verifyTopPhotos(photos,"squirrel",Promise.resolve(safe)),safe);
 });
