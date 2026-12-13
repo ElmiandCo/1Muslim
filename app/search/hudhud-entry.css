@@ -366,3 +366,21 @@ html[data-hudhud-entry-open=true][data-hudhud-entry-night=true],html[data-hudhud
 @keyframes hhEntryQiblaOfferIn{from{opacity:0;transform:translateY(9px) scale(.985)}to{opacity:1;transform:none}}
 @media(orientation:landscape) and (max-height:550px){.hhEntryQiblaOffer{padding:8px}.hhEntryQiblaOffer p{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.hhEntryGateMist,.hhEntryGateRotor,.hhEntryQiblaOffer{animation:none!important;transition:none!important;will-change:auto!important}}
+
+/* Direct transform-only tracking. Rest positions are relative to the same
+   dial container as the measured frame positions. Pointer moves do not
+   change layout, rebuild the orb, or restart any icon animations. */
+.hhEntryGateRotor{transform:rotate(var(--orbit-live-angle,var(--orbit-rest-angle,0deg)))}
+@supports(width:1cqw){
+ .hhEntryOrbitItems button{
+  left:50%;top:50%;
+  transform:translate3d(var(--orbit-live-x,var(--orbit-rest-x,0px)),var(--orbit-live-y,var(--orbit-rest-y,0px)),0) translate(-50%,-50%);
+  transition:transform .28s cubic-bezier(.2,.78,.3,1.05),opacity .23s ease,scale .28s;
+ }
+ .hhEntryOrbitMenu[data-spinning=true] .hhEntryOrbitItems button{transition:none!important;will-change:transform}
+ .hhEntryOrbitMenu[data-spinning=false] .hhEntryOrbitItems button[data-collapsed=true]{transition:transform .32s ease,opacity .28s,scale .32s}
+}
+.hhEntryOrbitMenu[data-spinning=true] .hhEntryOrbitItems button .hhEntryOrbitIcon{animation:none!important;transition:none!important}
+.hhEntryOrbitMenu[data-spinning=true] .hhEntryOrbitItems button .hhEntryOrbitIcon svg{animation:none!important}
+.hhEntryOrbitMenu[data-spinning=true] .hhEntryGateMist{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.hhEntryOrbitItems button{transition:none!important}}

@@ -9,6 +9,7 @@ import * as rates from "../app/lib/hudhud-intelligence-lab.mjs";
 import * as visual from "../app/lib/hudhud-visual-training.ts";
 import {visualEvidence,visualLock} from "../app/lib/hudhud-open-visual-intent.ts";
 import * as policy from "../app/api/admin/hudhud-voice/authorization.ts";
+import * as accessLadder from "../app/lib/hudhud-access-ladder.mjs";
 import * as topics from "../app/lib/hudhud-public-scene-topics.ts";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const row=(candidate,score,opts={})=>({version:visual.visualVersion,target:"dog",candidate,score,
@@ -137,12 +138,18 @@ function fixture(){
  const post=(body,origin=nextUrl.origin)=>route.POST({nextUrl,headers:new Headers({origin,"Content-Type":"application/json"}),
   text:async()=>JSON.stringify({...meta,id:crypto.randomUUID(),...body})});
  const home=()=>{
-  const db={auth:{getUser:async()=>({data:{user:state.user}})},rpc:()=>({data:false})};
+  const membership={select:()=>membership,eq:()=>membership,maybeSingle:()=>({data:null})};
+  const db={auth:{getUser:async()=>({data:{user:state.user}})},rpc:()=>({data:false}),from:name=>{assert.equal(name,"membership_access");return membership}};
   const usage={select:()=>usage,eq:()=>usage,maybeSingle:()=>({data:{turns_used:100}})};
-  const service={from:()=>usage,rpc:key=>({data:key==="claim_search_api_quota"&&!state.throttled})};
+  const service={from:()=>usage,rpc:(key,args)=>{
+   if(key==="claim_search_api_quota")return {data:!state.throttled};
+   if(key==="reserve_hudhud_tier_turn"){assert.equal(args.p_limit,50);return {data:null}}
+   throw Error("Unexpected RPC "+key);
+  }};
   const route=compile("app/api/discover/ask/route.ts",new Proxy({...deps,
    server:{...deps.server,createClient:()=>db},"stripe-unlocked":{adminDb:()=>service},
    "hudhud-home-conversation":{homeContext:()=>[]},
+   "hudhud-access-ladder.mjs":accessLadder,
    "hudhud-member-context":{loadHudHudMemberSnapshot:()=>({}),parseHudHudRememberRequest:()=>null,isHudHudIdentityQuestion:()=>false},
    "hudhud-direction-intent.mjs":{hudHudCompassFeatureReply:()=>null},
    "hudhud-presentation":{selectHudHudPresentation:()=>({kind:"image",query:"cats"})},

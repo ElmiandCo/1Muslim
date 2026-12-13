@@ -206,3 +206,10 @@
 @media(prefers-reduced-motion:reduce){
  .qcnRoot .qcnControls button,.qcnRoot .qcnControls a{transition:none!important}
 }
+
+/* Hardware heading updates drive a single unwrapped SVG transform. Compass
+   labels move with the dial; the destination label remains upright. */
+.qcnHeadingRotor,.qcnKaabaRotor{transform-box:view-box;transform-origin:160px 160px}
+.qcnMarkerUpright{transform-origin:0px 0px}
+.qcnRoot[data-heading-live=true] :is(.qcnHeadingRotor,.qcnKaabaRotor,.qcnMarkerUpright){transition:transform 85ms linear}
+@media(prefers-reduced-motion:reduce){.qcnRoot[data-heading-live=true] :is(.qcnHeadingRotor,.qcnKaabaRotor,.qcnMarkerUpright){transition:none}}
