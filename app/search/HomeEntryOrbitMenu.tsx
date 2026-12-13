@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useLayoutEffect,useRef,useState,type PointerEvent,type CSSProperties} from "react";
 import {ENTRY_TOPICS,ENTRY_ORBIT_STEP,entryTopicStep,entryOrbitPoint,entryOrbitDelta,entrySpinStep,entryGateSettleAngle,type EntryTopic} from "../lib/hudhud-entry-launch";
+import "./hudhud-entry-orbit-motion.css";
 
 /** Consistent, recognizable vector icons. No external font or emoji glyph dependency. */
 export function EntryDestinationIcon({id}:{id:EntryTopic}){
@@ -193,12 +194,14 @@ export default function HomeEntryOrbitMenu({selected,onSelect,onSpinStart,onSpin
   <div className="hhEntryGateMechanism" aria-hidden="true">
    <div className="hhEntryGateMist"/>
    <div ref={rotor} className="hhEntryGateRotor" style={{"--orbit-rest-angle":(-active*ENTRY_ORBIT_STEP)+"deg"} as CSSProperties}>
-    <span className="hhEntryCarbonRim"/><span className="hhEntryGateTrack"/><span className="hhEntryGateSegments"/>
+    <span className="hhEntryCarbonRim"/><span className="hhEntryGateTrack"/><span className="hhEntryGateSegments"/><span className="hhEntryGateOrbitHalo"/>
    </div>
    <span ref={latch} className="hhEntryGateLatch" data-kaaba={selected==="kaaba"}/>
   </div>
   <svg className="hhEntryOrbitGesture" viewBox="0 0 400 400" aria-hidden="true">
    <circle cx="200" cy="200" r="163" fill="none" stroke="transparent" strokeWidth="100"/>
+   {/* Same gesture controller, now covering the entire visible outer rim. */}
+   <circle className="hhEntryOrbitRimHit" cx="200" cy="200" r="210" fill="none" stroke="transparent" strokeWidth="36"/>
   </svg>
   {selected!=="kaaba"&&<svg key={selected} className="hhEntryFeatureLink" viewBox="0 0 400 400" aria-hidden="true" focusable="false">
    <path d="M200 64 V158" fill="none" stroke="currentColor" strokeWidth="1.2" strokeDasharray="2 5" strokeLinecap="round"/>
