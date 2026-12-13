@@ -9,7 +9,6 @@ import HudHudEntryKaaba from "./HudHudEntryKaaba";
 import HudHudNasaConversation from "./HudHudNasaConversation";
 import "./hudhud-entry-launch.css";
 import {useHudHudAdaptive} from "./useHudHudAdaptive";
-import {contextualRecap} from "../lib/hudhud-interface";
 import {sentenceSubject,matchesContext,publicTarget} from "../lib/hudhud-visual-training";
 import {emptyReel,settleCandidate,visibleArtwork} from "../lib/hudhud-idle-reel";
 import {useHudHudAmbient} from "./useHudHudAmbient";
@@ -2404,13 +2403,9 @@ export default function SearchHudHudCardStack({
  {movementNotice&&<div className="hhOrbMovementNotice" role="status" key={movementNotice.at}>{movementNotice.text}</div>}
  {idleDeck&&ambientPhase!=="handoff"&&<div className="hhAmbientVeil" aria-hidden="true"><span>1Muslim<span>.Live</span></span></div>}
  {dual&&!cinema.open&&!listening&&!liveTranscript.trim()&&!suspended&&!freeLimitReached&&!pinned&&
-  (completed||idleDeck&&!welcomeActive)&&
-  <button type="button" className="hhMicGuide" title="Tap here for mic" data-finished={completed} onClick={()=>toggleTransportMic()}>
-   <span aria-hidden="true"><i/><i/><i/><i/><i/></span>{completed?"Tap to ask another question":"Tap to Speak"}
-  </button>}
- {completed&&!speaking&&!listening&&!privateConversation&&!requestedVerseKey&&speakerOn&&onDescribeMedia&&
-  <button className="hhRecap" type="button" onClick={()=>onDescribeMedia(contextualRecap(line?.content||""))} aria-label="Play a summary and hear what to explore next">
-   <svg viewBox="0 0 24 24" width="32" height="32" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8Z"/></svg>
+  !hasReply&&!completed&&idleDeck&&!welcomeActive&&
+  <button type="button" className="hhMicGuide" title="Tap here for mic" onClick={()=>toggleTransportMic()}>
+   <span aria-hidden="true"><i/><i/><i/><i/><i/></span>Tap to Speak
   </button>}
  {welcomeActive&&/mountain lion/i.test(welcomeText)&&<HudHudActPhoto topic="mountain lion" settled ready={false} bridge={false}/>}
  {actAllowed&&<HudHudActPhoto topic={actSubject} settled={!earlyVoice&&!!voiceLabel}

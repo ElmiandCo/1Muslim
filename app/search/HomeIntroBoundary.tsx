@@ -261,16 +261,15 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
     <div className="hhEntryHalf hhEntryLeft" aria-hidden="true"/><div className="hhEntryHalf hhEntryRight" aria-hidden="true"/>
     <div className="hhEntrySeam" aria-hidden="true"/>
     <h1 id="hhEntryTitle" className="hhEntrySrOnly">As-salāmu ʿalaykum — welcome to 1Muslim.Live</h1>
-    <div className="hhEntryBody" data-portrait-ad={orbitHold??((adActive||adLeaving)&&adPortrait)} data-intro={introActive}>
-     <figure className="hhEntryPhoto" data-wallpaper-topic={selectedTopic} data-commercial={adActive||adLeaving} data-intro={introActive}>
+    <div className="hhEntryBody" data-portrait-ad={orbitHold??((adActive||adLeaving)&&adPortrait)} data-intro={introActive} data-single-orb={introActive&&!adLeaving}>
+     {(!introActive||adLeaving)&&<figure className="hhEntryPhoto" data-wallpaper-topic={selectedTopic} data-commercial={adActive||adLeaving} data-intro={introActive}>
       <HomeEntryTopicWallpaper topic={selectedTopic} active={open&&!exiting} showCredit={!adActive&&!introActive}/>
-      {introActive&&<div className="hhEntryIntroOrb" aria-hidden="true"><HudHudNanoOrb speaking={introSpeaking} soundLevel={introEnergy}/></div>}
       {(adActive||adLeaving)&&<HomeEntryCommercial key={commercialRevision} ref={commercial} exiting={exiting||adLeaving} onPortraitChange={setAdPortrait} onAudioGesture={primeIntro} onEnded={commercialEnded} onFinish={commercialFailed}/>} 
       {qiblaPrompt&&!navigationFocused&&!exiting&&selectedTopic==="kaaba"&&<section className="hhEntryQiblaOffer" aria-label="Qibla navigation option">
        <p role="status">Would you like to know which way the Kaaba is?</p>
        <div><button type="button" className="hhEntryQiblaYes" onClick={activateDirection}>Yes · Find Qibla</button><button type="button" onClick={()=>setQiblaPrompt(false)}>Not now</button></div>
       </section>}
-     </figure>
+     </figure>}
      <div className="hhEntryLockZone" data-navigation={navigationStarted?"active":"idle"} data-navigation-focused={navigationFocused} data-qibla-offer={qiblaPrompt} data-handoff={handoff} data-visual-night={night} data-captured={captured} data-topic={selectedTopic} data-intro-speaking={introSpeaking}>
       <div className="hhEntryDialStage">
       <button className="hhEntryGo" type="button" onClick={activateOrb} aria-label={introActive?"Enter HudHud":selectedTopic==="commercial"?"Play One Muslim commercial":selectedTopic!=="kaaba"?"Open "+chosen.label:captured?"Open Kaaba presentation":navigationFocused?"Unlock destinations":"Ask for Qibla direction"} aria-disabled={exiting}>

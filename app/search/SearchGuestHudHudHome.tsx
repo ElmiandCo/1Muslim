@@ -1,4 +1,5 @@
 "use client";
+import {publishImageQuotaNotice} from "../lib/hudhud-image-quota-notice";
 import {HOME_ENTRY_WELCOME,listenForHomeEntryNarration,listenForHomeEntryAudio,publishHomeEntryProgress} from "./hudhud-entry";
 import {useHomeEntryMic} from "./HomeIntroBoundary";
 import {hudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
@@ -514,6 +515,10 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
      body:JSON.stringify(homeAskPayload(turn,shortQuery,hudHudResponseLanguage()))
     });
     const data=await response.json() as Record<string,unknown>;
+    if(active&&!controller.signal.aborted&&data.imageQuota){
+     const quotaMessage=publishImageQuotaNotice(data,controller.signal);
+     if(quotaMessage&&!response.ok)data.error=quotaMessage;
+    }
     if(isHudHudFreeLimitError(data,response.status)){
      if(active&&!controller.signal.aborted){publishHudHudUsage(data,false);setFreeLimitReached(true);setError("");setThinking(false)}
      return;

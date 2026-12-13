@@ -13,7 +13,8 @@ import {rankedVisuals} from "../../../../lib/server/hudhud-visual-feedback";
 import {searchTerm} from "../../../lib/hudhud-visual-training";
 import {rankHudHudImageResults} from "../../../../lib/server/hudhud-image-rank";
 import {hudHudCellScienceQuery} from "../../../lib/hudhud-cell-science-media";
-import { claimSearchQuota } from "../../../../lib/server/search-api-quota";
+import { claimSearchQuota,type ImageQuotaCapture } from "../../../../lib/server/search-api-quota";
+import {IMAGE_QUOTA_CODE,imageQuotaMessage,type ImageQuotaNotice} from "../../../lib/hudhud-image-quota-notice";
 import {loadHudHudMemberSnapshot,hudHudPersonalPrompt,isHudHudIdentityQuestion,hudHudIdentityAnswer,parseHudHudRememberRequest,cleanHudHudPersonalText} from "../../../lib/hudhud-member-context";
 import {randomUUID as newNoteId} from "node:crypto";
 import {loadHudHudGlobalGuidance} from "../../../../lib/server/hudhud-global-guidance";
@@ -95,6 +96,7 @@ export async function GET(req: NextRequest) {
 }
 export async function POST(req: NextRequest) {
   let usageKey = "", reserved = false;
+  let imageQuotaFailure:ImageQuotaNotice|null=null;
   let dbAdmin: ReturnType<typeof adminDb> | null = null;
   let guestToken: string | undefined;
   const requestId = randomUUID().slice(0,12);
@@ -203,12 +205,18 @@ export async function POST(req: NextRequest) {
       // Search only for an explicitly requested subject. The image provider
       // filters results to valid HTTPS media URLs and strict SafeSearch.
       const cached=cachedSearchImages(mediaQuery);
+      const imageCapture:ImageQuotaCapture={};
       if(!cached){
-        const imageQuota=await claimSearchQuota(req,"images");
-        if(imageQuota!=="allowed")throw new Error("Image search quota unavailable");
+        const imageQuota=await claimSearchQuota(req,"images",imageCapture);
+        if(imageQuota!=="allowed"){
+         const notice=await imageCapture.pending;
+         if(notice){imageQuotaFailure=notice;throw Error("Image search quota reached");}
+         throw new Error("Image search quota unavailable");
+        }
         if (labProfile) labExternalToolCalls += 1;
       }
       const found=cached||await searchImages(mediaQuery);
+      const imageQuotaNotice=await imageCapture.pending;
       // Rank source-backed results by literal subject agreement first,
       // then original resolution. Never show a different car or location.
       const relevant=new Set(rankHudHudImageResults(found.results,mediaQuery));
@@ -222,7 +230,10 @@ export async function POST(req: NextRequest) {
         seen.add(key);return true;
       }).sort((a,b)=>reviewed.results.indexOf(a)-reviewed.results.indexOf(b)).slice(0,15)
         .map(item=>item.imageUrl===reviewed.preferredUrl?{...item,preferredVisual:true}:item);
-      if(!images.length)throw new Error("No verified image results");
+      if(!images.length){
+       if(imageQuotaNotice){imageQuotaFailure=imageQuotaNotice;throw Error("Image search quota reached");}
+       throw new Error("No verified image results");
+      }
       const {data:usage}=await dbAdmin.from("discover_hudhud_usage").select("turns_used").eq("usage_key",usageKey).maybeSingle();
       const quota=quotaResponse(auth,usage?.turns_used??auth.allowance??0);
       return asResponse({
@@ -230,6 +241,7 @@ export async function POST(req: NextRequest) {
           "These are scientific illustrations and models, not photographs of the first living cell.":
           "Let's explore "+presentation.query+".",
         presentation,images,matches:[],...quota,visualRevision:reviewed.visualRevision,
+        ...(imageQuotaNotice?{imageQuota:imageQuotaNotice}:{}),
         ...(labProfile ? { labUsage: { attempts: labAttempts, incomplete: labUsageIncomplete, externalToolCalls: labExternalToolCalls } } : {}),
       },200,guestToken);
     }
@@ -407,6 +419,9 @@ export async function POST(req: NextRequest) {
         restored=true;
       }catch{console.error("[HudHud] Turn refund failed",{requestId})}
     }
+    // An image-only budget denial must not consume a personal response.
+    // Report the typed image quota only when the turn was not used or was restored.
+    if(imageQuotaFailure&&restored)return asResponse({code:IMAGE_QUOTA_CODE,error:imageQuotaMessage(imageQuotaFailure,"UTC"),imageQuota:imageQuotaFailure},429,guestToken);
     const error=restored
       ?"HudHud couldn't complete that answer. Please try again. No turn was used."
       :"HudHud couldn't complete that answer. Please retry; your turn restoration could not be confirmed.";
