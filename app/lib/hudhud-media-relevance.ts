@@ -5,7 +5,7 @@ import {hudHudNamedSceneSubject,hudHudPublicMediaSubject,hudHudMediaTitleMatches
 export {hudHudPublicMediaSubject,hudHudMediaTitleMatchesCaption};
 import {hudHudFootwearPhotoMatches,hudHudHeelEvidence} from "./hudhud-footwear-visuals";
 import {hudHudCellScienceCaptionMatches} from "./hudhud-cell-science-media";
-import {HUDHUD_DOG_CAPTION,hudHudPublicBeatFocus,hudHudDomesticBeatFocus,hudHudNamedBirdCaption} from "./hudhud-public-scene-topics";
+import {HUDHUD_DOG_CAPTION,hudHudPublicBeatFocus,hudHudDomesticBeatFocus,hudHudNamedBirdCaption,hudHudCommunityCaptionMatches} from "./hudhud-public-scene-topics";
 import {hudHudPandasSourceMatches,hudHudPandasSense} from "./hudhud-pandas-sense";
 import {hudHudScreenMediaSeries,hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches,hudHudScreenTitles,hudHudScreenPortraitSubject,hudHudScreenPortraitCaptionMatches,hudHudScreenCastActors} from "./hudhud-screen-media";
 
@@ -90,6 +90,8 @@ export function hudHudPresentationSubject(question:string):string|null{
 /** Does source metadata actually describe the named object? E.g. dog ≠ cheetah.
  * Do not accept a generic wildlife/gallery caption as proof. */
 export function hudHudSourceMatchesSubject(title:string,question:string):boolean{
+ const community=hudHudCommunityCaptionMatches(title,question);
+ if(community!==null)return community;
  const heelMatch=hudHudHeelEvidence(title,question);
  if(heelMatch!==null)return heelMatch&&hudHudFootwearPhotoMatches(title,question);
  const evidence=historicalImageEvidence(title,question);
@@ -165,6 +167,8 @@ export function hudHudPhotoRespectsUserSpecifications(title:string,question:stri
 }
 
 export function hudHudPhotoIsRelevant(title:string,question:string,passage:string):boolean{
+ const community=hudHudCommunityCaptionMatches(title,question);
+ if(community!==null)return community;
  const exactScreenVisual=hudHudScreenPosterSubject(question);
  if(exactScreenVisual)return hudHudScreenPosterCaptionMatches(title,exactScreenVisual);
  const heelMatch=hudHudHeelEvidence(title,question);

@@ -1988,9 +1988,13 @@ export default function SearchHudHudCardStack({
   const timer=window.setTimeout(()=>setRetainOrb(false),2050);
   return()=>clearTimeout(timer);
  },[showOrb,retainOrb]);
- const showTextSlide=Boolean(dual&&techOrbVisible&&presentationVisible&&scene&&!privateConversation&&!imageUrl&&!pillarCard&&!selectedGallery.length&&!displayedPreview&&!sourcePlayer&&!heldColorCue&&!resetFading&&!hudHudConversationNeedsNoWebPhotos(question));
+ const explicitPhotoTurn=Boolean(!privateConversation&&imageQueryFromHudHud(question));
+ const photoUnavailable=explicitPhotoTurn&&line?.homeVisual==="unavailable";
+ // A loading image is not a numbered explanation slide. Wait for the actual
+ // painted photo; an exhausted lookup has a compact, honest recovery card.
+ const showTextSlide=Boolean(!explicitPhotoTurn&&dual&&techOrbVisible&&presentationVisible&&scene&&!privateConversation&&!imageUrl&&!pillarCard&&!selectedGallery.length&&!displayedPreview&&!sourcePlayer&&!heldColorCue&&!resetFading&&!hudHudConversationNeedsNoWebPhotos(question));
  const techOrbOnly=techOrbVisible&&!heldColorCue&&(!hasReply||
-  (!imageUrl&&!pillarCard&&!selectedGallery.length))&&!displayedPreview&&!(ambientImage&&showingIdle)&&!showTextSlide;
+  (!imageUrl&&!pillarCard&&!selectedGallery.length))&&!displayedPreview&&!(ambientImage&&showingIdle)&&!showTextSlide&&!photoUnavailable;
  const tiers=(<nav className="shcTierChooser"
     onClick={event=>{
      if(!freeLimitReached||!(event.target instanceof Element))return;
@@ -2234,7 +2238,7 @@ export default function SearchHudHudCardStack({
        alt="" aria-hidden="true" referrerPolicy="no-referrer"/>:
       hasReply||preparing||question.trim()||privateConversation?<div className="shcPhotoFallback shcSourceUnavailable" role="group"
        aria-label={pillarCard?"HudHud educational title card":showTextSlide?"Current presentation slide; verified photograph unavailable":"HudHud animated orb until a verified image is available"}>
-        {pillarCard?<HudHudPillarStage card={pillarCard}/>:showTextSlide?<div className="shcMissingSlidePhoto"><small>Slide {sceneIndex+1} of {scenes.length}</small><strong>{question}</strong><span>Verified image unavailable</span></div>:null}
+        {pillarCard?<HudHudPillarStage card={pillarCard}/>:photoUnavailable?<div className="shcMissingSlidePhoto"><strong>No matching picture yet</strong><span>Try again or ask for a different view.</span>{onIdlePhotoQuery&&<button type="button" onClick={event=>{event.stopPropagation();onIdlePhotoQuery(question)}}>Try again ↗</button>}</div>:showTextSlide?<div className="shcMissingSlidePhoto"><small>Slide {sceneIndex+1} of {scenes.length}</small><strong>{question}</strong><span>Verified image unavailable</span></div>:null}
        </div>:
       <div className="shcPhotoFallback shcBirdFallback" aria-label="HudHud visual companion">
        <img src="/assets/hudhud-logo.PNG" alt="HudHud white bird with purple accent" loading="eager"/>
