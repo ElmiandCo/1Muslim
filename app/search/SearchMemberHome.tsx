@@ -734,7 +734,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    if(!welcomed.current){setWelcomeActive(false);return}
    setWelcomeChars(text.length);
    welcomeClear.current=window.setTimeout(()=>{setWelcomeActive(false);welcomeClear.current=null},1100);
-  },(elapsed,duration)=>{if(greetingGuard.current.active){const index=approximateStoryWordChar(text,elapsed,duration);setWelcomeChars(index);if(entry&&entryNarrating.current)publishHomeEntryProgress(duration&&duration>0?elapsed/duration:index/text.length)}},true,index=>{if(entry&&entryNarrating.current)publishHomeEntryProgress(index/text.length)});
+  },(elapsed,duration)=>{if(greetingGuard.current.active){setWelcomeChars(approximateStoryWordChar(text,elapsed,duration));if(entry&&entryNarrating.current)publishHomeEntryProgress(duration&&duration>0?elapsed/duration:approximateStoryWordChar(text,elapsed,duration)/text.length)}},true,index=>{if(entry&&entryNarrating.current)publishHomeEntryProgress(index/text.length)});
  };
  const entryWelcome=useRef(greet);entryWelcome.current=greet;
  useEffect(()=>listenForHomeEntryNarration(gesture=>entryWelcome.current(gesture,true)),[]);
