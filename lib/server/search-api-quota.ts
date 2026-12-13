@@ -11,7 +11,7 @@ export type SearchQuotaDecision="allowed"|"limited"|"unavailable";
 const policies:Record<SearchQuotaKind,{perVisitor:number;windowSeconds:number;globalDaily:number}>={
   shop:{perVisitor:8,windowSeconds:300,globalDaily:120},
   web:{perVisitor:30,windowSeconds:300,globalDaily:1500},
-  images:{perVisitor:15,windowSeconds:300,globalDaily:400},
+  images:{perVisitor:15,windowSeconds:300,globalDaily:1000},
   unsplash:{perVisitor:20,windowSeconds:300,globalDaily:600},
   summary:{perVisitor:6,windowSeconds:900,globalDaily:100},
   voice:{perVisitor:22,windowSeconds:600,globalDaily:900}
