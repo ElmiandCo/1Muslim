@@ -167,3 +167,15 @@ test("mounted exit uses only the current ready image and yields to placement or 
  assert.match(source,/exit\.image\.dataset\.ready!=="true"/);
  assert.match(source,/exit\.leg=advanceEmptyMediaFlight\(exit\.leg,flight\.p,target,elapsed,space\.reduce\)/);
 });
+
+test("explicit movement commands supersede automatic empty-media flight and stale departure",()=>{
+ const source=readFileSync(new URL("../app/components/hudhud-flight-binding.ts",import.meta.url),"utf8");
+ const apply=source.slice(source.indexOf(" const applyMovement="),source.indexOf(" const sample="));
+ assert.match(source,/requestHudHudFlightMovement/);
+ assert.match(apply,/if\(flight\.held\)\{pendingMovement\.set\(root,mode\);return\}/);
+ assert.match(apply,/if\(mode!=="roam"\)\{centerLeg=null;centeredPane=null;exit=null;delete root\.dataset\.hudhudEmptyMediaFlight;\}/);
+ assert.match(apply,/avatar\.returnToFlight\(\);flight\.setMovement\(mode,space\)/);
+ assert.match(source,/\(!movement\|\|movement==="roam"\)&&\(!flight\.movement\|\|flight\.movement==="roam"\)/);
+ assert.match(source,/if\(kind==="place"\|\|kind==="throw"\)delete root\.dataset\.orbMovement/);
+ assert.match(source,/if\(flight\.movement&&!pendingMovement\.has\(root\)\)pendingMovement\.set\(root,flight\.movement\)/);
+});
