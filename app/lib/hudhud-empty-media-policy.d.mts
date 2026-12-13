@@ -5,3 +5,7 @@ export type HomeRetainedMedia={scope:HomeMediaScope;verified:boolean;decoded:boo
 export type HomeMediaBox={left:number;right:number;top:number;bottom:number};
 export function resolveEmptyMedia(input:{scope:HomeMediaScope|null;eligible:boolean;current?:HomeMediaCandidate|null;retained?:HomeRetainedMedia|null}):EmptyMediaMode;
 export function emptyMediaCenter(input:{mode:EmptyMediaMode;media:HomeMediaBox;visible:HomeMediaBox;radius:number;elapsedMs?:number;reducedMotion?:boolean;placementAllowed?:boolean;blocked?:HomeMediaBox[]}):{x:number;y:number}|null;
+
+export type EmptyMediaFlightPoint={x:number;y:number};
+export type EmptyMediaFlightLeg={from:EmptyMediaFlightPoint;target:EmptyMediaFlightPoint;ms:number;position:EmptyMediaFlightPoint};
+export function advanceEmptyMediaFlight(previous:EmptyMediaFlightLeg|null,position:EmptyMediaFlightPoint,target:EmptyMediaFlightPoint|null,elapsedMs:number,reducedMotion?:boolean):EmptyMediaFlightLeg|null;

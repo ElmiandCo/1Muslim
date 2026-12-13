@@ -1,5 +1,6 @@
 import {avatarDock} from "./hudhud-avatar-dock";
 import {HudHudFlight,type Box,type Point,type Space} from "../lib/hudhud-flight";
+import {emptyMediaCenter,advanceEmptyMediaFlight,type EmptyMediaFlightLeg} from "../lib/hudhud-empty-media-policy.mjs";
 
 const key="1muslim:hudhud:placement:1";
 function placement():Point|null{
@@ -26,6 +27,19 @@ export function bindHudHudFlight(layer:HTMLElement){
  let lastDock:Point|null=null;
  let dockMix=0;
  let dirty=true,nextRead=0,pointer:number|null=null;
+ let centerLeg:EmptyMediaFlightLeg|null=null;
+ let fallbackBlocked:Box[]=[];
+ let fallbackVisible:Box={left:0,right:0,top:0,bottom:0};
+ // The stage must publish the resolved current scoped mode on exactly one
+ // actual pane, and the matching opaque scope on this root. An orb-only
+ // presentation or an absent image by itself is NOT a fallback signal.
+ function emptyPane(){
+  const scope=root.dataset.hudhudMediaScope;
+  if(!scope)return null;
+  const matches=[upper,lower].filter(node=>node.dataset.hudhudEmptyMedia==="center"&&
+   node.dataset.hudhudEmptyMediaScope===scope&&!node.inert);
+  return matches.length===1?matches[0]:null;
+ }
  const mark=()=>{dirty=true};
  const observer=new ResizeObserver(mark);
  for(const node of [plane,upper,lower])observer.observe(node);
@@ -64,6 +78,9 @@ export function bindHudHudFlight(layer:HTMLElement){
    if(box.right<=box.left||box.top<bottom.top||box.bottom>bottom.bottom)continue;
    focus=box;blocked.push(box);break;
   }
+  // Exclude only the synthetic photo-center mask from fallback clearance.
+  // Actual buttons, captions, avatar and focus obstacles remain binding.
+  fallbackBlocked=blocked.slice();
   if(photo){
    const dx=(top.right-top.left)*.19,dy=(top.bottom-top.top)*.18;
    blocked.push({left:top.left+dx,right:top.right-dx,top:top.top+dy,bottom:top.bottom-dy});
@@ -77,6 +94,7 @@ export function bindHudHudFlight(layer:HTMLElement){
   const x=(vp?.offsetLeft??0)-b.left,y=(vp?.offsetTop??0)-b.top;
   let visible={left:Math.max(0,x),right:Math.min(w,x+(vp?.width??innerWidth)),
    top:Math.max(0,y),bottom:Math.min(h,y+(vp?.height??innerHeight))};
+  fallbackVisible={...visible};
   if(visible.bottom-visible.top<60||visible.right-visible.left<60)visible={left:0,right:w,top:0,bottom:h};
   return {w,h,visible,upper:top,lower:bottom,blocked,focus,photo,active:false,listening:false,energy:0,reduce:reduce.matches};
  }
@@ -137,7 +155,32 @@ export function bindHudHudFlight(layer:HTMLElement){
    if(space.reduce&&root.dataset.idleDeck==="true")space.photo=true;
    const finished=flight.introComplete;
    const resting=root.dataset.sleeping==="true"&&!active&&!space.reduce;
-   flight.step(elapsed/1000*(resting?.12:1),space,root.dataset.orbMode);
+   const pane=emptyPane();
+   const movement=root.dataset.orbMovement;
+   const canCenter=Boolean(pane&&!handle.disabled&&!handle.hasAttribute("inert")&&
+    !flight.anchor&&!flight.held&&!flight.coast&&pointer===null&&
+    (!movement||movement==="roam")&&!dock&&!dockMix&&!space.intro&&!space.depart&&
+    !root.dataset.avatarDock&&!root.dataset.cinema&&!root.dataset.nasa&&!root.dataset.full&&
+    root.dataset.chartFull!=="true"&&root.dataset.idleDeck!=="true"&&
+    (!root.dataset.prices||root.dataset.prices==="hidden")&&
+    (!root.dataset.orbMode||root.dataset.orbMode==="free"));
+   const center=canCenter?emptyMediaCenter({mode:"center",media:pane===upper?space.upper:space.lower,
+    visible:fallbackVisible,radius:Math.max(40,flight.radius+3),elapsedMs:now,
+    reducedMotion:space.reduce,placementAllowed:true,blocked:fallbackBlocked}):null;
+   if(center){
+    // Keep the physics position and its accessible hit target together;
+    // zero-duration normal step preserves resize bookkeeping without roaming.
+    flight.step(0,space,root.dataset.orbMode);
+    centerLeg=advanceEmptyMediaFlight(centerLeg,flight.p,center,elapsed,space.reduce);
+    if(centerLeg){
+     flight.p=centerLeg.position;flight.v={x:0,y:0};flight.opacity=1;
+     root.dataset.hudhudEmptyMediaFlight=centerLeg.ms===700?"centered":"approaching";
+    }
+   }else{
+    if(centerLeg){centerLeg=null;flight.invalidate()}
+    delete root.dataset.hudhudEmptyMediaFlight;
+    flight.step(elapsed/1000*(resting?.12:1),space,root.dataset.orbMode);
+   }
    if(!finished&&flight.introComplete)root.dispatchEvent(new Event("hudhud:clear-intro"));
    const dt=space.reduce?1:elapsed/800;
    dockMix=Math.min(1,Math.max(0,dockMix+(dock?dt:-dt)));
@@ -160,6 +203,7 @@ export function bindHudHudFlight(layer:HTMLElement){
    handle.style.width=handle.style.height=d+"px";
   },
   dispose(){
+   delete root.dataset.hudhudEmptyMediaFlight;
    avatar.dispose();
    observer.disconnect();window.removeEventListener("scroll",mark,true);
    window.visualViewport?.removeEventListener("resize",mark);

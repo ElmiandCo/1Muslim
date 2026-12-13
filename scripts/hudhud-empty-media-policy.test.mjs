@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {resolveEmptyMedia,emptyMediaCenter} from "../app/lib/hudhud-empty-media-policy.mjs";
+import {resolveEmptyMedia,emptyMediaCenter,advanceEmptyMediaFlight} from "../app/lib/hudhud-empty-media-policy.mjs";
+import {readFileSync} from "node:fs";
 const s={"turn":"t2","subject":"cats","scene":"s2"},old={"turn":"t1","subject":"cats","scene":"s1"},dogs={"turn":"t1","subject":"dogs","scene":"s1"},ready={"scope":{"turn":"t2","subject":"cats","scene":"s2"},"verified":true,"decoded":true,"readyToPaint":true},held={"scope":{"turn":"t1","subject":"cats","scene":"s1"},"verified":true,"decoded":true,"painted":true,"validatedFor":{"turn":"t2","subject":"cats","scene":"s2"}},base={"scope":{"turn":"t2","subject":"cats","scene":"s2"},"eligible":true},media={"left":0,"right":390,"top":0,"bottom":320},visible={"left":0,"right":390,"top":0,"bottom":700},geo={"mode":"center","media":{"left":0,"right":390,"top":0,"bottom":320},"visible":{"left":0,"right":390,"top":0,"bottom":700},"radius":34,"placementAllowed":true};
 test("inactive specialized view",()=>assert.equal((()=>resolveEmptyMedia({...base,eligible:false})==="inactive")(),true));
 test("no settled scope",()=>assert.equal((()=>resolveEmptyMedia({...base,scope:{...s,turn:""}})==="inactive")(),true));
@@ -22,3 +23,50 @@ test("respect manual placement",()=>assert.equal((()=>emptyMediaCenter({...geo,p
 test("avoid controls",()=>assert.equal((()=>emptyMediaCenter({...geo,blocked:[{left:180,right:210,top:145,bottom:175}]})===null)(),true));
 test("do not target clipped center",()=>assert.equal((()=>emptyMediaCenter({...geo,visible:{...visible,top:200}})===null)(),true));
 test("release fallback when real media ready",()=>assert.equal((()=>emptyMediaCenter({...geo,mode:"current"})===null)(),true));
+
+test("center approach retains the actual starting point, settles in 700 ms",()=>{
+ const from={x:33,y:45},target={x:195,y:160};
+ let leg=advanceEmptyMediaFlight(null,from,target,0);
+ assert.deepEqual(leg.position,from);
+ for(let i=0;i<14;i++)leg=advanceEmptyMediaFlight(leg,leg.position,target,50);
+ assert.deepEqual(leg.position,target);assert.equal(leg.ms,700);
+});
+test("a swapped pane retargets without teleporting and can settle",()=>{
+ const from={x:195,y:160},target={x:195,y:490};
+ let old=advanceEmptyMediaFlight(null,from,from,0,true);
+ let leg=advanceEmptyMediaFlight(old,old.position,target,0);
+ assert.deepEqual(leg.position,from);
+ for(let i=0;i<14;i++)leg=advanceEmptyMediaFlight(leg,leg.position,target,50);
+ assert.deepEqual(leg.position,target);
+});
+test("background pause does not jump the flight to its destination",()=>{
+ const from={x:0,y:0},target={x:200,y:200};
+ const leg=advanceEmptyMediaFlight(null,from,target,15000);
+ assert.equal(leg.ms,50);assert.ok(leg.position.x>0&&leg.position.x<10);
+});
+test("reduced motion is immediate and the exit leaves the same flight position",()=>{
+ const target={x:195,y:160};
+ const leg=advanceEmptyMediaFlight(null,{x:10,y:10},target,0,true);
+ assert.deepEqual(leg.position,target);
+ assert.equal(advanceEmptyMediaFlight(leg,leg.position,null,16),null);
+});
+test("invalid target cannot move the orb",()=>{
+ assert.equal(advanceEmptyMediaFlight(null,{x:0,y:0},{x:NaN,y:5},16),null);
+});
+test("settled small drift tracks target without restarting the approach",()=>{
+ let leg=advanceEmptyMediaFlight(null,{x:0,y:0},{x:195,y:160},0,true);
+ for(let i=0;i<100;i++){
+  const target=emptyMediaCenter({...geo,elapsedMs:i*16});
+  leg=advanceEmptyMediaFlight(leg,leg.position,target,16);
+  assert.equal(leg.ms,700);assert.deepEqual(leg.position,target);
+ }
+});
+test("mounted binding consumes only matching scoped pane and honors placement",()=>{
+ const source=readFileSync(new URL("../app/components/hudhud-flight-binding.ts",import.meta.url),"utf8");
+ assert.match(source,/node\.dataset\.hudhudEmptyMediaScope===scope/);
+ assert.match(source,/matches\.length===1/);
+ assert.match(source,/!flight\.anchor&&!flight\.held&&!flight\.coast/);
+ assert.match(source,/flight\.p=centerLeg\.position/);
+ assert.match(source,/if\(centerLeg\)\{centerLeg=null;flight\.invalidate\(\)\}/);
+ assert.match(source,/handle\.style\.transform/);
+});

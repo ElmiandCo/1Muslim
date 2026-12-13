@@ -28,3 +28,19 @@ export function emptyMediaCenter({mode,media,visible,radius,elapsedMs=0,reducedM
  const amplitude=reducedMotion?0:Math.max(0,Math.min(4,gap,...blocked.filter(valid).map(b=>clearance(b)-radius)));
  return {x:x+amplitude*Math.sin(t*.8),y:y+amplitude*.65*Math.cos(t*.63)};
 }
+
+/** Advance the single existing flight position toward a scoped empty-pane
+ * target. Retarget pane swaps from the actual position; never teleport or
+ * advance through background-tab time. The stage, not this controller, owns
+ * verified media readiness and the eventual reveal. */
+export function advanceEmptyMediaFlight(previous,position,target,elapsedMs,reducedMotion=false){
+ if(!target)return null;
+ const valid=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y);
+ if(!valid(position)||!valid(target))return null;
+ const delta=Number.isFinite(elapsedMs)?Math.max(0,Math.min(50,elapsedMs)):0;
+ const changed=!previous||Math.hypot(previous.target.x-target.x,previous.target.y-target.y)>12;
+ const leg=changed?{from:{...position},target:{...target},ms:0}:previous;
+ const ms=reducedMotion?700:Math.min(700,leg.ms+delta);
+ const t=ms/700,ease=t*t*(3-2*t);
+ return {from:leg.from,target:leg.target,ms,position:{x:leg.from.x+(target.x-leg.from.x)*ease,y:leg.from.y+(target.y-leg.from.y)*ease}};
+}
