@@ -37,3 +37,14 @@ test("PuLsE route has a category rail, compact expandable rows and shared captio
  assert.match(view,/<VisibleEngagement postId=\{p\.id\}/);assert.match(view,/body:\s*JSON\.stringify\(\{pulse:/);
  assert.match(style,/\.postSummary\{display:grid/);assert.match(style,/\.imageCaption\{[^}]*max-height:36%/);assert.match(style,/prefers-reduced-motion:reduce/);
 });
+
+test("PuLsE controls use decorative SVG paths, never emoji or Unicode icon glyphs",()=>{
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const view=read("app/pulse/PulseExperience.tsx"),dict=read("app/pulse/PulseDictation.tsx"),icon=read("app/pulse/PulseIcon.tsx"),css=read("app/pulse/pulse.module.css");
+ for(const source of [view,dict])assert.doesNotMatch(source,/[\p{Extended_Pictographic}↗↑↓→←‹›＋✦✓×−⌕■◉\uFE0F]/u);
+ assert.match(view,/className=\{styles\.arrow\} aria-hidden="true"><PulseIcon name="arrow-up-right"\/>/);
+ assert.match(view,/<PulseIcon name=\{expanded\?"minus":"plus"\}\/>/);
+ assert.match(dict,/<PulseIcon name=\{listening\?"stop":"mic"\}\/>/);
+ assert.match(icon,/<svg[^>]*viewBox="0 0 24 24"[^>]*stroke="currentColor"[^>]*aria-hidden="true"[^>]*focusable="false"/);
+ assert.match(css,/\.arrow,\.allTopics \.arrow\{[^}]*background:none/);
+});

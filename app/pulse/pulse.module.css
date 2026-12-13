@@ -58,3 +58,16 @@
 @keyframes pulseOpen{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
 @media(min-width:700px){.categoryItem{flex-basis:88px}.allTopics .grid{grid-template-columns:repeat(5,minmax(0,1fr))}.imageCard{max-height:480px}.shell{padding-bottom:36px;}}
 @media(prefers-reduced-motion:reduce){.categoryItem,.expandedContent{animation:none;transition:none;transform:none;}.categoryItem[aria-pressed=true]{transform:none;}}
+
+/* Native SVG controls: no emoji fonts, badges or platform-colored arrow tiles. */
+.uiIcon{display:inline-block;flex:none;width:1.2em;height:1.2em;vertical-align:-.18em;pointer-events:none;color:inherit;}
+.back{display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;font-size:20px!important;}
+.back .uiIcon{width:27px;height:27px;}
+.create,.dictation,.pulseActionRow>button,.categoryHeading button,.expandedActions button,.sectionHead button,.publish{display:inline-flex;align-items:center;justify-content:center;gap:6px;}
+.search>.uiIcon{width:20px;height:20px;flex:none;}
+.arrow,.allTopics .arrow{display:grid;place-items:center;top:8px;right:8px;width:23px;height:23px;background:none;border:0;border-radius:0;color:#fff;filter:drop-shadow(0 1px 2px #0006);}
+.arrow .uiIcon{width:18px;height:18px;}
+.allArtwork .uiIcon{width:27px;height:27px;}
+.expandIndicator{display:grid;place-items:center;}
+.expandIndicator .uiIcon{width:19px;height:19px;}
+.attach .uiIcon{width:20px;height:20px;}
