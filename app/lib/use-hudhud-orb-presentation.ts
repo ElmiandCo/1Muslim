@@ -28,7 +28,9 @@ export function useHudHudOrbPresentation(answer:unknown,playing:boolean,paused:b
   bookmark.current=null;
   setMode("docked");
  }
- return {mode:current,tap,suspend};
+ // Releasing visual docking is not permission to change playback or mic.
+ function releaseFlight(){if(current==="docked")setMode("free")}
+ return {mode:current,tap,suspend,releaseFlight};
 }
 
 type Narration={explanation?:{status:string}|null;key:string|null;playing:boolean;frame?:{narration:{phase:string}};

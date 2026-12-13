@@ -1,4 +1,5 @@
 /** CSS pixels and seconds. No React state, media commands or audio clock ownership. */
+import type {HudHudMovement} from "./hudhud-orb-movement";
 export type Point={x:number;y:number};
 export type Box={left:number;right:number;top:number;bottom:number};
 type Sample=Point&{t:number};
@@ -36,6 +37,9 @@ export function releaseVelocity(samples:Sample[]){
 export class HudHudFlight{
  p:Point;v=zero();radius:number;
  anchor:Point|null=null;
+ movement:HudHudMovement|null=null;
+ private roamSince:number|null=null;
+ private roamFirstLower=false;
  coast=0;elapsed=0;phase=0;recovery=2;
  private hold:{offset:Point;start:Sample;last:Sample;drag:boolean;samples:Sample[]}|null=null;
  private goal:Point;
@@ -54,6 +58,20 @@ export class HudHudFlight{
  get descending(){return !!this.descent&&!this.introComplete}
  get dragging(){return !!this.hold?.drag}
  invalidate(){this.nextPlan=0}
+ /** Motion consent changes only the existing integrator. */
+ setMovement(mode:HudHudMovement,s:Space){
+  this.movement=mode;this.coast=0;this.recovery=2;this.handoff=null;this.opacity=1;
+  this.descent=null;this.introComplete=true;this.roamSince=null;
+  if(mode==="roam"){
+   this.anchor=null;this.roamSince=this.elapsed;
+   const midpoint=(b:Box)=>({x:(b.left+b.right)/2,y:(b.top+b.bottom)/2});
+   this.roamFirstLower=distance(this.p,midpoint(s.upper))<=distance(this.p,midpoint(s.lower));
+  }else{
+   const dest=fit(this.p,s.visible,Math.max(23,this.radius));
+   this.anchor={x:dest.x/s.w,y:dest.y/s.h};this.v=zero();
+  }
+  this.goal={...this.p};this.invalidate();
+ }
  grab(s:Sample){
   this.hold={offset:{x:this.p.x-s.x,y:this.p.y-s.y},start:s,last:s,drag:false,samples:[s]};
   this.coast=0;this.recovery=2;this.v=zero();
@@ -68,7 +86,7 @@ export class HudHudFlight{
   const h=this.hold;if(!h)return "cancel";
   this.move(s);this.hold=null;this.invalidate();
   if(!h.drag)return s.t-h.start.t<450?"tap":"hold";
-  this.handoff=null;this.opacity=1;
+  this.handoff=null;this.opacity=1;this.movement=null;this.roamSince=null;
   const v=releaseVelocity(h.samples),speed=Math.hypot(v.x,v.y);
   if(speed>=320&&!space.reduce){
    this.v=v;this.coast=1+Math.min(1.45,(speed-320)/2200);this.recovery=0;
@@ -82,18 +100,22 @@ export class HudHudFlight{
  cancel(){this.hold=null;this.v=zero();this.invalidate()}
  private plan(s:Space){
   const {upper,lower,visible,w,h}=s;
-  const cycle=s.reduce||s.intro?0:Math.floor(this.elapsed/4);
+  const explicitRoam=this.movement==="roam"&&this.roamSince!==null&&!s.reduce&&!s.intro;
+  const cycle=s.reduce||s.intro?0:Math.floor((explicitRoam?this.elapsed-this.roamSince!:this.elapsed)/4);
   const preferred=this.anchor&&{x:this.anchor.x*w,y:this.anchor.y*h};
   // Visit the last spoken word on alternate legs. Move beside the line,
   // leaving the live captions above the flight layer throughout the approach.
-  const focus=!s.reduce&&cycle%2===1&&!preferred?s.focus:undefined;
-  const region=focus?lower:s.active||cycle%2===0?upper:lower;
+  const roamLower=explicitRoam&&(cycle%2===0?this.roamFirstLower:!this.roamFirstLower);
+  const focus=!s.reduce&&!preferred&&(explicitRoam?roamLower:cycle%2===1)?s.focus:undefined;
+  const region=focus?lower:explicitRoam?(roamLower?lower:upper):s.active||cycle%2===0?upper:lower;
   this.docking=!preferred&&((s.photo&&region===upper)||cycle%3===2);
   const r=Math.max(25,this.radius+7);
   // Inspect photo edges, leaving the subject at the center clear. Recheck
   // all four corners as well as interior points when controls or text move.
   const near=focus?{x:(focus.left+focus.right)/2,y:focus.top-r-13}:null;
-  const target=preferred??near??(this.docking?
+  const nearRadius=Math.min(52,Math.max(26,Math.min(w,h)*.12));
+  const localTarget=preferred&&this.movement==="nearby"&&!s.reduce?{x:preferred.x+Math.sin(this.phase*.7)*nearRadius*.65,y:preferred.y+Math.cos(this.phase*.62)*nearRadius*.65}:null;
+  const target=localTarget??preferred??near??(this.docking?
    {x:cycle%2?region.left:region.right,y:cycle%4<2?region.top:region.bottom}:
    {x:region.left+(.5+.28*Math.sin(this.phase*.71))*(region.right-region.left),
     y:region.top+(.5+.24*Math.cos(this.phase*.89))*(region.bottom-region.top)});
@@ -101,13 +123,16 @@ export class HudHudFlight{
   const consider=(candidate:Point)=>{
    const p=fit(candidate,visible,r);
    let cost=distance(p,target)+.12*distance(p,this.p);
+   if(preferred&&this.movement==="nearby"&&distance(p,preferred)>nearRadius)cost+=800+(distance(p,preferred)-nearRadius)*8;
+   if(explicitRoam&&(p.x<region.left||p.x>region.right||p.y<region.top||p.y>region.bottom))cost+=180;
    for(const obstacle of s.blocked){
     const gap=clearance(p,obstacle);
     if(gap<r)cost+=2000+(r-gap)*15;
    }
    if(cost<best){best=cost;this.goal=p}
   };
-  consider(preferred??fit(target,region,r));
+  consider(localTarget??preferred??fit(target,region,r));
+  if(preferred&&this.movement==="nearby")for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5])consider({x:preferred.x+Math.cos(a)*nearRadius*.72,y:preferred.y+Math.sin(a)*nearRadius*.72});
   if(focus&&near){
    consider(fit({x:near.x,y:focus.bottom+r+13},lower,r));
    for(const x of [focus.left-r-12,focus.right+r+12])consider(fit({x,y:(focus.top+focus.bottom)/2},lower,r));
@@ -236,7 +261,7 @@ export class HudHudFlight{
    }else{
     this.recovery+=t;
     const blend=1-Math.exp(-this.recovery*4);
-    const drift=s.reduce?0:this.anchor?1.5:this.docking?3:7;
+    const drift=s.reduce?0:this.movement==="fixed"?0:this.anchor?1.5:this.docking?3:7;
     const aim=fit({x:this.goal.x+drift*Math.sin(this.phase*1.35),
      y:this.goal.y+drift*(s.listening?1.2:.8)*Math.sin(this.phase*2.1)-s.energy*drift},s.visible,edge);
     const speed=Math.min(1,185/Math.max(1,distance(aim,this.p)*2.25));
