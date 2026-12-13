@@ -98,7 +98,10 @@ test("tapping displayed avatar opens existing global settings directly on Avatar
  assert.match(stage,/new CustomEvent\("1muslim:open-settings",\{detail:\{section:"avatar"\}\}\)/);
  assert.match(stage,/hudStoryAvatarInitials/);
  assert.match(stage,/onError=\{event=>\{event\.currentTarget\.style\.display="none"/);
- assert.match(settings,/type Panel="home"\|"hudhud"\|"profile"\|"avatar"/); // avatar is a real first-party Settings panel
+ const tiles=read("app/components/profile-settings-tiles.ts");
+ assert.match(settings,/import \{profileSettingsTiles as tabs,type ProfileSettingsPanel as Panel\} from "\.\/profile-settings-tiles"/);
+ assert.match(tiles,/type ProfileSettingsPanel="home"\|"hudhud"\|"profile"\|"avatar"/);
+ assert.match(tiles,/\{id:"avatar",title:"Avatars"/); // avatar remains a real first-party Settings panel
  assert.match(settings,/setPanel\(target as Panel\)/);
  assert.match(settings,/SettingsEmbedContext\.Provider value=\{panel as ProfileTab\}/);
  assert.match(css,/\.hudStoryAvatarInitials/);
