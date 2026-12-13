@@ -3,7 +3,7 @@ import {createClient} from "../../../utils/supabase/server";
 import {validPulseTopic,PULSE_LEGACY_TERMS,pulseTopicFromSearch,pulseTitle,pulseBody,pulseEntityFromSearch} from "../../lib/pulse";
 import {classifyPulse} from "../../../lib/server/pulse-classification";
 import {adminDb} from "../../../lib/stripe-unlocked";
-type FeedRow={id:string;author_id:string;body:string;created_at:string;post_theme:string;pulse_title?:string|null;pulse_text?:string|null;pulse_tags?:string[]|null;pulse_entities?:string[]|null;pulse_tag_method?:string|null};
+type FeedRow={id:string;author_id:string;body:string;created_at:string;post_theme:string;post_type:"pulse"|"community";pulse_title?:string|null;pulse_text?:string|null;pulse_tags?:string[]|null;pulse_entities?:string[]|null;pulse_tag_method?:string|null};
 export async function GET(request:Request){
  const url=new URL(request.url);
  const limitInput=Number(url.searchParams.get("limit")||100);
@@ -20,8 +20,13 @@ export async function GET(request:Request){
  const topicParam=url.searchParams.get("topic");
  const topic=validPulseTopic(topicParam)?topicParam:pulse&&q?pulseTopicFromSearch(q):null;
  const authorId=url.searchParams.get("authorId")||"";
- const columns=pulse?"id,author_id,body,created_at,post_theme,pulse_title,pulse_text,pulse_tags,pulse_entities,pulse_tag_method" as const:"id,author_id,body,created_at,post_theme" as const;
+ const columns=pulse?"id,author_id,body,created_at,post_theme,post_type,pulse_title,pulse_text,pulse_tags,pulse_entities,pulse_tag_method" as const:"id,author_id,body,created_at,post_theme,post_type" as const;
  let query=db.from("ummah_feed_posts").select(columns);
+ const postType=url.searchParams.get("post_type");
+ if(postType!==null){
+  if(postType!=="pulse"&&postType!=="community")return NextResponse.json({error:"Invalid post type"},{status:400});
+  query=query.eq("post_type",postType);
+ }
  const feed=url.searchParams.get("feed");
  if(pulse&&feed==="following"){
   const {data:{user}}=await db.auth.getUser();
@@ -127,7 +132,7 @@ export async function POST(request:NextRequest){
  const profanity=/(^|[^a-z])f[\\W_]*u[\\W_]*c[\\W_]*k(?:[\\W_]*(?:s|e[\\W_]*d|i[\\W_]*n[\\W_]*g))?(?=$|[^a-z])/i.test(text.normalize("NFKC"));
  const classification=pulseInput&&!profanity?await classifyPulse(request,text):null;
  const pulseFields=pulseInput?{pulse_title:pulseHeading||pulseTitle(pulseText),pulse_text:pulseText,pulse_tags:classification?.tags||["daily-life"],pulse_entities:classification?.entities||[],pulse_tag_method:classification?.method||"local"}:{};
- const {data,error}=await db.from("ummah_feed_posts").insert({author_id:user.id,body:text,post_theme,...pulseFields}).select("id,author_id,body,created_at,post_theme").single();
+ const {data,error}=await db.from("ummah_feed_posts").insert({author_id:user.id,body:text,post_theme,...pulseFields}).select("id,author_id,body,created_at,post_theme,post_type").single();
  if(error){console.error("community-post-insert",error.code,error.message);const permission=error.code==="42501";return NextResponse.json({error:permission?"Posting is blocked by database permissions. Please contact 1Muslim support.":"Publishing failed on the server. Your draft is safe; please try again.",code:error.code||"POST_INSERT_FAILED"},{status:permission?403:503})}
  if(profanity){
   // A submitted post is briefly accepted, then immediately removed server-side.

@@ -23,7 +23,7 @@ export const PULSE_TOPICS=[
  ["Daily life","daily-life","#555064","#d0c4dd",/(?!)/]
 ] as const;
 export type PulseTopic=typeof PULSE_TOPICS[number][1];
-export type PulsePost={id:string;author_id:string;author_name:string;author_handle:string;author_avatar_url?:string|null;body:string;created_at:string;media_url:string|null;media_type:string|null;pulse_title?:string|null;pulse_text?:string|null;pulse_tags?:string[]|null;pulse_entities?:string[]|null;pulse_tag_method?:string|null;view_count?:number|null};
+export type PulsePost={id:string;author_id:string;author_name:string;author_handle:string;author_avatar_url?:string|null;body:string;created_at:string;media_url:string|null;media_type:string|null;post_type?:"pulse"|"community";pulse_title?:string|null;pulse_text?:string|null;pulse_tags?:string[]|null;pulse_entities?:string[]|null;pulse_tag_method?:string|null;view_count?:number|null};
 export function pulseTags(body:string):PulseTopic[]{
  const matched=PULSE_TOPICS.filter(t=>t[4].test(body)).map(t=>t[1]);
  return matched.length?matched:["daily-life"];

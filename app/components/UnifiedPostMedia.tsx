@@ -1,4 +1,5 @@
 "use client";
+import {currentInteractionSource} from "../lib/social-interaction-source";
 import OneMuslimVideo from "./OneMuslimVideo";
 import {EmoTextComposer,EmoTextContent} from "./EmoTexts";
 import Link from "next/link";
@@ -12,7 +13,7 @@ type Props={postId:string;mediaUrl?:string|null;mediaType?:string|null;youtubeId
 const relative=(date:string)=>{const seconds=Math.max(0,Math.floor((Date.now()-new Date(date).getTime())/1000));if(seconds<60)return "now";if(seconds<3600)return Math.floor(seconds/60)+"m";if(seconds<86400)return Math.floor(seconds/3600)+"h";if(seconds<604800)return Math.floor(seconds/86400)+"d";return new Date(date).toLocaleDateString(undefined,{month:"short",day:"numeric"})};
 function Icon({name}:{name:"heart"|"comment"|"save"|"share"|"reply"|"dislike"}){const paths={heart:<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/>,comment:<path d="M20 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-4.5a8.5 8.5 0 1 1 15.1-5Z"/>,save:<path d="M6 3h12v18l-6-4-6 4V3Z"/>,share:<path d="M12 16V3m0 0L7 8m5-5 5 5M4 14v6h16v-6"/>,reply:<path d="m9 17-5-5 5-5M4 12h10a6 6 0 0 1 6 6"/>,dislike:<path d="M17 14V2H6a3 3 0 0 0-2.8 2L1 11a3 3 0 0 0 2.8 4H9l-1 6 2 1 7-8Zm0-12h5v12h-5"/>};return <svg width="19" height="19" style={{width:19,height:19,minWidth:19,minHeight:19,maxWidth:19,maxHeight:19,display:"block",flexShrink:0}} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>}
 export default function UnifiedPostMedia({postId,mediaUrl,mediaType,youtubeId,contentKind="post",showVideo=true,focusCommentId=null,sheetMode=false,nightMode=false,immersiveMode=false,shareSurface}:Props){
- const articleMode=contentKind==="magazine";const commentsEndpoint=articleMode?"/api/qibla-social/comments":"/api/ummah-comments";const engagementEndpoint=articleMode?"/api/qibla-social/engagement":"/api/ummah-post-engagement";const reactionEndpoint=articleMode?"/api/qibla-social/comment-reactions":"";const entityPayload=articleMode?{articleId:postId}:{postId};
+ const articleMode=contentKind==="magazine";const commentsEndpoint=articleMode?"/api/qibla-social/comments":"/api/ummah-comments";const engagementEndpoint=articleMode?"/api/qibla-social/engagement":"/api/ummah-post-engagement";const reactionEndpoint=articleMode?"/api/qibla-social/comment-reactions":"";const entityPayload=articleMode?{articleId:postId}:{postId,interaction_source:currentInteractionSource(shareSurface)};
  const pendingReaction=useRef(new Set<"liked"|"saved">());
  const pendingCommentReaction=useRef(new Set<string>());
  const requestEpoch=useRef(0);
@@ -115,14 +116,14 @@ export default function UnifiedPostMedia({postId,mediaUrl,mediaType,youtubeId,co
   void loadEngagement();
  }
 };
- const dislikeComment=async(c:Comment)=>{setError("");try{const r=await fetch(articleMode?reactionEndpoint:"/api/ummah-comment-dislikes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(articleMode?{commentId:c.id,kind:"dislike"}:{commentId:c.id})});const j=await r.json();if(!r.ok)throw Error(j.error||"Could not dislike comment");setComments(old=>old.map(x=>x.id===c.id?{...x,disliked:j.disliked,dislikes:Math.max(0,(x.dislikes||0)+(j.disliked?1:-1))}:x))}catch(e){setError(e instanceof Error?e.message:"Unable to update dislike")}};
+ const dislikeComment=async(c:Comment)=>{setError("");try{const r=await fetch(articleMode?reactionEndpoint:"/api/ummah-comment-dislikes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(articleMode?{commentId:c.id,kind:"dislike"}:{commentId:c.id,interaction_source:currentInteractionSource(shareSurface)})});const j=await r.json();if(!r.ok)throw Error(j.error||"Could not dislike comment");setComments(old=>old.map(x=>x.id===c.id?{...x,disliked:j.disliked,dislikes:Math.max(0,(x.dislikes||0)+(j.disliked?1:-1))}:x))}catch(e){setError(e instanceof Error?e.message:"Unable to update dislike")}};
  const likeComment=async(c:Comment)=>{
  const key=c.id+":like";if(pendingCommentReaction.current.has(key))return;
  pendingCommentReaction.current.add(key);setError("");
  const before=c.liked;
  setComments(old=>old.map(x=>x.id===c.id?{...x,liked:!before,likes:Math.max(0,x.likes+(before?-1:1))}:x));
  try{
-  const r=await fetch(articleMode?reactionEndpoint:"/api/ummah-comment-likes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(articleMode?{commentId:c.id,kind:"like"}:{commentId:c.id})});
+  const r=await fetch(articleMode?reactionEndpoint:"/api/ummah-comment-likes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(articleMode?{commentId:c.id,kind:"like"}:{commentId:c.id,interaction_source:currentInteractionSource(shareSurface)})});
   const data=await r.json();
   if(!r.ok)throw Error(data.error||"Could not like comment");
   if(typeof data.liked==="boolean"&&data.liked!==!before){

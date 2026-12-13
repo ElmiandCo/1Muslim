@@ -7,3 +7,14 @@ test("explicit HudHud commands route; never publish",()=>{assert.equal(pulseComm
 test("personalized ranking differs by explicit topic",()=>{const common={author_id:"x",author_name:"x",author_handle:"",created_at:"2026-12-13T12:00:00Z",media_url:null,media_type:null};const rows=[{...common,id:"a",body:"Elephants"},{...common,id:"b",body:"Space and stars"}];assert.equal(rankPulse(rows,["space"],[],[],Date.parse(common.created_at))[0].id,"b");assert.equal(rankPulse(rows,["animals"],[],[],Date.parse(common.created_at))[0].id,"a")});
 
 test("private draft handoff and individual prophet aliases",()=>{assert.deepEqual(pulseDraftFromCommand("Create a new Pulse topic about elephants with an image of an elephant"),{title:"elephants",body:"",imagePrompt:"an elephant"});assert.equal(pulseDraftFromCommand("show me the latest pulse post"),null);assert.equal(pulseEntityFromSearch("Prophet Musa")?.[0],"musa");assert.equal(pulseEntityFromSearch("Moses")?.[0],"musa")});
+
+import {interactionSourceForPath,resolveInteractionSource} from "../app/lib/social-interaction-source.ts";
+test("post interaction attribution is separate from the target post type",()=>{
+ for(const [path,source] of [["/pulse","pulse"],["/profile/alice","profile"],["/posts/story/abc","community"],["/community","community"],["/search","home"],["/hudhud","hudhud"],["/messages","unknown"],["/pulse-other","unknown"]])assert.equal(interactionSourceForPath(path),source);
+ const req=new Request("https://1muslim.live/api/ummah-post-engagement",{headers:{referer:"https://1muslim.live/profile?private=ignored"}});
+ assert.equal(resolveInteractionSource(req,undefined),"profile");
+ assert.equal(resolveInteractionSource(req,"pulse"),"pulse");
+ assert.equal(resolveInteractionSource(req,"unrecognized-source"),"profile");
+ assert.equal(resolveInteractionSource(new Request("https://1muslim.live/api/ummah-comments",{headers:{referer:"https://other.example/pulse"}}),undefined),"unknown");
+ assert.equal(resolveInteractionSource(new Request("https://1muslim.live/api/ummah-comments"),undefined),"unknown");
+});

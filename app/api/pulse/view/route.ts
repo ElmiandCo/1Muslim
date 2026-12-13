@@ -11,7 +11,7 @@ export async function POST(req:NextRequest){
  if(error||!post)return NextResponse.json({error:"Post unavailable"},{status:404});
  try{
   const admin=adminDb();
-  const result=await admin.from("pulse_post_views").upsert({post_id:id,viewer_id:user.id},{onConflict:"post_id,viewer_id",ignoreDuplicates:true});
+  const result=await admin.from("pulse_post_views").upsert({post_id:id,viewer_id:user.id,interaction_source:"pulse"},{onConflict:"post_id,viewer_id",ignoreDuplicates:true});
   if(result.error)return NextResponse.json({error:"Views unavailable"},{status:503});
   const {count,error:countError}=await admin.from("pulse_post_views").select("post_id",{count:"exact",head:true}).eq("post_id",id);
   if(countError)return NextResponse.json({error:"Views unavailable"},{status:503});
