@@ -221,3 +221,14 @@ test("focused checkout hides the complete floating launcher and preserves authen
  assert.ok(ui.includes('checkoutReady===false&&'));
  assert.ok(ui.includes('setRefreshKey(n=>n+1)'));
 });
+
+test("guests can browse public membership and sponsorship pricing, but payment and completion stay authenticated",()=>{
+ const middleware=read("utils/supabase/proxy.ts");
+ const checkout=read("app/api/membership/checkout/route.ts");
+ const sponsor=read("app/api/membership/sponsor/route.ts");
+ assert.ok(middleware.includes('pathname === "/membership" || pathname === "/membership/sponsor"'));
+ assert.ok(!middleware.includes('pathname.startsWith("/membership")'));
+ assert.ok(!middleware.includes('pathname === "/membership/complete"'));
+ assert.ok(checkout.includes('if(!user)return NextResponse.json'));
+ assert.ok(sponsor.includes('if(!user)return json'));
+});

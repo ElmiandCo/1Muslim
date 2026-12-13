@@ -49,7 +49,9 @@ export async function updateSession(request: NextRequest) {
   const publicInformationPage = pathname === "/about" ||
     pathname === "/platform" || pathname === "/features" ||
     pathname.startsWith("/features/") || pathname === "/growth" ||
-    pathname === "/data-policy" || pathname === "/llms.txt";
+    pathname === "/data-policy" || pathname === "/llms.txt" ||
+    // Public pricing only; payment, claim and entitlement verification still require authentication.
+    pathname === "/membership" || pathname === "/membership/sponsor";
   const guestAllowed = publicInformationPage || pathname === "/" || pathname === "/search" || pathname.startsWith("/quran-recitals") || pathname === "/messages" || pathname.startsWith("/messages/call/") || pathname === "/messenger-design" || pathname.startsWith("/auth") ||
     pathname.startsWith("/terms") || pathname.startsWith("/privacy") ||
     pathname.startsWith("/api/") || pathname.startsWith("/_next/") ||
