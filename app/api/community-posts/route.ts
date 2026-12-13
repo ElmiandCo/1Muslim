@@ -21,7 +21,7 @@ export async function GET(request:Request){
  const topic=validPulseTopic(topicParam)?topicParam:pulse&&q?pulseTopicFromSearch(q):null;
  const authorId=url.searchParams.get("authorId")||"";
  const columns=pulse?"id,author_id,body,created_at,post_theme,pulse_title,pulse_text,pulse_tags,pulse_entities,pulse_tag_method" as const:"id,author_id,body,created_at,post_theme" as const;
- let query=db.from("ummah_feed_posts").select(columns).overrideTypes<FeedRow[],{merge:false}>();
+ let query=db.from("ummah_feed_posts").select(columns);
  const feed=url.searchParams.get("feed");
  if(pulse&&feed==="following"){
   const {data:{user}}=await db.auth.getUser();
@@ -54,7 +54,7 @@ export async function GET(request:Request){
   if(!ids.length)return NextResponse.json({posts:[],viewer_id:(await db.auth.getUser()).data.user?.id||null,has_more:false});
   query=query.in("author_id",ids);
  }
- const [{data,error},{data:auth}]=await Promise.all([query.order("created_at",{ascending:false}).range(offset,offset+limit-1),db.auth.getUser()]);
+ const [{data,error},{data:auth}]=await Promise.all([query.order("created_at",{ascending:false}).range(offset,offset+limit-1).overrideTypes<FeedRow[],{merge:false}>(),db.auth.getUser()]);
  if(error)return NextResponse.json({error:"Community feed unavailable"},{status:503});
  const posts=data||[];
  const ids=[...new Set(posts.map(p=>p.author_id).filter((id):id is string=>typeof id==="string"))];
