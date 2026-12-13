@@ -93,9 +93,9 @@ export function pulseCommand(line:string):string|null{
 // A draft handoff is local to the current browser tab; never put unpublished text in URLs.
 export function pulseDraftFromCommand(input:string):{title:string;body:string;imagePrompt:string}|null{
  if(pulseCommand(input)!=="/pulse?compose=1")return null;
- const match=input.match(/\b(?:create|write|make|draft|start) (?:a |my |a new |new )?pulse (?:post|topic)(.*)$/is);
+ const match=input.match(/\b(?:create|write|make|draft|start) (?:a |my |a new |new )?pulse (?:post|topic)([\s\S]*)$/i);
  let rest=(match?.[1]||"").trim(),imagePrompt="";
- const art=rest.match(/(?:^|\s|[,.])(?:with|and add|add|and give me|give me)\s+(?:an?\s+)?(?:image|picture|photo)\s+of\s+(.+)$/is);
+ const art=rest.match(/(?:^|\s|[,.])(?:with|and add|add|and give me|give me)\s+(?:an?\s+)?(?:image|picture|photo)\s+of\s+([\s\S]+)$/i);
  if(art){imagePrompt=art[1].trim().replace(/[.!?]+$/,"").slice(0,300);rest=rest.slice(0,art.index).trim().replace(/[,.;]+$/,"")}
  const isBody=/^(?:[:–—]|saying\b)/i.test(rest);
  const text=rest.replace(/^(?:[:–—]\s*|(?:about|on|saying)\s+)/i,"").trim();
