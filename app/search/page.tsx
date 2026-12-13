@@ -190,7 +190,8 @@ export default function SearchHub() {
           const status=await response.json() as {unlocked?:boolean;securityAccess?:boolean};
           // Paying the one-time Security Access fee must permanently stop
           // the pay-or-not gate, even without a monthly subscription.
-          if(status.unlocked===true||status.securityAccess===true||entryPaidOrUnknown(status)){if(active)setAccessChoice("done");return}
+          if(status.unlocked===true||status.securityAccess===true){if(active)setAccessChoice("done");return}
+          if(entryPaidOrUnknown(status)){if(active)setAccessChoice("done");return}
           if(active)setEntryAccessIdentity(identity.slice("member:".length));
         }catch{if(active)setAccessChoice("done");return}
       }
