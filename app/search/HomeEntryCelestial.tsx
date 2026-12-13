@@ -2,6 +2,7 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {magneticField} from "magvar";
 import {bearingToKaaba,nearestDirection,wrapDirection} from "../lib/qibla-bearing";
+import {rememberQiblaLocation,forgetQiblaLocation} from "../lib/qibla-session-location";
 import {qiblaAngularError,qiblaMagneticCapture,qiblaDockScale} from "../lib/hudhud-entry-launch";
 
 type Coordinates={latitude:number;longitude:number};
@@ -22,23 +23,24 @@ export function useEntryDirection(active:boolean){
   navigator.geolocation.getCurrentPosition(position=>{
    if(!mounted.current||sequence.current!==id)return;
    busy.current=false;
-   setCoords({latitude:position.coords.latitude,longitude:position.coords.longitude});setStatus("ready");
+   const coords={latitude:position.coords.latitude,longitude:position.coords.longitude,accuracy:position.coords.accuracy};
+   rememberQiblaLocation(coords);setCoords(coords);setStatus("ready");
   },error=>{
    if(!mounted.current||sequence.current!==id)return;
-   busy.current=false;setStatus(error.code===1?"denied":"unavailable");
+   busy.current=false;if(error.code===1)forgetQiblaLocation();setStatus(error.code===1?"denied":"unavailable");
   },{enableHighAccuracy:false,timeout:12000,maximumAge:60000});
  },[]);
  useEffect(()=>{
   mounted.current=active;
   if(!active){setMotion(false);setHeading(null);setCoords(null);setStatus("idle");setSensorReliable(false);setAligned(false);return}
-  let current=true;
-  // Ask on entry through the visible action. Only reuse previously granted
-  // browser permission automatically; the first prompt is user-initiated.
-  if(navigator.permissions)void navigator.permissions.query({name:"geolocation"}).then(p=>{
-   if(current&&p.state==="granted")locate();
-  }).catch(()=>{});
-  return()=>{current=false;mounted.current=false;busy.current=false;++sequence.current;++motionRequest.current};
+  // No automatic location lookup, even with previously granted permission.
+  // Only the affirmative navigation action starts the location and motion APIs.
+  return()=>{mounted.current=false;busy.current=false;++sequence.current;++motionRequest.current};
  },[active,locate]);
+ const stop=()=>{
+  ++sequence.current;++motionRequest.current;busy.current=false;
+  setMotion(false);setHeading(null);setCoords(null);setStatus("idle");setSensorReliable(false);setAligned(false);
+ };
  const enable=()=>{
   locate();
   const ctor=window.DeviceOrientationEvent as PermissionConstructor|undefined;
@@ -90,7 +92,7 @@ export function useEntryDirection(active:boolean){
   const next=nearestDirection(previous.current,bearing+north);
   previous.current=next;setAngle(next);
  },[bearing,north]);
- return {bearing,angle,north,live,status,enable,aligned:capturable&&aligned,magnification:qiblaDockScale(capturable,error)};
+ return {bearing,angle,north,live,status,enable,stop,aligned:capturable&&aligned,magnification:qiblaDockScale(capturable,error)};
 }
 const stars=[
  [18,78,1.4],[78,18,1.7],[154,-12,1],[252,8,1.5],[322,28,2.1],[390,82,1.4],

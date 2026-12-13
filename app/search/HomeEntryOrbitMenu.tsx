@@ -1,6 +1,6 @@
 "use client";
-import {useRef,useState,type PointerEvent,type CSSProperties} from "react";
-import {ENTRY_TOPICS,ENTRY_ORBIT_STEP,entryTopicStep,entryOrbitPoint,entryOrbitDelta,entrySpinStep,type EntryTopic} from "../lib/hudhud-entry-launch";
+import {useEffect,useLayoutEffect,useRef,useState,type PointerEvent,type CSSProperties} from "react";
+import {ENTRY_TOPICS,ENTRY_ORBIT_STEP,entryTopicStep,entryOrbitPoint,entryOrbitDelta,entrySpinStep,entryGateSettleAngle,type EntryTopic} from "../lib/hudhud-entry-launch";
 
 /** Consistent, recognizable vector icons. No external font or emoji glyph dependency. */
 export function EntryDestinationIcon({id}:{id:EntryTopic}){
@@ -41,48 +41,162 @@ export function EntryDestinationIcon({id}:{id:EntryTopic}){
   </>:null}
  </svg>;
 }
-export default function HomeEntryOrbitMenu({selected,onSelect,captured=false,focused=false}:{selected:EntryTopic;onSelect:(id:EntryTopic)=>void;captured?:boolean;focused?:boolean}){
+type Motion={start:number;rotation:number;steps:number;phase:"drag"|"settle"};
+type Drag={pointer:number;angle:number;rotation:number;steps:number;start:number;x:number;y:number;moved:boolean};
+type Center={x:number;y:number;size:number};
+const centerOf=(node:HTMLElement):Center=>{const b=node.getBoundingClientRect();return {x:b.left+b.width/2,y:b.top+b.height/2,size:b.width}};
+/** The carbon ring and icon transforms share one frame clock. No React
+ * render or left/top layout on each finger movement. */
+export default function HomeEntryOrbitMenu({selected,onSelect,onSpinStart,onSpinEnd,captured=false,focused=false}:{selected:EntryTopic;onSelect:(id:EntryTopic)=>void;onSpinStart?:()=>void;onSpinEnd?:()=>void;captured?:boolean;focused?:boolean}){
  const active=Math.max(0,ENTRY_TOPICS.findIndex(x=>x.id===selected));
- const menu=useRef<HTMLDivElement>(null);
- const drag=useRef<{pointer:number;angle:number;rotation:number;steps:number;start:number;x:number;y:number;moved:boolean}|null>(null);
- const [motion,setMotion]=useState({offset:0,dragging:false});
- const suppressClickUntil=useRef(0),wheelAt=useRef(0);
- const angle=(e:PointerEvent<HTMLDivElement>)=>{
-  const b=menu.current?.getBoundingClientRect();
-  return b?Math.atan2(e.clientY-b.top-b.height/2,e.clientX-b.left-b.width/2)*180/Math.PI:0;
+ const menu=useRef<HTMLDivElement>(null),rotor=useRef<HTMLDivElement>(null),latch=useRef<HTMLSpanElement>(null);
+ const buttons=useRef<(HTMLButtonElement|null)[]>([]);
+ const drag=useRef<Drag|null>(null),motion=useRef<Motion|null>(null),center=useRef<Center|null>(null);
+ const [spinning,setSpinning]=useState(false);
+ const moving=useRef(false),frame=useRef(0),suppressClickUntil=useRef(0),wheelAt=useRef(0);
+ const selectRef=useRef(onSelect);selectRef.current=onSelect;
+ const startRef=useRef(onSpinStart);startRef.current=onSpinStart;
+ const endRef=useRef(onSpinEnd);endRef.current=onSpinEnd;
+ const cancelFrame=()=>{if(frame.current)cancelAnimationFrame(frame.current);frame.current=0};
+ const clearPaint=()=>{
+  for(const button of buttons.current){button?.style.removeProperty("--orbit-live-x");button?.style.removeProperty("--orbit-live-y")}
+  rotor.current?.style.removeProperty("--orbit-live-angle");
+  if(menu.current)menu.current.dataset.motion="idle";
+ };
+ const paint=(m:Motion)=>{
+  const visualIndex=entryTopicStep(m.start,-m.steps);
+  const visualTopic=ENTRY_TOPICS[visualIndex].id;
+  const offset=m.rotation-m.steps*ENTRY_ORBIT_STEP;
+  const size=center.current?.size||0;
+  if(!size)return;
+  rotor.current?.style.setProperty("--orbit-live-angle",(m.rotation-m.start*ENTRY_ORBIT_STEP)+"deg");
+  if(latch.current)latch.current.dataset.kaaba=String(visualTopic==="kaaba");
+  for(let index=0;index<ENTRY_TOPICS.length;index++){
+   const node=buttons.current[index];if(!node)continue;
+   const p=entryOrbitPoint(index,visualIndex,visualTopic,offset);
+   node.style.setProperty("--orbit-live-x",((p.x-50)*size/100).toFixed(3)+"px");
+   node.style.setProperty("--orbit-live-y",((p.y-50)*size/100).toFixed(3)+"px");
+   const next=String(index===visualIndex);if(node.dataset.selected!==next)node.dataset.selected=next;
+  }
+ };
+ const beginMotion=(m:Motion)=>{
+  motion.current=m;moving.current=true;
+  if(menu.current){menu.current.dataset.spinning="true";menu.current.dataset.motion=m.phase}
+  setSpinning(true);
+ };
+ useLayoutEffect(()=>{
+  if(spinning||moving.current)return;
+  clearPaint();
+  for(let i=0;i<buttons.current.length;i++){const node=buttons.current[i];if(node)node.dataset.selected=String(i===active)}
+  if(latch.current)latch.current.dataset.kaaba=String(selected==="kaaba");
+ },[active,selected,spinning,focused]);
+ useEffect(()=>()=>{cancelFrame();drag.current=null;motion.current=null;moving.current=false},[]);
+ useEffect(()=>{
+  if(!focused)return;
+  cancelFrame();drag.current=null;motion.current=null;
+  if(moving.current)endRef.current?.();
+  moving.current=false;setSpinning(false);clearPaint();
+ },[focused]);
+ const angleAt=(x:number,y:number)=>{
+  const b=center.current;if(!b)return null;
+  const dx=x-b.x,dy=y-b.y;
+  // The center has no useful angular coordinate; crossing it must not flip
+  // the ring by 180 degrees. Resume from the next valid radial sample.
+  if(Math.hypot(dx,dy)<b.size*.12)return null;
+  return Math.atan2(dy,dx)*180/Math.PI;
+ };
+ const settle=(start:number,from:number,steps:number,commit:boolean)=>{
+  cancelFrame();beginMotion({start,rotation:from,steps,phase:"settle"});
+  const target=steps*ENTRY_ORBIT_STEP;
+  const duration=Math.min(380,Math.max(140,140+Math.abs(target-from)*1.25));
+  const finish=()=>{
+   paint({start,rotation:target,steps,phase:"settle"});
+   frame.current=0;motion.current=null;moving.current=false;
+   if(commit)selectRef.current(ENTRY_TOPICS[entryTopicStep(start,-steps)].id);
+   endRef.current?.();setSpinning(false);
+  };
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches||Math.abs(target-from)<.05){finish();return}
+  const began=performance.now();
+  const tick=(now:number)=>{
+   const progress=Math.min(1,Math.max(0,(now-began)/duration));
+   if(progress>=1){finish();return}
+   const m:Motion={start,rotation:entryGateSettleAngle(from,target,progress),steps,phase:"settle"};
+   motion.current=m;paint(m);frame.current=requestAnimationFrame(tick);
+  };
+  paint({start,rotation:from,steps,phase:"settle"});frame.current=requestAnimationFrame(tick);
+ };
+ const pick=(index:number)=>{
+  if(focused||moving.current||!menu.current)return;
+  if(index===active){selectRef.current(ENTRY_TOPICS[index].id);return}
+  center.current=centerOf(menu.current);
+  const delta=entryOrbitDelta(-active*ENTRY_ORBIT_STEP,-index*ENTRY_ORBIT_STEP);
+  startRef.current?.();
+  settle(active,0,Math.round(delta/ENTRY_ORBIT_STEP),true);
  };
  const start=(e:PointerEvent<HTMLDivElement>)=>{
-  if(focused||e.button!==0||!e.isPrimary)return;
-  drag.current={pointer:e.pointerId,angle:angle(e),rotation:0,steps:0,start:active,x:e.clientX,y:e.clientY,moved:false};
+  if(focused||e.button!==0||!e.isPrimary||!menu.current)return;
+  center.current=centerOf(menu.current);
+  const a=angleAt(e.clientX,e.clientY);if(a===null)return;
+  // A finger can catch the moving gate at its current visual angle, instead
+  // of being rejected until a previous snap has completed.
+  const caught=moving.current&&motion.current?.phase==="settle"?motion.current:null;
+  if(moving.current&&!caught)return;
+  if(caught)cancelFrame();
+  drag.current={pointer:e.pointerId,angle:a,rotation:caught?.rotation||0,steps:caught?.steps||0,start:caught?.start??active,x:e.clientX,y:e.clientY,moved:!!caught};
+  // Capture on the original target, preserving the ordinary tap/click.
+  try{(e.target as Element).setPointerCapture(e.pointerId)}catch{}
+  if(caught){
+   beginMotion({...caught,phase:"drag"});
+   try{e.currentTarget.setPointerCapture(e.pointerId)}catch{}
+  }
  };
  const move=(e:PointerEvent<HTMLDivElement>)=>{
   const d=drag.current;if(!d||d.pointer!==e.pointerId)return;
-  const a=angle(e);
-  d.rotation+=entryOrbitDelta(d.angle,a);d.angle=a;
+  const raw=e.nativeEvent;
+  const samples=typeof raw.getCoalescedEvents==="function"?raw.getCoalescedEvents():[];
+  for(const sample of samples.length?samples:[raw]){
+   const a=angleAt(sample.clientX,sample.clientY);
+   if(a===null){d.angle=NaN;continue}
+   if(Number.isFinite(d.angle))d.rotation+=entryOrbitDelta(d.angle,a);
+   d.angle=a;
+  }
   if(!d.moved){
-   if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<7)return;
-   d.moved=true;
+   if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<3)return;
+   d.moved=true;startRef.current?.();
+   beginMotion({start:d.start,rotation:d.rotation,steps:d.steps,phase:"drag"});
    try{e.currentTarget.setPointerCapture(e.pointerId)}catch{}
   }
   if(e.cancelable)e.preventDefault();
-  const steps=entrySpinStep(d.start,d.steps,d.rotation);
-  if(steps!==d.steps){d.steps=steps;onSelect(ENTRY_TOPICS[entryTopicStep(d.start,-steps)].id)}
-  setMotion({offset:d.rotation-d.steps*ENTRY_ORBIT_STEP,dragging:true});
+  d.steps=entrySpinStep(d.start,d.steps,d.rotation);
+  motion.current={start:d.start,rotation:d.rotation,steps:d.steps,phase:"drag"};
+  if(!frame.current)frame.current=requestAnimationFrame(()=>{
+   frame.current=0;const current=motion.current;
+   if(current?.phase==="drag")paint(current);
+  });
  };
- const stop=(e:PointerEvent<HTMLDivElement>)=>{
+ const stop=(e:PointerEvent<HTMLDivElement>,commit:boolean)=>{
   const d=drag.current;if(!d||d.pointer!==e.pointerId)return;
   drag.current=null;
-  if(d.moved)suppressClickUntil.current=performance.now()+450;
-  setMotion({offset:0,dragging:false});
+  if(!d.moved)return;
+  suppressClickUntil.current=performance.now()+350;
+  settle(d.start,d.rotation,commit?d.steps:0,commit);
  };
  return <div ref={menu} className="hhEntryOrbitMenu" aria-label="Rotate to choose an entrance destination"
-  data-soft-lock={selected!=="kaaba"} data-spinning={motion.dragging} data-focused={focused}
-  onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}
-  onClickCapture={e=>{if(performance.now()<suppressClickUntil.current){e.preventDefault();e.stopPropagation()}}}
+  data-soft-lock={selected!=="kaaba"} data-spinning={spinning} data-focused={focused}
+  onPointerDown={start} onPointerMove={move} onPointerUp={e=>stop(e,true)} onPointerCancel={e=>stop(e,false)}
+  onLostPointerCapture={e=>{if(e.target===e.currentTarget)stop(e,false)}}
+  onClickCapture={e=>{if(e.detail>0&&(moving.current||performance.now()<suppressClickUntil.current)){e.preventDefault();e.stopPropagation()}}}
   onWheel={e=>{
-   if(focused||Math.abs(e.deltaY)+Math.abs(e.deltaX)<12||performance.now()-wheelAt.current<160)return;
-   wheelAt.current=performance.now();onSelect(ENTRY_TOPICS[entryTopicStep(active,(e.deltaX||e.deltaY)>0?1:-1)].id);
+   if(focused||moving.current||Math.abs(e.deltaY)+Math.abs(e.deltaX)<12||performance.now()-wheelAt.current<160)return;
+   wheelAt.current=performance.now();pick(entryTopicStep(active,(e.deltaX||e.deltaY)>0?1:-1));
   }}>
+  <div className="hhEntryGateMechanism" aria-hidden="true">
+   <div className="hhEntryGateMist"/>
+   <div ref={rotor} className="hhEntryGateRotor" style={{"--orbit-rest-angle":(-active*ENTRY_ORBIT_STEP)+"deg"} as CSSProperties}>
+    <span className="hhEntryCarbonRim"/><span className="hhEntryGateTrack"/><span className="hhEntryGateSegments"/>
+   </div>
+   <span ref={latch} className="hhEntryGateLatch" data-kaaba={selected==="kaaba"}/>
+  </div>
   <svg className="hhEntryOrbitGesture" viewBox="0 0 400 400" aria-hidden="true">
    <circle cx="200" cy="200" r="163" fill="none" stroke="transparent" strokeWidth="100"/>
   </svg>
@@ -93,15 +207,15 @@ export default function HomeEntryOrbitMenu({selected,onSelect,captured=false,foc
   <div className="hhEntryOrbitItems" role="group" aria-label="Entrance destinations">
    {ENTRY_TOPICS.map((item,index)=>{
     const hidden=focused&&item.id!=="kaaba";
-    const point=entryOrbitPoint(index,active,selected,motion.offset);
+    const point=entryOrbitPoint(index,active,selected);
     const pos=hidden?{x:50,y:50}:point;
     const vector={x:(point.x-50)*.13,y:(point.y-50)*.13};
-    return <button type="button" key={item.id} data-topic={item.id} data-selected={selected===item.id} data-captured={item.id==="kaaba"&&captured}
+    return <button ref={node=>{buttons.current[index]=node}} type="button" key={item.id} data-topic={item.id} data-selected={selected===item.id} data-captured={item.id==="kaaba"&&captured}
      aria-pressed={selected===item.id} aria-label={item.id==="commercial"?"Select One Muslim commercial":"Select "+item.label} title={item.id==="commercial"?"One Muslim commercial":item.label}
      data-collapsed={hidden} disabled={hidden} tabIndex={hidden?-1:0} aria-hidden={hidden||undefined}
-     style={{"--orbit-x":pos.x+"%","--orbit-y":pos.y+"%","--float-x":vector.x+"px","--float-y":vector.y+"px","--float-time":(3.4+(index%5)*.67)+"s","--float-delay":(-index*.43)+"s"} as CSSProperties}
-     onClick={()=>onSelect(item.id)}
-     onKeyDown={e=>{if(!focused&&(e.key==="ArrowLeft"||e.key==="ArrowRight")){e.preventDefault();const next=ENTRY_TOPICS[entryTopicStep(active,e.key==="ArrowRight"?1:-1)];onSelect(next.id);menu.current?.querySelector<HTMLButtonElement>('[data-topic="'+next.id+'"]')?.focus({preventScroll:true})}}}>
+     style={{"--orbit-x":pos.x+"%","--orbit-y":pos.y+"%","--orbit-rest-x":(pos.x-50)+"cqw","--orbit-rest-y":(pos.y-50)+"cqw","--float-x":vector.x+"px","--float-y":vector.y+"px","--float-time":(3.4+(index%5)*.67)+"s","--float-delay":(-index*.43)+"s"} as CSSProperties}
+     onClick={()=>pick(index)}
+     onKeyDown={e=>{if(!focused&&(e.key==="ArrowLeft"||e.key==="ArrowRight")){e.preventDefault();const next=entryTopicStep(active,e.key==="ArrowRight"?1:-1);pick(next);menu.current?.querySelector<HTMLButtonElement>('[data-topic="'+ENTRY_TOPICS[next].id+'"]')?.focus({preventScroll:true})}}}>
      <span className="hhEntryOrbitIcon"><EntryDestinationIcon id={item.id}/></span>
      <span className="hhEntryOrbitLabel">{item.label}</span>
     </button>

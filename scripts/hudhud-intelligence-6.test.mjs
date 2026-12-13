@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {hudHudShoppingIntent as shop,comparisonKey,relevantListing} from "../app/lib/hudhud-shopping-intent.ts";
 import {hudHudQuickGreeting} from "../app/lib/hudhud-quick-greeting.ts";
+import {hudHudConversationNeedsNoWebPhotos} from "../app/lib/hudhud-family-visual-safety.ts";
 import {hudHudVoiceSettledPlan} from "../app/lib/hudhud-voice-live-draft.mjs";
 import {commonsFiles,imageHits,visualSubject,readVerdicts,discoverPhotos} from "../lib/server/hudhud-openai-intelligence.ts";
 import {verifyTopPhotos} from "../lib/server/hudhud-photo-verification.ts";
@@ -254,4 +255,20 @@ test("assistant identity is first-party local chat, never a public image topic",
    "Can you tell me about your creator?","Tell me about you and the president"]){
   assert.equal(hudHudQuickGreeting(q),null,q);
  }
+});
+
+test("self-identity paraphrases and local appearance requests stay in the shared Home chat lane",()=>{
+ for(const q of ["I wanna know about you","Who are you?","What can you do?","Hey HoodHood, what exactly can you do for me?","HudHud, I wanna know a little bit more about you","Could you please tell me a bit about yourself?","I'd like to learn about you","I'm curious about yourself","Who exactly are you?","What are you capable of?","What can you help me with?","Can you introduce yourself?","Show me a photo of yourself","Show me your own logo","What do you look like?","Show me photos of you","Show me yourself","Could you show me your face please?"]){
+  assert.match(hudHudQuickGreeting(q)||"",/HudHud, the AI assistant on 1Muslim\.Live/,q);
+  assert.equal(hudHudConversationNeedsNoWebPhotos(q),true,q);
+  const plan=hudHudVoiceSettledPlan(q);
+  assert.equal(plan.kind,"chat",q);
+  assert.equal(plan.topic,"",q);
+  assert.equal(plan.autoSubmit,true,q);
+ }
+ for(const q of ["Tell me about cats","Tell me about dogs","Tell me about Iron Man","Who are you talking about?","What can you do about climate change?","Tell me about yourself and show me cats","Show me a picture of yourself and a cat","Show me your progress","Show me HudHud the bird","Tell me about your creator","I wanna know about","Show me photos of my cat","What can you do for my business?","Tell me about you and the president","Could you show me your settings?"]){
+  assert.equal(hudHudQuickGreeting(q),null,q);
+  assert.equal(hudHudConversationNeedsNoWebPhotos(q),false,q);
+ }
+ for(const q of ["Hi","Hello HudHud","Hey HudHud, are you still there?","Assalamu alaikum","How are you?","Thank you"])assert.ok(hudHudQuickGreeting(q),q);
 });

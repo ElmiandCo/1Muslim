@@ -80,3 +80,11 @@
  }
  .qcnEmbedded .qcnAlert{padding:4px 6px;margin:0}
 }
+
+/* Keep the trusted live state visible without another activation overlay.
+   The existing Continue/Keep open actions stay independent of sensors. */
+.hhDirectionLayer .qcnRoot.qcnEmbedded{--qcn-color:#7564d2;--qcn-ring:#c6c0ee;--qcn-ink:#26324a}
+.hhDirectionLayer .qcnRoot[data-aligned=yes]{--qcn-color:#b28d49;--qcn-ring:#d8bd77}
+.hhDirectionLayer .qcnRoot[data-aligned=yes] .qcnCompassDisplay{filter:drop-shadow(0 0 12px #b8a0ed80) drop-shadow(0 0 7px #d6b35b80)}
+.hhDirectionLayer .qcnTapPrompt[data-persistent=true]{animation:none;opacity:1;font-size:clamp(10px,3vw,13px);padding:6px 11px;background:#26214dc9}
+.hhDirectionLayer .qcnRoot[data-heading-live=true] .qcnLivePill{color:#6550bc}

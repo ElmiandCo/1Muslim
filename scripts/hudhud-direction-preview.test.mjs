@@ -31,7 +31,7 @@ test("HudHud embeds a single tap-to-enable dial and leaves standalone Profile co
  const css=read("app/search/search-qibla-preview.css");
  assert.match(source,/<button type="button" className="qcnCompass qcnCompassDisplay" onClick=\{startEmbedded\}/);
  assert.match(source,/if\(embedded\)return;\s*locate\(\)/);
- assert.match(source,/void activate\(\);\s*if\(!locationBusy\)locate\(\)/);
+ assert.match(source,/if\(!live\)void activate\(\);\s*if\(!locationBusy&&!coords\)locate\(\)/);
  assert.match(source,/Tap the compass/);
  assert.match(source, /\{!embedded&&<button type="button" className="qcnInfo"/);
  assert.match(source, /\{!embedded&&<div className="qcnGuidance"/);
@@ -100,6 +100,7 @@ test("compass cameo never owns the photo/narration lifecycle",()=>{
  assert.match(stack,/<HudHudDirectionLayer mode=/);
  assert.match(stack,/!singleHero&&hasReply&&line&&!requestedVerseKey&&!directDirectionRequest&&<div className="shcStoryOverlay"/);
  assert.match(preview,/remaining=HUDHUD_DIRECTION_PREVIEW_MS/);
+ assert.match(preview,/embedded autoActivate active=\{!!mode\}/);
  assert.match(preview,/onActivate=\{onKeep\}/);
  assert.match(preview,/Keep open/);
  assert.match(preview,/Close compass and continue presentation/);
