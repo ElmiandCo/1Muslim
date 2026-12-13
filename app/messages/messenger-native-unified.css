@@ -1,0 +1,86 @@
+/* One full-height conversation surface. Day is a white canvas, including
+ * empty/new rooms. Explicit night mode is preserved without exposed gaps. */
+.muslimMessengerFrame .omMessengerAvatarFrame,
+.mmDemo .omMessengerAvatarFrame{position:relative!important;display:inline-grid!important;place-items:center!important;box-sizing:border-box!important;aspect-ratio:1!important;padding:0!important;border-radius:50%!important;overflow:hidden!important;flex-shrink:0!important;isolation:isolate;background:#edf0f3!important;color:#536171!important;vertical-align:middle}
+.omMessengerAvatarFrame>.omMessengerAvatarInitials{display:grid;place-items:center;position:absolute;inset:0;font:650 13px/1 system-ui,sans-serif;z-index:0;color:inherit}
+.muslimMessengerFrame .omMessengerAvatarFrame>img.omMessengerAvatarImage,
+.mmDemo .omMessengerAvatarFrame>img.omMessengerAvatarImage{display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;padding:0!important;margin:0!important;transform:none!important;translate:none!important;object-fit:cover!important;object-position:center!important;border-radius:50%!important;clip-path:none!important;z-index:1}
+.muslimMessengerFrame .mmRow .omMessengerAvatarFrame{width:51px!important;height:51px!important;flex-basis:51px!important}
+.muslimMessengerFrame .mmStory .omMessengerAvatarFrame{width:46px!important;height:46px!important;flex-basis:46px!important}
+.muslimMessengerFrame .omChatPeerAvatar.omMessengerAvatarFrame{width:49px!important;height:49px!important;flex-basis:49px!important}
+.muslimMessengerFrame .omMessageSenderAvatar.omMessengerAvatarFrame{width:29px!important;height:29px!important;flex-basis:29px!important;vertical-align:bottom}
+html:has(.muslimMessengerFrame .omNativeConversation.omMessengerDay),body:has(.muslimMessengerFrame .omNativeConversation.omMessengerDay),
+html:has(.muslimMessengerFrame .gmNative.gm-day),body:has(.muslimMessengerFrame .gmNative.gm-day),
+.muslimMessengerFrame:has(.omNativeConversation.omMessengerDay),.muslimMessengerFrame:has(.gmNative.gm-day){background:#fff!important;background-image:none!important;color-scheme:light}
+.muslimMessengerFrame:has(.omNativeConversation.omMessengerNight),.muslimMessengerFrame:has(.gmNative.gm-night){background:#10151b!important}
+body:has(.muslimMessengerFrame .gmNative) :is(.oneGlobalNav,.oneGlobalNavRailShell,.oneGlobalNavRail,.oneGlobalNavPinnedEmblem,.muslimMessengerDock,.hh-chat-orb,.hh-restore-tab,.hh-orb-observation,.hh-trail-layer,.hh-magnetic-signal,.hh-dismiss-target,.hh-dismiss-poof){display:none!important}
+body:has(.muslimMessengerFrame .gmNative),html:has(.muslimMessengerFrame .gmNative){height:100%!important;overflow:hidden!important;margin:0!important;padding-bottom:0!important}
+.muslimMessengerFrame:has(>.gm.gmNative),.muslimMessengerFrame:has(>.omImessagePage.omNativeConversation .omMessengerShell--chat){display:flex!important;flex-direction:column!important;height:100dvh!important;min-height:0!important;max-height:100dvh!important;overflow:hidden!important;margin:0!important;padding:0!important}
+.muslimMessengerFrame>.omImessagePage.omMessengerUnified.omNativeConversation:has(.omMessengerShell--chat){display:flex!important;flex:1 1 0!important;flex-direction:column!important;height:100%!important;max-height:none!important;min-height:0!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;overflow:hidden!important}
+.muslimMessengerFrame>.omImessagePage.omMessengerUnified.omNativeConversation>.omMessengerShell.omMessengerShell--chat{display:flex!important;flex-direction:column!important;flex:1 1 0!important;height:auto!important;min-height:0!important;max-height:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;margin:0!important;overflow:hidden!important}
+.muslimMessengerFrame .omNativeConversation>.omMessengerShell.omMessengerShell--chat>.omChatPane{display:flex!important;flex-direction:column!important;flex:1 1 0!important;height:auto!important;max-height:none!important;min-height:0!important;overflow:hidden!important}
+.muslimMessengerFrame .omNativeConversation .omMessengerShell--chat .omMessagesFeed{flex:1 1 0!important;height:auto!important;max-height:none!important;min-height:0!important;overflow-y:auto!important}
+.muslimMessengerFrame .omNativeConversation.omMessengerDay :is(.omMessengerShell--chat,.omChatPane,.omMessagesFeed,.omChatHeader,.omMessageComposer,.omChatQuickActions){background:#fff!important;background-image:none!important}
+.muslimMessengerFrame .omNativeConversation.omMessengerDay .omMessageBubble--mine{background:#2878fa!important;background-image:none!important;color:#fff!important;border:0!important;box-shadow:none!important}
+.muslimMessengerFrame .omNativeConversation.omMessengerDay .omMessageBubble--theirs{background:#f2f3f5!important;background-image:none!important;color:#111827!important;border:0!important;box-shadow:none!important}
+
+/* Native group chat uses the private-message visual grammar, not the old
+ * embedded room dashboard. Member roles and calls remain in a separate drawer. */
+.muslimMessengerFrame>main.gm.gmNative{--native-paper:#fff;--native-ink:#111827;--native-muted:#89919c;--native-line:#edf0f3;--native-soft:#f2f3f5;--native-blue:#2878fa;position:relative;display:flex!important;flex-direction:column!important;flex:1 1 0!important;box-sizing:border-box!important;height:100%!important;width:100%!important;min-height:0!important;max-width:none!important;margin:0!important;padding:0!important;background:var(--native-paper)!important;color:var(--native-ink)!important;border-radius:0!important;overflow:hidden!important;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.muslimMessengerFrame>main.gm.gmNative.gm-night{--native-paper:#10151b;--native-ink:#f1f5f9;--native-muted:#a4aab3;--native-line:#2c333d;--native-soft:#252d36;color-scheme:dark}
+.muslimMessengerFrame .gmNative>.gm-head,.muslimMessengerFrame .gmNative .gm-sidebar{display:none!important}
+.muslimMessengerFrame .gmNative>.gm-layout{display:flex!important;flex-direction:column!important;flex:1 1 0!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:var(--native-paper)!important;overflow:hidden!important}
+.muslimMessengerFrame .gmNative .gm-layout>.gm-room{position:relative;display:flex!important;flex-direction:column!important;flex:1 1 0!important;min-height:0!important;max-height:none!important;height:auto!important;width:100%!important;overflow:hidden!important;background:var(--native-paper)!important;color:var(--native-ink)!important}
+.gmNativeHeader{display:flex;align-items:center;gap:11px;min-height:72px;flex:0 0 auto;padding:8px 14px;border-bottom:1px solid var(--native-line);background:var(--native-paper)}
+.gmNativeBack,.gmNativeMore{display:grid;place-items:center;width:42px;height:44px;flex:0 0 42px;background:none!important;border:0!important;border-radius:12px;color:var(--native-ink)!important;text-decoration:none;cursor:pointer}
+.gmNativeMore{letter-spacing:2px;font-size:19px!important}
+.gmNativeGroupAvatar{width:49px;height:49px;flex-basis:49px}
+.gmNativeIdentity{display:flex;flex-direction:column;min-width:0;flex:1;gap:3px}
+.gmNativeIdentity strong{font-size:16px;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gmNativeIdentity small{font-size:12px;color:var(--native-muted)}
+.muslimMessengerFrame .gmNative .gm-messages.gmNativeFeed{display:flex!important;flex-direction:column!important;flex:1 1 0!important;height:auto!important;min-height:0!important;max-height:none!important;gap:12px!important;padding:16px 12px!important;overflow-y:auto!important;overscroll-behavior:contain;background:var(--native-paper)!important;background-image:none!important;color:var(--native-ink)!important}
+.gmNativeMessage{flex:0 0 auto;min-width:0}
+.gmNativeTime{display:block;text-align:center;margin:16px 0;color:var(--native-muted);font:400 12px/1.4 system-ui,sans-serif}
+.gmNativeRow{display:flex;gap:8px;align-items:flex-end;max-width:100%;min-width:0;justify-content:flex-start}
+.gmNativeRow.mine{justify-content:flex-end}
+.gmNativeSenderAvatar{width:29px;height:29px;flex:0 0 29px;margin-bottom:3px}
+.gmNativeMessageBody{position:relative;min-width:0;max-width:min(80%,510px);display:flex;flex-direction:column;align-items:flex-start}
+.gmNativeRow.mine .gmNativeMessageBody{align-items:flex-end}
+.gmNativeAuthor{font-size:11px;color:var(--native-muted);padding:0 6px 4px}
+.gmNativeBubble{max-width:100%;min-width:0;box-sizing:border-box;background:var(--native-soft);color:var(--native-ink);border-radius:23px 23px 23px 7px;padding:12px 16px;font:400 15px/1.42 system-ui,sans-serif;overflow-wrap:anywhere;white-space:pre-wrap;cursor:pointer}
+.gmNativeRow.mine .gmNativeBubble{background:var(--native-blue);color:#fff;border-radius:23px 23px 7px 23px}
+.gmNativeBubble p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.gmNativeSent{font-size:11px;color:var(--native-muted);margin:3px 2px 0}
+.gmNativeMessageAction{position:absolute;inset:auto auto 0 calc(100% + 2px);opacity:0;background:transparent!important;border:0!important;color:var(--native-muted)!important;font-size:11px!important}
+.gmNativeRow.mine .gmNativeMessageAction{left:auto;right:calc(100% + 2px)}
+.gmNativeMessageAction:focus-visible,.gmNativeMessageBody:hover .gmNativeMessageAction{opacity:1}
+.gmNativeReactionTray,.gmNativeReactionCounts{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.gmNativeReactionTray button,.gmNativeReactionCounts button,.gmNativeAttachment{border:0;background:var(--native-soft);color:var(--native-ink);border-radius:999px;padding:6px 10px;cursor:pointer;font-size:12px!important}
+.gmNativeAttachment{max-width:100%;overflow-wrap:anywhere;text-align:left;margin:5px 0}
+.gmNativeQuick{flex:0 0 auto;display:flex;align-items:center;gap:14px;padding:7px 12px 8px;background:var(--native-paper);overflow-x:auto;scrollbar-width:none}
+.gmNativeQuick>div{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.gmNativeQuick>div+div{border-left:1px solid var(--native-line);padding-left:14px}
+.gmNativeQuick button,.gmNativeQuick a{display:inline-flex;align-items:center;justify-content:center;min-width:43px;min-height:39px;border:0;border-radius:999px;background:var(--native-soft);color:var(--native-ink);padding:7px 11px;text-decoration:none;font-size:18px!important;white-space:nowrap}
+.gmNativeQuick a{font-size:12px!important;font-weight:650;background:#f3f1fc;color:#493e80}
+.gmNative .gmNativeTools{display:flex;gap:8px;padding:8px;background:var(--native-paper)}
+.gmNativeTools button{border:0;border-radius:12px;background:var(--native-soft);color:var(--native-ink);padding:10px}
+.muslimMessengerFrame .gmNative .gm-compose.gmNativeComposer{display:flex!important;align-items:center!important;gap:5px!important;flex:0 0 auto!important;position:relative!important;bottom:auto!important;margin:0!important;padding:8px 8px max(10px,env(safe-area-inset-bottom,0px))!important;background:var(--native-paper)!important;border:0!important}
+.gmNativeComposer input[hidden]{display:none!important}
+.muslimMessengerFrame .gmNative .gmNativeComposer input[aria-label="Message"]{flex:1 1 0!important;width:0;min-width:0!important;padding:11px 12px!important;border:0!important;border-radius:999px!important;background:var(--native-soft)!important;color:var(--native-ink)!important;font-size:16px!important}
+.gmNativeComposer :is(.gmNativeIcon,.gmNativeSend,.omExpressionTrigger){display:grid!important;place-items:center!important;flex:0 0 39px!important;width:39px!important;height:42px!important;min-width:39px!important;border:0!important;padding:0!important;border-radius:50%!important;background:var(--native-soft)!important;color:var(--native-ink)!important;box-shadow:none!important;font-size:25px!important;cursor:pointer}
+.gmNativeComposer .gmNativeSend{background:var(--native-blue)!important;color:#fff!important}
+.gmNativeComposer button:disabled{opacity:.45;cursor:default}
+.gmNativeComposer .omExpressionRoot{flex:0 0 auto}
+.muslimMessengerFrame .gmNative :is(.gm-chatSearch,.gm-replyPreview){background:var(--native-paper)!important;color:var(--native-ink)!important;border-color:var(--native-line)!important;flex:0 0 auto}
+.gmNativeDetails{position:absolute;inset:0 0 0 auto;width:min(100%,420px);background:var(--native-paper);color:var(--native-ink);z-index:30;overflow-y:auto;box-shadow:-10px 0 35px #0002}
+.gmNativeDetailsHead{display:flex;align-items:center;gap:8px;padding:16px;border-bottom:1px solid var(--native-line)}
+.gmNativeDetailsHead strong{flex:1}
+.gmNativeDetailsHead button{background:var(--native-soft);color:var(--native-ink);border:0;border-radius:12px;padding:10px;font-size:12px!important}
+.muslimMessengerFrame .gmNative .gmNativeDetails :is(.gm-panels,.gm-infoCard,.gm-detailTabs,.gm-call){background:var(--native-paper)!important;color:var(--native-ink)!important}
+.muslimMessengerFrame .gmNative .gmNativeDetails .gm-panels:not(.gm-panelsOpen){display:none!important}
+.muslimMessengerFrame .gmNative .gmNativeDetails .gm-panelsOpen{display:block!important}
+.muslimMessengerFrame .gmNative .gm-welcome{background:var(--native-paper)!important;color:var(--native-muted)!important;flex:1}
+.gmNative :is(button,a,input):focus-visible{outline:2px solid #71afff!important;outline-offset:2px}
+@media(max-width:370px){.gmNativeComposer :is(.gmNativeIcon,.gmNativeSend,.omExpressionTrigger){flex-basis:34px!important;width:34px!important;min-width:34px!important}.gmNativeComposer{gap:3px!important}}
+
+.gmNativeDetails .gmNativeTools a{display:inline-flex;align-items:center;color:var(--native-blue);font-size:12px;text-decoration:none}

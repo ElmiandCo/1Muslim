@@ -1,0 +1,34 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {messengerAvatarUrl,messengerInitials} from "../app/lib/messenger-avatar.ts";
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+test("selected avatar is preferred and missing profile photos use the correct existing assets",()=>{
+ assert.equal(messengerAvatarUrl({avatar_url:"https://example.org/p.png"}),"https://example.org/p.png");
+ assert.equal(messengerAvatarUrl({avatar_config:{adminAvatarUrl:"/assets/avatars/custom.png"},avatar_url:"https://example.org/p.png"}),"/assets/avatars/custom.png");
+ assert.equal(messengerAvatarUrl({avatar_config:{selectedAvatarUrl:"javascript:alert(1)"},avatar_gender:"female"}),"/assets/avatars/Default-women.png");
+ assert.equal(messengerAvatarUrl({}),"/assets/avatars/default-male.jpg");
+ assert.equal(messengerInitials("  Test Member  "),"TM");
+ const css=read("app/messages/messenger-native-unified.css"),component=read("app/components/MessengerAvatar.tsx"),inbox=read("app/messenger-design/MessengerDesignClient.tsx"),dm=read("app/messages/page.tsx");
+ assert.ok(css.includes("position:absolute!important;inset:0!important;width:100%!important;height:100%!important"));
+ assert.ok(css.includes("object-fit:cover!important;object-position:center!important"));
+ assert.ok(component.includes("onError={()=>setFailed(src)}"));
+ assert.equal((inbox.match(/<MessengerAvatar className="mmPortrait"/g)||[]).length,2);
+ assert.ok(dm.includes('className="omChatPeerAvatar"'));assert.ok(dm.includes('className="omMessageSenderAvatar"'));
+});
+test("empty direct and group conversations fill the viewport, use the same blue and gray, and keep group details separate",()=>{
+ const css=read("app/messages/messenger-native-unified.css"),group=read("app/messages/groups/page.tsx"),create=read("app/messages/new/page.tsx");
+ assert.ok(css.includes("height:100dvh!important;min-height:0!important;max-height:100dvh!important"));
+ assert.ok(css.includes("flex:1 1 0!important;height:auto!important;min-height:0!important"));
+ assert.ok(css.includes("--native-paper:#fff"));assert.ok(css.includes("--native-soft:#f2f3f5"));assert.ok(css.includes("--native-blue:#2878fa"));
+ assert.ok(css.includes(".gmNativeRow.mine .gmNativeBubble{background:var(--native-blue)"));
+ assert.ok(group.includes('className={"gmNativeRow "+(own?"mine":"theirs")}'));
+ assert.ok(group.includes('{detailsOpen&&<aside className="gmNativeDetails"'));
+ assert.ok(group.includes('className="gm-compose gmNativeComposer"'));
+ assert.ok(group.includes("const messages=roomDataId===active?roomMessages:[]"));assert.ok(group.includes("if(activeRoom.current===id)setRoomDataId(id)"));
+ assert.ok(group.includes('dm_group_messages").insert'));assert.ok(group.includes('dm_set_group_role'));assert.ok(group.includes('dm_remove_group_member'));
+ assert.ok(group.includes('new MediaRecorder(stream)'));assert.ok(group.includes('dm-group-attachments'));
+ assert.ok(!group.includes('Your group is ready. Say Assalamu Alaikum!'));
+ assert.ok(create.includes('/messages/groups?group='));
+ assert.ok(read("app/components/HudHudChatLauncher.tsx").includes('{!pathname.startsWith("/messages")&&<svg className="hh-orb-living-tail"'));
+});
