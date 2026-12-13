@@ -81,6 +81,7 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
  const direction=useEntryDirection(open&&!exiting);
  const [navigationStarted,setNavigationStarted]=useState(false);
  const [navigationFocused,setNavigationFocused]=useState(false);
+ const [qiblaPrompt,setQiblaPrompt]=useState(false);
  const [commercialRevision,setCommercialRevision]=useState(0);
  const [handoff,setHandoff]=useState(false);
  const [selectedTopic,setSelectedTopic]=useState<EntryTopic>("kaaba");
@@ -206,17 +207,19 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
   return()=>{window.removeEventListener(HOME_ENTRY_PROGRESS,progress);window.removeEventListener("1muslim:hudhud:audio-bands",energy)};
  },[open]);
  const chooseManually=()=>{interacted.current=true;cancelIntro();commercial.current?.stop();setAdActive(false)};
- const activateDirection=()=>{chooseManually();setAdActive(false);setSelectedTopic("kaaba");setNavigationStarted(true);setNavigationFocused(true);direction.enable()};
+ const offerQibla=()=>{if(exiting||navigationFocused)return;chooseManually();setSelectedTopic("kaaba");setQiblaPrompt(true)};
+ const releaseDirection=()=>{direction.stop();setNavigationStarted(false);setNavigationFocused(false);setQiblaPrompt(false)};
+ const activateDirection=()=>{if(exiting)return;chooseManually();setAdActive(false);setSelectedTopic("kaaba");setQiblaPrompt(false);setNavigationStarted(true);setNavigationFocused(true);direction.enable()};
  const launchTopic=(topic:EntryTopic)=>{chooseManually();queuedTopic.current=topic;setHandoff(true);enter()};
  const activateOrb=()=>{
   if(intro.current){beginExit(false);return}
   if(selectedTopic==="kaaba"){
    if(navigationFocused){
     if(captured){launchTopic("kaaba");return}
-    setNavigationFocused(false);return;
+    releaseDirection();return;
    }
    if(captured){launchTopic("kaaba");return}
-   activateDirection();return;
+   offerQibla();return;
   }
   if(selectedTopic==="commercial"){
    if(!adActive){setCommercialRevision(n=>n+1);setAdActive(true);return}
@@ -228,10 +231,12 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
  const selectTopic=(topic:EntryTopic)=>{
   if(exiting||navigationFocused)return;
   if(topic===selectedTopic&&topic!=="kaaba"&&topic!=="commercial")return;
-  chooseManually();setSelectedTopic(topic);
+  if(topic==="kaaba"){offerQibla();return}
+  chooseManually();setSelectedTopic(topic);setQiblaPrompt(false);
   if(topic==="commercial"){setCommercialRevision(n=>n+1);setAdActive(true)}
   else setAdActive(false);
  };
+ const spinStarted=()=>{if(exiting||navigationFocused)return;chooseManually();setQiblaPrompt(false)};
  const commercialEnded=()=>{if(selectedTopic!=="commercial")beginIntro(false)};
  const commercialFailed=()=>{if(selectedTopic==="commercial")setAdActive(false);else beginIntro(false)};
  const openPlans=()=>{chooseManually();onOpenPlans?.()};
@@ -256,10 +261,14 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
       <HomeEntryTopicWallpaper topic={selectedTopic} active={open&&!exiting} showCredit={!adActive&&!introActive}/>
       {introActive&&<div className="hhEntryIntroOrb" aria-hidden="true"><HudHudNanoOrb speaking={introSpeaking} soundLevel={introEnergy}/></div>}
       {(adActive||adLeaving)&&<HomeEntryCommercial key={commercialRevision} ref={commercial} exiting={exiting||adLeaving} onPortraitChange={setAdPortrait} onAudioGesture={primeIntro} onEnded={commercialEnded} onFinish={commercialFailed}/>} 
+      {qiblaPrompt&&!navigationFocused&&!exiting&&selectedTopic==="kaaba"&&<section className="hhEntryQiblaOffer" aria-label="Qibla navigation option">
+       <p role="status">Would you like to know which way the Kaaba is?</p>
+       <div><button type="button" className="hhEntryQiblaYes" onClick={activateDirection}>Yes · Find Qibla</button><button type="button" onClick={()=>setQiblaPrompt(false)}>Not now</button></div>
+      </section>}
      </figure>
-     <div className="hhEntryLockZone" data-navigation={navigationStarted?"active":"idle"} data-navigation-focused={navigationFocused} data-handoff={handoff} data-visual-night={night} data-captured={captured} data-topic={selectedTopic} data-intro-speaking={introSpeaking}>
+     <div className="hhEntryLockZone" data-navigation={navigationStarted?"active":"idle"} data-navigation-focused={navigationFocused} data-qibla-offer={qiblaPrompt} data-handoff={handoff} data-visual-night={night} data-captured={captured} data-topic={selectedTopic} data-intro-speaking={introSpeaking}>
       <div className="hhEntryDialStage">
-      <button className="hhEntryGo" type="button" onClick={activateOrb} aria-label={introActive?"Enter HudHud":selectedTopic==="commercial"?"Play One Muslim commercial":selectedTopic!=="kaaba"?"Open "+chosen.label:captured?"Open Kaaba presentation":navigationFocused?"Unlock destinations":"Find Qibla direction"} aria-disabled={exiting}>
+      <button className="hhEntryGo" type="button" onClick={activateOrb} aria-label={introActive?"Enter HudHud":selectedTopic==="commercial"?"Play One Muslim commercial":selectedTopic!=="kaaba"?"Open "+chosen.label:captured?"Open Kaaba presentation":navigationFocused?"Unlock destinations":"Ask for Qibla direction"} aria-disabled={exiting}>
        <svg className="hhEntryWaveField" viewBox="0 0 280 280" fill="none" aria-hidden="true">
         <defs><linearGradient id="hhEntryWaveSpectrum" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#72d5f6"/><stop offset=".48" stopColor="#7664eb"/><stop offset="1" stopColor="#c19bf8"/></linearGradient></defs>
         {waves.map(({path,line})=><path key={line} d={path} stroke="url(#hhEntryWaveSpectrum)" strokeWidth={line===3?1.65:.8} opacity={.45+line*.065} style={{animationDelay:line*-.43+"s"}}/>)}
@@ -274,14 +283,14 @@ export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,o
        </span>
        <span className="hhEntryType" aria-hidden="true" key={exiting?"unlock":selectedTopic}>
         <strong>{introActive?"HudHud":chosen.label}</strong>
-        <small>{exiting?"Opening…":introActive?"Welcome · tap for Search":selectedTopic==="commercial"?"Commercial · tap to play":selectedTopic!=="kaaba"?"Tap to open ↗":captured?"Aligned · open ↗":navigationFocused?(direction.status==="locating"?"Finding direction…":"Tap to unlock menu"):navigationStarted?"Tap to find Qibla":"Tap to align"}</small>
+        <small>{exiting?"Opening…":introActive?"Welcome · tap for Search":selectedTopic==="commercial"?"Commercial · tap to play":selectedTopic!=="kaaba"?"Tap to open ↗":captured?"Aligned · open ↗":navigationFocused?(direction.status==="locating"?"Finding direction…":"Tap to unlock menu"):qiblaPrompt?"Choose Yes to navigate":navigationStarted?"Tap to find Qibla":"Tap to align"}</small>
        </span>
       </button>
-      <HomeEntryOrbitMenu selected={selectedTopic} onSelect={selectTopic} captured={captured} focused={navigationFocused}/>
+      <HomeEntryOrbitMenu selected={selectedTopic} onSelect={selectTopic} onSpinStart={spinStarted} captured={captured} focused={navigationFocused}/>
       </div>
       <div className="hhEntryStatusRow">
       {selectedTopic==="kaaba"&&navigationStarted&&!captured&&<button type="button" className="hhEntryKaabaManual" onClick={()=>launchTopic("kaaba")}>Explore Kaaba ↗</button>}
-      <button type="button" className="hhEntryDirectionAction" data-live={direction.live} onClick={activateDirection} disabled={direction.status==="locating"}
+      <button type="button" className="hhEntryDirectionAction" data-live={direction.live} onClick={navigationFocused?activateDirection:offerQibla} disabled={direction.status==="locating"}
        aria-label={direction.bearing===null?"Enable location and motion to find the direction of the Kaaba":direction.live?"Recalibrate direction to the Kaaba": "Enable live direction; bearing "+Math.round(direction.bearing)+" degrees from true north"}>
        <span aria-hidden="true">✧</span> {direction.status==="locating"?"Finding direction…":direction.bearing!==null?(direction.live?(direction.aligned?"Qibla aligned":"Direction active"):Math.round(direction.bearing)+"° · north reference"):direction.status==="denied"?"Allow direction access":direction.status==="unavailable"?"Retry direction":"Enable direction"}
       </button>

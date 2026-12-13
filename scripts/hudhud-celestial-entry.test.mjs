@@ -26,7 +26,8 @@ test("the existing commercial MP4 ships and owns the first landing media slot",(
 });
 test("location is local, permission-aware and optional; no invented target",()=>{
  const sky=read("app/search/HomeEntryCelestial.tsx"),gate=read("app/search/HomeIntroBoundary.tsx");
- assert.ok(sky.includes('p.state==="granted"'));
+ assert.ok(!sky.includes("navigator.permissions.query"));
+ assert.ok(sky.includes("Only the affirmative navigation action starts"));
  assert.ok(sky.includes("navigator.geolocation.getCurrentPosition"));
  assert.ok(sky.includes('ctor.requestPermission(true)'));
  assert.ok(sky.includes("bearing!==null&&"));
