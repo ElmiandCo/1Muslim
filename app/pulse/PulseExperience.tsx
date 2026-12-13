@@ -6,7 +6,7 @@ import {createClient} from "../../utils/supabase/client";
 import UnifiedPostMedia from "../components/UnifiedPostMedia";
 import PostAuthorFollow from "../components/PostAuthorFollow";
 import HudHudImageStudio,{type HudHudCreatedImage} from "../components/HudHudImageStudio";
-import {PULSE_TOPICS,pulseBody,pulseGradient,pulseTags,pulseTitle,pulsePostTags,pulsePostTitle,pulsePostText,pulseToggleExpanded,pulseImageTeaser,rankPulse,validPulseTopic,type PulsePost} from "../lib/pulse";
+import {PULSE_TOPICS,pulseBody,pulseGradient,pulseTags,pulseTitle,pulsePostTags,pulsePostTitle,pulsePostText,pulseToggleExpanded,pulseImageTeaser,pulseDisplayCopy,uniquePulsePosts,pulseAuthorProfileHref,rankPulse,validPulseTopic,type PulsePost} from "../lib/pulse";
 import PulseTopicArtwork from "./PulseTopicArtwork";
 import PulseViewCounter from "./PulseViewCounter";
 import PulseDictation from "./PulseDictation";
@@ -50,7 +50,7 @@ export default function PulseExperience({embedded=false,onClose}:{embedded?:bool
  const [title,setTitle]=useState(""),[body,setBody]=useState(""),[file,setFile]=useState<File|null>(null),[preview,setPreview]=useState(""),[imagePrompt,setImagePrompt]=useState(""),[studioPrompt,setStudioPrompt]=useState(""),[generated,setGenerated]=useState<HudHudCreatedImage|null>(null),[generatedFile,setGeneratedFile]=useState(false);
  const [busy,setBusy]=useState(false),[assistBusy,setAssistBusy]=useState(false),[notice,setNotice]=useState(""),[assist,setAssist]=useState<{title:string;body:string;method:string}|null>(null),[incoming,setIncoming]=useState<Draft|null>(null),[publishedId,setPublishedId]=useState("");
  const [hydrated,setHydrated]=useState(false);
- const prevScroll=useRef(0),revision=useRef(0),queryVersion=useRef(0),posting=useRef(false),topicPending=useRef(new Set<string>()),touch=useRef<{x:number;y:number}|null>(null),mounted=useRef(true);
+ const prevScroll=useRef(0),loadedOffset=useRef(0),revision=useRef(0),queryVersion=useRef(0),posting=useRef(false),topicPending=useRef(new Set<string>()),touch=useRef<{x:number;y:number}|null>(null),mounted=useRef(true);
  const [db]=useState(()=>createClient());
  const clearDraft=()=>{setTitle("");setBody("");setFile(null);setGeneratedFile(false);setImagePrompt("");setAssist(null);setIncoming(null);try{sessionStorage.removeItem(DRAFT);sessionStorage.removeItem(HANDOFF)}catch{}};
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[]);
@@ -87,19 +87,19 @@ export default function PulseExperience({embedded=false,onClose}:{embedded?:bool
   const version=++queryVersion.current;if(!refresh)setLoading(true);setError("");
   try{const p=new URLSearchParams({pulse:"1",limit:"24",offset:String(page)});if(submitted)p.set("q",submitted);if(author)p.set("author",author);if(authorId)p.set("authorId",authorId);if(topic)p.set("topic",topic);if(mode==="following")p.set("feed","following");
    const response=await fetch("/api/community-posts?"+p,{cache:"no-store"}),j=await response.json();if(!response.ok)throw Error(j.error||"Could not load PuLsE");if(version!==queryVersion.current)return;
-   const rows:PulsePost[]=Array.isArray(j.posts)?j.posts:[];setAuthorMatches(Array.isArray(j.author_matches)?j.author_matches:[]);
-   setPosts(old=>page===0&&!refresh?rows:page===0&&refresh&&offset===0?rows:[...new Map([...rows,...old].map(x=>[x.id,x])).values()]);
-   if(!refresh||offset===0){setMore(Boolean(j.has_more));setOffset(page)}setViewer(j.viewer_id||null);
+   const rows:PulsePost[]=uniquePulsePosts(Array.isArray(j.posts)?j.posts:[]);setAuthorMatches(Array.isArray(j.author_matches)?j.author_matches:[]);
+   setPosts(old=>page===0?(!refresh||loadedOffset.current===0?rows:uniquePulsePosts([...rows,...old.filter(p=>!rows.some(row=>row.id===p.id))])):uniquePulsePosts([...old,...rows]));
+   if(!refresh||loadedOffset.current===0){loadedOffset.current=page;setMore(Boolean(j.has_more));setOffset(page)}setViewer(j.viewer_id||null);
   }catch(e){if(version===queryVersion.current)setError(e instanceof Error?e.message:"Could not load PuLsE")}finally{if(version===queryVersion.current)setLoading(false)}
  }
- useEffect(()=>{if(embedded)return;setPosts([]);setOffset(0);setMore(false);void load();const refresh=()=>{if(document.visibilityState==="visible")void load(0,true)};const timer=setInterval(refresh,60000);window.addEventListener("1muslim:community-post-published",refresh);return()=>{++queryVersion.current;clearInterval(timer);window.removeEventListener("1muslim:community-post-published",refresh)}},[submitted,author,authorId,topic,mode,embedded]);
+ useEffect(()=>{if(embedded)return;setPosts([]);loadedOffset.current=0;setOffset(0);setMore(false);void load();const refresh=()=>{if(document.visibilityState==="visible")void load(0,true)};const timer=setInterval(refresh,60000);window.addEventListener("1muslim:community-post-published",refresh);return()=>{++queryVersion.current;clearInterval(timer);window.removeEventListener("1muslim:community-post-published",refresh)}},[submitted,author,authorId,topic,mode,embedded]);
  useEffect(()=>{if(!submitted||embedded){setPeople([]);return}let live=true;const controller=new AbortController();void fetch("/api/pulse/people?q="+encodeURIComponent(submitted),{cache:"no-store",signal:controller.signal}).then(async r=>r.ok?r.json():{people:[]}).then(j=>{if(live)setPeople(Array.isArray(j.people)?j.people:[])}).catch(()=>{if(live)setPeople([])});return()=>{live=false;controller.abort()}},[submitted,embedded]);
  useEffect(()=>{if(!postId||embedded)return;let live=true;setSelected(null);void fetch("/api/community-posts?pulse=1&postId="+encodeURIComponent(postId),{cache:"no-store"}).then(async r=>{if(!r.ok)throw Error("Post unavailable");return r.json()}).then(j=>{if(live){setSelected(j.posts?.[0]||null);if(!j.posts?.[0])setError("Post unavailable")}}).catch(()=>{if(live)setError("Post unavailable")});return()=>{live=false}},[postId,embedded]);
  const ranked=useMemo(()=>mode==="following"||mode==="latest"?[...posts].sort((a,b)=>b.created_at.localeCompare(a.created_at)):rankPulse(posts,interests,following,saved),[posts,mode,interests,following,saved]);
  useEffect(()=>{setExpandedPostId("")},[view,submitted,author,authorId,topic,mode]);
  const orderedTopics=useMemo(()=>[...PULSE_TOPICS].sort((a,b)=>Number(interests.includes(b[1]))-Number(interests.includes(a[1]))),[interests]);
  const go=(next:View)=>{setBackView(view);prevScroll.current=window.scrollY;setView(next);setNotice("");window.scrollTo(0,0)};
- const back=()=>{if(embedded){onClose?.();return}if(view==="discover"){router.push("/search");return}if(view==="detail"||view==="compose"){setView(backView);setSelected(null);setPostId("");setNotice("");requestAnimationFrame(()=>window.scrollTo(0,prevScroll.current));return}setTopic("");setQuery("");setSubmitted("");setAuthor("");setAuthorId("");setMode("for-you");setView("discover");setNotice("");window.scrollTo(0,0)};
+ const back=()=>{if(embedded){onClose?.();return}if(expandedPostId&&view!=="detail"){setExpandedPostId("");return}if(view==="discover"){router.push("/search");return}if(view==="detail"||view==="compose"){setView(backView);setSelected(null);setPostId("");setNotice("");requestAnimationFrame(()=>window.scrollTo(0,prevScroll.current));return}setTopic("");setQuery("");setSubmitted("");setAuthor("");setAuthorId("");setMode("for-you");setView("discover");setNotice("");window.scrollTo(0,0)};
  const toggleTopic=async(id:string)=>{if(!validPulseTopic(id)||topicPending.current.has(id))return;topicPending.current.add(id);const exists=interests.includes(id);
   try{const {data:{user}}=await db.auth.getUser();if(user){const result=exists?await db.from("pulse_topic_follows").delete().eq("user_id",user.id).eq("topic",id):await db.from("pulse_topic_follows").insert({user_id:user.id,topic:id});if(result.error&&result.error.code!=="23505")throw Error("Could not update your topic preferences.");setInterests(old=>exists?old.filter(t=>t!==id):[...new Set([...old,id])])}else setInterests(old=>{const next=exists?old.filter(t=>t!==id):[...new Set([...old,id])];try{localStorage.setItem(GUEST_INTERESTS,JSON.stringify(next))}catch{}return next})}catch(e){setNotice(e instanceof Error?e.message:"Could not update topic")}finally{topicPending.current.delete(id)}
  };
@@ -131,22 +131,26 @@ export default function PulseExperience({embedded=false,onClose}:{embedded?:bool
   }catch(e){setNotice(e instanceof Error?e.message:"Publishing failed. Your draft is safe.")}finally{posting.current=false;setBusy(false)}
  }
  async function message(id:string,post?:string){try{const {data:{user}}=await db.auth.getUser();if(!user){router.push("/auth?next="+encodeURIComponent(post?"/pulse?post="+post:"/pulse"));return}if(user.id===id)return;const {data,error}=await db.rpc("dm_start_conversation",{other_user:id});if(error||!data)throw Error("Unable to open Messenger.");router.push("/messages?conversation="+encodeURIComponent(String(data)))}catch(e){setNotice(e instanceof Error?e.message:"Unable to open Messenger")}}
- function authorRow(p:PulsePost){return <div className={styles.author}><details className={styles.person}><summary aria-label={"Actions for "+p.author_name}>{p.author_avatar_url?<img src={p.author_avatar_url} alt=""/>:<span>{p.author_name?.slice(0,1)||"M"}</span>}<strong>{p.author_name||"Community member"}</strong></summary><div className={styles.personMenu}><Link href={"/profile?user="+encodeURIComponent(p.author_id)}>View profile</Link>{viewer!==p.author_id&&<button onClick={()=>void message(p.author_id,p.id)}>Message</button>}<PostAuthorFollow authorId={p.author_id} viewerId={viewer}/></div></details><time dateTime={p.created_at}>{dateLabel(p.created_at)}</time></div>}
+ function authorLink(p:PulsePost){return <Link className={styles.authorLink} href={pulseAuthorProfileHref(p.author_id)} aria-label={"View profile of "+(p.author_name||"Community member")}>{p.author_avatar_url?<img src={p.author_avatar_url} alt="" loading="lazy" onError={e=>{e.currentTarget.hidden=true}}/>:null}<span className={styles.authorInitial} aria-hidden="true">{p.author_name?.slice(0,1)||"M"}</span><strong>{p.author_name||"Community member"}</strong></Link>}
  function card(p:PulsePost,detail=false){
-  const tags=pulsePostTags(p),image=imageType(p),heading=pulsePostTitle(p),text=pulsePostText(p),expanded=detail||expandedPostId===p.id,region="pulse-post-"+p.id;
-  return <article key={p.id} className={styles.post} data-expanded={expanded?"true":"false"}>
-   {!detail&&<button type="button" className={styles.postSummary} aria-expanded={expanded} aria-controls={region} onClick={()=>setExpandedPostId(old=>pulseToggleExpanded(old,p.id))}>
-    <PulseThumbnail src={image} topic={tags[0]}/><span className={styles.summaryCopy}><strong>{heading}</strong><span className={styles.summaryMeta}><span>{pretty(tags[0])}</span><time dateTime={p.created_at}>{dateLabel(p.created_at)}</time></span><small>{p.author_name||"Community member"}</small></span><span className={styles.expandIndicator} aria-hidden="true"><PulseIcon name={expanded?"minus":"plus"}/></span>
-   </button>}
-   <PulseViewCounter postId={p.id} viewerId={viewer} initial={p.view_count}/>
+  const tags=pulsePostTags(p),image=imageType(p),heading=pulsePostTitle(p),copy=pulseDisplayCopy(p),expanded=detail||expandedPostId===p.id,region="pulse-post-"+p.id;
+  const toggle=()=>setExpandedPostId(old=>pulseToggleExpanded(old,p.id));
+  return <article key={p.id} className={styles.post} data-expanded={expanded?"true":"false"} data-detail={detail?"true":"false"}>
+   <div className={styles.editorialRow}>
+    {detail?<div className={styles.rowArt}><PulseThumbnail src={image} topic={tags[0]}/></div>:<button type="button" className={styles.rowArt} aria-label={(expanded?"Collapse ":"Expand ")+heading} aria-expanded={expanded} aria-controls={region} onClick={toggle}><PulseThumbnail src={image} topic={tags[0]}/></button>}
+    <div className={styles.rowCopy}>
+     {detail?<h2 className={styles.rowHeadline}>{copy.title}</h2>:<button type="button" className={styles.rowHeadline} aria-expanded={expanded} aria-controls={region} onClick={toggle}><span>{expanded?copy.title:heading}</span><PulseIcon name={expanded?"minus":"chevron-down"}/></button>}
+     <div className={styles.summaryMeta}><button type="button" className={styles.rowTopic} onClick={()=>openTopic(tags[0])}>{pretty(tags[0])}</button><time dateTime={p.created_at}>{dateLabel(p.created_at)}</time></div>
+     {authorLink(p)}
+     <PulseViewCounter postId={p.id} viewerId={viewer} initial={p.view_count}/>
+    </div>
+   </div>
    <div id={region} hidden={!expanded} className={styles.expandedContent}>
-    {expanded&&<>{authorRow(p)}<button className={styles.tag} onClick={()=>openTopic(tags[0])}>{pretty(tags[0])}</button>
-     {image?<PulseImageCard src={image} title={heading} body={text} topic={tags[0]}/>:null}
-     {(!image||detail)&&<h2>{heading}</h2>}
-     <p className={styles.fullText}>{text}</p>
+    {expanded&&<>
+     {copy.body&&<p className={styles.fullText}>{copy.body}</p>}
      {p.media_type?.startsWith("video/")&&p.media_url&&<video src={p.media_url} controls playsInline preload="metadata"/>}
      <VisibleEngagement postId={p.id} night={night} detail={true}/>
-     {!detail&&<div className={styles.expandedActions}><button type="button" onClick={()=>openPost(p)}>Open full post <PulseIcon name="arrow-up-right"/></button><button type="button" onClick={()=>setExpandedPostId("")}>Collapse <PulseIcon name="arrow-up"/></button></div>}
+     <div className={styles.expandedActions}>{viewer!==p.author_id&&<><button type="button" onClick={()=>void message(p.author_id,p.id)}>Message</button><PostAuthorFollow authorId={p.author_id} viewerId={viewer}/></>}{!detail&&<><button type="button" onClick={()=>openPost(p)}>Open full post <PulseIcon name="arrow-up-right"/></button><button type="button" onClick={toggle}>Collapse <PulseIcon name="arrow-up"/></button></>}</div>
     </>}
    </div>
   </article>
@@ -158,7 +162,7 @@ export default function PulseExperience({embedded=false,onClose}:{embedded?:bool
    {orderedTopics.map(t=><button type="button" key={t[1]} className={styles.categoryItem} aria-pressed={topic===t[1]} onClick={()=>topic===t[1]?openFeed("for-you"):openTopic(t[1])}><span className={styles.categoryArtwork} style={{background:pulseGradient(t[1])}}><PulseTopicArtwork topic={t[1]}/></span><span>{t[0]}</span></button>)}
   </nav>
  </section>}
- function peopleResults(items:Person[],label:string){return items.length>0&&<section className={styles.peopleList}><h3>{label}</h3>{items.map(p=><div className={styles.personResult} key={p.id}><Link href={"/profile?user="+encodeURIComponent(p.id)}><strong>{p.name}</strong>{p.handle&&<small> @{p.handle}</small>}</Link><button onClick={()=>showPerson(p)}>Posts</button>{viewer!==p.id&&<button onClick={()=>void message(p.id)}>Message</button>}</div>)}</section>}
+ function peopleResults(items:Person[],label:string){return items.length>0&&<section className={styles.peopleList}><h3>{label}</h3>{items.map(p=><div className={styles.personResult} key={p.id}><Link href={pulseAuthorProfileHref(p.id)}><strong>{p.name}</strong>{p.handle&&<small> @{p.handle}</small>}</Link><button onClick={()=>showPerson(p)}>Posts</button>{viewer!==p.id&&<button onClick={()=>void message(p.id)}>Message</button>}</div>)}</section>}
  const topics=PULSE_TOPICS.filter(t=>!submitted||t[0].toLowerCase().includes(submitted.toLowerCase())||t[1].includes(submitted.toLowerCase()));
  return <main className={styles.shell} data-pulse-page={embedded?undefined:"true"} data-night={night?"true":"false"} onTouchStart={swipeStart} onTouchEnd={swipeEnd}>
  <div className={styles.topBar}><header className={styles.header}><button className={styles.back} aria-label={embedded?"Close Pulse composer":"Go back"} onClick={back}><PulseIcon name={embedded?"close":"chevron-left"}/></button>{embedded?<strong className={styles.logo}>PuLsE<span>.</span></strong>:<Link className={styles.logo} href="/pulse">PuLsE<span>.</span></Link>}{!embedded&&<button className={styles.create} onClick={()=>go("compose")} aria-label="Create a Pulse post"><PulseIcon name="plus"/> <span>Create</span></button>}</header>
