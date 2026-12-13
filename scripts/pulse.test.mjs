@@ -33,9 +33,9 @@ test("PuLsE route has a category rail, compact expandable rows and shared captio
  assert.match(chrome,/body:has\(main\[data-pulse-page="true"\]\).*\.oneGlobalNav.*\.hh-chat-orb.*\.hh-orb-living-tail/);
  assert.match(view,/orderedTopics\.map\(t=>/);assert.match(view,/aria-pressed=\{topic===t\[1\]\}/);assert.match(view,/aria-expanded=\{expanded\}/);
  assert.match(view,/hidden=\{!expanded\}/);assert.match(view,/pulseToggleExpanded\(old,p\.id\)/);
- assert.match(view,/<PulseImageCard src=\{image\}/);assert.match(view,/<PulseImageCard src=\{preview\}/);assert.match(view,/<PulseImageCard src=\{generated\.src\}/);
+ assert.match(view,/<PulseThumbnail src=\{image\}/);assert.match(view,/copy\.body&&<p/);assert.match(view,/href=\{pulseAuthorProfileHref\(p\.author_id\)\}/);assert.match(view,/<PulseImageCard src=\{preview\}/);assert.match(view,/<PulseImageCard src=\{generated\.src\}/);
  assert.match(view,/<VisibleEngagement postId=\{p\.id\}/);assert.match(view,/body:\s*JSON\.stringify\(\{pulse:/);
- assert.match(style,/\.postSummary\{display:grid/);assert.match(style,/\.imageCaption\{[^}]*max-height:36%/);assert.match(style,/prefers-reduced-motion:reduce/);
+ assert.match(style,/\.editorialRow\{display:grid/);assert.match(style,/\.imageCaption\{[^}]*max-height:36%/);assert.match(style,/prefers-reduced-motion:reduce/);
 });
 
 test("PuLsE controls use decorative SVG paths, never emoji or Unicode icon glyphs",()=>{
@@ -43,7 +43,7 @@ test("PuLsE controls use decorative SVG paths, never emoji or Unicode icon glyph
  const view=read("app/pulse/PulseExperience.tsx"),dict=read("app/pulse/PulseDictation.tsx"),icon=read("app/pulse/PulseIcon.tsx"),css=read("app/pulse/pulse.module.css");
  for(const source of [view,dict])assert.doesNotMatch(source,/[\p{Extended_Pictographic}↗↑↓→←‹›＋✦✓×−⌕■◉\uFE0F]/u);
  assert.match(view,/className=\{styles\.arrow\} aria-hidden="true"><PulseIcon name="arrow-up-right"\/>/);
- assert.match(view,/<PulseIcon name=\{expanded\?"minus":"plus"\}\/>/);
+ assert.match(view,/<PulseIcon name=\{expanded\?"minus":"chevron-down"\}\/>/);
  assert.match(dict,/<PulseIcon name=\{listening\?"stop":"mic"\}\/>/);
  assert.match(icon,/<svg[^>]*viewBox="0 0 24 24"[^>]*stroke="currentColor"[^>]*aria-hidden="true"[^>]*focusable="false"/);
  assert.match(css,/\.arrow,\.allTopics \.arrow\{[^}]*background:none/);
