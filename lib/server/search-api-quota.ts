@@ -1,5 +1,5 @@
-import {GUEST_MAINTENANCE} from "../../app/lib/guest-maintenance";
-import {maintenanceProviderQuota} from "./maintenance-quota";
+import {GUEST_MAINTENANCE} from "../../app/lib/guest-maintenance.ts";
+import {maintenanceProviderQuota} from "./maintenance-quota.ts";
 /** Shared, fail-closed budget guard for public search APIs.
  * Uses an atomic Supabase RPC so every Vercel instance shares the same limits.
  * Client IPs are HMAC-hashed (never stored in plain text).
