@@ -30,3 +30,5 @@ export type EmptyMediaExit={pane:HTMLElement;image:HTMLImageElement;scope:string
 export function refreshEmptyMediaExit(root:HTMLElement|null,panes:HTMLElement[],exit:EmptyMediaExit|null):EmptyMediaExit|null;
 
 export function selectEmptyMediaAwareDock(root:HTMLElement,foregroundOwnsOrb:boolean):Element|null;
+
+export function emptyMediaGeometryKey(root:HTMLElement,upper:HTMLElement,lower:HTMLElement):string;

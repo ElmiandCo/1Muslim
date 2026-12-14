@@ -174,3 +174,12 @@ export function selectEmptyMediaAwareDock(root,foregroundOwnsOrb){
  if(cinema)return cinema;
  return foregroundOwnsOrb?null:root.querySelector('[data-parallel-dock="true"]');
 }
+
+/** Position-only pane swaps do not necessarily trigger ResizeObserver. Read
+ * the authoritative scope and pane layout before reusing cached flight boxes. */
+export function emptyMediaGeometryKey(root,upper,lower){
+ const scope=root.dataset.hudhudMediaScope;
+ const mode=pane=>emptyMediaStageMatches(root,pane,scope,"center")?"center":
+  emptyMediaStageMatches(root,pane,scope,"current")?"current":"";
+ return JSON.stringify([root.dataset.mediaPane??"",scope??"",mode(upper),mode(lower)]);
+}

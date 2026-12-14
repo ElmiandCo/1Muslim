@@ -423,3 +423,45 @@ test("mounted flight remeasures immediately when foreground fallback ownership c
  assert.match(source,/dockMix=Math.min\(1,Math.max\(0,dockMix\+\(dock\?dt:-dt\)\)\)/);
  assert.match(source,/!flight\.anchor&&!flight\.held&&!flight\.coast/);
 });
+
+import {emptyMediaGeometryKey} from "../app/lib/hudhud-empty-media-policy.mjs";
+test("geometry invalidation detects same-scope pane swaps and current-image departure",()=>{
+ const upper={dataset:{}},lower={dataset:{}},root={dataset:{mediaPane:"top"},contains:n=>n===upper||n===lower},scope={};
+ const before=emptyMediaGeometryKey(root,upper,lower);
+ const first=publishEmptyMediaStageSignal(root,upper,"center",scope);
+ const centered=emptyMediaGeometryKey(root,upper,lower);
+ assert.notEqual(centered,before);
+ assert.equal(emptyMediaGeometryKey(root,upper,lower),centered);
+ const swapped=publishEmptyMediaStageSignal(root,lower,"center",scope);
+ first();
+ const swappedKey=emptyMediaGeometryKey(root,upper,lower);
+ assert.notEqual(swappedKey,centered);
+ const ready=publishEmptyMediaStageSignal(root,lower,"current",scope);
+ swapped();
+ const readyKey=emptyMediaGeometryKey(root,upper,lower);
+ assert.notEqual(readyKey,swappedKey);
+ root.dataset.mediaPane="bottom";
+ const layoutKey=emptyMediaGeometryKey(root,upper,lower);
+ assert.notEqual(layoutKey,readyKey);
+ const readySwap=publishEmptyMediaStageSignal(root,upper,"current",scope);
+ ready();
+ assert.notEqual(emptyMediaGeometryKey(root,upper,lower),layoutKey);
+ const newSubject=publishEmptyMediaStageSignal(root,upper,"center",{});
+ const newKey=emptyMediaGeometryKey(root,upper,lower);
+ readySwap();
+ assert.equal(emptyMediaGeometryKey(root,upper,lower),newKey);
+ newSubject();
+ const inactive=emptyMediaGeometryKey(root,upper,lower);
+ upper.dataset.hudhudEmptyMedia="center";
+ assert.equal(emptyMediaGeometryKey(root,upper,lower),inactive);
+});
+test("mounted flight measures new pane geometry before selecting fallback targets",()=>{
+ const source=readFileSync(new URL("../app/components/hudhud-flight-binding.ts",import.meta.url),"utf8");
+ const measure=source.slice(source.indexOf("function measure():Space"),source.indexOf("let space=measure()"));
+ const tick=source.slice(source.indexOf("tick(now:number"),source.indexOf("dispose(){"));
+ assert.match(measure,/lastMeasuredMediaGeometry=emptyMediaGeometryKey\(root,upper,lower\)/);
+ assert.match(tick,/if\(emptyMediaGeometryKey\(root,upper,lower\)!==lastMeasuredMediaGeometry\)dirty=true;/);
+ assert.ok(tick.indexOf("emptyMediaGeometryKey(root,upper,lower)")<tick.indexOf("space=measure()"));
+ assert.ok(tick.indexOf("space=measure()")<tick.indexOf("const center=pane&&canAutoFlight"));
+ assert.ok(tick.indexOf("space=measure()")<tick.indexOf("const target=exit?emptyMediaExitTarget"));
+});
