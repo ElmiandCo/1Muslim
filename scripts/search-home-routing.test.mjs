@@ -102,7 +102,13 @@ test("guest maintenance mounts the existing shell reveal without private global 
   assert.ok(maintenance,"maintenance layout must be explicit");
   // Fail open at first paint even if the client reveal effect never runs.
   assert.match(maintenance,/<html lang="en" data-one-shell-ready="true"><body><AppShellLifecycle\s*\/>/);
-  assert.match(read("app/search/page.tsx"),/return GUEST_MAINTENANCE \? <GuestMaintenanceHome \/> : <SearchHubNormal \/>/);
+  const page=read("app/search/page.tsx");
+  const card=read("app/search/FridayOwnershipCelebration.tsx");
+  assert.doesNotMatch(page,/GuestMaintenanceHome|SearchHubNormal/);
+  assert.match(page,/if\(account==="guest"&&!showAuth&&homeMode\)return <HomeIntroBoundary bypassIntro=\{GUEST_MAINTENANCE\}[\s\S]*?<SearchGuestLanding/);
+  assert.match(card,/if\(GUEST_MAINTENANCE\)return <aside className="focRibbon"/);
+  assert.match(card,/Dismiss HudHud service update/);
+  assert.match(read("app/lib/guest-maintenance.ts"),/HudHud is going through significant upgrades and will resume full services shortly\./);
   assert.match(maintenance,/<HudHudMotionShell>\{children\}<\/HudHudMotionShell>/);
   assert.match(maintenance,/<MaintenanceAccountNotice\s*\/>/);
   assert.doesNotMatch(maintenance,/<(?:SitePresenceHeartbeat|PersistentMessengerCall|GlobalNavigation|PersistentMuslimSync)\b/);
