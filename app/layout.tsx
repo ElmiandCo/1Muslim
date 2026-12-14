@@ -67,7 +67,7 @@ export const metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  if(GUEST_MAINTENANCE)return <html lang="en"><body><SiteChromeTheme/><GlobalCinematicAccess><HudHudMotionShell>{children}</HudHudMotionShell></GlobalCinematicAccess><Suspense fallback={null}><MaintenanceAccountNotice/></Suspense></body></html>;
+  if(GUEST_MAINTENANCE)return <html lang="en"><body><AppShellLifecycle /><SiteChromeTheme/><GlobalCinematicAccess><HudHudMotionShell>{children}</HudHudMotionShell></GlobalCinematicAccess><Suspense fallback={null}><MaintenanceAccountNotice/></Suspense></body></html>;
   return <html lang="en"><body><AppShellLifecycle /><PulseHomeOverlay /><SitePresenceHeartbeat /><SiteChromeTheme /><ProfileThemeSync /><GlobalCinematicAccess><HudHudMotionShell><GlobalNavigation />{children}</HudHudMotionShell></GlobalCinematicAccess><PersistentMessengerCall /><PersistentMuslimSync /><PersistentDailyVideo /><VisitorFeedback /><LocationOnboarding /><PersistentAdhan /><HudHudChatLauncher /><HudHudTacticalVision /><HudHudSelectionTranslate /><HudHudLiveMiniPlayer /><ElmiLayerX /><XPTracker /><HudHudAmbientReward /><PersistentQuranStudio /><NotificationToaster /><GlobalSettingsCanvas /><HudHudSpeakerCoach /><Script src="https://www.googletagmanager.com/gtag/js?id=G-DSLVB0HSGV" strategy="afterInteractive" /><Script id="google-analytics" strategy="afterInteractive">{`window.dataLayer = window.dataLayer || [];
 function gtag(){window.dataLayer.push(arguments);}
 gtag("js", new Date());
