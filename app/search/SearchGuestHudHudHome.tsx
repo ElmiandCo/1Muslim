@@ -540,9 +540,9 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
      matches:Array.isArray(data.matches)?data.matches as HudHudLine["matches"]:[],
      presentation:data.presentation as HudHudLine["presentation"]
     };
-    const next=isPersonalChat?received:homeReply(q,received);
+    const next:HudHudLine=data.maintenance===true?{...received,homeVisual:"answer",verses:Array.isArray(data.verses)?data.verses as HudHudLine["verses"]:undefined}:isPersonalChat?received:homeReply(q,received);
     if(!conversation.complete(turn,next.content))return;
-    publishHudHudUsage(data,!isPersonalChat);
+    if(data.maintenance!==true)publishHudHudUsage(data,!isPersonalChat);
     if(activeVoice&&!isPersonalChat&&!activeVoice.topic)onVoiceQuestion?.(hudHudTitle(shortQuery));
     lastLine.current=next;
     pendingAssistantOffer.current=isPersonalChat?null:hudHudOfferedFollowup(q,next.content,hudHudImageSubject(q,next.content)||"");
