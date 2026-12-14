@@ -162,7 +162,7 @@ test("unsafe or clipped exit does not create a target",()=>{
 test("mounted exit uses only the current ready image and yields to placement or new fallback",()=>{
  const source=readFileSync(new URL("../app/components/hudhud-flight-binding.ts",import.meta.url),"utf8");
  assert.match(source,/centerLeg&&!pane&&canAutoFlight&&centeredPane/);
- assert.match(source,/img\.shcPresentCurrent\[data-ready="true"\]/);
+ assert.match(source,/getEmptyMediaStageImage\(root,readyPane,centeredScope\)/);
  assert.match(source,/image\.complete&&image\.naturalWidth>0&&image\.naturalHeight>0/);
  assert.match(source,/exit&&\(!canAutoFlight\|\|pane\|\|!exit\.image\.isConnected/);
  assert.match(source,/exit\.image\.dataset\.ready!=="true"/);
@@ -206,7 +206,7 @@ test("mounted departure is revoked on new scope, changed source, or stale pane",
  assert.match(source,/centeredScope!==scope\|\|centeredPane!==pane/);
  assert.match(source,/findEmptyMediaStagePane\(root,\[upper,lower\],centeredScope,"current"\)/);
  assert.match(source,/scope:centeredScope,src:image\.currentSrc\|\|image\.src/);
- assert.match(source,/!emptyMediaStageMatches\(root,exit\.pane,exit\.scope,"current"\)\|\|\(exit\.image\.currentSrc\|\|exit\.image\.src\)!==exit\.src/);
+ assert.match(source,/getEmptyMediaStageImage\(root,exit\.pane,exit\.scope\)!==exit\.image\|\|\(exit\.image\.currentSrc\|\|exit\.image\.src\)!==exit\.src/);
 });
 
 test("same-scene pane swap revokes the previous pane before delayed cleanup",()=>{
@@ -262,7 +262,7 @@ test("new scene and copied ready attributes cannot authorize an old centered orb
 test("mounted flight departs toward the current pane only after real decoded pixels",()=>{
  const source=readFileSync(new URL("../app/components/hudhud-flight-binding.ts",import.meta.url),"utf8");
  assert.match(source,/const readyPane=findEmptyMediaStagePane\(root,\[upper,lower\],centeredScope,"current"\)/);
- assert.match(source,/const image=readyPane\?\.querySelector/);
+ assert.match(source,/const image=getEmptyMediaStageImage\(root,readyPane,centeredScope\)/);
  assert.match(source,/if\(readyPane&&image\?\.isConnected&&image\.complete&&image\.naturalWidth>0&&image\.naturalHeight>0/);
  assert.match(source,/exit=\{pane:readyPane,image,scope:centeredScope/);
 });
@@ -492,4 +492,54 @@ test("mounted flight preserves the current image mask after exit without blockin
  assert.match(source,/const photoMask=scopedPhotoCenterMask\(root,upper,lower,top,bottom,photo\)/);
  assert.match(source,/if\(photoMask\)blocked.push\(photoMask\)/);
  assert.ok(source.indexOf("fallbackBlocked=blocked.slice()")<source.indexOf("const photoMask="));
+});
+
+
+import {getEmptyMediaStageImage} from "../app/lib/hudhud-empty-media-policy.mjs";
+test("renderer-owned layered evidence departs without selecting a decoy",()=>{
+ const image={dataset:{ready:"true"},isConnected:true,complete:true,naturalWidth:200,naturalHeight:100,currentSrc:"/cat.webp"};
+ const decoy={...image,currentSrc:"/other.webp"};
+ const pane={dataset:{},contains:n=>n===image||n===decoy,querySelector:()=>decoy};
+ const root={dataset:{},contains:n=>n===pane},key={};
+ const stop=publishEmptyMediaStageSignal(root,pane,"current",key,{image,src:image.currentSrc});
+ const scope=root.dataset.hudhudMediaScope;
+ assert.equal(getEmptyMediaStageImage(root,pane,scope),image);
+ const exit={pane,image,scope,src:"/cat.webp",leg:null};
+ assert.equal(refreshEmptyMediaExit(root,[pane],exit),exit);
+ image.currentSrc="/dog.webp";assert.equal(getEmptyMediaStageImage(root,pane,scope),null);
+ assert.equal(refreshEmptyMediaExit(root,[pane],exit),null);
+ image.currentSrc="/cat.webp";image.dataset.ready="false";
+ assert.equal(getEmptyMediaStageImage(root,pane,scope),null);
+ image.dataset.ready="true";image.isConnected=false;
+ assert.equal(getEmptyMediaStageImage(root,pane,scope),null);
+ stop();assert.equal(getEmptyMediaStageImage(root,pane,scope),null);
+});
+test("premature explicit evidence stays centered and ignores ready decoy",()=>{
+ const image={dataset:{ready:"true"},isConnected:true,complete:false,naturalWidth:0,naturalHeight:0,currentSrc:"/cat.webp"};
+ const decoy={...image,complete:true,naturalWidth:100,naturalHeight:100};
+ const pane={dataset:{},contains:n=>n===image||n===decoy,querySelector:()=>decoy};
+ const root={dataset:{},contains:n=>n===pane},key={};
+ const stop=publishEmptyMediaStageSignal(root,pane,"current",key,{image,src:image.currentSrc});
+ const scope=root.dataset.hudhudMediaScope;
+ assert.ok(emptyMediaStageMatches(root,pane,scope,"center"));
+ assert.equal(getEmptyMediaStageImage(root,pane,scope),null);
+ image.complete=true;image.naturalWidth=100;image.naturalHeight=100;
+ assert.equal(getEmptyMediaStageImage(root,pane,scope),null,"late decode requires new publication");
+ const next=publishEmptyMediaStageSignal(root,pane,"current",key,{image,src:image.currentSrc});
+ stop();assert.equal(getEmptyMediaStageImage(root,pane,scope),image);
+ next();assert.equal(getEmptyMediaStageImage(root,pane,scope),null);
+});
+test("explicit pane swap retargets only a fresh publication for same scene and source",()=>{
+ const make=()=>({dataset:{ready:"true"},isConnected:true,complete:true,naturalWidth:100,naturalHeight:100,currentSrc:"/cat.webp"});
+ const first=make(),second=make(),rogue=make();
+ const upper={dataset:{},contains:n=>n===first},lower={dataset:{},contains:n=>n===second||n===rogue,querySelector:()=>rogue};
+ const root={dataset:{},contains:n=>n===upper||n===lower},key={};
+ const old=publishEmptyMediaStageSignal(root,upper,"current",key,{image:first,src:first.currentSrc});
+ const scope=root.dataset.hudhudMediaScope,exit={pane:upper,image:first,scope,src:first.currentSrc,leg:{ms:50}};
+ const swapped=publishEmptyMediaStageSignal(root,lower,"current",key,{image:second,src:second.currentSrc});
+ old();const refreshed=refreshEmptyMediaExit(root,[upper,lower],exit);
+ assert.equal(refreshed.image,second);assert.equal(refreshed.leg,null);
+ second.isConnected=false;assert.equal(refreshEmptyMediaExit(root,[upper,lower],exit),null);
+ second.isConnected=true;const newSubject=publishEmptyMediaStageSignal(root,lower,"current",{},{image:second,src:second.currentSrc});
+ swapped();assert.equal(refreshEmptyMediaExit(root,[upper,lower],exit),null);newSubject();
 });

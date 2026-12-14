@@ -12,7 +12,8 @@ export function advanceEmptyMediaFlight(previous:EmptyMediaFlightLeg|null,positi
 
 export function emptyMediaStageMatches(root:HTMLElement|null,pane:HTMLElement|null,scope:string|null|undefined,mode:"center"|"current"):boolean;
 export function findEmptyMediaStagePane(root:HTMLElement|null,panes:HTMLElement[],scope:string|null|undefined,mode:"center"|"current"):HTMLElement|null;
-export function publishEmptyMediaStageSignal(root:HTMLElement|null,pane:HTMLElement|null,mode:EmptyMediaMode,scopeKey?:object):()=>void;
+export function publishEmptyMediaStageSignal(root:HTMLElement|null,pane:HTMLElement|null,mode:EmptyMediaMode,scopeKey?:object,decodedMedia?:{image:HTMLImageElement;src:string}):()=>void;
+export function getEmptyMediaStageImage(root:HTMLElement|null,pane:HTMLElement|null,scope:string|null|undefined):HTMLImageElement|null;
 export function singleHeroEmptyMode(input:{eligible:boolean;verifiedDecoded:boolean;existingVisual:boolean}):EmptyMediaMode;
 
 export type HomePhotoAttempt<T>={line:T;frameKey:string;src:string};

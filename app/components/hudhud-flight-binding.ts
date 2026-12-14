@@ -1,6 +1,6 @@
 import {avatarDock} from "./hudhud-avatar-dock";
 import {HudHudFlight,type Box,type Point,type Space} from "../lib/hudhud-flight";
-import {emptyMediaCenter,advanceEmptyMediaFlight,emptyMediaExitTarget,emptyMediaStageMatches,findEmptyMediaStagePane,refreshEmptyMediaExit,selectEmptyMediaAwareDock,emptyMediaGeometryKey,scopedPhotoCenterMask,type EmptyMediaFlightLeg,type EmptyMediaExit} from "../lib/hudhud-empty-media-policy.mjs";
+import {emptyMediaCenter,advanceEmptyMediaFlight,emptyMediaExitTarget,emptyMediaStageMatches,findEmptyMediaStagePane,getEmptyMediaStageImage,refreshEmptyMediaExit,selectEmptyMediaAwareDock,emptyMediaGeometryKey,scopedPhotoCenterMask,type EmptyMediaFlightLeg,type EmptyMediaExit} from "../lib/hudhud-empty-media-policy.mjs";
 
 import type {HudHudMovement} from "../lib/hudhud-orb-movement";
 
@@ -220,7 +220,7 @@ export function bindHudHudFlight(layer:HTMLElement){
       // A same-scene swap can publish decoded pixels in the other pane.
       // Follow its authoritative lease, never the former center's DOM node.
       const readyPane=findEmptyMediaStagePane(root,[upper,lower],centeredScope,"current");
-      const image=readyPane?.querySelector<HTMLImageElement>('img.shcPresentCurrent[data-ready="true"]');
+      const image=getEmptyMediaStageImage(root,readyPane,centeredScope);
       if(readyPane&&image?.isConnected&&image.complete&&image.naturalWidth>0&&image.naturalHeight>0&&(image.currentSrc||image.src))
        exit={pane:readyPane,image,scope:centeredScope,src:image.currentSrc||image.src,leg:null};
      }
@@ -230,7 +230,7 @@ export function bindHudHudFlight(layer:HTMLElement){
     // the other pane. Restart only the path, never the scene or its pixels.
     if(exit&&canAutoFlight&&!pane)exit=refreshEmptyMediaExit(root,[upper,lower],exit);
     if(exit&&(!canAutoFlight||pane||!exit.image.isConnected||!exit.pane.contains(exit.image)||
-       !emptyMediaStageMatches(root,exit.pane,exit.scope,"current")||(exit.image.currentSrc||exit.image.src)!==exit.src||
+       getEmptyMediaStageImage(root,exit.pane,exit.scope)!==exit.image||(exit.image.currentSrc||exit.image.src)!==exit.src||
        exit.image.dataset.ready!=="true"||!exit.image.complete||exit.image.naturalWidth<=0||exit.image.naturalHeight<=0))exit=null;
     const target=exit?emptyMediaExitTarget({position:flight.p,media:exit.pane===upper?space.upper:space.lower,
       other:exit.pane===upper?space.lower:space.upper,visible:fallbackVisible,

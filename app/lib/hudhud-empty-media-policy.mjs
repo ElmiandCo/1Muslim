@@ -60,10 +60,14 @@ export function findEmptyMediaStagePane(root,panes,scope,mode){
  const matches=panes.filter(pane=>emptyMediaStageMatches(root,pane,scope,mode));
  return matches.length===1?matches[0]:null;
 }
-export function publishEmptyMediaStageSignal(root,pane,mode,scopeKey){
+export function publishEmptyMediaStageSignal(root,pane,mode,scopeKey,decodedMedia){
  if(!root||!pane||(mode!=="center"&&mode!=="current")||
   (mode==="current"&&!scopeKey)||root.isConnected===false||pane.isConnected===false||
   pane.inert||!root.contains(pane))return ()=>{};
+ // Explicit renderer evidence is fail-closed. The renderer owns relevance
+ // and must await the current mounted attempt before publishing.
+ const evidence=mode==="current"&&decodedMedia!==undefined?{image:decodedMedia?.image,src:decodedMedia?.src}:null;
+ if(evidence&&!validDecodedStageImage(pane,evidence.image,evidence.src))mode="center";
  const identity=scopeKey??{};
  let token=emptyMediaScopes.get(identity);
  if(!token){token="hh-empty-"+(++emptyMediaSignalSequence).toString(36);emptyMediaScopes.set(identity,token)}
@@ -72,7 +76,7 @@ export function publishEmptyMediaStageSignal(root,pane,mode,scopeKey){
  const previousRoot=rootPublications.get(root),previousPane=panePublications.get(pane);
  previousRoot?.release();
  if(previousPane!==previousRoot)previousPane?.release();
- const publication={pane,release:()=>{
+ const publication={pane,evidence:mode==="current"?evidence:null,release:()=>{
   if(panePublications.get(pane)===publication){
    panePublications.delete(pane);
    delete pane.dataset.hudhudEmptyMediaScope;
@@ -152,19 +156,28 @@ export function singleHeroPhotoUnavailable({explicit,visual,preparing,hasCandida
   (visual==="photo"&&!preparing&&!hasCandidate&&!hasRetained&&failedCount>0));
 }
 
-/** During an already-authorized departure a pane swap may replace the
- * mounted image. Only the same authoritative scene and the same verified
- * decoded source can resume the departure, starting at the live position. */
+function validDecodedStageImage(pane,image,src){
+ return Boolean(pane&&image&&image.isConnected&&pane.contains(image)&&
+  image.dataset?.ready==="true"&&image.complete&&image.naturalWidth>0&&image.naturalHeight>0&&
+  typeof src==="string"&&src.length>0&&(image.currentSrc||image.src)===src);
+}
+/** Read the exact renderer-published node and source. Existing single-hero
+ * callers retain their specific selector; explicit evidence never falls back. */
+export function getEmptyMediaStageImage(root,pane,scope){
+ if(!emptyMediaStageMatches(root,pane,scope,"current"))return null;
+ const evidence=rootPublications.get(root).evidence;
+ const image=evidence?evidence.image:pane.querySelector?.('img.shcPresentCurrent[data-ready="true"]');
+ const src=evidence?evidence.src:(image?.currentSrc||image?.src);
+ return validDecodedStageImage(pane,image,src)?image:null;
+}
+/** Resume departure only for the same authoritative scene and decoded source. */
 export function refreshEmptyMediaExit(root,panes,exit){
  if(!exit)return null;
  const pane=findEmptyMediaStagePane(root,panes,exit.scope,"current");
- const image=pane?.querySelector('img.shcPresentCurrent[data-ready="true"]');
- if(!pane||!image||!image.isConnected||!pane.contains(image)||
-  image.dataset.ready!=="true"||!image.complete||image.naturalWidth<=0||image.naturalHeight<=0||
-  (image.currentSrc||image.src)!==exit.src)return null;
+ const image=getEmptyMediaStageImage(root,pane,exit.scope);
+ if(!image||(image.currentSrc||image.src)!==exit.src)return null;
  return pane===exit.pane&&image===exit.image?exit:{...exit,pane,image,leg:null};
 }
-
 
 /** The foreground, scoped presentation owns the orb before passive research.
  * The explicit cinema dock remains authoritative in its specialized view.
