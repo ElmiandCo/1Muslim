@@ -314,3 +314,38 @@ test("maintenance guest identity uses existing first-party recognition before an
   }
  }
 });
+
+test("mounted Home local identity reflects maintenance without changing ordinary conversation",()=>{
+ const identity=["I wanna know about you","Who are you?","What can you do?","Show me what you look like","Hey HudHud, tell me who you are","What does your orb look like?"];
+ const ordinary=["Tell me about cats","Show me Iron Man","Who are you and tell me about cats","What can you do about my account?"];
+ const greetings=["Hi","Assalamu alaikum","Thank you","Are you there?"];
+ const originalWindow=Object.getOwnPropertyDescriptor(globalThis,"window");
+ const previousMode=process.env.NEXT_PUBLIC_HUDHUD_GUEST_MAINTENANCE;
+ try{
+  Object.defineProperty(globalThis,"window",{value:{},configurable:true});
+  for(const mode of [undefined,"on","off"]){
+   if(mode===undefined)delete process.env.NEXT_PUBLIC_HUDHUD_GUEST_MAINTENANCE;
+   else process.env.NEXT_PUBLIC_HUDHUD_GUEST_MAINTENANCE=mode;
+   for(const q of identity){
+    const result=hudHudQuickGreeting(q)||"";
+    assert.match(result,/1Muslim\.Live/,q);
+    if(mode!=="off"){
+     assert.match(result,/orb is my on-screen identity/,q);
+     assert.match(result,/Account features and new image retrieval are temporarily unavailable/,q);
+     assert.doesNotMatch(result,/DeepWatch|shopping/,q);
+    }else assert.doesNotMatch(result,/temporarily unavailable/,q);
+   }
+   for(const q of ordinary)assert.equal(hudHudQuickGreeting(q),null,q);
+   for(const q of greetings)assert.equal(hudHudQuickGreeting(q),hudHudQuickGreeting(q,false),q);
+  }
+ }finally{
+  if(originalWindow)Object.defineProperty(globalThis,"window",originalWindow);
+  else delete globalThis.window;
+  if(previousMode===undefined)delete process.env.NEXT_PUBLIC_HUDHUD_GUEST_MAINTENANCE;
+  else process.env.NEXT_PUBLIC_HUDHUD_GUEST_MAINTENANCE=previousMode;
+ }
+ for(const path of ["SearchGuestHudHudHome.tsx","SearchMemberHome.tsx"]){
+  const source=readFileSync(new URL("../app/search/"+path,import.meta.url),"utf8");
+  assert.match(source,/const greeting=hudHudQuickGreeting\((?:q|question)\);\s*if\(greeting\)\{/);
+ }
+});
