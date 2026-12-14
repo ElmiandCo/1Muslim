@@ -399,3 +399,27 @@ test("mounted flight refreshes the authoritative exit before rejecting the old p
  assert.ok(source.indexOf("exit=refreshEmptyMediaExit")<source.indexOf("if(exit&&(!canAutoFlight||pane"));
  assert.match(source,/exit\.leg=advanceEmptyMediaFlight\(exit\.leg,flight\.p,target,elapsed,space\.reduce\)/);
 });
+
+import {selectEmptyMediaAwareDock} from "../app/lib/hudhud-empty-media-policy.mjs";
+test("foreground fallback and verified-image departure take priority over passive research docking",()=>{
+ const cinema={},parallel={};let cinemaOn=false,parallelOn=true;
+ const root={querySelector:selector=>selector==='[data-cinema-dock="true"]'?(cinemaOn?cinema:null):selector==='[data-parallel-dock="true"]'?(parallelOn?parallel:null):null};
+ assert.equal(selectEmptyMediaAwareDock(root,false),parallel);
+ assert.equal(selectEmptyMediaAwareDock(root,true),null);
+ assert.equal(selectEmptyMediaAwareDock(root,false),parallel);
+ cinemaOn=true;
+ assert.equal(selectEmptyMediaAwareDock(root,true),cinema);
+ assert.equal(selectEmptyMediaAwareDock(root,false),cinema);
+ cinemaOn=false;parallelOn=false;
+ assert.equal(selectEmptyMediaAwareDock(root,true),null);
+ assert.equal(selectEmptyMediaAwareDock(root,false),null);
+});
+test("mounted flight remeasures immediately when foreground fallback ownership changes",()=>{
+ const source=readFileSync(new URL("../app/components/hudhud-flight-binding.ts",import.meta.url),"utf8");
+ assert.match(source,/lastFallbackDockPriority=Boolean\(emptyPane\(\)\|\|centerLeg\|\|exit\)/);
+ assert.match(source,/const marker=selectEmptyMediaAwareDock\(root,lastFallbackDockPriority\)/);
+ assert.match(source,/if\(Boolean\(emptyPane\(\)\|\|centerLeg\|\|exit\)!==lastFallbackDockPriority\)dirty=true;/);
+ assert.match(source,/!dock&&!dockMix/);
+ assert.match(source,/dockMix=Math.min\(1,Math.max\(0,dockMix\+\(dock\?dt:-dt\)\)\)/);
+ assert.match(source,/!flight\.anchor&&!flight\.held&&!flight\.coast/);
+});

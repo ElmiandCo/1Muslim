@@ -1,6 +1,6 @@
 import {avatarDock} from "./hudhud-avatar-dock";
 import {HudHudFlight,type Box,type Point,type Space} from "../lib/hudhud-flight";
-import {emptyMediaCenter,advanceEmptyMediaFlight,emptyMediaExitTarget,emptyMediaStageMatches,findEmptyMediaStagePane,refreshEmptyMediaExit,type EmptyMediaFlightLeg,type EmptyMediaExit} from "../lib/hudhud-empty-media-policy.mjs";
+import {emptyMediaCenter,advanceEmptyMediaFlight,emptyMediaExitTarget,emptyMediaStageMatches,findEmptyMediaStagePane,refreshEmptyMediaExit,selectEmptyMediaAwareDock,type EmptyMediaFlightLeg,type EmptyMediaExit} from "../lib/hudhud-empty-media-policy.mjs";
 
 import type {HudHudMovement} from "../lib/hudhud-orb-movement";
 
@@ -38,6 +38,7 @@ export function bindHudHudFlight(layer:HTMLElement){
  let dock:Point|null=null;
  let lastDock:Point|null=null;
  let dockMix=0;
+ let lastFallbackDockPriority=false;
  let dirty=true,nextRead=0,pointer:number|null=null;
  let centerLeg:EmptyMediaFlightLeg|null=null;
  let centeredPane:HTMLElement|null=null;
@@ -66,7 +67,10 @@ export function bindHudHudFlight(layer:HTMLElement){
    const a=node.getBoundingClientRect();
    return {left:a.left-b.left,right:a.right-b.left,top:a.top-b.top,bottom:a.bottom-b.top};
   };
-  const marker=root.querySelector('[data-cinema-dock="true"]')||root.querySelector('[data-parallel-dock="true"]');
+  // Background research must never steal the one living orb from the
+  // authoritative empty media pane or its verified-image departure.
+  lastFallbackDockPriority=Boolean(emptyPane()||centerLeg||exit);
+  const marker=selectEmptyMediaAwareDock(root,lastFallbackDockPriority);
   if(marker){
    const box=rect(marker);
    dock={x:(box.left+box.right)/2,y:(box.top+box.bottom)/2};
@@ -166,6 +170,7 @@ export function bindHudHudFlight(layer:HTMLElement){
  handle.addEventListener("click",click);
  return {
   tick(now:number,elapsed:number,energy:number,listening:boolean,active:boolean){
+   if(Boolean(emptyPane()||centerLeg||exit)!==lastFallbackDockPriority)dirty=true;
    if(dirty||now>=nextRead){
     space=measure();nextRead=now+160;dirty=false;flight.invalidate();
    }

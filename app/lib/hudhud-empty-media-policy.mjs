@@ -164,3 +164,13 @@ export function refreshEmptyMediaExit(root,panes,exit){
   (image.currentSrc||image.src)!==exit.src)return null;
  return pane===exit.pane&&image===exit.image?exit:{...exit,pane,image,leg:null};
 }
+
+
+/** The foreground, scoped presentation owns the orb before passive research.
+ * The explicit cinema dock remains authoritative in its specialized view.
+ * A background task keeps running; only its optional visual docking yields. */
+export function selectEmptyMediaAwareDock(root,foregroundOwnsOrb){
+ const cinema=root.querySelector('[data-cinema-dock="true"]');
+ if(cinema)return cinema;
+ return foregroundOwnsOrb?null:root.querySelector('[data-parallel-dock="true"]');
+}
