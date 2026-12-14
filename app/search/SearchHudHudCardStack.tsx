@@ -48,7 +48,7 @@ import {hudHudMessengerSpokenLines} from "../lib/hudhud-messenger-spoken-lines.m
 import {useNarrationRows} from "./useCaptionRows";
 import HudHudSpokenLine from "./HudHudSpokenLine";
 import HudHudParallelResearch,{useHudHudParallelResearch} from "./HudHudParallelResearch";
-import {publishEmptyMediaStageSignal,singleHeroEmptyMode,homePhotoAttemptMatches,revalidateRetainedHeroPhoto,retainScopedHeroPhoto,type HomePhotoAttempt} from "../lib/hudhud-empty-media-policy.mjs";
+import {publishEmptyMediaStageSignal,singleHeroEmptyMode,singleHeroPhotoUnavailable,homePhotoAttemptMatches,revalidateRetainedHeroPhoto,retainScopedHeroPhoto,type HomePhotoAttempt} from "../lib/hudhud-empty-media-policy.mjs";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import HudHudMessengerComposer from "./HudHudMessengerComposer";
 import HudHudCardComposer,{type HudHudInlineComposer} from "./HudHudCardComposer";
@@ -2054,7 +2054,8 @@ export default function SearchHudHudCardStack({
   return()=>clearTimeout(timer);
  },[showOrb,retainOrb]);
  const explicitPhotoTurn=Boolean(!privateConversation&&imageQueryFromHudHud(question));
- const photoUnavailable=explicitPhotoTurn&&line?.homeVisual==="unavailable";
+ const photoUnavailable=singleHeroPhotoUnavailable({explicit:explicitPhotoTurn,visual:line?.homeVisual,
+  preparing:Boolean(preparing),hasCandidate:Boolean(imageUrl),hasRetained:Boolean(previousPresentedUrl),failedCount:failedUrls?.length??0});
  // A loading image is not a numbered explanation slide. Wait for the actual
  // painted photo; an exhausted lookup has a compact, honest recovery card.
  const showTextSlide=Boolean(!explicitPhotoTurn&&dual&&techOrbVisible&&presentationVisible&&scene&&!privateConversation&&!imageUrl&&!pillarCard&&!selectedGallery.length&&!displayedPreview&&!sourcePlayer&&!heldColorCue&&!resetFading&&!hudHudConversationNeedsNoWebPhotos(question));
@@ -2319,7 +2320,9 @@ export default function SearchHudHudCardStack({
        alt="" aria-hidden="true" referrerPolicy="no-referrer"/>:
       hasReply||preparing||question.trim()||privateConversation?<div className="shcPhotoFallback shcSourceUnavailable" role="group"
        aria-label={pillarCard?"HudHud educational title card":showTextSlide?"Current presentation slide; verified photograph unavailable":"HudHud animated orb until a verified image is available"}>
-        {pillarCard?<HudHudPillarStage card={pillarCard}/>:photoUnavailable?<div className="shcMissingSlidePhoto"><strong>No matching picture yet</strong><span>Try again or ask for a different view.</span>{onIdlePhotoQuery&&<button type="button" onClick={event=>{event.stopPropagation();onIdlePhotoQuery(question)}}>Try again ↗</button>}</div>:showTextSlide?<div className="shcMissingSlidePhoto"><small>Slide {sceneIndex+1} of {scenes.length}</small><strong>{question}</strong><span>Verified image unavailable</span></div>:null}
+        {pillarCard?<HudHudPillarStage card={pillarCard}/>:photoUnavailable?<div className="shcMissingSlidePhoto"
+         style={emptyHeroMode==="center"?{position:"absolute",insetInline:12,top:"auto",bottom:12,transform:"none",display:"flex",alignItems:"center",justifyContent:"center",flexWrap:"wrap",gap:8,fontSize:14,letterSpacing:0}:undefined}>
+         <strong role="status">No matching picture yet</strong>{emptyHeroMode!=="center"&&<span>Try again or ask for a different view.</span>}{onIdlePhotoQuery&&<button type="button" onClick={event=>{event.stopPropagation();onIdlePhotoQuery(question)}}>Try again ↗</button>}</div>:showTextSlide?<div className="shcMissingSlidePhoto"><small>Slide {sceneIndex+1} of {scenes.length}</small><strong>{question}</strong><span>Verified image unavailable</span></div>:null}
        </div>:
       <div className="shcPhotoFallback shcBirdFallback" aria-label="HudHud visual companion">
        <img src="/assets/hudhud-logo.PNG" alt="HudHud white bird with purple accent" loading="eager"/>

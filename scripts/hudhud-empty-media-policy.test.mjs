@@ -337,3 +337,24 @@ test("mounted single-hero selection fills a gap without changing its actual URL 
  assert.match(guard,/\|\|retainedHeroPhoto\|\|null/);
  assert.match(source,/const photoUrl=safeGalleryUrl\(currentPhoto\?\.imageUrl\)/);
 });
+
+import {singleHeroPhotoUnavailable} from "../app/lib/hudhud-empty-media-policy.mjs";
+test("explicit hero decode failure offers retry without pretending a visual is ready",()=>{
+ const base={explicit:true,visual:"photo",preparing:false,hasCandidate:false,hasRetained:false,failedCount:1};
+ assert.equal(singleHeroPhotoUnavailable(base),true);
+ assert.equal(singleHeroPhotoUnavailable({...base,failedCount:0}),false);
+ assert.equal(singleHeroPhotoUnavailable({...base,hasCandidate:true}),false);
+ assert.equal(singleHeroPhotoUnavailable({...base,hasRetained:true}),false);
+ assert.equal(singleHeroPhotoUnavailable({...base,preparing:true}),false);
+ assert.equal(singleHeroPhotoUnavailable({...base,explicit:false}),false);
+ assert.equal(singleHeroPhotoUnavailable({...base,visual:"reference"}),false);
+ assert.equal(singleHeroPhotoUnavailable({...base,visual:"unavailable",failedCount:0}),true);
+});
+test("mounted exhausted hero retry uses scoped failures and stays outside centered orb",()=>{
+ const source=readFileSync(new URL("../app/search/SearchHudHudCardStack.tsx",import.meta.url),"utf8");
+ assert.match(source,/const photoUnavailable=singleHeroPhotoUnavailable\(\{explicit:explicitPhotoTurn,visual:line\?\.homeVisual,\s*preparing:Boolean\(preparing\),hasCandidate:Boolean\(imageUrl\),hasRetained:Boolean\(previousPresentedUrl\),failedCount:failedUrls\?\.length\?\?0\}\)/);
+ assert.match(source,/failedSources\?\.turn===line&&failedSources\?\.session===readerSession/);
+ assert.match(source,/photoUnavailable\?<div className="shcMissingSlidePhoto"\s*style=\{emptyHeroMode==="center"\?\{position:"absolute",insetInline:12,top:"auto",bottom:12/);
+ assert.match(source,/<strong role="status">No matching picture yet<\/strong>/);
+ assert.match(source,/onIdlePhotoQuery\(question\)\}\}>Try again/);
+});

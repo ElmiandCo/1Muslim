@@ -23,3 +23,5 @@ export function emptyMediaExitTarget(input:{position:EmptyMediaFlightPoint;media
 export function revalidateRetainedHeroPhoto(candidate:string|null,verifiedSources:readonly string[]):string|null;
 
 export function retainScopedHeroPhoto<T>(painted:{line:T;frameKey:string;src:string|null}|null,line:T,frameKey:string,verifiedSources:readonly string[]):string|null;
+
+export function singleHeroPhotoUnavailable(input:{explicit:boolean;visual?:string;preparing:boolean;hasCandidate:boolean;hasRetained:boolean;failedCount:number}):boolean;

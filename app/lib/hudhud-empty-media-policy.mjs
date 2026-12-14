@@ -143,3 +143,11 @@ export function retainScopedHeroPhoto(painted,line,frameKey,verifiedSources){
  return line&&painted?.line===line&&painted.frameKey===frameKey?
   revalidateRetainedHeroPhoto(painted.src,verifiedSources):null;
 }
+
+/** Retry stays available after a scoped decode failure exhausts the hero
+ * candidates, even if the original answer still says it has a photo.
+ * A retained picture or a replacement in flight is not an exhausted hero. */
+export function singleHeroPhotoUnavailable({explicit,visual,preparing,hasCandidate,hasRetained,failedCount}){
+ return explicit===true&&(visual==="unavailable"||
+  (visual==="photo"&&!preparing&&!hasCandidate&&!hasRetained&&failedCount>0));
+}
