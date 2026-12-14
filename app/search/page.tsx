@@ -1,5 +1,6 @@
 "use client";
 import {GUEST_MAINTENANCE,showMaintenanceAccountNotice} from "../lib/guest-maintenance";
+import GuestMaintenanceHome from "./GuestMaintenanceHome";
 import "./search.css";
 import "./search-results.css";
 import "./search-magnetic.css";
@@ -69,6 +70,10 @@ function ResultRail({title,subtitle,items,category}:{title:string;subtitle:strin
 }
 
 export default function SearchHub() {
+  return GUEST_MAINTENANCE ? <GuestMaintenanceHome /> : <SearchHubNormal />;
+}
+
+function SearchHubNormal() {
   const router=useRouter();
   const magneticRoot=useRef<HTMLElement>(null);
   useSearchMagneticMotion(magneticRoot);
