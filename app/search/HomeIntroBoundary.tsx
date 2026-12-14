@@ -66,7 +66,7 @@ function entrySound(){
 export default function HomeIntroBoundary({children,onReveal,onSignIn,onSignUp,onSignOut,onOpenFeature,onOpenPlans,bypassIntro=false}:{
  children:ReactNode;onSignUp:()=>void;onSignIn:()=>void;onSignOut?:()=>void|Promise<void>;onReveal?:()=>void;onOpenFeature?:(href:EntryRoute)=>void;onOpenPlans?:()=>void;bypassIntro?:boolean;
 }){
- const [open,setOpen]=useState(true);
+ const [open,setOpen]=useState(!bypassIntro);
  const [portalTarget,setPortalTarget]=useState<HTMLElement|null>(null),[revealed,setRevealed]=useState(false);
  const checked=useRef(false),allowed=useRef(false);
  useLayoutEffect(()=>{
