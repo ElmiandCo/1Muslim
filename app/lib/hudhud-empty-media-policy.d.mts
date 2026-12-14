@@ -32,3 +32,5 @@ export function refreshEmptyMediaExit(root:HTMLElement|null,panes:HTMLElement[],
 export function selectEmptyMediaAwareDock(root:HTMLElement,foregroundOwnsOrb:boolean):Element|null;
 
 export function emptyMediaGeometryKey(root:HTMLElement,upper:HTMLElement,lower:HTMLElement):string;
+
+export function scopedPhotoCenterMask(root:HTMLElement,upper:HTMLElement,lower:HTMLElement,top:HomeMediaBox,bottom:HomeMediaBox,photo:boolean):HomeMediaBox|null;

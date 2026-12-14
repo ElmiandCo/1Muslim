@@ -1,6 +1,6 @@
 import {avatarDock} from "./hudhud-avatar-dock";
 import {HudHudFlight,type Box,type Point,type Space} from "../lib/hudhud-flight";
-import {emptyMediaCenter,advanceEmptyMediaFlight,emptyMediaExitTarget,emptyMediaStageMatches,findEmptyMediaStagePane,refreshEmptyMediaExit,selectEmptyMediaAwareDock,emptyMediaGeometryKey,type EmptyMediaFlightLeg,type EmptyMediaExit} from "../lib/hudhud-empty-media-policy.mjs";
+import {emptyMediaCenter,advanceEmptyMediaFlight,emptyMediaExitTarget,emptyMediaStageMatches,findEmptyMediaStagePane,refreshEmptyMediaExit,selectEmptyMediaAwareDock,emptyMediaGeometryKey,scopedPhotoCenterMask,type EmptyMediaFlightLeg,type EmptyMediaExit} from "../lib/hudhud-empty-media-policy.mjs";
 
 import type {HudHudMovement} from "../lib/hudhud-orb-movement";
 
@@ -101,10 +101,8 @@ export function bindHudHudFlight(layer:HTMLElement){
   // Exclude only the synthetic photo-center mask from fallback clearance.
   // Actual buttons, captions, avatar and focus obstacles remain binding.
   fallbackBlocked=blocked.slice();
-  if(photo){
-   const dx=(top.right-top.left)*.19,dy=(top.bottom-top.top)*.18;
-   blocked.push({left:top.left+dx,right:top.right-dx,top:top.top+dy,bottom:top.bottom-dy});
-  }
+  const photoMask=scopedPhotoCenterMask(root,upper,lower,top,bottom,photo);
+  if(photoMask)blocked.push(photoMask);
   // The gap is traversable but must never be a resting place.
   const [first,last]=root.dataset.mediaPane==="bottom"?[bottom,top]:[top,bottom];
   const wide=last.left>=first.right-1;

@@ -183,3 +183,14 @@ export function emptyMediaGeometryKey(root,upper,lower){
   emptyMediaStageMatches(root,pane,scope,"current")?"current":"";
  return JSON.stringify([root.dataset.mediaPane??"",scope??"",mode(upper),mode(lower)]);
 }
+
+/** Keep the ordinary flight exclusion over the authoritative current image,
+ * including after the centered orb has finished its departure. Legacy
+ * unscoped photos keep the existing upper-pane mask. */
+export function scopedPhotoCenterMask(root,upper,lower,top,bottom,photo){
+ const current=findEmptyMediaStagePane(root,[upper,lower],root.dataset.hudhudMediaScope,"current");
+ if(!current&&!photo)return null;
+ const box=current===lower?bottom:top;
+ const dx=(box.right-box.left)*.19,dy=(box.bottom-box.top)*.18;
+ return {left:box.left+dx,right:box.right-dx,top:box.top+dy,bottom:box.bottom-dy};
+}

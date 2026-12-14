@@ -465,3 +465,31 @@ test("mounted flight measures new pane geometry before selecting fallback target
  assert.ok(tick.indexOf("space=measure()")<tick.indexOf("const center=pane&&canAutoFlight"));
  assert.ok(tick.indexOf("space=measure()")<tick.indexOf("const target=exit?emptyMediaExitTarget"));
 });
+
+import {scopedPhotoCenterMask} from "../app/lib/hudhud-empty-media-policy.mjs";
+test("ordinary flight avoids the decoded image in its actual pane after departure",()=>{
+ const upper={dataset:{}},lower={dataset:{}},root={dataset:{},contains:n=>n===upper||n===lower},scope={};
+ const top={left:0,right:400,top:0,bottom:300},bottom={left:0,right:400,top:320,bottom:620};
+ const topMask={left:76,right:324,top:54,bottom:246},bottomMask={left:76,right:324,top:374,bottom:566};
+ assert.deepEqual(scopedPhotoCenterMask(root,upper,lower,top,bottom,true),topMask);
+ assert.equal(scopedPhotoCenterMask(root,upper,lower,top,bottom,false),null);
+ const first=publishEmptyMediaStageSignal(root,upper,"current",scope);
+ assert.deepEqual(scopedPhotoCenterMask(root,upper,lower,top,bottom,false),topMask);
+ const swap=publishEmptyMediaStageSignal(root,lower,"current",scope);
+ first();
+ assert.deepEqual(scopedPhotoCenterMask(root,upper,lower,top,bottom,true),bottomMask);
+ assert.deepEqual(scopedPhotoCenterMask(root,upper,lower,top,bottom,false),bottomMask);
+ Object.assign(upper.dataset,lower.dataset);
+ assert.deepEqual(scopedPhotoCenterMask(root,upper,lower,top,bottom,true),bottomMask);
+ const pending=publishEmptyMediaStageSignal(root,upper,"center",{});
+ swap();
+ assert.equal(scopedPhotoCenterMask(root,upper,lower,top,bottom,false),null);
+ pending();
+ assert.deepEqual(scopedPhotoCenterMask(root,upper,lower,top,bottom,true),topMask);
+});
+test("mounted flight preserves the current image mask after exit without blocking empty-media centering",()=>{
+ const source=readFileSync(new URL("../app/components/hudhud-flight-binding.ts",import.meta.url),"utf8");
+ assert.match(source,/const photoMask=scopedPhotoCenterMask\(root,upper,lower,top,bottom,photo\)/);
+ assert.match(source,/if\(photoMask\)blocked.push\(photoMask\)/);
+ assert.ok(source.indexOf("fallbackBlocked=blocked.slice()")<source.indexOf("const photoMask="));
+});
