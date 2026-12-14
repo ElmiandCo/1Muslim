@@ -1,3 +1,5 @@
+import {GUEST_MAINTENANCE} from "../../../lib/guest-maintenance";
+import {guestMaintenanceStatus,guestMaintenanceAsk} from "./guest-maintenance";
 import {homeContext,homeReplyGuidance} from "../../../lib/hudhud-home-conversation";
 import {presentationRatingGuidance} from "../../../lib/hudhud-usage-rewards.mjs";
 import { NextRequest, NextResponse } from "next/server";
@@ -85,6 +87,7 @@ function quotaResponse(auth:Awaited<ReturnType<typeof account>>,used:number){
   return {...hudHudQuota(auth.accessTier,used),unlocked:auth.unlocked,signedIn:auth.signedIn,securityAccess:auth.securityAccess};
 }
 export async function GET(req: NextRequest) {
+  if(GUEST_MAINTENANCE)return guestMaintenanceStatus(req);
   try {
     const auth = await account(req);
     const { data, error } = await adminDb().from("discover_hudhud_usage").select("turns_used").eq("usage_key",auth.usageKey).maybeSingle();
@@ -95,6 +98,7 @@ export async function GET(req: NextRequest) {
   }
 }
 export async function POST(req: NextRequest) {
+  if(GUEST_MAINTENANCE)return guestMaintenanceAsk(req);
   let usageKey = "", reserved = false;
   let imageQuotaFailure:ImageQuotaNotice|null=null;
   let dbAdmin: ReturnType<typeof adminDb> | null = null;

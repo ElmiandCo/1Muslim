@@ -18,6 +18,8 @@ import {hudHudLimitOffer,verifiedHudHudQuota,type HudHudAccessTier} from "../lib
 type Profile={display_name:string|null;gender:string|null;avatar_gender:string|null;avatar_package:string|null;avatar_config:Record<string,unknown>|null;profile_accent:string|null};
 type Message=HudHudMessage;
 const welcome:Message={id:0,role:"hudhud",text:"Assalamu alaikum! I'm HudHud. Ask me how to use 1Muslim, change your profile photo, find your Ashab, or share a verse."};
+// The legacy draggable launcher (gold tail) is separate from Search Home's intelligent HudHud.
+const LEGACY_ORB_HIDDEN_ROUTES=["/deepwatch","/deep-watch","/pulse","/messages","/messenger","/posts","/ummah","/community","/profile","/qibla","/newsletter","/newsletters","/1qibla"] as const;
 export default function HudHudChatLauncher(){
  const route=usePathname();
  // The checkout is a dedicated transaction surface. Unmount the complete
@@ -28,7 +30,6 @@ export default function HudHudChatLauncher(){
 function HudHudChatLauncherActive(){
  const route=usePathname();
  const pathname=route==="/" ? "/search" : route;
- const router=useRouter();
  // Keep the source location when opening full-screen HudHud from ANY
  // in-app entry (including plain Links and navigation shortcuts). SPA
  // transitions do not update document.referrer, so store a same-origin path.
@@ -40,6 +41,14 @@ function HudHudChatLauncherActive(){
     sessionStorage.setItem("1muslim:hudhud:return",origin);
   }catch{}
  },[pathname]);
+ if(pathname==="/create"||pathname.startsWith("/create/"))return <ProfileActivityTracker/>;
+ if(LEGACY_ORB_HIDDEN_ROUTES.some(root=>pathname===root||pathname.startsWith(root+"/")))return <ProfileActivityTracker/>;
+ return <LegacyHudHudChatLauncher/>;
+}
+function LegacyHudHudChatLauncher(){
+ const route=usePathname();
+ const pathname=route==="/" ? "/search" : route;
+ const router=useRouter();
  const isProfileOrb=pathname==="/profile";
  const isQiblaRoute=pathname==="/qibla"||pathname.startsWith("/qibla/");
  const [qiblaDock,setQiblaDock]=useState<{x:number;y:number;visible:boolean}|null>(null);

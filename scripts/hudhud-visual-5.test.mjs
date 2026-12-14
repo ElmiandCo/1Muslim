@@ -336,6 +336,8 @@ test("public and verified owner each have separate 1000-image daily pools; paid 
  const claims=[],counts=new Map([["images:global",1000]]);
  let owner=null,serviceReady=true;
  const quota=compile("lib/server/search-api-quota.ts",{"node:crypto":crypto,
+  "guest-maintenance.ts":{GUEST_MAINTENANCE:false},
+  "maintenance-quota.ts":{maintenanceProviderQuota:async()=>{throw new Error("Normal mode must not use maintenance quota")}},
   "hudhud-visual-owner":{visualOwner:async()=>owner}
  },async(_,req)=>{
   const body=JSON.parse(req.body);claims.push(body);
@@ -391,6 +393,8 @@ test("actual quota row supplies the final permitted request and next denial with
  const reset=new Date(Date.now()+3600_000).toISOString();
  let owner=null,readable=true;
  const quota=compile("lib/server/search-api-quota.ts",{"node:crypto":crypto,
+  "guest-maintenance.ts":{GUEST_MAINTENANCE:false},
+  "maintenance-quota.ts":{maintenanceProviderQuota:async()=>{throw new Error("Normal mode must not use maintenance quota")}},
   "hudhud-visual-owner":{visualOwner:async()=>owner}
  },async(url,req)=>{
   if(url.includes("/rest/v1/search_api_rate_limits?")){
@@ -511,4 +515,20 @@ test("empty live primary lookup recovers once; quota failure does not retry",asy
  assert.equal((await last.prefetchHudHudTopicPhotos("cat"))[0].imageUrl,"a");
  assert.equal(finalCalls,1);
  assert.deepEqual(notices,[notice]);
+});
+
+test("maintenance quota uses the separate provider budget and keeps image safety fail closed",async()=>{
+ const calls=[];
+ const quota=compile("lib/server/search-api-quota.ts",{"node:crypto":crypto,
+  "guest-maintenance.ts":{GUEST_MAINTENANCE:true},
+  "maintenance-quota.ts":{maintenanceProviderQuota:async(...args)=>{calls.push(args);return "allowed"}}
+ },async()=>{throw Error("Supabase must not be called in maintenance mode")});
+ const req={headers:new Headers()};
+ assert.equal(await quota.claimSearchQuota(req,"voice"),"allowed");
+ assert.equal(calls.length,1);
+ assert.equal(calls[0][1],"voice");
+ assert.equal(await quota.claimSearchQuota(req,"images"),"unavailable");
+ assert.equal(await quota.claimVisionUnit(),"unavailable");
+ assert.equal(await quota.claimIntelligenceUnit("verification"),false);
+ assert.equal(calls.length,1);
 });

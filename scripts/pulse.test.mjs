@@ -18,3 +18,33 @@ test("post interaction attribution is separate from the target post type",()=>{
  assert.equal(resolveInteractionSource(new Request("https://1muslim.live/api/ummah-comments",{headers:{referer:"https://other.example/pulse"}}),undefined),"unknown");
  assert.equal(resolveInteractionSource(new Request("https://1muslim.live/api/ummah-comments"),undefined),"unknown");
 });
+
+import {readFileSync} from "node:fs";
+import {pulseToggleExpanded,pulseImageTeaser} from "../app/lib/pulse.ts";
+test("PuLsE editorial rows toggle one expanded post and preserve the full body",()=>{
+ assert.equal(pulseToggleExpanded("","a"),"a");assert.equal(pulseToggleExpanded("a","a"),"");assert.equal(pulseToggleExpanded("a","b"),"b");
+ assert.equal(pulseImageTeaser("  a   short caption  "),"a short caption");
+ const body="A long caption ".repeat(30);assert.ok(pulseImageTeaser(body).length<=110);assert.ok(pulseImageTeaser(body).endsWith("…"));assert.ok(body.length>110);
+});
+test("PuLsE route has a category rail, compact expandable rows and shared caption preview, without global chrome",()=>{
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const view=read("app/pulse/PulseExperience.tsx"),style=read("app/pulse/pulse.module.css"),chrome=read("app/pulse/pulse-page-chrome.css"),page=read("app/pulse/page.tsx");
+ assert.match(view,/data-pulse-page=\{embedded\?undefined:"true"\}/);assert.match(page,/data-pulse-page="true"/);
+ assert.match(chrome,/body:has\(main\[data-pulse-page="true"\]\).*\.oneGlobalNav.*\.hh-chat-orb.*\.hh-orb-living-tail/);
+ assert.match(view,/orderedTopics\.map\(t=>/);assert.match(view,/aria-pressed=\{topic===t\[1\]\}/);assert.match(view,/aria-expanded=\{expanded\}/);
+ assert.match(view,/hidden=\{!expanded\}/);assert.match(view,/pulseToggleExpanded\(old,p\.id\)/);
+ assert.match(view,/<PulseThumbnail src=\{image\}/);assert.match(view,/copy\.body&&<p/);assert.match(view,/href=\{pulseAuthorProfileHref\(p\.author_id\)\}/);assert.match(view,/<PulseImageCard src=\{preview\}/);assert.match(view,/<PulseImageCard src=\{generated\.src\}/);
+ assert.match(view,/<VisibleEngagement postId=\{p\.id\}/);assert.match(view,/body:\s*JSON\.stringify\(\{pulse:/);
+ assert.match(style,/\.editorialRow\{display:grid/);assert.match(style,/\.imageCaption\{[^}]*max-height:36%/);assert.match(style,/prefers-reduced-motion:reduce/);
+});
+
+test("PuLsE controls use decorative SVG paths, never emoji or Unicode icon glyphs",()=>{
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const view=read("app/pulse/PulseExperience.tsx"),dict=read("app/pulse/PulseDictation.tsx"),icon=read("app/pulse/PulseIcon.tsx"),css=read("app/pulse/pulse.module.css");
+ for(const source of [view,dict])assert.doesNotMatch(source,/[\p{Extended_Pictographic}↗↑↓→←‹›＋✦✓×−⌕■◉\uFE0F]/u);
+ assert.match(view,/className=\{styles\.arrow\} aria-hidden="true"><PulseIcon name="arrow-up-right"\/>/);
+ assert.match(view,/<PulseIcon name=\{expanded\?"minus":"chevron-down"\}\/>/);
+ assert.match(dict,/<PulseIcon name=\{listening\?"stop":"mic"\}\/>/);
+ assert.match(icon,/<svg[^>]*viewBox="0 0 24 24"[^>]*stroke="currentColor"[^>]*aria-hidden="true"[^>]*focusable="false"/);
+ assert.match(css,/\.arrow,\.allTopics \.arrow\{[^}]*background:none/);
+});

@@ -1,3 +1,4 @@
+import {GUEST_MAINTENANCE} from "../../app/lib/guest-maintenance";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -8,6 +9,28 @@ export async function updateSession(request: NextRequest) {
   if (host === "1muslim.vercel.app" || host === "www.1muslim.live" || host === "1muslimlive.com" || host === "www.1muslimlive.com") {
     const canonical = new URL(request.nextUrl.pathname + request.nextUrl.search, "https://1muslim.live");
     return NextResponse.redirect(canonical, 307);
+  }
+  if(GUEST_MAINTENANCE){
+    const path=request.nextUrl.pathname;
+    // Server boundary: existing signed-in cookies do not grant member pages
+    // while the maintenance UI is guest-only. No Supabase auth call here.
+    if(path.startsWith("/api/")){
+      // Keep provider callbacks (including Stripe webhooks) and existing
+      // endpoint-level authorization intact; reject user-facing auth APIs.
+      if(path==="/api/auth"||path.startsWith("/api/auth/"))
+        return NextResponse.json({error:"Account access is temporarily unavailable.",maintenance:true},{status:503,headers:{"Cache-Control":"no-store"}});
+      return NextResponse.next({request});
+    }
+    const publicPath=path==="/"||path==="/search"||path==="/about"||path==="/platform"||
+      path==="/features"||path.startsWith("/features/")||path==="/growth"||path==="/data-policy"||
+      path.startsWith("/quran-recitals")||path.startsWith("/terms")||path.startsWith("/privacy")||
+      path.startsWith("/_next/")||path.startsWith("/assets/")||path.startsWith("/videos/")||
+      path.startsWith("/favicon")||path.startsWith("/robots")||path.startsWith("/sitemap")||
+      path.startsWith("/.well-known/")||/\\.[a-z0-9]{2,6}$/i.test(path);
+    if(publicPath)return NextResponse.next({request});
+    const destination=new URL("/search",request.url);
+    if(path!=="/hudhud")destination.searchParams.set("maintenance","account");
+    return NextResponse.redirect(destination,307);
   }
   let supabaseResponse = NextResponse.next({ request });
 

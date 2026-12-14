@@ -110,3 +110,31 @@ export function pulseEntityFromSearch(input:string){
  const text=input.trim().toLowerCase().replace(/^prophet\s+/,"");
  return PULSE_PROPHETS.find(t=>t[0]===text||t.slice(1).some(name=>name.toLowerCase()===text))||null;
 }
+
+/** Only one post opens at a time; selecting its header again collapses it. */
+export function pulseToggleExpanded(current:string,id:string):string{return current===id?"":id;}
+/** Small on-image teaser; the full original text remains in the post below. */
+export function pulseImageTeaser(text:string):string{
+ const compact=text.trim().replace(/\s+/g," ");
+ if(compact.length<=110)return compact;
+ const cut=compact.slice(0,107),space=cut.lastIndexOf(" ");
+ return (space>70?cut.slice(0,space):cut)+"…";
+}
+
+// Presentation-only deduplication; never mutate stored post text.
+export function pulseDisplayCopy(post:PulsePost):{title:string;body:string}{
+ const heading=pulsePostTitle(post),text=pulsePostText(post).trim();
+ const normalize=(s:string)=>s.trim().replace(/\s+/g," ").toLowerCase();
+ if(!text)return {title:heading,body:""};
+ if(normalize(heading)===normalize(text))return {title:heading,body:""};
+ const [first,...rest]=text.split(/\r?\n/);
+ if(normalize(first)===normalize(heading))return {title:heading,body:rest.join("\n").trim()};
+ // A legacy auto-title may be a shortened first line. Show that line once,
+ // untruncated in the opened card, and keep the rest of the original body.
+ if(!post.pulse_title?.trim()&&heading.endsWith("…")&&normalize(first).startsWith(normalize(heading.slice(0,-1))))return {title:first.trim(),body:rest.join("\n").trim()};
+ return {title:heading,body:text};
+}
+export function uniquePulsePosts<T extends {id:string}>(posts:readonly T[]):T[]{
+ return [...new Map(posts.map(post=>[post.id,post])).values()];
+}
+export function pulseAuthorProfileHref(id:string){return "/profile?section=muslimeen&member="+encodeURIComponent(id);}
