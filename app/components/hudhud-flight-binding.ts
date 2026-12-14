@@ -1,6 +1,6 @@
 import {avatarDock} from "./hudhud-avatar-dock";
 import {HudHudFlight,type Box,type Point,type Space} from "../lib/hudhud-flight";
-import {emptyMediaCenter,advanceEmptyMediaFlight,emptyMediaExitTarget,emptyMediaStageMatches,findEmptyMediaStagePane,type EmptyMediaFlightLeg} from "../lib/hudhud-empty-media-policy.mjs";
+import {emptyMediaCenter,advanceEmptyMediaFlight,emptyMediaExitTarget,emptyMediaStageMatches,findEmptyMediaStagePane,refreshEmptyMediaExit,type EmptyMediaFlightLeg,type EmptyMediaExit} from "../lib/hudhud-empty-media-policy.mjs";
 
 import type {HudHudMovement} from "../lib/hudhud-orb-movement";
 
@@ -42,7 +42,7 @@ export function bindHudHudFlight(layer:HTMLElement){
  let centerLeg:EmptyMediaFlightLeg|null=null;
  let centeredPane:HTMLElement|null=null;
  let centeredScope:string|null=null;
- let exit: {pane:HTMLElement;image:HTMLImageElement;scope:string;src:string;leg:EmptyMediaFlightLeg|null}|null=null;
+ let exit:EmptyMediaExit|null=null;
  let fallbackBlocked:Box[]=[];
  let fallbackVisible:Box={left:0,right:0,top:0,bottom:0};
  // The stage must publish the resolved current scoped mode on exactly one
@@ -218,6 +218,9 @@ export function bindHudHudFlight(layer:HTMLElement){
      }
      if(centerLeg){centerLeg=null;flight.invalidate()}
     centeredPane=null;centeredScope=null;
+    // A swap during the departure may mount the same verified source in
+    // the other pane. Restart only the path, never the scene or its pixels.
+    if(exit&&canAutoFlight&&!pane)exit=refreshEmptyMediaExit(root,[upper,lower],exit);
     if(exit&&(!canAutoFlight||pane||!exit.image.isConnected||!exit.pane.contains(exit.image)||
        !emptyMediaStageMatches(root,exit.pane,exit.scope,"current")||(exit.image.currentSrc||exit.image.src)!==exit.src||
        exit.image.dataset.ready!=="true"||!exit.image.complete||exit.image.naturalWidth<=0||exit.image.naturalHeight<=0))exit=null;

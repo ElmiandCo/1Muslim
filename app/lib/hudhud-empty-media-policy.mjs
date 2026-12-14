@@ -151,3 +151,16 @@ export function singleHeroPhotoUnavailable({explicit,visual,preparing,hasCandida
  return explicit===true&&(visual==="unavailable"||
   (visual==="photo"&&!preparing&&!hasCandidate&&!hasRetained&&failedCount>0));
 }
+
+/** During an already-authorized departure a pane swap may replace the
+ * mounted image. Only the same authoritative scene and the same verified
+ * decoded source can resume the departure, starting at the live position. */
+export function refreshEmptyMediaExit(root,panes,exit){
+ if(!exit)return null;
+ const pane=findEmptyMediaStagePane(root,panes,exit.scope,"current");
+ const image=pane?.querySelector('img.shcPresentCurrent[data-ready="true"]');
+ if(!pane||!image||!image.isConnected||!pane.contains(image)||
+  image.dataset.ready!=="true"||!image.complete||image.naturalWidth<=0||image.naturalHeight<=0||
+  (image.currentSrc||image.src)!==exit.src)return null;
+ return pane===exit.pane&&image===exit.image?exit:{...exit,pane,image,leg:null};
+}

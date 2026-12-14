@@ -358,3 +358,44 @@ test("mounted exhausted hero retry uses scoped failures and stays outside center
  assert.match(source,/<strong role="status">No matching picture yet<\/strong>/);
  assert.match(source,/onIdlePhotoQuery\(question\)\}\}>Try again/);
 });
+
+import {refreshEmptyMediaExit} from "../app/lib/hudhud-empty-media-policy.mjs";
+test("mid-departure pane swap retargets only same decoded source and scene",()=>{
+ const makeImage=()=>({dataset:{ready:"true"},isConnected:true,complete:true,naturalWidth:120,naturalHeight:80,currentSrc:"/cat.webp"});
+ const first=makeImage(),second=makeImage();
+ const upper={dataset:{},querySelector:()=>first,contains:n=>n===first},lower={dataset:{},querySelector:()=>second,contains:n=>n===second};
+ const root={dataset:{},contains:n=>n===upper||n===lower},key={};
+ const stop=publishEmptyMediaStageSignal(root,upper,"current",key);
+ const exit={pane:upper,image:first,scope:root.dataset.hudhudMediaScope,src:first.currentSrc,leg:{ms:250}};
+ assert.equal(refreshEmptyMediaExit(root,[upper,lower],exit),exit);
+ const swap=publishEmptyMediaStageSignal(root,lower,"current",key);
+ stop();
+ const refreshed=refreshEmptyMediaExit(root,[upper,lower],exit);
+ assert.equal(refreshed.pane,lower);
+ assert.equal(refreshed.image,second);
+ assert.equal(refreshed.scope,exit.scope);
+ assert.equal(refreshed.leg,null);
+ assert.equal(refreshEmptyMediaExit(root,[upper,lower],refreshed),refreshed);
+ second.complete=false;
+ assert.equal(refreshEmptyMediaExit(root,[upper,lower],exit),null);
+ second.complete=true;second.currentSrc="/dog.webp";
+ assert.equal(refreshEmptyMediaExit(root,[upper,lower],exit),null);
+ second.currentSrc=first.currentSrc;second.dataset.ready="false";
+ assert.equal(refreshEmptyMediaExit(root,[upper,lower],exit),null);
+ second.dataset.ready="true";second.isConnected=false;
+ assert.equal(refreshEmptyMediaExit(root,[upper,lower],exit),null);
+ second.isConnected=true;second.naturalWidth=0;
+ assert.equal(refreshEmptyMediaExit(root,[upper,lower],exit),null);
+ second.naturalWidth=120;lower.inert=true;
+ assert.equal(refreshEmptyMediaExit(root,[upper,lower],exit),null);
+ lower.inert=false;
+ const other=publishEmptyMediaStageSignal(root,lower,"current",{});
+ assert.equal(refreshEmptyMediaExit(root,[upper,lower],exit),null);
+ swap();other();
+});
+test("mounted flight refreshes the authoritative exit before rejecting the old pane",()=>{
+ const source=readFileSync(new URL("../app/components/hudhud-flight-binding.ts",import.meta.url),"utf8");
+ assert.match(source,/if\(exit&&canAutoFlight&&!pane\)exit=refreshEmptyMediaExit\(root,\[upper,lower\],exit\)/);
+ assert.ok(source.indexOf("exit=refreshEmptyMediaExit")<source.indexOf("if(exit&&(!canAutoFlight||pane"));
+ assert.match(source,/exit\.leg=advanceEmptyMediaFlight\(exit\.leg,flight\.p,target,elapsed,space\.reduce\)/);
+});

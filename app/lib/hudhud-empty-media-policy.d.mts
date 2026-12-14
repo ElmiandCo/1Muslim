@@ -25,3 +25,6 @@ export function revalidateRetainedHeroPhoto(candidate:string|null,verifiedSource
 export function retainScopedHeroPhoto<T>(painted:{line:T;frameKey:string;src:string|null}|null,line:T,frameKey:string,verifiedSources:readonly string[]):string|null;
 
 export function singleHeroPhotoUnavailable(input:{explicit:boolean;visual?:string;preparing:boolean;hasCandidate:boolean;hasRetained:boolean;failedCount:number}):boolean;
+
+export type EmptyMediaExit={pane:HTMLElement;image:HTMLImageElement;scope:string;src:string;leg:EmptyMediaFlightLeg|null};
+export function refreshEmptyMediaExit(root:HTMLElement|null,panes:HTMLElement[],exit:EmptyMediaExit|null):EmptyMediaExit|null;
