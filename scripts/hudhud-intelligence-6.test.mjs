@@ -287,3 +287,30 @@ test("self-identity paraphrases and local appearance requests stay in the shared
  }
  for(const q of ["Hi","Hello HudHud","Hey HudHud, are you still there?","Assalamu alaikum","How are you?","Thank you"])assert.ok(hudHudQuickGreeting(q),q);
 });
+
+test("maintenance guest identity uses existing first-party recognition before any model request",()=>{
+ const route=readFileSync(new URL("../app/api/discover/ask/guest-maintenance.ts",import.meta.url),"utf8");
+ const reserve=route.indexOf("const reservation=await reserveMaintenancePresentation(req)");
+ const denied=route.indexOf('if(reservation.decision!=="allowed")');
+ const local=route.indexOf("const local=hudHudQuickGreeting(message)");
+ const provider=route.indexOf('fetch("https://api.openai.com/v1/chat/completions"');
+ assert.ok(reserve>=0&&reserve<denied&&denied<local&&local<provider);
+ const end=route.indexOf("const selected=selectHudHudPresentation(message)",local);
+ assert.ok(end>local&&end<provider);
+ const dispatch=new Function("message","hudHudQuickGreeting","reply","details",route.slice(local,end));
+ const details={maintenanceRemaining:9,images:[],matches:[],signedIn:false};
+ for(const [question,expected] of [["I wanna know about you",true],["Who are you?",true],["What can you do?",true],["Hey HudHud, tell me who you are",true],["show me what you look like",true],["hello",true],["thanks",true],["Tell me about cats",false],["Who are you and tell me about cats",false],["show me Iron Man",false],["Read Quran 1:1",false],["What can you do about my account?",false]]){
+  const response=dispatch(question,hudHudQuickGreeting,value=>value,details);
+  assert.equal(Boolean(response),expected,question);
+  if(!response)continue;
+  assert.equal(response.maintenanceRemaining,9);
+  assert.equal(response.signedIn,false);
+  assert.deepEqual(response.images,[]);
+  assert.deepEqual(response.presentation,{kind:"text"});
+  if(hudHudQuickGreeting(question).startsWith("I’m HudHud,")){
+   assert.match(response.reply,/1Muslim\.Live/);
+   assert.match(response.reply,/orb is my on-screen identity/);
+   assert.match(response.reply,/new image retrieval are temporarily unavailable/);
+  }
+ }
+});

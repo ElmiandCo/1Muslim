@@ -5,6 +5,7 @@ import {loadVerifiedHudHudVerse} from "../../../lib/hudhud-verified-verse";
 import {homeContext,homeReplyGuidance} from "../../../lib/hudhud-home-conversation";
 import {cleanHudHudPresentationText} from "../../../lib/hudhud-media-copy";
 import {hudHudAllahQuestionGuidance} from "../../../../lib/server/hudhud-allah-question";
+import {hudHudQuickGreeting} from "../../../lib/hudhud-quick-greeting";
 import {hudHudCompassFeatureReply} from "../../../lib/hudhud-direction-intent.mjs";
 const reply=(payload:object,status=200)=>NextResponse.json({...payload,maintenance:true},{status,headers:{"Cache-Control":"private, no-store"}});
 export async function guestMaintenanceStatus(req:NextRequest){
@@ -24,6 +25,11 @@ export async function guestMaintenanceAsk(req:NextRequest){
     "Today's temporary guest presentation allowance has been reached. Please check back later.":
     "Guest presentations are temporarily busy. Please try again shortly."},reservation.decision==="limited"?429:503);
   const details={maintenanceRemaining:reservation.remaining,maintenanceAllowance:MAINTENANCE_GUEST_TURNS,unlocked:false,signedIn:false,limitReached:false,matches:[],images:[]};
+  // Keep first-party identity and greetings local to the existing guest API.
+  // Reserve the same guest allowance first; never advertise unavailable features.
+  const local=hudHudQuickGreeting(message);
+  if(local)return reply({...details,presentation:{kind:"text"},reply:local.startsWith("I’m HudHud,")?
+   "I’m HudHud, the AI assistant on 1Muslim.Live. The HudHud orb is my on-screen identity. Right now you can ask me questions, hear explanations and read verified Qur’an verses. Account features and new image retrieval are temporarily unavailable.":local});
   const selected=selectHudHudPresentation(message);
   if(selected.kind==="verse"){
    const verse=await loadVerifiedHudHudVerse(selected.verseKey);
