@@ -100,7 +100,9 @@ test("guest maintenance mounts the existing shell reveal without private global 
   const shell=read("app/components/AppShellLifecycle.tsx");
   const maintenance=layout.match(/if\(GUEST_MAINTENANCE\)return ([^\n]+)/)?.[1];
   assert.ok(maintenance,"maintenance layout must be explicit");
-  assert.match(maintenance,/<body><AppShellLifecycle\s*\/>/);
+  // Fail open at first paint even if the client reveal effect never runs.
+  assert.match(maintenance,/<html lang="en" data-one-shell-ready="true"><body><AppShellLifecycle\s*\/>/);
+  assert.match(read("app/search/page.tsx"),/return GUEST_MAINTENANCE \? <GuestMaintenanceHome \/> : <SearchHubNormal \/>/);
   assert.match(maintenance,/<HudHudMotionShell>\{children\}<\/HudHudMotionShell>/);
   assert.match(maintenance,/<MaintenanceAccountNotice\s*\/>/);
   assert.doesNotMatch(maintenance,/<(?:SitePresenceHeartbeat|PersistentMessengerCall|GlobalNavigation|PersistentMuslimSync)\b/);
