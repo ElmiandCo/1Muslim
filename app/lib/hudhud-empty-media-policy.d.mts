@@ -21,3 +21,5 @@ export function homePhotoAttemptMatches<T>(active:HomePhotoAttempt<T>|null,captu
 export function emptyMediaExitTarget(input:{position:EmptyMediaFlightPoint;media:HomeMediaBox;other?:HomeMediaBox;visible:HomeMediaBox;radius:number;blocked?:HomeMediaBox[]}):EmptyMediaFlightPoint|null;
 
 export function revalidateRetainedHeroPhoto(candidate:string|null,verifiedSources:readonly string[]):string|null;
+
+export function retainScopedHeroPhoto<T>(painted:{line:T;frameKey:string;src:string|null}|null,line:T,frameKey:string,verifiedSources:readonly string[]):string|null;

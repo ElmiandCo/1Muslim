@@ -48,7 +48,7 @@ import {hudHudMessengerSpokenLines} from "../lib/hudhud-messenger-spoken-lines.m
 import {useNarrationRows} from "./useCaptionRows";
 import HudHudSpokenLine from "./HudHudSpokenLine";
 import HudHudParallelResearch,{useHudHudParallelResearch} from "./HudHudParallelResearch";
-import {publishEmptyMediaStageSignal,singleHeroEmptyMode,homePhotoAttemptMatches,revalidateRetainedHeroPhoto,type HomePhotoAttempt} from "../lib/hudhud-empty-media-policy.mjs";
+import {publishEmptyMediaStageSignal,singleHeroEmptyMode,homePhotoAttemptMatches,revalidateRetainedHeroPhoto,retainScopedHeroPhoto,type HomePhotoAttempt} from "../lib/hudhud-empty-media-policy.mjs";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import HudHudMessengerComposer from "./HudHudMessengerComposer";
 import HudHudCardComposer,{type HudHudInlineComposer} from "./HudHudCardComposer";
@@ -943,10 +943,23 @@ export default function SearchHudHudCardStack({
  const lastInAnswer=paintedHomePhoto.current.line===line?paintedHomePhoto.current.src:null;
  const heldSource=portraitActive&&!portrait?sourceImages.find(item=>item.imageUrl===lastInAnswer):null;
  const matchingBeat=exactBeat?[extraPhoto,matchedCuePhoto,...sourceImages].find(p=>p&&matchesContext(p.title,exactBeat)):null;
+ // Keep the existing decoded single hero mounted if the selector temporarily
+ // has no successor. Revalidate the exact painted URL against the current
+ // turn/frame, active beat, source approvals and failures.
+ const retainedHeroSource=hasReply&&!preparing&&!privateConversation&&!salahGuide&&!salahRequest&&
+  line?.homeVisual==="photo"&&!galleryPage&&!resetFading?
+  retainScopedHeroPhoto(paintedHomePhoto.current,line,frameKey,sourceImages
+   .filter(photo=>!exactBeat||matchesContext(photo.title,exactBeat))
+   .flatMap(photo=>[safeGalleryUrl(photo.imageUrl),safeGalleryUrl(photo.thumbnailUrl)])
+   .filter((url):url is string=>typeof url==="string"&&url.length>0&&!failedUrls?.includes(url))):null;
+ const retainedHeroMetadata=retainedHeroSource?sourceImages.find(photo=>
+  (!exactBeat||matchesContext(photo.title,exactBeat))&&
+  (safeGalleryUrl(photo.imageUrl)===retainedHeroSource||safeGalleryUrl(photo.thumbnailUrl)===retainedHeroSource)):null;
+ const retainedHeroPhoto=retainedHeroMetadata&&retainedHeroSource?{...retainedHeroMetadata,imageUrl:retainedHeroSource}:null;
  const currentPhoto=hasReply?(
   manualPhoto||(portraitActive&&(portrait||heldSource))||
   (exactBeat?matchingBeat:(compound?sourceImages[0]:null)||extraPhoto||plannedPhoto||(activeCue?matchedCuePhoto:null)||
-  scenePhotos[sceneIndex]||recentBeatPhoto||(beatSubject||sceneIndex>0?null:sourceImages[0]))||null
+  scenePhotos[sceneIndex]||recentBeatPhoto||(beatSubject||sceneIndex>0?null:sourceImages[0]))||retainedHeroPhoto||null
  ):null;
  const photoUrl=safeGalleryUrl(currentPhoto?.imageUrl)||safeGalleryUrl(currentPhoto?.thumbnailUrl);
  // One real motion query per public subject; an exact spoken cue wins over

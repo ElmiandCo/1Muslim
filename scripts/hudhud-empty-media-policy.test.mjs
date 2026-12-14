@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {resolveEmptyMedia,emptyMediaCenter,advanceEmptyMediaFlight,publishEmptyMediaStageSignal,singleHeroEmptyMode,homePhotoAttemptMatches,emptyMediaExitTarget,emptyMediaStageMatches,findEmptyMediaStagePane,revalidateRetainedHeroPhoto} from "../app/lib/hudhud-empty-media-policy.mjs";
+import {resolveEmptyMedia,emptyMediaCenter,advanceEmptyMediaFlight,publishEmptyMediaStageSignal,singleHeroEmptyMode,homePhotoAttemptMatches,emptyMediaExitTarget,emptyMediaStageMatches,findEmptyMediaStagePane,revalidateRetainedHeroPhoto,retainScopedHeroPhoto} from "../app/lib/hudhud-empty-media-policy.mjs";
 import {readFileSync} from "node:fs";
 const s={"turn":"t2","subject":"cats","scene":"s2"},old={"turn":"t1","subject":"cats","scene":"s1"},dogs={"turn":"t1","subject":"dogs","scene":"s1"},ready={"scope":{"turn":"t2","subject":"cats","scene":"s2"},"verified":true,"decoded":true,"readyToPaint":true},held={"scope":{"turn":"t1","subject":"cats","scene":"s1"},"verified":true,"decoded":true,"painted":true,"validatedFor":{"turn":"t2","subject":"cats","scene":"s2"}},base={"scope":{"turn":"t2","subject":"cats","scene":"s2"},"eligible":true},media={"left":0,"right":390,"top":0,"bottom":320},visible={"left":0,"right":390,"top":0,"bottom":700},geo={"mode":"center","media":{"left":0,"right":390,"top":0,"bottom":320},"visible":{"left":0,"right":390,"top":0,"bottom":700},"radius":34,"placementAllowed":true};
 test("inactive specialized view",()=>assert.equal((()=>resolveEmptyMedia({...base,eligible:false})==="inactive")(),true));
@@ -314,4 +314,26 @@ test("mounted readiness is render-attempt scoped, including same-URL redecode",(
  const ready=source.slice(source.indexOf("const homePhotoReady="),source.indexOf("const manualPhoto="));
  assert.match(ready,/!attempt\|\|!line\|\|!src\|\|currentFrame\.current!==frameKey\|\|!isCurrentHomePhoto\(attempt,src\)/);
  assert.ok(ready.indexOf("setSettledHomePhoto(attempt)")>=0&&ready.indexOf("setSettledHomePhoto(attempt)")<ready.indexOf("if(previous===src"));
+});
+
+test("selector gap retains only the exact still-approved decoded hero",()=>{
+ const line={},next={},src="https://images.example/cat-small.jpg",painted={line,frameKey:"scene",src};
+ assert.equal(retainScopedHeroPhoto(painted,line,"scene",[src]),src);
+ assert.equal(retainScopedHeroPhoto(painted,next,"scene",[src]),null);
+ assert.equal(retainScopedHeroPhoto(painted,line,"other",[src]),null);
+ assert.equal(retainScopedHeroPhoto(painted,line,"scene",["https://images.example/cat.jpg"]),null);
+ assert.equal(retainScopedHeroPhoto(painted,line,"scene",[]),null);
+ assert.equal(retainScopedHeroPhoto(null,line,"scene",[src]),null);
+ assert.equal(retainScopedHeroPhoto({...painted,line:null},null,"scene",[src]),null);
+});
+test("mounted single-hero selection fills a gap without changing its actual URL or credits",()=>{
+ const source=readFileSync(new URL("../app/search/SearchHudHudCardStack.tsx",import.meta.url),"utf8");
+ const guard=source.slice(source.indexOf("const retainedHeroSource="),source.indexOf("const photoUrl="));
+ assert.match(guard,/line\?\.homeVisual==="photo"&&!galleryPage&&!resetFading/);
+ assert.match(guard,/retainScopedHeroPhoto\(paintedHomePhoto\.current,line,frameKey,sourceImages/);
+ assert.match(guard,/\.filter\(photo=>!exactBeat\|\|matchesContext\(photo.title,exactBeat\)\)/);
+ assert.match(guard,/!failedUrls\?\.includes\(url\)/);
+ assert.match(guard,/\{\.\.\.retainedHeroMetadata,imageUrl:retainedHeroSource\}/);
+ assert.match(guard,/\|\|retainedHeroPhoto\|\|null/);
+ assert.match(source,/const photoUrl=safeGalleryUrl\(currentPhoto\?\.imageUrl\)/);
 });

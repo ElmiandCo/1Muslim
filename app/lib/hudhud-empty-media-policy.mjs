@@ -136,3 +136,10 @@ export function emptyMediaExitTarget({position,media,other,visible,radius,blocke
 export function revalidateRetainedHeroPhoto(candidate,verifiedSources){
  return typeof candidate==="string"&&candidate.length>0&&verifiedSources.includes(candidate)?candidate:null;
 }
+
+/** Only a decoded, recorded hero in this exact answer and frame can fill a
+ * transient selector gap. The caller supplies the presently approved URLs. */
+export function retainScopedHeroPhoto(painted,line,frameKey,verifiedSources){
+ return line&&painted?.line===line&&painted.frameKey===frameKey?
+  revalidateRetainedHeroPhoto(painted.src,verifiedSources):null;
+}
