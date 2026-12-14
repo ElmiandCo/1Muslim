@@ -1,6 +1,10 @@
 /** Resolve unmistakable greetings and first-party identity questions locally. Other
  * questions keep the normal contextual HudHud route and safety checks. */
-export function hudHudQuickGreeting(input:string):string|null{
+// The existing mounted Home short-circuits before the answer API. Its
+// first-party identity must describe the same maintenance capabilities.
+// The server route explicitly applies its own outage policy; ordinary
+// server/test calls keep the normal identity unless a mode is supplied.
+export function hudHudQuickGreeting(input:string,maintenance=typeof window!=="undefined"&&process.env.NEXT_PUBLIC_HUDHUD_GUEST_MAINTENANCE!=="off"):string|null{
  const text=input.toLowerCase().replace(/[.,!?;:]+/g," ").replace(/\s+/g," ").trim();
  const address=text.replace(/^(?:hey |hi |hello )?hud ?hud(?: |$)/,"").replace(/ hud ?hud$/,"");
  // A complete assistant-identity question is a first-party conversation,
@@ -20,6 +24,8 @@ export function hudHudQuickGreeting(input:string):string|null{
  // action, follow-up task, or mixed request must use the ordinary route.
  const indirectIdentity=/^(?:(?:(?:can|could|would) you (?:please )?)?tell me (?:who you are|what you (?:are|do|can do|are able to do)|what your (?:name|purpose|role) is|about your (?:capabilities|abilities|purpose|role))|(?:i (?:wanna|want to|would like to|need to|just wanna|just want to)|i'd like to|can i) (?:know|learn|hear) (?:who you are|what you (?:are|do|can do|are able to do)|what your (?:name|purpose|role) is)|who are you exactly|what (?:kind|type) of (?:ai|assistant) are you|what are you able to do(?: for (?:me|us))?|what(?: is|'s) your (?:purpose|role)|what (?:can|could) you do on (?:1muslim(?: live)?|one muslim))$/;
  const indirectAppearance=/^(?:(?:(?:can|could|would) you (?:please )?)?(?:show|tell) me what you look like|what does your (?:orb|avatar|logo) look like)$/;
+ const maintenanceIdentity="I’m HudHud, the AI assistant on 1Muslim.Live. The HudHud orb is my on-screen identity. Right now you can ask me questions, hear explanations and read verified Qur’an verses. Account features and new image retrieval are temporarily unavailable.";
+ if(maintenance&&(appearance.test(self)||indirectAppearance.test(self)||identity.test(self)||indirectIdentity.test(self)))return maintenanceIdentity;
  if(appearance.test(self)||indirectAppearance.test(self))
   return "I’m HudHud, the AI assistant on 1Muslim.Live. I don’t have a physical face; the HudHud orb is my on-screen identity. I can help you explore the Qur’an, visual explanations and platform features.";
  if(identity.test(self)||indirectIdentity.test(self))
