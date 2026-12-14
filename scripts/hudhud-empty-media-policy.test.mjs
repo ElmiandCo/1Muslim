@@ -297,3 +297,21 @@ test("mounted public hero revalidates the outgoing image rather than the success
  assert.match(guard,/!failedUrls\?\.includes/);
  assert.match(source,/previousPresentedUrl&&<img className="shcPresentPrevious"/);
 });
+
+test("same URL returning after a replacement cannot inherit prior decoded readiness",()=>{
+ const line={},a={line,frameKey:"scene",src:"/a.webp"},b={line,frameKey:"scene",src:"/b.webp"},again={...a};
+ assert.equal(homePhotoAttemptMatches(a,a,line,"scene","/a.webp"),true);
+ assert.equal(homePhotoAttemptMatches(b,a,line,"scene","/b.webp"),false);
+ assert.equal(homePhotoAttemptMatches(again,a,line,"scene","/a.webp"),false);
+ assert.equal(singleHeroEmptyMode({eligible:true,verifiedDecoded:again===a,existingVisual:false}),"center");
+ assert.equal(homePhotoAttemptMatches(again,again,line,"scene","/a.webp"),true);
+});
+test("mounted readiness is render-attempt scoped, including same-URL redecode",()=>{
+ const source=readFileSync(new URL("../app/search/SearchHudHudCardStack.tsx",import.meta.url),"utf8");
+ assert.match(source,/const renderPhotoAttempt=useMemo\(\(\)=>imageUrl\?\{line,frameKey,src:imageUrl\}:null,\[line,frameKey,imageUrl\]\)/);
+ assert.match(source,/const attempt=renderPhotoAttempt;\s*homePhotoAttempt\.current=attempt/);
+ assert.equal((source.match(/settledHomePhoto\.src===imageUrl&&settledHomePhoto===renderPhotoAttempt/g)||[]).length,4);
+ const ready=source.slice(source.indexOf("const homePhotoReady="),source.indexOf("const manualPhoto="));
+ assert.match(ready,/!attempt\|\|!line\|\|!src\|\|currentFrame\.current!==frameKey\|\|!isCurrentHomePhoto\(attempt,src\)/);
+ assert.ok(ready.indexOf("setSettledHomePhoto(attempt)")>=0&&ready.indexOf("setSettledHomePhoto(attempt)")<ready.indexOf("if(previous===src"));
+});
