@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {resolveEmptyMedia,emptyMediaCenter,advanceEmptyMediaFlight,publishEmptyMediaStageSignal,singleHeroEmptyMode,homePhotoAttemptMatches,emptyMediaExitTarget,emptyMediaStageMatches,findEmptyMediaStagePane} from "../app/lib/hudhud-empty-media-policy.mjs";
+import {resolveEmptyMedia,emptyMediaCenter,advanceEmptyMediaFlight,publishEmptyMediaStageSignal,singleHeroEmptyMode,homePhotoAttemptMatches,emptyMediaExitTarget,emptyMediaStageMatches,findEmptyMediaStagePane,revalidateRetainedHeroPhoto} from "../app/lib/hudhud-empty-media-policy.mjs";
 import {readFileSync} from "node:fs";
 const s={"turn":"t2","subject":"cats","scene":"s2"},old={"turn":"t1","subject":"cats","scene":"s1"},dogs={"turn":"t1","subject":"dogs","scene":"s1"},ready={"scope":{"turn":"t2","subject":"cats","scene":"s2"},"verified":true,"decoded":true,"readyToPaint":true},held={"scope":{"turn":"t1","subject":"cats","scene":"s1"},"verified":true,"decoded":true,"painted":true,"validatedFor":{"turn":"t2","subject":"cats","scene":"s2"}},base={"scope":{"turn":"t2","subject":"cats","scene":"s2"},"eligible":true},media={"left":0,"right":390,"top":0,"bottom":320},visible={"left":0,"right":390,"top":0,"bottom":700},geo={"mode":"center","media":{"left":0,"right":390,"top":0,"bottom":320},"visible":{"left":0,"right":390,"top":0,"bottom":700},"radius":34,"placementAllowed":true};
 test("inactive specialized view",()=>assert.equal((()=>resolveEmptyMedia({...base,eligible:false})==="inactive")(),true));
@@ -276,4 +276,24 @@ test("latest-main reconciliation preserves prayer, entry, local movement and NAS
  assert.match(source,/HudHudNasaConversation listening=/);
  assert.ok(source.indexOf("requestHudHudFlightMovement(panes.root.current,movement)")<source.indexOf("if(parallel.command(words))return true;"));
  assert.match(source,/const parallelEnabled=dual&&!freeLimitReached&&!privateConversation&&!salahRequest&&!salahGuide&&!entryPreview/);
+});
+
+test("retained hero URL must remain verified in current subject/scene",()=>{
+ const cat="https://images.example/cat.jpg",thumb="https://images.example/cat-small.jpg",dog="https://images.example/dog.jpg";
+ assert.equal(revalidateRetainedHeroPhoto(cat,[cat,thumb]),cat);
+ assert.equal(revalidateRetainedHeroPhoto(thumb,[cat,thumb]),thumb);
+ assert.equal(revalidateRetainedHeroPhoto(cat,[dog]),null);
+ assert.equal(revalidateRetainedHeroPhoto(cat,[]),null);
+ assert.equal(revalidateRetainedHeroPhoto(null,[cat]),null);
+ assert.equal(revalidateRetainedHeroPhoto(thumb,[cat]),null);
+});
+test("mounted public hero revalidates the outgoing image rather than the successor",()=>{
+ const source=readFileSync(new URL("../app/search/SearchHudHudCardStack.tsx",import.meta.url),"utf8");
+ const guard=source.slice(source.indexOf("const previousPaintedCandidate="),source.indexOf("const mediaInfoTitle="));
+ assert.match(guard,/departingHomePhoto\.line===line|departingHomePhoto\?\.line===line/);
+ assert.match(guard,/revalidateRetainedHeroPhoto\(previousPaintedCandidate,sourceImages/);
+ assert.match(guard,/\.filter\(photo=>!exactBeat\|\|matchesContext\(photo.title,exactBeat\)\)/);
+ assert.match(guard,/safeGalleryUrl\(photo.imageUrl\),safeGalleryUrl\(photo.thumbnailUrl\)/);
+ assert.match(guard,/!failedUrls\?\.includes/);
+ assert.match(source,/previousPresentedUrl&&<img className="shcPresentPrevious"/);
 });

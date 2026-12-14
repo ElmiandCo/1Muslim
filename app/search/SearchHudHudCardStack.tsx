@@ -48,7 +48,7 @@ import {hudHudMessengerSpokenLines} from "../lib/hudhud-messenger-spoken-lines.m
 import {useNarrationRows} from "./useCaptionRows";
 import HudHudSpokenLine from "./HudHudSpokenLine";
 import HudHudParallelResearch,{useHudHudParallelResearch} from "./HudHudParallelResearch";
-import {publishEmptyMediaStageSignal,singleHeroEmptyMode,homePhotoAttemptMatches,type HomePhotoAttempt} from "../lib/hudhud-empty-media-policy.mjs";
+import {publishEmptyMediaStageSignal,singleHeroEmptyMode,homePhotoAttemptMatches,revalidateRetainedHeroPhoto,type HomePhotoAttempt} from "../lib/hudhud-empty-media-policy.mjs";
 import {hudHudVoiceEnabled,setHudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import HudHudMessengerComposer from "./HudHudMessengerComposer";
 import HudHudCardComposer,{type HudHudInlineComposer} from "./HudHudCardComposer";
@@ -1246,9 +1246,20 @@ export default function SearchHudHudCardStack({
   return ()=>clearTimeout(timer);
  },[imageUrl,frameKey,line,sourceImages.length,downloading]);
  const lastPainted=portraitActive||africa?lastInAnswer:paintedHomePhoto.current.line===line&&paintedHomePhoto.current.frameKey===frameKey?paintedHomePhoto.current.src:null;
- const previousPresentedUrl=hasReply&&imageUrl&&galleryPage===0&&(!exactBeat||matchesContext(sourceImages.find(p=>p.imageUrl===lastPainted)?.title||"",exactBeat))?
+ const previousPaintedCandidate=hasReply&&imageUrl&&galleryPage===0&&(!exactBeat||matchesContext(sourceImages.find(p=>p.imageUrl===lastPainted)?.title||"",exactBeat))?
   (imageUrl!==lastPainted?lastPainted:
    departingHomePhoto?.line===line&&departingHomePhoto.frameKey===frameKey?departingHomePhoto.src:null):null;
+ // The outgoing single-hero image must itself remain verified for this turn.
+ // A rejected/failed source may still exist in the painted ref or fade timer.
+ // Revalidate the exact outgoing URL (including the actual thumbnail), never
+ // use the successor's caption to authorize it. Dedicated illustrations keep
+ // their existing renderer and are outside this public-photo fallback lane.
+ const previousPresentedUrl=!salahGuide&&!salahRequest&&(line?.homeVisual==="photo"||line?.homeVisual==="unavailable")?
+  revalidateRetainedHeroPhoto(previousPaintedCandidate,sourceImages
+   .filter(photo=>!exactBeat||matchesContext(photo.title,exactBeat))
+   .flatMap(photo=>[safeGalleryUrl(photo.imageUrl),safeGalleryUrl(photo.thumbnailUrl)])
+   .filter((url):url is string=>typeof url==="string"&&url.length>0&&!failedUrls?.includes(url))):
+  previousPaintedCandidate;
  // Replace the THREE idle price cells with ONE connected image information
  // rail only while an actual sourced image is on the Home media stage.
  // Only the legacy non-editorial surface uses this information rail.

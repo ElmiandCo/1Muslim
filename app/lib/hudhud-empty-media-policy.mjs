@@ -129,3 +129,10 @@ export function emptyMediaExitTarget({position,media,other,visible,radius,blocke
  }
  return best;
 }
+
+/** A previous painted frame is only a transition candidate; it must still be
+ * in the current subject/scene's approved source set. Revocation or changed
+ * relevance must remove the actual outgoing URL, not just the incoming one. */
+export function revalidateRetainedHeroPhoto(candidate,verifiedSources){
+ return typeof candidate==="string"&&candidate.length>0&&verifiedSources.includes(candidate)?candidate:null;
+}
