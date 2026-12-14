@@ -24,6 +24,7 @@ import {hudHudVoiceEnabled,setHudHudVoiceEnabled,firstHudHudMuteNotice} from "..
 import {getHudHudTopWebResult} from "../lib/hudhud-top-web";
 import {createClient} from "../../utils/supabase/client";
 import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
+import {pulseCommand,stagePulseHandoff} from "../lib/pulse";
 import {parseHudHudDirectorDirective} from "../lib/hudhud-director-commands";
 import {loadHudHudOwnAvatar} from "../lib/hudhud-own-avatar-client";
 import {readHudHudTabHistory,writeHudHudTabHistory,clearHudHudTabHistory,isHudHudOpenSelectedWebsiteCommand,isSafeHudHudWebsiteUrl} from "../lib/hudhud-tab-history";
@@ -628,7 +629,7 @@ function HudHudPageInner(){
    finally{setBusy(false)}
    return;
   }
-  const imageRequest=hudHudExplicitImageRequest(message);
+  const imageRequest=pulseCommand(message)==="/pulse?compose=1"?null:hudHudExplicitImageRequest(message);
   if(imageRequest){
    studioMicPausedBefore.current=micPaused;
    setMicPaused(true);clearThinkingAck();stopVoice(true);cancelStoryboard();
@@ -643,6 +644,9 @@ function HudHudPageInner(){
   if(action?.kind==="navigate"){
    stopVoice(true);cancelStoryboard();setMicPaused(true);
    saveTabNow();setDraft("");setError("");setActionsOpen(false);
+   if(action.href==="/pulse?compose=1"&&stagePulseHandoff(message,true)){
+    const before=micPaused;window.addEventListener("1muslim:pulse-closed",()=>setMicPaused(before),{once:true});return;
+   }
    router.push(action.href);
    return;
   }

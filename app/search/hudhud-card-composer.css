@@ -45,3 +45,13 @@ html[data-one-chrome="night"] .hhInlineComposerHeader button,.smhNight .hhInline
   .hhPanes[data-focus-pane=top]:has(.hhInlineComposer)>.shcRestoredCommandDock .hhInlineComposer *{pointer-events:auto!important}
  }
 }
+
+/* HudHud Acts First: transcript and send stay in normal flow, never under controls. */
+.hhInlineComposer{overflow:auto;overscroll-behavior:contain;gap:8px}
+.hhInlineComposerHeader,.hhInlineComposer footer{flex-shrink:0}
+.hhInlineComposerHeader i[data-listening=true]{background:#28a86b}
+.hhInlineComposer textarea{min-height:60px;min-width:0}
+.hhInlineComposeInterim{flex:0 1 auto;min-height:24px;max-height:40%;overflow-y:auto;overflow-wrap:anywhere;overscroll-behavior:contain;scrollbar-width:thin;line-height:1.4}
+.hhInlineComposer footer{display:flex;flex-direction:column;align-items:stretch;gap:6px;min-height:0;margin-top:auto}
+.hhInlineComposer footer .hhInlineComposeCount{align-self:flex-end}
+.hhInlineComposer footer .hhInlineComposeSend{flex:0 0 48px;width:100%;min-width:0;max-width:none;justify-content:space-between;padding:0 18px}

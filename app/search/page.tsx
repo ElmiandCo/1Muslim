@@ -9,6 +9,7 @@ import SearchHudHudCardStack from "./SearchHudHudCardStack";
 import SearchHudHudIdleHint from "./SearchHudHudIdleHint";
 import FridayOwnershipCelebration from "./FridayOwnershipCelebration";
 import HomeIntroBoundary,{suppressHomeIntro} from "./HomeIntroBoundary";
+import {entryPaidOrUnknown} from "./hudhud-entry";
 import {HOME_GALLERY_SEARCH_KEY} from "./search-home-gallery-data";
 import SearchMemberHome from "./SearchMemberHome";
 import SearchGuestHudHudHome from "./SearchGuestHudHudHome";
@@ -151,7 +152,9 @@ export default function SearchHub() {
   const [accessChoice,setAccessChoice]=useState<"checking"|"show"|"done">("checking");
   const [choiceForAccount,setChoiceForAccount]=useState<"guest"|"member"|null>(null);
   const [accessChoiceKey,setAccessChoiceKey]=useState("");
+  const [entryAccessIdentity,setEntryAccessIdentity]=useState<string|null>(null);
   useEffect(()=>{
+    setEntryAccessIdentity(null);
     if(account==="checking"){setAccessChoice("checking");setChoiceForAccount(null);return}
     // The approved public Search Home is always the guest landing. Membership
     // tiers remain visible there, but no access-choice takeover interrupts it.
@@ -167,18 +170,18 @@ export default function SearchHub() {
       if(params.get("q")?.trim()||params.get("auth")||authMode||params.get("intro")==="1"){
         if(active)setAccessChoice("done");return;
       }
-      let identity="guest";
+      let identity="guest",verifiedIdentity="";
       if(account==="member"){
         try{
           const {data:{user},error}=await createClient().auth.getUser();
           if(error||!user){if(active)setAccessChoice("done");return}
           identity="member:"+user.id+":"+(user.last_sign_in_at||"session");
+          verifiedIdentity=user.id+":"+(user.last_sign_in_at||"");
         }catch{if(active)setAccessChoice("done");return}
       }
       const key="1muslim:home-access-choice:v1:"+identity;
       if(!active)return;
       setAccessChoiceKey(key);
-      try{if(sessionStorage.getItem(key)==="answered"){setAccessChoice("done");return}}catch{}
       if(account==="member"){
         // Verified paid subscriptions bypass the prompt. Status failure
         // fails open to Search; never pressure a possibly paid user to repay.
@@ -189,12 +192,15 @@ export default function SearchHub() {
           // Paying the one-time Security Access fee must permanently stop
           // the pay-or-not gate, even without a monthly subscription.
           if(status.unlocked===true||status.securityAccess===true){if(active)setAccessChoice("done");return}
+          if(entryPaidOrUnknown(status)){if(active)setAccessChoice("done");return}
+          if(active)setEntryAccessIdentity(verifiedIdentity);
         }catch{if(active)setAccessChoice("done");return}
       }
+      try{if(sessionStorage.getItem(key)==="answered"){if(active)setAccessChoice("done");return}}catch{}
       if(active)setAccessChoice("show");
     })().finally(()=>window.clearTimeout(timeout));
     return()=>{active=false;controller.abort();window.clearTimeout(timeout)};
-  },[account,authMode]);
+  },[account,authMode,homeIdentity]);
   const completeHomeWelcome=()=>{
     try{if(accessChoiceKey)sessionStorage.setItem(accessChoiceKey,"answered")}catch{}
     setAccessChoice("done");
@@ -375,13 +381,13 @@ export default function SearchHub() {
       </section>
     </main>;
   const welcomeReveal=completeHomeWelcome;
-  if(account==="member"&&!showAuth&&!fullResultsOpen)return <HomeIntroBoundary onSignUp={()=>openAuth("signup")} onSignIn={()=>openAuth("signin")} onSignOut={signOut} onReveal={welcomeReveal}>
+  if(account==="member"&&!showAuth&&!fullResultsOpen)return <HomeIntroBoundary onSignUp={()=>openAuth("signup")} key={homeIdentity} bypassIntro={!homeIdentity||entryAccessIdentity!==homeIdentity} onOpenPlans={()=>router.push("/membership")} onSignIn={()=>openAuth("signin")} onSignOut={signOut} onReveal={welcomeReveal} onOpenFeature={href=>router.push(href)}>
    <SearchMemberHome onSignOut={signOut} key={homeIdentity} onOpenResults={term=>commit(term,"push")}/>
   </HomeIntroBoundary>;
   // One visual Search Home shell for guests and members. The unauthenticated
   // state uses the same header, story, pricing and compact Explore geometry;
   // only the HudHud/avatar end of the search pill differs.
-  if(account==="guest"&&!showAuth&&homeMode)return <HomeIntroBoundary onSignUp={()=>openAuth("signup")} onSignIn={()=>openAuth("signin")} onReveal={welcomeReveal}><SearchGuestLanding
+  if(account==="guest"&&!showAuth&&homeMode)return <HomeIntroBoundary onSignUp={()=>openAuth("signup")} onOpenPlans={()=>router.push("/membership")} onSignIn={()=>openAuth("signin")} onReveal={welcomeReveal} onOpenFeature={href=>router.push(href)}><SearchGuestLanding
     value={query} onValueChange={setQuery}
     onSubmit={()=>{
       const text=query.trim();

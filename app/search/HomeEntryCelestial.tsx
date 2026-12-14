@@ -2,6 +2,8 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {magneticField} from "magvar";
 import {bearingToKaaba,nearestDirection,wrapDirection} from "../lib/qibla-bearing";
+import {rememberQiblaLocation,forgetQiblaLocation} from "../lib/qibla-session-location";
+import {qiblaAngularError,qiblaMagneticCapture,qiblaDockScale} from "../lib/hudhud-entry-launch";
 
 type Coordinates={latitude:number;longitude:number};
 type CompassEvent=DeviceOrientationEvent&{webkitCompassHeading?:number;webkitCompassAccuracy?:number};
@@ -11,6 +13,8 @@ export function useEntryDirection(active:boolean){
  const [coords,setCoords]=useState<Coordinates|null>(null),[heading,setHeading]=useState<number|null>(null);
  const [status,setStatus]=useState<"idle"|"locating"|"denied"|"unavailable"|"ready">("idle");
  const [motion,setMotion]=useState(false);
+ const [sensorReliable,setSensorReliable]=useState(false);
+ const [aligned,setAligned]=useState(false);
  const sequence=useRef(0),mounted=useRef(false),busy=useRef(false),motionRequest=useRef(0);
  const locate=useCallback(()=>{
   if(!mounted.current||busy.current)return;
@@ -19,23 +23,24 @@ export function useEntryDirection(active:boolean){
   navigator.geolocation.getCurrentPosition(position=>{
    if(!mounted.current||sequence.current!==id)return;
    busy.current=false;
-   setCoords({latitude:position.coords.latitude,longitude:position.coords.longitude});setStatus("ready");
+   const coords={latitude:position.coords.latitude,longitude:position.coords.longitude,accuracy:position.coords.accuracy};
+   rememberQiblaLocation(coords);setCoords(coords);setStatus("ready");
   },error=>{
    if(!mounted.current||sequence.current!==id)return;
-   busy.current=false;setStatus(error.code===1?"denied":"unavailable");
+   busy.current=false;if(error.code===1)forgetQiblaLocation();setStatus(error.code===1?"denied":"unavailable");
   },{enableHighAccuracy:false,timeout:12000,maximumAge:60000});
  },[]);
  useEffect(()=>{
   mounted.current=active;
-  if(!active){setMotion(false);setHeading(null);setCoords(null);setStatus("idle");return}
-  let current=true;
-  // Ask on entry through the visible action. Only reuse previously granted
-  // browser permission automatically; the first prompt is user-initiated.
-  if(navigator.permissions)void navigator.permissions.query({name:"geolocation"}).then(p=>{
-   if(current&&p.state==="granted")locate();
-  }).catch(()=>{});
-  return()=>{current=false;mounted.current=false;busy.current=false;++sequence.current;++motionRequest.current};
+  if(!active){setMotion(false);setHeading(null);setCoords(null);setStatus("idle");setSensorReliable(false);setAligned(false);return}
+  // No automatic location lookup, even with previously granted permission.
+  // Only the affirmative navigation action starts the location and motion APIs.
+  return()=>{mounted.current=false;busy.current=false;++sequence.current;++motionRequest.current};
  },[active,locate]);
+ const stop=()=>{
+  ++sequence.current;++motionRequest.current;busy.current=false;
+  setMotion(false);setHeading(null);setCoords(null);setStatus("idle");setSensorReliable(false);setAligned(false);
+ };
  const enable=()=>{
   locate();
   const ctor=window.DeviceOrientationEvent as PermissionConstructor|undefined;
@@ -62,6 +67,7 @@ export function useEntryDirection(active:boolean){
    const next=wrapDirection(raw-(Number.isFinite(rotation)?rotation:0));
    smoothed=smoothed===null?next:smoothed+(nearestDirection(smoothed,next)-smoothed)*.5;
    setHeading(smoothed);
+   setSensorReliable(typeof e.webkitCompassHeading==="number"?typeof e.webkitCompassAccuracy==="number"&&e.webkitCompassAccuracy>=0&&e.webkitCompassAccuracy<=15:!!(e.absolute||e.type==="deviceorientationabsolute"));
   };
   window.addEventListener("deviceorientation",read,true);window.addEventListener("deviceorientationabsolute",read,true);
   const watchdog=window.setInterval(()=>{if(last&&performance.now()-last>4200){last=0;smoothed=null;setHeading(null)}},1000);
@@ -77,13 +83,16 @@ export function useEntryDirection(active:boolean){
  },[coords]);
  const live=heading!==null&&declination!==null;
  const north=live?-(heading!+declination!):0;
+ const error=bearing===null?180:qiblaAngularError(bearing+north);
+ const capturable=live&&sensorReliable&&bearing!==null;
+ useEffect(()=>{setAligned(previous=>qiblaMagneticCapture(previous,capturable,error))},[capturable,error]);
  const previous=useRef(0),[angle,setAngle]=useState(0);
  useEffect(()=>{
   if(bearing===null)return;
   const next=nearestDirection(previous.current,bearing+north);
   previous.current=next;setAngle(next);
  },[bearing,north]);
- return {bearing,angle,north,live,status,enable};
+ return {bearing,angle,north,live,status,enable,stop,aligned:capturable&&aligned,magnification:qiblaDockScale(capturable,error)};
 }
 const stars=[
  [18,78,1.4],[78,18,1.7],[154,-12,1],[252,8,1.5],[322,28,2.1],[390,82,1.4],
@@ -91,9 +100,9 @@ const stars=[
  [25,324,2.1],[-24,226,1.2],[62,167,1.1],[329,132,1.2],[95,286,1.1],[285,318,1.5]
 ];
 const point=(angle:number,r:number)=>({x:200+Math.sin(angle*Math.PI/180)*r,y:200-Math.cos(angle*Math.PI/180)*r});
-export function EntryCelestialDial({bearing,angle,north}:{bearing:number|null;angle:number;north:number}){
+export function EntryCelestialDial({bearing,angle,north,captured=false,magnification=1}:{bearing:number|null;angle:number;north:number;captured?:boolean;magnification?:number}){
  const n=point(north,166);
- return <svg className="hhEntryCelestial" viewBox="0 0 400 400" fill="none" aria-hidden="true">
+ return <svg className="hhEntryCelestial" data-captured={captured} viewBox="0 0 400 400" fill="none" aria-hidden="true">
   <defs>
    <linearGradient id="hhCelestialArc" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#a3bdff" stopOpacity=".25"/><stop offset=".42" stopColor="#7966e4"/><stop offset="1" stopColor="#9aacef" stopOpacity=".3"/></linearGradient>
    <radialGradient id="hhCelestialGlow"><stop stopColor="#a69af9" stopOpacity=".21"/><stop offset="1" stopColor="#a69af9" stopOpacity="0"/></radialGradient>
@@ -118,11 +127,13 @@ export function EntryCelestialDial({bearing,angle,north}:{bearing:number|null;an
    <g className="hhEntryDirectionRay" style={{transform:"rotate("+angle+"deg)"}}>
     <path d="M200 154V39" stroke="#8775ed" strokeWidth="1.5" strokeDasharray="2 6" strokeLinecap="round"/>
     <path d="M200 137L194 148L200 145L206 148Z" fill="#7962df" stroke="#fff" strokeWidth=".6"/>
+    <g className="hhEntryMagneticStar" style={{transform:"translateY("+(captured?182:0)+"px) scale("+(captured?2.15:magnification)+")"}}>
     <circle cx="200" cy="18" r="13" fill="#9d8cff" opacity=".6" filter="url(#hhCelestialStarGlow)"/>
     <path d="M200 0L204 13L218 18L204 22L200 36L196 22L182 18L196 13Z" fill="#b1a1fa" stroke="#e8e2ff" strokeWidth="1"/>
     <g transform={"translate(200 18) rotate("+(-angle)+")"}>
      <path d="M-7 -6L0 -10L7 -6V5L0 9L-7 5Z" fill="#20203b" stroke="#e5cc8c" strokeWidth=".9"/>
      <path d="M-7 -2L0 2L7 -2" stroke="#e5cc8c" strokeWidth="1.7"/>
+    </g>
     </g>
    </g>
   </>}

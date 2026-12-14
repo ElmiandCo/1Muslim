@@ -266,3 +266,14 @@ test("mounted flight departs toward the current pane only after real decoded pix
  assert.match(source,/if\(readyPane&&image\?\.isConnected&&image\.complete&&image\.naturalWidth>0&&image\.naturalHeight>0/);
  assert.match(source,/exit=\{pane:readyPane,image,scope:centeredScope/);
 });
+
+test("latest-main reconciliation preserves prayer, entry, local movement and NASA owners",()=>{
+ const source=readFileSync(new URL("../app/search/SearchHudHudCardStack.tsx",import.meta.url),"utf8");
+ const guard=source.slice(source.indexOf("const emptyHeroEligible="),source.indexOf("const emptyHeroDecoded="));
+ assert.match(guard,/!salahRequest&&!salahGuide&&!entryPreview/);
+ assert.match(source,/prayerStep\?SALAH_ILLUSTRATIONS\[prayerStep.pose\]\.src:basePhotoUrl/);
+ assert.match(source,/entryShop\?<HudHudShopHome/);
+ assert.match(source,/HudHudNasaConversation listening=/);
+ assert.ok(source.indexOf("requestHudHudFlightMovement(panes.root.current,movement)")<source.indexOf("if(parallel.command(words))return true;"));
+ assert.match(source,/const parallelEnabled=dual&&!freeLimitReached&&!privateConversation&&!salahRequest&&!salahGuide&&!entryPreview/);
+});

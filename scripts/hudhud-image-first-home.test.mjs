@@ -3,7 +3,8 @@ import test from "node:test";
 import {readFileSync} from "node:fs";
 import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
 const {rankHudHudImageResults}=hudHudMediaTestModules().rank;
-import {imageQueryFromHudHud} from "../app/lib/hudhud-presentation.ts";
+import {imageQueryFromHudHud,selectHudHudPresentation} from "../app/lib/hudhud-presentation.ts";
+import {hudHudSimpleVisualCommand,hudHudCommunityCaptionMatches,hudHudCommunitySourceAllowed} from "../app/lib/hudhud-public-scene-topics.ts";
 import {buildHudHudStoryboard} from "../app/lib/hudhud-storyboard.ts";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const photo=(title,source="unsplash.com",width=1900,height=1300)=>({
@@ -134,4 +135,39 @@ test("the Home talk box uses a focused spoken window rather than all explanation
  assert.doesNotMatch(stack,/extraReading&&<p className="shcFurtherReading"/);
  assert.match(member,/Read full answer &amp; verified sources/);
  assert.match(stack,/className="shcVoiceCopy shcCommandCopy"/);
+});
+
+test("short concrete visual commands enter image-first routing instead of an AI or profile answer",()=>{
+ for(const [q,subject] of [["show me muslim girls","Muslim girls"],["Could you show me some Muslim women","Muslim women"],["show me cats","cats"],["show me the Great Wall of China","Great Wall of China"],["show me a red panda","red panda"],["show me a blue car","blue car"],["let me see microscopes","microscopes"]]){
+  assert.equal(imageQueryFromHudHud(q),subject,q);
+  assert.deepEqual(selectHudHudPresentation(q),{kind:"image",query:subject});
+ }
+ for(const q of ["show me how to pray","show me my profile","show me prayer times","show me Muslim girls near me","show me girls named Sarah","show me yellow","why do Muslims pray","tell me about cats","do not show me dogs","show me cats never mind","show me members","show me settings"]){
+  assert.equal(hudHudSimpleVisualCommand(q),null,q);
+  assert.notEqual(selectHudHudPresentation(q).kind,"image",q);
+ }
+});
+test("community images use the published caption and known photo source, never profiles or clothing inference",()=>{
+ const good={...photo("Two Muslim girls talking in narrow alleyway","pexels.com"),pageUrl:"https://www.pexels.com/photo/two-muslim-girls-talking-in-narrow-alleyway-34797717/",imageUrl:"https://images.pexels.com/photos/34797717/photo.jpeg"};
+ const wrong=[
+  {...good,title:"Muslim women praying outdoors",imageUrl:good.imageUrl+"?women"},
+  {...good,title:"Girls wearing colorful headscarves",imageUrl:good.imageUrl+"?clothing"},
+  {...good,title:"Muslim girls school building",imageUrl:good.imageUrl+"?building"},
+  {...good,title:"Muslim girls profile",imageUrl:good.imageUrl+"?profile"},
+  {...good,pageUrl:"https://example.org/profile",imageUrl:"https://images.example.org/private.jpg"}
+ ];
+ assert.equal(hudHudCommunityCaptionMatches(good.title,"show me Muslim girls"),true);
+ assert.equal(hudHudCommunitySourceAllowed(good.pageUrl,good.imageUrl),true);
+ assert.deepEqual(rankHudHudImageResults([...wrong,good],"Muslim girls"),[good]);
+ const {relevance,openVisual}=hudHudMediaTestModules();
+ assert.equal(relevance.hudHudPhotoIsRelevant(good.title,"show me Muslim girls",""),true);
+ assert.equal(relevance.hudHudPhotoIsRelevant(wrong[1].title,"show me Muslim girls",""),false);
+ assert.equal(openVisual.visualEvidence(wrong[0].title,"muslim girls"),false);
+ const provider=read("lib/server/one-muslim-image-search.ts"),verification=read("lib/server/hudhud-photo-verification.ts");
+ assert.ok(provider.includes("communityReserves.filter(p=>hudHudCommunityCaptionMatches(p.title,normalized))"));
+ assert.ok(provider.includes("verifyTopPhotos(ranked,normalized,moderateHudHudPublicImages(ranked))"));
+ assert.ok(verification.includes("hudHudCommunityPhotoSubject(target)?Promise.resolve([] as boolean[])"));
+ const stack=read("app/search/SearchHudHudCardStack.tsx");
+ assert.ok(stack.includes("const showTextSlide=Boolean(!explicitPhotoTurn"));
+ assert.ok(stack.includes("No matching picture yet"));
 });

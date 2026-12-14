@@ -69,3 +69,139 @@ test("only foreground/first-topic empty lookups retry, and provider errors do no
  assert.match(photos,/if\(images\.length\|\|!retryMissing\|\|controller\.signal\.aborted\)return images/);
  assert.match(photos,/if\(controller\.signal\.aborted\)return \[\];\s*return fetchVerified\(\)/);
 });
+
+test("assistant identity, usage, local controls and canceled speech never become public image topics",()=>{
+ for(const q of [
+  "show me yourself","show me photos of yourself","show me your face",
+  "show me HudHud","show me your progress","show me your usage",
+  "show me HudHud's logo","show me your settings","show me how you work",
+  "show me what you can do","show me images","show me pictures",
+  "show me cats never mind","show me images of cats, forget that",
+  "show me a dog, actually never mind"
+ ])assert.equal(hudHudLivePhotoSubject(q),null,q);
+ for(const [q,expected] of [
+  ["show me cats. show me dogs","dogs"],
+  ["show me cats never mind. show me dogs","dogs"],
+  ["show me the Iron Man movie","Iron Man movie"],
+  ["show me How to Train Your Dragon","How to Train Your Dragon"],
+  ["show me HudHud the bird","HudHud the bird"],
+  ["show me Robert Downey Jr.","Robert Downey Jr"]
+ ])assert.equal(hudHudLivePhotoSubject(q),expected,q);
+});
+
+test("singular media requests and corrected self references never leak into public photo search",()=>{
+ for(const [q,expected] of [
+ [
+  "show me a photo of yourself",
+  null
+ ],
+ [
+  "show me a picture of you",
+  null
+ ],
+ [
+  "show me an image of your logo",
+  null
+ ],
+ [
+  "show me a photograph of HudHud",
+  null
+ ],
+ [
+  "show me a photo of HoodHood",
+  null
+ ],
+ [
+  "show me yourself please",
+  null
+ ],
+ [
+  "show me a picture of yourself and a cat",
+  null
+ ],
+ [
+  "show me photos of cats, actually show me a photo of yourself",
+  null
+ ],
+ [
+  "show me dogs, actually a photograph of your own logo",
+  null
+ ],
+ [
+  "show me your identity",
+  null
+ ],
+ [
+  "show me an image",
+  null
+ ],
+ [
+  "show me a photo of a cat",
+  "cat"
+ ],
+ [
+  "show me a picture of dogs",
+  "dogs"
+ ],
+ [
+  "show me an image of Iron Man",
+  "Iron Man"
+ ],
+ [
+  "show me cats, actually show me a photo of dogs",
+  "dogs"
+ ],
+ [
+  "show me a photograph of HudHud the bird",
+  "HudHud the bird"
+ ],
+ [
+  "show me the movie You Only Live Twice",
+  "movie You Only Live Twice"
+ ],
+ [
+  "show me a picture of Robert Downey Jr.",
+  "Robert Downey Jr"
+ ],
+ [
+  "show me cats never mind. show me a photo of dogs",
+  "dogs"
+ ],
+ [
+  "show me a picture of my house",
+  null
+ ],
+ [
+  "show me images of cats, forget that",
+  null
+ ],
+ [
+  "show me How to Train Your Dragon",
+  "How to Train Your Dragon"
+ ],
+ [
+  "show me photos of cats, actually dogs",
+  "dogs"
+ ],
+ [
+  "show me photos of yourself",
+  null
+ ],
+ [
+  "show me your progress",
+  null
+ ],
+ [
+  "show me images of The Picture of Dorian Gray",
+  "Picture of Dorian Gray"
+ ],
+ [
+  "show me more tigers",
+  "tigers"
+ ],
+ [
+  "show me a few photos of cats",
+  "cats"
+ ]
+])assert.equal(hudHudLivePhotoSubject(q),expected,q);
+});
