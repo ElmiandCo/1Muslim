@@ -208,3 +208,32 @@ test("mounted departure is revoked on new scope, changed source, or stale pane",
  assert.match(source,/scope:centeredScope,src:image\.currentSrc\|\|image\.src/);
  assert.match(source,/!emptyMediaStageMatches\(root,exit\.pane,exit\.scope,"current"\)\|\|\(exit\.image\.currentSrc\|\|exit\.image\.src\)!==exit\.src/);
 });
+
+test("same-scene pane swap revokes the previous pane before delayed cleanup",()=>{
+ const upper={dataset:{}},lower={dataset:{}},root={dataset:{},contains:n=>n===upper||n===lower},key={};
+ const old=publishEmptyMediaStageSignal(root,upper,"center",key),scope=root.dataset.hudhudMediaScope;
+ const next=publishEmptyMediaStageSignal(root,lower,"center",key);
+ assert.equal(root.dataset.hudhudMediaScope,scope);
+ assert.equal(emptyMediaStageMatches(root,upper,scope,"center"),false);
+ assert.deepEqual(upper.dataset,{});
+ assert.ok(emptyMediaStageMatches(root,lower,scope,"center"));
+ old();assert.ok(emptyMediaStageMatches(root,lower,scope,"center"));
+ next();assert.deepEqual(root.dataset,{});assert.deepEqual(lower.dataset,{});
+});
+test("same-scene pane swap to verified media cannot leave the former fallback active",()=>{
+ const upper={dataset:{}},lower={dataset:{}},root={dataset:{},contains:n=>n===upper||n===lower},key={};
+ const old=publishEmptyMediaStageSignal(root,upper,"center",key),scope=root.dataset.hudhudMediaScope;
+ const ready=publishEmptyMediaStageSignal(root,lower,"current",key);
+ assert.equal(emptyMediaStageMatches(root,upper,scope,"center"),false);
+ assert.ok(emptyMediaStageMatches(root,lower,scope,"current"));
+ old();assert.ok(emptyMediaStageMatches(root,lower,scope,"current"));
+ ready();assert.deepEqual(root.dataset,{});
+});
+test("copied DOM attributes are not an active stage publication",()=>{
+ const upper={dataset:{}},lower={dataset:{}},root={dataset:{},contains:n=>n===upper||n===lower},key={};
+ const stop=publishEmptyMediaStageSignal(root,upper,"center",key),scope=root.dataset.hudhudMediaScope;
+ Object.assign(lower.dataset,upper.dataset);
+ assert.equal(emptyMediaStageMatches(root,lower,scope,"center"),false);
+ assert.ok(emptyMediaStageMatches(root,upper,scope,"center"));
+ stop();assert.equal(emptyMediaStageMatches(root,lower,scope,"center"),false);
+});

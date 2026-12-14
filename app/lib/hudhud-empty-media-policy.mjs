@@ -50,7 +50,8 @@ export function advanceEmptyMediaFlight(previous,position,target,elapsedMs,reduc
 let emptyMediaSignalSequence=0;
 const emptyMediaScopes=new WeakMap(),rootPublications=new WeakMap(),panePublications=new WeakMap();
 export function emptyMediaStageMatches(root,pane,scope,mode){
- return Boolean(scope&&root&&pane&&root.isConnected!==false&&pane.isConnected!==false&&
+ const publication=root&&rootPublications.get(root);
+ return Boolean(publication&&publication.pane===pane&&panePublications.get(pane)===publication&&scope&&root&&pane&&root.isConnected!==false&&pane.isConnected!==false&&
   !pane.inert&&root.contains(pane)&&root.dataset.hudhudMediaScope===scope&&
   pane.dataset.hudhudEmptyMediaScope===scope&&pane.dataset.hudhudEmptyMedia===mode);
 }
@@ -61,12 +62,12 @@ export function publishEmptyMediaStageSignal(root,pane,mode,scopeKey){
  const identity=scopeKey??{};
  let token=emptyMediaScopes.get(identity);
  if(!token){token="hh-empty-"+(++emptyMediaSignalSequence).toString(36);emptyMediaScopes.set(identity,token)}
- const publication={};
- rootPublications.set(root,publication);panePublications.set(pane,publication);
- root.dataset.hudhudMediaScope=token;
- pane.dataset.hudhudEmptyMediaScope=token;
- pane.dataset.hudhudEmptyMedia=mode;
- return ()=>{
+ // A pane swap can publish before the former effect cleans up. Revoke the
+ // old lease synchronously so only one mounted pane can own this scope.
+ const previousRoot=rootPublications.get(root),previousPane=panePublications.get(pane);
+ previousRoot?.release();
+ if(previousPane!==previousRoot)previousPane?.release();
+ const publication={pane,release:()=>{
   if(panePublications.get(pane)===publication){
    panePublications.delete(pane);
    delete pane.dataset.hudhudEmptyMediaScope;
@@ -76,7 +77,12 @@ export function publishEmptyMediaStageSignal(root,pane,mode,scopeKey){
    rootPublications.delete(root);
    delete root.dataset.hudhudMediaScope;
   }
- };
+ }};
+ rootPublications.set(root,publication);panePublications.set(pane,publication);
+ root.dataset.hudhudMediaScope=token;
+ pane.dataset.hudhudEmptyMediaScope=token;
+ pane.dataset.hudhudEmptyMedia=mode;
+ return publication.release;
 }
 /** The initial shared single-photo lane owns exact decoded and painted
  * evidence. An uncertain existing visual is not empty; leave its ownership
