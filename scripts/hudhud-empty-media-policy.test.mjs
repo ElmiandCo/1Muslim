@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {resolveEmptyMedia,emptyMediaCenter,advanceEmptyMediaFlight,publishEmptyMediaStageSignal,singleHeroEmptyMode,homePhotoAttemptMatches,emptyMediaExitTarget,emptyMediaStageMatches} from "../app/lib/hudhud-empty-media-policy.mjs";
+import {resolveEmptyMedia,emptyMediaCenter,advanceEmptyMediaFlight,publishEmptyMediaStageSignal,singleHeroEmptyMode,homePhotoAttemptMatches,emptyMediaExitTarget,emptyMediaStageMatches,findEmptyMediaStagePane} from "../app/lib/hudhud-empty-media-policy.mjs";
 import {readFileSync} from "node:fs";
 const s={"turn":"t2","subject":"cats","scene":"s2"},old={"turn":"t1","subject":"cats","scene":"s1"},dogs={"turn":"t1","subject":"dogs","scene":"s1"},ready={"scope":{"turn":"t2","subject":"cats","scene":"s2"},"verified":true,"decoded":true,"readyToPaint":true},held={"scope":{"turn":"t1","subject":"cats","scene":"s1"},"verified":true,"decoded":true,"painted":true,"validatedFor":{"turn":"t2","subject":"cats","scene":"s2"}},base={"scope":{"turn":"t2","subject":"cats","scene":"s2"},"eligible":true},media={"left":0,"right":390,"top":0,"bottom":320},visible={"left":0,"right":390,"top":0,"bottom":700},geo={"mode":"center","media":{"left":0,"right":390,"top":0,"bottom":320},"visible":{"left":0,"right":390,"top":0,"bottom":700},"radius":34,"placementAllowed":true};
 test("inactive specialized view",()=>assert.equal((()=>resolveEmptyMedia({...base,eligible:false})==="inactive")(),true));
@@ -204,7 +204,7 @@ test("verified-current departure is authorized only by the same opaque answer an
 test("mounted departure is revoked on new scope, changed source, or stale pane",()=>{
  const source=readFileSync(new URL("../app/components/hudhud-flight-binding.ts",import.meta.url),"utf8");
  assert.match(source,/centeredScope!==scope\|\|centeredPane!==pane/);
- assert.match(source,/emptyMediaStageMatches\(root,centeredPane,centeredScope,"current"\)/);
+ assert.match(source,/findEmptyMediaStagePane\(root,\[upper,lower\],centeredScope,"current"\)/);
  assert.match(source,/scope:centeredScope,src:image\.currentSrc\|\|image\.src/);
  assert.match(source,/!emptyMediaStageMatches\(root,exit\.pane,exit\.scope,"current"\)\|\|\(exit\.image\.currentSrc\|\|exit\.image\.src\)!==exit\.src/);
 });
@@ -236,4 +236,33 @@ test("copied DOM attributes are not an active stage publication",()=>{
  assert.equal(emptyMediaStageMatches(root,lower,scope,"center"),false);
  assert.ok(emptyMediaStageMatches(root,upper,scope,"center"));
  stop();assert.equal(emptyMediaStageMatches(root,lower,scope,"center"),false);
+});
+
+test("same-scene decode after swapping panes selects the new actual departure pane",()=>{
+ const upper={dataset:{}},lower={dataset:{}},root={dataset:{},contains:n=>n===upper||n===lower},key={};
+ const old=publishEmptyMediaStageSignal(root,upper,"center",key),scope=root.dataset.hudhudMediaScope;
+ assert.equal(findEmptyMediaStagePane(root,[upper,lower],scope,"current"),null);
+ const ready=publishEmptyMediaStageSignal(root,lower,"current",key);
+ old();
+ assert.equal(findEmptyMediaStagePane(root,[upper,lower],scope,"current"),lower);
+ assert.equal(findEmptyMediaStagePane(root,[upper,lower],scope,"center"),null);
+ lower.inert=true;assert.equal(findEmptyMediaStagePane(root,[upper,lower],scope,"current"),null);
+ lower.inert=false;ready();
+ assert.equal(findEmptyMediaStagePane(root,[upper,lower],scope,"current"),null);
+});
+test("new scene and copied ready attributes cannot authorize an old centered orb exit",()=>{
+ const upper={dataset:{}},lower={dataset:{}},root={dataset:{},contains:n=>n===upper||n===lower};
+ const old=publishEmptyMediaStageSignal(root,upper,"center",{}),scope=root.dataset.hudhudMediaScope;
+ const ready=publishEmptyMediaStageSignal(root,lower,"current",{});
+ Object.assign(upper.dataset,lower.dataset);
+ assert.equal(findEmptyMediaStagePane(root,[upper,lower],scope,"current"),null);
+ assert.equal(findEmptyMediaStagePane(root,[upper,lower],root.dataset.hudhudMediaScope,"current"),lower);
+ old();ready();
+});
+test("mounted flight departs toward the current pane only after real decoded pixels",()=>{
+ const source=readFileSync(new URL("../app/components/hudhud-flight-binding.ts",import.meta.url),"utf8");
+ assert.match(source,/const readyPane=findEmptyMediaStagePane\(root,\[upper,lower\],centeredScope,"current"\)/);
+ assert.match(source,/const image=readyPane\?\.querySelector/);
+ assert.match(source,/if\(readyPane&&image\?\.isConnected&&image\.complete&&image\.naturalWidth>0&&image\.naturalHeight>0/);
+ assert.match(source,/exit=\{pane:readyPane,image,scope:centeredScope/);
 });

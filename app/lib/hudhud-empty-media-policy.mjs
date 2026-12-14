@@ -55,6 +55,11 @@ export function emptyMediaStageMatches(root,pane,scope,mode){
   !pane.inert&&root.contains(pane)&&root.dataset.hudhudMediaScope===scope&&
   pane.dataset.hudhudEmptyMediaScope===scope&&pane.dataset.hudhudEmptyMedia===mode);
 }
+/** Select the authoritative mounted pane for this scene; caller checks pixels. */
+export function findEmptyMediaStagePane(root,panes,scope,mode){
+ const matches=panes.filter(pane=>emptyMediaStageMatches(root,pane,scope,mode));
+ return matches.length===1?matches[0]:null;
+}
 export function publishEmptyMediaStageSignal(root,pane,mode,scopeKey){
  if(!root||!pane||(mode!=="center"&&mode!=="current")||
   (mode==="current"&&!scopeKey)||root.isConnected===false||pane.isConnected===false||

@@ -1,6 +1,6 @@
 import {avatarDock} from "./hudhud-avatar-dock";
 import {HudHudFlight,type Box,type Point,type Space} from "../lib/hudhud-flight";
-import {emptyMediaCenter,advanceEmptyMediaFlight,emptyMediaExitTarget,emptyMediaStageMatches,type EmptyMediaFlightLeg} from "../lib/hudhud-empty-media-policy.mjs";
+import {emptyMediaCenter,advanceEmptyMediaFlight,emptyMediaExitTarget,emptyMediaStageMatches,findEmptyMediaStagePane,type EmptyMediaFlightLeg} from "../lib/hudhud-empty-media-policy.mjs";
 
 import type {HudHudMovement} from "../lib/hudhud-orb-movement";
 
@@ -208,13 +208,15 @@ export function bindHudHudFlight(layer:HTMLElement){
     // A cleared center request can also mean a subject change or another
     // view. Only a verified-current marker for the same turn and scene,
     // plus real mounted pixels, can authorize departure. No reveal delay.
-    if(centerLeg&&!pane&&canAutoFlight&&centeredPane&&centeredScope&&
-       emptyMediaStageMatches(root,centeredPane,centeredScope,"current")){
-     const image=centeredPane.querySelector<HTMLImageElement>('img.shcPresentCurrent[data-ready="true"]');
-     if(image?.isConnected&&image.complete&&image.naturalWidth>0&&image.naturalHeight>0&&(image.currentSrc||image.src))
-      exit={pane:centeredPane,image,scope:centeredScope,src:image.currentSrc||image.src,leg:null};
-    }
-    if(centerLeg){centerLeg=null;flight.invalidate()}
+    if(centerLeg&&!pane&&canAutoFlight&&centeredPane&&centeredScope){
+      // A same-scene swap can publish decoded pixels in the other pane.
+      // Follow its authoritative lease, never the former center's DOM node.
+      const readyPane=findEmptyMediaStagePane(root,[upper,lower],centeredScope,"current");
+      const image=readyPane?.querySelector<HTMLImageElement>('img.shcPresentCurrent[data-ready="true"]');
+      if(readyPane&&image?.isConnected&&image.complete&&image.naturalWidth>0&&image.naturalHeight>0&&(image.currentSrc||image.src))
+       exit={pane:readyPane,image,scope:centeredScope,src:image.currentSrc||image.src,leg:null};
+     }
+     if(centerLeg){centerLeg=null;flight.invalidate()}
     centeredPane=null;centeredScope=null;
     if(exit&&(!canAutoFlight||pane||!exit.image.isConnected||!exit.pane.contains(exit.image)||
        !emptyMediaStageMatches(root,exit.pane,exit.scope,"current")||(exit.image.currentSrc||exit.image.src)!==exit.src||
