@@ -1,6 +1,5 @@
 "use client";
 import {GUEST_MAINTENANCE,showMaintenanceAccountNotice} from "../lib/guest-maintenance";
-import GuestMaintenanceHome from "./GuestMaintenanceHome";
 import "./search.css";
 import "./search-results.css";
 import "./search-magnetic.css";
@@ -70,10 +69,6 @@ function ResultRail({title,subtitle,items,category}:{title:string;subtitle:strin
 }
 
 export default function SearchHub() {
-  return GUEST_MAINTENANCE ? <GuestMaintenanceHome /> : <SearchHubNormal />;
-}
-
-function SearchHubNormal() {
   const router=useRouter();
   const magneticRoot=useRef<HTMLElement>(null);
   useSearchMagneticMotion(magneticRoot);
@@ -396,7 +391,7 @@ function SearchHubNormal() {
   // One visual Search Home shell for guests and members. The unauthenticated
   // state uses the same header, story, pricing and compact Explore geometry;
   // only the HudHud/avatar end of the search pill differs.
-  if(account==="guest"&&!showAuth&&homeMode)return <HomeIntroBoundary onSignUp={()=>openAuth("signup")} onOpenPlans={()=>GUEST_MAINTENANCE?showMaintenanceAccountNotice():router.push("/membership")} onSignIn={()=>openAuth("signin")} onReveal={welcomeReveal} onOpenFeature={href=>router.push(href)}><SearchGuestLanding
+  if(account==="guest"&&!showAuth&&homeMode)return <HomeIntroBoundary bypassIntro={GUEST_MAINTENANCE} onSignUp={()=>openAuth("signup")} onOpenPlans={()=>GUEST_MAINTENANCE?showMaintenanceAccountNotice():router.push("/membership")} onSignIn={()=>openAuth("signin")} onReveal={welcomeReveal} onOpenFeature={href=>router.push(href)}><SearchGuestLanding
     value={query} onValueChange={setQuery}
     onSubmit={()=>{
       const text=query.trim();
