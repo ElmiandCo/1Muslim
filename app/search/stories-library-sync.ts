@@ -75,8 +75,8 @@ export function createLibrarySync(options:{local:LibraryCharacter[];base:Library
  return {
   start:sync,
   retry:sync,
-  replace(characters:LibraryCharacter[]){
-   if(closed)return false;
+  replace(characters:LibraryCharacter[],expected?:LibraryCharacter[]){
+   if(closed||(expected&&!sameCharacters(local,expected)))return false;
    local=characters;const stored=persist();
    publish("saving",stored?"Character details saved in this session; syncing account…":"Syncing character details; browser storage unavailable.");
    void sync();return true;

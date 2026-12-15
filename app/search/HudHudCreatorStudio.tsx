@@ -8,6 +8,7 @@ import styles from "./hudhud-creator-studio.module.css";
 type Mode="message"|"video"|"image";
 import {CHARACTER_LIMIT,readCharacters,nextCharacterName,characterDirection,characterPortraitPrompt,type StoryCharacter as Character} from "./stories-character-draft";
 import {useStoriesCharacterLibrary} from "./useStoriesCharacterLibrary";
+import {sameCharacters} from "./stories-library-sync";
 type Scene={id:string;description:string};
 type Project={mode:Mode;story:string;script:string;characters:Character[];cast:string[];scenes:Scene[];location:string;wardrobe:string;props:string;duration:string;style:string;pacing:string;quality:string};
 const emptyProject=(story="",mode:Mode="video"):Project=>({mode,story,script:"",characters:[],cast:["self"],scenes:[],location:"",wardrobe:"",props:"",duration:"45",style:"Auto",pacing:"Standard",quality:"Normal"});
@@ -34,6 +35,7 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
  const [panel,setPanel]=useState<"script"|"cast"|"location"|"wardrobe"|"props"|"settings">("script");
  const [characterEditor,setCharacterEditor]=useState(false);
  const [editingId,setEditingId]=useState<string|null>(null);
+ const editingOriginal=useRef<Character|null>(null);
  const [characterName,setCharacterName]=useState("");
  const [description,setDescription]=useState("");
  const [personality,setPersonality]=useState("");
@@ -62,15 +64,21 @@ export default function HudHudCreatorStudio({memberId,name,avatar,night,initialS
   setPreviewId(id);
  };
  const openCharacterEditor=(character?:Character)=>{
+  editingOriginal.current=character??null;
   setEditingId(character?.id??null);setCharacterName(character?.name??"");setDescription(character?.description??"");
   setPersonality(character?.personality??"");setBackstory(character?.backstory??"");setCharacterWardrobe(character?.wardrobe??"");setCharacterEditor(true);
  };
  const saveCharacter=(generatePortrait:boolean)=>{
   if(!library.ready||!description.trim()||(!editingId&&characters.length>=CHARACTER_LIMIT))return;
-  if(editingId&&!characters.some(c=>c.id===editingId)){setStatus("This character changed while editing. Reopen its profile.");return}
+  if(editingId){
+   const current=characters.find(c=>c.id===editingId);
+   if(!current||!editingOriginal.current||!sameCharacters([current],[editingOriginal.current])){
+    setStatus("This character changed while editing. Copy your unsaved text if needed, then reopen its profile.");return;
+   }
+  }
   const item:Character={id:editingId??uid(),name:(characterName.trim()||nextCharacterName(characters)).slice(0,60),description:description.trim().slice(0,400),personality:personality.trim().slice(0,400),backstory:backstory.trim().slice(0,400),wardrobe:characterWardrobe.trim().slice(0,200)};
   const nextCharacters=editingId?characters.map(c=>c.id===editingId?item:c):[...characters,item];
-  if(!library.replace(nextCharacters)){setStatus("Character could not be saved. Reopen Stories and retry.");return}
+  if(!library.replace(nextCharacters)){setStatus("Your library changed before saving. Your form is still open; retry or reopen the character.");return}
   setProject(p=>({...p,characters:nextCharacters,cast:editingId?activeCast:[...activeCast,item.id]}));
   setPreviewId(item.id);setCharacterEditor(false);setEditingId(null);
   setStatus("Character updated. Check the library sync status above.");

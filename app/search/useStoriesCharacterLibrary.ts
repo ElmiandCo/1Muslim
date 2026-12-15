@@ -44,7 +44,7 @@ export function useStoriesCharacterLibrary(memberId:string,projectKey:string){
  },[memberId,projectKey]);
  const replace=(characters:LibraryCharacter[])=>{
   const valid=parseLibrary({revision:0,characters});
-  return Boolean(valid&&control.current?.replace(valid.characters));
+  return Boolean(valid&&control.current?.replace(valid.characters,view.characters));
  };
  const backup=()=>{
   const url=URL.createObjectURL(new Blob([JSON.stringify({characters:view.characters},null,2)],{type:"application/json"}));

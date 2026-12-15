@@ -56,3 +56,7 @@ test('using the account version preserves unrelated local additions',async()=>{
  const a=character('a');const x=setup([character('a','mine'),character('b')],snapshot(1,[a]),snapshot(2,[character('a','theirs')]));
  await x.controller.start();x.controller.resolve('remote');await tick();assert.equal(x.view.phase,'synced');assert.deepEqual(x.cloud.characters.map(c=>c.name),['theirs','b']);
 });
+test('stale UI snapshots cannot replace newly loaded characters',async()=>{
+ const x=setup([],null,snapshot(1,[character('a')]));await x.controller.start();
+ assert.equal(x.controller.replace([character('b')],[]),false);assert.equal(x.saves,0);assert.deepEqual(x.view.characters.map(c=>c.id),['a']);
+});
