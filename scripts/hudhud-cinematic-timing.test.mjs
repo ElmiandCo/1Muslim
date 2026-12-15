@@ -59,7 +59,11 @@ test("both signed-in and guest narrators signal natural end only, cancel on new 
 test("keep the previous DECODED photo visible through slow or interrupted provider loads",()=>{
  const stage=read("app/components/HudHudLayeredPresentation.tsx");
  assert.match(stage,/const lastSettledPicture=useRef<Photo\|null>\(null\)/);
- assert.match(stage,/lastSettledPicture\.current=photo;setLoadedPhotoSrc\(photo\.src\)/);
+ // Readiness belongs to the current scene's decode, not just a URL.
+ assert.match(stage,/if\(img\.decode\)await img\.decode\(\);\s*if\(!live\)return;\s*if\(!img\.naturalWidth\|\|!img\.naturalHeight\)\{imageLoadFailed\(photo\.src\);return\}\s*lastSettledPicture\.current=photo;setLoadedPicture\(\{key:pictureKey,src:photo\.src\}\)/);
+ assert.match(stage,/const loadedPhotoSrc=loadedPicture\?\.key===pictureKey\?loadedPicture\.src:""/);
+ assert.match(stage,/const previousPicture=previousPictureState\?\.key===pictureKey&&\s*matchesContext\(previousPictureState\.photo\.title\|\|"",exactBeat\)&&\s*!blockedPhotos\.has\(previousPictureState\.photo\.src\)/);
+ assert.match(stage,/return\(\)=>\{live=false;img\.onload=null;img\.onerror=null\}/);
  assert.match(stage,/const old=sameAnswer&&lastSettledPicture\.current\?\.src!==photo\?\.src/);
  assert.match(stage,/lastSettledPicture\.current=null/);
  assert.match(stage,/HUDHUD_IMAGE_DISSOLVE_MS\+100/);
