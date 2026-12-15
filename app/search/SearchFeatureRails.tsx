@@ -51,6 +51,7 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
   const rail=useRef<HTMLElement>(null);
   const [lastQuery,setLastQuery]=useState("");
   const [searchedPhotos,setSearchedPhotos]=useState<GalleryPhoto[]>([]);
+  const [searchedQuery,setSearchedQuery]=useState("");
   const [approvedMovies,setApprovedMovies]=useState<{id:string;title:string;cover:string|null}[]>([]);
   const [videoCentered,setVideoCentered]=useState(false);
   const [featureSlot,setFeatureSlot]=useState(0);
@@ -102,6 +103,7 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
   },[editorial]);
   useEffect(()=>{
     if(isHudHudSceneQuestion(query)||(!editorial&&isHudHudSceneQuestion(lastQuery))){setSearchedPhotos([]);return}
+    setSearchedQuery(currentQuery);
     if(prophetQuery){setSearchedPhotos([]);return}
     const sourced=!currentQuery||hudHudConversationNeedsNoWebPhotos(currentQuery)?[]:galleryPhotosFromSource(images,currentQuery);
     if(sourced.length){
@@ -178,7 +180,7 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
     };
   },[approvedMovies.length,lastQuery,searchedPhotos]);
 
-  const photos=useMemo(()=>prophetQuery?[]:editorial&&currentQuery?searchedPhotos.slice(0,1):buildHomeGalleryPhotos(editorial?[]:searchedPhotos,30),[searchedPhotos,currentQuery,editorial,prophetQuery]);
+  const photos=useMemo(()=>prophetQuery?[]:editorial&&currentQuery?(searchedQuery===currentQuery?searchedPhotos.slice(0,1):[]):buildHomeGalleryPhotos(editorial?[]:searchedPhotos,30),[searchedPhotos,searchedQuery,currentQuery,editorial,prophetQuery]);
   const rotatingPhotos=useMemo(()=>{
    // Submitted search images remain faithful to that query. Otherwise each
    // card keeps its own topic: cars never become wildlife, Qibla never cars.
@@ -200,7 +202,7 @@ export default function SearchFeatureRails({query="",images,onPhotoQuery,layout=
     <button className="dsGalleryAsk" type="button"
       aria-label={"Ask HudHud about "+(photo.topic==="Search result"?photo.title:photo.topic)}
       onClick={()=>onPhotoQuery(photoQuickHudHudQuery(photo))}>
-      <img key={photo.imageUrl} src={photo.imageUrl} alt={photo.title} loading={index<3?"eager":"lazy"}
+      <img key={photo.imageUrl} src={photo.imageUrl} alt={photo.title} loading={!editorial&&index<3?"eager":"lazy"} decoding="async"
         referrerPolicy="no-referrer" onError={event=>{event.currentTarget.style.opacity="0"}}/>
       <span className="dsGalleryCaption"><strong>{photo.topic==="Search result"?photo.title:photo.topic}</strong>
         <small>{photo.source}</small></span>
