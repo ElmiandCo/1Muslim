@@ -75,7 +75,10 @@ test("Home has an independent real-media rail and a scrollable explanation",()=>
  assert.match(card,/independentNarration\|\|canFloat\|\|!dockedCommand/);
  assert.match(tracks,/hudHudNarrationSections\(answer,scenes\)/);
  assert.match(tracks,/onTouchMove=\{review\}/);
- assert.match(tracks,/onPlay\(section.sceneIndex\)/);
+ // Both paragraph and button route through the guarded existing scene seek.
+ assert.match(tracks,/const playSection=\(index:number\)=>\{if\(index<0\|\|!onPlay\)return;clearReturn\(\);setFollowing\(true\);onReview\?\.\(\);onPlay\(index\)\}/);
+ assert.match(tracks,/onClick=\{\(\)=>\{if\(!window\.getSelection\(\)\?\.toString\(\)\)playSection\(section\.sceneIndex\)\}\}/);
+ assert.match(tracks,/onClick=\{event=>\{event\.stopPropagation\(\);playSection\(section\.sceneIndex\)\}\}/);
  assert.match(css,/touch-action:pan-x/);assert.match(css,/touch-action:pan-y/);
  assert.doesNotMatch(tracks,/fetch\(|setInterval\(/);
 });
