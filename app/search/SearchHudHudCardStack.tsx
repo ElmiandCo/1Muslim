@@ -25,6 +25,7 @@ import {useHudHudCinema} from "./useHudHudCinema";
 import HudHudLivingQuery from "./HudHudLivingQuery";
 import "./hudhud-living.css";
 import HudHudWelcomeCue from "./HudHudWelcomeCue";
+import HudHudCanvasMicCue from "./HudHudCanvasMicCue";
 import HudHudArrival from "./HudHudArrival";
 import HudHudActPhoto from "./HudHudActPhoto";
 import HudHudUsageRewards from "./HudHudUsageRewards";
@@ -1767,13 +1768,19 @@ export default function SearchHudHudCardStack({
  const captionBox=useNarrationRows(floatSpeech?Array.from(phrases.keys()).join("|"):"",playbackPaused);
  const activePlayer=cinema.open?cinema.player:sourcePlayer;
  const videoOwnsAudio=cinema.open||!!sourcePlayer;
+ // The resting lower canvas is the primary voice hit surface. Existing
+ // transport controls still own the mic during active media and special modes.
+ const canCanvasMic=dual&&!!(onCommandCenterTap||onMessengerMicrophone)&&
+  !hasReply&&!completed&&idleDeck&&!welcomeActive&&!liveTranscript.trim()&&!preparing&&
+  !freeLimitReached&&!pinned&&!videoOwnsAudio&&!nasa.open&&!directionMode&&
+  !privateConversation&&!inlineComposer?.active&&!showingOffer&&!showingMembership&&!speaking;
  const voiceCard=(
  <div key="tier-copy" className="shcVoiceEntrance" style={allowCardDrag?drag.style("text"):undefined} data-card-dragged={allowCardDrag&&drag.moved("text")?"true":"false"} data-card-dragging={drag.dragging==="text"?"true":"false"} data-card-landing={drag.landing.text||"none"} onPointerDownCapture={allowCardDrag?()=>drag.setFront("text"):undefined}>
     <div className="shcVoiceFloat" data-mic-bounce={micBounce?"true":"false"} data-tap-to-speak={onCommandCenterTap||onMessengerMicrophone?"true":"false"}
      data-inline-compose={inlineComposer?.active?"true":undefined}
      role={onCommandCenterTap||onMessengerMicrophone?"group":undefined}
      tabIndex={onCommandCenterTap||onMessengerMicrophone?0:undefined}
-     aria-label={dockedCommand&&editorial?"HudHud presentation and chat controls":canToggleNarration?(playbackPaused?"HudHud paused. Tap to resume presentation.":"HudHud playing. Tap to pause presentation."):
+     aria-label={dockedCommand&&editorial?(canCanvasMic?(listening?"HudHud microphone listening":"HudHud canvas. Tap to speak."):"HudHud presentation and chat controls"):canToggleNarration?(playbackPaused?"HudHud paused. Tap to resume presentation.":"HudHud playing. Tap to pause presentation."):
       onCommandCenterTap||onMessengerMicrophone?"HudHud panel. Tap to confirm or resume microphone listening.":undefined}
      onClick={event=>{
       if(!(onMessengerMicrophone||onCommandCenterTap||canToggleNarration))return;
@@ -1790,7 +1797,7 @@ export default function SearchHudHudCardStack({
      }}
      onKeyDown={event=>{
       if(!(onMessengerMicrophone||onCommandCenterTap||canToggleNarration)||event.target!==event.currentTarget)return;
-      if(dockedCommand&&editorial)return;
+      if(dockedCommand&&editorial&&(!canCanvasMic||listening))return;
       if(event.key==="Enter"||event.key===" "){
        event.preventDefault();event.stopPropagation();
        if(videoOwnsAudio)return;
@@ -2040,8 +2047,9 @@ export default function SearchHudHudCardStack({
  };
  useLayoutEffect(()=>{
   panes.lowerTap.current=()=>{
-   if(nasa.expanded||dockedCommand)return;
-   if(!videoOwnsAudio&&!listening&&!preparing&&!freeLimitReached)toggleTransportMic();
+   if(nasa.expanded)return;
+   if(canCanvasMic&&!listening)togglePanelMicrophone(true);
+   else if(!dockedCommand&&!videoOwnsAudio&&!listening&&!preparing&&!freeLimitReached)toggleTransportMic();
   };
   return()=>{panes.lowerTap.current=null};
  });
@@ -2115,7 +2123,7 @@ export default function SearchHudHudCardStack({
  },[dragStorageKey,frameKey,line,visibleSources,galleryPage,heldColorCue,suspended,resetFading,gamePhase,
     showingMembership,directionMode,privateConversation,requestedVerseKey,prophetVisual,quranAnalytics]);
  return <div data-nasa={nasa.open?"true":undefined} data-nasa-expanded={nasa.expanded?"true":undefined} data-entry-kaaba={entryPreview?"true":undefined} data-pinned={pair?"true":undefined} data-idle-deck={idleDeck?"true":undefined} data-cinema={cinema.open?(cinema.closing?"closing":"open"):undefined} data-orb-mode={techOrbVisible&&!entryPreview&&!shopping&&!cinema.open&&!nasa.open?orb.mode:"free"} ref={panes.root} className={dual?"hhPanes":"hhPassThrough"}
-   data-flight-session={readerSession} data-mic-live={listening?"true":"false"}
+   data-flight-session={readerSession} data-mic-live={listening?"true":"false"} data-idle-mic-canvas={canCanvasMic&&!listening?"true":undefined}
    data-ambient-phase={ambientPhase}
    data-act-first={voiceLabel&&!privateConversation&&!requestedVerseKey&&!prophetVisual?"true":undefined}
    data-floating-speech={floatSpeech?"true":"false"}
@@ -2399,11 +2407,7 @@ export default function SearchHudHudCardStack({
       </div></div></>}
  {movementNotice&&<div className="hhOrbMovementNotice" role="status" key={movementNotice.at}>{movementNotice.text}</div>}
  {idleDeck&&ambientPhase!=="handoff"&&<div className="hhAmbientVeil" aria-hidden="true"><span>1Muslim<span>.Live</span></span></div>}
- {dual&&!cinema.open&&!listening&&!liveTranscript.trim()&&!suspended&&!freeLimitReached&&!pinned&&
-  !hasReply&&!completed&&idleDeck&&!welcomeActive&&
-  <button type="button" className="hhMicGuide" title="Tap here for mic" onClick={()=>toggleTransportMic()}>
-   <span aria-hidden="true"><i/><i/><i/><i/><i/></span>Tap to Speak
-  </button>}
+ {dual&&<HudHudCanvasMicCue available={canCanvasMic&&!suspended} listening={canCanvasMic&&listening}/>}
  {welcomeActive&&/mountain lion/i.test(welcomeText)&&<HudHudActPhoto topic="mountain lion" settled ready={false} bridge={false}/>}
  {actAllowed&&<HudHudActPhoto topic={actSubject} settled={!earlyVoice&&!!voiceLabel}
   bridge={!liveTranscript.trim()&&!voiceLabel&&!preparing&&!hasReply}

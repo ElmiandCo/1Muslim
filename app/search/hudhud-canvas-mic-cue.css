@@ -1,0 +1,25 @@
+/* An overlay, never a button: taps reach the actual lower canvas. */
+.hhPanes>.hhCanvasMicCue{
+ pointer-events:none!important;cursor:inherit!important;border:0!important;
+ background:none!important;box-shadow:none!important;border-radius:0!important;
+ padding:0!important;min-height:0!important;gap:8px!important;
+ color:#58587b!important;font:500 clamp(12px,3.4vw,16px)/1.35 system-ui!important;
+ opacity:0;visibility:hidden;transition:opacity .32s ease,visibility .32s;
+}
+.hhPanes>.hhCanvasMicCue[data-visible=true]{opacity:.85;visibility:visible}
+.hhPanes>.hhCanvasMicCue[data-listening=true]{color:#4d45b1!important;opacity:1}
+.hhPanes[data-night=true]>.hhCanvasMicCue{color:#ddd7fc!important}
+.hhCanvasMicCue>span{gap:2px!important;height:18px!important}
+.hhCanvasMicCue i{width:2px!important;height:7px!important;background:currentColor!important}
+.hhCanvasMicCue i:nth-child(even){height:12px!important}
+.hhCanvasMicCue i:nth-child(3){height:16px!important}
+.hhCanvasMicCue[data-listening=true] i{animation:hhGuideBreath 1.2s ease-in-out infinite}
+.hhPanes[data-idle-mic-canvas=true] .hhOrbHandle::after{
+ content:"";position:absolute;inset:-3px;border:1px solid #9a87ed;
+ border-radius:50%;pointer-events:none;opacity:0;animation:hhCanvasMicOrbNudge 12s ease-out infinite;
+}
+@keyframes hhCanvasMicOrbNudge{0%,77%,100%{opacity:0;transform:scale(1)}81%{opacity:.32}91%{opacity:0;transform:scale(1.22)}}
+@media(prefers-reduced-motion:reduce){
+ .hhPanes>.hhCanvasMicCue{transition:none!important}
+ .hhCanvasMicCue i,.hhPanes[data-idle-mic-canvas=true] .hhOrbHandle::after{animation:none!important}
+}

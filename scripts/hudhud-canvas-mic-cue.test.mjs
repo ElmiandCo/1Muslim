@@ -1,0 +1,18 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+test("idle canvas uses real mic action and a four-second, nonblocking cue",()=>{
+ const home=read("app/search/SearchHudHudCardStack.tsx"),cue=read("app/search/HudHudCanvasMicCue.tsx"),css=read("app/search/hudhud-canvas-mic-cue.css"),camera=read("app/search/hudhud-pane-camera.ts");
+ assert.match(home,/if\(canCanvasMic&&!listening\)togglePanelMicrophone\(true\)/);
+ assert.ok(home.includes("!privateConversation&&!inlineComposer?.active"));
+ assert.ok(home.includes("data-idle-mic-canvas"));
+ assert.ok(cue.includes("setTimeout(dismiss,4000)"));
+ assert.ok(cue.includes('listening?"Listening…":"Tap anywhere to speak"'));
+ assert.ok(!cue.includes("<button"));
+ assert.ok(css.includes("pointer-events:none!important"));
+ assert.ok(css.includes("background:none!important"));
+ assert.ok(camera.includes(".shcMessengerComposer"));
+ assert.ok(camera.includes(".shcCommandResizeHandle"));
+ assert.ok(css.includes("prefers-reduced-motion:reduce"));
+});
