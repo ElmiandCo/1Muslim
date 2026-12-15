@@ -37,3 +37,13 @@ test("Quran app hides the legacy launcher without affecting intelligent Search H
  assert.match(wrapper,/return <ProfileActivityTracker\/>/);
  assert.doesNotMatch(wrapper.split("as const")[0],/"\/search"/);
 });
+
+test("Recording studio opening stops reader audio and cancels automatic continuation",()=>{
+ assert.match(page,/window\.addEventListener\("1muslim:quran-recitation-studio",stopPlayback\)/);
+ assert.match(page,/window\.removeEventListener\("1muslim:quran-recitation-studio",stopPlayback\)/);
+ assert.match(page,/audioAttempt\.current\+\+;audioKey\.current=null;const audio=audioRef\.current;if\(audio\)\{audio\.pause\(\);audio\.removeAttribute\("src"\);audio\.load\(\)\}/);
+});
+test("Continue reading derives only from the current identity's saved bookmarks",()=>{
+ assert.match(page,/const lastVerse=bookmarkKey&&bookmarkScope===bookmarkKey\?bookmarks\[bookmarks\.length-1\]\|\|"":""/);
+ assert.doesNotMatch(page,/1muslim:quran-magazine-last/);
+});
