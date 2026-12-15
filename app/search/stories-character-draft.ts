@@ -52,6 +52,8 @@ export function parseCharacterBrief(raw:unknown) {
  const match=description.match(/^(?:named\s+|called\s+|name\s*:\s*)([\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} .’'-]{0,59}?)(?:\s*[,;:\n]\s*|\s+(?=who\b|with\b)|$)([\s\S]*)$/iu);
  if(!match)return {name:"",description};
  const name=match[1].trim(),brief=match[2].trim();
+ // Without a delimiter, a multiword natural-language phrase could be a description.
+ if(!brief&&!/^name\s*:/i.test(description)&&/\s/u.test(name))return {name:"",description};
  // A name-only prompt still needs a description before a portrait can be requested.
  return {name,description:brief};
 }

@@ -30,3 +30,8 @@ test('one-prompt character names are extracted only with explicit leading marker
  assert.deepEqual(parseCharacterBrief(null),{name:'',description:''});
  assert.equal(parseCharacterBrief('x'.repeat(500)).description.length,400);
 });
+
+test('undelimited natural-language phrases are not mistaken for multiword names',()=>{
+ assert.deepEqual(parseCharacterBrief('named Amara a teacher'),{name:'',description:'named Amara a teacher'});
+ assert.deepEqual(parseCharacterBrief('Name: Layla Hassan'),{name:'Layla Hassan',description:''});
+});
