@@ -561,3 +561,56 @@ test("off-photo departure respects caption obstacles and does not settle in clip
  const clipped=emptyMediaExitTarget({position:{x:195,y:160},media,other,visible:{...visible,bottom:350},radius:28});
  assert.ok(clipped);assert.ok(clipped.y<=292);
 });
+
+test("revoked explicit decode recenters the same scoped pane until fresh verified publication",()=>{
+ const failures=[
+  image=>{image.currentSrc="/dog.webp"},
+  image=>{image.dataset.ready="false"},
+  image=>{image.isConnected=false},
+  image=>{image.complete=false},
+  image=>{image.naturalWidth=0},
+  image=>{image.naturalHeight=0}
+ ];
+ for(const fail of failures){
+  const make=()=>({dataset:{ready:"true"},isConnected:true,complete:true,naturalWidth:100,naturalHeight:100,currentSrc:"/cat.webp"});
+  const image=make(),decoy=make();
+  const pane={dataset:{},contains:n=>n===image||n===decoy,querySelector:()=>decoy};
+  const root={dataset:{},contains:n=>n===pane},key={};
+  const stop=publishEmptyMediaStageSignal(root,pane,"current",key,{image,src:image.currentSrc});
+  const scope=root.dataset.hudhudMediaScope;
+  const exit={pane,image,scope,src:image.currentSrc,leg:null};
+  assert.equal(getEmptyMediaStageImage(root,pane,scope),image);
+  fail(image);
+  assert.equal(findEmptyMediaStagePane(root,[pane],scope,"center"),pane);
+  assert.equal(pane.dataset.hudhudEmptyMedia,"center");
+  assert.equal(root.dataset.hudhudMediaScope,scope);
+  assert.equal(refreshEmptyMediaExit(root,[pane],exit),null);
+  assert.equal(getEmptyMediaStageImage(root,pane,scope),null);
+  Object.assign(image,make());
+  assert.equal(getEmptyMediaStageImage(root,pane,scope),null,"recovered pixels need a fresh relevance/decode publication");
+  const fresh=publishEmptyMediaStageSignal(root,pane,"current",key,{image,src:image.currentSrc});
+  stop();
+  assert.equal(getEmptyMediaStageImage(root,pane,scope),image);
+  assert.equal(findEmptyMediaStagePane(root,[pane],scope,"center"),null);
+  fresh();
+ }
+});
+test("decode revocation invalidates geometry in swapped pane and cannot revive an obsolete scope",()=>{
+ const image={dataset:{ready:"true"},isConnected:true,complete:true,naturalWidth:100,naturalHeight:100,currentSrc:"/cat.webp"};
+ const upper={dataset:{},contains:()=>false},lower={dataset:{},contains:n=>n===image};
+ const root={dataset:{},contains:n=>n===upper||n===lower},key={};
+ const first=publishEmptyMediaStageSignal(root,upper,"center",key);
+ const scope=root.dataset.hudhudMediaScope;
+ const current=publishEmptyMediaStageSignal(root,lower,"current",key,{image,src:image.currentSrc});
+ first();
+ const geometry=emptyMediaGeometryKey(root,upper,lower);
+ image.complete=false;
+ assert.notEqual(emptyMediaGeometryKey(root,upper,lower),geometry);
+ assert.equal(findEmptyMediaStagePane(root,[upper,lower],scope,"center"),lower);
+ assert.equal(findEmptyMediaStagePane(root,[upper,lower],scope,"current"),null);
+ const other=publishEmptyMediaStageSignal(root,upper,"center",{});
+ image.complete=true;current();
+ assert.equal(findEmptyMediaStagePane(root,[upper,lower],scope,"center"),null);
+ assert.equal(findEmptyMediaStagePane(root,[upper,lower],root.dataset.hudhudMediaScope,"center"),upper);
+ other();
+});

@@ -51,9 +51,20 @@ let emptyMediaSignalSequence=0;
 const emptyMediaScopes=new WeakMap(),rootPublications=new WeakMap(),panePublications=new WeakMap();
 export function emptyMediaStageMatches(root,pane,scope,mode){
  const publication=root&&rootPublications.get(root);
- return Boolean(publication&&publication.pane===pane&&panePublications.get(pane)===publication&&scope&&root&&pane&&root.isConnected!==false&&pane.isConnected!==false&&
+ const owns=Boolean(publication&&publication.pane===pane&&panePublications.get(pane)===publication&&scope&&root&&pane&&root.isConnected!==false&&pane.isConnected!==false&&
   !pane.inert&&root.contains(pane)&&root.dataset.hudhudMediaScope===scope&&
-  pane.dataset.hudhudEmptyMediaScope===scope&&pane.dataset.hudhudEmptyMedia===mode);
+  pane.dataset.hudhudEmptyMediaScope===scope);
+ if(!owns)return false;
+ // The exact renderer-published node can lose its decoded pixels between
+ // React effects (source swap, error, unmount). Revoke that lease's current
+ // readiness immediately, not just the exit path; the same scoped pane
+ // becomes empty again. A late recovery needs a new verified publication.
+ if(pane.dataset.hudhudEmptyMedia==="current"&&publication.evidence&&
+  !validDecodedStageImage(pane,publication.evidence.image,publication.evidence.src)){
+  publication.evidence=null;
+  pane.dataset.hudhudEmptyMedia="center";
+ }
+ return pane.dataset.hudhudEmptyMedia===mode;
 }
 /** Select the authoritative mounted pane for this scene; caller checks pixels. */
 export function findEmptyMediaStagePane(root,panes,scope,mode){
