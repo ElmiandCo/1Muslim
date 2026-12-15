@@ -2,6 +2,8 @@
 import {publishImageQuotaNotice} from "../lib/hudhud-image-quota-notice";
 import {HOME_ENTRY_WELCOME,listenForHomeEntryNarration,listenForHomeEntryAudio,publishHomeEntryProgress} from "./hudhud-entry";
 import {useHomeEntryMic} from "./HomeIntroBoundary";
+import {GUEST_MAINTENANCE} from "../lib/guest-maintenance";
+import {guestStoriesAction,storiesGuestNotice} from "./stories-launch";
 import {hudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import {useHudHudInPlaceReply} from "./useHudHudInPlaceReply";
 import {hudHudOrbMovementIntent} from "../lib/hudhud-orb-movement";
@@ -245,14 +247,14 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
    setSpeaking(false);
   }
  };
- const languageReply=(reply:string)=>{
+ const languageReply=(reply:string,onOutput?:()=>void)=>{
   stop();setError("");setThinking(false);setFreeLimitReached(false);
   const next:HudHudLine={role:"assistant",content:reply};lastLine.current=next;setLine(next);
   if(voiceOn){
    const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
    const run=epoch.current;
    const finish=()=>{if(run===epoch.current)setSpeaking(false)};
-   void voice.play(reply,()=>{if(run===epoch.current)setSpeaking(true)}).then(finish,finish);
+   void voice.play(reply,()=>{if(run===epoch.current)setSpeaking(true)},onOutput?{onOutput}:undefined).then(finish,finish);
   }
  };
  const inPlace=useHudHudInPlaceReply({enabled:voiceOn,
@@ -273,6 +275,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
  };
  useEffect(()=>registerHudHudInPlaceAnswer(answerCurrent));
  const dictation=useHudHudGuestVoiceCaption({
+  fastLocalAllowed:!composer?.active&&!paused&&!quranActive,
   spokenText:welcomeActive?greeting:voiceAckWord||visualConfirmation||(speaking?shopSpeech.current||line?.content:"")||"",
   isConversation:words=>!!hudHudOrbMovementIntent(words)||conversation.classify(words).settle,
   onInterim:words=>{
@@ -331,7 +334,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   onQuestion:(text,kind,topic)=>{
    if(hudHudProfileSlideIntent(text)){composer?.onProfileRequest();return}
    if(composer?.active){composer.onVoiceResult(text);return}
-   if(answerCurrent(text))return;
+   if(!guestStoriesAction(text,lastLine.current?.content||"")&&answerCurrent(text))return;
    if(!conversation.acceptVoice(text))return;
    if(conversation.classify(text).reset){resetGuestPresentation();return}
    if(nasaCommand(text)&&fusionPort.current?.(text))return;
@@ -423,6 +426,10 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
    if(spokenQuestion)dictation.stopListening();
    if(!activeVoice)dictation.timing.clear();
   }
+  if(guestStoriesAction(spokenQuestion,lastLine.current?.content||"")){
+   activeAsk.current?.abort();pendingAssistantOffer.current=null;setStoryboard(null);setWebData(null);setVisualConfirmation("");setVisualConfirmationChar(-1);
+   const reply=storiesGuestNotice(GUEST_MAINTENANCE);conversation.complete(conversation.begin(spokenQuestion,true),reply);languageReply(reply);return;
+  }
   if(hudHudOrbMovementIntent(spokenQuestion)&&answerCurrent(spokenQuestion))return;
   if(isHudHudUsageIntent(spokenQuestion)&&fusionPort.current?.(spokenQuestion))return;
   if(intent.reset){resetGuestPresentation();return}
@@ -478,7 +485,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   const greeting=hudHudQuickGreeting(q);
   if(greeting){
    conversation.complete(conversation.begin(q,true),greeting);
-   setStoryboard(null);setWebData(null);languageReply(greeting);return
+   setStoryboard(null);setWebData(null);dictation.timing.textReady();languageReply(greeting,dictation.timing.output("answer"));return
   }
   // This is an on-screen reference, not a research request. Answer the
   // already displayed source title immediately, while keeping its photo.
@@ -647,7 +654,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
      void voice.play(summary,()=>{if(epoch.current===run)setSpeaking(true)}).then(finish,finish);
     }}
     onMessengerSend={text=>{
-     if(answerCurrent(text)||fusionPort.current?.(text))return;
+     if(!guestStoriesAction(text,lastLine.current?.content||"")&&(answerCurrent(text)||fusionPort.current?.(text)))return;
      setVoiceRequest({text,id:++voiceSequence.current,origin:requestId,kind:"search"});
     }}
     fusionPort={fusionPort} onIdlePhotoQuery={topic=>setVoiceRequest({text:topic,id:++voiceSequence.current,origin:requestId,kind:"search"})}
