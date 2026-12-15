@@ -549,8 +549,6 @@ export default function HudHudLayeredPresentation({
  useEffect(()=>{
   if(staticHomeMedia&&chosen===visualIndex)onDirectedPhotoChange?.(photo);
  },[photo?.src,photo?.pinned,staticHomeMedia,onDirectedPhotoChange,chosen,visualIndex]);
- const creditedPhoto=photo?.src?mediaPhotos.find(item=>
-  item.imageUrl===photo.src||item.thumbnailUrl===photo.src)??null:null;
  // Never flash to white while a new remote image loads.
  // Keep the old image underneath until the next is confirmed decoded/onLoad.
  const lastPicture=useRef<Photo|null>(null);
@@ -930,6 +928,11 @@ export default function HudHudLayeredPresentation({
  const independentTrack=Boolean(staticHomeMedia&&homeOwnsBeat&&!privateConversation&&!explicitTextOnly&&!prophetSubject&&!verseData&&!line.profileAvatar&&!qibla&&!map&&!suspended&&!gridOpen&&!videoMenuOpen&&!videoPlaying&&!videoCinema&&!mediaExpanded&&!showMediaInfo&&independentEntries.length);
  const manualCard=independentTrack&&chosenVisual&&["text","app","result"].includes(chosenVisual.kind)&&chosenVisual.sceneIndex===chosen?chosenVisual:null;
  const shownPhotoSrc=photo&&loadedPhotoSrc===photo.src?photo.src:previousPicture?.src;
+ // The retained outgoing frame owns its own caption and attribution until the
+ // successor is ready. Never credit a candidate that is not on screen.
+ const shownPhoto=shownPhotoSrc?(photo?.src===shownPhotoSrc?photo:previousPicture):null;
+ const creditedPhoto=shownPhotoSrc?mediaPhotos.find(item=>
+  item.imageUrl===shownPhotoSrc||item.thumbnailUrl===shownPhotoSrc)??null:null;
  const actualVisual=manualCard?.id||(mediaKind==="video"?independentEntries.find(entry=>entry.kind==="video"&&entry.sceneIndex===chosen)?.id:
   mediaKind==="photo"&&shownPhotoSrc?independentEntries.find(entry=>entry.kind==="photo"&&entry.src&&hudHudPhotoAssetKey(entry.src)===hudHudPhotoAssetKey(shownPhotoSrc))?.id:undefined)||null;
  const currentVisualId=actualVisual;
@@ -1017,7 +1020,7 @@ export default function HudHudLayeredPresentation({
  },[perScenePhotos,scenes,chosen,sceneVisualTopics,mediaPhotos,visualQuestion,
     question,rejectedByOwner,rejectedPhotoUrls,failedPhotoUrls,screenPosterStory,line.content]);
  // Glass card describes the image, never repeats narration or overlays Arabic.
- const imageDescription=photo?.title?.trim()||"";
+ const imageDescription=shownPhoto?.title?.trim()||"";
  const contextText=verseData?(scene?.kind==="verse"?"":plain(verseData.english)):photo?"":(currentNamedPlace||mediaPlan.subject)?
   "Finding a relevant sourced photograph of "+(currentNamedPlace||mediaPlan.subject):"";
  const contextLabel=verseData?"QUR’AN · "+verseData.key:photo?"SOURCE IMAGE · "+(photo.source||"WEB SOURCE"):mediaPlan.subject?"TOPIC · "+mediaPlan.subject:"HUDHUD · STORY";
@@ -1247,7 +1250,7 @@ export default function HudHudLayeredPresentation({
      aria-label="HudHud 3D orb while a verified photograph is unavailable"/>:
     null /* Explicit text-only answer: no artificial source photo. */}
    <HudHudImageCredits host={creditHost} book={creditHistory||localHistory} photos={galleryPhotos.length?galleryPhotos:
-    mediaKind==="photo"&&photo&&hasLoadedPicture?[creditedPhoto||photo]:[]}>
+    mediaKind==="photo"&&shownPhoto&&hasLoadedPicture?[creditedPhoto||shownPhoto]:[]}>
     {mediaKind==="photo"&&!galleryPhotos.length&&creditedPhoto?.photographerUrl&&
      <UnsplashPhotoCredit photo={creditedPhoto} overlay/>}
    </HudHudImageCredits>

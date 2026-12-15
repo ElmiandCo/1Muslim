@@ -103,3 +103,22 @@ test("scene replacement invalidates pending image decode before paint and retain
  stopB();
  assert.match(stage,/if\(staticHomeMedia&&independentTrack&&independentEntries\.length>1\)\{[\s\S]*?chooseVisual\(independentEntries\[[\s\S]*?return;\s*\}\s*if\(staticHomeMedia\)\{go\(dx<0\?1:-1\);return\}/);
 });
+
+test("retained decoded photo retains its own caption and credit until the successor is ready",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const stage=readFileSync(new URL("../app/components/HudHudLayeredPresentation.tsx",import.meta.url),"utf8");
+ const start=stage.indexOf("const shownPhotoSrc=");
+ const end=stage.indexOf(" const actualVisual=",start);
+ assert.ok(start>=0&&end>start);
+ const resolve=new Function("photo","loadedPhotoSrc","previousPicture","mediaPhotos",stage.slice(start,end)+"return {shownPhoto,creditedPhoto};");
+ const cat={src:"https://example.org/cat.jpg",title:"Cat"};
+ const kitten={src:"https://example.org/kitten.jpg",title:"Kitten"};
+ const catCredit={imageUrl:cat.src,photographerUrl:"https://example.org/cat-author"};
+ const kittenCredit={imageUrl:kitten.src,photographerUrl:"https://example.org/kitten-author"};
+ assert.deepEqual(resolve(kitten,"",cat,[catCredit,kittenCredit]),{shownPhoto:cat,creditedPhoto:catCredit});
+ assert.deepEqual(resolve(kitten,kitten.src,cat,[catCredit,kittenCredit]),{shownPhoto:kitten,creditedPhoto:kittenCredit});
+ assert.deepEqual(resolve(kitten,"",null,[catCredit,kittenCredit]),{shownPhoto:null,creditedPhoto:null});
+ assert.deepEqual(resolve(kitten,"",cat,[kittenCredit]),{shownPhoto:cat,creditedPhoto:null});
+ assert.ok(stage.includes('const imageDescription=shownPhoto?.title?.trim()||""'));
+ assert.ok(stage.includes('mediaKind==="photo"&&shownPhoto&&hasLoadedPicture?[creditedPhoto||shownPhoto]:[]'));
+});
