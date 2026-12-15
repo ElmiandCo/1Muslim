@@ -409,6 +409,9 @@ export default function SearchHudHudCardStack({
  // Direct requests and actual verse/citation scenes use ONE white reader.
  // Exact verse text comes ONLY from our existing first-party verified route.
  const hasReply=Boolean(line?.content.trim());
+ // Both local dispatchers explicitly mark the canonical identity reply. This
+ // visual-only exception never changes the private-chat classification.
+ const localIdentity=Boolean(hasReply&&!preparing&&line?.homeVisual==="identity");
  const scenes=useMemo(()=>line?buildHudHudStoryboard(line):[],[line]);
  const sceneIndex=storyboard&&hasReply?Math.max(0,Math.min(storyboard.sceneIndex,scenes.length-1)):-1;
  const scene=sceneIndex>=0?scenes[sceneIndex]:null;
@@ -619,7 +622,7 @@ export default function SearchHudHudCardStack({
   liveTranscript:"",question,
   enabled:Boolean(preparing&&editorial&&!allowCardDrag&&!privateConversation&&!requestedVerseKey&&!visualConfirmation.trim()&&!voiceLabel&&!salahRequest&&!salahGuide)
  });
- const rapidPhotoSubject=fastPhoto.subject;
+ const rapidPhotoSubject=localIdentity?"":fastPhoto.subject;
  // Interim speech is local. Only committed, public subjects may leave Home.
  const livePerson=!privateConversation&&!rapidPhotoSubject&&preparing&&!hudHudProphetVisual(question)&&!/(?:text[- ]only|no (?:images|pictures|photos)|my |our |your )/i.test(question)?hudHudPublicPersonMention(question):null;
  const [personPreview,setPersonPreview]=useState<{subject:string;photo:HudHudImage|null}|null>(null);
@@ -757,8 +760,8 @@ export default function SearchHudHudCardStack({
  // A direct request has one visible hero. A second independently animated
  // copy could hide it just as the speaker begins. Keep the layered director
  // for narrated stories, which still have multiple timed scenes.
- const singleHero=salahGuide||line?.homeVisual==="photo"||line?.homeVisual==="reference"||line?.homeVisual==="unavailable";
- const noWebPhotos=salahRequest||salahGuide||isHudHudSceneQuestion(question)||line?.homeVisual==="reference"||line?.homeVisual==="unavailable"||hudHudConversationNeedsNoWebPhotos(question);
+ const singleHero=salahGuide||line?.homeVisual==="photo"||line?.homeVisual==="reference"||line?.homeVisual==="unavailable"||localIdentity;
+ const noWebPhotos=salahRequest||salahGuide||isHudHudSceneQuestion(question)||line?.homeVisual==="reference"||line?.homeVisual==="unavailable"||hudHudConversationNeedsNoWebPhotos(question)||localIdentity;
  const topicSearching=useRef(false);
  const topicImages=useHudHudTopicImages(privateConversation||requestedVerseKey||directDirectionRequest||noWebPhotos?"private":question,
   privateConversation||requestedVerseKey||directDirectionRequest||noWebPhotos?"":line?.content||"",
@@ -782,7 +785,7 @@ export default function SearchHudHudCardStack({
  const spokenBeat=scene?hudHudSpokenListCue(scene.narration,scene.kind):null;
  // Show a clearly labeled educational card until a specific verified
  // photograph becomes available, rather than leaving a giant white frame.
- const pillarCard=hudHudPillarCard(question,scene?.narration||line?.content||"");
+ const pillarCard=localIdentity?null:hudHudPillarCard(question,scene?.narration||line?.content||"");
  // Only this existing guest Search Home Command Center can grow downward;
  // keep Qur'an/hadith media and the picture/tier geometry unchanged.
  const [commandGrowthUnlocked,setCommandGrowthUnlocked]=useState(false);
@@ -799,7 +802,7 @@ export default function SearchHudHudCardStack({
  const failedUrls=failedSources?.turn===line&&failedSources?.session===readerSession?failedSources?.urls:undefined;
  const sourceImages=useMemo(()=>{
   const seen=new Set<string>();
-  if(line?.homeVisual==="unavailable"||salahGuide||salahRequest)return [];
+  if(line?.homeVisual==="unavailable"||salahGuide||salahRequest||localIdentity)return [];
   if(line?.homeVisual==="reference")return (line.images||[]).filter(photo=>
    safeGalleryUrl(photo.imageUrl)&&safeGalleryUrl(photo.pageUrl)&&hudHudFamilyPhotoMetadataAllowed(photo)&&
    !failedUrls?.includes(photo.imageUrl));
@@ -820,7 +823,7 @@ export default function SearchHudHudCardStack({
    const alt=safeGalleryUrl(image.thumbnailUrl);
    return alt&&!failedUrls.includes(alt)?[{...image,imageUrl:alt}]:[];
   });
- },[line?.images,topicImages,question,scenes,keywordCues,requestedVerseKey,failedUrls,noWebPhotos,blockedByOwner,salahGuide,salahRequest]);
+ },[line?.images,topicImages,question,scenes,keywordCues,requestedVerseKey,failedUrls,noWebPhotos,blockedByOwner,salahGuide,salahRequest,localIdentity]);
  // Each slide has its own source-caption-verified photograph. Never allow
  // the last manual swipe or an old generic result to override the next bullet.
  const visualPlan=useMemo(()=>planHomeFrames(sourceImages,question,scenes.map(s=>s.narration)),
@@ -1197,7 +1200,7 @@ export default function SearchHudHudCardStack({
  const lastIdleWheelAt=useRef(0);
  // While HudHud explains a response, NEVER return to the idle carousel.
  // The car shown during a rocket story was a stale unrelated idle photo.
- const displayedPreview=(!directionMode&&fastPhoto.photo)||quickPersonPhoto||pendingPhoto;
+ const displayedPreview=localIdentity?null:(!directionMode&&fastPhoto.photo)||quickPersonPhoto||pendingPhoto;
  const requestedDirectedUrl=hasReply?safeGalleryUrl(activeDirectedPhoto?.src):null;
  const directedSourceImage=requestedDirectedUrl?sourceImages.find(item=>
   safeGalleryUrl(item.thumbnailUrl)===requestedDirectedUrl||
@@ -1223,7 +1226,7 @@ export default function SearchHudHudCardStack({
   gamePhase==="off"&&!preparing&&!resetFading&&postStoryAdAt===null&&
   !cinema.open&&!hudHudConversationNeedsNoWebPhotos(question)&&hudHudMayPresentPublicMotion(question));
  const waitingForIdle=dual&&!hasReply&&!displayedPreview&&!rapidPhotoSubject&&(!ambientImage||!showingIdle);
- const imageUrl=!prophetVisual&&!directionMode&&!fastPhoto.photo&&rapidPhotoSubject&&fastPhoto.holdUrl?
+ const imageUrl=localIdentity?null:!prophetVisual&&!directionMode&&!fastPhoto.photo&&rapidPhotoSubject&&fastPhoto.holdUrl?
   fastPhoto.holdUrl:waitingForIdle?null:prayerStep?SALAH_ILLUSTRATIONS[prayerStep.pose].src:basePhotoUrl;
  // Commit a new lease even if an earlier answer used exactly the same URL.
  // An obsolete decode/timeout cannot settle or fail a successor attempt.
@@ -2055,7 +2058,7 @@ export default function SearchHudHudCardStack({
  );
 
  const techOrbVisible=editorial&&!directionMode&&!requestedVerseKey&&!prophetVisual&&!quranAnalytics&&
-  gamePhase==="off"&&(!privateConversation||!!heldColorCue||conversationOrb)&&!quickPersonActive&&postStoryAdAt===null;
+  gamePhase==="off"&&(!privateConversation||localIdentity||!!heldColorCue||conversationOrb)&&!quickPersonActive&&postStoryAdAt===null;
  const showOrb=dual&&!entryPreview&&!shopping&&(techOrbVisible||cinema.open);
  const [retainOrb,setRetainOrb]=useState(showOrb);
  useLayoutEffect(()=>{
@@ -2069,7 +2072,7 @@ export default function SearchHudHudCardStack({
   preparing:Boolean(preparing),hasCandidate:Boolean(imageUrl),hasRetained:Boolean(previousPresentedUrl),failedCount:failedUrls?.length??0});
  // A loading image is not a numbered explanation slide. Wait for the actual
  // painted photo; an exhausted lookup has a compact, honest recovery card.
- const showTextSlide=Boolean(!explicitPhotoTurn&&dual&&techOrbVisible&&presentationVisible&&scene&&!privateConversation&&!imageUrl&&!pillarCard&&!selectedGallery.length&&!displayedPreview&&!sourcePlayer&&!heldColorCue&&!resetFading&&!hudHudConversationNeedsNoWebPhotos(question));
+ const showTextSlide=Boolean(!localIdentity&&!explicitPhotoTurn&&dual&&techOrbVisible&&presentationVisible&&scene&&!privateConversation&&!imageUrl&&!pillarCard&&!selectedGallery.length&&!displayedPreview&&!sourcePlayer&&!heldColorCue&&!resetFading&&!hudHudConversationNeedsNoWebPhotos(question));
  const techOrbOnly=techOrbVisible&&!heldColorCue&&(!hasReply||
   (!imageUrl&&!pillarCard&&!selectedGallery.length))&&!displayedPreview&&!(ambientImage&&showingIdle)&&!showTextSlide&&!photoUnavailable;
  const tiers=(<nav className="shcTierChooser"
@@ -2125,7 +2128,7 @@ export default function SearchHudHudCardStack({
  });
  const suspended=cinema.open||nasa.open||orb.mode==="listening"&&techOrbVisible;
  const earlyVoice=Boolean(listening&&liveTranscript.trim());
- const actAllowed=!salahRequest&&!salahGuide&&dual&&!entryPreview&&techOrbVisible&&!cinema.open&&!nasa.open&&!heldColorCue&&!welcomeActive&&
+ const actAllowed=!localIdentity&&!salahRequest&&!salahGuide&&dual&&!entryPreview&&techOrbVisible&&!cinema.open&&!nasa.open&&!heldColorCue&&!welcomeActive&&
   !pinned&&!privateConversation&&!showingOffer&&!showingMembership&&!freeLimitReached&&!resetFading&&
   !errorMessage&&!visualConfirmation.trim()&&!liveColorCue&&!sourcePlayer&&!line?.profileAvatar;
  // Only an explicit visual cue can send a bounded catalog label ahead of a
@@ -2192,11 +2195,11 @@ export default function SearchHudHudCardStack({
   return watchHomePhoto(root,JSON.parse(visibleSources),(scene,valid)=>setHudHudVisibleScene(owner,scene,line,valid));
  },[dragStorageKey,frameKey,line,visibleSources,galleryPage,heldColorCue,suspended,resetFading,gamePhase,
     showingMembership,directionMode,privateConversation,requestedVerseKey,prophetVisual,quranAnalytics]);
- // The explicit single-photo hero owns this first mounted fallback slice.
- // Leave layered stories, local identity, private and specialized media to their
- // own coordinated stage; do not infer an empty card from imageUrl alone.
- const emptyHeroEligible=Boolean(dual&&showOrb&&hasReply&&!preparing&&!privateConversation&&!salahRequest&&!salahGuide&&!entryPreview&&
-  (line?.homeVisual==="photo"||line?.homeVisual==="unavailable")&&
+ // The same existing mounted hero owns explicit photos and the official
+ // first-party identity. A private greeting or ordinary chat is NOT eligible.
+ // Pending and layered scenes still require their own verified stage leases.
+ const emptyHeroEligible=Boolean(dual&&showOrb&&hasReply&&!preparing&&(!privateConversation||localIdentity)&&!salahRequest&&!salahGuide&&!entryPreview&&
+  (localIdentity||line?.homeVisual==="photo"||line?.homeVisual==="unavailable")&&
   !layeredMedia&&!suspended&&!shopping&&!showPrices&&!showingMembership&&!showingOffer&&
   !freeLimitReached&&!resetFading&&!pair&&!selectedGallery.length&&!displayedPreview&&
   !sourcePlayer&&!pillarCard&&!heldColorCue&&!line?.profileAvatar&&!quickPersonActive&&
@@ -2334,8 +2337,8 @@ export default function SearchHudHudCardStack({
       night&&resetFading?<img className="shcHomeReturnOriginal" src={galleryPhoto.imageUrl}
        alt="" aria-hidden="true" referrerPolicy="no-referrer"/>:
       hasReply||preparing||question.trim()||privateConversation?<div className="shcPhotoFallback shcSourceUnavailable" role="group"
-       aria-label={pillarCard?"HudHud educational title card":showTextSlide?"Current presentation slide; verified photograph unavailable":"HudHud animated orb until a verified image is available"}>
-        {pillarCard?<HudHudPillarStage card={pillarCard}/>:photoUnavailable?<div className="shcMissingSlidePhoto"
+       aria-label={localIdentity?"HudHud, the 1Muslim.Live AI assistant":pillarCard?"HudHud educational title card":showTextSlide?"Current presentation slide; verified photograph unavailable":"HudHud animated orb until a verified image is available"}>
+        {localIdentity?<span style={{position:"absolute",insetInline:12,bottom:12,textAlign:"center",fontSize:14}}>HudHud · 1Muslim.Live</span>:pillarCard?<HudHudPillarStage card={pillarCard}/>:photoUnavailable?<div className="shcMissingSlidePhoto"
          style={emptyHeroMode==="center"?{position:"absolute",insetInline:12,top:"auto",bottom:12,transform:"none",display:"flex",alignItems:"center",justifyContent:"center",flexWrap:"wrap",gap:8,fontSize:14,letterSpacing:0}:undefined}>
          <strong role="status">No matching picture yet</strong>{emptyHeroMode!=="center"&&<span>Try again or ask for a different view.</span>}{onIdlePhotoQuery&&<button type="button" onClick={event=>{event.stopPropagation();onIdlePhotoQuery(question)}}>Try again ↗</button>}</div>:showTextSlide?<div className="shcMissingSlidePhoto"><small>Slide {sceneIndex+1} of {scenes.length}</small><strong>{question}</strong><span>Verified image unavailable</span></div>:null}
        </div>:

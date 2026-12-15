@@ -3,6 +3,8 @@ import {parseParallelResearch} from "../lib/hudhud-parallel-research.mjs";
 import {publishImageQuotaNotice} from "../lib/hudhud-image-quota-notice";
 import {HOME_ENTRY_WELCOME,listenForHomeEntryNarration,listenForHomeEntryAudio,publishHomeEntryProgress} from "./hudhud-entry";
 import {useHomeEntryMic} from "./HomeIntroBoundary";
+import {GUEST_MAINTENANCE} from "../lib/guest-maintenance";
+import {guestStoriesAction,storiesGuestNotice} from "./stories-launch";
 import {hudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import {useHudHudInPlaceReply} from "./useHudHudInPlaceReply";
 import {hudHudOrbMovementIntent} from "../lib/hudhud-orb-movement";
@@ -27,7 +29,7 @@ import {useHudHudGuestVoiceCaption} from "../lib/use-hudhud-guest-voice-caption"
 import "./hudhud-guest-live-voice.css";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {hudHudMeaningfulInterim,hudHudListeningCue} from "../lib/hudhud-listening-yield";
-import {hudHudQuickGreeting} from "../lib/hudhud-quick-greeting";
+import {hudHudQuickGreeting,hudHudLocalIdentityReply} from "../lib/hudhud-quick-greeting";
 import {hudHudLanguageCommand,hudHudLanguageAck,hudHudResponseLanguage,setHudHudLanguage} from "../lib/hudhud-language-preference";
 import {buildHudHudStoryboard,storySceneHoldMs,approximateStoryWordChar} from "../lib/hudhud-storyboard";
 import {getPrefetchedMemberResults,prefetchMemberResults,type MemberWebSearchResults} from "../lib/member-search-handoff";
@@ -246,9 +248,9 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
    setSpeaking(false);
   }
  };
- const languageReply=(reply:string,onOutput?:()=>void)=>{
+ const languageReply=(reply:string,onOutput?:()=>void,localIdentity=false)=>{
   stop();setError("");setThinking(false);setFreeLimitReached(false);
-  const next:HudHudLine={role:"assistant",content:reply};lastLine.current=next;setLine(next);
+  const next:HudHudLine={role:"assistant",content:reply,...(localIdentity?{homeVisual:"identity" as const}:{})};lastLine.current=next;setLine(next);
   if(voiceOn){
    const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
    const run=epoch.current;
@@ -331,10 +333,10 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
    onVoiceQuestion?.("");return true;
   },
   onQuestion:(text,kind,topic)=>{
-   if(!composer?.active&&parseParallelResearch(text)&&fusionPort.current?.(text))return;
+   if(!composer?.active&&!guestStoriesAction(text,lastLine.current?.content||"")&&parseParallelResearch(text)&&fusionPort.current?.(text))return;
    if(hudHudProfileSlideIntent(text)){composer?.onProfileRequest();return}
    if(composer?.active){composer.onVoiceResult(text);return}
-   if(answerCurrent(text))return;
+   if(!guestStoriesAction(text,lastLine.current?.content||"")&&answerCurrent(text))return;
    if(!conversation.acceptVoice(text))return;
    if(conversation.classify(text).reset){resetGuestPresentation();return}
    if(nasaCommand(text)&&fusionPort.current?.(text))return;
@@ -420,13 +422,17 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
  };
  useLayoutEffect(()=>{
   const spokenQuestion=activeQuestion.trim();
-  if(parseParallelResearch(spokenQuestion)&&fusionPort.current?.(spokenQuestion)){setThinking(false);return}
   const captured=sceneAtSubmit.current;
   sceneAtSubmit.current=null;
   if(!activeVoice||!continuousVoiceEnabled()){
    if(spokenQuestion)dictation.stopListening();
    if(!activeVoice)dictation.timing.clear();
   }
+  if(guestStoriesAction(spokenQuestion,lastLine.current?.content||"")){
+   activeAsk.current?.abort();pendingAssistantOffer.current=null;setStoryboard(null);setWebData(null);setVisualConfirmation("");setVisualConfirmationChar(-1);
+   const reply=storiesGuestNotice(GUEST_MAINTENANCE);conversation.complete(conversation.begin(spokenQuestion,true),reply);languageReply(reply);return;
+  }
+  if(parseParallelResearch(spokenQuestion)&&fusionPort.current?.(spokenQuestion)){setThinking(false);return}
   if(hudHudOrbMovementIntent(spokenQuestion)&&answerCurrent(spokenQuestion))return;
   if(isHudHudUsageIntent(spokenQuestion)&&fusionPort.current?.(spokenQuestion))return;
   if(intent.reset){resetGuestPresentation();return}
@@ -482,7 +488,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   const greeting=hudHudQuickGreeting(q);
   if(greeting){
    conversation.complete(conversation.begin(q,true),greeting);
-   setStoryboard(null);setWebData(null);dictation.timing.textReady();languageReply(greeting,dictation.timing.output("answer"));return
+   setStoryboard(null);setWebData(null);dictation.timing.textReady();languageReply(greeting,dictation.timing.output("answer"),hudHudLocalIdentityReply(greeting));return
   }
   // This is an on-screen reference, not a research request. Answer the
   // already displayed source title immediately, while keeping its photo.
@@ -651,7 +657,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
      void voice.play(summary,()=>{if(epoch.current===run)setSpeaking(true)}).then(finish,finish);
     }}
     onMessengerSend={text=>{
-     if(answerCurrent(text)||fusionPort.current?.(text))return;
+     if(!guestStoriesAction(text,lastLine.current?.content||"")&&(answerCurrent(text)||fusionPort.current?.(text)))return;
      setVoiceRequest({text,id:++voiceSequence.current,origin:requestId,kind:"search"});
     }}
     fusionPort={fusionPort} onIdlePhotoQuery={topic=>setVoiceRequest({text:topic,id:++voiceSequence.current,origin:requestId,kind:"search"})}

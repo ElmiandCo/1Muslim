@@ -2,7 +2,6 @@ import {NextRequest,NextResponse} from "next/server";
 import sharp from "sharp";
 import {randomUUID} from "node:crypto";
 import {createClient} from "../../../../utils/supabase/server";
-import {getHudHudAccountAuthority} from "../../../../lib/server/hudhud-director-auth";
 import {GUEST_MAINTENANCE} from "../../../lib/guest-maintenance";
 import {parsePortraitSave,isPortraitCharacterId,isPortraitVersion} from "../../../lib/stories-portrait-contract.mjs";
 
@@ -19,7 +18,6 @@ async function context(req:NextRequest,image=false){
  const {data:{user},error}=await db.auth.getUser();
  if(error||!user||user.is_anonymous)return {failure:json({error:"Sign in to use private character portraits."},401)} as const;
  if(!image&&req.headers.get("x-stories-member")!==user.id)return {failure:json({error:"Account changed. Reopen Stories."},403)} as const;
- if(process.env.NEXT_PUBLIC_HUDHUD_CREATOR_STUDIO!=="true"&&!(await getHudHudAccountAuthority(user.id)).isOwner)return {failure:json({error:"Stories is in owner preview."},403)} as const;
  return {db,userId:user.id} as const;
 }
 export async function GET(req:NextRequest){

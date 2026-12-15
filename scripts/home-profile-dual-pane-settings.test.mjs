@@ -41,7 +41,7 @@ test("Your World replaces the promotional strip without removing existing settin
  const slide=read("app/search/HudHudProfileSlide.tsx"),world=read("app/search/HudHudProfileWorld.tsx"),css=read("app/search/hudhud-profile-slide.css");
  assert.match(slide,/HudHudProfileWorld key=\{memberId\}/);
  assert.doesNotMatch(slide,/hhProfileAsk/);
- assert.ok(world.indexOf('aria-label="Recent posts"')<world.indexOf('className="hhWorldDisclosure"'));
+ assert.ok(world.indexOf('aria-label="Your Pulse"')<world.indexOf('className="hhWorldDisclosure"'));
  assert.match(slide,/className="hhProfileSettingsDisclosure"/);
  assert.match(slide,/openSettings\("profile"\)/);
  assert.match(slide,/profileSettingsTiles\.map/);
@@ -69,7 +69,7 @@ test("My Posts previews only authenticated owner's real posts and authorized thu
  assert.doesNotMatch(world,/3 unread|2 new alerts|128 likes|continue watching at/);
 });
 
-test("Editorial recent posts use square thumbnails and typed destinations",()=>{
+test("Compact Your Pulse uses square thumbnails and typed destinations",()=>{
  const world=read("app/search/HudHudProfileWorld.tsx"),css=read("app/search/hudhud-profile-slide.css"),home=read("app/search/SearchMemberHome.tsx");
  assert.match(world,/post\.post_type==="pulse"/);
  assert.match(world,/isPulse\?"\/pulse\?post=":"\/posts\//);
@@ -79,4 +79,21 @@ test("Editorial recent posts use square thumbnails and typed destinations",()=>{
  assert.match(css,/\.hhMyPost\{[^}]*grid-template-columns:clamp\(100px,28%,164px\)/);
  assert.match(css,/\.hhMyPostArt\{[^}]*aspect-ratio:1/);
  assert.match(home,/composerOpen&&createdImage&&<div className="smhCompanionComposer">/);
+});
+
+test("Your Pulse rotates real posts and clearly labeled discovery cards, with accessible expansion and privacy guards",()=>{
+ const world=read("app/search/HudHudProfileWorld.tsx");
+ assert.match(world,/from\("profile_follows"\)\.select\("following_id"\)\.eq\("follower_id",memberId\)/);
+ assert.match(world,/\.in\("user_id",ids\)/);
+ assert.match(world,/community:true/);
+ assert.match(world,/post\.community\?undefined:urls\.get/);
+ assert.match(world,/Math\.min\(3,count\)/);
+ assert.match(world,/prefers-reduced-motion: reduce/);
+ assert.match(world,/paused\|\|interacting\|\|pulseOpen/);
+ assert.match(world,/aria-expanded=\{open\}/);
+ assert.match(world,/hhPulseCompact\{grid-template-columns:46px/);
+ assert.match(world,/post_likes/);
+ assert.match(world,/ummah_post_comments/);
+ assert.doesNotMatch(world,/localStorage\.getItem/);
+ for(const route of ["/messages","/deepwatch","/stories","/search?q="])assert.ok(world.includes(route));
 });

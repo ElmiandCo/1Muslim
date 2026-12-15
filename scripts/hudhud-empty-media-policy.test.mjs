@@ -670,7 +670,7 @@ test("member parallel public research does not take ownership from private Stori
  const member=readFileSync(new URL("../app/search/SearchMemberHome.tsx",import.meta.url),"utf8");
  const route=member.slice(member.indexOf(" const runQuestion="));
  const privateCharacter=route.indexOf("if(storiesCommand&&storiesCommand.kind");
- const privateStudio=route.indexOf("if(storiesLaunch&&openStories(storiesLaunch))return;");
+ const privateStudio=route.indexOf("if(storiesLaunch){");
  const parallel=route.indexOf("if(parseParallelResearch(text)&&fusionPort.current?.(text))");
  const profile=route.indexOf("if(hudHudProfileSlideIntent(text))");
  assert.ok(privateCharacter>=0&&privateCharacter<privateStudio&&privateStudio<parallel&&parallel<profile);
@@ -702,4 +702,46 @@ test("actual mounted hero attachment invalidates same-URL readiness before its o
  const prior=attachments.at(-1);replacement.dataset.ready="true";
  commit(null);commit(replacement);
  assert.notEqual(attachments.at(-1),prior);assert.equal(replacement.dataset.ready,"false");
+});
+
+test("local identity dispatchers explicitly select the one official orb, not private chat imagery",()=>{
+ const stack=readFileSync(new URL("../app/search/SearchHudHudCardStack.tsx",import.meta.url),"utf8");
+ const guest=readFileSync(new URL("../app/search/SearchGuestHudHudHome.tsx",import.meta.url),"utf8");
+ const member=readFileSync(new URL("../app/search/SearchMemberHome.tsx",import.meta.url),"utf8");
+ const quick=readFileSync(new URL("../app/lib/hudhud-quick-greeting.ts",import.meta.url),"utf8");
+ const greeting=new Function(quick.replace("export function hudHudLocalIdentityReply(reply:string):boolean","function hudHudLocalIdentityReply(reply)").replace("export function hudHudQuickGreeting(input:string","function hudHudQuickGreeting(input").replace("):string|null{","){")+"\nreturn {hudHudQuickGreeting,hudHudLocalIdentityReply};")();
+ for(const words of ["Who are you?","I wanna know about you","What can you do?","Tell me what you look like","HudHud, what is your purpose?"]){
+  for(const maintenance of [false,true])assert.equal(greeting.hudHudLocalIdentityReply(greeting.hudHudQuickGreeting(words,maintenance)),true,words);
+ }
+ for(const words of ["Hello","Are you listening?","Thank you","Show me cats","Who are you and show me dogs","What can you do about my account"]){
+  const reply=greeting.hudHudQuickGreeting(words,false);
+  assert.equal(reply!==null&&greeting.hudHudLocalIdentityReply(reply),false,words);
+ }
+ assert.match(guest,/languageReply\(greeting,dictation\.timing\.output\("answer"\),hudHudLocalIdentityReply\(greeting\)\)/);
+ assert.match(guest,/localIdentity\?\{homeVisual:"identity" as const\}:\{\}/);
+ assert.match(member,/hudHudLocalIdentityReply\(greeting\)\?\{homeVisual:"identity" as const\}:\{\}/);
+ assert.match(stack,/const localIdentity=Boolean\(hasReply&&!preparing&&line\?\.homeVisual==="identity"\)/);
+ assert.match(stack,/const singleHero=[^\n]+\|\|localIdentity;/);
+ assert.match(stack,/const noWebPhotos=[^\n]+\|\|localIdentity;/);
+ assert.match(stack,/if\(line\?\.homeVisual==="unavailable"\|\|salahGuide\|\|salahRequest\|\|localIdentity\)return \[\]/);
+ assert.match(stack,/const displayedPreview=localIdentity\?null:/);
+ assert.match(stack,/const imageUrl=localIdentity\?null:/);
+ assert.match(stack,/const actAllowed=!localIdentity&&/);
+ assert.match(stack,/\(!privateConversation\|\|localIdentity\|\|!!heldColorCue\|\|conversationOrb\)/);
+ assert.match(stack,/HudHud · 1Muslim\.Live/);
+ assert.equal((stack.match(/<HudHudNanoOrb\b/g)||[]).length,1);
+ const guard=stack.slice(stack.indexOf("const emptyHeroEligible="),stack.indexOf("const emptyHeroDecoded="));
+ const fields={dual:true,showOrb:true,hasReply:true,preparing:false,privateConversation:true,localIdentity:true,salahRequest:false,salahGuide:false,entryPreview:false,line:{homeVisual:"identity"},layeredMedia:false,suspended:false,shopping:false,showPrices:false,showingMembership:false,showingOffer:false,freeLimitReached:false,resetFading:false,pair:null,selectedGallery:[],displayedPreview:null,sourcePlayer:null,pillarCard:null,heldColorCue:null,quickPersonActive:false,directionMode:null,requestedVerseKey:null,quranAnalytics:false,prophetVisual:null,cinema:{open:false},nasa:{open:false},ambientImage:false,rapidPhotoSubject:"",inlineComposer:{active:false}};
+ const evaluate=overrides=>{const p={...fields,...overrides};return new Function(...Object.keys(p),guard+"\nreturn emptyHeroEligible;")(...Object.values(p))};
+ assert.equal(evaluate({}),true);
+ assert.equal(evaluate({privateConversation:false}),true);
+ assert.equal(evaluate({localIdentity:false,line:{homeVisual:"answer"}}),false);
+ assert.equal(evaluate({localIdentity:false,line:{homeVisual:"photo"}}),false);
+ assert.equal(evaluate({localIdentity:false,line:{homeVisual:"photo"},privateConversation:false}),true);
+ for(const flag of ["preparing","salahRequest","salahGuide","entryPreview","layeredMedia","suspended","shopping","showPrices","showingMembership","showingOffer","freeLimitReached","resetFading","quickPersonActive","quranAnalytics","ambientImage"])assert.equal(evaluate({[flag]:true}),false,flag);
+ for(const p of [{cinema:{open:true}},{nasa:{open:true}},{inlineComposer:{active:true}},{line:{homeVisual:"identity",profileAvatar:{}}},{pair:{}},{selectedGallery:[{}]},{displayedPreview:{}},{sourcePlayer:{}},{pillarCard:{}},{heldColorCue:{}},{requestedVerseKey:"2:1"},{directionMode:"qibla"},{prophetVisual:{}},{rapidPhotoSubject:"cats"}])assert.equal(evaluate(p),false,JSON.stringify(p));
+ assert.equal(singleHeroEmptyMode({eligible:evaluate({}),verifiedDecoded:false,existingVisual:false}),"center");
+ assert.match(guest,/!composer\?\.active&&!guestStoriesAction\(text,lastLine\.current\?\.content\|\|""\)&&parseParallelResearch\(text\)/);
+ assert.ok(guest.indexOf("if(guestStoriesAction(spokenQuestion")<guest.indexOf("if(parseParallelResearch(spokenQuestion)"));
+ assert.ok(member.indexOf("if(storiesLaunch){")<member.indexOf("if(parseParallelResearch(text)&&fusionPort.current?.(text))"));
 });

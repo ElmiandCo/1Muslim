@@ -1,3 +1,9 @@
+/** Recognize only the canonical FIRST-PARTY reply returned by the local
+ * greeting dispatcher. Callers must not use this on network/model replies. */
+export function hudHudLocalIdentityReply(reply:string):boolean {
+ return reply.startsWith("I’m HudHud, the AI assistant on 1Muslim.Live.");
+}
+
 /** Resolve unmistakable greetings and first-party identity questions locally. Other
  * questions keep the normal contextual HudHud route and safety checks. */
 // The existing mounted Home short-circuits before the answer API. Its
