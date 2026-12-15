@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useLayoutEffect,useRef,useState,type PointerEvent,type CSSProperties} from "react";
-import {ENTRY_TOPICS,ENTRY_ORBIT_STEP,entryTopicStep,entryOrbitPoint,entryOrbitDelta,entrySpinStep,entryGateSettleAngle,type EntryTopic} from "../lib/hudhud-entry-launch";
+import {ENTRY_ORBIT_TOPICS as ENTRY_TOPICS,ENTRY_ORBIT_STEP,entryTopicStep,entryOrbitPoint,entryOrbitDelta,entrySpinStep,entryGateSettleAngle,type EntryTopic} from "../lib/hudhud-entry-launch";
 
 /** Consistent, recognizable vector icons. No external font or emoji glyph dependency. */
 export function EntryDestinationIcon({id}:{id:EntryTopic}){
@@ -195,6 +195,7 @@ export default function HomeEntryOrbitMenu({selected,onSelect,onSpinStart,onSpin
    <div ref={rotor} className="hhEntryGateRotor" style={{"--orbit-rest-angle":(-active*ENTRY_ORBIT_STEP)+"deg"} as CSSProperties}>
     <span className="hhEntryCarbonRim"/><span className="hhEntryGateTrack"/><span className="hhEntryGateSegments"/>
    </div>
+   {[{angle:12,seconds:29,radius:0},{angle:91,seconds:47,radius:2},{angle:204,seconds:63,radius:5},{angle:287,seconds:37,radius:1}].map(s=><span key={s.angle} className="hhEntrySatellite" style={{"--sat-angle":s.angle+"deg","--sat-duration":s.seconds+"s","--sat-inset":s.radius+"%"} as CSSProperties}><i/></span>)}
    <span ref={latch} className="hhEntryGateLatch" data-kaaba={selected==="kaaba"}/>
   </div>
   <svg className="hhEntryOrbitGesture" viewBox="0 0 400 400" aria-hidden="true">
@@ -211,7 +212,7 @@ export default function HomeEntryOrbitMenu({selected,onSelect,onSpinStart,onSpin
     const pos=hidden?{x:50,y:50}:point;
     const vector={x:(point.x-50)*.13,y:(point.y-50)*.13};
     return <button ref={node=>{buttons.current[index]=node}} type="button" key={item.id} data-topic={item.id} data-selected={selected===item.id} data-captured={item.id==="kaaba"&&captured}
-     aria-pressed={selected===item.id} aria-label={item.id==="commercial"?"Select One Muslim commercial":"Select "+item.label} title={item.id==="commercial"?"One Muslim commercial":item.label}
+     aria-pressed={selected===item.id} aria-label={"Select "+item.label} title={item.label}
      data-collapsed={hidden} disabled={hidden} tabIndex={hidden?-1:0} aria-hidden={hidden||undefined}
      style={{"--orbit-x":pos.x+"%","--orbit-y":pos.y+"%","--orbit-rest-x":(pos.x-50)+"cqw","--orbit-rest-y":(pos.y-50)+"cqw","--float-x":vector.x+"px","--float-y":vector.y+"px","--float-time":(3.4+(index%5)*.67)+"s","--float-delay":(-index*.43)+"s"} as CSSProperties}
      onClick={()=>pick(index)}
