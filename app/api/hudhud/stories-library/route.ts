@@ -1,6 +1,5 @@
 import {NextRequest,NextResponse} from "next/server";
 import {createClient} from "../../../../utils/supabase/server";
-import {getHudHudAccountAuthority} from "../../../../lib/server/hudhud-director-auth";
 import {parseLibrary,matchesLibraryOwner} from "../../../lib/stories-library-contract";
 import {GUEST_MAINTENANCE} from "../../../lib/guest-maintenance";
 
@@ -18,10 +17,6 @@ async function context(req:NextRequest){
  if(error||!user||user.is_anonymous)return {failure:reply({error:"Sign in to access your character library."},401)} as const;
  // Header is only an account-switch guard, never the source of authorization.
  if(!matchesLibraryOwner(user.id,req.headers.get("x-stories-member")))return {failure:reply({error:"Your signed-in account changed. Reopen Stories."},403)} as const;
- if(process.env.NEXT_PUBLIC_HUDHUD_CREATOR_STUDIO!=="true"){
-  const authority=await getHudHudAccountAuthority(user.id);
-  if(!authority.isOwner)return {failure:reply({error:"Stories is currently in owner preview."},403)} as const;
- }
  return {db,userId:user.id} as const;
 }
 export async function GET(req:NextRequest){
