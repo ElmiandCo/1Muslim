@@ -884,6 +884,17 @@ export default function SearchHudHudCardStack({
  const homePhotoAttempt=useRef<HomePhotoAttempt<typeof line>|null>(null);
  const homePhotoElement=useRef<HTMLImageElement|null>(null);
  const homePhotoDecode=useRef<{attempt:HomePhotoAttempt<typeof line>;img:HTMLImageElement}|null>(null);
+ // The exact DOM attachment owns its own decode lease, even when a pane
+ // swap or conditional renderer mounts an image with the identical URL.
+ const [mountedHomePhoto,setMountedHomePhoto]=useState<{node:HTMLImageElement}|null>(null);
+ const commitHomePhotoElement=useCallback((node:HTMLImageElement|null)=>{
+  if(homePhotoElement.current===node)return;
+  homePhotoElement.current=node;
+  homePhotoAttempt.current=null;
+  homePhotoDecode.current=null;
+  if(node?.dataset.ready==="true")node.dataset.ready="false";
+  setMountedHomePhoto(node?{node}:null);
+ },[]);
  const isCurrentHomePhoto=(attempt:HomePhotoAttempt<typeof line>|null,src:string)=>
   homePhotoAttemptMatches(homePhotoAttempt.current,attempt,line,frameKey,src);
  const homePhotoReady=(src:string,attempt:HomePhotoAttempt<typeof line>|null)=>{
@@ -1216,10 +1227,10 @@ export default function SearchHudHudCardStack({
   fastPhoto.holdUrl:waitingForIdle?null:prayerStep?SALAH_ILLUSTRATIONS[prayerStep.pose].src:basePhotoUrl;
  // Commit a new lease even if an earlier answer used exactly the same URL.
  // An obsolete decode/timeout cannot settle or fail a successor attempt.
- const renderPhotoAttempt=useMemo(()=>imageUrl?{line,frameKey,src:imageUrl}:null,[line,frameKey,imageUrl]);
+ const renderPhotoAttempt=useMemo(()=>imageUrl&&mountedHomePhoto?{line,frameKey,src:imageUrl,node:mountedHomePhoto.node}:null,[line,frameKey,imageUrl,mountedHomePhoto]);
  useLayoutEffect(()=>{
   const attempt=renderPhotoAttempt;
-  homePhotoAttempt.current=attempt;
+  homePhotoAttempt.current=attempt?.node===homePhotoElement.current?attempt:null;
   return ()=>{if(homePhotoAttempt.current===attempt)homePhotoAttempt.current=null};
  },[renderPhotoAttempt]);
  const failHomePhoto=(url:string,attempt:HomePhotoAttempt<typeof line>|null)=>{
@@ -1246,7 +1257,7 @@ export default function SearchHudHudCardStack({
   const img=homePhotoElement.current;
   if(imageUrl&&img?.complete&&img.naturalWidth>0&&img.naturalHeight>0)
    void settleMountedHomePhoto(img,imageUrl,homePhotoAttempt.current);
- },[line,frameKey,imageUrl]);
+ },[line,frameKey,imageUrl,mountedHomePhoto]);
  const downloading=Boolean(imageUrl&&hasReply&&line?.homeVisual==="photo"&&
   !(settledHomePhoto?.line===line&&settledHomePhoto.frameKey===frameKey&&settledHomePhoto.src===imageUrl&&settledHomePhoto===renderPhotoAttempt));
  useLayoutEffect(()=>{
@@ -2202,8 +2213,12 @@ export default function SearchHudHudCardStack({
  // Opaque identity shared by this exact answer/scene's empty and decoded states.
  const emptyHeroScope=useMemo(()=>({}),[line,frameKey]);
  useLayoutEffect(()=>{
-  return publishEmptyMediaStageSignal(panes.root.current,drag.stageRef.current,emptyHeroMode,emptyHeroScope);
- },[emptyHeroScope,emptyHeroMode,panes.root,drag.stageRef]);
+  const image=renderPhotoAttempt?.node;
+  const evidence=emptyHeroMode==="current"&&image&&image===homePhotoElement.current&&homePhotoAttempt.current===renderPhotoAttempt?
+   {image,src:image.currentSrc||image.src}:undefined;
+  // Never fall back to an arbitrary same-URL DOM node on replacement.
+  return publishEmptyMediaStageSignal(panes.root.current,drag.stageRef.current,emptyHeroMode==="current"&&!evidence?"center":emptyHeroMode,emptyHeroScope,evidence);
+ },[emptyHeroScope,emptyHeroMode,renderPhotoAttempt,panes.root,drag.stageRef]);
  return <div data-nasa={nasa.open?"true":undefined} data-nasa-expanded={nasa.expanded?"true":undefined} data-entry-kaaba={entryPreview?"true":undefined} data-pinned={pair?"true":undefined} data-idle-deck={idleDeck?"true":undefined} data-cinema={cinema.open?(cinema.closing?"closing":"open"):undefined} data-orb-mode={techOrbVisible&&!entryPreview&&!shopping&&!cinema.open&&!nasa.open?orb.mode:"free"} ref={panes.root} className={dual?"hhPanes":"hhPassThrough"}
    data-flight-session={readerSession} data-mic-live={listening?"true":"false"}
    data-ambient-phase={ambientPhase}
@@ -2307,7 +2322,7 @@ export default function SearchHudHudCardStack({
       !requestedVerseKey&&imageUrl?<>{hasReply&&previousPresentedUrl&&<img className="shcPresentPrevious"
         src={previousPresentedUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
        {previousGalleryUrl&&!hasReply&&!question.trim()&&!preparing&&<img className="shcCyclePrevious" src={previousGalleryUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
-       <img ref={homePhotoElement} key={frameKey+"|"+imageUrl} className={hasReply?"shcPresentCurrent":previousGalleryUrl?"shcCycleCurrent":""} data-home-photo=""
+       <img ref={commitHomePhotoElement} key={frameKey+"|"+imageUrl} className={hasReply?"shcPresentCurrent":previousGalleryUrl?"shcCycleCurrent":""} data-home-photo=""
         data-ready={hasReply?(settledHomePhoto?.line===line&&settledHomePhoto.frameKey===frameKey&&settledHomePhoto.src===imageUrl&&settledHomePhoto===renderPhotoAttempt?"true":"false"):undefined}
         data-transition={hasReply?hudHudCinematicTransitionFor(imageUrl,sceneIndex):undefined}
         src={imageUrl} alt={portrait?.title||displayedPreview?.title||(hasReply?(manualPhoto?.title||activeDirectedPhoto?.title||currentPhoto?.title||""):galleryPhoto.title)}

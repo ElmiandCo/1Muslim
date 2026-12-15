@@ -86,7 +86,7 @@ test("original idle image and white Command Center fade before reset without cle
  assert.match(stack,/resetFading&&<img className="shcHomeReturnOriginal" src=\{galleryPhoto\.imageUrl\}/);
  // The same mounted current-image node is now also used for cached-image
  // decode recovery; keep the scene+URL key and fail-closed readiness contract.
- assert.match(stack,/<img ref=\{homePhotoElement\} key=\{frameKey\+"\|"\+imageUrl\} className=\{hasReply\?"shcPresentCurrent":previousGalleryUrl\?"shcCycleCurrent":""\} data-home-photo=""/);
+ assert.match(stack,/<img ref=\{commitHomePhotoElement\} key=\{frameKey\+"\|"\+imageUrl\} className=\{hasReply\?"shcPresentCurrent":previousGalleryUrl\?"shcCycleCurrent":""\} data-home-photo=""/);
  assert.match(stack,/data-ready=\{hasReply\?\(settledHomePhoto\?\.line===line&&settledHomePhoto\.frameKey===frameKey&&settledHomePhoto\.src===imageUrl&&settledHomePhoto===renderPhotoAttempt\?"true":"false"\):undefined\}/);
  assert.match(stack,/onLoad=\{event=>\{void settleMountedHomePhoto\(event\.currentTarget,imageUrl,homePhotoAttempt\.current\)\}\}/);
  assert.doesNotMatch(stack,/shcHomeReturnPhotos|shcHomeReturnPrevious/);

@@ -103,7 +103,7 @@ test("actual shared stage uses exact decoded evidence and mounted stage refs",()
  const source=readFileSync(new URL("../app/search/SearchHudHudCardStack.tsx",import.meta.url),"utf8");
  assert.match(source,/settledHomePhoto\?\.line===line&&\s*settledHomePhoto\.frameKey===frameKey&&settledHomePhoto\.src===imageUrl/);
  assert.match(source,/const emptyHeroScope=useMemo\(\(\)=>\(\{\}\),\[line,frameKey\]\)/);
- assert.match(source,/publishEmptyMediaStageSignal\(panes\.root\.current,drag\.stageRef\.current,emptyHeroMode,emptyHeroScope\)/);
+ assert.match(source,/publishEmptyMediaStageSignal\(panes\.root\.current,drag\.stageRef\.current,emptyHeroMode==="current"&&!evidence\?"center":emptyHeroMode,emptyHeroScope,evidence\)/);
  assert.match(source,/existingVisual:emptyHeroDecoded\|\|Boolean\(previousPresentedUrl\)/);
  assert.match(source,/!layeredMedia&&!suspended&&!shopping/);
 });
@@ -314,8 +314,8 @@ test("same URL returning after a replacement cannot inherit prior decoded readin
 });
 test("mounted readiness is render-attempt scoped, including same-URL redecode",()=>{
  const source=readFileSync(new URL("../app/search/SearchHudHudCardStack.tsx",import.meta.url),"utf8");
- assert.match(source,/const renderPhotoAttempt=useMemo\(\(\)=>imageUrl\?\{line,frameKey,src:imageUrl\}:null,\[line,frameKey,imageUrl\]\)/);
- assert.match(source,/const attempt=renderPhotoAttempt;\s*homePhotoAttempt\.current=attempt/);
+ assert.match(source,/const renderPhotoAttempt=useMemo\(\(\)=>imageUrl&&mountedHomePhoto\?\{line,frameKey,src:imageUrl,node:mountedHomePhoto\.node\}:null,\[line,frameKey,imageUrl,mountedHomePhoto\]\)/);
+ assert.match(source,/const attempt=renderPhotoAttempt;\s*homePhotoAttempt\.current=attempt\?\.node===homePhotoElement\.current\?attempt:null/);
  assert.equal((source.match(/settledHomePhoto\.src===imageUrl&&settledHomePhoto===renderPhotoAttempt/g)||[]).length,4);
  const ready=source.slice(source.indexOf("const homePhotoReady="),source.indexOf("const manualPhoto="));
  assert.match(ready,/!attempt\|\|!line\|\|!src\|\|currentFrame\.current!==frameKey\|\|!isCurrentHomePhoto\(attempt,src\)/);
@@ -674,4 +674,32 @@ test("member parallel public research does not take ownership from private Stori
  const parallel=route.indexOf("if(parseParallelResearch(text)&&fusionPort.current?.(text))");
  const profile=route.indexOf("if(hudHudProfileSlideIntent(text))");
  assert.ok(privateCharacter>=0&&privateCharacter<privateStudio&&privateStudio<parallel&&parallel<profile);
+});
+
+test("actual mounted hero attachment invalidates same-URL readiness before its own decode",()=>{
+ const source=readFileSync(new URL("../app/search/SearchHudHudCardStack.tsx",import.meta.url),"utf8");
+ const callback=source.slice(source.indexOf(" const commitHomePhotoElement="),source.indexOf(" const isCurrentHomePhoto="));
+ const element={current:null},attempt={current:null},decode={current:null};
+ const attachments=[];const commit=new Function("useCallback","homePhotoElement","homePhotoAttempt","homePhotoDecode","setMountedHomePhoto",callback.replace("(node:HTMLImageElement|null)","(node)")+"\nreturn commitHomePhotoElement;")(fn=>fn,element,attempt,decode,value=>attachments.push(value));
+ const mount=()=>({dataset:{ready:"true"},currentSrc:"/cat.webp",isConnected:true,complete:true,naturalWidth:100,naturalHeight:100});
+ const old=mount(),replacement=mount();
+ commit(old);
+ assert.equal(old.dataset.ready,"false");
+ const first=attachments.at(-1);
+ const oldAttempt={line:{},frameKey:"scene",src:old.currentSrc,node:old};
+ attempt.current=oldAttempt;decode.current={attempt:oldAttempt,img:old};old.dataset.ready="true";
+ commit(old);assert.equal(attachments.length,1);assert.equal(attempt.current,oldAttempt);
+ commit(null);commit(replacement);
+ assert.equal(element.current,replacement);assert.equal(attempt.current,null);assert.equal(decode.current,null);
+ assert.equal(replacement.dataset.ready,"false");
+ assert.notEqual(attachments.at(-1),first);assert.equal(attachments.at(-1).node,replacement);
+ const sameUrlAttempt={...oldAttempt,node:replacement};
+ assert.equal(homePhotoAttemptMatches(sameUrlAttempt,oldAttempt,oldAttempt.line,"scene","/cat.webp"),false);
+ assert.equal(homePhotoAttemptMatches(sameUrlAttempt,sameUrlAttempt,oldAttempt.line,"scene","/cat.webp"),true);
+ assert.match(source,/image===homePhotoElement\.current&&homePhotoAttempt\.current===renderPhotoAttempt/);
+ assert.match(source,/\},\[line,frameKey,imageUrl,mountedHomePhoto\]\);\s*const downloading=/);
+ assert.match(source,/<img ref=\{commitHomePhotoElement\}/);
+ const prior=attachments.at(-1);replacement.dataset.ready="true";
+ commit(null);commit(replacement);
+ assert.notEqual(attachments.at(-1),prior);assert.equal(replacement.dataset.ready,"false");
 });
