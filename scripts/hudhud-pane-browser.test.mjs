@@ -37,18 +37,30 @@ test("Home camera in Chrome • portrait and landscape, taps, pinch, voice and r
     root.style.transition="none";root.dataset.prices="hidden";root.querySelector("nav").remove();
     check(root.offsetHeight===outer&&Math.abs(second[pos]-first[pos]-first[size]-6)<=1,"geometry");
     const tap=el=>el.dispatchEvent(new MouseEvent("click",{detail:1,bubbles:true,cancelable:true}));
-    tap(first);check(tapped==="top","single tap");tap(first);check(second[size]===40,"expand");
-    tap(second);check(!root.dataset.focusPane,"strip");
-    tap(second);tap(second);check(first[size]===40,"reverse");tap(second);tap(second);check(!root.dataset.focusPane,"restore");
-    function pinch(type,d){
-     const e=new Event(type,{bubbles:true,cancelable:true});
-     Object.defineProperty(e,"touches",{value:d?[{target:first,clientX:20,clientY:50},{target:first,clientX:20+d,clientY:50}]:[]});first.dispatchEvent(e);
+    const initialFirst=first[size],initialSecond=second[size];
+    const half=(actual,initial)=>Math.abs(actual-initial/2)<=3;
+    tap(first);check(tapped==="top","single tap");tap(first);
+    check(root.dataset.expandedPane==="top"&&half(second[size],initialSecond),"expand halves other pane");
+    tap(second);tap(second);check(!root.dataset.userSplit,"double tap restores normal");
+    tap(second);tap(second);check(root.dataset.expandedPane==="bottom"&&half(first[size],initialFirst),"reverse halves other pane");
+    let shelfMode;
+    root.addEventListener("hudhud:shelf",e=>shelfMode=e.detail);
+    camera.chatToggle();check(root.dataset.chatFull==="true"&&shelfMode==="full","explicit full chat control");
+    check(second[size]>initialSecond,"expanded chat geometry");
+    camera.chatToggle();check(!root.dataset.chatFull&&root.dataset.focusPane==="bottom"&&shelfMode==="half","exit full chat");
+    tap(first);tap(first);check(!root.dataset.focusPane,"restore both panes");
+    function pinch(type,d,el=first){
+     const e=new Event(type,{bubbles:true,cancelable:true});Object.defineProperty(e,"touches",{value:d?[{target:el,clientX:20,clientY:50},{target:el,clientX:20+d,clientY:50}]:[]});el.dispatchEvent(e);
     }
     pinch("touchstart",50);pinch("touchmove",100);pinch("touchend",0);
-    check(first.style.getPropertyValue("--hh-zoom")==="2"&&second.dataset.magnified!=="true","pinch");
+    check(root.dataset.userSplit==="custom"&&root.style.getPropertyValue("--hh-user-split")==="80%"&&first[size]>initialFirst,"pinch grows media");
+    check(Math.abs(second[pos]-first[pos]-first[size]-6)<=1,"constant gutter");
+    camera.command("Show both screens.","");
+    pinch("touchstart",50,second);pinch("touchmove",100,second);pinch("touchend",0,second);
+    check(root.style.getPropertyValue("--hh-user-split")==="20%"&&second[size]>initialSecond,"pinch grows explanation");
     camera.command("Go back to normal.","");check(first.dataset.magnified==="false","reset");
     first.querySelector(".shcPhotoFloat").innerHTML='<div class="shcQuranLanding"></div>';
-    check(camera.command("Expand the Qur’an.","")&&second[size]===40,"reader");
+    check(camera.command("Expand the Qur’an.","")&&half(second[size],initialSecond)&&first.dataset.magnified==="true","reader");
     camera.command("Show both screens.","");check(root.firstElementChild===first&&root.lastElementChild===second,"identity");
     const flight=document.createElement("div");
     flight.className="hhFlight";

@@ -68,7 +68,8 @@ test("guest and member share one portrait selector with manual pin and session g
  assert.match(stack,/portraits.active&&!pinned&&!manualPhoto&&!activeDirectedPhoto\?\.pinned/);
  assert.match(stack,/readerSession,question,scenes/);
  const hook=read("useHudHudPortraits.ts");
- assert.match(hook,/await img.decode\(\);\s*if\(request.signal.aborted/);
- assert.match(hook,/ready\?\.turn===turn\?ready.items.get\(subject\)/);
- assert.match(hook,/candidate\?\?\(held\?\.turn===turn\?held.photo:null\)/);
+ assert.match(hook,/await decodeHudHudPortrait\(photo.imageUrl,request.signal\)/);
+ assert.match(hook,/selectHudHudPortraitFrame\(cues,scenes,scene,offset,ready\?\.turn===turn\?ready.items:undefined\)/);
+ assert.match(hook,/items\?\.get\(identity\(cue\)\)/);
+ assert.doesNotMatch(hook,/held\.photo/);
 });

@@ -113,6 +113,6 @@ test("source provider orchestration protects private queries, cache and provider
  assert.match(core,/const inflight=new Map/);
  assert.match(core,/expires:Date\.now\(\)\+180_000/);
  assert.match(core,/const allowed=isPublicCommonsImageQuery\(normalized\)/);
- assert.match(route,/claimSearchQuota\(req,"images"\)/);
+ assert.match(route,/claimSearchQuota\(req,"images",capture\)/);
  assert.doesNotMatch(core,/NEXT_PUBLIC_PEXELS|NEXT_PUBLIC_UNSPLASH|NEXT_PUBLIC_GOOGLE/);
 });

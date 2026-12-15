@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useLayoutEffect,useRef,useSyncExternalStore,type RefObject} from "react";
-import {createNasaPresentation,isNasaPresentationTopic,nasaCommand,NASA_REMINDER,NASA_SOLAR_SYSTEM_URL,NASA_EXIT_MS} from "../lib/hudhud-nasa";
+import {createNasaPresentation,isNasaPresentationTopic,nasaCommand,NASA_REMINDER,NASA_SOLAR_SYSTEM_URL,NASA_EXIT_MS,registerNasaQuestionContext,NASA_NAVIGATION_GUIDE} from "../lib/hudhud-nasa";
 import type {HudHudClipTransport} from "../components/HudHudClipPlayer";
 import "./hudhud-nasa.css";
 
@@ -45,13 +45,10 @@ export function useHudHudNasa(options:Options){
    const host=latest.current.host.current;
    if(expanded&&host){
     if(!framing.current)framing.current={host,before:host.dataset.focusPane};
-    host.dataset.focusPane="top";
+    delete host.dataset.focusPane;
    }else if(framing.current){
     const saved=framing.current;framing.current=null;
-    if(saved.host.dataset.focusPane==="top"){
-     if(saved.before)saved.host.dataset.focusPane=saved.before;
-     else delete saved.host.dataset.focusPane;
-    }
+    if(!saved.host.dataset.focusPane){if(saved.before)saved.host.dataset.focusPane=saved.before;}
    }
   }
  });
@@ -61,6 +58,8 @@ export function useHudHudNasa(options:Options){
  const focus=useRef<HTMLElement|null>(null);
  const button=useRef<HTMLButtonElement>(null);
  const open=state.phase!=="off";
+ const questionOwner=useRef({});
+ useLayoutEffect(()=>{if(!options.enabled||!state.expanded||state.phase==="closing")return;return registerNasaQuestionContext(questionOwner.current)},[options.enabled,state.expanded,state.phase]);
  useLayoutEffect(()=>{
   model.reset();seen.current="";focus.current=null;
   return()=>{model.reset()};
@@ -107,7 +106,7 @@ export function useHudHudNasa(options:Options){
    if(options.welcome)options.stopWelcome?.();
    model.begin(true);
   }
-  if(action==="expand")model.expand();
+  if(action==="expand"||action==="open")model.expand();
   return true;
  }
  const layer=!options.enabled||!open?null:
@@ -139,7 +138,7 @@ export function useHudHudNasa(options:Options){
     </div>}
    </div>
    <div className="hhNasaFooter">
-    <span role="status">{NASA_REMINDER}</span>
+    <span role="status">{state.expanded?NASA_NAVIGATION_GUIDE:NASA_REMINDER}</span>
     <a href={NASA_SOLAR_SYSTEM_URL} target="_blank" rel="noopener noreferrer">NASA/JPL-Caltech ↗</a>
    </div>
   </section>;

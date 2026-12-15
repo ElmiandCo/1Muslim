@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {HOME_ENTRY_EXIT_MS,homeEntryAllowed,nextEntryIndex,offerHomeEntryNarration,listenForHomeEntryNarration,requestHomeEntryNarration,watchHomeEntryPhoto} from "../app/search/hudhud-entry.ts";
+import {HOME_ENTRY_EXIT_MS,homeEntryAllowed,nextEntryIndex,offerHomeEntryNarration,listenForHomeEntryNarration,requestHomeEntryNarration,watchHomeEntryPhoto,entryPaidOrUnknown} from "../app/search/hudhud-entry.ts";
 import {answerVisibleProduct,answerInPlace,showHudHudProduct,pausedSlideFollowup,interruptSelectedShopNarration} from "../app/lib/hudhud-in-place-answer.ts";
 const read=file=>readFileSync(new URL("../"+file,import.meta.url),"utf8");
 const product={title:"Black Premium Jersey Hijab",merchant:"Haute Hijab",price:"USD 25.00",availability:"In stock",productUrl:"https://www.hautehijab.com/products/black-hijab",imageUrl:"https://images.example.test/hijab.jpg",checkedAt:"2026-12-09T20:00:00Z"};
@@ -51,8 +51,8 @@ test("a late Home narrator catches the overlay once; discarded effect setups nev
  stopListening();stopOffering();requestHomeEntryNarration(true);assert.equal(calls.length,2);
 });
 
-test("landing entry is four seconds, respects deep links and browser Back",()=>{
- assert.equal(HOME_ENTRY_EXIT_MS,4000);
+test("landing lock opens in 1.25 seconds, respects deep links and browser Back",()=>{
+ assert.equal(HOME_ENTRY_EXIT_MS,1250);
  assert.equal(homeEntryAllowed(""),true);
  assert.equal(homeEntryAllowed("?intro=1"),true);
  for(const search of ["?intro=0","?q=hijab","?auth=signup","?next=/profile","?code=auth-code","?history=last"])
@@ -105,7 +105,7 @@ test("paused slide followups carry only the current source and narration, new su
  assert.equal(pausedSlideFollowup("Find me a car instead",true,"Cats communicate.",scene),null);
 });
 
-test("overlay preserves one mounted Home, signup exception, existing voice and actual source loading",()=>{
+test("overlay preserves one mounted Home, existing voice, source loading, primary unlock and independent account/audio controls",()=>{
  const page=read("app/search/page.tsx"),overlay=read("app/search/HomeIntroBoundary.tsx");
  assert.equal((page.match(/<HomeIntroBoundary/g)||[]).length,2);
  assert.match(page,/onSignUp=\{\(\)=>openAuth\("signup"\)\}/);
@@ -113,8 +113,18 @@ test("overlay preserves one mounted Home, signup exception, existing voice and a
  assert.match(overlay,/useState\(true\)/);assert.doesNotMatch(overlay,/useState\(claim\)/);
  assert.match(overlay,/if\(exit\.current\)return;exit\.current=true/);
  assert.match(overlay,/inert=\{open\|\|undefined\}/);
- assert.match(overlay,/chapter=94&translation=en.itani/);assert.match(overlay,/parseHomeQuranChapter\(payload,94\)/);
- assert.match(overlay,/HUDHUD_CHAPTER_ATTRIBUTION.credit/);
+ assert.match(overlay,/<HomeEntryTopicWallpaper topic=\{selectedTopic\}/);
+ assert.match(read("app/search/HomeEntryTopicWallpaper.tsx"),/href=\{displayed.photo.pageUrl\}/);
+ assert.match(overlay,/className="hhEntrySpeaker"/);assert.match(overlay,/className="hhEntryMic"/);assert.match(overlay,/setMicRequested\(true\);mic.start\(\)/);assert.match(read("app/search/SearchGuestHudHudHome.tsx"),/useHomeEntryMic\(\{active:dictation.active/);assert.match(read("app/search/SearchMemberHome.tsx"),/start:ensureMicListening,stop:disarmMic/);assert.match(overlay,/onSignOut\?<[a-z]+/);assert.match(overlay,/hhEntryWaveField/);
+ assert.match(overlay,/aria-label="Enter Home"/);
+ assert.match(overlay,/hhEntryRingOuter/);assert.match(overlay,/hhEntryIris/);
+ assert.match(overlay,/navigator.vibrate\?\.\(12\)/);
+ assert.match(overlay,/reduced\?0:HOME_ENTRY_EXIT_MS/);
+ assert.doesNotMatch(overlay,/hhEntryPay|hhEntryVerse|chapter=94/);
+ const lockCss=read("app/search/hudhud-entry.css");
+ assert.match(lockCss,/hhEntryUnlock 1\.25s/);
+ assert.match(lockCss,/hhEntrySplitLeft \.82s/);
+ assert.match(lockCss,/@media\(prefers-reduced-motion:reduce\)/);
  assert.match(overlay,/window.dispatchEvent\(new Event\(HOME_ENTRY_REVEALED\)\)/);
  const reply=read("app/search/useHudHudInPlaceReply.ts");
  assert.match(reply,/typeof data.reply==="string"\?data.reply/);
@@ -129,4 +139,12 @@ test("overlay preserves one mounted Home, signup exception, existing voice and a
  assert.match(shop,/onInteraction\?\.\(\);voice.cancel\(\)/);
  assert.match(shop,/const hear=\(gesture=false\)=>\{onInteraction\?\.\(\);voice.hear\(gesture\)\}/);
  assert.match(voice,/const cancel=useCallback\(\(\)=>\{\s*stop\(\);setState/);
+});
+
+test("only verified unpaid account status is eligible for the entrance ad",()=>{
+ assert.equal(entryPaidOrUnknown({unlocked:false,securityAccess:false}),false);
+ assert.equal(entryPaidOrUnknown({unlocked:false,securityAccess:true}),true);
+ assert.equal(entryPaidOrUnknown({unlocked:true,securityAccess:false}),true);
+ assert.equal(entryPaidOrUnknown({unlocked:false,securityAccess:false,plan:"pro",subscriptionStatus:"active"}),true);
+ for(const value of [null,{},{"error":"unavailable"},{unlocked:false}])assert.equal(entryPaidOrUnknown(value),true);
 });

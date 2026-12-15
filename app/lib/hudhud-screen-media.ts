@@ -15,6 +15,40 @@ const STOP_TITLE=/^(?:movies?|films?|film|cinema|pictures?|posters?|covers?|popu
 const cleanTitle=(value:string)=>value.trim().replace(/\s+/g," ")
  .replace(/^(?:the\s+)(?=\S)/i,"").trim();
 
+/** Recover a public title from a show-identification answer. This is a
+ * bounded title, never the surrounding conversation or a private query. */
+const SCREEN_ID=/\b(?:what(?:'s| is| was| were| are)?|which|name of|identify|remember)\b[\s\S]{0,120}\b(?:show|cartoon|series|film|movie|episode)\b/i;
+const EXTRA_PRIVATE=/\b(?:my|mine|our|ours|personal|don't show|do not show|never show)\b/i;
+const COYOTE_PAIR=/\b(?:wile\s*e\.?\s*coyote|coyote)\b[\s\S]{0,32}\broad\s*runner\b|\broad\s*runner\b[\s\S]{0,32}\b(?:wile\s*e\.?\s*coyote|coyote)\b/i;
+const COYOTE_TITLE="Wile E. Coyote and the Road Runner";
+const ANSWER_TITLE=/\b(?:called|titled|named|known as|thinking of|looking for|(?:the\s+)?(?:show|cartoon|series|film|movie)\s+(?:is|was))\s+(?:["“]([^"”\n]{2,90})["”]|\*\*([^*\n]{2,90})\*\*)/i;
+export function hudHudScreenIdentificationQuestion(question:string):boolean{
+ const q=question.trim().slice(0,320);
+ return Boolean(q&&!PRIVATE.test(q)&&!NO_MEDIA.test(q)&&!SACRED.test(q)&&!EXTRA_PRIVATE.test(q)&&SCREEN_ID.test(q));
+}
+export function hudHudResolvedScreenTitle(question:string,answer:string):HudHudScreenTitle|null{
+ const q=question.trim().slice(0,320);
+ if(!hudHudScreenIdentificationQuestion(q))return null;
+ const text=answer.slice(0,650);
+ if(text&&(PRIVATE.test(text)||SACRED.test(text)||EXTRA_PRIVATE.test(text)))return null;
+ const pair=COYOTE_PAIR.exec(text);
+ if(pair)return {title:COYOTE_TITLE,year:null,start:pair.index};
+ const hit=ANSWER_TITLE.exec(text);
+ if(hit){
+  const raw=hit[1]||hit[2],title=raw.trim().replace(/[.!?,;:]+$/,"").replace(/\s+/g," ");
+  if(title.length>=2&&title.length<=85&&title.split(" ").length<=12&&
+   /^[\p{L}\p{N}][\p{L}\p{N}\s&'’.\-:!?]*$/u.test(title)&&/[A-Z]/.test(title)&&
+   !PRIVATE.test(title)&&!SACRED.test(title)&&!EXTRA_PRIVATE.test(title)&&
+   !/^(?:a|an|the|it|this|that|your|some|a show|a movie|a cartoon)$/i.test(title)&&
+   !/\b(?:is|are|was|were|because|should|could|password|address)\b/i.test(title))
+    return {title,year:null,start:hit.index+hit[0].indexOf(raw)};
+ }
+ return !text.trim()&&COYOTE_PAIR.test(q)?{title:COYOTE_TITLE,year:null,start:-1}:null;
+}
+export function hudHudIdentifiedScreenStillQuery(title:string):string{
+ return (title.trim()+" official tv still").slice(0,115);
+}
+
 /** A franchise/title, not an arbitrary movie-related sentence. */
 export function hudHudScreenMediaSeries(question:string):string|null{
  const q=question.trim().slice(0,300);
@@ -62,6 +96,8 @@ export function hudHudScreenPosterQuery(title:string,year:string|null=null):stri
  return [title,year,"movie poster"].filter(Boolean).join(" ").replace(/\s+/g," ").slice(0,115);
 }
 export function hudHudScreenPosterTopics(question:string,answer:string):string[]{
+ const identified=hudHudResolvedScreenTitle(question,answer);
+ if(identified)return [hudHudIdentifiedScreenStillQuery(identified.title),(identified.title+" tv poster").slice(0,115)];
  const series=hudHudScreenMediaSeries(question);
  if(!series)return [];
  const headings=hudHudScreenTitles(question,answer,9);
@@ -117,7 +153,11 @@ export function hudHudScreenPortraitCaptionMatches(caption:string,person:{name:s
   /\b(?:portrait|photograph|photo|headshot|actor|actress|premiere|red\s+carpet)\b/i.test(caption);
 }
 const parsePoster=/^(.{2,90}?)\s+(?:(19[3-9]\d|20[0-3]\d)\s+)?(?:official\s+)?(?:movie|film|tv)\s+(?:posters?|covers?|key\s+art)$/i;
-export function hudHudScreenPosterSubject(query:string):{title:string;year:string|null}|null{
+const parseStill=/^(.{2,90}?)\s+official\s+tv\s+still$/i;
+type ScreenVisualSubject={title:string;year:string|null;kind?:"still"};
+export function hudHudScreenPosterSubject(query:string):ScreenVisualSubject|null{
+ const still=parseStill.exec(query.trim());
+ if(still)return {title:still[1].trim(),year:null,kind:"still"};
  const m=parsePoster.exec(query.trim());
  return m?{title:m[1].trim(),year:m[2]||null}:null;
 }
@@ -128,10 +168,18 @@ const MERCH=/\b(?:toy\s+sale|plush|figurine|mugs?|shirts?|tshirts?|t-shirts?|soc
 const VISUAL_TYPE=/\b(?:poster|one.?sheet|cover\s*art|cover|key\s*art|theatrical\s*artwork|promo\s*artwork)\b/i;
 /** Validate source-caption agreement, including exact subtitle/year. A poster
  * of another installment never illustrates the current narrated movie. */
-export function hudHudScreenPosterCaptionMatches(caption:string,subject:{title:string;year:string|null}):boolean{
- if(!caption||!subject.title||MERCH.test(caption)||!VISUAL_TYPE.test(caption))return false;
+export function hudHudScreenPosterCaptionMatches(caption:string,subject:ScreenVisualSubject):boolean{
+ const mediaEvidence=VISUAL_TYPE.test(caption)||subject.kind==="still"&&/\b(?:still|cartoon|animated|animation|episode|scene|clip|looney tunes|official)\b/i.test(caption);
+ if(!caption||!subject.title||MERCH.test(caption)||!mediaEvidence)return false;
  const title=normalize(cleanTitle(subject.title)),source=normalize(caption);
- if(!title||!(" "+source+" ").includes(" "+title+" "))return false;
+ // An actual film title can contain "Toy" or "LEGO". Veto additional
+ // merchandise evidence outside the exact title, not the title itself.
+ // normalize() leaves only ASCII alphanumerics and spaces in this pattern.
+ const residual=title?source.replace(new RegExp("\\b"+title+"\\b","g")," "):source;
+ if(/\b(?:fan[ -]?(?:art|made|edit)|lego|toys?|merchandise|cosplay|plushies|collectibles?)\b/i.test(residual))return false;
+ const coyote=COYOTE_PAIR.test(subject.title)&&/\bwile\s*e\.?\s*coyote\b/i.test(subject.title);
+ const exactCoyote=coyote&&/\bwile\s*e\.?\s*coyote\b/i.test(caption)&&/\broad\s*runner\b/i.test(caption);
+ if(!title||!exactCoyote&&!(" "+source+" ").includes(" "+title+" "))return false;
  const years=[...new Set(caption.match(/\b(?:19[3-9]\d|20[0-3]\d)\b/g)||[])];
  if(subject.year){
   // Reject known conflicts outright. A source may omit the year even when

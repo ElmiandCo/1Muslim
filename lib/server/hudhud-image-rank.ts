@@ -3,11 +3,11 @@ import type {ImageSearchResult} from "./one-muslim-image-search";
 import {hudHudPublicPersonMention,hudHudPublicPersonCaptionMatches} from "../../app/lib/hudhud-live-followup";
 import {hudHudPhotoRespectsUserSpecifications,hudHudCarBrandMatches,hudHudPublicMediaSubject,hudHudMediaTitleMatchesCaption} from "../../app/lib/hudhud-media-relevance";
 import {hudHudFootwearPhotoMatches} from "../../app/lib/hudhud-footwear-visuals";
-import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "../../app/lib/hudhud-public-scene-topics";
+import {HUDHUD_PUBLIC_PHOTO_TOPICS,hudHudCommunityPhotoSubject,hudHudCommunityCaptionMatches,hudHudCommunitySourceAllowed} from "../../app/lib/hudhud-public-scene-topics";
 import {hudHudPandasSourceMatches} from "../../app/lib/hudhud-pandas-sense";
 import {hudHudCellScienceMode,hudHudCellScienceCaptionMatches} from "../../app/lib/hudhud-cell-science-media";
 import {hudHudScreenPosterSubject,hudHudScreenPosterCaptionMatches,hudHudScreenPortraitSubject,hudHudScreenPortraitCaptionMatches} from "../../app/lib/hudhud-screen-media";
-import {hudHudMarvelScreenSubject,hudHudScreenVisualPriority,hudHudScreenMerchandisePhoto} from "../../app/lib/hudhud-official-screen-visual.mjs";
+import {hudHudMarvelScreenSubject,hudHudWarnerScreenSubject,hudHudScreenVisualPriority,hudHudScreenMerchandisePhoto} from "../../app/lib/hudhud-official-screen-visual.mjs";
 
 /** Ranking of actual provider-backed images, never generated approximations.
  * Query-caption agreement wins over stock origin, pixel count or provider order.
@@ -37,6 +37,14 @@ function matchingTerm(term:string,haystack:string):boolean{
  return (synonyms[term]||[]).some(alias=>padded.includes(" "+alias+" "));
 }
 export function rankHudHudImageResults(items:ImageSearchResult[],query:string):ImageSearchResult[]{
+ // Source-captioned group scenes only; no profiles or inference of faith.
+ if(hudHudCommunityPhotoSubject(query)){
+  const seen=new Set<string>();
+  return items.filter(item=>{
+   if(stock.test(item.source)||!hudHudCommunityCaptionMatches(item.title,query)||!hudHudCommunitySourceAllowed(item.pageUrl,item.imageUrl))return false;
+   const id=item.imageUrl.split("?")[0].toLowerCase();if(seen.has(id))return false;seen.add(id);return true;
+  }).slice(0,15);
+ }
  // A verified alias can have zero token overlap ("cougar"). Apply the
  // same whole-entity check before lexical ranking and before display.
  const compound=namedCompound(query);
@@ -77,6 +85,7 @@ export function rankHudHudImageResults(items:ImageSearchResult[],query:string):I
   return items.filter(item=>{
    const source=item.source.replace(/^www\./,"").toLowerCase();
    if(stock.test(source)||hudHudMarvelScreenSubject(query)&&hudHudScreenMerchandisePhoto(item))return false;
+   if(hudHudWarnerScreenSubject(query)&&hudHudScreenVisualPriority(item,query)<0)return false;
    const caption=item.title+" "+new URL(item.pageUrl).pathname.replace(/[\/_-]/g," ");
    if(!hudHudScreenPosterCaptionMatches(caption,poster))return false;
    const id=item.imageUrl.split("?")[0].toLowerCase();

@@ -1,6 +1,6 @@
 import {HUDHUD_PUBLIC_PHOTO_TOPICS} from "./hudhud-public-scene-topics.ts";
 import {hudHudNamedSceneTopics} from "./hudhud-scene-topics.ts";
-import {hudHudScreenTitles,hudHudScreenPosterQuery,hudHudScreenCastActors,hudHudScreenActorQuery} from "./hudhud-screen-media.ts";
+import {hudHudScreenTitles,hudHudScreenPosterQuery,hudHudScreenCastActors,hudHudScreenActorQuery,hudHudResolvedScreenTitle,hudHudIdentifiedScreenStillQuery} from "./hudhud-screen-media.ts";
 import {hudHudOpenNarrationPhotoCues,visualLock,visualEvidence} from "./hudhud-open-visual-intent.ts";
 import {hudHudExactPublicEntityCues} from "./hudhud-exact-public-entities.ts";
 
@@ -32,6 +32,11 @@ export function hudHudVisualKeywordCues(
   !Number.isFinite(limit)||limit<1)return [];
  const compound=visualLock(question);
  const source=answer.slice(0,7000),cues:HudHudKeywordCue[]=[];
+ const identified=hudHudResolvedScreenTitle(question,source);
+ if(identified&&identified.start>=0){
+  return [{start:identified.start,end:Math.min(source.length,identified.start+identified.title.length),
+   spoken:identified.title,query:hudHudIdentifiedScreenStillQuery(identified.title),kind:"topic"}];
+ }
  const bounded=Math.min(20,Math.floor(limit));
  for(const topic of HUDHUD_PUBLIC_PHOTO_TOPICS){
   const flags=topic.spoken.flags.includes("g")?topic.spoken.flags:topic.spoken.flags+"g";

@@ -1,8 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {hudHudQuickGreeting} from "../app/lib/hudhud-quick-greeting.ts";
+import {hudHudLivePhotoSubject} from "../app/lib/hudhud-live-photo-intent.mjs";
+import {hudHudVoiceSettledPlan} from "../app/lib/hudhud-voice-live-draft.mjs";
 import {hudHudFamilyPhotoMetadataAllowed,hudHudConversationNeedsNoWebPhotos}
  from "../app/lib/hudhud-family-visual-safety.ts";
+import {hudHudMediaTestModules} from "./helpers/hudhud-media-test-loader.mjs";
 import {moderateHudHudPublicImages} from "../lib/server/hudhud-family-image-moderation.ts";
 const file=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const sample={
@@ -100,4 +104,65 @@ test("failed visual moderation fails closed even when search captions are releva
   if(previous===undefined)delete process.env.OPENAI_API_KEY;
   else process.env.OPENAI_API_KEY=previous;
  }
+});
+
+
+test("first-party identity and complete greetings never become external media subjects",()=>{
+ const {director}=hudHudMediaTestModules();
+ const replies=["I’m HudHud, the AI assistant on 1Muslim.Live. I can explain the Qur’an and visual topics.",
+  "Cats and dogs live with people. 1. Iron Man\n2. Neon signs"];
+ for(const q of ["I wanna know about you","Tell me about yourself","Who are you?",
+  "Hey HudHud, what can you do for me?","What’s your name?","Introduce yourself",
+  "How can you help me?","I want to know more about yourself","Are you still listening?","Good morning"]){
+  assert.equal(hudHudConversationNeedsNoWebPhotos(q),true,q);
+  for(const reply of replies){
+   const plan=director.planHudHudMedia(q,reply);
+   assert.equal(plan.subject,null,q);
+   assert.deepEqual(plan.topics,[],q);
+   assert.deepEqual(plan.keywordCues,[],q);
+   assert.equal(plan.photoTarget,0,q);
+   assert.equal(plan.videoTarget,0,q);
+  }
+ }
+ for(const q of ["Tell me about cats","Tell me about dogs","Tell me about Iron Man",
+  "Tell me about yourself and show me cats","What can you do about climate change?",
+  "Who are you talking about?","Show me photos of HudHud birds",
+  "Can you hear me? Show images of cats","Tell me about your creator"])
+  assert.equal(hudHudConversationNeedsNoWebPhotos(q),false,q);
+ for(const [q,reply] of [["Tell me about cats","Cats are mammals."],
+  ["Tell me about dogs","Dogs are mammals."],["Tell me about Iron Man","Iron Man is a Marvel character."]]){
+  const plan=director.planHudHudMedia(q,reply);
+  assert.ok(plan.subject&&plan.photoTarget>0,q);
+ }
+});
+
+test("indirect first-party identity and orb appearance stay local across the shared presentation lanes",()=>{
+ const {director}=hudHudMediaTestModules();
+ for(const q of ["Tell me who you are","HudHud, tell me what you can do","Could you please tell me what your name is?","I wanna know who you are","I'd like to know what you can do","I just want to know what you do","Who are you exactly?","What kind of AI are you?","What type of assistant are you?","What are you able to do for me?","What's your purpose?","What is your role?","Tell me about your capabilities","What can you do on 1Muslim.Live?","Hey HudHud, show me what you look like","Can you tell me what you look like?","What does your orb look like?","What does your logo look like?","What does your avatar look like?"]){
+  const reply=hudHudQuickGreeting(q);
+  assert.match(reply||"",/HudHud, the AI assistant on 1Muslim\.Live/,q);
+  assert.equal(hudHudConversationNeedsNoWebPhotos(q),true,q);
+  assert.equal(hudHudLivePhotoSubject(q),null,q);
+  const plan=hudHudVoiceSettledPlan(q);
+  assert.equal(plan.kind,"chat",q);
+  assert.equal(plan.topic,"",q);
+  assert.equal(plan.autoSubmit,true,q);
+  // Even a stale answer containing public topics cannot authorize photos.
+  const media=director.planHudHudMedia(q,"Cats and dogs. 1. Iron Man 2. Neon signs.");
+  assert.equal(media.subject,null,q);
+  assert.deepEqual(media.topics,[],q);
+  assert.deepEqual(media.keywordCues,[],q);
+  assert.equal(media.photoTarget,0,q);
+  assert.equal(media.videoTarget,0,q);
+ }
+ for(const q of ["Tell me about cats","Tell me about dogs","Tell me about Iron Man","Tell me who you are and show me cats","Tell me what you can do about climate change","Tell me about your creator","Show me your progress","Show me HudHud the bird","Show me what you look like next to a dog","I wanna know who you are and what cats eat","Who are you talking about?","What can you do for my business?","What does your account look like?","Tell me who you are and open DeepWatch","Can you show me your settings?","I wanna know what you"]){
+  assert.equal(hudHudQuickGreeting(q),null,q);
+  assert.equal(hudHudConversationNeedsNoWebPhotos(q),false,q);
+ }
+ for(const q of ["Show me cats","Show me dogs","Show me Iron Man"])
+  assert.ok(hudHudLivePhotoSubject(q),q);
+ const capabilities=hudHudQuickGreeting("What can you do?");
+ assert.match(capabilities,/Qur’an, prayer and Qibla, DeepWatch, and shopping/);
+ const appearance=hudHudQuickGreeting("What does your orb look like?");
+ assert.match(appearance,/the HudHud orb is my on-screen identity/);
 });

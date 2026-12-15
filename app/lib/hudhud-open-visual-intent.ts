@@ -1,4 +1,6 @@
 import {constraints,matchesContext} from "./hudhud-visual-training.ts";
+import {hudHudCommunityCaptionMatches} from "./hudhud-public-scene-topics.ts";
+import {hudHudScreenIdentificationQuestion} from "./hudhud-screen-media.ts";
 /**
  * Bounded public, concrete topics extracted from ordinary natural language.
  * Unlike manual animal/product catalogs, a new everyday object does not need
@@ -88,6 +90,9 @@ const entities:[string,RegExp][]=[
 ];
 const normalize=(s:string)=>s.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").trim();
 export function visualLock(question:string):string|null{
+ // An identification clue is not the actual visual subject. Let the answer
+ // resolve the public screen title instead of locking "that cartoon".
+ if(hudHudScreenIdentificationQuestion(question))return null;
  if(!question||PRIVATE.test(question)||SCRIPTURE.test(question)||NO_IMAGES.test(question)||question.length>360)return null;
  const revised=question.split(/\b(?:actually|i meant?|make that|rather than that|correction|scratch that|no[, ]+instead)\b[:, ]*/i).at(-1)!
   .replace(/\s+and (?:please )?(?:show|give|find|include)(?: me)?(?: some)? (?:images?|pictures?|photos?)[.!?]*$/i,"")
@@ -115,6 +120,8 @@ export function namedCompound(input:string){
 }
 export function visualEvidence(title:string,subject:string|null):boolean{
  if(!subject)return true;
+ const community=hudHudCommunityCaptionMatches(title,subject);
+ if(community!==null)return community;
  const caption=normalize(title||"");
  if(!caption)return false;
  // "New Apple products" is a temporal constraint. Licensed captions

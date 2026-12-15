@@ -70,7 +70,7 @@ test("Fallback stays behind same quota and never changes existing presentation U
  assert.match(backend,/searchCommonsImages\(normalized\)/);
  assert.match(backend,/cachedSearchImages/);
  assert.match(backend,/safesearch","strict"/);
- assert.match(route,/claimSearchQuota\(req,"images"\)/);
+ assert.match(route,/claimSearchQuota\(req,"images",capture\)/);
  assert.doesNotMatch(route,/if\(!process\.env\.BRAVE_SEARCH_API_KEY\)return/);
  assert.doesNotMatch(src("lib/server/one-muslim-commons-images.ts"),/process\.env\.BRAVE_SEARCH_API_KEY/);
 });

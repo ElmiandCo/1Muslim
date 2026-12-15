@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useRef,useState} from "react";
+import {useLayoutEffect,useRef,useState} from "react";
 import {hudHudNamedBirdCaption} from "./hudhud-public-scene-topics";
 import {hudHudChooseThreeQueuedPhotos,HUDHUD_SINGLE_DIRECTOR_HOLD_MS,
  HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX,
@@ -29,7 +29,12 @@ export function useHudHudSinglePhotoDirector({
   const timer=state.current.timer;
   if(timer!==null){clearTimeout(timer);state.current.timer=null}
  };
- const signature=contenders.map(x=>x.lane+":"+x.order+":"+x.photo.src).join("|");
+ // Selection and retention must use the same eligibility rules. A URL
+ // alone is not evidence: the caption or spoken subject can be corrected
+ // while the image remains in a late provider batch.
+ const eligible=contenders.filter(item=>!blocked.includes(item.photo.src)&&
+  Boolean(hudHudChooseThreeQueuedPhotos([item],null,spokenContext)));
+ const signature=JSON.stringify(eligible.map(x=>[x.lane,x.order,x.photo.src,x.photo.title,x.photo.source]));
  const sendNext=()=>{
   const st=state.current;
   if(!st.playing||st.timer||!st.current||!st.queue.length||document.hidden)return;
@@ -57,7 +62,9 @@ export function useHudHudSinglePhotoDirector({
   },remaining);
  };
  promoteRef.current=sendNext;
- useEffect(()=>{
+ // Reconcile scene selection and stop obsolete rotation before the browser
+ // paints. Already eligible candidates must not spend a frame as null.
+ useLayoutEffect(()=>{
   const st=state.current;
   const newPresentation=st.key!==presentationKey;
   if(newPresentation){
@@ -73,7 +80,7 @@ export function useHudHudSinglePhotoDirector({
    }
    return;
   }
-  const safe=contenders.filter(x=>Boolean(x.photo.src));
+  const safe=eligible;
   st.candidates=safe;
   // A change of spoken subject replaces stale waiting image candidates.
   if(st.scene!==sceneKey){
@@ -96,11 +103,21 @@ export function useHudHudSinglePhotoDirector({
    // an arrived image batch MUST NOT interrupt the first selected frame.
    clear();st.current=null;st.shownAt=0;setDisplayed(null);
   }
+  // Eligibility can change without a sceneKey change (late source batches,
+  // correction or a newly resolved exact subject). A hidden stale current
+  // frame must not prevent an immediate replacement, even while paused.
+  if(st.current&&!safe.some(item=>item.photo.src===st.current?.src)){
+   clear();st.current=null;st.shownAt=0;setDisplayed(null);
+  }
   st.queue=safe.filter(x=>x.photo.src!==st.current?.src&&
    !st.recent.includes(x.photo.src))
    .sort((a,b)=>a.order-b.order).slice(0,HUDHUD_SINGLE_DIRECTOR_QUEUE_MAX);
   if(!st.current){
-   const opening=hudHudChooseThreeQueuedPhotos(st.queue,null,spokenContext);
+   // Prefer unseen images. If all currently eligible images were seen,
+   // restore a verified candidate instead of leaving Back/Next or a late
+   // source update blank. This exception never affects timed rotation.
+   const opening=hudHudChooseThreeQueuedPhotos(st.queue,null,spokenContext)||
+    hudHudChooseThreeQueuedPhotos(safe,null,spokenContext);
    if(opening){
     st.current=opening.photo;st.shownAt=Date.now();setDisplayed(opening.photo);
     if(!st.recent.includes(opening.photo.src))st.recent.push(opening.photo.src);
@@ -110,7 +127,7 @@ export function useHudHudSinglePhotoDirector({
   }
   if(!playing)clear();else promoteRef.current();
  },[presentationKey,sceneKey,signature,spokenContext,playing,pinned?.src,blocked.join("|")]);
- useEffect(()=>()=>{
+ useLayoutEffect(()=>()=>{
   const timer=state.current.timer;
   if(timer!==null)clearTimeout(timer);
  },[]);
@@ -120,5 +137,5 @@ export function useHudHudSinglePhotoDirector({
  if(pinned)return pinned;
  // An effect runs after paint. Hide the prior owner synchronously when a
  // cue changes, including scenes for which there are no verified images.
- return contenders.some(item=>item.photo.src===displayed.src)?displayed:null;
+ return eligible.find(item=>item.photo.src===displayed.src)?.photo??null;
 }

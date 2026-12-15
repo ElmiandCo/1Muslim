@@ -81,6 +81,7 @@ export function selectHudHudNarratedPhoto(
   .filter(token=>token.length>3&&!/^(?:with|that|this|from|what|where|when|then|them|have|into|your|also|each|these|their|they|there|because)$/.test(token))
   .slice(0,24);
  const ranked=[...eligible].sort((a,b)=>{
+  if(!usedImages.size&&!!a.preferredVisual!==!!b.preferredVisual)return a.preferredVisual?-1:1;
   const score=(photo:HudHudImage)=>terms.filter(token=>{
    const title=photo.title.toLowerCase();
    return title.includes(token)||token.endsWith("s")&&title.includes(token.slice(0,-1));

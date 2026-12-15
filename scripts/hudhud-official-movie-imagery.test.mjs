@@ -92,3 +92,15 @@ test("studio search gets a dedicated bounded parallel lookup and retains all saf
  assert.match(safety,/hudHudScreenVisualAllowed\(photo,question\)/);
  assert.match(read("app/lib/hudhud-official-screen-visual.mjs"),/NOT a copyright license/);
 });
+
+
+test("exact screen titles with merchandise-like words keep authentic posters but reject toys",()=>{
+ const {rank}=hudHudMediaTestModules();
+ const cases=[["Toy Story","1995"],["The LEGO Movie","2014"]];
+ for(const [title,year] of cases){
+  const query=title+" "+year+" movie poster";
+  const genuine=photo(title+" "+year+" official movie poster","https://example.org/film/"+title.toLowerCase().replaceAll(" ","-"),20);
+  const fake=photo(title+" "+year+" movie poster toy collection","https://example.org/toys/"+title.toLowerCase().replaceAll(" ","-"),21);
+  assert.deepEqual(rank.rankHudHudImageResults([fake,genuine],query).map(x=>x.title),[genuine.title]);
+ }
+});

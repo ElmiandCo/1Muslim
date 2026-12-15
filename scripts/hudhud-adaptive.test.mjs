@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {interfaceAction,contextualRecap} from "../app/lib/hudhud-interface.ts";
-import {acousticTurn,voiceTimings,shortCompleteTurn,continuousVoiceEnabled} from "../app/lib/hudhud-acoustic-turn.ts";
+import {acousticTurn,voiceTimings,shortCompleteTurn,continuousVoiceEnabled,shortLocalVoiceTurn,HUDHUD_LOCAL_VOICE_SETTLE_MS,HUDHUD_LOCAL_VOICE_FALLBACK_MS} from "../app/lib/hudhud-acoustic-turn.ts";
 
 test("Home intent is anchored and rejects negation, quotes and hypothetical instructions",()=>{
  for(const [words,action] of [
@@ -108,4 +108,38 @@ test("member voice reuses the same request and aborts superseded, cancelled and 
  cleanup();assert.ok(calls[1].signal.aborted);
  prepare.current({...request,token:2});prepare.current(null);assert.ok(calls[2].signal.aborted);
  prepare.current({...request,token:3});unmount();assert.ok(calls[3].signal.aborted);
+});
+
+test("local conversational replies wait for actual speech-end but avoid the ordinary long gate",t=>{
+ t.mock.timers.enable({apis:["setTimeout"]});
+ global.document={hidden:false};t.after(()=>{delete global.document});
+ let at=0,fired=0;
+ const clock=voiceTimings(()=>at),turn=acousticTurn(clock,()=>at);
+ const advance=ms=>{at+=ms;t.mock.timers.tick(ms)};
+ const phrases=["Who are you?","I wanna know about you","What can you do?","Can you hear me?","Are you listening?","Good morning","Got it","Thank you"];
+ for(const [i,phrase] of phrases.entries()){
+  assert.equal(shortLocalVoiceTurn(phrase),true,phrase);
+  turn.start();turn.final(phrase,()=>{fired++;return true},true);
+  advance(300);assert.equal(fired,i);
+  turn.end();advance(HUDHUD_LOCAL_VOICE_SETTLE_MS-1);assert.equal(fired,i);
+  advance(1);assert.equal(fired,i+1);
+  clock.textReady();advance(20);clock.output("answer")?.();
+ }
+ assert.deepEqual(clock.stats().dispatch,{count:phrases.length,p50:180,p95:180});
+ assert.deepEqual(clock.stats().text,{count:phrases.length,p50:180,p95:180});
+ // Mock output is solely a measurement-contract test, not live audio latency.
+ assert.deepEqual(clock.stats().answer,{count:phrases.length,p50:200,p95:200});
+ for(const phrase of ["hey","HudHud","wait","right","yes","show me cats","what can you do about my account","who are you and","tell me about yourself and cats"])
+  assert.equal(shortLocalVoiceTurn(phrase),false,phrase);
+ turn.start();turn.end();advance(70);turn.final("Who are you?",()=>{fired++;return true},true);
+ advance(109);assert.equal(fired,phrases.length);advance(1);assert.equal(fired,phrases.length+1);
+ turn.start();turn.final("Can you hear me?",()=>{fired++;return true},true);turn.end();advance(100);turn.start();advance(300);assert.equal(fired,phrases.length+1);
+ turn.start();turn.end();turn.final("Who are you?",()=>{fired++;return true},true);turn.update();advance(300);assert.equal(fired,phrases.length+1);
+ assert.equal(HUDHUD_LOCAL_VOICE_FALLBACK_MS,1250);
+ const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+ assert.match(read("app/lib/use-hudhud-guest-voice-caption.ts"),/endpoint\.final\(full,\(\)=>recognizer\.current===rec&&commit\(\),true\)/);
+ assert.match(read("app/search/SearchMemberHome.tsx"),/endpoint\.final\(localText,commit,true\)/);
+ assert.match(read("app/search/SearchGuestHudHudHome.tsx"),/fastLocalAllowed:!composer\?\.active&&!paused&&!quranActive/);
+ assert.match(read("app/search/SearchMemberHome.tsx"),/timing\.textReady\(\)/);
+ assert.match(read("app/search/SearchGuestHudHudHome.tsx"),/dictation\.timing\.textReady\(\)/);
 });

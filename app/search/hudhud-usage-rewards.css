@@ -1,0 +1,22 @@
+/* Floating, non-modal: never change the pane layout or stop playback. */
+.hhPanes>.hhUsageRewardOverlay{position:absolute;left:50%;top:calc(var(--split,50%) - 38px);transform:translateX(-50%);width:min(340px,calc(100% - 28px));z-index:9;display:grid;gap:5px;pointer-events:none;text-align:center;color:#faf8ff;font-family:inherit}
+.hhUsageNotice,.hhRatingPrompt{box-sizing:border-box;position:relative;padding:9px 12px;border:1px solid #d8ccff65;border-radius:17px;background:linear-gradient(115deg,#211b42d9,#332455b5);box-shadow:0 4px 18px #140d3230;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.hhUsageNotice{animation:hhUsageToast 3400ms linear both}
+.hhUsageNotice strong{display:block;font-size:15px;font-weight:700;line-height:1.25}
+.hhUsageNotice small,.hhRatingPrompt small{display:block;font-size:11px;line-height:1.35;color:#eee8ff}
+.hhUsageTrack{height:5px;margin-top:7px;border-radius:10px;background:#ffffff38;overflow:hidden}
+.hhUsageTrack>span{display:block;height:100%;border-radius:10px;background:linear-gradient(90deg,#8b7cff,#e3b6ff);animation:hhUsageFill .45s ease-out both;transform-origin:left}
+.hhRatingPrompt{pointer-events:auto;padding:6px 25px 3px;animation:hhUsageEnter .2s ease-out both;overflow:hidden}
+.hhRatingStars{display:flex;justify-content:center;gap:2px}
+.hhRatingStars button{width:44px;height:44px;background:none;border:0;color:#eee6ff;font:30px/1 system-ui;cursor:pointer;border-radius:12px;padding:0}
+.hhRatingStars button[aria-pressed=true]{color:#f8d67d;text-shadow:0 0 10px #ffca58;animation:hhRatingLight 200ms ease-out both}
+.hhRatingStars button:focus-visible,.hhRatingDismiss:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+.hhRatingDismiss{position:absolute;right:3px;top:3px;width:30px;height:30px;background:none;border:0;color:#fff;font-size:20px;cursor:pointer}
+.hhRatingPrompt[data-collapse=true]{animation:hhRatingCollapse 200ms ease-in both;pointer-events:none}
+@keyframes hhUsageToast{0%{opacity:0;translate:0 6px}7%,91%{opacity:1;translate:0 0}100%{opacity:0;translate:0 -4px}}
+@keyframes hhUsageEnter{from{opacity:0;translate:0 6px}to{opacity:1;translate:0 0}}
+@keyframes hhUsageFill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes hhRatingLight{from{scale:.83}50%{scale:1.15}to{scale:1}}
+@keyframes hhRatingCollapse{to{opacity:0;scale:.82;clip-path:inset(48% 0 round 16px)}}
+@media(orientation:landscape){.hhPanes>.hhUsageRewardOverlay{top:auto;bottom:12px}}
+@media(prefers-reduced-motion:reduce){.hhUsageNotice,.hhUsageTrack>span,.hhRatingPrompt,.hhRatingStars button[aria-pressed=true],.hhRatingPrompt[data-collapse=true]{animation:none!important}.hhRatingPrompt[data-collapse=true]{opacity:0}}

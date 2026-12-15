@@ -11,15 +11,20 @@ function load(path){
  const known={
   "app/lib/hudhud-live-followup.ts":{},
   "app/lib/hudhud-exact-public-entities.ts":{},
+  "app/lib/hudhud-quick-greeting.ts":{},
   "app/lib/hudhud-family-visual-safety.ts":{
+   "./hudhud-quick-greeting.ts":"app/lib/hudhud-quick-greeting.ts",
    "./hudhud-official-screen-visual.mjs":"app/lib/hudhud-official-screen-visual.mjs"
   },
   "app/lib/hudhud-official-screen-visual.mjs":{},
-  "app/lib/hudhud-visual-places.ts":{},
+  "app/lib/hudhud-entry-launch.ts":{},
+  "app/lib/hudhud-visual-places.ts":{"./hudhud-entry-launch":"app/lib/hudhud-entry-launch.ts"},
   "app/lib/hudhud-scene-topics.ts":{},
   "app/lib/hudhud-media-copy.ts":{},
   "app/lib/hudhud-screen-media.ts":{},
   "app/lib/hudhud-open-visual-intent.ts":{
+   "./hudhud-public-scene-topics.ts":"app/lib/hudhud-public-scene-topics.ts",
+   "./hudhud-screen-media.ts":"app/lib/hudhud-screen-media.ts",
    "./hudhud-visual-training.ts":"app/lib/hudhud-visual-training.ts"
   },
   "app/lib/hudhud-visual-training.ts":{
@@ -29,7 +34,7 @@ function load(path){
   "app/lib/hudhud-act-first.ts":{
    "./hudhud-public-scene-topics.ts":"app/lib/hudhud-public-scene-topics.ts"
   },
-  "app/lib/hudhud-presentation.ts":{},
+  "app/lib/hudhud-presentation.ts":{"./hudhud-public-scene-topics.ts":"app/lib/hudhud-public-scene-topics.ts"},
   "app/lib/hudhud-footwear-visuals.ts":{},
   "app/lib/hudhud-public-scene-topics.ts":{},
   "app/lib/hudhud-visual-keyword-timeline.ts":{
@@ -82,6 +87,7 @@ function load(path){
    "./hudhud-media-relevance":"app/lib/hudhud-media-relevance.ts"
   },
   "app/lib/hudhud-media-director.ts":{
+   "./hudhud-screen-media":"app/lib/hudhud-screen-media.ts",
    "./hudhud-image-subject":"app/lib/hudhud-image-subject.ts",
    "./hudhud-scene-topics":"app/lib/hudhud-scene-topics.ts",
    "./hudhud-visual-places":"app/lib/hudhud-visual-places.ts",
