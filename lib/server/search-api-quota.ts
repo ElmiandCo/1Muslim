@@ -1,3 +1,5 @@
+import {GUEST_MAINTENANCE} from "../../app/lib/guest-maintenance.ts";
+import {maintenanceProviderQuota} from "./maintenance-quota.ts";
 /** Shared, fail-closed budget guard for public search APIs.
  * Uses an atomic Supabase RPC so every Vercel instance shares the same limits.
  * Client IPs are HMAC-hashed (never stored in plain text).
@@ -48,6 +50,12 @@ async function imageLimitStatus(url:string,key:string,requestKey:string,scope:Im
  }catch{return denied?unknown:null}
 }
 export async function claimSearchQuota(req:NextRequest,kind:SearchQuotaKind,capture?:ImageQuotaCapture):Promise<SearchQuotaDecision>{
+  if(GUEST_MAINTENANCE){
+    // The active image rejection policy is unavailable: never bypass it.
+    if(kind!=="voice"&&kind!=="web"&&kind!=="summary")return "unavailable";
+    const p=policies[kind];
+    return maintenanceProviderQuota(req,kind,p.perVisitor,p.windowSeconds,Math.min(p.globalDaily,kind==="voice"?900:300));
+  }
   const supabaseUrl=process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/,"");
   const serviceKey=process.env.SUPABASE_SERVICE_ROLE_KEY;
   if(!supabaseUrl||!serviceKey)return "unavailable";
@@ -97,6 +105,7 @@ export async function claimSearchQuota(req:NextRequest,kind:SearchQuotaKind,capt
 // One atomic reservation per image, across regions, preview and production.
 // Bound local image downloads and decoding even when providers are free.
 export async function claimVisionUnit():Promise<SearchQuotaDecision>{
+ if(GUEST_MAINTENANCE)return "unavailable";
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/,"");
  const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
  if(!url||!key)return "unavailable";
@@ -107,6 +116,7 @@ export async function claimVisionUnit():Promise<SearchQuotaDecision>{
 // Independent, shared daily limits for paid lookups and batched image checks.
 // No retry on a denied reservation, RPC failure, or provider failure.
 export async function claimIntelligenceUnit(feature:"discovery"|"verification"|"merchant"){
+ if(GUEST_MAINTENANCE)return false;
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/,"");
  const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
  if(!url||!key)return false;

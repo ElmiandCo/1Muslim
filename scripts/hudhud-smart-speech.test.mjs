@@ -82,7 +82,14 @@ test("one mic continues a long turn; only deliberate end-of-thought auto-submits
  assert.match(member,/const deferBrowserChunk=\(\)=>/);
  assert.match(member,/setSearch\(correctedPreview\)/);
  assert.match(member,/const review=hudHudVoiceSearchReview\(snapshot,pendingSearchReview.current,searchHabit.current\)/);
- assert.match(member,/if\(!plan\.autoSubmit&&review\.kind==="pass"&&!conversationTurn\(snapshot\)&&!\(pendingAssistantOffer\.current&&hudHudChoiceReply\(snapshot\)\)\)return/);
+ // The long-turn guard still rejects unfinished requests. Only the exact
+ // first-party reply matcher can take the separate local conversation lane.
+ assert.match(member,/const local=fastLocalTurn\(snapshot\);/);
+ assert.match(member,/if\(!local&&!plan\.autoSubmit&&review\.kind==="pass"&&!conversationTurn\(snapshot\)&&!\(pendingAssistantOffer\.current&&hudHudChoiceReply\(snapshot\)\)\)return/);
+ assert.match(member,/const fastLocalTurn=\(words:string\)=>[^\n]+&&shortLocalVoiceTurn\(words\);/);
+ assert.match(member,/if\(local&&\(!micEnabledByTap\.current\|\|!fastLocalTurn\(snapshot\)\)\)return/);
+ assert.match(member,/local\?HUDHUD_LOCAL_VOICE_FALLBACK_MS:plan\.silenceMs/);
+ assert.match(guest,/const localAllowed=\(\)=>fastLocal\.current&&!spoken\.current&&!quranOpen\.current&&!followup\.current&&!pendingSearch\.current&&!pendingVisual\.current;/);
  assert.match(member,/plan\.silenceMs\+\(allFinal\?0:500\)/);
  assert.match(guest,/rec\.continuous=true/);
  assert.match(guest,/unfinishedVoice\.current=full/);

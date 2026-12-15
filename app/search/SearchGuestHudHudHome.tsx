@@ -246,14 +246,14 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
    setSpeaking(false);
   }
  };
- const languageReply=(reply:string)=>{
+ const languageReply=(reply:string,onOutput?:()=>void)=>{
   stop();setError("");setThinking(false);setFreeLimitReached(false);
   const next:HudHudLine={role:"assistant",content:reply};lastLine.current=next;setLine(next);
   if(voiceOn){
    const voice=player.current||(player.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
    const run=epoch.current;
    const finish=()=>{if(run===epoch.current)setSpeaking(false)};
-   void voice.play(reply,()=>{if(run===epoch.current)setSpeaking(true)}).then(finish,finish);
+   void voice.play(reply,()=>{if(run===epoch.current)setSpeaking(true)},onOutput?{onOutput}:undefined).then(finish,finish);
   }
  };
  const inPlace=useHudHudInPlaceReply({enabled:voiceOn,
@@ -274,6 +274,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
  };
  useEffect(()=>registerHudHudInPlaceAnswer(answerCurrent));
  const dictation=useHudHudGuestVoiceCaption({
+  fastLocalAllowed:!composer?.active&&!paused&&!quranActive,
   spokenText:welcomeActive?greeting:voiceAckWord||visualConfirmation||(speaking?shopSpeech.current||line?.content:"")||"",
   isConversation:words=>!!hudHudOrbMovementIntent(words)||conversation.classify(words).settle,
   onInterim:words=>{
@@ -481,7 +482,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   const greeting=hudHudQuickGreeting(q);
   if(greeting){
    conversation.complete(conversation.begin(q,true),greeting);
-   setStoryboard(null);setWebData(null);languageReply(greeting);return
+   setStoryboard(null);setWebData(null);dictation.timing.textReady();languageReply(greeting,dictation.timing.output("answer"));return
   }
   // This is an on-screen reference, not a research request. Answer the
   // already displayed source title immediately, while keeping its photo.
@@ -543,9 +544,9 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
      matches:Array.isArray(data.matches)?data.matches as HudHudLine["matches"]:[],
      presentation:data.presentation as HudHudLine["presentation"]
     };
-    const next=isPersonalChat?received:homeReply(q,received);
+    const next:HudHudLine=data.maintenance===true?{...received,homeVisual:"answer",verses:Array.isArray(data.verses)?data.verses as HudHudLine["verses"]:undefined}:isPersonalChat?received:homeReply(q,received);
     if(!conversation.complete(turn,next.content))return;
-    publishHudHudUsage(data,!isPersonalChat);
+    if(data.maintenance!==true)publishHudHudUsage(data,!isPersonalChat);
     if(activeVoice&&!isPersonalChat&&!activeVoice.topic)onVoiceQuestion?.(hudHudTitle(shortQuery));
     lastLine.current=next;
     pendingAssistantOffer.current=isPersonalChat?null:hudHudOfferedFollowup(q,next.content,hudHudImageSubject(q,next.content)||"");
