@@ -46,26 +46,56 @@ function WorldCard({tile,onOpenAnalytics}:{tile:WorldTile;onOpenAnalytics:()=>vo
  return <article className="hhWorldTile" data-tile={tile.id}>{content}</article>;
 }
 type PostRow={id:string;body:string|null;created_at:string;post_type?:"pulse"|"community"|null;pulse_title?:string|null;pulse_tags?:string[]|null};
-type PreviewPost=PostRow&{thumbnail?:string};
-type PreviewState={owner:string;status:"loading"|"ready"|"error";posts:PreviewPost[]};
+type PreviewPost=PostRow&{thumbnail?:string;community?:boolean};
+type PreviewState={owner:string;status:"loading"|"ready"|"error";posts:PreviewPost[];suggestBio?:boolean};
 type MediaRow={post_id:string;storage_path:string|null};
-function PostCard({post}:{post:PreviewPost}){
+type PulseSuggestion={id:string;title:string;detail:string;label:string;href:string;glyph:string};
+const LEARNING:PulseSuggestion[]=[
+ {id:"space",title:"Explore the universe",detail:"Discover how galaxies form.",label:"Learn with HudHud",href:"/search?q="+encodeURIComponent("How do galaxies form?"),glyph:"globe"},
+ {id:"nature",title:"Discover nature",detail:"Learn how forests support life.",label:"Learn with HudHud",href:"/search?q="+encodeURIComponent("How do forests support life?"),glyph:"globe"},
+ {id:"animals",title:"The animal kingdom",detail:"Discover how animals communicate.",label:"Learn with HudHud",href:"/search?q="+encodeURIComponent("How do animals communicate?"),glyph:"globe"},
+ {id:"science",title:"A moment of science",detail:"Find out how light travels.",label:"Learn with HudHud",href:"/search?q="+encodeURIComponent("How does light travel?"),glyph:"chart"}
+];
+const SUGGESTIONS:PulseSuggestion[]=[
+ {id:"messages",title:"Check your messages",detail:"Open your private conversations.",label:"Messenger",href:"/messages",glyph:"message"},
+ {id:"deepwatch",title:"Discover something to watch",detail:"Explore movies, series and more in DeepWatch.",label:"DeepWatch",href:"/deepwatch",glyph:"play"},
+ {id:"search",title:"Keep exploring",detail:"Return to HudHud and your search experience.",label:"Search",href:"/search",glyph:"globe"},
+ ...(process.env.NEXT_PUBLIC_HUDHUD_CREATOR_STUDIO==="true"?[{id:"stories",title:"Create your own AI story",detail:"Explore AI characters, portraits and stories.",label:"Stories by HudHud",href:"/stories",glyph:"chart"}]:[]),
+ ...LEARNING
+];
+function ExpandButton({open,onClick,title}:{open:boolean;onClick:()=>void;title:string}){
+ return <button type="button" className="hhPulseChevron" aria-label={(open?"Collapse ":"Expand ")+title} aria-expanded={open} onClick={onClick}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>;
+}
+function SuggestionCard({item,open,onToggle}:{item:PulseSuggestion;open:boolean;onToggle:()=>void}){
+ return <article className="hhPulseRow"><Link href={item.href} className="hhMyPost hhPulseCompact"><div className="hhMyPostArt hhPulseIcon"><WorldGlyph name={item.glyph}/></div><div className="hhMyPostCaption"><strong>{item.title}</strong><div className="hhMyPostMeta"><span>{item.label}</span></div></div></Link><ExpandButton open={open} onClick={onToggle} title={item.title}/>{open&&<div className="hhPulseDetail">{item.detail} <Link href={item.href}>Open</Link></div>}</article>;
+}
+function PostCard({post,open,onToggle}:{post:PreviewPost;open:boolean;onToggle:()=>void}){
  const [broken,setBroken]=useState(false);
+ const [engagement,setEngagement]=useState<{likes:number|null;comments:number|null}|null>(null);
+ useEffect(()=>{if(!open)return;let live=true;const db=createClient();void Promise.all([
+  db.from(post.post_type==="pulse"?"ummah_post_reactions":"post_likes").select("*",{count:"exact",head:true}).eq("post_id",post.id).match(post.post_type==="pulse"?{kind:"like"}:{}),
+  db.from(post.post_type==="pulse"?"ummah_post_comments":"comments").select("*",{count:"exact",head:true}).eq("post_id",post.id)
+ ]).then(([likes,comments])=>{if(live)setEngagement({likes:likes.error?null:likes.count,comments:comments.error?null:comments.count})}).catch(()=>{});return()=>{live=false}},[open,post.id,post.post_type]);
  const body=(post.body||"").replace(/\\r\\n|\\n/g,"\n").trim();
  const isPulse=post.post_type==="pulse";
- const title=(isPulse?post.pulse_title?.trim():"")||body.split(/\r?\n/).find(line=>line.trim())?.trim()||"View your post";
+ const title=(isPulse?post.pulse_title?.trim():"")||body.split(/\r?\n/).find(line=>line.trim())?.trim()||"View post";
  const image=post.thumbnail&&!broken;
  const date=new Date(post.created_at);
  const art=isPulse?pulseGradient(cleanPulseTags(post.pulse_tags)[0]||pulseTags(body)[0]):undefined;
- return <Link href={(isPulse?"/pulse?post=":"/posts/")+encodeURIComponent(post.id)} className="hhMyPost">
+ const href=(isPulse?"/pulse?post=":"/posts/")+encodeURIComponent(post.id);
+ return <article className="hhPulseRow"><Link href={href} className="hhMyPost hhPulseCompact">
   <div className={"hhMyPostArt"+(image?" hhMyPostHasImage":"")} style={art?{background:art}:undefined} aria-hidden="true">
    {image&&<img src={post.thumbnail} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={()=>setBroken(true)}/>}
   </div>
-  <div className="hhMyPostCaption"><strong>{title}</strong><div className="hhMyPostMeta"><span>{isPulse?"PuLsE":"Post"}</span>{!Number.isNaN(date.getTime())&&<time dateTime={post.created_at}>{date.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}</time>}</div></div>
- </Link>;
+  <div className="hhMyPostCaption"><strong>{title}</strong><div className="hhMyPostMeta"><span>{post.community?"Community":"Your post"} · {isPulse?"PuLsE":"Post"}</span>{!Number.isNaN(date.getTime())&&<time dateTime={post.created_at}>{date.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}</time>}</div></div>
+ </Link><ExpandButton open={open} onClick={onToggle} title={title}/>{open&&<div className="hhPulseDetail">{body&&<p>{body}</p>}{engagement&&<div>{engagement.likes!==null&&<span>{engagement.likes} likes · </span>}{engagement.comments!==null&&<span>{engagement.comments} comments</span>}</div>}<Link href={href}>Open post</Link></div>}</article>;
 }
 export default function HudHudProfileWorld({memberId,onOpenAnalytics}:{memberId:string;onOpenAnalytics:()=>void}){
  const [expanded,setExpanded]=useState(false);
+ const [pulseOpen,setPulseOpen]=useState<string|null>(null);
+ const [offset,setOffset]=useState(0);
+ const [paused,setPaused]=useState(false);
+ const [interacting,setInteracting]=useState(false);
  const [state,setState]=useState<PreviewState>({owner:memberId,status:"loading",posts:[]});
  useEffect(()=>{
   const db=createClient();let active=true;
@@ -89,7 +119,23 @@ export default function HudHudProfileWorld({memberId,onOpenAnalytics}:{memberId:
      if(result.error)throw result.error;
      posts=(result.data||[]) as PostRow[];
     }else posts=(typed.data||[]) as PostRow[];
-    setState({owner:memberId,status:"ready",posts});
+    const own=posts;
+    const [follows,profile]=await Promise.all([
+     db.from("profile_follows").select("following_id").eq("follower_id",memberId).limit(100),
+     db.from("profiles").select("bio").eq("id",memberId).maybeSingle()
+    ]);
+    if(!active)return;
+    const ids=(follows.data||[]).map(row=>row.following_id).filter(id=>id!==memberId);
+    let community:PreviewPost[]=[];
+    if(ids.length){
+     const feed=await db.from("posts").select("id,body,created_at,post_type,pulse_title,pulse_tags").in("user_id",ids).order("created_at",{ascending:false}).limit(6);
+     if(!active)return;
+     if(!feed.error)community=((feed.data||[]) as PostRow[]).map(post=>({...post,community:true}));
+    }
+    const suggestBio=!profile.error&&!!profile.data&&!profile.data.bio?.trim();
+    const mixed:PreviewPost[]=[];
+    for(let i=0;i<Math.max(own.length,community.length);i++){if(own[i])mixed.push(own[i]);if(community[i])mixed.push(community[i]);}
+    setState({owner:memberId,status:"ready",posts:mixed,suggestBio});
     if(!posts.length)return;
     const attachments=await db.from("post_media").select("post_id,storage_path").eq("user_id",memberId).in("post_id",posts.map(post=>post.id)).like("mime_type","image/%").order("created_at",{ascending:true}).limit(24);
     if(!active||attachments.error)return;
@@ -102,21 +148,31 @@ export default function HudHudProfileWorld({memberId,onOpenAnalytics}:{memberId:
     const signed=await db.storage.from("community-media").createSignedUrls(paths,600);
     if(!active||signed.error)return;
     const urls=new Map((signed.data||[]).flatMap(item=>item.path&&item.signedUrl?[[item.path,item.signedUrl] as const]:[]));
-    setState({owner:memberId,status:"ready",posts:posts.map(post=>({...post,thumbnail:urls.get(firstByPost.get(post.id)||"")}))});
+    setState({owner:memberId,status:"ready",posts:mixed.map(post=>({...post,thumbnail:post.community?undefined:urls.get(firstByPost.get(post.id)||"")})),suggestBio});
    }catch{
     if(active)setState(previous=>previous.owner===memberId&&previous.status==="ready"?previous:{owner:memberId,status:"error",posts:[]});
    }
   })();
   return()=>{active=false;subscription.unsubscribe();};
  },[memberId]);
- const current=state.owner===memberId?state:{status:"loading",posts:[]};
+ const current=state.owner===memberId?state:null;
+ const suggestions:PulseSuggestion[]=current?.status==="ready"?[...(current.suggestBio?[{id:"profile",title:"Complete your profile",detail:"Add a bio to tell the community about yourself.",label:"Profile",href:"/profile",glyph:"chart"}]:[]),...SUGGESTIONS]:[];
+ const cards:Array<{key:string;post?:PreviewPost;item?:PulseSuggestion}>=[];
+ const posts=current?.posts||[];
+ for(let i=0;i<Math.max(posts.length,suggestions.length);i++){if(posts[i])cards.push({key:"post:"+posts[i].id,post:posts[i]});if(suggestions[i])cards.push({key:"suggestion:"+suggestions[i].id,item:suggestions[i]});}
+ const count=cards.length;
+ useEffect(()=>{if(count<=3||paused||interacting||pulseOpen||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;const timer=window.setInterval(()=>{if(!document.hidden)setOffset(n=>(n+1)%count)},6500);return()=>window.clearInterval(timer)},[count,paused,interacting,pulseOpen]);
+ const visible=Array.from({length:Math.min(3,count)},(_,i)=>cards[(offset+i)%count]);
+ const toggle=(key:string)=>setPulseOpen(value=>value===key?null:key);
  return <>
-  <section className="hhMyPosts" aria-label="Recent posts">
-   <div className="hhWorldHead"><h2>Recent posts</h2><Link href="/profile?section=posts">View all <span aria-hidden="true">›</span></Link></div>
-   {current.posts.length?<div className="hhMyPostRail" role="region" aria-label="Your latest posts">{current.posts.map(post=><PostCard key={post.id} post={post}/>)}</div>:
-    current.status==="loading"?<p role="status" className="hhMyPostEmpty">Loading your posts…</p>:
-    current.status==="error"?<p role="status" className="hhMyPostEmpty">Posts are unavailable right now. <Link href="/profile?section=posts">Open your posts</Link></p>:
-    <div className="hhMyPostEmpty"><strong>Create your first post</strong><p>Share something meaningful with the community.</p><Link href="/create">＋ Create a post</Link></div>}
+  <section className="hhMyPosts hhYourPulse" aria-label="Your Pulse" onPointerEnter={e=>{if(e.pointerType==="mouse")setInteracting(true)}} onPointerLeave={()=>setInteracting(false)} onTouchStart={()=>setPaused(true)} onFocusCapture={()=>setInteracting(true)} onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget))setInteracting(false)}}>
+   <div className="hhWorldHead"><h2>Your Pulse</h2><button type="button" onClick={()=>setPaused(p=>!p)} aria-pressed={paused}>{paused?"Resume":"Pause"}</button><Link href="/profile?section=posts">View all <span aria-hidden="true">›</span></Link></div>
+   {visible.length>0?<div className="hhMyPostRail" role="region" aria-label="Personal and community activity">{visible.map(card=>card.post?<PostCard key={card.key} post={card.post} open={pulseOpen===card.key} onToggle={()=>toggle(card.key)}/>:card.item?<SuggestionCard key={card.key} item={card.item} open={pulseOpen===card.key} onToggle={()=>toggle(card.key)}/>:null)}</div>:
+    !current||current.status==="loading"?<p role="status" className="hhMyPostEmpty">Loading your posts and activity…</p>:
+    <p role="status" className="hhMyPostEmpty">Posts are unavailable right now. <Link href="/profile?section=posts">Open your posts</Link></p>}
+   {current?.status==="ready"&&!posts.some(post=>!post.community)&&<Link href="/create" className="hhPulseCreate">Create your first post</Link>}
+   {count>3&&<button type="button" className="hhPulseNext" onClick={()=>{setPulseOpen(null);setOffset(n=>(n+1)%count)}}>More activity <span aria-hidden="true">›</span></button>}
+   <style>{`.hhYourPulse .hhMyPostRail{gap:5px;padding:2px 0 5px}.hhYourPulse .hhPulseRow{min-width:0;display:grid;grid-template-columns:minmax(0,1fr) 38px;align-items:center;gap:0 5px;border-bottom:1px solid var(--hp-rule);padding:4px 0;animation:hhPulseIn .25s ease both}.hhYourPulse .hhPulseCompact{grid-template-columns:46px minmax(0,1fr);gap:10px;min-height:49px}.hhYourPulse .hhMyPostArt{width:46px;height:46px;border-radius:8px}.hhYourPulse .hhMyPostCaption{gap:3px}.hhYourPulse .hhMyPostCaption strong{font-size:14px;line-height:1.2;-webkit-line-clamp:2}.hhYourPulse .hhMyPostMeta{font-size:11px;gap:4px}.hhYourPulse .hhPulseChevron,.hhYourPulse .hhPulseNext{border:0;background:transparent;color:var(--hp-ink);cursor:pointer;font:inherit}.hhYourPulse .hhPulseChevron{width:38px;height:44px;display:grid;place-items:center}.hhPulseChevron svg{transition:transform .2s}.hhPulseChevron[aria-expanded=true] svg{transform:rotate(90deg)}.hhYourPulse .hhPulseDetail{grid-column:1/-1;font-size:12px;line-height:1.5;padding:6px 9px 8px;color:var(--hp-ink);overflow-wrap:anywhere}.hhPulseDetail p{white-space:pre-wrap;margin:0 0 5px;max-height:150px;overflow:auto}.hhPulseDetail a,.hhPulseCreate{color:inherit;text-decoration:underline;font-weight:650}.hhPulseIcon{display:grid;place-items:center;color:white}.hhPulseIcon .hhWorldGlyph{width:25px;height:25px}.hhYourPulse .hhPulseNext,.hhPulseCreate{font-size:12px;padding:7px 3px}.hhYourPulse .hhWorldHead{margin-bottom:4px}.hhYourPulse .hhWorldHead h2{flex:1}@keyframes hhPulseIn{from{opacity:.5;transform:translateY(3px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.hhYourPulse .hhPulseRow{animation:none}.hhPulseChevron svg{transition:none}}`}</style>
   </section>
   <details className="hhWorldDisclosure"><summary>Your World <span aria-hidden="true">›</span></summary>
   <section className="hhWorldSection" aria-label="Your World">
