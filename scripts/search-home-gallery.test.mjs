@@ -1,3 +1,4 @@
+import {buildDiscoveryTopics} from "../app/search/home-discovery-topics.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
@@ -91,4 +92,21 @@ test("idle media selects sharp editorial ambience, not the last blurry search-re
  assert.doesNotMatch(card,/useHomeInterestReel\(/);
  assert.match(card,/const photoUrl=safeGalleryUrl\(currentPhoto\?\.imageUrl\)\|\|safeGalleryUrl\(currentPhoto\?\.thumbnailUrl\)/);
  assert.match(layered,/safeGalleryUrl\(item\.imageUrl\)\|\|safeGalleryUrl\(item\.thumbnailUrl\)/);
+});
+
+
+test("discovery uses the current public topic, deduplicates related questions and does not invent past searches",()=>{
+ assert.equal(buildDiscoveryTopics("  engine oil  ")[0].question,"engine oil");
+ assert.equal(buildDiscoveryTopics("engine oil")[0].kind,"latest");
+ assert.ok(buildDiscoveryTopics("engine oil").slice(1).every(x=>x.kind==="related"));
+ assert.equal(buildDiscoveryTopics("unknown subject")[1].kind,"discover");
+ assert.ok(buildDiscoveryTopics("").every(x=>x.kind==="discover"));
+ const duplicate=buildDiscoveryTopics("How do animals communicate?");
+ assert.equal(new Set(duplicate.map(x=>x.question.toLowerCase())).size,duplicate.length);
+ assert.equal(duplicate.length,4);
+ const rail=readFileSync(new URL("../app/search/SearchFeatureRails.tsx",import.meta.url),"utf8");
+ assert.match(rail,/if\(editorial\)return;[\s\S]*?sessionStorage\.getItem/);
+ assert.match(rail,/searchedQuery===currentQuery/);
+ assert.ok(rail.indexOf("editorial&&discoveryTopics.map")<rail.indexOf("rotatingPhotos.slice(0,3).map"));
+ assert.match(rail,/onClick=\{\(\)=>onPhotoQuery\(topic\.question\)\}/);
 });
