@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useMemo,useRef,useState,type CSSProperties} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState,type CSSProperties} from "react";
 import Link from "next/link";
 import "./quran-magazine.css";
 import {loadQuranChapter} from "../lib/quran-verses";
@@ -24,7 +24,8 @@ export default function QuranMagazine(){
  const noticeTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const announce=(message:string)=>{setVerseNotice(message);if(noticeTimer.current)clearTimeout(noticeTimer.current);noticeTimer.current=setTimeout(()=>setVerseNotice(""),2300)};
  useEffect(()=>()=>{if(noticeTimer.current)clearTimeout(noticeTimer.current)},[]);
- const stopPlayback=()=>{audioAttempt.current++;audioKey.current=null;const audio=audioRef.current;if(audio){audio.pause();audio.removeAttribute("src");audio.load()}setPlayingVerse(null);setAudioPaused(false)};
+ const stopPlayback=useCallback(()=>{audioAttempt.current++;audioKey.current=null;const audio=audioRef.current;if(audio){audio.pause();audio.removeAttribute("src");audio.load()}setPlayingVerse(null);setAudioPaused(false)},[]);
+ useEffect(()=>{window.addEventListener("1muslim:quran-recitation-studio",stopPlayback);return()=>window.removeEventListener("1muslim:quran-recitation-studio",stopPlayback)},[stopPlayback]);
  useEffect(()=>{const audio=audioRef.current;return()=>{audioAttempt.current++;audioKey.current=null;if(audio){audio.pause();audio.removeAttribute("src");audio.load()}}},[selected]);
  useEffect(()=>{setPlayingVerse(null);setAudioPaused(false);setShowScrollProgress(false);if(progressHideTimer.current)clearTimeout(progressHideTimer.current)},[selected]);
  const playVerse=(verse:Verse)=>{
@@ -65,10 +66,10 @@ export default function QuranMagazine(){
  const bookmarkKey=bookmarkIdentity?"1muslim:quran-bookmarks:"+bookmarkIdentity:"";
  useEffect(()=>{let saved:string[]=[];try{const value=JSON.parse((bookmarkKey&&localStorage.getItem(bookmarkKey))||"[]");if(Array.isArray(value))saved=value.filter((v:unknown):v is string=>typeof v==="string"&&/^\d{1,3}:\d{1,3}$/.test(v))}catch{}setBookmarks(saved);setBookmarkScope(bookmarkKey)},[bookmarkKey]);
  const toggleBookmark=(verse:Verse)=>{
-  if(!bookmarkKey){announce("Bookmarks are loading. Tap again shortly.");return}
+  if(!bookmarkKey||bookmarkScope!==bookmarkKey){announce("Bookmarks are loading. Tap again shortly.");return}
   const key=verse.verse_key;const current=bookmarkScope===bookmarkKey?bookmarks:[];
   const saved=current.includes(key),next=saved?current.filter(v=>v!==key):[...current,key];
-  try{localStorage.setItem(bookmarkKey,JSON.stringify(next));if(!saved){localStorage.setItem("1muslim:quran-magazine-last",key);setLastVerse(key)}setBookmarks(next);setBookmarkScope(bookmarkKey);announce(saved?"Bookmark removed":"Verse "+key+" bookmarked")}catch{announce("Bookmark could not be saved on this device.")}
+  try{localStorage.setItem(bookmarkKey,JSON.stringify(next));setBookmarks(next);setBookmarkScope(bookmarkKey);announce(saved?"Bookmark removed":"Verse "+key+" bookmarked")}catch{announce("Bookmark could not be saved on this device.")}
  };
  const [activityStatus,setActivityStatus]=useState("");
  const todayKey=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
@@ -112,10 +113,10 @@ export default function QuranMagazine(){
  useEffect(()=>{if(selected===null||!verses.length)return;const root=reader.current;if(!root)return;const observer=new IntersectionObserver(entries=>{const already=new Set<string>();const newly=entries.filter(e=>e.isIntersecting&&e.intersectionRatio>=.55).map(e=>e.target.getAttribute("data-verse")).filter((v):v is string=>!!v&&!already.has(v)&&!!already.add(v));if(!newly.length)return;logReading(newly);setVisited(previous=>{const combined=[...new Set([...previous,...newly])];if(combined.length===previous.length)return previous;try{localStorage.setItem("1muslim:quran-library-visited",JSON.stringify(combined))}catch{}return combined})},{root,threshold:[.55]});root.querySelectorAll("[data-verse]").forEach(node=>observer.observe(node));return()=>observer.disconnect()},[selected,verses,readingUser,renderLimit]);
  const chapterListRef=useRef<HTMLDivElement|null>(null);
  const browseAtRef=useRef<HTMLSpanElement|null>(null);
- const [lastVerse,setLastVerse]=useState(""),[englishFirst,setEnglishFirst]=useState(false),[showEnglish,setShowEnglish]=useState(true),[floating,setFloating]=useState(false);
+ const lastVerse=bookmarkKey&&bookmarkScope===bookmarkKey?bookmarks[bookmarks.length-1]||"":"";
+ const [englishFirst,setEnglishFirst]=useState(false),[showEnglish,setShowEnglish]=useState(true),[floating,setFloating]=useState(false);
  const reader=useRef<HTMLDivElement>(null),settle=useRef<ReturnType<typeof setTimeout>|null>(null),land=useRef<ReturnType<typeof setTimeout>|null>(null);
  const pendingLegacyVerse=useRef<string|null>(null);
- useEffect(()=>{try{setLastVerse(localStorage.getItem("1muslim:quran-magazine-last")||"")}catch{}},[]);
  useEffect(()=>{let alive=true;fetch(API+"/chapters?language=en").then(r=>r.json()).then(d=>{if(alive)setChapters(d.chapters||[])}).catch(()=>{});return()=>{alive=false}},[]);
  useEffect(()=>{
   if(selected!==null)return;
