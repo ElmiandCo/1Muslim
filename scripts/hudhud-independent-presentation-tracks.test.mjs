@@ -58,7 +58,8 @@ test("portrait and repeated URLs never inherit another scene's preloader readine
  assert.match(stage,/const shownPhotoSrc=photo&&loadedPhotoSrc===photo\.src\?photo\.src:previousPicture\?\.src/);
  // Exercise the actual render predicates, not a substitute model.
  const start=stage.indexOf("const loadedPhotoSrc=loadedPicture");
- const end=stage.indexOf(" useEffect",start);
+ const end=stage.indexOf(" useLayoutEffect",start);
+ assert.ok(start>=0&&end>start,"extract only render predicates, not effect hooks");
  const ready=stage.match(/const hasLoadedPicture=Boolean\([^;]+;/)[0];
  const shown=stage.match(/const shownPhotoSrc=[^;]+;/)[0];
  const check=new Function("loadedPicture","previousPictureState","pictureKey","matchesContext","exactBeat","blockedPhotos","photo",stage.slice(start,end)+ready+shown+"return {loadedPhotoSrc,hasLoadedPicture,shownPhotoSrc};");
