@@ -80,7 +80,7 @@ export default function HudHudProfileSlide({
     </div>
    </div>
   </article>
-  <section className="hhProfilePane hhProfileSettings" aria-label="Your World, My Posts and profile settings">
+  <section className="hhProfilePane hhProfileSettings" aria-label="Your Pulse, Your World and profile settings">
    <div className="hhProfileWorldScroll">
     <HudHudProfileWorld key={memberId} memberId={memberId} onOpenAnalytics={()=>openSettings("analytics")}/>
     <details className="hhProfileSettingsDisclosure">

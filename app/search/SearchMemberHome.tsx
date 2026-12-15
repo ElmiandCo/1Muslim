@@ -1,8 +1,9 @@
 "use client";
+import {parseParallelResearch} from "../lib/hudhud-parallel-research.mjs";
 import {createHomeConversation} from "../lib/hudhud-home-conversation";
 import {hudHudShoppingIntent} from "../lib/hudhud-shopping-intent";
 import type {HudHudShopVoice} from "../lib/hudhud-shop-presentation";
-import {acousticTurn,continuousVoiceEnabled,voiceTimings} from "../lib/hudhud-acoustic-turn";
+import {acousticTurn,continuousVoiceEnabled,voiceTimings,shortLocalVoiceTurn,HUDHUD_LOCAL_VOICE_FALLBACK_MS} from "../lib/hudhud-acoustic-turn";
 import HudHudHomeTheme from "./HudHudHomeTheme";
 import {interfaceAction} from "../lib/hudhud-interface";
 
@@ -30,7 +31,8 @@ import {hudHudExplanationPrompt,hudHudReleaseIntroForAnswer,hudHudCommitRecogniz
 import {homeReply,photoFailure} from "../lib/hudhud-home-reply";
 import {imageQueryFromHudHud} from "../lib/hudhud-presentation";
 import {useHomeEntryReady,useHomeEntryMic} from "./HomeIntroBoundary";
-import {HOME_ENTRY_WELCOME,listenForHomeEntryNarration,listenForHomeEntryAudio,publishHomeEntryProgress} from "./hudhud-entry";
+import {HOME_ENTRY_WELCOME,HOME_ENTRY_STORIES_WELCOME,listenForHomeEntryNarration,listenForHomeEntryAudio,publishHomeEntryProgress} from "./hudhud-entry";
+import {GUEST_MAINTENANCE} from "../lib/guest-maintenance";
 import {useHudHudInPlaceReply} from "./useHudHudInPlaceReply";
 import {hudHudOrbMovementIntent} from "../lib/hudhud-orb-movement";
 import {pausedSlideFollowup,answerInPlace,interruptSelectedShopNarration} from "../lib/hudhud-in-place-answer";
@@ -40,7 +42,7 @@ import {hudHudOfferedFollowup,hudHudResolveOfferedFollowup,hudHudChoiceReply} fr
 import {hudHudImageSubject} from "../lib/hudhud-image-subject";
 import {createHudHudAiVoicePlayer} from "../lib/hudhud-ai-voice-player";
 import {hudHudConversationalWelcome,welcomeDemo} from "../lib/hudhud-conversational-welcome";
-import {hudHudQuickGreeting} from "../lib/hudhud-quick-greeting";
+import {hudHudQuickGreeting,hudHudLocalIdentityReply} from "../lib/hudhud-quick-greeting";
 import {hudHudExplicitStyle,hudHudRevisionIntent} from "../lib/hudhud-interaction-intelligence";
 import {useHudHudBargeIn,hudHudSoundsLikeOwnVoice} from "../lib/use-hudhud-barge-in";
 import {beginHudHudGreeting,endHudHudGreeting,newHudHudGreetingGuard,suppressHudHudGreetingResult} from "../lib/hudhud-startup-greeting-guard";
@@ -64,6 +66,12 @@ import HudHudCardComposer from "./HudHudCardComposer";
 import SearchCinematicRipples from "./SearchCinematicRipples";
 import SearchDraggableDisplayName from "./SearchDraggableDisplayName";
 import HudHudImageStudio,{HudHudCreatedImageCard,type HudHudCreatedImage} from "../components/HudHudImageStudio";
+import {parseStoriesLaunch,storiesHandoffKey,type StoriesLaunch} from "./stories-launch";
+import {parseStoriesHomeCharacter,type StoriesHomeCommand} from "./stories-home-character.mjs";
+import {matchStoriesCharacter} from "./stories-director.mjs";
+import {parseLibrary} from "../lib/stories-library-contract";
+import {readPortraitVersions} from "../lib/stories-portrait-contract.mjs";
+import {StoriesHomeCharacterCard,type StoriesHomeSelection} from "./StoriesHomeCharacterCard";
 import HudHudHeardReview,{useHudHudHeardReview} from "../components/HudHudHeardReview";
 import {hudHudExplicitImageRequest} from "../lib/hudhud-image-creation";
 import ProfileImmersiveStage,{type ProfileSearchRequest} from "../profile/ProfileImmersiveStage";
@@ -78,6 +86,7 @@ import {paneRequest} from "../lib/hudhud-pane-request";
 import {cinemaCommand} from "../lib/hudhud-cinema";
 import {nasaCommand,nasaQuestionFollowup} from "../lib/hudhud-nasa";
 import {parseHudHudLocalAction} from "../lib/hudhud-member-actions";
+import {pulseCommand,stagePulseHandoff} from "../lib/pulse";
 import {parseHudHudDirectorDirective} from "../lib/hudhud-director-commands";
 import {prefetchMemberResults,getPrefetchedMemberResults,type MemberWebSearchResults} from "../lib/member-search-handoff";
 import SearchHomeTopResults from "./SearchHomeTopResults";
@@ -190,6 +199,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
  },[request?.query,request?.mode]);
  const [imageStudioPrompt,setImageStudioPrompt]=useState<string|null>(null);
  const [createdImage,setCreatedImage]=useState<HudHudCreatedImage|null>(null);
+ const [storiesSelection,setStoriesSelection]=useState<StoriesHomeSelection|null>(null);
+ const [storiesNotice,setStoriesNotice]=useState("");
+ const storiesLookup=useRef<AbortController|null>(null);
+ useEffect(()=>{setStoriesSelection(null);setStoriesNotice("");return()=>{storiesLookup.current?.abort();storiesLookup.current=null}},[member?.id]);
  const studioMicPausedBefore=useRef(false);
  const [thinking,setThinking]=useState(false);
  const [revisionPending,setRevisionPending]=useState(false);
@@ -675,7 +688,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   }:current);
   return true;
  };
- const say=(text:string,onEnd?:()=>void,onProgress?:(elapsedMs:number,durationMs:number|null)=>void,startupGreeting=false,onEntryBoundary?:(index:number)=>void)=>{
+ const say=(text:string,onEnd?:()=>void,onProgress?:(elapsedMs:number,durationMs:number|null)=>void,startupGreeting=false,onEntryBoundary?:(index:number)=>void,onOutput?:()=>void)=>{
   if(!voiceOnRef.current){onEnd?.();return}
   lastSpokenText.current=text;
   if(soundIntroGate.current){onEnd?.();return}
@@ -689,7 +702,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   const player=voicePlayer.current||(voicePlayer.current=createHudHudAiVoicePlayer({allowNativeFallback:true}));
   void player.play(words,()=>{if(epoch!==audioEpoch.current)return;setSpeechPending(false);setSpeaking(true)},onProgress?{onProgress,onBoundary:startupGreeting?index=>{
    if(epoch===audioEpoch.current){setWelcomeChars(index);onEntryBoundary?.(index)}
-  }:undefined}:undefined).then(played=>{
+  }:undefined,onOutput}:onOutput?{onOutput}:undefined).then(played=>{
    if(epoch!==audioEpoch.current)return;
    if(startupGreeting)endHudHudGreeting(greetingGuard.current);
    if(voiceYieldingRef.current){speechActive.current=false;setSpeaking(false);setSpeechPending(false);return}
@@ -754,7 +767,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    (!entry&&landingVoiceInterrupted.current)||speechTranscribing.current||userSpeaking.current||welcomed.current||document.hidden)return;
   welcomed.current=true;if(entry)entryNarrating.current=true;
   const greeting=hudHudConversationalWelcome(nameOf(member),lastVisitAt.current);
-  const text=entry?HOME_ENTRY_WELCOME:arrivalScript(arrival.stage,greeting.slice(0,greeting.indexOf(". ")+1),welcomeDemo);
+  const text=entry?(!GUEST_MAINTENANCE&&Boolean(member?.id)?HOME_ENTRY_STORIES_WELCOME:HOME_ENTRY_WELCOME):arrivalScript(arrival.stage,greeting.slice(0,greeting.indexOf(". ")+1),welcomeDemo);
   setWelcomeText(text);setWelcomeChars(0);setWelcomeActive(true);
   if(welcomeClear.current!==null)window.clearTimeout(welcomeClear.current);
   // One natural voice take: no clicks or gaps from three separate TTS calls.
@@ -800,7 +813,59 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   inPlace.reply({answer:answer||undefined,request:request||undefined});
   setSearch("");setManualDraft("");setLiveTranscript("");return true;
  };
+ const canOpenStories=!GUEST_MAINTENANCE&&Boolean(member?.id);
+ const openStories=(launch:StoriesLaunch={mode:"studio",prompt:""})=>{
+  if(!canOpenStories||!member?.id)return false;
+  const params=new URLSearchParams();
+  if(launch.mode!=="studio")params.set("mode",launch.mode);
+  if(launch.prompt){
+   const nonce=globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
+   try{sessionStorage.setItem(storiesHandoffKey(member.id),JSON.stringify({...launch,nonce,createdAt:Date.now()}));params.set("draft",nonce)}
+   catch{showVisualConfirmation("Open Stories from the account shortcuts, then enter your creative prompt there.");return true}
+  }
+  disarmMic();stopAudio();requestSequence.current++;setThinking(false);setRevisionPending(false);
+  setComposerOpen(false);setFocused(false);setManualDraft("");setSearch("");setLiveTranscript("");setProfileSlideOpen(false);
+  router.push("/stories"+(params.size?"?"+params.toString():""));return true;
+ };
+ const clearStoriesSelection=()=>{storiesLookup.current?.abort();storiesLookup.current=null;setStoriesSelection(null);setStoriesNotice("")};
+ const showStoriesCharacter=async(command:Exclude<StoriesHomeCommand,{kind:"return"}>,memberId:string)=>{
+  storiesLookup.current?.abort();const controller=new AbortController();storiesLookup.current=controller;
+  setStoriesSelection(null);setStoriesNotice("Opening your private character…");
+  setSearch("");setManualDraft("");setLiveTranscript("");setComposerOpen(false);setFocused(false);userInput.current?.blur();
+  if(command.kind==="show"){
+   stopAudio();requestSequence.current++;setRequest(null);setThinking(false);setRevisionPending(false);setCardReply(null);setHomeStoryboard(null);homeImageReply.current=null;setGalleryReplyImages([]);setHomeWebResults(null);setCreatedImage(null);setClosingIllustration(null);setAnswerFailure("");setProfileSlideOpen(false);setShopSubject("");setQuranAnalytics(false);setPresentationQuestion("");
+  }
+  try{
+   const opts={headers:{"x-stories-member":memberId},credentials:"same-origin" as const,cache:"no-store" as const,signal:controller.signal};
+   const [lib,portraits]=await Promise.all([fetch("/api/hudhud/stories-library",opts),fetch("/api/hudhud/stories-portraits",opts)]);
+   if(controller.signal.aborted)return;
+   if(!lib.ok)throw Error("Private character library is temporarily unavailable.");
+   const data=parseLibrary(await lib.json());if(controller.signal.aborted)return;if(!data)throw Error("Private character library is temporarily unavailable.");
+   const matched=matchStoriesCharacter(data.characters,command.name);
+   if(matched.kind!=="found"){setStoriesNotice(matched.kind==="ambiguous"?"Several characters have that name. Select the intended one in Stories.":"That character is not in your saved library.");return}
+   const character=matched.character;
+   const versions:Record<string,string>=portraits.ok?readPortraitVersions((await portraits.json()).portraits):{};
+   const version=Object.hasOwn(versions,character.id)?versions[character.id]:null;
+   if(controller.signal.aborted)return;
+   setStoriesSelection({character,mode:command.kind,portraitUrl:version?"/api/hudhud/stories-portraits?"+new URLSearchParams({character:character.id,version}):null});
+   setStoriesNotice("");
+  }catch(error){if(!controller.signal.aborted)setStoriesNotice(error instanceof Error?error.message:"Could not load the character.")}
+  finally{if(storiesLookup.current===controller)storiesLookup.current=null}
+ };
  const runQuestion=(text:string,mode:"search"|"hudhud"|"chat",displayTopic="")=>{
+  const storiesCommand=canOpenStories?parseStoriesHomeCharacter(text):null;
+  if(storiesCommand?.kind==="return"&&(storiesSelection||storiesLookup.current||storiesNotice)){
+   clearStoriesSelection();setSearch("");setManualDraft("");setLiveTranscript("");return;
+  }
+  if(storiesCommand&&storiesCommand.kind!=="return"&&member?.id){void showStoriesCharacter(storiesCommand,member.id);return}
+  if(storiesLookup.current||storiesNotice||storiesSelection?.mode==="show")clearStoriesSelection();
+  const storiesLaunch=parseStoriesLaunch(text);
+  if(storiesLaunch){
+   if(canOpenStories&&openStories(storiesLaunch))return;
+   setSearch("");setManualDraft("");setLiveTranscript("");
+   showVisualConfirmation(GUEST_MAINTENANCE?"Stories is temporarily unavailable during account maintenance.":"Sign in to open your private Stories studio.");return;
+  }
+  if(parseParallelResearch(text)&&fusionPort.current?.(text)){setSearch("");setManualDraft("");setLiveTranscript("");return}
   if(hudHudProfileSlideIntent(text)){
    inPlace.cancel();stopAudio();stopRecognition();
    setProfileSlideOpen(true);setComposerOpen(false);setManualDraft("");setSearch("");setLiveTranscript("");
@@ -897,9 +962,10 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    setManualDraft("");userInput.current?.blur();setFocused(false);
    setHomeWebResults(null);setGalleryReplyImages([]);setHomeStoryboard(null);
    conversation.complete(conversation.begin(question,true),greeting);
-   homeImageReply.current=null;setCardReply({role:"assistant",content:greeting});
+   homeImageReply.current=null;setCardReply({role:"assistant",content:greeting,...(hudHudLocalIdentityReply(greeting)?{homeVisual:"identity" as const}:{})});
    setPresentationQuestion("");setSearch("");setLiveTranscript("");
-   if(voiceOnRef.current)say(greeting);
+   timing.textReady();
+   if(voiceOnRef.current)say(greeting,undefined,undefined,false,undefined,timing.output("answer"));
    return;
   }
   const globalDirective=hudhudAuthority.mode==="director"?parseHudHudDirectorDirective(question):null;
@@ -927,7 +993,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    })();
    return;
   }
-  const imageRequest=hudHudExplicitImageRequest(question);
+  const imageRequest=pulseCommand(question)==="/pulse?compose=1"?null:hudHudExplicitImageRequest(question);
   if(imageRequest){
    studioMicPausedBefore.current=paused;setPaused(true);
    stopRecognition();stopAudio();setHomeStoryboard(null);homeImageReply.current=null;
@@ -943,6 +1009,9 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
    stopRecognition();stopAudio();setHomeStoryboard(null);homeImageReply.current=null;
    userInput.current?.blur();setFocused(false);setSearch("");setVoiceError("");
    try{sessionStorage.setItem("1muslim:hudhud:return","/search")}catch{}
+   if(action.href==="/pulse?compose=1"&&stagePulseHandoff(question,true)){
+    const before=paused;setPaused(true);window.addEventListener("1muslim:pulse-closed",()=>setPaused(before),{once:true});return;
+   }
    router.push(action.href);return;
   }
   // Review an already-spoken point locally without creating a new paid AI
@@ -1306,10 +1375,16 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     const raw=rawTranscript.current||spoken.trim();
     rememberHeard(raw,"voice");
    };
+   const fastLocalTurn=(words:string)=>!speechActive.current&&!greetingGuard.current.active&&!storyPausedRef.current&&!composerOpenRef.current&&!visualSpeech.current&&!pendingSearchReview.current&&!pendingVisualConfirmation.current&&!pendingAssistantOffer.current&&!quranReaderOpen&&!quranAnalytics&&shortLocalVoiceTurn(words);
    const finishRecognized=()=>{
     const raw=normalizeSpokenHudHudQuestion(spoken.trim());
     if(!raw)return;
     carried=rawCarry="";
+    if(fastLocalTurn(raw)){
+     unfinishedVoice.current=pendingRecognizedDraft="";setLiveTranscript("");speechTranscribing.current=false;
+     rememberRecognized();setSearch("");triggerSubmitPulse();
+     liveVoiceSubmit.current(raw,"chat");return;
+    }
     if(conversationTurn(raw)){
      unfinishedVoice.current=pendingRecognizedDraft="";setLiveTranscript("");speechTranscribing.current=false;
      rememberRecognized();setSearch("");triggerSubmitPulse();
@@ -1448,12 +1523,14 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     unfinishedVoice.current=snapshot;
     const plan=hudHudVoiceSettledPlan(snapshot);
     const review=hudHudVoiceSearchReview(snapshot,pendingSearchReview.current,searchHabit.current);
-    if(!plan.autoSubmit&&review.kind==="pass"&&!conversationTurn(snapshot)&&!(pendingAssistantOffer.current&&hudHudChoiceReply(snapshot)))return;
+    const local=fastLocalTurn(snapshot);
+    if(!local&&!plan.autoSubmit&&review.kind==="pass"&&!conversationTurn(snapshot)&&!(pendingAssistantOffer.current&&hudHudChoiceReply(snapshot)))return;
     if(dictationSilence.current)clearTimeout(dictationSilence.current);
     dictationSilence.current=setTimeout(()=>{
      if(document.hidden||unfinishedVoice.current!==snapshot)return;
+     if(local&&(!micEnabledByTap.current||!fastLocalTurn(snapshot)))return;
      finishRecognized();spoken="";
-    },plan.silenceMs);
+    },local?HUDHUD_LOCAL_VOICE_FALLBACK_MS:plan.silenceMs);
    };
    const isEcho=echoSegments();
    let reviewedSegment=0;
@@ -1553,6 +1630,19 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     }
     const explicitPending=hudHudVoiceCommitPending(fresh,pendingRecognizedDraft);
     if(explicitPending){consumed=total;finishRecognized();spoken="";return;}
+    // Exact first-party turns bypass long search planning, not mic consent.
+    if(fastLocalTurn(spoken)){
+     const localText=spoken;
+     if(dictationSilence.current)clearTimeout(dictationSilence.current);
+     const commit=()=>{
+      if(recognition.current!==rec||document.hidden||!micEnabledByTap.current||consumed===total||spoken!==localText||!fastLocalTurn(localText))return false;
+      if(dictationSilence.current)clearTimeout(dictationSilence.current);
+      consumed=total;finishRecognized();spoken="";return true;
+     };
+     endpoint.final(localText,commit,true);
+     dictationSilence.current=setTimeout(commit,HUDHUD_LOCAL_VOICE_FALLBACK_MS);
+     return;
+    }
     const recognizedDraft=hudHudVoiceSearchQuery(spoken);
     if(recognizedDraft)pendingRecognizedDraft=recognizedDraft;
     // Only explicit stop/wait interrupts TTS; others wait for sentence boundary.
@@ -1882,12 +1972,17 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
     <HudHudHomeTheme night={night}/>
     {(hudhudAuthority.mode==="director"||hudhudAuthority.isOwner)&&
      <Link className="smhOrb" href="/admin/hudhud-director" aria-label="HudHud Director and account relationships" title="HudHud Director">D</Link>}
+    {canOpenStories&&<button className="smhOrb" type="button" aria-label="Open Stories by HudHud" title="Stories by HudHud" onClick={()=>openStories()}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3Z"/></svg></button>}
     <Link className="smhOrb smhPlus" href="/create" aria-label="Open Creator Studio to add a post" title="Create">+</Link>
     <button className="smhOrb" aria-label="Settings" title="Settings" type="button" onClick={()=>{if(member)runQuestion("show my profile","hudhud");else window.dispatchEvent(new CustomEvent("1muslim:open-settings",{detail:{section:"home"}}))}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M10 2h4l.6 2.4 1.6.9 2.4-.7 2 3.5-1.8 1.7v1.9l1.8 1.7-2 3.5-2.4-.7-1.6.9L14 20h-4l-.6-2.4-1.6-.9-2.4.7-2-3.5 1.8-1.7v-1.9L3.4 8.6l2-3.5 2.4.7 1.6-.9L10 2Z"/></svg></button>
     <button className="smhOrb" type="button" onClick={()=>{if(window.confirm("Sign out of 1Muslim?"))void onSignOut()}} aria-label="Sign out" title="Sign out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5"/><path d="M14 8l4 4-4 4M18 12H8"/></svg></button>
    </nav>
   </header>
-  <section className="smhWelcome" data-search-expanded={composerHeight>40?"true":"false"}
+  {profileSlideOpen&&member&&<HudHudProfileSlide memberId={member.id} name={displayName} username={member.username} hideId={member.hide_1muslim_id}
+     avatarUrl={avatar(member)} coverUrl={profileCover} bio={member.bio||null}
+     xp={member.xp_total??null} city={member.city} state={member.state} country={member.country} night={night}
+     onClose={()=>setProfileSlideOpen(false)}/>}
+   <section className="smhWelcome" data-search-expanded={composerHeight>40?"true":"false"}
    style={{"--smh-search-lift":homeSearchLift(composerHeight)+"px"} as CSSProperties}>
     <SearchDraggableDisplayName
      memberId={member?.id||null}
@@ -1952,13 +2047,11 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
   </section>
   <FridayOwnershipCelebration/>
    {revisionPending&&thinking&&<span className="smhSilentBargeHint" role="status">Updating with your new factor…</span>}
-   <div className="smhResponseSpace" data-has-request={request||createdImage||profileSlideOpen?"true":"false"}
+   <div className="smhResponseSpace" data-has-request={request||createdImage||storiesSelection?"true":"false"}
    >
-   {profileSlideOpen&&member?<HudHudProfileSlide memberId={member.id} name={displayName} username={member.username} hideId={member.hide_1muslim_id}
-     avatarUrl={avatar(member)} coverUrl={profileCover} bio={member.bio||null}
-     xp={member.xp_total??null} city={member.city} state={member.state} country={member.country} night={night}
-     onClose={()=>setProfileSlideOpen(false)}/>:<>
-   {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
+      {storiesNotice&&<p role="status" style={{padding:12,textAlign:"center"}}>{storiesNotice}</p>}
+      {storiesSelection&&<StoriesHomeCharacterCard key={storiesSelection.character.id+":"+storiesSelection.mode} selection={storiesSelection} night={night} onClose={clearStoriesSelection} hasAnswer={Boolean(cardReply?.content&&request?.mode!=="chat")} onRead={()=>{if(cardReply?.content&&request?.mode!=="chat"){const prior=homeImageReply.current;if(prior)playHomeImageStory(prior.line,prior.index,homeStoryboard?.sceneIndex??0);else say(cardReply.content)}}}/>}
+      {createdImage&&<HudHudCreatedImageCard image={createdImage} onRefine={()=>{studioMicPausedBefore.current=paused;setPaused(true);stopRecognition();stopAudio();setImageStudioPrompt(createdImage.prompt);}}/>}
    {!createdImage&&<SearchHudHudCardStack line={cardReply} privateConversation={request?.mode==="chat"} dragStorageKey={member?.id?"member:"+member.id:"member-loading"} quranAnalytics={quranAnalytics} quranAnalyticsUserId={member?.id??null} quranAnalyticsExpanded={quranAnalyticsExpanded} onQuranAnalyticsExpandedChange={setQuranAnalyticsExpanded} errorMessage={answerFailure} freeLimitReached={freeLimitReached} welcomeText={welcomeText} welcomeChars={welcomeChars} welcomeActive={welcomeActive} liveTranscript={liveTranscript} heardText={heardTurns[0]?.text||""} closingIllustration={closingIllustration} storyboard={homeStoryboard} completedPresentation={completedPresentation} speaking={speaking} listening={listening||bargeInActive}
      onColorSelected={()=>{
       conversation.reset();setShopSubject("");stopAudio();homeImageReply.current=null;pendingAssistantOffer.current=null;
@@ -1974,7 +2067,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
        runQuestion(next.query,"hudhud");
        return true;
      }}
-     startWelcome={arrival.offer&&!manualDraft&&!focused&&!request&&!welcomed.current&&!landingVoiceInterrupted.current?enableFirstVisitSound:undefined}
+     startWelcome={arrival.offer&&!profileSlideOpen&&!manualDraft&&!focused&&!request&&!welcomed.current&&!landingVoiceInterrupted.current?enableFirstVisitSound:undefined}
      deferWelcome={()=>{arrival.dismiss();if(soundIntroGate.current)deferFirstVisitSound()}}
      stopWelcome={()=>{if(greetingGuard.current.active)stopAudio();setWelcomeActive(false)}}
      preparing={thinking} voicePending={speechPending} night={night} editorial forceCommandCenter introPermissionReady={micPermission!=="checking"||!autoMicEnabled}
@@ -2026,8 +2119,7 @@ export default function SearchMemberHome({onSignOut,onOpenResults}:{onSignOut:()
      stopRecognition();stopAudio();
      onOpenResults(request.query);
     }}>All search results ↗</Link>}
-   </>}
-   {composerOpen&&(profileSlideOpen&&member||createdImage)&&<div className="smhCompanionComposer">
+   {composerOpen&&createdImage&&<div className="smhCompanionComposer">
     <HudHudCardComposer active={composerOpen} draft={manualDraft} speechText={liveTranscript} listening={listening} disabled={thinking}
      onChange={next=>{setManualDraft(next);setSearch(next)}} onSend={()=>{const message=manualDraft.trim();if(message&&!thinking){setComposerOpen(false);triggerSubmitPulse();runQuestion(message,"search")}}}
      onClose={()=>setComposerOpen(false)} onMicrophone={toggleMic}/>

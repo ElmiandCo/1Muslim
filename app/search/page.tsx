@@ -1,4 +1,5 @@
 "use client";
+import {GUEST_MAINTENANCE,showMaintenanceAccountNotice} from "../lib/guest-maintenance";
 import "./search.css";
 import "./search-results.css";
 import "./search-magnetic.css";
@@ -104,11 +105,12 @@ export default function SearchHub() {
     const params=new URLSearchParams(window.location.search);
     const mode=params.get("auth");
     if(mode||params.has("q")||params.has("code"))suppressHomeIntro();
-    if(["signin","signup","shahada","recover"].includes(mode||""))setAuthMode(mode as SearchAuthMode);
+    if(!GUEST_MAINTENANCE&&["signin","signup","shahada","recover"].includes(mode||""))setAuthMode(mode as SearchAuthMode);
     const next=params.get("next")||"/search";
     if(next.startsWith("/")&&!next.startsWith("//")&&!next.startsWith("/\\")&&!next.includes("://"))setAuthReturn(next);
   },[]);
   const openAuth=(mode:SearchAuthMode)=>{
+    if(GUEST_MAINTENANCE){showMaintenanceAccountNotice();return;}
     setGuestQuestion({text:"",id:0});
     if(!authMode)setAuthQuery(query);
     setQuery("");setSubmitted("");setTab("All");setAuthLeaving(false);setAuthMode(mode);
@@ -146,7 +148,7 @@ export default function SearchHub() {
   },[]);
   // The welcome is a layered sibling of the already-mounted Home below.
   const [homeIdentity,setHomeIdentity]=useState("");
-  const [account,setAccount]=useState<"checking"|"guest"|"member">("checking");
+  const [account,setAccount]=useState<"checking"|"guest"|"member">(GUEST_MAINTENANCE?"guest":"checking");
   // Unpaid first-time Home visitors choose Yes or No before interactive
   // HudHud is mounted. No means continue with normal free conversations.
   const [accessChoice,setAccessChoice]=useState<"checking"|"show"|"done">("checking");
@@ -206,6 +208,7 @@ export default function SearchHub() {
     setAccessChoice("done");
   };
   useEffect(()=>{
+    if(GUEST_MAINTENANCE)return;
     let active=true;
     const db=createClient();
     void db.auth.getUser().then(({data:{user}})=>{
@@ -324,6 +327,7 @@ export default function SearchHub() {
   const totalFor=(name:DiscoverKind)=>(result?.groups?.[name]||[]).length;
 
   const openHudHud=()=>{
+    if(GUEST_MAINTENANCE){if(homeMode){document.querySelector<HTMLTextAreaElement>('[aria-label="Search 1Muslim with HudHud"]')?.focus();}else{router.push("/search");}return;}
     const context=(submitted||query).trim().slice(0,90);
     router.push("/hudhud"+(context?"?q="+encodeURIComponent(context):""));
   };
@@ -381,13 +385,13 @@ export default function SearchHub() {
       </section>
     </main>;
   const welcomeReveal=completeHomeWelcome;
-  if(account==="member"&&!showAuth&&!fullResultsOpen)return <HomeIntroBoundary onSignUp={()=>openAuth("signup")} key={homeIdentity} bypassIntro={!homeIdentity||entryAccessIdentity!==homeIdentity} onOpenPlans={()=>router.push("/membership")} onSignIn={()=>openAuth("signin")} onSignOut={signOut} onReveal={welcomeReveal} onOpenFeature={href=>router.push(href)}>
+  if(account==="member"&&!showAuth&&!fullResultsOpen)return <HomeIntroBoundary onSignUp={()=>openAuth("signup")} key={homeIdentity} bypassIntro={!homeIdentity||entryAccessIdentity!==homeIdentity} onOpenPlans={()=>GUEST_MAINTENANCE?showMaintenanceAccountNotice():router.push("/membership")} onSignIn={()=>openAuth("signin")} onSignOut={signOut} onReveal={welcomeReveal} onOpenFeature={href=>router.push(href)}>
    <SearchMemberHome onSignOut={signOut} key={homeIdentity} onOpenResults={term=>commit(term,"push")}/>
   </HomeIntroBoundary>;
   // One visual Search Home shell for guests and members. The unauthenticated
   // state uses the same header, story, pricing and compact Explore geometry;
   // only the HudHud/avatar end of the search pill differs.
-  if(account==="guest"&&!showAuth&&homeMode)return <HomeIntroBoundary onSignUp={()=>openAuth("signup")} onOpenPlans={()=>router.push("/membership")} onSignIn={()=>openAuth("signin")} onReveal={welcomeReveal} onOpenFeature={href=>router.push(href)}><SearchGuestLanding
+  if(account==="guest"&&!showAuth&&homeMode)return <HomeIntroBoundary bypassIntro={GUEST_MAINTENANCE} onSignUp={()=>openAuth("signup")} onOpenPlans={()=>GUEST_MAINTENANCE?showMaintenanceAccountNotice():router.push("/membership")} onSignIn={()=>openAuth("signin")} onReveal={welcomeReveal} onOpenFeature={href=>router.push(href)}><SearchGuestLanding
     value={query} onValueChange={setQuery}
     onSubmit={()=>{
       const text=query.trim();

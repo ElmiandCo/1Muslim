@@ -1,5 +1,7 @@
 import {avatarDock} from "./hudhud-avatar-dock";
 import {HudHudFlight,type Box,type Point,type Space} from "../lib/hudhud-flight";
+import {emptyMediaCenter,advanceEmptyMediaFlight,emptyMediaExitTarget,emptyMediaStageMatches,findEmptyMediaStagePane,getEmptyMediaStageImage,refreshEmptyMediaExit,selectEmptyMediaAwareDock,emptyMediaGeometryKey,scopedPhotoCenterMask,type EmptyMediaFlightLeg,type EmptyMediaExit} from "../lib/hudhud-empty-media-policy.mjs";
+
 import type {HudHudMovement} from "../lib/hudhud-orb-movement";
 
 const key="1muslim:hudhud:placement:1";
@@ -36,7 +38,24 @@ export function bindHudHudFlight(layer:HTMLElement){
  let dock:Point|null=null;
  let lastDock:Point|null=null;
  let dockMix=0;
+ let lastFallbackDockPriority=false;
+ let lastMeasuredMediaGeometry="";
  let dirty=true,nextRead=0,pointer:number|null=null;
+ let centerLeg:EmptyMediaFlightLeg|null=null;
+ let centeredPane:HTMLElement|null=null;
+ let centeredScope:string|null=null;
+ let exit:EmptyMediaExit|null=null;
+ let fallbackBlocked:Box[]=[];
+ let fallbackVisible:Box={left:0,right:0,top:0,bottom:0};
+ // The stage must publish the resolved current scoped mode on exactly one
+ // actual pane, and the matching opaque scope on this root. An orb-only
+ // presentation or an absent image by itself is NOT a fallback signal.
+ function emptyPane(){
+  const scope=root.dataset.hudhudMediaScope;
+  if(!scope)return null;
+  const matches=[upper,lower].filter(node=>emptyMediaStageMatches(root,node,scope,"center"));
+  return matches.length===1?matches[0]:null;
+ }
  const mark=()=>{dirty=true};
  const observer=new ResizeObserver(mark);
  for(const node of [plane,upper,lower])observer.observe(node);
@@ -49,7 +68,11 @@ export function bindHudHudFlight(layer:HTMLElement){
    const a=node.getBoundingClientRect();
    return {left:a.left-b.left,right:a.right-b.left,top:a.top-b.top,bottom:a.bottom-b.top};
   };
-  const marker=root.querySelector('[data-cinema-dock="true"]');
+  // Background research must never steal the one living orb from the
+  // authoritative empty media pane or its verified-image departure.
+  lastMeasuredMediaGeometry=emptyMediaGeometryKey(root,upper,lower);
+  lastFallbackDockPriority=Boolean(emptyPane()||centerLeg||exit);
+  const marker=selectEmptyMediaAwareDock(root,lastFallbackDockPriority);
   if(marker){
    const box=rect(marker);
    dock={x:(box.left+box.right)/2,y:(box.top+box.bottom)/2};
@@ -75,10 +98,11 @@ export function bindHudHudFlight(layer:HTMLElement){
    if(box.right<=box.left||box.top<bottom.top||box.bottom>bottom.bottom)continue;
    focus=box;blocked.push(box);break;
   }
-  if(photo){
-   const dx=(top.right-top.left)*.19,dy=(top.bottom-top.top)*.18;
-   blocked.push({left:top.left+dx,right:top.right-dx,top:top.top+dy,bottom:top.bottom-dy});
-  }
+  // Exclude only the synthetic photo-center mask from fallback clearance.
+  // Actual buttons, captions, avatar and focus obstacles remain binding.
+  fallbackBlocked=blocked.slice();
+  const photoMask=scopedPhotoCenterMask(root,upper,lower,top,bottom,photo);
+  if(photoMask)blocked.push(photoMask);
   // The gap is traversable but must never be a resting place.
   const [first,last]=root.dataset.mediaPane==="bottom"?[bottom,top]:[top,bottom];
   const wide=last.left>=first.right-1;
@@ -88,6 +112,7 @@ export function bindHudHudFlight(layer:HTMLElement){
   const x=(vp?.offsetLeft??0)-b.left,y=(vp?.offsetTop??0)-b.top;
   let visible={left:Math.max(0,x),right:Math.min(w,x+(vp?.width??innerWidth)),
    top:Math.max(0,y),bottom:Math.min(h,y+(vp?.height??innerHeight))};
+  fallbackVisible={...visible};
   if(visible.bottom-visible.top<60||visible.right-visible.left<60)visible={left:0,right:w,top:0,bottom:h};
   return {w,h,visible,upper:top,lower:bottom,blocked,focus,photo,active:false,listening:false,energy:0,reduce:reduce.matches};
  }
@@ -95,6 +120,7 @@ export function bindHudHudFlight(layer:HTMLElement){
  const flight=new HudHudFlight(space,placement());
  const applyMovement=(mode:HudHudMovement)=>{
   if(flight.held){pendingMovement.set(root,mode);return}
+  if(mode!=="roam"){centerLeg=null;centeredPane=null;centeredScope=null;exit=null;delete root.dataset.hudhudEmptyMediaFlight;}
   pendingMovement.delete(root);avatar.returnToFlight();flight.setMovement(mode,space);dirty=true;
   try{if(flight.anchor===null)sessionStorage.removeItem(key);else sessionStorage.setItem(key,JSON.stringify(flight.anchor))}catch{}
   root.dataset.orbMovement=mode;
@@ -144,6 +170,10 @@ export function bindHudHudFlight(layer:HTMLElement){
  handle.addEventListener("click",click);
  return {
   tick(now:number,elapsed:number,energy:number,listening:boolean,active:boolean){
+   // A scope or pane swap may move cards without resizing either card.
+   // Refresh their measured boxes before choosing a center or exit target.
+   if(emptyMediaGeometryKey(root,upper,lower)!==lastMeasuredMediaGeometry)dirty=true;
+   if(Boolean(emptyPane()||centerLeg||exit)!==lastFallbackDockPriority)dirty=true;
    if(dirty||now>=nextRead){
     space=measure();nextRead=now+160;dirty=false;flight.invalidate();
    }
@@ -158,7 +188,69 @@ export function bindHudHudFlight(layer:HTMLElement){
    if(space.reduce&&root.dataset.idleDeck==="true")space.photo=true;
    const finished=flight.introComplete;
    const resting=root.dataset.sleeping==="true"&&!active&&!space.reduce&&!flight.movement;
-   flight.step(elapsed/1000*(resting?.12:1),space,root.dataset.orbMode);
+   const pane=emptyPane();
+   const movement=root.dataset.orbMovement;
+   const canAutoFlight=Boolean(!handle.disabled&&!handle.hasAttribute("inert")&&
+    !flight.anchor&&!flight.held&&!flight.coast&&pointer===null&&
+    (!movement||movement==="roam")&&(!flight.movement||flight.movement==="roam")&&!dock&&!dockMix&&!space.intro&&!space.depart&&
+    !root.dataset.avatarDock&&!root.dataset.cinema&&!root.dataset.nasa&&!root.dataset.full&&
+    root.dataset.chartFull!=="true"&&root.dataset.idleDeck!=="true"&&
+    (!root.dataset.prices||root.dataset.prices==="hidden")&&
+    (!root.dataset.orbMode||root.dataset.orbMode==="free"));
+   const center=pane&&canAutoFlight?emptyMediaCenter({mode:"center",media:pane===upper?space.upper:space.lower,
+    visible:fallbackVisible,radius:Math.max(40,flight.radius+3),elapsedMs:now,
+    reducedMotion:space.reduce,placementAllowed:true,blocked:fallbackBlocked}):null;
+   if(center&&pane){
+    const scope=root.dataset.hudhudMediaScope??null;
+    if(centeredScope!==scope||centeredPane!==pane)centerLeg=null;
+    exit=null;centeredPane=pane;centeredScope=scope;
+    // Keep the physics position and its accessible hit target together;
+    // zero-duration normal step preserves resize bookkeeping without roaming.
+    flight.step(0,space,root.dataset.orbMode);
+    centerLeg=advanceEmptyMediaFlight(centerLeg,flight.p,center,elapsed,space.reduce);
+    if(centerLeg){
+     flight.p=centerLeg.position;flight.v={x:0,y:0};flight.opacity=1;
+     root.dataset.hudhudEmptyMediaFlight=centerLeg.ms===700?"centered":"approaching";
+    }
+   }else{
+    // A cleared center request can also mean a subject change or another
+    // view. Only a verified-current marker for the same turn and scene,
+    // plus real mounted pixels, can authorize departure. No reveal delay.
+    if(centerLeg&&!pane&&canAutoFlight&&centeredPane&&centeredScope){
+      // A same-scene swap can publish decoded pixels in the other pane.
+      // Follow its authoritative lease, never the former center's DOM node.
+      const readyPane=findEmptyMediaStagePane(root,[upper,lower],centeredScope,"current");
+      const image=getEmptyMediaStageImage(root,readyPane,centeredScope);
+      if(readyPane&&image?.isConnected&&image.complete&&image.naturalWidth>0&&image.naturalHeight>0&&(image.currentSrc||image.src))
+       exit={pane:readyPane,image,scope:centeredScope,src:image.currentSrc||image.src,leg:null};
+     }
+     if(centerLeg){centerLeg=null;flight.invalidate()}
+    centeredPane=null;centeredScope=null;
+    // A swap during the departure may mount the same verified source in
+    // the other pane. Restart only the path, never the scene or its pixels.
+    if(exit&&canAutoFlight&&!pane)exit=refreshEmptyMediaExit(root,[upper,lower],exit);
+    if(exit&&(!canAutoFlight||pane||!exit.image.isConnected||!exit.pane.contains(exit.image)||
+       getEmptyMediaStageImage(root,exit.pane,exit.scope)!==exit.image||(exit.image.currentSrc||exit.image.src)!==exit.src||
+       exit.image.dataset.ready!=="true"||!exit.image.complete||exit.image.naturalWidth<=0||exit.image.naturalHeight<=0))exit=null;
+    const target=exit?emptyMediaExitTarget({position:flight.p,media:exit.pane===upper?space.upper:space.lower,
+      other:exit.pane===upper?space.lower:space.upper,visible:fallbackVisible,
+      radius:Math.max(25,flight.radius+7),blocked:fallbackBlocked}):null;
+    if(exit&&target){
+     // Use the original flight position/hit target and the same bounded
+     // approach. User grabs, new subjects, docks and special views win.
+     flight.step(0,space,root.dataset.orbMode);
+     exit.leg=advanceEmptyMediaFlight(exit.leg,flight.p,target,elapsed,space.reduce);
+     if(exit.leg){
+      flight.p=exit.leg.position;flight.v={x:0,y:0};flight.opacity=1;
+      root.dataset.hudhudEmptyMediaFlight="exiting";
+      if(exit.leg.ms===700){exit=null;flight.invalidate()}
+     }
+    }else{
+     exit=null;
+     delete root.dataset.hudhudEmptyMediaFlight;
+     flight.step(elapsed/1000*(resting?.12:1),space,root.dataset.orbMode);
+    }
+   }
    if(!finished&&flight.introComplete)root.dispatchEvent(new Event("hudhud:clear-intro"));
    const dt=space.reduce?1:elapsed/800;
    dockMix=Math.min(1,Math.max(0,dockMix+(dock?dt:-dt)));
@@ -170,7 +262,8 @@ export function bindHudHudFlight(layer:HTMLElement){
    }else if(!dockMix)lastDock=null;
    const x=flight.p.x+((lastDock?.x??flight.p.x)-flight.p.x)*blend;
    const y=flight.p.y+((lastDock?.y??flight.p.y)-flight.p.y)*blend;
-   const r=flight.radius+(14+energy*2-flight.radius)*blend;
+   const dockRadius=root.querySelector('[data-cinema-dock="true"]')?14:30;
+   const r=flight.radius+(dockRadius+energy*2-flight.radius)*blend;
    layer.style.opacity=String(flight.opacity+(1-flight.opacity)*blend);
    handle.style.pointerEvents=flight.opacity<.3||!!dockMix?"none":"";
    const size=r/(.335*Math.min(space.w,space.h))*(resting?1+.025*Math.sin(now/880):1);
@@ -180,6 +273,7 @@ export function bindHudHudFlight(layer:HTMLElement){
    handle.style.width=handle.style.height=d+"px";
   },
   dispose(){
+   delete root.dataset.hudhudEmptyMediaFlight;
    if(activeFlights.get(root)===applyMovement){
     activeFlights.delete(root);
     if(flight.movement&&!pendingMovement.has(root))pendingMovement.set(root,flight.movement);

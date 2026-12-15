@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {parseStoriesDirectorCommand as parse,matchStoriesCharacter as match} from '../app/search/stories-director.mjs';
+test('HudHud prefix and bounded character lookup',()=>assert.deepEqual(parse('Hey HudHud, show my character Amara.'),{kind:'character',action:'show',name:'Amara'}));
+test('character creation opens draft with spoken description',()=>assert.deepEqual(parse('Create a character a teacher in Minnesota'),{kind:'newCharacter',description:'a teacher in Minnesota'}));
+test('project intent carries user text without inventing a render',()=>assert.deepEqual(parse('Make a video about Amara at school'),{kind:'project',mode:'video',story:'Amara at school'}));
+test('duration and aspect use allowed settings only',()=>{assert.deepEqual(parse('Make it 45 seconds'),{kind:'setting',field:'duration',value:'45'});assert.deepEqual(parse('Set aspect ratio to 9 by 16'),{kind:'setting',field:'aspect',value:'9:16'});assert.equal(parse('Make it 300 seconds'),null);assert.equal(parse('Set quality to unlimited'),null)});
+test('direction and targeted scene edits retain user words',()=>{assert.deepEqual(parse('Set wardrobe to green ties'),{kind:'direction',field:'wardrobe',value:'green ties'});assert.deepEqual(parse('Rewrite scene 3 to Amara enters the library'),{kind:'editScene',index:2,description:'Amara enters the library'});assert.deepEqual(parse('Move scene 2 up'),{kind:'moveScene',index:1,delta:-1})});
+test('unrecognized or destructive commands never run',()=>{assert.equal(parse('delete all characters'),null);assert.equal(parse('publish everything'),null);assert.equal(parse('x'.repeat(1601)),null);assert.equal(parse('move scene 0 up'),null)});
+test('ambiguous names never pick arbitrary character',()=>{assert.equal(match([{name:'Amara'},{name:'AMARA'}],'amara').kind,'ambiguous');assert.equal(match([{name:'Amara'}],'AMARA').kind,'found');assert.equal(match([{name:'Amara'}],'Ama').kind,'missing')});
