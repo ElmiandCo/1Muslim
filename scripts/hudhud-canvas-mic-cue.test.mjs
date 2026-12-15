@@ -7,7 +7,8 @@ test("idle canvas uses real mic action and a four-second, nonblocking cue",()=>{
  assert.match(home,/if\(canCanvasMic&&!listening\)togglePanelMicrophone\(true\)/);
  assert.ok(home.includes("!privateConversation&&!inlineComposer?.active"));
  assert.ok(home.includes("data-idle-mic-canvas"));
- assert.ok(cue.includes("setTimeout(dismiss,4000)"));
+ assert.ok(cue.includes("deadline.current??=Date.now()+4000"));
+ assert.ok(cue.includes("setTimeout(dismiss,remaining)"));
  assert.ok(cue.includes('listening?"Listening…":"Tap anywhere to speak"'));
  assert.ok(!cue.includes("<button"));
  assert.ok(css.includes("pointer-events:none!important"));
