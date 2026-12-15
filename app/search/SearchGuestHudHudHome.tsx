@@ -2,6 +2,8 @@
 import {publishImageQuotaNotice} from "../lib/hudhud-image-quota-notice";
 import {HOME_ENTRY_WELCOME,listenForHomeEntryNarration,listenForHomeEntryAudio,publishHomeEntryProgress} from "./hudhud-entry";
 import {useHomeEntryMic} from "./HomeIntroBoundary";
+import {GUEST_MAINTENANCE} from "../lib/guest-maintenance";
+import {guestStoriesAction,storiesGuestNotice} from "./stories-launch";
 import {hudHudVoiceEnabled} from "../lib/hudhud-voice-preference";
 import {useHudHudInPlaceReply} from "./useHudHudInPlaceReply";
 import {hudHudOrbMovementIntent} from "../lib/hudhud-orb-movement";
@@ -334,7 +336,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   onQuestion:(text,kind,topic)=>{
    if(hudHudProfileSlideIntent(text)){composer?.onProfileRequest();return}
    if(composer?.active){composer.onVoiceResult(text);return}
-   if(answerCurrent(text))return;
+   if(!guestStoriesAction(text,lastLine.current?.content||"")&&answerCurrent(text))return;
    if(!conversation.acceptVoice(text))return;
    if(conversation.classify(text).reset){resetGuestPresentation();return}
    if(nasaCommand(text)&&fusionPort.current?.(text))return;
@@ -425,6 +427,10 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
   if(!activeVoice||!continuousVoiceEnabled()){
    if(spokenQuestion)dictation.stopListening();
    if(!activeVoice)dictation.timing.clear();
+  }
+  if(guestStoriesAction(spokenQuestion,lastLine.current?.content||"")){
+   activeAsk.current?.abort();pendingAssistantOffer.current=null;setStoryboard(null);setWebData(null);setVisualConfirmation("");setVisualConfirmationChar(-1);
+   const reply=storiesGuestNotice(GUEST_MAINTENANCE);conversation.complete(conversation.begin(spokenQuestion,true),reply);languageReply(reply);return;
   }
   if(hudHudOrbMovementIntent(spokenQuestion)&&answerCurrent(spokenQuestion))return;
   if(isHudHudUsageIntent(spokenQuestion)&&fusionPort.current?.(spokenQuestion))return;
@@ -650,7 +656,7 @@ export default function SearchGuestHudHudHome({night=false,localCommands,submitt
      void voice.play(summary,()=>{if(epoch.current===run)setSpeaking(true)}).then(finish,finish);
     }}
     onMessengerSend={text=>{
-     if(answerCurrent(text)||fusionPort.current?.(text))return;
+     if(!guestStoriesAction(text,lastLine.current?.content||"")&&(answerCurrent(text)||fusionPort.current?.(text)))return;
      setVoiceRequest({text,id:++voiceSequence.current,origin:requestId,kind:"search"});
     }}
     fusionPort={fusionPort} onIdlePhotoQuery={topic=>setVoiceRequest({text:topic,id:++voiceSequence.current,origin:requestId,kind:"search"})}
