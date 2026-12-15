@@ -2,6 +2,7 @@ import {NextRequest,NextResponse} from "next/server";
 import {createClient} from "../../../../utils/supabase/server";
 import {getHudHudAccountAuthority} from "../../../../lib/server/hudhud-director-auth";
 import {parseLibrary,matchesLibraryOwner} from "../../../lib/stories-library-contract";
+import {GUEST_MAINTENANCE} from "../../../lib/guest-maintenance";
 
 export const runtime="nodejs";
 const headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"};
@@ -11,6 +12,7 @@ const unavailable=()=>reply({error:"Private character library is temporarily una
 const conflict=()=>reply({error:"Your character library changed in another session. Reload before saving again."},409);
 
 async function context(req:NextRequest){
+ if(GUEST_MAINTENANCE)return {failure:unavailable()} as const;
  const db=await createClient();
  const {data:{user},error}=await db.auth.getUser();
  if(error||!user||user.is_anonymous)return {failure:reply({error:"Sign in to access your character library."},401)} as const;
